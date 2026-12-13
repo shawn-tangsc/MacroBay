@@ -16,7 +16,7 @@ import { OX_DIVISION_LEAD_AGENT_ID, type OxDivisionMember, type OxDivisionMember
 import { actorAvatarOf } from './avatars'
 import type { PostRunSource } from '../../../../contracts/postRunSource'
 import { accountConflictOf, runConclusionOf } from './postRunOutcome'
-import { activityLineOf, broadcastSummaryLineOf, cardHeadAndSubjectOf, failedReasonLineOf, isHallItemReportable, latestPerWorkKey } from './zodiacHallCardLines'
+import { activityLineOf, broadcastSummaryLineOf, cardHeadAndSubjectOf, failedReasonLineOf, latestPerWorkKey } from './zodiacHallCardLines'
 import { HallUsageLine } from './zodiacHallUsage'
 import { WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE } from '../../../../service/intelligence/store/workLogFacts'
 import './zodiacHallDetailDefaults'
@@ -206,12 +206,12 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
   // 渲染顺序**在这里定死一次**：发生时刻倒序（同刻按 seq 倒序）。进料的顺序不作数——
   // 2026-12-11 真机两次都是「列表没倒序」，一次是读口折叠后重排、一次是补记行 seq 与时刻不一致；
   // 排序放在渲染前最后一步，折叠（同 workKey 只留最新 revision）已经在进料侧做完，不影响顺序。
-  // 渲染前两步（用户 2026-12-12）：同一 workKey 只留 seq 最大的一行；没对象也没摘要的空汇报不进列表。
+  // 渲染前两步（用户 2026-12-12）：同一 workKey 只留 seq 最大的一行。
+  // 「可汇报」过滤已在读口做（用户 2026-12-14）：这里不再二次筛——否则「读口给 10 条、殿筛到 3 条」，
+  // 首屏又变成看着像「只有当天」。判据只有一份，见 `workLogListFilter`。
   const ownedItems = latestPerWorkKey(
     (selectedActor === null ? ownedItemsAll : ownedItemsAll.filter((item) => item.actorKey === selectedActor)).slice().sort(compareByOccurrence)
-  ).filter((item) => isHallItemReportable({
-    item, resolve: set, roleTitle: agentRoles.find((entry) => entry.agentId === item.actorKey)?.title
-  }))
+  )
 
   const membersState = props.divisionMembersState ?? 'ready'
   /** 收起态存本地设置（不进 IPC、不写库）；只改 12 格是否渲染。 */

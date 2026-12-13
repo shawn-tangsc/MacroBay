@@ -14,7 +14,7 @@ import type { WorkLogActivitySnapshot } from '../../../service/intelligence/stor
  * 5. 拉取失败 → `status: 'error'` + `pendingNewRecords`，**不许**画成「没有新记录」。
  */
 export type WorkLogFeedPorts = Readonly<{
-  list: (input: Readonly<{ afterSeq?: number; beforeSeq?: number; limit?: number }>) => Promise<WorkLogPage>
+  list: (input: Readonly<{ afterSeq?: number; beforeSeq?: number; limit?: number; reportableOnly?: boolean }>) => Promise<WorkLogPage>
   subscribe: (handler: (payload: unknown) => void) => () => void
   /** 活动内存：事件只叫醒，内容从读口拉。不传 = 这一页不看活动条。 */
   subscribeActivity?: (handler: (payload: unknown) => void) => () => void
@@ -98,7 +98,7 @@ export function createWorkLogFeed(input: Readonly<{
   cancel?: (handle: unknown) => void
 }>): WorkLogFeed {
   const { ports } = input
-  const limit = input.limit ?? 50
+  const limit = input.limit ?? 10
   const coalesceMs = input.coalesceMs ?? WORK_LOG_FEED_COALESCE_MS
   const schedule = input.schedule ?? ((run: () => void, ms: number) => setTimeout(run, ms))
   const cancel = input.cancel ?? ((handle: unknown) => clearTimeout(handle as ReturnType<typeof setTimeout>))
@@ -129,7 +129,9 @@ export function createWorkLogFeed(input: Readonly<{
       // 2026-12-11 真机：之前首次也用 afterSeq:0，拿到的是**最老的 50 行**（当时几乎全是丑牛），
       // 于是首屏看起来「只有丑牛」。
       const firstPage = reset || state.cursor === null
-      const page = firstPage ? await ports.list({ limit }) : await ports.list({ afterSeq: state.cursor!, limit })
+      const page = firstPage
+        ? await ports.list({ limit, reportableOnly: true })
+        : await ports.list({ afterSeq: state.cursor!, limit, reportableOnly: true })
       if (page.cursorExpired && !reset) {
         // 中间那段已经被保留期删了：整表重载，并让界面说一句「记录已清理」。
         inFlight = false

@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 
 import { WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE } from './workLogFacts'
+import { createWorkLogListQuery } from './workLogListQuery'
 import { workLogPolicy, workLogStatusesOf, zodiacActorKeys, type WorkLogActorStatus, type WorkLogEventKind, type WorkLogStatus, type ZodiacActorKey } from '../../../contracts/workLog'
 import { analysisConclusionRetentionPolicy } from '../retention/analysisConclusionRetention'
 import type { AnalysisBody } from '../analysis/analysisBodyRead'
@@ -258,8 +259,7 @@ export function createWorkLogReader(
     })
   }
 
-  const PAGE_DEFAULT_LIMIT = 50
-  const PAGE_MAX_LIMIT = 100
+  /** 首屏默认 10 条（用户 2026-12-14 真机定）；上限 100。 */
 
   function bodyStateOf(detailRef: Readonly<Record<string, unknown>>): 'ok' | 'expired' | 'unknown' {
     const runId = detailRef.runId
@@ -328,92 +328,7 @@ export function createWorkLogReader(
     })
   }
 
-  /** 同一批里按 `work_key` 折叠：一条工作只留链内最大 `seq` 那一行（§2.2）。 */
-  /**
-   * 按 `work_key` 折叠（同一条链只留最大 seq），**方向按调用方的分页方向来**：
-   * 「最新在前」的分支折完必须仍是新→旧，否则 `order by seq desc` 被这一行原地翻成旧→新——
-   * 2026-12-11 真机就是同一天里 19:16 排在最上、19:46 垫底。增量（afterSeq）方向相反，
-   * 保持旧→新（游标从下往上追）。
-   */
-  function folded(
-    rows: readonly Record<string, unknown>[],
-    direction: 'asc' | 'desc'
-  ): WorkLogListItem[] {
-    const latest = new Map<string, Record<string, unknown>>()
-    for (const row of rows) {
-      const key = String(row.work_key)
-      const previous = latest.get(key)
-      if (previous === undefined || Number(row.seq) > Number(previous.seq)) latest.set(key, row)
-    }
-    const ascending = [...latest.values()].sort((left, right) => Number(left.seq) - Number(right.seq))
-    return (direction === 'asc' ? ascending : ascending.reverse()).map(itemOf)
-  }
-
-  function list(input: Parameters<NonNullable<WorkLogStore['list']>>[0] = {}): WorkLogPage {
-    const afterSeq = input.afterSeq ?? null
-    const beforeSeq = input.beforeSeq ?? null
-    // 两个都给＝读者自己也不知道要哪一种方向：拒绝，不猜。
-    if (afterSeq !== null && beforeSeq !== null) throw new Error('work-log-cursor-conflict')
-    const limit = Math.max(1, Math.min(PAGE_MAX_LIMIT, Number.isSafeInteger(input.limit) ? Number(input.limit) : PAGE_DEFAULT_LIMIT))
-    // 殿列表只要**真发生了的事**：`skipped`（规则触发但没做）与 `refused`（它自己没接）不进列表，
-    // 否则一屏「已跳过 · 没有记录内容」。账本行仍在库里，详情与巡检照旧读得到；日志 tab 传
-    // `includeUnproductive: true` 才看得见它们（用户 2026-12-11）。
-    const productiveOnly = input.includeUnproductive !== true
-
-    const filters: string[] = []
-    const parameters: string[] = []
-    if (input.actorKeys !== undefined && input.actorKeys.length > 0) {
-      filters.push(`actor_key in (${input.actorKeys.map(() => '?').join(',')})`)
-      parameters.push(...input.actorKeys)
-    }
-    if (input.eventKinds !== undefined && input.eventKinds.length > 0) {
-      filters.push(`event_kind in (${input.eventKinds.map(() => '?').join(',')})`)
-      parameters.push(...input.eventKinds)
-    }
-    // 「不继续」不是「没跑」：refused 是跑过并给出结论（用户 2026-12-11：结论含 A 做成 / B 不继续）。
-    // 只有 rule-trigger 的 skipped 才算「没跑」，不进殿列表；它仍在日志 tab 与巡检里。
-    if (productiveOnly) filters.push(`status <> 'skipped'`)
-    const where = filters.length === 0 ? '' : ` where ${filters.join(' and ')}`
-
-    const oldestRow = database.prepare(`select min(seq) as oldest from ${workLogPolicy.table}${where}`).get(...parameters) as Record<string, unknown> | undefined
-    const oldestSeq = oldestRow?.oldest === null || oldestRow?.oldest === undefined ? null : Number(oldestRow.oldest)
-
-    if (afterSeq !== null) {
-      // 游标比最老的还老：中间那一段已经被保留期删了。**不许**当成「没有新记录」。
-      const cursorExpired = oldestSeq !== null && afterSeq < oldestSeq - 1
-      const rows = database.prepare(`select * from ${workLogPolicy.table}${where === '' ? ' where' : `${where} and`} seq > ? order by seq asc limit ?`)
-        .all(...parameters, afterSeq, limit + 1) as Record<string, unknown>[]
-      const hasMore = rows.length > limit
-      const page = rows.slice(0, limit)
-      // 增量方向：旧→新，游标取本页最大 seq。
-      const items = folded(page, 'asc')
-      return Object.freeze({
-        items,
-        nextAfterSeq: items.length === 0 ? afterSeq : items[items.length - 1]!.seq,
-        nextBeforeSeq: null,
-        oldestSeq,
-        hasMore,
-        cursorExpired
-      })
-    }
-
-    // 默认与向后翻：最近发生的在前。
-    const rows = (beforeSeq === null
-      ? database.prepare(`select * from ${workLogPolicy.table}${where} order by seq desc limit ?`).all(...parameters, limit + 1)
-      : database.prepare(`select * from ${workLogPolicy.table}${where === '' ? ' where' : `${where} and`} seq < ? order by seq desc limit ?`).all(...parameters, beforeSeq, limit + 1)) as Record<string, unknown>[]
-    const hasMore = rows.length > limit
-    const page = rows.slice(0, limit)
-    // 首屏与向后翻：最新在前；向后翻的游标取本页**最旧**那条（页尾），不是页首。
-    const items = folded(page, 'desc')
-    return Object.freeze({
-      items,
-      nextAfterSeq: null,
-      nextBeforeSeq: items.length === 0 ? beforeSeq : items[items.length - 1]!.seq,
-      oldestSeq,
-      hasMore,
-      cursorExpired: false
-    })
-  }
+  const list = createWorkLogListQuery({ database, itemOf })
 
   /**
    * 指针 → 正文（唯一一处）。**只认登记过的表**：现在只有解读表，其它指针一律不解析——

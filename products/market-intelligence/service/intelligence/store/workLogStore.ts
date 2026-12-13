@@ -164,7 +164,7 @@ export type WorkLogStore = Readonly<{
   completeness: (input?: { cutoff?: string }) => import('./workLogReader').WorkLogCompletenessReport
   /**
    * 殿列表（设计 §6.1）。`afterSeq` 向前追、`beforeSeq` 向后翻，**两个都给就是非法请求**，
-   * 抛错不猜；`limit` 上限 100、默认 50。`items` 已按 `work_key` 折叠（同一条链只留最大 seq）。
+   * 抛错不猜；`limit` 上限 100、默认 10（用户 2026-12-14 真机定）。`items` 已按 `work_key` 折叠（同一条链只留最大 seq）。
    */
   list: (input?: Readonly<{
     afterSeq?: number | null
@@ -172,6 +172,12 @@ export type WorkLogStore = Readonly<{
     limit?: number
     actorKeys?: readonly ZodiacActorKey[]
     eventKinds?: readonly WorkLogEventKind[]
+    /**
+     * 默认 false：只按状态筛（`skipped` 不进）。传 true＝只给「有话说」的行（对象/摘要/记录数/对账，
+     * 判据见 `workLogListFilter`）：殿首屏用它，这样「最新 10 条」就是 10 条可汇报行、能跨日期
+     * （用户 2026-12-14）。筛选在取页之前做，渲染层不再二次筛。
+     */
+    reportableOnly?: boolean
     /**
      * 默认 false：`skipped`（规则闸门没放行）不进列表。
      * `refused`（模型跑过、结论是「不继续」）**留在列表**——它是产出，不是没跑（用户 2026-12-11）。

@@ -68,7 +68,7 @@ describe('workLogFeed：事件是叫醒，事实从读口拉', () => {
     const feed = createWorkLogFeed({ ports, ...immediateWindow })
     await feed.start()
 
-    expect(calls).toEqual([{ limit: 50 }])
+    expect(calls).toEqual([{ limit: 10, reportableOnly: true }])
     expect(feed.getState().cursor).toBe(3)
     expect(feed.getState().items.map((entry) => entry.workKey)).toEqual(['run:a', 'run:b'])
   })
@@ -81,7 +81,7 @@ describe('workLogFeed：事件是叫醒，事实从读口拉', () => {
     const feed = createWorkLogFeed({ ports, ...immediateWindow })
     await feed.start()
     // 首屏不带 afterSeq = 走读口「最新在前」的默认分支
-    expect(calls).toEqual([{ limit: 50 }])
+    expect(calls).toEqual([{ limit: 10, reportableOnly: true }])
     expect(feed.getState().items[0]!.seq).toBe(9)
     expect(new Set(feed.getState().items.map((entry) => entry.actorKey)).size).toBeGreaterThan(1)
     expect(feed.getState().cursor).toBe(9)
@@ -103,7 +103,7 @@ describe('workLogFeed：事件是叫醒，事实从读口拉', () => {
     emit({ maxSeq: 4 })
     await Promise.resolve()
     await Promise.resolve()
-    expect(calls[1]).toEqual({ afterSeq: 3, limit: 50 })
+    expect(calls[1]).toEqual({ afterSeq: 3, limit: 10, reportableOnly: true })
   })
 
   it('一次拉取在飞时再来两个事件：合并成一次补拉', async () => {

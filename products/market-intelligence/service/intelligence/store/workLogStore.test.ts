@@ -6,6 +6,7 @@ import { workLogPolicy, type WorkLogEntryInput, type ZodiacActorKey } from '../.
 import { workLogActorOf, workLogActors } from '../../../contracts/workLogActors'
 import { migrateAnalysisSchema } from './marketAnalysisMigration'
 import { createWorkLogStore, WORK_LOG_BODY_RETENTION_DAYS } from './workLogStore'
+import { isReportableWorkLogOf } from './workLogListFilter'
 
 /**
  * 十二生肖殿的表与唯一写者。这里守的是**能反向变红**的五件事：
@@ -333,11 +334,79 @@ describe('workLog.list：游标、折叠与非法请求', () => {
     expect(next.items.map((item) => item.workKey)).toEqual(['run:c'])
   })
 
-  it('默认页按最近在前，limit 默认 50、上限 100', () => {
+  it('默认页按最近在前，limit 默认 10、上限 100（用户 2026-12-14：首屏就是 10 条）', () => {
     const { store } = seeded(120)
-    expect(store.list().items).toHaveLength(50)
+    expect(store.list().items).toHaveLength(10)
     expect(store.list({ limit: 500 }).items).toHaveLength(100)
     expect(store.list({ limit: 500 }).hasMore).toBe(true)
+  })
+
+  /**
+   * 用户 2026-12-14 第三次催「还是没有默认 10 条数据」的真因：
+   * 过滤在渲染层（殿只画可汇报的行）、分页在过滤之前（先取最近 50 行）——当天的行把 50 行占满，
+   * 筛完只剩两三条。修法是把「可汇报」下推到读口：先判、再取 10 条。
+   */
+  it('① 首屏 10 条跨日期：当天 200 条不可汇报 + 7 条可汇报、前一天 5 条可汇报 → 10 条跨两天', () => {
+    const db = database()
+    migrateAnalysisSchema(db, 7)
+    const store = createWorkLogStore(db)
+    const at = (day: string): string => `2026-12-${day}T10:00:00.000Z`
+    for (let index = 0; index < 200; index += 1) {
+      // 没对象、没摘要、没记录数、没对账 → 殿不汇报（只有「谁 · 动作」那一行）。
+      store.appendWorkLog(aiAction({ workKey: `noise:${index}`, occurredAt: at('13'), recordedAt: at('13') }))
+    }
+    for (let index = 0; index < 7; index += 1) {
+      store.appendWorkLog(aiAction({ workKey: `today:${index}`, titleParams: { object: `今天的第 ${index} 条` }, occurredAt: at('13'), recordedAt: at('13') }))
+    }
+    for (let index = 0; index < 5; index += 1) {
+      store.appendWorkLog(aiAction({ workKey: `yesterday:${index}`, titleParams: { object: `昨天的第 ${index} 条` }, occurredAt: at('12'), recordedAt: at('12') }))
+    }
+    const page = store.list({ reportableOnly: true, limit: 10 })
+    expect(page.items).toHaveLength(10)
+    expect(page.items.filter((item) => item.workKey.startsWith('yesterday:'))).toHaveLength(5)
+    expect(page.items.filter((item) => item.workKey.startsWith('today:'))).toHaveLength(5)
+    expect(page.items.some((item) => item.workKey.startsWith('noise:'))).toBe(false)
+    // ③ 读口给的每条都过得了殿那套判据：渲染层零条被再筛掉。
+    for (const item of page.items) expect(isReportableWorkLogOf(item)).toBe(true)
+  })
+
+  it('② 可汇报不足 10 条：有几条给几条，hasMore=false（到底）', () => {
+    const db = database()
+    migrateAnalysisSchema(db, 7)
+    const store = createWorkLogStore(db)
+    for (let index = 0; index < 30; index += 1) store.appendWorkLog(aiAction({ workKey: `noise:${index}` }))
+    for (let index = 0; index < 4; index += 1) {
+      store.appendWorkLog(aiAction({ workKey: `real:${index}`, titleParams: { object: `第 ${index} 条` } }))
+    }
+    const page = store.list({ reportableOnly: true, limit: 10 })
+    expect(page.items).toHaveLength(4)
+    expect(page.hasMore).toBe(false)
+  })
+
+  it('④ 恰好 10 条：hasMore 按「给满一页」算，再取一页是空、到底', () => {
+    const db = database()
+    migrateAnalysisSchema(db, 7)
+    const store = createWorkLogStore(db)
+    for (let index = 0; index < 10; index += 1) {
+      store.appendWorkLog(aiAction({ workKey: `real:${index}`, titleParams: { object: `第 ${index} 条` } }))
+    }
+    const first = store.list({ reportableOnly: true, limit: 10 })
+    expect(first.items).toHaveLength(10)
+    expect(first.hasMore).toBe(true)
+    const next = store.list({ reportableOnly: true, limit: 10, beforeSeq: first.nextBeforeSeq })
+    expect(next.items).toEqual([])
+    expect(next.hasMore).toBe(false)
+  })
+
+  it('⑤ 折叠先于过滤：同一条链最新一行才是候选（旧版本不会顶上来）', () => {
+    const db = database()
+    migrateAnalysisSchema(db, 7)
+    const store = createWorkLogStore(db)
+    store.appendWorkLog(aiAction({ workKey: 'run:chain', revision: 1, status: 'running', titleParams: { object: '旧版本' } }))
+    store.appendWorkLog(aiAction({ workKey: 'run:chain', revision: 2, status: 'succeeded', titleParams: {} }))
+    const page = store.list({ reportableOnly: true, limit: 10 })
+    // 最新那一版没有可汇报内容 → 这条链整条不汇报（不是回落到旧版本）。
+    expect(page.items).toEqual([])
   })
 
   it('游标失效：afterSeq 落在 oldestSeq-1 之前才算过期', () => {

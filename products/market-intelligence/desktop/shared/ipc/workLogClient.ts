@@ -30,7 +30,7 @@ function defaultSubscribe(): ProductEventSubscribe {
 export function createWorkLogClient(
   invoke: ProductsInvoke = defaultInvoke()
 ): Readonly<{
-  list: (input: Readonly<{ afterSeq?: number; beforeSeq?: number; limit?: number }>) => Promise<WorkLogPage>
+  list: (input: Readonly<{ afterSeq?: number; beforeSeq?: number; limit?: number; reportableOnly?: boolean }>) => Promise<WorkLogPage>
   detail: (workKey: string) => Promise<WorkLogDetail>
   activity: () => Promise<WorkLogActivitySnapshot>
   statusSummary: () => Promise<readonly WorkLogActorStatus[]>

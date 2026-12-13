@@ -35,6 +35,8 @@ export type WorkLogListIpcInput = Readonly<{
   limit?: number
   actorKeys?: readonly ZodiacActorKey[]
   eventKinds?: readonly WorkLogEventKind[]
+  /** 只要「有话说」的行（殿首屏）；判据在读口，见 `workLogListFilter`。 */
+  reportableOnly?: boolean
 }>
 
 type ParsedList = { state: 'ok'; input: WorkLogListIpcInput } | { state: 'conflict' } | { state: 'invalid' }
@@ -59,6 +61,7 @@ export function parseWorkLogListInput(payload: unknown): ParsedList {
   const beforeSeq = integerOf(raw.beforeSeq)
   const limit = integerOf(raw.limit)
   if (afterSeq === undefined || beforeSeq === undefined || limit === undefined) return { state: 'invalid' }
+  if (raw.reportableOnly !== undefined && typeof raw.reportableOnly !== 'boolean') return { state: 'invalid' }
   if (afterSeq !== null && beforeSeq !== null) return { state: 'conflict' }
   const actorKeys = stringsOf(raw.actorKeys)
   const eventKinds = stringsOf(raw.eventKinds)
@@ -73,7 +76,8 @@ export function parseWorkLogListInput(payload: unknown): ParsedList {
       ...(beforeSeq === null ? {} : { beforeSeq }),
       ...(limit === null ? {} : { limit }),
       ...(actorKeys === undefined ? {} : { actorKeys: actorKeys as readonly ZodiacActorKey[] }),
-      ...(eventKinds === undefined ? {} : { eventKinds: eventKinds as readonly WorkLogEventKind[] })
+      ...(eventKinds === undefined ? {} : { eventKinds: eventKinds as readonly WorkLogEventKind[] }),
+      ...(raw.reportableOnly === true ? { reportableOnly: true } : {})
     }
   }
 }

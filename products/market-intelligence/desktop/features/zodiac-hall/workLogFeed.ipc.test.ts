@@ -70,7 +70,7 @@ describe('殿的渲染层端口：真 IPC 形状（假宿主）', () => {
     const host = fakeHost()
     const feed = feedOf(host)
     await feed.start()
-    expect(host.calls[0]).toEqual({ method: 'workLog.list', payload: { limit: 50 } })
+    expect(host.calls[0]).toEqual({ method: 'workLog.list', payload: { limit: 10, reportableOnly: true } })
     expect(feed.getState().items.map((item) => item.seq)).toEqual([3])
     expect(feed.getState().cursor).toBe(3)
   })
@@ -83,7 +83,7 @@ describe('殿的渲染层端口：真 IPC 形状（假宿主）', () => {
     await feed.start()
     host.emit('intelligence.workLog.appended', { maxSeq: 4 })
     await new Promise((resolve) => setTimeout(resolve, 0))
-    expect(host.calls.filter((call) => call.method === 'workLog.list').at(-1)).toEqual({ method: 'workLog.list', payload: { afterSeq: 3, limit: 50 } })
+    expect(host.calls.filter((call) => call.method === 'workLog.list').at(-1)).toEqual({ method: 'workLog.list', payload: { afterSeq: 3, limit: 10, reportableOnly: true } })
     expect(feed.getState().items.map((item) => item.seq)).toEqual([4, 3])
   })
 

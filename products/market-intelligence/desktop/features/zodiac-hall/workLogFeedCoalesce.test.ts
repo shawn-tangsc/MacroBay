@@ -83,7 +83,7 @@ describe('workLogFeed：事件合并窗口', () => {
     await Promise.resolve()
     await Promise.resolve()
     expect(h.calls).toHaveLength(2)
-    expect(h.calls[1]).toEqual({ afterSeq: 1, limit: 50 })
+    expect(h.calls[1]).toEqual({ afterSeq: 1, limit: 10, reportableOnly: true })
   })
 
   it('尾事件必达：窗口结束后再来事件，会重新开窗并再拉一次', async () => {

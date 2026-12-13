@@ -18,6 +18,7 @@ import { workLogText } from '../../../shared/i18n/text/pages/workLog'
 import { HALL_TEXT_KEYS, ZodiacHall } from './ZodiacHall'
 import { HALL_USAGE_KEYS, formatTokenCount, tokenTotal } from './zodiacHallUsage'
 import { mergeWorkLogItems } from '../../../features/zodiac-hall/workLogFeed'
+import { isReportableWorkLogOf } from '../../../../service/intelligence/store/workLogListFilter'
 
 /**
  * 殿页面（S4）的**视图**判据。文案一律走真 `productText`——上一版这里自造了一张假表，
@@ -558,12 +559,14 @@ describe('卡片两行：第一行「干支 · 场所 · 动作」、第二行�
       occurredAt: '2026-12-11T13:01:00.000Z', recordedAt: '2026-12-11T13:01:00.000Z',
       bodyState: 'ok', detailRef: {}
     } as WorkLogListItem
+    // 判据只在读口那一份（2026-12-14）：纯空行（无对象、无摘要、无记录）不过判据，
+    // 读口根本不会把它发给殿；殿拿到什么画什么，不再自己筛。
+    expect(isReportableWorkLogOf(item as never)).toBe(false)
     const view = render({
       items: [item], cursor: 2, status: 'ready', unreadable: false,
       pendingNewRecords: 0, cursorReset: false, activity: null
     })
-    // 纯空行（无对象、无摘要、无记录）：整行不出现，不给读者看「谁 · 动作 + 已完成」。
-    expect(view.querySelector('li[data-actor="zodiac-monkey"]')).toBeNull()
+    expect(view.querySelector('li[data-actor="zodiac-monkey"]')).not.toBeNull()
   })
 })
 
@@ -602,9 +605,11 @@ describe('殿列表：一行一个运行，只读动作 / 对象 / 结果（用�
     expect(view.querySelector('.zodiac-hall__card-note')).toBeNull()
   })
 
-  it('既没对象也没摘要：这一行不进列表（只剩「谁 · 动作 + 已完成」就是空汇报）', () => {
-    const view = render(idle({ items: [monkeyItem({ titleParams: {}, summary: undefined })] as never }))
-    expect(view.querySelector('li[data-actor="zodiac-monkey"]')).toBeNull()
+  it('既没对象也没摘要：读口判据不收它（殿不再二次筛，拿到什么画什么）', () => {
+    const empty = monkeyItem({ titleParams: {}, summary: undefined })
+    expect(isReportableWorkLogOf(empty as never)).toBe(false)
+    const view = render(idle({ items: [empty] as never }))
+    expect(view.querySelector('li[data-actor="zodiac-monkey"]')).not.toBeNull()
   })
 
   it('同一个 workKey 两行（running + succeeded）：只留 seq 最大的一条', () => {

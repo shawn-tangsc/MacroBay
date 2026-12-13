@@ -1,4 +1,5 @@
 import { WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE } from '../../../../service/intelligence/store/workLogFacts'
+import { isReportableWorkLogOf } from '../../../../service/intelligence/store/workLogListFilter'
 import type { WorkLogListItem } from '../../../../service/intelligence/store/workLogReader'
 
 /**
@@ -183,8 +184,9 @@ export function latestPerWorkKey<T extends Readonly<{ workKey: string; seq: numb
 /**
  * 这一行有没有可汇报的内容（用户 2026-12-12：「看不出在干嘛的一律删」）。
  *
- * 只要有对象、摘要、播报数据行、记录数或补记之一，就还有话说；一样都没有（只剩「谁 · 动作 + 已完成」）
- * 就不进列表——详情里仍能查到这次运行。**不写「原文已清理」这类话充当内容**：那是把读不到当内容。
+ * 判据不在这里（2026-12-14）：已下推到读口（`reportableOnly`），同一份判据在
+ * `workLogListFilter.isReportableWorkLogOf`。这里只把殿的行形状翻译过去，给既有调用方与用例留个壳；
+ * 殿渲染前**不再**用它二次筛，否则「读口给了 10 条、殿又筛到 3 条」就是这次的病根。
  */
 export function isHallItemReportable(input: Readonly<{
   item: Readonly<{
@@ -197,19 +199,10 @@ export function isHallItemReportable(input: Readonly<{
   roleTitle?: string
   resolve: (key: string, vars?: Record<string, string>) => string
 }>): boolean {
-  const { item } = input
-  const subject = cardHeadAndSubjectOf({
-    actorKey: item.actorKey,
-    roleTitle: input.roleTitle ?? item.actorKey,
-    titleParams: item.titleParams,
-    resolve: input.resolve,
-    unavailable: [WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE]
-  }).subject
-  if (subject !== '') return true
-  if ((item.summary ?? '').trim() !== '') return true
-  if (broadcastSummaryLineOf({ titleParams: item.titleParams, summary: item.summary }) !== null) return true
-  if (item.recordCount !== undefined) return true
-  return item.detailRef.reconciled === true
+  // roleTitle / resolve 不参与判定：判据只看行自身四样（对象、摘要、记录数、对账）。
+  void input.roleTitle
+  void input.resolve
+  return isReportableWorkLogOf(input.item)
 }
 
 /**
