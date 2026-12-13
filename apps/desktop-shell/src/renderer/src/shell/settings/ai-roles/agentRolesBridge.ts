@@ -11,7 +11,8 @@ import type { AppLanguage } from '@platform/settings/schema/appSettings'
 export type AgentRolePendingChange = {
   roleId: string
   name: string
-  changes: readonly ('instructions' | 'capabilities' | 'tools')[]
+  /** 与主进程 BypassPendingItem.changes 同一集合：六种，少一个就是界面编不出那句话。 */
+  changes: readonly ('instructions' | 'avatar' | 'capabilities' | 'tools' | 'create' | 'retire')[]
 }
 
 export type AgentRolesBridge = {

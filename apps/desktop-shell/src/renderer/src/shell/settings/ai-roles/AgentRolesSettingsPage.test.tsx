@@ -91,12 +91,37 @@ describe('AI 角色：只显示与「应用」，没有任何清会话的动作'
     }
   })
 
-  it('简介不再承诺「重置」，并说明清上下文只在启动时发生', async () => {
+  it('简介用事实句：不写「清空对话」，说明换新的一段只在启动时发生', async () => {
     await render(bridgeOf())
     const intro = document.querySelector('.agent-roles-intro')?.textContent ?? ''
-    expect(intro).toContain('清空对话不在这里')
-    expect(intro).toContain('启动')
+    // 界面设计 2026-12-13：换段之后历史仍在，所以不许写「清空对话」；否定句也会让人继续去找。
+    expect(intro).not.toContain('清空')
+    expect(intro).toContain('换新的一段只在应用启动时发生')
     expect(intro).not.toContain('重置会删除')
+  })
+
+  it('加载中说的是正在发生的事，不是「重新读取」这种动作词', async () => {
+    const bridge = bridgeOf({ list: vi.fn(() => new Promise<never>(() => {})) })
+    await render(bridge)
+    expect(document.body.textContent).toContain('正在读取角色配置')
+    expect(document.body.textContent).not.toContain('重新读取')
+  })
+
+  it('没有角色时用自己的句子，不借「这段时间里确实没有记录」', async () => {
+    const bridge = bridgeOf({ list: vi.fn(async () => ({ rows: [], pending: 0 })) })
+    await render(bridge)
+    expect(document.body.textContent).toContain('还没有角色')
+    expect(document.body.textContent).not.toContain('这段时间')
+  })
+
+  it('会话不足 1 MB 与 0 字节都不许显示成 1 MB（假数字）', async () => {
+    const text = agentRolesText['zh-CN']
+    expect(text.sessionSize(80 * 1024)).toBe('历史会话不到 1 MB')
+    expect(text.sessionSize(0)).toBe('历史会话不到 1 MB')
+    // 不是「取整成 1 MB」：这句说的就是「不到」。
+    expect(text.sessionSize(80 * 1024)).not.toBe('历史会话 1 MB')
+    expect(text.sessionSize(0)).not.toBe('历史会话 1 MB')
+    expect(text.sessionSize(3 * 1024 * 1024)).toBe('历史会话 3 MB')
   })
 
   it('平台角色排在自己的组里，且在生肖那 13 行之后', async () => {
@@ -108,7 +133,7 @@ describe('AI 角色：只显示与「应用」，没有任何清会话的动作'
     })
     await render(withPlatform)
     const groups = Array.from(document.querySelectorAll('.agent-roles-group-title')).map((node) => node.textContent)
-    expect(groups).toEqual(['平台角色'])
+    expect(groups).toEqual(['其他角色'])
     const ids = Array.from(document.querySelectorAll('[data-agent-role]')).map((node) => node.getAttribute('data-agent-role'))
     expect(ids[ids.length - 1]).toBe('chief')
   })
@@ -142,6 +167,30 @@ describe('AI 角色：只显示与「应用」，没有任何清会话的动作'
     await act(async () => { confirm!.click() })
     await act(async () => { await Promise.resolve() })
     expect(bridge.apply).toHaveBeenCalledTimes(1)
+  })
+
+  it('没有退役项时确认框一个字都不提删除', async () => {
+    const bridge = bridgeOf({
+      list: vi.fn(async () => ({ rows, pending: [{ roleId: 'role-1', name: '角色 1', changes: ['instructions' as const] }] }))
+    })
+    await render(bridge)
+    await act(async () => { buttonByText(agentRolesText['zh-CN'].apply)!.click() })
+    const dialog = document.querySelector('[role="dialog"], .ant-modal')
+    expect(dialog?.textContent).toContain('会建出缺的角色')
+    expect(dialog?.textContent).not.toContain('删除')
+    expect(dialog?.textContent).not.toContain('停用')
+  })
+
+  it('有退役项时确认框说「删除」并点明会话一起消失，不写「停用」', async () => {
+    const bridge = bridgeOf({
+      list: vi.fn(async () => ({ rows, pending: [{ roleId: 'role-x', name: '旧角色', changes: ['retire' as const] }] }))
+    })
+    await render(bridge)
+    await act(async () => { buttonByText(agentRolesText['zh-CN'].apply)!.click() })
+    const dialog = document.querySelector('[role="dialog"], .ant-modal')
+    expect(dialog?.textContent).toContain('删除')
+    expect(dialog?.textContent).toContain('会话一起消失')
+    expect(dialog?.textContent).not.toContain('停用')
   })
 
   it('配置读不出来：整屏一条状态、DOM 里零角色行', async () => {

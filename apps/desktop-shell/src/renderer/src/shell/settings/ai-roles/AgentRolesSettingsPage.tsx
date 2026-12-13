@@ -107,11 +107,12 @@ export function AgentRolesSettingsPage(props: {
 
   const applyRoster = (count: number): void => {
     if (bridge === null) return
-    // 应用不再重建任何会话（重置已删），所以只有一种说法：建缺失、停用多余的。
+    // 应用不再重建任何会话（重置已删）；有退役项时它真的会删，确认框必须说「删除」而不是「停用」。
     void count
+    const retires = pendingDetail !== null && pendingDetail.some((item) => item.changes.includes('retire'))
     confirm({
       title: text.applyTitle,
-      description: text.applyBody,
+      description: retires ? text.applyBodyWithRetire : text.applyBody,
       confirmLabel: text.apply,
       cancelLabel: text.cancel,
       tone: 'danger',
@@ -152,7 +153,7 @@ export function AgentRolesSettingsPage(props: {
         <span>{text.title}</span>
       </div>
 
-      {state.status === 'loading' ? <LoadingState label={text.reload} /> : null}
+      {state.status === 'loading' ? <LoadingState label={text.loading} /> : null}
       {state.status === 'not-wired' ? <StateView state="disabled" reasonCode="capability-not-wired" /> : null}
       {state.status === 'unavailable' ? (
         <div className="agent-roles-unavailable" data-agent-roles-unavailable={state.reason}>
@@ -217,7 +218,13 @@ export function AgentRolesSettingsPage(props: {
             </p>
           ) : null}
           {notice !== null ? <p className="agent-roles-notice" role="status">{notice}</p> : null}
-          {state.rows.length === 0 ? <StateView state="empty" reasonCode="nothing-in-window" /> : null}
+          {state.rows.length === 0 ? (
+            <StateView
+              state="empty"
+              reasonCode="nothing-in-window"
+              productReason={{ key: 'airoles.empty', resolve: () => text.empty }}
+            />
+          ) : null}
           {renderRows(rosterRows)}
           {platformRows.length > 0 ? (
             <>
