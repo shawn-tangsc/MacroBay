@@ -1,0 +1,79 @@
+/**
+ * 「生成帖子」的素材：从**现有新闻库**捞一条最新可用的新闻（标题 + 正文原文）。
+ *
+ * 口径（用户 2026-12-13：输入素材从现有新闻库里捞一条）：
+ * 1. 只认正文可用的：`news_document.state='available'` 且正文字数够写一帖（>= 400 字），
+ *    `list-summary` 那种摘要也认（它是当时拿到的全部信息，正文块会写清来源）；
+ * 2. 标题要有：没有标题的条目不能当「关于〈…〉的帖子」的对象，跳过；
+ * 3. 取最新：按 `published_at` 倒序取第一条，取不到就回 undefined——**不编素材、不拿旧闻凑**。
+ *
+ * 只读：打开库时 `readOnly`，不写新闻库。
+ */
+import { join } from 'node:path'
+
+import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
+
+export type PostGenerationMaterial = Readonly<{
+  itemId: string
+  title: string
+  body: string
+  url?: string
+  publishedAt: string
+  /** 正文是从哪条路取到的（article / search-result / list-summary）；旧行缺席。 */
+  bodySource?: string
+}>
+
+const NEWS_DATABASE_FILE = 'intelligence-news-sentiment.sqlite'
+/** 太短的正文写不成一帖：400 字是「够说明一件事」的下限（不做内容判断，只挡空壳）。 */
+export const MIN_POST_MATERIAL_CHARS = 400
+
+export function newsDatabasePathOf(dataDir: string): string {
+  return join(dataDir, NEWS_DATABASE_FILE)
+}
+
+export function latestNewsMaterialOf(database: import('node:sqlite').DatabaseSync): PostGenerationMaterial | undefined {
+  const row = database.prepare(`
+    select s.item_id as itemId, s.title as title, s.published_at as publishedAt,
+           d.url as url, d.body_text as body, d.body_source as bodySource
+      from news_sentiment s
+      join news_document d on d.item_id = s.item_id
+     where d.state = 'available'
+       and coalesce(d.body_chars, 0) >= ?
+       and s.title is not null
+       and trim(s.title) <> ''
+       and d.body_text is not null
+       and trim(d.body_text) <> ''
+     order by s.published_at desc, s.scored_at desc
+     limit 1
+  `).get(MIN_POST_MATERIAL_CHARS) as Record<string, unknown> | undefined
+  if (row === undefined) return undefined
+  const title = String(row.title ?? '').trim()
+  const body = String(row.body ?? '').trim()
+  if (title === '' || body === '') return undefined
+  const url = typeof row.url === 'string' ? row.url.trim() : ''
+  return Object.freeze({
+    itemId: String(row.itemId ?? ''),
+    title,
+    body,
+    publishedAt: String(row.publishedAt ?? ''),
+    ...(url === '' ? {} : { url }),
+    ...(typeof row.bodySource === 'string' && row.bodySource !== '' ? { bodySource: row.bodySource } : {})
+  })
+}
+
+/** 打开新闻库取一条素材；库打不开/查不到都回 undefined（由调用方如实报「没有可用原文」）。 */
+export function readLatestNewsMaterial(dataDir: string): PostGenerationMaterial | undefined {
+  let database: import('node:sqlite').DatabaseSync | undefined
+  try {
+    database = openSqliteDatabase(newsDatabasePathOf(dataDir), { readOnly: true })
+    return latestNewsMaterialOf(database)
+  } catch {
+    return undefined
+  } finally {
+    try {
+      database?.close()
+    } catch {
+      // 关不掉不影响读到的结果；不在这里吞掉调用方的判断。
+    }
+  }
+}

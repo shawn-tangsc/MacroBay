@@ -12,6 +12,7 @@ import { createHostRoomClient } from './bypassEmbedHostRooms'
 import { setHostRoomIdResolver } from './bypassEmbedHostRoomAccess'
 import { runGroupTask, type GroupTaskRun } from './bypassEmbedGroupTaskRuntime'
 import { deliverGroupTaskEvent } from './bypassEmbedGroupTaskSink'
+import { setGroupTaskRooms } from './bypassEmbedGroupTaskRooms'
 import { SELF_TEST_WORK_KEY_PREFIX, selfTestLedger } from './bypassEmbedSelfTestLedger'
 import { selfTestMemberSelector } from './bypassEmbedSelfTestMemberPolicy'
 import { selfTestMembersOf } from './bypassEmbedSelfTestMembers'
@@ -66,6 +67,7 @@ export function createGroupSelfTestRunner(deps: Readonly<{
    * （组合根 `composition/bypassEmbed.ts` 贴着 500 行门禁，这里只多两行）。
    * 解析只读 `state.rooms`，不建群、不改群。
    */
+  setGroupTaskRooms(client)
   setHostRoomIdResolver(async (name) => {
     const found = await client.roomIdByName(name)
     return found.ok ? found.value ?? undefined : undefined

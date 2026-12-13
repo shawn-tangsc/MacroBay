@@ -6,6 +6,7 @@ import { IconButton } from '@platform/ui/components/icon-button'
 import { useProductTextKey } from '../../shared/i18n/productTextKey'
 import { analysisRunInFlight } from './analysisRunInFlight'
 import { HallGroupSelfTestButton } from './HallGroupSelfTestButton'
+import { HallPostGenerationButton } from './HallPostGenerationButton'
 import { AnalysisRunTargetButton, type AnalysisRunTargetText } from './AnalysisRunTargetButton'
 import type { UseMarketAnalysisTimelineResult } from './useMarketAnalysisTimeline'
 
@@ -41,6 +42,10 @@ export function AnalysisDrawerHeaderActions({ timeline, text, onOpenFailures, on
     <HallGroupSelfTestButton
       label={resolveProductKey('pages.intelligence.portal.analysisTimeline.groupSelfTest')}
       runningLabel={resolveProductKey('pages.intelligence.portal.analysisTimeline.groupSelfTestRunning')}
+    />
+    {/* 生成帖子（用户 2026-12-13）：从新闻库捞一条素材，走新的发帖线，不改巳蛇现有链路。 */}
+    <HallPostGenerationButton
+      label={resolveProductKey('pages.intelligence.portal.analysisTimeline.postGeneration')}
     />
     <Button onClick={onOpenFailures} size="small" type="text">{text.failureList}</Button>
     <IconButton

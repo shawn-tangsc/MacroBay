@@ -1,6 +1,7 @@
 import type { BrowserWindow, IpcMain } from 'electron'
 
 import { IpcChannels } from '../../ipc/channels'
+import { postGenerationRunner } from './bypassEmbedPostGenerationRunner'
 import { clampRectToWindow, isUsableBoundsRect, isUsableRect, type BypassEmbedHost, type BypassEmbedRect } from './bypassEmbedHost'
 
 /**
@@ -84,6 +85,14 @@ export function registerBypassEmbedIpc(
     hostOrThrow(event)
     if (input.groupSelfTest === undefined) return { ok: false, step: 'unavailable', detail: '自测未接线', seconds: 0 }
     return await input.groupSelfTest()
+  })
+
+  // 生成帖子：产品侧注册了 runner 就转发；没注册如实回「未接线」，不假装跑过。
+  ipcMain.handle(IpcChannels.bypassEmbedPostGeneration, async (event) => {
+    hostOrThrow(event)
+    const runner = postGenerationRunner()
+    if (runner === undefined) return { ok: false, step: 'unavailable', detail: '生成帖子未接线', seconds: 0 }
+    return await runner()
   })
 
   // 聚焦模式：一条消息一个意思（不折进 setBounds）。幂等由内核保证。

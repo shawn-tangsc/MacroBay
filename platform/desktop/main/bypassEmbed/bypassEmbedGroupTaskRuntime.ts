@@ -136,11 +136,44 @@ const uniqueMembers = (workflow: GroupTaskWorkflow): readonly GroupTaskMember[] 
   const seen = new Set<string>()
   const out: GroupTaskMember[] = []
   for (const member of [workflow.lead, ...workflow.members]) {
-    if (member.id === '' || seen.has(member.id)) continue
-    seen.add(member.id)
+    // 只给了显示名（发帖成员来自角色表、没有 bot id）也照样收：去重键退化成名字，id 稍后统一解析。
+    const key = member.id === '' ? `name:${member.name}` : `id:${member.id}`
+    if (member.name.trim() === '' || seen.has(key)) continue
+    seen.add(key)
     out.push(member)
   }
   return out
+}
+
+/**
+ * 成员 id 补齐：业务只给显示名（发帖的成员来自角色表，没有 bot id），
+ * 运行时按名字去宿主 `state.bots` 里**精确**找一次；找不到就报名字，不去建群。
+ */
+async function resolveMemberIds(
+  rooms: HostRoomClient,
+  members: readonly GroupTaskMember[]
+): Promise<{ ok: true; members: readonly GroupTaskMember[] } | { ok: false; detail: string }> {
+  const missing = members.filter((member) => member.id.trim() === '')
+  if (missing.length === 0) return { ok: true, members }
+  const state = await rooms.readState()
+  if (!state.ok) return { ok: false, detail: `成员读不到：${state.reason}` }
+  const bots = (state.value as { bots?: unknown } | null)?.bots
+  if (!Array.isArray(bots)) return { ok: false, detail: '成员读不到（宿主 state 里没有 bots）' }
+  const byName = new Map<string, string>()
+  for (const entry of bots) {
+    const record = typeof entry === 'object' && entry !== null ? (entry as Record<string, unknown>) : {}
+    const id = typeof record.id === 'string' ? record.id.trim() : ''
+    const name = typeof record.name === 'string' ? record.name.trim() : ''
+    if (id !== '' && name !== '') byName.set(name, id)
+  }
+  const resolved: GroupTaskMember[] = []
+  for (const member of members) {
+    if (member.id.trim() !== '') { resolved.push(member); continue }
+    const id = byName.get(member.name)
+    if (id === undefined) return { ok: false, detail: `成员不在宿主里：${member.name}` }
+    resolved.push({ id, name: member.name })
+  }
+  return { ok: true, members: resolved }
 }
 
 function noticeOf(workflow: GroupTaskWorkflow, members: readonly GroupTaskMember[]): string {
@@ -214,6 +247,22 @@ export async function runGroupTask(input: Readonly<{
     return run
   }
 
+  const resolved = await resolveMemberIds(deps.rooms, members)
+  if (!resolved.ok) {
+    return Object.freeze({
+      workKey: '',
+      workflow,
+      roomId: '',
+      roomName,
+      steps: Object.freeze([]),
+      ok: false,
+      detail: resolved.detail,
+      seconds: 0,
+      nudges: 0,
+      stuckAt: null
+    })
+  }
+
   const nameCheck = groupTaskNameIssueOf(workflow.name)
   if (!nameCheck.ok) {
     // 不合规不建群、不留记录：还没开跑，写了反而让殿里多一条读不懂的行。
@@ -231,14 +280,14 @@ export async function runGroupTask(input: Readonly<{
     })
   }
 
-  const created = await deps.rooms.createRoom({ name: roomName, members: members.map((member) => member.id) })
+  const created = await deps.rooms.createRoom({ name: roomName, members: resolved.members.map((member) => member.id) })
   if (!created.ok) {
     return complete({ ok: false, detail: `建群失败：${created.reason}`, roomId: '', stuckAt: { who: workflow.lead.name, step: '建群' }, msFrom: started })
   }
   const roomId = created.value.roomId
 
   // 设公告：谁、交什么、怎么接力——公告只写任务卡，不写行为规矩（行为规矩在各自 instructions 里）。
-  await deps.rooms.updateRoom({ roomId, notice: noticeOf(workflow, members) })
+  await deps.rooms.updateRoom({ roomId, notice: noticeOf(workflow, resolved.members) })
 
   /** 开场前先落一版「进行中」：读者点进去就能看见这一单已经开跑了。 */
   const runningRun: GroupTaskRun = Object.freeze({

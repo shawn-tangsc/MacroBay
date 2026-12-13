@@ -339,6 +339,8 @@ export const IpcChannels = {
   bypassEmbedFocus: 'platform:bypass-embed-focus',
   /** 殿里「测试群能力」按钮：建群→点名→等交接→回报（主进程跑，不经过渲染层拼流程）。 */
   bypassEmbedGroupSelfTest: 'platform:bypass-embed-group-self-test',
+  /** 殿里「生成帖子」按钮：从新闻库捞一条素材，走群任务运行时让巳蛇那条线出一帖（2026-12-13）。 */
+  bypassEmbedPostGeneration: 'platform:bypass-embed-post-generation',
   /** 花名册（DSH 角色）：列出现状 / 预览重置代价 / 重置单只 / 应用清单差异。 */
   bypassRolesList: 'platform:bypass-roles-list',
   bypassRolesApply: 'platform:bypass-roles-apply',

@@ -1,9 +1,11 @@
 import type { AskBotWorkflow } from '@platform/desktop/main/bypassEmbed/bypassEmbedAskBot'
+import { setPostGenerationRunner } from '@platform/desktop/main/bypassEmbed/bypassEmbedPostGenerationRunner'
 import { setSelfTestMemberSelector } from '@platform/desktop/main/bypassEmbed/bypassEmbedSelfTestMemberPolicy'
 
 import type { WorkLogStore } from '../store/workLogStore'
 import { createTaskGroupRegistry } from '../store/taskGroupRegistry'
 import { registerSelfTestWorkLogSink } from './registerSelfTestWorkLogSink'
+import { createPostGenerationRunner } from './postGenerationWorkflow'
 import { selfTestMemberSelectorOf } from './selfTestMemberPolicy'
 import { registerTaskGroupWithRoomId } from './taskGroupRoomRegistration'
 import { wireNewsWorkflow } from './wireNewsWorkflow'
@@ -47,6 +49,15 @@ export function wireAskBotWorkflows(input: Readonly<{
    * **不注册就等于「挑不到」**，按钮会如实报「成员选择位未注册」——不兜底、不猜。
    */
   setSelfTestMemberSelector(selfTestMemberSelectorOf(input.workLog))
+  /**
+   * 「生成帖子」新线（2026-12-13）：不碰巳蛇现有发帖链路，另起一条走群任务运行时。
+   * 素材从新闻库读，成员与留痕口径都在本文件旁边那个 runner 里。
+   */
+  setPostGenerationRunner(createPostGenerationRunner({
+    workLog: input.workLog,
+    dataDir: input.dataDir,
+    ...(input.log === undefined ? {} : { log: input.log })
+  }))
   wirePostWorkflow({
     register: input.register,
     workLog: input.workLog,
