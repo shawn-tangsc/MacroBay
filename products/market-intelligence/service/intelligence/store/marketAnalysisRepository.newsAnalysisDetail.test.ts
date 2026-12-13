@@ -34,6 +34,7 @@ const JUDGEMENT = Object.freeze({
 
 type DetailReaders = Readonly<{
   newsJudgementOf?: (itemId: string) => import('../../../contracts/newsWorkLogContent').NewsWorkLogJudgement | undefined
+  magnitudeOf?: (itemId: string) => import('../news-sentiment/newsSentimentMagnitude').NewsMagnitude | undefined
   isDeepReviewTransferred?: (runId: string) => boolean
 }>
 
@@ -126,4 +127,18 @@ describe('殿详情：申猴新闻分析投影接上装配', () => {
     expect(detail.items.at(-1)?.deepReviewTransferred).toBeUndefined()
     sqlite.close()
   })
+
+  it('量级与受众经 setDetailReaders 注入：详情 why 有量级三字段与受众', () => {
+    const sqlite = createMarketAnalysisSqlite(':memory:')
+    const repository = succeededRepository(sqlite, {
+      newsJudgementOf: itemId => (itemId === ITEM_ID ? { titleZh: '参议院即将在停摆期限前数小时审议资金法案', audience: '矿企' } : undefined),
+      magnitudeOf: () => ({ magnitude: 7, systemic: false, sensitivity: 'medium' })
+    }, true)
+
+    const detail = repository.workLogRead.detail(workKeyOf(sqlite.database))
+    expect(detail.newsAnalysisDetail?.why).toEqual({ magnitude: 7, systemic: false, sensitivity: 'medium', audience: '矿企' })
+    expect(detail.newsAnalysisDetail?.verdict?.line).toBe('矿企')
+    sqlite.close()
+  })
+
 })

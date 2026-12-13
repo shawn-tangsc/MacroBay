@@ -93,4 +93,13 @@ describe('殿行判定读口', () => {
     // 就不写 summary —— 不回头拿「中性 · 强度 3/5」顶上，那是内部标签。
     expect(content).toEqual({ object: '参议院即将在停摆期限前数小时审议资金法案' })
   })
+
+  it('受众标签也带走：audience_tag 有值就出现，缺席则不出现', () => {
+    const withAudience = createNewsSentimentJudgementReader({ openStore: () => storeWith([{ ...REAL, audienceTag: '矿企' }]) })
+    expect(withAudience(ITEM_ID)?.audience).toBe('矿企')
+    // 旧行没有这一列：键不出现，不写空串。
+    const without = createNewsSentimentJudgementReader({ openStore: () => storeWith([REAL]) })
+    expect(without(ITEM_ID)?.audience).toBeUndefined()
+  })
+
 })

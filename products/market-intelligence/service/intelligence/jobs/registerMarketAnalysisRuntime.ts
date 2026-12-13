@@ -132,6 +132,8 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
   newsPushMagnitudeOf?: import('../analysis/analysisLineRegistry').AnalysisLinePersistDeps['newsPushMagnitudeOf']
   /** 殿行要的「这条新闻判成什么」读口（评分库，装配处注入）；读不到给 undefined，殿行只缺「结果」那半句。 */
   newsJudgementOf?: (itemId: string) => import('../../../contracts/newsWorkLogContent').NewsWorkLogJudgement | undefined
+  /** 殿详情量级三字段读口（评分库 scoring_json）；缺省＝不知道，整块缺席、不回落 strength。 */
+  magnitudeOf?: (itemId: string) => import('../news-sentiment/newsSentimentMagnitude').NewsMagnitude | undefined
   /** 自动分析冷启动基线；缺省时新闻闸把每条判「还没启用」并各记一行 skipped，可见可查。 */
   newsAnalysisBaseline?: Readonly<{ read: () => string | undefined; init: (now: string) => string }>
   dataDir: string
@@ -167,7 +169,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     storage: analysisSqlite,
     ...(input.newsJudgementOf === undefined ? {} : { newsJudgementOf: input.newsJudgementOf })
   })
-  repository.workLogRead.setDetailReaders?.({ ...(input.newsJudgementOf === undefined ? {} : { newsJudgementOf: input.newsJudgementOf }), isDeepReviewTransferred: (runId: string) => newsDeepReview?.isTransferred(runId) === true })
+  repository.workLogRead.setDetailReaders?.({ ...(input.newsJudgementOf === undefined ? {} : { newsJudgementOf: input.newsJudgementOf }), ...(input.magnitudeOf === undefined ? {} : { magnitudeOf: input.magnitudeOf }), isDeepReviewTransferred: (runId: string) => newsDeepReview?.isTransferred(runId) === true })
   /**
    * 资金面工作记录（用户 2026-12-09）：与殿同一个库，一行一次工作。
    * 写失败只留日志——台账不改分析结果（`createCapitalWorkWriter` 内部已包 try）。

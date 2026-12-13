@@ -133,6 +133,8 @@ export type WorkLogStoreOptions = Readonly<{
 /** 殿详情的两个跨库读口（装配根在拿到评分库与选题包库之后注入）。 */
 export type WorkLogDetailReaders = Readonly<{
   newsJudgementOf?: (itemId: string) => import('../../../contracts/newsWorkLogContent').NewsWorkLogJudgement | undefined
+  /** 量级三字段（评分库 scoring_json）：详情「为什么值得分析」用；缺席整块不画。 */
+  magnitudeOf?: (itemId: string) => import('../news-sentiment/newsSentimentMagnitude').NewsMagnitude | undefined
   isDeepReviewTransferred?: (runId: string) => boolean
 }>
 
@@ -324,9 +326,11 @@ export function createWorkLogStore(database: DatabaseSync, options: WorkLogStore
     if (typeof runId !== 'string' || runId === '') return base
     let newsAnalysisDetail: import('./newsAnalysisDetail').NewsAnalysisDetail | undefined
     try {
+      const magnitudeOf = detailReaders.magnitudeOf
       newsAnalysisDetail = newsAnalysisDetailOf(database, runId, {
         ...(latest.tokens === undefined ? {} : { tokens: latest.tokens }),
-        judgementOf
+        judgementOf,
+        ...(magnitudeOf === undefined ? {} : { magnitudeOf })
       })
     } catch {
       newsAnalysisDetail = undefined

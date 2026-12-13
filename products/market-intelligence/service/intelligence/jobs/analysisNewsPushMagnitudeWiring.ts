@@ -23,3 +23,19 @@ export function createNewsPushMagnitudeOf(storeOf: () => NewsMagnitudeStore | un
 }
 
 export type { NewsMagnitude }
+
+/**
+ * 殿详情投影用的「按 itemId 读量级」：门面同样**每次现取 store**——评分库重建会换实例，
+ * 缓存构造那一刻的指针，重建之后详情就永远没有量级（与推送那条同一个坑）。
+ *
+ * readNewsMagnitudeOf 的 eventGroupId 是推送口的入参；详情只有 itemId，传空串不参与计算。
+ */
+export function createNewsDetailMagnitudeOf(
+  storeOf: () => NewsMagnitudeStore | undefined
+): (itemId: string) => NewsMagnitude | undefined {
+  return (itemId) => {
+    const store = storeOf()
+    if (store === undefined) return undefined
+    return readNewsMagnitudeOf(store, { eventGroupId: '', itemId })
+  }
+}

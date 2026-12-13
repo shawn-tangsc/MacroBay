@@ -25,7 +25,7 @@ import { createMarketAnalysisSettingsJsonStorage, createMarketAnalysisSettingsSt
 import { createMarketAnalysisSettingsService } from './application/marketAnalysisSettingsService'
 import { createAnalysisWebEvidenceLookup } from './analysis/analysisWebEvidenceLookup'
 import { createWorkLogNewsJudgement } from './news-sentiment/workLogNewsJudgementInjection'
-import { createNewsPushMagnitudeOf } from './jobs/analysisNewsPushMagnitudeWiring'
+import { createNewsDetailMagnitudeOf, createNewsPushMagnitudeOf } from './jobs/analysisNewsPushMagnitudeWiring'
 import { registerMarketAnalysisRuntime } from './jobs/registerMarketAnalysisRuntime'
 import { createModelNetworkReadinessGate } from './analysis/modelNetworkReadiness'
 import { registerIntelligenceJobs } from './jobs/registerIntelligenceJobs'
@@ -409,7 +409,7 @@ export function createIntelligenceRuntimes(input: {
   const newsJudgementOf = createWorkLogNewsJudgement({ storeOf: () => newsSentimentExposure.store, ...(hooks?.log === undefined ? {} : { log: hooks.log }) })
   const marketAnalysisRuntime = registerMarketAnalysisRuntime({
     jobRuntime,
-    newsPushMagnitudeOf: createNewsPushMagnitudeOf(() => newsSentimentExposure.store),
+    newsPushMagnitudeOf: createNewsPushMagnitudeOf(() => newsSentimentExposure.store), magnitudeOf: createNewsDetailMagnitudeOf(() => newsSentimentExposure.store),
     newsJudgementOf,
     ...(newsSentimentExposure.enrichment === undefined ? {} : { newsBodyEnrichment: { enrichItems: newsSentimentExposure.enrichment.enrichItems } }), // 正文缺失时现场取
     ...(input.recordDragonHall === undefined ? {} : { recordDragonHall: input.recordDragonHall }),

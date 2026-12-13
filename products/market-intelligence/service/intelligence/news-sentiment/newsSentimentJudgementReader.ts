@@ -26,6 +26,8 @@ export type NewsSentimentJudgementRead = Readonly<{
   strength?: number
   /** 判定结论一句（可能自带「偏空：」这类方向前缀，去前缀是纯函数的事）。 */
   reasonText?: string
+  /** 谁最关心（audience_tag）：殿详情「为什么值得分析」与结论行要用；缺席＝没这一列/没答出。 */
+  audience?: string
 }>
 
 /** 读口：给条目 id，给殿行要的字段；读不到就是 `undefined`。 */
@@ -55,13 +57,15 @@ export function newsSentimentJudgementOf(
   const title = present(record.title)
   const titleZh = present(record.titleZh)
   const reasonText = present(record.reasonText)
+  const audience = present(record.audienceTag)
   return {
     itemId: id,
     polarity: record.polarity,
     ...(record.strength === undefined ? {} : { strength: record.strength }),
     ...(title === undefined ? {} : { title }),
     ...(titleZh === undefined ? {} : { titleZh }),
-    ...(reasonText === undefined ? {} : { reasonText })
+    ...(reasonText === undefined ? {} : { reasonText }),
+    ...(audience === undefined ? {} : { audience })
   }
 }
 
