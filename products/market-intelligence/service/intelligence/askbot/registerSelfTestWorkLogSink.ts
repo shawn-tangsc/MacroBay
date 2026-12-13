@@ -59,6 +59,10 @@ export function registerSelfTestWorkLogSink(input: Readonly<{
       })
       if (result === 'unmapped') {
         input.log?.('warn', 'bypass-embed.self-test-record-unmapped', { actorKey: row.botName })
+      } else if (result === 'disabled') {
+        // 灰着的两只（午马/亥猪）没有写点——**这是契约规定的**，不是失败。
+        // 早先这里静默吞掉，殿里少两行却一条日志都没有；现在至少能查「为什么没那两行」。
+        input.log?.('info', 'bypass-embed.self-test-record-skipped', { actorKey: row.botName, reason: 'disabled' })
       }
     }
 
@@ -83,7 +87,19 @@ export function registerSelfTestWorkLogSink(input: Readonly<{
         payload: {
           roomName: outcome.roomName,
           members: outcome.steps.map((step) => step.actorKey),
-          steps: outcome.steps.map((step, index) => ({ at, actor: step.actorKey, data: step.summary, ms: index === 0 ? 0 : 0 })),
+          /**
+           * 每步都要有**自己的时刻与用时**（用户 2026-12-13）：早先这里两行共用写入时刻、
+           * `ms` 一律 0，详情里的「时刻 · 用时」两列等于假数据。平台现在带 `at`/`ms`，
+           * 缺了才回落到写入时刻（不编一个看起来像真的耗时）。
+           */
+          steps: outcome.steps.map((step) => ({
+            at: new Date(step.at ?? Date.parse(at)).toISOString(),
+            actor: step.actorKey,
+            data: step.summary,
+            ms: step.ms ?? 0
+          })),
+          calledFirst: outcome.steps[0]?.actorKey ?? '',
+          handoff: outcome.steps[1]?.actorKey ?? '',
           ok: outcome.ok,
           detail: outcome.detail,
           seconds: outcome.seconds,

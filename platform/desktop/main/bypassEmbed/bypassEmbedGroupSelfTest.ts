@@ -94,6 +94,8 @@ export async function runGroupSelfTest(deps: GroupSelfTestDeps): Promise<GroupSe
 
   const deadline = now() + timeoutMs
   let sawFirst = false
+  /** 第一条发言被看到的时刻（`at` 与第一条的 `ms` 都要它）；0 表示还没看到。 */
+  let firstSpokeAt = 0
   while (now() < deadline) {
     await sleep(pollMs)
     const progress = await deps.client.progress(roomId)
@@ -101,6 +103,7 @@ export async function runGroupSelfTest(deps: GroupSelfTestDeps): Promise<GroupSe
     const said = progress.value.flatMap((entry) => entry.replies)
     const spoke = said.length
     if (spoke >= 1) sawFirst = true
+    if (spoke >= 1 && firstSpokeAt === 0) firstSpokeAt = now()
     // 两条以上发言 = 第一个人回了、并把活交给了第二个人（第二个人也回了）。
     if (spoke >= 2) {
       /**
@@ -111,15 +114,18 @@ export async function runGroupSelfTest(deps: GroupSelfTestDeps): Promise<GroupSe
       /**
        * 每个角色上报的**自己那一份数据**（用户 2026-12-13：随机数也行）：
        * 直接取群里那两条发言的原文，谁说的就记在谁名下——不替他们编结论。
+       * `at` / `ms` 记的是**这两条各自被看到的时刻与间隔**（详情里的「用时」列靠它，不能都写 0）。
        */
       const textOf = (row: unknown): string => {
         const record = typeof row === 'object' && row !== null ? (row as Record<string, unknown>) : {}
         const text = typeof record.text === 'string' ? record.text.trim() : ''
         return text === '' ? '（这一条没有正文）' : text
       }
+      const secondSpokeAt = now()
+      const firstAt = firstSpokeAt === 0 ? secondSpokeAt : firstSpokeAt
       const steps = [
-        { actorKey: first.name, summary: textOf(said[0]) },
-        { actorKey: second.name, summary: textOf(said[1] ?? said[0]) }
+        { actorKey: first.name, summary: textOf(said[0]), at: firstAt, ms: Math.max(0, firstAt - started) },
+        { actorKey: second.name, summary: textOf(said[1] ?? said[0]), at: secondSpokeAt, ms: Math.max(0, secondSpokeAt - firstAt) }
       ]
       await deliverGroupSelfTestOutcome({ roomName, ok: true, step: 'done', detail: '通过', seconds: elapsedSeconds(), steps })
       return { ok: true, steps, step: 'done', detail: '通过', seconds: elapsedSeconds(), roomName }

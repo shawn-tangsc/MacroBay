@@ -4,7 +4,19 @@
  * 平台不碰产品数据：这里只留一个注册位，产品在启动时把「写记录 / 推手机」的实现注册进来，
  * 自测跑完把结果交出去。没注册就什么都不做——调用方据此不声称「已写记录」。
  */
-export type GroupSelfTestStepOutcome = Readonly<{ actorKey: string; summary: string }>
+/**
+ * 每个角色交的那一份：`summary` 是它自己说的原文（不替它编），
+ * `at` / `ms` 是**这一次交付的时刻与用时**（详情抽屉要画「时刻 · 交了什么 · 用时」，
+ * 早先这里是同一个时刻、用时写 0，等于三列有两列是假的——用户 2026-12-13 要求每个角色都上报数据）。
+ */
+export type GroupSelfTestStepOutcome = Readonly<{
+  actorKey: string
+  summary: string
+  /** 从平台开口起算、这条发言被看到的毫秒时刻。 */
+  at?: number
+  /** 这条交付花了多久（毫秒）：第一条从开口算，第二条从第一条被看到算。 */
+  ms?: number
+}>
 
 export type GroupSelfTestOutcomeValue = Readonly<{
   roomName: string

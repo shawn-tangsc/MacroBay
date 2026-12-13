@@ -101,3 +101,23 @@ describe('测试群能力：自测链', () => {
     expect(result.step).toBe('call-second')
     expect(result.detail).toContain('没把活交给')
   })
+
+describe('测试群能力：每步的时刻与用时', () => {
+  it('两条发言各自带时刻与间隔，不共用同一个时刻、不写 0', async () => {
+    const { client } = makeClient({ repliesAfter: 2 })
+    let now = 0
+    const result = await runGroupSelfTest({
+      client,
+      members: async () => members,
+      now: () => now,
+      sleep: async (ms) => { now += ms },
+      timeoutMs: 10_000,
+      pollMs: 100
+    })
+    expect(result.steps).toHaveLength(2)
+    expect(result.steps[0]!.at).toBe(100)
+    expect(result.steps[0]!.ms).toBe(100)
+    expect(result.steps[1]!.at).toBe(200)
+    expect(result.steps[1]!.ms).toBe(100)
+  })
+})
