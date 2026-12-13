@@ -19,8 +19,6 @@ import type {
 } from '../application/intelligenceWorkspaceQueries'
 import type { NewsSentimentQuery } from '../schema/newsSentiment'
 import { enqueueIntelligencePipelineJobs } from '../jobs/enqueueIntelligencePipelineJobs'
-import { createNewsPushLedgerStore, newsPushLedgerPolicy } from '../news-sentiment/newsPushLedgerStore'
-import { createNewsPushOutletService } from '../news-sentiment/newsPushOutletService'
 import { INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB, INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB } from '../jobs/intelligenceJobIds'
 import { INTELLIGENCE_IPC_METHODS } from '../../../contracts/intelligenceIpcMethods'
 import type { PushChannelsResolution } from '@platform/notifications/delivery/pushChannelResolution'
@@ -52,37 +50,6 @@ export function getIntelligenceService(intelligenceModule: IntelligenceModule) {
     })
   }
   return intelligenceService
-}
-
-let newsPushOutletService: ReturnType<typeof createNewsPushOutletService> | null = null
-
-/**
- * 开关请求的校验：`enabled` 必须是布尔；水位缺省取服务端「现在」，给了就必须是可读的 ISO 时刻。
- * 单独抽出来是因为这里**有判断**（而转发本身没有），能被用例证明。
- */
-export function parseOutletSwitchPayload(payload: unknown): { enabled: boolean; at: string } {
-  const input = (payload ?? {}) as { enabled?: unknown; at?: unknown }
-  if (typeof input.enabled !== 'boolean') throw new Error('enabled must be a boolean.')
-  const at = typeof input.at === 'string' ? input.at : new Date().toISOString()
-  if (Number.isNaN(Date.parse(at))) throw new Error('at must be an ISO instant.')
-  return { enabled: input.enabled, at }
-}
-
-/**
- * 「情报 × 设置 × 通知」第四条开关（舆情提醒）的服务侧入口。
- *
- * 两个通道只做转发：**基线由 `setEnabled` 内部算**，IPC 层不传 itemId、也不碰账本文件；
- * 状态只有 `state()` 一个来源，页面不许缓存。
- */
-function getNewsPushOutletService(module: IntelligenceModule) {
-  if (!newsPushOutletService) {
-    newsPushOutletService = createNewsPushOutletService({
-      ledger: createNewsPushLedgerStore(join(getProductDataDir(), newsPushLedgerPolicy.fileName)),
-      listItems: () =>
-        module.pipeline.listItems().map((item) => ({ itemId: item.itemId, publishedAt: item.publishedAt ?? '' }))
-    })
-  }
-  return newsPushOutletService
 }
 
 export function registerIntelligenceIpc(
@@ -161,31 +128,6 @@ export function registerIntelligenceIpc(
         : { state: 'unavailable' as const, enabledChannelCount: resolved.enabledChannelCount, multiple: false }
     })
   }
-
-  register(PRODUCT_ID, INTELLIGENCE_IPC_METHODS.getNewsPushOutletState, async () =>
-    getNewsPushOutletService(intelligenceModule).state()
-  )
-
-  register(PRODUCT_ID, INTELLIGENCE_IPC_METHODS.setNewsPushOutletEnabled, async (payload) => {
-    const { enabled, at } = parseOutletSwitchPayload(payload)
-    return getNewsPushOutletService(intelligenceModule).setEnabled(enabled, at)
-  })
-
-  // 强度门槛（弱/中/强）：读与写都只碰这一份存储。写只收三档之一，非法值原样退回原值，
-  // 页面读回的值说了算——不在这一层替读者「修」成看起来合理的档。
-  // 存储住在评分服务里（判定读的也是它那一份）：没有它就等于舆情不可用，报错而不是给个默认值。
-  const pushThresholdStore = () => {
-    const store = intelligenceModule.newsSentiment.scoring?.pushThreshold
-    if (!store) throw new Error('News sentiment is unavailable.')
-    return store
-  }
-
-  register(PRODUCT_ID, INTELLIGENCE_IPC_METHODS.getNewsPushThreshold, async () => pushThresholdStore().read())
-
-  register(PRODUCT_ID, INTELLIGENCE_IPC_METHODS.saveNewsPushThreshold, async (payload) => {
-    const patch = (payload ?? {}) as { pushThreshold?: unknown }
-    return pushThresholdStore().write({ pushThreshold: patch.pushThreshold })
-  })
 
   register(PRODUCT_ID, INTELLIGENCE_IPC_METHODS.getTimeline, async (payload) => {
     const query = (payload ?? {}) as { filter?: 'active-exposure' | 'watchlist' | 'both' | 'all'; limit?: number }
