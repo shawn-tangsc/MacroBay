@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { broadcastSummaryLineOf, failedReasonLineOf, FAILED_REASON_MAX } from './zodiacHallCardLines'
+import { broadcastSummaryLineOf, failedReasonLineOf, hallSecondLineOf, HALL_SECOND_LINE_MAX } from './zodiacHallCardLines'
 
 /**
  * 播报行那一条「期次 · 发布日 · 摘要」（Chief 2026-12-11）。
@@ -69,17 +69,49 @@ describe('失败行第二行的原因（用户 2026-12-13 真机：只有对象�
     }
   })
 
-  it('② 长原因截断成一行（不超过上限 + 省略号），不换行', () => {
-    const line = failedReasonLineOf({
-      status: 'failed',
-      payload: { detail: '卡在 巳蛇 · 新闻编辑部（第 3 棒：审稿连续三轮打回仍未通过，素材里的读数与正文对不上，需要重新核对后重写）' },
-      unrecordedText: UNRECORDED
-    })
-    expect(line.length).toBeLessThanOrEqual(FAILED_REASON_MAX + 1)
-    expect(line.endsWith('…')).toBe(true)
+  it('② 长原因不再截断：整句原样给（用户 2026-12-14：原因截了就永远读不到）', () => {
+    const detail = '审正文连续 2 轮打回，仍未通过（审稿人：巳蛇 · 新闻编辑部）'
+    const line = failedReasonLineOf({ status: 'failed', payload: { detail }, unrecordedText: UNRECORDED })
+    expect(line).toBe(detail)
+    expect(line).not.toContain('…')
     expect(line).not.toContain('\n')
-    // 只取第一句：后面那句不跟上来。
-    expect(line).not.toContain('需要重新核对')
+  })
+
+  it('②b 第二行拆两段：长对象 + 短原因 → 对象被压、原因完整且不带省略号', () => {
+    const reason = '审正文连续 2 轮打回，仍未通过（审稿人：巳蛇 · 新闻编辑部）'
+    const line = hallSecondLineOf({
+      object: '关于〈US Leveraged Chip ETFs Repeat Korea\u2019s $12 Billion Wipeout〉的帖子',
+      reason
+    })
+    expect(line.objectClipped).toBe(true)
+    expect(line.object.endsWith('…')).toBe(true)
+    // 原因永远是原文：一字不少、不带省略号、以句末「）」收尾。
+    expect(line.reason).toBe(reason)
+    expect(line.reason).not.toContain('…')
+    expect(line.reason.endsWith('）')).toBe(true)
+  })
+
+  it('②c 短对象 + 长原因：对象不压，原因优先占满一行', () => {
+    const reason = '审正文连续 2 轮打回，仍未通过（审稿人：巳蛇 · 新闻编辑部）；最后一次发言：这一版还是不行，需要重写第二段'
+    const line = hallSecondLineOf({ object: '关于〈某新闻〉的帖子', reason })
+    expect(line.objectClipped).toBe(false)
+    expect(line.reason).toBe(reason)
+    expect([...line.reason].length).toBeGreaterThan(HALL_SECOND_LINE_MAX / 2)
+  })
+
+  it('②d 实在放不下：丢掉对象，原因独占第二行（绝不压原因）', () => {
+    const reason = '审正文连续 2 轮打回，仍未通过（审稿人：巳蛇 · 新闻编辑部）'
+    const line = hallSecondLineOf({ object: '关于〈某新闻〉的帖子', reason })
+    const long = hallSecondLineOf({ object: `${'关于〈某个特别长的标题〉的帖子'.repeat(6)}`, reason })
+    expect(line.object).toBe('关于〈某新闻〉的帖子')
+    expect(long.reason).toBe(reason)
+    expect(long.object === '' || long.objectClipped).toBe(true)
+  })
+
+  it('②e 没有原因就不是失败行：对象原样给，不拆段', () => {
+    expect(hallSecondLineOf({ object: '关于〈某新闻〉的帖子', reason: '' })).toEqual({
+      object: '关于〈某新闻〉的帖子', objectClipped: false, reason: ''
+    })
   })
 
   it('③ 成功行与进行中行不出现原因（逐字不变）', () => {

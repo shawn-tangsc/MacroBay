@@ -90,7 +90,11 @@ export function cardSubjectOf(input: Readonly<{
  * 3. 翻不出人话（只剩英文码 / 空的）→ 调用方给的那句「未记录原因」，不许把码直接印上屏。
  * 4. 过长截断，保持一行。
  */
-export const FAILED_REASON_MAX = 48
+/**
+ * 第二行一行大约放得下的字数（汉字按 1 个字算）：对象与原因共用一个预算。
+ * 原因永远完整，超预算时只压对象（用户 2026-12-14：对象截了还能在详情看全，原因截了就永远读不到）。
+ */
+export const HALL_SECOND_LINE_MAX = 56
 
 export function failedReasonLineOf(input: Readonly<{
   status: string
@@ -111,7 +115,42 @@ export function failedReasonLineOf(input: Readonly<{
     .trim()
   // 只剩英文/码 = 翻不出人话，照实说没记到，不印码。
   if (cleaned === '' || !/[\u4e00-\u9fa5]/u.test(cleaned)) return input.unrecordedText
-  return cleaned.length > FAILED_REASON_MAX ? `${cleaned.slice(0, FAILED_REASON_MAX)}…` : cleaned
+  // **不截断**（用户 2026-12-14）：原因截了就永远读不到；放不下由组合函数去压对象、由 CSS 给对象省略号。
+  return cleaned
+}
+
+/**
+ * 失败行第二行的两段结构（用户 2026-12-14 真机：「卡在 巳蛇 · 新闻编辑部…」被列表截成半句）：
+ * **对象可以压、原因永远完整**。
+ *
+ * 压的判据在这里（不是 CSS 量宽，jsdom 里量不出来）：对象与原因共用一个字数预算，
+ * 原因按原文占满，剩下的给对象；对象超了就截到预算并标 `objectClipped: true`。
+ * 原因那一段永远不出现省略号——渲染层只负责把它 `flex: 0 0 auto` 地整段排出来。
+ */
+export type HallSecondLine = Readonly<{
+  object: string
+  /** 对象被压过（已带省略号）：既给样式层，也给用例一个可断的事实。 */
+  objectClipped: boolean
+  /** 原因：完整原文（无省略号）。 */
+  reason: string
+}>
+
+export function hallSecondLineOf(input: Readonly<{
+  /** 第二行的对象（没有就空串）。 */
+  object: string
+  /** 失败原因（没有就空串＝不是失败行）。 */
+  reason: string
+}>): HallSecondLine {
+  const reason = input.reason.trim()
+  if (reason === '') return Object.freeze({ object: input.object, objectClipped: false, reason: '' })
+  const object = input.object.trim()
+  if (object === '') return Object.freeze({ object: '', objectClipped: false, reason })
+  // 「 · 」占 3 个字；对象至少留 8 个字，否则不如整段丢掉对象、让原因独占一行。
+  const budget = HALL_SECOND_LINE_MAX - [...reason].length - 3
+  if (budget < 8) return Object.freeze({ object: '', objectClipped: false, reason })
+  const chars = [...object]
+  if (chars.length <= budget) return Object.freeze({ object, objectClipped: false, reason })
+  return Object.freeze({ object: `${chars.slice(0, budget - 1).join('')}…`, objectClipped: true, reason })
 }
 
 /** 动作词表的键前缀（对象表不是句子，不该进 `HALL_TEXT_KEYS`）。 */

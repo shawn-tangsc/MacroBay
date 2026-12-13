@@ -16,7 +16,7 @@ import { OX_DIVISION_LEAD_AGENT_ID, type OxDivisionMember, type OxDivisionMember
 import { actorAvatarOf } from './avatars'
 import type { PostRunSource } from '../../../../contracts/postRunSource'
 import { accountConflictOf, runConclusionOf } from './postRunOutcome'
-import { activityLineOf, broadcastSummaryLineOf, cardHeadAndSubjectOf, failedReasonLineOf, latestPerWorkKey } from './zodiacHallCardLines'
+import { activityLineOf, broadcastSummaryLineOf, cardHeadAndSubjectOf, failedReasonLineOf, hallSecondLineOf, latestPerWorkKey } from './zodiacHallCardLines'
 import { HallUsageLine } from './zodiacHallUsage'
 import { WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE } from '../../../../service/intelligence/store/workLogFacts'
 import './zodiacHallDetailDefaults'
@@ -402,10 +402,11 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
                     summary: item.summary,
                     unrecordedText: set(HALL_TEXT_KEYS.failedReasonUnrecorded)
                   })
-                  /** 失败行：对象 + 「 · 」 + 原因；没有对象就只给原因。 */
-                  const failedSecondLine = failureReason === ''
-                    ? ''
-                    : [cardSubject, failureReason].filter((part) => part !== '').join(' · ')
+                  /**
+                   * 失败行第二行拆成两段（用户 2026-12-14：一行放不下时**保原因、截对象**）。
+                   * 压哪个由 hallSecondLineOf 判（不在样式里赌量宽）；原因那一段永远完整、不加省略号。
+                   */
+                  const failedLine = hallSecondLineOf({ object: cardSubject, reason: failureReason })
                   return (
                     <li key={item.workKey} data-actor={item.actorKey}>
                       <button type="button" className="zodiac-hall__row zodiac-hall__card" aria-label={set(HALL_TEXT_KEYS.openDetail)} aria-expanded={detail?.workKey === item.workKey ? true : false} onClick={() => props.onOpen(item.workKey)}>
@@ -416,8 +417,16 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
                           <HallUsageLine resolveText={set} tokens={item.tokens} />
                           <StatusPill tone={toneOf(concludedStatus as WorkLogListItem['status'])} labelKey={statusKey(concludedStatus as WorkLogListItem['status'])} resolveText={set} />
                         </span>
-                        {failedSecondLine !== ''
-                          ? <span className="zodiac-hall__card-title">{failedSecondLine}</span>
+                        {failedLine.reason !== ''
+                          ? <span className="zodiac-hall__card-title zodiac-hall__card-title--split">
+                            {failedLine.object === ''
+                              ? null
+                              : <>
+                                <span className="zodiac-hall__card-object">{failedLine.object}</span>
+                                <span className="zodiac-hall__card-sep">{' · '}</span>
+                              </>}
+                            <span className="zodiac-hall__card-reason">{failedLine.reason}</span>
+                          </span>
                           : cardSubject === ''
                             ? null
                             : <span className="zodiac-hall__card-title">{cardSubject}</span>}

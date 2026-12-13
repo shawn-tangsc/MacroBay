@@ -41,7 +41,9 @@ const t = (key: string, params: Record<string, string | number> = {}): string =>
   resolveProductTextKey('zh-CN', key).replace(/\{(\w+)\}/g, (_, name: string) => String(params[name] ?? ''))
 
 const idle = (overrides: Partial<WorkLogFeedState> = {}): WorkLogFeedState => ({
-  items: [], cursor: 0, status: 'ready', unreadable: false, pendingNewRecords: 0, cursorReset: false, activity: null, ...overrides
+  items: [], cursor: 0, status: 'ready', unreadable: false, pendingNewRecords: 0, cursorReset: false, activity: null,
+  // 这一层是纯渲染夹具：默认「还有更早的」「没在取」，不接读口。
+  hasMore: true, loadingOlder: false, ...overrides
 })
 
 function render(feed: WorkLogFeedState, extra: Partial<Parameters<typeof ZodiacHall>[0]> = {}) {
@@ -495,7 +497,7 @@ describe('殿列表顺序：跨日期与组内都是最新在上（用户 2026-1
     const folded = mergeWorkLogItems([], items)
     expect(folded.filter((item) => item.workKey === 'run:late')).toHaveLength(1)
     const view = render(
-      { items: folded, cursor: 6, status: 'ready', unreadable: false, pendingNewRecords: 0, cursorReset: false, activity: null },
+      { items: folded, cursor: 6, status: 'ready', unreadable: false, pendingNewRecords: 0, cursorReset: false, activity: null, hasMore: true, loadingOlder: false },
       { timeOf: (iso: string) => iso.slice(11, 16) }
     )
     const days = [...view.querySelectorAll('.zodiac-hall__day-title')].map((node) => node.textContent)
@@ -539,7 +541,7 @@ describe('卡片两行：第一行「干支 · 场所 · 动作」、第二行�
     } as WorkLogListItem
     const view = render({
       items: [item], cursor: 1, status: 'ready', unreadable: false,
-      pendingNewRecords: 0, cursorReset: false, activity: null
+      pendingNewRecords: 0, cursorReset: false, activity: null, hasMore: true, loadingOlder: false
     })
     const head = view.querySelector('.zodiac-hall__card-who')?.textContent ?? ''
     expect(head).toBe('申猴 · 情报黑市 · 新闻分析')
@@ -564,7 +566,7 @@ describe('卡片两行：第一行「干支 · 场所 · 动作」、第二行�
     expect(isReportableWorkLogOf(item as never)).toBe(false)
     const view = render({
       items: [item], cursor: 2, status: 'ready', unreadable: false,
-      pendingNewRecords: 0, cursorReset: false, activity: null
+      pendingNewRecords: 0, cursorReset: false, activity: null, hasMore: true, loadingOlder: false
     })
     expect(view.querySelector('li[data-actor="zodiac-monkey"]')).not.toBeNull()
   })
@@ -646,5 +648,42 @@ describe('殿行「已转深评」小字（用户 2026-12-12）', () => {
     const view = render(idle({ items: [row(false)] }))
     expect(view.querySelector('.zodiac-hall__transferred')).toBeNull()
     expect(view.textContent).not.toContain('已转深评')
+  })
+})
+
+/**
+ * 失败行第二行拆两段（用户 2026-12-14 真机：「卡在 巳蛇 · 新闻编辑部…」被截成半句）。
+ * 断的是 DOM 结构：对象与原因是两个 span，原因那一段是完整原文（不带省略号）。
+ */
+describe('失败行第二行：对象一段、原因一段，原因永远完整', () => {
+  const at = '2026-12-14T01:26:00.000Z'
+  const reason = '审正文连续 2 轮打回，仍未通过（审稿人：巳蛇 · 新闻编辑部）'
+  const failedRow = (seq: number, object: string) => ({
+    seq, workKey: `run:failed-${String(seq)}`, revision: 1, actorKey: 'zodiac-snake' as const,
+    moduleId: 'market-intelligence', eventKind: 'ai-action' as const, status: 'failed' as const,
+    titleKey: 'pages.intelligence.portal.dashboard.workLog.title.snake.aiAction', titleParams: { object },
+    occurredAt: at, recordedAt: at, bodyState: 'ok' as const, detailRef: {}, payload: { detail: reason }
+  })
+
+  it('长对象被压（省略号在对象尾部）、原因整段在 reason 那个 span 里', () => {
+    const view = render(idle({
+      items: [failedRow(31, '关于〈US Leveraged Chip ETFs Repeat Korea\\u2019s $12 Billion Wipeout〉的帖子')] as never
+    }))
+    const object = view.querySelector('.zodiac-hall__card-object')
+    const reasonNode = view.querySelector('.zodiac-hall__card-reason')
+    expect(object, '对象单独一个 span（可压）').not.toBeNull()
+    expect(reasonNode, '原因单独一个 span（不参与收缩）').not.toBeNull()
+    expect(object!.textContent?.endsWith('…')).toBe(true)
+    // 原因完整：一字不少、不带省略号。
+    expect(reasonNode!.textContent).toBe(reason)
+    expect(reasonNode!.textContent).not.toContain('…')
+    // 拆两段后整行仍是「对象 · 原因」的可读顺序。
+    expect(view.querySelector('.zodiac-hall__card-title')?.textContent).toContain(' · ')
+  })
+
+  it('只有原因（没有对象）：不画对象段与分隔符', () => {
+    const view = render(idle({ items: [failedRow(32, '')] as never }))
+    expect(view.querySelector('.zodiac-hall__card-object')).toBeNull()
+    expect(view.querySelector('.zodiac-hall__card-reason')?.textContent).toBe(reason)
   })
 })

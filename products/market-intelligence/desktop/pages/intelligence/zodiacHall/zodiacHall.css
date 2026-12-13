@@ -401,6 +401,11 @@
   display: block; margin: 8px 0 0; font-size: 13px; line-height: 1.5;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+/* 失败行第二行：对象可压（省略号在对象尾部），原因整段不参与收缩（用户 2026-12-14：保原因、截对象）。 */
+.zodiac-hall__card-title--split { display: flex; align-items: baseline; min-width: 0; }
+.zodiac-hall__card-object { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zodiac-hall__card-sep { flex: 0 0 auto; }
+.zodiac-hall__card-reason { flex: 0 0 auto; white-space: nowrap; }
 .zodiac-hall__card-broadcast {
   display: block; margin: 4px 0 0; font-size: var(--font-meta, 11px); line-height: 1.4;
   color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
