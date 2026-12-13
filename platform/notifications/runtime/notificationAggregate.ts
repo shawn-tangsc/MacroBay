@@ -45,7 +45,7 @@ export function foldSuppressedIntoLatest(input: {
   records: readonly NotificationRecord[]
   eventTypeId: string
   now: string
-  reason: 'daily-limit-reached' | 'minimum-gap-active'
+  reason: 'minimum-gap-active'
 }): { records: NotificationRecord[]; record: NotificationRecord } | undefined {
   const day = utcDayOf(input.now)
   let latest: NotificationRecord | undefined

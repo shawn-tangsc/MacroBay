@@ -179,8 +179,8 @@ export const PLATFORM_NOTIFICATION_EVENTS: readonly NotificationEventDeclaration
   // 正文只放人话（`{reason}` 由生产者按细分码映射、按读者语言取句），细分码只经深链进运行记录：
   // 原始报错里可能带 URL 或密钥片段，一个字都不许进正文。
   //
-  // **故意不写 `dailyLimit`**：读者点了「立即分析」、等了几分钟、结果没成，这时候再用
-  // 「今天通知额度用完了」把他挡掉，比完全不通知更糟——他做了一次动作，等的是一个回执。
+  // **当日条数上限已整条退役**（用户 2026-12-13「不要有任何额度」）：读者点了「立即分析」、
+  // 等了几分钟、结果没成，这种回执永远不该被任何额度挡掉。
   // 所以这条的豁免靠「声明里没写上限」（可选字段，没写就不判），不靠某个特判分支；
   // 谁以后想给它「顺手统一」补一个数，先读上面这句。
   declaration('platform.analysis.manual-failed', {
@@ -199,8 +199,8 @@ export const PLATFORM_NOTIFICATION_EVENTS: readonly NotificationEventDeclaration
     requestedDisruptionLevels: ['toast', 'desktop'],
     dedupeKeyTemplate: 'repeated-failure:{line}:{date}',
     dedupeUnit: 'occurrence',
-    // **不写 `dailyLimit`**（用户 2026-12-13 第二次明确「不要有任何额度」）：按条数挡的一律撤掉，
-    // 重复由去重键（每天一条同线）+ 下面这条时间退避挡，不是配额。
+    // **没有任何条数额度**（用户 2026-12-13 两次明确）：重复由去重键（每天一条同线）+
+    // 下面这条时间退避挡，不是配额。
     minimumGapMs: 6 * 60 * 60 * 1_000
   }),
   // P11 被放弃（r23 档 2）：某个发布 / 开盘槽位 / 一条信号当天被判放弃。同类当天合并计数；
@@ -212,7 +212,7 @@ export const PLATFORM_NOTIFICATION_EVENTS: readonly NotificationEventDeclaration
     dedupeKeyTemplate: 'abandoned:{kind}:{date}',
     dedupeUnit: 'condition',
     conditionWindowMs: 86_400_000
-    // 不写 `dailyLimit`：用户 2026-12-13 撤掉所有按条数挡的上限（同一天合并计数已表达「共 N 次」）。
+    // 没有任何条数额度：用户 2026-12-13 撤掉所有按条数挡的上限（同一天合并计数已表达「共 N 次」）。
   }),
   // P12 恢复（r23 档 3）：故障之后连续 2 次成功才发一条。键是那场故障第一次失败那次的运行 id，
   // 上午下午两场各自一条；只用日期会把下午那场折进上午。完成类：不弹桌面。
@@ -224,7 +224,7 @@ export const PLATFORM_NOTIFICATION_EVENTS: readonly NotificationEventDeclaration
     // 目标键里的对象变量是 {line}；恢复事件目前不带它，清不到时不会误清（见运行时报备）。
     clears: { eventTypeId: 'platform.analysis.repeated-failure', sameVar: 'line' },
     dedupeUnit: 'occurrence'
-    // 不写 `dailyLimit`：恢复是「清掉那条报警」，同一场故障本来就只有一次（用户 2026-12-13）。
+    // 没有任何条数额度：恢复是「清掉那条报警」，同一场故障本来就只有一次（用户 2026-12-13）。
   })
 ])
 

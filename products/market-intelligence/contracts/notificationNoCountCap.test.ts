@@ -60,6 +60,21 @@ describe('the retired per-day phone cap is gone from the source', () => {
   })
 })
 
+describe('the retired per-day limit and its rejection code are gone from the platform', () => {
+  it('leaves no production mention of the cap or of its rejection code', () => {
+    // 声明字段、装配期校验、提交计划里的判定、拒绝码与折叠原因全部退役（2026-12-13）。
+    // 平台目录必须一份不剩：留一个字符串，下一个人就会以为这条还能用。
+    const root = resolve(process.cwd(), 'platform/notifications')
+    const offenders = sourceFiles(root).flatMap((file) => {
+      const text = readFileSync(file, 'utf8')
+      return ['dailyLimit', 'daily-limit-reached']
+        .filter((token) => text.includes(token))
+        .map((token) => `${file} → ${token}`)
+    })
+    expect(offenders).toEqual([])
+  })
+})
+
 describe('no notification declaration caps how many can be sent', () => {
   it('keeps every platform declaration free of count caps', () => {
     expect(countCapped(PLATFORM_NOTIFICATION_EVENTS)).toEqual([])

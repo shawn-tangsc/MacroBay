@@ -115,7 +115,8 @@ const catalog = createNotificationEventCatalog({
           requestedDisruptionLevels: [],
           dedupeKeyTemplate: 'capped:{id}',
           dedupeUnit: 'occurrence',
-          dailyLimit: 1
+          // 折叠由**时间冷却**触发（条数额度已退役）：同一事件 6 小时内再来一次，折进今天最后那条。
+          minimumGapMs: 6 * 60 * 60 * 1_000
         },
         {
           id: 'platform.merge-c',
@@ -330,7 +331,7 @@ describe('notification runtime: a refusal leaves exactly one trace', () => {
     expect(state().records).toHaveLength(0)
   })
 
-  it('S37②: the entry stopped by the daily cap folds into today last record instead of logging a refusal', async () => {
+  it('S37②: the entry stopped by the cooldown folds into today last record instead of logging a refusal', async () => {
     const { runtime, state, diagnosticEntries } = createRuntime()
     const first = await runtime.submit(
       request({ eventTypeId: 'platform.capped', dedupeVars: { builder: 'template', vars: { id: 'a' } } })
@@ -345,15 +346,15 @@ describe('notification runtime: a refusal leaves exactly one trace', () => {
     // 「没发」必须有据可查——记录里的 `lastSuppressedReason` 只有翻库才看得到，日志里不能一片空白。
     expect(second).toMatchObject({ kind: 'merged', occurrenceCount: 2 })
     expect(diagnosticEntries.map((entry) => entry.code)).toEqual(['submit-merged'])
-    // 这一类是「额度折进来」，与「去重键命中」是两件事：诊断必须说清是哪一种（2026-12-09 现场）。
+    // 这一类是「冷却折进来」，与「去重键命中」是两件事：诊断必须说清是哪一种（2026-12-09 现场）。
     expect(diagnosticEntries[0]).toMatchObject({
       level: 'info',
-      reason: 'daily-limit-reached',
+      reason: 'minimum-gap-active',
       count: second.kind === 'merged' ? second.occurrenceCount : -1
     })
-    expect(second.kind === 'merged' ? second.mergedBy : undefined).toBe('daily-limit-reached')
+    expect(second.kind === 'merged' ? second.mergedBy : undefined).toBe('minimum-gap-active')
     expect(state().records).toHaveLength(1)
-    expect(state().records[0]?.safeMetadata.lastSuppressedReason).toBe('daily-limit-reached')
+    expect(state().records[0]?.safeMetadata.lastSuppressedReason).toBe('minimum-gap-active')
   })
 
   it('S37③: one submission leaves one line, not zero and not two', async () => {

@@ -228,9 +228,9 @@ export function createNotificationRuntime(deps: NotificationRuntimeDependencies)
     }
     const first = planNotificationSubmit(planInput)
     if (first.kind === 'rejected') {
-      // 被上限/冷却拦下的那一条不能凭空消失：「今天还出过一次」要落到今天最后那条同事件记录上，
+      // 被冷却拦下的那一条不能凭空消失：「今天还出过一次」要落到今天最后那条同事件记录上，
       // 读者看到「共 N 次」，排障在记录里读到 `lastSuppressedReason`；没有可折叠记录才原样拒收。
-      if (first.outcome.reason === 'daily-limit-reached' || first.outcome.reason === 'minimum-gap-active') {
+      if (first.outcome.reason === 'minimum-gap-active') {
         const folded = foldSuppressedIntoLatest({
           records: state.records,
           eventTypeId: request.eventTypeId,

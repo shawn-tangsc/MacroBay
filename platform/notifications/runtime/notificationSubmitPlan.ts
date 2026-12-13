@@ -181,18 +181,11 @@ export function planNotificationSubmit(input: NotificationSubmitPlanInput): Noti
   // 测试与真实**永不互相吞掉**：同一个键、两个域（§2），前缀只在这一处加。
   const dedupeKey = input.request.namespace === 'test' ? `test:${entry.productId}|${rawDedupeKey}` : `${entry.productId}|${rawDedupeKey}`
 
-  // 当日上限与最小间隔：只在**会新建记录**的提交上判（合并进已有那一条不算新的一条）。
+  // 最小间隔：只在**会新建记录**的提交上判（合并进已有那一条不算新的一条）。
   // 数从记录里来（`sameEventToday`），这一处只负责比大小——所以平台与生产者不会各有一套阈值。
-  // `dailyLimit` 是**可选**的：没写就不判。0′（读者手动点的那次失败）就是靠「没写」拿到豁免，
-  // 不是靠某个特判分支——特判会在下一次改造里被顺手删掉。
+  // **没有当日条数上限**（用户 2026-12-13 两次明确「不要有任何额度」）：按条数挡的机制整条退役，
+  // 这里只剩「刚说过、等一下再说」这一条时间冷却。
   if (input.duplicate === undefined) {
-    const sentToday = input.sameEventToday?.count ?? 0
-    if (entry.dailyLimit !== undefined && sentToday >= entry.dailyLimit) {
-      return rejected(
-        'daily-limit-reached',
-        `notification event "${entry.id}" already sent ${sentToday} of ${entry.dailyLimit} today (UTC); this one is refused, not silently dropped`
-      )
-    }
     const last = input.sameEventToday?.lastOccurredAt
     if (entry.minimumGapMs !== undefined && typeof last === 'string') {
       const elapsed = Date.parse(input.now) - Date.parse(last)
