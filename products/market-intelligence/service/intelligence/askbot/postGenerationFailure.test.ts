@@ -67,16 +67,16 @@ describe('失败原因那句（先说为什么，后说谁）', () => {
   })
 
   it('到点认输：写多久没走完、停在哪一步、在等谁、最后一句是谁说的', () => {
-    const text = timeoutFailureOf({ limitMinutes: 10, stage: '正文', waitingFor: WRITER, lastSaidBy: SNAKE })
+    const text = timeoutFailureOf({ limitSeconds: 600, stage: '正文', waitingFor: WRITER, lastSaidBy: SNAKE })
     expect(text).toBe(`超时：10 分钟内没走完，停在正文（等的是 ${WRITER}；最后一句是 ${SNAKE}）`)
     expectHuman(text)
     // 认不出在等谁时那一段不出现（不写「未知」占位）。
-    expect(timeoutFailureOf({ limitMinutes: 10, stage: '正文', lastSaidBy: SNAKE }))
+    expect(timeoutFailureOf({ limitSeconds: 600, stage: '正文', lastSaidBy: SNAKE }))
       .toBe(`超时：10 分钟内没走完，停在正文（最后一句是 ${SNAKE}）`)
   })
 
   it('到点又另有缺项：缺项本身当原因，超时只作说明', () => {
-    const text = timeoutFailureOf({ limitMinutes: 10, stage: '开工卡', lastSaidBy: WRITER, extra: '开工卡缺 体裁' })
+    const text = timeoutFailureOf({ limitSeconds: 600, stage: '开工卡', lastSaidBy: WRITER, extra: '开工卡缺 体裁' })
     expect(text.startsWith('开工卡缺 体裁')).toBe(true)
     expect(text).toContain('超时')
     expect(text).toContain(WRITER)
@@ -84,7 +84,7 @@ describe('失败原因那句（先说为什么，后说谁）', () => {
   })
 
   it('最后一句拿不到发言者：不写「未知」占位，只写停在哪', () => {
-    const text = timeoutFailureOf({ limitMinutes: 10, stage: '审标题', lastSaidBy: '' })
+    const text = timeoutFailureOf({ limitSeconds: 600, stage: '审标题', lastSaidBy: '' })
     expect(text).toBe('超时：10 分钟内没走完，停在审标题（最后一句没人认得出是谁）')
     expectHuman(text)
   })

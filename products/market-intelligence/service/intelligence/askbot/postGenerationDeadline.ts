@@ -48,6 +48,8 @@ export function giveUpReasonOf(input: Readonly<{
   writer: string
   canglin: string
   snake: string
+  /** 这单实际用的时限（秒）：detail 要报真值，不写死常量。 */
+  limitSeconds: number
   /** 业务另外想说的直接原因（如「开工卡缺 版面」）；没有就空串。 */
   extra?: string
 }>): string {
@@ -56,7 +58,7 @@ export function giveUpReasonOf(input: Readonly<{
   const waitingFor = WRITER_STEP_INDEXES.has(stage.index) ? input.writer : (stage.index === 1 ? input.canglin : input.snake)
   const last = input.run.steps.at(-1)
   return timeoutFailureOf({
-    limitMinutes: Math.max(1, Math.round(POSTGEN_TOTAL_LIMIT_SECONDS / 60)),
+    limitSeconds: input.limitSeconds,
     stage: stage.label,
     waitingFor,
     lastSaidBy: last === undefined ? '' : last.actor,

@@ -47,8 +47,14 @@ export function reviewUndecidedFailureOf(what: string, reviewer: string): string
  * 「到点认输」：先写为什么还没走完（有 `extra` 就用它，没有就写超时停了多久）、停在哪一步，
  * 最后一句是谁说的放括号里。认不出发言者时如实写，不拿「未知」当人名。
  */
+/** 时限说人话：不到一分钟按秒报（用例注入的短时限不许写成「10 分钟」）。 */
+export function limitLabelOf(limitSeconds: number): string {
+  const seconds = Math.max(1, Math.round(limitSeconds))
+  return seconds >= 60 ? `${String(Math.max(1, Math.round(seconds / 60)))} 分钟` : `${String(seconds)} 秒`
+}
+
 export function timeoutFailureOf(input: Readonly<{
-  limitMinutes: number
+  limitSeconds: number
   /** 中文步骤名（不写「第 N 棒」）。 */
   stage: string
   /** 这一步在等谁交（业务给的成员名）；认不出就不出现。 */
@@ -58,7 +64,7 @@ export function timeoutFailureOf(input: Readonly<{
   /** 业务另有的直接原因（如「开工卡缺 体裁」）；没有就空。 */
   extra?: string
 }>): string {
-  const limit = `${String(Math.max(1, Math.round(input.limitMinutes)))} 分钟内没走完，停在${input.stage}`
+  const limit = `${limitLabelOf(input.limitSeconds)}内没走完，停在${input.stage}`
   const waiting = input.waitingFor === undefined || input.waitingFor.trim() === '' ? [] : [`等的是 ${input.waitingFor}`]
   const last = input.lastSaidBy.trim() === ''
     ? '最后一句没人认得出是谁'

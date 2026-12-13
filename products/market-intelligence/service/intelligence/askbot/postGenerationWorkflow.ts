@@ -235,7 +235,7 @@ export function createPostGenerationRunner(input: Readonly<{
         // 业务时限（触发归业务）：到点不再等；先说为什么没走完，最后一句是谁说的放括号里。
         if (run.seconds >= totalLimitSeconds) {
           const missing = missingPrepOf(run)
-          return { status: 'failed' as const, summary: giveUpReasonOf({ run, writer, canglin, snake, extra: missing.length === 0 ? '' : `开工卡缺 ${missing.join('、')}，没进写手那一步` }) }
+          return { status: 'failed' as const, summary: giveUpReasonOf({ run, writer, canglin, snake, limitSeconds: totalLimitSeconds, extra: missing.length === 0 ? '' : `开工卡缺 ${missing.join('、')}，没进写手那一步` }) }
         }
         // 关键项缺结论：没进写手那一步（业务判据，不拿正文反推）。
         const missing = missingPrepOf(run)
@@ -276,7 +276,7 @@ export function createPostGenerationRunner(input: Readonly<{
       settled: (run) => {
         if (publishedReceiptOf(run.steps) !== undefined) return { settled: true }
         if (run.seconds >= totalLimitSeconds) { // 业务时限：到点认输，运行时照办收口并推送
-          return { settled: false, giveUp: true, reason: giveUpReasonOf({ run, writer: writerOf(run), canglin, snake }) }
+          return { settled: false, giveUp: true, reason: giveUpReasonOf({ run, writer: writerOf(run), canglin, snake, limitSeconds: totalLimitSeconds }) }
         }
         const writer = writerOf(run)
         const initial = textAt(run, 0)
