@@ -83,7 +83,9 @@ export function reviewVerdictOf(text: string): Readonly<{ final: boolean; reason
 }
 
 /** 群里真的发出去了吗（2026-12-13 真机：记录说失败、稿其实 21:34 发出——判据要认回执）。 */
-const PUBLISHED_LINE = /^(PUBLISHED:ok|status\s*[=:]\s*sent)\b/u
+// 回执可能夹在人话里（真机原文：「已发出：21:34，status=sent。正文逐字用的就是你这一版」），
+// 所以不要求行首；只认这两个可核的记号，别的词不算。
+const PUBLISHED_LINE = /(PUBLISHED:ok|status\s*[=:]\s*sent)/u
 export function publishedReceiptOf(steps: readonly Readonly<{ at: string; actor: string; data: string }>[]): Readonly<{ at: string; line: string }> | undefined {
   for (const step of steps) {
     const line = step.data.split('\n').map((raw) => raw.trim()).find((raw) => PUBLISHED_LINE.test(raw))
@@ -202,13 +204,6 @@ export function createPostGenerationRunner(input: Readonly<{
       settled: (run) => {
         const review = run.steps.find((step) => step.actor === snake)
         const draft = run.steps.find((step) => step.actor === qinglin)
-        /**
-         * 2026-12-13 真机（21:30 那单）：三个人各说过一次就收口，可青鳞那一刻说的是
-         * 「收到，我这就写」——不是稿；随后正稿 21:33 才到。所以**内容够不够先判**，
-         * 不够就继续等，不许拿「说过一次」当交过。
-         */
-        if (stepTextOf(run, 0).length < MIN_TOPIC_CHARS) return { settled: false, reason: `${bailin} 还没交选题判断` }
-        if (draft === undefined || draft.data.trim().length < MIN_DRAFT_CHARS) return { settled: false, reason: `${qinglin} 还没交稿（只有开场话）` }
         // 群里已经报了「已发出」：以回执为准，直接算结算（审稿那句可能是更早的）。
         if (publishedReceiptOf(run.steps) !== undefined) return { settled: true }
         if (review === undefined) return { settled: false, reason: `${snake} 还没开口` }
