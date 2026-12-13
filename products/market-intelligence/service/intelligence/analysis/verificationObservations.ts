@@ -20,6 +20,13 @@ type FundingHistory = Readonly<{
 type VerificationObservationInput = Readonly<{
   funding?: FundingHistory
   crossAsset?: Readonly<{ query: (input: { range: '1h' | '24h' | '7d'; asOf: string }) => CrossAssetSnapshot | undefined }>
+  /**
+   * 核验那一刻的判读档位（闭集 id），由判读状态机给。
+   *
+   * 缺省＝没有这条观测：周档那条 `regime_persisted` 于是判 `insufficient-data`（**不是成立**）。
+   * `observedAt` 必须是规范 UTC；与行情观测同一套可比性检查，只是不要求标的。
+   */
+  regime?: Readonly<{ observedAt: string; value: string; evidenceRefId?: string }>
 }>
 
 export function buildMarketAnalysisVerificationObservations(
@@ -28,6 +35,14 @@ export function buildMarketAnalysisVerificationObservations(
   input: VerificationObservationInput = {}
 ): readonly PredictionVerificationObservation[] {
   const observations: PredictionVerificationObservation[] = []
+  if (input.regime !== undefined && isCanonicalTime(input.regime.observedAt) && input.regime.value.trim() !== '') {
+    observations.push({
+      // 没有标的：档位说的是整条市场状态，不是某个币。
+      observedAt: input.regime.observedAt, comparable: true,
+      evidenceRefId: input.regime.evidenceRefId ?? `mi-evidence-regime-${input.regime.observedAt}`,
+      regime: input.regime.value
+    })
+  }
   if (input.funding?.state === 'available' && input.funding.asOf === asOf) {
     for (const [asset, rows] of [['BTC', input.funding.btc], ['ETH', input.funding.eth] ] as const) {
       for (let index = 1; index < rows.length; index += 1) {
