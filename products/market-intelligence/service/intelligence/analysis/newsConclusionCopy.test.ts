@@ -15,7 +15,7 @@ import { newsPushBodyOf, newsTitleOf } from './newsConclusionCopy'
  * 另有一条带中文标题的事实——这正是「有译文却印英文」的那种形状。
  */
 const snapshot = {
-  asOf: '2026-12-13T08:50:00.000Z',
+  asOf: '2026-12-13T14:02:00.000Z',
   facts: [
     {
       factId: 'triggered-news:item-binance-square-news:398378396128826',
@@ -34,7 +34,11 @@ const snapshot = {
       value: 'bearish · strength 3/5｜Glassnode：比特币持有者未实现亏损创纪录达4600亿美元'
     }
   ],
-  evidenceRefs: [{ evidenceRefId: 'item-binance-square-news:398378396128826' }],
+  evidenceRefs: [{
+    evidenceRefId: 'item-binance-square-news:398378396128826',
+    // 真库同一行：发布 13:52Z（分析 14:02Z 之后才开始，别拿分析时刻顶发布时刻）。
+    publishedAt: '2026-12-13T13:52:23.000Z'
+  }],
   trigger: { factId: 'triggered-news:item-binance-square-news:398378396128826', itemId: 'item-binance-square-news:398378396128826' }
 } as unknown as EvidenceSnapshot
 
@@ -99,6 +103,36 @@ describe('推送正文：第四段', () => {
     const text = render()
     expect(text).toContain(body.outlook.invalidationText!)
     expect(text).not.toMatch(/[…]\s*$/u)
+  })
+})
+
+describe('推送正文：出处 · 发布', () => {
+  it('prints who reported it and when, right after 发生了什么', () => {
+    const text = render()
+    expect(text).toContain('出处：币安广场 · 发布 ')
+    const whatAt = text.indexOf('发生了什么')
+    const publicationAt = text.indexOf('出处：币安广场 · 发布 ')
+    const marketAt = text.indexOf('影响哪个市场')
+    expect(publicationAt).toBeGreaterThan(whatAt)
+    expect(publicationAt).toBeLessThan(marketAt)
+  })
+
+  it('omits the whole line when the evidence carries no publish time and no source is known', () => {
+    const noMeta = {
+      ...snapshot,
+      facts: snapshot.facts.map(fact => ({ ...fact, sourceId: undefined })),
+      evidenceRefs: [{ evidenceRefId: 'item-binance-square-news:398378396128826' }]
+    } as unknown as EvidenceSnapshot
+    const text = newsPushBodyOf({ snapshot: noMeta, body, language: 'zh-CN', timeZone: 'Asia/Shanghai' })
+    expect(text).not.toContain('出处')
+    expect(text).not.toContain('未知时间')
+  })
+
+  it('never prints the analysis instant as the publish time', () => {
+    const text = render()
+    // 快照 asOf 14:02Z（= 22:02 +8）是**分析时刻**；发布是 13:52Z（= 21:52 +8）。两者不许混。
+    expect(text).toContain('21:52')
+    expect(text).not.toContain('22:02')
   })
 })
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { newsInterpretationTemplateText } from '../../../contracts/newsInterpretationTemplateText'
 import {
-  cleanNewsSourceName, stripJudgementLead, stripMarkdownLinks,
+  cleanNewsSourceName, newsPublicationTextOf, stripJudgementLead, stripMarkdownLinks,
   newsEventTimeText, newsInterpretationReceivedLine, newsInterpretationSectionOrder,
   newsInterpretationSectionTitles, newsInterpretationShapeRule, renderNewsInterpretationText
 } from './newsInterpretationTemplate'
@@ -159,6 +159,44 @@ describe('用户 2026-12-09 贴出的那五处', () => {
     const text = renderNewsInterpretationText({ what: 'x', market: '影响现货。', judgement: '' } as never, 'zh-CN')
     expect(text).not.toContain('什么情况下这个看法会变')
     expect(text.trim().split('\n').filter(line => line.trim() === '').length).toBeGreaterThanOrEqual(0)
+  })
+})
+
+/**
+ * 「出处 · 发布」独立一段（用户 2026-12-14）：谁先报的、几点发的。
+ * 位置在「发生了什么」之后；缺一环只写有的那环；两个都没有整段不出现。
+ */
+describe('出处 · 发布', () => {
+  it('prints the line right after 发生了什么, before 影响哪个市场', () => {
+    const text = renderNewsInterpretationText({
+      title: '某条新闻', what: '据报道，某个数字是 3550 亿美元。', market: '影响现货。',
+      judgement: '若资金转正则不成立。', publicationText: '出处：币安广场 · 发布 2026-12-13 21:52 GMT+8'
+    } as never, 'zh-CN')
+    const whatAt = text.indexOf('发生了什么')
+    const publicationAt = text.indexOf('出处：币安广场 · 发布 2026-12-13 21:52 GMT+8')
+    const marketAt = text.indexOf('影响哪个市场')
+    expect(publicationAt).toBeGreaterThan(whatAt)
+    expect(publicationAt).toBeLessThan(marketAt)
+  })
+
+  it('still prints it when 发生了什么 is dropped as a headline repeat', () => {
+    const title = '某条新闻标题'
+    const text = renderNewsInterpretationText({
+      title, what: title, market: '影响现货。', judgement: '',
+      publicationText: '出处：币安广场 · 发布 2026-12-13 21:52 GMT+8'
+    } as never, 'zh-CN')
+    expect(text).not.toContain(`发生了什么\n${title}`)
+    expect(text).toContain('出处：币安广场 · 发布 2026-12-13 21:52 GMT+8')
+  })
+
+  it('writes only what it has, and nothing at all when it has neither', () => {
+    expect(newsPublicationTextOf({ sourceLabel: '币安广场' }, 'zh-CN')).toBe('出处：币安广场')
+    expect(newsPublicationTextOf({ publishedAtText: '2026-12-13 21:52 GMT+8' }, 'zh-CN')).toBe('出处：发布 2026-12-13 21:52 GMT+8')
+    expect(newsPublicationTextOf({}, 'zh-CN')).toBeUndefined()
+    expect(newsPublicationTextOf({ sourceLabel: 'Binance Square', publishedAtText: '2026-12-13 21:52 GMT+8' }, 'en-US'))
+      .toBe('Origin: Binance Square · Published 2026-12-13 21:52 GMT+8')
+    const withoutPublication = renderNewsInterpretationText({ what: '一句话。', market: '影响现货。', judgement: '' } as never, 'zh-CN')
+    expect(withoutPublication).not.toContain('出处')
   })
 })
 

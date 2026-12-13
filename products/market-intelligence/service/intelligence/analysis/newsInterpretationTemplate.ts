@@ -51,6 +51,11 @@ export const newsInterpretationReceivedLine: Readonly<Record<'zh-CN' | 'en-US', 
  */
 export type NewsInterpretationTextInput = Readonly<{
   /**
+   * 「出处 · 发布」那一段（用户 2026-12-14）：谁先报的、几点发的。
+   * 由调用方拼好（来源展示名 + 读者时区的发布时刻）；没东西可写就不传，整段不出现。
+   */
+  publicationText?: string
+  /**
    * 新闻标题（用户 2026-12-09）：与固定句**同一行**，`刚刚收到消息：<标题>`。
    * 标题单独掉到下一行会被读成两句话；没有标题就只印固定句。
    */
@@ -182,17 +187,25 @@ export function renderNewsInterpretationText(
   const headlineText = sourceName === undefined
     ? stripMarkdownLinks(input.title ?? '').trim()
     : stripMarkdownLinks(input.title ?? '').trim().replace(new RegExp(`\\s*${sourceName.replace(/[.*+?^${}()|[\]\\]/gu, '$&')}\\s*$`, 'u'), '').trim()
+  // 「出处 · 发布」紧跟「发生了什么」（用户 2026-12-14）：谁先报的、几点发的。
+  // 它不占五段标题里的任何一格；没东西可写就整段不出现（不写「未知时间」，也不留空行）。
+  // 单独成函数：哪怕「发生了什么」被去重/占位规则整段拿掉，这一段也照样按位置出现。
+  const pushPublication = (): void => {
+    const publication = stripMarkdownLinks(input.publicationText ?? '').trim()
+    if (publication.length > 0) sections.push(publication)
+  }
   for (const key of newsInterpretationSectionOrder) {
     if (key === 'source') continue
     const body = bodies[key] ?? ''
     // 段 1 永远在（固定文案「刚刚收到消息」），其余段没内容就整段不出现。
     if (body.length === 0 && key !== 'when') continue
     // 「发生了什么」不许复述标题（用户 2026-12-09）：标题已经说过的事，这一段不再说一遍。
-    if (key === 'what' && headlineText.length > 0 && repeatsHeadline(body, headlineText)) continue
+    if (key === 'what' && headlineText.length > 0 && repeatsHeadline(body, headlineText)) { pushPublication(); continue }
     // 只有标题、没读到正文时，这段只剩我们自己让模型写的那句空话——整段不出现，不拿占位凑段。
-    if (key === 'what' && isFillerOnly(body)) continue
+    if (key === 'what' && isFillerOnly(body)) { pushPublication(); continue }
     // 段 1 没有第二行（没时间也没来源）时只印固定文案，不留空行。
     sections.push(key === 'when' ? whenSection(firstLine, headlineText, body) : `${titles[key]}\n${body}`)
+    if (key === 'what') pushPublication()
   }
   // 段 5：链接合法性判据就一个实现（`appendSourceUrl`）。它没贴出 URL 就说明这不合法，
   // 那一段整段不出现——不留标题、不留空括号、不留占位。
@@ -274,4 +287,24 @@ export function stripMarkdownLinks(text: string): string {
     .replace(/!?\[([^\]]+)\]\([^)]*\)/gu, '$1')
     .replace(/!?\[([^\]]+)\]\[[^\]]*\]/gu, '$1')
     .replace(/<((?:https?:\/\/)[^>\s]+)>/gu, '$1')
+}
+
+/**
+ * 「出处 · 发布」那一段的拼装（用户 2026-12-14）：谁先报的、几点发的。
+ *
+ * 三种形态走契约表里的三条模板：两个都有 → `出处：来源 · 发布 时刻`；只有来源 → 只写来源；
+ * 只有时刻 → `出处：发布 时刻`；两个都没有 → `undefined`（整段不出现，不写「未知时间」）。
+ * 时刻由调用方按读者时区格式化好再传（本函数不碰时区，也不手拼日期）。
+ */
+export function newsPublicationTextOf(input: Readonly<{
+  sourceLabel?: string
+  publishedAtText?: string
+}>, language: 'zh-CN' | 'en-US'): string | undefined {
+  const source = input.sourceLabel?.trim() ?? ''
+  const time = input.publishedAtText?.trim() ?? ''
+  const copy = newsInterpretationTemplateText.publication[language]
+  if (source === '' && time === '') return undefined
+  if (source === '') return copy.timeOnly.replace('{time}', time)
+  if (time === '') return copy.sourceOnly.replace('{source}', source)
+  return copy.both.replace('{source}', source).replace('{time}', time)
 }

@@ -510,7 +510,10 @@ it('推送正文就是五段模板：段 1 用事件时间，没写就不说（�
   expect(withoutEventTime).not.toContain('未写明')
   expect(withoutEventTime).not.toContain('未提供')
   expect(withoutEventTime.split('\n')[1]).toBe('币安广场')
-  expect(withoutEventTime).not.toContain('09-25')
+  // 「不发事件时间」管的是段 1 那一行（固定句 + 标题 + 来源）：它不许被发布时刻顶替。
+  // 「出处 · 发布」是 2026-12-14 加的独立一段，那一行本来就该有发布时刻。
+  expect(withoutEventTime.split('\n').slice(0, 2).join('\n')).not.toContain('09-25')
+  expect(withoutEventTime).toContain('出处：币安广场 · 发布 2026-09-25 08:30 GMT')
   // 五段标题按口径顺序出现（段 1 在没有时间时整段不出现）。
   const order = ['发生了什么', '影响哪个市场', '什么情况下这个看法会变'].map(title => withoutEventTime.indexOf(title))
   expect(order.every(index => index >= 0)).toBe(true)

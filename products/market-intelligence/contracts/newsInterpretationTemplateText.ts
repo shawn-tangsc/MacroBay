@@ -19,6 +19,15 @@ export const newsInterpretationTemplateText: Readonly<{
    * `{id}` 是素材表的键（`item-…`），由代码原样代入，不截断、不换格式。
    */
   materialIdLine: Readonly<Record<NewsInterpretationTemplateLanguage, string>>
+  /**
+   * 「出处 · 发布」那一段（用户 2026-12-14）：谁先报的、几点发的。
+   * 三种形态各一条模板——缺一环就只写有的那环，两个都没有就整段不出现（不留「未知时间」）。
+   */
+  publication: Readonly<Record<NewsInterpretationTemplateLanguage, Readonly<{
+    both: string
+    sourceOnly: string
+    timeOnly: string
+  }>>>
 }> = Object.freeze({
   receivedLine: Object.freeze({
     'zh-CN': '刚刚收到消息',
@@ -37,5 +46,17 @@ export const newsInterpretationTemplateText: Readonly<{
   materialIdLine: Object.freeze({
     'zh-CN': '素材 id：{id}',
     'en-US': 'Item id: {id}'
+  }),
+  publication: Object.freeze({
+    'zh-CN': Object.freeze({
+      both: '出处：{source} · 发布 {time}',
+      sourceOnly: '出处：{source}',
+      timeOnly: '出处：发布 {time}'
+    }),
+    'en-US': Object.freeze({
+      both: 'Origin: {source} · Published {time}',
+      sourceOnly: 'Origin: {source}',
+      timeOnly: 'Origin: Published {time}'
+    })
   })
 })

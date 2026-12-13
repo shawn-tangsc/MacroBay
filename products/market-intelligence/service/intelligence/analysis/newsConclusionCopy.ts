@@ -1,7 +1,9 @@
 import type { EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
 import type { NewsInterpretationBody } from '../../../contracts/newsInterpretationContracts'
 import { sourceDisplayNameFor } from '../application/sourceDisplayNames'
-import { newsEventTimeText, renderNewsInterpretationText } from './newsInterpretationTemplate'
+import { formatShellInstant } from '@platform/ui/time/shellTimeFormat'
+
+import { newsEventTimeText, newsPublicationTextOf, renderNewsInterpretationText } from './newsInterpretationTemplate'
 import { newsInterpretationTemplateText } from '../../../contracts/newsInterpretationTemplateText'
 
 /**
@@ -56,12 +58,21 @@ export function newsPushBodyOf(input: Readonly<{
   const title = newsTitleOf(snapshot)
   const eventTimeText = newsEventTimeText(body.what.eventTime, { timeZone: input.timeZone ?? 'UTC', language })
   const sourceLabel = sourceDisplayNameFor(triggeredFact?.sourceId, language)
+  // 发布时刻取**这条证据自己的** `publishedAt`（快照证据引用里就有，不是拿分析时刻顶）；
+  // 按读者时区走平台统一格式化，本模块不手拼日期。
+  const evidenceRef = snapshot.evidenceRefs.find(ref => ref.evidenceRefId === triggeredFact?.evidenceRefId)
+  const publishedAt = evidenceRef?.publishedAt ?? null
+  const publicationText = newsPublicationTextOf({
+    ...(sourceLabel === undefined ? {} : { sourceLabel }),
+    ...(publishedAt === null ? {} : { publishedAtText: formatShellInstant(publishedAt, { timeZone: input.timeZone ?? 'UTC' }) })
+  }, language)
   const sourceUrl = triggeredFact?.sourceUrl
     ?? snapshot.evidenceRefs.find(ref => ref.evidenceRefId === triggeredFact?.evidenceRefId)?.sourceUrl
   return renderNewsInterpretationText({
     ...(title === undefined || title.length === 0 ? {} : { title }),
     ...(eventTimeText === undefined ? {} : { eventTimeText }),
     ...(sourceLabel === undefined ? {} : { sourceLabel }),
+    ...(publicationText === undefined ? {} : { publicationText }),
     what: `${body.what.actor}${body.what.action}`.trim(),
     market: body.what.whyRelated.trim(),
     // 只放作废条件；方向与强度是内部标签，不进读者正文（用户 2026-12-13）。
