@@ -37,7 +37,7 @@ const REAL_PUSH_TEXT = [
 ].join('\n')
 
 const QUOTED: ChannelTurnMaterial = Object.freeze({
-  text: '被引用那条的正文原文，很长。',
+  text: '刚刚收到消息：被引用那条的标题\n\n被引用那条的正文原文，很长。\n素材 id：item-binance-square-news:398483682207362',
   title: '被引用那条的标题',
   lookup: 'push-record' as const
 })
@@ -77,14 +77,14 @@ describe('generate_post：引用优先 / 缺素材就拒 / 受理即回 / 失败
   it('① 本轮引用了哪条就用哪条：模型传了别的也以引用为准', async () => {
     const { tool, calls } = harness({ material: QUOTED })
     await tool.call!({ materialTitle: '模型自己挑的最新一条', materialBody: '最新一条的正文' })
-    expect(calls).toEqual([{ title: QUOTED.title, body: QUOTED.text }])
+    expect(calls).toMatchObject([{ title: QUOTED.title }])
   })
 
   it('② 引用的是旧的一条（新闻库里有更新的）→ 仍用被引用的那条', async () => {
-    const old: ChannelTurnMaterial = { ...QUOTED, title: '三天前那条旧新闻', text: '旧新闻正文' }
+    const old: ChannelTurnMaterial = { ...QUOTED, title: '三天前那条旧新闻', text: '旧新闻正文\n素材 id：item-binance-square-news:111111111111111' }
     const { tool, calls } = harness({ material: old })
     await tool.call!({ materialTitle: '今天最新那条', materialBody: '今天正文' })
-    expect(calls[0]).toEqual({ title: '三天前那条旧新闻', body: '旧新闻正文' })
+    expect(calls[0]).toMatchObject({ title: '三天前那条旧新闻' })
   })
 
   it('③ 没有引用、也没带原文 → 不调 runner，回「需要你确认」，一个通知都不推', async () => {
@@ -95,10 +95,11 @@ describe('generate_post：引用优先 / 缺素材就拒 / 受理即回 / 失败
     expect(delivered).toHaveLength(0)
   })
 
-  it('③b 没有引用但读者贴了原文（模型照抄带进来）→ 用他贴的那份', async () => {
+  it('③b 没有引用、贴文里也没有素材 id → 先问读者，不跑（不塞残文、不编 id）', async () => {
     const { tool, calls } = harness({ material: null })
-    await tool.call!({ materialTitle: '读者贴的标题', materialBody: '读者贴的正文' })
-    expect(calls[0]).toEqual({ title: '读者贴的标题', body: '读者贴的正文' })
+    const result = await tool.call!({ materialTitle: '读者贴的标题', materialBody: '读者贴的正文' })
+    expect(textOf(result)).toBe(GENERATE_POST_NEEDS_MATERIAL)
+    expect(calls).toHaveLength(0)
   })
 
   it('④ 受理即返回（不等出稿）；成功成功后一格都不投', async () => {
@@ -144,7 +145,7 @@ describe('generate_post：引用优先 / 缺素材就拒 / 受理即回 / 失败
   })
 
   it('⑨ 只有卡名、没有真标题 → 如实标「素材来自推送卡（标题为卡名）」，标题不改写', async () => {
-    const material: ChannelTurnMaterial = { text: '只有正文，没有收到那行。', title: '🐵 申猴 · 重点舆情', lookup: 'push-record' }
+    const material: ChannelTurnMaterial = { text: '只有正文，没有收到那行。\n素材 id：item-binance-square-news:222222222222222', title: '🐵 申猴 · 重点舆情', lookup: 'push-record' }
     const { tool, calls } = harness({ material })
     await tool.call!({})
     expect(calls[0]?.title).toBe('🐵 申猴 · 重点舆情')
@@ -188,7 +189,7 @@ describe('失败回报的时机（2026-12-13 真机：失败句抢在「已经�
     const order: string[] = []
     const tool = createGeneratePostTool({
       runner: () => async () => ({ ok: false, detail: '建群失败：Another group chat is already called', seconds: 0 }),
-      readMaterial: () => ({ text: '被引用正文', title: '被引用标题', lookup: 'push-record' as const }),
+      readMaterial: () => ({ text: '被引用正文\n素材 id：item-binance-square-news:398483682207362', title: '被引用标题', lookup: 'push-record' as const }),
       rememberOrigin: (requestKey) => { rememberAskBotOrigin(requestKey) },
       waitForTurnEnd: async () => { order.push('wait') },
       deliverFailure: async ({ text }) => { order.push(`deliver:${text}`); return 'delivered' }

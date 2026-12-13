@@ -491,18 +491,17 @@ describe('频道那跳把素材 id 带进来（2026-12-14 真机：id 一直写�
     expect(String(judgement.message)).toContain('没有 item id')
   })
 
-  it('⑥ 没有 id 的素材：开场必须带引用正文并标「引用片段」，超长打 [素材已截断]', async () => {
+  it('⑥ 没有 id 的素材：开场不塞正文、也不出现截断标记（内容不切）', async () => {
     const { store } = seededStore()
     const rooms = fakeRooms(1)
     setGroupTaskRooms(rooms.client)
     const runner = createPostGenerationRunner({ workLog: store, dataDir: '/tmp/definitely-no-news-db', material: undefined })
-    // 无 id、无发布时间；正文 800 字（超过 600 上限）。
     await runner({ title: '一条没有 id 的新闻', body: '引'.repeat(800) })
     const opener = rooms.posts[0] ?? ''
-    // 没 id 也得让苍鳞手里有东西：带引用正文，标清不是原文，截断打标记。
-    expect(opener).toContain('引用片段')
-    expect(opener).toContain('不是原文')
-    expect(opener).toContain('[素材已截断]')
+    // 2026-12-14 用户：「内容不切」——没有 id 就不塞正文，也不打任何截断标记；缺 id 那句话要写出来。
+    expect(opener).not.toContain('引用片段')
+    expect(opener).not.toContain('[素材已截断]')
+    expect(opener).not.toContain('引'.repeat(200))
     expect(opener).toContain('素材 id：没取到')
   })
 

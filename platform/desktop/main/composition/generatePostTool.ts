@@ -153,6 +153,7 @@ export function createGeneratePostTool(deps: GeneratePostToolDeps = {}): McpServ
       }
 
       // ① 素材缺一样就拒：不建群、不写记录、不挑新闻。
+      // 没有素材 id：不塞残文、不编 id——先问读者写哪条（2026-12-14 用户「内容不切」口径）。
       if (material.title === '' || material.body === '') {
         log?.('generate-post-tool-missing-material', { quoted: quoted !== null })
         return {
@@ -161,6 +162,15 @@ export function createGeneratePostTool(deps: GeneratePostToolDeps = {}): McpServ
         }
       }
 
+      // 只认文本里的确定性形状（`素材 id：item-…`、`item-<source>:<数字id>`）；取不到不猜。
+      const itemId = materialItemIdOf(material.body) ?? materialItemIdOf(material.title)
+      if (itemId === undefined) {
+        log?.('generate-post-tool-missing-item-id', {})
+        return {
+          content: [{ type: 'text' as const, text: GENERATE_POST_NEEDS_MATERIAL }],
+          structuredContent: { needsMaterial: true, reason: 'missing-item-id' }
+        }
+      }
       const runner = readRunner()
       if (runner === undefined) {
         log?.('generate-post-tool-not-wired', {})
@@ -177,7 +187,6 @@ export function createGeneratePostTool(deps: GeneratePostToolDeps = {}): McpServ
        * 只认文本里的确定性形状（`素材 id：item-…`、`item-<source>:<数字id>`、
        * `刚刚收到消息：<新闻标题>`），取不到就空着——**不猜、不回落最近一条**。
        */
-      const itemId = materialItemIdOf(material.body) ?? materialItemIdOf(material.title)
       const titleFromBody = materialNewsTitleOf(material.body)
       const newsTitle = titleFromBody === undefined || looksLikeCardName(titleFromBody) ? undefined : titleFromBody
       // 卡名（`🐵 申猴 · 重点舆情`）不当标题；只剩卡名时如实标一句，不假装。

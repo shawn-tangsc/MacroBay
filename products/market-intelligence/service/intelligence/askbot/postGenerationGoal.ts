@@ -10,7 +10,6 @@ import type { PostGenerationMaterial } from './postGenerationMaterial'
 import { PLAN_WRITER_LINE } from './postGenerationWriter'
 
 /** 没 id 时必须带引用正文：上限 600 字，截断打标记（不许和「原文本来就没有」混成一件事）。 */
-const GOAL_MATERIAL_MAX = 600
 
 export function goalOf(
   material: PostGenerationMaterial,
@@ -25,8 +24,6 @@ export function goalOf(
     `把这条新闻写成一帖。`,
     // 2026-12-14 用户：「内容不切，改成给 id 让人自取」——群开场只带标题与 id，不塞正文。
     `素材（来自新闻库）：【${material.title}】`,
-    // 没 id（2026-12-14 用户定）：必须带引用正文兜底，并标清这是引用片段/推送摘要、不是原文。
-    ...(material.itemId !== '' ? [] : [`素材正文（引用片段／推送摘要，不是原文；按 id 取不到时的兜底）：${material.body.length > GOAL_MATERIAL_MAX ? `${material.body.slice(0, GOAL_MATERIAL_MAX)}…[素材已截断]` : material.body}`]),
     // 素材 id 单列一行（2026-12-14 用户：引用正文可能不含那一行，群里得看得到线索；拿不到也要写）。
     material.itemId === ''
       ? '素材 id：没取到（引用里没有 id 行；原文只能按标题找，找不到就问读者）'
