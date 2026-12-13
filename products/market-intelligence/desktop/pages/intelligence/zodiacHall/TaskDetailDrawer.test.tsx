@@ -80,34 +80,6 @@ describe('详情抽屉骨架', () => {
     expect(onClose).toHaveBeenCalledTimes(2)
   })
 
-  it('关闭是平台的 IconButton，不是手写按钮', () => {
-    mount(createElement(TaskDetailDrawer, { detail, resolveText, onClose: () => undefined }))
-    const close = document.body.querySelector('[role="dialog"] .zodiac-task-detail__close')
-    expect(close, '关闭按钮要留在原位（CSS 靠这个类定位）').not.toBeNull()
-    // 平台组件的自有类名是「用的是 IconButton」在 DOM 里的唯一证据；
-    // 手写 <button> + svg 拿不到它（平台守卫扫源码，这条在渲染结果上守同一件事）。
-    expect(close!.className).toContain('icon-button')
-    // 原型 .drawer__x 是 24×24 ＋ 1px 描边 ＋ surface-soft 底：走组件的 solid 变体，
-    // 不在产品 CSS 里再写一份宽高与描边（两份定义谁生效看加载顺序）。
-    expect(close!.className).toContain('icon-button--solid')
-    expect(close!.getAttribute('aria-label')).toBe('关闭')
-  })
-
-  it('§12.5：角色表里查不到的 actor，标题与读屏名都不出 zodiac- 裸键', () => {
-    const unknown: WorkLogDetail = {
-      ...detail,
-      workKey: 'trigger:ghost',
-      items: [{ ...detail.items[0]!, workKey: 'trigger:ghost', actorKey: 'zodiac-ghost' as never }]
-    }
-    const resolve = (key: string): string => key.endsWith('.actorUnknown') ? '未知角色' : resolveText(key)
-    mount(createElement(TaskDetailDrawer, { detail: unknown, resolveText: resolve, onClose: () => undefined }))
-    const dialog = document.body.querySelector('[role="dialog"]')!
-    const title = dialog.querySelector('.zodiac-task-detail__title')?.textContent ?? ''
-    expect(title, '标题不许露出内部键').not.toContain('zodiac-')
-    expect(title, '名字位回落成「未知角色」，不是空串').toContain('未知角色')
-    expect(dialog.getAttribute('aria-label') ?? '', '读屏名同一条规矩').not.toContain('zodiac-')
-  })
-
   it('footer 槽：传了就贴在内容下面（不传时不渲染，见上一条）', () => {
     mount(createElement(TaskDetailDrawer, {
       detail, resolveText, onClose: () => undefined, footer: createElement('button', null, '发送')

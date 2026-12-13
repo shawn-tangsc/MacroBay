@@ -131,9 +131,6 @@ export function createPostWorkflow(input: Readonly<{
 }>): AskBotWorkflow {
   const handled = new Set<string>()
   return async function run(context: AskBotWorkflowContext): Promise<void> {
-    /** 这一单的起点：终态那句「用时」从这里算（§12.6）。 */
-    const beganAt = (input.now ?? Date.now)()
-    const elapsedSec = (): number => Math.max(0, Math.round(((input.now ?? Date.now)() - beganAt) / 1000))
     if (context.caller.sessionId === undefined || context.caller.dispatchId === undefined) {
       await context.reportFailure({ code: 'caller-context-missing' })
       return
@@ -158,13 +155,9 @@ export function createPostWorkflow(input: Readonly<{
     // 写一行 mi_work_log：失败也写；写失败只记日志，不影响已经投出去的稿（不重投、不撤回）。
 
     function writeRecord(entry: AskBotRecordInput): void {
-      // §12.6（2026-12-13 用户定）：**结束那一句带用时**，成功失败都带；只在这一处补，别让各分支各写一份。
-      const withElapsed = entry.step === 'final'
-        ? { ...entry, summary: `${entry.summary} · 用时 ${elapsedSec()} 秒` }
-        : entry
       appendAskBotRecord({
         workLog: input.workLog,
-        entry: withElapsed,
+        entry,
         botName: context.botName,
         requestKey: context.requestKey,
         at: input.now?.() ?? Date.now(),

@@ -9,9 +9,7 @@ import { actorColorOf, actorRingStyleOf } from './zodiacHallActorColors'
 import { cardHeadAndSubjectOf } from './zodiacHallCardLines'
 import { detailKindOf, resolveZodiacHallDetailContent } from './zodiacHallDetailRegistry'
 import { HALL_TEXT_KEYS, statusKey, toneOf } from './ZodiacHall'
-import { IconButton } from '@platform/ui/components/icon-button'
 import { StatusPill } from '@platform/ui/components/status-pill'
-import { X } from 'lucide-react'
 import './taskDetailDrawer.css'
 
 /**
@@ -48,11 +46,7 @@ export function TaskDetailDrawer(props: Readonly<{
 
   const head = useMemo(() => {
     if (item === undefined) return ''
-    /**
-     * §12.5：角色表里查不到的 actor **不许把内部键当名字**（屏幕与读屏都会露 `zodiac-*`）。
-     * 回落成「未知角色」——和殿 12 格用的是同一个文案键。
-     */
-    const roleTitle = allAgentRoles.find((role) => role.agentId === item.actorKey)?.title ?? resolveText(HALL_TEXT_KEYS.actorUnknown)
+    const roleTitle = allAgentRoles.find((role) => role.agentId === item.actorKey)?.title ?? item.actorKey
     return cardHeadAndSubjectOf({
       actorKey: item.actorKey,
       roleTitle,
@@ -109,17 +103,17 @@ export function TaskDetailDrawer(props: Readonly<{
         <span className="zodiac-task-detail__title">{head}</span>
         {/* 标题后面跟状态（用户 2026-12-12）：读者一眼看出这一单成没成，不用翻正文。 */}
         <StatusPill labelKey={statusKey(item.status)} resolveText={resolveText} tone={toneOf(item.status)} />
-        {/* 关闭走平台 `IconButton`（2026-12-13 §12）：读屏名只收键、尺寸闭集 sm/md，
-            不再手写 <button> + svg。24px 档与原型 .drawer__x 同尺寸。 */}
-        <IconButton
-          ariaLabelKey={HALL_TEXT_KEYS.close}
+        <button
+          type="button"
           className="zodiac-task-detail__close"
-          icon={X}
-          onSelect={onClose}
-          resolveText={resolveText}
-          size="md"
-          variant="solid"
-        />
+          aria-label={resolveText(HALL_TEXT_KEYS.close)}
+          onClick={onClose}
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <path d="M18 6 6 18" />
+            <path d="m6 6 12 12" />
+          </svg>
+        </button>
       </header>
       {/* 内容槽：模块注册后在这里渲染；没有注册就什么都不画（不写占位字）。 */}
       <div className="zodiac-task-detail__body" data-detail-slot="content">

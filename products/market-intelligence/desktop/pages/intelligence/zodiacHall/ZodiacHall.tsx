@@ -68,8 +68,6 @@ export const HALL_TEXT_KEYS = Object.freeze({
   accountSent: 'pages.intelligence.portal.dashboard.workLog.hall.accountSent',
   accountConflict: 'pages.intelligence.portal.dashboard.workLog.hall.accountConflict',
   close: 'pages.intelligence.portal.dashboard.workLog.hall.close',
-  /** §12.5：角色表里查不到时，名字位给这句话——**内部键永不上屏**（2026-12-13）。 */
-  actorUnknown: 'pages.intelligence.portal.dashboard.workLog.hall.actorUnknown',
   loadEarlier: 'pages.intelligence.portal.dashboard.workLog.hall.loadEarlier',
   activityTitle: 'pages.intelligence.portal.dashboard.workLog.hall.activityTitle',
   activityEmpty: 'pages.intelligence.portal.dashboard.workLog.hall.activityEmpty',
@@ -195,12 +193,6 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
    * 归并发生在渲染前一处：actorKey 是小弟的 → 换成它的 ownerAgentId。
    */
   const ownerOfActor = (actorKey: string): string => allAgentRoles.find((entry) => entry.agentId === actorKey)?.ownerAgentId ?? actorKey
-  /**
-   * §12.5：角色表里查不到时，名字位回落成「未知角色」——**内部键永不上屏**。
-   * 只在这一处回落，12 格、卡片头、可汇报判据共用它（2026-12-13 前端组件指出卡片行也在漏）。
-   */
-  const roleTitleOf = (actorKey: string): string =>
-    agentRoles.find((entry) => entry.agentId === actorKey)?.title ?? set(HALL_TEXT_KEYS.actorUnknown)
   /** 12 格可点筛选：null=全部；点同一格取消、点另一格切换（用户 2026-12-11）。 */
   const [selectedActor, setSelectedActor] = useState<string | null>(null)
   const ownedItemsAll = feed.items.map((item) => {
@@ -214,7 +206,7 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
   const ownedItems = latestPerWorkKey(
     (selectedActor === null ? ownedItemsAll : ownedItemsAll.filter((item) => item.actorKey === selectedActor)).slice().sort(compareByOccurrence)
   ).filter((item) => isHallItemReportable({
-    item, resolve: set, roleTitle: roleTitleOf(item.actorKey)
+    item, resolve: set, roleTitle: agentRoles.find((entry) => entry.agentId === item.actorKey)?.title
   }))
 
   const membersState = props.divisionMembersState ?? 'ready'
@@ -252,7 +244,7 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
             data-enabled={enabled ? 'true' : 'false'}
             role="listitem"
             aria-pressed={selectedActor === actor.actorKey}
-            aria-label={role?.zh ?? role?.title ?? set(HALL_TEXT_KEYS.actorUnknown)}
+            aria-label={role?.zh ?? role?.title ?? actor.actorKey}
             onClick={() => setSelectedActor((previous) => previous === actor.actorKey ? null : actor.actorKey)}
           >
             <span className="zodiac-hall__actor-avatar" aria-hidden="true" style={actorRingStyleOf({ actorKey: actor.actorKey, enabled: role?.enabled !== false })}>
@@ -261,7 +253,7 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
                 return src === undefined ? (role?.emoji ?? '') : <img alt="" className="zodiac-hall__actor-avatar-img" src={src} />
               })()}
             </span>
-            <span className="zodiac-hall__actor-name">{role?.zh ?? role?.title?.split(' · ')[0] ?? set(HALL_TEXT_KEYS.actorUnknown)}</span>
+            <span className="zodiac-hall__actor-name">{role?.zh ?? role?.title?.split(' · ')[0] ?? actor.actorKey}</span>
             <span className="zodiac-hall__actor-status">
               {!enabled
                 ? <StatusPill tone="muted" labelKey={HALL_TEXT_KEYS.disabled} resolveText={set} />
@@ -385,7 +377,7 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
                   const broadcastLine = broadcastSummaryLineOf(item)
                   // 动作与句式的词表都在 i18n 一处；拼接在 zodiacHallCardLines（组件已到 500 行上限）。
                   const { head: cardHead, subject: cardSubject } = cardHeadAndSubjectOf({
-                    actorKey: item.actorKey, roleTitle: roleTitleOf(item.actorKey),
+                    actorKey: item.actorKey, roleTitle: role?.title ?? item.actorKey,
                     titleParams: item.titleParams as Record<string, unknown> | undefined,
                     resolve: set, unavailable: [WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE]
                   })

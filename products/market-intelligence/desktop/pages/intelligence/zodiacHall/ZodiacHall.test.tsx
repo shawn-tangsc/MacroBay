@@ -369,46 +369,6 @@ describe('12 格状态文字：今天 HH:MM、非今天 MM-DD，不写「最近�
   })
 })
 
-describe('§12.5：卡片行（读者天天看的那一列）也不许露内部键', () => {
-  it('角色表里查不到的 actor：卡片头文字与整行文字都不含 zodiac-', () => {
-    const at = '2026-12-13T08:00:00.000Z'
-    const ghost = {
-      seq: 1, workKey: 'run:ghost', revision: 1, actorKey: 'zodiac-ghost',
-      moduleId: 'market-intelligence', eventKind: 'ai-action', status: 'succeeded',
-      titleKey: 'pages.intelligence.portal.dashboard.workLog.title.monkey.aiAction',
-      titleParams: { object: '某个对象' }, summary: '一句话摘要',
-      occurredAt: at, recordedAt: at, bodyState: 'ok', detailRef: {}
-    } as unknown as WorkLogListItem
-    const view = render(idle({ items: [ghost] }), { timeOf: () => '16:00' })
-    const card = view.querySelector('li[data-actor="zodiac-ghost"] .zodiac-hall__card')
-    expect(card, '这一行照常渲染，不是被过滤掉').not.toBeNull()
-    const who = card!.querySelector('.zodiac-hall__card-who')?.textContent ?? ''
-    expect(who, '卡片头不许露内部键').not.toContain('zodiac-')
-    expect(who, '回落成「未知角色」，不是空串').toContain(t(HALL_TEXT_KEYS.actorUnknown))
-    expect(card!.textContent ?? '', '整行文字同一条规矩').not.toContain('zodiac-')
-  })
-})
-
-describe('§12.5：角色查不到时不许把内部键当名字', () => {
-  it('角色表里没有的 actor：格子里与读屏名都不出 zodiac- 裸键，名字位也不空着', () => {
-    const view = render(idle(), {
-      actors: [
-        { actorKey: 'zodiac-ghost', lastOccurredAt: null, running: 0 },
-        { actorKey: 'zodiac-rat', lastOccurredAt: null, running: 0 }
-      ] as never
-    })
-    const ghost = view.querySelector('[data-actor="zodiac-ghost"]')
-    expect(ghost, '查不到角色的那一格也要照常渲染').not.toBeNull()
-    const name = (ghost!.querySelector('.zodiac-hall__actor-name')?.textContent ?? '').trim()
-    expect(name, '名字位不许露出内部键').not.toContain('zodiac-')
-    expect(name, '名字位也不许空着（读屏要靠它认这一格）').not.toBe('')
-    expect(ghost!.getAttribute('aria-label') ?? '', '读屏名同一条规矩').not.toContain('zodiac-')
-    // 中立占位是真文案，不是键名本身（缺键会露成 pages.intelligence… 或空串）。
-    expect(name).toBe(t(HALL_TEXT_KEYS.actorUnknown))
-    expect(ghost!.getAttribute('aria-label')).toBe(t(HALL_TEXT_KEYS.actorUnknown))
-  })
-})
-
 describe('网格名字：每一格都渲染干支，不被状态挤掉', () => {
   it('有状态药丸+时刻的格子也有名字，且名字与右槽是不同容器', () => {
     const actors = [
