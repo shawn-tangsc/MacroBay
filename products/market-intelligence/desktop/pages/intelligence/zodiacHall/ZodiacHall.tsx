@@ -16,7 +16,7 @@ import { OX_DIVISION_LEAD_AGENT_ID, type OxDivisionMember, type OxDivisionMember
 import { actorAvatarOf } from './avatars'
 import type { PostRunSource } from '../../../../contracts/postRunSource'
 import { accountConflictOf, runConclusionOf } from './postRunOutcome'
-import { broadcastSummaryLineOf, cardHeadAndSubjectOf, isHallItemReportable, latestPerWorkKey } from './zodiacHallCardLines'
+import { activityLineOf, broadcastSummaryLineOf, cardHeadAndSubjectOf, isHallItemReportable, latestPerWorkKey } from './zodiacHallCardLines'
 import { HallUsageLine } from './zodiacHallUsage'
 import { WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE } from '../../../../service/intelligence/store/workLogFacts'
 import './zodiacHallDetailDefaults'
@@ -311,11 +311,14 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
         {activity !== null && activity.items.length === 0 ? <p className="zodiac-hall__activity-empty">{set(HALL_TEXT_KEYS.activityEmpty)}</p> : null}
         {(activity?.items ?? []).map((item) => (
           <span key={item.workKey} className="zodiac-hall__activity-item" role="listitem" data-stalled={item.stalled ? 'true' : 'false'}>
-            {item.actorKey}
-            {' · '}
-            {item.workKey}
-            {' · '}
-            {item.stalled ? set(HALL_TEXT_KEYS.stalled, { minutes: Math.floor(STALL_MINUTES / 60_000) }) : item.step}
+            {activityLineOf({
+              actorKey: item.actorKey,
+              roleTitle: agentRoles.find((entry) => entry.agentId === item.actorKey)?.title ?? '',
+              step: item.step,
+              stalled: item.stalled,
+              stalledText: set(HALL_TEXT_KEYS.stalled, { minutes: Math.floor(STALL_MINUTES / 60_000) }),
+              resolve: set
+            })}
           </span>
         ))}
       </div>

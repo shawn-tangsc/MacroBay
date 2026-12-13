@@ -178,3 +178,34 @@ export function isHallItemReportable(input: Readonly<{
   if (item.recordCount !== undefined) return true
   return item.detailRef.reconciled === true
 }
+
+/**
+ * 「正在干活」那一行的人话（用户 2026-12-13 截图：屏幕上直接印出了
+ * `zodiac-monkey · run:mi-ar-… · preparing` 这种内部标识，读者一个都看不懂）。
+ *
+ * 只留两样：**谁**（干支 · 场所）+ **在干什么**（六档步骤的中文词）；
+ * 内部键、运行 id、步骤码一律不上屏——它们只属于日志。
+ */
+const ACTIVITY_STEP_KEYS: Readonly<Record<string, string>> = Object.freeze({
+  queued: 'pages.intelligence.portal.dashboard.workLog.hall.stepQueued',
+  preparing: 'pages.intelligence.portal.dashboard.workLog.hall.stepPreparing',
+  analyzing: 'pages.intelligence.portal.dashboard.workLog.hall.stepAnalyzing',
+  persisting: 'pages.intelligence.portal.dashboard.workLog.hall.stepPersisting',
+  notifying: 'pages.intelligence.portal.dashboard.workLog.hall.stepNotifying',
+  recovering: 'pages.intelligence.portal.dashboard.workLog.hall.stepRecovering'
+})
+
+export function activityLineOf(input: Readonly<{
+  actorKey: string
+  roleTitle: string
+  step: string
+  stalled: boolean
+  stalledText: string
+  resolve: (key: string, vars?: Record<string, string>) => string
+}>): string {
+  const who = input.roleTitle.trim() === '' ? input.actorKey : input.roleTitle.trim()
+  if (input.stalled) return `${who} · ${input.stalledText}`
+  const key = ACTIVITY_STEP_KEYS[input.step]
+  const what = key === undefined ? '' : input.resolve(key)
+  return what === '' ? who : `${who} · ${what}`
+}
