@@ -19,6 +19,8 @@ const record = (overrides: Record<string, unknown> = {}) => ({
   scoredAt: '2026-11-27T07:31:00.000Z',
   engine: 'model' as const,
   strength: 4,
+  // 触发闸 2026-12-13 起判 GDELT 量级（`entersList`：≥3 才进列表）；没有量级＝不知道，不排。
+  impactGrade: { magnitude: 8, sensitivity: 'high' },
   storyKey: 'story:2026-11-27:item-rss:guid:614afcd7',
   ...overrides
 })
@@ -50,16 +52,23 @@ describe('createNewsSentimentSignalQuery', () => {
     expect(entries[0]!.window).toMatchObject({ unit: 'buckets', amount: 12, bucketMs: 15 * 60 * 1_000 })
   })
 
-  it('reads the severity from the tier, not from the raw score', async () => {
-    expect((await query([record({ strength: 4 })]).query({ asOf }))[0]!.signal.severity).toBe('high')
-    expect((await query([record({ strength: 5 })]).query({ asOf }))[0]!.signal.severity).toBe('high')
-    // 强度 3（中档）不再自动分析（用户 2026-12-02：只跑高档）——卡上照常显示判定，读者手动点。
-    expect(await query([record({ strength: 3 })]).query({ asOf })).toHaveLength(0)
-    expect((await query([record({ strength: 4 })]).query({ asOf }))[0]!.signal.severity).toBe('high')
+  it('reads the severity from the GDELT magnitude, not from the retired score', async () => {
+    // 严重度按「够不够推手机」那一档（`deservesPush`：magnitude ≥7 且 sensitivity=high）。
+    expect((await query([record({ impactGrade: { magnitude: 8, sensitivity: 'high' } })]).query({ asOf }))[0]!.signal.severity).toBe('high')
+    // 量级 6 是「一般」档：仍进列表（≥3），但够不上推手机 → medium。
+    expect((await query([record({ impactGrade: { magnitude: 6, sensitivity: 'high' } })]).query({ asOf }))[0]!.signal.severity).toBe('medium')
+    // 量级够但市场无感：也不到 high。
+    expect((await query([record({ impactGrade: { magnitude: 8, sensitivity: 'medium' } })]).query({ asOf }))[0]!.signal.severity).toBe('medium')
+    // 量级缺席 → medium（不是 high，也不回落已停写的强度）。
+    expect((await query([record({ impactGrade: undefined })]).query({ asOf }))).toHaveLength(0)
+    // 证据行：入队信号带量级数字（强度停写后不再保证有值，靠 magnitude 过形状校验）。
+    expect((await query([record({ impactGrade: { magnitude: 8, sensitivity: 'high' } })]).query({ asOf }))[0]!.signal.values)
+      .toMatchObject({ magnitude: 8 })
   })
 
   it('emits nothing for the four refusals, and nothing for a story without a key', async () => {
-    expect(await query([record({ strength: 2 })]).query({ asOf })).toHaveLength(0)
+    // 量级不到列表门槛（≥3）：不排。
+    expect(await query([record({ impactGrade: { magnitude: 2 } })]).query({ asOf })).toHaveLength(0)
     expect(await query([record({ engine: 'rules' })]).query({ asOf })).toHaveLength(0)
     expect(await query([record({ storyKey: undefined })]).query({ asOf })).toHaveLength(0)
     // 冷启动：没有基线就一条都不跑（`undefined` 必须是一次真的「没有值」，不是走默认参数）。

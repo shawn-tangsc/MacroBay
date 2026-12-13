@@ -1,6 +1,6 @@
 import type { ModuleSignal } from '../../../contracts/moduleSignal'
 import { moduleSignalPolicy, signalTriggerKey } from '../../../contracts/moduleSignal'
-import { tierOf } from '../../../contracts/newsSentimentTiers'
+import { deservesPush } from '../news-sentiment/newsSentimentMagnitude'
 import type { SignalWithWindow } from '../../../contracts/moduleSignalEvidence'
 import type { NewsSentimentRecord } from '../schema/newsSentiment'
 import { decideNewsSentimentTrigger, newsSentimentDedupeKey, newsSentimentEscalationDedupeKey, newsSentimentTriggerPolicy, type NewsSentimentEscalationRow } from '../analysis/newsSentimentTriggerPolicy'
@@ -130,11 +130,18 @@ export function newsSentimentSignalOf(
     ruleId: newsSentimentTriggerPolicy.ruleId,
     // 一条新闻可以没有标的：`news-sentiment` 不在 singleAssetModules 里，`null` 是合法值。
     asset: null,
-    // 严重度也读档位，不读分数：4 档以上是「可能改变趋势」，其余是「影响一类资产」。
-    severity: tierOf(record.strength) === 'high' ? 'high' : 'medium',
+    // 严重度按 GDELT 量级判（2026-12-13）：够「推手机」那一档（`deservesPush`）才算 high，
+    // 其余是「影响一类资产」。阈值只在 `NEWS_GATE_THRESHOLDS`，本文件不写数字；
+    // 量级缺席 → medium（不是 high，也不回落已停写的强度）。
+    severity: deservesPush(record.impactGrade) ? 'high' : 'medium',
     observedAt: record.publishedAt,
     cadence: { kind: 'intraday', bucketMs: NEWS_SENTIMENT_BUCKET_MS },
-    values: { strength: record.strength },
+    // 证据只收数字（`isValues`）。强度停写后不再保证有值：缺席就不写那个键，不拿 0 顶
+    // （0 会被读成「很弱」）。能量到门槛就说明量级有值，所以入队的信号一定带 magnitude。
+    values: {
+      ...(typeof record.strength === 'number' ? { strength: record.strength } : {}),
+      ...(record.impactGrade?.magnitude === undefined ? {} : { magnitude: record.impactGrade.magnitude })
+    },
     dedupeKey,
     readiness: 'available',
     triggerOwner: 'module-signal',

@@ -23,6 +23,8 @@ function record(index: number, overrides: Readonly<Record<string, unknown>> = {}
     scoredAt: '2026-12-09T09:59:00.000Z',
     polarity: 'bearish',
     strength: 4,
+    // 触发闸 2026-12-13 起判 GDELT 量级：没有量级＝不知道，不排。
+    impactGrade: { magnitude: 8, sensitivity: 'high' },
     storyKey: `story:2026-12-09:item-${index}`,
     engine: 'model',
     ...overrides
@@ -56,8 +58,9 @@ describe('新闻线不设每日次数上限（观察期拦量不拦判据）', (
     expect(await queryWith([record(1, { deepRead: 'no' })]).query({ asOf: at })).toHaveLength(0)
   })
 
-  it('still applies the strength threshold: a 3-tier story produces no signal', async () => {
-    const signals = await queryWith([record(1, { strength: 3 })]).query({ asOf: at })
+  it('still applies the list threshold: a below-threshold magnitude produces no signal', async () => {
+    // 判据是 `entersList`（magnitude ≥3）；不断言数字，只断言「不够就一条都不出」。
+    const signals = await queryWith([record(1, { impactGrade: { magnitude: 2 } })]).query({ asOf: at })
     expect(signals).toHaveLength(0)
   })
 
