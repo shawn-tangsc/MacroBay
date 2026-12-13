@@ -15,6 +15,31 @@ export function settlementOf(ledger: GroupTaskLedger, run: GroupTaskRun): Readon
 }
 
 /**
+ * 「谁正在写」——宿主 `room-progress` 的 `speaking` 一直有，我们过去没用它。
+ * 认人同一条口径：先按 botId 查名字，再按完整显示名比对；认不出的**丢掉**（不编是谁）。
+ */
+export function speakingNamesOf(
+  speaking: readonly string[],
+  nameById: ReadonlyMap<string, string>,
+  order: readonly string[]
+): readonly string[] {
+  const out: string[] = []
+  for (const raw of speaking) {
+    const text = raw.trim()
+    if (text === '') continue
+    const name = nameById.get(text) ?? (order.includes(text) ? text : '')
+    if (name !== '' && !out.includes(name)) out.push(name)
+  }
+  return out
+}
+
+/** 中间版本那一句：「还在跑 · 第 N 轮 · 青鳞 正在写」（没人在写就只写轮次）。 */
+export function runningDetailOf(round: number, speaking: readonly string[]): string {
+  const who = speaking.length === 0 ? '' : `${speaking.join('、')} 正在写`
+  return [`还在跑 · 第 ${String(Math.max(1, round))} 轮`, who].filter((part) => part !== '').join(' · ')
+}
+
+/**
  * 一直没结算就到点判失败时那句话：写清「为什么没结算」与卡在谁（末棒）。
  * 认不出卡点是不许编的——调用方给的 `reason` 就是业务原话，这里只拼位置。
  */

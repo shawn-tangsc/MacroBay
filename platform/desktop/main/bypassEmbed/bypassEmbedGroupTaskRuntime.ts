@@ -24,7 +24,7 @@ import {
   textOf,
   uniqueMembers
 } from './bypassEmbedGroupTaskMembers'
-import { settlementOf, unsettledFailureOf } from './bypassEmbedGroupTaskSettlement'
+import { settlementOf, speakingNamesOf, runningDetailOf, unsettledFailureOf } from './bypassEmbedGroupTaskSettlement'
 
 export type GroupTaskMember = Readonly<{ id: string; name: string }>
 
@@ -300,35 +300,24 @@ export async function runGroupTask(input: Readonly<{
   }
   const roomId = created.value.roomId
 
+  /**
+   * 中间版本：**同一行原地演进**（用户 2026-12-13「希望能实时看到变化」）。
+   * 开跑、群已建好、谁交了、谁正在写、还没结算——都走这一个口，不各写一段。
+   */
+  const noteRunning = (detail: string): void => {
+    const snapshot: GroupTaskRun = Object.freeze({
+      workKey, workflow, roomId, roomName, steps: Object.freeze([...steps]), ok: false, detail, seconds: elapsed(), nudges, stuckAt: null
+    })
+    record(snapshot, { revision: recordedVersions + 1, status: 'running', actorKey: ledger.actorKeyOf(snapshot), object: ledger.objectOf(snapshot), summary: detail })
+    recordedVersions += 1
+  }
+
   // 设公告：谁、交什么、怎么接力——公告只写任务卡，不写行为规矩（行为规矩在各自 instructions 里）。
   await deps.rooms.updateRoom({ roomId, notice: noticeOf(workflow, resolved.members) })
 
-  /** 开场前先落一版「进行中」：读者点进去就能看见这一单已经开跑了。 */
-  const runningRun: GroupTaskRun = Object.freeze({
-    workKey, workflow, roomId, roomName, steps: Object.freeze([]), ok: false, detail: '进行中', seconds: 0, nudges: 0, stuckAt: null
-  })
-  record(runningRun, {
-    revision: recordedVersions + 1,
-    status: 'running',
-    actorKey: ledger.actorKeyOf(runningRun),
-    object: ledger.objectOf(runningRun),
-    summary: '进行中'
-  })
-  recordedVersions += 1
-
-  /** 第 2 版（用户 2026-12-13：过程要一句句写在同一条里）：群建好、公告设上、已点名第一棒。 */
-  const readyRun: GroupTaskRun = Object.freeze({
-    workKey, workflow, roomId, roomName, steps: Object.freeze([]), ok: false,
-    detail: `群已建好，已点名 ${workflow.lead.name}`, seconds: elapsed(), nudges: 0, stuckAt: null
-  })
-  record(readyRun, {
-    revision: recordedVersions + 1,
-    status: 'running',
-    actorKey: ledger.actorKeyOf(readyRun),
-    object: ledger.objectOf(readyRun),
-    summary: readyRun.detail
-  })
-  recordedVersions += 1
+  /** 开场前先落一版「进行中」：读者点进去就能看见这一单已经开跑了；然后写「群已建好、已点名第一棒」。 */
+  noteRunning('进行中')
+  noteRunning(`群已建好，已点名 ${workflow.lead.name}`)
 
   const opener = await deps.rooms.postMessage({ sessionId: roomId, text: `@${workflow.lead.name} ${workflow.goal}` })
   if (!opener.ok) {
@@ -366,6 +355,11 @@ export async function runGroupTask(input: Readonly<{
   /** 等结算的起点与最近一次原因：业务判据没满足时从这里起算超时（不拿「每人说过一次」当完成）。 */
   let settleSince: number | null = null
   let lastSettleReason = ''
+  /** 宿主 `room-progress` 的 speaking：有人在写就等于「还在跑」，不能收口（2026-12-13 真机）。 */
+  let speakingNow: readonly string[] = []
+  /** 第几轮：末棒（审稿）第二次以后开口就进下一轮。 */
+  let round = 1
+  let lastSpeakingKey = ''
 
   for (;;) {
     const waitEnd = now() + deadlineMs
@@ -374,6 +368,16 @@ export async function runGroupTask(input: Readonly<{
       await sleep(pollMs)
       const progress = await deps.rooms.progress(roomId)
       if (!progress.ok) continue
+      speakingNow = speakingNamesOf(progress.value.flatMap((entry) => entry.speaking), memberById, order)
+      if (speakingNow.length > 0) {
+        const speakingKey = speakingNow.join('|')
+        if (speakingKey !== lastSpeakingKey) {
+          lastSpeakingKey = speakingKey
+          noteRunning(runningDetailOf(round, speakingNow))
+        }
+      } else {
+        lastSpeakingKey = ''
+      }
       const said = progress.value.flatMap((entry) => entry.replies)
       const observedAt = now()
       let fresh = 0
@@ -392,6 +396,7 @@ export async function runGroupTask(input: Readonly<{
         if (speaker === '' || !order.includes(speaker)) continue
         // 实时演进也按「最后一条」滚动：同一人后来又说了一句，这一棒换成新的那句（不是开场白）。
         // 同一条消息只算一次（按 发言人+时刻+正文 记账）：否则轮询会把同一行当成「刚说了」，永远不收口。
+        if (speaker === order.at(-1) && spoken.has(speaker)) round += 1
         const rowTime = typeof record.time === 'string' ? record.time : ''
         const rowKey = `${speaker}|${rowTime}|${textOf(row)}`
         if (seenRows.has(rowKey)) continue
@@ -417,20 +422,7 @@ export async function runGroupTask(input: Readonly<{
          * 第 3 版（用户 2026-12-13「我希望能实时看到变化」）：第一棒开口了就更新一句，
          * 不等收口——读者在殿里能看到这条记录自己往前走。
          */
-        if (spoken.size === 1) {
-          const stepRun: GroupTaskRun = Object.freeze({
-            workKey, workflow, roomId, roomName, steps: Object.freeze([...steps]), ok: false,
-            detail: `${steps[0]?.actor ?? ''} 已交，等它把活交给下一位`, seconds: elapsed(), nudges, stuckAt: null
-          })
-          record(stepRun, {
-            revision: recordedVersions + 1,
-            status: 'running',
-            actorKey: ledger.actorKeyOf(stepRun),
-            object: ledger.objectOf(stepRun),
-            summary: stepRun.detail
-          })
-          recordedVersions += 1
-        }
+        if (spoken.size === 1) noteRunning(`${steps[0]?.actor ?? ''} 已交，等它把活交给下一位`)
         break
       }
     }
@@ -444,24 +436,20 @@ export async function runGroupTask(input: Readonly<{
         detail: '进行中', seconds: elapsed(), nudges, stuckAt: null
       })
       const settlement = settlementOf(ledger, snapshot)
+      // 收口前强制再看一眼：群里还有人正在写，就不算完（2026-12-13：21:32 青鳞正是 speaking）。
       if (settlement.settled) {
+        if (speakingNow.length > 0) continue
         return await complete({ ok: true, detail: '通过', roomId, stuckAt: null, msFrom: started })
       }
       const reason = settlement.reason ?? '业务判据还没满足'
       if (settleSince === null) settleSince = now()
       if (reason !== lastSettleReason) {
         lastSettleReason = reason
-        const waiting: GroupTaskRun = Object.freeze({ ...snapshot, detail: `还没结算：${reason}` })
-        record(waiting, {
-          revision: recordedVersions + 1,
-          status: 'running',
-          actorKey: ledger.actorKeyOf(waiting),
-          object: ledger.objectOf(waiting),
-          summary: waiting.detail
-        })
-        recordedVersions += 1
+        noteRunning(`还没结算：${reason}`)
       }
       // 等了一整轮还没结算：判失败，写清卡在谁（最后一棒）与为什么没结算。
+      // 但群里有人正在写时顺延——正在改稿不是卡住（2026-12-13 真机：判失败那一刻青鳞正在写）。
+      if (speakingNow.length > 0) settleSince = now()
       if (now() - settleSince >= deadlineMs) {
         const failure = unsettledFailureOf(reason, order)
         return await complete({ ok: false, detail: failure.detail, roomId, stuckAt: failure.stuckAt, msFrom: started })

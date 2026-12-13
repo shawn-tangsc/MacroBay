@@ -44,6 +44,8 @@ const makeRooms = (options: Readonly<{
   /** 返回这行是谁说的：给 botId（与 workflow 成员 id 对得上）。 */
   speaker?: (index: number) => string
   rows?: (poll: number) => readonly unknown[]
+  /** 宿主每次 room-progress 报的「谁正在写」（2026-12-13：这个信号以前没用上）。 */
+  speaking?: (poll: number) => readonly string[]
   failCreate?: boolean
 }>) => {
   let polls = 0
@@ -75,10 +77,11 @@ const makeRooms = (options: Readonly<{
           const botId = (options.speaker ?? ((i: number) => (i === 0 ? lead.id : second.id)))(index)
           return { botId, name: byId.get(botId) ?? '', text: `数据 ${String(index + 1)}` }
         })
-      return { ok: true, value: [{ callId: 'call-1', replies, speaking: [] }] }
+      const speaking = options.speaking === undefined ? [] : [...options.speaking(polls)]
+      return { ok: true, value: [{ callId: 'call-1', replies, speaking }] }
     }
   }
-  return { client, posts, notices, created }
+  return { client, posts, notices, created, pollCount: () => polls }
 }
 
 const clock = () => {
@@ -455,6 +458,49 @@ describe('结算判据归业务（2026-12-13 真机：审→打回→改→再�
     expect(revisions.every((revision) => revision.status !== 'failed')).toBe(true)
     expect(revisions.at(-1)!.status).toBe('succeeded')
     expect(result.steps.at(-1)!.data).toContain('结论：发')
+  })
+
+  it('④ 有人正在写（speaking 非空）→ 不收口、不判失败、只写「谁正在写」；写完才继续判', async () => {
+    const rejected = (): readonly unknown[] => [
+      { botId: 'bot-a', name: lead.name, text: '选题判断：值得写。', time: '2026-12-13T11:28:40.000Z' },
+      { botId: 'bot-b', name: second.name, text: '结论：不过：改三处', time: '2026-12-13T11:30:00.000Z' }
+    ]
+    const { client, pollCount } = makeRooms({ replies: () => 0, rows: rejected, speaking: (poll) => (poll < 6 ? [second.id] : []) })
+    const time = clock()
+    const revisions: GroupTaskRecordRevision[] = []
+    const result = await runGroupTask({
+      workflow,
+      ledger: settlementLedger,
+      deps: { rooms: client, record: (run, revision) => { void run; revisions.push(revision) }, now: time.now, sleep: time.sleep, pollMs: 100 }
+    })
+    // 写稿那几轮顺延：轮询明显超过一个 deadline（300ms / 每轮 100ms），说明没有到点就判死。
+    expect(pollCount()).toBeGreaterThanOrEqual(6)
+    // 写稿期间只演进中间版本；终态只写一次，且是最后一版（不是写着写着判死）。
+    expect(revisions.filter((revision) => revision.status === 'failed')).toHaveLength(1)
+    expect(revisions.at(-1)!.status).toBe('failed')
+    expect(revisions.some((revision) => revision.status === 'running' && revision.summary.includes(`${second.name} 正在写`))).toBe(true)
+    expect(revisions.some((revision) => revision.summary.includes('第 1 轮'))).toBe(true)
+    // speaking 空、仍未结算 → 到点才失败，写的是「还没结算」而不是「卡在第 2 棒没交稿」。
+    expect(result.ok).toBe(false)
+    expect(result.detail).toContain('还没结算')
+  })
+
+  it('⑤ 已结算但有人正在写：先不收口，等 speaking 空了才写「已完成」', async () => {
+    const accepted = (): readonly unknown[] => [
+      { botId: 'bot-a', name: lead.name, text: '选题判断：值得写。', time: '2026-12-13T11:28:40.000Z' },
+      { botId: 'bot-b', name: second.name, text: '结论：发\n理由：三点齐', time: '2026-12-13T11:30:00.000Z' }
+    ]
+    const { client } = makeRooms({ replies: () => 0, rows: accepted, speaking: (poll) => (poll < 3 ? [second.id] : []) })
+    const time = clock()
+    const revisions: GroupTaskRecordRevision[] = []
+    const result = await runGroupTask({
+      workflow,
+      ledger: settlementLedger,
+      deps: { rooms: client, record: (run, revision) => { void run; revisions.push(revision) }, now: time.now, sleep: time.sleep, pollMs: 100 }
+    })
+    expect(result.ok).toBe(true)
+    expect(revisions.at(-1)!.status).toBe('succeeded')
+    expect(revisions.filter((revision) => revision.status === 'failed')).toHaveLength(0)
   })
 
   it('③ 一直不结算 → 到点才判失败，detail 写清「为什么没结算」与卡在谁', async () => {
