@@ -23,16 +23,22 @@ const TEXT: NewsAnalysisDetailText = {
   invalidation: '什么情况下这个看法会变', deepReviewTitle: '已转深评',
   qaTitle: '原始问答', qaCount: '{count} 问', qaAsk: '题面要点', qaAnswer: '原文答复',
   metaTitle: '这次怎么跑了', metaAsOf: '数据截止', metaFacts: '事实', metaEvidence: '证据',
-  metaModel: '模型', metaCalls: '调用', metaUsage: '用量', metaInput: '输入', metaOutput: '输出',
+  metaModel: '模型', metaMissing: '缺的域', metaCalls: '调用', metaUsage: '用量', metaInput: '输入', metaOutput: '输出',
   metaCached: '缓存命中', metaTrigger: '触发来源',
+  audienceTitle: '谁最关心', economicTitle: '经济影响', extractedTitle: '这条新闻拆出了什么',
+  eventKind: '事件类', entities: '涉及实体', quotes: '原文引句',
+  dataTitle: '数据面', caveats: '数据警示', sources: '源健康',
+  scoringTitle: '评分组成', scoringCount: '{count} 项', parsedLabel: '代码解析到', mismatchLabel: '解析值不同',
+  gateTitle: '三档判定', gatePass: '达标', gateFail: '未达标',
+  triggerSignal: '触发依据', severity: '严重度',
   factsUnit: '条', evidenceUnit: '条', callsUnit: '次'
 }
 
 /** 真库 mi-ar-5fdd8e88 的投影（AI分析 ef7c36ce1 贴出的原样）。 */
 const PROJECTED: NewsAnalysisDetailData = {
-  verdict: { line: 'Hylo漏洞利用者' },
   object: { title: 'Accretion承认在7月审计降级后误判Hylo漏洞', meta: '币安广场 · 2026-12-13 18:50 GMT+8', url: 'https://www.binance.com/en/square/post/398378396128826' },
-  why: { magnitude: 7, systemic: false, sensitivity: 'medium', audience: 'Hylo漏洞利用者' },
+  why: { magnitude: 7, systemic: false, sensitivity: 'medium' },
+  audienceText: 'Hylo漏洞利用者',
   whatText: 'Accretion 说，它在 7 月审计 Hylo 时已经发现造成约 986 万美元损失的那个漏洞、起初评为低风险，Hylo 确认后才降为「信息级」；它还承认漏掉了攻击者可以操纵价格这一点。据 Odaily 报道。',
   transmission: '影响落在 Solana 生态的 DeFi 和审计方的可信度上。',
   invalidationText: '若 Hylo 公布约 986 万美元损失的赔付与整改排期，并经第三方复核确认漏洞已闭环，这个看法就不成立。',
@@ -73,7 +79,7 @@ describe('新闻分析详情页 v2', () => {
   it('真样本：九块按序，读数核对为空整块不画', () => {
     const view = render(PROJECTED)
     const labels = [...view.querySelectorAll('.zodiac-hall__na-label')].map((node) => node.textContent?.replace(/\d+ 问$/u, ''))
-    expect(labels).toEqual(['为什么值得分析', '这条新闻是什么', '传导', '什么情况下这个看法会变', '已转深评'])
+    expect(labels).toEqual(['为什么值得分析', '谁最关心', '这条新闻是什么', '传导', '什么情况下这个看法会变', '已转深评'])
     expect(view.textContent).toContain('Accretion承认在7月审计降级后误判Hylo漏洞')
     expect(view.textContent).toContain('Hylo漏洞利用者')
     expect(view.textContent).toContain('7/10')
@@ -81,6 +87,9 @@ describe('新闻分析详情页 v2', () => {
     expect(view.textContent).toContain('中')
     expect(view.textContent).not.toContain('读数核对')
     expect(view.textContent).toContain('低风险自评与986万损失不符，存款人撤离')
+    // 老行没有经济影响这一问 → 整块不画；评分组成读口未落 → 整块不画。
+    expect(view.textContent).not.toContain('经济影响')
+    expect(view.textContent).not.toContain('评分组成')
   })
 
   it('缺 io：原始问答整块不画；缺 meta：这次怎么跑了整块不画', () => {

@@ -60,3 +60,24 @@
 .zodiac-hall__na-meta-row { display: contents; }
 .zodiac-hall__na-meta dt { font-size: var(--font-meta, 11px); color: var(--muted); }
 .zodiac-hall__na-meta dd { margin: 0; font-size: var(--font-meta, 11px); color: var(--text); font-variant-numeric: tabular-nums; }
+
+/* 拆解块：键值行（事件类 / 实体 / 引句） */
+.zodiac-hall__na-kv { display: grid; gap: 6px; margin: 0; }
+.zodiac-hall__na-kv .kv { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 8px; }
+.zodiac-hall__na-kv .kv__k { color: var(--muted); font-size: var(--font-meta, 11px); }
+.zodiac-hall__na-kv .kv__v { color: var(--text); font-size: var(--font-body, 12px); }
+.zodiac-hall__na-kv q { color: var(--text); }
+.zodiac-hall__na-tag { display: inline-block; margin-right: 6px; padding: 0 6px; border: 1px solid var(--border, #2a3038);
+  border-radius: 999px; font-style: normal; font-size: 11px; color: var(--muted); }
+
+/* 解析值不同 */
+.zodiac-hall__na-warn { margin-left: 6px; padding: 0 5px; border-radius: 3px; font-size: 10px; line-height: 15px;
+  color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, transparent); }
+
+/* 三档判定 */
+.zodiac-hall__na-gates { display: grid; gap: 4px; padding: 2px 8px 12px 38px; }
+.zodiac-hall__na-gate { display: grid; grid-template-columns: 76px 56px minmax(0, 1fr); gap: 8px; font-size: var(--font-meta, 11px); }
+.zodiac-hall__na-gate-name { color: var(--muted); }
+.zodiac-hall__na-gate-ok { color: var(--accent); }
+.zodiac-hall__na-gate-no { color: var(--muted); }
+.zodiac-hall__na-gate-mag { color: var(--muted); font-variant-numeric: tabular-nums; }

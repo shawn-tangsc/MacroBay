@@ -41,6 +41,7 @@ const textKeys = {
   metaAsOf: `${KEY}.naAsOf`,
   metaFacts: `${KEY}.naFacts`,
   metaEvidence: `${KEY}.naEvidence`,
+  metaMissing: `${KEY}.naMissing`,
   metaModel: `${KEY}.naModel`,
   metaCalls: `${KEY}.naCalls`,
   metaUsage: `${KEY}.naUsage`,
@@ -48,6 +49,24 @@ const textKeys = {
   metaOutput: `${KEY}.usageOutput`,
   metaCached: `${KEY}.usageCached`,
   metaTrigger: `${KEY}.triggerTitle`,
+  audienceTitle: `${KEY}.naAudienceTitle`,
+  economicTitle: `${KEY}.naEconomicTitle`,
+  extractedTitle: `${KEY}.naExtractedTitle`,
+  eventKind: `${KEY}.naEventKind`,
+  entities: `${KEY}.naEntities`,
+  quotes: `${KEY}.naQuotes`,
+  dataTitle: `${KEY}.naDataTitle`,
+  caveats: `${KEY}.naCaveats`,
+  sources: `${KEY}.naSources`,
+  scoringTitle: `${KEY}.naScoringTitle`,
+  scoringCount: `${KEY}.naScoringCount`,
+  parsedLabel: `${KEY}.naParsedLabel`,
+  mismatchLabel: `${KEY}.naMismatchLabel`,
+  gateTitle: `${KEY}.naGateTitle`,
+  gatePass: `${KEY}.naGatePass`,
+  gateFail: `${KEY}.naGateFail`,
+  triggerSignal: `${KEY}.naTriggerSignal`,
+  severity: `${KEY}.naSeverity`,
   factsUnit: `${KEY}.naCountUnit`,
   evidenceUnit: `${KEY}.naCountUnit`,
   callsUnit: `${KEY}.naTimesUnit`
@@ -80,6 +99,7 @@ export function newsAnalysisDetailTextOf(resolve: Resolve): NewsAnalysisDetailTe
     metaAsOf: resolve(textKeys.metaAsOf),
     metaFacts: resolve(textKeys.metaFacts),
     metaEvidence: resolve(textKeys.metaEvidence),
+    metaMissing: resolve(textKeys.metaMissing),
     metaModel: resolve(textKeys.metaModel),
     metaCalls: resolve(textKeys.metaCalls),
     metaUsage: resolve(textKeys.metaUsage),
@@ -87,6 +107,24 @@ export function newsAnalysisDetailTextOf(resolve: Resolve): NewsAnalysisDetailTe
     metaOutput: resolve(textKeys.metaOutput),
     metaCached: resolve(textKeys.metaCached),
     metaTrigger: resolve(textKeys.metaTrigger),
+    audienceTitle: resolve(textKeys.audienceTitle),
+    economicTitle: resolve(textKeys.economicTitle),
+    extractedTitle: resolve(textKeys.extractedTitle),
+    eventKind: resolve(textKeys.eventKind),
+    entities: resolve(textKeys.entities),
+    quotes: resolve(textKeys.quotes),
+    dataTitle: resolve(textKeys.dataTitle),
+    caveats: resolve(textKeys.caveats),
+    sources: resolve(textKeys.sources),
+    scoringTitle: resolve(textKeys.scoringTitle),
+    scoringCount: resolve(textKeys.scoringCount),
+    parsedLabel: resolve(textKeys.parsedLabel),
+    mismatchLabel: resolve(textKeys.mismatchLabel),
+    gateTitle: resolve(textKeys.gateTitle),
+    gatePass: resolve(textKeys.gatePass),
+    gateFail: resolve(textKeys.gateFail),
+    triggerSignal: resolve(textKeys.triggerSignal),
+    severity: resolve(textKeys.severity),
     factsUnit: resolve(textKeys.factsUnit),
     evidenceUnit: resolve(textKeys.evidenceUnit),
     callsUnit: resolve(textKeys.callsUnit)
@@ -109,6 +147,8 @@ export function newsAnalysisDetailDataOf(detail: WorkLogDetail): NewsAnalysisDet
     ...(projected.verdict === undefined ? {} : { verdict: projected.verdict }),
     ...(projected.object === undefined ? {} : { object: { ...projected.object, title: quoted(projected.object.title) } }),
     ...(projected.why === undefined ? {} : { why: projected.why }),
+    ...(projected.audienceText === undefined ? {} : { audienceText: projected.audienceText }),
+    ...(projected.economicImpactText === undefined ? {} : { economicImpactText: projected.economicImpactText }),
     ...(projected.whatText === undefined ? {} : { whatText: projected.whatText }),
     ...(projected.transmission === undefined ? {} : { transmission: projected.transmission }),
     ...(projected.checks === undefined ? {} : { checks: projected.checks }),
@@ -123,7 +163,7 @@ export function NewsAnalysisDetailSlot(props: Readonly<{
   detail: WorkLogDetail
   resolveText: Resolve
 }>): ReactElement | null {
-  const [openFold, setOpenFold] = useState<'qa' | 'meta' | null>(null)
+  const [openFold, setOpenFold] = useState<'qa' | 'meta' | 'data' | 'scoring' | null>(null)
   const data = newsAnalysisDetailDataOf(props.detail)
   if (data === undefined) return null
   return (

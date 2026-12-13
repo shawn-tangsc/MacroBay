@@ -36,12 +36,17 @@ export type NewsAnalysisMeta = Readonly<{
   asOf?: string
   facts?: number
   evidence?: number
+  missingDomains?: readonly string[]
   caveats?: number
   sources?: number
   model?: string
   calls?: number
   tokens?: WorkLogTokens
   triggerReason?: string
+  /** 触发依据：哪条信号、严重度、当时的量级值（只写人话名，不写内部键）。 */
+  triggerSignal?: string
+  triggerSeverity?: string
+  triggerMagnitude?: number
 }>
 
 export type NewsAnalysisDetailData = Readonly<{
@@ -52,7 +57,21 @@ export type NewsAnalysisDetailData = Readonly<{
     magnitude?: number
     systemic?: boolean
     sensitivity?: 'high' | 'medium' | 'low'
-    audience?: string
+  }>
+  /** 谁最关心：单独一块（不再只当结论行里的标签）。 */
+  audienceText?: string
+  /** 经济影响（第七问）：涉及多少钱 / 谁的账本 / 持续多久。 */
+  economicImpactText?: string
+  /** 这条新闻拆出了什么：事件类 / 实体 / 原文引句。 */
+  extracted?: Readonly<{
+    eventKind?: string
+    entities?: readonly string[]
+    quotes?: readonly string[]
+  }>
+  /** 评分组成：问答留痕读口落地前缺席，整块不画。 */
+  scoring?: Readonly<{
+    questions: readonly Readonly<{ id: string; name: string; answer: string; parsed?: string; mismatch?: boolean }>[]
+    gates: readonly Readonly<{ name: string; pass: boolean; magnitude?: number }>[]
   }>
   whatText?: string
   transmission?: string
@@ -89,6 +108,7 @@ export type NewsAnalysisDetailText = Readonly<{
   metaAsOf: string
   metaFacts: string
   metaEvidence: string
+  metaMissing: string
   metaModel: string
   metaCalls: string
   metaUsage: string
@@ -96,6 +116,24 @@ export type NewsAnalysisDetailText = Readonly<{
   metaOutput: string
   metaCached: string
   metaTrigger: string
+  audienceTitle: string
+  economicTitle: string
+  extractedTitle: string
+  eventKind: string
+  entities: string
+  quotes: string
+  dataTitle: string
+  caveats: string
+  sources: string
+  scoringTitle: string
+  scoringCount: string
+  parsedLabel: string
+  mismatchLabel: string
+  gateTitle: string
+  gatePass: string
+  gateFail: string
+  triggerSignal: string
+  severity: string
   factsUnit: string
   evidenceUnit: string
   callsUnit: string
@@ -105,11 +143,12 @@ export function NewsAnalysisDetailContent(props: Readonly<{
   data: NewsAnalysisDetailData
   text: NewsAnalysisDetailText
   /** 展开哪一处折叠；宿主管状态，组件不自持（两处入口各自记）。 */
-  openFold?: 'qa' | 'meta' | null
-  onToggleFold?: (fold: 'qa' | 'meta') => void
+  openFold?: 'qa' | 'meta' | 'data' | 'scoring' | null
+  onToggleFold?: (fold: 'qa' | 'meta' | 'data' | 'scoring') => void
 }>): ReactElement {
   const { data, text } = props
   const [openQuestion, setOpenQuestion] = useState<number | null>(null)
+  const [openScoring, setOpenScoring] = useState<string | null>(null)
 
   const section = (label: string, inner: ReactElement | null, count?: string): ReactElement | null =>
     inner === null ? null : (
@@ -118,11 +157,6 @@ export function NewsAnalysisDetailContent(props: Readonly<{
         {inner}
       </section>
     )
-
-  // 结论行本身已写「谁最关心」时不重复一遍；没有结论行才在量级块里补受众。
-  const audienceLine = data.why?.audience === undefined || data.verdict !== undefined ? null : (
-    <p className="zodiac-hall__na-audience">{data.why.audience}</p>
-  )
 
   const magCells: ReactElement[] = []
   if (data.why?.magnitude !== undefined) {
@@ -150,12 +184,116 @@ export function NewsAnalysisDetailContent(props: Readonly<{
       </div>
     )
   }
-  const whyBlock = magCells.length === 0 && audienceLine === null ? null : (
+  const whyBlock = magCells.length === 0 ? null : (
     <section className="zodiac-hall__na-block">
       <h3 className="zodiac-hall__na-label">{text.why}</h3>
       {magCells.length === 0 ? null : <div className="zodiac-hall__na-mag">{magCells}</div>}
-      {audienceLine}
     </section>
+  )
+
+  const scoring = data.scoring
+  const scoringOpen = props.openFold === 'scoring'
+  const scoringBlock = scoring === undefined || scoring.questions.length === 0 ? null : (
+    <section className="zodiac-hall__na-fold">
+      <button
+        aria-expanded={scoringOpen}
+        className="zodiac-hall__na-fold-head"
+        onClick={() => props.onToggleFold?.('scoring')}
+        type="button"
+      >
+        {text.scoringTitle}
+        <span className="zodiac-hall__na-count">{text.scoringCount.replace('{count}', String(scoring.questions.length + scoring.gates.length))}</span>
+        <span className="zodiac-hall__na-chev">{scoringOpen ? '⌄' : '›'}</span>
+      </button>
+      {scoringOpen ? (
+        <>
+          <div className="zodiac-hall__na-qa">
+            {scoring.questions.map((question, index) => {
+              const open = openScoring === question.id
+              return (
+                <div className="zodiac-hall__na-qa-item" data-open={open} key={question.id}>
+                  <button
+                    aria-expanded={open}
+                    className="zodiac-hall__na-qa-head"
+                    onClick={() => setOpenScoring(open ? null : question.id)}
+                    type="button"
+                  >
+                    <span className="zodiac-hall__na-qa-n">{index + 1}</span>
+                    <span className="zodiac-hall__na-qa-q">
+                      {question.name}
+                      {question.mismatch === true ? <span className="zodiac-hall__na-warn">{text.mismatchLabel}</span> : null}
+                    </span>
+                    <span className="zodiac-hall__na-chev">{open ? '⌄' : '›'}</span>
+                  </button>
+                  {open ? (
+                    <div className="zodiac-hall__na-qa-more">
+                      <div>
+                        <div className="zodiac-hall__na-qa-label">{text.qaAnswer}</div>
+                        <p className="zodiac-hall__na-qa-text">{question.answer}</p>
+                      </div>
+                      {question.parsed === undefined ? null : (
+                        <div>
+                          <div className="zodiac-hall__na-qa-label">{text.parsedLabel}</div>
+                          <p className="zodiac-hall__na-qa-text">{question.parsed}</p>
+                        </div>
+                      )}
+                    </div>
+                  ) : null}
+                </div>
+              )
+            })}
+          </div>
+          {scoring.gates.length === 0 ? null : (
+            <div className="zodiac-hall__na-gates">
+              <div className="zodiac-hall__na-qa-label">{text.gateTitle}</div>
+              {scoring.gates.map((gate) => (
+                <div className="zodiac-hall__na-gate" key={gate.name}>
+                  <span className="zodiac-hall__na-gate-name">{gate.name}</span>
+                  <span className={gate.pass ? 'zodiac-hall__na-gate-ok' : 'zodiac-hall__na-gate-no'}>{gate.pass ? text.gatePass : text.gateFail}</span>
+                  {gate.magnitude === undefined ? null : <span className="zodiac-hall__na-gate-mag">{text.magnitude} {gate.magnitude}</span>}
+                </div>
+              ))}
+            </div>
+          )}
+        </>
+      ) : null}
+    </section>
+  )
+
+  const audienceBlock = data.audienceText === undefined ? null : section(
+    text.audienceTitle,
+    <p className="zodiac-hall__na-text">{data.audienceText}</p>
+  )
+
+  const economicBlock = data.economicImpactText === undefined ? null : section(
+    text.economicTitle,
+    <p className="zodiac-hall__na-text">{data.economicImpactText}</p>
+  )
+
+  const extracted = data.extracted
+  const extractedRows: ReactElement[] = []
+  if (extracted?.eventKind !== undefined) {
+    extractedRows.push(<div className="kv" key="kind"><dt className="kv__k">{text.eventKind}</dt><dd className="kv__v">{extracted.eventKind}</dd></div>)
+  }
+  if (extracted?.entities !== undefined && extracted.entities.length > 0) {
+    extractedRows.push(
+      <div className="kv" key="entities">
+        <dt className="kv__k">{text.entities}</dt>
+        <dd className="kv__v">{extracted.entities.map((name) => <i className="zodiac-hall__na-tag" key={name}>{name}</i>)}</dd>
+      </div>
+    )
+  }
+  if (extracted?.quotes !== undefined && extracted.quotes.length > 0) {
+    extractedRows.push(
+      <div className="kv" key="quotes">
+        <dt className="kv__k">{text.quotes}</dt>
+        <dd className="kv__v">{extracted.quotes.map((quote) => <q key={quote}>{quote}</q>)}</dd>
+      </div>
+    )
+  }
+  const extractedBlock = extractedRows.length === 0 ? null : section(
+    text.extractedTitle,
+    <dl className="zodiac-hall__na-kv">{extractedRows}</dl>
   )
 
   const checks = (data.checks ?? []).filter((check) => check.effect !== 'unrelated')
@@ -242,6 +380,9 @@ export function NewsAnalysisDetailContent(props: Readonly<{
     push(text.metaModel, meta.model)
     push(text.metaCalls, meta.calls === undefined ? undefined : `${meta.calls} ${text.callsUnit}`)
     push(text.metaTrigger, meta.triggerReason)
+    const basis = [meta.triggerSignal, meta.triggerSeverity === undefined ? undefined : `${text.severity} ${meta.triggerSeverity}`,
+      meta.triggerMagnitude === undefined ? undefined : `${text.magnitude} ${meta.triggerMagnitude}`].filter((part) => part !== undefined)
+    push(text.triggerSignal, basis.length === 0 ? undefined : basis.join(' · '))
   }
   const metaOpen = props.openFold === 'meta'
   const usageRows: Array<Readonly<{ label: string; value: string }>> = []
@@ -254,6 +395,43 @@ export function NewsAnalysisDetailContent(props: Readonly<{
     if (meta.tokens.output !== undefined) usageRows.push({ label: text.metaOutput, value: `${formatTokenCount(meta.tokens.output)} tok` })
     if (meta.tokens.cached !== undefined) usageRows.push({ label: text.metaCached, value: `${formatTokenCount(meta.tokens.cached)} tok` })
   }
+  const dataRows: Array<Readonly<{ label: string; value: string }>> = []
+  if (meta !== undefined) {
+    const push = (label: string, value: string | undefined): void => {
+      if (value !== undefined && value !== '') dataRows.push({ label, value })
+    }
+    push(text.metaFacts, meta.facts === undefined ? undefined : `${meta.facts} ${text.factsUnit}`)
+    push(text.metaEvidence, meta.evidence === undefined ? undefined : `${meta.evidence} ${text.evidenceUnit}`)
+    push(text.caveats, meta.caveats === undefined ? undefined : `${meta.caveats} ${text.factsUnit}`)
+    push(text.sources, meta.sources === undefined ? undefined : `${meta.sources} ${text.factsUnit}`)
+    push(text.metaMissing, meta.missingDomains === undefined || meta.missingDomains.length === 0 ? undefined : meta.missingDomains.join('、'))
+  }
+  const dataOpen = props.openFold === 'data'
+  const dataBlock = dataRows.length === 0 ? null : (
+    <section className="zodiac-hall__na-fold">
+      <button
+        aria-expanded={dataOpen}
+        className="zodiac-hall__na-fold-head"
+        onClick={() => props.onToggleFold?.('data')}
+        type="button"
+      >
+        {text.dataTitle}
+        <span className="zodiac-hall__na-count">{dataRows.length}</span>
+        <span className="zodiac-hall__na-chev">{dataOpen ? '⌄' : '›'}</span>
+      </button>
+      {dataOpen ? (
+        <dl className="zodiac-hall__na-meta">
+          {dataRows.map((row) => (
+            <div className="zodiac-hall__na-meta-row" key={row.label}>
+              <dt>{row.label}</dt>
+              <dd>{row.value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+    </section>
+  )
+
   const metaBlock = metaRows.length === 0 && usageRows.length === 0 ? null : (
     <section className="zodiac-hall__na-fold">
       <button
@@ -295,12 +473,17 @@ export function NewsAnalysisDetailContent(props: Readonly<{
       )}
 
       {whyBlock}
+      {scoringBlock}
+      {audienceBlock}
+      {economicBlock}
       {section(text.what, data.whatText === undefined ? null : <p className="zodiac-hall__na-text">{data.whatText}</p>)}
+      {extractedBlock}
       {section(text.transmission, data.transmission === undefined ? null : <p className="zodiac-hall__na-text">{data.transmission}</p>)}
       {readsBlock}
       {section(text.invalidation, data.invalidationText === undefined ? null : <p className="zodiac-hall__na-text">{data.invalidationText}</p>)}
       {deepBlock}
       {qaBlock}
+      {dataBlock}
       {metaBlock}
     </>
   )

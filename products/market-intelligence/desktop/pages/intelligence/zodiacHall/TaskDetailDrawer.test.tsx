@@ -146,7 +146,7 @@ describe('申猴新闻分析：有投影就画内容页，没有回落默认块�
     const dialog = document.body.querySelector('[role="dialog"]')!
     // 结论头 + 量级三字段 + 这条新闻是什么 + 传导 + 读数核对 + 作废 + 已转深评 = 七块（两处折叠另算）。
     expect(dialog.querySelectorAll('.zodiac-hall__na-block').length).toBeGreaterThanOrEqual(6)
-    expect(dialog.querySelectorAll('.zodiac-hall__na-fold').length).toBe(2)
+    expect(dialog.querySelectorAll('.zodiac-hall__na-fold').length).toBe(3)
     expect(dialog.textContent).toContain('「某交易所转入 5 万枚 BTC」')
     expect(dialog.textContent).toContain('7/10')
     expect(dialog.textContent).toContain('−1.21 亿美元')
