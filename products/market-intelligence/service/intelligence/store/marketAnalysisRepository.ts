@@ -22,6 +22,7 @@ import {
 } from '../../../contracts/moduleSignalEvidence'
 import { SignalLedgerError, signalLedgerErrorCodes } from '../../../contracts/signalLedgerErrors'
 import { ledgerClaimPreviousOf } from './signalLedgerPreviousValues'
+import { legsFromPredictionPayload } from './predictionPayloadLegs'
 import { canonicalizeMarketAnalysisJson } from '../analysis/analysisHash'
 import { createMarketAnalysisSqlite, type MarketAnalysisSqlite } from './marketAnalysisSqlite'
 import { assembleMarketAnalysisStores, type MarketAnalysisRepositoryStores } from './marketAnalysisStoreAssembly'
@@ -462,14 +463,20 @@ function insertTimeline(database: MarketAnalysisSqlite['database'], value: Timel
  * `mi_analysis_prediction_verifications` until that row's own fourteen days are up.
  */
 function insertLedgerEntry(database: MarketAnalysisSqlite['database'], value: PredictionVerification, condition: PredictionLedgerCondition): void {
-  const row = database.prepare('select asset,horizon_start,horizon_end,created_at from mi_analysis_predictions where id=?').get(value.predictionId) as Row | undefined
+  const row = database.prepare('select asset,horizon_start,horizon_end,created_at,payload_json from mi_analysis_predictions where id=?').get(value.predictionId) as Row | undefined
   if (!row) throw new Error('analysis-prediction-not-found')
   /**
    * 判断台账补两列（需求稿 185 / 方案 186 §5）：`legs_json`（哪条腿）与 `error_class`（错因闭集）。
    * 缺省 `unattributed`：没有证据就不归因，不拿「判据错」当默认。
    */
   const errorClass = condition.errorClass ?? 'unattributed'
-  const legsJson = condition.legs === undefined || condition.legs.length === 0 ? null : json(condition.legs)
+  /**
+   * 腿从哪来（Chief 2026-12-13 ③）：核验器拿不到判读记录的腿，所以写预测那一跳把腿写进
+   * prediction payload（`legs: ["btc","dxy"]`）。这里优先用调用方给的，缺席再从 payload 取；
+   * **真为空才 null**，不写 `[]`（`[]` 会被读成「这份判断不依赖任何腿」，那是另一件事）。
+   */
+  const legs = condition.legs ?? legsFromPredictionPayload(row.payload_json)
+  const legsJson = legs === undefined || legs.length === 0 ? null : json(legs)
   database.prepare(`insert into mi_analysis_prediction_ledger (prediction_id,schema_version,asset,horizon_start,horizon_end,predicate,condition_count,status,reason_code,rule_version,evidence_refs_json,evidence_ref_count,prediction_created_at,evaluated_at,legs_json,error_class) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
     on conflict(prediction_id) do update set predicate=excluded.predicate, condition_count=excluded.condition_count, status=excluded.status, reason_code=excluded.reason_code, rule_version=excluded.rule_version, evidence_refs_json=excluded.evidence_refs_json, evidence_ref_count=excluded.evidence_ref_count, evaluated_at=excluded.evaluated_at, legs_json=excluded.legs_json, error_class=excluded.error_class`).run(
     value.predictionId, 1, String(row.asset), String(row.horizon_start), String(row.horizon_end),

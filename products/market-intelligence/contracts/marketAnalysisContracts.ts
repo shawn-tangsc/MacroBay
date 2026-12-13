@@ -583,6 +583,10 @@ export type PredictionLedgerEntry = Readonly<{
   evidenceRefCount: number
   predictionCreatedAt: string
   evaluatedAt: string
+  /** 这份判断依赖的腿（需求稿 185）：`["btc","dxy"]`；老行没有这一列＝`undefined`（不是「没有腿」）。 */
+  legs?: readonly string[]
+  /** 错因闭集；老行按迁移缺省是 `unattributed`（没归因，不是「没错」）。 */
+  errorClass?: PredictionErrorClass
 }>
 
 /**
