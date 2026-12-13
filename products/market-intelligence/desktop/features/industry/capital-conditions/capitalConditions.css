@@ -49,9 +49,6 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-top: 8px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border-subtle);
   min-width: 0;
 }
 
@@ -86,10 +83,10 @@
 .mi-capital-conditions__lead-group { min-width: 0; }
 .mi-capital-conditions__lead-group-title {
   margin: 0;
-  font-size: var(--font-section);
-  line-height: var(--line-section);
-  font-weight: 600;
-  color: var(--text-secondary);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+  font-weight: 400;
+  color: var(--mi-dashboard-muted);
 }
 
 /* 小折线：高度与右列资金流图同档（108）；上下留出刻度与日期的位置。 */
@@ -101,17 +98,17 @@
 }
 .mi-capital-conditions__lead-chart-svg {
   position: absolute;
-  left: 0;
+  left: var(--mi-dashboard-etf-flow-axis-width, 42px);
   right: 0;
   top: 8px;
   height: 76px;
-  width: 100%;
+  width: calc(100% - var(--mi-dashboard-etf-flow-axis-width, 42px));
   overflow: visible;
 }
 .mi-capital-conditions__lead-chart-axis { stroke: var(--border-subtle); stroke-width: 1; }
 .mi-capital-conditions__lead-chart-line { stroke-width: 1.5; }
-.mi-capital-conditions__lead-chart-line[data-tone='primary'] { stroke: var(--accent); }
-.mi-capital-conditions__lead-chart-line[data-tone='secondary'] { stroke: var(--info); }
+.mi-capital-conditions__lead-chart-line[data-tone='primary'] { stroke: var(--mi-dashboard-chart-dxy); }
+.mi-capital-conditions__lead-chart-line[data-tone='secondary'] { stroke: var(--mi-dashboard-chart-gold); }
 .mi-capital-conditions__lead-chart-tick,
 .mi-capital-conditions__lead-chart-date {
   position: absolute;
@@ -119,6 +116,10 @@
   font-size: var(--font-meta);
   line-height: var(--line-meta);
   font-variant-numeric: tabular-nums;
+}
+.mi-capital-conditions__lead-chart-tick {
+  width: calc(var(--mi-dashboard-etf-flow-axis-width, 42px) - 4px);
+  text-align: right;
 }
 .mi-capital-conditions__lead-chart-tick[data-tick='top'] { left: 0; top: 0; }
 .mi-capital-conditions__lead-chart-tick[data-tick='bottom'] { left: 0; bottom: 18px; }
@@ -128,9 +129,10 @@
 /* 一行读数：标签 · 值 · 较上次 · 截至。 */
 .mi-capital-conditions__lead-row {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
-  margin: 4px 0 0;
+  margin: 0;
+  min-height: 32px;
   min-width: 0;
   font-size: var(--font-body);
   line-height: var(--line-body);

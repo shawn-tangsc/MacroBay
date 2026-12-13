@@ -77,6 +77,20 @@ describe('外部资金条件：两组与三种「没有」', () => {
     expect(groups.credit.chart).toBeUndefined()
   })
 
+  it('窗口按**自然日**截：块头写「近 90 天」，跨过 90 天的旧读数不进窗', () => {
+    // 2026-09-01 距 2026-12-10 超过 90 天：只留窗内那条 12-10，于是没有「较上次」也没有线。
+    const groups = capitalLeadGroupsOf({
+      'credit-spread-hy': available('credit-spread-hy', [
+        { date: '2026-09-01', value: 3.1 },
+        { date: '2026-12-10', value: 3.76 }
+      ])
+    })
+    const row = groups.credit.rows[0]
+    if (row?.state !== 'value') throw new Error('unreachable')
+    expect(row.window.map((point) => point.date)).toEqual(['2026-12-10'])
+    expect(row.change).toBeUndefined()
+  })
+
   it('利差走阔按 bp 记，方向词是「走阔」不是「上升」', () => {
     const groups = capitalLeadGroupsOf({ 'credit-spread-hy': HY })
     const row = groups.credit.rows[0]

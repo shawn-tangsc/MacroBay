@@ -5,7 +5,8 @@ import type { IntelligenceMacroSeriesReadingsClient } from '../../../shared/ipc/
 import { capitalLeadGroupsOf, leadWindowDays, type CapitalLeadGroups, type LeadInput } from './capitalLeadReadings'
 
 /** 这四题是卡上那一块要的；TGA 还没接入，连请求都不发（未接入 ≠ 没读到）。 */
-const leadSeries = ['credit-spread-hy', 'credit-spread-ig', 'reverse-repo', 'usd-jpy'] as const
+/** 序列键 vs 模型行键：日元那条读口叫 `usd-jpy-official`（盘中 15 分钟 bar 用 `usd-jpy`）。 */
+const leadSeries = [['credit-spread-hy', 'credit-spread-hy'], ['credit-spread-ig', 'credit-spread-ig'], ['reverse-repo', 'reverse-repo'], ['usd-jpy-official', 'usd-jpy']] as const
 
 /**
  * 「外部资金条件」的取数（用户 2026-12-13 方案 C）：四条日频序列各取 90 天。
@@ -28,11 +29,11 @@ export function useCapitalLeadReadings(input: Readonly<{
     }
     let cancelled = false
     void (async () => {
-      const settled = await Promise.all(leadSeries.map(async (series) => {
+      const settled = await Promise.all(leadSeries.map(async ([series, rowKey]) => {
         try {
-          return [series, await client.recent({ series, limit: leadWindowDays })] as const
+          return [rowKey, await client.recent({ series, limit: leadWindowDays })] as const
         } catch {
-          return [series, { state: 'unavailable', series, reasonCode: 'read-failed' } as MacroSeriesReadingsResultDto] as const
+          return [rowKey, { state: 'unavailable', series, reasonCode: 'read-failed' } as MacroSeriesReadingsResultDto] as const
         }
       }))
       if (cancelled) return

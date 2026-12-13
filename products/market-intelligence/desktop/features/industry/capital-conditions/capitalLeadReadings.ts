@@ -5,7 +5,8 @@ import type { MacroSeriesReadingsResultDto } from '../../../../contracts/macro/m
  * 读口结果折成「几行数字 + 两组图」。
  *
  * 这一层只做算术与状态判定，不拼句子、不写单位：
- * 1. **窗口 90 天**：取最近 90 个**有观测的**数据日（周末与假期没有行是源的事实，不补）。
+ * 1. **窗口 90 个自然日**：以最新一条读数为终点往回 89 天（周末与假期没有行是源的事实，不补；
+ *    块头那句「近 90 天」说的是自然日跨度，不是「90 条读数」）。
  * 2. **HY/IG 同图画「较窗口起点的 bp 差」**：两条量级差近 4 倍，同轴画百分比会把 IG 压平；
  *    差值形状不变。逆回购单独一图，单位百万美元。
  * 3. **「较上次」只在有两条读数时给**：只有一天数据时整列撤掉（不写 0、不写「—」）。
@@ -82,10 +83,12 @@ function rowOf(id: LeadReadingId, result: MacroSeriesReadingsResultDto | undefin
   const ascending = [...result.readings]
     .filter((reading) => /^\d{4}-\d{2}-\d{2}$/.test(reading.date) && Number.isFinite(reading.value))
     .sort((left, right) => (left.date < right.date ? -1 : left.date > right.date ? 1 : 0))
-    .slice(-leadWindowDays)
   const latest = ascending[ascending.length - 1]
   if (latest === undefined) return Object.freeze({ id, state: 'no-readings' as const })
-  const previous = ascending[ascending.length - 2]
+  // 自然日窗口：终点是最新读数那天，往前 89 天（含当天共 90 天）。
+  const windowStart = new Date(Date.parse(`${latest.date}T00:00:00.000Z`) - (leadWindowDays - 1) * 86_400_000).toISOString().slice(0, 10)
+  const inWindow = ascending.filter((reading) => reading.date >= windowStart)
+  const previous = inWindow[inWindow.length - 2]
   const difference = previous === undefined ? undefined : latest.value - previous.value
   return Object.freeze({
     id,
@@ -94,7 +97,7 @@ function rowOf(id: LeadReadingId, result: MacroSeriesReadingsResultDto | undefin
     unit,
     observedAt: latest.date,
     ...(difference === undefined ? {} : { change: changeOf(id, difference) }),
-    window: Object.freeze(ascending.map((reading) => Object.freeze({ date: reading.date, value: reading.value })))
+    window: Object.freeze(inWindow.map((reading) => Object.freeze({ date: reading.date, value: reading.value })))
   })
 }
 
