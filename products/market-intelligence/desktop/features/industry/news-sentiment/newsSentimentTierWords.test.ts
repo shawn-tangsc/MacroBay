@@ -25,20 +25,18 @@ describe('news sentiment tier words retired', () => {
 })
 
 /**
- * 桌面提醒（R40）与卡片用**同一套方向词**：读者在通知里读到「偏多」，进应用看到的也是「偏多」，
- * 两处换个说法就是两件事。英文那边一处是句子中间、一处是列表小字，所以只比词、不比大小写。
+ * 桌面提醒（R40）：**方向不外显**（2026-12-12 定）。通知正文只有时刻，不再有偏多/偏空这类词。
  */
 describe('news arrival notice words', () => {
-  const CARD_LABEL = { bullish: 'bullish', bearish: 'bearish', neutral: 'neutral', mixed: 'mixed' } as const
-  const POLARITIES = ['bullish', 'bearish', 'neutral', 'mixed'] as const
-
   for (const language of ['zh-CN', 'en-US'] as const) {
-    it(`uses the card's direction words in the desktop notice — ${language}`, () => {
-      const card = productText[language].pages.intelligence.portal.newsSentiment.labels
-      const notice = newsArrivalTemplates[language].polarity
-      for (const polarity of POLARITIES) {
-        expect(notice[polarity].toLowerCase()).toBe(card[CARD_LABEL[polarity]].toLowerCase())
+    it(`keeps direction out of the desktop notice — ${language}`, () => {
+      // 2026-12-12 定：方向只作内部判据，不进任何读者可见的字。到达通知的正文只有时刻。
+      const notice = newsArrivalTemplates[language]
+      const visible = JSON.stringify({ title: notice.title, body: notice.body, reason: notice.reason })
+      for (const word of ['偏多', '偏空', '中性', '分歧', 'bullish', 'bearish', 'neutral', 'mixed']) {
+        expect(visible.toLowerCase()).not.toContain(word.toLowerCase())
       }
+      expect(notice.body).toBe('{time}')
     })
 
     it(`labels the notice action by what it really does — ${language}`, () => {

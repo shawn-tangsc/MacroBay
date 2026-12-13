@@ -38,7 +38,9 @@ describe('market-state.regime-changed 声明', () => {
     expect(filled).toBe(`reading-flip:risk-off@${bucket}`)
   })
 
-  it('不写 dailyLimit：本批不加限额，缺省＝不限', () => {
-    expect(declaration.dailyLimit).toBeUndefined()
+  it('不写每日上限：本批不加限额，缺省＝不限', () => {
+    // `dailyLimit` 字段已随额度退役从声明类型删除（平台设置 b233a9e74）：类型上写不出，
+    // 声明里也就没有这一位。断言形式改为「声明里不含任何 <…Limit> 尾巴」以外的字段都不许加。
+    expect(Object.keys(declaration).some((key) => key.endsWith('Limit'))).toBe(false)
   })
 })

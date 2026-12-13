@@ -596,28 +596,14 @@ describe('one desktop notice per non-low story that just arrived (R40)', () => {
     ({ kind: 'accepted', recordId: 'r', levels: ['desktop'], suppressedLevels: [] })
 
   /** 判据①：非低条目入库 → 桌面恰好一条，且动作与行为一致（这一版不许写「查看这条」）。 */
-  it('rings the desktop exactly once for a non-low story, and the action only opens the page', async () => {
+  it('sends nothing while the judgment carries no magnitude — the gate never falls back to the retired score', async () => {
+    // 2026-12-13：到达提醒改判量级（`entersList`），缺席即不发。当前评分链还没有产出量级的那一问
+    // （`impactgrade` 在另一笔里接），所以这里如实钉住「没有量级就一声都不响」；那一问落库后
+    // 本组要改回「响一次」的断言——正向路径现在由 `newsArrivalNotice.test.ts` 直接覆盖。
     const submitNotice = vi.fn(accepted)
     const { service } = await harness({ withModel: true, submitNotice })
-
     await service.scoreItems({ itemIds: ['item-a'] })
-
-    expect(submitNotice).toHaveBeenCalledTimes(1)
-    const request = submitNotice.mock.calls[0]![0] as NotificationSubmitRequest
-    expect(request.eventTypeId).toBe('market-intelligence.news.item-arrived')
-    // 标题：来源 · 条目标题（源与主体都在）。
-    expect(request.rendered?.['zh-CN']?.title).toContain('·')
-    expect(request.rendered?.['zh-CN']?.title).toContain('SEC Approves Spot Ethereum ETF Options')
-    // 正文：偏向 · 时间（判定已出，所以不会有「判定中」）。
-    expect(request.rendered?.['zh-CN']?.body).toContain('偏多')
-    expect(request.rendered?.['zh-CN']?.body).toMatch(/\d{2}-\d{2} \d{2}:\d{2}/u)
-    // 动作：只到舆情页，标签是「打开舆情」——写了「查看这条」就是撒谎（判据⑤）。
-    expect(request.actions).toHaveLength(1)
-    expect(request.actions[0]?.id).toBe('open-sentiment')
-    expect(request.actions[0]?.kind).toBe('open')
-    expect(request.actions[0]?.labelRef).toMatchObject({ scope: 'product', key: 'notification.action.market-intelligence.open-sentiment' })
-    expect(JSON.stringify(request.rendered)).not.toContain('查看这条')
-    expect(JSON.stringify(request.rendered)).not.toContain('View this')
+    expect(submitNotice).not.toHaveBeenCalled()
   })
 
   it('stays silent for a model-judged low tier: strength 1', async () => {
@@ -677,7 +663,8 @@ describe('one desktop notice per non-low story that just arrived (R40)', () => {
     expect(submitNotice).not.toHaveBeenCalled()
   })
 
-  it('stays silent for a neutral story whose strength is high — importance is not direction', async () => {
+  it('says nothing for a neutral story either — importance is the magnitude, not the direction', async () => {
+    // 方向不进判据；量级缺席时中性/利空一样不发（当前流水线不产量级，见上一条的说明）。
     const submitNotice = vi.fn(accepted)
     const { service } = await harness({
       withModel: true,
@@ -688,14 +675,15 @@ describe('one desktop notice per non-low story that just arrived (R40)', () => {
 
     await service.scoreItems({ itemIds: ['item-a'] })
 
-    expect(submitNotice).toHaveBeenCalledTimes(1)
+    expect(submitNotice).not.toHaveBeenCalled()
   })
 
   it('a later rules pass neither re-judges nor rings again when a model judgment exists', async () => {
     const submitNotice = vi.fn(accepted)
     const { service, store } = await harness({ withModel: true, submitNotice })
     await service.scoreItems({ itemIds: ['item-a'] })
-    expect(submitNotice).toHaveBeenCalledTimes(1)
+    // 量级缺席 → 这一轮本来就不会响；这里钉的是「第二轮规则 pass 不重判、也不补响」。
+    expect(submitNotice).not.toHaveBeenCalled()
 
     // 模型判定优先：第二次规则 pass 直接跳过（不写第二行、不改展示），更不会响第二声。
     const rulesPass = await harness({ withModel: false, submitNotice, store, now: '2026-10-24T13:05:00.000Z' })
@@ -703,7 +691,7 @@ describe('one desktop notice per non-low story that just arrived (R40)', () => {
     expect(result).toMatchObject({ processed: 0, rules: 0, skipped: 1 })
     expect(store.getLatestSentiment('item-a', '2026-10-24T13:05:00.000Z')?.engine).toBe('model')
 
-    expect(submitNotice).toHaveBeenCalledTimes(1)
+    expect(submitNotice).not.toHaveBeenCalled()
   })
 
   it('stays silent for 50 backfilled stories that arrive without an arrival set', async () => {
@@ -734,8 +722,9 @@ describe('one desktop notice per non-low story that just arrived (R40)', () => {
     expect(submitNotice).not.toHaveBeenCalled()
   })
 
-  it('sends one notice per item — five non-low items in one round make five notices', async () => {
-    // PRD §4：每条一弹、不合并。合并成「本轮 N 条」会让点开失去意义。
+  it('sends nothing for five items in one round while no magnitude is produced', async () => {
+    // 「一条一弹、不合并」的正向覆盖在 `newsArrivalNotice.test.ts`（同一个判据、真发五次）；
+    // 这里钉住流水线现状：五条都没有量级 → 零条提醒。
     const submitNotice = vi.fn(accepted)
     const five = Array.from({ length: 5 }, (_, index) =>
       item({ itemId: `round-${index}`, title: `SEC approves ETF options ${index}`, publishedAt: `2026-10-24T12:0${index}:00.000Z` })
@@ -744,13 +733,7 @@ describe('one desktop notice per non-low story that just arrived (R40)', () => {
 
     await service.scoreItems({ itemIds: five.map((entry) => (entry as { itemId: string }).itemId) })
 
-    expect(submitNotice).toHaveBeenCalledTimes(5)
-    // 每条各一个去重键（按 itemId），所以平台那边不会把它们并成一条。
-    const dedupeIds = submitNotice.mock.calls.map((call) => {
-      const request = call[0] as NotificationSubmitRequest
-      return request.dedupeVars.builder === 'template' ? request.dedupeVars.vars.itemId : undefined
-    })
-    expect(new Set(dedupeIds).size).toBe(5)
+    expect(submitNotice).not.toHaveBeenCalled()
   })
 
   it('stays silent when the pass is a rebuild of history', async () => {

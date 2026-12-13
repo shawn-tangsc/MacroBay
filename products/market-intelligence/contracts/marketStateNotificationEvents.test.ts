@@ -61,10 +61,9 @@ describe('market-state notification events', () => {
     expect(leg.dedupeKeyTemplate).toBe('market-state-leg:{leg}:{variant}:{sinceBucket}')
     // 相对强弱换人是「一次发生」：同一对在同一拍翻一次，键与判据自己的 `对@拍桶` 逐字一致。
     expect(rotation.dedupeKeyTemplate).toBe('relative-strength:{a}-{b}@{bucket}')
-    // 不再有按条数挡的上限（用户 2026-12-13「不要有任何额度」）：频次由上面那两条键表达，
-    // 一天 5 条腿各走一遍完整来回也不会被截尾。谁把数字加回来，这条当场红。
-    expect(leg.dailyLimit).toBeUndefined()
-    expect(rotation.dailyLimit).toBeUndefined()
+    // 不再有按条数挡的上限（用户 2026-12-13「不要有任何额度」）：频次由上面那两条键表达。
+    // `dailyLimit` 字段本身已随额度退役从声明类型删除（平台设置 b233a9e74），所以这里不再有
+    // 「读它断言 undefined」这一步——类型上已经写不出这个字段。
   })
 
   it('keeps the same key while a leg stays in one state, and changes it when the state does', () => {

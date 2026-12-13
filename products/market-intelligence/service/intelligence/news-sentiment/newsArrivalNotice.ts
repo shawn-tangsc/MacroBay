@@ -4,31 +4,25 @@ import {
   MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS,
   OPEN_SENTIMENT_ACTION_KEY
 } from '../../../contracts/notificationEventKeys'
-import { renderNewsArrival, type NewsArrivalPolarity } from '../../../contracts/newsArrivalSentences'
+import { renderNewsArrival } from '../../../contracts/newsArrivalSentences'
 import { isRoutineNewsNotice } from './newsSentimentRules'
+import { entersList, type NewsMagnitude } from './newsSentimentMagnitude'
 
 /**
  * 新抓到一条舆情 → 桌面通知（R40，用户 2026-11-18）。
  *
  * 口径全部由产品给定，这里只落可判的那几条：
- * 1. **只看强度、不看方向**：`strength >= 3` 才告诉读者（中性但强度高也发——「重要但没方向」读者该知道）；
- * 2. **低重要性不发**：`strength <= 2`，或这条被判为例行公告（沿用 `isRoutineNewsNotice`，不另造一套）；
- * 3. **没有判定不发、判定后补也不补发**：所以调用点只在「判定刚写下来」那一步，且要求这条
- *    以前一条判定都没有（见 `newsSentimentScoringService` 的到达判据）；
- * 4. **只桌面、不进中心**（用户 2026-11-16 定、2026-12-02 再次纠正）：批准表只批 `desktop`，
- *    不穿免打扰（免打扰时段平台一档都不试）。12-01 那版「强度 3 只进中心、不弹窗」做反了，
- *    已经撤回——中心只留异常类，新舆情该弹的是桌面；
- * 5. **每条一弹、不合并**：去重键只带 `itemId`，同一件事重复提交由平台合并，不会弹第二次。
+ * ① **只按量级判**（2026-12-13 改）：`entersList(impactGrade)` 为真才告诉读者——阈值只在
+ *    `newsSentimentMagnitude.NEWS_GATE_THRESHOLDS` 一处，本文件不写数字、不换算；
+ * ② **量级缺席一律不发**：含只有老强度值的旧行；**不回落**已作废的那一位，也不拿它顶；
+ * ③ **例行公告不发**：沿用 `isRoutineNewsNotice`（中性 + 例行标题），不另造一套；
+ * ④ **没有判定不发、判定后补也不补发**：调用点只在「判定刚写下来」那一步，且要求这条以前
+ *    一条判定都没有（见 `newsSentimentScoringService` 的到达判据）；
+ * ⑤ **只桌面、不进中心**（用户 2026-11-16 定、2026-12-02 再次纠正）：批准表只批 `desktop`，
+ *    不穿免打扰；中心只留异常类，新舆情该弹的是桌面；
+ * ⑥ **每条一弹、不合并**：去重键只带 `itemId`，同一件事重复提交由平台合并，不会弹第二次。
  */
 export const newsArrivalNoticePolicy = Object.freeze({
-  /**
-   * 「不低重要性」的门槛：**`strength >= 3`**（2026-11-18 用户口径：≤2 就是低）。
-   *
-   * 与手机那条同门槛：手机默认门槛「中」按 `tierOf` 也是 `strength >= 3`（≤2 弱 / 3 中 / ≥4 强），
-   * 所以桌面与手机是同一批条目——不是两套尺子。两处数值各自有主（这里是桌面，门槛在
-   * `newsSentimentTiers`），**改一处必须同时看另一处**。
-   */
-  minimumStrength: 3,
   /**
    * 「新到达」必须是「新发布」：**发布时间距今超过 6 小时不弹**（用户 2026-11-22 定）。
    *
@@ -53,28 +47,19 @@ export function isNewsArrivalFresh(input: Readonly<{ publishedAt: string; now: s
   return now - publishedAt <= newsArrivalNoticePolicy.maximumAgeMs
 }
 
-/** 该不该发：只判强度与例行公告，**不判方向**。 */
+/**
+ * 该不该发：只判量级与例行公告。
+ *
+ * `polarity` 只是内部参数（例行公告那条规则要它），**不进任何读者可见的字**——方向不外显。
+ */
 export function isNewsArrivalWorthNotifying(input: Readonly<{
   title: string
   polarity: string
-  strength: number
+  /** 判定给出的量级；缺席（含只有老强度值的旧行）＝不知道，一律不发。 */
+  impactGrade?: NewsMagnitude
 }>): boolean {
-  if (arrivalDeliveryFor(input.strength) === undefined) return false
-  return !isRoutineNewsNotice({ title: input.title, polarity: input.polarity, strength: input.strength })
-}
-
-/** 这条新闻要不要弹桌面：`desktop`（≥3）/ `undefined`（≤2，什么都不发）。 */
-export type NewsArrivalDelivery = 'desktop'
-
-/**
- * 按强度分档。**这是唯一一处**：调用点与提交流程都读它，别在别处再比一次数字。
- *
- * 只有一档：达到 `minimumStrength` 就弹桌面、不写中心；够不上就什么都不发。12-01 那版
- * 「强度 3 只进中心」已经撤回——用户 11-16 定的是「舆情要弹桌面，但不进通知中心」。
- */
-export function arrivalDeliveryFor(strength: number): NewsArrivalDelivery | undefined {
-  if (strength >= newsArrivalNoticePolicy.minimumStrength) return 'desktop'
-  return undefined
+  if (!entersList(input.impactGrade)) return false
+  return !isRoutineNewsNotice({ title: input.title, polarity: input.polarity })
 }
 
 export type NewsArrivalNoticeInput = Readonly<{
@@ -83,7 +68,6 @@ export type NewsArrivalNoticeInput = Readonly<{
   headline: string
   /** 来源显示名：缺它就不提交（说不清「哪来的」的通知不该发）。 */
   sourceName?: string
-  polarity: NewsArrivalPolarity
   publishedAt: string
   /** 读者时区（设置里那个），决定正文里那个时刻怎么写。 */
   timeZone: string
@@ -121,11 +105,11 @@ export function buildNewsArrivalRequest(input: NewsArrivalNoticeInput): NewsArri
   if (!sourceName) return undefined
   const zh = renderNewsArrival({
     locale: 'zh-CN', headline: input.headline, sourceName,
-    polarity: input.polarity, publishedAt: input.publishedAt, timeZone: input.timeZone
+    publishedAt: input.publishedAt, timeZone: input.timeZone
   })
   const en = renderNewsArrival({
     locale: 'en-US', headline: input.headline, sourceName,
-    polarity: input.polarity, publishedAt: input.publishedAt, timeZone: input.timeZone
+    publishedAt: input.publishedAt, timeZone: input.timeZone
   })
   if (!zh || !en) return undefined
   return {
@@ -144,11 +128,11 @@ export function buildNewsArrivalRequest(input: NewsArrivalNoticeInput): NewsArri
 export async function notifyNewsArrival(
   submit: ((request: NotificationSubmitRequest) => Promise<unknown>) | undefined,
   input: NewsArrivalNoticeInput,
-  /** 这条新闻的强度：够不够弹桌面（`arrivalDeliveryFor`）。 */
-  strength: number
+  /** 这条新闻的判定量级：够不够弹桌面（`entersList`，阈值只在量级契约一处）。 */
+  impactGrade?: NewsMagnitude
 ): Promise<void> {
   if (!submit) return
-  if (arrivalDeliveryFor(strength) === undefined) return
+  if (!entersList(impactGrade)) return
   if (!isNewsArrivalFresh({ publishedAt: input.publishedAt, now: input.now ?? new Date().toISOString() })) return
   const request = buildNewsArrivalRequest(input)
   if (!request) return

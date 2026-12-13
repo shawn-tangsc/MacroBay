@@ -213,7 +213,7 @@ export const marketIntelligenceProductManifest = {
       requestedBypassQuietHours: false
     }),
     // 舆情到达提醒的两条声明在 `contracts/newsArrivalNotificationEvents.ts`（体积门禁 500 行）：
-    // 强度 ≥4 走桌面、强度 3 只留中心，分档判据在 `newsArrivalNotice.arrivalDeliveryFor`。
+    // 判定量级过列表门槛才弹桌面；判据只在 `newsArrivalNotice.isNewsArrivalWorthNotifying`。
     ...newsArrivalNotificationEvents,
     notificationEvent('market-intelligence.macro.event-landed', {
       category: 'reminder',

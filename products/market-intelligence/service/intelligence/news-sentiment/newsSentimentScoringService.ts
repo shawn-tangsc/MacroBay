@@ -348,23 +348,22 @@ export function createNewsSentimentScoringService(deps: {
             }))
           }
         }
-        // 桌面提醒：判定写下来的这一刻判断（不是条目入库那一刻——那时还没有强度）。
+        // 桌面提醒：判定写下来的这一刻判断（量级已经随判定落库；没有量级就不弹）。
         if (
           arrivalNoticesAllowed
           && earlier === undefined
           && arrivalIds?.has(item.itemId) === true
-          && isNewsArrivalWorthNotifying({ title: item.title, polarity: record.polarity, strength: record.strength })
+          && isNewsArrivalWorthNotifying({ title: item.title, polarity: record.polarity, impactGrade: record.impactGrade })
         ) {
           await notifyNewsArrival(deps.notificationDelivery?.submit, {
             itemId: record.itemId,
             headline: item.title,
             sourceName: getIntelligenceSourceDefinition(item.sourceId)?.displayName ?? item.sourceId,
-            polarity: record.polarity,
             publishedAt: record.publishedAt,
             timeZone: deps.notificationDelivery?.timeZone?.() ?? 'UTC',
             // 新鲜度跟评分自己的时钟走（注入时钟也从这里来），否则测试与 `--mi-clock-z` 都看不见。
             now: deps.now()
-          }, record.strength)
+          }, record.impactGrade)
         }
         processed += 1
         modelCount += 1

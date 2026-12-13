@@ -19,9 +19,14 @@ const ROUTINE_NOTICE_RE = /\b(?:scheduled\s+)?maintenance\b|\bsystem\s+(?:upgrad
 export function isRoutineNewsNotice(input: {
   title: string
   polarity: string
-  strength: number
+  /**
+   * 旧强度值：只在「还用强度判重要性」的调用方那里传。**可选**是因为量级口径下这一位不再写
+   * （2026-12-13）：缺席时只按「中性 + 例行标题」判——调用方已用量级闸过一遍，这里再要一个
+   * 不再产出的数字就是第二份判据。
+   */
+  strength?: number
 }): boolean {
   if (input.polarity !== 'neutral') return false
-  if (input.strength > 2) return false
+  if (input.strength !== undefined && input.strength > 2) return false
   return ROUTINE_NOTICE_RE.test(input.title)
 }

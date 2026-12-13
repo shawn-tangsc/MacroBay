@@ -37,7 +37,6 @@ const STORY: NewsArrivalNoticeInput = {
   itemId: 'item-a',
   headline: 'SEC Approves Spot Ethereum ETF Options',
   sourceName: 'CoinDesk RSS',
-  polarity: 'bullish',
   publishedAt: '2026-11-18T11:40:00.000Z',
   timeZone: 'Asia/Shanghai'
 }

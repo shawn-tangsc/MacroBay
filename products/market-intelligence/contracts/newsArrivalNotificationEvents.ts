@@ -12,7 +12,7 @@ import { notificationEvent } from './notificationEventDeclaration'
  * 为什么单独成文件：`product.manifest.ts` 一直贴着 500 行门禁，新事件不该再往那里堆——
  * 与 `marketStateNotificationEvents` 同一个理由、同一种做法。装配端仍从 manifest 读
  * `notificationEvents`，这里只是把声明放在一处。判据只有一处
- * （`newsArrivalNotice.arrivalDeliveryFor`）：够 `minimumStrength` 就弹，够不上什么都不发。
+ * （`newsArrivalNotice.isNewsArrivalWorthNotifying`）：量级过列表门槛就弹，够不上什么都不发。
  */
 export const newsArrivalNotificationEvents: readonly NotificationEventDeclaration[] = Object.freeze([
   /** 达到中档（≥3）就弹桌面，每条一弹。 */
