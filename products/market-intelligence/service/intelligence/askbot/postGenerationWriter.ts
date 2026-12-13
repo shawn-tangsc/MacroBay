@@ -36,6 +36,9 @@ const titleOf = (style: WriterStyleName): string =>
 /** 角色全名里的短名（`墨鳞 · 深度` → `墨鳞`）：初判里点名用的是短名。 */
 const shortNameOf = (style: WriterStyleName): string => titleOf(style).split(' · ')[0] ?? titleOf(style)
 
+const planWordOf = (style: WriterStyleName): string =>
+  Object.keys(STYLE_BY_PLAN).find((plan) => STYLE_BY_PLAN[plan] === style) ?? '快讯'
+
 /** 短名 → 写手：从角色表派生，别处不再手写一份名字表。 */
 const STYLE_BY_NAME: Readonly<Record<string, WriterStyleName>> = Object.freeze(
   Object.fromEntries((Object.keys(STYLE_BY_PLAN) as string[]).map((plan) => [shortNameOf(STYLE_BY_PLAN[plan]!), STYLE_BY_PLAN[plan]!]))
@@ -57,6 +60,8 @@ export type WriterPick = Readonly<{
   style: WriterStyleName
   /** 从哪认出来的：写手名命中 / 版面词命中（写进日志，可反查）。 */
   source: 'name' | 'plan'
+  /** 版面词（快讯／深度／盘口）：落库 plan.style 用，从同一张映射派生。 */
+  plan: string
 }>
 
 /** 按「先名字、再版面词」认出本单写手；认不出返回 undefined（**不兜底、不猜**）。 */
@@ -68,7 +73,7 @@ export function writerPickOf(initialText: string): WriterPick | undefined {
     .sort((left, right) => left.at - right.at)[0]
   if (nameHit !== undefined) {
     const style = STYLE_BY_NAME[nameHit.name]!
-    return { name: titleOf(style), short: nameHit.name, style, source: 'name' }
+    return { name: titleOf(style), short: nameHit.name, style, source: 'name', plan: planWordOf(style) }
   }
   // 2. 版面词：任意位置第一次出现的那一档（不要求「版面：」紧邻）。
   const planHit = Object.keys(STYLE_BY_PLAN)
@@ -77,14 +82,14 @@ export function writerPickOf(initialText: string): WriterPick | undefined {
     .sort((left, right) => left.at - right.at)[0]
   if (planHit !== undefined) {
     const style = STYLE_BY_PLAN[planHit.plan]!
-    return { name: titleOf(style), short: shortNameOf(style), style, source: 'plan' }
+    return { name: titleOf(style), short: shortNameOf(style), style, source: 'plan', plan: planHit.plan }
   }
   return undefined
 }
 
 /** 兜底那只（只有「问过仍认不出」才允许用；调用方负责留痕与群消息）。 */
 export function defaultWriterPick(): WriterPick & Readonly<{ defaulted: true }> {
-  return { name: titleOf(DEFAULT_STYLE), short: shortNameOf(DEFAULT_STYLE), style: DEFAULT_STYLE, source: 'plan', defaulted: true }
+  return { name: titleOf(DEFAULT_STYLE), short: shortNameOf(DEFAULT_STYLE), style: DEFAULT_STYLE, source: 'plan', plan: planWordOf(DEFAULT_STYLE), defaulted: true }
 }
 
 /**

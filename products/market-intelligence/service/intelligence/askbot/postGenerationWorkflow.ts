@@ -29,7 +29,8 @@ import { goalOf } from './postGenerationGoal'
 import { readJudgementOf } from './postGenerationJudgement'
 import { PUBLISH_VERDICT_PATTERN, publishedReceiptOf, reviewVerdictOf } from './postGenerationReview'
 import { materialFromChannelRequest, newsMaterialByItemIdOf, readLatestNewsMaterial, readNewsMaterialByItemId, type PostGenerationMaterial } from './postGenerationMaterial'
-import { PLAN_WRITER_LINE, WRITER_SLOT_NAME, writerNameOf } from './postGenerationWriter'
+import { PLAN_WRITER_LINE, WRITER_SLOT_NAME, writerNameOf, writerPickOf } from './postGenerationWriter'
+import { materialSheetOf, outlineOf, reviewRecordOf } from './postGenerationTraceFields'
 import { POSTGEN_TOTAL_LIMIT_SECONDS, giveUpReasonOf } from './postGenerationDeadline'
 import { createWriterResolver } from './postGenerationWriterResolver'
 import { markerStepOf } from './postGenerationStepMarkers'
@@ -193,12 +194,15 @@ export function createPostGenerationRunner(input: Readonly<{
     const stepAt = (run: GroupTaskRun, index: number): GroupTaskRun['steps'][number] | undefined =>
       run.steps.find((step) => step.index === index)
     const textAt = (run: GroupTaskRun, index: number): string => plainPhoneText(stepAt(run, index)?.data ?? '')
+    /** 按**步名**取那一步的原文（2026-12-14：不再按序号，序号偏了也不串）。 */
+    const textOfNamed = (run: GroupTaskRun, name: string): string =>
+      plainPhoneText(run.steps.find((step) => step.name === name)?.data ?? '')
     /** 本单写手（真名）：与 `resolveActor` 同一处映射，记录与失败文案里不许出现占位名。 */
     const writerOf = (run: GroupTaskRun): string => writerNameOf(textAt(run, 0))
     /** 开工卡 12 项：11 项按行首项名收＋大纲原文；键全在、没交为 null（不拿正文反推）。 */
     const prepOf = (run: GroupTaskRun): Readonly<Record<PrepItemName, string | null>> => {
-      const fromCard = prepRecordOf(textAt(run, 4))
-      const outline = textAt(run, 5).trim()
+      const fromCard = prepRecordOf(textOfNamed(run, '开工卡'))
+      const outline = textOfNamed(run, '逻辑大纲').trim()
       return { ...fromCard, 逻辑大纲: outline === '' ? null : outline }
     }
     /** 关键项（除心情）缺了哪些：缺就不许进写手那一步。 */
@@ -363,6 +367,19 @@ export function createPostGenerationRunner(input: Readonly<{
       })),
       // 开工卡 12 项：键全在、没交为 null；从写手交卡那一棒按行首项名解析。
       prep: prepOf(current),
+      schema: 2, // 记录形状：老行没有这个键 → 详情画「字段未落」
+      /** 版面来源：初判定的那一档与写手真名；认不出为 null（不猜）。 */
+      plan: (() => {
+        const pick = writerPickOf(textOfNamed(current, '初判'))
+        return pick === undefined ? null : { style: pick.plan, writer: pick.name, defaulted: false }
+      })(),
+      materialSheet: materialSheetOf(textOfNamed(current, '素材单')),
+      outline: outlineOf(textOfNamed(current, '逻辑大纲')),
+      reviews: {
+        card: reviewRecordOf('card', textOfNamed(current, '审卡与大纲')),
+        draft: reviewRecordOf('draft', textOfNamed(current, '审正文')),
+        title: reviewRecordOf('title', textOfNamed(current, '审标题'))
+      },
       /** 第 ⓪ 步取到的申猴判读：冻进记录，下游只读（拿不到就是 unavailable + 原因，不编）。 */
       judgement: {
         state: judgement.state,

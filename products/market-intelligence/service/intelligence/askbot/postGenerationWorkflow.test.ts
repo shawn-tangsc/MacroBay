@@ -192,6 +192,20 @@ describe('生成帖子：新线走群任务运行时', () => {
     expect((parsed.prep as Record<string, string>)['关键读数']).toContain('0.3%')
     expect((parsed.prep as Record<string, string>)['逻辑大纲']).toContain('① 判断')
     expect(parsed.review).toMatchObject({ verdict: '发', rounds: '1' })
+    // 交付即落库（2026-12-14）：结构化字段按**步名**写，不按序号。
+    expect(parsed.schema).toBe(2)
+    expect(parsed.plan).toEqual({ style: '快讯', writer: '青鳞 · 快讯', defaulted: false })
+    expect(Object.keys(parsed.materialSheet as Record<string, unknown>)).toHaveLength(7)
+    expect((parsed.materialSheet as Record<string, string>)['事实句']).toContain('算力创高')
+    expect(Object.keys(parsed.outline as Record<string, unknown>)).toHaveLength(6)
+    expect((parsed.outline as Record<string, string>)['判断']).toContain('还不到卖的时候')
+    // 大纲只来自大纲那一步：绝不含正文。
+    expect(JSON.stringify(parsed.outline)).not.toContain('稿'.repeat(10))
+    expect(parsed.reviews).toMatchObject({
+      card: { verdict: '过' },
+      draft: { verdict: '发' },
+      title: { verdict: '发' }
+    })
     // 三只写手全在群里（C 方案），成员表是 5 个；交接写的是真名，不是占位。
     expect(parsed.members).toHaveLength(5)
     expect(String(parsed.handover)).toContain('→')
@@ -364,6 +378,10 @@ describe('步骤序号不许前移（2026-12-14 真机：群里缺前三步，�
     const payload = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
     // 序号是步骤表原值：选观点 3、开工卡 4、正文 7、审正文 8、标题 9、审标题 10。
     expect((payload.steps as Array<Record<string, unknown>>).map((step) => step.index)).toEqual([3, 4, 7, 8, 9, 10])
+    // 没交的那几棒一律 null：绝不把正文塞进大纲、也不拿别的步凑。
+    expect(payload.plan).toBeNull()
+    expect((payload.outline as Record<string, unknown>)['判断']).toBeNull()
+    expect((payload.reviews as Record<string, Record<string, unknown>>).card!.verdict).toBeNull()
     // 卡点写中文步骤名（初判没交），推送一条。
     expect(result.detail).toContain('初判')
     expect(sent).toHaveLength(1)
