@@ -90,8 +90,12 @@ export function createHostRoomClient(deps: HostRoomDeps): HostRoomClient {
       const body: unknown = await response.json()
       if (typeof body === 'object' && body !== null && (body as { ok?: unknown }).ok === false) {
         const error = (body as { error?: unknown }).error
-        const code = typeof error === 'object' && error !== null ? String((error as { code?: unknown }).code ?? '') : ''
-        return { ok: false, reason: `${endpoint}-refused${code === '' ? '' : `: ${code}`}` }
+        const record = typeof error === 'object' && error !== null ? (error as { code?: unknown; message?: unknown }) : {}
+        const code = typeof record.code === 'string' ? record.code : ''
+        // 宿主那句人话一起带出来：只有 `bot/refused` 一个码时，连「为什么拒」都看不到。
+        const message = typeof record.message === 'string' ? record.message.trim() : ''
+        const detail = [code, message].filter((part) => part !== '').join(' · ')
+        return { ok: false, reason: `${endpoint}-refused${detail === '' ? '' : `: ${detail}`}` }
       }
       const value = typeof body === 'object' && body !== null && 'value' in body ? (body as { value: unknown }).value : body
       return { ok: true, value: read(value) }
