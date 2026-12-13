@@ -109,6 +109,16 @@ export function GroupEmpty({ resolveText }: Readonly<{ resolveText: Resolve }>):
   return <p className="post-run__empty">{resolveText(POST_RUN_TEXT.emptyGroup)}</p>
 }
 
+/**
+ * 整组一个值都没有时的画法，**两档不许混**：
+ * - 新行（schema:2）＝读到了、这一单没记 → 一行「暂无记录」；
+ * - 老行（没有 schema）＝这块字段我们这边没落 → 一行「未记录 · 库里没有这个字段」，不是「暂无记录」。
+ */
+export function GroupAbsent({ mode, resolveText }: Readonly<{ mode: MissingMode; resolveText: Resolve }>): ReactElement {
+  if (mode === 'run') return <GroupEmpty resolveText={resolveText} />
+  return <p className="post-run__empty"><Missing mode="field" resolveText={resolveText} /></p>
+}
+
 /** 原文整段里的一行（不解析、不改写，2026-12-14 规格 §1）。 */
 export function RawLines({ text }: Readonly<{ text: string }>): ReactElement | null {
   const lines = text.split('\n').map((line) => line.trim()).filter((line) => line !== '')

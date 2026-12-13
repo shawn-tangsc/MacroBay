@@ -104,6 +104,8 @@ export const POST_RUN_TEXT = Object.freeze({
     cannot: `${BASE}.judgement.cannot`,
     aspects: `${BASE}.judgement.aspects`,
     style: `${BASE}.judgement.style`,
+    /** 体裁只有一种（2026-12-14）：观点评论。 */
+    form: Object.freeze({ opinionComment: `${BASE}.judgement.form.opinionComment` }),
     styleDefaulted: `${BASE}.judgement.styleDefaulted`,
     styleDefaultedNote: `${BASE}.judgement.styleDefaultedNote`,
     writer: `${BASE}.judgement.writer`,
@@ -191,7 +193,9 @@ export const POST_RUN_TEXT = Object.freeze({
     code: `${BASE}.fail.code`,
     group: `${BASE}.fail.group`,
     step: `${BASE}.fail.step`,
-    last: `${BASE}.fail.last`
+    last: `${BASE}.fail.last`,
+    /** 步骤码认不出（`preparing` 这类）时的中性名，原码不上屏。 */
+    stepUnknown: `${BASE}.fail.stepUnknown`
   })
 })
 

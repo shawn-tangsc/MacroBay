@@ -91,7 +91,10 @@ const LABELS: Readonly<Record<string, string>> = Object.freeze({
   // 契约字段（schema: 2）的标签。
   [POST_RUN_TEXT.judgement.writer]: '写手',
   [POST_RUN_TEXT.judgement.styleDefaulted]: '（按默认）',
-  [POST_RUN_TEXT.judgement.styleDefaultedNote]: '初判没写版面，按默认走',
+  [POST_RUN_TEXT.judgement.styleDefaultedNote]: '初判没定体裁，按默认走',
+  [POST_RUN_TEXT.judgement.form.opinionComment]: '观点评论',
+  [POST_RUN_TEXT.judgement.style]: '体裁',
+  [POST_RUN_TEXT.fail.stepUnknown]: '未知步骤',
   [POST_RUN_TEXT.material.fact]: '事实句',
   [POST_RUN_TEXT.material.quotes]: '原文引句',
   [POST_RUN_TEXT.material.readings]: '读数明细',
@@ -510,21 +513,36 @@ describe('十一棒定稿（2026-12-14 界面设计规格）批 1', () => {
 
   it('审稿三行分开：审卡与大纲／审正文／审标题，各带自己的结论', () => {
     registerSnakeHallDetailContent()
-    const text = mount(item(full))
+    const text = mount(item({
+      ...full,
+      schema: 2,
+      reviews: {
+        card: { verdict: '过', reason: '逐项都有结论', rounds: '0' },
+        draft: { verdict: '发', reason: '三点齐', rounds: '1' },
+        title: { verdict: '过', reason: '标题不变', rounds: '0' }
+      }
+    }))
     for (const label of ['审卡与大纲', '审正文', '审标题']) expect(text).toContain(label)
-    expect(text).toContain('结论：过。理由：逐项都有结论')
-    expect(text).toContain('结论：发。理由：三点齐')
-    expect(text).toContain('结论：过。标题不变')
+    expect(text).toContain('过 · 逐项都有结论')
+    expect(text).toContain('发 · 三点齐')
+    expect(text).toContain('过 · 标题不变')
+    expect(text).toContain('第 1 轮')
   })
 
-  it('组框始终在：空单也七组齐全、组内一行「暂无记录」；变长项为空不画行', () => {
+  it('组框始终在：空单七组齐全；老行整组空画「字段未落」，新行整组空画「暂无记录」', () => {
     registerSnakeHallDetailContent()
     const text = mount(item({ kind: 'post-generation', steps: [], ok: false, detail: '', seconds: 0 }))
     for (const label of ['过程', '判断', '素材', '开工前', '大纲', '审稿', '发布']) {
       expect(headers().some((header) => header.startsWith(label)), `空单缺组：${label}`).toBe(true)
     }
-    expect(text).toContain('暂无记录')
+    // 老行没有 schema：空组是「字段未落」，不是「暂无记录」（两种缺态不许混）。
+    expect(text).toContain('库里没有这个字段')
     expect(text).not.toContain('失败四件')
+
+    // 新行（schema:2）整组空：一行「暂无记录」。
+    const fresh = mount(item({ kind: 'post-generation', schema: 2, steps: [], post: { title: '某帖', body: '正文' }, ok: true, detail: '通过', seconds: 3 }))
+    expect(fresh).toContain('暂无记录')
+    expect(fresh).not.toContain('库里没有这个字段')
   })
 
   it('判读读不到：块级说明＋原因原文，页面上没有可点的「重试」', () => {
@@ -618,7 +636,7 @@ describe('契约 schema:2 —— 只读结构化字段，不按步骤序号抓�
     kind: 'post-generation',
     schema: 2,
     post: { title: '某帖标题', body: '正文第一段。' },
-    plan: { style: '深度', writer: '墨鳞 · 深度', defaulted: false },
+    plan: { form: 'opinion-comment', writer: '墨鳞 · 深度', defaulted: false },
     materialSheet: {
       事实句: '事实一句', 原文引句: '引句一句', 读数明细: '−1.2 亿', 来源与链接: 'https://example.com/a',
       发布时间: '2026-12-13T09:00:00.000Z', 传导: 'ETF→价格', 失效条件: '净流入转正'
@@ -663,14 +681,15 @@ describe('契约 schema:2 —— 只读结构化字段，不按步骤序号抓�
     expect(review, '审稿只读 reviews，不读步骤原文').not.toContain('这是审正文原文')
   })
 
-  it('plan：版面与写手读契约；按默认要写清「初判没写版面，按默认走」', () => {
+  it('plan：体裁与写手读契约；按默认要写清「初判没定体裁，按默认走」', () => {
     registerSnakeHallDetailContent()
-    mount(item({ ...contract, plan: { style: '快讯', writer: '青鳞 · 快讯', defaulted: true } }))
+    mount(item({ ...contract, plan: { form: 'opinion-comment', writer: '青鳞 · 快讯', defaulted: true } }))
     const text = groupText('判断')
-    expect(text).toContain('快讯')
+    expect(text).toContain('观点评论')
     expect(text).toContain('青鳞 · 快讯')
     expect(text).toContain('（按默认）')
-    expect(text).toContain('初判没写版面，按默认走')
+    expect(text).toContain('初判没定体裁，按默认走')
+    expect(text, '旧三档词不许当体裁上屏').not.toMatch(/体裁\s*(快讯|深度|盘口)/u)
   })
 
   it('素材七项读 materialSheet；某个键是 null 就画中性「这一单没记」', () => {
@@ -695,5 +714,78 @@ describe('契约 schema:2 —— 只读结构化字段，不按步骤序号抓�
     const prep = groupText('开工前')
     expect(prep).toContain('这一单没记')
     expect(prep).not.toContain('库里没有这个字段')
+  })
+})
+
+describe('界面设计复签四条（2026-12-14，98b78992a 不签）', () => {
+  const groupText = (label: string): string => {
+    const header = [...document.body.querySelectorAll('.ant-collapse-header')].find((node) => (node.textContent ?? '').startsWith(label))
+    const item = header?.closest('.ant-collapse-item')
+    return item?.querySelector('.collapsible-group__body')?.textContent ?? ''
+  }
+  const base = {
+    kind: 'post-generation', schema: 2,
+    post: { title: '某帖标题', body: '正文第一段。' },
+    members: ['巳蛇 · 新闻编辑部'],
+    ok: true, detail: '通过', seconds: 9
+  }
+
+  it('体裁字段：新行读 plan.form；老行 plan.style（快讯／深度／盘口）经映射一律「观点评论」', () => {
+    registerSnakeHallDetailContent()
+    mount(item({ ...base, plan: { form: 'opinion-comment', writer: '墨鳞 · 观点评论', defaulted: false } }))
+    expect(groupText('判断')).toContain('观点评论')
+    expect(groupText('判断')).not.toContain('快讯')
+
+    // 老行形态：只有 plan.style。
+    mount(item({ ...base, schema: undefined, plan: { style: '深度', writer: '墨鳞 · 观点评论', defaulted: false } as never }))
+    const old = groupText('判断')
+    expect(old).toContain('观点评论')
+    for (const legacy of ['快讯', '深度', '盘口']) expect(old, `旧体裁词上屏了：${legacy}`).not.toContain(legacy)
+  })
+
+  it('plan 整个缺失：体裁位画「观点评论（按默认）」，不画未记录', () => {
+    registerSnakeHallDetailContent()
+    mount(item({ ...base, plan: null }))
+    const text = groupText('判断')
+    expect(text).toContain('观点评论')
+    expect(text).toContain('（按默认）')
+    expect(text).not.toContain('未记录')
+  })
+
+  it('初判只认 index === 0：老行没有 0 号棒时不拿别的棒凑', () => {
+    registerSnakeHallDetailContent()
+    mount(item({
+      ...base,
+      steps: [{ at: '2026-12-13T10:43:30.000Z', actor: '蛇', name: '正文', data: '这是正文，不是初判', ms: 1_000 }]
+    }))
+    const text = groupText('判断')
+    expect(text).not.toContain('这是正文')
+  })
+
+  it('三组全空（键全在但是 null）：组内一行「暂无记录」，不铺一排未记录', () => {
+    registerSnakeHallDetailContent()
+    mount(item({
+      ...base,
+      materialSheet: { 事实句: null, 原文引句: null, 读数明细: null, 来源与链接: null, 发布时间: null, 传导: null, 失效条件: null },
+      outline: { 判断: null, 数据: null, 换算: null, 行动: null, '成本与门槛': null, 情绪落点: null },
+      reviews: { card: { verdict: null, reason: null, rounds: null }, draft: { verdict: null, reason: null, rounds: null }, title: { verdict: null, reason: null, rounds: null } },
+      prep: null
+    }))
+    for (const label of ['大纲', '审稿']) {
+      expect(groupText(label), `${label} 组没画成空态`).toContain('暂无记录')
+      expect(groupText(label).match(/未记录/g)?.length ?? 0, `${label} 组铺了一排未记录`).toBe(0)
+    }
+  })
+
+  it('发布：没有投递记录就不写渠道；失败四件的步骤码翻成人话', () => {
+    registerSnakeHallDetailContent()
+    mount(item({ ...base }))
+    expect(groupText('发布')).toContain('未记录')
+    expect(document.body.textContent ?? '').not.toContain('手机（测试链路）')
+
+    mount(item({ ...base, ok: false, fail: { step: 'preparing' } }, 'failed'))
+    const failText = groupText('失败四件')
+    expect(failText).toContain('未知步骤')
+    expect(failText).not.toContain('preparing')
   })
 })

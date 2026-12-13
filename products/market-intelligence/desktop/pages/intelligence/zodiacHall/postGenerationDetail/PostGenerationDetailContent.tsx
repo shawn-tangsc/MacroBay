@@ -4,9 +4,12 @@ import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 import { formatShellClock } from '@platform/ui/time/shellTimeFormat'
 
 import type { WorkLogDetail } from '../../../../../service/intelligence/store/workLogStore'
+import { planFormOf } from '../../../../../service/intelligence/askbot/postGenerationTraceFields'
+import { POST_STEP_LABELS } from '../../../../../service/intelligence/askbot/postWorkflowTimeouts'
 import { POST_RUN_TEXT } from '../postRunDetail/postRunDetailText'
 import {
   ExpandedGroup,
+  GroupAbsent,
   GroupEmpty,
   Line,
   Missing,
@@ -41,7 +44,7 @@ export type PostGenerationPayload = Readonly<{
   /** 2＝结构化字段已落；老行没有这个键（三种缺态的第一档）。 */
   schema?: number
   kind?: string
-  plan?: Readonly<{ style?: string; writer?: string; defaulted?: boolean }> | null
+  plan?: Readonly<{ form?: string; writer?: string; defaulted?: boolean }> | null
   materialSheet?: Readonly<Record<string, string | null>> | null
   news?: Readonly<{ itemId?: string; title?: string; url?: string; publishedAt?: string }>
   steps?: readonly Readonly<{ at?: string; actor?: string; name?: string; data?: string; ms?: number; index?: number }>[]
@@ -114,12 +117,28 @@ export function PostGenerationDetailContent({ detail, resolveText }: Readonly<{
   const groupName = textOf((latest.detailRef as Record<string, unknown>).groupName as string)
   /** 契约的 `post` 是唯一来源；老行没有它就是「数据未上报」，不回退去切正文。 */
   const post = { title: textOf(payload.post?.title), body: textOf(payload.post?.body) }
-  /** ⓪ 棒原文（初判）：契约没有这个字段，只有这一处还读 steps，且只读第一棒。 */
-  const initialText = textOf(steps.find((step) => step.index === 0)?.data ?? steps[0]?.data)
-  const anyJudgement = initialText !== '' || plan !== null || textOf(judgement?.text) !== '' || judgement?.state === 'unavailable'
-  const anyMaterial = sheet !== null || textOf(news.title) !== '' || textOf(news.url) !== '' || textOf(news.publishedAt) !== ''
-  const anyOutline = outline !== null
-  const anyReview = reviews !== null
+  /**
+   * ⓪ 棒原文（初判）：契约没有这个字段，只有这一处还读 steps，且**只认 index === 0**。
+   * 老行没有 index 时不再拿 `steps[0]` 凑——那正是「认步偏一格」的残留（界面设计 2026-12-14）。
+   */
+  const initialText = textOf(steps.find((step) => step.index === 0)?.data)
+  /** 体裁：一处取（`planFormOf` 管新行 form、老行 style 映射、没有 plan 三种情况），界面不写第二张表。 */
+  const form = planFormOf(payload as unknown as Record<string, unknown>)
+  // 体裁只有一种：写侧只写 form；老行的 style 由 planFormOf 映射；plan 整个没有时也按默认显示这一种。
+  const formText = form === undefined || form === null || form === 'opinion-comment'
+    ? resolveText(POST_RUN_TEXT.judgement.form.opinionComment)
+    : ''
+  const formDefaulted = form === undefined || form === null || plan?.defaulted === true
+  const anyJudgement = initialText !== '' || formText !== '' || textOf(plan?.writer) !== '' || textOf(judgement?.text) !== '' || judgement?.state === 'unavailable'
+  /** 契约的写法是「键全在、缺为 null」——判有内容只能看「有没有一个键真的非空」，不能看对象是不是 null。 */
+  const materialSheetAny = MATERIAL_ROWS.some((row) => textOf(sheet?.[row.key]) !== '')
+    || textOf(sheet?.['来源与链接']) !== '' || textOf(sheet?.['发布时间']) !== ''
+  const anyMaterial = materialSheetAny || textOf(news.title) !== '' || textOf(news.url) !== '' || textOf(news.publishedAt) !== ''
+  const anyOutline = OUTLINE_ROWS.some((row) => textOf(outline?.[row.key]) !== '')
+  const anyReview = REVIEW_ROWS.some((row) => {
+    const entry = reviews?.[row.key]
+    return textOf(entry?.verdict) !== '' || textOf(entry?.reason) !== '' || textOf(entry?.rounds) !== ''
+  })
   const prepValues = PREP_NAMES.map((name) => ({ name, value: textOf(prep?.[name]) }))
 
   return (
@@ -196,16 +215,17 @@ export function PostGenerationDetailContent({ detail, resolveText }: Readonly<{
         {anyJudgement ? (
           <div className="post-run__rows">
             <Line labelKey={POST_RUN_TEXT.judgement.initial} resolveText={resolveText} value={initialText} missing={missing} />
-            <Line labelKey={POST_RUN_TEXT.judgement.style} resolveText={resolveText} value={textOf(plan?.style)} missing={missing}>
-              {plan === null || textOf(plan.style) === '' ? undefined : (
+            {/* 体裁只有一个（观点评论）：plan 缺失或解析成 null 时也画它并标「（按默认）」，不画「未记录」。 */}
+            <Line labelKey={POST_RUN_TEXT.judgement.style} resolveText={resolveText} value={formText} missing={missing}>
+              {formText === '' ? undefined : (
                 <>
-                  {textOf(plan.style)}
-                  {plan.defaulted === true ? <span className="post-run__tl-ms">{resolveText(POST_RUN_TEXT.judgement.styleDefaulted)}</span> : null}
+                  {formText}
+                  {formDefaulted ? <span className="post-run__tl-ms">{resolveText(POST_RUN_TEXT.judgement.styleDefaulted)}</span> : null}
                 </>
               )}
             </Line>
             <Line labelKey={POST_RUN_TEXT.judgement.writer} resolveText={resolveText} value={plan === null ? '' : actorDisplayOf(textOf(plan.writer), members, resolveText)} missing={missing} />
-            {plan?.defaulted === true
+            {formDefaulted
               ? <p className="post-run__tl-ms">{resolveText(POST_RUN_TEXT.judgement.styleDefaultedNote)}</p>
               : null}
             {judgement?.state === 'unavailable' ? (
@@ -246,7 +266,7 @@ export function PostGenerationDetailContent({ detail, resolveText }: Readonly<{
               <Line key={row.key} labelKey={row.labelKey} resolveText={resolveText} value={textOf(sheet?.[row.key])} missing={missing} />
             ))}
           </div>
-        ) : <GroupEmpty resolveText={resolveText} />}
+        ) : <GroupAbsent mode={missing} resolveText={resolveText} />}
       </ExpandedGroup>
 
       {/* ⑤ 开工前：12 行定长、顺序固定，项名走 canonical 名单，值读契约的 prep。 */}
@@ -272,7 +292,7 @@ export function PostGenerationDetailContent({ detail, resolveText }: Readonly<{
               <Line key={row.key} labelKey={row.labelKey} resolveText={resolveText} value={textOf(outline?.[row.key])} missing={missing} />
             ))}
           </div>
-        ) : <Missing mode={missing} resolveText={resolveText} />}
+        ) : <GroupAbsent mode={missing} resolveText={resolveText} />}
       </ExpandedGroup>
 
       {/* ⑦ 审稿：三次审各一行，读契约 reviews.card/draft/title（结论／理由／轮次）。 */}
@@ -290,7 +310,7 @@ export function PostGenerationDetailContent({ detail, resolveText }: Readonly<{
                     <>
                       {[verdict, reason].filter((part) => part !== '').join(' · ')}
                       {rounds === '' ? null : (
-                        <span className="post-run__tl-ms">{resolveText(POST_RUN_TEXT.review.rounds)}：{rounds === '' ? '' : rounds}</span>
+                        <span className="post-run__tl-ms">{resolveText(POST_RUN_TEXT.products.roundN, { n: rounds })}</span>
                       )}
                     </>
                   )}
@@ -298,13 +318,14 @@ export function PostGenerationDetailContent({ detail, resolveText }: Readonly<{
               )
             })}
           </div>
-        ) : <Missing mode={missing} resolveText={resolveText} />}
+        ) : <GroupAbsent mode={missing} resolveText={resolveText} />}
       </ExpandedGroup>
 
       {/* ⑧ 发布：渠道／时刻／用时／手机状态（失败原因填进手机那一格）。 */}
       <ExpandedGroup titleKey={POST_RUN_TEXT.group.deliver} resolveText={resolveText}>
         <div className="post-run__rows">
-          <Line labelKey={POST_RUN_TEXT.deliver.channel} resolveText={resolveText} value={resolveText(POST_RUN_TEXT.deliver.phoneChannel)} />
+          {/* 没有投递记录就不说渠道（没有记录 ≠ 发过），走「未记录」。 */}
+          <Line labelKey={POST_RUN_TEXT.deliver.channel} resolveText={resolveText} value={delivery === undefined ? '' : resolveText(POST_RUN_TEXT.deliver.phoneChannel)} />
           <Line labelKey={POST_RUN_TEXT.deliver.at} resolveText={resolveText} value={delivery?.at === undefined ? '' : timeOf(textOf(delivery.at))} />
           <Line labelKey={POST_RUN_TEXT.deliver.elapsed} resolveText={resolveText} value={secondsText(payload.seconds)} />
           <Line
@@ -325,7 +346,17 @@ export function PostGenerationDetailContent({ detail, resolveText }: Readonly<{
           <div className="post-run__rows">
             <Line labelKey={POST_RUN_TEXT.fail.code} resolveText={resolveText} value={textOf(payload.fail?.code)} />
             <Line labelKey={POST_RUN_TEXT.fail.group} resolveText={resolveText} value={textOf(payload.fail?.group) !== '' ? textOf(payload.fail?.group) : groupName} />
-            <Line labelKey={POST_RUN_TEXT.fail.step} resolveText={resolveText} value={textOf(payload.fail?.step) !== '' ? textOf(payload.fail?.step) : textOf(payload.detail)} />
+            <Line
+              labelKey={POST_RUN_TEXT.fail.step}
+              resolveText={resolveText}
+              value={(() => {
+                const raw = textOf(payload.fail?.step) !== '' ? textOf(payload.fail?.step) : textOf(payload.detail)
+                if (raw === '') return ''
+                // 中文步骤名原样上屏；像 `preparing`／`Q0` 这类码查表翻成人话，查不到写「未知步骤」，原码不上屏。
+                if (/[\u4e00-\u9fa5]/u.test(raw)) return raw
+                return POST_STEP_LABELS[raw] ?? resolveText(POST_RUN_TEXT.fail.stepUnknown)
+              })()}
+            />
             <Line labelKey={POST_RUN_TEXT.fail.last} resolveText={resolveText} value={textOf(payload.fail?.last) !== '' ? textOf(payload.fail?.last) : textOf(delivery?.reason)} />
           </div>
         </ExpandedGroup>

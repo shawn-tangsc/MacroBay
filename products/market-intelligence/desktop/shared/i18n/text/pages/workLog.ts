@@ -235,7 +235,8 @@ export const workLogText = {
         /** ③ 判断／④ 素材／⑦ 审稿（2026-12-14 界面设计定稿规格 §5）。 */
         judgement: {
           initial: '初判', reader: '申猴判读', can: '能出', cannot: '不能出', aspects: '要看哪些方面',
-          style: '版面', styleDefaulted: '（按默认）', styleDefaultedNote: '初判没写版面，按默认走',
+          style: '体裁', styleDefaulted: '（按默认）', styleDefaultedNote: '初判没定体裁，按默认走',
+          form: { opinionComment: '观点评论' },
           writer: '写手', unavailable: '这份判读没读到', fallback: '评分兜底'
         },
         material: {
@@ -258,7 +259,7 @@ export const workLogText = {
         collab: { group: '群', members: '成员', handover: '交接' },
         deliver: { channel: '频道', at: '时刻', idem: '幂等键', retry: '重发次数', messageId: '外部消息 id', phoneChannel: '手机（测试链路）', elapsed: '用时' },
         unit: { seconds: '{count} 秒' },
-        fail: { code: '原因码', group: '群', step: '最后一步', last: '最后一句' }
+        fail: { code: '原因码', group: '群', step: '最后一步', last: '最后一句', stepUnknown: '未知步骤' }
       },
       stepQueued: '排队中',
       stepPreparing: '准备中',
@@ -525,7 +526,8 @@ export const workLogText = {
         },
         judgement: {
           initial: 'Initial call', reader: 'Monkey reading', can: 'Can write', cannot: 'Cannot write', aspects: 'What to look at',
-          style: 'Plan', styleDefaulted: '(default)', styleDefaultedNote: 'The initial call named no plan; the default was used',
+          style: 'Format', styleDefaulted: '(default)', styleDefaultedNote: 'The initial call named no format; the default was used',
+          form: { opinionComment: 'Opinion comment' },
           writer: 'Writer', unavailable: 'This reading was not loaded', fallback: 'Score fallback'
         },
         material: {
@@ -544,7 +546,7 @@ export const workLogText = {
         collab: { group: 'Group', members: 'Members', handover: 'Handover' },
         deliver: { channel: 'Channel', at: 'At', idem: 'Idempotency key', retry: 'Retries', messageId: 'External message id', phoneChannel: 'Phone (test line)', elapsed: 'Duration' },
         unit: { seconds: '{count}s' },
-        fail: { code: 'Reason code', group: 'Group', step: 'Last step', last: 'Last line' }
+        fail: { code: 'Reason code', group: 'Group', step: 'Last step', last: 'Last line', stepUnknown: 'Unknown step' }
       },
       stepQueued: 'Queued',
       stepPreparing: 'Preparing',
