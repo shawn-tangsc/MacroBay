@@ -45,7 +45,12 @@ export function macroLegReadingOf(
    * 事实；场次给的 `closedAt` 只是兜底（曲线点没带时刻时）。
    */
   if (session?.state === 'closed') {
-    return Object.freeze({ state: 'closed', returnPercent: point.returnPercent, atMs: point.at ?? session.closedAt })
+    /**
+     * `atMs` 用**场次给的收市时刻**：曲线会把最后一个已知收益前向填到窗口末尾，取曲线点的 `at`
+     * 会把「停在哪一刻」写成「现在」——读者问的正是「这个收盘值有多旧」。场次是这条事实的权威
+     * （venue 什么时候收的），曲线只是把它搬过来。
+     */
+    return Object.freeze({ state: 'closed', returnPercent: point.returnPercent, atMs: session.closedAt })
   }
   return Object.freeze({ state: 'available', returnPercent: point.returnPercent })
 }
