@@ -271,9 +271,10 @@ describe('the DVOL legs on the same card', () => {
       ...base,
       readDvol: () => available('BTC', 66.6, at(hours))
     }).dvol as Extract<SentimentOptionsCardDvol, { state: 'connected' }>
-    expect(dvolAt(36).btc.state === 'available' && dvolAt(36).btc.stale).toBe(false)
-    const older = dvolAt(36.0167)
-    expect(older.btc.state === 'available' && older.btc.stale).toBe(true)
+    const exactly = dvolAt(36).btc
+    expect(exactly.state === 'available' && exactly.stale).toBe(false)
+    const older = dvolAt(36.0167).btc
+    expect(older.state === 'available' && older.stale).toBe(true)
   })
 })
 
