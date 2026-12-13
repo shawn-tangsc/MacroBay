@@ -44,11 +44,24 @@ function mount(): HTMLDivElement {
       chart,
       labelOf: (id: string) => (id === 'credit-spread-hy' ? '信用利差 HY' : '信用利差 IG'),
       formatTick: (value: number) => String(value),
-      formatValue: (value: number) => `${value > 0 ? '+' : ''}${String(value)}bp`
+      formatValue: (value: number) => `${value > 0 ? '+' : ''}${String(value)}bp`,
+      summary: '外部资金条件走势：{from} 至 {to}；{series}。'
     }))
   })
   return host
 }
+
+describe('读屏名', () => {
+  it('names the window and both ends of both lines, not just the line names', () => {
+    // 反证（Chief 2026-12-13）：原先只有「信用利差 HY / 信用利差 IG」，窗口与首末值都没有；
+    // 本卡其它图都带「从…到…、首值…末值」。把 aria-label 改回只拼线名，这条就红。
+    const label = mount().querySelector('svg')?.getAttribute('aria-label') ?? ''
+    expect(label).toContain('外部资金条件走势')
+    expect(label).toContain('2026-12-09 至 2026-12-10')
+    expect(label).toContain('信用利差 HY 0bp → +11bp')
+    expect(label).toContain('信用利差 IG 0bp → +2bp')
+  })
+})
 
 /** 给容器与 svg 定死盒子：happy-dom 不排版，量出来一律是 0。 */
 function layout(host: HTMLDivElement): { box: HTMLElement; svg: SVGSVGElement } {

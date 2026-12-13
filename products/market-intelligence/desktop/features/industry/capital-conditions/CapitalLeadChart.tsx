@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 
+import { fillLabelParams } from '@platform/ui/components/textKeyParams'
 import { placeFlowTooltip } from './capitalFlowTooltip'
 import type { LeadChart } from './capitalLeadReadings'
 
@@ -23,6 +24,8 @@ export function CapitalLeadChart(props: Readonly<{
   formatTick: (value: number) => string
   /** 浮层里那个值的写法（带单位），与刻度同一套数。 */
   formatValue: (value: number) => string
+  /** 读屏摘要模板：`{from}` `{to}` 是窗口首末日，`{series}` 是每条线的「首值 → 末值」。 */
+  summary: string
 }>): React.ReactElement {
   const boxRef = useRef<HTMLDivElement>(null)
   const svgRef = useRef<SVGSVGElement>(null)
@@ -55,10 +58,24 @@ export function CapitalLeadChart(props: Readonly<{
 
   const hoveredDate = hover === undefined || hover === null ? undefined : dates[hover.index]
 
+  /**
+   * 读屏名（用户/Chief 2026-12-13）：这张图原先只念两条线的名字，窗口与首末值都没有；
+   * 本卡其它图都带「从…到…、首值…末值」。摘要模板由文案表给，参数在这里填。
+   */
+  const ariaLabel = fillLabelParams(props.summary, {
+    from: dates[0] ?? '',
+    to: dates[dates.length - 1] ?? '',
+    series: props.chart.series.map((series) => {
+      const first = series.points[0]
+      const last = series.points[series.points.length - 1]
+      return `${props.labelOf(series.id)} ${first === undefined ? '—' : props.formatValue(first.value)} → ${last === undefined ? '—' : props.formatValue(last.value)}`
+    }).join('；')
+  })
+
   return <div className="mi-capital-conditions__lead-chart" ref={boxRef}
     onMouseMove={updateHover} onMouseLeave={() => setHover(null)}>
     <svg className="mi-capital-conditions__lead-chart-svg" ref={svgRef} viewBox="0 0 1000 100" preserveAspectRatio="none"
-      role="img" aria-label={props.chart.series.map((series) => props.labelOf(series.id)).join(' / ')}>
+      role="img" aria-label={ariaLabel}>
       <line className="mi-capital-conditions__lead-chart-axis" x1="0" y1="0" x2="1000" y2="0" vectorEffect="non-scaling-stroke" />
       <line className="mi-capital-conditions__lead-chart-axis" x1="0" y1="100" x2="1000" y2="100" vectorEffect="non-scaling-stroke" />
       {props.chart.series.map((series, index) => <polyline key={series.id}
