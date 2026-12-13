@@ -94,6 +94,13 @@ export type AnalysisLinePersistDeps = Readonly<{
    */
   paragraphs?: import('../../../contracts/newsInterpretationContracts').NewsInterpretationParagraphs
   appendRunSummary?: (input: Readonly<{ runId: string; summary: string }>) => Promise<void>
+  /**
+   * 周档写预测台账要读「此刻是哪一档」：判读状态机给的闭集 id（`risk-off` 这类），**不是正文**。
+   *
+   * 缺省＝这条线不读档位：周档那一跑因此不写预测（`no-regime`），并留一行具名痕迹——
+   * 不拿占位档顶上（那会在台账里造一条永远成立的假判断）。
+   */
+  readRegime?: (input: Readonly<{ asOf: string }>) => string | undefined
   notifyAnalysisConclusion?: (notice: AnalysisConclusionNotice) => Promise<AnalysisConclusionPushOutcome | void>
   /**
    * 结论推送的**具名留痕**出口（2026-12-01）。不传就不记（headless 装配），传了就不许自己抛。

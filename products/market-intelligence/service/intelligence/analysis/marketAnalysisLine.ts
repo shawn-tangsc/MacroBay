@@ -8,6 +8,9 @@ import { repairableRejection } from './analysisModelRepair'
 import { validateAnalysisModelOutput, type ValidatedAnalysisModelOutput } from './analysisOutputValidator'
 import { buildAnalysisSummary, buildPredictionRecords, buildPublishedTimeline } from './analysisRecordBuilders'
 import { nextSummaryVersionOf } from './analysisSummaryVersion'
+import { weeklyRegimePredictionOf } from './weeklyRegimePrediction'
+import { nextWeeklyRegimeDueAt } from './weeklyRegimeDueAt'
+import { MARKET_STATE_WEEKLY_TRIGGER_PREFIX } from './analysisSessionProfiles'
 
 /**
  * 市场线（R39 §2）。
@@ -55,7 +58,22 @@ export const marketAnalysisLine: AnalysisLine = Object.freeze({
      */
     // 版本规则在 `analysisSummaryVersion` 一处（同组 max + 1，不读指针）。
     const summary = buildAnalysisSummary(run, validated, nextSummaryVersionOf(deps.repository, run.eventGroupId, group.currentSummaryId), deps.now, deps.idFactory, deps.proseLanguage)
-    const predictions = buildPredictionRecords(summary, validated, deps.now, deps.idFactory)
+    const predictions = [...buildPredictionRecords(summary, validated, deps.now, deps.idFactory)]
+    /**
+     * 周档另写一行（技术方案 186 §1）：条件不是模型写的，是派生谓词「到期那一刻档位是否仍是这一档」。
+     * 到期时刻取市场状态的纯函数（这里**不算 08:00**：自己算就会在上海与纽约各错一次、改时区还会漂），
+     * 档位取判读状态机（**不读正文**）。四态只写 `created`，其余三种不写并把原因留成一行——
+     * 「周档没进台账」必须事后查得到，不许静默。
+     */
+    if (run.triggerKey.startsWith(MARKET_STATE_WEEKLY_TRIGGER_PREFIX)) {
+      const weekly = weeklyRegimePredictionOf({
+        summary, run, createdAt: deps.now, idFactory: deps.idFactory,
+        dueAt: nextWeeklyRegimeDueAt(deps.now, deps.timeZone ?? 'UTC') ?? '',
+        regime: deps.readRegime?.({ asOf: deps.now })
+      })
+      if (weekly.kind === 'created') predictions.push(weekly.prediction)
+      else reportPushDiagnostic(deps.logPushDiagnostic, { marker: 'MI_WEEKLY_REGIME_PREDICTION_SKIPPED', runId: run.id, stage: 'ledger', reason: weekly.kind })
+    }
     const timeline = buildPublishedTimeline(run, summary, deps.idFactory)
     deps.repository.commitSuccessfulAnalysis({ runId: run.id, summary, predictions, timeline })
     // 殿里那条指针在结论落库之后写：写失败只记日志，不影响这条结论。
