@@ -115,8 +115,8 @@ describe('群任务运行时', () => {
     expect(result.steps.map((step) => step.data)).toEqual(['数据 1', '数据 2'])
     expect(result.steps[0]!.ms).toBeGreaterThan(0)
     // 一条主记录两版：running → succeeded。
-    expect(revisions.map((revision) => revision.revision)).toEqual([1, 2])
-    expect(revisions.map((revision) => revision.status)).toEqual(['running', 'succeeded'])
+    expect(revisions.map((revision) => revision.revision)).toEqual([1, 2, 3])
+    expect(revisions.map((revision) => revision.status)).toEqual(['running', 'running', 'succeeded'])
     expect(revisions.every((revision) => revision.actorKey === 'chief')).toBe(true)
     // push=always：结束推一次。
     expect(notified).toHaveLength(1)
@@ -134,7 +134,7 @@ describe('群任务运行时', () => {
     // 开场 1 条 + 催 3 条；催的对象始终是「该干活的那个人」。
     expect(posts).toHaveLength(4)
     expect(posts.slice(1).every((text) => text.includes(`@${lead.name}`))).toBe(true)
-    expect(revisions.map((revision) => revision.status)).toEqual(['running', 'failed'])
+    expect(revisions.map((revision) => revision.status)).toEqual(['running', 'running', 'failed'])
     expect(notified).toHaveLength(1)
   })
 

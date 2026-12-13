@@ -173,7 +173,8 @@ export async function runGroupTask(input: Readonly<{
   const roomName = workflow.name
   const workKey = `${workflow.workKeyPrefix}:${roomName}@${new Date(now()).toISOString()}`
   const steps: GroupTaskStep[] = []
-  let recordedRunning = false
+  /** 已经写过几版（`revision` 只增不改，折叠后殿里只显示最新一版）。 */
+  let recordedVersions = 0
   let nudges = 0
 
   const record = (run: GroupTaskRun, revision: GroupTaskRecordRevision): void => {
@@ -203,7 +204,7 @@ export async function runGroupTask(input: Readonly<{
     const final = ledger.finalOf(run)
     record(run, {
       // 没写过 running（建群/点名就没成）时，这一条就是第 1 版。
-      revision: recordedRunning ? 2 : 1,
+      revision: recordedVersions + 1,
       status: final.status,
       actorKey: ledger.actorKeyOf(run),
       object: ledger.objectOf(run),
@@ -244,13 +245,27 @@ export async function runGroupTask(input: Readonly<{
     workKey, workflow, roomId, roomName, steps: Object.freeze([]), ok: false, detail: '进行中', seconds: 0, nudges: 0, stuckAt: null
   })
   record(runningRun, {
-    revision: 1,
+    revision: recordedVersions + 1,
     status: 'running',
     actorKey: ledger.actorKeyOf(runningRun),
     object: ledger.objectOf(runningRun),
     summary: '进行中'
   })
-  recordedRunning = true
+  recordedVersions += 1
+
+  /** 第 2 版（用户 2026-12-13：过程要一句句写在同一条里）：群建好、公告设上、已点名第一棒。 */
+  const readyRun: GroupTaskRun = Object.freeze({
+    workKey, workflow, roomId, roomName, steps: Object.freeze([]), ok: false,
+    detail: `群已建好，已点名 ${workflow.lead.name}`, seconds: elapsed(), nudges: 0, stuckAt: null
+  })
+  record(readyRun, {
+    revision: recordedVersions + 1,
+    status: 'running',
+    actorKey: ledger.actorKeyOf(readyRun),
+    object: ledger.objectOf(readyRun),
+    summary: readyRun.detail
+  })
+  recordedVersions += 1
 
   const opener = await deps.rooms.postMessage({ sessionId: roomId, text: `@${workflow.lead.name} ${workflow.goal}` })
   if (!opener.ok) {
@@ -283,6 +298,24 @@ export async function runGroupTask(input: Readonly<{
           seen += 1
         }
         progressed = true
+        /**
+         * 第 3 版（用户 2026-12-13「我希望能实时看到变化」）：第一棒开口了就更新一句，
+         * 不等收口——读者在殿里能看到这条记录自己往前走。
+         */
+        if (seen === 1) {
+          const stepRun: GroupTaskRun = Object.freeze({
+            workKey, workflow, roomId, roomName, steps: Object.freeze([...steps]), ok: false,
+            detail: `${steps[0]?.actor ?? ''} 已交，等它把活交给下一位`, seconds: elapsed(), nudges, stuckAt: null
+          })
+          record(stepRun, {
+            revision: recordedVersions + 1,
+            status: 'running',
+            actorKey: ledger.actorKeyOf(stepRun),
+            object: ledger.objectOf(stepRun),
+            summary: stepRun.detail
+          })
+          recordedVersions += 1
+        }
         break
       }
     }
