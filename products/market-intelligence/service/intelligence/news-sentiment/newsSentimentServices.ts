@@ -17,6 +17,7 @@ import { createNewsSentimentEnrichmentService } from './newsSentimentEnrichmentS
 import { createNewsSentimentQuery } from './newsSentimentQuery'
 import { summarizeNewsSentimentReadiness } from './newsSentimentReadiness'
 import { createNewsSentimentScoringService } from './newsSentimentScoringService'
+import { createNewsMaterialStoreOrUndefined } from '../store/newsMaterialStore'
 import { resolveNewsSentimentModel } from './newsSentimentSettings'
 import type { createNewsSentimentSettingsStore } from './newsSentimentSettingsStore'
 import type { createNewsSentimentSqliteStore } from './newsSentimentStore'
@@ -148,9 +149,11 @@ export function createNewsSentimentServices(
     },
     now
   })
+  const newsMaterialStore = createNewsMaterialStoreOrUndefined(join(dataDir, 'intelligence-news-material.sqlite'))
   const scoring = createNewsSentimentScoringService({
     pipeline,
     store,
+    ...(newsMaterialStore === undefined ? {} : { recordNewsMaterials: (rows: readonly import('../../../contracts/newsMaterialFields').NewsMaterialRow[]) => { newsMaterialStore.append(rows) } }),
     settingsStore: newsSentimentSettingsStore,
     ...(hooks?.getProviderState ? { getProviderState: hooks.getProviderState } : {}),
     ...(hooks?.getModelDefaults ? { getModelDefaults: hooks.getModelDefaults } : {}),

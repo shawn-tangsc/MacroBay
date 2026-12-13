@@ -1,10 +1,7 @@
 import type { AnalysisRun, AnalysisSummary } from '../../../contracts/marketAnalysisContracts'
-import type { NewsWorkLogJudgement } from '../../../contracts/newsWorkLogContent'
 import { createNewsDeepReviewStore } from './newsDeepReviewStore'
-import {
-  transferNewsDeepReview,
-  type NewsDeepReviewRunSummary
-} from './newsDeepReviewTransfer'
+import type { NewsMaterials } from './newsMaterialStore'
+import { transferNewsDeepReview } from './newsDeepReviewTransfer'
 
 /**
  * 新闻线 persist 之后的深评转出回调（Chief 2026-12-12）。
@@ -16,7 +13,7 @@ import {
  */
 export type NewsDeepReviewRecorderPayload = Readonly<{
   run: Pick<AnalysisRun, 'id'>
-  summary: NewsDeepReviewRunSummary
+  summary: Readonly<{ analysisRunId?: string; createdAt: string }>
   itemId: string
   title?: string
   sourceUrl?: string
@@ -26,7 +23,8 @@ export type NewsDeepReviewRecorderPayload = Readonly<{
 export function createNewsDeepReviewRecorder(input: Readonly<{
   filePath: string
   timeZone: string
-  judgementOf?: (itemId: string) => NewsWorkLogJudgement | undefined
+  /** 按条目读素材（深评入参只从素材表按字段取）；不注入＝没有素材，不转。 */
+  materialsOf?: (itemId: string) => NewsMaterials | undefined
   now?: () => string
   log?: (level: 'info' | 'warn', message: string, fields: Readonly<Record<string, unknown>>) => void
 }>): (payload: NewsDeepReviewRecorderPayload) => void {
@@ -45,22 +43,30 @@ export function createNewsDeepReviewRecorder(input: Readonly<{
   return (payload) => {
     if (store === undefined) return
     try {
-      const judgement = input.judgementOf === undefined ? undefined : (() => {
+      const materials = input.materialsOf === undefined ? undefined : (() => {
         try {
-          return input.judgementOf!(payload.itemId)
+          return input.materialsOf!(payload.itemId)
         } catch {
           return undefined
         }
       })()
+      if (materials === undefined) {
+        // 旧行没有素材、写入口没接：如实记一条「没素材所以没转」，不回头解析原文。
+        log('info', 'News deep review skipped: no materials', {
+          marker: 'mi.news-deep-review', runId: payload.run.id, state: 'materials-absent'
+        })
+        return
+      }
       const result = transferNewsDeepReview({
         store,
         run: {
-          summary: payload.summary,
+          runId: payload.summary.analysisRunId ?? payload.run.id,
           itemId: payload.itemId,
+          createdAt: payload.summary.createdAt,
+          materials,
           ...(payload.title === undefined ? {} : { title: payload.title }),
           ...(payload.sourceUrl === undefined ? {} : { sourceUrl: payload.sourceUrl }),
-          ...(payload.snapshot === undefined ? {} : { snapshot: payload.snapshot }),
-          ...(judgement === undefined ? {} : { judgement })
+          ...(payload.snapshot === undefined ? {} : { snapshot: payload.snapshot })
         },
         now: input.now?.() ?? new Date().toISOString(),
         timeZone: input.timeZone

@@ -1,4 +1,5 @@
 import { buildNewsSentimentRecord } from './newsSentimentRecordBuilder'
+import { newsScoringMaterialRowsOf } from './newsSentimentMaterialRows'
 import type { ProviderState } from '@platform/ai/providers/modelProviderTypes'
 import type { ModelDefaultsSettings } from '@platform/settings/schema/appSettings'
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
@@ -91,6 +92,8 @@ export function createNewsSentimentScoringService(deps: {
   maxPerRun?: number
   /** 平台通知口（阈值推送 + 桌面提醒共用）：见 `newsSentimentNotificationPort`。 */
   notificationDelivery?: NewsSentimentNotificationPort
+  /** 素材表写入口（用户 2026-12-13）：一次评分把解析结果按字段写行；写失败只记诊断。 */
+  recordNewsMaterials?: (rows: readonly import('../../../contracts/newsMaterialFields').NewsMaterialRow[]) => void
 }) {
   /** 连续失败轮数与首次失败时刻：模型健康是评分自己的账，与已退役的推送链无关。 */
   const modelHealth = createModelHealthTracker()
@@ -335,6 +338,19 @@ export function createNewsSentimentScoringService(deps: {
           now: deps.now()
         })
         deps.store.upsertSentiment(record)
+        // 素材行（用户 2026-12-13）：按字段存，深评取素材直接 select，不再解析整段原文。
+        // 写失败只记诊断——素材是附加物，不许影响这条评分结果。
+        if (deps.recordNewsMaterials !== undefined) {
+          try {
+            deps.recordNewsMaterials(newsScoringMaterialRowsOf(record, deps.now()))
+          } catch (error) {
+            console.warn(JSON.stringify({
+              marker: 'mi.news-sentiment.material-write-failed',
+              itemId: record.itemId,
+              reason: error instanceof Error ? error.message : String(error)
+            }))
+          }
+        }
         // 事件驱动（2026-12-02）：判定落库这一刻就排一次分析，不等 15 分钟扫描。只对**第一次**
         // 判定排（`earlier === undefined`）——重新打分不是新事件，同一条新闻不该被再分析一遍。
         if (earlier === undefined) {

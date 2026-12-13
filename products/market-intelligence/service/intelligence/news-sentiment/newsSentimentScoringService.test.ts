@@ -11,6 +11,8 @@ import { createDefaultProviderState } from '@platform/ai/providers/providerStore
 
 import { NEWS_SENTIMENT_PROMPT_VERSION } from '../schema/newsSentiment'
 import { createNewsSentimentSqliteStore } from './newsSentimentStore'
+import type { NewsMaterialRow } from '../../../contracts/newsMaterialFields'
+import { createNewsMaterialStore, readNewsMaterialsOf } from '../store/newsMaterialStore'
 import { createInMemoryNewsSentimentSettingsStorage, createNewsSentimentSettingsStore } from './newsSentimentSettingsStore'
 import { createNewsSentimentScoringService, NEWS_SENTIMENT_FIELD_PROMPT_VERSION, type NewsSentimentInvoke } from './newsSentimentScoringService'
 
@@ -84,6 +86,8 @@ async function harness(options: {
   store?: ReturnType<typeof createNewsSentimentSqliteStore>
   /** 第二轮的「现在」要往后挪：判定表按 (item_id, scored_at) 唯一。 */
   now?: string
+  /** 素材写入口（用户 2026-12-13）：评分完成后按字段交行。 */
+  recordNewsMaterials?: (rows: readonly NewsMaterialRow[]) => void
 }) {
   const store = options.store ?? createNewsSentimentSqliteStore(':memory:')
   store.upsertDocument({
@@ -136,6 +140,7 @@ async function harness(options: {
         }
       : {}),
     invoke,
+    ...(options.recordNewsMaterials === undefined ? {} : { recordNewsMaterials: options.recordNewsMaterials }),
     now: () => options.now ?? '2026-10-24T13:00:00.000Z',
     ...(options.submitNotice
       ? {
@@ -1219,6 +1224,37 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
       expect(missing).toContain('no-entities')
     } finally {
       info.mockRestore()
+    }
+  })
+})
+
+describe('评分素材行：评分完成即写，写失败不拖累评分', () => {
+  it('一次评分把解析字段写成素材行，读回逐字段一致', async () => {
+    const materialStore = createNewsMaterialStore(':memory:')
+    const { service } = await harness({ withModel: true, recordNewsMaterials: rows => materialStore.append(rows) })
+    const result = await service.scoreItems({ itemIds: ['item-a'] })
+
+    expect(result).toMatchObject({ processed: 1 })
+    const materials = readNewsMaterialsOf(materialStore, 'item-a')
+    // 评分侧的解析结果：事件类是闭集码、实体是多值数组、理由句原样。
+    expect(materials?.text.event_kind).toBe('etf-approval')
+    expect(materials?.text.title).toContain('SEC')
+    expect(materials?.failed).toEqual([])
+  })
+
+  it('素材写入口抛错：评分照常完成，只记一条诊断', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    try {
+      const { service } = await harness({
+        withModel: true,
+        recordNewsMaterials: () => { throw new Error('material-store-down') }
+      })
+      const result = await service.scoreItems({ itemIds: ['item-a'] })
+      expect(result).toMatchObject({ processed: 1 })
+      const lines = warn.mock.calls.map(entry => String(entry[0]))
+      expect(lines.some(line => line.includes('mi.news-sentiment.material-write-failed'))).toBe(true)
+    } finally {
+      warn.mockRestore()
     }
   })
 })

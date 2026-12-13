@@ -69,6 +69,7 @@ import { createAnalysisRunHousekeeping } from './marketAnalysisRunHousekeeping'
 import { join } from 'node:path'
 import { createNewsDeepReviewRecorder } from '../store/newsDeepReviewRecorder'
 import { createNewsDeepReviewStoreOrUndefined } from '../store/newsDeepReviewStore'
+import { createNewsMaterialStoreOrUndefined, readNewsMaterialsOf } from '../store/newsMaterialStore'
 import { ANALYSIS_SESSION_SLOTS_JOB, RUN_MARKET_ANALYSIS_JOB } from './marketAnalysisJobIds'
 import { createGroupCorrectionRequest, createInitialMarketAnalysisRequest, initialMarketAnalysisRequestPolicy } from './requestInitialMarketAnalysis'
 import { startScheduledDailyMacro } from './manualDailyMacro'
@@ -196,15 +197,18 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
   const snapshots = createEvidenceSnapshotService({ now, idFactory: () => `mi-es-${randomUUID()}` })
   const runs = createAnalysisRunService({ repository, now, idFactory: () => `mi-ar-${randomUUID()}` })
   const runSession = createRunSessionBinding()
-  // 深评选题包（Chief 2026-12-12）：判读落库后，申猴判「转深评」就把选题交给巳蛇线。
+  // 素材表（用户 2026-12-13）：判读侧写的行与深评取素材共用这一份；打不开＝不写不转，不拖垮分析。
+  const newsMaterials = createNewsMaterialStoreOrUndefined(join(input.dataDir, 'intelligence-news-material.sqlite'))
+  // 深评选题包（Chief 2026-12-12）：判读落库后，申猴判「转深评」就把素材打成包交给巳蛇线。
   const recordNewsDeepReview = createNewsDeepReviewRecorder({
     filePath: join(input.dataDir, 'news-deep-review.sqlite'),
     timeZone: timeZone(),
-    ...(input.newsJudgementOf === undefined ? {} : { judgementOf: input.newsJudgementOf })
+    ...(newsMaterials === undefined ? {} : { materialsOf: (itemId: string) => readNewsMaterialsOf(newsMaterials, itemId) })
   })
   const analysisOrchestrator = createAnalysisOrchestrator({
     ...(input.recordDragonHall === undefined ? {} : { recordDragonHall: input.recordDragonHall }),
     recordNewsDeepReview,
+    ...(newsMaterials === undefined ? {} : { recordNewsMaterials: (rows: readonly import('../../../contracts/newsMaterialFields').NewsMaterialRow[]) => { newsMaterials.append(rows) } }),
     repository,
     // 原文存档：每次模型调用一行，提示词在调用前落盘、回答在回来后回填。存储那半在
     // `repository.analysisIo`，这里只是把它交给编排器，不另开一条写路径。

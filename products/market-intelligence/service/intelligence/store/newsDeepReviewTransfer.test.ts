@@ -1,116 +1,106 @@
 import { describe, expect, it } from 'vitest'
 
-import type { NewsInterpretationRecord } from '../../../contracts/newsInterpretationContracts'
-import type { NewsWorkLogJudgement } from '../../../contracts/newsWorkLogContent'
+import type { NewsMaterials } from './newsMaterialStore'
 import { createNewsDeepReviewStore } from './newsDeepReviewStore'
-import {
-  newsDeepReviewPackageOfRun,
-  transferNewsDeepReview,
-  type NewsDeepReviewRunSummary
-} from './newsDeepReviewTransfer'
+import { newsDeepReviewPackageOfRun, transferNewsDeepReview } from './newsDeepReviewTransfer'
 
 const TZ = 'Asia/Shanghai'
 const NOW = '2026-12-12T15:10:00.000Z' // 本地 23:10
 
-function recordOf(deepReview: NewsInterpretationRecord['deepReview']): NewsInterpretationRecord {
-  return {
-    analysisKind: 'news',
-    schemaVersion: 1,
-    id: 'mi-as-1',
-    runId: 'mi-ar-1',
-    itemId: 'item-1',
-    createdAt: '2026-12-12T15:09:00.000Z',
-    what: {
-      evidenceRefId: 'ev-1',
-      actor: '',
-      action: '参议院将在停摆期限前数小时就资金法案投票。',
-      whyRelated: '停摆会改变短期风险定价。',
-      stance: 'neutral'
-    },
-    reading: { checks: [], contradiction: false, verdict: 'unrelated' },
-    outlook: { direction: 'neutral', mechanism: '传导', watchFor: [], invalidation: { refKind: 'fact', factId: 'ev-1' } },
-    gaps: [],
-    ...(deepReview === undefined ? {} : { deepReview })
-  } as unknown as NewsInterpretationRecord
-}
+/**
+ * 深评选题包：用户 2026-12-13 定 **只从素材字段取**，不再从判读记录/整段正文二次解析。
+ * 这里钉的正是「素材表里有什么就取什么、缺的不写」。
+ */
+const materialsOf = (overrides: Partial<NewsMaterials> = {}): NewsMaterials => ({
+  text: {
+    title: 'Senate funding bill vote',
+    title_zh: '参议院即将表决资金法案',
+    fact_text: '参议院将在停摆期限前数小时就资金法案投票。',
+    event_kind: 'policy',
+    audience: '持有美债与加密资产的人',
+    economic_impact: '停摆会改变短期风险定价。',
+    deep_review_reason: '关键数字对不上'
+  },
+  lists: { market: ['macro', 'crypto'], entity: ['美国参议院'] },
+  numbers: { magnitude: 8 },
+  booleans: { deep_review_transfer: true },
+  sensitivity: 'high',
+  failed: [],
+  ...overrides
+})
 
-function summaryOf(deepReview: NewsInterpretationRecord['deepReview']): NewsDeepReviewRunSummary {
-  return {
-    id: 'mi-as-1',
-    analysisRunId: 'mi-ar-1',
-    createdAt: '2026-12-12T15:09:00.000Z',
-    conclusion: { summary: '第一段', change: '第二段', causalChain: '第三段' },
-    newsInterpretation: recordOf(deepReview)
-  }
-}
-
-const judgement: NewsWorkLogJudgement = {
-  title: 'Senate funding bill vote',
-  titleZh: '参议院即将表决资金法案',
-  markets: ['macro', 'crypto'],
-  audience: '持有美债与加密资产的人',
-  valueLine: '停摆会改变短期风险定价。'
-}
-
-describe('深评选题包：判读记录 → 包（只认「转深评=是」）', () => {
-  it('判是：出包，事实/快评/标题/市场/受众/理由都从记录与判定取', () => {
+describe('深评选题包：素材字段 → 包（只认素材里的「转深评=是」）', () => {
+  it('转深评：事实/标题/市场/实体/受众/理由都从素材取，缺的块不写', () => {
     const pkg = newsDeepReviewPackageOfRun({
-      summary: summaryOf({ transfer: true, reason: '关键数字对不上' }),
+      runId: 'mi-ar-1',
       itemId: 'item-1',
+      createdAt: '2026-12-12T15:09:00.000Z',
+      materials: materialsOf(),
       title: '参议院即将在停摆期限前数小时审议资金法案',
       sourceUrl: 'https://example.com/news/1',
-      snapshot: { asOf: '2026-12-12T15:00:00.000Z', factsCount: 3, evidenceCount: 2 },
-      judgement
+      snapshot: { asOf: '2026-12-12T15:00:00.000Z', factsCount: 3, evidenceCount: 2 }
     })
     expect(pkg).toBeDefined()
     expect(pkg).toMatchObject({
       runId: 'mi-ar-1',
       itemId: 'item-1',
+      createdAt: '2026-12-12T15:09:00.000Z',
       title: '参议院即将在停摆期限前数小时审议资金法案',
       facts: '参议院将在停摆期限前数小时就资金法案投票。',
       reason: '关键数字对不上',
       sourceUrl: 'https://example.com/news/1',
-      quickRead: '第一段\n\n第二段\n\n第三段',
       marketImpacts: ['macro', 'crypto'],
-      tags: { impactTargets: ['macro', 'crypto'] },
+      tags: { eventKind: 'policy', impactTargets: ['macro', 'crypto'], entities: ['美国参议院'] },
       audience: { who: '持有美债与加密资产的人', valueLine: '停摆会改变短期风险定价。' },
       snapshot: { asOf: '2026-12-12T15:00:00.000Z', factsCount: 3, evidenceCount: 2 }
     })
-  })
-
-  it('判否 / 判读缺失：一个包都不出，也不写「没转」的行', () => {
-    expect(newsDeepReviewPackageOfRun({ summary: summaryOf({ transfer: false }), itemId: 'item-1' })).toBeUndefined()
-    expect(newsDeepReviewPackageOfRun({ summary: summaryOf(undefined), itemId: 'item-1' })).toBeUndefined()
-  })
-
-  it('缺的块整块缺席：没有链接/判定/理由，包照出，不编空串', () => {
-    // 标题是包的「对象」，没有对象交给巳蛇写不出任何东西：宁可这一条不转，也不出无主包。
-    expect(newsDeepReviewPackageOfRun({ summary: summaryOf({ transfer: true }), itemId: 'item-1' })).toBeUndefined()
-    const pkg = newsDeepReviewPackageOfRun({
-      summary: summaryOf({ transfer: true }), itemId: 'item-1', title: '新闻标题'
-    })
-    expect(pkg).toBeDefined()
-    expect('sourceUrl' in (pkg ?? {})).toBe(false)
-    expect('audience' in (pkg ?? {})).toBe(false)
-    expect('marketImpacts' in (pkg ?? {})).toBe(false)
+    // 素材里没有快评与逐条读数：这两块不写，不从别处解析凑出来。
+    expect('quickRead' in (pkg ?? {})).toBe(false)
     expect('readings' in (pkg ?? {})).toBe(false)
-    expect('reason' in (pkg ?? {})).toBe(false)
   })
 
-  it('标题优先级：线里给的 > 判定里的中文标题 > 原文标题', () => {
-    const noTitle = newsDeepReviewPackageOfRun({
-      summary: summaryOf({ transfer: true }), itemId: 'item-1', judgement
+  it('没素材 / 素材里判否 → 一个包都不出', () => {
+    expect(newsDeepReviewPackageOfRun({
+      runId: 'mi-ar-1', itemId: 'item-1', createdAt: NOW, materials: undefined
+    })).toBeUndefined()
+    expect(newsDeepReviewPackageOfRun({
+      runId: 'mi-ar-1',
+      itemId: 'item-1',
+      createdAt: NOW,
+      materials: materialsOf({ booleans: { deep_review_transfer: false } })
+    })).toBeUndefined()
+  })
+
+  it('缺字段不写键：只有标题与「转深评=是」，其余块整块缺席', () => {
+    const pkg = newsDeepReviewPackageOfRun({
+      runId: 'mi-ar-1',
+      itemId: 'item-1',
+      createdAt: NOW,
+      materials: materialsOf({ text: { title_zh: '新闻标题' }, lists: {}, numbers: {}, booleans: { deep_review_transfer: true } })
     })
-    expect(noTitle?.title).toBe('参议院即将表决资金法案')
+    expect(pkg?.title).toBe('新闻标题')
+    for (const key of ['facts', 'sourceUrl', 'audience', 'marketImpacts', 'tags', 'reason']) {
+      expect(key in (pkg ?? {}), key).toBe(false)
+    }
+  })
+
+  it('标题优先级：线里给的 > 素材中文标题 > 素材原文标题', () => {
+    const run = { runId: 'mi-ar-1', itemId: 'item-1', createdAt: NOW, materials: materialsOf() }
+    expect(newsDeepReviewPackageOfRun({ ...run, title: '线给的标题' })?.title).toBe('线给的标题')
+    expect(newsDeepReviewPackageOfRun(run)?.title).toBe('参议院即将表决资金法案')
+    expect(newsDeepReviewPackageOfRun({
+      ...run, materials: materialsOf({ text: { title: 'Original title' } })
+    })?.title).toBe('Original title')
   })
 })
 
 describe('深评转出：接上库后的行为', () => {
   function runInput(runId: string): Parameters<typeof transferNewsDeepReview>[0]['run'] {
     return {
-      summary: { ...summaryOf({ transfer: true, reason: '值得发稿' }), analysisRunId: runId },
+      runId,
       itemId: `item-${runId}`,
-      title: `新闻 ${runId}`
+      createdAt: '2026-12-12T15:09:00.000Z',
+      materials: materialsOf({ text: { title_zh: `新闻 ${runId}`, deep_review_reason: '值得发稿' } })
     }
   }
 
@@ -128,14 +118,19 @@ describe('深评转出：接上库后的行为', () => {
     const store = createNewsDeepReviewStore(':memory:')
     const result = transferNewsDeepReview({
       store,
-      run: { summary: summaryOf({ transfer: false }), itemId: 'item-1' },
+      run: {
+        runId: 'mi-ar-1',
+        itemId: 'item-1',
+        createdAt: NOW,
+        materials: materialsOf({ booleans: { deep_review_transfer: false } })
+      },
       now: NOW, timeZone: TZ
     })
     expect(result).toBeUndefined()
     expect(store.listPending()).toHaveLength(0)
   })
 
-  it('同日第 3 条照转：store 不设上限（用户 2026-12-13 撤掉每日 2 条）', () => {
+  it('同一天多条照转：store 不设上限（用户 2026-12-13 撤掉每日 2 条）', () => {
     const store = createNewsDeepReviewStore(':memory:')
     expect(transferNewsDeepReview({ store, run: runInput('r1'), now: NOW, timeZone: TZ })?.state).toBe('transferred')
     expect(transferNewsDeepReview({ store, run: runInput('r2'), now: NOW, timeZone: TZ })?.state).toBe('transferred')
