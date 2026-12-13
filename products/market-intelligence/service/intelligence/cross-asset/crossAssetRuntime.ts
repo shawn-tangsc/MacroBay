@@ -15,6 +15,44 @@ type Store = {
   queryAt: (input: { symbol: ClosedBar['symbol']; fromMs: number; toMs: number; asOfMs: number }) => readonly ClosedBar[]
 }
 
+/**
+ * 停摆探针的判据（Chief 2026-12-13 改判）：按「该收的 bar 没到」，**不按固定毫秒**。
+ *
+ * 旧判据是「超过 3 分钟没有新写入」——比 5 分钟一拍的节拍还短，而检查又固定落在每根写完后第 3 分钟，
+ * 于是一轮必报一条：2026-12-13 那 44 条 `MI_CROSS_ASSET_STALLED` 全是这个相位造成的假警
+ * （BTC 的 5 分钟 K 一根不缺，`stream:true`、`pending:false`）。
+ *
+ * 新判据：期望时刻 = 最近一根已写入 bar 的下一次收盘（`lastBarOpen + 2×interval`）；
+ * 只有「现在 > 期望时刻 + 余量」才算停摆，并把 `lateByMs` 说清楚——是晚了几秒，还是真缺了一根。
+ */
+export const crossAssetStallProbePolicy = Object.freeze({
+  /** 该收的 bar 晚到多久才算停摆：给正常抖动留的余量。 */
+  graceMs: 90_000,
+  /** 真停摆时也不刷屏：同一段停摆最多每 5 分钟一行（与旧口径一致）。 */
+  repeatMs: 5 * 60_000
+})
+
+/** 最近一根已写入 bar 之后，下一根「该收」的时刻：它自己的收盘，再加一根的收盘。 */
+export function crossAssetExpectedCloseMs(lastBarOpenMs: number, intervalMs: number): number {
+  return lastBarOpenMs + 2 * intervalMs
+}
+
+/**
+ * 这一拍要不要报停摆：`undefined` 表示「还没到点」或「刚到点但在余量内」——都不是停摆。
+ *
+ * 纯函数，判据只在这里：阈值改错（例如退回固定毫秒）、期望时刻算错一拍，都由它的用例先红。
+ */
+export function crossAssetStallOf(input: Readonly<{
+  nowMs: number
+  lastBarOpenMs: number
+  intervalMs: number
+  graceMs?: number
+}>): Readonly<{ expectedCloseMs: number; lateByMs: number }> | undefined {
+  const expectedCloseMs = crossAssetExpectedCloseMs(input.lastBarOpenMs, input.intervalMs)
+  const lateByMs = input.nowMs - expectedCloseMs
+  return lateByMs > (input.graceMs ?? crossAssetStallProbePolicy.graceMs) ? Object.freeze({ expectedCloseMs, lateByMs }) : undefined
+}
+
 export function createCrossAssetRuntime(deps: {
   now: () => number; readEnabled: () => Promise<boolean>
   client: Pick<ReturnType<typeof createBinanceCrossAssetClient>, 'fetchMetadata' | 'fetchClosedBars'>
@@ -44,10 +82,6 @@ export function createCrossAssetRuntime(deps: {
    * 就不是网络慢，是这一轮再也回不来了（abort 不被底层兑现时正是这样）。
    */
   const stallWatchdogMs = crossAssetPolicy.timeoutMs * 2
-  /** 超过这么久没有新 bar 落地，就打一行停摆探针（Chief 2026-12-12：3 分钟）。 */
-  const stallProbeMs = 3 * 60_000
-  /** 探针不刷屏：同一段停摆里最多每 5 分钟一行。 */
-  const stallProbeRepeatMs = 5 * 60_000
   let lastStallLoggedAt = -Infinity
   let timer: ReturnType<typeof setInterval> | undefined
   let checking = false
@@ -63,6 +97,13 @@ export function createCrossAssetRuntime(deps: {
   let priceDecimals: Partial<Record<BinanceAsset, number>> = {}
   let admittedAssets: BinanceAsset[] = []
   let lastSuccessfulWriteAt: number | null = null
+  /**
+   * 最近一根**已写入** bar 的开盘时刻：停摆探针按它算「下一根该收的是哪一根」。
+   *
+   * 不用写入时刻判：写入时刻受轮询相位影响（每根落库都可能在收盘后几十秒到几分钟之间），
+   * 按它判就会把正常的相位差当成停摆。
+   */
+  let lastPersistedBarOpenMs: number | null = null
   let closedBacklogPeak = 0
   const maintenanceNextByAsset = new Map<BinanceAsset, number>()
   let maintenancePending = false
@@ -79,6 +120,10 @@ export function createCrossAssetRuntime(deps: {
         return false
       }
       if (result.state === 'updated') lastSuccessfulWriteAt = deps.now()
+      // 写入成功与否都记「这根 bar 已在库里」：探针问的是「该收的 bar 到了没有」，不是「这拍有没有写」。
+      for (const bar of bars.slice(index, index + crossAssetStoragePolicy.batchLimit)) {
+        if (lastPersistedBarOpenMs === null || bar.barOpenMs > lastPersistedBarOpenMs) lastPersistedBarOpenMs = bar.barOpenMs
+      }
     }
     return true
   }
@@ -198,16 +243,24 @@ export function createCrossAssetRuntime(deps: {
        * 超过两倍请求超时仍未结算，就当卡死：中止这一轮、放开闸，下面照常重新起一轮。
        */
       /**
-       * 停摆探针（Chief 2026-12-12）：**超过 3 分钟没有新 bar 落地**就留一行具名日志，带
-       * `state / pending / stream / admittedAssets / lastSuccessfulWriteAt`。没有它，停采只表现成
-       * 「行数在减」——事后无法判断是网络、闸、还是准入为空。同一段停摆每 5 分钟最多一行。
+       * 停摆探针（Chief 2026-12-12 立、2026-12-13 改判）：**该收的 bar 没到**才留一行具名日志。
+       *
+       * 带 `lastBarOpen / expectedClose / lateByMs / admittedAssets / stream / pending` 与 `state`：
+       * 没有它，停采只表现成「行数在减」；而按固定毫秒判又会在正常的 5 分钟节拍上每拍误报一条。
+       * 同一段停摆每 5 分钟最多一行（真停摆时仍要能持续看见）。
        */
-      if (lastSuccessfulWriteAt !== null && deps.now() - lastSuccessfulWriteAt > stallProbeMs &&
-        deps.now() - lastStallLoggedAt >= stallProbeRepeatMs) {
+      const stall = lastPersistedBarOpenMs === null
+        ? undefined
+        : crossAssetStallOf({ nowMs: deps.now(), lastBarOpenMs: lastPersistedBarOpenMs, intervalMs: crossAssetPolicy.intervalMs })
+      if (stall !== undefined && deps.now() - lastStallLoggedAt >= crossAssetStallProbePolicy.repeatMs) {
         lastStallLoggedAt = deps.now()
         deps.log?.({ level: 'warn', message: 'cross-asset: collection stalled', metadata: {
           marker: 'MI_CROSS_ASSET_STALLED', state, pending: pending !== undefined, stream: stream !== undefined,
-          admittedAssets: admittedAssets.length, lastSuccessfulWriteAt, sinceLastWriteMs: deps.now() - lastSuccessfulWriteAt } })
+          admittedAssets: admittedAssets.length,
+          lastBarOpen: new Date(lastPersistedBarOpenMs!).toISOString(),
+          expectedClose: new Date(stall.expectedCloseMs).toISOString(),
+          lateByMs: stall.lateByMs,
+          lastSuccessfulWriteAt } })
       }
       if (pending !== undefined && pendingSinceMs !== null && deps.now() - pendingSinceMs > stallWatchdogMs) {
         deps.log?.({ level: 'warn', message: 'cross-asset: inflight operation stalled',

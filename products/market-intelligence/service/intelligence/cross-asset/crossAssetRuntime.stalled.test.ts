@@ -76,7 +76,12 @@ describe('采集停摆：探针与看门狗', () => {
     }
   })
 
-  it('超过 3 分钟没有新 bar：打一行 MI_CROSS_ASSET_STALLED，带五个事实', async () => {
+  /**
+   * 判据改了（Chief 2026-12-13）：按「该收的 bar 没到」判，不按固定毫秒。
+   *
+   * 这根 bar 开在 `now-5m`，所以下一根该收的时刻是 `now+5m`；晚 90 秒以内都算正常抖动。
+   */
+  it('该收的 bar 真没到：打一行 MI_CROSS_ASSET_STALLED，带 lastBarOpen / expectedClose / lateByMs', async () => {
     vi.useFakeTimers(); vi.setSystemTime(now)
     const logs: string[] = []
     // 第一次写成功；之后 store 回报 unchanged，于是没有新写入、也没有报错——正是无声停摆的形状。
@@ -88,13 +93,19 @@ describe('采集停摆：探针与看门狗', () => {
       await acquire(runtime)
       await vi.advanceTimersByTimeAsync(0)
       expect(logs.some(line => line.includes('MI_CROSS_ASSET_STALLED'))).toBe(false)
+      // 下一根该收的时刻是 now+5m：现在才过了 3 分 5 秒，只晚了负值——不是停摆。
       vi.setSystemTime(now + 3 * 60_000 + 5_000)
+      await acquire(runtime)
+      expect(logs.some(line => line.includes('MI_CROSS_ASSET_STALLED'))).toBe(false)
+      // 过了该收时刻 90 秒多一点：这才算停摆。
+      vi.setSystemTime(now + 5 * 60_000 + 91_000)
       await acquire(runtime)
       const lines = logs.filter(line => line.includes('MI_CROSS_ASSET_STALLED'))
       expect(lines).toHaveLength(1)
-      for (const field of ['"state"', '"pending"', '"stream"', '"admittedAssets"', '"lastSuccessfulWriteAt"']) expect(lines[0]).toContain(field)
-      // 不刷屏：一分钟后再看还是那一条。
-      vi.setSystemTime(now + 4 * 60_000)
+      for (const field of ['"state"', '"pending"', '"stream"', '"admittedAssets"', '"lastSuccessfulWriteAt"',
+        '"lastBarOpen"', '"expectedClose"', '"lateByMs"']) expect(lines[0]).toContain(field)
+      // 不刷屏：一分钟后再看还是那一条（5 分钟节流）。
+      vi.setSystemTime(now + 5 * 60_000 + 120_000)
       await acquire(runtime)
       expect(logs.filter(line => line.includes('MI_CROSS_ASSET_STALLED'))).toHaveLength(1)
     } finally { await runtime.dispose() }
