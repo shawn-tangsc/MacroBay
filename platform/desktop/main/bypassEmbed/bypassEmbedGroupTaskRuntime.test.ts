@@ -40,7 +40,7 @@ const ledger: GroupTaskLedger = {
     : { status: 'failed' as const, summary: `卡在 ${run.stuckAt?.who ?? '未知'}` })
 }
 
-const makeRooms = (options: Readonly<{ replies: (poll: number) => number; failCreate?: boolean }>) => {
+const makeRooms = (options: Readonly<{ replies: (poll: number) => number; speaker?: (index: number) => string; failCreate?: boolean }>) => {
   let polls = 0
   const posts: string[] = []
   const created: string[][] = []
@@ -62,7 +62,11 @@ const makeRooms = (options: Readonly<{ replies: (poll: number) => number; failCr
     progress: async () => {
       polls += 1
       const count = options.replies(polls)
-      const replies = Array.from({ length: count }, (_, index) => ({ text: `数据 ${String(index + 1)}` }))
+      // 每条发言带发言人（宿主行里的 who）；同一人连发多条也算同一个人。
+      const replies = Array.from({ length: count }, (_, index) => ({
+        who: (options.speaker ?? ((i: number) => (i === 0 ? lead.name : second.name)))(index),
+        text: `数据 ${String(index + 1)}`
+      }))
       return { ok: true, value: [{ callId: 'call-1', replies, speaking: [] }] }
     }
   }
@@ -219,5 +223,21 @@ describe('群名规矩（用户 2026-12-13）', () => {
     expect(groupTaskNameIssueOf('卯兔 · 日报编制 · 未指定对象').ok).toBe(true)
     expect(groupTaskNameIssueOf('卯兔 · 日报编制').ok).toBe(false)
     expect(groupTaskNameIssueOf('liuyao-post-miner-selli · 发帖 · 新闻').ok).toBe(false)
+  })
+})
+
+describe('收口按「不同发言人」算，不按发言条数（2026-12-13 真机回归）', () => {
+  it('第一棒连发 3 条、第二棒没动：不收口、不推送，报「卡在交接」', async () => {
+    // 同一个人连发三条——按条数会误判为「都问完了」，按发言人才知道第二棒没动。
+    const { client } = makeRooms({ replies: () => 3, speaker: () => lead.name })
+    const { result, revisions, notified } = await run(client)
+    expect(result.ok).toBe(false)
+    expect(result.detail).toContain('卡在交接')
+    expect(result.stuckAt?.who).toBe(second.name)
+    expect(result.steps).toHaveLength(1)
+    // 进行中 → 群已建好 → 第一棒已交 → 终态失败（同一行原地演进）。
+    expect(revisions.map((revision) => revision.status)).toEqual(['running', 'running', 'running', 'failed'])
+    // 失败必推：早收口那条「成功推送」就是这一笔要灭掉的。
+    expect(notified).toHaveLength(1)
   })
 })

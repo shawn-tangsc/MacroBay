@@ -78,7 +78,10 @@ describe('测试群能力：整条链走运行时', () => {
           : body.endpoint === 'update-room'
             ? { room: { id: 'room-1', name: '测试 · 二人接龙 · 12:00', notice: '' }, changes: [] }
             : body.endpoint === 'room-progress'
-              ? [{ callId: 'c1', replies: [{ text: '1 号交 3.14' }, { text: '2 号交 2.72' }], speaking: [] }]
+              ? [{ callId: 'c1', replies: [
+                { who: '子鼠 · 行情观察台', text: '1 号交 3.14' },
+                { who: '丑牛 · 事件监听台', text: '2 号交 2.72' }
+              ], speaking: [] }]
               : null
       return new Response(JSON.stringify({ ok: true, value }), {
         status: 200,

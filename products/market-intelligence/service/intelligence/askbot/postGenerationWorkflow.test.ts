@@ -47,9 +47,10 @@ const fakeRooms = (repliesAtPoll: number) => {
     progress: async () => {
       polls += 1
       const count = polls >= repliesAtPoll ? 3 : 0
+      const who = ['白鳞 · 选题', '青鳞 · 快讯', '巳蛇 · 新闻编辑部']
       const replies = ['选题判断：值得写（题材硬）', '快讯稿正文：BTC 算力创新高…', '审稿结论：发（三点齐）']
         .slice(0, count)
-        .map((text) => ({ text }))
+        .map((text, index) => ({ who: who[index]!, text }))
       return { ok: true, value: [{ callId: 'c1', replies, speaking: [] }] }
     }
   }

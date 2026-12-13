@@ -322,9 +322,19 @@ export async function runGroupTask(input: Readonly<{
   }
 
   const order = members.map((member) => member.name)
-  let seen = 0
+  /**
+   * 收口判据：**按不同发言人数**，不按发言条数（2026-12-13 真机纠正）。
+   * 一个人连发三条仍然只算一棒；凑齐「每个成员至少说过一次」才算走完。
+   * 发言人是宿主行里的 `who`（完整显示名），不是我们自己排的队——拿名字与成员表比对，对不上（User/DS Bot）一律不算。
+   */
+  const spoken = new Map<string, GroupTaskStep>()
   let lastSeenAt = now()
   let platformNudged = false
+  const speakerOf = (row: unknown): string => {
+    const record = typeof row === 'object' && row !== null ? (row as Record<string, unknown>) : {}
+    return typeof record.who === 'string' ? record.who.trim() : ''
+  }
+  const nextExpected = (): string => order.find((name) => !spoken.has(name)) ?? workflow.lead.name
 
   for (;;) {
     const waitEnd = now() + deadlineMs
@@ -334,24 +344,33 @@ export async function runGroupTask(input: Readonly<{
       const progress = await deps.rooms.progress(roomId)
       if (!progress.ok) continue
       const said = progress.value.flatMap((entry) => entry.replies)
-      if (said.length > seen) {
-        const observedAt = now()
-        while (seen < said.length) {
-          steps.push(Object.freeze({
-            at: new Date(observedAt).toISOString(),
-            actor: order[seen] ?? '',
-            data: textOf(said[seen]),
-            ms: Math.max(0, observedAt - lastSeenAt)
-          }))
-          lastSeenAt = observedAt
-          seen += 1
+      const observedAt = now()
+      let fresh = 0
+      for (const row of said) {
+        const speaker = speakerOf(row)
+        if (speaker === '' || !order.includes(speaker) || spoken.has(speaker)) continue
+        spoken.set(speaker, Object.freeze({
+          at: new Date(observedAt).toISOString(),
+          actor: speaker,
+          data: textOf(row),
+          ms: Math.max(0, observedAt - lastSeenAt)
+        }))
+        lastSeenAt = observedAt
+        fresh += 1
+      }
+      if (fresh > 0) {
+        // steps 按成员表的顺序排（不是按谁先说话），最后一棒就是最后一位成员那一棒。
+        steps.length = 0
+        for (const name of order) {
+          const step = spoken.get(name)
+          if (step !== undefined) steps.push(step)
         }
         progressed = true
         /**
          * 第 3 版（用户 2026-12-13「我希望能实时看到变化」）：第一棒开口了就更新一句，
          * 不等收口——读者在殿里能看到这条记录自己往前走。
          */
-        if (seen === 1) {
+        if (spoken.size === 1) {
           const stepRun: GroupTaskRun = Object.freeze({
             workKey, workflow, roomId, roomName, steps: Object.freeze([...steps]), ok: false,
             detail: `${steps[0]?.actor ?? ''} 已交，等它把活交给下一位`, seconds: elapsed(), nudges, stuckAt: null
@@ -368,13 +387,14 @@ export async function runGroupTask(input: Readonly<{
         break
       }
     }
-    if (seen >= members.length) {
+    if (spoken.size >= members.length) {
       return complete({ ok: true, detail: '通过', roomId, stuckAt: null, msFrom: started })
     }
     if (progressed) continue
 
     // 到点没人开口：先平台自己再点一次（还是找同一个人），再交给兜底去催「下一个该干活的人」。
-    const who = order[seen] ?? workflow.lead.name
+    const who = nextExpected()
+    const missing = [...order].filter((name) => !spoken.has(name)).length
     if (!platformNudged) {
       platformNudged = true
       nudges = 1
@@ -386,11 +406,12 @@ export async function runGroupTask(input: Readonly<{
       await deps.rooms.postMessage({ sessionId: roomId, text: `@${who} 轮到你这一棒了（第 ${String(nudges - 1)} 次催）` })
       continue
     }
+    const stepIndex = order.indexOf(who)
     return complete({
       ok: false,
-      detail: `卡在${seen >= 1 ? '交接' : '点名'}：${who} 一直没开口（${String(Math.round(deadlineMs / 1000))} 秒 × ${String(nudges)} 次）`,
+      detail: `卡在${spoken.size >= 1 ? '交接' : '点名'}：${who} 一直没开口（${String(Math.round(deadlineMs / 1000))} 秒 × ${String(nudges)} 次，还差 ${String(missing)} 棒）`,
       roomId,
-      stuckAt: { who, step: `第 ${String(seen + 1)} 棒` },
+      stuckAt: { who, step: `第 ${String(stepIndex + 1)} 棒` },
       msFrom: started
     })
   }

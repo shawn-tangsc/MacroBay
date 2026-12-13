@@ -33,11 +33,20 @@ export function plainPhoneText(text: string): string {
     .trim()
 }
 
-const draftOf = (run: GroupTaskRun): string => plainPhoneText(run.steps[1]?.data ?? run.steps[0]?.data ?? '')
+/**
+ * 成功时推**稿子**（第二棒）＋**最后一棒**（审稿）原文：稿子是内容本身，审稿那句让人知道定没定发。
+ * 绝不取第一棒（选题判断）——2026-12-13 真机：手机收到的是白鳞那句「我只定标准」。
+ */
+const draftOf = (run: GroupTaskRun): string => plainPhoneText(run.steps[1]?.data ?? run.steps.at(-1)?.data ?? '')
+const reviewerOf = (run: GroupTaskRun): string => plainPhoneText(run.steps.at(-1)?.data ?? '')
 
 /** 正文参数（i18n 模板的 `{body}` 那一段）：成功给稿子本身，失败给「卡在谁（第几棒）」这句话。 */
 export function postGenerationBodyOf(run: GroupTaskRun): string {
-  if (run.ok) return draftOf(run)
+  if (run.ok) {
+    const draft = draftOf(run)
+    const review = reviewerOf(run)
+    return [draft, review === draft ? '' : review].filter((part) => part !== '').join('\n\n')
+  }
   const stuck = run.stuckAt === null ? '' : `卡在 ${run.stuckAt.who}（${run.stuckAt.step}）`
   return [stuck, plainPhoneText(run.detail)].filter((part, index, all) => part !== '' && all.indexOf(part) === index).join(' · ')
 }

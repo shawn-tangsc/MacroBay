@@ -58,7 +58,10 @@ describe('生成帖子：推手机', () => {
     // 纯文本：Markdown 标记不出现；稿子正文在。
     expect(body).not.toMatch(/\*\*|^##|^---/m)
     expect(body).toContain('BTC 算力创新高')
-    expect(body).toContain('正文第一段')
+    // 正文 = 稿子（第二棒）＋ 最后一棒（审稿）原文；绝不取第一棒的选题判断（2026-12-13 真机 bug）。
+    expect(body).toBe('快讯稿\n\n标题 BTC 算力创新高\n\n正文第一段。\n\n审稿：发')
+    expect(body).toContain('审稿：发')
+    expect(body).not.toContain('选题判断')
     // 内部标识不上屏。
     expect(body).not.toContain('news-abc-123')
     expect(JSON.stringify(request.titleParams)).not.toContain('news-abc-123')
