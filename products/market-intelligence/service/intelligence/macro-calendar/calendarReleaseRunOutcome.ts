@@ -6,7 +6,7 @@ import type { CalendarReleaseAnalysisRunOutcome } from './marketCalendarReleaseA
 /**
  * 回问一次发布分析的结局：账本那一行 + 它指向的运行行，两样合起来才是一个答案。
  *
- * 三态不够，要四态（2026-12-08 真库）：那一场美国贸易账的账本是 `skipped / day-budget-exhausted`、
+ * 三态不够，要四态（2026-12-08 真库）：那一场美国贸易账的账本是 `skipped / 额度拒绝`、
  * `analysis_run_id` 为空，而待跑行一直是 `queued`——因为从前只看「运行行在不在」，运行行缺席一律回
  * `pending`。于是这一行要等满两小时窗口才被记成 `window-expired`，理由还写错成「一直没跑完」，
  * 页面那两小时显示的是「排队中」。

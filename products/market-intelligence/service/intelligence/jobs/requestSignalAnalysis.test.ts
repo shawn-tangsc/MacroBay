@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from 'vitest'
 import type { EventGroup } from '../../../contracts/marketAnalysisContracts'
 import type { ModuleSignal, SignalWindow } from '../../../contracts/moduleSignal'
 import { createAnalysisSignificanceGate } from '../analysis/analysisSignificanceGate'
-import { countAnalysisRuns } from '../analysis/analysisRunCounter'
 import { analysisRunLineOf } from '../analysis/analysisTriggerSourcePolicy'
 import { triggerStatusPolicy } from '../analysis/triggerStatusProjection'
 import { SignalLedgerError, signalLedgerErrorCodes } from '../../../contracts/signalLedgerErrors'
@@ -357,8 +356,6 @@ it('carries a whole tick of one module in one row and one run, counted once', as
   expect(ledger[0]!.triggerKey).toBe('signal.open-interest.oi-liquidation-proxy')
   expect(ledger[0]!.changeHash).toBe('oi|high|ETH|bucket')
   expect(enqueued).toHaveLength(1)
-  // Counting reads the ledger: one queued row is one event-line call, not three.
-  expect(countAnalysisRuns(repository as never, asOf).eventRunsToday).toBe(1)
 })
 
 it('refuses a batch that mixes modules, or one with no signals', async () => {
@@ -678,42 +675,6 @@ it('flips the row to skipped when the queue refuses the work, so no call is char
  * The acceptance the plan asks for: one OI signal reaches the gate with its own key, the gate
  * writes no second decision, and the spend lands on the event line — not the calendar's nine.
  */
-it('spends the event line, and lets the gate refuse it there when that line is full', async () => {
-  const { service, ledger, repository } = entry()
-  const queued = await service(request())
-  expect(queued.state).toBe('queued')
-  const attemptLedgerId = queued.state === 'queued' ? queued.attemptLedgerId : ''
-
-  const counts = countAnalysisRuns(repository as never, asOf)
-  expect(counts).toMatchObject({ eventRunsToday: 1, calendarRunsToday: 0, scheduledRunsToday: 0 })
-
-  const recordDecision = vi.fn()
-  const updateDecision = vi.fn((rowId: string, decision: 'skipped', reasonCode: string) => { repository.updateTriggerLedgerDecision(rowId, decision, reasonCode) })
-  const gate = createAnalysisSignificanceGate({
-    now: () => asOf,
-    queryMacroRoute: async () => { throw new Error('signals never read the macro route') },
-    recordDecision,
-    updateDecision,
-    countRuns: (at: string, excludedRowId?: string) => countAnalysisRuns(repository as never, at, excludedRowId),
-    lastAutoRunAt: () => null
-  })
-
-  expect(await gate.evaluate({ eventGroupId: ledger[0]!.eventGroupId, triggerKey: 'signal.open-interest.oi-liquidation-proxy', asOf, previousSnapshot: null, attemptLedgerId }))
-    .toMatchObject({ decision: 'queued', reasonCode: null })
-  expect(recordDecision).not.toHaveBeenCalled()
-
-  // Now the event line is full: the attempt the entry already wrote must stop counting.
-  for (let index = 0; index < 48; index += 1) {
-    ledger.push({
-      id: `mi-ledger-seed-${index}`, eventGroupId: ledger[0]!.eventGroupId, triggerKey: 'signal.open-interest.seed',
-      changeHash: `seed-${index}`, decision: 'queued', reasonCode: 'signal-high-triggered', snapshotHash: null, analysisRunId: null, createdAt: asOf
-    })
-  }
-  expect(await gate.evaluate({ eventGroupId: ledger[0]!.eventGroupId, triggerKey: 'signal.open-interest.oi-liquidation-proxy', asOf, previousSnapshot: null, attemptLedgerId }))
-    .toMatchObject({ decision: 'skipped', reasonCode: 'day-budget-exhausted' })
-  expect(ledger.find(row => row.id === attemptLedgerId)).toMatchObject({ decision: 'skipped', reasonCode: 'day-budget-exhausted' })
-})
-
 /**
  * 防空码守卫（表驱动）：`moduleQueuedReasonCodes` 里的每个码都必须真的写得出来，并且已在时间轴的
  * 闭集里。登记了却没有任何写入路径的码，到这里就是红的。

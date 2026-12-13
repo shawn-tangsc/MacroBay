@@ -54,7 +54,7 @@ export type SignalAnalysisRequest = Readonly<{
    *
    * 日历发布的到点扫描用这一项：额度被拒的那一行还在发布窗口内，额度下一拍可能就回来了
    * （观察模式期间更是必然），所以它要能把同一行再交一次。默认集合
-   * （`signalTriggerRetryPolicy`）不放宽——否则舆情线那批 `day-budget-exhausted` 也会每分钟
+   * （`signalTriggerRetryPolicy`）不放宽——否则额度类拒绝也会每分钟
    * 重试一次，噪声换个形式回来。
    */
   retryRefusedReasons?: readonly string[]

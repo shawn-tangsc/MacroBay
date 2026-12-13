@@ -831,7 +831,7 @@ it('shows why the newest automatic decision was made, in the reader time zone', 
     if (method === 'marketAnalysis.listTimeline') return { schemaVersion: 1, items: [{
       id: 'mi-tl-1', eventGroupId: 'mi-eg-1', analysisRunId: 'mi-ar-1', kind: 'analysis', status: 'published', occurredAt: asOf,
       summaryRef: 'mi-as-1', safeTitle: '市场分析已生成', safeExcerpt: null, version: 1,
-      triggerStatus: { triggerKey: 'calendar.refresh', reasonCode: 'interval-active', decidedAt: asOf }
+      triggerStatus: { triggerKey: 'calendar.refresh', reasonCode: 'sentiment-stale', decidedAt: asOf }
     }], nextCursor: null }
     if (method === 'marketAnalysis.getLatestAttempt') return { id: 'mi-ar-1', status: 'succeeded', failureCode: null, queuedAt: asOf, evidenceCount: 2 }
     return { itemId: 'item-1', queued: true }
@@ -844,9 +844,9 @@ it('shows why the newest automatic decision was made, in the reader time zone', 
   // The list read is async: flush the IPC promise before querying the DOM.
   await act(async () => { await Promise.resolve(); await Promise.resolve() })
   const status = container.querySelector('[data-trigger-status]')
-  expect(status?.getAttribute('data-trigger-status')).toBe('interval-active')
+  expect(status?.getAttribute('data-trigger-status')).toBe('sentiment-stale')
   expect(status?.textContent).toContain(text.triggerStatus.label)
-  expect(status?.textContent).toContain(text.triggerStatus.reasons['interval-active'])
+  expect(status?.textContent).toContain(text.triggerStatus.reasons['sentiment-stale'])
   await act(async () => localRoot.unmount())
 })
 

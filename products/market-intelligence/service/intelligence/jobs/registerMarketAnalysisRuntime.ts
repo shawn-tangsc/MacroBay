@@ -12,7 +12,6 @@ import { regimeVerificationObservationOf } from '../analysis/regimeVerificationO
 import { buildMarketAnalysisVerificationObservations, readFundingHistory } from '../analysis/verificationObservations'
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
-import { countAnalysisRuns, lastAutoRunAt } from '../analysis/analysisRunCounter'
 import { createCapitalWorkWriter } from '../analysis/capitalWorkRecordWriter'
 import { createCapitalWorkRecordStore } from '../store/capitalWorkRecordStore'
 import { createAnalysisSignificanceGate, formatCalendarReadDiagnostic } from '../analysis/analysisSignificanceGate'
@@ -27,7 +26,6 @@ import { createAnalysisChangeResolver } from './analysisRuntimeChangeResolver'
 import { createEvidenceSnapshotService } from '../analysis/evidenceSnapshotService'
 import { hashMarketAnalysisJson } from '../analysis/analysisHash'
 import { createMarketAnalysisRepository, type MarketAnalysisRepository } from '../store/marketAnalysisRepository'
-import { notifyAnalysisQuota } from '../analysis/analysisQuotaNotifier'
 import type { AnalysisOrchestratorDeps } from '../analysis/analysisOrchestratorDeps'
 import { createAnalysisOrchestrator } from '../analysis/analysisOrchestrator'
 import { createAnalysisConclusionManualSend, type AnalysisConclusionSend } from '../analysis/analysisConclusionManualSend'
@@ -241,15 +239,10 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     readCalendarReadStreak: (utcDay) => repository.readCalendarReadStreak(utcDay),
     writeCalendarReadStreak: (input) => repository.writeCalendarReadStreak(input),
     queryMacroRoute: ({ asOf, months }) => queryMacroRoute(input.publicQueryService, { asOf, months }),
-    countRuns: (at, excludedRowId) => countAnalysisRuns(repository, at, excludedRowId),
-    lastAutoRunAt: (eventGroupId, at) => lastAutoRunAt(repository, eventGroupId, at),
     // 返回行 id：盘口/日历的行是闸门自己写的，冻结之后要把它链到运行上，原因码才反查得到。
     recordDecision: (decision) => runs.recordDecision(decision),
     updateDecision: (rowId, decision, reasonCode) => repository.updateTriggerLedgerDecision(rowId, decision, reasonCode),
     // P3：当日额度被拒时告诉读者一次；按 UTC 日的键由平台声明展开，同一天重复被拒不会多一条。
-    notifyQuotaExhausted: async ({ used, limit, occurredAt, scope }) => {
-      await notifyAnalysisQuota(input.submitNotification, { used, limit, occurredAt, scope })
-    },
     /**
      * 模块闸的两份输入，只有舆情那一档会读（见 `analysisModuleGates`）。
      *

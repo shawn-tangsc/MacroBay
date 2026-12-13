@@ -4,7 +4,6 @@ import { resolveConfiguredModel } from '@platform/ai/model-defaults/configuredDe
 
 import { newsSentimentStorageReasonOfMessage, type NewsSentimentStorageReason } from '../../contracts/newsSentimentStorage'
 import { newsBudgetLimits } from '../../contracts/newsBudgetLimits'
-import { budgetObservationNotice } from './analysis/analysisBudgetObservationNotice'
 import { createNewsSentimentSettingsJsonStorage, createNewsSentimentSettingsStore } from './news-sentiment/newsSentimentSettingsStore'
 import { createNewsSentimentLocalAsk, type NewsSentimentLocalTextInvoke } from './news-sentiment/newsSentimentLocalAsk'
 import { runSquareHotTopicsDailySummary, runSquareHotTopicsPatrol } from './square-hot-topics/squareHotTopicsPatrolRun'
@@ -80,7 +79,6 @@ export function createIntelligenceNewsSentiment(input: {
   )
   const newsSentimentFilePath = join(dataDir, newsSentimentStoragePolicy.fileName)
   // 测量期明证（用户 2026-12-09 放开额度）：启动打一条，写明放开了哪几条、怎么恢复。
-  console.log(budgetObservationNotice())
   let storageReason: NewsSentimentStorageReason | undefined
   try {
     newsSentimentStore = createNewsSentimentSqliteStore(newsSentimentFilePath)

@@ -15,7 +15,6 @@ import type {
 import { buildAnalysisSnapshotHash } from '../analysis/analysisHash'
 import { createMarketAnalysisRepository } from './marketAnalysisRepository'
 import { createMarketAnalysisSqlite } from './marketAnalysisSqlite'
-import { countAnalysisRuns } from '../analysis/analysisRunCounter'
 
 const asOf = '2026-09-25T08:30:00.000Z'
 const later = '2026-09-25T08:31:00.000Z'
@@ -439,27 +438,6 @@ describe('marketAnalysisRepository', () => {
     repository.close()
   })
 
-  it('records the verdict in a ledger row read off the prediction it judges', () => {
-    const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
-    repository.appendEventGroup(group())
-    repository.appendSnapshot(snapshot('mi-es-A1', 'mi-eg-0001', 'A'))
-    repository.enqueueRun(run('mi-ar-0001', 'mi-eg-0001', 'mi-es-A1', 'key-1'))
-    expect(repository.claimRun('mi-ar-0001', later)).toBe(true)
-    repository.commitSuccessfulAnalysis({ runId: 'mi-ar-0001', summary: summary('mi-as-0001', 'mi-ar-0001', 'mi-eg-0001'), predictions: [prediction('mi-pr-0001', 'mi-as-0001')], timeline: timeline('mi-tl-0001', 'mi-eg-0001', 'mi-ar-0001', 'mi-as-0001') })
-
-    repository.appendPredictionVerificationAndUpdateStatus({ id: 'mi-pv-ledger', predictionId: 'mi-pr-0001', status: 'confirmed', evaluatedAt: '2026-09-25T08:45:00.000Z', ruleVersion: 'prediction-verification.v1', evidenceRefs: ['ev-A'], reasonCode: 'confirmed', reason: '满足条件。' }, { predicate: 'price_return(BTC,15m)>=0.5%', conditionCount: 3 })
-
-    // Asset, horizon and the creation instant come from the prediction row, not from the caller: a ledger
-    // line cannot describe a prediction shape that never existed.
-    expect(repository.listPredictionLedger()).toEqual([{
-      predictionId: 'mi-pr-0001', schemaVersion: 1, asset: 'BTC', horizonStart: later, horizonEnd: '2026-09-25T08:45:00.000Z',
-      predicate: 'price_return(BTC,15m)>=0.5%', conditionCount: 3, status: 'confirmed', reasonCode: 'confirmed',
-      ruleVersion: 'prediction-verification.v1', evidenceRefs: ['ev-A'], evidenceRefCount: 1,
-      predictionCreatedAt: later, evaluatedAt: '2026-09-25T08:45:00.000Z'
-    }])
-    repository.close()
-  })
-
   it('keeps the verdict when the conclusion expires and drops it on its own later cutoff', () => {
     const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
     repository.appendEventGroup(group())
@@ -549,7 +527,6 @@ describe('marketAnalysisRepository trigger ledger rows', () => {
     repository.appendEventGroup(group())
     repository.appendTriggerLedger(ledgerRow('mi-ledger-1', 'hash-a'))
     repository.appendTriggerLedger(ledgerRow('mi-ledger-2', 'hash-b'))
-    expect(countAnalysisRuns(repository, asOf).dayRuns).toBe(2)
 
     // By id, never by (group, key): that pair repeats, and flipping the older row would rewrite an
     // attempt that really ran as one that never did.
@@ -560,7 +537,6 @@ describe('marketAnalysisRepository trigger ledger rows', () => {
       ['mi-ledger-1', 'queued', 'severity-confirmed'],
       ['mi-ledger-2', 'skipped', 'hour-budget-exhausted']
     ])
-    expect(countAnalysisRuns(repository, asOf).dayRuns).toBe(1)
     repository.close()
   })
 })

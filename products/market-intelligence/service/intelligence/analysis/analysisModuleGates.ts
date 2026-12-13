@@ -117,7 +117,7 @@ export const analysisModuleGates = Object.freeze({
   'ust-rates': passThrough,
   /**
    * 市场状态：**没有模块闸，也不该有**——它的一天 12 次落在预算层
-   * （`analysisBudgetPolicy.moduleQuotas['market-state'].daily`，由 `decideBudget` 的模块日那一档拒），
+   * （额度已整体退役，见 2026-12-13），
    * 闸门只回答「该不该跑」。所以这一行保持 pass-through 是定论，不是「等拍板」。
    */
   'market-state': passThrough,

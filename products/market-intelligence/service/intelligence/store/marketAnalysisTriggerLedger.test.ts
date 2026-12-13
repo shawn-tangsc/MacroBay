@@ -6,7 +6,6 @@ import { expect, it } from 'vitest'
 import { moduleSignalPolicy, signalWindow, type ModuleSignal } from '../../../contracts/moduleSignal'
 import { parseSignalEvidence, queuedSignalEvidence, skippedSignalEvidence } from '../../../contracts/moduleSignalEvidence'
 import { isSignalLedgerError, signalLedgerErrorCodes } from '../../../contracts/signalLedgerErrors'
-import { countAnalysisRuns } from '../analysis/analysisRunCounter'
 import { createMarketAnalysisRepository } from './marketAnalysisRepository'
 
 const asOf = '2026-10-09T12:00:00.000Z'
@@ -84,9 +83,6 @@ it('keeps one run one row: three signals in one queued line count as a single an
     triggerKey: 'signal.open-interest.oi-liquidation-proxy', decision: 'queued',
     reasonCode: 'signal-high-triggered', evidence: queued
   }))
-  const counts = countAnalysisRuns(repo, asOf)
-  // One model call: the batch's other two signals are readings in this row, not deliveries.
-  expect(counts).toMatchObject({ dayRuns: 1, hourRuns: 1, eventRunsToday: 1, calendarRunsToday: 0 })
   expect(parseSignalEvidence('queued', repo.listTriggerLedger(eventGroupId)[0]!.evidenceJson)).toMatchObject({ signalCount: 3 })
 })
 

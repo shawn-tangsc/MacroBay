@@ -4,7 +4,6 @@
  * 「这一条要不要推手机」的额度判据，从 `analysisConclusionPush` 抽出（那份文件贴着体积门禁）。
  * 判据本身一字未改，只是换了文件；去重键仍在 `analysisConclusionPush` 里，不在这里。
  */
-import { isBudgetObservationActive } from './analysisBudgetPolicy'
 import { analysisConclusionPushPolicy } from './analysisConclusionPush'
 
 /**
@@ -24,7 +23,7 @@ export function analysisConclusionPushesPhone(input: Readonly<{
   now?: string
 }>): Readonly<{ phone: boolean; centerOnly: boolean; reason?: 'quota-trigger-key' | 'quota-module' }> {
   // 观察期不按这两个额度收窄；**去重键不动**，同一触发键 + 同一截止时刻仍只发一条。
-  if (isBudgetObservationActive(input.now ?? new Date().toISOString())) return Object.freeze({ phone: true, centerOnly: false })
+  // 额度与观察窗已退役：不再有「观察期里手机照推」这种特例。
   if (input.sentToday.byBucket >= analysisConclusionPushPolicy.perBucketDailyLimit) {
     return Object.freeze({ phone: false, centerOnly: true, reason: 'quota-trigger-key' })
   }

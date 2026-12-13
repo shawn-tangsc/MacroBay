@@ -1,7 +1,6 @@
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
-import { analysisBudgetPolicy, budgetObservation } from '../analysis/analysisBudgetPolicy'
 
 import {
   createMarketCalendarAnalysisDueTable,

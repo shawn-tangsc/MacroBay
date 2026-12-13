@@ -160,7 +160,7 @@ export function analysisRunLineOf(triggerKey: string): AnalysisRunLine {
      *
      * 这条分析的日额度从来是日历线那 9 次：它以前挂在 `macro.actual.first-confirmed` 这个日历线键上。
      * 触发迁到 `signal.macro-calendar.release-initial/review` 之后，落进了「所有 `signal.*` 都算事件线」
-     * 这一支——于是舆情线把事件线的 48 次占满时，发布解读被 `day-budget-exhausted` 拒掉，而且是**静默**
+     * 这一支——于是舆情线把事件线的 48 次占满时，发布解读被额度拒绝，而且是**静默**
      * 的：账本里只有一行 skipped，时间轴上什么都没有。
      *
      * 2026-12-08 的真库：事件线当天 45 条舆情 + 2 条资金面 + 1 条 ETF = 48 已满，13:45 那场美国贸易账

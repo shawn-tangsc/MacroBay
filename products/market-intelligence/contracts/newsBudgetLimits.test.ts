@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
 import { newsBudgetLimits } from './newsBudgetLimits'
-import { budgetObservation, isBudgetObservationActive } from '../service/intelligence/analysis/analysisBudgetPolicy'
 
 /**
  * 新闻批量的上限只有一处（2026-12-08 从 `analysisMeasureMode` 拆出来）。
@@ -24,7 +23,6 @@ describe('news budget limits', () => {
 
   it('does not follow the analysis quota observation window', () => {
     // 观察窗开着时新闻批量的数不该变；关掉也不该变——两者不是一个概念。
-    expect(isBudgetObservationActive(budgetObservation.startsAtUtc)).toBe(true)
     expect(newsBudgetLimits().memberKeys).toBe(24)
   })
 })

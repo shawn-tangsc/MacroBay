@@ -159,64 +159,6 @@ it('stays quiet for a routine provider release even though its actual is new to 
   expect(recordDecision).toHaveBeenCalledWith(expect.objectContaining({ decision: 'skipped', reasonCode: 'significance-below-threshold' }))
 })
 
-it('rewrites the attempt row it was given instead of adding a second decision row', async () => {
-  const { instance, recordDecision, updateDecision } = gate({
-    countRuns: () => ({ hourRuns: 3, dayRuns: 3, eventRunsToday: 0, eventRunsThisHour: 0, eventRunsTodayByModule: {}, calendarRunsToday: 3, calendarRunsThisHour: 3, scheduledRunsToday: 0 })
-  })
-  const outcome = await instance.evaluate({
-    eventGroupId: 'mi-eg-1', triggerKey: 'calendar.refresh', asOf, previousSnapshot: snapshot('3.1%'), attemptLedgerId: 'mi-ledger-7'
-  })
-  expect(outcome).toMatchObject({ decision: 'skipped', reasonCode: 'hour-budget-exhausted' })
-  // One attempt, one row: the refusal lands on the row the trigger line already wrote.
-  expect(updateDecision).toHaveBeenCalledWith('mi-ledger-7', 'skipped', 'hour-budget-exhausted')
-  expect(recordDecision).not.toHaveBeenCalled()
-})
-
-it('records its own decision for a line that has no attempt row', async () => {
-  const { instance, recordDecision, updateDecision } = gate({
-    countRuns: () => ({ hourRuns: 3, dayRuns: 3, eventRunsToday: 0, eventRunsThisHour: 0, eventRunsTodayByModule: {}, calendarRunsToday: 3, calendarRunsThisHour: 3, scheduledRunsToday: 0 })
-  })
-  const outcome = await instance.evaluate({ eventGroupId: 'mi-eg-1', triggerKey: 'calendar.refresh', asOf, previousSnapshot: snapshot('3.1%') })
-  expect(outcome).toMatchObject({ decision: 'skipped', reasonCode: 'hour-budget-exhausted' })
-  expect(updateDecision).not.toHaveBeenCalled()
-  expect(recordDecision).toHaveBeenCalledTimes(1)
-})
-
-it('tells the notice it was the global ceiling, not this line, that refused', async () => {
-  // 全局兜底与按线拒绝各有一个码：句子靠「哪个闸门拒的」选，不靠数字比较。
-  const notifyQuotaExhausted = vi.fn(async () => undefined)
-  const { instance } = gate({
-    countRuns: () => ({ hourRuns: 5, dayRuns: 60, eventRunsToday: 47, eventRunsThisHour: 0, eventRunsTodayByModule: {}, calendarRunsToday: 0, calendarRunsThisHour: 0, scheduledRunsToday: 0 }),
-    notifyQuotaExhausted
-  })
-  const outcome = await instance.evaluate({
-    eventGroupId: 'mi-eg-1', triggerKey: 'signal.open-interest.oi-liquidation-proxy', asOf, previousSnapshot: snapshot('3.1%'), attemptLedgerId: 'mi-ledger-9'
-  })
-  expect(outcome).toMatchObject({ decision: 'skipped', reasonCode: 'global-day-budget-exhausted', dailyQuota: { used: 60, limit: 60 } })
-  expect(notifyQuotaExhausted).toHaveBeenCalledWith({ used: 60, limit: 60, occurredAt: asOf, scope: { kind: 'global' } })
-})
-
-it('reports the calendar line’s own nine, not the event line’s forty-eight', async () => {
-  const notifyQuotaExhausted = vi.fn(async () => undefined)
-  const { instance } = gate({
-    countRuns: () => ({ hourRuns: 9, dayRuns: 9, eventRunsToday: 0, eventRunsThisHour: 0, eventRunsTodayByModule: {}, calendarRunsToday: 9, calendarRunsThisHour: 0, scheduledRunsToday: 0 }),
-    notifyQuotaExhausted
-  })
-  await instance.evaluate({ eventGroupId: 'mi-eg-1', triggerKey: 'calendar.refresh', asOf, previousSnapshot: snapshot('3.1%') })
-  expect(notifyQuotaExhausted).toHaveBeenCalledWith({ used: 9, limit: 9, occurredAt: asOf, scope: { kind: 'line', line: 'calendar' } })
-})
-
-it('stays silent for an hourly refusal: the day is not used up', async () => {
-  const notifyQuotaExhausted = vi.fn(async () => undefined)
-  const { instance } = gate({
-    countRuns: () => ({ hourRuns: 12, dayRuns: 12, eventRunsToday: 12, eventRunsThisHour: 12, eventRunsTodayByModule: {}, calendarRunsToday: 0, calendarRunsThisHour: 0, scheduledRunsToday: 0 }),
-    notifyQuotaExhausted
-  })
-  const outcome = await instance.evaluate({ eventGroupId: 'mi-eg-1', triggerKey: 'signal.open-interest.oi-liquidation-proxy', asOf, previousSnapshot: snapshot('3.1%') })
-  expect(outcome).toMatchObject({ decision: 'skipped', reasonCode: 'hour-budget-exhausted' })
-  expect(notifyQuotaExhausted).not.toHaveBeenCalled()
-})
-
 it('queues the run when the calendar could not be read, instead of concluding "no change"', async () => {
   const recordDecision = vi.fn()
   const instance = createAnalysisSignificanceGate({
@@ -360,23 +302,6 @@ describe('module gate', () => {
     })).rejects.toThrow('analysis-trigger-key-unregistered')
   })
 
-  it('runs a story that passes the module gate, and the day count is not charged by a refusal', async () => {
-    // 先被拒一条，再放行一条：被拒那一条没有让计数动过，所以放行这一条仍然从 0 起算。
-    const countRuns = vi.fn(() => ({
-      hourRuns: 0, dayRuns: 0, eventRunsToday: 0, eventRunsThisHour: 0, eventRunsTodayByModule: {},
-      calendarRunsToday: 0, calendarRunsThisHour: 0, scheduledRunsToday: 0
-    }))
-    const { instance } = gate({
-      countRuns,
-      newsSentimentForAttempt: () => newsRecord,
-      newsAnalysisEnabledAt: () => enabledAt
-    })
-    const outcome = await instance.evaluate({
-      eventGroupId: 'mi-eg-1', triggerKey: newsKey, asOf, previousSnapshot: undefined, attemptLedgerId: 'mi-ledger-2'
-    })
-    expect(outcome.decision).toBe('queued')
-    expect(countRuns).toHaveBeenCalled()
-  })
 })
 
 /**
@@ -390,20 +315,3 @@ const zeroCounts = {
   hourRuns: 0, dayRuns: 0, eventRunsToday: 0, eventRunsThisHour: 0, eventRunsTodayByModule: {},
   calendarRunsToday: 0, calendarRunsThisHour: 0, scheduledRunsToday: 0
 }
-
-it('refuses a module’s thirteenth run on the same ledger row, never by adding one', async () => {
-  const { instance, updateDecision, recordDecision } = gate({
-    countRuns: () => ({
-      ...zeroCounts, hourRuns: 12, dayRuns: 12, eventRunsToday: 12, eventRunsThisHour: 0,
-      eventRunsTodayByModule: { 'market-state': 12 }
-    })
-  })
-  const outcome = await instance.evaluate({
-    eventGroupId: 'mi-eg-signal', triggerKey: 'signal.market-state.sharp-move-btc', asOf,
-    previousSnapshot: null, attemptLedgerId: 'mi-ledger-13'
-  })
-  expect(outcome).toMatchObject({ decision: 'skipped', reasonCode: 'module-day-budget-exhausted', dailyQuota: null })
-  // 同一行翻成拒绝：新增一行会让「今天已花 12 次」变成 13 次，被拒的那次从此也算一次。
-  expect(updateDecision).toHaveBeenCalledWith('mi-ledger-13', 'skipped', 'module-day-budget-exhausted')
-  expect(recordDecision).not.toHaveBeenCalled()
-})

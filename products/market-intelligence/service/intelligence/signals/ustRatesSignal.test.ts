@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
 import { POLICY_PATH_OUTCOMES, type PolicyPathDistribution } from '../../../contracts/policyPath'
-import { analysisBudgetPolicy } from '../analysis/analysisBudgetPolicy'
 import type { MacroRatesSnapshot } from '../macro-rates/macroRatesSnapshotQuery'
 import type { PolicyPathContextRead } from '../policy-path/policyPathQueryService'
 import { createUstRatesSignalQuery, curveReadingOf, pathReadingOf } from './ustRatesSignal'
@@ -196,12 +195,6 @@ describe('国债曲线与利率路径的信号', () => {
     const entries = await producer(flat, pathRead({ changeInPp24h: 0.2, expectationChange24hBp: 0.3 }))
       .query({ asOf: AS_OF })
     expect(entries).toEqual([])
-  })
-})
-
-describe('模块日额', () => {
-  it('ust-rates 一天最多 2 次（曲线 1 + 路径 1 的后备）', () => {
-    expect(analysisBudgetPolicy.moduleQuotas['ust-rates']).toEqual({ daily: 2 })
   })
 })
 

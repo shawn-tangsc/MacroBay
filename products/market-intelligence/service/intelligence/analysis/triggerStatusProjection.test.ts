@@ -13,13 +13,13 @@ const run = (overrides: Record<string, unknown> = {}) => ({
 
 it('states its version and the codes it can explain', () => {
   expect(triggerStatusPolicy.version).toBe('marketAnalysisTriggerStatusPolicy.v1')
-  expect(Object.values(triggerStatusPolicy.explainableReasonCodes)).toContain('interval-active')
+  expect(Object.values(triggerStatusPolicy.explainableReasonCodes)).toContain('sentiment-stale')
   // Every slot the gate can be asked about, plus the historical startup key, which stays
   // explainable so rows recorded under it keep their line after the schedule replaced that path.
   expect(triggerStatusPolicy.explainableTriggerKeys).toEqual([
     'calendar.refresh', 'schedule.asia.open', 'schedule.europe.open', 'schedule.us.open', 'startup.refresh'
   ])
-  for (const code of ['session-slot-asia', 'session-slot-europe', 'session-slot-us', 'schedule-reserve-exhausted']) {
+  for (const code of ['session-slot-asia', 'session-slot-europe', 'session-slot-us']) {
     expect(Object.values(triggerStatusPolicy.explainableReasonCodes)).toContain(code)
   }
   expect(Object.isFrozen(triggerStatusPolicy)).toBe(true)
@@ -107,8 +107,8 @@ it('explains a module signal run from its own ledger row, by prefix', () => {
       signalBasis: { ruleId: 'oi-liquidation-proxy', readings: [] }
     })
   // A skipped signal explains the non-run too: that is the reader's "why was this not analysed".
-  expect(projectTriggerStatus([row({ triggerKey: key, reasonCode: 'hour-budget-exhausted', decision: 'skipped', createdAt: '2026-11-03T02:06:00.000Z' })], signalRun, TIME_ZONE)?.reasonCode)
-    .toBe('hour-budget-exhausted')
+  expect(projectTriggerStatus([row({ triggerKey: key, reasonCode: 'sentiment-stale', decision: 'skipped', createdAt: '2026-11-03T02:06:00.000Z' })], signalRun, TIME_ZONE)?.reasonCode)
+    .toBe('sentiment-stale')
   // A key outside the registry stays unexplained: the prefix is the only thing added.
   const unknown = run({ triggerKey: 'future.unknown.key' })
   expect(projectTriggerStatus([row({ triggerKey: 'future.unknown.key' })], unknown, TIME_ZONE)).toBeNull()

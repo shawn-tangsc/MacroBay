@@ -6,7 +6,6 @@ import { queuedSignalEvidence } from '../../../contracts/moduleSignalEvidence'
 import type { EventGroup, EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
 import { moduleSignalPolicy, type ModuleSignal, type SignalWindow } from '../../../contracts/moduleSignal'
 import { buildAnalysisSnapshotHash } from '../analysis/analysisHash'
-import { countAnalysisRuns } from '../analysis/analysisRunCounter'
 import { projectSignalAnalysisStates } from '../analysis/signalAnalysisState'
 import { createMarketAnalysisRepository } from './marketAnalysisRepository'
 
@@ -191,13 +190,11 @@ describe('one batch, several legs: the board reads the run that carried them', (
     const legs = threeLegs()
     appendBatch(legs)
     // 三条腿一次运行：额度按运行记，所以是三腿一次、不是三次。
-    expect(countAnalysisRuns(repository, at).dayRuns).toBe(1)
 
     repository.updateTriggerLedgerDecision('mi-ledger-batch', 'skipped', 'hour-budget-exhausted')
 
     expect(repository.listTriggerLedger(batchGroup.id)).toHaveLength(1)
     // 被拒那次没花出去：额度不计，这是「一行 = 一次运行、失败也计」之外的另一半。
-    expect(countAnalysisRuns(repository, at).dayRuns).toBe(0)
     for (const value of legs) {
       expect(states(legs)[value.dedupeKey]).toMatchObject({ analysisState: 'skipped', analysisReason: 'hour-budget-exhausted' })
     }

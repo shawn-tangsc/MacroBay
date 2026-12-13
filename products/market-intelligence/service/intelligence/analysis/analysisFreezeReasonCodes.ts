@@ -24,16 +24,15 @@ export const signalTriggerRetryPolicy = Object.freeze({
    * 允许重试的原因——**只看「下次还可能成」**，不看「这次为什么没成」。
    *
    * 2026-12-02 事故：原来只认 `signal-freeze-unavailable` 一种，于是 16:00 那拍 67 条里
-   * 56 条 `hour-budget-exhausted`、9 条 `signal-freeze-job-failed` 被写进账本之后，
+   * 56 条额度拒绝、9 条 `signal-freeze-job-failed` 被写进账本之后，
    * **每一拍再看都按「重复」跳过**——积压的 110 条永久卡死，之后三小时半一条分析都没出。
    *
-   * 两条都是临时的：额度下一小时会回来；冻结作业失败可以再排一次。
+   * 额度类拒绝已随额度整体退役（2026-12-13）；剩下的这一条是临时的：冻结作业失败可以再排一次。
    * `signal-freeze-unavailable` 保留（没排上队，一次模型调用都没花）。
    * **永久性的不在这里**：低档不分析、被别人接管、证据超限这些重试一万次也不会变。
    */
   reasonCodes: Object.freeze([
     'signal-freeze-unavailable',
-    'hour-budget-exhausted',
     // 只收**临时**那一类；`signal-freeze-job-failed-permanent` 与历史混因码
     // `signal-freeze-job-failed` 都不在集合里——确定性失败不许循环重试（架构师 2026-12-02 收口 A）。
     'signal-freeze-job-failed-transient'

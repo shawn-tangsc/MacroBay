@@ -45,8 +45,6 @@ const official = (actual: string, detectedAt: string) => ({
 function gateFor(repo: ReturnType<typeof repository>, current: readonly unknown[]) {
   return createAnalysisSignificanceGate({
     now: () => queuedAt,
-    lastAutoRunAt: () => null,
-    countRuns: () => ({ hourRuns: 0, dayRuns: 0, eventRunsToday: 0, eventRunsThisHour: 0, eventRunsTodayByModule: {}, calendarRunsToday: 0, calendarRunsThisHour: 0, scheduledRunsToday: 0 }),
     queryMacroRoute: (input) => queryMacroRoute({ queryMacroEconomicCalendarMonth: async ({ month }) => month === '2026-10' ? { state: 'available', asOf, events: current } as never : { state: 'available', asOf, events: [] } as never }, input),
     recordDecision: (decision) => repo.appendTriggerLedger({ id: `mi-tl-${Math.random().toString(36).slice(2, 8)}`, ...decision, snapshotHash: null, analysisRunId: null, createdAt: queuedAt } as never),
     // The gate refuses an attempt by flipping that attempt's own row; this is the same wiring the

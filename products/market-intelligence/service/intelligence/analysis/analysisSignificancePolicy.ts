@@ -62,17 +62,9 @@ export type SignificanceDecision = Readonly<{
 export type SignificanceEvaluationInput = Readonly<{
   triggerKey: string
   now: string
-  lastAutoRunAt: string | null
   previousAsOf: string | null
   current: SignificanceBaseline
   previous: ReadonlyMap<PreviousFactKey, string | null> | null
-  hourRuns: number
-  dayRuns: number
-  eventRunsToday: number
-  scheduledRunsToday: number
-  eventRunsThisHour: number
-  calendarRunsToday: number
-  calendarRunsThisHour: number
 }>
 
 export function significanceChangeHash(signals: readonly SignificanceSignal[]): string {
@@ -90,14 +82,7 @@ export function evaluateSignificance(input: SignificanceEvaluationInput): Signif
   // Not a key this gate judges: pass through without deciding or recording, and without a
   // phase — the freeze payload already carries the phase the caller decided.
   if (!isGateEligible(input.triggerKey) && !isScheduledSlotTriggerKey(input.triggerKey)) return decide('queued', null, [])
-  const budget: BudgetDecision = decideBudget({
-    triggerKey: input.triggerKey, now: input.now, lastAutoRunAt: input.lastAutoRunAt,
-    hourRuns: input.hourRuns, dayRuns: input.dayRuns, eventRunsToday: input.eventRunsToday, scheduledRunsToday: input.scheduledRunsToday, eventRunsThisHour: input.eventRunsThisHour, calendarRunsToday: input.calendarRunsToday, calendarRunsThisHour: input.calendarRunsThisHour,
-    // 这条路径只判日历线与时段槽（`signal.*` 在闸门里已单独返回），模块日上限管不到它，
-    // 所以这里给空桶是事实，不是省事。
-    eventRunsTodayByModule: {}
-  })
-  if (budget.decision === 'skipped') return decide('skipped', budget.reasonCode ?? analysisSignificancePolicy.reasonCodes.invalidInput, [], null, significanceChangeHash([]), budget.dailyQuota ?? null)
+  // 额度已整体退役（用户 2026-12-13）：这里不再有日/时额度与合并窗，判据只剩下面这些语义闸。
   const slot = slotForTriggerKey(input.triggerKey)
   if (slot) return decide('queued', sessionSlotReasonCode(slot), [], 'correction', sessionSlotChangeHash(slot, input.now))
   const signals = diffSignificance(input.previous, input.current, input.previousAsOf)
