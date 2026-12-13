@@ -208,9 +208,8 @@ export const marketIntelligenceProductManifest = {
       // 同一件事一条：键由 `storyKey` 构成（跨媒体归并键，同簇一个键），重复提交由平台合并计数。
       dedupeKeyTemplate: 'sentiment-alert:{storyKey}',
       dedupeUnit: 'occurrence',
-      // 手机额度按去重故事数：一天最多打扰读者 10 个故事（2026-12-01 产品口径），
-      // 超了照写记录、只是不推手机——与中心那 50 条不是同一个桶。
-      channelDailyLimit: 10,
+      // **不写 `channelDailyLimit`**（用户 2026-12-13：不要有任何额度）：同一条故事只推一次由
+      // `dedupeKeyTemplate: sentiment-alert:{storyKey}` 保证——那是去重，不是配额。
       requestedBypassQuietHours: false
     }),
     // 舆情到达提醒的两条声明在 `contracts/newsArrivalNotificationEvents.ts`（体积门禁 500 行）：
@@ -377,8 +376,8 @@ export const marketIntelligenceProductManifest = {
       requestedDisruptionLevels: [],
       dedupeKeyTemplate: 'analysis-failed:{identity}',
       dedupeUnit: 'occurrence',
-      // 同一 failureCode 最多 4 条；平台的上限单位是「读者日」，与「24 小时」的差别写在提交说明里。
-      dailyLimit: 4,
+      // **不写 `dailyLimit`**（用户 2026-12-13）：同一 failureCode 的频次由去重键
+      // `analysis-failed:{identity}` 里的 30 分钟桶表达，那是去重，不是条数额度。
       requestedBypassQuietHours: false
     }),
     // 市场状态的两条声明在 `contracts/marketStateNotificationEvents.ts`（体积门禁 500 行）。
