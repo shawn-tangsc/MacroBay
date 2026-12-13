@@ -154,10 +154,26 @@ export function ZodiacHallContainer(props: ZodiacHallContainerProps): ReactEleme
     return () => { alive = false }
   }, [accounts, feed.items, ports, props.postRunSource])
 
-  const open = useCallback((workKey: string) => {
+  const loadDetail = useCallback((workKey: string) => {
     const loader = props.detailOf ?? (ports as { detailOf?: (key: string) => Promise<WorkLogDetail> }).detailOf
     void loader?.(workKey).then((next) => setDetail(next)).catch(() => setDetail(null))
   }, [props.detailOf, ports])
+
+  const open = useCallback((workKey: string) => { loadDetail(workKey) }, [loadDetail])
+
+  /**
+   * 抽屉开着的时候也要跟着走（用户 2026-12-13：「外面都完成了，里面都没变化」）。
+   *
+   * 判据：列表里这一条的最新 `seq` 变了（= 又写了一版），就重新取一次详情；
+   * 取不到就保持原样，不把已经看到的内容清空。
+   */
+  useEffect(() => {
+    if (detail === null) return
+    const latest = feed.items.find((item) => item.workKey === detail.workKey)
+    const openSeq = detail.items.at(-1)?.seq ?? -1
+    if (latest === undefined || latest.seq <= openSeq) return
+    loadDetail(detail.workKey)
+  }, [detail, feed.items, loadDetail])
 
   return (
     <div ref={listRef} className="zodiac-hall__scroll">
