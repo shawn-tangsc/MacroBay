@@ -155,30 +155,29 @@ describe('正文按语言给好时原样用（舆情解读五段模板）', () =
 })
 
 describe('末尾那句「你在等的分析」不再上屏（用户 2026-12-14）', () => {
-  const request = (reasonSuffixByLanguage?: Readonly<Record<'zh-CN' | 'en-US', string>>) => buildAnalysisConclusionRequest({
+  const request = () => buildAnalysisConclusionRequest({
     summary: '据报道，某公司宣布裁员。',
     direction: 'bearish',
     triggerKey: 'news.manual',
     cutoff: '2026-12-14T01:00:00.000Z',
     occurredAt: '2026-12-14T01:00:00.000Z',
-    centerOnly: false,
-    ...(reasonSuffixByLanguage === undefined ? {} : { reasonSuffixByLanguage })
+    centerOnly: false
   })
-  const reasonOf = (reasonSuffixByLanguage?: Readonly<Record<'zh-CN' | 'en-US', string>>) =>
-    request(reasonSuffixByLanguage).rendered?.['zh-CN'] as { reason?: string; reasonKind?: string } | undefined
+  const reasonOf = () =>
+    request().rendered?.['zh-CN'] as { reason?: string; reasonKind?: string } | undefined
 
-  it('拿得到后缀时，理由就是那一段，固定句不写进去', () => {
-    // 判读推送带「素材 id：…」：那句固定句没有位置，也不该占一行。
-    const copy = reasonOf({ 'zh-CN': '素材 id：item-1', 'en-US': 'Material id: item-1' })
-    expect(copy?.reason).toBe('素材 id：item-1')
-    expect(copy?.reasonKind).toBeUndefined()
-  })
-
-  it('拿不到后缀时固定句照交但标成 internal：过校验、留档、不上屏', () => {
+  it('固定句照交但标成 internal：过校验、留档、不上屏', () => {
     // 平台要求三段齐（空串会被 copy-missing 拒收），所以**不置空**，只声明它不上屏。
     const copy = reasonOf()
     expect(copy?.reason).toBe('这条提醒来自你正在等的这次分析。')
     expect(copy?.reasonKind).toBe('internal')
+  })
+
+  it('素材 id 不再挂在理由上：那条线已挪到正文首行，由产品侧正文拼装承载', () => {
+    // 2026-12-13 的做法是把「素材 id：…」拼在 reason 后面；2026-12-14 用户要求放正文第一行后，
+    // 两边不许再同时出现（会重复）。构造器上已经没有这个入参，理由恒为固定句。
+    expect(reasonOf()?.reason).not.toContain('素材 id')
+    expect(request()).not.toHaveProperty('reasonSuffixByLanguage')
   })
 })
 

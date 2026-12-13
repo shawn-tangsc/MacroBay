@@ -407,8 +407,7 @@ function renderedCopyFor(
   language: AnalysisPushLanguage,
   category: TriggerOriginCategory,
   badgeKey: AnalysisConclusionPushBadgeKey,
-  body: string,
-  reasonSuffix?: string
+  body: string
 ): Readonly<{ title: string; reason: string; body: string; reasonKind?: 'internal' }> {
   const copy = analysisConclusionPushPolicy.renderedCopy[language]
   const badge = analysisConclusionPushBadges[badgeKey]
@@ -416,12 +415,9 @@ function renderedCopyFor(
   // 未知来源**不配生肖**（用户 2026-12-03）：没有 emoji/干支时只写来源名，不留「 · 来源未知」前面那截空白。
   const mark = [badge.emoji, badge.zodiac[language]].filter(part => part.length > 0).join(' ')
   const title = mark.length === 0 ? copy.titleByCategory[category] : `${mark}${copy.separator}${copy.titleByCategory[category]}`
-  const suffix = reasonSuffix?.trim() ?? ''
-  // 用户 2026-12-14：手机末尾那句「你在等的分析」是噪音；平台要求三段齐，所以不置空——
-  // 有后缀（素材 id）时理由就是它，没有时固定句照交、标 `internal` 不上屏。
-  return suffix === ''
-    ? { title, reason: copy.reason, reasonKind: 'internal' as const, body }
-    : { title, reason: suffix, body }
+  // 用户 2026-12-14：手机末尾那句「你在等的分析」是噪音，素材 id 也不再挂在理由上（已挪到正文首行，
+  // 由产品侧拼装）。平台要求三段齐，所以不置空：固定句照交、标 `internal`，过校验、留档、不上屏。
+  return { title, reason: copy.reason, reasonKind: 'internal' as const, body }
 }
 /**
  * 一条结论 → 一次提交通知。**自动推送与手动发送共用这一个构造器**。
@@ -468,11 +464,6 @@ export function buildAnalysisConclusionRequest(input: Readonly<{
    * 五段模板是唯一实现：这里再拼一次，就是「提示词写一套、推送印一套」那种第二份文案。
    */
   bodyByLanguage?: Readonly<Record<'zh-CN' | 'en-US', string>>
-  /**
-   * 理由句后面再跟一行（按语言给）：舆情判读用它带素材 id（用户 2026-12-13）。
-   * 平台把理由印在正文之后，所以这一行落在推送的最末。
-   */
-  reasonSuffixByLanguage?: Readonly<Record<'zh-CN' | 'en-US', string>>
 }>): Omit<NotificationSubmitRequest, 'eventTypeId'> {
   const body = buildAnalysisConclusionBody({
     summary: input.summary, direction: input.direction,
@@ -489,8 +480,8 @@ export function buildAnalysisConclusionRequest(input: Readonly<{
     dedupeVars: { builder: 'template', vars: { triggerKey: input.triggerKey, cutoff: input.cutoff } },
     ...(input.centerOnly ? { narrowedDisruptionLevels: ['center'] as const } : {}),
     rendered: {
-      'zh-CN': renderedCopyFor('zh-CN', input.originCategory ?? 'unknown', badgeKey, bodyIn('zh-CN'), input.reasonSuffixByLanguage?.['zh-CN']),
-      'en-US': renderedCopyFor('en-US', input.originCategory ?? 'unknown', badgeKey, bodyIn('en-US'), input.reasonSuffixByLanguage?.['en-US'])
+      'zh-CN': renderedCopyFor('zh-CN', input.originCategory ?? 'unknown', badgeKey, bodyIn('zh-CN')),
+      'en-US': renderedCopyFor('en-US', input.originCategory ?? 'unknown', badgeKey, bodyIn('en-US'))
     },
     actions: [],
     occurredAt: input.occurredAt
