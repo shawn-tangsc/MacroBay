@@ -195,6 +195,12 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
    * 归并发生在渲染前一处：actorKey 是小弟的 → 换成它的 ownerAgentId。
    */
   const ownerOfActor = (actorKey: string): string => allAgentRoles.find((entry) => entry.agentId === actorKey)?.ownerAgentId ?? actorKey
+  /**
+   * §12.5：角色表里查不到时，名字位回落成「未知角色」——**内部键永不上屏**。
+   * 只在这一处回落，12 格、卡片头、可汇报判据共用它（2026-12-13 前端组件指出卡片行也在漏）。
+   */
+  const roleTitleOf = (actorKey: string): string =>
+    agentRoles.find((entry) => entry.agentId === actorKey)?.title ?? set(HALL_TEXT_KEYS.actorUnknown)
   /** 12 格可点筛选：null=全部；点同一格取消、点另一格切换（用户 2026-12-11）。 */
   const [selectedActor, setSelectedActor] = useState<string | null>(null)
   const ownedItemsAll = feed.items.map((item) => {
@@ -208,7 +214,7 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
   const ownedItems = latestPerWorkKey(
     (selectedActor === null ? ownedItemsAll : ownedItemsAll.filter((item) => item.actorKey === selectedActor)).slice().sort(compareByOccurrence)
   ).filter((item) => isHallItemReportable({
-    item, resolve: set, roleTitle: agentRoles.find((entry) => entry.agentId === item.actorKey)?.title
+    item, resolve: set, roleTitle: roleTitleOf(item.actorKey)
   }))
 
   const membersState = props.divisionMembersState ?? 'ready'
@@ -379,7 +385,7 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
                   const broadcastLine = broadcastSummaryLineOf(item)
                   // 动作与句式的词表都在 i18n 一处；拼接在 zodiacHallCardLines（组件已到 500 行上限）。
                   const { head: cardHead, subject: cardSubject } = cardHeadAndSubjectOf({
-                    actorKey: item.actorKey, roleTitle: role?.title ?? item.actorKey,
+                    actorKey: item.actorKey, roleTitle: roleTitleOf(item.actorKey),
                     titleParams: item.titleParams as Record<string, unknown> | undefined,
                     resolve: set, unavailable: [WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE]
                   })

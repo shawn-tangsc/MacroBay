@@ -161,13 +161,17 @@ export function isHallItemReportable(input: Readonly<{
     recordCount?: number
     detailRef: Readonly<Record<string, unknown>>
   }>
-  roleTitle?: string
+  /**
+   * 必填（2026-12-13）：回落只许在殿里那一处（`roleTitleOf`），这里再写一个
+   * `?? actorKey` 就是把内部键当名字的第二份实现。
+   */
+  roleTitle: string
   resolve: (key: string, vars?: Record<string, string>) => string
 }>): boolean {
   const { item } = input
   const subject = cardHeadAndSubjectOf({
     actorKey: item.actorKey,
-    roleTitle: input.roleTitle ?? item.actorKey,
+    roleTitle: input.roleTitle,
     titleParams: item.titleParams,
     resolve: input.resolve,
     unavailable: [WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE]
