@@ -237,6 +237,19 @@ describe('生成帖子：新线走群任务运行时', () => {
       .toMatchObject({ state: 'none', channel: 'phone', at: null, reason: 'no-channel' })
   })
 
+  it('只给一个链接 → 照样建群跑，记录写 source: external，开场带「素材链接」让苍鳞去抓', async () => {
+    const { db, store } = seededStore()
+    const rooms = fakeRooms(1)
+    setGroupTaskRooms(rooms.client)
+    const runner = createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read' })
+    const result = await runner({ title: '某条 X 帖', body: '', url: 'https://x.com/someone/status/42', source: 'external' })
+    expect(result.ok, result.detail).toBe(true)
+    expect(rooms.posts[0]).toContain('素材链接：https://x.com/someone/status/42')
+    const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
+    const payload = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
+    expect(payload.news).toMatchObject({ source: 'external', url: 'https://x.com/someone/status/42' })
+  })
+
   it('房间客户端没注册：如实回「未接线」，不建群、不写记录', async () => {
     const { db, store } = seededStore()
     const runner = createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read', material })
@@ -254,7 +267,7 @@ describe('生成帖子：新线走群任务运行时', () => {
     const runner = createPostGenerationRunner({ workLog: store, dataDir: '/tmp/definitely-no-news-db' })
     const result = await runner()
     expect(result.ok).toBe(false)
-    expect(result.detail).toContain('没有可用的原文')
+    expect(result.detail).toContain('没有可用的素材')
     expectHumanFailureOf(result.detail)
   })
 })

@@ -36,13 +36,51 @@ export function materialFromChannelRequest(request: Readonly<{
   body: string
   itemId?: string
   publishedAt?: string
+  url?: string
 }>): PostGenerationMaterial {
+  const url = request.url?.trim() ?? ''
   return Object.freeze({
     itemId: request.itemId?.trim() ?? '',
     title: request.title.trim(),
     body: request.body.trim(),
-    publishedAt: request.publishedAt?.trim() ?? ''
+    publishedAt: request.publishedAt?.trim() ?? '',
+    ...(url === '' ? {} : { url })
   })
+}
+
+/**
+ * 这一单的素材：频道那条路显式传（有 id 就以库里原文为准，引用的文本可能被截断），
+ * 殿按钮从库里取最新一条。**只做取材，不判够不够**（够不够由 `materialUsableOf` 一处判）。
+ */
+export function channelMaterialOf(input: Readonly<{
+  request?: Readonly<{ title: string; body: string; itemId?: string; publishedAt?: string; url?: string }>
+  injected?: PostGenerationMaterial
+  database?: import('node:sqlite').DatabaseSync
+  dataDir: string
+}>): PostGenerationMaterial | undefined {
+  const { request } = input
+  if (request === undefined) return input.injected ?? readLatestNewsMaterial(input.dataDir)
+  const explicit = materialFromChannelRequest(request)
+  if (explicit.itemId === '') return explicit
+  const byId = input.database === undefined
+    ? readNewsMaterialByItemId(input.dataDir, explicit.itemId)
+    : newsMaterialByItemIdOf(input.database, explicit.itemId)
+  return byId ?? explicit
+}
+
+/** 门槛只剩一条（2026-12-14）：正文或链接任意一样在，就跑；两样都空才是真没料。 */
+export function materialUsableOf(material: PostGenerationMaterial | undefined): material is PostGenerationMaterial {
+  return material !== undefined && (material.body.trim() !== '' || material.url !== undefined)
+}
+
+/** 素材来源三态：有 id 走 news、贴文本走 quoted、只给链接走 external（老行按有 id／有正文推）。 */
+export function materialSourceOf(
+  material: PostGenerationMaterial,
+  explicit?: 'news' | 'quoted' | 'external'
+): 'news' | 'quoted' | 'external' {
+  if (explicit !== undefined) return explicit
+  if (material.itemId !== '') return 'news'
+  return material.body.trim() !== '' ? 'quoted' : 'external'
 }
 
 export function newsDatabasePathOf(dataDir: string): string {

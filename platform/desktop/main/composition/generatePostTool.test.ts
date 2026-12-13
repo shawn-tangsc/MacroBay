@@ -49,7 +49,7 @@ function harness(overrides: Readonly<{
   material?: ChannelTurnMaterial | null
   run?: () => Promise<{ ok: boolean; detail: string; seconds: number }>
 }> = {}) {
-  const calls: Array<{ title: string; body: string; itemId?: string; materialNote?: string }> = []
+  const calls: Array<{ title: string; body: string; itemId?: string; materialNote?: string; url?: string; source?: string }> = []
   const delivered: string[] = []
   const tool = createGeneratePostTool({
     runner: () => async (input) => {
@@ -58,6 +58,8 @@ function harness(overrides: Readonly<{
         body: input?.body ?? '',
         ...(input?.itemId === undefined ? {} : { itemId: input.itemId }),
         ...(input?.materialNote === undefined ? {} : { materialNote: input.materialNote }),
+        ...(input?.url === undefined ? {} : { url: input.url }),
+        ...(input?.source === undefined ? {} : { source: input.source }),
         ...(input?.readerMessage === undefined ? {} : { readerMessage: input.readerMessage })
       })
       return await (overrides.run ?? (async () => ({ ok: true, detail: '通过', seconds: 20 })))()
@@ -96,11 +98,40 @@ describe('generate_post：引用优先 / 缺素材就拒 / 受理即回 / 失败
     expect(delivered).toHaveLength(0)
   })
 
-  it('③b 没有引用、贴文里也没有素材 id → 先问读者，不跑（不塞残文、不编 id）', async () => {
+  it('③b 没有素材 id 也要放行：按标题＋发布时间找，记录与开场如实写「没有素材 id」（2026-12-14 真机救场）', async () => {
     const { tool, calls } = harness({ material: null })
     const result = await tool.call!({ materialTitle: '读者贴的标题', materialBody: '读者贴的正文' })
+    expect(textOf(result)).toBe(GENERATE_POST_ACCEPTED)
+    expect(calls).toHaveLength(1)
+    expect(String(calls[0]!.materialNote)).toContain('按标题')
+    expect(calls[0]).toMatchObject({ source: 'quoted' })
+  })
+
+  it('③c 唯一的硬门槛是正文为空：正文空 → 仍回「需要你确认」，不跑', async () => {
+    const { tool, calls } = harness({ material: null })
+    const result = await tool.call!({ materialTitle: '有标题没正文', materialBody: '' })
     expect(textOf(result)).toBe(GENERATE_POST_NEEDS_MATERIAL)
     expect(calls).toHaveLength(0)
+  })
+
+  it('③e 只给一个链接（如 X 上的帖子）→ 照样建群跑，来源记 external', async () => {
+    const { tool, calls } = harness({ material: null })
+    const result = await tool.call!({ materialUrl: 'https://x.com/someone/status/1234567890' })
+    expect(textOf(result)).toBe(GENERATE_POST_ACCEPTED)
+    expect(calls[0]).toMatchObject({ url: 'https://x.com/someone/status/1234567890', source: 'external' })
+  })
+
+  it('③f 贴的正文本身就是一个链接 → 也当外链素材，不当正文', async () => {
+    const { tool, calls } = harness({ material: null })
+    await tool.call!({ materialBody: 'https://x.com/someone/status/42' })
+    expect(calls[0]).toMatchObject({ source: 'external', url: 'https://x.com/someone/status/42' })
+  })
+
+  it('③d 推送记录带结构化 itemId → 直接用它（文本里没有 id 行也认得）', async () => {
+    const material: ChannelTurnMaterial = { text: '推送正文，没有 id 行', title: '推送标题', lookup: 'push-record', itemId: 'item-binance-square-news:398483682207362' }
+    const { tool, calls } = harness({ material })
+    await tool.call!({})
+    expect(calls[0]).toMatchObject({ itemId: 'item-binance-square-news:398483682207362' })
   })
 
   it('④ 受理即返回（不等出稿）；成功成功后一格都不投', async () => {

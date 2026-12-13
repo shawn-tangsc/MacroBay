@@ -27,6 +27,11 @@ export type ChannelTurnMaterial = Readonly<{
   sourceAgentName?: string
   /** 那条推送发出去的时刻（查得到才有）。 */
   sentAt?: string
+  /**
+   * 那条推送对应的素材 id（2026-12-14：推送记录里存了结构化 itemId，入站直接带出来）。
+   * 拿不到就没有这个键——此时才回落到从文本里认 `素材 id：` 那行，不猜。
+   */
+  itemId?: string
   /** 这段素材是怎么来的：解析到推送记录 / 只有引用原文。 */
   lookup: 'push-record' | 'not-recorded' | 'missing'
 }>

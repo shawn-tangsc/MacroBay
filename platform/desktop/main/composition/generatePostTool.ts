@@ -52,6 +52,8 @@ export const GENERATE_POST_DUPLICATE = '这一条已经在生成了，不重复�
 export const GENERATE_POST_NOT_WIRED = '生成帖子未接线（宿主房间客户端未注册）。'
 /** 只剩卡名、没有真标题时记在记录与开场词里的那句话（用户 2026-12-14：如实标，不假装）。 */
 export const GENERATE_POST_CARD_NAME_NOTE = '素材来自推送卡（标题为卡名）'
+/** 没有素材 id 时的如实说明（2026-12-14 真机：缺 id 不再拦，但要写清是「按标题找」）。 */
+export const GENERATE_POST_NO_ITEM_ID_NOTE = '没有素材 id（按标题＋发布时间找，找不到不编）'
 
 /**
  * 票据 → 单号（2026-12-13 用户：祖师爷要能查「这单怎么样了」）。
@@ -132,9 +134,12 @@ export function createGeneratePostTool(deps: GeneratePostToolDeps = {}): McpServ
       required: ['materialTitle', 'materialBody']
     },
     async call(raw: unknown) {
-      const input = (raw ?? {}) as { materialTitle?: unknown; materialBody?: unknown; readerMessage?: unknown }
+      const input = (raw ?? {}) as { materialTitle?: unknown; materialBody?: unknown; materialUrl?: unknown; readerMessage?: unknown }
       const argTitle = textOf(input.materialTitle)
       const argBody = textOf(input.materialBody)
+      // 只给链接也认（用户 2026-12-14：也可能直接针对 X 上某个帖子）；正文本身是 URL 时当链接。
+      const looksLikeUrl = /^https?:\/\/\S+$/u.test(argBody)
+      const argUrl = textOf(input.materialUrl) !== '' ? textOf(input.materialUrl) : (looksLikeUrl ? argBody : '')
       log?.('generate-post-tool-enter', { argKeys: Object.keys(input).sort(), hasArgs: argTitle !== '' && argBody !== '' })
 
       /**
@@ -153,25 +158,22 @@ export function createGeneratePostTool(deps: GeneratePostToolDeps = {}): McpServ
         log?.('generate-post-material-overridden', { reason: 'quoted-wins' })
       }
 
-      // ① 素材缺一样就拒：不建群、不写记录、不挑新闻。
-      // 没有素材 id：不塞残文、不编 id——先问读者写哪条（2026-12-14 用户「内容不切」口径）。
-      if (material.title === '' || material.body === '') {
-        log?.('generate-post-tool-missing-material', { quoted: quoted !== null })
+      // ① 唯一的硬门槛是**正文为空**（2026-12-14 真机救场：缺 id 就拦，读者连递四次都进不去）。
+      // 缺 id 不拦：下游按标题＋发布时间走既有匹配，匹配不到也照常建群，只在记录与开场里如实写清。
+      if (material.body === '' && argUrl === '') {
+        log?.('generate-post-tool-missing-material', { quoted: quoted !== null, hasUrl: argUrl !== '' })
         return {
           content: [{ type: 'text' as const, text: GENERATE_POST_NEEDS_MATERIAL }],
           structuredContent: { needsMaterial: true }
         }
       }
 
-      // 只认文本里的确定性形状（`素材 id：item-…`、`item-<source>:<数字id>`）；取不到不猜。
-      const itemId = materialItemIdOf(material.body) ?? materialItemIdOf(material.title)
-      if (itemId === undefined) {
-        log?.('generate-post-tool-missing-item-id', {})
-        return {
-          content: [{ type: 'text' as const, text: GENERATE_POST_NEEDS_MATERIAL }],
-          structuredContent: { needsMaterial: true, reason: 'missing-item-id' }
-        }
-      }
+      // 结构化 id 优先（推送记录里带出来的），其次才认文本形状；都没有就空着——不猜。
+      const structuredItemId = (quoted as Readonly<{ itemId?: string }> | null)?.itemId ?? ''
+      const itemId = structuredItemId !== ''
+        ? structuredItemId
+        : (materialItemIdOf(material.body) ?? materialItemIdOf(material.title))
+      if (itemId === undefined) log?.('generate-post-tool-missing-item-id', {})
       const runner = readRunner()
       if (runner === undefined) {
         log?.('generate-post-tool-not-wired', {})
@@ -192,7 +194,9 @@ export function createGeneratePostTool(deps: GeneratePostToolDeps = {}): McpServ
       const newsTitle = titleFromBody === undefined || looksLikeCardName(titleFromBody) ? undefined : titleFromBody
       // 卡名（`🐵 申猴 · 重点舆情`）不当标题；只剩卡名时如实标一句，不假装。
       const cardNameOnly = newsTitle === undefined && looksLikeCardName(material.title)
-      const note = cardNameOnly ? GENERATE_POST_CARD_NAME_NOTE : undefined
+      const note = [cardNameOnly ? GENERATE_POST_CARD_NAME_NOTE : undefined, itemId === undefined ? GENERATE_POST_NO_ITEM_ID_NOTE : undefined]
+        .filter((part): part is string => part !== undefined)
+        .join('；') || undefined
       log?.('generate-post-tool-material-parsed', {
         hasItemId: itemId !== undefined,
         titleFrom: newsTitle !== undefined ? 'body' : 'given',
@@ -215,13 +219,19 @@ export function createGeneratePostTool(deps: GeneratePostToolDeps = {}): McpServ
       const ticket = `p-${String(now())}-${Math.random().toString(36).slice(2, 6)}`
       // 读者原话：**不 trim、不摘要**，原样带给业务线（零处理原则）。
       const readerMessage = typeof input.readerMessage === 'string' && input.readerMessage !== '' ? input.readerMessage : undefined
+      // 素材来源三态：有 id 走新闻库、贴了文本走引用、只给链接走外链。
+      // 只给链接（或正文就是一串链接）＝外链素材：正文位留空，别把 URL 当正文交给写手。
+      const urlOnly = argUrl !== '' && (material.body === '' || material.body === argUrl)
+      const source: 'news' | 'quoted' | 'external' = itemId !== undefined ? 'news' : urlOnly ? 'external' : 'quoted'
       const request: PostGenerationRequest = {
         title: newsTitle ?? material.title,
-        body: material.body,
+        body: urlOnly ? '' : material.body,
         ...(readerMessage === undefined ? {} : { readerMessage }),
         // 素材 id 与来源说明一起往下传：判读那一步按 id 查；拿不到 id 才按标题＋时间匹配。
         ...(itemId === undefined ? {} : { itemId }),
         ...(note === undefined ? {} : { materialNote: note }),
+        ...(argUrl === '' ? {} : { url: argUrl }),
+        source,
         // 单号在建第一条记录之前交出来——读者问「好了吗」时进度口按它查。
         onStart: (workKey) => { rememberPostTicket(ticket, workKey) }
       }

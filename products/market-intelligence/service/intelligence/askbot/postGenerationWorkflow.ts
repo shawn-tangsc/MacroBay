@@ -28,7 +28,7 @@ import type { WorkLogStore } from '../store/workLogStore'
 import { goalOf } from './postGenerationGoal'
 import { readJudgementOf } from './postGenerationJudgement'
 import { PUBLISH_VERDICT_PATTERN, publishedReceiptOf, reviewVerdictOf } from './postGenerationReview'
-import { materialFromChannelRequest, newsMaterialByItemIdOf, readLatestNewsMaterial, readNewsMaterialByItemId, type PostGenerationMaterial } from './postGenerationMaterial'
+import { channelMaterialOf, materialSourceOf, materialUsableOf, type PostGenerationMaterial } from './postGenerationMaterial'
 import { materialSheetOf, outlineOf, prepOfCardAndOutline, reviewRecordOf } from './postGenerationTraceFields'
 import { parsedDeliveryFieldsOf } from '../../../contracts/postGenerationDeliveryFields'
 import { deliveryPayloadOf, judgementPayloadOf } from './postGenerationRunFields'
@@ -116,22 +116,16 @@ export function createPostGenerationRunner(input: Readonly<{
     if (rooms === undefined) {
       return { ok: false, detail: '生成帖子未接线（宿主房间客户端未注册）', seconds: 0 }
     }
-    // 素材两条来源：频道那条路显式传（标题/正文/素材 id/发布时间），殿按钮取库里最新一条。
-    const material = request === undefined
-      ? (input.material ?? readLatestNewsMaterial(input.dataDir))
-      : (() => {
-        const explicit = materialFromChannelRequest(request)
-        // 有素材 id 就以库里的原文为准（引用的文本可能被截断）；查不到才回落引用正文——不猜。
-        const byId = explicit.itemId === ''
-          ? undefined
-          : (input.database === undefined
-            ? readNewsMaterialByItemId(input.dataDir, explicit.itemId)
-            : newsMaterialByItemIdOf(input.database, explicit.itemId))
-        return byId ?? explicit
-      })()
-    const materialNote = request?.materialNote?.trim() ?? '' // 来源说明（如卡名当标题）：只进记录与开场词
-    if (material === undefined) {
-      return { ok: false, detail: '新闻库里没有可用的原文（没有正文够长的新闻，不编素材）', seconds: 0 }
+    const material = channelMaterialOf({
+      ...(request === undefined ? {} : { request }),
+      ...(input.material === undefined ? {} : { injected: input.material }),
+      ...(input.database === undefined ? {} : { database: input.database }),
+      dataDir: input.dataDir
+    })
+    const materialNote = request?.materialNote?.trim() ?? '' // 来源说明（卡名当标题等）：只进记录与开场
+    // 门槛只剩一条：正文与链接都没有才是真没料（2026-12-14：不引用申猴、只给一条 X 帖也得能跑）。
+    if (!materialUsableOf(material)) {
+      return { ok: false, detail: '没有可用的素材（正文与链接都空，不编素材，请给一条正文或一个链接）', seconds: 0 }
     }
     const names = MEMBER_AGENT_IDS.map(memberNameOf)
     if (names.some((name) => name === undefined)) {
@@ -364,6 +358,7 @@ export function createPostGenerationRunner(input: Readonly<{
         body: material.body,
         publishedAt: material.publishedAt,
         ...(material.url === undefined ? {} : { url: material.url }),
+        source: materialSourceOf(material, request?.source),
         ...(materialNote === '' ? {} : { note: materialNote }) // 卡名当标题时如实标一句
       },
       // 一单一份的留痕键（用户 2026-12-14）：完整单号、群 id、每次交付的原文与结构化字段。
