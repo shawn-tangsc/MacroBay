@@ -191,18 +191,17 @@ export function createNewsSentimentScoringService(deps: {
 
       const admitted = deps.pipeline.listItems().filter(isAdmittedNewsItem)
       const requestedIds = input.itemIds?.length ? new Set(input.itemIds) : undefined
-      // 一轮评分的上限只有一处（`newsBudgetLimits`，稳态 20）：判多少条就等于最多花多少次模型调用，
-      // 重试也从同一份额度里扣——另立一个计数器，改动哪天两边就会漂。
-      const runBudget = Math.max(1, input.limit ?? deps.maxPerRun ?? newsBudgetLimits().scorePerRun)
+      // **没有任何额度**（用户 2026-12-13 第二次明确）：不再有「一轮只评 N 条」的上限。
+      // 只剩「调用方显式点名要评哪些/限制条数」这一种——那是读者的动作，不是配额。
+      const explicitLimit = input.limit ?? deps.maxPerRun
+      const runBudget = explicitLimit === undefined ? Number.POSITIVE_INFINITY : Math.max(1, explicitLimit)
       const candidates = admitted
         .filter((item) => !requestedIds || requestedIds.has(item.itemId))
         // 有没有旧判定在写之前就要知道：**第一次判定**才算「来了条新闻」，后补/重跑都不补发。
         .map((item) => ({ item, earlier: deps.store.getLatestSentiment(item.itemId, deps.now()) }))
         .filter((entry) => !isCurrent(entry.earlier, useModel, modelRef))
         .sort((left, right) => {
-          // 饿死控制（2026-11-18）：一条试过但没判出来的条目如果一直排在最前，模型整轮失败时
-          // 每一轮都只重试同样那 20 条，老条目永远排不到。同一进程内把它们排到候选末尾，
-          // 让轮次继续往前走；进程重启即清空（多试一次，代价可接受）。
+          // 饿死控制：试过没判出来的排到末尾，进程重启即清空（多试一次，代价可接受）。
           const leftStuck = attemptedUnjudged.has(left.item.itemId)
           const rightStuck = attemptedUnjudged.has(right.item.itemId)
           if (leftStuck !== rightStuck) return leftStuck ? 1 : -1
@@ -258,7 +257,8 @@ export function createNewsSentimentScoringService(deps: {
         language,
         ...(host === undefined ? {} : { host }),
         takeCall: () => {
-          if (modelCalls >= runBudget) return false
+          // 额度类拒绝已取消：这里只数调用次数做日志，不再挡任何人。
+          if (Number.isFinite(runBudget) && modelCalls >= runBudget) return false
           modelCalls += 1
           return true
         },
@@ -303,7 +303,7 @@ export function createNewsSentimentScoringService(deps: {
         let scoredLanguageUsed: 'zh-CN' | 'en-US' | undefined, promptUsed: string | undefined
         let modelError: 'invalid' | 'failed' | 'budget' | 'degraded' = 'failed'
 
-        if (modelCalls >= runBudget) {
+        if (Number.isFinite(runBudget) && modelCalls >= runBudget) {
           modelError = 'budget'
         } else if (consecutiveModelFailures >= CONSECUTIVE_FAILURES_BEFORE_FALLBACK) {
           modelError = 'degraded'

@@ -877,8 +877,8 @@ describe('one desktop notice per non-low story that just arrived (R40)', () => {
 
     const result = await service.scoreItems({ itemIds: many.map((entry) => (entry as { itemId: string }).itemId), suppressArrivalNotices: true })
 
-    // 一轮的评分上限是 20 条（重启后的那几轮会把剩下的补完）；**无论判了多少条，建档这一轮 0 通知**。
-    expect(result.processed).toBe(20)
+    // 2026-12-13 起**没有任何额度**：一轮把这些全评完；**无论判了多少条，建档这一轮 0 通知**。
+    expect(result.processed).toBe(200)
     expect(submitNotice).not.toHaveBeenCalled()
   })
 
