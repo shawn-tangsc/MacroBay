@@ -65,7 +65,7 @@ const DEFAULT_STEP_TEXTS = [
   '素材单：\n事实句：算力创高\n原文引句：「算力 1,050 EH/s」\n读数明细：成本 48,000 美元（2026-12-13）\n来源与链接：https://example.com/news-1（2026-12-13T01:00:00Z）\n发布时间：2026-12-13T01:00:00Z\n传导：算力→成本→价格\n失效条件：算力跌破 800 EH/s',
   '三候选：\n1 算力成本抬升｜理由：单位成本曲线在抬\n2 价格还没反映｜理由：合约持仓背离\n3 算力外溢｜理由：同业扩产',
   '选观点：选第 2 条，理由是价格与成本背离最直接。',
-  '素材：BTC 算力创新高\n问题：对持币的人意味着什么\n受众与标的：BTC 持有者\n传导：算力 → 成本 → 价格\n关键读数：算力 1,050 EH/s；成本 48,000 美元（含参与成本：费率 0.3%）\n论证：成本抬升压制抛压\n简报：一页纸\n钱怎么办：窗口 1 月；触发 48,000 跌破；不满足就不动\n身份：持仓读者\n心情：观望\n版面：单屏',
+  '素材：BTC 算力创新高\n问题：对持币的人意味着什么\n受众与标的：BTC 持有者\n传导：算力 → 成本 → 价格\n关键读数：算力 1,050 EH/s；成本 48,000 美元（含参与成本：费率 0.3%）\n论证：成本抬升压制抛压\n简报：一页纸\n钱怎么办：窗口 1 月；触发 48,000 跌破；不满足就不动\n身份：持仓读者\n心情：观望\n体裁：观点评论',
   '逻辑大纲：\n① 判断：还不到卖的时候\n② 数据：算力 1,050 EH/s，成本 48,000 美元\n③ 换算：每枚浮亏约 3,000 美元\n④ 行动：窗口 1 月；触发 48,000 跌破；不满足就不动\n⑤ 成本与门槛：费率 0.3%\n⑥ 情绪落点：成本线就在脚下',
   '审卡与大纲：过，11 项都有结论，六段齐。',
   `【正文】\n${'稿'.repeat(220)}`,
@@ -188,7 +188,7 @@ describe('生成帖子：新线走群任务运行时', () => {
     expect(Object.keys(parsed.prep as Record<string, string>)).toHaveLength(12)
     expect((parsed.prep as Record<string, string>)['关键读数']).toContain('0.3%')
     expect((parsed.prep as Record<string, string>)['逻辑大纲']).toContain('① 判断')
-    expect(parsed.review).toMatchObject({ verdict: '发', rounds: '1' })
+    expect(parsed.review).toMatchObject({ verdict: '发', rounds: 1 })
     // 交付即落库（2026-12-14）：结构化字段按**步名**写，不按序号。
     expect(parsed.schema).toBe(2)
     expect(parsed.plan).toEqual({ form: 'opinion-comment', writer: '墨鳞 · 观点评论', defaulted: false })
@@ -531,10 +531,10 @@ describe('标题归写手（2026-12-13 用户定：标题由小弟写，巳蛇�
 })
 
 describe('开工卡关键项缺结论（2026-12-13：不许编、不许进写手那一步）', () => {
-  it('写手的卡缺「版面」→ 不往下写，记 prep-incomplete，终态写清缺哪项', async () => {
+  it('写手的卡缺「体裁」→ 不往下写，记 prep-incomplete，终态写清缺哪项', async () => {
     const { store } = seededStore()
     const texts: string[] = [...DEFAULT_STEP_TEXTS]
-    texts[4] = texts[4]!.split('\n').filter((line) => !line.startsWith('版面：')).join('\n')
+    texts[4] = texts[4]!.split('\n').filter((line) => !line.startsWith('体裁：')).join('\n')
     setGroupTaskRooms(fakeRooms(1, texts).client)
     const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
     const runner = createPostGenerationRunner({
@@ -548,11 +548,11 @@ describe('开工卡关键项缺结论（2026-12-13：不许编、不许进写手
     })
     const result = await runner()
     expect(result.ok).toBe(false)
-    expect(result.detail).toContain('版面')
+    expect(result.detail).toContain('体裁')
     expect(result.detail).toContain('没进写手那一步')
     const incomplete = logs.filter((entry) => entry.event === 'prep-incomplete')
     expect(incomplete.length).toBeGreaterThan(0)
-    expect(incomplete[0]!.fields?.missing).toContain('版面')
+    expect(incomplete[0]!.fields?.missing).toContain('体裁')
   })
 })
 

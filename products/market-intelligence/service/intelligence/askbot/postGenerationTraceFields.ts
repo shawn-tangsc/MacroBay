@@ -62,7 +62,7 @@ export function prepOfText(text: string): Readonly<Record<PrepItemName, string |
   return prepRecordOf(text)
 }
 
-export type ReviewRecord = Readonly<{ verdict: string | null; reason: string | null; rounds: string | null }>
+export type ReviewRecord = Readonly<{ verdict: string | null; reason: string | null; rounds: number | null }>
 
 /**
  * 三次审各自的结论：卡（审卡与大纲）判 过／不过；正文与标题判 发／不发／不继续。

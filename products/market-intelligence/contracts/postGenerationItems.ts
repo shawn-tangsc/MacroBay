@@ -12,7 +12,7 @@
  */
 export const PREP_ITEM_NAMES = Object.freeze([
   '素材', '问题', '受众与标的', '传导', '关键读数', '论证', '简报', '逻辑大纲',
-  '钱怎么办', '身份', '心情', '版面'
+  '钱怎么办', '身份', '心情', '体裁'
 ] as const)
 
 /** 允许空着的项（用户 2026-12-13：心情可以没有）。 */
@@ -24,6 +24,12 @@ export const PREP_REQUIRED_NAMES: readonly PrepItemName[] = Object.freeze(
 )
 
 export type PrepItemName = typeof PREP_ITEM_NAMES[number]
+
+/**
+ * 行首项名的**别名**（2026-12-14）：契约第 12 项由「版面」改为「体裁」，
+ * 老单/老技能仍写「版面」——解析一律按别名收，历史行不改写、UI 不另写映射。
+ */
+export const PREP_ITEM_ALIASES: Readonly<Record<string, PrepItemName>> = Object.freeze({ 版面: '体裁' })
 
 /** 审稿结论只有三种取值（用户 2026-12-13 定）：别的写法一律当没写，不猜。 */
 export const REVIEW_VERDICTS = Object.freeze(['发', '不发', '不继续'] as const)
@@ -40,8 +46,9 @@ export function parsePrepOf(text: string): Readonly<Record<PrepItemName, string>
   for (const rawLine of text.split('\n')) {
     const match = LINE_PREFIX.exec(rawLine)
     const name = match?.[1]?.trim() ?? ''
-    if ((PREP_ITEM_NAMES as readonly string[]).includes(name)) {
-      current = name as PrepItemName
+    const aliased = PREP_ITEM_ALIASES[name]
+    if (aliased !== undefined || (PREP_ITEM_NAMES as readonly string[]).includes(name)) {
+      current = aliased ?? (name as PrepItemName)
       const value = (match?.[2] ?? '').trim()
       if (value !== '') out[current] = value
       continue
@@ -110,12 +117,21 @@ export function prepMissingOf(prep: Readonly<Record<string, string | null | unde
 export type ReviewParsed = Readonly<{
   verdict?: ReviewVerdict
   reason?: string
-  rounds?: string
+  /** 改稿轮次：整数（「第 3 轮」「3」都收）；取不到就是没有，不猜。 */
+  rounds?: number
 }>
+
+/** 「第 3 轮」「3」→ 3；不是数字就 undefined（不截一半、不猜）。 */
+const roundsOf = (value: string): number | undefined => {
+  const digits = /\d+/u.exec(value)
+  if (digits === null) return undefined
+  const number = Number(digits[0])
+  return Number.isSafeInteger(number) && number >= 0 ? number : undefined
+}
 
 /** 按项收「产物」：结论（发/不发/不继续）、理由、改稿轮次；结论不在三值内就不收。 */
 export function parseReviewOf(text: string): ReviewParsed {
-  const out: { verdict?: ReviewVerdict; reason?: string; rounds?: string } = {}
+  const out: { verdict?: ReviewVerdict; reason?: string; rounds?: number } = {}
   let current: 'reason' | 'rounds' | null = null
   for (const rawLine of text.split('\n')) {
     const match = LINE_PREFIX.exec(rawLine)
@@ -131,14 +147,15 @@ export function parseReviewOf(text: string): ReviewParsed {
       if (value !== '') out.reason = value
       continue
     }
-    if (name === '改稿轮次') {
+    if (name === '改稿轮次' || name === '轮次') {
       current = 'rounds'
-      if (value !== '') out.rounds = value
+      const parsed = roundsOf(value)
+      if (parsed !== undefined) out.rounds = parsed
       continue
     }
-    if (current !== null && isIndented(rawLine)) {
+    if (current === 'reason' && isIndented(rawLine)) {
       const more = rawLine.trim()
-      if (more !== '') out[current] = out[current] === undefined ? more : `${out[current]}\n${more}`
+      if (more !== '') out.reason = out.reason === undefined ? more : `${out.reason}\n${more}`
     }
   }
   return out

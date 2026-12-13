@@ -35,7 +35,7 @@ describe('开工前：按项解析', () => {
       // 版面（第 12 项）故意不交，验「缺的键不出现」
     ].join('\n')
     const prep = parsePrepOf(text)
-    expect(Object.keys(prep).sort()).toEqual([...PREP_ITEM_NAMES].filter((name) => name !== '版面').sort())
+    expect(Object.keys(prep).sort()).toEqual([...PREP_ITEM_NAMES].filter((name) => name !== '体裁').sort())
     expect(prep['素材']).toBe('日本圣诞预算调查')
   })
 
@@ -48,6 +48,14 @@ describe('开工前：按项解析', () => {
     expect(parsePrepOf('我先按 publish-angle 判这条值不值得写。素材是日本的圣诞预算。')).toEqual({})
   })
 
+  it('③b 第 12 项叫「体裁」；老单写的「版面」按别名仍收（历史行不改写、UI 不另写映射）', () => {
+    const canonical = parsePrepOf('素材：A\n体裁：观点评论')
+    expect(canonical['体裁']).toBe('观点评论')
+    const legacy = parsePrepOf('素材：A\n版面：快讯')
+    expect(legacy['体裁']).toBe('快讯')
+    expect(legacy).not.toHaveProperty('版面')
+  })
+
   it('④ 多行值按缩进并入同一项，不拆散', () => {
     const prep = parsePrepOf('关键读数：18,050 日元\n  112 美元\n  同比 9.9%\n素材：X')
     expect(prep['关键读数']).toBe('18,050 日元\n112 美元\n同比 9.9%')
@@ -57,7 +65,14 @@ describe('开工前：按项解析', () => {
 
 describe('产物：按项解析', () => {
   it('⑤ 结论/理由/改稿轮次 → 三项齐', () => {
-    expect(parseReviewOf('结论：发\n理由：三点都对得上\n改稿轮次：2')).toEqual({ verdict: '发', reason: '三点都对得上', rounds: '2' })
+    expect(parseReviewOf('结论：发\n理由：三点都对得上\n改稿轮次：2')).toEqual({ verdict: '发', reason: '三点都对得上', rounds: 2 })
+  })
+
+  it('⑤b 轮次认「轮次」与「改稿轮次」，并把「第 3 轮」收成整数 3；纯数字直接用', () => {
+    expect(parseReviewOf('结论：不过\n理由：改两处\n轮次：第 3 轮')).toMatchObject({ rounds: 3 })
+    expect(parseReviewOf('结论：不过\n轮次：2')).toMatchObject({ rounds: 2 })
+    // 没有数字就不收（不猜、不截一半）。
+    expect(parseReviewOf('结论：不过\n轮次：第几轮来着')).not.toHaveProperty('rounds')
   })
 
   it('⑥ 结论写了三值之外 → 当没写（不猜）', () => {
@@ -93,12 +108,12 @@ describe('初判 / 复核 / 开工卡关键项（2026-12-13 九步流程）', ()
   it('开工卡 12 键全在：没交的 null；关键项缺列出、心情不算缺', () => {
     const prep = prepRecordOf('素材：X\n问题：Y\n心情：观望')
     expect(Object.keys(prep)).toEqual([...PREP_ITEM_NAMES])
-    expect(prep['版面']).toBeNull()
+    expect(prep['体裁']).toBeNull()
     expect(prep['心情']).toBe('观望')
     const missing = prepMissingOf(prep)
     expect(missing).not.toContain('素材')
     expect(missing).not.toContain('心情')
-    expect(missing).toContain('版面')
+    expect(missing).toContain('体裁')
     expect(missing).toContain('逻辑大纲')
   })
 

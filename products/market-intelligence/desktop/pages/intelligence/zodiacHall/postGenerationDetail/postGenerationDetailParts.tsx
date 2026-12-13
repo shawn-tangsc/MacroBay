@@ -29,7 +29,7 @@ export const PREP_LABEL_KEYS: Readonly<Record<PrepItemName, string>> = Object.fr
   钱怎么办: POST_RUN_TEXT.prep.money,
   身份: POST_RUN_TEXT.prep.identity,
   心情: POST_RUN_TEXT.prep.mood,
-  版面: POST_RUN_TEXT.prep.layout
+  体裁: POST_RUN_TEXT.prep.layout
 })
 
 export const PREP_NAMES = PREP_ITEM_NAMES
