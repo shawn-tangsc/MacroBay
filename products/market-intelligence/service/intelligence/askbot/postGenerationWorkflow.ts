@@ -179,7 +179,8 @@ export function createPostGenerationRunner(input: Readonly<{
         { actor: writerSlot, deliverable: '正文：照审过的开工卡与大纲写正文（用【正文】包住，不含标题、不留占位标题行）', minChars: MIN_DRAFT_CHARS },
         { actor: stepActor(snake), deliverable: '审正文：发 / 不发 + 理由 + 改稿轮次；不过只点「改第几处」（只审，不代笔）', minChars: 4 },
         // 标题单独一步、看着已通过的正文起（用户 2026-12-13 定稿：正文与标题分两次审）。
-        { actor: writerSlot, deliverable: '标题：看着已通过的正文单独起一行「标题：<一句>」（含情绪＋事件、给结论、≤20 字、不许问句与口号）', minChars: 4 },
+        // 标题归写手、巳蛇只审（用户 2026-12-14 反转 12-13 的「编辑起标题」）；文案由产品经理定（f072b8a30）。
+        { actor: writerSlot, deliverable: '标题：一句，≤20 字；必须同时给事件与情绪，读者读完心里要有起伏（痛／惊／怒／恍然大悟之一）；给结论；不许问句、不许口号；不许把结论压成一句平陈述。', minChars: 4 },
         { actor: stepActor(snake), deliverable: '审标题：过 / 不过：改标题（只退标题，最多一轮）', minChars: 4 }
       ],
       // 卡名当标题时开场词先说一句（不改写标题）；没有说明就只给开场词。

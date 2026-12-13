@@ -161,7 +161,7 @@ describe('生成帖子：新线走群任务运行时', () => {
     expect(rooms.notices[0]).toContain('开工卡 11 项')
     expect(rooms.notices[0]).toContain('逻辑大纲')
     expect(rooms.notices[0]).toContain('正文：')
-    expect(rooms.notices[0]).toContain('标题：<一句>')
+    expect(rooms.notices[0]).toContain('标题：一句，≤20 字')
     // 平台只发一条开场，只点第一个人（巳蛇先判能不能出）。
     expect(rooms.posts).toHaveLength(1)
     expect(rooms.posts[0]).toContain('@巳蛇 · 新闻编辑部')
