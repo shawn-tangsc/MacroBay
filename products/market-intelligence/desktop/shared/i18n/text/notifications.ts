@@ -191,7 +191,8 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     // N12：信号唤起的那次分析出结论。正文由源头拼成品（结论一句 + 半句理由），这张表只是旧记录的回退句。
     [TITLE(IDS.analysisConclusion)]: '分析结论',
     [BODY(IDS.analysisConclusion)]: '这次分析的结论已经出来了。',
-    [REASON(IDS.analysisConclusion)]: '你订阅了信号触发的分析结论提醒。',
+    // 2026-12-13 用户：不要告诉读者他订阅了什么。这格只作老记录的回退句，说清「从哪来」就够。
+    [REASON(IDS.analysisConclusion)]: '这条提醒来自你正在等的这次分析。',
     [TITLE(IDS.analysisFailed)]: '分析没能生成',
     // 连接类单独一句：不许写成「解读失败/读不懂」——读者会以为是我们读不懂新闻，实际是没连上。
     [notificationEventVariantKey(IDS.analysisFailed, 'connection')]: '这次没有连上模型服务，所以没有得出解读。检查模型配置或网络后可以重试。',
@@ -340,7 +341,8 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
 
     [TITLE(IDS.analysisConclusion)]: 'Analysis conclusion',
     [BODY(IDS.analysisConclusion)]: 'The conclusion from this analysis is ready.',
-    [REASON(IDS.analysisConclusion)]: 'You subscribed to signal-triggered analysis conclusions.',
+    // Same rule as above: say where the notice comes from, never what the reader subscribed to.
+    [REASON(IDS.analysisConclusion)]: 'This notice comes from the analysis you were waiting for.',
     [TITLE(IDS.analysisFailed)]: 'Analysis did not run',
     [notificationEventVariantKey(IDS.analysisFailed, 'connection')]: 'The model service could not be reached, so no reading was produced. Check the model settings or your network, then try again.',
     [BODY(IDS.analysisFailed)]: 'This analysis did not finish; the timeline shows the failure and the retry.',

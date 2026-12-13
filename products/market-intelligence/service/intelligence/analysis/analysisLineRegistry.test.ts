@@ -86,7 +86,9 @@ const newsBody: NewsInterpretationBody = {
     contradiction: false, verdict: 'supports'
   },
   outlook: {
-    direction: 'bearish', mechanism: '短期偏空。新闻压低风险偏好，若资金流转正则这个判断作废。',
+    // 传导与作废条件分成两格（2026-12-12）：第四段只印 invalidationText，方向不进正文。
+    direction: 'bearish', mechanism: '新闻压低风险偏好，短期对 BTC 偏空。',
+    invalidationText: '若资金流转正、风险偏好回升，这个看法就不成立。',
     watchFor: [{ refKind: 'fact', ref: 'fact-A' }], invalidation: { refKind: 'fact', factId: 'fact-A' }
   },
   gaps: []
@@ -503,7 +505,7 @@ it('推送正文就是五段模板：段 1 用事件时间，没写就不说（�
   expect(withoutEventTime.split('\n')[1]).toBe('币安广场')
   expect(withoutEventTime).not.toContain('09-25')
   // 五段标题按口径顺序出现（段 1 在没有时间时整段不出现）。
-  const order = ['发生了什么', '影响哪个市场', '我的判断'].map(title => withoutEventTime.indexOf(title))
+  const order = ['发生了什么', '影响哪个市场', '什么情况下这个看法会变'].map(title => withoutEventTime.indexOf(title))
   expect(order.every(index => index >= 0)).toBe(true)
   expect([...order].sort((left, right) => left - right)).toEqual(order)
 

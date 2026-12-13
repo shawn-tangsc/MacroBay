@@ -88,7 +88,8 @@ export const analysisConclusionPushPolicy = Object.freeze({
         scheduledOpen: '定时盘口', readerRerun: '读者重跑', unknown: '来源未知'
       }) as Readonly<Record<TriggerOriginCategory, string>>,
       separator: ' · ',
-      reason: '你订阅了信号触发的分析结论提醒。'
+      // 2026-12-13 用户：不要告诉读者他订阅了什么。这条通知不再带理由句。
+      reason: ''
     },
     'en-US': {
       titleByCategory: Object.freeze({
@@ -96,7 +97,7 @@ export const analysisConclusionPushPolicy = Object.freeze({
         marketFlows: 'Market flows', funds: 'Fund flows', dailyBriefing: 'Daily brief', perpetualPosition: 'Perpetual positions', ratePath: 'Rate path', macroRelease: 'Macro release', macroReading: 'Macro reading', macroDaily: 'Daily macro', scheduledOpen: 'Session open', readerRerun: 'Reader re-run', unknown: 'Unknown source'
       }) as Readonly<Record<TriggerOriginCategory, string>>,
       separator: ' · ',
-      reason: 'You subscribed to signal-triggered analysis conclusions.'
+      reason: ''
     }
   }),
   /**

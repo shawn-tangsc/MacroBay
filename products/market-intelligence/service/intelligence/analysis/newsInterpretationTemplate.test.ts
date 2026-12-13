@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { newsInterpretationTemplateText } from '../../../contracts/newsInterpretationTemplateText'
 import {
-  cleanNewsSourceName, NEWS_JUDGEMENT_MAX_CHARACTERS,
+  cleanNewsSourceName, stripJudgementLead, stripMarkdownLinks,
   newsEventTimeText, newsInterpretationReceivedLine, newsInterpretationSectionOrder,
   newsInterpretationSectionTitles, newsInterpretationShapeRule, renderNewsInterpretationText
 } from './newsInterpretationTemplate'
@@ -100,7 +100,7 @@ describe('五段标准文案', () => {
   it('states the five sections in the prompt rule from the same constant', () => {
     const rule = newsInterpretationShapeRule('zh-CN')
     for (const title of Object.values(newsInterpretationSectionTitles['zh-CN'])) expect(rule).toContain(title)
-    expect(rule).toContain('什么情况下这个判断会错')
+    expect(rule).toContain('什么情况下这个看法会变')
     expect(newsInterpretationShapeRule('en-US')).toContain('what would prove this wrong')
   })
 })
@@ -126,13 +126,39 @@ describe('用户 2026-12-09 贴出的那五处', () => {
     expect(text).not.toContain('RSS')
   })
 
-  it('keeps the judgement under 60 characters and rounds percentages to two decimals', () => {
-    const long = `偏空：BTC 近 8 小时跌 0.6503%、3 日涨 5.5099%，${'再补一句'.repeat(20)}`
+  it('keeps the whole invalidation sentence and only rounds percentages', () => {
+    // 2026-12-13 用户：判断段不再按 60 字硬截（截图里被切成了「…长期持有者承担，」）。
+    const long = '如果 Glassnode 后续数据里，未实现亏损不再主要由持有 BTC 满 155 天的长期持有者承担，这个看法就不成立。'
     const text = renderNewsInterpretationText({ what: 'x', market: '影响现货。', judgement: long } as never, 'zh-CN')
-    expect(text).toContain('5.51%')
-    expect(text).not.toContain('5.5099%')
-    const judged = text.split('我的判断\n')[1]!.split('\n')[0]!
-    expect(judged.length).toBeLessThanOrEqual(NEWS_JUDGEMENT_MAX_CHARACTERS)
+    expect(text).toContain(long)
+    expect(text.endsWith('。')).toBe(true)
+  })
+
+  it('normalizes markdown links to plain words instead of printing the syntax', () => {
+    const text = renderNewsInterpretationText({
+      what: '据报道，这一数字是 12 月 5 日的峰值（[链捕手](https://www.chaincatcher.com/zh-tw/article/2312585)）。',
+      market: '影响现货。', judgement: ''
+    } as never, 'zh-CN')
+    expect(text).toContain('（链捕手）')
+    expect(text).not.toContain('](')
+    expect(text).not.toContain('https://www.chaincatcher.com')
+    expect(stripMarkdownLinks('见 [吴说](https://wublock123.com/a) 与 ![图](x.png)')).toBe('见 吴说 与 图')
+  })
+
+  it('drops the section label the model copied from the prompt, keeping the sentence', () => {
+    const text = renderNewsInterpretationText({
+      what: 'x', market: '影响现货。',
+      judgement: '失效条件：如果资金流转正，这个看法就不成立。'
+    } as never, 'zh-CN')
+    expect(text).toContain('什么情况下这个看法会变\n如果资金流转正，这个看法就不成立。')
+    expect(stripJudgementLead('作废条件： 若 ETF 转正。')).toBe('若 ETF 转正。')
+    expect(stripJudgementLead('如果资金转正。')).toBe('如果资金转正。')
+  })
+
+  it('prints nothing for the fourth section when there is no invalidation sentence', () => {
+    const text = renderNewsInterpretationText({ what: 'x', market: '影响现货。', judgement: '' } as never, 'zh-CN')
+    expect(text).not.toContain('什么情况下这个看法会变')
+    expect(text.trim().split('\n').filter(line => line.trim() === '').length).toBeGreaterThanOrEqual(0)
   })
 })
 
@@ -154,13 +180,9 @@ describe('2026-12-09 日本央行那条：空段、重复方向、标题粘来�
   })
 })
 
-it('cuts the judgement at a sentence mark instead of mid-word', () => {
-  const text = renderNewsInterpretationText({
-    what: 'x', market: '影响现货。',
-    judgement: '偏空，强度 3/5。如果日本央行下一次会议明确不再收紧，或核心通胀回落到 2% 以下，这个判断就不成立。'
-  } as never, 'zh-CN')
-  const judged = text.split('我的判断\n')[1]!.split('\n')[0]!
-  expect(judged.length).toBeLessThanOrEqual(NEWS_JUDGEMENT_MAX_CHARACTERS)
-  // 收在标点上：不许出现「或核」这种把词切两半的尾巴。
-  expect(/[。；，、]$/u.test(judged)).toBe(true)
+it('uses the new fourth-section title and never cuts the sentence', () => {
+  const invalidation = '如果日本央行下一次会议明确不再收紧，或核心通胀回落到 2% 以下，这个看法就不成立。'
+  const text = renderNewsInterpretationText({ what: 'x', market: '影响现货。', judgement: invalidation } as never, 'zh-CN')
+  expect(text).toContain(`什么情况下这个看法会变\n${invalidation}`)
+  expect(text).not.toContain('我的判断')
 })

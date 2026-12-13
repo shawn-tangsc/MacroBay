@@ -7,7 +7,7 @@ import { sourceAgentIdOfRun } from './analysisSourceAgent'
 import { repairableRejection } from './analysisModelRepair'
 import { newsPushGateOf } from './analysisNewsPushGate'
 import { buildPublishedTimeline, makeAnalysisRecordId } from './analysisRecordBuilders'
-import { newsEventTimeText, renderNewsInterpretationText } from './newsInterpretationTemplate'
+import { newsPushBodyOf, newsTitleOf } from './newsConclusionCopy'
 import { analysisConclusionPushPolicy } from './analysisConclusionPush'
 import { sourceDisplayNameFor } from '../application/sourceDisplayNames'
 import { buildNewsAnalysisMessages } from './newsAnalysisPrompt'
@@ -106,17 +106,10 @@ export const newsAnalysisLine: AnalysisLine = Object.freeze({
     const triggeredFact = trigger === undefined
       ? undefined
       : deps.snapshot.facts.find(fact => fact.factId === (trigger.factId ?? `triggered-news:${trigger.itemId}`))
-    // 标题优先用**评分那次的中文译文**：快照里触发事实的 value 形如 `偏空 · 强度 4/5｜<标题>｜<引句>`，
-    // 而 `composeFactValue` 写的就是 displayTitle（有译文用译文）——`subjectLabel` 常是英文原文
-    // （2026-12-09 截图：有中文译文却印了英文标题）。
-    const factTitle = (() => {
-      const value = typeof triggeredFact?.value === 'string' ? triggeredFact.value : ''
-      const segment = value.split('｜')[1]?.trim() ?? ''
-      // 只认「看起来像标题」的那一段：夹具/老快照里这一位常是占位符（`title`），
-      // 拿它当标题会印出「刚刚收到消息：title」。
-      return segment.length >= 8 && /[\p{Script=Han}]/u.test(segment) ? segment : undefined
-    })()
-    const newsTitle = factTitle ?? triggeredFact?.subjectLabel?.trim()
+    // 标题优先用**中文译文**：同一条新闻在快照里可能既有英文触发事实、又有带中文标题的同证据
+    // 事实（2026-12-13 截图：有 `title_zh` 却印了英文）。取法一处实现在 `newsConclusionCopy`，
+    // 与推送正文共用，避免「殿上一套、手机一套」。
+    const newsTitle = newsTitleOf(deps.snapshot)
     const newsUrl = triggeredFact?.sourceUrl
       ?? deps.snapshot.evidenceRefs.find(ref => ref.evidenceRefId === triggeredFact?.evidenceRefId)?.sourceUrl
     // 时间轴要写（用户 2026-12-07）：十二生肖殿读的就是时间轴，不写就等于把申猴干的活藏起来。
@@ -180,23 +173,11 @@ export const newsAnalysisLine: AnalysisLine = Object.freeze({
     // 真实时刻（读者时区）、来源名、原文链接。段 2/3/4 从这份结构化记录取，不自造句子。
     // 段 1 第二行是**事件发生时间**（新闻里那件事何时发生），不是发布时间——发布时间在原文链接里，
     // 写了等于废话，更不许拿它顶替（用户 2026-12-07 口径）。正文没写就由模板印固定句。
-    const pushBodyOf = (language: 'zh-CN' | 'en-US'): string => renderNewsInterpretationText({
-      // 首行「刚刚收到消息：<标题>」：标题就是这条新闻的标题（用户 2026-12-09 截图要求同一行）。
-      ...(newsTitle === undefined || newsTitle.length === 0 ? {} : { title: newsTitle }),
-      ...((): { eventTimeText?: string } => {
-        const text = newsEventTimeText(body.what.eventTime, { timeZone: deps.timeZone ?? 'UTC', language })
-        return text === undefined ? {} : { eventTimeText: text }
-      })(),
-      // 来源名必须是**人话**：`binance-square-news` 这种内部 id 不上屏（用户 2026-12-08 截图）。
-      // 取注册表里的展示名（与新闻列表同一个出处 `getIntelligenceSourceDefinition().displayName`）；
-      // 查不到就**不传**，由模板按它自己的兜底处理——绝不回落成 id。
-      ...(sourceNameOf(triggeredFact?.sourceId, language) === undefined ? {} : { sourceLabel: sourceNameOf(triggeredFact?.sourceId, language)! }),
-      what: `${body.what.actor}${body.what.action}`.trim(),
-      market: body.what.whyRelated.trim(),
-      // 判断段＝方向 + 会错的条件（五段口径）。`mechanism` 现在只放传导，作废句在 `invalidationText`。
-      judgement: `${analysisConclusionPushPolicy.conclusionDirectionTerms[language][body.outlook.direction]}。${(body.outlook.invalidationText ?? '').trim()}`,
-      ...(newsUrl === undefined ? {} : { sourceUrl: newsUrl })
-    }, language)
+    // 正文（标题、来源、五段、作废条件）只在 `newsConclusionCopy` 算一次：验收时拿真数据
+    // 跑的就是同一个函数，不是另写一份演示。
+    const pushBodyOf = (language: 'zh-CN' | 'en-US'): string => newsPushBodyOf({
+      snapshot: deps.snapshot, body, language, timeZone: deps.timeZone ?? 'UTC'
+    })
     const noticeBody = { 'zh-CN': pushBodyOf('zh-CN'), 'en-US': pushBodyOf('en-US') } as const
     try {
       const outcome = await deps.notifyAnalysisConclusion({

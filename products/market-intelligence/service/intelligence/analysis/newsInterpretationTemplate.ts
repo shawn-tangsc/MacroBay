@@ -9,7 +9,7 @@ import { newsInterpretationTemplateText } from '../../../contracts/newsInterpret
  * 1. 什么时候 —— 收到/发布时间，**由代码填**（模型不写，也不许改写）；
  * 2. 发生了什么 —— 谁、做了什么、哪家说的；
  * 3. 影响哪个市场 —— 哪个资产/板块 + 传导路径；
- * 4. 我的判断 —— 方向 + 强度 + 什么情况下这个判断会错（指到价位或读数区间）；
+ * 4. 什么情况下这个看法会变 —— 只放作废条件（方向与强度是内部标签，不进正文）；
  * 5. 原文链接 —— 新闻原始 URL，最后一行。
  *
  * 为什么必须有这一处：提示词与推送各拼一套，就会出现「模型按 A 段写、推送按 B 段印」——
@@ -128,9 +128,6 @@ export function normalizePercentText(text: string): string {
   return text.replace(/(\d+\.\d{2,})\s*%/gu, (_whole, number: string) => `${Number(number).toFixed(2)}%`)
 }
 
-/** 判断段长度上限（用户 2026-12-09）：一段话说清方向 + 最关键读数 + 何时不成立。 */
-export const NEWS_JUDGEMENT_MAX_CHARACTERS = 60
-
 /** 内部来源 id 的形状：全小写、短横线分段、没有空格与中文。 */
 const INTERNAL_SOURCE_ID = /^[a-z0-9]+(?:-[a-z0-9]+)+$/u
 
@@ -168,21 +165,23 @@ export function renderNewsInterpretationText(
   const whenLine = [eventTime, sourceName].filter(Boolean).join(' · ')
   const bodies: Partial<Record<NewsInterpretationSectionKey, string>> = {
     when: whenLine,
-    what: input.what.trim(),
-    market: input.market.trim(),
-    judgement: input.judgement.trim()
+    // 正文里不许出现 markdown 链接语法（2026-12-13 截图印出了 `[链捕手](url)`）：只留可读的文字。
+    what: stripMarkdownLinks(input.what).trim(),
+    market: stripMarkdownLinks(input.market).trim(),
+    judgement: stripMarkdownLinks(input.judgement).trim()
   }
   // 段 1 第一行是固定文案（用户 2026-12-07），第二行才是真实时刻——补跑也不会把「刚刚」写进时间行。
   const firstLine = newsInterpretationReceivedLine[language]
-  // 判断段：数字按两位小数、整段不超过 60 字（截断是显示处理，不是判内容）。
+  // 判断段只把百分数收成两位小数；**不截断**（2026-12-13 用户截图：硬切会把作废条件切成半句）。
+  // 长度约束在提示词里（一段 ≤60 字、必须是一句完整的话），代码不做显示裁剪。
   if (bodies.judgement !== undefined && bodies.judgement.length > 0) {
-    bodies.judgement = truncateJudgement(normalizePercentText(bodies.judgement))
+    bodies.judgement = normalizePercentText(stripJudgementLead(bodies.judgement))
   }
   const sections: string[] = []
   // 标题末尾若粘着来源名（采集器把「标题 来源」拼成一条），把它剥下来，来源走自己那一行。
   const headlineText = sourceName === undefined
-    ? (input.title ?? '').trim()
-    : (input.title ?? '').trim().replace(new RegExp(`\\s*${sourceName.replace(/[.*+?^${}()|[\]\\]/gu, '$&')}\\s*$`, 'u'), '').trim()
+    ? stripMarkdownLinks(input.title ?? '').trim()
+    : stripMarkdownLinks(input.title ?? '').trim().replace(new RegExp(`\\s*${sourceName.replace(/[.*+?^${}()|[\]\\]/gu, '$&')}\\s*$`, 'u'), '').trim()
   for (const key of newsInterpretationSectionOrder) {
     if (key === 'source') continue
     const body = bodies[key] ?? ''
@@ -215,7 +214,7 @@ export function newsInterpretationShapeRule(language: 'zh-CN' | 'en-US'): string
         `1. ${titles.when}：由代码填（发布时刻），你不要写；`,
         `2. ${titles.what}：一句话——谁、做了什么、哪家说的；`,
         `3. ${titles.market}：哪个资产或板块、走什么传导；`,
-        `4. ${titles.judgement}：方向 + 强度 + **什么情况下这个判断会错**（指到具体价位或读数区间，不许写「注意风险」）；`,
+        `4. ${titles.judgement}：只写**什么情况下这个看法会变**（一句完整的话、≤60 字，指到具体事件或读数区间，不许写「注意风险」）；方向与强度是内部标签，不要写进正文；`,
         `5. ${titles.source}：由代码填新闻原始链接，你不要写、也不要编 URL。`
       ].join('\n')
     : [
@@ -223,7 +222,7 @@ export function newsInterpretationShapeRule(language: 'zh-CN' | 'en-US'): string
         `1. ${titles.when}: filled by code (publication time); do not write it.`,
         `2. ${titles.what}: one sentence — who did what, said by whom.`,
         `3. ${titles.market}: which asset or sector, through which transmission.`,
-        `4. ${titles.judgement}: direction, strength, and **what would prove this wrong** (a specific price level or reading range; never "watch out for risk").`,
+        `4. ${titles.judgement}: only **what would prove this wrong** (one complete sentence, at most 60 characters, pointing at a specific event or reading range; never "watch out for risk"). Direction and strength are internal labels and must not appear in the text.`,
         `5. ${titles.source}: code fills the original link; do not write or invent a URL.`
       ].join('\n')
 }
@@ -255,13 +254,24 @@ function isFillerOnly(text: string): boolean {
 }
 
 /**
- * 判断段收口：先按 60 字上限截，**尽量切在句读处**（「…或核」这种半句尾巴读者看不懂）。
- * 只动显示长度，不改内容判断。
+ * 正文里的 markdown 链接语法 → 只留可读文字（`[链捕手](https://…)` → `链捕手`）。
+ *
+ * 这是**格式归一，不是判内容**：读者要看到的是「谁说的」，不是一段带括号的链接源码；
+ * 真正的链接在段 5 单独一行印。
  */
-function truncateJudgement(text: string): string {
-  if (text.length <= NEWS_JUDGEMENT_MAX_CHARACTERS) return text
-  const window = text.slice(0, NEWS_JUDGEMENT_MAX_CHARACTERS)
-  const cut = Math.max(window.lastIndexOf('。'), window.lastIndexOf('；'), window.lastIndexOf('，'), window.lastIndexOf('、'))
-  // 切点太靠前（不到一半）就宁可硬截，不然整段只剩方向和半句读数。
-  return cut >= Math.floor(NEWS_JUDGEMENT_MAX_CHARACTERS / 2) ? window.slice(0, cut + 1) : `${window}…`
+/**
+ * 去掉模型照抄题面写下的那截小标题（`失效条件：如果…` → `如果…`）。
+ *
+ * 段标题已经说明这一段是什么，再印一遍就是同一句话说两次。只删这一种出现在**开头**的标签，
+ * 不动句子本身——这不是改内容，是去掉重复。
+ */
+export function stripJudgementLead(text: string): string {
+  return text.replace(/^\s*(?:失效条件|作废条件|什么情况下这个(?:看法|判断)会变?)\s*[:：]\s*/u, '').trim()
+}
+
+export function stripMarkdownLinks(text: string): string {
+  return text
+    .replace(/!?\[([^\]]+)\]\([^)]*\)/gu, '$1')
+    .replace(/!?\[([^\]]+)\]\[[^\]]*\]/gu, '$1')
+    .replace(/<((?:https?:\/\/)[^>\s]+)>/gu, '$1')
 }

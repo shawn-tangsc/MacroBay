@@ -21,10 +21,12 @@ export const newsInterpretationTemplateText: Readonly<{
   }),
   sectionTitles: Object.freeze({
     'zh-CN': Object.freeze({
-      when: '什么时候', what: '发生了什么', market: '影响哪个市场', judgement: '我的判断', source: '原文链接'
+      // 2026-12-13 用户：申猴不判多空，「我的判断」这个标题留着就是个空判断。
+      // 这一段只放作废条件，标题照内容说。
+      when: '什么时候', what: '发生了什么', market: '影响哪个市场', judgement: '什么情况下这个看法会变', source: '原文链接'
     }),
     'en-US': Object.freeze({
-      when: 'When', what: 'What happened', market: 'Which market it affects', judgement: 'My call', source: 'Source'
+      when: 'When', what: 'What happened', market: 'Which market it affects', judgement: 'What would change this view', source: 'Source'
     })
   })
 })
