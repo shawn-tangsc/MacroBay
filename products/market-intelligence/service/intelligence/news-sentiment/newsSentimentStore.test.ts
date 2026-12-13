@@ -841,4 +841,15 @@ describe('v16/v17 · scoring_json 与 strength 可空（迁移跑过线上库后
       .toEqual({ magnitude: 8, systemic: true, sensitivity: 'high' })
     rmSync(dir, { recursive: true, force: true })
   })
+
+  it('strength 停写后：新行写 NULL、读回缺席；老行照旧读回原值（不回填）', () => {
+    const store = createNewsSentimentSqliteStore(':memory:')
+    store.upsertSentiment(sentiment({}))
+    store.upsertSentiment(sentiment({ itemId: 'item-new', strength: undefined, scoredAt: '2026-10-24T12:02:00.000Z' }))
+    // 老行原值不动（列与读映射都保留）。
+    expect(store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')?.strength).toBe(3)
+    // 新行没有 strength：缺席，不补 0/3。
+    expect(store.getLatestSentiment('item-new', '2026-10-24T13:00:00.000Z')?.strength).toBeUndefined()
+  })
+
 })

@@ -41,7 +41,8 @@ export function toSentiment(row: Record<string, unknown>): NewsSentimentRecord {
     publishedAt: String(row.published_at),
     scoredAt: String(row.scored_at),
     polarity: String(row.polarity) as NewsSentimentRecord['polarity'],
-    strength: Number(row.strength),
+    // strength 2026-12-13 起停写：NULL 就是缺席，不许 Number(null)=0 冒充「强度 0」。
+    ...(row.strength == null ? {} : { strength: Number(row.strength) }),
     // 置信可缺席（四问链路不问它）：老列是 not null，`confidence_missing` 记住「不可得」，
     // 读侧交回缺席——下游「缺席就不显示」，不补 50/0 的默认值。
     ...(Number(row.confidence_missing) === 1 ? {} : { confidence: Number(row.confidence) }),

@@ -167,7 +167,6 @@ export function createNewsSentimentItemJudge(deps: {
         // 主流资产那一问的答案与它对应的强度：收标尺改完之后要看分布
         // （「否 + 4」还剩多少条），两个数必须写进同一条日志，否则没法对账。
         mainstream: scored.mainstream,
-        strength: scored.strength,
         impactGrade: scored.impactGrade,
         // 受众那一问的结局：`answered:<前 20 字>` / `empty` / `failed:<码>`。
         // 2026-12-09 事故：库里 735 条受众全空，日志里连「问没问」都看不出来，所以这个字段必须有。
@@ -224,7 +223,6 @@ export function createNewsSentimentItemJudge(deps: {
         kind: 'ok',
         judgment: {
           polarity: scored.polarity,
-          strength: scored.strength,
           ...(scored.impactGrade === undefined ? {} : { impactGrade: scored.impactGrade }),
           // 置信不问：缺席，不填 50/0。
           symbols: [...new Set(symbols)] as NewsSentimentJudgment['symbols'],
@@ -249,7 +247,6 @@ export function createNewsSentimentItemJudge(deps: {
           // 深读闸（v11）：本地模型的「要不要升级」结论 + 一句理由。
           deepRead: scored.deepRead,
           ...(scored.deepReadReason === undefined ? {} : { deepReadReason: scored.deepReadReason }),
-          ...(scored.strengthReason === undefined ? {} : { strengthReason: scored.strengthReason }),
           // 受众标签（开放文本）：模型说什么就是什么，空就不落；原话另存一份（R67 要原文）。
           ...(scored.audience === undefined ? {} : { audienceTag: scored.audience }),
           ...(scored.audienceRaw === undefined ? {} : { audienceRaw: scored.audienceRaw }),

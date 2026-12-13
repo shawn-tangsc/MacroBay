@@ -872,11 +872,8 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
     const invokeText = vi.fn(async (request: { taskId: string; messages: readonly { content: string }[] }) => {
       const text = request.messages.map((message) => message.content).join('\n')
       // 受众问的题面（2026-12-09 改成「这群人叫什么」）：按题面里那句独有的话认，不用旧措辞。
-      // 强度依据问（2026-12-11）的题面里也带 `strength:`，必须排在「理由」之前按它自己的题面认。
       const field = text.includes('magnitude=1-10')
         ? 'impactgrade'
-        : text.includes('而不是更高或更低一档')
-        ? 'strengthreason'
         : text.includes('值得深读')
         ? 'deepread'
         : text.includes('这群人叫什么')
@@ -887,11 +884,9 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
             ? 'mainstream'
             : text.includes('eventKind')
               ? 'direction'
-              : text.includes('integer from 1 to 5')
-                ? 'strength'
-                : text.includes('strength:')
-                  ? 'reason'
-                  : 'title'
+              : text.includes('写结论') || text.includes('Write one conclusion')
+                ? 'reason'
+                : 'title'
       asked.push(field)
       if (options.failCalls === true) {
         return { ok: false as const, errorCode: 'provider-error', httpStatus: 502, responseBodyPreview: 'bad gateway from model host', trace: { taskId: 't', durationMs: 1 } }
@@ -901,10 +896,8 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
         facts: answers.facts ?? [`facts: 交易所被盗，主流资产承压。\nquotes: ${BODY.slice(0, 40)}`],
         audience: answers.audience ?? ['做 ETH 合约的短线交易者'],
         deepread: answers.deepread ?? ['否'],
-        strengthreason: answers.strengthreason ?? ['影响 BTC 现货 ETF 资金面'],
         direction: answers.direction ?? ['bearish | BTC,ETH | exploit'],
         mainstream: answers.mainstream ?? ['是'],
-        strength: answers.strength ?? ['4'],
         impactgrade: answers.impactgrade ?? ['magnitude=7 | systemic=否 | sensitivity=中'],
         reason: answers.reason ?? ['交易所被盗，主流资产承压'],
         title: answers.title ?? ['交易所被盗']
@@ -945,16 +938,15 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
     const result = await service.scoreItems({})
 
     // 中文界面 7 次：事实 / 方向 / 主流资产 / 强度 / 结论 / 标题 / 受众（每问只问一次）。
-    expect(result).toMatchObject({ processed: 1, unjudged: 0, modelCalls: 9 })
-    expect(asked).toEqual(['facts', 'direction', 'mainstream', 'strength', 'impactgrade', 'reason', 'title', 'audience', 'deepread'])
-    expect(invokeText).toHaveBeenCalledTimes(9)
+    expect(result).toMatchObject({ processed: 1, unjudged: 0, modelCalls: 8 })
+    expect(asked).toEqual(['facts', 'direction', 'mainstream', 'impactgrade', 'reason', 'title', 'audience', 'deepread'])
+    expect(invokeText).toHaveBeenCalledTimes(8)
     // 语言只读一次（评分那一刻），不在每问里各读一遍。
     expect(getAppLanguage).toHaveBeenCalledTimes(1)
 
     const record = store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')
     expect(record).toMatchObject({
       polarity: 'bearish',
-      strength: 4,
       eventKind: 'exploit',
       reasonText: '偏空：交易所被盗，主流资产承压',
       reasonState: 'done',
@@ -1006,25 +998,14 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
     const result = await service.scoreItems({})
 
     // 英文界面整问跳过标题：事实 / 方向 / 主流资产 / 强度 / 结论 / 受众 = 6 次。
-    expect(result).toMatchObject({ processed: 1, modelCalls: 8 })
-    expect(asked).toEqual(['facts', 'direction', 'mainstream', 'strength', 'impactgrade', 'reason', 'audience', 'deepread'])
-    expect(invokeText).toHaveBeenCalledTimes(8)
+    expect(result).toMatchObject({ processed: 1, modelCalls: 7 })
+    expect(asked).toEqual(['facts', 'direction', 'mainstream', 'impactgrade', 'reason', 'audience', 'deepread'])
+    expect(invokeText).toHaveBeenCalledTimes(7)
     const record = store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')
     expect(record?.titleZh).toBeUndefined()
     expect(record?.titleTranslationState).toBe('not-needed')
     expect(record?.reasonText).toBe('bearish: An exchange was drained and majors are selling off.')
     expect(record?.scoredLanguage).toBe('en-US')
-  })
-
-  it('强度依据落库：只对要推送的条目问，答了就落进 strength_reason', async () => {
-    const { store, service, invokeText } = await fieldHarness({
-      language: 'zh-CN',
-      answers: { deepread: ['是：牵涉 ETF 资金面'], strengthreason: ['影响 BTC 现货 ETF 资金面，未触及趋势'] }
-    })
-    await service.scoreItems({})
-    const record = store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')
-    expect(record?.strengthReason).toBe('影响 BTC 现货 ETF 资金面')
-    expect(invokeText).toHaveBeenCalledTimes(10)
   })
 
   it('正文不可用 → 不在本地评，记成 escalated:body-missing（不是 unscored）', async () => {
@@ -1100,7 +1081,7 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
     expect(store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')).toBeUndefined()
   })
 
-  it('结论问不到（只问一次）→ 极性与强度照写、记具名失败码；判定不受拖累', async () => {
+  it('结论问不到（只问一次）→ 极性照写、记具名失败码；判定不受拖累', async () => {
     const { store, service } = await fieldHarness({
       language: 'zh-CN',
       answers: { reason: ['', '偏空：这次不许被问到'] }
@@ -1109,7 +1090,7 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
 
     expect(result).toMatchObject({ processed: 1 })
     const record = store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')
-    expect(record).toMatchObject({ polarity: 'bearish', strength: 4, reasonState: 'failed:model-invalid-output' })
+    expect(record).toMatchObject({ polarity: 'bearish', reasonState: 'failed:model-invalid-output' })
     expect(record?.reasonText).toBeUndefined()
   })
 

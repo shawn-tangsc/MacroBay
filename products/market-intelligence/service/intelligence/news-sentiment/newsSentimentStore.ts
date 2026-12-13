@@ -245,7 +245,7 @@ export function createNewsSentimentSqliteStore(filePath: string) {
         record.publishedAt,
         record.scoredAt,
         record.polarity,
-        record.strength,
+        record.strength ?? null, // strength 停写后落 NULL（列 v17 已可空），不写 0 冒充。
         // 问不到置信：老列是 not null，写 0 会看起来像「很不确定」，所以另用一位记住「不可得」。
         record.confidence ?? 0,
         JSON.stringify(record.symbols),

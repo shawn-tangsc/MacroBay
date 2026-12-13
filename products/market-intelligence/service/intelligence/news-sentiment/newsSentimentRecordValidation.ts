@@ -29,7 +29,8 @@ export function assertSentiment(record: NewsSentimentRecord): void {
   assertIso(record.publishedAt)
   assertIso(record.scoredAt)
   if (!isNewsPolarity(record.polarity)) throw new Error('invalid-news-sentiment')
-  if (!Number.isInteger(record.strength) || record.strength < 1 || record.strength > 5) {
+  // strength 2026-12-13 起停写：可以缺席；有值时仍必须是 1–5 的整数（旧行照旧校验）。
+  if (record.strength !== undefined && (!Number.isInteger(record.strength) || record.strength < 1 || record.strength > 5)) {
     throw new Error('invalid-news-sentiment')
   }
   // 置信可以问不到（2026-12-08）：缺席/null 是「不可得」，与 0 分（很不确定）不是一件事。

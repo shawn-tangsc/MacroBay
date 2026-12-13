@@ -22,7 +22,8 @@ export type NewsSentimentJudgementRead = Readonly<{
   /** 中文译文；缺席＝没译文，调用方回落原文。 */
   titleZh?: string
   polarity: NewsPolarity
-  strength: number
+  /** 评分链 2026-12-13 起停写；老行仍有，新行缺席。 */
+  strength?: number
   /** 判定结论一句（可能自带「偏空：」这类方向前缀，去前缀是纯函数的事）。 */
   reasonText?: string
 }>
@@ -57,7 +58,7 @@ export function newsSentimentJudgementOf(
   return {
     itemId: id,
     polarity: record.polarity,
-    strength: record.strength,
+    ...(record.strength === undefined ? {} : { strength: record.strength }),
     ...(title === undefined ? {} : { title }),
     ...(titleZh === undefined ? {} : { titleZh }),
     ...(reasonText === undefined ? {} : { reasonText })

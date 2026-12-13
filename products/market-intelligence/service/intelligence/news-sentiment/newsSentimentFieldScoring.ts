@@ -13,9 +13,7 @@ import {
   audienceFollowUpMessages,
   audienceNeedsFollowUp,
   parseDeepReadAnswer,
-  parseStrengthReasonAnswer,
   parseMainstreamAnswer,
-  parseStrengthAnswer,
   parseTitleAnswer,
   stripTemplateTokens,
   type FieldQuestion,
@@ -43,7 +41,6 @@ export * from './newsSentimentFieldQuestions'
 
 export { entitiesOf, parseConclusionAnswer, parseDirectionAnswer } from './newsSentimentDirectionParsers'
 export { DIRECTION_SYSTEM, NEWS_SENTIMENT_EVENT_KIND_CRITERIA } from './newsSentimentDirectionPrompt'
-export { NEWS_SENTIMENT_STRENGTH_RULES, STRENGTH_SYSTEM } from './newsSentimentStrengthPrompt'
 export { FACTS_SYSTEM, FIELD_FACTS_MAX_CHARS, parseFactsAnswer } from './newsSentimentFactsExtraction'
 
 export function fieldFailureCode(errorCode: string | undefined): NewsSentimentModelFailureCode {
@@ -89,8 +86,7 @@ export type FieldScoringResult =
   | Readonly<{
     ok: true
     polarity: NewsSentimentJudgment['polarity']
-    strength: number
-    /** GDELT 三字段（2026-12-13 接进链）：问不到就缺席；坏一段只丢那一段，不回落 strength。 */
+    /** GDELT 三字段（2026-12-13 接进链）：问不到就缺席；坏一段只丢那一段，不回落旧强度。 */
     impactGrade?: NewsMagnitude
     /**
      * 事实段（只摘录、不判断）：`text` 是中文事实描述，`quotes.verified` 表示这句话在正文里找得到。
@@ -126,10 +122,6 @@ export type FieldScoringResult =
     deepRead: NewsSentimentDeepRead
     /** 深读的一句理由（≤30 字）；空就不落。 */
     deepReadReason?: string
-    /**
-     * 强度依据（≤20 字）：只对要推送的条目问，拿不到就缺席。
-     */
-    strengthReason?: string
     /** 一句结论（方向词开头 + 最关键事实）；问不到就缺席（记 `reasonState`）。 */
     reason?: string
     reasonState: FieldReasonState
@@ -151,7 +143,7 @@ export type FieldScoringResult =
   }>
   | Readonly<{
     ok: false
-    code: 'field-invalid:direction' | 'field-invalid:strength'
+    code: 'field-invalid:direction'
     calls: number
     durations: readonly number[]
     /** 服务端报的**真实** prompt_tokens（每问一条；服务端不回用量时这一问缺席）。 */
@@ -175,7 +167,7 @@ export async function scoreWithFieldQuestions(input: {
   // 事实问两语都跑；中文界面再跑方向/强度/理由/中文标题 = 5 问，英文界面跳过标题问 = 4 问。
   const asksChineseTitle = input.language === 'zh-CN'
   const durations: number[] = []
-  const estimated: Record<FieldQuestion, number> = { facts: 0, direction: 0, mainstream: 0, strength: 0, impactgrade: 0, reason: 0, title: 0, audience: 0, deepread: 0, strengthreason: 0 }
+  const estimated: Record<FieldQuestion, number> = { facts: 0, direction: 0, mainstream: 0, impactgrade: 0, reason: 0, title: 0, audience: 0, deepread: 0 }
   const promptTokens: Record<string, number> = {}
   const truncated: Record<string, number> = {}
   // 每次调用记两件事：服务端报的真实 prompt_tokens（有就记）与本问因预算被截掉的正文字数。
@@ -190,30 +182,25 @@ export async function scoreWithFieldQuestions(input: {
   let factsBody: number = FIELD_TOKEN_BUDGET.factsBodyChars
   let directionBody: number = FIELD_TOKEN_BUDGET.directionBodyChars
   let mainstreamBody: number = FIELD_TOKEN_BUDGET.mainstreamBodyChars
-  let strengthBody: number = FIELD_TOKEN_BUDGET.strengthBodyChars
   let impactGradeBody: number = FIELD_TOKEN_BUDGET.impactGradeBodyChars
   let reasonBody: number = FIELD_TOKEN_BUDGET.reasonBodyChars
   let audienceBody: number = FIELD_TOKEN_BUDGET.audienceBodyChars
   let deepReadBody: number = FIELD_TOKEN_BUDGET.deepReadBodyChars
-  let strengthReasonBody: number = FIELD_TOKEN_BUDGET.strengthReasonBodyChars
   let title = input.title
   const total = (): number =>
-    estimated.facts + estimated.direction + estimated.mainstream + estimated.strength + estimated.impactgrade
-    + estimated.reason + estimated.title + estimated.audience + estimated.deepread + estimated.strengthreason
+    estimated.facts + estimated.direction + estimated.mainstream + estimated.impactgrade
+    + estimated.reason + estimated.title + estimated.audience + estimated.deepread
   for (let guard = 0; guard < 120; guard += 1) {
     estimated.facts = fitMessages('facts', { ...input, title }, factsBody).estimated
     estimated.direction = fitMessages('direction', { ...input, title }, directionBody).estimated
     estimated.mainstream = fitMessages('mainstream', { ...input, title }, mainstreamBody).estimated
-    estimated.strength = fitMessages('strength', { ...input, title, directionLine }, strengthBody).estimated
     estimated.impactgrade = fitMessages('impactgrade', { ...input, title }, impactGradeBody).estimated
     estimated.reason = fitMessages('reason', { ...input, title, directionLine }, reasonBody).estimated
     estimated.title = asksChineseTitle ? fitMessages('title', { ...input, title }, 0).estimated : 0
     estimated.audience = fitMessages('audience', { ...input, title, directionLine }, audienceBody).estimated
     estimated.deepread = fitMessages('deepread', { ...input, title, directionLine }, deepReadBody).estimated
-    estimated.strengthreason = fitMessages('strengthreason', { ...input, title, directionLine }, strengthReasonBody).estimated
     if (total() <= FIELD_TOKEN_BUDGET.perItem) break
-    if (strengthBody > 0) strengthBody = Math.max(0, strengthBody - 300)
-    else if (reasonBody > 0) reasonBody = Math.max(0, reasonBody - 300)
+    if (reasonBody > 0) reasonBody = Math.max(0, reasonBody - 300)
     else if (mainstreamBody > 0) mainstreamBody = Math.max(0, mainstreamBody - 300)
     else if (directionBody > 0) directionBody = Math.max(0, directionBody - 300)
     else if (factsBody > 0) factsBody = Math.max(0, factsBody - 300)
@@ -266,23 +253,8 @@ export async function scoreWithFieldQuestions(input: {
     mainstream = result.ok ? parseMainstreamAnswer(result.text) : undefined
   }
 
-  // 强度：**一次**，同方向一样的口径。
-  let strength: number | undefined
-  {
-    calls += 1
-    const built = fitMessages('strength', { ...input, title, directionLine, mainstream }, strengthBody)
-    estimated.strength = built.estimated
-    const result = await input.call('strength', built.messages, maxTokens.strength)
-    noteCall('strength', result, built.truncatedChars)
-    durations.push(result.durationMs)
-    strength = result.ok ? parseStrengthAnswer(result.text) : undefined
-  }
-  if (strength === undefined) {
-    return { ok: false, code: 'field-invalid:strength', calls, durations, promptTokens, truncated, estimatedInputTokens: estimated, maxTokens }
-  }
-
   // GDELT 三字段（用户 2026-12-12 定口径，2026-12-13 接进链）：一行三段、纯文本、按 `|` 切。
-  // 坏一段只丢那段、不判失败；整段答不出就缺席——**不回落 strength、不编默认值**。
+  // 坏一段只丢那段、不判失败；整段答不出就缺席——**不回落旧强度、不编默认值**。
   let impactGrade: NewsMagnitude | undefined
   {
     calls += 1
@@ -307,7 +279,7 @@ export async function scoreWithFieldQuestions(input: {
   let reasonError: NewsSentimentModelFailureCode | undefined
   {
     calls += 1
-    const built = fitMessages('reason', { ...input, title, directionLine, strength }, reasonBody)
+    const built = fitMessages('reason', { ...input, title, directionLine }, reasonBody)
     estimated.reason = built.estimated
     const result = await input.call('reason', built.messages, maxTokens.reason)
     noteCall('reason', result, built.truncatedChars)
@@ -401,7 +373,7 @@ export async function scoreWithFieldQuestions(input: {
   let deepReadReason: string | undefined
   {
     calls += 1
-    const built = fitMessages('deepread', { ...input, title, directionLine, mainstream, strength }, deepReadBody)
+    const built = fitMessages('deepread', { ...input, title, directionLine, mainstream }, deepReadBody)
     estimated.deepread = built.estimated
     const result = await input.call('deepread', built.messages, maxTokens.deepread)
     noteCall('deepread', result, built.truncatedChars)
@@ -413,23 +385,9 @@ export async function scoreWithFieldQuestions(input: {
     }
   }
 
-  // 第 9 问：强度依据（用户 2026-12-11）。**只对要推送的条目问**——
-  // 深读=yes 且 影响主流资产（mainstream 为真）；不推送的条目问了也没人看，白花一次调用。
-  let strengthReason: string | undefined
-  if (deepRead === 'yes' && mainstream === true) {
-    calls += 1
-    const built = fitMessages('strengthreason', { ...input, title, directionLine, mainstream, strength }, strengthReasonBody)
-    estimated.strengthreason = built.estimated
-    const result = await input.call('strengthreason', built.messages, maxTokens.strengthreason)
-    noteCall('strengthreason', result, built.truncatedChars)
-    durations.push(result.durationMs)
-    strengthReason = result.ok ? parseStrengthReasonAnswer(result.text) : undefined
-  }
-
   return {
     ok: true,
     polarity: direction.polarity,
-    strength,
     ...(impactGrade === undefined ? {} : { impactGrade }),
     ...(fact === undefined ? {} : { fact }),
     factState,
@@ -441,7 +399,6 @@ export async function scoreWithFieldQuestions(input: {
     audienceFollowUp,
     deepRead,
     ...(deepReadReason === undefined ? {} : { deepReadReason }),
-    ...(strengthReason === undefined ? {} : { strengthReason }),
     ...(reason === undefined ? {} : { reason }),
     reasonState,
     ...(titleZh === undefined ? {} : { titleZh }),

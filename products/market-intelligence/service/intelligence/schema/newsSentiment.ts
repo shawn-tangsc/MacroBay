@@ -273,11 +273,11 @@ export type NewsSentimentTitleTranslationState =
 export type NewsSentimentJudgment = {
   polarity: NewsPolarity
   /**
-   * 强度 1–5。**列已可空**（v17）：量级口径改成 GDELT 三字段后这一位不再由评分写。
-   * 类型放宽（`number | undefined`）与 20 处消费方的「缺席就不显示」同三字段那一笔落，
-   * 否则一次性红掉整棵树。
+   * 强度 1–5。**列已可空**（v17），且 2026-12-13 起**评分链不再写它**（量级口径由 GDELT
+   * 三字段表达，strength 是第二套强度）。字段与列保留：老行照旧读回，新行写 NULL；
+   * 类型放成可缺席，消费方按「缺席就不显示/不判」处理，不回落、不补值。
    */
-  strength: number
+  strength?: number
   /**
    * GDELT 三字段（2026-12-12 定，2026-12-13 接进评分链）：各存各的、互不推导。
    * 旧行/问不到＝缺席；不拿 strength 换算，也不写空对象。

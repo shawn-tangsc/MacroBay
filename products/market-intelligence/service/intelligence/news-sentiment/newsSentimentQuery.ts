@@ -46,7 +46,8 @@ export type NewsSentimentItemView = {
   publishedAt: string
   scoredAt: string
   polarity: NewsPolarity
-  strength: number
+  /** 评分链 2026-12-13 起停写；老行仍有，新行缺席，下游缺席就不显示。 */
+  strength?: number
   /** 置信可缺席（四问链路不问它）：缺席＝不可得，下游不显示，不补 50/0。 */
   confidence?: number
   symbols: NewsSentimentSymbol[]
@@ -356,7 +357,7 @@ function toItemView(
     publishedAt: row.publishedAt,
     scoredAt: row.scoredAt,
     polarity: row.polarity,
-    strength: row.strength,
+    ...(row.strength === undefined ? {} : { strength: row.strength }),
     ...(row.confidence === undefined ? {} : { confidence: row.confidence }),
     symbols: row.symbols,
     reasonCode: row.reasonCode,

@@ -19,7 +19,8 @@ export function toBriefingNewsItem(item: NewsSentimentItemView, locale: 'zh-CN' 
     sourceName: item.sourceName,
     publishedAt: item.publishedAt,
     polarity: item.polarity,
-    strength: item.strength,
+    // strength 停写后新档没有这个字段：有才写，不补 0/3。
+    ...(item.strength === undefined ? {} : { strength: item.strength }),
     // 置信可缺席（四问链路不问它）：缺席就整个字段不出，不填 0 冒充「很不确定」。
     ...(item.confidence === undefined ? {} : { confidence: item.confidence }),
     symbols: Object.freeze([...item.symbols])

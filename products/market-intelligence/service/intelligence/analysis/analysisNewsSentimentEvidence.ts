@@ -203,7 +203,8 @@ export async function appendAnalysisNewsSentiment(
 /** 合成一条舆情事实的值时最少要有的字段；窗口事实与触发项事实共用同一套写法。 */
 export type ComposableSentimentItem = Readonly<{
   polarity: NewsPolarity
-  strength: number
+  /** 2026-12-13 起评分链停写：缺席就不印强度那一段，不写假数。 */
+  strength?: number
   /** 可选：问不到就不印那一段。 */
   confidence?: number
   symbols: readonly NewsSentimentSymbol[]
@@ -216,7 +217,9 @@ export function composeFactValue(item: ComposableSentimentItem, quote?: string):
   // 置信缺席就整段不印（用户 2026-12-08「问不到就 NULL，不许填假数」）：`confidence 0%` 会读成
   // 「模型说完全不可信」，那是另一句话。
   const confidence = typeof item.confidence === 'number' ? ` · confidence ${Math.round(item.confidence)}%` : ''
-  const head = `${item.polarity} · strength ${item.strength}/5${confidence}｜${title.slice(0, MARKET_ANALYSIS_CONTRACT_POLICY.maximumModelFieldCharacters)}`
+  // 强度停写后缺席：整段不印，绝不写成 `strength undefined/5`。
+  const strength = typeof item.strength === 'number' ? ` · strength ${item.strength}/5` : ''
+  const head = `${item.polarity}${strength}${confidence}｜${title.slice(0, MARKET_ANALYSIS_CONTRACT_POLICY.maximumModelFieldCharacters)}`
   // 源摘录只在有、且与标题不同时追加：规则引擎的摘录就是标题截断，重复两遍只是噪音。
   const trimmed = quote?.trim() ?? ''
   if (!trimmed || trimmed === title.trim()) return head

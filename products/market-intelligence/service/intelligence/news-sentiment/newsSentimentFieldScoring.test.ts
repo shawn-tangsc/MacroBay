@@ -4,7 +4,6 @@ import { createStructuredModelInvocationService, stripChatTemplateTokens } from 
 import { createDefaultProviderState } from '@platform/ai/providers/providerStore'
 
 import { NEWS_SENTIMENT_EVENT_KINDS, NEWS_SENTIMENT_MODEL_FAILURE_CODES } from '../schema/newsSentiment'
-import { NEWS_SENTIMENT_STRENGTH_SCALE } from './newsSentimentModel'
 import { buildNewsSentimentMessages } from './newsSentimentModel'
 import {
   FACTS_SYSTEM,
@@ -26,15 +25,10 @@ import {
   parseDeepReadAnswer,
   DEEP_READ_SYSTEM,
   AUDIENCE_SYSTEM,
-  STRENGTH_REASON_SYSTEM,
-  parseStrengthReasonAnswer,
-  parseStrengthAnswer,
   parseTitleAnswer,
   scoreWithFieldQuestions,
   type FieldCall,
-  type FieldQuestionMessage,
-  NEWS_SENTIMENT_STRENGTH_RULES,
-  STRENGTH_SYSTEM
+  type FieldQuestionMessage
 } from './newsSentimentFieldScoring'
 
 const BODY = 'A'.repeat(1500) + 'ZZZ-MARKER' + 'A'.repeat(4489) + 'B'.repeat(6000)
@@ -47,10 +41,13 @@ const TITLE = 'Fed holds rates steady as inflation cools'
 const DEFAULT_FACTS = 'facts: 交易所被盗，主流资产承压。\nquotes: AAAAAAAAAAAAAAAAAAAA'
 
 function mockCall(answers: Record<string, string[]>) {
-  const messages: Record<string, FieldQuestionMessage[][]> = { facts: [], direction: [], mainstream: [], strength: [], impactgrade: [], reason: [], title: [], audience: [], deepread: [], strengthreason: [] }
+  const messages: Record<string, FieldQuestionMessage[][]> = { facts: [], direction: [], mainstream: [], impactgrade: [], reason: [], title: [], audience: [], deepread: [] }
+  /** 这一轮实际问过哪些字段（用来钉「strength 那一问已经退役」）。 */
+  const fields: string[] = []
   // 一问一次（用户 2026-12-09「回问即引导」）：answers[field] 只取第一个值，
   // messages[field] 的长度就是这一问的实际调用次数——长度 2 就说明有人把重试加回来了。
   const call = vi.fn(async (field: string, sent: readonly FieldQuestionMessage[]) => {
+    fields.push(field)
     messages[field]!.push([...sent])
     const text = answers[field]?.[0]
       ?? (field === 'deepread'
@@ -65,7 +62,7 @@ function mockCall(answers: Record<string, string[]>) {
     // 服务端报的真实用量：每问都带一条，日志才有 prompt_tokens 可记。
     return { ok: true as const, text, durationMs: 10, promptTokens: 100 }
   }) as unknown as FieldCall
-  return { call, messages }
+  return { call, messages, fields }
 }
 
 
@@ -105,7 +102,7 @@ describe('五问字段流（中文界面）', () => {
     expect(result.audienceRaw).toBe('关注量子计算安全的长期持币者')
   })
 
-  it('五问各回一个合规答案：事实/极性/强度/理由/实体/事件类/译文，5 次调用', async () => {
+  it('八问各回一个合规答案：事实/极性/主流/量级/理由/译文/受众/深读，8 次调用', async () => {
     const { call } = mockCall({
       direction: ['bearish | BTC,ETF | exploit'],
       strength: ['4'],
@@ -117,26 +114,24 @@ describe('五问字段流（中文界面）', () => {
     if (!result.ok) return
     expect(result).toMatchObject({
       polarity: 'bearish',
-      strength: 4,
       reason: '偏空：交易所被盗，主流资产承压',
       reasonState: 'done',
       titleZh: '美联储维持利率不变',
       titleTranslationState: 'done',
       scoredLanguage: 'zh-CN',
       eventKind: 'exploit',
-      calls: 9
+      calls: 8
     })
     expect(result.entities).toEqual([
       { name: 'BTC', kind: 'asset' },
       { name: 'ETF', kind: 'org' }
     ])
-    expect(result.durations).toHaveLength(9)
+    expect(result.durations).toHaveLength(8)
     expect(result.estimatedInputTokens.facts).toBeGreaterThan(0)
     expect(result.estimatedInputTokens.direction).toBeGreaterThan(0)
-    expect(result.estimatedInputTokens.strength).toBeGreaterThan(0)
     expect(result.estimatedInputTokens.reason).toBeGreaterThan(0)
     expect(result.estimatedInputTokens.title).toBeGreaterThan(0)
-    expect(result.maxTokens).toEqual({ facts: 200, direction: 64, mainstream: 8, strength: 32, impactgrade: 40, reason: 80, title: 100, audience: 24, deepread: 80, strengthreason: 60 })
+    expect(result.maxTokens).toEqual({ facts: 200, direction: 64, mainstream: 8, impactgrade: 40, reason: 80, title: 100, audience: 24, deepread: 80 })
   })
 
   it('方向带一句解释但只要闭集词唯一就接受；实体空、事件类闭集外归 other', async () => {
@@ -154,22 +149,6 @@ describe('五问字段流（中文界面）', () => {
     expect(result.eventKind).toBe('other')
   })
 
-  it('强度回 strong → 只问一次，不追问第二遍；这一条不写判定、不判失败', async () => {
-    const { call, messages } = mockCall({
-      direction: ['neutral | | other'],
-      strength: ['strong', '4'],
-      reason: ['理由'],
-      title: ['译文']
-    })
-    const result = await scoreWithFieldQuestions({ ...base, call })
-    // 第二次备着的那句 `4` 不许被问到：追问一题、还在追问里加「只回一个词」，
-    // 本身就是在把答案往我们要的方向带（用户 2026-12-09）。
-    expect(messages.strength).toHaveLength(1)
-    expect(result).toMatchObject({ ok: false, code: 'field-invalid:strength', calls: 4 })
-    expect(messages.reason).toHaveLength(0)
-    expect(messages.title).toHaveLength(0)
-  })
-
   it('方向一次无效 → 不追问、不写判定，一问都不往后走', async () => {
     const { call, messages } = mockCall({
       direction: ['sideways | BTC | other', 'neutral | BTC | other'],
@@ -181,36 +160,30 @@ describe('五问字段流（中文界面）', () => {
     expect(messages.direction).toHaveLength(1)
     // 事实 1 + 方向 1：方向没答出来就停在这里，后面的问一次都不问。
     expect(result).toMatchObject({ ok: false, code: 'field-invalid:direction', calls: 2 })
-    expect(messages.strength).toHaveLength(0)
+    expect(messages.impactgrade).toHaveLength(0)
   })
 
-  it('主流资产这一问在强度之前，答案随题面进强度问（档位仍由模型定）', async () => {
+  it('主流资产这一问在深读之前，答案随题面进深读问', async () => {
     const { call, messages } = mockCall({
       direction: ['neutral | | other'],
       mainstream: ['否'],
-      strength: ['4'],
       reason: ['理由'],
       title: ['译文']
     })
     const result = await scoreWithFieldQuestions({ ...base, call })
     expect(result.ok).toBe(true)
     if (!result.ok) return
-    // 题面里问的是「是否直接影响主流资产」，强度题面带着上一问的答案。
     const mainstreamSystem = messages.mainstream![0]!.find((message) => message.role === 'system')!.content
     expect(mainstreamSystem).toContain('BTC/ETH')
-    const strengthUser = messages.strength![0]!.find((message) => message.role === 'user')!.content
-    expect(strengthUser).toContain('mainstream: 否')
-    // **代码不降档**：模型说「否」但它自己判了 4，落库就是 4。
-    // 谁加了「否 → 降到 3」这类分支，这条就红（用规则改 AI 输出是团队红线）。
+    const deepReadUser = messages.deepread![0]!.find((message) => message.role === 'user')!.content
+    expect(deepReadUser).toContain('mainstream: 否')
     expect(result.mainstream).toBe(false)
-    expect(result.strength).toBe(4)
   })
 
-  it('主流资产这一问没答出来 → 强度题面写 unanswered，不猜一个值顶上', async () => {
+  it('主流资产这一问没答出来 → 深读题面写 unanswered，不猜一个值顶上', async () => {
     const { call, messages } = mockCall({
       direction: ['neutral | | other'],
       mainstream: ['说不好'],
-      strength: ['3'],
       reason: ['理由'],
       title: ['译文']
     })
@@ -218,18 +191,8 @@ describe('五问字段流（中文界面）', () => {
     expect(result.ok).toBe(true)
     if (!result.ok) return
     expect(result.mainstream).toBeUndefined()
-    const strengthUser = messages.strength![0]!.find((message) => message.role === 'user')!.content
-    expect(strengthUser).toContain('mainstream: unanswered')
-    expect(result.strength).toBe(3)
-  })
-
-  it('强度题面带今天那四条被判成 4 的反例（观点句/单笔转账/小规模/非主流平台）', () => {
-    expect(NEWS_SENTIMENT_STRENGTH_RULES.antiExamples).toContain('single 50 BTC transfer')
-    expect(NEWS_SENTIMENT_STRENGTH_RULES.antiExamples).toContain('an analyst said')
-    expect(NEWS_SENTIMENT_STRENGTH_RULES.antiExamples).toContain('small size')
-    expect(NEWS_SENTIMENT_STRENGTH_RULES.antiExamples).toContain('not a mainstream venue')
-    expect(STRENGTH_SYSTEM).toContain(NEWS_SENTIMENT_STRENGTH_RULES.antiExamples)
-    expect(STRENGTH_SYSTEM).toContain(NEWS_SENTIMENT_STRENGTH_RULES.mainstreamAnswer)
+    const deepReadUser = messages.deepread![0]!.find((message) => message.role === 'user')!.content
+    expect(deepReadUser).toContain('mainstream: unanswered')
   })
 
   it('五问的题面里没有「只回一个词」那类追问提示（旧的第二次调用专属尾句已删）', async () => {
@@ -240,13 +203,27 @@ describe('五问字段流（中文界面）', () => {
       title: ['译文']
     })
     await scoreWithFieldQuestions({ ...base, call })
-    for (const field of ['facts', 'direction', 'strength', 'reason', 'title', 'audience', 'deepread'] as const) {
+    for (const field of ['facts', 'direction', 'mainstream', 'impactgrade', 'reason', 'title', 'audience', 'deepread'] as const) {
       const system = messages[field]![0]!.find((message) => message.role === 'system')!.content
       expect(system, field).not.toContain('Reply with ONLY')
       expect(system, field).not.toContain('no other words')
     }
   })
 })
+
+  it('strength 那一问已退役：评分链不再问 strength/strengthreason，结果里也没有这两项', async () => {
+    const { call, fields } = mockCall({
+      direction: ['bearish | BTC | exploit'],
+      reason: ['理由'],
+      title: ['译文'],
+      impactgrade: ['magnitude=7 | systemic=是 | sensitivity=中']
+    })
+    const result = await scoreWithFieldQuestions({ ...base, call })
+    expect(fields).not.toContain('strength')
+    expect(fields).not.toContain('strengthreason')
+    expect(result.ok && 'strength' in result).toBe(false)
+    expect(result.ok && 'strengthReason' in result).toBe(false)
+  })
 
 describe('GDELT 三字段：问一次、按段解析、缺席不回落', () => {
   it('三字段齐：magnitude/systemic/sensitivity 原样进结果', async () => {
@@ -281,7 +258,7 @@ describe('GDELT 三字段：问一次、按段解析、缺席不回落', () => {
     expect(result.impactGrade).toEqual({ systemic: false, sensitivity: 'medium' })
   })
 
-  it('整段乱答 → 缺席，不回落 strength、不编默认值；strength 仍按它自己那一问落', async () => {
+  it('整段乱答 → 缺席，不回落旧强度、不编默认值', async () => {
     const { call } = mockCall({
       direction: ['bearish | BTC | exploit'],
       strength: ['4'],
@@ -293,12 +270,11 @@ describe('GDELT 三字段：问一次、按段解析、缺席不回落', () => {
     expect(result.ok).toBe(true)
     if (!result.ok) return
     expect(result.impactGrade).toBeUndefined()
-    expect(result.strength).toBe(4)
   })
 })
 
 describe('四问字段流（英文界面，标题问跳过）', () => {
-  it('英文界面只调用 4 次：事实、方向、强度、英文理由；标题标 not-needed、不发起标题问', async () => {
+  it('英文界面只调用 7 次：事实、方向、主流、量级、英文理由、受众、深读；标题标 not-needed、不发起标题问', async () => {
     const { call, messages } = mockCall({
       direction: ['bearish | BTC | exploit'],
       strength: ['4'],
@@ -308,14 +284,14 @@ describe('四问字段流（英文界面，标题问跳过）', () => {
     const result = await scoreWithFieldQuestions({ ...base, language: 'en-US', call })
     expect(result.ok).toBe(true)
     if (!result.ok) return
-    expect(result.calls).toBe(8)
+    expect(result.calls).toBe(7)
     expect(messages.title).toHaveLength(0)
     expect(result.titleZh).toBeUndefined()
     expect(result.titleTranslationState).toBe('not-needed')
     expect(result.reason).toBe('bearish: An exchange was drained and majors are selling off.')
     expect(result.scoredLanguage).toBe('en-US')
     expect(result.estimatedInputTokens.title).toBe(0)
-    expect(result.durations).toHaveLength(8)
+    expect(result.durations).toHaveLength(7)
   })
 
   it('英文界面的理由指令用英文那一份（中英各一份常量，不互相串）', async () => {
@@ -364,7 +340,7 @@ describe('四问字段流（英文界面，标题问跳过）', () => {
 })
 
 describe('失败语义：理由/标题问不到不许拖垮判定', () => {
-  it('理由空 → 只问一次、极性与强度照写、reasonState 记 failed:invalid-output', async () => {
+  it('理由空 → 只问一次、极性照写、reasonState 记 failed:invalid-output', async () => {
     const { call, messages } = mockCall({
       direction: ['bullish | ETH | etf-approval'],
       strength: ['4'],
@@ -375,12 +351,11 @@ describe('失败语义：理由/标题问不到不许拖垮判定', () => {
     expect(result.ok).toBe(true)
     if (!result.ok) return
     expect(result.polarity).toBe('bullish')
-    expect(result.strength).toBe(4)
     expect(result.reason).toBeUndefined()
     expect(result.reasonState).toBe('failed:model-invalid-output')
     expect(result.titleTranslationState).toBe('done')
-    // 事实 1 + 方向 1 + 主流资产 1 + 强度 1 + 量级 1 + 理由 1 + 标题 1 + 受众 1 + 深读 1 = 9 次（谁都不追问）。
-    expect(result.calls).toBe(9)
+    // 事实 1 + 方向 1 + 主流资产 1 + 量级 1 + 理由 1 + 标题 1 + 受众 1 + 深读 1 = 8 次（谁都不追问）。
+    expect(result.calls).toBe(8)
     expect(messages.reason).toHaveLength(1)
   })
 
@@ -401,7 +376,6 @@ describe('失败语义：理由/标题问不到不许拖垮判定', () => {
     expect(reasonCalls).toBe(1)
     expect(result.reasonState).toBe('failed:model-timeout')
     expect(result.polarity).toBe('neutral')
-    expect(result.strength).toBe(3)
   })
 
   it('译文空 → 只问一次、判定照写、titleTranslationState 记失败、标题回落原文（不写「翻译失败」）', async () => {
@@ -420,7 +394,7 @@ describe('失败语义：理由/标题问不到不许拖垮判定', () => {
     expect(messages.title).toHaveLength(1)
   })
 
-  it('译文超 90 字/超原题 2 倍 → 丢弃译文并记 title-too-long，极性与强度照常返回', async () => {
+  it('译文超 90 字/超原题 2 倍 → 丢弃译文并记 title-too-long，极性照常返回', async () => {
     const { call } = mockCall({
       direction: ['bullish | BTC | etf-approval'],
       strength: ['5'],
@@ -431,14 +405,13 @@ describe('失败语义：理由/标题问不到不许拖垮判定', () => {
     expect(result.ok).toBe(true)
     if (!result.ok) return
     expect(result.polarity).toBe('bullish')
-    expect(result.strength).toBe(5)
     expect(result.titleZh).toBeUndefined()
     expect(result.titleTranslationState).toBe('failed:title-too-long')
   })
 })
 
 describe('问法的分寸与预算', () => {
-  it('五问各自带正文的分寸：事实/方向带正文、强度/理由只带 1500 字、标题只带标题', async () => {
+  it('各问带正文的分寸：事实/方向带正文、主流/量级/理由只带 1500 字、标题只带标题', async () => {
     const { call, messages } = mockCall({
       direction: ['neutral | | other'],
       strength: ['3'],
@@ -449,15 +422,15 @@ describe('问法的分寸与预算', () => {
     const userOf = (field: string, index = 0) => messages[field]![index]!.find((message) => message.role === 'user')!.content
     expect(userOf('direction')).toContain('article:')
     expect(userOf('direction')).toContain(BODY.slice(0, 100))
-    // 第 2/3 问只带前 1500 字：BODY 第 1500 个字符之后的内容不该出现。
-    expect(userOf('strength')).toContain(BODY.slice(0, 100))
-    expect(userOf('strength')).not.toContain('ZZZ-MARKER')
+    // 主流/量级/理由只带前 1500 字：BODY 第 1500 个字符之后的内容不该出现。
+    expect(userOf('impactgrade')).toContain(BODY.slice(0, 100))
+    expect(userOf('impactgrade')).not.toContain('ZZZ-MARKER')
     expect(userOf('reason')).toContain(BODY.slice(0, 100))
     expect(userOf('reason')).not.toContain('ZZZ-MARKER')
     expect(userOf('title')).toBe(TITLE)
   })
 
-  it('第 3 问看得到方向与强度（理由要解释的就是这两项）', async () => {
+  it('理由题面看得到方向（强度已退役，不再进题面）', async () => {
     const { call, messages } = mockCall({
       direction: ['bearish | BTC | exploit'],
       strength: ['4'],
@@ -467,7 +440,7 @@ describe('问法的分寸与预算', () => {
     await scoreWithFieldQuestions({ ...base, call })
     const user = messages.reason![0]!.find((message) => message.role === 'user')!.content
     expect(user).toContain('bearish | BTC | exploit')
-    expect(user).toContain('strength: 4')
+    expect(user).not.toContain('strength:')
   })
 
   it('输入超预算自动截断：单问 ≤ 8k、五问合计 ≤ 30k，仍是 5 问', async () => {
@@ -481,26 +454,20 @@ describe('问法的分寸与预算', () => {
     const result = await scoreWithFieldQuestions({ ...huge, call })
     expect(result.ok).toBe(true)
     if (!result.ok) return
-    for (const field of ['facts', 'direction', 'strength', 'reason', 'title'] as const) {
+    for (const field of ['facts', 'direction', 'impactgrade', 'reason', 'title'] as const) {
       const sent = messages[field]![0]!
       const tokens = sent.reduce((sum, message) => sum + estimatedTokens(message.content), 0)
       expect(tokens).toBeLessThanOrEqual(FIELD_TOKEN_BUDGET.perCall)
     }
     const total = result.estimatedInputTokens.facts + result.estimatedInputTokens.direction
-      + result.estimatedInputTokens.strength + result.estimatedInputTokens.reason + result.estimatedInputTokens.title
+      + result.estimatedInputTokens.impactgrade + result.estimatedInputTokens.reason + result.estimatedInputTokens.title
     expect(total).toBeLessThanOrEqual(FIELD_TOKEN_BUDGET.perItem)
-    expect(result.calls).toBe(9)
+    expect(result.calls).toBe(8)
   })
 })
 
 describe('解析边界与模板尾符', () => {
-  it('解析边界：强度 strong 无效、数字 4 有效；方向闭集外单词无效；理由超 120 字截断', () => {
-    expect(parseStrengthAnswer('strong')).toBeUndefined()
-    expect(parseStrengthAnswer('4')).toBe(4)
-    expect(parseStrengthAnswer('强度 5 档')).toBeUndefined()
-    expect(parseStrengthAnswer('4/5')).toBeUndefined()
-    expect(parseStrengthAnswer('4分')).toBeUndefined()
-    expect(parseStrengthAnswer('10')).toBeUndefined()
+  it('解析边界：方向闭集外单词无效；理由超 120 字截断', () => {
     expect(parseDirectionAnswer('sideways | BTC | other')).toBeUndefined()
     expect(parseDirectionAnswer('neutral | BTC | other')?.polarity).toBe('neutral')
     expect(parseTitleAnswer('“译文”')).toBe('译文')
@@ -515,7 +482,7 @@ describe('解析边界与模板尾符', () => {
     // 这里**走真实的 invokeText**，而不是自己先剥一遍：把平台那处剥除删掉，这条就红。
     const replies: Record<string, string> = {
       direction: 'bearish | BTC | delisting<|im_end|>',
-      strength: '4<|im_end|>',
+      impactgrade: 'magnitude=7 | systemic=是 | sensitivity=中<|im_end|>',
       reason: '下架让该交易对流动性收缩<|im_end|>',
       title: '币安将下架某永续合约<|im_end|>'
     }
@@ -526,9 +493,9 @@ describe('解析边界与模板尾符', () => {
         const asked = body.messages.map((message) => message.content).join('\n')
         const key = asked.includes('eventKind')
           ? 'direction'
-          : asked.includes('integer from 1 to 5')
-            ? 'strength'
-            : asked.includes('strength:')
+          : asked.includes('magnitude=1-10')
+            ? 'impactgrade'
+            : asked.includes('写结论') || asked.includes('Write one conclusion')
               ? 'reason'
               : 'title'
         return new Response(JSON.stringify({ choices: [{ message: { content: replies[key] } }] }), {
@@ -553,7 +520,6 @@ describe('解析边界与模板尾符', () => {
     // 剥除前 `"delisting<|im_end|>"` 比不中闭集，会被静默降级成 other。
     expect(result.eventKind).toBe('delisting')
     expect(result.polarity).toBe('bearish')
-    expect(result.strength).toBe(4)
     expect(result.reason).toBe('偏空：下架让该交易对流动性收缩')
     expect(result.titleZh).toBe('币安将下架某永续合约')
     expect(result.titleTranslationState).toBe('done')
@@ -583,71 +549,6 @@ describe('解析边界与模板尾符', () => {
     for (const kind of NEWS_SENTIMENT_EVENT_KINDS) {
       expect(system).toContain(`${kind} = ${NEWS_SENTIMENT_EVENT_KIND_CRITERIA[kind]}`)
     }
-  })
-})
-
-describe('强度标尺：两处必须同一份（2026-12-09 事故的守卫）', () => {
-  /**
-   * 事故：31f52a881 写「field 的 STRENGTH_SYSTEM 与旧链标尺同步」，实际只改了 parse、
-   * 提示词仍是旧的按范围版本（`4 = BTC/ETH flows or a major venue risk`），于是条条落 4。
-   * 这里断的是**提示词文本本身**：把标尺改回旧说法、或只改一处，下面的用例就会红。
-   */
-  it('field 的提示词逐条带上是动作锚定的那五档（与旧链同一份数组）', () => {
-    for (const entry of NEWS_SENTIMENT_STRENGTH_SCALE) {
-      expect(STRENGTH_SYSTEM).toContain(`${entry.level} = ${entry.definition}`)
-    }
-    // 五档齐全、不是只抄了几档。
-    expect(NEWS_SENTIMENT_STRENGTH_SCALE.map((entry) => entry.level)).toEqual([1, 2, 3, 4, 5])
-  })
-
-  it('三条判档规则写进提示词：介于两档取低、写 4/5 必须点出主流资产、先做相邻档比对', () => {
-    expect(STRENGTH_SYSTEM).toContain(NEWS_SENTIMENT_STRENGTH_RULES.between)
-    expect(STRENGTH_SYSTEM).toContain(NEWS_SENTIMENT_STRENGTH_RULES.highNeedsAsset)
-    expect(STRENGTH_SYSTEM).toContain(NEWS_SENTIMENT_STRENGTH_RULES.adjacent)
-    // 2026-12-11 实测 94% 挤在 3 档：让它回答前先点名受影响的主流资产，点不出不许 4/5（只写题面，不做代码降档）。
-    expect(STRENGTH_SYSTEM).toContain('name in one phrase which mainstream asset is affected')
-    expect(STRENGTH_SYSTEM).toContain('4 and 5 are not allowed')
-    expect(NEWS_SENTIMENT_STRENGTH_RULES.highNeedsAsset).toContain('drop to 3')
-  })
-
-  it('五档各带一个真实标题例子，2 档不许缺（缺了它就永远给不出 2）', () => {
-    // 2026-12-10 实测：只有说明句时 78% 挤 3 档、2 档 0 条。
-    for (const level of [1, 2, 3, 4, 5]) {
-      const example = NEWS_SENTIMENT_STRENGTH_RULES.levelExamples.find((item) => item.level === level)
-      expect(example, `level ${level}`).toBeDefined()
-      expect(STRENGTH_SYSTEM, `level ${level}`).toContain(example!.title)
-    }
-    // 2 档的例子必须是「单个小币、主流资产不受影响」那种事，否则它还是没处落。
-    expect(NEWS_SENTIMENT_STRENGTH_RULES.levelExamples.find((item) => item.level === 2)!.title)
-      .toContain('Meme Token')
-  })
-
-  it('强度题面要求先做相邻档比对（写在题面里，不让模型把理由写进答案）', () => {
-    expect(STRENGTH_SYSTEM).toContain('not the level above and not the level below')
-    // 答案形状仍是一个整数：题面明确只回数字。
-    expect(STRENGTH_SYSTEM).toContain('reply with the digit only')
-  })
-
-  it('旧的按范围标尺不许再出现在提示词里（这次就是它把币圈新闻全判成 4）', () => {
-    expect(STRENGTH_SYSTEM).not.toContain('BTC/ETH flows or a major venue risk')
-    expect(STRENGTH_SYSTEM).not.toContain('could change the trend')
-  })
-
-  it('旧链的提示词与 field 的提示词带上同一份标尺文本（改一处另一处没改就红）', () => {
-    const oldSystem = buildNewsSentimentMessages({
-      sourceName: 'binance-square-news',
-      publishedAt: '2026-12-08T00:00:00.000Z',
-      title: 'test',
-      body: 'body'
-    }).find((message) => message.role === 'system')?.content ?? ''
-    for (const entry of NEWS_SENTIMENT_STRENGTH_SCALE) {
-      const line = `${entry.level} = ${entry.definition}`
-      expect(oldSystem, `旧链缺 ${line}`).toContain(line)
-      expect(STRENGTH_SYSTEM, `field 缺 ${line}`).toContain(line)
-    }
-    // 两条判档规则两边也都在：只给数字阈值、不给判档规则，模型仍会按范围就近取高档。
-    expect(oldSystem).toContain(NEWS_SENTIMENT_STRENGTH_RULES.highNeedsAsset)
-    expect(STRENGTH_SYSTEM).toContain(NEWS_SENTIMENT_STRENGTH_RULES.highNeedsAsset)
   })
 })
 
@@ -693,7 +594,7 @@ describe('事实摘取问（用户 2026-12-09：抽取交小模型，判断留�
     expect(result.fact?.quotes).toEqual([{ text: '这段话根本不在正文里', verified: false }])
   })
 
-  it('引句对不上也照样出判定：极性/强度/结论都在（内容不一致只记录，不拦）', async () => {
+  it('引句对不上也照样出判定：极性/结论都在（内容不一致只记录，不拦）', async () => {
     const { call } = mockCall({
       facts: ['facts: 编的。\nquotes: 不在正文里'],
       direction: ['bearish | BTC | exploit'],
@@ -707,7 +608,6 @@ describe('事实摘取问（用户 2026-12-09：抽取交小模型，判断留�
     expect(result.factState).toBe('done')
     expect(result.fact?.quotes).toEqual([{ text: '不在正文里', verified: false }])
     expect(result.polarity).toBe('bearish')
-    expect(result.strength).toBe(4)
     expect(result.reason).toBe('偏空：理由')
   })
 
@@ -779,7 +679,7 @@ describe('token 预算：分系数、500 字步长截断、真实用量', () => 
     const result = await scoreWithFieldQuestions({ ...huge, call })
     expect(result.ok).toBe(true)
     if (!result.ok) return
-    for (const field of ['facts', 'direction', 'strength', 'reason', 'title'] as const) {
+    for (const field of ['facts', 'direction', 'impactgrade', 'reason', 'title'] as const) {
       const sent = messages[field]![0]!
       const tokens = sent.reduce((sum, message) => sum + estimatedTokens(message.content), 0)
       expect(tokens, field).toBeLessThanOrEqual(FIELD_TOKEN_BUDGET.perCall)
@@ -797,7 +697,7 @@ describe('token 预算：分系数、500 字步长截断、真实用量', () => 
     const result = await scoreWithFieldQuestions({ ...base, call })
     expect(result.ok).toBe(true)
     if (!result.ok) return
-    for (const field of ['facts', 'direction', 'strength', 'reason', 'title'] as const) {
+    for (const field of ['facts', 'direction', 'impactgrade', 'reason', 'title'] as const) {
       expect(result.promptTokens[field], field).toBe(100)
     }
   })
@@ -963,57 +863,6 @@ describe('受众标签（开放文本）与结论句形状', () => {
     const long = parseDeepReadAnswer(`是：${'原因'.repeat(30)}`)
     expect(long.verdict).toBe('yes')
     expect(long.reason!.length).toBeLessThanOrEqual(30)
-  })
-
-  it('强度依据只对要推送的条目问：深读=是 且 影响主流资产 → 问一次；否则一次都不问', async () => {
-    const asked = await scoreWithFieldQuestions({ ...base, call: mockCall({
-      direction: ['bearish | BTC | exploit'], strength: ['3'], reason: ['理由'], title: ['译文'],
-      deepread: ['是：牵涉 ETF 资金面'], mainstream: ['是'],
-      strengthreason: ['影响 BTC 现货 ETF 资金面，未触及趋势']
-    }).call })
-    expect(asked.ok && asked.calls).toBe(10)
-    expect(asked.ok && asked.strengthReason).toBe('影响 BTC 现货 ETF 资金面')
-
-    // 不推送：深读答「否」→ 不问那一问（省一次调用）。
-    const declined = await scoreWithFieldQuestions({ ...base, call: mockCall({
-      direction: ['bearish | BTC | exploit'], strength: ['3'], reason: ['理由'], title: ['译文'],
-      deepread: ['否'], mainstream: ['是'], strengthreason: ['不该被问到']
-    }).call })
-    expect(declined.ok && declined.calls).toBe(9)
-    expect(declined.ok && declined.strengthReason).toBeUndefined()
-
-    // 也不推送：影响不了主流资产 → 同样不问。
-    const minor = await scoreWithFieldQuestions({ ...base, call: mockCall({
-      direction: ['neutral | | other'], strength: ['2'], reason: ['理由'], title: ['译文'],
-      deepread: ['是'], mainstream: ['否'], strengthreason: ['不该被问到']
-    }).call })
-    expect(minor.ok && minor.calls).toBe(9)
-    expect(minor.ok && minor.strengthReason).toBeUndefined()
-  })
-
-  it('强度依据题面：要一句 ≤20 字、点出受影响的那个东西', () => {
-    expect(STRENGTH_REASON_SYSTEM).toContain('20 个字')
-    expect(STRENGTH_REASON_SYSTEM).toContain('而不是更高或更低一档')
-    expect(STRENGTH_REASON_SYSTEM).toContain('BTC 现货 ETF 资金面')
-    // 空即缺席，不编一句。
-    expect(parseStrengthReasonAnswer('   ')).toBeUndefined()
-    expect(parseStrengthReasonAnswer('“影响 BTC 资金面”')).toBe('影响 BTC 资金面')
-  })
-
-  it('深读闸答「是」→ 结果带 yes + 理由；答不出 → unanswered 且判定照写', async () => {
-    const yes = await scoreWithFieldQuestions({ ...base, call: mockCall({
-      direction: ['bearish | BTC | exploit'], strength: ['4'], reason: ['理由'], title: ['译文'],
-      deepread: ['是：牵涉交易所与监管两方']
-    }).call })
-    expect(yes.ok && yes.deepRead).toBe('yes')
-    expect(yes.ok && yes.deepReadReason).toBe('牵涉交易所与监管两方')
-
-    const unclear = await scoreWithFieldQuestions({ ...base, call: mockCall({
-      direction: ['bearish | BTC | exploit'], strength: ['4'], reason: ['理由'], title: ['译文'],
-      deepread: ['说不好']
-    }).call })
-    expect(unclear.ok && unclear.deepRead).toBe('unanswered')
-    expect(unclear.ok && unclear.polarity).toBe('bearish')
   })
 
   it('结论分隔符统一成「方向：事实」：模型给 |、，、不加分隔，落库都是同一种写法', () => {

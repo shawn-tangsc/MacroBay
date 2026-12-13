@@ -2,7 +2,6 @@ import type { AppLanguage } from '@platform/settings/schema/appSettings'
 
 import { FACTS_SYSTEM } from './newsSentimentFactsExtraction'
 import { DIRECTION_SYSTEM } from './newsSentimentDirectionPrompt'
-import { STRENGTH_SYSTEM } from './newsSentimentStrengthPrompt'
 import { IMPACT_GRADE_SYSTEM } from './newsSentimentImpactGradeQuestion'
 
 /**
@@ -13,7 +12,7 @@ import { IMPACT_GRADE_SYSTEM } from './newsSentimentImpactGradeQuestion'
  * 每问只调用一次（用户 2026-12-09「回问即引导」），所以这里没有任何「第二次更严格」的题面。
  */
 
-export type FieldQuestion = 'facts' | 'direction' | 'mainstream' | 'strength' | 'impactgrade' | 'reason' | 'title' | 'audience' | 'deepread' | 'strengthreason'
+export type FieldQuestion = 'facts' | 'direction' | 'mainstream' | 'impactgrade' | 'reason' | 'title' | 'audience' | 'deepread'
 
 /** 语言只认通用设置里那个界面语言（`getAppLanguage()`），这里只是它的类型别名，不另立来源。 */
 export type FieldScoringLanguage = AppLanguage
@@ -36,16 +35,13 @@ export const FIELD_TOKEN_BUDGET = Object.freeze({
   audienceBodyChars: 600,
   /** 深读闸要看得出「后果不明朗、牵涉多方」，带前 1500 字。 */
   deepReadBodyChars: 1500,
-  /** 强度依据问只需看标题与开头几句（与强度同一批输入）。 */
-  strengthReasonBodyChars: 1500,
   directionBodyChars: 6000,
   /** 「是否影响主流资产」只判有无，看开头就够。 */
   mainstreamBodyChars: 1500,
-  strengthBodyChars: 1500,
   /** GDELT 三字段问：只看标题与开头，一行三段短答（与标签问同量级）。 */
   impactGradeBodyChars: 1500,
   reasonBodyChars: 1500,
-  maxTokens: Object.freeze({ facts: 200, direction: 64, mainstream: 8, strength: 32, impactgrade: 40, reason: 80, title: 100, audience: 24, deepread: 80, strengthreason: 60 } as const)
+  maxTokens: Object.freeze({ facts: 200, direction: 64, mainstream: 8, impactgrade: 40, reason: 80, title: 100, audience: 24, deepread: 80 } as const)
 })
 
 /**
@@ -175,35 +171,6 @@ export function parseDeepReadAnswer(text: string): { verdict: 'yes' | 'no' | 'un
 /** 深读理由最长字数（超了截断，不因此判无效）。 */
 export const FIELD_DEEP_READ_REASON_MAX_CHARS = 30
 
-/**
- * 强度依据问（用户 2026-12-11：「现在 AI 分析的强度，有原因吗？」）。
- *
- * **只对要推送的条目问**（深读=yes 且 影响主流资产）：不推送的条目问了也没人看，白花一次调用。
- * 只要一句话（≤20 字）；拿不到就缺席，推送里只写「强度 3/5」，不编一句。
- */
-export const STRENGTH_REASON_SYSTEM = [
-  '用一句不超过 20 个字的中文，说明为什么是这个强度，而不是更高或更低一档。',
-  '要点出影响的那个东西（如：BTC 现货 ETF 资金面、主流交易所风险），不要写「影响很大」这种空话。',
-  '只回这一句，不要解释、不要引号。'
-].join(' ')
-
-/** 强度依据解析：只做形状——去引号/空白、超 20 字截断、空即缺席。 */
-export function parseStrengthReasonAnswer(text: string): string | undefined {
-  const cleaned = stripTemplateTokens(text)
-    .replace(/^["“”'‘’]+|["“”'‘’]+$/gu, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-  if (cleaned.length === 0) return undefined
-  if (cleaned.length <= FIELD_STRENGTH_REASON_MAX_CHARS) return cleaned
-  // 超了先切在标点处（别切出半个词），切不出就按字数截断。
-  const head = cleaned.slice(0, FIELD_STRENGTH_REASON_MAX_CHARS)
-  const punctuation = head.search(/[，,、；;。.]/)
-  return punctuation >= 6 ? head.slice(0, punctuation) : head
-}
-
-/** 强度依据最长字数（超了截断，不因此判无效）。 */
-export const FIELD_STRENGTH_REASON_MAX_CHARS = 20
-
 type QuestionInput = Readonly<{
   title: string
   body: string
@@ -211,7 +178,6 @@ type QuestionInput = Readonly<{
   language: FieldScoringLanguage
   directionLine?: string
   mainstream?: boolean
-  strength?: number
 }>
 
 function messagesOf(field: FieldQuestion, input: QuestionInput, bodyChars: number): FieldQuestionMessage[] {
@@ -233,15 +199,6 @@ function messagesOf(field: FieldQuestion, input: QuestionInput, bodyChars: numbe
       { role: 'user', content: `source: ${input.sourceName}\ntitle: ${input.title}\n\narticle:\n${input.body.slice(0, bodyChars)}` }
     ]
   }
-  if (field === 'strength') {
-    return [
-      { role: 'system', content: STRENGTH_SYSTEM },
-      {
-        role: 'user',
-        content: `title: ${input.title}\ndirection: ${input.directionLine ?? ''}\nmainstream: ${mainstreamAnswerText(input.mainstream)}\n\narticle:\n${input.body.slice(0, bodyChars)}`
-      }
-    ]
-  }
   if (field === 'impactgrade') {
     return [
       { role: 'system', content: IMPACT_GRADE_SYSTEM },
@@ -253,16 +210,7 @@ function messagesOf(field: FieldQuestion, input: QuestionInput, bodyChars: numbe
       { role: 'system', content: reasonSystem(input.language) },
       {
         role: 'user',
-        content: `title: ${input.title}\ndirection: ${input.directionLine ?? ''}\nstrength: ${input.strength ?? ''}\n\narticle:\n${input.body.slice(0, bodyChars)}`
-      }
-    ]
-  }
-  if (field === 'strengthreason') {
-    return [
-      { role: 'system', content: STRENGTH_REASON_SYSTEM },
-      {
-        role: 'user',
-        content: `title: ${input.title}\ndirection: ${input.directionLine ?? ''}\nmainstream: ${mainstreamAnswerText(input.mainstream)}\nstrength: ${input.strength ?? ''}\n\narticle:\n${input.body.slice(0, bodyChars)}`
+        content: `title: ${input.title}\ndirection: ${input.directionLine ?? ''}\n\narticle:\n${input.body.slice(0, bodyChars)}`
       }
     ]
   }
@@ -271,7 +219,7 @@ function messagesOf(field: FieldQuestion, input: QuestionInput, bodyChars: numbe
       { role: 'system', content: DEEP_READ_SYSTEM },
       {
         role: 'user',
-        content: `title: ${input.title}\ndirection: ${input.directionLine ?? ''}\nmainstream: ${mainstreamAnswerText(input.mainstream)}\nstrength: ${input.strength ?? ''}\n\narticle:\n${input.body.slice(0, bodyChars)}`
+        content: `title: ${input.title}\ndirection: ${input.directionLine ?? ''}\nmainstream: ${mainstreamAnswerText(input.mainstream)}\n\narticle:\n${input.body.slice(0, bodyChars)}`
       }
     ]
   }
@@ -315,13 +263,6 @@ export function fitMessages(
   }
   const messages = messagesOf(field, { ...input, title }, 0)
   return { messages, estimated: tokensOf(messages), truncatedChars: bodyChars }
-}
-
-/** 强度解析：只接受一个 1–5 的整数；「strong」或空都是无效。 */
-export function parseStrengthAnswer(text: string): number | undefined {
-  const clean = stripTemplateTokens(text)
-  if (!/^[1-5]$/.test(clean)) return undefined
-  return Number(clean)
 }
 
 /** 译文解析：去引号/空白；空即无效（重试）。 */
