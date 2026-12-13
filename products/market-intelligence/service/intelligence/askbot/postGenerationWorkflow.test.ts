@@ -877,3 +877,30 @@ describe('频道传来被截断的引用，但带素材 id（2026-12-14 真机�
     expect(String(rows.at(-1)!.title_params_json)).toContain('真新闻标题')
   })
 })
+
+describe('读者要求进任务说明（原样逐字，不截断；没带就不出现）', () => {
+  it('① 800 字原话逐字出现在群开场；③ 不截断', async () => {
+    const { store } = seededStore()
+    const rooms = fakeRooms(1)
+    setGroupTaskRooms(rooms.client)
+    const runner = createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read', material })
+    const reader = `${'写给刚亏钱的人看，不超过 300 字；别提 ETF 资金流。'.repeat(26)}`
+    await runner({ title: material.title, body: material.body, itemId: 'news-1', readerMessage: reader })
+    const opener = rooms.posts[0] ?? ''
+    expect(opener).toContain('读者要求（必须遵守')
+    expect(opener).toContain(reader)
+    expect(opener).not.toContain('素材已截断')
+  })
+
+  it('② 没带要求 → 整段不出现，也没有「无要求」占位', async () => {
+    const { store } = seededStore()
+    const rooms = fakeRooms(1)
+    setGroupTaskRooms(rooms.client)
+    const runner = createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read', material })
+    await runner({ title: material.title, body: material.body, itemId: 'news-1' })
+    const opener = rooms.posts[0] ?? ''
+    expect(opener).not.toContain('读者要求')
+    expect(opener).not.toContain('无要求')
+    expect(opener).not.toContain('暂无要求')
+  })
+})

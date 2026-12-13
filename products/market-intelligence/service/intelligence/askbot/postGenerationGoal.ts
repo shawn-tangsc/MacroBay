@@ -14,7 +14,9 @@ import { PLAN_WRITER_LINE } from './postGenerationWriter'
 export function goalOf(
   material: PostGenerationMaterial,
   names: Readonly<{ canglin: string; snake: string }>,
-  judgement: PostGenerationJudgement
+  judgement: PostGenerationJudgement,
+  /** 读者这一轮的原话/附加要求：**原样逐字**，不摘要不截断；没说不给。 */
+  readerMessage?: string
 ): string {
   const { canglin, snake } = names
   const judgementBlock = judgement.state === 'available'
@@ -28,6 +30,8 @@ export function goalOf(
     material.itemId === ''
       ? '素材 id：没取到（引用里没有 id 行；原文只能按标题找，找不到就问读者）'
       : `素材 id：${material.itemId}（原文与判读都按它取：get_news_material）`,
+    // 读者要求：单列一段、逐字；没带就整段不出现（不写「无要求」占位）。
+    ...(readerMessage === undefined || readerMessage === '' ? [] : [`读者要求（必须遵守，逐字原话）：\n${readerMessage}`]),
     judgementBlock,
     `按步骤来：${snake} 先判能不能出帖（能 / 不能 + 一句为什么；能就写清要看哪些方面与版面，版面只有三档：${PLAN_WRITER_LINE}，并点名本单写手；不能就写「不写：<原因>」）；` +
       `能就交给 ${canglin} 照初判点的那几方面交素材单（事实句／原文引句／读数明细／来源与链接／发布时间／传导／失效条件；缺的写「缺：哪项＋为什么」，上网找的带链接与抓取时刻）；` +

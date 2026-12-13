@@ -126,12 +126,13 @@ export function createGeneratePostTool(deps: GeneratePostToolDeps = {}): McpServ
       type: 'object',
       properties: {
         materialTitle: { type: 'string', description: '读者引用那条新闻的标题，原样' },
-        materialBody: { type: 'string', description: '读者引用那条新闻的正文原文，原样（不要概括、不要改写）' }
+        materialBody: { type: 'string', description: '读者引用那条新闻的正文原文，原样（不要概括、不要改写）' },
+        readerMessage: { type: 'string', description: '读者这一轮的原话/附加要求，原样逐字（不摘要、不改写、不截断）；读者没说不传' }
       },
       required: ['materialTitle', 'materialBody']
     },
     async call(raw: unknown) {
-      const input = (raw ?? {}) as { materialTitle?: unknown; materialBody?: unknown }
+      const input = (raw ?? {}) as { materialTitle?: unknown; materialBody?: unknown; readerMessage?: unknown }
       const argTitle = textOf(input.materialTitle)
       const argBody = textOf(input.materialBody)
       log?.('generate-post-tool-enter', { argKeys: Object.keys(input).sort(), hasArgs: argTitle !== '' && argBody !== '' })
@@ -212,9 +213,12 @@ export function createGeneratePostTool(deps: GeneratePostToolDeps = {}): McpServ
       // ② 受理即返回：origin 在这一刻记（频道回合还开着，事后反查必然拿不准）。
       remember(requestKey)
       const ticket = `p-${String(now())}-${Math.random().toString(36).slice(2, 6)}`
+      // 读者原话：**不 trim、不摘要**，原样带给业务线（零处理原则）。
+      const readerMessage = typeof input.readerMessage === 'string' && input.readerMessage !== '' ? input.readerMessage : undefined
       const request: PostGenerationRequest = {
         title: newsTitle ?? material.title,
         body: material.body,
+        ...(readerMessage === undefined ? {} : { readerMessage }),
         // 素材 id 与来源说明一起往下传：判读那一步按 id 查；拿不到 id 才按标题＋时间匹配。
         ...(itemId === undefined ? {} : { itemId }),
         ...(note === undefined ? {} : { materialNote: note }),

@@ -57,7 +57,8 @@ function harness(overrides: Readonly<{
         title: input?.title ?? '',
         body: input?.body ?? '',
         ...(input?.itemId === undefined ? {} : { itemId: input.itemId }),
-        ...(input?.materialNote === undefined ? {} : { materialNote: input.materialNote })
+        ...(input?.materialNote === undefined ? {} : { materialNote: input.materialNote }),
+        ...(input?.readerMessage === undefined ? {} : { readerMessage: input.readerMessage })
       })
       return await (overrides.run ?? (async () => ({ ok: true, detail: '通过', seconds: 20 })))()
     },
@@ -200,5 +201,28 @@ describe('失败回报的时机（2026-12-13 真机：失败句抢在「已经�
     for (const key of ['d-1']) forgetAskBotOrigin(key)
     expect(order[0]).toBe('wait')
     expect(order[1]).toContain('失败了，建群失败')
+  })
+})
+
+describe('读者原话原样传导（2026-12-14 用户：我带上其他要求也要给）', () => {
+  it('① 800 字、带 Markdown/emoji/空行的原话 → 逐字传给 runner，不 trim、不摘要、不截断', async () => {
+    const long = `${'**角度**：写给刚亏钱的人看，不超过 300 字。\n\n别提 ETF 资金流 🚫\n'}${'补'.repeat(700)}`
+    const tool = createGeneratePostTool({
+      runner: () => async (input) => { (globalThis as Record<string, unknown>).__reader = input?.readerMessage; return { ok: true, detail: '通过', seconds: 1 } },
+      readMaterial: () => QUOTED,
+      rememberOrigin: () => undefined
+    })
+    await tool.call!({ readerMessage: long })
+    expect((globalThis as Record<string, unknown>).__reader).toBe(long)
+  })
+
+  it('② 没带原话 → 不传这个字段（不写占位）', async () => {
+    const tool = createGeneratePostTool({
+      runner: () => async (input) => { (globalThis as Record<string, unknown>).__has = input !== undefined && 'readerMessage' in (input as object); return { ok: true, detail: '通过', seconds: 1 } },
+      readMaterial: () => QUOTED,
+      rememberOrigin: () => undefined
+    })
+    await tool.call!({})
+    expect((globalThis as Record<string, unknown>).__has).toBe(false)
   })
 })
