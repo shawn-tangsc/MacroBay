@@ -52,7 +52,7 @@ export function newsSentimentForAttempt(deps: Readonly<{
   at: string
   getRow: (id: string) => { changeHash: string } | undefined
   byStoryKey?: (storyKey: string, asOf: string) => NewsSentimentRecord | undefined
-}>): Readonly<Pick<NewsSentimentRecord, 'engine' | 'strength' | 'publishedAt' | 'storyKey' | 'deepRead'>> | 'missing' | undefined {
+}>): Readonly<Pick<NewsSentimentRecord, 'engine' | 'impactGrade' | 'publishedAt' | 'storyKey' | 'deepRead'>> | 'missing' | undefined {
   if (deps.byStoryKey === undefined) return undefined
   const row = deps.getRow(deps.attemptLedgerId)
   if (row === undefined) return undefined
@@ -60,7 +60,8 @@ export function newsSentimentForAttempt(deps: Readonly<{
   if (record === undefined) return 'missing'
   return {
     engine: record.engine,
-    strength: record.strength,
+    // 判据是 GDELT 三字段的进列表门槛（用户 2026-12-13）；旧的 strength 三档已作废，不再往下传。
+    ...(record.impactGrade === undefined ? {} : { impactGrade: record.impactGrade }),
     publishedAt: record.publishedAt,
     ...(record.storyKey === undefined ? {} : { storyKey: record.storyKey }),
     // 升级闸的判据必须在投影里：少了它，闸门只能看见强度，把「模型说值得深读」的路全部退回强度判据

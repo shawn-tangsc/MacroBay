@@ -16,7 +16,8 @@ const en = productText['en-US'].pages.intelligence.portal.newsSentiment.autoAnal
 const policyReasons: Record<NewsSentimentSkipReason, true> = {
   'sentiment-rules-engine': true,
   'deep-read-declined': true,
-  'sentiment-below-strength': true,
+  'sentiment-below-magnitude': true,
+  'sentiment-magnitude-absent': true,
   'sentiment-no-story-key': true,
   'sentiment-stale': true,
   'sentiment-before-enabled': true,
@@ -25,10 +26,10 @@ const policyReasons: Record<NewsSentimentSkipReason, true> = {
 
 describe('newsSentimentAutoAnalysisSentence', () => {
   it('renders label plus reason for a rejection', () => {
-    expect(newsSentimentAutoAnalysisSentence(zh, { state: 'not-triggered', reasonCode: 'sentiment-below-strength' }))
-      .toBe('未触发：重要性不到高强度')
-    expect(newsSentimentAutoAnalysisSentence(en, { state: 'not-triggered', reasonCode: 'sentiment-below-strength' }))
-      .toBe('Not triggered: below the high strength tier')
+    expect(newsSentimentAutoAnalysisSentence(zh, { state: 'not-triggered', reasonCode: 'sentiment-below-magnitude' }))
+      .toBe('未触发：量级不到进列表的门槛')
+    expect(newsSentimentAutoAnalysisSentence(en, { state: 'not-triggered', reasonCode: 'sentiment-below-magnitude' }))
+      .toBe('Not triggered: below the list threshold')
   })
 
   it('names the three states apart: queued / running / already published', () => {

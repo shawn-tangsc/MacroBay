@@ -146,7 +146,8 @@ export const triggerStatusPolicy = Object.freeze({
     // 时间轴就会在「这条该不该分析」上留一片空白。
     sentimentStoryStrong: 'sentiment-story-strong',
     sentimentRulesEngine: 'sentiment-rules-engine',
-    sentimentBelowStrength: 'sentiment-below-strength',
+    sentimentBelowMagnitude: 'sentiment-below-magnitude',
+    sentimentMagnitudeAbsent: 'sentiment-magnitude-absent',
     sentimentNoStoryKey: 'sentiment-no-story-key',
     sentimentStale: 'sentiment-stale',
     sentimentBeforeEnabled: 'sentiment-before-enabled',

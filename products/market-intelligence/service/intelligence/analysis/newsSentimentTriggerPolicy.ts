@@ -1,4 +1,5 @@
-import { isAlertWorthy, meetsTierThreshold, tierOf, type NewsSentimentTierThreshold } from '../../../contracts/newsSentimentTiers'
+import { entersList } from '../news-sentiment/newsSentimentMagnitude'
+import type { NewsMagnitude } from '../news-sentiment/newsSentimentMagnitude'
 import type { NewsSentimentDeepRead, NewsSentimentRecord } from '../schema/newsSentiment'
 
 /**
@@ -10,10 +11,11 @@ import type { NewsSentimentDeepRead, NewsSentimentRecord } from '../schema/newsS
  * 0. **升级闸读本地小模型的判断**（用户 2026-12-09：「让本地模型做大部分判断，过滤什么时候
  *    上升到申猴」）。模型说「不值得深读」就不上来；说「值得」就上来，此时**不再看强度**——
  *    强度衡量的是对市场的冲击，值不值得再花一次申猴是另一件事。模型没答出来（`unanswered`）
- *    或旧行没有这个字段时，回落到原来的强度判据：「没判」不是「判了不值得」。
- * 1. **回落时的强度门槛**——1–5 档里的第 4 档起（用户 2026-12-02 定：「AI 分析只分析高的」）。
- *    5 档是可能改变趋势的冲击，4 档直接影响资金流或供需；3 档只影响整体风险偏好或一类资产，
- *    不再自动分析（卡片照显、读者可手动按条解读），1–2 档是噪声。只在这个回落分支上生效。
+ *    或旧行没有这个字段时，回落到下面的量级门槛：「没判」不是「判了不值得」。
+ * 1. **回落时的量级门槛**——GDELT 三字段的进列表门槛（`entersList`，即 `magnitude ≥ 3`，
+ *    用户 2026-12-13 定）。两道闸各管一件事：这里管「值不值得自动分析」，推送再用
+ *    「≥7 且 market_sensitivity=高」收窄。阈值只在 `newsSentimentMagnitude` 一处，这里不写数字；
+ *    旧「弱/中/强」三档（`strength`）已作废，**不读它、不移算**。
  * 2. **有归并键**——没有 `storyKey` 说明这条新闻挑不出实体，它既不能与别的条目归并，
  *    也就无法回答「同一件事只判一次」，跑出来的结论没人能对着第二条新闻复核。
  * 3. **时新**——发布 3 小时内（补跑窗口，用户 2026-12-02）。主路是判定落库即排，
@@ -38,14 +40,9 @@ export const newsSentimentTriggerPolicy = Object.freeze({
   /** 模块 id 与规则 id 合成触发键：`signal.<moduleId>.<ruleId>`（模块信号的键形）。 */
   moduleId: 'news-sentiment',
   ruleId: 'strong-story',
-  /**
-   * 自动分析的门槛：**只跑高强度（4–5 档）**（用户 2026-12-02 拍定，原话「AI 分析只分析高的」）。
-   * 中档（3）不自动分析，读者仍可在卡片上手动「按条解读」——那道闸不经过这里。
-   *
-   * **只写档位名，不写数字**：强度 1–5 到三档的映射住在 `contracts/newsSentimentTiers.ts`
-   * （`tierOf`），界面、推送、这里共用一份。在这里写 `strength >= 4` 就是第二份边界。
-   */
-  minimumTier: 'high' as NewsSentimentTierThreshold,
+  // 自动分析的门槛改由 GDELT 的进列表门槛决定（用户 2026-12-13）：`entersList(impactGrade)`，
+  // 即 `magnitude ≥ 3`。阈值只在 `newsSentimentMagnitude.NEWS_GATE_THRESHOLDS` 一处，
+  // 这里**不许写 3/7/9**；旧「弱/中/强」三档（`strength`）已作废，不再读它。
   /**
    * 时新闸／补跑窗口：**只补最近 3 小时**（用户 2026-12-02：「补跑，最多只补跑3个小时内没跑成功的
    * 高重要性的」）。主路是事件驱动（判定落库即排），这个窗口事实上只管补跑与扫描捞漏：
@@ -158,8 +155,9 @@ export type NewsSentimentSkipReason =
   | 'sentiment-rules-engine'
   /** 本地小模型判过、明确说「不值得深读」（deep_read = no）。 */
   | 'deep-read-declined'
-  /** 强度不够：1–2 档是噪声。只留给**没有 deep_read** 的历史行（与模型没判出来时）。 */
-  | 'sentiment-below-strength'
+  /** 量级不到进列表门槛（`magnitude < 3`）：只留给**没有 deep_read** 的行（模型没判出来时）。 */
+  | 'sentiment-below-magnitude'
+  | 'sentiment-magnitude-absent'
   /** 挑不出实体：没有归并键，同一件事无法只判一次。 */
   | 'sentiment-no-story-key'
   /** 发布超过补跑窗口（3 小时）：旧闻不再触发。 */
@@ -180,7 +178,7 @@ export type NewsSentimentTriggerDecision =
  * 它缺席的行（旧记录、或模型没答出来）走原来的强度判据。
  */
 export type NewsSentimentTriggerInput = Readonly<
-  Pick<NewsSentimentRecord, 'engine' | 'strength' | 'storyKey' | 'publishedAt'> & {
+  Pick<NewsSentimentRecord, 'engine' | 'impactGrade' | 'storyKey' | 'publishedAt'> & {
     deepRead?: NewsSentimentDeepRead
   }
 >
@@ -188,7 +186,7 @@ export type NewsSentimentTriggerInput = Readonly<
 const CANONICAL_UTC_MILLIS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u
 
 /**
- * 判定这道闸。顺序即口径：先看是谁判的，再看强度，再看能不能归并，最后看时间。
+ * 判定这道闸。顺序即口径：先看是谁判的，再看量级，再看能不能归并，最后看时间。
  *
  * 顺序不是随意的：把「没有归并键」放在强度之后，读者拿到的原因是「不够强」而不是
  * 「这条新闻挑不出实体」——后者才是我们真正需要去修的东西。
@@ -209,10 +207,14 @@ export function decideNewsSentimentTrigger(input: Readonly<{
   // 不许当成 no 拒掉（否则模型偶尔答不出就静默少分析一条强新闻）。
   if (record.deepRead === 'no') return { decision: 'skipped', reasonCode: 'deep-read-declined' }
   const decidedByDeepRead = record.deepRead === 'yes'
-  // 档位比较只走契约：`tierOf` 对非有限值给 low，所以这里不需要（也不许）另加 `strength == null`
-  // 之类的分支——那正是「第二份边界」长出来的地方。
-  if (!decidedByDeepRead && !meetsTierThreshold(tierOf(record.strength), newsSentimentTriggerPolicy.minimumTier)) {
-    return { decision: 'skipped', reasonCode: 'sentiment-below-strength' }
+  // 判据只有一个（用户 2026-12-13）：GDELT 三字段的进列表门槛。阈值只在 magnitude 那一处，
+  // 这里不写数字；**不读 strength、不换算**——旧三档已作废，读它就是拿一个要停写的字段当判据。
+  if (!decidedByDeepRead) {
+    const grade: NewsMagnitude | undefined = record.impactGrade
+    if (grade === undefined || grade.magnitude === undefined) {
+      return { decision: 'skipped', reasonCode: 'sentiment-magnitude-absent' }
+    }
+    if (!entersList(grade)) return { decision: 'skipped', reasonCode: 'sentiment-below-magnitude' }
   }
   // 只有空白也算没有键：写侧守卫拒绝 `story:` 开头但内容空白的键，这里与 `isAlertWorthy`
   // 用同一个判据（`trim()`），否则两处对「有没有键」会给出不同答案。
@@ -244,22 +246,15 @@ export function decideNewsSentimentTrigger(input: Readonly<{
  * 同一件事——用条目 id 去重，同一件事会被判第二遍、第三遍。
  */
 /**
- * 三件套（模型判定 + 档位达标 + 有归并键）在契约里已经有一份 `isAlertWorthy`。
+ * 「值不值得自动分析」的合成判据：**模型判定 + 量级过进列表门槛 + 有归并键**（用户 2026-12-13）。
  *
- * 这里按「谁没过」分档回来给原因码，但**判断本身必须与它等价**：等价的判据由用例扫描
- * 1–5 档逐档比对（`decide(...).decision === 'queued'` ⇔ `isAlertWorthy(...)`）。将来谁在
- * 这里改边界、却没改契约，那组用例先红。
- *
- * 保留这个再实现一次的理由只有一个：读者要看到具体是哪一条没过（规则兜底 / 不够强 / 挑不出实体），
- * 而 `isAlertWorthy` 只回答「值不值得推」。
+ * 与 `decideNewsSentimentTrigger` 是同一判据的合成版（后者还按「谁没过」给具体原因码）；
+ * 三档（`strength`）已作废，这里不再读它。
  */
 export function newsSentimentEligible(record: NewsSentimentTriggerInput): boolean {
-  return isAlertWorthy({
-    engine: record.engine,
-    strength: record.strength,
-    ...(record.storyKey === undefined ? {} : { storyKey: record.storyKey }),
-    threshold: newsSentimentTriggerPolicy.minimumTier
-  })
+  if (record.engine !== 'model') return false
+  if (record.storyKey === undefined || record.storyKey.trim().length === 0) return false
+  return record.impactGrade !== undefined && record.impactGrade.magnitude !== undefined && entersList(record.impactGrade)
 }
 
 export function newsSentimentDedupeKey(record: NewsSentimentTriggerInput): string | undefined {

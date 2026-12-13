@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
 import { describe, expect, it } from 'vitest'
 
 import { isSignalTriggerKey } from './analysisTriggerSourcePolicy'
@@ -24,9 +27,14 @@ import {
 const asOf = '2026-11-27T08:00:00.000Z'
 const enabledAt = '2026-11-27T00:00:00.000Z'
 
+/** 三字段夹具：量级按 GDELT 原档 1–10（判据只看进列表门槛，阈值在 magnitude 那一处）。 */
+const grade = (magnitude: number, sensitivity: 'high' | 'medium' | 'low' = 'high') => ({
+  impactGrade: { magnitude, systemic: true, sensitivity }
+})
+
 const strong: NewsSentimentTriggerInput = {
   engine: 'model',
-  strength: 4,
+  ...grade(8),
   storyKey: 'story:2026-11-27:item-rss:guid:614afcd7',
   publishedAt: '2026-11-27T07:30:00.000Z'
 }
@@ -53,13 +61,21 @@ describe('decideNewsSentimentTrigger', () => {
     // 2026-12-13 一条 `engine: 'rules'` 的判定就这样排进了分析——显示口径不是准入判据。
     expect(decide({ engine: 'rules' })).toEqual({ decision: 'skipped', reasonCode: 'sentiment-rules-engine' })
     // 它排在 deep_read 与档位之前：哪怕规则行看起来「又强又值得深读」，也先被这一道拦掉。
-    expect(decide({ engine: 'rules', strength: 5, deepRead: 'yes' }))
+    expect(decide({ engine: 'rules', ...grade(10), deepRead: 'yes' }))
       .toEqual({ decision: 'skipped', reasonCode: 'sentiment-rules-engine' })
   })
 
-  it('treats 3 as the floor and 2 as noise', () => {
-    expect(decide({ strength: 2 })).toEqual({ decision: 'skipped', reasonCode: 'sentiment-below-strength' })
-    expect(decide({ strength: 5, storyKey: 'story:2026-11-27:item-rss:guid:aa11' }).decision).toBe('queued')
+  it('量级以进列表门槛为界：3 进、2 不进；阈值不在本文件里写死', () => {
+    expect(decide({ ...grade(3), storyKey: 'story:2026-11-27:item-rss:guid:aa12' }).decision).toBe('queued')
+    expect(decide({ ...grade(2) })).toEqual({ decision: 'skipped', reasonCode: 'sentiment-below-magnitude' })
+  })
+
+  it('量级缺席（含只有老 strength 的行）不自动分析：不回落 strength', () => {
+    // 旧口径的 strength 三档已作废；只有它、没有 impactGrade 的行一律按「不知道」拒。
+    expect(decide({ impactGrade: undefined })).toEqual({ decision: 'skipped', reasonCode: 'sentiment-magnitude-absent' })
+    expect(decide({ impactGrade: {} })).toEqual({ decision: 'skipped', reasonCode: 'sentiment-magnitude-absent' })
+    const legacyStrengthOnly = { ...strong, impactGrade: undefined, strength: 5 } as unknown as Partial<NewsSentimentTriggerInput>
+    expect(decide(legacyStrengthOnly)).toEqual({ decision: 'skipped', reasonCode: 'sentiment-magnitude-absent' })
   })
 
   it('refuses a story it cannot merge: no story key means no "judged once"', () => {
@@ -95,21 +111,31 @@ describe('decideNewsSentimentTrigger', () => {
 
 })
 
+describe('判定链守卫：不再出现已作废的三档', () => {
+  it('触发闸文件里没有 tierOf / minimumTier / 字面 3、7、9', () => {
+    const source = readFileSync(join(__dirname, 'newsSentimentTriggerPolicy.ts'), 'utf8')
+    expect(source).not.toContain('tierOf')
+    expect(source).not.toContain('minimumTier')
+    // 阈值只许在 magnitude 那一处：这里连比较字面量都不许出现。
+    expect(source).not.toMatch(/>=\s*[379]\b/u)
+  })
+})
+
 describe('deep_read 升级闸（用户 2026-12-09）', () => {
-  it('lets the story through when the local model says it is worth a deep read, even at low strength', () => {
-    // 强度衡量的是「对市场冲击多大」，值不值得再花一次申猴是另一件事：模型说值得，就不再看强度。
-    expect(decide({ deepRead: 'yes', strength: 1 }).decision).toBe('queued')
-    expect(decide({ deepRead: 'yes', strength: 2 }).decision).toBe('queued')
+  it('lets the story through when the local model says it is worth a deep read, even at low magnitude', () => {
+    // 量级衡量的是「对市场冲击多大」，值不值得再花一次申猴是另一件事：模型说值得，就不再看量级。
+    expect(decide({ deepRead: 'yes', ...grade(1) }).decision).toBe('queued')
+    expect(decide({ deepRead: 'yes', ...grade(2) }).decision).toBe('queued')
   })
 
-  it('refuses a story the local model declined, even at strength 5', () => {
-    expect(decide({ deepRead: 'no', strength: 5 })).toEqual({ decision: 'skipped', reasonCode: 'deep-read-declined' })
+  it('refuses a story the local model declined, even at magnitude 10', () => {
+    expect(decide({ deepRead: 'no', ...grade(10) })).toEqual({ decision: 'skipped', reasonCode: 'deep-read-declined' })
   })
 
-  it('falls back to the strength gate when the model did not answer', () => {
+  it('falls back to the magnitude gate when the model did not answer', () => {
     // 「没判」不是「判了不值得」：答不出来不许静默少分析一条强新闻。
-    expect(decide({ deepRead: 'unanswered', strength: 5 }).decision).toBe('queued')
-    expect(decide({ deepRead: 'unanswered', strength: 2 })).toEqual({ decision: 'skipped', reasonCode: 'sentiment-below-strength' })
+    expect(decide({ deepRead: 'unanswered', ...grade(9) }).decision).toBe('queued')
+    expect(decide({ deepRead: 'unanswered', ...grade(2) })).toEqual({ decision: 'skipped', reasonCode: 'sentiment-below-magnitude' })
   })
 
   it('keeps the four other gates when the model says worth it', () => {
@@ -126,17 +152,17 @@ describe('deep_read 升级闸（用户 2026-12-09）', () => {
 })
 
 describe('newsSentimentEligible', () => {
-  it('never queues a mid-tier story: automatic analysis is for high strength only', () => {
-    // 用户 2026-12-02：「AI 分析只分析高的」。强度 3 是中档，不自动跑；读者仍可手动按条解读。
-    expect(decide({ strength: 3 })).toEqual({ decision: 'skipped', reasonCode: 'sentiment-below-strength' })
-    expect(decide({ strength: 4 }).decision).toBe('queued')
+  it('自动分析只覆盖「值得一读」那一批：量级 3 起（用户 2026-12-13）', () => {
+    // 两道闸各管一件事：自动分析看进列表门槛（≥3），推送再收窄到 ≥7 且 high。
+    expect(decide({ ...grade(3), storyKey: 'story:2026-11-27:item-rss:guid:aa13' }).decision).toBe('queued')
+    expect(decide({ ...grade(2) })).toEqual({ decision: 'skipped', reasonCode: 'sentiment-below-magnitude' })
   })
 
-  it('agrees with the shared helper at every strength, so there is only one boundary', () => {
-    // 触发侧按「谁没过」分档给原因码，契约侧只需要一个布尔。两者必须逐档等价——
-    // 谁在这里悄悄改了边界（比如把 3 改成 4），这一组立刻红，而不是等两处分叉后没人发现。
-    for (const strength of [0, 1, 2, 3, 4, 5, 6]) {
-      const record: NewsSentimentTriggerInput = { ...strong, strength }
+  it('量级逐个比对：触发闸与合成判据共用一条边界', () => {
+    // 触发侧按「谁没过」给原因码，合成判据只回答布尔。两者必须逐档等价——
+    // 谁在这里悄悄改了门槛（比如把进列表从 3 改成 4），这一组立刻红，而不是等两处分叉后没人发现。
+    for (const magnitude of [0, 1, 2, 3, 4, 6, 7, 8, 10]) {
+      const record: NewsSentimentTriggerInput = { ...strong, ...grade(magnitude), storyKey: `story:2026-11-27:item-rss:guid:m${magnitude}` }
       expect(decideNewsSentimentTrigger({ record, asOf, enabledAt }).decision === 'queued').toBe(newsSentimentEligible(record))
     }
     // 另外两件也一起比：规则兜底、没有归并键。
