@@ -133,8 +133,13 @@ export function submitGroupTaskDelivery(input: Readonly<{
   const index = order.stepNames.indexOf(input.step)
   const expected = currentStepOf(order)
   if (index < 0) return { ok: false, reason: 'step-not-expected', expected }
-  // 乱序拦截：只有光标指到的那一步能写（退回重交时光标就在那一步）。
-  if (input.step !== expected) return { ok: false, reason: 'step-not-expected', expected }
+  /**
+   * 窗口规则只有一条（用户 2026-12-14 真机：标题那一槽先被「三候选」占掉，成品行 `【标题】` 迟到，
+   * 被当成跳步拒了，标题因此没进记录）：**过去的步可以补、可以覆盖，未来的步不许抢。**
+   * 光标不在这里动——推进仍由 `advanceOf` 按步骤表算，补交只换内容。
+   */
+  const cursor = Math.max(0, Math.min(order.cursorOf(), order.stepNames.length - 1))
+  if (index > cursor) return { ok: false, reason: 'step-not-expected', expected }
   const who = order.whoOf[index] ?? ''
   const hash = contentHashOf(content)
   const delivery = order.deliveries.get(input.step)

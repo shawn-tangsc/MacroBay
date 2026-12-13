@@ -126,3 +126,30 @@ describe('交付提交台账', () => {
     expect(groupTaskDeliveriesOf('postgen:一单')[0]?.history).toHaveLength(1)
   })
 })
+
+describe('窗口规则：过去可补、未来不许抢（2026-12-14 真机：标题成品行迟到被拒）', () => {
+  it('光标已到后面时，回到前面那一步补交：落内容、留历史、不推进光标', () => {
+    const state = begin()
+    // 先把前三步交齐，光标推到第 3 步（正文）。
+    submitGroupTaskDelivery({ workKey: 'postgen:一单', step: '初判', content: '能' })
+    state.set(1)
+    submitGroupTaskDelivery({ workKey: 'postgen:一单', step: '素材单', content: '素材单：七项' })
+    state.set(2)
+    // 现在光标在「正文」，回头补交「初判」——允许（过去的步可补可覆盖）。
+    const backfill = submitGroupTaskDelivery({ workKey: 'postgen:一单', step: '初判', content: '能：观点评论' })
+    expect(backfill).toMatchObject({ ok: true, duplicate: false, attempt: 2 })
+    const history = groupTaskDeliveriesOf('postgen:一单').find((entry) => entry.step === '初判')?.history ?? []
+    expect(history.map((entry) => entry.content)).toEqual(['能', '能：观点评论'])
+    // 累计交了几条不用管，光标由运行时算，这里不动。
+    const slots = [undefined, undefined, undefined] as unknown as Parameters<typeof applyGroupTaskDeliveries>[0]['slots']
+    expect(applyGroupTaskDeliveries({ workKey: 'postgen:一单', specs, slots, cursor: 2, lastSeenAt: 0 }).cursor).toBe(2)
+  })
+
+  it('跳到未来那一步：仍然拒绝，不写不推进', () => {
+    const state = begin()
+    const future = submitGroupTaskDelivery({ workKey: 'postgen:一单', step: '正文', content: '整篇' })
+    expect(future).toMatchObject({ ok: false, reason: 'step-not-expected', expected: '初判' })
+    expect(state.cursor()).toBe(0)
+    expect(groupTaskDeliveriesOf('postgen:一单')).toHaveLength(0)
+  })
+})
