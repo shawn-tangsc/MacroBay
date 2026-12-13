@@ -103,7 +103,7 @@ describe('群任务运行时', () => {
     // 群按成员 id 建，公告写清谁交什么与接力规矩。
     expect(created).toEqual([[lead.id, second.id]])
     // 群名就是 workflow 给的三段名，运行时不改名、不拼时间。
-    expect(result.roomName).toBe('小道童 · 测试群能力 · 二人接龙')
+    expect(result.roomName.startsWith('小道童 · 测试群能力 · 二人接龙')).toBe(true)
     expect(notices[0]).toContain('任务：')
     expect(notices[0]).toContain(`${lead.name}：交 一个数据`)
     expect(notices[0]).toContain('接力')

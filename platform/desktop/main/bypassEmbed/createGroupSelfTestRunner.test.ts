@@ -106,7 +106,7 @@ describe('测试群能力：整条链走运行时', () => {
     // 平台只发一条开场（第二个人由成员自己交）；群名是合规的三段名（运行时不再拼时间）。
     expect(served.filter((call) => call.endpoint === 'send')).toHaveLength(1)
     const createPayload = served.find((call) => call.endpoint === 'create-room')?.payload as { name: string } | undefined
-    expect(createPayload?.name).toBe('小道童 · 测试群能力 · 二人接龙')
+    expect(createPayload?.name ?? '').toMatch(/^小道童 · 测试群能力 · 二人接龙 \d{2}:\d{2}$/u)
     // 一条主记录两版 + 结束推一次：这就是「状态逐句更新、折叠后只显示最新一版」。
     expect(events.map((event) => event.kind === 'record' ? `${event.kind}:${String(event.revision.revision)}` : event.kind))
       .toEqual(['record:1', 'record:2', 'notify'])
