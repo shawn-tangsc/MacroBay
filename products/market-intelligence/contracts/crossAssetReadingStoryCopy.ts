@@ -29,6 +29,6 @@ export const crossAssetReadingStoryCopy: Readonly<Record<'zh-CN' | 'en-US', Cros
     'discount-rate': 'The dollar rises, gold falls, stocks and BTC fall together',
     'risk-on': 'The dollar falls; gold, stocks and BTC rise together',
     'risk-on-recovery': 'The dollar falls, gold is sold, stocks and BTC rise together',
-    'crypto-specific': 'The dollar, gold and stocks have barely moved; only BTC is moving.'
+    'crypto-specific': 'The dollar, gold and stocks have barely moved; only BTC is moving'
   })
 })
