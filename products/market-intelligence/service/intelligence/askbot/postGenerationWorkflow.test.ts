@@ -47,7 +47,12 @@ const fakeRooms = (repliesAtPoll: number, texts?: readonly [string, string, stri
     progress: async () => {
       polls += 1
       const count = polls >= repliesAtPoll ? 3 : 0
-      const who = ['白鳞 · 选题', '青鳞 · 快讯', '巳蛇 · 新闻编辑部']
+      // 真实行形状：机器人行按 botId + name 认人（宿主行没有 who）。
+      const members = [
+        { botId: 'bot-bailin', name: '白鳞 · 选题' },
+        { botId: 'bot-qinglin', name: '青鳞 · 快讯' },
+        { botId: 'bot-snake', name: '巳蛇 · 新闻编辑部' }
+      ]
       // 「交稿」判据（业务口径）：选题 ≥20 字、稿子 ≥200 字。
       const replies = (texts ?? [
         '选题判断：值得写。素材有可引原文与时间，能写成一帖。',
@@ -55,7 +60,7 @@ const fakeRooms = (repliesAtPoll: number, texts?: readonly [string, string, stri
         '审稿结论：发（三点齐：来源、时间、读数都对得上）。'
       ])
         .slice(0, count)
-        .map((text, index) => ({ who: who[index]!, text }))
+        .map((text, index) => ({ ...members[index]!, text }))
       return { ok: true, value: [{ callId: 'c1', replies, speaking: [] }] }
     }
   }

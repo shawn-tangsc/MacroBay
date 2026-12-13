@@ -326,7 +326,15 @@ export async function runGroupTask(input: Readonly<{
     return complete({ ok: false, detail: `点名失败：${opener.reason}`, roomId, stuckAt: { who: workflow.lead.name, step: '点名' }, msFrom: started })
   }
 
-  const order = members.map((member) => member.name)
+  /**
+   * 认人只用两种**宿主真有**的字段（2026-12-13 真机第二次）：
+   * ① `botId` 与我们解析出的成员 id 精确比（最稳：名字可改、id 不变）；
+   * ② 回落 `name` 与成员显示名精确比。
+   * 宿主行里**没有 `who`**（`groups.js:747` 的 rowOf：机器人行是 { botId, name, text, time }），
+   * 之前读 `who` 恒为空串，于是谁的话都不算——整轮永远收不了口。
+   */
+  const memberById = new Map(resolved.members.map((member) => [member.id, member.name]))
+  const order = resolved.members.map((member) => member.name)
   /**
    * 收口判据：**按不同发言人数**，不按发言条数（2026-12-13 真机纠正）。
    * 一个人连发三条仍然只算一棒；凑齐「每个成员至少说过一次」才算走完。
@@ -337,7 +345,11 @@ export async function runGroupTask(input: Readonly<{
   let platformNudged = false
   const speakerOf = (row: unknown): string => {
     const record = typeof row === 'object' && row !== null ? (row as Record<string, unknown>) : {}
-    return typeof record.who === 'string' ? record.who.trim() : ''
+    const botId = typeof record.botId === 'string' ? record.botId.trim() : ''
+    const byId = botId === '' ? undefined : memberById.get(botId)
+    if (byId !== undefined) return byId
+    const name = typeof record.name === 'string' ? record.name.trim() : ''
+    return name !== '' && order.includes(name) ? name : ''
   }
   /**
    * 只有**真的说了话**的一行才算一棒（2026-12-13 真机：群里每只发言后都有「开始做了」这类
@@ -364,7 +376,8 @@ export async function runGroupTask(input: Readonly<{
         const record = typeof row === 'object' && row !== null ? (row as Record<string, unknown>) : {}
         deps.log?.('group-task-progress-row', {
           workKey,
-          who: speakerOf(row),
+          botId: typeof record.botId === 'string' ? record.botId : null,
+          name: typeof record.name === 'string' ? record.name : null,
           kind: typeof record.kind === 'string' ? record.kind : null,
           text: textOf(row),
           observedAt: new Date(observedAt).toISOString()

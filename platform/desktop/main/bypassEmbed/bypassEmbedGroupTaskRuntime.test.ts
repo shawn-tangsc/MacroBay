@@ -42,6 +42,7 @@ const ledger: GroupTaskLedger = {
 
 const makeRooms = (options: Readonly<{
   replies: (poll: number) => number
+  /** 返回这行是谁说的：给 botId（与 workflow 成员 id 对得上）。 */
   speaker?: (index: number) => string
   rows?: (poll: number) => readonly unknown[]
   failCreate?: boolean
@@ -67,13 +68,14 @@ const makeRooms = (options: Readonly<{
     progress: async () => {
       polls += 1
       const count = options.replies(polls)
-      // 每条发言带发言人（宿主行里的 who）；同一人连发多条也算同一个人。
+      // 真实形状（groups.js:747 rowOf）：机器人行是 { botId, name, text, time }，没有 who。
+      const byId = new Map([[lead.id, lead.name], [second.id, second.name]])
       const replies = options.rows !== undefined
         ? options.rows(polls)
-        : Array.from({ length: count }, (_, index) => ({
-          who: (options.speaker ?? ((i: number) => (i === 0 ? lead.name : second.name)))(index),
-          text: `数据 ${String(index + 1)}`
-        }))
+        : Array.from({ length: count }, (_, index) => {
+          const botId = (options.speaker ?? ((i: number) => (i === 0 ? lead.id : second.id)))(index)
+          return { botId, name: byId.get(botId) ?? '', text: `数据 ${String(index + 1)}` }
+        })
       return { ok: true, value: [{ callId: 'call-1', replies, speaking: [] }] }
     }
   }
@@ -236,7 +238,7 @@ describe('群名规矩（用户 2026-12-13）', () => {
 describe('收口按「不同发言人」算，不按发言条数（2026-12-13 真机回归）', () => {
   it('第一棒连发 3 条、第二棒没动：不收口、不推送，报「卡在交接」', async () => {
     // 同一个人连发三条——按条数会误判为「都问完了」，按发言人才知道第二棒没动。
-    const { client } = makeRooms({ replies: () => 3, speaker: () => lead.name })
+    const { client } = makeRooms({ replies: () => 3, speaker: () => lead.id })
     const { result, revisions, notified } = await run(client)
     expect(result.ok).toBe(false)
     expect(result.detail).toContain('卡在交接')
@@ -254,8 +256,8 @@ describe('状态行不算发言（2026-12-13 真机：宿主每只后面都跟�
     const { client, posts } = makeRooms({
       replies: () => 0,
       rows: () => [
-        { who: lead.name, kind: 'paused', text: '', time: '2026-12-13T10:15:00.000Z' },
-        { who: second.name, kind: 'missed', text: '', time: '2026-12-13T10:15:01.000Z' }
+        { botId: lead.id, name: lead.name, kind: 'paused', text: '', time: '2026-12-13T10:15:00.000Z' },
+        { botId: second.id, name: second.name, kind: 'missed', text: '', time: '2026-12-13T10:15:01.000Z' }
       ]
     })
     const { result } = await run(client)
@@ -264,5 +266,74 @@ describe('状态行不算发言（2026-12-13 真机：宿主每只后面都跟�
     expect(result.detail).toContain('卡在点名')
     // 开场 1 条 + 催 3 条；状态行一次都没被当成发言。
     expect(posts).toHaveLength(4)
+  })
+})
+
+describe('认人用宿主真实字段（botId / name），不读不存在的 who（2026-12-13 真机第二次）', () => {
+  it('① botId 命中即认人：两个成员各一条真消息 → 收口、推一次', async () => {
+    const { client, posts } = makeRooms({
+      replies: () => 0,
+      rows: () => [
+        { botId: 'bot-a', name: '白鳞 · 选题', text: '选题判断：值得写，有可引原文。', time: '2026-12-13T10:43:30.000Z' },
+        { botId: 'bot-b', name: '酉鸡 · 开盘钟楼', text: '稿子正文：这是一篇真正的稿子。', time: '2026-12-13T10:43:36.000Z' }
+      ]
+    })
+    const { result, notified } = await run(client)
+    expect(result.ok).toBe(true)
+    expect(result.steps.map((step) => step.actor)).toEqual([lead.name, second.name])
+    expect(posts).toHaveLength(1)
+    expect(notified).toHaveLength(1)
+  })
+
+  it('② 只有 botId 没 name（宿主行允许）也认得出', async () => {
+    const { client } = makeRooms({
+      replies: () => 0,
+      rows: () => [
+        { botId: 'bot-a', text: '第一棒交的东西。' },
+        { botId: 'bot-b', text: '第二棒交的东西。' }
+      ]
+    })
+    const { result } = await run(client)
+    expect(result.ok).toBe(true)
+    expect(result.steps.map((step) => step.actor)).toEqual([lead.name, second.name])
+  })
+
+  it('③ 状态行（kind 有值）不算发言：done / paused / missed 都不行', async () => {
+    const { client } = makeRooms({
+      replies: () => 0,
+      rows: () => [
+        { botId: 'bot-a', name: lead.name, kind: 'done', text: '', time: '2026-12-13T10:43:30.000Z' },
+        { botId: 'bot-b', name: second.name, kind: 'paused', text: '', time: '2026-12-13T10:43:31.000Z' },
+        { botId: 'bot-a', name: lead.name, kind: 'missed', text: '', time: '2026-12-13T10:43:32.000Z' }
+      ]
+    })
+    const { result } = await run(client)
+    expect(result.ok).toBe(false)
+    expect(result.steps).toHaveLength(0)
+  })
+
+  it('④ 用户行（kind:user）不算发言', async () => {
+    const { client } = makeRooms({
+      replies: () => 0,
+      rows: () => [{ kind: 'user', text: '再跑一遍看看', time: '2026-12-13T10:43:30.000Z' }]
+    })
+    const { result } = await run(client)
+    expect(result.ok).toBe(false)
+    expect(result.steps).toHaveLength(0)
+  })
+
+  it('⑤ 只有一人连发两条 → 不收口，写清还差 1 棒', async () => {
+    const { client } = makeRooms({
+      replies: () => 0,
+      rows: () => [
+        { botId: 'bot-a', name: lead.name, text: '我先说第一句。' },
+        { botId: 'bot-a', name: lead.name, text: '我再说一句。' }
+      ]
+    })
+    const { result } = await run(client)
+    expect(result.ok).toBe(false)
+    expect(result.steps).toHaveLength(1)
+    expect(result.detail).toContain('还差 1 棒')
+    expect(result.stuckAt?.who).toBe(second.name)
   })
 })
