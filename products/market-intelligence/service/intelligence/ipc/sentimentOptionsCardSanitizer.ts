@@ -62,7 +62,7 @@ function vixSection(value: unknown, input: SentimentOptionsCardQueryInput): VixC
 }
 
 /**
- * 卡底那句的 price 段：`available{from,to,pct}` / `empty` / `unavailable`，每个键都精确核对。
+ * 卡底那句的 price 段：`available{from,to,pct,spanDays}` / `empty` / `unavailable`，每个键都精确核对。
  * 两个时点都必须是那个日标签的 UTC 日（`day` 与 `observedAt` 同一天），否则判形状不对。
  */
 function priceSection(value: unknown, input: SentimentOptionsCardQueryInput): BtcWindowReturn | undefined {
@@ -72,13 +72,15 @@ function priceSection(value: unknown, input: SentimentOptionsCardQueryInput): Bt
       ? { state: 'unavailable', failureCode: 'btc-price-query-unavailable' }
       : undefined
   }
-  if (!isExactDataRecord(value, ['state', 'from', 'to', 'pct'])) return undefined
+  if (!isExactDataRecord(value, ['state', 'from', 'to', 'pct', 'spanDays'])) return undefined
   if (value.state !== 'available') return undefined
   const from = priceEnd(value.from)
   const to = priceEnd(value.to)
   if (from === undefined || to === undefined) return undefined
   if (typeof value.pct !== 'number' || !Number.isFinite(value.pct)) return undefined
-  return { state: 'available', from, to, pct: value.pct }
+  // 天数由主进程算、渲染层只读：不合法就整段判形状不对，不在渲染层猜一个。
+  if (!Number.isInteger(value.spanDays) || (value.spanDays as number) < 1) return undefined
+  return { state: 'available', from, to, pct: value.pct, spanDays: value.spanDays as number }
 }
 
 function priceEnd(value: unknown): { value: number; observedAt: string; day: string } | undefined {

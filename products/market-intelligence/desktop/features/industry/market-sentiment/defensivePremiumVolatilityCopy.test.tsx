@@ -20,7 +20,9 @@ import { SentimentOptionsCard } from './SentimentOptionsCard'
 const WINDOW = [
   ['2026-11-13', 20], ['2026-11-16', 22], ['2026-11-17', 25],
   ['2026-12-03', 13], ['2026-12-04', 6], ['2026-12-05', 6], ['2026-12-06', 6],
-  ['2026-12-07', 6], ['2026-12-08', 7], ['2026-12-09', 5], ['2026-12-10', 5]
+  ['2026-12-07', 6], ['2026-12-08', 7], ['2026-12-09', 5], ['2026-12-10', 5],
+  // 恐惧贪婪比 VIX 多读三天（CI 的真机情况）：图与卡底同情的末日仍停在 VIX 的 12-10。
+  ['2026-12-11', 5], ['2026-12-12', 7], ['2026-12-13', 7]
 ] as const
 
 const VIX = [
@@ -48,7 +50,12 @@ function state(vix: 'available' | 'empty' | 'unavailable'): DashboardSentimentOp
         latestDay: '2026-12-10', daysAgo: 3, stale: false, seriesStart: '2026-11-13', points
       },
       optionSkew: { state: 'empty' },
-      price: { state: 'available', from: { value: 67987.3, observedAt: '2026-11-13T23:59:00.000Z', day: '2026-11-13' }, to: { value: 46903.5, observedAt: '2026-12-10T23:59:00.000Z', day: '2026-12-10' }, pct: -31 },
+      price: {
+        state: 'available',
+        from: { value: 67987.3, observedAt: '2026-11-13T23:59:00.000Z', day: '2026-11-13' },
+        to: { value: 46903.5, observedAt: '2026-12-10T23:59:00.000Z', day: '2026-12-10' },
+        pct: -31, spanDays: 28
+      },
       vix: vixSection
     }
   }
@@ -107,8 +114,24 @@ describe('叠线的图例与限定句', () => {
 
   it('puts the price line and the legend on the same window, read from the same overlay', () => {
     const markup = render('zh-CN', state('available'))
-    // 图例首值与卡底句都来自 overlay.days[0]；价格 pct 与 VIX 涨跌幅原样搬自读数。
-    expect(markup).toContain('价格 30 天 −31.0%，VIX 同期 +35.9%：跌得多，恐慌抬得少。')
+    /* 天数由代码从窗口算（11-13 → 12-10 = 28 天），不写死 30；也不再有「跌得多/涨得多」那句
+       方向断言——价格符号与 VIX 符号各算各的，一句话说不准两边（用户 2026-12-13）。 */
+    expect(markup).toContain('价格近 28 天 −31.0%，VIX 同期 +35.9%。')
+    expect(markup).not.toContain('跌得多')
+    // 图例与卡底同一天「截至」：恐惧贪婪多出的 12-11…12-13 不进来。
+    expect(markup).toContain('截至 2026-12-10')
+    expect(markup).not.toContain('截至 2026-12-13')
+  })
+
+  it('describes the normalized chart to screen readers instead of the 0–100 index wording', () => {
+    const withOverlay = render('zh-CN', state('available'))
+    // 叠线时轴是倍数轴：再念「纵轴是 0 到 100 的指数值」就是错的（用户 2026-12-13 真机）。
+    expect(withOverlay).toContain('归一化走势')
+    expect(withOverlay).toContain('11-13 至 2026-12-13')
+    expect(withOverlay).not.toContain('纵轴是 0 到 100 的指数值')
+    // VIX 缺时退回原来那句指数描述（那张图真的就是 0–100）。
+    const withoutOverlay = render('zh-CN', state('empty'))
+    expect(withoutOverlay).toContain('纵轴是 0 到 100 的指数值')
   })
 
   it('draws no price line when the price reading is missing', () => {

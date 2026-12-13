@@ -86,7 +86,8 @@ export function querySentimentOptionsCard(
 
 /**
  * 卡底那句的窗口：与图例同一段——首日＝窗口里恐惧贪婪与 VIX 都有值的最早一天，
- * 末日＝VIX 的最新一天。两个时点都取自这一段，不拿今天的最新价顶替。
+ * 末日＝两条线都有的最后一天（= 图例的「截至」）。两个时点都取自这一段，不拿今天的最新价顶替；
+ * 恐惧贪婪比 VIX 多出的那几天不算进价格区间，否则「同期」这句就是假的。
  */
 function priceSection(
   input: SentimentOptionsCardQueryInput & SentimentOptionsCardQueryDependencies,
@@ -95,7 +96,12 @@ function priceSection(
 ): BtcWindowReturn {
   if (input.readBtcDayClose === undefined) return { state: 'unavailable', failureCode: 'btc-price-query-unavailable' }
   if (fearGreed.state !== 'available' || vix.state !== 'available') return { state: 'empty' }
-  const window = volatilityWindowOf(fearGreed.points.map(point => point.day), vix.readings.map(point => point.day))
+  /* 只把**能当基点**的点交进去（正数）：叠线那边分不出「0 当基点」，它会把基点往后挪，
+     这里若照收 0 就会得到另一个首日——同一个窗口两套算法正是这一条要防的事。 */
+  const window = volatilityWindowOf(
+    fearGreed.points.filter(point => Number.isFinite(point.score) && point.score > 0).map(point => point.day),
+    vix.readings.filter(point => Number.isFinite(point.value) && point.value > 0).map(point => point.day)
+  )
   if (window === undefined) return { state: 'empty' }
   return readBtcWindowReturn({ fromDay: window.baseDay, toDay: window.endDay, readDayClose: input.readBtcDayClose })
 }

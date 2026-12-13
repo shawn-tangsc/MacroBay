@@ -143,12 +143,18 @@ export function SentimentOptionsCard({ state, text, onRefresh, onViewSource, cel
                     ? <ChartPlaceholder axisLabel={text.fearGreed.axis} />
                     : fearGreed?.state === 'available' && fearGreed.points.length > 0
                       ? <FearGreedChart points={fearGreed.points} overlay={volatility} baselineLabel={volatility === undefined ? undefined : text.volatility.baselineLine}
-                        ariaLabel={chartAria({
-                          ariaLabel: text.chart.fearGreedAria, summary: text.chart.fearGreedSummary,
-                          days: fearGreed.points.map(point => point.day),
-                          first: String(fearGreed.points[fearGreed.points.length - 1]!.score),
-                          last: String(fearGreed.points[0]!.score)
-                        })} />
+                        ariaLabel={volatility === undefined
+                          /* 没有叠线：这张图就是 0–100 的指数走势，照旧用指数那句。 */
+                          ? chartAria({
+                            ariaLabel: text.chart.fearGreedAria, summary: text.chart.fearGreedSummary,
+                            days: fearGreed.points.map(point => point.day),
+                            first: String(fearGreed.points[fearGreed.points.length - 1]!.score),
+                            last: String(fearGreed.points[0]!.score)
+                          })
+                          /* 有叠线：轴是 40–200 的倍数轴，不能再念「纵轴 0 到 100」（用户 2026-12-13 真机）。 */
+                          : fillLabelParams(text.volatility.chartAria, {
+                            from: volatility.days[0] ?? '', to: volatility.days[volatility.days.length - 1] ?? ''
+                          })} />
                       : null}
             {/* 格名下移到图下（用户 2026-11-24）：与两侧的名字同一行，行高 22、与图间距 6。 */}
             <div className="mi-defensive-premium__col-foot" data-half-foot="fear-greed">
@@ -274,8 +280,12 @@ export function SentimentOptionsCard({ state, text, onRefresh, onViewSource, cel
     {/* 卡底那句（用户 2026-12-13）：价格与 VIX 都要有读数才画；缺一个就整句不画，不写半句。 */}
     {volatility !== undefined && price?.state === 'available' && !wholeCardState
       ? <p className="mi-defensive-premium__volatility-line" data-volatility-line>{fillLabelParams(
-        price.pct < 0 ? text.volatility.cardLinePriceDown : text.volatility.cardLinePriceUp,
-        { priceReturn: formatPercent(price.pct), vixChange: formatPercent(volatility.legend.changePercent) }
+        text.volatility.cardLine,
+        {
+          days: String(price.spanDays),
+          priceReturn: formatPercent(price.pct),
+          vixChange: formatPercent(volatility.legend.changePercent)
+        }
       )}</p>
       : null}
 

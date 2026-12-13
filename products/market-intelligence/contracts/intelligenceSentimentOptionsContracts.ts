@@ -38,6 +38,8 @@ export type BtcWindowReturn =
       to: { value: number; observedAt: string; day: string }
       /** 相对首日收盘的涨跌幅（%），一位小数。 */
       pct: number
+      /** 这段收益覆盖的自然日数（含首末两天）：卡底那句的「近 {days} 天」由它填。 */
+      spanDays: number
     }
   | { state: 'empty' }
   | { state: 'unavailable'; failureCode: 'btc-price-query-unavailable' }

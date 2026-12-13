@@ -67,7 +67,8 @@ const mockPublicQueryService = {
     asOf: '2026-08-06T12:00:00.000Z', windowDays: 30, timeZone: 'Asia/Shanghai',
     fearGreed: { state: 'empty' },
     optionSkew: { state: 'not-connected' },
-    vix: { state: 'empty' }
+    vix: { state: 'empty' },
+    price: { state: 'unavailable', failureCode: 'btc-price-query-unavailable' }
   })),
   queryCapitalConditionsSnapshot: vi.fn(async (): Promise<unknown> => ({
     state: 'available', asOf: '2026-08-06T12:00:00.000Z', etf: { state: 'unavailable' },
@@ -152,7 +153,8 @@ describe('registerIntelligencePublicQueryIpc', () => {
       asOf: '2026-08-06T12:00:00.000Z', windowDays: 30, timeZone: 'Asia/Shanghai',
       fearGreed: { state: 'empty' },
       optionSkew: { state: 'not-connected' },
-      vix: { state: 'empty' }
+      vix: { state: 'empty' },
+      price: { state: 'unavailable', failureCode: 'btc-price-query-unavailable' }
     })
   })
 
@@ -169,7 +171,8 @@ describe('registerIntelligencePublicQueryIpc', () => {
         points: [{ day: '2026-08-06', observedAt: '2026-08-06T10:00:00.000Z', score: 22, bucket: 'extreme-fear' }]
       },
       optionSkew: { state: 'unavailable', failureCode: 'option-skew-query-unavailable' },
-      vix: { state: 'empty' }
+      vix: { state: 'empty' },
+      price: { state: 'unavailable', failureCode: 'btc-price-query-unavailable' }
     }
     registerIntelligencePublicQueryIpc(
       (_productId, method, handler) => handlers.set(method, handler),

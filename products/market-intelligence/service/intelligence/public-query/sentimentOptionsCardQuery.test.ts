@@ -169,6 +169,51 @@ describe('the VIX series on the same card', () => {
   })
 })
 
+describe('the price sentence shares the legend window', () => {
+  /**
+   * 反证（用户/Chief 2026-12-13 真机）：恐惧贪婪读到 11-20、VIX 停在 11-18 时，
+   * 卡底那句的末日必须是 **VIX 那天**（= 图例的「截至」），不能跟着恐惧贪婪走到 11-20——
+   * 否则同一句话里「同期」两端差两天。把末日改回「恐惧贪婪最后一天」这里就红。
+   */
+  const opening = { asOf, timeZone: 'Asia/Shanghai', windowDays: 30 as const, pipeline: pipeline({}) }
+  const fearGreedDays = ['2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20']
+
+  it('ends the price leg on the VIX latest day when fear-greed runs longer', () => {
+    const result = querySentimentOptionsCard({
+      ...opening,
+      pipeline: pipeline({
+        metrics: fearGreedDays.map((day, index) => ({
+          metricEventId: `metric-${day}`, itemId: `item-${day}`, sourceId: 'alternative-fear-greed',
+          metricKey: 'FEAR_GREED_INDEX', metricName: 'Fear & Greed Index', metricKind: 'fear-greed',
+          actual: 20 + index, releaseTime: `${day}T00:00:00.000Z`,
+          comparisonBasis: 'level', surpriseDirection: 'unknown', metricVersion: 'v1'
+        })),
+        items: fearGreedDays.map((day) => ({
+          itemId: `item-${day}`, primaryRawRecordId: `raw-${day}`, canonicalDedupeKey: `dedupe-${day}`,
+          sourceId: 'alternative-fear-greed', eventType: 'metric', title: 'Fear & Greed', sourceCategory: 'metric',
+          sourceTrust: 'aggregator', detectedAt: `${day}T00:00:00.000Z`, timelineStatus: 'evaluated', normalizerVersion: 'v1'
+        }))
+      }),
+      readVixRecent: () => [
+        { atMs: Date.UTC(2026, 10, 18), value: 24.56 },
+        { atMs: Date.UTC(2026, 10, 17), value: 25.46 },
+        { atMs: Date.UTC(2026, 10, 16), value: 22.91 }
+      ],
+      readBtcDayClose: (day) => ({ value: day === '2026-11-16' ? 100 : 90, observedAt: `${day}T23:59:00.000Z` })
+    })
+
+    expect(result.vix.state).toBe('available')
+    expect(result.price.state).toBe('available')
+    if (result.price.state !== 'available' || result.vix.state !== 'available') return
+    // 图例的「截至」就是 VIX 最新日；价格末日必须与它同一天，而不是 11-20。
+    expect(result.price.to.day).toBe(result.vix.latestDay)
+    expect(result.price.to.day).toBe('2026-11-18')
+    // 11-16 → 11-18 是 3 个自然日（首末都算），卡底那句的「近 N 天」读它，不写死 30。
+    expect(result.price.spanDays).toBe(3)
+    expect(result.price.pct).toBe(-10)
+  })
+})
+
 describe('computeOptionSkewDirection', () => {
   const day = (offset: number): string => new Date(Date.parse('2026-11-19T00:00:00.000Z') - offset * 86_400_000).toISOString().slice(0, 10)
   const series = (values: number[]): Array<{ day: string; riskReversal: number }> => values.map((riskReversal, index) => ({ day: day(index), riskReversal }))
