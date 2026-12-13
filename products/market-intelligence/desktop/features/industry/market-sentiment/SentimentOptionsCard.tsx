@@ -19,6 +19,7 @@ import { buildVolatilityOverlay } from './defensivePremiumVolatility'
 import type { SourceCellOff } from '../shared/sourceCellOff'
 import type { DefensivePremiumCardText } from './defensivePremiumCardText'
 import '../../../shared/styles/sourceAvailability.css'
+import './defensivePremiumVolatility.css'
 
 const TEXT_PREFIX = 'pages.intelligence.portal.dashboard.defensivePremium'
 const TITLE_ID = 'mi-defensive-premium-title'
@@ -246,6 +247,23 @@ export function SentimentOptionsCard({ state, text, onRefresh, onViewSource, cel
         一起没有，卡高 214；只有偏斜有读数却判不出方向时才出现，卡高 247。这是本卡唯一允许的两档高度。
         所以加载中也不放 `&nbsp;` 占位：那块的唯一作用就是「换态时卡底不跳」，与本条直接冲突。
         卡上没有来源行——来源身份在卡头 ⓘ 与两格的格名上说，定稿 219 的组成里也没有那一行。 */}
+    {/* 叠线的图例与限定句（用户 2026-12-13）：VIX 缺 / 读不到时整块不画，不留空框。
+        图例必须带绝对值与「截至」；限定句只此一句，不再加第二句说明。 */}
+    {volatility !== undefined && !wholeCardState
+      ? <div className="mi-defensive-premium__volatility" data-volatility-legend>
+        <div className="mi-defensive-premium__volatility-legend">
+          <span><i data-series="fear-greed" aria-hidden="true" />{text.volatility.legendFearGreed}</span>
+          <span><i data-series="vix" aria-hidden="true" />{fillLabelParams(text.volatility.legendVix, {
+            from: String(volatility.legend.from),
+            to: String(volatility.legend.to),
+            change: `${volatility.legend.changePercent >= 0 ? '+' : ''}${Math.round(volatility.legend.changePercent)}%`,
+            asOf: volatility.legend.asOf
+          })}</span>
+        </div>
+        <p className="mi-defensive-premium__volatility-note">{text.volatility.note}</p>
+      </div>
+      : null}
+
     {verdict && !wholeCardState
       ? <p className="mi-defensive-premium__verdict" data-verdict>{fillLabelParams(dataText(verdict.key), verdict.params ?? {})}</p>
       : null}

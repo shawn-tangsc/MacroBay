@@ -36,6 +36,8 @@ export type DefensivePremiumCardText = {
     unavailable: { connection: string; source: string; read: string }
   }
   chart: { fearGreedAria: string; skewAria: string; fearGreedSummary: string; skewSummary: string }
+  /** 叠线的图例与限定句（用户 2026-12-13）：图例必须带绝对值与「截至」，限定句只此一句。 */
+  volatility: { legendFearGreed: string; legendVix: string; note: string; chartAria: string }
   stale: { pill: string; stopsAt: string }
   action: { refresh: string; enable: string; viewSource: string }
   loading: string
@@ -69,6 +71,8 @@ type Source = {
     }
     stale: { pill: string; stopsAt: string }
     chart: { fearGreedAria: string; skewAria: string; fearGreedSummary: string; skewSummary: string }
+  /** 叠线的图例与限定句（用户 2026-12-13）：图例必须带绝对值与「截至」，限定句只此一句。 */
+  volatility: { legendFearGreed: string; legendVix: string; note: string; chartAria: string }
     action: { refresh: string; enable: string; viewSource: string }
   }
   /** 格里的「截至」与档位名只该有一份。 */
@@ -89,6 +93,7 @@ export function defensivePremiumCardText(text: Source): DefensivePremiumCardText
     },
     skew: text.defensivePremium.skew,
     chart: text.defensivePremium.chart,
+    volatility: text.defensivePremium.volatility,
     stale: text.defensivePremium.stale,
     action: text.defensivePremium.action,
     loading: text.fearGreed.loading,

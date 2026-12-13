@@ -1130,6 +1130,12 @@ mi: miText['zh-CN'],
                 fearGreedSummary: '恐惧贪婪走势：{from} 至 {to}，共 {count} 个源日；首值 {first}，末值 {last}，指数 0–100。',
                 skewSummary: '25Δ 风险反转走势：{from} 至 {to}，共 {count} 个源日；首值 {first}，末值 {last}，单位百分点。'
               },
+              volatility: {
+                legendFearGreed: '恐惧贪婪指数',
+                legendVix: 'VIX · 美股恐慌指数（{from} → {to}，{change}）· 截至 {asOf}',
+                note: 'VIX 属美股，只看走势方向，不比高低。',
+                chartAria: '恐惧贪婪与 VIX 归一化走势：同一窗口起点 100、单轴倍数；{from} 至 {to}。'
+              },
               stale: { pill: '偏旧', stopsAt: '数据停在 {date}' },
               action: { refresh: '刷新', enable: '去启用', viewSource: '查看来源' },
               verdict: {
@@ -3512,6 +3518,12 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
                 skewAria: '25-delta risk reversal chart: dates along the horizontal axis, percentage points along the vertical axis',
                 fearGreedSummary: 'Fear & Greed: {count} source days from {from} to {to}; first {first}, last {last}, index 0–100.',
                 skewSummary: '25-delta risk reversal: {count} source days from {from} to {to}; first {first}, last {last}, in percentage points.'
+              },
+              volatility: {
+                legendFearGreed: 'Fear & Greed',
+                legendVix: 'VIX · US fear index ({from} → {to}, {change}) · through {asOf}',
+                note: 'VIX is a US market index: compare the direction only, never the level.',
+                chartAria: 'Fear & Greed and VIX, normalized to 100 at the window start, one axis: {from} to {to}.'
               },
               stale: { pill: 'Stale', stopsAt: 'Data stops at {date}' },
               action: { refresh: 'Refresh', enable: 'Turn on', viewSource: 'View source' },
