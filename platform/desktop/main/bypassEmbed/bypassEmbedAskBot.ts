@@ -284,6 +284,8 @@ export function createAskBot(deps: {
     const caller = deps.callerContext?.(key) ?? null
     traceAskBotCaller(deps.log, { requestKey: key, caller, inFlightTurns: deps.inFlightTurnCount?.() ?? null })
     let deliveredParts = 0 // >0 表示读者已收到，这一轮该静默
+    /** 只回模型的那几句（不进读者通道）。 */
+    const callerNotices: string[] = []
     const deliveredPartKeys = new Set<string>() // 同一单同 part 只投一次
     /** 这一单里 sourceId → 第一次用它的 part（只用来发现「一个 id 被两段用了」）。 */
     const sourceUse = new Map<string, string>()
@@ -332,6 +334,11 @@ export function createAskBot(deps: {
         traceAskBotDeliver(deps.log, { requestKey: key, part, ...(delivered.ok ? {} : { code: delivered.code }) })
         if (delivered.ok) { deliveredParts += 1; deliveredPartKeys.add(part) }
         return delivered
+      },
+      notifyCallerOnly: (text: string) => {
+        if (text.trim() === '') return
+        callerNotices.push(text.trim())
+        deps.log?.('ask-bot-caller-notice', { requestKey: key, chars: text.trim().length })
       },
       reportFailure: async (reason) => {
         // 「要不要告诉读者」由平台按「这次调用背后有没有读者在等」判，产品层不做这个判断。
@@ -432,8 +439,10 @@ export function createAskBot(deps: {
         return { ok: false, failure: { code: invocation.code, text: askBotFailureText(invocation.code) } }
       }
       const text = invocation.text.trim()
-      if (text === '') return { ok: false, failure: { code: 'empty-answer', text: askBotFailureText('empty-answer') } }
-      return { ok: true, text }
+      // 只回模型的那几句并进工具返回值（读者侧一条都不发）。
+      const withNotices = callerNotices.length === 0 ? text : [text, '', ...callerNotices].join('\n').trim()
+      if (withNotices === '') return { ok: false, failure: { code: 'empty-answer', text: askBotFailureText('empty-answer') } }
+      return { ok: true, text: withNotices }
     } catch (error) {
       deps.log?.('ask-bot-workflow-failed', { requestKey: key, message: error instanceof Error ? error.message : String(error) })
       return { ok: false, failure: { code: 'invoke-failed', text: askBotFailureText('invoke-failed') } }

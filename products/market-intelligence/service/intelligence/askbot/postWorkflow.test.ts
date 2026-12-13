@@ -1542,6 +1542,30 @@ describe('初判超时（2026-12-13 真机：45 秒把巳蛇掐掉，ms=45004）
   })
 })
 
+describe('换号提示只回模型（2026-12-13 Chief 批的第二出口）', () => {
+  it('同一 requestKey 二次派发：模型收到「换 -r2」，读者通道一条都不多发', async () => {
+    const { workLog } = seeded()
+    const { board } = seededBoard()
+    const workflow = createPostWorkflow({ pollIntervalMs: 1, workLog, board, now: () => 1_000, quotaWaitMs: 1 })
+    const { ctx, delivered, logged } = context(['能：快讯'])
+    const notices: string[] = []
+    ;(ctx as unknown as { notifyCallerOnly?: (text: string) => void }).notifyCallerOnly = (text: string) => { notices.push(text) }
+    await workflow(ctx as never)
+    const deliveredFirst = delivered.length
+    // 同一个会话里再派一次同号。
+    await workflow({ ...ctx, notifyCallerOnly: (text: string) => { notices.push(text) } } as never)
+
+    // 模型可见：带旧 key 与建议的新 key。
+    expect(notices).toHaveLength(1)
+    expect(notices[0]).toContain('liuyao-post-1')
+    expect(notices[0]).toContain('liuyao-post-1-r2')
+    // 读者侧：第二次一点没多投。
+    expect(delivered.length).toBe(deliveredFirst)
+    // 记录里有 rekey-hint 这一行。
+    expect(logged.some((entry) => entry.fields.step === 'rekey-hint')).toBe(true)
+  })
+})
+
 describe('角色自己接龙（2026-12-13 用户定：主线不再靠巡检逐棒派）', () => {
   it('没有任何「派活」成功，只要群里自己把稿交出来，工作流照样收到并发出去', async () => {
     const { workLog } = seeded()

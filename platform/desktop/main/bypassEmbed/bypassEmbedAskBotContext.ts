@@ -42,6 +42,13 @@ export type AskBotWorkflowContext = Readonly<{
    */
   inFlightTurns?: () => number
   /**
+   * **只回模型、不进读者通道**的一句话（2026-12-13 Chief 批的第二出口）。
+   *
+   * 为什么需要：换号提示（`-r2`）只该让模型看见，读者那句已由「这单之前已经发出过一次」发过，
+   * 再发一条读者读不出区别。走这里的话**不进 `reportCallerFailure`**，读者侧 0 条投递。
+   */
+  notifyCallerOnly?: (text: string) => void
+  /**
    * 投到发起这次调用的那条频道会话；`part` 默认 `deliverable`，产品要发署名就传别的 part。
    * 每条 part 各自幂等（turnId = `askbot:<requestKey>:<part>`）。
    *

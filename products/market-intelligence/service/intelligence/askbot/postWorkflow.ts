@@ -135,7 +135,11 @@ export function createPostWorkflow(input: Readonly<{
       await context.reportFailure({ code: 'caller-context-missing' })
       return
     }
-    if (handled.has(context.requestKey)) return
+    if (handled.has(context.requestKey)) {
+      // 同一 requestKey 第二次派发（进程内）：**只回模型一句换号提示**，读者那边一条不发。
+      notifyRekey(context.requestKey)
+      return
+    }
     handled.add(context.requestKey)
 
     // 素材标题由上下文带下来（materialTitle）；不从 goal 文本里抠（那行是拼给人读的，不是字段）。
@@ -201,6 +205,17 @@ export function createPostWorkflow(input: Readonly<{
       return raced.ok ? raced.value : { ok: false, code: 'timeout' }
     }
 
+    /** 换号提示：只回模型、读者零投递；本单记录里留一行 `rekey-hint`（旧 key + 建议新 key）。 */
+    function notifyRekey(oldKey: string): void {
+      const suggested = `${oldKey}-r2`
+      // 入口处的调用比本地 `log` 先就绪（TDZ），所以整段包在 try 里：提示发不出去也不能把这一单弄崩。
+      try {
+        context.notifyCallerOnly?.(`这单（${oldKey}）之前已经发出过；要重发请换新 requestKey（例如 ${suggested}），别复用旧号。`)
+        // 用 `context.log`：本地 `log` 在这一刻还没初始化（入口处调用）。
+        context.log?.('ask-bot-post-step', { requestKey: oldKey, step: 'rekey-hint', chars: 0, outcome: 'hinted', suggested })
+      } catch { /* 出口或日志没就绪：只影响这一行记录 */ }
+    }
+
     async function report(code: PostFailureCode, detail?: string, options?: { keepGroup?: boolean }): Promise<void> {
       // 账本优先（2026-12-12 真机：稿已到手机，群里没喊 PUBLISHED:ok 就报了「没出稿」）。
       const fact = publishFactOf(input.board, context.requestKey)
@@ -213,6 +228,8 @@ export function createPostWorkflow(input: Readonly<{
         log('ask-bot-post-step', {
           requestKey: context.requestKey, step: 'ledger-override', chars: 0, outcome: 'sent', ms: 0, readerNotified: notice.ok
         })
+        // 账本已发：同样给模型一句换号提示（读者那句已由上面那次 deliver 负责，这里不重复发）。
+        notifyRekey(context.requestKey)
         return
       }
       if (fact === 'draft') detail = `${detail === undefined ? '' : `${detail}；`}稿在群里，没发出去`
