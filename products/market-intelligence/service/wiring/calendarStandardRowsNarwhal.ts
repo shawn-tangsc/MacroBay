@@ -11,7 +11,7 @@ import { promoteSourceIdentities } from '../intelligence/macro-calendar/marketCa
 import { recomputeUnmappedReasons } from '../intelligence/macro-calendar/marketCalendarUnmappedReasonBackfill'
 import type { JobRuntime } from '@platform/jobs'
 import { deferUntilAfterFirstFrame, startupDeferralPolicy } from '@platform/desktop/window/startupDeferral'
-import { waitForStartupFirstFrame } from './startupFirstFrameGate'
+import { waitForRendererFirstFrame } from '@platform/desktop/window/rendererFirstFrame'
 
 import type { MacroCalendarProviderProfileStore } from '../intelligence/macro-calendar/macroCalendarProviderProfileStore'
 import { scheduleLandedReleaseAlignment, syncOfficialStandardRowsAtStartup } from './calendarStandardRows'
@@ -111,6 +111,18 @@ export function createNarwhalStandardRowsWriter(
  * `readLatest` 是惰性闭包：真正取值发生在 `after`（模块启动完成信号）兑现之后，那时 FRED
  * fetcher 已建好。两件事都不是微任务，理由见 `calendarStandardRows.ts` 顶部。
  */
+/**
+ * 等首帧的上界（**本处专用**，不改平台那份 20 秒）：2026-12-13 本机实测
+ * `window-created → renderer-loaded` 23.42 s，而 20 s 上界会在首帧之前就放行——启动迁移于是
+ * 20.26 s 起跑、同步 1.86 s，正挡在 renderer-loaded 前面。上界抬到 30 s 留足余量，
+ * 同时保留上界本身（渲染失败也必须继续启动）。
+ *
+ * 为什么不改成「等 renderer-loaded 信号」：那个打点在 `platform/desktop/main/window/mainWindow.ts`
+ * 里只是观测（`markBoot`），既没有等待口也只有主进程内部能触发；把它变成可等待信号是平台改动，
+ * 超出「只动这一个文件」的边界。
+ */
+export const calendarStartupFirstFrameTimeoutMs = 30_000
+
 export function startCalendarStandardRows(input: Readonly<{
   database: DatabaseSync
   /** 分析库连接：发布分析的待跑表住那里，写入口只接收注入（见 `landedReleaseSyncJob`）。 */
@@ -132,7 +144,7 @@ export function startCalendarStandardRows(input: Readonly<{
    * 值修订表 `count(*)` 在真库 174 万行上实测 9.6 秒（2026-12-04）。
    */
   reportStartupInventory?: () => void
-  /** 用例注入假首帧；生产默认等真实首帧（20 秒上界）。 */
+  /** 用例注入假首帧；生产默认等真实首帧（**30 秒**上界，见 `calendarStartupFirstFrameTimeoutMs`）。 */
   waitForFirstFrame?: () => Promise<'reached' | 'timeout'>
 }>): () => Promise<void> {
   /**
@@ -178,7 +190,8 @@ export function startCalendarStandardRows(input: Readonly<{
     })
   }
   deferUntilAfterFirstFrame({
-    waitForFirstFrame: input.waitForFirstFrame ?? waitForStartupFirstFrame,
+    waitForFirstFrame: input.waitForFirstFrame
+      ?? (() => waitForRendererFirstFrame({ timeoutMs: calendarStartupFirstFrameTimeoutMs })),
     task: runStartupMigrations,
     onOutcome: (outcome, waitedMs) => {
       input.log?.('info', 'macro-calendar.startup-migrations-deferred', {

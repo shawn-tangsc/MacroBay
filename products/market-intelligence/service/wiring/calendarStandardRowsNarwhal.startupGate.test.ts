@@ -2,7 +2,8 @@ import { DatabaseSync } from 'node:sqlite'
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { startCalendarStandardRows } from './calendarStandardRowsNarwhal'
+import { resetRendererFirstFrameForTests } from '@platform/desktop/window/rendererFirstFrame'
+import { calendarStartupFirstFrameTimeoutMs, startCalendarStandardRows } from './calendarStandardRowsNarwhal'
 
 /**
  * 启动迁移不许压在首帧之前（2026-12-04 真机：`first-frame` 68.4 秒）。
@@ -58,6 +59,37 @@ describe('startCalendarStandardRows: 首帧门', () => {
 
     expect(migrationEvents().length).toBeGreaterThan(0)
     expect(h.logs.some((entry) => entry.event === 'macro-calendar.startup-migrations-ran')).toBe(true)
+    h.database.close()
+  })
+
+  /**
+   * **上界必须够长**（2026-12-13 实测）：本机 `window-created → renderer-loaded` 23.42 s，
+   * 而平台那份 20 秒上界会让门在首帧之前放行——迁移 1.86 秒同步块正挡在 renderer-loaded 前面。
+   * 这条用例钉的是「20 秒时不许放行」：到了 20 秒仍是等待态；到 30 秒才按超时继续。
+   *
+   * 红证：把默认等待换回 `waitForStartupFirstFrame`（20 秒）→ 推进 20 秒就出现
+   * `startup-migrations-deferred{outcome:'timeout'}`，本用例红。
+   */
+  it('首帧没到：20 秒时不许放行，上界到了才按超时继续', async () => {
+    vi.useFakeTimers()
+    resetRendererFirstFrameForTests()
+    const h = harness()
+    h.start()
+
+    // 20 秒：旧上界到点。新上界下这里仍是等待态——迁移一条日志都不许有。
+    vi.advanceTimersByTime(20_000)
+    for (let i = 0; i < 5; i += 1) await Promise.resolve()
+    const deferred = () => h.logs.filter((entry) => entry.event === 'macro-calendar.startup-migrations-deferred')
+    expect(deferred()).toHaveLength(0)
+    expect(h.logs.filter((entry) => entry.event === 'macro-calendar.startup-migration')).toHaveLength(0)
+
+    // 到自己的上界（30 秒）：按超时继续，迁移随后照跑（一条不少）。
+    vi.advanceTimersByTime(calendarStartupFirstFrameTimeoutMs - 20_000)
+    for (let i = 0; i < 5; i += 1) await Promise.resolve()
+    expect(deferred()[0]?.fields).toMatchObject({ outcome: 'timeout' })
+    vi.advanceTimersByTime(2_000)
+    for (let i = 0; i < 5; i += 1) await Promise.resolve()
+    expect(h.logs.filter((entry) => entry.event === 'macro-calendar.startup-migration').length).toBeGreaterThan(0)
     h.database.close()
   })
 })
