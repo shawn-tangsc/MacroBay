@@ -14,7 +14,7 @@
  * 2. 映射不到生肖就跳过那一行并记日志，**不猜、不借名**；
  * 3. 只写成功路径的两行；失败路径写一行失败记录（说明卡在哪）。
  */
-import { setGroupSelfTestOutcomeSink } from '@platform/desktop/main/bypassEmbed/bypassEmbedGroupSelfTestSink'
+import { setGroupSelfTestOutcomeSink, setGroupSelfTestStartSink } from '@platform/desktop/main/bypassEmbed/bypassEmbedGroupSelfTestSink'
 
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationSubmitContracts'
 
@@ -32,6 +32,28 @@ export function registerSelfTestWorkLogSink(input: Readonly<{
   /** 推手机：没传就只写记录、不推（不假装推过）。 */
   submitNotification?: (request: NotificationSubmitRequest) => Promise<unknown>
 }>): void {
+  /** 开跑那一刻先写一行 running：读者点完按钮，列表里立刻能看到「进行中」。 */
+  setGroupSelfTestStartSink((roomName) => {
+    const at = new Date().toISOString()
+    try {
+      input.workLog.appendWorkLog({
+        workKey: `selftest:${roomName}`,
+        revision: 1,
+        actorKey: 'chief',
+        eventKind: 'ai-action',
+        status: 'running',
+        occurredAt: at,
+        recordedAt: at,
+        titleKey: CHIEF_SELF_TEST_TITLE_KEY,
+        titleParams: { object: roomName },
+        detailRef: { groupName: roomName },
+        payload: { roomName, members: [], steps: [], ok: false, detail: '进行中', seconds: 0, channel: '未发送' }
+      })
+    } catch (error) {
+      input.log?.('warn', 'bypass-embed.self-test-start-failed', { message: error instanceof Error ? error.message : String(error) })
+    }
+  })
+
   setGroupSelfTestOutcomeSink((outcome) => {
     /**
      * 用户 2026-12-13：**殿里只显示一条「小道童一卦 · 测试群能力」**，
@@ -47,7 +69,7 @@ export function registerSelfTestWorkLogSink(input: Readonly<{
     try {
       input.workLog.appendWorkLog({
         workKey: `selftest:${outcome.roomName}`,
-        revision: 1,
+        revision: 2,
         actorKey: 'chief',
         eventKind: 'ai-action',
         status: outcome.ok ? 'succeeded' : 'failed',

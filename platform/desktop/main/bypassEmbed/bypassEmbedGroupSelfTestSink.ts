@@ -30,6 +30,21 @@ export type GroupSelfTestOutcomeValue = Readonly<{
 export type GroupSelfTestOutcomeSink = (outcome: GroupSelfTestOutcomeValue) => Promise<void> | void
 
 let sink: GroupSelfTestOutcomeSink | undefined
+let startSink: ((roomName: string) => Promise<void> | void) | undefined
+
+/**
+ * 「开始跑」那一刻（2026-12-13 用户：点完要先在列表里看到一条**进行中**的）。
+ * 产品侧据此先写一行 running，跑完再用同一个 workKey 的下一版写终态。
+ */
+export function setGroupSelfTestStartSink(next: ((roomName: string) => Promise<void> | void) | undefined): void {
+  startSink = next
+}
+
+export async function deliverGroupSelfTestStart(roomName: string): Promise<boolean> {
+  if (startSink === undefined) return false
+  await startSink(roomName)
+  return true
+}
 
 /** 产品启动时调一次；重复注册以后一次为准（幂等）。 */
 export function setGroupSelfTestOutcomeSink(next: GroupSelfTestOutcomeSink | undefined): void {

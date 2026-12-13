@@ -10,7 +10,7 @@
  * 4. 只建群，不散群——自测群留着，读者自己决定删不删。
  */
 import type { HostRoomClient } from './bypassEmbedHostRooms'
-import { deliverGroupSelfTestOutcome, type GroupSelfTestStepOutcome } from './bypassEmbedGroupSelfTestSink'
+import { deliverGroupSelfTestOutcome, deliverGroupSelfTestStart, type GroupSelfTestStepOutcome } from './bypassEmbedGroupSelfTestSink'
 
 export type GroupSelfTestStep = 'create-room' | 'call-first' | 'wait-first' | 'call-second' | 'wait-second' | 'done'
 
@@ -79,6 +79,8 @@ export async function runGroupSelfTest(deps: GroupSelfTestDeps): Promise<GroupSe
     return { ok: false, steps: [], step: 'create-room', detail: `建群失败：${created.reason}`, seconds: elapsedSeconds(), roomName }
   }
   const roomId = created.value.roomId
+  // 群建好就告诉产品侧「这一轮开始了」：列表里先出现一条「进行中」，不是跑完才冒出来。
+  await deliverGroupSelfTestStart(roomName)
 
   const call = async (member: Readonly<{ id: string; name: string }>, label: string, step: GroupSelfTestStep): Promise<GroupSelfTestResult | null> => {
     const posted = await deps.client.postMessage({ sessionId: roomId, text: `@${member.name} 请回复：${label}` })

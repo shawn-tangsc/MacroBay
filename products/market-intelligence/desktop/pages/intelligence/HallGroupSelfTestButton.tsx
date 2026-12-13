@@ -42,18 +42,12 @@ export function HallGroupSelfTestButton(props: Readonly<{ label: string; running
     }
   }
 
-  const summary = result === null
-    ? ''
-    : result.ok
-      ? `通过 · ${result.seconds} 秒`
-      : `失败 · ${result.detail}（${result.step}）`
-
   return (
     <span className="mi-analysis-drawer__self-test">
       {running
         ? <LoadingState ariaLabel={props.runningLabel} label={props.runningLabel} layout="inline" size="sm" />
         : <Button disabled={running} onClick={() => void run()} size="small" type="text">{props.label}</Button>}
-      {summary === '' ? null : <span className="mi-analysis-drawer__self-test-result">{summary}</span>}
+      {/* 用户 2026-12-13：结果不进按钮旁边，结果只在下面「小道童」那条任务项里。 */}
     </span>
   )
 }
