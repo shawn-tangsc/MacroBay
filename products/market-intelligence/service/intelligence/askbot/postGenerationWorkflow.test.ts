@@ -71,7 +71,7 @@ const DEFAULT_STEP_TEXTS = [
   '审卡与大纲：过，11 项都有结论，六段齐。',
   `【正文】\n${'稿'.repeat(220)}`,
   '结论：发\n理由：正文三点齐\n改稿轮次：1',
-  '标题：算力新高不是利好，是成本线在抬',
+  '【标题】算力新高不是利好，是成本线在抬\n候选1（惊）：完了，算力新高是成本线在抬\n情绪：惊｜词：完了\n候选2（悟）：算力新高，其实是矿工在替算力买单\n情绪：悟｜词：其实\n候选3（痛）：算力新高，白白多掏了多少电费\n情绪：痛｜词：白白\n选定：候选1，最狠',
   '结论：发\n理由：标题有情绪也有事件\n改稿轮次：1'
 ] as const
 
@@ -174,7 +174,7 @@ describe('生成帖子：新线走群任务运行时', () => {
     expect(rooms.notices[0]).toContain('开工卡 11 项')
     expect(rooms.notices[0]).toContain('逻辑大纲')
     expect(rooms.notices[0]).toContain('正文：')
-    expect(rooms.notices[0]).toContain('标题：一句，≤20 字')
+    expect(rooms.notices[0]).toContain('标题：先交 3 个候选')
     // 平台只发一条开场，只点第一个人（巳蛇先判能不能出）。
     expect(rooms.posts).toHaveLength(1)
     expect(rooms.posts[0]).toContain('@巳蛇 · 新闻编辑部')
@@ -259,6 +259,25 @@ describe('生成帖子：新线走群任务运行时', () => {
     const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
     const payload = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
     expect(payload.news).toMatchObject({ source: 'external', url: 'https://x.com/someone/status/42' })
+  })
+
+  it('稿齐就是成品：正文过审＋标题已交、审标题没回 → 成功收口并推稿（不再等到超时判失败）', async () => {
+    const { db, store } = seededStore()
+    const rooms = fakeRooms(1, DEFAULT_STEP_TEXTS.slice(0, 10))
+    setGroupTaskRooms(rooms.client)
+    const sent: Array<Record<string, unknown>> = []
+    const runner = createPostGenerationRunner({
+      workLog: store, dataDir: '/tmp/never-read', material,
+      deadlineMs: 300, pollMs: 20, readyGraceSeconds: 0,
+      submitNotification: async (request) => { sent.push(request as unknown as Record<string, unknown>) }
+    })
+    const result = await runner()
+    expect(result.ok, result.detail).toBe(true)
+    expect(result.detail).toContain('审标题没等到')
+    expect(sent).toHaveLength(1)
+    expect(String((sent[0]!.bodyParams as Record<string, unknown>).body)).toContain('稿')
+    const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
+    expect(rows.at(-1)!.status).toBe('succeeded')
   })
 
   it('房间客户端没注册：如实回「未接线」，不建群、不写记录', async () => {
@@ -636,13 +655,13 @@ describe('标题归写手（2026-12-13 用户定：标题由小弟写，巳蛇�
   it('审稿判「不过：改标题」→ 退回写手那一步重交正文与标题，最多一轮，复审过才成', async () => {
     const { db, store } = seededStore()
     const first: string[] = [...DEFAULT_STEP_TEXTS]
-    first[9] = '标题：旧标题'
+    first[9] = '【标题】旧标题\n候选1（惊）：完了，旧标题\n情绪：惊｜词：完了\n选定：候选1'
     first[10] = '结论：不过：改标题'
     const later: string[] = [...DEFAULT_STEP_TEXTS]
-    later[9] = '标题：新标题更有情绪'
+    later[9] = '【标题】新标题更有情绪\n候选1（惊）：完了，新标题更有情绪\n情绪：惊｜词：完了\n选定：候选1'
     later[10] = '结论：发\n理由：标题过了\n改稿轮次：2'
     setGroupTaskRooms(fakeRooms(1, first, undefined, later).client)
-    const runner = createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read', material, deadlineMs: 500, pollMs: 20 })
+    const runner = createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read', material, deadlineMs: 500, pollMs: 20, readyGraceSeconds: 0 })
     const result = await runner()
     expect(result.ok).toBe(true)
     const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]

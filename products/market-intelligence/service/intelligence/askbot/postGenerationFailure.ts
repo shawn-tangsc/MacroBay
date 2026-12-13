@@ -64,16 +64,13 @@ export function timeoutFailureOf(input: Readonly<{
   /** 业务另有的直接原因（如「开工卡缺 体裁」）；没有就空。 */
   extra?: string
 }>): string {
-  const limit = `${limitLabelOf(input.limitSeconds)}内没走完，停在${input.stage}`
-  const waiting = input.waitingFor === undefined || input.waitingFor.trim() === '' ? [] : [`等的是 ${input.waitingFor}`]
-  const last = input.lastSaidBy.trim() === ''
-    ? '最后一句没人认得出是谁'
-    : `最后一句是 ${input.lastSaidBy}`
-  // 有更直接的原因（缺项）时它先说，超时只作说明；没有才把「超时」放句首。
-  const tail = [...waiting, last].join('；')
+  // 说人话（用户 2026-12-14：读者不该看到「10 分钟超时」这种内行话）：只写卡在哪一步、在等谁；
+  // 时限数字只进日志（`limitLabelOf` 仍留给日志与内部诊断用）。
+  const waiting = input.waitingFor === undefined || input.waitingFor.trim() === '' ? '' : `，等的是 ${input.waitingFor}`
+  const human = `卡在${input.stage}${waiting}，稿没走完`
   return input.extra === undefined || input.extra === ''
-    ? `超时：${limit}（${tail}）`
-    : `${input.extra}（超时：${limit}；${tail}）`
+    ? human
+    : `${input.extra}（${human}）`
 }
 
 /**

@@ -55,9 +55,22 @@ export function splitPostOf(post: string): Readonly<{ title: string; body: strin
  */
 export function titleOfReviewStep(text: string): string {
   const cleaned = plainPostText(text)
+  // ① 首行标记式交付：`【标题】<选定那句>`（2026-12-14 真机就是这种，旧实现只认「标题：」所以标题丢了）。
+  for (const line of cleaned.split('\n')) {
+    const trimmed = line.trim()
+    if (!trimmed.startsWith('【标题】')) continue
+    const value = trimmed.slice('【标题】'.length).trim()
+    if (value !== '') return value
+  }
+  // ② 「标题：」行（旧写法，行内任意位置）。
   const marker = /标题\s*[：:]/u.exec(cleaned)
-  if (marker === null) return ''
-  return (cleaned.slice(marker.index + marker[0].length).split('\n')[0] ?? '').trim()
+  if (marker !== null) {
+    const value = (cleaned.slice(marker.index + marker[0].length).split('\n')[0] ?? '').trim()
+    if (value !== '') return value
+  }
+  // ③ 三候选里自选：`选定：<哪条>`，取不到就在调用方回落。
+  const picked = /^\s*选定\s*[：:]\s*(.+)$/mu.exec(cleaned)
+  return picked?.[1]?.trim() ?? ''
 }
 
 /**

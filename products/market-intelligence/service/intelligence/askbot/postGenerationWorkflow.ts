@@ -27,7 +27,7 @@ import { workLogActorOf } from '../../../contracts/workLogActors'
 import type { WorkLogStore } from '../store/workLogStore'
 import { goalOf } from './postGenerationGoal'
 import { readJudgementOf } from './postGenerationJudgement'
-import { PUBLISH_VERDICT_PATTERN, publishedReceiptOf, reviewVerdictOf } from './postGenerationReview'
+import { PUBLISH_VERDICT_PATTERN, draftReadyOf, publishedReceiptOf, reviewVerdictOf } from './postGenerationReview'
 import { channelMaterialOf, materialSourceOf, materialUsableOf, type PostGenerationMaterial } from './postGenerationMaterial'
 import { materialSheetOf, outlineOf, prepOfCardAndOutline, reviewRecordOf } from './postGenerationTraceFields'
 import { parsedDeliveryFieldsOf } from '../../../contracts/postGenerationDeliveryFields'
@@ -105,11 +105,12 @@ export function createPostGenerationRunner(input: Readonly<{
   now?: () => Date
   /** 用例注入：一棒预算与轮询间隔（缺省仍是生产值；不新增常量）。 */
   deadlineMs?: number
-  /** 用例注入：兜底上限（生产 3600 秒，见 postGenerationDeadline；用例注入小值）。 */
+  /** 用例注入：整单业务时限（生产 600 秒，见 postGenerationDeadline；用例注入小值）。 */
   hardLimitSeconds?: number
-  /** 用例注入：运行时的静默上限（多久没有新消息才判停）；默认用运行时那份（10 分钟）。 */
+  /** 用例注入：静默上限（多久没有新消息才判停）；生产 25 分钟（真机一单 12–18 分钟）。 */
   stallMs?: number
   pollMs?: number
+  readyGraceSeconds?: number
   /** 推手机：走平台通知系统；没传就只写记录（不假装推过）。 */
   submitNotification?: (request: import('@platform/notifications/contracts/notificationSubmitContracts').NotificationSubmitRequest) => Promise<unknown>
 }>): PostGenerationRunner {
@@ -143,6 +144,7 @@ export function createPostGenerationRunner(input: Readonly<{
     }
     const nowDate = input.now ?? (() => new Date())
     const hardLimitSeconds = input.hardLimitSeconds ?? POSTGEN_HARD_LIMIT_SECONDS
+    const readyGrace = input.readyGraceSeconds ?? 180 // 稿齐后再等审标题这么久，没回就按成品收口
 
     /** 步骤表（2026-12-13 用户定）：同一人可以出现多步——巳蛇在初判 / 选观点 / 审稿出现四次。 */
     // 成员带**稳定 agentId**：建群校验按 id 判，改名（墨鳞 · 深度 → 观点评论）不再判「不在宿主里」。
@@ -178,24 +180,22 @@ export function createPostGenerationRunner(input: Readonly<{
         { actor: stepActor(snake), deliverable: '审正文：发 / 不发 + 理由 + 改稿轮次；不过只点「改第几处」（只审，不代笔）', minChars: 4 },
         // 标题单独一步、看着已通过的正文起（用户 2026-12-13 定稿：正文与标题分两次审）。
         // 标题归写手、巳蛇只审（用户 2026-12-14 反转 12-13 的「编辑起标题」）；文案由产品经理定（f072b8a30）。
-        { actor: writerSlot, deliverable: '标题：一句，≤20 字；必须同时给事件与情绪，读者读完心里要有起伏（痛／惊／怒／恍然大悟之一）；给结论；不许问句、不许口号；不许把结论压成一句平陈述。', minChars: 4 },
+        { actor: writerSlot, deliverable: '标题：先交 3 个候选（每个单独一行，标「候选1／候选2／候选3」，每条 ≤20 字、含事件＋情绪、给方向不把结论说死、不许问句口号）；每条必须各带一个情绪词或语气词（7 类：痛／惊／怒／急／无奈／兴奋／悟，或语气词口袋常用栏），并逐条标「情绪：<类>｜词：<词>」，三条不许一个写法换词；再自选最狠的一条当本次标题，写清选了哪条、为什么；最后**另起一行写 `【标题】<最终那句>`**——这一行就是本次标题的唯一来源（候选是给人挑的，标题要一个成品值）', minChars: 30 },
         { actor: stepActor(snake), deliverable: '审标题：过 / 不过：改标题（只退标题，最多一轮）', minChars: 4 }
       ],
       // 卡名当标题时开场词先说一句（不改写标题）；没有说明就只给开场词。
       goal: [materialNote === '' ? '' : `素材说明：${materialNote}`, goalOf(material, { canglin, snake, writer: molin }, judgement, request?.readerMessage)].filter((line) => line !== '').join('\n'),
       // 一步 3 分钟；推送由本文件跑完后自己发（运行时不再认识推送）。
       deadlineMs: input.deadlineMs ?? 180_000,
-      // 判「停」看的是多久没有新消息（运行时判）；用例注入小值，生产用运行时默认（10 分钟）。
-      ...(input.stallMs === undefined ? {} : { stallMs: input.stallMs })
+      stallMs: input.stallMs ?? 25 * 60_000, // 静默上限（2026-12-14 真机：稿写完了却被 10 分钟判超时）,
+      // 判「停」看的是多久没有新消息（运行时判）；用例注入小值，生产用运行时默认 10 分钟。
     }
     const titleKey = workLogActorOf(SNAKE_ACTOR_KEY).titleKeys.find((key) => key.endsWith('.aiAction')) ?? workLogActorOf(SNAKE_ACTOR_KEY).titleKeys[0]!
     /** 步骤序号：0 初判/1 素材单/2 三候选/3 选观点/4 开工卡/5 大纲/6 审卡/7 正文/8 审正文/9 标题/10 审标题。 */
-    const stepAt = (run: GroupTaskRun, index: number): GroupTaskRun['steps'][number] | undefined =>
-      run.steps.find((step) => step.index === index)
+    const stepAt = (run: GroupTaskRun, index: number): GroupTaskRun['steps'][number] | undefined => run.steps.find((step) => step.index === index)
     const textAt = (run: GroupTaskRun, index: number): string => plainPhoneText(stepAt(run, index)?.data ?? '')
     /** 按**步名**取那一步的原文（2026-12-14：不再按序号，序号偏了也不串）。 */
-    const textOfNamed = (run: GroupTaskRun, name: string): string =>
-      plainPhoneText(run.steps.find((step) => step.name === name)?.data ?? '')
+    const textOfNamed = (run: GroupTaskRun, name: string): string => plainPhoneText(run.steps.find((step) => step.name === name)?.data ?? '')
     /** 本单写手（真名）：固定一只，不再按版面选。 */
     const writerOf = (_run: GroupTaskRun): string => molin
     /** 这一步的结构化字段：显式提交带来的优先；回落按同一张表解析，取不到就是 undefined。 */
@@ -268,6 +268,7 @@ export function createPostGenerationRunner(input: Readonly<{
         if (textAt(run, 9).length < 4) {
           return { status: 'failed' as const, summary: undeliveredFailureOf('标题', writer) }
         }
+        if (draftReadyOf({ draft: textAt(run, 7), draftReview: textAt(run, 8), title: textAt(run, 9) })) return { status: 'succeeded' as const, summary: '审标题没等到，稿已按已通过的正文与标题发出' }
         const titleVerdict = reviewVerdictOf(textAt(run, 10))
         if (!titleVerdict.final) {
           return { status: 'failed' as const, summary: reviewFailureOf('标题', titleVerdict.reason, run.redos + 1, snake) }
@@ -335,7 +336,9 @@ export function createPostGenerationRunner(input: Readonly<{
         // 正文过了才轮到标题：先要标题，再审标题。
         if (textAt(run, 9).length < 4) return { settled: false, reason: `${writer} 还没交标题` }
         const titleReview = stepAt(run, 10)
-        if (titleReview === undefined) return { settled: false, reason: `${snake} 还没审标题` }
+        if (titleReview === undefined) return run.redos === 0 && run.seconds >= readyGrace && draftReadyOf({ draft: textAt(run, 7), draftReview: textAt(run, 8), title: textAt(run, 9) })
+          ? { settled: false, giveUp: true, reason: '审标题没等到，稿已按已通过的正文与标题发出' }
+          : { settled: false, reason: `${snake} 还没审标题` }
         const titleVerdict = reviewVerdictOf(titleReview.data)
         if (!titleVerdict.final) {
           if (run.redos === 0) return { settled: false, reason: titleVerdict.reason, redo: 9 }
@@ -351,11 +354,6 @@ export function createPostGenerationRunner(input: Readonly<{
       }
     }
 
-    /** 产物：结论取**审标题**那一棒（最终结论）；三项都没命中就不写 review。 */
-    const reviewOf = (run: GroupTaskRun): Readonly<Record<string, unknown>> => {
-      const parsed = parseReviewOf(stepAt(run, 10)?.data ?? '')
-      return Object.keys(parsed).length === 0 ? {} : { review: parsed }
-    }
     let lastRevision = 0
     const payloadOf = (current: GroupTaskRun, extra: Readonly<Record<string, unknown>> = {}): Readonly<Record<string, unknown>> => ({
       kind: 'post-generation',
@@ -396,7 +394,7 @@ export function createPostGenerationRunner(input: Readonly<{
       },
       /** 第 ⓪ 步取到的申猴判读：冻进记录，下游只读（拿不到就是 unavailable + 四值原因码，不编）。 */
       judgement: judgementPayloadOf(judgement),
-      ...reviewOf(current),
+      ...((parsedReview) => (Object.keys(parsedReview).length === 0 ? {} : { review: parsedReview }))(parseReviewOf(stepAt(current, 10)?.data ?? '')),
       members: workflow.members.map((member) => member.name),
       // 读者自己说的话：单独一个键（2026-12-14「分开存」），不并进 news。
       ...(request?.readerMessage === undefined ? {} : { reader: Object.freeze({ message: request.readerMessage }) }),

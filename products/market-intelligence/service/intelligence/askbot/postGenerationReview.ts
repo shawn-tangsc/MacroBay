@@ -30,3 +30,20 @@ export function publishedReceiptOf(steps: readonly Readonly<{ at: string; actor:
   }
   return undefined
 }
+
+/**
+ * 「稿齐就是成品」（2026-12-14 真机：10 棒都交了，只差最后一道审标题没回，整单被判失败、稿被丢掉）。
+ * 判据只有一条：**正文够长 + 审正文结论是「发」 + 标题已交**；审标题是过程，稿是产物。
+ * 三条缺一条都不算（审正文判「不发」的单不许按成品发出去）。
+ */
+export const MIN_DRAFT_FOR_READY = 200
+export function draftReadyOf(input: Readonly<{
+  draft: string
+  draftReview: string
+  title: string
+}>): boolean {
+  if (input.draft.trim().length < MIN_DRAFT_FOR_READY) return false
+  if (input.title.trim().length < 4) return false
+  const verdict = reviewVerdictOf(input.draftReview)
+  return verdict.final && PUBLISH_VERDICT_PATTERN.test(verdict.reason)
+}

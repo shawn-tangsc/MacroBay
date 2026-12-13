@@ -23,10 +23,10 @@ import {
 const SNAKE = '巳蛇 · 新闻编辑部'
 const WRITER = '墨鳞 · 深度'
 
-/** 每句都过一遍硬口径：先说原因（不以「卡在」开头）、一句话、不带内部码与棒次。 */
+/** 每句都过一遍硬口径：一句话、不带内部码与棒次、不出现时限数字（读者不该看到内行话）。 */
 const expectHuman = (text: string): void => {
-  expect(text.startsWith('卡在')).toBe(false)
   expect(text).not.toContain('\n')
+  expect(text).not.toMatch(/\d+\s*分钟.*没走完|超时/u)
   expect(text).not.toMatch(/第\s*\d+\s*棒/u)
   expect(text).not.toMatch(/create-room-refused|bot\/refused/u)
   expect([...text].length).toBeLessThanOrEqual(FAILURE_DETAIL_MAX_CHARS)
@@ -69,24 +69,22 @@ describe('失败原因那句（先说为什么，后说谁）', () => {
 
   it('到点认输：写多久没走完、停在哪一步、在等谁、最后一句是谁说的', () => {
     const text = timeoutFailureOf({ limitSeconds: 600, stage: '正文', waitingFor: WRITER, lastSaidBy: SNAKE })
-    expect(text).toBe(`超时：10 分钟内没走完，停在正文（等的是 ${WRITER}；最后一句是 ${SNAKE}）`)
+    expect(text).toBe(`卡在正文，等的是 ${WRITER}，稿没走完`)
     expectHuman(text)
     // 认不出在等谁时那一段不出现（不写「未知」占位）。
-    expect(timeoutFailureOf({ limitSeconds: 600, stage: '正文', lastSaidBy: SNAKE }))
-      .toBe(`超时：10 分钟内没走完，停在正文（最后一句是 ${SNAKE}）`)
+    expect(timeoutFailureOf({ limitSeconds: 600, stage: '正文', lastSaidBy: SNAKE })).toBe('卡在正文，稿没走完')
   })
 
   it('到点又另有缺项：缺项本身当原因，超时只作说明', () => {
     const text = timeoutFailureOf({ limitSeconds: 600, stage: '开工卡', lastSaidBy: WRITER, extra: '开工卡缺 体裁' })
     expect(text.startsWith('开工卡缺 体裁')).toBe(true)
-    expect(text).toContain('超时')
-    expect(text).toContain(WRITER)
+    expect(text).toContain('卡在开工卡')
     expectHuman(text)
   })
 
   it('最后一句拿不到发言者：不写「未知」占位，只写停在哪', () => {
     const text = timeoutFailureOf({ limitSeconds: 600, stage: '审标题', lastSaidBy: '' })
-    expect(text).toBe('超时：10 分钟内没走完，停在审标题（最后一句没人认得出是谁）')
+    expect(text).toBe('卡在审标题，稿没走完')
     expectHuman(text)
   })
 
