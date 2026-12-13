@@ -993,3 +993,36 @@ describe('成员按稳定 id 认（2026-12-14 真机：改名后仍判「成员�
     expect(result.steps.map((step) => step.actor)).toEqual(['巳蛇 · 新闻编辑部', '墨鳞 · 观点评论'])
   })
 })
+
+describe('后加进群的人（用户 2026-12-14：建群只拉两只，初判后由小道童一卦拉人）', () => {
+  it('写手一直没被拉进群 → 到上限收口，detail 写「<谁> 没被拉进群」，不假装在等活', async () => {
+    const snake = { id: 'bot-snake', name: '巳蛇 · 新闻编辑部' }
+    const writer = { id: 'publish-writer-molin', name: '墨鳞 · 观点评论' }
+    const lateGroup: GroupTaskWorkflow = {
+      ...workflow,
+      lead: snake,
+      members: [snake],
+      lateJoiners: [writer.name],
+      steps: [
+        { actor: snake, deliverable: '初判：能不能出帖', minChars: 1 },
+        { actor: writer, deliverable: '正文：整篇', minChars: 1 }
+      ],
+      deadlineMs: 100,
+      stallMs: 150
+    }
+    const rooms = makeRooms({
+      replies: () => 0,
+      rows: (poll) => (poll === 1 ? [{ botId: 'bot-snake', name: snake.name, text: '能' }] : [])
+    })
+    const time = clock()
+    const revisions: GroupTaskRecordRevision[] = []
+    const result = await runGroupTask({
+      workflow: lateGroup,
+      ledger,
+      deps: { rooms: rooms.client, record: (_run, revision) => { revisions.push(revision) }, now: time.now, sleep: time.sleep, pollMs: 100 }
+    })
+    expect(result.ok).toBe(false)
+    expect(result.detail).toContain('墨鳞 · 观点评论 没被拉进群')
+    expect(revisions.at(-1)?.status).toBe('failed')
+  })
+})

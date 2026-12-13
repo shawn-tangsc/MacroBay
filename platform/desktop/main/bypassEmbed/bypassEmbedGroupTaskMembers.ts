@@ -110,3 +110,15 @@ export const isRealMessage = (row: unknown): boolean => {
   const record = typeof row === 'object' && row !== null ? (row as Record<string, unknown>) : {}
   return record.kind === undefined && textOf(row) !== NO_BODY_TEXT
 }
+
+/** 这一单**后加进群**的人（建群只拉两只，初判后由小道童一卦拉写手进来）：启动校验放过他们。 */
+export const isLateJoiner = (workflow: Readonly<{ lateJoiners?: readonly string[] }>, name: string): boolean =>
+  (workflow.lateJoiners ?? []).includes(name)
+
+/** 步骤里的人算不算「在成员表里」：**id 或名字命中其一即算**，后加进群的人一律放过。 */
+export const stepActorKnown = (
+  workflow: Readonly<{ lateJoiners?: readonly string[] }>,
+  members: readonly GroupTaskMember[],
+  actor: Readonly<{ id: string; name: string }>
+): boolean => isLateJoiner(workflow, actor.name)
+  || members.some((member) => (actor.id !== '' && member.id === actor.id) || member.name === actor.name)

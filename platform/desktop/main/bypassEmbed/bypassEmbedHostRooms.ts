@@ -42,6 +42,11 @@ export type HostRoomClient = Readonly<{
   /** 按**名字**在宿主 state.rooms 里找 id；找不到回 null（不拿群名当 id、不猜）。 */
   roomIdByName(name: string): Promise<HostRoomResult<string | null>>
   postMessage(input: Readonly<{ sessionId: string; text: string; requestId?: string }>): Promise<HostRoomResult<null>>
+  /**
+   * 往**已有群**里加人（2026-12-14 用户：建群先只拉两只，初判后再把写手拉进来）。
+   * 走同一条 `update-room`，字段是宿主契约里的 `add`（成员 id 数组）；加不进去把宿主原话带回来。
+   */
+  addMembers?(input: Readonly<{ roomId: string; memberIds: readonly string[] }>): Promise<HostRoomResult<Readonly<{ roomId: string; name: string }>>>
   progress(roomId: string): Promise<HostRoomResult<readonly HostRoomProgressEntry[]>>
   /** 读宿主 state（自测取成员、按群名解析 roomId；只读，不改任何东西）。 */
   readState(): Promise<HostRoomResult<unknown>>
@@ -146,6 +151,14 @@ export function createHostRoomClient(deps: HostRoomDeps): HostRoomClient {
           name: String(room.name ?? input.name ?? ''),
           notice: String(room.notice ?? input.notice ?? '')
         }
+      })
+    },
+    async addMembers(input) {
+      // 同一条 update-room，`add` 是对宿主说「把这些人加进这个群」（用户 2026-12-14 已确认真机可用）。
+      return post('update-room', { id: input.roomId, add: [...input.memberIds] }, (value) => {
+        const outer = typeof value === 'object' && value !== null ? (value as { room?: unknown }) : {}
+        const room = typeof outer.room === 'object' && outer.room !== null ? (outer.room as Record<string, unknown>) : {}
+        return { roomId: String(room.id ?? input.roomId), name: String(room.name ?? '') }
       })
     },
     async readState() {

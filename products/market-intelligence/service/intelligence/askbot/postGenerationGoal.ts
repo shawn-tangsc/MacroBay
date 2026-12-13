@@ -5,6 +5,7 @@
  * 交接对象**不写 @**：宿主会按文本里的 @ 立即唤醒被点到的人；顺序由运行时步骤表定。
  * 写手固定一只（2026-12-14：观点评论由墨鳞写），开场里直接写它的名字。
  */
+import { CHIEF_NAME } from '@platform/desktop/main/bypassEmbed/bypassEmbedDsBotNames'
 import type { PostGenerationJudgement } from './postGenerationJudgement'
 import type { PostGenerationMaterial } from './postGenerationMaterial'
 
@@ -38,6 +39,8 @@ export function goalOf(
       : [`素材链接：${material.url}\n按这个链接抓原文（带抓取时刻）；抓不到就如实写「读不到原文：<原因>」，不编。`]),
     ...(readerMessage === undefined || readerMessage === '' ? [] : [`读者自己说的话（逐字，必须遵守，可覆盖默认规矩）：\n${readerMessage}`]),
     judgementBlock,
+    // 建群只拉两只（用户 2026-12-14）：写手与苍鳞由此刻的巳蛇通知小道童一卦加进来，运行时不自作主张。
+    `初判交上去之后，${snake} 用 delegate_work 通知 ${CHIEF_NAME}：把 ${canglin} 与 ${writerName} 拉进本群（它调 add_group_members，按完整显示名）。`,
     `按步骤来：${snake} 先判能不能出帖（能 / 不能 + 一句为什么；能就写清这篇要让读者带走什么：判断是什么、落到读者要不要动钱，不能就写「不写：<原因>」）；` +
       `能就交给 ${canglin} 照初判点的那几方面交素材单（事实句／原文引句／读数明细／来源与链接／发布时间／传导／失效条件；缺的写「缺：哪项＋为什么」，上网找的带链接与抓取时刻）；` +
       `再交给 ${writerName}（观点评论由这一只写，**同一单全程不许换人**）：出 3 个候选，${snake} 选一条；它写开工卡 11 项（每项一句结论，拿不到写「读不到：<原因>」）与逻辑大纲六段；` +

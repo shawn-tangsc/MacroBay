@@ -51,6 +51,7 @@ import {
 } from '../../../contracts/postGenerationItems'
 import { postOf } from '../../../contracts/postGenerationPost'
 import { plainPhoneText, postGenerationNotificationOf } from './postGenerationNotifier'
+import { CHIEF_NAME } from '@platform/desktop/main/bypassEmbed/bypassEmbedDsBotNames'
 import { businessFinishOf, pushFinishOnce } from './postGenerationDelivery'
 
 const SNAKE_ACTOR_KEY = 'zodiac-snake'
@@ -151,8 +152,9 @@ export function createPostGenerationRunner(input: Readonly<{
       workKeyPrefix: 'postgen',
       // 群名第三段带本次时刻（带秒）：同名再建不撞，格式仍是三段。
       name: `巳蛇 · 生成帖子 · ${sanitizeObject(material.title)} ${clockLabelOf(nowDate())}`,
-      // 群里只有这一单真正会说话的三只：巳蛇、苍鳞、固定写手墨鳞。
-      members: [stepActor(canglin), stepActor(molin), stepActor(snake)],
+      // 建群只拉两只（用户 2026-12-14）：小道童一卦 + 巳蛇；苍鳞与写手由巳蛇初判后通知小道童一卦加进来。
+      members: [stepActor(CHIEF_NAME), stepActor(snake)],
+      lateJoiners: [canglin, molin],
       // 认步先认交付首行标记（路由，不是内容审查）；认不到回落 actor 顺序。
       markerStepOf,
       steps: [

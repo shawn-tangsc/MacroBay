@@ -18,7 +18,9 @@
  */
 import type { HostRoomClient } from './bypassEmbedHostRooms'
 import {
+  isLateJoiner,
   isRealMessage,
+  stepActorKnown,
   noticeOf,
   resolveMemberIds,
   textOf,
@@ -62,6 +64,7 @@ export type GroupTaskWorkflow = Readonly<{
    * 返回 undefined＝还解析不出（保持占位，谁说话都不算这一棒）；返回 actor 即真名，**解析一次冻结**。
    */
   resolveActor?: (spec: GroupTaskStepSpec, run: GroupTaskRun) => GroupTaskMember | undefined
+  lateJoiners?: readonly string[] // 后加进群的人（建群只拉两只）：启动校验放过，收口话术写「没被拉进群」
   /** 交付首行标记 → 这一步：认到按标记落位，认不到回落 actor 顺序并记 `step-matched-by-order`。 */
   markerStepOf?: (data: string) => string | undefined
   lead?: GroupTaskMember // @deprecated 旧式输入（没给 steps 时按成员表转成每人一步）
@@ -270,14 +273,11 @@ export async function runGroupTask(input: Readonly<{
 
   // 步骤表为空/步骤里的人不在成员表：不建群不留痕直接说清。带 resolveActor 时占位不在成员表属正常。
   if (specs.length === 0) return notStarted('没有可执行的步骤（workflow.steps 为空）')
-  // 步骤里的人要在成员表里：**id 或名字命中其一即算**（2026-12-14：改名／两套 id 都不许再误报）。
-  const unknownActor = workflow.resolveActor === undefined
-    ? specs.find((spec) => !resolved.members.some((member) => (spec.actor.id !== '' && member.id === spec.actor.id) || member.name === spec.actor.name))
-    : undefined
+  // 步骤里的人要在成员表里（id 或名字命中其一即算）；后加进群的人放过——判据在 members 模块一处。
+  const unknownActor = workflow.resolveActor === undefined ? specs.find((spec) => !stepActorKnown(workflow, resolved.members, spec.actor)) : undefined
   if (unknownActor !== undefined) return notStarted(`步骤里的成员不在成员表：${unknownActor.actor.name}`)
 
-  const cardIssue = taskCardIssueOf(workflow)
-  if (cardIssue !== null) return notStarted(cardIssue)
+  const cardIssue = taskCardIssueOf(workflow); if (cardIssue !== null) return notStarted(cardIssue)
   const nameCheck = groupTaskNameIssueOf(workflow.name)
   // 不合规不建群、不留记录：还没开跑，写了反而让殿里多一条读不懂的行。
   if (!nameCheck.ok) return notStarted(nameCheck.detail)
@@ -322,7 +322,6 @@ export async function runGroupTask(input: Readonly<{
   const recentSaid: string[] = []
   let lastSpeaker = ''
   let lastSaidAt = now(), assigned = '' // assigned：最近一次被 @ 的人（只有它能接走当前棒）
-  /** 催满 3 次后是否已转管理员（只转一次）。 */
   /** `progress` 连续读失败次数（读不到群＝立刻收口，不怪 bot）。 */
   let failedPolls = 0
   const speakerOf = (row: unknown): string => {
@@ -493,6 +492,7 @@ export async function runGroupTask(input: Readonly<{
       ...(verdict.giveUp === true && verdict.reason !== undefined ? { giveUpReason: verdict.reason } : {})
     })
     if (decision.kind === 'close') {
+      if (isLateJoiner(workflow, who)) return await complete({ ok: false, detail: `${who} 没被拉进群（初判后应由小道童一卦把它加进来）`, roomId, stuckAt: { who, step: stepCn }, msFrom: started })
       return await complete({ ok: false, detail: decision.detail, roomId, stuckAt: { who: who === '' ? '收尾' : who, step: stepCn }, msFrom: started })
     }
     continue

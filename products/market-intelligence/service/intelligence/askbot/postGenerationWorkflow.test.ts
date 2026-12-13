@@ -32,6 +32,7 @@ const material = {
 
 /** 群成员（用户 2026-12-13 C 方案）：巳蛇、苍鳞、三只写手全在群里；白鳞不再出场。 */
 const BOTS = [
+  { id: 'bot-chief', name: '小道童一卦' },
   { id: 'bot-canglin', name: '苍鳞 · 素材' },
   { id: 'bot-qinglin', name: '墨鳞 · 观点评论' },
   { id: 'bot-molin', name: '墨鳞 · 观点评论' },
@@ -231,13 +232,13 @@ describe('生成帖子：新线走群任务运行时', () => {
     expect(steps[8]!.submissions).toMatchObject([{ via: 'group' }])
     // 群里用的名字与角色表同一份（名册同步后与 agent_entities.name 一致，不许出现两套显示）。
     const roleTitles = new Set(['巳蛇 · 新闻编辑部', '苍鳞 · 素材', '墨鳞 · 观点评论'])
-    expect((parsed.members as string[]).every((name) => roleTitles.has(name))).toBe(true)
-    expect(rooms.posts[0]).toContain(String((parsed.members as string[])[2]))
+    expect((parsed.members as string[]).every((name) => roleTitles.has(name) || name === '小道童一卦')).toBe(true)
+    expect(rooms.posts[0]).toContain(String((parsed.members as string[])[1]))
     // 上送的是**宿主自己的 bot id**（2026-12-14 真机：上送产品 agentId 会被判「至少两个 Bot」）。
     // 产品 agentId 只用于匹配，用例里的宿主 id 是 bot-* 这套。
-    expect(rooms.createdMembers[0]).toEqual(expect.arrayContaining(['bot-canglin', 'bot-snake']))
+    expect(rooms.createdMembers[0]).toEqual(expect.arrayContaining(['bot-chief', 'bot-snake']))
     // 三只写手全在群里（C 方案），成员表是 5 个；交接写的是真名，不是占位。
-    expect(parsed.members).toHaveLength(3)
+    expect(parsed.members).toHaveLength(2) // 建群只拉小道童一卦 + 巳蛇（写手由初判后加进来）
     expect(String(parsed.handover)).toContain('→')
     // 标题由写手在正文那一步单独给：独立字段，不从正文第一行切。
     expect((parsed.post as Record<string, string>).title).toBe('算力新高不是利好，是成本线在抬')
