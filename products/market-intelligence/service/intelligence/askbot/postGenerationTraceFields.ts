@@ -62,6 +62,28 @@ export function prepOfText(text: string): Readonly<Record<PrepItemName, string |
   return prepRecordOf(text)
 }
 
+/**
+ * 开工卡 + 大纲那一步 → 开工前 12 项（2026-12-14 Chief：一格占位不许盖真数据）。
+ *
+ * 第 8 项「逻辑大纲」不是卡产出的——它是写手单独那一步的六段。卡里可能出现
+ * 「逻辑大纲：见第 5 步」这种占位（产品经理为防被判缺项补的），按行首项名收会把
+ * 真大纲盖成占位。所以这里**卡里那一行一律不认**，只取大纲那一步的原文；
+ * 两者都没有就是 `null`（这单没记），拿占位凑等于编。
+ * `cardOutlineIgnored` 非 null 时由调用方留痕（不静默丢掉）。
+ */
+export function prepOfCardAndOutline(
+  cardText: string,
+  outlineText: string
+): Readonly<{ prep: Readonly<Record<PrepItemName, string | null>>; cardOutlineIgnored: string | null }> {
+  const fromCard = prepRecordOf(cardText)
+  const cardOutline = (fromCard['逻辑大纲'] ?? '').trim()
+  const outline = outlineText.trim()
+  return Object.freeze({
+    prep: Object.freeze({ ...fromCard, 逻辑大纲: outline === '' ? null : outline }),
+    cardOutlineIgnored: cardOutline === '' ? null : cardOutline
+  })
+}
+
 export type ReviewRecord = Readonly<{ verdict: string | null; reason: string | null; rounds: number | null }>
 
 /**

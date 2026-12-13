@@ -28,14 +28,13 @@ import { goalOf } from './postGenerationGoal'
 import { readJudgementOf } from './postGenerationJudgement'
 import { PUBLISH_VERDICT_PATTERN, publishedReceiptOf, reviewVerdictOf } from './postGenerationReview'
 import { materialFromChannelRequest, newsMaterialByItemIdOf, readLatestNewsMaterial, readNewsMaterialByItemId, type PostGenerationMaterial } from './postGenerationMaterial'
-import { materialSheetOf, outlineOf, reviewRecordOf } from './postGenerationTraceFields'
+import { materialSheetOf, outlineOf, prepOfCardAndOutline, reviewRecordOf } from './postGenerationTraceFields'
 import { POSTGEN_TOTAL_LIMIT_SECONDS, giveUpReasonOf } from './postGenerationDeadline'
 import { markerStepOf } from './postGenerationStepMarkers'
 import {
   initialVerdictOf,
   parseReviewOf,
   prepMissingOf,
-  prepRecordOf,
   recheckVerdictOf,
   refusalReasonOf,
   type PrepItemName
@@ -188,10 +187,15 @@ export function createPostGenerationRunner(input: Readonly<{
     /** 本单写手（真名）：固定一只，不再按版面选。 */
     const writerOf = (_run: GroupTaskRun): string => molin
     /** 开工卡 12 项：11 项按行首项名收＋大纲原文；键全在、没交为 null（不拿正文反推）。 */
+    let outlineCardIgnoredLogged = false
     const prepOf = (run: GroupTaskRun): Readonly<Record<PrepItemName, string | null>> => {
-      const fromCard = prepRecordOf(textOfNamed(run, '开工卡'))
-      const outline = textOfNamed(run, '逻辑大纲').trim()
-      return { ...fromCard, 逻辑大纲: outline === '' ? null : outline }
+      // 卡里的「逻辑大纲」一律不认（2026-12-14 Chief）：大纲只取大纲那一步，卡里那句常是「见第 5 步」占位。
+      const { prep, cardOutlineIgnored } = prepOfCardAndOutline(textOfNamed(run, '开工卡'), textOfNamed(run, '逻辑大纲'))
+      if (cardOutlineIgnored !== null && !outlineCardIgnoredLogged) {
+        outlineCardIgnoredLogged = true
+        input.log?.('warn', 'prep-outline-from-card-ignored', { value: cardOutlineIgnored.slice(0, 120) })
+      }
+      return prep
     }
     /** 关键项（除心情）缺了哪些：缺就不许进写手那一步。 */
     const missingPrepOf = (run: GroupTaskRun): readonly string[] => prepMissingOf(prepOf(run))

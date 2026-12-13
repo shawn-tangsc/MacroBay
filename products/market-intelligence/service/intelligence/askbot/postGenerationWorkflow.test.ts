@@ -13,7 +13,7 @@ import type { HostRoomClient } from '@platform/desktop/main/bypassEmbed/bypassEm
 import { workLogPolicy } from '../../../contracts/workLog'
 import { createWorkLogStore } from '../store/workLogStore'
 import { createPostGenerationRunner, reviewVerdictOf } from './postGenerationWorkflow'
-import { planFormOf } from './postGenerationTraceFields'
+import { planFormOf, prepOfCardAndOutline } from './postGenerationTraceFields'
 
 /**
  * 「生成帖子」新线的守卫（2026-12-13）：
@@ -241,6 +241,44 @@ describe('plan 旧值映射（2026-12-14：写侧只写 form，旧三档由读�
     expect(planFormOf({})).toBeUndefined()
     expect(planFormOf({ plan: null })).toBeUndefined()
     expect(planFormOf({ plan: { writer: '墨鳞 · 观点评论' } })).toBeNull()
+  })
+})
+
+describe('开工卡里的「逻辑大纲」不许盖掉真大纲（2026-12-14 Chief：一格占位盖真数据）', () => {
+  it('卡里写「逻辑大纲：见第 5 步」＋大纲步有真六段 → prep 取真六段，并记 prep-outline-from-card-ignored', async () => {
+    const { db, store } = seededStore()
+    const texts: string[] = [...DEFAULT_STEP_TEXTS]
+    // 产品经理为防被判缺项，在卡里给了占位（508b5c212）。
+    texts[4] = `${texts[4]!}\n逻辑大纲：见第 5 步`
+    setGroupTaskRooms(fakeRooms(1, texts).client)
+    const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
+    const runner = createPostGenerationRunner({
+      workLog: store,
+      dataDir: '/tmp/never-read',
+      material,
+      log: (level, event, fields) => { void level; logs.push({ event, fields }) }
+    })
+    const result = await runner()
+    expect(result.ok, result.detail).toBe(true)
+    const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
+    const payload = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
+    const prep = payload.prep as Record<string, string | null>
+    expect(prep['逻辑大纲']).toContain('① 判断')
+    expect(prep['逻辑大纲']).not.toContain('见第 5 步')
+    expect(logs.map((entry) => entry.event)).toContain('prep-outline-from-card-ignored')
+    // 顺带守住 731fa74a9：体裁（第 12 项）与简报仍按行首项名收。
+    expect(prep['体裁']).toBe('观点评论')
+    expect(prep['简报']).toBe('一页纸')
+  })
+
+  it('卡里只有占位、大纲那一步也没有 → 该键 null（这单没记），不拿占位凑', () => {
+    const both = prepOfCardAndOutline('素材：X\n逻辑大纲：见第 5 步', '')
+    expect(both.prep['逻辑大纲']).toBeNull()
+    expect(both.cardOutlineIgnored).toBe('见第 5 步')
+    // 卡里没这一行：不记「忽略」，大纲那一步有就照收。
+    const none = prepOfCardAndOutline('素材：X', '① 判断：偏空')
+    expect(none.cardOutlineIgnored).toBeNull()
+    expect(none.prep['逻辑大纲']).toBe('① 判断：偏空')
   })
 })
 
