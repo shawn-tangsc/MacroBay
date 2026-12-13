@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { createGroupSelfTestRunner } from './createGroupSelfTestRunner'
+import { forgetGroupTaskSinkForTest, setGroupTaskSink, type GroupTaskSinkEvent } from './bypassEmbedGroupTaskSink'
 import { forgetHostRoomIdResolverForTest, resolveHostRoomIdByName } from './bypassEmbedHostRoomAccess'
 import { forgetSelfTestMemberSelectorForTest, setSelfTestMemberSelector } from './bypassEmbedSelfTestMemberPolicy'
 
@@ -25,6 +26,7 @@ const hostFetch = (
 afterEach(() => {
   forgetHostRoomIdResolverForTest()
   forgetSelfTestMemberSelectorForTest()
+  forgetGroupTaskSinkForTest()
 })
 
 describe('自测 runner 的两个注册位', () => {
@@ -58,5 +60,53 @@ describe('自测 runner 的两个注册位', () => {
     const result = await runner()
     expect(result.ok).toBe(false)
     expect(result.detail).toContain('没有空闲的已启用角色')
+  })
+})
+
+describe('测试群能力：整条链走运行时', () => {
+  it('只发一条开场；写 running 与终态两版；结束推一次', async () => {
+    const served: Array<{ endpoint: string; payload: unknown }> = []
+    const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
+      void input
+      if (init?.method !== 'POST') return new Response('', { status: 200, headers: { 'set-cookie': 'sid=abc; Path=/' } })
+      const body = JSON.parse(String(init.body ?? '{}')) as { endpoint: string; payload: unknown }
+      served.push(body)
+      const value = body.endpoint === 'state'
+        ? { bots: [{ id: 'b1', name: '子鼠 · 行情观察台' }, { id: 'b2', name: '丑牛 · 事件监听台' }], rooms: [] }
+        : body.endpoint === 'create-room'
+          ? { id: 'room-1', name: '测试 · 二人接龙 · 12:00' }
+          : body.endpoint === 'update-room'
+            ? { room: { id: 'room-1', name: '测试 · 二人接龙 · 12:00', notice: '' }, changes: [] }
+            : body.endpoint === 'room-progress'
+              ? [{ callId: 'c1', replies: [{ text: '1 号交 3.14' }, { text: '2 号交 2.72' }], speaking: [] }]
+              : null
+      return new Response(JSON.stringify({ ok: true, value }), {
+        status: 200,
+        headers: { 'content-type': 'application/json', 'set-cookie': 'sid=abc; Path=/' }
+      })
+    }) as unknown as typeof fetch
+
+    setSelfTestMemberSelector((usable) => [...usable])
+    const events: GroupTaskSinkEvent[] = []
+    setGroupTaskSink((event) => { events.push(event) })
+
+    let now = 0
+    const runner = createGroupSelfTestRunner({
+      ensureRunning: async () => ({ state: 'ready', url: 'http://127.0.0.1:9000/' }),
+      fetchImpl,
+      deadlineMs: 300,
+      pollMs: 100,
+      now: () => now,
+      sleep: async (ms: number) => { now += ms }
+    })
+    const result = await runner()
+
+    expect(result.ok).toBe(true)
+    expect(result.steps.map((step) => step.data)).toEqual(['1 号交 3.14', '2 号交 2.72'])
+    // 平台只发一条开场（第二个人由成员自己交）。
+    expect(served.filter((call) => call.endpoint === 'send')).toHaveLength(1)
+    // 一条主记录两版 + 结束推一次：这就是「状态逐句更新、折叠后只显示最新一版」。
+    expect(events.map((event) => event.kind === 'record' ? `${event.kind}:${String(event.revision.revision)}` : event.kind))
+      .toEqual(['record:1', 'record:2', 'notify'])
   })
 })

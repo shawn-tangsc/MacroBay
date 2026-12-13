@@ -1,0 +1,261 @@
+/**
+ * 「群任务运行时」（2026-12-13，用户拍板）：建群 → 设公告 → 点第一个人 → 读进度 → 看门狗 → 收口。
+ *
+ * 分工（§12 接口）：
+ * ```
+ * 业务模块  只给 workflow（谁主事、谁参与、每棒交什么、多久、推不推）与 ledger（记在谁名下、
+ *           对象写什么、每步记什么、终态怎么写）——不许自己建群、催办、写第二条记录
+ * 运行时    只做机制：房间怎么建、公告怎么设、谁被点、等到哪、卡了催谁、何时收口、何时推
+ * ```
+ *
+ * 三条硬规矩：
+ * 1. **一次只点一个人**：开场只 @ 主事人；后续每一棒由成员自己交接（平台不替他们排队）；
+ * 2. **必收口**：等不到就按「平台再催一次 → 兜底催两轮 → 报卡在谁」收口，不许一直转；
+ * 3. **一条主记录**：`workKey` 固定，`revision` 递增；运行时自己不发通知的内容，只按 `push` 决定叫不叫 notify。
+ *
+ * 平台不写产品记录：`record` 是业务给的写入口（产品侧写 `mi_work_log`），这里只把「这一次运行」
+ * 和「这一版该写什么」交过去——运行时不知道也是不该知道表结构。
+ */
+import type { HostRoomClient } from './bypassEmbedHostRooms'
+
+export type GroupTaskMember = Readonly<{ id: string; name: string }>
+
+export type GroupTaskWorkflow = Readonly<{
+  /** 记录键前缀：`<前缀>:<群名>`。业务决定（自测是 `selftest`）。 */
+  workKeyPrefix: string
+  /** 群名前缀，实际群名 = `<name> · HH:MM`。 */
+  name: string
+  /** 第一个被点的人（主持人），必须在 members 里。 */
+  lead: GroupTaskMember
+  /** 全部参与者（含主事人）。 */
+  members: readonly GroupTaskMember[]
+  /** 开场那条话术：@ 主事人之后写什么。 */
+  goal: string
+  /** 每个参与者这一棒交什么（键是完整显示名）。 */
+  each: Readonly<Record<string, string>>
+  /** 每一棒最多等多久（生产 60 秒；用例注入小值）。 */
+  deadlineMs?: number
+  /** 推不推：`never` 不推；`on-failure` 只在失败推；`always` 都推。 */
+  push: 'never' | 'on-failure' | 'always'
+}>
+
+export type GroupTaskStep = Readonly<{
+  at: string
+  actor: string
+  data: string
+  ms: number
+}>
+
+export type GroupTaskRun = Readonly<{
+  workKey: string
+  workflow: GroupTaskWorkflow
+  roomId: string
+  roomName: string
+  steps: readonly GroupTaskStep[]
+  ok: boolean
+  detail: string
+  seconds: number
+  /** 催过几次（1=平台再点一次，2/3=兜底催第一/二轮）。 */
+  nudges: number
+  stuckAt: Readonly<{ who: string; step: string }> | null
+}>
+
+/** 业务的留痕规格：运行时只调它，不认识里面的字段。 */
+export type GroupTaskLedger = Readonly<{
+  actorKeyOf(run: GroupTaskRun): string
+  objectOf(run: GroupTaskRun): string
+  stepsOf(run: GroupTaskRun): readonly GroupTaskStep[]
+  finalOf(run: GroupTaskRun): Readonly<{ status: 'succeeded' | 'failed'; summary: string }>
+}>
+
+/** 一次要写的版本（`revision` 递增，同一 `workKey` 折叠后只显示最新一版）。 */
+export type GroupTaskRecordRevision = Readonly<{
+  revision: number
+  status: 'running' | 'succeeded' | 'failed'
+  actorKey: string
+  object: string
+  summary: string
+}>
+
+export type GroupTaskDeps = Readonly<{
+  rooms: HostRoomClient
+  /** 写一行（产品侧 `mi_work_log`）。不传＝这次运行不留痕，运行仍照常。 */
+  record?: (run: GroupTaskRun, revision: GroupTaskRecordRevision) => void
+  /** 推送（产品的通知层）。只按 workflow.push 的时机叫，内容由业务组装。 */
+  notify?: (run: GroupTaskRun) => void
+  now?: () => number
+  sleep?: (ms: number) => Promise<void>
+  pollMs?: number
+}>
+
+export const GROUP_TASK_DEADLINE_MS = 60_000
+const DEFAULT_POLL_MS = 1_500
+/** 看门狗总轮数：平台再点一次 + 兜底两轮。 */
+const MAX_NUDGES = 3
+
+const textOf = (row: unknown): string => {
+  const record = typeof row === 'object' && row !== null ? (row as Record<string, unknown>) : {}
+  const text = typeof record.text === 'string' ? record.text.trim() : ''
+  return text === '' ? '（这一条没有正文）' : text
+}
+
+const uniqueMembers = (workflow: GroupTaskWorkflow): readonly GroupTaskMember[] => {
+  const seen = new Set<string>()
+  const out: GroupTaskMember[] = []
+  for (const member of [workflow.lead, ...workflow.members]) {
+    if (member.id === '' || seen.has(member.id)) continue
+    seen.add(member.id)
+    out.push(member)
+  }
+  return out
+}
+
+function noticeOf(workflow: GroupTaskWorkflow, members: readonly GroupTaskMember[]): string {
+  const lines = [`任务：${workflow.goal}`]
+  for (const member of members) {
+    const deliverable = workflow.each[member.name]
+    if (deliverable !== undefined && deliverable.trim() !== '') lines.push(`${member.name}：交 ${deliverable}`)
+  }
+  lines.push('接力：交完自己那一棒，@ 下一位（写全名），最后一位报整单结论。')
+  return lines.join('\n')
+}
+
+export async function runGroupTask(input: Readonly<{
+  workflow: GroupTaskWorkflow
+  ledger: GroupTaskLedger
+  deps: GroupTaskDeps
+}>): Promise<GroupTaskRun> {
+  const { workflow, ledger, deps } = input
+  const now = deps.now ?? (() => Date.now())
+  const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)))
+  const deadlineMs = workflow.deadlineMs ?? GROUP_TASK_DEADLINE_MS
+  const pollMs = deps.pollMs ?? DEFAULT_POLL_MS
+  const started = now()
+  const elapsed = (): number => Math.max(0, Math.round((now() - started) / 1000))
+  const members = uniqueMembers(workflow)
+  const roomName = `${workflow.name} · ${new Date(now()).toISOString().slice(11, 16)}`
+  const workKey = `${workflow.workKeyPrefix}:${roomName}`
+  const steps: GroupTaskStep[] = []
+  let recordedRunning = false
+  let nudges = 0
+
+  const record = (run: GroupTaskRun, revision: GroupTaskRecordRevision): void => {
+    deps.record?.(run, revision)
+  }
+
+  /** 收口：写终态那条版本；该推就推。失败也照样写，不装作没发生。 */
+  const complete = (partial: Readonly<{
+    ok: boolean
+    detail: string
+    roomId: string
+    stuckAt: GroupTaskRun['stuckAt']
+    msFrom: number
+  }>): GroupTaskRun => {
+    const run: GroupTaskRun = Object.freeze({
+      workKey,
+      workflow,
+      roomId: partial.roomId,
+      roomName,
+      steps: Object.freeze([...steps]),
+      ok: partial.ok,
+      detail: partial.detail,
+      seconds: elapsed(),
+      nudges,
+      stuckAt: partial.stuckAt
+    })
+    const final = ledger.finalOf(run)
+    record(run, {
+      // 没写过 running（建群/点名就没成）时，这一条就是第 1 版。
+      revision: recordedRunning ? 2 : 1,
+      status: final.status,
+      actorKey: ledger.actorKeyOf(run),
+      object: ledger.objectOf(run),
+      summary: final.summary
+    })
+    if (workflow.push === 'always' || (workflow.push === 'on-failure' && !run.ok)) deps.notify?.(run)
+    return run
+  }
+
+  const created = await deps.rooms.createRoom({ name: roomName, members: members.map((member) => member.id) })
+  if (!created.ok) {
+    return complete({ ok: false, detail: `建群失败：${created.reason}`, roomId: '', stuckAt: { who: workflow.lead.name, step: '建群' }, msFrom: started })
+  }
+  const roomId = created.value.roomId
+
+  // 设公告：谁、交什么、怎么接力——公告只写任务卡，不写行为规矩（行为规矩在各自 instructions 里）。
+  await deps.rooms.updateRoom({ roomId, notice: noticeOf(workflow, members) })
+
+  /** 开场前先落一版「进行中」：读者点进去就能看见这一单已经开跑了。 */
+  const runningRun: GroupTaskRun = Object.freeze({
+    workKey, workflow, roomId, roomName, steps: Object.freeze([]), ok: false, detail: '进行中', seconds: 0, nudges: 0, stuckAt: null
+  })
+  record(runningRun, {
+    revision: 1,
+    status: 'running',
+    actorKey: ledger.actorKeyOf(runningRun),
+    object: ledger.objectOf(runningRun),
+    summary: '进行中'
+  })
+  recordedRunning = true
+
+  const opener = await deps.rooms.postMessage({ sessionId: roomId, text: `@${workflow.lead.name} ${workflow.goal}` })
+  if (!opener.ok) {
+    return complete({ ok: false, detail: `点名失败：${opener.reason}`, roomId, stuckAt: { who: workflow.lead.name, step: '点名' }, msFrom: started })
+  }
+
+  const order = members.map((member) => member.name)
+  let seen = 0
+  let lastSeenAt = now()
+  let platformNudged = false
+
+  for (;;) {
+    const waitEnd = now() + deadlineMs
+    let progressed = false
+    while (now() < waitEnd) {
+      await sleep(pollMs)
+      const progress = await deps.rooms.progress(roomId)
+      if (!progress.ok) continue
+      const said = progress.value.flatMap((entry) => entry.replies)
+      if (said.length > seen) {
+        const observedAt = now()
+        while (seen < said.length) {
+          steps.push(Object.freeze({
+            at: new Date(observedAt).toISOString(),
+            actor: order[seen] ?? '',
+            data: textOf(said[seen]),
+            ms: Math.max(0, observedAt - lastSeenAt)
+          }))
+          lastSeenAt = observedAt
+          seen += 1
+        }
+        progressed = true
+        break
+      }
+    }
+    if (seen >= members.length) {
+      return complete({ ok: true, detail: '通过', roomId, stuckAt: null, msFrom: started })
+    }
+    if (progressed) continue
+
+    // 到点没人开口：先平台自己再点一次（还是找同一个人），再交给兜底去催「下一个该干活的人」。
+    const who = order[seen] ?? workflow.lead.name
+    if (!platformNudged) {
+      platformNudged = true
+      nudges = 1
+      await deps.rooms.postMessage({ sessionId: roomId, text: `@${who} 还在等你这一棒，做完交一声。` })
+      continue
+    }
+    if (nudges < MAX_NUDGES) {
+      nudges += 1
+      await deps.rooms.postMessage({ sessionId: roomId, text: `@${who} 轮到你这一棒了（第 ${String(nudges - 1)} 次催）` })
+      continue
+    }
+    return complete({
+      ok: false,
+      detail: `卡在${seen >= 1 ? '交接' : '点名'}：${who} 一直没开口（${String(Math.round(deadlineMs / 1000))} 秒 × ${String(nudges)} 次）`,
+      roomId,
+      stuckAt: { who, step: `第 ${String(seen + 1)} 棒` },
+      msFrom: started
+    })
+  }
+}

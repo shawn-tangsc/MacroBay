@@ -2,23 +2,19 @@ import { DatabaseSync } from 'node:sqlite'
 
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import {
-  deliverGroupSelfTestOutcome,
-  deliverGroupSelfTestStart,
-  forgetGroupSelfTestOutcomeSinkForTest
-} from '@platform/desktop/main/bypassEmbed/bypassEmbedGroupSelfTestSink'
+import { deliverGroupTaskEvent, forgetGroupTaskSinkForTest } from '@platform/desktop/main/bypassEmbed/bypassEmbedGroupTaskSink'
+import type { GroupTaskRun } from '@platform/desktop/main/bypassEmbed/bypassEmbedGroupTaskRuntime'
 
 import { workLogPolicy } from '../../../contracts/workLog'
 import { createWorkLogStore } from '../store/workLogStore'
 import { registerSelfTestWorkLogSink } from './registerSelfTestWorkLogSink'
 
 /**
- * 「测试群能力」结果的**产品侧落点**守卫（2026-12-13）：
+ * 「测试群能力」的产品侧落点（2026-12-13 改成运行时的 sink）：
  *
- * 1. 小道童那一行必须落下来，payload 里每步是**各角色自己交的原文 + 各自的时刻与用时**
- *    （早先两行共用一个时刻、`ms` 一律 0，详情里的「时刻 · 用时」两列是假数据）；
- * 2. 灰着的生肖（午马/亥猪）没有写点：那一行不写，但**要留日志说清为什么没那行**，不许静默；
- * 3. 推失败/没给推送入口都不作废自测结论，也不假装推过。
+ * 1. 一条主记录、revision 递增：开跑 running、收口终态，折叠后只显示最新一版；
+ * 2. payload 里每步是各角色自己交的原文 + 各自的时刻与用时（不许占位、不许共用一刻）；
+ * 3. 推手机只由 `notify` 事件触发，推失败不作废记录。
  */
 function seeded() {
   const db = new DatabaseSync(':memory:')
@@ -27,151 +23,102 @@ function seeded() {
   return { db, store, logs }
 }
 
+const runOf = (overrides: Partial<GroupTaskRun> = {}): GroupTaskRun => {
+  const lead = { id: 'bot-a', name: '卯兔 · 日报社' }
+  const second = { id: 'bot-b', name: '酉鸡 · 开盘钟楼' }
+  const workflow = {
+    workKeyPrefix: 'selftest',
+    name: '测试 · 二人接龙',
+    lead,
+    members: [lead, second],
+    goal: '请交一个数据',
+    each: { [lead.name]: '一个数据', [second.name]: '一个数据' },
+    push: 'always' as const
+  }
+  return Object.freeze({
+    workKey: 'selftest:测试 · 二人接龙 · 12:00',
+    workflow,
+    roomId: 'room-1',
+    roomName: '测试 · 二人接龙 · 12:00',
+    steps: Object.freeze([]),
+    ok: false,
+    detail: '进行中',
+    seconds: 0,
+    nudges: 0,
+    stuckAt: null,
+    ...overrides
+  })
+}
+
 const rowsOf = (db: DatabaseSync): Record<string, unknown>[] =>
   db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
 
-const payloadOf = (row: Record<string, unknown> | undefined): Record<string, unknown> =>
-  JSON.parse(String(row?.payload_json ?? '{}')) as Record<string, unknown>
-
-beforeEach(() => { forgetGroupSelfTestOutcomeSinkForTest() })
+beforeEach(() => { forgetGroupTaskSinkForTest() })
 
 describe('测试群能力：产品侧写记录', () => {
-  it('通过后落一行小道童：每步各有原文、时刻与用时', async () => {
+  it('开跑写 running、收口写终态；每步原文与用时原样落库', async () => {
     const { db, store, logs } = seeded()
     registerSelfTestWorkLogSink({ workLog: store, log: (level, event, fields) => logs.push({ level, event, ...fields }) })
 
-    const delivered = await deliverGroupSelfTestOutcome({
-      roomName: '测试 · 二人接龙 · 12:00',
+    const running = runOf()
+    await deliverGroupTaskEvent({ kind: 'record', run: running, revision: { revision: 1, status: 'running', actorKey: 'chief', object: running.roomName, summary: '进行中' } })
+
+    const finished = runOf({
       ok: true,
-      step: 'done',
       detail: '通过',
       seconds: 6,
       steps: [
-        { actorKey: '午马 · 复盘台', summary: '3.14（我交的随机数）', at: Date.parse('2026-12-13T04:00:01.000Z'), ms: 1_200 },
-        { actorKey: '亥猪 · 交易厅', summary: '2.72（我交的随机数）', at: Date.parse('2026-12-13T04:00:04.000Z'), ms: 3_000 }
+        { at: '2026-12-13T04:00:01.000Z', actor: '卯兔 · 日报社', data: '3.14（随机数）', ms: 1_200 },
+        { at: '2026-12-13T04:00:04.000Z', actor: '酉鸡 · 开盘钟楼', data: '2.72（随机数）', ms: 3_000 }
       ]
     })
-    expect(delivered).toBe(true)
+    await deliverGroupTaskEvent({ kind: 'record', run: finished, revision: { revision: 2, status: 'succeeded', actorKey: 'chief', object: finished.roomName, summary: '通过 · 6 秒' } })
+    await deliverGroupTaskEvent({ kind: 'notify', run: finished })
 
     const rows = rowsOf(db)
-    const chief = rows.find((row) => row.actor_key === 'chief')
-    expect(chief).toBeDefined()
-    expect(chief?.work_key).toBe('selftest:测试 · 二人接龙 · 12:00')
+    expect(rows.map((row) => row.revision)).toEqual([1, 2])
+    expect(rows.map((row) => row.status)).toEqual(['running', 'succeeded'])
+    expect(rows.every((row) => row.actor_key === 'chief')).toBe(true)
 
-    const payload = payloadOf(chief)
+    const payload = JSON.parse(String(rows[1]!.payload_json)) as Record<string, unknown>
     expect(payload.steps).toEqual([
-      { at: '2026-12-13T04:00:01.000Z', actor: '午马 · 复盘台', data: '3.14（我交的随机数）', ms: 1_200 },
-      { at: '2026-12-13T04:00:04.000Z', actor: '亥猪 · 交易厅', data: '2.72（我交的随机数）', ms: 3_000 }
+      { at: '2026-12-13T04:00:01.000Z', actor: '卯兔 · 日报社', data: '3.14（随机数）', ms: 1_200 },
+      { at: '2026-12-13T04:00:04.000Z', actor: '酉鸡 · 开盘钟楼', data: '2.72（随机数）', ms: 3_000 }
     ])
-    // 详情抽屉的「点了谁 / 交接给谁」两行靠这两个字段，不是页面自己猜。
-    expect(payload.calledFirst).toBe('午马 · 复盘台')
-    expect(payload.handoff).toBe('亥猪 · 交易厅')
-    expect(payload.channel).toBe('手机已送达')
-
-    // 占位词不许出现：存的是各角色自己交的原文。
+    expect(payload.calledFirst).toBe('卯兔 · 日报社')
+    expect(payload.handoff).toBe('酉鸡 · 开盘钟楼')
     expect(JSON.stringify(payload)).not.toContain('已交')
-
-    // §12.3：殿里**只占一行**（小道童名下），两只灰生肖也不会各冒一行；
-    // 它们的原文进这条的详情（上面 payload.steps），不是另写记录。
-    expect(rows).toHaveLength(1)
-    expect(rows[0]!.actor_key).toBe('chief')
-    expect(rows.filter((row) => String(row.actor_key).startsWith('zodiac-'))).toHaveLength(0)
-    expect(logs.filter((entry) => String(entry.event).includes('failed'))).toHaveLength(0)
+    // 记录里带 roomId（阶段 1 口径：有就写，没有不编）。
+    expect(JSON.parse(String(rows[1]!.detail_ref_json))).toMatchObject({ roomId: 'room-1' })
+    // 没给推送入口：notify 事件什么都不做，也不报错。
+    expect(logs.filter((entry) => entry.event === 'bypass-embed.self-test-push-failed')).toHaveLength(0)
   })
 
-  it('平台没带时刻/用时：回落到写入时刻、用时 0，不编造耗时', async () => {
-    const { db, store } = seeded()
-    registerSelfTestWorkLogSink({ workLog: store })
-
-    await deliverGroupSelfTestOutcome({
-      roomName: '测试 · 二人接龙 · 12:05',
-      ok: false,
-      step: 'call-second',
-      detail: '卡在交接：午马 回了，但没把活交给 亥猪（60 秒）',
-      seconds: 60,
-      steps: [{ actorKey: '午马 · 复盘台', summary: '1.0' }]
-    })
-
-    const chief = rowsOf(db).find((row) => row.actor_key === 'chief')
-    expect(chief?.status).toBe('failed')
-    const steps = payloadOf(chief).steps as Array<Record<string, unknown>>
-    expect(steps[0]!.ms).toBe(0)
-    expect(typeof steps[0]!.at).toBe('string')
-    expect(String(steps[0]!.at)).toMatch(/^\d{4}-\d{2}-\d{2}T.*Z$/)
-  })
-
-  it('启用中的生肖也只进详情、不各写一行；推送入口失败时不推、不报错', async () => {
-    const { db, store } = seeded()
+  it('推失败只记日志，记录照样在（结论不被推送拖垮）', async () => {
+    const { db, store, logs } = seeded()
     const sent: unknown[] = []
     registerSelfTestWorkLogSink({
       workLog: store,
+      log: (level, event, fields) => logs.push({ level, event, ...fields }),
       submitNotification: async (request) => { sent.push(request); throw new Error('channel-down') }
     })
 
-    await expect(deliverGroupSelfTestOutcome({
-      roomName: '测试 · 二人接龙 · 12:10',
-      ok: true,
-      step: 'done',
-      detail: '通过',
-      seconds: 3,
-      steps: [{ actorKey: '巳蛇 · 新闻编辑部', summary: '0.5', at: Date.parse('2026-12-13T04:10:00.000Z'), ms: 900 }]
-    })).resolves.toBe(true)
+    const finished = runOf({ ok: false, detail: '卡在点名：卯兔 · 日报社 一直没开口', seconds: 60, stuckAt: { who: '卯兔 · 日报社', step: '第 1 棒' } })
+    await deliverGroupTaskEvent({ kind: 'record', run: finished, revision: { revision: 1, status: 'failed', actorKey: 'chief', object: finished.roomName, summary: '卡在 卯兔 · 日报社' } })
+    await deliverGroupTaskEvent({ kind: 'notify', run: finished })
+    await new Promise((resolve) => setTimeout(resolve, 0))
 
-    const rows = rowsOf(db)
-    // §12.3：巳蛇交的那一句在详情里，殿里不另给它开一行。
-    expect(rows.filter((row) => String(row.actor_key) === 'zodiac-snake')).toHaveLength(0)
-    expect(rows).toHaveLength(1)
-    expect(payloadOf(rows[0]).steps).toEqual([
-      { at: '2026-12-13T04:10:00.000Z', actor: '巳蛇 · 新闻编辑部', data: '0.5', ms: 900 }
-    ])
+    expect(rowsOf(db)).toHaveLength(1)
     expect(sent).toHaveLength(1)
-    // 推失败不作废自测结论：小道童那一行照样在。
-    expect(rows[0]!.actor_key).toBe('chief')
+    expect(logs.map((entry) => entry.event)).toContain('bypass-embed.self-test-push-failed')
   })
 
-  /**
-   * 2026-12-13 §12.2 守卫：`revision` 是这条链的身份，**必须沿用库里已有的那一版**再往后数。
-   * 早先把计数器放在进程内存里，应用一重启就回到 1，撞上 `(work_key, revision)` 唯一索引，
-   * 四次写全部被 catch 成 warn——读者点下按钮，殿里一条都不冒（12.1 也就破了）。
-   * 这里模拟的就是「重启后再跑同一间房」：库里已有 revision 1、2。
-   */
-  it('重启后再跑同一间房：revision 接着库里的走，不撞唯一索引、不静默', async () => {
-    const { db, store, logs } = seeded()
-    const roomName = '测试 · 二人接龙 · 12:15'
-    const workKey = `selftest:${roomName}`
-    for (const revision of [1, 2]) {
-      store.appendWorkLog({
-        workKey,
-        revision,
-        actorKey: 'chief',
-        eventKind: 'ai-action',
-        status: 'running',
-        occurredAt: '2026-12-13T04:15:00.000Z',
-        recordedAt: '2026-12-13T04:15:00.000Z',
-        titleKey: 'pages.intelligence.portal.dashboard.workLog.hall.chiefSelfTest',
-        titleParams: { object: roomName },
-        payload: { roomName, detail: '进行中' }
-      })
-    }
-
-    // 重启：新注册的那一刻，进程内存里没有任何计数器。
-    registerSelfTestWorkLogSink({ workLog: store, log: (level, event, fields) => logs.push({ level, event, ...fields }) })
-
-    await deliverGroupSelfTestStart(roomName)
-    await deliverGroupSelfTestOutcome({
-      roomName,
-      ok: true,
-      step: 'done',
-      detail: '通过',
-      seconds: 3,
-      steps: [{ actorKey: '巳蛇 · 新闻编辑部', summary: '0.5' }]
-    })
-
-    const revisions = rowsOf(db)
-      .filter((row) => row.work_key === workKey)
-      .map((row) => Number(row.revision))
-    expect(revisions).toEqual([1, 2, 3, 4])
-    // 写失败被吞成 warn 是这条缺陷的另一个样子：不许有。
-    expect(logs.filter((entry) => String(entry.event).includes('failed'))).toHaveLength(0)
+  it('写记录失败只记日志，不把异常抛回运行时', async () => {
+    const { logs } = seeded()
+    const failing = { appendWorkLog: () => { throw new Error('CHECK constraint failed') } } as never
+    registerSelfTestWorkLogSink({ workLog: failing, log: (level, event, fields) => logs.push({ level, event, ...fields }) })
+    const finished = runOf({ ok: true, detail: '通过', seconds: 3 })
+    await expect(deliverGroupTaskEvent({ kind: 'record', run: finished, revision: { revision: 2, status: 'succeeded', actorKey: 'chief', object: finished.roomName, summary: '通过' } })).resolves.toBe(true)
+    expect(logs.map((entry) => entry.event)).toContain('bypass-embed.self-test-record-failed')
   })
 })
