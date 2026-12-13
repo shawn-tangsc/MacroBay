@@ -1,0 +1,176 @@
+/**
+ * Owner: platform/desktop/main/composition。
+ *
+ * `generate_post` 的 MCP 工具外壳（2026-12-13 用户拍板：「祖师爷发现读者有出稿意图，就直接调巳蛇这套流程」，
+ * 且「严格沿用这一套」）。
+ *
+ * ## 只做转发，不另起一条路
+ *
+ * ```
+ * 调它 = 调殿里那颗「生成帖子」按钮的同一条路：
+ *   postGenerationRunner()（bypassEmbedPostGenerationRunner.ts，殿按钮同一注册位）
+ *   → 同一张任务卡、同一条 `postgen:` 记录、同一套推送。
+ * 工具里**不许**自己建群、自己拼任务卡、自己写记录——那是这条线业务侧的事。
+ * ```
+ *
+ * ## 四条边界
+ *
+ * ```
+ * ① 素材必须显式给：读者引用那条的标题 + 正文原样传进来。
+ *    缺一样就拒，回「需要你确认：写哪条新闻」——不猜、不默认、不自己挑一条新闻
+ *    （殿按钮那条路仍默认取最新一条，这里不给那个后门）。
+ * ② 受理即返回：整轮跑两三分钟，工具不 await 它出稿（与 ask_bot「受理即返回」同款）。
+ *    成功路径由这条线自己推帖子，工具一个字都不再投（不重复推）。
+ * ③ 失败回频道：读者是在频道里说的，失败必须在同一个地方给他一句
+ *    「失败了，卡在 X（第 N 棒）」——卡点用 runner 的原话，不改写。
+ * ④ 同一意图只一单：复用成稿那条去重闸 `beginPostDispatch`（10 分钟窗 + 在飞拦截）。
+ * ```
+ *
+ * 提问（意图模糊要推手机问用户）走的是频道反问这条：提问事件还没签，本文件**不提交任何通知**；
+ * 签好后在同一个缺素材分支里接一行推送即可。
+ */
+
+import type { McpServerTool } from '../../../mcp/server'
+import { currentChannelTurnMaterial, type ChannelTurnMaterial } from '../../../ai/agent-platform/channels/currentChannelTurn'
+import { beginPostDispatch } from '../bypassEmbed/bypassEmbedPostDispatchDedupe'
+import {
+  postGenerationRunner,
+  type PostGenerationRequest,
+  type PostGenerationRunner
+} from '../bypassEmbed/bypassEmbedPostGenerationRunner'
+import { askBotOriginFor, deliverAskBotResult, rememberAskBotOrigin } from './askBotAsyncDelivery'
+
+type LogFn = (event: string, fields?: Record<string, unknown>) => void
+
+/** 缺素材时回给模型（它照这句回读者）的那一句：只说要缺的那一项，不替读者挑。 */
+export const GENERATE_POST_NEEDS_MATERIAL = '需要你确认：写哪条新闻？把读者引用那条的标题和正文原样发我，我不自己挑一条。'
+/** 受理那一句：立刻回，不等出稿（出稿由这条线自己推）。 */
+export const GENERATE_POST_ACCEPTED = '已受理：这一帖按巳蛇那条标准流程在跑，跑完由这条线自己推给读者；现在不用等它出稿。'
+/** 重复触发：同一素材同一意图 10 分钟内只一单。 */
+export const GENERATE_POST_DUPLICATE = '这一条已经在生成了，不重复开单。'
+export const GENERATE_POST_NOT_WIRED = '生成帖子未接线（宿主房间客户端未注册）。'
+
+export type GeneratePostToolDeps = Readonly<{
+  log?: LogFn
+  /** 用例注入：默认读生产注册位（殿按钮同一个）。 */
+  runner?: () => PostGenerationRunner | undefined
+  /** 用例注入：默认读「本轮被引用的那条」（与 ask_bot 同一份读口，不另写抓取）。 */
+  readMaterial?: () => ChannelTurnMaterial | null
+  /** 用例注入：默认走频道迟到回复那条唯一出口。 */
+  deliverFailure?: (input: Readonly<{ requestKey: string; text: string }>) => Promise<string>
+  /** 用例注入：默认在工具被调用那一刻记 origin（频道回合还开着）。 */
+  rememberOrigin?: (requestKey: string) => void
+  now?: () => number
+}>
+
+const textOf = (value: unknown): string => (typeof value === 'string' ? value.trim() : '')
+
+export function createGeneratePostTool(deps: GeneratePostToolDeps = {}): McpServerTool {
+  const log = deps.log
+  const readRunner = deps.runner ?? (() => postGenerationRunner())
+  const readMaterial = deps.readMaterial ?? (() => currentChannelTurnMaterial())
+  const remember = deps.rememberOrigin ?? ((requestKey: string) => { rememberAskBotOrigin(requestKey) })
+  const deliverFailure = deps.deliverFailure ?? (async (input) => await deliverAskBotResult({
+    requestKey: input.requestKey,
+    text: input.text,
+    // 失败句是**事件**不是稿件：同一单连错两次也要两条都到（与 ask_bot 同一口径）。
+    part: 'failure',
+    ...(log === undefined ? {} : { log })
+  }))
+  const now = deps.now ?? (() => Date.now())
+
+  return {
+    name: 'generate_post',
+    description:
+      '把读者要的一篇帖子交给巳蛇那条标准流程生成：建群、选题、写、审、生成，写同一条殿记录，跑完自己推给读者。'
+      + '素材（读者引用那条的标题与正文）必须显式传，不许自己挑一条新闻；缺就拒，回一句「需要你确认」。'
+      + '受理即返回，不用等出稿；失败会由平台把卡点原话回给读者。同一素材同一意图只跑一单。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        materialTitle: { type: 'string', description: '读者引用那条新闻的标题，原样' },
+        materialBody: { type: 'string', description: '读者引用那条新闻的正文原文，原样（不要概括、不要改写）' }
+      },
+      required: ['materialTitle', 'materialBody']
+    },
+    async call(raw: unknown) {
+      const input = (raw ?? {}) as { materialTitle?: unknown; materialBody?: unknown }
+      const argTitle = textOf(input.materialTitle)
+      const argBody = textOf(input.materialBody)
+      log?.('generate-post-tool-enter', { argKeys: Object.keys(input).sort(), hasArgs: argTitle !== '' && argBody !== '' })
+
+      /**
+       * 素材优先级（用户 2026-12-13：「用户引用了材料调用生成帖子的链路，应该是最新的哦」）：
+       * ① 本轮**被引用的那条**最高——读者引用哪条就是哪条，标题与正文原样，
+       *    不许换成新闻库最新那条、不许自己挑；模型传了别的也不认（只记一行覆盖日志）。
+       * ② 没有引用时，才看模型是否原样带了读者贴的标题＋正文。
+       * ③ 两样都没有 → 拒，回「需要你确认」，不猜。
+       */
+      const quoted = readMaterial()
+      const quotedBody = quoted === null ? '' : quoted.text.trim()
+      const material = quotedBody !== ''
+        ? { title: textOf(quoted?.title) !== '' ? textOf(quoted?.title) : argTitle, body: quotedBody }
+        : { title: argTitle, body: argBody }
+      if (quotedBody !== '' && (argTitle !== '' || argBody !== '') && (argBody !== quotedBody || argTitle !== material.title)) {
+        log?.('generate-post-material-overridden', { reason: 'quoted-wins' })
+      }
+
+      // ① 素材缺一样就拒：不建群、不写记录、不挑新闻。
+      if (material.title === '' || material.body === '') {
+        log?.('generate-post-tool-missing-material', { quoted: quoted !== null })
+        return {
+          content: [{ type: 'text' as const, text: GENERATE_POST_NEEDS_MATERIAL }],
+          structuredContent: { needsMaterial: true }
+        }
+      }
+
+      const runner = readRunner()
+      if (runner === undefined) {
+        log?.('generate-post-tool-not-wired', {})
+        return {
+          content: [{ type: 'text' as const, text: GENERATE_POST_NOT_WIRED }],
+          structuredContent: { accepted: false, reason: 'not-wired' },
+          isError: true
+        }
+      }
+
+      // ④ 同一意图只一单：与成稿那条同一道闸（10 分钟窗 + 在飞拦截）。
+      const requestKey = `postgen:${String(now())}:${Math.random().toString(36).slice(2, 10)}`
+      const gate = beginPostDispatch({ text: material.body, title: material.title, question: '', now: now(), requestKey })
+      if (!gate.ok) {
+        log?.('generate-post-tool-duplicate', { reason: gate.reason })
+        return {
+          content: [{ type: 'text' as const, text: GENERATE_POST_DUPLICATE }],
+          structuredContent: { accepted: false, reason: gate.reason }
+        }
+      }
+
+      // ② 受理即返回：origin 在这一刻记（频道回合还开着，事后反查必然拿不准）。
+      remember(requestKey)
+      const request: PostGenerationRequest = { title: material.title, body: material.body }
+      void (async () => {
+        try {
+          const result = await runner(request)
+          // ③ 失败回频道：卡点原话带出，不改写；成功什么都不投（帖子由这条线自己推）。
+          if (!result.ok) await deliverFailure({ requestKey: requestKey, text: `失败了，${result.detail}` })
+        } catch (error) {
+          log?.('generate-post-tool-run-failed', { message: error instanceof Error ? error.message : String(error) })
+          await deliverFailure({ requestKey, text: '失败了，生成帖子没跑起来（卡点未拿到）' })
+        } finally {
+          gate.release()
+        }
+      })()
+
+      log?.('generate-post-tool-accepted', { room: 'pending' })
+      return {
+        content: [{ type: 'text' as const, text: GENERATE_POST_ACCEPTED }],
+        structuredContent: { accepted: true }
+      }
+    }
+  }
+}
+
+/** 只读：这一单的 origin 在不在（失败回频道的投递前提）。 */
+export function generatePostOriginPresent(requestKey: string): boolean {
+  return askBotOriginFor(requestKey) !== null
+}

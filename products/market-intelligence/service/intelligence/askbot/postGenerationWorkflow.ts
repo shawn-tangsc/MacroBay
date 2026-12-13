@@ -86,13 +86,20 @@ export function createPostGenerationRunner(input: Readonly<{
   /** 推手机：走平台通知系统；没传就只写记录（不假装推过）。 */
   submitNotification?: (request: import('@platform/notifications/contracts/notificationSubmitContracts').NotificationSubmitRequest) => Promise<unknown>
 }>): PostGenerationRunner {
-  return async () => {
+  return async (request) => {
     const started = Date.now()
     const rooms = groupTaskRooms()
     if (rooms === undefined) {
       return { ok: false, detail: '生成帖子未接线（宿主房间客户端未注册）', seconds: 0 }
     }
-    const material = input.material ?? readLatestNewsMaterial(input.dataDir)
+    /**
+     * 素材来源两条：频道那条路（`generate_post`）把读者引用那条的标题与正文**显式传进来**，
+     * 这里不猜、不自己挑一条；殿里那颗按钮不传，仍取新闻库里最新一条。
+     * 显式传的素材拿不到 itemId / 发布时间，这两项就空着（详情画「未记录」，不编）。
+     */
+    const material = request === undefined
+      ? (input.material ?? readLatestNewsMaterial(input.dataDir))
+      : { itemId: '', title: request.title.trim(), body: request.body.trim(), publishedAt: '' } satisfies PostGenerationMaterial
     if (material === undefined) {
       return { ok: false, detail: '新闻库里没有可用的原文（没有正文够长的新闻，不编素材）', seconds: 0 }
     }

@@ -16,6 +16,7 @@ import type { McpHttpServerEvent, McpServerTool } from '../../../mcp/server'
 import { createBypassMcpProvider, type BypassMcpProvider } from '../mcp/bypassMcpEndpoint'
 import { resolveBypassTools } from '../mcp/bypassToolCatalog'
 import { createAskBotPlatformTool } from './askBotPlatformTool'
+import { createGeneratePostTool } from './generatePostTool'
 import { createPublishChannelPostTool } from './publishChannelPostTool'
 import { createUpdateWorkStatusTool } from './updateWorkStatusTool'
 import { wrapToolWithAnalysisBudget } from '../bypassEmbed/bypassEmbedToolLedger'
@@ -39,7 +40,7 @@ export function createBypassMcpToolsProvider(input: {
   return createBypassMcpProvider({
     // `ask_bot` 就是这份清单里的一把工具：同一台服务、一次握手、一份配置。
     // 每把工具都包上分析预算账：只有 `beginAnalysisToolLedger` 期间才计数/拒绝，平时原样透传。
-    resolveTools: () => resolveBypassTools({}, [askBotTool(), publishTool(), createUpdateWorkStatusTool({ log: input.log })])
+    resolveTools: () => resolveBypassTools({}, [askBotTool(), publishTool(), createUpdateWorkStatusTool({ log: input.log }), createGeneratePostTool({ log: input.log })])
       .map((tool) => wrapToolWithAnalysisBudget(tool, { log: (event, fields) => input.log(event, fields) })),
     startServer: ({ tools, onEvent }) => input.startServer({ tools, onEvent }),
     stopServer: () => input.stopServer(),
