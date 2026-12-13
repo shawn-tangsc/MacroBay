@@ -1,5 +1,4 @@
 import type { CalendarLandedFilter, CalendarReminderLeadMinutes } from '../../../contracts/calendarEventReminder'
-import type { NewsSentimentTierThreshold } from '../../../contracts/newsSentimentTiers'
 
 /**
  * 值 → 文案键的静态表。
@@ -19,9 +18,3 @@ export const CALENDAR_LANDED_FILTER_KEYS = {
   'surprise-only': 'pages.intelligence.notification.landed.surprise-only',
   'also-matched': 'pages.intelligence.notification.landed.also-matched'
 } as const satisfies Readonly<Record<CalendarLandedFilter, string>>
-
-export const NEWS_PUSH_THRESHOLD_KEYS = {
-  high: 'pages.intelligence.notification.threshold.high',
-  medium: 'pages.intelligence.notification.threshold.medium',
-  low: 'pages.intelligence.notification.threshold.low'
-} as const satisfies Readonly<Record<NewsSentimentTierThreshold, string>>

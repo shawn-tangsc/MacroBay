@@ -141,34 +141,3 @@ async function openRowInfo(ariaLabel: string): Promise<string> {
   return node?.textContent ?? ''
 }
 
-describe('抽屉 · 舆情关着也能选到最低强度', () => {
-  it('keeps the threshold row and disables it, with the reason behind the row ⓘ, not in the body', async () => {
-    install({ calendarEnabled: false, outletEnabled: false })
-    const container = await render()
-
-    const row = container.querySelector<HTMLElement>('[data-setting-key="setting:notifications.push-threshold"]')
-    expect(row).not.toBeNull()
-    // 只看分段控件本身（行里还有一颗 ⓘ，不是这一项的控件）。
-    const choices = [...(row?.querySelectorAll<HTMLButtonElement>('.segmented button') ?? [])]
-    expect(choices.length).toBeGreaterThan(0)
-    for (const choice of choices) expect(choice.disabled).toBe(true)
-
-    // 正文只留字段名与控件：那句解释不进正文，进这一行的 ⓘ（用户口径，`check:body-prose` 守的就是它）。
-    const note = text['pages.intelligence.notification.threshold.disabledNote']!
-    expect(row?.textContent).not.toContain(note)
-    expect(await openRowInfo(text['pages.intelligence.notification.threshold.aria']!)).toContain(note)
-  })
-
-  it('keeps the threshold editable while the alert is on', async () => {
-    install({ calendarEnabled: false, outletEnabled: true })
-    const container = await render()
-    const row = container.querySelector<HTMLElement>('[data-setting-key="setting:notifications.push-threshold"]')
-    const choices = [...(row?.querySelectorAll<HTMLButtonElement>('.segmented button') ?? [])]
-    expect(choices.length).toBeGreaterThan(0)
-    expect(choices.some((choice) => choice.disabled)).toBe(false)
-    // 关着才成立的那句解释，开着时连 ⓘ 里也不该出现（否则它就变成一句常驻的假前提）。
-    const note = text['pages.intelligence.notification.threshold.disabledNote']!
-    expect(row?.textContent).not.toContain(note)
-    expect(await openRowInfo(text['pages.intelligence.notification.threshold.aria']!)).not.toContain(note)
-  })
-})

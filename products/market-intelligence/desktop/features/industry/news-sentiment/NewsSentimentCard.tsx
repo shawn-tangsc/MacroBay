@@ -13,7 +13,6 @@ import type { productText } from '../../../shared/i18n/productText'
 import type { NewsSentimentItemView, NewsSentimentView } from '../../../../service/intelligence/news-sentiment/newsSentimentQuery'
 import { NEWS_SENTIMENT_WINDOW_MS } from '../../../../service/intelligence/schema/newsSentiment'
 import { usableTranslatedTitle } from '../../../../service/intelligence/news-sentiment/newsTitleLanguage'
-import { labelText } from './newsSentimentPresentation'
 import { compareSentimentDrivers } from './newsSentimentDriverOrder'
 import { passesNeutralFilter } from './newsSentimentFilters'
 import { resolveNewsSentimentEmptyState } from './newsSentimentEmptyState'
@@ -279,7 +278,6 @@ export function NewsSentimentCard(props: {
                   type="button"
                 >
                   <span className="mi-news-sentiment__driver-line">
-                    <span className={`mi-news-sentiment__pill is-${item.polarity}`}>{labelText(text, item.polarity)}</span>
                     {/* 「谁最关心」只在详情里画一行（界面设计 2026-12-09 复核）：它是开放长度文本，
                         放进这一行的 flex 里会和标题互相压缩——标签折成两行、标题每行少一半字。
                         这一行的三样（药丸、规则角标、标题）都是定长的，别再往这里加可变长的东西。 */}

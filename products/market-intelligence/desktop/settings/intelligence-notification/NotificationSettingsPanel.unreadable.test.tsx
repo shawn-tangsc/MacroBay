@@ -135,14 +135,15 @@ describe('an unreadable calendar settings block is never drawn as off', () => {
     // 三块各自套了一个定位锚点（`data-notification-section`，`focus.notifications.section` 用），
     // 所以这里按后代找，不按直接子元素——判据仍是「三块、顺序固定」，不依赖有没有包一层。
     const sections = container.querySelectorAll('.intelligence-notification-drawer .settings-section')
-    expect(sections).toHaveLength(3)
-    // 舆情条件：三档分段（role=group，按钮带 aria-pressed），不是一句话也不是灰控件。
-    expect(sections[1]?.querySelector('[role="group"]')).not.toBeNull()
+    expect(sections).toHaveLength(2)
+    // 「舆情条件」那一整块已随三档口径退役（用户 2026-12-13）：抽屉里不再有那一节。
+    expect(container.querySelector('[data-notification-section="sentiment"]')).toBeNull()
     // 日历提醒：下拉 + 复选 + 两颗测试按钮都在控件列里。
-    expect(sections[2]?.querySelectorAll('.ant-select').length).toBeGreaterThanOrEqual(1)
-    expect(sections[2]?.querySelectorAll('[role="group"]').length).toBeGreaterThanOrEqual(2)
-    expect(sections[2]?.querySelectorAll('input[type="checkbox"]').length).toBeGreaterThanOrEqual(1)
-    expect(sections[2]?.querySelectorAll('[data-test-notification]').length).toBe(2)
+    const calendar = container.querySelector('[data-notification-section="calendar"]')
+    expect(calendar?.querySelectorAll('.ant-select').length).toBeGreaterThanOrEqual(1)
+    expect(calendar?.querySelectorAll('[role="group"]').length).toBeGreaterThanOrEqual(2)
+    expect(calendar?.querySelectorAll('input[type="checkbox"]').length).toBeGreaterThanOrEqual(1)
+    expect(calendar?.querySelectorAll('[data-test-notification]').length).toBe(2)
   })
 
   it('keeps the row explanation in the ⓘ, not in the row body', async () => {

@@ -406,7 +406,6 @@ describe('intelligence notification settings', () => {
     await selectItem(2)
     expect(take()).toEqual([
       'setting:notifications.push-outlet',
-      'setting:notifications.push-threshold'
     ])
 
     // 日历详情：开关打开时四行都从声明渲染；关着时只剩开关那一行 + 页面状态摘要。
@@ -606,114 +605,14 @@ describe('intelligence notification settings', () => {
   })
 
 
-  it('offers the intensity threshold under the sentiment item, defaulting to Medium', async () => {
-    // 读者 2026-11-07：舆情推送要能设强度门槛（弱/中/强，选哪档就是该档以上）。默认「中」＝现状。
-    await render()
-    await selectItem(2)
-    const body = container?.textContent ?? ''
-    expect(body).toContain(text['pages.intelligence.notification.threshold.row'])
-    const group = [...(container?.querySelectorAll('[role="group"]') ?? [])]
-      .find((node) => node.getAttribute('aria-label') === text['pages.intelligence.notification.threshold.row'])
-    expect(group).not.toBeUndefined()
-    const labels = [...(group?.querySelectorAll('button') ?? [])].map((button) => button.textContent)
-    // 顺序按界面设计签的「高 / 中 / 低」，与本页其他分级同向。
-    expect(labels).toEqual([
-      text['pages.intelligence.notification.threshold.high'],
-      text['pages.intelligence.notification.threshold.medium'],
-      text['pages.intelligence.notification.threshold.low']
-    ])
-    expect(group?.querySelector('[aria-pressed="true"]')?.textContent)
-      .toBe(text['pages.intelligence.notification.threshold.medium'])
-  })
-
-  it('words the two conditional rows as conditions, not as bare states', async () => {
-    // 界面设计 2026-11-10：「最低强度」的值要写清推的是哪几档，「通知条件」的值要写条件本身，
-    // 不能只写「中」或把开关状态复述一遍。
-    expect(text['pages.intelligence.notification.threshold.medium']).toBe('中（只推中、高）')
-    expect(text['pages.intelligence.notification.threshold.high']).toBe('高（只推高）')
-    expect(text['pages.intelligence.notification.threshold.low']).toBe('低（三档都推）')
+  it('words the conditional row as a condition, not as a bare state', async () => {
+    // 界面设计 2026-11-10：条件行的值要写条件本身，不能把开关状态复述一遍。
+    // 「最低强度」那一行已随三档口径退役（用户 2026-12-13），这条只剩落地面。
     expect(text['pages.intelligence.notification.landed.surprise-only']).toBe('只在超出预期时报')
 
     await render()
-    await selectItem(2)
-    const group = [...(container?.querySelectorAll('[role="group"]') ?? [])]
-      .find((node) => node.getAttribute('aria-label') === text['pages.intelligence.notification.threshold.row'])
-    expect(group?.querySelector('[aria-pressed="true"]')?.textContent).toBe('中（只推中、高）')
-
     await selectItem(3)
     expect(container?.textContent).toContain('只在超出预期时报')
-  })
-
-  it('saves the chosen tier and shows what the service read back', async () => {
-    const invoke = vi.fn(async (_productId: string, method: string, payload?: unknown) => {
-      if (String(method).includes('saveNewsPushThreshold')) {
-        return { pushThreshold: (payload as { pushThreshold?: string })?.pushThreshold }
-      }
-      if (String(method).includes('getNewsPushThreshold')) return { pushThreshold: 'medium' }
-      return { enabled: true }
-    })
-    install({ productsInvoke: invoke })
-    await render()
-    await selectItem(2)
-    const group = [...(container?.querySelectorAll('[role="group"]') ?? [])]
-      .find((node) => node.getAttribute('aria-label') === text['pages.intelligence.notification.threshold.row'])!
-    const strong = [...group.querySelectorAll('button')]
-      .find((button) => button.textContent === text['pages.intelligence.notification.threshold.high'])!
-    await act(async () => { strong.click(); await Promise.resolve() })
-    await act(async () => { await Promise.resolve() })
-
-    expect(invoke).toHaveBeenCalledWith('market-intelligence', 'intelligence.saveNewsPushThreshold', { pushThreshold: 'high' })
-    expect(group.querySelector('[aria-pressed="true"]')?.textContent)
-      .toBe(text['pages.intelligence.notification.threshold.high'])
-  })
-
-  it('keeps the lowest-tier cost inside the ⓘ, never in the row body', async () => {
-    // 界面设计 2026-11-07：代价只给量级（「几十条」），且**只在选「低」时出现**；不写实测数字，
-    // 那会变成承诺，明天变多就是我们在撒谎。
-    const invoke = vi.fn(async (_productId: string, method: string, payload?: unknown) => {
-      if (String(method).includes('saveNewsPushThreshold')) return { pushThreshold: (payload as { pushThreshold?: string })?.pushThreshold }
-      if (String(method).includes('getNewsPushThreshold')) return { pushThreshold: 'medium' }
-      return { enabled: true }
-    })
-    install({ productsInvoke: invoke })
-    await render()
-    await selectItem(2)
-    expect(container?.textContent ?? '').not.toContain(text['pages.intelligence.notification.threshold.cost'])
-
-    const group = [...(container?.querySelectorAll('[role="group"]') ?? [])]
-      .find((node) => node.getAttribute('aria-label') === text['pages.intelligence.notification.threshold.row'])!
-    const low = [...group.querySelectorAll('button')]
-      .find((button) => button.textContent === text['pages.intelligence.notification.threshold.low'])!
-    await act(async () => { low.click(); await Promise.resolve() })
-    await act(async () => { await Promise.resolve() })
-
-    // 选「低」也不再往正文里塞一句代价——它只在 ⓘ 里。
-    expect(container?.textContent ?? '').not.toContain(text['pages.intelligence.notification.threshold.cost'])
-    expect(await openRowInfo(text['pages.intelligence.notification.threshold.aria']!))
-      .toContain(text['pages.intelligence.notification.threshold.cost'])
-  })
-
-  it('says so when saving the tier fails, and keeps the value the reader just picked', async () => {
-    // 写失败必须当场说；按 G8，控件保留读者刚选的值（不回退、不只弹提示）。
-    const invoke = vi.fn(async (_productId: string, method: string) => {
-      if (String(method).includes('saveNewsPushThreshold')) throw new Error('write failed')
-      if (String(method).includes('getNewsPushThreshold')) return { pushThreshold: 'medium' }
-      return { enabled: true }
-    })
-    install({ productsInvoke: invoke })
-    await render()
-    await selectItem(2)
-    const group = [...(container?.querySelectorAll('[role="group"]') ?? [])]
-      .find((node) => node.getAttribute('aria-label') === text['pages.intelligence.notification.threshold.row'])!
-    const strong = [...group.querySelectorAll('button')]
-      .find((button) => button.textContent === text['pages.intelligence.notification.threshold.high'])!
-    await act(async () => { strong.click(); await Promise.resolve() })
-    await act(async () => { await Promise.resolve() })
-
-    expect(container?.textContent ?? '').toContain(text['pages.intelligence.notification.saveFailed'])
-    // G8：读者按的是「高」，失败后就该仍然是「高」，不是偷偷回到服务端的「中」。
-    expect(group.querySelector('[aria-pressed="true"]')?.textContent)
-      .toBe(text['pages.intelligence.notification.threshold.high'])
   })
 
 })
@@ -970,7 +869,7 @@ describe('不动任何配置项（判据 ⑥）', () => {
       })
 
     await selectItem(2)
-    expect(signature()).toEqual(['舆情提醒:button', '最低强度:div'])
+    expect(signature()).toEqual(['舆情提醒:button'])
 
     await selectItem(3)
     // 新增的「哪些国家的数据」紧接「只在超出预期时报」之后，其余行的位置与顺序未动。

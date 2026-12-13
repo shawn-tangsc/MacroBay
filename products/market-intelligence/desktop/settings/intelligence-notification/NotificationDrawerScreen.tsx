@@ -14,14 +14,12 @@ import { settingRegistry } from '../../shared/settings/registry'
 import { SettingField } from '../../shared/settings/SettingField'
 import { openChannelSettings } from '../../shared/navigation/productShellNavigation'
 import { CalendarLandedCountriesRow } from './calendarLandedCountriesRow'
-import { NewsPushThresholdRow } from './newsPushThresholdRow'
 import { SettingsInfo } from './settingsRow'
 import { TestNotificationButton } from './testNotificationButton'
 import { intelligenceNotificationText } from './text'
 import { useCalendarReminderSettings } from './useCalendarReminderSettings'
 import { INTELLIGENCE_CHANNEL_EVENT_ROWS, useChannelEventSettings } from './useChannelEventSettings'
 import { useNewsPushOutletSwitch } from './useNewsPushOutletSwitch'
-import { useNewsPushThreshold } from './useNewsPushThreshold'
 import { useSurfaceSelection } from './useSurfaceSelection'
 
 /**
@@ -69,7 +67,6 @@ export function NotificationDrawerScreen({ initialSection }: { initialSection?: 
   const resolveText = (key: string): string => text[key] ?? ''
   const { status, values, savingEventId, failedEventIds, channelReady, reload, toggle } = useChannelEventSettings()
   const outlet = useNewsPushOutletSwitch()
-  const threshold = useNewsPushThreshold()
   const reminder = useCalendarReminderSettings()
   const surfaces = useSurfaceSelection(CALENDAR_GROUP_EVENT_ID)
   /*
@@ -264,19 +261,6 @@ export function NotificationDrawerScreen({ initialSection }: { initialSection?: 
       </SettingsSection>
       </div>
 
-      {/* 舆情条件：**整块常显**（用户 2026-11-11：关着时也要能选到门槛这一项）。
-          关着 → 门槛行灰着，并写明「先打开舆情提醒」；打开 → 可改。 */}
-      <div data-notification-section="sentiment">
-      <SettingsSection variant="flat" title={text['pages.intelligence.notification.sentimentSection'] ?? ''}>
-        <NewsPushThresholdRow
-          disabled={!outlet.enabled}
-          last
-          resolveText={resolveText}
-          state={threshold}
-          text={text}
-        />
-      </SettingsSection>
-      </div>
 
       {/* 日历提醒：**整块常显**（用户 2026-11-11：换位置不是减功能）。关着时仍给已存值摘要，
           并且「测试发生后」仍可点（平台那一屏只按设置读不到禁用，不看组开关）；

@@ -96,30 +96,6 @@ export const NOTIFICATION_ROWS: readonly SettingDescriptor[] = Object.freeze([
     availability: 'live'
   },
   {
-    key: 'setting:notifications.push-threshold',
-    menu: 'notifications',
-    surfaces: ['settings'],
-    level: 'product',
-    field: { kind: 'select', optionsFrom: 'news-push-thresholds', presentation: 'segmented' },
-    read: { command: 'intelligence.getNewsPushThreshold', select: (view) => readViewField(view, 'pushThreshold') },
-    write: {
-      kind: 'value',
-      command: 'intelligence.saveNewsPushThreshold',
-      toPayload: (value) => ({ pushThreshold: value as NewsSentimentTierThreshold })
-    },
-    defaultValueFrom: 'newsPushThreshold',
-    copy: {
-      labelKey: 'pages.intelligence.notification.threshold.row',
-      // 两条说明（怎么算 + 代价），读屏名是专用键——与页面那一行的 ⓘ 逐字一致。
-      helpKeys: [
-        'pages.intelligence.notification.threshold.info',
-        'pages.intelligence.notification.threshold.cost'
-      ],
-      helpAriaKey: 'pages.intelligence.notification.threshold.aria'
-    },
-    availability: 'live'
-  },
-  {
     key: 'setting:notifications.calendar.lead',
     menu: 'notifications',
     surfaces: ['settings'],

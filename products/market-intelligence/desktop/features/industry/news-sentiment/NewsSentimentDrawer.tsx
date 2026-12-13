@@ -29,7 +29,6 @@ import { NewsSentimentStrength } from './NewsSentimentStrength'
 import { newsInterpretationMenuItem } from './newsSentimentInterpretationMenu'
 import { NewsSentimentInterpretation } from './NewsSentimentInterpretation'
 import { useNewsInterpretationView } from './useNewsInterpretationView'
-import { labelText, sentimentIcon } from './newsSentimentPresentation'
 import type { NewsSentimentFilters } from './useNewsSentiment'
 import { filterNewsSentimentRows } from './newsSentimentFilters'
 import { drawerSourceOptions } from './newsSentimentDrawerModel'
@@ -281,7 +280,6 @@ export function NewsSentimentDrawer(props: {
                   </a>
                 ) : null}
                 <div className="mi-news-drawer__badges">
-                  <span className={`mi-news-sentiment__pill is-${active.polarity}`}>{labelText(text, active.polarity)}</span>
                   <NewsSentimentStrength strength={active.strength} text={text} />
                   {/* 判据来源：评分只认模型（规则引擎 2026-12-07 退役），这里恒写「模型」。 */}
                   <span className="mi-news-engine">

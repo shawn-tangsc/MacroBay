@@ -115,16 +115,6 @@ const ZH: IntelligenceNotificationText = Object.freeze({
   'pages.intelligence.notification.rows.sentimentAlert.info': '模型判出的强度到「中」以上、并且能归到同一件事时推一条；同一件事只推第一条。默认关着：打开那一刻之前发布的新闻不会补推。',
   'pages.intelligence.notification.outletUnreadable': '这一项现在读不到，稍后再试。',
 
-  'pages.intelligence.notification.threshold.row': '最低强度',
-  'pages.intelligence.notification.threshold.low': '低（三档都推）',
-  'pages.intelligence.notification.threshold.medium': '中（只推中、高）',
-  'pages.intelligence.notification.threshold.high': '高（只推高）',
-  'pages.intelligence.notification.threshold.info': '选「中」时只推中和高；选「低」会把低的那一档也推出去。',
-  'pages.intelligence.notification.threshold.cost': '一天可能收到几十条。',
-  'pages.intelligence.notification.threshold.aria': '最低强度的说明',
-  'pages.intelligence.notification.threshold.unreadable': '暂时读不到',
-  'pages.intelligence.notification.threshold.unreadableNote': '阈值读不到（设置文件读不到，可能已损坏），暂按「中」推送。',
-  'pages.intelligence.notification.threshold.disabledNote': '先打开「舆情提醒」才能改最低强度。',
   'pages.intelligence.notification.saveFailed': '这次没存上，可以再试一次。',
 
   'pages.intelligence.notification.infoAria': '这四条推送的生效条件',
@@ -239,16 +229,6 @@ const EN: IntelligenceNotificationText = Object.freeze({
   'pages.intelligence.notification.rows.sentimentAlert.info': 'Sends one notice when the model rates an item Medium or above and it groups with an existing story; one notice per story. Off by default: items published before you switch it on are not sent late.',
   'pages.intelligence.notification.outletUnreadable': 'This one cannot be read right now. Try again later.',
 
-  'pages.intelligence.notification.threshold.row': 'Minimum intensity',
-  'pages.intelligence.notification.threshold.low': 'Low (all tiers)',
-  'pages.intelligence.notification.threshold.medium': 'Medium (medium and high)',
-  'pages.intelligence.notification.threshold.high': 'High (high only)',
-  'pages.intelligence.notification.threshold.info': 'With Medium, only Medium and High are sent; Low also sends the weakest tier.',
-  'pages.intelligence.notification.threshold.cost': 'Expect several dozen a day.',
-  'pages.intelligence.notification.threshold.aria': 'About the minimum intensity',
-  'pages.intelligence.notification.threshold.unreadable': 'Not readable right now',
-  'pages.intelligence.notification.threshold.unreadableNote': 'The threshold could not be read (the settings file is unreadable, possibly corrupted), so pushes currently use "Medium".',
-  'pages.intelligence.notification.threshold.disabledNote': 'Turn on "Sentiment alerts" to change the minimum tier.',
   'pages.intelligence.notification.saveFailed': 'That did not save. You can try again.',
 
   'pages.intelligence.notification.infoAria': 'When these four reach your phone',

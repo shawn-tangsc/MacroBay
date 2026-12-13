@@ -62,7 +62,6 @@ export type SettingOptionsRef =
 
 /** 控件可选项只许来自这里声明的集合，不许在行里手写列表。 */
 export type SettingOptionsSource =
-  | 'news-push-thresholds'
   | 'calendar-reminder-leads'
   | 'calendar-reminder-importance'
   | 'calendar-landed-filter'
@@ -191,7 +190,6 @@ export type SettingOption = Readonly<{ value: string | number }>
  */
 export const SETTING_OPTION_SETS: Readonly<Record<SettingOptionsSource, readonly SettingOption[]>> = Object.freeze({
   // 顺序跟页面那颗 `Segmented` 一致（高 / 中 / 低，`03-fields` 同序）：换了顺序 DOM 就变了。
-  'news-push-thresholds': Object.freeze([{ value: 'high' }, { value: 'medium' }, { value: 'low' }]),
   'calendar-reminder-leads': Object.freeze(CALENDAR_REMINDER_LEAD_MINUTES.map((value) => ({ value }))),
   'calendar-reminder-importance': Object.freeze([{ value: 'high' }, { value: 'medium' }, { value: 'low' }]),
   'calendar-landed-filter': Object.freeze([{ value: 'surprise-only' }, { value: 'also-matched' }]),

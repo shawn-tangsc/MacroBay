@@ -10,7 +10,6 @@ import type { NewsSentimentFilters } from './useNewsSentiment'
 import type { NewsSentimentItemView } from '../../../../service/intelligence/news-sentiment/newsSentimentQuery'
 import { usableTranslatedTitle } from '../../../../service/intelligence/news-sentiment/newsTitleLanguage'
 import { createIconTextResolver, hasIconText } from './newsSentimentIconText'
-import { labelText, sentimentIcon } from './newsSentimentPresentation'
 import type { NewsSentimentText } from './NewsSentimentCard'
 import type { StateViewTextKey } from '@platform/ui/components/state'
 
@@ -103,9 +102,6 @@ export function NewsSentimentDrawerList(props: Readonly<{
               >
                 <span className="mi-news-drawer__row-top">
                   <time>{formatTime(row.publishedAt, 'minute')}</time>
-                  <span className={`mi-news-sentiment__pill is-${row.polarity}`}>
-                    {sentimentIcon(row.polarity)}{labelText(text, row.polarity)}
-                  </span>
                   <small className="mi-news-drawer__source">{row.sourceName}</small>
                   <span className="mi-news-drawer__symbols">
                     {row.symbols.map((symbol: string) => <i key={symbol}>{symbol}</i>)}

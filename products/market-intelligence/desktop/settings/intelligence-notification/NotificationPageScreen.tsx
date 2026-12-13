@@ -10,14 +10,12 @@ import type { SettingDescriptor } from '../../shared/settings/descriptorTypes'
 import { settingRegistry } from '../../shared/settings/registry'
 import { SettingField } from '../../shared/settings/SettingField'
 import { CalendarDetail } from './calendarDetail'
-import { NewsPushThresholdRow } from './newsPushThresholdRow'
 import { SettingsInfo } from './settingsRow'
 import { TestNotificationButton } from './testNotificationButton'
 import { intelligenceNotificationText } from './text'
 import { useCalendarReminderSettings } from './useCalendarReminderSettings'
 import { INTELLIGENCE_CHANNEL_EVENT_ROWS, useChannelEventSettings } from './useChannelEventSettings'
 import { useNewsPushOutletSwitch } from './useNewsPushOutletSwitch'
-import { useNewsPushThreshold } from './useNewsPushThreshold'
 import { useNotificationLayout } from './useNarrowWindow'
 import { useSurfaceSelection } from './useSurfaceSelection'
 
@@ -85,7 +83,6 @@ export function itemForFocus(focusEntityId: string | null | undefined): ItemKey 
 
 export const MIGRATED_SETTING_KEYS: readonly string[] = [
   ...Object.values(SWITCH_DESCRIPTOR_BY_ITEM),
-  'setting:notifications.push-threshold',
   'setting:notifications.surfaces',
   'setting:notifications.calendar.enabled',
   'setting:notifications.calendar.lead',
@@ -104,7 +101,6 @@ export function NotificationPageScreen({ focusEntityId }: Readonly<{
   const resolveText = (key: string): string => text[key] ?? ''
   const { status, values, savingEventId, failedEventIds, channelReady, reload, toggle } = useChannelEventSettings()
   const outlet = useNewsPushOutletSwitch()
-  const threshold = useNewsPushThreshold()
   const reminder = useCalendarReminderSettings()
   const surfaces = useSurfaceSelection(CALENDAR_GROUP_EVENT_ID)
   const [selected, setSelected] = useState<ItemKey>(() => itemForFocus(focusEntityId))
@@ -241,14 +237,6 @@ export function NotificationPageScreen({ focusEntityId }: Readonly<{
     />
     : <SettingsSection title={itemName(selected)}>
       {switchRow(selected)}
-      {selected === 'sentiment'
-        ? <NewsPushThresholdRow
-          last
-          resolveText={resolveText}
-          state={threshold}
-          text={text}
-        />
-        : null}
     </SettingsSection>
 
   return shell(<>

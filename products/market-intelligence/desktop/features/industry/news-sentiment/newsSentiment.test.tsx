@@ -545,7 +545,10 @@ describe('card empty states', () => {
 describe('NewsSentimentFeature', () => {
   it('shows the summary and the top drivers', async () => {
     const container = await mount(<NewsSentimentFeature text={text} client={client()} now={() => new Date('2026-10-24T13:00:00.000Z')} />)
-    expect(container.querySelector('[data-news-sentiment-card]')?.textContent).toContain('偏多')
+    // 方向 pill 已删（用户 2026-12-13：方向只作内部标签、不外显）：卡片正文不再出现「偏多 / 偏空」。
+    const cardText = container.querySelector('[data-news-sentiment-card]')?.textContent ?? ''
+    expect(cardText).not.toContain('偏多')
+    expect(cardText).not.toContain('偏空')
     const drivers = [...container.querySelectorAll<HTMLButtonElement>('.mi-news-sentiment__drivers button')]
     expect(drivers).toHaveLength(2)
     expect(container.textContent).toContain('SEC Approves Spot Ethereum ETF Options')
@@ -1873,5 +1876,22 @@ describe('NewsSentimentFeature 的巡榜读数', () => {
     expect(tab).toBeDefined()
     await act(async () => { tab?.click() })
     expect(document.body.textContent).toContain('这一轮在争什么：资金流。')
+  })
+})
+
+describe('方向 pill 与三档口径已退役（用户 2026-12-13）', () => {
+  it('卡片：不再画方向 pill、正文不出现偏多/偏空', async () => {
+    const container = await mountCard(VIEW)
+    expect(container.querySelector('.mi-news-sentiment__pill')).toBeNull()
+    const textContent = container.textContent ?? ''
+    expect(textContent).not.toContain('偏多')
+    expect(textContent).not.toContain('偏空')
+  })
+
+  it('抽屉：徽标行里没有方向 pill', async () => {
+    await mountDrawer()
+    const badges = document.body.querySelector('.mi-news-drawer__badges')
+    expect(badges?.querySelector('.mi-news-sentiment__pill')).toBeNull()
+    expect(document.body.querySelector('.mi-news-sentiment__pill')).toBeNull()
   })
 })
