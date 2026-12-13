@@ -58,7 +58,7 @@ function lastRow(database: DatabaseSync): Record<string, unknown> | undefined {
 }
 
 describe('新闻殿行的判定读口：注入才写「对象 + 结果」', () => {
-  it('注入读口：succeeded 行带中文标题与判定那一句，方向词只出现一次', () => {
+  it('注入读口：succeeded 行带中文标题；样本没有市场/受众时不编旧口径摘要', () => {
     const sqlite = createMarketAnalysisSqlite(':memory:')
     const repository = createMarketAnalysisRepository({
       storage: sqlite,
@@ -75,10 +75,25 @@ describe('新闻殿行的判定读口：注入才写「对象 + 结果」', () =
     expect(row?.actor_key).toBe('zodiac-monkey')
     // 对象＝中文译文（不是英文原文、不是内部 id）。
     expect(JSON.parse(String(row?.title_params_json))).toEqual({ object: '参议院即将在停摆期限前数小时审议资金法案' })
-    const summary = String(JSON.parse(String(row?.payload_json)).summary)
-    expect(summary).toBe('中性 · 强度 3/5 · 政府资金延续至3月19日但未通过全面拨款法案')
-    // `reason_text` 自带「中性：」，没剥就是两遍。
-    expect(summary.split('中性').length - 1).toBe(1)
+    // 摘要口径 2026-12-12 已改为「影响哪些市场 · 谁最关心」（29288204e）：这条真样本没有市场/受众，
+    // 所以整段缺席——不退回「方向 · 强度 · 理由」那套已退役的拼法。
+    expect(JSON.parse(String(row?.payload_json))).toEqual({})
+    sqlite.close()
+  })
+
+  it('样本有市场与受众：summary 按新口径写「影响哪些市场 · 谁最关心」', () => {
+    const sqlite = createMarketAnalysisSqlite(':memory:')
+    const repository = createMarketAnalysisRepository({
+      storage: sqlite,
+      newsJudgementOf: itemId => (itemId === ITEM_ID ? { ...REAL_JUDGEMENT, markets: ['美股', '宏观'], audience: '美股持有者' } : undefined)
+    })
+    seedRun(sqlite.database)
+
+    expect(repository.claimRun('run-news-1', T0)).toBe(true)
+    expect(repository.workLogWrites.runSucceeded('run-news-1', T1)).toBe(true)
+
+    const summary = JSON.parse(String(lastRow(sqlite.database)?.payload_json)).summary
+    expect(summary).toBe('美股、宏观 · 美股持有者')
     sqlite.close()
   })
 

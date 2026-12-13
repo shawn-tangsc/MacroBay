@@ -96,6 +96,8 @@ export type WorkLogDetail = Readonly<{
    * 只在 `detail_ref.runId` 指向一次分析运行、且确实是市场状态的运行时有值——别的行不出现这个字段。
    */
   marketStateDetail?: import('./marketStateDetailFacts').MarketStateDetail
+  /** 申猴新闻分析那一页（用户 2026-12-12）：装配处把投影放这里；读不到就不给字段，抽屉不画。 */
+  newsAnalysisDetail?: import('./newsAnalysisDetail').NewsAnalysisDetail
 }>
 
 export type WorkLogCompletenessMiss = 'object' | 'summary' | 'evidence'

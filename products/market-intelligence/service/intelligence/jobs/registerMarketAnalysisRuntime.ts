@@ -69,6 +69,7 @@ import { marketAnalysisLedgerRowForRun } from './marketAnalysisLedgerLink'
 import { createAnalysisRunHousekeeping } from './marketAnalysisRunHousekeeping'
 import { join } from 'node:path'
 import { createNewsDeepReviewRecorder } from '../store/newsDeepReviewRecorder'
+import { createNewsDeepReviewStoreOrUndefined } from '../store/newsDeepReviewStore'
 import { ANALYSIS_SESSION_SLOTS_JOB, RUN_MARKET_ANALYSIS_JOB } from './marketAnalysisJobIds'
 import { createGroupCorrectionRequest, createInitialMarketAnalysisRequest, initialMarketAnalysisRequestPolicy } from './requestInitialMarketAnalysis'
 import { startScheduledDailyMacro } from './manualDailyMacro'
@@ -158,11 +159,14 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     now
   })
   const analysisSqlite = createMarketAnalysisSqlite(`${input.dataDir}/market-analysis.sqlite`)
+  // 殿行「已转深评」读口（Chief 2026-12-12）：选题包库只在这里开一次；打不开＝不知道，不拖垮分析运行时。
+  const newsDeepReview = createNewsDeepReviewStoreOrUndefined(join(input.dataDir, 'news-deep-review.sqlite'))
   // 殿行判定读口在评分库；缺省＝不写内容（不报错、不写空话）。
   const repository = createMarketAnalysisRepository({
     storage: analysisSqlite,
     ...(input.newsJudgementOf === undefined ? {} : { newsJudgementOf: input.newsJudgementOf })
   })
+  repository.workLogRead.setDetailReaders?.({ ...(input.newsJudgementOf === undefined ? {} : { newsJudgementOf: input.newsJudgementOf }), isDeepReviewTransferred: (runId: string) => newsDeepReview?.isTransferred(runId) === true })
   /**
    * 资金面工作记录（用户 2026-12-09）：与殿同一个库，一行一次工作。
    * 写失败只留日志——台账不改分析结果（`createCapitalWorkWriter` 内部已包 try）。

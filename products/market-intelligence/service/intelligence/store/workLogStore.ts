@@ -18,6 +18,7 @@ import {
   type ZodiacActorKey
 } from '../../../contracts/workLog'
 import { workLogActorOf } from '../../../contracts/workLogActors'
+import { newsAnalysisDetailOf } from './newsAnalysisDetail'
 import { createWorkLogReader } from './workLogReader'
 import { WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE } from './workLogFacts'
 import type { WorkLogDetail, WorkLogListItem, WorkLogPage } from './workLogReader'
@@ -108,6 +109,13 @@ export function registerWorkLogAppendedEmitter(emit: (payload: WorkLogAppendedPa
 
 export type WorkLogStoreOptions = Readonly<{
   /**
+   * 殿详情里申猴新闻分析那九块（2026-12-13）：装配根注入判定读口，store 不自己开评分库。
+   * 不接＝不知道，详情字段缺席；接上才画得出「这条新闻是什么 / 传导 / 印证」。
+   */
+  newsJudgementOf?: (itemId: string) => import('../../../contracts/newsWorkLogContent').NewsWorkLogJudgement | undefined
+  /** 深评转出判据；不接＝不知道，殿不画「已转深评」那一行。 */
+  isDeepReviewTransferred?: (runId: string) => boolean
+  /**
    * 提交之后叫醒读方一次，载荷只有 `{ maxSeq }`（事件是叫醒不是事实，见事件契约）。
    *
    * 由调用方注入而不是在这里 import 平台 IPC：存储层不许知道产品事件通道长什么样，
@@ -116,12 +124,20 @@ export type WorkLogStoreOptions = Readonly<{
   emitAppended?: (payload: WorkLogAppendedPayload) => void
 }>
 
+/** 殿详情的两个跨库读口（装配根在拿到评分库与选题包库之后注入）。 */
+export type WorkLogDetailReaders = Readonly<{
+  newsJudgementOf?: (itemId: string) => import('../../../contracts/newsWorkLogContent').NewsWorkLogJudgement | undefined
+  isDeepReviewTransferred?: (runId: string) => boolean
+}>
+
 /** 正文保留天数：唯一出处是结论保留策略（14 天），这里只换算，不写死数字。 */
 export type WorkLogStore = Readonly<{
   /** 跨库正文解析装配口（`WorkLogReaderWithBodyResolver` 那一份）：装配根拿到日历库后注入。 */
   setInterpretationBodyReader?: (resolver: (detailRef: Readonly<Record<string, unknown>>) => string | undefined) => void
   /** 分析正文装配口（用户 2026-12-12）：装配根拿到分析库读口后注入，殿详情才有「分析」那一块。 */
   setAnalysisBodyReader?: (resolver: (detailRef: Readonly<Record<string, unknown>>) => import('./workLogReader').WorkLogDetail['analysisBody']) => void
+  /** 殿详情两个跨库读口（判定 / 深评转出）：装配根随后注入；不接＝不知道，字段缺席。 */
+  setDetailReaders?: (readers: WorkLogDetailReaders) => void
   /** **唯一写入口**：所有行都从这里进库（W1–W6 都不许自己拼 SQL）。 */
   appendWorkLog: (entry: WorkLogEntryInput) => WorkLogAppendedEntry
   /**
@@ -273,7 +289,46 @@ export function createWorkLogStore(database: DatabaseSync, options: WorkLogStore
     return appendedEntry(entry, { seq, id, payloadSchemaVersion: declaration.payloadSchemaVersion })
   }
 
-  return Object.freeze({ appendWorkLog, ...createWorkLogReader(database) })
+  const newsJudgementOf = options.newsJudgementOf
+  const isDeepReviewTransferred = options.isDeepReviewTransferred
+  let detailReaders: WorkLogDetailReaders = Object.freeze({
+    ...(newsJudgementOf === undefined ? {} : { newsJudgementOf }),
+    ...(isDeepReviewTransferred === undefined ? {} : { isDeepReviewTransferred })
+  })
+  // 读者注入之前恒假＝不画那一行；注入之后按判据给字段。
+  const reader = createWorkLogReader(database, {
+    isDeepReviewTransferred: (runId: string) => detailReaders.isDeepReviewTransferred?.(runId) === true
+  })
+  /**
+   * 申猴新闻分析那一页（用户 2026-12-12）：投影只认「这一次运行」的指针，判定读口由装配根注入。
+   * 不接读口＝不知道，字段缺席；读失败也只缺这一块，详情其余照出（不抛）。
+   */
+  function detailWithNewsAnalysis(workKey: string): WorkLogDetail {
+    const base = reader.detail(workKey)
+    const latest = base.items.at(-1)
+    const judgementOf = detailReaders.newsJudgementOf
+    if (base.bodyState !== 'ok' || latest === undefined || judgementOf === undefined) return base
+    const runId = latest.detailRef.runId
+    if (typeof runId !== 'string' || runId === '') return base
+    let newsAnalysisDetail: import('./newsAnalysisDetail').NewsAnalysisDetail | undefined
+    try {
+      newsAnalysisDetail = newsAnalysisDetailOf(database, runId, {
+        ...(latest.tokens === undefined ? {} : { tokens: latest.tokens }),
+        judgementOf
+      })
+    } catch {
+      newsAnalysisDetail = undefined
+    }
+    return newsAnalysisDetail === undefined ? base : Object.freeze({ ...base, newsAnalysisDetail })
+  }
+  return Object.freeze({
+    appendWorkLog,
+    ...reader,
+    detail: detailWithNewsAnalysis,
+    setDetailReaders: (next: WorkLogDetailReaders): void => {
+      detailReaders = Object.freeze({ ...detailReaders, ...next })
+    }
+  })
 }
 
 /**

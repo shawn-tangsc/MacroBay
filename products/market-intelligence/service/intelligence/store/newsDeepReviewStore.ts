@@ -154,3 +154,15 @@ export function createNewsDeepReviewStore(filePath: string) {
 }
 
 export type NewsDeepReviewStore = ReturnType<typeof createNewsDeepReviewStore>
+
+/**
+ * 读口专用：打不开就当「不知道」（殿行不画那一行），不拖垮装配。
+ * 写侧仍走 recorder 自己的打开失败告警——两处的失败语义不同，别合成一个。
+ */
+export function createNewsDeepReviewStoreOrUndefined(filePath: string): NewsDeepReviewStore | undefined {
+  try {
+    return createNewsDeepReviewStore(filePath)
+  } catch {
+    return undefined
+  }
+}
