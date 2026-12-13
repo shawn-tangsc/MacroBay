@@ -48,12 +48,14 @@ function sourceFiles(directory: string, out: string[] = []): string[] {
   return out
 }
 
-describe('the retired per-day phone cap is gone from the platform', () => {
-  it('has no declaration or runtime code mentioning it any more', () => {
-    // 全仓扫一遍平台通知目录：额度那枚字段与它的校验、透传、判定都删掉了（2026-12-13 退役）。
+describe('the retired per-day phone cap is gone from the source', () => {
+  it('leaves no mention of the identifier in platform or product sources', () => {
+    // 扫平台通知目录与情报模块源码：额度那枚字段与它的校验、透传、判定都删掉了（2026-12-13 退役）。
     // 这条守的是「删干净」——留下一个没人读的字段名，下一个人就会以为它还有用。
-    const root = resolve(process.cwd(), 'platform/notifications')
-    const offenders = sourceFiles(root).filter((file) => readFileSync(file, 'utf8').includes('channelDailyLimit'))
+    const roots = [resolve(process.cwd(), 'platform/notifications'), resolve(process.cwd(), 'products/market-intelligence')]
+    const offenders = roots
+      .flatMap((root) => sourceFiles(root))
+      .filter((file) => readFileSync(file, 'utf8').includes('channelDailyLimit'))
     expect(offenders).toEqual([])
   })
 })

@@ -208,7 +208,7 @@ export const marketIntelligenceProductManifest = {
       // 同一件事一条：键由 `storyKey` 构成（跨媒体归并键，同簇一个键），重复提交由平台合并计数。
       dedupeKeyTemplate: 'sentiment-alert:{storyKey}',
       dedupeUnit: 'occurrence',
-      // **不写 `channelDailyLimit`**（用户 2026-12-13：不要有任何额度）：同一条故事只推一次由
+      // **不写手机日额度**（用户 2026-12-13：不要有任何额度）：同一条故事只推一次由
       // `dedupeKeyTemplate: sentiment-alert:{storyKey}` 保证——那是去重，不是配额。
       requestedBypassQuietHours: false
     }),
