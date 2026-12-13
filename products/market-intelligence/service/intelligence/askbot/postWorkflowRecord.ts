@@ -323,6 +323,17 @@ export function appendAskBotRecord(input: Readonly<{
  *
  * 三样必须写清：**问了谁、等了多久、没回**。不许出现「已受理／递进去了」这类让人以为送到了的词。
  */
+/**
+ * 账本说「之前已经发出过」、这一单其实没有重跑时给读者的那一句（2026-12-13 真机）。
+ *
+ * 06:48:51 读者又拿同一素材来要，账本里 14:03（重启前）那条 `sent` 被当成「这一单成功」：
+ * 写完记录直接 return，不报失败也不投一句话；派活那一刻祖师爷已经回过「已受理」，
+ * 于是读者只看到沉默。**「之前发过」≠「这次办成了」**——必须让读者能判读，并给出下一步。
+ */
+export function postAlreadySentSentence(): string {
+  return '这单之前已经发出过一次，这次没有再发。要重发，还是换一条素材？'
+}
+
 export function postTimeoutSentence(input: Readonly<{ step: string; target: string; waitedMs: number; busy?: boolean }>): string {
   const seconds = Math.max(1, Math.round(input.waitedMs / 1000))
   const stepName = input.step === '初判+版面' ? '初判' : input.step

@@ -47,7 +47,7 @@ export { GATE_STYLE_QUESTION, draftFetchQuestion, parseFetchedDraft, parseGateAn
 export type { ReceiptFields, ReceiptLabel } from './postWorkflowPrompts'
 
 import {
-  appendAskBotRecord, postFailureSentence, postFailureSummary, postHalfDoneSummary, postObjectOf,
+  appendAskBotRecord, postAlreadySentSentence, postFailureSentence, postFailureSummary, postHalfDoneSummary, postObjectOf,
   postReceivedSummary, postRunningSummary, postStepHumanOf, postSuccessNoticeSummary, postTimeoutSentence, withReceivedPrefix,
   type AskBotRecordInput
 } from './postWorkflowRecord'
@@ -206,8 +206,13 @@ export function createPostWorkflow(input: Readonly<{
       const fact = publishFactOf(input.board, context.requestKey)
       if (fact === 'sent') {
         stopWatchdog(); logCost()
-        writeRecord({ status: 'succeeded', revision: runningWritten ? 3 : 2, deliverable: '', processText: null, summary: '成稿成功（账本已记：已发出） · 手机已送达', boardNotified: 1 as const, deliveryStatus: 'sent' as const, step: 'final' as const, ...(groupNameForCleanup === undefined ? {} : { groupName: groupNameForCleanup }) })
-        log('ask-bot-post-step', { requestKey: context.requestKey, step: 'ledger-override', chars: 0, outcome: 'sent', ms: 0 })
+        writeRecord({ status: 'succeeded', revision: runningWritten ? 3 : 2, deliverable: '', processText: null, summary: '成稿成功（账本已记：已发出） · 手机已送达 · 这次没有再发（已问读者要重发还是换素材）', boardNotified: 1 as const, deliveryStatus: 'sent' as const, step: 'final' as const, ...(groupNameForCleanup === undefined ? {} : { groupName: groupNameForCleanup }) })
+        // 「账本说之前发过」不等于「这一单办成了」（2026-12-13 真机）：读者刚为重发/换素材发过话，
+        // 派活那一刻只听过「已受理」；这里必须再给一句可判读的话，不许静默成功。
+        const notice = await context.deliver(postAlreadySentSentence(), 'failure')
+        log('ask-bot-post-step', {
+          requestKey: context.requestKey, step: 'ledger-override', chars: 0, outcome: 'sent', ms: 0, readerNotified: notice.ok
+        })
         return
       }
       if (fact === 'draft') detail = `${detail === undefined ? '' : `${detail}；`}稿在群里，没发出去`
