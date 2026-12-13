@@ -38,9 +38,17 @@ export function createMarketStateNotificationDependencies(input: Readonly<{
       }
       const legStates: Record<string, { state: 'read' } | { state: 'missing'; reason: 'gap' | 'failed' }> = {}
       for (const leg of sharpMoveLegs) {
-        // 币种三腿看最后收盘，美元/黄金看宏观曲线最后一点——都没有就是那一刻没有交易（gap）。
+        /**
+         * 币种三腿看最后收盘；美元/黄金两条宏观腿看**判读自己认下来的停盘腿**（`closedLegs`）或
+         * 曲线最后一点。停盘腿是「有值可读」——它停着，但最后收盘就是可用读数（2026-12-14：
+         * 表里只有 readable / gap / failed 三档，不许为停盘另开第四档）。
+         *
+         * 以前只看 `macroCurves.at(-1)`：周末曲线末段是空槽，于是 gold 一直记 `gap`，诊断说「缺腿」
+         * 而判读其实用得上——卡片与诊断互相打架。
+         */
+        const closedHere = (snapshot.reading?.closedLegs ?? []).some(entry => entry.leg === leg)
         const available = leg === 'dxy' || leg === 'gold'
-          ? (snapshot.macroCurves?.[leg]?.at(-1)?.returnPercent ?? null) !== null
+          ? closedHere || (snapshot.macroCurves?.[leg]?.at(-1)?.returnPercent ?? null) !== null
           : (snapshot.lastClosed?.[leg] ?? null) !== null
         legStates[leg] = available ? { state: 'read' } : { state: 'missing', reason: 'gap' }
       }

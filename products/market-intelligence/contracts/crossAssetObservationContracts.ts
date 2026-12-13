@@ -214,6 +214,11 @@ type CrossAssetReadingScenarioId = typeof crossAssetContractPolicy.readingScenar
 type CrossAssetReadingNoticeId = typeof crossAssetContractPolicy.readingNotices[number]
 type CrossAssetReadingReason = typeof crossAssetContractPolicy.readingReasons[number]
 type CrossAssetReadingRefutation = Readonly<{ scenario: CrossAssetReadingScenarioId; leg: CrossAssetReadingLeg }>
+/**
+ * 停盘腿的结构化标注（架构师 2026-12-13 签）：哪条腿停着、停在几点。**事实只在这里表达一次**，
+ * 腿条目里不再重复写 `atMs`。
+ */
+export type CrossAssetReadingClosedLeg = Readonly<{ leg: CrossAssetReadingLeg; atMs: string }>
 export type CrossAssetReading =
   | Readonly<{
     state: 'judged'
@@ -225,6 +230,7 @@ export type CrossAssetReading =
       | Readonly<{ state: 'unavailable'; reason: string }>
     relativeReturns: Readonly<{ btcMinusIndex: number | null; ethMinusBtc: number | null }>
     notices: readonly CrossAssetReadingNoticeId[]
+    closedLegs?: readonly CrossAssetReadingClosedLeg[]
   }>
   | Readonly<{
     state: 'undetermined'
@@ -233,6 +239,7 @@ export type CrossAssetReading =
     /** 只有"认不出组合"时才带四条腿：那是兜底描述的依据。 */
     legs?: readonly Readonly<{ leg: CrossAssetReadingLeg; direction: CrossAssetReadingDirection; returnPercent: number }>[]
     refuted: readonly CrossAssetReadingRefutation[]
+    closedLegs?: readonly CrossAssetReadingClosedLeg[]
   }>
 
 
