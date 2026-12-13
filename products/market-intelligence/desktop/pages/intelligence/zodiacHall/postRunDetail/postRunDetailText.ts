@@ -54,6 +54,13 @@ export const POST_RUN_TEXT = Object.freeze({
     unconfirmed: `${BASE}.phone.unconfirmed`,
     none: `${BASE}.phone.none`
   }),
+  /**
+   * 手机投递失败那一段的限定词（「手机 未送达」）：发稿单没有这一种状态，
+   * 所以它不进 `phone` 那张按 `PhoneState` 约束的表，单独一枚键（界面设计 2026-12-13 定）。
+   */
+  phoneNotDelivered: `${BASE}.phone.notDelivered`,
+  /** 状态条以外的用量单位（「141 秒」），可见文案零字面量（质规 2026-11-13）。 */
+  unit: Object.freeze({ seconds: `${BASE}.unit.seconds` }),
   timelineEmpty: `${BASE}.timelineEmpty`,
   /** 整单一条记录都没有时，内容区只说这一句（2026-12-12 用户）。 */
   notReported: `${BASE}.notReported`,
@@ -121,7 +128,8 @@ export const POST_RUN_TEXT = Object.freeze({
     at: `${BASE}.deliver.at`,
     idem: `${BASE}.deliver.idem`,
     retry: `${BASE}.deliver.retry`,
-    messageId: `${BASE}.deliver.messageId`
+    messageId: `${BASE}.deliver.messageId`,
+    elapsed: `${BASE}.deliver.elapsed`
   }),
   fail: Object.freeze({
     code: `${BASE}.fail.code`,

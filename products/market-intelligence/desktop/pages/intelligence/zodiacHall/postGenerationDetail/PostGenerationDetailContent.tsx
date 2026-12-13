@@ -1,4 +1,4 @@
-import { useState, type ReactElement, type ReactNode } from 'react'
+import { Fragment, useState, type ReactElement, type ReactNode } from 'react'
 
 import { CollapsibleGroup } from '@platform/ui/components/collapsible-group'
 import type { StatusPillTone } from '@platform/ui/components/status-pill'
@@ -53,7 +53,6 @@ const PREP_ITEMS: readonly Readonly<{ labelKey: string; name: string }>[] = Obje
 ])
 
 const textOf = (value: unknown): string => (typeof value === 'string' ? value.trim() : '')
-const secondsOf = (ms: unknown): string => (typeof ms === 'number' && Number.isFinite(ms) ? `${String(Math.round(ms / 100) / 10)} 秒` : '')
 
 const TONE: Readonly<Record<string, StatusPillTone>> = Object.freeze({ ok: 'ok', failed: 'bad', running: 'info', refused: 'warn' })
 
@@ -104,26 +103,49 @@ function Line({ labelKey, value, resolveText, children }: Readonly<{
   )
 }
 
-/** 状态条三段：成稿 · 秒数 · 手机；手机段在「没有投递记录」时**整段不出现**（没有≠没发）。 */
-export function postGenerationStatusOf(payload: PostGenerationPayload, status: string | undefined, resolveText: Resolve): Readonly<{ text: string; tone: StatusPillTone }> {
-  const seconds = typeof payload.seconds === 'number' && payload.seconds > 0 ? `${String(Math.round(payload.seconds))} 秒` : ''
+/**
+ * 状态条是**三段 span**（界面设计 2026-12-13 不签意见）：首词 · 已发出 HH:MM · 手机 X。
+ *
+ * 为什么必须是 span：共用 CSS 只给 `.post-run__status > span:first-child` 上色
+ * （`postRunDetail.css:111-119`，成功走 accent、`[data-tone='bad']` 走 danger），
+ * 纯文本 `{line}` 没有 span，失败也不变红——发稿单那页就是三个 span 加 `post-run__dot` 分隔。
+ *
+ * 第二段照原型（`演示-大纲已填.html` 状态条：成稿成功 · 已发出 14:33 · 手机已送达）给**发出时刻**，
+ * 秒数不进状态条；秒数挪到「发布」组一行「用时」（payload.seconds）。本线没有「发布」动作，
+ * 第二段的时刻取手机推送那一刻（`delivery.at`，与「发布」组「时刻」同一时刻），没有就不出现这一段。
+ *
+ * 第三段带「手机」限定词（`statusPhone` 前缀），否则读者不知道送达的是手机还是频道；
+ * 没有投递记录（`delivery` 缺席）时第三段整段不出现——「没有记录」不等于「没发出去」。
+ */
+export function postGenerationStatusSegmentsOf(
+  payload: PostGenerationPayload,
+  status: string | undefined,
+  resolveText: Resolve,
+  timeOf: (iso: string) => string
+): Readonly<{ segments: readonly string[]; tone: StatusPillTone }> {
+  const detail = textOf(payload.detail)
+  if (status === 'running') return { segments: [resolveText(POST_RUN_TEXT.outcome.run), detail].filter((part) => part !== ''), tone: TONE.running! }
+  if (status === 'refused') return { segments: [resolveText(POST_RUN_TEXT.outcome.partial), detail].filter((part) => part !== ''), tone: TONE.refused! }
+  const failed = status === 'failed'
+  const head = failed
+    ? [resolveText(POST_RUN_TEXT.outcome.fail), detail].filter((part) => part !== '').join(' ')
+    : resolveText(POST_RUN_TEXT.outcome.ok)
   const delivery = payload.delivery
+  const sentAt = delivery === undefined ? '' : timeOf(textOf(delivery.at))
+  const send = delivery?.state === 'sent'
+    ? [resolveText(POST_RUN_TEXT.send.sent), sentAt].filter((part) => part !== '').join(' ')
+    : delivery?.state === 'failed'
+      ? resolveText(POST_RUN_TEXT.send.failed)
+      : delivery?.state === 'none' ? resolveText(POST_RUN_TEXT.send.none) : ''
+  const reason = textOf(delivery?.reason ?? '')
   const phone = delivery === undefined
     ? ''
     : delivery.state === 'sent'
-      ? resolveText(POST_RUN_TEXT.phone.ok)
+      ? [resolveText(POST_RUN_TEXT.statusPhone), resolveText(POST_RUN_TEXT.phone.ok)].join(' ')
       : delivery.state === 'failed'
-        ? `${resolveText(POST_RUN_TEXT.send.failed)}${textOf(delivery.reason) === '' ? '' : `（${textOf(delivery.reason)}）`}`
-        : delivery.state === 'none' ? resolveText(POST_RUN_TEXT.send.none) : ''
-  if (status === 'running') return { text: [resolveText(POST_RUN_TEXT.outcome.run), textOf(payload.detail)].filter((part) => part !== '').join(' · '), tone: TONE.running! }
-  if (status === 'refused') return { text: [resolveText(POST_RUN_TEXT.outcome.partial), textOf(payload.detail)].filter((part) => part !== '').join(' · '), tone: TONE.refused! }
-  const verdict = status === 'failed'
-    ? [resolveText(POST_RUN_TEXT.outcome.fail), textOf(payload.detail)].filter((part) => part !== '').join(' ')
-    : resolveText(POST_RUN_TEXT.outcome.ok)
-  return {
-    text: [verdict, seconds, phone].filter((part) => part !== '').join(' · '),
-    tone: status === 'failed' ? TONE.failed! : TONE.ok!
-  }
+        ? `${[resolveText(POST_RUN_TEXT.statusPhone), resolveText(POST_RUN_TEXT.phoneNotDelivered)].join(' ')}${reason === '' ? '' : `（${reason}）`}`
+        : delivery.state === 'none' ? [resolveText(POST_RUN_TEXT.statusPhone), resolveText(POST_RUN_TEXT.phone.none)].join(' ') : ''
+  return { segments: [head, send, phone].filter((part) => part !== ''), tone: failed ? TONE.failed! : TONE.ok! }
 }
 
 export function PostGenerationDetailContent({ detail, resolveText }: Readonly<{
@@ -136,12 +158,15 @@ export function PostGenerationDetailContent({ detail, resolveText }: Readonly<{
   const status = latest.status
   const timeZone = useShellTimeZone()
   const timeOf = (iso: string): string => (iso === '' ? '' : formatShellClock(iso, { timeZone }) ?? iso)
+  /** 秒数单位走 i18n（可见文案零字面量）；缺值返回空串，交给「未记录」小牌或空着不画。 */
+  const msText = (ms: unknown): string => (typeof ms === 'number' && Number.isFinite(ms) ? resolveText(POST_RUN_TEXT.unit.seconds, { count: String(Math.round(ms / 100) / 10) }) : '')
+  const secondsText = (seconds: unknown): string => (typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0 ? resolveText(POST_RUN_TEXT.unit.seconds, { count: String(Math.round(seconds)) }) : '')
   const post = splitPostOf(postBodyOfStep(payload.steps?.[1]?.data ?? payload.steps?.at(-1)?.data ?? ''))
   const steps = payload.steps ?? []
   const news = payload.news ?? {}
   const delivery = payload.delivery
   const failed = status === 'failed'
-  const statusLine = postGenerationStatusOf(payload, status, resolveText)
+  const statusLine = postGenerationStatusSegmentsOf(payload, status, resolveText, timeOf)
   const groupName = textOf((latest.detailRef as Record<string, unknown>).groupName as string)
   const empty = <p className="post-run__empty">{resolveText(POST_RUN_TEXT.emptyGroup)}</p>
 
@@ -169,8 +194,15 @@ export function PostGenerationDetailContent({ detail, resolveText }: Readonly<{
           </section>
         )}
 
-      {/* ② 状态条：一句话，失败走 danger（data-tone 与发稿单同一套）。 */}
-      <p className="post-run__status" data-tone={statusLine.tone}>{statusLine.text}</p>
+      {/* ② 状态条：三段落成 span（首词 · 发出时刻 · 手机），失败走 danger（data-tone + 首 span 上色）。 */}
+      <p className="post-run__status" data-tone={statusLine.tone}>
+        {statusLine.segments.map((segment, index) => (
+          <Fragment key={`${String(index)}-${segment}`}>
+            {index === 0 ? null : <span className="post-run__dot" aria-hidden="true">·</span>}
+            <span>{segment}</span>
+          </Fragment>
+        ))}
+      </p>
 
       {/* ③ 过程：三棒（时刻 · 角色 · 步骤名 · 原文 · 用时）。 */}
       <ExpandedGroup titleKey={POST_RUN_TEXT.narrative.process} metaText={String(steps.length)} resolveText={resolveText}>
@@ -178,11 +210,11 @@ export function PostGenerationDetailContent({ detail, resolveText }: Readonly<{
           <div className="post-run__tl">
             {steps.map((step, index) => (
               <div className="post-run__tl-row" key={`${textOf(step.at)}-${String(index)}`}>
-                <span className="post-run__tl-t">{textOf(step.at) === '' ? '—' : timeOf(textOf(step.at))}</span>
+                <span className="post-run__tl-t">{textOf(step.at) === '' ? '' : timeOf(textOf(step.at))}</span>
                 <span className="post-run__tl-who">{textOf(step.actor)}</span>
                 <span className="post-run__tl-what">{textOf(step.name)}</span>
                 <span className="post-run__tl-res">{textOf(step.data)}</span>
-                <span className="post-run__tl-ms">{secondsOf(step.ms) === '' ? '—' : secondsOf(step.ms)}</span>
+                <span className="post-run__tl-ms">{msText(step.ms)}</span>
               </div>
             ))}
           </div>
@@ -220,11 +252,13 @@ export function PostGenerationDetailContent({ detail, resolveText }: Readonly<{
         </div>
       </ExpandedGroup>
 
-      {/* ⑦ 发布：只生成、不真发——渠道走 i18n，时刻按读者时区，结果给手机状态，原因只在失败时出现。 */}
+      {/* ⑦ 发布：只生成、不真发——渠道走 i18n，时刻按读者时区，结果给手机状态，原因只在失败时出现。
+          秒数从状态条挪到这里一行「用时」（原型状态条第二段是发出时刻，不是秒数）。 */}
       <ExpandedGroup titleKey={POST_RUN_TEXT.group.deliver} resolveText={resolveText}>
         <div className="post-run__rows">
           <Line labelKey={POST_RUN_TEXT.deliver.channel} resolveText={resolveText} value={resolveText(POST_RUN_TEXT.deliver.phoneChannel)} />
           <Line labelKey={POST_RUN_TEXT.deliver.at} resolveText={resolveText} value={delivery?.at === undefined ? '' : timeOf(textOf(delivery.at))} />
+          <Line labelKey={POST_RUN_TEXT.deliver.elapsed} resolveText={resolveText} value={secondsText(payload.seconds)} />
           {delivery?.state === 'failed' ? (
             <Line labelKey={POST_RUN_TEXT.fail.last} resolveText={resolveText} value={textOf(delivery.reason)} />
           ) : null}
