@@ -28,10 +28,34 @@ function relative(path: string): string {
   return path.slice(repoRoot.length + 1)
 }
 
+/** 注释里提到 `infinite` 不算动效：判据看的是真声明，不是解释这句话的注释。 */
+function withoutComments(css: string): string {
+  return css.replace(/\/\*[\s\S]*?\*\//gu, '')
+}
+
 const files = sourceRoots.flatMap((root) => walk(resolve(repoRoot, root), ['.ts', '.tsx', '.css']))
 const productionFiles = files.filter((path) => !/\.test\.(ts|tsx)$/.test(path))
 
 describe('the loading standard', () => {
+  it('no stylesheet animates forever except the loading state itself', () => {
+    /**
+     * 2026-12-13（用户：「去掉左右的 css 动画」「这种耗能的动画都删掉」）。
+     *
+     * 上一个用例只挡「rotate(360deg) 与 infinite 同时出现」，于是两个 5px 状态点用
+     * `opacity` + `box-shadow` 的无限脉冲从缝里过去了 —— 它们不转，但同样是「屏幕闲着还在动」。
+     * 现在判据放到最根上：**`infinite` 只许加载态自己写**。等的是「正在读」，那本来就该一直动；
+     * 状态点是「现在是这样」，静止即可，颜色与状态词都不动。
+     *
+     * 另：SMIL 不属于 CSS，另由 `cockpitArtworkMotion.test.ts` 守（资产里出现 `animate*` 即红）。
+     */
+    const offenders = productionFiles
+      .filter((path) => path.endsWith('.css'))
+      .filter((path) => /\binfinite\b/.test(withoutComments(readFileSync(path, 'utf8'))))
+      .map(relative)
+      .filter((path) => path !== standardCss)
+
+    expect(offenders).toEqual([])
+  })
   it('keeps rotation-for-its-own-sake out: only the loading state may rotate forever', () => {
     /**
      * 2026-12-09：**具名例外撤回**（时钟卡的流光原本常驻自转 8s，实测让 GPU 一直忙）。
