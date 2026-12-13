@@ -13,7 +13,7 @@ import { budgetObservation, isBudgetObservationActive } from '../service/intelli
 describe('news budget limits', () => {
   it('carries the steady-state batch numbers, not the analysis quota window', () => {
     // 观察窗放开的是分析额度，不是新闻批大小——一轮评分打穿几百条会把账单和时长一起放大。
-    expect(newsBudgetLimits()).toEqual({ scorePerRun: 20, enrichPerRun: 20, scanLimit: 500, memberKeys: 24 })
+    expect(newsBudgetLimits()).toEqual({ scanLimit: 500, memberKeys: 24 })
   })
 
   it('reads one frozen object, so every caller sees the same numbers', () => {

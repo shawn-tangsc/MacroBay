@@ -1,6 +1,5 @@
 import { logNewsSentimentScoring } from './newsSentimentScoringLog'
 import { summarizeBodySuccess, utcDayKey } from './newsBodySuccessReport'
-import { newsBudgetLimits } from '../../../contracts/newsBudgetLimits'
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import {
   NEWS_SENTIMENT_BODY_SOURCE_IDS,
@@ -34,7 +33,6 @@ export function createNewsSentimentEnrichmentService(deps: {
   store: Pick<NewsSentimentStore, 'getDocument' | 'upsertDocument'>
   fetchArticle: NewsArticleFetcher
   now: () => string
-  maxPerRun?: number
   /** Space out article requests; the publisher throttles bursts. */
   paceMs?: number
   /** Retry a short extraction once after this delay; throttled responses often come back empty. */
@@ -61,15 +59,19 @@ export function createNewsSentimentEnrichmentService(deps: {
   return {
     async enrichItems(input: { itemIds?: string[]; limit?: number }): Promise<NewsSentimentEnrichmentResult> {
       const items = deps.pipeline.listItems()
-      const limit = input.limit ?? deps.maxPerRun ?? newsBudgetLimits().enrichPerRun
+      /**
+       * 用户 2026-12-13：按轮次挡的额度退役。**只有调用方显式点名条数才截**（那是动作，不是配额）；
+       * 不传 limit 就把这一轮候选全做——控量归判据，不归这里。
+       */
+      const limit = input.limit
       const requested = input.itemIds?.length
         ? input.itemIds
         : items
             .filter((item) => bodySources.has(item.sourceId) && needsDocument(deps.store, item.itemId))
-            // The pass is capped; newest first so the visible window gets bodies before older backlog.
+            // 最新优先：有界时先让可见窗口拿到正文；无界时顺序只影响先抓谁。
             .sort((left, right) => (right.publishedAt ?? '').localeCompare(left.publishedAt ?? ''))
-            .slice(0, limit)
             .map((item) => item.itemId)
+      const selected = limit === undefined ? requested : requested.slice(0, limit)
 
       // 一次运行最多搜 1 次（用户/Chief 2026-12-10）：搜空了也要停，不许一条一条新闻各搜一次。
       let searchedThisRun = false
@@ -79,7 +81,7 @@ export function createNewsSentimentEnrichmentService(deps: {
       let failed = 0
       let skipped = 0
 
-      for (const [index, itemId] of requested.slice(0, limit).entries()) {
+      for (const [index, itemId] of selected.entries()) {
         if (index > 0 && deps.paceMs) await sleep(deps.paceMs)
         const item = items.find((entry) => entry.itemId === itemId)
         if (!item || !bodySources.has(item.sourceId)) {

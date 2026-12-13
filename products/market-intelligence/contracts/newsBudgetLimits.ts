@@ -1,5 +1,8 @@
 /**
- * 新闻批量（评分 / 正文抓取 / 扫描 / 一批信号的成员数）的**唯一一处**上限。
+ * 新闻批量（扫描 / 一批信号的成员数）的**唯一一处**尺寸上限。
+ *
+ * 用户 2026-12-13：按轮次挡的额度（`scorePerRun` / `enrichPerRun`）整条退役——
+ * 补正文不传 limit 时把候选全做，评分一轮也不再按调用次数挡；这里不留配额数字。
  *
  * 从 `analysisMeasureMode.ts` 拆出来（2026-12-08）：那个文件里还躺着一个已经没有任何读方的
  * `ANALYSIS_BUDGET_MODE`，两者混住会让人以为「改额度模式就能改新闻批量」——它们不是一件事。
@@ -11,10 +14,6 @@
  * 放在 `contracts/`：证据形状校验与切批共用 `memberKeys`，两处各写一个数会漂。
  */
 export type NewsBudgetLimits = Readonly<{
-  /** 一轮评分最多几次模型调用（旧值 20）。 */
-  scorePerRun: number
-  /** 一轮正文抓取最多几条（旧值 20）。 */
-  enrichPerRun: number
   /** 一次扫描最多读几行判定（旧值 500）。 */
   scanLimit: number
   /** 一批信号最多几个成员（旧值 24；证据形状校验与切批共用这一处）。 */
@@ -22,7 +21,7 @@ export type NewsBudgetLimits = Readonly<{
 }>
 
 const NEWS_BUDGET_LIMITS: NewsBudgetLimits = Object.freeze({
-  scorePerRun: 20, enrichPerRun: 20, scanLimit: 500, memberKeys: 24
+  scanLimit: 500, memberKeys: 24
 })
 
 export function newsBudgetLimits(): NewsBudgetLimits {

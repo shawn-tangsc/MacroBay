@@ -126,4 +126,25 @@ describe('newsSentimentEnrichmentService', () => {
     expect(result.tooShort).toBe(1)
     expect(store.getDocument('item-a')?.state).toBe('too-short')
   })
+
+  it('不点名条数时一轮把候选全做：200 条不再被 20 截断（用户 2026-12-13 撤按轮次额度）', async () => {
+    const store = createNewsSentimentSqliteStore(':memory:')
+    const fetchArticle = vi.fn(async () => ({ status: 200, bodyText: HTML }))
+    const items = Array.from({ length: 200 }, (_, index) => item({
+      itemId: `item-bulk-${index}`,
+      url: `https://www.coindesk.com/policy/2026/10/24/bulk-${index}`
+    }))
+    const service = createNewsSentimentEnrichmentService({
+      pipeline: { listItems: () => items },
+      store,
+      fetchArticle,
+      now: () => '2026-10-24T13:00:00.000Z'
+    })
+
+    const result = await service.enrichItems({})
+    // 旧默认是 `newsBudgetLimits().enrichPerRun`（20）；把它加回去这条就红。
+    expect(result.processed).toBe(200)
+    expect(fetchArticle).toHaveBeenCalledTimes(200)
+    expect(store.getDocument('item-bulk-199')?.state).toBe('available')
+  })
 })
