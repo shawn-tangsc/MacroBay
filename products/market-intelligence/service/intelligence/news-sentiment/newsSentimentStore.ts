@@ -1,4 +1,5 @@
 import { createSentimentAuxStores } from './newsSentimentAuxStores'
+import { findItemIdByTitleFrom } from './newsSentimentTitleLookup'
 import { deleteBefore } from './newsSentimentDocumentStore'
 import { copyFileSync, existsSync, mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
@@ -144,25 +145,8 @@ export function createNewsSentimentSqliteStore(filePath: string) {
      * 都返回 `undefined`——**不随便挑一条，也不拿“最近一条”顶替**。
      */
     findItemIdByTitle(input: { title: string; publishedAt: string; toleranceMs?: number }): string | undefined {
-      const title = input.title.trim()
-      const at = Date.parse(input.publishedAt)
-      if (title === '' || !Number.isFinite(at)) return undefined
-      const tolerance = Math.max(0, Math.floor(input.toleranceMs ?? 60_000))
-      const from = new Date(at - tolerance).toISOString()
-      const to = new Date(at + tolerance).toISOString()
-      const rows = db
-        .prepare(`
-          select item_id from news_sentiment
-          where engine = 'model'
-            and (title = ? or title_zh = ?)
-            and published_at >= ? and published_at <= ?
-          group by item_id
-          limit 2
-        `)
-        .all(title, title, from, to) as Array<{ item_id?: unknown }>
-      if (rows.length !== 1) return undefined
-      const itemId = rows[0]?.item_id
-      return typeof itemId === 'string' && itemId !== '' ? itemId : undefined
+      // 判据与封顶都只有一处实现（`newsSentimentTitleLookup`）：新闻读口与发帖链共用。
+      return findItemIdByTitleFrom(db, input)
     },
 
     upsertSentiment(record: NewsSentimentRecord): 'inserted' | 'unchanged' {

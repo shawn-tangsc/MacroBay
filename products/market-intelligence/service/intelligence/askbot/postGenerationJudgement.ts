@@ -15,6 +15,7 @@ import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 
 import type { NewsMaterialSource } from '../../../contracts/newsMaterialFields'
 import { readNewsMaterialsOf, type NewsMaterials, type NewsMaterialStoredRow } from '../store/newsMaterialStore'
+import { findItemIdByTitleFrom } from '../news-sentiment/newsSentimentTitleLookup'
 import { newsDatabasePathOf, type PostGenerationMaterial } from './postGenerationMaterial'
 
 export type PostGenerationJudgement = Readonly<{
@@ -118,19 +119,40 @@ function fallbackJudgementOf(database: import('node:sqlite').DatabaseSync, itemI
 }
 
 export function readJudgementOf(dataDir: string, material: PostGenerationMaterial): PostGenerationJudgement {
-  const itemId = material.itemId.trim()
-  if (itemId === '') {
+  let itemId = material.itemId.trim()
+  const wantTitle = material.title.trim()
+  const publishedAt = material.publishedAt.trim()
+  /**
+   * 没有显式 id 时的**第二档**：标题＋发布时间匹配（±60 秒、独占命中才算）。
+   * 判据只有一处（`findItemIdByTitleFrom`，新闻读口与这里共用）；两样都缺才直接说「没有 id」。
+   */
+  const canMatch = itemId === '' && wantTitle !== '' && publishedAt !== ''
+  if (itemId === '' && !canMatch) {
     return Object.freeze({
       state: 'unavailable' as const,
       source: 'get_news_material' as const,
       itemId: '',
-      message: '没有 item id，暂无法取细判读（无 id 的按标题＋时间查要等读口加上）',
+      message: wantTitle === ''
+        ? '没有 item id，也没有标题，暂无法取细判读'
+        : '没有 item id，也没有发布时间，暂无法取细判读',
       text: ''
     })
   }
   let database: import('node:sqlite').DatabaseSync | undefined
   try {
     database = openSqliteDatabase(newsDatabasePathOf(dataDir), { readOnly: true })
+    if (canMatch) {
+      itemId = findItemIdByTitleFrom(database, { title: wantTitle, publishedAt }) ?? ''
+      if (itemId === '') {
+        return Object.freeze({
+          state: 'unavailable' as const,
+          source: 'get_news_material' as const,
+          itemId: '',
+          message: '找不到这条素材（标题＋发布时间没有命中同一条，不挑一条、不回落最近一条）',
+          text: ''
+        })
+      }
+    }
     // 素材表可能还没建（老库/只有评分行）：读不到就当细判读没生成，走评分判定兜底。
     let materials: NewsMaterials | undefined
     try {

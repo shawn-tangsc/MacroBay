@@ -6,7 +6,7 @@ import type { ChannelTurnMaterial } from '../../../ai/agent-platform/channels/cu
 import { resetPostDispatchDedupeForTest } from '../bypassEmbed/bypassEmbedPostDispatchDedupe'
 import { beginChannelTurn, endChannelTurn, forgetInFlightChannelTurns } from '../../../ai/agent-platform/channels/currentChannelTurn'
 import { forgetAskBotOrigin, rememberAskBotOrigin } from './askBotAsyncDelivery'
-import { createGeneratePostTool, GENERATE_POST_ACCEPTED, GENERATE_POST_DUPLICATE, GENERATE_POST_NEEDS_MATERIAL } from './generatePostTool'
+import { createGeneratePostTool, GENERATE_POST_ACCEPTED, GENERATE_POST_CARD_NAME_NOTE, GENERATE_POST_DUPLICATE, GENERATE_POST_NEEDS_MATERIAL } from './generatePostTool'
 import { createBypassMcpToolsProvider } from './bypassMcpToolsProvider'
 
 /**
@@ -19,6 +19,22 @@ import { createBypassMcpToolsProvider } from './bypassMcpToolsProvider'
  * ④ 受理即返回；成功后一格都不投，失败投一条「失败了，<卡点原话>」；
  * ⑤ 同一意图重复触发只开一单。
  */
+
+/** 2026-12-14 真机原文（用户贴的那段）：卡名抬头、正文首行「刚刚收到消息：<真标题>」、最末一行素材 id。 */
+const REAL_PUSH_TEXT = [
+  '🐵 申猴 · 重点舆情',
+  '',
+  "刚刚收到消息： US Leveraged Chip ETFs Repeat Korea's $12 Billion Wipeout",
+  '币安广场',
+  '',
+  '发生了什么',
+  '据 Yahoo Finance 报道，Tradr 的 2 倍 SanDisk 基金从 6 月底约 46 美元跌到 12 月初约 2.60 美元，跌幅约 94%。',
+  '',
+  '原文链接',
+  'https://www.binance.com/en/square/post/398483682207362',
+  '',
+  '素材 id：item-binance-square-news:398483682207362'
+].join('\n')
 
 const QUOTED: ChannelTurnMaterial = Object.freeze({
   text: '被引用那条的正文原文，很长。',
@@ -33,11 +49,16 @@ function harness(overrides: Readonly<{
   material?: ChannelTurnMaterial | null
   run?: () => Promise<{ ok: boolean; detail: string; seconds: number }>
 }> = {}) {
-  const calls: Array<{ title: string; body: string }> = []
+  const calls: Array<{ title: string; body: string; itemId?: string; materialNote?: string }> = []
   const delivered: string[] = []
   const tool = createGeneratePostTool({
     runner: () => async (input) => {
-      calls.push({ title: input?.title ?? '', body: input?.body ?? '' })
+      calls.push({
+        title: input?.title ?? '',
+        body: input?.body ?? '',
+        ...(input?.itemId === undefined ? {} : { itemId: input.itemId }),
+        ...(input?.materialNote === undefined ? {} : { materialNote: input.materialNote })
+      })
       return await (overrides.run ?? (async () => ({ ok: true, detail: '通过', seconds: 20 })))()
     },
     readMaterial: () => (overrides.material === undefined ? null : overrides.material),
@@ -106,6 +127,28 @@ describe('generate_post：引用优先 / 缺素材就拒 / 受理即回 / 失败
     const second = await tool.call!({})
     expect(textOf(second)).toBe(GENERATE_POST_DUPLICATE)
     expect(calls).toHaveLength(1)
+  })
+
+  it('⑧ 素材正文最末一行带素材 id、正文首行带真标题 → id 传下去，卡名不当标题（2026-12-14 真机）', async () => {
+    const material: ChannelTurnMaterial = {
+      text: REAL_PUSH_TEXT,
+      title: '🐵 申猴 · 重点舆情',
+      lookup: 'push-record'
+    }
+    const { tool, calls } = harness({ material })
+    await tool.call!({})
+    expect(calls[0]?.itemId).toBe('item-binance-square-news:398483682207362')
+    expect(calls[0]?.title).toBe("US Leveraged Chip ETFs Repeat Korea's $12 Billion Wipeout")
+    // 拿到了真标题就不加那句说明。
+    expect(calls[0]?.materialNote).toBeUndefined()
+  })
+
+  it('⑨ 只有卡名、没有真标题 → 如实标「素材来自推送卡（标题为卡名）」，标题不改写', async () => {
+    const material: ChannelTurnMaterial = { text: '只有正文，没有收到那行。', title: '🐵 申猴 · 重点舆情', lookup: 'push-record' }
+    const { tool, calls } = harness({ material })
+    await tool.call!({})
+    expect(calls[0]?.title).toBe('🐵 申猴 · 重点舆情')
+    expect(calls[0]?.materialNote).toBe(GENERATE_POST_CARD_NAME_NOTE)
   })
 
   it('⑦ runner 未注册 → 如实回未接线，不假装跑过', async () => {

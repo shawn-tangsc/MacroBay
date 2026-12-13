@@ -27,6 +27,24 @@ const NEWS_DATABASE_FILE = 'intelligence-news-sentiment.sqlite'
 /** 太短的正文写不成一帖：400 字是「够说明一件事」的下限（不做内容判断，只挡空壳）。 */
 export const MIN_POST_MATERIAL_CHARS = 400
 
+/**
+ * 频道那条路显式传进来的素材（2026-12-14）：标题、正文、**素材 id** 与发布时间原样收下。
+ * 不猜、不自己挑一条；id 带不到就空着，后面按「标题＋发布时间」匹配，再不中如实写「没有 id」。
+ */
+export function materialFromChannelRequest(request: Readonly<{
+  title: string
+  body: string
+  itemId?: string
+  publishedAt?: string
+}>): PostGenerationMaterial {
+  return Object.freeze({
+    itemId: request.itemId?.trim() ?? '',
+    title: request.title.trim(),
+    body: request.body.trim(),
+    publishedAt: request.publishedAt?.trim() ?? ''
+  })
+}
+
 export function newsDatabasePathOf(dataDir: string): string {
   return join(dataDir, NEWS_DATABASE_FILE)
 }

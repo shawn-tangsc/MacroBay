@@ -630,12 +630,13 @@ describe('结算判据归业务（2026-12-13 真机：审→打回→改→再�
     expect(result.detail).toContain('还没结算')
   })
 
-  it('⑤ 已结算但有人正在写：先不收口，等 speaking 空了才写「已完成」', async () => {
+  it('业务说结算了就立刻收口，哪怕群里还有人正在写（收口后不再有下文）', async () => {
     const accepted = (): readonly unknown[] => [
       { botId: 'bot-a', name: lead.name, text: '选题判断：值得写。', time: '2026-12-13T11:28:40.000Z' },
       { botId: 'bot-b', name: second.name, text: '结论：发\n理由：三点齐', time: '2026-12-13T11:30:00.000Z' }
     ]
-    const { client } = makeRooms({ replies: () => 0, rows: accepted, speaking: (poll) => (poll < 3 ? [second.id] : []) })
+    // speaking 一直非空（旁听者被旧催办叫醒在说话）：不许据此把已经成立的业务结论往后拖。
+    const { client, posts } = makeRooms({ replies: () => 0, rows: accepted, speaking: () => [second.id] })
     const time = clock()
     const revisions: GroupTaskRecordRevision[] = []
     const result = await runGroupTask({
@@ -646,6 +647,8 @@ describe('结算判据归业务（2026-12-13 真机：审→打回→改→再�
     expect(result.ok).toBe(true)
     expect(revisions.at(-1)!.status).toBe('succeeded')
     expect(revisions.filter((revision) => revision.status === 'failed')).toHaveLength(0)
+    // 收口那一刻起不再发任何群消息（群里的下文与这一单无关）。
+    expect(posts).toHaveLength(1)
   })
 
   it('③ 一直不结算 → 到点才判失败，detail 写清「为什么没结算」与卡在谁', async () => {

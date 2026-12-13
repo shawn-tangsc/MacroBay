@@ -32,6 +32,7 @@
 
 import type { McpServerTool } from '../../../mcp/server'
 import { currentChannelTurnMaterial, isChannelTurnInFlight, type ChannelTurnMaterial } from '../../../ai/agent-platform/channels/currentChannelTurn'
+import { looksLikeCardName, materialItemIdOf, materialNewsTitleOf } from '../../../ai/agent-platform/channels/channelMaterialText'
 import { beginPostDispatch } from '../bypassEmbed/bypassEmbedPostDispatchDedupe'
 import {
   postGenerationRunner,
@@ -49,6 +50,8 @@ export const GENERATE_POST_ACCEPTED = '已受理：这一帖按巳蛇那条标�
 /** 重复触发：同一素材同一意图 10 分钟内只一单。 */
 export const GENERATE_POST_DUPLICATE = '这一条已经在生成了，不重复开单。'
 export const GENERATE_POST_NOT_WIRED = '生成帖子未接线（宿主房间客户端未注册）。'
+/** 只剩卡名、没有真标题时记在记录与开场词里的那句话（用户 2026-12-14：如实标，不假装）。 */
+export const GENERATE_POST_CARD_NAME_NOTE = '素材来自推送卡（标题为卡名）'
 
 /**
  * 票据 → 单号（2026-12-13 用户：祖师爷要能查「这单怎么样了」）。
@@ -168,9 +171,27 @@ export function createGeneratePostTool(deps: GeneratePostToolDeps = {}): McpServ
         }
       }
 
+      /**
+       * 素材里带着的标识与真标题（2026-12-14 真机：id 一直写在推送正文最末一行，
+       * 旧实现只把「标题＋正文」两样往下传，id 在频道这一跳就丢了）。
+       * 只认文本里的确定性形状（`素材 id：item-…`、`item-<source>:<数字id>`、
+       * `刚刚收到消息：<新闻标题>`），取不到就空着——**不猜、不回落最近一条**。
+       */
+      const itemId = materialItemIdOf(material.body) ?? materialItemIdOf(material.title)
+      const titleFromBody = materialNewsTitleOf(material.body)
+      const newsTitle = titleFromBody === undefined || looksLikeCardName(titleFromBody) ? undefined : titleFromBody
+      // 卡名（`🐵 申猴 · 重点舆情`）不当标题；只剩卡名时如实标一句，不假装。
+      const cardNameOnly = newsTitle === undefined && looksLikeCardName(material.title)
+      const note = cardNameOnly ? GENERATE_POST_CARD_NAME_NOTE : undefined
+      log?.('generate-post-tool-material-parsed', {
+        hasItemId: itemId !== undefined,
+        titleFrom: newsTitle !== undefined ? 'body' : 'given',
+        cardNameOnly
+      })
+
       // ④ 同一意图只一单：与成稿那条同一道闸（10 分钟窗 + 在飞拦截）。
       const requestKey = `postgen:${String(now())}:${Math.random().toString(36).slice(2, 10)}`
-      const gate = beginPostDispatch({ text: material.body, title: material.title, question: '', now: now(), requestKey })
+      const gate = beginPostDispatch({ text: material.body, title: newsTitle ?? material.title, question: '', now: now(), requestKey })
       if (!gate.ok) {
         log?.('generate-post-tool-duplicate', { reason: gate.reason })
         return {
@@ -183,8 +204,11 @@ export function createGeneratePostTool(deps: GeneratePostToolDeps = {}): McpServ
       remember(requestKey)
       const ticket = `p-${String(now())}-${Math.random().toString(36).slice(2, 6)}`
       const request: PostGenerationRequest = {
-        title: material.title,
+        title: newsTitle ?? material.title,
         body: material.body,
+        // 素材 id 与来源说明一起往下传：判读那一步按 id 查；拿不到 id 才按标题＋时间匹配。
+        ...(itemId === undefined ? {} : { itemId }),
+        ...(note === undefined ? {} : { materialNote: note }),
         // 单号在建第一条记录之前交出来——读者问「好了吗」时进度口按它查。
         onStart: (workKey) => { rememberPostTicket(ticket, workKey) }
       }

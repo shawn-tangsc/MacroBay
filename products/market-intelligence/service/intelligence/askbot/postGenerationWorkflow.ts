@@ -28,8 +28,10 @@ import type { WorkLogStore } from '../store/workLogStore'
 import { goalOf } from './postGenerationGoal'
 import { readJudgementOf } from './postGenerationJudgement'
 import { PUBLISH_VERDICT_PATTERN, publishedReceiptOf, reviewVerdictOf } from './postGenerationReview'
-import { readLatestNewsMaterial, type PostGenerationMaterial } from './postGenerationMaterial'
-import { PLAN_WRITER_LINE, WRITER_SLOT_NAME, writerMemberOf } from './postGenerationWriter'
+import { materialFromChannelRequest, readLatestNewsMaterial, type PostGenerationMaterial } from './postGenerationMaterial'
+import { PLAN_WRITER_LINE, WRITER_SLOT_NAME, writerNameOf } from './postGenerationWriter'
+import { POSTGEN_TOTAL_LIMIT_SECONDS, giveUpReasonOf } from './postGenerationDeadline'
+import { createWriterResolver } from './postGenerationWriterResolver'
 import {
   initialVerdictOf,
   parseReviewOf,
@@ -105,6 +107,10 @@ export function createPostGenerationRunner(input: Readonly<{
   now?: () => Date
   /** 用例注入：一棒预算与轮询间隔（缺省仍是生产值；不新增常量）。 */
   deadlineMs?: number
+  /** 用例注入：认不出写手时，问过版面多久按快讯兜底（生产 60 秒；用例注入小值）。 */
+  writerAskTimeoutMs?: number
+  /** 用例注入：整单业务时限（生产 600 秒，见 postGenerationDeadline；用例注入小值）。 */
+  totalLimitSeconds?: number
   pollMs?: number
   /** 推手机：走平台通知系统；没传就只写记录（不假装推过）。 */
   submitNotification?: (request: import('@platform/notifications/contracts/notificationSubmitContracts').NotificationSubmitRequest) => Promise<unknown>
@@ -116,13 +122,13 @@ export function createPostGenerationRunner(input: Readonly<{
       return { ok: false, detail: '生成帖子未接线（宿主房间客户端未注册）', seconds: 0 }
     }
     /**
-     * 素材来源两条：频道那条路（`generate_post`）把读者引用那条的标题与正文**显式传进来**，
-     * 这里不猜、不自己挑一条；殿里那颗按钮不传，仍取新闻库里最新一条。
-     * 显式传的素材拿不到 itemId / 发布时间，这两项就空着（详情画「未记录」，不编）。
+     * 素材两条来源：频道那条路显式传（标题／正文／**素材 id**／发布时间；2026-12-14 真机 id 就写在推送正文里），
+     * 殿里那颗按钮不传、取库里最新一条；带不到 id 才按标题＋时间匹配（见 `readJudgementOf`）。
      */
     const material = request === undefined
       ? (input.material ?? readLatestNewsMaterial(input.dataDir))
-      : { itemId: '', title: request.title.trim(), body: request.body.trim(), publishedAt: '' } satisfies PostGenerationMaterial
+      : materialFromChannelRequest(request)
+    const materialNote = request?.materialNote?.trim() ?? '' // 来源说明（如卡名当标题）：只进记录与开场词
     if (material === undefined) {
       return { ok: false, detail: '新闻库里没有可用的原文（没有正文够长的新闻，不编素材）', seconds: 0 }
     }
@@ -138,23 +144,11 @@ export function createPostGenerationRunner(input: Readonly<{
       input.log?.('warn', 'post-generation-judgement-missing', { itemId: judgement.itemId, message: judgement.message })
     }
     const nowDate = input.now ?? (() => new Date())
+    const totalLimitSeconds = input.totalLimitSeconds ?? POSTGEN_TOTAL_LIMIT_SECONDS
 
     /** 初判没写版面时只记一次 styleDefaulted（不猜、不静默，也不刷屏）。 */
-    let styleLogged = false
-    /**
-     * 写手那几步的占位替换（2026-12-13 用户 C 方案）：**只读第 0 步初判**里的版面，
-     * 第 0 步还没交就返回 undefined（运行时保持占位、谁说话都不算这一棒），解析一次就冻结。
-     */
-    const resolveWriter = (_spec: unknown, run: GroupTaskRun): Readonly<{ id: string; name: string }> | undefined => {
-      const initial = (run.steps.find((step) => step.index === 0)?.data ?? '').trim()
-      if (initial === '') return undefined
-      const writer = writerMemberOf(initial)
-      if (writer.defaulted && !styleLogged) {
-        styleLogged = true
-        input.log?.('info', 'post-generation-style-defaulted', { plan: '快讯', writer: writer.name })
-      }
-      return { id: '', name: writer.name }
-    }
+    /** 写手占位替换：先认名字、再认版面词；认不出不冻结，群里问一次，问过才按快讯兜底（见该模块）。 */
+    const writerResolver = createWriterResolver({ rooms, log: input.log, askTimeoutMs: input.writerAskTimeoutMs })
 
     /** 步骤表（2026-12-13 用户定）：同一人可以出现多步——巳蛇在初判 / 选观点 / 审稿出现四次。 */
     const stepActor = (name: string) => ({ id: '', name })
@@ -169,7 +163,7 @@ export function createPostGenerationRunner(input: Readonly<{
       name: `巳蛇 · 生成帖子 · ${sanitizeObject(material.title)} ${clockLabelOf(nowDate())}`,
       // 三只写手全在群里（旁听两只不许抢话），谁开口由第 0 步的版面决定。
       members: [stepActor(canglin), stepActor(qinglin), stepActor(molin), stepActor(jinlin), stepActor(snake)],
-      resolveActor: resolveWriter,
+      resolveActor: writerResolver.resolve,
       steps: [
         // 第 ⓪ 步（2026-12-13 用户纠正：先初判，再收集素材——否则苍鳞不知道该取什么）。
         { actor: stepActor(snake), deliverable: `初判：能不能出帖——能 / 不能 + 一句为什么（依据申猴判读，不自己猜）；能就写清要看哪些方面（标的／哪条线／要什么读数）与版面（只能从这三档里选：${PLAN_WRITER_LINE}），不能就写「不写：<原因>」`, minChars: 6 },
@@ -191,7 +185,8 @@ export function createPostGenerationRunner(input: Readonly<{
         { actor: writerSlot, deliverable: '标题：看着已通过的正文单独起一行「标题：<一句>」（含情绪＋事件、给结论、≤20 字、不许问句与口号）', minChars: 4 },
         { actor: stepActor(snake), deliverable: '审标题：过 / 不过：改标题（只退标题，最多一轮）', minChars: 4 }
       ],
-      goal: goalOf(material, { canglin, snake }, judgement),
+      // 卡名当标题时开场词先说一句（不改写标题）；没有说明就只给开场词。
+      goal: [materialNote === '' ? '' : `素材说明：${materialNote}`, goalOf(material, { canglin, snake }, judgement)].filter((line) => line !== '').join('\n'),
       // 一步 3 分钟；推送由本文件跑完后自己发（运行时不再认识推送）。
       deadlineMs: input.deadlineMs ?? 180_000
     }
@@ -205,7 +200,7 @@ export function createPostGenerationRunner(input: Readonly<{
       run.steps.find((step) => step.index === index)
     const textAt = (run: GroupTaskRun, index: number): string => plainPhoneText(stepAt(run, index)?.data ?? '')
     /** 本单写手（真名）：与 `resolveActor` 同一处映射，记录与失败文案里不许出现占位名。 */
-    const writerOf = (run: GroupTaskRun): string => writerMemberOf(textAt(run, 0)).name
+    const writerOf = (run: GroupTaskRun): string => writerNameOf(textAt(run, 0))
     /**
      * 开工卡 12 项：11 项从写手交开工卡那一棒按行首项名收，逻辑大纲取大纲那一段原文；
      * 键全在、没交的 null（详情画「未记录」，不拿正文反推）。
@@ -245,45 +240,50 @@ export function createPostGenerationRunner(input: Readonly<{
           // ① 判「不能出」＝驳回（refused）：合格的「不写」决定，不是失败。
           return { status: 'refused' as const, summary: `第 ① 步驳回：不写（${refusalReasonOf(initial)}）` }
         }
-        // 关键项缺结论：没进写手那一步（业务判据，不拿正文反推）。
         const writer = writerOf(run)
+        // 业务时限（触发归业务）：到点不再等；卡点写中文步骤名，缺项与最后发言一并带上。
+        if (run.seconds >= totalLimitSeconds) {
+          const missing = missingPrepOf(run)
+          return { status: 'failed' as const, summary: giveUpReasonOf({ run, writer, canglin, snake, extra: missing.length === 0 ? '' : `开工卡缺 ${missing.join('、')}，没进写手那一步` }) }
+        }
+        // 关键项缺结论：没进写手那一步（业务判据，不拿正文反推）。
         const missing = missingPrepOf(run)
         if (missing.length > 0) {
           return { status: 'failed' as const, summary: `卡在 ${writer}（开工卡缺 ${missing.join('、')}，没进写手那一步）` }
         }
         if (textAt(run, 5).length < MIN_TOPIC_CHARS) {
-          return { status: 'failed' as const, summary: `卡在 ${writer}（第 6 步：没交逻辑大纲）` }
+          return { status: 'failed' as const, summary: `卡在 ${writer}（没交逻辑大纲）` }
         }
         if (recheckVerdictOf(textAt(run, 6)) === 'reject') {
-          return { status: 'failed' as const, summary: `卡在 ${snake}（第 7 步：审卡与大纲没通过）` }
+          return { status: 'failed' as const, summary: `卡在 ${snake}（审卡与大纲没通过）` }
         }
         if (textAt(run, 7).length < MIN_DRAFT_CHARS) {
-          return { status: 'failed' as const, summary: `卡在 ${writer}（第 8 步：没交正文）` }
+          return { status: 'failed' as const, summary: `卡在 ${writer}（没交正文）` }
         }
         const draftVerdict = reviewVerdictOf(textAt(run, 8))
         if (!draftVerdict.final) {
-          return { status: 'failed' as const, summary: `卡在 ${snake}（第 9 步：审正文没通过）` }
+          return { status: 'failed' as const, summary: `卡在 ${snake}（审正文没通过）` }
         }
         if (!PUBLISH_VERDICT_PATTERN.test(draftVerdict.reason)) {
           return { status: 'succeeded' as const, summary: `审稿判不发（${draftVerdict.reason}），没有推稿` }
         }
         if (textAt(run, 9).length < 4) {
-          return { status: 'failed' as const, summary: `卡在 ${writer}（第 10 步：没交标题）` }
+          return { status: 'failed' as const, summary: `卡在 ${writer}（没交标题）` }
         }
         const titleVerdict = reviewVerdictOf(textAt(run, 10))
         if (!titleVerdict.final) {
-          return { status: 'failed' as const, summary: `卡在 ${snake}（第 11 步：审标题没通过）` }
+          return { status: 'failed' as const, summary: `卡在 ${snake}（审标题没通过）` }
         }
         return run.ok
           ? { status: 'succeeded' as const, summary: `已完成 · ${String(run.seconds)} 秒（正文与标题都已过审）` }
           : { status: 'failed' as const, summary: `卡在 ${run.stuckAt === null ? '未知' : `${run.stuckAt.who}（${run.stuckAt.step}）`}` }
       },
-      /**
-       * 结算判据（2026-12-13 用户定稿 11 步）：正文审过才允许写标题，标题审过才允许收口推手机。
-       * 退回用运行时的 redo:N（清空第 N 步及之后重跑），最多一轮；再不过就等超时失败。
-       */
+      /** 结算判据：正文审过才允许写标题，标题审过才收口；退回走 redo:N，最多一轮。 */
       settled: (run) => {
         if (publishedReceiptOf(run.steps) !== undefined) return { settled: true }
+        if (run.seconds >= totalLimitSeconds) { // 业务时限：到点认输，运行时照办收口并推送
+          return { settled: false, giveUp: true, reason: giveUpReasonOf({ run, writer: writerOf(run), canglin, snake }) }
+        }
         const writer = writerOf(run)
         const initial = textAt(run, 0)
         if (initial.length === 0) return { settled: false, reason: `${snake} 还没判能不能出帖` }
@@ -355,10 +355,11 @@ export function createPostGenerationRunner(input: Readonly<{
     const payloadOf = (current: GroupTaskRun, extra: Readonly<Record<string, unknown>> = {}): Readonly<Record<string, unknown>> => ({
       kind: 'post-generation',
       news: {
-        itemId: material.itemId,
+        itemId: judgement.itemId !== '' ? judgement.itemId : material.itemId, // 匹配出来的那条也要落记录
         title: material.title,
         publishedAt: material.publishedAt,
-        ...(material.url === undefined ? {} : { url: material.url })
+        ...(material.url === undefined ? {} : { url: material.url }),
+        ...(materialNote === '' ? {} : { note: materialNote }) // 卡名当标题时如实标一句
       },
       steps: current.steps.map((step) => ({
         at: step.at,

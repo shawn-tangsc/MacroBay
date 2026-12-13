@@ -450,9 +450,13 @@ export async function runGroupTask(input: Readonly<{
         noteRunning(`回到这一步重来${settlement.reason === undefined ? '' : `：${settlement.reason}`}`)
         continue
       }
-      // 收口前强制再看一眼：群里还有人正在写，就不算完（2026-12-13：21:32 写手正是 speaking）。
+      /**
+       * **业务说完了就是完了**（2026-12-14 用户：审过之后还有下文）：`settled === true` 立刻收口，
+       * **不看** `speakingNow`——那是被旧催办叫醒的旁听者在说话，与这一单无关。
+       * 结束与否由业务判据定（内容齐＋审稿结论＋回执口径），运行时只照办。
+       * `speakingNow` 只用于「还没结算时别急着判失败」，不许否决已成立的业务结论。
+       */
       if (settlement.settled) {
-        if (speakingNow.length > 0) continue
         return await complete({ ok: true, detail: '通过', roomId, stuckAt: null, msFrom: started })
       }
       const reason = settlement.reason ?? '业务判据还没满足'

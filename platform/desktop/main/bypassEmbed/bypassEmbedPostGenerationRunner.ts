@@ -14,6 +14,16 @@ export type PostGenerationRequest = Readonly<{
   title: string
   body: string
   /**
+   * 读者引用那条的**素材 id**（2026-12-14 真机：id 一直在推送正文最末一行，之前没人解析，
+   * 于是判读那一步永远「没有 item id」）。频道那条路从素材文本里取，取不到才空着；
+   * 殿里那颗按钮不传。
+   */
+  itemId?: string
+  /** 那条新闻的发布时间；拿不到就空着——**不拿推送发出时刻冒充**。 */
+  publishedAt?: string
+  /** 素材来源的如实说明（如「素材来自推送卡（标题为卡名）」）；没有就不传。 */
+  materialNote?: string
+  /**
    * 单号出口（2026-12-13 用户：要能查「这单怎么样了」）：在**写第一条记录之前**回调，
    * 调用方拿它建「票据 → workKey」映射；不参与任何判定。
    */
