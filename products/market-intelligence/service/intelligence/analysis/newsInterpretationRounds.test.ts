@@ -98,6 +98,16 @@ describe('第 4 问：受众（开放回答，用户 2026-12-09 改口径）', (
     expect(audience).not.toContain('合约/杠杆')
   })
 
+  it('requires two pointable sentences before a story may become a deep review', () => {
+    // 判据形同虚设过（真库 7 是 / 0 否 / 13 缺席），所以题面必须点名两件事，而不是四条软条件。
+    const { deepReview } = newsRoundQuestions({ title: 'x', options })
+    expect(deepReview).toContain('点名一个具体矛盾')
+    expect(deepReview).toContain('点名这群人会怎么办')
+    expect(deepReview).toContain('同时说得出下面两句')
+    expect(deepReview).toContain('「可能影响」')
+    expect(deepReview).toContain('回「否」')
+  })
+
   it('asks for a group name, not a "关注……的" sentence', () => {
     const { audience } = newsRoundQuestions({ title: 'x', options })
     expect(audience).toContain('关注')

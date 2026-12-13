@@ -170,6 +170,43 @@ describe('唯一的失败条件是「没有输出」', () => {
     expect(outcome.errorCode).not.toBe('invalid-json')
   })
 
+  it('does not even ask the deep-review question when the magnitude is below the systemic tier', async () => {
+    // 判据自己筛，不靠配额（Chief 2026-12-13）：量级不到系统性档 → 直接「否」，连问都不问。
+    const asked: string[] = []
+    const invokeText = vi.fn(async (request: { messages: readonly { content: string }[] }) => {
+      const question = request.messages.at(-1)!.content
+      asked.push(question)
+      const text = question.includes('发生了什么') ? answers[0]!
+        : question.includes('影响哪个资产') ? answers[2]!
+          : question.includes('印证') ? answers[1]!
+            : question.includes('这个判断就不成立') ? answers[3]!
+              : answers[4]!
+      return { ok: true as const, text }
+    })
+    const outcome = await runNewsInterpretationRounds({ runId: 'mi-ar-mag8', snapshot, invokeText, language: 'zh-CN', magnitude: 8 })
+    expect(outcome.ok).toBe(true)
+    if (!outcome.ok) return
+    expect(asked.some(question => question.includes('转成深评'))).toBe(false)
+    expect(outcome.body.deepReview).toEqual({ transfer: false })
+  })
+
+  it('asks the deep-review question at the systemic tier, and keeps a plain "no" as no', async () => {
+    const invokeText = vi.fn(async (request: { messages: readonly { content: string }[] }) => {
+      const question = request.messages.at(-1)!.content
+      const text = question.includes('发生了什么') ? answers[0]!
+        : question.includes('影响哪个资产') ? answers[2]!
+          : question.includes('印证') ? answers[1]!
+            : question.includes('这个判断就不成立') ? answers[3]!
+              : question.includes('转成深评') ? '否'
+                : answers[4]!
+      return { ok: true as const, text }
+    })
+    const outcome = await runNewsInterpretationRounds({ runId: 'mi-ar-mag9', snapshot, invokeText, language: 'zh-CN', magnitude: 9 })
+    expect(outcome.ok).toBe(true)
+    if (!outcome.ok) return
+    expect(outcome.body.deepReview).toEqual({ transfer: false })
+  })
+
   it('never parses JSON on the new path (no validation import)', () => {
     // 新路径不经过 `newsValidation`：JSON 解析与为 JSON 服务的形状校验随 JSON 一起退役。
     const source = readFileSync(new URL('./newsInterpretationRoundsRun.ts', import.meta.url), 'utf8')

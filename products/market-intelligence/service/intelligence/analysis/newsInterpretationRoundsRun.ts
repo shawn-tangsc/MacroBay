@@ -3,6 +3,7 @@ import type { AgentFact, AnalysisConclusionDirection, EvidenceSnapshot } from '.
 import { newsAudienceTextOf } from '../../../contracts/newsAudience'
 import type { NewsInterpretationBody } from '../../../contracts/newsInterpretationContracts'
 import { isMarketReading } from './analysisNewsReadingPredicate'
+import { isDeepReviewCandidate } from '../news-sentiment/newsSentimentMagnitude'
 import { selectNewsPromptFacts, selectNewsRelevantReadings } from './newsPromptSlice'
 import { analysisDiagnosticLog } from './analysisDiagnosticLog'
 import { newsReadingLabelOf } from './newsReadingLabel'
@@ -94,6 +95,11 @@ export async function runNewsInterpretationRounds(input: Readonly<{
   sourceUrl?: string
   /** 评分那次抽好的事实段（有就用，没有就退回标题）。 */
   factSummary?: Readonly<{ facts: string; quotes: readonly string[] }>
+  /**
+   * 影响量级 1–10（评分侧给）。只用于「值不值得转深评」的硬门槛：不到系统性档不问。
+   * 缺席＝不知道，照问——不拿缺失当不合格。
+   */
+  magnitude?: number
   timeoutMs?: number
   signal?: AbortSignal
 }>): Promise<NewsRoundOutcome> {
@@ -197,7 +203,11 @@ export async function runNewsInterpretationRounds(input: Readonly<{
       audienceAnswer = await ask(newsAudienceFollowUpQuestion, calls); calls += 1
     }
     // 第 6 问（Chief 2026-12-12）：要不要转深评。答不成是/否就缺席，不编、不默认否。
-    const deepReviewAnswer = await ask(questions.deepReview, calls); calls += 1
+    // 硬门槛（Chief 2026-12-13）：量级不到系统性档的**不问**，直接记「否」——判据自己筛，不靠配额。
+    // 量级读不到（还没接上）时按「不知道」处理：照问，不拿缺失当不合格。
+    const deepReviewAsked = input.magnitude === undefined || isDeepReviewCandidate({ magnitude: input.magnitude })
+    const deepReviewAnswer = deepReviewAsked ? await ask(questions.deepReview, calls) : ''
+    if (deepReviewAsked) calls += 1
     // 判断段引用了短周期动量只**记内部事件**，不拦稿、不改写（团队原则：内容不判失败）。
     if (!priceIsTheNews && /(?:8 ?小时|3 ?日|24 ?小时)/u.test(`${marketAnswer}${invalidationAnswer}`)) {
       console.log(JSON.stringify({ marker: 'MI_NEWS_JUDGEMENT_MOMENTUM_CITED', runId: input.runId }))
@@ -217,7 +227,7 @@ export async function runNewsInterpretationRounds(input: Readonly<{
       .replace(/```[a-zA-Z]*/gu, ' ')
       .split('\n').map(line => line.trim()).filter(line => line.length > 0)[0] ?? ''
     const audienceText = parseAudienceAnswer(audienceAnswer)
-    const deepReview = parseDeepReviewAnswer(deepReviewAnswer)
+    const deepReview = deepReviewAsked ? parseDeepReviewAnswer(deepReviewAnswer) : ({ transfer: false } as const)
 
     // 方向：沿用评分给出的极性（触发事实的 value 开头），拿不到就退 range——不编方向。
     const polarity = /^(bullish|bearish|neutral|mixed)\b/u.exec(String(triggerFact?.value ?? ''))?.[1]
