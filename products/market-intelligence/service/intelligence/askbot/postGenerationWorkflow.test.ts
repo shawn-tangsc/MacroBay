@@ -499,9 +499,9 @@ describe('频道那跳把素材 id 带进来（2026-12-14 真机：id 一直写�
     await runner({ title: '一条没有 id 的新闻', body: '引'.repeat(800) })
     const opener = rooms.posts[0] ?? ''
     // 2026-12-14 用户：「内容不切」——没有 id 就不塞正文，也不打任何截断标记；缺 id 那句话要写出来。
-    expect(opener).not.toContain('引用片段')
+    // 2026-12-14 用户「含引用原文一样零处理」：原文逐字进群、不截断；没有 id 就写明没取到。
     expect(opener).not.toContain('[素材已截断]')
-    expect(opener).not.toContain('引'.repeat(200))
+    expect(opener).toContain('引'.repeat(800))
     expect(opener).toContain('素材 id：没取到')
   })
 
@@ -887,7 +887,7 @@ describe('读者要求进任务说明（原样逐字，不截断；没带就不�
     const reader = `${'写给刚亏钱的人看，不超过 300 字；别提 ETF 资金流。'.repeat(26)}`
     await runner({ title: material.title, body: material.body, itemId: 'news-1', readerMessage: reader })
     const opener = rooms.posts[0] ?? ''
-    expect(opener).toContain('读者要求（必须遵守')
+    expect(opener).toContain('读者自己说的话（逐字')
     expect(opener).toContain(reader)
     expect(opener).not.toContain('素材已截断')
   })
@@ -902,5 +902,33 @@ describe('读者要求进任务说明（原样逐字，不截断；没带就不�
     expect(opener).not.toContain('读者要求')
     expect(opener).not.toContain('无要求')
     expect(opener).not.toContain('暂无要求')
+  })
+})
+
+describe('引用原文与读者原话分开传/分开存（2026-12-14 用户「分开传」）', () => {
+  it('群开场两段分开、记录两个键分开；引用正文不出现在 reader 里、读者话不出现在引用段里', async () => {
+    const { db, store } = seededStore()
+    const rooms = fakeRooms(1)
+    setGroupTaskRooms(rooms.client)
+    const runner = createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read', material })
+    const reader = '写给刚亏钱的人看；不超过 300 字；别提 ETF 资金流'
+    await runner({ title: material.title, body: material.body, itemId: 'news-1', readerMessage: reader })
+    const opener = rooms.posts[0] ?? ''
+    const quotedAt = opener.indexOf('读者引用的原文')
+    const readerAt = opener.indexOf('读者自己说的话')
+    expect(quotedAt).toBeGreaterThanOrEqual(0)
+    expect(readerAt).toBeGreaterThan(quotedAt)
+    // 两段各是各的：引用段里没有读者的话，读者段里没有引用正文。
+    const quotedSection = opener.slice(quotedAt, readerAt)
+    const readerSection = opener.slice(readerAt)
+    expect(quotedSection).toContain(material.body)
+    expect(quotedSection).not.toContain(reader)
+    expect(readerSection).toContain(reader)
+    expect(readerSection).not.toContain(material.body)
+
+    const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
+    const payload = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
+    expect((payload.news as Record<string, unknown>).body).toBe(material.body)
+    expect((payload.reader as Record<string, unknown>).message).toBe(reader)
   })
 })

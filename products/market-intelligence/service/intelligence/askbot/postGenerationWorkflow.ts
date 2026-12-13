@@ -346,6 +346,8 @@ export function createPostGenerationRunner(input: Readonly<{
       news: {
         itemId: judgement.itemId !== '' ? judgement.itemId : material.itemId, // 匹配出来的那条也要落记录
         title: material.title,
+        // 引用的原文逐字落库（零处理）；读者原话单独一个键，见下面的 reader。
+        body: material.body,
         publishedAt: material.publishedAt,
         ...(material.url === undefined ? {} : { url: material.url }),
         ...(materialNote === '' ? {} : { note: materialNote }) // 卡名当标题时如实标一句
@@ -372,6 +374,8 @@ export function createPostGenerationRunner(input: Readonly<{
       },
       ...reviewOf(current),
       members: workflow.members.map((member) => member.name),
+      // 读者自己说的话：单独一个键（2026-12-14「分开存」），不并进 news。
+      ...(request?.readerMessage === undefined ? {} : { reader: Object.freeze({ message: request.readerMessage }) }),
       // 交接按**步骤顺序**写（同一个人出现多步），不按成员表顺序；写手那几步写真名，不写占位。
       handover: (workflow.steps ?? [])
         .map((step) => (step.actor.name === WRITER_SLOT_NAME ? writerOf(current) : step.actor.name))
