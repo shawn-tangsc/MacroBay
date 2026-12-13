@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ASK_BOT_GOAL_LIMIT, createAskBot, registerAskBotWorkflow, resetAskBotWorkflowsForTest } from './bypassEmbedAskBot'
-import { resetPostDispatchDedupeForTest } from './bypassEmbedPostDispatchDedupe'
+import { beginPostDispatch, resetPostDispatchDedupeForTest } from './bypassEmbedPostDispatchDedupe'
 
 /**
  * 成稿类去重（用户 2026-12-11）：同一条引用 + 同一句要求，窗口内第二次不派，回固定话术。
@@ -67,5 +67,27 @@ describe('ask_bot workflow=post 去重', () => {
     expect(ASK_BOT_GOAL_LIMIT).toBeGreaterThan(0)
     const first = await askBot.ask({ botName: '巳蛇 · 新闻编辑部', goal: '这条怎么回事？' })
     expect(first.ok).toBe(true)
+  })
+
+  it('带 -rN（N≥2）的重发跳过 recent-done：换号能真派出去', () => {
+    resetPostDispatchDedupeForTest()
+    const first = beginPostDispatch({ text: '素材一段', question: '这单怎么写', now: 1_000 })
+    expect(first.ok).toBe(true)
+    if (first.ok) first.release()
+    // 同素材同问题、窗口内：不带后缀 → 仍按重复拦（连点两下）。
+    expect(beginPostDispatch({ text: '素材一段', question: '这单怎么写', now: 2_000 }).ok).toBe(false)
+    // 读者明确要的重发，换了号 → 放行（红证：不认 -rN 时这里会回 recent-done）。
+    expect(beginPostDispatch({ text: '素材一段', question: '这单怎么写', now: 2_000, requestKey: 'post-x-20261213-r2' }).ok).toBe(true)
+    // -r1 等于没换号，不算重发。
+    expect(beginPostDispatch({ text: '素材一段', question: '这单怎么写', now: 2_000, requestKey: 'post-x-20261213-r1' }).ok).toBe(false)
+  })
+
+  it('在飞那一档照拦：同素材两条同时在跑，换号也不放行', () => {
+    resetPostDispatchDedupeForTest()
+    const first = beginPostDispatch({ text: '素材一段', question: '这单怎么写', now: 1_000 })
+    expect(first.ok).toBe(true)
+    expect(beginPostDispatch({ text: '素材一段', question: '这单怎么写', now: 1_100, requestKey: 'post-x-20261213-r2' }))
+      .toMatchObject({ ok: false, reason: 'in-flight' })
+    if (first.ok) first.release()
   })
 })

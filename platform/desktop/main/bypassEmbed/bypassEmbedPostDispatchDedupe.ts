@@ -31,19 +31,34 @@ export type PostDispatchGate =
  * 派之前过闸：返回 ok 则登记在飞；`release()` 在这一单真正结束时调用（workflow 的 promise 落定）。
  * 命中窗口内已有记录 → ok:false + 原因。时钟由调用方注入，便于用例。
  */
+/**
+ * 带重发后缀的单号（`-r2`／`-r3`…）。**重发是读者明确要的第二单**，不是连点两下：
+ * recent-done 这一档对它放行，in-flight 那一档照拦（同素材两条同时在跑会互相踩）。
+ */
+export function isRepostRequestKey(requestKey: string | undefined): boolean {
+  if (requestKey === undefined) return false
+  const matched = /-r(\d+)$/u.exec(requestKey.trim())
+  return matched !== null && Number(matched[1]) >= 2
+}
+
 export function beginPostDispatch(input: Readonly<{
   text: string
   title?: string
   question: string
   now: number
   windowMs?: number
+  /** 这一单的单号：带 `-rN`（N≥2）时跳过 recent-done，仍拦 in-flight。 */
+  requestKey?: string
 }>): PostDispatchGate {
   const keyHash = postDedupeKey(input)
   const windowMs = input.windowMs ?? ASK_BOT_POST_DEDUPE_WINDOW_MS
+  const repost = isRepostRequestKey(input.requestKey)
   const existing = entries.get(keyHash)
   if (existing !== undefined) {
+    // 在飞永远拦：两条同素材同时跑会互相踩。
     if (existing.inFlight) return { ok: false, keyHash, reason: 'in-flight' }
-    if (input.now - existing.at < windowMs) return { ok: false, keyHash, reason: 'recent-done' }
+    // 窗口内已完成：连点两下要拦；带 -rN 的重发放行（读者明确要的第二单）。
+    if (!repost && input.now - existing.at < windowMs) return { ok: false, keyHash, reason: 'recent-done' }
   }
   entries.set(keyHash, { at: input.now, inFlight: true })
   return {

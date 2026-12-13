@@ -139,7 +139,11 @@ export function askBotPostGoalOrFailure(input: Readonly<{
     return { ok: false, failure: { code: 'material-missing', text: input.failureText('material-missing') } }
   }
   // 去重：同素材 + 同要求，在飞或窗口内已受理过 → 不派，回固定话术（只比相同/不同，不看内容质量）。
-  const gate = beginPostDispatch({ text: material.text, ...(material.title === undefined ? {} : { title: material.title }), question: input.baseGoal, now: input.now })
+  const gate = beginPostDispatch({
+    text: material.text, ...(material.title === undefined ? {} : { title: material.title }),
+    question: input.baseGoal, now: input.now,
+    ...(input.requestKey === undefined ? {} : { requestKey: input.requestKey })
+  })
   if (!gate.ok) {
     input.log?.('ask-bot-dedupe-hit', { keyHash: gate.keyHash, targetBotId: input.target, reason: gate.reason })
     return { ok: false, failure: { code: 'post-duplicate', text: input.failureText('post-duplicate') } }
