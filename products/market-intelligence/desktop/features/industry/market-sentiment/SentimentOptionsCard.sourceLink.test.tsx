@@ -38,6 +38,7 @@ const available: DashboardSentimentOptionsState = {
     },
     optionSkew: { state: 'not-connected' },
     vix: { state: 'unavailable', failureCode: 'vix-query-unavailable' },
+    dvol: { state: 'not-connected' },
     price: { state: 'empty' }
   }
 }

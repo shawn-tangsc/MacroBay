@@ -40,6 +40,7 @@ const card = (overrides: Partial<SentimentOptionsCardResult> = {}): SentimentOpt
     ]
   },
   vix: { state: 'empty' },
+  dvol: { state: 'not-connected' },
   price: { state: 'empty' },
   ...overrides
 })

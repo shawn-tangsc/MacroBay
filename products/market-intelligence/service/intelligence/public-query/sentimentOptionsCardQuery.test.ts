@@ -4,6 +4,7 @@ import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import type { MetricIntelligenceEvent } from '../schema/intelligenceMetricEvent'
 import type { IntelligenceItem } from '../schema/intelligenceRecord'
 import { querySentimentOptionsCard, type OptionSkewStoredPoint } from './sentimentOptionsCardQuery'
+import type { DvolCardSection as SentimentOptionsCardDvol } from '../../../contracts/intelligenceQueryContracts'
 import { computeOptionSkewDirection } from './sentimentOptionsCardPolicy'
 
 const asOf = '2026-11-21T12:00:00.000Z'
@@ -22,6 +23,7 @@ describe('querySentimentOptionsCard', () => {
         fearGreed: { state: 'unavailable', failureCode: 'fear-greed-query-unavailable' },
         optionSkew: { state: 'unavailable', failureCode: 'option-skew-query-unavailable' },
         vix: { state: 'unavailable', failureCode: 'vix-query-unavailable' },
+        dvol: { state: 'not-connected' },
         price: { state: 'unavailable', failureCode: 'btc-price-query-unavailable' }
       })
     }
@@ -211,6 +213,67 @@ describe('the price sentence shares the legend window', () => {
     // 11-16 → 11-18 是 3 个自然日（首末都算），卡底那句的「近 N 天」读它，不写死 30。
     expect(result.price.spanDays).toBe(3)
     expect(result.price.pct).toBe(-10)
+  })
+})
+
+describe('the DVOL legs on the same card', () => {
+  const opening = { asOf, timeZone: 'Shanghai' as never, windowDays: 30 as const, pipeline: pipeline({}) }
+  const base = { ...opening, timeZone: 'UTC' }
+  const available = (index: 'BTC' | 'ETH', value: number, observedAt: string) =>
+    ({ state: 'available' as const, index, value, observedAt, unit: 'index' as const })
+
+  it('is not-connected when no reader is wired, which is not an empty reading', () => {
+    expect(querySentimentOptionsCard(base).dvol).toEqual({ state: 'not-connected' })
+  })
+
+  it('reads BTC and ETH separately, each with its own collection time and UTC day', () => {
+    const result = querySentimentOptionsCard({
+      ...base,
+      readDvol: (index) => index === 'BTC'
+        ? available('BTC', 66.6, '2026-11-21T06:32:59.159Z')
+        : available('ETH', 71.82, '2026-11-19T06:32:59.159Z')
+    })
+    expect(result.dvol).toEqual({
+      state: 'connected',
+      btc: { state: 'available', index: 'BTC', value: 66.6, observedAt: '2026-11-21T06:32:59.159Z', day: '2026-11-21', unit: 'index', stale: false },
+      // 11-19 06:32 → asOf 11-21 12:00 是 53.5 小时，过 36 小时算旧；旧照旧给读数，不当缺。
+      eth: { state: 'available', index: 'ETH', value: 71.82, observedAt: '2026-11-19T06:32:59.159Z', day: '2026-11-19', unit: 'index', stale: true }
+    })
+  })
+
+  it('separates empty, unreadable and an unusable reading — never a zero', () => {
+    const result = querySentimentOptionsCard({
+      ...base,
+      readDvol: (index) => index === 'BTC'
+        ? { state: 'empty' as const }
+        : { state: 'unavailable' as const, failureCode: 'reading-invalid' as const }
+    })
+    expect(result.dvol).toEqual({
+      state: 'connected',
+      btc: { state: 'empty' },
+      eth: { state: 'unavailable', failureCode: 'dvol-reading-invalid' }
+    })
+    expect(querySentimentOptionsCard({
+      ...base,
+      readDvol: () => { throw new Error('disk') }
+    }).dvol).toEqual({
+      state: 'connected',
+      btc: { state: 'unavailable', failureCode: 'dvol-query-unavailable' },
+      eth: { state: 'unavailable', failureCode: 'dvol-query-unavailable' }
+    })
+  })
+
+  it('marks stale past 36 hours and keeps 36 hours exactly as fresh', () => {
+    // 阈值边界：36 小时整不算旧（`>` 不是 `>=`），36 小时零 1 分算旧。
+    const asOfMs = Date.parse(asOf)
+    const at = (hours: number) => new Date(asOfMs - hours * 3_600_000).toISOString()
+    const dvolAt = (hours: number) => querySentimentOptionsCard({
+      ...base,
+      readDvol: () => available('BTC', 66.6, at(hours))
+    }).dvol as Extract<SentimentOptionsCardDvol, { state: 'connected' }>
+    expect(dvolAt(36).btc.state === 'available' && dvolAt(36).btc.stale).toBe(false)
+    const older = dvolAt(36.0167)
+    expect(older.btc.state === 'available' && older.btc.stale).toBe(true)
   })
 })
 

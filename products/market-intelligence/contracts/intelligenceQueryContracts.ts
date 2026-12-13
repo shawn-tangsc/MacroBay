@@ -363,7 +363,7 @@ export type OptionSkewDirection =
   | { kind: 'steeper' | 'flatter' | 'flat' }
   | { kind: 'unknown'; reason: 'insufficient' | 'stale' | 'discontinuous' }
 
-export type { SentimentOptionsCardResult, VixCardSection, VixSeriesPoint } from './intelligenceSentimentOptionsContracts'
+export type { DvolCardSection, DvolReadingView, SentimentOptionsCardResult, VixCardSection, VixSeriesPoint } from './intelligenceSentimentOptionsContracts'
 
 export type FearGreedSeriesPoint = {
   day: string

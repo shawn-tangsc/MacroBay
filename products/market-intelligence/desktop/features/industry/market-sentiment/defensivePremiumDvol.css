@@ -1,0 +1,12 @@
+/* DVOL 那一条（用户 2026-12-13 拍定 B）：偏斜读数行下面另起一行。
+   字号/行高走 meta 档，与上面那行读数同一把尺子；数字用等宽数字，换数时不跳。
+   颜色只用卡片已有的语义 token——DVOL 不另配色阶（不出现 VIX/DVOL 谁高谁低的暗示）。 */
+.mi-defensive-premium__dvol {
+  margin: 4px 0 0;
+  color: var(--mi-dashboard-muted);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+  font-variant-numeric: tabular-nums;
+  /* 窄处整行折行，不截字：三项都在，读不全比折行更糟。 */
+  overflow-wrap: anywhere;
+}

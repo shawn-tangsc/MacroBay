@@ -279,7 +279,8 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     // 这一轮的「采到没采到 / 聚合几行 / 写进去几行」必须进主进程日志，否则又是「跑完了、什么也没说」。
     ...(deps.log === undefined ? {} : { log: deps.log }),
     isEnabled: async () => (await intelligenceModule.sourceProfileStore.resolveProfile('deribit-options')).enabled,
-    onReady: (parts) => { intelligenceModule.publicQueryService.setOptionSkewReader(() => parts.readSnapshot()); intelligenceModule.sourcesService.setOptionSkewProbe(() => parts.probe()); readOptionSkewFetchFailureCode = parts.readLastFetchFailureCode }
+    // DVOL 与偏斜同一组采集、同一份存储：读口在这里一起接上，「未接」与「没有读数」才分得开。
+    onReady: (parts) => { intelligenceModule.publicQueryService.setOptionSkewReader(() => parts.readSnapshot()); intelligenceModule.publicQueryService.setDvolReader(parts.readDvol); intelligenceModule.sourcesService.setOptionSkewProbe(() => parts.probe()); readOptionSkewFetchFailureCode = parts.readLastFetchFailureCode }
   })
   sourceEnableListeners.set('deribit-options', () => optionSkewWiring.sync({ collectNow: true }))
   const {

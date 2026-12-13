@@ -61,6 +61,7 @@ import {
 } from './publicQueryDataBuilders'
 import { queryFearGreedSnapshot } from './fearGreedSnapshotQuery'
 import { querySentimentOptionsCard } from './sentimentOptionsCardQuery'
+import type { DvolIndex, DvolReadResult } from '../volatility/dvolReading'
 import { queryFundingRateHistoryAsync } from './fundingRateHistoryQuery'
 import type { LongShortRatioResult } from '../../../contracts/longShortRatio'
 import type { LiquidationMapReferenceResult } from '../../../contracts/liquidationMapReference'
@@ -235,6 +236,8 @@ export type MarketIntelligencePublicQueryService = {
   setOptionSkewReader: (reader: (() => OptionSkewStoreRead) | undefined) => void
   /** VIX 的最近 N 行日读数（新的在前）。缺席＝还没接上，卡片读成 unavailable。 */
   setVixRecentReader: (reader: (() => readonly Readonly<{ atMs: number; value: number }>[]) | undefined) => void
+  /** DVOL 的只读读数（BTC / ETH 各一条，形态同 VIX）。缺席＝还没接上，卡片写「未接」。 */
+  setDvolReader: (reader: ((index: DvolIndex) => DvolReadResult) | undefined) => void
   /**
    * 卡底那句的 BTC 日收盘读取器（只读，不进分析快照）。**由市场状态那条线交付
    * `closesAtUtcDay` 后注入**，本线不再自己取数（第二条口径即缺陷）。
@@ -295,6 +298,7 @@ export function createMarketIntelligencePublicQueryService(
   let policyPathContextQuery: { read: (input: { asOf: string }) => Promise<PolicyPathContextRead> } | undefined
   let optionSkewReader: (() => OptionSkewStoreRead) | undefined
   let vixRecentReader: (() => readonly Readonly<{ atMs: number; value: number }>[]) | undefined
+  let dvolReader: ((index: DvolIndex) => DvolReadResult) | undefined
   let btcDayCloseReader: ((day: string) => Readonly<{ value: number; observedAt: string }> | undefined) | undefined
 
   const service = {
@@ -413,6 +417,7 @@ export function createMarketIntelligencePublicQueryService(
       pipeline: input.pipeline,
       ...(optionSkewReader === undefined ? {} : { readOptionSkew: optionSkewReader }),
       ...(vixRecentReader === undefined ? {} : { readVixRecent: vixRecentReader }),
+      ...(dvolReader === undefined ? {} : { readDvol: dvolReader }),
       ...(btcDayCloseReader === undefined ? {} : { readBtcDayClose: btcDayCloseReader })
     }),
     queryFundingRateHistory: async (queryInput) => input.fundingRateHistoryStore
@@ -540,6 +545,10 @@ export function createMarketIntelligencePublicQueryService(
     /** VIX 日频读数（宏观市场存储的最近 N 行）。晚绑定：存储在本服务之后才建好。 */
     setVixRecentReader(reader) {
       vixRecentReader = reader
+    },
+    /** DVOL 只读读数（Deribit）：偏斜那组采集装配好后晚绑定；界面「未接」与「没有读数」是两句话。 */
+    setDvolReader(reader) {
+      dvolReader = reader
     },
     /** 卡底那句用的 BTC 日收盘：等市场状态的共享读取函数注入；不进分析快照。 */
     setBtcDayCloseReader(reader) {

@@ -68,6 +68,7 @@ const mockPublicQueryService = {
     fearGreed: { state: 'empty' },
     optionSkew: { state: 'not-connected' },
     vix: { state: 'empty' },
+    dvol: { state: 'not-connected' },
     price: { state: 'unavailable', failureCode: 'btc-price-query-unavailable' }
   })),
   queryCapitalConditionsSnapshot: vi.fn(async (): Promise<unknown> => ({
@@ -154,6 +155,7 @@ describe('registerIntelligencePublicQueryIpc', () => {
       fearGreed: { state: 'empty' },
       optionSkew: { state: 'not-connected' },
       vix: { state: 'empty' },
+      dvol: { state: 'not-connected' },
       price: { state: 'unavailable', failureCode: 'btc-price-query-unavailable' }
     })
   })
@@ -172,6 +174,7 @@ describe('registerIntelligencePublicQueryIpc', () => {
       },
       optionSkew: { state: 'unavailable', failureCode: 'option-skew-query-unavailable' },
       vix: { state: 'empty' },
+      dvol: { state: 'not-connected' },
       price: { state: 'unavailable', failureCode: 'btc-price-query-unavailable' }
     }
     registerIntelligencePublicQueryIpc(
@@ -183,6 +186,42 @@ describe('registerIntelligencePublicQueryIpc', () => {
     await expect(handlers.get(INTELLIGENCE_PUBLIC_QUERY_METHODS.querySentimentOptionsCard)?.({
       asOf: '2026-08-06T12:00:00.000Z', timeZone: 'Asia/Shanghai', windowDays: 30
     })).resolves.toEqual(payload)
+  })
+
+  it('carries the two DVOL legs through, and refuses a day that disagrees with its own time', async () => {
+    const handlers = new Map<string, ProductIpcHandler>()
+    const card = {
+      asOf: '2026-08-06T12:00:00.000Z', windowDays: 30, timeZone: 'Asia/Shanghai',
+      fearGreed: { state: 'empty' },
+      optionSkew: { state: 'not-connected' },
+      vix: { state: 'empty' },
+      dvol: {
+        state: 'connected',
+        btc: { state: 'available', index: 'BTC', value: 66.6, observedAt: '2026-08-06T06:32:59.159Z', day: '2026-08-06', unit: 'index', stale: false },
+        eth: { state: 'available', index: 'ETH', value: 71.82, observedAt: '2026-08-06T06:32:59.159Z', day: '2026-08-06', unit: 'index', stale: true }
+      },
+      price: { state: 'empty' }
+    }
+    registerIntelligencePublicQueryIpc(
+      (_productId, method, handler) => handlers.set(method, handler),
+      {} as JobRuntime,
+      { publicQueryService: { ...mockPublicQueryService, querySentimentOptionsCard: vi.fn(async () => card) } } as never
+    )
+    await expect(handlers.get(INTELLIGENCE_PUBLIC_QUERY_METHODS.querySentimentOptionsCard)?.({
+      asOf: '2026-08-06T12:00:00.000Z', timeZone: 'Asia/Shanghai', windowDays: 30
+    })).resolves.toEqual(card)
+
+    // 日标签与采集时刻不同一天 = 形状不对：整卡回退，不在渲染层猜是哪条对。
+    const drifted = { ...card, dvol: { ...card.dvol, eth: { ...card.dvol.eth, day: '2026-08-05' } } }
+    registerIntelligencePublicQueryIpc(
+      (_productId, method, handler) => handlers.set(method, handler),
+      {} as JobRuntime,
+      { publicQueryService: { ...mockPublicQueryService, querySentimentOptionsCard: vi.fn(async () => drifted) } } as never
+    )
+    const resolved = await handlers.get(INTELLIGENCE_PUBLIC_QUERY_METHODS.querySentimentOptionsCard)?.({
+      asOf: '2026-08-06T12:00:00.000Z', timeZone: 'Asia/Shanghai', windowDays: 30
+    }) as Record<string, unknown>
+    expect((resolved.dvol as { state?: string }).state).toBe('not-connected')
   })
 
   it('reconstructs only a valid fixed Fear & Greed snapshot result', async () => {

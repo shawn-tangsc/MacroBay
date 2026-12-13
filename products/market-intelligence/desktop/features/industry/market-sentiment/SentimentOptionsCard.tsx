@@ -8,7 +8,12 @@ import { fillLabelParams } from '@platform/ui/components/textKeyParams'
 import { STATE_VIEW_ACTION_KEYS, StateView } from '@platform/ui/components/state'
 import { StatusPill } from '@platform/ui/components/status-pill'
 import { CardStatusLight } from '@platform/ui/components/card-status-light'
-import type { OptionSkewCardSection, SentimentOptionsCardResult } from '../../../../contracts/intelligenceQueryContracts'
+import type {
+  DvolCardSection,
+  DvolReadingView,
+  OptionSkewCardSection,
+  SentimentOptionsCardResult
+} from '../../../../contracts/intelligenceQueryContracts'
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 import type { DashboardSentimentOptionsState } from '../../../pages/intelligence/useDashboardSentimentOptionsCard'
 import type { DashboardFearGreedState } from '../../../pages/intelligence/dashboardFearGreedModel'
@@ -20,8 +25,33 @@ import type { SourceCellOff } from '../shared/sourceCellOff'
 import type { DefensivePremiumCardText } from './defensivePremiumCardText'
 import '../../../shared/styles/sourceAvailability.css'
 import './defensivePremiumVolatility.css'
+import './defensivePremiumDvol.css'
 
 const TEXT_PREFIX = 'pages.intelligence.portal.dashboard.defensivePremium'
+
+/**
+ * DVOL 那一条的句子（用户 2026-12-13）：BTC/ETH 各读各的、各带自己的时点。
+ * 两边同一天就共用一个「截至」；日期不同就各自带——绝不拿一个日期盖住两条读数。
+ * 三种「没数」三句话：未接（整行）/ 没有读数 / 暂时读不到；不写 0。
+ */
+function dvolRowText(section: DvolCardSection, text: DefensivePremiumCardText): string {
+  if (section.state === 'not-connected') return text.dvol.notConnected
+  const readings = [section.btc, section.eth]
+  const available = readings.filter((reading): reading is Extract<DvolReadingView, { state: 'available' }> => reading.state === 'available')
+  const sharedDay = available.length === readings.length && available.every(reading => reading.day === available[0]!.day)
+    ? available[0]!.day
+    : undefined
+  const segment = (label: string, reading: DvolReadingView): string => {
+    if (reading.state !== 'available') {
+      return `${label} ${reading.state === 'empty' ? text.dvol.empty : text.dvol.unavailable}`
+    }
+    return sharedDay === undefined
+      ? fillLabelParams(text.dvol.withDay, { label, value: reading.value.toFixed(1), date: reading.day })
+      : `${label} ${reading.value.toFixed(1)}`
+  }
+  const body = `${segment(text.dvol.label, section.btc)} / ${segment(text.dvol.eth, section.eth)}`
+  return sharedDay === undefined ? body : `${body} · ${fillLabelParams(text.dvol.asOf, { date: sharedDay })}`
+}
 
 /** 涨跌幅的一位小数写法：正数带 +，负数用减号；数据算出来是多少就写多少，不四舍五入成整数。 */
 function formatPercent(value: number): string {
@@ -83,6 +113,8 @@ export function SentimentOptionsCard({ state, text, onRefresh, onViewSource, cel
   const volatility = fearGreed?.state === 'available' && result?.vix !== undefined
     ? buildVolatilityOverlay({ fearGreed: fearGreed.points, vix: result.vix })
     : undefined
+  /** DVOL 那一条：整卡可读时才画；偏斜那半自己没数也照画（两条腿互相独立）。 */
+  const dvol = result?.dvol
 
   return <section className="mi-defensive-premium" aria-labelledby={TITLE_ID} data-testid="defensive-premium-card">
     {/* 头栏四样（用户 2026-11-24）：卡名、卡级 ⓘ、窗口、一颗卡级动作，24 高一整条。
@@ -252,12 +284,19 @@ export function SentimentOptionsCard({ state, text, onRefresh, onViewSource, cel
                     : null}
                 </span>
                 : null}
+              {/* DVOL 另起一行（用户 2026-12-13 拍定 B）：与 VIX 分开摆、各带自己的时点，
+                  不共轴、不共色阶、不出涨跌箭头。缺了就写占位，不塌、不写 0。 */}
+              {dvol === undefined ? null : <p className="mi-defensive-premium__dvol" data-dvol-state={dvol.state}>
+                {dvolRowText(dvol, text)}
+              </p>}
             </div>
           </div>
         </>}
 
     {/* 结论行按需显示（用户 2026-12-01）：方向判得出来时整块不渲染——连上面那条分隔线与上距
-        一起没有，卡高 214；只有偏斜有读数却判不出方向时才出现，卡高 247。这是本卡唯一允许的两档高度。
+        一起没有，卡高 214；只有偏斜有读数却判不出方向时才出现，卡高 247。
+        2026-12-13 又加了一行 DVOL（偏斜读数行下另起一行，一直在，缺了写占位）：两档各 +22，
+        214 → 236、247 → 269；界面设计把这档登记进规范。
         所以加载中也不放 `&nbsp;` 占位：那块的唯一作用就是「换态时卡底不跳」，与本条直接冲突。
         卡上没有来源行——来源身份在卡头 ⓘ 与两格的格名上说，定稿 219 的组成里也没有那一行。 */}
     {/* 叠线的图例与限定句（用户 2026-12-13）：VIX 缺 / 读不到时整块不画，不留空框。

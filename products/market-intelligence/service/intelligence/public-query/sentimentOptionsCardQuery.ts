@@ -1,6 +1,8 @@
 import {
   fearGreedSnapshotPolicy,
   isCanonicalFearGreedSnapshotTime,
+  type DvolCardSection,
+  type DvolReadingView,
   type FearGreedCardSection,
   type OptionSkewCardSection,
   type OptionSkewSeriesPoint,
@@ -15,6 +17,7 @@ import { marketPulsePolicy } from '../../../contracts/marketPulse'
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import { getIntelligenceSourceDefinition } from '../application/sourceCatalog'
 import { readFearGreedDailyPoints } from './fearGreedDailyPoints'
+import type { DvolIndex, DvolReadResult } from '../volatility/dvolReading'
 import { readBtcWindowReturn } from '../volatility/btcCloseReading'
 import {
   calendarDaysBetween,
@@ -56,6 +59,11 @@ export type SentimentOptionsCardQueryDependencies = {
   readVixRecent?: () => readonly Readonly<{ atMs: number; value: number }>[]
   /** 某一天的 BTC 收盘（卡片只读；不进分析快照）。缺席＝还没接上。 */
   readBtcDayClose?: (day: string) => Readonly<{ value: number; observedAt: string }> | undefined
+  /**
+   * DVOL 的只读读数（BTC / ETH 各一条）。缺席＝这一版还没接上，卡片写「未接」，
+   * 不是「没有读数」——两种「没数」在卡上是两句话。
+   */
+  readDvol?: (index: DvolIndex) => DvolReadResult
 }
 
 export function querySentimentOptionsCard(
@@ -69,6 +77,7 @@ export function querySentimentOptionsCard(
       fearGreed: { state: 'unavailable', failureCode: 'fear-greed-query-unavailable' },
       optionSkew: { state: 'unavailable', failureCode: 'option-skew-query-unavailable' },
       vix: { state: 'unavailable', failureCode: 'vix-query-unavailable' },
+      dvol: { state: 'not-connected' },
       price: { state: 'unavailable', failureCode: 'btc-price-query-unavailable' }
     }
   }
@@ -80,7 +89,63 @@ export function querySentimentOptionsCard(
     fearGreed,
     optionSkew: optionSkewSection(input),
     vix,
+    dvol: dvolSection(input),
     price: priceSection(input, fearGreed, vix)
+  }
+}
+
+/**
+ * DVOL 的阈值（用户 2026-12-13）：每天一条、每小时一轮，**超过 36 小时没有新读数算旧**
+ * ——那正好是「错过一整个 UTC 日的重采」。判旧只用来把「旧」与「缺」分开，卡上照旧印那天的日期。
+ */
+export const DVOL_STALE_AFTER_MS = 36 * 60 * 60 * 1000
+
+/**
+ * DVOL 那一段：先分「没接上」，再给 BTC / ETH 各一条读数。
+ *
+ * 每条只有四种：available / empty（没落过行）/ unavailable（读不到）/ invalid（落的值不可用，
+ * 归到 unavailable 的 `dvol-reading-invalid`）。**不补 0、不拿实时值冒充收盘、不合并两个指数。**
+ */
+function dvolSection(input: SentimentOptionsCardQueryInput & SentimentOptionsCardQueryDependencies): DvolCardSection {
+  if (input.readDvol === undefined) return { state: 'not-connected' }
+  const read = input.readDvol
+  return {
+    state: 'connected',
+    btc: dvolReadingView(read, 'BTC', input.asOf),
+    eth: dvolReadingView(read, 'ETH', input.asOf)
+  }
+}
+
+function dvolReadingView(
+  read: (index: DvolIndex) => DvolReadResult,
+  index: DvolIndex,
+  asOf: string
+): DvolReadingView {
+  let result: DvolReadResult
+  try {
+    result = read(index)
+  } catch {
+    return { state: 'unavailable', failureCode: 'dvol-query-unavailable' }
+  }
+  if (result.state === 'empty') return { state: 'empty' }
+  if (result.state === 'unavailable') {
+    return {
+      state: 'unavailable',
+      failureCode: result.failureCode === 'reading-invalid' ? 'dvol-reading-invalid' : 'dvol-query-unavailable'
+    }
+  }
+  const observedMs = Date.parse(result.observedAt)
+  if (!Number.isFinite(observedMs) || !Number.isFinite(result.value) || result.value <= 0) {
+    return { state: 'unavailable', failureCode: 'dvol-reading-invalid' }
+  }
+  return {
+    state: 'available',
+    index,
+    value: result.value,
+    observedAt: result.observedAt,
+    day: result.observedAt.slice(0, 10),
+    unit: 'index',
+    stale: Date.parse(asOf) - observedMs > DVOL_STALE_AFTER_MS
   }
 }
 

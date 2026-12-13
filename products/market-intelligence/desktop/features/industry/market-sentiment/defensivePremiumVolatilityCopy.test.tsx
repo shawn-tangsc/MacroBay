@@ -50,6 +50,7 @@ function state(vix: 'available' | 'empty' | 'unavailable'): DashboardSentimentOp
         latestDay: '2026-12-10', daysAgo: 3, stale: false, seriesStart: '2026-11-13', points
       },
       optionSkew: { state: 'empty' },
+      dvol: { state: 'not-connected' },
       price: {
         state: 'available',
         from: { value: 67987.3, observedAt: '2026-11-13T23:59:00.000Z', day: '2026-11-13' },

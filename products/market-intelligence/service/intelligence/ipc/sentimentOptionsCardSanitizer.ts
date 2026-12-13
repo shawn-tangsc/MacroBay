@@ -1,4 +1,6 @@
 import type {
+  DvolCardSection,
+  DvolReadingView,
   FearGreedCardSection,
   OptionSkewCardSection,
   OptionSkewDirection,
@@ -25,14 +27,15 @@ const DAY_LABEL_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 
 function sentimentOptionsCardResult(value: unknown, input: SentimentOptionsCardQueryInput): SentimentOptionsCardResult {
   const fallback = sentimentOptionsCardUnavailable(input)
-  if (!isExactDataRecord(value, ['asOf', 'windowDays', 'timeZone', 'fearGreed', 'optionSkew', 'vix', 'price'])) return fallback
+  if (!isExactDataRecord(value, ['asOf', 'windowDays', 'timeZone', 'fearGreed', 'optionSkew', 'vix', 'dvol', 'price'])) return fallback
   if (value.asOf !== input.asOf || value.timeZone !== input.timeZone || value.windowDays !== input.windowDays) return fallback
   const fearGreed = fearGreedSection(value.fearGreed, input)
   const optionSkew = optionSkewSection(value.optionSkew, input)
   const vix = vixSection(value.vix, input)
+  const dvol = dvolSection(value.dvol)
   const price = priceSection(value.price, input)
-  if (!fearGreed || !optionSkew || !vix || !price) return fallback
-  return { asOf: input.asOf, windowDays: input.windowDays, timeZone: input.timeZone, fearGreed, optionSkew, vix, price }
+  if (!fearGreed || !optionSkew || !vix || !dvol || !price) return fallback
+  return { asOf: input.asOf, windowDays: input.windowDays, timeZone: input.timeZone, fearGreed, optionSkew, vix, dvol, price }
 }
 
 /**
@@ -59,6 +62,41 @@ function vixSection(value: unknown, input: SentimentOptionsCardQueryInput): VixC
   }
   if (readings.length === 0) return undefined
   return { state: 'available', unit: 'index', latestDay: value.latestDay, readings }
+}
+
+/**
+ * DVOL 那一段：`not-connected` 或 `connected{BTC,ETH}`，每条读数再分 available / empty / unavailable。
+ * **多一个键、少一个键都判形状不对**：那一行要么印真读数，要么印「未接 / 读不到 / 没有」，
+ * 不许渲染层自己猜。
+ */
+function dvolSection(value: unknown): DvolCardSection | undefined {
+  if (isExactDataRecord(value, ['state']) && value.state === 'not-connected') return { state: 'not-connected' }
+  if (!isExactDataRecord(value, ['state', 'btc', 'eth'])) return undefined
+  if (value.state !== 'connected') return undefined
+  const btc = dvolReading(value.btc, 'BTC')
+  const eth = dvolReading(value.eth, 'ETH')
+  if (!btc || !eth) return undefined
+  return { state: 'connected', btc, eth }
+}
+
+function dvolReading(value: unknown, index: 'BTC' | 'ETH'): DvolReadingView | undefined {
+  if (isExactDataRecord(value, ['state']) && value.state === 'empty') return { state: 'empty' }
+  if (isExactDataRecord(value, ['state', 'failureCode'])) {
+    return value.state === 'unavailable' && (value.failureCode === 'dvol-query-unavailable' || value.failureCode === 'dvol-reading-invalid')
+      ? { state: 'unavailable', failureCode: value.failureCode }
+      : undefined
+  }
+  if (!isExactDataRecord(value, ['state', 'index', 'value', 'observedAt', 'day', 'unit', 'stale'])) return undefined
+  if (value.state !== 'available' || value.index !== index || value.unit !== 'index') return undefined
+  if (typeof value.value !== 'number' || !Number.isFinite(value.value) || value.value <= 0) return undefined
+  if (typeof value.observedAt !== 'string' || !isCanonicalFearGreedSnapshotTime(value.observedAt)) return undefined
+  if (typeof value.day !== 'string' || !DAY_LABEL_PATTERN.test(value.day)) return undefined
+  if (value.day !== value.observedAt.slice(0, 10)) return undefined
+  if (typeof value.stale !== 'boolean') return undefined
+  return {
+    state: 'available', index, value: value.value, observedAt: value.observedAt,
+    day: value.day, unit: 'index', stale: value.stale
+  }
 }
 
 /**
@@ -213,6 +251,7 @@ function sentimentOptionsCardUnavailable(input: unknown): SentimentOptionsCardRe
     fearGreed: { state: 'unavailable', failureCode: snapshotPolicy.unavailableFailureCode },
     optionSkew: { state: 'unavailable', failureCode: 'option-skew-query-unavailable' },
     vix: { state: 'unavailable', failureCode: 'vix-query-unavailable' },
+    dvol: { state: 'not-connected' },
     price: { state: 'unavailable', failureCode: 'btc-price-query-unavailable' }
   }
 }

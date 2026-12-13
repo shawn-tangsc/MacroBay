@@ -688,6 +688,7 @@ describe('market analysis data-access matrix', () => {
       asOf: AS_OF, windowDays: 30 as const, timeZone: 'UTC',
       fearGreed: { state: 'empty' as const },
       vix: { state: 'empty' as const },
+      dvol: { state: 'not-connected' as const },
       price: { state: 'empty' as const },
       optionSkew: {
         state: 'available' as const,
