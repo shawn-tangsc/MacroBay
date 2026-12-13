@@ -4,10 +4,9 @@
  * 调 ds-bot 的 `/api/bot` `new-part`（`channel.js:1235`，专门给 overflow/重复失败恢复用），
  * 换完给管理员发一句「【新的一天】上一段已经收起来了」——只发给要接活的（小道童），
  * 其余角色不发起模型回合（省一次调用）。**任何失败只记 warn，不影响启动。**
+ *
+ * 触发节奏（用户 2026-12-13 定）：**每次启动切一次，不启动不切**。见 startNewPartForBotsOncePerLaunch。
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
-
 import { readBotsForRoster } from './bypassEmbedDsBotRosterInputs'
 
 /**
@@ -25,39 +24,71 @@ export function newPartOnStartupEnabled(env: Readonly<Record<string, string | un
 export const NEW_PART_OPENING = '【新的一天】上一段已经收起来了；有活我会带单号和材料给你。'
 
 /**
- * 「今天已经换过段」的落点：**按本地日一次**（用户 2026-12-13 报「跑到一半又给我 new part 一次」——
- * 触发点是子进程每次 ready：应用重启、子进程崩溃重启都会把正在跑的会话当场切段）。
+ * 「本次应用启动是否已经换过段」的闸。
+ *
+ * 触发点是子进程 ready，而子进程会崩、会被拉起——原来没有任何闸，于是应用重启、
+ * 子进程崩溃重启都会把正在跑的会话当场切段（用户 2026-12-13 报的「跑一半又给我切一次」，
+ * 日志里累计 4734 次 new-part-started）。
+ *
+ * 闸放在**进程内存**里：主进程重启 = 新的一次启动 = 自然归零；同一次启动里无论
+ * ready 多少次只切一次。不是按日期，所以一天里重启几次就切几次，不重启就一直不切。
  */
-export function newPartMarkPath(root: string): string {
-  return join(root, 'newpart-day.json')
+export interface NewPartLaunchGate {
+  /** 本次启动已经成功换过段（≥1 个 bot），之后不再换。 */
+  started: boolean
+  /** 正在换段（防同一时刻两次 ready 并发进来）。 */
+  inFlight: boolean
 }
 
-/** 今天（本地日）要不要换段：同一天已经换过 → false。 */
-export function shouldStartNewPartToday(root: string, today: string): boolean {
+export function createNewPartLaunchGate(): NewPartLaunchGate {
+  return { started: false, inFlight: false }
+}
+
+/** 本进程（＝本次应用启动）的闸。 */
+const processLaunchGate = createNewPartLaunchGate()
+
+/**
+ * 生产入口：本次应用启动只换一次段。
+ *
+ * 失败语义：一个请求都没发出去（握手失败）或一个都没换成 → 不占闸，下次 ready 还能重试
+ * （那时会话本来就还没被切过，重试不破坏任何正在跑的东西）；只要换成了 ≥1 个，
+ * 本次启动就不再换，子进程之后再重启也不会切掉正在跑的会话。
+ */
+export async function startNewPartForBotsOncePerLaunch(
+  input: Parameters<typeof startNewPartForBots>[0] & Readonly<{ launch?: NewPartLaunchGate }>
+): Promise<Readonly<{ started: number; failed: number }>> {
+  const launch = input.launch ?? processLaunchGate
+  if (launch.started || launch.inFlight) {
+    input.log?.('new-part-skipped', { reason: 'already-this-launch' })
+    return { started: 0, failed: 0 }
+  }
+  launch.inFlight = true
   try {
-    const parsed = JSON.parse(readFileSync(newPartMarkPath(root), 'utf8')) as { day?: unknown }
-    return parsed.day !== today
-  } catch {
-    return true
+    const result = await startNewPartForBots(input)
+    if (result.started > 0) launch.started = true
+    return result
+  } finally {
+    launch.inFlight = false
   }
 }
 
-function markNewPartDay(root: string, today: string): void {
-  try {
-    mkdirSync(root, { recursive: true })
-    writeFileSync(newPartMarkPath(root), JSON.stringify({ day: today }), 'utf8')
-  } catch {
-    // 记不下来最多导致明天多换一次段；不影响本次。
-  }
+/**
+ * 子进程 ready 时的接线（composition 只调这一处）：开关 + 「本次启动一次」一起管。
+ * 不 await——启动流程不等换段；失败只记 warn。
+ */
+export function startNewPartOnReady(input: Readonly<{
+  url: string
+  dshHome: string
+  fetchImpl: typeof fetch
+  log?: (event: string, fields?: Record<string, unknown>) => void
+}>): void {
+  if (!newPartOnStartupEnabled()) return
+  void startNewPartForBotsOncePerLaunch(input)
 }
 
 export async function startNewPartForBots(input: Readonly<{
   url: string
   dshHome: string
-  /** 换段按「本地日一次」记账所在的根（与 dsbot-roster.json 同目录）；不给就不记账。 */
-  root?: string
-  /** 调用方给的「今天」本地日（YYYY-MM-DD）；不给就用系统本地日。 */
-  today?: string
   fetchImpl: typeof fetch
   /** 不给就是花名册全量（用户 2026-12-12：名单从花名册取，不手写）。 */
   botNames?: readonly string[]
@@ -65,11 +96,6 @@ export async function startNewPartForBots(input: Readonly<{
   openingFor?: string | readonly string[]
   log?: (event: string, fields?: Record<string, unknown>) => void
 }>): Promise<Readonly<{ started: number; failed: number }>> {
-  const today = input.today ?? localDayOf(new Date())
-  if (input.root !== undefined && !shouldStartNewPartToday(input.root, today)) {
-    input.log?.('new-part-skipped', { reason: 'already-today', day: today })
-    return { started: 0, failed: 0 }
-  }
   let cookies: string | null = null
   let base: string
   try {
@@ -116,14 +142,5 @@ export async function startNewPartForBots(input: Readonly<{
     const sent = await post('send', { sessionId: bot.id, text: NEW_PART_OPENING, requestId: `new-part-opening:${bot.id}:${Date.now()}` })
     if (sent === null || sent.status !== 200) input.log?.('new-part-opening-failed', { name: bot.name })
   }
-  if (input.root !== undefined && started > 0) markNewPartDay(input.root, today)
   return { started, failed }
-}
-
-/** 本地日（读者时区的那一天）：换段是「每天从零开始」，按读者看到的日子算。 */
-function localDayOf(now: Date): string {
-  const year = now.getFullYear()
-  const month = String(now.getMonth() + 1).padStart(2, '0')
-  const day = String(now.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
 }

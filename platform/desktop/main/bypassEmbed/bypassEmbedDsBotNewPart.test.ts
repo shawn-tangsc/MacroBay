@@ -2,9 +2,17 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
-import { NEW_PART_ON_STARTUP, NEW_PART_OPENING, newPartOnStartupEnabled, startNewPartForBots } from './bypassEmbedDsBotNewPart'
+import {
+  NEW_PART_ON_STARTUP,
+  NEW_PART_OPENING,
+  createNewPartLaunchGate,
+  newPartOnStartupEnabled,
+  startNewPartForBots,
+  startNewPartForBotsOncePerLaunch,
+  startNewPartOnReady
+} from './bypassEmbedDsBotNewPart'
 
 function dshHomeWithBots(): string {
   const home = mkdtempSync(join(tmpdir(), 'dsh-newpart-'))
@@ -72,22 +80,21 @@ describe('启动时给应用内 bot 换段（2026-12-12 用户定）', () => {
   })
 })
 
-describe('换段按本地日一次（用户 2026-12-13：跑一半又被切段）', () => {
-  it('同一天第二次 ready 不再换段：一条 new-part 都不发，日志记 already-today', async () => {
-    const root = mkdtempSync(join(tmpdir(), 'newpart-root-'))
+describe('换段按「本次应用启动」一次（用户 2026-12-13：每次启动切一次，不启动不切）', () => {
+  it('同一次启动里第二次 ready 不再换段：一条 new-part 都不发，日志记 already-this-launch', async () => {
+    const launch = createNewPartLaunchGate()
     const dshHome = dshHomeWithBots()
     const first = fakeFetch()
-    await startNewPartForBots({
-      url: 'http://127.0.0.1:1/?token=x', dshHome, root, today: '2026-12-13', fetchImpl: first.fetchImpl,
-      botNames: ['小道童一卦']
+    await startNewPartForBotsOncePerLaunch({
+      url: 'http://127.0.0.1:1/?token=x', dshHome, launch, fetchImpl: first.fetchImpl, botNames: ['小道童一卦']
     })
     expect(first.calls.filter((call) => call.endpoint === 'new-part')).toHaveLength(1)
 
-    // 应用重启 / 子进程崩溃重启 → 又一次 ready：今天已经换过，不许再切。
+    // 子进程崩溃重启 → 又一次 ready：本次启动已经换过，不许再切掉正在跑的会话。
     const second = fakeFetch()
     const logs: string[] = []
-    const result = await startNewPartForBots({
-      url: 'http://127.0.0.1:1/?token=x', dshHome, root, today: '2026-12-13', fetchImpl: second.fetchImpl,
+    const result = await startNewPartForBotsOncePerLaunch({
+      url: 'http://127.0.0.1:1/?token=x', dshHome, launch, fetchImpl: second.fetchImpl,
       botNames: ['小道童一卦'], log: (event) => { logs.push(event) }
     })
     expect(result).toEqual({ started: 0, failed: 0 })
@@ -95,23 +102,67 @@ describe('换段按本地日一次（用户 2026-12-13：跑一半又被切段�
     expect(logs).toContain('new-part-skipped')
   })
 
-  it('换一天（本地日变了）才再换一次', async () => {
-    const root = mkdtempSync(join(tmpdir(), 'newpart-root-'))
+  it('应用重启（新的一次启动）再切一次', async () => {
     const dshHome = dshHomeWithBots()
-    await startNewPartForBots({ url: 'http://127.0.0.1:1/?token=x', dshHome, root, today: '2026-12-13', fetchImpl: fakeFetch().fetchImpl, botNames: ['小道童一卦'] })
-    const next = fakeFetch()
-    const result = await startNewPartForBots({
-      url: 'http://127.0.0.1:1/?token=x', dshHome, root, today: '2026-12-14', fetchImpl: next.fetchImpl, botNames: ['小道童一卦']
+    await startNewPartForBotsOncePerLaunch({
+      url: 'http://127.0.0.1:1/?token=x', dshHome, launch: createNewPartLaunchGate(),
+      fetchImpl: fakeFetch().fetchImpl, botNames: ['小道童一卦']
     })
-    expect(result.started).toBe(1)
+    const next = fakeFetch()
+    const result = await startNewPartForBotsOncePerLaunch({
+      url: 'http://127.0.0.1:1/?token=x', dshHome, launch: createNewPartLaunchGate(),
+      fetchImpl: next.fetchImpl, botNames: ['小道童一卦']
+    })
+    expect(result).toEqual({ started: 1, failed: 0 })
     expect(next.calls.filter((call) => call.endpoint === 'new-part')).toHaveLength(1)
   })
 
-  it('没给 root（其它调用方）就照旧每次换——日闸只在给了落点时生效', async () => {
-    const calls = fakeFetch()
-    await startNewPartForBots({ url: 'http://127.0.0.1:1/?token=x', dshHome: dshHomeWithBots(), fetchImpl: calls.fetchImpl, botNames: ['小道童一卦'] })
-    await startNewPartForBots({ url: 'http://127.0.0.1:1/?token=x', dshHome: dshHomeWithBots(), fetchImpl: calls.fetchImpl, botNames: ['小道童一卦'] })
-    expect(calls.calls.filter((call) => call.endpoint === 'new-part')).toHaveLength(2)
+  it('一个都没换成不占闸：同一次启动的下一次 ready 还能重试（那时会话没被切过）', async () => {
+    const launch = createNewPartLaunchGate()
+    const dshHome = dshHomeWithBots()
+    const failing = fakeFetch({ failBot: 'session-chief' })
+    const first = await startNewPartForBotsOncePerLaunch({
+      url: 'http://127.0.0.1:1/?token=x', dshHome, launch, fetchImpl: failing.fetchImpl, botNames: ['小道童一卦']
+    })
+    expect(first).toEqual({ started: 0, failed: 1 })
+    expect(launch.started).toBe(false)
+
+    const retry = fakeFetch()
+    const second = await startNewPartForBotsOncePerLaunch({
+      url: 'http://127.0.0.1:1/?token=x', dshHome, launch, fetchImpl: retry.fetchImpl, botNames: ['小道童一卦']
+    })
+    expect(second).toEqual({ started: 1, failed: 0 })
+  })
+
+  it('生产路径不传 launch 也受闸（composition 就是这么调的）：同一次进程第二次 ready 不再切', async () => {
+    // 重新加载模块 = 一次新启动的进程级闸，且不污染本文件其它用例。
+    vi.resetModules()
+    const fresh = await import('./bypassEmbedDsBotNewPart')
+    const dshHome = dshHomeWithBots()
+    const a = fakeFetch()
+    await fresh.startNewPartForBotsOncePerLaunch({
+      url: 'http://127.0.0.1:1/?token=x', dshHome, fetchImpl: a.fetchImpl, botNames: ['小道童一卦']
+    })
+    expect(a.calls.filter((call) => call.endpoint === 'new-part')).toHaveLength(1)
+    const b = fakeFetch()
+    const result = await fresh.startNewPartForBotsOncePerLaunch({
+      url: 'http://127.0.0.1:1/?token=x', dshHome, fetchImpl: b.fetchImpl, botNames: ['小道童一卦']
+    })
+    expect(result).toEqual({ started: 0, failed: 0 })
+    expect(b.calls).toHaveLength(0)
+  })
+
+  it('开关关掉时 ready 一条请求都不发（接线先判开关再换段）', () => {
+    const previous = process.env.MACROBAY_NEW_PART_ON_STARTUP
+    process.env.MACROBAY_NEW_PART_ON_STARTUP = '0'
+    try {
+      const { calls, fetchImpl } = fakeFetch()
+      startNewPartOnReady({ url: 'http://127.0.0.1:1/?token=x', dshHome: dshHomeWithBots(), fetchImpl })
+      expect(calls).toHaveLength(0)
+    } finally {
+      if (previous === undefined) delete process.env.MACROBAY_NEW_PART_ON_STARTUP
+      else process.env.MACROBAY_NEW_PART_ON_STARTUP = previous
+    }
   })
 })
 

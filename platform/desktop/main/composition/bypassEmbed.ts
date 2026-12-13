@@ -31,7 +31,7 @@ import { readBotsForRoster } from '../bypassEmbed/bypassEmbedDsBotRosterInputs'
 import { createDshBotPost } from '../bypassEmbed/bypassEmbedDsBotPost'
 import { checkStaleWorkAfterChannelTurn, checkStaleWorkOnStartup } from './staleWorkWiring'
 import { readGeneratedBypassRoles } from '../bypassEmbed/bypassEmbedGeneratedRoles'
-import { newPartOnStartupEnabled, startNewPartForBots } from '../bypassEmbed/bypassEmbedDsBotNewPart'
+import { startNewPartOnReady } from '../bypassEmbed/bypassEmbedDsBotNewPart'
 import { createBypassMcpToolsProvider } from './bypassMcpToolsProvider'
 import { runDsBotStartupOnce } from '../bypassEmbed/bypassEmbedDsBotStartupOnce'
 import { formatShellInstant } from '../../../ui/time/shellTimeFormat'
@@ -179,10 +179,8 @@ export function createBypassEmbedComposition(input: {
       // ready 也顺手点火一次（自检模块有 once 闸，重复触发只跑一次）。
       triggerSelfCheck()
       checkStaleWorkOnStartup((event, fields) => getPlatformLog().log('info', `bypass-embed.${event}`, fields ?? {}))
-      // 启动换段：开关默认关（先关掉才能测压缩）；打开见 bypassEmbedDsBotNewPart。
-      // 启动换段：按**本地日一次**——子进程每次 ready 都会走到这里，不加日闸的话
-      // 应用重启 / 子进程崩溃重启都会把正在跑的会话当场切段（用户 2026-12-13 报的「跑一半又被切」）。
-      if (newPartOnStartupEnabled()) void startNewPartForBots({ url, dshHome, root: config.root, fetchImpl: getPlatformFetch(),  log: (event, fields) => getPlatformLog().log('info', `bypass-embed.${event}`, fields ?? {}) })
+      // 启动换段：每次应用启动切一次（用户 2026-12-13 定）；ready 会重复触发，闸在模块里。
+      startNewPartOnReady({ url, dshHome, fetchImpl: getPlatformFetch(), log: (event, fields) => getPlatformLog().log('info', `bypass-embed.${event}`, fields ?? {}) })
       // 能力项那条路已撤：ask_bot 并进产品那台 MCP 服务；这里只留一行说明工具落点。
       getPlatformLog().log('info', 'bypass-embed.ask-bot-in-macrobay-mcp', { tool: 'ask_bot' })
     },
