@@ -1,9 +1,11 @@
+import type { ReactElement } from 'react'
 import { workLogActors } from '../../../../contracts/workLogActors'
 import { zodiacActorKeys } from '../../../../contracts/workLog'
-import type { WorkLogDetail } from '../../../../service/intelligence/store/workLogStore'
+import type { WorkLogDetail } from '../../../../service/intelligence/store/workLogReader'
 import { registerZodiacHallDetailContent } from './zodiacHallDetailRegistry'
 import { ChiefSelfTestDetailContent, type ChiefSelfTestPayload } from './chiefSelfTestDetail/ChiefSelfTestDetailContent'
 import { PostRunDetailBody } from './postRunDetail/PostRunDetailBody'
+import { NewsAnalysisDetailSlot, newsAnalysisDetailDataOf } from './newsAnalysisDetail/NewsAnalysisDetailSlot'
 import { marketStateDetailContent } from './zodiacHallDetailMarketState'
 
 /**
@@ -45,37 +47,38 @@ export function visibleFieldPairs(detail: WorkLogDetail, resolveText: Resolve): 
  */
 const SUBJECT_KEY = 'pages.intelligence.portal.dashboard.workLog.hall.subject'
 
+function defaultDetailContent(detail: WorkLogDetail, resolveText: Resolve): ReactElement | null {
+  const latest = detail.items.at(-1)
+  if (latest === undefined) return null
+  const conclusion = (latest.summary ?? '').trim() !== '' ? (latest.summary ?? '').trim() : (detail.body?.text ?? '').trim()
+  const rawObject = (latest.titleParams as Record<string, unknown> | undefined)?.object
+  const object = typeof rawObject === 'string' ? rawObject.trim() : ''
+  const pairs = visibleFieldPairs(detail, resolveText)
+  if (conclusion === '' && object === '' && pairs.length === 0) return null
+  return (
+    <div className="zodiac-hall__detail-default">
+      {conclusion === '' ? null : <p className="zodiac-hall__detail-conclusion">{conclusion}</p>}
+      {object === '' ? null : (
+        <p className="zodiac-hall__detail-object">
+          {resolveText(SUBJECT_KEY, { object }).replace('{object}', object)}
+        </p>
+      )}
+      {pairs.length === 0 ? null : (
+        <dl className="zodiac-hall__fields">
+          {pairs.map((pair) => (
+            <div key={pair.label}>
+              <dt>{pair.label}</dt>
+              <dd>{pair.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </div>
+  )
+}
+
 for (const actorKey of zodiacActorKeys) {
-  registerZodiacHallDetailContent(actorKey, (detail, resolveText) => {
-    const latest = detail.items.at(-1)
-    if (latest === undefined) return null
-    const conclusion = (latest.summary ?? '').trim() !== '' ? (latest.summary ?? '').trim() : (detail.body?.text ?? '').trim()
-    const rawObject = (latest.titleParams as Record<string, unknown> | undefined)?.object
-    const object = typeof rawObject === 'string' ? rawObject.trim() : ''
-    const pairs = visibleFieldPairs(detail, resolveText)
-    if (conclusion === '' && object === '' && pairs.length === 0) return null
-    return (
-      <div className="zodiac-hall__detail-default">
-        {conclusion === '' ? null : <p className="zodiac-hall__detail-conclusion">{conclusion}</p>}
-        {object === '' ? null : (
-          <p className="zodiac-hall__detail-object">
-            {/* 外壳的 resolveText 不一定做占位符替换（宿主那层只解析键）：这里兜一次，别让 `{object}` 落屏。 */}
-            {resolveText(SUBJECT_KEY, { object }).replace('{object}', object)}
-          </p>
-        )}
-        {pairs.length === 0 ? null : (
-          <dl className="zodiac-hall__fields">
-            {pairs.map((pair) => (
-              <div key={pair.label}>
-                <dt>{pair.label}</dt>
-                <dd>{pair.value}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
-      </div>
-    )
-  })
+  registerZodiacHallDetailContent(actorKey, defaultDetailContent)
 }
 
 /**
@@ -83,6 +86,16 @@ for (const actorKey of zodiacActorKeys) {
  * 覆盖必须在默认登记之后——注册表是「后写覆盖先写」。
  */
 registerZodiacHallDetailContent('zodiac-rat', marketStateDetailContent)
+
+/**
+ * 申猴 · 新闻分析（用户 2026-12-12 定稿）：有 `newsAnalysisDetail` 投影就画内容页；
+ * 没有就回落到默认块（结论 + 对象 + 可见字段）——不画半页空标题。
+ */
+registerZodiacHallDetailContent('zodiac-monkey', (detail, resolveText) => (
+  newsAnalysisDetailDataOf(detail) === undefined
+    ? defaultDetailContent(detail, resolveText)
+    : <NewsAnalysisDetailSlot detail={detail} resolveText={resolveText} />
+))
 
 /**
  * 发稿单（巳蛇）的内容槽换成它自己的抽屉内容：正文／状态条／时间线／四个分组。

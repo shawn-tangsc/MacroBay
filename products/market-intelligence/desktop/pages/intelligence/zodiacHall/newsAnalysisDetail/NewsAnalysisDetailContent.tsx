@@ -33,8 +33,9 @@ export type NewsAnalysisMeta = Readonly<{
 }>
 
 export type NewsAnalysisDetailData = Readonly<{
-  verdict: Readonly<{ line: string; sentence?: string }>
-  object: Readonly<{ title: string; meta?: string; url?: string }>
+  /** 结论与对象都可以缺席：投影拿不到就不画那一块，不补空行。 */
+  verdict?: Readonly<{ line: string; sentence?: string }>
+  object?: Readonly<{ title: string; meta?: string; url?: string }>
   /** 为什么值得分析：只两行（用户 2026-12-12）——「强度 N/5 · 依据 …」与「给 …」；理由行砍掉，怕与「这条新闻是什么」同义。 */
   why?: Readonly<{ strength?: number; strengthReason?: string; audience?: string }>
   whatText?: string
@@ -140,17 +141,21 @@ export function NewsAnalysisDetailContent(props: Readonly<{
 
   return (
     <>
-      <section className="zodiac-hall__na-block">
-        <span className="zodiac-hall__na-verdict">{data.verdict.line}</span>
-        {data.verdict.sentence === undefined ? null : <p className="zodiac-hall__na-sentence">{data.verdict.sentence}</p>}
-      </section>
+      {data.verdict === undefined ? null : (
+        <section className="zodiac-hall__na-block">
+          <span className="zodiac-hall__na-verdict">{data.verdict.line}</span>
+          {data.verdict.sentence === undefined ? null : <p className="zodiac-hall__na-sentence">{data.verdict.sentence}</p>}
+        </section>
+      )}
 
-      <section className="zodiac-hall__na-block">
-        {data.object.url === undefined
-          ? <p className="zodiac-hall__na-object">{data.object.title}</p>
-          : <p className="zodiac-hall__na-object"><a href={data.object.url} rel="noreferrer" target="_blank">{data.object.title}</a></p>}
-        {data.object.meta === undefined ? null : <p className="zodiac-hall__na-meta">{data.object.meta}</p>}
-      </section>
+      {data.object === undefined ? null : (
+        <section className="zodiac-hall__na-block">
+          {data.object.url === undefined
+            ? <p className="zodiac-hall__na-object">{data.object.title}</p>
+            : <p className="zodiac-hall__na-object"><a href={data.object.url} rel="noreferrer" target="_blank">{data.object.title}</a></p>}
+          {data.object.meta === undefined ? null : <p className="zodiac-hall__na-meta">{data.object.meta}</p>}
+        </section>
+      )}
 
       {why.length === 0 ? null : (
         <section className="zodiac-hall__na-block">

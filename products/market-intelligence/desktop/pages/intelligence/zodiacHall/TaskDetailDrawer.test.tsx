@@ -105,3 +105,39 @@ describe('默认详情：结论在最上面', () => {
     expect(first?.textContent).toContain('偏空 · 强度 3/5')
   })
 })
+
+describe('申猴新闻分析：有投影就画内容页，没有回落默认块（用户 2026-12-12）', () => {
+  const projected: WorkLogDetail = {
+    ...detail,
+    newsAnalysisDetail: {
+      verdict: { line: '宏观 · 持有美债与加密资产的人' },
+      object: { title: '某交易所转入 5 万枚 BTC' },
+      why: { strength: 3, strengthReason: '按周全额变现', audience: 'BTC 现货交易者' },
+      whatText: '交易员把多单加到 1,567 枚，持仓价值 7,506 万美元。',
+      transmission: '影响 Hyperliquid 这一家平台的 BTC 永续市场。',
+      checks: [{ effect: 'supports', label: 'BTC 现货 ETF 1 日净流入', value: '−1.21 亿美元', observedAt: '12-11' }],
+      meta: { asOf: '12-12 13:00', facts: 41, evidence: 28, calls: 4, tokens: { input: 60000, output: 2400 }, triggerReason: '稳定币日频数据到货' }
+    }
+  }
+
+  it('有投影：九块该出的都出，技术元数据只在折叠里、不印题面版本', () => {
+    mount(createElement(TaskDetailDrawer, { detail: projected, resolveText, onClose: () => undefined }))
+    const dialog = document.body.querySelector('[role="dialog"]')!
+    expect(dialog.querySelectorAll('.zodiac-hall__na-block').length).toBeGreaterThanOrEqual(4)
+    expect(dialog.textContent).toContain('「某交易所转入 5 万枚 BTC」')
+    expect(dialog.textContent).toContain('−1.21 亿美元')
+    expect(dialog.textContent).toContain('12-11')
+    expect(dialog.querySelector('.zodiac-hall__na-meta-block')).not.toBeNull()
+    const text = dialog.textContent ?? ''
+    expect(text).not.toContain('news-analysis')
+    expect(text).not.toContain('暂无')
+    expect(text).not.toContain('未写明')
+  })
+
+  it('没有投影：回落默认块，不出现内容页的块', () => {
+    mount(createElement(TaskDetailDrawer, { detail, resolveText, onClose: () => undefined }))
+    const dialog = document.body.querySelector('[role="dialog"]')!
+    expect(dialog.querySelector('.zodiac-hall__na-block')).toBeNull()
+    expect(dialog.querySelector('.zodiac-hall__detail-default')).not.toBeNull()
+  })
+})
