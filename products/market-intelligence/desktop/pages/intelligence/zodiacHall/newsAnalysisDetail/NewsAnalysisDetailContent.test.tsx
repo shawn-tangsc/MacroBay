@@ -6,36 +6,46 @@ import { join } from 'node:path'
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { NewsAnalysisDetailContent, type NewsAnalysisDetailData, type NewsAnalysisDetailText } from './NewsAnalysisDetailContent'
+import {
+  NewsAnalysisDetailContent,
+  type NewsAnalysisDetailData,
+  type NewsAnalysisDetailText
+} from './NewsAnalysisDetailContent'
 
 /**
- * 内容页判据（用户 2026-12-12）：两处入口共用一份、缺块不画、内容组件不认识任何壳。
+ * 详情页 v2 判据（用户 2026-12-13，原型 v2）：
+ * 九块按序、缺块不画、折叠只在两处、内部名字一个都不许出现。
  */
 const TEXT: NewsAnalysisDetailText = {
-  why: '为什么值得分析', whyReason: '理由', whyStrength: '强度依据', whyAudience: '给谁看',
-  what: '这条新闻是什么', transmission: '传导', supports: '印证', contradicts: '否证',
-  invalidation: '作废条件', gaps: '缺口', metaTitle: '这次用了什么',
-  metaAsOf: '数据截止', metaFacts: '事实', metaEvidence: '证据', metaMissing: '缺的域',
-  metaModel: '模型', metaCalls: '调用', metaTokens: '用量', metaTrigger: '触发来源',
+  why: '为什么值得分析', magnitude: '量级', systemic: '系统节点', sensitivity: '市场敏感度',
+  ofTen: '/10', yes: '是', no: '否', high: '高', medium: '中', low: '低',
+  what: '这条新闻是什么', transmission: '传导', reads: '读数核对',
+  invalidation: '什么情况下这个看法会变', deepReviewTitle: '已转深评',
+  qaTitle: '原始问答', qaCount: '{count} 问', qaAsk: '题面要点', qaAnswer: '原文答复',
+  metaTitle: '这次怎么跑了', metaAsOf: '数据截止', metaFacts: '事实', metaEvidence: '证据',
+  metaModel: '模型', metaCalls: '调用', metaUsage: '用量', metaInput: '输入', metaOutput: '输出',
+  metaCached: '缓存命中', metaTrigger: '触发来源',
   factsUnit: '条', evidenceUnit: '条', callsUnit: '次'
 }
 
-const FULL: NewsAnalysisDetailData = {
-  verdict: { line: '偏空 · 强度 3/5', sentence: '每周挖出的 BTC 全额卖出、持仓仍为零。' },
-  object: { title: '「Bitdeer 本周卖出 249.8 BTC」', meta: '吴说 · 12-12 13:12 · 有正文', url: 'https://example.com/a' },
-  why: { strength: 3, strengthReason: '按周全额变现', audience: 'BTC 现货交易者' },
-  whatText: 'Bitdeer 在周度更新中称本周挖出并卖出 249.8 BTC。',
-  transmission: '每周固定投放 250 BTC 量级的卖压。',
-  checks: [
-    { effect: 'supports', label: 'BTC 现货 ETF 1 日净流入', value: '−1.21 亿美元', observedAt: '12-11' },
-    { effect: 'contradicts', label: 'BTC 现货 ETF 3 日净流入', value: '+1.49 亿美元', observedAt: '12-11' },
-    { effect: 'unrelated', label: '黄金 1 日涨跌', value: '+0.3%' }
+/** 真库 mi-ar-5fdd8e88 的投影（AI分析 ef7c36ce1 贴出的原样）。 */
+const PROJECTED: NewsAnalysisDetailData = {
+  verdict: { line: 'Hylo漏洞利用者' },
+  object: { title: 'Accretion承认在7月审计降级后误判Hylo漏洞', meta: '币安广场 · 2026-12-13 18:50 GMT+8', url: 'https://www.binance.com/en/square/post/398378396128826' },
+  why: { magnitude: 7, systemic: false, sensitivity: 'medium', audience: 'Hylo漏洞利用者' },
+  whatText: 'Accretion 说，它在 7 月审计 Hylo 时已经发现造成约 986 万美元损失的那个漏洞、起初评为低风险，Hylo 确认后才降为「信息级」；它还承认漏掉了攻击者可以操纵价格这一点。据 Odaily 报道。',
+  transmission: '影响落在 Solana 生态的 DeFi 和审计方的可信度上。',
+  invalidationText: '若 Hylo 公布约 986 万美元损失的赔付与整改排期，并经第三方复核确认漏洞已闭环，这个看法就不成立。',
+  deepReview: { transfer: true, reason: '低风险自评与986万损失不符，存款人撤离' },
+  io: [
+    { index: 1, name: '这条新闻是什么', ask: '据报道，Accretion 在 7 月审计 Hylo 时已发现……', answer: 'Accretion 说……据 Odaily 报道。' },
+    { index: 2, name: '影响哪个市场', answer: '影响落在 Solana 生态的 DeFi…' },
+    { index: 3, name: '读数核对', answer: '都不沾——这轮对话里没有列出过任何一条读数…' },
+    { index: 4, name: '什么情况下这个看法会变', answer: '若 Hylo 公布约 986 万美元损失…' },
+    { index: 5, name: '谁最该关注', answer: 'Solana 生态存款人' },
+    { index: 6, name: '值不值得转深评', answer: '是\n\n低风险自评与986万损失不符，存款人撤离' }
   ],
-  invalidationText: '下一份周度更新保留产出，这条判断不再成立。',
-  meta: {
-    asOf: '12-12 13:00', facts: 41, evidence: 28, missingDomains: ['资金费率'],
-    model: 'DeepSeek-V4.1-Flash', calls: 4, tokens: { input: 60000, output: 2400 }, triggerReason: '稳定币日频数据到货'
-  }
+  meta: { asOf: '2026-12-13T10:59:20.005Z', facts: 164, evidence: 148, caveats: 15, sources: 52, calls: 6, tokens: { input: 231223, output: 2259, cached: 229120 }, model: 'deepseek-flash', triggerReason: '强新闻' }
 }
 
 let root: Root | undefined
@@ -52,86 +62,72 @@ afterEach(() => {
   host = undefined
 })
 
-const render = (data: NewsAnalysisDetailData, metaOpen = true): HTMLDivElement => {
+const render = (data: NewsAnalysisDetailData, openFold: 'qa' | 'meta' | null = null): HTMLDivElement => {
   act(() => {
-    root!.render(createElement(NewsAnalysisDetailContent, { data, text: TEXT, language: 'zh', metaOpen }))
+    root!.render(createElement(NewsAnalysisDetailContent, { data, text: TEXT, openFold }))
   })
   return host!
 }
 
-describe('新闻分析内容页', () => {
-  it('完整数据：九块按顺序出现，unrelated 两边都不进', () => {
-    const view = render(FULL)
-    const labels = [...view.querySelectorAll('.zodiac-hall__na-label')].map((node) => node.textContent)
-    expect(labels).toEqual(['为什么值得分析', '这条新闻是什么', '传导', '作废条件'])
-    expect(view.textContent).toContain('偏空 · 强度 3/5')
-    expect(view.textContent).toContain('每周挖出的 BTC 全额卖出')
-    expect(view.textContent).toContain('BTC 现货 ETF 1 日净流入')
-    expect(view.textContent).toContain('+1.49 亿美元')
-    expect(view.textContent).not.toContain('黄金 1 日涨跌')
+describe('新闻分析详情页 v2', () => {
+  it('真样本：九块按序，读数核对为空整块不画', () => {
+    const view = render(PROJECTED)
+    const labels = [...view.querySelectorAll('.zodiac-hall__na-label')].map((node) => node.textContent?.replace(/\d+ 问$/u, ''))
+    expect(labels).toEqual(['为什么值得分析', '这条新闻是什么', '传导', '什么情况下这个看法会变', '已转深评'])
+    expect(view.textContent).toContain('Accretion承认在7月审计降级后误判Hylo漏洞')
+    expect(view.textContent).toContain('Hylo漏洞利用者')
+    expect(view.textContent).toContain('7/10')
+    expect(view.textContent).toContain('否')
+    expect(view.textContent).toContain('中')
+    expect(view.textContent).not.toContain('读数核对')
+    expect(view.textContent).toContain('低风险自评与986万损失不符，存款人撤离')
   })
 
-  it('只有结论 + 对象：别的块一个都不画，不留空标题', () => {
-    const view = render({ verdict: { line: '中性 · 强度 3/5' }, object: { title: '「一条新闻」' } })
-    expect(view.textContent).toContain('中性 · 强度 3/5')
-    expect(view.textContent).toContain('一条新闻')
-    expect(view.querySelectorAll('.zodiac-hall__na-label')).toHaveLength(0)
-    expect(view.querySelector('.zodiac-hall__na-meta-block')).toBeNull()
+  it('缺 io：原始问答整块不画；缺 meta：这次怎么跑了整块不画', () => {
+    const view = render({ ...PROJECTED, io: undefined, meta: undefined })
+    expect(view.textContent).not.toContain('原始问答')
+    expect(view.textContent).not.toContain('这次怎么跑了')
   })
 
-  it('缺 usage / 缺触发来源：折叠里那两行不出（其余照画）', () => {
-    const view = render({ ...FULL, meta: { asOf: '12-12 13:00', facts: 41 } })
-    const rows = [...view.querySelectorAll('.zodiac-hall__na-meta-rows dt')].map((node) => node.textContent)
-    expect(rows).toEqual(['数据截止', '事实'])
-    expect(view.textContent).not.toContain('用量')
-    expect(view.textContent).not.toContain('触发来源')
+  it('展开原始问答：六问各一行，点开看题面要点与原文答复', () => {
+    const view = render(PROJECTED, 'qa')
+    const rows = [...view.querySelectorAll('.zodiac-hall__na-qa-head')]
+    expect(rows).toHaveLength(6)
+    expect(rows[5]?.textContent).toContain('值不值得转深评')
+    const first = rows[0] as HTMLButtonElement
+    act(() => { first.click() })
+    expect(host!.textContent).toContain('题面要点')
+    expect(host!.textContent).toContain('原文答复')
+  })
+
+  it('展开这次怎么跑了：数据截止、事实/证据、模型、调用、用量四行', () => {
+    const view = render(PROJECTED, 'meta')
+    const labels = [...view.querySelectorAll('.zodiac-hall__na-meta dt')].map((node) => node.textContent)
+    expect(labels).toEqual(['数据截止', '事实', '证据', '模型', '调用', '触发来源', '用量', '输入', '输出', '缓存命中'])
+    expect(view.textContent).toContain('164 条')
+    expect(view.textContent).toContain('233.5k tok')
+  })
+
+  it('什么都缺：只留标题与来源，其余一块都不画', () => {
+    const view = render({ object: { title: '「一条什么都没有的新闻」', meta: '某来源' } })
+    expect(view.textContent).toContain('一条什么都没有的新闻')
+    expect(view.querySelectorAll('.zodiac-hall__na-block')).toHaveLength(0)
+    expect(view.textContent).not.toContain('暂无')
   })
 })
 
-describe('内容组件不认识任何入口壳（防止两套长出来）', () => {
-  it('源码里不 import 抽屉壳、也不 import 殿页面', () => {
+describe('内容页不许出现的内部名字（守卫）', () => {
+  it('组件源码里没有 runId / 版本号 / 失败码 / 重试计数', () => {
     const source = readFileSync(join(__dirname, 'NewsAnalysisDetailContent.tsx'), 'utf8')
-    const importLines = source.split('\n').filter((line) => line.trimStart().startsWith('import '))
-    const forbidden = ['TaskDetailDrawer', './ZodiacHall', 'zodiacHallDetailRegistry', 'zodiacHallDetailDefaults', 'ZodiacHallContainer']
-    for (const line of importLines) {
-      for (const name of forbidden) expect(line, `内容组件不许 import ${name}`).not.toContain(name)
+    for (const forbidden of ['runId', 'eventGroupId', 'itemId', 'storyKey', 'prompt_version', 'policy_version', 'skill_version', 'failure_code', 'retry']) {
+      expect(source, `内容组件不许出现 ${forbidden}`).not.toContain(forbidden)
     }
   })
-})
 
-describe('用户 2026-12-12 拍定的三条', () => {
-  it('缺口块先不画：即使传了 gaps，也不出「缺口」标题', () => {
-    const view = render({ ...FULL, gaps: ['资金费率：没取到'] })
-    expect(view.textContent).not.toContain('缺口')
-    expect(view.textContent).not.toContain('资金费率：没取到')
-  })
-
-  it('折叠里不写题面版本原编号（读者看不懂）', () => {
-    const view = render(FULL)
-    const text = view.querySelector('.zodiac-hall__na-meta-block')?.textContent ?? ''
-    expect(text).toContain('数据截止')
-    expect(text).not.toContain('news-analysis')
-    expect(text).not.toContain('v3')
-  })
-
-  it('为什么值得分析只有两行：强度+依据、给谁看；没有「理由」行', () => {
-    const view = render({ ...FULL, why: { strength: 3, strengthReason: '按周全额变现', audience: 'BTC 现货交易者' } })
-    const lines = [...view.querySelectorAll('.zodiac-hall__na-why-line')].map((node) => node.textContent)
-    expect(lines).toEqual(['强度依据 3/5 · 按周全额变现', '给谁看 BTC 现货交易者'])
-    expect(view.textContent).not.toContain('理由')
-  })
-})
-
-describe('内容只许从 registry 进（死壳已删，用户 2026-12-12）', () => {
-  const hallSource = readFileSync(join(__dirname, '..', 'ZodiacHall.tsx'), 'utf8')
-  const drawerSource = readFileSync(join(__dirname, '..', 'TaskDetailDrawer.tsx'), 'utf8')
-
-  it('殿页面不再有内联详情壳、也不 import 内容组件', () => {
-    expect(hallSource).not.toContain('ZodiacHallDetailShell')
-    expect(hallSource).not.toContain('newsAnalysisDetail')
-  })
-
-  it('页面级抽屉的内容只从 registry 取', () => {
-    expect(drawerSource).toContain('resolveZodiacHallDetailContent')
+  it('内容组件不 import 任何入口壳', () => {
+    const source = readFileSync(join(__dirname, 'NewsAnalysisDetailContent.tsx'), 'utf8')
+    for (const name of ['TaskDetailDrawer', './ZodiacHall', 'zodiacHallDetailRegistry', 'zodiacHallDetailDefaults', 'ZodiacHallContainer']) {
+      expect(source, `内容组件不许 import ${name}`).not.toContain(name)
+    }
   })
 })

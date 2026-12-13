@@ -33,7 +33,25 @@ const detail: WorkLogDetail = {
   bodyState: 'ok'
 }
 
-const resolveText = (key: string): string => (key.endsWith('.close') ? '关闭' : key)
+const HALL_TEXT: Readonly<Record<string, string>> = {
+  'pages.intelligence.portal.dashboard.workLog.hall.naWhy': '为什么值得分析',
+  'pages.intelligence.portal.dashboard.workLog.hall.naMagnitude': '量级',
+  'pages.intelligence.portal.dashboard.workLog.hall.naOfTen': '/10',
+  'pages.intelligence.portal.dashboard.workLog.hall.naSystemic': '系统节点',
+  'pages.intelligence.portal.dashboard.workLog.hall.naNo': '否',
+  'pages.intelligence.portal.dashboard.workLog.hall.naYes': '是',
+  'pages.intelligence.portal.dashboard.workLog.hall.naSensitivity': '市场敏感度',
+  'pages.intelligence.portal.dashboard.workLog.hall.naMedium': '中',
+  'pages.intelligence.portal.dashboard.workLog.hall.naWhat': '这条新闻是什么',
+  'pages.intelligence.portal.dashboard.workLog.hall.naTransmission': '传导',
+  'pages.intelligence.portal.dashboard.workLog.hall.naReads': '读数核对',
+  'pages.intelligence.portal.dashboard.workLog.hall.naInvalidation': '什么情况下这个看法会变',
+  'pages.intelligence.portal.dashboard.workLog.hall.naDeepReview': '已转深评',
+  'pages.intelligence.portal.dashboard.workLog.hall.naQaTitle': '原始问答',
+  'pages.intelligence.portal.dashboard.workLog.hall.naQaCount': '{count} 问',
+  'pages.intelligence.portal.dashboard.workLog.hall.naMetaTitle': '这次怎么跑了'
+}
+const resolveText = (key: string): string => (key.endsWith('.close') ? '关闭' : HALL_TEXT[key] ?? key)
 
 let root: Root | null = null
 let host: HTMLDivElement | null = null
@@ -111,11 +129,14 @@ describe('申猴新闻分析：有投影就画内容页，没有回落默认块�
     ...detail,
     newsAnalysisDetail: {
       verdict: { line: '宏观 · 持有美债与加密资产的人' },
-      object: { title: '某交易所转入 5 万枚 BTC' },
-      why: { strength: 3, strengthReason: '按周全额变现', audience: 'BTC 现货交易者' },
+      object: { title: '某交易所转入 5 万枚 BTC', meta: '某来源 · 12-13 18:50' },
+      why: { magnitude: 7, systemic: false, sensitivity: 'medium', audience: 'BTC 现货交易者' },
       whatText: '交易员把多单加到 1,567 枚，持仓价值 7,506 万美元。',
       transmission: '影响 Hyperliquid 这一家平台的 BTC 永续市场。',
       checks: [{ effect: 'supports', label: 'BTC 现货 ETF 1 日净流入', value: '−1.21 亿美元', observedAt: '12-11' }],
+      invalidationText: '若 ETF 净流转正，这个看法就不成立。',
+      deepReview: { transfer: true, reason: '数字与读数对不上' },
+      io: [{ index: 1, name: '这条新闻是什么', answer: '交易员把多单加到 1,567 枚。' }],
       meta: { asOf: '12-12 13:00', facts: 41, evidence: 28, calls: 4, tokens: { input: 60000, output: 2400 }, triggerReason: '稳定币日频数据到货' }
     }
   }
@@ -123,11 +144,15 @@ describe('申猴新闻分析：有投影就画内容页，没有回落默认块�
   it('有投影：九块该出的都出，技术元数据只在折叠里、不印题面版本', () => {
     mount(createElement(TaskDetailDrawer, { detail: projected, resolveText, onClose: () => undefined }))
     const dialog = document.body.querySelector('[role="dialog"]')!
-    expect(dialog.querySelectorAll('.zodiac-hall__na-block').length).toBeGreaterThanOrEqual(4)
+    // 结论头 + 量级三字段 + 这条新闻是什么 + 传导 + 读数核对 + 作废 + 已转深评 = 七块（两处折叠另算）。
+    expect(dialog.querySelectorAll('.zodiac-hall__na-block').length).toBeGreaterThanOrEqual(6)
+    expect(dialog.querySelectorAll('.zodiac-hall__na-fold').length).toBe(2)
     expect(dialog.textContent).toContain('「某交易所转入 5 万枚 BTC」')
+    expect(dialog.textContent).toContain('7/10')
     expect(dialog.textContent).toContain('−1.21 亿美元')
     expect(dialog.textContent).toContain('12-11')
-    expect(dialog.querySelector('.zodiac-hall__na-meta-block')).not.toBeNull()
+    expect(dialog.textContent).toContain('数字与读数对不上')
+    expect(dialog.textContent).toContain('原始问答')
     const text = dialog.textContent ?? ''
     expect(text).not.toContain('news-analysis')
     expect(text).not.toContain('暂无')
