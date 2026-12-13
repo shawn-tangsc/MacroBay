@@ -3,6 +3,7 @@ import {
   etfPublicSnapshotPolicy,
   isValidEtfPublicSnapshot,
   isWithinCapitalConditionsSnapshotDtoBudget,
+  type EtfProjection,
   type EtfPublicSnapshot,
   isCanonicalCapitalConditionsSnapshotTime,
   type CapitalConditionsSnapshotQueryInput,
@@ -28,8 +29,11 @@ export function createCapitalConditionsSnapshotQueryService(deps: {
   return {
     async query(input: CapitalConditionsSnapshotQueryInput): Promise<CapitalConditionsSnapshotQueryResult> {
       if (!isExactInput(input)) return unavailable()
+      // ETF 投影**先做、独立于稳定币那半**：两份数据、两个库，稳定币读不到不代表 ETF 没有。
+      // 2026-12-13 之前它挂在稳定币快照的成败后面，稳定币一失败，ETF 两行就被判成 capital-gate。
+      const etf = await projectEtfOf(deps, input)
       try {
-        if (deps.isEnabled && !await deps.isEnabled()) return unavailable()
+        if (deps.isEnabled && !await deps.isEnabled()) return unavailable(etf)
         const state = await deps.store.read()
         const history = await deps.store.readHistory?.() ?? []
         const currentSnapshot = state?.snapshot
@@ -39,18 +43,17 @@ export function createCapitalConditionsSnapshotQueryService(deps: {
         const snapshot = historical ?? currentSnapshot
         const lastSuccessAt = snapshot?.verifiedAt ?? state?.health.lastSuccessAt
         if (!snapshot || !lastSuccessAt || !isCanonicalCapitalConditionsSnapshotTime(snapshot.observedAt) || !isCanonicalCapitalConditionsSnapshotTime(snapshot.verifiedAt) || !isCanonicalCapitalConditionsSnapshotTime(lastSuccessAt) || snapshot.observedAt > snapshot.verifiedAt || snapshot.verifiedAt !== lastSuccessAt) {
-          return state ? unavailable() : Object.freeze({ state: 'empty' as const, asOf: input.asOf })
+          return state ? unavailable(etf) : Object.freeze({ state: 'empty' as const, asOf: input.asOf, etf })
         }
-        if (input.asOf < snapshot.verifiedAt) return Object.freeze({ state: 'empty' as const, asOf: input.asOf })
+        if (input.asOf < snapshot.verifiedAt) return Object.freeze({ state: 'empty' as const, asOf: input.asOf, etf })
         if (snapshot.dailyFlows && snapshot.dailyFlows.length > 0 && input.asOf.slice(0, 10) < snapshot.dailyFlows[0]!.tradingDate) {
-          return Object.freeze({ state: 'empty' as const, asOf: input.asOf })
+          return Object.freeze({ state: 'empty' as const, asOf: input.asOf, etf })
         }
         const ageMs = Date.parse(input.asOf) - Date.parse(lastSuccessAt)
-        if (!Number.isFinite(ageMs) || ageMs < 0) return unavailable()
-        if (!input.allowStale && ageMs > capitalConditionsSafeQueryPolicy.maximumAgeMs) return unavailable()
-        if (!isValidSnapshot(snapshot)) return unavailable()
+        if (!Number.isFinite(ageMs) || ageMs < 0) return unavailable(etf)
+        if (!input.allowStale && ageMs > capitalConditionsSafeQueryPolicy.maximumAgeMs) return unavailable(etf)
+        if (!isValidSnapshot(snapshot)) return unavailable(etf)
 
-        const etf = deps.etfStore ? await projectEtf(deps.etfStore, input.asOf, input.allowStale === true) : Object.freeze({ state: 'unavailable' as const })
         const result = Object.freeze({
           state: 'available' as const,
           asOf: input.asOf,
@@ -72,11 +75,24 @@ export function createCapitalConditionsSnapshotQueryService(deps: {
           }),
           conclusion: snapshot.change30dUsd === 0 ? 'unavailable' as const : 'partial' as const
         })
-        return isWithinCapitalConditionsSnapshotDtoBudget(result) ? result : unavailable()
+        return isWithinCapitalConditionsSnapshotDtoBudget(result) ? result : unavailable(etf)
       } catch {
-        return unavailable()
+        return unavailable(etf)
       }
     }
+  }
+}
+
+/** ETF 投影不许把整次查询带崩：它自己失败就是「ETF 这次没读到」，稳定币那半照旧回答。 */
+async function projectEtfOf(
+  deps: { etfStore?: EtfCurrentStateStore },
+  input: CapitalConditionsSnapshotQueryInput
+): Promise<EtfProjection> {
+  if (!deps.etfStore) return Object.freeze({ state: 'unavailable' as const })
+  try {
+    return await projectEtf(deps.etfStore, input.asOf, input.allowStale === true)
+  } catch {
+    return Object.freeze({ state: 'unavailable' as const })
   }
 }
 
@@ -136,6 +152,10 @@ function isValidSnapshot(snapshot: CapitalConditionsSnapshotState): boolean {
   ].every((value) => value === undefined || (typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= Number.MAX_SAFE_INTEGER))
 }
 
-function unavailable(): Extract<CapitalConditionsSnapshotQueryResult, { state: 'unavailable' }> {
-  return Object.freeze({ state: 'unavailable', failureCode: capitalConditionsSafeQueryPolicy.unavailableFailureCode })
+function unavailable(etf?: EtfProjection): Extract<CapitalConditionsSnapshotQueryResult, { state: 'unavailable' }> {
+  return Object.freeze({
+    state: 'unavailable',
+    failureCode: capitalConditionsSafeQueryPolicy.unavailableFailureCode,
+    ...(etf === undefined ? {} : { etf })
+  })
 }

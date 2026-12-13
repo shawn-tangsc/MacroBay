@@ -41,6 +41,11 @@ export type MarketPulseChangeReason = 'no-baseline' | 'insufficient-window'
 export type MarketPulseReason =
   | 'not-collected'
   | 'query-failed'
+  /**
+   * `capital-gate`：这一行确实依赖资金面那份数据才判。**现在没有任何行用它**——ETF 读自己的窗口，
+   * 稳定币的缺席由 `query-failed` / `not-collected` 说清（2026-12-13 用户：拿不到 ≠ 确实没有）。
+   * 枚举值保留：旧文档、导出的行与界面的原因映射还在认它。
+   */
   | 'capital-gate'
   | 'etf-unavailable'
 
@@ -183,21 +188,23 @@ function etfRows(input: MarketPulseInput): readonly MarketPulseRow[] {
   const btc = rowBase('etf-btc', 'trading-day')
   const eth = rowBase('etf-eth', 'trading-day')
   if (!input.enabled.etf) return Object.freeze([disabled(btc), disabled(eth)])
-  const result = input.capital
-  if (result.state !== 'available') {
-    // The capital query gates ETF: a missing stablecoin snapshot takes the ETF rows with it.
-    // This is not "ETF source disabled" — the source may be on.
-    return Object.freeze([gated(btc), gated(eth)])
+  // ETF 读**自己那份窗口**，不挂在资金面整块查询的 state 上：两份数据、两个库。
+  // 2026-12-13 之前稳定币那次查询一失败，这两行就被连坐成 `capital-gate`，而 ETF 数据好好地在库里。
+  const projection = 'etf' in input.capital ? input.capital.etf : undefined
+  if (projection === undefined) {
+    // 资金面那次查询连 ETF 投影都没走到（入参被拒、读库抛错）：这是「这次没读到」，不是「没有数据」，
+    // 也不是「ETF 跟着资金面一起没有」——`capital-gate` 不再用于 ETF（保留枚举值给旧文档与界面映射）。
+    return Object.freeze([failed(btc), failed(eth)])
   }
-  if (result.etf.state !== 'available') {
+  if (projection.state !== 'available') {
     return Object.freeze([
       Object.freeze({ ...btc, state: 'unavailable' as const, reason: 'etf-unavailable' as const }),
       Object.freeze({ ...eth, state: 'unavailable' as const, reason: 'etf-unavailable' as const })
     ])
   }
   return Object.freeze([
-    etfRow(btc, input.asOf, result.etf.btc.rows.at(-1)),
-    etfRow(eth, input.asOf, result.etf.eth.rows.at(-1))
+    etfRow(btc, input.asOf, projection.btc.rows.at(-1)),
+    etfRow(eth, input.asOf, projection.eth.rows.at(-1))
   ])
 }
 
@@ -240,10 +247,6 @@ function empty(row: MarketPulseRow): MarketPulseRow {
 
 function failed(row: MarketPulseRow): MarketPulseRow {
   return Object.freeze({ ...row, state: 'unavailable' as const, reason: 'query-failed' as const })
-}
-
-function gated(row: MarketPulseRow): MarketPulseRow {
-  return Object.freeze({ ...row, state: 'unavailable' as const, reason: 'capital-gate' as const })
 }
 
 function age(asOf: string, observedAt: string): number {

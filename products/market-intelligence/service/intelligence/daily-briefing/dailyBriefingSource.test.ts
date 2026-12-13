@@ -577,7 +577,8 @@ describe('daily briefing source', () => {
     const packet = await makeSource(base)
       .buildPacket({ asOf: '2026-10-30T00:00:00.000Z', locale: 'zh-CN', timeZone: 'Asia/Shanghai' })
 
-    expect(packet.readings.capital).toEqual({ state: 'empty', asOf: '2026-10-30T00:00:00.000Z' })
+    // 稳定币那半越界只降这一半；ETF 投影跟着回去（它自己是另一份数据，不是资金面的附属）。
+    expect(packet.readings.capital).toEqual({ state: 'empty', asOf: '2026-10-30T00:00:00.000Z', etf: { state: 'unavailable' } })
   })
 
   it('keeps the rates block empty instead of showing only post-cutoff closes', async () => {

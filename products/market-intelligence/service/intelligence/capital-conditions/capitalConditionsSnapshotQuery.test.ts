@@ -134,9 +134,11 @@ describe('capital conditions snapshot query', () => {
     await store.recordSuccess({ snapshot, verifiedAt })
     const service = createCapitalConditionsSnapshotQueryService({ store })
 
+    // 资金面那半还没到这个时点，但 ETF 投影照样回来：它是另一份数据（2026-12-13 用户口径）。
     await expect(service.query({ asOf: '2026-08-16T23:59:59.999Z' })).resolves.toEqual({
       state: 'empty',
-      asOf: '2026-08-16T23:59:59.999Z'
+      asOf: '2026-08-16T23:59:59.999Z',
+      etf: { state: 'unavailable' }
     })
   })
 
@@ -157,7 +159,9 @@ describe('capital conditions snapshot query', () => {
     const store = createCapitalConditionsCurrentStateStore({ storage: createInMemoryCapitalConditionsStateStorage() })
     await store.recordSuccess({ snapshot: { ...snapshot, dailyFlows: ['2026-08-12', '2026-08-13', '2026-08-14', '2026-08-15', '2026-08-16'].map((tradingDate, index) => ({ tradingDate, netFlowUsd: index + 1, totalUsd: 1_000 + index })) }, verifiedAt: '2026-08-10T00:00:00.000Z' })
     const service = createCapitalConditionsSnapshotQueryService({ store })
-    await expect(service.query({ asOf: '2026-08-11T00:00:00.000Z' })).resolves.toEqual({ state: 'empty', asOf: '2026-08-11T00:00:00.000Z' })
+    await expect(service.query({ asOf: '2026-08-11T00:00:00.000Z' })).resolves.toEqual({
+      state: 'empty', asOf: '2026-08-11T00:00:00.000Z', etf: { state: 'unavailable' }
+    })
   })
 
   it('answers an 08:00 cutoff from capital history, never from the later current snapshot', async () => {
@@ -305,11 +309,30 @@ describe('capital conditions snapshot query', () => {
     await expect(service.query({ asOf: '2026-08-17T06:00:00.000Z' })).resolves.toMatchObject({ state: 'available' })
     await expect(service.query({ asOf: '2026-08-17T06:00:00.001Z' })).resolves.toEqual({
       state: 'unavailable',
-      failureCode: 'capital-conditions-query-unavailable'
+      failureCode: 'capital-conditions-query-unavailable',
+      etf: { state: 'unavailable' }
     })
     await expect(service.query({ asOf: '2026-08-17T01:00:00Z' } as never)).resolves.toEqual({
       state: 'unavailable',
       failureCode: 'capital-conditions-query-unavailable'
+    })
+  })
+
+  it('still answers the ETF projection when the stablecoin snapshot aged out of its six-hour gate', async () => {
+    // 2026-12-13 用户贴的那张「六行全缺」的形态：稳定币快照过期，ETF 窗口还有效。
+    // 稳定币那半是「这次没读到」，ETF 那半是「有」——不许因为前者把后者判没。
+    const stablecoinStore = createCapitalConditionsCurrentStateStore({ storage: createInMemoryCapitalConditionsStateStorage() })
+    await stablecoinStore.recordSuccess({ snapshot, verifiedAt: '2026-08-16T17:00:00.000Z' })
+    const etfStore = createEtfCurrentStateStore({ storage: createInMemoryEtfCurrentStateStorage() })
+    await etfStore.replace({ window: etfWindow(), verifiedAt: '2026-08-17T00:00:00.000Z' })
+    const service = createCapitalConditionsSnapshotQueryService({ store: stablecoinStore, etfStore })
+
+    const result = await service.query({ asOf: '2026-08-17T01:00:00.000Z' })
+
+    expect(result).toMatchObject({
+      state: 'unavailable',
+      failureCode: 'capital-conditions-query-unavailable',
+      etf: { state: 'available', windowEnd: '2026-08-16' }
     })
   })
 
@@ -327,7 +350,8 @@ describe('capital conditions snapshot query', () => {
 
     await expect(service.query({ asOf: '2026-08-17T01:00:00.000Z' })).resolves.toEqual({
       state: 'unavailable',
-      failureCode: 'capital-conditions-query-unavailable'
+      failureCode: 'capital-conditions-query-unavailable',
+      etf: { state: 'unavailable' }
     })
     expect(read).not.toHaveBeenCalled()
   })
@@ -343,7 +367,7 @@ describe('capital conditions snapshot query', () => {
     const service = createCapitalConditionsSnapshotQueryService({ store })
 
     await expect(service.query({ asOf: '2026-08-17T03:00:00.000Z' })).resolves.toEqual({
-      state: 'unavailable', failureCode: 'capital-conditions-query-unavailable'
+      state: 'unavailable', failureCode: 'capital-conditions-query-unavailable', etf: { state: 'unavailable' }
     })
   })
 

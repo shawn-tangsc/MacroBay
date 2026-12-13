@@ -149,6 +149,7 @@ export function fearGreedBucketTone(value: unknown): 'up' | 'down' | 'flat' | un
 export type {
   CapitalConditionsSnapshotQueryInput,
   CapitalConditionsSnapshotResult,
+  EtfProjection,
   EtfPublicAssetSnapshot,
   EtfPublicFlow,
   EtfPublicSnapshot
