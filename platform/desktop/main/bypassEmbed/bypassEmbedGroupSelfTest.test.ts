@@ -121,3 +121,18 @@ describe('测试群能力：每步的时刻与用时', () => {
     expect(result.steps[1]!.ms).toBe(100)
   })
 })
+
+describe('测试群能力：成员挑不到', () => {
+  it('把产品侧那句实话原样交出去，不改写成「不足两只」', async () => {
+    const { client, posts } = makeClient()
+    const result = await runGroupSelfTest({
+      client,
+      members: async () => ({ error: '没有空闲的已启用角色（现在合格 0 只），不建群' }),
+      now: () => 0,
+      sleep: async () => undefined
+    })
+    expect(result.ok).toBe(false)
+    expect(result.detail).toBe('没有空闲的已启用角色（现在合格 0 只），不建群')
+    expect(posts).toHaveLength(0)
+  })
+})

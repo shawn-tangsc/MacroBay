@@ -28,8 +28,12 @@ export type GroupSelfTestResult = Readonly<{
 
 export type GroupSelfTestDeps = Readonly<{
   client: HostRoomClient
-  /** 参与自测的两只（按顺序点名）。名字必须是**完整显示名**（@ 要写全名）。 */
-  members: () => Promise<readonly Readonly<{ id: string; name: string }>[]>
+  /**
+   * 参与自测的两只（按顺序点名）。名字必须是**完整显示名**（@ 要写全名）。
+   * 挑不到时回 `{ error }`：那一句是**给读者看的实话**（如「没有空闲的已启用角色」），
+   * 不再被这里统一改写成「可用成员不足两只」——两种原因不是同一件事。
+   */
+  members: () => Promise<readonly Readonly<{ id: string; name: string }>[] | { readonly error: string }>
   now?: () => number
   sleep?: (ms: number) => Promise<void>
   /** 单步等待上限；用户定的 60 秒是整条链的上限，这里按步分。 */
@@ -44,6 +48,13 @@ const clockOf = (deps: GroupSelfTestDeps): (() => number) => deps.now ?? (() => 
 const sleepOf = (deps: GroupSelfTestDeps): ((ms: number) => Promise<void>) =>
   deps.sleep ?? ((ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)))
 
+type GroupSelfTestMember = Readonly<{ id: string; name: string }>
+
+/** `members()` 的两种回话：两只成员，或一句「为什么挑不到」。 */
+function isMembersError(value: readonly GroupSelfTestMember[] | { readonly error: string }): value is { readonly error: string } {
+  return !Array.isArray(value)
+}
+
 export async function runGroupSelfTest(deps: GroupSelfTestDeps): Promise<GroupSelfTestResult> {
   const now = clockOf(deps)
   const sleep = sleepOf(deps)
@@ -52,7 +63,11 @@ export async function runGroupSelfTest(deps: GroupSelfTestDeps): Promise<GroupSe
   const pollMs = deps.pollMs ?? DEFAULT_POLL_MS
   const elapsedSeconds = (): number => Math.round((now() - started) / 1000)
 
-  const members = await deps.members()
+  const picked = await deps.members()
+  if (isMembersError(picked)) {
+    return { ok: false, steps: [], step: 'create-room', detail: picked.error, seconds: elapsedSeconds(), roomName: '' }
+  }
+  const members = picked
   if (members.length < 2) {
     return { ok: false, steps: [], step: 'create-room', detail: '可用成员不足两只', seconds: elapsedSeconds(), roomName: '' }
   }
