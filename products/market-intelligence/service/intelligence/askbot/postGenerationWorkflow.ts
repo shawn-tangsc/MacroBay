@@ -1,9 +1,10 @@
 /**
  * 「生成帖子」这条新线（2026-12-13，用户拍板）：**不碰巳蛇现有发帖链路**，另起一条走群任务运行时。
  *
- * 11 步（用户 2026-12-13 定稿，正文与标题分两次审）：
- * 0 巳蛇初判 / 1 白鳞 3 候选 / 2 巳蛇选 1 / 3 白鳞开工卡 11 项 / 4 青鳞大纲六段 /
- * 5 巳蛇审卡与大纲 / 6 青鳞正文 / 7 巳蛇审正文 / 8 青鳞标题 / 9 巳蛇审标题 / 收口推手机。
+ * 11 步（用户 2026-12-13 定稿，正文与标题分两次审；顺序按用户纠正：先初判，再收集素材）：
+ * 0 巳蛇初判（能／不能 + 要看哪些方面 + 版面）/ 1 苍鳞素材单 / 2 白鳞 3 候选 / 3 巳蛇选 1 /
+ * 4 白鳞开工卡 11 项 / 5 青鳞大纲六段 / 6 巳蛇审卡与大纲 / 7 青鳞正文 / 8 巳蛇审正文 /
+ * 9 青鳞标题 / 10 巳蛇审标题 / 收口推手机。
  * 留痕（ledger，巳蛇名下）：actorKey zodiac-snake；steps 每步原文（运行时原样给）；
  * final 成：已完成 · N 秒；驳回：不写（原因）；不成：卡在谁 / 哪一步。
  */
@@ -138,9 +139,10 @@ export function createPostGenerationRunner(input: Readonly<{
       name: `巳蛇 · 生成帖子 · ${sanitizeObject(material.title)} ${clockLabelOf(nowDate())}`,
       members: [stepActor(canglin), stepActor(bailin), stepActor(qinglin), stepActor(snake)],
       steps: [
-        // 第 ⓪ 步（2026-12-13 用户：梳理素材单独一只小弟）：先出素材单，下游都从它取。
-        { actor: stepActor(canglin), deliverable: '素材单：按《梳理素材》取数——事实句／原文引句／读数明细／来源与链接／发布时间／传导／失效条件；缺的写「缺：哪项＋为什么」，上网找的带链接与抓取时刻', minChars: 40 },
-        { actor: stepActor(snake), deliverable: '初判：能不能出帖——能 / 不能 + 一句为什么（依据申猴判读，不自己猜）；不能就写「不写：<原因>」', minChars: 6 },
+        // 第 ⓪ 步（2026-12-13 用户纠正：先初判，再收集素材——否则苍鳞不知道该取什么）。
+        { actor: stepActor(snake), deliverable: '初判：能不能出帖——能 / 不能 + 一句为什么（依据申猴判读，不自己猜）；能就写清要看哪些方面（标的／哪条线／要什么读数），不能就写「不写：<原因>」', minChars: 6 },
+        // 第 ① 步：照初判的指向取素材，下游都从它取。
+        { actor: stepActor(canglin), deliverable: '素材单：照初判点的那几方面按《梳理素材》取数——事实句／原文引句／读数明细／来源与链接／发布时间／传导／失效条件；缺的写「缺：哪项＋为什么」，上网找的带链接与抓取时刻', minChars: 40 },
         { actor: stepActor(bailin), deliverable: '三候选：基于申猴判读出 3 个观点，每条写「观点一句 + 为什么成立」', minChars: 30 },
         { actor: stepActor(snake), deliverable: '选观点：选第 N 条 + 一句为什么（只选，不写开工卡）', minChars: 4 },
         // 开工卡 11 项由白鳞写（逻辑大纲归青鳞，巳蛇只审、不代笔）；项名与详情那 12 行逐字一致。
@@ -184,7 +186,7 @@ export function createPostGenerationRunner(input: Readonly<{
     const ledger: GroupTaskLedger = {
       actorKeyOf: () => SNAKE_ACTOR_KEY,
       /** 第 ① 步判「不能出」＝驳回：立刻收口，不走第 ② 步（用户 2026-12-13）。 */
-      settledEarly: (run) => initialVerdictOf(textAt(run, 1)) === 'refused',
+      settledEarly: (run) => initialVerdictOf(textAt(run, 0)) === 'refused',
       objectOf: () => objectOfMaterial(material),
       stepsOf: (run) => run.steps,
       /**
@@ -207,7 +209,7 @@ export function createPostGenerationRunner(input: Readonly<{
           return { status: 'succeeded' as const, summary: `已完成 · ${String(run.seconds)} 秒 · 稿在 ${at} 发出（回执：${receipt.line}）` }
         }
         // ① 判「不能出」是合法结论：不写、不推稿，记录照实写原因（不算失败）。
-        const initial = textAt(run, 1)
+        const initial = textAt(run, 0)
         if (initialVerdictOf(initial) === 'refused') {
           // ① 判「不能出」＝驳回（refused）：合格的「不写」决定，不是失败。
           return { status: 'refused' as const, summary: `第 ① 步驳回：不写（${refusalReasonOf(initial)}）` }
@@ -250,7 +252,7 @@ export function createPostGenerationRunner(input: Readonly<{
        */
       settled: (run) => {
         if (publishedReceiptOf(run.steps) !== undefined) return { settled: true }
-        const initial = textAt(run, 1)
+        const initial = textAt(run, 0)
         if (initial.length === 0) return { settled: false, reason: `${snake} 还没判能不能出帖` }
         const initialVerdict = initialVerdictOf(initial)
         if (initialVerdict === 'unknown') return { settled: false, reason: `${snake} 还没写清「能 / 不能」` }
@@ -415,7 +417,7 @@ export function createPostGenerationRunner(input: Readonly<{
      */
     const final = ledger.finalOf(run)
     if (final.status === 'refused' && run.roomId !== '') {
-      await rooms.postMessage({ sessionId: run.roomId, text: `不写：${refusalReasonOf(textAt(run, 1))}` })
+      await rooms.postMessage({ sessionId: run.roomId, text: `不写：${refusalReasonOf(textAt(run, 0))}` })
     }
     const finalStatus = final.status
     // 有稿可推＝正文与标题**都**过审（用户 2026-12-13：两次审分开，标题过审才允许推手机）。

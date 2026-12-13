@@ -31,8 +31,8 @@ const material = {
 
 /** 九步流程每一步的发言人（2026-12-13 用户定：同一个人出现多步）。 */
 const STEP_SPEAKERS = [
-  { botId: 'bot-canglin', name: '苍鳞 · 素材' },
   { botId: 'bot-snake', name: '巳蛇 · 新闻编辑部' },
+  { botId: 'bot-canglin', name: '苍鳞 · 素材' },
   { botId: 'bot-bailin', name: '白鳞 · 选题' },
   { botId: 'bot-snake', name: '巳蛇 · 新闻编辑部' },
   { botId: 'bot-bailin', name: '白鳞 · 选题' },
@@ -46,8 +46,8 @@ const STEP_SPEAKERS = [
 
 /** 每一步的默认交付（用户 2026-12-13 定稿 11 步：正文与标题分两次审）。 */
 const DEFAULT_STEP_TEXTS = [
+  '初判：能，要看 BTC 算力与成本线这两方面，版面快讯。',
   '素材单：\n事实句：算力创高\n原文引句：「算力 1,050 EH/s」\n读数明细：成本 48,000 美元（2026-12-13）\n来源与链接：https://example.com/news-1（2026-12-13T01:00:00Z）\n发布时间：2026-12-13T01:00:00Z\n传导：算力→成本→价格\n失效条件：算力跌破 800 EH/s',
-  '初判：能，素材有可引原文，够写一帖。',
   '三候选：\n1 算力成本抬升｜理由：单位成本曲线在抬\n2 价格还没反映｜理由：合约持仓背离\n3 算力外溢｜理由：同业扩产',
   '选观点：选第 2 条，理由是价格与成本背离最直接。',
   '素材：BTC 算力创新高\n问题：对持币的人意味着什么\n受众与标的：BTC 持有者\n传导：算力 → 成本 → 价格\n关键读数：算力 1,050 EH/s；成本 48,000 美元（含参与成本：费率 0.3%）\n论证：成本抬升压制抛压\n简报：一页纸\n钱怎么办：窗口 1 月；触发 48,000 跌破；不满足就不动\n身份：持仓读者\n心情：观望\n版面：单屏',
@@ -134,7 +134,7 @@ describe('生成帖子：新线走群任务运行时', () => {
     expect(rooms.notices[0]).toContain('标题：<一句>')
     // 平台只发一条开场，只点第一个人（巳蛇先判能不能出）。
     expect(rooms.posts).toHaveLength(1)
-    expect(rooms.posts[0]).toContain('@苍鳞 · 素材')
+    expect(rooms.posts[0]).toContain('@巳蛇 · 新闻编辑部')
 
     const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
     // 一条主记录逐版演进：进行中 → 群已建好已点名 → 终态 → 送达状态（成功也要写）。
@@ -148,7 +148,7 @@ describe('生成帖子：新线走群任务运行时', () => {
     expect((payload.news as Record<string, unknown>).itemId).toBe('news-1')
     expect((payload.news as Record<string, unknown>).title).toBe('BTC 算力创新高')
     expect((payload.steps as Array<Record<string, unknown>>).map((step) => step.actor)).toEqual([
-      '苍鳞 · 素材', '巳蛇 · 新闻编辑部', '白鳞 · 选题', '巳蛇 · 新闻编辑部', '白鳞 · 选题',
+      '巳蛇 · 新闻编辑部', '苍鳞 · 素材', '白鳞 · 选题', '巳蛇 · 新闻编辑部', '白鳞 · 选题',
       '青鳞 · 快讯', '巳蛇 · 新闻编辑部', '青鳞 · 快讯', '巳蛇 · 新闻编辑部',
       '青鳞 · 快讯', '巳蛇 · 新闻编辑部'
     ])
@@ -343,7 +343,8 @@ describe('第 ⓪ 步取申猴判读（2026-12-13：只读落库，不现问、�
 describe('第 ① 步驳回（2026-12-13 用户定：判不能出就到此为止）', () => {
   it('初判不能 → 终态 refused、群里一句「不写：原因」、只有第 ① 步、不推稿', async () => {
     const { db, store } = seededStore()
-    const rooms = fakeRooms(1, [DEFAULT_STEP_TEXTS[0]!, '初判：不能，素材没有原文，也没有可核的数。'])
+    // 初判是第 ⓪ 步：判「不能」就到此为止，素材那一步都不用跑。
+    const rooms = fakeRooms(1, ['初判：不能，素材没有原文，也没有可核的数。'])
     setGroupTaskRooms(rooms.client)
     const sent: Array<Record<string, unknown>> = []
     const runner = createPostGenerationRunner({
@@ -361,8 +362,8 @@ describe('第 ① 步驳回（2026-12-13 用户定：判不能出就到此为止
     const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
     expect(rows.at(-1)!.status).toBe('refused')
     const payload = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
-    // 只有素材单 + 第 ① 步这两条，后面每一步都没跑。
-    expect((payload.steps as Array<Record<string, unknown>>).length).toBe(2)
+    // 只有第 ⓪ 步这一条，后面每一步都没跑。
+    expect((payload.steps as Array<Record<string, unknown>>).length).toBe(1)
     // 群里立刻说一句「不写：<原因>」（开场之外）。
     expect(rooms.posts.some((text) => text.startsWith('不写：'))).toBe(true)
     // 只推一条、且推的是驳回原因（不是稿）。
