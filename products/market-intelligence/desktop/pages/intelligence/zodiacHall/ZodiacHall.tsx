@@ -20,6 +20,8 @@ import { activityLineOf, broadcastSummaryLineOf, cardHeadAndSubjectOf, isHallIte
 import { HallUsageLine } from './zodiacHallUsage'
 import { WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE } from '../../../../service/intelligence/store/workLogFacts'
 import './zodiacHallDetailDefaults'
+// 业务线自己的详情注册排在默认实现之后（注册表后写覆盖先写）。
+import './zodiacHallDetailModules'
 import { actorRingStyleOf } from './zodiacHallActorColors'
 import './zodiacHall.css'
 

@@ -82,8 +82,7 @@ export function sourceHostOf(url: string): string {
 }
 
 export function postGenerationGroupsOf(
-  payload: PostGenerationPayload,
-  emptyLabel: string
+  payload: PostGenerationPayload
 ): readonly Readonly<{ title: string; rows: readonly Readonly<{ label: string; value: string }>[] }>[] {
   const news = payload.news ?? {}
   const title = textOf(news.title)
@@ -96,7 +95,6 @@ export function postGenerationGroupsOf(
     ...(publishedAt === '' ? [] : [{ label: '刊发时刻', value: publishedAt }])
   ]
   const delivery = channel === '' ? [] : [{ label: '手机', value: channel }]
-  void emptyLabel
   return [
     { title: '素材', rows: material },
     { title: '手机送达', rows: delivery }
@@ -112,7 +110,7 @@ export function PostGenerationDetailContent({ payload, emptyLabel, status }: Rea
 }>): ReactElement {
   const headline = postGenerationHeadlineOf(payload, status)
   const steps = postGenerationStepsOf(payload)
-  const groups = postGenerationGroupsOf(payload, emptyLabel)
+  const groups = postGenerationGroupsOf(payload)
   return (
     <div className="zodiac-hall__chief-selftest">
       {headline === '' ? null : <p className="zodiac-hall__chief-selftest-head">{headline}</p>}
