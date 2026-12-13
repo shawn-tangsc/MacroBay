@@ -1499,15 +1499,18 @@ describe('初判超时（2026-12-13 真机：45 秒把巳蛇掐掉，ms=45004）
     expect(POST_GROUP_CREATE_TIMEOUT_MS).toBe(90_000)
   })
 
-  it('它上一轮还在跑（inFlightTurns>0）就先等，不在它忙的时候硬发', async () => {
+  it('不再拿 inFlightTurns 假判「目标在忙」（那是读者回合、恒为 1）；超时时如实记「无判据」', async () => {
     const { workLog } = seeded()
     const { board } = seededBoard()
     const workflow = createPostWorkflow({ pollIntervalMs: 1, workLog, board, now: () => 1_000, quotaWaitMs: 1, questionTimeoutMs: 1 })
-    const { ctx, asked, logged } = context(['能：快讯'], { inFlightTurns: () => 1 })
+    const { ctx, logged } = context([], {
+      inFlightTurns: () => 1,
+      ask: async () => new Promise<string>(() => undefined)
+    })
     await workflow(ctx as never)
-    // 一直忙：一次都不发问，并留下 wait-busy 的证据。
-    expect(asked).toHaveLength(0)
-    expect(logged.some((entry) => entry.fields.step === 'wait-busy')).toBe(true)
+    // 照常发问、照常超时；不许再出现那种「等它空出来」的假等待，也不再写 wait-busy。
+    expect(logged.some((entry) => entry.fields.step === 'wait-busy')).toBe(false)
+    expect(logged.some((entry) => entry.fields.step === 'busy-probe-unavailable')).toBe(true)
   })
 
   it('初判超时后同一问再问一次（只一次），仍超时才判失败', async () => {

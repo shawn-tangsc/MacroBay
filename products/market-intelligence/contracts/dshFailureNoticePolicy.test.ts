@@ -17,7 +17,7 @@ describe('DSH 报错的通知分层', () => {
   it('keeps task-level failures on their own task notice — never a second notification', () => {
     const taskCodes = allCodes.filter((code) => dshFailureNoticePolicy[code].layer === 'task')
     // 冷启动那三档（还没起好 / 没发出去 / 读不到回答）也是这一跑自己的事，不许升级成系统通知。
-    expect(taskCodes).toEqual(['dsh-unauthorized', 'dsh-bot-not-found', 'dsh-route-not-found', 'dsh-handshake-headers-too-large', 'dsh-endpoint-method', 'dsh-bot-id-unresolved', 'dsh-not-ready', 'dsh-send-timeout', 'dsh-read-timeout', 'dsh-run-timeout', 'dsh-run-failed', 'dsh-run-stopped', 'dsh-empty-output', 'dsh-output-truncated'])
+    expect(taskCodes).toEqual(['dsh-unauthorized', 'dsh-bot-not-found', 'dsh-route-not-found', 'dsh-handshake-headers-too-large', 'dsh-endpoint-method', 'dsh-bot-id-unresolved', 'dsh-not-ready', 'dsh-send-timeout', 'dsh-read-timeout', 'dsh-queue-timeout', 'dsh-run-timeout', 'dsh-run-not-started', 'dsh-run-failed', 'dsh-run-stopped', 'dsh-empty-output', 'dsh-output-truncated'])
     for (const code of taskCodes) {
       // 任务级永远不新开系统通知，也不自己额外推手机（它随任务自己那条通知走）。
       expect(dshFailureNoticePolicy[code].phone, code).toBe(false)

@@ -17,6 +17,44 @@ const transport = (overrides: Partial<DshInvocationTransport> = {}): DshInvocati
   ...overrides
 })
 
+describe('队列每一跳（2026-12-13 真机：ask 卡在 port 这一跳，日志里分不出是排队还是没发出去）', () => {
+  it('排队有上限：前一笔不回来时，后一笔按 dsh-queue-timeout 具名失败，不等满预算', async () => {
+    // 第一笔永远不回来（宿主不应答）。
+    const postMessage = vi.fn(async () => await new Promise<never>(() => undefined))
+    const logs: Array<{ event: string; fields: Record<string, unknown> }> = []
+    const port = createDshInvocationPort({
+      transport: transport({ postMessage }), queueWaitMs: 20, sleep: async () => undefined,
+      log: (event, fields) => { logs.push({ event, fields }) }
+    })
+    void port.invoke({ botId: 'zodiac-snake', idempotencyKey: 'post-a', text: 'x', timeoutMs: 5_000 })
+    const begin = Date.now()
+    const second = await port.invoke({ botId: 'zodiac-snake', idempotencyKey: 'post-b', text: 'y', timeoutMs: 5_000 })
+    const waited = Date.now() - begin
+    expect(second.outcome.state).toBe('failed')
+    expect((second.outcome as { code?: string }).code).toBe('dsh-queue-timeout')
+    // 关键：**不等满 5 秒预算**（红证：把上限去掉，这里会等满 5 秒）。
+    expect(waited).toBeLessThan(1_000)
+    // 四态日志能按单串起来。
+    const events = logs.map((entry) => entry.event)
+    expect(events).toContain('dsh-invocation-queued')
+    expect(events).toContain('dsh-invocation-dequeued')
+    expect(logs.some((entry) => entry.fields.key === 'post-b')).toBe(true)
+  })
+
+  it('放弃的排队位不会在轮到时真的发出去（取消，不占同一个 bot）', async () => {
+    let release: (() => void) | undefined
+    const postMessage = vi.fn(async () => await new Promise<never>((resolve) => { release = () => resolve(undefined as never) }))
+    const port = createDshInvocationPort({ transport: transport({ postMessage }), queueWaitMs: 10, sleep: async () => undefined })
+    void port.invoke({ botId: 'zodiac-snake', idempotencyKey: 'post-a', text: 'x', timeoutMs: 5_000 })
+    const second = await port.invoke({ botId: 'zodiac-snake', idempotencyKey: 'post-b', text: 'y', timeoutMs: 5_000 })
+    expect((second.outcome as { code?: string }).code).toBe('dsh-queue-timeout')
+    release?.()
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    // 只有第一笔真发出去过；被放弃的那一笔到点也不许补发。
+    expect(postMessage).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('DSH 调用端口', () => {
   it('returns the text of a 200-already-terminal run without waiting', async () => {
     const postMessage = vi.fn(async () => ({

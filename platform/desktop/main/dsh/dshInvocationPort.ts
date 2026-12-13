@@ -154,12 +154,67 @@ export function createDshInvocationPort(deps: Readonly<{
   idleProbeMs?: number
   /** 开 part 的结果出口（成功/忙/失败都发一次）：组合根据此落一行结构化日志。 */
   onFreshPart?: (event: DshFreshPartEvent) => void
+  /**
+   * 队列每一跳的日志出口（2026-12-13 真机：ask 卡在 port 这一跳，日志里分不出是排队还是没发出去）。
+   * 每一跳四态各一行，带 botId 与幂等键，能按单串起来：queued → sent → dequeued／cancelled。
+   */
+  log?: (event: string, fields: Record<string, unknown>) => void
+  /**
+   * 排队等上一个调用的上限（**不许无限等**）。不传就用卡死判据那个值，
+   * 免得再添一个凭空的数字：同一个人上一轮跑太久时，这一问应当具名失败，而不是被吊死。
+   */
+  queueWaitMs?: number
 }>): DshInvocationPort {
   const now = deps.now ?? (() => Date.now())
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms) }))
   const idleProbeMs = deps.idleProbeMs ?? dshWatchdogPolicy.idleProbeMs
   // 同一 bot 串行：前一笔没回来之前，后一笔在这里排队（不是并发）。
   const queues = new Map<string, Promise<unknown>>()
+  const queueWaitMs = deps.queueWaitMs ?? idleProbeMs
+  const logHop = (event: string, fields: Record<string, unknown>): void => { deps.log?.(event, fields) }
+
+  /**
+   * 排队 + 执行，但**排队要有上限**（2026-12-13 真机：ask 在 port 这一跳等满 45 秒，日志里一行都没有）。
+   *
+   * 等不到就具名返回 `dsh-queue-timeout`（`runExclusive.skipped`），并把这一个排队位标记成 cancelled——
+   * 它轮到时**不会真的发出去**，也就不会在放弃之后还占着同一个 bot。
+   */
+  const runExclusiveQueued = async <T>(
+    botId: string, idempotencyKey: string | undefined,
+    task: () => Promise<T>,
+    skipped: T
+  ): Promise<T> => {
+    const busy = queues.has(botId)
+    if (busy) logHop('dsh-invocation-queued', { bot: botId, key: idempotencyKey ?? null })
+    const previous = queues.get(botId) ?? Promise.resolve()
+    const state = { started: false, cancelled: false }
+    const current = previous.then(() => {
+      if (state.cancelled) { logHop('dsh-invocation-cancelled', { bot: botId, key: idempotencyKey ?? null }); return skipped }
+      state.started = true
+      logHop('dsh-invocation-sent', { bot: botId, key: idempotencyKey ?? null })
+      return task()
+    })
+    queues.set(botId, current.catch(() => undefined))
+    try {
+      // 排队上限只约束「还没开始」的那一段；开始之后由调用方自己的 deadline 管。
+      if (busy) {
+        let timer: ReturnType<typeof setTimeout> | undefined
+        const expired = new Promise<'waiting' | 'expired'>((resolve) => {
+          timer = setTimeout(() => resolve('expired'), queueWaitMs)
+        })
+        const raced = await Promise.race([current.then(() => 'waiting' as const), expired])
+        if (timer !== undefined) clearTimeout(timer)
+        if (raced === 'expired' && !state.started) {
+          state.cancelled = true
+          logHop('dsh-invocation-dequeued', { bot: botId, key: idempotencyKey ?? null, reason: 'queue-timeout' })
+          return skipped
+        }
+      }
+      return await current
+    } finally {
+      if (queues.get(botId) === current) queues.delete(botId)
+    }
+  }
 
   const runExclusive = async <T>(botId: string, task: () => Promise<T>): Promise<T> => {
     const previous = queues.get(botId) ?? Promise.resolve()
@@ -238,7 +293,7 @@ export function createDshInvocationPort(deps: Readonly<{
       })
     },
 
-    invoke: (input) => runExclusive(input.botId, async () => {
+    invoke: (input) => runExclusiveQueued(input.botId, input.idempotencyKey, async () => {
       /**
        * **发送这一跳也要有上限**（用户 2026-12-08 05:2x：冷启动时消息没送进去，运行卡在 running 47 分钟）。
        *
@@ -294,7 +349,10 @@ export function createDshInvocationPort(deps: Readonly<{
         outcome: dshOutcomeOf(current, { timedOut, ...(neverStarted ? { neverStarted: true } : {}) })
       })
       // 200 = 已经终态：不用等，直接映射。
-      if (posted.status === 200 && TERMINAL.has(snapshot.status)) return settle(snapshot, false)
+      if (posted.status === 200 && TERMINAL.has(snapshot.status)) {
+        logHop('dsh-invocation-dequeued', { bot: input.botId, key: input.idempotencyKey ?? null, reason: 'terminal' })
+        return settle(snapshot, false)
+      }
       while (now() < deadline) {
         await sleep(input.pollMs ?? 2_000)
         snapshot = (await bounded(deps.transport.readRun(posted.runId), input.pollMs ?? 2_000)) ?? snapshot
@@ -322,6 +380,15 @@ export function createDshInvocationPort(deps: Readonly<{
         }
       }
       return settle(snapshot, true, !sawProgress)
+    }, {
+      runId: input.botId,
+      replayed: false,
+      mode: 'queued' as const,
+      fieldNames: [],
+      outcome: {
+        state: 'failed' as const, runId: input.botId, code: 'dsh-queue-timeout' as const,
+        detail: `another run for ${input.botId} did not finish within ${queueWaitMs}ms (queue wait cap)`, retryable: true
+      }
     })
   })
 }

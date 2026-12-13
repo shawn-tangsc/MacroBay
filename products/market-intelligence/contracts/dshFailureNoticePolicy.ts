@@ -39,6 +39,8 @@ export type DshFailureCode =
   | 'dsh-not-ready'
   | 'dsh-send-timeout'
   | 'dsh-read-timeout'
+  // 2026-12-13：同一 bot 的上一跳没回来，这一跳排队等超（具名，不再吊死）。
+  | 'dsh-queue-timeout'
   | 'dsh-run-timeout'
   /**
    * 「从未开始」：一轮跑完 120 秒都没有任何进展事件。
@@ -74,6 +76,7 @@ export const dshFailureNoticePolicy: Readonly<Record<DshFailureCode, DshFailureN
   'dsh-not-ready': Object.freeze({ layer: 'task', phone: false }),
   'dsh-send-timeout': Object.freeze({ layer: 'task', phone: false }),
   'dsh-read-timeout': Object.freeze({ layer: 'task', phone: false }),
+  'dsh-queue-timeout': Object.freeze({ layer: 'task', phone: false }),
   'dsh-run-timeout': Object.freeze({ layer: 'task', phone: false }),
   'dsh-run-not-started': Object.freeze({ layer: 'task', phone: false }),
   'dsh-run-failed': Object.freeze({ layer: 'task', phone: false }),
@@ -95,6 +98,7 @@ export const dshFailureCopySegment: Readonly<Record<DshFailureCode, string>> = O
   'dsh-not-ready': 'not-ready',
   'dsh-send-timeout': 'send-timeout',
   'dsh-read-timeout': 'read-timeout',
+  'dsh-queue-timeout': 'read-timeout',
   'dsh-run-timeout': 'run-timeout',
   'dsh-run-not-started': 'run-not-started',
   'dsh-run-failed': 'run-failed',

@@ -271,27 +271,6 @@ export function createPostWorkflow(input: Readonly<{
     }
     const overBudget = (): boolean => clock() - startedAt > POST_TOTAL_BUDGET_MS
 
-    /**
-     * 目标 bot 上一轮还在跑时**先等它空出来**再到点（2026-12-13 真机：inFlightTurns:1，新问排队 45 秒等不到）。
-     *
-     * 返回 'busy' 表示等到预算用完它还在跑——这时必须说清是「在跑上一轮、这段没轮到它」，
-     * 不许说成「问到了没答」，更不许说「已受理」。
-     */
-    async function waitUntilIdle(budgetMs: number): Promise<'idle' | 'busy'> {
-      const current = context.inFlightTurns
-      if (current === undefined) return 'idle'
-      if ((current() ?? 0) <= 0) return 'idle'
-      log('ask-bot-post-step', { requestKey: context.requestKey, step: 'wait-busy', chars: 0, outcome: 'busy', ms: 0 })
-      // 等的是**真实时间**（setTimeout），所以用 Date.now：注入的 clock 在用例里是冻结的，
-      // 用它算截止点会永远等下去（上一个版本就这么把用例卡死了）。
-      const deadlineAt = Date.now() + budgetMs
-      while (Date.now() < deadlineAt) {
-        await new Promise((resolve) => setTimeout(resolve, Math.min(2_000, Math.max(1, deadlineAt - Date.now()))))
-        if ((current() ?? 0) <= 0) return 'idle'
-      }
-      return (current() ?? 0) <= 0 ? 'idle' : 'busy'
-    }
-
     async function ask(step: string, question: string): Promise<string | undefined> {
       lastStep = step
       if (overBudget()) {
@@ -304,13 +283,10 @@ export function createPostWorkflow(input: Readonly<{
       // 长问（要读素材再判断）用 120 秒那一档；其余要一句回执的仍 45 秒；建群 90 秒在 groupCreate 那一处。
       const waitedMs = questionTimeoutFor(step)
       const begin = clock()
-      // ① 它上一轮还在跑就先等：**不许硬发再判超时**（真机 inFlightTurns:1，45 秒等不到就断了）。
-      const busyFor = await waitUntilIdle(waitedMs)
-      if (busyFor === 'busy') {
-        logStep(step, question.length, 'busy-timeout', clock() - begin)
-        await report('timeout', postTimeoutSentence({ step, target: context.botName, waitedMs: clock() - begin, busy: true }))
-        return undefined
-      }
+      // 2026-12-13 巳蛇指出：`inFlightTurns` 是**读者这一轮的频道回合**（恒为 1），不是目标 bot 的调用队列，
+      // 拿它判「目标在忙」是错的——那一版已经撤回。现在**没有判据**能在这里看到目标 bot 的队列；
+      // 真正的判据在 port 侧（排队上限＋`dsh-invocation-queued／sent／dequeued` 四态日志＋`dsh-queue-timeout`），
+      // 这里只如实记一行「无法区分」，不许用假的忙闲去拖时间。
       let raced = await withQuestionDeadline(askWithStatus(question), waitedMs)
       if (!raced.ok && LONG_QUESTION_STEPS.has(step)) {
         // ② 长问超时**自己再问一次（只一次，不循环）**，仍超时才算失败。
@@ -319,6 +295,8 @@ export function createPostWorkflow(input: Readonly<{
       }
       if (!raced.ok) {
         logStep(step, question.length, 'timeout', clock() - begin)
+        // 无判据：这一超时是「它在跑上一轮」还是「问到了没答」，工作流这层分不出来（只在 port 日志里有）。
+        log('ask-bot-post-step', { requestKey: context.requestKey, step: 'busy-probe-unavailable', chars: 0, outcome: 'timeout', ms: clock() - begin })
         await report('timeout', postTimeoutSentence({ step, target: context.botName, waitedMs: clock() - begin }))
         return undefined
       }
