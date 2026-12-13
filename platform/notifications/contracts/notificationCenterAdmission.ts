@@ -45,20 +45,3 @@ export function centerAdmissionFromCatalog(
   const entry = catalog?.get(eventTypeId)
   return entry === undefined ? true : centerAdmissionOf(entry, variant)
 }
-
-/**
- * 写端：这条提交要不要**真的落库**（2026-12-12 用户：「只有失败才记录」）。
- *
- * 常态事件根本不建记录——不占额度、不参与去重、不推手机、不进中心。
- * 唯一例外是「发布频道」的锚点记录（`deliver: false`）：它不投递，只为重投核对版次而存在，
- * 而且进记录时会被摘掉中心那一面（见 `notificationCopyGate` 之后的面处理）。
- */
-export function shouldPersistNotification(input: {
-  catalog: { get: (id: string) => { id: string; category: NotificationCategory; criticalFact?: boolean; diagnostic?: boolean; bodyKeyByVariant?: Readonly<Record<string, string>> } | undefined } | undefined
-  eventTypeId: string
-  variant?: string
-  deliver: boolean
-}): boolean {
-  if (!input.deliver) return true
-  return centerAdmissionFromCatalog(input.catalog, input.eventTypeId, input.variant)
-}
