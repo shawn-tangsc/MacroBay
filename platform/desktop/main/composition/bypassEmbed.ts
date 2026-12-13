@@ -32,6 +32,7 @@ import { createDshBotPost } from '../bypassEmbed/bypassEmbedDsBotPost'
 import { checkStaleWorkAfterChannelTurn, checkStaleWorkOnStartup } from './staleWorkWiring'
 import { readGeneratedBypassRoles } from '../bypassEmbed/bypassEmbedGeneratedRoles'
 import { startNewPartOnReady } from '../bypassEmbed/bypassEmbedDsBotNewPart'
+import { hideSelfCheckBotOnReady } from '../bypassEmbed/bypassEmbedSelfCheckHidden'
 import { createBypassMcpToolsProvider } from './bypassMcpToolsProvider'
 import { runDsBotStartupOnce } from '../bypassEmbed/bypassEmbedDsBotStartupOnce'
 import { createBypassRosterIpcApi } from '../bypassEmbed/bypassEmbedRosterApi'
@@ -176,6 +177,8 @@ export function createBypassEmbedComposition(input: {
       // ready 也顺手点火一次（自检模块有 once 闸，重复触发只跑一次）。
       triggerSelfCheck()
       checkStaleWorkOnStartup((event, fields) => getPlatformLog().log('info', `bypass-embed.${event}`, fields ?? {}))
+      // 「自检·系统」默认藏在侧栏外（用户 2026-12-13）；已经藏着就一条请求都不发。
+      void hideSelfCheckBotOnReady({ url, dshHome, fetchImpl: getPlatformFetch(), log: (event, fields) => getPlatformLog().log('info', `bypass-embed.${event}`, fields ?? {}) })
       // 启动换段：每次应用启动切一次（用户 2026-12-13 定）；ready 会重复触发，闸在模块里。
       startNewPartOnReady({ url, dshHome, fetchImpl: getPlatformFetch(), log: (event, fields) => getPlatformLog().log('info', `bypass-embed.${event}`, fields ?? {}) })
       // 能力项那条路已撤：ask_bot 并进产品那台 MCP 服务；这里只留一行说明工具落点。

@@ -5,7 +5,7 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { ensureSelfCheckBot, findBotIdByName, shouldRunSelfCheckToday, SELF_CHECK_BOT_NAME } from './dshSelfCheckBot'
+import { ensureSelfCheckBot, findBotIdByName, hideSelfCheckBot, shouldRunSelfCheckToday, SELF_CHECK_BOT_NAME } from './dshSelfCheckBot'
 
 /**
  * 自检探针「发到哪、多久一次」（用户 2026-12-07）：
@@ -13,7 +13,7 @@ import { ensureSelfCheckBot, findBotIdByName, shouldRunSelfCheckToday, SELF_CHEC
  *  - 同一自然日最多一次（跨进程持久），dev 反复重启不再刷「在吗」。
  */
 
-function dshHomeWith(bots: Array<{ id: string; name: string }>): string {
+function dshHomeWith(bots: Array<{ id: string; name: string; hidden?: boolean }>): string {
   const home = mkdtempSync(join(tmpdir(), 'mb-selfcheck-'))
   mkdirSync(join(home, 'bot'), { recursive: true })
   writeFileSync(
@@ -88,5 +88,62 @@ describe('装配守卫：探针不许再发进卯兔', () => {
     expect(module).toContain('shouldRunSelfCheckToday')
     expect(module).toContain('ensureSelfCheckBot')
     expect(module).toContain("SELF_CHECK_BOT_NAME = '自检·系统'")
+  })
+})
+
+describe('「自检·系统」默认藏在侧栏外（用户 2026-12-13）', () => {
+  it('已经藏着 → 一条请求都不发', async () => {
+    const home = dshHomeWith([{ id: 'session-selfcheck', name: SELF_CHECK_BOT_NAME, hidden: true }])
+    const calls: string[] = []
+    const result = await hideSelfCheckBot({
+      dshHome: home,
+      post: async (endpoint) => { calls.push(endpoint); return null }
+    })
+    expect(result).toEqual({ found: true, changed: false })
+    expect(calls).toEqual([])
+  })
+
+  it('还没藏 → 用 DSH 自己的侧栏标记 set-flags 藏起来', async () => {
+    const home = dshHomeWith([{ id: 'session-selfcheck', name: SELF_CHECK_BOT_NAME }])
+    const calls: Array<{ endpoint: string; payload: Record<string, unknown> }> = []
+    const result = await hideSelfCheckBot({
+      dshHome: home,
+      post: async (endpoint, payload) => {
+        calls.push({ endpoint, payload })
+        return new Response(JSON.stringify({ ok: true }), { status: 200 })
+      }
+    })
+    expect(result).toEqual({ found: true, changed: true })
+    expect(calls).toEqual([{ endpoint: 'set-flags', payload: { id: 'session-selfcheck', hidden: true } }])
+  })
+
+  it('存档里还没有这一只 → 什么都不发（它会在第一次自检时被建出来）', async () => {
+    const home = dshHomeWith([])
+    const calls: string[] = []
+    const result = await hideSelfCheckBot({ dshHome: home, post: async (endpoint) => { calls.push(endpoint); return null } })
+    expect(result).toEqual({ found: false, changed: false })
+    expect(calls).toEqual([])
+  })
+
+  it('藏失败要带具名原因，不静默', async () => {
+    const home = dshHomeWith([{ id: 'session-selfcheck', name: SELF_CHECK_BOT_NAME }])
+    const result = await hideSelfCheckBot({
+      dshHome: home,
+      post: async () => new Response('nope', { status: 403 })
+    })
+    expect(result).toMatchObject({ found: true, changed: false, failure: 'status 403' })
+  })
+
+  it('新建那一步：建完立刻藏（同一轮里不留给下一次启动）', async () => {
+    const home = dshHomeWith([])
+    const endpoints: string[] = []
+    await ensureSelfCheckBot({
+      dshHome: home,
+      post: async (endpoint) => {
+        endpoints.push(endpoint)
+        return new Response(JSON.stringify({ ok: true, value: { id: 'session-selfcheck-new' } }), { status: 200 })
+      }
+    })
+    expect(endpoints).toEqual(['create-bot', 'set-flags'])
   })
 })

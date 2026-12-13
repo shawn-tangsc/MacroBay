@@ -23,19 +23,51 @@ import { join } from 'node:path'
 
 export const SELF_CHECK_BOT_NAME = '自检·系统'
 
-type BotRow = { id?: unknown; name?: unknown }
+type BotRow = { id?: unknown; name?: unknown; hidden?: unknown }
 
-/** 从 bot 存档里按名字找 id（本机文件，不经过网络）。 */
-export function findBotIdByName(dshHome: string, name: string): string | undefined {
+/** 从 bot 存档里按名字读一只（本机文件，不经过网络）：id 与侧栏隐藏位。 */
+export function readBotByName(dshHome: string, name: string): { id: string; hidden: boolean } | undefined {
   try {
     const parsed = JSON.parse(readFileSync(join(dshHome, 'bot', 'state.json'), 'utf8')) as { bots?: Record<string, BotRow> }
     for (const bot of Object.values(parsed.bots ?? {})) {
-      if (bot.name === name && typeof bot.id === 'string') return bot.id
+      if (bot.name === name && typeof bot.id === 'string') return { id: bot.id, hidden: bot.hidden === true }
     }
     return undefined
   } catch {
     return undefined
   }
+}
+
+/** 从 bot 存档里按名字找 id（本机文件，不经过网络）。 */
+export function findBotIdByName(dshHome: string, name: string): string | undefined {
+  return readBotByName(dshHome, name)?.id
+}
+
+export type HideSelfCheckBotResult = {
+  /** 存档里有没有这一只。没有就不发任何请求（它会在第一次自检时被建出来）。 */
+  found: boolean
+  /** 这次是不是真的改了（已经藏着就不改）。 */
+  changed: boolean
+  failure?: string
+}
+
+/**
+ * 把「自检·系统」在侧栏里藏起来（用户 2026-12-13：它只服务探针，不该出现在角色列表里）。
+ *
+ * 用 DSH 自己的侧栏标记 `set-flags { id, hidden: true }`——与用户手动「隐藏」同一个字段，
+ * 不是我们自己发明的屏蔽；藏着之后它照常能被探针投递（隐藏只影响侧栏）。
+ */
+export async function hideSelfCheckBot(input: {
+  dshHome: string
+  post: (endpoint: string, payload: Record<string, unknown>) => Promise<Response | null>
+}): Promise<HideSelfCheckBotResult> {
+  const bot = readBotByName(input.dshHome, SELF_CHECK_BOT_NAME)
+  if (bot === undefined) return { found: false, changed: false }
+  if (bot.hidden) return { found: true, changed: false }
+  const response = await input.post('set-flags', { id: bot.id, hidden: true })
+  if (response === null) return { found: true, changed: false, failure: 'no response' }
+  if (response.status !== 200) return { found: true, changed: false, failure: `status ${response.status}` }
+  return { found: true, changed: true }
 }
 
 /** 同一天最多探一次（跨进程）。返回 false = 今天已经探过。 */
@@ -94,6 +126,8 @@ export async function ensureSelfCheckBot(input: {
   }
   const botId = typeof body.value?.id === 'string' ? body.value.id : ''
   if (botId === '') return { ok: false, detail: 'create-bot returned no id' }
+  // 新那一只立刻藏起来（用户 2026-12-13）：默认就不占侧栏一行。藏不上不影响探针，也不报错。
+  await input.post('set-flags', { id: botId, hidden: true }).catch(() => null)
   return { ok: true, botId, created: true }
 }
 
