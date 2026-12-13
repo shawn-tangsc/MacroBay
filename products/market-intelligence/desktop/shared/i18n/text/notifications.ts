@@ -273,7 +273,7 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [BODY(IDS.marketStateRelativeStrength, 'leaderChange')]: '{current} overtook {previous} and now leads on the 24-hour return ({current} {currentReturn}%, {previous} {previousReturn}%).',
     [BODY(IDS.marketStateRelativeStrength, 'btcEth')]: '{current} overtook {previous} ({current} {currentReturn}%, {previous} {previousReturn}%).',
     [REASON(IDS.marketStateRelativeStrength)]: 'The 24-hour ordering of two lines flipped; the chart marks where.',
-    [TITLE(IDS.marketStateRegimeChanged)]: 'Market state · environment changed',
+    [TITLE(IDS.marketStateRegimeChanged)]: 'Market state · Environment changed',
     [BODY(IDS.marketStateRegimeChanged, 'risk-off')]: storyCopy['en-US']['risk-off'],
     [BODY(IDS.marketStateRegimeChanged, 'discount-rate')]: storyCopy['en-US']['discount-rate'],
     [BODY(IDS.marketStateRegimeChanged, 'risk-on')]: storyCopy['en-US']['risk-on'],
