@@ -106,7 +106,7 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [REASON(IDS.marketStateRelativeStrength)]: '两条线的 24 小时先后翻转，图上同一位置有标记。',
     // 盘中环境通知（用户 2026-12-13）：第二行就是新档自己的描述句——与跨资产卡判读读**同一份**
     // （`crossAssetReadingStoryCopy`），不复制、不另写；标题与理由是平台结构要求的另外两句。
-    [TITLE(IDS.marketStateRegimeChanged)]: '市场状态 · 市场状态变了',
+    [TITLE(IDS.marketStateRegimeChanged)]: '市场状态 · 环境变了',
     [BODY(IDS.marketStateRegimeChanged, 'risk-off')]: storyCopy['zh-CN']['risk-off'],
     [BODY(IDS.marketStateRegimeChanged, 'discount-rate')]: storyCopy['zh-CN']['discount-rate'],
     [BODY(IDS.marketStateRegimeChanged, 'risk-on')]: storyCopy['zh-CN']['risk-on'],
@@ -273,7 +273,7 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [BODY(IDS.marketStateRelativeStrength, 'leaderChange')]: '{current} overtook {previous} and now leads on the 24-hour return ({current} {currentReturn}%, {previous} {previousReturn}%).',
     [BODY(IDS.marketStateRelativeStrength, 'btcEth')]: '{current} overtook {previous} ({current} {currentReturn}%, {previous} {previousReturn}%).',
     [REASON(IDS.marketStateRelativeStrength)]: 'The 24-hour ordering of two lines flipped; the chart marks where.',
-    [TITLE(IDS.marketStateRegimeChanged)]: 'Market state · Market state changed',
+    [TITLE(IDS.marketStateRegimeChanged)]: 'Market state · environment changed',
     [BODY(IDS.marketStateRegimeChanged, 'risk-off')]: storyCopy['en-US']['risk-off'],
     [BODY(IDS.marketStateRegimeChanged, 'discount-rate')]: storyCopy['en-US']['discount-rate'],
     [BODY(IDS.marketStateRegimeChanged, 'risk-on')]: storyCopy['en-US']['risk-on'],
