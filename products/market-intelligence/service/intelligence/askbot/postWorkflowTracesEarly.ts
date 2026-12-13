@@ -1,4 +1,8 @@
+import type { GroupRoomRef, GroupTailResult } from '@platform/desktop/main/bypassEmbed/bypassEmbedGroupRead'
+
+import { groupTailText } from './postGroupMaterial'
 import { capturePostOutline, outlineQuestion, OUTLINE_TIMEOUT_MS } from './postParallelBaton'
+import { parseOutline } from './postWorkflowPrompts'
 import { withQuestionDeadline } from './postWorkflowTimeouts'
 
 /**
@@ -32,4 +36,53 @@ export async function captureTracesEarly(input: Readonly<{
     log: input.log
   })
   return captured
+}
+
+/**
+ * 群原文里的那份大纲（2026-12-13 用户指出：群里那条审稿消息的大纲是**全的**，我们却记成空）。
+ *
+ * 抓的源以前只有群里的**摘要行**（50 字），整条消息在群原文里——所以这里从原文里解析，
+ * 摘要只作补充。只返回**真解析出来**的键：解析不出的不写，免得用 null 把已有值盖掉。
+ */
+export function outlineTracesOfGroupText(text: string): Record<string, unknown> {
+  const outline = parseOutline(text)
+  return {
+    ...(outline.chainSteps === null ? {} : { chainSteps: outline.chainSteps }),
+    ...(outline.beats === null ? {} : { beats: outline.beats }),
+    ...(outline.segments === null ? {} : { segments: outline.segments }),
+    ...(outline.segmentNames == null ? {} : { segmentNames: outline.segmentNames }),
+    ...(outline.round == null ? {} : { reviewRounds: outline.round })
+  }
+}
+
+/** 读一次群原文，把解析得出来的大纲三项补进这一版（读不到就什么都不做，不留假值）。 */
+export async function supplementOutlineFromGroup(input: Readonly<{
+  readGroupTail?: (request: Readonly<{ ref: GroupRoomRef; limit?: number }>) => Promise<GroupTailResult>
+  groupName: string
+  groupRoomId?: string
+}>): Promise<Record<string, unknown> | undefined> {
+  if (input.readGroupTail === undefined || input.groupName === '') return undefined
+  try {
+    const result = await input.readGroupTail({ ref: { name: input.groupName, ...(input.groupRoomId === undefined ? {} : { roomId: input.groupRoomId }) }, limit: 50 })
+    if (!result.ok) return undefined
+    const traces = outlineTracesOfGroupText(groupTailText(result))
+    return Object.keys(traces).length === 0 ? undefined : traces
+  } catch {
+    return undefined
+  }
+}
+
+/** 读群原文 → 解析那份大纲 → 直接写进这一版（一次读，不提问；解析不出就不写）。 */
+export async function supplementTracesIntoBoard(input: Readonly<{
+  board?: Readonly<{ setVersionTraces?: (postId: string, version: number, traces: Readonly<Record<string, unknown>>) => void }>
+  requestKey: string
+  readGroupTail?: (request: Readonly<{ ref: GroupRoomRef; limit?: number }>) => Promise<GroupTailResult>
+  groupName: string
+  groupRoomId?: string
+}>): Promise<void> {
+  const traces = await supplementOutlineFromGroup({
+    ...(input.readGroupTail === undefined ? {} : { readGroupTail: input.readGroupTail }),
+    groupName: input.groupName, ...(input.groupRoomId === undefined ? {} : { groupRoomId: input.groupRoomId })
+  })
+  if (traces !== undefined) input.board?.setVersionTraces?.(input.requestKey, 1, traces)
 }

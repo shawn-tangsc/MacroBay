@@ -178,50 +178,9 @@ export function outlineQuestion(): string {
   ].join('\n')
 }
 
-type OutlineStep = Readonly<{ n: number; step: string; text: string }>
-export type OutlineTraces = Readonly<{
-  chainSteps: readonly OutlineStep[] | null
-  beats: Readonly<{ luo: number; duan: number; shou: number }> | null
-  segments: Readonly<Record<string, readonly [number, number]>> | null
-}>
-
-// 导出：从群回执抄大纲时也要按这六个名字拆行——两处各写一张表就会各拆各的。
-export const STEP_NAMES = ['立卡', '事实', '断', '观点', '预判', '钩子'] as const
-
-/** 解析六步／三拍／五段；缺的整项给 null（键由调用方照写）。 */
-export function parseOutline(text: string): OutlineTraces {
-  const lines = text.split('\n').map((line) => line.trim())
-  const steps: OutlineStep[] = []
-  for (const name of STEP_NAMES) {
-    const n = STEP_NAMES.indexOf(name) + 1
-    const line = lines.find((candidate) => new RegExp(`^${n}\\s*${name}\\s*[：:]`, 'u').test(candidate))
-    const textOf = line === undefined ? '' : (line.split(/[：:]/u).slice(1).join('：').trim())
-    if (textOf !== '' && textOf !== '缺') steps.push(Object.freeze({ n, step: name, text: textOf }))
-  }
-  const beatsLine = lines.find((line) => line.startsWith('三拍'))
-  let beats: OutlineTraces['beats'] = null
-  if (beatsLine !== undefined) {
-    const num = (key: string): number => {
-      const found = new RegExp(`${key}\\s*=\\s*(\\d+)`, 'u').exec(beatsLine)
-      return found === null ? NaN : Number(found[1])
-    }
-    const luo = num('落'), duan = num('断'), shou = num('收')
-    beats = [luo, duan, shou].every((value) => Number.isFinite(value)) ? Object.freeze({ luo, duan, shou }) : null
-  }
-  const segLine = lines.find((line) => line.startsWith('五段'))
-  let segments: OutlineTraces['segments'] = null
-  if (segLine !== undefined) {
-    const found: Record<string, readonly [number, number]> = {}
-    for (const match of segLine.matchAll(/([^\s\[\]：]+)\[(\d+),(\d+)\]/gu)) {
-      found[match[1]!] = Object.freeze([Number(match[2]), Number(match[3])] as [number, number])
-    }
-    segments = Object.keys(found).length === 0 ? null : Object.freeze(found)
-  }
-  return Object.freeze({
-    chainSteps: steps.length === STEP_NAMES.length ? Object.freeze(steps) : null,
-    beats, segments
-  })
-}
+// 大纲解析搬到 `postOutlineTraces`（体积门禁）：这里只转发，调用点一行不用改。
+export { parseOutline, splitTraceBlocks, STEP_NAMES, type OutlineTraces } from './postOutlineTraces'
+export type { OutlineStep } from './postOutlineTraces'
 
 export function parseGroupState(text: string): Readonly<{ members: readonly GroupStateMember[]; parsed: boolean }> {
   const line = text.split('\n').map((raw) => raw.trim()).find((raw) => raw.startsWith('STATE:'))

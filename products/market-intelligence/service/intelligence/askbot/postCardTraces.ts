@@ -1,5 +1,5 @@
 /** 开工卡解析（2026-12-12，从 postWorkflowPrompts 抽出拆分）：一行一项；缺项 null，不替它编。 */
-import { chatSegmentIsDelivery, STEP_NAMES } from './postWorkflowPrompts'
+import { chatSegmentIsDelivery, splitTraceBlocks } from './postWorkflowPrompts'
 /** 开工卡（2026-12-12）：一行一项；缺项 null，不替它编。候选/brief/论证/心情等复杂项暂不给值。 */
 export type CardTraces = Readonly<{
   material: Readonly<{ title: string; source: string; text: string }> | null
@@ -144,10 +144,13 @@ export function outlineTextFromChat(
 
 /** `素材：… 问题：… 读数：…` 挤成一行时按标签拆回多行（只切在标签处，一个字都不改）。 */
 function splitChatItems(body: string): string {
-  // 断点在标签前，也在六步的「<序号><步名>：」前（`大纲：1 立卡：…｜2 事实：…` 要拆成六行）。
-  // 标签断点前面若紧跟着「序号＋空格」，那一步属于六步那条（`4 观点：` 里的「观点」不是卡里的观点项）。
-  const labelPattern = new RegExp(`(?<!\\d\\s)(?=${CHAT_ITEM_LABELS.join('|')}[：:])|(?=\\d\\s*(?:${STEP_NAMES.join('|')})\\s*[：:])`, 'gu')
-  return body.split(labelPattern).map((part) => part.trim()).filter((part) => part !== '').join('\n')
+  // 两件事一起做：① 把「一行写完的整条回执」按标签拆开（含 ｜／| 分隔，2026-12-13 真机）；
+  // ② 再按卡里的标签断行（`素材：…钱怎么办：…` 挤在一行时拆回各自一行）。
+  const blockSplit = splitTraceBlocks(body)
+  const labelPattern = new RegExp(`(?<!\\d\\s)(?=${CHAT_ITEM_LABELS.join('|')}[：:])`, 'gu')
+  return blockSplit.split('\n')
+    .flatMap((line) => line.split(labelPattern))
+    .map((part) => part.trim()).filter((part) => part !== '').join('\n')
 }
 
 /**

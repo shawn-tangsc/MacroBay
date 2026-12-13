@@ -63,6 +63,24 @@ describe('群内回执解析', () => {
   })
 })
 
+describe('真机审稿那条（2026-12-13：一行写完、步名是「开头／转折」）', () => {
+  const line = '结论：过 | 大纲：1 开头：5.21% / 31.4 亿美元是累计存量，24 小时只再烧 21,800 枚 | 2 事实：累计 52.05 百万枚、5.21% 最大供应量 | 3 转折：读者以为供应被砍掉 5.21%，其实是累计口径的旧账 | 4 观点：不是加仓理由 | 5 预判：盯日均销毁量 | 6 钩子：拿旧账当加仓理由，还是等销毁跳档 | 三拍：落=1 断=3 收=6 | 五段：标题／事实／观点／预判／钩子 | 轮次：第 3 轮'
+  const parsed = parseOutline(line)
+
+  it('一行内的竖线先拆开：六步按「序号＋短名」认，步名原样保留', () => {
+    expect(parsed.chainSteps).not.toBeNull()
+    expect(parsed.chainSteps!.map((step) => step.step)).toEqual(['开头', '事实', '转折', '观点', '预判', '钩子'])
+    expect(parsed.chainSteps![2]!.text).toContain('读者以为')
+  })
+
+  it('三拍／五段／轮次同样从这一行里拆出来（五段只给段名就不编偏移）', () => {
+    expect(parsed.beats).toEqual({ luo: 1, duan: 3, shou: 6 })
+    expect(parsed.segmentNames).toEqual(['标题', '事实', '观点', '预判', '钩子'])
+    expect(parsed.segments).toBeNull()
+    expect(parsed.round).toBe(3)
+  })
+})
+
 describe('回执挤成一行（2026-12-12 真机：PASS:ok PUBLISHFAIL:… <结论>… STATE:… CHAT:… 全在一行）', () => {
   const mergedLine = 'PASS:ok PUBLISHFAIL:publish_channel_post 回 invalid-input，本单开场未带一次性 orderPass <结论>定稿已过审，发布失败：缺本单 orderPass</结论> STATE: 白鳞=done|巳蛇=done|青鳞=done CHAT: 巳蛇 · 新闻编辑部 · 判过，七条都逐条过'
 

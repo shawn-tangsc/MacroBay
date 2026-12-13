@@ -11,6 +11,7 @@ import {
   GATE_STYLE_QUESTION, createPostWorkflow, draftFetchQuestion, parseFetchedDraft, parseGateAndStyle, parseGroupState
 } from './postWorkflow'
 import { draftPollQuestion, parseNudgeReply, publishPollQuestion } from './postWorkflowPrompts'
+import { outlineTracesOfGroupText } from './postWorkflowTracesEarly'
 import { acceptNudgeTarget, shouldNudge } from './postWorkflowFetch'
 import { GROUP_CREATE_TIMEOUT_MS } from './groupCreate'
 import {
@@ -143,6 +144,24 @@ describe('开工卡那一问的时机（2026-12-13 真机：拖到发布之后�
     const traces = board.getVersionTraces('liuyao-post-1', 1) as Record<string, unknown>
     expect(traces.material ?? traces.chainSteps).not.toBeNull()
     expect(traces.chainSteps ?? traces.material).toBeTruthy()
+  })
+})
+
+describe('群原文里的大纲（2026-12-13 用户指出：摘要里没有，原文里全有）', () => {
+  it('从原文那条审稿消息里解析出六步／三拍／段名／轮次，解析不出键就不写', () => {
+    const text = [
+      '巳蛇 · 新闻编辑部 · 结论：过 | 大纲：1 开头：5.21% 是累计存量 | 2 事实：累计 52.05 百万枚 | 3 转折：读者以为供应被砍掉 5.21%',
+      '4 观点：不是加仓理由 | 5 预判：盯日均销毁量 | 6 钩子：拿旧账当加仓理由 | 三拍：落=1 断=3 收=6',
+      '五段：标题／事实／观点／预判／钩子 | 轮次：第 3 轮'
+    ].join('\n')
+    const traces = outlineTracesOfGroupText(text)
+    expect((traces.chainSteps as readonly { step: string }[]).map((step) => step.step))
+      .toEqual(['开头', '事实', '转折', '观点', '预判', '钩子'])
+    expect(traces.beats).toEqual({ luo: 1, duan: 3, shou: 6 })
+    expect(traces.segmentNames).toEqual(['标题', '事实', '观点', '预判', '钩子'])
+    expect(traces.reviewRounds).toBe(3)
+    // 只给段名、没给偏移 → 不写 segments（不编假偏移）。
+    expect('segments' in traces).toBe(false)
   })
 })
 

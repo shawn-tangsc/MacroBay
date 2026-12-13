@@ -10,7 +10,7 @@ import {
 } from './publishGroupRequest'
 import { CANDIDATE_BOT, capturePostOutline, createStallNudge, dispatchParallel, outlineQuestion, OUTLINE_TIMEOUT_MS } from './postParallelBaton'
 import { batonHintsFromChat } from './postCardTraces'
-import { captureTracesEarly } from './postWorkflowTracesEarly'
+import { captureTracesEarly, supplementTracesIntoBoard } from './postWorkflowTracesEarly'
 import { type AgentRole } from '../../../contracts/agentRoles'
 import type { AppendVersionInput, CreatePostInput, PublishAttemptResult, PublishPostState } from '../../../contracts/publishBoard'
 
@@ -473,6 +473,7 @@ export function createPostWorkflow(input: Readonly<{
       const at = new Date(done?.at ?? clock()).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })
       const ok = done?.status === 'sent'
       if (!fetched.reviewPassed) console.warn(JSON.stringify({ marker: 'published-without-review', requestKey: context.requestKey }))
+      await supplementTracesIntoBoard({ ...(input.board === undefined ? {} : { board: input.board }), requestKey: context.requestKey, ...(context.readGroupTail === undefined ? {} : { readGroupTail: context.readGroupTail }), groupName: groupNameForCleanup ?? groupName ?? '', ...(groupRoomId === undefined ? {} : { groupRoomId }) })
       input.board?.setVersionTraces?.(context.requestKey, 1, {
         ...(fetched.chat.length === 0 ? {} : { groupChat: fetched.chat }),
         ...(fetched.cardLines.length === 0 ? {} : { groupCard: fetched.cardLines }),
