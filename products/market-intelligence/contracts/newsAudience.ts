@@ -54,3 +54,71 @@ export function newsAudienceTextOf(answer: unknown): string | undefined {
 export function resolveNewsAudienceText(analysis: unknown, scoring: unknown): string | undefined {
   return newsAudienceTextOf(analysis) ?? newsAudienceTextOf(scoring)
 }
+
+/**
+ * 「谁最关心 / 谁受损 / 谁受益」三小项（用户 2026-12-14 拍板）。
+ *
+ * 为什么并进同一问、不新开一问：三样是同一个判断的三面（这条跟谁有关），拆成三次调用要多花
+ * 一次模型调用，还很容易三处互相矛盾；问一次、按 `|` 切三段，缺哪段只缺哪段。
+ *
+ * 这一层只做**形状**（切三段、去编号、去引号、空段当缺席），不建人群词表、不做同义词归一
+ * ——与「不许用规则卡 AI 输出」同一条线。
+ */
+export type NewsAudienceGroups = Readonly<{
+  /** 谁最关心：6–12 字的名词短语（沿用上面那个 12 字上限）。 */
+  cared?: string
+  /** 谁受损：点名群体 + 一句损在哪。 */
+  harmed?: string
+  /** 谁受益：点名群体 + 一句受益在哪。 */
+  benefited?: string
+}>
+
+/** 明确的「这一项没有」写法：**是缺席，不是内容**，不写空串冒充回答。 */
+const AUDIENCE_ABSENT_MARKS = /^(?:无|没有|暂无|不知道|不详|不适用|不涉及|none|n\/a|-{1,2}|—{1,2})$/iu
+
+/** 去掉口头编号与项名（「② 谁受损：」这类），只留内容。 */
+function stripAudienceListMarker(part: string): string {
+  return part
+    .replace(/^\s*[①②③④⑤1-5][.、)）:：]?\s*/u, '')
+    .replace(/^\s*(?:谁最关心|谁受损|谁受益|最关心|受损|受益)\s*[:：]\s*/u, '')
+    .replace(WRAPPING_QUOTES, '')
+    .replace(/\s+/gu, ' ')
+    .trim()
+}
+
+/**
+ * 三小项答案 → 三段；缺的就缺席。
+ *
+ * - 只写了一段（旧口径）→ 只当「谁最关心」，另两项缺席；
+ * - 某段写成「无 / 不知道」→ 那一段缺席，**不写占位串**；
+ * - 识别不出人群名的「谁最关心」按既有规则丢掉（`newsAudienceTextOf` 负责 12 字与标点判定）。
+ */
+export function parseNewsAudienceGroups(answer: unknown): NewsAudienceGroups {
+  if (typeof answer !== 'string') return Object.freeze({})
+  const parts = answer
+    .replace(/```[a-zA-Z]*/gu, ' ')
+    .split(/[|｜]/u)
+    .map(stripAudienceListMarker)
+  const first = parts[0]?.replace(/[的\s]+$/u, '').trim()
+  // 「无 / 不知道」在第一项也是缺席——不把标记词当成人群体上屏。
+  const cared = first === undefined || first.length === 0 || AUDIENCE_ABSENT_MARKS.test(first)
+    ? undefined
+    : newsAudienceTextOf(first)
+  const sentenceOf = (part: string | undefined): string | undefined => {
+    if (part === undefined) return undefined
+    const text = part.trim()
+    return text.length === 0 || AUDIENCE_ABSENT_MARKS.test(text) ? undefined : text
+  }
+  const harmed = sentenceOf(parts[1])
+  const benefited = sentenceOf(parts[2])
+  return Object.freeze({
+    ...(cared === undefined ? {} : { cared }),
+    ...(harmed === undefined ? {} : { harmed }),
+    ...(benefited === undefined ? {} : { benefited })
+  })
+}
+
+/** 三小项都缺席才算空（调用方据此不写这一块）。 */
+export function newsAudienceGroupsEmpty(groups: NewsAudienceGroups): boolean {
+  return groups.cared === undefined && groups.harmed === undefined && groups.benefited === undefined
+}

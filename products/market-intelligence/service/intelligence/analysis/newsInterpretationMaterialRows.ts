@@ -11,7 +11,7 @@ import type { NewsMaterialRow } from '../../../contracts/newsMaterialFields'
  * 做成纯函数，用例能直接断言行形状，不用起库。
  */
 export function newsInterpretationMaterialRowsOf(
-  record: Pick<NewsInterpretationRecord, 'itemId' | 'what' | 'reading' | 'outlook'>,
+  record: Pick<NewsInterpretationRecord, 'itemId' | 'what' | 'reading' | 'outlook' | 'audience'>,
   at: string
 ): readonly NewsMaterialRow[] {
   const rows: NewsMaterialRow[] = []
@@ -30,6 +30,11 @@ export function newsInterpretationMaterialRowsOf(
   pushText('transmission', record.outlook?.mechanism)
   pushText('invalidation', record.outlook?.invalidationText)
   pushText('economic_impact', record.outlook?.economicImpactText)
+  // 三小项受众（用户 2026-12-14）：一行一项，缺哪项不写哪项。「谁最关心」与评分侧同一个字段名，
+  // 靠 `source='interpretation'` 区分是谁写的（深评取哪份由它按 source 选）。
+  pushText('audience', record.audience?.cared)
+  pushText('audience_harmed', record.audience?.harmed)
+  pushText('audience_benefited', record.audience?.benefited)
   // 读数核对：只有真的核对过（checks 非空）才写结论与有无矛盾；一条读数都没有时这两项缺席，
   // 不拿「都沾不上」冒充核对结论（那是「没核对」，不是核对后的判断）。
   const checks = record.reading?.checks ?? []

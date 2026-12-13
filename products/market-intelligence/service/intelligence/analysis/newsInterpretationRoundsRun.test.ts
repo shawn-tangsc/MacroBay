@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { newsRoundQuestions } from './newsInterpretationRounds'
 
 import type { EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
-import { runNewsInterpretationRounds } from './newsInterpretationRoundsRun'
+import { newsBrevityRules, runNewsInterpretationRounds } from './newsInterpretationRoundsRun'
 import { newsAudienceFollowUpQuestion } from './newsInterpretationRounds'
 import { resetAnalysisDiagnosticLog, setAnalysisDiagnosticLog } from './analysisDiagnosticLog'
 
@@ -413,10 +413,14 @@ describe('规则与读数只发一次（用户 2026-12-11 截图）', () => {
       return { ok: true as const, text: ['1) 一件事。', '2) 影响拍卖。', '3) 都不沾', '4) 若流拍则不成立。', '5) 收藏家'].join('\n') }
     })
     await runNewsInterpretationRounds({ runId: 'mi-ar-1', snapshot: artSnapshot(), invokeText, language: 'zh-CN' })
-    const first = sent[0]!
-    expect(first).toContain('本次没有与这条新闻直接相关的读数')
-    expect(first).not.toContain('etf-net-flow-usd')
-    expect(first).not.toContain('funding-rate-percent')
+    // 清单跟着「问读数」那一问走（2026-12-14）：没有相关读数时，那一问里明写「这次没有可用读数」，
+    // 不让模型自己得出「这轮对话里没列过读数」这种结论。
+    const readingsTurn = sent.find(turn => turn.includes('印证'))!
+    expect(readingsTurn).toContain('这次没有可用读数')
+    expect(readingsTurn).not.toContain('etf-net-flow-usd')
+    expect(readingsTurn).not.toContain('funding-rate-percent')
+    // 第一问不再夹读数清单（整条分析只贴一次，贴给真正要核对的那一问）。
+    expect(sent[0]).not.toContain('这次没有可用读数')
   })
 })
 
@@ -507,5 +511,64 @@ describe('第七问「经济影响」的题面自检（用户 2026-12-13）', ()
     }
     // 没有金额时不许编：题面必须明说这一点。
     expect(prompt).toContain('不许编')
+  })
+})
+
+describe('读数跟进读数那一问 · 三小项受众 · 压短三条（用户 2026-12-14）', () => {
+  it('读数清单贴在「问读数」那一条消息里，一行一条「指标 = 值（时点）」，第一问不夹', async () => {
+    const turns: string[] = []
+    const invokeText = vi.fn(async (request: { messages: readonly { content: string }[] }) => {
+      turns.push(request.messages.map(message => message.content).join('\n'))
+      return { ok: true as const, text: '答。' }
+    })
+    await runNewsInterpretationRounds({ runId: 'mi-ar-1', snapshot, invokeText, language: 'zh-CN' })
+    const readingsTurn = turns.find(turn => turn.includes('印证'))!
+    expect(readingsTurn).toContain('本次可用的盘面读数如下')
+    // 一行一条、形如「A. 指标 = 值（时点 UTC）」；编号只由 A/B/C 承担，不再叠一层序号。
+    const lines = readingsTurn.split('\n').filter(line => /^[A-Z]\. /u.test(line))
+    expect(lines.length).toBeGreaterThan(0)
+    for (const line of lines) {
+      expect(line).toMatch(/^[A-Z]\. .+ = .+（\d{2}-\d{2} \d{2}:\d{2} UTC）$/u)
+    }
+    // 第一问不夹清单：整条分析只贴一次，贴给真正要核对的那一问。
+    expect(turns[0]).not.toContain('本次可用的盘面读数如下')
+  })
+
+  it('受众三小项：按 | 切进记录，缺的那一项只缺那一项', async () => {
+    let audienceAnswer = 'ETH 合约短线客 | 无 | 做市商，价差扩大，接货成本更低'
+    const invokeText = vi.fn(async (request: { messages: readonly { content: string }[] }) => {
+      const question = request.messages.at(-1)!.content
+      if (question.includes('跟谁有关')) return { ok: true as const, text: audienceAnswer }
+      if (question.includes('发生了什么')) return { ok: true as const, text: '币安把 24 万枚比特币转入新钱包。' }
+      if (question.includes('影响哪个资产')) return { ok: true as const, text: '影响 BTC 现货。' }
+      if (question.includes('印证')) return { ok: true as const, text: '都不沾' }
+      if (question.includes('这个判断就不成立')) return { ok: true as const, text: '若净流转正。' }
+      if (question.includes('经济影响')) return { ok: true as const, text: '涉及约 1 亿美元，持仓人账面承压，影响按周。' }
+      return { ok: true as const, text: '是' }
+    })
+    const outcome = await runNewsInterpretationRounds({ runId: 'mi-ar-1', snapshot, invokeText, language: 'zh-CN' })
+    expect(outcome.ok).toBe(true)
+    if (!outcome.ok) return
+    expect(outcome.body.audience).toEqual({
+      cared: 'ETH 合约短线客',
+      benefited: '做市商，价差扩大，接货成本更低'
+    })
+    // 「谁最关心」仍是评分库 audience_tag 的来源（同一个值）。
+    expect(outcome.audienceText).toBe('ETH 合约短线客')
+    audienceAnswer = ''
+  })
+
+  it('压短三条逐字进题面（系统提示），且题面没有让模型自己数句子的实现痕迹', async () => {
+    const turns: string[] = []
+    const invokeText = vi.fn(async (request: { messages: readonly { content: string }[] }) => {
+      turns.push(request.messages.map(message => message.content).join('\n'))
+      return { ok: true as const, text: '答。' }
+    })
+    await runNewsInterpretationRounds({ runId: 'mi-ar-1', snapshot, invokeText, language: 'zh-CN' })
+    const first = turns[0]!
+    for (const rule of newsBrevityRules) expect(first).toContain(rule)
+    expect(first).toContain('每段只做一件事')
+    expect(first).toContain('每段不超过两句')
+    expect(first).toContain('导语不重复标题')
   })
 })

@@ -1,4 +1,5 @@
 import type { AnalysisConclusionDirection } from './marketAnalysisContracts'
+import type { NewsAudienceGroups } from './newsAudience'
 
 /**
  * 新闻线（R39 C）的内部契约。
@@ -119,11 +120,18 @@ export type NewsInterpretationRecord = Readonly<{
   gaps: readonly NewsInterpretationGap[]
   /** 要不要转深评：缺席 = 这次没答成是/否（不编、不默认否）。 */
   deepReview?: NewsInterpretationDeepReview
+  /**
+   * 三小项受众（用户 2026-12-14）：谁最关心 / 谁受损 / 谁受益。
+   *
+   * 从同一问按 `|` 切出来的三段；缺哪项只缺哪项（`无 / 不知道` 记缺席，不写占位）。
+   * `cared` 同时仍是评分库里那个 `audience_tag` 的来源（两处取同一个值，不各算一遍）。
+   */
+  audience?: NewsAudienceGroups
 }>
 
 /** 模型产出的结构化正文之外的部分：身份字段由写入侧补。 */
 export type NewsInterpretationBody = Pick<
-  NewsInterpretationRecord, 'analysisKind' | 'schemaVersion' | 'what' | 'reading' | 'outlook' | 'gaps' | 'deepReview'
+  NewsInterpretationRecord, 'analysisKind' | 'schemaVersion' | 'what' | 'reading' | 'outlook' | 'gaps' | 'deepReview' | 'audience'
 >
 
 /**

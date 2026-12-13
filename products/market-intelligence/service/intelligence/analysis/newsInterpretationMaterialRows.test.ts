@@ -75,3 +75,37 @@ describe('newsInterpretationMaterialRowsOf', () => {
     }
   })
 })
+
+describe('三小项受众也落素材（用户 2026-12-14）', () => {
+  const withAudience = {
+    ...record,
+    audience: {
+      cared: 'Hylo漏洞利用者',
+      harmed: 'Hylo 存款人，约 986 万美元损失按周体现',
+      benefited: '做空者，价格下行后账面受益'
+    }
+  }
+
+  it('三项各一行；「谁最关心」与评分侧同一个字段名，靠 source 区分', () => {
+    const rows = newsInterpretationMaterialRowsOf(withAudience as never, at)
+    const audienceRows = rows.filter(row => row.field.startsWith('audience'))
+    expect(audienceRows.map(row => [row.field, row.textValue])).toEqual([
+      ['audience', 'Hylo漏洞利用者'],
+      ['audience_harmed', 'Hylo 存款人，约 986 万美元损失按周体现'],
+      ['audience_benefited', '做空者，价格下行后账面受益']
+    ])
+    for (const row of audienceRows) {
+      expect(row.source).toBe('interpretation')
+      expect(newsMaterialFieldOf(row.field)).toBeDefined()
+    }
+  })
+
+  it('缺哪项不写哪项：「无」在记录里就是缺席，不写真值假行', () => {
+    const partial = { ...record, audience: { cared: 'Hylo漏洞利用者' } }
+    const rows = newsInterpretationMaterialRowsOf(partial as never, at)
+    expect(rows.filter(row => row.field.startsWith('audience')).map(row => row.field)).toEqual(['audience'])
+    // 整块缺席时一行都不写。
+    const none = newsInterpretationMaterialRowsOf(record as never, at)
+    expect(none.some(row => row.field.startsWith('audience'))).toBe(false)
+  })
+})

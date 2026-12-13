@@ -49,6 +49,8 @@ const interpretationFields = [
   { field: 'reading_contradiction', kind: 'boolean', label: '读数有无矛盾' },
   { field: 'invalidation', kind: 'text', label: '什么情况下这个看法会变' },
   { field: 'economic_impact', kind: 'text', label: '经济影响' },
+  { field: 'audience_harmed', kind: 'text', label: '谁受损' },
+  { field: 'audience_benefited', kind: 'text', label: '谁受益' },
   { field: 'deep_review_transfer', kind: 'boolean', label: '是否转深评' },
   { field: 'deep_review_reason', kind: 'text', label: '转深评理由' }
 ] as const satisfies readonly NewsMaterialFieldDefinition[]

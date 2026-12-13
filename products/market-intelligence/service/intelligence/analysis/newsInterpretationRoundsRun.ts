@@ -1,12 +1,14 @@
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 import type { AgentFact, AnalysisConclusionDirection, EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
-import { newsAudienceTextOf } from '../../../contracts/newsAudience'
+import { newsAudienceGroupsEmpty, newsAudienceTextOf, parseNewsAudienceGroups } from '../../../contracts/newsAudience'
 import type { NewsInterpretationBody } from '../../../contracts/newsInterpretationContracts'
 import { isMarketReading } from './analysisNewsReadingPredicate'
 import { isDeepReviewCandidate } from '../news-sentiment/newsSentimentMagnitude'
 import { selectNewsPromptFacts, selectNewsRelevantReadings } from './newsPromptSlice'
 import { analysisDiagnosticLog } from './analysisDiagnosticLog'
 import { newsReadingLabelOf } from './newsReadingLabel'
+import { analysisModelVocabulary } from './analysisModelVocabulary'
+import { readableAnalysisFactValue } from '../../../contracts/marketAnalysisReadableText'
 import { newsVerificationInstruction } from './newsInterpretationTools'
 import {
   assembleNewsInterpretation, audienceNeedsFollowUp, newsAudienceFollowUpQuestion, newsReadingOptions, newsReadingsProseOf, newsRoundQuestions,
@@ -46,11 +48,23 @@ export type NewsRoundOutcome =
   }>
   | Readonly<{ ok: false; errorCode: string; detailCode?: string; calls: number }>
 
-/** 系统提示：逐问作答 + 不说 JSON + **数字不是我们给的就去查**（用户 2026-12-09）。 */
+/**
+ * 压短三条（用户 2026-12-14 拍板）：读者要的是 30 秒读完，不是一篇推演。
+ *
+ * 这三条是**行为约束**，写在题面里由模型遵守；代码不按句数截断（切句子就是替模型改稿）。
+ */
+export const newsBrevityRules = Object.freeze([
+  '每段只做一件事：说事实的一段不夹判断，说影响的一段不做推演。',
+  '每段不超过两句。',
+  '导语不重复标题：标题管识别，正文第一句直接给关键数字与时间。'
+] as const)
+
+/** 系统提示：逐问作答 + 不说 JSON + **数字不是我们给的就去查**（用户 2026-12-09）+ 压短三条。 */
 function systemMessage(language: 'zh-CN' | 'en-US'): string {
   return [
     '你是加密市场的新闻解读器。下面会逐条问你几件事，每次只回答被问的那一件，用中文写人话。',
     '不要输出 JSON，不要加标题、编号或解释你在做什么；不要复述问题。',
+    ...newsBrevityRules,
     newsVerificationInstruction(language)
   ].join('\n')
 }
@@ -72,10 +86,16 @@ function userMessage(question: string): StructuredModelMessage {
  * 名字走 `newsReadingLabelOf`（与读数核对算子同一份）：题面给的英文指标 id 会让模型在正文里
  * 自行翻译成中文，核对时两边名字对不上（2026-12-12：12 个数 11 个 unparsed）。
  */
-function readingLabel(fact: AgentFact, index: number): string {
-  const value = `${fact.value ?? ''}${fact.unit === null || fact.unit === undefined ? '' : ` ${fact.unit}`}`
-  const when = typeof fact.observedAt === 'string' ? `，${fact.observedAt.slice(5, 16).replace('T', ' ')} UTC` : ''
-  return `${index + 1}. ${newsReadingLabelOf(fact)} ${value}${when}`.trim()
+function readingLabel(fact: AgentFact, language: 'zh-CN' | 'en-US'): string {
+  // 值走与正文同一份格式化：原样拼会把 `-0.31859433124031833 percent` 塞进题面（真机样本里就是），
+  // 模型于是照抄一串浮点到正文里。
+  const value = readableAnalysisFactValue(
+    analysisModelVocabulary, String(fact.metric ?? ''), fact.value as string | number | null,
+    (fact.unit ?? null) as string | null, language
+  ) ?? String(fact.value ?? '')
+  // 「指标 = 值（时点）」一行一条（用户 2026-12-14）：编号只由 A/B/C 承担，这里不再叠一层序号。
+  const when = typeof fact.observedAt === 'string' ? `（${fact.observedAt.slice(5, 16).replace('T', ' ')} UTC）` : ''
+  return `${newsReadingLabelOf(fact)} = ${value}${when}`.trim()
 }
 
 export async function runNewsInterpretationRounds(input: Readonly<{
@@ -118,9 +138,9 @@ export async function runNewsInterpretationRounds(input: Readonly<{
     slice.marketFacts,
     `${triggerFact?.subjectLabel ?? ''} ${String(triggerFact?.value ?? '')} ${input.factSummary?.facts ?? ''}`
   )
-  const options = newsReadingOptions(marketFacts.map((fact, index) => ({
+  const options = newsReadingOptions(marketFacts.map(fact => ({
     evidenceRefId: fact.evidenceRefId!,
-    label: readingLabel(fact, index)
+    label: readingLabel(fact, input.language)
   })))
   const title = typeof triggerFact?.subjectLabel === 'string' ? triggerFact.subjectLabel : (triggerFact?.subject ?? '')
   // 正文是否缺失：触发事实里那段引句为空，说明这条新闻只有标题。
@@ -146,10 +166,19 @@ export async function runNewsInterpretationRounds(input: Readonly<{
     ...(input.eventTimeText === undefined ? {} : { eventTimeText: input.eventTimeText })
   })
 
-  // 规则与读数清单**整条分析只出现一次**（用户 2026-12-11 截图：四问各带一份整段提示，token 翻四倍）。
+  /**
+   * 读数清单（用户 2026-12-14 重做）：**贴在「问读数」那一条消息里**，一行一条「指标 = 值（时点）」。
+   *
+   * 为什么不再贴在第一问、靠会话上下文承接：真机那条第 3 问原话是「都不沾——这轮对话里没有列出过
+   * 任何一条读数」——会话上下文（甚至 part）中途换掉时，第一问里贴的清单根本不在它眼前。
+   * 整条分析仍只贴一次（只贴给真正要核对的那一问），token 不多花。
+   */
   const readingsBlock = options.length === 0
-    ? '本次没有与这条新闻直接相关的读数，不要为了凑数引用无关读数；回答里不要写编号。'
-    : ['本次可用的盘面读数如下（只用它们，别的数不要写）：', ...options.map(option => `${option.letter}. ${option.label}`)].join('\n')
+    ? '这次没有可用读数：本次快照里没有与这条新闻直接相关的盘面读数（不是你没看到，是确实没有）。不要为了凑数引用无关读数，直接在回答里写「都不沾」。'
+    : [
+        '本次可用的盘面读数如下（一行一条，「指标 = 值（时点）」；只用这些，别的数不要写，回答里不要复述清单）：',
+        ...options.map(option => `${option.letter}. ${option.label}`)
+      ].join('\n')
   /**
    * 会话是否被切断的**事后诊断**（Chief 2026-12-13）：第 2 问起，回答若与题面给过的
    * 读数名、标题与事实词**一个都不沾**，说明它没看到前文（真事：多问链中途换 part，
@@ -162,11 +191,16 @@ export async function runNewsInterpretationRounds(input: Readonly<{
     ...options.map(option => option.label)
   ])
 
-  /** 每问一次；第一条带规则与读数，之后只发问题本身（靠同一会话上下文承接）。 */
-  const ask = async (question: string, index: number): Promise<string> => {
+  /**
+   * 每问一次：第一条带系统规则，**问读数那一问自带读数清单**，其余只发问题本身。
+   *
+   * 清单跟着问题走而不是跟着第一问：模型答的是「这一问」，就把它要核对的东西放在同一条消息里。
+   */
+  const ask = async (question: string, index: number, attachment?: string): Promise<string> => {
+    const body = attachment === undefined ? question : `${attachment}\n\n${question}`
     const messages = index === 0
-      ? [{ role: 'system' as const, content: systemMessage(input.language) }, userMessage(`${readingsBlock}\n\n${question}`)]
-      : [userMessage(question)]
+      ? [{ role: 'system' as const, content: systemMessage(input.language) }, userMessage(body)]
+      : [userMessage(body)]
     const answer = await input.invokeText({
       taskId: `${input.runId}:q${index + 1}`,
       messages,
@@ -194,13 +228,20 @@ export async function runNewsInterpretationRounds(input: Readonly<{
     const factsAnswer = await ask(questions.facts, calls); calls += 1
     // 影响先问、读数后给：它还没看到读数，就不可能去评价读数（真机那条的根因）。
     const marketAnswer = await ask(questions.market, calls); calls += 1
-    const readingsAnswer = await ask(questions.readings, calls); calls += 1
+    const readingsAnswer = await ask(questions.readings, calls, readingsBlock); calls += 1
     const invalidationAnswer = await ask(questions.invalidation, calls); calls += 1
     // 受众那一问：语言裁剪由调用方决定；这里始终问（开放回答，12 字上限在解析里处理）。
     let audienceAnswer = await ask(questions.audience, calls); calls += 1
-    // 答成「关注……的」或以「的」结尾：**追问一次**（最多一次），追问后的答案无条件采用。
-    if (audienceNeedsFollowUp(audienceAnswer)) {
-      audienceAnswer = await ask(newsAudienceFollowUpQuestion, calls); calls += 1
+    // 三小项（用户 2026-12-14）：一次问、按 `|` 切三段；缺哪项只缺哪项。
+    let audienceGroups = parseNewsAudienceGroups(audienceAnswer)
+    // 追问只针对「谁最关心」那一项（另两项是句子，不按人群名判）；追问后的答案无条件采用。
+    if (audienceGroups.cared === undefined || audienceNeedsFollowUp(audienceGroups.cared)) {
+      const followUp = await ask(newsAudienceFollowUpQuestion, calls); calls += 1
+      const replaced = parseNewsAudienceGroups(followUp)
+      audienceGroups = Object.freeze({
+        ...audienceGroups,
+        ...(replaced.cared === undefined ? {} : { cared: replaced.cared })
+      })
     }
     // 第 7 问（用户 2026-12-13）：经济影响——涉及多少钱 / 影响谁的账本 / 持续多久，一句话。
     // 这一问失败或没答都只让这一块缺席，不影响出稿（内容不判失败）。
@@ -229,7 +270,8 @@ export async function runNewsInterpretationRounds(input: Readonly<{
     const factsText = factsAnswer
       .replace(/```[a-zA-Z]*/gu, ' ')
       .split('\n').map(line => line.trim()).filter(line => line.length > 0)[0] ?? ''
-    const audienceText = parseAudienceAnswer(audienceAnswer)
+    // 「谁最关心」这一项同时仍是评分库里 `audience_tag` 的来源（同一个值，不两处各算一遍）。
+    const audienceText = audienceGroups.cared
     const economicImpactText = firstSentenceOf(economicImpactAnswer)
     const deepReview = deepReviewAsked ? parseDeepReviewAnswer(deepReviewAnswer) : ({ transfer: false } as const)
 
@@ -307,7 +349,8 @@ export async function runNewsInterpretationRounds(input: Readonly<{
       // 恒为 []：缺口计算**尚未实现**（2026-12-12 用户拍定先不画这一块）。
       // 「空」表示没算，不是「确实没有缺口」；算出「缺哪个域/哪条读数」之后再填。
       gaps: [],
-      ...(deepReview === undefined ? {} : { deepReview })
+      ...(deepReview === undefined ? {} : { deepReview }),
+      ...(newsAudienceGroupsEmpty(audienceGroups) ? {} : { audience: audienceGroups })
     }
     return {
       ok: true, paragraphs, body, calls,
