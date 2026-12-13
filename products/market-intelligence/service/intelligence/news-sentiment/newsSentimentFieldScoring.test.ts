@@ -242,6 +242,24 @@ describe('GDELT 三字段：问一次、按段解析、缺席不回落', () => {
     expect(messages.impactgrade).toHaveLength(1)
     const system = messages.impactgrade![0]!.find((message) => message.role === 'system')!.content
     expect(system).toContain('magnitude=1-10 | systemic=是/否 | sensitivity=高/中/低')
+    // 先判类、再判量级：方向那一问给出 exploit，量级题面就带这一类的锚点与真实例子。
+    expect(system).toContain('按这一类')
+    expect(system).toContain('Accretion承认在7月审计降级后误判Hylo漏洞')
+  })
+
+  it('量级题面跟着这一条自己的事件类走：换成 capital-flow 就只给锚点、不给例子', async () => {
+    const { call, messages } = mockCall({
+      direction: ['bearish | BTC | capital-flow'],
+      impactgrade: ['magnitude=7 | systemic=否 | sensitivity=高'],
+      reason: ['理由'],
+      title: ['译文']
+    })
+    await scoreWithFieldQuestions({ ...base, call })
+    const system = messages.impactgrade![0]!.find((message) => message.role === 'system')!.content
+    expect(system).toContain('十亿美元级净流')
+    // 这一类真库零行：例子故意留空，题面里不许出现「这一类的真实例子」，也不许编一条。
+    expect(system).not.toContain('这一类的真实例子')
+    expect(system).not.toContain('Accretion')
   })
 
   it('magnitude 段坏只丢那一段，另外两段照留（不判整条失败）', async () => {

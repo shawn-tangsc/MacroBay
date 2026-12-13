@@ -24,8 +24,10 @@ export type NewsSentimentInvokeText = StructuredModelInvocationService['invokeTe
  * 之前一直是 v1，而 `af24817f2` 改了三个题面却没 bump：于是日志与库里都是
  * `news-field-v1`，分不出某一天的分布是旧标尺还是新标尺跑出来的。以后每次动题面都 bump。
  * （`isCurrent` 不比这个值，所以 bump 不会把历史行变成待判。）
+ *
+ * v5（2026-12-13）：量级那一问改为**按类锚点 + 真实例子**（先判类、再判量级）；问序与其余各问不变。
  */
-export const NEWS_SENTIMENT_FIELD_PROMPT_VERSION = 'news-field-v4'
+export const NEWS_SENTIMENT_FIELD_PROMPT_VERSION = 'news-field-v5'
 
 /** 整块 JSON 那一支的尝试次数（154 §7.1：一次调用 + 一次重试）。 */
 const MAX_ATTEMPTS_PER_ITEM = 2

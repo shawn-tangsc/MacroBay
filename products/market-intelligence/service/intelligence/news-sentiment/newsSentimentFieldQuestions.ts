@@ -2,7 +2,8 @@ import type { AppLanguage } from '@platform/settings/schema/appSettings'
 
 import { FACTS_SYSTEM } from './newsSentimentFactsExtraction'
 import { DIRECTION_SYSTEM } from './newsSentimentDirectionPrompt'
-import { IMPACT_GRADE_SYSTEM } from './newsSentimentImpactGradeQuestion'
+import { magnitudeSystemFor } from './newsSentimentMagnitudePrompt'
+import type { NewsSentimentEventKind } from '../schema/newsSentiment'
 
 /**
  * 逐字段短问的**问法与解析**（从 `newsSentimentFieldScoring.ts` 拆出来：那个文件贴着 500 行门禁，
@@ -178,6 +179,8 @@ type QuestionInput = Readonly<{
   language: FieldScoringLanguage
   directionLine?: string
   mainstream?: boolean
+  /** 已判出的事件类：量级那一问按它取本类锚点与例子（**先判类、再判量级**）。 */
+  eventKind?: NewsSentimentEventKind
 }>
 
 function messagesOf(field: FieldQuestion, input: QuestionInput, bodyChars: number): FieldQuestionMessage[] {
@@ -201,7 +204,9 @@ function messagesOf(field: FieldQuestion, input: QuestionInput, bodyChars: numbe
   }
   if (field === 'impactgrade') {
     return [
-      { role: 'system', content: IMPACT_GRADE_SYSTEM },
+      // 按类锚点 + 真实例子（2026-12-13）：同一件事在不同类里 7 分的含义不同。
+      // 类缺席或该类没有内容 → 自动退回通用版，不报错、不猜类。
+      { role: 'system', content: magnitudeSystemFor(input.eventKind) },
       { role: 'user', content: `source: ${input.sourceName}\ntitle: ${input.title}\n\narticle:\n${input.body.slice(0, bodyChars)}` }
     ]
   }

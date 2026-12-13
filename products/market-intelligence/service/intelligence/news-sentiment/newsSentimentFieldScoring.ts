@@ -258,7 +258,12 @@ export async function scoreWithFieldQuestions(input: {
   let impactGrade: NewsMagnitude | undefined
   {
     calls += 1
-    const built = fitMessages('impactgrade', { ...input, title }, impactGradeBody)
+    // 先判类、再判量级：方向那一问（上一问）已经给出事件类，这里按它取本类锚点与例子。
+    const built = fitMessages('impactgrade', {
+      ...input,
+      title,
+      ...(direction.eventKind === undefined ? {} : { eventKind: direction.eventKind })
+    }, impactGradeBody)
     estimated.impactgrade = built.estimated
     const result = await input.call('impactgrade', built.messages, maxTokens.impactgrade)
     noteCall('impactgrade', result, built.truncatedChars)
