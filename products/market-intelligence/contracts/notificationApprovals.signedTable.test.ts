@@ -69,8 +69,8 @@ const SIGNED_TABLE: Readonly<Record<string, Readonly<{
    * 发现经过：签名哈希与这张表同时红，四行孤儿；逐笔核 diff 确认这三笔只加行、没动 `SIGNATURE`——
    * `af8902f67`（日历解读出稿）、`71ef1039c`（日历补值）、`22ed225d4`（群自测结论）。
    *
-   * **值按批准文件现状补记，一个字未改**；这三条是否都经用户拍板，由 Chief 另向用户核——若有一条未获准，
-   * 另开一笔撤销（连批准文件与这张表一起改），不混在补记里。
+   * **值按批准文件现状补记，一个字未改**；这三条**均经用户同意**（用户本人 2026-12-13 在群里明确同意），
+   * 签署人据此事后补记。若将来其中任何一条被用户撤回，另开一笔撤销（连批准文件与这张表一起改），不再补记。
    */
   'market-intelligence.calendar.interpretation': { levels: ['center', 'toast', 'channel'], bypassQuietHours: false, surfaceGroup: 'calendar-events' },
   'market-intelligence.calendar.value-filled': { levels: ['center', 'toast', 'channel'], bypassQuietHours: false, surfaceGroup: 'calendar-events' },
