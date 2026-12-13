@@ -342,6 +342,7 @@ export function createPostGenerationRunner(input: Readonly<{
         source: judgement.source,
         itemId: judgement.itemId,
         ...(judgement.message === undefined ? {} : { message: judgement.message }),
+        ...(judgement.fallback === undefined ? {} : { fallback: judgement.fallback }),
         text: judgement.text,
         ...(judgement.material === undefined ? {} : { material: judgement.material })
       },

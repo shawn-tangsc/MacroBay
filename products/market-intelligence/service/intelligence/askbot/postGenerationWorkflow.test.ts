@@ -1,4 +1,9 @@
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+
+import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 
 import { afterEach, describe, expect, it } from 'vitest'
 
@@ -294,6 +299,28 @@ describe('第 ⓪ 步取申猴判读（2026-12-13：只读落库，不现问、�
     expect(judgement.state).toBe('unavailable')
     expect(String(judgement.message)).toContain('没有 item id')
     expect(judgement.source).toBe('get_news_material')
+  })
+
+  it('细判读没生成 → 用评分判定兜底并标注「细判读未生成，用的是评分判定」', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'postgen-judge-'))
+    const newsDb = openSqliteDatabase(join(dir, 'intelligence-news-sentiment.sqlite'))
+    newsDb.exec('create table news_sentiment (item_id text primary key, polarity text, confidence real, reason_text text, why text, fact_text text, evidence_quote text)')
+    newsDb.prepare('insert into news_sentiment values (?, ?, ?, ?, ?, ?, ?)').run(
+      'news-1', 'bearish', 0.7, '成本抬升压价', '算力创新高压成本', '算力 1,050 EH/s', '原句引用'
+    )
+    newsDb.close()
+    const { db, store } = seededStore()
+    setGroupTaskRooms(fakeRooms(1).client)
+    const runner = createPostGenerationRunner({ workLog: store, dataDir: dir, material })
+    await runner()
+    const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
+    const payload = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
+    const judgement = payload.judgement as Record<string, unknown>
+    expect(judgement.state).toBe('available')
+    expect(judgement.fallback).toBe(true)
+    expect(String(judgement.text)).toContain('细判读未生成，用的是评分判定')
+    expect(String(judgement.text)).toContain('偏空')
+    expect(String(judgement.text)).not.toContain('申猴没判')
   })
 
   it('有 id 但库读不到：写「读不到申猴判读：…」，不许写成「没有这条素材」', async () => {

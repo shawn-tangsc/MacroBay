@@ -25,6 +25,8 @@ export type PostGenerationJudgement = Readonly<{
   message?: string
   /** 一行一项的成段判读（给群里与记录看）。 */
   text: string
+  /** 细判读没生成、用的是评分判定兜底（2026-12-13 用户：不许写成「申猴没判」）。 */
+  fallback?: boolean
   material?: Readonly<Record<string, unknown>>
 }>
 
@@ -89,6 +91,32 @@ const listByItemOf = (database: import('node:sqlite').DatabaseSync, itemId: stri
   }))
 }
 
+/**
+ * 评分判定兜底（2026-12-13 用户）：细判读没生成时，用 `news_sentiment` 的评分字段顶上，
+ * **必须写明「细判读未生成，用的是评分判定」**——不许写成「申猴没判」。
+ * 读不到那一行就回 undefined（由调用方写「库里没有这条素材」）。
+ */
+function fallbackJudgementOf(database: import('node:sqlite').DatabaseSync, itemId: string): string | undefined {
+  const row = database.prepare('select * from news_sentiment where item_id = ? limit 1').get(itemId) as Record<string, unknown> | undefined
+  if (row === undefined) return undefined
+  const value = (name: string): string => {
+    const raw = row[name]
+    return typeof raw === 'string' ? raw.trim() : ''
+  }
+  const polarity = value('polarity')
+  const direction = polarity === 'bullish' ? '偏多' : polarity === 'bearish' ? '偏空' : polarity === 'neutral' ? '中性' : polarity
+  const lines = [
+    '细判读未生成，用的是评分判定（这条判过，只是细判读还没写库）',
+    ...(direction === '' ? [] : [`方向：${direction}`]),
+    ...(value('confidence') === '' ? [] : [`置信度：${value('confidence')}`]),
+    ...(value('reason_text') === '' ? [] : [`判定理由：${value('reason_text')}`]),
+    ...(value('why') === '' ? [] : [`理由：${value('why')}`]),
+    ...(value('fact_text') === '' ? [] : [`事实句：${value('fact_text')}`]),
+    ...(value('evidence_quote') === '' ? [] : [`原文引句：${value('evidence_quote')}`])
+  ]
+  return lines.length <= 1 ? undefined : lines.join('\n')
+}
+
 export function readJudgementOf(dataDir: string, material: PostGenerationMaterial): PostGenerationJudgement {
   const itemId = material.itemId.trim()
   if (itemId === '') {
@@ -103,8 +131,22 @@ export function readJudgementOf(dataDir: string, material: PostGenerationMateria
   let database: import('node:sqlite').DatabaseSync | undefined
   try {
     database = openSqliteDatabase(newsDatabasePathOf(dataDir), { readOnly: true })
-    const materials = readNewsMaterialsOf({ listByItem: (id) => listByItemOf(database!, id) }, itemId)
+    // 素材表可能还没建（老库/只有评分行）：读不到就当细判读没生成，走评分判定兜底。
+    let materials: NewsMaterials | undefined
+    try {
+      materials = readNewsMaterialsOf({ listByItem: (id) => listByItemOf(database!, id) }, itemId)
+    } catch {
+      materials = undefined
+    }
     if (materials === undefined) {
+      // 细判读没生成（素材行从 2026-12-13T11:59Z 才开始写）：用评分判定兜底，并写明「用的是评分判定」。
+      const fallback = fallbackJudgementOf(database, itemId)
+      if (fallback !== undefined) {
+        return Object.freeze({
+          state: 'available' as const, source: 'get_news_material' as const, itemId,
+          text: fallback, fallback: true
+        })
+      }
       return Object.freeze({
         state: 'unavailable' as const, source: 'get_news_material' as const, itemId,
         message: '读不到申猴判读：库里没有这条素材', text: ''
