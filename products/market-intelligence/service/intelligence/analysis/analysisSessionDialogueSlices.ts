@@ -32,6 +32,20 @@ type Fact = Readonly<{
 /** 交给模型的数值最多保留的小数位：只去浮点尾巴，不做业务舍入（费率到 6 位足够，留 8 位兜底）。 */
 const SNAPSHOT_NUMBER_DECIMALS = 8
 
+/**
+ * 读数在题面里怎么显示（2026-12-13 用户：`0.08297538%` 既不像人话又占 token）。
+ *
+ * 规则：**显示精度两位小数**；但绝对值小于 0.01 时保留到第一位有效数字（最多 6 位）——
+ * 两位小数会把资金费率 0.000178% 显示成「0」，而那是「假 0」：模型会照着写「费率报 0%」，
+ * 错的是这一层不是它（2026-12-08 真机踩过一次）。两位是**可读性**，不是**舍入到看不见**。
+ */
+function displayNumber(value: number): string {
+  const magnitude = Math.abs(value)
+  if (magnitude === 0) return '0'
+  const decimals = magnitude >= 0.01 ? 2 : Math.min(6, Math.max(2, Math.ceil(-Math.log10(magnitude)) + 1))
+  return String(Number(value.toFixed(decimals)))
+}
+
 export function renderSessionSliceLines(input: Readonly<{
   facts: readonly Fact[]
   /** factId → `fN`、evidenceRefId → `eN`（与校验解回用同一份映射）。 */
@@ -62,17 +76,22 @@ export function renderSessionSliceLines(input: Readonly<{
     const isPercent = fact.unit === 'percent'
     // 值有可读词就用它（档位、持仓态这类枚举值）：**kebab 不许出现在模型可读的文本里**。
     const readableValue = input.valueName?.(fact.metric, fact.value)
-    const value = readableValue ?? (Number.isFinite(raw)
-      ? String(Number(raw.toFixed(SNAPSHOT_NUMBER_DECIMALS)))
-      : String(fact.value ?? ''))
+    const value = readableValue ?? (Number.isFinite(raw) ? displayNumber(raw) : String(fact.value ?? ''))
     const unit = readableValue !== undefined || fact.unit === null || fact.unit === undefined
       ? ''
       : isPercent ? '%' : fact.unit
     // 说的是**读数**截至这个时刻，不是这件事发生在几点。2026-12-09 真机：日历事实只有 event-name、
     // 没有 scheduled-at，题面里的「截至 07:00」被模型当成了发布时刻，正文就写出了凭空的 12:00/14:45 UTC。
     const when = fact.observedAt === null || fact.observedAt === undefined ? '' : `，读数截至 ${input.clock(fact.observedAt)}`
-    const source = fact.sourceLabel === undefined ? '' : `，${fact.sourceLabel}`
-    return `[${handle ?? '?'}] ${subject} ${metric} ${value}${unit}${when}${source}`
+    /**
+     * 这一行会**原样出现在读者的会话里**（2026-12-13 真机截图）：所以它是读者话，不是账本行。
+     *
+     * 三样东西不许再进这一行：
+     * - `[e40]` 这类证据句柄：读者不知道它是什么，模型也只会把它抄进正文（校验解回用映射，不靠它）；
+     * - 来源 id（`binance-futures-positioning` / `twelve-data-market`）：内部标识，读者要的是「这是几点的数」；
+     * - 全精度数字（`0.08297538%`）：既不像人话，又把题面撑大。
+     */
+    return `${subject} ${metric} ${value}${unit}${when}`
   })
 }
 

@@ -62,7 +62,6 @@ export type SessionDialogueDeps = Readonly<{
   slices: readonly SessionDialogueSlice[]
   language: 'zh-CN' | 'en-US'
   /** 这一档允许引用的窗口词；缺省是盘口那套（见 `buildSessionOpenQuestionMessage`）。 */
-  windowWords?: readonly string[]
   /** 本次快照里所有数值：数字核出处用。 */
   snapshotNumbers: readonly number[]
   /**
@@ -149,10 +148,21 @@ export async function runSessionOpenDialogue(deps: SessionDialogueDeps): Promise
      * 原句回灌会让模型照着学措辞——第一问写了「这一拍」，后面每一问都跟着写（2026-12-08 真机）。
      */
     const answeredIds = new Set(answers.map(answer => answer.id))
-    const priorFacts = (deps.slices ?? [])
+    /**
+     * 前面几问的读数行 → **只留这一问还没给过的**（用户 2026-12-13：同一批读数在「已确认」与
+     * 「本次可用」里各出现一次，纯重复）。
+     *
+     * 两条过滤：
+     * 1. 这一问自己的切片里已经有的行不再重发——它就写在下面的「这次可用的读数」里；
+     * 2. 全部历史行去重保序——同一行只出现一次。
+     */
+    const sliceNow = deps.slices.find(candidate => candidate.id === question.id)
+    const shownHere = new Set(sliceNow?.lines ?? [])
+    const allPriorFacts = (deps.slices ?? [])
       .filter(slice => answeredIds.has(slice.id) && slice.lines !== undefined && slice.lines.length > 0)
       .flatMap(slice => slice.lines as readonly string[])
       .filter((line, index, all) => all.indexOf(line) === index)
+    const priorFacts = allPriorFacts.filter(line => !shownHere.has(line))
     /**
      * 芯片那一问只回一行方向，它看不到前一问的证据，容易与正文打架
      * （2026-12-09 真机：chip「偏空」，正文写「资金面并未一边倒」）。
@@ -218,9 +228,10 @@ export async function runSessionOpenDialogue(deps: SessionDialogueDeps): Promise
       language: deps.language,
       // 只灌事实：前面几问的读数行。回灌原句会让模型照着学前几句的措辞（2026-12-08）。
       priorFacts,
+      // 「无新增」那一句要知道前面一共确认过多少条（不重印内容，只报个数）。
+      priorConfirmedCount: allPriorFacts.length,
       // 键名就是构建器的 `previousAnswers`：写成别的名字会被对象展开吞掉、静默不生效。
       ...(directionBasis === undefined ? {} : { previousAnswers: [{ id: 'judgement' as const, text: directionBasis }] }),
-      ...(deps.windowWords === undefined ? {} : { windowWords: deps.windowWords })
     })
     // 背景用 system 消息与问题分开：模型不会顺手把它当正文素材抄。
     const messages = briefSection === ''

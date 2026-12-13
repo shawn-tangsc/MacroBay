@@ -368,15 +368,10 @@ export function buildSessionOpenQuestionMessage(input: Readonly<{
   language: 'zh-CN' | 'en-US'
   /** 这一轮之前已经问到的答案（保持上下文，节省重发快照）。 */
   previousAnswers?: readonly Readonly<{ id: SessionOpenQuestionId; text: string }>[]
-  /** 前面几问已确认的读数行（读者可读）：有它就只灌事实、不回灌原句。 */
+  /** 前面几问已确认的读数行（读者可读）：有它就只灌事实、不回灌原句。**只放新增的那些**。 */
   priorFacts?: readonly string[]
-  /**
-   * 这一档允许引用的窗口词（读者说法）。缺省是盘口那套「8 小时 / 24 小时」。
-   *
-   * 为什么必须按档给：写死以后，共振这档（15 分钟 / 2 小时 / 24 小时）会被提示去引「8 小时」，
-   * 而它没有那个窗口——模型只能在缺口与编数之间二选一（2026-12-07 子鼠那次就写成「这一拍」加盘口口径）。
-   */
-  windowWords?: readonly string[]
+  /** 前面几问一共确认过多少条读数（只用来写「无新增」那一句，不重印内容）。 */
+  priorConfirmedCount?: number
 }>): readonly Readonly<{ role: 'user'; content: string }>[] {
   const ask = input.language === 'zh-CN' ? input.question.zh : input.question.en
   /**
@@ -385,10 +380,19 @@ export function buildSessionOpenQuestionMessage(input: Readonly<{
    * 原句回灌会让模型照着学措辞——第一问写了「这一拍」，后面每一问都跟着写。所以这里优先用
    * `priorFacts`（前面几问已经确认的读数行），没有它才退回原句（老调用方）。
    */
-  const prior = input.priorFacts !== undefined && input.priorFacts.length > 0
-    ? input.priorFacts.map(fact => `- ${fact}`).join('\n')
-    : (input.previousAnswers ?? []).map(answer => `- ${answer.id}: ${answer.text}`).join('\n')
-  const priorHeading = input.priorFacts !== undefined && input.priorFacts.length > 0
+  /**
+   * 前面几问的读数**只发新增**（用户 2026-12-13：会话里每问重印一遍是纯重复，白烧 token）。
+   *
+   * 模型上一轮已经在会话历史里看过那些行；再贴一遍，读者看到的是题面墙，模型也不多拿到任何信息。
+   * 一条新增都没有时只写一句「已确认 N 条，无新增」——既说清上下文还在，又不重印清单。
+   */
+  const newFacts = input.priorFacts ?? []
+  const prior = newFacts.length > 0
+    ? newFacts.map(fact => `- ${fact}`).join('\n')
+    : (input.priorFacts !== undefined && (input.priorConfirmedCount ?? 0) > 0
+      ? `（已确认 ${input.priorConfirmedCount} 条读数，这一问没有新增）`
+      : (input.previousAnswers ?? []).map(answer => `- ${answer.id}: ${answer.text}`).join('\n'))
+  const priorHeading = input.priorFacts !== undefined && (newFacts.length > 0 || (input.priorConfirmedCount ?? 0) > 0)
     ? '## 前面几问已经确认的读数'
     : '## 前面几问的答案'
   const shape = answerShapeOf(input.question.id)
@@ -396,16 +400,18 @@ export function buildSessionOpenQuestionMessage(input: Readonly<{
     ? '**只回一行**：`方向：偏多/偏空/震荡`，不要别的字。'
     : shape === 'prose-plus-two-lines'
       ? '**先用一句话说怎么打**，然后另起两行固定写「建议：…」与「避免：…」各一句；这两行只写动作，不许出现数字、百分比或价位；不要 JSON。'
-      : `**用连贯的 2–4 句话说清**；数字给具体值；引用只用时间窗口（${(input.windowWords ?? ['8 小时', '24 小时']).join(' / ')}），不要给时段安名字。` +
-        // 用户 2026-12-07：段里不许出现「依据：」「结论：」这类标签——那是分模块，不是人说话。
-        // 只写规则，不做句式正则（AGENTS：验证事实与结构，不验证措辞）。
-        `\n\n**每一段都直接以完整句子开头**：第一个词不许是「依据」「结论」「判断」「论据」这类名词标签，` +
-        `要写成自然接续（「仍按出清判断——指数 6 分…」「因为 ETF 五日流出…」），不要写成「依据是：…」「结论：…」。`
+      /**
+       * 散文那一支**不再写任何写法要求**（用户 2026-12-13 真机：这些句子被原样贴进读者会话）。
+       *
+       * 「2–4 句」「不要以『依据』开头」「引用只用时间窗口」这类是写给模型的行为约束，
+       * 已经写进 `agents/skills/market-state/SKILL.md`——那里读者看不到，而且模型每次都会读到。
+       * 题面只留「这一问答什么」。
+       */
+      : ''
   const lines = [
     ...(prior === '' ? [] : [priorHeading, prior, '']),
     `## ${ask}`,
-    '',
-    contract
+    ...(contract === '' ? [] : ['', contract])
   ]
   return [{ role: 'user', content: lines.join('\n') }]
 }
