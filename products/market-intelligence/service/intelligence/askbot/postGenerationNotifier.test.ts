@@ -5,12 +5,12 @@ import type { GroupTaskRun } from '@platform/desktop/main/bypassEmbed/bypassEmbe
 import { POST_GENERATION_EVENT_TYPE_ID, postGenerationNotificationOf, plainPhoneText } from './postGenerationNotifier'
 
 /**
- * 「生成帖子」推送的守卫（用户与 Chief 2026-12-13）：
- * 1. 标成测试：标题以「【测试】」开头（英文 [Test]），正文第一行说明未真正发布；
+ * 「生成帖子」推送的守卫（用户与 Chief 2026-12-13，事件签署于 `a0e13c57a`）：
+ * 1. 事件 id 用签署人落的常量；去重变量按批准表模板 `post-generation:{runAt}` 逐字给；
  * 2. 走独立命名空间 `test`，不吃真实通知的去重键；
- * 3. 正文纯文本：没有 ** ## --- 这类标记；
- * 4. 不出现内部标识（itemId / requestKey）；
- * 5. 一次生成一条：去重键 = 批准表模板 post-generated:{itemId}:{at} 的两个变量。
+ * 3. 文案交给平台按事件键渲染（标题里的【测试】在 i18n 表里），这里只给两个参数；
+ * 4. 正文纯文本、不出现内部标识（itemId / requestKey）；
+ * 5. 成功推稿子、失败推「卡在谁（第几棒）」。
  */
 const material = {
   itemId: 'news-abc-123',
@@ -46,35 +46,36 @@ const runOf = (overrides: Partial<GroupTaskRun> = {}): GroupTaskRun => {
 }
 
 describe('生成帖子：推手机', () => {
-  it('成功：标题带【测试】、正文是纯文本稿子、独立命名空间、去重变量齐', () => {
+  it('成功：事件常量、test 命名空间、去重变量按模板、正文是纯文本稿子', () => {
     const request = postGenerationNotificationOf({ run: runOf(), material, at: '2026-12-13T02:03:00.000Z' })
+    expect(request.eventTypeId).toBe('market-intelligence.post-generation.result')
     expect(request.eventTypeId).toBe(POST_GENERATION_EVENT_TYPE_ID)
     expect(request.namespace).toBe('test')
-    expect(request.dedupeVars).toEqual({ builder: 'template', vars: { itemId: 'news-abc-123', at: '2026-12-13T02:03:00.000Z' } })
-    const zh = request.rendered!['zh-CN']!
-    expect(zh.title).toBe('【测试】帖子已生成 · BTC 算力创新高')
-    expect((request.rendered!['en-US']!).title).toBe('[Test] Post generated · BTC 算力创新高')
-    // 纯文本：Markdown 标记不出现。
-    expect(zh.body).not.toMatch(/\*\*|^##|^---/m)
-    expect(zh.body).toContain('BTC 算力创新高')
-    expect(zh.body).toContain('正文第一段')
+    // 批准表模板是 post-generation:{runAt}：变量名一个都不能错，否则平台按 missing-dedupe-key 拒收。
+    expect(request.dedupeVars).toEqual({ builder: 'template', vars: { runAt: '2026-12-13T02:03:00.000Z' } })
+    expect(request.titleParams).toEqual({ title: 'BTC 算力创新高' })
+    const body = String(request.bodyParams!.body)
+    // 纯文本：Markdown 标记不出现；稿子正文在。
+    expect(body).not.toMatch(/\*\*|^##|^---/m)
+    expect(body).toContain('BTC 算力创新高')
+    expect(body).toContain('正文第一段')
     // 内部标识不上屏。
-    expect(zh.title).not.toContain('news-abc-123')
-    expect(zh.body).not.toContain('news-abc-123')
-    expect(zh.body).toContain('未真正发布')
+    expect(body).not.toContain('news-abc-123')
+    expect(JSON.stringify(request.titleParams)).not.toContain('news-abc-123')
+    // 正文里的「测试」说明与标题的【测试】由平台按事件键渲染，这里不再塞成品句子。
+    expect(request.rendered).toBeUndefined()
   })
 
-  it('失败：标题带【测试】、正文写卡在谁（第几棒），不出现内部标识', () => {
+  it('失败：正文写卡在谁（第几棒），不出现内部标识', () => {
     const request = postGenerationNotificationOf({
       run: runOf({ ok: false, steps: [], detail: '卡在交接：青鳞 · 快讯 一直没开口', stuckAt: { who: '青鳞 · 快讯', step: '第 2 棒' } }),
       material,
       at: '2026-12-13T02:04:00.000Z'
     })
-    const zh = request.rendered!['zh-CN']!
-    expect(zh.title).toBe('【测试】生成帖子失败 · BTC 算力创新高')
-    expect(zh.body).toContain('卡在 青鳞 · 快讯（第 2 棒）')
-    expect(zh.body).toContain('未真正发布')
-    expect(zh.body).not.toContain('news-abc-123')
+    const body = String(request.bodyParams!.body)
+    expect(body).toContain('卡在 青鳞 · 快讯（第 2 棒）')
+    expect(body).not.toContain('news-abc-123')
+    expect(request.rendered).toBeUndefined()
   })
 
   it('纯文本清洗：井号标题、加粗、分隔线、引用都被去掉', () => {

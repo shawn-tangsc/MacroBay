@@ -137,7 +137,7 @@ describe('生成帖子：推手机', () => {
     expect(result.ok).toBe(true)
     expect(sent).toHaveLength(1)
     expect(sent[0]!.namespace).toBe('test')
-    expect(sent[0]!.eventTypeId).toBe('market-intelligence.post.generated')
+    expect(sent[0]!.eventTypeId).toBe('market-intelligence.post-generation.result')
   })
 
   it('推送失败只记日志 + 记录写「未送达」，不算任务失败', async () => {
