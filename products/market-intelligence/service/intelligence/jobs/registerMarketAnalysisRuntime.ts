@@ -222,7 +222,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     now,
     idFactory: () => randomUUID(),
     ...(input.getAppLanguage ? { getLanguage: input.getAppLanguage } : {}),
-    ...createAnalysisNoticeDeps({ ...input, now, timeZone }),
+    ...createAnalysisNoticeDeps({ ...input, now, timeZone }),  // newsPushMagnitudeOf 随 input 一起转手
     ...(input.networkReadiness ? { networkReadiness: input.networkReadiness } : {}),
     ...(modelWiring ? modelWiring.orchestrator : {}),
     ensureRunSession: runSession.ensureRunSession,

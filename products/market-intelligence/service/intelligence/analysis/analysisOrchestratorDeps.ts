@@ -101,6 +101,12 @@ export type AnalysisOrchestratorDeps = Readonly<{
    */
   notifyAnalysisConclusion?: (notice: import('./analysisConclusionNotifier').AnalysisConclusionNotice) => Promise<import('./analysisConclusionNotifier').AnalysisConclusionPushOutcome | void>
   /**
+   * 判读推送的门槛输入（用户 2026-12-13）：评分侧 GDELT 三字段的**只读读口**。
+   * 库实例由装配根传进读口（`readNewsMagnitudeOf(store, {eventGroupId, itemId})`），这里只转手；
+   * 缺省＝不知道，判读按不推处理并留诊断，绝不拿已作废的 strength 兜底。
+   */
+  newsPushMagnitudeOf?: import('./analysisLineRegistry').AnalysisLinePersistDeps['newsPushMagnitudeOf']
+  /**
    * 舆情档那条新闻的身份（标题/来源/发布时间）。读不到返回 `undefined`——那时提示词不写身份，
    * 校验也不拿它当判据；**不许编一个身份**。
    */

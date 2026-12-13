@@ -69,8 +69,14 @@ export function createAnalysisNoticeDeps(input: Readonly<{
   /** N12 结论推送要用：读者时区的日界，以及"这一条是什么时候发生的"。 */
   now?: () => string
   timeZone?: () => string
+  /**
+   * 判读推送的门槛读口（评分侧量级，用户 2026-12-13）：只转手，工厂这里不建库、不缓存。
+   * 装配根注入 `readNewsMagnitudeOf(store, …)` 包出来的那一个。
+   */
+  newsPushMagnitudeOf?: import('../analysis/analysisLineRegistry').AnalysisLinePersistDeps['newsPushMagnitudeOf']
 }>) {
   return {
+    ...(input.newsPushMagnitudeOf === undefined ? {} : { newsPushMagnitudeOf: input.newsPushMagnitudeOf }),
     // 推送留痕落 app.log（2026-12-08）：没登记产品日志时这一条自己退回 stdout，事实不丢。
     logPushDiagnostic: pushDiagnosticToAnalysisLog,
     notifyManualFailure: createManualFailureNotice({ submitNotification: input.submitNotification }),
