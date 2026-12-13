@@ -20,7 +20,7 @@ const TEXT: NewsAnalysisDetailText = {
   why: '为什么值得分析', magnitude: '量级', systemic: '系统节点', sensitivity: '市场敏感度',
   ofTen: '/10', yes: '是', no: '否', high: '高', medium: '中', low: '低',
   what: '这条新闻是什么', transmission: '传导', reads: '读数核对',
-  invalidation: '什么情况下这个看法会变', deepReviewTitle: '已转深评',
+  invalidation: '什么情况下这个看法会变', deepReviewTitle: '要不要转深评', deepReviewYes: '要转', deepReviewNo: '不转',
   qaTitle: '原始问答', qaCount: '{count} 问', qaAsk: '题面要点', qaAnswer: '原文答复',
   metaTitle: '这次怎么跑了', metaAsOf: '数据截止', metaFacts: '事实', metaEvidence: '证据',
   metaModel: '模型', metaMissing: '缺的域', metaCalls: '调用', metaUsage: '用量', metaInput: '输入', metaOutput: '输出',
@@ -79,7 +79,7 @@ describe('新闻分析详情页 v2', () => {
   it('真样本：九块按序，读数核对为空整块不画', () => {
     const view = render(PROJECTED)
     const labels = [...view.querySelectorAll('.zodiac-hall__na-label')].map((node) => node.textContent?.replace(/\d+ 问$/u, ''))
-    expect(labels).toEqual(['为什么值得分析', '谁最关心', '这条新闻是什么', '传导', '什么情况下这个看法会变', '已转深评'])
+    expect(labels).toEqual(['为什么值得分析', '谁最关心', '这条新闻是什么', '传导', '什么情况下这个看法会变', '要不要转深评'])
     expect(view.textContent).toContain('Accretion承认在7月审计降级后误判Hylo漏洞')
     expect(view.textContent).toContain('Hylo漏洞利用者')
     expect(view.textContent).toContain('7/10')
@@ -90,6 +90,19 @@ describe('新闻分析详情页 v2', () => {
     // 老行没有经济影响这一问 → 整块不画；评分组成读口未落 → 整块不画。
     expect(view.textContent).not.toContain('经济影响')
     expect(view.textContent).not.toContain('评分组成')
+  })
+
+  it('要不要转深评：三态——要转 / 不转 / 缺席', () => {
+    const yes = render(PROJECTED)
+    expect(yes.textContent).toContain('要不要转深评')
+    expect(yes.querySelector('.zodiac-hall__na-deep-state')?.textContent).toBe('要转')
+    expect(yes.textContent).toContain('低风险自评与986万损失不符，存款人撤离')
+
+    const no = render({ ...PROJECTED, deepReview: { transfer: false } })
+    expect(no.querySelector('.zodiac-hall__na-deep-state')?.textContent).toBe('不转')
+
+    const absent = render({ ...PROJECTED, deepReview: undefined })
+    expect(absent.textContent).not.toContain('要不要转深评')
   })
 
   it('缺 io：原始问答整块不画；缺 meta：这次怎么跑了整块不画', () => {

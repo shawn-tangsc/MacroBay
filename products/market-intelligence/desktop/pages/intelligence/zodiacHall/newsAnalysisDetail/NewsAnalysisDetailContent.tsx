@@ -12,11 +12,10 @@ import './newsAnalysisDetail.css'
  * 1. **只吃数据，不吃入口上下文**：入参就是投影给出的那一个对象；不读 location、不认「这是殿
  *    还是申猴列表」，也不 import 任何入口壳（守卫用例会红）；
  * 2. **缺就整块不画**：任何一块字段缺席就不渲染，不写「暂无」「未写明」，不留空标题、不留空行；
- * 3. **不印内部东西**：各种运行号与条目标识、三个版本号、失败码与重试计数，一律不上屏
- *    （守卫用例扫源码）。
+ * 3. **不印内部东西**：各种运行号与条目标识、三个版本号、失败码与重试计数，一律不上屏。
  *
- * 顺序：结论头 → 量级三字段 → 这条新闻是什么 → 传导 → 读数核对 → 什么情况下这个看法会变 →
- * 已转深评 →（折叠）原始问答 →（折叠）这次怎么跑了。
+ * 顺序：结论头 → 量级三字段 → 是否转深评 → 这条新闻是什么 → 传导 → 读数核对 → 怎么看会变 →
+ *（折叠）原始问答 →（折叠）数据面 →（折叠）这次怎么跑了。
  */
 export type NewsAnalysisCheck = Readonly<{
   effect: 'supports' | 'contradicts' | 'unrelated'
@@ -77,7 +76,10 @@ export type NewsAnalysisDetailData = Readonly<{
   transmission?: string
   checks?: readonly NewsAnalysisCheck[]
   invalidationText?: string
-  /** 已转深评：没转就没有这个字段。 */
+  /**
+   * 要不要转深评（用户 2026-12-13 定：暂时不做实质转出，只留结论与理由）。
+   * `transfer` 缺席整块不出现；`false` 只写「不转」，没有理由就不留空行。
+   */
   deepReview?: Readonly<{ transfer: boolean; reason?: string }>
   /** 六问原文：某问缺席不画那一行；整表缺席整块不画。 */
   io?: readonly NewsAnalysisQuestion[]
@@ -100,6 +102,8 @@ export type NewsAnalysisDetailText = Readonly<{
   reads: string
   invalidation: string
   deepReviewTitle: string
+  deepReviewYes: string
+  deepReviewNo: string
   qaTitle: string
   qaCount: string
   qaAsk: string
@@ -311,10 +315,16 @@ export function NewsAnalysisDetailContent(props: Readonly<{
     )
   )
 
-  const deepBlock = data.deepReview?.transfer === true ? section(
+  // 只给结论：要转 / 不转；不再读「深评包落没落」那个事实。
+  const deepBlock = data.deepReview === undefined ? null : section(
     text.deepReviewTitle,
-    data.deepReview.reason === undefined ? null : <p className="zodiac-hall__na-deep">{data.deepReview.reason}</p>
-  ) : null
+    <>
+      <p className="zodiac-hall__na-deep-state">{data.deepReview.transfer ? text.deepReviewYes : text.deepReviewNo}</p>
+      {data.deepReview.transfer && data.deepReview.reason !== undefined
+        ? <p className="zodiac-hall__na-deep">{data.deepReview.reason}</p>
+        : null}
+    </>
+  )
 
   const questions = data.io ?? []
   const qaOpen = props.openFold === 'qa'

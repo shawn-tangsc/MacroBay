@@ -29,6 +29,7 @@
 .zodiac-hall__na-reads li { font-size: var(--font-meta, 11px); color: var(--text); font-variant-numeric: tabular-nums; }
 .zodiac-hall__na-when { color: var(--muted); }
 
+.zodiac-hall__na-deep-state { margin: 0 0 4px; font-size: var(--font-body, 12px); font-weight: 600; color: var(--text); }
 .zodiac-hall__na-deep { margin: 0; font-size: var(--font-body, 12px); color: var(--text); }
 
 /* 折叠行（与殿其它折叠同一形：整行可点、右侧箭头） */
