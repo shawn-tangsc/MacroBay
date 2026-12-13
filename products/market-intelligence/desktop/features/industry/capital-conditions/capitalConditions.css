@@ -98,11 +98,11 @@
 }
 .mi-capital-conditions__lead-chart-svg {
   position: absolute;
-  left: var(--mi-dashboard-etf-flow-axis-width, 42px);
+  left: var(--mi-dashboard-etf-flow-axis-width);
   right: 0;
   top: 8px;
   height: 76px;
-  width: calc(100% - var(--mi-dashboard-etf-flow-axis-width, 42px));
+  width: calc(100% - var(--mi-dashboard-etf-flow-axis-width));
   overflow: visible;
 }
 .mi-capital-conditions__lead-chart-axis { stroke: var(--border-subtle); stroke-width: 1; }
@@ -118,12 +118,12 @@
   font-variant-numeric: tabular-nums;
 }
 .mi-capital-conditions__lead-chart-tick {
-  width: calc(var(--mi-dashboard-etf-flow-axis-width, 42px) - 4px);
+  width: calc(var(--mi-dashboard-etf-flow-axis-width) - 4px);
   text-align: right;
 }
 .mi-capital-conditions__lead-chart-tick[data-tick='top'] { left: 0; top: 0; }
 .mi-capital-conditions__lead-chart-tick[data-tick='bottom'] { left: 0; bottom: 18px; }
-.mi-capital-conditions__lead-chart-date[data-date='first'] { left: var(--mi-dashboard-etf-flow-axis-width, 42px); bottom: 0; }
+.mi-capital-conditions__lead-chart-date[data-date='first'] { left: var(--mi-dashboard-etf-flow-axis-width); bottom: 0; }
 .mi-capital-conditions__lead-chart-date[data-date='last'] { right: 0; bottom: 0; }
 
 /* 一行读数：标签 · 值 · 较上次 · 截至。 */
