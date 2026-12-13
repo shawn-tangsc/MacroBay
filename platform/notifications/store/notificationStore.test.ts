@@ -47,6 +47,34 @@ describe('rendered-only records survive a round trip (two-shape contract)', () =
   })
 })
 
+describe('rendered copy: the visibility declaration survives storage', () => {
+  it('keeps `reasonKind: internal` through load -> persist -> load', () => {
+    // 丢了它，重投那次会把本来「只用于校验与留档」的那句重新印到手机上（2026-12-14）。
+    const withInternal = {
+      id: 'notification-internal-1',
+      owner: 'product',
+      sourceId: 'market-intelligence.analysis.conclusion',
+      eventTypeId: 'market-intelligence.analysis.conclusion',
+      rendered: {
+        'zh-CN': { title: '标题', body: '正文', reason: '这条提醒来自你正在等的这次分析。', reasonKind: 'internal' },
+        'en-US': { title: 'T', body: 'B', reason: 'R', reasonKind: 'internal' }
+      },
+      channels: ['center'],
+      state: 'unread',
+      delivery: {},
+      createdAt: '2026-12-14T00:00:00.000Z',
+      updatedAt: '2026-12-14T00:00:00.000Z',
+      occurrenceCount: 0,
+      severity: 'info',
+      priority: 'normal'
+    }
+    const once = normalizeNotificationStoreState({ records: [withInternal] })
+    const twice = normalizeNotificationStoreState(JSON.parse(JSON.stringify(once)))
+    expect(twice.records[0]?.rendered?.['zh-CN']?.reasonKind).toBe('internal')
+    expect(twice.records[0]?.rendered?.['en-US']?.reasonKind).toBe('internal')
+  })
+})
+
 describe('归一化：写进去的契约字段必须读得回来', () => {
   /**
    * 真实事故（2026-11-24 架构师核出）：`normalizeNotificationRecord` 逐字段重建记录，`edition`、

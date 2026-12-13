@@ -101,7 +101,12 @@ export type ChannelPushPortDeps = {
  */
 export function formatPushText(content: NotificationDeliveryContent, externalUrl?: string): string {
   const lines: string[] = []
-  for (const line of [content.title, content.body, content.reason]) {
+  // `reasonInternal`：生产者说这句只用于校验与留档（例如自动触发的分析结论不需要告诉读者
+  // 「你正在等」）。按**声明**跳过，不比对句子内容。
+  const parts = content.reasonInternal === true
+    ? [content.title, content.body]
+    : [content.title, content.body, content.reason]
+  for (const line of parts) {
     const trimmed = line.trim()
     if (trimmed.length > 0 && !lines.includes(trimmed)) lines.push(trimmed)
   }

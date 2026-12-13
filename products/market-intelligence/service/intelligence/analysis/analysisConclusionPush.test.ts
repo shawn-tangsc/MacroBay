@@ -154,6 +154,34 @@ describe('正文按语言给好时原样用（舆情解读五段模板）', () =
   })
 })
 
+describe('末尾那句「你在等的分析」不再上屏（用户 2026-12-14）', () => {
+  const request = (reasonSuffixByLanguage?: Readonly<Record<'zh-CN' | 'en-US', string>>) => buildAnalysisConclusionRequest({
+    summary: '据报道，某公司宣布裁员。',
+    direction: 'bearish',
+    triggerKey: 'news.manual',
+    cutoff: '2026-12-14T01:00:00.000Z',
+    occurredAt: '2026-12-14T01:00:00.000Z',
+    centerOnly: false,
+    ...(reasonSuffixByLanguage === undefined ? {} : { reasonSuffixByLanguage })
+  })
+  const reasonOf = (reasonSuffixByLanguage?: Readonly<Record<'zh-CN' | 'en-US', string>>) =>
+    request(reasonSuffixByLanguage).rendered?.['zh-CN'] as { reason?: string; reasonKind?: string } | undefined
+
+  it('拿得到后缀时，理由就是那一段，固定句不写进去', () => {
+    // 判读推送带「素材 id：…」：那句固定句没有位置，也不该占一行。
+    const copy = reasonOf({ 'zh-CN': '素材 id：item-1', 'en-US': 'Material id: item-1' })
+    expect(copy?.reason).toBe('素材 id：item-1')
+    expect(copy?.reasonKind).toBeUndefined()
+  })
+
+  it('拿不到后缀时固定句照交但标成 internal：过校验、留档、不上屏', () => {
+    // 平台要求三段齐（空串会被 copy-missing 拒收），所以**不置空**，只声明它不上屏。
+    const copy = reasonOf()
+    expect(copy?.reason).toBe('这条提醒来自你正在等的这次分析。')
+    expect(copy?.reasonKind).toBe('internal')
+  })
+})
+
 describe('the dedupe key ignores the run id', () => {
   it('is built from the bucket and the cutoff, and the template names no run', () => {
     // 桶 = 原因码 + 事件：不同事件各算一次，同一条事件重复触发仍被合并。

@@ -274,7 +274,7 @@ function normalizeTextParams(value: unknown): Record<string, NotificationCopyPar
 function normalizeRendered(value: unknown): NotificationContentByLanguage | undefined {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined
   const candidate = value as Record<string, unknown>
-  const pick = (language: 'zh-CN' | 'en-US'): { title: string; body: string; reason: string } | undefined => {
+  const pick = (language: 'zh-CN' | 'en-US'): NotificationContentByLanguage['zh-CN'] => {
     const entry = candidate[language]
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return undefined
     const parts = entry as Record<string, unknown>
@@ -283,7 +283,13 @@ function normalizeRendered(value: unknown): NotificationContentByLanguage | unde
     const reason = typeof parts.reason === 'string' ? parts.reason : undefined
     if (title === undefined || body === undefined || reason === undefined) return undefined
     if (title.trim() === '' || body.trim() === '' || reason.trim() === '') return undefined
-    return { title, body, reason }
+    // 可见性声明要跟着成品一起落库：丢了它，重投那次会把本来不上屏的句子重新印到手机上。
+    return {
+      title,
+      body,
+      reason,
+      ...(parts.reasonKind === 'internal' ? { reasonKind: 'internal' as const } : {})
+    }
   }
   // 单语言是**合法状态**（那一期只有一种语言）：有哪种留哪种，一种都没有才算没读到成品。
   const zh = pick('zh-CN')

@@ -23,6 +23,13 @@ export type NotificationDeliveryContent = {
   /** 「为什么推了」那一句 */
   reason: string
   /**
+   * 这句**只用于校验与留档，不上屏**（生产者声明 `reasonKind: 'internal'`）。
+   *
+   * 手机上 `formatPushText` 据此跳过它；中心里那句仍照常显示（记录面要能解释「为什么推了」）。
+   * 判据是声明，不是内容——平台不读句子。
+   */
+  reasonInternal?: boolean
+  /**
    * 动作标签，按动作 id 取（`{ actionId: '打开任务' }`）。**连同正文一起解析一次**：
    * 界面拿到的是句子而不是 `labelKey`，否则它就得自己带一张文案表来查。
    * 解析不出标签的动作不出现在这张表里，界面据此不画那个按钮。

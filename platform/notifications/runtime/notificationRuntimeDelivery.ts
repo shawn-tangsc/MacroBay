@@ -210,6 +210,8 @@ export function createNotificationDelivery(input: NotificationDeliveryInput) {
         title: picked.title,
         body: picked.body,
         reason: picked.reason,
+        // 生产者声明「这句只用于校验与留档」：照交、照记，只是不上屏。判据是声明，不是内容。
+        ...(picked.reasonKind === 'internal' ? { reasonInternal: true } : {}),
         actionLabels: resolveActionLabels(record, language),
         ...(record.deeplink === undefined ? {} : { deeplink: record.deeplink })
       }

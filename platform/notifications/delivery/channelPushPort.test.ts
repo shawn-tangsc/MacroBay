@@ -221,6 +221,21 @@ describe('channelPushPort', () => {
     expect(formatPushText(CONTENT)).not.toContain('notification-')
   })
 
+  it('keeps an internal-only reason off the phone, and leaves the rest of the text untouched', () => {
+    // 生产者声明这句只用于校验与留档（自动触发的分析结论不需要告诉读者「你正在等」）。
+    // 判据是声明，不是句子内容：同一个字符串标了 internal 就不上屏，没标就照印。
+    const internal = { ...CONTENT, reasonInternal: true }
+    expect(formatPushText(internal)).toBe('日报已生成\n\n10 月 31 日的情报日报已经生成。')
+    expect(formatPushText(internal)).not.toContain(CONTENT.reason)
+    // 未标的照旧印在最后一段——别的线还在靠这一句解释「为什么推了」。
+    expect(formatPushText(CONTENT)).toBe('日报已生成\n\n10 月 31 日的情报日报已经生成。\n\n日报生成完成')
+    // 本来就没有理由时，标不标都一样：不会多出空段。
+    expect(formatPushText({ ...internal, reason: '' })).toBe('日报已生成\n\n10 月 31 日的情报日报已经生成。')
+    // 外链仍然在最后一块，不因为跳过理由而错位。
+    const url = 'https://example.com/news/42'
+    expect(formatPushText(internal, url).split('\n\n').at(-1)).toBe(url)
+  })
+
   it('puts the original link in the last block, and only once', () => {
     const url = 'https://example.com/news/42'
     const blocks = formatPushText(CONTENT, url).split('\n\n')

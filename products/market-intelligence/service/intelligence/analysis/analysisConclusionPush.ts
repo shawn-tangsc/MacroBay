@@ -409,20 +409,20 @@ function renderedCopyFor(
   badgeKey: AnalysisConclusionPushBadgeKey,
   body: string,
   reasonSuffix?: string
-): Readonly<{ title: string; reason: string; body: string }> {
+): Readonly<{ title: string; reason: string; body: string; reasonKind?: 'internal' }> {
   const copy = analysisConclusionPushPolicy.renderedCopy[language]
   const badge = analysisConclusionPushBadges[badgeKey]
   // `🐵 申猴 · 重点舆情`；英文 `🐵 Monkey · Key sentiment`（不带干支，只用动物名）。
   // 未知来源**不配生肖**（用户 2026-12-03）：没有 emoji/干支时只写来源名，不留「 · 来源未知」前面那截空白。
   const mark = [badge.emoji, badge.zodiac[language]].filter(part => part.length > 0).join(' ')
-  const title = mark.length === 0
-    ? copy.titleByCategory[category]
-    : `${mark}${copy.separator}${copy.titleByCategory[category]}`
+  const title = mark.length === 0 ? copy.titleByCategory[category] : `${mark}${copy.separator}${copy.titleByCategory[category]}`
   const suffix = reasonSuffix?.trim() ?? ''
-  return { title, reason: suffix === '' ? copy.reason : `${copy.reason}\n\n${suffix}`, body }
+  // 用户 2026-12-14：手机末尾那句「你在等的分析」是噪音；平台要求三段齐，所以不置空——
+  // 有后缀（素材 id）时理由就是它，没有时固定句照交、标 `internal` 不上屏。
+  return suffix === ''
+    ? { title, reason: copy.reason, reasonKind: 'internal' as const, body }
+    : { title, reason: suffix, body }
 }
-
-
 /**
  * 一条结论 → 一次提交通知。**自动推送与手动发送共用这一个构造器**。
  *

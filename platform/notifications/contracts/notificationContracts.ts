@@ -160,13 +160,25 @@ export type NotificationPushBackoff = {
  * 在推送路径上留一处读时拼装——那正是这次换模型要拆掉的东西。
  * **动作标签不进来**：那是按钮文案，由界面按 `labelKey` 出。
  */
+/**
+ * 成品里那一段的可见性（用户 2026-12-14）。
+ *
+ * `reason` 在手机上会被 `formatPushText` 印成末尾一段，而**平台要求它非空**（空串走
+ * `copy-missing` 整条拒收）。有些生产者并不是「想对读者说这句」才写的——它只是为了补足形状
+ * （例如自动触发的分析结论不需要告诉读者「你正在等」）。这时标 `internal`：句子照交、照留档、
+ * 照过校验，**只是不上屏**。
+ *
+ * 判据是**声明**，不是内容或关键词——平台不许读句子猜它该不该印。
+ */
+export type NotificationContentPartKind = 'internal'
+
 export type NotificationContentByLanguage = {
   /**
    * 两种语言**都可缺席**——但至少要有 `edition.locale` 那一份（那一期只有一种语言的例外，
    * 契约 v2.56）。没有 `edition` 的事件（信号、宏观、失败、时区）**两份都要齐**，由提交期判定把关。
    */
-  'zh-CN'?: { title: string; body: string; reason: string }
-  'en-US'?: { title: string; body: string; reason: string }
+  'zh-CN'?: { title: string; body: string; reason: string; reasonKind?: NotificationContentPartKind }
+  'en-US'?: { title: string; body: string; reason: string; reasonKind?: NotificationContentPartKind }
 }
 
 /**
