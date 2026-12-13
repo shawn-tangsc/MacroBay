@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { CHIEF_NAME } from './bypassEmbedDsBotNames'
-import { stallReportOf } from './bypassEmbedGroupTaskSettlement'
+import { stallReportOf, waitingDecisionOf } from './bypassEmbedGroupTaskSettlement'
 
 /**
  * 兜底那句 @ 的人（2026-12-14 真机）：
@@ -41,6 +41,18 @@ describe('看门狗兜底：@ 的名字必须来自宿主里的完整显示名',
     expect(detail).toContain('卡住')
     expect(detail).toContain('5 分钟')
     expect(detail).not.toContain('棒')
+  })
+
+  it('② 静默到上限收口：先说为什么（静默多久、这步没交），人放括号里；不以「卡在」开头', () => {
+    const decision = waitingDecisionOf({ who: '墨鳞 · 深度', step: '正文', quietMs: 12 * 60_000, stallMs: 10 * 60_000 })
+    expect(decision.kind).toBe('close')
+    const detail = decision.kind === 'close' ? decision.detail : ''
+    expect(detail).toBe('静默 12 分钟没人接着交，正文还没交（等的是 墨鳞 · 深度）')
+    expect(detail.startsWith('卡在')).toBe(false)
+    expect(detail).not.toContain('第 1 棒')
+    // 光标已经走完步骤表（收尾）时不硬套「某步没交」。
+    const tail = waitingDecisionOf({ who: '墨鳞 · 深度', step: '收尾', quietMs: 11 * 60_000, stallMs: 10 * 60_000 })
+    expect(tail.kind === 'close' ? tail.detail : '').toContain('剩下的没人接着交')
   })
 
   it('② 源码扫描：运行时与结算两个文件里不出现手写人名（小道童 / 白鳞 / 青鳞 / 巳蛇…）', () => {

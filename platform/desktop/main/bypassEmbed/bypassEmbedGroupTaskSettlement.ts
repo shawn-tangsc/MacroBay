@@ -38,7 +38,9 @@ export function waitingDecisionOf(input: Readonly<{
   if (input.giveUpReason !== undefined) return { kind: 'close', detail: input.giveUpReason }
   if (input.quietMs >= input.stallMs) {
     const minutes = Math.max(1, Math.round(input.quietMs / 60_000))
-    return { kind: 'close', detail: `卡在 ${who}（${step}）：静默 ${String(minutes)} 分钟没有人接着交` }
+    // 原因先说（静默多久、这一步没交），人放括号里（用户 2026-12-14：「卡在 X」不是原因）。
+    const what = step === '收尾' ? '剩下的没人接着交' : `${step}还没交`
+    return { kind: 'close', detail: `静默 ${String(minutes)} 分钟没人接着交，${what}（等的是 ${who}）` }
   }
   return { kind: 'continue' }
 }

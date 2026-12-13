@@ -152,9 +152,12 @@ describe('群任务运行时', () => {
     expect(result.ok).toBe(false)
     // 用户 2026-12-14：守护归通用那条线（小道童巡检），运行时只管机制、不催、不报给主理人。
     expect(result.nudges).toBe(0)
-    expect(result.detail).toContain(`卡在 ${lead.name}`)
+    // 先说为什么（静默多久没人接着交），人放括号里（用户 2026-12-14：「卡在 X」不是原因）。
+    expect(result.detail.startsWith('卡在')).toBe(false)
+    expect(result.detail).toContain('没人接着交')
+    expect(result.detail).toContain(`等的是 ${lead.name}`)
     // 中文步骤名（交付说明冒号前那段），不写「第 N 棒」这种内部编号。
-    expect(result.detail).toContain('（一个数据）')
+    expect(result.detail).toContain('一个数据')
     expect(result.detail).not.toContain('第 1 棒')
     expect(result.stuckAt).toEqual({ who: lead.name, step: '一个数据' })
     // 群里只有开场那一条：运行时一条催办都不发。
@@ -178,13 +181,15 @@ describe('群任务运行时', () => {
     expect(posts).toHaveLength(1)
   })
 
-  it('第一个人回了没交给第二个人：报「卡在交接」，不报通过', async () => {
+  it('第一个人回了没交给第二个人：报「静默没人接着交」，不报通过', async () => {
     const { client } = makeRooms({ replies: (poll) => (poll >= 1 ? 1 : 0) })
     const { result } = await run(client)
 
     expect(result.ok).toBe(false)
-    expect(result.detail).toContain('卡在')
+    // 原因先说（静默多久没人接着交），人放括号里（用户 2026-12-14）。
+    expect(result.detail.startsWith('卡在')).toBe(false)
     expect(result.detail).toContain('静默')
+    expect(result.detail).toContain('等的是')
     expect(result.steps).toHaveLength(1)
   })
 
@@ -262,13 +267,15 @@ describe('群名规矩（用户 2026-12-13）', () => {
 })
 
 describe('收口按「不同发言人」算，不按发言条数（2026-12-13 真机回归）', () => {
-  it('第一棒连发 3 条、第二棒没动：不收口、不推送，报「卡在交接」', async () => {
+  it('第一棒连发 3 条、第二棒没动：不收口、不推送，报「静默没人接着交」', async () => {
     // 同一个人连发三条——按条数会误判为「都问完了」，按发言人才知道第二棒没动。
     const { client } = makeRooms({ replies: () => 3, speaker: () => lead.id })
     const { result, revisions } = await run(client)
     expect(result.ok).toBe(false)
-    expect(result.detail).toContain('卡在')
+    // 原因先说（静默多久没人接着交），人放括号里（用户 2026-12-14）。
+    expect(result.detail.startsWith('卡在')).toBe(false)
     expect(result.detail).toContain('静默')
+    expect(result.detail).toContain('等的是')
     expect(result.stuckAt).not.toBeNull()
     expect(result.steps).toHaveLength(1)
     // 进行中 → 群已建好 → 第一棒已交 → 终态失败（同一行原地演进）。
@@ -309,7 +316,7 @@ describe('现场临时指派（2026-12-14 真机 00:12：写手是被 @ 出来�
 })
 
 describe('状态行不算发言（2026-12-13 真机：宿主每只后面都跟一条「开始做了」）', () => {
-  it('整轮只有 kind 状态行、没有一句真话：不算任何人开口，收口报卡在点名', async () => {
+  it('整轮只有 kind 状态行、没有一句真话：不算任何人开口，收口报「静默没人接着交」', async () => {
     const { client, posts } = makeRooms({
       replies: () => 0,
       rows: () => [
@@ -320,8 +327,10 @@ describe('状态行不算发言（2026-12-13 真机：宿主每只后面都跟�
     const { result } = await run(client)
     expect(result.ok).toBe(false)
     expect(result.steps).toHaveLength(0)
-    expect(result.detail).toContain('卡在')
+    // 原因先说（静默多久没人接着交），人放括号里（用户 2026-12-14）。
+    expect(result.detail.startsWith('卡在')).toBe(false)
     expect(result.detail).toContain('静默')
+    expect(result.detail).toContain('等的是')
     // 运行时一条催办都不发：群里只有开场那一条。
     expect(posts).toHaveLength(1)
   })
@@ -390,8 +399,10 @@ describe('认人用宿主真实字段（botId / name），不读不存在的 who
     const { result } = await run(client)
     expect(result.ok).toBe(false)
     expect(result.steps).toHaveLength(1)
-    expect(result.detail).toContain('卡在')
+    // 原因先说（静默多久没人接着交），人放括号里（用户 2026-12-14）。
+    expect(result.detail.startsWith('卡在')).toBe(false)
     expect(result.detail).toContain('静默')
+    expect(result.detail).toContain('等的是')
     expect(result.stuckAt).not.toBeNull()
   })
 })
@@ -417,7 +428,9 @@ describe('收口回读重建（2026-12-13：证据在群里，别只看现场抓
     const result = await runGroupTask({ workflow: threeMember, ledger, deps: { rooms: client, now: time.now, sleep: time.sleep, pollMs: 100 } })
     expect(result.ok).toBe(false)
     expect(result.steps).toHaveLength(2)
-    expect(result.detail).toContain('卡在')
+    // 原因先说，人放括号里（用户 2026-12-14）。
+    expect(result.detail.startsWith('卡在')).toBe(false)
+    expect(result.detail).toContain('等的是')
   })
 
   it('③ 回读抛错 → 回落现场集合、判定不变、日志留一行', async () => {
