@@ -427,7 +427,7 @@ export async function runGroupTask(input: Readonly<{
     }
     if (cursor >= specs.length) {
       /**
-       * 走完一轮**不等于**做完（2026-12-13 真机：审稿打回三处、青鳞正在改，平台却判失败并推了手机）。
+       * 走完一轮**不等于**做完（2026-12-13 真机：审稿打回三处、写手正在改，平台却判失败并推了手机）。
        * 先问业务「结算了吗」；没结算就继续等下一版——不收口、不推、不写终态。
        */
       const snapshot: GroupTaskRun = Object.freeze({
@@ -447,7 +447,7 @@ export async function runGroupTask(input: Readonly<{
         noteRunning(`重新从第 ${String(target + 1)} 步来${settlement.reason === undefined ? '' : `：${settlement.reason}`}`)
         continue
       }
-      // 收口前强制再看一眼：群里还有人正在写，就不算完（2026-12-13：21:32 青鳞正是 speaking）。
+      // 收口前强制再看一眼：群里还有人正在写，就不算完（2026-12-13：21:32 写手正是 speaking）。
       if (settlement.settled) {
         if (speakingNow.length > 0) continue
         return await complete({ ok: true, detail: '通过', roomId, stuckAt: null, msFrom: started })
@@ -459,7 +459,7 @@ export async function runGroupTask(input: Readonly<{
         noteRunning(`还没结算：${reason}`)
       }
       // 等了一整轮还没结算：判失败，写清卡在谁（最后一棒）与为什么没结算。
-      // 但群里有人正在写时顺延——正在改稿不是卡住（2026-12-13 真机：判失败那一刻青鳞正在写）。
+      // 但群里有人正在写时顺延——正在改稿不是卡住（2026-12-13 真机：判失败那一刻写手正在写）。
       if (speakingNow.length > 0) settleSince = now()
       if (now() - settleSince >= deadlineMs) {
         const failure = unsettledFailureOf(reason, actors.specs.map((spec) => spec.actor.name))
@@ -489,7 +489,8 @@ export async function runGroupTask(input: Readonly<{
     }
     nudges = action.nudges
     if (action.kind === 'nudge') platformNudged = true
-    if (action.kind === 'escalate') escalated = true
+    // 宿主 postMessage 目前只认文本、不认 mentionRefs：升级这句是「按完整显示名回落」，留一行具名日志。
+    if (action.kind === 'escalate') { escalated = true; deps.log?.('group-task-escalate-by-name', { workKey, actor: who }) }
     deps.log?.(action.kind === 'escalate' ? 'group-task-escalated' : 'group-task-nudge', { workKey, step: cursor, actor: who, nudges: action.nudges })
     await deps.rooms.postMessage({ sessionId: roomId, text: action.text })
     continue

@@ -4,9 +4,10 @@
  * 为什么单独放：运行时只管机制（建群、点名、等、催、收口），「这一单算不算做完」是业务的判断，
  * 从运行时抽出来以后，运行时不再自己编「还没结算」的话术，也不再超过 500 行门禁。
  *
- * 真机现场：21:32 手机推「卡在 青鳞（第 2 棒：没交稿）」判失败，21:33 青鳞还在按巳蛇打回的三处改稿，
+ * 真机现场：21:32 手机推「卡在 写手（第 2 棒：没交稿）」判失败，21:33 写手还在按审稿意见改稿，
  * 21:34 稿其实成了——根因就是运行时按「每个成员说过一次」就收口，而这条线是 审→打回→改→再审 的多轮。
  */
+import { CHIEF_NAME } from './bypassEmbedDsBotNames'
 import type { GroupTaskLedger, GroupTaskRun } from './bypassEmbedGroupTaskRuntime'
 
 /** 业务判「结算了吗」；没实现 `settled` 的线仍按旧口径（每人说过一次即完成）。 */
@@ -33,7 +34,7 @@ export function speakingNamesOf(
   return out
 }
 
-/** 中间版本那一句：「还在跑 · 第 N 轮 · 青鳞 正在写」（没人在写就只写轮次）。 */
+/** 中间版本那一句：「还在跑 · 第 N 轮 · <谁> 正在写」（没人在写就只写轮次）。 */
 export function runningDetailOf(round: number, speaking: readonly string[]): string {
   const who = speaking.length === 0 ? '' : `${speaking.join('、')} 正在写`
   return [`还在跑 · 第 ${String(Math.max(1, round))} 轮`, who].filter((part) => part !== '').join(' · ')
@@ -77,7 +78,8 @@ export function watchdogActionOf(input: Readonly<{
     return {
       kind: 'escalate',
       nudges: nudges + 1,
-      text: `@小道童 去问一下 ${who}：${stepLabel} 这一棒还没交（已催 ${String(maxNudges)} 次），别代它做。`
+      // 名字只从唯一来源取：真机写死过短名，与宿主里的完整显示名对不上，谁都没被唤醒。
+      text: `@${CHIEF_NAME} 去问一下 ${who}：${stepLabel} 这一棒还没交（已催 ${String(maxNudges)} 次），别代它做。`
     }
   }
   if (nudges < maxNudges * 2) {

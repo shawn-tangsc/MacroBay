@@ -241,7 +241,7 @@ export function buildRosterPlans(input: {
  * 频道专用的「祖师爷」：同一个产品里的另一个角色，**不是**小道童的分身。
  * 频道由它应答；工作目录隔离到空目录（不动用户的代码仓）。
  */
-export const CHANNEL_BOT_NAME = '祖师爷'
+export { CHANNEL_BOT_NAME, CHIEF_NAME } from './bypassEmbedDsBotNames'
 export const CHANNEL_BOT_WORK_DIR_SEGMENT = 'channel-workspace'
 export const CHANNEL_BOT_PRESET_ID = 'channel-bot'
 
@@ -405,5 +405,4 @@ export async function ensureDsBotRoster(deps: RosterDeps): Promise<RosterOutcome
 
 
 /** Chief 改名目标（唯一出处）；接线层的 buildRosterRunInput 用它。 */
-export const CHIEF_NAME = '小道童一卦'
 export const CHIEF_LEGACY_NAME = 'Chief'
