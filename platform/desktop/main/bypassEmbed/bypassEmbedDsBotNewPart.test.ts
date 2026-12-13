@@ -72,6 +72,49 @@ describe('启动时给应用内 bot 换段（2026-12-12 用户定）', () => {
   })
 })
 
+describe('换段按本地日一次（用户 2026-12-13：跑一半又被切段）', () => {
+  it('同一天第二次 ready 不再换段：一条 new-part 都不发，日志记 already-today', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'newpart-root-'))
+    const dshHome = dshHomeWithBots()
+    const first = fakeFetch()
+    await startNewPartForBots({
+      url: 'http://127.0.0.1:1/?token=x', dshHome, root, today: '2026-12-13', fetchImpl: first.fetchImpl,
+      botNames: ['小道童一卦']
+    })
+    expect(first.calls.filter((call) => call.endpoint === 'new-part')).toHaveLength(1)
+
+    // 应用重启 / 子进程崩溃重启 → 又一次 ready：今天已经换过，不许再切。
+    const second = fakeFetch()
+    const logs: string[] = []
+    const result = await startNewPartForBots({
+      url: 'http://127.0.0.1:1/?token=x', dshHome, root, today: '2026-12-13', fetchImpl: second.fetchImpl,
+      botNames: ['小道童一卦'], log: (event) => { logs.push(event) }
+    })
+    expect(result).toEqual({ started: 0, failed: 0 })
+    expect(second.calls).toHaveLength(0)
+    expect(logs).toContain('new-part-skipped')
+  })
+
+  it('换一天（本地日变了）才再换一次', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'newpart-root-'))
+    const dshHome = dshHomeWithBots()
+    await startNewPartForBots({ url: 'http://127.0.0.1:1/?token=x', dshHome, root, today: '2026-12-13', fetchImpl: fakeFetch().fetchImpl, botNames: ['小道童一卦'] })
+    const next = fakeFetch()
+    const result = await startNewPartForBots({
+      url: 'http://127.0.0.1:1/?token=x', dshHome, root, today: '2026-12-14', fetchImpl: next.fetchImpl, botNames: ['小道童一卦']
+    })
+    expect(result.started).toBe(1)
+    expect(next.calls.filter((call) => call.endpoint === 'new-part')).toHaveLength(1)
+  })
+
+  it('没给 root（其它调用方）就照旧每次换——日闸只在给了落点时生效', async () => {
+    const calls = fakeFetch()
+    await startNewPartForBots({ url: 'http://127.0.0.1:1/?token=x', dshHome: dshHomeWithBots(), fetchImpl: calls.fetchImpl, botNames: ['小道童一卦'] })
+    await startNewPartForBots({ url: 'http://127.0.0.1:1/?token=x', dshHome: dshHomeWithBots(), fetchImpl: calls.fetchImpl, botNames: ['小道童一卦'] })
+    expect(calls.calls.filter((call) => call.endpoint === 'new-part')).toHaveLength(2)
+  })
+})
+
 describe('启动换段开关（用户 2026-12-12：先关掉才能测压缩）', () => {
   it('默认开（真机卡死后救回来）；env=0 可临时关掉测压缩', () => {
     expect(NEW_PART_ON_STARTUP).toBe(true)
