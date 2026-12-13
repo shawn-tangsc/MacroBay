@@ -54,6 +54,13 @@ export function migrateAnalysisSchema(database: DatabaseSync, schemaVersion: num
     // 不加库版本号——它是「加了一个可空列」，给列登记编一个版本号没有意义（另两处同类列也没 bump）。
     const snapshotColumns = (database.prepare('pragma table_info(mi_analysis_snapshots)').all() as Row[]).map(row => String(row.name))
     if (!snapshotColumns.includes('trigger_json')) database.exec('alter table mi_analysis_snapshots add column trigger_json text')
+    /**
+     * 判断台账补两列（需求稿 185 / 方案 186 §5）：哪条腿、错因。一次迁移、可空、幂等、不重写表。
+     * `error_class` 缺省 `unattributed`——旧行本来就没归因，这个缺省是**真话**，不是伪装。
+     */
+    const predictionLedgerColumns = (database.prepare('pragma table_info(mi_analysis_prediction_ledger)').all() as Row[]).map(row => String(row.name))
+    if (!predictionLedgerColumns.includes('legs_json')) database.exec('alter table mi_analysis_prediction_ledger add column legs_json text')
+    if (!predictionLedgerColumns.includes('error_class')) database.exec("alter table mi_analysis_prediction_ledger add column error_class text default 'unattributed'")
     // Columns added after the first release; extras are nullable and never backfilled.
     ensureRunColumns(database)
     // A new table, not a new column: the model's prompt and answer are one row per call, so they

@@ -590,7 +590,31 @@ export type PredictionLedgerEntry = Readonly<{
  * was decided on, and how many conditions it carried. The rest of the ledger row is read off that row
  * when the verdict is written, so the two can never disagree about what was judged.
  */
-export type PredictionLedgerCondition = Readonly<{ predicate: string | null; conditionCount: number }>
+/**
+ * 错因闭集（需求稿 185 / 技术方案 186 §5）：六值，前五类是要的，第六个是诚实兜底。
+ *
+ * **谁能填是铁律**：代码只许填 `leg-missing-unreported` / `window-too-short` / `event-shock` /
+ * `unattributed` 这四个「拿得出观测证据」的；`wrong-leg` 与 `judgement-wrong` **只许人工/复盘侧填**——
+ * 让代码或模型猜「错在哪」，等于拿它自己的话定它的罪，与「不许用规则卡 AI 输出」同一类问题。
+ */
+export const predictionErrorClasses = Object.freeze([
+  'wrong-leg', 'leg-missing-unreported', 'window-too-short', 'event-shock', 'judgement-wrong', 'unattributed'
+] as const)
+export type PredictionErrorClass = (typeof predictionErrorClasses)[number]
+
+/** 代码能填的四档（其余两档只归人工/复盘）。 */
+export const codeFillablePredictionErrorClasses = Object.freeze([
+  'leg-missing-unreported', 'window-too-short', 'event-shock', 'unattributed'
+] as const)
+
+export type PredictionLedgerCondition = Readonly<{
+  predicate: string | null
+  conditionCount: number
+  /** 这份判断依赖的腿（闭集取判读腿）：`["btc","dxy"]`。没有就不写。 */
+  legs?: readonly string[]
+  /** 错因：缺省＝`unattributed`（「没归因」，不是「没错」）。 */
+  errorClass?: PredictionErrorClass
+}>
 
 export type TimelineEntry = Readonly<{
   id: string
