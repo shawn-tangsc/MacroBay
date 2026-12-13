@@ -35,7 +35,12 @@ export const newsQueryCapabilities = [
     kind: 'read',
     title: { 'zh-CN': '舆情条目详情', 'en-US': 'News sentiment item' },
     description:
-      '读取单条舆情的详情：标题、来源、发布时间、多空判定与正文摘录（可能来自翻译）。限制：itemId 必须来自 query_news_sentiment 的返回；查不到时返回 state=unavailable，不要自行编造内容；正文摘录受长度限制，缺失时说明只有标题。',
+      '读取单条舆情的详情。返回字段：`state`、`itemId`（原样带回请求里那个），以及 `item` 里的标题、来源、发布时间、多空判定与正文摘录（可能来自翻译）。'
+      + '取不到时的状态词：只有 `state=available` 与 `state=unavailable` 两种，**没有 reason 码**——'
+      + '`unavailable` 同时覆盖「这条查不到」与「这个读口没接线」，两件事在返回里分不出来，所以只能按「读不到」说，'
+      + '**不许写成「没有这条新闻」**，也不许自行编造内容。'
+      + '无 id 怎么办：`itemId` 必填，且必须来自 `query_news_sentiment` 的返回（工具不按标题代查、不做模糊匹配）；缺它时工具会拒绝或回 `unavailable`。'
+      + '限制：正文摘录受长度限制，缺失时说明只有标题。',
     inputSchema: newsSentimentItemInputSchema,
     outputSchema: newsSentimentItemOutputSchema,
     handlerId: 'market-intelligence.get-news-sentiment-item',

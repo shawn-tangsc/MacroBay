@@ -200,7 +200,13 @@ export const intelligenceAgentCapabilities = [
     kind: 'read',
     title: { 'zh-CN': '证据摘录', 'en-US': 'Evidence excerpt' },
     description:
-      'Get a renderer-safe evidence excerpt for one intelligence item at asOf, identified by evidenceRefId, itemId, impactId, or clusterId. The excerpt is bounded by maxExcerptChars and by asOf; ask again with a narrower reference rather than assuming the missing tail.',
+      '读取某条情报在 asOf 时刻可对外展示的证据摘录（渲染安全：不含凭据、请求头与内部字段）。'
+      + '返回字段：查询信封（`asOf`、`servedAt`、`caveats`、`evidenceRefs`、`sourceCoverage` 等）＋ `data` 里的 `evidenceRef`、`title`、`excerpt`、`sourceUrl`、`language`、`translated`；'
+      + '`excerpt` 按 `maxExcerptChars` 与 `asOf` **截断**，不够就换一个更窄的引用再问，不许假设被截掉的尾巴。'
+      + '取不到时的状态词：`excerpt` 缺席、`caveats` 带 `evidence-not-visible-as-of`——这说的是「那一刻这条证据看不到」，'
+      + '**不是**「这条证据不存在」，也不许拿别处的记忆补写。'
+      + '无引用怎么办：输入必须有 `asOf`，并至少给一个引用（`evidenceRefId` / `itemId` / `impactId` / `clusterId`）；'
+      + '一个引用都不给时查不到具体证据（照旧回上面那条 caveat），**不按时间随便挑一条最近的说**。',
     inputSchema: marketIntelligenceEvidenceInputSchema,
     outputSchema: marketIntelligenceQueryOutputSchema,
     handlerId: 'market-intelligence.get-evidence-excerpt',
