@@ -14,14 +14,15 @@ describe('并行派前置（2026-12-12 用户：群就该几个人同时在动�
     expect(parallelBatonNames(needs)).toEqual([CANDIDATE_BOT])
   })
 
-  it('② 初判说要读数 → 白鳞＋子鼠两条【开工】，一条请求里同时派', () => {
+  it('② 初判说要读数 → 白鳞＋子鼠一起派，一条请求里同时派（不再逐条发【开工】）', () => {
     const names = parallelBatonNames(parseParallelNeeds('能：深度，另外要子鼠读数'))
     expect(names).toEqual([CANDIDATE_BOT, QUOTE_BOT])
     const goal = buildParallelDispatchGoal({ groupName: '发稿·x', names })
     expect(goal).toContain('同时')
-    expect(goal).toContain('开始 出候选')
-    expect(goal).toContain('开始 拿读数')
-    expect(goal.split('【开工】')).toHaveLength(3)
+    expect(goal).toContain('派给「白鳞 · 选题」')
+    expect(goal).toContain('派给「子鼠 · 行情观察台」')
+    // 2026-12-13：不再逐条发【开工】；派活本身就是一条请求。
+    expect(goal).not.toContain('【开工】')
     expect(goal).toContain('PARALLEL:ok')
   })
 
@@ -65,7 +66,7 @@ describe('轮询空答兜底（2026-12-12 #S1ER：审不过后六轮 none，群�
     await nudge('none')
     expect(asks).toHaveLength(1)
     expect(asks[0]).toContain('delegate_work')
-    expect(asks[0]).toContain('只 @ 不算派')
+    expect(asks[0]).toContain('没人接棒')
     await nudge('none')
     expect(asks).toHaveLength(1) // 只催一次
     const fresh = createStallNudge({ requestKey: 'post-y', groupName: 'g', askOther: async () => { asks.push('again'); return { ok: true, text: '', status: 'ok' } }, logStep: () => undefined })

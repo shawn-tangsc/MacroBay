@@ -593,9 +593,9 @@ describe('群回执与开场', () => {
     const names = groupMemberNames().names
     expect(names).toHaveLength(7)
     expect(GROUP_NOTICE).toContain('本群只做这一单')
-    // 公告只留三样（用户 2026-12-12：技能里有的不再抄）。
+    // 公告只留这几样（用户 2026-12-12 定的「技能里有的不再抄」，2026-12-13 加回交接那一条）。
     expect(GROUP_NOTICE).toContain('分工：白鳞出三个候选')
-    expect(GROUP_NOTICE).toContain('干完自己那步就停')
+    expect(GROUP_NOTICE).toContain('交完自己那步就把下一棒交出去')
     expect(groupName.startsWith('发稿·')).toBe(true)
     // 旧前缀「写帖·」不许再出现在新群名里（2026-12-12 用户改叫「发稿」）。
     expect(groupName).not.toContain('写帖·')
@@ -603,10 +603,10 @@ describe('群回执与开场', () => {
     for (const fragment of ['liuyao', 'post', '-2026']) expect(groupName).not.toContain(fragment)
   })
 
-  it('公告只留技能里没有的：这单是谁、谁交给谁、干完就停（≤300 字）', () => {
+  it('公告只留技能里没有的：这单是谁、谁交给谁、下一棒怎么交（≤300 字）', () => {
     expect(GROUP_NOTICE).toContain('本群只做这一单')
     expect(GROUP_NOTICE).toContain('分工：白鳞出三个候选')
-    expect(GROUP_NOTICE).toContain('干完自己那步就停')
+    expect(GROUP_NOTICE).toContain('交完自己那步就把下一棒交出去')
     expect(GROUP_NOTICE).toContain('请把 <完整名> 拉进来')
     expect(GROUP_NOTICE.length).toBeLessThanOrEqual(300)
     // 技能/persona 里已有的，公告不再抄（成员完整名清单也在 persona 里）。
@@ -1478,14 +1478,34 @@ describe('单号可读化（2026-12-12：人看 4 位短号，机器用完整 re
   })
 })
 
+describe('角色自己接龙（2026-12-13 用户定：主线不再靠巡检逐棒派）', () => {
+  it('没有任何「派活」成功，只要群里自己把稿交出来，工作流照样收到并发出去', async () => {
+    const { workLog } = seeded()
+    const { board } = seededBoard()
+    const workflow = createPostWorkflow({ pollIntervalMs: 1, workLog, board, now: () => 1_000, quotaWaitMs: 1 })
+    // 宿主对「派活类」请求一律超时：相当于没人巡检、没人逐棒派；群里靠角色自己接力。
+    const { ctx, delivered, reported } = context(['能：快讯'], {}, (goal) => {
+      if (goal.includes('请建一个群聊')) return { ok: true, text: `GROUP:${groupName}`, status: 'ok' }
+      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok 本群只做这一单', status: 'ok' }
+      if (goal.includes('发一条开场')) return { ok: true, text: 'KICKOFF:ok', status: 'ok' }
+      if (goal.includes('这一单写完了吗') || goal.includes('发出去了吗') || goal.includes('巡检一次')) return { ok: true, text: postReply, status: 'ok' }
+      return { ok: false, code: 'timeout' }
+    })
+    await workflow(ctx as never)
+    // 稿到了就发：不依赖任何一次派活。
+    expect(reported).toHaveLength(0)
+    expect(delivered).toHaveLength(1)
+  })
+})
+
 describe('巡检与收口通知（2026-12-12：每次轮询＝一次巡检；退出前告诉群）', () => {
-  it('管理员是泵：每轮巡检都用 delegate_work 派下一棒（真机：开场只派一次就停了）', () => {
-    const fresh = publishPollQuestion('发稿·x 09:30', 0)
-    expect(fresh).toContain('如果下一棒的人还没动')
-    expect(fresh).toContain('用 delegate_work 把这一棒派给他')
-    expect(fresh).toContain('一轮只派一个人')
-    expect(fresh).toContain('同一个人 3 分钟内不重复派')
-    expect(fresh).not.toContain('现在 @ 最后该动的那个人')
+  it('巡检不再派活（2026-12-13 用户：没价值的限制去掉）：问题里不许再要人逐棒派', () => {
+    const question = publishPollQuestion('发稿·x 09:30', 0)
+    // 链由角色自己接龙：巡检只看、只报，不判断下一棒归谁、不发【开工】、不派人。
+    expect(question).not.toContain('如果下一棒的人还没动')
+    // 「不要发【开工】」这句话要留着（明说不要），但不能出现「发一行【开工】」这种指令。
+    expect(question).not.toContain('发一行【开工】')
+    expect(question).toContain('只看不派')
   })
 
   it('工作流不再单独催办：整轮没有 draft-nudge 调用（@ 由巡检负责）', async () => {
