@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
+import { macroMarketDailySeries } from '../../../../service/intelligence/macro-market/macroMarketSeries'
+import { capitalLeadGroupsOf } from './capitalLeadReadings'
 import { leadSeries } from './useCapitalLeadReadings'
 
 /**
@@ -19,5 +21,26 @@ describe('外部资金条件的序列键', () => {
   it('四条序列都在，行键与卡上的四行一一对应', () => {
     expect([...leadSeries].map(([, rowKey]) => rowKey).sort())
       .toEqual(['credit-spread-hy', 'credit-spread-ig', 'reverse-repo', 'usd-jpy'])
+  })
+
+  it('库里真有 382 天日线时，行是「有数」而不是「未接入」（今天的故障形态）', () => {
+    // 请求键必须等于登记表里 DEXJPUS 落库的那条序列；写回 `usd-jpy` 就回 unknown-series，
+    // 屏幕上会变成「未接入」——而库里明明有 382 天。
+    const request = leadSeries.find(([, rowKey]) => rowKey === 'usd-jpy')?.[0]
+    expect(request).toBe(macroMarketDailySeries.DEXJPUS)
+    const readings = Array.from({ length: 382 }, (_, index) => {
+      const date = new Date(Date.parse('2026-12-04T00:00:00.000Z') - index * 86_400_000).toISOString().slice(0, 10)
+      return { date, value: 157.84 - index * 0.01 }
+    })
+    const groups = capitalLeadGroupsOf({
+      'usd-jpy': { state: 'available', series: String(request), readings }
+    })
+    const row = groups.usd.rows.find((candidate) => candidate.id === 'usd-jpy')
+    expect(row?.state).toBe('value')
+    if (row?.state !== 'value') throw new Error('unreachable')
+    expect(row.observedAt).toBe('2026-12-04')
+    // 自然日窗口：382 天里只有最后 90 天进窗。
+    expect(row.window.length).toBeLessThanOrEqual(90)
+    expect(row.window.length).toBeGreaterThan(80)
   })
 })
