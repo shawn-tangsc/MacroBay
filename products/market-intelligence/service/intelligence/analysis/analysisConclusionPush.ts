@@ -87,8 +87,10 @@ export const analysisConclusionPushPolicy = Object.freeze({
         scheduledOpen: '定时盘口', readerRerun: '读者重跑', unknown: '来源未知'
       }) as Readonly<Record<TriggerOriginCategory, string>>,
       separator: ' · ',
-      // 2026-12-13 用户：不要告诉读者他订阅了什么。这条通知不再带理由句。
-      reason: ''
+      // 2026-12-13 用户：不要告诉读者他订阅了什么。平台要求成品句子三段齐（reason 空串会被
+      // `copy-missing` 拒收），所以这里只写一句「这条提醒从哪来」；中英与桌面文案表逐字相同，
+      // 由 `analysisConclusionReasonCopy.test.ts` 守着，任一处改了没跟上就红。
+      reason: '这条提醒来自你正在等的这次分析。'
     },
     'en-US': {
       titleByCategory: Object.freeze({
@@ -96,7 +98,7 @@ export const analysisConclusionPushPolicy = Object.freeze({
         marketFlows: 'Market flows', funds: 'Fund flows', dailyBriefing: 'Daily brief', perpetualPosition: 'Perpetual positions', ratePath: 'Rate path', macroRelease: 'Macro release', macroReading: 'Macro reading', macroDaily: 'Daily macro', scheduledOpen: 'Session open', readerRerun: 'Reader re-run', unknown: 'Unknown source'
       }) as Readonly<Record<TriggerOriginCategory, string>>,
       separator: ' · ',
-      reason: ''
+      reason: 'This notice comes from the analysis you were waiting for.'
     }
   }),
   /**
