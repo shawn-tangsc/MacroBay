@@ -114,6 +114,9 @@ export function createPostGenerationRunner(input: Readonly<{
   /** 用例注入：直接给素材与数据库，跳过开库。 */
   material?: PostGenerationMaterial
   database?: DatabaseSync
+  /** 用例注入：一棒预算与轮询间隔（缺省仍是生产值；不新增常量）。 */
+  deadlineMs?: number
+  pollMs?: number
   /** 推手机：走平台通知系统；没传就只写记录（不假装推过）。 */
   submitNotification?: (request: import('@platform/notifications/contracts/notificationSubmitContracts').NotificationSubmitRequest) => Promise<unknown>
 }>): PostGenerationRunner {
@@ -160,7 +163,7 @@ export function createPostGenerationRunner(input: Readonly<{
       },
       // 发帖比自测慢：一棒给 3 分钟；写稿那棒的「慢」由写手自己报进度。
       // 一棒 3 分钟；推送由本文件跑完后自己发（运行时不再认识推送）。
-      deadlineMs: 180_000
+      deadlineMs: input.deadlineMs ?? 180_000
     }
     const titleKey = workLogActorOf(SNAKE_ACTOR_KEY).titleKeys.find((key) => key.endsWith('.aiAction')) ?? workLogActorOf(SNAKE_ACTOR_KEY).titleKeys[0]!
     /** 这一棒交的是不是「东西」而不是「计划」（判据见上面的 MIN_DRAFT_CHARS / MIN_TOPIC_CHARS）。 */
@@ -206,6 +209,12 @@ export function createPostGenerationRunner(input: Readonly<{
         const draft = run.steps.find((step) => step.actor === qinglin)
         // 群里已经报了「已发出」：以回执为准，直接算结算（审稿那句可能是更早的）。
         if (publishedReceiptOf(run.steps) !== undefined) return { settled: true }
+        /**
+         * 2026-12-13 真机（21:30 那单）：三个人各说过一次就收口，可青鳞那一刻说的是
+         * 「收到，我这就写」——不是稿，正稿 21:33 才到。所以**内容够不够先判**，不够继续等。
+         */
+        if (stepTextOf(run, 0).length < MIN_TOPIC_CHARS) return { settled: false, reason: `${bailin} 还没交选题判断` }
+        if (draft === undefined || stepTextOf(run, 1).length < MIN_DRAFT_CHARS) return { settled: false, reason: `${qinglin} 还没交稿（只有开场话）` }
         if (review === undefined) return { settled: false, reason: `${snake} 还没开口` }
         const verdict = reviewVerdictOf(review.data)
         if (!verdict.final) return { settled: false, reason: verdict.reason }
@@ -300,7 +309,8 @@ export function createPostGenerationRunner(input: Readonly<{
           append(current, revision.revision, revision.status, revision.object)
         },
         // 逐行落日志：查「三只为什么都只说一句」只认这些行。
-        log: (event, fields) => input.log?.('info', event, fields)
+        log: (event, fields) => input.log?.('info', event, fields),
+        ...(input.pollMs === undefined ? {} : { pollMs: input.pollMs })
       }
     })
     /**

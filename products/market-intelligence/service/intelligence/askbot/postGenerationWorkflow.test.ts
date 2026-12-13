@@ -225,6 +225,9 @@ describe('生成帖子：终态判据归业务（2026-12-13 真机教训）', ()
       workLog: store,
       dataDir: '/tmp/never-read',
       material,
+      // 内容不够时运行时不再立刻收口（2026-12-13）：用注入的短预算，不跑 180 秒真时间。
+      deadlineMs: 300,
+      pollMs: 20,
       submitNotification: async (request) => { sent.push(request as unknown as Record<string, unknown>) }
     })
     const result = await runner()
