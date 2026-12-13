@@ -1,4 +1,3 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { execFileSync, spawn } from 'node:child_process'
 
 import type { BrowserWindow, IpcMain } from 'electron'
@@ -46,6 +45,8 @@ import { createBypassEmbedDshEndpoint, createBypassEmbedDshPort, createDshStarte
 import { startIntelligenceMcpServer, stopIntelligenceMcpServer } from '../mcp/intelligenceMcpServer'
 import { resolveProductMcpTools } from '../mcp/productMcpTools'
 import { selectBypassOrphans, type BypassProcessSnapshot } from '../bypassEmbed/bypassEmbedWorkspace'
+import { startBypassEmbedHostAfterFirstFrame } from './bypassEmbedStartupStart'
+import { chiefAvatarOf } from '../bypassEmbed/bypassEmbedChiefAvatar'
 import { join } from 'node:path'
 
 /**
@@ -414,8 +415,14 @@ export function configureBypassEmbedComposition(deps: BypassEmbedCompositionDeps
   compositionDeps = deps
   // 启动即写（幂等）：用户不打开嵌入页也要更新人设与技能目录（用户 2026-12-09）。
   syncBypassEmbedPresetsOnStartup()
-  // 启动即拉起宿主（幂等）：子进程掉了不该等用户来点。
-  getBypassEmbedComposition().startHost()
+  // 启动即拉起宿主（幂等）：子进程掉了不该等用户来点。**但不抢首帧**：2026-12-13 量测里
+  // 「起子进程 → MCP 握手完成」15.47 秒整段压在 window-created→renderer-loaded(29.56s) 中间，
+  // 而首帧之前没有任何东西需要它。等首帧 + 2 秒再起，超时也照起（细节与判据见那个文件）。
+  startBypassEmbedHostAfterFirstFrame({
+    start: () => { getBypassEmbedComposition().startHost() },
+    getMainWindow: deps.getMainWindow,
+    log: (event, fields) => { getPlatformLog().log(event === 'start-deferred-failed' ? 'warn' : 'info', `bypass-embed.${event}`, fields ?? {}) }
+  })
 }
 
 /**
@@ -467,22 +474,6 @@ function listBypassCandidates(): BypassProcessSnapshot[] {
  * 为什么读文件而不是 import：`platform/` 不许 import `@products/`（删掉产品包平台照样要能跑）。
  * 读不到就返回 undefined —— 调用方据此**不写预置**（不写一个少了共用写法的 chief）。
  */
-/** Chief 的头像（仓库里的 `assets/brand/chief-avatar.jpg` → data URL）；没有就不传，跳过这一项。 */
-function readChiefAvatar(): { dataUrl: string } | undefined {
-  try {
-    const file = join(globalThis.process.cwd(), 'assets', 'brand', 'chief-avatar.jpg')
-    const bytes = readFileSync(file)
-    return { dataUrl: `data:image/jpeg;base64,${bytes.toString('base64')}` }
-  } catch {
-    return undefined
-  }
-}
-
-/** Chief 头像（仓库素材）；读不到就不传，避免把空图写进去。 */
-function chiefAvatarOf(): { dataUrl: string } | undefined {
-  return readChiefAvatar()
-}
-
 /**
  * 角色键 → 真实 bot id（`session-…`）。**每次现读**，不用启动时那份快照：
  * 自检与建角色是并发跑起来的，映射表的补齐（`bypass.roster.map-healed`）可能还没写回。

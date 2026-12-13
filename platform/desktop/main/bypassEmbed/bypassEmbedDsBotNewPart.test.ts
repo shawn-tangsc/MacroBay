@@ -5,6 +5,8 @@ import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 
 import {
+  NEW_PART_CONCURRENCY,
+  NEW_PART_FIRST_FRAME_TIMEOUT_MS,
   NEW_PART_ON_STARTUP,
   NEW_PART_OPENING,
   createNewPartLaunchGate,
@@ -13,6 +15,8 @@ import {
   startNewPartForBotsOncePerLaunch,
   startNewPartOnReady
 } from './bypassEmbedDsBotNewPart'
+import { readBotsForRoster } from './bypassEmbedDsBotRosterInputs'
+import { markRendererFirstFrame, resetRendererFirstFrameForTests } from '../../window/rendererFirstFrame'
 
 function dshHomeWithBots(): string {
   const home = mkdtempSync(join(tmpdir(), 'dsh-newpart-'))
@@ -208,5 +212,105 @@ describe('名单从花名册取，不手写（用户 2026-12-12：一个不漏�
     const result = await startNewPartForBots({ url: 'http://127.0.0.1:1/?token=x', dshHome: home, fetchImpl })
     expect(result).toEqual({ started: 5, failed: 0 })
     expect(calls.some((call) => call.botId === 'session-new')).toBe(true)
+  })
+})
+
+/** 24 只的花名册（真机就是 24：12 生肖＋祖师爷＋自检＋9 个写手/取数）。 */
+function dshHomeWithManyBots(count: number): string {
+  const home = mkdtempSync(join(tmpdir(), 'dsh-newpart-many-'))
+  mkdirSync(join(home, 'bot'), { recursive: true })
+  const bots: Record<string, unknown> = {}
+  for (let i = 0; i < count; i += 1) {
+    const id = `session-${String(i).padStart(2, '0')}`
+    bots[id] = { id, name: `角色 ${i}` }
+  }
+  writeFileSync(join(home, 'bot', 'state.json'), JSON.stringify({ bots }), 'utf8')
+  return home
+}
+
+/**
+ * 2026-12-13 真机：24 只串行换段 12:28:45.825→12:29:38.768＝52.9 秒，其中 6.7 秒在首帧之前。
+ * 这两组用例分别钉住「别抢首帧」和「一只都不少、并发有上界」。
+ */
+describe('换段不占首帧（2026-12-13 启动量测：24 只串行 52.9 秒）', () => {
+  it('首帧之前一条请求都不发；首帧 + 2 秒后才开始换段', async () => {
+    vi.useFakeTimers()
+    resetRendererFirstFrameForTests()
+    try {
+      const { calls, fetchImpl } = fakeFetch()
+      startNewPartOnReady({
+        url: 'http://127.0.0.1:1/?token=x',
+        dshHome: dshHomeWithBots(),
+        fetchImpl,
+        botNames: ['小道童一卦'],
+        launch: createNewPartLaunchGate()
+      })
+      // 首帧还没打点：等首帧的上界 60 秒未到，一条都不许发。
+      await vi.advanceTimersByTimeAsync(5_000)
+      expect(calls).toHaveLength(0)
+
+      markRendererFirstFrame()
+      // 首帧之后还有一个 2 秒的错峰（挂载、IPC 订阅、一轮广播都在那一瞬）。
+      await vi.advanceTimersByTimeAsync(1_999)
+      expect(calls).toHaveLength(0)
+
+      await vi.advanceTimersByTimeAsync(2)
+      expect(calls.filter((call) => call.endpoint === 'new-part')).toHaveLength(1)
+    } finally {
+      vi.useRealTimers()
+      resetRendererFirstFrameForTests()
+    }
+  })
+
+  it('首帧打点丢了不等死：超时之后照常换段（等待有上界，不是不换）', async () => {
+    vi.useFakeTimers()
+    resetRendererFirstFrameForTests()
+    try {
+      const logs: string[] = []
+      const { calls, fetchImpl } = fakeFetch()
+      startNewPartOnReady({
+        url: 'http://127.0.0.1:1/?token=x',
+        dshHome: dshHomeWithBots(),
+        fetchImpl,
+        botNames: ['小道童一卦'],
+        launch: createNewPartLaunchGate(),
+        log: (event) => { logs.push(event) }
+      })
+      await vi.advanceTimersByTimeAsync(NEW_PART_FIRST_FRAME_TIMEOUT_MS + 2_001)
+      expect(calls.filter((call) => call.endpoint === 'new-part')).toHaveLength(1)
+      expect(logs).toContain('new-part-deferred')
+    } finally {
+      vi.useRealTimers()
+      resetRendererFirstFrameForTests()
+    }
+  })
+})
+
+describe('换段并发有界，但一只都不少（用户 12-13：只许改成不占首帧，不许减少换段数量）', () => {
+  it('24 只全部换到（一只不落），同时在飞不超过 4 只（串行是 52.9 秒那个形状）', async () => {
+    const home = dshHomeWithManyBots(24)
+    let inFlight = 0
+    let peak = 0
+    const fetchImpl = (async (_url: string, init?: { method?: string; body?: string }) => {
+      if ((init?.method ?? 'GET') === 'GET') {
+        return new Response('ok', { status: 200, headers: { 'set-cookie': 'c=1; Path=/' } })
+      }
+      const body = JSON.parse(String(init?.body ?? '{}')) as { endpoint?: string }
+      if (body.endpoint !== 'new-part') return new Response('{"ok":true}', { status: 200 })
+      inFlight += 1
+      peak = Math.max(peak, inFlight)
+      // 让这一批真的同时停在「在飞」状态里，再放行：串行实现下 peak 只可能是 1。
+      await new Promise<void>((resolve) => setTimeout(resolve, 1))
+      inFlight -= 1
+      return new Response('{"ok":true}', { status: 200 })
+    }) as unknown as typeof fetch
+
+    const botsBefore = readBotsForRoster(home).length
+    const result = await startNewPartForBots({ url: 'http://127.0.0.1:1/?token=x', dshHome: home, fetchImpl })
+
+    expect(botsBefore).toBe(24)
+    expect(result).toEqual({ started: 24, failed: 0 })
+    expect(peak).toBeGreaterThan(1)
+    expect(peak).toBeLessThanOrEqual(NEW_PART_CONCURRENCY)
   })
 })
