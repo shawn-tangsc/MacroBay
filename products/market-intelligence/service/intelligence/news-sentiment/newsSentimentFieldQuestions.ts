@@ -67,9 +67,24 @@ export function stripTemplateTokens(text: string): string {
   return text.replace(/<\|[^>]*\|>/g, '').trim()
 }
 
-const TITLE_SYSTEM = [
+/**
+ * 标题翻译那一问（用户 2026-12-13：BlackRock 被译成「黑石」，交易员当场判定内容不可信）。
+ *
+ * 专名口径只喂给这一问：**常见机构/产品照行业中文名，ETF 代码保留英文大写，人名照财经媒体常用译法，
+ * 不确定就保留英文原样**——宁可看到英文名，也不要一个像样但错的中文名。
+ */
+export const TITLE_SYSTEM = [
   'Translate the title into Chinese. Answer with the translation ONLY, no quotes, no explanation.',
-  'If the title is already Chinese, repeat it as is.'
+  'If the title is already Chinese, repeat it as is.',
+  'Proper names: use the established Chinese name for institutions and products.',
+  'BlackRock is 贝莱德; Blackstone is 黑石 — they are different companies, never translate BlackRock as 黑石.',
+  'iShares is 安硕 or keep iShares as is.',
+  'Keep ETF tickers in uppercase English and do not translate them: IBIT, FBTC, GBTC, BITO.',
+  'For people names use the spelling used by financial media; when unsure keep the English name instead of inventing a Chinese one.',
+  'Examples:',
+  "- BlackRock's IBIT forms second death cross → 贝莱德的 IBIT 形成第二次死亡交叉",
+  '- Blackstone adds bitcoin exposure → 黑石增加比特币敞口',
+  '- Wrong: BlackRock → 黑石 (that is Blackstone)'
 ].join(' ')
 
 /**

@@ -3,6 +3,7 @@ import { isUsableChineseTitle } from './newsTitleLanguage'
 import { parseConclusionAnswer, parseDirectionAnswer, entitiesOf } from './newsSentimentDirectionParsers'
 import { parseFactsAnswer } from './newsSentimentFactsExtraction'
 import { parseImpactGradeAnswer } from './newsSentimentImpactGradeQuestion'
+import { correctKnownProperNames } from './newsSentimentProperNames'
 import type { NewsMagnitude } from './newsSentimentMagnitude'
 import {
   FIELD_REASON_MAX_CHARS,
@@ -320,6 +321,11 @@ export async function scoreWithFieldQuestions(input: {
     if (titleZh !== undefined && !isUsableChineseTitle(title, titleZh)) {
       titleZh = undefined
       titleError = 'title-too-long'
+    }
+    // 专名校正（2026-12-13）：原文标题或已判出的实体说明这条讲的是 BlackRock，而译文写成「黑石」
+    // （另一家公司）→ 换成贝莱德。**用事实校正，不是猜**；表外名字一律不动，两个同名实体同时在场时不改。
+    if (titleZh !== undefined) {
+      titleZh = correctKnownProperNames({ englishTitle: title, chineseTitle: titleZh, entities: direction.entities })
     }
     titleTranslationState = titleZh === undefined ? `failed:${titleError ?? 'model-invalid-output'}` : 'done'
   }

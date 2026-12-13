@@ -27,8 +27,9 @@ export type NewsSentimentInvokeText = StructuredModelInvocationService['invokeTe
  *
  * v5（2026-12-13）：量级那一问改为**按类锚点 + 真实例子**（先判类、再判量级）；问序与其余各问不变。
  * v6（2026-12-13）：判类那一问补**真库反例**与两条类间边界（价格/流量、ETF 流量/其他流量）。
+ * v7（2026-12-13）：标题翻译那一问补**专名口径**（贝莱德 ≠ 黑石、ETF 代码保留英文、不确定留英文）。
  */
-export const NEWS_SENTIMENT_FIELD_PROMPT_VERSION = 'news-field-v6'
+export const NEWS_SENTIMENT_FIELD_PROMPT_VERSION = 'news-field-v7'
 
 /** 整块 JSON 那一支的尝试次数（154 §7.1：一次调用 + 一次重试）。 */
 const MAX_ATTEMPTS_PER_ITEM = 2

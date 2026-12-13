@@ -15,6 +15,7 @@ import {
   FIELD_REASON_MAX_CHARS,
   FIELD_TOKEN_BUDGET,
   NEWS_SENTIMENT_EVENT_KIND_CRITERIA,
+  TITLE_SYSTEM,
   NEWS_SENTIMENT_EVENT_KIND_COUNTER_EXAMPLES,
   NEWS_SENTIMENT_EVENT_KIND_BOUNDARIES,
   estimatedTokens,
@@ -595,6 +596,54 @@ describe('解析边界与模板尾符', () => {
     // 两条边界判据必须在场：价格/流量、ETF 流量/其他流量。
     for (const boundary of NEWS_SENTIMENT_EVENT_KIND_BOUNDARIES) expect(system).toContain(boundary)
     expect(NEWS_SENTIMENT_EVENT_KIND_COUNTER_EXAMPLES.length).toBeGreaterThanOrEqual(5)
+  })
+})
+
+describe('标题翻译的专名口径与校正（2026-12-13：BlackRock 被译成「黑石」）', () => {
+  it('翻译题面写明专名口径与 few-shot（含 BlackRock ≠ 黑石 的反例）', () => {
+    // 口径只喂给这一问；这里钉住它真的进了 system 消息，而不是只写在常量里。
+    expect(TITLE_SYSTEM).toContain('BlackRock is 贝莱德')
+    expect(TITLE_SYSTEM).toContain('Blackstone is 黑石')
+    expect(TITLE_SYSTEM).toContain('never translate BlackRock as 黑石')
+    expect(TITLE_SYSTEM).toContain('Keep ETF tickers in uppercase English')
+    expect(TITLE_SYSTEM).toContain('when unsure keep the English name')
+    expect(TITLE_SYSTEM).toContain('贝莱德的 IBIT 形成第二次死亡交叉')
+    expect(TITLE_SYSTEM).toContain('Wrong: BlackRock → 黑石')
+  })
+
+  it('真库那条：原文与实体是 BlackRock、模型给「黑石」→ 落库标题校正成贝莱德', async () => {
+    const { call, messages } = mockCall({
+      direction: ['bearish | IBIT,Bitcoin,BlackRock | market-move'],
+      impactgrade: ['magnitude=7 | systemic=否 | sensitivity=高'],
+      reason: ['理由'],
+      title: ['黑石IBIT形成第二次死亡交叉，持有者面临40%亏损']
+    })
+    const result = await scoreWithFieldQuestions({
+      ...base,
+      title: "BlackRock's IBIT Forms Second Death Cross as Holders Face 40% Losses",
+      call
+    })
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.titleZh).toBe('贝莱德IBIT形成第二次死亡交叉，持有者面临40%亏损')
+    // 题面里也带上了专名口径（模型侧与代码侧各一道）。
+    const system = messages.title![0]!.find((message) => message.role === 'system')!.content
+    expect(system).toContain('BlackRock is 贝莱德')
+  })
+
+  it('原文是 Blackstone 时「黑石」原样保留，不被误改', async () => {
+    const { call } = mockCall({
+      direction: ['neutral | BTC,Blackstone | corporate'],
+      impactgrade: ['magnitude=6 | systemic=否 | sensitivity=低'],
+      reason: ['理由'],
+      title: ['黑石增加比特币敞口']
+    })
+    const result = await scoreWithFieldQuestions({
+      ...base,
+      title: 'Blackstone adds bitcoin exposure through its credit fund',
+      call
+    })
+    expect(result.ok && result.titleZh).toBe('黑石增加比特币敞口')
   })
 })
 
