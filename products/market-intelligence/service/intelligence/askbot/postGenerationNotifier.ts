@@ -16,60 +16,17 @@ import type { NotificationSubmitRequest } from '@platform/notifications/contract
 import type { GroupTaskRun } from '@platform/desktop/main/bypassEmbed/bypassEmbedGroupTaskRuntime'
 
 import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../../../contracts/notificationEventKeys'
+import { plainPostText, postBodyOfStep, splitPostOf } from '../../../contracts/postGenerationPost'
 import type { PostGenerationMaterial } from './postGenerationMaterial'
+
+// 切分与清洗只有一份（contracts），这里沿用旧名字给调用方与用例，行为不变。
+export { postBodyOfStep, splitPostOf }
+export const plainPhoneText = plainPostText
 
 export const POST_GENERATION_EVENT_TYPE_ID = MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.postGenerationResult
 
-/** 手机端纯文本：去掉 Markdown 标记（标题井号、加粗、分隔线、引用、行内代码）。 */
-export function plainPhoneText(text: string): string {
-  return text
-    .replace(/^\s{0,3}#{1,6}\s*/gm, '')
-    .replace(/\*\*(.+?)\*\*/g, '$1')
-    .replace(/__(.+?)__/g, '$1')
-    .replace(/^\s{0,3}(?:[-*_]\s*){3,}$/gm, '')
-    .replace(/`+/g, '')
-    .replace(/^\s{0,3}>\s?/gm, '')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim()
-}
-
-/**
- * 从「写手那一棒」的原文里取出**帖子本身**（2026-12-13 用户选①：只推帖子本身）。
- *
- * 写手的原文常带工作回执外壳（「已交：青鳞 · 快讯 请审稿…」＋「回执六项：爆点/依据/反证/失效条件/身份」），
- * 手机要的是干净的一篇帖子。这里**只按结构标记切**（【正文】…【回执】），不判内容：
- * ```
- * 有【正文】…【回执】  取中间那段
- * 只有【正文】         取到末尾
- * 没有标记             整条原文当稿子（宁可多，不许丢）
- * ```
- */
-export function postBodyOfStep(text: string): string {
-  const cleaned = plainPhoneText(text)
-  const marker = '【正文】'
-  const start = cleaned.indexOf(marker)
-  if (start < 0) return cleaned.trim()
-  const rest = cleaned.slice(start + marker.length)
-  const receiptAt = rest.indexOf('【回执】')
-  return (receiptAt >= 0 ? rest.slice(0, receiptAt) : rest).trim()
-}
-
 const draftRawOf = (run: GroupTaskRun): string => run.steps[1]?.data ?? run.steps.at(-1)?.data ?? ''
 const draftOf = (run: GroupTaskRun): string => postBodyOfStep(draftRawOf(run))
-
-/** 帖子 = 第一行标题 + 其余正文（推送要「上面有标题」，正文里不再重复那一行）。 */
-export function splitPostOf(post: string): Readonly<{ title: string; body: string }> {
-  const lines = post.split('\n')
-  const firstIdx = lines.findIndex((line) => line.trim() !== '')
-  if (firstIdx < 0) return { title: '', body: '' }
-  const first = lines[firstIdx]!.trim()
-  // 第一行像一句话（以句末标点收尾）就不是标题：整条当正文，标题交给调用方回落新闻标题。
-  if (/[。！？.!?]$/u.test(first)) return { title: '', body: post.trim() }
-  return {
-    title: first,
-    body: lines.slice(firstIdx + 1).join('\n').trim()
-  }
-}
 
 /**
  * 审稿结论首句（用户 2026-12-13：推手机要把帖子的结论推出来）。
