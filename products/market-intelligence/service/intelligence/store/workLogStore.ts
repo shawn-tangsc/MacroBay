@@ -193,9 +193,15 @@ export function createWorkLogStore(database: DatabaseSync, options: WorkLogStore
    * 但行已经在库里，下一次 append 或页面重载都会把游标补上。
    */
   function emitNow(maxSeq: number): void {
-    if (emitAppended === undefined) return
+    /**
+     * **晚期绑定**（2026-12-13 真机：跑完自测殿里不出现新行，要手动刷新才看见）：
+     * `emitAppended` 是在建 store 那一刻取的值，那时 `registerWorkLogAppendedEmitter` 还没跑，
+     * 取到的是 undefined 并**永久**是 undefined。所以每次叫醒都现取一次。
+     */
+    const emit = emitAppended ?? registeredEmitter
+    if (emit === undefined) return
     try {
-      emitAppended(Object.freeze({ maxSeq }))
+      emit(Object.freeze({ maxSeq }))
     } catch {
       // 见上：叫醒是叫醒，不是事实。
     }
