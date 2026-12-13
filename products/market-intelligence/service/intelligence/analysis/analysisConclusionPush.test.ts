@@ -70,8 +70,9 @@ describe('盘口推送带上两段动作', () => {
     const lines = body.text.split('\n')
     expect(lines).toContain('建议：等回踩确认再分批进')
     expect(lines).toContain('避免：别在薄盘追第一根')
-    expect(lines.at(-1)).toBe('【偏空】')
-    // 推送正文不带读数列表：只有一段局面 + 两段动作 + 方向。
+    // 方向不再进推送正文（用户 2026-12-13）：只有一段局面 + 两段动作。
+    expect(body.text).not.toContain('【')
+    expect(body.text).not.toContain('偏空')
     expect(body.text).not.toMatch(/\d+(\.\d+)?%/)
   })
 })
@@ -94,7 +95,8 @@ describe('盘口推送仍是压缩版，不是四段全文', () => {
     expect(lines[0]).toContain('这一盘别追高')
     expect(lines).toContain('建议：等回踩确认再分批进')
     expect(lines).toContain('避免：别在薄盘追第一根')
-    expect(lines.at(-1)).toBe('【震荡】')
+    // 摘要自己可以写「震荡」（那是模型的话）；这里只钉「不再单独挂一行方向标记」。
+    expect(body.text).not.toContain('【')
   })
 })
 
@@ -176,41 +178,30 @@ describe('the sentence', () => {
 
     const body = buildAnalysisConclusionBody({ summary: realSummary, direction: 'bearish' })
     const lines = body.text.split('\n')
-    // 行数 = 句数 + 方向那一行；正文一句不少。
-    expect(lines).toHaveLength(sentences.length + 1)
-    expect(lines.slice(0, -1)).toEqual([...sentences])
-    expect(lines.at(-1)).toBe('【偏空】')
+    // 行数 = 句数；正文一句不少，也不再单独挂一行方向。
+    expect(lines).toHaveLength(sentences.length)
+    expect(lines).toEqual([...sentences])
     // 全文都在：每一句的开头那一段字都要出现，不许只剩第一句。
     expect(body.text).toContain('24 小时内 BTC 涨 2.48%')
     expect(body.text).toContain('ISM 服务业活动')
   })
 
-  it('puts the English direction on its own last line too, but without brackets', () => {
-    // A5：一句一行对中英都成立；只有方括号按语言分支（A3 签署）。
-    const body = buildAnalysisConclusionBody({
-      summary: 'The move is positioning, not a reversal. Flows and price fell together.',
-      direction: 'bearish'
-    })
-    expect(body.text).toBe('The move is positioning, not a reversal.\nFlows and price fell together.\nBearish')
-    expect(body.text).not.toContain('【')
-    expect(body.text).not.toContain('】')
-  })
-
-  it('wraps the direction word in 【】 on a line of its own, for all five directions', () => {
-    for (const [direction, wrapped] of [['bullish', '【偏多】'], ['bearish', '【偏空】'], ['range', '【震荡】'],
-      ['undecided', '【暂不判断】'], ['mixed', '【信号冲突】']] as const) {
+  it('never appends a direction line — in either language, for all five directions', () => {
+    // 用户 2026-12-13：方向只作内部标签，不进推送正文。守卫是「正文里一个方向字符都没有」：
+    // 把那一行加回来，这条与下面两条一起红。
+    for (const direction of ['bullish', 'bearish', 'range', 'undecided', 'mixed'] as const) {
       const body = buildAnalysisConclusionBody({ summary: '这一段说的是事实与依据。', direction })
-      expect(body.text, direction).toBe(`这一段说的是事实与依据。\n${wrapped}`)
+      expect(body.text, direction).toBe('这一段说的是事实与依据。')
+      expect(body.text).not.toContain('【')
+      expect(body.text).not.toContain('偏多')
+      expect(body.text).not.toContain('偏空')
+      expect(body.text).not.toContain('震荡')
+      expect(body.text).not.toContain('暂不判断')
+      expect(body.text).not.toContain('信号冲突')
     }
-  })
-
-  it('never turns "no call" or "conflicting" into 震荡', () => {
-    const undecided = buildAnalysisConclusionBody({ summary: '这次没有可用的方向证据。', direction: 'undecided' })
-    expect(undecided.text.endsWith('【暂不判断】')).toBe(true)
-    expect(undecided.text).not.toContain('震荡')
-    const mixed = buildAnalysisConclusionBody({ summary: '两条线互相矛盾。', direction: 'mixed' })
-    expect(mixed.text.endsWith('【信号冲突】')).toBe(true)
-    expect(mixed.text).not.toContain('震荡')
+    const english = buildAnalysisConclusionBody({ summary: 'The move is positioning, not a reversal.', direction: 'bearish' })
+    expect(english.text).toBe('The move is positioning, not a reversal.')
+    expect(english.text).not.toContain('Bearish')
   })
 
   it('pushes a 900-character summary verbatim — code never truncates', () => {
@@ -220,8 +211,8 @@ describe('the sentence', () => {
     expect(long.length).toBeGreaterThan(800)
     const body = buildAnalysisConclusionBody({ summary: long, direction: 'range' })
     // 排版只加换行（一句一行）：把换行去掉必须**逐字**还原原文，一个字符都不许少。
-    expect(body.text.split('\n').slice(0, -1).join('')).toBe(long)
-    expect(body.text.endsWith('\n【震荡】')).toBe(true)
+    expect(body.text.split('\n').join('')).toBe(long)
+    expect(body.text).not.toContain('【')
     expect(body.text).not.toContain('…')
   })
 
@@ -229,8 +220,8 @@ describe('the sentence', () => {
     const short = `${'读数都在快照里，方向由资金面决定。'.repeat(8)}`
     expect(short.length).toBeGreaterThan(100)
     const body = buildAnalysisConclusionBody({ summary: short, direction: 'bullish' })
-    expect(body.text.split('\n').slice(0, -1).join('')).toBe(short)
-    expect(body.text.endsWith('\n【偏多】')).toBe(true)
+    expect(body.text.split('\n').join('')).toBe(short)
+    expect(body.text).not.toContain('【')
   })
 
   it('does not split at commas or semicolons — only at sentence ends', () => {
@@ -247,9 +238,9 @@ describe('the sentence', () => {
     const realSummary = '营建支出 1.7% 远高于市场预期 0.4%，这条增长读数把 12 月 9 日加息 25 个基点的路径压得更实，对加密资产是温和的负面影响。但同一天 BTC 24 小时涨 3.6%，主要来自杠杆回补和空头爆仓；现货端 ETF 与稳定币仍在净流出，两股力量相互抵消，方向暂时打平。'
     expect(realSummary.length).toBe(139)
     const body = buildAnalysisConclusionBody({ summary: realSummary, direction: 'mixed' })
-    expect(body.text.split('\n')).toHaveLength(3) // 两句 + 方向那一行
+    expect(body.text.split('\n')).toHaveLength(2) // 两句，不再单独挂一行方向
     expect(body.text).toContain('两股力量相互抵消')
-    expect(body.text.endsWith('【信号冲突】')).toBe(true)
+    expect(body.text).not.toContain('【')
   })
 })
 

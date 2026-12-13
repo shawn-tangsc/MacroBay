@@ -74,8 +74,8 @@ describe('sending one conclusion to the channel', () => {
     expect(request.eventTypeId).toBe('market-intelligence.analysis.conclusion')
     // 读者点名要发：不收窄，手机那一档照排。
     expect(request.narrowedDisruptionLevels).toBeUndefined()
-    // 正文与自动推送同一条规则：一句结论 + 末尾的方向词（这条结论自己是偏空）。
-    expect((request.rendered as Record<string, { body: string }>)['zh-CN']!.body).toBe('多头被清，价格跌到位后买盘回来了。\n【偏空】')
+    // 正文与自动推送同一条规则：一句结论；方向不进正文（用户 2026-12-13）。
+    expect((request.rendered as Record<string, { body: string }>)['zh-CN']!.body).toBe('多头被清，价格跌到位后买盘回来了。')
   })
 
   it('titles the push with the conclusion\'s own source, never with "reader re-run"', async () => {

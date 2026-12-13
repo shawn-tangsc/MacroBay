@@ -129,9 +129,9 @@ describe('the analysis conclusion submit', () => {
     submit.mockClear()
     await send(notice({ runId: 'mi-ar-long', summary: longFirst }))
     expect(log).toHaveBeenCalledWith({ marker: 'MI_ANALYSIS_FIRST_SENTENCE_LONG', runId: 'mi-ar-long', firstSentenceLength: longFirst.length })
-    // 诊断不影响提交：正文照发，方向词仍在句号之后。
+    // 诊断不影响提交：正文照发；方向不再挂在末尾（用户 2026-12-13）。
     const rendered = (submit.mock.calls[0]![0] as NotificationSubmitRequest).rendered!
-    expect(rendered['zh-CN']?.body).toBe(`${longFirst.trim()}\n【偏多】`)
+    expect(rendered['zh-CN']?.body).toBe(longFirst.trim())
 
     // 900 字那条：不再有「撞远界」这个码（代码里已不截断），只留「写法偏长」，
     // 而且正文照样逐字全给——2026-12-02 用户「AI 返回多少就推多少」。
@@ -142,8 +142,8 @@ describe('the analysis conclusion submit', () => {
     await send(notice({ runId: 'mi-ar-long-body', summary: long }))
     expect(log).toHaveBeenCalledWith({ marker: 'MI_ANALYSIS_FIRST_SENTENCE_LONG', runId: 'mi-ar-long-body', firstSentenceLength: long.length })
     const body900 = (submit.mock.calls[0]![0] as NotificationSubmitRequest).rendered!['zh-CN']!.body
-    expect(body900.split('\n').slice(0, -1).join('')).toBe(long)
-    expect(body900.endsWith('\n【偏多】')).toBe(true)
+    expect(body900.split('\n').join('')).toBe(long)
+    expect(body900).not.toContain('【')
   })
 
   it('treats a blank summary as missing content: no push, and a named trace', async () => {
@@ -231,8 +231,8 @@ describe('the analysis conclusion submit', () => {
     await send(notice())
     const rendered = (submit.mock.calls[0]![0] as NotificationSubmitRequest).rendered!
     expect(rendered['zh-CN']?.body).toBe(rendered['en-US']?.body)
-    // 正文只有两样：结论句与方向词。证据条数不再进正文（2026-12-01）。
-    expect(rendered['zh-CN']?.body).toContain('\n【偏多】')
+    // 正文只有结论句；方向不进正文（2026-12-13），证据条数不进正文（2026-12-01）。
+    expect(rendered['zh-CN']?.body).not.toContain('【')
     expect(rendered['zh-CN']?.body).not.toContain('证据')
     // 标题按来源取：这条 notice 没带 moduleId、键是 signal.* → 认不出，标题就是「来源未知」。
     expect(rendered['zh-CN']?.title).toBe('来源未知')

@@ -295,7 +295,9 @@ export function buildAnalysisConclusionBody(input: Readonly<{
   const planLines = composePlanLines(input.sessionPlan, language)
   const narrativeBody = composeNarrativePushBody({ language, term, narrativeSections: input.narrativeSections, trigger: input.trigger }) // 四段与时间轴同源
   if (narrativeBody !== undefined) return Object.freeze({ text: narrativeBody, language })
-  const text = [...lines, ...planLines, language === 'zh-CN' ? `【${term}】` : term].join('\n')
+  // 方向不再进推送正文（用户 2026-12-13：polarity 只作内部标签，不进首行、殿行、推送、内容页）。
+  // 只删这一行，不拿别的元素顶替；`term` 仍给四段那一版用，别的版式一个字不动。
+  const text = [...lines, ...planLines].join('\n')
   // 盘口档预算诊断：不截断（超长改提示词），只落一条留痕供事后核。
   if (input.sessionPlan !== undefined) {
     const length = [...text].length
