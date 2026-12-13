@@ -17,6 +17,7 @@ import {
   runGroupTask,
   type GroupTaskLedger,
   type GroupTaskRun,
+  type GroupTaskStep,
   type GroupTaskWorkflow
 } from '@platform/desktop/main/bypassEmbed/bypassEmbedGroupTaskRuntime'
 import type { PostGenerationRunner } from '@platform/desktop/main/bypassEmbed/bypassEmbedPostGenerationRunner'
@@ -29,6 +30,8 @@ import { readJudgementOf } from './postGenerationJudgement'
 import { PUBLISH_VERDICT_PATTERN, publishedReceiptOf, reviewVerdictOf } from './postGenerationReview'
 import { materialFromChannelRequest, newsMaterialByItemIdOf, readLatestNewsMaterial, readNewsMaterialByItemId, type PostGenerationMaterial } from './postGenerationMaterial'
 import { materialSheetOf, outlineOf, prepOfCardAndOutline, reviewRecordOf } from './postGenerationTraceFields'
+import { parsedDeliveryFieldsOf } from '../../../contracts/postGenerationDeliveryFields'
+import { deliveryPayloadOf, judgementPayloadOf } from './postGenerationRunFields'
 import { POSTGEN_TOTAL_LIMIT_SECONDS, giveUpReasonOf } from './postGenerationDeadline'
 import {
   noReasonFailureOf,
@@ -193,6 +196,9 @@ export function createPostGenerationRunner(input: Readonly<{
       plainPhoneText(run.steps.find((step) => step.name === name)?.data ?? '')
     /** 本单写手（真名）：固定一只，不再按版面选。 */
     const writerOf = (_run: GroupTaskRun): string => molin
+    /** 这一步的结构化字段：显式提交带来的优先；回落按同一张表解析，取不到就是 undefined。 */
+    const fieldsOf = (step: GroupTaskStep): Readonly<Record<string, unknown>> | undefined =>
+      step.fields ?? parsedDeliveryFieldsOf(step.name, step.data)
     /** 开工卡 12 项：11 项按行首项名收＋大纲原文；键全在、没交为 null（不拿正文反推）。 */
     let outlineCardIgnoredLogged = false
     const prepOf = (run: GroupTaskRun): Readonly<Record<PrepItemName, string | null>> => {
@@ -360,14 +366,19 @@ export function createPostGenerationRunner(input: Readonly<{
         ...(material.url === undefined ? {} : { url: material.url }),
         ...(materialNote === '' ? {} : { note: materialNote }) // 卡名当标题时如实标一句
       },
-      steps: current.steps.map((step) => ({
-        at: step.at,
-        actor: step.actor,
-        name: step.name,
-        data: step.data,
-        ms: step.ms,
-        index: step.index
-      })),
+      // 一单一份的留痕键（用户 2026-12-14）：完整单号、群 id、每次交付的原文与结构化字段。
+      requestKey: current.workKey,
+      roomId: current.roomId,
+      steps: current.steps.map((step) => {
+        // 结构化字段：显式提交带来的优先；回落认步的按同一张表解析（取不到 null）。
+        const fields = fieldsOf(step)
+        return {
+          at: step.at, actor: step.actor, name: step.name, data: step.data, ms: step.ms, index: step.index,
+          ...(fields === undefined ? {} : { fields }),
+          // 这一棒交过几次（改稿、退回重交都留着）：谁来交的、什么时候、哪一轮。
+          ...(step.submissions === undefined ? {} : { submissions: step.submissions })
+        }
+      }),
       // 开工卡 12 项：键全在、没交为 null；从写手交卡那一棒按行首项名解析。
       prep: prepOf(current),
       schema: 2, // 记录形状：老行没有这个键 → 详情画「字段未落」
@@ -380,16 +391,8 @@ export function createPostGenerationRunner(input: Readonly<{
         draft: reviewRecordOf('draft', textOfNamed(current, '审正文')),
         title: reviewRecordOf('title', textOfNamed(current, '审标题'))
       },
-      /** 第 ⓪ 步取到的申猴判读：冻进记录，下游只读（拿不到就是 unavailable + 原因，不编）。 */
-      judgement: {
-        state: judgement.state,
-        source: judgement.source,
-        itemId: judgement.itemId,
-        ...(judgement.message === undefined ? {} : { message: judgement.message }),
-        ...(judgement.fallback === undefined ? {} : { fallback: judgement.fallback }),
-        text: judgement.text,
-        ...(judgement.material === undefined ? {} : { material: judgement.material })
-      },
+      /** 第 ⓪ 步取到的申猴判读：冻进记录，下游只读（拿不到就是 unavailable + 四值原因码，不编）。 */
+      judgement: judgementPayloadOf(judgement),
       ...reviewOf(current),
       members: workflow.members.map((member) => member.name),
       // 读者自己说的话：单独一个键（2026-12-14「分开存」），不并进 news。
@@ -467,23 +470,22 @@ export function createPostGenerationRunner(input: Readonly<{
     }
     const finalStatus = final.status
     // 送达状态：成功也要写（「没有」与「拿不到」必须分开）；推送已在 finish 里发过，这里只记账。
-    const markDelivery = (delivery: Readonly<Record<string, unknown>>, channel: string): void => {
-      append(run, lastRevision + 1, finalStatus, ledger.objectOf(run), { channel, delivery })
+    const markDelivery = (delivery: Readonly<{ state: string; at?: string; reason?: string }>): void => {
+      append(run, lastRevision + 1, finalStatus, ledger.objectOf(run), { delivery: deliveryPayloadOf(delivery) })
     }
     const recordDelivery = run.steps.length > 0
     if (pushState !== undefined) {
-      const state = typeof pushState.state === 'string' ? pushState.state : 'none'
-      if (recordDelivery) markDelivery(pushState, state === 'sent' ? '手机已送达' : state === 'failed' ? '未送达' : '未发送')
+      if (recordDelivery) markDelivery({ ...pushState, state: typeof pushState.state === 'string' ? pushState.state : 'none' })
     } else if (input.submitNotification === undefined || run.workKey === '') {
       // 运行时早退（建群/点名就失败）没走到 finish：业务在这里补一条，仍只推一次。
-      if (recordDelivery) markDelivery({ state: 'none', reason: 'no-channel' }, '未发送')
+      if (recordDelivery) markDelivery({ state: 'none', reason: 'no-channel' })
     } else {
       try {
         await input.submitNotification(postGenerationNotificationOf({ run, material, at: new Date().toISOString(), delivered: false, failureDetail: final.summary }))
-        if (recordDelivery) markDelivery({ state: 'sent', at: new Date().toISOString() }, '手机已送达')
+        if (recordDelivery) markDelivery({ state: 'sent', at: new Date().toISOString() })
       } catch (error) {
         input.log?.('warn', 'post-generation-push-failed', { message: error instanceof Error ? error.message : String(error) })
-        if (recordDelivery) markDelivery({ state: 'failed', reason: error instanceof Error ? error.message : String(error), at: new Date().toISOString() }, '未送达')
+        if (recordDelivery) markDelivery({ state: 'failed', reason: error instanceof Error ? error.message : String(error), at: new Date().toISOString() })
       }
     }
     // 驳回也是合格决定：不算失败（ok=true），detail 给业务那句；真失败才 ok=false。

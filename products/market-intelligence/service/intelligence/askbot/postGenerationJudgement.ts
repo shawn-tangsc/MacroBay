@@ -18,8 +18,23 @@ import { readNewsMaterialsOf, type NewsMaterials, type NewsMaterialStoredRow } f
 import { findItemIdByTitleFrom } from '../news-sentiment/newsSentimentTitleLookup'
 import { newsDatabasePathOf, type PostGenerationMaterial } from './postGenerationMaterial'
 
+/**
+ * 判读取不到时的**固定原因码**（用户 2026-12-14：状态不许自由文本）。
+ * 给人看的那句原话仍在 `message` 里——码给机器判，句子给人读，两样都不许互相冒充。
+ * ```
+ * no-item-id   没有 id 也没有标题/发布时间，无从取
+ * no-row       按 id 或标题＋时间在库里查不到这条
+ * no-fields    查到了这条，但没有可用的判读字段
+ * read-failed  读库本身失败（打不开、查询抛错）
+ * ```
+ */
+export const JUDGEMENT_REASONS = Object.freeze(['no-item-id', 'no-row', 'no-fields', 'read-failed'] as const)
+export type JudgementReason = typeof JUDGEMENT_REASONS[number]
+
 export type PostGenerationJudgement = Readonly<{
   state: 'available' | 'unavailable'
+  /** 取不到的原因码（available 时没有这个键）；四值，别写整句。 */
+  reason?: JudgementReason
   /** 读的是哪个口（写进记录，核账用）。 */
   source: 'get_news_material'
   itemId: string
@@ -135,6 +150,7 @@ export function readJudgementOf(dataDir: string, material: PostGenerationMateria
       message: wantTitle === ''
         ? '没有 item id，也没有标题，暂无法取细判读'
         : '没有 item id，也没有发布时间，暂无法取细判读',
+      reason: 'no-item-id',
       text: ''
     })
   }
@@ -149,6 +165,7 @@ export function readJudgementOf(dataDir: string, material: PostGenerationMateria
           source: 'get_news_material' as const,
           itemId: '',
           message: '找不到这条素材（标题＋发布时间没有命中同一条，不挑一条、不回落最近一条）',
+          reason: 'no-row',
           text: ''
         })
       }
@@ -171,14 +188,14 @@ export function readJudgementOf(dataDir: string, material: PostGenerationMateria
       }
       return Object.freeze({
         state: 'unavailable' as const, source: 'get_news_material' as const, itemId,
-        message: '读不到申猴判读：库里没有这条素材', text: ''
+        message: '读不到申猴判读：库里没有这条素材', reason: 'no-row', text: ''
       })
     }
     const text = judgementTextOf(materials)
     if (text === '') {
       return Object.freeze({
         state: 'unavailable' as const, source: 'get_news_material' as const, itemId,
-        message: '读不到申猴判读：这条没有可用的判读字段', text: ''
+        message: '读不到申猴判读：这条没有可用的判读字段', reason: 'no-fields', text: ''
       })
     }
     return Object.freeze({
@@ -200,6 +217,7 @@ export function readJudgementOf(dataDir: string, material: PostGenerationMateria
     return Object.freeze({
       state: 'unavailable' as const, source: 'get_news_material' as const, itemId,
       message: `读不到申猴判读：${error instanceof Error ? error.message : String(error)}`,
+      reason: 'read-failed',
       text: ''
     })
   } finally {

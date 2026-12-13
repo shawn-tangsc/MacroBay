@@ -215,13 +215,26 @@ describe('生成帖子：新线走群任务运行时', () => {
       draft: { verdict: '发' },
       title: { verdict: '发' }
     })
+    // 留痕（用户 2026-12-14）：单级键 + 每棒原文与结构化字段 + 这一棒交过几次（回落也算一条）。
+    expect(parsed.requestKey).toBe(String(rows[3]!.work_key))
+    expect(parsed.roomId).toBe('room-1')
+    expect(typeof parsed.seconds).toBe('number')
+    const steps = parsed.steps as Array<Record<string, unknown>>
+    const fieldsAt = (index: number): Record<string, unknown> =>
+      (steps[index]!.fields ?? {}) as Record<string, unknown>
+    expect((fieldsAt(4)['prep'] as Record<string, string>)['素材']).toBe('BTC 算力创新高')
+    expect((fieldsAt(5)['outline'] as Record<string, string>)['判断']).toContain('还不到卖的时候')
+    expect(fieldsAt(8)['verdict']).toBe('发')
+    expect(steps[8]!.submissions).toMatchObject([{ via: 'group' }])
     // 三只写手全在群里（C 方案），成员表是 5 个；交接写的是真名，不是占位。
     expect(parsed.members).toHaveLength(3)
     expect(String(parsed.handover)).toContain('→')
     // 标题由写手在正文那一步单独给：独立字段，不从正文第一行切。
     expect((parsed.post as Record<string, string>).title).toBe('算力新高不是利好，是成本线在抬')
     // 推送成功（用例没注入 submitNotification → no-channel）：送达状态必须有值，不许空。
-    expect((JSON.parse(String(final.payload_json)) as Record<string, unknown>).delivery).toMatchObject({ state: 'none', reason: 'no-channel' })
+    // 投递留痕形状固定：{state, channel, at}；渠道用稳定 key，不写「手机已送达」这类句子。
+    expect((JSON.parse(String(final.payload_json)) as Record<string, unknown>).delivery)
+      .toMatchObject({ state: 'none', channel: 'phone', at: null, reason: 'no-channel' })
   })
 
   it('房间客户端没注册：如实回「未接线」，不建群、不写记录', async () => {
@@ -408,7 +421,9 @@ describe('生成帖子：推手机', () => {
     expect(logs.map((entry) => entry.event)).toContain('post-generation-push-failed')
     const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
     const last = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
-    expect(last.channel).toBe('未送达')
+    // 渠道是稳定 key（phone），「未送达」是状态不是渠道：状态在 delivery.state 里。
+    expect(last.channel).toBeUndefined()
+    expect(last.delivery).toMatchObject({ state: 'failed', channel: 'phone', reason: 'channel-down' })
   })
 })
 
@@ -462,6 +477,8 @@ describe('第 ⓪ 步取申猴判读（2026-12-13：只读落库，不现问、�
     expect(judgement.state).toBe('unavailable')
     expect(String(judgement.message)).toContain('没有 item id')
     expect(judgement.source).toBe('get_news_material')
+    // 状态不许自由文本：原因码四值固定，整句原话另存 message。
+    expect(judgement.reason).toBe('no-item-id')
   })
 
   it('细判读没生成 → 用评分判定兜底并标注「细判读未生成，用的是评分判定」', async () => {
@@ -484,6 +501,7 @@ describe('第 ⓪ 步取申猴判读（2026-12-13：只读落库，不现问、�
     expect(String(judgement.text)).toContain('细判读未生成，用的是评分判定')
     expect(String(judgement.text)).toContain('偏空')
     expect(String(judgement.text)).not.toContain('申猴没判')
+    expect(judgement.reason).toBeNull()
   })
 
   it('有 id 但库读不到：写「读不到申猴判读：…」，不许写成「没有这条素材」', async () => {
@@ -497,6 +515,7 @@ describe('第 ⓪ 步取申猴判读（2026-12-13：只读落库，不现问、�
     expect(judgement.state).toBe('unavailable')
     expect(String(judgement.message)).toContain('读不到申猴判读')
     expect(String(judgement.message)).not.toBe('没有这条素材')
+    expect(judgement.reason).toBe('read-failed')
   })
 })
 
