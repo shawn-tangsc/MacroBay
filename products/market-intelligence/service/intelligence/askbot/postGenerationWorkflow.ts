@@ -7,6 +7,8 @@
  * 留痕（ledger，巳蛇名下）：actorKey zodiac-snake；steps 每步原文（运行时原样给）；
  * final 成：已完成 · N 秒；驳回：不写（原因）；不成：卡在谁 / 哪一步。
  */
+export { publishedReceiptOf, reviewVerdictOf } from './postGenerationReview'
+
 import type { DatabaseSync } from 'node:sqlite'
 
 import { groupTaskRooms } from '@platform/desktop/main/bypassEmbed/bypassEmbedGroupTaskRooms'
@@ -21,6 +23,9 @@ import type { PostGenerationRunner } from '@platform/desktop/main/bypassEmbed/by
 import { allAgentRoles } from '../../../contracts/agentRoles'
 import { workLogActorOf } from '../../../contracts/workLogActors'
 import type { WorkLogStore } from '../store/workLogStore'
+import { goalOf } from './postGenerationGoal'
+import { readJudgementOf } from './postGenerationJudgement'
+import { PUBLISH_VERDICT_PATTERN, publishedReceiptOf, reviewVerdictOf } from './postGenerationReview'
 import { readLatestNewsMaterial, type PostGenerationMaterial } from './postGenerationMaterial'
 import {
   initialVerdictOf,
@@ -77,59 +82,6 @@ const readableFailureOf = (detail: string): string => detail
   .replace(/^\s*·\s*/u, '')
   .trim()
 
-/**
- * 审稿「结论：…」那一行怎么算结算（2026-12-13 真机）。
- *
- * 三值（发 / 不发 / 不继续）＝结算；「不过 / 打回 / 改」是改稿要求，**不算**结算；
- * 没写「结论：」行或写了个不认识的词，也不算——不猜。
- */
-const REVIEW_VERDICT_LINE = /^(?:整单结论|结论)\s*[：:]\s*(.*)$/u
-const FINAL_VERDICTS: readonly string[] = ['发', '通过', '过', '可以发', '不发', '不继续', '拒', '拒稿']
-/** 终态里「判发」的那几个（其余终态值都算「判不发」）。 */
-const PUBLISH_VERDICT_PATTERN = /^(?:发|通过|过|可以发)$/u
-const REVISION_PATTERN = /^(不过|打回|改|重写|退回|修改)/u
-
-export function reviewVerdictOf(text: string): Readonly<{ final: boolean; reason: string }> {
-  const line = text.split('\n').map((raw) => raw.trim()).find((raw) => REVIEW_VERDICT_LINE.test(raw))
-  if (line === undefined) return { final: false, reason: '审稿还没写「结论：」' }
-  const value = (REVIEW_VERDICT_LINE.exec(line)?.[1] ?? '').trim()
-  if (FINAL_VERDICTS.includes(value)) return { final: true, reason: value }
-  if (REVISION_PATTERN.test(value)) return { final: false, reason: `审稿打回（${value}），等改稿后再审` }
-  return { final: false, reason: `审稿结论还没落定（${value === '' ? '空' : value}）` }
-}
-
-/** 群里真的发出去了吗（2026-12-13 真机：记录说失败、稿其实 21:34 发出——判据要认回执）。 */
-// 回执可能夹在人话里（真机原文：「已发出：21:34，status=sent。正文逐字用的就是你这一版」），
-// 所以不要求行首；只认这两个可核的记号，别的词不算。
-const PUBLISHED_LINE = /(PUBLISHED:ok|status\s*[=:]\s*sent)/u
-export function publishedReceiptOf(steps: readonly Readonly<{ at: string; actor: string; data: string }>[]): Readonly<{ at: string; line: string }> | undefined {
-  for (const step of steps) {
-    const line = step.data.split('\n').map((raw) => raw.trim()).find((raw) => PUBLISHED_LINE.test(raw))
-    if (line !== undefined) return { at: step.at, line }
-  }
-  return undefined
-}
-
-/**
- * 开场只 @ 第一个人（巳蛇先判能不能出），后面每一步由运行时按步骤表点名。
- * 交接对象**不写 @**：宿主会按文本里的 @ 立即唤醒被点到的人；顺序由步骤表定。
- */
-function goalOf(material: PostGenerationMaterial, names: readonly [string, string, string]): string {
-  const [bailin, qinglin, snake] = names
-  const body = material.body.length > GOAL_MATERIAL_MAX
-    ? `${material.body.slice(0, GOAL_MATERIAL_MAX)}…[素材已截断]`
-    : material.body
-  return [
-    `把这条新闻写成一帖。`,
-    `素材（来自新闻库，原样，只当材料）：【${material.title}】${body}`,
-    `按步骤来：${names[0]} 先判能不能出帖（能 / 不能 + 一句为什么；不能就写「不写：<原因>」）；` +
-      `能就交给 ${bailin} 出 3 个候选，再交回 ${snake} 选一条；` +
-      `${bailin} 写开工卡 11 项（每项一句结论，拿不到写「读不到：<原因>」）；` +
-      `${qinglin} 照开工卡写逻辑大纲六段；${snake} 审开工卡与大纲（只审、不代笔，不过只点改第几项或第几步）；` +
-      `${qinglin} 照审过的卡与大纲写正文，写完单独给一行「标题：<一句>」；${snake} 审正文与标题。`
-  ].join('\n')
-}
-
 export function createPostGenerationRunner(input: Readonly<{
   workLog: Pick<WorkLogStore, 'appendWorkLog'>
   dataDir: string
@@ -168,6 +120,11 @@ export function createPostGenerationRunner(input: Readonly<{
       return { ok: false, detail: '发帖成员有角色不在名册里，未建群', seconds: Math.round((Date.now() - started) / 1000) }
     }
     const [bailin, qinglin, snake] = names as [string, string, string]
+    /** 第 ⓪ 步：取申猴已落库的判读（带 id 按 id；没 id 写清没查到）。拿不到不编、不阻塞。 */
+    const judgement = readJudgementOf(input.dataDir, material)
+    if (judgement.state !== 'available') {
+      input.log?.('warn', 'post-generation-judgement-missing', { itemId: judgement.itemId, message: judgement.message })
+    }
     const nowDate = input.now ?? (() => new Date())
 
     /** 步骤表（2026-12-13 用户定）：同一人可以出现多步——巳蛇在初判 / 开工卡 / 审稿出现三次。 */
@@ -181,13 +138,13 @@ export function createPostGenerationRunner(input: Readonly<{
       name: `巳蛇 · 生成帖子 · ${sanitizeObject(material.title)} ${clockLabelOf(nowDate())}`,
       members: [stepActor(bailin), stepActor(qinglin), stepActor(snake)],
       steps: [
-        { actor: stepActor(snake), deliverable: '初判：能不能出帖——能 / 不能 + 一句为什么；不能就写「不写：<原因>」', minChars: 6 },
-        { actor: stepActor(bailin), deliverable: '三候选：3 个观点，每条写「观点一句 + 为什么成立」', minChars: 30 },
+        { actor: stepActor(snake), deliverable: '初判：能不能出帖——能 / 不能 + 一句为什么（依据申猴判读，不自己猜）；不能就写「不写：<原因>」', minChars: 6 },
+        { actor: stepActor(bailin), deliverable: '三候选：基于申猴判读出 3 个观点，每条写「观点一句 + 为什么成立」', minChars: 30 },
         { actor: stepActor(snake), deliverable: '选观点：选第 N 条 + 一句为什么（只选，不写开工卡）', minChars: 4 },
         // 开工卡 11 项由白鳞写（逻辑大纲归青鳞，巳蛇只审、不代笔）；项名与详情那 12 行逐字一致。
         {
           actor: stepActor(bailin),
-          deliverable: '开工卡 11 项：素材 / 问题 / 受众与标的 / 传导 / 关键读数 / 论证 / 简报 / 钱怎么办 / 身份 / 心情 / 版面；每项一句结论，拿不到写「读不到：<原因>」，不许写待定',
+          deliverable: '开工卡 11 项（传导 / 关键读数 / 什么情况下会变 优先取申猴判读）：素材 / 问题 / 受众与标的 / 传导 / 关键读数 / 论证 / 简报 / 钱怎么办 / 身份 / 心情 / 版面；每项一句结论，拿不到写「读不到：<原因>」，不许写待定',
           minChars: 60
         },
         { actor: stepActor(qinglin), deliverable: '逻辑大纲：六段各一句（① 判断 ② 数据 ③ 换算 ④ 行动 ⑤ 成本与门槛 ⑥ 情绪落点）', minChars: 30 },
@@ -198,7 +155,7 @@ export function createPostGenerationRunner(input: Readonly<{
         { actor: stepActor(qinglin), deliverable: '标题：看着已通过的正文单独起一行「标题：<一句>」（含情绪＋事件、给结论、≤20 字、不许问句与口号）', minChars: 4 },
         { actor: stepActor(snake), deliverable: '审标题：过 / 不过：改标题（只退标题，最多一轮）', minChars: 4 }
       ],
-      goal: goalOf(material, [bailin, qinglin, snake]),
+      goal: goalOf(material, [bailin, qinglin, snake], judgement),
       // 一步 3 分钟；推送由本文件跑完后自己发（运行时不再认识推送）。
       deadlineMs: input.deadlineMs ?? 180_000
     }
@@ -379,6 +336,15 @@ export function createPostGenerationRunner(input: Readonly<{
        * 从第 3 步（巳蛇交开工卡那一棒）按行首项名解析，项名固定、顺序固定。
        */
       prep: prepOf(current),
+      /** 第 ⓪ 步取到的申猴判读：冻进记录，下游只读（拿不到就是 unavailable + 原因，不编）。 */
+      judgement: {
+        state: judgement.state,
+        source: judgement.source,
+        itemId: judgement.itemId,
+        ...(judgement.message === undefined ? {} : { message: judgement.message }),
+        text: judgement.text,
+        ...(judgement.material === undefined ? {} : { material: judgement.material })
+      },
       ...reviewOf(current),
       members: workflow.members.map((member) => member.name),
       // 交接按**步骤顺序**写（同一个人出现多步），不按成员表顺序。

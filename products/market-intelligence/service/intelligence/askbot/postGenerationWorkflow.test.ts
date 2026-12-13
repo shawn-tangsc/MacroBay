@@ -279,6 +279,37 @@ describe('生成帖子：终态判据归业务（2026-12-13 真机教训）', ()
   })
 })
 
+describe('第 ⓪ 步取申猴判读（2026-12-13：只读落库，不现问、不编）', () => {
+  it('无 id：记录写「没有 item id，暂无法取细判读」，不拿别的条目凑', async () => {
+    const { db, store } = seededStore()
+    setGroupTaskRooms(fakeRooms(1).client)
+    const runner = createPostGenerationRunner({
+      workLog: store, dataDir: '/tmp/never-read',
+      material: { ...material, itemId: '' }
+    })
+    await runner()
+    const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
+    const payload = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
+    const judgement = payload.judgement as Record<string, unknown>
+    expect(judgement.state).toBe('unavailable')
+    expect(String(judgement.message)).toContain('没有 item id')
+    expect(judgement.source).toBe('get_news_material')
+  })
+
+  it('有 id 但库读不到：写「读不到申猴判读：…」，不许写成「没有这条素材」', async () => {
+    const { db, store } = seededStore()
+    setGroupTaskRooms(fakeRooms(1).client)
+    const runner = createPostGenerationRunner({ workLog: store, dataDir: '/tmp/definitely-no-news-db', material })
+    await runner()
+    const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
+    const payload = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
+    const judgement = payload.judgement as Record<string, unknown>
+    expect(judgement.state).toBe('unavailable')
+    expect(String(judgement.message)).toContain('读不到申猴判读')
+    expect(String(judgement.message)).not.toBe('没有这条素材')
+  })
+})
+
 describe('第 ① 步驳回（2026-12-13 用户定：判不能出就到此为止）', () => {
   it('初判不能 → 终态 refused、群里一句「不写：原因」、只有第 ① 步、不推稿', async () => {
     const { db, store } = seededStore()
