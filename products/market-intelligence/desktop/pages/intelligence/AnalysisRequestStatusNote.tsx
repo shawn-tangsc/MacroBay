@@ -14,6 +14,8 @@ import type { AnalysisRequestState } from './marketAnalysisRequestState'
  */
 export type AnalysisRequestStatusNoteText = Readonly<{
   analysisRefreshAlreadyAvailable: string
+  /** 周档：本周那一次已经跑过（手动与定时共用同一条），不是失败。 */
+  analysisWeeklyAlreadyRan: string
   analysisServiceNotReady: string
   analysisProviderNotReady: string
   analysisInsufficientEvidence: string
@@ -43,6 +45,9 @@ export function AnalysisRequestStatusNote(input: Readonly<{
       return para('status', text.analysisPublished)
     case 'already-available':
       return para('status', text.analysisRefreshAlreadyAvailable)
+    case 'weekly-already-ran':
+      // 周档一周一份：这次点击没有排新的运行，也不该说成没跑成。
+      return para('status', text.analysisWeeklyAlreadyRan)
     case 'not-ready':
       return hasEntries ? para('status', text.analysisServiceNotReady) : null
     case 'provider-not-ready':

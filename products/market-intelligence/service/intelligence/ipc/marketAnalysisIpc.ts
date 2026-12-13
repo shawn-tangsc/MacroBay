@@ -13,13 +13,17 @@ import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository
 import { createAnalysisFollowUpSession, type AnalysisSessionDependencies } from '../analysis/analysisFollowUpSession'
 import { analysisRunSessionPolicy } from '../analysis/analysisRunSession'
 import { readAnalysisRunRawOutput } from '../analysis/analysisRunRawOutput'
-import { MARKET_ANALYSIS_ERROR_CODES } from '../../../contracts/marketAnalysisContracts'
+import { MARKET_ANALYSIS_ERROR_CODES, type AnalysisRun, type EventGroup } from '../../../contracts/marketAnalysisContracts'
 
 const PRODUCT_ID = 'market-intelligence'
 
 import type { AnalysisTriggerSource } from '../analysis/analysisTriggerSourcePolicy'
 import type { AnalysisSessionSlot } from '../analysis/analysisSchedulePolicy'
-import { isAnalysisManualModuleId, type AnalysisManualModuleId } from '../../../contracts/analysisRunTargets'
+import {
+  ANALYSIS_WEEKLY_REGIME_RUN_TARGET, isAnalysisManualModuleId, isAnalysisManualRunTarget, type AnalysisManualModuleId
+} from '../../../contracts/analysisRunTargets'
+import { marketStateWeeklyPolicy, marketStateWeeklyTriggerKey } from '../jobs/marketStateWeeklyRegimeJob'
+import { createWeeklyRegimeStarter, weeklyRegimeMergeKeyOf } from '../jobs/marketStateWeeklyRegimeTrigger'
 import type { MarketAnalysisSettings } from '../application/marketAnalysisSettings'
 
 /** 重发目标只有两个字段：发布时刻（规范 ISO）与哪一路（手动/自动）。缺一个就整条拒绝。 */
@@ -44,6 +48,11 @@ export function registerMarketAnalysisIpc(register: ProductIpcRegistrar, reposit
      * 不带就是盘口（酉鸡），与加下拉之前逐字一致。
      */
     requestInitialAnalysis?: (itemId: string | undefined, retryRunId: string | undefined, mode: 'initial' | 'refresh', source: AnalysisTriggerSource, options?: Readonly<{ slot?: AnalysisSessionSlot; moduleId?: AnalysisManualModuleId }>) => Promise<{ itemId: string; queued: true } | { eventGroupId: string; queued: true }>
+    /**
+     * 读者手动跑一次**周档**（用户 2026-12-13 拍板）：与定时周档共用同一条键、同一套题面与原因码，
+     * 所以它写出来的就是「本周那份判断」。本周已有运行返回 `not-due`，不新增第二条预测。
+     */
+    requestWeeklyRegime?: () => Promise<{ state: 'queued'; eventGroupId: string } | { state: 'not-due' }>
     /** 读者「重新生成」的按组入口：组里没有条目（模块信号、定时盘口建的组）时走这一条。 */
     requestGroupCorrection?: (eventGroupId: string, triggerKey?: string, moduleId?: string) => Promise<{ eventGroupId: string; queued: true }>
     /** 只读：这条新闻有没有已有解读、是哪份证据的（R37）。 */
@@ -184,7 +193,20 @@ export function registerMarketAnalysisIpc(register: ProductIpcRegistrar, reposit
     // 「立即分析」的链路下拉（Chief 2026-12-07）与宏观页「叫辰龙解读」都走这一列。
     // 只收白名单里的模块 id——别的值一律当非法请求，不猜、不回落成「无模块」（那会署酉鸡的名）。
     const moduleId = (payload as { moduleId?: unknown }).moduleId
-    if (moduleId !== undefined && !isAnalysisManualModuleId(moduleId)) throw new Error('analysis-invalid-request')
+    if (moduleId !== undefined && !isAnalysisManualRunTarget(moduleId)) throw new Error('analysis-invalid-request')
+    /**
+     * 周档那一项（用户 2026-12-13）：它不走 `requestInitialAnalysis` 的路径——触发键不是
+     * `manual.refresh`，而是本周的 `market-state.weekly.<ISO周>`，模块仍是 `market-state`。
+     * 与定时周档同一个入口函数，因此「同一周只跑一次」是同一处判据，不需要两边各记一次。
+     */
+    if (moduleId === ANALYSIS_WEEKLY_REGIME_RUN_TARGET) {
+      // 这一项不带条目、不带重跑指针：带着就是形状不对，不猜它想干什么。
+      if (eventGroupId !== undefined || retryRunId !== undefined) throw new Error('analysis-invalid-request')
+      if (!sessions.requestWeeklyRegime) throw new Error('analysis-initial-request-unavailable')
+      const weekly = await sessions.requestWeeklyRegime()
+      if (weekly.state === 'not-due') throw new Error('analysis-weekly-already-ran')
+      return { eventGroupId: weekly.eventGroupId, queued: true }
+    }
     if (eventGroupId !== undefined) {
       // 「重新生成这一条」：同一事件组再分析一次，产生**新**记录；旧记录不动（结论可追溯）。
       // 仍走这一个入口——不是新 IPC，也不在旧记录上覆盖。
@@ -289,12 +311,45 @@ type AnalysisManualSessions = Readonly<{
   readNewsInterpretation: (itemId: string) => Promise<NewsInterpretationReadResult>
   requestNewsInterpretation: (itemId: string) => Promise<NewsInterpretationRequestResult>
   requestGroupCorrection: (eventGroupId: string, triggerKey?: string, moduleId?: string) => Promise<{ eventGroupId: string; queued: true }>
+  requestWeeklyRegime?: () => Promise<{ state: 'queued'; eventGroupId: string } | { state: 'not-due' }>
 }>
 
-export function analysisManualEntryWiring(runtime: AnalysisManualSessions): AnalysisManualSessions {
+/** 周档那一跳要的两样：读组/运行，与按组入队（`WeeklyRegimeDeps` 的结构形状）。 */
+type WeeklyRegimeRuntime = Readonly<{
+  repository: Readonly<{
+    listEventGroups: () => readonly EventGroup[]
+    appendEventGroup: (group: EventGroup) => void
+    listRuns: () => readonly AnalysisRun[]
+  }>
+  requestGroupCorrection: (eventGroupId: string, triggerKey?: string, moduleId?: string) => Promise<{ eventGroupId: string; queued: true }>
+}>
+
+export function analysisManualEntryWiring(runtime: AnalysisManualSessions & WeeklyRegimeRuntime): AnalysisManualSessions {
+  /**
+   * 周档手动入口**复用**定时那一跳（`createWeeklyRegimeStarter`）：造组、判「这一周跑过没有」、
+   * 带 `moduleId: 'market-state'` 入队，全在同一处。另写一份就是两套「一周一次」的判据。
+   */
+  const startWeekly = createWeeklyRegimeStarter({
+    repository: runtime.repository,
+    requestGroupCorrection: () => runtime.requestGroupCorrection,
+    now: () => new Date().toISOString()
+  })
   return {
     readNewsInterpretation: itemId => runtime.readNewsInterpretation(itemId),
     requestNewsInterpretation: itemId => runtime.requestNewsInterpretation(itemId),
-    requestGroupCorrection: (eventGroupId, triggerKey, moduleId) => runtime.requestGroupCorrection(eventGroupId, triggerKey, moduleId)
+    requestGroupCorrection: (eventGroupId, triggerKey, moduleId) => runtime.requestGroupCorrection(eventGroupId, triggerKey, moduleId),
+    requestWeeklyRegime: async () => {
+      const at = new Date()
+      const triggerKey = marketStateWeeklyTriggerKey(at)
+      const outcome = await startWeekly({
+        triggerKey, moduleId: marketStateWeeklyPolicy.moduleId,
+        reasonCode: marketStateWeeklyPolicy.reasonCode, requestedAt: at.toISOString()
+      })
+      if (outcome !== 'queued') return { state: 'not-due' as const }
+      const group = runtime.repository.listEventGroups().find(candidate => candidate.mergeKey === weeklyRegimeMergeKeyOf(triggerKey))
+      // 入队成功却找不到组：形状已经坏了，说清楚，不编一个 id 回给渲染层。
+      if (group === undefined) throw new Error('analysis-weekly-group-missing')
+      return { state: 'queued' as const, eventGroupId: group.id }
+    }
   }
 }

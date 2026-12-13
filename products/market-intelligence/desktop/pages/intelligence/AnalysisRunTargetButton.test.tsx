@@ -15,6 +15,7 @@ const text: AnalysisRunTargetText = {
   aria: '选择这次分析跑哪一档',
   options: {
     'market-state': '子鼠 · 行情观察台',
+    'market-state-weekly': '子鼠 · 行情观察台（每周）',
     'fear-greed': '寅虎 · 情绪交易所',
     capital: '未羊 · 资金账房',
     'open-interest': '戌狗 · 合约赌坊',
@@ -71,15 +72,17 @@ describe('立即分析的链路下拉', () => {
     expect(action.getAttribute('aria-expanded')).toBe('false')
     await act(async () => { action.click() })
     expect(action.getAttribute('aria-expanded')).toBe('true')
-    expect(items()).toHaveLength(5)
+    expect(items()).toHaveLength(6)
     expect(onRun).not.toHaveBeenCalled()
   })
 
-  it('offers exactly five chains, each as the badge emoji plus its name', async () => {
+  it('offers every chain, each as the badge emoji plus its name', async () => {
     const { action } = await mount()
     await open(action)
+    // 子鼠两项共用子鼠那一枚徽记（同一个作者），名字里的括号分清是哪一份。
     expect(items().map(item => item.textContent)).toEqual([
       '🐭 子鼠 · 行情观察台',
+      '🐭 子鼠 · 行情观察台（每周）',
       '🐯 寅虎 · 情绪交易所',
       '🐐 未羊 · 资金账房',
       '🐶 戌狗 · 合约赌坊',
@@ -133,7 +136,7 @@ describe('立即分析的链路下拉', () => {
   it('closes on Escape and gives the focus back to the button', async () => {
     const { action } = await mount()
     await open(action)
-    expect(items()).toHaveLength(5)
+    expect(items()).toHaveLength(6)
     await act(async () => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     })

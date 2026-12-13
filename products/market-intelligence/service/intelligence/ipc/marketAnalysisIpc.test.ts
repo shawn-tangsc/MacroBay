@@ -175,6 +175,40 @@ describe('marketAnalysisIpc', () => {
     await expect(call({ mode: 'refresh', moduleId: 'news-sentiment' })).rejects.toThrow('analysis-invalid-request')
   })
 
+  /**
+   * 子鼠 · 市场状态（每周）（用户 2026-12-13）：下拉里新增那一项走**周档**那一跳。
+   *
+   * 三条判据：① 不与盘中那条路混（`requestInitialAnalysis` 一次都不许被调，否则就冒充日档）；
+   * ② 本周已有运行时给具名拒绝 `analysis-weekly-already-ran`，界面据此说「本周已经跑过」；
+   * ③ 带着条目或重跑指针来是形状不对，拒绝而不是猜。
+   */
+  it('runs the weekly regime from the manual dropdown instead of falling back to the intraday chain', async () => {
+    const { handlers, sessions, repository } = harness()
+    const weekly = vi.fn(async (): Promise<{ state: 'queued'; eventGroupId: string } | { state: 'not-due' }> => ({ state: 'queued' as const, eventGroupId: 'mi-eg-weekly-1' }))
+    registerMarketAnalysisIpc((_productId, method, handler) => { handlers.set(method, handler) },
+      repository as never, {}, { ...sessions, requestWeeklyRegime: weekly })
+    const call = handlers.get(MARKET_ANALYSIS_IPC_METHODS.requestInitialAnalysis)!
+
+    await expect(call({ mode: 'refresh', moduleId: 'market-state-weekly' })).resolves.toEqual({ eventGroupId: 'mi-eg-weekly-1', queued: true })
+    expect(weekly).toHaveBeenCalledTimes(1)
+    // ① 选了每周就不许再落到盘中：那条入口一次都不该被调到。
+    expect(sessions.requestInitialAnalysis).not.toHaveBeenCalled()
+
+    // ② 本周已跑过：不是失败，也不再排第二次。
+    weekly.mockResolvedValueOnce({ state: 'not-due' as const })
+    await expect(call({ mode: 'refresh', moduleId: 'market-state-weekly' })).rejects.toThrow('analysis-weekly-already-ran')
+
+    // ③ 带着条目/重跑指针来：形状不对，拒绝。
+    await expect(call({ eventGroupId: 'mi-eg-1', moduleId: 'market-state-weekly' })).rejects.toThrow('analysis-invalid-request')
+    await expect(call({ retryRunId: 'mi-ar-1', mode: 'refresh', moduleId: 'market-state-weekly' })).rejects.toThrow('analysis-invalid-request')
+
+    // 装配漏了这条入口：具名拒绝，不让读者点了没反应。
+    const bare = new Map<string, (payload: unknown) => unknown | Promise<unknown>>()
+    registerMarketAnalysisIpc((_productId, method, handler) => { bare.set(method, handler) }, repository as never, {}, sessions)
+    await expect(bare.get(MARKET_ANALYSIS_IPC_METHODS.requestInitialAnalysis)?.({ mode: 'refresh', moduleId: 'market-state-weekly' }))
+      .rejects.toThrow('analysis-initial-request-unavailable')
+  })
+
   it('supports timeline pagination through the product IPC boundary', async () => {
     const { handlers, repository } = harness()
     // 时间轴现在会在这一层 await 日报读口再合并，所以调用方是异步的。

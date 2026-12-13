@@ -43,12 +43,14 @@ export type AnalysisRequestRunner = Readonly<{
  * 一个拒绝原因 → 界面状态。分开列，不做（原因 ∪ 状态）的隐式映射：
  * 「服务还没起来」与「还没有可用的模型」对读者是两件事，句子不一样。
  */
-function stateForRefusal(reason: 'not-eligible' | 'not-ready' | 'provider-not-ready' | 'insufficient-evidence' | 'internal-failure' | 'failed' | 'already-available'): AnalysisRequestState {
+function stateForRefusal(reason: 'not-eligible' | 'not-ready' | 'provider-not-ready' | 'insufficient-evidence' | 'internal-failure' | 'failed' | 'already-available' | 'weekly-already-ran'): AnalysisRequestState {
   if (reason === 'not-eligible') return 'unavailable'
   if (reason === 'not-ready') return 'not-ready'
   if (reason === 'provider-not-ready') return 'provider-not-ready'
   if (reason === 'insufficient-evidence') return 'insufficient-evidence'
   if (reason === 'already-available') return 'already-available'
+  // 周档本周已跑过：与「已有结论」分开，句子不一样（他那句说的是这一周那一次已经跑过）。
+  if (reason === 'weekly-already-ran') return 'weekly-already-ran'
   // 内部校验没过：不许落成「请稍后重试」——那句话让读者反复点一个不会好的按钮。
   if (reason === 'internal-failure') return 'internal-failure'
   return 'failed'

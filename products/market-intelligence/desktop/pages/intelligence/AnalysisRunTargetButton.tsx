@@ -5,7 +5,7 @@ import { useCallback, useRef, useState } from 'react'
 import { LoadingSpinner } from '@platform/ui/components/loading'
 import { ContextMenu, type MenuAnchor, type MenuItem } from '@platform/ui/components/menu'
 
-import { ANALYSIS_RUN_TARGET_KEYS, type AnalysisRunTargetKey } from '../../../contracts/analysisRunTargets'
+import { ANALYSIS_RUN_TARGET_KEYS, ANALYSIS_WEEKLY_REGIME_RUN_TARGET, type AnalysisRunTargetKey } from '../../../contracts/analysisRunTargets'
 import { analysisPosterModuleBadges, analysisPosterNonModuleBadges } from './analysisPosterBadges'
 
 /**
@@ -30,11 +30,16 @@ export type AnalysisRunTargetText = Readonly<{
 const LABEL_KEY_PREFIX = 'pages.intelligence.portal.analysisTimeline.runTarget.'
 const ARIA_LABEL_KEY = `${LABEL_KEY_PREFIX}aria`
 
-/** 这一档的生肖徽记：模块档查模块表，定时盘口查非模块表——与时间轴行首那枚同一个来源。 */
+/**
+ * 这一档的生肖徽记：模块档查模块表，定时盘口查非模块表——与时间轴行首那枚同一个来源。
+ *
+ * 子鼠两项（盘中/每周）共用子鼠那一枚：它们标的是**同一个作者**，名字里的括号已经分清是哪一份；
+ * 给周档另画一枚徽记会让读者以为多出了第十三个 bot。
+ */
 function badgeEmojiOf(target: AnalysisRunTargetKey): string {
-  return target === 'scheduledOpen'
-    ? analysisPosterNonModuleBadges.scheduledOpen.emoji
-    : analysisPosterModuleBadges[target].emoji
+  if (target === 'scheduledOpen') return analysisPosterNonModuleBadges.scheduledOpen.emoji
+  if (target === ANALYSIS_WEEKLY_REGIME_RUN_TARGET) return analysisPosterModuleBadges['market-state'].emoji
+  return analysisPosterModuleBadges[target].emoji
 }
 
 export function AnalysisRunTargetButton(props: Readonly<{

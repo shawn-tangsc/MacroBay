@@ -41,6 +41,8 @@ import { MarketAnalysisSettingsDialog } from './MarketAnalysisSettingsDialog'
 export type MarketAnalysisTimelineText = AnalysisTimelineText & Readonly<{
   /** The calm status shown when a refresh had nothing to do because an analysis already exists. */
   analysisRefreshAlreadyAvailable: string
+  /** 周档本周已经跑过（手动与定时共用同一条键）：这一句不是失败。 */
+  analysisWeeklyAlreadyRan: string
   workspaceLabel: string
   title: string
   back: string

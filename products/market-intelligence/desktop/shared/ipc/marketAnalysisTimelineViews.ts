@@ -7,7 +7,7 @@
  */
 import type { AnalysisConclusion, AnalysisConclusionDirection } from '../../../contracts/marketAnalysisContracts'
 import type { ModuleSignalModuleId } from '../../../contracts/moduleSignal'
-import type { AnalysisManualModuleId } from '../../../contracts/analysisRunTargets'
+import type { AnalysisManualRunTarget } from '../../../contracts/analysisRunTargets'
 import type { MarketAnalysisTimelineReadFailure } from './marketAnalysisTimelineReadFailure'
 
 /** Structured "what changed" for a run, safe for the renderer. */
@@ -398,10 +398,10 @@ export type MarketAnalysisTimelineClient = Readonly<{
    * `moduleId`（用户 2026-12-07）：「立即分析」下拉里选的那条分析链路。不带＝盘口（酉鸡），
    * 与加下拉之前逐字一致；`mode: 'refresh'` 才带它（首次生成没有下拉）。
    */
-  requestInitialAnalysis: (retryRunId?: string, mode?: 'initial' | 'refresh', eventGroupId?: string, moduleId?: AnalysisManualModuleId) => Promise<
+  requestInitialAnalysis: (retryRunId?: string, mode?: 'initial' | 'refresh', eventGroupId?: string, moduleId?: AnalysisManualRunTarget) => Promise<
     | { state: 'queued'; itemId: string; preparing?: true }
     | { state: 'queued'; eventGroupId: string; preparing?: true }
-    | { state: 'unavailable'; reason: 'not-eligible' | 'not-ready' | 'provider-not-ready' | 'insufficient-evidence' | 'internal-failure' | 'failed' | 'already-available' }
+    | { state: 'unavailable'; reason: 'not-eligible' | 'not-ready' | 'provider-not-ready' | 'insufficient-evidence' | 'internal-failure' | 'failed' | 'already-available' | 'weekly-already-ran' }
   >
   getLatestAttempt: () => Promise<MarketAnalysisAttempt | null>
   /**

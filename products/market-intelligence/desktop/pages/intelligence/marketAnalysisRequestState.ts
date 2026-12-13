@@ -14,6 +14,8 @@ export type AnalysisRequestState =
    */
   | 'published'
   | 'unavailable' | 'not-ready' | 'provider-not-ready' | 'insufficient-evidence' | 'internal-failure' | 'failed' | 'already-available'
+  /** 周档：本周已经跑过（手动与定时共用同一条），不是失败。 */
+  | 'weekly-already-ran'
 
 /**
  * Where a failed request failed.
