@@ -80,6 +80,12 @@ describe('portal palette in the light theme', () => {
       .split('\n')
       .filter((line) => !line.trim().startsWith('--mi-dashboard-etf-'))
       .filter((line) => !line.trim().startsWith('--ratio-'))
+      /**
+       * 清算热力图三级（用户 2026-12-08 定：青蓝三级、越深越严重）与 etf-/ratio- 同类：
+       * 它们是**图系列色**，平台没有对应的 hue token；浅色值要保证 l1 < l2 < l3 且最浅一档可见，
+       * 由 `liquidationHeatmapContrast.test.ts` 按对比度守（不是靠这张表兜）。
+       */
+      .filter((line) => !line.trim().startsWith('--mi-dashboard-liquidation-'))
       .join('\n')
     expect(declarations).not.toMatch(/#[0-9a-f]{3,8}\b/i)
   })

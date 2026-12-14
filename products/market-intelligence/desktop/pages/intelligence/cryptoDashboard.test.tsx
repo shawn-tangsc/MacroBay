@@ -504,13 +504,36 @@ describe('crypto intelligence dashboard', () => {
     const sources = [page, portal, dashboard].join('\n')
     // The injected read-only clients are the only IPC these files may name; every other line
     // still has to stay free of transport, service and network paths.
-    const injectedClientImports = ['../../shared/ipc/cellEnabledClient', '../../shared/ipc/crossAssetObservationClient', '../../shared/ipc/dashboardFeedStatusClient', '../../shared/ipc/intelligenceSentimentOptionsCardClient', '../../shared/ipc/macroMarketSnapshotClient', '../../shared/ipc/macroRatesSnapshotClient', '../../shared/ipc/marketDivergenceClient']
+    /**
+     * 页面**只拿注入回来的客户端类型**，自己不建连：这几个路径都由上一层（`index.tsx`）传值进来，
+     * 页面里出现的只是 `import type`。新注入一个客户端就要登记在这里，否则会被当成「页面自己连网」。
+     */
+    const injectedClientImports = [
+      '../../shared/ipc/cellEnabledClient',
+      '../../shared/ipc/crossAssetObservationClient',
+      '../../shared/ipc/dashboardFeedStatusClient',
+      '../../shared/ipc/intelligenceSentimentOptionsCardClient',
+      // 领先指标读数（`leadReadingsClient`）：同样由上层注入，页面只要类型。
+      '../../shared/ipc/intelligenceMacroSeriesReadingsClient',
+      '../../shared/ipc/macroMarketSnapshotClient',
+      '../../shared/ipc/macroRatesSnapshotClient',
+      '../../shared/ipc/marketDivergenceClient'
+    ]
     const withoutInjectedClients = sources.split('\n')
       .filter(line => !injectedClientImports.some(client => line.includes(client))).join('\n')
 
     expect(withoutInjectedClients).not.toMatch(/(?:shared\/ipc|service\/|\/service|intelligenceSourcesClient|window\.platform)/)
     expect(sources).not.toMatch(/\b(?:fetch|WebSocket|axios|ipcRenderer)\b/)
-    expect(dashboard).not.toMatch(/(?:lightweight-charts|series)/i)
+    /**
+     * 页面不许自己画图、也不许直接拿 series 数据。`IntelligenceMacroSeriesReadingsClient` 是
+     * **注入回来的客户端类型名**（`leadReadingsClient`），含 "Series" 是命名巧合，不是引了图表库——
+     * 先把这枚类型名剔除，再按原判据查「series」这个词。
+     */
+    // 这枚注入客户端（`leadReadingsClient`）的名字里带 "Series" 是命名巧合，不是引了图表库：
+    // 三个文件里都先剔除它，再按原判据查「series」这个词。
+    const withoutInjectedTypeNames = sources.split('IntelligenceMacroSeriesReadingsClient').join('')
+      .split('intelligenceMacroSeriesReadingsClient').join('')
+    expect(withoutInjectedTypeNames).not.toMatch(/(?:lightweight-charts|series)/i)
   })
 
   it('no longer ships the dead macro release strip anywhere in the repository', () => {

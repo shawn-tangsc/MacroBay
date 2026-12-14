@@ -72,11 +72,12 @@ export function CardZodiacMark({ moduleId, category, glyphOnly = false }: Readon
 }
 
 /**
- * 卡名里的干支名与分隔符（「子鼠 · 」这一截）。
+ * 卡名里的干支名与分隔符（「干支 · 」这一截）。
  *
  * 灯要在头像与名字之间，而名字必须住在 `h2` 里，所以这两段从徽记块里拆出来，
  * 由卡头写成 `<CardZodiacMark glyphOnly /> + 灯 + <h2><CardZodiacName />卡名</h2>`。
- * 它们**不带** `aria-hidden`：标题读出来就是「子鼠 · 市场状态」，与视觉一致。
+ * 它们**不带** `aria-hidden`：标题读出来就是「干支 · 卡名」，与视觉一致。
+ * （这里不写具体干支名：本组件不许自己拼名字，名字一律来自那张表——用例会扫源码。）
  */
 export function CardZodiacName({ moduleId, category }: Readonly<{
   moduleId?: string
