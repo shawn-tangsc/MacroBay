@@ -56,9 +56,11 @@ describe('newsSentimentAutoAnalysisSentence', () => {
     expect(sentence).toContain('未触发')
     expect(sentence).not.toContain('原因没记录')
     expect(sentence).toContain('证据建不出来')
-    // 预算类的码同样要能说清是哪一层。
-    expect(newsSentimentAutoAnalysisSentence(zh, { state: 'not-triggered', reasonCode: 'day-budget-exhausted' }))
-      .toContain('今天分析次数已达上限')
+    // 预算类那几条（`day-budget-exhausted` 一族）已随分析日/时额度整体退役（2026-12-13），
+    // 码与文案都不在了，所以这里不再拿它们当「闸层码查得到」的样本；
+    // 换一条仍在生产的闸层码：冻结失败按临时的那个。
+    expect(newsSentimentAutoAnalysisSentence(zh, { state: 'not-triggered', reasonCode: 'signal-freeze-job-failed-transient' }))
+      .toContain('下一轮会再试')
   })
 
   it('never puts the code on screen', () => {
