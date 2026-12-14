@@ -270,9 +270,11 @@ export function createWorkLogStore(database: DatabaseSync, options: WorkLogStore
       titleParams = Object.freeze(rest) as typeof entry.titleParams
       missing.push('object')
     }
+    // 只挡**字符串**占位：`summary` 在日报那一行是计数结构（`{newsItems, macroItems, …}`），
+    // 把它按「非字符串＝空」丢掉会把真实内容删掉（2026-12-15：那条日报行只剩 completeness）。
     const summaryValue = payload?.summary
-    if (summaryValue !== undefined) {
-      const text = typeof summaryValue === 'string' ? summaryValue : ''
+    if (typeof summaryValue === 'string') {
+      const text = summaryValue
       if (text.trim() === '' || text.includes(WORK_LOG_OBJECT_UNAVAILABLE) || text.includes(WORK_LOG_SUMMARY_UNAVAILABLE)) {
         const { summary: _dropped, ...rest } = payload as Record<string, unknown>
         payload = Object.freeze(rest)

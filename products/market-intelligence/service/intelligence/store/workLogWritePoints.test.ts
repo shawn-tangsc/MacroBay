@@ -118,20 +118,41 @@ describe('W2/W3：运行生命周期两行，链身份不变', () => {
 
   /**
    * 用户 2026-12-11 真库查证：盘口那格 `title_params_json` 与 `payload_json` 全是 `{}`，
-   * 殿上只显示裸类型。判据：盘口一次运行写进去的那行，必须带着「16:00 开盘 · BTC/ETH」与一句摘要。
+   * 殿上只显示裸类型。判据：盘口一次运行写进去的那行，必须带着「16:00 开盘 · BTC/ETH」；
+   * 摘要只在该跑**成功**时才有（它来自这一跑自己的 `sessionNarrative`）——
+   * 运行中那行按产品裁决不写摘要，见 `sessionOpenWorkLogContent.ts` 头注。
    */
-  it('盘口运行写进去的那行带对象与摘要，不再是空 {}', () => {
+  it('盘口运行写进去的那行带对象；成功那行再带这一盘的两句摘要', () => {
     const { database, repository } = seed()
     insertRun(database, { id: 'run-slot', status: 'queued', triggerKey: 'schedule.europe.open', moduleId: null })
 
     expect(repository.claimRun('run-slot', T0)).toBe(true)
 
-    const row = workLogRows(database)[0]!
-    expect(row.actor_key).toBe('zodiac-rooster')
-    expect(JSON.parse(String(row.title_params_json))).toEqual({ object: '16:00 开盘 · BTC/ETH' })
-    const summary = String(JSON.parse(String(row.payload_json)).summary ?? '')
-    expect(summary).toContain('16:00 开盘 · BTC/ETH')
-    expect(summary.length).toBeGreaterThan(0)
+    const running = workLogRows(database)[0]!
+    expect(running.actor_key).toBe('zodiac-rooster')
+    expect(JSON.parse(String(running.title_params_json))).toEqual({ object: '16:00 开盘 · BTC/ETH' })
+    // 运行中：没有摘要，只有「缺摘要」的账簿——不许拿运行状态冒充盘口读数。
+    expect(JSON.parse(String(running.payload_json)).summary).toBeUndefined()
+
+    database.prepare(`insert into mi_analysis_summaries
+      (id,schema_version,analysis_kind,analysis_run_id,event_group_id,version,payload_json,evidence_refs_json,created_at)
+      values (?,?,?,?,?,?,?,?,?)`).run(
+      'sum-slot', 1, 'market', 'run-slot', 'g1', 1,
+      JSON.stringify({ sessionNarrative: {
+        previous: '过去 8 小时 BTC 从 98.2k 回到 97.4k，ETH 跟跌。',
+        judgement: '一线偏弱，二线没破，等美洲盘确认。'
+      } }),
+      '[]', T1
+    )
+    const points = createWorkLogWritePoints({ database, workLog: createWorkLogStore(database) })
+    expect(points.runSucceeded('run-slot', T1)).toBe(true)
+
+    const succeeded = workLogRows(database).at(-1)!
+    expect(succeeded.status).toBe('succeeded')
+    expect(JSON.parse(String(succeeded.title_params_json))).toEqual({ object: '16:00 开盘 · BTC/ETH' })
+    const summary = String(JSON.parse(String(succeeded.payload_json)).summary)
+    expect(summary).toContain('BTC 从 98.2k 回到 97.4k')
+    expect(summary).toContain('等美洲盘确认')
   })
 
   it('规则触发引起的运行与触发行共用 trigger:<账本行 id>', () => {
@@ -409,10 +430,14 @@ describe('状态条聚合：一条查询，折叠后仍 running 的才算进行�
 
     const summary = store.statusSummary()
     expect(summary).toHaveLength(12)
-    const rat = summary.find((entry) => entry.actorKey === 'zodiac-rat')
-    expect(rat).toEqual({ actorKey: 'zodiac-rat', lastOccurredAt: T2, running: 1 })
+    // 状态条现在还要「今天有结论的件数」与「最近一件是什么」（2026-12-11/12-14 加的，
+    // 面上一行就是靠这两个字段；断言只钉语义，不钉字段顺序）。
+    const rat = summary.find((entry) => entry.actorKey === 'zodiac-rat')!
+    expect(rat).toMatchObject({ actorKey: 'zodiac-rat', lastOccurredAt: T2, running: 1 })
+    expect(rat.todayCount).toBe(0) // T2 是 2026-12-09，不在「今天」窗口里
+    expect(rat.lastReport).toMatchObject({ workKey: 'run:run-b', status: 'failed' })
     const horse = summary.find((entry) => entry.actorKey === 'zodiac-horse')
-    expect(horse).toEqual({ actorKey: 'zodiac-horse', lastOccurredAt: null, running: 0 })
+    expect(horse).toEqual({ actorKey: 'zodiac-horse', lastOccurredAt: null, running: 0, todayCount: 0, lastReport: null })
   })
 })
 
@@ -564,7 +589,8 @@ describe('殿上那行要读得出在解读哪条新闻（Chief 2026-12-11）', 
       decision: 'queued', reasonCode: 'market-state-sharp-move', snapshotHash: null, analysisRunId: null, createdAt: T0
     })
     const row = workLogRows(database)[0]!
-    expect(JSON.parse(String(row.title_params_json))).toEqual({ object: '对象未提供' })
+    // 写者删掉占位、只记「缺对象」，不把「对象未提供」当内容写进库（产品裁决 2026-12-11）。
+    expect(JSON.parse(String(row.title_params_json))).toEqual({})
     expect(String(JSON.parse(String(row.payload_json)).summary).length).toBeGreaterThan(0)
   })
 })

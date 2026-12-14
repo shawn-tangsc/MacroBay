@@ -31,7 +31,24 @@ export function briefingWriteDecision(database: DatabaseSync, workKey: string): 
   if (latest === undefined) return 'write'
   const empty = (value: string | null | undefined): boolean =>
     value === undefined || value === null || value === '' || value === '{}' || value === 'null'
-  return empty(latest.title_params_json) && empty(latest.payload_json) ? 'repair' : 'skip'
+  // `payload.completeness` 是写者自己加的账簿（缺对象/缺摘要/缺证据），不是内容。
+  // 只看它会把「只有打卡的行」当成有内容，于是旧行永远补不上（2026-12-15：e 条用例红的根因）。
+  const payloadKeys = keysOf(latest.payload_json)
+  const hasContent = payloadKeys.some((key) => key !== 'completeness')
+  return empty(latest.title_params_json) && !hasContent ? 'repair' : 'skip'
+}
+
+/** 解析 payload 的键；读不出来就当没有键（保守地走「无需补记」以外的判断，交给上层）。 */
+function keysOf(raw: string | null | undefined): readonly string[] {
+  if (typeof raw !== 'string' || raw === '' || raw === '{}') return Object.freeze([])
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? Object.keys(parsed as Record<string, unknown>)
+      : Object.freeze([])
+  } catch {
+    return Object.freeze([])
+  }
 }
 
 /**
