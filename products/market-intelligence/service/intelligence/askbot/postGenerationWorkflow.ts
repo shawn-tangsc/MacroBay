@@ -51,6 +51,7 @@ import { channelMaterialOf, materialSourceOf, materialUsableOf, type PostGenerat
 import { refuseStaleOf } from './postGenerationStaleGate'
 import { materialSheetOf, outlineOf, prepOfCardAndOutline, receiptSnapshotOfStep, reviewRecordOf, stepNamedOf } from './postGenerationTraceFields'
 import { parsedDeliveryFieldsOf } from '../../../contracts/postGenerationDeliveryFields'
+import { PREP_REQUIRED_NAMES } from '../../../contracts/postGenerationItems'
 import { deliveryPayloadOf, judgementPayloadOf } from './postGenerationRunFields'
 import { POSTGEN_HARD_LIMIT_SECONDS, giveUpReasonOf } from './postGenerationDeadline'
 import {
@@ -246,11 +247,10 @@ export function createPostGenerationRunner(input: Readonly<{
         if (run.seconds >= hardLimitSeconds) {
           return { status: 'failed' as const, summary: giveUpReasonOf({ run, writer, canglin, snake, limitSeconds: hardLimitSeconds }) }
         }
-        // 关键项缺结论：没进写手那一步（业务判据，不拿正文反推）。
-        const missing = missingPrepOf(run)
-        if (missing.length > 0) {
-          return { status: 'failed' as const, summary: prepMissingFailureOf(missing, writer) }
-        }
+        /**
+         * 缺项不再在这里判失败（用户 2026-12-15）：只有兜底上限（上面那条）与真正的交付缺失才失败，
+         * 缺项交给运行时继续等 + 看门狗催人补齐。
+         */
         if (textAt(run, 5).length < MIN_TOPIC_CHARS) {
           return { status: 'failed' as const, summary: undeliveredFailureOf('逻辑大纲', writer) }
         }
@@ -303,13 +303,21 @@ export function createPostGenerationRunner(input: Readonly<{
         if (textAt(run, 3).length < 4) return { settled: false, reason: `${snake} 还没选观点` }
         if (textAt(run, 4).length < MIN_TOPIC_CHARS) return { settled: false, reason: `${writer} 还没交开工卡` }
         const missing = missingPrepOf(run)
+        /**
+         * 缺项**不判死**（用户 2026-12-15：少项应该先催写手补齐，不该少一项就把整单判失败）。
+         * ```
+         * 一项都没解析出来 → 当「这一棒还没交卡」，继续等（看门狗会催该交的人）
+         * 缺几项          → 退回开工卡那一步补齐，最多退回一轮；之后仍缺就继续等，不认输
+         * ```
+         * 只有真交不上、或群彻底停住（无人可叫/发不出去）才失败——那归运行时与看门狗，不在这里判。
+         */
         if (missing.length > 0) {
-          // 关键项缺结论：记一条 prep-incomplete，退回开工卡那一步（最多一轮），不进写手。
-          input.log?.('warn', 'prep-incomplete', { missing, redos: run.redos })
+          const noCard = missing.length >= PREP_REQUIRED_NAMES.length
+          input.log?.('warn', 'prep-incomplete', { missing, redos: run.redos, noCard })
+          if (noCard) return { settled: false, reason: `${writer} 还没交开工卡（这一棒还没到）` }
           return run.redos === 0
             ? { settled: false, reason: `开工卡缺项：${missing.join('、')}`, redo: 4 }
-            // 改一轮仍缺 = 缺项不会补上：当场认输（与「打回轮次用尽」同一条口径），不干等到兜底上限。
-            : { settled: false, giveUp: true, reason: prepMissingFailureOf(missing, writer) }
+            : { settled: false, reason: `开工卡仍缺：${missing.join('、')}（等补齐）` }
         }
         if (textAt(run, 5).length < MIN_TOPIC_CHARS) return { settled: false, reason: `${writer} 还没交逻辑大纲` }
         if (textAt(run, 6).length === 0) return { settled: false, reason: `${snake} 还没审开工卡与大纲` }

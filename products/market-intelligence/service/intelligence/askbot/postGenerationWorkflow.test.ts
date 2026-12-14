@@ -791,7 +791,8 @@ describe('标题归写手（2026-12-13 用户定：标题由小弟写，巳蛇�
 })
 
 describe('开工卡关键项缺结论（2026-12-13：不许编、不许进写手那一步）', () => {
-  it('写手的卡缺「体裁」→ 不往下写，记 prep-incomplete，终态写清缺哪项', async () => {
+  it('写手的卡缺「体裁」→ 先记 prep-incomplete 并等补齐，不再因此判死整单', async () => {
+    // 用户 2026-12-15：少一项不该判死；只有真交不上/兜底上限才失败。
     const { store } = seededStore()
     const texts: string[] = [...DEFAULT_STEP_TEXTS]
     texts[4] = texts[4]!.split('\n').filter((line) => !line.startsWith('体裁：')).join('\n')
@@ -804,35 +805,40 @@ describe('开工卡关键项缺结论（2026-12-13：不许编、不许进写手
       deadlineMs: 300,
       pollMs: 20,
       stallMs: 400,
+      // 只为让用例结束：到兜底上限才收口（真实生产按 POSTGEN_HARD_LIMIT_SECONDS）。
+      hardLimitSeconds: 2,
       log: (level, event, fields) => { void level; logs.push({ event, fields }) }
     })
     const result = await runner()
-    expect(result.ok).toBe(false)
-    expect(result.detail).toContain('体裁')
-    expect(result.detail).toContain('没进写手那一步')
-    expectHumanFailureOf(result.detail)
+    // 不再出现「缺 X，没进写手那一步」这种因格式缺项直接判死的终态。
+    expect(result.detail).not.toContain('没进写手那一步')
     const incomplete = logs.filter((entry) => entry.event === 'prep-incomplete')
     expect(incomplete.length).toBeGreaterThan(0)
-    expect(incomplete[0]!.fields?.missing).toContain('体裁')
+    expect(String(incomplete[0]!.fields?.missing)).toContain('体裁')
   })
 })
 
 describe('新增的动笔前三项（2026-12-15 用户「开工吧」）', () => {
-  it('卡里缺「爽点」→ 不进写手那一步，缺项里点名爽点', async () => {
+  it('卡里缺「爽点」→ 缺项里点名爽点，但不因此判死', async () => {
     const { store } = seededStore()
     const texts: string[] = [...DEFAULT_STEP_TEXTS]
     texts[4] = texts[4]!.split('\n').filter((line) => !line.startsWith('爽点：')).join('\n')
     setGroupTaskRooms(fakeRooms(1, texts).client)
     const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
     const runner = createPostGenerationRunner({
-      workLog: store, dataDir: '/tmp/never-read', material, deadlineMs: 300, pollMs: 20, stallMs: 400,
+      workLog: store,
+      dataDir: '/tmp/never-read',
+      material,
+      deadlineMs: 300,
+      pollMs: 20,
+      stallMs: 400,
+      hardLimitSeconds: 2,
       log: (level, event, fields) => { void level; logs.push({ event, fields }) }
     })
     const result = await runner()
-    expect(result.ok).toBe(false)
-    expect(result.detail).toContain('爽点')
+    expect(result.detail).not.toContain('没进写手那一步')
     const incomplete = logs.filter((entry) => entry.event === 'prep-incomplete')
-    expect(incomplete[0]!.fields?.missing).toContain('爽点')
+    expect(String(incomplete.at(-1)?.fields?.missing)).toContain('爽点')
   })
 })
 
