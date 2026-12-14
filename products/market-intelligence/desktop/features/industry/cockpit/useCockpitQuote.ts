@@ -29,7 +29,9 @@ export function useCockpitQuote(input: Readonly<{
     client: input.client ?? NO_CLIENT,
     enabled: input.enabled !== false && input.client !== undefined
   })
-  const quote = view.snapshot?.quotes?.[input.asset]
+  // 读 `latest` 而不是 `snapshot`：后者跟着面板的曲线窗口走（切到 1H 会先空一拍），
+  // 而现价要的是报价本身，不是窗口。2026-12-14 两路合并成一条读之后这一点必须显式写出来。
+  const quote = (view.latest ?? view.snapshot)?.quotes?.[input.asset]
   if (quote === undefined || quote.state === 'missing') return undefined
   const price = Number(quote.price)
   return Number.isFinite(price) && price > 0
