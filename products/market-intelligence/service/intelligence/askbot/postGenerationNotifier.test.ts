@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { GroupTaskRun } from '@platform/desktop/main/bypassEmbed/bypassEmbedGroupTaskRuntime'
 
-import { channelPlainTextOf, POST_GENERATION_EVENT_TYPE_ID, postBodyOfStep, postGenerationNotificationOf, plainPhoneText } from './postGenerationNotifier'
+import { channelPlainTextOf, POST_GENERATION_EVENT_TYPE_ID, postBodyOfStep, postGenerationNotificationOf, postGenerationNotificationOfRevision, plainPhoneText } from './postGenerationNotifier'
 
 /**
  * 「生成帖子」推送的守卫（用户与 Chief 2026-12-13，事件签署于 `a0e13c57a`）：
@@ -56,15 +56,25 @@ const runOf = (overrides: Partial<GroupTaskRun> = {}): GroupTaskRun => {
   })
 }
 
-describe('推送形状（2026-12-15 用户：标题要穿过去；第二行加群名）', () => {
-  it('第一行帖子标题、第二行群名、空行、正文', () => {
+describe('推送形状（2026-12-15 用户：标题和正文要连在一起，群名挪到最前面）', () => {
+  it('第一行群名、第二行帖子标题、空行、正文', () => {
     const body = String(postGenerationNotificationOf({ run: runOf(), material, at: 't' }).rendered?.['zh-CN']?.body)
     const lines = body.split('\n')
-    expect(lines[0]).toBe('优先层也不保本，先看这一刀')
-    expect(lines[1]).toBe(runOf().roomName)
+    // 用户 2026-12-15 05:03：「这两行位置换一下，标题和正文要连在一起」——群名不能把标题和正文隔开。
+    expect(lines[0]).toBe(runOf().roomName)
+    expect(lines[1]).toBe('优先层也不保本，先看这一刀')
+    expect(lines[2]).toBe('')
+    expect(lines[3]).toBe('正文第一段。')
     // 群名是裸的一行，不加前缀。
-    expect(lines[1]!.startsWith('群名')).toBe(false)
-    expect(body).toContain('\n\n正文第一段。')
+    expect(lines[0]!.startsWith('群名')).toBe(false)
+  })
+
+  it('没有群名（run.roomName 空）就不加那一行，标题仍在正文上面', () => {
+    const body = String(postGenerationNotificationOf({ run: runOf({ roomName: '  ' }), material, at: 't' }).rendered?.['zh-CN']?.body)
+    const lines = body.split('\n')
+    expect(lines[0]).toBe('优先层也不保本，先看这一刀')
+    expect(lines[1]).toBe('')
+    expect(lines[2]).toBe('正文第一段。')
   })
 
   it('真机 02:36 形状：标题步 fields 被 group 覆盖丢了、审标题 fields.title=null → 推送标题是定稿那句，不是新闻原标题', () => {
@@ -76,9 +86,31 @@ describe('推送形状（2026-12-15 用户：标题要穿过去；第二行加�
     ]
     const body = String(postGenerationNotificationOf({ run: { ...base, steps } as typeof base, material, at: 't' }).rendered?.['zh-CN']?.body)
     const lines = body.split('\n')
-    expect(lines[0]).toBe('完了，8:30 后 ETF 永续只许减仓，9 点空头交没上限分红费')
-    expect(lines[1]).toBe(base.roomName)
-    expect(lines[0]).not.toBe(material.title)
+    expect(lines[0]).toBe(base.roomName)
+    expect(lines[1]).toBe('完了，8:30 后 ETF 永续只许减仓，9 点空头交没上限分红费')
+    expect(lines[1]).not.toBe(material.title)
+  })
+})
+
+describe('改版推送形状（2026-12-15 用户：标题和正文要连在一起）', () => {
+  it('改版 · 第 N 版 → 群名 → 标题 → 空行 → 正文', () => {
+    const body = String(postGenerationNotificationOfRevision({
+      at: 't', version: 2, title: '改后标题', body: '改后正文', roomName: '巳蛇 · 生成帖子 · 某新闻'
+    }).rendered?.['zh-CN']?.body)
+    expect(body.split('\n').slice(0, 5)).toEqual([
+      '改版 · 第 2 版',
+      '巳蛇 · 生成帖子 · 某新闻',
+      '改后标题',
+      '',
+      '改后正文'
+    ])
+  })
+
+  it('没带群名就不加那一行，改版标记下面直接是标题', () => {
+    const body = String(postGenerationNotificationOfRevision({
+      at: 't', version: 3, title: '改后标题', body: '改后正文'
+    }).rendered?.['zh-CN']?.body)
+    expect(body.split('\n').slice(0, 4)).toEqual(['改版 · 第 3 版', '改后标题', '', '改后正文'])
   })
 })
 
@@ -118,9 +150,10 @@ describe('生成帖子：推手机', () => {
     expect(request.dedupeVars).toEqual({ builder: 'template', vars: { runAt: '2026-12-13T02:03:00.000Z' } })
     // 标题位＝**发送者头**（用户 2026-12-14：像酉鸡那样带头像与名称），不走「帖子生成结果 · {title}」模板。
     expect(request.rendered?.['zh-CN']?.title).toBe('🐍 巳蛇 · 新闻编辑部')
-    // 帖子标题（审稿那一棒单独起的那句）单独一行置于正文首行，不塞进发送者位。
+    // 帖子标题（审稿那一棒单独起的那句）单独一行置于正文首行，不塞进发送者位；群名在它上面一行。
     const body = String(request.rendered?.['zh-CN']?.body)
-    expect(body.split('\n')[0]).toBe('优先层也不保本，先看这一刀')
+    expect(body.split('\n')[0]).toBe(runOf().roomName)
+    expect(body.split('\n')[1]).toBe('优先层也不保本，先看这一刀')
     // 纯文本：Markdown 标记不出现；稿子正文在。
     expect(body).not.toMatch(/\*\*|^##|^---/m)
     expect(body).toContain('正文第一段')

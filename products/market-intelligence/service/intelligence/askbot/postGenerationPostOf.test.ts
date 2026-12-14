@@ -91,7 +91,9 @@ describe('payload.post 成品快照（契约 §4.3）', () => {
     } as never
     const material = { itemId: '', title: '素材标题', body: '素材正文', publishedAt: '' }
     const body = String(postGenerationNotificationOf({ run, material, at: 't' }).rendered?.['zh-CN']?.body)
-    expect(body.split('\n')[0]).toBe('卧槽，标题一句')
+    // 2026-12-15 用户：群名一行在**最前**，帖子标题紧贴正文（不夹在标题与正文之间）。
+    expect(body.split('\n')[0]).toBe('x')
+    expect(body.split('\n')[1]).toBe('卧槽，标题一句')
     expect(body).toContain('麻了，正文一段。')
     expect(body).not.toContain('回执六项')
     expect(body).not.toContain('已交')

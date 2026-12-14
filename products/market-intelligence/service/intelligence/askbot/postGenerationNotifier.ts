@@ -91,7 +91,7 @@ export function postGenerationBodyOf(run: GroupTaskRun, input: Readonly<{
 const RENDERED_REASON_ZH = '生成帖子的一次结果。'
 const RENDERED_REASON_EN = 'One result from post generation.'
 
-/** 正文（成品句子）：成功 = 帖子标题单独一行 + 帖子正文；失败 = 一句卡点。 */
+/** 正文（成品句子）：成功 = 群名一行 + 帖子标题一行 + 空行 + 帖子正文；失败 = 一句卡点。 */
 function renderedBodyOfAt(language: 'zh-CN' | 'en-US', run: GroupTaskRun, material: PostGenerationMaterial, delivered: boolean, failureDetail: string | undefined): string {
   void language
   if (!delivered) {
@@ -102,12 +102,14 @@ function renderedBodyOfAt(language: 'zh-CN' | 'en-US', run: GroupTaskRun, materi
   const title = postGenerationTitleOf(run, material)
   const body = postGenerationBodyOf(run, { delivered: true })
   /**
-   * 2026-12-15 用户：第二行要群名——这一版十二生肖殿里祖师爷能按群名把信息转回群里。
-   * 形状：帖子标题一行 → 群名一行（裸群名，不加「群名：」前缀）→ 空行 → 正文。
+   * 2026-12-15 用户（05:03 截图原话「这两行位置换一下，标题和正文要连在一起」）：
+   * 群名那一行挪到**最前**，帖子标题紧贴正文。
+   * 形状：群名一行（裸群名，不加「群名：」前缀）→ 帖子标题一行 → 空行 → 正文。
+   * 群名只有这一处用处：这一版十二生肖殿里祖师爷能按群名把信息转回群里。
    */
   const room = run.roomName.trim()
-  const head = title.trim() === '' ? [] : [title.trim()]
-  if (room !== '') head.push(room)
+  const head = room === '' ? [] : [room]
+  if (title.trim() !== '') head.push(title.trim())
   const headText = head.join('\n')
   return [headText, body.trim()].filter((part) => part !== '').join('\n\n')
 }
@@ -146,8 +148,8 @@ export function postGenerationNotificationOfPost(input: Readonly<{
 }
 
 /**
- * **改版推送**（2026-12-15：续单改稿审过之后要回到读者频道）。形状照成功推送，只在首行多一句
- * 「改版 · 第 N 版」，其余一字不差（标题／群名／空行正文），不另造一套人话头。
+ * **改版推送**（2026-12-15：续单改稿审过之后要回到读者频道）。形状照成功推送，只在最前面多一句
+ * 「改版 · 第 N 版」，其余一字不差（群名／标题／空行正文），不另造一套人话头。
  */
 export function postGenerationNotificationOfRevision(input: Readonly<{
   at: string
@@ -158,9 +160,10 @@ export function postGenerationNotificationOfRevision(input: Readonly<{
   itemId?: string
 }>): NotificationSubmitRequest {
   const marker = `改版 · 第 ${String(input.version)} 版`
-  const head = [marker, input.title.trim()].filter((part) => part !== '')
   const room = (input.roomName ?? '').trim()
-  if (room !== '') head.push(room)
+  // 与成功推送同一顺序（2026-12-15 用户：标题和正文要连在一起）：改版标记 → 群名 → 标题 → 空行 → 正文。
+  const head = room === '' ? [marker] : [marker, room]
+  if (input.title.trim() !== '') head.push(input.title.trim())
   const text = [head.join('\n'), input.body.trim()].filter((part) => part !== '').join('\n\n')
   return pushRequestOf({ at: input.at, bodyOf: () => text, itemId: input.itemId })
 }
