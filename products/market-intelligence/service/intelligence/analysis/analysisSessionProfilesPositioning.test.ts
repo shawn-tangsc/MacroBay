@@ -147,9 +147,45 @@ describe('戌狗：问法要引用的读数必须在白名单里', () => {
 
   it('第一问的读数里没有代币化纳指', async () => {
     const { prompts } = await runPositioning()
-    // 只看**读数行**（`[e…] 标的 指标 值`）：题面自己也会写「24 小时价格收益」，拿整段断言是假的。
-    const readings = (prompts[0] ?? '').split('\n').filter(line => line.startsWith('['))
-    expect(readings.some(line => line.includes('价格收益'))).toBe(true)
-    expect(readings.some(line => line.includes('QQQUSDT'))).toBe(false)
+    const first = prompts[0] ?? ''
+    // 读数行 2026-12-13 起是读者话（`BTC 价格收益 3.7%`），不再带 `[e…]` 句柄，所以按读数名找行。
+    const readings = first.split('\n').filter(line => line.includes('价格收益'))
+    expect(readings.length).toBeGreaterThan(0)
+    expect(readings.some(line => line.startsWith('BTC'))).toBe(true)
+    // 同一族 metric 还有代币化纳指：这一问只许 BTC / ETH，读数里不许出现 QQQUSDT。
+    expect(first).not.toContain('QQQUSDT')
+  })
+})
+
+/**
+ * 精度要求写在**问法**里（用户 2026-12-09 拍板）。
+ *
+ * 读侧已经不裁小数（`analysisSessionDialogueSlices.ts` 按原始精度给），但「不许把 0.000178% 写成 0%」
+ * 与「两个资产不同象限不许取平均」是模型侧的写法要求，只能写在题面里。这两段 12-09 落进
+ * `analysisSessionProfiles.ts`，当晚 profile 拆成一档一个文件时丢了；这里把「问法里必须有」
+ * 钉住——再拆一次文件、再抄一遍问法，丢了就红。
+ */
+describe('戌狗：精度与不取平均的要求写在问法里', () => {
+  const questionOf = (id: string) => positioningProfile.questions.find(question => question.id === id)
+
+  it('第一问要求照抄给到的位数，三条多空比不许平均成一个数', () => {
+    const question = questionOf('previous')
+    expect(question?.zh).toContain('每个数按给到的原样精度写')
+    expect(question?.zh).toContain('不凑整、不补 0、不把三条平均成一个数')
+    expect(question?.en).toContain('no rounding, no padding zeros, never averaged into one number')
+  })
+
+  it('第一问：两个资产不同象限就分两段，不许取平均', () => {
+    const question = questionOf('previous')
+    expect(question?.zh).toContain('不许取平均')
+    expect(question?.zh).toContain('「两者整体」')
+    expect(question?.en).toContain('never averaged, never folded into one "overall" sentence')
+  })
+
+  it('第二问：费率必须带符号，0.000178% 不许写成 0%', () => {
+    const question = questionOf('judgement')
+    expect(question?.zh).toContain('费率值必须带符号、按给到的原样精度写')
+    expect(question?.zh).toContain('0.000178% 不许写成 0% 或 0.00%')
+    expect(question?.en).toContain('0.000178% must never become 0% or 0.00%')
   })
 })
