@@ -98,6 +98,7 @@ import { createMacroCalendarWriteActions } from './intelligence/macro-calendar/m
 import { registerAskBotWorkflow } from '@platform/desktop/main/bypassEmbed/bypassEmbedAskBot'
 import { wireAskBotWorkflows } from './intelligence/askbot/wireAskBotWorkflows'
 import { registerPostRecordReader } from './intelligence/askbot/registerPostRecordReader'
+import { wirePostRevise } from './intelligence/askbot/wirePostRevise'
 import { wireGroupTaskMonitorJob } from './intelligence/askbot/wireGroupTaskMonitorJob'
 import { registerMacroMarketIpc, registerDashboardFeedStatusIpc } from './intelligence/macro-market/ipc/registerMacroMarketIpc'
 import { createMacroMarketSnapshotQuery } from './intelligence/macro-market/macroMarketSnapshotQuery'
@@ -549,6 +550,8 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   // 发帖台工作流 + 留痕库（publish-board.sqlite，设计 §5.34）。
   // 只读留痕口（2026-12-15）：祖师爷按单号报「每步交了什么」，只投影、不写。
   registerPostRecordReader({ workLog: intelligenceModule.marketAnalysisRuntime.repository.workLogStore })
+  // 续单改稿运行时段（用户 2026-12-15 授权）：同一个群再盯到审稿结论，写第 N+1 版。
+  wirePostRevise({ workLog: intelligenceModule.marketAnalysisRuntime.repository.workLogStore, ...(deps.log === undefined ? {} : { log: deps.log }) })
   wireAskBotWorkflows({ register: registerAskBotWorkflow, workLog: intelligenceModule.marketAnalysisRuntime.repository.workLogStore, dataDir: getIntelligenceProductDataDir(), log: deps.log, database: intelligenceModule.marketAnalysisRuntime.database, submitNotification: (request) => getNotificationRuntime().submit(request) })
 
   // 兜底监看常驻化（用户 2026-12-14）：应用重开也照样盯还在跑的单，到阈值进群唤醒主理人。

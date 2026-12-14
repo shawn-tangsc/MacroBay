@@ -22,7 +22,7 @@
  */
 import type { McpServerTool } from '../../../mcp/server'
 import { groupTaskRooms } from '../bypassEmbed/bypassEmbedGroupTaskRooms'
-import { postRevisionTargetOf } from '../bypassEmbed/bypassEmbedPostGenerationRunner'
+import { postReviseRunnerOf, postRevisionTargetOf } from '../bypassEmbed/bypassEmbedPostGenerationRunner'
 import { latestPostWorkKey, postWorkKeyOfTicket } from './generatePostTool'
 
 /** 这一单的「回原群改稿」所需事实（产品侧投影：从 mi_work_log 那条记录的 detailRef 取）。 */
@@ -45,6 +45,8 @@ export type RevisePostToolDeps = Readonly<{
   targetOf?: (workKey: string) => PostRevisionTarget | undefined
   /** 用例注入：默认走宿主的群消息口。 */
   postToRoom?: (input: Readonly<{ roomId: string; text: string }>) => Promise<Readonly<{ ok: boolean; reason?: string }>>
+  /** 用例注入：默认取平台注册的续单运行时。 */
+  reviseRunner?: import('../bypassEmbed/bypassEmbedPostGenerationRunner').PostReviseRunner
   log?: (event: string, fields?: Record<string, unknown>) => void
 }>
 
@@ -124,9 +126,28 @@ export function createRevisePostTool(deps: RevisePostToolDeps = {}): McpServerTo
         )
       }
       deps.log?.('post-revise-sent', { hasRoomName: (target.roomName ?? '') !== '' })
+      /**
+       * 受理即返回（与 generate_post 同款）：续单那段在后台盯群、等到审稿结论后写第 N+1 版。
+       * 没接线就如实说「只发了话」，不假装会改。
+       */
+      const runner = deps.reviseRunner ?? postReviseRunnerOf()
+      if (runner === undefined) {
+        return reply(
+          '已经把你这轮的话原样发进原来那个群、@写手了；但续单运行时段没接线，改完不会自动收口。',
+          { state: 'sent', found: true, runner: 'not-wired' }
+        )
+      }
+      void runner({ workKey, feedback }).then((outcome) => {
+        deps.log?.(outcome.ok ? 'post-revise-version-written' : 'post-revise-not-completed', {
+          version: outcome.ok ? outcome.version : undefined,
+          detail: outcome.ok ? undefined : outcome.detail
+        })
+      }).catch((error: unknown) => {
+        deps.log?.('post-revise-runner-failed', { message: error instanceof Error ? error.message : String(error) })
+      })
       return reply(
-        '已经把你这轮的话原样发进原来那个群，@写手改；改完审稿过会再推你一条（标「改版」），不新开一单。',
-        { state: 'sent', found: true }
+        '已经把你这轮的话原样发进原来那个群，@写手改；改完审稿过会再推你一条（标「改版 · 第 N 版」），不新开一单。',
+        { state: 'sent', found: true, runner: 'started' }
       )
     }
   }

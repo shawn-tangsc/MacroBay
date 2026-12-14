@@ -1,0 +1,114 @@
+import { describe, expect, it } from 'vitest'
+
+import { postOfGroupText, reviseVerdictOf, runPostRevise } from './postGenerationRevise'
+
+/**
+ * 续单运行时（用户 2026-12-15 授权）：同一个群再盯一段，等到审稿说「发」才写第 N+1 版。
+ *
+ * 四条判据，先红后绿：
+ * ① 等到「结论：发」→ 同一条记录多一版（N+1），payload 里带读者原话与版本号
+ * ② 推一次「改版 · 第 N 版」（没接线就不推，不假装推过）
+ * ③ 审稿判「不发」→ 不写版本，如实回原因
+ * ④ 超时 → 不写版本，如实回「没等到改稿与审稿结论」
+ */
+const MIN = 60_000
+
+const harness = (input: Readonly<{
+  rows: (poll: number) => readonly { speaker: string; text: string; at: string }[]
+  push?: boolean
+  timeoutMs?: number
+}>) => {
+  const appended: Array<{ version: number; title: string; body: string; feedback: string; review: string }> = []
+  const pushed: Array<{ version: number; title: string }> = []
+  let polls = 0
+  let nowMs = 0
+  const sleeps: number[] = []
+  const result = runPostRevise(
+    {
+      workKey: 'postgen:某群@2026-12-15T00:00:00.000Z',
+      roomId: 'room-1',
+      feedback: '第二段数字不对，按 101k 改',
+      version: 2,
+      previousTitle: '上一版标题',
+      previousBody: '上一版正文'
+    },
+    {
+      readRoom: async () => { polls += 1; return input.rows(polls) },
+      appendVersion: (entry) => { appended.push({ version: entry.version, title: entry.title, body: entry.body, feedback: entry.feedback, review: entry.review }) },
+      ...(input.push === true ? { pushRevision: async ({ version, title }) => { pushed.push({ version, title }) } } : {}),
+      sleep: async (ms) => { sleeps.push(ms); nowMs += ms },
+      now: () => nowMs,
+      pollMs: 1_000,
+      timeoutMs: input.timeoutMs ?? 10 * MIN
+    }
+  )
+  return { result, appended, pushed, sleeps, polls: () => polls }
+}
+
+describe('续单运行时 runPostRevise', () => {
+  it('① 等到审稿「发」→ 同一条记录写第 3 版，且读者原话逐字进记录', async () => {
+    const h = harness({
+      rows: (poll) => poll === 1
+        ? [{ speaker: '墨鳞 · 观点评论', text: '【正文】改后的正文…', at: 't1' }]
+        : [{ speaker: '巳蛇 · 新闻编辑部', text: '结论：发\n理由：已按 101k 改', at: 't2' }],
+      push: true
+    })
+    const outcome = await h.result
+    expect(outcome.ok).toBe(true)
+    expect(h.appended).toHaveLength(1)
+    expect(h.appended[0]!.version).toBe(3)
+    expect(h.appended[0]!.body).toBe('改后的正文…')
+    expect(h.appended[0]!.feedback).toBe('第二段数字不对，按 101k 改')
+  })
+
+  it('② 推一次，标题带「改版 · 第 N 版」语义（版本号对得上）', async () => {
+    const h = harness({
+      rows: (poll) => poll === 1
+        ? [{ speaker: '墨鳞 · 观点评论', text: '【标题】新标题\n【正文】新正文', at: 't1' }]
+        : [{ speaker: '巳蛇 · 新闻编辑部', text: '结论：发', at: 't2' }],
+      push: true
+    })
+    const outcome = await h.result
+    expect(outcome.ok).toBe(true)
+    expect(h.pushed).toEqual([{ version: 3, title: '新标题' }])
+  })
+
+  it('③ 审稿判「不发」→ 不写版本，如实回原因', async () => {
+    const h = harness({
+      rows: () => [{ speaker: '巳蛇 · 新闻编辑部', text: '结论：不发\n理由：素材撑不住', at: 't1' }],
+      push: true,
+      timeoutMs: 3 * MIN
+    })
+    const outcome = await h.result
+    expect(outcome.ok).toBe(false)
+    expect(h.appended).toHaveLength(0)
+    expect(outcome.ok === false ? outcome.detail : '').toContain('不发')
+  })
+
+  it('④ 超时没等到结论 → 不写版本、如实说没等到', async () => {
+    const h = harness({ rows: () => [], timeoutMs: 2 * MIN })
+    const outcome = await h.result
+    expect(outcome.ok).toBe(false)
+    expect(h.appended).toHaveLength(0)
+    expect(outcome.ok === false ? outcome.detail : '').toContain('没等到')
+  })
+
+  it('没接推送就不推，也不假装推过', async () => {
+    const h = harness({
+      rows: (poll) => poll === 1
+        ? [{ speaker: '墨鳞 · 观点评论', text: '【正文】新正文', at: 't1' }]
+        : [{ speaker: '巳蛇 · 新闻编辑部', text: '结论：发', at: 't2' }]
+    })
+    const outcome = await h.result
+    expect(outcome.ok).toBe(true)
+    expect(h.pushed).toHaveLength(0)
+  })
+
+  it('审稿结论口径：只认「发」，不过/打回算没结算；标题正文按标记取', () => {
+    expect(reviseVerdictOf('结论：发')).toBe('pass')
+    expect(reviseVerdictOf('结论：不过：改第 2 处')).toBe('reject')
+    expect(reviseVerdictOf('结论：不发\n理由：素材不够')).toBe('reject')
+    expect(reviseVerdictOf('我再看看')).toBe('unknown')
+    expect(postOfGroupText('【标题】新标题\n【正文】正文第一段\n第二段')).toEqual({ title: '新标题', body: '正文第一段\n第二段' })
+  })
+})

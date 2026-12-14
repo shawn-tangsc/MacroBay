@@ -129,6 +129,25 @@ export function postRevisionTargetOf(workKey: string): PostRevisionTarget | unde
   return revisionTarget?.(workKey)
 }
 
+
+/**
+ * 续单运行时（2026-12-15 用户授权）：发完读者原话之后，在同一群里盯到审稿结论、
+ * 写第 N+1 版。没注册就只发话、不假装会改（工具回执如实说明）。
+ */
+export type PostReviseRunner = (input: Readonly<{ workKey: string; feedback: string }>) => Promise<
+  Readonly<{ ok: true; version: number }> | Readonly<{ ok: false; detail: string }>
+>
+
+let reviseRunner: PostReviseRunner | undefined
+
+export function setPostReviseRunner(next: PostReviseRunner | undefined): void {
+  reviseRunner = next
+}
+
+export function postReviseRunnerOf(): PostReviseRunner | undefined {
+  return reviseRunner
+}
+
 /** 用例用：清空注册。 */
 export function forgetPostRevisionTargetReaderForTest(): void {
   revisionTarget = undefined
