@@ -369,7 +369,7 @@ export function createPostGenerationRunner(input: Readonly<{
       },
       // 一单一份的留痕键（用户 2026-12-14）：完整单号、群 id、每次交付的原文与结构化字段。
       requestKey: current.workKey,
-      roomId: current.roomId,
+      roomId: current.roomId, roomName: current.roomName,
       steps: current.steps.map((step) => {
         // 结构化字段：显式提交带来的优先；回落认步的按同一张表解析（取不到 null）。
         const fields = fieldsOf(step)

@@ -258,3 +258,20 @@ export function applyGroupTaskDeliveries(input: Readonly<{
 export function forgetGroupTaskSubmissionsForTest(): void {
   running.clear()
 }
+
+/**
+ * 按**群名**认单（用户 2026-12-14：群名就是这一单的身份）。
+ * workKey 形如 `postgen:<群名>@<时刻>`，群名在中间；这里只做字符串比对，不猜。
+ */
+export function ordersOfRoom(
+  orders: readonly RunningGroupTaskOrder[],
+  room: string
+): readonly RunningGroupTaskOrder[] {
+  const wanted = room.trim()
+  if (wanted === '') return []
+  return orders.filter((order) => {
+    const body = order.workKey.includes(':') ? order.workKey.slice(order.workKey.indexOf(':') + 1) : order.workKey
+    const name = body.includes('@') ? body.slice(0, body.lastIndexOf('@')) : body
+    return name === wanted || order.workKey === wanted
+  })
+}

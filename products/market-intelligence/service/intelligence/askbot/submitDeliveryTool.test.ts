@@ -173,3 +173,28 @@ describe('单号可选（用户 2026-12-14：别让它去群里翻号）', () =>
     expect(text).toContain(WORK_KEY)
   })
 })
+
+describe('群名定位（用户 2026-12-14：群名就是这一单的身份）', () => {
+  it('多单在跑、带群名 → 精确命中该群那一单', async () => {
+    begin('postgen:甲群@2026-12-14T05:00:00.000Z')
+    begin('postgen:乙群@2026-12-14T05:10:00.000Z')
+    const tool = createSubmitDeliveryTool({ now: () => 1_000 })
+    const { structured } = await call(tool, { room: '乙群', step: '初判', content: '能' })
+    expect(structured).toMatchObject({ ok: true, order: 'postgen:乙群@2026-12-14T05:10:00.000Z' })
+  })
+
+  it('群名对不上、只有一单在跑 → 按回落绑定那一单（群名只是首选依据，不是硬门槛）', async () => {
+    begin('postgen:甲群@2026-12-14T05:00:00.000Z')
+    const tool = createSubmitDeliveryTool({ now: () => 1_000 })
+    const { structured } = await call(tool, { room: '写错了的群名', step: '初判', content: '能' })
+    expect(structured).toMatchObject({ ok: true, order: 'postgen:甲群@2026-12-14T05:00:00.000Z' })
+  })
+
+  it('群名对不上、又有多单在跑 → 请指名，不猜', async () => {
+    begin('postgen:甲群@2026-12-14T05:00:00.000Z')
+    begin('postgen:乙群@2026-12-14T05:10:00.000Z')
+    const tool = createSubmitDeliveryTool({ now: () => 1_000 })
+    const { structured } = await call(tool, { room: '写错了的群名', step: '初判', content: '能' })
+    expect(structured.reason).toBe('ambiguous-order')
+  })
+})
