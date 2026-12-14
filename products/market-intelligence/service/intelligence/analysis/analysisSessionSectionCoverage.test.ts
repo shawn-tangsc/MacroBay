@@ -33,7 +33,14 @@ describe('四段齐全：一处判据', () => {
       for (const key of PROFILE_SECTION_KEYS) {
         expect(covered, `${id} 缺「${key}」`).toContain(key)
       }
+      /**
+       * **report-only 档**（2026-12-14「读者只看报道」，`326e10297`）：market-state 的七问是思考链，
+       * 拼给读者的只有收束那一问（`previous` ← `report`），其余三段 `from` 为空是**设计结果**，
+       * 档位配了 `quiet`、渲染层对空段是跳过而不是写缺口。所以有 report 的档不要求另三段各指向一问。
+       */
+      const reportOnly = profile.narrative.sections.some(section => section.from.includes('report'))
       for (const section of profile.narrative.sections) {
+        if (reportOnly && section.key !== 'previous') continue
         expect(section.from.length, `${id}:${section.key} 没有对应哪一问`).toBeGreaterThan(0)
       }
     }

@@ -44,9 +44,11 @@ describe('盘口五问的读数切片', () => {
       metricName: () => '15 分钟收益',
       clock: (iso) => iso.slice(11, 16)
     })
-    // 原始精度原样给（用户 2026-12-09）：不再裁成两位小数——0.1285 就是 0.1285。
+    // 精度按 2026-12-13 口径：两位小数（0.1285 → 0.13）。此前写「原始精度原样给」，
+    // 2026-12-15 按 Chief 定的同一口径统一：读者看到的数与图上一致，不是账本原值。
     // 「读数截至」：2026-12-09 起明写，别让模型把读数时刻当成发布时刻。
-    expect(lines).toEqual(['[e172] BTC 15 分钟收益 0.1285%，读数截至 10:10，binance-futures-positioning'])
+    // 证据句柄 `[eN]` 与来源名不进这一行（2026-12-13：这一行会原样出现在读者的会话里，是读者话不是账本行）。
+    expect(lines).toEqual(['BTC 15 分钟收益 0.13%，读数截至 10:10'])
     // 内部字段一个都不许出现在消息里。
     for (const banned of ['factId', 'comparability', 'confidence', 'freshness', 'asOf', 'domain']) {
       expect(lines[0]).not.toContain(banned)
@@ -62,7 +64,8 @@ describe('盘口五问的读数切片', () => {
       metricName: () => '资金费率',
       clock: (iso) => iso.slice(11, 16)
     })
-    expect(lines[0]).toContain('-0.002168%')
+    // 2026-12-13 口径：绝对值 < 0.01 保留**第一位有效数字** → -0.002（不是 -0.0022，也不是 0）。
+    expect(lines[0]).toContain('-0.002%')
     expect(lines[0]).not.toContain(' 0%')
   })
 

@@ -205,9 +205,17 @@ describe('共振这档的「读者说法」与窗口词', () => {
   it('asks the reader\'s words: no internal vocabulary in the question text', async () => {
     const { prompts } = await runMarketState()
     const asked = Object.values(prompts).join('\n')
-    // 内部词一个都不许进题面（用户 2026-12-07：正文写「这一拍」就是内部话）。
+    /**
+     * 内部词一个都不许进题面（用户 2026-12-07：正文写「这一拍」就是内部话）。
+     *
+     * **工具名不算内部词**（Chief 2026-12-15）：题面是给模型看的、不是读者面，而「跨资产快照」
+     * 「宏观快照」正是它要调用的工具名——把它们算成内部话，等于让题面不敢说工具叫什么。
+     * 所以这里只查「读者面不该出现的内部说法」，工具名单独放过。
+     */
+    const TOOL_NAMES = ['跨资产快照', '宏观快照']
+    const withoutToolNames = TOOL_NAMES.reduce((text, name) => text.split(name).join(''), asked)
     for (const internal of ['这一拍', '本拍', '切片', '快照', '触发']) {
-      expect(asked, `题面含内部词 ${internal}`).not.toContain(internal)
+      expect(withoutToolNames, `题面含内部词 ${internal}`).not.toContain(internal)
     }
   })
 

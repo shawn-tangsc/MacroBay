@@ -42,7 +42,9 @@ const SNAPSHOT_NUMBER_DECIMALS = 8
 function displayNumber(value: number): string {
   const magnitude = Math.abs(value)
   if (magnitude === 0) return '0'
-  const decimals = magnitude >= 0.01 ? 2 : Math.min(6, Math.max(2, Math.ceil(-Math.log10(magnitude)) + 1))
+  // 口径（用户 2026-12-13）：两位小数；绝对值 < 0.01 时**保留第一位有效数字**，不再多留一位。
+  // 资金费率 -0.002168% → `-0.002%`（此前 `+ 1` 多留一位，印成 -0.0022%，偏离口径；2026-12-15 改）。
+  const decimals = magnitude >= 0.01 ? 2 : Math.min(6, Math.max(2, Math.ceil(-Math.log10(magnitude))))
   return String(Number(value.toFixed(decimals)))
 }
 
