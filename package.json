@@ -55,7 +55,6 @@
     "check:font-size-literals": "tsx scripts/check-font-size-literals.mts",
     "check:body-prose": "tsx scripts/check-body-prose.mts",
     "seed:briefing-history": "tsx scripts/seed-daily-briefing-history.mts",
-    "seed:analysis-quota": "tsx scripts/seed-analysis-quota.mts",
     "check:async-initial-state": "tsx scripts/check-async-initial-state.mts",
     "check:state-content-ternary": "tsx scripts/check-state-content-ternary.mts",
     "check:role-switch": "tsx scripts/check-role-switch.mts",
