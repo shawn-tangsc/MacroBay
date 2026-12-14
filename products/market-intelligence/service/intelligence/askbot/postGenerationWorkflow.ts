@@ -1,21 +1,11 @@
 /**
- * 「生成帖子」这条新线（2026-12-13，用户拍板）：**不碰巳蛇现有发帖链路**，另起一条走群任务运行时。
- *
- * 11 步（用户定稿；先初判再收素材，正文与标题分两次审）：
- * 0 巳蛇初判（能／不能 + 要看哪些方面 + 版面）/ 1 苍鳞素材单 / 2 本单写手 3 候选 / 3 巳蛇选 1 /
- * 4 本单写手开工卡 14 项（含痛点/痒点/爽点）/ 5 本单写手大纲六段 / 6 巳蛇审卡与大纲 / 7 本单写手正文 / 8 巳蛇审正文 /
- * 9 本单写手标题 / 10 巳蛇审标题 / 收口推手机。
- * 写手五步固定同一只（2026-12-14）：观点评论由墨鳞写，全程不换人；记录与公告都写真名。
- * 留痕（巳蛇名下）：actorKey zodiac-snake；steps 每步原文；final 成 / 驳回 / 卡在谁。
+ * 「生成帖子」新线（2026-12-13）：另起一条走群任务运行时，不碰旧发帖链路。
+ * 11 步：初判 → 素材单 → 三候选 → 选观点 → 开工卡(14 项) → 大纲 → 审卡 → 正文 → 审正文 → 标题 → 审标题 → 收口推手机。
+ * 写手五步固定同一只（墨鳞）；留痕挂巳蛇名下（zodiac-snake），steps 存每步原文。
  */
 export { publishedReceiptOf, reviewVerdictOf } from './postGenerationReview'
 
-/**
- * 任务卡「交付要求」清单：**不绑人**（用户 2026-12-15 定四样：成员名单 / 任务说明 / 交付要求 / 群名）。
- *
- * 唯一来源是同一份步骤表——只取 `deliverable`，不带 actor、不带步序。
- * 另写一份文案必然与步骤表漂，所以这里只做投影。
- */
+/** 任务卡「交付要求」清单（不绑人）：唯一来源是同一份步骤表，只取 deliverable，不另写文案。 */
 export function postGenerationDeliverableListOf(
   steps: readonly { deliverable?: string }[]
 ): readonly string[] {
@@ -169,10 +159,10 @@ export function createPostGenerationRunner(input: Readonly<{
         // 开工卡卡面 14 项由本单写手写（逻辑大纲单独一棒交，巳蛇只审、不代笔）；项名与详情那 15 行逐字一致。
         {
           actor: writerSlot,
-          deliverable: '开工卡：**动笔前先读 `plain-speech`（说人话）**；卡面 14 项（传导 / 关键读数 / 什么情况下会变 优先取申猴判读）：素材 / 问题 / 受众与标的 / 传导 / 关键读数 / 论证 / 简报 / 钱怎么办 / 身份 / 心情 / 体裁 / 痛点 / 痒点 / 爽点；每项一句结论，拿不到写「读不到：<原因>」，不许写待定；**痛点、痒点、爽点各一句**：读者此刻在痛／怕的那一下、一勾就动的那一下、想替他顺出的那口气——至少击穿一个，落在可核的量或时点',
+          deliverable: '开工卡：**动笔前先读 `plain-speech`（说人话）**；卡面 14 项（传导 / 关键读数 / 什么情况下会变 优先取申猴判读）：素材 / 问题 / 受众与标的 / 传导 / 关键读数 / 论证 / 简报 / 钱怎么办 / 身份 / 心情 / 体裁 / 痛点 / 痒点 / 爽点；每项一句结论，拿不到写「读不到：<原因>」，不许写待定；**痛点、痒点、爽点各一句**：读者此刻在痛／怕的那一下、一勾就动的那一下、想替他顺出的那口气——至少击穿一个，落在可核的量或时点；**三项都要写成读者听得懂的一句人话**——痛点写他此刻真在怕的那一下，不是复述条款，不许写成机制句',
           minChars: 60
         },
-        { actor: writerSlot, deliverable: '逻辑大纲：**动笔前先读 `plain-speech`（说人话）**；六段各一句（① 判断 ② 数据 ③ 换算 ④ 行动 ⑤ 成本与门槛 ⑥ 情绪落点）', minChars: 30 },
+        { actor: writerSlot, deliverable: '逻辑大纲：**动笔前先读 `plain-speech`（说人话）**；六段各一句（① 判断 ② 数据 ③ 换算 ④ 行动 ⑤ 成本与门槛 ⑥ 情绪落点）；**第 ⑥ 段写清「站在谁的位置说＋第一句」**——来不及了型＝第一句是死线或动作，看穿了型＝第一句是反差或事实', minChars: 30 },
         { actor: stepActor(snake), deliverable: '审卡与大纲：逐项判有没有结论、逐段判合不合格；过 / 不过：改第几项或第几步 + 为什么（只审，不代笔）', minChars: 6 },
         { actor: writerSlot, deliverable: '正文：**动笔前先读 `plain-speech`（说人话）**；照审过的开工卡与大纲写正文（用【正文】包住，不含标题、不留占位标题行）', minChars: MIN_DRAFT_CHARS },
         { actor: stepActor(snake), deliverable: '审正文：**审前先读 `plain-speech`（说人话）**；发 / 不发 + 理由 + 改稿轮次；不过只点「改第几处」（只审，不代笔）', minChars: 4 },
@@ -195,10 +185,10 @@ export function createPostGenerationRunner(input: Readonly<{
      */
     const workflow: GroupTaskWorkflow = { ...card, deliverables: postGenerationDeliverableListOf(card.steps ?? []) }
     const titleKey = workLogActorOf(SNAKE_ACTOR_KEY).titleKeys.find((key) => key.endsWith('.aiAction')) ?? workLogActorOf(SNAKE_ACTOR_KEY).titleKeys[0]!
-    // 步骤取数：序号 0 初判…10 审标题；认步与字段取值一律按步名（见 postGenerationNaming）。
-    const stepAt = (run: GroupTaskRun, index: number) => stepAtOf(run, index)
-    const textAt = (run: GroupTaskRun, index: number): string => textAtOf(run, index)
-    const textOfNamed = (run: GroupTaskRun, name: string): string => textOfNamedOf(run, name)
+    // 认步与字段取值一律按步名（见 postGenerationNaming）。
+    const stepAt = stepAtOf
+    const textAt = textAtOf
+    const textOfNamed = textOfNamedOf
     /** 本单写手（真名）：固定一只，不再按版面选。 */
     const writerOf = (_run: GroupTaskRun): string => molin
     /** 这一步的结构化字段：显式提交带来的优先；回落按同一张表解析，取不到就是 undefined。 */
