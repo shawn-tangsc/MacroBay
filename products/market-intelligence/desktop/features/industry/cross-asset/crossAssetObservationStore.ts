@@ -63,6 +63,14 @@ export type CrossAssetObservationHandle = Readonly<{
   /** 当前读数（同一个对象在两次变化之间保持不变，供 `useSyncExternalStore` 比较）。 */
   view: () => CrossAssetObservationView
   subscribe: (listener: () => void) => () => void
+  /**
+   * 这一个消费者现在要不要读（`false` = 页签被切走、或这一路要看的格都关了）。
+   *
+   * 与 `dispose` 分开的原因：读者把页签切走不是卸载——**暂停不清 state**，切回来时屏幕上是
+   * 上一次的读数，不是又转一次圈。所有消费者都不想要时停表并交回租约；第一个想要的回来时
+   * 立刻补一次（不是等下一个 1 秒）。
+   */
+  setWanted: (wanted: boolean) => void
   /** 这一个订阅者走了：最后一个走时释放租约、清定时器。 */
   dispose: () => void
 }>
@@ -77,17 +85,25 @@ export function retainCrossAssetObservation(client: CrossAssetObservationClient)
     entries.set(client, entry)
   }
   entry.refs += 1
-  entry.begin()
+  const shared = entry
+  /** 这个句柄当前的意愿，避免同一状态重复加减计数。 */
+  let wanted = false
   return {
-    view: () => entry!.view,
+    view: () => shared.view,
     subscribe: (listener) => {
-      entry!.listeners.add(listener)
-      return () => { entry?.listeners.delete(listener) }
+      shared.listeners.add(listener)
+      return () => { shared.listeners.delete(listener) }
+    },
+    setWanted: (next) => {
+      if (next === wanted) return
+      wanted = next
+      shared.setWanted(next)
     },
     dispose: () => {
-      entry!.refs -= 1
-      if (entry!.refs > 0) return
-      entry!.dispose()
+      if (wanted) { wanted = false; shared.setWanted(false) }
+      shared.refs -= 1
+      if (shared.refs > 0) return
+      shared.dispose()
       entries.delete(client)
     }
   }
@@ -97,7 +113,7 @@ type Entry = {
   refs: number
   view: CrossAssetObservationView
   listeners: Set<() => void>
-  begin: () => void
+  setWanted: (wanted: boolean) => void
   dispose: () => void
 }
 
@@ -113,6 +129,8 @@ function createEntry(client: CrossAssetObservationClient): Entry {
   let refreshing = false
 
   let active = false
+  /** 有几个消费者现在想要读（页签活动 + 这一路没被关掉）。0 = 停表。 */
+  let wanted = 0
   let disposed = false
   let generation = 0
   let failures = 0
@@ -242,7 +260,8 @@ function createEntry(client: CrossAssetObservationClient): Entry {
     } catch { if (current(epoch)) retry() }
   }
 
-  const visibility = (): void => { if (document.hidden) stop(); else void start() }
+  // 窗口回到前台：只有还有消费者想要读时才补（页签被切走的那一页不许跟着窗口一起醒）。
+  const visibility = (): void => { if (document.hidden) stop(); else if (wanted > 0) void start() }
 
   const setRange = (next: CrossAssetRange): void => {
     if (next === range) return
@@ -270,7 +289,12 @@ function createEntry(client: CrossAssetObservationClient): Entry {
     refs: 0,
     get view() { return view },
     listeners,
-    begin: () => { void start() },
+    setWanted: (next) => {
+      wanted += next ? 1 : -1
+      if (wanted < 0) wanted = 0
+      if (wanted > 0) { if (!active && !disposed) void start() }
+      else stop()
+    },
     dispose: () => {
       disposed = true
       stop()
