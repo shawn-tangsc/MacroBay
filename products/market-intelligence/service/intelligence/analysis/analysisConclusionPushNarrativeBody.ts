@@ -1,3 +1,4 @@
+import { triggerLineOf } from '../../../contracts/analysisTriggerLine'
 import { composePushTriggerSentence } from './analysisConclusionPushTriggerCopy'
 
 /**
@@ -29,9 +30,19 @@ export function composeNarrativePushBody(input: Readonly<{
 }> & NarrativePushInput): string | undefined {
   const sections = input.narrativeSections
   if (sections === undefined || sections.length === 0) return undefined
-  const triggerLine = input.trigger === undefined
+  /**
+   * 触发句：**先走唯一的「发生了什么」实现**（`contracts/analysisTriggerLine`，2026-12-10 定）。
+   *
+   * 那条实现本来要三面共用，可是推送这一面一直没接，仍然自己拼「规则名 + 读数键」——
+   * 于是真机上出现了「规则未记录…returnPercent 1.068%, thresholdPercent 0.75%」
+   * （用户 2026-12-14 截图）。子鼠那几条规则在这里给得出完整的人话，其余规则由老表兜底。
+   */
+  const plain = input.trigger === undefined
     ? undefined
-    : composePushTriggerSentence({ language: input.language, ...input.trigger })
+    : triggerLineOf({ ruleId: input.trigger.ruleId, readings: input.trigger.readings, ...(input.trigger.dataDay === undefined ? {} : { dataDay: input.trigger.dataDay }) }, input.language)
+  const triggerLine = plain ?? (input.trigger === undefined
+    ? undefined
+    : composePushTriggerSentence({ language: input.language, ...input.trigger }))
   // 方向不再挂进正文（用户 2026-12-13：polarity 只作内部标签，推送里一个方向字符都不许出现）。
   // 四段原样按空行拼；`term` 仍留在入参里给调用方兼容，这一版不再用它。
   return [

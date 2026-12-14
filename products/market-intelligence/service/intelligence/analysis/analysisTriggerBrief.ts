@@ -44,6 +44,37 @@ const READINGS: readonly ReadingSpec[] = Object.freeze([
   { value: 'observedMove', zh: '恐惧贪婪指数跳幅', en: 'fear-and-greed move', unit: '点' }
 ])
 
+/**
+ * 账本里会出现、但**不进触发摘要**的读数键（推送那句要念到它们）。
+ *
+ * 与 `READINGS` 同住一处：读者名只能有一份，谁念这些键都从这里取。2026-12-14 真机漏的
+ * `excessPercent` 就是没登记，推送只好印出键名。
+ */
+const EXTRA_READING_NAMES: readonly Readonly<{ key: string; zh: string; en: string }>[] = Object.freeze([
+  { key: 'excessPercent', zh: '超出阈值', en: 'above the threshold' }
+])
+
+/**
+ * 账本读数键 → 读者名（`returnPercent` → 「15 分钟收益」）。
+ *
+ * 三处共用这一张：触发摘要（`triggerBriefOf`）、推送那句（`composePushTriggerSentence`）、
+ * 以及任何要念账本读数的服务侧出口。**查不到就返回 `undefined`**——宁可不念，
+ * 也不把键名印给读者（2026-12-14 真机就是印了 `returnPercent`）。
+ */
+export function triggerReadingNameOf(key: string, language: 'zh-CN' | 'en-US'): string | undefined {
+  for (const spec of READINGS) {
+    if (spec.value === key) return language === 'zh-CN' ? spec.zh : spec.en
+    if (spec.threshold !== undefined && spec.threshold === key) {
+      // 阈值统一叫「阈值」，不逐条起名：读者要的是「这条线是多少」，不是每条线的自定义叫法。
+      return language === 'zh-CN' ? '阈值' : 'Threshold'
+    }
+  }
+  const extra = EXTRA_READING_NAMES.find(item => item.key === key)
+  if (extra !== undefined) return language === 'zh-CN' ? extra.zh : extra.en
+  const flag = FLAGS.find(item => item.key === key)
+  return flag === undefined ? undefined : language === 'zh-CN' ? flag.zh : flag.en
+}
+
 /** 不配阈值的标志位：只在真的发生时才写一句，没发生就什么都不说（0 与「没写」不是一件事）。 */
 const FLAGS = Object.freeze([
   { key: 'crossedZero', zh: '利差跨过 0', en: 'the spread crossed zero' },
