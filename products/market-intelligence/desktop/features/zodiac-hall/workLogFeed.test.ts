@@ -156,6 +156,26 @@ describe('workLogFeed：事件是叫醒，事实从读口拉', () => {
     expect(feed.getState().items.map((entry) => entry.workKey)).toEqual(['run:z'])
   })
 
+  it('「记录已清理」是一次性提示：下一次增量拉到东西就收起来', async () => {
+    const { ports, emit } = harness([
+      async () => page([item(3, 'run:a')]),
+      async () => page([], { cursorExpired: true }),
+      async () => page([item(20, 'run:z')], { nextAfterSeq: 20 }),
+      async () => page([item(21, 'run:y')], { nextAfterSeq: 21 })
+    ])
+    const feed = createWorkLogFeed({ ports, ...immediateWindow })
+    await feed.start()
+
+    emit({ maxSeq: 10 })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(feed.getState().cursorReset).toBe(true)
+
+    // 又来了新行：这次不是重载，提示应当收起（它只在「刚清理完」那一刻有意义）。
+    emit({ maxSeq: 21 })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(feed.getState().cursorReset).toBe(false)
+  })
+
   it('拉取失败：错误态 + 保留已读到的行；重试成功后恢复', async () => {
     const failing = deferred<WorkLogPage>()
     const { ports, emit } = harness([

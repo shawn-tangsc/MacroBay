@@ -138,7 +138,8 @@ export function createWorkLogFeed(input: Readonly<{
       return
     }
     inFlight = true
-    setState({ ...state, status: 'loading', unreadable: false })
+    // 「记录已清理」是一次性提示：下一次真正往前拉的请求就该收起来，不常驻在页上。
+    setState({ ...state, status: 'loading', unreadable: false, ...(reset ? {} : { cursorReset: false }) })
     try {
       // 首次/重载取**最新一页**（默认分支：seq 倒序）；只有增量才带 afterSeq。
       // 2026-12-11 真机：之前首次也用 afterSeq:0，拿到的是**最老的 50 行**（当时几乎全是丑牛），

@@ -254,6 +254,14 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
         ))}
       </div>
 
+      {/* 游标失效一次一条：中间那段被保留期删了，整表重载完说一句「记录已清理」。
+          不画这一态，读者只会看到列表先清空——「拿不到」被静默成「没有」（设计 §7.2 第 4 条）。 */}
+      {feed.cursorReset ? (
+        <div className="zodiac-hall__banner zodiac-hall__banner--caution" role="status">
+          <span>{set(HALL_TEXT_KEYS.cursorReset)}</span>
+        </div>
+      ) : null}
+
       {feed.pendingNewRecords > 0 || feed.unreadable ? (
         <div className="zodiac-hall__banner" role="status">
           {feed.unreadable

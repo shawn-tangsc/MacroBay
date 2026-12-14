@@ -134,6 +134,12 @@
   line-height: 1.45;
 }
 
+/* 记录被保留期清掉之后的提示：提醒性质，不是错误（读者还能看到重载后的列表）。 */
+.zodiac-hall__banner--caution {
+  color: var(--color-text-secondary);
+  background: var(--color-surface-subtle);
+}
+
 /* 列表：一行一次工作，32px；浏览器编号必须去掉 */
 .zodiac-hall__list {
   list-style: none;

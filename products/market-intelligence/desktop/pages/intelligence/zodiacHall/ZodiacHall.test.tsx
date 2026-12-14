@@ -472,6 +472,35 @@ describe('十二生肖殿视图（真文案）', () => {
   })
 })
 
+/**
+ * 游标失效（设计 §7.2 第 4 条 / 12-09 签字第 10 条）：中间那段被保留期删掉后整表重载，
+ * 页面必须**说一句**，否则读者只看到列表先清空，把「拿不到」当成「没有」。
+ */
+/** 一条最小可渲染的行：只要够画出来，不断言内容。 */
+function entryOf(): WorkLogListItem {
+  return {
+    seq: 7, workKey: 'run:reset', revision: 1, actorKey: 'zodiac-rat',
+    moduleId: 'market-state', eventKind: 'ai-action', status: 'succeeded',
+    titleKey: 'pages.intelligence.portal.dashboard.workLog.title.rat.aiAction',
+    titleParams: { object: 'BTC · 4H' }, occurredAt: '2026-12-09T06:00:00.000Z',
+    recordedAt: '2026-12-09T06:00:00.000Z', bodyState: 'ok', detailRef: { runId: 'reset' }
+  }
+}
+
+describe('游标失效：列表重载后说一句「记录已清理」', () => {
+  it('cursorReset=true 时渲染那句提示，且不画成错误态', () => {
+    const view = render(idle({ cursorReset: true, items: [entryOf()] }))
+    expect(view.textContent).toContain(t(HALL_TEXT_KEYS.cursorReset))
+    // 提醒不是错误：平台错误态那句不许出现。
+    expect(view.textContent).not.toContain('读取失败')
+  })
+
+  it('没有发生清理时不出现这句提示（不常驻）', () => {
+    const view = render(idle({ cursorReset: false, items: [entryOf()] }))
+    expect(view.textContent).not.toContain(t(HALL_TEXT_KEYS.cursorReset))
+  })
+})
+
 
 
 describe('殿列表顺序：跨日期与组内都是最新在上（用户 2026-12-11）', () => {
