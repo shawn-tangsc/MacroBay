@@ -177,7 +177,15 @@ describe('crypto intelligence dashboard', () => {
     // that needs a look (the fixtures leave every feed without a readable reading).
     const sourceRows = [...markup.matchAll(/mi-crypto-dashboard__source-row/g)].length
     expect(markup).not.toContain('✓ 0 源正常')
-    expect(markup).toContain(text.dashboard.positioning.title)
+    /**
+     * 看板上那两张卡 2026-12-09 已撤下（用户定：内容全在抽屉里，看板只留「戌狗 · 合约驾驶舱」，
+     * 见提交 94d0f1934 与下一条用例）。原来这里断的是旧持仓卡的标题——它与下一条自相矛盾，
+     * 按现行卡面改成「驾驶舱卡在、旧持仓卡不在」。
+     */
+    const host = document.createElement('div')
+    host.innerHTML = markup
+    expect(host.querySelector('.mi-cockpit-card'), '驾驶舱卡是看板上的持仓入口').not.toBeNull()
+    expect(host.querySelector('.mi-positioning-panel'), '旧持仓卡已从看板撤下').toBeNull()
   })
 
   it('看板只留驾驶舱卡：持仓/背离两张卡已从看板撤下（组件保留给抽屉复用）', () => {
@@ -811,9 +819,15 @@ describe('crypto intelligence dashboard', () => {
     expect([...row.children].map((child) => child.className || child.tagName)).toEqual(['mi-capital-conditions'])
     const cardBand = container.querySelector<HTMLElement>('.mi-crypto-dashboard__defensive-premium-row')!
     expect(cardBand.querySelector('[data-sentiment-gauge]')).not.toBeNull()
-    const positioning = container.querySelector<HTMLElement>('.mi-crypto-dashboard__positioning-row')!
-        // The perpetual card keeps the second band to itself, with the divergence footnote under it.
-    expect([...positioning.children].map((child) => child.className || child.tagName)).toEqual(['mi-positioning-panel', 'mi-divergence'])
+    /**
+     * 持仓那一条带 2026-12-09 起换成「戌狗 · 合约驾驶舱」（`CockpitCardSlot`，提交 94d0f1934）：
+     * 旧的 `positioning-row`（持仓卡 + 背离卡）整条不在看板上，两张卡只留在抽屉里复用。
+     */
+    const cockpit = container.querySelector<HTMLElement>('.mi-cockpit-card-slot')!
+    expect(cockpit, '持仓入口现在是驾驶舱卡').not.toBeNull()
+    expect(cockpit.querySelector('.mi-cockpit-card')).not.toBeNull()
+    expect(container.querySelector('.mi-crypto-dashboard__positioning-row'), '旧持仓带已撤').toBeNull()
+    expect(container.querySelector('.mi-positioning-panel'), '旧持仓卡已从看板撤下').toBeNull()
     // 卡头是卡体的前一格、横跨整卡；正文仍是「左表 | 右图」两列。
     expect([...capital.children].map((child) => child.className || child.tagName))
       .toEqual(['mi-capital-conditions__header', 'mi-capital-conditions__content-row'])
@@ -1535,13 +1549,17 @@ describe('the defensive premium band', () => {
     const band = container.querySelector('.mi-crypto-dashboard__defensive-premium-row')!
     const crossAsset = container.querySelector('[data-cross-asset-workspace]')!
     const capital = container.querySelector('.mi-crypto-dashboard__capital-positioning-row')!
-    const positioning = container.querySelector('.mi-crypto-dashboard__positioning-row')!
+    /**
+     * 持仓那条带 2026-12-09 起换成驾驶舱卡槽（提交 94d0f1934）：旧 `positioning-row` 已撤，
+     * 「排在资金面之后」这一句改成对驾驶舱卡槽成立。三带仍是同一父节点下的兄弟。
+     */
+    const cockpit = container.querySelector('.mi-cockpit-card-slot')!
 
     // 位置：同起点收益率之后、资金面之前，而且是三带的兄弟节点——不许塞进某一带里当第二列。
     expect(band).not.toBeNull()
     expect(crossAsset.compareDocumentPosition(band) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(band.compareDocumentPosition(capital) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(capital.compareDocumentPosition(positioning) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(capital.compareDocumentPosition(cockpit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(band.parentElement).toBe(capital.parentElement)
 
     // 整行卡：卡本体在带里，内容行是这张卡自己的三列（仪表盘 + 两格），结论独占一行。
