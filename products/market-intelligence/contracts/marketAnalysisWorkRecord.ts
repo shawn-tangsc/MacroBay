@@ -14,7 +14,7 @@ export type FearGreedLegId = 'sentiment' | 'option-skew' | 'funding' | 'etf' | '
 
 /**
  * 这一路读数在**本次窗口**里的状态。**直接复用全仓六态**
- * （`MARKET_ANALYSIS_QUERY_STATES`，与 `positioningWorkRecord` 同款），不新造第五种词：
+ * （`MARKET_ANALYSIS_QUERY_STATES`，与其它工作记录结构同一套），不新造词：
  * - `available`：读到了；
  * - `empty`：读成功，窗口内确实没有（例如情绪指标尚未计算、舆情窗口内无新增）；
  * - `stale`：读到了，但读数已过新鲜度；
