@@ -81,7 +81,11 @@ describe('产品只读能力 → MCP 工具：结果原样透出，不许折成�
       state: 'available',
       feeds: [{ sourceId: 'realmarketapi-market', enabled: true, hasCredential: false, failureCode: 'credential-missing' }]
     })
-    expect(JSON.parse(result.content[0]!.text)).toEqual(result.structuredContent)
+    // content 块是 text | image 两型（2026-12-14）：先收窄到文本块再读 `.text`。
+    const firstBlock = result.content[0]
+    expect(firstBlock?.type).toBe('text')
+    if (firstBlock?.type !== 'text') throw new Error('这个工具的结果应当是文本块')
+    expect(JSON.parse(firstBlock.text)).toEqual(result.structuredContent)
   })
 
   it('数组结果照旧给文本（没有 structuredContent，也不硬包一层）', async () => {
@@ -90,7 +94,10 @@ describe('产品只读能力 → MCP 工具：结果原样透出，不许折成�
     ])
     const result = await resolveProductMcpTools()[0]!.call({})
     expect(result.structuredContent).toBeUndefined()
-    expect(JSON.parse(result.content[0]!.text)).toEqual([{ id: 'a' }, { id: 'b' }])
+    const arrayBlock = result.content[0]
+    expect(arrayBlock?.type).toBe('text')
+    if (arrayBlock?.type !== 'text') throw new Error('数组结果应当是文本块')
+    expect(JSON.parse(arrayBlock.text)).toEqual([{ id: 'a' }, { id: 'b' }])
   })
 
   it('产品抛错不在这里吞（让 MCP 服务端变成 isError + 原因码）', async () => {

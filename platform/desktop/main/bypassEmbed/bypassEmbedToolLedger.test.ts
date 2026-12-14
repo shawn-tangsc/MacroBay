@@ -54,7 +54,12 @@ describe('分析工具预算账', () => {
     expect(invocations).toHaveLength(3)
     expect(refused.isError).toBe(true)
     expect(refused.structuredContent).toMatchObject({ state: 'refused', failureCode: 'tool-budget-total' })
-    expect(refused.content[0]?.text).toContain('工具预算用完了')
+    // content 块现在是 text | image 两型（2026-12-14 加图片变体）：先断言是文本块，收窄后再读 `.text`。
+    // 预算拒绝是给人看的一句话，出图错误——这里断言 type 就是那条「不许拿图片顶文本」的守卫。
+    const refusedBlock = refused.content[0]
+    expect(refusedBlock?.type).toBe('text')
+    if (refusedBlock?.type !== 'text') throw new Error('预算拒绝必须给文本块')
+    expect(refusedBlock.text).toContain('工具预算用完了')
     expect(audit.map((line) => line.fields.outcome)).toEqual(['ok', 'ok', 'ok', 'refused-budget'])
     expect(audit[3]?.fields).toMatchObject({ runId: 'run-1', botId: 'session-monkey', tool: 'get_news', failureCode: 'tool-budget-total' })
   })
