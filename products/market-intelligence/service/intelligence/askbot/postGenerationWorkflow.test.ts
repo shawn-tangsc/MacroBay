@@ -282,7 +282,7 @@ describe('生成帖子：新线走群任务运行时', () => {
     expect(result.ok, result.detail).toBe(true)
     expect(result.detail).toContain('审标题没等到')
     expect(sent).toHaveLength(1)
-    expect(String((sent[0]!.bodyParams as Record<string, unknown>).body)).toContain('稿')
+    expect(String(((sent[0]!.rendered as Record<string, Record<string, unknown>>)['zh-CN']).body)).toContain('稿')
     const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
     expect(rows.at(-1)!.status).toBe('succeeded')
   })
@@ -505,7 +505,7 @@ describe('生成帖子：终态判据归业务（2026-12-13 真机教训）', ()
     const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
     expect(rows.at(-1)!.status).toBe('failed')
     expect(sent).toHaveLength(1)
-    const body = String((sent[0]!.bodyParams as Record<string, unknown>).body)
+    const body = String(((sent[0]!.rendered as Record<string, Record<string, unknown>>)['zh-CN']).body)
     expect(body).toContain('正文')
     expect(body).not.toContain('我只定标准')
   })
@@ -595,7 +595,7 @@ describe('时效（用户 2026-12-14：2026 年 1 月的旧闻直接驳回）', 
     expect(rows.at(-1)!.status).toBe('refused')
     // 驳回不推稿：推的是「不写：<原因>」这一句（delivered=false），不是帖子。
     expect(sent).toHaveLength(1)
-    expect(String((sent[0]!.bodyParams as Record<string, unknown>).body)).toContain('事件已过时效')
+    expect(String(((sent[0]!.rendered as Record<string, Record<string, unknown>>)['zh-CN']).body)).toContain('事件已过时效')
   })
 })
 
@@ -653,7 +653,7 @@ describe('第 ① 步驳回（2026-12-13 用户定：判不能出就到此为止
     expect(rooms.posts.some((text) => text.startsWith('不写：'))).toBe(true)
     // 只推一条、且推的是驳回原因（不是稿）。
     expect(sent).toHaveLength(1)
-    const body = String((sent[0]!.bodyParams as Record<string, unknown>).body)
+    const body = String(((sent[0]!.rendered as Record<string, Record<string, unknown>>)['zh-CN']).body)
     expect(body).toContain('不写')
     expect(body).not.toContain('稿'.repeat(20))
   })
@@ -682,7 +682,7 @@ describe('两次审分开（2026-12-13 用户定稿：正文过审才允许写�
     expect(steps.some((step) => step.index === 8)).toBe(false)
     // 推的是卡点，不是稿。
     expect(sent).toHaveLength(1)
-    const body = String((sent[0]!.bodyParams as Record<string, unknown>).body)
+    const body = String(((sent[0]!.rendered as Record<string, Record<string, unknown>>)['zh-CN']).body)
     expect(body).toContain('正文')
     expect(body).not.toContain('标题：')
   })
@@ -810,7 +810,7 @@ describe('建群这一环（2026-12-13 真机 22:05：同名群被拒 → 0 秒�
     expect(rows).toHaveLength(1)
     expect(rows[0]!.status).toBe('failed')
     expect(sent).toHaveLength(1)
-    const body = String((sent[0]!.bodyParams as Record<string, unknown>).body)
+    const body = String(((sent[0]!.rendered as Record<string, Record<string, unknown>>)['zh-CN']).body)
     expect(body).toContain('建群失败')
     expect(body).toContain('Another group chat is already called')
     expect(body).not.toContain('第 1 棒')

@@ -15,6 +15,7 @@ import type { NotificationSubmitRequest } from '@platform/notifications/contract
 
 import type { GroupTaskRun } from '@platform/desktop/main/bypassEmbed/bypassEmbedGroupTaskRuntime'
 
+import { allAgentRoles } from '../../../contracts/agentRoles'
 import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../../../contracts/notificationEventKeys'
 import { postOf, plainPostText, postBodyOfStep, splitPostOf } from '../../../contracts/postGenerationPost'
 import type { PostGenerationMaterial } from './postGenerationMaterial'
@@ -67,6 +68,19 @@ export function reviewConclusionOf(run: GroupTaskRun): string {
   return sentence.replace(/^(整单结论|结论)\s*[：:]\s*/u, '').trim()
 }
 
+/**
+ * 推送的**发送者头**（用户 2026-12-14：巳蛇推的帖子要像酉鸡那样带头像与名称）：
+ * `🐍 巳蛇 · 新闻编辑部`。emoji 与完整显示名都取角色表那一份（`zodiac-snake`），不手写死。
+ * 与酉鸡那条同形：`analysisConclusionPush.ts:417` 的 `mark = emoji + ' ' + 干支名`，这里 title 已含「· 栏目」。
+ */
+export function postGenerationSenderHeadOf(): string {
+  const role = allAgentRoles.find((candidate) => candidate.agentId === 'zodiac-snake')
+  const emoji = role?.emoji ?? ''
+  const title = role?.title ?? ''
+  if (title === '') return ''
+  return emoji === '' ? title : `${emoji} ${title}`
+}
+
 /** 推送标题：**帖子标题**（巳蛇那棒单独起的）；取不到回落旧切法，再取不到回落新闻原标题（不编标题）。 */
 export function postGenerationTitleOf(run: GroupTaskRun, material: PostGenerationMaterial): string {
   const { title } = postOf(draftRawOf(run), reviewRawOf(run))
@@ -98,6 +112,23 @@ export function postGenerationBodyOf(run: GroupTaskRun, input: Readonly<{
   return run.stuckAt === null ? '' : `卡在 ${run.stuckAt.who}（${run.stuckAt.step}）`
 }
 
+/** 英文发送者头：`🐍 Snake · Newsroom`（不带干支，与酉鸡英文同形）。 */
+const RENDERED_REASON_ZH = '生成帖子的一次结果。'
+const RENDERED_REASON_EN = 'One result from post generation.'
+
+/** 正文（成品句子）：成功 = 帖子标题单独一行 + 帖子正文；失败 = 一句卡点。 */
+function renderedBodyOfAt(language: 'zh-CN' | 'en-US', run: GroupTaskRun, material: PostGenerationMaterial, delivered: boolean, failureDetail: string | undefined): string {
+  void language
+  if (!delivered) {
+    const business = channelPlainTextOf(failureDetail ?? '')
+    if (business !== '') return business
+    return run.stuckAt === null ? '' : `卡在 ${run.stuckAt.who}（${run.stuckAt.step}）`
+  }
+  const title = postGenerationTitleOf(run, material)
+  const body = postGenerationBodyOf(run, { delivered: true })
+  return [title, body].filter((part) => part.trim() !== '').join('\n\n')
+}
+
 export function postGenerationNotificationOf(input: Readonly<{
   run: GroupTaskRun
   material: PostGenerationMaterial
@@ -109,6 +140,10 @@ export function postGenerationNotificationOf(input: Readonly<{
 }>): NotificationSubmitRequest {
   const { run, material, at } = input
   const delivered = input.delivered ?? run.ok
+  const head = postGenerationSenderHeadOf()
+  const role = allAgentRoles.find((candidate) => candidate.agentId === 'zodiac-snake')
+  const headEn = role === undefined || (role.en ?? '') === '' ? head : `${role.emoji ?? ''} ${role.en ?? ''}`.trim() + ' · Newsroom'
+  const renderedBodyOf = (language: 'zh-CN' | 'en-US'): string => renderedBodyOfAt(language, run, material, delivered, input.failureDetail)
   return {
     eventTypeId: POST_GENERATION_EVENT_TYPE_ID,
     producerId: 'market-intelligence',
@@ -116,10 +151,13 @@ export function postGenerationNotificationOf(input: Readonly<{
     // 不再用 test 命名空间，去重键与真实通知同一域；标题里的【测试】与正文首句由签署人从 i18n 文案表撤掉。
     // 批准表模板 `post-generation:{runAt}`：变量名逐字对齐，缺一个平台会按 missing-dedupe-key 拒收。
     dedupeVars: { builder: 'template', vars: { runAt: at } },
-    // 文案交给平台按事件键渲染（标题里的【测试】与正文首句都在 i18n 表里，代码不写字面量）。
-    // 标题给帖子标题（不是那串新闻原标题）；抽不到才回落新闻标题。
-    titleParams: { title: delivered ? postGenerationTitleOf(run, material) : material.title },
-    bodyParams: { body: postGenerationBodyOf(run, { delivered, ...(input.failureDetail === undefined ? {} : { failureDetail: input.failureDetail }) }) },
+    // 与酉鸡那条推同一个做法（`analysisConclusionPush.ts:482`）：交**成品句子** `rendered`，
+    // 标题就是发送者头本身（`🐍 巳蛇 · 新闻编辑部`），不再走「帖子生成结果 · {title}」那层模板。
+    // 正文＝帖子标题 + 帖子正文（标题单独一行在上），发送者位不塞标题、名字不重复。
+    rendered: {
+      'zh-CN': { title: head, body: renderedBodyOf('zh-CN'), reason: RENDERED_REASON_ZH, reasonKind: 'internal' as const },
+      'en-US': { title: headEn, body: renderedBodyOf('en-US'), reason: RENDERED_REASON_EN, reasonKind: 'internal' as const }
+    },
     actions: [],
     occurredAt: at
   }

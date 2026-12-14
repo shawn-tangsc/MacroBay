@@ -65,15 +65,16 @@ describe('生成帖子：推手机', () => {
     expect(request.namespace).toBeUndefined()
     // 批准表模板是 post-generation:{runAt}：变量名一个都不能错，否则平台按 missing-dedupe-key 拒收。
     expect(request.dedupeVars).toEqual({ builder: 'template', vars: { runAt: '2026-12-13T02:03:00.000Z' } })
-    // 标题给**审稿那一棒单独起的那句**（2026-12-13），不是新闻原标题「BTC 算力创新高」，也不从正文第一行切。
-    expect(request.titleParams).toEqual({ title: '优先层也不保本，先看这一刀' })
-    const body = String(request.bodyParams!.body)
+    // 标题位＝**发送者头**（用户 2026-12-14：像酉鸡那样带头像与名称），不走「帖子生成结果 · {title}」模板。
+    expect(request.rendered?.['zh-CN']?.title).toBe('🐍 巳蛇 · 新闻编辑部')
+    // 帖子标题（审稿那一棒单独起的那句）单独一行置于正文首行，不塞进发送者位。
+    const body = String(request.rendered?.['zh-CN']?.body)
+    expect(body.split('\n')[0]).toBe('优先层也不保本，先看这一刀')
     // 纯文本：Markdown 标记不出现；稿子正文在。
     expect(body).not.toMatch(/\*\*|^##|^---/m)
     expect(body).toContain('正文第一段')
-    // ①：结论在最前（用户 2026-12-13：把帖子的结论推出来），其后是帖子正文；
-    // 正文里不再重复标题行（标题已进通知标题），也不带回执外壳。
-    expect(body.startsWith('结论：可发（巳蛇 · 新闻编辑部）')).toBe(true)
+    // 正文结构（用户 2026-12-14）：第一行帖子标题 → 结论 → 帖子正文；发送者头在通知标题位，不重复进正文。
+    expect(body).toContain('结论：可发（巳蛇 · 新闻编辑部）')
     expect(body).toContain('正文第一段。')
     expect(body).toContain('你按结算价认这一刀吗？')
     for (const shell of ['回执', '依据：', '反证', '失效条件', '已交：', '审稿：', '选题判断']) {
@@ -81,9 +82,10 @@ describe('生成帖子：推手机', () => {
     }
     // 内部标识不上屏。
     expect(body).not.toContain('news-abc-123')
-    expect(JSON.stringify(request.titleParams)).not.toContain('news-abc-123')
-    // 正文里的「测试」说明与标题的【测试】由平台按事件键渲染，这里不再塞成品句子。
-    expect(request.rendered).toBeUndefined()
+    expect(JSON.stringify(request.rendered)).not.toContain('news-abc-123')
+    // 英文那一份也要齐（提交期要求两份）；头是英文名。
+    expect(request.rendered?.['en-US']?.title).toContain('Snake')
+    expect(request.titleParams).toBeUndefined()
   })
 
   it('失败：有业务给的那句就只用它，同一句不许出现两遍', () => {
@@ -94,7 +96,7 @@ describe('生成帖子：推手机', () => {
       delivered: false,
       failureDetail: '卡在 白鳞 · 选题（第 1 棒：没交选题判断）'
     })
-    const body = String(request.bodyParams!.body)
+    const body = String(request.rendered?.['zh-CN']?.body)
     expect(body).toBe('卡在 白鳞 · 选题（第 1 棒：没交选题判断）')
     // 红证：旧实现会拼成「卡在 白鳞 · 选题 (第 1 棒) · 卡在 白鳞 · 选题（第 1 棒：没交选题判断）」。
     expect(body.match(/卡在 白鳞/gu)).toHaveLength(1)
@@ -111,7 +113,7 @@ describe('生成帖子：推手机', () => {
       at: '2026-12-13T02:04:00.000Z',
       delivered: false
     })
-    const body = String(request.bodyParams!.body)
+    const body = String(request.rendered?.['zh-CN']?.body)
     expect(body).toBe('卡在 青鳞 · 快讯（第 2 棒）')
     expect(body.match(/卡在/gu)).toHaveLength(1)
     expect(body).not.toContain('news-abc-123')
@@ -148,8 +150,9 @@ describe('推送标题与结论（用户 2026-12-13）', () => {
       at: '2026-12-13T02:04:30.000Z',
       delivered: true
     })
-    expect(request.titleParams).toEqual({ title: '先看这一刀' })
-    const body = String(request.bodyParams!.body)
+    expect(request.rendered?.['zh-CN']?.title).toBe('🐍 巳蛇 · 新闻编辑部')
+    const body = String(request.rendered?.['zh-CN']?.body)
+    expect(body).toContain('先看这一刀')   // 标题进正文首行，不塞发送者位
     expect(body).toContain('第一段就是正文。')
     expect(body).toContain('第二段。')
   })
@@ -166,8 +169,8 @@ describe('推送标题与结论（用户 2026-12-13）', () => {
       at: '2026-12-13T02:05:00.000Z',
       delivered: true
     })
-    expect(request.titleParams).toEqual({ title: 'BTC 算力创新高' })
-    const body = String(request.bodyParams!.body)
+    expect(String(request.rendered?.['zh-CN']?.body)).toContain('BTC 算力创新高') // 没标题行就回落新闻原标题，仍在正文
+    const body = String(request.rendered?.['zh-CN']?.body)
     expect(body).toContain('结论：可发')
     expect(body).toContain('正文第二段')
   })
@@ -182,7 +185,7 @@ describe('推送标题与结论（用户 2026-12-13）', () => {
       at: '2026-12-13T02:06:00.000Z',
       delivered: true
     })
-    expect(String(request.bodyParams!.body).startsWith('结论：见软件')).toBe(true)
+    expect(String(request.rendered?.['zh-CN']?.body)).toContain('结论：见软件')
   })
 })
 
