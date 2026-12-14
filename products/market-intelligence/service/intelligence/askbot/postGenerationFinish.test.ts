@@ -13,12 +13,12 @@ import {
 } from '@platform/desktop/main/bypassEmbed/bypassEmbedPostGenerationFinishReports'
 import { finishOf } from './postGenerationFinish'
 
-const run = (workKey: string) => ({
+const run = (workKey: string, steps: GroupTaskRun['steps'] = []) => ({
   workKey,
   workflow: { workKeyPrefix: 'postgen', name: 'x', members: [], goal: '' },
   roomId: 'room-1',
   roomName: 'x',
-  steps: [],
+  steps,
   ok: false,
   detail: '进行中',
   seconds: 10,
@@ -26,6 +26,12 @@ const run = (workKey: string) => ({
   redos: 0,
   stuckAt: null
 }) as unknown as GroupTaskRun
+
+/** 记录里已有成稿（标题那一步在前、正文在后，与生产同形）：上报与「记录里的旧稿」才比得出先后。 */
+const withDraft = (workKey: string) => run(workKey, [
+  { at: '2026-12-14T11:00:00.000Z', actor: '墨鳞 · 观点评论', name: '标题', data: '【标题】\n记录里的旧稿标题', ms: 1, index: 9 },
+  { at: '2026-12-14T11:00:01.000Z', actor: '墨鳞 · 观点评论', name: '正文', data: '【正文】\n记录里的旧稿正文。', ms: 1, index: 7 }
+] as GroupTaskRun['steps'])
 
 const material = { itemId: '', title: '某标题', body: '正文内容', publishedAt: '' }
 
@@ -41,12 +47,21 @@ const input = (workKey: string, logs: string[]) => ({
 afterEach(() => { forgetReportedFinishesForTest() })
 
 describe('收口：先认上报，再走兜底', () => {
-  it('群里上报 succeeded → 立刻按成功收口，来源记 reported（不等发布回执）', () => {
+  it('群里上报 succeeded 且记录里已有成稿 → 立刻按成功收口，来源记 reported（不等发布回执）', () => {
     const logs: string[] = []
     expect(reportGroupTaskFinished('postgen:A', { status: 'succeeded', detail: '稿已定稿，已发频道' })).toBe(true)
-    const finish = finishOf(input('postgen:A', logs))
+    const finish = finishOf({ ...input('postgen:A', logs), run: withDraft('postgen:A') })
     expect(finish).toMatchObject({ status: 'succeeded', detail: '稿已定稿，已发频道' })
+    expect(finish?.push).toMatchObject({ title: '记录里的旧稿标题' })
     expect(logs).toContain('post-generation-reported-finished:reported')
+  })
+
+  it('上报 succeeded 但记录里没有成稿 → 按失败收口，不推一条空稿（用户 2026-12-14 口径）', () => {
+    const logs: string[] = []
+    expect(reportGroupTaskFinished('postgen:A2', { status: 'succeeded', detail: '稿已定稿' })).toBe(true)
+    const finish = finishOf(input('postgen:A2', logs))
+    expect(finish).toMatchObject({ status: 'failed', detail: '上报成功但没有成稿' })
+    expect(finish?.push).toMatchObject({ body: '上报成功但没有成稿' })
   })
 
   it('上报了 failed → 按失败收口，结论用上报那句（不是自动判的）', () => {
@@ -67,7 +82,7 @@ describe('收口：先认上报，再走兜底', () => {
     const title = '醒醒吧，六年没动的 3,901 枚只是换了地址'
     const body = '<稿> 北京时间 12 月 14 日 6:27，一个休眠了六年多的钱包把 3,901 枚 $BTC 挪进新地址。'
     reportGroupTaskFinished('postgen:E', { status: 'succeeded', detail: '完', post: { title, body } })
-    const finish = finishOf(input('postgen:E', logs))
+    const finish = finishOf({ ...input('postgen:E', logs), run: withDraft('postgen:E') })
     expect(finish?.push).toEqual({ title, body })
     expect(logs.join(',')).toContain('post-generation-reported-finished:reported')
   })

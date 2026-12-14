@@ -50,24 +50,35 @@ export function splitPostOf(post: string): Readonly<{ title: string; body: strin
 /**
  * 某一步原文里**单独给的标题**（用户 2026-12-13：标题由写手在正文那一步写完再给，巳蛇只审）。
  *
- * 在原文里找「标题：/标题:」这一行，**不要求行首**（真机里它常跟在回执后面）；
- * 取同一行冒号后的原文，去首尾空白。找不到就是空串——调用方回落旧切法，不编标题。
+ * 认四种写法（按优先级；取不到就是空串——调用方回落，不编标题）：
+ * ```
+ * ① `【标题】<成品那句>`（成品另起一行也认）；
+ * ② `标题：<句>` 行（不要求行首，但「审标题：」不算）；
+ * ③ 选了哪一条：`选：候选N`／`选定：候选N`／`我选的是候选N`／直接写整句；
+ * ④ 只有候选：候选 1（不把三候选整块当标题）。
+ * ```
+ *
+ * `options.candidates` 让调用方把草稿与审稿的候选合并（2026-12-14 真机：候选写在草稿、
+ * 选择写在审稿，各看各的会选错候选）；`allowCandidateFallback: false` 用于先只认显式选择，
+ * 免得草稿的「候选 1 兜底」压过审稿里点了名的那条。
  */
-export function titleOfReviewStep(text: string): string {
+export type TitleOptions = Readonly<{
+  allowCandidateFallback?: boolean
+  candidates?: Map<string, string>
+}>
+
+/** 一行里出现「候选N」：那是候选表／候选块，不是成品句。 */
+const LOOKS_LIKE_CANDIDATES = /候选\s*[1-9１-９一二三四五六七八九]/u
+
+export function titleOfReviewStep(text: string, options: TitleOptions = {}): string {
   const cleaned = plainPostText(text)
   const lines = cleaned.split('\n').map((line) => line.trim())
-  // ① 首行标记式交付：`【标题】<选定那句>`（2026-12-14 真机就是这种，旧实现只认「标题：」所以标题丢了）。
-  for (const trimmed of lines) {
-    if (!trimmed.startsWith('【标题】')) continue
-    const value = trimmed.slice('【标题】'.length).trim()
-    if (value !== '') return value
-  }
+  const candidates = options.candidates ?? new Map<string, string>()
   /**
    * 三条候选逐条收（2026-12-14 真机：写手把「【标题】」当成小标题，候选另起行、
    * 「选：候选1」写的是候选号而不是成品句）。候选行两种写法都认：
    * `候选1：<句子>`（情绪另起一行）与 `候选1（惊）：<句子>`。
    */
-  const candidates = new Map<string, string>()
   const candidateLine = /^候选\s*([1-9１-９一二三四五六七八九])\s*(?:[（(][^）)]*[）)])?\s*[：:]\s*(.+)$/u
   for (const trimmed of lines) {
     const matched = candidateLine.exec(trimmed)
@@ -76,14 +87,32 @@ export function titleOfReviewStep(text: string): string {
     const value = (matched[2] ?? '').replace(/[（(]\s*情绪\s*[：:].*?[）)]\s*$/u, '').trim()
     if (key !== '' && value !== '' && !candidates.has(key)) candidates.set(key, value)
   }
-  // ② 「标题：」行（旧写法，行内任意位置）。
-  const marker = /标题\s*[：:]/u.exec(cleaned)
-  if (marker !== null) {
-    const value = (cleaned.slice(marker.index + marker[0].length).split('\n')[0] ?? '').trim()
+  // ① 首行标记式交付：`【标题】<成品那句>`；成品另起一行也认（真机两种都出现过）。
+  for (const [index, trimmed] of lines.entries()) {
+    if (!trimmed.startsWith('【标题】')) continue
+    const value = trimmed.slice('【标题】'.length).trim()
+    if (value !== '' && !LOOKS_LIKE_CANDIDATES.test(value)) return value
+    if (value === '') {
+      // 下一行非空、且不是候选行／情绪标注 → 那就是成品句。
+      const next = lines.slice(index + 1).find((line) => line !== '')
+      if (next !== undefined && !LOOKS_LIKE_CANDIDATES.test(next) && !/^[（(]情绪/u.test(next)) return next
+    }
+  }
+  // ② 「标题：」行（旧写法，行内任意位置）。**「审标题：」不算**：那是审稿那一棒的抬头，
+  //   取它会把整句审稿结论当标题（2026-12-14 记录里就出现过「过，选候选 2「…」」这种标题）。
+  //   判据只看「标题」前一个字是不是汉字：是汉字就是别的词（审标题／主标题…）。
+  for (const trimmed of lines) {
+    const matched = /(?:^|[^一-龥])标题\s*[：:]\s*(.+)$/u.exec(trimmed)
+    if (matched === null) continue
+    const value = (matched[1] ?? '').trim()
     if (value !== '') return value
   }
-  // ③ 三候选里自选：`选定：<哪条>`，取不到就在调用方回落。
-  //   「选定：候选N」按候选号取那一条的句子；写的是整句就直接用整句。
+  // ③ 三候选里自选：`选定：<哪条>`；写候选号（含「我选的是**候选2**」）就取那一条的句子。
+  const pickedNumber = /(?:选定|选)(?:的是|定|了)?\s*候选\s*([1-9１-９一二三四五六七八九])/u.exec(cleaned.replace(/\*\*/gu, ''))
+  if (pickedNumber !== null) {
+    const hit = candidates.get(candidateNumber(pickedNumber[1] ?? ''))
+    if (hit !== undefined) return hit
+  }
   const picked = /^\s*(?:选定|选)\s*[：:]\s*(.+)$/mu.exec(cleaned)
   if (picked !== null) {
     const raw = (picked[1] ?? '').trim()
@@ -94,8 +123,8 @@ export function titleOfReviewStep(text: string): string {
     }
     if (raw !== '') return raw
   }
-  // ④ 只剩候选：取候选 1（不把三候选整块当标题）。
-  return candidates.get('1') ?? ''
+  // ④ 只剩候选：取候选 1。先认显式选择时这一级关掉。
+  return options.allowCandidateFallback === false ? '' : (candidates.get('1') ?? '')
 }
 
 const NUMBER_BY_DIGIT: Readonly<Record<string, string>> = { 一: '1', 二: '2', 三: '3', 四: '4', 五: '5', 六: '6', 七: '7', 八: '8', 九: '9', '１': '1', '２': '2', '３': '3', '４': '4', '５': '5', '６': '6', '７': '7', '８': '8', '９': '9' }
@@ -111,8 +140,14 @@ const candidateNumber = (raw: string): string => NUMBER_BY_DIGIT[raw] ?? raw
  */
 export function postOf(draftText: string, reviewText: string): Readonly<{ title: string; body: string }> {
   const body = postBodyOfStep(draftText)
-  const fromDraft = titleOfReviewStep(draftText)
-  const title = fromDraft !== '' ? fromDraft : titleOfReviewStep(reviewText)
+  // 候选表未必和「选了哪条」在同一棒：草稿交候选、审稿点名。
+  // 先扫草稿把候选表填好（审稿只写「选候选3」，句子在草稿里），再各认一次显式选择。
+  const candidates = new Map<string, string>()
+  const fromDraft = titleOfReviewStep(draftText, { allowCandidateFallback: false, candidates })
+  const fromReview = titleOfReviewStep(reviewText, { allowCandidateFallback: false, candidates })
+  // **审稿是最后一句话**（2026-12-14 Trezor 真机：写手自选候选1、巳蛇第 2 轮改选候选3，
+  // 记录里却按候选1 出了标题）。审稿没点名才用写手那一棒；都没有才回落候选 1。
+  const title = fromReview !== '' ? fromReview : fromDraft !== '' ? fromDraft : (candidates.get('1') ?? '')
   if (title === '') return splitPostOf(body)
   const lines = body.split('\n')
   const first = lines.findIndex((line) => line.trim() !== '')
