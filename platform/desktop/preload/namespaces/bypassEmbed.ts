@@ -24,9 +24,6 @@ export function createBypassEmbedNamespace(ipcRenderer: IpcRenderer) {
     /** 聚焦模式：true 注入（只留会话）、false 撤销。幂等；失败返回具名状态。 */
     focus: (focused: boolean) =>
       ipcRenderer.invoke(IpcChannels.bypassEmbedFocus, { focused }) as Promise<{ status: string }>,
-    /** 「测试群能力」：主进程跑完整条自测，回一行结果给按钮旁边显示。 */
-    groupSelfTest: () =>
-      ipcRenderer.invoke(IpcChannels.bypassEmbedGroupSelfTest) as Promise<{ ok: boolean; step: string; detail: string; seconds: number }>,
     /** 「生成帖子」：从新闻库捞一条素材，走群任务运行时跑完一条新线（不改发帖旧链路）。 */
     postGeneration: () =>
       ipcRenderer.invoke(IpcChannels.bypassEmbedPostGeneration) as Promise<{ ok: boolean; detail: string; seconds: number }>

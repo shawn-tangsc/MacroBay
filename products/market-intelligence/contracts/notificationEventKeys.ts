@@ -131,7 +131,6 @@ export const MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS = Object.freeze({
   /** N12：信号唤起的那次分析出结论了（只在这一条路径发）。 */
   analysisConclusion: 'market-intelligence.analysis.conclusion',
   /** 「测试群能力」跑完一句话（用户 2026-12-13）：自测结果推手机。 */
-  groupSelfTest: 'market-intelligence.group-self-test.result',
   /**
    * 「生成帖子」这条新线的结果（用户 2026-12-13：推送这条要标成测试）。
    *

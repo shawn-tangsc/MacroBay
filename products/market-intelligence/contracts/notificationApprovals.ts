@@ -5,7 +5,7 @@ export const SIGNED_BY = '情报模块产品经理' as const
 /** 签署日期。 */
 export const SIGNED_AT = '2026-12-13' as const
 /** 对 `canonicalApprovalText({ formatVersion: 1, signedBy: SIGNED_BY, signedAt: SIGNED_AT, events })` 的 sha256（UTF-8 字节）。 */
-export const SIGNATURE = 'sha256:a583d0e405a677f28bcb6db976819619e324a1e32508bd7298024ce687cb9508' as const
+export const SIGNATURE = 'sha256:9fb8932769cc4cacaee71529b5331fe8e115397eb7dc6bb7c7b0b62f9e5bc756' as const
 
 /**
  * **签署记录（2026-12-13，补签）**：上一份签名停在 2026-12-02（`da35aa88a` 舆情撤强度分档那次），
@@ -33,6 +33,11 @@ export const SIGNATURE = 'sha256:a583d0e405a677f28bcb6db976819619e324a1e32508bd7
  */
 
 /**
+ * **撤销记录（2026-12-14，Chief 2026-12-14 的删除清单）**：`group-self-test.result`（群自测结论）
+ * 随「测试群能力」整条旧链一起退役——按钮、runner、sink、IPC、文案、事件声明全删；没有生产者的
+ * 批准行就是签名表里的孤儿，两侧比对守卫会一直红。撤的只是这一条事件，其它任何一条档位未动。
+ * 签署人复核如觉不妥，另开一笔恢复，不靠改这一笔。
+ *
  * **撤销记录（2026-12-13，签署人）**：`market-intelligence.market-state.relative-strength`
  * （相对强弱换人的手机推送）已由市场状态线在 `105355fc4` 撤除声明与文案——手机档不再要这条，
  * 图上交叉标记照留。批准行随之撤销：**留着就是签名表里的孤儿**，两侧比对守卫会一直红。
@@ -97,8 +102,6 @@ export const MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS: Readonly<
    */
   'market-intelligence.news.item-arrived': { approvedDisruptionLevels: ['desktop'], approvedBypassQuietHours: false },
   'market-intelligence.analysis.conclusion': { approvedDisruptionLevels: ['center', 'channel'], approvedBypassQuietHours: false },
-  // 自测结论（用户 2026-12-13）：这是读者自己按的测试，只走中心与通道，不弹桌面、不穿免打扰。
-  'market-intelligence.group-self-test.result': { approvedDisruptionLevels: ['center', 'channel'], approvedBypassQuietHours: false },
   /**
    * 「生成帖子」新线的结果（签署人 2026-12-13 签，**先声明后签的一笔**）。
    *

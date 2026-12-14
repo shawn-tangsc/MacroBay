@@ -67,9 +67,6 @@ describe('market-intelligence approvals', () => {
       'market-intelligence.calendar.interpretation',
       'market-intelligence.calendar.value-filled',
       'market-intelligence.analysis.conclusion',
-      // 自测结论（用户 2026-12-13 要求「最后结果可以推送到手机」）：读者自己按的测试，一次一条，
-      // 去重键 room+seconds，重跑才算新的一次。
-      'market-intelligence.group-self-test.result',
       // 生成帖子（用户 2026-12-13 要求推手机并标明测试）：读者按一次、推一条，去重键 runAt，
       // 重跑算新的一次；标题带【测试】。
       'market-intelligence.post-generation.result',
@@ -97,8 +94,6 @@ describe('market-intelligence approvals', () => {
       // 非低重要性舆情（2026-11-18）：只批桌面。提示是另一种打扰，桌面已经说了一次。
       'market-intelligence.news.item-arrived',
       'market-intelligence.analysis.conclusion',
-      // 自测结论（2026-12-13）：读者自己按的测试，中心 + 手机就够，不弹提示。
-      'market-intelligence.group-self-test.result',
       // 生成帖子（2026-12-13）：同属「读者按出来的一次结果」，中心 + 手机，不弹提示。
       'market-intelligence.post-generation.result',
       // 意图不明确的提问（2026-12-13）：要读者回一句，中心 + 手机，不弹提示。

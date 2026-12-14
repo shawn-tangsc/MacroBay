@@ -179,10 +179,6 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [TITLE(IDS.briefingReady)]: '日报已完成',
     [BODY(IDS.briefingReady)]: '{date} {time} {language}这一期已经生成。',
     [REASON(IDS.briefingReady)]: '你订阅了日报完成提醒。',
-    // 「测试群能力」自测结论（用户 2026-12-13）：读者自己按的那一下，跑完一句话报成或卡在哪。
-    [TITLE(IDS.groupSelfTest)]: '测试群能力跑完了',
-    [BODY(IDS.groupSelfTest)]: '结果：{result} · 用时 {seconds} 秒。',
-    [REASON(IDS.groupSelfTest)]: '你点了「测试群能力」自测。',
     // 「生成帖子」（用户 2026-12-13 定为标准流程，不再是测试链路）：
     // 标题不带任何测试标记；正文一律由业务线拼好（成功＝「结论：…」+帖子本身，失败＝卡在谁第几棒），
     // 这一格只原样承接。中性的「结果」二字同时覆盖成功与失败。
@@ -337,9 +333,6 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [TITLE(IDS.briefingReady)]: 'Daily brief is ready',
     [BODY(IDS.briefingReady)]: 'The {date} {time} {language} edition is ready.',
     [REASON(IDS.briefingReady)]: 'You subscribed to briefing-ready notices.',
-    [TITLE(IDS.groupSelfTest)]: 'Group self-test finished',
-    [BODY(IDS.groupSelfTest)]: 'Result: {result} · {seconds}s.',
-    [REASON(IDS.groupSelfTest)]: 'You ran the group self-test yourself.',
     // The generated-post line only generates and never publishes, so the whole notice is marked as a test.
     [TITLE(IDS.postGenerationResult)]: 'Post generation result · {title}',
     [BODY(IDS.postGenerationResult)]: '{body}',

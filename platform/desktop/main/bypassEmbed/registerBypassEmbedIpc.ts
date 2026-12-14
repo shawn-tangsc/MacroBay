@@ -21,8 +21,6 @@ export type BypassEmbedIpcHandlers = {
   detach: () => void
   retry: (rect: BypassEmbedRect) => Promise<unknown>
   status: () => unknown
-  /** 自测（殿里那颗按钮）：由组合根注入，内部读成员 → 建群 → 点名 → 等交接。 */
-  groupSelfTest?: () => Promise<unknown>
 }
 
 export function registerBypassEmbedIpc(
@@ -31,8 +29,6 @@ export function registerBypassEmbedIpc(
     getMainWindow: () => BrowserWindow | null
     /** 拿到 host 才算「这个窗口有旁路」；为 null 时所有调用都拒绝，而不是假装成功。 */
     getHost: () => BypassEmbedHost | null
-    /** 自测（殿里那颗按钮）：由组合根注入；没注入时按钮如实回「自测未接线」。 */
-    groupSelfTest?: () => Promise<unknown>
   }
 ): void {
   const hostOrThrow = (event: { sender: Electron.WebContents }): BypassEmbedHost => {
@@ -79,13 +75,6 @@ export function registerBypassEmbedIpc(
   })
 
   ipcMain.handle(IpcChannels.bypassEmbedStatus, (event) => hostOrThrow(event).status())
-
-  // 测试群能力：没有注入就直接拒绝（不假装跑过）。
-  ipcMain.handle(IpcChannels.bypassEmbedGroupSelfTest, async (event) => {
-    hostOrThrow(event)
-    if (input.groupSelfTest === undefined) return { ok: false, step: 'unavailable', detail: '自测未接线', seconds: 0 }
-    return await input.groupSelfTest()
-  })
 
   // 生成帖子：产品侧注册了 runner 就转发；没注册如实回「未接线」，不假装跑过。
   ipcMain.handle(IpcChannels.bypassEmbedPostGeneration, async (event) => {

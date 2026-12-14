@@ -311,17 +311,6 @@ export const marketIntelligenceProductManifest = {
       dedupeUnit: 'occurrence',
       requestedBypassQuietHours: false
     }),
-    // 「测试群能力」（用户 2026-12-13）：读者自己按的自测跑完了，一句话报成或卡在哪。
-    // 去重键用群名 + 秒数：同一次自测只推一条，重跑算新的一次。
-    notificationEvent('market-intelligence.group-self-test.result', {
-      category: 'completed',
-      body: true,
-      requiresUserAction: false,
-      requestedDisruptionLevels: ['channel'],
-      dedupeKeyTemplate: 'group-self-test:{room}:{seconds}',
-      dedupeUnit: 'occurrence',
-      requestedBypassQuietHours: false
-    }),
     // 「生成帖子」（用户 2026-12-13 定为标准流程）：结果推手机，标题不带测试标记（它不再是测试链路）。
     // 申请只有手机一档；中心留痕由批准侧给（批准 `center + channel`）。
     // 去重键带本次时刻：一次生成一条，重跑算新的一次。不穿透免打扰。

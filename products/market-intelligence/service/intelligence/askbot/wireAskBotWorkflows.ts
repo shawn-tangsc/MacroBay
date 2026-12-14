@@ -1,12 +1,9 @@
 import type { AskBotWorkflow } from '@platform/desktop/main/bypassEmbed/bypassEmbedAskBot'
 import { setPostGenerationProgressReader, setPostGenerationRunner } from '@platform/desktop/main/bypassEmbed/bypassEmbedPostGenerationRunner'
-import { setSelfTestMemberSelector } from '@platform/desktop/main/bypassEmbed/bypassEmbedSelfTestMemberPolicy'
 
 import type { WorkLogStore } from '../store/workLogStore'
 import { createTaskGroupRegistry } from '../store/taskGroupRegistry'
-import { registerSelfTestWorkLogSink } from './registerSelfTestWorkLogSink'
 import { createPostGenerationRunner } from './postGenerationWorkflow'
-import { selfTestMemberSelectorOf } from './selfTestMemberPolicy'
 import { registerTaskGroupWithRoomId } from './taskGroupRoomRegistration'
 import { wireSubmitDeliveryPorts } from './submitDeliveryPorts'
 import { wirePostGenerationFallbackFinish } from './postGenerationFallbackFinish'
@@ -29,7 +26,7 @@ export function wireAskBotWorkflows(input: Readonly<{
   /** 任务群登记（第 1 段）：给数据库就自己建注册表；也可直接注入 registerTaskGroup。 */
   registerTaskGroup?: Parameters<typeof wirePostWorkflow>[0]['registerTaskGroup']
   database?: import('node:sqlite').DatabaseSync
-  /** 推手机（自测结论用）：不传就只写记录、不推——不假装推过。 */
+  /** 推手机（生成帖子与兜底收口用）：不传就只写记录、不推——不假装推过。 */
   submitNotification?: (request: import('@platform/notifications/contracts/notificationSubmitContracts').NotificationSubmitRequest) => Promise<unknown>
 }>): void {
   const registryRegister = input.registerTaskGroup ?? (input.database === undefined ? undefined : createTaskGroupRegistry(input.database).register)
@@ -40,17 +37,6 @@ export function wireAskBotWorkflows(input: Readonly<{
   const registerTaskGroup = registryRegister === undefined
     ? undefined
     : registerTaskGroupWithRoomId({ register: registryRegister })
-  // 「测试群能力」的结论落点：平台跑自测、这里写记录（平台不碰产品数据）。
-  registerSelfTestWorkLogSink({
-    workLog: input.workLog,
-    ...(input.log === undefined ? {} : { log: input.log }),
-    ...(input.submitNotification === undefined ? {} : { submitNotification: input.submitNotification })
-  })
-  /**
-   * 自测成员的选择口径（2026-12-13）：产品启动时注册进平台的选择位。
-   * **不注册就等于「挑不到」**，按钮会如实报「成员选择位未注册」——不兜底、不猜。
-   */
-  setSelfTestMemberSelector(selfTestMemberSelectorOf(input.workLog))
   /**
    * 「生成帖子」新线（2026-12-13）：不碰巳蛇现有发帖链路，另起一条走群任务运行时。
    * 素材从新闻库读，成员与留痕口径都在本文件旁边那个 runner 里。

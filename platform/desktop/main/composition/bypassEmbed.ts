@@ -17,7 +17,6 @@ import { productSkillsRootOf } from '../bypassEmbed/bypassEmbedProductSkills'
 import { getPlatformFetch } from '../../../network/platformFetch'
 import { dshProcessAccess } from '../dsh/dshProcessAccess'
 import { registerBypassEmbedIpc } from '../bypassEmbed/registerBypassEmbedIpc'
-import { createGroupSelfTestRunner } from '../bypassEmbed/createGroupSelfTestRunner'
 import { bootstrapGroupTaskRooms } from '../bypassEmbed/bypassEmbedHostRoomBootstrap'
 import {
   createBypassEmbedCredentialSource,
@@ -368,7 +367,7 @@ export function createBypassEmbedComposition(input: {
       })
       // 群任务运行时的共享 bootstrap（2026-12-13 从自测 runner 抽出：它属于群任务，不属于自测）
       bootstrapGroupTaskRooms({ ensureRunning, fetchImpl: getPlatformFetch() })
-      registerBypassEmbedIpc(ipcMain, { getMainWindow: input.getMainWindow, getHost: hostFor, groupSelfTest: createGroupSelfTestRunner({ ensureRunning, fetchImpl: getPlatformFetch() }) })
+      registerBypassEmbedIpc(ipcMain, { getMainWindow: input.getMainWindow, getHost: hostFor })
       registerBypassRosterIpc(ipcMain, createBypassRosterIpcApi({
         dshHome,
         root: config.root,

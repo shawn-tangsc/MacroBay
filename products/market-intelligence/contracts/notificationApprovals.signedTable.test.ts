@@ -69,7 +69,6 @@ const SIGNED_TABLE: Readonly<Record<string, Readonly<{
    */
   'market-intelligence.calendar.interpretation': { levels: ['center', 'toast', 'channel'], bypassQuietHours: false, surfaceGroup: 'calendar-events' },
   'market-intelligence.calendar.value-filled': { levels: ['center', 'toast', 'channel'], bypassQuietHours: false, surfaceGroup: 'calendar-events' },
-  'market-intelligence.group-self-test.result': { levels: ['center', 'channel'], bypassQuietHours: false },
   /**
    * 「生成帖子」新线（签署人 2026-12-13 签）：中心 + 手机，不批桌面与提示、不穿免打扰。
    *
