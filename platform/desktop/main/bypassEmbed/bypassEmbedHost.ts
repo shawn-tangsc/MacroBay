@@ -6,6 +6,7 @@ import { BYPASS_EMBED_MENU_CSS, BYPASS_EMBED_MENU_PROBE_JS, BYPASS_EMBED_PROBE_P
 import { BYPASS_EMBED_TEAM_CSS, BYPASS_EMBED_TEAM_PROBE_JS } from './bypassEmbedTeamShell'
 import { createFocusModeController, type FocusModeController } from './bypassEmbedFocusMode'
 import { BYPASS_EMBED_BUILTIN_DELETE_CSS, BYPASS_EMBED_BUILTIN_DELETE_GUARD_JS } from './bypassEmbedBuiltInBots'
+import { BYPASS_EMBED_PERF_PROBE_JS, BYPASS_EMBED_PERF_PROBE_PREFIX } from './bypassEmbedPerfProbe'
 
 import type { BypassEmbedProcess, BypassEmbedState } from './bypassEmbedProcess'
 
@@ -153,6 +154,11 @@ export function createBypassEmbedHost(input: {
    * 生产传 `<userData>/bypass-embed`。不传就不截图。
    */
   captureDir?: string
+  /**
+   * 计数器（`[perf-probe]` 每 5 秒一行）。**默认关**，只有开发期或显式开关打开——
+   * 它只诊断不修问题，正式版不许留（撤法写在 `bypassEmbedPerfProbe.ts` 头注）。
+   */
+  perfProbe?: boolean
 }): BypassEmbedHost {
   const createView = input.createView ?? (() =>
     new WebContentsView({
@@ -173,7 +179,13 @@ export function createBypassEmbedHost(input: {
 
   let view: WebContentsView | null = null
   let attached = false
+  /**
+   * 「因为不可见（0×0）被摘掉」与「因为离开页面（detach）被摘掉」要分开：
+   * 前者再来一个真矩形就该挂回去；后者迟到的 setBounds 不许把视图又挂回一个已经离开的页面。
+   */
+  let hiddenByBounds = false
   let lastRect: BypassEmbedRect | null = null
+  const perfProbe = input.perfProbe === true
   // 记「**哪个视图**加载过哪个地址」：只比 url 不比视图，视图被重建后就会跳过 loadURL 得到白视图。
   let loadedView: unknown = null
   let loadedUrl: string | null = null
@@ -184,8 +196,23 @@ export function createBypassEmbedHost(input: {
     const clamped = clampRectToWindow(rect, { width: content.width, height: content.height })
     lastRect = clamped
     if (clamped.width === 0 || clamped.height === 0) {
+      // 不可见就**真停**（用户 12-13 拍板）：摘掉视图，而不是只 setVisible(false) 让它继续在窗口里跑。
+      // 子进程与会话一律不动——DSH 的会话在子进程里，切回来是重新挂一块视图，不是重开一局。
       view.setVisible(false)
+      if (attached) {
+        input.window.contentView.removeChildView(view)
+        attached = false
+        hiddenByBounds = true
+        input.log?.('view-unmounted', { reason: 'hidden' })
+      }
       return
+    }
+    // 可见：**先挂、再摆**。先报 bounds 后挂会量到 0×0（12-05「视图跑到右边只露一条」那个形态）。
+    if (!attached) {
+      input.window.contentView.addChildView(view)
+      attached = true
+      hiddenByBounds = false
+      input.log?.('view-mounted', { reason: 'visible' })
     }
     view.setVisible(true)
     view.setBounds(clamped)
@@ -201,6 +228,9 @@ export function createBypassEmbedHost(input: {
     }
     view = createView()
     view.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+    // 双保险：就算视图还挂在窗口里，也让 Chromium 自己把后台页降频。
+    view.webContents.setBackgroundThrottling?.(true)
+    if (perfProbe) input.log?.('perf-probe-enabled', { everyMs: 5_000, switch: 'MACROBAY_BYPASS_PERF_PROBE' })
     // 覆盖它的两处界面：品牌（左上角 + 空态）与账号菜单里那两行。失效表现见各自模块头注。
     // 只 insertCSS、不改 DOM：它重渲染也不会把我们的字卷走。
     // 同一份 CSS 只保留一张表：SPA 内导航会反复触发，重注前先摘掉上一次的。
@@ -223,6 +253,11 @@ export function createBypassEmbedHost(input: {
     }
     // 只转发带我们前缀的那条：它自己页面的其它 warning 不进观潮日志。
     view.webContents.on('console-message', (details) => {
+      // 计数器那行走具名日志（`bypass-embed.view-console`），不和结构探针的告警混在一起。
+      if (details.message.startsWith(BYPASS_EMBED_PERF_PROBE_PREFIX)) {
+        if (perfProbe) input.log?.('view-console', { message: details.message.slice(0, 200) })
+        return
+      }
       if (details.message.startsWith(BYPASS_EMBED_PROBE_PREFIX)) console.warn(details.message)
     })
     // ── 白屏取证（2026-12-07）─────────────────────────────────────────────
@@ -277,8 +312,13 @@ export function createBypassEmbedHost(input: {
         })
       })
     }
+    // 计数器：只诊断。关着时一条都不注（默认关，见 bypassEmbedPerfProbe 头注的撤法）。
+    const injectPerfProbe = (): void => {
+      if (!perfProbe) return
+      void view?.webContents.executeJavaScript(BYPASS_EMBED_PERF_PROBE_JS).catch(() => undefined)
+    }
     view.webContents.on('dom-ready', () => { forensics('dom-ready') })
-    view.webContents.on('did-finish-load', () => { injectBrand(); injectProbe(); forensics('did-finish-load') })
+    view.webContents.on('did-finish-load', () => { injectBrand(); injectProbe(); injectPerfProbe(); forensics('did-finish-load') })
     // 白屏时日志一片安静是最难查的一种。这三个监听把「加载失败 / 渲染进程没了 / 证书错」变成具名日志；
     // url 一律脱敏（去掉 token 查询参数），不带令牌。
     const contents = view.webContents
@@ -347,10 +387,13 @@ export function createBypassEmbedHost(input: {
     },
     setBounds(rect) {
       lastRect = rect
-      if (view === null || !attached) return
+      if (view === null) return
+      // 因不可见摘掉的，真矩形来了就挂回去；离开页面（detach）之后迟到的矩形不许挂回来。
+      if (!attached && !hiddenByBounds) return
       applyBounds(rect)
     },
     detach() {
+      hiddenByBounds = false
       if (view === null || !attached) return
       input.window.contentView.removeChildView(view)
       attached = false
@@ -378,10 +421,13 @@ export function createBypassEmbedHost(input: {
       return { status }
     },
     status() {
-      if (!attached) return { status: 'idle' }
+      // 'idle' 的意思只有一个：**还没有视图**。隐藏摘掉视图不等于没建过——
+      // 那时子进程仍 ready、会话仍在，报 idle 会让界面以为这页从没接过。
+      if (view === null) return { status: 'idle' }
       return toBypassEmbedStatus(input.process.state())
     },
     dispose() {
+      hiddenByBounds = false
       if (view !== null && attached) {
         input.window.contentView.removeChildView(view)
         attached = false

@@ -49,6 +49,7 @@ import { resolveProductMcpTools } from '../mcp/productMcpTools'
 import { selectBypassOrphans, type BypassProcessSnapshot } from '../bypassEmbed/bypassEmbedWorkspace'
 import { startBypassEmbedHostAfterFirstFrame } from './bypassEmbedStartupStart'
 import { chiefAvatarOf } from '../bypassEmbed/bypassEmbedChiefAvatar'
+import { perfProbeEnabled } from '../bypassEmbed/bypassEmbedPerfProbe'
 import { join } from 'node:path'
 
 /**
@@ -329,7 +330,9 @@ export function createBypassEmbedComposition(input: {
       process,
       log: (event, fields) => getPlatformLog().log('info', `bypass-embed.${event}`, { ...(fields ?? {}) }),
       // 白屏取证：视图自捕获写 <userData>/bypass-embed/last-view.png（覆盖写，不需要时间戳）
-      captureDir: config.root
+      captureDir: config.root,
+      // 计数器：开发期默认开、打包版默认关（12-13 量那块视图空闲 33.6% 是谁在转；撤法在模块头注）
+      perfProbe: perfProbeEnabled(globalThis.process.env, input.isPackaged)
     })
     return host
   }
@@ -477,12 +480,6 @@ function listBypassCandidates(): BypassProcessSnapshot[] {
     })
 }
 
-/**
- * 读共用写法（唯一来源在 `products/.../analystSharedWriting.ts`，由构建期脚本渲染成文件）。
- *
- * 为什么读文件而不是 import：`platform/` 不许 import `@products/`（删掉产品包平台照样要能跑）。
- * 读不到就返回 undefined —— 调用方据此**不写预置**（不写一个少了共用写法的 chief）。
- */
 /**
  * 角色键 → 真实 bot id（`session-…`）。**每次现读**，不用启动时那份快照：
  * 自检与建角色是并发跑起来的，映射表的补齐（`bypass.roster.map-healed`）可能还没写回。

@@ -39,6 +39,7 @@ function fakeView() {
     completed,
     webContents: {
       setWindowOpenHandler: vi.fn(),
+      setBackgroundThrottling: vi.fn(),
       on: vi.fn((event: string, handler: (...args: never[]) => void) => {
         const list = handlers.get(event) ?? []
         list.push(handler)
@@ -117,9 +118,10 @@ describe('视图随可见性收起与挂回', () => {
 
     expect(view.setVisible).toHaveBeenLastCalledWith(true)
     expect(view.setBounds).toHaveBeenLastCalledWith({ x: 5, y: 6, width: 640, height: 480 })
-    // 只加过一次子视图、从未移除：切走切回不等于销毁重建。
-    expect(window.contentView.addChildView).toHaveBeenCalledTimes(1)
-    expect(window.contentView.removeChildView).not.toHaveBeenCalled()
+    // 切走摘掉、切回挂上：同一块视图（没有重建），一摘一挂各一次。
+    expect(window.contentView.addChildView).toHaveBeenCalledTimes(2)
+    expect(window.contentView.removeChildView).toHaveBeenCalledTimes(1)
+    expect(view.webContents.close).not.toHaveBeenCalled()
   })
 
   it('尺寸超过窗口内容区时夹住（不会画到页头/侧栏上）', async () => {
@@ -423,5 +425,149 @@ describe('白屏真因：cookie 叠加到 431（2026-12-07）', () => {
     const logged = events.find((entry) => entry.event === 'load-http-431')
     expect(logged?.fields).toMatchObject({ status: 431, url: 'http://127.0.0.1:58374/' })
     expect(JSON.stringify(logged?.fields)).not.toContain('ijUZ')
+  })
+})
+
+/**
+ * L1：不可见就真停（用户 12-13 拍板：隐藏即从窗口摘掉视图，不许只 setVisible(false)）。
+ *
+ * 判据是**视图还在不在窗口的 contentView 子视图里**——不是 setVisible 的入参。
+ * 反向判据：去掉 `removeChildView`，第一条就红（视图仍在 children 里）。
+ */
+describe('不可见就真停：隐藏即从 window 摘掉视图（2026-12-13 L1）', () => {
+  it('0×0 → 视图从 contentView 里摘掉（不只是 setVisible(false)）', async () => {
+    const window = fakeWindow()
+    const view = fakeView()
+    const events: Array<{ event: string; fields?: Record<string, unknown> }> = []
+    const host = createBypassEmbedHost({
+      window: window as never,
+      process: readyProcess(),
+      createView: () => view as never,
+      log: (event, fields) => events.push({ event, fields })
+    })
+    await host.attach({ x: 10, y: 20, width: 900, height: 700 })
+    expect(window.children).toContain(view)
+
+    host.setBounds({ x: 0, y: 0, width: 0, height: 0 })
+
+    expect(window.children).not.toContain(view)
+    expect(window.contentView.removeChildView).toHaveBeenCalledWith(view)
+    expect(view.setVisible).toHaveBeenLastCalledWith(false)
+    expect(events.map((entry) => entry.event)).toContain('view-unmounted')
+    // 摘视图不是关视图：webContents 不许关，子进程与会话都不动。
+    expect(view.webContents.close).not.toHaveBeenCalled()
+  })
+
+  it('切回可见 → 只重新挂一次，bounds 等于传入矩形（不能先报 bounds 后挂）', async () => {
+    const window = fakeWindow()
+    const view = fakeView()
+    const host = createBypassEmbedHost({
+      window: window as never,
+      process: readyProcess(),
+      createView: () => view as never
+    })
+    await host.attach({ x: 10, y: 20, width: 900, height: 700 })
+    host.setBounds({ x: 0, y: 0, width: 0, height: 0 })
+    expect(window.children).toHaveLength(0)
+
+    host.setBounds({ x: 7, y: 8, width: 620, height: 460 })
+    expect(window.children).toEqual([view])
+    expect(window.contentView.addChildView).toHaveBeenCalledTimes(2)
+    expect(view.setBounds).toHaveBeenLastCalledWith({ x: 7, y: 8, width: 620, height: 460 })
+
+    // 同一矩形重复上报不许重复挂（重复挂会让同一视图叠两层，点一次触发两次）。
+    host.setBounds({ x: 7, y: 8, width: 620, height: 460 })
+    host.setBounds({ x: 7, y: 8, width: 620, height: 460 })
+    expect(window.contentView.addChildView).toHaveBeenCalledTimes(2)
+  })
+
+  it('离开页面（detach）之后，迟到的 setBounds 不会把视图又挂回去', async () => {
+    const window = fakeWindow()
+    const view = fakeView()
+    const host = createBypassEmbedHost({
+      window: window as never,
+      process: readyProcess(),
+      createView: () => view as never
+    })
+    await host.attach({ x: 10, y: 20, width: 900, height: 700 })
+    host.detach()
+    host.setBounds({ x: 10, y: 20, width: 900, height: 700 })
+    expect(window.children).toHaveLength(0)
+    expect(window.contentView.addChildView).toHaveBeenCalledTimes(1)
+  })
+
+  it('建视图时打开后台节流（双保险：摘掉之外再让 Chromium 自己降频）', async () => {
+    const window = fakeWindow()
+    const view = fakeView()
+    const host = createBypassEmbedHost({
+      window: window as never,
+      process: readyProcess(),
+      createView: () => view as never
+    })
+    await host.attach({ x: 0, y: 0, width: 100, height: 100 })
+    expect(view.webContents.setBackgroundThrottling).toHaveBeenCalledWith(true)
+  })
+})
+
+/**
+ * 计数器：只诊断，正式版不许留。
+ *
+ * 判据：开着时 did-finish-load 注入一段 `[perf-probe]` 脚本，页面每 5 秒打一行，
+ * 主进程把它记成 `view-console`（不走 console.warn，免得和结构探针的告警混在一起）。
+ * 关着（默认、打包版）时一条都不注——反向判据：去掉开关，第二条就红。
+ */
+describe('计数器 perf-probe（量完就撤）', () => {
+  it('打开时注入探针，并把 [perf-probe] 行记成 view-console', async () => {
+    const window = fakeWindow()
+    const view = fakeView()
+    const events: Array<{ event: string; fields?: Record<string, unknown> }> = []
+    const host = createBypassEmbedHost({
+      window: window as never,
+      process: readyProcess(),
+      createView: () => view as never,
+      perfProbe: true,
+      log: (event, fields) => events.push({ event, fields })
+    })
+    await host.attach({ x: 0, y: 0, width: 100, height: 100 })
+    expect(events.map((entry) => entry.event)).toContain('perf-probe-enabled')
+
+    for (const handler of view.handlers.get('did-finish-load') ?? []) (handler as () => void)()
+    const injected = view.webContents.executeJavaScript.mock.calls.map((call) => String(call[0]))
+    expect(injected.some((code) => code.includes('[perf-probe]'))).toBe(true)
+
+    const forward = view.handlers.get('console-message')?.[0]
+    forward!({ message: '[perf-probe] raf=0 timer=12 long=3 dom=810' } as never)
+    const line = events.find((entry) => entry.event === 'view-console')
+    expect(String(line?.fields?.message)).toContain('raf=0')
+  })
+
+  it('默认关（打包版）→ 一条探针都不注，也没有 [perf-probe] 转发', async () => {
+    const window = fakeWindow()
+    const view = fakeView()
+    const events: Array<{ event: string; fields?: Record<string, unknown> }> = []
+    const host = createBypassEmbedHost({
+      window: window as never,
+      process: readyProcess(),
+      createView: () => view as never,
+      log: (event, fields) => events.push({ event, fields })
+    })
+    await host.attach({ x: 0, y: 0, width: 100, height: 100 })
+    for (const handler of view.handlers.get('did-finish-load') ?? []) (handler as () => void)()
+    const injected = view.webContents.executeJavaScript.mock.calls.map((call) => String(call[0]))
+    expect(injected.some((code) => code.includes('[perf-probe]'))).toBe(false)
+
+    const forward = view.handlers.get('console-message')?.[0]
+    forward!({ message: '[perf-probe] raf=0 timer=12 long=3 dom=810' } as never)
+    expect(events.some((entry) => entry.event === 'view-console')).toBe(false)
+  })
+})
+
+describe('perfProbe 开关：开发期默认开、打包版默认关、env 可强开强关', () => {
+  it('三档', async () => {
+    const { perfProbeEnabled } = await import('./bypassEmbedPerfProbe')
+    expect(perfProbeEnabled({}, false)).toBe(true)
+    expect(perfProbeEnabled({}, true)).toBe(false)
+    expect(perfProbeEnabled({ MACROBAY_BYPASS_PERF_PROBE: '1' }, true)).toBe(true)
+    expect(perfProbeEnabled({ MACROBAY_BYPASS_PERF_PROBE: '0' }, false)).toBe(false)
   })
 })
