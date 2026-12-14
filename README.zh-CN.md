@@ -326,6 +326,12 @@ MacroBay 是你所配置供应商的客户端。AGPL-3.0 许可证覆盖代码�
 Electron 41 · React 19 · TypeScript 5.8 · pnpm 10。本地 AI 开发笔记可能放在 `AGENTS.md`；
 该文件不属于公开仓库的一部分。
 
+## 致谢
+
+这一版把底层 AI 引擎换成了 **DeepSeek Harness（DSH）**，并把 **DS-Bot** 的多 agent 团队体系引了进来
+（十二生肖角色、角色之间的群任务交接、过程记录）。**特别鸣谢 DeepSeek Harness 与 DS-Bot**——它们的
+地基让上面这些成为可能。
+
 ## 许可证
 
 [AGPL-3.0](./LICENSE) © 2026 MacroBay contributors

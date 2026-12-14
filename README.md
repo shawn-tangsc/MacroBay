@@ -375,6 +375,12 @@ Early feedback shapes the roadmap directly: what gets added, and what gets dropp
 Electron 41 · React 19 · TypeScript 5.8 · pnpm 10. Local AI development notes may live in
 `AGENTS.md`; that file is not part of the public repository.
 
+## Acknowledgements
+
+This release replaces the underlying AI engine with **DeepSeek Harness (DSH)** and brings in the **DS-Bot**
+multi-agent team model (the zodiac roles, group-task hand-offs between them, and the process records).
+**With special thanks to DeepSeek Harness and DS-Bot** — their foundations are what made the above possible.
+
 ## License
 
 [AGPL-3.0](./LICENSE) © 2026 MacroBay contributors
