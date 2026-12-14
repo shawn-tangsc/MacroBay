@@ -237,7 +237,7 @@ export async function runSessionOpenDialogue(deps: SessionDialogueDeps): Promise
       const gapLine = missingNames.length === 0
         ? ''
         : answers.length === 0
-          ? `\n\n## 这次**没给到**的读数（它们没读到，不是「市场没有」）\n${missingNames.join('、')}\n\n正文**开头就把它一次说完**：先给这一档的结论，再点名缺的是哪几条读数；后面各段不要再提这串缺口。`
+          ? `\n\n## 这次**没给到**的读数（它们没读到，不是「市场没有」）\n${missingNames.join('、')}\n\n正文**开头就把它一次说完**：先点名缺的是哪几条读数；结论由最后那一问给，组装时排到最前；后面各段不要再提这串缺口。`
           : `\n\n## 这一问**没给到**的读数（只作你的判断依据）\n${missingNames.join('、')}\n\n正文里**不要复述**这串缺口——它已经在开头说过一次了。`
       return `${text}\n\n## 这次可用的读数（只用这些）\n${slice.lines.join('\n')}${gapLine}`
     }

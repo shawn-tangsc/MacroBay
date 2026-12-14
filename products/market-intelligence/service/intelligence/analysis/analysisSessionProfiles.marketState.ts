@@ -16,7 +16,9 @@ const MARKET_STATE_METRICS: Readonly<Record<string, readonly string[]>> = Object
   // 观察点：只带「延续 / 瓦解」要看的窗口。
   watch: ['price-return-24h', 'price-return-3d', 'dollar-index-return-24h', 'relative-return-2h', 'gold-price-usd-oz'],
   plan: [],
-  chip: []
+  chip: [],
+  // 结论这一问不再取数：它读的是前面几问已经给出的判断（问在最后、排在读者正文最前）。
+  conclusion: []
 })
 
 /** 子鼠每问要的是哪一族读数：切出 0 条时写成具名缺口，不画空段落。 */
@@ -31,13 +33,17 @@ const MARKET_STATE_FAMILIES: Readonly<Record<string, SessionQuestionFamily>> = O
 /** 盘口（酉鸡）：五问，前两问是骨架。 */
 export const marketStateProfile: SessionProfile = Object.freeze({
   id: 'market-state',
-  questions: specsOf(MARKET_STATE_QUESTIONS, MARKET_STATE_METRICS, ['move', 'nature'], [], MARKET_STATE_FAMILIES),
+  questions: specsOf(MARKET_STATE_QUESTIONS, MARKET_STATE_METRICS, ['move', 'nature', 'conclusion'], [], MARKET_STATE_FAMILIES),
   narrative: {
     labels: 'market-state' as const,
     sections: [
-      { key: 'previous' as const, from: ['move'] as const },
-      // 结构与来路合成一段：六问本身不合并，只有叙述段合并（结构与来路连起来读才成立）。
-      { key: 'judgement' as const, from: ['nature', 'sync'] as const },
+      /**
+       * 读者看到的第一段＝**结论/操作建议**（用户 2026-12-14：问的时候从后往前问，
+       * 组装的时候把操作建议放开头）。`conclusion` 那一问问在最后，这里排到最前。
+       */
+      { key: 'previous' as const, from: ['conclusion'] as const },
+      // 依据：谁在动 + 结构 + 来路。这一步先是事实，判断是它的延伸。
+      { key: 'judgement' as const, from: ['move', 'nature', 'sync'] as const },
       { key: 'expectation' as const, from: ['watch'] as const },
       { key: 'plan' as const, from: ['plan'] as const }
     ] as const

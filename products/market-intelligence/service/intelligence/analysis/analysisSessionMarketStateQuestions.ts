@@ -9,8 +9,8 @@ import type { SessionOpenQuestion } from './analysisSessionDialoguePrototype'
 export const MARKET_STATE_QUESTIONS: readonly SessionOpenQuestion[] = Object.freeze([
   {
     id: 'move',
-    zh: '第一句**直接给现在的操作建议**：从「继续做 / 降频 / 停手」里选一句，紧跟一句读者能照着做的动作（例如「继续做：按方向行给的那一边，维持现在的节奏，不新开」）——**这里的「做」指方向行给的那一边（偏空就是空头那一侧，偏多就是风险资产多头那一侧）；子鼠给方向，但不给点位、不给买卖时机与价位，也不叫你反手**；**第一句不出现档位名，也不出现任何数字或百分比**。第二句**一次性点名这次缺的是哪几条读数**（用「15 分钟价格收益」这类读者说法），**只在开头说这一次，后面各段不许再提**。第三句起再说依据：现在属于哪一档、由哪一层主导，以及谁在动、谁在背离。说现在的事就写「现在」，说前一次就写「刚才」或「上一次」。只用这次给到的读数；某条腿没有读数就说它缺，不拿别的腿替它，也不许把「这次没给到我」说成「市场上没有读数」。',
-    en: 'The first sentence gives **the operational call for right now**: pick one of 继续做 / 降频 / 停手 and follow it with an action the reader can actually carry out (for example "继续做：on the side the direction line gives, keep the current pace, open nothing new") — **"继续做" means the side the direction line names (a bearish line means the short side, a bullish line means the risk-asset long side); the judgement gives a direction but no price levels, no entry timing and no prices, and never tells you to flip**; **no tier name, no figures and no percentages in that first sentence**. The second sentence names **once** which readings are missing this time (reader wording such as "15-minute return"), and that is the only place the gap list appears — never repeat it in later sections. From the third sentence on give the evidence: which tier this is, which layer is driving it, and which assets are moving together — for BTC, ETH, the Nasdaq 100, the dollar and gold: who is moving the same way, who is diverging. Say now for what is happening and just now or last time for the previous reading. ”**Use the word resonance only when at least three legs have readings**; otherwise say plainly that only crypto is trading and the other legs are closed or not updated, and do not draw a direction from it. Use only the readings given here; if a leg has no reading, say it is missing instead of standing in for it.'
+    zh: '现在谁在动、朝哪个方向？先看这一拍各条腿的方向。第二句**一次性点名这次缺的是哪几条读数**（用「15 分钟价格收益」这类读者说法），**只在开头说这一次，后面各段不许再提**。然后说现在哪些资产在一起动：BTC、ETH、纳指、美元、黄金，谁跟谁同向、谁在背离。说现在的事就写「现在」，说前一次就写「刚才」或「上一次」。只用这次给到的读数；某条腿没有读数就说它缺，不拿别的腿替它，也不许把「这次没给到我」说成「市场上没有读数」。',
+    en: 'Who is moving right now, and which way? Start with this beat\'s direction on every leg. The second sentence names **once** which readings are missing this time (reader wording such as "15-minute return"), and that is the only place the gap list appears — never repeat it in later sections. Then say which assets are moving together — for BTC, ETH, the Nasdaq 100, the dollar and gold: who is moving the same way, who is diverging. Say now for what is happening and just now or last time for the previous reading. Use only the readings given here; if a leg has no reading, say it is missing instead of standing in for it, and never turn "not given to me this time" into "the market has no reading".'
   },
   {
     id: 'nature',
@@ -32,6 +32,13 @@ export const MARKET_STATE_QUESTIONS: readonly SessionOpenQuestion[] = Object.fre
     id: 'chip',
     zh: '只回答一行：方向：偏多/偏空/震荡。判不出方向写「暂不判断」，不要写成「震荡」。',
     en: 'One line only: direction and confidence. If the direction cannot be judged, write 暂不判断, not 震荡; if the confidence is unsure, write low and say why in one sentence.'
+  },
+  {
+    // 结论/操作建议：**问在最后**（前面几问已经有事实、结构、来路、作废条件与方向），
+    // 但组装给读者时排在最前（`narrative.sections.previous` 取它）。
+    id: 'conclusion',
+    zh: '现在给读者那句话：**第一句就是现在的操作建议**——从「继续做 / 降频 / 停手」里选一句，紧跟一句读者能照着做的动作（例如「继续做：按方向行给的那一边，维持现在的节奏，不新开」）。「做」指方向行给的那一边（偏空就是空头那一侧，偏多就是风险资产多头那一侧）；子鼠给方向，但不给点位、不给买卖时机与价位，也不叫你反手。这一句**不出现档位名，也不出现任何数字或百分比**；档位、哪一层主导、谁同向谁背离都留在前面几问里，不要在这里重复。判不出时这一句写「停手」。',
+    en: 'Now write the line the reader opens with: **the first sentence is the operational call for right now** — pick one of 继续做 / 降频 / 停手 and follow it with an action the reader can actually carry out (for example "继续做：on the side the direction line gives, keep the current pace, open nothing new"). 做 means the side the direction line names (a bearish line means the short side, a bullish line the risk-asset long side); the judgement gives a direction but no price levels, no entry timing and no prices, and never tells the reader to flip. **No tier name, no figures and no percentages in that sentence**; keep the tier, the driving layer and who is moving where in the earlier answers — do not repeat them here. When it cannot be judged, that sentence is 停手.'
   },
   {
     id: 'plan',

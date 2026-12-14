@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { MARKET_STATE_QUESTIONS } from './analysisSessionMarketStateQuestions'
+import { marketStateProfile } from './analysisSessionProfiles.marketState'
 import { marketStateWeeklyProfile } from './analysisSessionProfiles.marketStateWeekly'
 import { runSessionOpenDialogue } from './analysisSessionDialogueRun'
 
@@ -22,7 +23,6 @@ const moveQuestion = MARKET_STATE_QUESTIONS.find(question => question.id === 'mo
 
 describe('题面：开场先给结论，缺口只说一次', () => {
   it('asks the opening answer for the conclusion first, then the missing readings once', () => {
-    expect(moveQuestion.zh).toContain('直接给现在的操作建议')
     expect(moveQuestion.zh).toContain('一次性点名这次缺的是哪几条读数')
     expect(moveQuestion.zh).toContain('只在开头说这一次，后面各段不许再提')
     // 旧口径「第一句不许出现窗口词」会让缺口清单根本写不出来，已换掉。
@@ -55,14 +55,18 @@ describe('题面：开场先给结论，缺口只说一次', () => {
   })
 })
 describe('四段的先后：结论 → 依据 → 作废条件 → 动作', () => {
-  it('makes the opening line the operational call, not the tier name', () => {
-    // 用户 2026-12-14：「我觉得你的结论应该是现在的操作建议」。
-    expect(moveQuestion.zh).toContain('直接给现在的操作建议')
-    expect(moveQuestion.zh).toContain('继续做 / 降频 / 停手')
-    expect(moveQuestion.zh).toContain('不出现档位名')
-    // 档位与主导层挪到依据里，不许再当结论句的主语。
-    expect(moveQuestion.zh).toContain('第三句起再说依据')
-    expect(moveQuestion.zh).not.toContain('第一句先给**这一档的结论**')
+  it('asks the conclusion last, and makes it the operational call', () => {
+    // 用户 2026-12-14：问的时候从后往前问，组装时才把操作建议放开头。
+    const order = MARKET_STATE_QUESTIONS.map(question => question.id)
+    const conclusion = MARKET_STATE_QUESTIONS.find(question => question.id === 'conclusion')!
+    expect(conclusion.zh).toContain('第一句就是现在的操作建议')
+    expect(conclusion.zh).toContain('继续做 / 降频 / 停手')
+    expect(conclusion.zh).toContain('不出现档位名')
+    // 结论排在事实（move）之后：没有上下文就不许先下判断。
+    expect(order.indexOf('conclusion')).toBeGreaterThan(order.indexOf('move'))
+    expect(order.indexOf('conclusion')).toBeGreaterThan(order.indexOf('chip'))
+    // 事实那一问不再负责给结论。
+    expect(moveQuestion.zh).not.toContain('第一句就是现在的操作建议')
   })
 
   it('keeps plan to the specifics instead of restating the opening call', () => {
@@ -92,10 +96,11 @@ describe('动作不默认多头', () => {
 
   it('ties the action to the direction line, not to an assumed long book', () => {
     // 用户 2026-12-14：子鼠有方向行（偏多/偏空/震荡），动作说的是那一侧的仓位与节奏。
-    expect(moveQuestion.zh).toContain('指方向行给的那一边')
-    expect(moveQuestion.zh).toContain('不叫你反手')
+    const conclusion = MARKET_STATE_QUESTIONS.find(question => question.id === 'conclusion')!
+    expect(conclusion.zh).toContain('指方向行给的那一边')
+    expect(conclusion.zh).toContain('不叫你反手')
     // 「子鼠不判断方向」这个说法是错的：方向由方向行给，只是不给点位与时机。
-    expect(moveQuestion.zh).not.toContain('子鼠不判断方向')
+    expect(conclusion.zh).not.toContain('子鼠不判断方向')
     expect(plan.zh).toContain('动作跟着方向行走')
     expect(plan.zh).toContain('不叫你反手')
     const weeklyAction = marketStateWeeklyProfile.questions.find(question => question.id === 'action')!
@@ -108,5 +113,33 @@ describe('动作不默认多头', () => {
     // 「拿着」「不新加」这类默认多头的示例已经换成中性说法。
     expect(all).not.toContain('原来的仓位照常拿着')
     expect(all).not.toContain('不新加')
+  })
+})
+
+describe('问序与给读者的段序是两件事', () => {
+  it('assembles the reader version with the conclusion first, evidence after it', () => {
+    const sections = marketStateProfile.narrative.sections
+    expect(sections.map(section => section.key)).toEqual(['previous', 'judgement', 'expectation', 'plan'])
+    // 第一段是结论（最后问的那一问），依据在它后面。
+    expect(sections[0]!.from).toEqual(['conclusion'])
+    expect(sections[1]!.from).toEqual(['move', 'nature', 'sync'])
+  })
+
+  it('keeps the gap in the first asked question, not in the conclusion', async () => {
+    const captured = new Map<string, string>()
+    await runSessionOpenDialogue({
+      language: 'zh-CN',
+      questions: { id: 'market-state', questions: MARKET_STATE_QUESTIONS },
+      slices: [
+        { id: 'move', lines: ['BTC 15 分钟收益 0.08%'], facts: [fact('price-return-15m', 0.08)], missing: ['3 天价格收益'], family: undefined }
+      ] as never,
+      snapshotNumbers: [0.08],
+      now: () => 0,
+      invoke: vi.fn(async ({ questionId, messages }: { questionId: string; messages: readonly { content: string }[] }) => {
+        captured.set(questionId, messages.map(message => message.content).join('\n'))
+        return { ok: true as const, text: questionId === 'chip' ? '方向：暂不判断' : '一段话。' }
+      })
+    })
+    expect(captured.get('conclusion') ?? '').not.toContain('开头就把它一次说完')
   })
 })
