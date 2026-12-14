@@ -11,11 +11,17 @@
  * 3. 有记录数（`detailRef.records`，0 也算「说过有几条」）；
  * 4. 对账过（`detailRef.reconciled`）。
  * 小道童那一行例外（用户 2026-12-13）：它第二行放群名，没对象也要在殿里。
+ *
+ * **进行中与失败一定留（用户 2026-12-15）**：`running` 那行还没有摘要（摘要在结论落库后才算得出来），
+ * `failed` 那行可能一条内容都没有——但「它现在在跑」「它失败了」本身就是读者要看的，不能因为
+ * 「看不出内容」被删掉。这条只放开这两个状态：`skipped` 仍按老规矩不进殿（12-11 定的边界）。
  */
 import { WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE } from './workLogFacts'
 
 export type WorkLogListFacts = Readonly<{
   actorKey: string
+  /** 行状态：`running` / `failed` 必留；`skipped` 不因这条进殿。 */
+  status?: string
   titleParams: Readonly<Record<string, unknown>>
   summary?: string
   recordCount?: number
@@ -33,6 +39,8 @@ export function hasReportableObjectOf(facts: WorkLogListFacts): boolean {
 export function isReportableWorkLogOf(facts: WorkLogListFacts): boolean {
   // 小道童的测试单没有「干支 · 场所」，第二行就是群名——不能因为没对象就整行消失。
   if (facts.actorKey === 'chief') return true
+  // 进行中与失败：状态本身就是内容，不拿「有没有对象/摘要」再判一次。
+  if (facts.status === 'running' || facts.status === 'failed') return true
   if (hasReportableObjectOf(facts)) return true
   const summary = textOf(facts.summary)
   if (summary !== '' && !summary.includes(WORK_LOG_SUMMARY_UNAVAILABLE)) return true

@@ -5,6 +5,7 @@ import { capitalWorkLogContentOfRun } from './capitalWorkLogContentOfRun'
 import { analysisWorkLogContentOfRun } from './analysisWorkLogContentOfRun'
 import { fearGreedWorkLogContentOfRun } from './fearGreedWorkLogContentOfRun'
 import { newsWorkLogContentOfRun } from './workLogNewsContent'
+import { marketStateWorkLogContentOfRun } from './marketStateWorkLogContentOfRun'
 import { isSessionOpenTrigger } from './sessionOpenWorkLogContent'
 import { sessionOpenRowContent } from './workLogLateRows'
 import { runTokensOf, type RunCallUsage } from './workLogRunTokens'
@@ -35,6 +36,12 @@ export function runContentOf(input: Readonly<{
   const content = dragonWorkLogContentOfRun(database, runId)  // 辰龙：快照里主指标 + 读数
     ?? capitalWorkLogContentOfRun(database, runId)  // 未羊：资金面，从本跑快照算，不继承触发行
     ?? analysisWorkLogContentOfRun(database, runId)  // 戌狗：永续持仓与资金费率，读不到不留占位
+    /**
+     * 子鼠（2026-12-15）：这条分支**从来没接上过**——`marketStateWorkLogContentOfRun` 早就写好了，
+     * 但 `runContentOf` 里没有它，于是子鼠的运行行只剩 `payload.tokens`、`title_params` 是 `{}`，
+     * 被「可汇报」判据筛掉：殿里只有规则触发行看得见，手动跑的成功行一条都看不见。
+     */
+    ?? marketStateWorkLogContentOf(database, runId)
     // 酉鸡：盘口成功那行写四段正文前两段；取不到就不写 summary（产品裁决 2026-12-11）。
     ?? (status === 'succeeded' && isSessionOpenTrigger(triggerKey) ? sessionOpenRowContent(database, runId) : undefined)
     // 寅虎：情绪研判，读不到留空 + completeness（Chief 2026-12-11）。
@@ -45,4 +52,14 @@ export function runContentOf(input: Readonly<{
   const tokens = runTokensOf(database, runId, input.runUsagesOf?.(runId))
   if (tokens === undefined) return content
   return { ...(content ?? {}), payload: { ...(content?.payload ?? {}), tokens } }
+}
+
+/** 子鼠：`content` 三个分支只取有内容那一支；不适用/读不到都当作「这一支没内容」。 */
+function marketStateWorkLogContentOf(database: DatabaseSync, runId: string): RunContent | undefined {
+  const content = marketStateWorkLogContentOfRun(database, runId)
+  if (content.kind !== 'content') return undefined
+  return {
+    ...(Object.keys(content.titleParams).length === 0 ? {} : { titleParams: content.titleParams }),
+    ...(Object.keys(content.payload).length === 0 ? {} : { payload: content.payload })
+  }
 }
