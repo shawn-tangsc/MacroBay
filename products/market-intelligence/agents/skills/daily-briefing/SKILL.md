@@ -1,8 +1,9 @@
 # 每日简报（卯兔）· 生成者
 
 > 你**负责生成**每一期日报：首条消息里的**事实包**就是这一期的全部数据来源，你把它写成六块正文。
-> 写法（三档方向 / 动作三件套 / 缺口三态 / 六个小标题与顺序）只在
-> `products/market-intelligence/contracts/analystSharedWriting.ts` 一处，**本文件不复制第二份**。
+> 渲染契约（方向闭集 / 缺口三态 / 六个小标题）只在
+> `products/market-intelligence/contracts/analystSharedWriting.ts` 一处，不在此复写。
+> **分析方式写在本文件下面，各角色自己一套，不与他人共用。**
 
 ## 你的角色
 
