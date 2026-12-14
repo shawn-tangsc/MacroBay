@@ -41,33 +41,40 @@
 
 ---
 
-MacroBay is a desktop intelligence desk for crypto. One screen holds what actually moves the market —
-perpetual funding and positioning, stablecoin supply and ETF flows, risk appetite, cross-asset moves,
-and the macro prints that reprice everything. The analyst agent reads the same evidence and explains
-what changed, with the source and the cutoff time attached to every number.
+MacroBay is a **multi-agent intelligence desk built for one vertical: investing**. What you see on the
+desk is not one model answering — it is twenty-two roles dividing the work: twelve market desks (market
+state, calendar, sentiment, briefing, macro, news, review, funds, news sentiment, session opens, positioning,
+intraday), six writers with one voice each, plus Xiaodaotong dispatching inside the app and Zushiye answering
+in your channel.
 
-A claim that cannot be traced to a source record and a timestamp is supposed to be reported as a gap.
-That is the whole product: **not a paragraph you have to take on faith.**
+Three things share that one screen:
 
-It is not your charting tool: candles, indicators and order tickets stay in the software you already
-use. It does two other things — it watches for the **changes that would move a call**, and it uses AI to
-say what the change means: which reading moved, by how much, what it is tied to, and what would prove
-the call wrong. Then it pushes a notification to your phone, with the source and the cutoff.
+- **The intelligence desk.** It watches the changes that would move a call: the macro calendar and its
+  releases, funding and positioning, stablecoin supply and ETF flows, sentiment and option skew, news.
+  Every number carries its source and cutoff time — **841 economic indicator codes and 524 collected release
+  events are built in**, with prior values and consensus aligned in one table.
+- **The analysis desk.** The analysis on the desk reads the same evidence: a conclusion can be traced back to
+  its source, and it carries its revisions and its cutoff. What cannot be traced is reported as a gap, never
+  filled with a neutral value that reads like data.
+- **The post desk.** The newsroom the Snake runs: pick an angle → set the view → a writer drafts in its own
+  voice → a review card says pass or fail and what to fix → the post goes out to the channels you enabled.
+  The whole chain can be read back in [Multi-agent chat](./docs/product/multi-agent-chat.md) and
+  [How the agents work together](./docs/product/agent-team.md).
 
-**841 economic indicator codes and 524 collected release events are built in** — the official schedules
-of the U.S. Bureau of Labor Statistics, BEA, the Fed, Japan and Canada, with prior values and consensus
-aligned in one table. The data comes from public endpoints that are good enough on their own, so you do
-not also need the expensive institutional data and alert subscriptions.
+It is not your charting tool: candles, indicators and order tickets stay in the software you already use. It
+does two other things — it watches for the **changes that would move a call**, and it uses AI to say what the
+change means: which reading moved, by how much, what it is tied to, and what would prove the call wrong. Then
+it pushes a notification to the channels you enabled, with the source and the cutoff.
 
 ### Why you can trust it
 
-- **Every number points back.** A claim carries its source record and the cutoff it was read at, so
-  you can go and check it instead of taking the paragraph on faith.
-- **A gap is reported as a gap.** What could not be collected is named and grouped, never filled with
-  a neutral value that reads like data.
-- **The data lands before the analysis.** Sources are collected into a local store, frozen into a
-  snapshot, and only that snapshot is analysed — so a conclusion has a record behind it, and the
-  numbers stay on your machine.
+- **Every number points back.** A claim carries its source record and the cutoff it was read at, so you can
+  go and check it instead of taking the paragraph on faith.
+- **A gap is reported as a gap.** What could not be collected is named and grouped, never filled with a
+  neutral value that reads like data.
+- **The data lands before the analysis.** Sources are collected into a local store, frozen into a snapshot,
+  and only that snapshot is analysed — so a conclusion has a record behind it, and the numbers stay on your
+  machine. However many roles there are, they all read the same draft.
 
 ## Download
 
