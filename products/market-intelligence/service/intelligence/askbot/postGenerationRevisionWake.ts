@@ -99,18 +99,18 @@ function pendingOf(item: Readonly<{ workKey: string; revision: number; payload?:
   const payload = item.payload ?? {}
   const revise = typeof payload.revise === 'object' && payload.revise !== null ? payload.revise as Record<string, unknown> : {}
   if (revise.wake !== REVISION_WAKE_PENDING) return undefined
-  const delivery = typeof payload.delivery === 'object' && payload.delivery !== null ? payload.delivery as Record<string, unknown> : {}
-  if (delivery.state === 'sent') return undefined
+  /**
+   * 只认**改版**的投递轴（`revise.delivery`，带版本）；`payload.delivery` 是原帖那一份，
+   * 拿它判会把「原帖已发」误当成「这一版改版已发」（2026-12-15 06:40 同一个坑）。
+   */
+  const revisionDelivery = typeof revise.delivery === 'object' && revise.delivery !== null ? revise.delivery as Record<string, unknown> : {}
+  const version = typeof revise.version === 'number' ? revise.version : item.revision
+  if (revisionDelivery.version === version && revisionDelivery.state === 'sent') return undefined
   const post = typeof payload.post === 'object' && payload.post !== null ? payload.post as Record<string, unknown> : {}
   const title = typeof post.title === 'string' ? post.title : ''
   const body = typeof post.body === 'string' ? post.body : ''
   if (body.trim() === '') return undefined
-  return {
-    workKey: item.workKey,
-    version: typeof revise.version === 'number' ? revise.version : item.revision,
-    title,
-    body
-  }
+  return { workKey: item.workKey, version, title, body }
 }
 
 /**

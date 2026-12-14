@@ -86,6 +86,26 @@ describe('叫醒祖师爷', () => {
     expect(revise.wake).toBe(REVISION_WAKE_SENT)
   })
 
+  it('原帖投递是 sent 也不拦补叫醒（改版投递是另一条轴）', async () => {
+    const rows: Row[] = [{
+      workKey: 'postgen:某群@t',
+      revision: 41,
+      payload: {
+        post: { title: '改后标题', body: '改后正文一整篇' },
+        revise: { version: 41, wake: 'pending' },
+        // 原帖那一份（41 版起就是 sent）：不能拿来判改版发没发。
+        delivery: { state: 'sent', channel: 'phone', at: '2026-12-14T21:02:55.000Z' }
+      }
+    }]
+    const store = storeOf(rows)
+    const called: string[] = []
+    expect(await resumePendingRevisionWakes({
+      store,
+      wake: async (input) => { called.push(input.idempotencyKey); return { ok: true, botId: 'b', attempts: 1 } }
+    })).toBe(1)
+    expect(called).toEqual(['revision-wake:postgen:某群@t:v41'])
+  })
+
   it('已经叫醒过（sent）的不再叫；补叫醒仍失败就留 pending，不谎称已交', async () => {
     const done = storeOf([rowOf(REVISION_WAKE_SENT)])
     let woke = 0

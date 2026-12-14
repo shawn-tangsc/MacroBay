@@ -78,15 +78,36 @@ describe('publish_revision：祖师爷把审过的改版发回频道', () => {
     expect(recorded).toEqual([{ state: 'sent' }])
   })
 
-  it('同一版已经发过 → 不重复发', async () => {
+  it('同一版已经发过 → 不重复发，也要留痕（06:40 真机：这一支静默返回，查不出为什么没发）', async () => {
     let sent = 0
+    const logs: string[] = []
     const tool = createPublishRevisionTool({
       draftOf: () => ({ ...draft, delivered: true }),
-      send: async () => { sent += 1; return { state: 'delivered' } }
+      send: async () => { sent += 1; return { state: 'delivered' } },
+      log: (event) => { logs.push(event) }
     })
     const result = await call(tool, { workKey: draft.workKey })
     expect(result.text).toContain(PUBLISH_REVISION_ALREADY)
     expect(sent).toBe(0)
+    expect(logs).toEqual(['publish-revision-already'])
+  })
+
+  it('06:40 真机形状：原帖投递是 sent、这一版还没发 → 仍然发，不被「已发过」拦住', async () => {
+    // 读口交出来的就是 delivered=false（原帖 sent 不算这一版发过）；这里钉住工具据此照发。
+    const sent: string[] = []
+    const recorded: string[] = []
+    const logs: string[] = []
+    const tool = createPublishRevisionTool({
+      draftOf: () => ({ ...draft, version: 43, delivered: false }),
+      send: async (input) => { sent.push(input.sourceId); return { state: 'delivered' } },
+      recordDelivery: (_workKey, state) => { recorded.push(state) },
+      log: (event) => { logs.push(event) }
+    })
+    const result = await call(tool, { workKey: draft.workKey })
+    expect(result.isError).toBe(false)
+    expect(sent).toEqual([`revision:${draft.workKey}:v43`])
+    expect(recorded).toEqual(['sent'])
+    expect(logs).toEqual(['publish-revision-sent'])
   })
 
   it('投递被跳过/失败 → 记录写 failed，不谎称 sent', async () => {

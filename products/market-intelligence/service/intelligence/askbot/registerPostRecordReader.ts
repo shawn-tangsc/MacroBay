@@ -139,19 +139,36 @@ export function registerPostRecordReader(input: Readonly<{ workLog: DetailReader
     const post = typeof payload.post === 'object' && payload.post !== null ? payload.post as Record<string, unknown> : {}
     const revise = typeof payload.revise === 'object' && payload.revise !== null ? payload.revise as Record<string, unknown> : {}
     const channel = typeof payload.reviseChannel === 'object' && payload.reviseChannel !== null ? payload.reviseChannel as Record<string, unknown> : {}
-    const delivery = typeof payload.delivery === 'object' && payload.delivery !== null ? payload.delivery as Record<string, unknown> : {}
+    const version = typeof revise.version === 'number' ? revise.version : latest.revision
+    /**
+     * **改版**的投递状态单独存 `payload.revise.delivery`（2026-12-15 06:40 真机）：
+     * 以前这里读的是 `payload.delivery`——那是**原帖**的投递轴（41 版起就是 sent），
+     * 于是 publish_revision 一进来就判「这一版已经发过了」，第 43 版连发都没发。
+     * 现在只认「**当前这一版**」的改版投递：旧版本发过不算，原帖 sent 更不能拦。
+     */
+    const revisionDelivery = typeof revise.delivery === 'object' && revise.delivery !== null ? revise.delivery as Record<string, unknown> : {}
+    const deliveredSameVersion = typeof revisionDelivery.version === 'number' && revisionDelivery.version === version
     return {
       workKey,
-      version: typeof revise.version === 'number' ? revise.version : latest.revision,
+      version,
       title: textOf(post.title),
       body: textOf(post.body),
       ...(textOf(channel.conversationKey) === '' ? {} : { conversationKey: textOf(channel.conversationKey) }),
-      delivered: delivery.state === 'sent'
+      delivered: deliveredSameVersion && revisionDelivery.state === 'sent'
     }
   })
   setPostRevisionDeliveryRecorder((workKey, state, reason) => {
+    const latest = input.workLog.detail(workKey).items.at(-1)
+    if (latest === undefined) return
+    const payload = (latest.payload ?? {}) as Readonly<Record<string, unknown>>
+    const revise = typeof payload.revise === 'object' && payload.revise !== null ? payload.revise as Record<string, unknown> : {}
+    const version = typeof revise.version === 'number' ? revise.version : latest.revision
     appendVersionWith(workKey, {
-      delivery: { state, channel: 'phone', at: new Date().toISOString(), ...(reason === undefined ? {} : { reason }) }
+      // 只写改版那一份，**不动** payload.delivery（原帖投递轴）。
+      revise: {
+        ...revise,
+        delivery: { state, channel: 'phone', version, at: new Date().toISOString(), ...(reason === undefined ? {} : { reason }) }
+      }
     })
   })
 

@@ -76,7 +76,11 @@ export function createPublishRevisionTool(deps: PublishRevisionToolDeps = {}): M
       if (workKey === '') return reply(PUBLISH_REVISION_NO_ORDER, { ok: false, reason: 'no-order' }, true)
       const draft = draftOf(workKey)
       if (draft === undefined) return reply(PUBLISH_REVISION_NOT_FOUND, { ok: false, reason: 'not-found' }, true)
-      if (draft.delivered) return reply(PUBLISH_REVISION_ALREADY, { ok: true, duplicate: true, version: draft.version })
+      if (draft.delivered) {
+        // 判「已发」也要留痕（2026-12-15 06:40 真机：这一支直接返回、日志里什么都没留下，查不出为什么没发）。
+        deps.log?.('publish-revision-already', { workKey, version: draft.version })
+        return reply(PUBLISH_REVISION_ALREADY, { ok: true, duplicate: true, version: draft.version })
+      }
       if (draft.conversationKey === undefined || draft.conversationKey.trim() === '') {
         return reply(PUBLISH_REVISION_NO_CHANNEL, { ok: false, reason: 'no-channel' }, true)
       }
