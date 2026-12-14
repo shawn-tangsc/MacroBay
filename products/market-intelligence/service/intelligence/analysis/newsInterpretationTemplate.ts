@@ -82,6 +82,14 @@ export type NewsInterpretationTextInput = Readonly<{
   market: string
   /** 段 4：方向 + 强度 + 什么情况下这个判断会错。 */
   judgement: string
+  /**
+   * 「建议深评」那一块（用户 2026-12-15）：判读建议深评时，理由跟正文一起推给读者。
+   *
+   * 传了就有这一块（没理由时只印标题），不传就整块不出现——**缺席与空串是两件事**：
+   * 缺席＝这次没有「建议深评」这个结论；空串＝建议了但模型没给理由，读者仍该看到这条建议。
+   * 理由原样印，不改写、不截断。
+   */
+  deepReviewText?: string
   /** 段 5：新闻原始链接；不是 http(s) 就不出这一段。 */
   sourceUrl?: string
 }>
@@ -214,6 +222,14 @@ export function renderNewsInterpretationText(
     // 段 1 没有第二行（没时间也没来源）时只印固定文案，不留空行。
     sections.push(key === 'when' ? whenSection(firstLine, headlineText, body) : `${titles[key]}\n${body}`)
     if (key === 'what') pushPublication()
+  }
+  // 「建议深评」（用户 2026-12-15）：只在判读建议深评时才出现，位置紧跟第四段、在原文链接之前。
+  // 传了就有这一块；没有理由就只留标题，不留空行、不写占位。
+  if (input.deepReviewText !== undefined) {
+    const reason = stripMarkdownLinks(input.deepReviewText).trim()
+    sections.push(reason.length === 0
+      ? newsInterpretationTemplateText.deepReviewTitle[language]
+      : `${newsInterpretationTemplateText.deepReviewTitle[language]}\n${reason}`)
   }
   // 段 5：链接合法性判据就一个实现（`appendSourceUrl`）。它没贴出 URL 就说明这不合法，
   // 那一段整段不出现——不留标题、不留空括号、不留占位。

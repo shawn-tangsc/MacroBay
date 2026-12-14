@@ -23,6 +23,14 @@ export const newsInterpretationTemplateText: Readonly<{
     sourceOnly: string
     timeOnly: string
   }>>>
+  /**
+   * 「建议深评」那一块的标题（用户 2026-12-15）：判读结论建议深评时，理由跟正文一起推到手机。
+   *
+   * 只在 `deepReview.transfer === true` 时出现；不转或没有结论就整块不出现。
+   * 它是**推送**的标题（只表达「建议」），与详情页「要不要转深评」（三态）不是同一处显示，
+   * 所以各自一个键，不互相借用。
+   */
+  deepReviewTitle: Readonly<Record<NewsInterpretationTemplateLanguage, string>>
 }> = Object.freeze({
   receivedLine: Object.freeze({
     'zh-CN': '刚刚收到消息',
@@ -49,5 +57,9 @@ export const newsInterpretationTemplateText: Readonly<{
       sourceOnly: 'Origin: {source}',
       timeOnly: 'Origin: Published {time}'
     })
+  }),
+  deepReviewTitle: Object.freeze({
+    'zh-CN': '建议深评',
+    'en-US': 'Deep review recommended'
   })
 })

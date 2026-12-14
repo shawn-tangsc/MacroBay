@@ -112,6 +112,43 @@ describe('推送正文：第四段', () => {
   })
 })
 
+describe('推送正文：建议深评', () => {
+  it('prints the title and the model sentence between 第四段 and 原文链接', () => {
+    const text = render({ deepReview: { transfer: true, reason: '标题说开放，规则原文却写不认可也不反对' } })
+    expect(text).toContain('建议深评')
+    // 理由原样：模型怎么说就怎么印，不改写、不截断。
+    expect(text).toContain('标题说开放，规则原文却写不认可也不反对')
+    const judgementAt = text.indexOf('什么情况下这个看法会变')
+    const deepAt = text.indexOf('建议深评')
+    const linkAt = text.indexOf('原文链接')
+    expect(deepAt).toBeGreaterThan(judgementAt)
+    expect(deepAt).toBeLessThan(linkAt)
+    // 标题独占一行，理由在下一行（与其它段同一个形状）。
+    expect(text).toContain('建议深评\n标题说开放，规则原文却写不认可也不反对')
+  })
+
+  it('prints no block at all when the judgement is 不转', () => {
+    const text = render({ deepReview: { transfer: false } })
+    expect(text).not.toContain('建议深评')
+    expect(text).not.toContain('要转')
+  })
+
+  it('prints no block at all when deepReview is absent', () => {
+    expect(render()).not.toContain('建议深评')
+  })
+
+  it('keeps the title alone when 建议深评 carries no sentence — no empty line', () => {
+    const text = render({ deepReview: { transfer: true } })
+    // 这一块就是标题本身：段内不留空行（段落之间那一个空行是模板的统一分隔）。
+    expect(text.split('\n\n')).toContain('建议深评')
+  })
+
+  it('never says 已转出 / 尚未送出 / 已转深评', () => {
+    const text = render({ deepReview: { transfer: true, reason: '标题说开放，规则原文却写不认可也不反对' } })
+    for (const word of ['已转出', '尚未送出', '已转深评']) expect(text).not.toContain(word)
+  })
+})
+
 describe('推送正文：出处 · 发布', () => {
   it('prints who reported it and when, right after 发生了什么', () => {
     const text = render()

@@ -70,6 +70,10 @@ export function newsPushBodyOf(input: Readonly<{
   // 素材 id 是**裸 id**：不加「素材 id：」前缀、不加冒号（用户 2026-12-14 二次口径）。
   // 它只是给巳蛇回取结论用的键，读者看的是正文；两语同一处理，不因语言加词。
   const materialId = snapshot.trigger?.itemId?.trim() ?? ''
+  // 「建议深评」（用户 2026-12-15）：判读结论建议深评时，那条理由跟着正文一起推到手机；
+  // 不转或没有结论就**整块不出现**——这里只做「传不传」，段标题与排版在模板里。
+  // 理由原样传（模型原话，不改写、不截断）；没给理由也照样传空串，让读者看到这条建议本身。
+  const deepReviewText = body.deepReview?.transfer === true ? (body.deepReview.reason ?? '') : undefined
   return renderNewsInterpretationText({
     ...(materialId === '' ? {} : { materialIdText: materialId }),
     ...(title === undefined || title.length === 0 ? {} : { title }),
@@ -80,6 +84,7 @@ export function newsPushBodyOf(input: Readonly<{
     market: body.what.whyRelated.trim(),
     // 只放作废条件；方向与强度是内部标签，不进读者正文（用户 2026-12-13）。
     judgement: (body.outlook.invalidationText ?? '').trim(),
+    ...(deepReviewText === undefined ? {} : { deepReviewText }),
     ...(sourceUrl === undefined ? {} : { sourceUrl })
   }, language)
 }
