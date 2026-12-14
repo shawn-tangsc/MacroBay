@@ -75,7 +75,14 @@ export function newsScoringCompositionOf(
   if (rows.length === 0 && failed.length === 0) return undefined
 
   const magnitude = materials.numbers.magnitude
+  // 闸门单位是清单总分（2026-12-15）；四项也带上，详情页才能逐项解释这个分。
+  const score = materials.numbers.magnitude_score
   const grade: NewsMagnitude = {
+    ...(materials.numbers.magnitude_s1 === undefined ? {} : { s1: materials.numbers.magnitude_s1 }),
+    ...(materials.numbers.magnitude_s2 === undefined ? {} : { s2: materials.numbers.magnitude_s2 }),
+    ...(materials.numbers.magnitude_s3 === undefined ? {} : { s3: materials.numbers.magnitude_s3 }),
+    ...(materials.numbers.magnitude_s4 === undefined ? {} : { s4: materials.numbers.magnitude_s4 }),
+    ...(score === undefined ? {} : { score }),
     ...(magnitude === undefined ? {} : { magnitude }),
     ...(materials.sensitivity === undefined ? {} : { sensitivity: materials.sensitivity })
   }

@@ -162,32 +162,47 @@ export const NEWS_MAGNITUDE_CLASS_ANCHORS: Readonly<Partial<Record<NewsSentiment
     })
   })
 
-/** 通用兜底（不按类）：类没有锚点或事件类缺席时用这一份。 */
+
+/** 通用兜底（不按类）：四个小项的字面判据（产品经理 2026-12-15 清单）。 */
 export const NEWS_MAGNITUDE_GENERAL_ANCHORS: readonly string[] = [
-  '1–3 例行（公告、日常波动）；4–6 一般（一个板块会留意）；7–8 重大（影响主流资产或主流机构）；9–10 系统性（可能改变规则或价格结构）。'
+  'S1 规模：0 原文没有任何金额或数量（纯定性）；1 不到 1000 万美元；2 1000 万–10 亿美元；3 10 亿美元以上。只看原文写出的金额，不按主体级别推。',
+  'S2 波及范围：0 单一项目内部；1 一个平台或一个币种；2 一个板块（一类资产、一类平台）；3 跨市场或跨资产类别。',
+  'S3 结构性：0 一次性事件（涨跌、单次转移、单次赔付）；1 改变一个平台的运营方式（停/复提现、下架）；2 改变一类业务的规则（执法确立判例、交易所改规则）；3 改行业制度（立法、框架落地）。',
+  'S4 罕见度：0 日常（每日行情、常规更新）；1 一年出现几次；2 多年未见、首次、破纪录。'
+]
+
+/** 回答格式：6 行、每行一个键值；S1–S4 每行后面跟一句依据（`|` 之后）。 */
+export const IMPACT_GRADE_ANSWER_FORMAT = [
+  'S1=0-3 | 一句依据',
+  'S2=0-3 | 一句依据',
+  'S3=0-3 | 一句依据',
+  'S4=0-3 | 一句依据',
+  'systemic=是/否',
+  'sensitivity=高/中/低'
 ]
 
 /**
- * 拼量级那一问的 system 消息。
+ * 拼量级那一问的 system 消息（用户 2026-12-15 改清单式）。
  *
- * 顺序：通用兜底 → 该类三档锚点（有才拼）→ 该类真实例子（有才拼）→ 误判点（有才拼）。
- * `eventKind` 缺席或该类空着时，只给通用兜底——**不报错、不猜类**。
+ * 顺序：答题格式 → 四个小项判据 → 该类参考（有才拼）→ 两个独立字段 → 硬话。
+ * `eventKind` 缺席或该类空着时只给通用判据——**不报错、不猜类**。
  */
 export function magnitudeSystemFor(eventKind: NewsSentimentEventKind | undefined): string {
   const lines: string[] = [
-    '你只判断三件事，严格按格式回一行：magnitude=1-10 | systemic=是/否 | sensitivity=高/中/低。',
-    'magnitude 的分档（通用）：',
-    ...NEWS_MAGNITUDE_GENERAL_ANCHORS,
-    'systemic：主体是不是系统节点——央行/主权机构、头部交易所、主流稳定币发行方、BTC/ETH 本身、大型上市公司。只判主体，不判影响。',
-    'sensitivity：市场会不会因此重新估值。高＝会改仓位或定价；中＝会讨论但不改仓；低＝与市场基本无关。'
+    '你只做打分。严格按下面 6 行回答，每行一个键；不要 JSON、不要解释段落、不要加标题。',
+    ...IMPACT_GRADE_ANSWER_FORMAT,
+    '',
+    '【四个小项，各 0–3 的整数；S1–S4 后面 `|` 之后写一句依据（原文里有什么支撑这个分）】',
+    ...NEWS_MAGNITUDE_GENERAL_ANCHORS
   ]
   const anchor = eventKind === undefined ? undefined : NEWS_MAGNITUDE_CLASS_ANCHORS[eventKind]
   if (anchor !== undefined) {
-    if (anchor.mid !== undefined || anchor.major !== undefined || anchor.systemic !== undefined) {
-      lines.push('magnitude 的分档（按这一类，优先于上面的通用分档）：')
-      if (anchor.mid !== undefined) lines.push(`4–6：${anchor.mid}`)
-      if (anchor.major !== undefined) lines.push(`7–8：${anchor.major}`)
-      if (anchor.systemic !== undefined) lines.push(`9–10：${anchor.systemic}`)
+    const reference: string[] = []
+    if (anchor.mid !== undefined) reference.push(`这一类的「一般」：${anchor.mid}`)
+    if (anchor.major !== undefined) reference.push(`这一类的「重大」：${anchor.major}`)
+    if (anchor.systemic !== undefined) reference.push(`这一类的「系统性」：${anchor.systemic}`)
+    if (reference.length > 0) {
+      lines.push('', '【这一类的量级感（给 S1/S3 打分时参考，不是直接换算分数）】', ...reference)
     }
     if (anchor.examples !== undefined && anchor.examples.length > 0) {
       lines.push('这一类的真实例子（照着它们的量级感判）：')
@@ -195,9 +210,15 @@ export function magnitudeSystemFor(eventKind: NewsSentimentEventKind | undefined
     }
     if (anchor.pitfall !== undefined) lines.push(`最容易误判：${anchor.pitfall}`)
   }
-  lines.push('三条各判各的，互不推导；判不出哪一项就把那一项照原样留空（例如 systemic= ），不要编一个值。')
+  lines.push(
+    '',
+    '【两个独立字段，不参与上面的小项、也不许换算进任何一项】',
+    'systemic：这条新闻的主体是不是系统节点——央行/主权机构、头部交易所、主流稳定币发行方、BTC/ETH 本身、大型上市公司。只判主体，不判影响。',
+    'sensitivity：市场会不会因此重新估值。高＝会改仓位或定价；中＝会讨论但不改仓；低＝与市场基本无关。',
+    '四个小项各判各的整数，互不推导。判不出哪一项就把等号后留空（例如 S2= ），不要编一个数。'
+  )
   return lines.join('\n')
 }
 
-/** 事件类闭集（供题面自检与用例断言「15 类都能取到结构」）。 */
+/** 事件类闭集（供题面自检与用例断言「13 类都能取到结构」）。 */
 export const NEWS_MAGNITUDE_CLASS_KINDS = NEWS_SENTIMENT_EVENT_KINDS

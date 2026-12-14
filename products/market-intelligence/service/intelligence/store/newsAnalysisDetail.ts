@@ -43,6 +43,13 @@ export type NewsAnalysisDetail = Readonly<{
    * 旧「强度 N/5」已于 2026-12-13 整体退役，这里不再有 strength。
    */
   why?: Readonly<{
+    /** 清单四项（2026-12-15 起量级的来源，详情页要能逐项列出来）。 */
+    s1?: number
+    s2?: number
+    s3?: number
+    s4?: number
+    /** 清单总分 0–30：闸门判据的单位。 */
+    score?: number
     magnitude?: number
     systemic?: boolean
     sensitivity?: 'high' | 'medium' | 'low'
@@ -197,7 +204,16 @@ export function newsAnalysisDetailOf(
      */
     judgementOf?: (itemId: string) => NewsWorkLogJudgement & Readonly<{ audience?: string; markets?: readonly string[] }> | undefined
     /** 量级三字段读口（评分库 `scoring_json`）；取不到就整块缺席，绝不回落 strength。 */
-    magnitudeOf?: (itemId: string) => Readonly<{ magnitude?: number; systemic?: boolean; sensitivity?: 'high' | 'medium' | 'low' }> | undefined
+    magnitudeOf?: (itemId: string) => Readonly<{
+      s1?: number
+      s2?: number
+      s3?: number
+      s4?: number
+      score?: number
+      magnitude?: number
+      systemic?: boolean
+      sensitivity?: 'high' | 'medium' | 'low'
+    }> | undefined
     /** 这一行工作记录里的用量（写点已经落下）；没有就缺席。 */
     tokens?: Readonly<{ input?: number; output?: number; cached?: number; calls?: number }>
     /** 按条目读素材（评分组成只从素材字段取）；读不到就整块缺席。 */
@@ -278,9 +294,17 @@ export function newsAnalysisDetailOf(
 
   // —— 量级三字段（评分库 scoring_json）：取不到整块缺席，绝不回落 strength ——
   const grade = itemId === undefined ? undefined : options?.magnitudeOf?.(itemId)
-  const why = grade === undefined || (grade.magnitude === undefined && grade.systemic === undefined && grade.sensitivity === undefined)
+  const why = grade === undefined || (
+    grade.s1 === undefined && grade.s2 === undefined && grade.s3 === undefined && grade.s4 === undefined &&
+    grade.score === undefined && grade.magnitude === undefined && grade.systemic === undefined && grade.sensitivity === undefined
+  )
     ? undefined
     : {
+        ...(typeof grade.s1 === 'number' ? { s1: grade.s1 } : {}),
+        ...(typeof grade.s2 === 'number' ? { s2: grade.s2 } : {}),
+        ...(typeof grade.s3 === 'number' ? { s3: grade.s3 } : {}),
+        ...(typeof grade.s4 === 'number' ? { s4: grade.s4 } : {}),
+        ...(typeof grade.score === 'number' ? { score: grade.score } : {}),
         ...(typeof grade.magnitude === 'number' ? { magnitude: grade.magnitude } : {}),
         ...(typeof grade.systemic === 'boolean' ? { systemic: grade.systemic } : {}),
         ...(grade.sensitivity === undefined ? {} : { sensitivity: grade.sensitivity }),

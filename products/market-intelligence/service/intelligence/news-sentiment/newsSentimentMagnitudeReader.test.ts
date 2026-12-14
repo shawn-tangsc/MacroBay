@@ -22,8 +22,9 @@ function base(overrides: Record<string, unknown> = {}) {
 describe('按新闻取量级（只读 scoring_json）', () => {
   it('有量级：三字段原样返回', () => {
     const store = createNewsSentimentSqliteStore(':memory:')
-    store.upsertSentiment({ ...base(), impactGrade: { magnitude: 8, systemic: true, sensitivity: 'high' } } as never)
+    store.upsertSentiment({ ...base(), impactGrade: { score: 20, magnitude: 8, systemic: true, sensitivity: 'high' } } as never)
     expect(readNewsMagnitudeOf(store, { eventGroupId: 'eg-1', itemId: 'item-a' })).toEqual({
+      score: 20,
       magnitude: 8,
       systemic: true,
       sensitivity: 'high'
@@ -47,9 +48,9 @@ describe('按新闻取量级（只读 scoring_json）', () => {
   it('同一进程两个库各读各的（没有模块级状态、不串库）', () => {
     const one = createNewsSentimentSqliteStore(':memory:')
     const two = createNewsSentimentSqliteStore(':memory:')
-    one.upsertSentiment({ ...base(), impactGrade: { magnitude: 9 } } as never)
-    two.upsertSentiment({ ...base(), impactGrade: { magnitude: 4 } } as never)
-    expect(readNewsMagnitudeOf(one, { eventGroupId: 'eg-1', itemId: 'item-a' })).toEqual({ magnitude: 9 })
-    expect(readNewsMagnitudeOf(two, { eventGroupId: 'eg-1', itemId: 'item-a' })).toEqual({ magnitude: 4 })
+    one.upsertSentiment({ ...base(), impactGrade: { score: 27, magnitude: 9 } } as never)
+    two.upsertSentiment({ ...base(), impactGrade: { score: 12, magnitude: 4 } } as never)
+    expect(readNewsMagnitudeOf(one, { eventGroupId: 'eg-1', itemId: 'item-a' })).toEqual({ score: 27, magnitude: 9 })
+    expect(readNewsMagnitudeOf(two, { eventGroupId: 'eg-1', itemId: 'item-a' })).toEqual({ score: 12, magnitude: 4 })
   })
 })

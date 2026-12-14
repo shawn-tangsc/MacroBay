@@ -38,6 +38,13 @@ export function newsScoringMaterialRowsOf(record: NewsSentimentRecord, at: strin
   list('fact_quote', record.factQuotes)
   text('event_kind', record.eventKind)
   list('entity', record.entities?.map(entity => entity.name))
+  // 量级清单（2026-12-15）：四项与总分各一行，展示档最后写——深评按 item_id 取即可，
+  // 不需要再解压题面重算。全缺就都不写（不写 0 冒充「最小」）。
+  number('magnitude_s1', record.impactGrade?.s1)
+  number('magnitude_s2', record.impactGrade?.s2)
+  number('magnitude_s3', record.impactGrade?.s3)
+  number('magnitude_s4', record.impactGrade?.s4)
+  number('magnitude_score', record.impactGrade?.score)
   number('magnitude', record.impactGrade?.magnitude)
   boolean('systemic', record.impactGrade?.systemic)
   text('sensitivity', record.impactGrade?.sensitivity)

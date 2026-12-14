@@ -37,18 +37,18 @@ const BASE: NewsArrivalNoticeInput & { sourceName: string } = {
 describe('isNewsArrivalWorthNotifying', () => {
   it('holds back everything below the list threshold', () => {
     // 2 是最容易被写回「比门槛少一档」的边界，所以单独钉一次。
-    expect(isNewsArrivalWorthNotifying({ title: 'A quiet weekend', polarity: 'neutral', impactGrade: { magnitude: 1 } })).toBe(false)
-    expect(isNewsArrivalWorthNotifying({ title: 'Ether ETF options approved', polarity: 'bullish', impactGrade: { magnitude: 2 } })).toBe(false)
+    expect(isNewsArrivalWorthNotifying({ title: 'A quiet weekend', polarity: 'neutral', impactGrade: { score: 1, magnitude: 1 } })).toBe(false)
+    expect(isNewsArrivalWorthNotifying({ title: 'Ether ETF options approved', polarity: 'bullish', impactGrade: { score: 2, magnitude: 2 } })).toBe(false)
   })
 
   it('sends as soon as the magnitude reaches the list threshold', () => {
-    expect(isNewsArrivalWorthNotifying({ title: 'Ether ETF options approved', polarity: 'bullish', impactGrade: { magnitude: 3 } })).toBe(true)
-    expect(isNewsArrivalWorthNotifying({ title: 'Ether ETF options approved', polarity: 'bullish', impactGrade: { magnitude: 8 } })).toBe(true)
+    expect(isNewsArrivalWorthNotifying({ title: 'Ether ETF options approved', polarity: 'bullish', impactGrade: { score: 8, magnitude: 3 } })).toBe(true)
+    expect(isNewsArrivalWorthNotifying({ title: 'Ether ETF options approved', polarity: 'bullish', impactGrade: { score: 20, magnitude: 8 } })).toBe(true)
   })
 
   it('judges importance without looking at direction', () => {
     // 中性但量级高也是「重要但没方向」，读者该知道。
-    expect(isNewsArrivalWorthNotifying({ title: 'Exchange publishes quarterly attestation', polarity: 'neutral', impactGrade: { magnitude: 4 } })).toBe(true)
+    expect(isNewsArrivalWorthNotifying({ title: 'Exchange publishes quarterly attestation', polarity: 'neutral', impactGrade: { score: 12, magnitude: 4 } })).toBe(true)
   })
 
   it('says nothing when the magnitude is absent — including a row that only carries the retired score', () => {
@@ -61,9 +61,9 @@ describe('isNewsArrivalWorthNotifying', () => {
 
   it('holds back routine announcements — the existing routine rule decides, not a second one', () => {
     // 例行公告：中性 + 例行标题。量级闸已经过了，仍由这条规则压住。
-    expect(isNewsArrivalWorthNotifying({ title: 'OKX to Perform Scheduled Maintenance on the RFQ System', polarity: 'neutral', impactGrade: { magnitude: 4 } })).toBe(false)
+    expect(isNewsArrivalWorthNotifying({ title: 'OKX to Perform Scheduled Maintenance on the RFQ System', polarity: 'neutral', impactGrade: { score: 12, magnitude: 4 } })).toBe(false)
     // 同一条标题若是利空的真事故，那是新闻、不是例行公告。
-    expect(isNewsArrivalWorthNotifying({ title: 'System maintenance caused a 6-hour outage', polarity: 'bearish', impactGrade: { magnitude: 4 } })).toBe(true)
+    expect(isNewsArrivalWorthNotifying({ title: 'System maintenance caused a 6-hour outage', polarity: 'bearish', impactGrade: { score: 12, magnitude: 4 } })).toBe(true)
   })
 })
 
@@ -129,7 +129,7 @@ describe('notifyNewsArrival', () => {
     const submit = vi.fn(async (_request: NotificationSubmitRequest) => {
       throw new Error('runtime down')
     })
-    await expect(notifyNewsArrival(submit, BASE, { magnitude: 8 })).resolves.toBeUndefined()
+    await expect(notifyNewsArrival(submit, BASE, { score: 20, magnitude: 8 })).resolves.toBeUndefined()
     expect(submit).toHaveBeenCalledTimes(1)
     expect((submit.mock.calls[0]![0] as NotificationSubmitRequest).eventTypeId).toBe('market-intelligence.news.item-arrived')
   })
@@ -138,7 +138,7 @@ describe('notifyNewsArrival', () => {
     // PRD §4：每条一弹、不合并。合并成「本轮 N 条」会让点开失去意义。
     const submit = vi.fn(async (_request: NotificationSubmitRequest): Promise<unknown> => ({ kind: 'accepted', recordId: 'r' }))
     for (let index = 0; index < 5; index += 1) {
-      await notifyNewsArrival(submit, { ...BASE, itemId: `item-${index}` }, { magnitude: 5 })
+      await notifyNewsArrival(submit, { ...BASE, itemId: `item-${index}` }, { score: 15, magnitude: 5 })
     }
     expect(submit).toHaveBeenCalledTimes(5)
     const dedupeIds = submit.mock.calls.map((call) => {
@@ -149,7 +149,7 @@ describe('notifyNewsArrival', () => {
   })
 
   it('does nothing at all when no submission point is wired', async () => {
-    await expect(notifyNewsArrival(undefined, BASE, { magnitude: 8 })).resolves.toBeUndefined()
+    await expect(notifyNewsArrival(undefined, BASE, { score: 20, magnitude: 8 })).resolves.toBeUndefined()
   })
 })
 
@@ -163,7 +163,7 @@ describe('desktop only, never the centre (2026-12-02)', () => {
 
   it('pops the desktop as soon as the magnitude reaches the list threshold', async () => {
     const submit = vi.fn(accepted)
-    await notifyNewsArrival(submit, BASE, { magnitude: 3 })
+    await notifyNewsArrival(submit, BASE, { score: 8, magnitude: 3 })
     expect(submit).toHaveBeenCalledTimes(1)
     expect((submit.mock.calls[0]![0] as NotificationSubmitRequest).eventTypeId)
       .toBe('market-intelligence.news.item-arrived')
@@ -171,15 +171,15 @@ describe('desktop only, never the centre (2026-12-02)', () => {
 
   it('still pops the desktop for a major story', async () => {
     const submit = vi.fn(accepted)
-    await notifyNewsArrival(submit, BASE, { magnitude: 8, sensitivity: 'high' })
+    await notifyNewsArrival(submit, BASE, { score: 20, magnitude: 8, sensitivity: 'high' })
     expect((submit.mock.calls[0]![0] as NotificationSubmitRequest).eventTypeId)
       .toBe('market-intelligence.news.item-arrived')
   })
 
   it('says nothing at all below the threshold, and nothing when the magnitude is absent', async () => {
     const submit = vi.fn(accepted)
-    await notifyNewsArrival(submit, BASE, { magnitude: 2 })
-    await notifyNewsArrival(submit, BASE, { magnitude: 1 })
+    await notifyNewsArrival(submit, BASE, { score: 2, magnitude: 2 })
+    await notifyNewsArrival(submit, BASE, { score: 1, magnitude: 1 })
     await notifyNewsArrival(submit, BASE, undefined)
     await notifyNewsArrival(submit, BASE, {})
     expect(submit).not.toHaveBeenCalled()
@@ -202,7 +202,7 @@ describe('only a freshly published story may ring (six-hour freshness window)', 
       ...BASE,
       publishedAt: '2026-10-24T06:59:59.999Z',
       now: '2026-10-24T13:00:00.000Z'
-    }, { magnitude: 8 })
+    }, { score: 20, magnitude: 8 })
     expect(submit).not.toHaveBeenCalled()
   })
 
@@ -213,7 +213,7 @@ describe('only a freshly published story may ring (six-hour freshness window)', 
       itemId: 'item-edge',
       publishedAt: '2026-10-24T07:00:00.000Z',
       now: '2026-10-24T13:00:00.000Z'
-    }, { magnitude: 8 })
+    }, { score: 20, magnitude: 8 })
     expect(submit).toHaveBeenCalledTimes(1)
   })
 
@@ -226,7 +226,7 @@ describe('only a freshly published story may ring (six-hour freshness window)', 
         itemId: `item-backlog-${index}`,
         publishedAt: '2026-11-20T09:32:10.513Z',
         now: '2026-11-21T20:49:29.982Z'
-      }, { magnitude: 8 })
+      }, { score: 20, magnitude: 8 })
     }
     expect(submit).not.toHaveBeenCalled()
   })
@@ -237,14 +237,14 @@ describe('only a freshly published story may ring (six-hour freshness window)', 
       ...BASE,
       publishedAt: '2026-10-24T13:00:30.000Z',
       now: '2026-10-24T13:00:00.000Z'
-    }, { magnitude: 8 })
+    }, { score: 20, magnitude: 8 })
     expect(submit).toHaveBeenCalledTimes(1)
   })
 
   it('refuses to guess when either timestamp is unreadable — fail closed', async () => {
     const submit = vi.fn(accepted)
-    await notifyNewsArrival(submit, { ...BASE, publishedAt: 'not-a-date', now: '2026-10-24T13:00:00.000Z' }, { magnitude: 8 })
-    await notifyNewsArrival(submit, { ...BASE, now: 'not-a-date' }, { magnitude: 8 })
+    await notifyNewsArrival(submit, { ...BASE, publishedAt: 'not-a-date', now: '2026-10-24T13:00:00.000Z' }, { score: 20, magnitude: 8 })
+    await notifyNewsArrival(submit, { ...BASE, now: 'not-a-date' }, { score: 20, magnitude: 8 })
     expect(submit).not.toHaveBeenCalled()
   })
 

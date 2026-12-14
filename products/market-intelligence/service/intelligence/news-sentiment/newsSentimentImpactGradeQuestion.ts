@@ -1,28 +1,24 @@
 /**
- * GDELT 三字段那一问（用户 2026-12-12 定口径，2026-12-13 落码）。
+ * 量级那一问的**答案形状**（用户 2026-12-15 拍 B 方案：清单式）。
  *
- * 一行三段、纯文本、按 `|` 切——**不要 JSON**（用户明确怕拼接错）。切不出的段留空，
- * 只丢那一段，不判整条失败、不重问；量级缺失时由闸门按「不知道」处理（不推）。
+ * 模型不再直接报 1–10，而是给四个可判小项各一个 0–3 整数 + 一句依据；
+ * 总分与 1–10 由 `newsSentimentMagnitude.synthesizeMagnitudeOf` 一处算出来。
  *
- * 为什么不给模型一个总分让它自己填：串在一个数字里的「多重要」它判不准（实测 94% 挤一档），
- * 三个各自可判的窄字段才分得开；档位怎么用由 `newsSentimentMagnitude.ts` 一处决定。
+ * 题面在 `newsSentimentMagnitudePrompt.ts`（含按事件类的参考锚点与真实例子）；
+ * 这里只做**解析**：一行一个键、按 `|` 切依据；认不出的项留空，不猜、不拿默认值顶上。
  */
-export const IMPACT_GRADE_SYSTEM = [
-  '你只判断三件事，严格按格式回一行：magnitude=1-10 | systemic=是/否 | sensitivity=高/中/低。',
-  'magnitude：这条新闻本身的分量（GDELT 原档）。1–3 例行（公告、日常波动）；4–6 一般（一个板块会留意）；7–8 重大（影响主流资产或主流机构）；9–10 系统性（可能改变规则或价格结构）。',
-  'systemic：这条新闻的主体是不是系统节点——央行/主权机构、头部交易所、主流稳定币发行方、BTC/ETH 本身、大型上市公司。只判主体，不判影响。',
-  'sensitivity：市场会不会因此重新估值。高＝会改仓位或定价；中＝会讨论但不改仓；低＝与市场基本无关。',
-  '三条各判各的，互不推导；判不出哪一项就把那一项照原样留空（例如 systemic= ），不要编一个值。'
-].join('\n')
+import type { NewsMagnitudeChecklist } from './newsSentimentMagnitude'
 
-export type ParsedImpactGrade = Readonly<{
-  /** 1–10；解析不出就是 undefined（不 clamp、不猜）。 */
-  magnitude?: number
-  systemic?: boolean
-  sensitivity?: 'high' | 'medium' | 'low'
-  /** 解出来的段数（日志用；不参与判失败）。 */
-  segments: number
-}>
+export type ParsedImpactGrade = Readonly<
+  NewsMagnitudeChecklist & {
+    systemic?: boolean
+    sensitivity?: 'high' | 'medium' | 'low'
+    /** 每项那句依据（键 `s1`–`s4`）；模型没写就不出现这一键。 */
+    evidences?: Readonly<Partial<Record<'s1' | 's2' | 's3' | 's4', string>>>
+    /** 解出来的键数（日志用；不参与判失败）。 */
+    segments: number
+  }
+>
 
 /** 中文/英文写法都收：模型偶尔回 high/是，那也是答了。 */
 const SENSITIVITY: Readonly<Record<string, 'high' | 'medium' | 'low'>> = Object.freeze({
@@ -31,23 +27,44 @@ const SENSITIVITY: Readonly<Record<string, 'high' | 'medium' | 'low'>> = Object.
   '低': 'low', low: 'low'
 })
 
+const ITEM_KEYS = ['s1', 's2', 's3', 's4'] as const
+
 /**
- * 解析：只认 `magnitude=… | systemic=… | sensitivity=…` 三段（分隔符 `|` 或 `｜`）。
- * 解不出的段留空——**不拿默认值顶上**，也不因为一段坏了丢掉另外两段。
+ * 解析六行答案。
+ *
+ * 容错只做形状：`S1=3` / `S1: 3` / `s1＝3` 都认；`|` 或 `｜` 之后的文字当依据收下。
+ * 缺项、越界（不是 0–3 整数）→ 那一项留空；**不因为一项坏了丢掉其它项**。
  */
 export function parseImpactGradeAnswer(text: string): ParsedImpactGrade {
-  const cleaned = text.replace(/<\|[^>]*\|>/g, '').replace(/\s+/g, ' ').trim()
-  const segments = cleaned.split(/[|｜]/).map((segment) => segment.trim())
-  const magnitudeMatch = cleaned.match(/magnitude\s*[=:：]\s*(\d{1,2})/i)
-  const magnitude = magnitudeMatch === null ? undefined : Number(magnitudeMatch[1])
+  const cleaned = text.replace(/<\|[^>]*\|>/g, '').trim()
+  const found: Partial<Record<'s1' | 's2' | 's3' | 's4', number>> = {}
+  const evidences: Partial<Record<'s1' | 's2' | 's3' | 's4', string>> = {}
+  for (const rawLine of cleaned.split(/\r?\n/)) {
+    const line = rawLine.trim()
+    if (line.length === 0) continue
+    const match = line.match(/^s?\s*([1-4])\s*[=:：]\s*(\d)(?![\d.])/i)
+    if (match !== null) {
+      const key = `s${match[1]}` as (typeof ITEM_KEYS)[number]
+      const value = Number(match[2])
+      if (Number.isInteger(value) && value >= 0 && value <= 3) found[key] = value
+      const evidence = line.split(/[|｜]/).slice(1).join('|').trim()
+      if (evidence.length > 0) evidences[key] = evidence.slice(0, 80)
+      continue
+    }
+  }
   const systemicMatch = cleaned.match(/systemic\s*[=:：]\s*(是|否|yes|no|true|false)/i)
   const systemicRaw = systemicMatch?.[1]?.toLowerCase()
   const sensitivityMatch = cleaned.match(/sensitivity\s*[=:：]\s*(高|中|中性|低|high|medium|low)/i)
   const sensitivity = sensitivityMatch === null ? undefined : SENSITIVITY[sensitivityMatch[1]!.toLowerCase()]
+  const solved = ITEM_KEYS.filter((key) => found[key] !== undefined).length
   return {
-    ...(magnitude !== undefined && Number.isInteger(magnitude) && magnitude >= 1 && magnitude <= 10 ? { magnitude } : {}),
+    ...(found.s1 === undefined ? {} : { s1: found.s1 }),
+    ...(found.s2 === undefined ? {} : { s2: found.s2 }),
+    ...(found.s3 === undefined ? {} : { s3: found.s3 }),
+    ...(found.s4 === undefined ? {} : { s4: found.s4 }),
     ...(systemicRaw === undefined ? {} : { systemic: systemicRaw === '是' || systemicRaw === 'yes' || systemicRaw === 'true' }),
     ...(sensitivity === undefined ? {} : { sensitivity }),
-    segments: segments.length
+    ...(Object.keys(evidences).length === 0 ? {} : { evidences }),
+    segments: solved + (systemicRaw === undefined ? 0 : 1) + (sensitivity === undefined ? 0 : 1)
   }
 }

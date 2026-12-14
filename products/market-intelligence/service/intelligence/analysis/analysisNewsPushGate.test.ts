@@ -22,14 +22,14 @@ describe('newsPushGateOf', () => {
   })
 
   it('有量级但没过闸：gate-not-met（含「重大但市场无感」）', () => {
-    expect(newsPushGateOf({ magnitude: 6, sensitivity: 'high' })).toEqual({ push: false, reason: 'gate-not-met' })
-    expect(newsPushGateOf({ magnitude: 7, sensitivity: 'medium' })).toEqual({ push: false, reason: 'gate-not-met' })
-    expect(newsPushGateOf({ magnitude: 7, sensitivity: 'low' })).toEqual({ push: false, reason: 'gate-not-met' })
+    expect(newsPushGateOf({ score: 17, magnitude: 6,sensitivity: 'high' })).toEqual({ push: false, reason: 'gate-not-met' })
+    expect(newsPushGateOf({ score: 18, magnitude: 7,sensitivity: 'medium' })).toEqual({ push: false, reason: 'gate-not-met' })
+    expect(newsPushGateOf({ score: 18, magnitude: 7,sensitivity: 'low' })).toEqual({ push: false, reason: 'gate-not-met' })
   })
 
   it('重大以上且市场会重估：推', () => {
-    expect(newsPushGateOf({ magnitude: 7, sensitivity: 'high' })).toEqual({ push: true })
-    expect(newsPushGateOf({ magnitude: 10, sensitivity: 'high' })).toEqual({ push: true })
+    expect(newsPushGateOf({ score: 18, magnitude: 7,sensitivity: 'high' })).toEqual({ push: true })
+    expect(newsPushGateOf({ score: 30, magnitude: 10,sensitivity: 'high' })).toEqual({ push: true })
   })
 
   it('阈值不在这个文件里另写一份', () => {

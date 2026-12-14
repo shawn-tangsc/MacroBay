@@ -289,7 +289,7 @@ describe('module gate', () => {
   const newsKey = 'signal.news-sentiment.strong-story'
   const newsRecord = {
     engine: 'model' as const,
-    impactGrade: { magnitude: 8, systemic: true, sensitivity: 'high' as const },
+    impactGrade: { score: 20, magnitude: 8, systemic: true, sensitivity: 'high' as const },
     storyKey: 'story:2026-10-09:item-rss:guid:614afcd7',
     publishedAt: '2026-10-09T11:30:00.000Z'
   }

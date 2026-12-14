@@ -4,7 +4,7 @@ import { parseConclusionAnswer, parseDirectionAnswer, entitiesOf } from './newsS
 import { parseFactsAnswer } from './newsSentimentFactsExtraction'
 import { parseImpactGradeAnswer } from './newsSentimentImpactGradeQuestion'
 import { correctKnownProperNames } from './newsSentimentProperNames'
-import type { NewsMagnitude } from './newsSentimentMagnitude'
+import { synthesizeMagnitudeOf, type NewsMagnitude } from './newsSentimentMagnitude'
 import {
   FIELD_REASON_MAX_CHARS,
   FIELD_TOKEN_BUDGET,
@@ -276,8 +276,15 @@ export async function scoreWithFieldQuestions(input: {
     durations.push(result.durationMs)
     if (result.ok) {
       const parsed = parseImpactGradeAnswer(result.text)
+      // 四项齐才折算总分与 1–10（**唯一算法**在 newsSentimentMagnitude）；缺一项就只存那几项，
+      // score 与 magnitude 都缺席——闸门据此按「不知道」处理，不拿默认 0 顶，也不从 magnitude 反推。
+      const synthesized = synthesizeMagnitudeOf(parsed)
       const grade: NewsMagnitude = {
-        ...(parsed.magnitude === undefined ? {} : { magnitude: parsed.magnitude }),
+        ...(parsed.s1 === undefined ? {} : { s1: parsed.s1 }),
+        ...(parsed.s2 === undefined ? {} : { s2: parsed.s2 }),
+        ...(parsed.s3 === undefined ? {} : { s3: parsed.s3 }),
+        ...(parsed.s4 === undefined ? {} : { s4: parsed.s4 }),
+        ...(synthesized === undefined ? {} : synthesized),
         ...(parsed.systemic === undefined ? {} : { systemic: parsed.systemic }),
         ...(parsed.sensitivity === undefined ? {} : { sensitivity: parsed.sensitivity })
       }

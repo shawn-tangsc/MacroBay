@@ -3,7 +3,7 @@ import type { AgentFact, AnalysisConclusionDirection, EvidenceSnapshot } from '.
 import { newsAudienceGroupsEmpty, newsAudienceTextOf, parseNewsAudienceGroups } from '../../../contracts/newsAudience'
 import type { NewsInterpretationBody } from '../../../contracts/newsInterpretationContracts'
 import { isMarketReading } from './analysisNewsReadingPredicate'
-import { isDeepReviewCandidate } from '../news-sentiment/newsSentimentMagnitude'
+import { meetsDeepReviewScore } from '../news-sentiment/newsSentimentMagnitude'
 import { selectNewsPromptFacts, selectNewsRelevantReadings } from './newsPromptSlice'
 import { analysisDiagnosticLog } from './analysisDiagnosticLog'
 import { newsReadingLabelOf } from './newsReadingLabel'
@@ -132,10 +132,11 @@ export async function runNewsInterpretationRounds(input: Readonly<{
   /** 评分那次抽好的事实段（有就用，没有就退回标题）。 */
   factSummary?: Readonly<{ facts: string; quotes: readonly string[] }>
   /**
-   * 影响量级 1–10（评分侧给）。只用于「值不值得转深评」的硬门槛：不到系统性档不问。
+   * 量级清单总分 score（0–30，评分侧给，2026-12-15 起阈值单位就是它）。
+   * 只用于「值不值得转深评」的硬门槛：不到系统性档不问。
    * 缺席＝不知道，照问——不拿缺失当不合格。
    */
-  magnitude?: number
+  impactScore?: number
   /**
    * 「上一期」的历史库读口（用户 2026-12-14 批，Chief 派）：**运行时创建一次**、随 deps 传进来，
    * 不在这里 new 库（每次分析开一次库既慢又乱）。缺席＝只在当次快照里找同期观测——
@@ -309,7 +310,7 @@ export async function runNewsInterpretationRounds(input: Readonly<{
     // 第 6 问（Chief 2026-12-12）：要不要转深评。答不成是/否就缺席，不编、不默认否。
     // 硬门槛（Chief 2026-12-13）：量级不到系统性档的**不问**，直接记「否」——判据自己筛，不靠配额。
     // 量级读不到（还没接上）时按「不知道」处理：照问，不拿缺失当不合格。
-    const deepReviewAsked = input.magnitude === undefined || isDeepReviewCandidate({ magnitude: input.magnitude })
+    const deepReviewAsked = input.impactScore === undefined || meetsDeepReviewScore(input.impactScore)
     const deepReviewAnswer = deepReviewAsked ? await ask(questions.deepReview, calls) : ''
     if (deepReviewAsked) calls += 1
     // 判断段引用了短周期动量只**记内部事件**，不拦稿、不改写（团队原则：内容不判失败）。

@@ -122,7 +122,7 @@ export function fromRun(row: StoredRow): AnalysisRun {
     ? { moduleId: row.module_id as ModuleSignalModuleId | null }
     : {}
   // `trigger_event_key` 同一套三态：列不存在＝上一版写的行确实不知道；null＝新行没有发布身份。
-  // `author_bot_id` 同一套三态：列不存在＝旧行不知道；null＝产品侧作者；有值＝那只 bot。
+  // `author_bot_id` 同一套三态：列不存在＝旧行确实不知道是谁写的；null＝产品侧作者；有值＝那只 bot。
   const authorBotId = Object.prototype.hasOwnProperty.call(row, 'author_bot_id')
     ? { authorBotId: row.author_bot_id as string | null }
     : {}

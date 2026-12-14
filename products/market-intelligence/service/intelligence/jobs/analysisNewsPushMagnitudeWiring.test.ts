@@ -37,13 +37,13 @@ function storeWith(overrides: Partial<NewsSentimentRecord> = {}) {
 
 describe('殿详情量级读口：每次现取 store', () => {
   it('评分库重建换实例后仍读得到新库里的量级（缓存旧指针会红）', () => {
-    let current = storeWith({ impactGrade: { magnitude: 7, systemic: false, sensitivity: 'medium' } })
+    let current = storeWith({ impactGrade: { score: 18, magnitude: 7, systemic: false, sensitivity: 'medium' } })
     const magnitudeOf = createNewsDetailMagnitudeOf(() => current)
-    expect(magnitudeOf(ITEM_ID)).toEqual({ magnitude: 7, systemic: false, sensitivity: 'medium' })
+    expect(magnitudeOf(ITEM_ID)).toEqual({ score: 18, magnitude: 7,systemic: false, sensitivity: 'medium' })
 
     // 重建：旧实例被换掉，新库里同一条的判定不同。
-    current = storeWith({ impactGrade: { magnitude: 9, systemic: true, sensitivity: 'high' } })
-    expect(magnitudeOf(ITEM_ID)).toEqual({ magnitude: 9, systemic: true, sensitivity: 'high' })
+    current = storeWith({ impactGrade: { score: 27, magnitude: 9, systemic: true, sensitivity: 'high' } })
+    expect(magnitudeOf(ITEM_ID)).toEqual({ score: 27, magnitude: 9,systemic: true, sensitivity: 'high' })
   })
 
   it('库缺席 / 条目没有记录 / 只有老 strength → undefined，不回落、不抛', () => {
@@ -54,7 +54,7 @@ describe('殿详情量级读口：每次现取 store', () => {
     // 老行只有 strength：按不知道处理，绝不换算成量级。
     expect(legacy(ITEM_ID)).toBeUndefined()
 
-    const other = createNewsDetailMagnitudeOf(() => storeWith({ impactGrade: { magnitude: 7 } }))
+    const other = createNewsDetailMagnitudeOf(() => storeWith({ impactGrade: { score: 18, magnitude: 7 } }))
     expect(other('item-not-scored')).toBeUndefined()
   })
 })

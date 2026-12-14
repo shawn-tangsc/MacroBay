@@ -133,11 +133,11 @@ describe('殿详情：申猴新闻分析投影接上装配', () => {
     const sqlite = createMarketAnalysisSqlite(':memory:')
     const repository = succeededRepository(sqlite, {
       newsJudgementOf: itemId => (itemId === ITEM_ID ? { titleZh: '参议院即将在停摆期限前数小时审议资金法案', audience: '矿企' } : undefined),
-      magnitudeOf: () => ({ magnitude: 7, systemic: false, sensitivity: 'medium' })
+      magnitudeOf: () => ({ score: 18, magnitude: 7,systemic: false, sensitivity: 'medium' })
     }, true)
 
     const detail = repository.workLogRead.detail(workKeyOf(sqlite.database))
-    expect(detail.newsAnalysisDetail?.why).toEqual({ magnitude: 7, systemic: false, sensitivity: 'medium', audience: '矿企' })
+    expect(detail.newsAnalysisDetail?.why).toEqual({ score: 18, magnitude: 7,systemic: false, sensitivity: 'medium', audience: '矿企' })
     // 2026-12-13 口径：结论行只留「影响哪些市场」，受众单独成块，不重复。
     expect(detail.newsAnalysisDetail?.audienceText).toBe('矿企')
     sqlite.close()
@@ -151,7 +151,8 @@ describe('殿详情：申猴新闻分析投影接上装配', () => {
       materialsOf: () => ({
         text: { title_zh: '中文标题', fact_text: '事实句', event_kind: 'exploit', audience: '矿企', reason_text: '偏空：不上屏' },
         lists: { entity: ['Hylo'] },
-        numbers: { magnitude: 7 },
+        // 闸门单位是清单总分（2026-12-15）。
+        numbers: { magnitude: 7, magnitude_score: 18 },
         booleans: { systemic: false, deep_read: true },
         sensitivity: 'medium',
         failed: []

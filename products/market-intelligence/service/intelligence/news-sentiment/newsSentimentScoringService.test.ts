@@ -877,7 +877,7 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
     const invokeText = vi.fn(async (request: { taskId: string; messages: readonly { content: string }[] }) => {
       const text = request.messages.map((message) => message.content).join('\n')
       // 受众问的题面（2026-12-09 改成「这群人叫什么」）：按题面里那句独有的话认，不用旧措辞。
-      const field = text.includes('magnitude=1-10')
+      const field = text.includes('S1 规模')
         ? 'impactgrade'
         : text.includes('值得深读')
         ? 'deepread'
@@ -903,7 +903,7 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
         deepread: answers.deepread ?? ['否'],
         direction: answers.direction ?? ['bearish | BTC,ETH | exploit'],
         mainstream: answers.mainstream ?? ['是'],
-        impactgrade: answers.impactgrade ?? ['magnitude=7 | systemic=否 | sensitivity=中'],
+        impactgrade: answers.impactgrade ?? ['S1=2 | 千万美元级\nS2=2 | 一个板块\nS3=1 | 停提现\nS4=1 | 一年几次\nsystemic=否\nsensitivity=中'],
         reason: answers.reason ?? ['交易所被盗，主流资产承压'],
         title: answers.title ?? ['交易所被盗']
       } as const
@@ -959,7 +959,8 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
       titleTranslationState: 'done',
       scoredLanguage: 'zh-CN',
       promptVersion: NEWS_SENTIMENT_FIELD_PROMPT_VERSION,
-      impactGrade: { magnitude: 7, systemic: false, sensitivity: 'medium' },
+      // S1=2,S2=2,S3=1,S4=1 → 16 分 → 展示档 6（分数由代码算，夹具只给四项）
+      impactGrade: { s1: 2, s2: 2, s3: 1, s4: 1, score: 16, magnitude: 6, systemic: false, sensitivity: 'medium' },
       engine: 'model'
     })
     // 用户 2026-12-08：问不到置信就是 NULL，绝不填 50/0——落库读回是缺席。

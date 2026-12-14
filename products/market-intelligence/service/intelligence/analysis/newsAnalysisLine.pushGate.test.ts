@@ -10,7 +10,7 @@ import { newsAnalysisLine } from './newsAnalysisLine'
  * 判读推送的门槛读口：从编排器的 deps 一路透传到推送闸门（用户 2026-12-13）。
  *
  * 两件能反向变红的事：
- * 1. 装配处给了量级（`{magnitude:8, sensitivity:'high'}`）→ 闸门放行，真的去调推送；
+ * 1. 装配处给了量级（`{ score: 20, magnitude: 8,sensitivity:'high'}`）→ 闸门放行，真的去调推送；
  * 2. 读口缺省 / 返回 undefined → **不推**，并留一行 `magnitude-absent` 诊断（不许拿 strength 兜底）。
  *
  * 为什么在 `newsAnalysisLine.persist` 这一层测：这就是编排器把 deps 交下来的那个对象面，
@@ -71,7 +71,7 @@ describe('判读推送门槛：量级读口透传到闸门', () => {
     const { deps, notify } = persistWith({
       newsPushMagnitudeOf: (query) => {
         seen.push(query)
-        return { magnitude: 8, systemic: true, sensitivity: 'high' }
+        return { score: 20, magnitude: 8,systemic: true, sensitivity: 'high' }
       }
     })
     await newsAnalysisLine.persist({ id: 'mi-ar-1', eventGroupId: 'mi-eg-1', triggerKey: 'signal.news-sentiment.strong-story', moduleId: 'news-sentiment' } as never, body as never, deps as never)
@@ -94,7 +94,7 @@ describe('判读推送门槛：量级读口透传到闸门', () => {
   })
 
   it('有量级但没过闸：同样不推，理由记 gate-not-met', async () => {
-    const low = persistWith({ newsPushMagnitudeOf: () => ({ magnitude: 6, sensitivity: 'high' }) })
+    const low = persistWith({ newsPushMagnitudeOf: () => ({ score: 17, magnitude: 6,sensitivity: 'high' }) })
     await newsAnalysisLine.persist({ id: 'mi-ar-4', eventGroupId: 'mi-eg-4', triggerKey: 'signal.news-sentiment.strong-story', moduleId: 'news-sentiment' } as never, body as never, low.deps as never)
     expect(low.notify).not.toHaveBeenCalled()
     expect(low.diagnose).toHaveBeenCalledWith(expect.objectContaining({ reason: 'gate-not-met' }))

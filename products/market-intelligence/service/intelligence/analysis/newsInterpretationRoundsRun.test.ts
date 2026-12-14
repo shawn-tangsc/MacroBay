@@ -189,7 +189,7 @@ describe('唯一的失败条件是「没有输出」', () => {
               : answers[4]!
       return { ok: true as const, text }
     })
-    const outcome = await runNewsInterpretationRounds({ runId: 'mi-ar-mag8', snapshot, invokeText, language: 'zh-CN', magnitude: 8 })
+    const outcome = await runNewsInterpretationRounds({ runId: 'mi-ar-mag8', snapshot, invokeText, language: 'zh-CN', impactScore: 20 })
     expect(outcome.ok).toBe(true)
     if (!outcome.ok) return
     expect(asked.some(question => question.includes('转成深评'))).toBe(false)
@@ -207,7 +207,7 @@ describe('唯一的失败条件是「没有输出」', () => {
                 : answers[4]!
       return { ok: true as const, text }
     })
-    const outcome = await runNewsInterpretationRounds({ runId: 'mi-ar-mag9', snapshot, invokeText, language: 'zh-CN', magnitude: 9 })
+    const outcome = await runNewsInterpretationRounds({ runId: 'mi-ar-mag9', snapshot, invokeText, language: 'zh-CN', impactScore: 27 })
     expect(outcome.ok).toBe(true)
     if (!outcome.ok) return
     expect(outcome.body.deepReview).toEqual({ transfer: false })

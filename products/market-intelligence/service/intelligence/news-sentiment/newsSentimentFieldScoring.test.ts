@@ -134,7 +134,7 @@ describe('五问字段流（中文界面）', () => {
     expect(result.estimatedInputTokens.direction).toBeGreaterThan(0)
     expect(result.estimatedInputTokens.reason).toBeGreaterThan(0)
     expect(result.estimatedInputTokens.title).toBeGreaterThan(0)
-    expect(result.maxTokens).toEqual({ facts: 200, direction: 64, mainstream: 8, impactgrade: 40, reason: 80, title: 100, audience: 24, deepread: 80 })
+    expect(result.maxTokens).toEqual({ facts: 200, direction: 64, mainstream: 8, impactgrade: 200, reason: 80, title: 100, audience: 24, deepread: 80 })
   })
 
   it('方向带一句解释但只要闭集词唯一就接受；实体空、事件类闭集外归 other', async () => {
@@ -219,7 +219,7 @@ describe('五问字段流（中文界面）', () => {
       direction: ['bearish | BTC | exploit'],
       reason: ['理由'],
       title: ['译文'],
-      impactgrade: ['magnitude=7 | systemic=是 | sensitivity=中']
+      impactgrade: ['S1=3 | 1200 万美元\nS2=2 | 一个板块\nS3=1 | 停提现\nS4=0 | 日常\nsystemic=是\nsensitivity=中']
     })
     const result = await scoreWithFieldQuestions({ ...base, call })
     expect(fields).not.toContain('strength')
@@ -233,27 +233,31 @@ describe('GDELT 三字段：问一次、按段解析、缺席不回落', () => {
     const { call, messages } = mockCall({
       direction: ['bearish | BTC | exploit'],
       strength: ['4'],
-      impactgrade: ['magnitude=8 | systemic=是 | sensitivity=高'],
+      impactgrade: ['S1=3 | 原文写 12 亿美元\nS2=3 | 跨市场\nS3=2 | 改一类业务规则\nS4=2 | 首次\nsystemic=是\nsensitivity=高'],
       reason: ['理由'],
       title: ['译文']
     })
     const result = await scoreWithFieldQuestions({ ...base, call })
     expect(result.ok).toBe(true)
     if (!result.ok) return
-    expect(result.impactGrade).toEqual({ magnitude: 8, systemic: true, sensitivity: 'high' })
-    // 只问一次；题面就是 GDELT 那一行三段。
+    // 四项 3/3/2/2 → 26 分；展示档 9。**分数由代码算，模型不报总分。**
+    expect(result.impactGrade).toEqual({
+      s1: 3, s2: 3, s3: 2, s4: 2, score: 26, magnitude: 9,
+      systemic: true, sensitivity: 'high'
+    })
+    // 只问一次；题面是 6 行键值格式。
     expect(messages.impactgrade).toHaveLength(1)
     const system = messages.impactgrade![0]!.find((message) => message.role === 'system')!.content
-    expect(system).toContain('magnitude=1-10 | systemic=是/否 | sensitivity=高/中/低')
-    // 先判类、再判量级：方向那一问给出 exploit，量级题面就带这一类的锚点与真实例子。
-    expect(system).toContain('按这一类')
+    expect(system).toContain('S1=0-3 | 一句依据')
+    // 先判类、再判量级：方向那一问给出 exploit，量级题面就带这一类的参考与真实例子。
+    expect(system).toContain('这一类的量级感')
     expect(system).toContain('Accretion承认在7月审计降级后误判Hylo漏洞')
   })
 
   it('量级题面跟着这一条自己的事件类走：换成 capital-flow 就只给锚点、不给例子', async () => {
     const { call, messages } = mockCall({
       direction: ['bearish | BTC | capital-flow'],
-      impactgrade: ['magnitude=7 | systemic=否 | sensitivity=高'],
+      impactgrade: ['S1=2 | 千万美元级\nS2=2 | 一个板块\nS3=1 | 资金流\nS4=1 | 一年几次\nsystemic=否\nsensitivity=高'],
       reason: ['理由'],
       title: ['译文']
     })
@@ -265,18 +269,19 @@ describe('GDELT 三字段：问一次、按段解析、缺席不回落', () => {
     expect(system).not.toContain('Accretion')
   })
 
-  it('magnitude 段坏只丢那一段，另外两段照留（不判整条失败）', async () => {
+  it('某个小项坏只丢那一项：不折算分数，另外几项与两个独立字段照留', async () => {
     const { call } = mockCall({
       direction: ['bearish | BTC | exploit'],
       strength: ['4'],
-      impactgrade: ['magnitude=坏 | systemic=否 | sensitivity=中'],
+      impactgrade: ['S1=3 | 有金额\nS2=坏\nS3=1 | 改平台运营\nS4=0 | 日常\nsystemic=否\nsensitivity=中'],
       reason: ['理由'],
       title: ['译文']
     })
     const result = await scoreWithFieldQuestions({ ...base, call })
     expect(result.ok).toBe(true)
     if (!result.ok) return
-    expect(result.impactGrade).toEqual({ systemic: false, sensitivity: 'medium' })
+    // 缺一项 → 拼不出 score/magnitude（不拿 0 顶），但已知项与两个独立字段都保留。
+    expect(result.impactGrade).toEqual({ s1: 3, s3: 1, s4: 0, systemic: false, sensitivity: 'medium' })
   })
 
   it('整段乱答 → 缺席，不回落旧强度、不编默认值', async () => {

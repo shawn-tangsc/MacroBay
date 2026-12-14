@@ -1,65 +1,144 @@
 /**
- * GDELT 原样的三个独立字段 + 闸门阈值（用户 2026-12-12 定，Chief 2026-12-13 给形状）。
+ * 量级的**唯一来源**：清单四项打分 → 代码加总 → 折成 1–10（用户 2026-12-15 拍 B 方案）。
  *
- * 三个字段**各存各的、互不推导**：`systemic` 与 `sensitivity` 不许并进 `magnitude`，
- * 否则「主体是系统节点但市场无感」这类事实会被一个数字盖掉。
+ * 为什么改：让模型直接报一个 1–10，读者（和运营）看不出这个数字怎么来的，改不动、也核不了。
+ * 拆成四个各自可判的小项、由代码按固定权重加总，同一个分数永远能拆回「哪一项给了几分」。
  *
- * **阈值只许出现在这一处**：进列表、推手机、转深评候选三处都调下面三个函数，
- * 别处再写 3 / 7 / 9 即违规（改阈值就改这一块，用例据此红）。
+ * 三个字段互不推导（用户 2026-12-12 定的边界，这里继续守）：
+ * - `systemic`（主体是否系统节点）与 `sensitivity`（市场会不会重估）**不进总分**、不参与换算；
+ * - 清单分测「这条新闻有多大」，sensitivity 测「市场会不会因此重估」——两件事分开显示。
+ *
+ * **阈值只许出现在这一处**：进列表、推手机、转深评候选三处都调下面几个函数，
+ * 单位是**清单总分 `score`（0–30）**，`magnitude`（1–10）只作展示。
  */
 
-export type NewsMagnitude = Readonly<{
-  /** GDELT 原档 1–10（1–3 例行 / 4–6 一般 / 7–8 重大 / 9–10 系统性）。 */
-  magnitude?: number
-  /** 主体是否系统节点（央行 / 头部交易所 / 主流稳定币 / BTC·ETH / 大型上市公司）。 */
-  systemic?: boolean
-  /** 市场会不会因此重估。 */
-  sensitivity?: 'high' | 'medium' | 'low'
+/** 清单四项，各 0–3 整数（判据见 `newsSentimentImpactGradeQuestion` 的题面）。 */
+export type NewsMagnitudeChecklist = Readonly<{
+  /** S1 规模：0 无金额/纯定性、1 <1000 万美元、2 1000 万–10 亿、3 ≥10 亿。 */
+  s1?: number
+  /** S2 波及范围：0 单一项目、1 一个平台/币种、2 一个板块、3 跨市场。 */
+  s2?: number
+  /** S3 结构性：0 一次性、1 改一个平台、2 改一类业务规则、3 改行业制度。 */
+  s3?: number
+  /** S4 罕见度：0 日常、1 一年几次、2 多年未见/首次/破纪录。 */
+  s4?: number
+  /** 加总结果 0–30（由本模块算出，不许外部写）。 */
+  score?: number
 }>
 
+export type NewsMagnitude = Readonly<
+  NewsMagnitudeChecklist & {
+    /** 展示用 1–10（由 score 折算，唯一算法在本文件 `magnitudeOfScore`）。 */
+    magnitude?: number
+    /** 主体是否系统节点（央行 / 头部交易所 / 主流稳定币 / BTC·ETH / 大型上市公司）。 */
+    systemic?: boolean
+    /** 市场会不会因此重估。 */
+    sensitivity?: 'high' | 'medium' | 'low'
+  }
+>
+
+/**
+ * 权重（产品经理 2026-12-15 定，用户拍了 A 方案：门槛跟着换算法走，不拿系数硬凑旧的 7）。
+ * 规模占 40%：**没写金额的新闻永远上不到高分**，这是有意的。
+ */
+export const NEWS_MAGNITUDE_WEIGHTS = Object.freeze({ s1: 4, s2: 2, s3: 2, s4: 2 })
+
+/**
+ * 闸门阈值——**单位是清单总分 score（0–30）**，不是 1–10 的展示值。
+ * 换算关系：magnitude = clamp(1, 10, 1 + round(0.3 × score))。
+ */
 export const NEWS_GATE_THRESHOLDS = Object.freeze({
-  /** 进列表：magnitude ≥ 3。 */
-  entersList: 3,
-  /** 推手机：magnitude ≥ 7 **且** sensitivity = high。 */
-  deservesPush: 7,
-  /** 转深评候选：magnitude ≥ 9。 */
-  deepReviewCandidate: 9
+  /** 进列表：score ≥ 8（≈ magnitude 3）。 */
+  entersList: 8,
+  /** 推手机：score ≥ 18 **且** sensitivity = high。 */
+  deservesPush: 18,
+  /** 转深评候选：score ≥ 27（≈ magnitude 9）。 */
+  deepReviewCandidate: 27
 })
 
-/** 1–10 的整数才算有值；越界或非整数＝不知道（不 clamp 成别的数）。 */
-function magnitudeOf(parts: NewsMagnitude | undefined): number | undefined {
-  const value = parts?.magnitude
-  return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 10 ? value : undefined
+/** 0–3 的整数才算有值；越界或非整数＝这一项没答（不 clamp 成别的数）。 */
+function itemOf(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 3 ? value : undefined
 }
 
-/** 三字段缺任何一项就不认为「分级完整」——缺了不是「不够格」，是不知道。 */
+/** 清单四项 → 0–30；**缺任何一项就是拼不出**（不拿默认 0 顶，那是把「没答」写成「最小」）。 */
+export function scoreOfChecklist(parts: NewsMagnitudeChecklist | undefined): number | undefined {
+  const s1 = itemOf(parts?.s1)
+  const s2 = itemOf(parts?.s2)
+  const s3 = itemOf(parts?.s3)
+  const s4 = itemOf(parts?.s4)
+  if (s1 === undefined || s2 === undefined || s3 === undefined || s4 === undefined) return undefined
+  return NEWS_MAGNITUDE_WEIGHTS.s1 * s1 + NEWS_MAGNITUDE_WEIGHTS.s2 * s2 + NEWS_MAGNITUDE_WEIGHTS.s3 * s3 + NEWS_MAGNITUDE_WEIGHTS.s4 * s4
+}
+
+/** 0–30 → 展示用 1–10（唯一算法）。 */
+export function magnitudeOfScore(score: number | undefined): number | undefined {
+  if (score === undefined || !Number.isFinite(score)) return undefined
+  const folded = 1 + Math.round(0.3 * score)
+  return Math.min(10, Math.max(1, folded))
+}
+
+/**
+ * 清单 → `{score, magnitude}`。**唯一的加总与折算入口**：调用方拿到什么就地存，
+ * UI 与别处都不许再算一遍。四项缺一 → undefined（magnitude 随之缺席，闸门按「不知道」处理）。
+ */
+export function synthesizeMagnitudeOf(
+  parts: NewsMagnitudeChecklist | undefined
+): Readonly<{ score: number; magnitude: number }> | undefined {
+  const score = scoreOfChecklist(parts)
+  const magnitude = magnitudeOfScore(score)
+  if (score === undefined || magnitude === undefined) return undefined
+  return { score, magnitude }
+}
+
+/**
+ * 记录里的分数：清单四项齐就按公式现算（权威），否则用库里存的 `score`（旧行没有就是不知道）。
+ * **绝不从 `magnitude` 反推**——那是把展示值当证据。
+ */
+export function scoreOf(parts: NewsMagnitude | undefined): number | undefined {
+  const computed = scoreOfChecklist(parts)
+  if (computed !== undefined) return computed
+  const stored = parts?.score
+  return typeof stored === 'number' && Number.isInteger(stored) && stored >= 0 && stored <= 30 ? stored : undefined
+}
+
+/** 三字段齐（清单分 + 系统节点 + 敏感度）才算分级完整——缺了不是「不够格」，是不知道。 */
 export function isCompleteImpactGrade(parts: NewsMagnitude | undefined): boolean {
-  return (
-    magnitudeOf(parts) !== undefined &&
-    typeof parts?.systemic === 'boolean' &&
-    parts.sensitivity !== undefined
-  )
+  return scoreOf(parts) !== undefined && typeof parts?.systemic === 'boolean' && parts.sensitivity !== undefined
 }
 
 export function entersList(parts: NewsMagnitude | undefined): boolean {
-  const value = magnitudeOf(parts)
-  return value !== undefined && value >= NEWS_GATE_THRESHOLDS.entersList
+  const score = scoreOf(parts)
+  return score !== undefined && score >= NEWS_GATE_THRESHOLDS.entersList
 }
 
-/** 推手机：重大以上**且**市场会重估。两条件缺一不可（「重大但市场无感」不推）。 */
+/** 推手机：清单分够**且**市场会重估。两条件缺一不可（「很大但市场无感」不推）。 */
 export function deservesPush(parts: NewsMagnitude | undefined): boolean {
-  const value = magnitudeOf(parts)
-  return value !== undefined && value >= NEWS_GATE_THRESHOLDS.deservesPush && parts?.sensitivity === 'high'
+  const score = scoreOf(parts)
+  return score !== undefined && score >= NEWS_GATE_THRESHOLDS.deservesPush && parts?.sensitivity === 'high'
 }
 
-/** 转深评候选：系统性档（≥9），与 sensitivity 无关——转不转由申猴按四条依据判。 */
+/** 转深评候选：与 sensitivity 无关——转不转由申猴按四条依据判。 */
 export function isDeepReviewCandidate(parts: NewsMagnitude | undefined): boolean {
-  const value = magnitudeOf(parts)
-  return value !== undefined && value >= NEWS_GATE_THRESHOLDS.deepReviewCandidate
+  const score = scoreOf(parts)
+  return score !== undefined && score >= NEWS_GATE_THRESHOLDS.deepReviewCandidate
 }
 
-/** 深读问只在「一般」档（4–6）问一次：7+ 直接升、3 及以下直接不升。 */
+/**
+ * 深读问只在「一般」档问一次。用展示档（3–6）表达，内部仍从分数折算，
+ * 这样整条链的档位含义与展示一致。
+ */
 export function shouldAskDeepRead(parts: NewsMagnitude | undefined): boolean {
-  const value = magnitudeOf(parts)
-  return value !== undefined && value >= 4 && value <= 6
+  const score = scoreOf(parts)
+  const level = magnitudeOfScore(score) ?? parts?.magnitude
+  return level !== undefined && level >= 4 && level <= 6
+}
+
+/** 数字形态的门槛判定（给只拿到 score 的调用方用；阈值仍只在本文件）。 */
+export function meetsEnterListScore(score: number | undefined): boolean {
+  return score !== undefined && score >= NEWS_GATE_THRESHOLDS.entersList
+}
+
+export function meetsDeepReviewScore(score: number | undefined): boolean {
+  return score !== undefined && score >= NEWS_GATE_THRESHOLDS.deepReviewCandidate
 }

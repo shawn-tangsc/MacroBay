@@ -21,7 +21,7 @@ const record = (overrides: Partial<NewsSentimentRecord> = {}): NewsSentimentReco
   factQuotes: ['Our assessment was wrong', 'risk downgraded later'],
   eventKind: 'exploit',
   entities: [{ name: 'Hylo', kind: 'org' }, { name: 'Accretion', kind: 'org' }],
-  impactGrade: { magnitude: 7, systemic: false, sensitivity: 'medium' },
+  impactGrade: { score: 18, magnitude: 7, systemic: false, sensitivity: 'medium' },
   audienceTag: 'Solana 生态存款人',
   deepRead: 'yes',
   deepReadReason: '低风险自评与 986 万损失不符',

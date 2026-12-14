@@ -42,7 +42,7 @@ export const FIELD_TOKEN_BUDGET = Object.freeze({
   /** GDELT 三字段问：只看标题与开头，一行三段短答（与标签问同量级）。 */
   impactGradeBodyChars: 1500,
   reasonBodyChars: 1500,
-  maxTokens: Object.freeze({ facts: 200, direction: 64, mainstream: 8, impactgrade: 40, reason: 80, title: 100, audience: 24, deepread: 80 } as const)
+  maxTokens: Object.freeze({ facts: 200, direction: 64, mainstream: 8, impactgrade: 200, reason: 80, title: 100, audience: 24, deepread: 80 } as const)
 })
 
 /**

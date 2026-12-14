@@ -104,7 +104,7 @@ describe('newsSentimentStore', () => {
       itemId: 'item-old', storyKey, strength: 4,
       // 闸门 2026-12-13 起判 GDELT 量级（`entersList`：magnitude ≥3），不再读 strength 三档。
       // 这条用例钉的是「取哪一条」，所以两条都给它同样的合格量级。
-      impactGrade: { magnitude: 5 },
+      impactGrade: { score: 15, magnitude: 5 },
       publishedAt: '2026-11-27T04:45:47.000Z', scoredAt: '2026-11-27T11:50:00.000Z',
       engine: 'model', ruleId: undefined, modelRef: 'p:m'
     }))
@@ -112,7 +112,7 @@ describe('newsSentimentStore', () => {
     // （`7d35fdf18`）之后，3 档那条会按 `sentiment-below-strength` 被拒，判据就测不出来了。
     store.upsertSentiment(sentiment({
       itemId: 'item-new', storyKey, strength: 4,
-      impactGrade: { magnitude: 5 },
+      impactGrade: { score: 15, magnitude: 5 },
       publishedAt: '2026-11-27T11:45:47.000Z', scoredAt: '2026-11-27T11:46:00.000Z',
       engine: 'model', ruleId: undefined, modelRef: 'p:m'
     }))
@@ -832,13 +832,13 @@ describe('v16/v17 · scoring_json 与 strength 可空（迁移跑过线上库后
     const dir = mkdtempSync(join(tmpdir(), 'mi-news-grade-'))
     const file = join(dir, 'news.sqlite')
     const store = createNewsSentimentSqliteStore(file)
-    store.upsertSentiment(sentiment({ impactGrade: { magnitude: 8, systemic: true, sensitivity: 'high' } }))
+    store.upsertSentiment(sentiment({ impactGrade: { score: 20, magnitude: 8, systemic: true, sensitivity: 'high' } }))
     const check = new DatabaseSync(file)
     const raw = (check.prepare('select scoring_json from news_sentiment where item_id = ?').get('item-a') as { scoring_json?: string }).scoring_json
     check.close()
-    expect(JSON.parse(String(raw))).toEqual({ magnitude: 8, systemic: true, sensitivity: 'high' })
+    expect(JSON.parse(String(raw))).toEqual({ score: 20, magnitude: 8, systemic: true, sensitivity: 'high' })
     expect(store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')?.impactGrade)
-      .toEqual({ magnitude: 8, systemic: true, sensitivity: 'high' })
+      .toEqual({ score: 20, magnitude: 8, systemic: true, sensitivity: 'high' })
     rmSync(dir, { recursive: true, force: true })
   })
 

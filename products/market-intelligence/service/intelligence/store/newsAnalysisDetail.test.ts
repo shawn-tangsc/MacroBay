@@ -175,9 +175,9 @@ describe('新增投影：量级三字段 / 作废句 / 已转深评（用户 202
     database.prepare('insert into mi_analysis_summaries values (?,?,?,?)').run('sum-g1', 'run-g1', 1, JSON.stringify({ newsInterpretation: fullInterpretation }))
     const withGrade = newsAnalysisDetailOf(database, 'run-g1', {
       judgementOf: () => ({ titleZh: '标题', audience: '矿企' }),
-      magnitudeOf: () => ({ magnitude: 7, systemic: false, sensitivity: 'medium' })
+      magnitudeOf: () => ({ score: 18, magnitude: 7,systemic: false, sensitivity: 'medium' })
     })
-    expect(withGrade?.why).toEqual({ magnitude: 7, systemic: false, sensitivity: 'medium', audience: '矿企' })
+    expect(withGrade?.why).toEqual({ score: 18, magnitude: 7,systemic: false, sensitivity: 'medium', audience: '矿企' })
     expect(withGrade?.audienceText).toBe('矿企')
     const without = newsAnalysisDetailOf(database, 'run-g1', { judgementOf: () => ({ titleZh: '标题' }) })
     expect(without).not.toHaveProperty('why')
@@ -221,7 +221,8 @@ describe('新增投影：量级三字段 / 作废句 / 已转深评（用户 202
         audience: 'ETH 持有人', deep_read_reason: '资金面', reason_text: '偏空：不该上屏'
       },
       lists: { entity: ['FETH'] },
-      numbers: { magnitude: 7 },
+      // 闸门单位是清单总分（2026-12-15）：18 分 → 进列表达标、推送因 sensitivity=medium 不达标。
+      numbers: { magnitude: 7, magnitude_score: 18 },
       booleans: { systemic: false, deep_read: true },
       sensitivity: 'medium',
       failed: []

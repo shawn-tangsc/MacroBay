@@ -32,6 +32,12 @@ const scoringFields = [
   { field: 'event_kind', kind: 'text', label: '事件类' },
   { field: 'entity', kind: 'text', label: '涉及的实体', multiple: true },
   { field: 'magnitude', kind: 'number', label: '量级' },
+  // 量级清单四项 + 总分（2026-12-15）：深评与详情页要能逐项看到「这个分怎么算出来的」。
+  { field: 'magnitude_s1', kind: 'number', label: '规模' },
+  { field: 'magnitude_s2', kind: 'number', label: '波及范围' },
+  { field: 'magnitude_s3', kind: 'number', label: '结构性' },
+  { field: 'magnitude_s4', kind: 'number', label: '罕见度' },
+  { field: 'magnitude_score', kind: 'number', label: '量级总分' },
   { field: 'systemic', kind: 'boolean', label: '是否系统节点' },
   { field: 'sensitivity', kind: 'text', label: '市场敏感度' },
   { field: 'audience', kind: 'text', label: '谁最关心' },

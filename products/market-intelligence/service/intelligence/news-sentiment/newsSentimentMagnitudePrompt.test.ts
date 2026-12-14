@@ -26,7 +26,7 @@ describe('量级题面按事件类取锚点', () => {
 
   it('exploit 题面带本类三档锚点、两条真实例子与误判点', () => {
     const text = magnitudeSystemFor('exploit')
-    expect(text).toContain('按这一类')
+    expect(text).toContain('这一类的量级感')
     // 三档锚点（逐字取文档关键短语）。
     expect(text).toContain('单一协议或小项目，损失百万美元级')
     expect(text).toContain('头部协议或千万美元级')
@@ -41,31 +41,32 @@ describe('量级题面按事件类取锚点', () => {
 
   it('capital-flow 只有锚点、没有例子——真库零行，不编一条', () => {
     const text = magnitudeSystemFor('capital-flow')
-    expect(text).toContain('按这一类')
+    expect(text).toContain('这一类的量级感')
     expect(text).toContain('十亿美元级净流')
     expect(text).not.toContain('这一类的真实例子')
     expect(text).not.toContain('Accretion')
   })
 
-  it('事件类缺席 → 只有通用版，没有按类的三句与例子', () => {
+  it('事件类缺席 → 只有通用判据，没有按类参考', () => {
     const absent = magnitudeSystemFor(undefined)
-    expect(absent).toContain('magnitude=1-10 | systemic=是/否 | sensitivity=高/中/低')
-    expect(absent).toContain('通用')
-    expect(absent).not.toContain('按这一类')
+    expect(absent).toContain('S1=0-3 | 一句依据')
+    expect(absent).toContain('S1 规模：0 原文没有任何金额或数量')
+    expect(absent).not.toContain('这一类的量级感')
     expect(absent).not.toContain('这一类的真实例子')
   })
 
   it('表里没有这个类（或以后删掉某一类）→ 退回通用版而不报错', () => {
     // 未知键：与「该类没填内容」同一分支——只给通用兜底，不抛错、不猜类。
     const unknown = magnitudeSystemFor('not-a-kind' as never)
-    expect(unknown).toContain('通用')
-    expect(unknown).not.toContain('按这一类')
+    expect(unknown).toContain('S1 规模：0 原文没有任何金额或数量')
+    expect(unknown).not.toContain('这一类的量级感')
   })
 
-  it('题面始终包含三条各判各的与「不要编」的硬话，且用一行三段格式', () => {
+  it('题面始终包含「各判各的」与「不要编」的硬话，且用 6 行键值格式', () => {
     const text = magnitudeSystemFor('exploit')
-    expect(text).toContain('三条各判各的，互不推导')
-    expect(text).toContain('不要编一个值')
+    expect(text).toContain('四个小项各判各的整数，互不推导')
+    expect(text).toContain('不要编一个数')
+    expect(text).toContain('sensitivity=高/中/低')
     expect(text).not.toContain('{}')
   })
 })

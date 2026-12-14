@@ -107,6 +107,11 @@ export function scoringJsonOf(record: NewsSentimentRecord): string | null {
   const grade = record.impactGrade
   if (grade === undefined) return null
   const out: Record<string, unknown> = {}
+  // 清单四项（各 0–3）：一行一个整数，缺项就不写这一键（不写 0 冒充「最小」）。
+  for (const key of ['s1', 's2', 's3', 's4'] as const) {
+    if (grade[key] !== undefined) out[key] = grade[key]
+  }
+  if (grade.score !== undefined) out.score = grade.score
   if (grade.magnitude !== undefined) out.magnitude = grade.magnitude
   if (grade.systemic !== undefined) out.systemic = grade.systemic
   if (grade.sensitivity !== undefined) out.sensitivity = grade.sensitivity
@@ -124,6 +129,15 @@ function impactGradeOfJson(value: unknown): Pick<NewsSentimentRecord, 'impactGra
   }
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
   const raw = parsed as Record<string, unknown>
+  const item = (value: unknown): number | undefined =>
+    typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 3 ? value : undefined
+  const s1 = item(raw.s1)
+  const s2 = item(raw.s2)
+  const s3 = item(raw.s3)
+  const s4 = item(raw.s4)
+  const score = typeof raw.score === 'number' && Number.isInteger(raw.score) && raw.score >= 0 && raw.score <= 30
+    ? raw.score
+    : undefined
   const magnitude =
     typeof raw.magnitude === 'number' && Number.isInteger(raw.magnitude) && raw.magnitude >= 1 && raw.magnitude <= 10
       ? raw.magnitude
@@ -131,9 +145,17 @@ function impactGradeOfJson(value: unknown): Pick<NewsSentimentRecord, 'impactGra
   const systemic = typeof raw.systemic === 'boolean' ? raw.systemic : undefined
   const sensitivity =
     raw.sensitivity === 'high' || raw.sensitivity === 'medium' || raw.sensitivity === 'low' ? raw.sensitivity : undefined
-  if (magnitude === undefined && systemic === undefined && sensitivity === undefined) return {}
+  if (
+    s1 === undefined && s2 === undefined && s3 === undefined && s4 === undefined &&
+    score === undefined && magnitude === undefined && systemic === undefined && sensitivity === undefined
+  ) return {}
   return {
     impactGrade: {
+      ...(s1 === undefined ? {} : { s1 }),
+      ...(s2 === undefined ? {} : { s2 }),
+      ...(s3 === undefined ? {} : { s3 }),
+      ...(s4 === undefined ? {} : { s4 }),
+      ...(score === undefined ? {} : { score }),
       ...(magnitude === undefined ? {} : { magnitude }),
       ...(systemic === undefined ? {} : { systemic }),
       ...(sensitivity === undefined ? {} : { sensitivity })

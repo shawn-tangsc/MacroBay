@@ -27,9 +27,13 @@ import {
 const asOf = '2026-11-27T08:00:00.000Z'
 const enabledAt = '2026-11-27T00:00:00.000Z'
 
-/** 三字段夹具：量级按 GDELT 原档 1–10（判据只看进列表门槛，阈值在 magnitude 那一处）。 */
+/**
+ * 夹具：`magnitude` 是展示档（1–10），闸门读的是**清单总分 score**（2026-12-15 起阈值单位）。
+ * 这里按折算公式反推一个最小合规分数，只为让夹具读起来还是「8 档」那种直觉。
+ */
+const SCORE_BY_MAGNITUDE: Record<number, number> = { 1: 1, 2: 2, 3: 8, 4: 12, 5: 15, 6: 17, 7: 18, 8: 20, 9: 27, 10: 30 }
 const grade = (magnitude: number, sensitivity: 'high' | 'medium' | 'low' = 'high') => ({
-  impactGrade: { magnitude, systemic: true, sensitivity }
+  impactGrade: { score: SCORE_BY_MAGNITUDE[magnitude], magnitude, systemic: true, sensitivity }
 })
 
 const strong: NewsSentimentTriggerInput = {
