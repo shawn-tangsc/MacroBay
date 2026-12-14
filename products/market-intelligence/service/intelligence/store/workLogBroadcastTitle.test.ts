@@ -55,18 +55,25 @@ describe('播报那一行的标题键', () => {
 })
 
 describe('解读那一行的标题键', () => {
-  it('W8 仍走 aiAction，不借播报的键——借了就会被标成「日历播报」', () => {
+  /**
+   * 2026-12-15 改口径：W8 有了**自己**的标题键（用户看到解读行头写着「日程播报」——
+   * 借 aiAction 时，殿线即便改成读 titleKey 也只显示「事件监听」）。三条各用各的键，不许串。
+   */
+  it('W8 走 interpretation 自己的键（不是 aiAction、也不是播报的键）', () => {
     const database = new DatabaseSync(':memory:')
     const points = createWorkLogWritePoints({ database, workLog: createWorkLogStore(database) })
 
     expect(points.interpretationRecorded({
       eventKey: 'US.CPI.NSA.YOY.RELEASE.2026-M11',
       dataKey: 'abc123',
-      occurredAt: T0
+      occurredAt: T0,
+      // 带对象才走 `.interpretation`；没有对象时走无槽位的那份（不印 `{object}` 占位）。
+      object: 'CPI 年率 · 2026-11 期'
     })).toBe(true)
 
     const row = workLogRows(database)[0]!
-    expect(row.title_key).toBe(`${OX}.aiAction`)
+    expect(row.title_key).toBe(`${OX}.interpretation`)
+    expect(row.title_key).not.toBe(`${OX}.aiAction`)
     expect(row.title_key).not.toBe(`${OX}.calendarBroadcast`)
     database.close()
   })

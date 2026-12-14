@@ -23,9 +23,26 @@ export const CALENDAR_INTERPRETATION_EVENT_ID = 'market-intelligence.calendar.in
  * 标题与「为什么收到」：**只从文案表取**（B 方案，2026-12-13）。以前这里写死两句，
  * 表里再存一份，同一个通知在通知中心与真推送里就会由两个来源决定写哪句。
  * 徽记与名字因此也只有一处：表里那份。
+ *
+ * **标题带事件名**（用户 2026-12-15：六条推送标题全是「丑牛 · 发布解读」，锁屏分不出哪条）。
+ * 事件名按锁屏宽度截短：中文 12 字、英文 26 字符，超了加省略号；拿不到名字就退回不带名字那句
+ * （把模板尾部的 ` · ` 剪掉，不留一个悬空的点）。
  */
-export function calendarInterpretationNotifTitle(language: 'zh-CN' | 'en-US'): string {
-  return calendarNotificationSentence(language, notificationEventTitleKey(IDS.calendarInterpretation))
+export const calendarInterpretationTitleObjectMax = Object.freeze({ 'zh-CN': 12, 'en-US': 26 })
+
+export function calendarInterpretationNotifTitle(language: 'zh-CN' | 'en-US', eventName?: string): string {
+  const template = calendarNotificationSentence(language, notificationEventTitleKey(IDS.calendarInterpretation))
+  const name = trimmedTitleObjectOf(eventName, calendarInterpretationTitleObjectMax[language])
+  if (name === undefined) return template.replace(/\s*·\s*\{object\}\s*$/u, '').trim()
+  return template.replace('{object}', name)
+}
+
+/** 标题里的对象：去空白、按字数截短（按码点算，不按 UTF-16 单元）。截不下就给 undefined。 */
+function trimmedTitleObjectOf(name: string | undefined, max: number): string | undefined {
+  const trimmed = (name ?? '').trim()
+  if (trimmed === '') return undefined
+  const chars = [...trimmed]
+  return chars.length <= max ? trimmed : `${chars.slice(0, max - 1).join('')}…`
 }
 
 function reasonOf(language: 'zh-CN' | 'en-US'): string {
@@ -55,7 +72,7 @@ export function renderCalendarInterpretationNotification(input: Readonly<{
   const contentOf = (language: 'zh-CN' | 'en-US', text: string | undefined):
     { title: string; body: string; reason: string } | undefined => {
     if (text === undefined) return undefined
-    const title = calendarInterpretationNotifTitle(language)
+    const title = calendarInterpretationNotifTitle(language, input.eventName)
     const reason = reasonOf(language)
     // 文案表缺这一格就不发：宁可不推，也不在这里补一句新的可见文案（那会变成第二个来源）。
     if (title === '' || reason === '') return undefined

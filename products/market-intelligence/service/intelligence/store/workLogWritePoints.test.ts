@@ -425,14 +425,16 @@ describe('W8：解读出稿写进工作日志（殿上能看到）', () => {
     const database = new DatabaseSync(':memory:')
     const write = createWorkLogWritePoints({ database, workLog: createWorkLogStore(database) })
     expect(write.interpretationRecorded({
-      eventKey: 'US.CPI.NSA.YOY.RELEASE.2026-M11', dataKey: 'abc123', occurredAt: '2026-12-10T20:50:15.422Z'
+      eventKey: 'US.CPI.NSA.YOY.RELEASE.2026-M11', dataKey: 'abc123', occurredAt: '2026-12-10T20:50:15.422Z',
+      // 带对象 → 走解读专属的带槽位标题键（2026-12-15：这行是发布解读，不是日程播报）。
+      object: 'CPI 年率 · 2026-11 期'
     })).toBe(true)
     const row = database.prepare(
       'select actor_key, event_kind, status, title_key, work_key, detail_ref_json from mi_work_log'
     ).get() as Record<string, string>
     expect(row).toMatchObject({
       actor_key: 'zodiac-ox', event_kind: 'ai-action', status: 'succeeded',
-      title_key: 'pages.intelligence.portal.dashboard.workLog.title.ox.aiAction',
+      title_key: 'pages.intelligence.portal.dashboard.workLog.title.ox.interpretation',
       work_key: 'interpretation:US.CPI.NSA.YOY.RELEASE.2026-M11'
     })
     expect(JSON.parse(row.detail_ref_json)).toEqual({

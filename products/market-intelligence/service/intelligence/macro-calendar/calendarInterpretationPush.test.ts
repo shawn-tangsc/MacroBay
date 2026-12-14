@@ -19,7 +19,8 @@ describe('解读出稿的通知内容', () => {
       'zh-CN': '美国11月CPI同比为3.7%，与预期一致。'
     })
     expect(content).toBeDefined()
-    expect(content!['zh-CN']!.title).toBe(calendarInterpretationNotifTitle('zh-CN'))
+    // 标题现在带事件名（用户 2026-12-15）：这里用同一个函数断言，不复制一份字符串。
+    expect(content!['zh-CN']!.title).toBe(calendarInterpretationNotifTitle('zh-CN', 'CPI 年率'))
     expect(content!['zh-CN']!.body).toContain('CPI 年率 · 2026-11 期')
     expect(content!['zh-CN']!.body).toContain('3.7%')
   })
@@ -101,6 +102,35 @@ describe('期次的读者写法与殿行对象', () => {
     expect(interpretationObjectOf({ title: '核心 CPI 年率' })).toBe('核心 CPI 年率')
     expect(interpretationObjectOf({ periodKey: '2026-M11' })).toBeUndefined()
     expect(interpretationObjectOf({ title: '   ' })).toBeUndefined()
+  })
+})
+
+/**
+ * **推送标题带事件名**（用户 2026-12-15：六条标题全是「丑牛 · 发布解读」，锁屏上分不出是哪条）。
+ * 名字按锁屏宽度截短；拿不到名字就退回不带名字那句（不留悬空的「·」）。
+ */
+describe('推送标题：丑牛 · 发布解读 · <事件名>', () => {
+  it('有名字 → 印出来；中英各一条', () => {
+    const zh = renderCalendarInterpretationNotification({
+      eventName: 'ISM 服务业', periodKey: '2026-11', 'zh-CN': '正文' })!
+    expect(zh['zh-CN']!.title).toBe('🐂 丑牛 · 发布解读 · ISM 服务业')
+    const en = renderCalendarInterpretationNotification({
+      eventName: 'ISM services', 'en-US': 'body' })!
+    expect(en['en-US']!.title).toBe('🐂 Ox · Release interpretation · ISM services')
+  })
+
+  it('超长截短：中文 12 字、英文 26 字符，带省略号', () => {
+    const long = '很长的服务行业景气指数名称'
+    const zh = renderCalendarInterpretationNotification({ eventName: long, 'zh-CN': '正文' })!
+    const object = zh['zh-CN']!.title.split(' · ').at(-1)!
+    expect([...object].length).toBeLessThanOrEqual(12)
+    expect(object.endsWith('…')).toBe(true)
+  })
+
+  it('没有名字 → 退回不带名字那句（不留悬空的「·」）', () => {
+    const content = renderCalendarInterpretationNotification({ 'zh-CN': '正文' })!
+    expect(content['zh-CN']!.title).toBe('🐂 丑牛 · 发布解读')
+    expect(content['zh-CN']!.title.endsWith('·')).toBe(false)
   })
 })
 

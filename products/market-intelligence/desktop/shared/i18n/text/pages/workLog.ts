@@ -246,7 +246,9 @@ export const workLogText = {
         prep: {
           material: '素材', question: '问题', audience: '受众与标的', conduction: '传导', readings: '关键读数',
           money: '钱怎么办', layout: '版面', candidates: '候选', brief: '简报', args: '论证',
-          mood: '心情', identity: '身份', outline: '逻辑大纲'
+          mood: '心情', identity: '身份', outline: '逻辑大纲',
+          /** 动笔前三样分析（用户 2026-12-15：要能上报、详情里看得到）。 */
+          pain: '痛点', itch: '痒点', payoff: '爽点'
         },
         /** ③ 判断／④ 素材／⑦ 审稿（2026-12-14 界面设计定稿规格 §5）。 */
         judgement: {
@@ -549,7 +551,8 @@ export const workLogText = {
         prep: {
           material: 'Material', question: 'Question', audience: 'Audience', conduction: 'Transmission', readings: 'Readings',
           money: 'Money plan', layout: 'Layout', candidates: 'Candidates', brief: 'Brief', args: 'Arguments',
-          mood: 'Mood', identity: 'Identity', outline: 'Outline'
+          mood: 'Mood', identity: 'Identity', outline: 'Outline',
+          pain: 'Pain', itch: 'Itch', payoff: 'Payoff'
         },
         judgement: {
           initial: 'Initial call', reader: 'Monkey reading', can: 'Can write', cannot: 'Cannot write', aspects: 'What to look at',

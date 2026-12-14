@@ -139,7 +139,7 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     // 解读出稿（`calendar.interpretation`，2026-12-13 补）：真发出去的成品在
     // `calendarInterpretationPush.renderCalendarInterpretationNotification` 一处拼（事件名 · 期次 + 全文）；
     // 这里三句是平台按事件 id 解析时的兜底，与那条成品同口径。
-    [TITLE(IDS.calendarInterpretation)]: '🐂 丑牛 · 发布解读',
+    [TITLE(IDS.calendarInterpretation)]: '🐂 丑牛 · 发布解读 · {object}',
     [BODY(IDS.calendarInterpretation)]: '这一期发布的解读出来了，全文在应用里的日历详情。',
     [REASON(IDS.calendarInterpretation)]: '你打开了日历事件的发布解读。',
 
@@ -293,7 +293,7 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [REASON(IDS.calendarValueFilled)]: 'You turned on web value updates for calendar events.',
     // Release interpretation (`calendar.interpretation`, added 2026-12-13): the delivered body is assembled in
     // `calendarInterpretationPush.renderCalendarInterpretationNotification`; these three are the platform fallback.
-    [TITLE(IDS.calendarInterpretation)]: '🐂 Ox · Release interpretation',
+    [TITLE(IDS.calendarInterpretation)]: '🐂 Ox · Release interpretation · {object}',
     [BODY(IDS.calendarInterpretation)]: 'This release has an interpretation; the full text is in its calendar details.',
     [REASON(IDS.calendarInterpretation)]: 'You turned on the release interpretation for calendar events.',
 
