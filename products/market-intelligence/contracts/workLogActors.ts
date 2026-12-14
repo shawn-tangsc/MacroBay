@@ -1,5 +1,5 @@
 import { rabbitActorDeclaration } from './workLogActorsRabbit'
-import type { WorkLogActorDeclaration, ZodiacActorKey } from './workLog'
+import { chiefActorKey, type WorkLogActorDeclaration, type ZodiacActorKey } from './workLog'
 
 /**
  * 十二只生肖的日志登记：**数据登记，零逻辑**（设计 §4.1，2026-12-09 群定）。
@@ -446,9 +446,17 @@ export const workLogActors: readonly WorkLogActorDeclaration[] = Object.freeze([
     titleKeys: [],
     detailRef: [],
     explicitlyExcluded: '整只不记：未启用，状态条灰着；启用前先有记录结构，否则灰就变成「日志里没有行」。'
-  },
-  chiefActorDeclaration
+  }
 ])
+
+/**
+ * 小道童（`chief`）的登记（2026-12-15 修正）：
+ *
+ * `workLogActors` 是**12 只生肖**那一张表——12 格与生肖统计只认它（守卫逐条比 `zodiacActorKeys`）。
+ * 把 chief 塞进同一个数组，写者能写进去了，但 12 格会多出第 13 只、四条约定的守卫同时变红。
+ * 所以它单独一份：`workLogActorOf('chief')` 照样解析得到，`workLogActors` 仍是恰好 12 条。
+ */
+export const chiefWorkLogActor: WorkLogActorDeclaration = chiefActorDeclaration
 
 /** 启用的那十只（状态条亮着）。灰的两只在这里不出现，但仍在 `workLogActors` 里。 */
 export const enabledWorkLogActors: readonly WorkLogActorDeclaration[] = Object.freeze(
@@ -460,6 +468,7 @@ export const enabledWorkLogActors: readonly WorkLogActorDeclaration[] = Object.f
  * 而不是等 SQLite 报 `CHECK constraint failed` 让人去猜是哪一列。
  */
 export function workLogActorOf(actorKey: string): WorkLogActorDeclaration {
+  if (actorKey === chiefActorKey) return chiefWorkLogActor
   const declaration = workLogActors.find((actor) => actor.actorKey === actorKey)
   if (declaration === undefined) throw new Error(`work-log-actor-unknown: ${actorKey}`)
   return declaration
