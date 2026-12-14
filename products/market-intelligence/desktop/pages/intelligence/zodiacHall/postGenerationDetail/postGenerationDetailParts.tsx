@@ -29,7 +29,11 @@ export const PREP_LABEL_KEYS: Readonly<Record<PrepItemName, string>> = Object.fr
   钱怎么办: POST_RUN_TEXT.prep.money,
   身份: POST_RUN_TEXT.prep.identity,
   心情: POST_RUN_TEXT.prep.mood,
-  体裁: POST_RUN_TEXT.prep.layout
+  体裁: POST_RUN_TEXT.prep.layout,
+  // 动笔前三样分析：顺序固定在末尾（2026-12-15 用户「开工吧」）。
+  痛点: POST_RUN_TEXT.prep.pain,
+  痒点: POST_RUN_TEXT.prep.itch,
+  爽点: POST_RUN_TEXT.prep.payoff
 })
 
 export const PREP_NAMES = PREP_ITEM_NAMES

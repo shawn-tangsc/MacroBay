@@ -167,7 +167,11 @@ export const POST_RUN_TEXT = Object.freeze({
     args: `${BASE}.prep.args`,
     mood: `${BASE}.prep.mood`,
     identity: `${BASE}.prep.identity`,
-    outline: `${BASE}.prep.outline`
+    outline: `${BASE}.prep.outline`,
+    /** 动笔前三样分析（2026-12-15 用户「开工吧」）：随开工卡落库、详情「开工前」可见。 */
+    pain: `${BASE}.prep.pain`,
+    itch: `${BASE}.prep.itch`,
+    payoff: `${BASE}.prep.payoff`
   }),
   outline: Object.freeze({
     judgment: `${BASE}.outline.judgment`,

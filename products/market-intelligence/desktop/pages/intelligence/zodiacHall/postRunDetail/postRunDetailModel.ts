@@ -83,6 +83,10 @@ export type PostRunDetail = Readonly<{
     args: Value<string>
     mood: Value<string>
     identity: Value<string>
+    /** 动笔前三样分析（用户 2026-12-15）：发稿单这页不画，但模型与演示数据要跟着契约长。 */
+    pain: Value<string>
+    itch: Value<string>
+    payoff: Value<string>
   }>
   products: Readonly<{
     review: Value<Readonly<{ passed: boolean; conclusion: string | null }>>
@@ -353,7 +357,11 @@ export function buildPostRunDetail(detail: WorkLogDetail, source: PostRunSource 
       mood: keyState(traces, 'emotion') === 'value'
         ? textValue([stringOf(emotion.reader), stringOf(emotion.author)].filter((part) => part !== '').join(' · '), 'run')
         : (keyState(traces, 'emotion') === 'empty' ? missingRun() : missingField()),
-      identity: textValue(post?.version.personaText, 'run')
+      identity: textValue(post?.version.personaText, 'run'),
+      // 这三项发稿单这页不画（那一页是设计定稿、有 sha 守卫）；契约里有了就给缺字段态，不编。
+      pain: missingField(),
+      itch: missingField(),
+      payoff: missingField()
     },
     products: {
       review: reviewOf(traces),

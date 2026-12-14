@@ -105,6 +105,9 @@ const LABELS: Readonly<Record<string, string>> = Object.freeze({
   [POST_RUN_TEXT.receipt.反证]: '反证',
   [POST_RUN_TEXT.receipt.失效条件]: '失效条件',
   [POST_RUN_TEXT.receipt.身份]: '身份',
+  [POST_RUN_TEXT.prep.pain]: '痛点',
+  [POST_RUN_TEXT.prep.itch]: '痒点',
+  [POST_RUN_TEXT.prep.payoff]: '爽点',
   [POST_RUN_TEXT.judgement.style]: '体裁',
   [POST_RUN_TEXT.fail.stepUnknown]: '未知步骤',
   [POST_RUN_TEXT.material.fact]: '事实句',
@@ -413,11 +416,13 @@ describe('滚动与默认展开（用户 2026-12-13：不要有滚动条、给�
 })
 
 describe('按项收的接线（2026-12-13 真机「一个都没抓到」）', () => {
-  it('payload.prep 12 项 → 开工前 12 项都有值（不只素材）', () => {
+  it('payload.prep 15 项 → 开工前 15 项都有值（含动笔前三样）', () => {
     registerSnakeHallDetailContent()
     const prep = {
       素材: '某新闻', 问题: '意味着什么', 受众与标的: '宏观', 传导: 'CPI→利率', 关键读数: '18,050 日元 112 美元',
-      论证: '不改变仓位', 简报: '无可交易标的', 逻辑大纲: '事实→结论', 钱怎么办: '不加仓', 身份: '持仓读者', 心情: '观望', 体裁: '单屏'
+      论证: '不改变仓位', 简报: '无可交易标的', 逻辑大纲: '事实→结论', 钱怎么办: '不加仓', 身份: '持仓读者',
+      心情: '观望', 体裁: '观点评论',
+      痛点: '怕这轮回撤接不住', 痒点: '想找个不用等的位置', 爽点: '一句话说清该不该接'
     }
     const text = mount(item({
       kind: 'post-generation',
@@ -439,7 +444,7 @@ describe('按项收的接线（2026-12-13 真机「一个都没抓到」）', ()
     const prepBody = prepHeader?.closest('.ant-collapse-item')?.querySelector('.collapsible-group__body')
     // 组里就是那 12 行（顺序固定），一行都不许是「未记录」。
     const rows = [...(prepBody?.querySelectorAll('.post-run__kv') ?? [])]
-    expect(rows, '开工前应有 12 行').toHaveLength(12)
+    expect(rows, '开工前应有 15 行').toHaveLength(15)
     for (const row of rows) {
       expect(row.querySelector('.post-run__unrec'), `「${row.querySelector('.post-run__k')?.textContent ?? ''}」被误报成未记录`).toBeNull()
     }
@@ -1131,5 +1136,52 @@ describe('⑧ 回执（契约 payload.receipt，2026-12-14 架构师 §4.2）', 
       steps: [{ at: '2026-12-13T10:43:40.000Z', actor: '墨鳞 · 观点评论', name: '正文', data: '交了别的', ms: 1_000, index: 7 }]
     }))
     expect(pageText(), '时间线还在就不是整单全空').not.toContain('数据未上报')
+  })
+})
+
+describe('开工前多了「痛点／痒点／爽点」（用户 2026-12-15「开工吧」）', () => {
+  const base = {
+    kind: 'post-generation', schema: 2,
+    post: { title: '某帖标题', body: '正文第一段。', source: 'structured' },
+    receipt: null, ok: true, detail: '通过', seconds: 20
+  }
+  const prepRowsText = (): readonly string[] => {
+    const header = [...document.body.querySelectorAll('.ant-collapse-header')].find((node) => (node.textContent ?? '').startsWith('开工前'))
+    const body = header?.closest('.ant-collapse-item')?.querySelector('.collapsible-group__body')
+    return [...(body?.querySelectorAll('.post-run__kv') ?? [])].map((row) => row.textContent ?? '')
+  }
+
+  it('15 行、三样排在末尾（痛点 → 痒点 → 爽点），有值时原文上屏', () => {
+    registerSnakeHallDetailContent()
+    mount(item({
+      ...base,
+      prep: {
+        素材: '某新闻', 问题: '意味着什么', 受众与标的: '宏观', 传导: 'CPI→利率', 关键读数: '−1.2 亿',
+        论证: '资金流出', 简报: '偏空', 逻辑大纲: '事实→结论', 钱怎么办: '不加仓', 身份: '持仓读者',
+        心情: '观望', 体裁: '观点评论',
+        痛点: '怕这轮回撤接不住', 痒点: '想找个不用等的位置', 爽点: '一句话说清该不该接'
+      }
+    }))
+    const rows = prepRowsText()
+    expect(rows).toHaveLength(15)
+    expect(rows[12]).toContain('痛点')
+    expect(rows[12]).toContain('怕这轮回撤接不住')
+    expect(rows[13]).toContain('痒点')
+    expect(rows[14]).toContain('爽点')
+  })
+
+  it('旧记录没有这三项：画中性「未记录」，行不省', () => {
+    registerSnakeHallDetailContent()
+    mount(item({
+      ...base,
+      prep: {
+        素材: '某新闻', 问题: '意味着什么', 受众与标的: '宏观', 传导: 'CPI→利率', 关键读数: '−1.2 亿',
+        论证: '资金流出', 简报: '偏空', 逻辑大纲: '事实→结论', 钱怎么办: '不加仓', 身份: '持仓读者',
+        心情: '观望', 体裁: '观点评论'
+      }
+    }))
+    const rows = prepRowsText()
+    expect(rows).toHaveLength(15)
+    for (const index of [12, 13, 14]) expect(rows[index]).toContain('这一单没记')
   })
 })

@@ -51,7 +51,10 @@ const PREP: PostRunDetail['prep'] = {
   brief: recorded('观点／论证①②③／大纲／身份／版面 五样齐'),
   args: recorded('① 宕机期间 BTC 未跌｜24h −0.4% ② 稳定币净流入｜链上数据 ③ 杠杆清算集中在合约｜交易所公告'),
   mood: recorded('读者：怕钱被锁 · 笔者：稳'),
-  identity: recorded('编辑部主任口吻 · 不喊单')
+  identity: recorded('编辑部主任口吻 · 不喊单'),
+  pain: recorded('怕这段时间的资金进不了场'),
+  itch: recorded('想找个不用等回撤的位置'),
+  payoff: recorded('一句话说清这轮回撤该不该接')
 }
 
 const POST = Object.freeze({
