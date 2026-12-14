@@ -26,6 +26,13 @@ export type PushSourceHit = Readonly<{
   body?: string
   /** 那条推送发出去的时刻（回复上下文里要写「于 <时刻>」）。 */
   sentAt?: string
+  /**
+   * 这条推送对应的**源头内容 id**（产品侧叫「素材 id」）。
+   *
+   * 2026-12-14：以前这个 id 只印在推送正文里一行字，回复那条时只能从文本里认形状；
+   * 记录里存了结构化字段就原样带出。**老记录没有这个键就是没有**——不回落到从正文反推。
+   */
+  sourceItemId?: string
 }>
 
 export function findPushSourceAgent(input: {
@@ -50,7 +57,8 @@ export function findPushSourceAgent(input: {
       text: renderedText(record, input.language ?? 'zh-CN'),
       ...(title === undefined || title.length === 0 ? {} : { title }),
       ...(body === undefined || body.length === 0 ? {} : { body }),
-      ...(hit.at === undefined ? {} : { sentAt: hit.at })
+      ...(hit.at === undefined ? {} : { sentAt: hit.at }),
+      ...(record.sourceItemId === undefined ? {} : { sourceItemId: record.sourceItemId })
     }
   }
   return null

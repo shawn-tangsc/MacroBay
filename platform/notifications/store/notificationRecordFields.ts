@@ -54,13 +54,16 @@ export function normalizeRecordAdditions(candidate: {
   editionPosterCaption?: unknown
   editionPosterRow?: unknown
   sourceAgentId?: unknown
+  sourceItemId?: unknown
 }): Record<string, unknown> {
   return {
     ...(normalizeEdition(candidate.edition) === undefined ? {} : { edition: normalizeEdition(candidate.edition) }),
     ...(normalizeEditionPoster(candidate.editionPoster) === undefined ? {} : { editionPoster: normalizeEditionPoster(candidate.editionPoster) }),
     ...(normalizePosterCaption(candidate.editionPosterCaption) === undefined ? {} : { editionPosterCaption: normalizePosterCaption(candidate.editionPosterCaption) }),
     ...(normalizeEditionPosterRow(candidate.editionPosterRow) === undefined ? {} : { editionPosterRow: normalizeEditionPosterRow(candidate.editionPosterRow) }),
-    ...(normalizeSourceAgentId(candidate.sourceAgentId) === undefined ? {} : { sourceAgentId: normalizeSourceAgentId(candidate.sourceAgentId) })
+    ...(normalizeSourceAgentId(candidate.sourceAgentId) === undefined ? {} : { sourceAgentId: normalizeSourceAgentId(candidate.sourceAgentId) }),
+    // 源头内容 id 与来源角色同一口径：非空字符串才留，空串不许变成「有 id」。
+    ...(normalizeSourceAgentId(candidate.sourceItemId) === undefined ? {} : { sourceItemId: normalizeSourceAgentId(candidate.sourceItemId) })
   }
 }
 

@@ -53,6 +53,12 @@ export type AnalysisConclusionNotice = Readonly<{
    * 取不到就不传——平台契约里它可选，缺了照常发；`analysisSourceAgent.ts` 是唯一判据。
    */
   sourceAgentId?: string
+  /**
+   * 这条推送对应的**素材 id**（`item-<source>:<id>`）：2026-12-14 起作为结构化字段交给通知记录，
+   * 读者在手机回复这条推送时，下游按它回取原文与判读，不再从正文里认「素材 id：」那行。
+   * 拿不到就不传（市场线多数没有单条素材）。
+   */
+  itemId?: string
   occurredAt: string
   /**
    * 这一条推送的正文**按语言给好**（舆情解读五段模板的渲染结果）。
@@ -145,6 +151,8 @@ export function createAnalysisConclusionNotifier(deps: AnalysisConclusionNotifie
         eventTypeId: MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.analysisConclusion,
         // 谁发的：手机上回复这条推送要落到那个角色。取不到就不传，不编一个名字。
         ...(notice.sourceAgentId === undefined ? {} : { sourceAgentId: notice.sourceAgentId }),
+        // 哪条素材：手机上回复这条要按它取原文（2026-12-14 结构化，不再靠正文那行字）。
+        ...(notice.itemId === undefined ? {} : { sourceItemId: notice.itemId }),
         ...buildAnalysisConclusionRequest({
           summary: notice.summary,
           ...(notice.bodyByLanguage === undefined ? {} : { bodyByLanguage: notice.bodyByLanguage }),

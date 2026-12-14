@@ -203,6 +203,8 @@ export const newsAnalysisLine: AnalysisLine = Object.freeze({
         moduleId: run.moduleId ?? null,
         // 谁发的这次运行：手机回复这条推送要落到那个角色（取不到就不传）。
         ...(sourceAgentIdOfRun(run) === undefined ? {} : { sourceAgentId: sourceAgentIdOfRun(run) }),
+        // 哪条素材（2026-12-14）：结构化存进通知记录，手机回复时按它取原文，不再认正文那行字。
+        itemId,
         cutoff: deps.snapshot.asOf,
         summary: summaryText,
         // 正文交给模板那一份：链接、段序、标题都在里面，这里不再拼一遍。

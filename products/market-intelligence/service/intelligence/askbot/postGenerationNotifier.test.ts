@@ -88,6 +88,19 @@ describe('生成帖子：推手机', () => {
     expect(request.titleParams).toBeUndefined()
   })
 
+  /**
+   * 素材 id 走**结构化字段**（2026-12-14）：读者在手机上回复这条推送再要一篇时，
+   * 平台按它把原文取回来；正文里那行「素材 id：…」只是给人看的，不再被当依据。
+   */
+  it('把素材 id 结构化交给通知记录；没有 id 就不带这个键', () => {
+    const withId = postGenerationNotificationOf({ run: runOf(), material, at: '2026-12-13T02:03:00.000Z' })
+    expect(withId.sourceItemId).toBe('news-abc-123')
+    const withoutId = postGenerationNotificationOf({
+      run: runOf(), material: { ...material, itemId: '' }, at: '2026-12-13T02:03:00.000Z'
+    })
+    expect('sourceItemId' in withoutId).toBe(false)
+  })
+
   it('失败：有业务给的那句就只用它，同一句不许出现两遍', () => {
     const request = postGenerationNotificationOf({
       run: runOf({ ok: false, steps: [], detail: '卡在点名：白鳞 · 选题 一直没开口（180 秒 × 3 次，还差 3 棒）', stuckAt: { who: '白鳞 · 选题', step: '第 1 棒' } }),

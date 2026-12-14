@@ -65,6 +65,9 @@ export function createChannelReplyContext(input: {
           sourceAgentId: hit.agentId,
           ...(name === undefined ? {} : { sourceAgentName: name }),
           ...(hit.sentAt === undefined ? {} : { sentAt: hit.sentAt }),
+          // 结构化素材 id（2026-12-14）：生成帖子那条路要拿它回取原文。
+          // 老记录没有这个字段就是没有——不从正文里认「素材 id：」那行（那是猜）。
+          ...(hit.sourceItemId === undefined ? {} : { itemId: hit.sourceItemId }),
           lookup: 'push-record' as const
         }
       }),

@@ -77,4 +77,20 @@ describe('findPushSourceAgent', () => {
     expect(findPushSourceAgent({ records: [bilingual], channelId: 'channel-a', providerMessageId: '450', language: 'en-US' })?.text)
       .toContain('English body')
   })
+
+  /**
+   * 源头素材 id（2026-12-14）：以前只存在推送正文里一行字，手机回复那条要取原文时只能靠
+   * 从文本里认形状；记录里既然有结构化字段，就原样带出，不再猜文本。
+   */
+  it('带上源头素材 id（结构化），老记录不带这个键就不猜文本', () => {
+    const hit = findPushSourceAgent({
+      records: [record({ sourceItemId: 'item-binance-square-news:398483682207362' })],
+      channelId: 'channel-a',
+      providerMessageId: '450'
+    })
+    expect(hit?.sourceItemId).toBe('item-binance-square-news:398483682207362')
+    // 老记录没有这个字段：命中照旧，但不给 id——正文里那行「素材 id：…」不当依据（那是猜）。
+    expect(findPushSourceAgent({ records: [record()], channelId: 'channel-a', providerMessageId: '450' })?.sourceItemId)
+      .toBeUndefined()
+  })
 })

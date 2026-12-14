@@ -91,6 +91,11 @@ export type NotificationSubmitRequest = {
    * 不带就不记，绝不从标题/文案反解（标题是展示文案，会改）。
    */
   sourceAgentId?: string
+  /**
+   * 这条推送对应的**源头内容 id**（产品侧叫「素材 id」）。平台不解释、不改写，只原样存进记录：
+   * 读者回复这条推送时，下游要拿它把原文取回来（2026-12-14：不再从推送正文里认形状）。
+   */
+  sourceItemId?: string
   dedupeVars: NotificationDedupeVars
   /**
    * 记录上的**展示严重度**（`NotificationSeverity`）。以前提交计划器把它写死成 `info`，
@@ -170,4 +175,3 @@ export type NotificationSubmitOutcome =
   /** 让渡给了产品：平台不落库、不投递，只记一条 `delegated` 诊断（契约 §14）。 */
   | { kind: 'delegated'; eventTypeId: string; producerId: string; ownerProductId: string }
   | NotificationSubmitRejection
-

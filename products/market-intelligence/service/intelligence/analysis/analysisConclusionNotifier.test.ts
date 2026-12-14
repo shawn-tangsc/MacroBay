@@ -182,6 +182,16 @@ describe('the analysis conclusion submit', () => {
     }))
   })
 
+  it('素材 id 走结构化字段（2026-12-14）：带就存、不带就没有这个键', async () => {
+    const submit = vi.fn(async (_request: NotificationSubmitRequest) => ({ kind: 'accepted' as const, recordId: 'n-1', levels: [], suppressedLevels: [] }))
+    const send = createAnalysisConclusionNotifier({ submit, now: () => '2026-11-08T03:10:00.000Z', timeZone: () => 'Asia/Shanghai' })
+    await send(notice({ itemId: 'item-binance-square-news:398483682207362' } as never))
+    expect((submit.mock.calls[0]![0] as NotificationSubmitRequest).sourceItemId).toBe('item-binance-square-news:398483682207362')
+    submit.mockClear()
+    await send(notice({} as never))
+    expect('sourceItemId' in (submit.mock.calls[0]![0] as NotificationSubmitRequest)).toBe(false)
+  })
+
   it('titles the notification with the source that started the run', async () => {
     // 用户 2026-12-01：手机上分不清这条是哪条线叫他看的。标题按运行自己的 `moduleId` 与键取。
     const submit = vi.fn(async (_request: NotificationSubmitRequest) => ({ kind: 'accepted' as const, recordId: 'n-1', levels: [], suppressedLevels: [] }))

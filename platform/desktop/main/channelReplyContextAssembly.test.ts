@@ -34,6 +34,31 @@ function coordinatorWith(replyContext: (input: { channelId: string; replyToProvi
 const payloadWithReply = '{"text":"这条怎么看？","providerUserKey":"u","providerMessageKey":null,"attachments":[],"replyToProviderMessageId":"450"}'
 
 describe('channel reply context assembly', () => {
+  /**
+   * 引用推送 → 素材块里带**结构化**素材 id（2026-12-14）：生成帖子那条路要拿它回取原文，
+   * 以前只能从正文里认「素材 id：」那行，认不到就整单缺 id。
+   */
+  it('把推送记录里的素材 id 原样交给这一轮的素材', async () => {
+    const build = createChannelReplyContext({
+      findSource: async () => ({
+        agentId: 'zodiac-monkey',
+        text: '收到 Binance 一条看空比特币的条目。',
+        sourceItemId: 'item-binance-square-news:398483682207362'
+      }),
+      agentNameOf: async () => '申猴 · 情报黑市',
+      getLanguage: async () => 'zh-CN'
+    })
+    const context = await build({ channelId: 'channel-a', replyToProviderMessageId: '450' })
+    expect(context.material?.itemId).toBe('item-binance-square-news:398483682207362')
+    // 老记录（没有这个字段）就是没有：不编一个，也不从正文里抠。
+    const legacy = createChannelReplyContext({
+      findSource: async () => ({ agentId: 'zodiac-monkey', text: '旧推送正文' }),
+      agentNameOf: async () => '申猴 · 情报黑市',
+      getLanguage: async () => 'zh-CN'
+    })
+    expect((await legacy({ channelId: 'channel-a', replyToProviderMessageId: '450' })).material?.itemId).toBeUndefined()
+  })
+
   it('resolves the role, its name, the time and the quoted original — wrapped, not bare', async () => {
     const replyContext = createChannelReplyContext({
       findSource: async () => ({

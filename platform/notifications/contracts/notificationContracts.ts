@@ -269,6 +269,8 @@ export type NotificationRecord = {
    * **缺席就是没记**——绝不从标题或文案反解身份。
    */
   sourceAgentId?: string
+  /** 源头内容 id（产品侧叫「素材 id」）：平台不解释、不改写，只原样存原样带出，手机回复时靠它取原文。 */
+  sourceItemId?: string
   occurrenceCount: number
   /**
    * 报警**恢复**的时间（2026-12-11 遥信模型）：没有这一项＝仍在发生。
@@ -315,6 +317,8 @@ export type NotificationRequest = {
   correlationId?: string
   safeMetadata?: Record<string, unknown>
   expiresAt?: string
+  /** 源头内容 id（产品侧叫「素材 id」）：原样存，平台不解释；手机回复这条时带出去取原文。 */
+  sourceItemId?: string
   /** 读者眼前那一版；合并时**带了才覆盖**，没带就保持记录原样（不许清空）。 */
   edition?: { editionId: string; locale: string }
   /** 这一版海报的内容 hash；与 `edition` 同一口径——带了才覆盖，没带不清空（否则手动重投会抹掉海报）。 */

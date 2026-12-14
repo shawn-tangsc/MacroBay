@@ -142,6 +142,9 @@ export function postGenerationNotificationOf(input: Readonly<{
       'zh-CN': { title: head, body: renderedBodyOf('zh-CN'), reason: RENDERED_REASON_ZH, reasonKind: 'internal' as const },
       'en-US': { title: headEn, body: renderedBodyOf('en-US'), reason: RENDERED_REASON_EN, reasonKind: 'internal' as const }
     },
+    // 哪条素材（2026-12-14 结构化）：读者在手机回复这条推送再要一篇时，按它取原文与判读，
+    // 不再从正文里认「素材 id：」那行。没有 id 就不传（不编一个）。
+    ...(material.itemId.trim() === '' ? {} : { sourceItemId: material.itemId.trim() }),
     actions: [],
     occurredAt: at
   }
