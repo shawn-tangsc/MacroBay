@@ -36,7 +36,14 @@ export const PREP_LABEL_KEYS: Readonly<Record<PrepItemName, string>> = Object.fr
   爽点: POST_RUN_TEXT.prep.payoff
 })
 
-export const PREP_NAMES = PREP_ITEM_NAMES
+/**
+ * 「开工前」这一块画几行（界面设计 2026-12-15 签的口径）：**只画卡面 14 项**。
+ * 契约是 15 个键（卡面 14＋单独一棒交的「逻辑大纲」），但大纲在 ⑥ 已经画过一遍——
+ * 这块再铺一次就是同一段原文上屏两次。契约不动，这里只是显示名单。
+ */
+export const PREP_NAMES: readonly PrepItemName[] = Object.freeze(
+  PREP_ITEM_NAMES.filter((name) => name !== '逻辑大纲')
+)
 
 /**
  * 本页的分组**默认展开**（用户 2026-12-13「给我完全展开呀」，Chief 2026-12-14 再确认），仍可点击收起。

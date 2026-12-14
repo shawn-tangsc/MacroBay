@@ -416,7 +416,7 @@ describe('滚动与默认展开（用户 2026-12-13：不要有滚动条、给�
 })
 
 describe('按项收的接线（2026-12-13 真机「一个都没抓到」）', () => {
-  it('payload.prep 15 项 → 开工前 15 项都有值（含动笔前三样）', () => {
+  it('payload.prep 满卡 → 开工前画卡面 14 行（「逻辑大纲」不在这一块画）', () => {
     registerSnakeHallDetailContent()
     const prep = {
       素材: '某新闻', 问题: '意味着什么', 受众与标的: '宏观', 传导: 'CPI→利率', 关键读数: '18,050 日元 112 美元',
@@ -431,7 +431,11 @@ describe('按项收的接线（2026-12-13 真机「一个都没抓到」）', ()
       ok: true,
       seconds: 20
     }))
-    for (const value of Object.values(prep)) expect(text).toContain(value)
+    // 卡面 14 项逐项上屏；「逻辑大纲」那一项按界面口径不在这块画（⑥ 大纲组画它）。
+    for (const [name, value] of Object.entries(prep)) {
+      if (name === '逻辑大纲') continue
+      expect(text, `「${name}」没上屏`).toContain(value)
+    }
     /**
      * 现网缺陷的反向判据（2026-12-14）：12 项的**项名必须与 canonical 名单逐字对齐**。
      * 早先页面用「要答的问题／受众／观点／读者的钱怎么办」另一套名字，而 payload 的键是
@@ -444,7 +448,7 @@ describe('按项收的接线（2026-12-13 真机「一个都没抓到」）', ()
     const prepBody = prepHeader?.closest('.ant-collapse-item')?.querySelector('.collapsible-group__body')
     // 组里就是那 12 行（顺序固定），一行都不许是「未记录」。
     const rows = [...(prepBody?.querySelectorAll('.post-run__kv') ?? [])]
-    expect(rows, '开工前应有 15 行').toHaveLength(15)
+    expect(rows, '开工前应有 14 行').toHaveLength(14)
     for (const row of rows) {
       expect(row.querySelector('.post-run__unrec'), `「${row.querySelector('.post-run__k')?.textContent ?? ''}」被误报成未记录`).toBeNull()
     }
@@ -1151,7 +1155,7 @@ describe('开工前多了「痛点／痒点／爽点」（用户 2026-12-15「�
     return [...(body?.querySelectorAll('.post-run__kv') ?? [])].map((row) => row.textContent ?? '')
   }
 
-  it('15 行、三样排在末尾（痛点 → 痒点 → 爽点），有值时原文上屏', () => {
+  it('14 行、三样排在末尾（痛点 → 痒点 → 爽点），有值时原文上屏，且不再画大纲', () => {
     registerSnakeHallDetailContent()
     mount(item({
       ...base,
@@ -1163,11 +1167,14 @@ describe('开工前多了「痛点／痒点／爽点」（用户 2026-12-15「�
       }
     }))
     const rows = prepRowsText()
-    expect(rows).toHaveLength(15)
-    expect(rows[12]).toContain('痛点')
-    expect(rows[12]).toContain('怕这轮回撤接不住')
-    expect(rows[13]).toContain('痒点')
-    expect(rows[14]).toContain('爽点')
+    expect(rows).toHaveLength(14)
+    expect(rows[11]).toContain('痛点')
+    expect(rows[11]).toContain('怕这轮回撤接不住')
+    expect(rows[12]).toContain('痒点')
+    expect(rows[13]).toContain('爽点')
+    // 「逻辑大纲」不在这块画，它的原文也不许在这里出现第二遍。
+    expect(rows.some((row) => row.includes('逻辑大纲'))).toBe(false)
+    expect(rows.some((row) => row.includes('事实→结论'))).toBe(false)
   })
 
   it('旧记录没有这三项：画中性「未记录」，行不省', () => {
@@ -1181,7 +1188,7 @@ describe('开工前多了「痛点／痒点／爽点」（用户 2026-12-15「�
       }
     }))
     const rows = prepRowsText()
-    expect(rows).toHaveLength(15)
-    for (const index of [12, 13, 14]) expect(rows[index]).toContain('这一单没记')
+    expect(rows).toHaveLength(14)
+    for (const index of [11, 12, 13]) expect(rows[index]).toContain('这一单没记')
   })
 })
