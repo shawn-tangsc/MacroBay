@@ -61,6 +61,15 @@ Three things share that one screen:
   The whole chain can be read back in [Multi-agent chat](./docs/product/multi-agent-chat.md) and
   [How the agents work together](./docs/product/agent-team.md).
 
+**More than a dozen financial data sources are integrated** — exchange announcements, central-bank and
+statistics-office release schedules, FRED and Treasury yields, ETF and stablecoin flows, option skew, news
+RSS, among others; the raw readings land in a store on your own machine first.
+
+**The analysis is computed locally rather than restating someone else's conclusion.** Rate expectations, option
+skew, cross-asset normalisation, funding and positioning structure are all worked out from the raw readings on
+your machine, and only then handed to an AI role to read. What cannot be computed or read is reported as a gap —
+so every number points back to its source record and its cutoff.
+
 It is not your charting tool: candles, indicators and order tickets stay in the software you already use. It
 does two other things — it watches for the **changes that would move a call**, and it uses AI to say what the
 change means: which reading moved, by how much, what it is tied to, and what would prove the call wrong. Then
