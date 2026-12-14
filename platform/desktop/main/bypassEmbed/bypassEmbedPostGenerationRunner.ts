@@ -113,6 +113,27 @@ export function forgetPostRecordReaderForTest(): void {
   recordReader = undefined
 }
 
+/**
+ * 「续单改稿」的目标（2026-12-15 用户拍 A）：把读者原话发回**原来那个群**。
+ * 产品侧从记录 detailRef 投影 roomId 与写手名；没注册或查不到就是 undefined（如实说群不在了/查不到）。
+ */
+export type PostRevisionTarget = Readonly<{ roomId: string; roomName?: string; writerName: string }>
+
+let revisionTarget: ((workKey: string) => PostRevisionTarget | undefined) | undefined
+
+export function setPostRevisionTargetReader(next: ((workKey: string) => PostRevisionTarget | undefined) | undefined): void {
+  revisionTarget = next
+}
+
+export function postRevisionTargetOf(workKey: string): PostRevisionTarget | undefined {
+  return revisionTarget?.(workKey)
+}
+
+/** 用例用：清空注册。 */
+export function forgetPostRevisionTargetReaderForTest(): void {
+  revisionTarget = undefined
+}
+
 export type PostGenerationRunner = (input?: PostGenerationRequest) => Promise<Readonly<{ ok: boolean; detail: string; seconds: number }>>
 
 let runner: PostGenerationRunner | undefined

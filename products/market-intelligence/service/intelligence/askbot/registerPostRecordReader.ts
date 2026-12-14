@@ -10,6 +10,7 @@
  * 3. 查不到（没这条记录 / payload 里没有需要的块）→ 返回 undefined，调用方照实说查不到。
  */
 import { setPostRecordReader, type PostRecordView } from '@platform/desktop/main/bypassEmbed/bypassEmbedPostGenerationRunner'
+import { setPostRevisionTargetReader, type PostRevisionTarget } from '@platform/desktop/main/bypassEmbed/bypassEmbedPostGenerationRunner'
 
 import type { WorkLogStore } from '../store/workLogStore'
 
@@ -88,6 +89,26 @@ export function registerPostRecordReader(input: Readonly<{ workLog: DetailReader
       ...(prepOf(payload) === undefined ? {} : { prep: prepOf(payload)! }),
       ...(reviewsOf(payload) === undefined ? {} : { reviews: reviewsOf(payload)! }),
       ...(deliveryOf(payload) === undefined ? {} : { delivery: deliveryOf(payload)! })
+    }
+  })
+  /**
+   * 续单改稿的目标（用户 2026-12-15 拍 A）：roomId 取记录 detailRef；写手取 payload.plan.writer 或步骤表里写手那一步。
+   * 两者取不到就返回 undefined —— 调用方据此说「群不在了 / 找不到写手」，绝不猜。
+   */
+  setPostRevisionTargetReader((workKey: string): PostRevisionTarget | undefined => {
+    const detail = input.workLog.detail(workKey)
+    const latest = detail.items.at(-1)
+    if (latest === undefined) return undefined
+    const roomId = textOf(latest.detailRef.roomId)
+    if (roomId === '') return undefined
+    const roomName = textOf(latest.detailRef.groupName)
+    const payload = (latest.payload ?? {}) as Readonly<Record<string, unknown>>
+    const plan = typeof payload.plan === 'object' && payload.plan !== null ? payload.plan as Record<string, unknown> : {}
+    const writerName = textOf(plan.writer)
+    return {
+      roomId,
+      ...(roomName === '' ? {} : { roomName }),
+      writerName
     }
   })
 }
