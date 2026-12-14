@@ -144,6 +144,38 @@ describe('丑牛三类行：卡头动作词三者不同（用户 2026-12-15）',
     expect(action).toBe('宏观研判')
   })
 
+  /**
+   * 语言无关（界面设计 2026-12-15）：早先按「候选 > 12 个字符就回落」判，那只对中文成立——
+   * 英文动作短语普遍更长（"publish interpretation" 22 个字符），en 下三类行会全部回落成同一个词。
+   * 判据改成结构：候选里还有 ` · ` 才说明切出来的不止一个片段。
+   */
+  it('英文动作词超过 12 个字符也照原样用，不按长度回落', () => {
+    const action = cardActionOf({
+      actorKey: 'zodiac-ox',
+      roleTitle: 'Ox · Event desk',
+      titleKey: 'pages.intelligence.portal.dashboard.workLog.title.ox.interpretation',
+      titleParams: { object: 'CPI · 2026-11' },
+      resolve: (key, vars) => {
+        if (key.endsWith('.ox.interpretation')) return `Ox · Event desk · publish interpretation${vars?.object === undefined ? '' : ` · ${String(vars.object)}`}`
+        return t(key, vars as Record<string, string> | undefined)
+      }
+    })
+    expect(action).toBe('publish interpretation')
+  })
+
+  it('切出来还有 ` · ` 的片段不是动作词（结构判据，不按语言分词表）', () => {
+    const action = cardActionOf({
+      actorKey: 'zodiac-ox',
+      roleTitle: '丑牛 · 事件监听台',
+      titleKey: 'pages.intelligence.portal.dashboard.workLog.title.ox.interpretation',
+      titleParams: { object: 'CPI · 2026-11' },
+      resolve: (key, vars) => (key.endsWith('.ox.interpretation')
+        ? '丑牛 · 事件监听台 · publish · interpretation'
+        : t(key, vars as Record<string, string> | undefined))
+    })
+    expect(action).toBe('日程播报')
+  })
+
   it('标题里只有日期/计数片段时回落生肖词（不把「2026-12-15 版」当动作）', () => {
     const action = cardActionOf({
       actorKey: 'zodiac-rabbit',

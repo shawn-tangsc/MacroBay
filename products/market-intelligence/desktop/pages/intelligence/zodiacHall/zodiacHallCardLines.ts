@@ -218,8 +218,11 @@ export function cardActionOf(input: Readonly<{
   if (candidate === '') return fallback
   // ③ 场所不是动作（「行情观察台」「事件监听台」这类，标题里没有第三段）。
   if (segments[1] !== undefined && candidate === segments[1]) return fallback
-  // ④ 日期、计数片段不是动作；动作词只该是「网上取证」「发布解读」这种短语。
-  if (/[\d{}/]/u.test(candidate) || [...candidate].length > 12) return fallback
+  // ④ 日期、计数、整句都不是动作；动作词只该是「网上取证」「发布解读」这种短语。
+  //    **不按字符数判**（界面设计 2026-12-15）：12 个字符只对中文成立，英文动作短语普遍更长
+  //    （"publish interpretation" 22 个字符），按长度截会把 en 下的三类行全压回同一个词。
+  //    结构判据三条：含数字/花括号/斜杠、含句子标点（整句而不是短语）、剪完还剩不止一个片段。
+  if (/[\d{}/]/u.test(candidate) || /[：:，,。、；;]/u.test(candidate) || rest !== candidate) return fallback
   return candidate
 }
 
