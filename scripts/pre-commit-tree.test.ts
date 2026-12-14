@@ -117,9 +117,12 @@ describe('提交树落盘', () => {
     expect(readFileSync(join(tree, 'b.ts'), 'utf8')).toBe(BASE_B)
   })
 
-  it('工具缺席时钩子明说「没有检查」，不静默放行', () => {
-    // 临时仓库里没有 node_modules：生成器/tsc 都缺席。钩子必须打出一行明确的「没有检查」并放行——
-    // **静默通过是最坏的一种绿**，读者会以为这一笔被查过。
+  it('工具缺席时钩子明说「没有检查」并拦住这一笔，不静默放行', () => {
+    // 临时仓库里没有 node_modules：生成器/tsc 都缺席。
+    // **2026-12-08 起这条语义变了**（`AGENTS.md` 的 pre-commit 段）：一个「结构上跑不起来」的步骤不再打一行字放行，
+    // 而是退出 1、点名没查成什么、并给出唯一绕法 `SKIP_PRE_COMMIT=1`。理由是 2026-12-08 那次
+    // `platform/product-registry/validate.ts` 496→536 进 HEAD：每一步都打印一行然后让提交过去了。
+    // 所以这里断言的是「明说 + 拦住」，不是「明说 + 放行」。
     const repo = makeRepo({ 'a.ts': BASE_A })
     writeFiles(repo, { 'a.ts': `${BASE_A}
 export const more = 1\n` })
@@ -132,8 +135,9 @@ export const more = 1\n` })
     })
     const output = `${result.stdout ?? ''}${result.stderr ?? ''}`
 
-    expect(result.status).toBe(0)
+    expect(result.status).not.toBe(0)
     expect(output).toContain('没有检查')
+    expect(output).toContain('SKIP_PRE_COMMIT=1')
   })
 
   it('删除的路径不会留在树里', () => {
