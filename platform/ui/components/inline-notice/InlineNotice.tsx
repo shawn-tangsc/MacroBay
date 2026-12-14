@@ -15,6 +15,12 @@ import type { ReactNode } from 'react'
  * 1. **不是浮层、不可关闭**：它跟随状态在位，状态没了它就不渲染；
  * 2. 文案一行（过长由 CSS 压短），细节进 ⓘ / popover，不在这里铺长句；
  * 3. 颜色只走 token，不写字面色值；图标左侧一颗 16，与文字间距 8。
+ *
+ * **能力边界（界面设计 2026-12-15 复核时定）：本组件不收 `className`。**
+ * 需要整行宽、或要在栅格里跨列/跨行时，由调用方在**外面包一层容器**给布局
+ * （现成的例子：`AgentRolesSettingsPage` 用 `div.agent-role-failure` 承担 `grid-column: 1 / -1`，
+ * 提示条本身仍是本组件）。理由与 `bodyClassName` 那一类口子相同：外观与内距归组件，
+ * 布局归调用点——一旦放开类名，第二个「内距来源」就有了。
  */
 export type InlineNoticeTone = 'info' | 'caution' | 'danger'
 
