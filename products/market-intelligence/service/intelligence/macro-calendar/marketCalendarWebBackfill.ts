@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
+import { isWithinBackfillMaximumAge } from './marketCalendarBackfillAge'
 import { macroCalendarValueOverridePolicy } from './macroCalendarValueKey'
 import { isCalendarValueKey } from './macroCalendarValueKey'
 import {
@@ -47,7 +48,7 @@ export const webBackfillScope = Object.freeze({
 })
 
 /** 被挡的原因：**闭集**，只有这五个（写进 `last_result` / 审计，不用自由文本）。 */
-export const webBackfillSkipReasons = ['not-us', 'not-tiered', 'value-present', 'expired', 'not-due'] as const
+export const webBackfillSkipReasons = ['not-us', 'not-tiered', 'value-present', 'expired', 'not-due', 'too-old'] as const
 export type WebBackfillSkipReason = typeof webBackfillSkipReasons[number]
 
 export type WebBackfillRelease = Readonly<{
@@ -88,7 +89,20 @@ export type WebBackfillEligibility =
  * 顺序就是「先挡范围、再挡时间」：范围不符的连审计原因都不用算时间，
  * 时间不符的也不必去看分级——两件事独立，顺序写死了才不会有人各判一遍。
  */
+/**
+ * **补值最多往回一个月**（用户 2026-12-15）——唯一判据，三条路（自动队列 / 手动补采 / 时刻官网补全）
+ * 都不许各写一套窗口。
+ *
+ * 基准是**事件发布日**（`releaseAt` / `scheduledDate`）与「今天」相差 ≤ 30 天，不是写入时刻：
+ * 补值补的是那一期发布缺的数，离发布越远越没有补的意义。解析不出日期时**放行**（不拿
+ * 「读不到」当「过期」把真活挡掉），更紧的窗口（值回补 24 小时、手动只补今天）照旧生效。
+ */
 export function webBackfillEligibility(release: WebBackfillRelease, nowMs: number): WebBackfillEligibility {
+  /**
+   * **补值最多往回一个月**（用户 2026-12-15：「补值最多补往前一个月」）。
+   * 判据只在这一处（`isWithinBackfillMaximumAge`），三条路共用；现有的更紧窗口照旧。
+   */
+  if (!isWithinBackfillMaximumAge(release.releaseAt, nowMs)) return { kind: 'skip', reason: 'too-old' }
   if (release.countryCode !== webBackfillScope.countryCode) return { kind: 'skip', reason: 'not-us' }
   // 经济指标要过分级；央行活动与金融事件没有分级，只要是美国就够（事件型永远不进名字位那套分级）。
   if (release.eventType === 'economic-indicator' && release.tier !== 1 && release.tier !== 2) {

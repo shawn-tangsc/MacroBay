@@ -2,6 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it, vi } from 'vitest'
 
 import { writeWebBackfillValue } from './marketCalendarWebBackfill'
+import { pushAfterFound } from './marketCalendarWebBackfillPush'
 import { ensureCalendarStandardTables, upsertCalendarStandardRow } from './marketCalendarStandardTable'
 import { readStandardCalendarMonth } from './marketCalendarStandardMonthRead'
 import { standardRowToMarketEvent } from './marketCalendarStandardEventAdapter'
@@ -557,96 +558,28 @@ describe('任务链终态：过期与 refused', () => {
   })
 })
 
-describe('补到值之后：该不该推给读者', () => {
-  const judgeSaysPush = async (): Promise<{ decision: 'push'; reason: string }> =>
-    ({ decision: 'push' as const, reason: '一级指标、读者还没有预期、刚补到 3.1%' })
-
-  it('① 判断为推：提交一条只送手机的通知，殿行带 push 结论与理由', async () => {
-    const db = database()
-    const workLog = { webBackfillRecorded: vi.fn((_: unknown) => true) }
-    const submit = vi.fn(async () => ({ state: 'submitted' }))
-    const outcome = await runWebBackfillTick(db, {
-      now: () => minutesAfter(11), askAnalyst: async () => foundReply(),
-      judgeValueFilled: vi.fn(judgeSaysPush), submitNotification: submit, workLog
-    })
-
-    expect(submit).toHaveBeenCalledTimes(1)
-    const [request] = submit.mock.calls[0] as unknown as [Record<string, unknown>]
-    expect(request).toMatchObject({
-      eventTypeId: 'market-intelligence.calendar.value-filled', narrowedDisruptionLevels: ['channel']
-    })
-    expect(outcome.dispatched?.push).toMatchObject({ state: 'submitted', decision: 'push' })
-    expect(workLog.webBackfillRecorded).toHaveBeenCalledTimes(1)
-    expect(workLog.webBackfillRecorded.mock.calls[0][0]).toMatchObject({
-      state: 'done', push: { state: 'submitted', decision: 'push' }
-    })
-    db.close()
-  })
-
-  it('② 判断为跳过：不提交，但殿行仍留一行（带理由）', async () => {
-    const db = database()
-    const workLog = { webBackfillRecorded: vi.fn((_: unknown) => true) }
-    const submit = vi.fn(async () => ({}))
-    const outcome = await runWebBackfillTick(db, {
-      now: () => minutesAfter(11), askAnalyst: async () => foundReply(),
-      judgeValueFilled: async () => ({ decision: 'skip' as const, reason: '发布已过 6 小时，读者早有值' }),
-      submitNotification: submit, workLog
-    })
-
-    expect(submit).not.toHaveBeenCalled()
-    expect(outcome.dispatched?.push).toMatchObject({ state: 'skip', decision: 'skip',
-      reason: '发布已过 6 小时，读者早有值' })
-    expect(workLog.webBackfillRecorded.mock.calls[0][0]).toMatchObject({
-      push: { state: 'skip', decision: 'skip' }
-    })
-    db.close()
-  })
-
-  it('③ 判断不可用：不推，殿行记 judge-unavailable（判断不了不许默认推）', async () => {
-    const db = database()
-    const workLog = { webBackfillRecorded: vi.fn((_: unknown) => true) }
-    const submit = vi.fn(async () => ({}))
-    const outcome = await runWebBackfillTick(db, {
-      now: () => minutesAfter(11), askAnalyst: async () => foundReply(),
-      judgeValueFilled: async () => undefined, submitNotification: submit, workLog
-    })
-
-    expect(submit).not.toHaveBeenCalled()
-    expect(outcome.dispatched?.push).toMatchObject({ state: 'judge-unavailable', decision: 'judge-unavailable' })
-    expect(workLog.webBackfillRecorded.mock.calls[0][0]).toMatchObject({
-      push: { state: 'judge-unavailable' }
-    })
-    db.close()
-  })
-
-  it('④ 硬闸挡下：连模型都不问、不提交，殿行写明是哪条闸', async () => {
-    const db = database()
-    const workLog = { webBackfillRecorded: vi.fn((_: unknown) => true) }
-    const judge = vi.fn(judgeSaysPush)
-    const submit = vi.fn(async () => ({}))
-    const outcome = await runWebBackfillTick(db, {
-      now: () => minutesAfter(11), askAnalyst: async () => foundReply(),
-      judgeValueFilled: judge, submitNotification: submit, workLog,
-      pushGate: () => ({ quietHours: false, pushesThisHour: 3, duplicate: false })
-    })
-
-    expect(judge).not.toHaveBeenCalled()
-    expect(submit).not.toHaveBeenCalled()
-    expect(outcome.dispatched?.push).toMatchObject({ state: 'push-blocked:hourly-cap' })
-    expect(workLog.webBackfillRecorded.mock.calls[0][0]).toMatchObject({
-      push: { state: 'push-blocked:hourly-cap' }
-    })
-    db.close()
-  })
-
-  it('⑤ 同值同键、值变了才换键（同事件同测度同值不重复推）', () => {
-    const content = { 'zh-CN': { title: 't', body: 'b', reason: 'r' } } as never
-    const request = (value: string): Record<string, unknown> => buildCalendarValueFilledRequest({
-      eventKey: valueKey, content, occurredAt: '2026-12-07T05:12:00.000Z',
-      items: [{ measure: 'actual', value }]
-    }) as unknown as Record<string, unknown>
-
-    expect(request('3.1%').dedupeVars).toEqual(request('3.1%').dedupeVars)
-    expect(request('3.1%').dedupeVars).not.toEqual(request('3.2%').dedupeVars)
+/**
+ * **补到值之后不再推给读者**（用户 2026-12-15：「而且不做任何推送」）。
+ *
+ * 原来这一块有四条：判断为推 / 跳过 / 判断不可用 / 被硬闸挡——都在验证「推不推」。
+ * 现在这条路**整条停用**（停用调用、保留登记，见 `marketCalendarWebBackfillPush.ts` 开头），
+ * 所以这里只留一条反向断言：一次 found 之后既不问模型、也不提交通知。
+ * 行为判据的细节在 `marketCalendarWebBackfillPushDisabled.test.ts`。
+ */
+describe('补到值之后：不再推给读者', () => {
+  it('一次 found：判断调用 0 次、提交 0 次（补值只在殿行与详情里可见）', async () => {
+    const judgeValueFilled = vi.fn(async () => ({ decision: 'push' as const, reason: '刚补到' }))
+    const submitNotification = vi.fn(async () => ({ kind: 'accepted' }))
+    const outcome = await pushAfterFound({ judgeValueFilled, submitNotification } as never, {
+      row: { valueKey: 'US|US.CPI.NSA.YOY|2026-11', measure: 'actual',
+        releaseAt: '2026-12-11T13:30:00.000Z' },
+      identity: { metric: 'US.CPI.NSA.YOY', period: '2026-11' },
+      value: '3.1%', sourceUrl: 'https://www.bls.gov/cpi.htm',
+      attemptedAt: '2026-12-11T13:40:00.000Z',
+      nowMs: Date.parse('2026-12-11T13:40:00.000Z')
+    } as never)
+    expect(judgeValueFilled).not.toHaveBeenCalled()
+    expect(submitNotification).not.toHaveBeenCalled()
+    expect(outcome.state).toBe('skip')
   })
 })
