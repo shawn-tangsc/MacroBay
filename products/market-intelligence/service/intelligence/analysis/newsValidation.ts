@@ -223,12 +223,14 @@ function validateBody(
   })
   const marketChecks = keptChecks.map(check => ({ check, fact: factByEvidence.get(check.evidenceRefId) }))
   // 5/6. 每条读数必须是快照里的市场事实（不是新闻舆情、不是事件摘录）。
+  // 2026-12-15：这两条原来是 `return failMissing`——内容对不上就把整条解读作废。按团队原则改成
+  // 与相邻几条同样的「记录 + 照发」：读者看到模型原文，我们在 `unchecked` 里留下是哪一处。
   for (const { check, fact } of marketChecks) {
-    if (!fact || !isMarketReading(fact)) return failMissing(newsInterpretationRules.checkNotMarket, check.evidenceRefId)
+    if (!fact || !isMarketReading(fact)) note(newsInterpretationRules.checkNotMarket, check.evidenceRefId)
   }
-  // 7. 同一条读数不许重复引用充数。
+  // 7. 同一条读数重复引用充数：只记录。
   if (new Set(reading.checks.map(check => check.evidenceRefId)).size !== reading.checks.length) {
-    return failMissing(newsInterpretationRules.checkDuplicated)
+    note(newsInterpretationRules.checkDuplicated)
   }
   // 8. `contradiction` 与「两种 effect 是否同时出现」一致。
   const effects = new Set(reading.checks.map(check => check.effect))

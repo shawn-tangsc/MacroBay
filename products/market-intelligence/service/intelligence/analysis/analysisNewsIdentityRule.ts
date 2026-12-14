@@ -146,6 +146,50 @@ export function withIdentityInParagraphs<T extends { summary?: string }>(
 }
 
 /**
+ * 发现「身份行没在前、新闻证据没被引用」之后怎么办：**不判失败**（用户 2026-12-09）。
+ *
+ * 原来这两条都 `fail(run, 'failed', …)`：正文没逐字以身份行开头、或没引用那条新闻自己的
+ * evidenceRef，整条解读就作废。新原则里这正是被点名、被禁止的写法——
+ * - 身份行**是代码拼的事实**：缺就拼上去（`withNewsIdentityLine`，与发布路径同一实现），不判失败；
+ * - 证据引用没出现：只留一条内部记录（`spliced: false`），正文照发，读者看到的内容一个字不改。
+ *
+ * 返回 `spliced` 只是给调用方写日志用；两条分支都**允许发布**。
+ */
+export function applyNewsIdentityFallback(
+  problem: Readonly<{ code: 'analysis-news-identity-missing' | 'analysis-news-evidence-missing' }>,
+  identityLine: string | undefined,
+  value: { paragraphs?: { summary?: string }; conclusion?: { summary?: string; [key: string]: unknown } }
+): Readonly<{ spliced: boolean }> {
+  if (problem.code !== 'analysis-news-identity-missing' || identityLine === undefined) return { spliced: false }
+  if (value.paragraphs !== undefined) {
+    value.paragraphs = withIdentityInParagraphs(value.paragraphs, identityLine)
+    return { spliced: true }
+  }
+  if (value.conclusion !== undefined) {
+    value.conclusion = { ...value.conclusion, summary: withNewsIdentityLine(value.conclusion.summary ?? '', identityLine) }
+    return { spliced: true }
+  }
+  return { spliced: false }
+}
+
+/**
+ * 编排器那一处的收口：**判据从不说「失败」**——拼身份行、记一行审计，正文一个字不改。
+ *
+ * 2026-12-15 之前编排器在这里 `return fail(run, 'failed', …)`：兜底写好了却没人调用，
+ * 「没引用那条新闻」照样让整条解读作废。收成一处，调用点不必知道两条判据各怎么办。
+ */
+export function settleNewsIdentity(
+  problem: Readonly<{ code: 'analysis-news-identity-missing' | 'analysis-news-evidence-missing' }>,
+  identityLine: string | undefined,
+  value: unknown,
+  analysisRunId: string
+): void {
+  const fallback = applyNewsIdentityFallback(problem, identityLine, value as { paragraphs?: { summary?: string }; conclusion?: { summary?: string; [key: string]: unknown } })
+  // 只记审计行：`spliced` 说身份行是不是这次补上的；证据没引到就是 `spliced: false`，正文照发。
+  console.log(JSON.stringify({ marker: 'MI_NEWS_IDENTITY_FALLBACK', analysisRunId, code: problem.code, spliced: fallback.spliced }))
+}
+
+/**
  * 判「正文有没有以身份行开头」时该用哪一行：**校验侧拼进去的那一行**优先。
  *
  * 2026-12-03 生产实证：`newsValidation` 用 `context.proseLanguage` 拼身份行，编排器早先另用

@@ -2043,6 +2043,67 @@ describe('news identity line: computed once, used by both the check and the publ
   })
 })
 
+describe('news identity: 引用不齐也照发，不判失败（2026-12-15）', () => {
+  it('publishes when the conclusion does not cite the triggering news evidence', async () => {
+    // 旧行为：正文没引用触发那条新闻的 evidenceRef → `analysis-news-evidence-missing` → 整条解读作废。
+    // 新原则（用户 2026-12-09）：内容对不上不判失败——兜底在 `applyNewsIdentityFallback`，这里接上。
+    const publishedAt = '2026-12-15T02:32:00.000Z'
+    const title = 'Copper Falls in Asian Trading'
+    const newsFact = {
+      ...fixtureFact('triggered-news:item-1', 'news:item-1', 'news-sentiment', 'sentiment', 'BTC'),
+      subjectLabel: title, sourceId: 'binance-square-news', publishedAt, observedAt: publishedAt, value: 'body excerpt'
+    }
+    const macroFact = { ...fixtureFact('fact-1', 'evidence-1', 'actual', 'macro', 'CPI'), value: 3.2 }
+    const capitalFact = { ...fixtureFact('fact-2', 'evidence-2', 'etf-net-flow-usd', 'capital', 'BTC'), value: -2.92 }
+    const newsSnapshot = {
+      ...fixtureSnapshot(),
+      facts: [newsFact, macroFact, capitalFact],
+      evidenceRefs: [{ evidenceRefId: 'news:item-1' }, { evidenceRefId: 'evidence-1' }, { evidenceRefId: 'evidence-2' }],
+      trigger: { source: 'intelligence-item' as const, itemId: 'item-1', factId: 'triggered-news:item-1', evidenceRefId: 'news:item-1' }
+    } as unknown as EvidenceSnapshot
+    const handles = buildAnalysisReferenceMap(newsSnapshot)
+    const f = (factId: string): string => handles.factHandleById.get(factId)!
+    const e = (evidenceRefId: string): string => handles.evidenceHandleById.get(evidenceRefId)!
+    const output = {
+      // 这里故意指向一条**行情**读数，而不是触发那条新闻：旧代码据此判 `analysis-news-evidence-missing`。
+      what: { evidenceRef: e('evidence-1'), actor: '据报道，', action: '铜价在亚洲时段下跌。', whyRelated: '风险偏好走弱，对 BTC 偏空。', stance: 'bearish' },
+      reading: {
+        checks: [
+          { evidenceRef: e('evidence-1'), effect: 'supports', statement: 'CPI 3.2%。' },
+          { evidenceRef: e('evidence-2'), effect: 'supports', statement: 'ETF 净流出 -2.92%。' }
+        ],
+        contradiction: false, verdict: 'supports'
+      },
+      outlook: {
+        direction: 'bearish',
+        mechanism: '短期偏空。若 ETF 净流入转正则这个判断作废。',
+        watchFor: [{ refKind: 'fact', ref: f('fact-1') }],
+        invalidation: { refKind: 'fact', factRef: f('fact-2') }
+      },
+      gaps: []
+    }
+    const commitSuccessfulAnalysis = vi.fn()
+    const newsRun = {
+      ...fixtureRunShape(),
+      analysisKind: 'news' as const, triggerKey: 'news.manual',
+      promptVersion: 'news-analysis-v2', skillVersion: 'news-analysis-v1', outputSchemaVersion: 1
+    }
+    const orchestrator = createAnalysisOrchestrator({
+      repository: createRepository({
+        getRun: () => newsRun, getSnapshot: () => newsSnapshot, listSnapshots: () => [newsSnapshot],
+        latestSummaryVersion: () => 0, commitSuccessfulAnalysis
+      }),
+      structuredModelInvocation: {
+        invoke: vi.fn(async () => ({ ok: true as const, output, providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } }))
+      } as never,
+      now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory()
+    })
+    // 照发：读者看到模型原文（身份行由代码前置），不因「没引用那条新闻」整条作废。
+    await expect(orchestrator.run({ analysisRunId: 'mi-ar-1' })).resolves.toEqual({ status: 'succeeded' })
+    expect(commitSuccessfulAnalysis).toHaveBeenCalled()
+  })
+})
+
 describe('news identity line on the market line', () => {
   it('prefixes the identity line for an automatic news run, which runs the market line', async () => {
     // 自动舆情走市场线（analysisKind='market'）：输出是 conclusion.summary、没有 paragraphs。

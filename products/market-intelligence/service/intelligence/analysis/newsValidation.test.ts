@@ -161,24 +161,24 @@ it('rejects a missing first paragraph, a bad stance and a missing news citation'
     .toContain(newsInterpretationRules.citationMissing)
 })
 
-it('rejects fewer than two checks, non-market readings and unknown or duplicated checks', () => {
+it('records, instead of rejecting, short lists, non-market readings and unknown or duplicated checks', () => {
   // 只有一条读数：照发 + 记录（逼它凑第二条才是造假）。
   expect(uncheckedOf(output => { (output.reading as { checks: unknown[] }).checks = [(output.reading as { checks: unknown[] }).checks[0]] }))
     .toContain(newsInterpretationRules.checksTooFew)
-  // 新闻舆情不是市场读数。
-  expect(ruleOf(output => { ((output.reading as { checks: Array<{ evidenceRef: string }> }).checks[0]).evidenceRef = e('news:item-1') }))
-    .toBe(newsInterpretationRules.checkNotMarket)
+  // 新闻舆情不是市场读数：**记录 + 照发**（2026-12-15：内容判断不再挡发布）。
+  expect(uncheckedOf(output => { ((output.reading as { checks: Array<{ evidenceRef: string }> }).checks[0]).evidenceRef = e('news:item-1') }))
+    .toContain(newsInterpretationRules.checkNotMarket)
   // 快照里没有的 evidence 引用：**丢掉那一条读数**、记录、正文照发，并留 droppedReadings 供对账。
   const dropped = validate(output => { ((output.reading as { checks: Array<{ evidenceRef: string }> }).checks[0]).evidenceRef = 'e999' })
   if (!dropped.ok) throw new Error(`expected ok, got ${dropped.rule}`)
   expect(dropped.droppedReadings.map(entry => entry.evidenceRefId)).toEqual(['e999'])
   expect(dropped.value.reading.checks.map(check => check.evidenceRefId)).not.toContain('e999')
   expect(dropped.unchecked.map(note => note.rule)).toContain(newsInterpretationRules.checkNotInSnapshot)
-  // 同一条读数写两遍充数。
-  expect(ruleOf(output => {
+  // 同一条读数写两遍充数：同样**记录 + 照发**。
+  expect(uncheckedOf(output => {
     const checks = (output.reading as { checks: Array<Record<string, string>> }).checks
     checks[1] = { ...checks[0]!, statement: checks[1]!.statement! }
-  })).toBe(newsInterpretationRules.checkDuplicated)
+  })).toContain(newsInterpretationRules.checkDuplicated)
 })
 
 it('rejects a contradiction flag and a verdict that disagree with the effects', () => {

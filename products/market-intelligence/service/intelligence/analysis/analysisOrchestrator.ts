@@ -11,7 +11,7 @@ import {
 import { analysisProfileTexts } from '../../../contracts/analysisProfileTexts'
 import { mapInvocationError, marketAnalysisInvocationPolicy } from './analysisInvocationPolicy'
 import { resolveAnalysisProfileForTrigger } from '../../../contracts/analysisProfiles'
-import { identityRuleForCheck, newsIdentityRejectionOf, newsIdentityRuleOf, withIdentityInParagraphs, withNewsIdentityLine } from './analysisNewsIdentityRule'
+import { identityRuleForCheck, newsIdentityRejectionOf, newsIdentityRuleOf, settleNewsIdentity, withIdentityInParagraphs, withNewsIdentityLine } from './analysisNewsIdentityRule'
 import { defaultPushDiagnostic } from './analysisPushDiagnostics'
 import { withFearGreedWork } from './analysisFearGreedWork'
 import { resolveAnalysisRunFailureDetail } from './analysisFailureDetail'
@@ -459,11 +459,10 @@ export function createAnalysisOrchestrator(deps: Readonly<AnalysisOrchestratorDe
       }
       : validated.ok ? validated.value : undefined
     // 判据只认校验侧拼进去的那一句（`validated.identityLine`），不在这里另算一遍。
-    const newsProblem = newsRoundsUsed || newsView === undefined ? undefined : newsIdentityRejectionOf(
-      identityRuleForCheck(newsRule, validated.ok ? validated.identityLine : undefined),
-      newsView
-    )
-    if (newsProblem !== undefined) return fail(runRecord.id, 'failed', newsProblem.code, newsProblem.detail)
+    const newsRuleForCheck = identityRuleForCheck(newsRule, validated.ok ? validated.identityLine : undefined)
+    const newsProblem = newsRoundsUsed || newsView === undefined ? undefined : newsIdentityRejectionOf(newsRuleForCheck, newsView)
+    // 内容对不上不判失败（用户 2026-12-09）：拼身份行 + 记一行，两件事都在 `settleNewsIdentity`。
+    if (newsProblem !== undefined && validated.ok) settleNewsIdentity(newsProblem, newsRuleForCheck?.identityLine, validated.value, runRecord.id)
 
     // **第二轮（盘口专用）**：只问两段动作，不重发整份快照（用户 2026-12-06）。
     // 语义：没跑起来 → 写缺口、其余照常发布；跑起来但字段缺 → 拒收。实现在 analysisSessionPlanRound。

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { analysisProfileTexts } from '../../../contracts/analysisProfileTexts'
 import {
-  NEWS_EXCERPT_LIMIT, checkNewsIdentity, identityRuleForCheck, newsIdentityRejectionOf,
+  NEWS_EXCERPT_LIMIT, applyNewsIdentityFallback, checkNewsIdentity, identityRuleForCheck, newsIdentityRejectionOf,
   newsIdentityRuleOf, withIdentityInParagraphs, withNewsIdentityLine
 } from './analysisNewsIdentityRule'
 import { buildNewsIdentityLine, newsSourceLabelOf } from './analysisNewsIdentityLine'
@@ -169,5 +169,36 @@ describe('身份行只算一次：校验与发布读同一句（2026-12-07）', 
     expect(logged).toBeDefined()
     expect(logged).toContain(JSON.stringify(rule.identityLine).slice(1, -1))
     expect(logged).toContain(actualBody.slice(0, 20))
+  })
+})
+
+describe('内容不判失败（用户 2026-12-09/10）：身份行缺就拼，证据没引只记录', () => {
+  it('身份行没在前：拼到正文最前面，返回 spliced', () => {
+    const value = { conclusion: { summary: '铜价在亚洲时段下跌。' } }
+    const result = applyNewsIdentityFallback({ code: 'analysis-news-identity-missing' }, '某某新闻（12-07）', value)
+    expect(result.spliced).toBe(true)
+    expect(value.conclusion.summary.startsWith('某某新闻（12-07）')).toBe(true)
+    // 拼接处有分隔，身份行与正文不粘成一句。
+    expect(value.conclusion.summary.slice('某某新闻（12-07）'.length)).toMatch(/^\s/)
+  })
+
+  it('新闻线（paragraphs 形态）同样拼第一段', () => {
+    const value = { paragraphs: { summary: '第二段开始。' } }
+    const result = applyNewsIdentityFallback({ code: 'analysis-news-identity-missing' }, '身份行', value)
+    expect(result.spliced).toBe(true)
+    expect(value.paragraphs.summary.startsWith('身份行')).toBe(true)
+  })
+
+  it('证据没被引用：不动正文，只说没拼（照发）', () => {
+    const value = { conclusion: { summary: '正文原样。' } }
+    expect(applyNewsIdentityFallback({ code: 'analysis-news-evidence-missing' }, '身份行', value))
+      .toEqual({ spliced: false })
+    expect(value.conclusion.summary).toBe('正文原样。')
+  })
+
+  it('没有可拼的位置：也不抛、也不判失败，只说没拼', () => {
+    expect(applyNewsIdentityFallback({ code: 'analysis-news-identity-missing' }, '身份行', {})).toEqual({ spliced: false })
+    expect(applyNewsIdentityFallback({ code: 'analysis-news-identity-missing' }, undefined, { conclusion: { summary: 'x' } }))
+      .toEqual({ spliced: false })
   })
 })
