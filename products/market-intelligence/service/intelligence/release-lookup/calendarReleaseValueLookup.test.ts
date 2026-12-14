@@ -56,12 +56,12 @@ describe('calendarReleaseValueLookup', () => {
     expect(result.evidence.snippet.length).toBeLessThanOrEqual(280)
   })
 
-  it('检索词带两种期次写法 + release + 测度词（2026-12-11：只写 ISO 期次时命中全是历史页）', () => {
+  it('检索词带两种期次写法 + release + 测度词 + 行情日历（只写 ISO 期次时命中全是历史页）', () => {
     expect(releaseValueSearchKeyword(expectation))
-      .toBe('US 核心 PCE 年率 2026-10 October 2026 2026-11-25 release actual year-over-year YoY annual')
+      .toBe('US 核心 PCE 年率 2026-10 October 2026 2026-11-25 release actual economic calendar forecast year-over-year YoY annual')
     // 没有指标名时退回指标码：不猜、不空。
     expect(releaseValueSearchKeyword({ ...expectation, metricName: undefined }))
-      .toBe('US US.CORE_PCE.SA.YOY 2026-10 October 2026 2026-11-25 release actual year-over-year YoY annual')
+      .toBe('US US.CORE_PCE.SA.YOY 2026-10 October 2026 2026-11-25 release actual economic calendar forecast year-over-year YoY annual')
     expect(englishMonthYearOf('2026-11')).toBe('November 2026')
     expect(englishMonthYearOf('not-a-period')).toBeUndefined()
   })
@@ -197,6 +197,12 @@ describe('期次读在数值旁边', () => {
     //   Latest  Dec 11 2026, 1:00pm  Actual  472  Upcoming  Dec 18 2026, 1:00pm
     expect(periodStatedForValue('Latest Dec 11 2026, 1:00pm Actual 472 Upcoming Dec 18 2026', '472', '2026-12-11', '2026-12-11'))
       .toBe('2026-12-11')
+  })
+
+  it('英文「日在前」写法（11 December 2026）也是同一天', () => {
+    // 真机原文（broker-radar 页正文，逐字）：Release date Friday, 11 December 2026 … Actual 472
+    const body = 'Release date Friday, 11 December 2026 Time 18:00 UTC ## The figures Actual 472 Above forecast Forecast 471 Previous 470'
+    expect(periodStatedForValue(body, '472', '2026-12-11', '2026-12-11')).toBe('2026-12-11')
   })
 
   it('整天期次不许被「只写了月份」满足', () => {

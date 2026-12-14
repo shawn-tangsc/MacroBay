@@ -123,6 +123,14 @@ export function releaseValueSearchKeyword(expectation: ReleaseValueExpectation):
   const englishPeriod = englishMonthYearOf(expectation.period)
   return [expectation.country, name, expectation.period, ...(englishPeriod === undefined ? [] : [englishPeriod]),
     expectation.releaseDate, 'release', measureWordOf(expectation.measure),
+    /**
+     * `economic calendar forecast`（2026-12-14 实测，B 实验）：**数据商行情日历页**才是把
+     * 「Actual 472 / 预期 469 / 前值 470」分栏印出来的那一类页；只给指标名 + 期次时，
+     * 检索回来的多是新闻与汇总页，正文是「rigs rose to 472」这种叙述句，抽不出「测度 + 数」。
+     * 真机：钻机数那一期，原检索词 0/5 命中，加这两个词后 1/5 命中（energyexch 那页 Actual 472）。
+     * 这只是**去哪里找**，判据一条没动：期次、测度、片段逐字含数照旧全过。
+     */
+    'economic calendar forecast',
     ...qualifierSearchWords[releaseValueQualifierOf(expectation.metricKey)]].join(' ')
 }
 

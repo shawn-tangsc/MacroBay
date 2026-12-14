@@ -78,6 +78,15 @@ export function periodMentions(content: string, releaseDate: string): readonly P
     else push(`${year}-${pad(String(month))}-${pad(day)}`, 'date', match.index)
   }
 
+  /** 日在前：`11 December 2026`（官方与数据商页的另一种标准写法，同一天）。 */
+  const enDayFirst = new RegExp(`\\b(\\d{1,2})\\s+(${englishMonthTokens.join('|')})\\.?,?\\s+(\\d{4})\\b`, 'giu')
+  for (let match = enDayFirst.exec(text); match !== null; match = enDayFirst.exec(text)) {
+    const token = match[2]!.toLowerCase()
+    const month = monthNames.findIndex((name) => name.startsWith(token.slice(0, 3))) + 1
+    if (month <= 0) continue
+    push(`${match[3]}-${pad(String(month))}-${pad(match[1]!)}`, 'date', match.index)
+  }
+
   // 只写「10 月」：年份用发布日的年份补，补完仍要等于要查的期次才可能通过。
   const monthOnly = /(?<![\d年])(\d{1,2})\s*月(?!\s*\d)/gu
   for (let match = monthOnly.exec(text); match !== null; match = monthOnly.exec(text)) {
