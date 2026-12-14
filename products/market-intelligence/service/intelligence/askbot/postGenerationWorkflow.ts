@@ -10,6 +10,24 @@
  */
 export { publishedReceiptOf, reviewVerdictOf } from './postGenerationReview'
 
+/**
+ * 任务卡「交付要求」清单：**不绑人**（用户 2026-12-15 定四样：成员名单 / 任务说明 / 交付要求 / 群名）。
+ *
+ * 唯一来源是同一份步骤表——只取 `deliverable`，不带 actor、不带步序。
+ * 另写一份文案必然与步骤表漂，所以这里只做投影。
+ */
+export function postGenerationDeliverableListOf(
+  steps: readonly { deliverable?: string }[]
+): readonly string[] {
+  const out: string[] = []
+  for (const step of steps) {
+    const text = (step.deliverable ?? '').trim()
+    if (text === '' || out.includes(text)) continue
+    out.push(text)
+  }
+  return Object.freeze(out)
+}
+
 import type { DatabaseSync } from 'node:sqlite'
 
 import { groupTaskRooms } from '@platform/desktop/main/bypassEmbed/bypassEmbedGroupTaskRooms'
@@ -155,7 +173,8 @@ export function createPostGenerationRunner(input: Readonly<{
     const stepActor = (name: string) => ({ id: actorIdByName.get(name) ?? '', name })
     /** 写手五步固定同一只（用户 2026-12-14：观点评论专门给一个人写，不再按版面选人）。 */
     const writerSlot = stepActor(molin)
-    const workflow: GroupTaskWorkflow = {
+    /** 任务卡本体（暂不含「交付要求」那一项，见下面 workflow 的组装）。 */
+    const card: GroupTaskWorkflow = {
       workKeyPrefix: 'postgen',
         name: `巳蛇 · 生成帖子 · ${sanitizeObject(material.title)} ${clockLabelOf(nowDate())}`,
       // 建群只拉两只（用户 2026-12-14）：小道童一卦 + 巳蛇；苍鳞与写手由巳蛇初判后通知小道童一卦加进来。
@@ -192,6 +211,12 @@ export function createPostGenerationRunner(input: Readonly<{
       stallMs: input.stallMs ?? 25 * 60_000, // 静默上限（2026-12-14 真机：稿写完了却被 10 分钟判超时）,
       // 判「停」看的是多久没有新消息（运行时判）；用例注入小值，生产用运行时默认 10 分钟。
     }
+    /**
+     * 任务卡四样之一：**交付要求不绑人**（用户 2026-12-15 定「四样」）。
+     * 由同一份步骤表派生（只取交付要求、去掉 actor），不另写一份文案——两处各写必然漂。
+     * 步骤表仍保留：棒次顺序靠它，运行时的推步逻辑一行不动。
+     */
+    const workflow: GroupTaskWorkflow = { ...card, deliverables: postGenerationDeliverableListOf(card.steps ?? []) }
     const titleKey = workLogActorOf(SNAKE_ACTOR_KEY).titleKeys.find((key) => key.endsWith('.aiAction')) ?? workLogActorOf(SNAKE_ACTOR_KEY).titleKeys[0]!
     /** 步骤序号：0 初判/1 素材单/2 三候选/3 选观点/4 开工卡/5 大纲/6 审卡/7 正文/8 审正文/9 标题/10 审标题。 */
     const stepAt = (run: GroupTaskRun, index: number): GroupTaskRun['steps'][number] | undefined => run.steps.find((step) => step.index === index)
