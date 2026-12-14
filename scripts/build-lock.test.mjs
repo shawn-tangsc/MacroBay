@@ -1,5 +1,5 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { tmpdir, hostname } from 'node:os'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 
@@ -201,13 +201,39 @@ describe('the CLI refuses end to end', () => {
 
   it('exits non-zero and prints the message when another build holds the lock', () => {
     const dir = tempRoot()
-    writeLock(join(dir, 'out', '.build-lock'), { pid: 12345, startedAt: STARTED, host: 'test-host' })
+    /**
+     * 「另一个构建正在写 out/」必须是**真锁**：同一台主机、进程还活着、没有超过 30 分钟的陈旧期。
+     * 以前这里写死 `host:'test-host'` + `pid:12345` + 一个固定时刻，2026-12-15 加了残留锁清理之后，
+     * 那条被正确判成「残留锁」→ 清掉 → 放行，于是这条用例红在「期望 1 实得 0」。
+     * 三方都要真：`hostname()` 是 CLI 那侧比较的同一台主机，`process.pid` 是活着的进程，起始时刻是刚刚。
+     */
+    writeLock(join(dir, 'out', '.build-lock'), {
+      pid: process.pid,
+      startedAt: new Date().toISOString(),
+      host: hostname()
+    })
 
     const result = spawnSync(process.execPath, [cli, ...fakeBuild], { cwd: dir, encoding: 'utf8' })
 
     expect(result.status).toBe(1)
     expect(result.stderr).toContain('另一个构建正在写 out/')
-    expect(result.stderr).toContain('PID 12345')
+    expect(result.stderr).toContain(`PID ${process.pid}`)
+  })
+
+  it('clears a stale lock left by a dead process and runs the command', () => {
+    const dir = tempRoot()
+    // 对照面：同主机、进程已不在 → 判残留、清掉、照常跑。两半合起来才说明「挡的是活锁，不是所有锁」。
+    writeLock(join(dir, 'out', '.build-lock'), {
+      pid: 12345,
+      startedAt: new Date().toISOString(),
+      host: hostname()
+    })
+
+    const result = spawnSync(process.execPath, [cli, ...fakeBuild], { cwd: dir, encoding: 'utf8' })
+
+    expect(result.status).toBe(0)
+    // 残留锁那句走 `console.log`（它是「清掉了什么」的说明，不是错误），所以两路都拼起来看。
+    expect(`${result.stdout ?? ''}${result.stderr ?? ''}`).toContain('清掉了一个残留锁')
   })
 
   it('runs the command and releases the lock when free', () => {
