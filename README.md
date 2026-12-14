@@ -59,20 +59,6 @@ of the U.S. Bureau of Labor Statistics, BEA, the Fed, Japan and Canada, with pri
 aligned in one table. The data comes from public endpoints that are good enough on their own, so you do
 not also need the expensive institutional data and alert subscriptions.
 
-### The daily briefing
-
-One page a morning, about three minutes: what the market is pricing, what changed overnight, and what
-to watch today. Every number carries its source and its cutoff time, so you can check it yourself —
-and whatever could not be collected is reported as a gap instead of being quietly filled in.
-
-<p align="center">
-  <img src="./docs/assets/screenshots/brief-page-en.png" alt="MacroBay daily brief: one-sentence lede, the past 24 hours of news, macro events, and the numbers behind them, each with its source and cutoff time" width="100%">
-</p>
-
-<p align="center">
-  <sub>One page a morning, the whole page — every item, its source and its cutoff.</sub>
-</p>
-
 ### Why you can trust it
 
 - **Every number points back.** A claim carries its source record and the cutoff it was read at, so
@@ -145,19 +131,23 @@ time on every reading, and make the AI show its work.
 
 ## What's on the desk
 
-The desk is where a briefing's evidence lives. Open any claim on the page and you land here: the same
-reading, its window, its source and its cutoff — plus the panels the brief draws from.
+The desk is the evidence layer: open any claim on the page and you land here — the same reading, its
+window, its source and its cutoff.
 
 The desk is the "don't miss the change" layer, not a trading terminal: it draws no intraday tape and
 gives no levels. Once AI has turned a change into a sentence you can read, the notification goes out
-through the channels you enabled — a briefing finished, an intelligence signal fired, a story above the
-strength threshold, or a calendar event before and after its release.
+through the channels you enabled — an intelligence signal fired, a story above the strength threshold,
+or a calendar event before and after its release.
 
 Notifications can go to **Telegram, Slack, Discord, QQ and Lark**; several channels can be enabled at
 once, each gets its own copy, and a channel that did not receive it says why.
 
 <p align="center">
-  <img src="./docs/assets/screenshots/dashboard-window-en.png" alt="MacroBay dashboard: AI conclusion, market status, common-anchor returns, market sentiment and capital conditions, perpetual positioning and funding, source status, and the policy path and key sentiment rail" width="100%">
+  <img src="./docs/assets/screenshots/multi-agent-dashboard-zh.jpg" alt="The MacroBay dashboard today: the rate path, Treasury yields, Rat market state (cross-asset relative strength), Tiger fear and greed premium (including option skew), Goat funds (stablecoins, ETF flows and external funding conditions), and Dog perpetual cockpit — every number carries its source and observation time. The screenshot shows the Chinese interface." width="100%">
+</p>
+
+<p align="center">
+  <sub>Today's desk — rate path, Treasury yields, market state, fear and greed, funds, and the perpetual cockpit, with a source and a time on every number.</sub>
 </p>
 
 <p align="center">
