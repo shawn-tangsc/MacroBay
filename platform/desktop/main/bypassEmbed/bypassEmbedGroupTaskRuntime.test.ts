@@ -1181,4 +1181,22 @@ describe('兜底监看：进群唤醒主理人，并在记录里留三态', () =
     const { revisions } = await driveSignal({})
     expect(revisions.at(-1)?.monitor?.state).toBe('settled')
   })
+
+  it('⑤ 建群时把主理人一起拉进来（升级句是 @它，不在群里就唤不醒），但它不算任何一棒', async () => {
+    const time = clock()
+    const created: string[][] = []
+    const client: HostRoomClient = {
+      ...makeRooms({ replies: () => 0 }).client,
+      readState: async () => ({ ok: true, value: { bots: [{ id: 'bot-a', name: lead.name }, { id: 'bot-b', name: second.name }, { id: 'bot-chief', name: CHIEF_NAME }] } }),
+      createRoom: async (input) => { created.push([...input.members]); return { ok: true, value: { roomId: 'room-1', name: input.name } } }
+    }
+    const result = await runGroupTask({
+      workflow: signalWorkflow,
+      ledger: never,
+      deps: { rooms: client, record: () => {}, now: time.now, sleep: time.sleep, pollMs: 100 }
+    })
+    expect(created[0]).toContain('bot-chief')
+    // 监工只是监工：不算任何一棒，收口时 steps 里没有它。
+    expect(result.steps.some((step) => step.actor === CHIEF_NAME)).toBe(false)
+  })
 })

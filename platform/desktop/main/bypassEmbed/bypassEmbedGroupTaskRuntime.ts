@@ -380,7 +380,17 @@ export async function runGroupTask(input: Readonly<{
   // 不合规不建群、不留记录：还没开跑，写了反而让殿里多一条读不懂的行。
   if (!nameCheck.ok) return notStarted(nameCheck.detail)
 
-  const created = await deps.rooms.createRoom({ name: roomName, members: resolved.members.map((member) => member.id) })
+  /**
+   * 监工一起进群（用户 2026-12-14）：升级句是 `@主理人`，它不在群里就唤不醒。
+   * 它只当监工，不进成员表、不占交付、不算任何一棒；宿主名册里找不到就照常建群并留一行日志。
+   */
+  const supervisor = await resolveMemberIds(deps.rooms, [{ id: '', name: CHIEF_NAME }])
+  if (!supervisor.ok) deps.log?.('group-task-supervisor-not-found', { workKey, detail: supervisor.detail })
+  const roomMemberIds = [...new Set([
+    ...resolved.members.map((member) => member.id),
+    ...(supervisor.ok ? supervisor.members.map((member) => member.id) : [])
+  ])]
+  const created = await deps.rooms.createRoom({ name: roomName, members: roomMemberIds })
   if (!created.ok) {
     return await complete({ ok: false, detail: `建群失败：${created.reason}`, roomId: '', stuckAt: { who: lead.name, step: '建群' }, msFrom: started })
   }
@@ -488,13 +498,16 @@ export async function runGroupTask(input: Readonly<{
         const speaker = speakerOf(row)
         if (speaker === '') continue
         // 监看要的是结构与时刻：正文长度、有没有交付标记；写的是什么不看（零处理原则）。
-        monitorMessages.push({
-          at: new Date(observedAt).toISOString(),
-          speaker,
-          textLength: textOf(row).trim().length,
-          deliveryMarked: workflow.markerStepOf?.(textOf(row)) !== undefined
-        })
-        if (monitorMessages.length > 30) monitorMessages.shift()
+        // 监工（主理人）的话不算交付，也不能算进展——它是被唤醒后去催人的，不是干活的。
+        if (speaker !== CHIEF_NAME) {
+          monitorMessages.push({
+            at: new Date(observedAt).toISOString(),
+            speaker,
+            textLength: textOf(row).trim().length,
+            deliveryMarked: workflow.markerStepOf?.(textOf(row)) !== undefined
+          })
+          if (monitorMessages.length > 30) monitorMessages.shift()
+        }
         // 同一行被反复读到不算「有人发言」（否则静默永远不成立、循环永不收口）。
         const rowTime = typeof record.time === 'string' ? record.time : ''
         const rowKey = `${speaker}|${rowTime}|${textOf(row)}`
