@@ -65,7 +65,7 @@
 }
 
 .zodiac-hall__actor-avatar-img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; display: block; }
-.zodiac-hall__actor-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-body); font-weight: 500; line-height: var(--line-body, 1.45); }
+.zodiac-hall__actor-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-body); font-weight: 500; line-height: var(--line-body); }
 .zodiac-hall__actor-status { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 4px; margin-left: auto; white-space: nowrap; }
 .zodiac-hall__actor-time { white-space: nowrap; font-variant-numeric: tabular-nums; font-size: var(--font-meta); color: var(--muted-strong, var(--text-secondary)); }
 .zodiac-hall__actor-avatar {
@@ -80,7 +80,7 @@
 }
 
 .zodiac-hall__actor[data-enabled='false'] .zodiac-hall__actor-avatar-img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; display: block; }
-.zodiac-hall__actor-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-body); font-weight: 500; line-height: var(--line-body, 1.45); }
+.zodiac-hall__actor-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-body); font-weight: 500; line-height: var(--line-body); }
 .zodiac-hall__actor-status { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 4px; margin-left: auto; white-space: nowrap; }
 .zodiac-hall__actor-time { white-space: nowrap; font-variant-numeric: tabular-nums; font-size: var(--font-meta); color: var(--muted-strong, var(--text-secondary)); }
 .zodiac-hall__actor-avatar {
@@ -424,14 +424,14 @@
 .zodiac-hall__analysis { display: flex; flex-direction: column; gap: 8px; }
 .zodiac-hall__analysis > h4 { margin: 0; font-size: var(--font-meta); font-weight: 500; color: var(--text-secondary); }
 .zodiac-hall__analysis > p { margin: 0; font-size: var(--font-body); line-height: 1.75; color: var(--text); white-space: pre-line; }
-.zodiac-hall__trigger { margin: 8px 0 0; font-size: var(--font-meta); line-height: var(--line-meta, 1.5); color: var(--text-secondary); }
+.zodiac-hall__trigger { margin: 8px 0 0; font-size: var(--font-meta); line-height: var(--line-meta); color: var(--text-secondary); }
 .zodiac-hall__trigger > span { margin-right: 6px; color: var(--muted); }
 .zodiac-hall__usage-line {
   margin-left: 8px; font-size: var(--font-meta); line-height: 1.4;
   color: var(--text-secondary); white-space: nowrap; font-variant-numeric: tabular-nums;
 }
 .zodiac-hall__usage-detail { margin-top: 8px; }
-.zodiac-hall__transferred { display: block; margin-top: 4px; font-size: var(--font-meta); line-height: var(--line-meta, 1.5); color: var(--text-secondary); }
+.zodiac-hall__transferred { display: block; margin-top: 4px; font-size: var(--font-meta); line-height: var(--line-meta); color: var(--text-secondary); }
 .zodiac-hall__card-foot { display: flex; gap: 10px; margin-top: 8px; font-size: 12px; color: var(--text-secondary); }
 
 /* 值班条（v2 稿：两行——第一行三数，第二行左用量、右收起；整块固定在列表上方）。 */

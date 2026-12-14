@@ -34,17 +34,20 @@ function literalsOf(text: string): string[] {
  * 字号 token 不许带 px 兜底（界面设计 2026-12-15 第 4 条）。
  *
  * `var(--font-meta, 11px)` 里的 `11px` 是**写死字号**：token 缺值时读者看到的是 11，
- * 而不是平台档位（`--font-meta` 现在是 12）。`check:font-size-literals` 只数字面量声明，
+ * 而不是平台档位（`--font-meta` 现在是 11）。`check:font-size-literals` 只数字面量声明，
  * 认不出 `var()` 兜底里的数，所以这条单独钉。判据是结构（不许有兜底），不是视觉测量。
+ *
+ * 2026-12-15 复签补一句：行高同样不许带兜底（`var(--line-meta, 1.5)`）——兜底会把「作用域丢了」
+ * 静默盖成一个看起来正常的数，和字号是同一种病。两条一起钉，不写只钉字号的半边话。
  */
-describe('字号只许用 token，不许带 px 兜底', () => {
-  it('殿目录的 CSS 里 0 处 `var(--font-…, <数>px)`', () => {
+describe('字号与行高只许用 token，不许带兜底', () => {
+  it('殿目录的 CSS 里 0 处 `var(--font-…, <数>px)` 与 `var(--line-…, <数>)`', () => {
     const dir = join(process.cwd(), HALL_DIR)
     const offenders: string[] = []
     for (const file of readdirSync(dir, { recursive: true }) as string[]) {
       if (!file.endsWith('.css')) continue
       const text = readFileSync(join(dir, file), 'utf8')
-      for (const match of text.matchAll(/var\(--font-[a-z-]+,\s*[\d.]+px/gu)) {
+      for (const match of text.matchAll(/var\(--(?:font|line)-[a-z-]+,\s*[\d.]+(?:px)?/gu)) {
         offenders.push(`${file}: ${match[0]}`)
       }
     }

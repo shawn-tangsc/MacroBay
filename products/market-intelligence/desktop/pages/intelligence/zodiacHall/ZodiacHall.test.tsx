@@ -229,6 +229,40 @@ describe('回报维度只认 12 只主人：小弟记录以主人名义出现', 
   })
 })
 
+/**
+ * 界面设计 2026-12-15 复签判据：**同一角色在状态条与活动条上名字逐字相同**。
+ * 两处各取各的就会出现「子鼠 · 行情观察台」与「子鼠」并存；这里按渲染结果逐只对。
+ */
+describe('状态条与活动条的角色名逐字相同', () => {
+  it('12 只：活动条那一行的前缀 = 状态条那一格的可见名字', () => {
+    const actorKeys = ['zodiac-rat', 'zodiac-ox', 'zodiac-tiger', 'zodiac-rabbit', 'zodiac-dragon', 'zodiac-snake',
+      'zodiac-goat', 'zodiac-monkey', 'zodiac-rooster', 'zodiac-dog'] as const
+    const activityItems = actorKeys.map((actorKey) => ({
+      actorKey, workKey: `run:${actorKey}`, step: 'analyzing' as const,
+      startedAt: '2026-12-09T05:00:00.000Z', lastBeatAt: '2026-12-09T05:00:00.000Z', stalled: false
+    }))
+    const view = render(idle(), {
+      actors: actorKeys.map((actorKey) => ({ actorKey, lastOccurredAt: null, running: 0, todayCount: 0, lastReport: null })),
+      activity: { revision: 1, items: activityItems }
+    })
+    const nameOf = (actorKey: string): string =>
+      view.querySelector(`[data-actor="${actorKey}"] .zodiac-hall__actor-name`)?.textContent ?? ''
+    for (const actorKey of actorKeys) {
+      const statusName = nameOf(actorKey)
+      const line = [...view.querySelectorAll('.zodiac-hall__activity-item')]
+        .map((node) => node.textContent ?? '')
+        .find((text) => text.startsWith(`${statusName} · `))
+      expect(line, `${actorKey} 的两种名字不一致：${statusName}`).toBeDefined()
+      // 「名字 · 正在干什么」正好两段：多一段说明又印了场所（同一页两种角色名）。
+      const parts = (line ?? '').split(' · ')
+      expect(parts, `${actorKey} 的活动行多了片段：${line ?? ''}`).toHaveLength(2)
+      expect(parts[0], `${actorKey} 的两种名字不一致`).toBe(statusName)
+      // 可见文本里不许出现内部键。
+      expect(line).not.toContain('zodiac-')
+    }
+  })
+})
+
 describe('12 格可点筛选 + 内部标识不上屏 + 加载更早在最后', () => {
   const mk = (seq: number, actorKey: WorkLogListItem['actorKey'], occurredAt: string, extra: Record<string, unknown> = {}): WorkLogListItem => ({
     seq, workKey: `run:${String(seq)}`, revision: 1, actorKey, moduleId: null,

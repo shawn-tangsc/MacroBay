@@ -70,7 +70,7 @@
 .zodiac-task-detail__progress {
   margin: 4px 0 8px;
   font-size: var(--font-meta);
-  line-height: var(--line-meta, 1.5);
+  line-height: var(--line-meta);
   font-weight: 400;
   font-variant-numeric: tabular-nums;
   color: var(--muted-strong);

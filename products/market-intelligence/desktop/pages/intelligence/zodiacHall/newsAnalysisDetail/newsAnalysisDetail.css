@@ -75,7 +75,7 @@
   border-radius: 999px; font-style: normal; font-size: var(--font-meta); color: var(--muted); }
 
 /* 解析值不同 */
-.zodiac-hall__na-warn { margin-left: 6px; padding: 0 5px; border-radius: 3px; font-size: var(--font-meta); line-height: var(--line-meta, 1.5);
+.zodiac-hall__na-warn { margin-left: 6px; padding: 0 5px; border-radius: 3px; font-size: var(--font-meta); line-height: var(--line-meta);
   color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, transparent); }
 
 /* 三档判定 */
