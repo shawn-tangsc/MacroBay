@@ -24,7 +24,8 @@ import {
 import { postBodyOfStep } from '../../../contracts/postGenerationPost'
 import { workLogActorOf } from '../../../contracts/workLogActors'
 import type { WorkLogStore } from '../store/workLogStore'
-import { POST_GENERATION_EVENT_TYPE_ID } from './postGenerationNotifier'
+import { postFromGroupMessagesOf } from './postGenerationGroupPost'
+import { postGenerationNotificationOfPost } from './postGenerationNotifier'
 
 /** 兜底要读已有记录（list/detail）：写新版本必须以这一单最新一版的 payload 为底合并。 */
 type FallbackWorkLog = Pick<WorkLogStore, 'appendWorkLog'> & Partial<Pick<WorkLogStore, 'list' | 'detail'>>
@@ -111,6 +112,11 @@ export function postGenerationFinishStateOf(
     if (hit === undefined) return 'none'
     const payload = (hit.payload ?? {}) as Record<string, unknown>
     if (payload.fallback !== undefined) return 'fallback-done'
+    /**
+     * 重启丢单（2026-12-14 真机）：进程重启后运行时的在跑表是空的，那一单会被启动清扫标成
+     * 「应用重启，单没走完」。它不是业务下的结论，兜底**仍可接手**按群里已交的几棒收口。
+     */
+    if (payload.restartInterrupted !== undefined) return 'restart-orphaned'
     if (hit.status === 'succeeded' || hit.status === 'refused' || hit.status === 'failed') return 'business-done'
     const delivery = payload.delivery as Record<string, unknown> | undefined
     if (delivery?.state === 'sent') return 'delivered'
@@ -132,16 +138,39 @@ export function postGenerationFallbackFinishPortOf(
     const existingKey = existingChainOf(workLog, request.roomName)
     const workKey = `postgen:${request.roomName}@${at}`
     const basePayload = existingKey === undefined ? {} : (latestPayloadOf(workLog, existingKey) ?? {})
-    // 标题优先用上报方给的那一个（它自己总结好的）；没有再按群名取对象。
-    const object = (request.title ?? '').trim() !== '' ? request.title!.trim() : objectOfRoomNameOf(request.roomName)
-    const hasBody = request.body.trim() !== ''
-    const bodySource = request.bodySource ?? (hasBody ? 'explicit' : 'none')
+    /**
+     * 正文（2026-12-14 真机）：显式给的优先；没给就**按交付标记从群消息里取【正文】那一棒**，
+     * 不许拿群里最后一条消息（那可能是【标题】那一棒的候选列表）。
+     */
+    const explicitBody = request.body.trim()
+    const groupPost = explicitBody === '' && (request.groupMessages?.length ?? 0) > 0
+      ? postFromGroupMessagesOf(request.groupMessages!)
+      : undefined
+    const bodyText = explicitBody !== '' ? request.body : (groupPost?.body ?? '')
+    // 标题：上报方给的 → 群消息里【标题】那一棒的成品句 → 按群名取对象（三级，取不到才用群名）。
+    const object = (request.title ?? '').trim() !== ''
+      ? request.title!.trim()
+      : (groupPost?.title ?? '') !== ''
+        ? groupPost!.title
+        : objectOfRoomNameOf(request.roomName)
+    const hasBody = bodyText.trim() !== ''
+    // 取不到正文就是 'none'（哪怕群里读到了消息）：记录要如实说「正文未取到」，不拿标题步凑。
+    const bodySource = hasBody
+      ? (request.bodySource ?? (explicitBody !== '' ? 'explicit' : 'group'))
+      : 'none'
     /**
      * 两条轴分开（用户 2026-12-14：「稿子生成就算成功，没发到手机不算失败」）：
      * 终态只看**稿成不成**；推送成败另记 `delivery`，绝不改终态。驳回是合格结论，照原样。
      */
     const status: 'succeeded' | 'failed' | 'refused' = request.status === 'refused' ? 'refused' : hasBody ? 'succeeded' : 'failed'
-    const pushConfigured = hasBody && submitNotification !== undefined
+    /**
+     * 推送内容（2026-12-14 真机）：成功＝成品（标题＋正文），走与业务同一条三段构造；
+     * 驳回／失败没稿，推那一句原话（「不写：<原因>」那样的句子本身）。成功但正文没取到 → 不推空稿。
+     */
+    // 判据用**上报方说的那一档**：上报「成功」却没拼出正文 → 推不出去（别推一句「完」冒充稿子），
+    // 记录照实标失败与「正文未取到」；上报驳回／失败 → 那一句原话本身就是要给读者的内容。
+    const pushKind: 'post' | 'detail' | 'none' = request.status === 'succeeded' ? (hasBody ? 'post' : 'none') : 'detail'
+    const pushConfigured = pushKind !== 'none' && submitNotification !== undefined
     const titleKey = workLogActorOf(SNAKE_ACTOR_KEY).titleKeys.find((key) => key.endsWith('.aiAction'))
       ?? workLogActorOf(SNAKE_ACTOR_KEY).titleKeys[0]!
     try {
@@ -165,11 +194,11 @@ export function postGenerationFallbackFinishPortOf(
           // 谁代报的、正文从哪来（显式传入 / 产品记录 / 群消息 / 未取到）：回查只认这几项。
           fallback: { by: 'chief', reason: FALLBACK_RECORD_NOTE, bodySource, ...((request as { bodyAt?: number }).bodyAt === undefined ? {} : { bodyAt: (request as { bodyAt?: number }).bodyAt }) },
           // 正文逐字（零处理，不清洗、不截断）；没取到就留空串并在 fallback 里标 none，不塞假正文。
-          news: { itemId: '', title: object, body: request.body, publishedAt: '' },
+          news: { itemId: '', title: object, body: bodyText, publishedAt: '' },
           // 推送与详情读这一份：切稿只走既有那一处（去掉【正文】/【回执】标记，不读就不改）。
-          post: (basePayload.post as Record<string, unknown> | undefined)?.body !== undefined && request.body.trim() === ''
+          post: (basePayload.post as Record<string, unknown> | undefined)?.body !== undefined && bodyText.trim() === ''
             ? basePayload.post
-            : { title: object, body: postBodyOfStep(request.body) },
+            : { title: object, body: postBodyOfStep(bodyText) },
           // 投递是独立的第二轴：这里是「已交给通知系统、结果未知」（fire-and-forget），不写 sent。
           delivery: pushConfigured
             ? { state: 'unconfirmed', channel: 'phone', at, reason: 'settled-by-fallback' }
@@ -178,16 +207,11 @@ export function postGenerationFallbackFinishPortOf(
         }
       })
       // 有正文才推（推送就是把成品发出去）；没有正文只收口、不假装有稿。
-      if (hasBody && submitNotification !== undefined) {
-        void Promise.resolve(submitNotification({
-          eventTypeId: POST_GENERATION_EVENT_TYPE_ID,
-          producerId: 'market-intelligence',
-          dedupeVars: { builder: 'template', vars: { runAt: at } },
-          titleParams: { title: object },
-          bodyParams: { body: request.body },
-          actions: [],
-          occurredAt: at
-        })).catch(() => undefined)
+      if (pushConfigured) {
+        // 形状只认一处（2026-12-14 真机：这里曾自己拼 titleParams，推出去成了「帖子生成结果 · 关于〈…〉的帖子」）。
+        void Promise.resolve(submitNotification!(pushKind === 'post'
+          ? postGenerationNotificationOfPost({ at, title: object, body: postBodyOfStep(bodyText) })
+          : postGenerationNotificationOfPost({ at, title: '', body: request.detail }))).catch(() => undefined)
       }
       log?.('post-generation-fallback-recorded', { order: workKey, status, reportedStatus: request.status, bodySource, pushed: pushConfigured })
       return { ok: true, order: workKey, duplicate: false }

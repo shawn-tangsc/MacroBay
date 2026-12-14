@@ -21,6 +21,7 @@ import {
   SUBMIT_DELIVERY_UNKNOWN_ORDER,
   createSubmitDeliveryTool
 } from '@platform/desktop/main/composition/submitDeliveryTool'
+import { setFinishStateProbe } from '@platform/desktop/main/bypassEmbed/bypassEmbedPostGenerationFinishReports'
 import { wireSubmitDeliveryPorts } from './submitDeliveryPorts'
 
 const specs: readonly GroupTaskStepSpec[] = [
@@ -154,6 +155,21 @@ describe('单号可选（用户 2026-12-14：别让它去群里翻号）', () =>
     const { text, structured } = await call(tool, { step: '初判', content: '能' })
     expect(text).toContain('现在没有在跑的单')
     expect(structured.reason).toBe('no-live-order')
+  })
+
+  it('零单在跑、但这一单在记录里标了重启丢单 → 不说「没有在跑的单」，告诉它去上报收口', async () => {
+    // 2026-12-14 真机：应用重启后在跑表是空的，bot 在群里跑了五分钟才发现没有单。
+    setFinishStateProbe((input) => (input.roomName.includes('某新闻') ? 'restart-orphaned' : 'none'))
+    try {
+      const tool = createSubmitDeliveryTool({ now: () => 1_000 })
+      const { text, structured } = await call(tool, { room: '巳蛇 · 生成帖子 · 某新闻 03:00:00', step: '初判', content: '能' })
+      expect(text).toContain('应用重启')
+      expect(text).toContain('report_finished')
+      expect(text).not.toContain('现在没有在跑的单')
+      expect(structured.reason).toBe('restart-orphaned')
+    } finally {
+      setFinishStateProbe(null)
+    }
   })
 
   it('不传 order、只有一单在跑 → 提交成功并在结果里回单号', async () => {

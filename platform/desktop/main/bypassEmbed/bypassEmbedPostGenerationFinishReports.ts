@@ -53,6 +53,12 @@ export type FallbackFinishRequest = Readonly<{
   title?: string
   /** 正文从哪来：显式传入 / 产品记录 / 群消息 / 未取到（写进记录，便于回查）。 */
   bodySource?: 'explicit' | 'record' | 'group' | 'none'
+  /**
+   * 群里的真人发言（**原始消息，从旧到新**）：正文没显式给时，由产品侧按交付标记从这里取
+   * `【正文】` 那一棒（2026-12-14 真机：拿「最后一条消息」当正文，把【标题】的候选推了出去）。
+   * 平台只负责取消息，不解析内容（11 个标记的语义在产品侧）。
+   */
+  groupMessages?: readonly string[]
   /** 群消息里那条正文的时刻（来源于群消息时记下）。 */
   bodyAt?: string
   roomId?: string
@@ -76,7 +82,7 @@ const closedRooms = new Map<string, string>()
  * 业务已经收口／稿已发出／兜底已经补过一次 —— 都**什么都不做**，只回一句让模型别再试。
  * 只有「记录还在跑」或「根本没有记录」才允许接手。
  */
-export type ExistingFinishState = 'business-done' | 'fallback-done' | 'delivered' | 'running' | 'none'
+export type ExistingFinishState = 'business-done' | 'fallback-done' | 'delivered' | 'running' | 'restart-orphaned' | 'none'
 
 export type FinishStateProbe = (input: Readonly<{ roomName: string }>) => ExistingFinishState
 

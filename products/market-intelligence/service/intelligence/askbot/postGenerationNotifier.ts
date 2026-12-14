@@ -124,10 +124,41 @@ export function postGenerationNotificationOf(input: Readonly<{
 }>): NotificationSubmitRequest {
   const { run, material, at } = input
   const delivered = input.delivered ?? run.ok
+  const bodyOf = (language: 'zh-CN' | 'en-US'): string =>
+    renderedBodyOfAt(language, run, material, delivered, input.failureDetail)
+  return pushRequestOf({ at, bodyOf, itemId: material.itemId })
+}
+
+/**
+ * **成品**的三段推送：发送者头 → 帖子标题（单独一行）→ 帖子正文（2026-12-14 真机）。
+ *
+ * 兜底收口（`postGenerationFallbackFinish`）也要用这一处：它以前自己拼 `titleParams`，
+ * 推出去成了「帖子生成结果 · 关于〈…〉的帖子」＋候选列表，既没有发送者头、也不是成品。
+ * 失败／驳回没有稿，`title` 传空、`body` 传那一句原话即可（同一形状）。
+ */
+export function postGenerationNotificationOfPost(input: Readonly<{
+  at: string
+  title: string
+  body: string
+  itemId?: string
+}>): NotificationSubmitRequest {
+  const text = [input.title.trim(), input.body.trim()].filter((part) => part !== '').join('\n\n')
+  return pushRequestOf({ at: input.at, bodyOf: () => text, itemId: input.itemId })
+}
+
+/**
+ * 推送请求的**唯一形状**（发送者头占标题位；正文由调用方给成品句子）。
+ * 两条路径（业务正常收口、兜底收口）只差「正文怎么来」，其余一字不差——所以拼电缆只写这一份。
+ */
+function pushRequestOf(input: Readonly<{
+  at: string
+  bodyOf: (language: 'zh-CN' | 'en-US') => string
+  itemId?: string
+}>): NotificationSubmitRequest {
+  const { at } = input
   const head = postGenerationSenderHeadOf()
   const role = allAgentRoles.find((candidate) => candidate.agentId === 'zodiac-snake')
   const headEn = role === undefined || (role.en ?? '') === '' ? head : `${role.emoji ?? ''} ${role.en ?? ''}`.trim() + ' · Newsroom'
-  const renderedBodyOf = (language: 'zh-CN' | 'en-US'): string => renderedBodyOfAt(language, run, material, delivered, input.failureDetail)
   return {
     eventTypeId: POST_GENERATION_EVENT_TYPE_ID,
     producerId: 'market-intelligence',
@@ -139,12 +170,12 @@ export function postGenerationNotificationOf(input: Readonly<{
     // 标题就是发送者头本身（`🐍 巳蛇 · 新闻编辑部`），不再走「帖子生成结果 · {title}」那层模板。
     // 正文＝帖子标题 + 帖子正文（标题单独一行在上），发送者位不塞标题、名字不重复。
     rendered: {
-      'zh-CN': { title: head, body: renderedBodyOf('zh-CN'), reason: RENDERED_REASON_ZH, reasonKind: 'internal' as const },
-      'en-US': { title: headEn, body: renderedBodyOf('en-US'), reason: RENDERED_REASON_EN, reasonKind: 'internal' as const }
+      'zh-CN': { title: head, body: input.bodyOf('zh-CN'), reason: RENDERED_REASON_ZH, reasonKind: 'internal' as const },
+      'en-US': { title: headEn, body: input.bodyOf('en-US'), reason: RENDERED_REASON_EN, reasonKind: 'internal' as const }
     },
     // 哪条素材（2026-12-14 结构化）：读者在手机回复这条推送再要一篇时，按它取原文与判读，
     // 不再从正文里认「素材 id：」那行。没有 id 就不传（不编一个）。
-    ...(material.itemId.trim() === '' ? {} : { sourceItemId: material.itemId.trim() }),
+    ...(input.itemId === undefined || input.itemId.trim() === '' ? {} : { sourceItemId: input.itemId.trim() }),
     actions: [],
     occurredAt: at
   }

@@ -4,6 +4,7 @@ import { setPostGenerationProgressReader, setPostGenerationRunner } from '@platf
 import type { WorkLogStore } from '../store/workLogStore'
 import { createTaskGroupRegistry } from '../store/taskGroupRegistry'
 import { createPostGenerationRunner } from './postGenerationWorkflow'
+import { closeRestartOrphanedPostOrders } from './postGenerationRestartSweep'
 import { registerTaskGroupWithRoomId } from './taskGroupRoomRegistration'
 import { wireSubmitDeliveryPorts } from './submitDeliveryPorts'
 import { wirePostGenerationFallbackFinish } from './postGenerationFallbackFinish'
@@ -58,6 +59,15 @@ export function wireAskBotWorkflows(input: Readonly<{
       detail: detailText,
       settled
     }
+  })
+  /**
+   * 重启丢单（2026-12-14 真机）：上一进程没跑完的 postgen 单在启动时**明白地**收口成失败
+   * （「应用重启，单没走完」），不留一片「进行中」的假象；payload 全部继承，之后带群名上报仍可兜底收口。
+   */
+  closeRestartOrphanedPostOrders({
+    workLog: input.workLog,
+    now: () => Date.now(),
+    ...(input.log === undefined ? {} : { log: (event: string, fields?: Record<string, unknown>) => input.log?.('info', event, fields) })
   })
   // 显式提交通道（2026-12-14）：11 个标记与留痕字段表的语义在这里注册一次，平台工具只留通道。
   wireSubmitDeliveryPorts()

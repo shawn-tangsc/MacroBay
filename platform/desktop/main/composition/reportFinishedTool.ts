@@ -42,6 +42,11 @@ export type ReportFinishedToolDeps = Readonly<{
   now?: () => number
   /** 兜底用：从群里取最后一版正文原文（逐字）。生产走宿主 room-progress；取不到就 undefined。 */
   lastPostOf?: (roomName: string) => Promise<string | undefined> | string | undefined
+  /**
+   * 兜底用：取群里**全部真人发言**（从旧到新，原样）。正文取哪一棒由产品侧按交付标记判
+   * （2026-12-14 真机：拿最后一条消息当正文，把【标题】的候选推了出去）。取不到就 undefined。
+   */
+  roomMessagesOf?: (roomName: string) => Promise<readonly string[] | undefined> | readonly string[] | undefined
   /** 兜底收口通道（产品注册记录写入）；用例可注入。 */
   fallback?: (request: Parameters<typeof fallbackFinishOf>[0]) => FallbackFinishResult
 }>
@@ -97,6 +102,54 @@ async function lastPostInRoom(roomName: string): Promise<string | undefined> {
   }
 }
 
+/**
+ * 群里**全部真人发言**（从旧到新，原样）：兜底收口拼稿的唯一材料。
+ * 平台只负责取，不解析——哪一棒是正文、哪一棒是标题由产品侧按首行标记判。
+ */
+async function roomMessagesInGroup(roomName: string): Promise<readonly string[] | undefined> {
+  const rooms = groupTaskRooms()
+  if (rooms === undefined) return undefined
+  try {
+    const resolvedRoom = await rooms.roomIdByName(roomName)
+    let roomId: string | null = resolvedRoom.ok ? resolvedRoom.value : null
+    if (roomId === null) {
+      const state = await rooms.readState()
+      const list = state.ok ? (state.value as { rooms?: unknown } | null)?.rooms : undefined
+      if (Array.isArray(list)) {
+        const wanted = roomName.trim()
+        let best: { id: string; score: number } | undefined
+        for (const entry of list) {
+          const record = typeof entry === 'object' && entry !== null ? (entry as Record<string, unknown>) : {}
+          const name = typeof record.name === 'string' ? record.name.trim() : ''
+          const id = typeof record.id === 'string' ? record.id.trim() : ''
+          if (name === '' || id === '') continue
+          const score = name === wanted ? 3 : name.startsWith(wanted) ? 2 : name.includes(wanted) ? 1 : 0
+          if (score > 0 && (best === undefined || score > best.score || (score === best.score && name.length > 0))) best = { id, score }
+        }
+        roomId = best?.id ?? null
+      }
+    }
+    if (roomId === null) return undefined
+    const progress = await rooms.progress(roomId)
+    if (!progress.ok) return undefined
+    const texts: string[] = []
+    for (const entry of progress.value) {
+      for (const row of entry.replies) {
+        if (typeof row !== 'object' || row === null) continue
+        const record = row as Record<string, unknown>
+        // 状态行与用户行不算交付：只认真人（机器人）发的那句话（与既有口径一致）。
+        if (typeof record.kind === 'string') continue
+        if (typeof record.botId !== 'string' && typeof record.who !== 'string') continue
+        const text = typeof record.text === 'string' ? record.text : ''
+        if (text.trim() !== '') texts.push(text)
+      }
+    }
+    return texts.length === 0 ? undefined : texts
+  } catch {
+    return undefined
+  }
+}
+
 export function createReportFinishedTool(deps: ReportFinishedToolDeps = {}): McpServerTool {
   const log = deps.log
   const ticketOf = deps.ticketOf ?? ((ticket: string) => postWorkKeyOfTicket(ticket))
@@ -104,6 +157,7 @@ export function createReportFinishedTool(deps: ReportFinishedToolDeps = {}): Mcp
   const now = deps.now ?? (() => Date.now())
   const fallback = deps.fallback ?? fallbackFinishOf
   const lastPostOf = deps.lastPostOf ?? lastPostInRoom
+  const roomMessagesOf = deps.roomMessagesOf ?? roomMessagesInGroup
   const fail = (text: string, reason: string) => ({
     content: [{ type: 'text' as const, text }],
     structuredContent: { ok: false, reason },
@@ -196,11 +250,22 @@ export function createReportFinishedTool(deps: ReportFinishedToolDeps = {}): Mcp
        */
       let body = explicitBody
       let bodySource: 'explicit' | 'record' | 'group' | 'none' = hasExplicit ? 'explicit' : 'none'
+      let groupMessages: readonly string[] | undefined
       if (!hasExplicit && roomText !== '') {
-        const fromRoom = await lastPostOf(roomText)
-        if (fromRoom !== undefined && fromRoom.trim() !== '') {
-          body = fromRoom
+        /**
+         * 群消息交给产品侧按交付标记取（2026-12-14 真机：这里以前取「最后一条消息」，
+         * 正好是【标题】那一棒的候选列表，于是把候选当正文推了出去）。
+         */
+        groupMessages = await roomMessagesOf(roomText)
+        if (groupMessages !== undefined && groupMessages.length > 0) {
           bodySource = 'group'
+        } else {
+          // 取不到整段群消息时退回旧口（单条）：只用来在完全读不到时保住既有行为，不解析。
+          const fromRoom = await lastPostOf(roomText)
+          if (fromRoom !== undefined && fromRoom.trim() !== '') {
+            body = fromRoom
+            bodySource = 'group'
+          }
         }
       }
       const roomName = roomText !== '' ? roomText : `小道童兜底 · ${new Date(now()).toISOString()}`
@@ -209,6 +274,7 @@ export function createReportFinishedTool(deps: ReportFinishedToolDeps = {}): Mcp
         status: status as ReportedFinishStatus,
         detail: detail === '' ? '本单结束（没说原因）' : detail,
         body,
+        ...(groupMessages === undefined ? {} : { groupMessages }),
         ...(explicitTitle === '' ? {} : { title: explicitTitle }),
         bodySource,
         reason: state === 'none' ? '无记录（业务侧未上报）' : '业务侧未上报（记录仍在 running）',
@@ -222,7 +288,12 @@ export function createReportFinishedTool(deps: ReportFinishedToolDeps = {}): Mcp
         source: 'fallback', status, locate: roomText !== '' ? 'room' : roomIdText !== '' ? 'roomId' : hasExplicit ? 'explicit' : 'fallback',
         bodySource, order: result.order, duplicate: result.duplicate
       })
-      const text = result.duplicate ? REPORT_FINISHED_ALREADY : bodySource === 'none' ? REPORT_FINISHED_FALLBACK_NO_BODY : REPORT_FINISHED_FALLBACK_DONE
+      // 上报「成功」却没拼出正文才是「没有推送」；驳回／失败那一句原话本身是要给读者的（照推）。
+      const text = result.duplicate
+        ? REPORT_FINISHED_ALREADY
+        : bodySource === 'none' && status === 'succeeded'
+          ? REPORT_FINISHED_FALLBACK_NO_BODY
+          : REPORT_FINISHED_FALLBACK_DONE
       return {
         content: [{ type: 'text' as const, text: `${text}单号：${result.order}` }],
         structuredContent: { ok: true, order: result.order, status, fallback: true, duplicate: result.duplicate, bodySource }

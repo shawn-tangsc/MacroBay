@@ -28,6 +28,7 @@ import {
   type SubmitDeliveryResult
 } from '../bypassEmbed/bypassEmbedGroupTaskSubmissions'
 import { postWorkKeyOfTicket } from './generatePostTool'
+import { finishStateOf } from '../bypassEmbed/bypassEmbedPostGenerationFinishReports'
 
 /**
  * 产品侧注册的「步骤语义」（判据不在平台里复制一份）：
@@ -61,6 +62,14 @@ export const SUBMIT_DELIVERY_ACCEPTED = '已提交'
 export const SUBMIT_DELIVERY_UNKNOWN_ORDER = '认不出这个单号。**不用去群里翻单号**：不传 order 时，工具会绑定当前在跑的那一单并从结果里告诉你单号。'
 /** 一条在跑的单都没有。 */
 export const SUBMIT_DELIVERY_NO_ORDER = '现在没有在跑的单，没有可提交的任务；等这一单开跑后再交，别去聊天记录里找单号。'
+/**
+ * 这一单在**应用重启**后没接上（2026-12-14 真机）：不说「没有在跑的单」这种内部话，
+ * 告诉它还能做什么——带群名上报，由平台按群里已交的那几棒收口。
+ */
+export function restartOrphanedMessageOf(room: string): string {
+  return `群「${room}」那一单在应用重启后没接上，现在没法再往里交（记录里标了「应用重启，单没走完」）。`
+    + '请带 room 调 report_finished 上报：平台会按群里已交的【正文】【标题】那几棒收口，稿子不会丢。'
+}
 /** 不止一单在跑：要模型指名，不许猜。 */
 /** 多单在跑：只在这时才需要指名（正常单永远不用填）。 */
 export const SUBMIT_DELIVERY_AMBIGUOUS = '现在有多单在跑，请指名：'
@@ -171,7 +180,17 @@ export function createSubmitDeliveryTool(deps: SubmitDeliveryToolDeps = {}): Mcp
       const resolved = orderOf(orderText, live, ticketOf, semantics.shortOrderId)
       if ('problem' in resolved) {
         log?.('submit-delivery-order-unresolved', { problem: resolved.problem, liveOrders: live.length })
-        if (resolved.problem === 'none') return fail(SUBMIT_DELIVERY_NO_ORDER, 'no-live-order')
+        if (resolved.problem === 'none') {
+          /**
+           * 2026-12-14 真机：内存里没有这一单，但记录里**还有**它（应用重启丢单）——不许回
+           * 「现在没有在跑的单」这种内部话，得告诉它还能怎么救（带群名上报，兜底按群里已交的几棒收口）。
+           */
+          if (roomText !== '' && finishStateOf({ roomName: roomText }) === 'restart-orphaned') {
+            log?.('submit-delivery-restart-orphaned', { room: roomText })
+            return fail(restartOrphanedMessageOf(roomText), 'restart-orphaned', { room: roomText })
+          }
+          return fail(SUBMIT_DELIVERY_NO_ORDER, 'no-live-order')
+        }
         if (resolved.problem === 'ambiguous') {
           const listed = live.map((order) => `${semantics.shortOrderId(order.workKey)}（${order.workKey}）`).join('；')
           return fail(`${SUBMIT_DELIVERY_AMBIGUOUS}${listed}`, 'ambiguous-order', { orders: live.map((order) => order.workKey) })

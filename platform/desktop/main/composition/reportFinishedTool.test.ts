@@ -40,12 +40,15 @@ const call = async (tool: ReturnType<typeof createReportFinishedTool>, input: Re
 
 let lastSeenBody = ''
 const seenBody = (): string => lastSeenBody
+let lastSeenMessages: readonly string[] | undefined
+const seenGroupMessages = (): readonly string[] | undefined => lastSeenMessages
 
 const recorder = () => {
   const seen: FallbackFinishRequest[] = []
   const fallback = (request: FallbackFinishRequest) => {
     seen.push(request)
     lastSeenBody = request.body
+    lastSeenMessages = request.groupMessages
     return { ok: true as const, order: `postgen:${request.roomName}@t`, duplicate: false }
   }
   return { seen, fallback }
@@ -94,14 +97,20 @@ describe('report_finished：显式成品优先，其余尽力而为', () => {
     expect(seen[0]!.body).toBe(draft)
   })
 
-  it('⑤ 全都没有：照样收口，不推、正文标未取到（不假装有稿）', async () => {
+  it('⑤ 全都没有：照样收口，正文标未取到；成功但不推、失败推那一句原话', async () => {
     const { seen, fallback } = recorder()
     const tool = createReportFinishedTool({ orders: () => [], lastPostOf: () => undefined, fallback })
-    const { structured, text } = await call(tool, { status: 'failed', detail: '没成', room })
-    expect(structured.ok).toBe(true)
-    expect(structured.bodySource).toBe('none')
-    expect(text).toContain(REPORT_FINISHED_FALLBACK_NO_BODY.trim())
+    // 上报成功却拼不出正文：记录标未取到，不推空稿。
+    const ok = await call(tool, { status: 'succeeded', detail: '完', room })
+    expect(ok.structured.ok).toBe(true)
+    expect(ok.structured.bodySource).toBe('none')
+    expect(ok.text).toContain(REPORT_FINISHED_FALLBACK_NO_BODY.trim())
     expect(seen[0]!.body).toBe('')
+    // 上报失败：那一句原话本身就是要给读者的内容（照推），不再是「没有推送」。
+    forgetReportedFinishesForTest()
+    const failed = await call(tool, { status: 'failed', detail: '没成', room: `${room} 2` })
+    expect(failed.structured.bodySource).toBe('none')
+    expect(failed.text).toContain(REPORT_FINISHED_FALLBACK_DONE.trim().slice(0, 10))
   })
 
   it('⑥ 业务已收口：什么都不做（不建记录、不推送、不改状态），回「业务已收口」', async () => {
@@ -172,6 +181,18 @@ describe('report_finished：显式成品优先，其余尽力而为', () => {
     expect(text).toContain(REPORT_FINISHED_ALREADY)
   })
 
+  it('⑨b 重启丢单（记录标了 restartInterrupted）：仍可接手兜底收口，不算业务已收口', async () => {
+    const { seen, fallback } = recorder()
+    // 产品探测口：这一单是启动清扫标出来的，不是业务结论。
+    setFinishStateProbe(() => 'restart-orphaned')
+    const tool = createReportFinishedTool({ orders: () => [], roomMessagesOf: () => ['【正文】\n重启之前已经写好的正文。'], fallback })
+    const { structured } = await call(tool, { status: 'succeeded', detail: '完', room })
+    expect(structured.ok).toBe(true)
+    expect(structured.skipped).toBeUndefined()
+    expect(seen).toHaveLength(1)
+    expect(seen[0]!.groupMessages).toEqual(['【正文】\n重启之前已经写好的正文。'])
+  })
+
   it('⑩ 群名少给了末尾时刻：仍能从宿主群消息里读到正文（按结构再认一次）', async () => {
     const body = '<稿> 北京时间 12 月 14 日 6:27，一个休眠了六年多的钱包把 3,901 枚 $BTC 挪进新地址。'
     const { fallback } = recorder()
@@ -196,7 +217,8 @@ describe('report_finished：显式成品优先，其余尽力而为', () => {
     const { structured } = await call(tool, { status: 'succeeded', detail: '完', room: '巳蛇 · 生成帖子 · Bitcoin OG Wallet Moves 3,901 BTC' })
     expect(structured.ok).toBe(true)
     expect(structured.bodySource).toBe('group')
-    expect(seenBody()).toBe(body)
+    // 2026-12-14：不再把「最后一条消息」当正文，整段群消息交给产品侧按交付标记取。
+    expect(seenGroupMessages()).toContain(body)
   })
 
   it('⑨ 兜底未接线：如实回未接线，不假装收口', async () => {

@@ -42,9 +42,13 @@ describe('小道童兜底补记：正文逐字、署名不变、标清谁代报'
     expect(detailRef.fallback).toBe(true)
     expect(detailRef.reportedBy).toBe('chief')
     expect(detailRef.groupName).toBe(room)
-    // 有正文 → 推一条，正文逐字（零处理）。
+    // 有正文 → 推一条，**三段形状**：发送者头在标题位、正文＝标题行＋正文（2026-12-14 真机）。
     expect(pushed).toHaveLength(1)
-    expect((pushed[0]!.bodyParams as Record<string, unknown>).body).toBe(body)
+    expect(pushed[0]!.titleParams).toBeUndefined()
+    const rendered = pushed[0]!.rendered as Record<string, Record<string, string>>
+    expect(rendered['zh-CN']!.title).toBe('🐍 巳蛇 · 新闻编辑部')
+    expect(rendered['zh-CN']!.body).toContain(objectOfRoomNameOf(room))
+    expect(rendered['zh-CN']!.body).toContain(body.trim().split('\n')[0]!)
   })
 
   it('①b 显式标题与正文：标题用上报方给的那个，推送正文逐字等于传入的', () => {
@@ -57,23 +61,63 @@ describe('小道童兜底补记：正文逐字、署名不变、标清谁代报'
     const payload = JSON.parse(String(rows[0]!.payload_json)) as Record<string, unknown>
     expect((payload.post as Record<string, unknown>).title).toBe(title)
     expect((payload.news as Record<string, unknown>).body).toBe(body)
-    expect(pushed[0]!.titleParams).toMatchObject({ title })
-    expect((pushed[0]!.bodyParams as Record<string, unknown>).body).toBe(body)
+    const rendered = pushed[0]!.rendered as Record<string, Record<string, string>>
+    // 标题单独一行在上、正文在下；发送者头占标题位，不再自己拼 titleParams。
+    expect(rendered['zh-CN']!.body.split('\n')[0]).toBe(title)
+    expect(pushed[0]!.titleParams).toBeUndefined()
     // 显式传入：记录里写明这版是谁总结的。
     expect(String(payload.detail)).toContain(SUMMARY_NOTE)
   })
 
-  it('①c 没有正文：不推、记录里标「正文未取到（业务侧未上报）」', () => {
+  it('①c 成功但没正文：不推空稿；失败没有稿则推那句原话', () => {
     const { db, store } = storeOf()
     const pushed: Array<Record<string, unknown>> = []
     const port = postGenerationFallbackFinishPortOf(store, (request: unknown) => { pushed.push(request as Record<string, unknown>) })
     const result = port({ roomName: room, status: 'failed', detail: '没成', body: '', bodySource: 'none', at: 2 })
     expect(result.ok).toBe(true)
+    // 失败没有稿：推的是那一句原话（不是空稿）；发送者头照旧。
+    expect(pushed).toHaveLength(1)
+    expect((pushed[0]!.rendered as Record<string, Record<string, string>>)['zh-CN']!.body).toBe('没成')
+    pushed.length = 0
+    // 成功但没有正文：绝不推一条空稿。
+    postGenerationFallbackFinishPortOf(store)({ roomName: `${room} 2`, status: 'succeeded', detail: '完', body: '', bodySource: 'none', at: 5 })
     expect(pushed).toHaveLength(0)
     const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
     const payload = JSON.parse(String(rows[0]!.payload_json)) as Record<string, unknown>
     expect(String(payload.detail)).toContain(BODY_MISSING_NOTE)
     expect((payload.fallback as Record<string, unknown>).bodySource).toBe('none')
+  })
+
+  it('①e 群消息里只有【标题】那一棒 / 只有候选：不当正文，不推（2026-12-14 真机）', () => {
+    const { db, store } = storeOf()
+    const pushed: Array<Record<string, unknown>> = []
+    const port = postGenerationFallbackFinishPortOf(store, (request: unknown) => { pushed.push(request as Record<string, unknown>) })
+    const titleStep = ['【标题】', '候选1：麻了，卡在 BitMart 的钱被清算人接管', '选：候选1', '已交：【标题】，请审标题。'].join('\n')
+    const result = port({ roomName: room, status: 'succeeded', detail: '完', body: '', bodySource: 'group', groupMessages: [titleStep], at: 9 })
+    expect(result.ok).toBe(true)
+    expect(pushed).toHaveLength(0)
+    const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
+    const payload = JSON.parse(String(rows[0]!.payload_json)) as Record<string, unknown>
+    expect((payload.fallback as Record<string, unknown>).bodySource).toBe('none')
+    expect((payload.post as Record<string, unknown>).body).toBe('')
+    expect(String(payload.detail)).toContain(BODY_MISSING_NOTE)
+  })
+
+  it('①f 群消息里有【正文】【标题】两棒：拼成成品推送（标题取成品句，候选不进正文）', () => {
+    const { store } = storeOf()
+    const pushed: Array<Record<string, unknown>> = []
+    const port = postGenerationFallbackFinishPortOf(store, (request: unknown) => { pushed.push(request as Record<string, unknown>) })
+    const titleStep = ['【标题】', '候选1：麻了，卡在 BitMart 的钱被清算人接管', '选：候选1', '已交：【标题】，请审标题。'].join('\n')
+    const draftStep = '【正文】\n卡在 BitMart 的钱已经进了清算程序，三条赎回方案被法院叫停。\n\n第二段。'
+    port({ roomName: room, status: 'succeeded', detail: '完', body: '', bodySource: 'group', groupMessages: [titleStep, draftStep], at: 10 })
+    expect(pushed).toHaveLength(1)
+    const rendered = pushed[0]!.rendered as Record<string, Record<string, string>>
+    expect(rendered['zh-CN']!.title).toBe('🐍 巳蛇 · 新闻编辑部')
+    const lines = rendered['zh-CN']!.body.split('\n')
+    expect(lines[0]).toBe('麻了，卡在 BitMart 的钱被清算人接管')
+    expect(rendered['zh-CN']!.body).toContain('卡在 BitMart 的钱已经进了清算程序')
+    expect(rendered['zh-CN']!.body).not.toContain('候选')
+    expect(rendered['zh-CN']!.body).not.toContain('已交')
   })
 
   it('①d 兜底前先看业务做没做：业务终态 / 已兜底 / 还在跑 / 没记录四种', () => {
