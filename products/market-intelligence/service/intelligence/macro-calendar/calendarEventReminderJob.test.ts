@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
-import { MACRO_EVENT_ANALYST_AGENT_ID } from '../../../contracts/productAgents'
+import { notificationAuthorOf } from '../../../contracts/notificationAuthorAgent'
 
 import { DEFAULT_CALENDAR_REMINDER_SETTINGS, type CalendarReminderSettings } from '../../../contracts/calendarEventReminder'
 import { calendarBroadcastNotifTitle, formatCalendarReminderInstant, renderCalendarBroadcastSentence } from './calendarEventReminderCopy'
@@ -443,19 +443,25 @@ describe('日期类播报：前一日 20:00 一条「明天：…」', () => {
   })
 
   /**
-   * 手机回复一条播报，问题要落回「宏观事件分析师」（通道线 2026-12-06）。
+   * 手机回复一条播报，问题要落回**真实存在的角色**（辰龙那行）。
    *
    * 发布类播报与 20 点那条日期类播报是两个独立的构造器，两处都要带角色——漏一处，
    * 那一种回复就还是落回默认角色，而另一条用例仍绿。
+   *
+   * 2026-12-15：原先两处都写死 `macro-event-analyst`，那是已退役的角色，读者回复会被交给一个
+   * 不存在的智能体。判据改成「与手动那一路同一来源」，同时钉住它**不是**那个退役 id。
    */
   it('records the answering role on both broadcast requests', async () => {
+    const author = notificationAuthorOf('macro-calendar')
+    expect(author, '角色表里没有辰龙这一行，用例前提不成立').toBeDefined()
     const { job, submit } = harness()
     await job.runOnce()
     expect(submit.mock.calls.length).toBeGreaterThan(0)
     for (const [request] of submit.mock.calls) {
       expect((request as NotificationSubmitRequest).eventTypeId)
         .toBe('market-intelligence.calendar.event-upcoming')
-      expect((request as NotificationSubmitRequest).sourceAgentId).toBe(MACRO_EVENT_ANALYST_AGENT_ID)
+      expect((request as NotificationSubmitRequest).sourceAgentId).toBe(author)
+      expect((request as NotificationSubmitRequest).sourceAgentId).not.toBe('macro-event-analyst')
     }
 
     // 日期类：本地 20 点那一拍才产出（`now` 是 UTC，Asia/Shanghai 的 20:00 = 12:00Z）。
@@ -470,7 +476,7 @@ describe('日期类播报：前一日 20:00 一条「明天：…」', () => {
     await dayType.job.runOnce()
     expect(dayType.submit).toHaveBeenCalledTimes(1)
     expect((dayType.submit.mock.calls[0]![0] as NotificationSubmitRequest).sourceAgentId)
-      .toBe(MACRO_EVENT_ANALYST_AGENT_ID)
+      .toBe(author)
   })
 })
 

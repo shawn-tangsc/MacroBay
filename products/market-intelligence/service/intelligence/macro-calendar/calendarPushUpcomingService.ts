@@ -1,11 +1,12 @@
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
-import { notificationAuthorOf } from '../../../contracts/notificationAuthorAgent'
+import { calendarBroadcastAuthorField } from './calendarBroadcastAuthor'
 import type { CalendarBroadcastLogWrite } from './calendarBroadcastLog'
 import { calendarBroadcastDelivery } from './calendarBroadcastDelivery'
 import { buildCalendarDayTypeBroadcast, type CalendarDayTypeSources } from './calendarDayTypeBroadcast'
 import { buildCalendarManualBroadcast } from './calendarManualBroadcast'
 import type { CalendarBroadcastEvent } from './calendarReleaseBroadcast'
+import { objectNamesMergedOf } from './calendarReleaseBroadcast'
 import { localClockOf, tomorrowOf } from './calendarEventReminderJob'
 
 /**
@@ -117,7 +118,8 @@ export function createCalendarPushUpcomingService(deps: Readonly<{
       eventTypeId: CALENDAR_PUSH_UPCOMING_EVENT_ID,
       // 谁产出了这条推送：宏观日历这条线是**辰龙**（`macro-calendar`）。旧值指向已退役的
       // `macro-event-analyst`，读者回复会被交给一个不存在的角色；这里按角色表取，不写死 id。
-      ...(notificationAuthorOf('macro-calendar') === undefined ? {} : { sourceAgentId: notificationAuthorOf('macro-calendar')! }),
+      // 与自动播报同一个取口（`calendarBroadcastAuthorField`），免得两处各写一遍三元。
+      ...calendarBroadcastAuthorField(),
       // 手动命名空间：同一分钟重复点是同一次，且**不与自动播报的四档键相撞**。
       dedupeVars: {
         builder: 'template',
@@ -152,7 +154,7 @@ export function createCalendarPushUpcomingService(deps: Readonly<{
           scheduledAt: first?.scheduledAt ?? firstItem.scheduledAt,
           ...(first?.countryCode === undefined ? {} : { countryCode: first.countryCode }),
           items: built.items.map((item) => item.title),
-          objectNames: built.items.map((item) => item.objectName ?? item.title),
+          objectNames: objectNamesMergedOf(built.items),
           summary: `${built.items.length} 条 · 手动触发`,
           submit: { state: 'failed', failureCode },
           submittedAt: deps.now()
@@ -172,6 +174,9 @@ export function createCalendarPushUpcomingService(deps: Readonly<{
         scheduledAt: first?.scheduledAt ?? firstItem.scheduledAt,
         ...(first?.countryCode === undefined ? {} : { countryCode: first.countryCode }),
         items: built.items.map((item) => item.title),
+        // 成功行与失败行、自动播报**同一个取法**（`objectNamesMergedOf`）：殿上的对象只放纯指标名。
+        // 少了它，内容模块退回 `items`，那一行会印成「非农就业人数 · 美国」。
+        objectNames: objectNamesMergedOf(built.items),
         summary: `${built.items.length} 条 · 手动触发`,
         submit: { state: 'delivered' },
         submittedAt: deps.now()

@@ -2,7 +2,7 @@ import type { JobRuntime } from '@platform/jobs'
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
 import type { CalendarReminderSettings } from '../../../contracts/calendarEventReminder'
-import { MACRO_EVENT_ANALYST_AGENT_ID } from '../../../contracts/productAgents'
+import { calendarBroadcastAuthor, calendarBroadcastAuthorField } from './calendarBroadcastAuthor'
 import { calendarBroadcastSlotOf, type CalendarBroadcastLogWrite } from './calendarBroadcastLog'
 import { calendarBroadcastDelivery } from './calendarBroadcastDelivery'
 import { calendarBroadcastNotifTitle, renderCalendarBroadcastSentence } from './calendarEventReminderCopy'
@@ -119,8 +119,9 @@ export function buildCalendarBroadcastRequest(
 ): NotificationSubmitRequest {
   return {
     eventTypeId: CALENDAR_EVENT_UPCOMING_EVENT_ID,
-    // 谁产出了这条推送（通道线 2026-12-06）：手机回复时按它把问题落回「宏观事件分析师」。
-    sourceAgentId: MACRO_EVENT_ANALYST_AGENT_ID,
+    // 谁产出了这条推送（通道线 2026-12-06；2026-12-15 改成按角色表取，不再写死退役 id）：
+    // 手机回复时按它把问题落回辰龙那条线。取不到就整个字段不出现——不许回落退役 id。
+    ...calendarBroadcastAuthorField(),
     dedupeVars: {
       builder: 'template',
       vars: {
@@ -178,10 +179,13 @@ export function registerCalendarEventReminderJob(
       items: built.items.map((item) => ({ eventKey: `daytype:${built.day}`, title: item.label['zh-CN'] })),
       dedupeKey: built.dedupeKey
     }
+    const author = calendarBroadcastAuthor()
+    // 同一条推送：日期类那条也记角色，否则回复「明天有什么」会落回默认角色。取不到就不发这一条
+    // （整趟由 `runOnce` 在提交前统一挡掉；这里兜住直接调本函数的路径）。
+    if (author === undefined) return undefined
     return {
       eventTypeId: CALENDAR_EVENT_UPCOMING_EVENT_ID,
-      // 同一条推送：日期类那条也记角色，否则回复「明天有什么」会落回默认角色。
-      sourceAgentId: MACRO_EVENT_ANALYST_AGENT_ID,
+      sourceAgentId: author,
       dedupeVars: {
         builder: 'template',
         // 日期类没有国家（三类事项并成一条全球日程），`xx` 与发布播报同一约定。
@@ -291,6 +295,30 @@ export function registerCalendarEventReminderJob(
         submit: { state: 'failed', failureCode },
         submittedAt: deps.now()
       })
+    }
+    /**
+     * **署不出作者就整趟不发**（Chief 2026-12-15）：角色表里没有辰龙那行＝装配坏了。
+     * 这一拍每一条候选都不提交，也不回落到已退役的 `macro-event-analyst`；
+     * 但**不静默**——每条落一行 `skipped` 带具名原因，复盘区看得见「这一拍没发」。
+     */
+    if (calendarBroadcastAuthor() === undefined) {
+      for (const candidate of selection.candidates) {
+        deps.recordBroadcast?.({
+          id: `auto:${candidate.dedupeKey}`,
+          trigger: 'auto',
+          slot: calendarBroadcastSlotOf(candidate.offsetMinutes),
+          scheduledAt: candidate.scheduledAt,
+          ...(candidate.countryCode === undefined ? {} : { countryCode: candidate.countryCode }),
+          ...factOf(candidate),
+          items: candidate.items.map((item) => item.title),
+          objectNames: objectNamesOf(candidate.items),
+          workLogFacts: workLogFactsOf(candidate.items),
+          summary: broadcastSummary(candidate),
+          submit: { state: 'skipped', failureCode: 'agent-role-missing' },
+          submittedAt: deps.now()
+        })
+      }
+      return { submitted: [], skipped: {} }
     }
     for (const candidate of selection.candidates) {
       // 一条提交失败不该让这一批剩下的都不发：每条独立，失败留给下一轮（键相同→合并）。

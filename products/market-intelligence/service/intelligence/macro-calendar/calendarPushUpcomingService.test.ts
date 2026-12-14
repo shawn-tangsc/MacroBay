@@ -159,6 +159,9 @@ describe('手动触发丑牛：提交一跳', () => {
     expect((await run()).state).toBe('sent')
     expect(recordBroadcast.mock.calls[0]![0]).toMatchObject({
       trigger: 'manual', slot: 'manual', items: ['非农就业人数 · 美国'],
+      // 成功行与自动播报同一口径：`objectNames` 放纯指标名（不带国家），殿上的对象就用它。
+      // 缺了它，内容模块只能退回 `items`，那一行于是印成「非农就业人数 · 美国」。
+      objectNames: ['非农就业人数'],
       summary: '1 条 · 手动触发', submit: { state: 'delivered' }
     })
     expect(recordBroadcast.mock.calls[0]![0]).not.toHaveProperty('itemCount')
