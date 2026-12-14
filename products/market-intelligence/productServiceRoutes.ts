@@ -3,6 +3,7 @@ import { MARKET_ANALYSIS_IPC_METHODS } from './contracts/marketAnalysisIpcContra
 import { INTELLIGENCE_IPC_METHODS } from './contracts/intelligenceIpcMethods'
 import { WORK_LOG_IPC_METHODS } from './contracts/workLogIpcMethods'
 import { OX_DIVISION_IPC_METHODS } from './contracts/oxDivisionIpc'
+import { OX_CALENDAR_TASK_IPC_METHODS } from './contracts/oxCalendarTaskIpc'
 import { marketCalendarPublicPolicy } from './contracts/macro/marketCalendarQueryContracts'
 import { dashboardFeedStatusPublicPolicy } from './contracts/macro/dashboardFeedStatusContracts'
 import { macroMarketSnapshotPublicPolicy } from './contracts/macro/macroMarketSnapshotContracts'
@@ -75,6 +76,8 @@ export const marketIntelligenceServiceRoutes: NonNullable<ProductManifest['servi
     { method: 'intelligence.macro.economicCalendar.readCalendarBackfillDayState' },
     { method: 'intelligence.macro.economicCalendar.requestCalendarBackfill' },
     { method: 'intelligence.macro.economicCalendar.requestTodayBackfill' },
+    // 丑牛四个任务的手动测试入口（用户 2026-12-15 06:1x）：只转发到各任务现成那一拍，不写分析台账。
+    { method: OX_CALENDAR_TASK_IPC_METHODS.runNow },
     // 手动触发丑牛播报（用户 2026-12-04）：与自动播报同源，只送手机。
     { method: 'intelligence.macro.economicCalendar.pushUpcomingToPhone' },
     // AI 解读（R36 #34 第二半）：抽屉里先读、没有才请后端生成一次；两条都是只读写库/带成本的
