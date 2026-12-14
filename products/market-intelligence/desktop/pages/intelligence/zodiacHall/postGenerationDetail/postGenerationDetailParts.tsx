@@ -133,6 +133,21 @@ export function firstLineSnippetOf(text: string, max: number = STEP_SNIPPET_MAX)
   return chars.length <= max ? first : `${chars.slice(0, max).join('')}…`
 }
 
+/** 步骤名的标记形（`【素材单】…`）：首行自带这一棒的名字，就不再重复写一遍步骤名。 */
+const STEP_MARKER_PREFIX = /^【[^】]{1,8}】/u
+
+/**
+ * 过程行那一格的内容：**首行不以【xx】开头时**，用 `步骤名 · 首行` 让读者（和读屏）知道这是哪一棒，
+ * 不然步骤名只活在 `title` 属性里，键盘与读屏都拿不到（界面设计 2026-12-14）。
+ */
+export function stepCellTextOf(name: string, data: string): string {
+  const snippet = firstLineSnippetOf(data)
+  if (snippet === '') return textOf(name)
+  const stepName = textOf(name)
+  if (stepName === '' || STEP_MARKER_PREFIX.test(snippet)) return snippet
+  return `${stepName} · ${snippet}`
+}
+
 /** 原文整段里的一行（不解析、不改写，2026-12-14 规格 §1）。 */
 export function RawLines({ text }: Readonly<{ text: string }>): ReactElement | null {
   const lines = text.split('\n').map((line) => line.trim()).filter((line) => line !== '')

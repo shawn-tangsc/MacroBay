@@ -16,7 +16,7 @@ import {
   PREP_LABEL_KEYS,
   PREP_NAMES,
   actorDisplayOf,
-  firstLineSnippetOf,
+  stepCellTextOf,
   textOf,
   type MissingMode,
   type Resolve
@@ -229,7 +229,7 @@ export function PostGenerationDetailContent({ detail, resolveText: resolveTextPr
                   <div className="post-run__tl-row" key={`${textOf(step.at)}-${String(position)}`}>
                     <span className="post-run__tl-t">{textOf(step.at) === '' ? '' : timeOf(textOf(step.at))}</span>
                     <span className="post-run__tl-who">{actorDisplayOf(textOf(step.actor), members, resolveText)}</span>
-                    <span className="post-run__tl-what" title={textOf(step.name)}>{firstLineSnippetOf(textOf(step.data))}</span>
+                    <span className="post-run__tl-what">{stepCellTextOf(textOf(step.name), textOf(step.data))}</span>
                     <span className="post-run__tl-res">{count > 1 ? `×${String(count)}` : ''}</span>
                     <span className="post-run__tl-ms">{msText(step.ms)}</span>
                   </div>
@@ -334,11 +334,16 @@ export function PostGenerationDetailContent({ detail, resolveText: resolveTextPr
               const verdict = textOf(entry?.verdict)
               const reason = textOf(entry?.reason)
               const rounds = textOf(entry?.rounds)
+              /**
+               * 审稿行去重（界面设计 2026-12-14）：`verdict` 是「过」，而 reason 原文常从「过（第 2 次审）」
+               * 这种写法开始 → 直接拼会成「过 · 过（第 2 次审）」。reason 已以 verdict 开头就只留它。
+               */
+              const reviewText = verdict !== '' && reason.startsWith(verdict) ? reason : [verdict, reason].filter((part) => part !== '').join(' · ')
               return (
-                <Line key={row.key} labelKey={row.labelKey} resolveText={resolveText} value={[verdict, reason].filter((part) => part !== '').join(' · ')} missing={missing}>
+                <Line key={row.key} labelKey={row.labelKey} resolveText={resolveText} value={reviewText} missing={missing}>
                   {(verdict === '' && reason === '') ? undefined : (
                     <>
-                      {[verdict, reason].filter((part) => part !== '').join(' · ')}
+                      {reviewText}
                       {rounds === '' ? null : (
                         <span className="post-run__tl-ms">{resolveText(POST_RUN_TEXT.products.roundN, { n: rounds })}</span>
                       )}

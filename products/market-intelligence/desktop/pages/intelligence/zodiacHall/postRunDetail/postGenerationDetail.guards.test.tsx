@@ -983,3 +983,39 @@ describe('正文块标题（2026-12-14 用户：标题生成了却没显示）',
     expect(document.body.textContent ?? '').toContain('这一单没记')
   })
 })
+
+describe('界面设计补的两处（2026-12-14，签字后一并收）', () => {
+  const base = {
+    kind: 'post-generation', schema: 2,
+    post: { title: '某帖标题', body: '正文第一段。' },
+    members: ['墨鳞 · 观点评论'], ok: true, detail: '通过', seconds: 20
+  }
+
+  it('过程行：首行不以【xx】开头时补步骤名前缀（不再只活 title 属性里）', () => {
+    registerSnakeHallDetailContent()
+    mount(item({
+      ...base,
+      steps: [
+        { at: '2026-12-13T10:43:40.000Z', actor: '墨鳞 · 观点评论', name: '正文', data: '这一行没有标记，但读者要知道是哪一棒', ms: 1_000, index: 7 },
+        { at: '2026-12-13T10:43:50.000Z', actor: '苍鳞 · 素材', name: '素材单', data: '【素材单】已交素材单，七项如下', ms: 2_000, index: 1 }
+      ]
+    }))
+    const cells = [...document.body.querySelectorAll('.post-run__tl-what')].map((node) => node.textContent ?? '')
+    expect(cells[0]).toContain('正文 · ')
+    expect(cells[0]).toContain('这一行没有标记')
+    // 首行自带【标记】的不重复写步骤名。
+    expect(cells[1]).not.toContain('素材单 · ')
+    expect(cells[1]).toMatch(/^【素材单】/u)
+  })
+
+  it('审稿行：reason 已含 verdict 时不重复（过 · 过（第 2 次审）→ 过（第 2 次审））', () => {
+    registerSnakeHallDetailContent()
+    mount(item({
+      ...base,
+      reviews: { draft: { verdict: '过', reason: '过（第 2 次审）', rounds: '2' } }
+    }))
+    const text = document.body.textContent ?? ''
+    expect(text).toContain('过（第 2 次审）')
+    expect(text, '不许出现重复的「过 · 过」').not.toContain('过 · 过')
+  })
+})
