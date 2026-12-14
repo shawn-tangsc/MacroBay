@@ -269,6 +269,9 @@ describe('群名规矩（用户 2026-12-13）', () => {
     expect(groupTaskNameIssueOf('卯兔 · 日报编制 · 未指定对象').ok).toBe(true)
     expect(groupTaskNameIssueOf('卯兔 · 日报编制').ok).toBe(false)
     expect(groupTaskNameIssueOf('liuyao-post-miner-selli · 发帖 · 新闻').ok).toBe(false)
+    // 2026-12-14 真机：对象里带日期「（2026-12-14」被滑块正则当 slug，整单 0 秒失败不建群。
+    expect(groupTaskNameIssueOf('巳蛇 · 生成帖子 · 戌狗驾驶舱 合约赌坊当前读数（2026-12-14 19:08:27').ok).toBe(true)
+    expect(groupTaskNameIssueOf('巳蛇 · 生成帖子 · 戌狗驾驶舱 合约赌坊当前读数（2026-12-1… 19:08:27').ok).toBe(true)
   })
 })
 

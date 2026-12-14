@@ -256,6 +256,8 @@ export function createGeneratePostTool(deps: GeneratePostToolDeps = {}): McpServ
           // ③ 失败回频道：卡点原话带出，不改写；成功什么都不投（帖子由这条线自己推）。
           // 投之前先等这一轮答完——否则失败句会抢在「已经安排」前面（2026-12-13 真机）。
           if (!result.ok) {
+            // 2026-12-14 真机：失败原因必须落日志（此前只有 ok:false，查不到是哪一处挡的）。
+            log?.('generate-post-tool-failed', { detail: result.detail, seconds: result.seconds })
             const origin = askBotOriginFor(requestKey)
             if (origin !== null) await waitForTurnEnd(origin.dispatchId)
             await deliverFailure({ requestKey: requestKey, text: `失败了，${result.detail}` })

@@ -10,8 +10,9 @@ const INTERNAL_ID_PATTERNS: readonly RegExp[] = [
   /\brun[_ -]?id\b/i,
   /\bshort[-_ ]?id\b/i,
   /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i,
-  // slug：两段以上的小写连字符串（liuyao-post-miner-selli 这种）
-  /(?:^|[^a-z0-9])[a-z0-9]+(?:-[a-z0-9]+){2,}(?![a-z0-9])/i
+  // slug：两段以上的小写连字符串（liuyao-post-miner-selli 这种）；
+  // 必须含至少一个字母——纯数字连字符是日期（2026-12-14），2026-12-14 真机就是这么被误判拒了建群。
+  /(?:^|[^a-z0-9])(?=[a-z0-9-]*[a-z])[a-z0-9]+(?:-[a-z0-9]+){2,}(?![a-z0-9])/i
 ]
 
 export type GroupTaskNameCheck = Readonly<{ ok: true }> | Readonly<{ ok: false; detail: string }>

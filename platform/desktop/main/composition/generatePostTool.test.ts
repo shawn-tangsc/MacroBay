@@ -277,6 +277,21 @@ describe('失败回报的时机（2026-12-13 真机：失败句抢在「已经�
     expect(order[0]).toBe('wait')
     expect(order[1]).toContain('失败了，建群失败')
   })
+
+  it('失败时日志要带具体原因（2026-12-14 真机：日志只有 ok:false，查不到是哪一处挡的）', async () => {
+    const logged: Array<{ event: string; fields?: Record<string, unknown> }> = []
+    const tool = createGeneratePostTool({
+      log: (event, fields) => { logged.push({ event, ...(fields === undefined ? {} : { fields }) }) },
+      runner: () => async () => ({ ok: false, detail: '群名不合规：含内部标识（requestKey / runId / 短号这类不许进群名）', seconds: 0 }),
+      readMaterial: () => QUOTED,
+      rememberOrigin: () => undefined,
+      deliverFailure: async () => 'delivered'
+    })
+    await tool.call!({})
+    await tick()
+    const line = logged.find((entry) => entry.event === 'generate-post-tool-failed')
+    expect(line?.fields?.detail).toBe('群名不合规：含内部标识（requestKey / runId / 短号这类不许进群名）')
+  })
 })
 
 describe('读者原话原样传导（2026-12-14 用户：我带上其他要求也要给）', () => {
