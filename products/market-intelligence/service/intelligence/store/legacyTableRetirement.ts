@@ -1,6 +1,8 @@
 import { copyFileSync, existsSync, mkdirSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
+import type { DatabaseSync } from 'node:sqlite'
+
+import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 
 /**
  * 退役旧分析表的核心（S5 一次性脚本复用；`scripts/retire-legacy-analysis-tables.mts` 只是它的 CLI）。
@@ -62,7 +64,8 @@ export function retireLegacyAnalysisTables(input: Readonly<{
   const backupDir = input.backupDir ?? join(dirname(input.databasePath), 'backups')
   const stamp = (input.now?.() ?? new Date().toISOString()).replace(/[:.]/g, '-')
 
-  const db = new DatabaseSync(input.databasePath)
+  // 统一入口：`busy_timeout` 与 WAL 只有一份实现（`sqliteOpenPathBoundary` 守卫拦裸开）。
+  const db = openSqliteDatabase(input.databasePath)
   try {
     // 1. 先把 WAL 收进主文件：备份与行数都以这一刻为准。
     db.exec('pragma wal_checkpoint(truncate)')

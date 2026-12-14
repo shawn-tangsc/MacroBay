@@ -14,17 +14,20 @@
  * 名字走运行时同一处（`webBackfillObjectOf` → `nameForMetricKey`）；认不出的码跳过并报原因，
  * 不编一个对象（空对象过不了过滤，造假名字更糟）。
  */
-import { DatabaseSync } from 'node:sqlite'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { writeFileSync } from 'node:fs'
 
+import { openSqliteDatabase } from '../platform/storage/sqlite/openSqliteDatabase'
+import { markTempDirectoryVerified } from '../platform/storage/sqlite/tempDirectoryReadiness'
 import { webBackfillObjectOf, webBackfillSummaryOf } from
   '../products/market-intelligence/service/intelligence/store/workLogLateRows'
 
 const apply = process.argv.includes('--apply')
+// 临时目录闸门是给「应用启动时先探一次」用的；脚本里显式打开（见 `openSqliteDatabase` 注释）。
+markTempDirectoryVerified()
 const hallPath = join(homedir(), 'Library/Application Support/MacroBay/products/market-intelligence/market-analysis.sqlite')
-const hall = new DatabaseSync(hallPath)
+const hall = openSqliteDatabase(hallPath)
 
 type Row = Readonly<{
   seq: number; work_key: string; title_params_json: string; payload_json: string; detail_ref_json: string

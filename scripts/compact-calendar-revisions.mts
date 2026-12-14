@@ -18,9 +18,10 @@
  * - `--directory` 必须是**产品自己的内容寻址目录**（`<userData>/products/market-intelligence/macro-calendar-evidence`），
  *   与保留期归档共用同一批文件；给别的目录会让「归档能读回来」断掉。
  */
-import { DatabaseSync } from 'node:sqlite'
 import { statSync } from 'node:fs'
 
+import { openSqliteDatabase } from '../platform/storage/sqlite/openSqliteDatabase'
+import { markTempDirectoryVerified } from '../platform/storage/sqlite/tempDirectoryReadiness'
 import { compactCalendarRevisionRows, planCalendarRevisionCompaction } from '../products/market-intelligence/service/intelligence/macro-calendar/marketCalendarRevisionCompaction'
 
 const args = process.argv.slice(2)
@@ -46,7 +47,9 @@ const bytesOf = (path: string): number => {
   }
 }
 
-const db = new DatabaseSync(database)
+// 临时目录闸门是给「应用启动时先探一次」用的；脚本里显式打开（见 `openSqliteDatabase` 注释）。
+markTempDirectoryVerified()
+const db = openSqliteDatabase(database)
 const before = bytesOf(database)
 const startedAt = Date.now()
 try {

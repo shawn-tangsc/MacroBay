@@ -17,11 +17,12 @@
  *   npx tsx scripts/backfill-calendar-interpretation-worklog-object.mts          # 演练
  *   npx tsx scripts/backfill-calendar-interpretation-worklog-object.mts --apply  # 真写
  */
-import { DatabaseSync } from 'node:sqlite'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { writeFileSync } from 'node:fs'
 
+import { openSqliteDatabase } from '../platform/storage/sqlite/openSqliteDatabase'
+import { markTempDirectoryVerified } from '../platform/storage/sqlite/tempDirectoryReadiness'
 import { readStandardCalendarEventByKey }
   from '../products/market-intelligence/service/intelligence/macro-calendar/marketCalendarStandardMonthRead'
 import { nameForMetricKey }
@@ -30,14 +31,16 @@ import { interpretationPeriodLabelOf }
   from '../products/market-intelligence/service/intelligence/macro-calendar/calendarInterpretationPush'
 
 const apply = process.argv.includes('--apply')
+// 临时目录闸门是给「应用启动时先探一次」用的；脚本里显式打开（见 `openSqliteDatabase` 注释）。
+markTempDirectoryVerified()
 const dataDir = join(homedir(), 'Library/Application Support/MacroBay/products/market-intelligence')
 const hallPath = join(dataDir, 'market-analysis.sqlite')
 const calendarPath = join(dataDir, 'macro-calendar.sqlite')
 
 type Row = Readonly<{ seq: number; work_key: string; title_params_json: string; detail_ref_json: string }>
 
-const hall = new DatabaseSync(hallPath)
-const calendar = new DatabaseSync(calendarPath)
+const hall = openSqliteDatabase(hallPath)
+const calendar = openSqliteDatabase(calendarPath)
 
 const rows = hall.prepare(`select seq, work_key, title_params_json, detail_ref_json from mi_work_log
   where work_key like 'interpretation:%' order by seq`).all() as unknown as Row[]

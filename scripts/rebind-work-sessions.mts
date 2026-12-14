@@ -19,8 +19,8 @@
 import { copyFileSync, readFileSync, statSync } from 'node:fs'
 import { basename } from 'node:path'
 
-import { DatabaseSync } from 'node:sqlite'
-
+import { openSqliteDatabase } from '../platform/storage/sqlite/openSqliteDatabase'
+import { markTempDirectoryVerified } from '../platform/storage/sqlite/tempDirectoryReadiness'
 import {
   applyWorkRebind,
   parseResetMapping,
@@ -48,8 +48,10 @@ if (mapping.size === 0) {
 }
 console.log(`rebind-work-sessions: 映射 ${mapping.size} 条（旧 id → 当前 id）`)
 
+// 临时目录闸门是给「应用启动时先探一次」用的；脚本里显式打开（见 `openSqliteDatabase` 注释）。
+markTempDirectoryVerified()
 /** 不是应用在跑时打开的写连接：先 checkpoint 再备份，备份才是完整的一本。 */
-const database = new DatabaseSync(databasePath)
+const database = openSqliteDatabase(databasePath)
 database.exec('pragma wal_checkpoint(truncate)')
 
 const backupPath = flag('backup') ?? `${databasePath}.bak-${new Date().toISOString().replace(/[:.]/gu, '-')}`

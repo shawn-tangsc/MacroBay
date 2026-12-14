@@ -19,6 +19,10 @@
 import { resolve } from 'node:path'
 
 import { retireLegacyAnalysisTables } from '../products/market-intelligence/service/intelligence/store/legacyTableRetirement'
+import { markTempDirectoryVerified } from '../platform/storage/sqlite/tempDirectoryReadiness'
+
+// 临时目录闸门是给「应用启动时先探一次」用的；脚本里显式打开（见 `openSqliteDatabase` 注释）。
+markTempDirectoryVerified()
 
 const [dbPath, ...flags] = process.argv.slice(2)
 if (dbPath === undefined) {

@@ -9,9 +9,10 @@
  * 2. 不加 `--apply` 只做演练（打印会改几条，不写库）；
  * 3. `text`/`state`/`failure_code` 一个字不动，只改 `event_key`。
  */
-import { DatabaseSync } from 'node:sqlite'
 import { writeFileSync } from 'node:fs'
 
+import { openSqliteDatabase } from '../platform/storage/sqlite/openSqliteDatabase'
+import { markTempDirectoryVerified } from '../platform/storage/sqlite/tempDirectoryReadiness'
 import {
   isEventKeyUuidShaped, legacyInterpretationIdentityOf, legacyInterpretationRowsOf,
   migrateLegacyInterpretationKeys
@@ -26,7 +27,10 @@ if (dbPath === undefined) {
   process.exit(2)
 }
 
-const database = new DatabaseSync(dbPath, { timeout: 5_000 })
+// 临时目录闸门是给「应用启动时先探一次」用的；脚本里显式打开（见 `openSqliteDatabase` 注释）。
+markTempDirectoryVerified()
+// 等待窗口走统一入口的默认值（5 秒），不在脚本里另写一个数。
+const database = openSqliteDatabase(dbPath)
 const legacy = legacyInterpretationRowsOf(database)
 console.log(JSON.stringify({ stage: 'scan', legacy: legacy.length, apply }))
 
