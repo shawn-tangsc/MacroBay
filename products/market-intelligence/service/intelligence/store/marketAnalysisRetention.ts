@@ -47,6 +47,7 @@ export function retainMarketAnalysis(database: DatabaseSync, input: MarketAnalys
 
   let deleted = 0
   let ledgerDeleted = 0
+  let deletedGroups = 0
   database.exec('begin')
   try {
     for (;;) {
@@ -109,15 +110,25 @@ export function retainMarketAnalysis(database: DatabaseSync, input: MarketAnalys
     // row still inside its window, or a later group's `superseded_by_group_id`. Deleting any of those
     // is a foreign-key violation; the ledger's own window is what now makes the collection
     // deterministic (fifteen days) instead of "whenever someone else's conclusion expired".
+    //
+    // 2026-12-14 真机：周档 11:02:12.676Z 建组（819 条），11:02:12.939Z 启动清扫跑了一遍，
+    // 4 秒后按 id 回查就只剩 `analysis-event-group-not-found`——新建的组恰好是空的（还没运行、
+    // 没有摘要），按下面这套「不被任何东西引用」的判据当场被删，而组清扫既没有年龄门槛也没有
+    // 一行日志。所以这里加两道：与结论同一个「老于结论截止时刻」的门槛（新建组至少活过一个
+    // 结论保留期，够它拿到运行），以及明确不碰仍被运行行引用的组（外键也会拒，但那是整笔回滚）。
+    // 删了几条要说得出来：之前删除数并进结论的 `deleted` 都不算，事后查不到发生过什么。
     for (;;) {
       const ids = (database.prepare(`select id from mi_analysis_event_groups
-        where not exists (select 1 from mi_analysis_summaries s where s.event_group_id = mi_analysis_event_groups.id)
+        where created_at < ?
+          and not exists (select 1 from mi_analysis_summaries s where s.event_group_id = mi_analysis_event_groups.id)
           and not exists (select 1 from mi_analysis_snapshots n where n.event_group_id = mi_analysis_event_groups.id)
           and not exists (select 1 from mi_analysis_timeline t where t.event_group_id = mi_analysis_event_groups.id)
           and not exists (select 1 from mi_analysis_trigger_ledger l where l.event_group_id = mi_analysis_event_groups.id)
+          and not exists (select 1 from mi_analysis_runs r where r.event_group_id = mi_analysis_event_groups.id)
           and not exists (select 1 from mi_analysis_event_groups o where o.superseded_by_group_id = mi_analysis_event_groups.id)
-        limit ${analysisConclusionRetentionPolicy.batchSize}`).all() as Array<{ id: string }>).map(row => String(row.id))
+        limit ${analysisConclusionRetentionPolicy.batchSize}`).all(cutoffIso) as Array<{ id: string }>).map(row => String(row.id))
       if (ids.length === 0) break
+      deletedGroups += ids.length
       database.prepare(`delete from mi_analysis_event_groups where id in (${placeholders(ids.length)})`).run(...ids)
       if (ids.length < analysisConclusionRetentionPolicy.batchSize) break
     }
@@ -126,6 +137,7 @@ export function retainMarketAnalysis(database: DatabaseSync, input: MarketAnalys
     database.exec('rollback')
     throw error
   }
+  if (deletedGroups > 0) console.log(JSON.stringify({ marker: 'MI_ANALYSIS_EMPTY_GROUPS_PRUNED', deleted: deletedGroups, cutoffIso }))
   const oldest = database.prepare('select min(created_at) as created_at from mi_analysis_summaries').get() as { created_at: string | null } | undefined
   return Object.freeze({
     deleted,

@@ -6,6 +6,7 @@ import { createAnalysisSignificanceGate } from '../analysis/analysisSignificance
 import { analysisSignificancePolicy } from '../analysis/analysisSignificancePolicy'
 import { sessionProfileIdForRun } from '../analysis/analysisSessionProfiles'
 import { startScheduledWeeklyRegime, weeklyRegimeMergeKeyOf, type WeeklyRegimeRequest } from './marketStateWeeklyRegimeTrigger'
+import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
 
 /**
  * 周档的入队一跳（技术方案 184 §1.2）。
@@ -77,6 +78,31 @@ describe('周档真的造组入队，而且带对模块', () => {
       .resolves.toBe('invalid-trigger-key')
     expect(enqueue).not.toHaveBeenCalled()
     expect(repo.groups).toHaveLength(0)
+  })
+
+  it('keeps the freshly created group when the startup sweep runs before the enqueue', async () => {
+    // 2026-12-14 真机复现：11:02:12.676Z 建组（日志 groupsInRepository: 819），11:02:12.939Z 保留期
+    // 启动清扫跑了一遍，11:02:16.848Z 按 id 回查就只剩 analysis-event-group-not-found。新组恰好是
+    // 空的，清扫的「无人引用」判据当场把它删掉。这里在建组与入队之间真的跑一次清扫，组必须还在、
+    // 周档仍能排出去。
+    const real = createMarketAnalysisRepository({ filePath: ':memory:' })
+    try {
+      const enqueue = vi.fn(async (eventGroupId: string) => {
+        real.retention({
+          conclusionCutoffIso: '2026-11-30T11:02:16.000Z',
+          ledgerCutoffIso: '2026-11-29T11:02:16.000Z',
+          triggerLedgerCutoffIso: '2026-11-29T11:02:16.000Z'
+        })
+        if (!real.getEventGroup(eventGroupId)) throw new Error('analysis-event-group-not-found')
+        return { eventGroupId, queued: true as const }
+      })
+      const deps = { repository: real, requestGroupCorrection: () => enqueue, now: () => '2026-12-14T11:02:12.676Z' }
+      await expect(startScheduledWeeklyRegime(deps, request('2026-W51'))).resolves.toBe('queued')
+      expect(enqueue).toHaveBeenCalledTimes(1)
+      expect(real.listEventGroups().map(group => group.mergeKey)).toEqual(['cross-asset|weekly|2026-W51'])
+    } finally {
+      real.close()
+    }
   })
 })
 
