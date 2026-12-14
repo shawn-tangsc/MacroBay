@@ -116,7 +116,16 @@ export function buildCalendarBroadcastRequest(
     dedupeVars: {
       builder: 'template',
       vars: {
-        eventKey: 'release', scheduledAt: candidate.scheduledAt,
+        /**
+         * **这一批的国家必须在键里**（2026-12-14 真机）：以前写死 `'release'`，同刻三国的 60 分钟档
+         * 共用 `calendar-broadcast:release:{时刻}:60`——平台判成同一条，后两条被合并，手机只收到
+         * CA 那条，DE/KR 记成 `push-not-attempted`。
+         *
+         * 国家放进**批身份这一格**（`release:CA`），与日型那条 `daytype:<日>` 同一个约定：
+         * 这一格本来就是「哪一批」，不是事件键。没国家（历史行）就不带后缀。
+         */
+        eventKey: candidate.countryCode === undefined ? 'release' : `release:${candidate.countryCode}`,
+        scheduledAt: candidate.scheduledAt,
         offsetMinutes: String(candidate.offsetMinutes)
       }
     },
@@ -167,7 +176,9 @@ export function registerCalendarEventReminderJob(
       sourceAgentId: MACRO_EVENT_ANALYST_AGENT_ID,
       dedupeVars: {
         builder: 'template',
-        vars: { eventKey: `daytype:${built.day}`, scheduledAt: `${built.day}T00:00:00.000Z`, offsetMinutes: 'daytype' }
+        // 日期类没有国家（三类事项并成一条全球日程），`xx` 与发布播报同一约定。
+        vars: { eventKey: `daytype:${built.day}`, countryCode: 'xx',
+          scheduledAt: `${built.day}T00:00:00.000Z`, offsetMinutes: 'daytype' }
       },
       rendered: {
         // 标题只放徽记那句（用户 2026-12-05）：日期类与发布类是同一个「丑牛播报」，

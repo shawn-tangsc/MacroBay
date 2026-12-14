@@ -38,7 +38,9 @@ export function buildCalendarUpcomingTestRequest(
   const zhWhen = candidate.kind === 'reminder' ? `距开始还有 ${candidate.remainingMinutes} 分钟` : `实际时间：${when}`
   return {
     namespace: 'test',
-    dedupeVars: { builder: 'template', vars: { eventKey: candidate.eventKey, scheduledAt: candidate.scheduledAt } },
+    // 模板要求四格都齐（事件键 · 国家 · 时刻 · 档位）：缺一格就展开不出键，提交会被判 missing-dedupe-key。
+    dedupeVars: { builder: 'template', vars: { eventKey: candidate.eventKey, countryCode: 'xx',
+      scheduledAt: candidate.scheduledAt, offsetMinutes: 'test' } },
     rendered: rendered(
       candidate.title,
       zhWhen,

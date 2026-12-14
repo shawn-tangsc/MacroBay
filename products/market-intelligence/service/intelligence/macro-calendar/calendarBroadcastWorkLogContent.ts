@@ -37,6 +37,12 @@ export type CalendarBroadcastWorkLogContent = Readonly<{
      */
     summary?: string
     /**
+     * **没发出去时给读者看的那一句**（2026-12-14 真机）：殿行上写着「未记录原因」，而库里明明有
+     * `failure_code`。原因是码也先翻成人话再上屏——裸码读者看不懂，而「未记录原因」把唯一线索吃掉。
+     * 机器码仍留在 `detailRef.failureCode`，两处各管一件事。
+     */
+    detail?: string
+    /**
      * 事件整条定位不到（身份解不出）：与「事件名未提供」是两件事。
      *
      * **不放 `titleParams`**（2026-12-13）：那里是模板槽位，只放会印出来的词；模板没有
@@ -218,6 +224,8 @@ function releaseDayDisplayOf(scheduledAt: string | undefined): string | undefine
 export function calendarBroadcastWorkLogContentOfRecordedRow(row: Readonly<{
   items: readonly string[]
   scheduledAt: string
+  /** 这一行没发出去时的原因码（`push-not-attempted` / `channel-rejected` / …）；发出去了就没有。 */
+  failureCode?: string
   /** 档位：`daytype` 说的是发生日，不写 `releasedOn`。 */
   slot?: string
   /** 这一行播报自己那句摘要（日型是「明天（12-14）：…」）：定位不到事件时殿上就用它。 */
@@ -233,7 +241,7 @@ export function calendarBroadcastWorkLogContentOfRecordedRow(row: Readonly<{
    * 拿它当 `object` 会把国家写进指标格。没有 `objectNames` 就不给 `object`，渲染侧落 `objectMissing`。
    */
   const objectNames = row.objectNames
-  return calendarBroadcastWorkLogContentOf({
+  const content = calendarBroadcastWorkLogContentOf({
     ...(row.itemKeys?.[0] === undefined ? {} : { eventKey: row.itemKeys[0] }),
     ...(row.slot === 'daytype' ? { dayType: true } : {}),
     ...(row.summary === undefined || row.summary.trim() === '' ? {} : { ownSummary: row.summary }),
@@ -245,4 +253,42 @@ export function calendarBroadcastWorkLogContentOfRecordedRow(row: Readonly<{
       ? {} : { consensus: row.workLogFacts.consensus }),
     scheduledAt: row.scheduledAt
   })
+  /**
+   * 没发出去 → 补一句给读者看的原因（`payload.detail`，殿行失败那行读的就是它）。
+   * **码不上屏**：翻不出人话的码也只说「这次没发到手机」，机器码留在 `detailRef.failureCode`。
+   */
+  if (row.failureCode === undefined || row.failureCode === '') return content
+  return Object.freeze({
+    ...content,
+    payload: Object.freeze({ ...content.payload, detail: calendarBroadcastFailureSentenceOf(row.failureCode) })
+  })
+}
+
+/**
+ * 播报没发出去时的那句人话（**唯一一处**：殿行、复盘区都读它）。
+ *
+ * 三条口径：
+ * 1. 每句都要说清「发生了什么」——「手机没收到」与「推送没发出」不是一件事；
+ * 2. **不出现裸码**（读者看不懂 `push-not-attempted`），码仍在 `detailRef.failureCode`；
+ * 3. 没登记的新码也给一句能懂的话，**绝不写「未记录原因」**——那句话把唯一线索吃掉。
+ */
+export const calendarBroadcastFailureSentences = Object.freeze({
+  /** 提交被平台判成同一条并进去：记录在，手机这一次没有单独收到。 */
+  'push-not-attempted': '手机没收到：这次提交被平台并进了同一条，没有单独发出',
+  /** 通道拒绝受理。 */
+  'channel-rejected': '推送没有发出：通道拒绝受理',
+  /** 通道在退避窗口里，这一次根本没调用。 */
+  'push-backoff': '推送没有发出：通道在退避中，这次没有调用',
+  /** 当天推送额度用完。 */
+  collapsed: '手机没收到：当天推送额度已用完，这条没有发',
+  /** 转交给了另一个通道发送。 */
+  delegated: '这条交给了另一个通道发送，这边没有直接发',
+  /** 连回执都没拿到：不知道发没发出去（「拿不到」不等于「没有」）。 */
+  'no-receipt': '没拿到提交回执，不知道手机收没收到'
+} as const)
+
+export function calendarBroadcastFailureSentenceOf(code: string): string {
+  const known = (calendarBroadcastFailureSentences as Readonly<Record<string, string>>)[code]
+  // 未登记的码：说清「没发到」，不印码、也不说「未记录原因」。
+  return known ?? '这次没有发到手机'
 }

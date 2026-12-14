@@ -213,6 +213,14 @@ export function createCalendarBroadcastLog(
    */
   onRecorded?: (row: Readonly<{
     batchId: string; submittedAt: string; failureCode?: string
+    /**
+     * **档位与这一行自己的摘要必须带出来**（2026-12-14 真机）：殿行内容模块要靠
+     * `slot === 'daytype'` 判「说的是发生日、不写发布日」，靠 `summary` 在规则日程那行
+     * 显示「当时到底说了什么」。这两个字段原来只在读口 `list()` 里有，实时那一跳没有，
+     * 于是那两处口径在运行时从来没生效过（用例直接调内容模块，看不见这个断点）。
+     */
+    slot: CalendarBroadcastTier
+    summary: string
     /** 这一批自己的事实：殿上那一行的对象名与发布时刻从这里取，不按「现在」重算。 */
     items: readonly string[]
     scheduledAt: string
@@ -345,13 +353,17 @@ export function createCalendarBroadcastLog(
         try {
           onRecorded?.({
             batchId: row.id, submittedAt: row.submittedAt,
+            slot: row.slot, summary: row.summary,
             items: row.items, scheduledAt: row.scheduledAt,
             ...(row.itemKeys === undefined ? {} : { itemKeys: row.itemKeys }),
             ...(row.objectNames === undefined ? {} : { objectNames: row.objectNames }),
             ...(row.workLogFacts === undefined ? {} : { workLogFacts: row.workLogFacts }),
             ...(row.periodKey === undefined ? {} : { periodKey: row.periodKey }),
             ...(row.consensus === undefined ? {} : { consensus: row.consensus }),
-            ...(row.submit.state === 'failed' ? { failureCode: row.submit.failureCode } : {})
+            // 失败与「这一档跳过」都带原因码：殿行靠它说清「为什么没发」，不再显示「未记录原因」。
+            ...(row.submit.state === 'failed' ? { failureCode: row.submit.failureCode }
+              : row.submit.state === 'skipped' && 'failureCode' in row.submit && row.submit.failureCode !== undefined
+                ? { failureCode: row.submit.failureCode } : {})
           })
         } catch (error) {
           console.warn('MI_WORK_LOG_APPEND_FAILED', { workKey: `broadcast:${row.id}`, message: error instanceof Error ? error.message : String(error) })
