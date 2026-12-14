@@ -11,12 +11,13 @@ import { marketCalendarTier1MetricKeys, marketCalendarTierByMetricKey, tierOfMet
  * 3. 未分级返回 `undefined`，**不返回 4**（缺席不等于第四档）。
  */
 describe('指标分级常量', () => {
-  it('一级 12 / 二级 40（含 ADP、批准的族、回填后出现的零售/新屋销售月率，以及谘商会信心）/ 三级 0（本期不采集，不是漏标）', () => {
+  it('一级 12 / 二级 41（含 ADP、批准的族、回填后出现的零售/新屋销售月率、谘商会信心，以及 PPI 月率）/ 三级 0（本期不采集，不是漏标）', () => {
     const tiers = Object.values(marketCalendarTierByMetricKey)
     expect(tiers.filter((tier) => tier === 1)).toHaveLength(12)
     // 32 → 37：ADP（12-02）+ 12-07 用户批准升二级、且组与名字都已存在的 5 个码。
     // 37 → 39：2026-12-07 回填把 `.NONE` 行并到标准码后，`.SA.MOM` 两支才第一次真正出现。
-    expect(tiers.filter((tier) => tier === 2)).toHaveLength(40)
+    // 41：`9bccc8e95` 把 `US.PPI.SA.MOM` 补进二级（与年率同档）。
+    expect(tiers.filter((tier) => tier === 2)).toHaveLength(41)
     // ADP 小非农：库里一直有这条（前值 86.0 / 预期 80.0），但从没登记分级，于是月格名字位与
     // 「最新已公布」都把它折进「+N」，读者以为日历里没有它（用户 2026-12-02 报的就是这条）。
     expect(tierOfMetricKey('US.ADP.SA.CHANGE')).toBe(2)

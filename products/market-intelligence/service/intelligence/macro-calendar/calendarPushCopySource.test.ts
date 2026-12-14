@@ -47,13 +47,22 @@ describe('推送标题与理由：唯一来源是文案表，推送文件里不�
   it('等值（防漂移）：代码交给推送的标题与理由 == 表里那条键的值', () => {
     const copy = marketIntelligenceNotificationCopy as unknown as Record<string, Record<string, string>>
     for (const language of ['zh-CN', 'en-US'] as const) {
+      /**
+       * 解读标题自 `58ca8301c` 起**带事件名**（用户 2026-12-15：手机上要一眼看出是哪条发布）。
+       * 模板仍只有表里那一份，代码只做两件事：填 `{object}`；没有名字时去掉 `· {object}` 尾巴。
+       * 所以判据从「逐字相等」改成「两种取法都等于同一模板的一次变形」——仍然挡漂移，
+       * 且不会因为多一个可选参数就误报。
+       */
+      const titleTemplate = copy[language]![notificationEventTitleKey(IDS.calendarInterpretation)]
+      expect(calendarInterpretationNotifTitle(language, 'CPI'))
+        .toBe(titleTemplate.replace('{object}', 'CPI'))
       expect(calendarInterpretationNotifTitle(language))
-        .toBe(copy[language]![notificationEventTitleKey(IDS.calendarInterpretation)])
+        .toBe(titleTemplate.replace(/\s*·\s*\{object\}\s*$/u, '').trim())
       const interpretation = renderCalendarInterpretationNotification({
         eventName: 'CPI', periodKey: '2026-11', [language]: '正文' } as never)![language]!
       expect(interpretation.reason)
         .toBe(copy[language]![notificationEventReasonKey(IDS.calendarInterpretation)])
-      expect(interpretation.title).toBe(calendarInterpretationNotifTitle(language))
+      expect(interpretation.title).toBe(calendarInterpretationNotifTitle(language, 'CPI'))
 
       expect(calendarValueFilledNotifTitle(language))
         .toBe(copy[language]![notificationEventTitleKey(IDS.calendarValueFilled)])

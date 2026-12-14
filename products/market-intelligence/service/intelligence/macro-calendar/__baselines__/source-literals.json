@@ -186,9 +186,9 @@
       "count": 10,
       "why": "来源 → feed id 的**唯一映射表**：官方三条、narwhal 三类、0xRouter 三类（2026-11-16 接回采集后新增 4 处：三路 feed id + provider 判定）"
     },
-    "service/intelligence/macro-calendar/marketCalendarStandardBackfill.ts": {
+    "service/intelligence/macro-calendar/marketCalendarStandardWriteFailureReport.ts": {
       "count": 1,
-      "why": "回填要读两种来源的观测表：旧源的 provider id 是那张表里的真值，份额保持 1，新增即红。2026-11-21 把 `legacyObservationProviderId = '0xrouter'` 与来源 profile 表一起搬到 `marketCalendarBackfillSourceProfiles.ts`（文件体积门禁 502→398 行），这里 2→1，另一处登记在下面那条。"
+      "why": "`isCalendarHealthProviderId` 是**哪些来源有健康记录位**的闭集（fed/bls/bea/0xrouter）：写库失败时只给这四条造健康行，别的来源只打日志。这是来源属性数据表，不是按源分叉的读数逻辑；闭集只该在这里出现一次。"
     },
     "service/intelligence/macro-calendar/narwhal-calendar/narwhalCalendarAssembly.ts": {
       "count": 1,

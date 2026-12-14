@@ -116,8 +116,19 @@ describe('日历后台作业装配：时间补齐', () => {
 
     // ③ 渲染层读的那份内存视图同步生效（不 apply 的话就是「存上了、界面上看不到」）。
     expect(cache.get(readerEventKey)).toMatchObject({ scheduledAt: `${eventDate}T19:00:00.000Z`, source: 'web-backfill' })
-    // ④ 用的是**装配根交进来的那一个小弟实体**：这一拍派出去了，名单里就有它（装配处不给就一个都没有）。
-    await expect(members.list()).resolves.toMatchObject([{ taskKey: `release-time|${eventKey}`, status: 'done' }])
+    /**
+     * ④ 用的是**装配根交进来的那个丑牛事业部名单**：这一拍派出去了，取证那只小弟就留下痕迹。
+     *
+     * 断言形状随小弟模型改过（用户 2026-12-11/13：小弟按角色固定、一只可以同时在干几条）：
+     * 名单里不再是一条「任务行」，而是两个角色（取证 / 校验），痕迹看 `attempts`（领活即 +1）
+     * 与 `lastActionAt`。判据仍是「装配处不给就一个都没有」——所以先断言名单非空，再看取证那只。
+     */
+    const listed = await members.list()
+    expect(listed.length, '装配根没把丑牛事业部名单交进来').toBeGreaterThan(0)
+    const fetcher = listed.find((member) => member.memberId.includes('fetcher'))
+    expect(fetcher, '取证那只小弟不在名单里').toBeDefined()
+    expect(fetcher!.attempts).toBeGreaterThanOrEqual(1)
+    expect(fetcher!.lastActionAt).toBeDefined()
     db.close()
   })
 

@@ -182,7 +182,14 @@ describe('汇总文案表不许手改', () => {
       "'0xRouter 市场日历'", "'日历时间：Narwhal'", "'前值（Narwhal）'", "'公布值（Narwhal）'",
       "'0xRouter market calendar'", "'Calendar time: Narwhal'", "'Previous (Narwhal)'", "'Actual (Narwhal)'",
       // 源名本身（provider 显示名、来源标签）：值就是源名，属于页面署名/设置那一类。
-      "'Narwhal'", "'0xRouter'"
+      "'Narwhal'", "'0xRouter'",
+      /**
+       *  cockpit 的「口径与来源」那句（`080f17524` 落进汇总）：cockpit 那段文案**整段还没搬到
+       *  `text/**`**，所以只能内联在汇总里。这里登记为「现状已核实」，不是放行手改——
+       *  新增任何一句带源名的内联文案仍然立刻红。cockpit 线把它搬进 `text/**` 时，这两条同笔删。
+       */
+      "'数据：币安 USDT-M 行情 ／ 0xRouter（估算类已在各图内标注）'",
+      "'Data: Binance USDT-M market data / 0xRouter (estimates are marked inside each chart)'"
     ])
     const sources: string[] = []
     const walk = (dir: string): void => {

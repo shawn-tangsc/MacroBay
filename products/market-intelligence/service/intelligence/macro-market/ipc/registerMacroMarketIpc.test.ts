@@ -188,9 +188,15 @@ describe('the read-only ports handed in with the snapshot', () => {
       `market-intelligence:${dashboardFeedStatusPublicPolicy.method}`,
       `market-intelligence:${WORK_LOG_LIST_METHOD}`,
       `market-intelligence:${WORK_LOG_DETAIL_METHOD}`,
-      `market-intelligence:${WORK_LOG_ACTIVITY_METHOD}`
+      // 只读口随「殿」那条线扩出来的三格（状态汇总 / 完整度 / 跑后来源），以及与频道值班
+      // 共用的一格：都由第三个入参一起带进来，没有它一条都不登记（上面那条断言钉住了这一半）。
+      `market-intelligence:workLog.statusSummary`,
+      `market-intelligence:${WORK_LOG_ACTIVITY_METHOD}`,
+      `market-intelligence:workLog.completeness`,
+      `market-intelligence:workLog.postRunSource`,
+      `market-intelligence:intelligence.channelDispatchDuty`,
     ])
-    // 登记不是空壳：三个 handler 都真的读到底下的只读口。
+    // 登记不是空壳：抽样几个 handler 都真的读到底下的只读口。
     expect(await handlers.get(`market-intelligence:${WORK_LOG_LIST_METHOD}`)!({}))
       .toMatchObject({ state: 'available', page: { items: [], hasMore: false, cursorExpired: false } })
     expect(await handlers.get(`market-intelligence:${WORK_LOG_DETAIL_METHOD}`)!({ workKey: 'trigger:missing' }))

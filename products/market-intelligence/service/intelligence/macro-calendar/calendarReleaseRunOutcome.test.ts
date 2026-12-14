@@ -34,11 +34,16 @@ describe('发布分析的运行结局', () => {
     expect(outcomeOf({ state: ledger({ analysisRunId: 'r1' }), run: run('failed') })).toBe('failed')
   })
 
-  it('额度拒绝（账本 skipped + 额度码，没有运行行）是终态，带原因码回给扫描方', () => {
+  /**
+   * **额度码退役后这条终态路径不再成立**（用户 2026-12-13，`8b2181361`：六个额度码整体删除，
+   * 待跑表镜像清单也清零）。历史行里仍可能躺着旧额度码，所以判据不是「删掉」而是**不再认**：
+   * 回 `pending`，由两小时窗口过期收口——不许把它们当成一种新的终态。
+   */
+  it('额度码已退役：历史行里的旧额度码不再被当成终态，回 pending 等窗口收口', () => {
     expect(outcomeOf({ state: ledger({ decision: 'skipped', reasonCode: 'day-budget-exhausted' }) }))
-      .toEqual({ state: 'refused', reasonCode: 'day-budget-exhausted' })
+      .toBe('pending')
     expect(outcomeOf({ state: ledger({ decision: 'skipped', reasonCode: 'module-day-budget-exhausted' }) }))
-      .toEqual({ state: 'refused', reasonCode: 'module-day-budget-exhausted' })
+      .toBe('pending')
   })
 
   it('别的跳过理由（合并窗）不是终态：回 pending，下一拍再来', () => {

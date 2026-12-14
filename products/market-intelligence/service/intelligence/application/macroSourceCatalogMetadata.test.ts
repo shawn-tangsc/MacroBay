@@ -56,12 +56,15 @@ describe('macroSourceCatalogMetadata', () => {
 
   it('locks Treasury endpoint paths, fields, and filters', () => {
     const tga = TREASURY_MACRO_ENDPOINTS.find((row) => row.key === 'US_TGA_BALANCE')
-    expect(tga?.path).toBe('v1/accounting/od/operating_cash_balance')
+    // `200bcdbfb` 2026-12-13 实测点亮：数据在每日报表 `/accounting/dts/*`，旧 `/accounting/od/*` 整条 404。
+    expect(tga?.path).toBe('v1/accounting/dts/operating_cash_balance')
     expect(tga?.fields).toContain('close_today_bal')
-    expect(tga?.filters).toContain('account_type:eq:Treasury General Account')
+    // 数据集按行区分，`account_type` 取到「TGA 收盘」那一行（同一条 `200bcdbfb`）。
+    expect(tga?.filters).toContain('account_type:eq:Treasury General Account (TGA) Closing Balance')
 
-    const deposits = TREASURY_MACRO_ENDPOINTS.find((row) => row.key === 'US_TGA_DEPOSITS')
-    expect(deposits?.filters).toContain('transaction_type:eq:Deposits')
+    // `200bcdbfb` 同时删掉了存款/取款两条：旧 `/accounting/od/*` 整条 404，卡片只读 TGA 收盘余额。
+    // 留一条死配置比删掉更糟——采集会照着一条不存在的路径去打。
+    expect(TREASURY_MACRO_ENDPOINTS.map((row) => row.key)).toEqual(['US_TGA_BALANCE'])
   })
 
   it('exposes cadence-aware freshness windows per macro source', () => {

@@ -279,7 +279,7 @@ describe('macroCalendarScheduleJobRuntime: 采集失败也不挡丑牛的取证 
 
   it('同一拍仍只派一条：两条都到点，也只认领一条', async () => {
     const database = openRuntimeDatabase()
-    enqueueWebMetadata(database, [{ eventKey: 'US|US.MORTGAGE_RATE_15Y|2026-12|2026-12-11',
+    enqueueWebMetadata(database, [{ eventKey: `US|US.MORTGAGE_RATE_15Y|2026-12|${dayFromNow(3)}`,
       field: 'release-time', metricKey: 'US.MORTGAGE_RATE_15Y', status: 'pending', attempts: 0,
       nextAttemptAt: hourAgo(), enqueuedAt: hourAgo() }])
     const runtime = createRuntimeWith(database, { get: async () => undefined, set: async () => undefined }, {})
@@ -357,7 +357,7 @@ function openRuntimeDatabase(): DatabaseSync {
     sourceEventId: 'mortgage', parserVersion: 'v1', observedAt: hourAgo(),
     firstSeenAt: hourAgo(), eventType: 'economic-indicator'
   })
-  enqueueWebMetadata(database, [{ eventKey: 'US|US.MORTGAGE_RATE_15Y|2026-12|2026-12-11',
+  enqueueWebMetadata(database, [{ eventKey: `US|US.MORTGAGE_RATE_15Y|2026-12|${dayFromNow(3)}`,
     field: 'official-source', metricKey: 'US.MORTGAGE_RATE_15Y', status: 'pending', attempts: 0,
     nextAttemptAt: hourAgo(), enqueuedAt: hourAgo() }])
   return database

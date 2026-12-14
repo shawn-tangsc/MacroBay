@@ -96,9 +96,16 @@ describe('the selected calendar event, as a drawer over the dashboard', () => {
     expect(body.textContent).toContain(text.details.state)
     expect(body.textContent).toContain(text.states.released)
     expect(body.textContent).toContain(text.sources.blsAutomaticSchedule)
-    // The figures the reader came for, in the same rows the calendar page prints them in.
-    expect(body.querySelector('.mi-economic-calendar__values')?.textContent).toContain('0.3%')
-    expect(body.querySelector('.mi-economic-calendar__values')?.textContent).toContain('0.2%')
+    /**
+     * The figures the reader came for, in the same rows the calendar page prints them in.
+     *
+     * 按**行**找，不按那个容器类名找：解读那一块（`CalendarEventInterpretation`）为了跟值行
+     * 同一套排版也用了 `.mi-economic-calendar__values`，而它排在前面——按类名取第一个会拿到解读，
+     * 于是「值在不在」变成「解读在不在」。行上的 `data-market-value` 才是这条数据的身份。
+     */
+    const values = body.querySelector('.mi-economic-calendar__values:not([data-calendar-interpretation-row])')
+    expect(values?.textContent).toContain('0.3%')
+    expect(values?.textContent).toContain('0.2%')
     // Neither side has an expectation here: the row says so, and prints no number and no dash —
     // "we don't know the expectation" must not read as a verdict.
     const consensus = body.querySelector('[data-consensus="missing"]')

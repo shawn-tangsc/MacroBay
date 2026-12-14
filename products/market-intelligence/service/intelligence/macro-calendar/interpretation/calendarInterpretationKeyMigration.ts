@@ -45,8 +45,8 @@ export function isEventKeyUuidShaped(value: string): boolean {
 }
 
 /**
- * 旧 revision 形状 → 稳定身份：`US.CPI.SA.MOM.RELEASE.2026-M10`
- * → `{ countryCode: 'US', metricKey: 'US.CPI.SA.MOM', periodKey: '2026-10' }`。
+ * 旧 revision 形状 → 稳定身份：把 `.RELEASE.` 之前那一段指标码与之后那段期次拆开
+ * （例：`<国家>.<测度>.<口径>.<量纲>.RELEASE.<期次>` → `{ countryCode, metricKey, periodKey }`）。
  * 认不出就返回 undefined（不猜、不硬改）。
  */
 export function legacyInterpretationIdentityOf(eventKey: string): Readonly<{
