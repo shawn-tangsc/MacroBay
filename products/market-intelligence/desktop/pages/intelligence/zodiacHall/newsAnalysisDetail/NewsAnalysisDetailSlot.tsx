@@ -1,7 +1,10 @@
 import { useState } from 'react'
+
+import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 import type { ReactElement } from 'react'
 
 import type { WorkLogDetail } from '../../../../../service/intelligence/store/workLogReader'
+import { newsInterpretationTemplateText } from '../../../../../contracts/newsInterpretationTemplateText'
 import type { NewsAnalysisDetail } from '../../../../../service/intelligence/store/newsAnalysisDetail'
 import { NewsAnalysisDetailContent, type NewsAnalysisDetailData, type NewsAnalysisDetailText } from './NewsAnalysisDetailContent'
 
@@ -28,7 +31,6 @@ const textKeys = {
   high: `${KEY}.naHigh`,
   medium: `${KEY}.naMedium`,
   low: `${KEY}.naLow`,
-  what: `${KEY}.naWhat`,
   transmission: `${KEY}.naTransmission`,
   reads: `${KEY}.naReads`,
   invalidation: `${KEY}.naInvalidation`,
@@ -68,6 +70,12 @@ const textKeys = {
   gatePass: `${KEY}.naGatePass`,
   gateFail: `${KEY}.naGateFail`,
   triggerSignal: `${KEY}.naTriggerSignal`,
+  sepColon: `${KEY}.naSepColon`,
+  sepDot: `${KEY}.naSepDot`,
+  listSeparator: `${KEY}.naListSeparator`,
+  emptyAll: `${KEY}.naEmptyAll`,
+  emptyGroup: `${KEY}.naEmptyGroup`,
+  missingField: `${KEY}.naMissingField`,
   severity: `${KEY}.naSeverity`,
   factsUnit: `${KEY}.naCountUnit`,
   evidenceUnit: `${KEY}.naCountUnit`,
@@ -76,7 +84,7 @@ const textKeys = {
 
 type Resolve = (key: string, params?: Record<string, string | number>) => string
 
-export function newsAnalysisDetailTextOf(resolve: Resolve): NewsAnalysisDetailText {
+export function newsAnalysisDetailTextOf(resolve: Resolve, language: 'zh-CN' | 'en-US'): NewsAnalysisDetailText {
   return {
     why: resolve(textKeys.why),
     magnitude: resolve(textKeys.magnitude),
@@ -88,7 +96,8 @@ export function newsAnalysisDetailTextOf(resolve: Resolve): NewsAnalysisDetailTe
     high: resolve(textKeys.high),
     medium: resolve(textKeys.medium),
     low: resolve(textKeys.low),
-    what: resolve(textKeys.what),
+    // 「发生了什么」与推送同一份来源（contracts 的五段标题），不在这里另写一个名字。
+    what: newsInterpretationTemplateText.sectionTitles[language].what,
     transmission: resolve(textKeys.transmission),
     reads: resolve(textKeys.reads),
     invalidation: resolve(textKeys.invalidation),
@@ -128,6 +137,12 @@ export function newsAnalysisDetailTextOf(resolve: Resolve): NewsAnalysisDetailTe
     gatePass: resolve(textKeys.gatePass),
     gateFail: resolve(textKeys.gateFail),
     triggerSignal: resolve(textKeys.triggerSignal),
+    sepColon: resolve(textKeys.sepColon),
+    sepDot: resolve(textKeys.sepDot),
+    listSeparator: resolve(textKeys.listSeparator),
+    emptyAll: resolve(textKeys.emptyAll),
+    emptyGroup: resolve(textKeys.emptyGroup),
+    missingField: resolve(textKeys.missingField),
     severity: resolve(textKeys.severity),
     factsUnit: resolve(textKeys.factsUnit),
     evidenceUnit: resolve(textKeys.evidenceUnit),
@@ -146,7 +161,7 @@ export function newsAnalysisDetailDataOf(detail: WorkLogDetail): NewsAnalysisDet
   const projected: NewsAnalysisDetail | undefined = detail.newsAnalysisDetail
   // 只吃服务层投影：没有投影、或连结论和对象都没有 → 回落注册表的默认块，不在这里造半页。
   if (projected === undefined) return undefined
-  if (projected.verdict === undefined && projected.object === undefined) return undefined
+
   return {
     ...(projected.verdict === undefined ? {} : { verdict: projected.verdict }),
     ...(projected.object === undefined ? {} : { object: { ...projected.object, title: quoted(projected.object.title) } }),
@@ -167,6 +182,7 @@ export function NewsAnalysisDetailSlot(props: Readonly<{
   detail: WorkLogDetail
   resolveText: Resolve
 }>): ReactElement | null {
+  const language = useShellLanguage() === 'en-US' ? 'en-US' : 'zh-CN'
   const [openFold, setOpenFold] = useState<'qa' | 'meta' | 'data' | 'scoring' | null>(null)
   const data = newsAnalysisDetailDataOf(props.detail)
   if (data === undefined) return null
@@ -174,8 +190,9 @@ export function NewsAnalysisDetailSlot(props: Readonly<{
     <NewsAnalysisDetailContent
       data={data}
       openFold={openFold}
+      resolveText={props.resolveText}
       onToggleFold={(fold) => setOpenFold((current) => (current === fold ? null : fold))}
-      text={newsAnalysisDetailTextOf(props.resolveText)}
+      text={newsAnalysisDetailTextOf(props.resolveText, language)}
     />
   )
 }

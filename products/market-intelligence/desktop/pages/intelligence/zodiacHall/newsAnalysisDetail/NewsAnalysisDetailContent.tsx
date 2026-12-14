@@ -1,21 +1,21 @@
 import { useState } from 'react'
 import type { ReactElement } from 'react'
 
+import { CollapsibleGroup } from '@platform/ui/components/collapsible-group'
+
 import type { WorkLogTokens } from '../../../../../service/intelligence/store/workLogReader'
 import { formatTokenCount } from '../zodiacHallUsage'
 import './newsAnalysisDetail.css'
 
+const KEY = 'pages.intelligence.portal.dashboard.workLog.hall'
+
 /**
  * 申猴 · 新闻分析详情页（用户 2026-12-13 定稿，原型 v2）。
  *
- * 三条边界，写在组件头上防止后来人再长一套：
- * 1. **只吃数据，不吃入口上下文**：入参就是投影给出的那一个对象；不读 location、不认「这是殿
- *    还是申猴列表」，也不 import 任何入口壳（守卫用例会红）；
- * 2. **缺就整块不画**：任何一块字段缺席就不渲染，不写「暂无」「未写明」，不留空标题、不留空行；
- * 3. **不印内部东西**：各种运行号与条目标识、三个版本号、失败码与重试计数，一律不上屏。
- *
- * 顺序：结论头 → 量级三字段 → 是否转深评 → 这条新闻是什么 → 传导 → 读数核对 → 怎么看会变 →
- *（折叠）原始问答 →（折叠）数据面 →（折叠）这次怎么跑了。
+ * 三条边界：①只吃数据、不 import 入口壳；②缺态分四档（变长不画／分组常在空写「暂无记录」、
+ * 缺项写「未记录 · 字段未落」／主块全缺一句「数据未上报」）；③运行号、版本号、失败码不上屏。
+ * 顺序：结论头 → 量级 → 谁最关心 → 经济影响 → 发生了什么 → 传导 → 读数 → 怎么看会变 → 是否转深评
+ * →（平台折叠）评分组成 / 原始问答 / 数据面 / 这次怎么跑了。
  */
 export type NewsAnalysisCheck = Readonly<{
   effect: 'supports' | 'contradicts' | 'unrelated'
@@ -138,6 +138,12 @@ export type NewsAnalysisDetailText = Readonly<{
   gateFail: string
   triggerSignal: string
   severity: string
+  sepColon: string
+  sepDot: string
+  listSeparator: string
+  emptyAll: string
+  emptyGroup: string
+  missingField: string
   factsUnit: string
   evidenceUnit: string
   callsUnit: string
@@ -146,6 +152,8 @@ export type NewsAnalysisDetailText = Readonly<{
 export function NewsAnalysisDetailContent(props: Readonly<{
   data: NewsAnalysisDetailData
   text: NewsAnalysisDetailText
+  /** 折叠头走平台组件，需要键解析；只是格式化口，不吃入口上下文。 */
+  resolveText: (key: string) => string
   /** 展开哪一处折叠；宿主管状态，组件不自持（两处入口各自记）。 */
   openFold?: 'qa' | 'meta' | 'data' | 'scoring' | null
   onToggleFold?: (fold: 'qa' | 'meta' | 'data' | 'scoring') => void
@@ -198,18 +206,14 @@ export function NewsAnalysisDetailContent(props: Readonly<{
   const scoring = data.scoring
   const scoringOpen = props.openFold === 'scoring'
   const scoringBlock = scoring === undefined || scoring.questions.length === 0 ? null : (
-    <section className="zodiac-hall__na-fold">
-      <button
-        aria-expanded={scoringOpen}
-        className="zodiac-hall__na-fold-head"
-        onClick={() => props.onToggleFold?.('scoring')}
-        type="button"
-      >
-        {text.scoringTitle}
-        <span className="zodiac-hall__na-count">{text.scoringCount.replace('{count}', String(scoring.questions.length + scoring.gates.length))}</span>
-        <span className="zodiac-hall__na-chev">{scoringOpen ? '⌄' : '›'}</span>
-      </button>
-      {scoringOpen ? (
+    <CollapsibleGroup
+      metaKey={`${KEY}.naScoringCount`}
+      metaParams={{ count: String(scoring.questions.length + scoring.gates.length) }}
+      onOpenChange={(next) => { if (next !== scoringOpen) props.onToggleFold?.('scoring') }}
+      open={scoringOpen}
+      resolveText={props.resolveText}
+      titleKey={`${KEY}.naScoringTitle`}
+    >
         <>
           <div className="zodiac-hall__na-qa">
             {scoring.questions.map((question, index) => {
@@ -260,8 +264,7 @@ export function NewsAnalysisDetailContent(props: Readonly<{
             </div>
           )}
         </>
-      ) : null}
-    </section>
+    </CollapsibleGroup>
   )
 
   const audienceBlock = data.audienceText === undefined ? null : section(
@@ -307,7 +310,7 @@ export function NewsAnalysisDetailContent(props: Readonly<{
       <ul className="zodiac-hall__na-reads">
         {checks.map((check) => (
           <li key={`${check.label}:${check.value}`}>
-            {check.label}：{check.value}
+            {check.label}{text.sepColon}{check.value}
             {check.observedAt === undefined ? null : <span className="zodiac-hall__na-when"> · {check.observedAt}</span>}
           </li>
         ))}
@@ -329,18 +332,15 @@ export function NewsAnalysisDetailContent(props: Readonly<{
   const questions = data.io ?? []
   const qaOpen = props.openFold === 'qa'
   const qaBlock = questions.length === 0 ? null : (
-    <section className="zodiac-hall__na-fold">
-      <button
-        aria-expanded={qaOpen}
-        className="zodiac-hall__na-fold-head"
-        onClick={() => props.onToggleFold?.('qa')}
-        type="button"
-      >
-        {text.qaTitle}
-        <span className="zodiac-hall__na-count">{text.qaCount.replace('{count}', String(questions.length))}</span>
-        <span className="zodiac-hall__na-chev">{qaOpen ? '⌄' : '›'}</span>
-      </button>
-      {qaOpen ? (
+    <CollapsibleGroup
+      metaKey={`${KEY}.naQaCount`}
+      metaParams={{ count: String(questions.length) }}
+      onOpenChange={(next) => { if (next !== qaOpen) props.onToggleFold?.('qa') }}
+      open={qaOpen}
+      resolveText={props.resolveText}
+      titleKey={`${KEY}.naQaTitle`}
+    >
+      {(
         <div className="zodiac-hall__na-qa">
           {questions.map((question) => {
             const open = openQuestion === question.index
@@ -374,8 +374,8 @@ export function NewsAnalysisDetailContent(props: Readonly<{
             )
           })}
         </div>
-      ) : null}
-    </section>
+      )}
+    </CollapsibleGroup>
   )
 
   const meta = data.meta
@@ -384,15 +384,15 @@ export function NewsAnalysisDetailContent(props: Readonly<{
     const push = (label: string, value: string | undefined): void => {
       if (value !== undefined && value !== '') metaRows.push({ label, value })
     }
-    push(text.metaAsOf, meta.asOf)
+    push(text.metaAsOf, meta.asOf ?? text.missingField)
     push(text.metaFacts, meta.facts === undefined ? undefined : `${meta.facts} ${text.factsUnit}`)
     push(text.metaEvidence, meta.evidence === undefined ? undefined : `${meta.evidence} ${text.evidenceUnit}`)
-    push(text.metaModel, meta.model)
-    push(text.metaCalls, meta.calls === undefined ? undefined : `${meta.calls} ${text.callsUnit}`)
+    push(text.metaModel, meta.model ?? text.missingField)
+    push(text.metaCalls, meta.calls === undefined ? `${text.missingField}` : `${meta.calls} ${text.callsUnit}`)
     push(text.metaTrigger, meta.triggerReason)
     const basis = [meta.triggerSignal, meta.triggerSeverity === undefined ? undefined : `${text.severity} ${meta.triggerSeverity}`,
       meta.triggerMagnitude === undefined ? undefined : `${text.magnitude} ${meta.triggerMagnitude}`].filter((part) => part !== undefined)
-    push(text.triggerSignal, basis.length === 0 ? undefined : basis.join(' · '))
+    push(text.triggerSignal, basis.length === 0 ? undefined : basis.join(text.sepDot))
   }
   const metaOpen = props.openFold === 'meta'
   const usageRows: Array<Readonly<{ label: string; value: string }>> = []
@@ -414,22 +414,18 @@ export function NewsAnalysisDetailContent(props: Readonly<{
     push(text.metaEvidence, meta.evidence === undefined ? undefined : `${meta.evidence} ${text.evidenceUnit}`)
     push(text.caveats, meta.caveats === undefined ? undefined : `${meta.caveats} ${text.factsUnit}`)
     push(text.sources, meta.sources === undefined ? undefined : `${meta.sources} ${text.factsUnit}`)
-    push(text.metaMissing, meta.missingDomains === undefined || meta.missingDomains.length === 0 ? undefined : meta.missingDomains.join('、'))
+    push(text.metaMissing, meta.missingDomains === undefined || meta.missingDomains.length === 0 ? undefined : meta.missingDomains.join(text.listSeparator))
   }
   const dataOpen = props.openFold === 'data'
-  const dataBlock = dataRows.length === 0 ? null : (
-    <section className="zodiac-hall__na-fold">
-      <button
-        aria-expanded={dataOpen}
-        className="zodiac-hall__na-fold-head"
-        onClick={() => props.onToggleFold?.('data')}
-        type="button"
-      >
-        {text.dataTitle}
-        <span className="zodiac-hall__na-count">{dataRows.length}</span>
-        <span className="zodiac-hall__na-chev">{dataOpen ? '⌄' : '›'}</span>
-      </button>
-      {dataOpen ? (
+  const dataBlock = (
+    <CollapsibleGroup
+      metaText={String(dataRows.length)}
+      onOpenChange={(next) => { if (next !== dataOpen) props.onToggleFold?.('data') }}
+      open={dataOpen}
+      resolveText={props.resolveText}
+      titleKey={`${KEY}.naDataTitle`}
+    >
+      {dataRows.length === 0 ? <p className="zodiac-hall__na-empty">{text.emptyGroup}</p> : (
         <dl className="zodiac-hall__na-meta">
           {dataRows.map((row) => (
             <div className="zodiac-hall__na-meta-row" key={row.label}>
@@ -438,22 +434,20 @@ export function NewsAnalysisDetailContent(props: Readonly<{
             </div>
           ))}
         </dl>
-      ) : null}
-    </section>
+      )}
+    </CollapsibleGroup>
   )
 
-  const metaBlock = metaRows.length === 0 && usageRows.length === 0 ? null : (
-    <section className="zodiac-hall__na-fold">
-      <button
-        aria-expanded={metaOpen}
-        className="zodiac-hall__na-fold-head"
-        onClick={() => props.onToggleFold?.('meta')}
-        type="button"
-      >
-        {text.metaTitle}
-        <span className="zodiac-hall__na-chev">{metaOpen ? '⌄' : '›'}</span>
-      </button>
-      {metaOpen ? (
+  // 「这次怎么跑了」是常驻分组：缺项写「未记录 · 字段未落」，整组不消失。
+  const metaBlock = (
+    <CollapsibleGroup
+      metaText={String(metaRows.length + usageRows.length)}
+      onOpenChange={(next) => { if (next !== metaOpen) props.onToggleFold?.('meta') }}
+      open={metaOpen}
+      resolveText={props.resolveText}
+      titleKey={`${KEY}.naMetaTitle`}
+    >
+      {metaRows.length === 0 && usageRows.length === 0 ? <p className="zodiac-hall__na-empty">{text.emptyGroup}</p> : (
         <dl className="zodiac-hall__na-meta">
           {[...metaRows, ...usageRows].map((row) => (
             <div className="zodiac-hall__na-meta-row" key={row.label}>
@@ -462,13 +456,17 @@ export function NewsAnalysisDetailContent(props: Readonly<{
             </div>
           ))}
         </dl>
-      ) : null}
-    </section>
+      )}
+    </CollapsibleGroup>
   )
+
+  if (data.object === undefined && data.verdict === undefined) {
+    return <p className="zodiac-hall__na-empty">{text.emptyAll}</p>
+  }
 
   return (
     <>
-      {data.object === undefined && data.verdict === undefined ? null : (
+      {(
         <section className="zodiac-hall__na-hero">
           {data.object === undefined ? null : (
             <h2 className="zodiac-hall__na-object">

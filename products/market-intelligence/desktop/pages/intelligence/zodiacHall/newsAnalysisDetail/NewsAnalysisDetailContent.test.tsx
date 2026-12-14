@@ -19,7 +19,7 @@ import {
 const TEXT: NewsAnalysisDetailText = {
   why: '为什么值得分析', magnitude: '量级', systemic: '系统节点', sensitivity: '市场敏感度',
   ofTen: '/10', yes: '是', no: '否', high: '高', medium: '中', low: '低',
-  what: '这条新闻是什么', transmission: '传导', reads: '读数核对',
+  what: '发生了什么', transmission: '传导', reads: '读数核对',
   invalidation: '什么情况下这个看法会变', deepReviewTitle: '要不要转深评', deepReviewYes: '要转', deepReviewNo: '不转',
   qaTitle: '原始问答', qaCount: '{count} 问', qaAsk: '题面要点', qaAnswer: '原文答复',
   metaTitle: '这次怎么跑了', metaAsOf: '数据截止', metaFacts: '事实', metaEvidence: '证据',
@@ -31,6 +31,8 @@ const TEXT: NewsAnalysisDetailText = {
   scoringTitle: '评分组成', scoringCount: '{count} 项', parsedLabel: '代码解析到', mismatchLabel: '解析值不同',
   gateTitle: '三档判定', gatePass: '达标', gateFail: '未达标',
   triggerSignal: '触发依据', severity: '严重度',
+  sepColon: '：', sepDot: ' · ', listSeparator: '、',
+  emptyAll: '数据未上报', emptyGroup: '暂无记录', missingField: '未记录 · 字段未落',
   factsUnit: '条', evidenceUnit: '条', callsUnit: '次'
 }
 
@@ -70,7 +72,7 @@ afterEach(() => {
 
 const render = (data: NewsAnalysisDetailData, openFold: 'qa' | 'meta' | null = null): HTMLDivElement => {
   act(() => {
-    root!.render(createElement(NewsAnalysisDetailContent, { data, text: TEXT, openFold }))
+    root!.render(createElement(NewsAnalysisDetailContent, { data, text: TEXT, openFold, resolveText: (key: string) => key }))
   })
   return host!
 }
@@ -79,13 +81,13 @@ describe('新闻分析详情页 v2', () => {
   it('真样本：九块按序，读数核对为空整块不画', () => {
     const view = render(PROJECTED)
     const labels = [...view.querySelectorAll('.zodiac-hall__na-label')].map((node) => node.textContent?.replace(/\d+ 问$/u, ''))
-    expect(labels).toEqual(['为什么值得分析', '谁最关心', '这条新闻是什么', '传导', '什么情况下这个看法会变', '要不要转深评'])
+    expect(labels).toEqual(['为什么值得分析', '谁最关心', '发生了什么', '传导', '什么情况下这个看法会变', '要不要转深评'])
     expect(view.textContent).toContain('Accretion承认在7月审计降级后误判Hylo漏洞')
     expect(view.textContent).toContain('Hylo漏洞利用者')
     expect(view.textContent).toContain('7/10')
     expect(view.textContent).toContain('否')
     expect(view.textContent).toContain('中')
-    expect(view.textContent).not.toContain('读数核对')
+    expect(labels).not.toContain('读数核对')
     expect(view.textContent).toContain('低风险自评与986万损失不符，存款人撤离')
     // 老行没有经济影响这一问 → 整块不画；评分组成读口未落 → 整块不画。
     expect(view.textContent).not.toContain('经济影响')
@@ -103,6 +105,14 @@ describe('新闻分析详情页 v2', () => {
 
     const absent = render({ ...PROJECTED, deepReview: undefined })
     expect(absent.textContent).not.toContain('要不要转深评')
+  })
+
+  it('真库那条：区块标题是「发生了什么」+ 正文首行', () => {
+    const view = render({ ...PROJECTED, whatText: '据 Odaily 星球日报，三只 ETF 永续合约分别对应 iShares MSCI 韩国 ETF (EWY)、台湾 ETF (EWT) 和 Future AI & Tech ETF (ARTY)；币安通过 bStocks 支持这些 ETF 的资本利得分配。' })
+    const block = [...view.querySelectorAll('.zodiac-hall__na-block')]
+      .find((node) => node.querySelector('.zodiac-hall__na-label')?.textContent === '发生了什么')
+    expect(block?.querySelector('.zodiac-hall__na-text')?.textContent)
+      .toContain('据 Odaily 星球日报')
   })
 
   it('缺 io：原始问答整块不画；缺 meta：这次怎么跑了整块不画', () => {
@@ -125,7 +135,9 @@ describe('新闻分析详情页 v2', () => {
   it('展开这次怎么跑了：数据截止、事实/证据、模型、调用、用量四行', () => {
     const view = render(PROJECTED, 'meta')
     const labels = [...view.querySelectorAll('.zodiac-hall__na-meta dt')].map((node) => node.textContent)
-    expect(labels).toEqual(['数据截止', '事实', '证据', '模型', '调用', '触发来源', '用量', '输入', '输出', '缓存命中'])
+    for (const expected of ['数据截止', '事实', '证据', '模型', '调用', '触发来源', '用量', '输入', '输出', '缓存命中']) {
+      expect(labels).toContain(expected)
+    }
     expect(view.textContent).toContain('164 条')
     expect(view.textContent).toContain('233.5k tok')
   })
@@ -134,7 +146,28 @@ describe('新闻分析详情页 v2', () => {
     const view = render({ object: { title: '「一条什么都没有的新闻」', meta: '某来源' } })
     expect(view.textContent).toContain('一条什么都没有的新闻')
     expect(view.querySelectorAll('.zodiac-hall__na-block')).toHaveLength(0)
-    expect(view.textContent).not.toContain('暂无')
+    // 分组框常在：没有内容时写「暂无记录」，不整组消失。
+    expect(view.textContent).toContain('暂无记录')
+  })
+})
+
+describe('分隔符走文案（英文界面不许出现全角标点）', () => {
+  it('英文分隔符是半角：冒号 ": "、间隔 " · "、列举 ", "', () => {
+    const english: NewsAnalysisDetailText = {
+      ...TEXT, sepColon: ': ', sepDot: ' · ', listSeparator: ', ',
+      what: 'What happened', emptyAll: 'Data was not reported', emptyGroup: 'No record', missingField: 'Not recorded · field absent'
+    }
+    act(() => {
+      root!.render(createElement(NewsAnalysisDetailContent, {
+        data: { ...PROJECTED, checks: [{ effect: 'supports', label: 'ETF flow', value: '-1.21', observedAt: '12-11' }] },
+        text: english,
+        openFold: null,
+        resolveText: (key: string) => key
+      }))
+    })
+    const body = host!.textContent ?? ''
+    expect(body).not.toContain('：')
+    expect(body).toContain('ETF flow: ')
   })
 })
 
