@@ -24,6 +24,27 @@ export type WorkLogTokens = Readonly<{
   calls?: number
 }>
 
+/**
+ * 兜底监看的三态（用户 2026-12-14）：**与平台 `groupTaskMonitorStates` 是同一份闭集**
+ * （`workLogMonitorProjection.test.ts` 两边逐条比，漂开即红）。
+ *
+ * 殿只读，不写：`payload.monitor` 由常驻 job / 运行时写回，这里投影成 `item.monitor`，
+ * 渲染层不再解析原始 payload。
+ */
+export const workLogMonitorStates = ['active', 'stalled', 'settled'] as const
+export type WorkLogMonitorState = (typeof workLogMonitorStates)[number]
+
+/** `payload.monitor` 的读口投影：形状齐了才给，缺字段不给半截。 */
+export type WorkLogMonitor = Readonly<{
+  state: WorkLogMonitorState
+  reason: string
+  lastProgressAt: string
+  lastCheckedAt: string
+  lastSpeaker: string
+  escalationCount: number
+  lastEscalatedAt: string | null
+}>
+
 export type WorkLogListItem = Readonly<{
   seq: number
   workKey: string
@@ -59,6 +80,11 @@ export type WorkLogListItem = Readonly<{
   tokens?: WorkLogTokens
   /** 转出过深评选题包（用户 2026-12-12）：殿行一行小字；读口不给就没有这个字段。 */
   deepReviewTransferred?: true
+  /**
+   * 兜底监看的监看块（`payload.monitor`，用户 2026-12-14）：殿读它显示「停住了 / 进行中」。
+   * 旧记录没有这个字段——殿保持现在的显示，不编状态。
+   */
+  monitor?: WorkLogMonitor
 }>
 
 export type WorkLogPage = Readonly<{
@@ -294,12 +320,41 @@ export function createWorkLogReader(
     return Object.keys(tokens).length === 0 ? undefined : tokens
   }
 
+  /**
+   * `payload.monitor` → 殿读的那一块（用户 2026-12-14）。
+   *
+   * `state` 不在三态闭集里 → **整个块不认**（宁可不显示，也不编一个状态、不半截显示）；
+   * 其余字段按写回形状取，缺失落空串/0，不再是第二个状态来源。
+   */
+  function monitorOf(payload: Readonly<Record<string, unknown>>): WorkLogMonitor | undefined {
+    const raw = payload.monitor
+    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return undefined
+    const block = raw as Record<string, unknown>
+    const state = block.state
+    if (typeof state !== 'string' || !(workLogMonitorStates as readonly string[]).includes(state)) return undefined
+    const text = (name: string): string => (typeof block[name] === 'string' ? String(block[name]) : '')
+    const escalationCount = typeof block.escalationCount === 'number' && Number.isFinite(block.escalationCount)
+      ? block.escalationCount
+      : 0
+    const lastEscalatedAt = text('lastEscalatedAt')
+    return Object.freeze({
+      state: state as WorkLogMonitorState,
+      reason: text('reason'),
+      lastProgressAt: text('lastProgressAt'),
+      lastCheckedAt: text('lastCheckedAt'),
+      lastSpeaker: text('lastSpeaker'),
+      escalationCount,
+      lastEscalatedAt: lastEscalatedAt === '' ? null : lastEscalatedAt
+    })
+  }
+
   function itemOf(row: Record<string, unknown>): WorkLogListItem {
     const detailRef = parseJson(row.detail_ref_json)
     // 摘要：写侧写在 `payload_json.summary`；空串与旧行的 `{}` 一样当作「没有」。
     const payload = parseJson(row.payload_json)
     const summary = typeof payload.summary === 'string' && payload.summary.trim() !== '' ? payload.summary : undefined
     const tokens = tokensOf(payload)
+    const monitor = monitorOf(payload)
     const recordCount = typeof detailRef.records === 'number' ? detailRef.records : undefined
     const ruleTrigger = typeof detailRef.ruleTrigger === 'string' && detailRef.ruleTrigger.trim() !== ''
       ? detailRef.ruleTrigger
@@ -323,6 +378,7 @@ export function createWorkLogReader(
       ...(summary === undefined ? {} : { summary }),
       ...(Object.keys(payload).length === 0 ? {} : { payload }),
       ...(tokens === undefined ? {} : { tokens }),
+      ...(monitor === undefined ? {} : { monitor }),
       ...(options?.isDeepReviewTransferred !== undefined && typeof detailRef.runId === 'string' && detailRef.runId !== ''
         && options.isDeepReviewTransferred(detailRef.runId) ? { deepReviewTransferred: true as const } : {})
     })

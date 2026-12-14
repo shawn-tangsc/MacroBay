@@ -163,6 +163,10 @@ export const workLogText = {
       newRecords: '{count} 条新记录',
       unreadable: '有新记录没拉到',
       stalled: '疑似卡住，已 {minutes} 分钟无进展',
+      // 兜底监看（用户 2026-12-14）：记录还在跑时药丸跟 monitor.state 走；停住的行第二行给原因。
+      monitorStalled: '停住了',
+      // 详情「最后进展」一行：时刻必有，`active` 时后面跟「为什么算进展」那句。
+      lastProgress: '最后进展：{time}',
       disabled: '未启用',
       ruleTrigger: '触发规则：{rule}',
       usage: '今日用量 {amount}',
@@ -399,6 +403,8 @@ export const workLogText = {
       newRecords: '{count} new records',
       unreadable: 'New records could not be fetched',
       stalled: 'Possibly stuck, no progress for {minutes} minutes',
+      monitorStalled: 'Stalled',
+      lastProgress: 'Last progress: {time}',
       disabled: 'Not enabled',
       ruleTrigger: 'Triggered by {rule}',
       usage: 'Today {amount}',

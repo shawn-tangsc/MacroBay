@@ -7,7 +7,7 @@ import { STATE_VIEW_ACTION_KEYS, StateView } from '@platform/ui/components/state
 import { StatusPill } from '@platform/ui/components/status-pill'
 import type { WorkLogActivitySnapshot } from '../../../../service/intelligence/store/workLogActivity'
 import type { WorkLogActorStatus } from '../../../../contracts/workLog'
-import type { WorkLogDetail, WorkLogListItem } from '../../../../service/intelligence/store/workLogStore'
+import type { WorkLogDetail } from '../../../../service/intelligence/store/workLogStore'
 import type { WorkLogFeedState } from '../../../features/zodiac-hall/workLogFeed'
 import { compareByOccurrence } from '../../../features/zodiac-hall/workLogFeed'
 import { workLogActors } from '../../../../contracts/workLogActors'
@@ -15,11 +15,9 @@ import { agentRoles, allAgentRoles } from '../../../../contracts/agentRoles'
 import { OX_DIVISION_LEAD_AGENT_ID, type OxDivisionMember, type OxDivisionMemberStatus } from '../../../../contracts/oxDivision'
 import { actorAvatarOf } from './avatars'
 import type { PostRunSource } from '../../../../contracts/postRunSource'
-import { accountConflictOf, concludedStatusOf, postConclusionOf, runConclusionOf } from './postRunOutcome'
-import { POST_RUN_TEXT } from './postRunDetail/postRunDetailText'
-import { activityLineOf, broadcastSummaryLineOf, cardHeadAndSubjectOf, failedReasonLineOf, hallSecondLineOf, latestPerWorkKey } from './zodiacHallCardLines'
-import { HallUsageLine } from './zodiacHallUsage'
-import { WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE } from '../../../../service/intelligence/store/workLogFacts'
+import { activityLineOf, latestPerWorkKey } from './zodiacHallCardLines'
+import { ZodiacHallCard } from './ZodiacHallCard'
+import { HALL_TEXT_KEYS, statusKey } from './zodiacHallText'
 import './zodiacHallDetailDefaults'
 // 业务线自己的详情注册排在默认实现之后（注册表后写覆盖先写）。
 import './zodiacHallDetailModules'
@@ -43,66 +41,8 @@ export function actorStatusText(iso: string, timeOf: (iso: string) => string, da
   return day === dayOf(new Date().toISOString()) ? timeOf(iso) : day.slice(5)
 }
 
-export const HALL_TEXT_KEYS = Object.freeze({
-  title: 'pages.intelligence.portal.dashboard.workLog.hall.title',
-  subtitle: 'pages.intelligence.portal.dashboard.workLog.hall.subtitle',
-  retry: 'pages.intelligence.portal.dashboard.workLog.hall.retry',
-  newRecords: 'pages.intelligence.portal.dashboard.workLog.hall.newRecords',
-  unreadable: 'pages.intelligence.portal.dashboard.workLog.hall.unreadable',
-  stalled: 'pages.intelligence.portal.dashboard.workLog.hall.stalled',
-  disabled: 'pages.intelligence.portal.dashboard.workLog.hall.disabled',
-  usage: 'pages.intelligence.portal.dashboard.workLog.hall.usage',
-  filterOnly: 'pages.intelligence.portal.dashboard.workLog.hall.filterOnly',
-
-  detailNoContent: 'pages.intelligence.portal.dashboard.workLog.hall.detailNoContent',
-  transferredDeepReview: 'pages.intelligence.portal.dashboard.workLog.hall.transferredDeepReview',
-  bodyExpired: 'pages.intelligence.portal.dashboard.workLog.hall.bodyExpired',
-  bodyUnknown: 'pages.intelligence.portal.dashboard.workLog.hall.bodyUnknown',
-  bodyUnsupported: 'pages.intelligence.portal.dashboard.workLog.hall.bodyUnsupported',
-  dutyUnreadable: 'pages.intelligence.portal.dashboard.workLog.hall.dutyUnreadable',
-  collapsedSummary: 'pages.intelligence.portal.dashboard.workLog.hall.collapsedSummary',
-  ruleTrigger: 'pages.intelligence.portal.dashboard.workLog.hall.ruleTrigger',
-  collapse: 'pages.intelligence.portal.dashboard.workLog.hall.collapse',
-  expand: 'pages.intelligence.portal.dashboard.workLog.hall.expand',
-  duty: 'pages.intelligence.portal.dashboard.workLog.hall.duty',
-  objectMissing: 'pages.intelligence.portal.dashboard.workLog.hall.objectMissing',
-  records: 'pages.intelligence.portal.dashboard.workLog.hall.records',
-  reconciled: 'pages.intelligence.portal.dashboard.workLog.hall.reconciled',
-  accountSent: 'pages.intelligence.portal.dashboard.workLog.hall.accountSent',
-  accountConflict: 'pages.intelligence.portal.dashboard.workLog.hall.accountConflict',
-  close: 'pages.intelligence.portal.dashboard.workLog.hall.close',
-  loadEarlier: 'pages.intelligence.portal.dashboard.workLog.hall.loadEarlier',
-  activityTitle: 'pages.intelligence.portal.dashboard.workLog.hall.activityTitle',
-  activityEmpty: 'pages.intelligence.portal.dashboard.workLog.hall.activityEmpty',
-  activityUnreadable: 'pages.intelligence.portal.dashboard.workLog.hall.activityUnreadable',
-  cursorReset: 'pages.intelligence.portal.dashboard.workLog.hall.cursorReset',
-  /** 失败行第二行翻不出人话时的那句（用户 2026-12-13）。 */
-  failedReasonUnrecorded: 'pages.intelligence.portal.dashboard.workLog.hall.failedReasonUnrecorded',
-  openDetail: 'pages.intelligence.portal.dashboard.workLog.hall.openDetail',
-  stepQueued: 'pages.intelligence.portal.dashboard.workLog.hall.stepQueued',
-  stepPreparing: 'pages.intelligence.portal.dashboard.workLog.hall.stepPreparing',
-  stepAnalyzing: 'pages.intelligence.portal.dashboard.workLog.hall.stepAnalyzing',
-  stepPersisting: 'pages.intelligence.portal.dashboard.workLog.hall.stepPersisting',
-  stepNotifying: 'pages.intelligence.portal.dashboard.workLog.hall.stepNotifying',
-  stepRecovering: 'pages.intelligence.portal.dashboard.workLog.hall.stepRecovering',
-  oxDivision: 'pages.intelligence.portal.dashboard.workLog.hall.oxDivision',
-  oxDivisionLead: 'pages.intelligence.portal.dashboard.workLog.hall.oxDivisionLead',
-  oxDivisionNoActions: 'pages.intelligence.portal.dashboard.workLog.hall.oxDivisionNoActions',
-  oxDivisionNoMembers: 'pages.intelligence.portal.dashboard.workLog.hall.oxDivisionNoMembers',
-  oxDivisionLastAction: 'pages.intelligence.portal.dashboard.workLog.hall.oxDivisionLastAction',
-  oxDivisionStatusIdle: 'pages.intelligence.portal.dashboard.workLog.hall.oxDivisionStatusIdle',
-  oxDivisionStatusWorking: 'pages.intelligence.portal.dashboard.workLog.hall.oxDivisionStatusWorking',
-  oxDivisionStatusDone: 'pages.intelligence.portal.dashboard.workLog.hall.oxDivisionStatusDone',
-  oxDivisionStatusAbandoned: 'pages.intelligence.portal.dashboard.workLog.hall.oxDivisionStatusAbandoned',
-  oxDivisionStatusArchived: 'pages.intelligence.portal.dashboard.workLog.hall.oxDivisionStatusArchived',
-  oxDivisionArchived: 'pages.intelligence.portal.dashboard.workLog.hall.oxDivisionArchived',
-  oxDivisionMembersUnreadable: 'pages.intelligence.portal.dashboard.workLog.hall.oxDivisionMembersUnreadable',
-  oxDivisionLoading: 'pages.intelligence.portal.dashboard.workLog.hall.oxDivisionLoading',
-  oxDivisionWorkingCount: 'pages.intelligence.portal.dashboard.workLog.hall.oxDivisionWorkingCount',
-  oxDivisionMore: 'pages.intelligence.portal.dashboard.workLog.hall.oxDivisionMore',
-  oxDivisionInfoLabel: 'pages.intelligence.portal.dashboard.workLog.hall.oxDivisionInfoLabel',
-  oxDivisionInfoBody: 'pages.intelligence.portal.dashboard.workLog.hall.oxDivisionInfoBody',
-})
+/** 文案键与状态词搬到 `zodiacHallText`（殿卡片与详情抽屉共用一份）；这里保留转出，老调用方不用改。 */
+export { HALL_TEXT_KEYS, statusKey, toneOf } from './zodiacHallText'
 
 export type ZodiacHallProps = Readonly<{
   feed: WorkLogFeedState
@@ -148,18 +88,6 @@ export type ZodiacHallProps = Readonly<{
 
 const STALL_MINUTES = 60_000
 
-export function statusKey(status: WorkLogListItem['status']): string {
-  return `pages.intelligence.portal.dashboard.workLog.status.${status}`
-}
-
-export function toneOf(status: WorkLogListItem['status']): 'ok' | 'info' | 'muted' | 'warn' | 'bad' {
-  if (status === 'succeeded') return 'ok'
-  if (status === 'running' || status === 'queued') return 'info'
-  if (status === 'failed' || status === 'refused') return 'bad'
-  if (status === 'abandoned') return 'warn'
-  return 'muted'
-}
-
 /** 五档都要有一句读者能看见的词（已放弃 / 已归档不是「待命」，混了就看不出来为什么不再派）。 */
 const memberStatusKey = (status: OxDivisionMemberStatus): string =>
   status === 'working' ? HALL_TEXT_KEYS.oxDivisionStatusWorking
@@ -170,15 +98,6 @@ const memberStatusKey = (status: OxDivisionMemberStatus): string =>
 
 const memberTone = (status: OxDivisionMemberStatus): 'ok' | 'info' | 'muted' | 'warn' =>
   status === 'working' ? 'info' : status === 'done' ? 'ok' : status === 'abandoned' ? 'warn' : 'muted'
-
-/** 内部标识（work_key / 规则码）：读者做不了任何事——列表与正文不显示；详情「出处」只给 workKey。 */
-function isInternalIdentifier(text: string): boolean {
-  const value = text.trim()
-  return /^(broadcast|askbot|run|trigger|briefing):/u.test(value)
-    || /^signal\.[a-z0-9.-]+$/iu.test(value)
-    || /^[a-z0-9_-]+(\.[a-z0-9_-]+){2,}$/iu.test(value)
-    || value.includes('· #')
-}
 
 export function ZodiacHall(props: ZodiacHallProps): ReactElement {
   const { feed, actors, activity, duty, detail, resolveText } = props
@@ -371,108 +290,17 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
             <section key={group.day} className="zodiac-hall__day">
               <p className="zodiac-hall__day-title">{group.day}</p>
               <ol className="zodiac-hall__list">
-                {group.items.map((item) => {
-                  const role = agentRoles.find((entry) => entry.agentId === item.actorKey)
-                  const avatar = actorAvatarOf(item.actorKey)
-                  // 结论以账为准（2026-12-12）：与抽屉共用 runConclusionOf，工作记录只作附注。
-                  const account = props.accountOf?.(item.workKey)
-                  const conclusion = runConclusionOf({ account })
-                  const accountConflict = accountConflictOf({ account, workLogStatus: item.status })
-                  const concludedStatus = concludedStatusOf(item.status, conclusion)
-                  const records = item.recordCount ?? null
-                const rawRuleTrigger = item.ruleTrigger ?? null
-                const ruleTrigger = rawRuleTrigger !== null && !isInternalIdentifier(rawRuleTrigger) ? rawRuleTrigger : null
-                  const reconciled = typeof item.detailRef.reconciled === 'boolean' && item.detailRef.reconciled
-                  /** 播报行的数据行（期次 · 发布日 · 摘要）；非播报行或没有摘要时 null。 */
-                  const broadcastLine = broadcastSummaryLineOf(item)
-                  // 动作与句式的词表都在 i18n 一处；拼接在 zodiacHallCardLines（组件已到 500 行上限）。
-                  const { head: cardHead, subject: cardSubject } = cardHeadAndSubjectOf({
-                    actorKey: item.actorKey, roleTitle: role?.title ?? item.actorKey,
-                    titleParams: item.titleParams as Record<string, unknown> | undefined,
-                    resolve: set, unavailable: [WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE]
-                  })
-                  /**
-                   * 失败行的第二行必须带原因（用户 2026-12-13 真机：只有对象、没有原因）。
-                   * 只对终态 failed 生效；成功 / 进行中保持原样。
-                   */
-                  const failureReason = failedReasonLineOf({
-                    status: concludedStatus,
-                    payload: item.payload,
-                    summary: item.summary,
-                    unrecordedText: set(HALL_TEXT_KEYS.failedReasonUnrecorded)
-                  })
-                  /**
-                   * 失败行第二行拆成两段（用户 2026-12-14：一行放不下时**保原因、截对象**）。
-                   * 压哪个由 hallSecondLineOf 判（不在样式里赌量宽）；原因那一段永远完整、不加省略号。
-                   */
-                  const failedLine = hallSecondLineOf({ object: cardSubject, reason: failureReason })
-                  return (
-                    <li key={item.workKey} data-actor={item.actorKey}>
-                      <button type="button" className="zodiac-hall__row zodiac-hall__card" aria-label={set(HALL_TEXT_KEYS.openDetail)} aria-expanded={detail?.workKey === item.workKey ? true : false} onClick={() => props.onOpen(item.workKey)}>
-                        <span className="zodiac-hall__card-head">
-                          <span className="zodiac-hall__card-avatar" aria-hidden="true" style={actorRingStyleOf({ actorKey: item.actorKey, enabled: role?.enabled !== false })}>{avatar === undefined ? (role?.emoji ?? '') : <img alt="" className="zodiac-hall__actor-avatar-img" src={avatar} />}</span>
-                          <span className="zodiac-hall__card-who">{cardHead}</span>
-                          <span className="zodiac-hall__card-time">{props.timeOf(item.occurredAt)}</span>
-                          <HallUsageLine resolveText={set} tokens={item.tokens} />
-                          {item.workKey.startsWith('postgen:')
-                            ? (() => {
-                              // 稿那条轴（用户 2026-12-14）：有成品＝成稿成功，投递失败不改这颗药丸。
-                              const conclusion = postConclusionOf({ payload: item.payload, status: item.status })
-                              // 判「不能出」是合格结论（本次不写，黄），不许并进失败。
-                              const tone = conclusion === 'ok' ? 'ok' : conclusion === 'run' ? 'info' : conclusion === 'refused' ? 'warn' : 'bad'
-                              const labelKey = conclusion === 'ok'
-                                ? POST_RUN_TEXT.outcome.ok
-                                : conclusion === 'run' ? POST_RUN_TEXT.outcome.run : conclusion === 'refused' ? POST_RUN_TEXT.outcome.refused : POST_RUN_TEXT.outcome.fail
-                              return <StatusPill tone={tone} labelKey={labelKey} resolveText={set} />
-                            })()
-                            : <StatusPill tone={toneOf(concludedStatus as WorkLogListItem['status'])} labelKey={statusKey(concludedStatus as WorkLogListItem['status'])} resolveText={set} />}
-                        </span>
-                        {failedLine.reason !== ''
-                          ? <span className="zodiac-hall__card-title zodiac-hall__card-title--split">
-                            {failedLine.object === ''
-                              ? null
-                              : <>
-                                <span className="zodiac-hall__card-object">{failedLine.object}</span>
-                                <span className="zodiac-hall__card-sep">{' · '}</span>
-                              </>}
-                            <span className="zodiac-hall__card-reason">{failedLine.reason}</span>
-                          </span>
-                          : cardSubject === ''
-                            ? null
-                            : <span className="zodiac-hall__card-title">{cardSubject}</span>}
-                        {/*
-                          第二行：播报行走**数据行**（期次 · 发布日 · 摘要，Chief 2026-12-11）——
-                          缺摘要整行不渲染，摘要已经在这一行里，就不再画普通摘要行（否则同一句两遍）。
-                          其余行只显示写侧给的**真摘要**（payload.summary）：缺席 / 空串整行不渲染，
-                          不留空槽；截断交给 CSS 的两行 clamp，`pre-line` 保留写侧换行。
-                        */}
-                        {broadcastLine !== null
-                          ? <span className="zodiac-hall__card-broadcast">{broadcastLine}</span>
-                          : failureReason !== ''
-                            ? null
-                            : item.summary === undefined || item.summary.trim() === ''
-                              ? null
-                              : <span className="zodiac-hall__card-note">{item.summary.trim()}</span>}
-                        {conclusion === 'ok' || conclusion === 'partial' ? (
-                          <span className="zodiac-hall__card-account">
-                            {set(HALL_TEXT_KEYS.accountSent)}
-                            {accountConflict ? ` · ${set(HALL_TEXT_KEYS.accountConflict)}` : ''}
-                          </span>
-                        ) : null}
-                        {item.deepReviewTransferred === true
-                          ? <span className="zodiac-hall__transferred">{set(HALL_TEXT_KEYS.transferredDeepReview)}</span>
-                          : null}
-                        {records === null && !reconciled && ruleTrigger === null ? null : (
-                          <span className="zodiac-hall__card-foot">
-                            {records === null ? null : set(HALL_TEXT_KEYS.records, { count: records })}
-                            {ruleTrigger === null ? null : set(HALL_TEXT_KEYS.ruleTrigger, { rule: ruleTrigger })}
-                            {reconciled ? <span className="zodiac-hall__row-reconciled">{set(HALL_TEXT_KEYS.reconciled)}</span> : null}
-                          </span>
-                        )}
-                      </button>
-                    </li>
-                  )
-                })}
+                {group.items.map((item) => (
+                  <ZodiacHallCard
+                    key={item.workKey}
+                    item={item}
+                    account={props.accountOf?.(item.workKey)}
+                    set={set}
+                    timeOf={props.timeOf}
+                    detail={detail}
+                    onOpen={props.onOpen}
+                  />
+                ))}
               </ol>
             </section>
           ))

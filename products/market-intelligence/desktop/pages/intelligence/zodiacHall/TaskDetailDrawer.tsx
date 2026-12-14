@@ -1,5 +1,7 @@
 import { createPortal } from 'react-dom'
 import { useCallback, useEffect, useMemo } from 'react'
+import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
+import { formatShellClock } from '@platform/ui/time/shellTimeFormat'
 
 import { allAgentRoles } from '../../../../contracts/agentRoles'
 import type { PostRunSource } from '../../../../contracts/postRunSource'
@@ -9,8 +11,13 @@ import { actorAvatarOf } from './avatars'
 import { actorColorOf, actorRingStyleOf } from './zodiacHallActorColors'
 import { cardHeadAndSubjectOf } from './zodiacHallCardLines'
 import { detailKindOf, resolveZodiacHallDetailContent } from './zodiacHallDetailRegistry'
-import { HALL_TEXT_KEYS, statusKey, toneOf } from './ZodiacHall'
+import { lastProgressOf, monitorPillStateOf } from './zodiacHallMonitor'
+import { HALL_TEXT_KEYS, statusKey, toneOf } from './zodiacHallText'
 import { concludedStatusOf, latestWorkLogItemOf, postConclusionOf, runConclusionOf } from './postRunOutcome'
+// 内容页由模块自己登记（默认实现在前、业务覆盖在后）：抽屉直接拉一次，
+// 不靠「别的文件恰好先 import 过」——单挂抽屉时内容槽不能是空的。
+import './zodiacHallDetailDefaults'
+import './zodiacHallDetailModules'
 import { POST_RUN_TEXT } from './postRunDetail/postRunDetailText'
 import { StatusPill } from '@platform/ui/components/status-pill'
 import './taskDetailDrawer.css'
@@ -39,14 +46,43 @@ export function TaskDetailDrawer(props: Readonly<{
    * 不传＝没有账可读，退回工作记录自己的状态。
    */
   account?: PostRunSource | null
+  /**
+   * 时刻格式化（读者时区）：不传就按平台时钟格式（今天只给时间、跨天给日期+时间）。
+   * 「最后进展」那一行必须与列表同一口径，不许这里另写一套。
+   */
+  timeOf?: (iso: string) => string
 }>): React.ReactElement | null {
   const { detail, resolveText, onClose, account } = props
+  const timeZone = useShellTimeZone()
+  const timeOf = props.timeOf ?? ((iso: string) => formatShellClock(iso, { timeZone }) ?? '')
+  /** 参数替换在这里做一次（`resolveText` 只解析键，不认 `{time}`）。 */
+  const set = (key: string, params?: Record<string, string | number>): string => {
+    const raw = resolveText(key, params as Record<string, string> | undefined)
+    if (params === undefined) return raw
+    return Object.entries(params).reduce((text, [name, value]) => text.split(`{${name}}`).join(String(value)), raw)
+  }
   /**
    * 头读**最新一版**（用户 2026-12-14：抽屉头「进行中」、殿行「失败」——头读的是第 12 版，
    * 殿行读的是第 14 版）。同一个函数也用于内容区选版，一处判「哪一版是当前」。
    */
   const item = detail === null ? undefined : latestWorkLogItemOf(detail.items)
   const concludedStatus = item === undefined ? undefined : concludedStatusOf(item.status, runConclusionOf({ account }))
+  /**
+   * 兜底监看（用户 2026-12-14）：顶部药丸与殿行同一个判据；「最后进展」给时刻，
+   * `active` 时 `monitor.reason` 就是「为什么算进展」。
+   */
+  const monitorPill = item === undefined
+    ? undefined
+    : monitorPillStateOf({ itemStatus: item.status, ...(item.monitor === undefined ? {} : { monitor: item.monitor }) })
+  const lastProgress = item === undefined
+    ? undefined
+    : lastProgressOf({ ...(item.monitor === undefined ? {} : { monitor: item.monitor }) })
+  const progressAt = lastProgress === undefined ? '' : timeOf(lastProgress.at).trim()
+  const progressText = lastProgress === undefined || progressAt === ''
+    ? ''
+    : [set(HALL_TEXT_KEYS.lastProgress, { time: progressAt }), lastProgress.reason]
+      .filter((part) => part !== '')
+      .join(' · ')
   /**
    * 生成帖子这一页的头部药丸只表达**稿**（用户 2026-12-14）：有成品＝成稿成功，
    * 投递失败是另一条轴，不改这颗药丸。
@@ -123,17 +159,21 @@ export function TaskDetailDrawer(props: Readonly<{
         </span>
         <span className="zodiac-task-detail__title">{head}</span>
         {/* 标题后面跟状态（用户 2026-12-12）：读者一眼看出这一单成没成，不用翻正文。 */}
-        {postConclusion === undefined
-          ? <StatusPill labelKey={statusKey(concludedStatus as typeof item.status)} resolveText={resolveText} tone={toneOf(concludedStatus as typeof item.status)} />
-          : (
-            <StatusPill
-              labelKey={postConclusion === 'ok'
-                ? POST_RUN_TEXT.outcome.ok
-                : postConclusion === 'run' ? POST_RUN_TEXT.outcome.run : postConclusion === 'refused' ? POST_RUN_TEXT.outcome.refused : POST_RUN_TEXT.outcome.fail}
-              resolveText={resolveText}
-              tone={postConclusion === 'ok' ? 'ok' : postConclusion === 'run' ? 'info' : postConclusion === 'refused' ? 'warn' : 'bad'}
-            />
-          )}
+        {monitorPill === 'stalled'
+          ? <StatusPill tone="warn" labelKey={HALL_TEXT_KEYS.monitorStalled} resolveText={resolveText} />
+          : monitorPill === 'active'
+            ? <StatusPill tone="info" labelKey={statusKey('running')} resolveText={resolveText} />
+            : postConclusion === undefined
+              ? <StatusPill labelKey={statusKey(concludedStatus as typeof item.status)} resolveText={resolveText} tone={toneOf(concludedStatus as typeof item.status)} />
+              : (
+                <StatusPill
+                  labelKey={postConclusion === 'ok'
+                    ? POST_RUN_TEXT.outcome.ok
+                    : postConclusion === 'run' ? POST_RUN_TEXT.outcome.run : postConclusion === 'refused' ? POST_RUN_TEXT.outcome.refused : POST_RUN_TEXT.outcome.fail}
+                  resolveText={resolveText}
+                  tone={postConclusion === 'ok' ? 'ok' : postConclusion === 'run' ? 'info' : postConclusion === 'refused' ? 'warn' : 'bad'}
+                />
+              )}
         <button
           type="button"
           className="zodiac-task-detail__close"
@@ -148,6 +188,8 @@ export function TaskDetailDrawer(props: Readonly<{
       </header>
       {/* 内容槽：模块注册后在这里渲染；没有注册就什么都不画（不写占位字）。 */}
       <div className="zodiac-task-detail__body" data-detail-slot="content">
+        {/* 兜底监看的「最后进展」（用户 2026-12-14）：在内容（含「过程」组）之上；没有就整行不出现。 */}
+        {progressText === '' ? null : <p className="zodiac-task-detail__progress">{progressText}</p>}
         {content}
       </div>
       {/* 底部固定动作栏：不传就不渲染（不占位、不留白框）。 */}
