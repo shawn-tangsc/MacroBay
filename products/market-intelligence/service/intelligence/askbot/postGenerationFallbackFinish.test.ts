@@ -148,3 +148,33 @@ describe('两条轴分开（用户 2026-12-14：稿生成就算成功，没推�
     expect(rows[0]!.status).toBe('refused')
   })
 })
+
+describe('兜底不许写空壳（真机 1970：收口那版 schema/steps 全丢）', () => {
+  it('这一单已有记录链 → 兜底新版本继承 schema/steps/plan，只多出终态与 delivery', () => {
+    const rows: Array<Record<string, unknown>> = []
+    const existing = {
+      workKey: 'postgen:群一@2026-12-14T06:00:00.000Z',
+      items: [{
+        payload: {
+          kind: 'post-generation',
+          schema: 2,
+          steps: [{ index: 0, name: '初判' }, { index: 1, name: '素材单' }],
+          plan: { form: 'opinion-comment', writer: '墨鳞 · 观点评论', defaulted: false },
+          prep: { 素材: 'A' }
+        }
+      }]
+    }
+    const port = postGenerationFallbackFinishPortOf({
+      appendWorkLog: (entry: unknown) => { rows.push(entry as Record<string, unknown>); return entry as never },
+      list: () => ({ items: [{ workKey: existing.workKey, detailRef: { groupName: '群一' }, status: 'running', payload: {} }], nextAfterSeq: null, nextBeforeSeq: null, oldestSeq: null, hasMore: false, cursorExpired: false }),
+      detail: () => existing as never
+    } as never)
+    port({ roomName: '群一', status: 'failed', detail: '兜底收口', body: '正文一整篇', at: Date.parse('2026-12-14T06:10:00.000Z') })
+    const payload = rows[0]!.payload as Record<string, unknown>
+    expect(payload.schema).toBe(2)                       // 字段没丢
+    expect((payload.steps as unknown[]).length).toBe(2)  // 步没丢
+    expect(payload.plan).toMatchObject({ form: 'opinion-comment' })
+    expect(payload.delivery).toBeDefined()               // 只多出投递与终态
+    expect(rows[0]!.status).toBe('succeeded')            // 有稿＝成功（另一轴）
+  })
+})

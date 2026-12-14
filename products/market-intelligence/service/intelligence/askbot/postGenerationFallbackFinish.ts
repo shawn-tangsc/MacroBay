@@ -26,6 +26,9 @@ import { workLogActorOf } from '../../../contracts/workLogActors'
 import type { WorkLogStore } from '../store/workLogStore'
 import { POST_GENERATION_EVENT_TYPE_ID } from './postGenerationNotifier'
 
+/** 兜底要读已有记录（list/detail）：写新版本必须以这一单最新一版的 payload 为底合并。 */
+type FallbackWorkLog = Pick<WorkLogStore, 'appendWorkLog'> & Partial<Pick<WorkLogStore, 'list' | 'detail'>>
+
 type SubmitNotification = (request: NotificationSubmitRequest) => Promise<unknown> | unknown
 
 /** 这条业务线的属主（兜底记录仍挂它名下，不换署名）。 */
@@ -35,6 +38,30 @@ const SNAKE_ACTOR_KEY = 'zodiac-snake'
 export const FALLBACK_RECORD_NOTE = '小道童兜底补记（业务侧未上报）'
 /** 显式传入时写明这版是谁总结的（用户 2026-12-14：以传入为准，记录里要写清「由小道童兜底总结」）。 */
 export const SUMMARY_NOTE = '｜由小道童兜底总结'
+
+/** 这一群已有的 postgen 记录链（按群名在最近记录里找一条；找不到返回 undefined，不猜）。 */
+function existingChainOf(workLog: FallbackWorkLog, roomName: string): string | undefined {
+  const list = workLog.list
+  if (list === undefined) return undefined
+  try {
+    const page = list({ limit: 100 })
+    const prefix = `postgen:${roomName}@`
+    return page.items.find((item) => item.workKey.startsWith(prefix))?.workKey
+  } catch {
+    return undefined
+  }
+}
+
+/** 这一单最新一版的 payload（读不到返回 undefined；调用方按空对象处理）。 */
+function latestPayloadOf(workLog: FallbackWorkLog, workKey: string): Readonly<Record<string, unknown>> | undefined {
+  const detail = workLog.detail
+  if (detail === undefined) return undefined
+  try {
+    return detail(workKey).items.at(-1)?.payload
+  } catch {
+    return undefined
+  }
+}
 
 /** 正文没取到时的标注（缺就如实标缺，不编）。 */
 export const BODY_MISSING_NOTE = '｜正文未取到（业务侧未上报）'
@@ -92,13 +119,19 @@ export function postGenerationFinishStateOf(
 }
 
 export function postGenerationFallbackFinishPortOf(
-  workLog: Pick<WorkLogStore, 'appendWorkLog'>,
+  workLog: FallbackWorkLog,
   submitNotification?: SubmitNotification,
   log?: (event: string, fields?: Record<string, unknown>) => void
 ): (request: FallbackFinishRequest) => FallbackFinishResult {
   return (request) => {
     const at = new Date(request.at).toISOString()
+    /**
+     * 不加空壳（真机 1970）：这一单已经有记录链就用**同一条 workKey**，并以它最新一版的 payload 为底合并；
+     * 只有真的没有链才新建一条。
+     */
+    const existingKey = existingChainOf(workLog, request.roomName)
     const workKey = `postgen:${request.roomName}@${at}`
+    const basePayload = existingKey === undefined ? {} : (latestPayloadOf(workLog, existingKey) ?? {})
     // 标题优先用上报方给的那一个（它自己总结好的）；没有再按群名取对象。
     const object = (request.title ?? '').trim() !== '' ? request.title!.trim() : objectOfRoomNameOf(request.roomName)
     const hasBody = request.body.trim() !== ''
@@ -125,13 +158,18 @@ export function postGenerationFallbackFinishPortOf(
         // 证据：哪条群、谁代报的（属主仍是巳蛇，这里只记「谁代报」）。
         detailRef: { groupName: request.roomName, fallback: true, reportedBy: 'chief' },
         payload: {
+          // 先继承这一单最新一版（schema／steps／plan／materialSheet／outline／reviews／judgement 全在），
+          // 只覆盖终态与投递相关字段；绝不新建空壳（真机 1970 那一版就是这么丢的）。
+          ...basePayload,
           kind: 'post-generation',
           // 谁代报的、正文从哪来（显式传入 / 产品记录 / 群消息 / 未取到）：回查只认这几项。
           fallback: { by: 'chief', reason: FALLBACK_RECORD_NOTE, bodySource, ...((request as { bodyAt?: number }).bodyAt === undefined ? {} : { bodyAt: (request as { bodyAt?: number }).bodyAt }) },
           // 正文逐字（零处理，不清洗、不截断）；没取到就留空串并在 fallback 里标 none，不塞假正文。
           news: { itemId: '', title: object, body: request.body, publishedAt: '' },
           // 推送与详情读这一份：切稿只走既有那一处（去掉【正文】/【回执】标记，不读就不改）。
-          post: { title: object, body: postBodyOfStep(request.body) },
+          post: (basePayload.post as Record<string, unknown> | undefined)?.body !== undefined && request.body.trim() === ''
+            ? basePayload.post
+            : { title: object, body: postBodyOfStep(request.body) },
           // 投递是独立的第二轴：这里是「已交给通知系统、结果未知」（fire-and-forget），不写 sent。
           delivery: pushConfigured
             ? { state: 'unconfirmed', channel: 'phone', at, reason: 'settled-by-fallback' }
