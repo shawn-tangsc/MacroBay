@@ -68,7 +68,9 @@ describe('辰龙那一行：写点接上了内容，不是空 {}', () => {
     const payload = JSON.parse(String(row?.payload_json)) as { summary?: string }
     const lines = String(payload.summary).split('\n')
     expect(lines).toHaveLength(2)
-    expect(lines[0]).toContain('4.32%')
+    // 第一行只给变动，不再重写对象（同一事实一行只出现一次，`3f005699c` 按架构师 2026-12-11 口径改的）；
+    // 读数本身在标题对象里，上面那条断言已经在看它。
+    expect(lines[0]).toBe('单日 −9bp')
     expect(lines[1]).toContain('久期资产')
     expect(String(payload.summary)).not.toMatch(/change10yBp|threshold10yBp|reasonCode|signal\./u)
   })

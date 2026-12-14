@@ -374,9 +374,11 @@ describe('workLog.list：游标、折叠与非法请求', () => {
     const db = database()
     migrateAnalysisSchema(db, 7)
     const store = createWorkLogStore(db)
-    for (let index = 0; index < 30; index += 1) store.appendWorkLog(aiAction({ workKey: `noise:${index}` }))
+    // 不可汇报＝四样都没有的**已结束**行。不能用 `running`：2026-12-15 起「进行中与失败」按
+    // 「状态即内容」一律留在殿里（`b6a7fb8c4`，用户当天报的缺陷），拿它当噪音行这条用例就再也测不到分页。
+    for (let index = 0; index < 30; index += 1) store.appendWorkLog(aiAction({ workKey: `noise:${index}`, status: 'succeeded' }))
     for (let index = 0; index < 4; index += 1) {
-      store.appendWorkLog(aiAction({ workKey: `real:${index}`, titleParams: { object: `第 ${index} 条` } }))
+      store.appendWorkLog(aiAction({ workKey: `real:${index}`, status: 'succeeded', titleParams: { object: `第 ${index} 条` } }))
     }
     const page = store.list({ reportableOnly: true, limit: 10 })
     expect(page.items).toHaveLength(4)
