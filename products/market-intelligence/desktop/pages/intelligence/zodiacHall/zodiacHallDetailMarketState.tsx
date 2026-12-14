@@ -1,6 +1,7 @@
-import type { ReactElement } from 'react'
+import { useState, type ReactElement } from 'react'
 
 import { CollapsibleGroup } from '@platform/ui/components/collapsible-group'
+import { StatusPill, type StatusPillTone } from '@platform/ui/components/status-pill'
 
 import type { MarketStateLeg } from '../../../../service/intelligence/store/marketStateDetailFacts'
 import { MARKET_STATE_STEP_IDS, type MarketStateStepId } from '../../../../service/intelligence/store/marketStateStepNames'
@@ -93,6 +94,46 @@ export function directionTagState(direction: string | undefined): 'bullish' | 'b
       : direction === 'range' || direction === 'mixed' ? 'range' : 'undecided'
 }
 
+/**
+ * 方向牌的四个状态 → 平台 `StatusPill` 的档位（界面设计 2026-12-15 裁定①）。
+ *
+ * 原来这里是手写药丸（`.zodiac-hall__dir-word` + `[data-dir]`），与「状态词一律 StatusPill」的规矩
+ * 打架。换成平台组件后，**四档里「暂不判断」的虚线丢了**（StatusPill 只有五档实线 tone）：
+ * 它退成 `muted`，与「震荡」的差别只剩**字**（震荡 / 暂不判断），不再有形状差别。
+ * 这是有意的取舍：同一页里出现第二种药丸，读者会以为它们是两种东西。
+ */
+export function directionPillToneOf(state: 'bullish' | 'bearish' | 'range' | 'undecided'): StatusPillTone {
+  return state === 'bullish' ? 'ok'
+    : state === 'bearish' ? 'bad'
+      : state === 'range' ? 'info' : 'muted'
+}
+
+/**
+ * 八步痕迹默认**展开**（界面设计 2026-12-15 第 3 条）：同殿 postgen 详情用受控 `open`，
+ * 这里也不能靠平台 `CollapsibleGroup` 的非受控默认（那是收起）。只在本页受控，不改全局默认。
+ */
+function ExpandedTraceGroup(props: Readonly<{
+  titleKey: string
+  metaKey: string
+  metaParams: Readonly<Record<string, string>>
+  resolveText: (key: string) => string
+  children: ReactElement
+}>): ReactElement {
+  const [open, setOpen] = useState(true)
+  return (
+    <CollapsibleGroup
+      titleKey={props.titleKey}
+      metaKey={props.metaKey}
+      metaParams={props.metaParams}
+      resolveText={props.resolveText}
+      open={open}
+      onOpenChange={setOpen}
+    >
+      {props.children}
+    </CollapsibleGroup>
+  )
+}
+
 function row(label: string, value: string, key: string): ReactElement {
   return (
     <div key={key}>
@@ -172,7 +213,11 @@ export function marketStateDetailContent(
           <p className="zodiac-hall__dir">
             {directionKey === undefined
               ? null
-              : <span className="zodiac-hall__dir-word" data-dir={directionTagState(facts?.direction)}>{resolveText(directionKey)}</span>}
+              : <StatusPill
+                tone={directionPillToneOf(directionTagState(facts?.direction))}
+                labelKey={directionKey}
+                resolveText={resolveText}
+              />}
             {strengthKey === undefined ? null : <span className="zodiac-hall__dir-strength">{resolveText(strengthKey)}</span>}
           </p>
         )}
@@ -221,7 +266,7 @@ export function marketStateDetailContent(
         ? null
         : (
           <div className="zodiac-hall__ms-trace" data-market-state-trace>
-            <CollapsibleGroup
+            <ExpandedTraceGroup
               metaKey={KEYS.traceMeta}
               metaParams={{ count: String(steps.length) }}
               resolveText={resolveText}
@@ -238,7 +283,7 @@ export function marketStateDetailContent(
                   </details>
                 ))}
               </div>
-            </CollapsibleGroup>
+            </ExpandedTraceGroup>
           </div>
         )}
     </div>

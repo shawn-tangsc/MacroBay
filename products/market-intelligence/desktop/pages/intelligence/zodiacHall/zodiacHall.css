@@ -22,14 +22,14 @@
 
 .zodiac-hall__title {
   margin: 0;
-  font-size: var(--font-section, 14px);
+  font-size: var(--font-section);
   line-height: 1.35;
   font-weight: 650;
 }
 
 .zodiac-hall__subtitle {
   margin: 0;
-  font-size: var(--font-meta, 12px);
+  font-size: var(--font-meta);
   line-height: 1.45;
   color: var(--text-secondary);
 }
@@ -65,9 +65,9 @@
 }
 
 .zodiac-hall__actor-avatar-img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; display: block; }
-.zodiac-hall__actor-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-body, 12px); font-weight: 500; line-height: var(--line-body, 1.45); }
+.zodiac-hall__actor-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-body); font-weight: 500; line-height: var(--line-body, 1.45); }
 .zodiac-hall__actor-status { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 4px; margin-left: auto; white-space: nowrap; }
-.zodiac-hall__actor-time { white-space: nowrap; font-variant-numeric: tabular-nums; font-size: var(--font-meta, 11px); color: var(--muted-strong, var(--text-secondary)); }
+.zodiac-hall__actor-time { white-space: nowrap; font-variant-numeric: tabular-nums; font-size: var(--font-meta); color: var(--muted-strong, var(--text-secondary)); }
 .zodiac-hall__actor-avatar {
   width: 22px;
   height: 22px;
@@ -80,9 +80,9 @@
 }
 
 .zodiac-hall__actor[data-enabled='false'] .zodiac-hall__actor-avatar-img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; display: block; }
-.zodiac-hall__actor-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-body, 12px); font-weight: 500; line-height: var(--line-body, 1.45); }
+.zodiac-hall__actor-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-body); font-weight: 500; line-height: var(--line-body, 1.45); }
 .zodiac-hall__actor-status { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 4px; margin-left: auto; white-space: nowrap; }
-.zodiac-hall__actor-time { white-space: nowrap; font-variant-numeric: tabular-nums; font-size: var(--font-meta, 11px); color: var(--muted-strong, var(--text-secondary)); }
+.zodiac-hall__actor-time { white-space: nowrap; font-variant-numeric: tabular-nums; font-size: var(--font-meta); color: var(--muted-strong, var(--text-secondary)); }
 .zodiac-hall__actor-avatar {
   /* 未启用只去图片色：文字不许叠透明度（整格 opacity 会把干支名压到 2.x:1）。 */
   filter: grayscale(1);
@@ -96,7 +96,7 @@
 .zodiac-hall__duty,
 .zodiac-hall__activity-empty {
   margin: 0;
-  font-size: var(--font-meta, 12px);
+  font-size: var(--font-meta);
   line-height: 1.45;
   color: var(--text-secondary);
 }
@@ -105,7 +105,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  font-size: var(--font-meta, 12px);
+  font-size: var(--font-meta);
   line-height: 1.45;
 }
 
@@ -130,7 +130,7 @@
   gap: 8px;
   padding: 6px 12px;
   border-radius: 4px;
-  font-size: var(--font-meta, 12px);
+  font-size: var(--font-meta);
   line-height: 1.45;
 }
 
@@ -185,7 +185,7 @@
 .zodiac-hall__row-time {
   flex: 0 0 auto;
   width: 72px;
-  font-size: var(--font-meta, 12px);
+  font-size: var(--font-meta);
   font-variant-numeric: tabular-nums;
   color: var(--text-secondary);
 }
@@ -196,14 +196,14 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--font-body, 13px);
+  font-size: var(--font-body);
   line-height: 1.45;
 }
 
 .zodiac-hall__row-reconciled,
 .zodiac-hall__row-records {
   flex: 0 0 auto;
-  font-size: var(--font-meta, 12px);
+  font-size: var(--font-meta);
   color: var(--text-secondary);
 }
 
@@ -214,7 +214,7 @@
   border: 0;
   padding: 0;
   font: inherit;
-  font-size: var(--font-meta, 12px);
+  font-size: var(--font-meta);
   color: var(--accent);
   cursor: pointer;
 }
@@ -224,7 +224,7 @@
   border: 0;
   padding: 0;
   font: inherit;
-  font-size: var(--font-meta, 12px);
+  font-size: var(--font-meta);
   color: var(--accent);
   cursor: pointer;
 }
@@ -235,7 +235,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: var(--font-section, 14px);
+  font-size: var(--font-section);
   font-weight: 650;
 }
 
@@ -253,7 +253,7 @@
   align-items: center;
   gap: 8px;
   min-height: 22px;
-  font-size: var(--font-meta, 12px);
+  font-size: var(--font-meta);
 }
 
 .zodiac-hall__fields {
@@ -264,13 +264,13 @@
 }
 
 .zodiac-hall__fields dt {
-  font-size: var(--font-meta, 12px);
+  font-size: var(--font-meta);
   color: var(--text-secondary);
 }
 
 .zodiac-hall__fields dd {
   margin: 0;
-  font-size: var(--font-body, 13px);
+  font-size: var(--font-body);
 }
 
 /*
@@ -401,7 +401,7 @@
 .zodiac-hall__card-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .zodiac-hall__card-avatar { width: 22px; height: 22px; flex: 0 0 22px; display: inline-flex; align-items: center; justify-content: center; }
 .zodiac-hall__card-who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
-.zodiac-hall__card-time { flex: 0 0 auto; font-size: var(--font-meta, 11px); color: var(--muted-strong, var(--text-secondary)); font-variant-numeric: tabular-nums; }
+.zodiac-hall__card-time { flex: 0 0 auto; font-size: var(--font-meta); color: var(--muted-strong, var(--text-secondary)); font-variant-numeric: tabular-nums; }
 .zodiac-hall__card-head > :last-child { margin-left: auto; }
 .zodiac-hall__card-title {
   display: block; margin: 8px 0 0; font-size: 13px; line-height: 1.5;
@@ -413,7 +413,7 @@
 .zodiac-hall__card-sep { flex: 0 0 auto; }
 .zodiac-hall__card-reason { flex: 0 0 auto; white-space: nowrap; }
 .zodiac-hall__card-broadcast {
-  display: block; margin: 4px 0 0; font-size: var(--font-meta, 11px); line-height: 1.4;
+  display: block; margin: 4px 0 0; font-size: var(--font-meta); line-height: 1.4;
   color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   font-variant-numeric: tabular-nums;
 }
@@ -422,16 +422,16 @@
   margin: 4px 0 0; font-size: 12px; line-height: 1.4; white-space: pre-line; color: var(--text-secondary);
 }
 .zodiac-hall__analysis { display: flex; flex-direction: column; gap: 8px; }
-.zodiac-hall__analysis > h4 { margin: 0; font-size: var(--font-meta, 11px); font-weight: 500; color: var(--text-secondary); }
-.zodiac-hall__analysis > p { margin: 0; font-size: var(--font-body, 12px); line-height: 1.75; color: var(--text); white-space: pre-line; }
-.zodiac-hall__trigger { margin: 8px 0 0; font-size: var(--font-meta, 11px); line-height: var(--line-meta, 1.5); color: var(--text-secondary); }
+.zodiac-hall__analysis > h4 { margin: 0; font-size: var(--font-meta); font-weight: 500; color: var(--text-secondary); }
+.zodiac-hall__analysis > p { margin: 0; font-size: var(--font-body); line-height: 1.75; color: var(--text); white-space: pre-line; }
+.zodiac-hall__trigger { margin: 8px 0 0; font-size: var(--font-meta); line-height: var(--line-meta, 1.5); color: var(--text-secondary); }
 .zodiac-hall__trigger > span { margin-right: 6px; color: var(--muted); }
 .zodiac-hall__usage-line {
-  margin-left: 8px; font-size: var(--font-meta, 11px); line-height: 1.4;
+  margin-left: 8px; font-size: var(--font-meta); line-height: 1.4;
   color: var(--text-secondary); white-space: nowrap; font-variant-numeric: tabular-nums;
 }
 .zodiac-hall__usage-detail { margin-top: 8px; }
-.zodiac-hall__transferred { display: block; margin-top: 4px; font-size: var(--font-meta, 11px); line-height: var(--line-meta, 1.5); color: var(--text-secondary); }
+.zodiac-hall__transferred { display: block; margin-top: 4px; font-size: var(--font-meta); line-height: var(--line-meta, 1.5); color: var(--text-secondary); }
 .zodiac-hall__card-foot { display: flex; gap: 10px; margin-top: 8px; font-size: 12px; color: var(--text-secondary); }
 
 /* 值班条（v2 稿：两行——第一行三数，第二行左用量、右收起；整块固定在列表上方）。 */
@@ -467,21 +467,10 @@ button.zodiac-hall__actor { font: inherit; color: inherit; text-align: left; cur
 .zodiac-hall__detail-market-state .zodiac-hall__analysis > p { white-space: pre-line; }
 
 /* 方向牌（用户 2026-12-15 定，原型 2026-12-14-zishu-intraday-detail-v1）：
-   偏多＝--success、偏空＝--danger，字与描边同色、不加底色；震荡＝中性实线；暂不判断＝中性虚线。
-   只许放在 --surface 上：深色下红正好 4.50:1，放到 raised/选中底只剩 4.24，不合格（界面设计实测）。 */
+   词本身走平台 `StatusPill`（界面设计 2026-12-15 裁定①），这里只剩排布与强度小字。
+   原来那枚手写药丸（`.zodiac-hall__dir-word` + `[data-dir]`）已删：同一页里两种药丸，
+   读者会以为它们是两种东西。「暂不判断」的虚线随之放弃，退成 muted 实线。 */
 .zodiac-hall__dir { display: flex; align-items: center; gap: 8px; margin: 0; }
-.zodiac-hall__dir-word {
-  padding: 0 8px;
-  border: 1px solid var(--border-strong);
-  border-radius: 999px;
-  font-size: var(--font-meta);
-  line-height: 18px;
-  font-weight: 600;
-  color: var(--muted-strong);
-}
-.zodiac-hall__dir-word[data-dir="bullish"] { color: var(--success); border-color: var(--success); }
-.zodiac-hall__dir-word[data-dir="bearish"] { color: var(--danger); border-color: var(--danger); }
-.zodiac-hall__dir-word[data-dir="undecided"] { color: var(--muted); border-color: var(--border); border-style: dashed; }
 .zodiac-hall__dir-strength { font-size: var(--font-meta); color: var(--muted); }
 
 /* 这次的读数（原型「这次的读数」）：腿 / 值 / 时点三栏，缺口单独一句。 */

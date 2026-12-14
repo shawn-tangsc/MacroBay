@@ -213,6 +213,8 @@ describe('殿详情 · 子鼠那一单', () => {
     ] as const
     const full = html(detailOf({ marketStateDetail: { direction: 'bullish', steps } }))
     expect(full).toContain('它是怎么想到的')
+    // 默认**展开**（界面设计 2026-12-15 第 3 条）：同一页里两种默认会让人以为「这块坏了」。
+    expect(full).toContain('data-open="true"')
     for (const word of ['谁在动', '是什么结构', '来路', '什么时候作废', '方向', '结论', '动作', '整理成报道']) expect(full).toContain(word)
     // 缺一步（投影那边整块不给 → 渲染层也就不画），不写「这一步没记录」。
     const partial = html(detailOf({ marketStateDetail: { direction: 'bullish', steps: steps.slice(0, 7) } }))
@@ -226,15 +228,25 @@ describe('殿详情 · 子鼠那一单', () => {
     expect(judged).not.toContain('判不出')
   })
 
-  it('方向牌四档：偏多绿、偏空红、震荡中性实线、暂不判断中性虚线', () => {
+  /**
+   * 方向牌 2026-12-15 换成平台 `StatusPill`（界面设计裁定①）：四档映射到五档 tone，
+   * 「暂不判断」退成 muted、**虚线没有了**——这页只留一种药丸。断言按 tone class 判，
+   * 不再认 `data-dir`（那是手写药丸的标记，已随 CSS 一起删）。
+   */
+  it('方向牌四档走 StatusPill 的 tone：偏多 ok、偏空 bad、震荡 info、暂不判断 muted', () => {
     const tag = (direction: string): string => html(detailOf({ marketStateDetail: { direction, strength: undefined, leg: 'BTC' } }))
-    expect(tag('bullish')).toContain('data-dir="bullish"')
-    expect(tag('bearish')).toContain('data-dir="bearish"')
-    expect(tag('range')).toContain('data-dir="range"')
-    expect(tag('undecided')).toContain('data-dir="undecided"')
-    // 结论里给的是「信号冲突」（mixed）：词照原样写，形态走中性实线，不许静默改成暂不判断。
+    expect(tag('bullish')).toContain('status-pill--ok')
+    expect(tag('bearish')).toContain('status-pill--bad')
+    expect(tag('range')).toContain('status-pill--info')
+    expect(tag('undecided')).toContain('status-pill--muted')
+    // 手写药丸的标记与 cls 都不许回来。
+    for (const direction of ['bullish', 'bearish', 'range', 'undecided', 'mixed']) {
+      expect(tag(direction)).not.toContain('zodiac-hall__dir-word')
+      expect(tag(direction)).not.toContain('data-dir=')
+    }
+    // 结论里给的是「信号冲突」（mixed）：词照原样写，形态走中性（info），不许静默改成暂不判断。
     const mixed = tag('mixed')
     expect(mixed).toContain('分歧')
-    expect(mixed).toContain('data-dir="range"')
+    expect(mixed).toContain('status-pill--info')
   })
 })
