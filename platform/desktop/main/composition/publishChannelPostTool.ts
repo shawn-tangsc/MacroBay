@@ -96,10 +96,10 @@ export function createPublishChannelPostTool(): McpServerTool {
     inputSchema: {
       type: 'object',
       properties: {
-        requestKey: { type: 'string', description: '这一单的单号' },
+        requestKey: { type: 'string', description: '可不传：不传就由运行时内部生成（用户 2026-12-14：单号不该由角色去找）' },
         text: { type: 'string', description: '群里那篇定稿原样（第一行标题、空一行、后面正文）；投递逐字发出，不拼不拆' }
       },
-      required: ['requestKey', 'text'],
+      required: ['text'],
       additionalProperties: false
     },
     async call(input: unknown) {
@@ -107,11 +107,14 @@ export function createPublishChannelPostTool(): McpServerTool {
       if (input === null || typeof input !== 'object') return fail('invalid-input')
       const value = input as Record<string, unknown>
       const rawOrderId = typeof value.requestKey === 'string' ? value.requestKey.trim() : ''
-      // 群里给人看的是 4 位短号，机器要的是完整 requestKey：这里反查，语义不变（幂等仍按完整号）。
-      const requestKey = rawOrderId === '' ? '' : (resolveOrderId(rawOrderId) ?? '')
       const text = typeof value.text === 'string' ? value.text.trim() : ''
-      // 单号缺了要单独说清（真机：群里没把单号传过去，巳蛇拿素材时刻乱猜，连撞三次 no-order）。
-      if (requestKey === '') return rawOrderId.startsWith('#') ? fail('unknown-short-id') : fail('missing-request-key')
+      /**
+       * 单号**可选**（用户 2026-12-14「单号不要不行吗」）：给了就按它记账；不传就由运行时内部生成——
+       * 单号是平台记账用的，不该让写稿的人去找。给了但认不出（如群里抄来的短号）仍如实说认不出。
+       */
+      const resolved = rawOrderId === '' ? undefined : resolveOrderId(rawOrderId)
+      if (rawOrderId !== '' && resolved === undefined) return fail('unknown-short-id')
+      const requestKey = resolved ?? `pub-${String(Date.now())}-${Math.random().toString(36).slice(2, 8)}`
       // 唯一判据：整篇（第一行标题＋空行＋正文）不能空、不能只有一行标题没有正文。
       const [firstLine = '', ...restLines] = text.split('\n')
       if (text === '' || restLines.join('\n').trim() === '') return fail('empty-post')
@@ -120,8 +123,7 @@ export function createPublishChannelPostTool(): McpServerTool {
       const body = restLines.join('\n').trim()
       const current = ports
       if (current === null) return fail('not-configured')
-      // 凭据已拆：工具只校验单号与幂等（同一单不重复发）。
-      if (results.get(requestKey) !== undefined) return fail('already-published')
+      // 用户 2026-12-14「重复推送就重复推送」：跨请求不再拦「这单发过」，一次调用就是一次投递。
       try {
         const outcome = await current.deliver({ requestKey, text })
         const ok = outcome.status === 'sent' || outcome.status === 'unconfirmed'

@@ -28,17 +28,20 @@ describe('publish_channel_post：缺单号与无凭据', () => {
     return result.content[0]?.text ?? ''
   }
 
-  it('requestKey 为空 → missing-request-key（不是 invalid-input，也不是 no-order）', async () => {
-    const text = await callTool({ requestKey: '   ', text: '标题\n\n正文' })
-    expect(JSON.parse(text)).toEqual({ ok: false, code: 'missing-request-key' })
+  it('requestKey 不传 → 由运行时内部生成单号，照常发（用户 2026-12-14：单号不该由角色去找）', async () => {
+    setPublishChannelPostPorts({ deliver: async () => ({ status: 'sent' as const, at: 1 }) } as never)
+    const text = await callTool({ text: '标题\n\n正文' })
+    expect(JSON.parse(text)).toMatchObject({ ok: true, status: 'sent' })
   })
 
-  it('A（2026-12-12）：不带凭据也能发，工具只校验单号与幂等', async () => {
-    setPublishChannelPostPorts({ deliver: async () => ({ status: 'sent' as const, at: 1 }) } as never)
+  it('A（2026-12-12／2026-12-14）：不带凭据也能发；同一单号再调一次**照样发**（重复推送就重复推送）', async () => {
+    let delivered = 0
+    setPublishChannelPostPorts({ deliver: async () => { delivered += 1; return { status: 'sent' as const, at: 1 } } } as never)
     const first = await callTool({ requestKey: 'post-a-20261212', text: '标题\n\n正文' })
     expect(JSON.parse(first)).toMatchObject({ ok: true, status: 'sent' })
     const again = await callTool({ requestKey: 'post-a-20261212', text: '标题\n\n正文' })
-    expect(JSON.parse(again)).toEqual({ ok: false, code: 'already-published' })
+    expect(JSON.parse(again)).toMatchObject({ ok: true, status: 'sent' })
+    expect(delivered).toBe(2)
   })
 })
 
