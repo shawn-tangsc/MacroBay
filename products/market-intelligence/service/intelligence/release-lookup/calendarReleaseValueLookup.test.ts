@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   createCalendarReleaseValueLookup,
   periodStatedIn,
+  periodStatedForValue,
   englishMonthYearOf, prioritizeByStatedPeriod, releaseValueSearchKeyword,
   statedMeasureValue
 } from './calendarReleaseValueLookup'
@@ -151,6 +152,66 @@ describe('statedMeasureValue', () => {
     expect(statedMeasureValue('实际值 3.3%', 'actual')).toBe('3.3%')
     expect(statedMeasureValue('公布值：+317,000', 'actual')).toBe('+317,000')
     expect(statedMeasureValue('前值 3.1%', 'actual')).toBeUndefined()
+  })
+})
+
+/**
+ * 期次读在**数值旁边**（2026-12-14 真机排查，检索侧 0 命中就是这两处）。
+ *
+ * 旧读法取「全文第一个期次」，于是：
+ * - 数据商页把发布时刻写在最前面（`Planned 2026-12-10`），第一个匹配到的是**发布月**，
+ *   而数据期次是 `November 2026`——页面明明写着 `Actual 2.9%`，却被判 `period-mismatch`；
+ * - 周度/日度发布的期次是**一整天**，原文写 `2026-12-11` 也只读得出 `2026-12`，
+ *   与期望的 `2026-12-11` 永远不相等。
+ */
+describe('期次读在数值旁边', () => {
+  /** 真机原文（Tavily 返回的 fxmacrodata 页摘要，逐字）。 */
+  const fxmacro = 'All pages en Home / Inflation / US inflation rate / Core CPI / Planned 2026-12-10 08:30'
+    + ' America/New_York United States release article # US Core CPI inflation: 2.9% (November 2026)'
+    + ' US Core CPI inflation was 2.9% year on year for November 2026. The previous reading was 2.6%.'
+    + ' Latest Core CPI inflation and release calendar API reference Release calendar Actual 2.9% Pl'
+
+  it('发布时刻写在最前面时，不许把发布月当数据期次', () => {
+    expect(periodStatedForValue(fxmacro, '2.9%', '2026-12-10', '2026-11')).toBe('2026-11')
+    // 同一段文字，「全文第一个期次」读到的是发布日：这就是那条被判 period-mismatch 的路径。
+    expect(periodStatedIn(fxmacro, '2026-12-10')).toBe('2026-12-10')
+  })
+
+  it('整段只写了发布日时，读不出要查的那一期（不替它改写成 2026-11，照旧判 period-mismatch）', () => {
+    expect(periodStatedForValue('Planned 2026-12-10 08:30 Actual 2.9%', '2.9%', '2026-12-10', '2026-11'))
+      .not.toBe('2026-11')
+  })
+
+  it('周度/日度发布：期次是一整天，原文写 2026-12-11 就按整天读', () => {
+    const rig = 'Baker Hughes: week ending 2026-12-11. US oil rigs actual 472, total rigs 608.'
+    expect(periodStatedForValue(rig, '472', '2026-12-11', '2026-12-11')).toBe('2026-12-11')
+  })
+
+  it('同一句用英文写整天（December 11, 2026）也认', () => {
+    expect(periodStatedForValue('Week ending December 11, 2026: US oil rigs actual 472.', '472', '2026-12-11', '2026-12-11'))
+      .toBe('2026-12-11')
+  })
+
+  it('英文月份缩写（Dec 11 2026）也是同一天的写法', () => {
+    // 真机原文（energyexch 的 Baker Hughes Oil Rig Count 页摘要，逐字）：
+    //   Latest  Dec 11 2026, 1:00pm  Actual  472  Upcoming  Dec 18 2026, 1:00pm
+    expect(periodStatedForValue('Latest Dec 11 2026, 1:00pm Actual 472 Upcoming Dec 18 2026', '472', '2026-12-11', '2026-12-11'))
+      .toBe('2026-12-11')
+  })
+
+  it('整天期次不许被「只写了月份」满足', () => {
+    expect(periodStatedForValue('December 2026: oil rigs actual 472', '472', '2026-12-11', '2026-12-11'))
+      .toBeUndefined()
+  })
+
+  it('整条 lookup：真机那页现在读得出 2.9%（原来被判 period-mismatch）', async () => {
+    const { service, searchWeb } = lookup([{ url: 'https://fxmacrodata.com/usd/inflation/core-cpi/releases/x', content: fxmacro }])
+    const result = await service({ ...expectation, metricKey: 'US.CORE_CPI.NSA.YOY', period: '2026-11', releaseDate: '2026-12-10' })
+
+    expect(searchWeb).toHaveBeenCalledTimes(1)
+    expect(result.state).toBe('found')
+    if (result.state !== 'found') return
+    expect(result.evidence).toMatchObject({ value: '2.9%', period: '2026-11', domain: 'fxmacrodata.com' })
   })
 })
 

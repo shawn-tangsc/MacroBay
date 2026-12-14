@@ -24,6 +24,10 @@ import {
   type ReleaseValueMeasure,
   type ReleaseValueUnavailableReason
 } from './releaseValueEvidence'
+import { periodStatedForValue } from './releaseValuePeriodReading'
+
+/** 期次读法住在 `releaseValuePeriodReading`：这里转出，读侧不必知道它搬过家。 */
+export { periodMentions, periodStatedForValue, periodStatedIn } from './releaseValuePeriodReading'
 
 /** 平台检索的注入点：只收关键词、只回结果，产品侧不自己发请求（网络规矩：走 platformFetch）。 */
 export type ReleaseValueSearchPort = (
@@ -147,37 +151,6 @@ export function prioritizeByStatedPeriod<T extends Readonly<{ title?: string; ur
 
 const monthNames = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'] as const
 
-/**
- * 原文自己说的期次，归一成 `YYYY-MM`；说不出来就是 `undefined`（不说就等于没确认）。
- *
- * 认四种写法：`2026-10` / `2026年10月` / `10 月`（同年，取发布日本身的年份）/ `October 2026`。
- * 「10 月」这种没说年份的，用发布日的年份补——发布日是我们给的，它就在这一期上；补完**仍然要
- * 等于要查的期次**，所以这样补不会把上一期当成这一期。
- */
-export function periodStatedIn(content: string, releaseDate: string): string | undefined {
-  const text = content.replace(/\s+/gu, ' ')
-  const releaseYear = releaseDate.slice(0, 4)
-
-  const iso = /(\d{4})-(\d{2})(?!\d)/u.exec(text)
-  if (iso) return `${iso[1]}-${iso[2]}`
-
-  const cn = /(\d{4})\s*年\s*(\d{1,2})\s*月/u.exec(text)
-  if (cn) return `${cn[1]}-${cn[2]!.padStart(2, '0')}`
-
-  const en = new RegExp(`(${monthNames.join('|')})\\s+(\\d{4})`, 'iu').exec(text)
-  if (en) {
-    const month = monthNames.indexOf(en[1]!.toLowerCase() as typeof monthNames[number]) + 1
-    if (month > 0) return `${en[2]}-${String(month).padStart(2, '0')}`
-  }
-
-  const monthOnly = /(\d{1,2})\s*月/u.exec(text)
-  if (monthOnly) {
-    const month = Number(monthOnly[1])
-    if (month >= 1 && month <= 12) return `${releaseYear}-${String(month).padStart(2, '0')}`
-  }
-  return undefined
-}
-
 /** 原文里「这个测度 = 一个数」的那一行；读不到返回 `undefined`。 */
 export function statedMeasureValue(content: string, measure: ReleaseValueMeasure): string | undefined {
   const words = measureWords[measure].map((word) => word.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')).join('|')
@@ -262,8 +235,12 @@ export function createCalendarReleaseValueLookup(
         url: result.url,
         fetchedAt,
         snippet: excerptAround(content, value),
-        // 期次与指标由**原文**给：原文没说期次就是没确认，交给校验判 period-mismatch。
-        period: periodStatedIn(content, expectation.releaseDate) ?? '',
+        /**
+         * 期次与指标由**原文**给：原文没说期次就是没确认，交给校验判 period-mismatch。
+         * 取的是**这个数值旁边**那一处期次，不是全文第一个（2026-12-14 真机：数据商页把发布时刻
+         * 写在最前面，取第一个就把发布月当成了数据期次，页面明明写着实际值也被判 period-mismatch）。
+         */
+        period: periodStatedForValue(content, value, expectation.releaseDate, expectation.period) ?? '',
         metricKey: expectation.metricKey
       }, expectation)
       if (validation.ok) evidence.push(validation.evidence)
