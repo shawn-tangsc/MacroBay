@@ -222,7 +222,8 @@ opens, positioning, intraday) — two of them are not enabled yet — and six wr
 layer carries the result to your phone.
 
 What each of the twelve holds, what it covers, and what it did in real life are in the table below (the Horse
-and the Pig are not enabled yet):
+and the Pig are not enabled yet — both are reserved for **live quantitative trading** in the future; that
+capability does not exist today):
 
 | Zodiac | Desk | What it covers | Real-world background |
 | --- | --- | --- | --- |
@@ -236,7 +237,7 @@ and the Pig are not enabled yet):
 | Goat | Funds desk | Tracks stablecoin and ETF net flows: money in or money out | ETF and on-chain flows analyst |
 | Monkey | Intel desk | Reads the polarity and strength of the news, and picks what is worth a deep read or a post | News sentiment researcher |
 | Rooster | Open bell | Looks once at each open: how the stretch went and what to watch next | Sell-side intraday strategist |
-| Dog | Positioning desk | Reads positioning and funding: is leverage building or unwinding, and who pays | Derivatives positioning analyst |
+| Dog | [Positioning desk](./docs/product/dog-cockpit.md) | Reads positioning and funding: is leverage building or unwinding, and who pays | Derivatives positioning analyst |
 | Pig | Trading desk (not enabled yet) | Explains what a position means and what can be done — no levels | Short-term trader |
 
 The twelve are not written from character sketches: **each one is built around the industry standard of its

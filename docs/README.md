@@ -114,6 +114,7 @@ time. See [Status and limitations](reference/status-and-limitations.md).
 - [Multi-agent chat](./product/multi-agent-chat.md)
 - [Talking to the AI from your phone](./product/mobile-channel.md)
 - [The Snake's newsroom](./product/newsroom.md)
+- [The Dog's perp cockpit](./product/dog-cockpit.md)
 - [Architecture](./platform/architecture.md)
 - [Roadmap](../ROADMAP.md)
 - [Git workflow](./development/git-workflow.md)

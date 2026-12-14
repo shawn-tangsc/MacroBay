@@ -101,6 +101,7 @@ Windows x64 安装器可构建、可发布，未做真机安装验收（缺 Wind
 - [多 agent 协作聊天室](./product/multi-agent-chat.zh-CN.md)
 - [在手机上跟 AI 交互](./product/mobile-channel.zh-CN.md)
 - [巳蛇的新闻编辑部](./product/newsroom.zh-CN.md)
+- [戌狗的合约驾驶舱](./product/dog-cockpit.zh-CN.md)
 - [架构](./platform/architecture.zh-CN.md)
 - [路线图](../ROADMAP.zh-CN.md)
 - [Git 工作流](./development/git-workflow.zh-CN.md)
