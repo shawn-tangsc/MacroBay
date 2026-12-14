@@ -99,9 +99,9 @@ describe('the layers we draw ourselves', () => {
     // 头端亮芯仍占头端 10°，但现在是渐变里的第一条停靠点（不再是单独一块 path）。
     expect(clockCardGeometry.flow.headCoreDegrees).toBe(10)
     expect(clockFlowStyleVars()['--mi-clock-flow-gradient']).toContain('78%, white) 100%')
-    // 8 秒一圈；减弱动效时停转但仍可见（不是 display:none）。
-    expect(CSS).toMatch(/\.mi-clock__orbit \{[^}]*animation: mi-clock-spin 8s linear infinite/u)
-    expect(CSS).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.mi-clock__orbit \{ animation: none; \}\s*\}/u)
+    // 8 秒播一次后停在 180deg（亮端朝下，不是继续常驻转）；减弱动效时同样停在终态、仍可见（不是 display:none）。
+    expect(CSS).toMatch(/\.mi-clock__orbit \{[^}]*animation: mi-clock-spin 8s linear 1 forwards/u)
+    expect(CSS).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.mi-clock__orbit \{ animation: none; transform: rotate\(180deg\); \}\s*\}/u)
   })
 
   /** 我们自己**不画任何圆点**（底部那颗按钮也不需要）。 */
