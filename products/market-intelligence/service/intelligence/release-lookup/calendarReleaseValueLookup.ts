@@ -43,9 +43,21 @@ export function searchPortFromPlatform(
   return async (request) => searchWeb({ keywords: [...request.keywords] })
 }
 
+/** 正文抓取端口：只收 url 列表、只回结果（与检索同一个形状，不另造契约）。 */
+export type ReleaseValueBodyFetchPort = (
+  request: Readonly<{ urls: readonly string[] }>
+) => Promise<Readonly<{ results: readonly Readonly<{ title?: string; url: string; content: string }>[] }>>
+
 export type CalendarReleaseValueLookupDeps = Readonly<{
   /** 没接搜索（或没开）时一次都不发。 */
   searchWeb?: ReleaseValueSearchPort
+  /**
+   * **摘要里没有值时，对前几条候选页再读一次正文**（AI分析 2026-12-14 A 实验）：
+   * 数据商日历页把「Actual 472 / 预期 469」印在**表格**里，摘要只给叙述句，抽不出「测度 + 数」，
+   * 而正文里明明有。只对「摘要抽不出值」的前 `bodyFetchLimit` 条做，且**失败按旁路**——
+   * 抓不到就当这一轮还是没找到，不许把已有判据弄坏，也不许把抓取失败写成「网上没有」。
+   */
+  fetchUrls?: ReleaseValueBodyFetchPort
   /** 开关 + 授权 + 供应商就绪，由调用方合成一个判断；每个期望都重判（长跑里可能被关掉）。 */
   enabled?: () => Promise<boolean>
   /** `enabled()` 为 false 时**具体是哪一档**（开关关 / 没授权 / 供应商没就绪 / 没接线）。 */
@@ -159,6 +171,9 @@ export function prioritizeByStatedPeriod<T extends Readonly<{ title?: string; ur
 
 const monthNames = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'] as const
 
+/** 一次最多读几页正文：每个候选 +1 次请求（实测约 2 秒），只补前几条。 */
+export const releaseValueBodyFetchLimit = 3
+
 /** 原文里「这个测度 = 一个数」的那一行；读不到返回 `undefined`。 */
 export function statedMeasureValue(content: string, measure: ReleaseValueMeasure): string | undefined {
   const words = measureWords[measure].map((word) => word.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')).join('|')
@@ -229,30 +244,68 @@ export function createCalendarReleaseValueLookup(
     const evidence: ReleaseValueEvidence[] = []
     /** 记下每一条被否掉的判据名：`value-rejected-by-rule` 要能说清是「期次不符」还是「片段没数」。 */
     const rejected: string[] = []
-    for (const result of results) {
-      const content = typeof result.content === 'string' ? result.content : ''
-      const value = statedMeasureValue(content, expectation.measure)
+    /**
+     * **摘要与正文走同一条判据**：抽数、测度对齐、期次与片段校验只写这一次。
+     * 两处各写一套的话，正文那条早晚与摘要那条分叉（这正是「同一事实两处各算一遍」那一族）。
+     */
+    const tryContent = (content: string, url: string): 'no-value' | 'rejected' | 'ok' => {
+      const text = content.replace(/\s+/gu, ' ')
+      const value = statedMeasureValue(text, expectation.measure)
       /**
        * **测度对齐，不是猜数**（用户 2026-12-11）：要年率、片段只说月率时，那个数是另一件事，
-       * 取它就是把月率写成年率。只在「片段明确说了另一种口径、且没说到要的这一种」时拒。
+       * 取它就是把月率写成年率。只在「片段明确说了另一种口径、且没说到要这一种」时拒。
        */
-      if (value !== undefined && statesOtherQualifier(content, expectation.metricKey)) continue
-      if (value === undefined) continue
+      if (value !== undefined && statesOtherQualifier(text, expectation.metricKey)) {
+        rejected.push('metric-mismatch')
+        return 'rejected'
+      }
+      if (value === undefined) return 'no-value'
       const validation = validateReleaseValueEvidence({
         value,
-        url: result.url,
+        url,
         fetchedAt,
-        snippet: excerptAround(content, value),
+        snippet: excerptAround(text, value),
         /**
          * 期次与指标由**原文**给：原文没说期次就是没确认，交给校验判 period-mismatch。
          * 取的是**这个数值旁边**那一处期次，不是全文第一个（2026-12-14 真机：数据商页把发布时刻
          * 写在最前面，取第一个就把发布月当成了数据期次，页面明明写着实际值也被判 period-mismatch）。
          */
-        period: periodStatedForValue(content, value, expectation.releaseDate, expectation.period) ?? '',
+        period: periodStatedForValue(text, value, expectation.releaseDate, expectation.period) ?? '',
         metricKey: expectation.metricKey
       }, expectation)
-      if (validation.ok) evidence.push(validation.evidence)
-      else rejected.push(validation.reason)
+      if (validation.ok) { evidence.push(validation.evidence); return 'ok' }
+      rejected.push(validation.reason)
+      return 'rejected'
+    }
+    /** 摘要抽不出值的那几条（按现有排序，前几条才算）：正文那一跳只补它们。 */
+    const withoutValue: Array<Readonly<{ title?: string; url: string }>> = []
+    for (const result of results) {
+      const outcome = tryContent(typeof result.content === 'string' ? result.content : '', result.url)
+      if (outcome === 'no-value') withoutValue.push({ ...(result.title === undefined ? {} : { title: result.title }), url: result.url })
+    }
+    /**
+     * **正文那一跳**（2026-12-14）：只对摘要没有值的候选、只前几条、只在注入时做。
+     * 抓取失败按旁路：记一行具名日志，这一轮仍是 `not-found`，绝不把「抓不到」写成「网上没有」，
+     * 也不回退成别的理由（`not-found` 本来就该由下一小时再试）。
+     */
+    if (evidence.length === 0 && deps.fetchUrls !== undefined && withoutValue.length > 0) {
+      const urls = withoutValue.slice(0, releaseValueBodyFetchLimit).map((entry) => entry.url)
+      try {
+        const bodies = await deps.fetchUrls({ urls })
+        for (const body of bodies.results ?? []) {
+          if (typeof body.url !== 'string' || body.url === '') continue
+          tryContent(typeof body.content === 'string' ? body.content : '', body.url)
+        }
+      } catch (error) {
+        // 抓取这一跳自己出错：与「网上没有」分开记，但结论不变（这一轮没找到）。
+        deps.log?.({
+          marker: 'macro-calendar.web-backfill.body-fetch-failed',
+          measure: expectation.measure,
+          stage: 'results-without-value',
+          results: urls.length,
+          top: [error instanceof Error ? error.message.slice(0, 60) : 'threw']
+        })
+      }
     }
 
     if (evidence.length === 0) {

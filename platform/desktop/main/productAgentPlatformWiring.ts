@@ -18,7 +18,7 @@ import type {
 } from '../../ai/agent-platform/productTools/productAgentToolSchemas'
 import type { AskOtherResult } from './bypassEmbed/askBotCrossAsk'
 import { platformAskBotHandle } from './composition/askBotPlatformTool'
-import type { WebSearchResponse, WebSearchSearchKeywordsRequest } from '../../ai/web-search/contracts/webSearchContracts'
+import type { WebSearchFetchUrlsRequest, WebSearchResponse, WebSearchSearchKeywordsRequest } from '../../ai/web-search/contracts/webSearchContracts'
 import type { WebSearchService } from '../../ai/web-search/runtime/WebSearchService'
 
 /**
@@ -54,6 +54,11 @@ export type ProductAgentPlatformDeps = {
    * 只读、不写设置、不改变既有 IPC 面。
    */
   searchWeb?: (request: WebSearchSearchKeywordsRequest) => Promise<Pick<WebSearchResponse, 'results'>>
+  /**
+   * 只读正文抓取（2026-12-14）：检索摘要里**没有值**时，对前几条候选页再读一次正文。
+   * 与 `searchWeb` 同一条通道、同一份开关与授权；只读，不写设置。
+   */
+  fetchUrls?: (request: WebSearchFetchUrlsRequest) => Promise<Pick<WebSearchResponse, 'results'>>
   invokeProductAgentTool?: (
     state: AgentStoreState,
     input: ProductAgentToolInvokeInput
@@ -115,6 +120,7 @@ export function composeProductAgentPlatformDeps(source: ProductAgentPlatformSour
     updateAgent: (agentId, patch) => agentServices.agents.update(agentId, patch),
     isWebSearchProviderReady: source.isAgentWebSearchProviderReady,
     searchWeb: (request) => webSearchService.searchKeywords(request),
+    fetchUrls: (request) => webSearchService.fetchUrls(request),
     invokeProductAgentTool: (state, input) => source.productAgentToolRuntimeService.invokeTool(state, input),
     invokeProductIpc: (productId, method, payload) => source.productIpcRegistry.invoke(productId, method, payload),
     askOtherBot: async (goal) => {

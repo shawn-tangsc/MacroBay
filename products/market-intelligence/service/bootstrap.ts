@@ -31,6 +31,8 @@ import { createOxDivisionMemberFileStorage } from './intelligence/macro-calendar
 import { recordDragonHallEntry } from './intelligence/analysis/analysisDragonHallEntry'
 import { registerCrossAssetIpc } from './intelligence/cross-asset/registerCrossAssetIpc'
 import { currentReaderTimeZone, getIntelligenceModule, getIntelligenceProductDataDir } from './intelligence/intelligenceModule'
+import { webSearchHooksOf } from './intelligence/webSearchHooksOf'
+import { chainSourceToggle } from './wiring/sourceToggleChain'
 import { createBtcDayCloseReader } from './intelligence/public-query/btcDayCloseReader'
 import { registerIntelligenceIpc } from './intelligence/ipc/registerIntelligenceIpc'
 import { createNotificationTestWiring } from './intelligence/ipc/notificationTestWiring'
@@ -198,9 +200,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     updateAgentSession: deps.updateAgentSession,
     deleteAgentSessions: deps.deleteAgentSessions,
     updateAgent: deps.updateAgent,
-    isWebSearchProviderReady: deps.isWebSearchProviderReady,
-    // 平台只读搜索透传（2026-12-10 真因：以前没转，丑牛取证永远 no-means）；deps 没给就不带这个键。
-    ...(deps.searchWeb === undefined ? {} : { searchWeb: deps.searchWeb }),
+    ...webSearchHooksOf(deps), // 平台联网三条口（就绪/检索/正文抓取）：deps 没给就不带键。
     // 通知运行时是平台单例，等用的时候再取：装配完成在注册产品服务之后。
     submitNotification: async (request) => getNotificationRuntime().submit(request),
     // 读者点「推送到手机」时走这条：平台只重投那一条已有记录，不新建、不改内容。
@@ -340,12 +340,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     readOptionsExpiryFetchFailure: () => readOptionSkewFetchFailureCode?.(), valueOverrides: macroCalendarBackend.valueOverrides,
     // 读者改过的发布时刻（用户 2026-12-10）：月格/当日列表/播报与本文件的写入口共用同一层覆盖。
     releaseTimeOverrides: macroCalendarBackend.releaseTimeOverrides,
-    /* **链式登记**：一个源可能有多条 listener（偏斜的排期 + 日历的开关缓存），
-       直接 `set` 会把先登记那条挤掉——那正是「拨了开关、偏斜作业不动」的来源。 */
-    onSourceToggle: (sourceId, refresh) => {
-      const previous = sourceEnableListeners.get(sourceId)
-      sourceEnableListeners.set(sourceId, () => { previous?.(); void refresh() })
-    },
+    onSourceToggle: chainSourceToggle(sourceEnableListeners),
   })
   const blsScheduleAndLatestValues = createBlsScheduleAndLatestValuesSyncWorkflow({
     schedule: macroCalendarBackend.blsEmploymentSchedule,

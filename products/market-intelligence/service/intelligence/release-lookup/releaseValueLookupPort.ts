@@ -21,6 +21,12 @@ import {
 export type ReleaseValueLookupHooks = Readonly<{
   isWebSearchProviderReady?: () => Promise<boolean>
   searchWeb?: (request: WebSearchSearchKeywordsRequest) => Promise<Pick<WebSearchResponse, 'results'>>
+  /**
+   * 只读正文抓取（2026-12-14）：摘要里没有值时再读一次候选页正文。
+   * 与 `searchWeb` 同一条通道、同一份开关与授权；没接线就是「不做这一跳」，不是失败。
+   */
+  fetchUrls?: (request: import('@platform/ai/web-search').WebSearchFetchUrlsRequest)
+    => Promise<Pick<WebSearchResponse, 'results'>>
 }>
 
 export type ReleaseValueLookupSettingsView = Readonly<{
@@ -98,6 +104,9 @@ export function createReleaseValueLookupFromHooks(input: Readonly<{
     searchWeb: access.searchWeb,
     enabled: access.enabled,
     disabledReason: access.refusal,
+    ...(input.hooks?.fetchUrls === undefined ? {} : {
+      fetchUrls: async (request) => input.hooks!.fetchUrls!({ urls: [...request.urls] })
+    }),
     ...(input.now === undefined ? {} : { now: input.now }),
     ...(input.log === undefined ? {} : { log: input.log })
   })

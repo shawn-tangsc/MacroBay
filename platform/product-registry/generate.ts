@@ -318,6 +318,8 @@ export type ProductServiceDependencies = {
   isWebSearchProviderReady?: () => Promise<boolean>
   /** 只读搜索入口（产品侧缺值时取一次）；宿主透传平台 WebSearchService，产品不自己发请求。 */
   searchWeb?: (request: import('@platform/ai/web-search').WebSearchSearchKeywordsRequest) => Promise<Pick<import('@platform/ai/web-search').WebSearchResponse, 'results'>>
+  /** 只读正文抓取：摘要没有值时的第二跳，与 searchWeb 同一条通道（2026-12-14）。 */
+  fetchUrls?: (request: import('@platform/ai/web-search').WebSearchFetchUrlsRequest) => Promise<Pick<import('@platform/ai/web-search').WebSearchResponse, 'results'>>
   invokeProductAgentTool?: (
     state: AgentStoreState,
     input: ProductAgentToolInvokeInput

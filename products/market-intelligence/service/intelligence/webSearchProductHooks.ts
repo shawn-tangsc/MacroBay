@@ -14,6 +14,9 @@ import { createBriefingMacroWebRead, type BriefingMacroWebRead } from './daily-b
 export type WebSearchProductHooks = Readonly<{
   isWebSearchProviderReady?: () => Promise<boolean>
   searchWeb?: (request: WebSearchSearchKeywordsRequest) => Promise<Pick<WebSearchResponse, 'results'>>
+  /** 只读正文抓取（2026-12-14）：摘要没有值时的第二跳，与 `searchWeb` 同一通道。 */
+  fetchUrls?: (request: import('@platform/ai/web-search').WebSearchFetchUrlsRequest)
+    => Promise<Pick<WebSearchResponse, 'results'>>
 }>
 
 /**

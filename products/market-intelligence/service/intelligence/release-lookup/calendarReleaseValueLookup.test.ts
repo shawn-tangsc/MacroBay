@@ -302,3 +302,73 @@ describe('年率与月率不许混用', () => {
     expect(mom).not.toContain('year-over-year')
   })
 })
+
+describe('正文那一跳（摘要没有值时再读正文）', () => {
+  /**
+   * 真响应样本（AI分析 2026-12-14 A 实验，energyexch / broker-radar 那一类数据商日历页）：
+   * 摘要只有叙述句「Rig count rose to 472」，而**正文表格**里印着 `Actual 472`。
+   * 这一跳只补「摘要抽不出值」的前几条候选；判据仍是同一处（期次、测度、片段含数）。
+   */
+  const rigExpectation: ReleaseValueExpectation = {
+    country: 'US', metricKey: 'evt.oil-rig-count', metricName: 'Oil rig count',
+    period: '2026-12-11', releaseDate: '2026-12-11', measure: 'actual'
+  }
+  const snippetOnlyNarrative = {
+    title: 'Baker Hughes rig count', url: 'https://www.energyexch.com/rigs',
+    content: 'The US oil rig count rose to 472 this week, from 471.'
+  }
+  const bodyWithTable = {
+    title: 'Baker Hughes rig count', url: 'https://www.energyexch.com/rigs',
+    content: 'Release date 2026-12-11\nActual 472\nForecast 469\nPrevious 471'
+  }
+
+  it('① 注入 fetchUrls：摘要没值 → 读正文 → found（值/域名/URL 都来自那一次真响应）', async () => {
+    const searchWeb = vi.fn(async () => ({ results: [snippetOnlyNarrative] }))
+    const fetchUrls = vi.fn(async () => ({ results: [bodyWithTable] }))
+    const service = createCalendarReleaseValueLookup({ searchWeb, fetchUrls, now })
+    const result = await service(rigExpectation)
+    expect(fetchUrls).toHaveBeenCalledTimes(1)
+    // 入参形状照平台那一跳：只有 urls 数组。
+    expect((fetchUrls.mock.calls[0] as unknown as [Readonly<{ urls: readonly string[] }>])[0])
+      .toEqual({ urls: [snippetOnlyNarrative.url] })
+    expect(result.state).toBe('found')
+    if (result.state !== 'found') return
+    expect(result.evidence).toMatchObject({ value: '472', domain: 'www.energyexch.com', url: snippetOnlyNarrative.url })
+  })
+
+  it('② 没注入：行为与现在完全一样（0 次抓取，仍按摘要判 not-found）', async () => {
+    const searchWeb = vi.fn(async () => ({ results: [snippetOnlyNarrative] }))
+    const stage: string[] = []
+    const service = createCalendarReleaseValueLookup({ searchWeb, now, log: (line) => { stage.push(line.stage) } })
+    const result = await service(rigExpectation)
+    expect(result).toEqual({ state: 'unavailable', reason: 'not-found' })
+    expect(stage).toEqual(['results-without-value'])
+  })
+
+  it('③ 抓取抛错：记一行具名原因，结论仍是这一轮没找到（不判整次失败）', async () => {
+    const searchWeb = vi.fn(async () => ({ results: [snippetOnlyNarrative] }))
+    const fetchUrls = vi.fn(async () => { throw new Error('extract-upstream-429') })
+    const lines: string[] = []
+    const service = createCalendarReleaseValueLookup({ searchWeb, fetchUrls, now,
+      log: (line) => { lines.push(line.marker) } })
+    await expect(service(rigExpectation)).resolves.toEqual({ state: 'unavailable', reason: 'not-found' })
+    expect(lines).toContain('macro-calendar.web-backfill.body-fetch-failed')
+  })
+
+  it('④ 摘要里已经有值时不再读正文（省一次请求）', async () => {
+    const searchWeb = vi.fn(async () => ({ results: [hit()] }))
+    const fetchUrls = vi.fn(async () => ({ results: [] }))
+    const service = createCalendarReleaseValueLookup({ searchWeb, fetchUrls, now })
+    await service(expectation)
+    expect(fetchUrls).not.toHaveBeenCalled()
+  })
+
+  it('⑤ 正文抽出来的数也要过期次/测度判据（不是「抓到就用」）', async () => {
+    const searchWeb = vi.fn(async () => ({ results: [snippetOnlyNarrative] }))
+    // 正文说了另一个期次的数：判据不许放松。
+    const fetchUrls = vi.fn(async () => ({ results: [{ ...bodyWithTable,
+      content: 'Release date 2026-11-07\nActual 468\nForecast 469' }] }))
+    const service = createCalendarReleaseValueLookup({ searchWeb, fetchUrls, now })
+    expect(await service(rigExpectation)).toEqual({ state: 'unavailable', reason: 'not-found' })
+  })
+})
