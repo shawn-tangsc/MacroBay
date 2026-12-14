@@ -165,7 +165,9 @@ describe('从观测表回填标准表', () => {
     const first = backfillStandardRowsFromObservations(database)
     const afterFirst = standardRows(database)
     const second = backfillStandardRowsFromObservations(database)
-    expect({ ...second, written: 0 }).toEqual({ ...first, written: 0 })
+    // 第二遍：内容没变，一笔都不写（`written` 0、`skippedUnchanged` 2）。其余口径必须与第一遍完全一致。
+    expect({ ...second, written: 0, skippedUnchanged: 0 }).toEqual({ ...first, written: 0, skippedUnchanged: 0 })
+    expect(second.skippedUnchanged).toBe(2)
     expect(afterFirst).toHaveLength(2)
     expect(standardRows(database)).toEqual(afterFirst)
     // 工作清单也要幂等：`unmapped` 主键带 `detected_at`，重放时不许用新时间戳再记一遍。
@@ -562,7 +564,9 @@ describe('事件行按事件当天写期次（#85）', () => {
     expect(periods(database)).toEqual([{ metric_key: '["45125",78986]', period_key: '2026-11-23' }])
     const second = backfillStandardRowsFromObservations(database,
       { providerId: '0xrouter', observedAt: '2026-11-24T03:00:00.000Z' })
-    expect(second.written).toBeGreaterThan(0)
+    // 第二遍**内容没变就不写**（2026-12-14）：`written` 归 0 是收敛，行数仍是一行。
+    expect(second.written).toBe(0)
+    expect(second.skippedUnchanged).toBe(1)
     expect(periods(database)).toHaveLength(1)
   })
 

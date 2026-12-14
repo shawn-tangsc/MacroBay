@@ -410,3 +410,105 @@ describe('同码同期闸门：改期之后同日重发也要拦住', () => {
     database.close()
   })
 })
+
+/**
+ * **内容没变就不写**（2026-12-14，Chief 定）。
+ *
+ * 判据是「把这一笔写下去，库里这一行会不会有任何**内容**变化」。真库实测启动那一轮 3304 行里
+ * 只有约 44 行值真的变了，其余 98.7% 是空写。这里钉住三件事：不变就整行不写（不 upsert、不写审计）、
+ * 但 `observed_at` 必须照推（新鲜度只读 `max(observed_at)`）、值真变了必须照写。
+ */
+describe('内容没变就不写', () => {
+  const official = (over: Record<string, unknown> = {}) => ({
+    countryCode: 'US', metricKey: 'US.CORE_CPI.NSA.YOY', periodKey: '2026-10', scheduledDate: '2026-11-10',
+    scheduledAt: '2026-11-10T13:30:00.000Z', sourceEventId: '["214585",78721]', kind: 'indicator' as const,
+    identityKind: 'code' as const, status: 'published' as const,
+    actual: '3.7%', previous: '3.4%',
+    // 来源说了这条值是什么时候看到的：同一份历史重放时这个时刻不变，所以内容真的没变。
+    dataObservedAt: '2026-11-10T12:30:00.000Z',
+    ...over
+  })
+  const write = (database: DatabaseSync, observedAt: string, over: Record<string, unknown> = {}) =>
+    dualWriteMeasureRows(database, { providerId: 'official', parserVersion: 'official-standard-rows-v1',
+      observedAt, rows: [official(over)] as never })
+  const stored = (database: DatabaseSync) => database.prepare(`select values_json, observed_at, parser_version,
+      value_state, data_observed_at from mi_calendar_events`).get() as
+    { values_json: string; observed_at: string; parser_version: string; value_state: string
+      data_observed_at: string }
+
+  it('同一笔内容再写一遍：written 0、skippedUnchanged 1，但 observed_at 照推、值不动', () => {
+    const database = new DatabaseSync(':memory:')
+    ensureCalendarStandardTables(database)
+    const first = write(database, '2026-11-10T12:31:00.000Z')
+    expect(first.written).toBe(1)
+    expect(first.skippedUnchanged).toBe(0)
+    const before = stored(database)
+
+    const second = write(database, '2026-11-10T12:35:00.000Z')
+    expect(second.failed).toBe(0)
+    expect(second.written).toBe(0)
+    expect(second.skippedUnchanged).toBe(1)
+    const after = stored(database)
+    // 内容是同一个：值、值区状态、解析版本都不许被空写推着走。
+    expect(after.values_json).toBe(before.values_json)
+    expect(after.value_state).toBe(before.value_state)
+    expect(after.parser_version).toBe(before.parser_version)
+    expect(after.data_observed_at).toBe(before.data_observed_at)
+    // 只有写入时刻前进：不推就等于把刚确认过的日历判成过期。
+    expect(after.observed_at).toBe('2026-11-10T12:35:00.000Z')
+    database.close()
+  })
+
+  it('值真的变了：照写，不算跳写', () => {
+    const database = new DatabaseSync(':memory:')
+    ensureCalendarStandardTables(database)
+    write(database, '2026-11-10T12:31:00.000Z')
+    const second = write(database, '2026-11-10T12:35:00.000Z', { actual: '3.8%' })
+    expect(second.written).toBe(1)
+    expect(second.skippedUnchanged).toBe(0)
+    expect(JSON.parse(stored(database).values_json)).toMatchObject({ actual: '3.8%' })
+    database.close()
+  })
+
+  it('整批提交失败：整批回滚，一笔都不留，并按整批失败上报', () => {
+    const database = new DatabaseSync(':memory:')
+    ensureCalendarStandardTables(database)
+    // 提交那一下炸掉（盘满、库被换走这类：不是某一行的错，是整批没落库）。
+    const commitFails = {
+      prepare: (sql: string) => database.prepare(sql),
+      exec: (sql: string) => {
+        if (sql === 'commit') throw new Error('disk I/O error')
+        return database.exec(sql)
+      },
+      get isTransaction() { return database.isTransaction }
+    } as unknown as DatabaseSync
+    const counts = dualWriteMeasureRows(commitFails, { providerId: 'official',
+      parserVersion: 'official-standard-rows-v1', observedAt: '2026-11-10T12:31:00.000Z',
+      rows: [official()] as never })
+    expect(database.prepare('select count(*) n from mi_calendar_events').get()).toMatchObject({ n: 0 })
+    expect(database.isTransaction).toBe(false)
+    expect(counts.written).toBe(0)
+    expect(counts.failed).toBe(1)
+    expect(counts.firstErrorCode).toBe('standard-write-failed')
+    expect(counts.firstErrorMessage).toContain('disk I/O error')
+    database.close()
+  })
+
+  it('单行坏不整批回滚：坏行记失败，好行照常落库', () => {
+    const database = new DatabaseSync(':memory:')
+    ensureCalendarStandardTables(database)
+    const counts = dualWriteMeasureRows(database, { providerId: 'official',
+      parserVersion: 'official-standard-rows-v1', observedAt: '2026-11-10T12:31:00.000Z',
+      rows: [
+        official(),
+        // 数值列写入口只校验不解析：非法形状当场抛，这一笔不许落库。
+        official({ metricKey: 'US.ADP.SA.CHANGE', sourceEventId: 'official-2', numericJson: 'not json' })
+      ] as never })
+    expect(counts.written).toBe(1)
+    expect(counts.failed).toBe(1)
+    expect(counts.firstErrorCode).toBe('standard-write-failed')
+    expect(counts.firstErrorMessage).toContain('numeric-json-invalid')
+    expect(database.prepare('select count(*) n from mi_calendar_events').get()).toMatchObject({ n: 1 })
+    database.close()
+  })
+})

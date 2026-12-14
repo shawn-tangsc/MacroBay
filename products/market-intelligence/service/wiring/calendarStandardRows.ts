@@ -153,7 +153,9 @@ export function syncOfficialStandardRowsAtStartup(input: Readonly<{
       ...(input.writeLayer === undefined ? {} : { writeLayer: input.writeLayer }),
       log: (level, event, fields) => { input.log?.(level, event, fields) }
     })
-    report(`[macro-calendar] 官方发布入标准表：${months.join('/')} 读到 ${synced.revisions} 条、写入 ${synced.written} 条、失败 ${synced.failed} 条、数值解析不出 ${synced.numericUnparsed} 条`)
+    // **空写要单独报一个数**（2026-12-14）：内容没变就整行不写，所以「写入 0 条」是正常的收敛态，
+    // 不是没干活——两件事必须在一行里分开说，否则下一个人会把它读成写库失败。
+    report(`[macro-calendar] 官方发布入标准表：${months.join('/')} 读到 ${synced.revisions} 条、写入 ${synced.written} 条、内容未变跳过 ${synced.skippedUnchanged} 条、失败 ${synced.failed} 条、数值解析不出 ${synced.numericUnparsed} 条`)
     // **官方历史回放（S1）挂在这里**：同一个启动点、同一套「失败不阻断启动」的语义。
     // 带版本标记（迁移 12），跑过一次就跳过；bootstrap 一行都不用新增。
     try {

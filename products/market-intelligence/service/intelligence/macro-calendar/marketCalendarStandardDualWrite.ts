@@ -9,13 +9,14 @@ const EVENT_KINDS: readonly string[] = ['central-bank-activity', 'financial-even
 import { describeCalendarWriteError } from './marketCalendarWriteErrorText'
 import { resolveSameSourceIdentityTarget } from './marketCalendarSameIdentityWrite'
 import { duplicatePeriodVerdict } from './marketCalendarStandardDuplicateGuard'
-import { calendarStandardTablePolicy, findCalendarStandardRowBySource, hasActualValue, promoteCalendarStandardRowToCode,
+import { calendarStandardTablePolicy, findCalendarStandardRowBySource, promoteCalendarStandardRowToCode,
   recordCalendarSourceId, recordCalendarUnmapped, upsertCalendarStandardRow,
   CalendarValueShapeError, type CalendarIdentityKind, type CalendarReleaseStatus,
   type CalendarUnmappedReason } from './marketCalendarStandardTable'
 import { logSourceIdOverwriteSummary, type SourceIdOverwritePayload } from './marketCalendarSourceIdAudit'
-import type { CalendarValueField } from './marketCalendarValueRevisionAudit'
 import { planCalendarStandardValueMerge, recordCalendarStandardValueAudit } from './calendarStandardValueMerge'
+import { contentUnchanged, readStoredStandardRow, touchCalendarStandardRowSeen }
+  from './marketCalendarStandardRowSnapshot'
 
 /**
  * 观测行 → 标准行的**双写**（S1：只写不读，读取路径一个字节不动）。
@@ -50,6 +51,15 @@ export type DualWriteCounts = Readonly<{
   firstErrorCode?: 'standard-write-failed' | 'value-shape-rejected'
   /** 第一条失败的**错误原文**（截断 200 字符、压成一行）：只有码没有原文时，五天里没人看得出是 UNIQUE。 */
   firstErrorMessage?: string
+  /**
+   * 库里这一行**内容没变**、因此一笔都没写的行数（2026-12-14）。
+   *
+   * 为什么要它：启动那次全量回填 3304 行里只有约 44 行值真的变了，其余 98.7% 是空写
+   * （真库实测：连跑两轮都 `written: 3304`、`skippedExisting: 0`）。空写不但慢，
+   * 还会把修订表的 `last_seen_at` 与标准行的 `observed_at` 一起推着走，让「更新于」看着一直在动。
+   * 它与 `skippedExisting`（**别的来源**已经写过这一格）是两个不同的事实，分开计数。
+   */
+  skippedUnchanged: number
 }>
 
 /**
@@ -100,6 +110,24 @@ export function dualWriteMeasureRows(
   let firstErrorMessage: string | undefined
   // 「真的把行上的发布 id 改掉了」的次数：**每轮汇总一行**，不逐行打（启动日志一分钟 1190 条就是逐行打出来的）。
   const sourceIdOverwrites: SourceIdOverwritePayload[] = []
+  let skippedUnchanged = 0
+  /**
+   * **整批一个事务**（2026-12-14）。
+   *
+   * autocommit 下每条语句各自一次提交、各自一次 fsync：真库副本实测这一批 4617 条发布 /
+   * 3304 行要 **11,189 次提交、10.5 秒**；包成一个事务后同一批 **5.8 秒**（关掉 fsync 只省 4.1 秒，
+   * 说明慢的正是「每条语句一次提交」这件事，不是解析映射——dry-run 只花 159ms）。
+   *
+   * **失败语义不变**：单行失败仍然只记 `failed` 后继续，**不整批回滚**——单行坏不能把好行一起丢掉。
+   * 行级 try/catch 已经兜住了行级失败；能穿到这里的只有非行级错误（例如库被关掉），
+   * 那种情况回滚并原样抛出。
+   *
+   * 已经在别的事务里时（`marketCalendarOfficialHistoryReplay` 就整段包着事务调这里）不另开一层：
+   * SQLite 不支持嵌套 `begin`，也不该在这里替调用方决定何时提交。
+   */
+  const ownsTransaction = database.isTransaction !== true
+  if (ownsTransaction) database.exec('begin')
+  try {
   for (const incoming of input.rows) {
     try {
       let row = incoming
@@ -216,13 +244,17 @@ export function dualWriteMeasureRows(
         firstScheduledDate: resolved?.firstScheduledDate ?? existing?.firstScheduledDate
           ?? rescheduledTo ?? row.scheduledDate
       }
-      const existingValues = readValuesJson(database, targetIdentity)
       /**
-       * **审计用的旧值按「目标身份」取，不是按源内发布 id**（用户 2026-11-20）：
-       * 不同来源写同一格时 `findCalendarStandardRowBySource` 找不到（sourceEventId 不同），
-       * 但库里那一格已经有值——按 id 取会把 before 记成 null，审计就说了假话。
+       * **一次读齐「库里这一行现在长什么样」**（2026-12-14）。
+       *
+       * 审计用的旧值必须按**目标身份**取，不是按源内发布 id（用户 2026-11-20）：不同来源写同一格时
+       * `findCalendarStandardRowBySource` 找不到（sourceEventId 不同），按 id 取会把 before 记成 null。
+       * 这里原本连着读两次同一个查询（其中 `priorValues` 算了但从未被用到），一轮 3304 行就是
+       * 6608 次多余查询。现在一次读回「值 + 值区状态 + 排期 + 档 + 来源两列 + 数值列 + 值来源集合」，
+       * 既喂合并判定，也喂下面「内容没变就不写」——同一把尺，不各读一份。
        */
-      const priorValues = readValuesJson(database, targetIdentity)
+      const stored = readStoredStandardRow(database, targetIdentity)
+      const existingValues = stored?.values ?? {}
       /**
        * 字段级判定**只此一处**（`calendarStandardValueMerge`）：值与 decision 同一处产出，
        * 不许「算一次值、再猜一次为什么没写」。补值那条路走的是同一个函数。
@@ -237,6 +269,37 @@ export function dualWriteMeasureRows(
         ...(options?.onError === undefined ? {} : { onError: options.onError })
       })
       const writable = plan.values
+      /**
+       * **内容没变就不写**（2026-12-14，Chief 定）。
+       *
+       * 判据是「把这一笔写下去，库里这一行会不会有任何**内容**变化」。不变就整行跳过：不 upsert、
+       * 不写台账、不补审计——真库实测这一批 3304 行里只有约 44 行值真的变了，其余都是空写。
+       *
+       * 判据必须**保守**：任何一条说不准（读不出来、JSON 解不开、身份要动、来源要换）都退回写入。
+       * 「多写一次」只是慢，「少写一次」是丢数据，两者代价不对称。
+       *
+       * `observed_at` 是唯一例外：它是**写入时刻**，跳过时另用一条 UPDATE 推它（见下面的
+       * `touchCalendarStandardRowSeen`）——新鲜度判定只读 `max(observed_at)`（用户 2026-11-16 定死），
+       * 不推就等于把「刚确认过的日历」判成过期。`parser_version` 同理，只随真正写入前进。
+       */
+      const unchanged = stored !== undefined && frozen === undefined && rescheduledTo === undefined
+        && !(existing !== undefined && existing.identityKind === 'source' && row.identityKind !== 'source')
+        && existing?.metricKey === targetIdentity.metricKey
+        && existing?.periodKey === targetIdentity.periodKey
+        && contentUnchanged({
+          stored, row, plan,
+          providerId: input.providerId,
+          parserVersion: input.parserVersion,
+          identity: targetIdentity,
+          timePrecision: row.timePrecision ?? (row.scheduledAt === undefined || row.scheduledAt.endsWith('T00:00:00.000Z') ? 'date' : 'minute'),
+          // 写入口的兜底同一个：没给数据时刻就按本次观察时刻算（`upsertCalendarStandardRow` 里那一行）。
+          dataObservedAt: row.dataObservedAt ?? input.observedAt
+        })
+      if (unchanged) {
+        touchCalendarStandardRowSeen(database, targetIdentity, input.observedAt)
+        skippedUnchanged += 1
+        continue
+      }
       // **原地转正**：原来用源内 id 撑着的那一行，现在有标准码了 → 改这一行的码，不新增行。
       //
       // 但**只在能证明这一改不会撞身份时**才做（真库 11-24 起每天 222 次写库失败的根因）：
@@ -323,67 +386,34 @@ export function dualWriteMeasureRows(
       options?.onError?.((error as Error)?.message ?? 'unknown')
     }
   }
+  } catch (error) {
+    if (ownsTransaction) {
+      try { database.exec('rollback') } catch { /* 保留原始错误 */ }
+    }
+    throw error
+  }
+  if (ownsTransaction) {
+    try {
+      database.exec('commit')
+    } catch (error) {
+      try { database.exec('rollback') } catch { /* 保留原始错误 */ }
+      // 整批没提交成功＝这一批一行都没进库。不抛（会打断采集回调、把「写库失败」变成「采集失败」），
+      // 但必须看得见：记成这一批全部失败，调用方照常上报。
+      failed += written
+      written = 0
+      firstErrorCode ??= 'standard-write-failed'
+      firstErrorMessage ??= describeCalendarWriteError(error)
+    }
+  }
   logSourceIdOverwriteSummary(sourceIdOverwrites)
   // 无法判别的旧行：一轮一行，不静默（它是「改排期冻结」唯一的退化口）。
   if (legacyUnjudged > 0) {
     console.warn(`[macro-calendar] 旧行无判别器 ${legacyUnjudged} 笔：同身份不同排期但 source_release_id 为 NULL，按老行为新建行`)
   }
   return { written, unmapped: reasons, failed, mergedSameDay, legacyUnjudged,
+    skippedUnchanged,
     ...(firstErrorCode === undefined ? {} : { firstErrorCode }),
     ...(firstErrorMessage === undefined ? {} : { firstErrorMessage }) }
-}
-
-/** 观测行的最小形状（draft 与已落库行都能满足）。 */
-type ObservationLike = Readonly<{
-  marketFactKey: string
-  kind?: string
-  displayName?: string
-  countryCode?: string
-  scheduledAt?: string
-  scheduledDate?: string
-  consensus?: Readonly<{ displayValue: string }>
-  providerPrevious?: Readonly<{ displayValue: string }>
-  providerActual?: Readonly<{ displayValue: string }>
-}>
-
-/**
- * 字段缺席 / 空串 → 不写；**零值不覆盖已有的非空值**。
- *
- * 用户口径原话是「空值、零值不覆盖实际有的值」，而「真实的 0 是合法值」（新增就业 0K、环比 0.0%）：
- * 两者合起来就是——**没有既有值时，真 0 照写；已经有非空值时，0 不许把它盖掉**。
- * 来源的 `status` 只用来判「这一行还没发布」：未发布却带 0 的，按占位处理，不写。
- */
-/** 非实际值字段（`previous` / `consensus`）：缺席与空串不写；零值不许盖掉已有非空值。 */
-function writableValue(value: string | undefined, existing: string | undefined): string | undefined {
-  if (value === undefined || value.trim() === '') return undefined
-  if (!isZeroValue(value)) return value
-  return existing === undefined || existing.trim() === '' ? value : undefined
-}
-
-/** 实际值：在上一行规则之外，**未发布行的 0 视为占位**（这一行还没有实际值可言）。 */
-function writableActual(value: string | undefined, status: CalendarReleaseStatus | undefined,
-  existing: string | undefined): string | undefined {
-  if (value === undefined || value.trim() === '') return undefined
-  if (isZeroValue(value) && status !== undefined && status !== 'published' && status !== 'unknown') return undefined
-  return writableValue(value, existing)
-}
-
-/** 已有行里的值（逐字段合并前用来判断「零值会不会盖掉真值」）。 */
-function readValuesJson(database: DatabaseSync, existing: Readonly<{ countryCode: string; metricKey: string
-  periodKey: string; firstScheduledDate: string }>): Readonly<Record<string, string | undefined>> {
-  try {
-    const row = database.prepare(`select values_json from ${calendarStandardTablePolicy.eventsTable}
-      where country_code = ? and metric_key = ? and period_key = ? and first_scheduled_date = ? limit 1`)
-      .get(existing.countryCode, existing.metricKey, existing.periodKey, existing.firstScheduledDate) as
-      { values_json: string } | undefined
-    return row === undefined ? {} : JSON.parse(row.values_json) as Record<string, string | undefined>
-  } catch { return {} }
-}
-
-/** `0` / `0.0` / `-0%` 这类：数值上是零，但要靠发布状态区分真零与占位零。 */
-function isZeroValue(value: string): boolean {
-  const numeric = Number(value.replace(/[%+,]/g, ''))
-  return Number.isFinite(numeric) && numeric === 0
 }
 
 const emptyReasons = (): Record<CalendarUnmappedReason, number> =>
@@ -433,4 +463,3 @@ function legacyUnjudgedBy(
     .get(toAlpha2Country(row.countryCode), row.metricKey, row.periodKey, row.scheduledDate)
   return legacy !== undefined
 }
-

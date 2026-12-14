@@ -174,7 +174,7 @@ export function writeOfficialSourceRows(database: DatabaseSync, input: Readonly<
   observedAt: string
   parserVersion: string
   onError?: (message: string) => void
-}>): Readonly<{ written: number; failed: number; numericUnparsed: number }> {
+}>): Readonly<{ written: number; failed: number; numericUnparsed: number; skippedUnchanged: number }> {
   const byProvider = new Map<string, ReturnType<typeof officialRevisionsToSourceRows>>()
   for (const revision of input.revisions) {
     const rows = byProvider.get(revision.providerId) ?? []
@@ -184,6 +184,7 @@ export function writeOfficialSourceRows(database: DatabaseSync, input: Readonly<
   let written = 0
   let failed = 0
   let numericUnparsed = 0
+  let skippedUnchanged = 0
   for (const [providerId, rows] of byProvider) {
     if (rows.length === 0) continue
     const counts = dualWriteMeasureRows(database, {
@@ -191,11 +192,13 @@ export function writeOfficialSourceRows(database: DatabaseSync, input: Readonly<
     }, input.onError === undefined ? undefined : { onError: input.onError })
     written += counts.written
     failed += counts.failed
+    // 同一身份这一批里出现多次、内容一字不差：只写第一次，其余算空写（不改这一批的语义）。
+    skippedUnchanged += counts.skippedUnchanged
     // 「展示串在、解析不出」按轮计数（方案 §3.2）：这是我们的问题，不能混进「源没给值」。
     // 按**值**计：一行三个值分别计，半截行也看得见（行上那个计数由行构造时给出）。
     numericUnparsed += rows.reduce((sum, row) => sum + (row.numericUnparsedFields ?? 0), 0)
   }
-  return { written, failed, numericUnparsed }
+  return { written, failed, numericUnparsed, skippedUnchanged }
 }
 
 /**
@@ -215,11 +218,13 @@ export function syncOfficialStandardRows(database: DatabaseSync, input: Readonly
   /** 写入层（用户 2026-11-19）：成功与失败都记一笔，与采集健康正交。 */
   writeLayer?: Pick<CalendarStandardWriteLayer, 'recordAttempt'>
   log?: (level: 'warn', event: string, fields?: Record<string, unknown>) => void
-}>): Readonly<{ revisions: number; written: number; failed: number; numericUnparsed: number }> {
+}>): Readonly<{ revisions: number; written: number; failed: number; numericUnparsed: number
+  skippedUnchanged: number }> {
   let revisions = 0
   let written = 0
   let failed = 0
   let numericUnparsed = 0
+  let skippedUnchanged = 0
   for (const month of input.months) {
     const monthStart = `${month}-01T00:00:00.000Z`
     const monthEndExclusive = `${nextMonthKey(month)}-01T00:00:00.000Z`
@@ -231,12 +236,13 @@ export function syncOfficialStandardRows(database: DatabaseSync, input: Readonly
     written += counts.written
     failed += counts.failed
     numericUnparsed += counts.numericUnparsed
+    skippedUnchanged += counts.skippedUnchanged
     // **两个写入点共用同一处**（`reportWriteFailure`）：provider 取这一批第一个 revision 的来源
     // （官方行按来源分批复写，一批里不会混源；真混了也只会记到第一个来源上，不编第二个）。
     reportWriteFailure(input.writeLayer, input.log, String(rows[0]?.providerId ?? 'official-standard-rows'),
       counts, input.asOf)
   }
-  return { revisions, written, failed, numericUnparsed }
+  return { revisions, written, failed, numericUnparsed, skippedUnchanged }
 }
 
 function nextMonthKey(month: string): string {

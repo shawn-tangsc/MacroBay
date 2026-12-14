@@ -141,8 +141,14 @@ describe('官方发布先进标准表（source 身份）', () => {
         releaseGroupKey: 'US.PCE.RELEASE.2026-M09', periodKey: '2026-M09',
         providerId: 'macro-calendar-bea', lifecycleState: 'scheduled', actual: undefined, previous: undefined })]
     })
-    // **按发布组展开**：CPI 组 4 行（排除两个指数水平）+ PCE 组 4 行 = 8，加上原本两条自己 = 10。
-    expect(counts).toEqual({ written: 12, failed: 0, numericUnparsed: 0 })
+    /**
+     * **按发布组展开**：CPI 组 4 行（排除两个指数水平）+ PCE 组 4 行 = 8，加上原本两条自己 = 10，
+     * 实际这一批 12 行。其中同一身份在一批里出现多次，内容一字不差的只写第一次（2026-12-14）：
+     * 12 = 写入 5 + 空写 7。**两个数相加才是「对上的行数」**——空写不是丢行。
+     */
+    expect(counts.written + counts.skippedUnchanged).toBe(12)
+    expect(counts.skippedUnchanged).toBe(7)
+    expect(counts).toMatchObject({ written: 5, failed: 0, numericUnparsed: 0 })
     const rows = database.prepare('select metric_key, identity_kind, status, value_state from mi_calendar_releases order by metric_key')
       .all() as { metric_key: string; identity_kind: string; status: string; value_state: string }[]
     expect(rows.every((row) => row.identity_kind === 'code')).toBe(true)

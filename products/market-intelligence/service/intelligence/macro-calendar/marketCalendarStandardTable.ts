@@ -53,7 +53,7 @@ export { calendarStandardTablePolicy } from './marketCalendarStandardPolicy'
  * **没有时刻**，落 `null` + `date`——读者看到的是「时刻未公布」，不是编出来的钟点；真时刻统一
  * 规范成毫秒精度的 UTC 串。
  */
-function normalCalendarScheduledAt(value: string | undefined): string | undefined {
+export function normalCalendarScheduledAt(value: string | undefined): string | undefined {
   if (value === undefined) return undefined
   const trimmed = value.trim()
   // 只收「日期 + 时刻」：纯日期会被 `Date.parse` 当 00:00Z，那正是要防的「伪装成有日期的事件」。
