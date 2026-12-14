@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { MARKET_STATE_QUESTIONS } from './analysisSessionMarketStateQuestions'
+import { marketStateWeeklyProfile } from './analysisSessionProfiles.marketStateWeekly'
 import { runSessionOpenDialogue } from './analysisSessionDialogueRun'
 
 /**
@@ -84,5 +85,28 @@ describe('四段的先后：结论 → 依据 → 作废条件 → 动作', () =
         expect(`${question.zh}${question.en}`, `${question.id}:${name}`).not.toContain(name)
       }
     }
+  })
+})
+describe('动作不默认多头', () => {
+  const plan = MARKET_STATE_QUESTIONS.find(question => question.id === 'plan')!
+
+  it('ties the action to the direction line, not to an assumed long book', () => {
+    // 用户 2026-12-14：子鼠有方向行（偏多/偏空/震荡），动作说的是那一侧的仓位与节奏。
+    expect(moveQuestion.zh).toContain('指方向行给的那一边')
+    expect(moveQuestion.zh).toContain('不叫你反手')
+    // 「子鼠不判断方向」这个说法是错的：方向由方向行给，只是不给点位与时机。
+    expect(moveQuestion.zh).not.toContain('子鼠不判断方向')
+    expect(plan.zh).toContain('动作跟着方向行走')
+    expect(plan.zh).toContain('不叫你反手')
+    const weeklyAction = marketStateWeeklyProfile.questions.find(question => question.id === 'action')!
+    expect(weeklyAction.zh).toContain('指这一跑方向行给的那一边')
+    expect(weeklyAction.zh).toContain('不是叫你去做多')
+  })
+
+  it('carries no long-only example wording', () => {
+    const all = [...MARKET_STATE_QUESTIONS.map(question => question.zh), marketStateWeeklyProfile.questions.map(question => question.zh).join('')].join('')
+    // 「拿着」「不新加」这类默认多头的示例已经换成中性说法。
+    expect(all).not.toContain('原来的仓位照常拿着')
+    expect(all).not.toContain('不新加')
   })
 })

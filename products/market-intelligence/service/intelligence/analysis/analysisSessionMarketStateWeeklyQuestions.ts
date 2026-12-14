@@ -40,8 +40,8 @@ export const MARKET_STATE_WEEKLY_QUESTIONS: readonly SessionOpenQuestion[] = Obj
   },
   {
     id: 'action',
-    zh: '给读者两句话，两句都标「建议」，并写明这不是交易指令。第一句说日内怎么做，只许从这三句里选一句：继续做 / 降频 / 停手。第二句说仓位，只许从这三句里选一句：能满做 / 半做 / 不做。**不许出现任何仓位数字、比例、金额或价位**（例如不许写「三成」「减半仓」「加两倍」）。判不出的时候，两句就是「停手」和「不做」。',
-    en: 'Give the reader two lines, both marked 建议, and state plainly that this is not a trading instruction. The first line says what to do intraday and must be one of exactly three: 继续做 / 降频 / 停手. The second is position size and must be one of exactly three: 能满做 / 半做 / 不做. **No position number, ratio, amount or price level may appear** (never "a third", "half the position", "double it"). When it cannot be judged, the two lines are 停手 and 不做.'
+    zh: '给读者两句话，两句都标「建议」，并写明这不是交易指令。第一句说日内怎么做，只许从这三句里选一句：继续做 / 降频 / 停手。第二句说仓位程度，只许从这三句里选一句：能满做 / 半做 / 不做。**「做」指这一跑方向行给的那一边**（方向行偏空，这三句就是空头那侧的仓位与节奏；偏多则是风险资产多头那侧）：这两句只说那个方向做多密，不是叫你去做多，也不叫你反手；若方向行和你手上的仓位相反，就写「降频」或「停手」、「半做」或「不做」。**不许出现任何仓位数字、比例、金额或价位**（例如不许写「三成」「减半仓」「加两倍」）。判不出的时候，两句就是「停手」和「不做」。',
+    en: 'Give the reader two lines, both marked 建议, and state plainly that this is not a trading instruction. The first line says what to do intraday and must be one of exactly three: 继续做 / 降频 / 停手. The second is how much of that to run and must be one of exactly three: 能满做 / 半做 / 不做. **做 means the side this run\'s direction line names** (a bearish line makes these two lines the short side\'s size and pace; a bullish line the risk-asset long side): they say how hard to run that side — never that you should go long, and never that you should flip; if the direction line runs against the position you hold, write 降频 or 停手, 半做 or 不做. **No position number, ratio, amount or price level may appear** (never "a third", "half the position", "double it"). When it cannot be judged, the two lines are 停手 and 不做.'
   },
   {
     // chip 仍排在动作之后：动作那一段写完要能读到方向（与盘中那份同序）。
