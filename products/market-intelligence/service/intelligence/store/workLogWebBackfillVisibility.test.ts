@@ -56,12 +56,32 @@ describe('W7 取证行：可汇报过滤下看得见', () => {
     h.database.close()
   })
 
-  it('补到值：摘要「补什么 · 期次 · 值已写入，来自 <域名>」', () => {
+  it('补值上殿：时间（期次）· 事件（object）· 值（测度词＋原串）三样都在', () => {
+    const h = harness()
+    h.points.webBackfillRecorded({ action: 'official-source', objectKey: 'US|evt.oil-rig-count|2026-12-11',
+      occurredAt: T0, state: 'done', domain: 'broker-radar.com', measure: 'actual', value: '472' })
+    const row = h.workLog.list({ limit: 1 }).items[0]!
+    // 用户 2026-12-15 原话：「补值要告诉十二生肖殿，我补了什么时间的什么事件的什么值」。
+    expect(row.titleParams.object, '事件').toBe('石油钻井数')
+    expect(row.summary, '时间 + 值 + 来源').toBe('官网 · 2026-12-11 期 · 实际 472 · 来自 broker-radar.com')
+    h.database.close()
+  })
+
+  it('没有值就不硬凑（只有域名时不写空壳「实际 」）', () => {
     const h = harness()
     h.points.webBackfillRecorded({ action: 'consensus', objectKey: 'US|US.CPI.NSA.YOY|2026-M11',
       occurredAt: T0, state: 'done', domain: 'bea.gov' })
+    expect(h.workLog.list({ limit: 1 }).items[0]!.summary).toBe('网上共识 · 2026-11 期 · 来自 bea.gov')
+    h.database.close()
+  })
+
+  it('补到值：摘要「补什么 · 期次 · 值已写入，来自 <域名>」', () => {
+    const h = harness()
+    h.points.webBackfillRecorded({ action: 'consensus', objectKey: 'US|US.CPI.NSA.YOY|2026-M11',
+      occurredAt: T0, state: 'done', domain: 'bea.gov', measure: 'consensus', value: '3.7%' })
+    // 三样一起上殿：期次（时间）· 测度词＋值 · 来源域名。
     expect(h.workLog.list({ limit: 1 }).items[0]!.summary)
-      .toBe('网上共识 · 2026-11 期 · 值已写入，来自 bea.gov')
+      .toBe('网上共识 · 2026-11 期 · 网上共识 3.7% · 来自 bea.gov')
     h.database.close()
   })
 

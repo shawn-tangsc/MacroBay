@@ -149,7 +149,20 @@ export function webBackfillSummaryOf(input: WebBackfillInput): string {
   const period = readerPeriodLabelOf(webBackfillPeriodOf(input.objectKey))
   const what = WEB_BACKFILL_ACTION_WORDS[input.action]
   parts.push(period === undefined ? what : `${what} · ${period} 期`)
-  if (input.state === 'done' && input.domain !== undefined) parts.push(`值已写入，来自 ${input.domain}`)
+  /**
+   * **补到的那串值直接上殿**（用户 2026-12-15：「补值要告诉十二生肖殿，我补了什么时间的
+   * 什么事件的什么值」）。以前只写「值已写入」，值藏在 `detailRef.value` 里要展开才看得到。
+   *
+   * 三条口径：值与写进标准表的那一份**同一个串**（不另格式化、不四舍五入）；
+   * 测度词用既有闭集（实际 / 前值 / 网上共识），不新造词；没有值就**不写这一节**
+   * （不硬凑「实际 」这种空壳）。
+   */
+  const value = input.value?.trim()
+  if (input.state === 'done' && value !== undefined && value !== '') {
+    const measure = WEB_BACKFILL_MEASURE_WORDS[input.measure ?? '']
+    parts.push(measure === undefined ? value : `${measure} ${value}`)
+  }
+  if (input.state === 'done' && input.domain !== undefined) parts.push(`来自 ${input.domain}`)
   if (input.push !== undefined) parts.push(webBackfillPushSummaryOf(input.push))
   return parts.join(' · ')
 }
@@ -157,6 +170,11 @@ export function webBackfillSummaryOf(input: WebBackfillInput): string {
 /** 补的是什么（三种动作，与写点闭集同一份：动作改了这里就编译不过）。 */
 const WEB_BACKFILL_ACTION_WORDS: Readonly<Record<WebBackfillInput['action'], string>> = Object.freeze({
   consensus: '网上共识', 'release-time': '公布时刻', 'official-source': '官网'
+})
+
+/** 补的是哪个测度（闭集，与 `detailRef.measure` 同一份：实际 / 前值 / 网上共识）。 */
+const WEB_BACKFILL_MEASURE_WORDS: Readonly<Record<string, string>> = Object.freeze({
+  actual: '实际', previous: '前值', consensus: '网上共识'
 })
 
 /** `国家|码|期次` 里的期次；拆不出来就没有（不猜）。 */
