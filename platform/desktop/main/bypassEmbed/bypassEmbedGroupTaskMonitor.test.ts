@@ -115,14 +115,22 @@ describe('群里什么算「还在推进」（只按结构与时刻，不扫语�
     expect(verdict.state).toBe('active')
   })
 
-  it('有新内容长度的真消息算在推进（10 分钟内有新版本同理）', () => {
+  it('群里说得再长（没有交付标记）也不算进展——否则「没交卡」的单永远判不成停', () => {
+    // 用户 2026-12-15：缺项/没交卡不算进展、不刷新 lastProgressAt。
     const verdict = judgeGroupTaskMonitor(signalOf({
       revisionAt: 0,
-      messages: [{ at: 8, speaker: '墨鳞 · 观点评论', textLength: 400 }],
+      messages: [{ at: 9, speaker: '墨鳞 · 观点评论', textLength: 400 }],
       now: at(11)
     }))
-    expect(verdict.state).toBe('active')
-    expect(verdict.lastProgressAt).toBe(iso(8))
+    expect(verdict.state).toBe('stalled')
+    // 有交付标记的那条才算进展。
+    const delivered = judgeGroupTaskMonitor(signalOf({
+      revisionAt: 0,
+      messages: [{ at: 9, speaker: '墨鳞 · 观点评论', textLength: 400, deliveryMarked: true }],
+      now: at(11)
+    }))
+    expect(delivered.state).toBe('active')
+    expect(delivered.lastProgressAt).toBe(iso(9))
   })
 
   it('状态行不计入「有新消息」', () => {

@@ -130,6 +130,23 @@ describe('应用重开：进程内没有循环，job 自己扫到还在跑的单
     expect(written.length).toBeGreaterThan(0)
   })
 
+
+  it('⑤ 群里每 2 分钟有人说话、但没人交付：不再算 active —— 判停并升级', async () => {
+    // 2026-12-15 真机形状：单子 15 项全缺、群里一直在解释，job 却因「有新消息」一直判 active，从不升级。
+    const chatter = (minutes: number) => [
+      { at: iso(minutes), speaker: '墨鳞 · 观点评论', textLength: 300, deliveryMarked: false },
+      { at: iso(minutes + 1), speaker: '巳蛇 · 新闻编辑部', textLength: 300, deliveryMarked: false }
+    ]
+    const { deps, posts } = harness({
+      record: recordOf({ state: 'active', reason: '', lastProgressAt: iso(0), lastCheckedAt: iso(0), lastSpeaker: '巳蛇 · 新闻编辑部', escalationCount: 0, lastEscalatedAt: null }),
+      messages: [...chatter(1), ...chatter(3), ...chatter(5), ...chatter(7)],
+      now: START + 11 * MIN
+    })
+    const result = await sweepGroupTaskMonitor(deps)
+    expect(result.escalated).toBe(1)
+    expect(posts[0]).toContain(`@${CHIEF_NAME}`)
+  })
+
   it('读不到群 ＝ 拿不到，不是断流：跳过、不催、不收口、不改状态', async () => {
     const { deps, posts, written, closed } = harness({ record: recordOf(), roomUnavailable: true, now: START + 61 * MIN })
     const result = await sweepGroupTaskMonitor(deps)

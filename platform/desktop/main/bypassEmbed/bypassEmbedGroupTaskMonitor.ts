@@ -72,7 +72,14 @@ const laterOf = (a: string, b: string): string => {
 
 /** 真消息算不算「还在推进」：带交付标记，或正文够长（只比结构与长度，不读内容）。 */
 export function messageCountsAsProgress(message: GroupTaskMonitorMessage): boolean {
-  return message.deliveryMarked || message.textLength >= GROUP_TASK_SUBSTANTIVE_CHARS
+  /**
+   * 只有**带交付标记**的话才算进展（用户 2026-12-15：「缺项/没交卡不算进展、不刷新 lastProgressAt」）。
+   *
+   * 为什么不再按「正文够长」算：群里聊得多的单（长句来回解释）以前会把 `lastProgressAt`
+   * 一路刷新成 active，于是 `stalled` 永远不成立、job 永远不升级——「没交卡」的单就这么挂着。
+   * 交付标记是结构，聊天长度不是：解释再长也不等于有人交了东西。
+   */
+  return message.deliveryMarked
 }
 
 /**
