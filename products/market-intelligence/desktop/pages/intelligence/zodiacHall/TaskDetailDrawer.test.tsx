@@ -49,7 +49,8 @@ const HALL_TEXT: Readonly<Record<string, string>> = {
   'pages.intelligence.portal.dashboard.workLog.hall.naDeepReview': '已转深评',
   'pages.intelligence.portal.dashboard.workLog.hall.naQaTitle': '原始问答',
   'pages.intelligence.portal.dashboard.workLog.hall.naQaCount': '{count} 问',
-  'pages.intelligence.portal.dashboard.workLog.hall.naMetaTitle': '这次怎么跑了'
+  'pages.intelligence.portal.dashboard.workLog.hall.naMetaTitle': '这次怎么跑了',
+  'pages.intelligence.portal.dashboard.workLog.hall.naDataTitle': '数据面'
 }
 const resolveText = (key: string): string => (key.endsWith('.close') ? '关闭' : HALL_TEXT[key] ?? key)
 
@@ -153,6 +154,7 @@ describe('申猴新闻分析：有投影就画内容页，没有回落默认块�
     expect(dialog.textContent).toContain('12-11')
     expect(dialog.textContent).toContain('数字与读数对不上')
     expect(dialog.textContent).toContain('原始问答')
+    expect(dialog.textContent).toContain('数据面')
     const text = dialog.textContent ?? ''
     expect(text).not.toContain('news-analysis')
     expect(text).not.toContain('暂无')
