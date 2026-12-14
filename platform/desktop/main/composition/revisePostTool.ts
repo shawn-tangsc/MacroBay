@@ -32,6 +32,8 @@ export type PostRevisionTarget = Readonly<{
   roomName?: string
   /** 写手完整显示名（宿主认的 @ 写法就用它）。 */
   writerName: string
+  /** 审稿人完整显示名（写手交回后平台叫醒它；取不到就不写 @）。 */
+  reviewerName?: string
 }>
 
 export const REVISE_NOT_FOUND = '找不到你指的是哪一单，再说一句是哪篇（或给我单号）。'
@@ -50,9 +52,22 @@ export type RevisePostToolDeps = Readonly<{
   log?: (event: string, fields?: Record<string, unknown>) => void
 }>
 
-/** 发给群里的那一条：读者原话逐字 + @写手一句。**不加总结、不改写。** */
-export function reviseMessageOf(input: Readonly<{ writerName: string; feedback: string }>): string {
+/**
+ * 发给群里的那一条：读者原话逐字 + 告诉写手**这次怎么交**（2026-12-15 真机：墨鳞改完直接贴在群里、
+ * 没走标记也没叫审稿，读者那边什么都收不到）。
+ *
+ * 三件必须写清：旧单已收口（submit_delivery 会拒，不用调）、改完按【正文】/【标题】标记发在群里、
+ * @审稿人（巳蛇）请它审。平台随后还会再兜底叫一次审稿（`wakeReviewer`），不靠写手自己想起来。
+ */
+export function reviseMessageOf(input: Readonly<{
+  writerName: string
+  feedback: string
+  reviewerName?: string
+}>): string {
+  const reviewer = (input.reviewerName ?? '').trim()
+  const ask = reviewer === '' ? '' : `\n改完在群里按标记交回：正文用【正文】包住（标题也改了就用【标题】写清最终那句），并 @${reviewer} 请它审。`
   return `@${input.writerName} 读者对刚推出去那篇不满意，原话如下，按它改：\n${input.feedback}`
+    + `\n\n这单已经收口：**这次不用调 submit_delivery**（旧单没有在跑的任务，会被拒），也不要新开一单。${ask}`
 }
 
 export function createRevisePostTool(deps: RevisePostToolDeps = {}): McpServerTool {
@@ -115,7 +130,7 @@ export function createRevisePostTool(deps: RevisePostToolDeps = {}): McpServerTo
         deps.log?.('post-revise-refused', { reason: 'writer-missing' })
         return reply(REVISE_NO_WRITER, { state: 'refused', reason: 'writer-missing' }, true)
       }
-      const text = reviseMessageOf({ writerName: target.writerName, feedback })
+      const text = reviseMessageOf({ writerName: target.writerName, feedback, ...(target.reviewerName === undefined ? {} : { reviewerName: target.reviewerName }) })
       const posted = await postToRoom({ roomId: target.roomId, text })
       if (!posted.ok) {
         deps.log?.('post-revise-send-failed', { reason: posted.reason ?? 'post-failed' })

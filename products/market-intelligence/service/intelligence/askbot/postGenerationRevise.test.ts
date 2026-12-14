@@ -17,9 +17,12 @@ const harness = (input: Readonly<{
   rows: (poll: number) => readonly { speaker: string; text: string; at: string }[]
   push?: boolean
   timeoutMs?: number
+  writerName?: string
+  reviewerName?: string
 }>) => {
   const appended: Array<{ version: number; title: string; body: string; feedback: string; review: string }> = []
   const pushed: Array<{ version: number; title: string }> = []
+  const woken: string[] = []
   let polls = 0
   let nowMs = 0
   const sleeps: number[] = []
@@ -30,20 +33,53 @@ const harness = (input: Readonly<{
       feedback: '第二段数字不对，按 101k 改',
       version: 2,
       previousTitle: '上一版标题',
-      previousBody: '上一版正文'
+      previousBody: '上一版正文',
+      ...(input.writerName === undefined ? {} : { writerName: input.writerName }),
+      ...(input.reviewerName === undefined ? {} : { reviewerName: input.reviewerName })
     },
     {
       readRoom: async () => { polls += 1; return input.rows(polls) },
       appendVersion: (entry) => { appended.push({ version: entry.version, title: entry.title, body: entry.body, feedback: entry.feedback, review: entry.review }) },
       ...(input.push === true ? { pushRevision: async ({ version, title }) => { pushed.push({ version, title }) } } : {}),
+      wakeReviewer: async ({ text }) => { woken.push(text) },
       sleep: async (ms) => { sleeps.push(ms); nowMs += ms },
       now: () => nowMs,
       pollMs: 1_000,
       timeoutMs: input.timeoutMs ?? 10 * MIN
     }
   )
-  return { result, appended, pushed, sleeps, polls: () => polls }
+  return { result, appended, pushed, woken, sleeps, polls: () => polls }
 }
+
+describe('续单闭环（2026-12-15 真机：写手改完只贴在群里，读者什么都没收到）', () => {
+  it('写手只贴正文、不带标记也没 @ 审稿 → 平台主动叫醒审稿（带 @审稿人），不靠写手想起来', async () => {
+    const longDraft = '今早 9 点前不看一眼保证金，做空这三只永续的就知道什么叫来不及。'.repeat(4)
+    const h = harness({
+      rows: (poll) => poll === 1
+        ? [{ speaker: '墨鳞 · 观点评论', text: longDraft, at: 't1' }]
+        : [{ speaker: '巳蛇 · 新闻编辑部', text: '结论：过', at: 't2' }],
+      writerName: '墨鳞 · 观点评论',
+      reviewerName: '巳蛇 · 新闻编辑部',
+      push: true
+    })
+    const outcome = await h.result
+    expect(outcome.ok).toBe(true)
+    expect(h.woken).toHaveLength(1)
+    expect(h.woken[0]).toContain('@巳蛇 · 新闻编辑部')
+    expect(h.woken[0]).toContain('publish-review')
+    // 同一版只叫一次，不刷屏。
+    expect(h.woken.filter((text) => text.includes('@巳蛇'))).toHaveLength(1)
+  })
+
+  it('审稿写「【审正文】结论：过。」→ 判 pass，写第 N+1 版；「不过」判 reject', async () => {
+    expect(reviseVerdictOf('【审正文】\n结论：过。')).toBe('pass')
+    expect(reviseVerdictOf('【审标题】结论：通过')).toBe('pass')
+    expect(reviseVerdictOf('结论：不过')).toBe('reject')
+    expect(reviseVerdictOf('不过')).toBe('unknown')
+    expect(reviseVerdictOf('【审正文】结论：不过：改第二段')).toBe('reject')
+    expect(reviseVerdictOf('结论：再看看')).toBe('unknown')
+  })
+})
 
 describe('续单运行时 runPostRevise', () => {
   it('① 等到审稿「发」→ 同一条记录写第 3 版，且读者原话逐字进记录', async () => {

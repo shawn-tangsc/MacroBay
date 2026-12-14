@@ -11,6 +11,8 @@
  * ③ 读者原话逐字进记录：payload.reader.feedback 原样存，不摘要、不改写。
  * ```
  */
+import { REVIEW_PUBLISH_WORDS, reviewWordOf } from '../../../contracts/postGenerationItems'
+
 export type PostReviseOutcome =
   | Readonly<{ ok: true; version: number; title: string; body: string; detail: string }>
   | Readonly<{ ok: false; reason: string; detail: string }>
@@ -26,6 +28,9 @@ export type PostReviseInput = Readonly<{
   /** 上一版稿（兜底或对照用）。 */
   previousTitle: string
   previousBody: string
+  /** 写手与审稿人的完整显示名（平台叫醒审稿时用，不靠写手自己想起来）。 */
+  writerName?: string
+  reviewerName?: string
 }>
 
 export type PostReviseDeps = Readonly<{
@@ -35,6 +40,11 @@ export type PostReviseDeps = Readonly<{
   appendVersion: (input: PostReviseInput & Readonly<{ title: string; body: string; review: string }>) => void
   /** 推送一次「改版 · 第 N 版」；没接线就不推（不假装推过）。 */
   pushRevision?: (input: Readonly<{ version: number; title: string; body: string }>) => Promise<void>
+  /**
+   * 平台**主动叫醒审稿**（2026-12-15 真机：写手改完只贴在群里、没 @ 审稿，读者那边什么都收不到）。
+   * 每出现一版新稿叫一次，不重复刷屏。
+   */
+  wakeReviewer?: (input: Readonly<{ text: string }>) => Promise<void>
   now?: () => number
   sleep?: (ms: number) => Promise<void>
   pollMs?: number
@@ -42,11 +52,21 @@ export type PostReviseDeps = Readonly<{
   log?: (event: string, fields?: Record<string, unknown>) => void
 }>
 
-/** 审稿结论：只认「发」；「不过/打回/改」都算没结算（沿用生成线口径）。 */
+/**
+ * 审稿结论（2026-12-15 真机：巳蛇写「【审正文】结论：过。」旧实现只认「发」→ 判不出）。
+ * 词表只有一处：`contracts/postGenerationItems` 的 `reviewWordOf`（过／通过／发…＝pass，
+ * 不过／打回／改／重写／不发／不继续／拒＝reject）；认【审正文】【审标题】前缀与多行。
+ */
 export function reviseVerdictOf(text: string): 'pass' | 'reject' | 'unknown' {
-  const line = text.split('\n').map((part) => part.trim()).find((part) => part.startsWith('结论')) ?? text.split('\n')[0] ?? ''
-  if (/不发|不过|不继续|打回/.test(line)) return 'reject'
-  if (/发/.test(line)) return 'pass'
+  for (const raw of text.split('\n')) {
+    const line = raw.replace(/^\s*【审(?:正文|标题|稿|卡)】\s*/u, '').trim()
+    const matched = /^(?:整单结论|结论)\s*[：:]\s*(.*)$/u.exec(line)
+    if (matched === null) continue
+    // 结论句尾的句号不是结论的一部分（「结论：过。」＝过）；词表仍只认那 14 个原词。
+    const word = reviewWordOf((matched[1] ?? '').replace(/[。．.!！;；]+$/u, '').trim())
+    if (word === undefined) continue
+    return REVIEW_PUBLISH_WORDS.includes(word) ? 'pass' : 'reject'
+  }
   return 'unknown'
 }
 
@@ -72,6 +92,28 @@ export async function runPostRevise(input: PostReviseInput, deps: PostReviseDeps
   const started = now()
   let latestPost = { title: input.previousTitle, body: input.previousBody }
   let sawReject = ''
+  /** 已经叫过审稿的稿子（按正文原文去重，同一版只叫一次）。 */
+  const woken = new Set<string>([input.previousBody])
+  const MIN_REVISED_DRAFT = 120
+  /** 这一条像不像「写手交回的改稿」：带【正文】标记，或是写手本人发的一整段长文（没标记也要能叫醒审）。 */
+  const looksLikeDraftOf = (row: Readonly<{ speaker: string; text: string }>, parsedBody: string): boolean => {
+    if (parsedBody !== '') return true
+    if (input.writerName !== undefined && row.speaker.trim() === input.writerName.trim()) return row.text.trim().length >= MIN_REVISED_DRAFT
+    return false
+  }
+  const wakeOnce = async (draftBody: string): Promise<void> => {
+    if (deps.wakeReviewer === undefined || draftBody === '' || woken.has(draftBody)) return
+    woken.add(draftBody)
+    const reviewer = (input.reviewerName ?? '').trim()
+    const ask = reviewer === '' ? '请审稿人' : `@${reviewer}`
+    try {
+      await deps.wakeReviewer({
+        text: `${ask} 写手已交改稿（见上一条【正文】）。请照 publish-review 审，审正文结论写「结论：过」或「结论：不过」；过了平台把第 N 版推回频道。`
+      })
+    } catch (error) {
+      deps.log?.('post-revise-wake-failed', { workKey: input.workKey, message: error instanceof Error ? error.message : String(error) })
+    }
+  }
   for (;;) {
     if (now() - started >= timeoutMs) {
       const detail = sawReject !== ''
@@ -89,6 +131,8 @@ export async function runPostRevise(input: PostReviseInput, deps: PostReviseDeps
     for (const row of rows) {
       const parsed = postOfGroupText(row.text)
       if (parsed.body !== '') latestPost = { title: parsed.title !== '' ? parsed.title : latestPost.title, body: parsed.body }
+      // 新的一版稿（带标记或写手本人发的长文）：平台主动叫审稿，别等写手自己想起来 @。
+      if (looksLikeDraftOf(row, parsed.body)) await wakeOnce(parsed.body !== '' ? parsed.body : row.text.trim())
       const verdict = reviseVerdictOf(row.text)
       if (verdict === 'reject') sawReject = row.text
       if (verdict !== 'pass') continue

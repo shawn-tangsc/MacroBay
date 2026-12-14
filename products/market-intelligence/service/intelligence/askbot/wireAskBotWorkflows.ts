@@ -8,6 +8,8 @@ import { wireSubmitDeliveryPorts } from './submitDeliveryPorts'
 import { wirePostGenerationFallbackFinish } from './postGenerationFallbackFinish'
 import { wireNewsWorkflow } from './wireNewsWorkflow'
 import { wirePostBoard } from './wirePostBoard'
+import { postGenerationNotificationOfRevision } from './postGenerationNotifier'
+import { wirePostRevise } from './wirePostRevise'
 
 type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 
@@ -85,6 +87,22 @@ export function wireAskBotWorkflows(input: Readonly<{
     // 推手机：同一套通知入口（namespace='test'），没传就只写记录。
     ...(input.submitNotification === undefined ? {} : { submitNotification: input.submitNotification })
   }))
+  /**
+   * 续单改稿（2026-12-15 用户：「祖师爷拿来的反馈丢进群后，要还给祖师爷」）：
+   * 这里注册的这份**带推送**——审过写第 N+1 版后真的推回频道；平台启动时 bootstrap 里那份
+   * 不带推送的注册会被这一份覆盖（后注册为准），所以改版不会再只写进记录。
+   */
+  wirePostRevise({
+    workLog: input.workLog,
+    ...(input.submitNotification === undefined ? {} : {
+      pushRevision: async ({ version, title, body, roomName }) => {
+        await input.submitNotification!(postGenerationNotificationOfRevision({
+          at: new Date().toISOString(), version, title, body, ...(roomName === undefined ? {} : { roomName })
+        }))
+      }
+    }),
+    ...(input.log === undefined ? {} : { log: input.log })
+  })
   wireNewsWorkflow({
     register: input.register,
     dataDir: input.dataDir,

@@ -15,6 +15,7 @@ import {
   type PostReviseRunner
 } from '@platform/desktop/main/bypassEmbed/bypassEmbedPostGenerationRunner'
 
+import { allAgentRoles } from '../../../contracts/agentRoles'
 import type { WorkLogStore } from '../store/workLogStore'
 import { runPostRevise } from './postGenerationRevise'
 
@@ -26,7 +27,7 @@ export function wirePostRevise(input: Readonly<{
   workLog: Pick<WorkLogStore, 'detail' | 'appendWorkLog'>
   log?: LogFn
   /** 推送一次改版；不接就不推（工具回执如实说明）。 */
-  pushRevision?: (payload: Readonly<{ version: number; title: string; body: string; workKey: string }>) => Promise<void>
+  pushRevision?: (payload: Readonly<{ version: number; title: string; body: string; workKey: string; roomName?: string }>) => Promise<void>
   pollMs?: number
   timeoutMs?: number
 }>): void {
@@ -36,14 +37,22 @@ export function wirePostRevise(input: Readonly<{
     if (latest === undefined) return { ok: false, detail: '这一单的记录查不到了' }
     const roomId = textOf(latest.detailRef.roomId)
     if (roomId === '') return { ok: false, detail: '这一单的记录里没有群，续改要新开一单' }
+    const roomName = textOf(latest.detailRef.groupName)
     const payload = (latest.payload ?? {}) as Readonly<Record<string, unknown>>
     const post = typeof payload.post === 'object' && payload.post !== null ? payload.post as Record<string, unknown> : {}
+    const plan = typeof payload.plan === 'object' && payload.plan !== null ? payload.plan as Record<string, unknown> : {}
     const previousTitle = textOf(post.title)
     const previousBody = textOf(post.body)
+    // 审稿人固定巳蛇：与生成线同源，不手写死。
+    const reviewerName = allAgentRoles.find((role) => role.agentId === 'zodiac-snake')?.title ?? ''
     const rooms = groupTaskRooms()
     if (rooms === undefined) return { ok: false, detail: '宿主房间客户端没接线，盯不了群' }
     const outcome = await runPostRevise(
-      { workKey, roomId, feedback, version: latest.revision, previousTitle, previousBody },
+      {
+        workKey, roomId, feedback, version: latest.revision, previousTitle, previousBody,
+        ...(textOf(plan.writer) === '' ? {} : { writerName: textOf(plan.writer) }),
+        ...(reviewerName === '' ? {} : { reviewerName })
+      },
       {
         readRoom: async (id) => {
           const progress = await rooms.progress(id)
@@ -79,15 +88,24 @@ export function wirePostRevise(input: Readonly<{
               // 读者原话逐字进记录（零处理），版本号一并记下。
               reader: { message: feedback },
               revise: { version, readerFeedback: feedback, review, ofVersion: latest.revision },
+              // 改版推送是第二轴：有出口就记「已交给通知系统、结果未知」，不改终态。
+              ...(input.pushRevision === undefined
+                ? {}
+                : { delivery: { state: 'unconfirmed', channel: 'phone', at, reason: 'revision-push' } }),
               post: { ...(typeof payload.post === 'object' && payload.post !== null ? payload.post : {}), title, body }
-            } as never
-          })
+            }
+          } as never)
         },
         ...(input.pushRevision === undefined ? {} : {
           pushRevision: async ({ version, title, body }) => {
-            await input.pushRevision?.({ version, title, body, workKey })
+            await input.pushRevision?.({ version, title, body, workKey, ...(roomName === '' ? {} : { roomName }) })
           }
         }),
+        // 平台主动叫醒审稿：写手改完只贴在群里、没 @ 审稿时也不至于停住（2026-12-15 真机）。
+        wakeReviewer: async ({ text }) => {
+          const posted = await rooms.postMessage({ sessionId: roomId, text })
+          if (!posted.ok) input.log?.('warn', 'post-revise-wake-post-failed', { reason: posted.reason })
+        },
         ...(input.pollMs === undefined ? {} : { pollMs: input.pollMs }),
         ...(input.timeoutMs === undefined ? {} : { timeoutMs: input.timeoutMs }),
         log: (event, fields) => input.log?.('info', event, fields)

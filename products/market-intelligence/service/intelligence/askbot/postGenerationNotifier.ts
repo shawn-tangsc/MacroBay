@@ -146,6 +146,26 @@ export function postGenerationNotificationOfPost(input: Readonly<{
 }
 
 /**
+ * **改版推送**（2026-12-15：续单改稿审过之后要回到读者频道）。形状照成功推送，只在首行多一句
+ * 「改版 · 第 N 版」，其余一字不差（标题／群名／空行正文），不另造一套人话头。
+ */
+export function postGenerationNotificationOfRevision(input: Readonly<{
+  at: string
+  version: number
+  title: string
+  body: string
+  roomName?: string
+  itemId?: string
+}>): NotificationSubmitRequest {
+  const marker = `改版 · 第 ${String(input.version)} 版`
+  const head = [marker, input.title.trim()].filter((part) => part !== '')
+  const room = (input.roomName ?? '').trim()
+  if (room !== '') head.push(room)
+  const text = [head.join('\n'), input.body.trim()].filter((part) => part !== '').join('\n\n')
+  return pushRequestOf({ at: input.at, bodyOf: () => text, itemId: input.itemId })
+}
+
+/**
  * 推送请求的**唯一形状**（发送者头占标题位；正文由调用方给成品句子）。
  * 两条路径（业务正常收口、兜底收口）只差「正文怎么来」，其余一字不差——所以拼电缆只写这一份。
  */

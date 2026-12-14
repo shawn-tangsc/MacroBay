@@ -10,6 +10,7 @@
  * 3. 查不到（没这条记录 / payload 里没有需要的块）→ 返回 undefined，调用方照实说查不到。
  */
 import { setPostRecordReader, type PostRecordView } from '@platform/desktop/main/bypassEmbed/bypassEmbedPostGenerationRunner'
+import { allAgentRoles } from '../../../contracts/agentRoles'
 import { setPostRevisionTargetReader, type PostRevisionTarget } from '@platform/desktop/main/bypassEmbed/bypassEmbedPostGenerationRunner'
 
 import type { WorkLogStore } from '../store/workLogStore'
@@ -105,10 +106,13 @@ export function registerPostRecordReader(input: Readonly<{ workLog: DetailReader
     const payload = (latest.payload ?? {}) as Readonly<Record<string, unknown>>
     const plan = typeof payload.plan === 'object' && payload.plan !== null ? payload.plan as Record<string, unknown> : {}
     const writerName = textOf(plan.writer)
+    // 审稿人固定是巳蛇（这条线的属主）：平台不回写手名字，这里从角色表取，不手写死。
+    const reviewerName = allAgentRoles.find((role) => role.agentId === 'zodiac-snake')?.title ?? ''
     return {
       roomId,
       ...(roomName === '' ? {} : { roomName }),
-      writerName
+      writerName,
+      ...(reviewerName === '' ? {} : { reviewerName })
     }
   })
 }

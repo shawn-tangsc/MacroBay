@@ -99,9 +99,14 @@ describe('revise_post', () => {
     const empty = await tool.call!({ feedback: '   ' })
     expect(posts).toHaveLength(0)
     expect(empty.isError).toBe(true)
-    // 模板：只有 @写手 + 一句固定引导 + 原话（原话之后不再追加任何东西）。
-    const message = reviseMessageOf({ writerName: '墨鳞 · 观点评论', feedback: '改' })
-    expect(message.endsWith('改')).toBe(true)
+    // 模板：@写手 + 原话逐字；后面必须写清这次怎么交（旧单已收口、不用 submit_delivery、按标记交回并 @审稿人）。
+    const message = reviseMessageOf({ writerName: '墨鳞 · 观点评论', feedback: '改', reviewerName: '巳蛇 · 新闻编辑部' })
     expect(message).toContain('@墨鳞 · 观点评论')
+    expect(message).toContain('改')
+    expect(message).toContain('不用调 submit_delivery')
+    expect(message).toContain('【正文】')
+    expect(message).toContain('@巳蛇 · 新闻编辑部')
+    // 原话之后可以有交付指引，但不许把读者原话改写/总结掉——原话原样出现在消息里。
+    expect(message).toContain('读者对刚推出去那篇不满意，原话如下，按它改：')
   })
 })
