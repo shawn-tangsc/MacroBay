@@ -93,7 +93,7 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
    * 每段标题后面那颗灯（用户 2026-12-10）：判据全在 `cockpitSectionTone` 里按**数据 state** 算，
    * 渲染层不猜；页头那颗取同一份结果的最差值。
    */
-  const sections = cockpitDrawerSections({
+  const rawSections = cockpitDrawerSections({
     ...(props.positioning === undefined ? {} : { positioning: props.positioning }),
     ...(props.funding === undefined ? {} : { funding: props.funding }),
     ...(props.ratio === undefined ? {} : { ratio: props.ratio }),
@@ -127,6 +127,17 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
   const mapSnapshot = props.liquidationRead?.state.state === 'available' ? props.liquidationRead.state.result : undefined
   const mapPrice = props.quote?.price ?? mapSnapshot?.lastPrice
   const mapAsOf = props.quote?.price === undefined ? mapSnapshot?.asOf : undefined
+  /**
+   * 用了库里那份（不是实时）时，灯给**琥珀**并标时刻（用户 2026-12-14：绿灯 + 未接是骗人；
+   * 同理「库回退的旧数据」也不该是一颗绿到底的灯）。
+   */
+  const sections = mapAsOf === undefined
+    ? rawSections
+    : {
+        ...rawSections,
+        dials: { ...rawSections.dials, tone: rawSections.dials.tone === 'bad' ? ('bad' as const) : ('warn' as const) },
+        map: { ...rawSections.map, tone: rawSections.map.tone === 'bad' ? ('bad' as const) : ('warn' as const) }
+      }
   const liquidationNote = props.positioning === undefined ? undefined : positioningLiquidationNote(props.positioning)
   const liquidationNoteText = liquidationNote === undefined
     ? undefined
