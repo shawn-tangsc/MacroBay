@@ -111,7 +111,10 @@ export function UstYieldCurveCard({
       resolveText={resolveText}
       action={{ labelKey: STATE_VIEW_ACTION_KEYS.enable, onSelect: onEnableSource }} />, true)
   }
-  if (state === 'loading') return section(<LoadingState label={copy('loading')} minHeight={240} />, true)
+  if (state === 'loading' && !ustHasAnyReading(rows)) {
+    // 整卡转圈只在**一条读数都还没有**时成立：没有行可画，画空表等于说「数据就是空的」。
+    return section(<LoadingState label={copy('loading')} minHeight={240} />, true)
+  }
   if (state === 'unavailable') {
     return section(<StateView
       state="error"
@@ -156,20 +159,23 @@ export function UstYieldCurveCard({
             resolveText={resolveText} />
         </span>
       </div>
-      {!ustHasCurveLines(curve)
-        // 五个期限全缺、但表里还有数（实际利率/通胀补偿）：只替换图这一块，表照留。
-        ? <StateView state="empty" reasonCode="not-yet" resolveText={resolveText} />
-        : <UstCurveChart
-          view={curve}
-          mode={mode}
-          ariaLabel={copy(mode === 'level' ? 'ariaLevel' : 'ariaNormalized')}
-          format={{
-            level: (value) => percent(copy, value, 2),
-            bp: (value) => basisPoints(copy, value),
-            monthDay: (period) => period.slice(5),
-            fullDay: (period) => period,
-            tenor: (id) => copy(`rows.${id}`)
-          }} />}
+      {state === 'loading'
+        // 快照已有行、但这一轮还没读完：只让图区等。表里的九行是已经拿到的真实读数，不跟着一起藏。
+        ? <LoadingState label={copy('loading')} minHeight={200} />
+        : !ustHasCurveLines(curve)
+          // 五个期限全缺、但表里还有数（实际利率/通胀补偿）：只替换图这一块，表照留。
+          ? <StateView state="empty" reasonCode="not-yet" resolveText={resolveText} />
+          : <UstCurveChart
+            view={curve}
+            mode={mode}
+            ariaLabel={copy(mode === 'level' ? 'ariaLevel' : 'ariaNormalized')}
+            format={{
+              level: (value) => percent(copy, value, 2),
+              bp: (value) => basisPoints(copy, value),
+              monthDay: (period) => period.slice(5),
+              fullDay: (period) => period,
+              tenor: (id) => copy(`rows.${id}`)
+            }} />}
     </div>
   ])
 }

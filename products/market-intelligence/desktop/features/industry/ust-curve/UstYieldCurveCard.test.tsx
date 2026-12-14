@@ -315,6 +315,29 @@ describe('国债收益率卡', () => {
     empty.unmount()
   })
 
+  it('draws the rows an early read already returned and waits only inside the chart area', () => {
+    // 2026-12-14 用户报「读数据那么费劲」：卡级「还在读」曾经等于整卡转圈，快照已经到了也不画。
+    // 现在「没读完」只封住图区：表里已有的九行先出现，图自己转圈。
+    const { host, unmount } = mount({ state: 'loading' })
+    const table = host.querySelector('.mi-ust__table')
+    expect(table).not.toBeNull()
+    expect(host.querySelectorAll('.mi-ust__table tbody tr')).toHaveLength(9)
+    // 表不在任何「正在读」的容器里（不许出现「表格被转圈包住」的旧形状）。
+    expect(table!.closest('[aria-busy="true"]')).toBeNull()
+    expect(host.querySelector('.mi-ust__chart-col [aria-busy="true"]')).not.toBeNull()
+    expect(host.querySelector('svg.mi-ust__svg')).toBeNull()
+    unmount()
+  })
+
+  it('still spins the whole card when there is nothing to draw yet', () => {
+    // 还没拿到任何快照时不给空表：那会让读者以为「数据就是空的」。
+    const { host, unmount } = mount({ state: 'loading', snapshot: undefined })
+    expect(host.querySelector('.mi-ust__table')).toBeNull()
+    expect(host.querySelector('.mi-ust__body')?.getAttribute('data-whole')).toBe('true')
+    expect(host.querySelector('[aria-busy="true"]')).not.toBeNull()
+    unmount()
+  })
+
   it('asks the page to re-read the same snapshot from the refresh control', () => {
     const onRefresh = vi.fn()
     const { host, unmount } = mount({ onRefresh })

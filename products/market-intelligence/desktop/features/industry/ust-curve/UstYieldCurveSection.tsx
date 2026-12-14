@@ -8,7 +8,9 @@ import { UstYieldCurveCard } from './UstYieldCurveCard'
  * 翻成卡片的三种状态，只在这一处翻。
  *
  * 为什么要单独一层：**「还没读完」不许冒充「没启用」**（用户真机两次白屏就在这一帧）。页面把
- * `settled` 交下来，这一层负责在没读完时停在加载态；卡片自己只管画，不猜时序。
+ * `settled` 交下来，这一层负责在没读完时**只封住还没到手的那部分**：快照已有行就交给卡片先画行
+ * （卡片自己的图区会等），一条读数都没有时才整卡停在加载态。2026-12-14 用户报「读个本地也那么费劲」，
+ * 旧写法是 `settled ? view.state : 'loading'` 直接整卡转圈，把已经到了的快照一起藏住。
  */
 export type UstYieldCurveSectionProps = Readonly<{
   view: Readonly<{ snapshot?: MacroRatesSnapshotView; state: 'loading' | 'ready' | 'unavailable' }>
