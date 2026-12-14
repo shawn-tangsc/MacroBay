@@ -135,6 +135,12 @@ export const marketIntelligenceSkills: readonly ProductSkillRegistration[] = [
     module: './agents/skills/session-open'
   },
   {
+    id: 'plain-speech-skill-v1',
+    title: '说人话',
+    description: '所有角色共用的说话规则：八条基本要求、AI 味式1–式9、观点评论要避免的雷；全是提示词规则，不许写成正则或词表去拦输出。',
+    module: './agents/skills/plain-speech'
+  },
+  {
     id: 'intelligence-ops-skill-v1',
     title: '情报运维',
     description: '先读后写、一次一改、凭据不经过模型。',

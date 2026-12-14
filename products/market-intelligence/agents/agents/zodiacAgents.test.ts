@@ -237,10 +237,15 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('钩子')
     expect(write).toContain('先判传导')
     // 用户 2026-12-09：「说人话」那九条太抽象，要给能逐条对照的句式清单。
-    expect(write).toContain('式5')
-    expect(write).toContain('值得注意的是')
-    expect(write).toContain('R92')
-    expect(write).toContain('R94')
+    // 2026-12-14 用户要求抽成独立技能 plain-speech、所有 AI 共用——清单只许住在那本里，
+    // publish-write 只留指针（两份正文并存＝改一处不会改到另一处）。
+    const plainSpeech = readFileSync(join(SKILLS_DIR, 'plain-speech', 'SKILL.md'), 'utf8')
+    expect(plainSpeech).toContain('式5')
+    expect(plainSpeech).toContain('值得注意的是')
+    expect(plainSpeech).toContain('R92')
+    expect(plainSpeech).toContain('R94')
+    expect(write).toContain('`plain-speech`')
+    expect(write, 'publish-write 不许留有第二份式表正文').not.toContain('| **式5 套话连接词**')
     // 用户 2026-12-09：读者要知道「是谁在说话」——身份是一句第一人称处境，不是头衔。
     expect(write).toContain('第一人称')
     // 断言到**具体那条**与**例子里那个「我」**：只断「R95」会被小节标题满足，等于假绿。
@@ -313,11 +318,14 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('不靠删标签侥幸')
     // 用户 2026-12-10：表情可以让眼睛歇一下，但不能替读者想——3–6 个、只在段首与结论前、不代替词、不冒充分节。
     // 断言只挑文件里唯一的那几句（「3–6 个」「emoji 代替词」在 R119／审稿对照里也有第二处）。
-    expect(write).toContain('表情是节奏')
-    expect(write).toContain('读者要读的是意思')
+    // 2026-12-14 这条断言的措辞与技能已不一致（HEAD 上就是红的）：技能把 R120 改成
+    // 「表情是情绪的余味，不是内容」，判定没变——按现文断，不删这条判据。
+    expect(write).toContain('表情是情绪的余味')
+    // 同一批 2026-12-14 改写的措辞（数量从 3–6 改成 1–3、说法换成「余味」）：判据不动，按现文断。
+    expect(write).toContain('不替代表达')
     expect(write).toContain('分析分节换了个脸')
-    expect(write).toContain('同一 emoji 连用三次以上')
-    expect(write).toContain('表情 3–6 个且不代替词')
+    expect(write).toContain('同一个 emoji 连用三次以上')
+    expect(write).toContain('一篇 **1–3 处**')
     // 「用 emoji 冒充结构」全文件唯一（审稿对照里是「冒充分节」，不是这句）——删掉它必须红。
     expect(write).toContain('用 emoji 冒充结构')
     // 用户 2026-12-11「五段的骨头＋人写的肉」：开头从具体事与日期进、短判断可单独成段、长短句交替、收在可核节点。
@@ -331,7 +339,7 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('体裁：只有一个')
     expect(write).toContain('写手只有一只')
     expect(write).toContain('篇幅不设档')
-    expect(write).toContain('默认就是观点评论')
+    expect(write).toContain('我们只写观点评论')
     // 标题：给方向与锋芒、不把结论说死；可夸张到极致，唯一剩下的边界是不许把事件换成另一件事。
     expect(write).toContain('标题给方向与锋芒')
     expect(write).toContain('不把结论说死')
@@ -625,10 +633,12 @@ describe('十二生肖智能体', () => {
     for (const role of writerRoles) {
       // 各挂一本：快评三位挂 publish-write，深评银鳞挂 publish-deep-review（两种写法不共用一本）；
       // 苍鳞例外：素材 + 能力清单两本（2026-12-13 Chief 口径：md 与代码描述并存）。
-      const allowed = ['publish-write-skill-v1', 'publish-deep-review-skill-v1', 'publish-material-skill-v1', 'capability-map-skill-v1']
+      const allowed = ['publish-write-skill-v1', 'publish-deep-review-skill-v1', 'publish-material-skill-v1', 'capability-map-skill-v1', 'plain-speech-skill-v1']
       for (const skillId of role.skillIds) expect(allowed, `${role.agentId} 挂了不认识的写法`).toContain(skillId)
-      if (role.agentId === 'publish-material-canglin') expect(role.skillIds).toHaveLength(2)
-      else expect(role.skillIds, `${role.agentId} 只许挂一本`).toHaveLength(1)
+      // 「一种写法＝一本技能」这条不变量只数**写法**：plain-speech 是说话规则，所有角色都挂（2026-12-14），不算体裁。
+      const styleSkills = role.skillIds.filter((skillId) => skillId !== 'plain-speech-skill-v1')
+      if (role.agentId === 'publish-material-canglin') expect(styleSkills, '苍鳞：素材＋能力清单').toHaveLength(2)
+      else expect(styleSkills, `${role.agentId} 只许挂一本写法`).toHaveLength(1)
       expect(role.order > snake.order, `${role.agentId} 应排在巳蛇之后`).toBe(true)
       expect(role.personaLine, `${role.agentId} 缺写法那一句`).toBeTruthy()
       // 写手不是生肖：不进十二格。
@@ -638,7 +648,8 @@ describe('十二生肖智能体', () => {
       for (const toolId of role.toolIds) expect(kinds.get(toolId), `${role.agentId}/${toolId}`).toBe('read')
     }
     // 深评那一只单独一本：体裁不同就不共用写法。
-    expect(writerRoles.find((role) => role.agentId === 'publish-writer-yinlin')!.skillIds)
+    expect(writerRoles.find((role) => role.agentId === 'publish-writer-yinlin')!.skillIds
+      .filter((skillId) => skillId !== 'plain-speech-skill-v1'))
       .toEqual(['publish-deep-review-skill-v1'])
     // style → 写手 id 只有一处映射；白鳞不在里面（它对应候选那一步）。
     expect(WRITER_ID_BY_STYLE).toEqual({
@@ -824,7 +835,7 @@ describe('十二生肖智能体', () => {
 
     const seed = createOxSeed([], { language: 'zh-CN' })
     const mounted = seed.agentSkills!.map((skill) => skill.skillId).sort()
-    expect(mounted).toEqual(['calendar-broadcast-skill-v1', oxSkillId])
+    expect(mounted).toEqual(['calendar-broadcast-skill-v1', oxSkillId, 'plain-speech-skill-v1'].sort())
     expect(seed.agents![0]!.instructions).toContain('ox-macro-event-analysis')
 
     // 文本独立：不是复制粘贴的同一份，也不引用辰龙那份 skill 的 id。
@@ -836,7 +847,8 @@ describe('十二生肖智能体', () => {
 
     // 旁路分析入口（DSH preset）也挂它：skillDirs 来自角色表，不能是另一只的。
     const preset = BYPASS_PRESETS.find((entry) => entry.id === 'zodiac-ox')!
-    expect(preset.skillDirs ?? [preset.skillDir]).toEqual(['calendar-broadcast', 'ox-macro-event-analysis'])
+    // 末位是共用说话规则（用户 2026-12-14：说人话一本、所有 AI 都读）；主技能仍排 `[0]`。
+    expect(preset.skillDirs ?? [preset.skillDir]).toEqual(['calendar-broadcast', 'ox-macro-event-analysis', 'plain-speech'])
   })
 
   it('does not hard-code any zodiac agent in the registry source (it must come from the table)', () => {

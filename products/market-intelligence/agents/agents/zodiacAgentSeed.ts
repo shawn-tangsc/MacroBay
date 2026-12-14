@@ -28,6 +28,11 @@ import { buildAnalystAgentSeed, type AnalystAgentCopy, type AnalystAgentSpec } f
  *
  * 导出是为了让**构建期脚本**渲染成文件给主进程读——平台不许 import 产品代码，但脚本可以。
  */
+/** 是否挂了共用说话规则（用户 2026-12-14：说人话抽成一本，所有 AI 都读）。 */
+function isSpeechSkillOn(role: AgentRole): boolean {
+  return role.skillIds.includes('plain-speech-skill-v1')
+}
+
 /** 发帖这条路（挂了 publish-write）的角色：单人模式的一段顺序说明，不是「读那几本」这种泛话。 */
 function isPublicationRole(role: AgentRole): boolean {
   return role.skillIds.includes('publish-write-skill-v1')
@@ -46,10 +51,11 @@ export function zodiacRolePersona(role: AgentRole, language: AppLanguage = 'zh-C
  * 不同、这件事只能由角色表决定。这里不写段序（先…再…最后），只给一条指向路线。
  */
 function zodiacSkillPointer(role: AgentRole, language: AppLanguage): string {
+  // 共用说话规则那一本（用户 2026-12-14：说人话抽成一本、所有 AI 都用），每一支都要点到它。
   if (isPublicationRole(role)) {
     return language === 'en-US'
-      ? 'Work through `publish-angle` → `publish-write` → `publish-review`; each of their SKILL.md files holds what that step is for and what not to do. The analyst report headings never belong in a post.'
-      : '按 `publish-angle` → `publish-write` → `publish-review` 走这条路；每一份 SKILL.md 都写着这一步该做什么、不该做什么。分析结论那套小标题不属于帖子。'
+      ? `Work through \`publish-angle\` → \`publish-write\` → \`publish-review\`, and speak by \`plain-speech\`; each of their SKILL.md files holds what that step is for and what not to do. The analyst report headings never belong in a post.`
+      : `按 \`publish-angle\` → \`publish-write\` → \`publish-review\` 走这条路，说话照 \`plain-speech\`；每一份 SKILL.md 都写着这一步该做什么、不该做什么。分析结论那套小标题不属于帖子。`
   }
   const skillNames = role.skillIds.map((id) => id.replace(/-skill-v\d+$/u, ''))
   const list = skillNames.map((name) => `\`${name}\``).join(language === 'en-US' ? ', ' : '、')

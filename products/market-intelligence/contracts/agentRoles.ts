@@ -40,7 +40,7 @@
  */
 export const AGENT_ROLE_COPY_REVISION = 24
 
-export const AGENT_ROLE_SEED_VERSION = 37
+export const AGENT_ROLE_SEED_VERSION = 38
 
 /**
  * 表内容摘要：`agentId` 之外**所有会影响读者所见能力**的列都进摘要（顺序也算）。
@@ -69,9 +69,9 @@ export function agentRoleTableDigest(roles: readonly AgentRole[] = allAgentRoles
  */
 export const AGENT_ROLE_SEAL = Object.freeze({
   version: AGENT_ROLE_SEED_VERSION,
-  digest: '8b56516d',
-  // 37 = 墨鳞标题改「墨鳞 · 观点评论」（用户 2026-12-14：取消三档、观点评论只由一只写）。
-  previous: Object.freeze({ version: 36, digest: 'a3a94269' })
+  digest: 'fc7945b1',
+  // 38 = 全角色挂上「说人话」（plain-speech）一本，共用说话规则（用户 2026-12-14）。
+  previous: Object.freeze({ version: 37, digest: '8b56516d' })
 })
 
 export type AgentRole = Readonly<{
@@ -157,7 +157,7 @@ export const agentRoles: readonly AgentRole[] = Object.freeze([
     agentId: 'zodiac-rat', color: 'sky', title: '子鼠 · 行情观察台',
     beastAge: 720, formAge: 34, heightCm: 118, moduleName: '行情观察台',
     description: '看 BTC/ETH 与跨资产的相对强弱和当下状态；读数带出处与时点，判不出就说不判。',
-    skillIds: ['market-state-skill-v1'],
+    skillIds: ['market-state-skill-v1', 'plain-speech-skill-v1'],
     toolIds: [
       'get_market_analysis_context', 'get_cross_asset_snapshot', 'get_macro_market_snapshot', 'get_macro_rates_snapshot',
       'get_market_divergence', 'get_latest_conclusion', 'get_intelligence_timeline', 'query_impact_timeline',
@@ -171,7 +171,7 @@ export const agentRoles: readonly AgentRole[] = Object.freeze([
     beastAge: 1650, formAge: 41, heightCm: 188, moduleName: '事件监听台',
     description: '读日历上每场发布的名字、时刻与剩余时间；发布到点后，用自己那份 skill 讲这一场的偏离与含义。',
     // 两本：播报（只播三样）+ 它自己的发布解读（不与他人共用同一份文本，用户 2026-12 定）。
-    skillIds: ['calendar-broadcast-skill-v1', 'ox-macro-event-analysis-skill-v1'],
+    skillIds: ['calendar-broadcast-skill-v1', 'ox-macro-event-analysis-skill-v1', 'plain-speech-skill-v1'],
     // 解读要读的宏观读数与定价：全是只读口。
     toolIds: [
       'query_macro_calendar', 'get_calendar_state', 'get_source_health',
@@ -184,7 +184,7 @@ export const agentRoles: readonly AgentRole[] = Object.freeze([
     agentId: 'zodiac-tiger', color: 'red', title: '寅虎 · 情绪交易所',
     beastAge: 980, formAge: 29, heightCm: 190, moduleName: '情绪交易所',
     description: '看恐惧贪婪指数与期权偏斜：情绪换档或走极端时说明它对持仓的含义。',
-    skillIds: ['fear-greed-skill-v1'],
+    skillIds: ['fear-greed-skill-v1', 'plain-speech-skill-v1'],
     toolIds: ['get_fear_greed_snapshot', 'get_sentiment_options_card', 'get_daily_pulse', 'get_latest_conclusion', 'get_evidence_excerpt'],
     order: '0300'
   },
@@ -193,7 +193,7 @@ export const agentRoles: readonly AgentRole[] = Object.freeze([
     agentId: 'zodiac-rabbit', color: 'rose', title: '卯兔 · 日报社',
     beastAge: 410, formAge: 27, heightCm: 132, moduleName: '日报社',
     description: '读当天六行读数与已发布结论，说明日报里那几块在讲什么、缺哪块。',
-    skillIds: ['daily-briefing-skill-v1'],
+    skillIds: ['daily-briefing-skill-v1', 'plain-speech-skill-v1'],
     toolIds: ['get_daily_pulse', 'get_latest_conclusion', 'query_macro_calendar', 'get_intelligence_timeline', 'get_source_health'],
     order: '0400'
   },
@@ -202,7 +202,7 @@ export const agentRoles: readonly AgentRole[] = Object.freeze([
     agentId: 'zodiac-dragon', color: 'cobalt', title: '辰龙 · 宏观研究所',
     beastAge: 3600, formAge: 45, heightCm: 205, moduleName: '宏观研究所',
     description: '按一场发布的实际值、预期与前值判超没超预期，含美债利率与政策路径。',
-    skillIds: ['macro-event-analysis-skill-v1'],
+    skillIds: ['macro-event-analysis-skill-v1', 'plain-speech-skill-v1'],
     toolIds: [
       'get_macro_market_snapshot', 'get_macro_rates_snapshot', 'get_policy_path', 'explain_figure',
       'query_macro_calendar', 'get_market_analysis_context'
@@ -216,7 +216,7 @@ export const agentRoles: readonly AgentRole[] = Object.freeze([
     // 用户 2026-12-11：巳蛇可能单独产品化，用户来自任何垂直领域——职业素养通用，领域由输入决定。
     description: '编辑部主任：定观点、挑版面、定身份、审稿、拍板；判的是「这条对它的目标读者有没有价值、能不能成热帖」，'
       + '不是某个固定领域；具体句子交给写手，不代笔。',
-    skillIds: ['publish-angle-skill-v1', 'publish-write-skill-v1', 'publish-review-skill-v1'],
+    skillIds: ['publish-angle-skill-v1', 'publish-write-skill-v1', 'publish-review-skill-v1', 'plain-speech-skill-v1'],
     toolIds: [
       'get_latest_conclusion', 'get_evidence_excerpt', 'get_cross_asset_snapshot', 'get_macro_market_snapshot',
       'get_macro_rates_snapshot', 'get_daily_pulse', 'query_macro_calendar', 'query_news_sentiment',
@@ -236,7 +236,7 @@ export const agentRoles: readonly AgentRole[] = Object.freeze([
     agentId: 'zodiac-horse', color: 'brown', title: '午马 · 复盘台',
     beastAge: 2100, formAge: 38, heightCm: 195, moduleName: '复盘台', enabled: false,
     description: '同一场发布的第二次运行：只写跟首份比哪些读数变了、哪些没变，不重写首屏结论。',
-    skillIds: ['daily-review-skill-v1'],
+    skillIds: ['daily-review-skill-v1', 'plain-speech-skill-v1'],
     toolIds: [
       'get_latest_conclusion', 'get_intelligence_timeline', 'query_impact_timeline', 'query_related_events',
       'get_cross_asset_snapshot', 'get_macro_market_snapshot', 'get_macro_rates_snapshot', 'query_macro_calendar',
@@ -249,7 +249,7 @@ export const agentRoles: readonly AgentRole[] = Object.freeze([
     agentId: 'zodiac-goat', color: 'yellow', title: '未羊 · 资金账房',
     beastAge: 760, formAge: 36, heightCm: 160, moduleName: '资金账房',
     description: '看稳定币总量与净流、链上池子与 BTC/ETH 现货 ETF 净流：钱在进还是在出。',
-    skillIds: ['funds-skill-v1'],
+    skillIds: ['funds-skill-v1', 'plain-speech-skill-v1'],
     toolIds: ['get_capital_conditions_snapshot', 'get_daily_pulse', 'get_market_analysis_context', 'get_source_health', 'get_evidence_excerpt'],
     order: '0800'
   },
@@ -261,7 +261,7 @@ export const agentRoles: readonly AgentRole[] = Object.freeze([
       + '出影响哪个市场、哪些读数印证、什么情况失效）；②定时巡热点（每 30 分钟一轮——看币安广场榜单的新进榜、'
       + '掉榜、讨论数跃升，对本地模型判「值得深读」的话题出三段解读，把「值得发帖」的标出来供发帖线取用）。'
       + '抓取不归它：抓取是脚本的活，它只做判读。',
-    skillIds: ['news-sentiment-analysis-skill-v1'],
+    skillIds: ['news-sentiment-analysis-skill-v1', 'plain-speech-skill-v1'],
     toolIds: ['get_market_analysis_context', 'query_news_sentiment', 'get_news_sentiment_item', 'get_news_material', 'get_intelligence_timeline', 'get_evidence_excerpt', 'explain_figure'],
     order: '0900'
   },
@@ -270,7 +270,7 @@ export const agentRoles: readonly AgentRole[] = Object.freeze([
     agentId: 'zodiac-rooster', color: 'tangerine', title: '酉鸡 · 开盘钟楼',
     beastAge: 330, formAge: 30, heightCm: 145, moduleName: '开盘钟楼',
     description: '三个开盘到点各看一次：过去 8 小时怎么走、是谁在推、后面 8 小时盯什么、动作；不等信号、不追涨跌。',
-    skillIds: ['session-open-skill-v1'],
+    skillIds: ['session-open-skill-v1', 'plain-speech-skill-v1'],
     toolIds: [
       'get_cross_asset_snapshot', 'get_market_analysis_context', 'get_macro_market_snapshot', 'query_macro_calendar',
       'get_latest_conclusion', 'get_daily_pulse', 'get_evidence_excerpt', 'get_source_health'
@@ -282,7 +282,7 @@ export const agentRoles: readonly AgentRole[] = Object.freeze([
     agentId: 'zodiac-dog', color: 'gray', title: '戌狗 · 合约赌坊',
     beastAge: 1450, formAge: 40, heightCm: 178, moduleName: '合约赌坊',
     description: '看永续持仓量与资金费率：杠杆在加还是在去、谁在付费。',
-    skillIds: ['positioning-skill-v1'],
+    skillIds: ['positioning-skill-v1', 'plain-speech-skill-v1'],
     toolIds: ['get_open_interest_history', 'get_funding_rate_history', 'get_daily_pulse', 'get_market_analysis_context', 'get_source_health'],
     order: '1100'
   },
@@ -291,7 +291,7 @@ export const agentRoles: readonly AgentRole[] = Object.freeze([
     agentId: 'zodiac-pig', color: 'magenta', title: '亥猪 · 交易厅',
     beastAge: 620, formAge: 35, heightCm: 150, moduleName: '交易厅', enabled: false,
     description: '盘中只给持仓含义与动作（不追／减半／分批／等确认），不给点位，动作挂读数。',
-    skillIds: ['market-trading-skill-v1'],
+    skillIds: ['market-trading-skill-v1', 'plain-speech-skill-v1'],
     toolIds: [
       'get_cross_asset_snapshot', 'get_market_analysis_context', 'get_daily_pulse', 'get_latest_conclusion',
       'query_impact_timeline', 'query_macro_calendar', 'query_news_sentiment', 'get_macro_market_snapshot', 'get_source_health'
@@ -312,7 +312,7 @@ export const writerRoles: readonly AgentRole[] = Object.freeze([
     zodiacKey: 'writer-bailin', emoji: '🪶', zh: '白鳞', en: 'Bailin',
     agentId: 'publish-writer-bailin', color: 'green', ownerAgentId: 'zodiac-snake', groupKind: 'owner', title: '白鳞 · 选题',
     description: '一次给 3 个观点候选，各一句、各标依据；不写正文，不替巳蛇选题。',
-    skillIds: ['publish-write-skill-v1'],
+    skillIds: ['publish-write-skill-v1', 'plain-speech-skill-v1'],
     toolIds: [
       'get_latest_conclusion', 'get_evidence_excerpt', 'query_news_sentiment', 'get_news_sentiment_item',
       'get_market_analysis_context', 'get_source_health'
@@ -324,7 +324,7 @@ export const writerRoles: readonly AgentRole[] = Object.freeze([
     zodiacKey: 'writer-qinglin', emoji: '⚡', zh: '青鳞', en: 'Qinglin',
     agentId: 'publish-writer-qinglin', color: 'green', ownerAgentId: 'zodiac-snake', groupKind: 'owner', title: '青鳞 · 快讯',
     description: '快讯写法：一两句事实＋一句判断，数字带出处；不铺垫、不展开机制、不超短帖上限。',
-    skillIds: ['publish-write-skill-v1'],
+    skillIds: ['publish-write-skill-v1', 'plain-speech-skill-v1'],
     toolIds: [
       'get_latest_conclusion', 'get_evidence_excerpt', 'get_cross_asset_snapshot', 'query_news_sentiment',
       'get_news_sentiment_item', 'get_source_health'
@@ -336,7 +336,7 @@ export const writerRoles: readonly AgentRole[] = Object.freeze([
     zodiacKey: 'writer-molin', emoji: '📖', zh: '墨鳞', en: 'Molin',
     agentId: 'publish-writer-molin', color: 'green', ownerAgentId: 'zodiac-snake', groupKind: 'owner', title: '墨鳞 · 观点评论',
     description: '深度写法：从具体日期或名单进 → 讲机制与时间点 → 收在可核节点；不写报告分节。',
-    skillIds: ['publish-write-skill-v1'],
+    skillIds: ['publish-write-skill-v1', 'plain-speech-skill-v1'],
     toolIds: [
       'get_latest_conclusion', 'get_evidence_excerpt', 'get_market_analysis_context', 'query_macro_calendar',
       'query_impact_timeline', 'get_source_health'
@@ -348,7 +348,7 @@ export const writerRoles: readonly AgentRole[] = Object.freeze([
     zodiacKey: 'writer-jinlin', emoji: '🧮', zh: '金鳞', en: 'Jinlin',
     agentId: 'publish-writer-jinlin', color: 'green', ownerAgentId: 'zodiac-snake', groupKind: 'owner', title: '金鳞 · 盘口',
     description: '盘口写法：数字打头、短句、先判断后原因、算成本与盈亏；不编仓位盈亏、不给仓位百分比。',
-    skillIds: ['publish-write-skill-v1'],
+    skillIds: ['publish-write-skill-v1', 'plain-speech-skill-v1'],
     toolIds: [
       'get_latest_conclusion', 'get_evidence_excerpt', 'get_cross_asset_snapshot', 'get_open_interest_history',
       'get_funding_rate_history', 'get_daily_pulse', 'get_source_health'
@@ -360,7 +360,7 @@ export const writerRoles: readonly AgentRole[] = Object.freeze([
     zodiacKey: 'writer-yinlin', emoji: '🪙', zh: '银鳞', en: 'Yinlin',
     agentId: 'publish-writer-yinlin', color: 'green', ownerAgentId: 'zodiac-snake', groupKind: 'owner', title: '银鳞 · 深评',
     description: '深评写法：跨时点的长文，按「为什么／怎么传导到钱／什么情况下我错」三段，末尾给一个能核对的失效条件；失效条件只许落在我们真有的读数上。',
-    skillIds: ['publish-deep-review-skill-v1'],
+    skillIds: ['publish-deep-review-skill-v1', 'plain-speech-skill-v1'],
     toolIds: [
       'get_latest_conclusion', 'get_evidence_excerpt', 'get_market_analysis_context', 'get_cross_asset_snapshot',
       'get_funding_rate_history', 'get_open_interest_history', 'query_macro_calendar', 'query_impact_timeline', 'get_source_health'
@@ -376,7 +376,7 @@ export const writerRoles: readonly AgentRole[] = Object.freeze([
     zodiacKey: 'material-canglin', emoji: '🧾', zh: '苍鳞', en: 'Canglin',
     agentId: 'publish-material-canglin', color: 'green', ownerAgentId: 'zodiac-snake', groupKind: 'owner', title: '苍鳞 · 素材',
     description: '梳理素材：按《梳理素材》的表用只读工具取各线已落库的结论，必要时上网找原文、链接与发布时间；只出素材单（七项，缺的写清），不判能不能出、不判稿子过不过、不写正文、不判深评。',
-    skillIds: ['publish-material-skill-v1', 'capability-map-skill-v1'],
+    skillIds: ['publish-material-skill-v1', 'capability-map-skill-v1', 'plain-speech-skill-v1'],
     toolIds: [
       'get_news_material', 'get_news_sentiment_item', 'get_latest_conclusion', 'get_cross_asset_snapshot',
       'get_macro_market_snapshot', 'get_daily_pulse', 'get_evidence_excerpt', 'query_macro_calendar',
@@ -416,7 +416,7 @@ export const deputyRoles: readonly AgentRole[] = Object.freeze([
     zodiacKey: 'deputy-ox-fetcher', emoji: '🦶', zh: '铁角', en: 'Tiejiao',
     agentId: 'ox-division-fetcher', color: 'orange', title: '铁角 · 取证',
     description: '只读取证：读原文、抓原链接、检索标题；产出四态 found / not-found / no-public-page / no-means，不写库、不猜。',
-    skillIds: ['calendar-evidence-scout-skill-v1'],
+    skillIds: ['calendar-evidence-scout-skill-v1', 'plain-speech-skill-v1'],
     toolIds: ['get_source_health', 'query_macro_calendar', 'get_evidence_excerpt', 'query_impact_timeline'],
     builtinTools: ['web_fetch', 'web_search'],
     order: '0801',
@@ -431,7 +431,7 @@ export const deputyRoles: readonly AgentRole[] = Object.freeze([
     zodiacKey: 'deputy-ox-checker', emoji: '✅', zh: '弯角', en: 'Wanjiao',
     agentId: 'ox-division-checker', color: 'orange', title: '弯角 · 校验',
     description: '按四项校验取证的结论（期次 / 测度 / 片段逐字含数 / URL 可解析且 https），只判 pass / reject / insufficient，不写库。',
-    skillIds: ['calendar-release-value-lookup-skill-v1'],
+    skillIds: ['calendar-release-value-lookup-skill-v1', 'plain-speech-skill-v1'],
     toolIds: ['get_evidence_excerpt', 'get_macro_market_snapshot', 'get_source_health'],
     order: '0802',
     personaLine: '你只做校验：按四项（期次 / 测度 / 片段逐字含数 / URL 可解析且 https）判 pass / reject / insufficient，不写库。',
@@ -444,7 +444,7 @@ export const deputyRoles: readonly AgentRole[] = Object.freeze([
     zodiacKey: 'deputy-monkey-fetch', emoji: '🔎', zh: '青尾', en: 'Qingwei',
     agentId: 'zodiac-monkey-fetch', color: 'violet', title: '青尾 · 取数',
     description: '取数：读库正文、抓原链接、按标题检索一次；交原文包（摘录 + 逐字引句 + 可用读数 + 拿不到的具名码），不写库。',
-    skillIds: ['news-sentiment-analysis-skill-v1'],
+    skillIds: ['news-sentiment-analysis-skill-v1', 'plain-speech-skill-v1'],
     toolIds: ['get_evidence_excerpt', 'query_news_sentiment', 'get_news_sentiment_item', 'get_source_health'],
     builtinTools: ['web_fetch', 'web_search'],
     order: '0901',
@@ -459,7 +459,7 @@ export const deputyRoles: readonly AgentRole[] = Object.freeze([
     zodiacKey: 'deputy-monkey-digest', emoji: '🧪', zh: '墨尾', en: 'Mowei',
     agentId: 'zodiac-monkey-digest', color: 'violet', title: '墨尾 · 提炼',
     description: '提炼：读原文包出草稿（事实 ≤120 字 + 引句、方向/强度/重要性/市场影响/受众、一句结论、值不值得深读），不给外网、不写库。',
-    skillIds: ['news-sentiment-analysis-skill-v1'],
+    skillIds: ['news-sentiment-analysis-skill-v1', 'plain-speech-skill-v1'],
     toolIds: ['get_evidence_excerpt', 'query_news_sentiment', 'get_source_health'],
     order: '0902',
     personaLine: '你只做提炼：读原文包出草稿（事实 ≤120 字 + 引句、方向/强度/重要性/市场影响/受众、一句结论、值不值得深读），不写库。',
