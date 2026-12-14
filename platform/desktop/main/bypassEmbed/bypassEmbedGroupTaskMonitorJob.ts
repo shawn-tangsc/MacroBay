@@ -29,9 +29,9 @@ import {
 } from './bypassEmbedGroupTaskMonitor'
 
 export const groupTaskMonitorJobId = 'platform.groupTaskMonitor'
-/** 扫描周期：5 分钟（用户 2026-12-14：可配，默认 5 分钟）。 */
-export const GROUP_TASK_MONITOR_SCAN_INTERVAL_MS = 5 * 60_000
-export const GROUP_TASK_MONITOR_STALL_MS = 10 * 60_000
+/** 扫描周期：1 分钟（用户 2026-12-14：「守护的时间是不是应该短一点？」）。 */
+export const GROUP_TASK_MONITOR_SCAN_INTERVAL_MS = 60_000
+export const GROUP_TASK_MONITOR_STALL_MS = 3 * 60_000
 /**
  * 旧的兜底上限：**已停用**（用户 2026-12-14：看门狗照旧，取消时长限制）。
  * 常量保留供别处引用；监看 job 不再拿它收口。

@@ -82,7 +82,7 @@ export type GroupTaskWorkflow = Readonly<{
   deadlineMs?: number
   /**
    * **通用**静默上限：这么久没有任何新发言就收口（机制，不是业务判断）。
-   * 默认 `GROUP_TASK_STALL_MS`（10 分钟）；业务自己的时限走 `settled.giveUp`，不进这里。
+   * 默认 `GROUP_TASK_STALL_MS`（3 分钟）；业务自己的时限走 `settled.giveUp`，不进这里。
    */
   stallMs?: number
   /**
@@ -181,10 +181,11 @@ export type GroupTaskDeps = Readonly<{
 export const GROUP_TASK_DEADLINE_MS = 60_000
 const DEFAULT_POLL_MS = 1_500
 /**
- * 通用静默上限（10 分钟）：**没有新消息**这么久、也没人在写，才按机制收口（本层不催）。
+ * 通用静默上限（3 分钟，用户 2026-12-14：「守护的时间是不是应该短一点？」）：
+ * **没有新消息**这么久、也没人在写，才按机制收口（本层不催）。
  * 判死只看「多久没进展」，不看整单跑了多久（用户 2026-12-14：群里还在写，10 分钟到点报超时是错的）。
  */
-export const GROUP_TASK_STALL_MS = 10 * 60_000
+export const GROUP_TASK_STALL_MS = 3 * 60_000
 /** 兜底上限（60 分钟）：只有这一个用「总时长」收口，detail 必须写明是兜底上限。 */
 export const GROUP_TASK_HARD_LIMIT_MS = 60 * 60_000
 
