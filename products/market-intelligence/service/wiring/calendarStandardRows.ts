@@ -235,13 +235,14 @@ export function syncOfficialStandardRowsAtStartup(input: Readonly<{
       // **期次归一（迁移 21）：按身份重算**；迁移 22：**按形状**重算（`period_key` 含发布时刻的一律重算，
       // 不吃「按名单筛、名单漏了」那个亏）。22 必须在 21 之后：21 只覆盖数组身份行，22 收剩下的码身份行。
       const periodByName = step('期次归一（按身份）', () => normalizeSourcePeriods(database))
-      if (periodByName !== undefined && periodByName.rewritten > 0) {
-        report(`[macro-calendar] 期次归一：重算 ${periodByName.rewritten} 行、缺失 ${periodByName.unknown} 行、`
+      // 扫到就报一行：**跑过但没缺口** 与 **没跑/失败** 是两件事，日志要分得开（0 变更也是真实计数）。
+      if (periodByName !== undefined && periodByName.scanned > 0) {
+        report(`[macro-calendar] 期次归一：扫描 ${periodByName.scanned} 行、重算 ${periodByName.rewritten} 行、缺失 ${periodByName.unknown} 行、`
           + `撞行 ${periodByName.mergedGroups} 组、删 ${periodByName.droppedRows} 行`)
       }
       const periodByShape = step('期次归一（按形状）', () => normalizeSourcePeriodsByShape(database))
-      if (periodByShape !== undefined && periodByShape.rewritten > 0) {
-        report(`[macro-calendar] 期次按形状归一：重算 ${periodByShape.rewritten} 行、缺失 ${periodByShape.unknown} 行、`
+      if (periodByShape !== undefined && periodByShape.scanned > 0) {
+        report(`[macro-calendar] 期次按形状归一：扫描 ${periodByShape.scanned} 行、重算 ${periodByShape.rewritten} 行、缺失 ${periodByShape.unknown} 行、`
           + `撞行 ${periodByShape.mergedGroups} 组、删 ${periodByShape.droppedRows} 行`)
       }
       // **按源给的国家名补 country_code（迁移 25）**：源一直给了名字，我们只是没做名字→码。
