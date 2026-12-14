@@ -2683,6 +2683,7 @@ mi: miText['en-US'],
               thresholdOver: 'over the {threshold} threshold',
               rule: triggerRuleNames['en-US'].rule,
               value: {
+                netFlowUsd: 'net outflow',
                 observedPct: '15-minute change', thresholdPct: 'threshold', observedRelativeFraction: 'relative deviation', thresholdRelativeFraction: 'threshold',
                 ratePct: 'current rate', previousRatePct: 'previous rate', strongDropPct: 'open interest drop', priceChangePct: 'price change',
                 dropPct: '15-minute open interest change', volumeMultiple: 'volume multiple', notionalUsd: 'notional open interest',
@@ -2886,7 +2887,7 @@ mi: miText['en-US'],
               sessionEntry: { open: 'Open this session', aria: 'Open the session for this analysis', notOpened: 'This session did not open', loading: 'Checking the session…' },
               rawOutput: { title: 'Raw model output', loading: 'Reading…', empty: 'This run left no model output', absent: 'This call left no output', corrupt: 'This output cannot be read (the archive is damaged)', withheld: 'This output was withheld (it may contain credentials)', truncated: 'Showing the first {count} characters', redacted: 'The text contained credentials; they were replaced with [REDACTED]', call: 'Call {n}', unreadable: 'This run\'s output could not be read', retry: 'Retry' }
             },
-            narrativeChip: '{direction} · confidence: {confidence}', narrativeChipDirectionOnly: '{direction}', triggerStatus: { label: 'Latest decision', since: 'since', signalBasisRule: '{rule} ({day})', signalBasisRuleNoDay: '{rule}', signalBasisSeparator: ' · ', slotOpen: 'open ', slotDelayed: 'caught up late', slotOnTime: 'started on time', slotLateBy: 'started {minutes}m {seconds}s late', slotLateByMinutes: 'started {minutes}m late', reasons: signalTriggerReasonText['en-US'] },
+            narrativeChipDirectionOnly: '{direction}', triggerStatus: { label: 'Latest decision', since: 'since', signalBasisRule: '{rule} ({day})', signalBasisRuleNoDay: '{rule}', signalBasisSeparator: ' · ', slotOpen: 'open ', slotDelayed: 'caught up late', slotOnTime: 'started on time', slotLateBy: 'started {minutes}m {seconds}s late', slotLateByMinutes: 'started {minutes}m late', reasons: signalTriggerReasonText['en-US'] },
 loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
             /** Accessible name of the daily-brief row: the whole row is one action, so say which issue opens. */
             openBriefingEdition: 'Open the daily brief of {time}',
