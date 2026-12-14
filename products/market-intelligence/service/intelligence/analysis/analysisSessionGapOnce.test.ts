@@ -1,0 +1,55 @@
+import { describe, expect, it, vi } from 'vitest'
+
+import { MARKET_STATE_QUESTIONS } from './analysisSessionMarketStateQuestions'
+import { runSessionOpenDialogue } from './analysisSessionDialogueRun'
+
+/**
+ * 「重点在前、缺口只说一次」（用户 2026-12-14：「你说了一堆废话，我都不知道重点在哪里，
+ * 如果数据不足，开场挑明，哪些数据不足就行了」）。
+ *
+ * 旧写法让**每一问**都「点名写出是哪几档缺口」，于是六问里同一串缺口念了四五遍；
+ * 结论与缺口又压到最后。现在：开头那一问先给结论 + 一次性说完缺口，后面各问不再复述。
+ *
+ * 这两条只查**题面**（我们自己的配置与拼装），不查模型输出——12-09 的口径不变。
+ */
+const fact = (metric: string, value: number) => ({
+  factId: `f-${metric}`, evidenceRefId: `ev-${metric}`, subject: 'BTC', metric, value, unit: 'percent',
+  observedAt: '2026-12-14T14:55:00.000Z', sourceLabel: 'source'
+})
+
+const moveQuestion = MARKET_STATE_QUESTIONS.find(question => question.id === 'move')!
+
+describe('题面：开场先给结论，缺口只说一次', () => {
+  it('asks the opening answer for the conclusion first, then the missing readings once', () => {
+    expect(moveQuestion.zh).toContain('这一档的结论')
+    expect(moveQuestion.zh).toContain('一次性点名这次缺的是哪几条读数')
+    expect(moveQuestion.zh).toContain('只在开头说这一次，后面各段不许再提')
+    // 旧口径「第一句不许出现窗口词」会让缺口清单根本写不出来，已换掉。
+    expect(moveQuestion.zh).not.toContain('第一句不许出现任何数字、百分比或窗口词')
+  })
+
+  it('tells the opening question to state the gap in its opening, and later questions not to repeat it', async () => {
+    const captured = new Map<string, string>()
+    await runSessionOpenDialogue({
+      language: 'zh-CN',
+      questions: { id: 'market-state', questions: MARKET_STATE_QUESTIONS },
+      slices: [
+        { id: 'move', lines: ['BTC 15 分钟收益 0.08%'], facts: [fact('price-return-15m', 0.08)], missing: ['2 小时价格收益'], family: undefined },
+        { id: 'nature', lines: ['BTC 8 小时收益 -0.51%'], facts: [fact('price-return-8h', -0.51)], missing: ['3 天价格收益'], family: undefined }
+      ] as never,
+      snapshotNumbers: [0.08, -0.51],
+      now: () => 0,
+      invoke: vi.fn(async ({ questionId, messages }: { questionId: string; messages: readonly { content: string }[] }) => {
+        captured.set(questionId, messages.map(message => message.content).join('\n'))
+        return { ok: true as const, text: questionId === 'chip' ? '方向：暂不判断' : '一段话。' }
+      })
+    })
+    // 第一问：缺口在开头一次说完。
+    expect(captured.get('move')).toContain('开头就把它一次说完')
+    // 后面的问：缺口仍作为输入给它，但明令不要在正文里复述。
+    expect(captured.get('nature')).toContain('不要复述')
+    expect(captured.get('nature')).not.toContain('开头就把它一次说完')
+    // 老指令（每问都要求点名写出缺口）必须消失。
+    for (const text of captured.values()) expect(text).not.toContain('正文要点名写出是哪几档')
+  })
+})

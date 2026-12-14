@@ -223,12 +223,22 @@ export async function runSessionOpenDialogue(deps: SessionDialogueDeps): Promise
         : deps.manualBrief !== undefined && deps.manualBrief.length > 0
           ? deps.manualBrief.join('\n')
           : ''
+    /**
+     * 缺口**只说一次**（用户 2026-12-14：「你说了一堆废话，我都不知道重点在哪里，如果数据不足，
+     * 开场挑明，哪些数据不足就行了」）。
+     *
+     * 旧写法让**每一问**都「点名写出是哪几档」，于是六问里同一串缺口念了四五遍，读者看到的就是废话。
+     * 现在：开头那一问先给结论、再一次性把缺口说完；后面各问仍拿到自己的缺口（它要据此作答），
+     * 但题面明说**不要在正文里复述**——缺口是给模型判断用的输入，不是每段都要交代一遍的免责声明。
+     */
     const withReadings = (text: string): string => {
       if (slice?.lines === undefined || slice.lines.length === 0) return text
       const missingNames = (slice.missing ?? []).filter(name => name.trim() !== '')
       const gapLine = missingNames.length === 0
         ? ''
-        : `\n\n## 这次**没给到**的读数（它们没读到，不是「市场没有」；正文要点名写出是哪几档）\n${missingNames.join('、')}`
+        : answers.length === 0
+          ? `\n\n## 这次**没给到**的读数（它们没读到，不是「市场没有」）\n${missingNames.join('、')}\n\n正文**开头就把它一次说完**：先给这一档的结论，再点名缺的是哪几条读数；后面各段不要再提这串缺口。`
+          : `\n\n## 这一问**没给到**的读数（只作你的判断依据）\n${missingNames.join('、')}\n\n正文里**不要复述**这串缺口——它已经在开头说过一次了。`
       return `${text}\n\n## 这次可用的读数（只用这些）\n${slice.lines.join('\n')}${gapLine}`
     }
     const askedMessages = buildSessionOpenQuestionMessage({
