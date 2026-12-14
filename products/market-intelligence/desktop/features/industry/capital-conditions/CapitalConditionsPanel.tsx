@@ -38,7 +38,8 @@ import './capitalConditions.css'
 
 type Text = {
   title: string
-  loading: string
+  /** 逐块行内等待语：一块还在读时只在这一块里说这一句。 */
+  waiting: string
   /** The card's own empty sentence, rendered through the platform reason slot (contract §17). */
   empty: string
   /** 形状/版本不符时读者唯一能做的动作（完全退出后重开）；这一种不给重试按钮。 */
@@ -113,6 +114,8 @@ type AvailableState = Extract<DashboardCapitalConditionsState, { state: 'availab
  */
 type CapitalFlowView =
   | { kind: 'skeleton' }
+  /** 这一次读还在路上：块里说一句在等，不画失败，也不占整卡。 */
+  | { kind: 'waiting' }
   | { kind: 'cell-off'; cellOff: DashboardCapitalCellOff }
   | { kind: 'unreadable' }
   | { kind: 'not-yet'; availableDays: number }
@@ -239,11 +242,20 @@ export function CapitalConditionsPanel({ state, text, onRefresh, refreshing = fa
 
   if (state.state === 'loading') return <section className="mi-capital-conditions" data-state="loading" aria-label={text.title}>
     <CapitalCardHeader text={text} tone={tone} />
-    {/* 加载态不给动作（界面设计 2026-11-12）：读者在等的时候按刷新只会叠加并发请求。
-        失败会自己落进终态（hook 的两跳退避 400/1200ms 之后 → 结构保留 + 行内那颗刷新），
-        所以这里不需要一颗常驻的「刷新」。
-        已知缺口：**挂起的请求没有硬超时**（promise 不 settle 就一直转），要补得改 hook，另议。 */}
-    <LoadingState label={text.loading} minHeight={140} />
+    {/* 逐块行内等待（用户 2026-12-14）：本地读是毫秒级，慢的是读口排队；排队时整卡换成
+        spinner 会把本地已有的表和行一起遮掉。所以卡框、表头照常，只有还没回来的那一块
+        在**它自己**的位置上说一句在等。加载态不给动作（界面设计 2026-11-12）：读者在等的时候
+        按刷新只会叠加并发请求；失败落进终态（10s deadline / 两跳退避）后自有事故言与一颗动作。 */}
+    <div className="mi-capital-conditions__content-row">
+      <div className="mi-capital-conditions__summary">
+        <StablecoinTable text={text} waiting={cellAvailability?.stablecoin === undefined}
+          {...(cellAvailability?.stablecoin ? { cellOff: cellAvailability.stablecoin } : {})} />
+        <EtfTable text={text} waiting={cellAvailability?.etf === undefined}
+          {...(cellAvailability?.etf ? { cellOff: cellAvailability.etf } : {})} />
+      </div>
+      <EtfFlowBody view={cellAvailability?.etf ? { kind: 'cell-off', cellOff: cellAvailability.etf } : { kind: 'waiting' }} text={text} />
+    </div>
+    {refreshFailed ? <InlineNotice tone="danger">{text.refreshFailed}</InlineNotice> : null}
   </section>
 
   if (state.state === 'empty') return <section className="mi-capital-conditions" data-state="empty" aria-label={text.title}>
@@ -402,6 +414,12 @@ function EtfFlowBody({ view, text, chip, onOpenDaily }: Readonly<{
   </section>
   // 行内状态词：这一块读不到（或这一格没启用）时只在这里说一句，不把整块换成状态面，
   // 也不在这里挂按钮——这张卡的动作在卡头右槽。
+  if (view.kind === 'waiting') return <section className="mi-capital-conditions__etf-flow" data-etf-flow="waiting">
+    {head}
+    <div className="mi-capital-conditions__status-inline">
+      <LoadingState layout="inline" size="sm" label={text.waiting} />
+    </div>
+  </section>
   if (view.kind === 'cell-off') return <section className="mi-capital-conditions__etf-flow" data-etf-flow="cell-off">
     {head}
     <CellSourceWord availability={view.cellOff} />

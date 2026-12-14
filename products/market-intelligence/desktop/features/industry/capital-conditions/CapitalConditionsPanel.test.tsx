@@ -769,10 +769,17 @@ describe('CapitalConditionsPanel', () => {
     }
   })
 
-  it('keeps the initial loading state short and free of diagnostic data', () => {
+  it('keeps the initial loading state inside the table structure and free of diagnostic data', () => {
     const text = productText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
     const markup = renderToStaticMarkup(createElement(ScopedCapitalConditionsPanel, { text, state: { state: 'loading' } }))
-    expect(markup).toContain(text.loading)
+    // 在等不再是一块整卡占位：卡框、两张表的表头都在，缺的那块各说一句「正在读取…」。
+    expect(markup).toContain(text.waiting)
+    expect(markup).toContain('mi-capital-conditions__stable-table')
+    expect(markup).toContain('mi-capital-conditions__etf-table')
+    // 两张表各一行「在等」，资金流那一块不是表格行、用同一句在它自己的块里说。
+    expect((markup.match(/data-status-row="waiting"/g) ?? [])).toHaveLength(2)
+    expect((markup.match(/data-etf-flow="waiting"/g) ?? [])).toHaveLength(1)
+    expect((markup.match(/loading-state--inline/g) ?? [])).toHaveLength(3)
     expect(withoutSourceLinks(withoutSvgNamespace(markup))).not.toMatch(/https?:|raw|payload|proxy|error/i)
   })
 

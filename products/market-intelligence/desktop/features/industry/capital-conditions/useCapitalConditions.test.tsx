@@ -280,3 +280,54 @@ describe('a read that never settles does not leave the card spinning', () => {
     }
   })
 })
+
+describe('the local snapshot is not held behind the signal read', () => {
+  // 用户 2026-12-14：本地读是毫秒级，慢的是读口排队；两张表不许被「信号」那一路挡在 loading 后面，
+  // 也不许因为信号慢就整卡转圈。
+  it('paints the snapshot as soon as it lands, then attaches the chip when the signal lands', async () => {
+    let settleSignal!: (value: ModuleSignalAnalysisRead) => void
+    const signalQuery = vi.fn(() => new Promise<ModuleSignalAnalysisRead>((done) => { settleSignal = done }))
+    const page = await renderHook({ querySnapshot: async () => available() }, () => new Date(asOf), { query: signalQuery })
+    await flush()
+
+    // 快照（本地行）已经落定：表立刻可画，不等信号。
+    expect(page.state()).toBe('available')
+    expect(page.container.textContent).toContain('$254.9B')
+    // 信号没回来之前不画牌——「还没判」不是「今天没有」。
+    expect(page.chip()).toBe('')
+
+    await act(async () => settleSignal({ state: 'unavailable', failureCode: 'query-failed' }))
+    await flush()
+    expect(page.state()).toBe('available')
+    expect(page.container.textContent).toContain('$254.9B')
+    expect(page.chip()).toBe('unreadable')
+  })
+
+  it('keeps the readings when the signal read fails', async () => {
+    const signalQuery = vi.fn(async (): Promise<ModuleSignalAnalysisRead> => { throw new Error('signal down') })
+    const page = await renderHook({ querySnapshot: async () => available() }, () => new Date(asOf), { query: signalQuery })
+    await flush()
+
+    expect(page.state()).toBe('available')
+    expect(page.container.textContent).toContain('$254.9B')
+    expect(page.chip()).toBe('unreadable')
+  })
+
+  it('does not let a late signal read overwrite a newer snapshot', async () => {
+    const settleSignals: Array<(value: ModuleSignalAnalysisRead) => void> = []
+    const signalQuery = vi.fn(() => new Promise<ModuleSignalAnalysisRead>((done) => { settleSignals.push(done) }))
+    const querySnapshot = vi.fn(async () => available())
+    const now = vi.fn(() => new Date(asOf))
+    const page = await renderHook({ querySnapshot }, now, { query: signalQuery })
+    await flush()
+
+    // 第二次读替换了屏上那份：第一次读挂着的信号回来时，不许把牌子贴到新数上。
+    await act(async () => page.root.render(createElement(Harness, { client: { querySnapshot }, now, reloadKey: 1 })))
+    await flush()
+    await act(async () => settleSignals[0]?.({ state: 'unavailable', failureCode: 'query-failed' }))
+    await flush()
+
+    expect(page.state()).toBe('available')
+    expect(page.chip()).toBe('')
+  })
+})

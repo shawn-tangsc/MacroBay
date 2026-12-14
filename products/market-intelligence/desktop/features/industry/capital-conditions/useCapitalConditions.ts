@@ -68,15 +68,21 @@ export function useCapitalConditions({ client, signalClient, now, reloadKey = 0,
 
     const read = (attempt: number): void => {
       // 一次读挂起不 settle 时不许一直转：10 秒后按「这次失败」走下面的分支（原因记 timeout）。
-      void withQueryDeadline(queryClient.querySnapshot({ asOf })).then(async (result) => {
+      void withQueryDeadline(queryClient.querySnapshot({ asOf })).then((result) => {
         const projected = projectDashboardCapitalConditionsSnapshot(result, asOf)
-        const read = await signals
-        const chip = projectEtfFlowAnomalyChip(read)
-        const analysis = etfChipAnalysisOf(read)
         if (!active) return
-        apply(projected.state === 'available'
-          ? { ...projected, etfSignal: chip, ...(analysis ? { etfSignalAnalysis: analysis } : {}) }
-          : projected)
+        // 本地行先落屏（用户 2026-12-14）：信号那一路只补「市场资金流」的规则牌，
+        // 不许把两张表挡在 loading 后面——读口排队时，整卡转圈会把本地已有的行一起遮掉。
+        if (projected.state !== 'available') { apply(projected); return }
+        apply(projected)
+        void signals.then((signalRead) => {
+          if (!active) return
+          // 只有这次快照还在屏上才贴牌：中途被更晚的一次读替换掉，就不许把旧牌贴到新数上。
+          if (latest.current !== projected) return
+          const chip = projectEtfFlowAnomalyChip(signalRead)
+          const analysis = etfChipAnalysisOf(signalRead)
+          apply({ ...projected, etfSignal: chip, ...(analysis ? { etfSignalAnalysis: analysis } : {}) })
+        })
       }).catch((error: unknown) => {
         if (!active) return
         // Readings already on screen outrank a failed refresh: keep them and say they are old.
