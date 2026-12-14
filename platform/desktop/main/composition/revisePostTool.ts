@@ -21,6 +21,7 @@
  * ```
  */
 import type { McpServerTool } from '../../../mcp/server'
+import { CHIEF_NAME } from '../bypassEmbed/bypassEmbedDsBotNames'
 import { groupTaskRooms } from '../bypassEmbed/bypassEmbedGroupTaskRooms'
 import { postReviseRunnerOf, postRevisionTargetOf } from '../bypassEmbed/bypassEmbedPostGenerationRunner'
 import { latestPostWorkKey, postWorkKeyOfTicket } from './generatePostTool'
@@ -59,15 +60,9 @@ export type RevisePostToolDeps = Readonly<{
  * 三件必须写清：旧单已收口（submit_delivery 会拒，不用调）、改完按【正文】/【标题】标记发在群里、
  * @审稿人（巳蛇）请它审。平台随后还会再兜底叫一次审稿（`wakeReviewer`），不靠写手自己想起来。
  */
-export function reviseMessageOf(input: Readonly<{
-  writerName: string
-  feedback: string
-  reviewerName?: string
-}>): string {
-  const reviewer = (input.reviewerName ?? '').trim()
-  const ask = reviewer === '' ? '' : `\n改完在群里按标记交回：正文用【正文】包住（标题也改了就用【标题】写清最终那句），并 @${reviewer} 请它审。`
-  return `@${input.writerName} 读者对刚推出去那篇不满意，原话如下，按它改：\n${input.feedback}`
-    + `\n\n这单已经收口：**这次不用调 submit_delivery**（旧单没有在跑的任务，会被拒），也不要新开一单。${ask}`
+export function reviseMessageOf(input: Readonly<{ feedback: string }>): string {
+  // 用户 2026-12-15：不要默认 @ 写手——写手不是调度；把原话交给群里的小道童一卦，由它安排谁改、谁审。
+  return `@${CHIEF_NAME} 读者对刚推出去那篇不满意，原话如下，请安排改稿与审稿：\n${input.feedback}`
 }
 
 export function createRevisePostTool(deps: RevisePostToolDeps = {}): McpServerTool {
@@ -130,7 +125,7 @@ export function createRevisePostTool(deps: RevisePostToolDeps = {}): McpServerTo
         deps.log?.('post-revise-refused', { reason: 'writer-missing' })
         return reply(REVISE_NO_WRITER, { state: 'refused', reason: 'writer-missing' }, true)
       }
-      const text = reviseMessageOf({ writerName: target.writerName, feedback, ...(target.reviewerName === undefined ? {} : { reviewerName: target.reviewerName }) })
+      const text = reviseMessageOf({ feedback })
       const posted = await postToRoom({ roomId: target.roomId, text })
       if (!posted.ok) {
         deps.log?.('post-revise-send-failed', { reason: posted.reason ?? 'post-failed' })
