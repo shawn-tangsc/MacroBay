@@ -606,6 +606,33 @@ describe('十二生肖智能体', () => {
     expect(angle).toContain('不许冒用')
   })
 
+  it('感情饱满不止于「有情绪词」：站位、对峙与「急」要落在时间压力上（2026-12-15 用户）', () => {
+    // 用户 2026-12-15 01:47／01:50 看了 01:33 那单（标题「完了，9 点三只永续空头交不封顶特殊分红资金费」）：
+    // 「通篇感觉还是不够饱满」「也不够急」「完全站在急的，要来不及了来写的」——审正文写了「感情到位了」并放过它。
+    // 判据要收紧到能识破「对答案式通过」：断在写手要做的动作与审稿要问的句子上，不断小节标题。
+    const write = readFileSync(join(SKILLS_DIR, 'publish-write', 'SKILL.md'), 'utf8')
+    const review = readFileSync(join(SKILLS_DIR, 'publish-review', 'SKILL.md'), 'utf8')
+    const playbook = readFileSync(join(SKILLS_DIR, 'publish-write', 'VIEWPOINT-PLAYBOOK.md'), 'utf8')
+
+    // 动笔前先定站位：这单站在谁的位置说——不是缺词，是站错了位置。
+    expect(write).toContain('站在谁的位置')
+    expect(write).toContain('来不及了型')
+    expect(write).toContain('公告讲解员')
+    expect(write).toContain('遮住每段开头')
+
+    // 第 4 章第 0 项：念一遍像公告摘要就重写（不复制母本判据）。
+    expect(write).toContain('像公告摘要就重写')
+
+    // 审正文：只指得出「某某词有情绪」而说不出哪一句替他疼/急，就是不饱满。
+    expect(review).toContain('只指得出词不算')
+    expect(review).toContain('替他在哪一步疼')
+
+    // 母本反例二：把公告翻译成五段 + 急只落在词上，两件事并列写清。
+    expect(playbook).toContain('反例二：把公告翻译成五段')
+    expect(playbook).toContain('词到、急不到')
+    expect(playbook).toContain('倒计时的句子链')
+  })
+
   it('巳蛇是编辑部主任，不是某个垂直领域的编辑：职业素养写死、领域由输入决定', () => {
     const snake = agentRoles.find((role) => role.agentId === 'zodiac-snake')!
     // 用户 2026-12-12：巳蛇以后可能单独产品化，用户可能来自任何垂直领域——赛道不许焊进角色描述。
