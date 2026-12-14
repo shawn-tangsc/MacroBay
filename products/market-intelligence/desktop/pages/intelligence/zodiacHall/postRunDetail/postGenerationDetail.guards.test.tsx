@@ -1097,14 +1097,39 @@ describe('⑧ 回执（契约 payload.receipt，2026-12-14 架构师 §4.2）', 
     expect(groupText('回执')).toContain('库里没有这个字段')
   })
 
-  it('成品按契约分档：新行有 post 但正文空 → 这一单没记；老行没有 post → 字段未落', () => {
+  it('成品分档只看正文块本身：新行正文空 → 「这一单没记」；老行没有 post → 「字段未落」', () => {
     registerSnakeHallDetailContent()
-    mount(item({ ...base, post: { title: '', body: '', source: 'structured' }, receipt: null }))
-    const fresh = document.body.textContent ?? ''
-    expect(fresh).toContain('这一单没记')
-    expect(fresh).not.toContain('库里没有这个字段')
+    // 断言必须圈在正文块里：开工前／回执那几组本来就会输出同样两句话（上一版就是这么假绿的）。
+    const postBlockText = (): string => [...document.body.querySelectorAll('[role="dialog"]')].at(-1)?.querySelector('.post-run__post')?.textContent ?? ''
 
-    mount(item({ kind: 'post-generation', steps: [], receipt: null, ok: true, detail: '通过', seconds: 9 }))
-    expect(document.body.textContent ?? '').toContain('库里没有这个字段')
+    mount(item({ ...base, post: { title: '标题在、正文空', body: '', source: 'structured' }, receipt: null }))
+    const fresh = postBlockText()
+    expect(fresh, '正文空要画缺态，不能是一格空白').toContain('这一单没记')
+    expect(fresh, '新行不该说「库里没有这个字段」').not.toContain('库里没有这个字段')
+
+    // 老行（没有 post 键）：这一单别处有记录（时间线在），所以正文块要画「字段未落」而不是整单一句。
+    mount(item({
+      kind: 'post-generation',
+      receipt: null,
+      ok: true, detail: '通过', seconds: 9,
+      steps: [{ at: '2026-12-13T10:43:40.000Z', actor: '墨鳞 · 观点评论', name: '正文', data: '交过别的', ms: 1_000, index: 7 }]
+    }))
+    const old = postBlockText()
+    expect(old, '老行没有 post 键要画字段未落').toContain('库里没有这个字段')
+  })
+
+  it('「数据未上报」只留给整单全空：有稿件但正文空、或时间线还在，都不许出现这句', () => {
+    registerSnakeHallDetailContent()
+    const pageText = (): string => [...document.body.querySelectorAll('[role="dialog"]')].at(-1)?.textContent ?? ''
+    mount(item({ ...base, post: { title: '有标题没正文', body: '', source: 'structured' }, receipt: null }))
+    expect(pageText()).not.toContain('数据未上报')
+
+    mount(item({
+      ...base,
+      post: { title: '', body: '', source: 'structured' },
+      receipt: null,
+      steps: [{ at: '2026-12-13T10:43:40.000Z', actor: '墨鳞 · 观点评论', name: '正文', data: '交了别的', ms: 1_000, index: 7 }]
+    }))
+    expect(pageText(), '时间线还在就不是整单全空').not.toContain('数据未上报')
   })
 })

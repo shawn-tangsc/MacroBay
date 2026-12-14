@@ -182,14 +182,25 @@ export function PostGenerationDetailContent({ detail, resolveText: resolveTextPr
     return textOf(entry?.verdict) !== '' || textOf(entry?.reason) !== '' || textOf(entry?.rounds) !== ''
   })
   const prepValues = PREP_NAMES.map((name) => ({ name, value: textOf(prep?.[name]) }))
+
+  /**
+   * 「数据未上报」是**整单级**那句话（界面设计 2026-12-14）：只有连正文、时间线、六组全空才画，
+   * 不许拿它顶替某一块的缺态（那会把「这一块没记」说成「这一单没数据」）。
+   */
+  // 判「这一单有没有写过东西」只看**库里有值的**，不看界面的默认值（体裁恒显示「观点评论（按默认）」）。
+  const recordedJudgement = initialText !== '' || plan !== null || textOf(judgement?.text) !== '' || judgement?.state === 'unavailable'
+  const nothingAnywhere = post.title === '' && post.body === '' && steps.length === 0
+    && !recordedJudgement && !anyMaterial && !anyOutline && !anyReview
+    && !prepValues.some((entry) => entry.value !== '')
+    && (!Array.isArray(receipt) && (receipt === null || receipt === undefined || receiptBlank))
   return (
     /**
      * 根容器必须是 `.post-run`：字号三个变量定义在它上面（`postRunDetail.css:12-15`）。
      * 少了它整页吃抽屉默认大字号——用户 2026-12-13 三次指出的「字体太大」就是这个。
      */
     <div className="post-run">
-      {/* ① 正文块：最终稿件（标题 + 正文）；没有稿只说一句「数据未上报」。 */}
-      {post.title === '' && post.body === ''
+      {/* ① 正文块：最终稿件（标题 + 正文）。整单全空才一句「数据未上报」；否则缺哪格画哪格的缺态。 */}
+      {nothingAnywhere
         ? <p className="post-run__not-reported">{resolveText(POST_RUN_TEXT.notReported)}</p>
         : (
           <section className="post-run__post">
@@ -199,8 +210,14 @@ export function PostGenerationDetailContent({ detail, resolveText: resolveTextPr
                 ? <Missing mode={postMissing} resolveText={resolveText} />
                 : <h2 className="post-run__post-title">{post.title}</h2>}
             </div>
-            {/* 正文不封顶（用户 2026-12-13「不要有滚动条」）：抽屉自己那条滚动就够了。 */}
-            <div className="post-run__post-body" style={{ maxHeight: 'none', overflow: 'visible' }}>{post.body}</div>
+            {/*
+              正文同样要画缺态（界面设计 2026-12-14）：标题在、正文空时原来是一格空白，
+              读者分不清「这单没交正文」和「界面坏了」，也正好在假绿里被几组别的「未记录」盖过去。
+              正文不封顶（用户 2026-12-13「不要有滚动条」）：抽屉自己那条滚动就够了。
+            */}
+            {post.body === ''
+              ? <div className="post-run__post-body"><Missing mode={postMissing} resolveText={resolveText} /></div>
+              : <div className="post-run__post-body" style={{ maxHeight: 'none', overflow: 'visible' }}>{post.body}</div>}
           </section>
         )}
 
