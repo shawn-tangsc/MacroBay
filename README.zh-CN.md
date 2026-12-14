@@ -32,7 +32,7 @@
 </p>
 
 <p align="center">
-  <img src="./docs/assets/screenshots/zodiac-hall-home-zh.jpg" alt="十二生肖殿 · NEON 协作首页：一张十二生肖角色的拓扑图，中心是小道童（角色与岗位的调度中枢），右侧是祖师爷（对外频道 X / 小红书），巳蛇、未羊、辰龙等各占一个节点；每个节点标着进行中、忙碌或未启用；左下是「角色与岗位」14 格与今日用量 97 条工作记录，右下是 ZODIAC-BUS 实时消息流" width="100%">
+  <img src="./docs/assets/screenshots/zodiac-hall-home-zh.gif" alt="十二生肖殿 · NEON 协作首页：一张十二生肖角色的拓扑图，中心是小道童（角色与岗位的调度中枢），右侧是祖师爷（对外频道 X / 小红书），巳蛇、未羊、辰龙等各占一个节点；每个节点标着进行中、忙碌或未启用；左下是「角色与岗位」14 格与今日用量 97 条工作记录，右下是 ZODIAC-BUS 实时消息流（动图，约 12 秒）">
 </p>
 
 <p align="center">
