@@ -33,6 +33,7 @@ type Repository = Readonly<{
 }>
 
 export type WeeklyRegimeDeps = Readonly<{
+  log?: (event: string, fields?: Readonly<Record<string, unknown>>) => void
   repository: Repository
   /** 取入队函数（装配期它还没定义，所以是 thunk，不是直接引用）。 */
   requestGroupCorrection: () => (eventGroupId: string, triggerKey?: string, moduleId?: string) => Promise<{ eventGroupId: string; queued: true }>
@@ -80,6 +81,12 @@ export async function startScheduledWeeklyRegime(
   if (deps.repository.listRuns().some(run => run.triggerKey === request.triggerKey)) return 'not-due'
   const at = deps.now()
   const group = ensureWeeklyGroup({ repository: deps.repository, triggerKey: request.triggerKey, at })
+  // 进组时留一行：判「找不到组」时先看得到建了什么 id、库里当时有几条（2026-12-14 真机被拒成
+  // analysis-event-group-not-found，而库里查不到这条组——没有这行只能猜）。
+  deps.log?.('MI_MARKET_STATE_WEEKLY', {
+    stage: 'group', triggerKey: request.triggerKey, groupId: group.id,
+    groupsInRepository: deps.repository.listEventGroups().length
+  })
   await deps.requestGroupCorrection()(group.id, request.triggerKey, request.moduleId)
   return 'queued'
 }

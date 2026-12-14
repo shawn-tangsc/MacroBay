@@ -155,6 +155,7 @@ export function wireCrossAsset(input: Readonly<{
    */
   /** 周档那一跳只造一份：定时与补跑共用，键、模块、原因码因此不可能分叉。 */
   const startWeeklyRegime = createWeeklyRegimeStarter({
+    log: (event, fields) => input.deps.log?.('info', event, { ...(fields ?? {}) }),
     repository: input.intelligenceModule.marketAnalysisRuntime.repository,
     requestGroupCorrection: () => input.intelligenceModule.marketAnalysisRuntime.requestGroupCorrection,
     now: () => new Date().toISOString()
