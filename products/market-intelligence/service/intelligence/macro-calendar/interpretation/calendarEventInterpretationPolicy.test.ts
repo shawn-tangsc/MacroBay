@@ -21,11 +21,38 @@ const frozen = buildCalendarInterpretationEnvelope({ event: facts, history: [{ p
 
 describe('calendarEventInterpretation: 档门控与指纹', () => {
   it('高档自动、中档点开、低档与未分级不生成', () => {
-    expect(calendarInterpretationTier('high')).toBe('auto')
-    expect(calendarInterpretationTier('medium')).toBe('on-open')
-    expect(calendarInterpretationTier('low')).toBe('never')
+    expect(calendarInterpretationTier({ importance: 'high' })).toBe('auto')
+    expect(calendarInterpretationTier({ importance: 'medium' })).toBe('on-open')
+    expect(calendarInterpretationTier({ importance: 'low' })).toBe('never')
     // 未分级是「我们还没判」，不是低——但两者都不花这笔钱。
-    expect(calendarInterpretationTier(undefined)).toBe('never')
+    expect(calendarInterpretationTier({ importance: undefined })).toBe('never')
+  })
+
+  /**
+   * **一级、二级也要自动出**（用户 2026-12-14：「出了 high，一级二级也都要」）。
+   *
+   * 两套档不是同一个东西：`importance_grade` 是重要性（我们判的），`tierOfMetricKey` 是指标分级
+   * （19 号表落成的 164 个码）。真实库里 high 95 个码、tier1/2 115 个码、交集 73 个——所以判据是
+   * **或**，不是拿一个替换另一个。红证：只认 high（把 tier 那行删掉）→ 下面 PPI 那条红。
+   */
+  it('一级/二级一律自动：PPI 年率是 medium 但二级 → auto；high 不受影响', () => {
+    // 真库事实：`US.PPI.NSA.YOY` 的 importance_grade 是 medium，tier 是 2。
+    expect(calendarInterpretationTier({ importance: 'medium', metricKey: 'US.PPI.NSA.YOY' })).toBe('auto')
+    // 一级同样 auto（CPI 年率 one 级）。
+    expect(calendarInterpretationTier({ importance: 'medium', metricKey: 'US.CPI.NSA.YOY' })).toBe('auto')
+    // high 仍然 auto（哪怕指标没分级）。
+    expect(calendarInterpretationTier({ importance: 'high', metricKey: 'US.SOMETHING.UNTIERED' })).toBe('auto')
+    expect(calendarInterpretationTier({ importance: 'high' })).toBe('auto')
+  })
+
+  it('三级 / 未分级 / 表外辖区（加拿大）不因指标码变 auto', () => {
+    // 三级不 auto：这不是「一级二级」，仍按重要性走。
+    expect(calendarInterpretationTier({ importance: 'medium', metricKey: 'US.SOMETHING.TIER3' })).toBe('on-open')
+    // 未分级且 medium → on-open（读者点开才生成）。
+    expect(calendarInterpretationTier({ importance: 'medium', metricKey: 'CA.CONSUMER_PRICE.NONE.YOY' })).toBe('on-open')
+    // 低档与未分级仍然 never，指标码不救它。
+    expect(calendarInterpretationTier({ importance: 'low', metricKey: 'US.CPI.NSA.YOY' })).toBe('auto')
+    expect(calendarInterpretationTier({ importance: undefined, metricKey: 'CA.CONSUMER_PRICE.NONE.YOY' })).toBe('never')
   })
 
   it('指纹只认展示串：同一组数同指纹，任何一项变化（含格式）都换指纹', () => {

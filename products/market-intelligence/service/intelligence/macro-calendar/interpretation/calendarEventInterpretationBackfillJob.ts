@@ -5,13 +5,15 @@ import type {
   MacroCalendarInterpretationFacts, MacroCalendarInterpretationService
 } from '../macroCalendarEventInterpretationService'
 import { interpretationFactsOfEvent } from './calendarInterpretationFacts'
+import { calendarInterpretationTier } from './calendarEventInterpretationPolicy'
 
 /**
- * **高档事件的后台补生成**（R36 #34 第二半，「实际值落库后自动生成一次」的自动那半）。
+ * **该自动出解读的事件**（high ∪ 一级/二级，用户 2026-12-14）的后台补生成——
+ * 「实际值落库后自动生成一次」的自动那半。
  *
  * 为什么要有作业、而不是在写入口挂钩：标准表的写入口是唯一的、被回填与多路采集共用，
  * 在那里塞一次模型调用会把「写库」变成「写库 + 花钱」，任何一次批量回填都会顺带烧掉一批调用。
- * 作业按轮扫描：读已发布、高档、有实际值、还没有当前 `data_key` 解读的行，生成最多 N 条就收。
+ * 作业按轮扫描：读已发布、该自动出、有实际值、还没有当前 `data_key` 解读的行，生成最多 N 条就收。
  *
  * 三条硬规矩：
  * - **只补高档**：档是判出来的（`importanceGrade`），低档与未分级不在这里出现；
@@ -197,12 +199,13 @@ type CalendarInterpretationCandidate = Readonly<{
 }>
 
 /**
- * 当前月与上一个月里「已发布、有合并后的实际值、判成高档」的事件（去重后按发布日升序）。
+ * 当前月与上一个月里「已发布、有合并后的实际值、**该自动出解读**」的事件（去重后按发布日倒序）。
  *
  * 三条判据都读**有效事件读口**（月页/详情同一份）：
  * - `releaseStatus === 'published'`：revisions 那一边的 lifecycle 只认计划行，不能用；
  * - `providerActual` 非空：只有预期没有实际值的不进候选（解读讲不了「这次偏了多少」）；
- * - `importance === 'high'`。
+ * - **该自动出**：判据只调 `calendarInterpretationTier`（用户 2026-12-14：high ∪ 一级/二级）。
+ *   这里不许自己写 `importance === 'high'`——那正是「两处各判一套」的入口。
  *
  * **按发布日倒序**（最近优先，2026-12-11 改）：读者今天想看的正是刚发布的那几条；以前升序、
  * 每轮 3 条，48 个候选要排 16 轮（约 2.6 小时）才轮到当天。同一发布日按事件键升序定序（稳定）。
@@ -222,7 +225,14 @@ function highTierCandidates(
   for (const month of months) {
     for (const event of deps.readEffectiveMonth({ month, asOf: now, locale })) {
       if (event.releaseStatus !== 'published') continue
-      if (event.importance !== 'high') continue
+      /**
+       * **判据只在一处**（用户 2026-12-14）：high 或一级/二级 → auto。这里不写第二份条件，
+       * 否则服务侧门控与候选过滤迟早一个改、一个没改（PPI 年率就是这样只进了半条路）。
+       */
+      if (calendarInterpretationTier({
+        importance: event.importance,
+        ...(event.eventNameKey === undefined ? {} : { metricKey: event.eventNameKey })
+      }) !== 'auto') continue
       const actual = event.providerActual?.displayValue
       if (actual === undefined || actual.trim() === '') continue
       /**

@@ -80,6 +80,11 @@ type CalendarInterpretationInvoke = (
 export type CalendarInterpretationGeneration = Readonly<{
   eventKey: string
   importance: 'high' | 'medium' | 'low' | undefined
+  /**
+   * 指标码（`US.PPI.NSA.YOY`）：判「该不该自动出」时与重要性一起用（一级/二级也 auto）。
+   * 拿不到就不传——判据退回只看重要性，不猜。
+   */
+  metricKey?: string
   locale: CalendarInterpretationLocale
   values: CalendarInterpretationValues
   /** 族（指标码第二段 / 官方标题键族名）：只用于用量计数，不参与判据。 */
@@ -131,7 +136,10 @@ export function createCalendarInterpretationGenerator(deps: CalendarInterpretati
     transportErrorKind?: string; bodyPreview?: string }>
   async function run(input: CalendarInterpretationGeneration): Promise<Readonly<{
     result: CalendarInterpretationGenerationResult; attempted: boolean; evidence?: Evidence }>> {
-    if (calendarInterpretationTier(input.importance) === 'never') {
+    if (calendarInterpretationTier({
+      importance: input.importance,
+      ...(input.metricKey === undefined ? {} : { metricKey: input.metricKey })
+    }) === 'never') {
       return { result: { state: 'not-applicable' }, attempted: false }
     }
     const dataKey = calendarInterpretationDataKey(input.values)

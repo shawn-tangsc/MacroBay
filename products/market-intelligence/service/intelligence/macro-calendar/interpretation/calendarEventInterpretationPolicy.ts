@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto'
 
+import { tierOfMetricKey } from '../marketCalendarReleaseGroups'
+
 /**
  * 日历事件的「AI 解读」判据（R36 #34 第二半，产品口径见 `01-prd.md` v2 §0、技术方案 `02-tech-design.md` §4）。
  *
@@ -17,9 +19,34 @@ import { createHash } from 'node:crypto'
 /** 档 → 生成时机。`never` 是「这一档不生成」，不是「暂时没生成」。 */
 export type CalendarInterpretationTier = 'auto' | 'on-open' | 'never'
 
-export function calendarInterpretationTier(importance: 'high' | 'medium' | 'low' | undefined): CalendarInterpretationTier {
-  if (importance === 'high') return 'auto'
-  if (importance === 'medium') return 'on-open'
+/** 判据的输入：两个档各管一件事，缺一个就只看另一个。 */
+export type CalendarInterpretationTierInput = Readonly<{
+  /** 我们判的档（`importance_grade`）：high / medium / low / 未分级。 */
+  importance: 'high' | 'medium' | 'low' | undefined
+  /**
+   * 指标码（`US.PPI.NSA.YOY`）。**只有当它是一级/二级时才影响判据**；
+   * 拿不到（老修订行的 `eventNameKey` 是 `cpi` 这种短名）就不传，判据退回只看档。
+   */
+  metricKey?: string
+}>
+
+/**
+ * **「这条该什么时候生成解读」的唯一判据**（用户 2026-12-14：出了 high，一级二级也都要）。
+ *
+ * 两套档并存，判据必须收在一处，否则补生成作业与服务侧门控迟早各判一套：
+ * - `importance_grade === 'high'` → auto（原有口径，不动）；
+ * - **`tierOfMetricKey` ∈ {1, 2} → auto**（用户新口径：一级、二级也要自动出）；
+ * - `medium` → on-open（读者点开才生成，原样）；
+ * - 其余（low / 未分级 / 表外辖区如加拿大）→ never。
+ *
+ * 注意两套档**不是同一个东西**：`importance_grade` 是「重要性」，`tier` 是「指标分级」；
+ * 真实库里两者只重叠一部分（high 95 个码、tier1/2 115 个码、交集 73 个），所以判据是**或**不是替代。
+ */
+export function calendarInterpretationTier(input: CalendarInterpretationTierInput): CalendarInterpretationTier {
+  if (input.importance === 'high') return 'auto'
+  const tier = input.metricKey === undefined ? undefined : tierOfMetricKey(input.metricKey)
+  if (tier === 1 || tier === 2) return 'auto'
+  if (input.importance === 'medium') return 'on-open'
   // 低档与未分级同一结果：不生成。未分级是「我们还没判」，不是「低」——但两者都不花这笔钱。
   return 'never'
 }

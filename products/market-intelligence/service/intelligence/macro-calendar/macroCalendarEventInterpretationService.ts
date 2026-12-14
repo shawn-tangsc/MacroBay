@@ -181,7 +181,10 @@ export function createMacroCalendarInterpretationService(deps: MacroCalendarInte
     // 没有实际值就不该有解读：这一段没有「这次偏了多少」可讲，调模型只会写出一段「尚未公布」。
     // 读者提前打开看到的是缺值三态（详情其余部分照旧），不是一段模型文字。
     if (!hasActual(resolved.revision)) return { state: 'absent' }
-    if (calendarInterpretationTier(resolved.revision.importanceGrade) === 'never') return { state: 'not-applicable' }
+    if (calendarInterpretationTier({
+      importance: resolved.revision.importanceGrade, ...(metricKeyOf(facts, resolved.revision) === undefined
+        ? {} : { metricKey: metricKeyOf(facts, resolved.revision)! })
+    }) === 'never') return { state: 'not-applicable' }
     const row = readCalendarInterpretation(deps.database, {
       eventKey: input.eventKey, dataKey: resolved.dataKey, locale: input.locale
     })
@@ -249,6 +252,9 @@ export function createMacroCalendarInterpretationService(deps: MacroCalendarInte
       })
     const result = await deps.generator.generate({
       eventKey: input.eventKey,
+      // 判「该不该自动出」时与重要性一起用（一级/二级也 auto）：判据只在 policy 一处。
+      ...(metricKeyOf(effectiveFacts, revision) === undefined
+        ? {} : { metricKey: metricKeyOf(effectiveFacts, revision)! }),
       ...(regenerate ? { regenerate: true } : {}),
       generation,
       family: familyOf(revision),
@@ -365,6 +371,22 @@ export function createMacroCalendarInterpretationService(deps: MacroCalendarInte
     request: (input) => generate(input, 'request'),
     backfill: (input, facts) => generate(input, 'auto', facts)
   }
+}
+
+/**
+ * 判「一级/二级」要的指标码。
+ *
+ * 优先用**有效事件**给的事实（`US.PPI.NSA.YOY` 这种真码）；老修订行的 `eventNameKey` 是
+ * `cpi` / `fomc` 这类短名，`tierOfMetricKey` 对它返回 `undefined`——那时判据自然退回只看重要性，
+ * 不猜、不按名字硬套一个分级。
+ */
+function metricKeyOf(
+  facts: MacroCalendarInterpretationFacts | undefined, revision: MacroCalendarRevision
+): string | undefined {
+  const fromFacts = facts?.metricKey
+  if (fromFacts !== undefined && fromFacts.trim() !== '') return fromFacts
+  const fromRevision = revision.eventNameKey
+  return fromRevision === undefined || fromRevision.trim() === '' ? undefined : fromRevision
 }
 
 /** 「有实际值」只认展示串非空：空串是源还没给，不是给了 0。 */

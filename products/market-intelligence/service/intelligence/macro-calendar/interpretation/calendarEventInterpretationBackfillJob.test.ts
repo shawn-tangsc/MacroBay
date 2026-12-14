@@ -82,6 +82,33 @@ describe('calendarEventInterpretationBackfill: 只补有效事件里已发布、
     }
   })
 
+  /**
+   * **一级/二级也要进候选**（用户 2026-12-14：「出了 high，一级二级也都要」）。
+   *
+   * 真库事实：`US.PPI.NSA.YOY` 的 `importance_grade` 是 medium、`tierOfMetricKey` 是 2——
+   * 以前这里 `importance !== 'high'` 直接 continue，PPI 永远进不了候选。加拿大（表外辖区）
+   * 的中档仍不进。红证：把过滤条件改回「只认 high」→ PPI 那条红。
+   */
+  it('medium 但一级/二级（PPI 年率）进候选；high 照旧；三级/表外辖区不进', async () => {
+    const h = harness([
+      event({ eventNameKey: 'US.PPI.NSA.YOY', periodKey: '2026-11', importance: 'medium' }),      // 二级
+      event({ eventNameKey: 'US.CORE_CPI.NSA.YOY', periodKey: '2026-11' }),                        // high + 一级
+      event({ eventNameKey: 'US.CORE_PCE.NSA.YOY', periodKey: '2026-11' }),                        // high + 未分级
+      event({ eventNameKey: 'CA.CONSUMER_PRICE.NONE.YOY', periodKey: '2026-11',
+        countryCode: 'CA', importance: 'medium' }),                                                // 表外辖区
+      event({ eventNameKey: 'US.SOMETHING.UNTIERED', periodKey: '2026-11', importance: 'low' })
+    ], { batchSize: 5 })
+    await h.runOnce()
+    // 同一天发布：按事件键升序（稳定序）。
+    expect(h.backfilled.map((entry) => entry.eventKey)).toEqual([
+      'US.CORE_CPI.NSA.YOY.RELEASE.2026-M11',
+      'US.CORE_PCE.NSA.YOY.RELEASE.2026-M11',
+      'US.PPI.NSA.YOY.RELEASE.2026-M11'
+    ])
+    // 事实照样从有效事件取（PPI 那条要带自己的码与值）。
+    expect(h.backfilled.at(-1)!.facts).toMatchObject({ metricKey: 'US.PPI.NSA.YOY', actual: '3.7%' })
+  })
+
   it('已经有解读的不再花调用（先过滤再截断：前三条 ready，第四条仍会被生成）', async () => {
     const ready = new Set(['US.A.RELEASE.1', 'US.B.RELEASE.1', 'US.C.RELEASE.1'])
     const h = harness([
