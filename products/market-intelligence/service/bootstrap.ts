@@ -95,6 +95,7 @@ import { createMacroCalendarProviderProfileJsonStorage, createMacroCalendarProvi
 import { createMacroCalendarWriteActions } from './intelligence/macro-calendar/macroCalendarWriteActions'
 import { registerAskBotWorkflow } from '@platform/desktop/main/bypassEmbed/bypassEmbedAskBot'
 import { wireAskBotWorkflows } from './intelligence/askbot/wireAskBotWorkflows'
+import { wireGroupTaskMonitorJob } from './intelligence/askbot/wireGroupTaskMonitorJob'
 import { registerMacroMarketIpc, registerDashboardFeedStatusIpc } from './intelligence/macro-market/ipc/registerMacroMarketIpc'
 import { createMacroMarketSnapshotQuery } from './intelligence/macro-market/macroMarketSnapshotQuery'
 import { registerMacroRatesIpc } from './intelligence/macro-rates/ipc/registerMacroRatesIpc'
@@ -551,6 +552,9 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   })
   // 发帖台工作流 + 留痕库（publish-board.sqlite，设计 §5.34）。
   wireAskBotWorkflows({ register: registerAskBotWorkflow, workLog: intelligenceModule.marketAnalysisRuntime.repository.workLogStore, dataDir: getIntelligenceProductDataDir(), log: deps.log, database: intelligenceModule.marketAnalysisRuntime.database, submitNotification: (request) => getNotificationRuntime().submit(request) })
+
+  // 兜底监看常驻化（用户 2026-12-14）：应用重开也照样盯还在跑的单，到阈值进群唤醒主理人。
+  wireGroupTaskMonitorJob({ jobRuntime: deps.jobRuntime, workLog: intelligenceModule.marketAnalysisRuntime.repository.workLogStore, ...(deps.log === undefined ? {} : { log: deps.log }) })
   registerMacroMarketIpc(register, { snapshot: macroMarketSnapshot.snapshot, readiness: intelligenceModule.macroMarketReadiness }, { feedStatus: intelligenceModule.dashboardFeedStatus, workLog: intelligenceModule.marketAnalysisRuntime.repository.workLogRead, analysisReader: intelligenceModule.marketAnalysisRuntime.repository, macroSeriesStore: intelligenceModule.macroMarket.store, oxDivision: oxDivisionMembers, interpretationCalendarDatabase: macroCalendarBackend.storage.database, channelDispatchDuty: deps.channelDispatchDuty })
   // The same block's rate rows read the daily closes the collector stores: official trading-day
   // closes, so every reading carries its observation date and the `official-daily-close` caveat, and
@@ -561,7 +565,9 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     // 迁移期兜底：库里还没有这条序列时（刚升级、还没到下一次采集），用 metric 事件的单日读数。
     listMetricEvents: () => intelligenceModule.pipeline.listMetricEvents()
   })
-  registerMacroRatesIpc(register, { snapshot: macroRatesSnapshot.snapshot })
+  // 主进程侧同一条读链 trace：入口与响应前各一行，判「IPC 排队」还是「查询慢」。
+  registerMacroRatesIpc(register, { snapshot: macroRatesSnapshot.snapshot },
+    deps.log === undefined ? {} : { log: deps.log })
   // The daily brief's backfill tool reads those same two stores as of an earlier instant — the stored
   // macro-market points for the dollar and gold, and the stored FRED closes for the two 10-year yields.
   // A projection can only answer from what was already collected; this wiring adds no request.

@@ -41,6 +41,11 @@ export type GroupTaskMonitorJobRecord = Readonly<{
   roomName: string
   /** 记录里存着的那份监看块（没有就是第一次扫到）。 */
   monitor?: GroupTaskMonitor
+  /**
+   * 这一版记录写下的时刻（库里的真实时刻）：没有 monitor 时用它当「最后一次进展」。
+   * 不给就退回 now()——那会让刚扫到的单永远显得「刚有进展」，永远升级不了。
+   */
+  latestRevisionAt?: string
   /** 这一版记录的摘要：job 更新 monitor 时原样沿用，不另造话术。 */
   summary: string
 }>
@@ -102,7 +107,7 @@ export async function sweepGroupTaskMonitor(deps: GroupTaskMonitorJobDeps): Prom
       deps.log?.('group-task-monitor-unavailable', { workKey: record.workKey, roomId: record.roomId })
       continue
     }
-    const lastProgressAt = record.monitor?.lastProgressAt ?? new Date(now()).toISOString()
+    const lastProgressAt = record.monitor?.lastProgressAt ?? record.latestRevisionAt ?? new Date(now()).toISOString()
     const judgement = judgeGroupTaskMonitor({
       record: { status: 'running', latestRevisionAt: lastProgressAt },
       messages: room.messages,
