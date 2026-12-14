@@ -117,12 +117,20 @@ describe('动作不默认多头', () => {
 })
 
 describe('问序与给读者的段序是两件事', () => {
-  it('assembles the reader version with the conclusion first, evidence after it', () => {
+  it('shows the reader only the report, never the seven stitched answers', () => {
     const sections = marketStateProfile.narrative.sections
     expect(sections.map(section => section.key)).toEqual(['previous', 'judgement', 'expectation', 'plan'])
-    // 第一段是结论（最后问的那一问），依据在它后面。
-    expect(sections[0]!.from).toEqual(['conclusion'])
-    expect(sections[1]!.from).toEqual(['move', 'nature', 'sync'])
+    // 读者看到的正文＝收束那一问写出的报道；其余三段留空（quiet：空段跳过，不补缺口句）。
+    expect(sections[0]!.from).toEqual(['report'])
+    for (const rest of sections.slice(1)) expect(rest.from).toEqual([])
+    expect(marketStateProfile.quiet).toBe(true)
+    expect(marketStateProfile.summaryFrom).toBe('report')
+  })
+
+  it('asks the seven thinking steps first and the report last', () => {
+    const order = MARKET_STATE_QUESTIONS.map(question => question.id)
+    expect(order).toEqual(['move', 'nature', 'sync', 'watch', 'chip', 'conclusion', 'plan', 'report'])
+    expect(order.at(-1)).toBe('report')
   })
 
   it('keeps the gap in the first asked question, not in the conclusion', async () => {
@@ -141,5 +149,22 @@ describe('问序与给读者的段序是两件事', () => {
       })
     })
     expect(captured.get('conclusion') ?? '').not.toContain('开头就把它一次说完')
+  })
+})
+
+describe('冻结点是参考，不够可以自己取', () => {
+  it('tells the model it may fetch, with source and instant, and need not fetch', () => {
+    expect(moveQuestion.zh).toContain('参考')
+    expect(moveQuestion.zh).toContain('你自己用只读工具去取')
+    expect(moveQuestion.zh).toContain('需要才调，不需要不要调')
+    expect(moveQuestion.zh).toContain('来源与时刻')
+    // 旧的「只用这次给到的读数」这条唯一输入口径必须消失。
+    expect(moveQuestion.zh).not.toContain('只用这次给到的读数')
+  })
+
+  it('never describes something it fetched as missing in the report', () => {
+    const report = MARKET_STATE_QUESTIONS.find(question => question.id === 'report')!
+    expect(report.zh).toContain('写实际补到的值并带上来源与时刻')
+    expect(report.zh).toContain('不要再把它说成缺')
   })
 })

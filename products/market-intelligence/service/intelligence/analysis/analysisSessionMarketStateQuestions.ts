@@ -9,8 +9,8 @@ import type { SessionOpenQuestion } from './analysisSessionDialoguePrototype'
 export const MARKET_STATE_QUESTIONS: readonly SessionOpenQuestion[] = Object.freeze([
   {
     id: 'move',
-    zh: '现在谁在动、朝哪个方向？先看这一拍各条腿的方向。第二句**一次性点名这次缺的是哪几条读数**（用「15 分钟价格收益」这类读者说法），**只在开头说这一次，后面各段不许再提**。然后说现在哪些资产在一起动：BTC、ETH、纳指、美元、黄金，谁跟谁同向、谁在背离。说现在的事就写「现在」，说前一次就写「刚才」或「上一次」。只用这次给到的读数；某条腿没有读数就说它缺，不拿别的腿替它，也不许把「这次没给到我」说成「市场上没有读数」。',
-    en: 'Who is moving right now, and which way? Start with this beat\'s direction on every leg. The second sentence names **once** which readings are missing this time (reader wording such as "15-minute return"), and that is the only place the gap list appears — never repeat it in later sections. Then say which assets are moving together — for BTC, ETH, the Nasdaq 100, the dollar and gold: who is moving the same way, who is diverging. Say now for what is happening and just now or last time for the previous reading. Use only the readings given here; if a leg has no reading, say it is missing instead of standing in for it, and never turn "not given to me this time" into "the market has no reading".'
+zh: '现在谁在动、朝哪个方向？先看现在各条腿的方向。第二句**一次性点名这次缺的是哪几条读数**（用「15 分钟价格收益」这类读者说法），**只在开头说这一次，后面各段不许再提**。然后说现在哪些资产在一起动：BTC、ETH、纳指、美元、黄金，谁跟谁同向、谁在背离。说现在的事就写「现在」，说前一次就写「刚才」或「上一次」。这次给到的是**参考**：够用就按它说；不够用、或者拿不准，**你自己用只读工具去取**（例如跨资产快照、宏观快照、市场背离那几个），**需要才调，不需要不要调**。取回来的数要写清来源与时刻（哪个工具、哪条序列、截至几时），不许写「我查了一下」这种没有出处的话。某条腿没有读数就说它缺，不拿别的腿替它，也不许把「这次没给到我」说成「市场上没有读数」。',
+en: 'Who is moving right now, and which way? Start with this beat\'s direction on every leg. The second sentence names **once** which readings are missing this time (reader wording such as "15-minute return"), and that is the only place the gap list appears — never repeat it in later sections. Then say which assets are moving together — for BTC, ETH, the Nasdaq 100, the dollar and gold: who is moving the same way, who is diverging. Say now for what is happening and just now or last time for the previous reading. What you are given here is a **reference**: use it when it is enough; when it is not, or you are unsure, **fetch it yourself with your read-only tools** (the cross-asset snapshot, the macro snapshot, the divergence query and the like) — call them when you need them, not otherwise. Any figure you fetched must carry its source and instant (which tool, which series, as of when); never write "I checked" without a source. If a leg still has no reading, say it is missing instead of standing in for it, and never turn "not given to me this time" into "the market has no reading".'
   },
   {
     id: 'nature',
@@ -44,5 +44,16 @@ export const MARKET_STATE_QUESTIONS: readonly SessionOpenQuestion[] = Object.fre
     id: 'plan',
     zh: '该怎么做？**这里只写具体做什么、要避开什么**（不要再把开头那句总动作重复一遍），另起两行固定写「建议：…」「避免：…」。这两行只写动作（等确认再进、分批、减半、不追第一根放量、先不动、观望），不写数字、百分比、价位或仓位。**动作跟着方向行走**：这里的「做」指方向行给的那一边；若方向行和你手上的仓位相反（例如方向行偏多、你手上是空头），就写「降频」或「停手」，**不叫你反手**。**判不出的时候**：建议写这一档下该做的动作（不新开仓，原有仓位先不动），避免写要看住的那一件（别照这份分析加仓）；两行不许写成同一句，也不许只写「依据不足」四个字。',
     en: 'What should the reader do? **Here write only the specific actions and what to avoid** (do not restate the overall call from the opening line), then two lines: 建议 and 避免 — actions only (wait for confirmation, scale in, halve, do not chase the first volume spike, stay put, stand aside), no numbers, percentages, price levels or position sizes. **The action follows the direction line**: 做 here means the side the direction line names. If that line runs against the position you hold (a bullish line while you are short, say), write 降频 or 停手 — **never tell the reader to flip**. When it cannot be judged: the 建议 line names what to do at this tier (open nothing new and leave existing positions alone), the 避免 line names the one risk to watch (do not add on the strength of this analysis); the two lines must not be the same sentence, and neither may be just 依据不足.'
+  },
+  {
+    /**
+     * 收束写报道（用户 2026-12-14）：七问是**思考链**，读者看到的只有这一篇。
+     *
+     * 它读的是前面每一步已经产出的结论（那些答案都已留痕在本次运行记录里），**不是重新自由发挥**；
+     * 缺口前面已经说过一次，这里不再列；第一句仍是操作建议。
+     */
+    id: 'report',
+    zh: '把前面每一步的结论收成**一篇简短、高效的报道**，这就是读者最终看到的那段文字（不是把上面的回答拼起来）。顺序固定为四段、段与段之间空一行、不加小标题：**① 第一句就是现在的操作建议**（继续做 / 降频 / 停手 + 一句能照做的动作，不出现档位名、不出现数字与百分比）；② 依据（哪一档、哪一层主导、谁同向谁背离，带腿、窗口与时点）；③ 作废条件（哪条腿越过什么、在哪个窗口站住就不成立）；④ 动作（该做什么、要避开什么）。缺口前面已经说过一次，这里**不要再列**；**中途自己补到过数的，就写实际补到的值并带上来源与时刻，不要再把它说成缺**。只用前面各步已经得出的结论，不许重新发挥、不许出现内部字段名。',
+    en: 'Turn the conclusions of every step above into **one short, efficient report** — that is the text the reader finally sees (not the earlier answers stitched together). Fixed order, four paragraphs, one blank line between them, no headings: **① the first sentence is the operational call** (继续做 / 降频 / 停手 plus an action the reader can carry out; no tier name, no figures, no percentages); ② the evidence (which tier, which layer drives it, who is moving together or diverging — with leg, window and instant); ③ what would void it (which leg crossing what, holding in which window); ④ the action (what to do and what to avoid). The gap list was already stated once — **do not repeat it**; **anything you fetched yourself goes in with its own source and instant, and is never described as missing**. Use only the conclusions reached above, invent nothing, and keep internal field names out.'
   },
 ])

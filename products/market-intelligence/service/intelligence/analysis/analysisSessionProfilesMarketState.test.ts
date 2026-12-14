@@ -32,11 +32,14 @@ const marketFacts: readonly SessionDialogueExecutionInput['facts'][number][] = [
 
 /** 问题文本的稳定片段 → 问题 id（不问模型要 id，按读者看到的那句认）。 */
 const cueOf = (asked: string): string =>
-  asked.includes('哪些资产在一起动') ? 'move'
-    : asked.includes('这种一起动有多强') ? 'nature'
-      : asked.includes('这种同向是怎么来的') ? 'sync'
-        : asked.includes('这种共振接下来靠什么判断') ? 'watch'
-          : asked.includes('该怎么做') ? 'plan' : 'chip'
+  // 收束那一步先认：它的正文里也会出现「建议/避免」这类词，放在后面会被误判成 plan。
+  asked.includes('简短、高效的报道') ? 'report'
+    : asked.includes('现在给读者那句话') ? 'conclusion'
+      : asked.includes('该怎么做') ? 'plan'
+        : asked.includes('哪些资产在一起动') ? 'move'
+          : asked.includes('这种一起动有多强') ? 'nature'
+            : asked.includes('这种同向是怎么来的') ? 'sync'
+              : asked.includes('什么情况下作废') || asked.includes('这种共振接下来') ? 'watch' : 'chip'
 
 const answersById: Readonly<Record<string, string>> = {
   move: 'BTC 与 ETH 在动，纳指偏弱。',
@@ -44,7 +47,9 @@ const answersById: Readonly<Record<string, string>> = {
   sync: '美元与风险资产背离，黄金同向。',
   watch: '下一拍看 24 小时窗口有没有继续扩大。',
   plan: '局面偏多但未确认。\n建议：分批轻仓，等确认后再加。\n避免：不追第一根放量。',
-  chip: '方向：偏多｜置信度：中'
+  chip: '方向：偏多｜置信度：中',
+  conclusion: '继续做：按方向行给的那一边，维持现在的节奏，不新开。',
+  report: '继续做：按方向行给的那一边，维持现在的节奏，不新开。\n\n依据：BTC 与 ETH 同向向上，美元走弱。\n\n作废条件：美元 1 小时收益转正。\n\n建议：分批轻仓。\n避免：不追第一根放量。'
 }
 
 /** 只取「这一问可用的读数」那一段：问句、人设与后面追加的别段里也会有窗口词，整段匹配会误判。 */
@@ -56,8 +61,14 @@ function readingsBlockOf(prompt: string): string {
   const rest = prompt.slice(at)
   const nextHeading = rest.indexOf('\n## ', marker.length)
   const block = nextHeading === -1 ? rest : rest.slice(0, nextHeading)
-  // 只留真的读数行（`[handle] …`）：这一段后面还跟着一句形状提示，提示里也有窗口词。
-  return block.split('\n').filter(line => line.startsWith('[')).join('\n')
+  /**
+   * 只留真的读数行。旧行以 `[e40]` 句柄开头；2026-12-13 起句柄已从读者面移除（题面是读者面），
+   * 所以这里不能再按 `[` 过滤——那样会把每一行都滤掉，守卫变成假绿。
+   */
+  return block.split('\n').filter(line => {
+    const text = line.trim()
+    return text !== '' && !text.startsWith('#') && !text.startsWith('正文')
+  }).join('\n')
 }
 
 async function runMarketState(options: Readonly<{ fail?: string; answer?: (id: string) => string }> = {}) {
@@ -89,15 +100,21 @@ async function runMarketState(options: Readonly<{ fail?: string; answer?: (id: s
 describe('市场状态六问：按配置问，前两问骨架', () => {
   it('asks the six questions in order, and the record composes the four sections from them', async () => {
     const { result, asked } = await runMarketState()
-    expect(asked).toEqual(['move', 'nature', 'sync', 'watch', 'chip', 'plan'])
+    expect(asked).toEqual(['move', 'nature', 'sync', 'watch', 'chip', 'conclusion', 'plan', 'report'])
     expect(result.kind).toBe('ok')
     if (result.kind !== 'ok') return
     const record = dialogueRecordOf({ dialogue: result, profile: marketStateProfile })
-    // 共振版的四段：move → previous、nature+sync → judgement、watch → expectation、plan → plan。
-    expect(String(record.value.sessionNarrative.previous)).toContain('BTC 与 ETH 在动')
-    expect(String(record.value.sessionNarrative.judgement)).toContain('读到了但不像任何剧本')
-    expect(String(record.value.sessionNarrative.judgement)).toContain('美元与风险资产背离')
-    expect(String(record.value.sessionNarrative.expectation)).toContain('下一拍看 24 小时窗口')
+    // 读者看到的**只有收束那一问写出的报道**；其余三段留空（short 版不补缺口句）。
+    expect(String(record.value.sessionNarrative.previous)).toContain('继续做')
+    expect(String(record.value.sessionNarrative.judgement)).toBe('')
+    expect(String(record.value.sessionNarrative.expectation)).toBe('')
+    expect(record.value.sessionNarrative.quiet).toBe(true)
+    // 七步思考的答案全部留痕（逐问一调用一行写进 `mi_analysis_io`，这里断内存里的同一份）：
+    // 到期核验与复盘靠它们，读者面只拿收束那一段。
+    const answers = (result as unknown as { answers: Readonly<Record<string, string>> }).answers
+    for (const id of ['move', 'nature', 'sync', 'watch', 'chip', 'conclusion', 'plan', 'report']) {
+      expect(String(answers[id] ?? ''), id).not.toBe('')
+    }
     expect(record.direction).toBe('bullish')
     expect(result.sessionPlan.suggested).toContain('分批轻仓')
   })
@@ -113,6 +130,9 @@ describe('市场状态六问：按配置问，前两问骨架', () => {
     // plan / chip 不带读数：这两问没有读数段，核出处落回全量数值。
     expect(readingsBlockOf(prompts.plan!)).toBe('')
     expect(readingsBlockOf(prompts.chip!)).toBe('')
+    // 结论与收束两问都不取新读数：它们读的是前面各步已经给过的结论。
+    expect(readingsBlockOf(prompts.conclusion!)).toBe('')
+    expect(readingsBlockOf(prompts.report!)).toBe('')
   })
 
   it('fails the whole run when a skeleton question fails', async () => {
@@ -127,11 +147,10 @@ describe('市场状态六问：按配置问，前两问骨架', () => {
     expect(result.kind).toBe('ok')
     if (result.kind !== 'ok') return
     const record = dialogueRecordOf({ dialogue: result, profile: marketStateProfile })
-    // 缺段照发：同步那一问写成缺口句（它并进「结构与来路」那段），观察点那一段仍在。
-    expect(String(record.value.sessionNarrative.judgement)).toContain('读到了但不像任何剧本')
-    expect(String(record.value.sessionNarrative.judgement)).toContain('这次没拿到')
-    expect(String(record.value.sessionNarrative.expectation)).toContain('下一拍看 24 小时窗口')
-    expect(String(record.value.sessionNarrative.previous)).toContain('BTC 与 ETH 在动')
+    // 缺一段照发：那一问落成具名缺口话术（留在 answers 里，可复盘），报道照写。
+    const answers = (result as unknown as { answers: Readonly<Record<string, string>> }).answers
+    expect(String(answers.sync ?? '')).toContain('这次没拿到')
+    expect(String(record.value.sessionNarrative.previous)).toContain('继续做')
     expect(record.direction).toBe('bullish')
     expect(logs.some(line => line.includes('MI_ANALYSIS_DIALOGUE_GAP') && line.includes('sync'))).toBe(true)
   })
@@ -175,9 +194,10 @@ describe('市场状态六问：按配置问，前两问骨架', () => {
     expect(result.kind).toBe('ok')
     if (result.kind !== 'ok') return
     const record = dialogueRecordOf({ dialogue: result, profile: marketStateProfile })
-    // 「结构与来路」这一段由 nature+sync 合成：结论要在这段里出现，且不是缺口句。
-    expect(String(record.value.sessionNarrative.judgement)).toContain('读到了，但不像任何已知剧本。')
-    expect(String(record.value.sessionNarrative.judgement)).not.toContain('这次没拿到')
+    // 它是 nature 那一步的结论，必须原文留在记录里，且不是缺口句。
+    const answers = (result as unknown as { answers: Readonly<Record<string, string>> }).answers
+    expect(String(answers.nature ?? '')).toContain('读到了，但不像任何已知剧本。')
+    expect(String(answers.nature ?? '')).not.toContain('这次没拿到')
   })
 })
 
@@ -191,10 +211,11 @@ describe('共振这档的「读者说法」与窗口词', () => {
     }
   })
 
-  it('hints the resonance windows instead of the session-open ones', async () => {
+  it('names only the windows this run actually carries', async () => {
     const { prompts } = await runMarketState()
-    // 形状提示里的窗口词按档给：共枕这档是 15 分钟 / 2 小时 / 24 小时，不许再写死「8 小时」。
-    expect(prompts.move).toContain('15 分钟 / 2 小时 / 24 小时')
-    expect(prompts.move).not.toContain('8 小时 / 24 小时')
+    // 模板里那句「引用只用时间窗口（15 分钟 / 2 小时 / 24 小时）」已删：它会列本次没给的窗口。
+    // 现在窗口词只出现在这一问自己的读数行里。
+    expect(prompts.move).toContain('15 分钟价格收益')
+    expect(readingsBlockOf(prompts.move!)).not.toContain('24 小时')
   })
 })

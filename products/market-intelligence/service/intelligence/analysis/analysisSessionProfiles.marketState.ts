@@ -18,7 +18,9 @@ const MARKET_STATE_METRICS: Readonly<Record<string, readonly string[]>> = Object
   plan: [],
   chip: [],
   // 结论这一问不再取数：它读的是前面几问已经给出的判断（问在最后、排在读者正文最前）。
-  conclusion: []
+  conclusion: [],
+  // 收束写报道那一问也不取数：它读的是前面各步已经产出的结论（都留痕在记录里）。
+  report: []
 })
 
 /** 子鼠每问要的是哪一族读数：切出 0 条时写成具名缺口，不画空段落。 */
@@ -33,23 +35,29 @@ const MARKET_STATE_FAMILIES: Readonly<Record<string, SessionQuestionFamily>> = O
 /** 盘口（酉鸡）：五问，前两问是骨架。 */
 export const marketStateProfile: SessionProfile = Object.freeze({
   id: 'market-state',
-  questions: specsOf(MARKET_STATE_QUESTIONS, MARKET_STATE_METRICS, ['move', 'nature', 'conclusion'], [], MARKET_STATE_FAMILIES),
+  questions: specsOf(MARKET_STATE_QUESTIONS, MARKET_STATE_METRICS, ['move', 'nature', 'report'], [], MARKET_STATE_FAMILIES),
   narrative: {
     labels: 'market-state' as const,
     sections: [
       /**
-       * 读者看到的第一段＝**结论/操作建议**（用户 2026-12-14：问的时候从后往前问，
-       * 组装的时候把操作建议放开头）。`conclusion` 那一问问在最后，这里排到最前。
+       * 读者看到的**只有那一篇报道**（用户 2026-12-14：「最后，让子鼠以简短的高效的方式，
+       * 总结一篇报道，发出来」）。七问是思考链，各自只产出本环节结论；拼给读者的是收束那一问。
+       *
+       * 其余三段留空：档位配了 `quiet`，渲染层对空段是「跳过」而不是「写缺口」，
+       * 所以读者看到的是报道 + 动作两行，不会既看到报道、又看到被拆开的每一问。
        */
-      { key: 'previous' as const, from: ['conclusion'] as const },
-      // 依据：谁在动 + 结构 + 来路。这一步先是事实，判断是它的延伸。
-      { key: 'judgement' as const, from: ['move', 'nature', 'sync'] as const },
-      { key: 'expectation' as const, from: ['watch'] as const },
-      { key: 'plan' as const, from: ['plan'] as const }
+      { key: 'previous' as const, from: ['report'] as const },
+      { key: 'judgement' as const, from: [] as const },
+      { key: 'expectation' as const, from: [] as const },
+      { key: 'plan' as const, from: [] as const }
     ] as const
   },
   planQuestionId: 'plan',
   chipQuestionId: 'chip',
+  // 短版：渲染层对空段跳过而不是补缺口句；本档正文就是那一篇报道 + 动作两行。
+  quiet: true,
+  // 时间轴那一行取报道首句——就是那句操作建议。
+  summaryFrom: 'report',
   // 触发读数只进第一问（`move`）：「刚刚发生了什么」那一段只能读账本，不许从读数倒推。
   // 读数键已登记进 `analysisTriggerBrief`（急动 returnPercent/thresholdPercent、区间突破
   // observedPercent/thresholdPercent）；账本没写阈值时那一段只写读数并注明「这次没有阈值读数」。
