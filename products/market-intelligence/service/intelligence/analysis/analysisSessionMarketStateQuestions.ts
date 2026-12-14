@@ -35,7 +35,7 @@ export const MARKET_STATE_QUESTIONS: readonly SessionOpenQuestion[] = Object.fre
   },
   {
     id: 'plan',
-    zh: '该怎么做？先一句话说清现在这个共振局面，然后另起两行固定写「建议：…」「避免：…」。这两行只写动作（等确认再进、分批、减半、不追第一根放量、先不动、观望），不写数字、百分比、价位或仓位。依据不足就两侧都写「依据不足，先不动」。',
-    en: 'What should the reader do? One sentence on the setup, then two lines: 建议 and 避免 — actions only (wait for confirmation, scale in, halve, do not chase the first volume spike, stay put, stand aside), no numbers, percentages, price levels or position sizes.'
+    zh: '该怎么做？先一句话说清现在这个共振局面，然后另起两行固定写「建议：…」「避免：…」。这两行只写动作（等确认再进、分批、减半、不追第一根放量、先不动、观望），不写数字、百分比、价位或仓位。**判不出的时候**：建议写这一档下该做的动作（不开新仓，原有仓位先不动），避免写要看住的那一件（别照这份分析加仓）；两行不许写成同一句，也不许只写「依据不足」四个字。',
+    en: 'What should the reader do? One sentence on the setup, then two lines: 建议 and 避免 — actions only (wait for confirmation, scale in, halve, do not chase the first volume spike, stay put, stand aside), no numbers, percentages, price levels or position sizes. When it cannot be judged: the 建议 line names what to do at this tier (open no new position and leave existing positions alone), the 避免 line names the one risk to watch (do not add on the strength of this analysis); the two lines must not be the same sentence, and neither may be just 依据不足.'
   },
 ])
