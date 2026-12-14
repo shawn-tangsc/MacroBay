@@ -56,19 +56,6 @@ const draftRawOf = (run: GroupTaskRun): string => {
 const reviewRawOf = (run: GroupTaskRun): string => stepNamedOf(run, '审标题')?.data ?? stepNamedOf(run, '审稿')?.data ?? ''
 
 /**
- * 审稿结论首句（用户 2026-12-13：推手机要把帖子的结论推出来）。
- * 取最后一棒（审稿人）原文第一句，去掉「结论：」「整单结论：」这类前缀（免得拼成「结论：结论：过」）；
- * 取不到就是空串——调用方写「见软件」，不编结论。
- */
-export function reviewConclusionOf(run: GroupTaskRun): string {
-  // 最终结论取**审标题**那一棒；它没交就用空串（不拿别人的话当结论）。
-  const review = channelPlainTextOf(stepNamedOf(run, '审标题')?.data ?? stepNamedOf(run, '审稿')?.data ?? '')
-  const firstLine = review.split('\n').map((line) => line.trim()).find((line) => line !== '') ?? ''
-  const sentence = (firstLine.split('。')[0] ?? '').trim()
-  return sentence.replace(/^(整单结论|结论)\s*[：:]\s*/u, '').trim()
-}
-
-/**
  * 推送的**发送者头**（用户 2026-12-14：巳蛇推的帖子要像酉鸡那样带头像与名称）：
  * `🐍 巳蛇 · 新闻编辑部`。emoji 与完整显示名都取角色表那一份（`zodiac-snake`），不手写死。
  * 与酉鸡那条同形：`analysisConclusionPush.ts:417` 的 `mark = emoji + ' ' + 干支名`，这里 title 已含「· 栏目」。
@@ -95,12 +82,9 @@ export function postGenerationBodyOf(run: GroupTaskRun, input: Readonly<{
 }> = { delivered: run.ok }): string {
   // ①：只推帖子本身——不再追加「审稿：…」（用户 2026-12-13 定；看细节去应用里看）。
   if (input.delivered) {
-    // 推送出口按渠道转纯文本一次（用户 2026-12-14 的唯一例外）；记录里仍是原样。
-    const { body } = postOf(channelPlainTextOf(draftRawOf(run)), reviewRawOf(run))
-    const conclusion = reviewConclusionOf(run)
-    const reviewer = stepNamedOf(run, '审标题')?.actor ?? stepNamedOf(run, '审稿')?.actor ?? ''
-    const verdict = `结论：${conclusion === '' ? '见软件' : conclusion}${reviewer === '' ? '' : `（${reviewer}）`}`
-    return [verdict, body].filter((part) => part !== '').join('\n\n')
+    // 推送只给**帖子本身**（用户 2026-12-14：要复制正文发出去，中间夹一句「结论：可发」很碍事）。
+    // 推送出口按渠道转纯文本一次（唯一例外）；记录里仍是原样。
+    return postOf(channelPlainTextOf(draftRawOf(run)), reviewRawOf(run)).body
   }
   /**
    * 失败只给**一句**卡点（2026-12-13 真机：同一句写了两遍——`卡在 白鳞 · 选题 (第 1 棒) · 卡在 白鳞 · 选题（第 1 棒：没交选题判断）`）。

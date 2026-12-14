@@ -73,8 +73,8 @@ describe('生成帖子：推手机', () => {
     // 纯文本：Markdown 标记不出现；稿子正文在。
     expect(body).not.toMatch(/\*\*|^##|^---/m)
     expect(body).toContain('正文第一段')
-    // 正文结构（用户 2026-12-14）：第一行帖子标题 → 结论 → 帖子正文；发送者头在通知标题位，不重复进正文。
-    expect(body).toContain('结论：可发（巳蛇 · 新闻编辑部）')
+    // 正文结构（用户 2026-12-14）：帖子标题单独一行 → 帖子正文；**不再夹「结论：可发」**（他要复制正文发出去）。
+    expect(body).not.toContain('结论：')
     expect(body).toContain('正文第一段。')
     expect(body).toContain('你按结算价认这一刀吗？')
     for (const shell of ['回执', '依据：', '反证', '失效条件', '已交：', '审稿：', '选题判断']) {
@@ -171,11 +171,11 @@ describe('推送标题与结论（用户 2026-12-13）', () => {
     })
     expect(String(request.rendered?.['zh-CN']?.body)).toContain('BTC 算力创新高') // 没标题行就回落新闻原标题，仍在正文
     const body = String(request.rendered?.['zh-CN']?.body)
-    expect(body).toContain('结论：可发')
+    expect(body).not.toContain('结论：') // 推送只给帖子本身，不夹内部判断句
     expect(body).toContain('正文第二段')
   })
 
-  it('③ 审稿那棒没有可用结论 → 写「结论：见软件」，不空、不编', () => {
+  it('③ 审稿那棒没交也不编结论：推送里一个字都不出现「结论」，只给帖子本身', () => {
     const request = postGenerationNotificationOf({
       run: runOf({ steps: [
         { at: 't1', actor: '白鳞 · 选题', name: '选题判断', data: '选题判断：值得写。', ms: 1_000, index: 0 },
@@ -185,7 +185,9 @@ describe('推送标题与结论（用户 2026-12-13）', () => {
       at: '2026-12-13T02:06:00.000Z',
       delivered: true
     })
-    expect(String(request.rendered?.['zh-CN']?.body)).toContain('结论：见软件')
+    const body = String(request.rendered?.['zh-CN']?.body)
+    expect(body).not.toContain('结论')
+    expect(body).toContain('正文第一段')
   })
 })
 
