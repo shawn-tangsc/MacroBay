@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { PostRunSource } from '../../../../contracts/postRunSource'
 import type { WorkLogDetail, WorkLogListItem } from '../../../../service/intelligence/store/workLogStore'
 import { buildPostRunDetail } from './postRunDetail/postRunDetailModel'
-import { accountConflictOf, runConclusionOf } from './postRunOutcome'
+import { accountConflictOf, hasPostOf, postConclusionOf, runConclusionOf } from './postRunOutcome'
 
 /**
  * 一处结论、两个读口（用户 2026-12-12 定）：殿列表行与抽屉必须由**同一个投影**出结论。
@@ -54,5 +54,21 @@ describe('结论投影：殿行与抽屉同源', () => {
     expect(runConclusionOf({ account: null })).toBeNull()
     expect(runConclusionOf({ account: undefined })).toBeNull()
     expect(buildPostRunDetail(detailOf('failed'), null).outcome).toBe('fail')
+  })
+})
+
+describe('成品判据补一条（真机 1984：稿已发出、post 空）', () => {
+  it('payload.post 空但 delivery.state=sent → 算成稿成功，不是「成稿未成」', () => {
+    expect(hasPostOf({ post: { title: '', body: '' }, delivery: { state: 'sent' } })).toBe(true)
+    expect(postConclusionOf({ payload: { post: {}, delivery: { state: 'sent' } }, status: 'failed' })).toBe('ok')
+  })
+
+  it('两样都没有 → 才是「成稿未成」', () => {
+    expect(hasPostOf({ post: {}, delivery: { state: 'failed' } })).toBe(false)
+    expect(postConclusionOf({ payload: { post: {}, delivery: { state: 'no-channel' } }, status: 'failed' })).toBe('fail')
+  })
+
+  it('有正文、投递失败 → 仍算成稿成功（两条轴分开）', () => {
+    expect(postConclusionOf({ payload: { post: { body: '正文' }, delivery: { state: 'failed' } }, status: 'failed' })).toBe('ok')
   })
 })

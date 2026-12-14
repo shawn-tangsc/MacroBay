@@ -12,6 +12,7 @@ import { setUpdateWorkStatusPort } from '@platform/desktop/main/composition/upda
 import { setStaleWorkReader } from '@platform/desktop/main/composition/staleWorkTrigger'
 import { findStaleWorkRows, staleWorkGoalOf } from './staleWorkSweep'
 import { writeAskBotWorkLog } from './askBotWorkLogSink'
+import { writeBackPublishedPost } from './postPublishWriteBack'
 
 type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 
@@ -42,6 +43,8 @@ export function wirePostWorkflow(input: Readonly<{
   const board = createPublishBoardStoreIfAvailable(input.dataDir, input.log)
   // 巳蛇自己发成功后，工具调这里写三表（谁发谁记账）。
   setPublishChannelPostRecordHook((record) => {
+    // 先补写记录（与 board 是否可用无关：成品的唯一凭据在这条链上）。
+    writeBackPublishedPost(input.workLog, record)
     if (board === undefined) return
     // 标题与正文分列存（2026-12-12 真机：标题在投递时丢了，记录里也要能分开查）。
     const title = record.title

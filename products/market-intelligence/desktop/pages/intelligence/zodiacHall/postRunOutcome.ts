@@ -63,14 +63,18 @@ export function concludedStatusOf(workLogStatus: string, conclusion: RunConclusi
 
 /**
  * 这一单有没有成品（用户 2026-12-14）：**稿子生成就算成功，推没推到手机是另一个状态位**。
- * 只看 `payload.post` 的标题或正文有没有真内容，不看 `status`、不看投递。
+ *
+ * 两条来源任一即算——`payload.post` 有正文／标题，**或** `payload.delivery.state === 'sent'`
+ * （稿已经投出去：真机 1984 那单是巳蛇走发布工具发出去的，正文没回写，只留了 delivery=sent）；
+ * 真没成稿（两样都没有）才算没成品。
  */
 export function hasPostOf(payload: unknown): boolean {
-  const post = (payload as { post?: { title?: unknown; body?: unknown } } | null | undefined)?.post
-  if (post === null || post === undefined) return false
-  const title = typeof post.title === 'string' ? post.title.trim() : ''
-  const body = typeof post.body === 'string' ? post.body.trim() : ''
-  return title !== '' || body !== ''
+  const record = (payload ?? {}) as { post?: { title?: unknown; body?: unknown }; delivery?: { state?: unknown } }
+  const post = record.post
+  const title = typeof post?.title === 'string' ? post.title.trim() : ''
+  const body = typeof post?.body === 'string' ? post.body.trim() : ''
+  if (title !== '' || body !== '') return true
+  return record.delivery?.state === 'sent'
 }
 
 /**
