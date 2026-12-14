@@ -3,6 +3,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { workLogPolicy, type WorkLogAiActionStatus } from '../../../contracts/workLog'
 import type { WorkLogStore } from './workLogStore'
 import { titleKeyOf } from './workLogActorResolution'
+import { webBackfillObjectOf } from './workLogLateRows'
 
 /**
  * **日历取证的任务链**（Chief 2026-12-12 定）：`workKey = calendar-evidence:<requestKey>`，
@@ -72,6 +73,11 @@ export function createEvidenceTaskRecorder(
           ...(input.sessionId === undefined ? {} : { sessionId: input.sessionId })
         },
         moduleId: 'market-intelligence',
+        // 任务链那一行也要有对象：殿上第二行才说得出「这是哪一条」的取证（与 W7 尝试行同一个取名）。
+        ...(input.objectKey === undefined ? {} : (() => {
+          const object = webBackfillObjectOf(input.objectKey)
+          return object === undefined ? {} : { titleParams: { object } }
+        })()),
         payload: { summary, step: input.step,
           ...(input.groupName === undefined ? {} : { groupName: input.groupName }) },
         eventKind: 'ai-action',

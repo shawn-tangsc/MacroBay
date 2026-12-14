@@ -66,7 +66,9 @@ describe('W7：丑牛上网取证写进工作日志（殿上能看到）', () =>
       groupName: '取证·CPI 年率' })
     const row = database.prepare(`select payload_json, detail_ref_json from mi_work_log`).get() as
       { payload_json: string; detail_ref_json: string }
-    expect(JSON.parse(row.payload_json), '群这条线关了，摘要不许再提群').toEqual({})
+    // 摘要现在先说「补的是什么 · 哪一期」（2026-12-15：没有这一句，失败行与「没试过」长得一样）；
+    // 群那条线仍然关着，摘要里一个字都不许提群。
+    expect(JSON.parse(row.payload_json)).toEqual({ summary: '网上共识 · 2026-11 期' })
     expect(JSON.parse(row.detail_ref_json)).toEqual({ action: 'consensus',
       objectKey: 'US|US.CPI.NSA.YOY|2026-11', reasonCode: 'not-found' })
     database.close()
@@ -81,7 +83,7 @@ describe('W7：丑牛上网取证写进工作日志（殿上能看到）', () =>
       push: { state: 'submitted', reason: '一级指标、读者没有预期、刚补到 3.7%' } })
     const row = database.prepare(`select payload_json from mi_work_log`).get() as { payload_json: string }
     expect(JSON.parse(row.payload_json)).toEqual({
-      summary: '值已写入，来自 bea.gov · 已推手机 · 一级指标、读者没有预期、刚补到 3.7%' })
+      summary: '网上共识 · 2026-11 期 · 值已写入，来自 bea.gov · 已推手机 · 一级指标、读者没有预期、刚补到 3.7%' })
     database.close()
   })
 

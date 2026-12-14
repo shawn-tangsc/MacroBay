@@ -6,6 +6,8 @@ import { currentWorkLogActivity } from './workLogActivity'
 import { SESSION_OPEN_SUMMARY_MISSING, sessionOpenWorkLogSummary } from './sessionOpenWorkLogContent'
 import type { WorkLogBriefingContent } from './workLogBriefingWrite'
 import { titleKeyOf } from './workLogActorResolution'
+import { readerPeriodLabelOf } from '../macro-calendar/calendarPeriodLabel'
+import { nameForMetricKey } from '../macro-calendar/marketCalendarCodeNames'
 
 /**
  * 跨库事后补记那一层的公共件，以及丑牛自己那两种行（W7 上网取证、W8 解读出稿）。
@@ -139,9 +141,43 @@ export function webBackfillPushSummaryOf(push: NonNullable<WebBackfillInput['pus
  */
 export function webBackfillSummaryOf(input: WebBackfillInput): string {
   const parts: string[] = []
+  /**
+   * **先说「这一趟补的是什么、哪一期」**（2026-12-15 真机：殿里一条取证都看不见）。
+   * 没有这一句，失败行（只有原因码）和「没试过」在殿上长得一样；有了它，读者一眼看出
+   * 「网上共识 · 2026-11 期」这次没补到。期次写法与解读行同一处（`readerPeriodLabelOf`）。
+   */
+  const period = readerPeriodLabelOf(webBackfillPeriodOf(input.objectKey))
+  const what = WEB_BACKFILL_ACTION_WORDS[input.action]
+  parts.push(period === undefined ? what : `${what} · ${period} 期`)
   if (input.state === 'done' && input.domain !== undefined) parts.push(`值已写入，来自 ${input.domain}`)
   if (input.push !== undefined) parts.push(webBackfillPushSummaryOf(input.push))
   return parts.join(' · ')
+}
+
+/** 补的是什么（三种动作，与写点闭集同一份：动作改了这里就编译不过）。 */
+const WEB_BACKFILL_ACTION_WORDS: Readonly<Record<WebBackfillInput['action'], string>> = Object.freeze({
+  consensus: '网上共识', 'release-time': '公布时刻', 'official-source': '官网'
+})
+
+/** `国家|码|期次` 里的期次；拆不出来就没有（不猜）。 */
+function webBackfillPeriodOf(objectKey: string): string | undefined {
+  const parts = objectKey.split('|')
+  return parts.length >= 3 ? parts[2] : undefined
+}
+
+/**
+ * 殿上第二行的对象：**纯指标名，不带国家**（与播报那条口径一致）。
+ *
+ * 码取自 `objectKey` 的第二段（`签证|码|期次`）；名字走 `nameForMetricKey`——
+ * 日历页、播报、解读取名都是它，不在这里另写一份。认不出就**不给对象**：
+ * 空对象过不了「可汇报」过滤，那就照实让这行不进殿，也不编一个假名字。
+ */
+export function webBackfillObjectOf(objectKey: string): string | undefined {
+  const parts = objectKey.split('|')
+  const code = parts.length >= 2 ? parts[1]?.trim() : undefined
+  if (code === undefined || code === '') return undefined
+  const named = nameForMetricKey(code)
+  return named === undefined ? undefined : named.zhShort
 }
 
 /**
@@ -158,6 +194,7 @@ export function writeWebBackfillRow(
   if (titleKey === undefined) return false
   const workKey = `web-backfill:${input.action}:${input.objectKey}`
   const summary = webBackfillSummaryOf(input)
+  const object = webBackfillObjectOf(input.objectKey)
   const seen = deps.database.prepare(`select 1 as present from ${workLogPolicy.table} where work_key=? and occurred_at=? limit 1`)
     .get(workKey, input.occurredAt) !== undefined
   if (seen) return false
@@ -176,6 +213,8 @@ export function writeWebBackfillRow(
         ...(input.push === undefined ? {} : { push: { state: input.push.state,
           ...(input.push.decision === undefined ? {} : { decision: input.push.decision }) } }) },
       moduleId: 'market-intelligence',
+      // 对象与摘要一起给：只有摘要也能过「可汇报」，但殿上第二行要的是**哪一个指标**。
+      ...(object === undefined ? {} : { titleParams: { object } }),
       payload: summary === '' ? {} : { summary },
       eventKind: 'web-backfill',
       status: input.state === 'done' ? 'succeeded' : 'failed',
