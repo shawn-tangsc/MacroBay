@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -993,5 +994,19 @@ describe('引用原文与读者原话分开传/分开存（2026-12-14 用户「�
     const payload = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
     expect((payload.news as Record<string, unknown>).body).toBe(material.body)
     expect((payload.reader as Record<string, unknown>).message).toBe(reader)
+  })
+})
+
+/**
+ * 祖师爷不进生成群（用户 2026-12-15：「明明群就在边上」核出的边界）。
+ *
+ * 建群成员 = 业务角色 + 监工小道童一卦；祖师爷不在成员表里——它那边「群聊列表是空的」属正常。
+ * 它能认这一单的路只有票据/记录，所以「按记录找单」必须独立于「它是否在群里」。
+ */
+describe('祖师爷不进生成群（查找走记录，不靠进群）', () => {
+  it('任务卡成员里不含频道 bot：一行都不许把祖师爷拉进群', () => {
+    const source = readFileSync(join(__dirname, 'postGenerationWorkflow.ts'), 'utf8')
+    // 只有「不拉它进群」这一条成立，才谈得上「靠记录找」。写进成员表就会多一只吃上下文的。
+    expect(source).not.toContain('CHANNEL_BOT_NAME')
   })
 })
