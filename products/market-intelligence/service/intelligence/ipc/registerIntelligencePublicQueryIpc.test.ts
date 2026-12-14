@@ -7,6 +7,7 @@ import type { JobRuntime } from '@platform/jobs'
 import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../../../contracts/intelligencePublicQueryMethods'
 import { MARKET_INTELLIGENCE_QUERY_TYPES } from '../../../contracts/intelligenceQueryContracts'
 import { registerIntelligencePublicQueryIpc } from './registerIntelligencePublicQueryIpc'
+import { setModulePlatformHooks } from '../intelligenceModuleEnvironment'
 import { asMarketDivergenceInput } from './registerIntelligencePublicQueryIpc'
 
 const mockPublicQueryService = {
@@ -351,6 +352,28 @@ describe('registerIntelligencePublicQueryIpc', () => {
       state: 'unavailable', failureCode: 'capital-conditions-query-unavailable'
     })
     expect(mockPublicQueryService.queryCapitalConditionsSnapshot).not.toHaveBeenCalled()
+  })
+
+  it('writes one diagnostic line when the capital read is not available', async () => {
+    // 2026-12-14 真机：整卡「暂时读不到」而库里数据健康，链上没有任何一行说明是哪一层拒的。
+    // 这行诊断只记判定的事实（asOf / 终态 / 原因码），不带读数正文、不带密钥。
+    const log = vi.fn()
+    setModulePlatformHooks({ log } as never)
+    try {
+      const handlers = new Map<string, ProductIpcHandler>()
+      registerIntelligencePublicQueryIpc((_productId, method, handler) => handlers.set(method, handler), {} as JobRuntime, moduleUnderTest)
+      mockPublicQueryService.queryCapitalConditionsSnapshot.mockResolvedValueOnce({
+        state: 'unavailable', failureCode: 'capital-conditions-query-unavailable'
+      })
+
+      await handlers.get(INTELLIGENCE_PUBLIC_QUERY_METHODS.queryCapitalConditionsSnapshot)?.({ asOf: '2026-08-06T12:00:00.000Z' })
+
+      expect(log).toHaveBeenCalledWith('warn', 'MI_CAPITAL_READ_UNAVAILABLE', {
+        asOf: '2026-08-06T12:00:00.000Z', state: 'unavailable', failureCode: 'capital-conditions-query-unavailable'
+      })
+    } finally {
+      setModulePlatformHooks(undefined)
+    }
   })
 
   it('keeps an empty result empty even when it carries the ETF projection', async () => {

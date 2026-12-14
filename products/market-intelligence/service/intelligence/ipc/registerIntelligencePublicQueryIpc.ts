@@ -185,9 +185,22 @@ export function registerIntelligencePublicQueryIpc(
   register(PRODUCT_ID, INTELLIGENCE_PUBLIC_QUERY_METHODS.queryCapitalConditionsSnapshot, async (payload) => {
     try {
       const input = asCapitalConditionsSnapshotInput(payload)
-      if (!input) return capitalConditionsUnavailable()
-      return capitalConditionsResult(await publicQueryService().queryCapitalConditionsSnapshot(input), input)
-    } catch {
+      if (!input) {
+        logCapitalRead({ stage: 'bad-payload' })
+        return capitalConditionsUnavailable()
+      }
+      const result = capitalConditionsResult(await publicQueryService().queryCapitalConditionsSnapshot(input), input)
+      // 读不到时留一行（app.log）：2026-12-14 真机整卡「暂时读不到」而库里数据健康，链条上却没有
+      // 任何一行能说明是哪一层拒的。这行只写 asOf / 终态 / 原因码，不带读数正文、不带密钥。
+      if (result.state !== 'available') {
+        logCapitalRead({
+          asOf: input.asOf, state: result.state,
+          ...('failureCode' in result ? { failureCode: result.failureCode } : {})
+        })
+      }
+      return result
+    } catch (error) {
+      logCapitalRead({ stage: 'threw', reason: error instanceof Error ? error.message : String(error) })
       return capitalConditionsUnavailable()
     }
   })
@@ -262,6 +275,11 @@ function fundingHistoryRows(value: unknown, asOf: string): readonly { observedAt
   let previous = ''
   return value.every((row) => isExactDataRecord(row, ['observedAt', 'ratePercent']) && isCanonicalFundingRateHistoryTime(row.observedAt) && row.observedAt <= asOf && row.observedAt > previous && isFundingRateHistoryRate(row.ratePercent) && (previous = row.observedAt) === row.observedAt)
     ? value.map((row) => ({ observedAt: row.observedAt as string, ratePercent: row.ratePercent as number })) : undefined
+}
+
+/** 资金面读数「没读到」的诊断行：只记判定的事实，不记读数、不记密钥。 */
+function logCapitalRead(fields: Readonly<{ asOf?: string; state?: string; failureCode?: string; stage?: string; reason?: string }>): void {
+  getModulePlatformHooks()?.log?.('warn', 'MI_CAPITAL_READ_UNAVAILABLE', fields)
 }
 
 function asCapitalConditionsSnapshotInput(value: unknown): CapitalConditionsSnapshotQueryInput | undefined {

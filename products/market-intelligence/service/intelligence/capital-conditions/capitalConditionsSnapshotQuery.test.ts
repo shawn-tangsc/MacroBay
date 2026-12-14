@@ -318,6 +318,19 @@ describe('capital conditions snapshot query', () => {
     })
   })
 
+  it('answers available when the asked instant is twenty seconds before the newest verification', async () => {
+    // 2026-12-14 真机：卡片取的 asOf 比最新一次核对早二十秒。这不是「读不到」——那一刻能答的是
+    // asOf 之前最近的那份快照，所以这一支必须 available，不许落进「数据比询问时刻新」的坑。
+    const store = createCapitalConditionsCurrentStateStore({ storage: createInMemoryCapitalConditionsStateStorage() })
+    await store.recordSuccess({ snapshot: { ...snapshot, coreCurrentUsd: 300 }, verifiedAt: '2026-08-17T00:59:40.000Z' })
+    await store.recordSuccess({ snapshot: { ...snapshot, coreCurrentUsd: 310 }, verifiedAt: '2026-08-17T01:00:00.000Z' })
+    const service = createCapitalConditionsSnapshotQueryService({ store })
+
+    const result = await service.query({ asOf: '2026-08-17T00:59:59.980Z' })
+
+    expect(result).toMatchObject({ state: 'available', coreStablecoins: { currentUsd: 300 } })
+  })
+
   it('answers the stablecoin half even when the ETF projection throws', async () => {
     // Chief 2026-12-14 的口径：任何一侧出错都不许连坐。ETF 那一侧抛错时，稳定币那半照常回答。
     const store = createCapitalConditionsCurrentStateStore({ storage: createInMemoryCapitalConditionsStateStorage() })
