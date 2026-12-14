@@ -269,8 +269,14 @@ function asCapitalConditionsSnapshotInput(value: unknown): CapitalConditionsSnap
 }
 
 function capitalConditionsResult(value: unknown, input: CapitalConditionsSnapshotQueryInput): CapitalConditionsSnapshotResult {
-  if (isExactDataRecord(value, ['state', 'asOf']) && value.state === 'empty' && value.asOf === input.asOf) return { state: 'empty', asOf: input.asOf }
-  if (isExactDataRecord(value, ['state', 'failureCode']) && value.state === 'unavailable' && value.failureCode === capitalConditionsSnapshotPolicy.unavailableFailureCode) return capitalConditionsUnavailable()
+  /**
+   * `empty` / `unavailable` 这两支从 2026-12-13 起可能**多带一个 `etf`**：资金面那半没答上时，
+   * ETF 自己的投影照样回来（服务层要用它给脉搏行状态）。但这条 IPC 的输出形状**不许变**：
+   * 渲染层客户端与卡片模型各自还有一份「键必须正好这几个」的白名单，多一个键就把整张卡判成读不到。
+   * 所以这里认它、然后**按老形状发出去**——投影只走服务层，不上线。
+   */
+  if (isCapitalResultRecord(value, ['state', 'asOf']) && value.state === 'empty' && value.asOf === input.asOf) return { state: 'empty', asOf: input.asOf }
+  if (isCapitalResultRecord(value, ['state', 'failureCode']) && value.state === 'unavailable' && value.failureCode === capitalConditionsSnapshotPolicy.unavailableFailureCode) return capitalConditionsUnavailable()
   if (isCapitalAvailableRecord(value) && value.state === 'available' && value.asOf === input.asOf &&
     (isExactDataRecord(value.etf, ['state']) && value.etf.state === 'unavailable' || isVisibleEtfPublicSnapshot(value.etf, input.asOf)) &&
     isStablecoinCoreRecord(value.coreStablecoins, input.asOf) &&
@@ -292,6 +298,16 @@ function capitalConditionsResult(value: unknown, input: CapitalConditionsSnapsho
     return isWithinCapitalConditionsSnapshotDtoBudget(result) ? result : capitalConditionsUnavailable()
   }
   return capitalConditionsUnavailable()
+}
+
+/** `state` 那两支的记录：基准键必须齐、只允许再多一个可选的 `etf`。 */
+function isCapitalResultRecord(value: unknown, base: readonly string[]): value is Record<string, unknown> {
+  if (!value || typeof value !== 'object') return false
+  const fields = Object.getOwnPropertyNames(value)
+  return fields.length >= base.length && fields.length <= base.length + 1 &&
+    base.every((field) => fields.includes(field)) &&
+    fields.every((field) => base.includes(field) || field === 'etf') &&
+    isExactDataRecord(value, fields)
 }
 
 function isCapitalAvailableRecord(value: unknown): value is Record<string, unknown> {

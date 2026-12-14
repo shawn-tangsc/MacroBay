@@ -318,6 +318,18 @@ describe('capital conditions snapshot query', () => {
     })
   })
 
+  it('answers the stablecoin half even when the ETF projection throws', async () => {
+    // Chief 2026-12-14 的口径：任何一侧出错都不许连坐。ETF 那一侧抛错时，稳定币那半照常回答。
+    const store = createCapitalConditionsCurrentStateStore({ storage: createInMemoryCapitalConditionsStateStorage() })
+    await store.recordSuccess({ snapshot, verifiedAt })
+    const explodingEtfStore = { readAvailable: async () => { throw new Error('etf-store-boom') } }
+    const service = createCapitalConditionsSnapshotQueryService({ store, etfStore: explodingEtfStore as never })
+
+    const result = await service.query({ asOf: '2026-08-17T01:00:00.000Z' })
+
+    expect(result).toMatchObject({ state: 'available', etf: { state: 'unavailable' }, coreStablecoins: { currentUsd: 310 } })
+  })
+
   it('still answers the ETF projection when the stablecoin snapshot aged out of its six-hour gate', async () => {
     // 2026-12-13 用户贴的那张「六行全缺」的形态：稳定币快照过期，ETF 窗口还有效。
     // 稳定币那半是「这次没读到」，ETF 那半是「有」——不许因为前者把后者判没。

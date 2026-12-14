@@ -353,6 +353,31 @@ describe('registerIntelligencePublicQueryIpc', () => {
     expect(mockPublicQueryService.queryCapitalConditionsSnapshot).not.toHaveBeenCalled()
   })
 
+  it('keeps an empty result empty even when it carries the ETF projection', async () => {
+    // 服务层从 2026-12-13 起会在 empty/unavailable 上带一个 etf（稳定币没答上时 ETF 照样有）。
+    // 这条 IPC 的输出形状不许跟着变：渲染层客户端与卡片模型各有一份「键必须正好这几个」的白名单，
+    // 多一个键就把 empty 判成「读不到」——2026-12-14 用户看到的整卡读不到就是这个形状。
+    const handlers = new Map<string, ProductIpcHandler>()
+    registerIntelligencePublicQueryIpc((_productId, method, handler) => handlers.set(method, handler), {} as JobRuntime, moduleUnderTest)
+    mockPublicQueryService.queryCapitalConditionsSnapshot.mockResolvedValueOnce({
+      state: 'empty', asOf: '2026-08-06T12:00:00.000Z', etf: { state: 'unavailable' }
+    })
+
+    await expect(handlers.get(INTELLIGENCE_PUBLIC_QUERY_METHODS.queryCapitalConditionsSnapshot)?.({ asOf: '2026-08-06T12:00:00.000Z' }))
+      .resolves.toEqual({ state: 'empty', asOf: '2026-08-06T12:00:00.000Z' })
+  })
+
+  it('drops the ETF projection from an unavailable result instead of widening the wire shape', async () => {
+    const handlers = new Map<string, ProductIpcHandler>()
+    registerIntelligencePublicQueryIpc((_productId, method, handler) => handlers.set(method, handler), {} as JobRuntime, moduleUnderTest)
+    mockPublicQueryService.queryCapitalConditionsSnapshot.mockResolvedValueOnce({
+      state: 'unavailable', failureCode: 'capital-conditions-query-unavailable', etf: { state: 'unavailable' }
+    })
+
+    await expect(handlers.get(INTELLIGENCE_PUBLIC_QUERY_METHODS.queryCapitalConditionsSnapshot)?.({ asOf: '2026-08-06T12:00:00.000Z' }))
+      .resolves.toEqual({ state: 'unavailable', failureCode: 'capital-conditions-query-unavailable' })
+  })
+
   it('refuses a service result still carrying the removed background-supply key', async () => {
     const handlers = new Map<string, ProductIpcHandler>()
     registerIntelligencePublicQueryIpc((_productId, method, handler) => handlers.set(method, handler), {} as JobRuntime, moduleUnderTest)
