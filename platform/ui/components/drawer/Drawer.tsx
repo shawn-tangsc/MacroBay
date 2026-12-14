@@ -1,8 +1,9 @@
 import { Drawer as AntDrawer } from 'antd'
 import { X } from 'lucide-react'
-import { useEffect, type ReactElement, type ReactNode } from 'react'
+import { useEffect, useId, type ReactElement, type ReactNode } from 'react'
 
 import { IconButton } from '../icon-button'
+import { useOverlayOcclusion } from '../../shell/overlayOcclusion'
 import { DRAWER_CLOSE_KEY, useDrawerText } from './drawerText'
 
 import './drawer.css'
@@ -157,6 +158,13 @@ export function Drawer(props: DrawerProps): ReactElement {
   // 关闭键的读屏名由组件自己的文案表给：调用方的 `resolveText` 可以把未知键解析成空串，
   // 那会让这个按钮没有名字。标题仍由调用方解析，两者不共用一条路径。
   const closeLabel = useDrawerText()()
+
+  /**
+   * 模态抽屉压在内容区上：登记「现在有浮层」，让原生子视图（内嵌 AI 页）让开。
+   * `inline` 不登记——它是流内面板，不盖任何东西（2026-12-14 用户报通知面板被 AI 视图盖住）。
+   */
+  const occlusionId = useId()
+  useOverlayOcclusion(occlusionId, open && !inline)
 
   // 流内面板的 Esc：焦点不在面板里也要能关，所以监听落在 document 上（仅在打开期间）。
   useEffect(() => {

@@ -1,8 +1,9 @@
 import { Modal } from 'antd'
-import { createContext, useCallback, useContext, useEffect, useMemo, type ReactElement, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react'
 
 import { confirmOptions, type ModalInstance } from './confirmOptions'
 import type { ConfirmProps } from './Confirm'
+import { useOverlayOcclusion } from '../../shell/overlayOcclusion'
 
 /**
  * 确认框的宿主（2026-11-02 用户报的「深色界面弹浅色确认框」）。
@@ -44,11 +45,38 @@ export function ConfirmProvider({ children }: { children: ReactNode }): ReactEle
     }
   }, [modal])
 
+  /**
+   * 确认框也要让原生子视图（内嵌 AI 页）让开：它走的是 antd `modal.confirm` 实例，
+   * 不经过我们的 `Modal` 组件，所以在这里自己记「开着几个」。
+   * 关闭时机只有两处：确认回调和取消回调——两处都注销，保证不会漏减（否则视图永远不回来）。
+   */
+  const [occlusionId] = useState(() => `confirm-${Math.random().toString(36).slice(2)}`)
+  const [openCount, setOpenCount] = useState(0)
+  useOverlayOcclusion(occlusionId, openCount > 0)
+
   const confirm = useCallback(
     (props: ConfirmProps) => {
       // 触发它的那颗按钮：关闭后焦点要还回去（丢失焦点 = 键盘读者丢了自己刚才在哪一行）。
       const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null
-      modal.confirm(confirmOptions(props, trigger))
+      const options = confirmOptions(props, trigger)
+      /** 一次确认只注销一次：确认、取消、afterClose 三条路都会到这儿。 */
+      let settled = false
+      const settle = (): void => {
+        if (settled) return
+        settled = true
+        setOpenCount((count) => Math.max(0, count - 1))
+      }
+      setOpenCount((count) => count + 1)
+      // 只**包一层**：`confirmOptions` 里那套「失败吞掉、焦点归还」一个字不改，否则这一笔就顺手
+      // 改掉了 2026-11-02 定下的降级行为。
+      modal.confirm({
+        ...options,
+        onOk: () => Promise.resolve(options.onOk?.()).finally(settle),
+        onCancel: () => {
+          try { options.onCancel?.() } finally { settle() }
+        },
+        afterClose: settle
+      })
     },
     [modal]
   )

@@ -13,6 +13,7 @@ import {
 
 import { fillLabelParams } from '../textKeyParams'
 import { overlayContainer } from '../overlayContainer'
+import { useOverlayOcclusion } from '../../shell/overlayOcclusion'
 import './popover.css'
 
 /**
@@ -169,6 +170,14 @@ export function Popover<K extends string = string>(props: PopoverProps<K>): Reac
   const contentId = useId()
   const content = useRef<HTMLDivElement | null>(null)
   const open = pinned || hovered || focused
+
+  /**
+   * 只把**钉住**的那一种算作遮挡：悬停/聚焦是扫一眼说明，读者没有要一层新界面；
+   * 挂在悬停上，AI 页上碰一下说明整块视图就会闪一下再回来——拿新抖动换旧遮挡，不划算。
+   * （规格没覆盖这一处，按这个处理；改成悬停也算，只改这一行。）
+   */
+  const occlusionId = useId()
+  useOverlayOcclusion(occlusionId, pinned)
 
   // 内容只有两个来处：调用方拼好的节点，或由键解析出的句子（类型上两者互斥）。
   // 没有内容就不存在浮层：空框比没有框更糟，键名更糟。

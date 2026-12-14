@@ -1,10 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 import type { ReactElement } from 'react'
 
 import { LoadingState } from '@platform/ui/components/loading'
 import { StateView } from '@platform/ui/components/state'
 import { usePageActive } from '@platform/ui/shell/PageActivationContext'
+import {
+  getOverlayOcclusionCount,
+  subscribeOverlayOcclusion
+} from '@platform/ui/shell/overlayOcclusion'
 import { platformText } from '../../i18n/platformText'
 
 import type { BypassEmbedRect, BypassEmbedStatus } from '@platform/desktop/main/bypassEmbed/bypassEmbedHost'
@@ -110,7 +114,25 @@ export function BypassEmbedSurface({ language, role, hosting, className }: Bypas
   /** 上一次的可见性：切回可见要认「翻转」，不能每次渲染都重挂一次视图。 */
   const wasVisible = useRef(pageActive)
 
+  /**
+   * **有我们的浮层压在内容区上面时，原生视图必须让开**（2026-12-14 用户真机：通知面板被 AI 视图盖住）。
+   *
+   * `WebContentsView` 是窗口的原生子视图，永远画在 DOM 之上；DOM 的抽屉/弹层压不住它。
+   * 所以浮层一开就报 0×0 —— 复用主进程已落的「0×0 → 隐藏并摘出窗口」那条路，不另写一套；
+   * 全部浮层关掉再按当前矩形报一次，主进程据此挂回视图。
+   *
+   * 用 ref 把「现在遮着吗」喂给 `reportBounds`：观察器、滚动、补测都不会在浮层开着时
+   * 把视图又挂回来（否则刚藏掉的视图会被下一帧的 ResizeObserver 顶回屏上）。
+   */
+  const overlayCount = useSyncExternalStore(
+    subscribeOverlayOcclusion, getOverlayOcclusionCount, getOverlayOcclusionCount
+  )
+  const occluded = useRef(overlayCount > 0)
+  occluded.current = overlayCount > 0
+
   const reportBounds = useCallback(() => {
+    // 浮层开着就不报：报了就是「挂回视图」，会把刚让开的位置又盖回去。
+    if (occluded.current) return
     if (!mayReport()) return
     const element = hostRef.current
     if (element === null) return
@@ -198,6 +220,33 @@ export function BypassEmbedSurface({ language, role, hosting, className }: Bypas
       .catch(() => { if (!cancelled) setStatus({ status: 'failed', reason: 'bridge-unavailable' }) })
     return () => { cancelled = true }
   }, [pageActive, hosting, mayReport, reportBounds])
+
+  /**
+   * 浮层开 / 关各做一件事：开 → 让开（0×0）；关 → 按当前矩形挂回。
+   *
+   * 只管「翻转」：`overlayCount` 从 0 变 1、从 N 变 0 才动；中途多开一层不用重挂。
+   * 只在自己是持有者且页签可见时做——别的宿主（看板抽屉）拿着时轮不到这一页说话。
+   */
+  const wasOccluded = useRef(false)
+  useEffect(() => {
+    const now = overlayCount > 0
+    const flipped = now !== wasOccluded.current
+    wasOccluded.current = now
+    if (!flipped || !hosting || !pageActive || !mayReport()) return
+    const element = hostRef.current
+    if (element === null) return
+    if (now) {
+      reportHidden()
+      return
+    }
+    // 浮层关掉：视图在隐藏期间被主进程从窗口摘掉过，先挂回、再按**当前**矩形报一次，
+    // 顺序与「切回可见」同一条判据（先报后挂会把 0×0 报上去）。
+    logRect('attach', element)
+    void window.platform.bypassEmbed
+      .attach(rectOf(element))
+      .then(() => { reportBounds() })
+      .catch(() => undefined)
+  }, [overlayCount, hosting, pageActive, mayReport])
 
   const retry = useCallback(() => {
     const element = hostRef.current
