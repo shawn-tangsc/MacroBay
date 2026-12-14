@@ -9,8 +9,8 @@ import type { SessionOpenQuestion } from './analysisSessionDialoguePrototype'
 export const MARKET_STATE_QUESTIONS: readonly SessionOpenQuestion[] = Object.freeze([
   {
     id: 'move',
-    zh: '第一句先给**这一档的结论**：这一档下不下方向、由哪一层主导——**第一句不出现具体数字与百分比**。第二句**一次性点名这次缺的是哪几条读数**（用「15 分钟价格收益」这类读者说法），**只在开头说这一次，后面各段不许再提**。第三句起再说现在哪些资产在一起动：BTC、ETH、纳指、美元、黄金，谁跟谁同向、谁在背离。说现在的事就写「现在」，说前一次就写「刚才」或「上一次」。只用这次给到的读数；某条腿没有读数就说它缺，不拿别的腿替它，也不许把「这次没给到我」说成「市场上没有读数」。',
-    en: 'The first sentence gives **this tier\'s conclusion**: whether a direction applies here and which layer is driving it — **no figures or percentages in that first sentence**. The second sentence names **once** which readings are missing this time (reader wording such as "15-minute return"), and that is the only place the gap list appears — never repeat it in later sections. From the third sentence on, say which assets are moving together — for BTC, ETH, the Nasdaq 100, the dollar and gold: who is moving the same way, who is diverging. Say now for what is happening and just now or last time for the previous reading. ”**Use the word resonance only when at least three legs have readings**; otherwise say plainly that only crypto is trading and the other legs are closed or not updated, and do not draw a direction from it. Use only the readings given here; if a leg has no reading, say it is missing instead of standing in for it.'
+    zh: '第一句先给**这一档的结论**：这是哪一档、由哪一层主导、**这一档能不能继续做**——**第一句不出现具体数字与百分比**。第二句**一次性点名这次缺的是哪几条读数**（用「15 分钟价格收益」这类读者说法），**只在开头说这一次，后面各段不许再提**。第三句起再说现在哪些资产在一起动：BTC、ETH、纳指、美元、黄金，谁跟谁同向、谁在背离。说现在的事就写「现在」，说前一次就写「刚才」或「上一次」。只用这次给到的读数；某条腿没有读数就说它缺，不拿别的腿替它，也不许把「这次没给到我」说成「市场上没有读数」。',
+    en: 'The first sentence gives **this tier\'s conclusion**: which tier it is, which layer is driving it, and **whether work can continue at this tier** — **no figures or percentages in that first sentence**. The second sentence names **once** which readings are missing this time (reader wording such as "15-minute return"), and that is the only place the gap list appears — never repeat it in later sections. From the third sentence on, say which assets are moving together — for BTC, ETH, the Nasdaq 100, the dollar and gold: who is moving the same way, who is diverging. Say now for what is happening and just now or last time for the previous reading. ”**Use the word resonance only when at least three legs have readings**; otherwise say plainly that only crypto is trading and the other legs are closed or not updated, and do not draw a direction from it. Use only the readings given here; if a leg has no reading, say it is missing instead of standing in for it.'
   },
   {
     id: 'nature',
@@ -24,8 +24,8 @@ export const MARKET_STATE_QUESTIONS: readonly SessionOpenQuestion[] = Object.fre
   },
   {
     id: 'watch',
-    zh: '这种共振接下来靠什么判断是延续还是瓦解？给两三条可判定的观察点，每条写清「看到什么算它变了」（例如美元 1 小时收益由正转负、BTC 对 ETH 的相对收益回到零附近）。只用上面引用过的读数；不预测价位、不编百分比。',
-    en: 'What would tell you this co-movement continues or breaks down? Give two or three checkable points, each saying what would count as a change; use only the readings already cited, no price targets or invented percentages.'
+    zh: '这条判断**什么情况下作废**？给两三条可判定的条件，每条写清三件事：哪条腿、越过什么（例如「美元 1 小时收益由正转负」）、在哪个窗口站住就算这条判断不成立。顺带一句「不成立之后看什么」。只用上面引用过的读数；不预测价位、不编百分比。',
+    en: 'What would make this judgement void? Give two or three checkable conditions, each naming three things: which leg, crossing what (for example "the dollar\'s one-hour return turns positive"), and in which window it has to hold for the call to fail. Add one line on what to look at once it fails. Use only the readings already cited; no price targets and no invented percentages.'
   },
   {
     // chip 仍排在 plan 之前：动作那一段写完要能读到这一行的**方向**（置信度已从读者可见处去掉）。

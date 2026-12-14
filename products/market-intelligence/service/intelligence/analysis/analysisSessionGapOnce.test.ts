@@ -53,3 +53,25 @@ describe('题面：开场先给结论，缺口只说一次', () => {
     for (const text of captured.values()) expect(text).not.toContain('正文要点名写出是哪几档')
   })
 })
+describe('四段的先后：结论 → 依据 → 作废条件 → 动作', () => {
+  it('asks the opening for the tier and whether work can continue', () => {
+    expect(moveQuestion.zh).toContain('这一档的结论')
+    expect(moveQuestion.zh).toContain('能不能继续做')
+  })
+
+  it('asks the third part as invalidation, not as a generic watch list', () => {
+    const watch = MARKET_STATE_QUESTIONS.find(question => question.id === 'watch')!
+    expect(watch.zh).toContain('什么情况下作废')
+    expect(watch.zh).toContain('哪条腿、越过什么')
+    expect(watch.zh).toContain('在哪个窗口站住')
+  })
+
+  it('never names a writing genre in the prompts', () => {
+    // 用户 2026-12-14：这套四段不叫「观点评论」，题面里也不许出现任何文章类型的叫法。
+    for (const question of MARKET_STATE_QUESTIONS) {
+      for (const name of ['观点评论', '快讯']) {
+        expect(`${question.zh}${question.en}`, `${question.id}:${name}`).not.toContain(name)
+      }
+    }
+  })
+})
