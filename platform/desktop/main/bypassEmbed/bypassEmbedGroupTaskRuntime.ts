@@ -30,7 +30,6 @@ import { finishWithOf, mentionTargetOf, settlementOf, speakingNamesOf, runningDe
 import { CHIEF_NAME } from './bypassEmbedDsBotNames'
 import { advanceOf, actorQueueOf, stepIndexFor, stepNameOf, stepOfRow, stepSpecsOf } from './bypassEmbedGroupTaskSteps'
 import { replayStepsOf } from './bypassEmbedGroupTaskReplay'
-import { groupTaskNameIssueOf } from './bypassEmbedGroupTaskName'
 import {
   escalationDecisionOf,
   escalationMessageOf,
@@ -41,7 +40,6 @@ import {
 } from './bypassEmbedGroupTaskMonitor'
 import { applyGroupTaskDeliveries, beginGroupTaskDeliveries, endGroupTaskDeliveries, forgetGroupTaskDeliveries, noteGroupDelivery, type GroupTaskStepSubmission } from './bypassEmbedGroupTaskSubmissions'
 
-export { groupTaskNameIssueOf, type GroupTaskNameCheck } from './bypassEmbedGroupTaskName'
 
 /** 群名末尾的「本次时刻」（HH:MM:SS）：业务已带的，运行时不重复追加。 */
 const NAME_CLOCK_SUFFIX = /\s\d{2}:\d{2}:\d{2}$/u
@@ -299,7 +297,7 @@ export async function runGroupTask(input: Readonly<{
   }
 
   const record = (run: GroupTaskRun, revision: GroupTaskRecordRevision): void => { deps.record?.(run, revision) }
-  /** 还没开跑就失败（成员解析不到 / 步骤表不对 / 群名不合规）：如实回一句，不建群、不留痕。 */
+  /** 还没开跑就失败（成员解析不到 / 步骤表不对）：如实回一句，不建群、不留痕。 */
   const notStarted = (detail: string): GroupTaskRun => Object.freeze({
     workKey: '', workflow, roomId: '', roomName, steps: Object.freeze([]),
     ok: false, detail, seconds: 0, nudges: 0, redos: 0, stuckAt: null
@@ -376,9 +374,6 @@ export async function runGroupTask(input: Readonly<{
   if (unknownActor !== undefined) return notStarted(`步骤里的成员不在成员表：${unknownActor.actor.name}`)
 
   const cardIssue = taskCardIssueOf(workflow); if (cardIssue !== null) return notStarted(cardIssue)
-  const nameCheck = groupTaskNameIssueOf(workflow.name)
-  // 不合规不建群、不留记录：还没开跑，写了反而让殿里多一条读不懂的行。
-  if (!nameCheck.ok) return notStarted(nameCheck.detail)
 
   /**
    * 监工一起进群（用户 2026-12-14）：升级句是 `@主理人`，它不在群里就唤不醒。
