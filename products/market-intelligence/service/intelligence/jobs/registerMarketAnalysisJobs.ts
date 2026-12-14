@@ -8,7 +8,7 @@ import { analysisSlotTickPolicy } from '../analysis/analysisSlotTick'
 import { freezeFailureReasonCodeOf } from '../analysis/analysisFreezeReasonCodes'
 import { newsBudgetLimits } from '../../../contracts/newsBudgetLimits'
 import { isScheduledSlotTriggerKey } from '../analysis/analysisSchedulePolicy'
-import { isSignalTriggerKey } from '../analysis/analysisTriggerSourcePolicy'
+import { isSignalTriggerKey, isWeeklyRegimeTriggerKey } from '../analysis/analysisTriggerSourcePolicy'
 import { calendarReleaseAnalysisScanDefinition } from '../macro-calendar/marketCalendarReleaseAnalysisScanJob'
 import { INTELLIGENCE_CALENDAR_RELEASE_ANALYSIS_JOB } from './intelligenceJobIds'
 
@@ -344,6 +344,10 @@ function assertRegisteredTriggerKey(triggerKey: string): void {
   // 舆情保留的那一半：读者按条解读，它只产 2–3 句话的解读，不是自动分析。
   if (triggerKey === 'news.manual') return
   if (isScheduledSlotTriggerKey(triggerKey)) return
+  // 周档（技术方案 184）：`market-state.weekly.<ISO 周>` 既不是盘口开盘也不是信号键，
+  // 不在这里登记就会在冻结入口被拒成 `analysis-trigger-key-unregistered`——组修好了、
+  // 运行行还是排不出来。判据与周档自己认键用的是同一个函数。
+  if (isWeeklyRegimeTriggerKey(triggerKey)) return
   // 模块信号这一笔还在：它自己写尝试行、自己入队。删信号那一笔把这一行也删掉。
   if (isSignalTriggerKey(triggerKey)) return
   throw new Error('analysis-trigger-key-unregistered')
@@ -388,4 +392,3 @@ function isCanonicalUtc(value: string): boolean {
   if (!canonicalUtc.test(value)) return false
   try { return new Date(value).toISOString() === value } catch { return false }
 }
-
