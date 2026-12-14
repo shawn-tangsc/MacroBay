@@ -88,6 +88,7 @@ export const workLogText = {
       // 就是同一句话说两遍。整行读作：动作（头行）/ 对象（这里）/ 结果（摘要行）。
       subject: '「{object}」',
       objectMissing: '对象未提供',
+      actorUnknown: '未知角色',
       // 详情抽屉「子鼠 · 市场状态」那一单（用户 2026-12-12 点头的原型）：方向、强度、触发、读数、失效。
       direction: { bullish: '偏多', bearish: '偏空', range: '震荡', undecided: '暂不判断', neutral: '中性', mixed: '分歧' },
       // 强度是内部 1–5 分：给读者只说底气，不印分数。
@@ -459,6 +460,7 @@ export const workLogText = {
       expand: 'Expand',
       duty: 'Channel master on duty: {today} today, last {last}, {failed} failed',
       objectMissing: 'Object not provided',
+      actorUnknown: 'Unknown role',
       // Usage (user 2026-12-12): one light number on the row, four detail lines; nothing when absent.
       // News-analysis detail page (user 2026-12-13, prototype v2): missing blocks are not drawn; tech metadata lives in the folds.
       naWhy: 'Why it was analysed',

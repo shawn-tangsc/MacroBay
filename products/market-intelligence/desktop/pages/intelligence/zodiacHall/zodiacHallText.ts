@@ -33,6 +33,8 @@ export const HALL_TEXT_KEYS = Object.freeze({
   expand: 'pages.intelligence.portal.dashboard.workLog.hall.expand',
   duty: 'pages.intelligence.portal.dashboard.workLog.hall.duty',
   objectMissing: 'pages.intelligence.portal.dashboard.workLog.hall.objectMissing',
+  /** 角色名对不上时用它：内部键（`zodiac-rat`）绝不上屏。 */
+  actorUnknown: 'pages.intelligence.portal.dashboard.workLog.hall.actorUnknown',
   records: 'pages.intelligence.portal.dashboard.workLog.hall.records',
   reconciled: 'pages.intelligence.portal.dashboard.workLog.hall.reconciled',
   accountSent: 'pages.intelligence.portal.dashboard.workLog.hall.accountSent',

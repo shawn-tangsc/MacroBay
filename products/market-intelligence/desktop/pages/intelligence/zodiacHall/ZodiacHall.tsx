@@ -159,8 +159,11 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
         <p className="zodiac-hall__subtitle">{set(HALL_TEXT_KEYS.subtitle)}</p>
       </header>
 
+      {/* 这一排是 **12 颗可切换按钮**，不是列表项：`role="listitem"` 会盖掉 button 语义，
+          `aria-label` 又会盖掉可见的「未启用／时刻」。名字交给可见文字自承（干支名 + 状态），
+          内部键（`zodiac-rat`）不许上屏，缺名用中性词（界面设计 2026-12-15 必修①）。 */}
       {collapsed ? null : (
-      <div className="zodiac-hall__status" role="list">
+      <div className="zodiac-hall__status">
         {actors.map((actor) => {
           const declaration = workLogActors.find((entry) => entry.actorKey === actor.actorKey)
           const enabled = declaration?.enabled !== false
@@ -173,9 +176,7 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
             className={`zodiac-hall__actor${selectedActor === actor.actorKey ? ' zodiac-hall__actor--selected' : ''}`}
             data-actor={actor.actorKey}
             data-enabled={enabled ? 'true' : 'false'}
-            role="listitem"
             aria-pressed={selectedActor === actor.actorKey}
-            aria-label={role?.zh ?? role?.title ?? actor.actorKey}
             onClick={() => setSelectedActor((previous) => previous === actor.actorKey ? null : actor.actorKey)}
           >
             <span className="zodiac-hall__actor-avatar" aria-hidden="true" style={actorRingStyleOf({ actorKey: actor.actorKey, enabled: role?.enabled !== false })}>
@@ -184,7 +185,7 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
                 return src === undefined ? (role?.emoji ?? '') : <img alt="" className="zodiac-hall__actor-avatar-img" src={src} />
               })()}
             </span>
-            <span className="zodiac-hall__actor-name">{role?.zh ?? role?.title?.split(' · ')[0] ?? actor.actorKey}</span>
+            <span className="zodiac-hall__actor-name">{role?.zh ?? role?.title?.split(' · ')[0] ?? set(HALL_TEXT_KEYS.actorUnknown)}</span>
             <span className="zodiac-hall__actor-status">
               {!enabled
                 ? <StatusPill tone="muted" labelKey={HALL_TEXT_KEYS.disabled} resolveText={set} />

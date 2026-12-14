@@ -11,7 +11,7 @@ import { agentRoles } from '../../../../contracts/agentRoles'
 import { createWorkLogStore } from '../../../../service/intelligence/store/workLogStore'
 import type { WorkLogListItem } from '../../../../service/intelligence/store/workLogReader'
 import { ZodiacHall } from './ZodiacHall'
-import { cardActionOf, cardHeadAndSubjectOf } from './zodiacHallCardLines'
+import { activityLineOf, cardActionOf, cardHeadAndSubjectOf } from './zodiacHallCardLines'
 
 /**
  * 卡头动作词读**行自己的标题键**（用户 2026-12-15 第三次报同一处）：
@@ -189,5 +189,30 @@ describe('丑牛三类行：卡头动作词三者不同（用户 2026-12-15）',
       }
     })
     expect(action).toBe('日报编制')
+  })
+})
+
+/**
+ * 活动条的角色名（界面设计 2026-12-15 必修②）：取法必须与状态条一致——**只写干支名**。
+ * 原来原样印整串 title（「子鼠 · 行情观察台」），同一页就出现两种名字；取不到时还回落 actorKey。
+ */
+describe('活动条：角色名与状态条同一取法', () => {
+  const line = (roleTitle: string): string => activityLineOf({
+    actorKey: 'zodiac-rat',
+    roleTitle,
+    step: 'analyzing',
+    stalled: false,
+    stalledText: '',
+    resolve: (key) => t(key)
+  })
+
+  it('只写干支名，不写场所段', () => {
+    expect(line('子鼠 · 行情观察台')).toBe('子鼠 · 分析中')
+  })
+
+  it('取不到角色名时用中性词，绝不印内部键', () => {
+    const out = line('')
+    expect(out).toBe(`${t('pages.intelligence.portal.dashboard.workLog.hall.actorUnknown')} · 分析中`)
+    expect(out).not.toContain('zodiac-rat')
   })
 })

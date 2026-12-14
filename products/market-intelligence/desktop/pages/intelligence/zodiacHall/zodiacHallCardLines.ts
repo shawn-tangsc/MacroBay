@@ -1,6 +1,7 @@
 import { WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE } from '../../../../service/intelligence/store/workLogFacts'
 import { isReportableWorkLogOf } from '../../../../service/intelligence/store/workLogListFilter'
 import type { WorkLogListItem } from '../../../../service/intelligence/store/workLogReader'
+import { HALL_TEXT_KEYS } from './zodiacHallText'
 
 /**
  * 殿卡片的一条数据行（Chief 2026-12-11）：`{period} · {releasedOn} · {summary}`。
@@ -343,7 +344,11 @@ export function activityLineOf(input: Readonly<{
   stalledText: string
   resolve: (key: string, vars?: Record<string, string>) => string
 }>): string {
-  const who = input.roleTitle.trim() === '' ? input.actorKey : input.roleTitle.trim()
+  // 角色名与状态条同一处取法：**干支名那一段**（`agentRoles.ts` 的 title 形如「子鼠 · 行情观察台」）。
+  // 原样印整串会让同一条记录在一行里出现两个名字；取不到时用中性词，**绝不回落 actorKey**
+  // （读者拿到 `zodiac-rat` 这种 slug 做不了任何事，界面设计 2026-12-15 必修②）。
+  const zodiac = (input.roleTitle.split(' · ')[0] ?? '').trim()
+  const who = zodiac === '' ? input.resolve(HALL_TEXT_KEYS.actorUnknown) : zodiac
   if (input.stalled) return `${who} · ${input.stalledText}`
   const key = ACTIVITY_STEP_KEYS[input.step]
   const what = key === undefined ? '' : input.resolve(key)

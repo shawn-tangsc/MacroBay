@@ -466,6 +466,44 @@ describe('十二生肖殿视图（真文案）', () => {
     expect(item?.textContent).toContain('疑似卡住')
   })
 
+  /**
+   * 界面设计 2026-12-15 必修①：12 颗是可切换按钮，不是列表项。
+   * `role="listitem"` 会盖掉 button 与 aria-pressed；`aria-label` 会盖掉可见的「未启用／时刻」，
+   * 且它的兜底是内部键（`zodiac-rat`）。这里三条一起钉。
+   */
+  it('状态条按钮：不冒充列表项、不自造 aria-label、名字不印内部键', () => {
+    const view = render(idle(), {
+      actors: [
+        { actorKey: 'zodiac-horse', lastOccurredAt: null, running: 0, todayCount: 0, lastReport: null },
+        { actorKey: 'zodiac-rat', lastOccurredAt: '2026-12-09T06:00:00.000Z', running: 1, todayCount: 1, lastReport: null }
+      ]
+    })
+    const cells = [...view.querySelectorAll('[data-actor]')]
+    expect(cells).toHaveLength(2)
+    for (const cell of cells) {
+      expect(cell.tagName.toLowerCase()).toBe('button')
+      expect(cell.getAttribute('role')).toBeNull()
+      expect(cell.getAttribute('aria-label')).toBeNull()
+      expect(cell.getAttribute('aria-pressed')).not.toBeNull()
+    }
+    // 内部键绝不上屏；灰的那只靠可见的「未启用」承名。
+    expect(view.textContent ?? '').not.toContain('zodiac-horse')
+    expect(view.textContent ?? '').not.toContain('zodiac-rat')
+  })
+
+  it('活动条角色名与状态条同一取法：只写干支名，不印场所、不回落内部键', () => {
+    const view = render(idle(), {
+      activity: {
+        revision: 1,
+        items: [{ actorKey: 'zodiac-tiger', workKey: 'run:9', step: 'analyzing', startedAt: '2026-12-09T05:00:00.000Z', lastBeatAt: '2026-12-09T05:00:00.000Z', stalled: false }]
+      }
+    })
+    const line = view.querySelector('.zodiac-hall__activity-item')?.textContent ?? ''
+    expect(line.startsWith('寅虎 · ')).toBe(true)
+    expect(line).not.toContain('情绪交易所') // 场所段不上活动条
+    expect(line).not.toContain('zodiac-tiger')
+  })
+
   it('C8 时刻：今天只给时间，跨天才给日期+时间（行与状态条同一格式）', () => {
     const now = new Date('2026-12-09T10:00:00.000Z')
     expect(formatShellClock('2026-12-09T06:00:00.000Z', { timeZone: 'UTC', now })).toBe('06:00')
