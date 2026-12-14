@@ -31,7 +31,9 @@ describe('the derived panels match what the registry declared before purposes ex
     ['policy-path-market', ['dashboard']],
     ['fred-rates-liquidity', ['dashboard']],
     ['fred', []],
-    ['treasury-fiscal-data', []],
+    // 2026-12-13 `200bcdbfb` 点亮财政部每日报表（TGA 日频进资金面卡）：readiness 由 planned 转 live、
+    // purposes 加 dashboard。这是有意的可见变化，不是派生漂移。
+    ['treasury-fiscal-data', ['dashboard']],
     ['sec-rss', ['dashboard']],
     ['cftc-rss', []],
     ['binance-announcements', ['dashboard']],

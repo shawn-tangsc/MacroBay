@@ -136,6 +136,11 @@ describe('intelligenceModule 运行时段', () => {
       strength: 5,
       confidence: 80,
       symbols: ['BTC'],
+      // 进列表与「推手机」两档自 2026-12-13 起只读 GDELT 量级（`entersList` / `deservesPush`），
+      // 不再读 strength；清单五项 s1..s5 缺一项就是「不知道」，直接判不够格。
+      // 3/2/2/1/1 → score = 4×3 + 2×2 + 2×2 + 2×1 + 3×1 = 25，过 24 且 sensitivity = high，
+      // 所以这条是「够推手机」的强新闻，严重度应为 high。
+      impactGrade: { s1: 3, s2: 2, s3: 2, s4: 1, s5: 1, systemic: true, sensitivity: 'high', magnitude: 7 },
       reasonCode: 'news.listing.v1',
       evidenceQuote: 'quote',
       caveats: [],

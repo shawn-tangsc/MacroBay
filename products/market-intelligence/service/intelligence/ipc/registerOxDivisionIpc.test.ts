@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
+import { createOxDivisionMember, type OxDivisionMember } from '../../../contracts/oxDivision'
 import { OX_DIVISION_IPC_METHODS, OX_DIVISION_PRODUCT_ID } from '../../../contracts/oxDivisionIpc'
-import type { OxDivisionMember } from '../../../contracts/oxDivision'
-import { createOxDivisionMemberStore } from '../macro-calendar/oxDivisionMemberStore'
+import {
+  createOxDivisionMemberStore, oxDivisionFixedMembers, oxDivisionMemberIdOf
+} from '../macro-calendar/oxDivisionMemberStore'
 import { registerOxDivisionIpc } from './registerOxDivisionIpc'
 
 /**
@@ -30,15 +32,26 @@ function storage(initial: readonly OxDivisionMember[] = []) {
   return { readAll: async () => rows, writeAll: async (next: readonly OxDivisionMember[]) => { rows = next } }
 }
 
-/** 2 个在用 + 1 个归档（归档之后又对 a、b 重新派活，c 留归档）。 */
+/**
+ * 两只常驻 + 一条任务派生的存量 → 在用 2 + 归档 1。
+ *
+ * 成员身份自 2026-12-13（`e2b9882c6`）改按角色固定：任务不再派生成员，盘上按任务派生的存量
+ * 加载时一律 `archived`（不删）。所以这里不再「派三条任务长出三只」，而是直接放一条存量进存储，
+ * 让加载把那一条归档、并补上两只常驻——形状仍然是「2 在用 + 1 归档」，判据不变。
+ */
 async function seededStore() {
-  const store = createOxDivisionMemberStore(storage())
-  for (const key of ['a', 'b', 'c']) {
-    await store.ensureTask({ taskKey: key, name: `小弟 ${key}`, duty: '补时刻' }, t0)
-  }
-  await store.archiveStale(t0 + 31 * day)
-  await store.ensureTask({ taskKey: 'a', name: '小弟 a', duty: '补时刻' }, t0 + 32 * day)
-  await store.ensureTask({ taskKey: 'b', name: '小弟 b', duty: '补时刻' }, t0 + 32 * day)
+  const legacy = createOxDivisionMember({
+    memberId: oxDivisionMemberIdOf('legacy-task'),
+    name: '钝角',
+    duty: '补时刻',
+    createdAt: new Date(t0).toISOString(),
+    status: 'idle',
+    attempts: 0
+  })
+  const store = createOxDivisionMemberStore(storage([legacy]))
+  // 两只常驻各领一条活：`ensureTask` 只把任务挂到固定角色上，不再新建成员。
+  await store.ensureTask({ taskKey: 'a', name: '小弟 a', duty: '补时刻' }, t0)
+  await store.ensureTask({ taskKey: 'b', name: '小弟 b', duty: '校验' }, t0)
   return store
 }
 
@@ -50,6 +63,9 @@ describe('丑牛事业部只读 IPC', () => {
     const result = await board.calls[0]!.handler() as { state: string; members: readonly OxDivisionMember[] }
     expect(result.state).toBe('available')
     expect(result.members).toHaveLength(3)
+    // 在用的是两只常驻（按角色固定），归档的只可能是按任务派生的存量。
+    const active = result.members.filter((member) => member.status !== 'archived')
+    expect(active.map((member) => member.memberId).sort()).toEqual(oxDivisionFixedMembers.map((member) => member.memberId).sort())
     expect(result.members.filter((member) => member.status === 'archived')).toHaveLength(1)
     // 归档的不是「删了」：它带着归档时间一起回来。
     expect(result.members.find((member) => member.status === 'archived')?.archivedAt).toBeDefined()

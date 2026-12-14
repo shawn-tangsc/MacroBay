@@ -730,9 +730,10 @@ describe('intelligenceSources service', () => {
   it('still refuses to enable a planned source that no product job collects', async () => {
     const service = createService()
 
-    // The Treasury dataset is still planned (its configured paths answer 404 and its declared value
-    // field reads "null" in the real response), so the ready-for-collection gate must still refuse it.
-    await expect(service.saveProfile({ sourceId: 'treasury-fiscal-data', enabled: true })).rejects.toThrow(
+    // BEA 的指标序列仍是 planned（通用适配器不采、也没有产品自有作业），所以 ready-for-collection
+    // 这道闸必须照旧拒绝它。改用它当样本：treasury-fiscal-data 在 `200bcdbfb`（2026-12-13）已点亮成
+    // live，继续拿它当「未就绪」样本，测的就不再是这道闸，而是「这个源碰巧还没接完」。
+    await expect(service.saveProfile({ sourceId: 'bea-economic-series', enabled: true })).rejects.toThrow(
       'not ready for production collection'
     )
     await expect(service.saveProfile({ sourceId: 'twelve-data-market', enabled: true })).resolves.toMatchObject({
