@@ -60,3 +60,23 @@ export function concludedStatusOf(workLogStatus: string, conclusion: RunConclusi
   if (conclusion === 'run') return 'running'
   return 'succeeded'
 }
+
+/**
+ * 这一单有没有成品（用户 2026-12-14）：**稿子生成就算成功，推没推到手机是另一个状态位**。
+ * 只看 `payload.post` 的标题或正文有没有真内容，不看 `status`、不看投递。
+ */
+export function hasPostOf(payload: unknown): boolean {
+  const post = (payload as { post?: { title?: unknown; body?: unknown } } | null | undefined)?.post
+  if (post === null || post === undefined) return false
+  const title = typeof post.title === 'string' ? post.title.trim() : ''
+  const body = typeof post.body === 'string' ? post.body.trim() : ''
+  return title !== '' || body !== ''
+}
+
+/** 稿这条轴的结论：进行中／成稿成功／成稿未成。投递不参与（2026-12-14 用户定）。 */
+export type PostConclusion = 'ok' | 'fail' | 'run'
+
+export function postConclusionOf(input: Readonly<{ payload: unknown; status: string | undefined }>): PostConclusion {
+  if (input.status === 'running') return 'run'
+  return hasPostOf(input.payload) ? 'ok' : 'fail'
+}

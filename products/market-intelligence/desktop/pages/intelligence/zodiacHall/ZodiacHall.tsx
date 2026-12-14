@@ -15,7 +15,8 @@ import { agentRoles, allAgentRoles } from '../../../../contracts/agentRoles'
 import { OX_DIVISION_LEAD_AGENT_ID, type OxDivisionMember, type OxDivisionMemberStatus } from '../../../../contracts/oxDivision'
 import { actorAvatarOf } from './avatars'
 import type { PostRunSource } from '../../../../contracts/postRunSource'
-import { accountConflictOf, concludedStatusOf, runConclusionOf } from './postRunOutcome'
+import { accountConflictOf, concludedStatusOf, postConclusionOf, runConclusionOf } from './postRunOutcome'
+import { POST_RUN_TEXT } from './postRunDetail/postRunDetailText'
 import { activityLineOf, broadcastSummaryLineOf, cardHeadAndSubjectOf, failedReasonLineOf, hallSecondLineOf, latestPerWorkKey } from './zodiacHallCardLines'
 import { HallUsageLine } from './zodiacHallUsage'
 import { WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE } from '../../../../service/intelligence/store/workLogFacts'
@@ -413,7 +414,15 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
                           <span className="zodiac-hall__card-who">{cardHead}</span>
                           <span className="zodiac-hall__card-time">{props.timeOf(item.occurredAt)}</span>
                           <HallUsageLine resolveText={set} tokens={item.tokens} />
-                          <StatusPill tone={toneOf(concludedStatus as WorkLogListItem['status'])} labelKey={statusKey(concludedStatus as WorkLogListItem['status'])} resolveText={set} />
+                          {item.workKey.startsWith('postgen:')
+                            ? (() => {
+                              // 稿那条轴（用户 2026-12-14）：有成品＝成稿成功，投递失败不改这颗药丸。
+                              const conclusion = postConclusionOf({ payload: item.payload, status: item.status })
+                              const tone = conclusion === 'ok' ? 'ok' : conclusion === 'run' ? 'info' : 'bad'
+                              const labelKey = conclusion === 'ok' ? POST_RUN_TEXT.outcome.ok : conclusion === 'run' ? POST_RUN_TEXT.outcome.run : POST_RUN_TEXT.outcome.fail
+                              return <StatusPill tone={tone} labelKey={labelKey} resolveText={set} />
+                            })()
+                            : <StatusPill tone={toneOf(concludedStatus as WorkLogListItem['status'])} labelKey={statusKey(concludedStatus as WorkLogListItem['status'])} resolveText={set} />}
                         </span>
                         {failedLine.reason !== ''
                           ? <span className="zodiac-hall__card-title zodiac-hall__card-title--split">

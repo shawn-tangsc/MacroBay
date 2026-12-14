@@ -9,8 +9,9 @@
  */
 import type { DatabaseSync } from 'node:sqlite'
 
-import { workLogPolicy, type WorkLogStore } from '../../../contracts/workLog'
+import { workLogPolicy } from '../../../contracts/workLog'
 import { isReportableWorkLogOf } from './workLogListFilter'
+import type { WorkLogStore } from './workLogStore'
 import type { WorkLogListItem, WorkLogPage } from './workLogReader'
 
 /** 首屏默认 10 条（用户 2026-12-14 真机定）；上限 100。 */

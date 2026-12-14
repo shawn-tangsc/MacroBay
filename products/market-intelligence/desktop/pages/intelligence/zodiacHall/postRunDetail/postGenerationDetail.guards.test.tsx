@@ -40,8 +40,8 @@ const LABELS: Readonly<Record<string, string>> = Object.freeze({
   [POST_RUN_TEXT.unrecorded]: '未记录',
   [POST_RUN_TEXT.emptyGroup]: '暂无记录',
   [POST_RUN_TEXT.notReported]: '数据未上报',
-  [POST_RUN_TEXT.outcome.ok]: '已完成',
-  [POST_RUN_TEXT.outcome.fail]: '失败',
+  [POST_RUN_TEXT.outcome.ok]: '成稿成功',
+  [POST_RUN_TEXT.outcome.fail]: '成稿未成',
   [POST_RUN_TEXT.outcome.run]: '进行中',
   [POST_RUN_TEXT.outcome.partial]: '已结论',
   [POST_RUN_TEXT.outcome.refused]: '本次不写',
@@ -68,6 +68,10 @@ const LABELS: Readonly<Record<string, string>> = Object.freeze({
   [POST_RUN_TEXT.deliver.channelPhone]: '手机',
   [POST_RUN_TEXT.deliver.elapsed]: '用时',
   [POST_RUN_TEXT.unit.seconds]: '{count} 秒',
+  [POST_RUN_TEXT.deliverState.sent]: '已发出',
+  [POST_RUN_TEXT.deliverState.failed]: '未发出',
+  [POST_RUN_TEXT.deliverState.unconfirmed]: '发出但没回执',
+  [POST_RUN_TEXT.deliverState.nochannel]: '无可用频道',
   // 2026-12-14 十一棒定稿规格新增的键（③④⑥⑦＋提示词）。
   [POST_RUN_TEXT.group.judgement]: '判断',
   [POST_RUN_TEXT.group.material]: '素材',
@@ -226,17 +230,17 @@ describe('界面设计 6 条意见的守卫（2026-12-13）', () => {
     expect(status?.getAttribute('data-tone')).toBe('bad')
   })
 
-  it('② 手机三种说法（带「手机」限定词）：缺失→整段不出现；failed→未送达；none→未投递', () => {
+  it('② 投递四值各写各的：没记录不画那段、failed 未发出、no-channel 无可用频道', () => {
     registerSnakeHallDetailContent()
-    const a = mount(item({ kind: 'post-generation', steps, ok: true, seconds: 20 }))
-    expect(a).not.toContain('未投递')
-    expect(document.body.querySelector('.post-run__status')?.textContent).not.toContain('手机')
+    const withPost = { kind: 'post-generation', schema: 2, post: { title: '某帖标题', body: '正文第一段。' }, steps, ok: true, seconds: 20 }
+    const a = mount(item(withPost))
+    expect(document.body.querySelector('.post-run__status')?.textContent).not.toContain('未发出')
 
-    const b = mount(item({ kind: 'post-generation', steps, ok: true, seconds: 20, delivery: { state: 'failed', reason: 'channel-down' } }))
-    expect(b).toContain('手机 未送达（channel-down）')
+    const b = mount(item({ ...withPost, delivery: { state: 'failed', channel: 'phone', reason: 'channel-down' } }))
+    expect(b).toContain('未发出')
 
-    const c = mount(item({ kind: 'post-generation', steps, ok: true, seconds: 20, delivery: { state: 'none' } }))
-    expect(c).toContain('手机 未投递')
+    const c = mount(item({ ...withPost, delivery: { state: 'no-channel', channel: 'phone' } }))
+    expect(c).toContain('无可用频道')
   })
 
   it('③ 时刻按读者时区格式化（Asia/Shanghai：10:43Z → 18:43）', () => {
@@ -262,64 +266,59 @@ describe('界面设计 6 条意见的守卫（2026-12-13）', () => {
   })
 })
 
-describe('状态条：三段 span + 发出时刻 + 手机限定词（界面设计 2026-12-13 不签意见）', () => {
+describe('状态条：两条轴（稿成不成／投递四值，用户 2026-12-14）', () => {
   const steps = [
     { at: '2026-12-13T10:43:30.000Z', actor: '白鳞 · 选题', name: '选题判断', data: '选题判断：值得写。', ms: 3_000 },
     { at: '2026-12-13T10:43:40.000Z', actor: '青鳞 · 快讯', name: '正文', data: '某帖标题\n\n正文第一段。', ms: 10_000 },
     { at: '2026-12-13T10:43:50.000Z', actor: '巳蛇 · 新闻编辑部', name: '审稿', data: '结论：可发。理由三点。', ms: 10_000 }
   ]
-  // 抽屉走 portal 挂 body：只找**本次**那个 dialog（前面用例可能留下未卸载的旧节点）。
+  const withPost = { kind: 'post-generation', schema: 2, post: { title: '某帖标题', body: '正文第一段。' }, steps, ok: true, seconds: 20 }
   const bar = (): HTMLElement => [...document.body.querySelectorAll('[role="dialog"]')].at(-1)!.querySelector('.post-run__status') as HTMLElement
   const contentSpans = (): Element[] => [...bar().children].filter((el) => el.tagName === 'SPAN' && !el.classList.contains('post-run__dot'))
 
-  it('① 三段都是 span（不留裸文本），首词上色规则在共用 CSS 里', () => {
+  it('① 成稿成功 + 已发出时刻：两段都是 span，首词上色规则在共用 CSS 里', () => {
     registerSnakeHallDetailContent()
-    mount(item({ kind: 'post-generation', steps, ok: true, seconds: 20, delivery: { state: 'sent', at: '2026-12-13T10:43:55.000Z' } }))
-    expect([...bar().childNodes].length).toBe(5)
+    mount(item({ ...withPost, delivery: { state: 'sent', channel: 'phone', at: '2026-12-13T10:43:55.000Z' } }))
     for (const child of [...bar().childNodes]) expect(child.nodeType === 1, '状态条里出现了裸文本节点').toBe(true)
-    expect(contentSpans().length).toBe(3)
-    expect(bar().querySelectorAll('.post-run__dot').length).toBe(2)
-    expect(contentSpans()[0]!.textContent).toBe('已完成')
+    expect(contentSpans().map((el) => el.textContent)).toEqual(['成稿成功', expect.stringMatching(/^已发出 (\d{2}-\d{2} )?18:43$/)])
+    expect(bar().querySelectorAll('.post-run__dot').length).toBe(1)
     const css = readFileSync(join(__dirname, '..', 'postRunDetail', 'postRunDetail.css'), 'utf8')
     expect(css).toMatch(/\.post-run__status > span:first-child\s*\{[^}]*var\(--accent\)/u)
     expect(css).toMatch(/\.post-run__status\[data-tone='bad'\] > span:first-child\s*\{[^}]*var\(--danger\)/u)
   })
 
-  it('② 第二段是「已发出 HH:MM」（读者时区），不是秒数；秒数挪到发布组「用时」', () => {
+  it('② 投递失败不改结论：有稿 → 「成稿成功 · 未发出」，屏上不许出现「成稿未成」', () => {
     registerSnakeHallDetailContent()
-    mount(item({ kind: 'post-generation', steps, ok: true, seconds: 141, delivery: { state: 'sent', at: '2026-12-13T06:33:00.000Z' } }))
-    const spans = contentSpans().map((el) => el.textContent)
-    expect(spans[1]).toMatch(/^已发出 (\d{2}-\d{2} )?14:33$/)
-    expect(spans[2]).toBe('手机 已送达')
+    const text = mount(item({ ...withPost, delivery: { state: 'failed', channel: 'phone', reason: 'channel-down' } }, 'failed'))
+    expect(contentSpans().map((el) => el.textContent)).toEqual(['成稿成功', '未发出'])
+    expect(text).not.toContain('成稿未成')
+    expect(text).not.toContain('没发出去')
+  })
+
+  it('③ 没成稿才是「成稿未成」：failed + 没有 post → danger，附业务原因原话', () => {
+    registerSnakeHallDetailContent()
+    mount(item({ kind: 'post-generation', schema: 2, steps, ok: false, detail: '卡在审标题没等到巳蛇，稿没走完', seconds: 30 }, 'failed'))
+    expect(bar().getAttribute('data-tone')).toBe('bad')
+    expect(contentSpans()[0]!.textContent).toBe('成稿未成 卡在审标题没等到巳蛇，稿没走完')
+  })
+
+  it('④ 投递没做成也各有说法：发出但没回执／无可用频道；没有投递记录就不画那一段', () => {
+    registerSnakeHallDetailContent()
+    mount(item({ ...withPost, delivery: { state: 'unconfirmed', channel: 'phone' } }))
+    expect(contentSpans().map((el) => el.textContent)).toEqual(['成稿成功', '发出但没回执'])
+    mount(item({ ...withPost, delivery: { state: 'no-channel', channel: 'phone' } }))
+    expect(contentSpans().map((el) => el.textContent)).toEqual(['成稿成功', '无可用频道'])
+    mount(item(withPost))
+    expect(contentSpans().map((el) => el.textContent)).toEqual(['成稿成功'])
+  })
+
+  it('⑤ 秒数不进状态条，进发布组「用时」', () => {
+    registerSnakeHallDetailContent()
+    mount(item({ ...withPost, seconds: 141, delivery: { state: 'sent', channel: 'phone', at: '2026-12-13T06:33:00.000Z' } }))
     expect(bar().textContent).not.toContain('141 秒')
     const text = document.body.textContent ?? ''
     expect(text).toContain('用时')
     expect(text).toContain('141 秒')
-  })
-
-  it('③ 失败单：首词走 danger，发送失败与手机未送达各一段', () => {
-    registerSnakeHallDetailContent()
-    mount(item({ kind: 'post-generation', steps, ok: false, detail: '卡在 青鳞（第 2 棒）', seconds: 30, delivery: { state: 'failed', reason: 'channel-down' } }, 'failed'))
-    expect(bar().getAttribute('data-tone')).toBe('bad')
-    expect(contentSpans()[0]!.textContent).toContain('失败')
-    expect(contentSpans().map((el) => el.textContent)).toEqual(['失败 卡在 青鳞（第 2 棒）', '发送失败', '手机 未送达（channel-down）'])
-  })
-
-  it('④ 时间线缺值不再写「—」：缺的时刻/用时那一格不画字', () => {
-    registerSnakeHallDetailContent()
-    const text = mount(item({
-      kind: 'post-generation',
-      steps: [{ actor: '青鳞 · 快讯', name: '正文', data: '标题\n\n正文。' }],
-      ok: true,
-      seconds: 20
-    }))
-    expect(text).not.toContain('—')
-  })
-
-  it('⑤ none（没接推送）：第二段不出现，同一句「未投递」不在一行说两遍', () => {
-    registerSnakeHallDetailContent()
-    mount(item({ kind: 'post-generation', steps, ok: true, seconds: 20, delivery: { state: 'none' } }))
-    expect(contentSpans().map((el) => el.textContent)).toEqual(['已完成', '手机 未投递'])
   })
 })
 
@@ -808,7 +807,7 @@ describe('投递契约形状（2026-12-14 bfdfa5647）：{state, channel, at}', 
     registerSnakeHallDetailContent()
     mount(item({ ...base, delivery: { state: 'sent', channel: 'phone', at: '2026-12-13T10:44:00.000Z' } }))
     expect(rowValue('渠道')).toBe('手机')
-    expect(rowValue('手机')).toBe('已送达')
+    expect(rowValue('手机')).toBe('已发出')
     expect(document.body.textContent ?? '').not.toContain('手机（测试链路）')
   })
 
@@ -824,7 +823,7 @@ describe('投递契约形状（2026-12-14 bfdfa5647）：{state, channel, at}', 
   it('失败单：状态与原因分开读（state=failed、reason 原样）', () => {
     registerSnakeHallDetailContent()
     mount(item({ ...base, delivery: { state: 'failed', channel: 'phone', reason: 'channel-down', at: null } }, 'failed'))
-    expect(rowValue('手机')).toBe('未送达（channel-down）')
+    expect(rowValue('手机')).toBe('未发出（channel-down）')
     expect(rowValue('时刻')).toBe('未记录')
   })
 })
@@ -941,11 +940,12 @@ describe('抽屉取最新版本、与殿行同一投影（2026-12-14 用户截�
     mount(multi(['running', 'failed']), (key: string) => key)
     const dialog = [...document.body.querySelectorAll('[role="dialog"]')].at(-1)!
     const header = dialog.querySelector('.zodiac-task-detail__head')?.textContent ?? ''
-    expect(header).toContain('failed')
-    expect(header).not.toContain('running')
+    // 两版都有成品 → 稿这条轴是「成稿成功」；不再读工作记录状态。
+    expect(header).toContain('.ok')
+    expect(header).not.toContain('.running')
   })
 
-  it('账优先：最新一版写 failed、但投递已有 sent → 头按同一投影说「已完成」', () => {
+  it('稿这条轴压过工作记录：最新一版写 failed、但稿在 → 头说「成稿成功」', () => {
     registerSnakeHallDetailContent()
     const account = { post: { state: 'published' }, attempts: [{ result: 'sent' }] }
     host = document.createElement('div')
@@ -961,8 +961,8 @@ describe('抽屉取最新版本、与殿行同一投影（2026-12-14 用户截�
     })
     const dialog = [...document.body.querySelectorAll('[role="dialog"]')].at(-1)!
     const header = dialog.querySelector('.zodiac-task-detail__head')?.textContent ?? ''
-    expect(header).toContain('.succeeded')
-    expect(header).not.toContain('.failed')
+    expect(header).toContain('.ok')
+    expect(header).not.toContain('.fail')
   })
 })
 

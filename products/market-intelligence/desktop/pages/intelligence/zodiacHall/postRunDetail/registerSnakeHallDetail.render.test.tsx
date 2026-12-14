@@ -49,11 +49,11 @@ const LABELS: Readonly<Record<string, string>> = Object.freeze({
   [POST_RUN_TEXT.unrecorded]: '未记录',
   [POST_RUN_TEXT.emptyGroup]: '暂无记录',
   [POST_RUN_TEXT.notReported]: '数据未上报',
-  [POST_RUN_TEXT.outcome.ok]: '已完成',
+  [POST_RUN_TEXT.outcome.ok]: '成稿成功',
   [POST_RUN_TEXT.outcome.fail]: '失败',
   [POST_RUN_TEXT.outcome.run]: '进行中',
   [POST_RUN_TEXT.outcome.partial]: '已结论',
-  [POST_RUN_TEXT.phone.ok]: '手机已送达',
+  [POST_RUN_TEXT.deliverState.sent]: '已发出',
   [POST_RUN_TEXT.phone.unconfirmed]: '手机未送达',
   [POST_RUN_TEXT.phone.none]: '手机未发送',
   [POST_RUN_TEXT.products.review]: '审稿意见',
@@ -112,6 +112,8 @@ const postgenDetail: WorkLogDetail = {
         { at: '2026-12-13T10:43:40.000Z', actor: '青鳞 · 快讯', name: '正文', data: '某帖标题\n\n正文第一段。', ms: 10_000 },
         { at: '2026-12-13T10:43:50.000Z', actor: '巳蛇 · 新闻编辑部', name: '审稿', data: '结论：可发', ms: 10_000 }
       ],
+      schema: 2,
+      post: { title: '某帖标题', body: '正文第一段。' },
       ok: true,
       detail: '通过',
       seconds: 24,
@@ -153,8 +155,8 @@ describe('发稿线详情注册：真渲染', () => {
     // 正文块 + 状态条 + 过程 + 开工前 + 产物 + 群与协作 + 发布（失败四件只在失败单）。
     expect(text).toContain('某帖标题')
     expect(text).toContain('正文第一段')
-    expect(text).toContain('已完成')
-    expect(text).toContain('手机已送达')
+    expect(text).toContain('成稿成功')
+    expect(text).toContain('已发出')
     // 八块（2026-12-14 定稿）：过程 → 判断 → 素材 → 开工前 → 大纲 → 审稿 → 发布。
     for (const label of ['过程', '判断', '素材', '开工前', '大纲', '审稿', '发布']) {
       expect(text, `缺组：${label}`).toContain(label)

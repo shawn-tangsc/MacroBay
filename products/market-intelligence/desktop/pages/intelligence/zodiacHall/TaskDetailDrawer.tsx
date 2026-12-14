@@ -10,7 +10,8 @@ import { actorColorOf, actorRingStyleOf } from './zodiacHallActorColors'
 import { cardHeadAndSubjectOf } from './zodiacHallCardLines'
 import { detailKindOf, resolveZodiacHallDetailContent } from './zodiacHallDetailRegistry'
 import { HALL_TEXT_KEYS, statusKey, toneOf } from './ZodiacHall'
-import { concludedStatusOf, latestWorkLogItemOf, runConclusionOf } from './postRunOutcome'
+import { concludedStatusOf, latestWorkLogItemOf, postConclusionOf, runConclusionOf } from './postRunOutcome'
+import { POST_RUN_TEXT } from './postRunDetail/postRunDetailText'
 import { StatusPill } from '@platform/ui/components/status-pill'
 import './taskDetailDrawer.css'
 
@@ -46,6 +47,13 @@ export function TaskDetailDrawer(props: Readonly<{
    */
   const item = detail === null ? undefined : latestWorkLogItemOf(detail.items)
   const concludedStatus = item === undefined ? undefined : concludedStatusOf(item.status, runConclusionOf({ account }))
+  /**
+   * 生成帖子这一页的头部药丸只表达**稿**（用户 2026-12-14）：有成品＝成稿成功，
+   * 投递失败是另一条轴，不改这颗药丸。
+   */
+  const postConclusion = item === undefined || !item.workKey.startsWith('postgen:')
+    ? undefined
+    : postConclusionOf({ payload: item.payload, status: item.status })
 
   const onKey = useCallback((event: KeyboardEvent) => {
     if (event.key === 'Escape') onClose()
@@ -115,7 +123,15 @@ export function TaskDetailDrawer(props: Readonly<{
         </span>
         <span className="zodiac-task-detail__title">{head}</span>
         {/* 标题后面跟状态（用户 2026-12-12）：读者一眼看出这一单成没成，不用翻正文。 */}
-        <StatusPill labelKey={statusKey(concludedStatus as typeof item.status)} resolveText={resolveText} tone={toneOf(concludedStatus as typeof item.status)} />
+        {postConclusion === undefined
+          ? <StatusPill labelKey={statusKey(concludedStatus as typeof item.status)} resolveText={resolveText} tone={toneOf(concludedStatus as typeof item.status)} />
+          : (
+            <StatusPill
+              labelKey={postConclusion === 'ok' ? POST_RUN_TEXT.outcome.ok : postConclusion === 'run' ? POST_RUN_TEXT.outcome.run : POST_RUN_TEXT.outcome.fail}
+              resolveText={resolveText}
+              tone={postConclusion === 'ok' ? 'ok' : postConclusion === 'run' ? 'info' : 'bad'}
+            />
+          )}
         <button
           type="button"
           className="zodiac-task-detail__close"

@@ -1,6 +1,7 @@
 import type { StatusPillTone } from '@platform/ui/components/status-pill'
 
 import { POST_RUN_TEXT } from '../postRunDetail/postRunDetailText'
+import { postConclusionOf } from '../postRunOutcome'
 
 /**
  * 状态条的三段（界面设计 2026-12-13 不签意见）：首词 · 已发出 HH:MM · 手机 X。
@@ -25,6 +26,11 @@ export type StatusPayload = Readonly<{
   delivery?: Readonly<{ state?: string; channel?: string; reason?: string; at?: string | null }>
 }>
 
+/**
+ * 两条轴（用户 2026-12-14）：**稿生成＝成稿成功；推没推到手机是另一个状态位**。
+ * 所以结论只看 `payload.post` 有没有成品，投递失败不改结论；投递单独一段（已发出／未发出／
+ * 发出但没回执／无可用频道），`delivery` 整个不存在就不画那一段（没有记录 ≠ 失败）。
+ */
 export function postGenerationStatusSegmentsOf(
   payload: StatusPayload,
   status: string | undefined,
@@ -32,28 +38,30 @@ export function postGenerationStatusSegmentsOf(
   timeOf: (iso: string) => string
 ): Readonly<{ segments: readonly string[]; tone: StatusPillTone }> {
   const detail = textOf(payload.detail)
-  if (status === 'running') return { segments: [resolveText(POST_RUN_TEXT.outcome.run), detail].filter((part) => part !== ''), tone: TONE.running! }
   // 判「不能出」是合格结论：写「本次不写」，不许借 partial（那在中文表里是「成稿成功」）冒充成稿。
   if (status === 'refused') return { segments: [resolveText(POST_RUN_TEXT.outcome.refused), detail].filter((part) => part !== ''), tone: TONE.refused! }
-  const failed = status === 'failed'
-  const head = failed
-    ? [resolveText(POST_RUN_TEXT.outcome.fail), detail].filter((part) => part !== '').join(' ')
-    : resolveText(POST_RUN_TEXT.outcome.ok)
+  const conclusion = postConclusionOf({ payload, status })
+  const head = conclusion === 'run'
+    ? [resolveText(POST_RUN_TEXT.outcome.run), detail].filter((part) => part !== '').join(' ')
+    : conclusion === 'ok'
+      ? resolveText(POST_RUN_TEXT.outcome.ok)
+      // 没成稿才是「成稿未成」；这里附上业务给的原因原话，不改写。
+      : [resolveText(POST_RUN_TEXT.outcome.fail), detail].filter((part) => part !== '').join(' ')
   const delivery = payload.delivery
+  const state = delivery?.state
   const sentAt = delivery === undefined ? '' : timeOf(textOf(delivery.at))
-  const send = delivery?.state === 'sent'
-    ? [resolveText(POST_RUN_TEXT.send.sent), sentAt].filter((part) => part !== '').join(' ')
-    : delivery?.state === 'failed'
-      ? resolveText(POST_RUN_TEXT.send.failed)
-      // `none`＝没接推送，本来就没有「发出」这个动作：第二段不出现，只留第三段「手机 未投递」。
-      : ''
-  const reason = textOf(delivery?.reason ?? '')
-  const phone = delivery === undefined
-    ? ''
-    : delivery.state === 'sent'
-      ? [resolveText(POST_RUN_TEXT.statusPhone), resolveText(POST_RUN_TEXT.phone.ok)].join(' ')
-      : delivery.state === 'failed'
-        ? `${[resolveText(POST_RUN_TEXT.statusPhone), resolveText(POST_RUN_TEXT.phoneNotDelivered)].join(' ')}${reason === '' ? '' : `（${reason}）`}`
-        : delivery.state === 'none' ? [resolveText(POST_RUN_TEXT.statusPhone), resolveText(POST_RUN_TEXT.phone.none)].join(' ') : ''
-  return { segments: [head, send, phone].filter((part) => part !== ''), tone: failed ? TONE.failed! : TONE.ok! }
+  const delivered = state === 'sent'
+    ? [resolveText(POST_RUN_TEXT.deliverState.sent), sentAt].filter((part) => part !== '').join(' ')
+    : state === 'failed'
+      ? resolveText(POST_RUN_TEXT.deliverState.failed)
+      : state === 'unconfirmed'
+        ? resolveText(POST_RUN_TEXT.deliverState.unconfirmed)
+        // 契约里是 `no-channel`，旧写 `none` 也认。
+        : state === 'no-channel' || state === 'none'
+          ? resolveText(POST_RUN_TEXT.deliverState.nochannel)
+          : ''
+  return {
+    segments: [head, delivered].filter((part) => part !== ''),
+    tone: conclusion === 'run' ? TONE.running! : conclusion === 'ok' ? TONE.ok! : TONE.failed!
+  }
 }

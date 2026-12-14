@@ -687,3 +687,25 @@ describe('失败行第二行：对象一段、原因一段，原因永远完整'
     expect(view.querySelector('.zodiac-hall__card-reason')?.textContent).toBe(reason)
   })
 })
+
+describe('殿行药丸只表达「稿」（用户 2026-12-14：稿生成就算成功，推送是另一条轴）', () => {
+  const at = '2026-12-14T06:00:00.000Z'
+  const row = (status: string, payload: Record<string, unknown>) => ({
+    seq: 1, workKey: 'postgen:某帖@2026-12-14T05:00:00.000Z', revision: 14,
+    actorKey: 'zodiac-snake', moduleId: 'news', eventKind: 'ai-action', status,
+    titleKey: 'pages.intelligence.portal.dashboard.workLog.title.snake.aiAction',
+    titleParams: { object: '关于〈某帖〉的帖子' },
+    occurredAt: at, recordedAt: at, bodyState: 'ok', detailRef: {}, payload
+  }) as never
+
+  it('status=failed 但有成品 → 药丸写「成稿成功」；没成品才是「成稿未成」', () => {
+    const ok = render(idle({ items: [row('failed', { schema: 2, post: { title: '某帖标题', body: '正文' }, delivery: { state: 'failed' } })] }), { timeOf: () => '14:00' })
+    const okPill = ok.querySelector('.zodiac-hall__card .ant-tag, .zodiac-hall__card .status-pill')?.textContent ?? ok.querySelector('.zodiac-hall__card')?.textContent ?? ''
+    expect(okPill).toContain('成稿成功')
+    expect(okPill).not.toContain('成稿未成')
+
+    const fail = render(idle({ items: [row('failed', { schema: 2, post: { title: '', body: '' }, delivery: { state: 'failed' } })] }), { timeOf: () => '14:00' })
+    const failPill = fail.querySelector('.zodiac-hall__card')?.textContent ?? ''
+    expect(failPill).toContain('成稿未成')
+  })
+})

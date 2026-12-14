@@ -383,14 +383,19 @@ export function PostGenerationDetailContent({ detail, resolveText: resolveTextPr
           <Line labelKey={POST_RUN_TEXT.deliver.channel} resolveText={resolveText} value={delivery?.channel === 'phone' ? resolveText(POST_RUN_TEXT.deliver.channelPhone) : ''} />
           <Line labelKey={POST_RUN_TEXT.deliver.at} resolveText={resolveText} value={textOf(delivery?.at) === '' ? '' : timeOf(textOf(delivery?.at))} />
           <Line labelKey={POST_RUN_TEXT.deliver.elapsed} resolveText={resolveText} value={secondsText(payload.seconds)} />
+          {/* 投递是**另一条轴**：四值各写各的，失败原因跟在后面；没有投递记录就是「未记录」。 */}
           <Line
             labelKey={POST_RUN_TEXT.statusPhone}
             resolveText={resolveText}
-            value={delivery?.state === 'sent'
-              ? resolveText(POST_RUN_TEXT.phone.ok)
-              : delivery?.state === 'failed'
-                ? `${resolveText(POST_RUN_TEXT.phoneNotDelivered)}${textOf(delivery.reason) === '' ? '' : `（${textOf(delivery.reason)}）`}`
-                : delivery?.state === 'none' ? resolveText(POST_RUN_TEXT.phone.none) : ''}
+            value={(() => {
+              const state = delivery?.state
+              const reason = textOf(delivery?.reason)
+              if (state === 'sent') return resolveText(POST_RUN_TEXT.deliverState.sent)
+              if (state === 'failed') return `${resolveText(POST_RUN_TEXT.deliverState.failed)}${reason === '' ? '' : `（${reason}）`}`
+              if (state === 'unconfirmed') return resolveText(POST_RUN_TEXT.deliverState.unconfirmed)
+              if (state === 'no-channel' || state === 'none') return resolveText(POST_RUN_TEXT.deliverState.nochannel)
+              return ''
+            })()}
           />
         </div>
       </ExpandedGroup>
