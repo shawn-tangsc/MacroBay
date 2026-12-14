@@ -143,6 +143,16 @@ function row(label: string, value: string, key: string): ReactElement {
   )
 }
 
+/**
+ * 把模板里的 `{name}` 换成值：缺的换空串——**不留占位符**。
+ *
+ * 留着 `{bound}` 比少一个数更糟：读者会以为那是产品的写法，而不是我们少了一个数。
+ * 只替换整词（`{leg}`），不做全量花括号替换，避免正文里偶然出现的括号被吃掉。
+ */
+export function fillTemplate(template: string, values: Readonly<Record<string, string | undefined>>): string {
+  return template.replace(/\{(\w+)\}/gu, (_match, name: string) => values[name] ?? '')
+}
+
 /** 读数那一行的时刻：同一天只留时间，跨天带日期——与页面其它时刻同一口径（读者设置时区由外层给）。 */
 function readingTime(atMs: string, formatClock: (iso: string) => string): string {
   const parsed = Date.parse(atMs)
@@ -168,9 +178,17 @@ export function marketStateDetailContent(
     .map((key) => resolveText(key))
     .filter((word) => word.trim() !== '')
     .join(' · ')
+  /**
+   * 触发句：**先取键、再自己填占位符**。
+   *
+   * 抽屉的 `resolveText` 只解析键、不认 `{time}` 这种参数（`TaskDetailDrawer.tsx:58-62`）：
+   * 把参数传给它是白传，模板里的 `{leg}` / `{bound}` 一个都不会被替换——2026-12-15 真机
+   * 截图里那一行原样印出了「（leg）(minutes) 分钟收盘 (close)…」就是它。参数替换由调用方自己做，
+   * 与 `zodiacHallDetailDefaults.tsx` 的 `.replace('{object}', object)` 同一条规矩。
+   */
   const triggerLine = facts?.trigger === undefined || facts.leg === undefined
     ? ''
-    : resolveText(facts.trigger.side === 'low' ? KEYS.triggerLow : KEYS.triggerHigh, {
+    : fillTemplate(resolveText(facts.trigger.side === 'low' ? KEYS.triggerLow : KEYS.triggerHigh), {
         leg: facts.leg,
         minutes: String(Math.max(1, Math.round(facts.trigger.bucketMs / 60_000))),
         close: levelText(facts.trigger.close),
@@ -202,9 +220,10 @@ export function marketStateDetailContent(
   const subjectLabel = resolveText(KEYS.subject)
   const invalidationLabel = resolveText(KEYS.invalidation)
   const indexNote = resolveText(KEYS.indexNote)
+  // 同一条规矩：`resolveText` 不认参数，缺口的腿名自己填（否则屏幕上会印出 `{legs}`）。
   const missingLine = missing.length === 0
     ? ''
-    : resolveText(KEYS.missing, { legs: missing.map(legName).filter((name) => name !== '').join('、') })
+    : fillTemplate(resolveText(KEYS.missing), { legs: missing.map(legName).filter((name) => name !== '').join('、') })
   return (
     <div className="zodiac-hall__detail-market-state">
       {verdict === ''

@@ -48,11 +48,11 @@ const WORDS: Record<string, string> = {
   [P + 'detailStepAction']: '动作',
   [P + 'detailStepReport']: '整理成报道'
 }
-const resolve = (key: string, params?: Record<string, string | number>): string => {
-  const template = WORDS[key] ?? key
-  if (params === undefined) return template
-  return template.replace(/\{(\w+)\}/g, (match, name: string) => (params[name] === undefined ? match : String(params[name])))
-}
+/**
+ * 抽屉里的 `resolveText` **只解析键、不认参数**（TaskDetailDrawer.tsx:58-62）。
+ * 桩照这个真实行为写：参数一律忽略——模板里的占位符必须由渲染器自己填，填漏了这里就会漏到屏幕上。
+ */
+const resolve = (key: string): string => WORDS[key] ?? key
 
 function detailOf(overrides: Partial<WorkLogDetail> = {}): WorkLogDetail {
   return {
@@ -126,6 +126,20 @@ describe('殿详情 · 子鼠那一单', () => {
     expect(out).not.toContain('zodiac-hall__fields')
     expect(out).not.toContain('zodiac-hall__analysis')
     for (const placeholder of ['暂无', '未抓到', '请更新']) expect(out).not.toContain(placeholder)
+  })
+
+  it('触发句的占位符必须由渲染器自己填：抽屉的 resolveText 不认参数', () => {
+    // 2026-12-15 真机：截图里那一行原样印出「（leg）(minutes) 分钟收盘 (close)…」。
+    const out = html(detailOf())
+    for (const placeholder of ['{leg}', '{minutes}', '{close}', '{bound}', '{breached}', '{threshold}']) {
+      expect(out, `屏幕上不该出现 ${placeholder}`).not.toContain(placeholder)
+    }
+    // 四个数都要真的落到句子里。
+    expect(out).toContain('BTC')
+    expect(out).toContain('15 分钟')
+    expect(out).toContain('46,182.9')
+    expect(out).toContain('1.05%')
+    expect(out).toContain('0.80%')
   })
 
   it('触发句按方向取端：下破写下沿、上破写上沿，两端不同时出现', () => {
