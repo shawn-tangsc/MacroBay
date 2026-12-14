@@ -82,3 +82,26 @@ describe('macro rates snapshot IPC', () => {
     expect(await handlers.get(`market-intelligence:${macroRatesSnapshotPublicPolicy.method}`)!({})).toEqual({ state: 'unavailable' })
   })
 })
+
+describe('macro rates IPC main-side trace', () => {
+  it('logs handler entry and response under the shared marker, with the entry-to-response duration', async () => {
+    const lines: Array<{ level: string; event: string; fields: Record<string, unknown> }> = []
+    const handlers = new Map<string, (payload: unknown) => unknown>()
+    registerMacroRatesIpc(
+      ((productId, method, registered) => { handlers.set(`${productId}:${method}`, registered) }) as ProductIpcRegistrar,
+      { snapshot: () => ({ state: 'empty', asOf: new Date(now).toISOString(), readings: [], spreads: [], caveats: [] }) },
+      { log: (level, event, fields) => { lines.push({ level, event, fields: fields ?? {} }) } }
+    )
+    const result = await handlers.get(`market-intelligence:${macroRatesSnapshotPublicPolicy.method}`)!({})
+
+    expect(result).toMatchObject({ state: 'empty' })
+    expect(lines.map((line) => line.event)).toEqual(['dashboard.read-trace', 'dashboard.read-trace'])
+    expect(lines[0]?.fields).toMatchObject({
+      marker: 'MI_DASHBOARD_READ_TRACE', card: 'ust-rates', phase: 'read-start', gate: 'open', side: 'main'
+    })
+    expect(lines[1]?.fields).toMatchObject({
+      marker: 'MI_DASHBOARD_READ_TRACE', card: 'ust-rates', phase: 'read-settle', ok: true, reason: 'empty', side: 'main'
+    })
+    expect(typeof lines[1]?.fields.durationMs).toBe('number')
+  })
+})
