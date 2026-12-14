@@ -33,13 +33,18 @@ export type WebEvidenceTickDeps = Readonly<{
   log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 }>
 
+/** 一拍的实际产出：手动测试按钮与日志都读它（`0` 是「没有可派」，不是失败）。 */
+export type WebEvidenceRunOutcome = Readonly<{ enqueued: number; expired: number; dispatched: number }>
+
 export function createWebEvidenceTicks(deps: WebEvidenceTickDeps): {
-  run: (signal: AbortSignal) => Promise<void>
+  run: (signal: AbortSignal) => Promise<WebEvidenceRunOutcome>
 } {
   /** 两条取证 tick 的空转心跳（每小时一行）：证明「它在跑、只是没活可干」，与「没跑」分开。 */
   let lastIdleLoggedMs = 0
 
-  async function run(signal: AbortSignal): Promise<void> {
+  async function run(signal: AbortSignal): Promise<WebEvidenceRunOutcome> {
+    // 两条 tick 各派一条；「派了几条」要能被手动按钮回执读到，所以在这里累计（不改派单行为）。
+    const tally = { enqueued: 0, expired: 0, dispatched: 0 }
 
     /**
      * **丑牛的两个网上取证 tick 不看采集是否成功**（Chief 2026-12-10 改口径）：它们是派小弟上网取证，
@@ -70,6 +75,9 @@ export function createWebEvidenceTicks(deps: WebEvidenceTickDeps): {
           ...(deps.webBackfill.pushGate === undefined ? {} : { pushGate: deps.webBackfill.pushGate }),
           ...(deps.log === undefined ? {} : { log: deps.log })
         })
+        tally.enqueued += outcome.enqueued
+        tally.expired += outcome.expired
+        if (outcome.dispatched !== undefined) tally.dispatched += 1
         if (outcome.enqueued > 0 || outcome.dispatched !== undefined || outcome.expired > 0) {
           tickWorked = true
           deps.log?.('info', 'macro-calendar.web-backfill.tick', {
@@ -95,6 +103,9 @@ export function createWebEvidenceTicks(deps: WebEvidenceTickDeps): {
           ...(deps.webMetadata.timeoutMs === undefined ? {} : { timeoutMs: deps.webMetadata.timeoutMs }),
           ...(deps.log === undefined ? {} : { log: deps.log })
         })
+        tally.enqueued += outcome.enqueued
+        tally.expired += outcome.expired
+        if (outcome.dispatched !== undefined) tally.dispatched += 1
         if (outcome.enqueued > 0 || outcome.dispatched !== undefined || outcome.expired > 0) {
           tickWorked = true
           deps.log?.('info', 'macro-calendar.web-metadata.tick', {
@@ -115,7 +126,7 @@ export function createWebEvidenceTicks(deps: WebEvidenceTickDeps): {
       deps.log?.('info', 'macro-calendar.ticks.idle', { webBackfill: deps.webBackfill !== undefined,
         webMetadata: deps.webMetadata !== undefined })
     }
-
+    return Object.freeze({ ...tally })
   }
 
   return { run }

@@ -6,11 +6,14 @@ import { macroCalendarTransportPolicy } from './macroCalendarPolicy'
 import type { MacroCalendarProviderId } from './macroCalendarContracts'
 import type { MacroCalendarProviderProfileStore } from './macroCalendarProviderProfileStore'
 import type { MacroCalendarScheduleHealthService } from './macroCalendarScheduleHealthService'
-import { backfillExpiredReleaseValues } from './marketCalendarReleaseValueBackfill'
+import {
+  createCalendarManualTickRuns, runReleaseValueBackfill,
+  type ReleaseValueBackfillPolicy, type ReleaseValueBackfillReport
+} from './macroCalendarManualTickRuns'
 import { createZodiacHallWriter } from './zodiacHallIndex'
 import { createWorkLogWritePoints } from '../store/workLogWritePoints'
 import { createWorkLogStore } from '../store/workLogStore'
-import { createWebEvidenceTicks } from './macroCalendarWebEvidenceTicks'
+import { createWebEvidenceTicks, type WebEvidenceRunOutcome } from './macroCalendarWebEvidenceTicks'
 import { auditInterpretationHall } from './marketCalendarInterpretationHallAudit'
 
 type MacroCalendarManualRunResult =
@@ -27,6 +30,20 @@ const macroCalendarManualCompletionBudgetMs =
 export type MacroCalendarScheduleJobRuntime = {
   initialize: () => Promise<void>
   runProviderNow: (providerId: MacroCalendarProviderId) => Promise<MacroCalendarManualRunResult>
+  /**
+   * 手动跑**一拍**网上取证（用户 2026-12-15：殿上「事前补值」那颗测试按钮）。
+   *
+   * 与 10 分钟那一拍**同一个实现**（`webEvidenceTicks.run`）：一次派一条、次数与窗口上限照旧，
+   * 不因为手动就多派。返回值只用于回执（派出去几条）。
+   */
+  runWebEvidenceNow: () => Promise<WebEvidenceRunOutcome>
+  /**
+   * 手动跑**一次**发布后值回补扫描（殿上「事后获取发布值或者结论」那颗）。
+   *
+   * 与采集作业末尾那一跳**同一个实现**（`runReleaseValueBackfill`，同一个次数上限与时间预算）。
+   * 没接取数口（测试/无标准表）→ `undefined`，回执按「没有可派」处理，不伪造成一次空扫。
+   */
+  runReleaseValueBackfillNow: () => Promise<ReleaseValueBackfillReport | undefined>
   dispose: () => void
 }
 
@@ -71,44 +88,6 @@ const jobRecordFields = {
   createdAt: true, startedAt: true, completedAt: true, lastError: true, progress: true, result: true,
   logs: true
 } satisfies Record<keyof JobRunRecord, true>
-
-/**
- * 发布后补值扫描：**同 handler 末尾、失败只 warn、限次数 + 整体时间预算**。
- *
- * 三条都不许松：
- * 1. 作业成败仍由采集那部分决定——这里任何错都只 `warn` 一行，不向外抛；
- * 2. 预算用完时**抛错中止**，不返回 `undefined`——返回 undefined 会被扫描判成
- *    「这一期没值」，把行写成 `missing` 终态，等于用预算耗尽伪造「来源没给」；
- * 3. 次数上限交给扫描自己的 `maximumReads`（20 次），剩下的留给下一轮。
- */
-async function runReleaseValueBackfill(
-  deps: Readonly<{ database: DatabaseSync; readActual: (metricKey: string, periodKey: string) => Promise<string | undefined> }>,
-  signal: AbortSignal,
-  log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
-): Promise<void> {
-  try {
-    if (signal.aborted) {
-      log?.('warn', 'macro-calendar.release-value-backfill-skipped', { reason: 'job-aborted' })
-      return
-    }
-    const deadlineMs = Date.now() + macroCalendarScheduleJobPolicy.releaseValueBackfillBudgetMs
-    const report = await backfillExpiredReleaseValues(deps.database, {
-      today: new Date().toISOString().slice(0, 10),
-      nowMs: Date.now(),
-      maximumReads: macroCalendarScheduleJobPolicy.releaseValueBackfillMaximumReads,
-      readActual: async (metricKey, periodKey) => {
-        if (Date.now() > deadlineMs) throw new Error('backfill-time-budget-exceeded')
-        return deps.readActual(metricKey, periodKey)
-      }
-    })
-    log?.('info', 'macro-calendar.release-value-backfill', { ...report })
-  } catch (error) {
-    // 预算耗尽或来源异常：这一轮没补到的行原样留着，下一轮再来（不写终态）。
-    log?.('warn', 'macro-calendar.release-value-backfill-failed', {
-      message: error instanceof Error ? error.message : 'unknown'
-    })
-  }
-}
 
 export function createMacroCalendarScheduleJobRuntime(deps: {
   jobRuntime: Pick<JobRuntime, 'registerHandler' | 'setSchedule' | 'removeSchedule' | 'enqueueStartup' | 'enqueueDefinition' | 'getRun'>
@@ -221,7 +200,7 @@ export function createMacroCalendarScheduleJobRuntime(deps: {
     // 这时去问 FRED，读失败会被扫描当成「这一期没值」，把行写成 `missing` 终态，
     // 等于用一次断网伪造「来源没给」。留下来给下一轮。
     if (deps.releaseValues && failures.length === 0) {
-      await runReleaseValueBackfill(deps.releaseValues, context.signal, deps.log)
+      await runReleaseValueBackfill(deps.releaseValues, context.signal, releaseValuePolicy, deps.log)
     }
     /**
      * 「解读 ready 条数」与「殿里 interpretation:* 行数」不一致时记一行 `MI_WORK_LOG_MISMATCH`——
@@ -241,6 +220,20 @@ export function createMacroCalendarScheduleJobRuntime(deps: {
 
   deps.jobRuntime.registerHandler(macroCalendarScheduleJobPolicy.webEvidenceHandlerId,
     async (_payload, context) => { await webEvidenceTicks.run(context.signal) })
+
+  /** 值回补的预算与次数上限：一处定义，自动那一跳与手动那颗按钮共用同一份。 */
+  const releaseValuePolicy: ReleaseValueBackfillPolicy = {
+    maximumReads: macroCalendarScheduleJobPolicy.releaseValueBackfillMaximumReads,
+    budgetMs: macroCalendarScheduleJobPolicy.releaseValueBackfillBudgetMs
+  }
+  /** 两条手动入口（殿上测试按钮）：跑的是同一拍，只是「谁在什么时候喊」不同。 */
+  const manualTickRuns = createCalendarManualTickRuns({
+    isDisposed: () => disposed,
+    webEvidence: webEvidenceTicks,
+    ...(deps.releaseValues === undefined ? {} : { releaseValues: deps.releaseValues }),
+    policy: releaseValuePolicy,
+    ...(deps.log === undefined ? {} : { log: deps.log })
+  })
 
   return {
     async initialize() {
@@ -277,6 +270,8 @@ export function createMacroCalendarScheduleJobRuntime(deps: {
         return failed()
       }
     },
+    runWebEvidenceNow: manualTickRuns.runWebEvidenceNow,
+    runReleaseValueBackfillNow: manualTickRuns.runReleaseValueBackfillNow,
     dispose() {
       disposed = true
       deps.jobRuntime.removeSchedule(macroCalendarScheduleJobPolicy.intervalDefinitionId)

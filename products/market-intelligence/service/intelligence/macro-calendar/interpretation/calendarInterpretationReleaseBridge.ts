@@ -25,6 +25,17 @@ export function setCalendarInterpretationReleaseRunner(
   log = logger
 }
 
+/**
+ * 手动跑一次（殿上「解读」那颗测试按钮）：与自动那条**同一个运行器**，只是把结果交回来。
+ *
+ * 没挂运行器＝这一版没有解读装配（测试/演示）：抛具名码，由按钮回执说出来，不假装跑过了。
+ */
+export async function runCalendarInterpretationReleaseNow(): Promise<unknown> {
+  const current = runner
+  if (current === undefined) throw new Error('interpretation-runner-unavailable')
+  return await current()
+}
+
 /** 播报那一拍「有刚到的发布」时喊一声。没挂就什么也不做。 */
 export function runCalendarInterpretationRelease(): void {
   const current = runner

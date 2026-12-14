@@ -343,7 +343,7 @@ function createRuntimeWith(
     webMetadata: { database, store: store as never, askAnalyst: async () => ({ kind: 'not-found' as const }) },
     log: (level, event, fields) => { logged.push({ level, event, ...(fields ?? {}) }) }
   })
-  return { handlers, readActual, logged, dispose: () => runtime.dispose() }
+  return { runtime, handlers, readActual, logged, dispose: () => runtime.dispose() }
 }
 
 /** 一条今天到点的日期型事件 + 一条到点的取证队列行（`next_attempt_at` 在过去）。 */
@@ -405,3 +405,35 @@ function createHarness(
     handlers, setSchedule, removeSchedule, enqueueStartup, enqueueDefinition, getRun, collectAndUpdateHealth
   }
 }
+
+
+/**
+ * 手动跑一拍（用户 2026-12-15：殿上「立即分析」下拉里丑牛四个任务的测试按钮）。
+ *
+ * 判据只有一条：**跑的是同一实现**。所以这里断言的是「那一拍真的派了那条待办」，
+ * 而不是另造一个「手动版」函数——两边一旦分叉，读者点出来的结果与定时跑出来的就不一样了。
+ */
+describe('手动跑一拍：与定时那一拍同一实现', () => {
+  it('网上取证：跑一拍派出去的就是队列里那条待办（同一实现、同一条日志）', async () => {
+    const database = openRuntimeDatabase()
+    const h = createRuntimeWith(database, { get: async () => undefined, set: async () => undefined }, {})
+    const outcome = await h.runtime.runWebEvidenceNow()
+    expect(outcome.dispatched).toBe(1)
+    expect(h.logged.some(line => line.event === 'macro-calendar.web-metadata.tick')).toBe(true)
+    h.dispose()
+  })
+
+  it('值回补：没接取数口就是 undefined，不伪造成「扫了 0 条」', async () => {
+    const database = openRuntimeDatabase()
+    const h = createRuntimeWith(database, { get: async () => undefined, set: async () => undefined }, {})
+    await expect(h.runtime.runReleaseValueBackfillNow()).resolves.toBeUndefined()
+    h.dispose()
+  })
+
+  it('关掉之后不再造新的一轮（与作业同一个开关）', async () => {
+    const database = openRuntimeDatabase()
+    const h = createRuntimeWith(database, { get: async () => undefined, set: async () => undefined }, {})
+    h.dispose()
+    await expect(h.runtime.runWebEvidenceNow()).resolves.toEqual({ enqueued: 0, expired: 0, dispatched: 0 })
+  })
+})

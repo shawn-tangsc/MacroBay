@@ -6,6 +6,7 @@ import type { MarketCalendarEvent, MarketCalendarPage, MarketCalendarQuery } fro
 import { DEFAULT_CALENDAR_LANDED_COUNTRIES, type CalendarLandedCountrySelection } from '../../../contracts/calendarLandedCountries'
 import { DEFAULT_CALENDAR_REMINDER_SETTINGS, type CalendarReminderSettings } from '../../../contracts/calendarEventReminder'
 import { eventInstantKindOf } from './calendarEventImportance'
+import type { CalendarEventReminderRunResult } from './calendarEventReminderJob'
 import { tierOfMetricKey } from './marketCalendarReleaseGroups'
 import { officialSourceStateFor } from './rendering/marketCalendarMappingRulesRead'
 import type { DatabaseSync } from 'node:sqlite'
@@ -77,6 +78,13 @@ export type CalendarEventReminderWiring = Readonly<{
    * 月份读失败被当成空数组，会让「读不到」在界面上变成「接下来 24 小时没有要关注的发布」。
    */
   readEvents: () => CalendarReminderEventRead
+  /**
+   * 手动跑**一拍**播报（用户 2026-12-15：殿上「播报」那颗测试按钮）。
+   *
+   * 与 5 分钟那一拍**同一个函数**（`job.runOnce`）：四档窗口、去重键、单飞全都不变，
+   * 手动只是「现在就看一眼有没有该播的」。返回值就是那一刻的运行结果（提交了几条）。
+   */
+  runNow: () => Promise<CalendarEventReminderRunResult>
 }>
 
 export function registerCalendarEventReminder(input: Readonly<{
@@ -230,7 +238,8 @@ export function registerCalendarEventReminder(input: Readonly<{
     readWithStatus: () => settings.readWithStatus(),
     writeWithStatus: (patch) => settings.writeWithStatus(patch),
     applySchedule: job.applySchedule,
-    readEvents
+    readEvents,
+    runNow: job.runOnce
   }
 }
 
