@@ -47,10 +47,23 @@ function harness() {
     ok: true as const, output: { text: '核心通胀同比继续回落，方向与官方公布一致，后续看核心分项。' },
     providerId: 'p', modelId: 'm', trace: { taskId: 't', durationMs: 1 }
   })) as unknown as StructuredModelInvocationService['invoke']
+  // 解读正文自 2026-12-15 起由 DSH 丑牛写（用户：改走 DSH 丑牛）。这条用例给一个「秒回正文」的
+  // 假端口；产品侧模型服务那个假 invoke 仍然传（装配签名留着它），但这条链一次都不会碰它。
+  const resolveDshRuntime = async () => ({
+    port: {
+      invoke: async () => ({
+        outcome: { state: 'completed' as const, runId: 'run-1', text: '核心通胀同比继续回落，方向与官方公布一致，后续看核心分项。' },
+        runId: 'run-1', mode: 'terminal' as const, fieldNames: ['output'], replayed: false
+      }),
+      startFreshPart: async () => ({ state: 'not-started' as const, code: 'dsh-new-part-unsupported' as const })
+    },
+    botId: 'session-ox'
+  })
+
   const service = wireMacroCalendarEventInterpretation({
     // revisions 里没有这一条（真库 CPI 就是）：解析全靠反查标准表。
     repository: { getEffectiveEventAsOf: () => undefined, listEffectiveMonthAsOf: () => [] } as never,
-    database: calendar, invoke, now: () => now,
+    database: calendar, invoke, resolveDshRuntime, now: () => now,
     readModel: async () => ({ providerId: 'p', modelId: 'm' }),
     workLogWrites: createWorkLogWritePoints({ database: hall, workLog: createWorkLogStore(hall) }),
     submitNotification: submit,

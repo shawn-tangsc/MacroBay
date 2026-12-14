@@ -5,6 +5,13 @@ import type { MarketCalendarEvent, MarketCalendarPage } from '../../contracts/ma
 
 import { isMarketAnalysisModelSet } from '../intelligence/application/marketAnalysisSettings'
 import { createCalendarInterpretationGenerator } from '../intelligence/macro-calendar/interpretation/calendarEventInterpretationGenerator'
+import {
+  calendarInterpretationDshTimeoutMs, createCalendarInterpretationDshInvoke, type CalendarInterpretationDshRuntime
+} from '../intelligence/macro-calendar/interpretation/calendarInterpretationDshInvoke'
+import { createCalendarInterpretationIoStore, type CalendarInterpretationIoStore }
+  from '../intelligence/macro-calendar/interpretation/calendarInterpretationIoStore'
+import { MODULE_ZODIAC, dshAnalysisRoleForZodiacKey } from '../../contracts/analysisDshRoles'
+import { resolveDshRuntimeForRole } from '../intelligence/analysis/analysisDshRuntime'
 import { createMacroCalendarInterpretationService, type MacroCalendarInterpretationService }
   from '../intelligence/macro-calendar/macroCalendarEventInterpretationService'
 import { interpretationFactsOfEvent }
@@ -36,12 +43,13 @@ export function wireMacroCalendarEventInterpretation(deps: Readonly<{
    * 平台的结构化调用口（**带 providerId/modelId**）：这一层要能显式点名模型，
    * 所以不收「生成器那一侧那个不带模型字段的窄签名」。
    */
-  invoke: StructuredModelInvocationService['invoke']
   /**
-   * **显式用读者配置的分析模型**（2026-12-10 事故）：以前不传 provider/model，平台按「第一家
-   * enabled 且就绪」隐式解析，而「就绪」只看端点通没通——鉴权 401 的那家也算就绪。
-   * 边界：读不到配置时回落到平台默认解析，并记 `MI_CALENDAR_INTERPRETATION_MODEL_FALLBACK`。
+   * 旧参数：**2026-12-15 起解读不再走产品侧模型服务**（用户：「解读改走 DSH 丑牛」）。
+   * 类型与装配方照旧保留，这里**一次都不读**——与 `jobRuntime` 同一个处理方式，
+   * 免得为了删一行参数去动装配链的五个文件。
    */
+  invoke: StructuredModelInvocationService['invoke']
+  /** 同上：旧参数，已不读（模型由丑牛那只 bot 自己的配置决定）。 */
   readModel?: () => Promise<Readonly<{ providerId?: string; modelId?: string }>>
   now?: () => string
   /** 用量计数落一行结构化日志（仓库里没有用量报告设施，报告按这个 marker 聚合）。 */
@@ -76,6 +84,13 @@ export function wireMacroCalendarEventInterpretation(deps: Readonly<{
    */
   queryEventByKey?: (input: Readonly<{ eventKey: string; locale: 'zh' | 'en'; asOf: string }>) =>
     MarketCalendarEvent | undefined
+  /**
+   * 写解读正文的那只 DSH bot（默认按角色表取丑牛）：只在测试/演示装配里替换。
+   * 拿不到运行时 → 具名失败 `dsh-runtime-unavailable`，**不退回产品本地模型**。
+   */
+  resolveDshRuntime?: () => Promise<CalendarInterpretationDshRuntime | undefined>
+  /** 回执行（`mi_calendar_interpretation_io`）：不传就按本库建（与解读行同库，保留期一处说了算）。 */
+  interpretationIo?: CalendarInterpretationIoStore
 }>): MacroCalendarInterpretationService {
   const now = deps.now ?? (() => new Date().toISOString())
   /** 没试的那条一天只记一次（事件 × UTC 日 × 结果）：后台每 10 分钟重看同一批。 */
@@ -84,6 +99,11 @@ export function wireMacroCalendarEventInterpretation(deps: Readonly<{
    * **殿的写点**（用户 2026-12-11）：解读出稿时写一行工作日志，殿上才看得到「丑牛解读了哪条发布」。
    * 与播报、取证同一张表、同一只丑牛；正文不进日志，只留指针。
    */
+  /**
+   * 回执行与解读行**同一个库**：保留期、备份、删库都一起走，不跨库对账。
+   * 建表是增量且幂等（`create table if not exists`），不占 `mi_macro_calendar_migrations` 的版本。
+   */
+  const interpretationIo = deps.interpretationIo ?? createCalendarInterpretationIoStore(deps.database)
   const interpretationWorkLog = deps.workLogWrites ?? createWorkLogWritePoints({
     database: deps.database, workLog: createWorkLogStore(deps.database)
   })
@@ -178,7 +198,20 @@ export function wireMacroCalendarEventInterpretation(deps: Readonly<{
     },
     generator: createCalendarInterpretationGenerator({
       database: deps.database, now,
-      invoke: withAnalysisModel(deps.invoke, deps.readModel, deps.log),
+      /**
+       * **换调用点，不加开关**（用户 2026-12-15）：解读正文由 DSH 丑牛写，产品侧模型服务不再参与。
+       * 失败一律具名（`dsh-runtime-unavailable` / `dsh-invoke-failed` / 端口自己的码），
+       * 没有「悄悄退回本地模型」这条暗路——回退靠 revert 这一笔。
+       */
+      invoke: createCalendarInterpretationDshInvoke({
+        resolveRuntime: deps.resolveDshRuntime ?? calendarInterpretationDshRuntime,
+        timeoutMs: calendarInterpretationDshTimeoutMs,
+        io: interpretationIo,
+        ...(deps.log === undefined ? {} : {
+          log: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) =>
+            deps.log?.(level, event, fields)
+        })
+      }),
       // 诊断走装配注入的日志出口（console.log 进不了 app.log，2026-12-11 真机）。
       ...(deps.log === undefined ? {} : {
         log: (level, event, fields) => deps.log!(level, event, fields)
@@ -270,6 +303,19 @@ export function interpretationObjectOf(
   if (name === '') return undefined
   const period = interpretationPeriodLabelOf(entry.periodKey)
   return period === undefined ? name : `${name} · ${period} 期`
+}
+
+/**
+ * 写解读正文的那只 bot：`MODULE_ZODIAC['macro-calendar']` → 角色表里的丑牛（2026-12-10 移交，
+ * 角色键 `calendarBroadcast`）。**认不出就返回 undefined**——调用方落 `dsh-runtime-unavailable`，
+ * 不许拿「默认那只 bot」顶上（那会让读者看到别人的署名）。
+ */
+export function calendarInterpretationDshRuntime(): Promise<CalendarInterpretationDshRuntime | undefined> {
+  const zodiacKey = MODULE_ZODIAC['macro-calendar']
+  if (zodiacKey === undefined) return Promise.resolve(undefined)
+  const role = dshAnalysisRoleForZodiacKey(zodiacKey)
+  if (role === undefined) return Promise.resolve(undefined)
+  return resolveDshRuntimeForRole(role.agentId).catch(() => undefined)
 }
 
 export function withAnalysisModel(

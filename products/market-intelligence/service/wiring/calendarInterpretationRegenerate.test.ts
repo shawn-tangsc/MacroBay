@@ -40,10 +40,22 @@ function harness() {
   const text = '美国 10 月 CPI 同比 3.2%，高于预期 3.1%，也高于前值 3.0%。后续关注核心分项是否继续回落。'
   const invoke = (async () => ({ ok: true as const, output: { text }, providerId: 'p', modelId: 'm',
     trace: { taskId: 't', durationMs: 1 } })) as unknown as StructuredModelInvocationService['invoke']
+  // 解读正文自 2026-12-15 起由 DSH 丑牛写（用户：改走 DSH 丑牛）。这条用例给一个「秒回正文」的
+  // 假端口；产品侧模型服务那个假 invoke 仍然传（装配签名留着它），但这条链一次都不会碰它。
+  const resolveDshRuntime = async () => ({
+    port: {
+      invoke: async () => ({
+        outcome: { state: 'completed' as const, runId: 'run-1', text },
+        runId: 'run-1', mode: 'terminal' as const, fieldNames: ['output'], replayed: false
+      }),
+      startFreshPart: async () => ({ state: 'not-started' as const, code: 'dsh-new-part-unsupported' as const })
+    },
+    botId: 'session-ox'
+  })
   const service = wireMacroCalendarEventInterpretation({
     repository: { getEffectiveEventAsOf: () => revision(), listEffectiveMonthAsOf: () => [] } as never,
     // 每次调用往后走一秒：真实时钟下两次生成的 occurredAt 不同（殿行按 (work_key, occurred_at) 幂等）。
-    database: calendar, invoke, now: (() => {
+    database: calendar, invoke, resolveDshRuntime, now: (() => {
       let tick = 0
       return () => new Date(Date.parse(now) + (tick += 1) * 1_000).toISOString()
     })(),

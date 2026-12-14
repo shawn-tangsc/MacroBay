@@ -9,7 +9,7 @@ import {
   type CalendarInterpretationFailureCode, type CalendarInterpretationValues
 } from './calendarEventInterpretationPolicy'
 import {
-  calendarInterpretationMessages, type CalendarInterpretationEnvelope, type CalendarInterpretationLocale
+  calendarInterpretationTaskMessages, type CalendarInterpretationEnvelope, type CalendarInterpretationLocale
 } from './calendarEventInterpretationEnvelope'
 import { readCalendarInterpretation, readLatestCalendarInterpretation, writeCalendarInterpretation }
   from './calendarEventInterpretationStore'
@@ -66,16 +66,39 @@ export type CalendarInterpretationGeneratorDeps = Readonly<{
     /** 没收到响应时底层错误的归类（`timeout` / `dns` / `refused` / `tls` / `reset` / `unknown`）。 */
     transportErrorKind?: string
     /** 非 2xx 响应体的前 200 字（**先脱敏再截断**）：服务端原话是 401 与 402 的唯一区别。 */
-    bodyPreview?: string }>) => void
+    bodyPreview?: string
+    /** **调用点的具名明细码**（`dsh-runtime-unavailable` / `dsh-invoke-failed` / DSH 自己的码）。 */
+    detailCode?: string }>) => void
 }>
 
-type CalendarInterpretationInvoke = (
+/**
+ * 一次调用的**身份**（事件键 + 数据指纹 + 语言 + 版本）：幂等键与回执行都从它取，
+ * 调用方另算一份就会出现「同一份数据两个 key」。
+ */
+export type CalendarInterpretationCallIdentity = Readonly<{
+  eventKey: string
+  dataKey: string
+  locale: CalendarInterpretationLocale
+  generation: number
+}>
+
+/**
+ * 调用的回执：平台结果 + **具名明细码**（`dsh-runtime-unavailable` / `dsh-invoke-failed` …）。
+ *
+ * 读者面的失败档仍是平台闭集（`errorCode`），明细码只进日志、回执行与用量行——
+ * 三类并成一个 `model-unavailable` 之后，真因只剩这一栏能说清（2026-12-10 真机的教训）。
+ */
+export type CalendarInterpretationInvokeResult =
+  StructuredModelTaskResult<{ text: string }> & Readonly<{ failureDetailCode?: string }>
+
+export type CalendarInterpretationInvoke = (
   request: Readonly<{
     taskId: string
+    identity: CalendarInterpretationCallIdentity
     messages: { role: 'system' | 'user'; content: string }[]
     parse: (value: unknown) => { text: string }
   }>
-) => Promise<StructuredModelTaskResult<{ text: string }>>
+) => Promise<CalendarInterpretationInvokeResult>
 
 export type CalendarInterpretationGeneration = Readonly<{
   eventKey: string
@@ -133,7 +156,7 @@ export function createCalendarInterpretationGenerator(deps: CalendarInterpretati
 
   type Evidence = Readonly<{ failureCode?: CalendarInterpretationFailureCode; upstreamCode?: string
     providerId?: string; modelId?: string; httpStatus?: number | 'none'
-    transportErrorKind?: string; bodyPreview?: string }>
+    transportErrorKind?: string; bodyPreview?: string; detailCode?: string }>
   async function run(input: CalendarInterpretationGeneration): Promise<Readonly<{
     result: CalendarInterpretationGenerationResult; attempted: boolean; evidence?: Evidence }>> {
     if (calendarInterpretationTier({
@@ -190,7 +213,12 @@ export function createCalendarInterpretationGenerator(deps: CalendarInterpretati
     let outputProbe: Readonly<{ kind: string; keys?: readonly string[]; length: number; preview: string }> | undefined
     const result = await deps.invoke({
       taskId: `market-intelligence.calendar-interpretation:${input.eventKey}:${dataKey.slice(0, 12)}` as string,
-      messages: [...calendarInterpretationMessages(frozen.envelope, input.locale)].map((message) => ({ ...message })),
+      /**
+       * 身份显式交出去（2026-12-15）：DSH 那条通道要用它做**幂等键**与回执行，
+       * 让调用点从 taskId 里反解「事件键/指纹/语言/版本」是把格式当契约。
+       */
+      identity: { eventKey: input.eventKey, dataKey, locale: input.locale, generation: input.generation ?? 1 },
+      messages: [...calendarInterpretationTaskMessages(frozen.envelope, input.locale)].map((message) => ({ ...message })),
       // 纯文本优先；平台若仍按结构化返回 `{text}` 也认——壳不再要求模型套（用户 2026-12-09）。
       parse: (value: unknown) => {
         outputProbe = probeOutputShape(value)
@@ -208,6 +236,8 @@ export function createCalendarInterpretationGenerator(deps: CalendarInterpretati
       const evidence = Object.freeze({
         failureCode,
         upstreamCode: result.errorCode,
+        // 明细码：调用点说的「为什么失败」，与 upstreamCode 分开（一个闭集档、一个原始码）。
+        ...(result.failureDetailCode === undefined ? {} : { detailCode: result.failureDetailCode }),
         ...(result.trace?.providerId === undefined ? {} : { providerId: result.trace.providerId }),
         ...(result.trace?.modelId === undefined ? {} : { modelId: result.trace.modelId }),
         /**

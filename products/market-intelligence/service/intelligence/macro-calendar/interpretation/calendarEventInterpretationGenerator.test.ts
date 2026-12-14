@@ -507,3 +507,67 @@ describe('重生成：真跑一次、写新版本、旧稿保留', () => {
     db.close()
   })
 })
+
+/**
+ * **任务消息只放任务 + 冻结读数 + 交付形状**（用户 2026-12-15：解读改走 DSH 丑牛）。
+ *
+ * 从前这里写死了「2 到 3 句、第 (3) 点写 what to watch next、只引 scheduled time」——
+ * 那等于用产品侧一套写法压住每只 bot 自己的 skill。这一条钉住它真的删了：
+ * 红证是把 `calendarInterpretationTaskMessages` 换回旧的三句，第二例立刻红
+ * （第一条消息里又出现 `what to watch next`）。
+ */
+describe('calendarEventInterpretation: 任务消息的形状', () => {
+  it('两条消息：第一条是任务与交付形状，第二条是纯 JSON 信封', async () => {
+    let seen: readonly { role: string; content: string }[] = []
+    const h = harness(async (request) => {
+      seen = request.messages
+      return await ok('美国 10 月 CPI 年率 3.2%，高于预期的 3.1%。')()
+    })
+    await h.generate()
+    expect(seen).toHaveLength(2)
+    expect(seen[0]!.role).toBe('user')
+    // 任务：点名哪条发布（事件名 · 期次）
+    expect(seen[0]!.content).toContain(facts.title)
+    expect(seen[0]!.content).toContain('2026-M10')
+    // 交付形状：纯文本 + 语言
+    expect(seen[0]!.content).toContain('纯文本')
+    expect(seen[0]!.content).toContain('简体中文')
+    // 第二条是纯 JSON：拿到的就是信封本身，不掺一句话
+    const envelope = JSON.parse(seen[1]!.content) as {
+      event: { title: string; period: string }; values: { actual?: string }
+    }
+    expect(envelope.event.title).toBe(facts.title)
+    expect(envelope.event.period).toBe('2026-M10')
+    expect(envelope.values.actual).toBe('3.2%')
+  })
+
+  it('旧的三句写死要求不许再回来（含 what to watch next）', async () => {
+    let seen: readonly { role: string; content: string }[] = []
+    const h = harness(async (request) => {
+      seen = request.messages
+      return await ok('美国 10 月 CPI 年率 3.2%。')()
+    })
+    await h.generate()
+    const all = seen.map((message) => message.content).join('\n')
+    expect(all).not.toContain('what to watch next')
+    expect(all).not.toContain('2 to 3 sentences')
+    // 不写人设：没有 system 角色那一段（人设归 bot 的 SKILL.md）。
+    expect(seen.every((message) => message.role === 'user')).toBe(true)
+  })
+
+  it('调用点的具名明细码进用量行（detailCode），不并进读者面那一档', async () => {
+    const lines: Array<Record<string, unknown>> = []
+    const h = harness(
+      async () => ({
+        ok: false as const, errorCode: 'provider-error' as const, failureDetailCode: 'dsh-run-failed',
+        trace: { taskId: 't', durationMs: 1 }
+      }),
+      (line) => { lines.push(line as unknown as Record<string, unknown>) }
+    )
+    const result = await h.generate()
+    expect(result).toMatchObject({ state: 'failed', failureCode: 'provider-error' })
+    expect(lines.find((line) => line.failureCode !== undefined)).toMatchObject({
+      failureCode: 'provider-error', upstreamCode: 'provider-error', detailCode: 'dsh-run-failed'
+    })
+  })
+})
