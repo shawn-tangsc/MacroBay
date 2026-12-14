@@ -1,4 +1,5 @@
 {
+  "apps/desktop-shell/src/renderer/src/shell/settings/ai-roles/agentRolesSettings.css :: .agent-role-failure": 1,
   "apps/desktop-shell/src/renderer/src/styles.css :: .agent-chat-trace-failure": 1,
   "apps/desktop-shell/src/renderer/src/styles.css :: .agent-chat-trace-failure__message": 1,
   "apps/desktop-shell/src/renderer/src/styles.css :: .agent-gateway-route__state[data-state='error']": 1,
@@ -38,6 +39,7 @@
   "apps/desktop-shell/src/renderer/src/styles.css :: .web-search-api-key-error": 1,
   "apps/desktop-shell/src/renderer/src/styles.css :: .web-search-drawer-error": 1,
   "apps/desktop-shell/src/renderer/src/styles.css :: .web-search-summary-warning": 1,
+  "products/market-intelligence/desktop/features/industry/market-sentiment/zodiacDetail/fearGreedDetail.css :: .fear-greed-detail__band": 1,
   "products/market-intelligence/desktop/features/macro/economic-calendar/economicCalendar.css :: .mi-economic-calendar__values [data-market-value='surprise'][data-surprise='miss'] strong": 1,
   "products/market-intelligence/desktop/features/macro/economic-calendar/economicCalendar.css :: .mi-economic-calendar__values .mi-calendar-value__error": 1,
   "products/market-intelligence/desktop/pages/intelligence/broadcastAttempts.css :: .mi-broadcast-attempts__failure-code": 1,
@@ -51,6 +53,8 @@
   "products/market-intelligence/desktop/pages/intelligence/macroIndicatorDrawer.css :: .mk-today-star": 1,
   "products/market-intelligence/desktop/pages/intelligence/marketAnalysisWorkspace.css :: .mi-analysis-timeline__mask-body p[role=\"alert\"]": 1,
   "products/market-intelligence/desktop/pages/intelligence/marketAnalysisWorkspace.css :: .mi-analysis-timeline__settings-error": 1,
+  "products/market-intelligence/desktop/pages/intelligence/zodiacHall/postRunDetail/postRunDetail.css :: .post-run__status[data-tone='bad'] > span:first-child": 1,
+  "products/market-intelligence/desktop/pages/intelligence/zodiacHall/postRunDetail/postRunDetail.css :: .post-run__tl-res[data-tone='bad']": 1,
   "products/market-intelligence/desktop/settings/intelligence-sources/intelligence-sources.css :: .intelligence-source-avatar[data-readiness='planned']": 1,
   "products/market-intelligence/desktop/settings/intelligence-sources/intelligence-sources.css :: .intelligence-translation-meta small[data-tone='error']": 1,
   "products/market-intelligence/desktop/settings/intelligence-sources/sync-run-section.css :: .mi-sync-run__grid--aggregate span[data-has-failures='true']": 1
