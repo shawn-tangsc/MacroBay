@@ -23,7 +23,8 @@
 import type { McpServerTool } from '../../../mcp/server'
 import { CHIEF_NAME } from '../bypassEmbed/bypassEmbedDsBotNames'
 import { groupTaskRooms } from '../bypassEmbed/bypassEmbedGroupTaskRooms'
-import { postReviseRunnerOf, postRevisionTargetOf } from '../bypassEmbed/bypassEmbedPostGenerationRunner'
+import { postReviseRunnerOf, postRevisionTargetOf, recordPostRevisionChannel } from '../bypassEmbed/bypassEmbedPostGenerationRunner'
+import { soleInFlightChannelTurn } from '../../../ai/agent-platform/channels/currentChannelTurn'
 import { latestPostWorkKey, postWorkKeyOfTicket } from './generatePostTool'
 
 /** 这一单的「回原群改稿」所需事实（产品侧投影：从 mi_work_log 那条记录的 detailRef 取）。 */
@@ -135,6 +136,13 @@ export function createRevisePostTool(deps: RevisePostToolDeps = {}): McpServerTo
           true
         )
       }
+      /**
+       * 记下这一单的频道会话（2026-12-15 拍 C）：改版审过之后要让祖师爷发回**这条频道会话**。
+       * 只在这一刻拿得到（频道回合还开着）；拿不到就如实不记，之后 publish_revision 会回「没记频道」。
+       */
+      const turn = soleInFlightChannelTurn()
+      if (turn === null) deps.log?.('post-revise-channel-missing', { workKey })
+      else deps.log?.('post-revise-channel-recorded', { workKey, recorded: recordPostRevisionChannel(workKey, { conversationKey: turn.conversationKey }) })
       deps.log?.('post-revise-sent', { hasRoomName: (target.roomName ?? '') !== '' })
       /**
        * 受理即返回（与 generate_post 同款）：续单那段在后台盯群、等到审稿结论后写第 N+1 版。

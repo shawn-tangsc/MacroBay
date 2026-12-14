@@ -23,6 +23,7 @@ const harness = (input: Readonly<{
   const appended: Array<{ version: number; title: string; body: string; feedback: string; review: string }> = []
   const pushed: Array<{ version: number; title: string }> = []
   const woken: string[] = []
+  const handed: Array<{ version: number; title: string; body: string }> = []
   let polls = 0
   let nowMs = 0
   const sleeps: number[] = []
@@ -41,6 +42,7 @@ const harness = (input: Readonly<{
       readRoom: async () => { polls += 1; return input.rows(polls) },
       appendVersion: (entry) => { appended.push({ version: entry.version, title: entry.title, body: entry.body, feedback: entry.feedback, review: entry.review }) },
       ...(input.push === true ? { pushRevision: async ({ version, title }) => { pushed.push({ version, title }) } } : {}),
+      handoffRevision: async ({ version, title, body }) => { handed.push({ version, title, body }) },
       wakeReviewer: async ({ text }) => { woken.push(text) },
       sleep: async (ms) => { sleeps.push(ms); nowMs += ms },
       now: () => nowMs,
@@ -48,7 +50,7 @@ const harness = (input: Readonly<{
       timeoutMs: input.timeoutMs ?? 10 * MIN
     }
   )
-  return { result, appended, pushed, woken, sleeps, polls: () => polls }
+  return { result, appended, pushed, handed, woken, sleeps, polls: () => polls }
 }
 
 describe('续单闭环（2026-12-15 真机：写手改完只贴在群里，读者什么都没收到）', () => {
@@ -81,6 +83,23 @@ describe('续单闭环（2026-12-15 真机：写手改完只贴在群里，读�
   })
 })
 
+describe('C：改版交给祖师爷（不直接推频道）', () => {
+  it('审过 → 第 N+1 版写进记录后**交给祖师爷**（handoff 一次），不走旧的直接推送', async () => {
+    const h = harness({
+      rows: (poll) => poll === 1
+        ? [{ speaker: '墨鳞 · 观点评论', text: '【标题】新标题\n【正文】新正文' } as never]
+        : [{ speaker: '巳蛇 · 新闻编辑部', text: '【审正文】结论：过。', at: 't2' }],
+      push: true
+    })
+    const outcome = await h.result
+    expect(outcome.ok).toBe(true)
+    expect(h.appended[0]!.version).toBe(3)
+    expect(h.handed).toEqual([{ version: 3, title: '新标题', body: '新正文' }])
+    // 两路只能发一条：交给祖师爷时不再走旧的直接推送。
+    expect(h.pushed).toHaveLength(0)
+  })
+})
+
 describe('续单运行时 runPostRevise', () => {
   it('① 等到审稿「发」→ 同一条记录写第 3 版，且读者原话逐字进记录', async () => {
     const h = harness({
@@ -97,7 +116,7 @@ describe('续单运行时 runPostRevise', () => {
     expect(h.appended[0]!.feedback).toBe('第二段数字不对，按 101k 改')
   })
 
-  it('② 推一次，标题带「改版 · 第 N 版」语义（版本号对得上）', async () => {
+  it('② 审过只交一次（给祖师爷），版本号与标题对得上', async () => {
     const h = harness({
       rows: (poll) => poll === 1
         ? [{ speaker: '墨鳞 · 观点评论', text: '【标题】新标题\n【正文】新正文', at: 't1' }]
@@ -106,7 +125,7 @@ describe('续单运行时 runPostRevise', () => {
     })
     const outcome = await h.result
     expect(outcome.ok).toBe(true)
-    expect(h.pushed).toEqual([{ version: 3, title: '新标题' }])
+    expect(h.handed).toEqual([{ version: 3, title: '新标题', body: '新正文' }])
   })
 
   it('③ 审稿判「不发」→ 不写版本，如实回原因', async () => {

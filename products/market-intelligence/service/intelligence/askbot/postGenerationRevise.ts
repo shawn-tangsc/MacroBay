@@ -41,6 +41,11 @@ export type PostReviseDeps = Readonly<{
   /** 推送一次「改版 · 第 N 版」；没接线就不推（不假装推过）。 */
   pushRevision?: (input: Readonly<{ version: number; title: string; body: string }>) => Promise<void>
   /**
+   * **交给祖师爷**（2026-12-15 拍 C）：审过写第 N+1 版后，平台只叫醒它、把改后全文交给它，
+   * 由它调 publish_revision 发回频道；平台自己不往频道推。
+   */
+  handoffRevision?: (input: Readonly<{ version: number; title: string; body: string }>) => Promise<void>
+  /**
    * 平台**主动叫醒审稿**（2026-12-15 真机：写手改完只贴在群里、没 @ 审稿，读者那边什么都收不到）。
    * 每出现一版新稿叫一次，不重复刷屏。
    */
@@ -142,7 +147,9 @@ export async function runPostRevise(input: PostReviseInput, deps: PostReviseDeps
       // 注意：这里 `version` 是**新版本号**（覆盖 input 里「现有版本」那个值），落库以它为准。
       deps.appendVersion({ ...input, version, title: latestPost.title, body: latestPost.body, review: row.text })
       try {
-        await deps.pushRevision?.({ version, title: latestPost.title, body: latestPost.body })
+        // 先叫醒祖师爷（C 路径）；没有这个出口才回落到旧的直接推送（过渡期不两路发）。
+        if (deps.handoffRevision !== undefined) await deps.handoffRevision({ version, title: latestPost.title, body: latestPost.body })
+        else await deps.pushRevision?.({ version, title: latestPost.title, body: latestPost.body })
       } catch (error) {
         deps.log?.('post-revise-push-failed', { workKey: input.workKey, message: error instanceof Error ? error.message : String(error) })
       }

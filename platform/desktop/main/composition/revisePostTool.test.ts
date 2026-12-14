@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+
+import { setPostRevisionChannelRecorder } from '../bypassEmbed/bypassEmbedPostGenerationRunner'
+import { beginChannelTurn, endChannelTurn, forgetInFlightChannelTurns } from '../../../ai/agent-platform/channels/currentChannelTurn'
 
 import {
   createRevisePostTool,
@@ -12,7 +15,7 @@ import {
  * `revise_post`（用户 2026-12-15：把读者原话发回原群 + @群里的调度小道童一卦，由它安排改稿与审稿）。
  *
  * 五条判据，先红后绿：
- * ① 正常续单：createRoom 0 次；feedback 逐字进群消息；@ 的是写手完整显示名
+ * ① 正常续单：createRoom 0 次；feedback 逐字进群消息；@ 的是群调度小道童一卦（不是写手）
  * ② 群不在（记录里没有 roomId）→ 回「要新开一单续改」，且**不发**任何消息、不建群
  * ③ 找不到单 → 回「找不到你指的是哪一单」，不发
  * ④ 有单没写手 → 回「没有写手」，不发
@@ -41,6 +44,8 @@ const build = (input: Readonly<{
   })
   return { tool, posts, creates }
 }
+
+afterEach(() => { setPostRevisionChannelRecorder(undefined); forgetInFlightChannelTurns() })
 
 describe('revise_post', () => {
   it('① 正常续单：把读者原话逐字发进原群、@小道童一卦（不 @ 写手），不新建群', async () => {
@@ -107,5 +112,15 @@ describe('revise_post', () => {
     expect(message).not.toContain('@墨鳞')
     expect(message).toContain('读者对刚推出去那篇不满意，原话如下，请安排改稿与审稿：')
     expect(message).toContain('改')
+  })
+
+  it('频道回合里被调 → 把这一单的 conversationKey 记进记录（C 路径靠它发回频道）', async () => {
+    const recorded: Array<{ workKey: string; conversationKey: string }> = []
+    setPostRevisionChannelRecorder((workKey, ctx) => recorded.push({ workKey, conversationKey: ctx.conversationKey }))
+    beginChannelTurn({ dispatchId: 'd-r1', conversationKey: 'conv-777' })
+    const { tool } = build({ target: { roomId: 'room-1', writerName: '墨鳞 · 观点评论' }, workKey: 'postgen:某群@t' })
+    await tool.call!({ feedback: '第二段数字不对' })
+    endChannelTurn('d-r1')
+    expect(recorded).toEqual([{ workKey: 'postgen:某群@t', conversationKey: 'conv-777' }])
   })
 })

@@ -9,13 +9,19 @@
  * 2. **缺就是缺**：开工前某项是 `null` 就原样是 `null`（展示层写「未记录」），不拿正文反推；
  * 3. 查不到（没这条记录 / payload 里没有需要的块）→ 返回 undefined，调用方照实说查不到。
  */
-import { setPostRecordReader, type PostRecordView } from '@platform/desktop/main/bypassEmbed/bypassEmbedPostGenerationRunner'
+import {
+  setPostRecordReader,
+  setPostRevisionChannelRecorder,
+  setPostRevisionDeliveryRecorder,
+  setPostRevisionDraftReader,
+  type PostRecordView
+} from '@platform/desktop/main/bypassEmbed/bypassEmbedPostGenerationRunner'
 import { allAgentRoles } from '../../../contracts/agentRoles'
 import { setPostRevisionTargetReader, type PostRevisionTarget } from '@platform/desktop/main/bypassEmbed/bypassEmbedPostGenerationRunner'
 
 import type { WorkLogStore } from '../store/workLogStore'
 
-type DetailReader = Pick<WorkLogStore, 'detail'>
+type DetailReader = Pick<WorkLogStore, 'detail'> & Partial<Pick<WorkLogStore, 'appendWorkLog'>>
 
 const textOf = (value: unknown): string => (typeof value === 'string' ? value : '')
 
@@ -71,6 +77,56 @@ function deliveryOf(payload: Readonly<Record<string, unknown>>): string | undefi
 }
 
 export function registerPostRecordReader(input: Readonly<{ workLog: DetailReader }>): void {
+  /**
+   * 续单改版回频道（用户 2026-12-15 拍 C）：三件事都写这一条记录，不新开单/群。
+   * 记录只能在这里写（平台不碰库）：记频道上下文、读待发改版、写投递结果。
+   */
+  const appendVersionWith = (workKey: string, patch: Readonly<Record<string, unknown>>): void => {
+    const append = input.workLog.appendWorkLog
+    if (append === undefined) return
+    const latest = input.workLog.detail(workKey).items.at(-1)
+    if (latest === undefined) return
+    const base = (latest.payload ?? {}) as Readonly<Record<string, unknown>>
+    append({
+      workKey,
+      revision: latest.revision + 1,
+      actorKey: latest.actorKey,
+      eventKind: latest.eventKind,
+      status: latest.status,
+      occurredAt: latest.occurredAt,
+      recordedAt: new Date().toISOString(),
+      titleKey: latest.titleKey,
+      titleParams: latest.titleParams,
+      detailRef: { ...latest.detailRef },
+      payload: { ...base, ...patch } as never
+    } as never)
+  }
+  setPostRevisionChannelRecorder((workKey, ctx) => {
+    appendVersionWith(workKey, { reviseChannel: { ...ctx } })
+  })
+  setPostRevisionDraftReader((workKey) => {
+    const latest = input.workLog.detail(workKey).items.at(-1)
+    if (latest === undefined) return undefined
+    const payload = (latest.payload ?? {}) as Readonly<Record<string, unknown>>
+    const post = typeof payload.post === 'object' && payload.post !== null ? payload.post as Record<string, unknown> : {}
+    const revise = typeof payload.revise === 'object' && payload.revise !== null ? payload.revise as Record<string, unknown> : {}
+    const channel = typeof payload.reviseChannel === 'object' && payload.reviseChannel !== null ? payload.reviseChannel as Record<string, unknown> : {}
+    const delivery = typeof payload.delivery === 'object' && payload.delivery !== null ? payload.delivery as Record<string, unknown> : {}
+    return {
+      workKey,
+      version: typeof revise.version === 'number' ? revise.version : latest.revision,
+      title: textOf(post.title),
+      body: textOf(post.body),
+      ...(textOf(channel.conversationKey) === '' ? {} : { conversationKey: textOf(channel.conversationKey) }),
+      delivered: delivery.state === 'sent'
+    }
+  })
+  setPostRevisionDeliveryRecorder((workKey, state, reason) => {
+    appendVersionWith(workKey, {
+      delivery: { state, channel: 'phone', at: new Date().toISOString(), ...(reason === undefined ? {} : { reason }) }
+    })
+  })
+
   setPostRecordReader((workKey: string): PostRecordView | undefined => {
     const detail = input.workLog.detail(workKey)
     const items = detail.items

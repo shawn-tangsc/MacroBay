@@ -8,8 +8,9 @@ import { wireSubmitDeliveryPorts } from './submitDeliveryPorts'
 import { wirePostGenerationFallbackFinish } from './postGenerationFallbackFinish'
 import { wireNewsWorkflow } from './wireNewsWorkflow'
 import { wirePostBoard } from './wirePostBoard'
-import { postGenerationNotificationOfRevision } from './postGenerationNotifier'
 import { wirePostRevise } from './wirePostRevise'
+import { wakeBypassBotByName } from '@platform/desktop/main/bypassEmbed/bypassEmbedWakeBot'
+import { CHANNEL_BOT_NAME } from '@platform/desktop/main/bypassEmbed/bypassEmbedDsBotNames'
 
 type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 
@@ -88,19 +89,23 @@ export function wireAskBotWorkflows(input: Readonly<{
     ...(input.submitNotification === undefined ? {} : { submitNotification: input.submitNotification })
   }))
   /**
-   * 续单改稿（2026-12-15 用户：「祖师爷拿来的反馈丢进群后，要还给祖师爷」）：
-   * 这里注册的这份**带推送**——审过写第 N+1 版后真的推回频道；平台启动时 bootstrap 里那份
-   * 不带推送的注册会被这一份覆盖（后注册为准），所以改版不会再只写进记录。
+   * 续单改稿（2026-12-15 用户拍 C）：「祖师爷拿来的反馈丢进群后，要还给祖师爷」。
+   * 审过写第 N+1 版后**不往频道推**：平台只叫醒祖师爷，把单号与改后全文交给它，
+   * 由它调 `publish_revision` 发回频道（署名是它）。叫醒失败只留痕，不假装交过。
    */
   wirePostRevise({
     workLog: input.workLog,
-    ...(input.submitNotification === undefined ? {} : {
-      pushRevision: async ({ version, title, body, roomName }) => {
-        await input.submitNotification!(postGenerationNotificationOfRevision({
-          at: new Date().toISOString(), version, title, body, ...(roomName === undefined ? {} : { roomName })
-        }))
-      }
-    }),
+    handoffRevision: async ({ workKey, version, title, body }) => {
+      const text = [
+        `改版已过审：第 ${String(version)} 版（单号 ${workKey}）。`,
+        `改后标题：${title}`,
+        `改后正文：\n${body}`,
+        '请调 `publish_revision({ workKey })` 发到读者频道；发完回一句「已发」即可，**不要把改后正文再贴一遍**（频道里只该有一条改版）。'
+      ].join('\n')
+      const outcome = await wakeBypassBotByName({ botName: CHANNEL_BOT_NAME, text, idempotencyKey: `revision-wake:${workKey}:v${String(version)}` })
+      if (!outcome.ok) input.log?.('warn', 'post-revise-wake-failed', { reason: outcome.code })
+      else input.log?.('info', 'post-revise-wake-sent', { workKey, version })
+    },
     ...(input.log === undefined ? {} : { log: input.log })
   })
   wireNewsWorkflow({

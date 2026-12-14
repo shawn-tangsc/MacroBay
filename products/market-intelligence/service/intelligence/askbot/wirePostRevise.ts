@@ -26,8 +26,8 @@ const textOf = (value: unknown): string => (typeof value === 'string' ? value : 
 export function wirePostRevise(input: Readonly<{
   workLog: Pick<WorkLogStore, 'detail' | 'appendWorkLog'>
   log?: LogFn
-  /** 推送一次改版；不接就不推（工具回执如实说明）。 */
-  pushRevision?: (payload: Readonly<{ version: number; title: string; body: string; workKey: string; roomName?: string }>) => Promise<void>
+  /** 把改版交给祖师爷（平台只叫醒它，由它自己调 publish_revision 发；不接就不交）。 */
+  handoffRevision?: (payload: Readonly<{ version: number; title: string; body: string; workKey: string; roomName?: string }>) => Promise<void>
   pollMs?: number
   timeoutMs?: number
 }>): void {
@@ -88,17 +88,13 @@ export function wirePostRevise(input: Readonly<{
               // 读者原话逐字进记录（零处理），版本号一并记下。
               reader: { message: feedback },
               revise: { version, readerFeedback: feedback, review, ofVersion: latest.revision },
-              // 改版推送是第二轴：有出口就记「已交给通知系统、结果未知」，不改终态。
-              ...(input.pushRevision === undefined
-                ? {}
-                : { delivery: { state: 'unconfirmed', channel: 'phone', at, reason: 'revision-push' } }),
               post: { ...(typeof payload.post === 'object' && payload.post !== null ? payload.post : {}), title, body }
             }
           } as never)
         },
-        ...(input.pushRevision === undefined ? {} : {
-          pushRevision: async ({ version, title, body }) => {
-            await input.pushRevision?.({ version, title, body, workKey, ...(roomName === '' ? {} : { roomName }) })
+        ...(input.handoffRevision === undefined ? {} : {
+          handoffRevision: async ({ version, title, body }) => {
+            await input.handoffRevision?.({ version, title, body, workKey, ...(roomName === '' ? {} : { roomName }) })
           }
         }),
         // 平台主动叫醒审稿：写手改完只贴在群里、没 @ 审稿时也不至于停住（2026-12-15 真机）。

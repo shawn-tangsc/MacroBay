@@ -17,6 +17,7 @@ import {
   hasActiveDispatchForConversation
 } from '../../../ai/agent-platform/channels/channelLateReplyLookup'
 import { setLateReplySink } from '../bypassEmbed/bypassEmbedDsBotChat'
+import { setPostRevisionChannelSender } from '../bypassEmbed/bypassEmbedPostGenerationRunner'
 import { askBotSinkFromDelivery, setAskBotAsyncDeliverySink } from './askBotAsyncDelivery'
 import { findChannelDeliveryRecords } from '../../../ai/agent-platform/channels/channelDeliveryRecordLookup'
 import { setChannelDeliveryRecordQuery } from '../mcp/channelDeliveryRecordTools'
@@ -65,6 +66,21 @@ export function wireChannelLateReplies(input: {
   })
   // 旁路那边拿到这个 sink 后，feed 上「同一个频道会话又产出一轮 bot 文本」就能交到这里。
   setLateReplySink((event) => delivery.deliver(event))
+  // 改版回频道（2026-12-15 拍 C）：祖师爷调 publish_revision 时也走这条迟到回复口，
+  // 署名是会话绑定的那只 bot（频道那只），平台不另造投递。
+  setPostRevisionChannelSender(async ({ conversationKey, text, sourceId }) => {
+    const outcome = await delivery.deliver({
+      conversationKey,
+      turnId: sourceId,
+      text,
+      source: { sourceType: 'agent-notify', sourceId }
+    })
+    return {
+      state: outcome.state,
+      ...(outcome.state === 'skipped' ? { reason: outcome.reason } : {}),
+      ...(outcome.state === 'failed' ? { reason: outcome.code } : {})
+    }
+  })
   // `ask_bot` 超过 40 秒那条异步结果也走同一个出口（直投 origin 那条聊天），不另开一份投递。
   // 但它**绕开「有活跃派发就等」那道闸**：那是给 feed 事件防双发用的，而这一单有唯一键
   // `askbot:<requestKey>` 与自己的去重；让它等只会得到「祖师爷回合拖长 → 结果被丢掉」。

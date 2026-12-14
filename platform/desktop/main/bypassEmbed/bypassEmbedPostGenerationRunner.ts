@@ -148,6 +148,78 @@ export function postReviseRunnerOf(): PostReviseRunner | undefined {
   return reviseRunner
 }
 
+/**
+ * 续单改版**回频道**的三段（2026-12-15 用户拍 C：让祖师爷发，不让平台用通知顶）：
+ * ```
+ * ① revise_post 在频道回合里被调 → 记下这一单的 conversationKey（payload.reviseChannel）
+ * ② 审过写第 N+1 版 → 平台只「唤醒」祖师爷，把单号与改后全文交给它
+ * ③ 祖师爷调 publish_revision → 走频道迟到回复口投出（署名是频道那只 bot）
+ * ```
+ * 三个注册位都只在装配处接一次；没接就如实回「没接线」，不假装发过。
+ */
+export type RevisionChannelContext = Readonly<{ conversationKey: string }>
+
+let revisionChannelRecorder: ((workKey: string, ctx: RevisionChannelContext) => void) | undefined
+
+export function setPostRevisionChannelRecorder(next: ((workKey: string, ctx: RevisionChannelContext) => void) | undefined): void {
+  revisionChannelRecorder = next
+}
+
+export function recordPostRevisionChannel(workKey: string, ctx: RevisionChannelContext): boolean {
+  if (revisionChannelRecorder === undefined) return false
+  revisionChannelRecorder(workKey, ctx)
+  return true
+}
+
+/** 这一单「待发/已发」的改版草稿（publish_revision 读它）。 */
+export type RevisionDraftView = Readonly<{
+  workKey: string
+  version: number
+  title: string
+  body: string
+  conversationKey?: string
+  /** 这一版已经投过（state='sent'）：重复调用直接回「已发过」。 */
+  delivered: boolean
+}>
+
+let revisionDraftReader: ((workKey: string) => RevisionDraftView | undefined) | undefined
+
+export function setPostRevisionDraftReader(next: ((workKey: string) => RevisionDraftView | undefined) | undefined): void {
+  revisionDraftReader = next
+}
+
+export function postRevisionDraftOf(workKey: string): RevisionDraftView | undefined {
+  return revisionDraftReader?.(workKey)
+}
+
+/** 频道投递（装配处用迟到回复口接）；sourceId 带版本号，同一版重放不重发。 */
+export type RevisionChannelSender = (input: Readonly<{
+  conversationKey: string
+  text: string
+  sourceId: string
+}>) => Promise<Readonly<{ state: string; reason?: string }>>
+
+let revisionChannelSender: RevisionChannelSender | undefined
+
+export function setPostRevisionChannelSender(next: RevisionChannelSender | undefined): void {
+  revisionChannelSender = next
+}
+
+export function sendRevisionToChannel(input: Parameters<RevisionChannelSender>[0]): Promise<Readonly<{ state: string; reason?: string }>> | undefined {
+  return revisionChannelSender?.(input)
+}
+
+/** 投递结果写回记录（delivery 是第二轴，不改终态）。 */
+let revisionDeliveryRecorder: ((workKey: string, state: string, reason?: string) => void) | undefined
+
+export function setPostRevisionDeliveryRecorder(next: ((workKey: string, state: string, reason?: string) => void) | undefined): void {
+  revisionDeliveryRecorder = next
+}
+
+export function recordPostRevisionDelivery(workKey: string, state: string, reason?: string): void {
+  revisionDeliveryRecorder?.(workKey, state, reason)
+}
+
 /** 用例用：清空注册。 */
 export function forgetPostRevisionTargetReaderForTest(): void {
   revisionTarget = undefined
