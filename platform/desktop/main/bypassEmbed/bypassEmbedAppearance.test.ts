@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import {
   BYPASS_EMBED_BRAND_CSS,
+  BYPASS_EMBED_CALM_CSS,
   BYPASS_EMBED_BRAND_NAME,
   createBypassEmbedThemeSync,
   nativeThemeSourceFor
@@ -99,5 +100,33 @@ describe('品牌：空态欢迎块', () => {
       `content: "${BYPASS_EMBED_BRAND_NAME}"`,
       `content: "${BYPASS_EMBED_BRAND_NAME}"`
     ])
+  })
+})
+
+/**
+ * 压空转（2026-12-14）：用户口径是「耗能动画一律删掉」，但这一页是**别人的页面**，
+ * 我们只能压、不能删元素。三条判据：
+ *  - 压成一次 + 压短（次数、动画时长、转场时长三样都压）；
+ *  - **加载指示不许被压掉**（切回来 300ms 内要看得见它在转）——带加载语义的元素整条排除；
+ *  - 不是用「让它消失」省电：不写 display/visibility/animation:none。
+ */
+describe('压空转：CALM_CSS', () => {
+  it('把常驻动效压成一次、长动画与长转场压短', () => {
+    expect(BYPASS_EMBED_CALM_CSS).toContain('animation-iteration-count: 1')
+    expect(BYPASS_EMBED_CALM_CSS).toMatch(/animation-duration:\s*[\d.]+s/)
+    expect(BYPASS_EMBED_CALM_CSS).toMatch(/transition-duration:\s*[\d.]+s/)
+  })
+
+  it('不压加载指示：带加载语义的元素被 :not 排除在压缩之外', () => {
+    for (const marker of ['spin', 'load', 'progress', 'shimmer', 'aria-busy', 'progressbar']) {
+      expect(BYPASS_EMBED_CALM_CSS).toContain(marker)
+    }
+    expect(BYPASS_EMBED_CALM_CSS).toContain(':not(')
+  })
+
+  it('不是靠「让它消失」省电：不写 display:none / visibility:hidden / animation:none', () => {
+    expect(BYPASS_EMBED_CALM_CSS).not.toContain('display: none')
+    expect(BYPASS_EMBED_CALM_CSS).not.toContain('visibility: hidden')
+    expect(BYPASS_EMBED_CALM_CSS).not.toContain('animation: none')
   })
 })

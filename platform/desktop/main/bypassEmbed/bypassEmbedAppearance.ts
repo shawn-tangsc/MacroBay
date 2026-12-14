@@ -106,6 +106,30 @@ export const BYPASS_EMBED_BRAND_CSS = `
 [class*="previewBadge"] { display: none !important; }
 `
 
+/**
+ * 压空转：把**别人的页面**里常驻的动效压成一次、长动画与长转场压短（2026-12-14）。
+ *
+ * 为什么只能压、不能删：这一页是 DSH 自己的界面，DOM 不归我们；用户「耗能动画一律删掉」的口径
+ * 落到这里只能是「不让它一直转」。
+ *
+ * 三条边界：
+ * - **加载指示不压**：带加载语义的元素（spin / load / progress / shimmer、aria-busy、
+ *   role=progressbar）整条排除；判据是切回可见 300ms 内看得见它在转。
+ * - **不靠「让它消失」省电**：不写 display / visibility / animation:none —— 那是让读者以为卡死。
+ * - **先当实验**：压完量「可见空闲 60 秒 AI 视图 CPU」。掉不动就说明它贵在轮询/重渲染，
+ *   这一段整段撤掉（删本常量 + `bypassEmbedHost` 里那一处拼接），不许叠第二套压法。
+ */
+export const BYPASS_EMBED_CALM_CSS = `
+/* 旁路：压掉对方页面的常驻动效（见 platform/desktop/main/bypassEmbed/bypassEmbedAppearance.ts） */
+*:not([class*="spin" i]):not([class*="load" i]):not([class*="progress" i]):not([class*="shimmer" i]):not([aria-busy="true"]):not([role="progressbar"]) {
+  animation-duration: 0.6s !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.12s !important;
+  transition-delay: 0s !important;
+}
+`
+
 /** 主题同步：把观潮的 themeMode 落到 `nativeTheme.themeSource`（幂等，重复调用无副作用）。 */
 export function createBypassEmbedThemeSync(input: {
   getThemeMode: () => Promise<BypassEmbedThemeMode>

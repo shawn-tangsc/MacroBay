@@ -171,6 +171,8 @@ describe('覆盖注入的接线', () => {
     expect(css).toContain('[class*="signedOutMenu"]')
     expect(css).toContain('.bt-side-top .bt-brand')
     expect(css).toContain('.bt-account-menu')
+    // 2026-12-14：压空转那一段必须一起注进去，否则「隐藏即卸」之后它空转的 33.6% 一点都不会降。
+    expect(css).toContain('animation-iteration-count: 1')
     // 2026-12-11：菜单那一路不再写 CSS（按 aria-label 前缀藏会误伤同名分组），
     // 改由探针 JS 按菜单项文本判；CSS 里不许再出现「藏所有 bt-danger」的宽泛规则。
     expect(css).not.toContain('button.bt-danger[role="menuitem"]')
