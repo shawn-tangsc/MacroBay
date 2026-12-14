@@ -13,7 +13,13 @@
  * ```
  */
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationSubmitContracts'
-import { setFallbackFinishPort, type FallbackFinishResult, type FallbackFinishRequest } from '@platform/desktop/main/bypassEmbed/bypassEmbedPostGenerationFinishReports'
+import {
+  setFallbackFinishPort,
+  setFinishStateProbe,
+  type ExistingFinishState,
+  type FallbackFinishResult,
+  type FallbackFinishRequest
+} from '@platform/desktop/main/bypassEmbed/bypassEmbedPostGenerationFinishReports'
 
 import { postBodyOfStep } from '../../../contracts/postGenerationPost'
 import { workLogActorOf } from '../../../contracts/workLogActors'
@@ -40,11 +46,46 @@ export function objectOfRoomNameOf(roomName: string): string {
 
 /** 产品启动时注册进平台（记录写入归产品；平台不碰库）。 */
 export function wirePostGenerationFallbackFinish(
-  workLog: Pick<WorkLogStore, 'appendWorkLog'>,
+  workLog: Pick<WorkLogStore, 'appendWorkLog' | 'list'>,
   submitNotification?: SubmitNotification,
   log?: (event: string, fields?: Record<string, unknown>) => void
 ): void {
   setFallbackFinishPort(postGenerationFallbackFinishPortOf(workLog, submitNotification, log))
+  // 兜底前先看业务做没做：这个查询归产品（记录与投递状态都在产品库）。
+  setFinishStateProbe(postGenerationFinishStateOf(workLog))
+}
+
+/**
+ * 这一单现在的样子（只读）：业务已收口 / 已兜底过 / 稿已发出 / 还在跑 / 没记录。
+ * 只按记录判：群名从 `detailRef.groupName` 或 workKey 里认（精确或前缀），不做内容判断。
+ */
+export function postGenerationFinishStateOf(
+  workLog: Pick<WorkLogStore, 'list'>
+): (input: Readonly<{ roomName: string }>) => ExistingFinishState {
+  return (input) => {
+    const wanted = input.roomName.trim()
+    if (wanted === '') return 'none'
+    let page: ReturnType<WorkLogStore['list']>
+    try {
+      page = workLog.list({ limit: 100 })
+    } catch {
+      return 'none'
+    }
+    const hit = page.items.find((item) => {
+      const detailRef = item.detailRef as Record<string, unknown>
+      const groupName = typeof detailRef.groupName === 'string' ? detailRef.groupName.trim() : ''
+      const fromKey = item.workKey.includes(':') ? item.workKey.slice(item.workKey.indexOf(':') + 1) : item.workKey
+      const keyName = fromKey.includes('@') ? fromKey.slice(0, fromKey.lastIndexOf('@')) : fromKey
+      return groupName === wanted || keyName === wanted || groupName.startsWith(wanted) || keyName.startsWith(wanted)
+    })
+    if (hit === undefined) return 'none'
+    const payload = (hit.payload ?? {}) as Record<string, unknown>
+    if (payload.fallback !== undefined) return 'fallback-done'
+    if (hit.status === 'succeeded' || hit.status === 'refused' || hit.status === 'failed') return 'business-done'
+    const delivery = payload.delivery as Record<string, unknown> | undefined
+    if (delivery?.state === 'sent') return 'delivered'
+    return 'running'
+  }
 }
 
 export function postGenerationFallbackFinishPortOf(

@@ -8,7 +8,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import { createWorkLogStore } from '../store/workLogStore'
-import { BODY_MISSING_NOTE, FALLBACK_RECORD_NOTE, objectOfRoomNameOf, postGenerationFallbackFinishPortOf } from './postGenerationFallbackFinish'
+import { BODY_MISSING_NOTE, FALLBACK_RECORD_NOTE, objectOfRoomNameOf, postGenerationFallbackFinishPortOf, postGenerationFinishStateOf } from './postGenerationFallbackFinish'
 import { workLogPolicy } from '../../../contracts/workLog'
 
 const room = '巳蛇 · 生成帖子 · Bitcoin OG Wallet Moves 3,901 BTC 13:11:00'
@@ -72,6 +72,39 @@ describe('小道童兜底补记：正文逐字、署名不变、标清谁代报'
     const payload = JSON.parse(String(rows[0]!.payload_json)) as Record<string, unknown>
     expect(String(payload.detail)).toContain(BODY_MISSING_NOTE)
     expect((payload.fallback as Record<string, unknown>).bodySource).toBe('none')
+  })
+
+  it('①d 兜底前先看业务做没做：业务终态 / 已兜底 / 还在跑 / 没记录四种', () => {
+    const { store } = storeOf()
+    const probe = postGenerationFinishStateOf(store)
+    expect(probe({ roomName: room })).toBe('none')
+    // 业务自己收口了的记录。
+    store.appendWorkLog({
+      workKey: `postgen:${room}@2026-12-14T06:00:00.000Z`, revision: 1, actorKey: 'zodiac-snake',
+      eventKind: 'ai-action', status: 'succeeded',
+      occurredAt: '2026-12-14T06:11:00.000Z', recordedAt: '2026-12-14T06:11:00.000Z',
+      titleKey: 'pages.intelligence.portal.dashboard.workLog.title.snake.aiAction',
+      titleParams: { object: '关于〈某新闻〉的帖子' },
+      detailRef: { groupName: room },
+      payload: { kind: 'post-generation' }
+    })
+    expect(probe({ roomName: room })).toBe('business-done')
+    // 还在跑。
+    store.appendWorkLog({
+      workKey: `postgen:${room}@2026-12-14T06:30:00.000Z`, revision: 1, actorKey: 'zodiac-snake',
+      eventKind: 'ai-action', status: 'running',
+      occurredAt: '2026-12-14T06:30:00.000Z', recordedAt: '2026-12-14T06:30:00.000Z',
+      titleKey: 'pages.intelligence.portal.dashboard.workLog.title.snake.aiAction',
+      titleParams: { object: '关于〈另一条〉的帖子' },
+      detailRef: { groupName: room },
+      payload: { kind: 'post-generation' }
+    })
+    expect(probe({ roomName: room })).toBe('running')
+    // 兜底补记过。
+    postGenerationFallbackFinishPortOf(store)({ roomName: room, status: 'succeeded', detail: '完', body, at: 3 })
+    expect(probe({ roomName: room })).toBe('fallback-done')
+    // 群名少给末尾时刻也能认到（前缀）。
+    expect(probe({ roomName: room.replace(/ 13:11:00$/u, '') })).toBe('fallback-done')
   })
 
   it('② 对象取群名第三段（去掉末尾时刻），与正常记录同一句式', () => {
