@@ -223,6 +223,8 @@ export const workLogText = {
         notReported: '数据未上报',
         runningNoSteps: '还在跑，暂时没有可显示的步骤',
         emptyGroup: '暂无记录',
+        /** ⑧ 回执六项（契约 `payload.receipt`，2026-12-14 架构师定稿）：定长、原文、不切不截。 */
+        receipt: { 爆点: '爆点', 判断: '判断', 依据: '依据', 反证: '反证', 失效条件: '失效条件', 身份: '身份' },
         /** 过程行：这一棒一共交过几次（用户 2026-12-14：光秃秃的「×5」看不懂）。 */
         stepTimes: '交过 {count} 次',
         narrative: {
@@ -237,7 +239,7 @@ export const workLogText = {
         unrecordedWhy: { field: '库里没有这个字段', run: '这一单没记', fieldShort: '字段未落' },
         group: {
           prep: '开工前', products: '产物', collab: '群与协作', deliver: '发布与投递', fail: '失败四件',
-          judgement: '判断', material: '素材', outline: '大纲', review: '审稿'
+          judgement: '判断', material: '素材', outline: '大纲', review: '审稿', receipt: '回执'
         },
         prep: {
           material: '素材', question: '问题', audience: '受众与标的', conduction: '传导', readings: '关键读数',
@@ -527,6 +529,7 @@ export const workLogText = {
         notReported: 'Data not reported',
         runningNoSteps: 'Still running; no steps to show yet',
         emptyGroup: 'No records yet',
+        receipt: { 爆点: 'Hook', 判断: 'The call', 依据: 'Evidence', 反证: 'Counter-evidence', 失效条件: 'Invalidation', 身份: 'Identity' },
         stepTimes: 'submitted {count} times',
         narrative: {
           judgment: 'The call', why: 'Why we think so', transmit: 'How it reaches the money',
@@ -539,7 +542,7 @@ export const workLogText = {
         unrecordedWhy: { field: 'The database has no such field', run: 'This run did not record it', fieldShort: 'field not landed' },
         group: {
           prep: 'Before work', products: 'Products', collab: 'Group', deliver: 'Delivery', fail: 'Failures',
-          judgement: 'Judgement', material: 'Material', outline: 'Outline', review: 'Reviews'
+          judgement: 'Judgement', material: 'Material', outline: 'Outline', review: 'Reviews', receipt: 'Receipt'
         },
         prep: {
           material: 'Material', question: 'Question', audience: 'Audience', conduction: 'Transmission', readings: 'Readings',

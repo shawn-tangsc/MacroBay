@@ -98,6 +98,13 @@ const LABELS: Readonly<Record<string, string>> = Object.freeze({
   [POST_RUN_TEXT.judgement.styleDefaultedNote]: '初判没定体裁，按默认走',
   [POST_RUN_TEXT.judgement.form.opinionComment]: '观点评论',
   [POST_RUN_TEXT.stepTimes]: '交过 {count} 次',
+  [POST_RUN_TEXT.group.receipt]: '回执',
+  [POST_RUN_TEXT.receipt.爆点]: '爆点',
+  [POST_RUN_TEXT.receipt.判断]: '判断',
+  [POST_RUN_TEXT.receipt.依据]: '依据',
+  [POST_RUN_TEXT.receipt.反证]: '反证',
+  [POST_RUN_TEXT.receipt.失效条件]: '失效条件',
+  [POST_RUN_TEXT.receipt.身份]: '身份',
   [POST_RUN_TEXT.judgement.style]: '体裁',
   [POST_RUN_TEXT.fail.stepUnknown]: '未知步骤',
   [POST_RUN_TEXT.material.fact]: '事实句',
@@ -427,11 +434,13 @@ describe('按项收的接线（2026-12-13 真机「一个都没抓到」）', ()
      * 这里只数开工前那 12 行（按项名认行），它们一行都不许是「未记录」。
      */
     const dialog = [...document.body.querySelectorAll('[role="dialog"]')].at(-1)
-    const names = new Set(Object.keys(prep))
-    const prepRows = [...(dialog?.querySelectorAll('.post-run__kv') ?? [])]
-      .filter((row) => names.has(row.querySelector('.post-run__k')?.textContent ?? ''))
-    expect(prepRows, '开工前应有 12 行').toHaveLength(12)
-    for (const row of prepRows) {
+    // 只在「开工前」那一组里数（回执组也有「身份」这个项名，别把两组的行混起来数）。
+    const prepHeader = [...(dialog?.querySelectorAll('.ant-collapse-header') ?? [])].find((node) => (node.textContent ?? '').startsWith('开工前'))
+    const prepBody = prepHeader?.closest('.ant-collapse-item')?.querySelector('.collapsible-group__body')
+    // 组里就是那 12 行（顺序固定），一行都不许是「未记录」。
+    const rows = [...(prepBody?.querySelectorAll('.post-run__kv') ?? [])]
+    expect(rows, '开工前应有 12 行').toHaveLength(12)
+    for (const row of rows) {
       expect(row.querySelector('.post-run__unrec'), `「${row.querySelector('.post-run__k')?.textContent ?? ''}」被误报成未记录`).toBeNull()
     }
   })
@@ -552,7 +561,7 @@ describe('十一棒定稿（2026-12-14 界面设计规格）批 1', () => {
     expect(text).not.toContain('失败四件')
 
     // 新行（schema:2）整组空：一行「暂无记录」。
-    const fresh = mount(item({ kind: 'post-generation', schema: 2, steps: [], post: { title: '某帖', body: '正文' }, ok: true, detail: '通过', seconds: 3 }))
+    const fresh = mount(item({ kind: 'post-generation', schema: 2, steps: [], post: { title: '某帖', body: '正文' }, receipt: null, ok: true, detail: '通过', seconds: 3 }))
     expect(fresh).toContain('暂无记录')
     expect(fresh).not.toContain('库里没有这个字段')
   })
@@ -1043,5 +1052,59 @@ describe('过程行的「谁」列要放得下全长角色名（用户 2026-12-1
     const whoRule = /\.post-run__tl-who\s*\{[^}]*\}/u.exec(css)?.[0] ?? ''
     expect(whoRule).toContain('white-space: nowrap')
     expect(whoRule).toContain('text-overflow: ellipsis')
+  })
+})
+
+describe('⑧ 回执（契约 payload.receipt，2026-12-14 架构师 §4.2）', () => {
+  const base = {
+    kind: 'post-generation', schema: 2,
+    post: { title: '某帖标题', body: '正文第一段。', source: 'structured' },
+    ok: true, detail: '通过', seconds: 20
+  }
+  const groupText = (label: string): string => {
+    const header = [...document.body.querySelectorAll('.ant-collapse-header')].find((node) => (node.textContent ?? '').startsWith(label))
+    const item = header?.closest('.ant-collapse-item')
+    return item?.querySelector('.collapsible-group__body')?.textContent ?? ''
+  }
+  const receipt = { 爆点: '法院按下暂停键', 判断: '钱短期拿不回', 依据: '清算人不受理索赔', 反证: '若清算人改变态度', 失效条件: '6 日调查结果', 身份: '位在 BitMart 里的读者' }
+
+  it('放在 ⑦ 审稿之后、发布之前；六行定长、值原文、多行不截断', () => {
+    registerSnakeHallDetailContent()
+    mount(item({ ...base, receipt: { ...receipt, 依据: '第一行依据\n第二行依据' } }))
+    const labels = [...document.body.querySelectorAll('.ant-collapse-header')].map((node) => (node.textContent ?? '').replace(/\d+$/u, ''))
+    const review = labels.indexOf('审稿')
+    const receiptAt = labels.indexOf('回执')
+    const deliver = labels.indexOf('发布')
+    expect(receiptAt).toBeGreaterThan(review)
+    expect(deliver).toBeGreaterThan(receiptAt)
+    const text = groupText('回执')
+    for (const value of [receipt.爆点, receipt.判断, receipt.反证, receipt.失效条件, receipt.身份]) expect(text).toContain(value)
+    expect(text).toContain('第一行依据')
+    expect(text).toContain('第二行依据')
+  })
+
+  it('三种缺态分开：整块 null → 一行「暂无记录」；六键全 null → 逐行「这一单没记」；老行没有这个键 → 字段未落', () => {
+    registerSnakeHallDetailContent()
+    mount(item({ ...base, receipt: null }))
+    expect(groupText('回执')).toContain('暂无记录')
+
+    mount(item({ ...base, receipt: { 爆点: null, 判断: null, 依据: null, 反证: null, 失效条件: null, 身份: null } }))
+    const blank = groupText('回执')
+    expect(blank.match(/这一单没记/gu)?.length ?? 0).toBe(6)
+    expect(blank).not.toContain('库里没有这个字段')
+
+    mount(item({ ...base, receipt: undefined }))
+    expect(groupText('回执')).toContain('库里没有这个字段')
+  })
+
+  it('成品按契约分档：新行有 post 但正文空 → 这一单没记；老行没有 post → 字段未落', () => {
+    registerSnakeHallDetailContent()
+    mount(item({ ...base, post: { title: '', body: '', source: 'structured' }, receipt: null }))
+    const fresh = document.body.textContent ?? ''
+    expect(fresh).toContain('这一单没记')
+    expect(fresh).not.toContain('库里没有这个字段')
+
+    mount(item({ kind: 'post-generation', steps: [], receipt: null, ok: true, detail: '通过', seconds: 9 }))
+    expect(document.body.textContent ?? '').toContain('库里没有这个字段')
   })
 })

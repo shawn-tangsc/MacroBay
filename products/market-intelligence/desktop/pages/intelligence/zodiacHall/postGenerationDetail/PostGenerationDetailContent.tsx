@@ -39,7 +39,7 @@ import '../postRunDetail/postRunDetail.css'
  * 新行键是 `null` → 中性「这单没记」；读不到 → 块级错误态（本页现在只有申猴判读有这条）。
  *
  * 八块＝阅读顺序：① 正文 → 状态条 → ② 过程 → ③ 判断 → ④ 素材 → ⑤ 开工前 → ⑥ 大纲
- * → ⑦ 审稿 → ⑧ 发布 → ⑧附 失败四件（仅失败单）。组框始终在，这一轮没记录就一行「暂无记录」。
+ * → ⑦ 审稿 → ⑧ 回执 → ⑨ 发布 → 附 失败四件（仅失败单）。组框始终在，这一轮没记录就一行「暂无记录」。
  */
 export type PostGenerationReview = Readonly<{ verdict?: string; reason?: string; rounds?: string }>
 
@@ -68,12 +68,18 @@ export type PostGenerationPayload = Readonly<{
   prep?: Readonly<Record<string, string | null>> | null
   outline?: Readonly<Record<string, string | null>> | null
   reviews?: Readonly<{ card?: PostGenerationReview; draft?: PostGenerationReview; title?: PostGenerationReview }> | null
-  post?: Readonly<{ title?: string; body?: string }> | null
+  /** 成品快照（架构师 §4.3）：`body` 只认结构化正文、`title` 审标题优先，`source` 说明来路。 */
+  post?: Readonly<{ title?: string; body?: string; source?: string }> | null
+  /** 回执六项（§4.2）：整块 null＝没有正文步；六键全 null＝有正文步没交回执。 */
+  receipt?: Readonly<Record<string, string | null>> | null
   members?: readonly string[]
   handover?: string
   judgement?: Readonly<{ state?: string; text?: string; message?: string; fallback?: boolean }>
   fail?: Readonly<{ code?: string; group?: string; step?: string; last?: string }>
 }>
+
+/** 回执六项：顺序固定，键名就是契约里的项名（`payload.receipt`，2026-12-14 架构师 §4.2）。 */
+const RECEIPT_KEYS = Object.freeze(['爆点', '判断', '依据', '反证', '失效条件', '身份'] as const)
 
 /** 审稿三行：标签键 + 契约里的那把键（2026-12-14，不再读第 ⑥／⑧／⑩ 棒）。 */
 const REVIEW_ROWS = Object.freeze([
@@ -139,8 +145,20 @@ export function PostGenerationDetailContent({ detail, resolveText: resolveTextPr
   const statusLine = postGenerationStatusSegmentsOf(payload, status, resolveText, timeOf)
   const members = payload.members ?? []
   const groupName = textOf((latest.detailRef as Record<string, unknown>).groupName as string)
-  /** 契约的 `post` 是唯一来源；老行没有它就是「数据未上报」，不回退去切正文。 */
+  /**
+   * 契约的 `post` 是唯一来源（架构师 §4.3），不回退去切正文、也不从 `steps` 里解析。
+   * 缺态按契约分两档：老行没有这个键＝字段未落；新行有键但 `body` 空＝这单没交正文（中性）。
+   */
   const post = { title: textOf(payload.post?.title), body: textOf(payload.post?.body) }
+  const postMissing: MissingMode = payload.post === undefined || payload.post === null ? 'field' : 'run'
+  /**
+   * 回执（§4.2）：整块 `null` ＝ 没有正文步（组内一行「暂无记录」）；六键全 null ＝ 有正文步没交
+   * （逐行「未记录」）；老行没有 `receipt` 键 ＝ 字段未落。值原文、可多行，不切不截。
+   */
+  const receipt = payload.receipt
+  const receiptMissing: MissingMode = receipt === undefined ? 'field' : 'run'
+  const receiptValues = RECEIPT_KEYS.map((key) => ({ key, value: textOf(receipt?.[key]) }))
+  const receiptBlank = receiptValues.every((entry) => entry.value === '')
   /**
    * ⓪ 棒原文（初判）：契约没有这个字段，只有这一处还读 steps，且**只认 index === 0**。
    * 老行没有 index 时不再拿 `steps[0]` 凑——那正是「认步偏一格」的残留（界面设计 2026-12-14）。
@@ -178,7 +196,7 @@ export function PostGenerationDetailContent({ detail, resolveText: resolveTextPr
             <div className="post-run__title-row">
               {/* 标题是独立字段：有值就画一行（大一号）；这一单没写就画缺态，不留一个空 h2。 */}
               {post.title === ''
-                ? <Missing mode={missing} resolveText={resolveText} />
+                ? <Missing mode={postMissing} resolveText={resolveText} />
                 : <h2 className="post-run__post-title">{post.title}</h2>}
             </div>
             {/* 正文不封顶（用户 2026-12-13「不要有滚动条」）：抽屉自己那条滚动就够了。 */}
@@ -355,7 +373,28 @@ export function PostGenerationDetailContent({ detail, resolveText: resolveTextPr
         ) : <GroupAbsent mode={missing} resolveText={resolveText} />}
       </ExpandedGroup>
 
-      {/* ⑧ 发布：渠道／时刻／用时／手机状态（失败原因填进手机那一格）。 */}
+      {/* ⑧ 回执：六行定长（爆点／判断／依据／反证／失效条件／身份），值原文、可多行、不截断。 */}
+      <ExpandedGroup titleKey={POST_RUN_TEXT.group.receipt} metaText={String(RECEIPT_KEYS.length)} resolveText={resolveText}>
+        {receipt === null || (receipt !== undefined && receiptBlank) ? (
+          receipt === null
+            ? <GroupEmpty resolveText={resolveText} />
+            : (
+              <div className="post-run__rows">
+                {receiptValues.map((entry) => (
+                  <Line key={entry.key} labelKey={POST_RUN_TEXT.receipt[entry.key]} resolveText={resolveText} value="" missing="run" />
+                ))}
+              </div>
+            )
+        ) : (
+          <div className="post-run__rows">
+            {receiptValues.map((entry) => (
+              <Line key={entry.key} labelKey={POST_RUN_TEXT.receipt[entry.key]} resolveText={resolveText} value={entry.value} missing={receiptMissing} />
+            ))}
+          </div>
+        )}
+      </ExpandedGroup>
+
+      {/* ⑨ 发布：渠道／时刻／用时／手机状态（失败原因填进手机那一格）。 */}
       <ExpandedGroup titleKey={POST_RUN_TEXT.group.deliver} resolveText={resolveText}>
         <div className="post-run__rows">
           {/* 渠道读契约的稳定 key（现在只有 `phone`）并翻成人话；没有投递记录就「未记录」，不许自己编一个渠道。 */}

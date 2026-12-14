@@ -103,7 +103,18 @@ export const POST_RUN_TEXT = Object.freeze({
     judgement: `${BASE}.group.judgement`,
     material: `${BASE}.group.material`,
     outline: `${BASE}.group.outline`,
-    review: `${BASE}.group.review`
+    review: `${BASE}.group.review`,
+    /** ⑧ 回执：放在 ⑦ 审稿之后、发布之前（架构师 §2「⑧ 回执」）。 */
+    receipt: `${BASE}.group.receipt`
+  }),
+  /** 回执六项标签：键名就是契约里的项名，取值按项名查。 */
+  receipt: Object.freeze({
+    爆点: `${BASE}.receipt.爆点`,
+    判断: `${BASE}.receipt.判断`,
+    依据: `${BASE}.receipt.依据`,
+    反证: `${BASE}.receipt.反证`,
+    失效条件: `${BASE}.receipt.失效条件`,
+    身份: `${BASE}.receipt.身份`
   }),
   /** ③ 判断：初判＋申猴判读两小节。 */
   judgement: Object.freeze({
