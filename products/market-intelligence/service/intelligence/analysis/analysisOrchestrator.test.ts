@@ -1592,12 +1592,14 @@ describe('news line through the orchestrator (R39 C)', () => {
     expect(conclusion.causalChain).toContain('短期偏空')
     // 结构化记录整块存着，供校验/审计。
     expect(summary.newsInterpretation).toMatchObject({ analysisKind: 'news', schemaVersion: 1, itemId: 'item-1' })
-    // 市场面那三件仍不写（预测、组指针、会话摘要）。时间轴与推送**要写**：用户 2026-12-07
-    // 「都统一」——读者点出来的那条也要出现在十二生肖殿、也要推手机，触发入口不许造成行为差异。
+    // 市场面那三件仍不写（预测、组指针、会话摘要）。时间轴要写（读者点出来的那条也要进十二生肖殿）。
     expect(committed).toMatchObject({ predictions: [], recordGroupPointer: false })
     expect(committed.timeline).toBeDefined()
     expect(appendRunSummary).not.toHaveBeenCalled()
-    expect(notifyAnalysisConclusion).toHaveBeenCalledTimes(1)
+    // **推送另有一道闸（用户 2026-12-13）**：一条新闻最多一条推送，唯一路径是申猴判读写出的量级；
+    // 这次没有那几个字段（`newsPushMagnitudeOf` 未注入）→ 不推 + 一行诊断，不拿 strength 兜底。
+    // 2026-12-15 之前这里期望「入口统一，所以手动也推」，那是闸之前的口径。
+    expect(notifyAnalysisConclusion).not.toHaveBeenCalled()
   })
 
   it('shows the reader what is missing and refuses to give a direction when the model reports gaps', async () => {

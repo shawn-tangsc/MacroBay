@@ -474,15 +474,21 @@ describe('两个生肖不许同名（2026-12-03 用户报「两个都是资金�
   })
 })
 
-describe('额度观察期：不按推送额度收窄，但去重键照旧', () => {
+describe('额度与观察窗整体退役（2026-12-15 `8b2181361`）', () => {
   /**
-   * 用户 2026-12-09：「所有 AI 分析的额度暂时都给我打开，观察几天」。
-   * 推送的「同桶 30 / 模块 30」也是额度——观察期不能因为它把手机静音，
-   * 否则观察到的量会比真实可用量少一截。**同一触发键 + 同一截止时刻**的去重不在放开之列。
+   * 观察窗曾经让「同桶 30 / 模块 30」在窗口内不生效。额度与观察窗整体退役后**没有这个特例**了：
+   * 任何时刻都只看同桶那 30 条，窗口字段也不再存在（留一个 `now` 只是签名兼容，判据不读它）。
    */
-  it('still wakes the phone past both caps while the quota window is open', () => {
-    const duringObservation = '2026-12-09T00:30:00.000Z'
-    expect(analysisConclusionPushesPhone({ sentToday: { byBucket: 300, module: 300 }, now: duringObservation }))
+  it('enforces the bucket cap at any instant, and the retired window does not soften it', () => {
+    const duringFormerWindow = '2026-12-09T00:30:00.000Z'
+    const outside = '2026-11-01T00:00:00.000Z'
+    expect(analysisConclusionPushesPhone({ sentToday: { byBucket: 300, module: 300 }, now: duringFormerWindow }))
+      .toMatchObject({ phone: false, centerOnly: true, reason: 'quota-trigger-key' })
+    // 时刻不再是判据：窗外窗外一个结果。
+    expect(analysisConclusionPushesPhone({ sentToday: { byBucket: 300, module: 300 }, now: outside }))
+      .toMatchObject({ phone: false, centerOnly: true, reason: 'quota-trigger-key' })
+    // 没到桶上限时照推，哪怕模块那一列很大（模块额度已撤）。
+    expect(analysisConclusionPushesPhone({ sentToday: { byBucket: 29, module: 300 }, now: duringFormerWindow }))
       .toMatchObject({ phone: true, centerOnly: false })
   })
 })

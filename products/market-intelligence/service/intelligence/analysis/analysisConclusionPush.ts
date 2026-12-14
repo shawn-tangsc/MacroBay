@@ -184,6 +184,11 @@ export const analysisConclusionPushPolicy = Object.freeze({
    */
   excludedReasonCodes: [
     {
+      code: 'escalated-body-missing',
+      reason: '正文没抓到、先交给深读去取的那一次：它是在补材料，不是这次出现了新结论；'
+        + '取回来的那条若真有量级，会由舆情自己的门槛码（`sentiment-story-strong`）再排一次并推送。'
+    },
+    {
       code: 'manual-request',
       reason: '读者刚在界面上点的那一下：屏幕上已经有结果，再推一条手机是自说自话（手动发送另有入口）。'
     }

@@ -172,10 +172,17 @@ describe('申猴任务消息给的是短句柄，不是长 id（2026-12-07 三�
     // 句柄能还原：校验认。
     const okResult = validateNewsInterpretation(JSON.stringify(output(policyLine.factRef, policyLine.factRef)), snapshot as never, context)
     expect(okResult.ok).toBe(true)
-    // 长 id 还原不了：正是线上那条 detail（`query:…:96`）。
+    // 长 id 还原不了：**丢掉那一条读数并记下来，正文照发**（2026-12-09 起内容判定不再拦稿；
+    // 2026-12-15 之前这里期望 `ok:false` + detail 是那条长 id）。
     const badResult = validateNewsInterpretation(JSON.stringify(output(queryRef, queryRef)), snapshot as never, context)
-    expect(badResult.ok).toBe(false)
-    expect(badResult.ok === false ? badResult.detail : undefined).toBe(queryRef)
+    if (!badResult.ok) throw new Error(`expected ok, got ${badResult.rule}`)
+    // 长 id 指向的是政策/日历读数，不是市场读数：记 `news-check-not-market` 并带上那条 id，
+    // 那一条读数不进正文，其余照发（旧行为是把整条解读作废、detail 只给那条长 id）。
+    // 长 id 还原不到：盯什么与失效条件各记一条（盯什么那条带上那条 id），正文照发。
+    // 旧行为是把整条解读作废、detail 只给那条长 id。
+    expect(badResult.unchecked.map(note => note.rule)).toContain('news-watch-unresolvable')
+    expect(badResult.unchecked.map(note => note.detail)).toContain(queryRef)
+    expect(badResult.unchecked.map(note => note.rule)).toContain('news-invalidation-unresolvable')
   })
 })
 
