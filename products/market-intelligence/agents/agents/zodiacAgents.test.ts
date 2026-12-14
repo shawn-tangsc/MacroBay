@@ -227,14 +227,15 @@ describe('十二生肖智能体', () => {
     const write = readFileSync(join(SKILLS_DIR, 'publish-write', 'SKILL.md'), 'utf8')
     // 用户 2026-12-09 指出的稿子问题：元叙述开头、报告式收尾、结尾自述 → 五段结构。
     expect(write).toContain('不许写元叙述')
-    expect(write).toContain('五段')
+    expect(write).toContain('六段')
+    expect(write).toContain('旧「五段」说法作废')
     // 用户 2026-12-09：五段可以短、不可以缺；无传导时第 4 段写「值得盯哪个节点」而不是空着。
     expect(write).toContain('至少一句')
     expect(write).toContain('值得盯哪个节点')
     expect(write).toContain('预判')
     expect(write).toContain('目标价只引用')
     expect(write).toContain('不许自己算')
-    expect(write).toContain('钩子')
+    expect(write).toContain('结尾一句')
     expect(write).toContain('先判传导')
     // 用户 2026-12-09：「说人话」那九条太抽象，要给能逐条对照的句式清单。
     // 2026-12-14 用户要求抽成独立技能 plain-speech、所有 AI 共用——清单只许住在那本里，
@@ -264,7 +265,7 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('时间尺度不许压缩')
     expect(write).toContain('五年后的风险不许写成')
     // 用户 2026-12-09 改口：口语与轻粗口放开但有上限；第一人称只许「可核的量」或「带条件的推演句」。
-    expect(write).toContain('同一篇不超过 2 处')
+    expect(write).toContain('不再卡「一篇 ≤2 处」')
     expect(write).toContain('推演句')
     expect(write).toContain('必须带推算条件')
     // 用户 2026-12-11：第一人称从两种写法变三种（多了「读者本人给的真实经历」）。
@@ -314,7 +315,7 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('重仓赌命')
     expect(write).toContain('都必须是读者真会做的选择')
     expect(write).toContain('与内容真相关（正文里真出现过的标的')
-    expect(write).toContain('都不算五段')
+    expect(write).toContain('都不算六段')
     expect(write).toContain('不靠删标签侥幸')
     // 用户 2026-12-10：表情可以让眼睛歇一下，但不能替读者想——3–6 个、只在段首与结论前、不代替词、不冒充分节。
     // 断言只挑文件里唯一的那几句（「3–6 个」「emoji 代替词」在 R119／审稿对照里也有第二处）。
@@ -353,7 +354,7 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('WRITER_ID_BY_STYLE')
     expect(write).toContain('给 3 个观点候选，各一句，标依据')
     expect(write).toContain('不进结构化字段名、不进 `actor_key`')
-    expect(write).toContain('审稿别把它数成第六段')
+    expect(write).toContain('身份句不占一段')
     expect(write).toContain('不许升华、不许总结全文')
     expect(write).toContain('标题与首句分工不同')
     // 2026-12-12 真机：巳蛇给青鳞的 brief 自己写了内部名和「你说了算」——写手只读 brief，不读规则。
@@ -368,7 +369,10 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('6. 正文里有没有出处、内部角色名、栏目名、转引链？有就删。')
     expect(write).toContain('把研判换个说法发出去，等于没写')
     expect(write).toContain('说「你自己说了算」算不合格')
-    expect(write.indexOf('发稿前必过的七问')).toBeLessThan(write.indexOf('三条铁律'))
+    // 2026-12-15 裁决：七问并入「交稿前那一章」的唯一一张清单（不再置顶），三条铁律留在第 0 章开工前。
+    expect(write.indexOf('三条铁律')).toBeLessThan(write.indexOf('发稿前必过的七问'))
+    // 七问必须在「第 4 章 交稿前自查」里，不许又漂回动笔前。
+    expect(write.indexOf('第 4 章 交稿前自查')).toBeLessThan(write.indexOf('发稿前必过的七问'))
     // 2026-12-12 第一单真机四处不合格：出处带内部链、结尾推回读者、通稿腔开头、两段同义。
     expect(write).toContain('正文不写任何出处')
     expect(write).toContain('出处只进回执的「依据」项')
@@ -380,7 +384,7 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('结尾有没有推回读者')
     // 只借写法不借门：禁词表/检查脚本/评分一律不进技能。
     expect(write).toContain('不引入任何禁词表')
-    expect(write).toContain('R1–R133')
+    expect(write).toContain('R1–R134')
     // 旧句已改：一页检查单不再写「开头两句内给结果或冲突」。
     expect(write).not.toContain('开头两句内给结果或冲突')
 
@@ -400,7 +404,7 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('拿不准就不用 `$`')
     expect(write).toContain('标的用 `$CODE` 且全文只带一次')
     expect(write).toContain('末尾标签（可选）')
-    expect(write).toContain('R1–R133')
+    expect(write).toContain('R1–R134')
     // 用户 2026-12-11：金融赛道唯一的价值是经济价值——读完要知道钱怎么办。
     // 别断「这对读者的钱意味着什么」：它在 R125、检查单、审稿对照里出现多次，断它必假绿。
     expect(write).toContain('金融赛道说到底就是提供经济价值')
@@ -429,11 +433,7 @@ describe('十二生肖智能体', () => {
     // 2026-12-11 R132 并入同一节：六步链条（六步的 1／3／6 就是落—断—收），不许写成两套。
     // 2026-12-11 用户补 R132 第 0 步：观点与 2–3 条论证必须在写文前定死。
     // 2026-12-11 五问落地（2669c86a7）：技能与代码逐字对齐，旧十问文案清零。
-    // 2026-12-11 交付形状整段换成「群内协作五步」：五问是旧形态，不许与它并存。
-    expect(write).toContain('群里写完')
-    expect(write).toContain('不是 `<稿>` 里的内容＝没取到')
-    expect(write).toContain('只进记录与日志，不许用来判能不能发')
-    expect(write).toContain('群名全中文')
+    // 2026-12-15 交付整段以「每一棒交付：四步」为准（旧「群内协作五步」随旧发帖链删除）。
     expect(write).toContain('不新增 per-step 模型参数')
     expect(write).not.toContain('Q0 闸')
     expect(write).not.toContain('Q0.5')
@@ -524,24 +524,21 @@ describe('十二生肖智能体', () => {
     // 用户 2026-12-10：派单改成两轮问答——Q1 的答案手机原样投出（只交正文、纯文本），Q2 只交判断过程。
     // 每条都断正文里唯一的那句（「不写署名」在 R118 里也有，所以断「署名由殿侧在成稿之后单独加」）。
     // 用户 2026-12-11：交付形状改成分段问答（Q0–Q8），每问只交那一段、程序拼接。
-    expect(write).toContain('交付形状：群内协作（五步）')
-    expect(write).toContain('不再逐问')
+    expect(write).toContain('每一棒交付：四步')
+    expect(write).toContain('content 只放这一棒的交付物')
     expect(write).toContain('纯文本')
     // 用户 2026-12-10／12-11：出不了就回一行「不能：哪条没过＋一句原因」交回祖师爷（不投读者）；不写代号、不客套、不交半稿。
     expect(write).toContain('不能：哪条没过＋一句原因')
     expect(write).toContain('不写判据代号')
     expect(write).toContain('不写「抱歉」「稍后再试」')
     expect(write).toContain('不许交半稿')
-    expect(write).toContain('零投递')
     expect(write).toContain('不自己往频道投任何东西')
     expect(write).toContain('正文末尾没有任何署名')
     expect(write).toContain('自己再写一行署名')
     // 用户 2026-12-10 二次收口：交付形状改成「一次问完」——不再有「先答能、再等第二问」；正文不加任何前缀/标记。
     expect(write).toContain('其它一律按驳回')
-    // 用户 2026-12-11：版面由巳蛇自己定（Q0.5），两次不合规按快讯并记账。
-    expect(write).toContain('style-defaulted')
-    expect(write).toContain('群里写完')
-    expect(write).toContain('工作流不再逐问')
+    // 2026-12-14：三档与 style-defaulted 一并作废，写侧固定 form:'opinion-comment'。
+    expect(write).toContain('没有三档兜底、也不再写')
     expect(write).toContain('你那条必须自己干净、复制即发')
     // 回执统一六项（第六项身份），同一件事不许两个数：正反两条断言一起钉住。
     expect(write).toContain('六项必须齐')
