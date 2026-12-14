@@ -674,7 +674,7 @@
 }
 
 .mi-cockpit-drawer__banner--warn {
-  border-color: var(--mi-dashboard-star, var(--mi-dashboard-liquidation-2));
+  border-color: var(--mi-dashboard-liquidation-2);
   color: var(--mi-dashboard-liquidation-2);
 }
 

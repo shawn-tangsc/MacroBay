@@ -9,7 +9,7 @@
 }
 
 .mi-broadcast-attempts__batch + .mi-broadcast-attempts__batch {
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--border);
 }
 
 .mi-broadcast-attempts__batch-head {

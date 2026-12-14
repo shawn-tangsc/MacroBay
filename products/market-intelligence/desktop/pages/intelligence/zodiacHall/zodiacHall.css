@@ -136,8 +136,8 @@
 
 /* 记录被保留期清掉之后的提示：提醒性质，不是错误（读者还能看到重载后的列表）。 */
 .zodiac-hall__banner--caution {
-  color: var(--color-text-secondary);
-  background: var(--color-surface-subtle);
+  color: var(--text-secondary);
+  background: var(--surface-soft);
 }
 
 /* 列表：一行一次工作，32px；浏览器编号必须去掉 */
@@ -495,8 +495,8 @@ button.zodiac-hall__actor { font: inherit; color: inherit; text-align: left; cur
 
 /* 八步（原型「它是怎么想到的」）：每步一行，点开看那一步的结论原文。 */
 .zodiac-hall__ms-trace { display: flex; flex-direction: column; }
-.zodiac-hall__ms-steps { display: flex; flex-direction: column; gap: 2px; padding-bottom: var(--space-3, 12px); }
-.zodiac-hall__ms-step { border: 1px solid transparent; border-radius: var(--radius-sm); }
+.zodiac-hall__ms-steps { display: flex; flex-direction: column; gap: 2px; padding-bottom: 12px; }
+.zodiac-hall__ms-step { border: 1px solid transparent; border-radius: 6px; }
 .zodiac-hall__ms-step[open] { border-color: var(--border); background: var(--surface-soft); }
 .zodiac-hall__ms-step > summary {
   display: grid;
@@ -504,7 +504,7 @@ button.zodiac-hall__actor { font: inherit; color: inherit; text-align: left; cur
   gap: 8px;
   align-items: baseline;
   padding: 6px 8px;
-  border-radius: var(--radius-sm);
+  border-radius: 6px;
   list-style: none;
   cursor: pointer;
   font-size: var(--font-body);
