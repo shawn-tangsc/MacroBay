@@ -7,7 +7,7 @@ import type { MacroMarketViewState } from '../../features/industry/cross-asset/u
 import type { MacroRatesViewState } from '../../features/industry/cross-asset/useMacroRatesSnapshot'
 import { useCrossAssetObservation } from '../../features/industry/cross-asset/useCrossAssetObservation'
 import { useMacroMarketSnapshot } from '../../features/industry/cross-asset/useMacroMarketSnapshot'
-import { useMacroRatesSnapshot } from '../../features/industry/cross-asset/useMacroRatesSnapshot'
+import { resetMacroRatesReadClockForTests, useMacroRatesSnapshot } from '../../features/industry/cross-asset/useMacroRatesSnapshot'
 import { queryReadDeadlineMs } from '../../shared/ipc/queryDeadline'
 import { useDashboardDivergence } from './useDashboardDivergence'
 import { useDashboardEconomicCalendar } from './useDashboardEconomicCalendar'
@@ -106,9 +106,10 @@ describe('every read point gives up when its read never settles', () => {
     let state: MacroRatesViewState | undefined
     function Probe(): null { state = useMacroRatesSnapshot({ client: { query: hang } as never }).state; return null }
     vi.useFakeTimers()
+    resetMacroRatesReadClockForTests()
     mount(() => root!.render(createElement(Probe)))
-    // 这张卡的轮询间隔是 5 分钟：要跨过 3 轮「读挂 10 秒 + 轮询」才落终态。
-    await passDeadline(2000)
+    // 2026-12-14 起只认一个 10 秒墙钟：第一次期限到点就是终态，不再等 3 轮 × 5 分钟。
+    await passDeadline(1)
     expect(state).toBe('unavailable')
   })
 

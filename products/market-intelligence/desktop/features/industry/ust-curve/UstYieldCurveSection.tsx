@@ -1,7 +1,9 @@
+import { useEffect, useRef } from 'react'
 import type { ReactElement } from 'react'
 
 import type { MacroRatesSnapshotView } from '../../../../contracts/macro/macroRatesSnapshotContracts'
 import { UstYieldCurveCard } from './UstYieldCurveCard'
+import { logDashboardReadTrace } from '../../../shared/ipc/dashboardReadTrace'
 
 /**
  * 市场状态区里「国债收益率」这一段的装配：把页面手上的三样事实（快照、这三格读没读完、这一格有没有被读者打开）
@@ -26,6 +28,20 @@ export type UstYieldCurveSectionProps = Readonly<{
 export function UstYieldCurveSection({
   view, settled, enabled, resolveText, refresh, onEnable
 }: UstYieldCurveSectionProps): ReactElement {
+  /** 首行渲染的 trace（只记时刻，不改任何可见行为）。 */
+  const mountedAt = useRef(Date.now())
+  const firstRowLogged = useRef(false)
+  const hasReadings = view.snapshot?.state === 'available' && view.snapshot.readings.length > 0
+  useEffect(() => {
+    if (firstRowLogged.current || !hasReadings) return
+    firstRowLogged.current = true
+    logDashboardReadTrace({
+      card: 'ust-rates',
+      phase: 'first-row',
+      gate: settled ? (enabled ? 'open' : 'off') : 'pending',
+      sinceMountMs: Date.now() - mountedAt.current
+    })
+  }, [hasReadings, settled, enabled])
   return <UstYieldCurveCard
     snapshot={view.snapshot}
     state={settled ? view.state : 'loading'}

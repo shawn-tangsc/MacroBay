@@ -1,12 +1,14 @@
 // @vitest-environment happy-dom
 import { act, createElement } from 'react'
+import type { ReactElement } from 'react'
 import { createRoot } from 'react-dom/client'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { macroRatesSnapshotPublicPolicy } from '../../../../contracts/macro/macroRatesSnapshotContracts'
 import type { MacroRatesReading, MacroRatesSnapshotView } from '../../../../contracts/macro/macroRatesSnapshotContracts'
 import { resolveProductTextKey } from '../../../shared/i18n/productTextKey'
 import { UstYieldCurveSection } from './UstYieldCurveSection'
+import { resetMacroRatesReadClockForTests, useMacroRatesSnapshot } from '../cross-asset/useMacroRatesSnapshot'
 
 const series = macroRatesSnapshotPublicPolicy.series
 const copy = (key: string): string => resolveProductTextKey('zh-CN', key)
@@ -84,5 +86,67 @@ describe('国债收益率这一段的三态', () => {
     })
     expect(host.querySelector('[data-state="disabled"]')).not.toBeNull()
     unmount()
+  })
+})
+
+/**
+ * 2026-12-14 真机：桩永不返回时，卡片不许超过 10 秒还只画 spinner。
+ * 这里走的是真 hook + 真 section（不是把 `state:'unavailable'` 硬塞进去），所以测的是那条读链。
+ */
+const never = (): Promise<never> => new Promise<never>(() => undefined)
+const hangingClient = { query: never } as never
+let hangRoot: ReturnType<typeof createRoot> | undefined
+let hangHost: HTMLDivElement | undefined
+
+beforeEach(() => {
+  resetMacroRatesReadClockForTests()
+  vi.useFakeTimers()
+})
+
+afterEach(async () => {
+  await act(async () => hangRoot?.unmount())
+  hangRoot = undefined
+  hangHost?.remove()
+  hangHost = undefined
+  vi.useRealTimers()
+})
+
+function mountHungCard(): HTMLDivElement {
+  function Probe(): ReactElement {
+    const view = useMacroRatesSnapshot({ client: hangingClient })
+    return createElement(UstYieldCurveSection, { ...base, view, settled: true, enabled: true })
+  }
+  hangHost = document.createElement('div')
+  document.body.append(hangHost)
+  hangRoot = createRoot(hangHost)
+  act(() => hangRoot!.render(createElement(Probe)))
+  return hangHost
+}
+
+async function advanceHang(ms: number): Promise<void> {
+  await act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+}
+
+describe('国债卡 10 秒封顶', () => {
+  it('lands on the error StateView at 10 000ms and never shows LoadingState', async () => {
+    const host = mountHungCard()
+    await advanceHang(9_999)
+    expect(host.querySelector('[aria-busy="true"]')).not.toBeNull()
+    await advanceHang(1)
+    expect(host.querySelector('[data-state="error"]')).not.toBeNull()
+    expect(host.querySelector('[aria-busy="true"]')).toBeNull()
+  })
+
+  it('still lands on the error at a cumulative 10s when the card remounts every 3s', async () => {
+    mountHungCard()
+    await advanceHang(3_000)
+    await act(async () => hangRoot!.unmount())
+    mountHungCard()
+    await advanceHang(3_000)
+    await act(async () => hangRoot!.unmount())
+    const host = mountHungCard()
+    await advanceHang(4_000)
+    expect(host.querySelector('[data-state="error"]')).not.toBeNull()
+    expect(host.querySelector('[aria-busy="true"]')).toBeNull()
   })
 })
