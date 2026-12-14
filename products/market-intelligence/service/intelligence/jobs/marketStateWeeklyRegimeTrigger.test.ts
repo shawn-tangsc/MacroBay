@@ -107,6 +107,67 @@ describe('周档真的造组入队，而且带对模块', () => {
 })
 
 describe('这条运行落到谁手里、拿哪套题面', () => {
+
+  /**
+   * 本周那份「判不出」→ 读者手动点一次要能再跑（2026-12-14 用户真机：「我看你，还是没生成呀」）。
+   *
+   * 19:46 那份是「判不出」，之后自动补跑与手动都被「同一周只跑一次」挡住，修好的 3d 读数没处用。
+   * 放宽只给手动入口（`allowUnjudgedRerun`），自动补跑照旧一周一次。
+   */
+  const rerunCase = (conclusion: string | undefined, options: Readonly<{ allow?: true; status?: string; runId?: string }> = {}) => {
+    const repo = repository()
+    repo.groups.push({ id: 'mi-eg-weekly-w51', mergeKey: 'cross-asset|weekly|2026-W51', status: 'open', eventRefs: [], revision: 1 })
+    repo.runs.push({
+      id: options.runId ?? 'mi-ar-prev', triggerKey: 'market-state.weekly.2026-W51',
+      queuedAt: '2026-12-14T11:46:05.000Z', status: options.status ?? 'succeeded'
+    })
+    const enqueue = vi.fn(async (eventGroupId: string) => ({ eventGroupId, queued: true as const }))
+    const deps = {
+      repository: repo,
+      requestGroupCorrection: () => enqueue,
+      conclusionTextOf: (runId: string) => (runId === (options.runId ?? 'mi-ar-prev') && conclusion !== undefined ? { summary: conclusion } : undefined),
+      now: () => '2026-12-14T14:42:00.000Z'
+    }
+    const weeklyRequest = { ...request(), triggerKey: 'market-state.weekly.2026-W51', ...(options.allow === true ? { allowUnjudgedRerun: true as const } : {}) }
+    return { deps, enqueue, request: weeklyRequest }
+  }
+
+  it('queues one more run from the manual entry when this week\'s call named no environment', async () => {
+    const { deps, enqueue, request: weeklyRequest } = rerunCase(
+      '判不出——过去三天只有加密的两条腿有数据，纳指代理、黄金、美元这三条腿都没有覆盖过去三天的变化读数。',
+      { allow: true }
+    )
+    await expect(startScheduledWeeklyRegime(deps, weeklyRequest)).resolves.toBe('queued')
+    // 同一个键、同一个模块、同一个原因码；重跑指针指向上一次（attempt 在按组入队那一侧递增）。
+    expect(enqueue).toHaveBeenCalledWith('mi-eg-weekly-w51', 'market-state.weekly.2026-W51', 'market-state', 'mi-ar-prev')
+  })
+
+  it('keeps not-due when this week\'s call did name an environment', async () => {
+    const { deps, enqueue, request: weeklyRequest } = rerunCase(
+      '风险规避——美元走强、纳指与黄金同向回落，加密跟随下跌。',
+      { allow: true }
+    )
+    await expect(startScheduledWeeklyRegime(deps, weeklyRequest)).resolves.toBe('not-due')
+    expect(enqueue).not.toHaveBeenCalled()
+  })
+
+  it('keeps not-due for the automatic catch-up even when the call named no environment', async () => {
+    // 自动补跑不带这个标记：一次重启不许替读者多花一次模型调用。
+    const { deps, enqueue, request: weeklyRequest } = rerunCase('判不出——三条腿没有覆盖过去三天的变化读数。')
+    await expect(startScheduledWeeklyRegime(deps, weeklyRequest)).resolves.toBe('not-due')
+    expect(enqueue).not.toHaveBeenCalled()
+  })
+
+  it('does not guess when the previous conclusion cannot be read, and waits while a run is in flight', async () => {
+    const unreadable = rerunCase(undefined, { allow: true })
+    await expect(startScheduledWeeklyRegime(unreadable.deps, unreadable.request)).resolves.toBe('not-due')
+    expect(unreadable.enqueue).not.toHaveBeenCalled()
+
+    const inFlight = rerunCase('判不出——三条腿没有读数。', { allow: true, status: 'running' })
+    await expect(startScheduledWeeklyRegime(inFlight.deps, inFlight.request)).resolves.toBe('not-due')
+    expect(inFlight.enqueue).not.toHaveBeenCalled()
+  })
+
   it('is written by 子鼠 once moduleId is passed — and by nobody without it', () => {
     // 红证的另一半：去掉 moduleId 这一句立刻是 undefined，生产上就回落到产品侧作者、
     // 跑成 `text-invoker-missing`（2026-12-07 真机出现过一次）。

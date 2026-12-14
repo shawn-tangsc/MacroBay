@@ -320,8 +320,10 @@ type WeeklyRegimeRuntime = Readonly<{
     listEventGroups: () => readonly EventGroup[]
     appendEventGroup: (group: EventGroup) => void
     listRuns: () => readonly AnalysisRun[]
+    /** 本周上一份的结论：手动重跑要靠它判「那份是不是判不出」。 */
+    getSummaryForRun: (analysisRunId: string) => { conclusion?: { summary?: string; change?: string; causalChain?: string } } | undefined
   }>
-  requestGroupCorrection: (eventGroupId: string, triggerKey?: string, moduleId?: string) => Promise<{ eventGroupId: string; queued: true }>
+  requestGroupCorrection: (eventGroupId: string, triggerKey?: string, moduleId?: string, retryOfRunId?: string) => Promise<{ eventGroupId: string; queued: true }>
 }>
 
 export function analysisManualEntryWiring(runtime: AnalysisManualSessions & WeeklyRegimeRuntime): AnalysisManualSessions {
@@ -332,6 +334,8 @@ export function analysisManualEntryWiring(runtime: AnalysisManualSessions & Week
   const startWeekly = createWeeklyRegimeStarter({
     repository: runtime.repository,
     requestGroupCorrection: () => runtime.requestGroupCorrection,
+    // 读口可能没接上（老装配 / 夹具）：读不到就是读不到，由 starter 照旧判 not-due，不猜。
+    conclusionTextOf: runId => runtime.repository.getSummaryForRun?.(runId)?.conclusion,
     now: () => new Date().toISOString()
   })
   return {
@@ -343,7 +347,9 @@ export function analysisManualEntryWiring(runtime: AnalysisManualSessions & Week
       const triggerKey = marketStateWeeklyTriggerKey(at)
       const outcome = await startWeekly({
         triggerKey, moduleId: marketStateWeeklyPolicy.moduleId,
-        reasonCode: marketStateWeeklyPolicy.reasonCode, requestedAt: at.toISOString()
+        reasonCode: marketStateWeeklyPolicy.reasonCode, requestedAt: at.toISOString(),
+        // 手动这一跳才放宽「本周那份判不出 → 再跑一份」；自动补跑不带这个标记（一周一次）。
+        allowUnjudgedRerun: true
       })
       if (outcome !== 'queued') return { state: 'not-due' as const }
       const group = runtime.repository.listEventGroups().find(candidate => candidate.mergeKey === weeklyRegimeMergeKeyOf(triggerKey))
