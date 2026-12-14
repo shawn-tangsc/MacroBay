@@ -32,7 +32,7 @@ const TEXT: NewsAnalysisDetailText = {
   gateTitle: '三档判定', gatePass: '达标', gateFail: '未达标',
   triggerSignal: '触发依据', severity: '严重度',
   sepColon: '：', sepDot: ' · ', listSeparator: '、',
-  emptyAll: '数据未上报', emptyGroup: '暂无记录', missingField: '未记录 · 字段未落',
+  emptyAll: '数据未上报', unreadable: '这块读不到', emptyGroup: '暂无记录', missingField: '未记录 · 字段未落',
   factsUnit: '条', evidenceUnit: '条', callsUnit: '次'
 }
 
@@ -148,6 +148,52 @@ describe('新闻分析详情页 v2', () => {
     expect(view.querySelectorAll('.zodiac-hall__na-block')).toHaveLength(0)
     // 分组框常在：没有内容时写「暂无记录」，不整组消失。
     expect(view.textContent).toContain('暂无记录')
+  })
+})
+
+describe('缺态四档（用户 2026-12-14 定：缺少 ≠ 读不到）', () => {
+  it('① 变长没有 → 整块不画（读数核对为空）', () => {
+    const view = render(PROJECTED)
+    const labels = [...view.querySelectorAll('.zodiac-hall__na-label')].map((node) => node.textContent)
+    expect(labels).not.toContain('读数核对')
+  })
+
+  it('② 分组常在 → 空写「暂无记录」', () => {
+    const view = render({ object: { title: '「只有标题」' } }, 'meta')
+    expect(view.textContent).toContain('暂无记录')
+  })
+
+  it('③ 字段未落 → 「未记录 · 字段未落」', () => {
+    const view = render({ ...PROJECTED, meta: { facts: 164 } }, 'meta')
+    expect(view.textContent).toContain('未记录 · 字段未落')
+  })
+
+  it('④ 主块全缺 → 整页一句「数据未上报」', () => {
+    const view = render({})
+    expect(view.textContent).toContain('数据未上报')
+    expect(view.querySelectorAll('.zodiac-hall__na-block')).toHaveLength(0)
+  })
+
+  it('读不到 → 块级错误态 + 原因原文（投影给了原因才画）', () => {
+    const view = render({ ...PROJECTED, unreadableReason: '读库超时' })
+    expect(view.textContent).toContain('这块读不到')
+    expect(view.textContent).toContain('读库超时')
+  })
+})
+
+describe('结论头与折叠：与参考页同一套', () => {
+  it('结论头：主标题走 17/1.45/500（读 CSS 规格断言）', () => {
+    const css = readFileSync(join(__dirname, 'newsAnalysisDetail.css'), 'utf8')
+    expect(css).toContain('--na-fs-title: 17px')
+    expect(css).toMatch(/\.zodiac-hall__na-object \{[^}]*font-size: var\(--na-fs-title\)/)
+    expect(css).toMatch(/\.zodiac-hall__na-object \{[^}]*font-weight: 500/)
+    expect(css).toMatch(/\.zodiac-hall__na-object \{[^}]*line-height: 1\.45/)
+  })
+
+  it('折叠用平台 CollapsibleGroup（与发稿单同一套），不再自绘', () => {
+    const view = render(PROJECTED)
+    expect(view.querySelectorAll('.collapsible-group').length).toBe(3)
+    expect(view.querySelector('.zodiac-hall__na-fold-head')).toBeNull()
   })
 })
 
