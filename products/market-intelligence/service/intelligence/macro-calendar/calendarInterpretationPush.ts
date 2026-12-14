@@ -45,7 +45,8 @@ export function renderCalendarInterpretationNotification(input: Readonly<{
   const line = (language: 'zh-CN' | 'en-US'): string | undefined => {
     const text = input[language]
     if (text === undefined || text.trim() === '') return undefined
-    const heading = [input.eventName ?? '', input.periodKey === undefined ? '' : `${input.periodKey} 期`]
+    const period = interpretationPeriodLabelOf(input.periodKey)
+    const heading = [input.eventName ?? '', period === undefined ? '' : `${period} 期`]
       .filter((part) => part.trim() !== '').join(' · ')
     const full = text.trim()
     return heading === '' ? full : `${heading}\n${full}`
@@ -66,6 +67,19 @@ export function renderCalendarInterpretationNotification(input: Readonly<{
     ...(zh === undefined ? {} : { 'zh-CN': zh }),
     ...(en === undefined ? {} : { 'en-US': en })
   } as NotificationContentByLanguage)
+}
+
+/**
+ * 期次的**读者写法**：修订行的内部键是 `2026-M11`，读者看到的是 `2026-11`
+ * （用户定过：期次写 `YYYY-MM 期`）。推送首行与殿行对象共用这一处，不许各写一份。
+ * 认不出来的（日频 `2026-12-05`）原样返回。
+ */
+export function interpretationPeriodLabelOf(periodKey: string | undefined): string | undefined {
+  if (periodKey === undefined) return undefined
+  const trimmed = periodKey.trim()
+  if (trimmed === '') return undefined
+  const monthly = /^(\d{4})-M(\d{2})$/u.exec(trimmed)
+  return monthly === null ? trimmed : `${monthly[1]}-${monthly[2]}`
 }
 
 /** 提交形状：事件键 + dataKey 进 `dedupeVars`（平台按模板拼去重键，同一份数据只推一次）。 */

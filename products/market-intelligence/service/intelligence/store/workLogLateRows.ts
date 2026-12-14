@@ -197,6 +197,14 @@ export type InterpretationInput = Readonly<{
   /** 这一份数据的指纹（解读表 `data_key`）：正文与这一份值一一对应。 */
   dataKey: string
   occurredAt: string
+  /**
+   * **殿上第二行的对象**（2026-12-15 真机：解读推送收到了、殿里三行全不见）。
+   *
+   * 根因是 2026-12-14 那道「可汇报」过滤：它要求有对象/摘要/条数/对账标记，而 W8 只写了
+   * `detailRef`，于是整行被筛掉。对象写成读者看得懂的那句（`核心 CPI 年率 · 2026-11 期`），
+   * 不用指标码、也不是正文——正文仍只在解读表里，日志只留指针。
+   */
+  object?: string
 }>
 
 /**
@@ -225,6 +233,9 @@ export function writeInterpretationRow(
         interpretationEventKey: input.eventKey,
         dataKey: input.dataKey
       },
+      // 有对象才写：拿不到名字时**不写空对象**——空对象照样被「可汇报」筛掉，还多一份假内容。
+      ...(input.object === undefined || input.object.trim() === ''
+        ? {} : { titleParams: { object: input.object.trim() } }),
       moduleId: 'market-intelligence'
     })
   } catch (error) {

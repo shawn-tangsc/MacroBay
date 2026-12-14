@@ -3,6 +3,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { MacroCalendarInterpretationInput, MacroCalendarInterpretationView } from '../../../contracts/macro/economicCalendarQueryContracts'
 import { registeredEventNames } from '../../../contracts/indicatorNames'
 import { gradeCalendarEvent } from './calendarEventImportance'
+import { nameForMetricKey } from './marketCalendarCodeNames'
 import type { MacroCalendarRepository } from './macroCalendarRepository'
 import type { MacroCalendarRevision } from './macroCalendarContracts'
 import { buildCalendarInterpretationEnvelope } from './interpretation/calendarEventInterpretationEnvelope'
@@ -416,10 +417,23 @@ function displayValues(revision: MacroCalendarRevision): Readonly<{ actual?: str
   }
 }
 
-/** 标题：九个已注册发布用同一张名字表（不新写一份措辞），其余退回指标键本身。 */
+/**
+ * 标题：**读者看到的是名字，不是码**（2026-12-15 真机：推送首页写着
+ * `US.JOBLESS_CLAIMS_CONTINUING.SA.COUNT`，读者读不懂那一串）。
+ *
+ * 三档，顺序固定：
+ * 1. 老修订行的 `eventNameKey` 是短名（`cpi`）→ 九张已注册名表；
+ * 2. 标准表事件的 `eventNameKey` 是**指标码**（`US.EXISTING_HOME_SALES.SA.MOM`）→
+ *    `nameForMetricKey`（日历页取名也是它，同一个名字只此一份）；
+ * 3. 都没登记 → 才退回码本身（宁可显示码，也不编一个名字）。
+ */
 function readableName(revision: MacroCalendarRevision, locale: 'zh-CN' | 'en-US'): string {
   const names = registeredEventNames[locale] as Record<string, string>
-  return names[revision.eventNameKey] ?? revision.eventNameKey
+  const registered = names[revision.eventNameKey]
+  if (registered !== undefined) return registered
+  const named = nameForMetricKey(revision.eventNameKey)
+  if (named !== undefined) return locale === 'en-US' ? named.enShort : named.zhShort
+  return revision.eventNameKey
 }
 
 /** 来源显示名：与日历其它面同一套（BLS / BEA / Fed），认不出就用 feed id。 */

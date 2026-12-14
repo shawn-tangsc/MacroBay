@@ -3,9 +3,10 @@ import { describe, expect, it } from 'vitest'
 import { missingRenderedField } from '@platform/notifications/runtime/notificationSubmitValidation'
 
 import {
-  buildCalendarInterpretationRequest, calendarInterpretationNotifTitle, renderCalendarInterpretationNotification,
-  CALENDAR_INTERPRETATION_EVENT_ID
+  buildCalendarInterpretationRequest, calendarInterpretationNotifTitle, interpretationPeriodLabelOf,
+  renderCalendarInterpretationNotification, CALENDAR_INTERPRETATION_EVENT_ID
 } from './calendarInterpretationPush'
+import { interpretationObjectOf } from '../../wiring/calendarInterpretation'
 
 /**
  * 解读出稿推手机（用户 2026-12-11）。四条判据：
@@ -76,6 +77,30 @@ describe('单语成品：用 edition.locale 标明它是哪一种（否则平台
     })
     expect(request.edition).toBeUndefined()
     expect(missingRenderedField(request.rendered!, undefined)).toBeUndefined()
+  })
+})
+
+/**
+ * **期次写 `YYYY-MM 期`，不写内部键**（2026-12-15 真机：推送首行是 `… · 2026-M11 期`）。
+ * 修订行的内部键是 `2026-M11`，读者认的是 `2026-11`；殿行对象与推送首行共用同一个写法。
+ */
+describe('期次的读者写法与殿行对象', () => {
+  it('2026-M11 → 2026-11 期（推送首行）；日频期次原样', () => {
+    expect(interpretationPeriodLabelOf('2026-M11')).toBe('2026-11')
+    expect(interpretationPeriodLabelOf('2026-11')).toBe('2026-11')
+    expect(interpretationPeriodLabelOf('2026-12-05')).toBe('2026-12-05')
+    expect(interpretationPeriodLabelOf(undefined)).toBeUndefined()
+    const content = renderCalendarInterpretationNotification({
+      eventName: '成屋销售 月率', periodKey: '2026-M11', 'zh-CN': '正文' })!
+    expect(content['zh-CN']!.body.split('\n')[0]).toBe('成屋销售 月率 · 2026-11 期')
+  })
+
+  it('殿行对象：事件名 · 期次 期；缺名字或期次就不编', () => {
+    expect(interpretationObjectOf({ title: '核心 CPI 年率', periodKey: '2026-M11' }))
+      .toBe('核心 CPI 年率 · 2026-11 期')
+    expect(interpretationObjectOf({ title: '核心 CPI 年率' })).toBe('核心 CPI 年率')
+    expect(interpretationObjectOf({ periodKey: '2026-M11' })).toBeUndefined()
+    expect(interpretationObjectOf({ title: '   ' })).toBeUndefined()
   })
 })
 

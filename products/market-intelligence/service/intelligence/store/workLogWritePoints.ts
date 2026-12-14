@@ -114,6 +114,8 @@ export type WorkLogWritePoints = Readonly<{
     /** 这一份数据的指纹（解读表 `data_key`）：正文与这一份值一一对应。 */
     dataKey: string
     occurredAt: string
+    /** 殿上第二行的对象（`核心 CPI 年率 · 2026-11 期`）：没有对象的行会被「可汇报」过滤筛掉。 */
+    object?: string
   }>) => boolean
   /**
    * 启动对账：扫出「业务行在、殿上那一行不在」的，补一行。与 W6 共用同一个补记入口，

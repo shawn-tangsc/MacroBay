@@ -19,7 +19,7 @@ import {
   readCalendarInterpretation, recordCalendarInterpretationDelivered
 } from '../intelligence/macro-calendar/interpretation/calendarEventInterpretationStore'
 import {
-  buildCalendarInterpretationRequest, renderCalendarInterpretationNotification
+  buildCalendarInterpretationRequest, interpretationPeriodLabelOf, renderCalendarInterpretationNotification
 } from '../intelligence/macro-calendar/calendarInterpretationPush'
 
 /**
@@ -103,8 +103,15 @@ export function wireMacroCalendarEventInterpretation(deps: Readonly<{
       }
     }),
     onReady: (entry) => {
+      /**
+       * **殿上那一行必须带对象**（2026-12-15 真机：推送收到了、殿里三行全不见）。
+       * 「可汇报」过滤要求有对象/摘要/条数之一，而解读行只写指针，于是整行被筛掉。
+       * 对象是读者看得懂的那句：事件名（不是指标码）· 期次（`YYYY-MM 期`）。
+       * 名字与期次的写法与推送首行**同一处**（`interpretationPeriodLabelOf`），不另拼一份。
+       */
       interpretationWorkLog.interpretationRecorded({
-        eventKey: entry.eventKey, dataKey: entry.dataKey, occurredAt: entry.generatedAt
+        eventKey: entry.eventKey, dataKey: entry.dataKey, occurredAt: entry.generatedAt,
+        ...(interpretationObjectOf(entry) === undefined ? {} : { object: interpretationObjectOf(entry)! })
       })
       /**
        * 解读出稿推手机（用户 2026-12-11）：与殿行同一时刻、同一判据（只认 ready）。
@@ -242,6 +249,22 @@ function effectiveMonthReaderOf(
  * 边界：`readModel` 没接、读失败、或还没选模型 → **回落到平台默认解析**，并留一条
  * `MI_CALENDAR_INTERPRETATION_MODEL_FALLBACK`。回落是例外，必须看得见。
  */
+/**
+ * 殿行对象：`事件名 · 2026-11 期`。
+ *
+ * 事件名取 `entry.title`——它已经是 `readableName` 的产物（注册名表 → 指标名表 → 码兜底），
+ * 与推送首行同一个名字；期次写法走 `interpretationPeriodLabelOf`（`2026-M11` → `2026-11`）。
+ * 两样都取不到就**不给对象**（渲染侧落「对象未提供」），不编一句。
+ */
+export function interpretationObjectOf(
+  entry: Readonly<{ title?: string; periodKey?: string }>
+): string | undefined {
+  const name = (entry.title ?? '').trim()
+  if (name === '') return undefined
+  const period = interpretationPeriodLabelOf(entry.periodKey)
+  return period === undefined ? name : `${name} · ${period} 期`
+}
+
 export function withAnalysisModel(
   invoke: StructuredModelInvocationService['invoke'],
   readModel?: () => Promise<Readonly<{ providerId?: string; modelId?: string }>>,

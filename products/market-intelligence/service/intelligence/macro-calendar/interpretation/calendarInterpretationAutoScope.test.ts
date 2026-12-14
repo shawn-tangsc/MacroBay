@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { buildCalendarInterpretationEnvelope } from './calendarEventInterpretationEnvelope'
 import { createCalendarInterpretationGenerator } from './calendarEventInterpretationGenerator'
+import { createMacroCalendarInterpretationService } from '../macroCalendarEventInterpretationService'
 import { calendarInterpretationTier } from './calendarEventInterpretationPolicy'
 import { migrateMacroCalendarSchema } from '../macroCalendarSchema'
 
@@ -88,6 +89,42 @@ describe('一级/二级也自动出稿（判据只在 policy 一处）', () => {
       .toBe('on-open')
     const { result } = await generateWith({ importance: 'medium', metricKey: 'CA.CONSUMER_PRICE.NONE.YOY' })
     expect(result.state, '读者主动要的稿照样能出').toBe('ready')
+  })
+})
+
+/**
+ * **推送给读者的名字是人话，不是指标码**（2026-12-15 真机：推送首行是
+ * `US.JOBLESS_CLAIMS_CONTINUING.SA.COUNT`）。名字走 `nameForMetricKey`（日历页取名同一处），
+ * 老修订行的短名（`cpi`）仍先查注册名表；都查不到才退回码本身。
+ */
+describe('解读的事件名：走名字表，不把指标码念给读者', () => {
+  it('标准表事件（码）→ 名字表；拿不到名字才退回码', async () => {
+    const cases: Array<[string, string]> = [
+      ['US.JOBLESS_CLAIMS_CONTINUING.SA.COUNT', '续请失业金'],
+      ['US.EXISTING_HOME_SALES.SA.MOM', '成屋销售 月率'],
+      ['US.TRADE_BALANCE.NONE.DIFF', '贸易帐']
+    ]
+    for (const [metricKey, expected] of cases) {
+      const database = new DatabaseSync(':memory:')
+      migrateMacroCalendarSchema(database as never, (sql) => database.exec(sql))
+      const onReady = vi.fn()
+      const generator = createCalendarInterpretationGenerator({
+        database, now: () => now,
+        invoke: (async () => ({ ok: true as const,
+          output: { text: '读数与预期、前值的对比已在正文里写清，下一步看同一指标的下一期。' },
+          providerId: 'p', modelId: 'm', trace: { taskId: 't', providerId: 'p', modelId: 'm', durationMs: 1 } })) as never
+      })
+      const service = createMacroCalendarInterpretationService({
+        repository: { getEffectiveEventAsOf: () => undefined, listEffectiveMonthAsOf: () => [] } as never,
+        database, now: () => now, generator, onReady,
+        readFacts: () => ({ actual: '2.9%', consensus: '2.8%', previous: '2.7%', metricKey,
+          periodKey: '2026-M11', country: 'US', importance: 'high', scheduledDate: '2026-12-10' })
+      })
+      const view = await service.request({ eventKey: `uuid-${metricKey}`, locale: 'zh-CN' })
+      expect(view.state, metricKey).toBe('ready')
+      expect((onReady.mock.calls[0]![0] as { title: string }).title, metricKey).toBe(expected)
+      database.close()
+    }
   })
 })
 
