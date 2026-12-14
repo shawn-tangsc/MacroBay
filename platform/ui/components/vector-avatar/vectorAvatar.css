@@ -17,8 +17,12 @@
   overflow: visible;
 }
 
-/* 静止：3s 轻呼吸（1 → 1.02），无限循环。 */
-.vector-avatar[data-motion='idle'] { animation: vector-avatar-idle 3s ease-in-out infinite; }
+/*
+ * 静止档**不动**（用户 2026-12-13：「耗能动画一律删掉」「空闲时屏幕上不该有还在转的东西」；
+ * 验收判据是静止 10 秒、间隔 1 秒两张图逐像素差为 0）。原来这里是 3s 无限呼吸——
+ * 头像一进卡头就永远在缩放，正是要删的那一类。档位与 data-motion 语义都保留，只是不再有动画。
+ */
+.vector-avatar[data-motion='idle'] { animation: none; }
 
 /* 悬停：上跳 2-3px，600ms 回弹曲线，一次。 */
 .vector-avatar[data-motion='hover'] { animation: vector-avatar-hover 600ms cubic-bezier(0.34, 1.56, 0.64, 1) 1; }
@@ -26,8 +30,11 @@
 /* 有新东西：两连跳各 300ms、间隔 120ms，并提亮。 */
 .vector-avatar[data-motion='fresh'] { animation: vector-avatar-fresh 720ms cubic-bezier(0.34, 1.56, 0.64, 1) 1; }
 
-/* 工作：1.8s 周期上下 1.5px，无限。 */
-.vector-avatar[data-motion='working'] { animation: vector-avatar-working 1.8s ease-in-out infinite; }
+/*
+ * 工作档：**播三次就停**（同 `cardStatusLight` 的呼吸：状态用明暗起伏表达一次就够，
+ * 静止后仍有工作态的色档在）。无限跳动同样属于用户要删的常驻动效。
+ */
+.vector-avatar[data-motion='working'] { animation: vector-avatar-working 1.8s ease-in-out 3; }
 
 @keyframes vector-avatar-idle {
   0%, 100% { transform: scale(1); }
@@ -61,7 +68,7 @@
   .vector-avatar[data-motion='idle'] { animation: none; opacity: 1; }
   .vector-avatar[data-motion='hover'] { animation: none; opacity: 0.86; transition: opacity 120ms ease-out; }
   .vector-avatar[data-motion='fresh'] { animation: vector-avatar-fresh-still 720ms ease-out 1; }
-  .vector-avatar[data-motion='working'] { animation: vector-avatar-working-still 1.8s ease-in-out infinite; }
+  .vector-avatar[data-motion='working'] { animation: vector-avatar-working-still 1.8s ease-in-out 3; }
 }
 
 /* fresh 的静止版：只闪亮度，不动位置。 */
