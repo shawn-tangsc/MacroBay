@@ -107,6 +107,8 @@ export function BypassEmbedSurface({ language, role, hosting, className }: Bypas
   const pageActive = usePageActive()
   const pageActiveRef = useRef(pageActive)
   pageActiveRef.current = pageActive
+  /** 上一次的可见性：切回可见要认「翻转」，不能每次渲染都重挂一次视图。 */
+  const wasVisible = useRef(pageActive)
 
   const reportBounds = useCallback(() => {
     if (!mayReport()) return
@@ -168,17 +170,34 @@ export function BypassEmbedSurface({ language, role, hosting, className }: Bypas
   }, [hosting, reportBounds, mayReport])
 
   /**
-   * 切回可见**立刻补问一次**：隐藏期间视图可能已经失败，回来第一时间就得能画出失败态，
-   * 不必等下一个 2 秒；隐藏期间一次都不问（判据见 `bypassEmbedSurfaceInactive.test.tsx`）。
+   * **隐藏 → 可见：先挂视图，再报矩形**（2026-12-14 用户/AI 助手线做「隐藏即卸」后的顺序判据）。
+   *
+   * 视图在隐藏期间被摘掉（或宽度归零），这时先报 bounds 会把 0×0 报上去 —— 主进程照做
+   * `setVisible(false)`，切回来就是 2026-12-05 那次「视图跑到右边只露一条」的形态。
+   * 所以顺序是判据：`attach(rect)` 落定之后才 `reportBounds()`，中途取消（又切走/卸载）就不报。
+   *
+   * 只管**翻转**：`wasVisible` 记上一次，渲染重跑不重复挂；隐藏期间一次都不问状态
+   * （判据见 `bypassEmbedSurfaceInactive.test.tsx`）。
    */
   useEffect(() => {
-    if (!hosting || !pageActive || !mayReport()) return
+    const becameVisible = pageActive && !wasVisible.current
+    wasVisible.current = pageActive
+    if (!becameVisible || !hosting || !mayReport()) return
+    const element = hostRef.current
+    if (element === null) return
     let cancelled = false
-    void window.platform.bypassEmbed.status().then((next) => {
-      if (!cancelled && next.status === 'failed') setStatus(next)
-    })
+    logRect('attach', element)
+    void window.platform.bypassEmbed
+      .attach(rectOf(element))
+      .then((next) => {
+        if (cancelled) return
+        setStatus(next)
+        // **挂上之后才报矩形**：反过来就会把隐藏期间的 0×0 报上去。
+        reportBounds()
+      })
+      .catch(() => { if (!cancelled) setStatus({ status: 'failed', reason: 'bridge-unavailable' }) })
     return () => { cancelled = true }
-  }, [hosting, pageActive, mayReport])
+  }, [pageActive, hosting, mayReport, reportBounds])
 
   const retry = useCallback(() => {
     const element = hostRef.current

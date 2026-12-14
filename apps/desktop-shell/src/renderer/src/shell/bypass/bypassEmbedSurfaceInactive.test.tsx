@@ -21,9 +21,11 @@ import { claimBypassEmbedHost, resetBypassEmbedHostOwner } from './bypassEmbedOw
 
 let root: Root | undefined
 
+type Rect = { x: number; y: number; width: number; height: number }
+
 const bridge = {
-  attach: vi.fn(async () => ({ status: 'starting' as const })),
-  setBounds: vi.fn(async () => undefined),
+  attach: vi.fn(async (_rect: Rect) => ({ status: 'starting' as const })),
+  setBounds: vi.fn(async (_rect: Rect) => undefined),
   detach: vi.fn(async () => undefined),
   retry: vi.fn(async () => ({ status: 'starting' as const })),
   status: vi.fn(async () => ({ status: 'ready' as const })),
@@ -81,15 +83,31 @@ describe('隐藏页签：不轮询视图状态', () => {
     expect(bridge.status).not.toHaveBeenCalled()
   })
 
-  it('切回可见立刻补问一次，之后按 2 秒节奏问', async () => {
+  it('切回可见：先 attach 再报 bounds（顺序反了就会把 0×0 报上去）', async () => {
     await mount(false)
     await act(async () => { vi.advanceTimersByTime(4_000) })
-    expect(bridge.status).not.toHaveBeenCalled()
+    // 挂载那一次（含 400/900ms 的补测）先清掉：这里只看「切回可见」这一次翻转做了什么。
+    bridge.attach.mockClear()
+    bridge.setBounds.mockClear()
 
     await swap(true)
-    expect(bridge.status).toHaveBeenCalledTimes(1)
+    expect(bridge.attach).toHaveBeenCalledTimes(1)
+    expect(bridge.setBounds).toHaveBeenCalledTimes(1)
+    // 判据是**调用顺序**：attach 的调用序号必须早于 setBounds。
+    const attachOrder = bridge.attach.mock.invocationCallOrder[0]
+    const boundsOrder = bridge.setBounds.mock.invocationCallOrder[0]
+    expect(attachOrder).toBeLessThan(boundsOrder)
+    // 报的就是**这次挂上去的那块矩形**（同一个测量来源），不是隐藏期间留下的旧值。
+    // happy-dom 没有布局，宽高都是 0；这条断言比的是「同一份矩形」，不是像素。
+    expect(bridge.setBounds.mock.calls[0][0]).toEqual(bridge.attach.mock.calls[0][0])
+  })
 
+  it('切回可见后，状态轮询按 2 秒节奏恢复', async () => {
+    await mount(false)
+    await swap(true)
+    bridge.status.mockClear()
+    expect(bridge.status).not.toHaveBeenCalled()
     await act(async () => { vi.advanceTimersByTime(2_000) })
-    expect(bridge.status).toHaveBeenCalledTimes(2)
+    expect(bridge.status).toHaveBeenCalledTimes(1)
   })
 })
