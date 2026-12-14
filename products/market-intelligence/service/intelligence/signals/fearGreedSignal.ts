@@ -40,10 +40,14 @@ export const fearGreedSignalPolicy = Object.freeze({
    */
   cadence: Object.freeze({ kind: 'calendar-day' }) satisfies SignalCadence,
   /**
-   * 只有一条规则：指数的变化。
+   * 只有一条规则：`fear-greed-index-move`。
    *
-   * **偏斜不是门**（用户 2026-11-28 拍定，见 `03-fear-greed.md` §3/§6 与 r48 AC-14）：它读数再极端
-   * 也不触发一次分析，只作 contextual 事实进冻结快照。所以这里没有偏斜规则，信号也不读偏斜。
+   * **偏斜也是门**（用户 2026-12-03 翻案，`0767de3d1`；11-28 那版「偏斜不是门」已作废）：偏斜日变化
+   * |Δ| ≥ 5 点、或相对前一日走阔 ≥ 20%（前一日 < 1 点不判百分比），也叫醒一次分析——读数由
+   * `buildFearGreedSignals` 与指数一起传给 `decideFearGreedTriggers`。
+   *
+   * 两条**共用这一个触发键**：分成两个键就会同一天出两份解读；同时过线取指数那条（情绪换档解释力
+   * 更强），偏斜那条不单独出信号，命中记录里的 `matchedBy` 说明是哪把尺开的口子。
    */
   rules: Object.freeze([
     Object.freeze({ ruleId: 'fear-greed-index-move' as FearGreedTriggerRuleId, requiredDays: 1, windowDays: 1 })
