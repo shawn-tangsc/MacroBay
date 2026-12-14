@@ -264,11 +264,14 @@ describe('价位尺不依赖行情快照（2026-12-12）', () => {
     levels: [{ price: 1_431, notionalUsd: 1e8 }, { price: 1_526, notionalUsd: 2e8 }]
   }
 
-  it('没有现价：尺照画，两面清算旗在、现价旗缺席', () => {
+  it('没有实时行情：用库里快照的现价（第二级），三面旗都在并标出快照时刻', () => {
     const view = cockpitCardView({ asset: 'eth', liquidation: liquidationOnly as never })
     expect(view.rail, '没有行情就把整条尺丢了').not.toBeNull()
-    expect(view.rail!.flags.map((flag) => flag.key)).toEqual(['band', 'overhead'])
+    expect(view.rail!.flags.map((flag) => flag.key)).toEqual(['band', 'price', 'overhead'])
     expect(view.rail!.minimum).toBeLessThan(view.rail!.maximum)
+    // 第二级必须标明时刻：不是拿旧价冒充当前。
+    expect(view.obs.price).toBe(1_500)
+    expect(view.obs.priceAsOf).toBe('2026-12-14T03:30:00.000Z')
   })
 
   it('有现价：三面旗都在（含现价旗）', () => {
@@ -441,13 +444,21 @@ describe('现价只认行情快照', () => {
     expect(higher.center.downPct).toBeCloseTo(((51_000 - 50_050) / 51_000) * 100, 4)
   })
 
-  it('行情没读到：现价不写、中表未接，但价位尺照画（不拿旧价当现价显示）', () => {
-    const view = cockpitCardView({ asset: 'btc', liquidation: liquidationWith(49_214) })
-    expect(view.obs.price, '又拿清算快照的旧价当现价了').toBeUndefined()
-    expect(view.center.hasLiquidation, '没有现价就没有距离可指').toBe(false)
-    // 2026-12-12：行情没到就整条尺消失，用户以为卡坏了——尺照画，但**没有现价旗**。
-    expect(view.rail, '行情没到就把整条尺丢了').not.toBeNull()
-    expect(view.rail!.flags.map((flag) => flag.key)).not.toContain('price')
+  it('行情没读到：回退到库快照的价，中表照常出数，并带 asOf 标记', () => {
+    // 两侧都有档位（下带上沿 44,150 / 上方墙 46,050），库快照价 45,000。
+    const view = cockpitCardView({
+      asset: 'btc',
+      liquidation: {
+        state: 'available', asOf: '2026-12-14T03:30:00.000Z', asset: 'btc',
+        lastPrice: 45_000, rangeLow: 41_000, rangeHigh: 53_000, notionalUnit: 'usd', estimated: true,
+        levels: [{ price: 44_000, notionalUsd: 8e8 }, { price: 46_200, notionalUsd: 6e8 }]
+      }
+    })
+    // 第二级：库里那份快照的价（绝不静默当实时价——带 priceAsOf）。
+    expect(view.obs.price).toBe(45_000)
+    expect(view.obs.priceAsOf).toBe('2026-12-14T03:30:00.000Z')
+    expect(view.center.hasLiquidation, '库里有档位就该出距离').toBe(true)
+    expect(view.rail!.flags.map((flag) => flag.key)).toContain('price')
   })
 })
 

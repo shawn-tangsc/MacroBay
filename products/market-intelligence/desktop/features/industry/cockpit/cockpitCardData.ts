@@ -28,7 +28,7 @@ export type CockpitCardAsset = 'btc' | 'eth'
 
 export type CockpitCardView = Readonly<{
   asset: CockpitCardAsset
-  obs: Readonly<{ asOf?: string; price?: number; change24hPct?: number }>
+  obs: Readonly<{ asOf?: string; price?: number; change24hPct?: number; /** 现价取自库快照时的快照时刻。 */ priceAsOf?: string }>
   left: Readonly<{ change24hPct?: number; angleDeg: number | null; /** 这一次实际用的量程（±）：刻度与针都按它画。 */ rangePct: number }>
   center: Readonly<{
     downPct?: number
@@ -172,23 +172,17 @@ export function cockpitCardView(inputs: CockpitCardInputs): CockpitCardView {
    * （它只描述「采集那一刻」，与现价差过几小时；2026-12-09 用户看到卡面 49,214 对子鼠 50,649.9）。
    * 行情没读到就没有现价：OBS 少一段、中表与本尺写未接，不拿旧价冒充实时价。
    */
-  // 现价：源给什么显示什么（用户 2026-12-11：源值一律视为正确，不判区间、不改写）。
-  const price = inputs.quote?.price
   /**
-   * 两个锚：**中表**只认行情现价（没有就未接，不许拿旧价算距离）；
-   * **价位尺**在没有行情时用清算快照自己的 `lastPrice` 只做「哪条带在下、哪条在上」的归带，
-   * 不画现价旗（2026-12-12：行情没到就整条尺消失，读者以为卡坏了）。
+   * 现价**三级回退**（用户 2026-12-14：「websocket 没了就接本地库」）：
+   * ① 实时行情；② 库里最后一份清算快照的 `lastPrice`（**标明时刻**）；③ 都没有才写未接。
+   * ② 这一级是「库里那份」，不是「拿旧价冒充当前」——所以必须带 `priceAsOf` 标出来。
    */
+  const quotePrice = inputs.quote?.price
   const snapshotPrice = inputs.liquidation?.lastPrice
-  const railAnchor = price ?? snapshotPrice
+  const price = quotePrice ?? snapshotPrice
+  /** 现价取自库快照时，那份快照的时刻。 */
+  const priceAsOf = quotePrice === undefined && snapshotPrice !== undefined ? inputs.liquidation?.asOf : undefined
   const risk = inputs.liquidation === undefined ? undefined : cockpitRiskReading({
-    asset: inputs.asset,
-    markPrice: railAnchor,
-    levels: inputs.liquidation.levels,
-    bandWidth: footprintDensityPolicy.bandWidth[inputs.asset]
-  })
-  /** 中表用的那一份：锚必须是行情现价，没有就整块未接。 */
-  const liveRisk = inputs.liquidation === undefined || price === undefined ? undefined : cockpitRiskReading({
     asset: inputs.asset,
     markPrice: price,
     levels: inputs.liquidation.levels,
@@ -213,8 +207,8 @@ export function cockpitCardView(inputs: CockpitCardInputs): CockpitCardView {
    * 两条距离是**我们自己算的派生值**（分母现价、分子带近侧边）：正确性由公式与用例保证，
    * 不在运行时按「看起来不合理」丢弃源值（用户 2026-12-11 更正：源值一律视为正确）。
    */
-  const safeDistancePct = liveRisk?.distancePct
-  const safeOverheadPct = liveRisk?.overheadPct
+  const safeDistancePct = risk?.distancePct
+  const safeOverheadPct = risk?.overheadPct
   const bothSides = safeDistancePct !== undefined && safeOverheadPct !== undefined
   // 量程按当天的数据自适应：写死 ±2% 时 −2.49% 会被钳在端点（用户 2026-12-10：像「绝对安全」）。
   const riskRangePct = cockpitRiskRange(safeDistancePct, safeOverheadPct)
@@ -228,6 +222,7 @@ export function cockpitCardView(inputs: CockpitCardInputs): CockpitCardView {
     obs: Object.freeze({
       ...(inputs.observedAt === undefined ? {} : { asOf: inputs.observedAt }),
       ...(price === undefined ? {} : { price }),
+      ...(priceAsOf === undefined ? {} : { priceAsOf }),
       ...(change24hPct === undefined ? {} : { change24hPct })
     }),
     left: Object.freeze({
@@ -399,6 +394,10 @@ export function cockpitRenderFromView(
     rv2Delta: view.right.change24hPct === undefined || view.right.change24hPct === 0
       ? 'none'
       : view.right.change24hPct > 0 ? 'up' : 'down',
+    // 现价取自库快照时，把那份快照的时刻标在**中表标题旁**（读数窗太小，放不下第三行）。
+    dataAsOf: view.obs.priceAsOf === undefined || formatTime === undefined || text.snapshotAsOf === undefined
+      ? undefined
+      : text.snapshotAsOf.replace('{time}', formatTime(view.obs.priceAsOf, 'minute')),
     // 中表读数窗两行各一次；**没有任何清算数据时只写一行「未接」**，不重复两行（2026-12-09 真机）。
     mv1: view.center.downPct === undefined ? notConnected : `−${Math.abs(view.center.downPct).toFixed(2)}%`,
     mv2: view.center.upPct === undefined ? '' : `+${Math.abs(view.center.upPct).toFixed(2)}%`,
