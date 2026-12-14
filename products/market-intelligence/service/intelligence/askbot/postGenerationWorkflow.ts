@@ -70,6 +70,8 @@ import {
   type PrepItemName
 } from '../../../contracts/postGenerationItems'
 import { postSnapshotOfRunStepsOf } from './postGenerationPostOf'
+import { clockLabelOf, memberNameOf, objectOfMaterial, readableFailureOf, sanitizeObject, stepAtOf, textAtOf, textOfNamedOf } from './postGenerationNaming'
+import { appendNextVersion } from './workLogAppendNext'
 import { plainPhoneText, postGenerationNotificationOf } from './postGenerationNotifier'
 import { CHIEF_NAME } from '@platform/desktop/main/bypassEmbed/bypassEmbedDsBotNames'
 import { pushFinishOnce } from './postGenerationDelivery'
@@ -83,41 +85,15 @@ const MEMBER_AGENT_IDS = [
   WRITER_ID_BY_STYLE.molin,
   SNAKE_ACTOR_KEY
 ] as const
-/** 群名第三段（对象）上限：约 20 汉字以内，长了压对象。 */
-const NAME_OBJECT_MAX = 24
-/** 开场素材摘录上限：群消息不能把整篇正文都灌进去，超出标「[素材已截断]」。 */
-const GOAL_MATERIAL_MAX = 600
+const GOAL_MATERIAL_MAX = 600 // 开场素材摘录上限；超出标「[素材已截断]」
 /** 交稿判据：正文≥200 字、候选/开工卡≥20 字；只是「有没有东西」的下限，不是内容评判。 */
 const MIN_DRAFT_CHARS = 200
 const MIN_TOPIC_CHARS = 20
 
 type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 
-const memberNameOf = (agentId: string): string | undefined =>
-  allAgentRoles.find((role) => role.agentId === agentId)?.title
-
-/** 群名里不许出现内部标识，也不许因为标题自带「·」把三段撑成四段。 */
-const sanitizeObject = (title: string): string => {
-  const cleaned = title.replace(/[·\n\r]/g, ' ').replace(/\s+/g, ' ').trim()
-  const clipped = cleaned.length > NAME_OBJECT_MAX ? `${cleaned.slice(0, NAME_OBJECT_MAX)}…` : cleaned
-  return clipped === '' ? '未指定对象' : clipped
-}
-
-const objectOfMaterial = (material: PostGenerationMaterial): string => `关于〈${material.title}〉的帖子`
-
-/** 群名末尾的时刻：本地 HH:MM:SS（带秒：同一分钟内连点两次也不撞名）。 */
-const clockLabelOf = (at: Date): string => at.toTimeString().slice(0, 8)
-
-/** 失败原话：去掉宿主内部码，只留人看得懂那句（不许把建群失败改写成「卡在第 1 棒」）。 */
-const readableFailureOf = (detail: string): string => detail
-  .replace(/create-room-refused:\s*/gu, '')
-  .replace(/\bbot\/refused\b/gu, '')
-  .replace(/\s{2,}/gu, ' ')
-  .replace(/^\s*·\s*/u, '')
-  .trim()
-
 export function createPostGenerationRunner(input: Readonly<{
-  workLog: Pick<WorkLogStore, 'appendWorkLog'>
+  workLog: Pick<WorkLogStore, 'appendWorkLog'> & Partial<Pick<WorkLogStore, 'detail'>>
   dataDir: string
   log?: LogFn
   /** 用例注入：直接给素材与数据库，跳过开库。 */
@@ -187,22 +163,22 @@ export function createPostGenerationRunner(input: Readonly<{
         { actor: stepActor(snake), deliverable: '初判：先算事件时间距今多久（> 72 小时直接回「不能：事件已过时效（<事件日期> 距今 <N> 天）」；政策／财报类放宽到 7 天；算不出就写「算不出时效」并照常判）；再判能不能出帖——能 / 不能 + 一句为什么（依据申猴判读，不自己猜）；能就写清这篇要让读者带走什么：判断是什么、落到读者要不要动钱（要不要加／减／等、动哪一头），不能就写「不写：<原因>」', minChars: 6 },
         // 第 ① 步：照初判的指向取素材，下游都从它取。
         { actor: stepActor(canglin), deliverable: '素材单：照初判点的那几方面按《梳理素材》取数——事实句／原文引句／读数明细／来源与链接／发布时间／传导／失效条件；缺的写「缺：哪项＋为什么」，上网找的带链接与抓取时刻', minChars: 40 },
-        { actor: writerSlot, deliverable: '三候选：基于申猴判读出 3 个观点，每条写「观点一句 + 为什么成立」', minChars: 30 },
+        { actor: writerSlot, deliverable: '三候选：**动笔前先读 `plain-speech`（说人话）**；基于申猴判读出 3 个观点，每条写「观点一句 + 为什么成立」', minChars: 30 },
         { actor: stepActor(snake), deliverable: '选观点：选第 N 条 + 一句为什么（只选，不写开工卡）', minChars: 4 },
         // 开工卡 11 项由本单写手写（逻辑大纲也归它，巳蛇只审、不代笔）；项名与详情那 12 行逐字一致。
         {
           actor: writerSlot,
-          deliverable: '开工卡：11 项（传导 / 关键读数 / 什么情况下会变 优先取申猴判读），素材 / 问题 / 受众与标的 / 传导 / 关键读数 / 论证 / 简报 / 钱怎么办 / 身份 / 心情 / 版面；每项一句结论，拿不到写「读不到：<原因>」，不许写待定',
+          deliverable: '开工卡：**动笔前先读 `plain-speech`（说人话）**；11 项（传导 / 关键读数 / 什么情况下会变 优先取申猴判读），素材 / 问题 / 受众与标的 / 传导 / 关键读数 / 论证 / 简报 / 钱怎么办 / 身份 / 心情 / 版面；每项一句结论，拿不到写「读不到：<原因>」，不许写待定',
           minChars: 60
         },
-        { actor: writerSlot, deliverable: '逻辑大纲：六段各一句（① 判断 ② 数据 ③ 换算 ④ 行动 ⑤ 成本与门槛 ⑥ 情绪落点）', minChars: 30 },
+        { actor: writerSlot, deliverable: '逻辑大纲：**动笔前先读 `plain-speech`（说人话）**；六段各一句（① 判断 ② 数据 ③ 换算 ④ 行动 ⑤ 成本与门槛 ⑥ 情绪落点）', minChars: 30 },
         { actor: stepActor(snake), deliverable: '审卡与大纲：逐项判有没有结论、逐段判合不合格；过 / 不过：改第几项或第几步 + 为什么（只审，不代笔）', minChars: 6 },
-        { actor: writerSlot, deliverable: '正文：照审过的开工卡与大纲写正文（用【正文】包住，不含标题、不留占位标题行）', minChars: MIN_DRAFT_CHARS },
-        { actor: stepActor(snake), deliverable: '审正文：发 / 不发 + 理由 + 改稿轮次；不过只点「改第几处」（只审，不代笔）', minChars: 4 },
+        { actor: writerSlot, deliverable: '正文：**动笔前先读 `plain-speech`（说人话）**；照审过的开工卡与大纲写正文（用【正文】包住，不含标题、不留占位标题行）', minChars: MIN_DRAFT_CHARS },
+        { actor: stepActor(snake), deliverable: '审正文：**审前先读 `plain-speech`（说人话）**；发 / 不发 + 理由 + 改稿轮次；不过只点「改第几处」（只审，不代笔）', minChars: 4 },
         // 标题单独一步、看着已通过的正文起（用户 2026-12-13 定稿：正文与标题分两次审）。
         // 标题归写手、巳蛇只审（用户 2026-12-14 反转 12-13 的「编辑起标题」）；文案由产品经理定（f072b8a30）。
-        { actor: writerSlot, deliverable: '标题：先交 3 个候选（每个单独一行，标「候选1／候选2／候选3」，每条 ≤20 字、含事件＋情绪、给方向不把结论说死、不许问句口号）；每条必须各带一个情绪词或语气词（7 类：痛／惊／怒／急／无奈／兴奋／悟，或语气词口袋常用栏），并逐条标「情绪：<类>｜词：<词>」，三条不许一个写法换词；再自选最狠的一条当本次标题，写清选了哪条、为什么；最后**另起一行写 `【标题】<最终那句>`**——这一行就是本次标题的唯一来源（候选是给人挑的，标题要一个成品值）', minChars: 30 },
-        { actor: stepActor(snake), deliverable: '审标题：过 / 不过：改标题（只退标题，最多一轮）', minChars: 4 }
+        { actor: writerSlot, deliverable: '标题：**动笔前先读 `plain-speech`（说人话）**；先交 3 个候选（每个单独一行，标「候选1／候选2／候选3」，每条 ≤20 字、含事件＋情绪、给方向不把结论说死、不许问句口号）；每条必须各带一个情绪词或语气词（7 类：痛／惊／怒／急／无奈／兴奋／悟，或语气词口袋常用栏），并逐条标「情绪：<类>｜词：<词>」，三条不许一个写法换词；再自选最狠的一条当本次标题，写清选了哪条、为什么；最后**另起一行写 `【标题】<最终那句>`**——这一行就是本次标题的唯一来源（候选是给人挑的，标题要一个成品值）', minChars: 30 },
+        { actor: stepActor(snake), deliverable: '审标题：**审前先读 `plain-speech`（说人话），照方法论 5.6 审**；过 / 不过：改标题（只退标题，最多一轮）', minChars: 4 }
       ],
       // 卡名当标题时开场词先说一句（不改写标题）；没有说明就只给开场词。
       goal: [materialNote === '' ? '' : `素材说明：${materialNote}`, goalOf(material, { canglin, snake, writer: molin }, judgement, request?.readerMessage, nowDate().toISOString())].filter((line) => line !== '').join('\n'),
@@ -218,11 +194,10 @@ export function createPostGenerationRunner(input: Readonly<{
      */
     const workflow: GroupTaskWorkflow = { ...card, deliverables: postGenerationDeliverableListOf(card.steps ?? []) }
     const titleKey = workLogActorOf(SNAKE_ACTOR_KEY).titleKeys.find((key) => key.endsWith('.aiAction')) ?? workLogActorOf(SNAKE_ACTOR_KEY).titleKeys[0]!
-    /** 步骤序号：0 初判/1 素材单/2 三候选/3 选观点/4 开工卡/5 大纲/6 审卡/7 正文/8 审正文/9 标题/10 审标题。 */
-    const stepAt = (run: GroupTaskRun, index: number): GroupTaskRun['steps'][number] | undefined => run.steps.find((step) => step.index === index)
-    const textAt = (run: GroupTaskRun, index: number): string => plainPhoneText(stepAt(run, index)?.data ?? '')
-    /** 按**步名**取那一步的原文（2026-12-14：不再按序号，序号偏了也不串）。 */
-    const textOfNamed = (run: GroupTaskRun, name: string): string => plainPhoneText(run.steps.find((step) => step.name === name)?.data ?? '')
+    // 步骤取数：序号 0 初判…10 审标题；认步与字段取值一律按步名（见 postGenerationNaming）。
+    const stepAt = (run: GroupTaskRun, index: number) => stepAtOf(run, index)
+    const textAt = (run: GroupTaskRun, index: number): string => textAtOf(run, index)
+    const textOfNamed = (run: GroupTaskRun, name: string): string => textOfNamedOf(run, name)
     /** 本单写手（真名）：固定一只，不再按版面选。 */
     const writerOf = (_run: GroupTaskRun): string => molin
     /** 这一步的结构化字段：显式提交带来的优先；回落按同一张表解析，取不到就是 undefined。 */
@@ -445,7 +420,8 @@ export function createPostGenerationRunner(input: Readonly<{
     const append = (current: GroupTaskRun, revision: number, status: 'running' | 'succeeded' | 'failed' | 'refused', object: string, extra: Readonly<Record<string, unknown>> = {}): void => {
       const at = new Date().toISOString()
       try {
-        input.workLog.appendWorkLog({
+        // 版本号以库为准（2026-12-15 真机：三路计数器撞 revision，整版记录被丢）；撞了重读重试。
+        const written = appendNextVersion(input.workLog, {
           workKey: current.workKey,
           revision,
           actorKey: SNAKE_ACTOR_KEY,
@@ -461,17 +437,18 @@ export function createPostGenerationRunner(input: Readonly<{
             newsItemId: material.itemId
           },
           payload: payloadOf(current, extra)
+        }, {
+          fallbackRevision: revision,
+          ...(input.log === undefined ? {} : { log: (event: string, fields?: Record<string, unknown>) => input.log?.('warn', event, fields) })
         })
-        lastRevision = revision
+        lastRevision = written ?? revision
       } catch (error) {
         input.log?.('warn', 'post-generation-record-failed', { message: error instanceof Error ? error.message : String(error) })
       }
     }
 
-    /** 推送结局（finish 回调写入；运行时早退没走 finish 时为 undefined）。 */
-    let pushState: Readonly<Record<string, unknown>> | undefined
-    /** 收口那一刻业务给的结论（运行时就是按它写终态的，事后不许拿重算的自动判据覆盖它）。 */
-    let settledFinish: GroupTaskFinish | undefined
+    let pushState: Readonly<Record<string, unknown>> | undefined // 收口那次推送的结果；早退时 undefined
+    let settledFinish: GroupTaskFinish | undefined // 收口那一刻的结论（事后自动判据不许覆盖它）
     const run: GroupTaskRun = await runGroupTask({
       workflow,
       ledger,

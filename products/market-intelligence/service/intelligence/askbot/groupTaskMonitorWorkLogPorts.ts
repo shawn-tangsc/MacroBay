@@ -25,6 +25,7 @@ import type { GroupTaskMonitor } from '@platform/desktop/main/bypassEmbed/bypass
 
 import type { WorkLogListItem } from '../store/workLogReader'
 import type { WorkLogStore } from '../store/workLogStore'
+import { appendNextVersion } from './workLogAppendNext'
 
 /** 一次扫描最多看多少条折叠后的记录（超出按最新优先，够覆盖同时在跑的单）。 */
 const SCAN_LIMIT = 100
@@ -172,7 +173,8 @@ export function createGroupTaskMonitorWorkLogPorts(input: Readonly<{
       return
     }
     try {
-      input.workLog.appendWorkLog({
+      // 版本号以库为准（2026-12-15 真机：监看回写与运行时/workflow 三路各算各的，撞 revision 后一路丢）。
+      const written = appendNextVersion(input.workLog, {
         workKey: recordItem.workKey,
         revision: recordItem.revision + 1,
         actorKey: recordItem.actorKey,
@@ -190,6 +192,7 @@ export function createGroupTaskMonitorWorkLogPorts(input: Readonly<{
           ...(detail === undefined ? {} : { detail })
         } as never
       })
+      if (written === undefined) input.log?.('group-task-monitor-write-skipped-duplicate', { workKey: recordItem.workKey })
     } catch (error) {
       input.log?.('group-task-monitor-write-failed', {
         workKey: recordItem.workKey,

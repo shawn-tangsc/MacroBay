@@ -111,6 +111,33 @@ export const isRealMessage = (row: unknown): boolean => {
   return record.kind === undefined && textOf(row) !== NO_BODY_TEXT
 }
 
+/**
+ * 进度行的**日志字段与去重键**（2026-12-14 真机：这一行在去重前逐轮打，DEFAULT_POLL_MS=1500
+ * 把同一批行每 1.5 秒重打一遍，日志被回声灌满、真因被盖住）。去重键＝发言人｜时刻｜正文。
+ */
+/**
+ * 认发言人：只用宿主真有的两种字段——`botId` 精确比成员 id，回落 `name`
+ * （宿主行没有 `who`）。成员表由调用方给，这里不持有状态。
+ */
+export const speakerOfRow = (row: unknown, memberNameById: ReadonlyMap<string, string>): string => {
+  const record = typeof row === 'object' && row !== null ? (row as Record<string, unknown>) : {}
+  const botId = typeof record.botId === 'string' ? record.botId.trim() : ''
+  const byId = botId === '' ? undefined : memberNameById.get(botId)
+  if (byId !== undefined) return byId
+  return typeof record.name === 'string' ? record.name.trim() : ''
+}
+
+export const progressRowLogOf = (
+  row: unknown,
+  speaker: string
+): Readonly<{ key: string; fields: Record<string, unknown> }> => {
+  const record = typeof row === 'object' && row !== null ? (row as Record<string, unknown>) : {}
+  const fieldOf = (key: string): string | null => (typeof record[key] === 'string' ? String(record[key]) : null)
+  const text = textOf(row)
+  const time = typeof record.time === 'string' ? record.time : ''
+  return { key: `${speaker}|${time}|${text}`, fields: { botId: fieldOf('botId'), name: fieldOf('name'), kind: fieldOf('kind'), text } }
+}
+
 /** 这一单**后加进群**的人（建群只拉两只，初判后由小道童一卦拉写手进来）：启动校验放过他们。 */
 export const isLateJoiner = (workflow: Readonly<{ lateJoiners?: readonly string[] }>, name: string): boolean =>
   (workflow.lateJoiners ?? []).includes(name)

@@ -182,7 +182,7 @@ describe('生成帖子：新线走群任务运行时', () => {
     // 初判那一棒的交付要求里写了时效线。
     expect(rooms.notices[0]).toContain('72 小时')
     expect(rooms.notices[0]).toContain('正文：')
-    expect(rooms.notices[0]).toContain('标题：先交 3 个候选')
+    expect(rooms.notices[0]).toContain('先交 3 个候选')
     // 平台只发一条开场，只点第一个人（巳蛇先判能不能出）。
     expect(rooms.posts).toHaveLength(1)
     expect(rooms.posts[0]).toContain('@巳蛇 · 新闻编辑部')
@@ -467,6 +467,26 @@ describe('收口结论不许被重算覆盖（2026-12-14 真机：上报 succeed
     // 运行时早退、根本没走到收口：才用自动判据。
     expect(finalAfterRunOf({ settled: undefined, auto: { status: 'failed', summary: '建群失败：x' } }))
       .toMatchObject({ status: 'failed', summary: '建群失败：x' })
+  })
+})
+
+describe('每棒必读「说人话」（2026-12-15 用户：这个 skill 几个 agent 是不是都没用上）', () => {
+  it('写手五棒与审正文／审标题的交付要求里都写清先读 plain-speech', async () => {
+    const { store } = seededStore()
+    const rooms = fakeRooms(1)
+    setGroupTaskRooms(rooms.client)
+    const runner = createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read', material })
+    await runner()
+    const notice = rooms.notices[0] ?? ''
+    // 五棒写手 + 两棒审稿 = 7 处；少一处模型就可能不知道要读。
+    expect((notice.match(/plain-speech/gu) ?? []).length).toBeGreaterThanOrEqual(7)
+    for (const step of ['三候选', '开工卡', '逻辑大纲', '正文', '标题', '审正文', '审标题']) {
+      const line = notice.split('\n').find((candidate) => candidate.includes(`交 ${step}`))
+      expect(line, step).toBeDefined()
+      expect(line, step).toContain('plain-speech')
+    }
+    // 交付要求里带上技能名不等于内容判据（内容审查仍在技能与审稿里）。
+    expect(notice).toContain('说人话')
   })
 })
 

@@ -20,6 +20,8 @@ import type { HostRoomClient } from './bypassEmbedHostRooms'
 import {
   isLateJoiner,
   isRealMessage,
+  progressRowLogOf,
+  speakerOfRow,
   stepActorKnown,
   noticeOf,
   resolveMemberIds,
@@ -427,24 +429,15 @@ export async function runGroupTask(input: Readonly<{
     return await complete({ ok: false, detail: `点名失败：${opener.reason}`, roomId, stuckAt: { who: lead.name, step: '点名' }, msFrom: started })
   }
 
-  /** 认人只用宿主真有的两种字段：`botId` 精确比成员 id，回落 `name` 与显示名精确比（宿主行没有 `who`）。 */
   const memberById = new Map(resolved.members.map((member) => [member.id, member.name]))
   const order = resolved.members.map((member) => member.name)
-  /** 见过的消息（发言人 + 时刻 + 正文）：同一行被反复读到不算新进展，否则轮询永不停。 */
   const seenRows = new Set<string>()
   let lastSeenAt = now()
   const recentSaid: string[] = []
   let lastSaidAt = now(), assigned = '' // assigned：最近一次被 @ 的人（只有它能接走当前棒）
   /** `progress` 连续读失败次数（读不到群＝立刻收口，不怪 bot）。 */
   let failedPolls = 0
-  const speakerOf = (row: unknown): string => {
-    const record = typeof row === 'object' && row !== null ? (row as Record<string, unknown>) : {}
-    const botId = typeof record.botId === 'string' ? record.botId.trim() : ''
-    const byId = botId === '' ? undefined : memberById.get(botId)
-    if (byId !== undefined) return byId
-    const name = typeof record.name === 'string' ? record.name.trim() : ''
-    return name
-  }
+  const speakerOf = (row: unknown): string => speakerOfRow(row, memberById)
   let lastSettleReason = ''
   /** 上一轮「谁在写」的签名：变了才更新中间版本，别每 1.5 秒重写一行。 */
   let lastSpeakingKey = ''
@@ -493,11 +486,11 @@ export async function runGroupTask(input: Readonly<{
       let fresh = 0
       for (const row of said) {
         const record = typeof row === 'object' && row !== null ? (row as Record<string, unknown>) : {}
-        const fieldOf = (key: string): string | null => (typeof record[key] === 'string' ? String(record[key]) : null)
-        deps.log?.('group-task-progress-row', { workKey, botId: fieldOf('botId'), name: fieldOf('name'), kind: fieldOf('kind'), text: textOf(row), observedAt: new Date(observedAt).toISOString() })
-        // 状态行（kind 有值）不算消息：只计数，判「有人在推进」时不看它们（用户 2026-12-14）。
-        if (!isRealMessage(row)) { statusRowCount += 1; continue }
         const speaker = speakerOf(row)
+        const progressRow = progressRowLogOf(row, speaker) // 同一行只打一次（见 progressRowLogOf）
+        if (!seenRows.has(progressRow.key)) deps.log?.('group-task-progress-row', { workKey, ...progressRow.fields, observedAt: new Date(observedAt).toISOString() })
+        // 状态行（kind 有值）不算消息：只计数，判「有人在推进」时不看它们（用户 2026-12-14）。
+        if (!isRealMessage(row)) { seenRows.add(progressRow.key); statusRowCount += 1; continue }
         if (speaker === '') continue
         // 监看要的是结构与时刻：正文长度、有没有交付标记；写的是什么不看（零处理原则）。
         // 监工（主理人）的话不算交付，也不能算进展——它是被唤醒后去催人的，不是干活的。
@@ -510,9 +503,8 @@ export async function runGroupTask(input: Readonly<{
           })
           if (monitorMessages.length > 30) monitorMessages.shift()
         }
-        // 同一行被反复读到不算「有人发言」（否则静默永远不成立、循环永不收口）。
-        const rowTime = typeof record.time === 'string' ? record.time : ''
-        const rowKey = `${speaker}|${rowTime}|${textOf(row)}`
+        // 同一行被反复读到不算「有人发言」（否则静默永远不成立、循环永不收口）：与日志同一个键。
+        const rowKey = progressRow.key
         if (seenRows.has(rowKey)) continue
         seenRows.add(rowKey)
         lastSpeaker = speaker

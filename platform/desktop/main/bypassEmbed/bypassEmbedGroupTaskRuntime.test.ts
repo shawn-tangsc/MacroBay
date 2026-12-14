@@ -1158,6 +1158,29 @@ describe('兜底监看：进群唤醒主理人，并在记录里留三态', () =
  * 升级消息发不出去时不许记成「已升级」（2026-12-14 真机：monitor 写 escalationCount=3，
  * 群里 0 条升级消息，读者以为小道童不理，其实平台根本没发出去）。
  */
+describe('日志不回放（2026-12-14 真机：1.5 秒一遍的 progress-row 把真因盖住）', () => {
+  it('同一行被反复读到 → group-task-progress-row 只打一次，不是每轮一遍', async () => {
+    const time = clock()
+    const logs: string[] = []
+    // 同一个群、同一行，每一轮都读到它（真实群就是这样：行不会消失）。
+    const { client } = makeRooms({ replies: () => 0, rows: () => [{ botId: lead.id, name: lead.name, text: '开跑', time: '2026-12-14T16:00:00.000Z' }] })
+    const neverLedger: GroupTaskLedger = { ...ledger, settled: () => ({ settled: false, reason: '还没结算' }) }
+    await runGroupTask({
+      workflow: { ...workflow, stallMs: 10 * 60_000, hardLimitMs: 20 * 60_000 },
+      ledger: neverLedger,
+      deps: {
+        rooms: client,
+        now: time.now,
+        sleep: time.sleep,
+        pollMs: 100,
+        log: (event: string) => { if (event === 'group-task-progress-row') logs.push(event) }
+      }
+    })
+    // 轮询跑了好几轮（waiting 至少 2 次），这一行只该出现一次。
+    expect(logs).toHaveLength(1)
+  })
+})
+
 describe('升级只算真发出去的（2026-12-14 真机）', () => {
   const neverLedger: GroupTaskLedger = { ...ledger, settled: () => ({ settled: false, reason: '审稿还没给结论' }) }
   const signalWorkflow: GroupTaskWorkflow = { ...workflow, stallMs: 10 * 60_000, hardLimitMs: 20 * 60_000 }
