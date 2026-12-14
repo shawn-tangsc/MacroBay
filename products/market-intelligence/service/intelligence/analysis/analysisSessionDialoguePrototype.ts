@@ -99,7 +99,7 @@ export const capitalQuestions: readonly SessionOpenQuestion[] = Object.freeze([
   },
   {
     id: 'story',
-    zh: '最后用**一句话**说清现在钱贵不贵、松不松（例如「信用利差在走阔、逆回购在减少，美元融资在收紧」）。只说这一层：**不要带任何数字、百分比、日期或价位**；这一次的读数里没有信用利差、逆回购、美元兑日元时，就只按这次给到的读数说钱的进出，不要编那几项。',
+    zh: '最后用**一句话**说清现在钱贵不贵、松不松（例如「信用利差在走阔、逆回购在减少，美元融资在收紧」）。只说这些：**不要带任何数字、百分比、日期或价位**；这一次的读数里没有信用利差、逆回购、美元兑日元时，就只按这次给到的读数说钱的进出，不要编那几项。',
     en: 'Close with **one sentence** on whether money is expensive or easy right now (for example: "credit spreads are widening, reverse repo is falling, dollar funding is tightening"). Say only that: no numbers, percentages, dates or price levels. When this run carries no credit-spread, reverse-repo or USD/JPY reading, speak only from the readings given and do not invent those.'
   },
   {
@@ -157,7 +157,7 @@ export const capitalQuietQuestions: readonly SessionOpenQuestion[] = Object.free
   },
   {
     id: 'story',
-    zh: '最后用**一句话**说清现在钱贵不贵、松不松（例如「信用利差在走阔、逆回购在减少，美元融资在收紧」）。只说这一层：**不要带任何数字、百分比、日期或价位**；这一次的读数里没有信用利差、逆回购、美元兑日元时，就只按这次给到的读数说钱的进出，不要编那几项。',
+    zh: '最后用**一句话**说清现在钱贵不贵、松不松（例如「信用利差在走阔、逆回购在减少，美元融资在收紧」）。只说这些：**不要带任何数字、百分比、日期或价位**；这一次的读数里没有信用利差、逆回购、美元兑日元时，就只按这次给到的读数说钱的进出，不要编那几项。',
     en: 'Close with **one sentence** on whether money is expensive or easy right now. Say only that: no numbers, percentages, dates or price levels. When this run carries no credit-spread, reverse-repo or USD/JPY reading, speak only from the readings given and do not invent those.'
   },
   {

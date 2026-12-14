@@ -71,8 +71,8 @@ describe('资金面五问：走未羊这档', () => {
     const result = await run(ask)
     expect(result.kind).toBe('ok')
     if (result.kind !== 'ok') return
-    expect(Object.keys(result.answers).sort()).toEqual(['chip', 'divergence', 'flow', 'persistence', 'plan', 'watch'])
-    expect(ask).toHaveBeenCalledTimes(6)
+    expect(Object.keys(result.answers).sort()).toEqual(['chip', 'divergence', 'flow', 'persistence', 'plan', 'story', 'watch'])
+    expect(ask).toHaveBeenCalledTimes(7)
 
     const record = dialogueRecordOf({ dialogue: result, profile: capitalProfile })
     // 时间轴那一行＝第一问首句（不含 ETF 那半句），芯片落偏空。

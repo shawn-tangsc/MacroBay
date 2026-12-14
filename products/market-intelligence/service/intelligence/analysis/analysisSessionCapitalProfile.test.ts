@@ -11,7 +11,8 @@ import { capitalProfile, sessionProfileIdOf } from './analysisSessionProfiles'
  */
 describe('资金面档位配置', () => {
   it('五问 + 芯片，骨架是「钱在进还是出」与「持续还是一次性」', () => {
-    expect(capitalProfile.questions.map(question => question.id)).toEqual(['flow', 'persistence', 'divergence', 'watch', 'plan', 'chip'])
+    // 2026-12-15 问法改造：`story`（一句话故事）落在动作之前、芯片之前，共七问。
+    expect(capitalProfile.questions.map(question => question.id)).toEqual(['flow', 'persistence', 'divergence', 'watch', 'plan', 'story', 'chip'])
     expect(capitalProfile.questions.filter(question => question.fatal).map(question => question.id)).toEqual(['flow', 'persistence'])
     expect(capitalProfile.planQuestionId).toBe('plan')
     expect(capitalProfile.chipQuestionId).toBe('chip')

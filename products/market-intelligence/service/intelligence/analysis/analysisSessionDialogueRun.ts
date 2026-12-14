@@ -43,7 +43,7 @@ export type SessionDialogueResult =
      */
     gaps: readonly Readonly<{ questionId: SessionOpenQuestionId; reason: string }>[]
     /**
-     * 这一跑里「哪几问要、但这次没给到」的读数名（读者可读名，去重保序）。
+     * 这一跑里「哪些步骤要、但这次没给到」的读数名（读者可读名，去重保序）。
      *
      * 2026-12-14 真机（周档 `mi-ar-3dede523`）：正文写着「纳指、黄金、美元三条腿没有三天读数」，
      * 结构化缺口 `dataGaps` 却是空数组——读者在界面上看到「没有缺口」，正文却在讲缺口。
@@ -238,7 +238,7 @@ export async function runSessionOpenDialogue(deps: SessionDialogueDeps): Promise
         ? ''
         : answers.length === 0
           ? `\n\n## 这次**没给到**的读数（它们没读到，不是「市场没有」）\n${missingNames.join('、')}\n\n正文**开头就把它一次说完**：先点名缺的是哪几条读数；结论由最后那一问给，组装时排到最前；后面各段不要再提这串缺口。`
-          : `\n\n## 这一问**没给到**的读数（只作你的判断依据）\n${missingNames.join('、')}\n\n正文里**不要复述**这串缺口——它已经在开头说过一次了。`
+          : `\n\n## 这次**没给到**的读数（只作你的判断依据，不要在正文里复述）\n${missingNames.join('、')}\n\n正文里**不要复述**这串缺口——它已经在开头说过一次了。`
       return `${text}\n\n## 这次可用的读数（只用这些）\n${slice.lines.join('\n')}${gapLine}`
     }
     const askedMessages = buildSessionOpenQuestionMessage({
