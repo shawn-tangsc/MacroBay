@@ -147,7 +147,9 @@ export function createAnalysisOrchestrator(deps: Readonly<AnalysisOrchestratorDe
     const dshRole = dshAnalysisRoleForTrigger(runRecord.triggerKey, runRecord.moduleId ?? null)
     const isSessionOpenRun = dshRole?.zodiacKey === 'scheduledOpen'
     /** 辰龙档（日历发布解读，含美债利率）：同一套多轮问答，问题与四段标题是发布解读那套。 */
-    const isCalendarEventRun = dshRole?.zodiacKey === 'macro-calendar'
+    // 丑牛（`calendarBroadcast`）是 2026-12-10 之后日历发布解读的写作者；`macro-calendar` 是它的旧名，
+    // 两处都认，否则日历发布/美债利率那几档认不出「发布解读」这一支（账本触发证据也就不再注入题面）。
+    const isCalendarEventRun = dshRole?.zodiacKey === 'macro-calendar' || dshRole?.zodiacKey === 'calendarBroadcast'
     // 按触发键先认档、认不出再按生肖（`sessionProfileIdForRun`，2026-12-10 曲线路径那笔起，
     // 2026-12-13 周档并入同一处）：曲线/路径触发没有「这场发布」；周档跑在同一只子鼠名下，
     // 只看生肖会拿到盘中那六个问题（问「这一拍谁在动」）。

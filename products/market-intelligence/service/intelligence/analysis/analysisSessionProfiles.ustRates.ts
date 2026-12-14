@@ -46,5 +46,13 @@ export const ustRatesProfile: SessionProfile = Object.freeze({
     ] as const
   },
   planQuestionId: 'plan',
-  chipQuestionId: 'chip'
+  chipQuestionId: 'chip',
+  /**
+   * 账本触发证据要进**问阈值的那一问**（本档就是第一问 `event`：「变了多少 bp、对照的是哪条阈值」）。
+   *
+   * 不配它的话 `asksThreshold` 落到默认的 `variables` / `pricing`——那两个 id 在美债与日历发布档里
+   * 根本不存在，证据注入进来却进不了任何题面（2026-12-15 实测：`triggerBrief` 有值、prompt 里搜不到）。
+   */
+  triggerBrief: true,
+  triggerBriefQuestionIds: ['event'] as const
 })

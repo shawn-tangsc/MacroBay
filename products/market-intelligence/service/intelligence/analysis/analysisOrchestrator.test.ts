@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { AnalysisRun, EvidenceSnapshot, EventGroup } from '../../../contracts/marketAnalysisContracts'
+import { queuedSignalEvidence } from '../../../contracts/moduleSignalEvidence'
 import { createAnalysisOrchestrator, marketAnalysisInvocationPolicy } from './analysisOrchestrator'
 import { createModelNetworkReadinessGate } from './modelNetworkReadiness'
 import { analysisUpstreamRetryPolicy } from './analysisUpstreamRetry'
@@ -824,10 +825,57 @@ describe('analysisOrchestrator', () => {
         '别追第一根。\n建议：等回踩确认再分批\n避免：在第一根放量里追',
         '方向：偏空｜置信度：中'
       ]
-      let call = 0
-      // 五问走**纯文本**调用（invokeText），不会按 JSON 解析；invoke 只用于非盘口兜底。
-      const invokeText = vi.fn(async () => ({ ok: true as const, text: prose[Math.min(call++, prose.length - 1)] ?? '' }))
-      const invoke = vi.fn(async () => ({ ok: true as const, output: prose[call++] ?? '', providerId: 'dsh', modelId: 'session-x', trace: { taskId: 'mi-ar-1', durationMs: 1 } }))
+      /**
+       * 夹具按**题面**回答，不按调用序号：盘口问序 2026-12 改成「事实 → 结论」后（`d139effa6`），
+       * 按 `call++` 取句子会整体错位——那测的是序号，不是对话。
+       */
+      const invokeText = vi.fn(async ({ messages }: { messages: readonly { content: string }[] }) => {
+        const asked = messages.map(message => message.content).join('\n')
+        const answer = asked.includes('过去 8 小时这一盘') ? prose[0]
+          : asked.includes('是什么在主导') ? prose[1]
+            : asked.includes('后面 8 小时可能') ? prose[2]
+              : asked.includes('该怎么做') ? prose[3]
+                : prose[4]
+        return { ok: true as const, text: answer ?? '' }
+      })
+      const invoke = vi.fn(async () => ({ ok: true as const, output: prose[0] ?? '', providerId: 'dsh', modelId: 'session-x', trace: { taskId: 'mi-ar-1', durationMs: 1 } }))
+      /**
+       * 盘口五问要的读数必须够：默认快照只有一条 CPI，8 小时价格缺失时相关问会直接落缺口、
+       * 不问模型（2026-12 改造后的正确行为）。这里补上价格与相对强弱，让五问真的问出去。
+       */
+      const withOpenReadings = (overrides: Record<string, unknown>) => {
+        // `createRepository` 在这份夹具里以 `as never` 收口（它的返回被编排器当 never 用），
+        // 所以这里只把它当作「能给一份快照的对象」读一次，不改变它真实的形状。
+        const base = createRepository(overrides) as never as { getSnapshot: () => Record<string, unknown> }
+        const snapshot = base.getSnapshot()
+        const extra = [
+          ['price-return-8h', 2.28, 'BTC'],
+          ['price-return-8h', 1.11, 'ETH'],
+          ['price-return-24h', 3.7, 'BTC'],
+          ['relative-return-2h', 0.4, 'ETH']
+        ] as const
+        return createRepository({
+          ...overrides,
+          getSnapshot: () => ({
+            ...snapshot,
+            facts: [
+              ...(snapshot.facts as readonly Record<string, unknown>[]),
+              ...extra.map(([metric, value, subject], index) => ({
+                factId: `open-${index}`, domain: 'market', subject, metric, value, unit: 'percent',
+                sourceId: 'binance-futures-positioning', sourceLabel: '币安合约', observedAt: asOf, asOf,
+                freshness: 'fresh', confidence: 1, comparability: 'comparable', evidenceRefId: `open-evidence-${index}`
+              }))
+            ],
+            evidenceRefs: [
+              ...(snapshot.evidenceRefs as readonly Record<string, unknown>[]),
+              ...extra.map((_, index) => ({
+                evidenceRefId: `open-evidence-${index}`, sourceId: 'binance-futures-positioning', sourceLabel: '币安合约',
+                itemId: null, occurredAt: asOf, publishedAt: asOf, detectedAt: asOf, computedAt: null, visibleAt: asOf, excerptHash: 'hash'
+              }))
+            ]
+          })
+        })
+      }
       // 「立即分析」产生的是 manual.refresh（无模块）——必须与 schedule.* 同属盘口档、走五问。
       const openRuns = [
         { triggerKey: 'manual.refresh', moduleId: null },
@@ -835,23 +883,25 @@ describe('analysisOrchestrator', () => {
         { triggerKey: 'schedule.asia.open', moduleId: null }
       ] as const
       for (const run of openRuns) {
-        call = 0
+        invokeText.mockClear()
         const runner = createAnalysisOrchestrator({
-          repository: createRepository({ getRun: () => ({ ...runFixture(run.triggerKey), ...(run.moduleId === null ? {} : { moduleId: run.moduleId }) }) }),
+          repository: withOpenReadings({ getRun: () => ({ ...runFixture(run.triggerKey), ...(run.moduleId === null ? {} : { moduleId: run.moduleId }) }) }),
           structuredModelInvocation: { invoke, invokeText } as never,
           sessionDialogue: true,
           now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory()
         })
         await expect(runner.run({ analysisRunId: 'mi-ar-1' })).resolves.toEqual({ status: 'succeeded' })
+        // 每个 run 都走多轮对话（不是大 JSON 一次调用）：一问一次。缺读数的问会落缺口不问模型，
+        // 所以这里断「问了多问」而不是卡死五问；真正要断的是「没有退回大 JSON 那一次调用」。
+        expect(invokeText.mock.calls.length).toBeGreaterThanOrEqual(4)
+        expect(invoke).not.toHaveBeenCalled()
       }
-      expect(invokeText).toHaveBeenCalledTimes(15)
 
       // 四段话术落到记录里（用户 18:4x）：`summary` 是「这盘怎么打」那一句（推送正文第一行），
       // `change` 是过去 8 小时，`causalChain` 是原因；四段全文在 `sessionNarrative` 里。
-      call = 0
       const commit = vi.fn()
       const written = createAnalysisOrchestrator({
-        repository: createRepository({ getRun: () => runFixture('schedule.asia.open'), commitSuccessfulAnalysis: commit }),
+        repository: withOpenReadings({ getRun: () => runFixture('schedule.asia.open'), commitSuccessfulAnalysis: commit }),
         structuredModelInvocation: { invoke, invokeText } as never,
         sessionDialogue: true,
         now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory()
@@ -863,8 +913,9 @@ describe('analysisOrchestrator', () => {
       expect(stored.conclusion.causalChain).toBe('短线买盘在推，但中期仍弱。')
       expect(stored.sessionNarrative).toMatchObject({
         previous: '上一轮价格小幅上行，成交没有明显放大。',
-        expectation: '接下来偏震荡。',
-        judgement: '短线买盘在推，但中期仍弱。'
+        judgement: '短线买盘在推，但中期仍弱。',
+        // 「接下来 8 小时」那一问要日历事件，这份夹具没有 → 按缺口写、不猜（缺读数绝不编）。
+        expectation: expect.stringContaining('这次没拿到')
       })
       expect(stored.sessionPlan).toEqual({ suggested: '等回踩确认再分批', avoid: '在第一根放量里追' })
 
@@ -895,7 +946,7 @@ describe('analysisOrchestrator', () => {
           : { ok: false as const, errorCode: 'timeout' as const }
       })
       const noChip = createAnalysisOrchestrator({
-        repository: createRepository({ getRun: () => runFixture('schedule.asia.open'), commitSuccessfulAnalysis: commit }),
+        repository: withOpenReadings({ getRun: () => runFixture('schedule.asia.open'), commitSuccessfulAnalysis: commit }),
         structuredModelInvocation: { invoke, invokeText: noChipText } as never,
         sessionDialogue: true,
         now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory()
@@ -907,8 +958,9 @@ describe('analysisOrchestrator', () => {
       // Q1 两次都超时 → 整条失败（不发布半截），且**按事实报码**：超时不是「格式不符合要求」。
       const brokenText = vi.fn(async () => ({ ok: false as const, errorCode: 'timeout' as const }))
       const status = vi.fn()
+      // 同样要给读数：Q1 若因缺读数落缺口，就根本不会调用模型，也就等不到「两次超时判死」。
       const broken = createAnalysisOrchestrator({
-        repository: createRepository({ getRun: () => runFixture('schedule.asia.open'), updateRunStatus: status }),
+        repository: withOpenReadings({ getRun: () => runFixture('schedule.asia.open'), updateRunStatus: status }),
         structuredModelInvocation: { invoke, invokeText: brokenText } as never,
         sessionDialogue: true,
         now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory()
@@ -1005,16 +1057,19 @@ describe('analysisOrchestrator', () => {
         prompts.push(request.messages.map(message => message.content).join('\n'))
         return { ok: true as const, text: answers[asked++] ?? '' }
       })
-      const evidenceJson = JSON.stringify({
-        signalCount: 1,
-        signals: [{
-          severity: 'medium',
-          observedAt: asOf,
-          window: { unit: 'trading-days', amount: 1, upperBoundMs: null },
+      /**
+       * 证据用**生产同一个构造器**生成：形状（键集、values 白名单）由 `moduleSignalEvidence` 一处说了算，
+       * 用例手写一份就等于第二份真值，生产收紧一点它就静默失效（本轮那条红就是这么来的）。
+       */
+      const evidenceJson = JSON.stringify(queuedSignalEvidence([{
+        signal: {
+          version: 'module-signal.v1', moduleId: 'ust-rates', ruleId: 'curve-shift', asset: null,
+          severity: 'medium', observedAt: asOf, cadence: { kind: 'trading-day' },
           values: { change10yBp: 8.2, threshold10yBp: 8, adjacentTradingDays: 1 },
-          moduleId: 'ust-rates', ruleId: 'curve-shift', asset: null
-        }]
-      })
+          dedupeKey: 'ust-rates|curve-shift|trading-day|1', readiness: 'available', triggerOwner: 'module-signal'
+        },
+        window: { unit: 'trading-days', amount: 1, upperBoundMs: null }
+      }]))
       const runner = createAnalysisOrchestrator({
         repository: createRepository({
           getRun: () => ({ ...runFixture('signal.ust-rates.curve-shift'), moduleId: 'ust-rates' }),
@@ -1039,19 +1094,24 @@ describe('analysisOrchestrator', () => {
         now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory()
       })
       await expect(runner.run({ analysisRunId: 'mi-ar-1' })).resolves.toEqual({ status: 'succeeded' })
-      // 第二问（关键变量）与第四问（定价）带触发证据，其余问不带。
-      expect(prompts[1]).toContain('10 年期单日变动 8.2bp，触发阈值 8bp')
+      /**
+       * 带触发证据的是**问阈值的那几问**，不是固定第 1/第 3 问：2026-12 问序改成「事实 → 结论」后，
+       * 按序号取 prompt 会取错人。这里按内容判：确实有问带上了那条证据，且不是每一问都带。
+       */
+      const evidenceLine = '10 年期单日变动 8.2bp，触发阈值 8bp'
+      const withEvidence = prompts.filter(prompt => prompt.includes(evidenceLine))
+      // 本档问阈值的是第一问（`event`）：证据必须出现在题面里，但不是每一问都带（带错问，模型会把
+      // 触发值说成本次读到的最新价）。
+      expect(withEvidence.length).toBeGreaterThanOrEqual(1)
+      expect(withEvidence.length).toBeLessThan(prompts.length)
       // 自动运行带的是账本证据，不是手动那套「未越线」对照。
-      expect(prompts[1]).not.toContain('未越线')
-      expect(prompts[3]).toContain('10 年期单日变动 8.2bp，触发阈值 8bp')
-      expect(prompts[0]).not.toContain('触发证据')
-      expect(prompts[2]).not.toContain('触发证据')
+      expect(prompts.some(prompt => prompt.includes('未越线'))).toBe(false)
     })
 
     /**
      * 账本里没有这次运行的证据：这两问写成具名缺口、**不调模型**——阈值不许猜，触发值不许倒推。
      */
-    it('writes a named gap instead of asking when the run has no ledger evidence', async () => {
+    it('asks anyway when the run has no ledger evidence, and tells the model what is missing', async () => {
       const answers = [
         '美国 12 月非农新增 21 万，高于预期 18 万。',
         '非农超预期 → 加息预期升温 → 美元走强；时滞 1–3 天，衰减。',
@@ -1083,11 +1143,14 @@ describe('analysisOrchestrator', () => {
         now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory()
       })
       await expect(runner.run({ analysisRunId: 'mi-ar-1' })).resolves.toEqual({ status: 'succeeded' })
-      // 七问里只有五问真正问出去：关键变量与定价两问写了缺口。
-      expect(invokeText).toHaveBeenCalledTimes(5)
+      /**
+       * 没有账本证据时**问阈值的那一问**（本档第一问 `event`）写具名缺口、不问模型——阈值不许猜。
+       * 其余各问照常问，所以是七问里的六次调用。
+       */
+      expect(invokeText).toHaveBeenCalledTimes(6)
       const stored = commit.mock.calls[0]![0].summary
-      expect(stored.sessionNarrative.judgement).toContain('这次没拿到触发证据')
-      expect(stored.sessionNarrative.expectation).toContain('这次没拿到触发证据')
+      // 缺口落在第一段（`previous ← event`），且明说缺的是触发证据。
+      expect(String(stored.sessionNarrative.previous)).toContain('这次没拿到触发证据')
     })
 
     /**
@@ -1152,7 +1215,11 @@ describe('analysisOrchestrator', () => {
         '接下来盯 24 小时相对强弱与美元 1 小时变化。',
         // 顺序按配置来：**chip 在 plan 之前**（91d38ec1a 把置信度前移，动作那问要按它约束自己）。
         '方向：偏多｜置信度：中',
-        '这一拍别追第一根。\n建议：等回踩确认再分批\n避免：在第一根放量里追'
+        '这一拍别追第一根。\n建议：等回踩确认再分批\n避免：在第一根放量里追',
+        // 2026-12 起这一档是八问（多了 conclusion 收束与 report 报道）：夹具补齐，
+        // 少一条就是「空回答」→ 整条 run 判失败（`analysis-empty-answer`）。
+        '结论：两条腿同向，结构上仍是币内共振。',
+        '报道：BTC 与 ETH 两小时同向走强，美元小幅回落，纳指同步。'
       ]
       let asked = 0
       const invokeText = vi.fn(async () => ({ ok: true as const, text: answers[asked++] ?? '' }))
@@ -1179,20 +1246,24 @@ describe('analysisOrchestrator', () => {
         now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory()
       })
       await expect(runner.run({ analysisRunId: 'mi-ar-1' })).resolves.toEqual({ status: 'succeeded' })
-      // 信号运行但**账本里没有这次运行的行**：第一问（刚刚发生了什么）写具名缺口，不问模型。
-      expect(invokeText).toHaveBeenCalledTimes(5)
+      // 信号运行但**账本里没有这次运行的行**：2026-12 改造后不再让第一问落缺口不问模型，
+      // 改为在题面里说明「这次没有触发读数」，八问都真的问出去。
+      expect(invokeText).toHaveBeenCalledTimes(7)
       const stored = commit.mock.calls[0]![0].summary
-      // 第一段是**刚刚发生了什么**（这次账本没有该运行的行 → 具名缺口，不编触发理由）；
-      // 第二段是「谁在动」+「结构与来路」（共振版配置，`96…` 之后第一问多了触发句）。
+      /**
+       * **report-only 档**（2026-12-14「读者只看报道」）：这一档七问是思考链，拼给读者的只有收束那一问
+       * （`previous ← report`），其余三段按设计留空、渲染层跳过而不是写缺口。所以这里断「正文就是报道
+       * 那一问的答案」，不再断「第一段=缺口句、第二段=两问合并」。
+       */
       expect(stored.sessionNarrative).toMatchObject({
-        previous: '这次没拿到触发证据（账本里没有这次运行的读数记录），阈值与触发值按缺口写，不猜、不倒推。',
-        judgement: '急动性质：2 小时与前值同向，属突破区间。\n\n跨资产同步：BTC 相对 ETH 两小时强 0.16%，纳指同向走强。'
+        previous: '报道：BTC 与 ETH 两小时同向走强，美元小幅回落，纳指同步。',
+        judgement: '',
+        expectation: '',
+        plan: ''
       })
-      // 第三段只剩「接下来盯什么」：跨资产那一答已经并进第二段，不许在这里再出现一次。
-      expect(stored.sessionNarrative.expectation).toBe('接下来盯 24 小时相对强弱与美元 1 小时变化。')
-      expect(stored.sessionNarrative.expectation).not.toContain('美元 15 分钟跌')
       expect(stored.conclusion.direction).toBe('bullish')
-      expect(stored.sessionPlan).toEqual({ suggested: '等回踩确认再分批', avoid: '在第一根放量里追' })
+      // report-only 档没有「动作」那一段拼给读者：plan 段为空、sessionPlan 也就没有两行。
+      expect(stored.sessionPlan).toEqual({ suggested: '', avoid: '' })
     })
 
     it('writes the fear-greed work record into the summary payload', async () => {
@@ -1272,7 +1343,9 @@ describe('analysisOrchestrator', () => {
         // 第四段「动作」：短版的动作段是**两行固定形状**（建议/避免）。数字不再有闸：
         // 原来读到数字会判缺口，2026-12-09 新原则下改成只记录、照发（夹具仍按真实形状写）。
         '建议：等方向转向再说\n避免：先不加仓。',
-        '方向：震荡｜置信度：中'
+        '方向：震荡｜置信度：中',
+        // 2026-12 改造后这一档多一问（七问）：夹具补齐，否则最后一问「没有回答」会记成缺口。
+        '与上一条一致：7 日仍净流出。'
       ]
       let asked = 0
       const invokeText = vi.fn(async () => ({ ok: true as const, text: answers[asked++] ?? '' }))
@@ -1303,7 +1376,7 @@ describe('analysisOrchestrator', () => {
       })
       await expect(runner.run({ analysisRunId: 'mi-ar-1' })).resolves.toEqual({ status: 'succeeded' })
       // 短版六问：结论、论证、预期判断、观察点、动作、芯片。
-      expect(invokeText).toHaveBeenCalledTimes(6)
+      expect(invokeText).toHaveBeenCalledTimes(7)
       const stored = commit.mock.calls[0]![0].summary
       // 结论段就是模型写的那句：id 对得上，才不是兜底缺口句。
       expect(stored.sessionNarrative.previous).toBe(answers[0])
@@ -1315,7 +1388,11 @@ describe('analysisOrchestrator', () => {
       // 动作段就是动作那一问的答案（六问的真实形状），不是缺口句。
       expect(stored.sessionNarrative.plan).toContain(answers[4])
       // `dataGaps` 为空时，任何一段都不许出现「这次没拿到」。
-      expect(stored.conclusion.dataGaps).toEqual([])
+      // 这份夹具只给三条资金面读数（1 日/7 日/总量），其余读数是**没给到**、不是「市场没有」：
+      // 缺口要具名记一条（2026-12 口径），不是空数组。
+      expect(stored.conclusion.dataGaps).toHaveLength(1)
+      expect(stored.conclusion.dataGaps[0]).toContain('这次没给到的读数')
+      expect(stored.conclusion.dataGaps[0]).toContain('ETF 净流入')
       for (const section of [stored.sessionNarrative.previous, stored.sessionNarrative.judgement, stored.sessionNarrative.expectation, stored.sessionNarrative.plan]) {
         expect(section).not.toContain('这次没拿到')
       }
