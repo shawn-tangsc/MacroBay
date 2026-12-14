@@ -10,6 +10,8 @@ import { createWorkLogFeed, type WorkLogFeedPorts, type WorkLogFeedState } from 
 export function useWorkLogFeed(input: Readonly<{
   ports: WorkLogFeedPorts
   limit?: number
+  /** 殿首屏：每只生肖的最近一条必须在首页（用户 2026-12-14）。 */
+  homeSentinels?: boolean
   /** 殿自己在画面上吗（右栏被折起/滚出时 false）。默认 true。 */
   visible?: boolean
 }>): WorkLogFeedState & Readonly<{ retry: () => void; loadOlder: () => void }> {
@@ -26,14 +28,19 @@ export function useWorkLogFeed(input: Readonly<{
 
   useEffect(() => {
     if (paused) return undefined
-    const feed = createWorkLogFeed({ ports: input.ports, limit: input.limit, onChange: setState })
+    const feed = createWorkLogFeed({
+      ports: input.ports,
+      limit: input.limit,
+      ...(input.homeSentinels === true ? { homeSentinels: true } : {}),
+      onChange: setState
+    })
     feedRef.current = feed
     void feed.start()
     return () => {
       feed.stop()
       feedRef.current = undefined
     }
-  }, [input.ports, input.limit, paused])
+  }, [input.ports, input.limit, input.homeSentinels, paused])
 
   return {
     ...state,

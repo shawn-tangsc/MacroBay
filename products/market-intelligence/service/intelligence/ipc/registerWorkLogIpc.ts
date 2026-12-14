@@ -37,6 +37,8 @@ export type WorkLogListIpcInput = Readonly<{
   eventKinds?: readonly WorkLogEventKind[]
   /** 只要「有话说」的行（殿首屏）；判据在读口，见 `workLogListFilter`。 */
   reportableOnly?: boolean
+  /** 殿首屏：每只生肖的最近一条必须在首页（读口 `homeSentinels`）。 */
+  homeSentinels?: boolean
 }>
 
 type ParsedList = { state: 'ok'; input: WorkLogListIpcInput } | { state: 'conflict' } | { state: 'invalid' }
@@ -62,6 +64,7 @@ export function parseWorkLogListInput(payload: unknown): ParsedList {
   const limit = integerOf(raw.limit)
   if (afterSeq === undefined || beforeSeq === undefined || limit === undefined) return { state: 'invalid' }
   if (raw.reportableOnly !== undefined && typeof raw.reportableOnly !== 'boolean') return { state: 'invalid' }
+  if (raw.homeSentinels !== undefined && typeof raw.homeSentinels !== 'boolean') return { state: 'invalid' }
   if (afterSeq !== null && beforeSeq !== null) return { state: 'conflict' }
   const actorKeys = stringsOf(raw.actorKeys)
   const eventKinds = stringsOf(raw.eventKinds)
@@ -77,7 +80,8 @@ export function parseWorkLogListInput(payload: unknown): ParsedList {
       ...(limit === null ? {} : { limit }),
       ...(actorKeys === undefined ? {} : { actorKeys: actorKeys as readonly ZodiacActorKey[] }),
       ...(eventKinds === undefined ? {} : { eventKinds: eventKinds as readonly WorkLogEventKind[] }),
-      ...(raw.reportableOnly === true ? { reportableOnly: true } : {})
+      ...(raw.reportableOnly === true ? { reportableOnly: true } : {}),
+      ...(raw.homeSentinels === true ? { homeSentinels: true } : {})
     }
   }
 }

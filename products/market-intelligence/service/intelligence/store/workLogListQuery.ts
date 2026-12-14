@@ -135,6 +135,34 @@ export function createWorkLogListQuery(input: Readonly<{
      * 会多要一次空页——那一次才是真验到底。**不看总数**，总数是另一条查询、会和页不同步。
      */
     const hasMore = collected.length === limit
+    /**
+     * 每只的哨兵（用户 2026-12-14）：首页除常规一页外，把**每位 actor 最近一条可汇报行**并进来。
+     * 只认「向后翻」这一支（`beforeSeq` 为空）——增量与翻页不动，否则会在旧页里重复冒出别人的行。
+     *
+     * 每只往下看几行：最近几版可能都被「可汇报」筛掉（旧行只有指针），所以要能在自己的链上退几步，
+     * 但**不许**退成全表扫描：`(actor_key, seq desc)` 索引 + 每只 5 行上限。
+     */
+    if (query.homeSentinels === true && beforeSeq === null) {
+      const perActor = database.prepare(`select * from (
+        select *, row_number() over (partition by actor_key order by seq desc) as rn
+        from ${workLogPolicy.table}
+        where ${[foldedWhere(), ...filters].join(' and ')}
+      ) where rn <= 5`).all(...parameters) as unknown as readonly Record<string, unknown>[]
+      const seenWorkKeys = new Set(collected.map((item) => item.workKey))
+      const sentinelByActor = new Map<string, WorkLogListItem>()
+      for (const row of perActor) {
+        const item = itemOf(row)
+        if (!keep(item) || sentinelByActor.has(item.actorKey)) continue
+        sentinelByActor.set(item.actorKey, item)
+      }
+      for (const item of sentinelByActor.values()) {
+        if (seenWorkKeys.has(item.workKey)) continue
+        collected.push(item)
+        seenWorkKeys.add(item.workKey)
+      }
+      // 并进来之后仍按「最新在前」：渲染层还要按发生时刻排一次，但读口自己先守约定。
+      collected.sort((left, right) => right.seq - left.seq)
+    }
     // 向后翻的游标取本页**最旧**那条（页尾，且是筛后的真实行），不是页首、也不是原始页尾。
     return Object.freeze({
       items: Object.freeze(collected),

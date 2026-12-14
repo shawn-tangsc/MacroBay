@@ -60,7 +60,8 @@ export function ZodiacHallContainer(props: ZodiacHallContainerProps): ReactEleme
   /** 滚动容器就是这一屏的「在不在画面上」：右栏被折起或滚出时停订阅（页签在前台也一样）。 */
   const listRef = useRef<HTMLDivElement | null>(null)
   const inViewport = useElementInViewport(listRef)
-  const feed = useWorkLogFeed({ ports, visible: inViewport })
+  /** 首屏带哨兵：每只生肖的最近一条必须在首页（用户 2026-12-14，否则「某只今天没干」是假象）。 */
+  const feed = useWorkLogFeed({ ports, visible: inViewport, homeSentinels: true })
   /**
    * 滚到底自动加载（用户 2026-12-14）：列表底部放一个零高度哨兵，进视口就取更早一页；
    * 「加载更早」按钮留作兜底（到底了就不画）。取失败时 `feed` 进错误态并放开重入，不会再自动连拉。

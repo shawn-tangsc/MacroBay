@@ -179,6 +179,14 @@ export type WorkLogStore = Readonly<{
      */
     reportableOnly?: boolean
     /**
+     * 默认 false：只给常规一页。传 true＝**每只生肖的最近一条必须在这一页里**（殿首屏用它）：
+     * 任何一条线有活，读者第一屏都能看到它，不许被别的线刷屏挤掉（用户 2026-12-14 真机：
+     * 丑牛当天唯一那条被 200 条别的线挤出首页，第一眼像「它今天什么都没干」）。
+     *
+     * 只对「向后翻」那一支（`beforeSeq` 为空）生效，增量那支不动；返回条数可以超过 `limit`。
+     */
+    homeSentinels?: boolean
+    /**
      * 默认 false：`skipped`（规则闸门没放行）不进列表。
      * `refused`（模型跑过、结论是「不继续」）**留在列表**——它是产出，不是没跑（用户 2026-12-11）。
      * 日志 tab 传 true 才把 skipped 也取出来。

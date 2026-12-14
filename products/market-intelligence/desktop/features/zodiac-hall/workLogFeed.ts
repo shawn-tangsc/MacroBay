@@ -14,7 +14,9 @@ import type { WorkLogActivitySnapshot } from '../../../service/intelligence/stor
  * 5. 拉取失败 → `status: 'error'` + `pendingNewRecords`，**不许**画成「没有新记录」。
  */
 export type WorkLogFeedPorts = Readonly<{
-  list: (input: Readonly<{ afterSeq?: number; beforeSeq?: number; limit?: number; reportableOnly?: boolean }>) => Promise<WorkLogPage>
+  list: (input: Readonly<{
+    afterSeq?: number; beforeSeq?: number; limit?: number; reportableOnly?: boolean; homeSentinels?: boolean
+  }>) => Promise<WorkLogPage>
   subscribe: (handler: (payload: unknown) => void) => () => void
   /** 活动内存：事件只叫醒，内容从读口拉。不传 = 这一页不看活动条。 */
   subscribeActivity?: (handler: (payload: unknown) => void) => () => void
@@ -99,6 +101,11 @@ export function createWorkLogFeed(input: Readonly<{
   ports: WorkLogFeedPorts
   onChange?: (state: WorkLogFeedState) => void
   limit?: number
+  /**
+   * 殿首屏要「每只最近一条都在」（用户 2026-12-14）：首屏那一页带上读口的哨兵；
+   * 增量与翻页不带，免得旧页里重复冒出别人的行。
+   */
+  homeSentinels?: boolean
   /** 合并窗口；测试传 0 或自定义调度器，生产用默认 250ms。 */
   coalesceMs?: number
   /** 定时器注入（只给用例用：让窗口可以被显式推进，不必等真实时间）。 */
@@ -138,7 +145,7 @@ export function createWorkLogFeed(input: Readonly<{
       // 于是首屏看起来「只有丑牛」。
       const firstPage = reset || state.cursor === null
       const page = firstPage
-        ? await ports.list({ limit, reportableOnly: true })
+        ? await ports.list({ limit, reportableOnly: true, ...(input.homeSentinels === true ? { homeSentinels: true } : {}) })
         : await ports.list({ afterSeq: state.cursor!, limit, reportableOnly: true })
       if (page.cursorExpired && !reset) {
         // 中间那段已经被保留期删了：整表重载，并让界面说一句「记录已清理」。
