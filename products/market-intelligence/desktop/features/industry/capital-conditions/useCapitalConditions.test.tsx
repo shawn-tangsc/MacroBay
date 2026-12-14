@@ -153,6 +153,33 @@ describe('useCapitalConditions', () => {
     expect(page.state()).toBe('available')
   })
 
+  // 点「再试一次」= 新一次读已经开始。错误态必须当场让位给 loading，不能一直挂到结果回来——
+  // 否则读者点完什么变化都看不到，会以为按钮没生效（用户 2026-12-14「如果是还在读，那应该 loading 啊」）。
+  it('leaves the error state as soon as a retry starts', async () => {
+    vi.useFakeTimers()
+    try {
+      const querySnapshot = vi.fn(async (): Promise<unknown> => { throw new Error('down') })
+      const now = () => new Date(asOf)
+      const page = await renderHook({ querySnapshot }, now)
+      await flush()
+      for (const delay of capitalConditionsReadRetryDelaysMs) {
+        await act(async () => { await vi.advanceTimersByTimeAsync(delay) })
+      }
+      await vi.waitFor(() => expect(page.state()).toBe('unavailable'))
+
+      // 第二次读挂起：这一刻屏上必须是 loading。
+      let settle!: (value: unknown) => void
+      querySnapshot.mockImplementation(() => new Promise((done) => { settle = done }))
+      await act(async () => page.root.render(createElement(Harness, { client: { querySnapshot }, now, reloadKey: 1 })))
+      await flush()
+      expect(page.state()).toBe('loading')
+
+      await act(async () => settle(available()))
+      await flush()
+      expect(page.state()).toBe('available')
+    } finally { vi.useRealTimers() }
+  })
+
   it('ignores stale resolution after unmount', async () => {
     let resolve!: (value: unknown) => void
     const page = await renderHook({ querySnapshot: vi.fn(() => new Promise((done) => { resolve = done })) }, () => new Date(asOf))

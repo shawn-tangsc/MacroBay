@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, createElement } from 'react'
+import { act, createElement, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -157,5 +157,45 @@ describe('a capital card whose reads are still in flight', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  /**
+   * 用户 2026-12-14：「如果是还在读，那应该 loading 啊」。
+   * 点了「再试一次」到结果回来之间（宿主正在重新采集，`refreshing` 为真），屏上必须是 loading，
+   * 不许继续挂着「暂时读不到 / 再试一次」——那会让人以为按钮没生效。
+   */
+  it('goes back to loading the moment the retry button is clicked', async () => {
+    const container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+    const onRefresh = vi.fn()
+    const unavailable = { state: 'unavailable' as const, reason: 'query-failed' as const }
+    // 宿主的契约：点重试先置 refreshing，再采集、再重读（与 CryptoIntelligenceDashboard 同形）。
+    const UnavailableCard = (): ReturnType<typeof createElement> => {
+      const [refreshing, setRefreshing] = useState(false)
+      return createElement(CapitalConditionsPanel, {
+        text,
+        state: unavailable,
+        onRefresh: () => { onRefresh(); setRefreshing(true) },
+        refreshing
+      })
+    }
+    await act(async () => root!.render(createElement(ShellLanguageProvider, {
+      language: 'zh-CN',
+      children: createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(UnavailableCard) })
+    })))
+
+    // 点击前是错误态：一颗「再试一次」。
+    expect(container.querySelector('section[data-state="unavailable"]')).not.toBeNull()
+    const retry = Array.from(container.querySelectorAll('button')).find((button) => button.textContent === dataText.retry)
+    expect(retry).toBeDefined()
+    await act(async () => retry!.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+
+    expect(onRefresh).toHaveBeenCalledTimes(1)
+    // 点完立刻 loading：两张表各一行「正在读取…」，不是继续挂着错误态等结果。
+    expect(container.querySelector('section[data-state="loading"]')).not.toBeNull()
+    expect(container.querySelectorAll('[data-status-row="waiting"]')).toHaveLength(2)
+    expect(container.textContent).not.toContain(dataText.temporarilyUnavailable)
+    expect(container.textContent).not.toContain(dataText.retry)
   })
 })

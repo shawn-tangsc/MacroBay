@@ -202,10 +202,14 @@ export function CapitalConditionsPanel({ state, text, onRefresh, refreshing = fa
   useEffect(() => { if (flowKind !== 'available') setDailyOpen(false) }, [flowKind])
   // 警告灯四档（用户 2026-12-09）：整卡没读到时是 `bad`；还在读/确实还没有数据时没有可判断的东西 → `muted`；
   // 有数据态交给纯函数（三块状态 → 一档，判据只此一处）。
-  const tone: CardStatusLightTone = state.state === 'unavailable'
-    ? 'bad'
-    : state.state === 'loading' || state.state === 'empty'
-      ? 'muted'
+  // 请求在飞一律 loading（用户 2026-12-14「如果是还在读，那应该 loading 啊」）：首读，或从错误态
+  // 点了「再试一次」、宿主还在重新采集（`refreshing`）。有数据时的刷新不走这一支——读数留在屏上，
+  // 失败才标「这是上一次的读数」，撤数据是另一类事故。
+  const requestInFlight = state.state === 'loading' || (refreshing && state.state === 'unavailable')
+  const tone: CardStatusLightTone = requestInFlight || state.state === 'empty'
+    ? 'muted'
+    : state.state === 'unavailable'
+      ? 'bad'
       : capitalCardStatusTone(capitalCardBlocks(state, cellAvailability))
   // The module rule's chip sits beside the title, at most one per card. It is drawn only
   // when the rule had something to say; a quiet card renders no element at all.
@@ -240,11 +244,12 @@ export function CapitalConditionsPanel({ state, text, onRefresh, refreshing = fa
     </div>
   </section>
 
-  if (state.state === 'loading') return <section className="mi-capital-conditions" data-state="loading" aria-label={text.title}>
+  if (requestInFlight) return <section className="mi-capital-conditions" data-state="loading" aria-label={text.title}>
     <CapitalCardHeader text={text} tone={tone} />
     {/* 逐块行内等待（用户 2026-12-14）：本地读是毫秒级，慢的是读口排队；排队时整卡换成
         spinner 会把本地已有的表和行一起遮掉。所以卡框、表头照常，只有还没回来的那一块
-        在**它自己**的位置上说一句在等。加载态不给动作（界面设计 2026-11-12）：读者在等的时候
+        在**它自己**的位置上说一句在等。点了「再试一次」也走这一支：新一次读已经开始，
+        错误态立刻让位，不许挂在那儿等结果。加载态不给动作（界面设计 2026-11-12）：读者在等的时候
         按刷新只会叠加并发请求；失败落进终态（10s deadline / 两跳退避）后自有事故言与一颗动作。 */}
     <div className="mi-capital-conditions__content-row">
       <div className="mi-capital-conditions__summary">
