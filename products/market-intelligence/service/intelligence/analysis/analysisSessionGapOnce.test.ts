@@ -97,14 +97,15 @@ describe('动作不默认多头', () => {
   it('ties the action to the direction line, not to an assumed long book', () => {
     // 用户 2026-12-14：子鼠有方向行（偏多/偏空/震荡），动作说的是那一侧的仓位与节奏。
     const conclusion = MARKET_STATE_QUESTIONS.find(question => question.id === 'conclusion')!
-    expect(conclusion.zh).toContain('指方向行给的那一边')
+    expect(conclusion.zh).toContain('直接说出方向本身')
     expect(conclusion.zh).toContain('不叫你反手')
     // 「子鼠不判断方向」这个说法是错的：方向由方向行给，只是不给点位与时机。
     expect(conclusion.zh).not.toContain('子鼠不判断方向')
-    expect(plan.zh).toContain('动作跟着方向行走')
-    expect(plan.zh).toContain('不叫你反手')
+    expect(plan.zh).toContain('建议写给顺着这一档方向的人')
+    expect(plan.zh).toContain('避免行留给反着的人一句')
+    expect(plan.zh).toContain('不反手')
     const weeklyAction = marketStateWeeklyProfile.questions.find(question => question.id === 'action')!
-    expect(weeklyAction.zh).toContain('指这一跑方向行给的那一边')
+    expect(weeklyAction.zh).toContain('两边都要交代')
     expect(weeklyAction.zh).toContain('不是叫你去做多')
   })
 
@@ -179,5 +180,24 @@ describe('齐全不写，缺才写', () => {
     const weekly = (id: string) => marketStateWeeklyProfile.questions.find(question => question.id === id)!
     expect(weekly('reasoning').zh).toContain('读数齐全时一个字都不许提')
     expect(weekly('conclusion').zh).toContain('读数齐全时不要交代「齐全」')
+  })
+})
+
+describe('正文直接说方向，两边都交代', () => {
+  it('bans the interface wording and asks for both sides', () => {
+    const conclusion = MARKET_STATE_QUESTIONS.find(question => question.id === 'conclusion')!
+    const plan = MARKET_STATE_QUESTIONS.find(question => question.id === 'plan')!
+    expect(conclusion.zh).toContain('直接说出方向本身')
+    expect(conclusion.zh).toContain('两边都要交代')
+    expect(conclusion.zh).toContain('不叫你反手')
+    expect(plan.zh).toContain('直接说方向本身')
+    // 界面上的叫法不许出现在题面里（反例句本身就是在示范，2026-12-08 的口径）。
+    for (const text of [conclusion.zh, plan.zh]) expect(text).not.toContain('方向行')
+  })
+
+  it('carries the same rule in the weekly action question', () => {
+    const weekly = marketStateWeeklyProfile.questions.find(question => question.id === 'action')!
+    expect(weekly.zh).toContain('直接说出方向本身')
+    expect(weekly.zh).toContain('两边都要交代')
   })
 })
