@@ -3,7 +3,7 @@ import { join, relative, resolve } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { looksLikeTextKey } from '../textKeyShape'
+import { judgeTextKey, looksLikeTextKey } from '../textKeyShape'
 
 /**
  * `Tabs` / `Segmented` 的键形状守卫（契约 §7）。
@@ -48,7 +48,10 @@ describe('Choice component keys', () => {
       if (!OUR_IMPORTS.some((entry) => text.includes(entry))) continue
       for (const match of text.matchAll(KEY_FIELD)) {
         const value = match[1] ?? ''
-        if (looksLikeTextKey(value)) continue
+        // 判据只有一份：`judgeTextKey` 会先展开同文件常量，展不开的插值（如 `${PREFIX}.tab`，
+        // 前缀来自别的模块）= 判不了 → 跳过，不判红。这里自己写「含 ${ 就放行」等于开洞；
+        // 直接用 `looksLikeTextKey` 则会把合法的模板键判成违规（2026-12-15 的三条红）。
+        if (judgeTextKey(text, value) !== 'reject') continue
         offenders.push({ file: relative(ROOT, file), line: text.slice(0, match.index ?? 0).split('\n').length, value })
       }
     }

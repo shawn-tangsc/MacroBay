@@ -128,7 +128,7 @@ export function OxDivisionBlock(props: OxDivisionBlockProps): ReactElement {
       <span className="mi-ox-division__working">{set(HALL_TEXT_KEYS.oxDivisionWorkingCount, { count: workingCount })}</span>
       <Popover labelKey={HALL_TEXT_KEYS.oxDivisionInfoBody} resolveText={set}
         trigger={(triggerProps) => <IconButton {...triggerProps}
-          ariaLabelKey={HALL_TEXT_KEYS.oxDivisionInfoLabel} icon={Info} resolveText={set} size="sm" />} />
+          ariaLabelKey={HALL_TEXT_KEYS.oxDivisionInfoLabel} icon={Info} resolveText={set} size="sm" variant="plain" />} />
       <DivisionBackfillAction client={props.backfillClient} text={props.backfillText} />
     </header>
 

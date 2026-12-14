@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 import { useConfirm } from '@platform/ui/components/confirm'
 import { LoadingState } from '@platform/ui/components/loading'
+import { InlineNotice } from '@platform/ui/components/inline-notice'
 import { StateView } from '@platform/ui/components/state'
 
 import {
@@ -172,7 +173,11 @@ export function AgentRolesSettingsPage(props: {
               action={{ labelKey: 'ui.state.action.rebuild-roster', onSelect: rebuildConfiguration }}
             />
           )}
-          {rebuildFailed ? <p className="agent-role-failure" role="alert">{text.rebuildFailed}</p> : null}
+          {rebuildFailed ? (
+            <div className="agent-role-failure">
+              <InlineNotice tone="danger">{text.rebuildFailed}</InlineNotice>
+            </div>
+          ) : null}
         </div>
       ) : null}
       {state.status === 'error' ? (

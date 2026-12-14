@@ -162,7 +162,7 @@ export function PostRunDetailBody(props: PostRunBodyProps): ReactElement {
             <div className="post-run__title-row">
               <h2 className="post-run__post-title">{detail.post.title}</h2>
               <span className="post-run__title-actions">
-                <Button size="small" autoInsertSpace={false} className="post-run__publish" disabled title={text(POST_RUN_TEXT.action.publishHint)}>
+                <Button size="small" className="post-run__publish" disabled title={text(POST_RUN_TEXT.action.publishHint)}>
                   {text(POST_RUN_TEXT.action.publish)}
                 </Button>
                 <PostRunCopyButton post={detail.post} resolveText={text} />
