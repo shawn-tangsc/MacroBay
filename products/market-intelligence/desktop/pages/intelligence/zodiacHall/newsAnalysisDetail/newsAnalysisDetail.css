@@ -120,3 +120,11 @@
 .zodiac-hall__na-scope .collapsible-group .ant-collapse-content-box {
   padding: 0 0 12px;
 }
+
+/* 清单四项 + 算式（用户 2026-12-15）：每项一行「S1 规模 2」+ 依据小字；四项齐才画算式。 */
+.zodiac-hall__na-checklist { display: grid; gap: 4px; margin: 8px 0 0; }
+.zodiac-hall__na-check-row { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px; align-items: baseline; }
+.zodiac-hall__na-check-row dt { font-size: var(--font-meta, 11px); color: var(--muted); }
+.zodiac-hall__na-check-row dd { margin: 0; font-size: var(--font-meta, 11px); color: var(--text); font-variant-numeric: tabular-nums; }
+.zodiac-hall__na-check-reason { margin-left: 8px; color: var(--muted); }
+.zodiac-hall__na-formula { margin: 6px 0 0; font-size: var(--font-meta, 11px); color: var(--muted); font-variant-numeric: tabular-nums; }

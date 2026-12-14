@@ -50,11 +50,22 @@ export type NewsAnalysisMeta = Readonly<{
 export type NewsAnalysisDetailData = Readonly<{
   verdict?: Readonly<{ line: string; sentence?: string }>
   object?: Readonly<{ title: string; meta?: string; url?: string }>
-  /** GDELT 三字段 + 谁最关心；缺哪项不画哪项，三项全缺整块不画。 */
+  /** 量级三字段 + 清单四项（2026-12-15 起量级的来源）；缺哪项不画哪项，全缺整块不画。 */
   why?: Readonly<{
     magnitude?: number
     systemic?: boolean
     sensitivity?: 'high' | 'medium' | 'low'
+    /** 清单四项与总分：闸门判据的单位是 score。 */
+    s1?: number
+    s2?: number
+    s3?: number
+    s4?: number
+    score?: number
+    /** 每项一句依据（模型原话）；投影给了才画。 */
+    s1Reason?: string
+    s2Reason?: string
+    s3Reason?: string
+    s4Reason?: string
   }>
   /** 谁最关心：单独一块（不再只当结论行里的标签）。 */
   audienceText?: string
@@ -137,6 +148,11 @@ export type NewsAnalysisDetailText = Readonly<{
   gateTitle: string
   gatePass: string
   gateFail: string
+  s1: string
+  s2: string
+  s3: string
+  s4: string
+  scoreFormula: string
   triggerSignal: string
   severity: string
   sepColon: string
@@ -188,6 +204,17 @@ export function NewsAnalysisDetailContent(props: Readonly<{
       </div>
     )
   }
+  const checklist = [
+    { score: data.why?.s1, label: text.s1, reason: data.why?.s1Reason, weight: 4 },
+    { score: data.why?.s2, label: text.s2, reason: data.why?.s2Reason, weight: 2 },
+    { score: data.why?.s3, label: text.s3, reason: data.why?.s3Reason, weight: 2 },
+    { score: data.why?.s4, label: text.s4, reason: data.why?.s4Reason, weight: 2 }
+  ].filter((item): item is { score: number; label: string; reason: string | undefined; weight: number } => typeof item.score === 'number')
+  // 四项齐全才画算式：缺项时算式不成立，硬写就是编。
+  const formula = checklist.length === 4
+    ? checklist.map((item) => `${item.weight}×${item.score}`).join(' + ')
+    : undefined
+
   if (data.why?.sensitivity !== undefined) {
     const word = data.why.sensitivity === 'high' ? text.high : data.why.sensitivity === 'low' ? text.low : text.medium
     magCells.push(
@@ -197,10 +224,29 @@ export function NewsAnalysisDetailContent(props: Readonly<{
       </div>
     )
   }
-  const whyBlock = magCells.length === 0 ? null : (
+  const hasWhy = magCells.length > 0 || checklist.length > 0
+  const whyBlock = hasWhy === false ? null : (
     <section className="zodiac-hall__na-block">
       <h3 className="zodiac-hall__na-label">{text.why}</h3>
       {magCells.length === 0 ? null : <div className="zodiac-hall__na-mag">{magCells}</div>}
+      {checklist.length === 0 ? null : (
+        <dl className="zodiac-hall__na-checklist">
+          {checklist.map((item) => (
+            <div className="zodiac-hall__na-check-row" key={item.label}>
+              <dt>{item.label}</dt>
+              <dd>
+                {item.score}
+                {item.reason === undefined ? null : <span className="zodiac-hall__na-check-reason">{item.reason}</span>}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {formula === undefined || data.why?.score === undefined ? null : (
+        <p className="zodiac-hall__na-formula">
+          {text.scoreFormula.replace('{score}', String(data.why.score)).replace('{formula}', formula)}
+        </p>
+      )}
     </section>
   )
 
