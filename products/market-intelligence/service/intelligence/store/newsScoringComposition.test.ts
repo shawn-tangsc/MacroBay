@@ -44,19 +44,40 @@ describe('评分组成：素材字段 → 显示行 + 三档判定', () => {
     expect(composition?.failed).toBeUndefined()
   })
 
-  it('三档用共享判据：7/medium 只进列表；8/high 进列表+推手机；9 进转深评候选', () => {
-    const at7 = newsScoringCompositionOf(materials())
-    expect(at7?.gates).toEqual([
-      { tier: 'list', met: true, magnitude: 7 },
-      { tier: 'push', met: false, magnitude: 7 },
-      { tier: 'deepReview', met: false, magnitude: 7 }
-    ])
+  it('三档用共享判据：按清单总分 score，不按展示值 magnitude', () => {
+    // 2026-12-15 `44062856a`：量级改清单式——四项各 0–3、代码按权重加总成 0–30，闸门阈值跟着换单位
+    // （`entersList` score≥8、`deservesPush` score≥18 且 sensitivity=high、`deepReviewCandidate` score≥27）。
+    // `magnitude` 从此只是展示值，**不再参与判定**——下面三组特意把 magnitude 固定成 7，只有清单变。
+    // 素材表里的字段名是 `magnitude_s1..s4`（不是 s1..s4）；`magnitude` 只是展示值。
+    const checklist = (s1: number, s2: number, s3: number, s4: number, sensitivity: 'high' | 'medium') => materials({
+      numbers: { magnitude_s1: s1, magnitude_s2: s2, magnitude_s3: s3, magnitude_s4: s4, magnitude: 7 },
+      sensitivity
+    })
 
-    const at8 = newsScoringCompositionOf(materials({ numbers: { magnitude: 8 }, sensitivity: 'high' }))
-    expect(at8?.gates.map(gate => [gate.tier, gate.met])).toEqual([['list', true], ['push', true], ['deepReview', false]])
+    // 2×4 = 8：刚够进列表，不够推手机、不够转深评。
+    const listOnly = newsScoringCompositionOf(checklist(2, 0, 0, 0, 'medium'))
+    expect(listOnly?.gates.map(gate => [gate.tier, gate.met])).toEqual([['list', true], ['push', false], ['deepReview', false]])
+    // 展示值仍是 fixture 里那个 7，说明它没有参与判定。
+    expect(listOnly?.gates[0]?.magnitude).toBe(7)
 
-    const at9 = newsScoringCompositionOf(materials({ numbers: { magnitude: 9 }, sensitivity: 'high' }))
-    expect(at9?.gates.map(gate => [gate.tier, gate.met])).toEqual([['list', true], ['push', true], ['deepReview', true]])
+    // 3×4 + 3×2 = 18：进列表 + 推手机（sensitivity 必须 high）。
+    const pushed = newsScoringCompositionOf(checklist(3, 3, 0, 0, 'high'))
+    expect(pushed?.gates.map(gate => [gate.tier, gate.met])).toEqual([['list', true], ['push', true], ['deepReview', false]])
+    // 同样 18 分但 sensitivity=medium：不推。
+    const notPushed = newsScoringCompositionOf(checklist(3, 3, 0, 0, 'medium'))
+    expect(notPushed?.gates.map(gate => [gate.tier, gate.met])).toEqual([['list', true], ['push', false], ['deepReview', false]])
+
+    // 四项满分 30：三档全中。
+    const deep = newsScoringCompositionOf(checklist(3, 3, 3, 3, 'high'))
+    expect(deep?.gates.map(gate => [gate.tier, gate.met])).toEqual([['list', true], ['push', true], ['deepReview', true]])
+  })
+
+  it('只有旧 magnitude、没有清单四项的记录：三档按「不知道」处理，不拿展示值反推', () => {
+    // 旧行（清单出现之前写的）只有 magnitude。`scoreOf` 的合同是「清单齐就现算，否则用库里存的 score，
+    // 绝不从 magnitude 反推」——所以它是「不知道」，不是「不够格」。
+    const legacy = newsScoringCompositionOf(materials({ numbers: { magnitude: 9 }, sensitivity: 'high' }))
+    expect(legacy?.gates.map(gate => [gate.tier, gate.met])).toEqual([['list', false], ['push', false], ['deepReview', false]])
+    expect(legacy?.gates[0]?.magnitude).toBe(9)
   })
 
   it('没有评分素材（只有判读行 / 存量行）→ 整块缺席', () => {

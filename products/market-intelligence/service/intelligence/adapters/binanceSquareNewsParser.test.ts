@@ -121,14 +121,22 @@ describe('binance square post urls and body', () => {
       .toBe('https://www.binance.com/bapi/composite/v4/friendly/pgc/content/392922547725578')
   })
 
-  it('takes bodyTextOnly as the body and lets a short brief stay too-short', () => {
+  it('takes bodyTextOnly as the body; the threshold is a fetch rule, not a quality rule', () => {
+    // 判据在 `NEWS_BODY_MIN_CHARS`：2026-12-09 `cce7a95fc` 把它从 200 降到 80
+    // （全库 too-short 里 985 条是 100–200 字的正常短简报，被判成「没有正文」）。
+    // 所以 90 字的短简报现在算**有正文**；够不到 80 字的仍然 too-short。
     const long = 'The Federal Reserve said on Friday that foreign central banks cut their Treasury holdings. '.repeat(3)
     expect(extractBinanceSquareNewsBody({ json: JSON.stringify({ code: '000000', data: { bodyTextOnly: long } }) }))
       .toMatchObject({ state: 'available' })
 
     const brief = 'According to Bloomberg, a jailed Brazilian beach soccer star has become a bargaining chip.'
-    expect(extractBinanceSquareNewsBody({ json: JSON.stringify({ data: { bodyTextOnly: brief } }) }))
-      .toMatchObject({ state: 'too-short', chars: brief.length })
+    const shortBrief = extractBinanceSquareNewsBody({ json: JSON.stringify({ data: { bodyTextOnly: brief } }) })
+    expect(shortBrief.state).toBe('available')
+    expect(shortBrief.chars).toBe(brief.length)
+
+    const tooShort = 'Too short to read.'
+    expect(extractBinanceSquareNewsBody({ json: JSON.stringify({ data: { bodyTextOnly: tooShort } }) }))
+      .toMatchObject({ state: 'too-short', chars: tooShort.length })
 
     expect(extractBinanceSquareNewsBody({ json: 'nope' })).toMatchObject({ state: 'too-short', chars: 0 })
   })
