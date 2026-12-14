@@ -2,7 +2,7 @@
 
 # Status and limitations
 
-MacroBay is at `0.4.6`. This page describes what is usable today and what is intentionally not
+MacroBay is at `0.5.0`. This page describes what is usable today and what is intentionally not
 supported yet.
 
 ## Usable from source
@@ -136,7 +136,7 @@ file is never repaired, renamed or overwritten automatically.
 
 ## API and configuration stability
 
-The `0.4.6` release does not promise stable internal APIs, database schemas, or settings shapes.
+The `0.5.0` release does not promise stable internal APIs, database schemas, or settings shapes.
 Back up `userData` before upgrading. Product manifests and platform contracts may change between
 minor releases while the public surface is being stabilized.
 

@@ -45,7 +45,7 @@ export const moduleSignalNotificationMergeWindowMs = 2 * 60 * 60 * 1_000
 export const marketIntelligenceProductManifest = {
   id: 'market-intelligence',
   name: { 'zh-CN': '情报模块', 'en-US': 'Market Intelligence' },
-  version: '0.4.6',
+  version: '0.5.0',
   description: 'Market intelligence collection, assessment, and workspace.',
   shellContributions: {
     menuPages: [
