@@ -6,19 +6,26 @@
  * 命中不到就是 undefined —— 详情画「未记录」，我们不去原文里猜。
  */
 /**
- * 「开工前」12 项（2026-12-13 用户在详情里定的 12 行，项名逐字对齐）：
+ * 「开工前」15 项（2026-12-13 用户在详情里定的 12 行；2026-12-15 追加痛点／痒点／爽点，项名逐字对齐）：
  * 由巳蛇在写手动笔前一次性交齐，每项一句结论；拿不到的写「读不到：<原因>」，不许留白、不许写「待定」。
- * 心情允许空，其余 11 项缺结论就不许进入写手那一步。
+ * 心情允许空，其余 14 项缺结论就不许进入写手那一步。
+ */
+/**
+ * 开工前固定项（2026-12-15 用户「开工吧」：把动笔前的痛点／痒点／爽点分析从提示词变成落记录的项）。
+ *
+ * 顺序固定：… 心情｜体裁｜痛点｜痒点｜爽点。前 12 项是卡面原有项（逻辑大纲单独一棒交，卡里写的是占位）；
+ * 后三项是本次新增、**必填**（至少击穿一个由审卡判，解析层只管「有没有写」）。
  */
 export const PREP_ITEM_NAMES = Object.freeze([
   '素材', '问题', '受众与标的', '传导', '关键读数', '论证', '简报', '逻辑大纲',
-  '钱怎么办', '身份', '心情', '体裁'
+  '钱怎么办', '身份', '心情', '体裁',
+  '痛点', '痒点', '爽点'
 ] as const)
 
 /** 允许空着的项（用户 2026-12-13：心情可以没有）。 */
 export const PREP_OPTIONAL_NAMES: readonly PrepItemName[] = Object.freeze(['心情'])
 
-/** 缺了就不许进写手那一步的项（12 项减掉允许空的）。 */
+/** 缺了就不许进写手那一步的项（15 项减掉允许空的）。 */
 export const PREP_REQUIRED_NAMES: readonly PrepItemName[] = Object.freeze(
   PREP_ITEM_NAMES.filter((name) => !PREP_OPTIONAL_NAMES.includes(name))
 )
@@ -149,7 +156,7 @@ export function recheckVerdictOf(text: string): RecheckVerdict {
   return 'unknown'
 }
 
-/** 开工卡 12 项：键全在，没交的存 null（详情画「未记录」，不拿正文反推）。 */
+/** 开工卡 15 项：键全在，没交的存 null（详情画「未记录」，不拿正文反推）。 */
 export function prepRecordOf(text: string): Readonly<Record<PrepItemName, string | null>> {
   const parsed = parsePrepOf(text)
   const out: Record<string, string | null> = {}

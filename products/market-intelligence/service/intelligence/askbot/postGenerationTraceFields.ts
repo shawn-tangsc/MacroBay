@@ -29,13 +29,13 @@ export {
   type ReviewRecord
 } from '../../../contracts/postGenerationItems'
 
-/** 开工卡 12 项（沿用既有解析：项名固定、顺序固定）。 */
+/** 开工卡 15 项（沿用既有解析：项名固定、顺序固定）。 */
 export function prepOfText(text: string): Readonly<Record<PrepItemName, string | null>> {
   return prepRecordOf(text)
 }
 
 /**
- * 开工卡 + 大纲那一步 → 开工前 12 项（2026-12-14 Chief：一格占位不许盖真数据）。
+ * 开工卡 + 大纲那一步 → 开工前 15 项（2026-12-14 Chief：一格占位不许盖真数据）。
  *
  * 第 8 项「逻辑大纲」不是卡产出的——它是写手单独那一步的六段。卡里可能出现
  * 「逻辑大纲：见第 5 步」这种占位（产品经理为防被判缺项补的），按行首项名收会把

@@ -66,7 +66,7 @@ const DEFAULT_STEP_TEXTS = [
   '素材单：\n事实句：算力创高\n原文引句：「算力 1,050 EH/s」\n读数明细：成本 48,000 美元（2026-12-13）\n来源与链接：https://example.com/news-1（2026-12-13T01:00:00Z）\n发布时间：2026-12-13T01:00:00Z\n传导：算力→成本→价格\n失效条件：算力跌破 800 EH/s',
   '三候选：\n1 算力成本抬升｜理由：单位成本曲线在抬\n2 价格还没反映｜理由：合约持仓背离\n3 算力外溢｜理由：同业扩产',
   '选观点：选第 2 条，理由是价格与成本背离最直接。',
-  '素材：BTC 算力创新高\n问题：对持币的人意味着什么\n受众与标的：BTC 持有者\n传导：算力 → 成本 → 价格\n关键读数：算力 1,050 EH/s；成本 48,000 美元（含参与成本：费率 0.3%）\n论证：成本抬升压制抛压\n简报：一页纸\n钱怎么办：窗口 1 月；触发 48,000 跌破；不满足就不动\n身份：持仓读者\n心情：观望\n体裁：观点评论',
+  '素材：BTC 算力创新高\n问题：对持币的人意味着什么\n受众与标的：BTC 持有者\n传导：算力 → 成本 → 价格\n关键读数：算力 1,050 EH/s；成本 48,000 美元（含参与成本：费率 0.3%）\n论证：成本抬升压制抛压\n简报：一页纸\n钱怎么办：窗口 1 月；触发 48,000 跌破；不满足就不动\n身份：持仓读者\n心情：观望\n体裁：观点评论\n痛点：怕成本线一到就被迫减仓\n痒点：别人提前动手\n爽点：一句话知道该不该加仓',
   '逻辑大纲：\n① 判断：还不到卖的时候\n② 数据：算力 1,050 EH/s，成本 48,000 美元\n③ 换算：每枚浮亏约 3,000 美元\n④ 行动：窗口 1 月；触发 48,000 跌破；不满足就不动\n⑤ 成本与门槛：费率 0.3%\n⑥ 情绪落点：成本线就在脚下',
   '审卡与大纲：过，11 项都有结论，六段齐。',
   `【正文】\n${'稿'.repeat(220)}`,
@@ -157,7 +157,7 @@ import { publishedReceiptOf } from './postGenerationWorkflow'
 import { finalAfterRunOf } from './postGenerationFinish'
 
 describe('生成帖子：新线走群任务运行时', () => {
-  it('十一步接力：群名带新闻标题，记录挂巳蛇名下，开工卡 11 项与大纲都进 payload', async () => {
+  it('十一步接力：群名带新闻标题，记录挂巳蛇名下，开工卡 14 项与大纲都进 payload', async () => {
     const { db, store } = seededStore()
     const rooms = fakeRooms(1)
     setGroupTaskRooms(rooms.client)
@@ -169,10 +169,10 @@ describe('生成帖子：新线走群任务运行时', () => {
     // 群名三段合规，第三段是标题（标题原样，不是占位）。
     expect(rooms.created).toHaveLength(1)
     expect(rooms.created[0]).toMatch(/^巳蛇 · 生成帖子 · BTC 算力创新高/)
-    // 公告按**步骤**列：初判 → 三候选 → 开工卡 11 项 → 大纲 → 审卡与大纲 → 正文 → 审稿。
+    // 公告按**步骤**列：初判 → 三候选 → 开工卡 14 项 → 大纲 → 审卡与大纲 → 正文 → 审稿。
     expect(rooms.notices[0]).toContain('巳蛇 · 新闻编辑部：交 初判')
     expect(rooms.notices[0]).toContain('墨鳞 · 观点评论：交 三候选')
-    expect(rooms.notices[0]).toContain('开工卡 11 项')
+    expect(rooms.notices[0]).toContain('卡面 14 项')
     expect(rooms.notices[0]).toContain('逻辑大纲')
     // 时效（用户 2026-12-14：2026 年 1 月的旧闻直接驳回）：开场摆两个时间，判由初判做。
     expect(rooms.notices[0]).toContain('素材发布时间')
@@ -210,9 +210,9 @@ describe('生成帖子：新线走群任务运行时', () => {
     expect(String(final.title_params_json)).toContain('关于〈BTC 算力创新高〉的帖子')
     // 记录里能回查群 id（阶段 1 口径）。
     expect(JSON.parse(String(final.detail_ref_json))).toMatchObject({ roomId: 'room-1', newsItemId: 'news-1' })
-    // 开工前 12 项：11 项来自写手的卡，逻辑大纲取同一只写手大纲那一段原文；键全在。
+    // 开工前 15 项：卡面 14 项来自写手的卡（含痛点/痒点/爽点），逻辑大纲取大纲那一段原文；键全在。
     const parsed = JSON.parse(String(final.payload_json)) as Record<string, unknown>
-    expect(Object.keys(parsed.prep as Record<string, string>)).toHaveLength(12)
+    expect(Object.keys(parsed.prep as Record<string, string>)).toHaveLength(15)
     expect((parsed.prep as Record<string, string>)['关键读数']).toContain('0.3%')
     expect((parsed.prep as Record<string, string>)['逻辑大纲']).toContain('① 判断')
     expect(parsed.review).toMatchObject({ verdict: '发', rounds: 1 })
@@ -347,9 +347,10 @@ describe('开工卡里的「逻辑大纲」不许盖掉真大纲（2026-12-14 Ch
     expect(prep['逻辑大纲']).toContain('① 判断')
     expect(prep['逻辑大纲']).not.toContain('见第 5 步')
     expect(logs.map((entry) => entry.event)).toContain('prep-outline-from-card-ignored')
-    // 顺带守住 731fa74a9：体裁（第 12 项）与简报仍按行首项名收。
+    // 顺带守住：体裁（第 12 项）、简报与新增的痛点按行首项名收。
     expect(prep['体裁']).toBe('观点评论')
     expect(prep['简报']).toBe('一页纸')
+    expect(prep['痛点']).toBe('怕成本线一到就被迫减仓')
   })
 
   it('卡里只有占位、大纲那一步也没有 → 该键 null（这单没记），不拿占位凑', () => {
@@ -364,7 +365,7 @@ describe('开工卡里的「逻辑大纲」不许盖掉真大纲（2026-12-14 Ch
 })
 
 describe('一只写手（用户 2026-12-14：观点评论专门给一个人写，取消三档）', () => {
-  /** 写手那五步：三候选 / 开工卡 11 项 / 大纲 / 正文 / 标题。 */
+  /** 写手那五步：三候选 / 开工卡 14 项 / 大纲 / 正文 / 标题。 */
   const WRITER_STEPS: readonly number[] = [2, 4, 5, 7, 9]
 
   const payloadOfLast = (db: DatabaseSync): Record<string, unknown> => {
@@ -813,6 +814,25 @@ describe('开工卡关键项缺结论（2026-12-13：不许编、不许进写手
     const incomplete = logs.filter((entry) => entry.event === 'prep-incomplete')
     expect(incomplete.length).toBeGreaterThan(0)
     expect(incomplete[0]!.fields?.missing).toContain('体裁')
+  })
+})
+
+describe('新增的动笔前三项（2026-12-15 用户「开工吧」）', () => {
+  it('卡里缺「爽点」→ 不进写手那一步，缺项里点名爽点', async () => {
+    const { store } = seededStore()
+    const texts: string[] = [...DEFAULT_STEP_TEXTS]
+    texts[4] = texts[4]!.split('\n').filter((line) => !line.startsWith('爽点：')).join('\n')
+    setGroupTaskRooms(fakeRooms(1, texts).client)
+    const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
+    const runner = createPostGenerationRunner({
+      workLog: store, dataDir: '/tmp/never-read', material, deadlineMs: 300, pollMs: 20, stallMs: 400,
+      log: (level, event, fields) => { void level; logs.push({ event, fields }) }
+    })
+    const result = await runner()
+    expect(result.ok).toBe(false)
+    expect(result.detail).toContain('爽点')
+    const incomplete = logs.filter((entry) => entry.event === 'prep-incomplete')
+    expect(incomplete[0]!.fields?.missing).toContain('爽点')
   })
 })
 

@@ -23,7 +23,7 @@ import { postBodyOfStep, receiptOf } from './postGenerationPost'
 
 /** 嵌套字段的固定子键：同样「键全在、缺为 null」，不许只交一半。 */
 const NESTED_KEYS: Readonly<Record<string, readonly string[]>> = Object.freeze({
-  prep: Object.freeze(['素材', '问题', '受众与标的', '传导', '关键读数', '论证', '简报', '逻辑大纲', '钱怎么办', '身份', '心情', '体裁']),
+  prep: Object.freeze(['素材', '问题', '受众与标的', '传导', '关键读数', '论证', '简报', '逻辑大纲', '钱怎么办', '身份', '心情', '体裁', '痛点', '痒点', '爽点']),
   materialSheet: MATERIAL_SHEET_NAMES,
   outline: OUTLINE_NAMES
 })

@@ -19,7 +19,7 @@ import {
  * 4. 审稿结论只认「发 / 不发 / 不继续」，别的写法不收。
  */
 describe('开工前：按项解析', () => {
-  it('① 11 项逐行交 → 全部收齐', () => {
+  it('① 15 项逐行交 → 全部收齐（含新增的痛点/痒点/爽点）', () => {
     const text = [
       '素材：日本圣诞预算调查',
       '问题：这张单子对持币的人意味着什么',
@@ -32,11 +32,22 @@ describe('开工前：按项解析', () => {
       '钱怎么办：窗口 12/18 后；触发 114 跌破；不满足就不动',
       '身份：持仓读者',
       '心情：观望',
-      // 版面（第 12 项）故意不交，验「缺的键不出现」
+      '体裁：观点评论',
+      '痛点：怕 CPI 一出就被追保证金',
+      '痒点：看到别人提前减仓的那一下',
+      '爽点：一句话说清该不该动'
     ].join('\n')
     const prep = parsePrepOf(text)
-    expect(Object.keys(prep).sort()).toEqual([...PREP_ITEM_NAMES].filter((name) => name !== '体裁').sort())
+    expect(Object.keys(prep).sort()).toEqual([...PREP_ITEM_NAMES].sort())
     expect(prep['素材']).toBe('日本圣诞预算调查')
+    expect(prep['痛点']).toBe('怕 CPI 一出就被追保证金')
+    expect(prep['爽点']).toBe('一句话说清该不该动')
+  })
+
+  it('①b 新增三项必填（缺任一项算缺；心情仍允许空）', () => {
+    expect(prepMissingOf(parsePrepOf('素材：A\n体裁：观点评论\n痛点：p'))).toEqual(expect.arrayContaining(['痒点', '爽点']))
+    expect(prepMissingOf(parsePrepOf('素材：A\n痛点：p\n痒点：y\n爽点：s'))).not.toContain('痛点')
+    expect(prepMissingOf(parsePrepOf('素材：A'))).not.toContain('心情')
   })
 
   it('② 只交 3 项 → 只有 3 个键', () => {
@@ -63,13 +74,21 @@ describe('开工前：按项解析', () => {
   })
 
   it('④b 整张卡写成一行、项之间用「｜」分隔（2026-12-14 真机）→ 逐项收齐，不丢不串', () => {
-    const card = '开工卡：素材：CoinDesk 报道｜问题：先卡哪一头｜受众与标的：USDT 持有人 / USDT｜传导：冻结 → 出入金审核｜关键读数：6/169 个钱包被冻｜论证：① 原文有 ② 原文有｜简报：通道收紧｜钱怎么办：不碰俄相关地址的不动｜身份：常走大额 USDT 出入金的人｜心情：惊（主）＋急（次）｜体裁：观点评论'
+    const card = '开工卡：素材：CoinDesk 报道｜问题：先卡哪一头｜受众与标的：USDT 持有人 / USDT｜传导：冻结 → 出入金审核｜关键读数：6/169 个钱包被冻｜论证：① 原文有 ② 原文有｜简报：通道收紧｜钱怎么办：不碰俄相关地址的不动｜身份：常走大额 USDT 出入金的人｜心情：惊（主）＋急（次）｜体裁：观点评论｜痛点：钱卡在交易所｜痒点：别人先跑了｜爽点：一句话知道该不该动'
     const prep = parsePrepOf(card)
     expect(prep['素材']).toBe('CoinDesk 报道')
     expect(prep['问题']).toBe('先卡哪一头')
     expect(prep['关键读数']).toBe('6/169 个钱包被冻')
     expect(prep['身份']).toBe('常走大额 USDT 出入金的人')
     expect(prep['体裁']).toBe('观点评论')
+    expect(prep['痛点']).toBe('钱卡在交易所')
+  })
+
+  it('④c 旧卡没有痛点/痒点/爽点 → 三键为 null（键全在，详情画未记录）', () => {
+    const record = prepRecordOf('素材：A\n体裁：观点评论')
+    expect(record['痛点']).toBeNull()
+    expect(record['痒点']).toBeNull()
+    expect(record['爽点']).toBeNull()
   })
 })
 

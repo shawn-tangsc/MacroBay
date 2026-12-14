@@ -9,6 +9,17 @@ import { draftBodyOfStep, receiptOf } from './postGenerationPost'
  * 判据：稿子只认 `fields.正文`（显式提交的交付物）；写手在原文里附的「改动说明」「已交」属于交接话术，
  * 进不了稿子。老记录没有这个字段时才回落按结构标记切。
  */
+describe('开工卡 15 项归一（2026-12-15 新增痛点/痒点/爽点）', () => {
+  it('三项不会被归一丢掉；没交的项照样在、值为 null', () => {
+    const normalized = normalizeDeliveryFields('开工卡', { prep: { 素材: 'A', 体裁: '观点评论', 痛点: 'p', 痒点: 'y', 爽点: 's' } })
+    const prep = normalized?.['prep'] as Record<string, unknown>
+    expect(Object.keys(prep)).toHaveLength(15)
+    expect(prep['痛点']).toBe('p')
+    expect(prep['爽点']).toBe('s')
+    expect(prep['论证']).toBeNull()
+  })
+})
+
 describe('正文那一棒：交付物与交付话术分开', () => {
   const messy = [
     '【正文】',

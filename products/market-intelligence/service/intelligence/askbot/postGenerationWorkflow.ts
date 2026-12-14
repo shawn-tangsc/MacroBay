@@ -3,7 +3,7 @@
  *
  * 11 步（用户定稿；先初判再收素材，正文与标题分两次审）：
  * 0 巳蛇初判（能／不能 + 要看哪些方面 + 版面）/ 1 苍鳞素材单 / 2 本单写手 3 候选 / 3 巳蛇选 1 /
- * 4 本单写手开工卡 11 项 / 5 本单写手大纲六段 / 6 巳蛇审卡与大纲 / 7 本单写手正文 / 8 巳蛇审正文 /
+ * 4 本单写手开工卡 14 项（含痛点/痒点/爽点）/ 5 本单写手大纲六段 / 6 巳蛇审卡与大纲 / 7 本单写手正文 / 8 巳蛇审正文 /
  * 9 本单写手标题 / 10 巳蛇审标题 / 收口推手机。
  * 写手五步固定同一只（2026-12-14）：观点评论由墨鳞写，全程不换人；记录与公告都写真名。
  * 留痕（巳蛇名下）：actorKey zodiac-snake；steps 每步原文；final 成 / 驳回 / 卡在谁。
@@ -165,10 +165,10 @@ export function createPostGenerationRunner(input: Readonly<{
         { actor: stepActor(canglin), deliverable: '素材单：照初判点的那几方面按《梳理素材》取数——事实句／原文引句／读数明细／来源与链接／发布时间／传导／失效条件；缺的写「缺：哪项＋为什么」，上网找的带链接与抓取时刻', minChars: 40 },
         { actor: writerSlot, deliverable: '三候选：**动笔前先读 `plain-speech`（说人话）**；基于申猴判读出 3 个观点，每条写「观点一句 + 为什么成立」', minChars: 30 },
         { actor: stepActor(snake), deliverable: '选观点：选第 N 条 + 一句为什么（只选，不写开工卡）', minChars: 4 },
-        // 开工卡 11 项由本单写手写（逻辑大纲也归它，巳蛇只审、不代笔）；项名与详情那 12 行逐字一致。
+        // 开工卡卡面 14 项由本单写手写（逻辑大纲单独一棒交，巳蛇只审、不代笔）；项名与详情那 15 行逐字一致。
         {
           actor: writerSlot,
-          deliverable: '开工卡：**动笔前先读 `plain-speech`（说人话）**；11 项（传导 / 关键读数 / 什么情况下会变 优先取申猴判读），素材 / 问题 / 受众与标的 / 传导 / 关键读数 / 论证 / 简报 / 钱怎么办 / 身份 / 心情 / 版面；每项一句结论，拿不到写「读不到：<原因>」，不许写待定',
+          deliverable: '开工卡：**动笔前先读 `plain-speech`（说人话）**；卡面 14 项（传导 / 关键读数 / 什么情况下会变 优先取申猴判读）：素材 / 问题 / 受众与标的 / 传导 / 关键读数 / 论证 / 简报 / 钱怎么办 / 身份 / 心情 / 体裁 / 痛点 / 痒点 / 爽点；每项一句结论，拿不到写「读不到：<原因>」，不许写待定；**痛点、痒点、爽点各一句**：读者此刻在痛／怕的那一下、一勾就动的那一下、想替他顺出的那口气——至少击穿一个，落在可核的量或时点',
           minChars: 60
         },
         { actor: writerSlot, deliverable: '逻辑大纲：**动笔前先读 `plain-speech`（说人话）**；六段各一句（① 判断 ② 数据 ③ 换算 ④ 行动 ⑤ 成本与门槛 ⑥ 情绪落点）', minChars: 30 },
@@ -203,7 +203,7 @@ export function createPostGenerationRunner(input: Readonly<{
     /** 这一步的结构化字段：显式提交带来的优先；回落按同一张表解析，取不到就是 undefined。 */
     const fieldsOf = (step: GroupTaskStep): Readonly<Record<string, unknown>> | undefined =>
       step.fields ?? parsedDeliveryFieldsOf(step.name, step.data)
-    /** 开工卡 12 项：11 项按行首项名收＋大纲原文；键全在、没交为 null（不拿正文反推）。 */
+    /** 开工卡 15 项（卡面 14 项＋单独一棒的大纲）：按行首项名收；键全在、没交为 null（不拿正文反推）。 */
     let outlineCardIgnoredLogged = false
     const prepOf = (run: GroupTaskRun): Readonly<Record<PrepItemName, string | null>> => {
       // 卡里的「逻辑大纲」一律不认（2026-12-14 Chief）：大纲只取大纲那一步，卡里那句常是「见第 5 步」占位。
@@ -387,7 +387,7 @@ export function createPostGenerationRunner(input: Readonly<{
           ...(step.submissions === undefined ? {} : { submissions: step.submissions })
         }
       }),
-      // 开工卡 12 项：键全在、没交为 null；从写手交卡那一棒按行首项名解析。
+      // 开工前 15 项：键全在、没交为 null；从写手交卡那一棒按行首项名解析。
       prep: prepOf(current),
       schema: 2, // 记录形状：老行没有这个键 → 详情画「字段未落」
       /** 体裁与写手：稳定 key（不存中文名），旧行的「快讯／深度／盘口」由读侧映射，不改写历史。 */
