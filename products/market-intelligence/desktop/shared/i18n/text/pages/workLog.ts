@@ -245,7 +245,11 @@ export const workLogText = {
         runningNoSteps: '还在跑，暂时没有可显示的步骤',
         emptyGroup: '暂无记录',
         /** ⑧ 回执六项（契约 `payload.receipt`，2026-12-14 架构师定稿）：定长、原文、不切不截。 */
-        receipt: { 爆点: '爆点', 判断: '判断', 依据: '依据', 反证: '反证', 失效条件: '失效条件', 身份: '身份' },
+        /** 回执六项：键名是 ASCII（读屏与 aria 键要能用），项名照契约的六个中文键由读者表对接。 */
+        receipt: {
+          hook: '爆点', call: '判断', evidence: '依据',
+          counterEvidence: '反证', invalidation: '失效条件', identity: '身份'
+        },
         /** 过程行：这一棒一共交过几次（用户 2026-12-14：光秃秃的「×5」看不懂）。 */
         stepTimes: '交过 {count} 次',
         narrative: {
@@ -569,7 +573,10 @@ export const workLogText = {
         notReported: 'Data not reported',
         runningNoSteps: 'Still running; no steps to show yet',
         emptyGroup: 'No records yet',
-        receipt: { 爆点: 'Hook', 判断: 'The call', 依据: 'Evidence', 反证: 'Counter-evidence', 失效条件: 'Invalidation', 身份: 'Identity' },
+        receipt: {
+          hook: 'Hook', call: 'The call', evidence: 'Evidence',
+          counterEvidence: 'Counter-evidence', invalidation: 'Invalidation', identity: 'Identity'
+        },
         stepTimes: 'submitted {count} times',
         narrative: {
           judgment: 'The call', why: 'Why we think so', transmit: 'How it reaches the money',

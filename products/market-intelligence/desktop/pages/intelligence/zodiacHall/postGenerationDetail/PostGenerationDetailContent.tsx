@@ -6,7 +6,7 @@ import { formatShellClock } from '@platform/ui/time/shellTimeFormat'
 import type { WorkLogDetail } from '../../../../../service/intelligence/store/workLogStore'
 import { planFormOf } from '../../../../../service/intelligence/askbot/postGenerationTraceFields'
 import { POST_STEP_LABELS } from '../../../../../service/intelligence/askbot/postWorkflowTimeouts'
-import { POST_RUN_TEXT } from '../postRunDetail/postRunDetailText'
+import { POST_RUN_TEXT, RECEIPT_ITEMS } from '../postRunDetail/postRunDetailText'
 import {
   ExpandedGroup,
   GroupAbsent,
@@ -78,8 +78,10 @@ export type PostGenerationPayload = Readonly<{
   fail?: Readonly<{ code?: string; group?: string; step?: string; last?: string }>
 }>
 
-/** 回执六项：顺序固定，键名就是契约里的项名（`payload.receipt`，2026-12-14 架构师 §4.2）。 */
-const RECEIPT_KEYS = Object.freeze(['爆点', '判断', '依据', '反证', '失效条件', '身份'] as const)
+/**
+ * 回执六项：顺序与两套名字都在 `postRunDetailText.RECEIPT_ITEMS` 一张表里（2026-12-14 架构师 §4.2）。
+ * 这里不再自己列一遍中文项名——i18n 键名已改成 ASCII（读屏/aria 键要能用），两处各写一份就会漂。
+ */
 
 /** 审稿三行：标签键 + 契约里的那把键（2026-12-14，不再读第 ⑥／⑧／⑩ 棒）。 */
 const REVIEW_ROWS = Object.freeze([
@@ -157,7 +159,7 @@ export function PostGenerationDetailContent({ detail, resolveText: resolveTextPr
    */
   const receipt = payload.receipt
   const receiptMissing: MissingMode = receipt === undefined ? 'field' : 'run'
-  const receiptValues = RECEIPT_KEYS.map((key) => ({ key, value: textOf(receipt?.[key]) }))
+  const receiptValues = RECEIPT_ITEMS.map((row) => ({ item: row.item, labelKey: row.labelKey, value: textOf(receipt?.[row.item]) }))
   const receiptBlank = receiptValues.every((entry) => entry.value === '')
   /**
    * ⓪ 棒原文（初判）：契约没有这个字段，只有这一处还读 steps，且**只认 index === 0**。
@@ -391,21 +393,21 @@ export function PostGenerationDetailContent({ detail, resolveText: resolveTextPr
       </ExpandedGroup>
 
       {/* ⑧ 回执：六行定长（爆点／判断／依据／反证／失效条件／身份），值原文、可多行、不截断。 */}
-      <ExpandedGroup titleKey={POST_RUN_TEXT.group.receipt} metaText={String(RECEIPT_KEYS.length)} resolveText={resolveText}>
+      <ExpandedGroup titleKey={POST_RUN_TEXT.group.receipt} metaText={String(RECEIPT_ITEMS.length)} resolveText={resolveText}>
         {receipt === null || (receipt !== undefined && receiptBlank) ? (
           receipt === null
             ? <GroupEmpty resolveText={resolveText} />
             : (
               <div className="post-run__rows">
                 {receiptValues.map((entry) => (
-                  <Line key={entry.key} labelKey={POST_RUN_TEXT.receipt[entry.key]} resolveText={resolveText} value="" missing="run" />
+                  <Line key={entry.item} labelKey={entry.labelKey} resolveText={resolveText} value="" missing="run" />
                 ))}
               </div>
             )
         ) : (
           <div className="post-run__rows">
             {receiptValues.map((entry) => (
-              <Line key={entry.key} labelKey={POST_RUN_TEXT.receipt[entry.key]} resolveText={resolveText} value={entry.value} missing={receiptMissing} />
+              <Line key={entry.item} labelKey={entry.labelKey} resolveText={resolveText} value={entry.value} missing={receiptMissing} />
             ))}
           </div>
         )}

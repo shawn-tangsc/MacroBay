@@ -107,15 +107,24 @@ export const POST_RUN_TEXT = Object.freeze({
     /** ⑧ 回执：放在 ⑦ 审稿之后、发布之前（架构师 §2「⑧ 回执」）。 */
     receipt: `${BASE}.group.receipt`
   }),
-  /** 回执六项标签：键名就是契约里的项名，取值按项名查。 */
+  /**
+   * 回执六项标签。**键名是 ASCII**（`hook`/`call`/…）：i18n 键最终要能当 aria 键用，
+   * 中文键名过不了 `productTextKey.test.ts` 那条守卫。契约里那六个中文项名（`payload.receipt`
+   * 的 key）由下面的 `RECEIPT_ITEMS` 对接，**不是**改成两套名字。
+   */
   receipt: Object.freeze({
-    爆点: `${BASE}.receipt.爆点`,
-    判断: `${BASE}.receipt.判断`,
-    依据: `${BASE}.receipt.依据`,
-    反证: `${BASE}.receipt.反证`,
-    失效条件: `${BASE}.receipt.失效条件`,
-    身份: `${BASE}.receipt.身份`
+    hook: `${BASE}.receipt.hook`,
+    call: `${BASE}.receipt.call`,
+    evidence: `${BASE}.receipt.evidence`,
+    counterEvidence: `${BASE}.receipt.counterEvidence`,
+    invalidation: `${BASE}.receipt.invalidation`,
+    identity: `${BASE}.receipt.identity`
   }),
+
+  /**
+   * 回执六项：**顺序固定**，`item` 是契约里的中文项名（`payload.receipt` 的键），
+   * `labelKey` 是上面那组 ASCII 文案键。一处定义，列表与详情都读它。
+   */
   /** ③ 判断：初判＋申猴判读两小节。 */
   judgement: Object.freeze({
     initial: `${BASE}.judgement.initial`,
@@ -222,6 +231,20 @@ export const POST_RUN_TEXT = Object.freeze({
     stepUnknown: `${BASE}.fail.stepUnknown`
   })
 })
+
+/**
+ * 回执六项的顺序与两套名字（契约中文项名 ↔ ASCII 文案键）。**只此一份**：
+ * 契约（`payload.receipt`）仍用中文项名，界面标签走 ASCII 键——两套名字必须在一张表里对齐，
+ * 否则改名时一定会漏掉一半读者。
+ */
+export const RECEIPT_ITEMS = Object.freeze([
+  Object.freeze({ item: '爆点', labelKey: POST_RUN_TEXT.receipt.hook }),
+  Object.freeze({ item: '判断', labelKey: POST_RUN_TEXT.receipt.call }),
+  Object.freeze({ item: '依据', labelKey: POST_RUN_TEXT.receipt.evidence }),
+  Object.freeze({ item: '反证', labelKey: POST_RUN_TEXT.receipt.counterEvidence }),
+  Object.freeze({ item: '失效条件', labelKey: POST_RUN_TEXT.receipt.invalidation }),
+  Object.freeze({ item: '身份', labelKey: POST_RUN_TEXT.receipt.identity })
+] as const)
 
 /** 投递结果 → 动作钮那三个词：已发送 / 未发送 / 结果不明。 */
 export function sendActionKey(send: SendState): string {
