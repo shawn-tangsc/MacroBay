@@ -69,6 +69,50 @@ export function forgetPostGenerationProgressReaderForTest(): void {
   progressReader = undefined
 }
 
+/**
+ * 「这一单的留痕」（2026-12-15 用户：祖师爷要能报出每步都交了什么）——**只读**。
+ *
+ * 与进度口分开：进度口只回答「还在跑 / 失败 / 成了」，这里回答「这一单的每一版、每一步原文」。
+ * 形状由产品侧给（它知道 payload 里有什么），平台只按单号取；没注册或查不到就是 undefined，不编。
+ */
+export type PostRecordView = Readonly<{
+  /** 最新一版（record 里那一版）；没有就是 undefined。 */
+  latest: Readonly<{
+    revision: number
+    status: string
+    object: string
+    at: string
+    /** 每一轮的快照摘要（业务写的那句），原样。 */
+    summary?: string
+  }>
+  /** 这条记录一共几版。 */
+  versions: number
+  /** 每一步：时刻 · 谁 · 交了什么（原文，不摘要）。 */
+  steps: readonly Readonly<{ at: string; actor: string; name?: string; data: string }>[]
+  /** 开工前各项（项名 → 原文）；没交就是 null（不拿正文反推）。 */
+  prep?: Readonly<Record<string, string | null>>
+  /** 审稿结论那几段（原文）。 */
+  reviews?: readonly Readonly<{ kind: string; data: string }>[]
+  /** 手机送达状态：业务写的那句（没有就缺席，不写「未知」）。 */
+  delivery?: string
+}>
+
+let recordReader: ((workKey: string) => PostRecordView | undefined) | undefined
+
+/** 产品启动时注册只读 reader；没注册就如实回「查不到这一单」。 */
+export function setPostRecordReader(next: ((workKey: string) => PostRecordView | undefined) | undefined): void {
+  recordReader = next
+}
+
+export function postRecordOf(workKey: string): PostRecordView | undefined {
+  return recordReader?.(workKey)
+}
+
+/** 用例用：清空注册。 */
+export function forgetPostRecordReaderForTest(): void {
+  recordReader = undefined
+}
+
 export type PostGenerationRunner = (input?: PostGenerationRequest) => Promise<Readonly<{ ok: boolean; detail: string; seconds: number }>>
 
 let runner: PostGenerationRunner | undefined

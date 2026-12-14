@@ -18,6 +18,7 @@ import { resolveBypassTools } from '../mcp/bypassToolCatalog'
 import { createAskBotPlatformTool } from './askBotPlatformTool'
 import { createGeneratePostTool } from './generatePostTool'
 import { createPostGenerationProgressTool } from './postGenerationProgressTool'
+import { createGetPostRecordTool } from './getPostRecordTool'
 import { createSubmitDeliveryTool } from './submitDeliveryTool'
 import { createAddGroupMembersTool } from './addGroupMembersTool'
 import { createReportFinishedTool } from './reportFinishedTool'
@@ -45,7 +46,7 @@ export function createBypassMcpToolsProvider(input: {
   return createBypassMcpProvider({
     // `ask_bot` 就是这份清单里的一把工具：同一台服务、一次握手、一份配置。
     // 每把工具都包上分析预算账：只有 `beginAnalysisToolLedger` 期间才计数/拒绝，平时原样透传。
-    resolveTools: () => resolveBypassTools({}, [askBotTool(), publishTool(), createUpdateWorkStatusTool({ log: input.log }), createGeneratePostTool({ log: input.log }), createPostGenerationProgressTool({ log: input.log }), createSubmitDeliveryTool({ log: input.log }), createAddGroupMembersTool({ log: input.log }), createReportFinishedTool({ log: input.log }), createReadChannelAttachmentTool({ log: (event, fields) => input.log(event, fields) })])
+    resolveTools: () => resolveBypassTools({}, [askBotTool(), publishTool(), createUpdateWorkStatusTool({ log: input.log }), createGeneratePostTool({ log: input.log }), createPostGenerationProgressTool({ log: input.log }), createGetPostRecordTool({ log: (event, fields) => input.log(event, fields) }), createSubmitDeliveryTool({ log: input.log }), createAddGroupMembersTool({ log: input.log }), createReportFinishedTool({ log: input.log }), createReadChannelAttachmentTool({ log: (event, fields) => input.log(event, fields) })])
       .map((tool) => wrapToolWithAnalysisBudget(tool, { log: (event, fields) => input.log(event, fields) })),
     startServer: ({ tools, onEvent }) => input.startServer({ tools, onEvent }),
     stopServer: () => input.stopServer(),
