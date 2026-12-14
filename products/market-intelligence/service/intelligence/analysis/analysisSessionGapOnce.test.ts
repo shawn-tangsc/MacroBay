@@ -168,3 +168,16 @@ describe('冻结点是参考，不够可以自己取', () => {
     expect(report.zh).toContain('不要再把它说成缺')
   })
 })
+
+describe('齐全不写，缺才写', () => {
+  it('forbids announcing complete readings in the intraday prompt', () => {
+    expect(moveQuestion.zh).toContain('读数齐全的时候')
+    expect(moveQuestion.zh).toContain('不许提「齐全」「五条腿都在」')
+  })
+
+  it('carries the same rule in the weekly tier (conclusion and reasoning)', () => {
+    const weekly = (id: string) => marketStateWeeklyProfile.questions.find(question => question.id === id)!
+    expect(weekly('reasoning').zh).toContain('读数齐全时一个字都不许提')
+    expect(weekly('conclusion').zh).toContain('读数齐全时不要交代「齐全」')
+  })
+})

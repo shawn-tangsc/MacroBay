@@ -20,13 +20,13 @@ import type { SessionOpenQuestion } from './analysisSessionDialoguePrototype'
 export const MARKET_STATE_WEEKLY_QUESTIONS: readonly SessionOpenQuestion[] = Object.freeze([
   {
     id: 'conclusion',
-    zh: '先用一句话说清：过去三天这个市场是哪种环境，由哪一层主导。环境名只许从这五个里选一个：风险规避、折现率主导、风险偏好、风险偏好修复、加密独走。判不出就写「判不出」，并说清缺的是哪条腿、样本不够、还是读数过期——不许拿现有的几条腿凑一个出来。这一句说的是过去三天；不写点位、目标价，也不出现「规则」「阈值」「上沿」「判读」这类内部词。',
-    en: 'Say in one sentence which environment the market has been in over the past three days, and which layer is driving it. The environment may only be one of these five: 风险规避, 折现率主导, 风险偏好, 风险偏好修复, 加密独走. If it cannot be judged, write 判不出 and say which leg is missing, whether the sample is too short, or whether the readings are stale — never assemble one out of the legs you happen to have. This is about the past three days. No price levels, no targets, and none of the internal words 规则/阈值/上沿/判读.'
+    zh: '先用一句话说清：过去三天这个市场是哪种环境，由哪一层主导。环境名只许从这五个里选一个：风险规避、折现率主导、风险偏好、风险偏好修复、加密独走。判不出就写「判不出」，并说清缺的是哪条腿、样本不够、还是读数过期——不许拿现有的几条腿凑一个出来。这一句说的是过去三天；不写点位、目标价，也不出现「规则」「阈值」「上沿」「判读」这类内部词。**读数齐全时不要交代「齐全」，只写判断本身。**',
+    en: 'Say in one sentence which environment the market has been in over the past three days, and which layer is driving it. The environment may only be one of these five: 风险规避, 折现率主导, 风险偏好, 风险偏好修复, 加密独走. If it cannot be judged, write 判不出 and say which leg is missing, whether the sample is too short, or whether the readings are stale — never assemble one out of the legs you happen to have. This is about the past three days. No price levels, no targets, and none of the internal words 规则/阈值/上沿/判读. **When every reading is there, do not mention it — write the judgement itself.**'
   },
   {
     id: 'reasoning',
-    zh: '给**恰好三条**依据，一条一句。每条写清四件事：哪条腿（BTC / ETH / 纳指 / 美元 / 黄金）、哪个窗口（15 分钟 / 2 小时 / 8 小时 / 24 小时 / 3 天）、朝哪个方向、幅度多少，并写出这个读数是什么时点的。只用这次给到的读数；某条腿这次没有读数就直说它缺，不拿别的腿替。**BTC 与 ETH 算同一件事，不许当成两条独立依据。**',
-    en: 'Give **exactly three** pieces of evidence, one per sentence. Each names four things: which leg (BTC / ETH / the Nasdaq 100 / the dollar / gold), which window (15m / 2h / 8h / 24h / 3 days), which way, and how large — plus the instant that reading is from. Use only the readings given in this run; if a leg has no reading this time, say it is missing instead of standing in for it. **BTC and ETH count as one, not as two independent pieces of evidence.**'
+    zh: '给**恰好三条**依据，一条一句。每条写清四件事：哪条腿（BTC / ETH / 纳指 / 美元 / 黄金）、哪个窗口（15 分钟 / 2 小时 / 8 小时 / 24 小时 / 3 天）、朝哪个方向、幅度多少，并写出这个读数是什么时点的。只用这次给到的读数；某条腿这次没有读数就直说它缺，不拿别的腿替。**读数齐全时一个字都不许提「齐全」「五条腿都在」——那是默认状态；只有真有缺口才写。****BTC 与 ETH 算同一件事，不许当成两条独立依据。**',
+    en: 'Give **exactly three** pieces of evidence, one per sentence. Each names four things: which leg (BTC / ETH / the Nasdaq 100 / the dollar / gold), which window (15m / 2h / 8h / 24h / 3 days), which way, and how large — plus the instant that reading is from. Use only the readings given in this run; if a leg has no reading this time, say it is missing instead of standing in for it. **When nothing is missing, say nothing about it — no "all readings are in", no "all five legs are here": that is the default state.** **BTC and ETH count as one, not as two independent pieces of evidence.**'
   },
   {
     id: 'expectation',
