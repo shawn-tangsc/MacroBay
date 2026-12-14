@@ -15,6 +15,12 @@ export type CockpitCardText = Readonly<{
   obsPrefix: string
   /** 没有数据源的那几格统一写这一句，不许编数。 */
   notConnected: string
+  /**
+   * 清算正在回落现取时，中表那格写这一句（2026-12-14）：与 `notConnected`（拿不到）分开。
+   * 库优先、库空才现取；现取的那一刻读者要知道「在等」，不是「坏了」。
+   * 可选：旧夹具/旧调用点没有这个键时退回 `notConnected`，不让一句文案把整张卡的类型炸掉。
+   */
+  liquidationLoading?: string
   dialFlow: string
   flowSubNotConnected: string
   /** 左表副行只给方向词（用户 2026-12-09：不要再带「爆仓 未接」那段）。 */

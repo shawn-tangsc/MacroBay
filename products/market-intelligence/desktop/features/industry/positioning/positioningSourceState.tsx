@@ -2,6 +2,7 @@ import { CircleDashed, CircleSlash, Info, TriangleAlert } from 'lucide-react'
 import type { ReactElement } from 'react'
 
 import { IconButton } from '@platform/ui/components/icon-button'
+import { LoadingState } from '@platform/ui/components/loading'
 import { Popover } from '@platform/ui/components/popover'
 
 import type { PositioningCellReason, PositioningCellState } from '../../../pages/intelligence/dashboardPositioningSourceState'
@@ -60,7 +61,8 @@ function SourceReason({ reason, resolveText }: Readonly<{ reason: PositioningCel
  * 基准线），没数据时骨架还得在；状态句与动作就落在这条结构行上。三态与「没有数据」共用这一条。
  */
 export type SourceStateLineView = Readonly<{
-  state: PositioningCellState | 'empty'
+  /** `loading` 是「还在读」的行内小状态：与「暂时读不到」分开，不许互相冒充。 */
+  state: PositioningCellState | 'empty' | 'loading'
   reason?: PositioningCellReason
   /** 这一行说的是哪一格（持仓名义额 / 资金费率）；整卡都不用时省略：同源，一句就够。 */
   label?: string
@@ -73,6 +75,15 @@ export function SourceStateLine({ view, text, resolveText }: Readonly<{
   text: PositioningPanelText
   resolveText: (key: string) => string
 }>): ReactElement {
+  // 「还在读」自成一档（2026-12-14）：同一行里只出一个行内小转圈 + 这句，不画任何失败图标。
+  if (view.state === 'loading') {
+    return (
+      <div className="mi-positioning-panel__source-note" data-positioning-source-cell="loading">
+        {view.label ? <span className="mi-positioning-panel__label">{view.label}</span> : null}
+        <LoadingState layout="inline" size="sm" label={text.sourceLoading} />
+      </div>
+    )
+  }
   // 没有数据不是三态之一：句子走产品自己那句「确实没有」，图标与「没配置」同一条 muted 线。
   const sentence = view.sentence ?? (view.state === 'empty' ? text.empty : sourceSentence(view.state, text))
   const tone: PositioningCellState = view.state === 'empty' ? 'missing' : view.state

@@ -61,7 +61,14 @@ export function CockpitCardSlot(props: CockpitCardSlotProps): React.JSX.Element 
       ...(props.liquidation === undefined ? {} : { liquidation: props.liquidation }),
       ...(props.quote === undefined ? {} : { quote: props.quote })
     }))
-    return cockpitRenderFromView(view, props.text, formatTime)
+    const base = cockpitRenderFromView(view, props.text, formatTime)
+    /**
+     * 清算读是「库优先、库空才回落现取」（2026-12-14）：回落现取的那一刻，中表那格写
+     * 「正在取清算」，不写「未接」——「在等」与「拿不到」必须分开。卡面其余槽位照旧，
+     * 整张卡不等这一格；现取回来之后走同一条 `available` 路径。
+     */
+    if (props.liquidation?.state.state !== 'loading') return base
+    return { ...base, mv1: props.text.liquidationLoading ?? props.text.notConnected, mv2: '', mv2Hidden: true }
   }, [live, props.asset, props.text, props.positioning, props.funding, props.ratio, props.liquidation, props.quote, formatTime])
   /**
    * 卡头警告灯的四档（用户 2026-12-09 定，ui-rules §5）：**四路（持仓、费率、多空比、清算）

@@ -83,6 +83,11 @@ export type PositioningPanelText = Readonly<{
   sourceMissing: string
   sourceDisabled: string
   sourceUnreadable: string
+  /**
+   * 一格已启用、这一次还在读（2026-12-14）：行内小状态。
+   * 与 `sourceUnreadable`（暂时读不到）必须分开——一个说「在等」，一个说「没等到」。
+   */
+  sourceLoading: string
   /** 每格一颗主动作（文案表里留着；卡面只在标题行给一颗，见下）。 */
   actionConfigure: string
   actionEnable: string

@@ -259,15 +259,34 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
           label: text.rateLabel, state: fundingCellState,
           ...(cells?.reasons.funding ? { reason: cells.reasons.funding } : {})
         } as SourceStateLineView]),
-        ...(positioning.state === 'empty' && oiReady ? [{ state: 'empty' as const }] : []),
+        ...(positioning.state === 'empty' && oiReady ? [{ label: text.notional, state: 'empty' as const }] : []),
         ...(positioning.state === 'unavailable' && oiReady
           ? [{
+              label: text.notional,
               state: 'unreadable' as const,
               ...(positioning.cause === 'contract-mismatch' ? { sentence: text.contractMismatch } : {}),
               ...(positioning.cause ? { reason: positioning.cause } : {})
             }]
           : [])
       ]
+
+  /**
+   * 两块各自出图（2026-12-14 用户报「读得费劲」）：已到的那块先画，缺的那块只在自己那一行说
+   * 「在等」或「暂时读不到」——不再因为任一读没回来把半张已经在本地的图一起遮掉。
+   * 数据都来自宿主那一份状态，这里不新发请求、也不缓存上一次。
+   */
+  const oiChart = available && oiReady ? positioning : undefined
+  const fundingChart = fundingReady && (funding.state === 'available' || funding.state === 'partial') ? funding : undefined
+  const oiWaiting = oiReady && positioning.state === 'loading'
+  const fundingWaiting = fundingReady && funding.state === 'loading'
+  const hasChartData = oiChart !== undefined || fundingChart !== undefined
+  // 只在「另一块已经画出来」时补「在等」那一行：两块都没到就是整块在等，两行重复没有意义。
+  const waitingNotes: SourceStateLineView[] = hasChartData
+    ? [
+        ...(oiWaiting ? [{ label: text.notional, state: 'loading' as const }] : []),
+        ...(fundingWaiting ? [{ label: text.rateLabel, state: 'loading' as const }] : [])
+      ]
+    : []
 
   // 用户 2026-11-11 的三条分支：两格都**未启用** → 整块遮罩 + 居中一颗；部分缺 → 骨架 + 标题行一颗；
   // 全都配好 → 没有任何动作。标题行那颗在遮罩那一支不画——遮罩里那颗才是入口，两个入口就是两个。
@@ -347,17 +366,20 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
         </div>
         {/* 右列：显式第 2 列。状态行与骨架都不许把图挪走（Chief 2026-11-11 的布局根因）。 */}
         <div className="mi-positioning-panel__chart-wrap">
-          {sourceNotes.map((note, index) => (
+          {[...sourceNotes, ...waitingNotes].map((note, index) => (
             <SourceStateLine key={`${note.state}-${note.label ?? 'card'}-${index}`} view={note} text={text} resolveText={resolveProductKey} />
           ))}
-          {/* 只有「这一格已启用、正在读」才算等待：被关掉/没配置的格不会自己变出数据，等它就是在骗人。 */}
-          {oiReady && positioning.state === 'loading' || fundingReady && funding.state === 'loading'
-            ? <LoadingState label={text.loading} minHeight={140} />
-            : available && oiReady
-              ? /* 费率那一格不可用时只画持仓线，不画半张柱子图；缺的那格由上面那行说明。
-                   量容器、排牌、那句截断数在图那一块里同源算，拆两处就会各算一套。 */
-                <PositioningChartBody positioning={positioning} funding={fundingReady ? funding : { state: 'unavailable' }}
-                  text={text} fundingNote={fundingReady ? fundingMissingNote : ''} />
+          {/* 到了的那块先画；缺的那块只在自己的行里说在等/读不到。只有两块都没到才整块在等
+              （被关掉/没配置的格不会自己变出数据，等它就是在骗人）。 */}
+          {hasChartData
+            ? /* 量容器、排牌、那句截断数在图那一块里同源算，拆两处就会各算一套。
+                 费率只读到一条腿时仍是 partial，整句由 `fundingNote` 说。 */
+              <PositioningChartBody {...(oiChart === undefined ? {} : { positioning: oiChart })}
+                {...(fundingChart === undefined ? {} : { funding: fundingChart })}
+                text={text}
+                fundingNote={fundingChart !== undefined && fundingChart.state === 'partial' ? fundingMissingNote : ''} />
+            : oiWaiting || fundingWaiting
+              ? <LoadingState label={text.loading} minHeight={140} />
               : <PositioningChartSkeleton text={text} />}
         </div>
       </div>

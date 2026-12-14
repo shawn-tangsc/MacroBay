@@ -279,10 +279,12 @@ describe('positioning panel', () => {
 
   it('keeps the card frame when nothing has been collected yet', () => {
     const markup = render({ positioning: { state: 'empty', onReload: () => undefined } })
-    // 骨架还在：两行资产位与图表框都在，不是一块空状态。
+    // 卡框还在：两行资产位都在，不是一块空状态。
     expect(markup).toContain('data-asset="btc"')
     expect(markup).toContain('data-asset="eth"')
-    expect(markup).toContain('data-chart-skeleton="true"')
+    // 持仓确实没有数据，但费率已到：费率那半照画（2026-12-14 起缺一块不再清空整块）。
+    expect(markup).not.toContain('data-chart-skeleton')
+    expect(markup).toContain('mi-positioning-panel__bar')
     expect(markup).toContain(text.empty)
     // 另一格（费率）照常给数：没有数据的是持仓那一半。
     expect(markup).toContain('+0.0062%')
@@ -347,10 +349,11 @@ describe('positioning panel', () => {
   })
 
   it('keeps the frame and one title action when only some cells are not usable', () => {
-    // 缺的是画图那一格（OI）：骨架在、标题行一颗、卡内一句不带按钮。
+    // 缺的是画图那一格（OI）：持仓没启用，但费率已到——费率那半照画，标题行给一颗、卡内一句不带按钮。
     const markup = render({ cells: { oi: 'disabled', funding: 'available', reasons: {} }, onOpenSources: () => undefined })
     const doc = new DOMParser().parseFromString(markup, 'text/html')
-    expect(markup).toContain('data-chart-skeleton="true"')
+    expect(markup).not.toContain('data-chart-skeleton="true"')
+    expect(doc.querySelector('rect.mi-positioning-panel__bar[data-series="btc"]'), '费率已到却没画').not.toBeNull()
     expect(doc.querySelector('[data-positioning-title-action]')?.textContent).toBe(text.enableData)
     const note = doc.querySelector('[data-positioning-source-cell="disabled"]')!
     expect(note.textContent).toContain(text.sourceDisabled.replace('{source}', text.sourceName))
