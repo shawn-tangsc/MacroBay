@@ -97,9 +97,7 @@ import { createMacroCalendarProviderProfileJsonStorage, createMacroCalendarProvi
 import { createMacroCalendarWriteActions } from './intelligence/macro-calendar/macroCalendarWriteActions'
 import { registerAskBotWorkflow } from '@platform/desktop/main/bypassEmbed/bypassEmbedAskBot'
 import { wireAskBotWorkflows } from './intelligence/askbot/wireAskBotWorkflows'
-import { registerPostRecordReader } from './intelligence/askbot/registerPostRecordReader'
-import { wirePostRevise } from './intelligence/askbot/wirePostRevise'
-import { wireGroupTaskMonitorJob } from './intelligence/askbot/wireGroupTaskMonitorJob'
+import { wirePostGenerationStack } from './intelligence/askbot/wirePostGenerationStack'
 import { registerMacroMarketIpc, registerDashboardFeedStatusIpc } from './intelligence/macro-market/ipc/registerMacroMarketIpc'
 import { createMacroMarketSnapshotQuery } from './intelligence/macro-market/macroMarketSnapshotQuery'
 import { registerMacroRatesIpc } from './intelligence/macro-rates/ipc/registerMacroRatesIpc'
@@ -547,15 +545,9 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   const macroMarketSnapshot = createMacroMarketSnapshotQuery({
     store: intelligenceModule.macroMarket.store, now: Date.now, live: intelligenceModule.macroMarketLive.snapshot
   })
-  // 发帖台工作流 + 留痕库（publish-board.sqlite，设计 §5.34）。
-  // 只读留痕口（2026-12-15）：祖师爷按单号报「每步交了什么」，只投影、不写。
-  registerPostRecordReader({ workLog: intelligenceModule.marketAnalysisRuntime.repository.workLogStore })
-  // 续单改稿运行时段（用户 2026-12-15 授权）：同一个群再盯到审稿结论，写第 N+1 版。
-  wirePostRevise({ workLog: intelligenceModule.marketAnalysisRuntime.repository.workLogStore, ...(deps.log === undefined ? {} : { log: deps.log }) })
+  // 发帖线一组装配（只读留痕口 / 续单改稿 / 兜底监看），并共用同一个 workLog。
+  wirePostGenerationStack({ workLog: intelligenceModule.marketAnalysisRuntime.repository.workLogStore, jobRuntime: deps.jobRuntime, ...(deps.log === undefined ? {} : { log: deps.log }) })
   wireAskBotWorkflows({ register: registerAskBotWorkflow, workLog: intelligenceModule.marketAnalysisRuntime.repository.workLogStore, dataDir: getIntelligenceProductDataDir(), log: deps.log, database: intelligenceModule.marketAnalysisRuntime.database, submitNotification: (request) => getNotificationRuntime().submit(request) })
-
-  // 兜底监看常驻化（用户 2026-12-14）：应用重开也照样盯还在跑的单，到阈值进群唤醒主理人。
-  wireGroupTaskMonitorJob({ jobRuntime: deps.jobRuntime, workLog: intelligenceModule.marketAnalysisRuntime.repository.workLogStore, ...(deps.log === undefined ? {} : { log: deps.log }) })
   registerMacroMarketIpc(register, { snapshot: macroMarketSnapshot.snapshot, readiness: intelligenceModule.macroMarketReadiness }, { feedStatus: intelligenceModule.dashboardFeedStatus, workLog: intelligenceModule.marketAnalysisRuntime.repository.workLogRead, analysisReader: intelligenceModule.marketAnalysisRuntime.repository, macroSeriesStore: intelligenceModule.macroMarket.store, oxDivision: oxDivisionMembers, interpretationCalendarDatabase: macroCalendarBackend.storage.database, channelDispatchDuty: deps.channelDispatchDuty })
   // The same block's rate rows read the daily closes the collector stores: official trading-day
   // closes, so every reading carries its observation date and the `official-daily-close` caveat, and
