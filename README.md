@@ -239,6 +239,18 @@ and the Pig are not enabled yet):
 | Dog | Positioning desk | Reads positioning and funding: is leverage building or unwinding, and who pays | Derivatives positioning analyst |
 | Pig | Trading desk (not enabled yet) | Explains what a position means and what can be done — no levels | Short-term trader |
 
+The twelve are not written from character sketches: **each one is built around the industry standard of its
+real-world job, and around what that standard says its inputs and outputs should be.** The Rat's cross-asset calls
+follow the diligence-and-reasonable-basis clause of CFA Standards of Practice V(B); the Tiger's skew follows Cboe's
+VIX calculation method, and where it cannot be computed the line says "no skew this period"; the Dog splits long
+and short under the CFTC 17 CFR Part 18 COT convention instead of netting them; the Monkey marks a score it cannot
+reproduce as "undetermined". Inputs must be traceable — every number points back to a named original source — and
+comparable: actual, forecast and prior are never mixed, and neither are different sources. Outputs separate fact
+from opinion, can be recomputed, and can be corrected. **The Horse and the Pig are not enabled, and their standards
+are not settled yet**, so this is not a claim that all twelve already meet them; the standards above are references,
+and we have not checked their text word for word.
+
+
 When one job needs several of them, they open a working group of their own: a card first names who delivers what,
 each leg wakes the next, and every leg writes into the record; if nobody picks a leg up in time, someone enters
 the group and wakes whoever is hosting.

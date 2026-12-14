@@ -106,6 +106,8 @@ Each role keeps its own work log, one row per job, with drafts and rejections bo
 only in the delivery record; the work log does not keep a copy. Writing the same fact in two places is how the
 two eventually disagree.
 
+The twelve are not written from character sketches: each is built around the industry standard of its real-world job and around the inputs and outputs that standard implies. The Horse and the Pig are not enabled, and their standards are not settled. The standards and the input/output rules are in the [zodiac section of the README](../README.md#when-several-agents-work-together).
+
 ## In one sentence
 
 Whoever writes the content never handles delivery or records; the platform does not read the text to judge it,
