@@ -95,8 +95,6 @@
     "products/market-intelligence/desktop/pages/intelligence/MarketAnalysisTimeline.tsx :: analysisOffHint": 1,
     "products/market-intelligence/desktop/settings/intelligence-notification/calendarLandedCountriesRow.tsx :: fullHint": 1,
     "products/market-intelligence/desktop/settings/intelligence-notification/calendarLandedCountriesRow.tsx :: pages.intelligence.notification.countries.fullHint": 1,
-    "products/market-intelligence/desktop/settings/intelligence-notification/newsPushThresholdRow.tsx :: pages.intelligence.notification.threshold.unreadableNote": 1,
-    "products/market-intelligence/desktop/settings/intelligence-notification/newsPushThresholdRow.tsx :: unreadableNote": 1,
     "products/market-intelligence/desktop/settings/intelligence-sources/ProviderDetail.tsx :: emptyHint": 1,
     "products/market-intelligence/desktop/settings/intelligence-sources/ProviderDetail.tsx :: savedHint": 1,
     "products/market-intelligence/desktop/settings/intelligence-sources/SyncRunSection.tsx :: allSourcesNote": 1,
