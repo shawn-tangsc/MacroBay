@@ -1,6 +1,9 @@
 import type { ReactElement } from 'react'
 
+import { CollapsibleGroup } from '@platform/ui/components/collapsible-group'
+
 import type { MarketStateLeg } from '../../../../service/intelligence/store/marketStateDetailFacts'
+import { MARKET_STATE_STEP_IDS, type MarketStateStepId } from '../../../../service/intelligence/store/marketStateStepNames'
 import type { WorkLogDetail } from '../../../../service/intelligence/store/workLogStore'
 import { levelText, percentInText, percentShort, percentSigned } from './zodiacHallPercent'
 
@@ -26,6 +29,19 @@ const KEYS = {
   readsWindow: 'pages.intelligence.portal.dashboard.workLog.hall.detailReadsWindow24h',
   missing: 'pages.intelligence.portal.dashboard.workLog.hall.detailReadsMissing',
   indexNote: 'pages.intelligence.portal.dashboard.workLog.hall.legIndexNote',
+  judgedUndecided: 'pages.intelligence.portal.dashboard.workLog.hall.detailJudgedUndecided',
+  trace: 'pages.intelligence.portal.dashboard.workLog.hall.detailTrace',
+  traceMeta: 'pages.intelligence.portal.dashboard.workLog.hall.detailTraceMeta',
+  step: {
+    move: 'pages.intelligence.portal.dashboard.workLog.hall.detailStepMove',
+    nature: 'pages.intelligence.portal.dashboard.workLog.hall.detailStepNature',
+    sync: 'pages.intelligence.portal.dashboard.workLog.hall.detailStepSync',
+    watch: 'pages.intelligence.portal.dashboard.workLog.hall.detailStepWatch',
+    direction: 'pages.intelligence.portal.dashboard.workLog.hall.detailStepDirection',
+    conclusion: 'pages.intelligence.portal.dashboard.workLog.hall.detailStepConclusion',
+    action: 'pages.intelligence.portal.dashboard.workLog.hall.detailStepAction',
+    report: 'pages.intelligence.portal.dashboard.workLog.hall.detailStepReport'
+  } as Record<MarketStateStepId, string>,
   triggerLow: 'pages.intelligence.portal.dashboard.workLog.hall.triggerRangeBreakLow',
   triggerHigh: 'pages.intelligence.portal.dashboard.workLog.hall.triggerRangeBreakHigh',
   direction: {
@@ -122,6 +138,15 @@ export function marketStateDetailContent(
         threshold: percentShort(facts.trigger.thresholdPercent)
       })
   const conditions = (facts?.conditions ?? []).map((condition) => percentInText(condition.trim())).filter((condition) => condition !== '')
+  /**
+   * 八步必须是完整的一条链：id 与顺序都对上才画。
+   * 投影那边缺一步就整块不给；这里再挡一次，免得任何一条别的数据源喂进半条链还照画。
+   */
+  const rawSteps = facts?.steps
+  const steps = rawSteps !== undefined && rawSteps.length === MARKET_STATE_STEP_IDS.length &&
+    rawSteps.every((step, index) => step.questionId === MARKET_STATE_STEP_IDS[index])
+    ? rawSteps
+    : undefined
   const readings = facts?.readings ?? []
   const missing = facts?.missing ?? []
   const windowLabel = resolveText(KEYS.readsWindow)
@@ -130,7 +155,7 @@ export function marketStateDetailContent(
     return key === undefined ? '' : resolveText(key)
   }
   if (verdict === '' && paragraphs.length === 0 && triggerLine === '' && object === '' && conditions.length === 0 &&
-    readings.length === 0 && missing.length === 0) return null
+    readings.length === 0 && missing.length === 0 && steps === undefined && facts?.judged === undefined) return null
 
   const triggerLabel = resolveText(KEYS.trigger)
   const subjectLabel = resolveText(KEYS.subject)
@@ -151,6 +176,9 @@ export function marketStateDetailContent(
             {strengthKey === undefined ? null : <span className="zodiac-hall__dir-strength">{resolveText(strengthKey)}</span>}
           </p>
         )}
+      {facts?.judged?.state === 'undecided'
+        ? <p className="zodiac-hall__judged" data-judged="undecided">{resolveText(KEYS.judgedUndecided)}</p>
+        : null}
       {paragraphs.length === 0
         ? null
         : (
@@ -188,6 +216,30 @@ export function marketStateDetailContent(
             </ul>
             {missingLine === '' ? null : <p className="zodiac-hall__reads-gap">{missingLine}</p>}
           </section>
+        )}
+      {steps === undefined
+        ? null
+        : (
+          <div className="zodiac-hall__ms-trace" data-market-state-trace>
+            <CollapsibleGroup
+              metaKey={KEYS.traceMeta}
+              metaParams={{ count: String(steps.length) }}
+              resolveText={resolveText}
+              titleKey={KEYS.trace}
+            >
+              <div className="zodiac-hall__ms-steps">
+                {steps.map((step, index) => (
+                  <details className="zodiac-hall__ms-step" key={step.questionId}>
+                    <summary>
+                      <span className="zodiac-hall__ms-step-n">{index + 1}</span>
+                      <span className="zodiac-hall__ms-step-name">{resolveText((KEYS.step as Record<string, string>)[step.questionId] ?? '')}</span>
+                    </summary>
+                    <p className="zodiac-hall__ms-step-body">{percentInText(step.text)}</p>
+                  </details>
+                ))}
+              </div>
+            </CollapsibleGroup>
+          </div>
         )}
     </div>
   )

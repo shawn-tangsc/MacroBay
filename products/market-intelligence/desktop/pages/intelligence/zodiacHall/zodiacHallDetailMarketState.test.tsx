@@ -35,7 +35,18 @@ const WORDS: Record<string, string> = {
   [P + 'legNasdaq']: '纳指',
   [P + 'legDollar']: '美元',
   [P + 'legGold']: '黄金',
-  [P + 'legIndexNote']: 'QQQ 代理'
+  [P + 'legIndexNote']: 'QQQ 代理',
+  [P + 'detailTrace']: '它是怎么想到的',
+  [P + 'detailTraceMeta']: '{count} 步',
+  [P + 'detailJudgedUndecided']: '判不出',
+  [P + 'detailStepMove']: '谁在动',
+  [P + 'detailStepNature']: '是什么结构',
+  [P + 'detailStepSync']: '来路',
+  [P + 'detailStepWatch']: '什么时候作废',
+  [P + 'detailStepDirection']: '方向',
+  [P + 'detailStepConclusion']: '结论',
+  [P + 'detailStepAction']: '动作',
+  [P + 'detailStepReport']: '整理成报道'
 }
 const resolve = (key: string, params?: Record<string, string | number>): string => {
   const template = WORDS[key] ?? key
@@ -187,6 +198,32 @@ describe('殿详情 · 子鼠那一单', () => {
     // 缺口不许被写成 0，也不许给缺口腿编一个时刻。
     expect(out).not.toContain('0.00%')
     expect(out.match(/24 小时 · /gu)?.length).toBe(1)
+  })
+
+  it('八步：完整时八行都在，缺一步就整块不画', () => {
+    const steps = [
+      { questionId: 'move', text: 'BTC 在领涨。' },
+      { questionId: 'nature', text: '四条同向。' },
+      { questionId: 'sync', text: '走风险偏好那条路。' },
+      { questionId: 'watch', text: '美元转正并站住。' },
+      { questionId: 'direction', text: '方向：偏多。' },
+      { questionId: 'conclusion', text: '风险偏好环境。' },
+      { questionId: 'action', text: '建议：等回踩。' },
+      { questionId: 'report', text: '收成一篇报道。' }
+    ] as const
+    const full = html(detailOf({ marketStateDetail: { direction: 'bullish', steps } }))
+    expect(full).toContain('它是怎么想到的')
+    for (const word of ['谁在动', '是什么结构', '来路', '什么时候作废', '方向', '结论', '动作', '整理成报道']) expect(full).toContain(word)
+    // 缺一步（投影那边整块不给 → 渲染层也就不画），不写「这一步没记录」。
+    const partial = html(detailOf({ marketStateDetail: { direction: 'bullish', steps: steps.slice(0, 7) } }))
+    expect(partial).not.toContain('它是怎么想到的')
+  })
+
+  it('显式判读状态：判不出时多一行，有判断时不画', () => {
+    const undecided = html(detailOf({ marketStateDetail: { direction: 'bearish', judged: { state: 'undecided', reasonCode: 'legs-missing' } } }))
+    expect(undecided).toContain('判不出')
+    const judged = html(detailOf({ marketStateDetail: { direction: 'bearish', judged: { state: 'judged' } } }))
+    expect(judged).not.toContain('判不出')
   })
 
   it('方向牌四档：偏多绿、偏空红、震荡中性实线、暂不判断中性虚线', () => {

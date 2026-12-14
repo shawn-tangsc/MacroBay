@@ -1,6 +1,11 @@
 import type { DatabaseSync } from 'node:sqlite'
 
 import { marketStateLegOf } from './marketStateRuleWorkLogContent'
+import {
+  MARKET_STATE_STEP_IDS,
+  marketStateStepIdOf,
+  type MarketStateStepTrace
+} from './marketStateStepNames'
 
 /**
  * 殿详情里「子鼠 · 市场状态」这一单自己的事实（用户 2026-12-12 点头的原型）。
@@ -53,6 +58,13 @@ export type MarketStateDetail = Readonly<{
   readings?: readonly MarketStateReading[]
   /** 这次运行没读到 24 小时读数的腿：抽屉据此写「这次没读到」，与「读到了但旧」分开。 */
   missing?: readonly MarketStateLeg[]
+  /**
+   * 八步的逐问结论（2026-12-15）：按步骤 id 取值，**不按调用序号**——`call_index` 是调用序，
+   * 一次重试就把后面整体挪位。八步缺任何一步就整块不给：宁可不画，也不画一行「这一步没记录」。
+   */
+  steps?: readonly MarketStateStepTrace[]
+  /** 显式判读状态（记录层落，不靠方向猜）：有判断 / 判不出；判不出可带原因码。 */
+  judged?: Readonly<{ state: 'judged' | 'undecided'; reasonCode?: string }>
 }>
 
 const LEG_ORDER: readonly MarketStateLeg[] = Object.freeze(['btc', 'eth', 'index', 'dollar', 'gold'])
@@ -77,6 +89,8 @@ export function marketStateDetailOf(database: DatabaseSync, runId: string): Mark
   const trigger = triggerKey.startsWith('signal.market-state.') ? triggerOf(database, runId) : undefined
   const leg = marketStateLegOf(triggerKey)
   const readings = readingsOf(database, runId)
+  const trace = traceOf(summary)
+  const judged = judgedOf(summary)
   const detail: MarketStateDetail = Object.freeze({
     ...(typeof conclusion?.direction === 'string' ? { direction: conclusion.direction } : {}),
     ...(typeof conclusion?.evidenceStrength === 'number' ? { strength: conclusion.evidenceStrength } : {}),
@@ -85,7 +99,9 @@ export function marketStateDetailOf(database: DatabaseSync, runId: string): Mark
       : {}),
     ...(trigger === undefined ? {} : { trigger }),
     ...(leg === undefined ? {} : { leg }),
-    ...(readings === undefined ? {} : readings)
+    ...(readings === undefined ? {} : readings),
+    ...(trace === undefined ? {} : { steps: trace }),
+    ...(judged === undefined ? {} : { judged })
   })
   return Object.keys(detail).length === 0 ? undefined : detail
 }
@@ -145,6 +161,67 @@ function conclusionOf(summary: Record<string, unknown> | undefined): Record<stri
   } catch {
     return undefined
   }
+}
+
+/** 结论 payload 本体（`sessionTrace` / `judged` 是与 `conclusion` 同层的新字段）。 */
+function payloadOf(summary: Record<string, unknown> | undefined): Record<string, unknown> | undefined {
+  if (summary === undefined || typeof summary.payload_json !== 'string') return undefined
+  try {
+    const parsed: unknown = JSON.parse(summary.payload_json)
+    return parsed !== null && typeof parsed === 'object' ? parsed as Record<string, unknown> : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * 八步逐问答案：按**步骤 id** 收，按八步固定顺序给。
+ *
+ * 任何一步缺失就返回 `undefined`（整块不画）：八步是一条链，缺一步的「它是怎么想到的」会读成
+ * 另一种意思，不如不画。同一步出现两次取最后一条（重试后的那条才是结论）。
+ */
+function traceOf(summary: Record<string, unknown> | undefined): readonly MarketStateStepTrace[] | undefined {
+  return marketStateTraceOf(payloadOf(summary))
+}
+
+/** 纯函数版本（记录 payload → 八步）；投影与用例都走这一处。 */
+export function marketStateTraceOf(payload: Record<string, unknown> | undefined): readonly MarketStateStepTrace[] | undefined {
+  const raw = payload?.sessionTrace
+  if (!Array.isArray(raw)) return undefined
+  const byStep = new Map<string, string>()
+  for (const entry of raw) {
+    if (entry === null || typeof entry !== 'object') continue
+    const record = entry as Record<string, unknown>
+    const questionId = typeof record.questionId === 'string' ? record.questionId : undefined
+    const text = typeof record.text === 'string' ? record.text.trim() : ''
+    if (questionId === undefined || text === '') continue
+    const stepId = marketStateStepIdOf(questionId)
+    if (stepId === undefined) continue
+    byStep.set(stepId, text)
+  }
+  const ordered: MarketStateStepTrace[] = []
+  for (const stepId of MARKET_STATE_STEP_IDS) {
+    const text = byStep.get(stepId)
+    if (text === undefined) return undefined
+    ordered.push(Object.freeze({ questionId: stepId, text }))
+  }
+  return Object.freeze(ordered)
+}
+
+/** 显式判读状态：只认闭集里的两档；缺字段或形状不对就不给（不拿方向去猜）。 */
+function judgedOf(summary: Record<string, unknown> | undefined): MarketStateDetail['judged'] | undefined {
+  return marketStateJudgedOf(payloadOf(summary))
+}
+
+/** 纯函数版本（记录 payload → 显式判读状态）；缺字段就是没有，**不拿 direction 推断**。 */
+export function marketStateJudgedOf(payload: Record<string, unknown> | undefined): MarketStateDetail['judged'] | undefined {
+  const raw = payload?.judged
+  if (raw === null || typeof raw !== 'object') return undefined
+  const record = raw as Record<string, unknown>
+  const state = record.state
+  if (state !== 'judged' && state !== 'undecided') return undefined
+  const reasonCode = typeof record.reasonCode === 'string' && record.reasonCode.trim() !== '' ? record.reasonCode.trim() : undefined
+  return Object.freeze({ state, ...(reasonCode === undefined ? {} : { reasonCode }) })
 }
 
 /**

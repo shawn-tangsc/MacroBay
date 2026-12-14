@@ -494,3 +494,36 @@ button.zodiac-hall__actor { font: inherit; color: inherit; text-align: left; cur
 .zodiac-hall__reads-leg { color: var(--muted); white-space: nowrap; }
 .zodiac-hall__reads-when { color: var(--muted); white-space: nowrap; }
 .zodiac-hall__reads-gap { margin: 0; font-size: var(--font-meta); color: var(--caution); }
+
+/* 显式判读状态（记录层字段，不靠方向猜）：只在「判不出」时多这一行，与方向牌同一行距。 */
+.zodiac-hall__judged { margin: 0; font-size: var(--font-meta); color: var(--muted); }
+
+/* 八步（原型「它是怎么想到的」）：每步一行，点开看那一步的结论原文。 */
+.zodiac-hall__ms-trace { display: flex; flex-direction: column; }
+.zodiac-hall__ms-steps { display: flex; flex-direction: column; gap: 2px; padding-bottom: var(--space-3, 12px); }
+.zodiac-hall__ms-step { border: 1px solid transparent; border-radius: var(--radius-sm); }
+.zodiac-hall__ms-step[open] { border-color: var(--border); background: var(--surface-soft); }
+.zodiac-hall__ms-step > summary {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  list-style: none;
+  cursor: pointer;
+  font-size: var(--font-body);
+  color: var(--text);
+}
+.zodiac-hall__ms-step > summary::-webkit-details-marker { display: none; }
+.zodiac-hall__ms-step > summary:hover { background: var(--surface-soft); }
+.zodiac-hall__ms-step > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.zodiac-hall__ms-step-n { font-size: var(--font-meta); color: var(--muted); font-variant-numeric: tabular-nums; }
+.zodiac-hall__ms-step-body {
+  margin: 0;
+  padding: 2px 8px 10px;
+  font-size: var(--font-meta);
+  line-height: 1.62;
+  color: var(--muted);
+  white-space: pre-line;
+}
