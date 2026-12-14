@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { CHIEF_NAME } from './bypassEmbedDsBotNames'
-import { stallReportOf, waitingDecisionOf } from './bypassEmbedGroupTaskSettlement'
+import { stallReportOf, waitingDecisionOf, watchdogActionOf } from './bypassEmbedGroupTaskSettlement'
 
 /**
  * 兜底那句 @ 的人（2026-12-14 真机）：
@@ -64,5 +64,48 @@ describe('看门狗兜底：@ 的名字必须来自宿主里的完整显示名',
         expect(source.includes(name), `${file} 里出现手写人名：${name}`).toBe(false)
       }
     }
+  })
+})
+
+/**
+ * 看门狗（用户 2026-12-14 要求恢复 bd8c19089 那版）：
+ * 到点催该交的人 → 催满 3 次在群里 @ 主理人让它接着安排 → 再 3 次才判卡住。
+ */
+describe('看门狗：先催人，催不动才 @主理人，最后才判卡住', () => {
+  const base = { who: '墨鳞 · 观点评论', stepLabel: '正文', lastSaid: '我先看一下素材', maxNudges: 3 }
+
+  it('① 第一次：催这一步该交的人（文案写清在等他这一棒）', () => {
+    const action = watchdogActionOf({ ...base, nudges: 0, escalated: false })
+    expect(action.kind).toBe('nudge')
+    expect(action.nudges).toBe(1)
+    expect(action.kind === 'nudge' ? action.text : '').toContain('@墨鳞 · 观点评论')
+    expect(action.kind === 'nudge' ? action.text : '').toContain('还在等你这一棒')
+  })
+
+  it('② 催到第 3 次没动静 → 在群里 @主理人（CHIEF_NAME），让它去问，不许代做', () => {
+    const action = watchdogActionOf({ ...base, nudges: 3, escalated: false })
+    expect(action.kind).toBe('escalate')
+    const text = action.kind === 'escalate' ? action.text : ''
+    expect(text).toContain(`@${CHIEF_NAME}`)
+    expect(text).toContain('去问一下 墨鳞 · 观点评论')
+    expect(text).toContain('正文')
+    expect(text).toContain('别代它做')
+    // 名字不许写死成旧的「小道童」三个字。
+    expect(text).not.toContain('@小道童 ')
+  })
+
+  it('③ 不再有「催满 6 次就判卡住」：12 次仍在循环（每 3 次转一次管理员）', () => {
+    // 用户 2026-12-14：「理论上，看门狗是能一直推进下去的」——循环不该有计数上限。
+    const kinds: string[] = []
+    let nudges = 0
+    for (let step = 0; step < 12; step += 1) {
+      const action = watchdogActionOf({ ...base, nudges, escalated: false })
+      kinds.push(action.kind)
+      nudges = action.nudges
+      expect(action.kind).not.toBe('stuck')
+    }
+    // 每第 3 次是转管理员（第 3、6、9 次），其余是催人。
+    expect(kinds.filter((kind) => kind === 'escalate')).toHaveLength(3)
+    expect(nudges).toBe(12)
   })
 })

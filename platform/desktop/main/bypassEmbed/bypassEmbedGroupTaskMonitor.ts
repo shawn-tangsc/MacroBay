@@ -22,8 +22,11 @@ export type GroupTaskMonitorState = (typeof groupTaskMonitorStates)[number]
 export const GROUP_TASK_SUBSTANTIVE_CHARS = 40
 /** 同一单两次升级之间的最小间隔（用户 2026-12-14：不许无限刷）。 */
 export const GROUP_TASK_ESCALATION_INTERVAL_MS = 5 * 60_000
-/** 同一单最多升级几次；再没进展就等兜底上限收口。 */
-export const GROUP_TASK_MAX_ESCALATIONS = 3
+/**
+ * 同一单最多升级几次：**不再封顶**（用户 2026-12-14：「看门狗是能一直推进下去的」）。
+ * 保留常量供别处引用；默认不设上限，靠时间窗去重防刷屏。
+ */
+export const GROUP_TASK_MAX_ESCALATIONS = Number.POSITIVE_INFINITY
 
 export type GroupTaskRecordStatus = 'running' | 'succeeded' | 'refused' | 'failed'
 

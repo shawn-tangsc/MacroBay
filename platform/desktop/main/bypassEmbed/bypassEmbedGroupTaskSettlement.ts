@@ -114,6 +114,54 @@ export type WatchdogAction =
   | Readonly<{ kind: 'escalate'; nudges: number; text: string }>
   | Readonly<{ kind: 'stuck'; nudges: number; detail: string }>
 
+/**
+ * 看门狗（用户 2026-12-14 要求恢复 bd8c19089 那版）：
+ *
+ * ```
+ * 到点没进展      → 催这一步该交的人：「@X 还在等你这一棒，做完交一声。」
+ * 催满 maxNudges  → 转管理员一次：群里 @ 主理人「去问一下 X：这一棒还没交（已催 N 次），别代它做」
+ * 再催满一轮      → 判卡住（detail 写催了几次 + 它最后一次说了什么）
+ * 有人交/有进展    → 计数清零、escalated 复位（由调用方负责）
+ * ```
+ * 「转管理员」= **在群里 @ 主理人**，让它接着分配安排；不是给它的会话单独发消息。
+ * 名字用 `CHIEF_NAME`（应用内主理人），不写死旧名。
+ */
+export function watchdogActionOf(input: Readonly<{
+  who: string
+  stepLabel: string
+  lastSaid: string
+  nudges: number
+  escalated: boolean
+  maxNudges: number
+}>): WatchdogAction {
+  const { who, stepLabel, lastSaid, maxNudges, nudges, escalated } = input
+  void escalated
+  /**
+   * **循环，不是只跑几轮**（用户 2026-12-14：「理论上，看门狗是能一直推进下去的」）：
+   * ```
+   * 催 1、2、3 次 → 转管理员一次 → 催 4、5、6 次 → 再转一次 → ……一直推下去
+   * ```
+   * 不再有「催满 N 次就判卡住」的计数上限；判失败只在
+   * 「转给主理人都发不出去」或「群里没有可叫的人」这两种真事实下发生（由运行时判定）。
+   */
+  if (nudges > 0 && nudges % maxNudges === 0) {
+    return {
+      kind: 'escalate',
+      nudges: nudges + 1,
+      text: `@${CHIEF_NAME} 去问一下 ${who}：${stepLabel} 这一棒还没交（已催 ${String(nudges)} 次），别代它做。`
+    }
+  }
+  const round = Math.floor(nudges / maxNudges) + 1
+  return {
+    kind: 'nudge',
+    nudges: nudges + 1,
+    text: nudges === 0
+      ? `@${who} 还在等你这一棒，做完交一声。`
+      : `@${who} ${stepLabel} 还没交（第 ${String(round)} 轮第 ${String(nudges % maxNudges + 1)} 次催），做完交一声。`
+  }
+  void lastSaid
+}
+
 export type StallReport =
   | Readonly<{ kind: 'report'; nudges: number; text: string }>
   | Readonly<{ kind: 'stuck'; nudges: number; detail: string }>

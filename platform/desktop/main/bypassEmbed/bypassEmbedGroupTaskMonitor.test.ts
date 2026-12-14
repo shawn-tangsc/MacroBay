@@ -144,9 +144,13 @@ describe('升级＝进群唤醒小道童一卦，只说事实', () => {
     const inWindow = escalationDecisionOf({ judgement: judgement('stalled'), escalationCount: 1, lastEscalatedAt: iso(11), now: at(12) })
     expect(inWindow.escalate).toBe(false)
     expect(inWindow.reason).toBe('window')
-    const capped = escalationDecisionOf({ judgement: judgement('stalled'), escalationCount: 3, lastEscalatedAt: iso(0), now: at(60) })
-    expect(capped.escalate).toBe(false)
-    expect(capped.reason).toBe('cap')
+    // 不再封顶（用户 2026-12-14「看门狗能一直推进下去」）：隔了时间窗就还能再升一次。
+    const past = escalationDecisionOf({ judgement: judgement('stalled'), escalationCount: 12, lastEscalatedAt: iso(0), now: at(60) })
+    expect(past.escalate).toBe(true)
+    // 但同一时间窗里仍然不重复。
+    const inWindowAfterMany = escalationDecisionOf({ judgement: judgement('stalled'), escalationCount: 12, lastEscalatedAt: iso(59), now: at(60) })
+    expect(inWindowAfterMany.escalate).toBe(false)
+    expect(inWindowAfterMany.reason).toBe('window')
     const settled = escalationDecisionOf({ judgement: judgement('settled'), escalationCount: 0, lastEscalatedAt: null, now: at(60) })
     expect(settled.escalate).toBe(false)
     expect(settled.reason).toBe('settled')

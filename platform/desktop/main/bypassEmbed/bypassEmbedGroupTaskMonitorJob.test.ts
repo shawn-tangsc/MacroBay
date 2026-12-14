@@ -113,17 +113,21 @@ describe('应用重开：进程内没有循环，job 自己扫到还在跑的单
     expect(second.written.at(-1)?.escalationCount).toBe(1)
   })
 
-  it('④ 到兜底上限 → 收口失败，detail 写「多久没进展 + 最后一句是谁」', async () => {
-    const { deps, closed } = harness({
+  /**
+   * 用户 2026-12-14：「看门狗不要有时长限制」——一单跑三小时、只要还有进展就一直等；
+   * 监看 job 不再按总时长收口（判停交给群里的看门狗循环）。
+   */
+  it('④ 61 分钟没进展也不按总时长收口：只照常扫、照常升级', async () => {
+    const { deps, closed, written } = harness({
       record: recordOf({ state: 'stalled', reason: '', lastProgressAt: iso(0), lastCheckedAt: iso(0), lastSpeaker: '墨鳞 · 观点评论', escalationCount: 2, lastEscalatedAt: iso(30) }),
       messages: [messageOf(0, '墨鳞 · 观点评论')],
       now: START + 61 * MIN
     })
     const result = await sweepGroupTaskMonitor(deps)
-    expect(result.closed).toBe(1)
-    expect(closed[0]).toContain('没有新进展')
-    expect(closed[0]).toContain('兜底上限')
-    expect(closed[0]).toContain('墨鳞 · 观点评论')
+    expect(result.closed).toBe(0)
+    expect(closed).toHaveLength(0)
+    // 仍然在扫：要写回状态（不因时长放弃这一单）。
+    expect(written.length).toBeGreaterThan(0)
   })
 
   it('读不到群 ＝ 拿不到，不是断流：跳过、不催、不收口、不改状态', async () => {
