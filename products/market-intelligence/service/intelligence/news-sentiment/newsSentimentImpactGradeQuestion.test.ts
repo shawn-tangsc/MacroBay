@@ -7,17 +7,18 @@ import { IMPACT_GRADE_ANSWER_FORMAT, magnitudeSystemFor } from './newsSentimentM
 describe('量级清单问答', () => {
   it('标准答案：四项 + 两个独立字段全解出，依据按行收下', () => {
     const parsed = parseImpactGradeAnswer(
-      ['S1=3 | 原文写 12 亿美元', 'S2=2 | 一个板块', 'S3=1 | 改了平台运营', 'S4=0 | 日常', 'systemic=是', 'sensitivity=高'].join('\n')
+      ['S1=3 | 原文写 12 亿美元', 'S2=2 | 一个板块', 'S3=1 | 改了平台运营', 'S4=0 | 日常', 'S5=3 | 3小时前', 'systemic=是', 'sensitivity=高'].join('\n')
     )
     expect(parsed).toEqual({
       s1: 3,
       s2: 2,
       s3: 1,
       s4: 0,
+      s5: 3,
       systemic: true,
       sensitivity: 'high',
-      evidences: { s1: '原文写 12 亿美元', s2: '一个板块', s3: '改了平台运营', s4: '日常' },
-      segments: 6
+      evidences: { s1: '原文写 12 亿美元', s2: '一个板块', s3: '改了平台运营', s4: '日常', s5: '3小时前' },
+      segments: 7
     })
   })
 
@@ -39,11 +40,11 @@ describe('量级清单问答', () => {
     expect(parsed.sensitivity).toBe('high')
   })
 
-  it('题面写成 6 行键值格式，四小项各 0–3 且带依据', () => {
+  it('题面写成 7 行键值格式，五小项各 0–3 且带依据', () => {
     const text = magnitudeSystemFor('exploit')
     for (const line of IMPACT_GRADE_ANSWER_FORMAT) expect(text).toContain(line)
     expect(text).toContain('S1 规模：0 原文没有任何金额或数量')
-    expect(text).toContain('四个小项各判各的整数，互不推导')
+    expect(text).toContain('五个小项各判各的整数，互不推导')
     expect(text).toContain('不要编一个数')
     // 按类参考只在有该类内容时出现
     expect(text).toContain('这一类的「重大」')

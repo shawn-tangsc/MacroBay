@@ -48,6 +48,7 @@ export type NewsAnalysisDetail = Readonly<{
     s2?: number
     s3?: number
     s4?: number
+    s5?: number
     /** 清单总分 0–30：闸门判据的单位。 */
     score?: number
     /** 每项依据（模型原话）：「为什么是这一项分」。 */
@@ -55,6 +56,7 @@ export type NewsAnalysisDetail = Readonly<{
     s2Reason?: string
     s3Reason?: string
     s4Reason?: string
+    s5Reason?: string
     magnitude?: number
     systemic?: boolean
     sensitivity?: 'high' | 'medium' | 'low'
@@ -214,11 +216,13 @@ export function newsAnalysisDetailOf(
       s2?: number
       s3?: number
       s4?: number
+      s5?: number
       score?: number
       s1Reason?: string
       s2Reason?: string
       s3Reason?: string
       s4Reason?: string
+      s5Reason?: string
       magnitude?: number
       systemic?: boolean
       sensitivity?: 'high' | 'medium' | 'low'
@@ -313,11 +317,13 @@ export function newsAnalysisDetailOf(
         ...(typeof grade.s2 === 'number' ? { s2: grade.s2 } : {}),
         ...(typeof grade.s3 === 'number' ? { s3: grade.s3 } : {}),
         ...(typeof grade.s4 === 'number' ? { s4: grade.s4 } : {}),
+        ...(typeof grade.s5 === 'number' ? { s5: grade.s5 } : {}),
         ...(typeof grade.score === 'number' ? { score: grade.score } : {}),
         ...(grade.s1Reason === undefined ? {} : { s1Reason: grade.s1Reason }),
         ...(grade.s2Reason === undefined ? {} : { s2Reason: grade.s2Reason }),
         ...(grade.s3Reason === undefined ? {} : { s3Reason: grade.s3Reason }),
         ...(grade.s4Reason === undefined ? {} : { s4Reason: grade.s4Reason }),
+        ...(grade.s5Reason === undefined ? {} : { s5Reason: grade.s5Reason }),
         ...(typeof grade.magnitude === 'number' ? { magnitude: grade.magnitude } : {}),
         ...(typeof grade.systemic === 'boolean' ? { systemic: grade.systemic } : {}),
         ...(grade.sensitivity === undefined ? {} : { sensitivity: grade.sensitivity }),

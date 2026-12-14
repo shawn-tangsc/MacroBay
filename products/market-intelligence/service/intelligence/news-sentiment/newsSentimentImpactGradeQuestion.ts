@@ -13,8 +13,8 @@ export type ParsedImpactGrade = Readonly<
   NewsMagnitudeChecklist & {
     systemic?: boolean
     sensitivity?: 'high' | 'medium' | 'low'
-    /** 每项那句依据（键 `s1`–`s4`）；模型没写就不出现这一键。 */
-    evidences?: Readonly<Partial<Record<'s1' | 's2' | 's3' | 's4', string>>>
+    /** 每项那句依据（键 `s1`–`s5`）；模型没写就不出现这一键。 */
+    evidences?: Readonly<Partial<Record<'s1' | 's2' | 's3' | 's4' | 's5', string>>>
     /** 解出来的键数（日志用；不参与判失败）。 */
     segments: number
   }
@@ -27,7 +27,7 @@ const SENSITIVITY: Readonly<Record<string, 'high' | 'medium' | 'low'>> = Object.
   '低': 'low', low: 'low'
 })
 
-const ITEM_KEYS = ['s1', 's2', 's3', 's4'] as const
+const ITEM_KEYS = ['s1', 's2', 's3', 's4', 's5'] as const
 
 /**
  * 解析六行答案。
@@ -37,12 +37,12 @@ const ITEM_KEYS = ['s1', 's2', 's3', 's4'] as const
  */
 export function parseImpactGradeAnswer(text: string): ParsedImpactGrade {
   const cleaned = text.replace(/<\|[^>]*\|>/g, '').trim()
-  const found: Partial<Record<'s1' | 's2' | 's3' | 's4', number>> = {}
-  const evidences: Partial<Record<'s1' | 's2' | 's3' | 's4', string>> = {}
+  const found: Partial<Record<(typeof ITEM_KEYS)[number], number>> = {}
+  const evidences: Partial<Record<(typeof ITEM_KEYS)[number], string>> = {}
   for (const rawLine of cleaned.split(/\r?\n/)) {
     const line = rawLine.trim()
     if (line.length === 0) continue
-    const match = line.match(/^s?\s*([1-4])\s*[=:：]\s*(\d)(?![\d.])/i)
+    const match = line.match(/^s?\s*([1-5])\s*[=:：]\s*(\d)(?![\d.])/i)
     if (match !== null) {
       const key = `s${match[1]}` as (typeof ITEM_KEYS)[number]
       const value = Number(match[2])
@@ -62,6 +62,7 @@ export function parseImpactGradeAnswer(text: string): ParsedImpactGrade {
     ...(found.s2 === undefined ? {} : { s2: found.s2 }),
     ...(found.s3 === undefined ? {} : { s3: found.s3 }),
     ...(found.s4 === undefined ? {} : { s4: found.s4 }),
+    ...(found.s5 === undefined ? {} : { s5: found.s5 }),
     ...(systemicRaw === undefined ? {} : { systemic: systemicRaw === '是' || systemicRaw === 'yes' || systemicRaw === 'true' }),
     ...(sensitivity === undefined ? {} : { sensitivity }),
     ...(Object.keys(evidences).length === 0 ? {} : { evidences }),

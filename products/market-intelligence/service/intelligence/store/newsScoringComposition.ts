@@ -82,6 +82,7 @@ export function newsScoringCompositionOf(
     ...(materials.numbers.magnitude_s2 === undefined ? {} : { s2: materials.numbers.magnitude_s2 }),
     ...(materials.numbers.magnitude_s3 === undefined ? {} : { s3: materials.numbers.magnitude_s3 }),
     ...(materials.numbers.magnitude_s4 === undefined ? {} : { s4: materials.numbers.magnitude_s4 }),
+    ...(materials.numbers.magnitude_s5 === undefined ? {} : { s5: materials.numbers.magnitude_s5 }),
     ...(score === undefined ? {} : { score }),
     ...(magnitude === undefined ? {} : { magnitude }),
     ...(materials.sensitivity === undefined ? {} : { sensitivity: materials.sensitivity })

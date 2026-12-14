@@ -156,7 +156,7 @@ it('records the news line’s push outcome, including a named skip when the noti
     const run = claimedRun(repository, 'news')
     const logPushDiagnostic = vi.fn()
     await lineFor('news').persist(run, newsBody, {
-      repository, snapshot: snapshot(true), now: later, newsPushMagnitudeOf: () => ({ score: 20, magnitude: 8,systemic: true, sensitivity: 'high' as const }), idFactory: () => 'mi-as-1',
+      repository, snapshot: snapshot(true), now: later, newsPushMagnitudeOf: () => ({ score: 26, magnitude: 7, systemic: true, sensitivity: 'high' as const }), idFactory: () => 'mi-as-1',
       appendRunSummary: vi.fn(async () => undefined), logPushDiagnostic
     })
     expect(logPushDiagnostic).toHaveBeenCalledWith(expect.objectContaining({
@@ -177,7 +177,7 @@ it('records a merged news submission as skipped, not pushed', async () => {
     // 线的入参约定是 notifier 的**结局**（`{state, reason}`），平台原始 kind 在 notifier 里已被翻译。
     const notifyAnalysisConclusion = vi.fn(async () => ({ state: 'skipped' as const, reason: 'daily-limit-reached' }))
     await lineFor('news').persist(run, newsBody, {
-      repository, snapshot: snapshot(true), now: later, newsPushMagnitudeOf: () => ({ score: 20, magnitude: 8,systemic: true, sensitivity: 'high' as const }), idFactory: () => 'mi-as-1',
+      repository, snapshot: snapshot(true), now: later, newsPushMagnitudeOf: () => ({ score: 26, magnitude: 7, systemic: true, sensitivity: 'high' as const }), idFactory: () => 'mi-as-1',
       appendRunSummary: vi.fn(async () => undefined), notifyAnalysisConclusion
     })
     // 折进旧记录 = 手机上什么都没收到，账上不许写 pushed。
@@ -196,7 +196,7 @@ it('keeps the news line’s record out of the market surfaces', async () => {
     const appendRunSummary = vi.fn(async () => undefined)
     const notifyAnalysisConclusion = vi.fn(async () => undefined)
     await lineFor('news').persist(run, newsBody, {
-      repository, snapshot: snapshot(true), now: later, newsPushMagnitudeOf: () => ({ score: 20, magnitude: 8,systemic: true, sensitivity: 'high' as const }), idFactory: () => 'mi-as-1',
+      repository, snapshot: snapshot(true), now: later, newsPushMagnitudeOf: () => ({ score: 26, magnitude: 7, systemic: true, sensitivity: 'high' as const }), idFactory: () => 'mi-as-1',
       appendRunSummary, notifyAnalysisConclusion
     })
 
@@ -214,7 +214,7 @@ it('keeps the news line’s record out of the market surfaces', async () => {
     // 同一条新闻的第二次解读：版本按行递增，不撞 (event_group_id, version) 唯一键。
     const second = claimedRun(repository, 'news', 'mi-ar-news-2', 'correction')
     await lineFor('news').persist(second, newsBody, {
-      repository, snapshot: snapshot(true), now: later, newsPushMagnitudeOf: () => ({ score: 20, magnitude: 8,systemic: true, sensitivity: 'high' as const }), idFactory: () => 'mi-as-2',
+      repository, snapshot: snapshot(true), now: later, newsPushMagnitudeOf: () => ({ score: 26, magnitude: 7, systemic: true, sensitivity: 'high' as const }), idFactory: () => 'mi-as-2',
       appendRunSummary, notifyAnalysisConclusion
     })
     expect(repository.getSummaryForRun(second.id)?.version).toBe(2)
@@ -235,7 +235,7 @@ it('names the empty news paragraph instead of calling it a storage failure', asy
     repository.appendSnapshot(snapshot())
     const run = claimedRun(repository, 'news')
     await expect(lineFor('news').persist(run, newsBody, {
-      repository, snapshot: snapshot(true), now: later, newsPushMagnitudeOf: () => ({ score: 20, magnitude: 8,systemic: true, sensitivity: 'high' as const }), idFactory: () => 'mi-as-1',
+      repository, snapshot: snapshot(true), now: later, newsPushMagnitudeOf: () => ({ score: 26, magnitude: 7, systemic: true, sensitivity: 'high' as const }), idFactory: () => 'mi-as-1',
       paragraphs: { summary: '发生了什么。', change: '   ', causalChain: '看不出方向。' },
       appendRunSummary: vi.fn(async () => undefined)
     })).rejects.toThrow('news-no-output:change')
@@ -337,7 +337,7 @@ it('pushes a signal-triggered news interpretation through the same notifier', as
     // 「另一条线的 summary」。
     const identityLine = '【中】Jensen Huang to Face Another Classified Congressional Questioning｜Binance Square · 12-07 10:16'
     await lineFor('news').persist(run, newsBody, {
-      repository, snapshot: snapshot(true), now: later, newsPushMagnitudeOf: () => ({ score: 20, magnitude: 8,systemic: true, sensitivity: 'high' as const }), idFactory: () => 'mi-as-news',
+      repository, snapshot: snapshot(true), now: later, newsPushMagnitudeOf: () => ({ score: 26, magnitude: 7, systemic: true, sensitivity: 'high' as const }), idFactory: () => 'mi-as-news',
       identityLine, notifyAnalysisConclusion
     })
     expect(notifyAnalysisConclusion).toHaveBeenCalledTimes(1)
@@ -398,7 +398,7 @@ it('时间轴标题写那条新闻，推送带上原文链接（2026-12-07 真�
     expect(repository.claimRun(run.id, later)).toBe(true)
     const notifyAnalysisConclusion = vi.fn(async (_notice: Record<string, unknown>) => undefined)
     await lineFor('news').persist(run, newsBody, {
-      repository, snapshot: withNews, now: later, newsPushMagnitudeOf: () => ({ score: 20, magnitude: 8,systemic: true, sensitivity: 'high' as const }), idFactory: () => 'mi-as-news-title', notifyAnalysisConclusion
+      repository, snapshot: withNews, now: later, newsPushMagnitudeOf: () => ({ score: 26, magnitude: 7, systemic: true, sensitivity: 'high' as const }), idFactory: () => 'mi-as-news-title', notifyAnalysisConclusion
     })
     const entry = repository.listTimeline({ eventGroupId: group.id }).items[0]!
     // 行标题＝那条新闻的标题，不再是市场线模板。
@@ -427,7 +427,7 @@ it('快照里没有原文链接时不编一个：标题回落线名，推送不�
     const run = claimedRun(repository, 'news', 'mi-ar-news-nolink')
     const notifyAnalysisConclusion = vi.fn(async (_notice: Record<string, unknown>) => undefined)
     await lineFor('news').persist(run, newsBody, {
-      repository, snapshot: snapshot(true), now: later, newsPushMagnitudeOf: () => ({ score: 20, magnitude: 8,systemic: true, sensitivity: 'high' as const }), idFactory: () => 'mi-as-news-nolink', notifyAnalysisConclusion
+      repository, snapshot: snapshot(true), now: later, newsPushMagnitudeOf: () => ({ score: 26, magnitude: 7, systemic: true, sensitivity: 'high' as const }), idFactory: () => 'mi-as-news-nolink', notifyAnalysisConclusion
     })
     const entry = repository.listTimeline({ eventGroupId: group.id }).items[0]!
     // 触发事实没有 subjectLabel 时不给假标题，但也不能留空——空标题会让整行被判不可读。
@@ -461,7 +461,7 @@ it('推送来源写人话：`binance-square-news` 必须显示成展示名，绝
     expect(repository.claimRun(run.id, later)).toBe(true)
     const notifyAnalysisConclusion = vi.fn(async (_notice: Record<string, unknown>) => undefined)
     await lineFor('news').persist(run, newsBody, {
-      repository, snapshot: withSource, now: later, newsPushMagnitudeOf: () => ({ score: 20, magnitude: 8,systemic: true, sensitivity: 'high' as const }), idFactory: () => 'mi-as-news-src',
+      repository, snapshot: withSource, now: later, newsPushMagnitudeOf: () => ({ score: 26, magnitude: 7, systemic: true, sensitivity: 'high' as const }), idFactory: () => 'mi-as-news-src',
       timeZone: 'UTC', proseLanguage: 'zh-CN', notifyAnalysisConclusion
     })
     const notice = notifyAnalysisConclusion.mock.calls[0]![0] as { bodyByLanguage?: Record<string, string> }
@@ -499,7 +499,7 @@ it('推送正文就是五段模板：段 1 用事件时间，没写就不说（�
     const notifyAnalysisConclusion = vi.fn(async (_notice: Record<string, unknown>) => undefined)
     try {
       await lineFor('news').persist(run, body, {
-        repository, snapshot: withNews, now: later, newsPushMagnitudeOf: () => ({ score: 20, magnitude: 8,systemic: true, sensitivity: 'high' as const }), idFactory: () => 'mi-as-news-shape',
+        repository, snapshot: withNews, now: later, newsPushMagnitudeOf: () => ({ score: 26, magnitude: 7, systemic: true, sensitivity: 'high' as const }), idFactory: () => 'mi-as-news-shape',
         timeZone: 'UTC', proseLanguage: 'zh-CN', notifyAnalysisConclusion
       })
       const notice = notifyAnalysisConclusion.mock.calls[0]![0] as { bodyByLanguage?: Record<string, string> }
@@ -555,7 +555,7 @@ it('两个入口同形同去向：自动与读者点各跑一次，线/提示词
       expect(repository.claimRun(run.id, later)).toBe(true)
       const notifyAnalysisConclusion = vi.fn(async () => undefined)
       await lineFor('news').persist(run, newsBody, {
-        repository, snapshot: snapshot(true), now: later, newsPushMagnitudeOf: () => ({ score: 20, magnitude: 8,systemic: true, sensitivity: 'high' as const }), idFactory: () => `mi-as-entry-${index}`,
+        repository, snapshot: snapshot(true), now: later, newsPushMagnitudeOf: () => ({ score: 26, magnitude: 7, systemic: true, sensitivity: 'high' as const }), idFactory: () => `mi-as-entry-${index}`,
         identityLine: '【中】某条新闻｜Binance Square · 12-07 11:38', notifyAnalysisConclusion
       })
       const summary = repository.getSummaryForRun(run.id)!

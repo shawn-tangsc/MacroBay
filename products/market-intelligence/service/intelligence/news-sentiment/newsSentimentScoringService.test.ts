@@ -903,7 +903,7 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
         deepread: answers.deepread ?? ['否'],
         direction: answers.direction ?? ['bearish | BTC,ETH | exploit'],
         mainstream: answers.mainstream ?? ['是'],
-        impactgrade: answers.impactgrade ?? ['S1=2 | 千万美元级\nS2=2 | 一个板块\nS3=1 | 停提现\nS4=1 | 一年几次\nsystemic=否\nsensitivity=中'],
+        impactgrade: answers.impactgrade ?? ['S1=2 | 千万美元级\nS2=2 | 一个板块\nS3=1 | 停提现\nS4=1 | 一年几次\nS5=2 | 8小时内\nsystemic=否\nsensitivity=中'],
         reason: answers.reason ?? ['交易所被盗，主流资产承压'],
         title: answers.title ?? ['交易所被盗']
       } as const
@@ -960,7 +960,7 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
       scoredLanguage: 'zh-CN',
       promptVersion: NEWS_SENTIMENT_FIELD_PROMPT_VERSION,
       // S1=2,S2=2,S3=1,S4=1 → 16 分 → 展示档 6（分数由代码算，夹具只给四项）
-      impactGrade: { s1: 2, s2: 2, s3: 1, s4: 1, score: 16, magnitude: 6, systemic: false, sensitivity: 'medium' },
+      impactGrade: { s1: 2, s2: 2, s3: 1, s4: 1, s5: 2, score: 22, magnitude: 6, systemic: false, sensitivity: 'medium' },
       engine: 'model'
     })
     // 用户 2026-12-08：问不到置信就是 NULL，绝不填 50/0——落库读回是缺席。

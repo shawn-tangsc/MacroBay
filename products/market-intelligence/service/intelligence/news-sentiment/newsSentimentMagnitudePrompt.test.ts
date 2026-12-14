@@ -51,6 +51,7 @@ describe('量级题面按事件类取锚点', () => {
     const absent = magnitudeSystemFor(undefined)
     expect(absent).toContain('S1=0-3 | 一句依据')
     expect(absent).toContain('S1 规模：0 原文没有任何金额或数量')
+    expect(absent).toContain('S5 时效')
     expect(absent).not.toContain('这一类的量级感')
     expect(absent).not.toContain('这一类的真实例子')
   })
@@ -62,9 +63,9 @@ describe('量级题面按事件类取锚点', () => {
     expect(unknown).not.toContain('这一类的量级感')
   })
 
-  it('题面始终包含「各判各的」与「不要编」的硬话，且用 6 行键值格式', () => {
+  it('题面始终包含「各判各的」与「不要编」的硬话，且用 7 行键值格式', () => {
     const text = magnitudeSystemFor('exploit')
-    expect(text).toContain('四个小项各判各的整数，互不推导')
+    expect(text).toContain('五个小项各判各的整数，互不推导')
     expect(text).toContain('不要编一个数')
     expect(text).toContain('sensitivity=高/中/低')
     expect(text).not.toContain('{}')

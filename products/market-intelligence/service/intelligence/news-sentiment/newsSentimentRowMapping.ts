@@ -108,12 +108,12 @@ export function scoringJsonOf(record: NewsSentimentRecord): string | null {
   if (grade === undefined) return null
   const out: Record<string, unknown> = {}
   // 清单四项（各 0–3）：一行一个整数，缺项就不写这一键（不写 0 冒充「最小」）。
-  for (const key of ['s1', 's2', 's3', 's4'] as const) {
+  for (const key of ['s1', 's2', 's3', 's4', 's5'] as const) {
     if (grade[key] !== undefined) out[key] = grade[key]
   }
   if (grade.score !== undefined) out.score = grade.score
   // 每项依据：原样写，空串不写（空串读起来像「写了但没内容」）。
-  for (const key of ['s1Reason', 's2Reason', 's3Reason', 's4Reason'] as const) {
+  for (const key of ['s1Reason', 's2Reason', 's3Reason', 's4Reason', 's5Reason'] as const) {
     const value = grade[key]
     if (typeof value === 'string' && value.trim().length > 0) out[key] = value
   }
@@ -140,7 +140,8 @@ function impactGradeOfJson(value: unknown): Pick<NewsSentimentRecord, 'impactGra
   const s2 = item(raw.s2)
   const s3 = item(raw.s3)
   const s4 = item(raw.s4)
-  const score = typeof raw.score === 'number' && Number.isInteger(raw.score) && raw.score >= 0 && raw.score <= 30
+  const s5 = item(raw.s5)
+  const score = typeof raw.score === 'number' && Number.isInteger(raw.score) && raw.score >= 0 && raw.score <= 39
     ? raw.score
     : undefined
   const magnitude =
@@ -153,13 +154,16 @@ function impactGradeOfJson(value: unknown): Pick<NewsSentimentRecord, 'impactGra
   const s2Reason = reasonOf(raw.s2Reason)
   const s3Reason = reasonOf(raw.s3Reason)
   const s4Reason = reasonOf(raw.s4Reason)
+  const s5Reason = reasonOf(raw.s5Reason)
   const systemic = typeof raw.systemic === 'boolean' ? raw.systemic : undefined
   const sensitivity =
     raw.sensitivity === 'high' || raw.sensitivity === 'medium' || raw.sensitivity === 'low' ? raw.sensitivity : undefined
   if (
     s1 === undefined && s2 === undefined && s3 === undefined && s4 === undefined &&
-    score === undefined && magnitude === undefined && systemic === undefined && sensitivity === undefined &&
-    s1Reason === undefined && s2Reason === undefined && s3Reason === undefined && s4Reason === undefined
+    s5 === undefined && score === undefined && magnitude === undefined &&
+    systemic === undefined && sensitivity === undefined &&
+    s1Reason === undefined && s2Reason === undefined && s3Reason === undefined && s4Reason === undefined &&
+    s5Reason === undefined
   ) return {}
   return {
     impactGrade: {
@@ -167,11 +171,13 @@ function impactGradeOfJson(value: unknown): Pick<NewsSentimentRecord, 'impactGra
       ...(s2 === undefined ? {} : { s2 }),
       ...(s3 === undefined ? {} : { s3 }),
       ...(s4 === undefined ? {} : { s4 }),
+      ...(s5 === undefined ? {} : { s5 }),
       ...(score === undefined ? {} : { score }),
       ...(s1Reason === undefined ? {} : { s1Reason }),
       ...(s2Reason === undefined ? {} : { s2Reason }),
       ...(s3Reason === undefined ? {} : { s3Reason }),
       ...(s4Reason === undefined ? {} : { s4Reason }),
+      ...(s5Reason === undefined ? {} : { s5Reason }),
       ...(magnitude === undefined ? {} : { magnitude }),
       ...(systemic === undefined ? {} : { systemic }),
       ...(sensitivity === undefined ? {} : { sensitivity })

@@ -165,10 +165,11 @@ export const NEWS_MAGNITUDE_CLASS_ANCHORS: Readonly<Partial<Record<NewsSentiment
 
 /** 通用兜底（不按类）：四个小项的字面判据（产品经理 2026-12-15 清单）。 */
 export const NEWS_MAGNITUDE_GENERAL_ANCHORS: readonly string[] = [
-  'S1 规模：0 原文没有任何金额或数量（纯定性）；1 不到 1000 万美元；2 1000 万–10 亿美元；3 10 亿美元以上。只看原文写出的金额，不按主体级别推。',
+  'S1 规模：0 原文没有任何金额或数量（纯定性）；1 不到 1000 万美元；2 1000 万–1 亿美元；3 1 亿美元以上。只看原文写出的金额，不按主体级别推。',
   'S2 波及范围：0 单一项目内部；1 一个平台或一个币种；2 一个板块（一类资产、一类平台）；3 跨市场或跨资产类别。',
   'S3 结构性：0 一次性事件（涨跌、单次转移、单次赔付）；1 改变一个平台的运营方式（停/复提现、下架）；2 改变一类业务的规则（执法确立判例、交易所改规则）；3 改行业制度（立法、框架落地）。',
-  'S4 罕见度：0 日常（每日行情、常规更新）；1 一年出现几次；2 多年未见、首次、破纪录。'
+  'S4 罕见度：0 日常（每日行情、常规更新）；1 一年出现几次；2 多年未见、首次、破纪录。',
+  'S5 时效：3 事件发生在 6 小时内；2 6–24 小时；1 24–72 小时；0 超过 72 小时（这种已被时效闸挡掉、不会交给你判，所以 0 只用于事件时间读不出来时明确记「不知道」）。按事件发生时间算，不是按发布时间。'
 ]
 
 /** 回答格式：6 行、每行一个键值；S1–S4 每行后面跟一句依据（`|` 之后）。 */
@@ -177,6 +178,7 @@ export const IMPACT_GRADE_ANSWER_FORMAT = [
   'S2=0-3 | 一句依据',
   'S3=0-3 | 一句依据',
   'S4=0-3 | 一句依据',
+  'S5=0-3 | 一句依据',
   'systemic=是/否',
   'sensitivity=高/中/低'
 ]
@@ -189,10 +191,10 @@ export const IMPACT_GRADE_ANSWER_FORMAT = [
  */
 export function magnitudeSystemFor(eventKind: NewsSentimentEventKind | undefined): string {
   const lines: string[] = [
-    '你只做打分。严格按下面 6 行回答，每行一个键；不要 JSON、不要解释段落、不要加标题。',
+    '你只做打分。严格按下面 7 行回答，每行一个键；不要 JSON、不要解释段落、不要加标题。',
     ...IMPACT_GRADE_ANSWER_FORMAT,
     '',
-    '【四个小项，各 0–3 的整数；S1–S4 后面 `|` 之后写一句依据（原文里有什么支撑这个分）】',
+    '【五个小项，各 0–3 的整数；S1–S5 后面 `|` 之后写一句依据（原文里有什么支撑这个分）】',
     ...NEWS_MAGNITUDE_GENERAL_ANCHORS
   ]
   const anchor = eventKind === undefined ? undefined : NEWS_MAGNITUDE_CLASS_ANCHORS[eventKind]
@@ -215,7 +217,7 @@ export function magnitudeSystemFor(eventKind: NewsSentimentEventKind | undefined
     '【两个独立字段，不参与上面的小项、也不许换算进任何一项】',
     'systemic：这条新闻的主体是不是系统节点——央行/主权机构、头部交易所、主流稳定币发行方、BTC/ETH 本身、大型上市公司。只判主体，不判影响。',
     'sensitivity：市场会不会因此重新估值。高＝会改仓位或定价；中＝会讨论但不改仓；低＝与市场基本无关。',
-    '四个小项各判各的整数，互不推导。判不出哪一项就把等号后留空（例如 S2= ），不要编一个数。'
+    '五个小项各判各的整数，互不推导。判不出哪一项就把等号后留空（例如 S2= ），不要编一个数。'
   )
   return lines.join('\n')
 }

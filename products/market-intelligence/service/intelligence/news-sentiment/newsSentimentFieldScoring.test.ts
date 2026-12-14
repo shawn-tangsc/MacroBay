@@ -233,7 +233,7 @@ describe('GDELT 三字段：问一次、按段解析、缺席不回落', () => {
     const { call, messages } = mockCall({
       direction: ['bearish | BTC | exploit'],
       strength: ['4'],
-      impactgrade: ['S1=3 | 原文写 12 亿美元\nS2=3 | 跨市场\nS3=2 | 改一类业务规则\nS4=2 | 首次\nsystemic=是\nsensitivity=高'],
+      impactgrade: ['S1=3 | 原文写 12 亿美元\nS2=3 | 跨市场\nS3=2 | 改一类业务规则\nS4=2 | 首次\nS5=1 | 24小时内\nsystemic=是\nsensitivity=高'],
       reason: ['理由'],
       title: ['译文']
     })
@@ -242,12 +242,14 @@ describe('GDELT 三字段：问一次、按段解析、缺席不回落', () => {
     if (!result.ok) return
     // 四项 3/3/2/2 → 26 分；展示档 9。**分数由代码算，模型不报总分。**
     expect(result.impactGrade).toEqual({
-      s1: 3, s2: 3, s3: 2, s4: 2, score: 26, magnitude: 9,
+      // 12+6+4+4+3 = 29 → 1+round(6.69)=8
+      s1: 3, s2: 3, s3: 2, s4: 2, s5: 1, score: 29, magnitude: 8,
       // 每项依据原样带上（模型怎么写就怎么存），详情页据此说清「为什么是这一项分」。
       s1Reason: '原文写 12 亿美元',
       s2Reason: '跨市场',
       s3Reason: '改一类业务规则',
       s4Reason: '首次',
+      s5Reason: '24小时内',
       systemic: true, sensitivity: 'high'
     })
     // 只问一次；题面是 6 行键值格式。
@@ -278,7 +280,7 @@ describe('GDELT 三字段：问一次、按段解析、缺席不回落', () => {
     const { call } = mockCall({
       direction: ['bearish | BTC | exploit'],
       strength: ['4'],
-      impactgrade: ['S1=3 | 有金额\nS2=坏\nS3=1 | 改平台运营\nS4=0 | 日常\nsystemic=否\nsensitivity=中'],
+      impactgrade: ['S1=3 | 有金额\nS2=坏\nS3=1 | 改平台运营\nS4=0 | 日常\nS5=2 | 8小时\nsystemic=否\nsensitivity=中'],
       reason: ['理由'],
       title: ['译文']
     })
@@ -287,8 +289,8 @@ describe('GDELT 三字段：问一次、按段解析、缺席不回落', () => {
     if (!result.ok) return
     // 缺一项 → 拼不出 score/magnitude（不拿 0 顶），但已知项与两个独立字段都保留。
     expect(result.impactGrade).toEqual({
-      s1: 3, s3: 1, s4: 0,
-      s1Reason: '有金额', s3Reason: '改平台运营', s4Reason: '日常',
+      s1: 3, s3: 1, s4: 0, s5: 2,
+      s1Reason: '有金额', s3Reason: '改平台运营', s4Reason: '日常', s5Reason: '8小时',
       systemic: false, sensitivity: 'medium'
     })
   })
