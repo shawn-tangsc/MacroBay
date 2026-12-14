@@ -87,6 +87,8 @@ export function createCrossAssetRuntime(deps: {
   let checking = false
   let limitedUntil = 0
   let banned = false
+  /** 封禁的解除时刻：到点后自动清掉 `banned`，让重连重新有机会。 */
+  let bannedRetryAt = 0
   let storageBlocked: 'limited' | 'unavailable' | undefined
   let reconnectTimer: ReturnType<typeof setTimeout> | undefined
   let reconnectAttempt = 0
@@ -142,12 +144,31 @@ export function createCrossAssetRuntime(deps: {
     reconnectTimer = undefined
   }
 
-  function scheduleReconnect() {
-    if (disposed || !enabled || !leases.count() || reconnectTimer || banned || storageBlocked) return
+  /** 为什么这一拍不排重连：把条件名字打出来，别再出现「一次没连上、一条日志都没有」。 */
+  function reconnectBlockedReason(): string | undefined {
+    if (disposed) return 'disposed'
+    if (!enabled) return 'disabled'
+    if (!leases.count()) return 'no-lease'
+    if (reconnectTimer) return 'already-scheduled'
+    if (storageBlocked) return `storage-${storageBlocked}`
+    return undefined
+  }
+
+  function scheduleReconnect(trigger: 'stream-state' | 'error' | 'restart') {
+    const blocked = reconnectBlockedReason()
+    if (blocked !== undefined) {
+      deps.log?.({ level: 'info', message: 'cross-asset: reconnect not scheduled', metadata: {
+        marker: 'MI_CROSS_ASSET_RECONNECT_BLOCKED', reason: blocked, trigger, state,
+        pending: pending !== undefined, stream: stream !== undefined, banned, admitted: admittedAssets.length } })
+      return
+    }
     const delays = crossAssetPolicy.reconnect.delaysMs
     const delay = delays[Math.min(reconnectAttempt++, delays.length - 1)]
     reconnectTimer = setTimeout(() => {
       reconnectTimer = undefined
+      deps.log?.({ level: 'info', message: 'cross-asset: reconnect attempt', metadata: {
+        marker: 'MI_CROSS_ASSET_RECONNECT_ATTEMPT', attempt: reconnectAttempt, state,
+        stream: stream !== undefined, banned, admitted: admittedAssets.length } })
       void reconcile().then(() => launch())
     }, Math.max(limitedUntil - deps.now(), delay * (1 + Math.random() * crossAssetPolicy.reconnect.jitterRatio)))
   }
@@ -177,7 +198,7 @@ export function createCrossAssetRuntime(deps: {
           if (next === 'disconnected' || next === 'overflow') {
             if (deps.now() - connectedAt >= crossAssetPolicy.reconnect.stableResetMs) reconnectAttempt = 0
             stop(); state = 'stale'
-            scheduleReconnect()
+            scheduleReconnect('stream-state')
           }
           })
         }
@@ -203,9 +224,17 @@ export function createCrossAssetRuntime(deps: {
         if (error instanceof CrossAssetClientError && error.code === 'rate-limited') {
           limitedUntil = deps.now() + (error.retryAfterMs ?? crossAssetPolicy.http.retryFallbackMs); state = 'limited'
         } else if (error instanceof CrossAssetClientError && error.code === 'request-banned') {
+          /**
+           * 封禁**不许把重连永久掐死**（2026-12-14 真机：重启后一次没连上、日志零条）。
+           * 启动瞬间代理还没就绪时，直连币安会被判 403/451，一次封禁就把整条流锁死到下个进程。
+           * 现在按「很久之后再试」处理，并留一行日志说清是哪一种。
+           */
           banned = true; state = 'limited'
+          bannedRetryAt = deps.now() + crossAssetPolicy.reconnect.bannedRetryMs
+          deps.log?.({ level: 'warn', message: 'cross-asset: request banned', metadata: {
+            marker: 'MI_CROSS_ASSET_BANNED', retryAt: new Date(bannedRetryAt).toISOString(), state } })
         } else state = 'unavailable'
-        if (!banned) scheduleReconnect()
+        scheduleReconnect('error')
       }
     })()
     pending = operation
@@ -217,6 +246,10 @@ export function createCrossAssetRuntime(deps: {
     if (checking || disposed) return
     checking = true
     try {
+      if (banned && bannedRetryAt !== 0 && deps.now() >= bannedRetryAt) {
+        banned = false; bannedRetryAt = 0
+        deps.log?.({ level: 'info', message: 'cross-asset: ban window elapsed', metadata: { marker: 'MI_CROSS_ASSET_BANNED_RETRY', state } })
+      }
       const nextEnabled = await deps.readEnabled()
       if (disposed) return
       enabled = nextEnabled

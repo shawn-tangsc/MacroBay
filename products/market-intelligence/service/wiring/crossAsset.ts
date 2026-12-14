@@ -24,6 +24,7 @@ import { analysisSchedulePolicy } from '../intelligence/analysis/analysisSchedul
 import { registerMarketStateWeeklyJob } from '../intelligence/jobs/marketStateWeeklyRegimeJob'
 import { createMacroLegSessionOf } from '../intelligence/macro-market/macroLegSessionCalendar'
 import { createWeeklyRegimeStarter } from '../intelligence/jobs/marketStateWeeklyRegimeTrigger'
+import { decideWeeklyCatchUp } from '../intelligence/jobs/weeklyRegimeCatchUp'
 import { crossAssetReadingPolicy } from '../intelligence/cross-asset/crossAssetReading'
 import { readingChangeRuleIds, readingScenarioIds } from '../intelligence/signals/marketStateReadingChange'
 import { attachMarketStateSignals } from '../intelligence/signals/attachMarketStateSignals'
@@ -152,21 +153,49 @@ export function wireCrossAsset(input: Readonly<{
    * `enqueue` 用分析侧给的 `createWeeklyRegimeStarter`（造组 → 造运行，带 `moduleId: 'market-state'`）；
    * 触发键不是周档形态时它返回 `invalid-trigger-key`，不抛。
    */
+  /** 周档那一跳只造一份：定时与补跑共用，键、模块、原因码因此不可能分叉。 */
+  const startWeeklyRegime = createWeeklyRegimeStarter({
+    repository: input.intelligenceModule.marketAnalysisRuntime.repository,
+    requestGroupCorrection: () => input.intelligenceModule.marketAnalysisRuntime.requestGroupCorrection,
+    now: () => new Date().toISOString()
+  })
+  const readTimeZone = () => input.readerTimeZone?.() ?? Intl.DateTimeFormat().resolvedOptions().timeZone
   const weeklyRegimeJob = registerMarketStateWeeklyJob(input.deps.jobRuntime, {
     enqueue: async request => {
-      const starter = createWeeklyRegimeStarter({
-        repository: input.intelligenceModule.marketAnalysisRuntime.repository,
-        requestGroupCorrection: () => input.intelligenceModule.marketAnalysisRuntime.requestGroupCorrection,
-        now: () => new Date().toISOString()
-      })
-      const outcome = await starter(request)
+      const outcome = await startWeeklyRegime(request)
       // 结果留痕：queued / not-due / invalid-trigger-key 三种都要能事后查到（静默跳过最难查）。
       input.deps.log?.('info', 'MI_MARKET_STATE_WEEKLY', { triggerKey: request.triggerKey, outcome })
     },
-    timeZone: () => input.readerTimeZone?.() ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
+    timeZone: readTimeZone,
     log: line => input.deps.log?.(line.level, 'MI_MARKET_STATE_WEEKLY', { message: line.message, ...(line.metadata ?? {}) })
   })
   weeklyRegimeJob.apply(true)
+  /**
+   * 启动补跑（Chief 2026-12-14）：周一 08:00 那一刻程序不在，这一周不该凭空少一份判断。
+   * 同一个键、同一个 moduleId、同一个原因码，走已有的那一跳，不新开分析路径；同一周靠键去重。
+   */
+  void (async () => {
+    try {
+      const decision = decideWeeklyCatchUp({
+        now: new Date(),
+        timeZone: readTimeZone(),
+        hasRunThisWeek: triggerKey => input.intelligenceModule.marketAnalysisRuntime.repository.listRuns().some(run => run.triggerKey === triggerKey)
+      })
+      if (decision.action !== 'enqueue') {
+        input.deps.log?.('info', 'MI_MARKET_STATE_WEEKLY_CATCH_UP', { action: 'skip', reason: decision.reason, triggerKey: decision.triggerKey })
+        return
+      }
+      const outcome = await startWeeklyRegime({
+        triggerKey: decision.triggerKey, moduleId: 'market-state',
+        reasonCode: 'market-state-weekly', requestedAt: new Date().toISOString()
+      })
+      input.deps.log?.('info', 'MI_MARKET_STATE_WEEKLY_CATCH_UP', {
+        action: 'enqueue', outcome, triggerKey: decision.triggerKey, weekDueAt: decision.weekDueAt, reason: decision.reason
+      })
+    } catch (error) {
+      input.deps.log?.('warn', 'MI_MARKET_STATE_WEEKLY_CATCH_UP', { action: 'failed', error: error instanceof Error ? error.message : String(error) })
+    }
+  })()
   // 采集不再要求「有人打开面板」：模块启用即由服务侧持有租约（面板只是消费者）。
   // 这一行把监督节拍启起来；失败留痕走模块自己的日志出口。
   crossAssetRuntime?.start()

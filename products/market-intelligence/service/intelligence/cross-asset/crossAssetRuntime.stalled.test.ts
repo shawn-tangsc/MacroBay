@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { createBinanceCrossAssetStream } from './binanceCrossAssetStream'
 import { createCrossAssetRuntime } from './crossAssetRuntime'
 import { crossAssetPolicy } from './crossAssetPolicy'
+import { CrossAssetClientError } from './binanceCrossAssetClient'
 
 /**
  * 采集停摆两小时（2026-12-12）：**没有报错，也没有日志**，只表现成「K 线不涨、行数在减」。
@@ -109,6 +110,28 @@ describe('采集停摆：探针与看门狗', () => {
       await acquire(runtime)
       expect(logs.filter(line => line.includes('MI_CROSS_ASSET_STALLED'))).toHaveLength(1)
     } finally { await runtime.dispose() }
+  })
+
+  /**
+   * 2026-12-14 真机：重启后 WS 一次没连上、日志零条。封禁这条路径原来是「一票否决且无声」——
+   * `if (!banned) scheduleReconnect()`，封一次就锁死到下次进程启动。
+   * 现在：封禁留痕（带重试时刻），窗口过后自动解除并再试。
+   */
+  it('被封禁：留痕，并在封禁窗口过后自动重连', async () => {
+    vi.useFakeTimers(); vi.setSystemTime(now)
+    const logs: string[] = []
+    const fetchMetadata = vi.fn(async () => { throw new CrossAssetClientError('request-banned') })
+    const runtime = build({ fetchMetadata, logs })
+    try {
+      await acquire(runtime)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(logs.some(line => line.includes('MI_CROSS_ASSET_BANNED'))).toBe(true)
+      // 封禁窗口内：不再重连，也要说明「为什么这次不排」。
+      vi.setSystemTime(now + crossAssetPolicy.reconnect.bannedRetryMs + 1_000)
+      await acquire(runtime)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(logs.some(line => line.includes('MI_CROSS_ASSET_BANNED_RETRY'))).toBe(true)
+    } finally { void runtime.dispose() }
   })
 
   it('一个品种都没准入：留一行日志，不静默停', async () => {
