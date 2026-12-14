@@ -7,14 +7,18 @@
  * 三候选与正文**不拆结构**（三条原文、整篇原文就是凭据）。
  */
 import {
+  MATERIAL_SHEET_NAMES,
+  OUTLINE_NAMES,
   initialVerdictOf,
+  materialSheetOf,
+  outlineOf,
   parseReviewOf,
   prepRecordOf,
   recheckVerdictOf,
   refusalReasonOf,
+  reviewRecordOf,
   type PrepItemName
 } from './postGenerationItems'
-import { MATERIAL_SHEET_NAMES, OUTLINE_NAMES, materialSheetOf, outlineOf, reviewRecordOf } from '../service/intelligence/askbot/postGenerationTraceFields'
 import { postBodyOfStep, receiptOf } from './postGenerationPost'
 
 /** 嵌套字段的固定子键：同样「键全在、缺为 null」，不许只交一半。 */

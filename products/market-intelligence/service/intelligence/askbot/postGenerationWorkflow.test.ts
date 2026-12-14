@@ -198,6 +198,9 @@ describe('生成帖子：新线走群任务运行时', () => {
     expect(payload.kind).toBe('post-generation')
     expect((payload.news as Record<string, unknown>).itemId).toBe('news-1')
     expect((payload.news as Record<string, unknown>).title).toBe('BTC 算力创新高')
+    // 回执六项快照（契约 §4.2）：这一单有正文步、没交回执 → 六键全 null（不是整块 null）。
+    expect('receipt' in payload).toBe(true)
+    expect(payload.receipt).toEqual({ 爆点: null, 判断: null, 依据: null, 反证: null, 失效条件: null, 身份: null })
     expect((payload.steps as Array<Record<string, unknown>>).map((step) => step.actor)).toEqual([
       '巳蛇 · 新闻编辑部', '苍鳞 · 素材', '墨鳞 · 观点评论', '巳蛇 · 新闻编辑部', '墨鳞 · 观点评论',
       '墨鳞 · 观点评论', '巳蛇 · 新闻编辑部', '墨鳞 · 观点评论', '巳蛇 · 新闻编辑部',

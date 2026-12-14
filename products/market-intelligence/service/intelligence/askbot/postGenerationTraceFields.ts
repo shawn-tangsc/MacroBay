@@ -7,56 +7,27 @@
  *
  * 判据只按行首项名/固定键取，不做内容评判；情绪、好坏一律不在这里判。
  */
-import {
-  parseReviewOf,
-  prepRecordOf,
-  recheckVerdictOf,
-  type PrepItemName
-} from '../../../contracts/postGenerationItems'
+import { namedOf, prepRecordOf, type PrepItemName } from '../../../contracts/postGenerationItems'
 import { parsedDeliveryFieldsOf } from '../../../contracts/postGenerationDeliveryFields'
 
-/** 素材单七项（苍鳞那一棒），顺序固定。 */
-export const MATERIAL_SHEET_NAMES = Object.freeze([
-  '事实句', '原文引句', '读数明细', '来源与链接', '发布时间', '传导', '失效条件'
-] as const)
-export type MaterialSheetName = typeof MATERIAL_SHEET_NAMES[number]
-
-/** 逻辑大纲六段（写手那一棒），顺序固定。 */
-export const OUTLINE_NAMES = Object.freeze(['判断', '数据', '换算', '行动', '成本与门槛', '情绪落点'] as const)
-export type OutlineName = typeof OUTLINE_NAMES[number]
-
-/** 按行首「项名：值」收定长清单；续行（缩进）并入上一项。 */
-function namedOf(text: string, names: readonly string[]): Readonly<Record<string, string | null>> {
-  const out: Record<string, string | null> = {}
-  for (const name of names) out[name] = null
-  let current: string | null = null
-  for (const rawLine of text.split('\n')) {
-    // 行首允许 ①②③ 这类序号与空括号标记。
-    const matched = /^\s*[①②③④⑤⑥⑦⑧⑨⑩\d.、()（）\s]*([^：:\n]{1,12})\s*[：:]\s?(.*)$/u.exec(rawLine)
-    const name = matched?.[1]?.trim() ?? ''
-    if (names.includes(name)) {
-      current = name
-      const value = (matched?.[2] ?? '').trim()
-      out[name] = value === '' ? (out[name] ?? null) : value
-      continue
-    }
-    if (current !== null && /^(\s{2,}|\t)/u.test(rawLine)) {
-      const more = rawLine.trim()
-      if (more !== '') out[current] = out[current] === null ? more : `${out[current]}\n${more}`
-    }
-  }
-  return Object.freeze(out)
-}
-
-/** 素材单七项：键全在，没交为 null。 */
-export function materialSheetOf(text: string): Readonly<Record<MaterialSheetName, string | null>> {
-  return namedOf(text, MATERIAL_SHEET_NAMES) as Readonly<Record<MaterialSheetName, string | null>>
-}
-
-/** 逻辑大纲六段：键全在，没写为 null。 */
-export function outlineOf(text: string): Readonly<Record<OutlineName, string | null>> {
-  return namedOf(text, OUTLINE_NAMES) as Readonly<Record<OutlineName, string | null>>
-}
+/**
+ * 成品按项收的常量与纯解析已下沉到契约层（2026-12-14）。
+ *
+ * 它原来在这里，却被契约侧的 `postGenerationDeliveryFields` import（后者又要解析回读，于是互相
+ * import）——打包产物里 contracts 先求值，顶层读 `MATERIAL_SHEET_NAMES` 触发 TDZ，应用一启动就崩。
+ * 项名表与纯解析本来就是形状，现在住在更低的 `contracts/postGenerationItems`；这里只做转出，
+ * 调用方（`postGenerationWorkflow`、详情页）不用改。
+ */
+export {
+  MATERIAL_SHEET_NAMES,
+  OUTLINE_NAMES,
+  materialSheetOf,
+  outlineOf,
+  reviewRecordOf,
+  type MaterialSheetName,
+  type OutlineName,
+  type ReviewRecord
+} from '../../../contracts/postGenerationItems'
 
 /** 开工卡 12 项（沿用既有解析：项名固定、顺序固定）。 */
 export function prepOfText(text: string): Readonly<Record<PrepItemName, string | null>> {
@@ -145,31 +116,6 @@ export function receiptSnapshotOfStep(
   const parsed = parsedDeliveryFieldsOf('正文', step.data)?.['回执']
   return parsed === undefined || parsed === null ? emptyReceipt() : receiptItemsOf(parsed)
 }
-
-export type ReviewRecord = Readonly<{ verdict: string | null; reason: string | null; rounds: number | null }>
-
-/**
- * 三次审各自的结论：卡（审卡与大纲）判 过／不过；正文与标题判 发／不发／不继续。
- * 只收枚举值，别的写法一律 null（不猜、不替它解释）。
- */
-export function reviewRecordOf(kind: 'card' | 'draft' | 'title', text: string): ReviewRecord {
-  if (kind === 'card') {
-    const verdict = recheckVerdictOf(text)
-    const reason = /^[^\n]*?[：:]\s*(.+)$/mu.exec(text)?.[1]?.trim() ?? null
-    return Object.freeze({
-      verdict: verdict === 'pass' ? '过' : verdict === 'reject' ? '不过' : null,
-      reason: verdict === 'unknown' ? null : reason,
-      rounds: null
-    })
-  }
-  const parsed = parseReviewOf(text)
-  return Object.freeze({
-    verdict: parsed.verdict ?? null,
-    reason: parsed.reason ?? null,
-    rounds: parsed.rounds ?? null
-  })
-}
-
 
 /**
  * 旧值→新值的**读侧**映射（2026-12-14 用户与 Chief 定）：写侧只写 `{form:'opinion-comment'}`，
