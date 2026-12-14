@@ -160,14 +160,15 @@ describe('registerCalendarEventReminder wiring', () => {
     expect(event!.officialUrl).toMatch(/^https:\/\//u)
   })
 
-  it('央行活动没有指标码：不带档位、不带官网页，但照样进播报候选', () => {
+  it('央行活动没有指标码：不带官网页、照样进播报候选；美联储决议按前缀算一级', () => {
     const wiring = wiringWith(() => page('2026-11', [
       marketEvent({ eventNameKey: 'US.FOMC.2026-12-09', eventKey: 'fomc-hmac', observationKey: 'fomc-1209',
         title: 'FOMC 利率决议', importance: 'high' })
     ]))
     const [event] = eventsOf(wiring)
     expect(event).toMatchObject({ eventKey: 'fomc-1209', importance: 'high' })
-    expect(event!.tier).toBeUndefined()
+    // 2026-12-10 起：利率决议＝一级（按前缀判，不枚举日期），没有指标码也给档。
+    expect(event!.tier).toBe(1)
     // 没有官网页时这个字段整个不出现——不是空串、也不拿机构主页顶。
     expect(event).not.toHaveProperty('officialUrl')
   })
@@ -276,3 +277,12 @@ describe('readEvents：分页读完，读不到不当空（2026-12-04 非农那�
     expect(wiring.readEvents()).toEqual({ state: 'unavailable', reason: 'calendar-unreadable' })
   })
 })
+
+  it('没有指标码的普通央行活动：仍然不带档位（一级只给利率决议）', () => {
+    const wiring = wiringWith(() => page('2026-11', [
+      marketEvent({ eventNameKey: 'evt.fed-speech', eventKey: 'speech-1', observationKey: 'speech-1',
+        title: '美联储官员讲话', importance: 'high' })
+    ]))
+    const [event] = eventsOf(wiring)
+    expect(event!.tier).toBeUndefined()
+  })

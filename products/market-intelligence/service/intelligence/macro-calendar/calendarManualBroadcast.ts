@@ -36,6 +36,8 @@ export const calendarManualBroadcastPolicy = Object.freeze({
 export type CalendarManualBroadcastItem = Readonly<{
   eventKey: string
   title: string
+  /** 纯指标名（不带国家）：殿上 `object` 只取它。 */
+  objectName?: string
   scheduledAt: string
   remainingMinutes: number
   /** 与自动播报同一句：`12/05 21:30 · 美国 非农就业 · 还有 22 小时`（单场时用于对照用例）。 */
@@ -158,7 +160,7 @@ export function buildCalendarManualBroadcast(input: Readonly<{
       const title = event.countryName === undefined
         ? displayNameOf(event) : `${displayNameOf(event)} · ${event.countryName}`
       return {
-        eventKey: event.eventKey, title, scheduledAt: event.scheduledAt!,
+        eventKey: event.eventKey, title, objectName: displayNameOf(event), scheduledAt: event.scheduledAt!,
         remainingMinutes: calendarBroadcastRemainingMinutes(scheduledMs, nowMs),
         line: {
           'zh-CN': manualEventLine(event, 'zh-CN', input.timeZone, input.interpretationTextOf),

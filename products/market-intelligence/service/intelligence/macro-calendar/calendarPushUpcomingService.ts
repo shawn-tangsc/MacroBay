@@ -1,6 +1,6 @@
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
-import { MACRO_EVENT_ANALYST_AGENT_ID } from '../../../contracts/productAgents'
+import { notificationAuthorOf } from '../../../contracts/notificationAuthorAgent'
 import type { CalendarBroadcastLogWrite } from './calendarBroadcastLog'
 import { calendarBroadcastDelivery } from './calendarBroadcastDelivery'
 import { buildCalendarDayTypeBroadcast, type CalendarDayTypeSources } from './calendarDayTypeBroadcast'
@@ -115,8 +115,9 @@ export function createCalendarPushUpcomingService(deps: Readonly<{
     }
     const request: NotificationSubmitRequest = {
       eventTypeId: CALENDAR_PUSH_UPCOMING_EVENT_ID,
-      // 谁产出了这条推送（通道线 2026-12-06）：读者在手机上回复它，问题落到宏观事件分析师。
-      sourceAgentId: MACRO_EVENT_ANALYST_AGENT_ID,
+      // 谁产出了这条推送：宏观日历这条线是**辰龙**（`macro-calendar`）。旧值指向已退役的
+      // `macro-event-analyst`，读者回复会被交给一个不存在的角色；这里按角色表取，不写死 id。
+      ...(notificationAuthorOf('macro-calendar') === undefined ? {} : { sourceAgentId: notificationAuthorOf('macro-calendar')! }),
       // 手动命名空间：同一分钟重复点是同一次，且**不与自动播报的四档键相撞**。
       dedupeVars: {
         builder: 'template',
@@ -151,6 +152,7 @@ export function createCalendarPushUpcomingService(deps: Readonly<{
           scheduledAt: first?.scheduledAt ?? firstItem.scheduledAt,
           ...(first?.countryCode === undefined ? {} : { countryCode: first.countryCode }),
           items: built.items.map((item) => item.title),
+          objectNames: built.items.map((item) => item.objectName ?? item.title),
           summary: `${built.items.length} 条 · 手动触发`,
           submit: { state: 'failed', failureCode },
           submittedAt: deps.now()

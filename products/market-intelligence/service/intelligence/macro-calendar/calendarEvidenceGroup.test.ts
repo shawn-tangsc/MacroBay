@@ -64,10 +64,11 @@ describe('取证建群：请求与回执', () => {
     expect(goal).toContain('干完就停')
     expect(goal).toContain('十二生肖殿')
     // 公告本体不超过 300 字（按字符量，不按字节）。
-    const notice = goal.slice(goal.indexOf('群公告'))
-    expect(notice.length).toBeLessThanOrEqual(EVIDENCE_GROUP_NOTICE_MAX_CHARS + '群公告（请原样设为群公告）：\n'.length)
-    // 不新增回执形状：goal 里不出现 NOTICE 这类旧契约行。
-    expect(goal).not.toContain('NOTICE:')
+    const notice = goal.split('群公告（请原样设为群公告）：\n')[1] ?? ''
+    expect(notice.length).toBeGreaterThan(0)
+    expect(notice.length).toBeLessThanOrEqual(EVIDENCE_GROUP_NOTICE_MAX_CHARS)
+    // 不新增回执形状：公告这一段里不夹带任何「回执行」（请求正文本身有协议说明，那是建群请求的）。
+    expect(notice).not.toContain('NOTICE:')
   })
 
   it('没有 askBot → not-requested（装配没接线不算失败，也不建群）', async () => {
