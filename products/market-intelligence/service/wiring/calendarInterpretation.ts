@@ -29,6 +29,7 @@ import {
 import {
   buildCalendarInterpretationRequest, interpretationPeriodLabelOf, renderCalendarInterpretationNotification
 } from '../intelligence/macro-calendar/calendarInterpretationPush'
+import { macroCalendarAuthor } from '../intelligence/macro-calendar/macroCalendarAuthor'
 
 /**
  * 日历「事件解读」的装配：用哪份库、哪个模型实例、哪个读口。
@@ -171,13 +172,28 @@ export function wireMacroCalendarEventInterpretation(deps: Readonly<{
           })
         } else {
           /**
+           * **署谁：宏观日历这条线＝辰龙**（`macroCalendarAuthor`，与播报同一取口）。
+           *
+           * 2026-12-15 之前这里从不传 `sourceAgentId`——解读推送整条没有作者，读者回复会落到平台
+           * 默认角色，而不是写这段解读的丑牛。取不到作者就**不发**（与播报同一条路：不回落退役 id、
+           * 也不默认），并留一行具名日志；稿子已经 ready、殿行已经写了，这里只影响「推不推」。
+           */
+          const author = macroCalendarAuthor()
+          if (author === undefined) {
+            deps.log?.('warn', 'MI_CALENDAR_INTERPRETATION_AUTHOR_MISSING', {
+              eventKey: entry.eventKey, dataKey: entry.dataKey
+            })
+            return
+          }
+          /**
            * 推送被受理后把「客户收到的那一份原文」落到解读行（用户 2026-12-12）：
            * 抽屉第一块读它，与手机**逐字一致**；推失败/没推过就什么都不写，那块整块不画。
            */
           void Promise.resolve(deps.submitNotification(buildCalendarInterpretationRequest({
             eventKey: entry.eventKey, dataKey: entry.dataKey, content, occurredAt: entry.generatedAt,
             // 版本进去重键：重生成是真新一条，同一次生成重复提交仍去重。
-            generation: entry.generation
+            generation: entry.generation,
+            sourceAgentId: author
           }))).then((outcome) => {
             if (outcome.kind !== 'accepted' && outcome.kind !== 'merged') return
             for (const locale of ['zh-CN', 'en-US'] as const) {

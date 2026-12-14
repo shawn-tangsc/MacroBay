@@ -2,7 +2,7 @@ import type { JobRuntime } from '@platform/jobs'
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
 import type { CalendarReminderSettings } from '../../../contracts/calendarEventReminder'
-import { calendarBroadcastAuthor, calendarBroadcastAuthorField } from './calendarBroadcastAuthor'
+import { macroCalendarAuthor, macroCalendarAuthorField } from './macroCalendarAuthor'
 import { calendarBroadcastSlotOf, type CalendarBroadcastLogWrite } from './calendarBroadcastLog'
 import { calendarBroadcastDelivery } from './calendarBroadcastDelivery'
 import { calendarBroadcastNotifTitle, renderCalendarBroadcastSentence } from './calendarEventReminderCopy'
@@ -121,7 +121,7 @@ export function buildCalendarBroadcastRequest(
     eventTypeId: CALENDAR_EVENT_UPCOMING_EVENT_ID,
     // 谁产出了这条推送（通道线 2026-12-06；2026-12-15 改成按角色表取，不再写死退役 id）：
     // 手机回复时按它把问题落回辰龙那条线。取不到就整个字段不出现——不许回落退役 id。
-    ...calendarBroadcastAuthorField(),
+    ...macroCalendarAuthorField(),
     dedupeVars: {
       builder: 'template',
       vars: {
@@ -179,7 +179,7 @@ export function registerCalendarEventReminderJob(
       items: built.items.map((item) => ({ eventKey: `daytype:${built.day}`, title: item.label['zh-CN'] })),
       dedupeKey: built.dedupeKey
     }
-    const author = calendarBroadcastAuthor()
+    const author = macroCalendarAuthor()
     // 同一条推送：日期类那条也记角色，否则回复「明天有什么」会落回默认角色。取不到就不发这一条
     // （整趟由 `runOnce` 在提交前统一挡掉；这里兜住直接调本函数的路径）。
     if (author === undefined) return undefined
@@ -301,7 +301,7 @@ export function registerCalendarEventReminderJob(
      * 这一拍每一条候选都不提交，也不回落到已退役的 `macro-event-analyst`；
      * 但**不静默**——每条落一行 `skipped` 带具名原因，复盘区看得见「这一拍没发」。
      */
-    if (calendarBroadcastAuthor() === undefined) {
+    if (macroCalendarAuthor() === undefined) {
       for (const candidate of selection.candidates) {
         deps.recordBroadcast?.({
           id: `auto:${candidate.dedupeKey}`,

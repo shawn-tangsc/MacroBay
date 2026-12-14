@@ -1,6 +1,6 @@
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
-import { calendarBroadcastAuthorField } from './calendarBroadcastAuthor'
+import { macroCalendarAuthorField } from './macroCalendarAuthor'
 import type { CalendarBroadcastLogWrite } from './calendarBroadcastLog'
 import { calendarBroadcastDelivery } from './calendarBroadcastDelivery'
 import { buildCalendarDayTypeBroadcast, type CalendarDayTypeSources } from './calendarDayTypeBroadcast'
@@ -118,8 +118,8 @@ export function createCalendarPushUpcomingService(deps: Readonly<{
       eventTypeId: CALENDAR_PUSH_UPCOMING_EVENT_ID,
       // 谁产出了这条推送：宏观日历这条线是**辰龙**（`macro-calendar`）。旧值指向已退役的
       // `macro-event-analyst`，读者回复会被交给一个不存在的角色；这里按角色表取，不写死 id。
-      // 与自动播报同一个取口（`calendarBroadcastAuthorField`），免得两处各写一遍三元。
-      ...calendarBroadcastAuthorField(),
+      // 与自动播报同一个取口（`macroCalendarAuthorField`），免得两处各写一遍三元。
+      ...macroCalendarAuthorField(),
       // 手动命名空间：同一分钟重复点是同一次，且**不与自动播报的四档键相撞**。
       dedupeVars: {
         builder: 'template',
