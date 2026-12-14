@@ -76,7 +76,7 @@ export function TaskDetailDrawer(props: Readonly<{
     : monitorPillStateOf({ itemStatus: item.status, ...(item.monitor === undefined ? {} : { monitor: item.monitor }) })
   const lastProgress = item === undefined
     ? undefined
-    : lastProgressOf({ ...(item.monitor === undefined ? {} : { monitor: item.monitor }) })
+    : lastProgressOf({ itemStatus: item.status, ...(item.monitor === undefined ? {} : { monitor: item.monitor }) })
   const progressAt = lastProgress === undefined ? '' : timeOf(lastProgress.at).trim()
   const progressText = lastProgress === undefined || progressAt === ''
     ? ''

@@ -201,6 +201,26 @@ describe('详情：顶部药丸同源 + 「最后进展」一行（用户 2026-1
     expect(view.textContent ?? '').not.toContain('最后进展')
   })
 
+  it('终态记录上残留的 active 监看：详情没有「最后进展」、屏幕不出现「有人在写」', () => {
+    // 兜底收口会把 running 期间写下的 monitor 整块复制进终态记录（界面设计 2026-12-14 指出的真形状）：
+    // 药丸按记录终态说「已完成」，下面就不能再说「有人在写」。
+    const item = rowOf({ status: 'succeeded', monitor: monitor('active') })
+    const view = renderDrawer(detailOf(item))
+    const dialog = view.querySelector('[role="dialog"]')
+    expect(dialog?.querySelector('.status-pill')?.textContent).toBe('已完成')
+    expect(dialog?.querySelector('.zodiac-task-detail__progress')).toBeNull()
+    expect(view.textContent ?? '').not.toContain('最后进展')
+    expect(view.textContent ?? '').not.toContain('有人在写')
+  })
+
+  it('终态记录上的 settled 监看：与现在逐字一致，不画「最后进展」', () => {
+    const item = rowOf({ status: 'failed', monitor: monitor('settled') })
+    const view = renderDrawer(detailOf(item))
+    const dialog = view.querySelector('[role="dialog"]')
+    expect(dialog?.querySelector('.status-pill')?.textContent).toBe('失败')
+    expect(dialog?.querySelector('.zodiac-task-detail__progress')).toBeNull()
+  })
+
   it('详情也不上屏内部标识', () => {
     // 用普通行：发稿详情页的「群」一行本来就画群名（那是业务内容），不在本条判据里。
     const item = rowOf({ monitor: monitor('stalled') })
