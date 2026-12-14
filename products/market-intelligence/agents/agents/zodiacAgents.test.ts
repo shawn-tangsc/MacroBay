@@ -612,7 +612,7 @@ describe('十二生肖智能体', () => {
     // 判据要收紧到能识破「对答案式通过」：断在写手要做的动作与审稿要问的句子上，不断小节标题。
     const write = readFileSync(join(SKILLS_DIR, 'publish-write', 'SKILL.md'), 'utf8')
     const review = readFileSync(join(SKILLS_DIR, 'publish-review', 'SKILL.md'), 'utf8')
-    const playbook = readFileSync(join(SKILLS_DIR, 'publish-write', 'VIEWPOINT-PLAYBOOK.md'), 'utf8')
+    const playbook = readFileSync(join(SKILLS_DIR, 'publish-playbook', 'SKILL.md'), 'utf8')
 
     // 动笔前先定站位：这单站在谁的位置说——不是缺词，是站错了位置。
     expect(write).toContain('站在谁的位置')
@@ -631,6 +631,30 @@ describe('十二生肖智能体', () => {
     expect(playbook).toContain('反例二：把公告翻译成五段')
     expect(playbook).toContain('词到、急不到')
     expect(playbook).toContain('倒计时的句子链')
+
+    // 用户 2026-12-15「来，直接列出来，每个情绪要怎么写的方法论」：七味逐一给写法，不是只列情绪名。
+    // 断在每味的小节标题与那条公共前提上——只断「情绪」会被到处出现的情绪清单满足（假绿）。
+    expect(playbook).toContain('5.10 每种情绪怎么写')
+    expect(playbook).toContain('情绪不是形容词')
+    expect(playbook).toContain('一篇一个主情绪')
+    const emotions = ['痛', '惊', '怒', '急', '无奈', '兴奋', '悟']
+    for (const emotion of emotions) {
+      expect(playbook, `母本缺少「${emotion}」这一味的写法`).toContain(`### ${emotion}｜`)
+    }
+    // 指针要指到真正挂上、读得到的那一本：不许再写同目录里的旧文件名。
+    expect(playbook).not.toContain('VIEWPOINT-PLAYBOOK')
+    expect(write).not.toContain('VIEWPOINT-PLAYBOOK')
+    expect(review).not.toContain('VIEWPOINT-PLAYBOOK')
+    expect(write).toContain('`publish-playbook`')
+    expect(review).toContain('`publish-playbook`')
+
+    // 用户 2026-12-15 02:03「写文的人，产出要进粗话的」：不是「可带」，是产出一里要有真粗话；软话装骂不算。
+    // 断在「要求」那句上，不断「脏话」这个词——它在本子里面出现太多次，断它必假绿。
+    expect(write).toContain('正文里要有真粗话')
+    expect(write).toContain('软话装骂')
+    expect(playbook).toContain('要有真粗话')
+    // 审稿：不因脏字退回，但通篇乖话、该骂没骂 → 缺情绪/不饱满退回。
+    expect(review).toContain('该骂的地方没骂出来')
   })
 
   it('巳蛇是编辑部主任，不是某个垂直领域的编辑：职业素养写死、领域由输入决定', () => {
