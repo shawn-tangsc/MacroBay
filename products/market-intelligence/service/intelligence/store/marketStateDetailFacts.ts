@@ -13,8 +13,9 @@ import { marketStateLegOf } from './marketStateRuleWorkLogContent'
  * - **失效条件**：`conclusion.conditions`（空数组就是没有）。
  *
  * 一律**读不到就不给字段**：调用方按「没有的块不画」处理，不拿占位字补。
- * 读数（这次模型引用了哪几条证据）不在这里出：那需要模型给出的证据引用 + 指标读者名，
- * 现在两者都没有，抽屉就不画那一块——不编、不拿快照里别的数凑。
+ * 读数（2026-12-15 原型 v2）：从**这次运行自己的冻结快照**取每条腿的 24 小时读数——
+ * 哪条腿有数、哪个时刻、哪条没有，都是那次运行的事实；缺的腿单独列出来（`missing`），
+ * 抽屉写「这次没读到」，不写 0、不拿别的窗口凑。
  */
 export type MarketStateTrigger = Readonly<{
   /** 破位那一侧的边界价位。 */
@@ -29,6 +30,18 @@ export type MarketStateTrigger = Readonly<{
   bucketMs: number
 }>
 
+/** 抽屉里那五条腿：加密两条、纳指代理、美元、黄金。 */
+export type MarketStateLeg = 'btc' | 'eth' | 'index' | 'dollar' | 'gold'
+
+export type MarketStateReading = Readonly<{
+  leg: MarketStateLeg
+  /** 百分数（`percent` 值原样，渲染层只做显示取整）；黄金给价位时是 USD/oz。 */
+  value: number
+  unit: 'percent' | 'usd-per-oz'
+  /** 这条读数自己的时刻（不是运行时刻）：读者要能看出它截至哪一根。 */
+  atMs: string
+}>
+
 export type MarketStateDetail = Readonly<{
   direction?: string
   strength?: number
@@ -36,7 +49,23 @@ export type MarketStateDetail = Readonly<{
   trigger?: MarketStateTrigger
   /** 腿名（BTC / ETH / 纳指…）：由规则键推，推不出就不给。 */
   leg?: string
+  /** 这次运行读到的 24 小时读数，按腿固定顺序（BTC/ETH/纳指/美元/黄金）。 */
+  readings?: readonly MarketStateReading[]
+  /** 这次运行没读到 24 小时读数的腿：抽屉据此写「这次没读到」，与「读到了但旧」分开。 */
+  missing?: readonly MarketStateLeg[]
 }>
+
+const LEG_ORDER: readonly MarketStateLeg[] = Object.freeze(['btc', 'eth', 'index', 'dollar', 'gold'])
+
+/** 每条腿的 24 小时读数取哪一条事实：指标名 + 标的（快照里就这两个键）。 */
+const READING_METRIC: Readonly<Record<MarketStateLeg, Readonly<{ metric: string; subjects: readonly string[] }>>> = Object.freeze({
+  btc: { metric: 'price-return-24h', subjects: ['BTC'] },
+  eth: { metric: 'price-return-24h', subjects: ['ETH'] },
+  // 纳指这条腿的标的是回答那一行的仪器：真指数叫 USTEC，代币化代理叫 QQQUSDT。
+  index: { metric: 'price-return-24h', subjects: ['USTEC', 'QQQUSDT'] },
+  dollar: { metric: 'dollar-index-return-24h', subjects: ['usd-index'] },
+  gold: { metric: 'gold-return-24h', subjects: ['gold'] }
+})
 
 export function marketStateDetailOf(database: DatabaseSync, runId: string): MarketStateDetail | undefined {
   if (runId === '') return undefined
@@ -47,6 +76,7 @@ export function marketStateDetailOf(database: DatabaseSync, runId: string): Mark
   const conclusion = conclusionOf(summary)
   const trigger = triggerKey.startsWith('signal.market-state.') ? triggerOf(database, runId) : undefined
   const leg = marketStateLegOf(triggerKey)
+  const readings = readingsOf(database, runId)
   const detail: MarketStateDetail = Object.freeze({
     ...(typeof conclusion?.direction === 'string' ? { direction: conclusion.direction } : {}),
     ...(typeof conclusion?.evidenceStrength === 'number' ? { strength: conclusion.evidenceStrength } : {}),
@@ -54,9 +84,55 @@ export function marketStateDetailOf(database: DatabaseSync, runId: string): Mark
       ? { conditions: Object.freeze(conclusion.conditions.filter((item): item is string => typeof item === 'string' && item.trim() !== '')) }
       : {}),
     ...(trigger === undefined ? {} : { trigger }),
-    ...(leg === undefined ? {} : { leg })
+    ...(leg === undefined ? {} : { leg }),
+    ...(readings === undefined ? {} : readings)
   })
   return Object.keys(detail).length === 0 ? undefined : detail
+}
+
+/**
+ * 这次运行的读数与缺口，从它自己的冻结快照取。
+ *
+ * 快照读不到就**两层都给不出**（调用方据此不画那一块）：宁可整块不出现，也不拿当前行情补一份
+ * 「看起来像这次」的读数。
+ */
+function readingsOf(database: DatabaseSync, runId: string): Readonly<Pick<MarketStateDetail, 'readings' | 'missing'>> | undefined {
+  const run = database.prepare('select snapshot_id from mi_analysis_runs where id = ? limit 1').get(runId) as Record<string, unknown> | undefined
+  const snapshotId = run?.snapshot_id
+  if (typeof snapshotId !== 'string' || snapshotId === '') return undefined
+  const row = database.prepare('select facts_json from mi_analysis_snapshots where id = ? limit 1').get(snapshotId) as Record<string, unknown> | undefined
+  if (row === undefined || typeof row.facts_json !== 'string') return undefined
+  let facts: readonly unknown[]
+  try {
+    const parsed: unknown = JSON.parse(row.facts_json)
+    if (!Array.isArray(parsed)) return undefined
+    facts = parsed
+  } catch {
+    return undefined
+  }
+  const readings: MarketStateReading[] = []
+  const missing: MarketStateLeg[] = []
+  for (const leg of LEG_ORDER) {
+    const wanted = READING_METRIC[leg]
+    const hit = facts.find((entry): entry is Record<string, unknown> => {
+      if (entry === null || typeof entry !== 'object') return false
+      const fact = entry as Record<string, unknown>
+      if (fact.metric !== wanted.metric) return false
+      const subject = fact.subject
+      if (typeof subject !== 'string' || !wanted.subjects.includes(subject)) return false
+      return typeof fact.value === 'number' && Number.isFinite(fact.value) &&
+        typeof fact.observedAt === 'string' && fact.observedAt !== ''
+    })
+    if (hit === undefined) { missing.push(leg); continue }
+    readings.push(Object.freeze({
+      leg, value: hit.value as number, unit: 'percent', atMs: String(hit.observedAt)
+    }))
+  }
+  if (readings.length === 0 && missing.length === 0) return undefined
+  return Object.freeze({
+    ...(readings.length === 0 ? {} : { readings: Object.freeze(readings) }),
+    ...(missing.length === 0 ? {} : { missing: Object.freeze(missing) })
+  })
 }
 
 function conclusionOf(summary: Record<string, unknown> | undefined): Record<string, unknown> | undefined {

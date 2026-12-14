@@ -89,12 +89,18 @@ export const workLogText = {
       subject: '「{object}」',
       objectMissing: '对象未提供',
       // 详情抽屉「子鼠 · 市场状态」那一单（用户 2026-12-12 点头的原型）：方向、强度、触发、读数、失效。
-      direction: { bullish: '偏多', bearish: '偏空', neutral: '中性', mixed: '分歧' },
+      direction: { bullish: '偏多', bearish: '偏空', range: '震荡', undecided: '暂不判断', neutral: '中性', mixed: '分歧' },
       // 强度是内部 1–5 分：给读者只说底气，不印分数。
       strength: { weak: '证据弱', medium: '证据中等', strong: '证据强' },
       detailTrigger: '触发',
       detailSubject: '对象',
       detailInvalidation: '失效条件',
+      // 盘中详情页（用户 2026-12-15 拍板，原型 2026-12-14-zishu-intraday-detail-v1）：这次的读数与缺口。
+      detailReads: '这次的读数',
+      detailReadsWindow24h: '24 小时',
+      detailReadsMissing: '这次没读到：{legs}',
+      legBitcoin: '比特币', legEthereum: '以太坊', legNasdaq: '纳指', legDollar: '美元', legGold: '黄金',
+      legIndexNote: 'QQQ 代理',
       // 触发条件一句（数字由渲染层从账本格式化后填进来）：方向按 observedPercent 的符号选下沿/上沿。
       triggerRangeBreakLow: '{leg} {minutes} 分钟收盘 {close}，跌破最近三日下沿 {bound}（越界 {breached}，门槛 {threshold}）',
       triggerRangeBreakHigh: '{leg} {minutes} 分钟收盘 {close}，升破最近三日上沿 {bound}（越界 {breached}，门槛 {threshold}）',
@@ -402,11 +408,16 @@ export const workLogText = {
       },
       // Second line carries the object only (user 2026-12-12): the action is already on the first line.
       subject: '“{object}”',
-      direction: { bullish: 'Bullish', bearish: 'Bearish', neutral: 'Neutral', mixed: 'Split' },
+      direction: { bullish: 'Bullish', bearish: 'Bearish', range: 'Range', undecided: 'Not judged', neutral: 'Neutral', mixed: 'Split' },
       strength: { weak: 'evidence weak', medium: 'evidence moderate', strong: 'evidence strong' },
       detailTrigger: 'Trigger',
       detailSubject: 'Subject',
       detailInvalidation: 'Invalidated by',
+      detailReads: 'Readings this round',
+      detailReadsWindow24h: '24h',
+      detailReadsMissing: 'Not read this time: {legs}',
+      legBitcoin: 'Bitcoin', legEthereum: 'Ethereum', legNasdaq: 'Nasdaq', legDollar: 'Dollar', legGold: 'Gold',
+      legIndexNote: 'QQQ proxy',
       triggerRangeBreakLow: '{leg} closed {close} on the {minutes}-minute bar, below the three-day low {bound} ({breached} past it, {threshold} threshold)',
       triggerRangeBreakHigh: '{leg} closed {close} on the {minutes}-minute bar, above the three-day high {bound} ({breached} past it, {threshold} threshold)',
       retry: 'Retry',

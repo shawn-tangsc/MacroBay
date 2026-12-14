@@ -459,3 +459,38 @@ button.zodiac-hall__actor { font: inherit; color: inherit; text-align: left; cur
 .zodiac-hall__detail-verdict { margin: 0; font-size: var(--font-body); font-weight: 500; color: var(--text); }
 .zodiac-hall__detail-market-state .zodiac-hall__analysis { gap: 16px; }
 .zodiac-hall__detail-market-state .zodiac-hall__analysis > p { white-space: pre-line; }
+
+/* 方向牌（用户 2026-12-15 定，原型 2026-12-14-zishu-intraday-detail-v1）：
+   偏多＝--success、偏空＝--danger，字与描边同色、不加底色；震荡＝中性实线；暂不判断＝中性虚线。
+   只许放在 --surface 上：深色下红正好 4.50:1，放到 raised/选中底只剩 4.24，不合格（界面设计实测）。 */
+.zodiac-hall__dir { display: flex; align-items: center; gap: 8px; margin: 0; }
+.zodiac-hall__dir-word {
+  padding: 0 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  font-size: var(--font-meta);
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--muted-strong);
+}
+.zodiac-hall__dir-word[data-dir="bullish"] { color: var(--success); border-color: var(--success); }
+.zodiac-hall__dir-word[data-dir="bearish"] { color: var(--danger); border-color: var(--danger); }
+.zodiac-hall__dir-word[data-dir="undecided"] { color: var(--muted); border-color: var(--border); border-style: dashed; }
+.zodiac-hall__dir-strength { font-size: var(--font-meta); color: var(--muted); }
+
+/* 这次的读数（原型「这次的读数」）：腿 / 值 / 时点三栏，缺口单独一句。 */
+.zodiac-hall__reads { display: flex; flex-direction: column; gap: 6px; }
+.zodiac-hall__reads-label { margin: 0; font-size: var(--font-body); font-weight: 600; color: var(--text); }
+.zodiac-hall__reads-list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.zodiac-hall__reads-list > li {
+  display: grid;
+  /* 标签列按内容宽（中英腿名长短不一），不写死像素：写死一个宽度就把「纳指」和「比特币」挤成两种对齐。 */
+  grid-template-columns: max-content minmax(0, 1fr) auto;
+  gap: 8px;
+  font-size: var(--font-meta);
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.zodiac-hall__reads-leg { color: var(--muted); white-space: nowrap; }
+.zodiac-hall__reads-when { color: var(--muted); white-space: nowrap; }
+.zodiac-hall__reads-gap { margin: 0; font-size: var(--font-meta); color: var(--caution); }

@@ -22,6 +22,20 @@ const WORDS: Record<string, string> = {
   [P + 'detailInvalidation']: '失效条件',
   [P + 'triggerRangeBreakLow']: '{leg} {minutes} 分钟收盘 {close}，跌破最近三日下沿 {bound}（越界 {breached}，门槛 {threshold}）',
   [P + 'triggerRangeBreakHigh']: '{leg} {minutes} 分钟收盘 {close}，升破最近三日上沿 {bound}（越界 {breached}，门槛 {threshold}）'
+  ,
+  [P + 'direction.bullish']: '偏多',
+  [P + 'direction.range']: '震荡',
+  [P + 'direction.undecided']: '暂不判断',
+  [P + 'direction.mixed']: '分歧',
+  [P + 'detailReads']: '这次的读数',
+  [P + 'detailReadsWindow24h']: '24 小时',
+  [P + 'detailReadsMissing']: '这次没读到：{legs}',
+  [P + 'legBitcoin']: '比特币',
+  [P + 'legEthereum']: '以太坊',
+  [P + 'legNasdaq']: '纳指',
+  [P + 'legDollar']: '美元',
+  [P + 'legGold']: '黄金',
+  [P + 'legIndexNote']: 'QQQ 代理'
 }
 const resolve = (key: string, params?: Record<string, string | number>): string => {
   const template = WORDS[key] ?? key
@@ -63,7 +77,7 @@ const html = (detail: WorkLogDetail): string => renderToStaticMarkup(<>{marketSt
 describe('殿详情 · 子鼠那一单', () => {
   it('顺序：结论行 → 正文四段 → 触发 → 对象 → 失效条件', () => {
     const out = html(detailOf())
-    const verdict = out.indexOf('偏空 · 证据中等')
+    const verdict = out.indexOf('偏空')
     const firstParagraph = out.indexOf('刚过去的 15 分钟')
     const trigger = out.indexOf('跌破最近三日下沿')
     const subject = out.indexOf('BTC · 近三日区间')
@@ -137,5 +151,53 @@ describe('殿详情 · 子鼠那一单', () => {
     const outOfRange = html(detailOf({ marketStateDetail: { direction: 'bearish', strength: 6 } }))
     expect(outOfRange).toContain('偏空')
     expect(outOfRange).not.toContain('证据')
+  })
+
+  it('这次的读数按腿给出值与时点，纳指那一行标出 QQQ 代理', () => {
+    // 2026-12-15 原型 v2「这次的读数」：五条腿、各自的 24 小时读数、各自的时刻。
+    const out = html(detailOf({
+      marketStateDetail: {
+        direction: 'bullish',
+        readings: [
+          { leg: 'btc', value: 2.134, unit: 'percent', atMs: '2026-12-14T14:35:00.000Z' },
+          { leg: 'eth', value: 1.842, unit: 'percent', atMs: '2026-12-14T14:35:00.000Z' },
+          { leg: 'index', value: 0.921, unit: 'percent', atMs: '2026-12-14T14:35:00.000Z' },
+          { leg: 'dollar', value: -0.421, unit: 'percent', atMs: '2026-12-14T14:30:00.000Z' },
+          { leg: 'gold', value: -0.312, unit: 'percent', atMs: '2026-12-14T14:30:00.000Z' }
+        ]
+      }
+    }))
+    expect(out).toContain('这次的读数')
+    for (const word of ['比特币', '以太坊', '纳指', '美元', '黄金']) expect(out).toContain(word)
+    expect(out).toContain('+2.13%')
+    expect(out).toContain('−0.42%')
+    expect(out).toContain('24 小时 · 14:35')
+    expect(out).toContain('QQQ 代理')
+  })
+
+  it('缺的腿单独写「这次没读到」，不写 0、也不拿别的窗口凑', () => {
+    const out = html(detailOf({
+      marketStateDetail: {
+        direction: 'undecided',
+        readings: [{ leg: 'btc', value: -1.62, unit: 'percent', atMs: '2026-12-14T14:35:00.000Z' }],
+        missing: ['dollar', 'gold']
+      }
+    }))
+    expect(out).toContain('这次没读到：美元、黄金')
+    // 缺口不许被写成 0，也不许给缺口腿编一个时刻。
+    expect(out).not.toContain('0.00%')
+    expect(out.match(/24 小时 · /gu)?.length).toBe(1)
+  })
+
+  it('方向牌四档：偏多绿、偏空红、震荡中性实线、暂不判断中性虚线', () => {
+    const tag = (direction: string): string => html(detailOf({ marketStateDetail: { direction, strength: undefined, leg: 'BTC' } }))
+    expect(tag('bullish')).toContain('data-dir="bullish"')
+    expect(tag('bearish')).toContain('data-dir="bearish"')
+    expect(tag('range')).toContain('data-dir="range"')
+    expect(tag('undecided')).toContain('data-dir="undecided"')
+    // 结论里给的是「信号冲突」（mixed）：词照原样写，形态走中性实线，不许静默改成暂不判断。
+    const mixed = tag('mixed')
+    expect(mixed).toContain('分歧')
+    expect(mixed).toContain('data-dir="range"')
   })
 })
