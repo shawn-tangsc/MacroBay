@@ -173,6 +173,29 @@ describe('projectCrossAsset', () => {
     expect(real.facts.filter(entry => entry.subject === 'USTEC').map(entry => entry.metric)).toEqual(['price-return-24h'])
   })
 
+  it('measures every curve window from the last close it actually has, not from an empty grid endpoint', () => {
+    // 2026-12-14 真机（`mi-ar-e7f66ac6`，22:55）：分析边界 14:55:16，最后一根 K 到 14:56:36 才落库，
+    // 于是网格末点 14:55 的 returnPercent 是 null。旧写法取 `curve.at(-1)` 拿到空点，
+    // 15m/2h/8h/3d 与相对强弱一起消失，只剩 24 小时收盘收益——正是用户看到「这些读数这次没给到」。
+    const blankEnd = (range: CrossAssetRange) => {
+      const base = snapshot(range)
+      const blank = <T,>(curve: readonly T[]) => [...curve.slice(0, -1), { ...(curve.at(-1) as object), returnPercent: null }]
+      return { ...base, curves: { btc: blank(base.curves.btc), eth: blank(base.curves.eth), index: blank(base.curves.index) } } as unknown as CrossAssetSnapshot
+    }
+    const { facts, observation } = project(new Map([
+      ['1h', blankEnd('1h')], ['24h', blankEnd('24h')], ['7d', blankEnd('7d')]
+    ]))
+
+    for (const suffix of ['1h-15m', '24h-2h', '24h-8h', '7d-3d']) {
+      expect(factFor(facts, 'BTC', suffix), `BTC ${suffix}`).toBeDefined()
+    }
+    expect(facts.some(entry => entry.metric === 'relative-return-2h')).toBe(true)
+    // 观测时刻是那一根自己的时刻，不是网格末尾——读者要能看出这个数截至哪一根。
+    const second = snapshot('24h').curves.btc.at(-2)!
+    expect(factFor(facts, 'BTC', '24h-2h')?.observedAt).toBe(second.at)
+    expect(observation).toMatchObject({ queryState: 'available' })
+  })
+
   it('leaves the domain not-comparable when nothing usable was read, instead of throwing', () => {
     const { facts, caveats, observation } = project(new Map())
     expect(facts).toEqual([])
