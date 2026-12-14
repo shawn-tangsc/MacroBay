@@ -9,6 +9,7 @@ import { createAppLog, type AppLog } from '../../../observability/logging/appLog
 import { createGuardedOpenExternal } from '../openExternalGuard'
 import { createStartupQuietWindow } from '../../../jobs/runtime/startupQuietWindow'
 import { startWorkResultFallback } from './bypassEmbedWorkFallback'
+import { startMainEventLoopProbe } from '../mainEventLoopLag'
 
 let platformLogRef: AppLog | null = null
 
@@ -65,6 +66,13 @@ const appLog = createAppLog({
   redact: (text) => redactText(text).text
 })
 platformLogRef = appLog
+/**
+ * 事件循环迟滞探针（只读诊断）：每 200ms 量一次实际漂移，>50ms 才写一行 `main.event-loop-lag {lagMs}`。
+ * 把「日志空窗 = 有同步长任务」的推断变成可指认的数字；正常零噪音。`MACROBAY_EVENT_LOOP_PROBE=0` 可关。
+ * 入口在装配里起一次（早于首帧，覆盖整段启动），退出时清掉。
+ */
+const stopEventLoopProbe = startMainEventLoopProbe({ log: appLog.log })
+app.once('will-quit', () => { stopEventLoopProbe() })
 // 启动时间线打点（`window/bootMarks.ts`）与其它启动事件同一个日志、同一个时钟。
 registerBootMarkSink((mark, at) => appLog.log('info', 'boot.mark', { mark, at }))
 /**
