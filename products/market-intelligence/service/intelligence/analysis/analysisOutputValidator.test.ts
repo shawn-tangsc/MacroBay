@@ -281,16 +281,15 @@ describe('analysisOutputValidator', () => {
     })
   })
 
-  it('rejects a policy probability without its as-of', () => {
+  it('no longer requires the policy probability to carry its as-of (2026-12-09 删闸)', () => {
+    // 「正文必须以某种形式写出那个时刻」是用户点名删除的一类内容判定。值仍在快照里、也写了概率，
+    // 只是没写时刻——照发；`policy-probability-missing-instant` 只留给历史运行行读回。
     const snapshot = frozenSnapshot()
     snapshot.facts = [...snapshot.facts, policyProbabilityFact(), policyExtraFact('policy-sep-median-current-year', 4.1)]
     const output = validOutput()
     output.conclusion.macro = '政策与市场定价：市场定价 71%，SEP 中位 4.1%。'
 
-    expect(validateAnalysisModelOutput(JSON.stringify(output), snapshot)).toEqual({
-      ok: false, errorCode: MARKET_ANALYSIS_ERROR_CODES.missingEvidence,
-      rule: 'policy-probability-citation', detail: 'policy-probability-missing-instant'
-    })
+    expect(validateAnalysisModelOutput(JSON.stringify(output), snapshot)).toMatchObject({ ok: true })
   })
 
   it('rejects a probability-shaped number the snapshot does not carry', () => {
@@ -376,6 +375,7 @@ describe('analysisOutputValidator', () => {
       rule: 'policy-probability-citation', detail: 'conclusion-percentage-not-in-snapshot'
     })
   })
+
 
   it('traces a negative number with its sign: the return the model wrote is the frozen one', () => {
     // 真实事故（2026-11-11 12:03 之后全部失败）：正文写「3 天 -2.75%」，快照里是 -2.74955757589076。
@@ -553,17 +553,14 @@ describe('analysisOutputValidator', () => {
     expect(validateAnalysisModelOutput(JSON.stringify(output), snapshot)).toMatchObject({ ok: true })
   })
 
-  it('requires every mentioned meeting to carry its own as-of, not one shared instant', () => {
+  it('does not require each mentioned meeting to carry its own as-of (2026-12-09 删闸)', () => {
+    // 两场的值都在快照里；只写了一个时刻。删闸后时刻不再是判据，照发。
     const snapshot = frozenSnapshot()
     snapshot.facts = [...snapshot.facts, policyProbabilityFact(66, '2026-10-30T15:00:00.000Z'), policyProbabilityFact(48, '2026-12-09T15:00:00.000Z')]
     const output = validOutput()
-    // Both values are frozen, but only one meeting's instant is written.
     output.conclusion.macro = '政策与市场定价：12-09 那场概率 48%，01-27 那场概率 66%，截至 10-30 15:00 UTC。'
 
-    expect(validateAnalysisModelOutput(JSON.stringify(output), snapshot)).toEqual({
-      ok: false, errorCode: MARKET_ANALYSIS_ERROR_CODES.missingEvidence,
-      rule: 'policy-probability-citation', detail: 'policy-probability-missing-instant'
-    })
+    expect(validateAnalysisModelOutput(JSON.stringify(output), snapshot)).toMatchObject({ ok: true })
   })
 
   it('accepts two meetings when each probability carries its own instant', () => {
@@ -575,16 +572,14 @@ describe('analysisOutputValidator', () => {
     expect(validateAnalysisModelOutput(JSON.stringify(output), snapshot)).toMatchObject({ ok: true })
   })
 
-  it('still rejects a probability phrased as an official expectation when the as-of is missing', () => {
+  it('does not judge the wording a probability was phrased in (as-of 已不是判据)', () => {
+    // 「官方预期概率」这种说法本身不是缺陷：判据只认数值有没有出处，不读措辞。
     const snapshot = frozenSnapshot()
     snapshot.facts = [...snapshot.facts, policyProbabilityFact(66)]
     const output = validOutput()
     output.conclusion.macro = '政策与市场定价：官方预期概率 66%。'
 
-    expect(validateAnalysisModelOutput(JSON.stringify(output), snapshot)).toEqual({
-      ok: false, errorCode: MARKET_ANALYSIS_ERROR_CODES.missingEvidence,
-      rule: 'policy-probability-citation', detail: 'policy-probability-missing-instant'
-    })
+    expect(validateAnalysisModelOutput(JSON.stringify(output), snapshot)).toMatchObject({ ok: true })
   })
 
 })
@@ -732,11 +727,11 @@ describe('trigger focus', () => {
       .toMatchObject({ ok: false, rule: 'missing-trigger-focus' })
   })
 
-  it('rejects a conclusion that cites the trigger but never says what it was', () => {
-    // validOutput cites mi-ev-market-move in a reasoning section, but neither change nor
-    // causalChain names BTC: exactly "I have the news, and I am still talking about macro".
+  it('does not judge the wording: citing the trigger evidence is what answers it (2026-12-10)', () => {
+    // 原来还要求正文逐字出现触发主体（`prose.includes(subject)`）——纯写法判定，换句话就红。
+    // 现在只认证据引用这个闭集：validOutput 引了触发那条证据，就算回答过了。
     expect(validateAnalysisModelOutput(JSON.stringify(validOutput()), frozenSnapshot(), focus))
-      .toMatchObject({ ok: false, rule: 'missing-trigger-focus' })
+      .toMatchObject({ ok: true })
   })
 
   it('does not judge a run whose snapshot has no change record', () => {

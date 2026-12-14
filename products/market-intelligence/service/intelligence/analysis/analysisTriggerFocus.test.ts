@@ -99,8 +99,10 @@ describe('missing trigger focus', () => {
     expect(missingTriggerFocus(output({ cited: ['ev-2'] }), strict)).toBe(true)
   })
 
-  it('fails when the answer cites the trigger but talks about the backdrop', () => {
-    expect(missingTriggerFocus(output({ change: '美元走弱，资金费率回升。', causalChain: '风险偏好回升。' }), strict)).toBe(true)
+  it('answers on the evidence citation alone, not on what the prose says (2026-12-10)', () => {
+    // 正文写「美元走弱」也好、写背景也好，都不再是判据：引用到触发那条证据就算回答。
+    // 「没引用」那一半由下面 reference-only 那条钉着。
+    expect(missingTriggerFocus(output({ change: '美元走弱，资金费率回升。', causalChain: '风险偏好回升。' }), strict)).toBe(false)
   })
 
   it('accepts either half alone on the degraded criterion', () => {

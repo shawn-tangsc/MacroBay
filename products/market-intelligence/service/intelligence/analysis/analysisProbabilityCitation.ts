@@ -178,7 +178,18 @@ function percentagesWithDecimals(text: string): readonly { value: number; decima
  */
 function tracedAtWrittenPrecision(value: number, decimals: number, allowed: readonly number[]): boolean {
   const written = Number(value.toFixed(decimals))
-  return allowed.some(candidate => Number(candidate.toFixed(decimals)) === written)
+  const magnitude = Math.abs(written)
+  return allowed.some(candidate => {
+    if (Number(candidate.toFixed(decimals)) === written) return true
+    // 两条**写法允许**与显示精度无关，按原口径保留（不然精度一改就把它们吃掉）：
+    // 1. 符号由方向词承担（2026-12-05 恐惧贪婪真机）：同一个数换个符号不算编数；
+    // 2. 概率的整数约数（Chief 2026-11-11）：76.65 写 76（舍）或 77（入）都合规，只认这一对。
+    const rounded = Number(Math.abs(candidate).toFixed(decimals))
+    if (rounded === magnitude) return true
+    if (!Number.isInteger(written)) return false
+    const absolute = Math.abs(candidate)
+    return magnitude === Math.floor(absolute) || magnitude === Math.ceil(absolute)
+  })
 }
 
 /**

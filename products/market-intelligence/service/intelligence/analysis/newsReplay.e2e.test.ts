@@ -8,7 +8,7 @@ import { buildAnalysisReferenceMap } from './analysisReferenceHandles'
 import { createAnalysisOrchestrator } from './analysisOrchestrator'
 import { isCalendarFact } from './analysisNewsReadingPredicate'
 import { selectNewsPromptFacts } from './newsPromptSlice'
-import { validateNewsInterpretation } from './newsValidation'
+import { newsInterpretationRules, validateNewsInterpretation } from './newsValidation'
 
 /**
  * 离线端到端回放（Chief 2026-12-07 派工）。
@@ -149,13 +149,17 @@ function runWith(output: Record<string, unknown>) {
 }
 
 describe('离线回放：真实失败样本跑一遍（2026-12-07）', () => {
-  it('as the model really wrote it (long ids), the run is rejected and the reason is the DB detail', async () => {
-    // 这一条是**现状复现**：真库里那次输出就是长 id，校验还原不到 → 拒。
+  it('as the model really wrote it (long ids), the run publishes instead of being rejected', async () => {
+    // 2026-12-15 之前这条是「现状复现：长 id 校验还原不到 → 拒整条解读」。内容判定改成
+    // 「问一次→照发」后，同一份真实输出会发布，读者看到模型原文（问过的那一次由编排器记账）。
+    //
+    // 已知缺口（另报）：注记文案目前只并进 `conclusion.dataGaps`，新闻线的输出没有 conclusion，
+    // 所以这一条只能断言「发布」，断不到「读者看到一句没核对到」。要么给新闻线的 `gaps` 也并，
+    // 要么在记录上留一处，别当成已经有了。
     const real = fixture.outputs[fixture.outputs.length - 1]!
-    const { orchestrator } = runWith(real)
-    await expect(orchestrator.run({ analysisRunId: 'mi-ar-replay' })).resolves.toMatchObject({
-      status: 'invalid-output', errorCode: 'analysis-missing-evidence'
-    })
+    const { orchestrator, commitSuccessfulAnalysis } = runWith(real)
+    await expect(orchestrator.run({ analysisRunId: 'mi-ar-replay' })).resolves.toMatchObject({ status: 'succeeded' })
+    expect(commitSuccessfulAnalysis).toHaveBeenCalled()
   })
 
   it('with handles (what the fixed task message hands the model), it publishes three paragraphs with the identity line', async () => {
@@ -177,7 +181,7 @@ describe('离线回放：真实失败样本跑一遍（2026-12-07）', () => {
     expect(committed).toMatchObject({ predictions: [], recordGroupPointer: false })
   })
 
-  it('rejects a hand-wavy invalidation that points at nothing in the snapshot', async () => {
+  it('records, instead of rejecting, an invalidation that points at nothing in the snapshot', async () => {
     const handles = handlesForModel()
     const replayed = withHandles(confineToSlice(fixture.outputs[fixture.outputs.length - 1]!, sliceFacts), handles) as {
       outlook: { invalidation: Record<string, unknown> }
@@ -186,11 +190,11 @@ describe('离线回放：真实失败样本跑一遍（2026-12-07）', () => {
     const result = validateNewsInterpretation(JSON.stringify(replayed), snapshot as never, {
       timeZone: 'Asia/Shanghai', proseLanguage: 'zh-CN'
     })
-    expect(result.ok).toBe(false)
-    expect(result.ok === false ? result.rule : undefined).toBe('news-invalidation-unresolvable')
+    if (!result.ok) throw new Error(`expected ok, got ${result.rule}`)
+    expect(result.unchecked.map(note => note.rule)).toContain(newsInterpretationRules.invalidationUnresolvable)
   })
 
-  it('rejects a citation of evidence that is not in the snapshot at all', async () => {
+  it('drops the unmatched reading and records it, instead of rejecting the whole interpretation', async () => {
     const handles = handlesForModel()
     const replayed = withHandles(confineToSlice(fixture.outputs[fixture.outputs.length - 1]!, sliceFacts), handles) as {
       reading: { checks: Record<string, unknown>[] }
@@ -199,7 +203,9 @@ describe('离线回放：真实失败样本跑一遍（2026-12-07）', () => {
     const result = validateNewsInterpretation(JSON.stringify(replayed), snapshot as never, {
       timeZone: 'Asia/Shanghai', proseLanguage: 'zh-CN'
     })
-    expect(result.ok).toBe(false)
-    expect(result.ok === false ? result.detail : undefined).toBe('query:not-in-this-snapshot:macro:x:y:z:1')
+    if (!result.ok) throw new Error(`expected ok, got ${result.rule}`)
+    // 丢掉那一条读数（照发的正文里不再包含它）+ 记一条，供对账。
+    expect(result.droppedReadings.map(entry => entry.evidenceRefId)).toContain('query:not-in-this-snapshot:macro:x:y:z:1')
+    expect(result.unchecked.map(note => note.rule)).toContain(newsInterpretationRules.checkNotInSnapshot)
   })
 })
