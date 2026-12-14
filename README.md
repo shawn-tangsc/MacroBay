@@ -226,18 +226,18 @@ and the Pig are not enabled yet):
 
 | Zodiac | Desk | What it covers | Real-world background |
 | --- | --- | --- | --- |
-| Rat | Market desk | Watches relative strength across assets and where things stand, and says when it cannot judge | Sell-side structure research moved to the buy side, with a spell in market-maker risk |
-| Ox | [Event desk](./docs/product/ox-macro-calendar.md) | Reads each release's time on the calendar, and explains the miss once it lands | Exchange announcement editor, plus macro data operations |
-| Tiger | Sentiment desk | Reads fear and greed and option skew, and explains what a shift means for a position | Retail trader turned sentiment researcher, a heavy option-skew user |
-| Rabbit | Briefing desk | Explains the day's key readings and published conclusions, and names what is missing | Morning financial-news editor |
-| Dragon | Macro desk | Judges beat or miss against forecast and prior, including rates and the policy path | Macro strategist at an overseas investment bank |
-| Snake | [News desk](./docs/product/newsroom.md) | Runs the newsroom: sets the angle, reviews, signs off; writers supply the sentences | A social-media editor who picks what travels |
-| Horse | Review desk (not enabled yet) | The second run on the same release: only what moved and what did not | Proprietary trader, ten years of daily review |
-| Goat | Funds desk | Tracks stablecoin and ETF net flows: money in or money out | Fund operations, plus on-chain flow research |
-| Monkey | Intel desk | Reads the polarity and strength of the news, and picks what is worth a deep read or a post | News aggregation editor |
-| Rooster | Open bell | Looks once at each open: how the stretch went and what to watch next | A trader who watched the tape for a living |
-| Dog | Positioning desk | Reads positioning and funding: is leverage building or unwinding, and who pays | Derivatives trader |
-| Pig | Trading desk (not enabled yet) | Explains what a position means and what can be done — no levels | Short-term trader with years of live accounts |
+| Rat | Market desk | Watches relative strength across assets and where things stand, and says when it cannot judge | Cross-asset relative-value trader |
+| Ox | [Event desk](./docs/product/ox-macro-calendar.md) | Reads each release's time on the calendar, and explains the miss once it lands | Economic data calendar editor |
+| Tiger | Sentiment desk | Reads fear and greed and option skew, and explains what a shift means for a position | Crypto volatility strategist |
+| Rabbit | Briefing desk | Explains the day's key readings and published conclusions, and names what is missing | Daily market briefing writer |
+| Dragon | Macro desk | Judges beat or miss against forecast and prior, including rates and the policy path | Sell-side macro rates analyst |
+| Snake | [News desk](./docs/product/newsroom.md) | Runs the newsroom: sets the angle, reviews, signs off; writers supply the sentences | Social-media editor at a news organisation |
+| Horse | Review desk (not enabled yet) | The second run on the same release: only what moved and what did not | Proprietary trader |
+| Goat | Funds desk | Tracks stablecoin and ETF net flows: money in or money out | ETF and on-chain flows analyst |
+| Monkey | Intel desk | Reads the polarity and strength of the news, and picks what is worth a deep read or a post | News sentiment researcher |
+| Rooster | Open bell | Looks once at each open: how the stretch went and what to watch next | Sell-side intraday strategist |
+| Dog | Positioning desk | Reads positioning and funding: is leverage building or unwinding, and who pays | Derivatives positioning analyst |
+| Pig | Trading desk (not enabled yet) | Explains what a position means and what can be done — no levels | Short-term trader |
 
 When one job needs several of them, they open a working group of their own: a card first names who delivers what,
 each leg wakes the next, and every leg writes into the record; if nobody picks a leg up in time, someone enters
