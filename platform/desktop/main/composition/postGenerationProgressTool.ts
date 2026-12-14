@@ -18,7 +18,7 @@ import {
   postGenerationProgressOf,
   type PostGenerationProgress
 } from '../bypassEmbed/bypassEmbedPostGenerationRunner'
-import { latestPostWorkKey, postWorkKeyOfTicket } from './generatePostTool'
+import { lookupPostWorkKey } from './generatePostTool'
 
 export const PROGRESS_NOT_FOUND = '查不到这一单（可能还没开跑，或记录已经清掉了）。'
 export const PROGRESS_DONE = '已完成：稿已经推给读者了，不重复贴。'
@@ -41,9 +41,7 @@ export type PostGenerationProgressToolDeps = Readonly<{
 
 export function createPostGenerationProgressTool(deps: PostGenerationProgressToolDeps = {}): McpServerTool {
   const read = deps.progressOf ?? postGenerationProgressOf
-  const workKeyOf = deps.workKeyOf ?? ((ticket: string): string | undefined => (
-    ticket === '' ? latestPostWorkKey() : postWorkKeyOfTicket(ticket)
-  ))
+  const workKeyOf = deps.workKeyOf ?? ((ticket: string): string | undefined => lookupPostWorkKey(ticket).workKey)
   return {
     name: 'post_generation_progress',
     description:

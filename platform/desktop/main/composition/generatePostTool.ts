@@ -33,6 +33,7 @@
 
 import type { McpServerTool } from '../../../mcp/server'
 import { FRESH_HOURS_POLICY_OR_EARNINGS, freshnessOf } from '../bypassEmbed/postFreshness'
+import { getPostLookup } from '../bypassEmbed/bypassEmbedPostGenerationRunner'
 
 /** 时效驳回那句（用户 2026-12-14）：读者看到的是「不能：事件已过时效（日期 距今 N 天）」。 */
 export const GENERATE_POST_STALE = (date: string, days: number): string => `不能：事件已过时效（${date} 距今 ${String(days)} 天）`
@@ -63,7 +64,9 @@ export const GENERATE_POST_NO_ITEM_ID_NOTE = '没有素材 id（按标题＋发�
 
 /**
  * 票据 → 单号（2026-12-13 用户：祖师爷要能查「这单怎么样了」）。
- * 只放内存：受理时记下，跑完仍在（供读者事后问一句）；进程重启就没了——那时如实回「查不到」。
+ *
+ * **票据只是快路径**（进程内，重启即失）。没命中时一律回落到持久记录（2026-12-15 真机：
+ * 重启后祖师爷「能找到的群聊是空的」，就是因为只查这张表）：见 `lookupPostWorkKey`。
  */
 const tickets = new Map<string, string>()
 
@@ -72,13 +75,37 @@ export function rememberPostTicket(ticket: string, workKey: string): void {
 }
 
 export function postWorkKeyOfTicket(ticket: string): string | undefined {
-  return tickets.get(ticket.trim())
+  const key = ticket.trim()
+  return key === '' ? undefined : tickets.get(key)
 }
 
-/** 没给票据时查最近一单：这一线同一时刻只会有一单（受理即去重）。 */
+/**
+ * 没给票据时查最近一单：先看内存票据，**查不到就落到持久记录**（重启后照样能查）。
+ * 这一线同一时刻只会有一单（受理即去重）。
+ */
 export function latestPostWorkKey(): string | undefined {
   const last = [...tickets.values()].at(-1)
-  return last
+  if (last !== undefined) return last
+  return getPostLookup()?.latest()
+}
+
+/** 按「票据 / 单号 / 群名（全等→前缀→包含）」找一个单号；宁可 undefined 也不猜。 */
+export function lookupPostWorkKey(query: string): Readonly<{ workKey?: string; candidates?: readonly { workKey: string; groupName: string }[] }> {
+  const text = query.trim()
+  if (text === '') {
+    const latest = latestPostWorkKey()
+    return latest === undefined ? {} : { workKey: latest }
+  }
+  const byTicket = postWorkKeyOfTicket(text)
+  if (byTicket !== undefined) return { workKey: byTicket }
+  // 单号本身就是 workKey（postgen:…）
+  if (text.startsWith('postgen:')) return { workKey: text }
+  const lookup = getPostLookup()
+  if (lookup === undefined) return {}
+  const hits = lookup.byGroup(text)
+  if (hits.length === 1 && hits[0] !== undefined) return { workKey: hits[0].workKey }
+  if (hits.length > 1) return { candidates: hits.map((hit) => ({ workKey: hit.workKey, groupName: hit.groupName })) }
+  return {}
 }
 
 /** 用例用：清空。 */

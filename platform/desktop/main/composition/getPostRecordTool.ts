@@ -18,7 +18,7 @@
  */
 import type { McpServerTool } from '../../../mcp/server'
 import { postRecordOf, type PostRecordView } from '../bypassEmbed/bypassEmbedPostGenerationRunner'
-import { latestPostWorkKey, postWorkKeyOfTicket } from './generatePostTool'
+import { lookupPostWorkKey } from './generatePostTool'
 
 export const POST_RECORD_NOT_FOUND = '查不到这一单（可能还没开跑，或记录已经清掉了）。'
 
@@ -60,9 +60,8 @@ export type GetPostRecordToolDeps = Readonly<{
 
 export function createGetPostRecordTool(deps: GetPostRecordToolDeps = {}): McpServerTool {
   const read = deps.recordOf ?? postRecordOf
-  const workKeyOf = deps.workKeyOf ?? ((ticket: string): string | undefined => (
-    ticket === '' ? latestPostWorkKey() : postWorkKeyOfTicket(ticket)
-  ))
+  // 票据命中就用它；否则回落持久记录（最近一单 / 单号 / 群名全等→前缀→包含）。
+  const workKeyOf = deps.workKeyOf ?? ((ticket: string): string | undefined => lookupPostWorkKey(ticket).workKey)
   return {
     name: 'get_post_record',
     description:

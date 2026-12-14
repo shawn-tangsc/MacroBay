@@ -18,10 +18,16 @@ import {
 } from '@platform/desktop/main/bypassEmbed/bypassEmbedPostGenerationRunner'
 import { allAgentRoles } from '../../../contracts/agentRoles'
 import { setPostRevisionTargetReader, type PostRevisionTarget } from '@platform/desktop/main/bypassEmbed/bypassEmbedPostGenerationRunner'
+import { setPostLookup, type PostLookupEntry } from '@platform/desktop/main/bypassEmbed/bypassEmbedPostGenerationRunner'
 
 import type { WorkLogStore } from '../store/workLogStore'
 
-type DetailReader = Pick<WorkLogStore, 'detail'> & Partial<Pick<WorkLogStore, 'appendWorkLog'>>
+type DetailReader = Pick<WorkLogStore, 'detail'> & Partial<Pick<WorkLogStore, 'appendWorkLog' | 'list'>>
+
+/** 生成帖子线的记录前缀：只认这一线，不掺别的模块。 */
+const POSTGEN_PREFIX = 'postgen:'
+/** 找单时最多看多少条折叠后的记录（够覆盖最近几十单）。 */
+const SCAN = 100
 
 const textOf = (value: unknown): string => (typeof value === 'string' ? value : '')
 
@@ -76,7 +82,29 @@ function deliveryOf(payload: Readonly<Record<string, unknown>>): string | undefi
   return status === '' ? undefined : status
 }
 
+/**
+ * 最近的 postgen 单（按记录时间倒序）：`workLog.list` 已按 workKey 折叠，只取最新一版即可。
+ * 读不到（没有 list 口）就返回空——调用方如实说查不到，不编。
+ */
+function recentOf(workLog: DetailReader, limit: number): readonly PostLookupEntry[] {
+  const list = workLog.list
+  if (list === undefined) return []
+  const page = list({ limit: SCAN, reportableOnly: false, includeUnproductive: true })
+  const rows: PostLookupEntry[] = []
+  for (const item of page.items) {
+    if (!item.workKey.startsWith(POSTGEN_PREFIX)) continue
+    rows.push({
+      workKey: item.workKey,
+      groupName: textOf(item.detailRef.groupName),
+      at: item.recordedAt
+    })
+  }
+  rows.sort((left, right) => right.at.localeCompare(left.at))
+  return rows.slice(0, limit)
+}
+
 export function registerPostRecordReader(input: Readonly<{ workLog: DetailReader }>): void {
+  const recent = (limit: number): readonly PostLookupEntry[] => recentOf(input.workLog, limit)
   /**
    * 续单改版回频道（用户 2026-12-15 拍 C）：三件事都写这一条记录，不新开单/群。
    * 记录只能在这里写（平台不碰库）：记频道上下文、读待发改版、写投递结果。
@@ -170,5 +198,29 @@ export function registerPostRecordReader(input: Readonly<{ workLog: DetailReader
       writerName,
       ...(reviewerName === '' ? {} : { reviewerName })
     }
+  })
+  /**
+   * 「按记录找单」（用户 2026-12-15：「明明群就在边上」「优先内存，内存找不到就去数据库」）。
+   *
+   * 票据是内存快路径、重启即失；这里用 `mi_work_log` 兜底：
+   * ```
+   * latest          最新一条 postgen 记录（按记录时间倒序）
+   * byGroup(query)  群名全等 → 前缀 → 包含；多条命中交调用方列出来让用户指
+   * recentGroups    最近的生成帖子群（群名 + 单号）——祖师爷不在群里也能列出来
+   * ```
+   */
+  setPostLookup({
+    latest: () => recent(1).at(0)?.workKey,
+    byGroup: (query: string) => {
+      const text = query.trim()
+      if (text === '') return []
+      const all = recent(SCAN)
+      const exact = all.filter((entry) => entry.groupName === text)
+      if (exact.length > 0) return exact
+      const prefix = all.filter((entry) => entry.groupName.startsWith(text))
+      if (prefix.length > 0) return prefix
+      return all.filter((entry) => entry.groupName.includes(text))
+    },
+    recentGroups: (limit: number) => recent(limit)
   })
 }

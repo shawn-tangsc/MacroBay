@@ -114,6 +114,40 @@ export function forgetPostRecordReaderForTest(): void {
 }
 
 /**
+ * 「按记录找单」（2026-12-15 真机：重启后票据表空了，祖师爷就「找不到群」）。
+ *
+ * 票据是进程内快路径，一重启就没了；**兜底必须落在持久记录里**：
+ * ```
+ * latest()          最近一单（按记录时间倒序）——不依赖内存票据
+ * byGroup(query)    按群名找：全等 → 前缀 → 包含；多条命中由调用方列出来让用户指
+ * recentGroups(n)   「能看到的群聊」= 最近的生成帖子群（群名 + 单号），不靠宿主 state
+ * ```
+ * 产品侧注册实现（它读 mi_work_log）；没注册就返回空，调用方如实说查不到。
+ */
+export type PostLookupEntry = Readonly<{ workKey: string; groupName: string; at: string }>
+
+export type PostLookup = Readonly<{
+  latest: () => string | undefined
+  byGroup: (query: string) => readonly PostLookupEntry[]
+  recentGroups: (limit: number) => readonly PostLookupEntry[]
+}>
+
+let postLookup: PostLookup | undefined
+
+export function setPostLookup(next: PostLookup | undefined): void {
+  postLookup = next
+}
+
+export function getPostLookup(): PostLookup | undefined {
+  return postLookup
+}
+
+/** 用例用：清空注册。 */
+export function forgetPostLookupForTest(): void {
+  postLookup = undefined
+}
+
+/**
  * 「续单改稿」的目标（2026-12-15 用户拍 A）：把读者原话发回**原来那个群**。
  * 产品侧从记录 detailRef 投影 roomId 与写手名；没注册或查不到就是 undefined（如实说群不在了/查不到）。
  */

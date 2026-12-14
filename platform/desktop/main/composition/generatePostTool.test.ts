@@ -6,7 +6,16 @@ import type { ChannelTurnMaterial } from '../../../ai/agent-platform/channels/cu
 import { resetPostDispatchDedupeForTest } from '../bypassEmbed/bypassEmbedPostDispatchDedupe'
 import { beginChannelTurn, endChannelTurn, forgetInFlightChannelTurns } from '../../../ai/agent-platform/channels/currentChannelTurn'
 import { forgetAskBotOrigin, rememberAskBotOrigin } from './askBotAsyncDelivery'
-import { createGeneratePostTool, GENERATE_POST_ACCEPTED, GENERATE_POST_CARD_NAME_NOTE, GENERATE_POST_NEEDS_MATERIAL } from './generatePostTool'
+import { forgetPostLookupForTest, setPostLookup } from '../bypassEmbed/bypassEmbedPostGenerationRunner'
+import {
+  createGeneratePostTool,
+  forgetPostTicketsForTest,
+  latestPostWorkKey,
+  lookupPostWorkKey,
+  GENERATE_POST_ACCEPTED,
+  GENERATE_POST_CARD_NAME_NOTE,
+  GENERATE_POST_NEEDS_MATERIAL
+} from './generatePostTool'
 import { createBypassMcpToolsProvider } from './bypassMcpToolsProvider'
 
 /**
@@ -314,5 +323,66 @@ describe('读者原话原样传导（2026-12-14 用户：我带上其他要求�
     })
     await tool.call!({})
     expect((globalThis as Record<string, unknown>).__has).toBe(false)
+  })
+})
+
+/**
+ * 重启后还能找到那一单（2026-12-15 真机：「我这头能看到的群聊是空的」「查不到这一单」）。
+ * 票据只在内存 → 重启即失；这里清空票据，断言仍能从持久记录找到。
+ */
+describe('重启后按记录找单（lookupPostWorkKey）', () => {
+  const entry = (workKey: string, groupName: string, at: string) => ({ workKey, groupName, at })
+
+  const withLookup = (entries: readonly { workKey: string; groupName: string; at: string }[], run: () => void) => {
+    forgetPostTicketsForTest()
+    setPostLookup({
+      latest: () => entries[0]?.workKey,
+      byGroup: (query: string) => {
+        const exact = entries.filter((item) => item.groupName === query)
+        if (exact.length > 0) return exact
+        const prefix = entries.filter((item) => item.groupName.startsWith(query))
+        if (prefix.length > 0) return prefix
+        return entries.filter((item) => item.groupName.includes(query))
+      },
+      recentGroups: (limit: number) => entries.slice(0, limit)
+    })
+    try { run() } finally { forgetPostLookupForTest(); forgetPostTicketsForTest() }
+  }
+
+  it('① 清空票据（模拟重启）→ 不传参数也能找到最近一单', () => {
+    withLookup([
+      entry('postgen:巳蛇 · 生成帖子 · Binance 04:47:12@2026-12-15T04:47:12.000Z', '巳蛇 · 生成帖子 · Binance 04:47:12', '2026-12-15T04:47:12.000Z'),
+      entry('postgen:旧单@2026-12-14T20:00:00.000Z', '旧单群', '2026-12-14T20:00:00.000Z')
+    ], () => {
+      expect(latestPostWorkKey()).toContain('04:47:12')
+      expect(lookupPostWorkKey('').workKey).toContain('04:47:12')
+    })
+  })
+
+  it('② 按完整群名 / 前缀 / 片段都能找到', () => {
+    withLookup([
+      entry('postgen:a@2026-12-15T04:47:12.000Z', '巳蛇 · 生成帖子 · Binance Sets Special Div… 04:47:12', '2026-12-15T04:47:12.000Z')
+    ], () => {
+      expect(lookupPostWorkKey('巳蛇 · 生成帖子 · Binance Sets Special Div… 04:47:12').workKey).toBe('postgen:a@2026-12-15T04:47:12.000Z')
+      expect(lookupPostWorkKey('巳蛇 · 生成帖子').workKey).toBe('postgen:a@2026-12-15T04:47:12.000Z')
+      expect(lookupPostWorkKey('Binance Sets').workKey).toBe('postgen:a@2026-12-15T04:47:12.000Z')
+    })
+  })
+
+  it('③ 命中多条 → 列出来让人指，不猜', () => {
+    withLookup([
+      entry('postgen:a@1', '巳蛇 · 生成帖子 · 某条 04:47:12', '2026-12-15T04:47:12.000Z'),
+      entry('postgen:b@2', '巳蛇 · 生成帖子 · 另一条 05:10:00', '2026-12-15T05:10:00.000Z')
+    ], () => {
+      const found = lookupPostWorkKey('巳蛇 · 生成帖子')
+      expect(found.workKey).toBeUndefined()
+      expect(found.candidates?.map((item) => item.workKey)).toEqual(['postgen:a@1', 'postgen:b@2'])
+    })
+  })
+
+  it('④ 单号本身就是 workKey 时直接用', () => {
+    withLookup([], () => {
+      expect(lookupPostWorkKey('postgen:直接给的@x').workKey).toBe('postgen:直接给的@x')
+    })
   })
 })

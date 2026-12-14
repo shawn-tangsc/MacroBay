@@ -25,7 +25,7 @@ import { CHIEF_NAME } from '../bypassEmbed/bypassEmbedDsBotNames'
 import { groupTaskRooms } from '../bypassEmbed/bypassEmbedGroupTaskRooms'
 import { postReviseRunnerOf, postRevisionTargetOf, recordPostRevisionChannel } from '../bypassEmbed/bypassEmbedPostGenerationRunner'
 import { soleInFlightChannelTurn } from '../../../ai/agent-platform/channels/currentChannelTurn'
-import { latestPostWorkKey, postWorkKeyOfTicket } from './generatePostTool'
+import { lookupPostWorkKey } from './generatePostTool'
 
 /** 这一单的「回原群改稿」所需事实（产品侧投影：从 mi_work_log 那条记录的 detailRef 取）。 */
 export type PostRevisionTarget = Readonly<{
@@ -67,9 +67,7 @@ export function reviseMessageOf(input: Readonly<{ feedback: string }>): string {
 }
 
 export function createRevisePostTool(deps: RevisePostToolDeps = {}): McpServerTool {
-  const workKeyOf = deps.workKeyOf ?? ((ticket: string): string | undefined => (
-    ticket === '' ? latestPostWorkKey() : postWorkKeyOfTicket(ticket)
-  ))
+  const workKeyOf = deps.workKeyOf ?? ((ticket: string): string | undefined => lookupPostWorkKey(ticket).workKey)
   const targetOf = deps.targetOf ?? ((workKey: string): PostRevisionTarget | undefined => postRevisionTargetOf(workKey))
   const postToRoom = deps.postToRoom ?? (async ({ roomId, text }) => {
     const rooms = groupTaskRooms()
