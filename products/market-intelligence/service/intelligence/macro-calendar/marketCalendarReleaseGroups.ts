@@ -314,6 +314,9 @@ export const marketCalendarTierByMetricKey: Readonly<Record<string, 1 | 2 | 3>> 
   // 这一轮批准升二级的码（只登记三张表里都已存在的那几个；零售销售与新屋销售的 `.NONE`
   // 变体还缺组/名字，单独跟进）。
   'US.PPI.NSA.YOY': 2,
+  // PPI 月率与年率同一场发布（用户 2026-12-14：「同一场里年率进了自动范围、月率还是点开才生成，
+  // 不该这样」）：同档二级。分级表里只登记三个表都存在的码，月率本来就在组表里（`us-ppi`）。
+  'US.PPI.SA.MOM': 2,
   'US.JOLTS_OPENINGS.SA.COUNT': 2,
   'US.DURABLE_GOODS_ORDERS.SA.MOM': 2,
   'US.CONSTRUCTION_SPENDING.SA.MOM': 2,

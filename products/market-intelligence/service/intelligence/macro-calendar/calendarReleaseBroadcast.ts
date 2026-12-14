@@ -4,6 +4,7 @@ import {
   type CalendarReminderSettings
 } from '../../../contracts/calendarEventReminder'
 import { isDecisionEventMetricKey } from './marketCalendarTierVisibility'
+import { measureNameByMeasure } from './marketCalendarCodeNames'
 
 /**
  * **发布前播报**（用户 2026-12-03 定稿）：四档时点、按对象逐条、只播不解读。
@@ -104,6 +105,12 @@ export type CalendarBroadcastItem = Readonly<{
    * 与 `title` 分开存：国家是这一批的属性（`countryCode`），不是对象名的一部分。
    */
   objectName?: string
+  /**
+   * **测度词**（`年率` / `月率` …）：同一场发布里两个测度常常是同一个名字
+   * （PPI 年率与月率都显示成「批发物价指数」），殿上对象格就会拼出「X + X」。
+   * 词取自 `measureNameByMeasure`（唯一那份闭集），这里只搬不另写。
+   */
+  measure?: string
   /** 类型词（经济指标 / 央行活动 / 金融事件）：每行都要写，位置与手动播报一致。 */
   category?: 'economic-indicator' | 'central-bank-activity' | 'financial-event'
   /**
@@ -255,6 +262,7 @@ export function calendarBroadcastItemsOf(
     items.push({
       eventKey: event.eventKey,
       objectName: displayNameOf(event),
+      ...(measureWordOf(event.metricKey) === undefined ? {} : { measure: measureWordOf(event.metricKey)! }),
       ...(event.periodKey === undefined ? {} : { periodKey: event.periodKey }),
       ...(event.consensus === undefined ? {} : { consensus: event.consensus }),
       title: event.countryName === undefined
@@ -365,6 +373,51 @@ export const calendarLegacyReminderLeadMinutes = CALENDAR_REMINDER_LEAD_MINUTES
  * 认不出来就写「这项发布的名字暂时读不到」（用户 2026-12-06：原来那句「未命名指标」看着像坏了）；
  * 码本身留给诊断（行上的 `eventKey`），不进正文。
  */
+/**
+ * 码的测度词（`年率` / `月率` / `季率` …）：**只取闭集表**，词表外就没有。
+ * 码形是 `国家.族.季调.测度`，测度就是最后一段。
+ */
+export function measureWordOf(metricKey: string | undefined): string | undefined {
+  if (metricKey === undefined) return undefined
+  const parts = metricKey.split('.')
+  const measure = parts[parts.length - 1]
+  if (measure === undefined) return undefined
+  return measureNameByMeasure[measure]?.zhShort
+}
+
+/**
+ * 殿上对象格的**去重与测度标注**（用户 2026-12-14：截图里「批发物价指数 + 批发物价指数」）。
+ *
+ * 同一场发布的两个测度常常共用一个名字，直接并起来就是同一个名字写两遍。规矩：
+ * - 名字相同 → 只留一条；
+ * - 这些同名项测度不同 → 后面标出来（`批发物价指数（年率/月率）`）；
+ * - 只有一个测度（或没有测度）→ 只写名字。
+ *
+ * 顺序按**第一次出现的顺序**，与发布顺序一致，不按字典序。
+ */
+export function objectNamesMergedOf(
+  items: readonly Readonly<{ objectName?: string; title: string; measure?: string }>[]
+): readonly string[] {
+  const order: string[] = []
+  const measuresByName = new Map<string, string[]>()
+  for (const item of items) {
+    const name = (item.objectName ?? item.title).trim()
+    if (name === '') continue
+    const measures = measuresByName.get(name)
+    if (measures === undefined) {
+      measuresByName.set(name, [])
+      order.push(name)
+    }
+    const measure = item.measure?.trim()
+    const bucket = measuresByName.get(name)!
+    if (measure !== undefined && measure !== '' && !bucket.includes(measure)) bucket.push(measure)
+  }
+  return order.map((name) => {
+    const measures = measuresByName.get(name) ?? []
+    return measures.length > 1 ? `${name}（${measures.join('/')}）` : name
+  })
+}
+
 export function displayNameOf(event: Pick<CalendarBroadcastEvent, 'title' | 'eventKey'>): string {
   const title = event.title.trim()
   const looksLikeCode = /^[A-Z]{2}\.[A-Z0-9_]+(?:\.[A-Z0-9_]+)*$/u.test(title)

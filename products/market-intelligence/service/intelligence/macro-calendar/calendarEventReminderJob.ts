@@ -7,7 +7,7 @@ import { calendarBroadcastSlotOf, type CalendarBroadcastLogWrite } from './calen
 import { calendarBroadcastDelivery } from './calendarBroadcastDelivery'
 import { calendarBroadcastNotifTitle, renderCalendarBroadcastSentence } from './calendarEventReminderCopy'
 import {
-  selectCalendarReleaseBroadcasts, type CalendarBroadcastCandidate
+  objectNamesMergedOf, selectCalendarReleaseBroadcasts, type CalendarBroadcastCandidate
 } from './calendarReleaseBroadcast'
 import type { CalendarReminderEventRead } from './registerCalendarEventReminder'
 import { buildCalendarDayTypeBroadcast, type CalendarDayTypeSources } from './calendarDayTypeBroadcast'
@@ -424,8 +424,12 @@ export function withUndelivered(
  * 这两个值只进殿行参数，**不进播报日志表**。
  */
 /** 殿上 `object` 只放纯指标名：有 `objectName` 用它；没有（如日期类标签）就用 `title`——那本来不带国家。 */
-function objectNamesOf(items: readonly { objectName?: string; title: string }[]): readonly string[] {
-  return items.map((item) => item.objectName ?? item.title)
+/**
+ * 殿上对象格的名字（**合并同名、标测度**）：同一场里年率/月率常常同名，
+ * 直接并起来就是「X + X」（用户 2026-12-14 截图）。合并规则只在 `objectNamesMergedOf` 一处。
+ */
+function objectNamesOf(items: readonly { objectName?: string; title: string; measure?: string }[]): readonly string[] {
+  return objectNamesMergedOf(items)
 }
 
 /**

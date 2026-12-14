@@ -56,6 +56,16 @@ describe('一级/二级也自动出稿（判据只在 policy 一处）', () => {
     expect(invoke).toHaveBeenCalledTimes(1)
   })
 
+  it('PPI 月率与年率同档：都自动（同一场发布不许一条自动、一条点开才生成）', async () => {
+    // 用户 2026-12-14：分级表里原来只有年率，月率落在未分级 → 同场两条不同待遇。
+    for (const metricKey of ['US.PPI.NSA.YOY', 'US.PPI.SA.MOM']) {
+      expect(calendarInterpretationTier({ importance: 'medium', metricKey }), metricKey).toBe('auto')
+      const { result, invoke } = await generateWith({ importance: 'medium', metricKey })
+      expect(result.state, metricKey).toBe('ready')
+      expect(invoke).toHaveBeenCalledTimes(1)
+    }
+  })
+
   it('high 不受影响：仍是 auto，哪怕指标没有分级', async () => {
     const { result } = await generateWith({ importance: 'high', metricKey: 'US.SOMETHING.UNTIERED' })
     expect(result.state).toBe('ready')

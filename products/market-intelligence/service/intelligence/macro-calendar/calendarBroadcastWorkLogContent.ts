@@ -198,6 +198,12 @@ function objectDisplayOf(objects: readonly string[] | undefined, single: string 
   const names = (objects ?? (single === undefined ? [] : [single]))
     .map((name) => name.trim())
     .filter((name) => name !== '')
+    /**
+     * **同名只留一条**（用户 2026-12-14 截图「批发物价指数 + 批发物价指数」）。
+     * 新写的批已经在 `objectNamesMergedOf` 里合并并标了测度；这里挡的是**老行**——
+     * `object_names_json` 里存着两个一模一样的名字，读口不该把它们拼两遍。
+     */
+    .filter((name, index, all) => all.indexOf(name) === index)
   if (names.length === 0) return undefined
   if (names.length <= 3) return names.join(' + ')
   return `${names[0]} 等 ${names.length} 条`

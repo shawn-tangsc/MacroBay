@@ -13,6 +13,7 @@ import { CALENDAR_EVENT_UPCOMING_EVENT_ID, registerCalendarEventReminderJob }
 import type { CalendarBroadcastEvent } from './calendarReleaseBroadcast'
 import { wireCalendarBroadcastWorkLog } from './calendarBroadcastWorkLogWiring'
 import { calendarBroadcastWorkLogContentOfRecordedRow } from './calendarBroadcastWorkLogContent'
+import { objectNamesMergedOf } from './calendarReleaseBroadcast'
 import { createWorkLogStore } from '../store/workLogStore'
 import { createWorkLogWritePoints } from '../store/workLogWritePoints'
 
@@ -32,10 +33,11 @@ const ACCEPTED_AND_PUSHED = {
 }
 
 /** 同刻、不同国家：2026-12-14 15:05 那一拍的真实现场。 */
-function eventOf(countryCode: string, title: string): CalendarBroadcastEvent {
+function eventOf(countryCode: string, title: string, metricKey?: string): CalendarBroadcastEvent {
   return {
-    eventKey: `observation-${countryCode}`, title,
+    eventKey: `observation-${metricKey ?? countryCode}`, title,
     countryName: countryCode, countryCode,
+    ...(metricKey === undefined ? {} : { metricKey }),
     // 16:05 发布、此刻 15:05 → 落在 60 分钟档。
     scheduledAt: '2026-12-14T16:05:00.000Z', importance: 'high', tier: 2, instantKind: 'start'
   }
@@ -89,6 +91,50 @@ describe('同刻多国：各推各的，不再被平台合并成一条', () => {
     const keys = h.submit.mock.calls.map((call) => dedupeKeyOf(call[0]))
     expect(keys).toHaveLength(2)
     expect(keys[0]).toBe(keys[1])
+  })
+})
+
+/**
+ * **同场同名两测度**（用户 2026-12-14 截图「批发物价指数 + 批发物价指数」）：
+ * PPI 的年率与月率显示名相同，直接并起来就是同一个名字写两遍。
+ * 判据：合并成一条、测度不同就标出来；顺序按发布顺序，不按字典序。
+ */
+describe('对象格：同名合并、测度标注', () => {
+  it('同名双测度 → 一条并标（年率/月率）；同名同测度 → 一条；不同名 → 各自一条', () => {
+    expect(objectNamesMergedOf([
+      { objectName: '批发物价指数', title: '批发物价指数 · 德国', measure: '年率' },
+      { objectName: '批发物价指数', title: '批发物价指数 · 德国', measure: '月率' }
+    ])).toEqual(['批发物价指数（年率/月率）'])
+    // 两个测度相同（或都没测度）：只留一条，不加括号。
+    expect(objectNamesMergedOf([
+      { objectName: 'CPI 年率', title: 'a', measure: '年率' },
+      { objectName: 'CPI 年率', title: 'b', measure: '年率' }
+    ])).toEqual(['CPI 年率'])
+    expect(objectNamesMergedOf([
+      { objectName: 'CPI 年率', title: 'a' }, { objectName: '核心 CPI 年率', title: 'b' }
+    ])).toEqual(['CPI 年率', '核心 CPI 年率'])
+  })
+
+  it('一场发布真的产出合并后的对象名（走播报那一跳，不只测辅助函数）', async () => {
+    const h = harness([
+      // 同一国家、同一时刻、同一个显示名，两个测度（真库里 PPI 年率/月率就是这样）。
+      eventOf('DE', '批发物价指数', 'DE.PPI.NSA.YOY'),
+      eventOf('DE', '批发物价指数', 'DE.PPI.SA.MOM')
+    ] as never)
+    await h.job.runOnce()
+    const recorded = h.recordBroadcast.mock.calls[0]?.[0] as { objectNames: readonly string[] }
+    expect(recorded.objectNames).toEqual(['批发物价指数（年率/月率）'])
+    // 对象格拼出来之后也不许出现两个一样的名字。
+    const object = String((recorded as never as { objectNames: string[] }).objectNames.join(' + '))
+    expect(object).not.toBe('批发物价指数 + 批发物价指数')
+  })
+
+  it('老行（object_names_json 里存着重复名）读口也不拼两遍', () => {
+    const content = calendarBroadcastWorkLogContentOfRecordedRow({
+      items: ['批发物价指数 · 德国'], scheduledAt: '2026-12-14T16:05:00.000Z',
+      objectNames: ['批发物价指数', '批发物价指数'], slot: '1h', itemKeys: ['uuid-de']
+    })
+    expect(content.titleParams.object).toBe('批发物价指数')
   })
 })
 

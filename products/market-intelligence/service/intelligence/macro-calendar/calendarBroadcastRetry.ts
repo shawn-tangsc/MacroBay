@@ -4,7 +4,7 @@ import { buildCalendarBroadcastRequest, type CalendarEventReminderDeps }
   from './calendarEventReminderJob'
 import { calendarBroadcastDelivery } from './calendarBroadcastDelivery'
 import { calendarBroadcastDedupeKey, calendarBroadcastItemsOf,
-  calendarBroadcastRemainingMinutes } from './calendarReleaseBroadcast'
+  calendarBroadcastRemainingMinutes, objectNamesMergedOf } from './calendarReleaseBroadcast'
 import type { CalendarReminderEventRead } from './registerCalendarEventReminder'
 
 /**
@@ -160,6 +160,7 @@ function workLogFactsOf(
 }
 
 /** 纯指标名（不带国家）：殿上 `object` 只取它；没有就不给，渲染侧落 `objectMissing`。 */
-function objectNamesOf(items: readonly { objectName?: string }[]): readonly string[] {
-  return items.flatMap((item) => item.objectName === undefined ? [] : [item.objectName])
+function objectNamesOf(items: readonly { objectName?: string; title: string; measure?: string }[]): readonly string[] {
+  // 合并同名、标测度：与自动播报**同一处**规则（`objectNamesMergedOf`），不各写一份。
+  return objectNamesMergedOf(items)
 }
