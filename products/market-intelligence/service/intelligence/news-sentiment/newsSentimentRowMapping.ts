@@ -112,6 +112,11 @@ export function scoringJsonOf(record: NewsSentimentRecord): string | null {
     if (grade[key] !== undefined) out[key] = grade[key]
   }
   if (grade.score !== undefined) out.score = grade.score
+  // 每项依据：原样写，空串不写（空串读起来像「写了但没内容」）。
+  for (const key of ['s1Reason', 's2Reason', 's3Reason', 's4Reason'] as const) {
+    const value = grade[key]
+    if (typeof value === 'string' && value.trim().length > 0) out[key] = value
+  }
   if (grade.magnitude !== undefined) out.magnitude = grade.magnitude
   if (grade.systemic !== undefined) out.systemic = grade.systemic
   if (grade.sensitivity !== undefined) out.sensitivity = grade.sensitivity
@@ -142,12 +147,19 @@ function impactGradeOfJson(value: unknown): Pick<NewsSentimentRecord, 'impactGra
     typeof raw.magnitude === 'number' && Number.isInteger(raw.magnitude) && raw.magnitude >= 1 && raw.magnitude <= 10
       ? raw.magnitude
       : undefined
+  const reasonOf = (value: unknown): string | undefined =>
+    typeof value === 'string' && value.trim().length > 0 ? value : undefined
+  const s1Reason = reasonOf(raw.s1Reason)
+  const s2Reason = reasonOf(raw.s2Reason)
+  const s3Reason = reasonOf(raw.s3Reason)
+  const s4Reason = reasonOf(raw.s4Reason)
   const systemic = typeof raw.systemic === 'boolean' ? raw.systemic : undefined
   const sensitivity =
     raw.sensitivity === 'high' || raw.sensitivity === 'medium' || raw.sensitivity === 'low' ? raw.sensitivity : undefined
   if (
     s1 === undefined && s2 === undefined && s3 === undefined && s4 === undefined &&
-    score === undefined && magnitude === undefined && systemic === undefined && sensitivity === undefined
+    score === undefined && magnitude === undefined && systemic === undefined && sensitivity === undefined &&
+    s1Reason === undefined && s2Reason === undefined && s3Reason === undefined && s4Reason === undefined
   ) return {}
   return {
     impactGrade: {
@@ -156,6 +168,10 @@ function impactGradeOfJson(value: unknown): Pick<NewsSentimentRecord, 'impactGra
       ...(s3 === undefined ? {} : { s3 }),
       ...(s4 === undefined ? {} : { s4 }),
       ...(score === undefined ? {} : { score }),
+      ...(s1Reason === undefined ? {} : { s1Reason }),
+      ...(s2Reason === undefined ? {} : { s2Reason }),
+      ...(s3Reason === undefined ? {} : { s3Reason }),
+      ...(s4Reason === undefined ? {} : { s4Reason }),
       ...(magnitude === undefined ? {} : { magnitude }),
       ...(systemic === undefined ? {} : { systemic }),
       ...(sensitivity === undefined ? {} : { sensitivity })

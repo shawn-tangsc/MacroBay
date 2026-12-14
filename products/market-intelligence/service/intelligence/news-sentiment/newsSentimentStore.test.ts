@@ -832,13 +832,22 @@ describe('v16/v17 · scoring_json 与 strength 可空（迁移跑过线上库后
     const dir = mkdtempSync(join(tmpdir(), 'mi-news-grade-'))
     const file = join(dir, 'news.sqlite')
     const store = createNewsSentimentSqliteStore(file)
-    store.upsertSentiment(sentiment({ impactGrade: { score: 20, magnitude: 8, systemic: true, sensitivity: 'high' } }))
+    const grade = {
+      s1: 3, s2: 2, s3: 1, s4: 1, score: 20, magnitude: 8,
+      s1Reason: '涉及 12 亿美元', s2Reason: '一个板块',
+      systemic: true, sensitivity: 'high' as const
+    }
+    store.upsertSentiment(sentiment({ impactGrade: grade }))
     const check = new DatabaseSync(file)
     const raw = (check.prepare('select scoring_json from news_sentiment where item_id = ?').get('item-a') as { scoring_json?: string }).scoring_json
     check.close()
-    expect(JSON.parse(String(raw))).toEqual({ score: 20, magnitude: 8, systemic: true, sensitivity: 'high' })
-    expect(store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')?.impactGrade)
-      .toEqual({ score: 20, magnitude: 8, systemic: true, sensitivity: 'high' })
+    // 四项依据原样写进 scoring_json（没写依据的项不出现该键）。
+    expect(JSON.parse(String(raw))).toEqual({
+      s1: 3, s2: 2, s3: 1, s4: 1, score: 20, magnitude: 8,
+      s1Reason: '涉及 12 亿美元', s2Reason: '一个板块',
+      systemic: true, sensitivity: 'high'
+    })
+    expect(store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')?.impactGrade).toEqual(grade)
     rmSync(dir, { recursive: true, force: true })
   })
 

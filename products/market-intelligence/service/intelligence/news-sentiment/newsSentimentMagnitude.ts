@@ -24,6 +24,14 @@ export type NewsMagnitudeChecklist = Readonly<{
   s4?: number
   /** 加总结果 0–30（由本模块算出，不许外部写）。 */
   score?: number
+  /**
+   * 每项那句依据（模型原话，**原样存、不改写不截断**）：详情页要能说清「为什么是 2 分」。
+   * 模型没写就不出现该键——不写空串（空串读起来像「写了但没内容」）。
+   */
+  s1Reason?: string
+  s2Reason?: string
+  s3Reason?: string
+  s4Reason?: string
 }>
 
 export type NewsMagnitude = Readonly<

@@ -285,6 +285,11 @@ export async function scoreWithFieldQuestions(input: {
         ...(parsed.s3 === undefined ? {} : { s3: parsed.s3 }),
         ...(parsed.s4 === undefined ? {} : { s4: parsed.s4 }),
         ...(synthesized === undefined ? {} : synthesized),
+        // 每项依据原样带上（模型怎么写就怎么存）；没写就不出现这一键。
+        ...(parsed.evidences?.s1 === undefined ? {} : { s1Reason: parsed.evidences.s1 }),
+        ...(parsed.evidences?.s2 === undefined ? {} : { s2Reason: parsed.evidences.s2 }),
+        ...(parsed.evidences?.s3 === undefined ? {} : { s3Reason: parsed.evidences.s3 }),
+        ...(parsed.evidences?.s4 === undefined ? {} : { s4Reason: parsed.evidences.s4 }),
         ...(parsed.systemic === undefined ? {} : { systemic: parsed.systemic }),
         ...(parsed.sensitivity === undefined ? {} : { sensitivity: parsed.sensitivity })
       }

@@ -38,6 +38,11 @@ const scoringFields = [
   { field: 'magnitude_s3', kind: 'number', label: '结构性' },
   { field: 'magnitude_s4', kind: 'number', label: '罕见度' },
   { field: 'magnitude_score', kind: 'number', label: '量级总分' },
+  // 每项依据（模型原话，原样）：详情页「为什么是这一项分」要能直接读。
+  { field: 'magnitude_s1_reason', kind: 'text', label: '规模依据' },
+  { field: 'magnitude_s2_reason', kind: 'text', label: '波及范围依据' },
+  { field: 'magnitude_s3_reason', kind: 'text', label: '结构性依据' },
+  { field: 'magnitude_s4_reason', kind: 'text', label: '罕见度依据' },
   { field: 'systemic', kind: 'boolean', label: '是否系统节点' },
   { field: 'sensitivity', kind: 'text', label: '市场敏感度' },
   { field: 'audience', kind: 'text', label: '谁最关心' },
