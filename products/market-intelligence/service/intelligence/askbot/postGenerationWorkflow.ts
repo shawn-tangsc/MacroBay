@@ -31,7 +31,7 @@ import { readJudgementOf } from './postGenerationJudgement'
 import { PUBLISH_VERDICT_PATTERN, draftReadyOf, publishedReceiptOf, reviewVerdictOf } from './postGenerationReview'
 import { channelMaterialOf, materialSourceOf, materialUsableOf, type PostGenerationMaterial } from './postGenerationMaterial'
 import { refuseStaleOf } from './postGenerationStaleGate'
-import { materialSheetOf, outlineOf, prepOfCardAndOutline, reviewRecordOf } from './postGenerationTraceFields'
+import { materialSheetOf, outlineOf, prepOfCardAndOutline, receiptSnapshotOfStep, reviewRecordOf, stepNamedOf } from './postGenerationTraceFields'
 import { parsedDeliveryFieldsOf } from '../../../contracts/postGenerationDeliveryFields'
 import { deliveryPayloadOf, judgementPayloadOf } from './postGenerationRunFields'
 import { POSTGEN_HARD_LIMIT_SECONDS, giveUpReasonOf } from './postGenerationDeadline'
@@ -52,7 +52,7 @@ import {
   type PrepItemName
 } from '../../../contracts/postGenerationItems'
 import { postOf } from '../../../contracts/postGenerationPost'
-import { postOfRunStepsOf } from './postGenerationPostOf'
+import { postSnapshotOfRunStepsOf } from './postGenerationPostOf'
 import { plainPhoneText, postGenerationNotificationOf } from './postGenerationNotifier'
 import { CHIEF_NAME } from '@platform/desktop/main/bypassEmbed/bypassEmbedDsBotNames'
 import { pushFinishOnce } from './postGenerationDelivery'
@@ -400,6 +400,8 @@ export function createPostGenerationRunner(input: Readonly<{
         draft: reviewRecordOf('draft', textOfNamed(current, '审正文')),
         title: reviewRecordOf('title', textOfNamed(current, '审标题'))
       },
+      // 回执六项快照（契约 §4.2）：按步名从「正文」棒取 fields.回执；没有正文步 null，没交六键全 null。
+      receipt: receiptSnapshotOfStep(stepNamedOf(current.steps, '正文')),
       /** 第 ⓪ 步取到的申猴判读：冻进记录，下游只读（拿不到就是 unavailable + 四值原因码，不编）。 */
       judgement: judgementPayloadOf(judgement),
       ...((parsedReview) => (Object.keys(parsedReview).length === 0 ? {} : { review: parsedReview }))(parseReviewOf(stepAt(current, 10)?.data ?? '')),
@@ -408,8 +410,8 @@ export function createPostGenerationRunner(input: Readonly<{
       ...(request?.readerMessage === undefined ? {} : { reader: Object.freeze({ message: request.readerMessage }) }),
       // 交接按**步骤顺序**写（同一个人出现多步），不按成员表顺序；写手那几步写真名，不写占位。
       handover: (workflow.steps ?? []).map((step) => step.actor.name).join(' → '),
-      // 成品取这份：正文优先结构化 fields.正文，标题走 postOf（详见 postGenerationPostOf）。
-      post: postOfRunStepsOf(current.steps),
+      // 成品快照（契约 §4.3）：只从结构化字段来，老记录回落旧解析（详见 postGenerationPostOf）。
+      post: postSnapshotOfRunStepsOf(current.steps),
       ok: current.ok,
       detail: current.detail,
       seconds: current.seconds,

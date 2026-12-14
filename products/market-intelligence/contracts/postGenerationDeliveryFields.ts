@@ -47,7 +47,7 @@ export const DELIVERY_FIELD_KEYS: Readonly<Record<string, readonly string[]>> = 
   正文: Object.freeze(['正文', '回执']),
   审正文: Object.freeze(['verdict', 'reason', 'round']),
   标题: Object.freeze(['title']),
-  审标题: Object.freeze(['verdict', 'reason', 'round'])
+  审标题: Object.freeze(['verdict', 'reason', 'round', 'title'])
 })
 
 /**
@@ -97,6 +97,9 @@ export function parsedDeliveryFieldsOf(step: string, data: string): Readonly<Rec
     out.verdict = parsed.verdict ?? null
     out.reason = parsed.reason ?? null
     out.round = parsed.rounds ?? null
+    // 审标题的成品标题只认**显式提交**（技能要求把最终要发的标题写进 fields.title）；
+    // 原文里认不出来就是 null，不拿候选/正文反推。
+    if (step === '审标题') out.title = null
   } else if (step === '正文') {
     // 2026-12-14：正文拆成结构化字段（交付物与交付话术分开）；这里按同一套结构标记回读，
     // 取不到就 null——不拿「已交：」「改动说明：」这些附注凑。

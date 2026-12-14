@@ -17,7 +17,8 @@ import type { GroupTaskRun } from '@platform/desktop/main/bypassEmbed/bypassEmbe
 
 import { allAgentRoles } from '../../../contracts/agentRoles'
 import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../../../contracts/notificationEventKeys'
-import { draftBodyOfStep, plainPostText, postBodyOfStep, postOf, splitPostOf } from '../../../contracts/postGenerationPost'
+import { plainPostText, postBodyOfStep, splitPostOf } from '../../../contracts/postGenerationPost'
+import { postSnapshotOfRunStepsOf } from './postGenerationPostOf'
 import type { PostGenerationMaterial } from './postGenerationMaterial'
 
 // 切分与清洗只有一份（contracts），这里沿用旧名字给调用方与用例，行为不变。
@@ -43,18 +44,6 @@ export function channelPlainTextOf(text: string): string {
 
 export const POST_GENERATION_EVENT_TYPE_ID = MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.postGenerationResult
 
-/** 按**步骤名**取那一棒（2026-12-13 按步排队后，同一个人多步，不能再按成员或下标取）。 */
-const stepNamedOf = (run: GroupTaskRun, name: string): GroupTaskRun['steps'][number] | undefined =>
-  run.steps.find((step) => step.name === name)
-/** 写手那一摊：标题那一步在前（用户 2026-12-13 定稿：正文与标题分两步），正文在后。 */
-const draftRawOf = (run: GroupTaskRun): string => {
-  const title = stepNamedOf(run, '标题')?.data ?? ''
-  const body = stepNamedOf(run, '正文')?.data ?? ''
-  return [title, body].filter((part) => part.trim() !== '').join('\n') || (run.steps.at(-1)?.data ?? '')
-}
-/** 最终结论取**审标题**那一棒（正文与标题分两次审，标题审过才算完）。 */
-const reviewRawOf = (run: GroupTaskRun): string => stepNamedOf(run, '审标题')?.data ?? stepNamedOf(run, '审稿')?.data ?? ''
-
 /**
  * 推送的**发送者头**（用户 2026-12-14：巳蛇推的帖子要像酉鸡那样带头像与名称）：
  * `🐍 巳蛇 · 新闻编辑部`。emoji 与完整显示名都取角色表那一份（`zodiac-snake`），不手写死。
@@ -70,7 +59,8 @@ export function postGenerationSenderHeadOf(): string {
 
 /** 推送标题：**帖子标题**（巳蛇那棒单独起的）；取不到回落旧切法，再取不到回落新闻原标题（不编标题）。 */
 export function postGenerationTitleOf(run: GroupTaskRun, material: PostGenerationMaterial): string {
-  const { title } = postOf(draftRawOf(run), reviewRawOf(run))
+  // 成品只读**同一份快照**（契约 §4.3）：structured 优先，老记录 legacy 兜底；这里不再另解析 steps。
+  const { title } = postSnapshotOfRunStepsOf(run.steps)
   return title !== '' ? title : material.title
 }
 
@@ -84,9 +74,8 @@ export function postGenerationBodyOf(run: GroupTaskRun, input: Readonly<{
   if (input.delivered) {
     // 推送只给**帖子本身**（用户 2026-12-14：要复制正文发出去，中间夹一句「结论：可发」很碍事）。
     // 推送出口按渠道转纯文本一次（唯一例外）；记录里仍是原样。
-    // 有结构化 fields.正文 就用它（交付物与交付话术分开）；老记录回落按标记切。
-    const draftStep = run.steps.find((step) => step.name === '正文')
-    return draftBodyOfStep(draftStep) || postOf(channelPlainTextOf(draftRawOf(run)), reviewRawOf(run)).body
+    // 成品只读**同一份快照**（契约 §4.3）：structured 优先，老记录 legacy 兜底。
+    return postSnapshotOfRunStepsOf(run.steps).body
   }
   /**
    * 失败只给**一句**卡点（2026-12-13 真机：同一句写了两遍——`卡在 白鳞 · 选题 (第 1 棒) · 卡在 白鳞 · 选题（第 1 棒：没交选题判断）`）。

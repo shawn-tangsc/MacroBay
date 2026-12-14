@@ -1,32 +1,86 @@
 import { describe, expect, it } from 'vitest'
 
-import { postOfRunStepsOf } from './postGenerationPostOf'
+import { postSnapshotOfRunStepsOf } from './postGenerationPostOf'
 
-/** 记录里那份成品（payload.post）：正文优先结构化字段，标题仍走 postOf。 */
-describe('payload.post 取法：正文优先 fields.正文', () => {
-  const step = (index: number, data: string, fields?: Record<string, unknown>) => ({ index, data, ...(fields === undefined ? {} : { fields }) })
+/**
+ * 契约 §4.3（架构师 2026-12-14，用户「审核通过的正文和标题的上报要独立的，不要和其他的留痕项混在一起」）：
+ * `payload.post = { title, body, source }` **只从结构化字段来**，与 steps 原文／回执／素材分开；
+ * 老记录没有结构化字段才回落旧解析（只读侧兜底，不回写库）。
+ */
+const step = (name: string, data: string, fields?: Record<string, unknown>) => ({ name, data, ...(fields === undefined ? {} : { fields }) })
+const RECEIPT = '回执六项（不进正文）：\n爆点：x\n判断：y'
+const messyDraft = `【正文】\n（已按审正文意见改两处，重交本单记录）\n\n${RECEIPT}\n已交：墨鳞 · 观点评论 改过的【正文】，请 巳蛇 · 新闻编辑部 再审正文。`
 
-  it('正文那步有 fields.正文 → 用它（哪怕原文里混着改动说明与已交）', () => {
-    const steps = [
-      step(7, '【正文】\n麻了，正文。\n\n改动说明：改了。\n已交：请再审。', { 正文: '麻了，正文。\n\n第二段。' }),
-      step(9, '【标题】卧槽，标题一句'),
-      step(10, '【审标题】\n结论：过')
-    ]
-    expect(postOfRunStepsOf(steps)).toEqual({ title: '卧槽，标题一句', body: '麻了，正文。\n\n第二段。' })
+describe('payload.post 成品快照（契约 §4.3）', () => {
+  it('① 原文塞满「已交」「回执六项」，结构化干净 → 成品只等于结构化值，source structured', () => {
+    const snapshot = postSnapshotOfRunStepsOf([
+      step('正文', messyDraft, { 正文: '麻了，法院暂停了董事会权力。\n\n第二段。' }),
+      step('标题', '候选一堆', { title: '【标题】卧槽，钱还卡着' }),
+      step('审标题', '结论：过', { verdict: '过', title: '【标题】卧槽，钱还卡着' })
+    ])
+    expect(snapshot).toEqual({ title: '卧槽，钱还卡着', body: '麻了，法院暂停了董事会权力。\n\n第二段。', source: 'structured' })
   })
 
-  it('老记录没有字段 → 回落切法，仍切出干净正文与标题', () => {
-    const steps = [
-      step(7, '【正文】\n麻了，正文。\n\n改动说明：改了。\n已交：请再审。'),
-      step(9, '【标题】卧槽，标题一句'),
-      step(10, '【审标题】\n结论：过')
-    ]
-    const post = postOfRunStepsOf(steps)
-    expect(post.title).toBe('卧槽，标题一句')
-    expect(post.body).toBe('麻了，正文。')
+  it('② 只有正文结构化、没有标题字段 → title 空串，不切正文首行', () => {
+    const snapshot = postSnapshotOfRunStepsOf([step('正文', '【正文】\n第一行标题样式的句子。\n\n正文。', { 正文: '第一行标题样式的句子。\n\n正文。' })])
+    expect(snapshot.title).toBe('')
+    expect(snapshot.body).toBe('第一行标题样式的句子。\n\n正文。')
   })
 
-  it('没有正文那一步 → 正文空串（不推空稿由上层判）', () => {
-    expect(postOfRunStepsOf([step(9, '【标题】标题一句')]).body).toBe('')
+  it('③ 正文缺结构化、data 里有【正文】 → 回落取到，source legacy', () => {
+    const snapshot = postSnapshotOfRunStepsOf([
+      step('正文', '【正文】\n麻了，正文一段。\n\n改动说明：改了。\n已交：请再审。'),
+      step('标题', '【标题】卧槽，标题一句'),
+      step('审标题', '【审标题】\n结论：过')
+    ])
+    expect(snapshot.body).toBe('麻了，正文一段。')
+    expect(snapshot.title).toBe('卧槽，标题一句')
+    expect(snapshot.source).toBe('legacy')
+  })
+
+  it('④ 审标题.fields.title 与 标题.fields.title 不同 → 取审标题那条（审定优先）', () => {
+    const snapshot = postSnapshotOfRunStepsOf([
+      step('正文', '【正文】\n正文。', { 正文: '正文。' }),
+      step('标题', '候选', { title: '写手自选的那条' }),
+      step('审标题', '结论：过，改选候选2', { verdict: '过', title: '审定后的那条' })
+    ])
+    expect(snapshot.title).toBe('审定后的那条')
+    expect(snapshot.source).toBe('structured')
+  })
+
+  it('⑤ 正文/标题 steps 的 index 错位（3／11）仍取到（按步名，不按序号）', () => {
+    const steps = [
+      { index: 3, name: '正文', data: '【正文】\n正文。', fields: { 正文: '正文。' } },
+      { index: 11, name: '审标题', data: '结论：过', fields: { verdict: '过', title: '标题一句' } }
+    ]
+    // 反向证据：这两个 index 都不是原来的 7／10；改成按 index 取必然落空。
+    expect(postSnapshotOfRunStepsOf(steps)).toMatchObject({ title: '标题一句', body: '正文。', source: 'structured' })
+    expect(steps.find((candidate) => candidate.index === 7)).toBeUndefined()
+    expect(steps.find((candidate) => candidate.index === 10)).toBeUndefined()
+  })
+
+  it('⑥ 没有正文步 → post.body === ""（不拿标题棒原文当稿子）', () => {
+    expect(postSnapshotOfRunStepsOf([step('标题', '【标题】标题一句')])).toEqual({ title: '', body: '', source: 'structured' })
+    expect(postSnapshotOfRunStepsOf([]).body).toBe('')
+  })
+
+  it('⑦ 推送正文来自 post 快照（notifier 不再自己解析 steps）', async () => {
+    const { postGenerationNotificationOf } = await import('./postGenerationNotifier')
+    const run = {
+      workKey: 'postgen:x@t',
+      workflow: { workKeyPrefix: 'postgen', name: 'x', members: [], goal: '' },
+      roomId: 'room-1', roomName: 'x',
+      steps: [
+        { at: 't1', actor: '墨鳞', name: '正文', data: messyDraft, ms: 1, index: 7, fields: { 正文: '麻了，正文一段。' } },
+        { at: 't2', actor: '墨鳞', name: '审标题', data: '结论：过', ms: 1, index: 10, fields: { verdict: '过', title: '卧槽，标题一句' } }
+      ],
+      ok: true, detail: '', seconds: 1, nudges: 0, redos: 0, stuckAt: null
+    } as never
+    const material = { itemId: '', title: '素材标题', body: '素材正文', publishedAt: '' }
+    const body = String(postGenerationNotificationOf({ run, material, at: 't' }).rendered?.['zh-CN']?.body)
+    expect(body.split('\n')[0]).toBe('卧槽，标题一句')
+    expect(body).toContain('麻了，正文一段。')
+    expect(body).not.toContain('回执六项')
+    expect(body).not.toContain('已交')
   })
 })

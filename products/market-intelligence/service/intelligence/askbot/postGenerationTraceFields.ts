@@ -13,6 +13,7 @@ import {
   recheckVerdictOf,
   type PrepItemName
 } from '../../../contracts/postGenerationItems'
+import { parsedDeliveryFieldsOf } from '../../../contracts/postGenerationDeliveryFields'
 
 /** 素材单七项（苍鳞那一棒），顺序固定。 */
 export const MATERIAL_SHEET_NAMES = Object.freeze([
@@ -82,6 +83,67 @@ export function prepOfCardAndOutline(
     prep: Object.freeze({ ...fromCard, 逻辑大纲: outline === '' ? null : outline }),
     cardOutlineIgnored: cardOutline === '' ? null : cardOutline
   })
+}
+
+/** 按**步名**取那一棒（契约 §4.2：按步名，不按序号——认步偏一格也不许串）。 */
+export function stepNamedOf<T extends Readonly<{ name: string }>>(steps: readonly T[], name: string): T | undefined {
+  return steps.find((step) => step.name === name)
+}
+
+/** 回执六项（2026-12-14 用户「回执和正文给我分开放」），顺序固定。 */
+export const RECEIPT_NAMES = Object.freeze(['爆点', '判断', '依据', '反证', '失效条件', '身份'] as const)
+export type ReceiptName = typeof RECEIPT_NAMES[number]
+export type ReceiptSnapshot = Readonly<Record<ReceiptName, string | null>>
+
+const emptyReceipt = (): ReceiptSnapshot => {
+  const out: Record<string, string | null> = {}
+  for (const name of RECEIPT_NAMES) out[name] = null
+  return Object.freeze(out) as ReceiptSnapshot
+}
+
+/**
+ * `fields.回执` 的两种形态都收（契约 §4.2）：
+ * ```
+ * 对象 → 六键按名取，缺的 null（多出来的键丢掉）；
+ * 字符串 → 按行首项名拆（续行并入上一项），也认整行「｜」分隔；
+ * ```
+ * 认不出的位置一律 null，不从正文段落里猜。
+ */
+export function receiptItemsOf(value: unknown): ReceiptSnapshot {
+  if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+    const source = value as Record<string, unknown>
+    const out: Record<string, string | null> = {}
+    for (const name of RECEIPT_NAMES) {
+      const item = source[name]
+      out[name] = typeof item === 'string' && item.trim() !== '' ? item.trim() : null
+    }
+    return Object.freeze(out) as ReceiptSnapshot
+  }
+  if (typeof value !== 'string' || value.trim() === '') return emptyReceipt()
+  // 整行「｜」分隔：换成换行再按项名拆（项名在段首，值里的「｜」不受影响）。
+  const text = value.includes('｜') ? value.replace(/\s*｜\s*/gu, '\n') : value
+  return namedOf(text, RECEIPT_NAMES) as ReceiptSnapshot
+}
+
+/**
+ * `payload.receipt` 的唯一算法（2026-12-14 契约 §4.2）：从**步名＝正文**那一棒取 `fields.回执`。
+ *
+ * ```
+ * 没有「正文」步        → null（驳回/建群就失败/早停，详情画一行「暂无记录」）
+ * 有正文步、没交回执     → 六键全 null（详情逐行「未记录」）
+ * ```
+ * `fields` 是对象但没有「回执」键、或过渡期按标记认的那一棒没有结构化字段 → 回落
+ * `parsedDeliveryFieldsOf('正文', data).回执`（即【回执】段）再拆六项；**绝不从正文段落里猜**。
+ */
+export function receiptSnapshotOfStep(
+  step: Readonly<{ data: string; fields?: Readonly<Record<string, unknown>> }> | undefined
+): ReceiptSnapshot | null {
+  if (step === undefined) return null
+  const fromFields = step.fields === undefined ? undefined : step.fields['回执']
+  if (fromFields !== undefined) return receiptItemsOf(fromFields)
+  // 按同一张字段表回读（【回执】段）；没有就是六键全 null。
+  const parsed = parsedDeliveryFieldsOf('正文', step.data)?.['回执']
+  return parsed === undefined || parsed === null ? emptyReceipt() : receiptItemsOf(parsed)
 }
 
 export type ReviewRecord = Readonly<{ verdict: string | null; reason: string | null; rounds: number | null }>
