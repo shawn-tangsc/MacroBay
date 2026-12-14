@@ -9,8 +9,8 @@ export type ReportedFinishStatus = 'succeeded' | 'failed' | 'refused'
 
 export type ReportedFinish = Readonly<{
   status: ReportedFinishStatus
+  /** 一句人话结论；驳回／失败时这句就是推给读者的正文（成功时正文从记录的 payload.post 取）。 */
   detail: string
-  push?: Readonly<{ title: string; body: string }>
   at: number
 }>
 
@@ -28,7 +28,54 @@ export function reportedFinishOf(workKey: string): ReportedFinish | undefined {
   return reports.get(workKey)
 }
 
-/** 用例用：清空。 */
+/**
+ * 兜底收口（用户 2026-12-14：「report_finished 小道童也要兜底，如果前面业务调用没成功，
+ * 小道童就要兜底调用」）：
+ *
+ * 业务侧没上报、这一单在运行时台账里根本查不到（进程重启、记录没挂上）时，允许**小道童**用自己的
+ * `report_finished` 把这单结束掉——只代劳「上报」这一步：稿子取群里最后一版原文，记录仍挂业务线属主，
+ * 不改稿、不换署名（`fallback.by` 只是记下是谁代报的）。
+ */
+export type FallbackFinishRequest = Readonly<{
+  /** 群名（原样）：兜底定位与幂等键都用它。 */
+  roomName: string
+  status: ReportedFinishStatus
+  /** 一句人话结论（失败／驳回时就是推给读者的正文）。 */
+  detail: string
+  /** 群里最后一版正文**原文**（逐字，不清洗）。 */
+  body: string
+  at: number
+}>
+
+export type FallbackFinishResult =
+  | Readonly<{ ok: true; order: string; duplicate: boolean }>
+  | Readonly<{ ok: false; reason: string }>
+
+export type FallbackFinishPort = (request: FallbackFinishRequest) => FallbackFinishResult
+
+let fallbackPort: FallbackFinishPort | null = null
+/** 已经兜底收口过的群名 → 单号（幂等：同一单只补一条记录）。 */
+const closedRooms = new Map<string, string>()
+
+/** 产品启动时注册一次（记录写入归产品）；不注册时工具如实回「未接线」，不假装收下。 */
+export function setFallbackFinishPort(next: FallbackFinishPort | null): void {
+  fallbackPort = next
+}
+
+export function fallbackFinishOf(request: FallbackFinishRequest): FallbackFinishResult {
+  const room = request.roomName.trim()
+  if (room === '') return { ok: false, reason: 'no-room' }
+  const done = closedRooms.get(room)
+  if (done !== undefined) return { ok: true, order: done, duplicate: true }
+  if (fallbackPort === null) return { ok: false, reason: 'not-wired' }
+  const result = fallbackPort(request)
+  if (result.ok) closedRooms.set(room, result.order)
+  return result
+}
+
+/** 用例用：清空（含兜底幂等表与端口）。 */
 export function forgetReportedFinishesForTest(): void {
   reports.clear()
+  closedRooms.clear()
+  fallbackPort = null
 }
