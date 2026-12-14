@@ -30,7 +30,7 @@ import {
 import { discordUserAgent } from '../../../ai/agent-platform/channels/discord/discordUserAgent'
 import { resolveActiveProxy } from '../../../network/activeProxyState'
 import { assembleChannelImageWiring } from './channelImageAssembly'
-import { channelAttachmentOnlyTurn } from '../channelAttachmentTurnText'
+import { channelAttachmentOnlyTurn, channelTextWithAttachmentsTurn } from '../channelAttachmentTurnText'
 import { channelFailureText } from '../channelFailureText'
 import { createChannelReplyContext } from '../channelReplyContextAssembly'
 import { recordRuntimeLifecycle } from '../../../ai/agent-platform/channels/channelRuntimeLifecycle'
@@ -235,6 +235,8 @@ export function createChannelsAndJobs(ports: ChannelsAndJobsPorts) {
     log: (event, fields) => log('info', event, fields ?? {}),
     // 只带图、没有配文：气泡给读者一句「收到」，模型另拿「只有引用、没有画面」的约束。
     attachmentsOnlyTurn: async (attachments) => channelAttachmentOnlyTurn((await settingsStore.get()).language, attachments),
+    // 带配文 + 附件（用户 2026-12-14 真机）：气泡仍是读者原话，模型那一轮追加附件引用行。
+    attachmentsWithTextTurn: async (text, attachments) => channelTextWithAttachmentsTurn((await settingsStore.get()).language, text, attachments),
     // 手机「回复某条推送」：把来源角色 + 原文作为事实交给默认角色判断（用户 2026-12-06）。
     // 查不到来源也要给一句、照常作答；路由不动。
     replyContext: createChannelReplyContext({

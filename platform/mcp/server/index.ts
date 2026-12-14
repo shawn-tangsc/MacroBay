@@ -3,7 +3,9 @@ export type {
   McpServerInfo,
   McpServerTool,
   McpToolCallResult,
-  McpToolTextContent
+  McpToolTextContent,
+  McpToolImageContent,
+  McpToolContent
 } from './mcpServerTypes'
 export {
   MCP_HTTP_PATH,

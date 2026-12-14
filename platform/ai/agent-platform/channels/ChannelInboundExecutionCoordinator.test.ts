@@ -367,11 +367,64 @@ describe('ChannelInboundExecutionCoordinator', () => {
       return turns
     }
 
-    // 有配文：逐字照旧，不追加附件说明（改了会让每一轮历史消息都变样）。
-    await expect(send({ providerMessageKey: 'm-2', providerUserKey: 'u-1', text: '看图', attachments: [{ kind: 'image', stableRef: 'qq:file:stable-2', name: null, mimeType: 'image/png', sizeBytes: 1 }] }))
+    // 无配文附件：模型那一轮逐字不变（不追加任何附件说明）。
+    await expect(send({ providerMessageKey: 'm-2', providerUserKey: 'u-1', text: '看图', attachments: [] }))
       .resolves.toEqual([{ text: '看图' }])
     // 既没文字也没附件：本来就没有东西可转述，保持原样（不在这一笔里改它）。
     await expect(send({ providerMessageKey: 'm-3', providerUserKey: 'u-1', text: null, attachments: [] })).resolves.toEqual([{ text: '' }])
+  })
+
+  it('adds attachment references to the model turn when text and attachments arrive together, keeping the reader bubble text', async () => {
+    const payload = {
+      providerMessageKey: 'm-img',
+      providerUserKey: 'u-1',
+      text: '让巳蛇基于目前的戌狗驾驶舱出一个稿子',
+      attachments: [{
+        kind: 'image',
+        stableRef: 'telegram:file:abc',
+        name: null,
+        mimeType: 'image/jpeg',
+        sizeBytes: 1024,
+        capture: { state: 'stored', fileRef: 'sha256:abc' }
+      }]
+    }
+    const turns: Array<{ text: string; displayText?: string }> = []
+    const inbound = {
+      admitDispatch: vi.fn(() => ({ ...claim, conversationId: 'conversation-a', ciphertext: new TextEncoder().encode(JSON.stringify(payload)), keyRef: 'ref', keyRevision: 1 })),
+      getConversationBinding: vi.fn(() => ({ agentId: 'agent-a', sessionId: 'session-a', conversationHash: 'hash-a' })),
+      finalizeDispatch: vi.fn(() => true),
+      renewDispatchLease: vi.fn((value) => value),
+      dispatchConversationId: vi.fn(() => 'conversation-a')
+    }
+    const coordinator = new ChannelInboundExecutionCoordinator({
+      inbound: inbound as never,
+      delivery: { deliverStreamFinal: vi.fn(async () => ({ status: 'delivered' })) } as never,
+      cipher: {
+        decrypt: async (input: { ciphertext: Uint8Array }) => input.ciphertext,
+        encrypt: async () => ({ ciphertext: new Uint8Array([1]), keyRef: 'ref', keyRevision: 1 })
+      } as never,
+      runtime: {
+        sendMessage: vi.fn(async (request: { text: string; displayText?: string }) => {
+          turns.push({ text: request.text, ...(request.displayText === undefined ? {} : { displayText: request.displayText }) })
+          return { assistantMessage: { data: { parts: [{ type: 'text', text: 'ok' }] } }, state: {} }
+        })
+      } as never,
+      attachmentsWithTextTurn: (text: string, attachments: readonly { kind: string; mimeType: string; stableRef: string }[]) => ({
+        displayText: text,
+        text: `${text}\n[attachments]\n${attachments.map((attachment) => `附件：${attachment.kind} ${attachment.mimeType} ref=${attachment.stableRef}（用 mcp__macrobay__read_channel_attachment 按 ref 读）`).join('\n')}`
+      }),
+      runs: { get: vi.fn(() => null), start: vi.fn(() => true), complete: vi.fn(), markResult: vi.fn() } as never
+    })
+    await expect(coordinator.execute(claim)).resolves.toBe('completed')
+    expect(turns).toHaveLength(1)
+    expect(turns[0]?.displayText).toBe('让巳蛇基于目前的戌狗驾驶舱出一个稿子')
+    expect(turns[0]?.text).toContain('让巳蛇基于目前的戌狗驾驶舱出一个稿子')
+    expect(turns[0]?.text).toContain('ref=telegram:file:abc')
+    expect(turns[0]?.text).toContain('mcp__macrobay__read_channel_attachment')
+    // 附件引用已登记：读图工具按 ref 能找到 capture/fileRef。
+    const { inboundAttachmentRefOf, forgetInboundAttachmentRefsForTest } = await import('./channelAttachmentRefs')
+    expect(inboundAttachmentRefOf('telegram:file:abc')?.capture).toEqual({ state: 'stored', fileRef: 'sha256:abc' })
+    forgetInboundAttachmentRefsForTest()
   })
 })
 

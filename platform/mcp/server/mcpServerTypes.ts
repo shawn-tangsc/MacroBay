@@ -12,9 +12,12 @@
  */
 
 export type McpToolTextContent = { type: 'text'; text: string }
+/** MCP 图片内容块（用户 2026-12-14）：DSH 侧按当前模型是否声明图片输入决定放行或投影成不可用说明。 */
+export type McpToolImageContent = { type: 'image'; data: string; mimeType: string }
+export type McpToolContent = McpToolTextContent | McpToolImageContent
 
 export type McpToolCallResult = {
-  content: McpToolTextContent[]
+  content: McpToolContent[]
   /** 结构化结果：调用方（DSH）能直接读，不用解 text。 */
   structuredContent?: Record<string, unknown>
   /** 失败标记：MCP 约定 `isError: true` 表示「这次调用失败了」，不是「结果为空」。 */

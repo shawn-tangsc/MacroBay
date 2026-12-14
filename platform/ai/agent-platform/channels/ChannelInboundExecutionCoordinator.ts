@@ -8,6 +8,7 @@ import { ChannelDeliveryService } from './ChannelDeliveryService'
 import type { ChannelDispatchRunRepository } from './ChannelDispatchRunRepository'
 import { markChannelSession } from '../runtime/channelToolApproval'
 import { attachChannelTurnMaterial, beginChannelTurn, endChannelTurn, type ChannelTurnMaterial } from './currentChannelTurn'
+import { rememberInboundAttachmentRefs } from './channelAttachmentRefs'
 
 type Timer = ReturnType<typeof setInterval>
 
@@ -169,6 +170,12 @@ export class ChannelInboundExecutionCoordinator {
      */
     attachmentsOnlyTurn?: (attachments: ChannelInboundPayload['attachments']) =>
       { text: string; displayText: string } | Promise<{ text: string; displayText: string }>
+    /**
+     * 带配文 + 附件（用户 2026-12-14 真机）：气泡仍是读者原话，**模型那一轮**追加附件引用行。
+     * 文本归注入方按读者语言写；这里只管「有附件时调用、没附件时逐字不动」。
+     */
+    attachmentsWithTextTurn?: (text: string, attachments: ChannelInboundPayload['attachments']) =>
+      { text: string; displayText: string } | Promise<{ text: string; displayText: string }>
     now?: () => Date
     leaseMs?: number
     setInterval?: (callback: () => void, intervalMs: number) => Timer
@@ -248,6 +255,8 @@ export class ChannelInboundExecutionCoordinator {
       }
 
       const payload = await this.decrypt(admitted)
+      // 附件引用登记：读图工具按 ref 来找 capture/fileRef（字节在内容寻址 store 里，这里只存引用）。
+      rememberInboundAttachmentRefs(payload.attachments ?? [])
       // 手机通道没有确认卡：分发前标记这个会话，工具审批直接收口，不排队等界面。
       markChannelSession(binding.sessionId)
       const turn = await this.turnInput(payload)
@@ -389,8 +398,22 @@ export class ChannelInboundExecutionCoordinator {
    * 既没文字也没附件时保持原样——那种消息本来就没有内容可转述。
    */
   private async turnInput(payload: ChannelInboundPayload): Promise<{ text: string; displayText?: string }> {
-    if (payload.text !== null && payload.text.trim().length > 0) return { text: payload.text }
-    if (payload.attachments.length === 0) return { text: payload.text ?? '' }
+    if (payload.text !== null && payload.text.trim().length > 0) {
+      // 没附件：逐字照旧（连 displayText 都不给，老行为不许变）。
+      const attachments = payload.attachments ?? []
+      if (attachments.length === 0) return { text: payload.text }
+      const composed = await this.deps.attachmentsWithTextTurn?.(payload.text, attachments)
+      if (composed !== undefined) return composed
+      // 没装文案端口时退成数据行（与只带附件那条同一套 ref 格式，不写硬编码人话）。
+      return {
+        text: [
+          payload.text,
+          ...attachments.map((attachment) => `${attachment.kind} ${attachment.mimeType} ref=${attachment.stableRef}`)
+        ].join('\n'),
+        displayText: payload.text
+      }
+    }
+    if ((payload.attachments ?? []).length === 0) return { text: payload.text ?? '' }
     // 两半分开：气泡只放读者那句话，模型额外拿到「只有引用、没有画面」的约束。
     const composed = await this.deps.attachmentsOnlyTurn?.(payload.attachments)
     if (composed !== undefined) return composed
