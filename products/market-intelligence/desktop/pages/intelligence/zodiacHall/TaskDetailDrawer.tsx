@@ -107,6 +107,7 @@ export function TaskDetailDrawer(props: Readonly<{
     return cardHeadAndSubjectOf({
       actorKey: item.actorKey,
       roleTitle,
+      titleKey: item.titleKey,
       titleParams: item.titleParams,
       resolve: resolveText,
       unavailable: [WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE]

@@ -60,7 +60,7 @@ export function ZodiacHallCard(props: ZodiacHallCardProps): ReactElement {
   const broadcastLine = broadcastSummaryLineOf(item)
   // 动作与句式的词表都在 i18n 一处；拼接在 zodiacHallCardLines（组件已到 500 行上限）。
   const { head: cardHead, subject: cardSubject } = cardHeadAndSubjectOf({
-    actorKey: item.actorKey, roleTitle: role?.title ?? item.actorKey,
+    actorKey: item.actorKey, roleTitle: role?.title ?? item.actorKey, titleKey: item.titleKey,
     titleParams: item.titleParams as Record<string, unknown> | undefined,
     resolve: set, unavailable: [WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE]
   })

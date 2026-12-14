@@ -163,6 +163,66 @@ export const CARD_ACTION_KEY_PREFIX = 'pages.intelligence.portal.dashboard.workL
 /** 第二行只用这一条共享句式：`「{object}」`——十二只同一句，动作已经在头行（用户 2026-12-12）。 */
 export const CARD_SUBJECT_KEY = 'pages.intelligence.portal.dashboard.workLog.hall.subject'
 
+/** 通用标题键：这一类的「动作」已经由生肖词表给，不从标题里再切（比如巳蛇的「发稿」）。
+ *  专用标题键（播报／取证／解读…）自己带着动作词，头行就跟它走（用户 2026-12-15）。 */
+const GENERIC_TITLE_SUFFIX = '.aiAction'
+
+/**
+ * 卡头动作词（用户 2026-12-15，第三次报同一处后定）：**优先用行自己的 `titleKey`**，
+ * 取不到才回落到 `hall.action.<生肖>`。
+ *
+ * 为什么不能按生肖写死一个词：同一只丑牛名下有播报、发布解读、网上取证三件事，
+ * 写死一个词就全显示「日程播报」，读者看不出这行到底做了什么。
+ *
+ * 怎么从标题里取动作：标题是「干支 · 场所 · 动作」或「干支 · 动作 · 对象」两种形状。
+ * 先剪「干支 · 场所」前缀、再剪对象（第二行已经画了对象），剩下第一段就是动作词。
+ * 三种情况**不当作动作词**、回落生肖词表：
+ * 1. 通用 `.aiAction` 标题——那一位的行业动作词由词表统一给（`发稿` 不是 `写帖`）；
+ * 2. 切出来的是「场所」（标题只有干支 · 场所 · 对象，没有动作）；
+ * 3. 切出来像日期/计数（`2026-12-15 版`、`要闻 3 / 事件 2`）——那不是动作。
+ */
+export function cardActionOf(input: Readonly<{
+  actorKey: string
+  roleTitle: string
+  titleKey?: string
+  titleParams?: Readonly<Record<string, unknown>>
+  resolve: (key: string, vars?: Record<string, string>) => string
+}>): string {
+  const suffix = input.actorKey.replace('zodiac-', '')
+  const fallbackKey = `${CARD_ACTION_KEY_PREFIX}.${suffix}`
+  const fallbackText = input.resolve(fallbackKey)
+  const fallback = fallbackText === fallbackKey ? '' : fallbackText.trim()
+  const titleKey = input.titleKey?.trim() ?? ''
+  if (titleKey === '' || titleKey.endsWith(GENERIC_TITLE_SUFFIX)) return fallback
+
+  const params: Record<string, string> = {}
+  for (const [name, value] of Object.entries(input.titleParams ?? {})) {
+    if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') params[name] = String(value)
+  }
+  const titleText = input.resolve(titleKey, params).trim()
+  if (titleText === '' || titleText === titleKey) return fallback
+
+  const role = input.roleTitle.trim()
+  const segments = role.split(' · ').map((part) => part.trim()).filter((part) => part !== '')
+  let rest = titleText
+  // ① 剪「干支 · 场所」；标题只有干支前缀时退一步只剪干支。
+  if (role !== '' && rest.startsWith(`${role} · `)) rest = rest.slice(role.length + 3)
+  else if (segments[0] !== undefined && rest.startsWith(`${segments[0]} · `)) rest = rest.slice(segments[0].length + 3)
+  // ② 剪对象尾巴（对象在第二行单独画，不许在动作词里再说一遍）。
+  const objectText = typeof input.titleParams?.object === 'string' ? input.titleParams.object.trim() : ''
+  if (objectText !== '' && rest.endsWith(objectText)) rest = rest.slice(0, rest.length - objectText.length)
+  rest = rest.replace(/[\s·]+$/u, '').trim()
+  if (rest === '') return fallback
+
+  const candidate = (rest.split(' · ')[0] ?? '').trim()
+  if (candidate === '') return fallback
+  // ③ 场所不是动作（「行情观察台」「事件监听台」这类，标题里没有第三段）。
+  if (segments[1] !== undefined && candidate === segments[1]) return fallback
+  // ④ 日期、计数片段不是动作；动作词只该是「网上取证」「发布解读」这种短语。
+  if (/[\d{}/]/u.test(candidate) || [...candidate].length > 12) return fallback
+  return candidate
+}
+
 /**
  * 一张卡的两行（用户 2026-12-11，抽出来只为让组件不再长）：
  * 第一行「干支 · 场所 · 动作」，第二行只有对象（没有对象整行不渲染）。
@@ -172,6 +232,8 @@ export const CARD_SUBJECT_KEY = 'pages.intelligence.portal.dashboard.workLog.hal
 export function cardHeadAndSubjectOf(input: Readonly<{
   actorKey: string
   roleTitle: string
+  /** 行自己的标题键：卡头动作词优先从它取（用户 2026-12-15）。 */
+  titleKey?: string
   titleParams?: Record<string, unknown>
   resolve: (key: string, vars?: Record<string, string>) => string
   unavailable: readonly string[]
@@ -190,12 +252,17 @@ export function cardHeadAndSubjectOf(input: Readonly<{
     return Object.freeze({ head: `小道童一卦 · ${action}`, subject: room === '' ? `${action}` : `「${room}」` })
   }
   const suffix = input.actorKey.replace('zodiac-', '')
-  const actionKey = `${CARD_ACTION_KEY_PREFIX}.${suffix}`
   const subjectKey = CARD_SUBJECT_KEY
-  const actionText = input.resolve(actionKey)
+  const actionText = cardActionOf({
+    actorKey: input.actorKey,
+    roleTitle: input.roleTitle,
+    ...(input.titleKey === undefined ? {} : { titleKey: input.titleKey }),
+    ...(input.titleParams === undefined ? {} : { titleParams: input.titleParams }),
+    resolve: input.resolve
+  })
   const subjectText = input.resolve(subjectKey)
   return Object.freeze({
-    head: cardHeadOf({ roleTitle: input.roleTitle, action: actionText === actionKey ? '' : actionText }),
+    head: cardHeadOf({ roleTitle: input.roleTitle, action: actionText }),
     subject: subjectText === subjectKey
       ? ''
       : cardSubjectOf({
