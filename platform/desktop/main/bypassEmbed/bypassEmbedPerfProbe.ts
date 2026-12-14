@@ -5,7 +5,7 @@
  *
  * 为什么必须有它（2026-12-13 量测）：那块视图看得见但不跑时 33.6%，隐藏时也不停；只看 `ps`
  * 永远分不清那是 rAF 环、定时器轮询、还是长任务重渲染。所以注入一段只读脚本，每 5 秒把
- * 三样东西打一行：本周期 rAF 次数、定时器调度次数、长任务条数（外加 DOM 节点数）。
+ * 帧数、页面自己的 rAF 请求数、定时器调度次数、DOM 变更条数、长任务、正在跑的动画、节点数打一行。
  *
  * **撤法（写在这里，别靠记）**：
  * 1. 默认就是关的——打包版（`isPackaged`）一律不开；开发期默认开，方便量；
@@ -14,7 +14,7 @@
  *    （建视图时的 `perf-probe-enabled` 一行、`did-finish-load` 里的 `injectPerfProbe()`、
  *    `console-message` 里转发 `view-console` 的那一段）。
  *
- * 它**不许改页面行为**：定时器只数调用次数、原样转发原函数与原返回值；不改 DOM、不改样式。
+ * 它**不许改页面行为**：定时器与 rAF 只计数、原样转发原函数与原返回值；不改 DOM、不改样式。
  */
 
 /** 页面侧打的每一行都以它开头；主进程按前缀识别，不看自然语言。 */
@@ -36,15 +36,33 @@ export function perfProbeEnabled(
 /**
  * 注入脚本。幂等（`__macrobayPerfProbe` 守着，SPA 内导航重复注入不会叠两份）。
  *
- * `timer` 数的是 setTimeout/setInterval 的**调度次数**，不是回调里干了多少活——它要回答的是
- * 「是不是有个轮询在空转」；`long` 是长任务条数（>50ms），回答「是不是每次唤醒都在重渲染」。
+ * **2026-12-14 教训：`raf` 会被误读成「每秒 100+ 个 rAF 回调」。** 它其实是我自己这条 vsync
+ * 链路的计数：`raf=300/5s` 恰好 60/s，只说明「页面在 60Hz 刷新」，与 CPU 无关；日志间隔被拖长时
+ * 会看到 511–772（仍是同一个 60/s，只是窗口变长）。所以字段全部改名，一个字段只回答一个问题：
+ *
+ * - `frames`：窗口内帧数（我这条链路）→ 60/s 就是 60Hz，掉到 20/s 说明页面在掉帧；
+ * - `pageRaf`：**页面自己**请求了多少次 rAF（≈60/s 说明它有个每帧循环；0 说明每帧都是 CSS 驱动）；
+ * - `timer`：setTimeout/setInterval 调度次数（轮询扇动），不含我自己的那一条；
+ * - `mut`：MutationObserver 记到的变更条数（重渲染强度；节点数不变也可能在重渲染）；
+ * - `long` / `ltmax`：>50ms 长任务条数与最长一条（毫秒）；
+ * - `anim`：正在跑的 CSS 动画「总数/无限个/首个名字」——无限动画里只有动 non-transform/opacity 的
+ *   才会每帧重绘（本仓那次 SMIL 事故就是这么烧起来的）；
+ * - `dom`：节点数（长会话会一直涨）。
  */
 export const BYPASS_EMBED_PERF_PROBE_JS = `(() => {
   if (window.__macrobayPerfProbe === true) return
   window.__macrobayPerfProbe = true
-  const state = { raf: 0, timer: 0, long: 0 }
-  const tick = () => { state.raf += 1; window.requestAnimationFrame(tick) }
-  try { window.requestAnimationFrame(tick) } catch (error) {}
+  const state = { frames: 0, pageRaf: 0, timer: 0, mut: 0, long: 0, ltMax: 0 }
+  const nativeRaf = window.requestAnimationFrame
+  const frame = () => { state.frames += 1; nativeRaf.call(window, frame) }
+  try { nativeRaf.call(window, frame) } catch (error) {}
+  // 数页面自己的 rAF 请求：我这条链路直接走 nativeRaf，不经过被包的 window.requestAnimationFrame。
+  try {
+    window.requestAnimationFrame = function (callback) {
+      state.pageRaf += 1
+      return nativeRaf.call(window, callback)
+    }
+  } catch (error) {}
   const originalTimeout = window.setTimeout
   const originalInterval = window.setInterval
   const wrap = (original) => function (...args) { state.timer += 1; return original.apply(this, args) }
@@ -53,15 +71,52 @@ export const BYPASS_EMBED_PERF_PROBE_JS = `(() => {
     window.setInterval = wrap(originalInterval)
   } catch (error) {}
   try {
-    new PerformanceObserver((list) => { state.long += list.getEntries().length }).observe({ entryTypes: ['longtask'] })
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) {
+        state.long += 1
+        if (entry.duration > state.ltMax) state.ltMax = Math.round(entry.duration)
+      }
+    }).observe({ entryTypes: ['longtask'] })
+  } catch (error) {}
+  try {
+    new MutationObserver((records) => { state.mut += records.length }).observe(document.documentElement, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      characterData: true
+    })
   } catch (error) {}
   originalInterval.call(
     window,
     () => {
-      const report = ${JSON.stringify(BYPASS_EMBED_PERF_PROBE_PREFIX)} + ' raf=' + state.raf + ' timer=' + state.timer + ' long=' + state.long + ' dom=' + document.querySelectorAll('*').length
-      state.raf = 0
+      let animTotal = 0
+      let animInfinite = 0
+      let animName = '-'
+      try {
+        const running = document.getAnimations().filter((entry) => entry.playState === 'running')
+        animTotal = running.length
+        for (const entry of running) {
+          const timing = entry.effect && entry.effect.getTiming ? entry.effect.getTiming() : undefined
+          const infinite = timing !== undefined && timing.iterations === Infinity
+          if (infinite) animInfinite += 1
+          if (animName === '-' && entry.animationName !== undefined) animName = entry.animationName
+        }
+      } catch (error) {}
+      const report = ${JSON.stringify(BYPASS_EMBED_PERF_PROBE_PREFIX)}
+        + ' frames=' + state.frames
+        + ' pageRaf=' + state.pageRaf
+        + ' timer=' + state.timer
+        + ' mut=' + state.mut
+        + ' long=' + state.long
+        + ' ltmax=' + state.ltMax
+        + ' anim=' + animTotal + '/' + animInfinite + '/' + animName
+        + ' dom=' + document.querySelectorAll('*').length
+      state.frames = 0
+      state.pageRaf = 0
       state.timer = 0
+      state.mut = 0
       state.long = 0
+      state.ltMax = 0
       console.log(report)
     },
     5000

@@ -535,12 +535,18 @@ describe('计数器 perf-probe（量完就撤）', () => {
 
     for (const handler of view.handlers.get('did-finish-load') ?? []) (handler as () => void)()
     const injected = view.webContents.executeJavaScript.mock.calls.map((call) => String(call[0]))
-    expect(injected.some((code) => code.includes('[perf-probe]'))).toBe(true)
+    const probe = injected.find((code) => code.includes('[perf-probe]'))
+    expect(probe).toBeDefined()
+    // 2026-12-14：`raf` 被误读成「100+ 回调/秒」。字段必须成套上，一个字段只回答一件事。
+    for (const field of ['frames=', 'pageRaf=', 'mut=', 'ltmax=', 'anim=']) {
+      expect(probe).toContain(field)
+    }
+    expect(probe).not.toContain("' raf='")
 
     const forward = view.handlers.get('console-message')?.[0]
-    forward!({ message: '[perf-probe] raf=0 timer=12 long=3 dom=810' } as never)
+    forward!({ message: '[perf-probe] frames=300 pageRaf=60 timer=2 mut=41 long=3 ltmax=180 anim=2/1/bt-spin dom=810' } as never)
     const line = events.find((entry) => entry.event === 'view-console')
-    expect(String(line?.fields?.message)).toContain('raf=0')
+    expect(String(line?.fields?.message)).toContain('pageRaf=60')
   })
 
   it('默认关（打包版）→ 一条探针都不注，也没有 [perf-probe] 转发', async () => {
