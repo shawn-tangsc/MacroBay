@@ -1008,6 +1008,14 @@ describe('界面设计补的两处（2026-12-14，签字后一并收）', () => 
     expect(cells[1]).toMatch(/^【素材单】/u)
   })
 
+  it('审稿行：判决词只在带边界时才算重复（「过程太长…」不剥）', () => {
+    registerSnakeHallDetailContent()
+    // 判定「过」、理由从头就是「过…」但那是别的话：判决词必须留着。
+    mount(item({ ...base, reviews: { draft: { verdict: '过', reason: '过程太长，第三段要砍' } } }))
+    const text = document.body.textContent ?? ''
+    expect(text, '判决词被误剥了').toContain('过 · 过程太长，第三段要砍')
+  })
+
   it('审稿行：reason 已含 verdict 时不重复（过 · 过（第 2 次审）→ 过（第 2 次审））', () => {
     registerSnakeHallDetailContent()
     mount(item({

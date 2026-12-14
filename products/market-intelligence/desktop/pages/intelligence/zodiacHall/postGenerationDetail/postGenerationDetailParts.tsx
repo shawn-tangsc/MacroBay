@@ -148,6 +148,27 @@ export function stepCellTextOf(name: string, data: string): string {
   return `${stepName} · ${snippet}`
 }
 
+/**
+ * 审稿行那句话（界面设计 2026-12-14 加固）：`verdict` 只有两三个字，`reason.startsWith(verdict)`
+ * 会误伤——判定「过」、理由写「过程太长，第三段要砍」时，开头那个「过」会被当重复剥掉，判决词反而没了。
+ * 只在这两种情况下认「reason 已经带着判决词」：
+ *   verdict 之后紧跟结尾／标点／括号／空白（「过（第 2 次审）」「过 · …」「过。」）；
+ * 其余照旧 `verdict · reason` 拼。
+ */
+const VERDICT_BOUNDARY = /^[\s·、，,。.：:；;！!？?（）()【】\[\]]/u
+
+export function reviewLineTextOf(verdict: string, reason: string): string {
+  const head = textOf(verdict)
+  const rest = textOf(reason)
+  if (head === '') return rest
+  if (rest === '') return head
+  if (rest.startsWith(head)) {
+    const next = rest.slice(head.length, head.length + 1)
+    if (next === '' || VERDICT_BOUNDARY.test(next)) return rest
+  }
+  return `${head} · ${rest}`
+}
+
 /** 原文整段里的一行（不解析、不改写，2026-12-14 规格 §1）。 */
 export function RawLines({ text }: Readonly<{ text: string }>): ReactElement | null {
   const lines = text.split('\n').map((line) => line.trim()).filter((line) => line !== '')

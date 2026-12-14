@@ -16,6 +16,7 @@ import {
   PREP_LABEL_KEYS,
   PREP_NAMES,
   actorDisplayOf,
+  reviewLineTextOf,
   stepCellTextOf,
   textOf,
   type MissingMode,
@@ -334,11 +335,8 @@ export function PostGenerationDetailContent({ detail, resolveText: resolveTextPr
               const verdict = textOf(entry?.verdict)
               const reason = textOf(entry?.reason)
               const rounds = textOf(entry?.rounds)
-              /**
-               * 审稿行去重（界面设计 2026-12-14）：`verdict` 是「过」，而 reason 原文常从「过（第 2 次审）」
-               * 这种写法开始 → 直接拼会成「过 · 过（第 2 次审）」。reason 已以 verdict 开头就只留它。
-               */
-              const reviewText = verdict !== '' && reason.startsWith(verdict) ? reason : [verdict, reason].filter((part) => part !== '').join(' · ')
+              /** 审稿行去重：reason 真带着判决词（「过（第 2 次审）」）就只留它，带边界判定见 reviewLineTextOf。 */
+              const reviewText = reviewLineTextOf(verdict, reason)
               return (
                 <Line key={row.key} labelKey={row.labelKey} resolveText={resolveText} value={reviewText} missing={missing}>
                   {(verdict === '' && reason === '') ? undefined : (
