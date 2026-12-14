@@ -9,6 +9,7 @@ import { macroMarketSnapshotPublicPolicy } from '../../../contracts/macro/macroM
 import type { ClosedBar, StoredSymbol } from './binanceCrossAssetClient'
 import { crossAssetPolicy } from './crossAssetPolicy'
 import { createUnjudgedReadingLog } from './marketStateUnjudgedLog'
+import { logCrossingDropOnce } from './crossAssetCrossingDropLog'
 import type { CrossAssetLegSessionOf } from './crossAssetLegSession'
 import { resolveCrossAssetReading, type CrossAssetReadingLegValue } from './crossAssetReading'
 import { crossAssetRowMarketState, type CrossAssetMarketState } from './crossAssetIndexSession'
@@ -437,11 +438,7 @@ export function createCrossAssetSnapshotQuery(deps: {
        * 全画会在 700px 的图上叠成一片，并且盖住曲线。
        */
       if (input.range === '24h') {
-        const crossings = relativeStrengthCrossingsOf(safeCopy, dropped => {
-          // 只记两种：确认拍差值缩到门槛以下（擦边）、等满上限仍确认不了。翻回来是正常噪声，不记。
-          if (dropped.reason === 'reverted') return
-          deps.log?.('MI_RELATIVE_STRENGTH_CROSSING_DROPPED', { a: dropped.a, b: dropped.b, at: dropped.at, reason: dropped.reason })
-        })
+        const crossings = relativeStrengthCrossingsOf(safeCopy, dropped => { logCrossingDropOnce(deps.log, dropped) })
         if (crossings.length > 0) safeCopy.relativeStrengthCrossings = crossings
       }
       return safeCopy
