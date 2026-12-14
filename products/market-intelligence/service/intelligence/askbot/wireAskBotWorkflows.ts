@@ -79,7 +79,7 @@ export function wireAskBotWorkflows(input: Readonly<{
   wirePostGenerationFallbackFinish(
     input.workLog,
     ...(input.submitNotification === undefined ? [] : [input.submitNotification]),
-    input.log
+    (event: string, fields?: Record<string, unknown>) => input.log?.('info', event, fields)
   )
   setPostGenerationRunner(createPostGenerationRunner({
     workLog: input.workLog,

@@ -8,7 +8,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import { createWorkLogStore } from '../store/workLogStore'
-import { BODY_MISSING_NOTE, FALLBACK_RECORD_NOTE, objectOfRoomNameOf, postGenerationFallbackFinishPortOf, postGenerationFinishStateOf } from './postGenerationFallbackFinish'
+import { BODY_MISSING_NOTE, FALLBACK_RECORD_NOTE, SUMMARY_NOTE, objectOfRoomNameOf, postGenerationFallbackFinishPortOf, postGenerationFinishStateOf } from './postGenerationFallbackFinish'
 import { workLogPolicy } from '../../../contracts/workLog'
 
 const room = '巳蛇 · 生成帖子 · Bitcoin OG Wallet Moves 3,901 BTC 13:11:00'
@@ -59,6 +59,8 @@ describe('小道童兜底补记：正文逐字、署名不变、标清谁代报'
     expect((payload.news as Record<string, unknown>).body).toBe(body)
     expect(pushed[0]!.titleParams).toMatchObject({ title })
     expect((pushed[0]!.bodyParams as Record<string, unknown>).body).toBe(body)
+    // 显式传入：记录里写明这版是谁总结的。
+    expect(String(payload.detail)).toContain(SUMMARY_NOTE)
   })
 
   it('①c 没有正文：不推、记录里标「正文未取到（业务侧未上报）」', () => {

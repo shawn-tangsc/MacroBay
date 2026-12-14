@@ -33,6 +33,9 @@ const SNAKE_ACTOR_KEY = 'zodiac-snake'
 
 /** 兜底补记那句话（可见文案由 i18n 渲染，这里只作 detail 的明确来源）。 */
 export const FALLBACK_RECORD_NOTE = '小道童兜底补记（业务侧未上报）'
+/** 显式传入时写明这版是谁总结的（用户 2026-12-14：以传入为准，记录里要写清「由小道童兜底总结」）。 */
+export const SUMMARY_NOTE = '｜由小道童兜底总结'
+
 /** 正文没取到时的标注（缺就如实标缺，不编）。 */
 export const BODY_MISSING_NOTE = '｜正文未取到（业务侧未上报）'
 
@@ -133,7 +136,7 @@ export function postGenerationFallbackFinishPortOf(
           delivery: pushConfigured
             ? { state: 'unconfirmed', channel: 'phone', at, reason: 'settled-by-fallback' }
             : { state: 'no-channel', channel: 'phone', at: null, reason: hasBody ? 'no-push-configured' : 'no-post' },
-          detail: `${request.detail}｜${FALLBACK_RECORD_NOTE}${hasBody ? '' : BODY_MISSING_NOTE}`
+          detail: `${request.detail}｜${FALLBACK_RECORD_NOTE}${bodySource === 'explicit' ? SUMMARY_NOTE : ''}${hasBody ? '' : BODY_MISSING_NOTE}`
         }
       })
       // 有正文才推（推送就是把成品发出去）；没有正文只收口、不假装有稿。
