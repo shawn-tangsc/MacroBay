@@ -16,6 +16,11 @@ import { zodiacPersonaEntry } from '../agents/agents/zodiacPersonas'
  * - 「重点舆情」「永续持仓」「宏观发布」「市场状态」「资金面」：分析档案 / 来源分类的**分类档名**
  *   （`analysisProfileTexts`、`productText` 的 category），与模块显示名是两个轴；
  * - 「网上取证」「日历发布解读」这类技能名说的是动作，不是模块。
+ *
+ * 例外里的例外（2026-12-14）：读者面前「干支 + 分类档」是同一行显示的（推送标题、触发来源行），
+ * 分类档若还写旧模块名，等于把旧名又印一遍。所以 **`marketStatus`、`scheduledOpen` 两档已跟模块名
+ * 同步成「行情观察台」「开盘钟楼」**（`productText` 的 category 与服务的 `titleByCategory` 一起改，
+ * `analysisTriggerOriginCopy.test.ts` 逐字守着）；其余分类档保留原名，没跟着改。
  */
 const RENAMES = [
   { zh: '子鼠', old: '市场状态', next: '行情观察台' },

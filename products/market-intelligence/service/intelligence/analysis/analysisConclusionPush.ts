@@ -81,10 +81,10 @@ export const analysisConclusionPushPolicy = Object.freeze({
   renderedCopy: Object.freeze({
     'zh-CN': {
       titleByCategory: Object.freeze({
-        marketStatus: '市场状态', keySentiment: '重点舆情', treasuryYield: '美债利率', fearGreed: '恐惧贪婪',
+        marketStatus: '行情观察台', keySentiment: '重点舆情', treasuryYield: '美债利率', fearGreed: '恐惧贪婪',
         // ETF 与资金面是两条线，标题也不许同名（2026-12-03）。
         marketFlows: '市场资金流', funds: '资金面', dailyBriefing: '日报', perpetualPosition: '永续持仓', ratePath: '利率路径', macroRelease: '宏观发布', macroReading: '宏观解读', macroDaily: '每日宏观',
-        scheduledOpen: '定时盘口', readerRerun: '读者重跑', unknown: '来源未知'
+        scheduledOpen: '开盘钟楼', readerRerun: '读者重跑', unknown: '来源未知'
       }) as Readonly<Record<TriggerOriginCategory, string>>,
       separator: ' · ',
       // 2026-12-13 用户：不要告诉读者他订阅了什么。平台要求成品句子三段齐（reason 空串会被

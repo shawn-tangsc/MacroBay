@@ -139,7 +139,7 @@ mi: miText['zh-CN'],
             sessionNarrative: { suggested: '建议：', avoid: '避免：', missing: '这次没拿到（这一问没有完成）。' },
             evidenceAndReasoning: '证据与推导', scenariosAndWatch: '情景与后续关注', scenarios: '情景', scenarioHorizons: { '0-15m': '15 分钟内', '15m-2h': '15 分钟–2 小时', '2h-24h': '2–24 小时', '1d-3d': '1–3 天' }, unknownScenarioHorizon: '其他周期', sectionCount: '{count} 条', dataCutoffLabel: '数据截止', notInvestmentAdvice: '不构成操作建议', triggerOrigin: {
               label: '触发来源：', separator: ' · ', unknown: '来源未知',
-              category: { marketStatus: '市场状态', keySentiment: '重点舆情', treasuryYield: '美债利率', fearGreed: '恐惧贪婪', marketFlows: '市场资金流', funds: '资金面', dailyBriefing: '日报', calendarBroadcast: '日历播报', perpetualPosition: '永续持仓', ratePath: '利率路径', macroRelease: '宏观发布', macroReading: '宏观解读', macroDaily: '每日宏观', scheduledOpen: '定时盘口', readerRerun: '读者重跑', unknown: '来源未知' },
+              category: { marketStatus: '行情观察台', keySentiment: '重点舆情', treasuryYield: '美债利率', fearGreed: '恐惧贪婪', marketFlows: '市场资金流', funds: '资金面', dailyBriefing: '日报', calendarBroadcast: '日历播报', perpetualPosition: '永续持仓', ratePath: '利率路径', macroRelease: '宏观发布', macroReading: '宏观解读', macroDaily: '每日宏观', scheduledOpen: '开盘钟楼', readerRerun: '读者重跑', unknown: '来源未知' },
               /**
                * 十二生肖的**干支名**（用户 2026-12-02：徽记已经有头像，还要名字）。
                * 键与徽记表同一套闭集（九模块 + 盘口/重跑/未知），守卫逐条比对；
@@ -320,12 +320,12 @@ mi: miText['zh-CN'],
             runTarget: {
               aria: '选择这次分析跑哪一项',
               options: {
-                'market-state': '子鼠 · 市场状态（盘中）',
-                'market-state-weekly': '子鼠 · 市场状态（每周）',
+                'market-state': '子鼠 · 行情观察台（盘中）',
+                'market-state-weekly': '子鼠 · 行情观察台（每周）',
                 'fear-greed': '寅虎 · 恐惧贪婪',
                 capital: '未羊 · 资金面',
                 'open-interest': '戌狗 · 永续持仓',
-                scheduledOpen: '酉鸡 · 定时盘口'
+                scheduledOpen: '酉鸡 · 开盘钟楼'
               }
             },
             /**
