@@ -46,7 +46,7 @@ export const MARKET_STATE_WEEKLY_QUESTIONS: readonly SessionOpenQuestion[] = Obj
   {
     // chip 仍排在动作之后：动作那一段写完要能读到方向（与盘中那份同序）。
     id: 'chip',
-    zh: '只回答一行：方向：偏多/偏空/震荡。这一行说的是这一周风险资产（以 BTC 为主）的方向倾向，不是复述上面那个环境名。判不出方向写「暂不判断」，不要写成「震荡」。',
-    en: 'One line only: 方向：偏多/偏空/震荡. It states this week\'s directional bias for risk assets (BTC above all), not a restatement of the environment name. If the direction cannot be judged, write 暂不判断, not 震荡.'
+    zh: '只回答一行：方向：偏多/偏空/震荡。这一行说的是这一周风险资产（以 BTC 为主）的方向倾向，不是复述上面那个环境名。判不出方向写「暂不判断」，不要写成「震荡」。**如果第一问（环境）你已经写了「判不出」，这一行必须是「暂不判断」**——同一个市场不能一边说判不出环境、一边给出方向；这时方向缺的是哪条腿，在上文说清。',
+    en: 'One line only: 方向：偏多/偏空/震荡. It states this week\'s directional bias for risk assets (BTC above all), not a restatement of the environment name. If the direction cannot be judged, write 暂不判断, not 震荡. **If you wrote 判不出 in the environment answer, this line must be 暂不判断** — one market cannot be "cannot tell the environment" and also have a direction; name the missing leg where you explain it.'
   }
 ])

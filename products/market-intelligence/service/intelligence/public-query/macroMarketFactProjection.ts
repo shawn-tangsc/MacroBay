@@ -21,8 +21,19 @@ export const MACRO_MARKET_FACT_METRICS = Object.freeze({
   dollarIndexLevel: 'dollar-index-level',
   /** The dollar's change over the snapshot's own window, in percent. */
   dollarIndexReturn: (window: MacroMarketWindow) => `dollar-index-return-${window}`,
-  goldPrice: 'gold-price-usd-oz'
+  goldPrice: 'gold-price-usd-oz',
+  /**
+   * Gold's change over one of the snapshot's own windows, in percent.
+   *
+   * 2026-12-14 真机（周档 `mi-ar-3dede523`）：读者拿到的是「黄金只给了价位 3686.96，没有变化读数」，
+   * 于是周档凑不出环境。走势本身是算得出来的——`macroMarketSnapshotQuery` 给每条序列都算了全部窗口
+   * （`returns`），只有这里的投影把它丢了。窗口只投影周档要用的那两档，多出来的不进上下文。
+   */
+  goldReturn: (window: MacroMarketWindow) => `gold-return-${window}`
 } as const)
+
+/** 黄金变化读数只给这两档：周档要「过去三天」判环境，24 小时与 7 天是它两侧最近的窗口。 */
+const goldReturnWindows: readonly MacroMarketWindow[] = Object.freeze(['24h', '7d'])
 
 /**
  * The caveat that must ride with every macro-market fact.
@@ -158,12 +169,31 @@ function projectGold(reading: MacroMarketSnapshotReading, asOfMs: number, projec
       'macro', 'gold', MACRO_MARKET_FACT_METRICS.goldPrice, livePrice, 'USD/oz',
       macroMarketPolicy.sourceId, instant(live.atMs), projection.asOf, 'comparable', 'live'
     ))
+    projectGoldReturns(reading, projection)
     return
   }
   projection.facts.push(fact(
     'macro', 'gold', MACRO_MARKET_FACT_METRICS.goldPrice, reading.level, 'USD/oz',
     macroMarketPolicy.sourceId, instant(reading.atMs), projection.asOf, 'comparable', 'collected'
   ))
+  projectGoldReturns(reading, projection)
+}
+
+/**
+ * Gold's window returns, from the series the snapshot read — never from the live tick.
+ *
+ * 实时那条腿只给价位：它不在这条序列里，拿它去减一根收盘价会算出一个不存在的收益率
+ * （`projectGold` 上方的注释同一条理由）。窗口由快照自己算好，这里只投影真算出来的那几档。
+ */
+function projectGoldReturns(reading: MacroMarketSnapshotReading, projection: Projection): void {
+  for (const window of goldReturnWindows) {
+    const value = reading.returns[window]
+    if (typeof value !== 'number' || !Number.isFinite(value)) continue
+    projection.facts.push(fact(
+      'macro', 'gold', MACRO_MARKET_FACT_METRICS.goldReturn(window), value, 'percent',
+      macroMarketPolicy.sourceId, instant(reading.atMs), projection.asOf, 'comparable', 'collected'
+    ))
+  }
 }
 
 /** The snapshot as this projection may read it: its own clock is not ahead of the analysis clock. */

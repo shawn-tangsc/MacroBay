@@ -303,6 +303,15 @@ export function dialogueRecordOf(input: Readonly<{
         // 四段齐全的硬约束也在这里：某段拼出来是空的，就补一条**点名那一段**的缺口。
         dataGaps: [
           ...dialogue.gaps.map(gapTextOf),
+          /**
+           * 这一跑「要了、但没给到」的读数（2026-12-14 真机 `mi-ar-3dede523`）。
+           *
+           * 正文写着「纳指、黄金、美元三条腿没有三天读数」，而结构化缺口是空数组——界面上「缺口」
+           * 那一栏于是显示「没有缺口」。只点名读数本身（哪一档、哪条腿），不转述模型的说法、不评价。
+           */
+          ...((dialogue.missingReadings ?? []).length === 0
+            ? []
+            : [`这次没给到的读数：${(dialogue.missingReadings ?? []).join('、')}`]),
           ...PROFILE_SECTION_KEYS
             // 判据是「这一段没有任何一问给出回答」——缺口分支也会往 answers 里写缺口句，
             // 所以「拼出来是空串」永远不成立，不能拿它当判据。

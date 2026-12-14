@@ -42,6 +42,14 @@ export type SessionDialogueResult =
      * 读者在界面上看到「没有缺口」，正文却在讲缺口（2026-12-07 真机 `mi-ar-ff3c9043`）。
      */
     gaps: readonly Readonly<{ questionId: SessionOpenQuestionId; reason: string }>[]
+    /**
+     * 这一跑里「哪几问要、但这次没给到」的读数名（读者可读名，去重保序）。
+     *
+     * 2026-12-14 真机（周档 `mi-ar-3dede523`）：正文写着「纳指、黄金、美元三条腿没有三天读数」，
+     * 结构化缺口 `dataGaps` 却是空数组——读者在界面上看到「没有缺口」，正文却在讲缺口。
+     * 这一项就是那两条事实之间的桥：只点名读数，不评价模型写了什么。
+     */
+    missingReadings: readonly string[]
   }>
   | Readonly<{
     kind: 'failed'
@@ -347,6 +355,8 @@ export async function runSessionOpenDialogue(deps: SessionDialogueDeps): Promise
       avoid: plan.avoid ?? planFallback()
     },
     answers: Object.fromEntries(answers.map(answer => [answer.id, answer.text])),
-    gaps: [...gaps.entries()].map(([questionId, reason]) => ({ questionId, reason }))
+    gaps: [...gaps.entries()].map(([questionId, reason]) => ({ questionId, reason })),
+    // 去重保序：同一档读数可能在两问里都缺，读者只需要看到一次它的名字。
+    missingReadings: [...new Set(deps.slices.flatMap(slice => slice.missing ?? []))]
   }
 }

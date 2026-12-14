@@ -94,6 +94,28 @@ export function projectCrossAsset(
     if (!comparable) caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.notComparable)
     caveats.add(instrument.limitation)
   }
+  /**
+   * 纳指代理的曲线窗口（2026-12-14 真机 `mi-ar-3dede523`）：周档只拿到「QQQUSDT 24 小时 -0.18%」，
+   * 于是「过去三天」判不出环境。曲线回看只在**代币化代理**上做：它 24/7 连续成交、网格与契约一致，
+   * 72 个点就是 3 天；真实的 USTEC 是场次曲线（十五分钟一根、收盘就断），同样的点数在它身上是
+   * 另一段时间，本函数上方那条判据已经把它挡住。所以：真指数只读已发布的收盘（上面那段），
+   * 代理另外补曲线窗口——两段互不覆盖，24 小时仍只出现一次。
+   */
+  for (const window of crossAssetAnalysisWindowPolicy.priceReturns) {
+    if (window.kind !== 'curve') continue
+    const snapshot = byRange.get(window.range)
+    if (!snapshot || snapshot.indexSource !== 'proxy') continue
+    if (!curveCadenceMatches(snapshot, 'index')) continue
+    const instrument = crossAssetIndexInstrument(snapshot)
+    if (!instrument) continue
+    const value = curveReturn(snapshot, 'index', window.lookbackPoints)
+    if (value === undefined) continue
+    const comparable = completeCoverage(snapshot, 'index')
+    facts.push(fact('cross-asset', instrument.symbol, `price-return-${window.horizon}`, value, 'percent', instrument.sourceId,
+      snapshot.analysisEnd, asOf, comparable ? 'comparable' : 'not-comparable', `${window.range}-${window.horizon}`))
+    if (!comparable) caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.notComparable)
+    caveats.add(instrument.limitation)
+  }
   const relative = crossAssetAnalysisWindowPolicy.relativeReturn
   const relativeSnapshot = byRange.get(relative.range)
   const btc = relativeSnapshot ? curveReturn(relativeSnapshot, 'btc', relative.lookbackPoints) : undefined

@@ -24,17 +24,20 @@ const MARKET_STATE_WEEKLY_METRICS: Readonly<Record<string, readonly string[]>> =
   conclusion: [
     'price-return-15m', 'price-return-2h', 'price-return-8h', 'price-return-24h', 'price-return-3d',
     'dollar-index-level', 'dollar-index-return-1h', 'dollar-index-return-24h',
-    'gold-price-usd-oz', 'relative-return-2h'
+    // 2026-12-14 真机：这一问只拿到「美元 1 小时 / 24 小时」「黄金只给价位」，于是写成了「判不出」。
+    // 外部腿的多日读数本来就有（美元 7 天、黄金 24 小时与 7 天），只是没有名字、也没写进这一问。
+    'dollar-index-return-7d', 'gold-price-usd-oz', 'gold-return-24h', 'gold-return-7d', 'relative-return-2h'
   ],
   // 论证：三条依据只写窗口与幅度，2 小时到 3 天足够，加相对强弱（BTC 对 ETH）。
   reasoning: [
     'price-return-2h', 'price-return-8h', 'price-return-24h', 'price-return-3d',
-    'dollar-index-return-1h', 'dollar-index-return-24h', 'gold-price-usd-oz', 'relative-return-2h'
+    'dollar-index-return-1h', 'dollar-index-return-24h', 'dollar-index-return-7d',
+    'gold-price-usd-oz', 'gold-return-24h', 'gold-return-7d', 'relative-return-2h'
   ],
   // 作废条件：写「站住」要看长窗口，所以给 24 小时、3 天与美元两条窗口。
   expectation: [
     'price-return-24h', 'price-return-3d', 'dollar-index-return-1h', 'dollar-index-return-24h',
-    'gold-price-usd-oz', 'relative-return-2h'
+    'dollar-index-return-7d', 'gold-price-usd-oz', 'gold-return-24h', 'gold-return-7d', 'relative-return-2h'
   ],
   // 本周日程：事件名、时刻、重要性——只给这三样，够说「什么时候、多重要、可能动哪条腿」。
   event: ['event-name', 'scheduled-at', 'importance'],

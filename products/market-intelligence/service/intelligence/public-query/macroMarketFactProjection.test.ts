@@ -207,4 +207,20 @@ describe('the analysis boundary, not the read instant', () => {
     expect(['unavailable', 'empty']).toContain(observation.queryState)
     expect(caveats.size).toBeGreaterThan(0)
   })
+
+  it('projects gold window returns, so the weekly call is not left with a price and no move', () => {
+    // 2026-12-14 真机（周档 `mi-ar-3dede523`）：模型写「黄金只给了价位 3686.96，没有变化读数」，
+    // 于是过去三天的环境凑不出来。窗口收益本来就随读数一起算好了，只有这里把它丢了。
+    const { facts } = project(snapshot([dollarReal(), gold()]))
+    expect(metric(facts, MACRO_MARKET_FACT_METRICS.goldReturn('24h'))).toMatchObject({ value: 0.4, unit: 'percent' })
+    expect(metric(facts, MACRO_MARKET_FACT_METRICS.goldReturn('7d'))).toMatchObject({ value: 0.3, unit: 'percent' })
+    // 只给周档要得着的那两档：15m / 1h / 4h 不投影，上下文不为这两档多出事实。
+    expect(metric(facts, MACRO_MARKET_FACT_METRICS.goldReturn('1h'))).toBeUndefined()
+  })
+
+  it('leaves a gold window out rather than writing zero when the series could not answer it', () => {
+    const { facts } = project(snapshot([dollarReal(), gold({ returns: { '24h': 0.4 } })]))
+    expect(metric(facts, MACRO_MARKET_FACT_METRICS.goldReturn('24h'))).toBeDefined()
+    expect(metric(facts, MACRO_MARKET_FACT_METRICS.goldReturn('7d'))).toBeUndefined()
+  })
 })

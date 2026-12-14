@@ -40,6 +40,13 @@ export type SessionDialogueOutcome =
     /** 这一跑缺了哪几问、为什么：结构化缺口要跟着正文一起出去（见 record 的 `dataGaps`）。 */
     gaps: readonly Readonly<{ questionId: string; reason: string }>[]
     /**
+     * 「哪几问要、但这次没给到」的读数名（读者可读名）。
+     *
+     * 2026-12-14 真机（周档 `mi-ar-3dede523`）：正文写「三条腿没有三天读数」，`dataGaps` 是空数组，
+     * 界面上「缺口」那栏因此写着「没有缺口」。这一项让结构化缺口点名到读数。
+     */
+    missingReadings?: readonly string[]
+    /**
      * 写这一跑的是哪只 bot（`session-…`）。对话路径以前只回文本，运行行因此永远没有署名，
      * 时间轴上那一行就成了「这次没记录是谁写的」（2026-12-07 真机）。
      */
@@ -279,6 +286,7 @@ export async function runSessionOpenDialogueForRun(input: SessionDialogueExecuti
     : undefined
   return {
     kind: 'ok', narrative: review?.narrative ?? dialogue.narrative, sessionPlan: dialogue.sessionPlan, answers: dialogue.answers, gaps: dialogue.gaps,
+    missingReadings: dialogue.missingReadings,
     sectionEvidence: Object.fromEntries(slices.map(slice => [
       slice.id,
       [...new Set(slice.facts.flatMap(fact => fact.evidenceRefId === null || fact.evidenceRefId === undefined ? [] : [fact.evidenceRefId]))]

@@ -153,6 +153,26 @@ describe('projectCrossAsset', () => {
     expect(facts.some(entry => entry.subject === 'USTEC' || entry.subject === 'QQQUSDT')).toBe(false)
   })
 
+  it('reads the proxy leg over the same multi-day windows as crypto, and the licensed index over none', () => {
+    // 2026-12-14 真机（周档 `mi-ar-3dede523`）：模型只拿到「QQQUSDT 24 小时 -0.18%」，于是过去三天判不出。
+    // 代币化代理 24/7 连续成交、网格与契约一致，点数就是时间；真指数是场次曲线，同样的点数在它身上
+    // 是另一段时间，所以它照旧只读已发布的 24 小时收盘。
+    // 代币化代理是同一档快照里的一条腿：24 小时与 7 天两档都标着 proxy。
+    const proxy = project(new Map([
+      ['1h', snapshot('1h', { indexSource: 'proxy' })],
+      ['24h', snapshot('24h', { indexSource: 'proxy' })],
+      ['7d', snapshot('7d', { indexSource: 'proxy' })]
+    ]))
+    expect(factFor(proxy.facts, 'QQQUSDT', '7d-3d'), 'proxy 3d').toBeDefined()
+    expect(factFor(proxy.facts, 'QQQUSDT', '24h-24h'), 'proxy 24h close').toBeDefined()
+    // 24 小时只出现一次：曲线窗口不覆盖收盘那一档。
+    expect(proxy.facts.filter(entry => entry.subject === 'QQQUSDT' && entry.metric === 'price-return-24h')).toHaveLength(1)
+
+    const real = project(allRanges())
+    expect(factFor(real.facts, 'USTEC', '7d-3d'), 'licensed index has no curve window').toBeUndefined()
+    expect(real.facts.filter(entry => entry.subject === 'USTEC').map(entry => entry.metric)).toEqual(['price-return-24h'])
+  })
+
   it('leaves the domain not-comparable when nothing usable was read, instead of throwing', () => {
     const { facts, caveats, observation } = project(new Map())
     expect(facts).toEqual([])

@@ -79,6 +79,10 @@ export const analysisModelVocabulary: MarketAnalysisReadableNames = Object.freez
     'dollar-index-level': '美元指数', 'dollar-index-return-15m': '美元指数 15 分钟变化',
     'dollar-index-return-1h': '美元指数 1 小时变化', 'dollar-index-return-4h': '美元指数 4 小时变化',
     'dollar-index-return-24h': '美元指数 24 小时变化', 'gold-price-usd-oz': '黄金价格',
+    // 2026-12-14：这两族原先没有名字，模型拿到的只有裸标识符（周档因此写成「三条腿没有变化读数」）。
+    // 美元 7 天与黄金 24 小时/7 天是周档「过去三天」两侧最近的窗口——宏观那份快照算得出这两档。
+    'dollar-index-return-7d': '美元指数 7 天变化',
+    'gold-return-24h': '黄金 24 小时变化', 'gold-return-7d': '黄金 7 天变化',
     'us-10y-yield': '美债 10 年期收益率', 'us-10y-yield-change-1d': '美债 10 年期 1 日变化',
     'us-10y-real-yield': '美债 10 年期实际利率', 'us-10y-real-yield-change-1d': '美债 10 年期实际利率 1 日变化',
     'us-2y-yield': '美债 2 年期收益率', 'us-2y-yield-change-1d': '美债 2 年期 1 日变化',
