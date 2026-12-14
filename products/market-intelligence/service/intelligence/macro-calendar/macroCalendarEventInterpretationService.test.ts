@@ -402,11 +402,48 @@ describe('request 诊断：原因码、日志、part', () => {
     expect(view.state).toBe('ready')
     expect(part.created).toHaveLength(1)
     expect(part.created[0]).toBe(`manual-interpretation:US.CPI.RELEASE.2026-M10@${now}`)
-    expect(part.appended).toHaveLength(1)
-    const text = part.appended[0]!.messages[0]!.data.parts[0]!.text ?? ''
-    expect(text).toContain('本任务结束')
-    expect(text).toContain('成功')
-    expect(text).toContain('interpretation:US.CPI.RELEASE.2026-M10')
+    // 2026-12-15：会话里至少两句——开工一句 + 结束一句（以前只有「本任务结束」，点开等于空的）。
+    expect(part.appended).toHaveLength(2)
+    const [start, end] = part.appended.map((entry) => entry.messages[0]!.data.parts[0]!.text ?? '')
+    expect(start).toContain('开始生成')
+    expect(start).toContain('读数')
+    expect(end).toContain('本任务结束')
+    expect(end).toContain('成功')
+    expect(end).toContain('正文：新稿')
+    expect(end).toContain('interpretation:US.CPI.RELEASE.2026-M10')
+  })
+
+  it('自动档（非手动）也开 part 且带正文：用户看的正是自动出的那批', async () => {
+    const part = partPorts()
+    const service = createMacroCalendarInterpretationService({
+      repository: { getEffectiveEventAsOf: () => revision(), listEffectiveMonthAsOf: [] } as never,
+      database: undefined as never, now: () => now,
+      generator: { generate: vi.fn(async () => ({ state: 'ready' as const, text: '自动出的这一篇',
+        generatedAt: now, snapshotHash: 'h', evidenceScope: ['event'], cached: false })) } as never,
+      partSessions: part.ports as never
+    })
+    await service.backfill({ eventKey: 'US.CPI.RELEASE.2026-M10', locale: 'zh-CN' })
+    expect(part.created).toHaveLength(1)
+    expect(part.created[0]).toMatch(/^auto-interpretation:/u)
+    expect(part.appended).toHaveLength(2)
+    expect(part.appended[1]!.messages[0]!.data.parts[0]!.text).toContain('正文：自动出的这一篇')
+  })
+
+  it('模型失败 → 会话里是**人话原因**，不是内部码，且说可以重试', async () => {
+    const part = partPorts()
+    const service = createMacroCalendarInterpretationService({
+      repository: { getEffectiveEventAsOf: () => revision(), listEffectiveMonthAsOf: [] } as never,
+      database: undefined as never, now: () => now,
+      generator: { generate: vi.fn(async () => ({ state: 'failed' as const, failureCode: 'timeout' })) } as never,
+      partSessions: part.ports as never
+    })
+    await service.request({ eventKey: 'US.CPI.RELEASE.2026-M10', locale: 'zh-CN' })
+    const texts = part.appended.map((entry) => entry.messages[0]!.data.parts[0]!.text ?? '')
+    const end = texts.at(-1)!
+    expect(end).toContain('失败')
+    expect(end).toContain('模型超时没有回答')
+    expect(end).toContain('可以重试')
+    expect(end, '不许把内部码写进给读者看的会话').not.toContain('timeout')
   })
 
   it('③ 只读（不在点击那一路）→ 不开 part；行不存在时带 row-absent', async () => {

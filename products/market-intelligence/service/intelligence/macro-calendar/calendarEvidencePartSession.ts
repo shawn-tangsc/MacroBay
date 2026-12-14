@@ -92,22 +92,55 @@ export async function ensurePart(
 }
 
 /**
- * 收档：往会话追加**一条**系统消息（结果 + 依据），不关闭不删除。
- * 不含提示词、不含模型原文——那些在库里各有一份，不复制进会话。
+ * 往这个上下文里追加**一条**给读者看的消息（开工一句 / 结束一句）。
+ *
+ * 会话是给用户看的：**不贴提示词、不贴模型原文**，只写「开始做什么、结果是什么」。
+ * 追加失败只记具名日志——会话是记录的附加物，写不进去不影响这一趟活。
  */
-export async function appendEvidencePartEnd(
+export async function appendEvidencePartNote(
   ports: EvidencePartPorts,
-  input: Readonly<{ sessionId: string; requestKey: string; succeeded: boolean; workLogKey: string }>
+  input: Readonly<{ sessionId: string; text: string }>
 ): Promise<void> {
   if (ports.appendAgentSessionMessages === undefined) return
-  const text = `本任务结束 · 结果：${input.succeeded ? '成功' : '失败'} · 依据：${input.workLogKey}`
   try {
     await ports.appendAgentSessionMessages({
       sessionId: input.sessionId,
-      messages: [{ role: 'system' as const, data: { parts: [{ type: 'text' as const, text }] } }]
+      messages: [{ role: 'system' as const, data: { parts: [{ type: 'text' as const, text: input.text }] } }]
     })
   } catch (error) {
     ports.log?.('calendar.evidence-part.append-failed', {
       sessionId: input.sessionId, message: error instanceof Error ? error.message : String(error) })
   }
+}
+
+/**
+ * 收档：结果 + 依据。
+ *
+ * 2026-12-15 用户点开「丑牛 · 事件监听台」看到的是空的：那个会话里**只有这一条**「本任务结束」，
+ * 模型在会话外跑、正文也没进来。现在结束那句要带上结果本身（成功带正文首段 / 失败带人话原因），
+ * 开工那句由调用方在真正开始前写——一个 part 至少两句，点开就有内容。
+ *
+ * `result` 由调用方给（正文首段或失败人话），这里只拼「结果/依据」那层壳。
+ */
+export async function appendEvidencePartEnd(
+  ports: EvidencePartPorts,
+  input: Readonly<{
+    sessionId: string
+    requestKey: string
+    succeeded: boolean
+    workLogKey: string
+    /** 成功时：正文首段（过长由调用方截）；失败时：这次没成的**人话**原因。 */
+    result?: string
+    /** 结果被截断过：补一句「全文在日历详情」，别让读者以为正文只有这些。 */
+    truncated?: boolean
+  }>
+): Promise<void> {
+  const result = input.result === undefined || input.result.trim() === '' ? undefined : input.result.trim()
+  const text = [
+    `本任务结束 · 结果：${input.succeeded ? '成功' : '失败'}`,
+    ...(result === undefined ? [] : [`${input.succeeded ? '正文' : '这次没有拿到结果'}：${result}`]),
+    ...(input.truncated === true ? ['（全文在日历详情）'] : []),
+    `依据：${input.workLogKey}`
+  ].join(' · ')
+  await appendEvidencePartNote(ports, { sessionId: input.sessionId, text })
 }

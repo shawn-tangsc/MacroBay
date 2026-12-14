@@ -10,7 +10,10 @@ import { buildCalendarInterpretationEnvelope } from './interpretation/calendarEv
 import type { createCalendarInterpretationGenerator } from './interpretation/calendarEventInterpretationGenerator'
 import { calendarInterpretationDataKey, calendarInterpretationTier } from './interpretation/calendarEventInterpretationPolicy'
 import { retryOnLaterUtcDay } from './interpretation/calendarEventInterpretationGenerator'
-import { appendEvidencePartEnd, ensurePart } from './calendarEvidencePartSession'
+import { appendEvidencePartEnd, appendEvidencePartNote, ensurePart } from './calendarEvidencePartSession'
+import {
+  interpretationStartNoteOf, interpretationResultExcerptOf, interpretationFailureReasonOf
+} from './interpretation/calendarInterpretationPartNotes'
 import {
   nextInterpretationGenerationOf,
   readCalendarInterpretation,
@@ -241,16 +244,33 @@ export function createMacroCalendarInterpretationService(deps: MacroCalendarInte
       ? nextInterpretationGenerationOf(deps.database, interpretationKey)
       : (existing?.generation ?? 1)
     /**
-     * **手动重生成开一条独立上下文**（用户 2026-12-13，§3.6 同一套）：只在真跑模型时开，
-     * 身份 `manual-interpretation:<eventKey>@<requestedAt>`；开不出来按旁路，不判失败。
+     * **一次任务一份独立上下文**（2026-12-13 §3.6；2026-12-15 扩到自动档）。
+     *
+     * 身份：手动 `manual-interpretation:<eventKey>@<requestedAt>`、自动
+     * `auto-interpretation:<eventKey>@<requestedAt>`——重试换时刻就换一个干净上下文，重放命中同一条。
+     * **两种触发都开**：用户点开「丑牛 · 事件监听台」看的多半是自动出的那批，只在手动时开等于平常是空的。
+     * 开不出来按旁路，不判失败。
      */
     const requestedAt = deps.now()
-    const sessionId = trigger !== 'request' || deps.partSessions === undefined
+    const partPrefix = trigger === 'request' ? 'manual-interpretation' : 'auto-interpretation'
+    const sessionId = deps.partSessions === undefined
       ? undefined
       : await ensurePart(deps.partSessions, {
-        originRef: `manual-interpretation:${input.eventKey}@${requestedAt}`,
-        name: '日历解读', descriptionPrefix: 'manual-interpretation:'
+        originRef: `${partPrefix}:${input.eventKey}@${requestedAt}`,
+        name: '日历解读', descriptionPrefix: `${partPrefix}:`
       })
+    /**
+     * **开工一句**（用户 2026-12-15：点开会话只看到「本任务结束」，等于空的）：
+     * 说清这一趟生成哪一场、拿到的三个数是什么。不贴提示词、不贴模型原文。
+     */
+    if (sessionId !== undefined && deps.partSessions !== undefined) {
+      await appendEvidencePartNote(deps.partSessions, {
+        sessionId, text: interpretationStartNoteOf(
+          { eventNameKey: revision.eventNameKey, periodKey: revision.periodKey, actual: revision.actual,
+            consensus: revision.consensus, previous: revision.previous },
+          (key) => readableName({ ...revision, eventNameKey: key }, 'zh-CN'))
+      })
+    }
     const result = await deps.generator.generate({
       eventKey: input.eventKey,
       // 判「该不该自动出」时与重要性一起用（一级/二级也 auto）：判据只在 policy 一处。
@@ -294,16 +314,20 @@ export function createMacroCalendarInterpretationService(deps: MacroCalendarInte
         title: readableName(revision, input.locale),
         ...(revision.periodKey === undefined || revision.periodKey === '' ? {} : { periodKey: revision.periodKey }) })
       if (sessionId !== undefined && deps.partSessions !== undefined) {
+        const first = interpretationResultExcerptOf(result.text)
         await appendEvidencePartEnd(deps.partSessions, { sessionId, requestKey: input.eventKey,
-          succeeded: true, workLogKey: `interpretation:${input.eventKey}` })
+          succeeded: true, workLogKey: `interpretation:${input.eventKey}`,
+          result: first.text, ...(first.truncated ? { truncated: true } : {}) })
       }
       return { state: 'ready', text: result.text, generatedAt: result.generatedAt,
         evidenceScope: result.evidenceScope, generation }
     }
     if (result.state === 'failed') {
       if (sessionId !== undefined && deps.partSessions !== undefined) {
+        // 失败也要让读者读得懂：写人话原因（不写内部码），并说明可以重试。
         await appendEvidencePartEnd(deps.partSessions, { sessionId, requestKey: input.eventKey,
-          succeeded: false, workLogKey: `interpretation:${input.eventKey}` })
+          succeeded: false, workLogKey: `interpretation:${input.eventKey}`,
+          result: `${interpretationFailureReasonOf(result.failureCode)}，可以重试` })
       }
       return { state: 'failed', failureCode: result.failureCode }
     }
