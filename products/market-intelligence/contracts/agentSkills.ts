@@ -75,6 +75,12 @@ export const marketIntelligenceSkills: readonly ProductSkillRegistration[] = [
     module: './agents/skills/publish-review'
   },
   {
+    id: 'publish-playbook-skill-v1',
+    title: '观点评论方法论',
+    description: '写手与审稿共用的母本：为什么这么写、正面与反面范例、每种情绪怎么落到读者的钱与时间上；SKILL.md 的结构以它为准。',
+    module: './agents/skills/publish-playbook'
+  },
+  {
     id: 'publish-material-skill-v1',
     title: '梳理素材',
     description: '把一条新闻整理成素材单：事实句、原文引句、读数明细、来源与发布时间、传导、失效条件；取不到就说取不到，不判稿。',

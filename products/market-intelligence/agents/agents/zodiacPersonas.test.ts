@@ -148,11 +148,14 @@ describe('十二生肖人设模板 G1–G7', () => {
     expect(violationsOf({ ...entry, zh: `${entry.zh}先写这个，再写那个，最后收尾。` }, role)).toContain('structure')
   })
 
-  it('G5 语气只管对话、粗话只在对话：那句固定文案两半都在', () => {
-    expect(TONE_SCOPE_RULE).toContain('你的人设只决定你怎么跟人说话')
-    expect(TONE_SCOPE_RULE).toContain('不许改变内容的组织与口径')
-    expect(TONE_SCOPE_RULE).toContain('粗话')
-    expect(TONE_SCOPE_RULE).toContain('产出')
+  it('G5 博主口气只在写文章时用，其余时候按 skill（2026-12-15 用户收窄）', () => {
+    // 断在「什么时候用」这条判据上：只断「粗话」会被任何一句带着粗话的文案满足（假绿）。
+    expect(TONE_SCOPE_RULE).toContain('写手写文章时')
+    expect(TONE_SCOPE_RULE).toContain('口头禅')
+    expect(TONE_SCOPE_RULE).toContain('不改结构、数字与判据')
+    expect(TONE_SCOPE_RULE).toContain('其余时候')
+    expect(TONE_SCOPE_RULE).toContain('粗话不入')
+    expect(TONE_SCOPE_RULE).toContain('干净利落')
   })
 
   it('G7 小弟名在 12 段人设文本里 0 处', () => {

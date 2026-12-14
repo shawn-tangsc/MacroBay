@@ -136,6 +136,25 @@ describe('十二生肖智能体', () => {
     for (const role of agentRoles) for (const toolId of role.toolIds) expect(writeIds.has(toolId)).toBe(false)
   })
 
+  it('母本挂到写手与审稿手里：巳蛇与四写手都注册了 publish-playbook-skill-v1', () => {
+    for (const agentId of ['zodiac-snake', 'publish-writer-qinglin', 'publish-writer-molin', 'publish-writer-jinlin']) {
+      const role = allAgentRoles.find((entry) => entry.agentId === agentId)!
+      expect(role.skillIds, agentId).toContain('publish-playbook-skill-v1')
+      // 断在注册表上：光挂名字、没登记或没实体都会红。
+      expect(marketIntelligenceSkills.some((skill) => skill.id === 'publish-playbook-skill-v1'), 'playbook 未注册').toBe(true)
+      expect(existsSync(join(SKILLS_DIR, 'publish-playbook', 'SKILL.md')), 'playbook 缺 SKILL.md').toBe(true)
+    }
+    // 选题与素材都不写稿：不挂母本（也省 token）。
+    for (const agentId of ['publish-material-canglin', 'publish-writer-bailin']) {
+      expect(allAgentRoles.find((entry) => entry.agentId === agentId)!.skillIds, agentId).not.toContain('publish-playbook-skill-v1')
+    }
+    // 墨鳞人设不再教「讲机制」：站在读者位置说代价与时间压力。
+    const molin = allAgentRoles.find((entry) => entry.agentId === 'publish-writer-molin')!
+    expect(molin.description).toContain('站在读者的位置')
+    expect(molin.description).not.toContain('讲机制')
+    expect(molin.personaLine ?? '').not.toContain('讲机制')
+  })
+
   it('builds instructions as three parts: guardrail, one line to its own skill, the shared writing block', () => {
     for (const role of agentRoles) {
       const instructions = buildZodiacAgentSeed(agentRoleOf(role.agentId), [], 'zh-CN').agents![0]!.instructions ?? ''
@@ -198,8 +217,8 @@ describe('十二生肖智能体', () => {
         expect(persona, role.agentId).toContain('publish-write')
         expect(persona, role.agentId).toContain('不得套用')
         expect(persona, role.agentId).toContain('形态硬约束')
-        // 两轮交付的形态也在旁路 persona 里（DS Bot 读的是这一份）。
-        expect(persona, role.agentId).toContain('每问只交那一段')
+        // 交付形态也在旁路 persona 里（DS Bot 读的是这一份）：不交半稿与过程。
+        expect(persona, role.agentId).toContain('不交半稿')
       } else {
         expect(persona, role.agentId).not.toContain('不得套用')
         expect(persona, role.agentId).not.toContain('形态硬约束')
@@ -655,6 +674,34 @@ describe('十二生肖智能体', () => {
     expect(playbook).toContain('要有真粗话')
     // 审稿：不因脏字退回，但通篇乖话、该骂没骂 → 缺情绪/不饱满退回。
     expect(review).toContain('该骂的地方没骂出来')
+
+    // 用户 2026-12-15 02:11「每个人都有自己的写文风格…有自己风格口头禅的博文」：
+    // 每只写手一套口头禅，写帖自然带出至少一处；审稿据此判「像不像这位写手写的」。
+    // 断在每人的口头禅上（一人一句，缺一个就红），不只断标题——标题满足不了「五个人的口气真的不一样」。
+    expect(write).toContain('写手的博主风格与口头禅')
+    expect(write).toContain('至少一处自己的口头禅')
+    expect(write).toContain('不改结构、数字、失效条件')
+    for (const phrase of ['说白了', '先看数', '算给你看', '把时间拉长看']) {
+      expect(write, `写手口头禅缺「${phrase}」`).toContain(phrase)
+    }
+    expect(review).toContain('像不像这位写手')
+    expect(review).toContain('不因口头禅')
+
+    // 用户 2026-12-15 02:13 收窄：只有写文的博主这样、只在写文时这样；选题与素材不在这套里。
+    expect(write).toContain('只在写文章')
+    expect(write).toContain('不在群聊')
+    expect(write).not.toContain('这题能爆')
+    expect(write).not.toContain('出处先给我')
+    expect(review).toContain('只在写文章')
+
+    // 用户 2026-12-15 02:21 纠正：「我说的是选题、素材要干净利落，写文的几个人，要有自己的风格」。
+    // 干净利落加在选题与素材两本上；写手不统一腔调（各是各的声口）。
+    const angle = readFileSync(join(SKILLS_DIR, 'publish-angle', 'SKILL.md'), 'utf8')
+    const material = readFileSync(join(SKILLS_DIR, 'publish-material', 'SKILL.md'), 'utf8')
+    expect(angle).toContain('干净利落')
+    expect(material).toContain('干净利落')
+    expect(material).toContain('能一句说完不说两句')
+    expect(write).toContain('不统一腔调')
   })
 
   it('巳蛇是编辑部主任，不是某个垂直领域的编辑：职业素养写死、领域由输入决定', () => {
@@ -681,10 +728,11 @@ describe('十二生肖智能体', () => {
     for (const role of writerRoles) {
       // 各挂一本：快评三位挂 publish-write，深评银鳞挂 publish-deep-review（两种写法不共用一本）；
       // 苍鳞例外：素材 + 能力清单两本（2026-12-13 Chief 口径：md 与代码描述并存）。
-      const allowed = ['publish-write-skill-v1', 'publish-deep-review-skill-v1', 'publish-material-skill-v1', 'capability-map-skill-v1', 'plain-speech-skill-v1']
+      const allowed = ['publish-write-skill-v1', 'publish-deep-review-skill-v1', 'publish-material-skill-v1', 'capability-map-skill-v1', 'plain-speech-skill-v1', 'publish-playbook-skill-v1', 'publish-angle-skill-v1']
       for (const skillId of role.skillIds) expect(allowed, `${role.agentId} 挂了不认识的写法`).toContain(skillId)
       // 「一种写法＝一本技能」这条不变量只数**写法**：plain-speech 是说话规则，所有角色都挂（2026-12-14），不算体裁。
-      const styleSkills = role.skillIds.filter((skillId) => skillId !== 'plain-speech-skill-v1')
+      // 母本与说话规则都不是「写法」：不计入这条不变量。
+      const styleSkills = role.skillIds.filter((skillId) => skillId !== 'plain-speech-skill-v1' && skillId !== 'publish-playbook-skill-v1')
       if (role.agentId === 'publish-material-canglin') expect(styleSkills, '苍鳞：素材＋能力清单').toHaveLength(2)
       else expect(styleSkills, `${role.agentId} 只许挂一本写法`).toHaveLength(1)
       expect(role.order > snake.order, `${role.agentId} 应排在巳蛇之后`).toBe(true)
@@ -810,10 +858,10 @@ describe('十二生肖智能体', () => {
     // 报告体那套标题不再教它写。
     expect(agent.instructions).not.toContain('判断前提、因果链')
     expect(agent.instructions).not.toContain(ANALYST_SHARED_WRITING_HEADING)
-    // 两轮问答那条也随 seed 一起进 instructions，老安装升级后才拿得到；驳回四步也在里面。
-    expect(agent.instructions).toContain('分段问答')
-    expect(agent.instructions).toContain('每问只交那一段')
-    expect(agent.instructions).toContain('不自己往频道投任何东西')
+    // 现行流程的判据随 seed 一起进 instructions，老安装升级后才拿得到（旧的分段问答已作废）。
+    expect(agent.instructions).toContain('先判传导')
+    expect(agent.instructions).toContain('不交半稿')
+    expect(agent.instructions).toContain('不自己发')
     // 保留读者自己的设置：模型与头像不动。
     expect(agent.model).toBe(seededAgent.model)
     expect(agent.configuration?.avatar).toBe(seededAgent.configuration?.avatar)

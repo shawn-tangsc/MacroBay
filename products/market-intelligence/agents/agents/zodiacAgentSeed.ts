@@ -54,8 +54,8 @@ function zodiacSkillPointer(role: AgentRole, language: AppLanguage): string {
   // 共用说话规则那一本（用户 2026-12-14：说人话抽成一本、所有 AI 都用），每一支都要点到它。
   if (isPublicationRole(role)) {
     return language === 'en-US'
-      ? `Work through \`publish-angle\` → \`publish-write\` → \`publish-review\`, and speak by \`plain-speech\`; each of their SKILL.md files holds what that step is for and what not to do. The analyst report headings never belong in a post.`
-      : `按 \`publish-angle\` → \`publish-write\` → \`publish-review\` 走这条路，说话照 \`plain-speech\`；每一份 SKILL.md 都写着这一步该做什么、不该做什么。分析结论那套小标题不属于帖子。`
+      ? `Work through \`publish-angle\` → \`publish-write\` → \`publish-review\`, speak by \`plain-speech\`, and follow \`publish-playbook\` for the exemplars and how each emotion is written; each SKILL.md holds what that step is for and what not to do. The analyst report headings never belong in a post.`
+      : `按 \`publish-angle\` → \`publish-write\` → \`publish-review\` 走这条路，说话照 \`plain-speech\`，母本照 \`publish-playbook\`（正反例、每种情绪怎么写）；每一份 SKILL.md 都写着这一步该做什么、不该做什么。分析结论那套小标题不属于帖子。`
   }
   const skillNames = role.skillIds.map((id) => id.replace(/-skill-v\d+$/u, ''))
   const list = skillNames.map((name) => `\`${name}\``).join(language === 'en-US' ? ', ' : '、')
