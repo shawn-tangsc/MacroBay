@@ -32,7 +32,8 @@ export type PriceCandlesAccess = Readonly<{
 const provider = marketCandlesProviders['twelve-data-market']!
 
 export function createPriceCandlesAccess(input: Readonly<{
-  dataDir: string
+  /** 可以给函数：注册表在启动时不碰 Electron 的 app.getPath，第一次真取数才解析目录。 */
+  dataDir: string | (() => string)
   profileStore: Pick<SourceProfileStore, 'resolveProfile'>
   /** 只取 apiKey：凭据记录的其他字段不进这一层，也不进任何日志。 */
   credentialStore: { getByRef: (credentialRef: string) => Promise<Readonly<{ apiKey?: string }> | null> }
@@ -43,7 +44,7 @@ export function createPriceCandlesAccess(input: Readonly<{
   const now = input.now ?? (() => Date.now())
   let store: ReturnType<typeof createMarketCandlesStore> | undefined
   const storeOf = (): ReturnType<typeof createMarketCandlesStore> =>
-    (store ??= createMarketCandlesStore(join(input.dataDir, marketCandlesStoragePolicy.fileName)))
+    (store ??= createMarketCandlesStore(join(typeof input.dataDir === 'function' ? input.dataDir() : input.dataDir, marketCandlesStoragePolicy.fileName)))
 
   const client = createTwelveDataCandlesClient({
     now,

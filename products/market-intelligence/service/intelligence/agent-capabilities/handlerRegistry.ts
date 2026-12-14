@@ -186,9 +186,10 @@ export function registerIntelligenceAgentToolHandlers(
 
   // 按需取数：能力口与唯一实现之间只这一处接线；库与凭据在第一次提问时才用（启动不建连接）。
   const priceCandles = createPriceCandlesAccess({
-    dataDir: getIntelligenceProductDataDir(),
-    profileStore: deps.intelligenceModule.sourceProfileStore,
-    credentialStore: deps.intelligenceModule.sourceCredentials
+    // 注册发生在启动期，不碰 Electron 的 app.getPath，也不碰模块端口；第一次真取数才解析。
+    dataDir: () => getIntelligenceProductDataDir(),
+    profileStore: { resolveProfile: (providerId) => deps.intelligenceModule.sourceProfileStore.resolveProfile(providerId) },
+    credentialStore: { getByRef: (credentialRef) => deps.intelligenceModule.sourceCredentials.getByRef(credentialRef) }
   })
 
   const registeredHandlerIds = new Set<string>()
