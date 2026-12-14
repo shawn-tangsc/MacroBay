@@ -118,7 +118,11 @@ describe('资金面平静日短版', () => {
     expect(record.value.sessionNarrative.plan).toBe(ANSWERS.action)
     // 「一句话故事」：原样透传模型那一问，代码一个字不改、不拼（用户 2026-12-13）。
     expect(record.value.fundsStory).toBe(ANSWERS.story)
-    expect(record.value.conclusion.dataGaps).toEqual([])
+    // 这一轮夹具少给了几条资金面读数（30 日变化、ETF 净流入…）：缺口要**具名**记下来，
+    // 不是空数组（「没给到」与「市场没有」必须分开）。段级缺口仍不记——quiet 档空段是跳过。
+    expect(record.value.conclusion.dataGaps).toHaveLength(1)
+    expect(record.value.conclusion.dataGaps[0]).toContain('这次没给到的读数')
+    expect(record.value.conclusion.dataGaps[0]).toContain('ETF 净流入')
     expect(record.value.sessionPlan).toEqual({ suggested: '', avoid: '' })
 
     const body = sessionNarrativeBodyOf(record.value as unknown as Parameters<typeof sessionNarrativeBodyOf>[0]) ?? ''

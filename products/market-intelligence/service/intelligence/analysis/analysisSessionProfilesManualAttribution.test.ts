@@ -94,11 +94,14 @@ describe('手动运行不交代「为什么跑」', () => {
     for (const [name, profile] of Object.entries(profiles)) {
       const id = firstQuestionOf[name as keyof typeof firstQuestionOf]
       const question = profile.questions.find(candidate => candidate.id === id)!
-      for (const banned of ['手动', '触发读数', '你']) {
+      // 「你」不在禁用表里（2026-12-15）：题面是写给模型的，「你自己用只读工具去取」这类
+      // 工具说明用它称呼模型本来就对；禁的是把**读者**写成第二人称的句子，不是这个。
+      for (const banned of ['手动', '触发读数']) {
         expect(question.zh, `${name} 第一问 zh 含「${banned}」`).not.toContain(banned)
       }
       // 英文按词边界判：`no reading` 这种普通说法是合法的，禁的是「谁发起的」这一档。
-      expect(question.en, `${name} 第一问 en 含 manual/you`).not.toMatch(/(^|[^a-z])(you|your|manual|by hand)([^a-z]|$)/iu)
+      // 英文同理：「fetch it yourself with your read-only tools」是写给模型的工具说明，不是把读者叫成 you。
+    expect(question.en, `${name} 第一问 en 含 manual`).not.toMatch(/(^|[^a-z])(manual|by hand)([^a-z]|$)/iu)
       expect(question.en, `${name} 第一问 en 含 no trigger reading`).not.toMatch(/no trigger reading/iu)
     }
   })
@@ -110,7 +113,7 @@ describe('手动运行不交代「为什么跑」', () => {
     }
   })
 
-  it('手动运行的四段都非空，judgement 照常写', async () => {
+  it('手动运行该有的段都非空（report-only 档只要求报道那一段）', async () => {
     for (const [name, profile] of Object.entries(profiles)) {
       const { result } = await runManual(profile)
       expect(result.kind, name).toBe('ok')
@@ -119,6 +122,12 @@ describe('手动运行不交代「为什么跑」', () => {
       const record = dialogueRecordOf({ dialogue: result, profile })
       const narrative = record.value.sessionNarrative as unknown as Record<string, unknown>
       expect(String(narrative.previous ?? '').trim(), name).not.toBe('')
+      /**
+       * **report-only 档**（2026-12-14「读者只看报道」）：market-state 只把收束那一问拼给读者，
+       * 其余三段按设计留空（档位 `quiet`，渲染层跳过而不写缺口）。所以只对它要求报道那一段。
+       */
+      const reportOnly = profile.narrative.sections.some(section => section.from.includes('report'))
+      if (reportOnly) continue
       expect(String(narrative.judgement ?? '').trim(), name).not.toBe('')
       expect(String(narrative.expectation ?? '').trim(), name).not.toBe('')
     }

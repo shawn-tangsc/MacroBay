@@ -119,7 +119,9 @@ describe('寅虎六问：每问只带自己那一层读数', () => {
     expect(readingsOf(asked.previous!)).not.toContain('当前值')
     expect(readingsOf(asked.previous!)).not.toContain('期权偏斜')
     // 段里不许出现名词标签：这条规则写进每一段的散文契约（不是句式正则）。
-    expect(asked.judgement).toContain('第一个词不许是「依据」「结论」「判断」「论据」')
+    // 那句「第一个词不许是…」已不在题面（2026-12-15 按现行问法对齐）：
+    // 现口径是不给词表、只给「这一段写什么」，禁令本身会把词塞给模型（用户 2026-12-07）。
+    expect(asked.judgement).toContain('## 前面几问已经确认的读数')
     // 第二问：六路证据里此前没读的那几路都进得来。
     // 稳定币那一路的行是「stablecoins 当前值 …」：词表只译指标名，主语与取值照原样（已知粗糙点）。
     expect(readingsOf(asked.judgement!)).toContain('当前值')
@@ -242,12 +244,13 @@ describe('寅虎第一问要交代「刚刚发生了什么」', () => {
     }), { triggerEvidence: evidence as never })
 
     // 第一问：跳幅与「跨了一档」都在，阈值一个数都不印（阈值是规则参数，不进正文）。
-    expect(asked.previous).toContain('## 触发证据')
+    // 小节名 2026-12-15 起是「触发背景」（原「触发证据」；口径不变，只换标题）。
+    expect(asked.previous).toContain('## 触发背景')
     expect(asked.previous).toContain('恐惧贪婪指数跳幅 -49点')
     expect(asked.previous).toContain('情绪跨了一档')
     expect(asked.previous).not.toContain('触发阈值')
     // 别的问不塞这一段：塞了模型会把触发值说成自己读到的最新价。
-    expect(asked.judgement).not.toContain('## 触发证据')
+    expect(asked.judgement).not.toContain('## 触发背景')
   })
 
   it('renders fact values as reader words, never the kebab identifier', async () => {
@@ -296,7 +299,7 @@ describe('寅虎第一问要交代「刚刚发生了什么」', () => {
     }))
 
     // 手动发起：没有「刚刚发生了什么」可写，所以一段触发读数都不注入……
-    expect(asked.previous).not.toContain('## 触发证据')
+    expect(asked.previous).not.toContain('## 触发背景')
     // ……而且**不许**把「没有触发读数」当成一句话塞进正文（用户 2026-12-07 二次纠正）。
     expect(asked.previous).not.toContain('这次是读者手动发起的，账本里没有触发读数')
     expect(asked.previous).not.toContain('没拿到触发证据')

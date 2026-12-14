@@ -63,7 +63,9 @@ describe('拼五段', () => {
       invalidation: '若 BTC 8 小时收益转正到 +1%，此判断不成立。',
       language: 'zh-CN'
     })
-    const order = ['刚刚收到消息', '发生了什么', '我的判断']
+    // 「我的判断」2026-12-13 起改叫「什么情况下这个看法会变」：申猴不判多空，
+    // 标题跟着内容走（`newsInterpretationTemplateText.sectionTitles`）。
+    const order = ['刚刚收到消息', '发生了什么', '什么情况下这个看法会变']
     let cursor = -1
     for (const marker of order) {
       const index = text.indexOf(marker)

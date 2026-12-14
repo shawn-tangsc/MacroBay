@@ -121,8 +121,9 @@ describe('失败也要署名，并说清哪个数没核到', () => {
     const result = await runSessionOpenDialogueForRun({
       runId: 'mi-ar-author',
       asOf: '2026-12-08T07:02:57.000Z',
-      // 快照里只有 +1.20%，模型却写 3.7%：必然判 number-not-traced。
-      facts: [fact('price-return-24h', 1.2)],
+      // 第 1 问读的是 8 小时那条（问句「过去 8 小时这一盘是怎么走的」），快照里只有 +1.20%，
+      // 模型却写 3.7%：必然判 number-not-traced。给 24h 会让第 1 问直接进缺口、根本问不到模型。
+      facts: [fact('price-return-8h', 1.2)],
       evidenceRefs: [],
       language: 'zh-CN',
       signal: undefined,
@@ -130,11 +131,12 @@ describe('失败也要署名，并说清哪个数没核到', () => {
       // 作者信息由调用方带进来（DSH 那条路是 bot 的 session id）。
       model: { providerId: 'dsh', modelId: 'session-dog-1' },
       log: (line: string) => logged.push(line),
-      invokeText: vi.fn(async ({ messages }: { messages: readonly { content: string }[] }) => {
-        const asked = messages.map((message) => message.content).join('\n')
-        // 只有「过去 8 小时这一盘」那一问写了一个快照里没有的数。
-        return { ok: true as const, text: asked.includes('过去 8 小时这一盘') ? '过去 8 小时涨了 3.7%。' : '延续前面。', modelId: 'session-dog-1' }
-      })
+      /**
+       * 不再靠题面措辞路由（题面一改，`includes` 就静默失配，这条会变成「没答→缺口」的假绿）。
+       * 这里让每一问都写同一个**快照里没有的数**：要证明的是三件事——不判失败、正文原样保留、
+       * 只把未核到的数记进内部记录；至于它出现在哪一问，与这三件事无关。
+       */
+      invokeText: vi.fn(async () => ({ ok: true as const, text: '过去 8 小时涨了 3.7%。', modelId: 'session-dog-1' }))
     } as never)
 
     // 照发：不判失败、不丢段、不换兜底句——模型写的那句原样在里面。

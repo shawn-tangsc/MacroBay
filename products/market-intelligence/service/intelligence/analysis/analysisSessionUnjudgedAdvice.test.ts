@@ -15,8 +15,9 @@ const weeklyAction = marketStateWeeklyProfile.questions.find(question => questio
 describe('判不出时给可执行动作', () => {
   it('tells the model what the two lines must say when nothing can be judged', () => {
     expect(intradayPlan.zh).toContain('判不出的时候')
-    // 动作要能照着做：不开新仓 + 原有仓位先不动，而不是一句「先不动」。
-    expect(intradayPlan.zh).toContain('不开新仓')
+    // 动作要能照着做：不新开仓 + 原有仓位先不动，而不是一句「先不动」。
+    // 2026-12-15 按现行题面文字对齐（题面写「不新开仓」；口径未变，措辞漂移）。
+    expect(intradayPlan.zh).toContain('不新开仓')
     expect(intradayPlan.zh).toContain('原有仓位先不动')
     // 两行不许写成同一句，也不许只剩「依据不足」四个字。
     expect(intradayPlan.zh).toContain('两行不许写成同一句')

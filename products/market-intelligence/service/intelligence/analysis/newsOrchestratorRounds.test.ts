@@ -71,8 +71,9 @@ describe('编排器：新闻线走四轮问答', () => {
 
     await expect(orchestrator.run({ analysisRunId: run.id })).resolves.toEqual({ status: 'succeeded' })
 
-    // 一问一次：五问正文 + 一问答「转深评」= 六次纯文本调用；结构化调用一次都没发生。
-    expect(invokeText).toHaveBeenCalledTimes(6)
+    // 一问一次：六问正文（含 2026-12-09 独立出来的「受众」那一问）+ 一问答「转深评」= 七次纯文本调用；
+    // 结构化调用一次都没发生。
+    expect(invokeText).toHaveBeenCalledTimes(7)
     // 题面里不再要求任何 JSON 结构。
     for (const text of sent) {
       expect(text).not.toContain('字段结构')
@@ -121,15 +122,15 @@ describe('编排器：新闻线走四轮问答', () => {
     } finally {
       resetAnalysisDiagnosticLog()
     }
-    // 五问 = 五行 io，序号连续，回填的是真实回答。
-    expect(begin).toHaveBeenCalledTimes(6)
-    expect(begin.mock.calls.map(call => (call[0] as { callIndex: number }).callIndex)).toEqual([1, 2, 3, 4, 5, 6])
+    // 六问 = 六行 io，序号连续，回填的是真实回答。
+    expect(begin).toHaveBeenCalledTimes(7)
+    expect(begin.mock.calls.map(call => (call[0] as { callIndex: number }).callIndex)).toEqual([1, 2, 3, 4, 5, 6, 7])
     expect(begin.mock.calls[0]![0]).toMatchObject({ analysisRunId: run.id, callKind: 'dialogue' })
-    expect(complete).toHaveBeenCalledTimes(6)
+    expect(complete).toHaveBeenCalledTimes(7)
     expect(complete.mock.calls[0]![0]).toMatchObject({ outputStatus: 'answered', output: answerFor('发生了什么') })
     // 逐问日志：序号 + 提问字符数 + 回答字符数，走平台诊断口（app.log 只收这一路）。
     const rounds = sink.filter(entry => entry.event === 'news-round')
-    expect(rounds).toHaveLength(6)
+    expect(rounds).toHaveLength(7)
     const first = JSON.parse(String((rounds[0]!.fields as { line: string }).line)) as Record<string, unknown>
     expect(first.marker).toBe('MI_NEWS_ROUND')
     expect(first.q).toBe(1)

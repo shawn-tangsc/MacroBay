@@ -55,16 +55,25 @@ describe('档位配置', () => {
     }
   })
 
-  /** 子鼠：按市场状态线 2026-12-06 的规格——六问、前两问骨架、性质只读账本触发读数。 */
-  it('市场状态：共振六问、骨架是「谁在一起动」与「结构」、白名单逐条都能译成人话', () => {
-    expect(marketStateProfile.questions.map(q => q.id)).toEqual(['move', 'nature', 'sync', 'watch', 'chip', 'plan'])
-    expect(marketStateProfile.questions.filter(q => q.fatal).map(q => q.id)).toEqual(['move', 'nature'])
+  /**
+   * 子鼠：前两问骨架、性质只读账本触发读数。
+   *
+   * 问数与正文分配按**现行**设计：八问（含 `conclusion` 收束与 `report` 报道），而读者看到的
+   * 只有那一篇报道（用户 2026-12-14「让子鼠以简短的高效的方式，总结一篇报道，发出来」）——
+   * 正文 `previous ← report`，其余三段留空（档位 `quiet`，渲染层跳过而不写缺口）。
+   */
+  it('市场状态：八问、骨架是「谁在一起动」与「结构」、白名单逐条都能译成人话', () => {
+    expect(marketStateProfile.questions.map(q => q.id)).toEqual([
+      'move', 'nature', 'sync', 'watch', 'chip', 'conclusion', 'plan', 'report'
+    ])
+    // `report` 也是 fatal：报道那一问没有答案，读者就没有正文可读（不是可以跳过的一段）。
+    expect(marketStateProfile.questions.filter(q => q.fatal).map(q => q.id)).toEqual(['move', 'nature', 'report'])
     expect(marketStateProfile.narrative.sections).toEqual([
-      { key: 'previous', from: ['move'] },
-      // 共振版：结构与来路合成一段；六问本身仍各自独立。
-      { key: 'judgement', from: ['nature', 'sync'] },
-      { key: 'expectation', from: ['watch'] },
-      { key: 'plan', from: ['plan'] }
+      // 读者只看报道：七问是思考链，拼给读者的只有收束那一问。
+      { key: 'previous', from: ['report'] },
+      { key: 'judgement', from: [] },
+      { key: 'expectation', from: [] },
+      { key: 'plan', from: [] }
     ])
     expect(marketStateProfile.planQuestionId).toBe('plan')
     expect(marketStateProfile.chipQuestionId).toBe('chip')
@@ -89,12 +98,27 @@ describe('档位配置', () => {
     }
     // 三腿规则与低置信度约束必须出现在题面里（这是口径，不是句式校验）。
     const moveText = marketStateProfile.questions.find(q => q.id === 'move')!.zh
-    // 用户 2026-12-07：结论第一句不带数字，数字全放依据段。
-    expect(moveText).toContain('第一句不许出现任何数字')
+    // 「第一句不许出现任何数字」那条已不在题面：2026-12-14 起正文由收束后的报道那一问承担，
+    // move 现在管的是「谁在动」+ 缺口清单只出现一次。断现行口径，不再追旧句子。
+    expect(moveText).toContain('只在开头说这一次')
     const natureText = marketStateProfile.questions.find(q => q.id === 'nature')!.zh
     const planText = marketStateProfile.questions.find(q => q.id === 'plan')!.zh
     expect(moveText).toContain('不许把「这次没给到我」说成「市场上没有读数」')
     expect(natureText).toContain('至少三条腿有读数')
+    // skill 的分析方式是「再问这波是异动还是延续」，题面必须接住（用户 2026-12-09 拍板：
+    // 加进 nature，不加第七问）——否则 2 小时 / 8 小时读数给了，模型不知道要答这个。
+    expect(natureText).toContain('异动')
+    expect(natureText).toContain('延续')
+    // 中英必须是同一道题：三条腿规则只许出现在 nature 一边，第一问两边都要写「没给到 ≠ 市场没有」。
+    const moveEn = marketStateProfile.questions.find(q => q.id === 'move')!.en
+    const natureEn = marketStateProfile.questions.find(q => q.id === 'nature')!.en
+    expect(moveEn).not.toContain('resonance')
+    expect(natureEn).toContain('resonance')
+    expect(moveEn).toContain('not given to me this time')
+    // 芯片只问方向：英文题面不再要一个读者看不到的 confidence（中文早已去掉）。
+    const chipEn = marketStateProfile.questions.find(q => q.id === 'chip')!.en
+    expect(chipEn).not.toContain('confidence')
+    expect(chipEn).toContain('方向：偏多/偏空/震荡')
     // 「依据是这几条读数」这种引导词作废（用户 2026-12-07）：直接讲下去，段首不做名词标签。
     expect(natureText).toContain('看的是这几条读数')
     expect(natureText).not.toContain('依据是')
@@ -103,10 +127,16 @@ describe('档位配置', () => {
     expect(planText).not.toContain('置信度')
     // 题面与正文只用读者说法（用户 2026-12-07/08）：内部词一个都不许出现在问句里。
     // **连禁令都不写**——禁令本身就是在把词塞给模型（用户：「你不告诉他，他能这么写吗？」）。
+    /**
+     * **工具名不算内部词**（Chief 2026-12-15，同 `analysisSessionProfilesMarketState.test.ts`）：
+     * 题面是给模型看的，「跨资产快照」「宏观快照」是它要调用的工具名，先剔掉再查内部说法。
+     */
+    const TOOL_NAMES = ['跨资产快照', '宏观快照']
     for (const question of marketStateProfile.questions) {
+      const asked = TOOL_NAMES.reduce((text, name) => text.split(name).join(''), question.zh)
       for (const internal of ['这一拍', '上一拍', '本拍', '切片', '快照', '触发']) {
         // 报错只说问的 id 与第几个词，**不把问句贴出来**，免得错误信息本身又在示范。
-        expect(question.zh, `${question.id} 含禁用词 #${['这一拍', '上一拍', '本拍', '切片', '快照', '触发'].indexOf(internal)}`).not.toContain(internal)
+        expect(asked, `${question.id} 含禁用词 #${['这一拍', '上一拍', '本拍', '切片', '快照', '触发'].indexOf(internal)}`).not.toContain(internal)
       }
     }
   })
