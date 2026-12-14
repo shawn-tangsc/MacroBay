@@ -91,9 +91,6 @@ const LABELS: Readonly<Record<string, string>> = Object.freeze({
   [POST_RUN_TEXT.reviewStage.draft]: '审正文',
   [POST_RUN_TEXT.reviewStage.title]: '审标题',
   [POST_RUN_TEXT.products.roundN]: '第 {n} 轮',
-  [POST_RUN_TEXT.stepAgain]: '第 {n} 次',
-  [POST_RUN_TEXT.resubmits]: '重交记录',
-  [POST_RUN_TEXT.unitChars]: '{count} 字',
   [POST_RUN_TEXT.actorUnknown]: '未知角色',
   // 契约字段（schema: 2）的标签。
   [POST_RUN_TEXT.judgement.writer]: '写手',
@@ -840,20 +837,20 @@ describe('投递契约形状（2026-12-14 bfdfa5647）：{state, channel, at}', 
   })
 })
 
-describe('提交历史（2026-12-14 界面设计签字：计数 ×N + 过程组末尾「重交记录」）', () => {
+describe('过程行：只留四样 + ×N，不再铺旧版清单（用户 2026-12-14）', () => {
   const base = {
     kind: 'post-generation', schema: 2,
     post: { title: '某帖标题', body: '正文第一段。' },
     members: ['墨鳞 · 观点评论'],
     ok: true, detail: '通过', seconds: 20
   }
-  const step = (subs: readonly { who: string; at: string; content: string }[]) => ({
-    at: '2026-12-13T13:52:00.000Z', actor: '墨鳞 · 观点评论', name: '正文', data: '当前版正文', ms: 1_000, index: 7,
+  const step = (subs: readonly { who: string; at: string; content: string }[], data = '当前版正文') => ({
+    at: '2026-12-13T13:52:00.000Z', actor: '墨鳞 · 观点评论', name: '正文', data, ms: 1_000, index: 7,
     submissions: subs.map((sub) => ({ ...sub, round: null }))
   })
   const tlText = (): string => [...document.body.querySelectorAll('.post-run__tl-row')].map((row) => row.textContent ?? '').join('|')
 
-  it('交过 3 次：时间线步骤名格标 ×3，重交记录只列被覆盖的两次（第 3 次＝当前版不重复画）', () => {
+  it('交过 3 次：过程行标 ×3，整页不再出现「重交记录」与旧版清单', () => {
     registerSnakeHallDetailContent()
     const text = mount(item({
       ...base,
@@ -863,38 +860,34 @@ describe('提交历史（2026-12-14 界面设计签字：计数 ×N + 过程组�
         { who: '墨鳞 · 观点评论', at: '2026-12-13T13:52:00.000Z', content: '当前版正文' }
       ])]
     }))
-    expect(tlText()).toContain('正文 ×3')
-    expect(text).toContain('重交记录')
-    expect(text).toContain('第 1 次')
-    expect(text).toContain('第 2 次')
-    expect(text).not.toContain('第 3 次')
-    expect(text).toContain('墨鳞 · 观点评论')
-    expect(text, '重交记录要给字数').toContain('8 字')
+    expect(tlText()).toContain('×3')
+    expect(text, '重交记录那块已撤').not.toContain('重交记录')
+    expect(text).not.toContain('第一版正文')
+    expect(text).not.toContain('第二版正文')
+    expect(text).toContain('当前版正文')
   })
 
-  it('只交过一次：不画计数、不出现重交记录', () => {
+  it('只交过一次：不画 ×1，也没有旧版清单', () => {
     registerSnakeHallDetailContent()
-    const text = mount(item({
-      ...base,
-      steps: [step([{ who: '墨鳞 · 观点评论', at: '2026-12-13T13:52:00.000Z', content: '当前版正文' }])]
-    }))
+    const text = mount(item({ ...base, steps: [step([{ who: '墨鳞 · 观点评论', at: '2026-12-13T13:52:00.000Z', content: '当前版正文' }])] }))
     expect(tlText()).not.toContain('×1')
     expect(text).not.toContain('重交记录')
   })
 
-  it('逐字相同的重复提交也算一次（历史是事实，不去重）', () => {
+  it('过程行只画四样：时间 / 谁 / 内容第一行截断 / 耗时，不铺原文', () => {
     registerSnakeHallDetailContent()
-    const same = '一模一样的正文'
-    const text = mount(item({
-      ...base,
-      steps: [step([
-        { who: '墨鳞 · 观点评论', at: '2026-12-13T13:41:00.000Z', content: same },
-        { who: '墨鳞 · 观点评论', at: '2026-12-13T13:52:00.000Z', content: same }
-      ])]
-    }))
-    expect(tlText()).toContain('×2')
-    expect(text).toContain('重交记录')
-    expect(text).toContain('第 1 次')
+    const long = `这一句是第一行而且足够长，长到必须被截断才符合四样的要求，后面的内容都不该上屏。\n第二行也不该出现。`
+    mount(item({ ...base, steps: [step([], long)] }))
+    const row = document.body.querySelector('.post-run__tl-row')!
+    const spans = [...row.children].filter((node) => node.tagName === 'SPAN')
+    expect(spans, '五列网格不许变').toHaveLength(5)
+    const text = row.textContent ?? ''
+    expect(text).toContain('21:52')
+    expect(text).toContain('墨鳞 · 观点评论')
+    expect(text).toContain('1 秒')
+    expect(text).toContain('…')
+    expect(text, '第二行绝不出现').not.toContain('第二行也不该出现')
+    expect(row.querySelector('.post-run__tl-what')?.textContent ?? '').toMatch(/…$/u)
   })
 })
 
@@ -921,8 +914,7 @@ describe('模板占位符不许漏到屏上（2026-12-14 真机：{count} 字／
     expect(text, '模板占位符漏到屏上了').not.toMatch(/\{[a-zA-Z_][\w]*\}/u)
     expect(text).toContain('20 秒')
     expect(text).toContain('第 2 轮')
-    expect(text).toContain('第 1 次')
-    expect(text).toContain('8 字')
+    expect(text).toContain('×2')
     expect(text).toContain('×2')
   })
 })

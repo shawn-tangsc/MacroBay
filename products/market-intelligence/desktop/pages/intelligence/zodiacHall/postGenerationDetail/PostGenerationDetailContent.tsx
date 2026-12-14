@@ -16,6 +16,7 @@ import {
   PREP_LABEL_KEYS,
   PREP_NAMES,
   actorDisplayOf,
+  firstLineSnippetOf,
   textOf,
   type MissingMode,
   type Resolve
@@ -162,24 +163,6 @@ export function PostGenerationDetailContent({ detail, resolveText: resolveTextPr
     return textOf(entry?.verdict) !== '' || textOf(entry?.reason) !== '' || textOf(entry?.rounds) !== ''
   })
   const prepValues = PREP_NAMES.map((name) => ({ name, value: textOf(prep?.[name]) }))
-  /** 被覆盖的旧版（每棒 history 里除最后一条外全部）：重交记录只画这些，同一内容重复交也算一次。 */
-  const overwritten = steps.flatMap((step) => {
-    const history = step.submissions ?? []
-    if (history.length <= 1) return []
-    const stepName = textOf(step.name)
-    return history.slice(0, -1).map((entry, index) => {
-      const at = textOf(entry.at)
-      const who = actorDisplayOf(textOf(entry.who), members, resolveText)
-      const chars = [...textOf(entry.content)].length
-      const value = [
-        at === '' ? '' : timeOf(at),
-        who,
-        chars === 0 ? '' : resolveText(POST_RUN_TEXT.unitChars, { count: String(chars) })
-      ].filter((part) => part !== '').join(' · ')
-      return { stepName, n: index + 1, value }
-    })
-  })
-
   return (
     /**
      * 根容器必须是 `.post-run`：字号三个变量定义在它上面（`postRunDetail.css:12-15`）。
@@ -237,30 +220,22 @@ export function PostGenerationDetailContent({ detail, resolveText: resolveTextPr
                  * 计数进步骤名格、只在 >1 时出现，不新增列、不动五列布局。
                  */
                 const count = step.submissions?.length ?? 0
+                /**
+                 * 每行只留四样（用户 2026-12-14）：「时间 / 谁 / 内容第一行截断 / 耗时」。
+                 * 原文整段不再铺（那一屏满屏原文就是这条反馈），第一行兼作这一步的标识；
+                 * `×N` 只在改过稿时出现，仍在五列网格里（不动共享 CSS，它是 sha256 守卫的）。
+                 */
                 return (
                   <div className="post-run__tl-row" key={`${textOf(step.at)}-${String(position)}`}>
                     <span className="post-run__tl-t">{textOf(step.at) === '' ? '' : timeOf(textOf(step.at))}</span>
                     <span className="post-run__tl-who">{actorDisplayOf(textOf(step.actor), members, resolveText)}</span>
-                    <span className="post-run__tl-what">
-                      {textOf(step.name)}
-                      {count > 1 ? ` ×${String(count)}` : null}
-                    </span>
-                    <span className="post-run__tl-res">{textOf(step.data)}</span>
+                    <span className="post-run__tl-what" title={textOf(step.name)}>{firstLineSnippetOf(textOf(step.data))}</span>
+                    <span className="post-run__tl-res">{count > 1 ? `×${String(count)}` : ''}</span>
                     <span className="post-run__tl-ms">{msText(step.ms)}</span>
                   </div>
                 )
               })}
             </div>
-            {/* 重交记录（界面设计 2026-12-14 签字，替代行内展开）：只列**被覆盖的旧版**——
-                当前版已经在上面那一行里，不重复画；旧原文不铺，只给次数／时刻／谁／字数。 */}
-            {overwritten.length === 0 ? null : (
-              <div className="post-run__rows">
-                <p className="post-run__k">{resolveText(POST_RUN_TEXT.resubmits)}</p>
-                {overwritten.map((entry) => (
-                  <Line key={`${entry.stepName}-${String(entry.n)}`} labelKey={POST_RUN_TEXT.stepAgain} labelParams={{ n: String(entry.n) }} resolveText={resolveText} value={entry.value} />
-                ))}
-              </div>
-            )}
           </>
         )}
       </ExpandedGroup>

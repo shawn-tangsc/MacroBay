@@ -141,11 +141,6 @@ export const POST_RUN_TEXT = Object.freeze({
     reason: `${BASE}.review.reason`,
     rounds: `${BASE}.review.rounds`
   }),
-  /** 过程行：同一棒改过一次，行首「第 N 次」。 */
-  stepAgain: `${BASE}.step.again`,
-  /** 过程组末尾「重交记录」的组内小标题与字数单位（不含交互，只是标签：值）。 */
-  resubmits: `${BASE}.resubmits`,
-  unitChars: `${BASE}.unitChars`,
   prep: Object.freeze({
     material: `${BASE}.prep.material`,
     question: `${BASE}.prep.question`,

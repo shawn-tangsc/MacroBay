@@ -252,10 +252,6 @@ export const workLogText = {
           verdict: '结论', reason: '理由', rounds: '改稿轮次'
         },
         /** 过程行里同一棒改过：行首「第 N 次」。 */
-        step: { again: '第 {n} 次' },
-        /** 过程组末尾的「重交记录」（界面设计 2026-12-14 签字）：只列被覆盖的旧版，不铺原文。 */
-        resubmits: '重交记录',
-        unitChars: '{count} 字',
         outline: {
           judgment: '判断', data: '数据', conversion: '换算', action: '行动', cost: '成本与门槛', sentiment: '情绪落点',
           segmentNo: '第 {n} 段',
@@ -546,9 +542,6 @@ export const workLogText = {
           fact: 'Fact sentence', quotes: 'Quotes', readings: 'Readings', conduction: 'Transmission', invalidation: 'What would change it'
         },
         review: { stage: { card: 'Card and outline', draft: 'Draft', title: 'Title' }, verdict: 'Verdict', reason: 'Reason', rounds: 'Rounds' },
-        step: { again: 'run {n}' },
-        resubmits: 'Resubmissions',
-        unitChars: '{count} chars',
         outline: {
           judgment: 'Judgement', data: 'Data', conversion: 'Conversion', action: 'Action', cost: 'Cost and threshold', sentiment: 'Sentiment',
           segmentNo: 'Segment {n}',

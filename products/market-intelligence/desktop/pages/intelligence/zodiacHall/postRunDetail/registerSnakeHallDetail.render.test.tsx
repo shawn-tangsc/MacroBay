@@ -83,7 +83,6 @@ const LABELS: Readonly<Record<string, string>> = Object.freeze({
   [POST_RUN_TEXT.reviewStage.draft]: '审正文',
   [POST_RUN_TEXT.reviewStage.title]: '审标题',
   [POST_RUN_TEXT.products.roundN]: '第 {n} 轮',
-  [POST_RUN_TEXT.stepAgain]: '第 {n} 次',
   [POST_RUN_TEXT.actorUnknown]: '未知角色'
 })
 const resolveText = (key: string): string => LABELS[key] ?? key

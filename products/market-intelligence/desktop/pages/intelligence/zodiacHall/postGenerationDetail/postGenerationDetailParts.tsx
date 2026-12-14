@@ -119,6 +119,20 @@ export function GroupAbsent({ mode, resolveText }: Readonly<{ mode: MissingMode;
   return <p className="post-run__empty"><Missing mode="field" resolveText={resolveText} /></p>
 }
 
+/**
+ * 过程行只显示「内容的第一行截断」（用户 2026-12-14：「不用把内容都显示上…内容的第一行，截取几个字」）。
+ * 取第一行非空内容，超过 `max` 个字符就截断加省略号；整段原文不上屏（那是无数人反馈的满屏原文）。
+ * 只做显示层截断：库里存原文不动。
+ */
+export const STEP_SNIPPET_MAX = 20
+
+export function firstLineSnippetOf(text: string, max: number = STEP_SNIPPET_MAX): string {
+  const first = text.split('\n').map((line) => line.trim()).find((line) => line !== '') ?? ''
+  if (first === '') return ''
+  const chars = [...first]
+  return chars.length <= max ? first : `${chars.slice(0, max).join('')}…`
+}
+
 /** 原文整段里的一行（不解析、不改写，2026-12-14 规格 §1）。 */
 export function RawLines({ text }: Readonly<{ text: string }>): ReactElement | null {
   const lines = text.split('\n').map((line) => line.trim()).filter((line) => line !== '')
