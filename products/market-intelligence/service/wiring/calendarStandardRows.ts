@@ -13,6 +13,7 @@ import { backfillObservationCountries } from '../intelligence/macro-calendar/mar
 import { fillObservationCountriesByName } from '../intelligence/macro-calendar/marketCalendarObservationCountryNameFill'
 import { correctSourceRecordedCountries } from '../intelligence/macro-calendar/marketCalendarSourceCountryCorrection'
 import { backfillCalendarEventTypes } from '../intelligence/macro-calendar/marketCalendarEventTypeBackfill'
+import { runCalendarStartupStep } from '../intelligence/macro-calendar/calendarStartupStep'
 import { mergeCrossSourceCalendarRows } from '../intelligence/macro-calendar/marketCalendarCrossSourceMerge'
 import { markCrossSourceConflicts } from '../intelligence/macro-calendar/marketCalendarCrossSourceConflictAudit'
 import { mergeSameSourceNameRows } from '../intelligence/macro-calendar/marketCalendarSameIdentityMerge'
@@ -140,6 +141,13 @@ export function syncOfficialStandardRowsAtStartup(input: Readonly<{
     input.log?.('warn', 'macro-calendar.startup-migration', { message })
     console.warn(message)
   }
+  /**
+   * **每一步各自兜错**（2026-12-15）：这十来步是幂等补齐，任何一步抛错只跳过它自己、
+   * 报一行带步骤名的话，后面的照跑。原来它们全包在一条 try 里，第一步撞主键就带停七步，
+   * 而日志只有一句「官方历史回放失败」——既说不清哪一步，也看不出后面没跑。
+   */
+  const step = <T,>(label: string, run: () => T): T | undefined =>
+    runCalendarStartupStep(label, run, report)
   try {
     const database = input.database
     ensureCalendarStandardTables(database)
@@ -160,13 +168,13 @@ export function syncOfficialStandardRowsAtStartup(input: Readonly<{
     // 带版本标记（迁移 12），跑过一次就跳过；bootstrap 一行都不用新增。
     try {
       // 状态 CHECK 四值 → 五值（重建表、旧表留作回滚点、视图显式重建）。与回放同一点、同事务语义。
-      ensureReleaseStatusCheckExtended(database)
+      step('发布状态 CHECK 扩展', () => ensureReleaseStatusCheckExtended(database))
       // 过期却还挂着 `scheduled` 的行按五态规则对账（幂等：状态由日期+有没有值推导，跑两遍一致）。
-      const reconciled = reconcileExpiredReleaseStatuses(database,
-        { today: now.toISOString().slice(0, 10), nowMs: now.getTime() })
+      const reconciled = step('过期发布状态对账', () => reconcileExpiredReleaseStatuses(database,
+        { today: now.toISOString().slice(0, 10), nowMs: now.getTime() }))
       // **对账要留下「往哪个方向翻」**：只说「改写 N 行」看不出是 published→backfilling 还是反过来。
       // 用户 2026-11-16 的验收样本就靠这一行：narwhal 那行 published→待补值、0xrouter 两行 backfilling→已发布。
-      if (reconciled.updated > 0) {
+      if (reconciled !== undefined && reconciled.updated > 0) {
         const delta = Object.fromEntries([...new Set([...Object.keys(reconciled.before), ...Object.keys(reconciled.after)])]
           .map((status) => [status, (reconciled.after[status] ?? 0) - (reconciled.before[status] ?? 0)])
           .filter(([, change]) => change !== 0))
@@ -180,17 +188,18 @@ export function syncOfficialStandardRowsAtStartup(input: Readonly<{
        * 被旧回放写坏的期次（`SECOND` 这类）留给本函数末尾那次启动规范化收尾。两者颠倒就对不上：
        * 规范化先跑会把那行收掉、回放再去补也补不出正确期次。**别调换这两处的位置。**
        */
-      ensureOfficialHistoryReplayed(database)
+      step('官方历史回放', () => ensureOfficialHistoryReplayed(database))
       // 「这一行是什么」与重要性回填（迁移 16）：以前没存，读侧只能靠前缀猜（423 行被猜成经济指标）。
       // 跨源同名合并（迁移 17）：同一次发布两家各报一份不该是两行；值冲突的那组两条都留。
-      const crossSource = mergeCrossSourceCalendarRows(database)
-      if (crossSource.mergedGroups > 0) {
+      const crossSource = step('跨源合并', () => mergeCrossSourceCalendarRows(database))
+      if (crossSource !== undefined && crossSource.mergedGroups > 0) {
         report(`[macro-calendar] 跨源合并：${crossSource.groups} 组里合并 ${crossSource.mergedGroups} 组、`
           + `删 ${crossSource.removedRows} 行；值冲突保留 ${crossSource.conflictedGroups} 组`)
       }
       // 事件国家按机构归属（每次启动都跑，不是一次性迁移）：威廉姆斯归 US、拉加德/连恩归 EMU——按机构，不按开会地点。
-      const countryFixed = fixCalendarEventCountries(database)
-      if (countryFixed.updated > 0 || countryFixed.merged > 0 || countryFixed.invalidIdentities > 0) {
+      const countryFixed = step('事件国家修正', () => fixCalendarEventCountries(database))
+      if (countryFixed !== undefined
+        && (countryFixed.updated > 0 || countryFixed.merged > 0 || countryFixed.invalidIdentities > 0)) {
         report(`[macro-calendar] 事件国家修正：扫描 ${countryFixed.scanned} 行、改写 ${countryFixed.updated} 行、`
           + `撞主键合并删 ${countryFixed.merged} 行`
           + (countryFixed.invalidIdentities > 0
@@ -198,54 +207,54 @@ export function syncOfficialStandardRowsAtStartup(input: Readonly<{
             : ''))
       }
       // 待补清单：改正后仍有身份同一期挂在两个国家下，说明规则表漏了，下次启动还会冒。
-      if (countryFixed.ambiguousIdentities.length > 0) {
+      if (countryFixed !== undefined && countryFixed.ambiguousIdentities.length > 0) {
         report(`[macro-calendar] 事件国家待补：${countryFixed.ambiguousIdentities.length} 个身份仍挂在两个国家下`
           + `（${countryFixed.ambiguousIdentities.slice(0, 5).join('、')}）`)
       }
       // FOMC 各次会议被标成「经济指标」（迁移 20）：身份不变，只把类别改回事件。
-      const fomcFixed = fixFomcEventTypes(database)
-      if (fomcFixed.updated > 0) {
+      const fomcFixed = step('FOMC 类别修正', () => fixFomcEventTypes(database))
+      if (fomcFixed !== undefined && fomcFixed.updated > 0) {
         report(`[macro-calendar] FOMC 类别修正：识别 ${fomcFixed.scanned} 行、改写 ${fomcFixed.updated} 行`)
       }
       // 同源中英两条合并（迁移 18）：源对同一件事发了中文名、英文名两条，身份第一段相同，库里是两行。
       // 合并后中文名做显示、英文原文进 `source_label_en` 仍可搜；台账改指到留下的那一行。
-      const sameSourceNames = mergeSameSourceNameRows(database)
-      if (sameSourceNames.mergedGroups > 0) {
+      const sameSourceNames = step('同源中英合并', () => mergeSameSourceNameRows(database))
+      if (sameSourceNames !== undefined && sameSourceNames.mergedGroups > 0) {
         report(`[macro-calendar] 同源中英合并：${sameSourceNames.groups} 组里合并 `
           + `${sameSourceNames.mergedGroups} 组、删 ${sameSourceNames.removedRows} 行、`
           + `留下英文原文名 ${sameSourceNames.englishNameStored} 行、台账改指 ${sameSourceNames.ledgerRewritten} 条、`
           + `同月改期未合并 ${sameSourceNames.rescheduledKept} 组（两次排期记录，不是重复）`)
       }
-      const eventTypes = backfillCalendarEventTypes(database)
-      if (eventTypes.eventTypeFilled > 0 || eventTypes.importanceFilled > 0) {
+      const eventTypes = step('事件类型回填', () => backfillCalendarEventTypes(database))
+      if (eventTypes !== undefined && (eventTypes.eventTypeFilled > 0 || eventTypes.importanceFilled > 0)) {
         report(`[macro-calendar] 事件类型回填：待补 ${eventTypes.pending} 行、写入类型 `
           + `${eventTypes.eventTypeFilled} 行、写入重要性 ${eventTypes.importanceFilled} 行`)
       }
       // 期次归一（迁移 14）：历史上按 BLS 写法落成 `YYYY-MNN` 的行并回 `YYYY-MM`，幂等、有备份。
-      const mergedPeriods = mergeMPeriodStandardRows(database)
+      const mergedPeriods = step('M 期次合并', () => mergeMPeriodStandardRows(database))
       // **期次归一（迁移 21）：按身份重算**；迁移 22：**按形状**重算（`period_key` 含发布时刻的一律重算，
       // 不吃「按名单筛、名单漏了」那个亏）。22 必须在 21 之后：21 只覆盖数组身份行，22 收剩下的码身份行。
-      const periodByName = normalizeSourcePeriods(database)
-      if (periodByName.rewritten > 0) {
+      const periodByName = step('期次归一（按身份）', () => normalizeSourcePeriods(database))
+      if (periodByName !== undefined && periodByName.rewritten > 0) {
         report(`[macro-calendar] 期次归一：重算 ${periodByName.rewritten} 行、缺失 ${periodByName.unknown} 行、`
           + `撞行 ${periodByName.mergedGroups} 组、删 ${periodByName.droppedRows} 行`)
       }
-      const periodByShape = normalizeSourcePeriodsByShape(database)
-      if (periodByShape.rewritten > 0) {
+      const periodByShape = step('期次归一（按形状）', () => normalizeSourcePeriodsByShape(database))
+      if (periodByShape !== undefined && periodByShape.rewritten > 0) {
         report(`[macro-calendar] 期次按形状归一：重算 ${periodByShape.rewritten} 行、缺失 ${periodByShape.unknown} 行、`
           + `撞行 ${periodByShape.mergedGroups} 组、删 ${periodByShape.droppedRows} 行`)
       }
       // **按源给的国家名补 country_code（迁移 25）**：源一直给了名字，我们只是没做名字→码。
       // 必须先于「按 indicatorId 继承」跑——名字是源的一手事实，继承只是二手补法。
-      const byName = fillObservationCountriesByName(database)
-      if (byName.updated > 0 || byName.unknownNames > 0) {
+      const byName = step('观测国家按名补齐', () => fillObservationCountriesByName(database))
+      if (byName !== undefined && (byName.updated > 0 || byName.unknownNames > 0)) {
         report(`[macro-calendar] 观测国家按名补齐：补 ${byName.updated} 条`
           + `、名字不在表里 ${byName.unknownNames} 条（不猜，需登记写法）`)
       }
       // **按 indicatorId 补观测的国家（迁移 24）**：同一个 id 就是同一个序列，它在别的观测里带过国家，
       // 这一条就该是那个国家——这是事实不是猜。必须先于国家码归一跑，否则补进来的三位写法当场又不规范。
-      const observationCountries = backfillObservationCountries(database)
-      if (observationCountries.updated > 0) {
+      const observationCountries = step('观测国家补齐', () => backfillObservationCountries(database))
+      if (observationCountries !== undefined && observationCountries.updated > 0) {
         report(`[macro-calendar] 观测国家补齐：补 ${observationCountries.updated} 条`
           + `（${observationCountries.indicatorIds} 个 indicatorId）、补不了 ${observationCountries.unresolvable} 条`)
       }
@@ -253,8 +262,8 @@ export function syncOfficialStandardRowsAtStartup(input: Readonly<{
        * **源把南非记成 `SA` 的纠正**（0xrouter 作用域，2026-11-25）：源给 `SA` + `南非` 时以名为准。
        * 必须排在观测名补齐之后（名字是判据）、标准表国家码归一之前（改出来的是两位码，不用再归一）。
        */
-      const sourceCountries = correctSourceRecordedCountries(database)
-      if (sourceCountries.pending > 0) {
+      const sourceCountries = step('源内国家纠正', () => correctSourceRecordedCountries(database))
+      if (sourceCountries !== undefined && sourceCountries.pending > 0) {
         report(`[macro-calendar] 源内国家纠正：待改 ${sourceCountries.pending} 条、观测 ${sourceCountries.observations} 行、`
           + `标准表 ${sourceCountries.events} 行、台账 ${sourceCountries.ledger} 条`
           + (sourceCountries.collisions.length > 0
@@ -263,18 +272,18 @@ export function syncOfficialStandardRowsAtStartup(input: Readonly<{
       }
       // **观测表国家码归一（迁移 26）**：UK/JPN/FRA… 这些别名与三位写法归成两位（Chief 2026-11-18）。
       // 幂等、跑前备份；`EMU` 不动。放在标准表国家归一之前：观测是上游，先把它洗干净。
-      const observationAliases = normalizeObservationCountryAliases(database)
-      if (observationAliases.renamed > 0) {
+      const observationAliases = step('观测国家码归一', () => normalizeObservationCountryAliases(database))
+      if (observationAliases !== undefined && observationAliases.renamed > 0) {
         report(`[macro-calendar] 观测国家码归一：扫描 ${observationAliases.scanned} 行、改写 ${observationAliases.renamed} 行`)
       }
       // 国家码归一（迁移 15）：`USA` 这类历史写法并回 alpha-2，撞行合并、台账同归一，幂等、有备份。
-      const normalizedCountries = normalizeCalendarCountryCodes(database)
-      if (normalizedCountries.renamed > 0 || normalizedCountries.merged > 0) {
+      const normalizedCountries = step('国家码归一', () => normalizeCalendarCountryCodes(database))
+      if (normalizedCountries !== undefined && (normalizedCountries.renamed > 0 || normalizedCountries.merged > 0)) {
         report(`[macro-calendar] 国家码归一：待归一 ${normalizedCountries.pending} 行、改名 `
           + `${normalizedCountries.renamed} 行、合并 ${normalizedCountries.merged} 行、台账改写 `
           + `${normalizedCountries.ledgerRewritten} 条`)
       }
-      if (mergedPeriods.merged > 0 || mergedPeriods.renamed > 0) {
+      if (mergedPeriods !== undefined && (mergedPeriods.merged > 0 || mergedPeriods.renamed > 0)) {
         report(`[macro-calendar] 期次归一：合并 ${mergedPeriods.merged} 行、改名 ${mergedPeriods.renamed} 行`
           + `、台账改写 ${mergedPeriods.ledgerRewritten} 条 / 删重 ${mergedPeriods.ledgerDropped} 条`)
       }
