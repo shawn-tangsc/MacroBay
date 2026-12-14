@@ -85,7 +85,20 @@ describe('产物：按项解析', () => {
     expect(parseReviewOf('结论：不过\n轮次：第几轮来着')).not.toHaveProperty('rounds')
   })
 
-  it('⑥ 结论写了三值之外 → 当没写（不猜）', () => {
+  it('⑤c 审正文/审标题写「过」「过（第 2 次审）」也认（2026-12-14 真机：详情画了「这一单没记」）', () => {
+    // 真机原文：审正文那一棒。
+    expect(parseReviewOf('【审正文】\n结论：过（第 2 次审）\n\n改后第 1 段已按意见并进段末。'))
+      .toMatchObject({ verdict: '过' })
+    // 审标题那一棒。
+    expect(parseReviewOf('【审标题】\n结论：过\n\n候选1 有事件也有情绪。')).toMatchObject({ verdict: '过' })
+    // 打回类照旧能认，后面跟冒号继续说也认。
+    expect(parseReviewOf('结论：不过：改三处')).toMatchObject({ verdict: '不过' })
+    expect(parseReviewOf('结论：打回，重写第一段')).toMatchObject({ verdict: '打回' })
+    // 认不出仍是「没写」，不猜。
+    expect(parseReviewOf('结论：再看看')).toEqual({})
+  })
+
+  it('⑥ 结论写了词表之外 → 当没写（不猜）', () => {
     expect(parseReviewOf('结论：看看再说\n理由：不确定')).toEqual({ reason: '不确定' })
   })
 

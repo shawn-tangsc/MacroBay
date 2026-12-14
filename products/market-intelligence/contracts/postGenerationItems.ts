@@ -32,8 +32,34 @@ export type PrepItemName = typeof PREP_ITEM_NAMES[number]
 export const PREP_ITEM_ALIASES: Readonly<Record<string, PrepItemName>> = Object.freeze({ 版面: '体裁' })
 
 /** 审稿结论只有三种取值（用户 2026-12-13 定）：别的写法一律当没写，不猜。 */
-export const REVIEW_VERDICTS = Object.freeze(['发', '不发', '不继续'] as const)
+/**
+ * 审稿结论的**封闭词表**（唯一一处）：审卡与大纲、审正文、审标题三棒都用它认。
+ *
+ * 2026-12-14 真机：审正文/审标题两棒写的是「结论：过」「结论：过（第 2 次审）」，旧表只认
+ * 发／不发／不继续，verdict 落 null → 详情画「这一单没记」；审卡那格另有一套词表，所以有值。
+ * 现在两处共用这一份：**存的是原词**（过／不过／发…），不映射成别的写法。
+ */
+export const REVIEW_VERDICTS = Object.freeze([
+  '发', '可以发', '通过', '过',
+  '不发', '不继续', '拒', '拒稿',
+  '不过', '打回', '改', '重写', '退回', '修改'
+] as const)
 export type ReviewVerdict = typeof REVIEW_VERDICTS[number]
+/** 判「可以发」的那几个词。 */
+export const REVIEW_PUBLISH_WORDS: readonly string[] = Object.freeze(['发', '可以发', '通过', '过'])
+/** 判「打回／要改」的那几个词。 */
+export const REVIEW_REVISION_WORDS: readonly string[] = Object.freeze(['不过', '打回', '改', '重写', '退回', '修改'])
+
+/**
+ * 从「结论：」后面那段原文里认出结论词：先剥**句尾一处括注**（「过（第 2 次审）」＝过），
+ * 再按词表认；打回类允许后面跟冒号/逗号继续说（「不过：改三处」）。认不出返回 undefined，不猜。
+ */
+export function reviewWordOf(value: string): string | undefined {
+  const bare = value.replace(/\s*[（(][^（）()]*[）)]\s*$/u, '').trim()
+  if ((REVIEW_VERDICTS as readonly string[]).includes(bare)) return bare
+  const prefix = /^(不过|打回|改|重写|退回|修改)\s*[：:，,]/u.exec(bare)
+  return prefix?.[1]
+}
 
 const LINE_PREFIX = /^\s*([^：:\n]{1,12})\s*[：:]\s?(.*)$/u
 
@@ -164,7 +190,9 @@ export function parseReviewOf(text: string): ReviewParsed {
     const value = (match?.[2] ?? '').trim()
     if (name === '结论') {
       current = null
-      if ((REVIEW_VERDICTS as readonly string[]).includes(value)) out.verdict = value as ReviewVerdict
+      // 与 postGenerationReview 同一份词表：过／通过／不过／打回…都认，存原词。
+      const word = reviewWordOf(value)
+      if (word !== undefined) out.verdict = word as ReviewVerdict
       continue
     }
     if (name === '理由') {

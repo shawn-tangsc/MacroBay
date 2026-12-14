@@ -1,3 +1,5 @@
+import { REVIEW_REVISION_WORDS, reviewWordOf } from '../../../contracts/postGenerationItems'
+
 /**
  * 审稿结论与发布回执的判据（2026-12-13 从 `postGenerationWorkflow.ts` 抽出）。
  *
@@ -6,10 +8,8 @@
  * - `publishedReceiptOf`：群里真的发出去了没有（`PUBLISHED:ok` / `status=sent`，不要求行首）。
  */
 const REVIEW_VERDICT_LINE = /^(?:整单结论|结论)\s*[：:]\s*(.*)$/u
-const FINAL_VERDICTS: readonly string[] = ['发', '通过', '过', '可以发', '不发', '不继续', '拒', '拒稿']
-/** 终态里「判发」的那几个（其余终态值都算「判不发」）。 */
+/** 终态里「判发」的那几个（其余终态值都算「判不发」）。词表只有一处：contracts/postGenerationItems。 */
 export const PUBLISH_VERDICT_PATTERN = /^(?:发|通过|过|可以发)$/u
-const REVISION_PATTERN = /^(不过|打回|改|重写|退回|修改)/u
 
 export function reviewVerdictOf(text: string): Readonly<{ final: boolean; reason: string }> {
   const line = text.split('\n').map((raw) => raw.trim()).find((raw) => REVIEW_VERDICT_LINE.test(raw))
@@ -20,9 +20,13 @@ export function reviewVerdictOf(text: string): Readonly<{ final: boolean; reason
    * 旧判据只认整词「过」，把已经过审的成稿判成失败）。只剥**句尾那一处**括注：
    * 「过（第 2 次审）但还要改标题」这种后面还有话的不算——那是没写清，不猜。
    */
-  const bare = value.replace(/\s*[（(][^（）()]*[）)]\s*$/u, '').trim()
-  if (FINAL_VERDICTS.includes(bare)) return { final: true, reason: bare }
-  if (REVISION_PATTERN.test(value)) return { final: false, reason: `审稿打回（${value}），等改稿后再审` }
+  // 词表与括注剥离只在 contracts/postGenerationItems 一处（2026-12-14：过／通过／不过／打回都认）。
+  const word = reviewWordOf(value)
+  if (word !== undefined) {
+    return REVIEW_REVISION_WORDS.includes(word)
+      ? { final: false, reason: `审稿打回（${value}），等改稿后再审` }
+      : { final: true, reason: word }
+  }
   return { final: false, reason: `审稿结论还没落定（${value === '' ? '空' : value}）` }
 }
 
