@@ -130,10 +130,11 @@ describe('宽档右栏（用户 2026-12-01 / 2026-12-11 改口径）', () => {
     expect(container.querySelector('.mi-analysis-timeline'), '旧时间轴还在渲染').toBeNull()
     // 单条结论卡不在宽档常驻。
     expect(rail!.querySelector('.mi-analysis-conclusion-card')).toBeNull()
-    // 三颗动作在块自己头上（宽档没有抽屉标题行可挂）：立即分析 / 失败明细 / 设置。
+    // 四颗动作在块自己头上（宽档没有抽屉标题行可挂）：立即分析 / 生成帖子 / 失败明细 / 设置。
+    // 「生成帖子」是 2026-12-13 定成标准流程的（`4146df3f1`），不再是测试链路。
     const actions = [...hall!.querySelectorAll('.mi-analysis-drawer__section-head button')]
     expect(actions.map((button) => button.textContent?.trim() || button.getAttribute('aria-label')))
-      .toEqual(['立即分析', '失败明细', '设置'])
+      .toEqual(['立即分析', '生成帖子', '失败明细', '设置'])
     // 重点舆情仍在下面。
     expect(rail!.querySelector('.mi-news-sentiment')).not.toBeNull()
   })
@@ -301,10 +302,11 @@ describe('pad 竖屏 v3：左抽屉 + 底部聊天框', () => {
     await act(async () => grip(container).click())
     // 内嵌时间轴自己不再有段头行：那一行整行不存在（用户 2026-12-01「这个单独一行完整列表不要呀」）。
     expect(container.querySelector('.mi-analysis-drawer__section-head')).toBeNull()
-    // 标题行三颗（用户 2026-12-01）：立即分析、失败明细、设置——各一颗，没有重复入口。
+    // 标题行四颗（2026-12-13 起多一颗「生成帖子」，`4146df3f1`）：立即分析、生成帖子、失败明细、设置，
+    // 各一颗，没有重复入口。
     const headButtons = [...container.querySelectorAll('.mi-agent-drawer__head-actions button')]
-    expect(headButtons.map((button) => button.textContent?.trim() || button.getAttribute('aria-label'))).toEqual(['立即分析', '失败明细', '设置'])
-    await act(async () => (headButtons[1] as HTMLButtonElement).click())
+    expect(headButtons.map((button) => button.textContent?.trim() || button.getAttribute('aria-label'))).toEqual(['立即分析', '生成帖子', '失败明细', '设置'])
+    await act(async () => (headButtons[2] as HTMLButtonElement).click())
     for (let tick = 0; tick < 12 && document.body.querySelector('.mi-analysis-timeline-drawer') === null; tick += 1) {
       await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
     }

@@ -125,16 +125,19 @@ async function render(element: React.ReactElement): Promise<HTMLElement> {
   return host
 }
 
-describe('translation lives on the content screen only', () => {
+describe('translation preferences are gone from both screens', () => {
+  // 用户 2026-12-12（`8eba896b9`）：整块删掉，默认用平台的翻译模型。原契约是「只从来源屏摘掉、
+  // 内容屏保留」；现在反过来——两屏都**不许**再有这一块。更强的守卫在
+  // `ProcessingSettingsPanel.test.tsx`（整屏没有「翻译」字样、文案里 `translationPreferences` 必须不存在）。
   it('does not draw the translation block on the drawer sources screen', async () => {
     const host = await render(<DashboardSourcesPanel />)
     // 行为证明：界面上没有这块，不是 `hidden` / `display:none`。
     expect(host.querySelector('[data-processing-section="translation"]')).toBeNull()
   })
 
-  it('still draws it on the drawer content screen', async () => {
+  it('does not draw it on the drawer content screen either', async () => {
     const host = await render(<ProcessingSettingsPanel />)
-    // 内容处理屏自己一份实现（不再借设置页那张卡），所以钉的是新屏的稳定钩子：区块容器在。
-    expect(host.querySelector('[data-processing-section="translation"]')).not.toBeNull()
+    expect(host.querySelector('[data-processing-section="translation"]')).toBeNull()
+    expect(host.textContent).not.toContain('翻译')
   })
 })

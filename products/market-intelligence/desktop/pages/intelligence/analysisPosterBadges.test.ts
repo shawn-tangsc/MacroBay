@@ -65,11 +65,11 @@ describe('analysis poster badges', () => {
   })
 
   it('drops the separator when a row has no animal, so the name is just the category', () => {
-    // 读者重跑与来源未知没有头像：名字若还留「 · 」在句首，读者会以为头像没加载出来。
+    // 不配生肖的那一档（来源未知）名字只写分类名：留「 · 」在句首会让读者以为头像没加载出来。
     // 生产用的那个解析器（点分键 → 句子），不在这里另写一套遍历。
     const resolve = (key: string): string => resolveProductTextKey('zh-CN', key)
-    const noAnimal = analysisPosterBadgeForRun({ moduleId: null, triggerKey: 'manual.refresh' })
-    expect(analysisPosterBadgeNameOf(noAnimal, resolve)).toBe('读者重跑')
+    const noAnimal = analysisPosterBadgeForRun({ moduleId: null, triggerKey: 'something.unknown' })
+    expect(analysisPosterBadgeNameOf(noAnimal, resolve)).toBe('来源未知')
     expect(analysisPosterBadgeNameOf(noAnimal, resolve)).not.toContain('·')
     // 有头像的档照旧「干支名 · 来源名」。
     expect(analysisPosterBadgeNameOf(analysisPosterBadgeForRun({ moduleId: 'market-state', triggerKey: 'signal.market-state.sharp-move' }), resolve)).toBe('子鼠 · 行情观察台')
@@ -134,15 +134,19 @@ describe('analysis poster badges', () => {
         .not.toBe(analysisPosterBadgeForRun({ moduleId: 'open-interest' })?.badge.colorToken)
     })
 
-    it('gives a reader re-run the badge of the run it re-ran, and no animal when nothing says what that was', () => {
+    it('gives a reader re-run the badge of the run it re-ran, and the default lane when none was named', () => {
       // 用户 2026-12-05：「重跑还是跑的对应生肖的」。模块归属由运行行带出来，所以头像自然跟着它。
       expect(analysisPosterBadgeForRun({ moduleId: 'market-state', triggerKey: 'manual.refresh' })?.badge.emoji).toBe('🐭')
       expect(analysisPosterBadgeForRun({ moduleId: 'news-sentiment', triggerKey: 'manual.initial' })?.badge.emoji).toBe('🐵')
-      // 解析不出被重跑的是哪一条：不配生肖（空头像、方框），也不许拿一只鸡顶上。
-      const unresolved = analysisPosterBadgeForRun({ moduleId: null, triggerKey: 'manual.refresh' })
-      expect(unresolved?.badge.emoji).toBe('')
-      expect(unresolved?.badge.shape).toBe('square')
-      expect(unresolved?.category).toBe('readerRerun')
+      // 没带模块 = 读者没选链路 → 默认酉鸡那档（`90969aa72`「立即分析」加下拉，默认仍是酉鸡），
+      // 与加下拉之前的行为逐字一致；「读者重跑」只留给**带了模块却认不出**的那一种。
+      const unnamed = analysisPosterBadgeForRun({ moduleId: null, triggerKey: 'manual.refresh' })
+      expect(unnamed?.badge.emoji).toBe('🐔')
+      expect(unnamed?.badge.shape).toBe('square')
+      expect(unnamed?.category).toBe('scheduledOpen')
+      const unrecognized = analysisPosterBadgeForRun({ moduleId: 'not-a-module', triggerKey: 'manual.refresh' })
+      expect(unrecognized?.badge.emoji).toBe('')
+      expect(unrecognized?.category).toBe('readerRerun')
     })
 
     it('gives every module in the closed set a badge — and never the ox', () => {
@@ -158,9 +162,10 @@ describe('analysis poster badges', () => {
       // 定时盘口＝鸡（报晓＝报时，用户 2026-12-05）；方框仍表达「时钟/人叫的」。
       expect(scheduled?.badge.emoji).toBe('🐔')
       expect(scheduled?.badge.shape).toBe('square')
-      // 读者重跑不再占生肖（用户 2026-12-05）：只剩方框与「读者重跑」这个分类名。
-      expect(analysisPosterBadgeForRun({ moduleId: null, triggerKey: 'manual.refresh' })?.badge.emoji).toBe('')
+      // 手动入口不带模块＝默认酉鸡那档（`90969aa72`）；方框仍表达「是人叫起来的」。
+      expect(analysisPosterBadgeForRun({ moduleId: null, triggerKey: 'manual.refresh' })?.badge.emoji).toBe('🐔')
       expect(analysisPosterBadgeForRun({ moduleId: null, triggerKey: 'manual.initial' })?.badge.shape).toBe('square')
+      // 新闻手动解读不占生肖（用户 2026-12-05）：只剩方框与「读者重跑」这个分类名。
       expect(analysisPosterBadgeForRun({ moduleId: null, triggerKey: 'news.manual' })?.badge.emoji).toBe('')
     })
 

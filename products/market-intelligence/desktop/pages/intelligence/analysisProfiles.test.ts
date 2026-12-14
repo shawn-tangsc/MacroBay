@@ -113,10 +113,13 @@ describe('resolve the profile for one run', () => {
     expect(() => resolveAnalysisProfileForTrigger('signal.etf-flows.etf-flow-anomaly', texts, 'etf-flows')).toThrow('analysis-profile-text-missing')
   })
 
-  it('takes the trigger form for the two non-module triggers', () => {
+  it('takes the trigger form for the non-module triggers', () => {
     expect(resolveAnalysisProfileForTrigger('schedule.us.open', texts)?.id).toBe('09-session-open@1')
-    expect(resolveAnalysisProfileForTrigger('manual.refresh', texts)?.id).toBe('10-manual-rerun@1')
+    // 「立即分析」不带链路＝默认酉鸡那档（`90969aa72` 加下拉时定的：与加下拉之前逐字一致）。
+    expect(resolveAnalysisProfileForTrigger('manual.refresh', texts)?.id).toBe('09-session-open@1')
+    // 新闻手动解读仍是「读者重跑」；带了模块却认不出也落这一档（手动入口的事实没变，只是推不出哪条链路）。
     expect(resolveAnalysisProfileForTrigger('news.manual', texts)?.id).toBe('10-manual-rerun@1')
+    expect(resolveAnalysisProfileForTrigger('manual.refresh', texts, 'not-a-module' as never)?.id).toBe('10-manual-rerun@1')
   })
 
   it('returns nothing for an origin it cannot name (normal path, never a fallback)', () => {

@@ -45,9 +45,10 @@ describe('the 干支 names on the badges', () => {
 
   it('names each badge with the earthly-branch name the user gave, character for character', () => {
     expect(zh).toEqual({
-      'market-state': '子鼠', 'news-sentiment': '申猴', 'macro-calendar': '辰龙', 'etf-flows': '未羊',
+      'market-state': '子鼠', 'news-sentiment': '申猴', 'macro-calendar': '丑牛', 'etf-flows': '未羊',
       'open-interest': '戌狗', capital: '未羊', 'funding-rate': '戌狗', 'fear-greed': '寅虎',
       // 羊＝资金面＋ETF、狗＝永续持仓＋资金费率（用户 2026-12-05）；美债并入辰龙、猪归日报、牛归日历播报。
+      // 2026-12-10（`69564d82a`）：日历发布解读的署名从辰龙**移交丑牛**，与日历播报同一只；辰龙只剩美债。
       // 读者重跑与未知来源都**不配生肖**：键还在，值显式登记为空（缺键与空名是两件事）。
       'ust-rates': '辰龙', dailyBriefing: '卯兔', calendarBroadcast: '丑牛', scheduledOpen: '酉鸡', readerRerun: '', unknown: ''
     })
@@ -55,7 +56,7 @@ describe('the 干支 names on the badges', () => {
 
   it('uses the animal alone in English — no transliterated branch name', () => {
     expect(en).toEqual({
-      'market-state': 'Rat', 'news-sentiment': 'Monkey', 'macro-calendar': 'Dragon', 'etf-flows': 'Goat',
+      'market-state': 'Rat', 'news-sentiment': 'Monkey', 'macro-calendar': 'Ox', 'etf-flows': 'Goat',
       'open-interest': 'Dog', capital: 'Goat', 'funding-rate': 'Dog', 'fear-greed': 'Tiger',
       'ust-rates': 'Dragon', dailyBriefing: 'Rabbit', calendarBroadcast: 'Ox', scheduledOpen: 'Rooster', readerRerun: '', unknown: ''
     })
@@ -79,7 +80,11 @@ describe('the 干支 names on the badges', () => {
     expect(zh['ust-rates']).toBe('辰龙')
     const rabbitOwners = Object.entries(zh).filter(([, name]) => name === '卯兔').map(([key]) => key)
     expect(rabbitOwners).toEqual(['dailyBriefing'])
+    // 辰龙只剩美债（`69564d82a` 把日历发布解读移交丑牛）。
     const dragonOwners = Object.entries(zh).filter(([, name]) => name === '辰龙').map(([key]) => key).sort()
-    expect(dragonOwners).toEqual(['macro-calendar', 'ust-rates'])
+    expect(dragonOwners).toEqual(['ust-rates'])
+    // 丑牛有两位：日历发布解读与日历播报（同一只牛、同一件事的两个落点）。
+    const oxOwners = Object.entries(zh).filter(([, name]) => name === '丑牛').map(([key]) => key).sort()
+    expect(oxOwners).toEqual(['calendarBroadcast', 'macro-calendar'])
   })
 })
