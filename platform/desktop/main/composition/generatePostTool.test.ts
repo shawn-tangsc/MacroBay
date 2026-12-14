@@ -6,7 +6,7 @@ import type { ChannelTurnMaterial } from '../../../ai/agent-platform/channels/cu
 import { resetPostDispatchDedupeForTest } from '../bypassEmbed/bypassEmbedPostDispatchDedupe'
 import { beginChannelTurn, endChannelTurn, forgetInFlightChannelTurns } from '../../../ai/agent-platform/channels/currentChannelTurn'
 import { forgetAskBotOrigin, rememberAskBotOrigin } from './askBotAsyncDelivery'
-import { createGeneratePostTool, GENERATE_POST_ACCEPTED, GENERATE_POST_CARD_NAME_NOTE, GENERATE_POST_DUPLICATE, GENERATE_POST_NEEDS_MATERIAL } from './generatePostTool'
+import { createGeneratePostTool, GENERATE_POST_ACCEPTED, GENERATE_POST_CARD_NAME_NOTE, GENERATE_POST_NEEDS_MATERIAL } from './generatePostTool'
 import { createBypassMcpToolsProvider } from './bypassMcpToolsProvider'
 
 /**
@@ -197,12 +197,13 @@ describe('generate_post：引用优先 / 缺素材就拒 / 受理即回 / 失败
     expect(delivered).toEqual(['失败了，卡在 青鳞 · 快讯（第 2 棒：没交稿）'])
   })
 
-  it('⑥ 同一意图重复触发 → 只开一单，第二单回固定话术', async () => {
+  it('⑥ 同一意图重复触发 → **两次都真受理**（用户 2026-12-14：重复推送就重复推送）', async () => {
     const { tool, calls } = harness({ material: QUOTED })
-    await tool.call!({})
+    const first = await tool.call!({})
     const second = await tool.call!({})
-    expect(textOf(second)).toBe(GENERATE_POST_DUPLICATE)
-    expect(calls).toHaveLength(1)
+    expect(textOf(first)).toBe(GENERATE_POST_ACCEPTED)
+    expect(textOf(second)).toBe(GENERATE_POST_ACCEPTED)
+    expect(calls).toHaveLength(2) // 两次请求各跑一单，各记一条
   })
 
   it('⑧ 素材正文最末一行带素材 id、正文首行带真标题 → id 传下去，卡名不当标题（2026-12-14 真机）', async () => {

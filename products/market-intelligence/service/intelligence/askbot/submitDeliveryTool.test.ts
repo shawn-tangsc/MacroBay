@@ -66,8 +66,10 @@ describe('submit_delivery', () => {
     begin('postgen:甲')
     begin('postgen:乙')
     const tool = createSubmitDeliveryTool({ now: () => 1_000 })
-    const { structured } = await call(tool, { step: '初判', content: '能' })
-    expect(structured.reason).toBe('unknown-order')
+    const { structured, text } = await call(tool, { step: '初判', content: '能' })
+    expect(structured.reason).toBe('ambiguous-order')
+    expect(text).toContain('请指名')
+    expect((structured.orders as string[]).length).toBeGreaterThanOrEqual(2)
   })
 
   it('写错步骤（不是 11 个标记之一）：回 step-not-expected 并列出全集', async () => {
@@ -143,5 +145,31 @@ describe('submit_delivery', () => {
     expect((await call(tool, { order: 'p-1', step: '初判', content: '能' })).structured.ok).toBe(true)
     cursor = 0
     expect((await call(tool, { step: '初判', content: '能' })).structured.ok).toBe(true)
+  })
+})
+
+describe('单号可选（用户 2026-12-14：别让它去群里翻号）', () => {
+  it('零单在跑 → 明确回「现在没有在跑的单」，不劝它去找号', async () => {
+    const tool = createSubmitDeliveryTool({ now: () => 1_000 })
+    const { text, structured } = await call(tool, { step: '初判', content: '能' })
+    expect(text).toContain('现在没有在跑的单')
+    expect(structured.reason).toBe('no-live-order')
+  })
+
+  it('不传 order、只有一单在跑 → 提交成功并在结果里回单号', async () => {
+    begin()
+    const tool = createSubmitDeliveryTool({ now: () => 1_000 })
+    const { text, structured } = await call(tool, { step: '初判', content: '能' })
+    expect(structured).toMatchObject({ ok: true, order: WORK_KEY })
+    expect(text).toContain(`单号：${WORK_KEY}`)
+  })
+
+  it('给了一个认不出的号、但只有一单在跑 → 告诉它「不传就行」并给出那一单', async () => {
+    begin()
+    const tool = createSubmitDeliveryTool({ now: () => 1_000 })
+    const { text, structured } = await call(tool, { order: '我在群里翻到的号', step: '初判', content: '能' })
+    expect(structured.reason).toBe('unknown-order')
+    expect(text).toContain('不传 order')
+    expect(text).toContain(WORK_KEY)
   })
 })

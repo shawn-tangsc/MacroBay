@@ -23,7 +23,8 @@
  *    成功路径由这条线自己推帖子，工具一个字都不再投（不重复推）。
  * ③ 失败回频道：读者是在频道里说的，失败必须在同一个地方给他一句
  *    「失败了，卡在 X（第 N 棒）」——卡点用 runner 的原话，不改写。
- * ④ 同一意图只一单：复用成稿那条去重闸 `beginPostDispatch`（10 分钟窗 + 在飞拦截）。
+ * ④ **不去重**（用户 2026-12-14「重复推送就重复推送呗」）：再发一次就是再发一次；
+ *    同一单内部只投一次由投递层保（那不是跨请求去重）。
  * ```
  *
  * 提问（意图模糊要推手机问用户）走的是频道反问这条：提问事件还没签，本文件**不提交任何通知**；
@@ -40,7 +41,6 @@ export const GENERATE_POST_EVENT_TIME_UNKNOWN = '时效未判：事件时间没�
 
 import { currentChannelTurnMaterial, isChannelTurnInFlight, type ChannelTurnMaterial } from '../../../ai/agent-platform/channels/currentChannelTurn'
 import { looksLikeCardName, materialItemIdOf, materialNewsTitleOf } from '../../../ai/agent-platform/channels/channelMaterialText'
-import { beginPostDispatch } from '../bypassEmbed/bypassEmbedPostDispatchDedupe'
 import {
   postGenerationRunner,
   type PostGenerationRequest,
@@ -55,7 +55,6 @@ export const GENERATE_POST_NEEDS_MATERIAL = '需要你确认：写哪条新闻�
 /** 受理那一句：立刻回，不等出稿（出稿由这条线自己推）。 */
 export const GENERATE_POST_ACCEPTED = '已受理：这一帖按巳蛇那条标准流程在跑，跑完由这条线自己推给读者；现在不用等它出稿。'
 /** 重复触发：同一素材同一意图 10 分钟内只一单。 */
-export const GENERATE_POST_DUPLICATE = '这一条已经在生成了，不重复开单。'
 export const GENERATE_POST_NOT_WIRED = '生成帖子未接线（宿主房间客户端未注册）。'
 /** 只剩卡名、没有真标题时记在记录与开场词里的那句话（用户 2026-12-14：如实标，不假装）。 */
 export const GENERATE_POST_CARD_NAME_NOTE = '素材来自推送卡（标题为卡名）'
@@ -226,17 +225,10 @@ export function createGeneratePostTool(deps: GeneratePostToolDeps = {}): McpServ
         }
       }
       if (freshness.state === 'unknown') log?.('generate-post-tool-event-time-unknown', {})
-      // ④ 同一意图只一单：与成稿那条同一道闸（10 分钟窗 + 在飞拦截）。
+      // ④ 用户 2026-12-14「重复推送就重复推送呗」：**跨请求去重已拆**——
+      // 同一素材／同一意图再发一次就是再发一次（各落一条记录、各推一条）；同一单内部只投一次由投递层保。
+      /** 本次请求的键（只用于这一轮的 origin 记账与失败回报，不是跨请求去重键）。 */
       const requestKey = `postgen:${String(now())}:${Math.random().toString(36).slice(2, 10)}`
-      const gate = beginPostDispatch({ text: material.body, title: newsTitle ?? material.title, question: '', now: now(), requestKey })
-      if (!gate.ok) {
-        log?.('generate-post-tool-duplicate', { reason: gate.reason })
-        return {
-          content: [{ type: 'text' as const, text: GENERATE_POST_DUPLICATE }],
-          structuredContent: { accepted: false, reason: gate.reason }
-        }
-      }
-
       // ② 受理即返回：origin 在这一刻记（频道回合还开着，事后反查必然拿不准）。
       remember(requestKey)
       const ticket = `p-${String(now())}-${Math.random().toString(36).slice(2, 6)}`
@@ -272,8 +264,7 @@ export function createGeneratePostTool(deps: GeneratePostToolDeps = {}): McpServ
           log?.('generate-post-tool-run-failed', { message: error instanceof Error ? error.message : String(error) })
           await deliverFailure({ requestKey, text: '失败了，生成帖子没跑起来（卡点未拿到）' })
         } finally {
-          gate.release()
-        }
+          }
       })()
 
       log?.('generate-post-tool-accepted', { room: 'pending' })

@@ -56,9 +56,13 @@ type LogFn = (event: string, fields?: Record<string, unknown>) => void
 
 export const SUBMIT_DELIVERY_ACCEPTED = '已提交'
 /** 单号认不出（不许猜成「最近一单」当没运气）。 */
-export const SUBMIT_DELIVERY_UNKNOWN_ORDER = '认不出这单：单号对不上正在跑的单。把单号（#XXXX 或完整单号）原样发我，我不替你挑。'
+/** 认不出给的单号（但可能只有一单在跑——那就告诉它「可以不传」，别让它去群里翻）。 */
+export const SUBMIT_DELIVERY_UNKNOWN_ORDER = '认不出这个单号。**不用去群里翻单号**：不传 order 时，工具会绑定当前在跑的那一单并从结果里告诉你单号。'
+/** 一条在跑的单都没有。 */
+export const SUBMIT_DELIVERY_NO_ORDER = '现在没有在跑的单，没有可提交的任务；等这一单开跑后再交，别去聊天记录里找单号。'
 /** 不止一单在跑：要模型指名，不许猜。 */
-export const SUBMIT_DELIVERY_AMBIGUOUS = '现在不止一单在跑：请写明是哪一单（#XXXX），我不替你挑。'
+/** 多单在跑：只在这时才需要指名（正常单永远不用填）。 */
+export const SUBMIT_DELIVERY_AMBIGUOUS = '现在有多单在跑，请指名：'
 /** 现在不该交这一步。 */
 export const SUBMIT_DELIVERY_STEP_NOT_EXPECTED = '现在不该交这一步：只交当前该交的那一棒。'
 export const SUBMIT_DELIVERY_ALREADY = '这一步同一内容已经交过了：只认第一次，记录没变。'
@@ -93,7 +97,7 @@ function orderOf(
   orders: readonly Readonly<{ workKey: string }>[],
   ticketOf: (ticket: string) => string | undefined,
   shortOrderId: (workKey: string) => string
-): Readonly<{ workKey: string } | { problem: 'unknown' | 'ambiguous' }> {
+): Readonly<{ workKey: string } | { problem: 'unknown' | 'ambiguous' | 'none' }> {
   const value = raw.trim()
   if (value !== '') {
     const byTicket = ticketOf(value)
@@ -103,8 +107,9 @@ function orderOf(
     const hit = short === null ? undefined : orders.find((order) => shortOrderId(order.workKey) === `#${short[1]}`)
     return hit === undefined ? { problem: 'unknown' } : { workKey: hit.workKey }
   }
+  // 不传 order：只有一单在跑就直接绑定（用户 2026-12-14：不让模型去找号）。
   if (orders.length === 1) return { workKey: orders[0]!.workKey }
-  return { problem: orders.length === 0 ? 'unknown' : 'ambiguous' }
+  return { problem: orders.length === 0 ? 'none' : 'ambiguous' }
 }
 
 export function createSubmitDeliveryTool(deps: SubmitDeliveryToolDeps = {}): McpServerTool {
@@ -124,14 +129,14 @@ export function createSubmitDeliveryTool(deps: SubmitDeliveryToolDeps = {}): Mcp
     name: 'submit_delivery',
     description:
       '把这一棒的交付**显式提交**到这一单的记录里（每棒交稿必须先调它，再在群里发一条带标记的消息叫下一棒）。'
-      + 'order 传单号（#XXXX 或完整单号；只有一单在跑时可不传）；step 传 11 个标记之一；content 是原文逐字；'
+      + 'order **可以不传**：不传就绑定当前在跑的那一单，结果里会回单号（别去群里翻单号）；只有多单在跑时才需要指名。step 传 11 个标记之一；content 是原文逐字；'
       + 'fields 是这一步的结构化字段（开工卡 prep、大纲 outline、审稿 verdict/reason/round 等，缺的写 null）。'
       + '可以多次提交、后交覆盖前交（改稿、退回重交都是常态），历史全留；同一内容重复交只认第一次。'
       + '只能交当前该交的那一步（乱序会被拒），不许替别的棒交。',
     inputSchema: {
       type: 'object',
       properties: {
-        order: { type: 'string', description: '单号（#XXXX 或完整单号）；只有一单在跑时可不传' },
+        order: { type: 'string', description: '可不传；不传就用当前在跑的那一单（工具会在结果里告诉你单号）' },
         step: { type: 'string', description: `11 个标记之一：${(ports?.markers ?? []).join('／')}` },
         content: { type: 'string', description: '这一棒的原文，逐字（不摘要、不改写、不截断）' },
         fields: { type: 'object', description: '这一步的结构化字段（键名固定；取不到的写 null）' }
@@ -159,10 +164,20 @@ export function createSubmitDeliveryTool(deps: SubmitDeliveryToolDeps = {}): Mcp
       const resolved = orderOf(orderText, live, ticketOf, semantics.shortOrderId)
       if ('problem' in resolved) {
         log?.('submit-delivery-order-unresolved', { problem: resolved.problem, liveOrders: live.length })
-        return fail(
-          resolved.problem === 'ambiguous' ? SUBMIT_DELIVERY_AMBIGUOUS : SUBMIT_DELIVERY_UNKNOWN_ORDER,
-          'unknown-order'
-        )
+        if (resolved.problem === 'none') return fail(SUBMIT_DELIVERY_NO_ORDER, 'no-live-order')
+        if (resolved.problem === 'ambiguous') {
+          const listed = live.map((order) => `${semantics.shortOrderId(order.workKey)}（${order.workKey}）`).join('；')
+          return fail(`${SUBMIT_DELIVERY_AMBIGUOUS}${listed}`, 'ambiguous-order', { orders: live.map((order) => order.workKey) })
+        }
+        // 认不出给的值、但此刻只有一单在跑：直接告诉它「不传就行」，别去翻聊天记录。
+        if (live.length === 1) {
+          return {
+            content: [{ type: 'text' as const, text: `${SUBMIT_DELIVERY_UNKNOWN_ORDER}现在只有一单在跑：${live[0]!.workKey}` }],
+            structuredContent: { ok: false, reason: 'unknown-order', order: live[0]!.workKey },
+            isError: true
+          }
+        }
+        return fail(SUBMIT_DELIVERY_UNKNOWN_ORDER, 'unknown-order')
       }
       // 乱序与「有没有这一步」只判一处：台账按光标拒（这里不维护第二份进度）。
       const workKey = resolved.workKey
@@ -194,14 +209,14 @@ export function createSubmitDeliveryTool(deps: SubmitDeliveryToolDeps = {}): Mcp
         log?.('submit-delivery-duplicate', { step, attempt: result.attempt })
         return {
           content: [{ type: 'text' as const, text: `${SUBMIT_DELIVERY_ALREADY}（${marker}）` }],
-          structuredContent: { ok: true, duplicate: true, step: marker, who: result.who, at: new Date(result.at).toISOString(), attempt: result.attempt }
+          structuredContent: { ok: true, duplicate: true, step: marker, who: result.who, at: new Date(result.at).toISOString(), attempt: result.attempt, order: workKey }
         }
       }
       log?.('submit-delivery-accepted', { step, attempt: result.attempt })
       return {
         content: [{
           type: 'text' as const,
-          text: `${SUBMIT_DELIVERY_ACCEPTED}：${marker}（第 ${String(result.attempt)} 次，谁：${result.who}），记录已更新。`
+          text: `${SUBMIT_DELIVERY_ACCEPTED}：${marker}（第 ${String(result.attempt)} 次，谁：${result.who}），记录已更新。单号：${workKey}`
         }],
         structuredContent: {
           ok: true,
@@ -209,7 +224,8 @@ export function createSubmitDeliveryTool(deps: SubmitDeliveryToolDeps = {}): Mcp
           step: marker,
           who: result.who,
           at: new Date(result.at).toISOString(),
-          attempt: result.attempt
+          attempt: result.attempt,
+          order: workKey
         }
       }
     }
