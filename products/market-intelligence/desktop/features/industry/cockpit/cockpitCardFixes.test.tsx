@@ -596,12 +596,24 @@ describe('卡面完整渲染：写值跑过、图与尺都在、读数不是样�
     expect(shown(host, 'rv1')).not.toBe('$5.28B')
   })
 
-  it('没有一点数据时（定稿兜底）：同样要画曲线与价位尺，并标记 applied', async () => {
+  it('没有一点数据时（定稿兜底）：同一套图都要画，并且显式标出「样例值」', async () => {
     const host = await mount({})
     const card = host.querySelector('.mi-cockpit-card')!
     expect(card.getAttribute('data-cockpit-applied')).toBe('1')
+    expect(card.getAttribute('data-cockpit-fallback'), '兜底没标出来').toBe('1')
+    // 兜底要显式可见：卡名后面一枚「样例值」，读者不会把样例当成真数。
+    expect(card.querySelector('[data-cockpit-sample]')?.textContent).toBe(CARD.sampleValuesNote)
     const art = host.querySelector('.mi-cockpit-card__artwork')!
     expect(art.querySelector('[data-cockpit-oi-curve]'), '兜底态没有曲线').not.toBeNull()
+    expect(art.querySelector('[data-cockpit-oi-title]'), '兜底态没有图名').not.toBeNull()
+    expect(art.querySelectorAll('[data-cockpit-oi-time]'), '兜底态没有时间刻度').toHaveLength(2)
     expect((art.querySelector('#bandB')?.children.length ?? 0) > 0, '兜底态没有价位尺').toBe(true)
+  })
+
+  it('有宿主数据时不带兜底标记（不许把实时态画成样例态）', async () => {
+    const host = await mount({ positioning })
+    const card = host.querySelector('.mi-cockpit-card')!
+    expect(card.getAttribute('data-cockpit-fallback')).toBeNull()
+    expect(card.querySelector('[data-cockpit-sample]')).toBeNull()
   })
 })

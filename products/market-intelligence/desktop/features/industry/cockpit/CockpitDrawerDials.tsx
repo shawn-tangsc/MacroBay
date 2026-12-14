@@ -113,9 +113,14 @@ export function CockpitDrawerDials({ view, text }: Readonly<{
       <Dial slot="flow" label={text.dialFlow} caption={left} needles={FLOW_NEEDLE(view.left.angleDeg)} />
       <Dial slot="risk" label={text.dialRisk} caption={risk}
         /* 量程（2026-12-10）：按当天两侧距离自适应，写在表下。表盘刻度环是美术层（没有可改的数字），
-           读者要知道「顶到端点是不是真到端」，就得看见这一次用的是哪个量程。 */
-        rangePct={view.center.rangePct}
-        rangeLabel={text.dialRange.replace('{value}', String(view.center.rangePct))}
+           读者要知道「顶到端点是不是真到端」，就得看见这一次用的是哪个量程。
+           未接时只写一行「未接」：没有数就不许挂量程（用户 2026-12-14：「未接」下面还写 ±2% 是矛盾的）。 */
+        {...(view.center.hasLiquidation
+          ? {
+              rangePct: view.center.rangePct,
+              rangeLabel: text.dialRange.replace('{value}', String(view.center.rangePct))
+            }
+          : {})}
         needles={RISK_NEEDLES(view.center.downAngle, view.center.upAngle)} />
       <Dial slot="remain" label={text.dialRemaining} caption={right} needles={REMAIN_NEEDLE(view.right.angleDeg)} />
     </div>

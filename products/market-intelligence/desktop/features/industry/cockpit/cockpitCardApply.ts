@@ -36,6 +36,8 @@ export type CockpitCardRender = Readonly<{
   leftAngle: number | null
   /** 左表这次用的量程（±）：三个刻度数字按它写（美术层印的 ±1.5 只是默认档）。 */
   leftRangePct?: number
+  /** 现价取自库快照时的时刻句子（`数据 09:45`）：写在中表标题旁，标一次。 */
+  dataAsOf?: string
   rightAngle: number | null
   /** 中表双针：`down` 朝左（下方带）、`up` 朝右（头顶墙）。 */
   downAngle: number | null
@@ -152,7 +154,10 @@ function writeLabels(root: HTMLElement, render: CockpitCardRender): void {
   const labels = render.labels ?? {}
   if (labels.title !== undefined) text('lblTitle', labels.title)
   if (labels.flow !== undefined) text('lblFlow', labels.flow)
-  if (labels.risk !== undefined) text('lblRisk', labels.risk)
+  // 中表标题：用到库里旧快照时把它的时刻接在标题后面（`哪里会炸 · 数据 09:45`）。
+  if (labels.risk !== undefined) {
+    text('lblRisk', render.dataAsOf === undefined ? labels.risk : `${labels.risk} · ${render.dataAsOf}`)
+  }
   if (labels.remaining !== undefined) text('lblRemain', labels.remaining)
   // 四块标题同一个类，字号/字重/字距/颜色只有一个来源（`ck-block-title`）。
   if (labels.funding !== undefined) text('lblFunding', labels.funding, 'ck-block-title')

@@ -120,6 +120,13 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
     ...(props.liquidationRead === undefined ? {} : { liquidation: props.liquidationRead }),
     ...(props.quote === undefined ? {} : { quote: props.quote })
   }))
+  /**
+   * 清算地图的现价：行情优先，没有就用库里那份清算快照的 `lastPrice`
+   * （同一份快照里的档位与价天然对齐），并把快照时刻标在图下。
+   */
+  const mapSnapshot = props.liquidationRead?.state.state === 'available' ? props.liquidationRead.state.result : undefined
+  const mapPrice = props.quote?.price ?? mapSnapshot?.lastPrice
+  const mapAsOf = props.quote?.price === undefined ? mapSnapshot?.asOf : undefined
   const liquidationNote = props.positioning === undefined ? undefined : positioningLiquidationNote(props.positioning)
   const liquidationNoteText = liquidationNote === undefined
     ? undefined
@@ -186,10 +193,19 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
       </Section>
       <Section id="map" title={text.anchorMap} how={text.sectionMapHow} tone={sections.map.tone} lightText={cockpitSectionLightText(text, sections.map)}>
         {/* 图里那条现价线也只认行情快照那份：拿清算快照的 `lastPrice` 画，会跟卡面出现两个现价。 */}
+        {/*
+          现价三级回退（2026-12-14 用户：「清算地图也没了」）：① 实时行情；② 库里最后一份清算快照的
+          `lastPrice`（标明时刻）；③ 都没有才写未接。库里那份与档位本来就是同一份快照，天然对齐。
+        */}
         <MapChart
           levels={props.liquidationRead?.state.state === 'available' ? props.liquidationRead.state.result.levels : []}
-          lastPrice={props.quote?.price}
+          lastPrice={mapPrice}
           text={text} />
+        {mapAsOf === undefined ? null : (
+          <p className="mi-cockpit-drawer__extras-caption" data-cockpit-map-asof={mapAsOf}>
+            {text.snapshotAsOf.replace('{time}', formatTime(mapAsOf, 'minute'))}
+          </p>
+        )}
       </Section>
 
       <Section id="heatmap" title={text.anchorHeatmap} how={text.sectionHeatmapHow} tone={sections.heatmap.tone} lightText={cockpitSectionLightText(text, sections.heatmap)}>

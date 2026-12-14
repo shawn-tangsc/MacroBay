@@ -47,6 +47,8 @@ export type CockpitCardProps = Readonly<{
   onOpen?: () => void
   /** 卡头那颗警告灯的状态（闭集，颜色只是提示，读屏靠可访问名）。 */
   tone?: 'ok' | 'warn' | 'bad' | 'muted'
+  /** 兜底渲染（没拿到任何宿主数据，用的是定稿样例值）：卡上必须显式标出来。 */
+  fallback?: boolean
   /** 入口按钮的 ref：抽屉关闭后把焦点还给它。 */
   entryRef?: React.RefObject<HTMLButtonElement | null>
 }>
@@ -135,6 +137,7 @@ export function CockpitCard(props: CockpitCardProps): React.JSX.Element {
 
   return (
     <div className="mi-cockpit-card" role="group" aria-label={props.text.title}
+      {...(props.fallback === true ? { 'data-cockpit-fallback': '1' } : {})}
       // 每个上屏数值的取数出处（字段 + 算式 + 时点）：排障与验收用，读者不可见。
       data-cockpit-trace={cockpitTracePayload(render.obsAsOf)}>
       {/* 美术层：`__html` 是模块级常量对象，React 只在首次挂载时写一次（重渲染不会重设）。 */}
@@ -150,6 +153,9 @@ export function CockpitCard(props: CockpitCardProps): React.JSX.Element {
         <CardZodiacMark moduleId="open-interest" glyphOnly />
         <h2 data-card-title-with-zodiac>
           <CardZodiacName moduleId="open-interest" /><span className="mi-card-zodiac__card-name mi-cockpit-card__name">{props.text.cardName}</span>
+          {props.fallback === true ? (
+            <span className="mi-cockpit-card__sample" data-cockpit-sample="1">{props.text.sampleValuesNote}</span>
+          ) : null}
         </h2>
         {/* 灯在徽记与卡名之间：DOM 写在 h2 之后、靠 order 排第 2 位，读屏先念卡名再念状态词。
             状态词由组件自己按平台词表解析（`ui.cardStatus.*`）：产品词表里没有这几个平台键，

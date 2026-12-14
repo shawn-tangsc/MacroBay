@@ -343,3 +343,18 @@
 
 /* 走势图图名：meta 档、次要色，左对齐放在图下。 */
 .mi-cockpit-card .ck-oi-title { fill: #8fa3ab; font-size: 8px; letter-spacing: 1px; }
+
+/*
+ * 兜底渲染的显式标记（2026-12-14 用户：「又回到示例值」却看不出来）：
+ * 卡名后面一枚小字，读者一眼知道这组数不是当次的。
+ */
+.mi-cockpit-card__sample {
+  margin-left: 6px;
+  padding: 0 6px;
+  border: 1px solid var(--mi-dashboard-line);
+  border-radius: 4px;
+  color: var(--mi-dashboard-muted);
+  font-size: var(--font-meta);
+  line-height: 1.6;
+  white-space: nowrap;
+}

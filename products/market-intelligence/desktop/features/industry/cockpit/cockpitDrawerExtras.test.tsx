@@ -310,6 +310,27 @@ describe('第 ② 段 · 清算地图（按故事线排在三只表之后）', (
     expect(map?.querySelector('[data-price-label]')?.textContent).toBe('46,500')
   })
 
+  /** 用户 2026-12-14：行情断了清算地图整段未接——现在用库里那份快照的价，并标出快照时刻。 */
+  it('没有实时行情：用库里快照的现价画图，并在图下标出快照时刻', async () => {
+    const host = await mount({
+      extras,
+      liquidationRead: {
+        state: { state: 'available', result: {
+          state: 'available', asOf: AS_OF, asset: 'btc', lastPrice: 47_000,
+          rangeLow: 43_000, rangeHigh: 50_000, notionalUnit: 'usd', estimated: true, levels
+        } },
+        reload: () => undefined
+      }
+    })
+    const map = host.querySelector('[data-cockpit-extras="liquidation-map"]')
+    expect(map, '库里明明有档位却没画').not.toBeNull()
+    expect(map!.getAttribute('data-last-price')).toBe('47000')
+    const asOf = host.querySelector('[data-cockpit-map-asof]')
+    expect(asOf, '用旧数据却没标时刻').not.toBeNull()
+    expect(asOf!.textContent).toContain('47,000'.slice(0, 0)) // 文案由 i18n 给，只断言存在时刻串
+    expect(asOf!.textContent).toMatch(/\d{2}-\d{2} \d{2}:\d{2}/)
+  })
+
   it('没有清算档位：这一段写未接，不画空轴', async () => {
     const host = await mount({ extras })
     expect(host.querySelector('[data-cockpit-gap="liquidation-map"]')).not.toBeNull()

@@ -23,6 +23,10 @@ export type CockpitCardText = Readonly<{
   flowFlat: string
   dialRisk: string
   dialRemaining: string
+  /** 现价取自库里旧快照时的时刻前缀：`数据 09:45`。 */
+  /** 兜底渲染时的显式标记：`样例值`。 */
+  sampleValuesNote: string
+  snapshotAsOf: string
   range7d: string
   /** 持仓变化那一行的窗口前缀（固定 24 小时，不是近 7 日）。 */
   deltaWindow: string
@@ -62,6 +66,8 @@ export type CockpitDrawerText = Readonly<{
   dialRemaining: string
   /** 中表量程那句话：`量程 ±3%`（值由 view 给，不写死）。 */
   dialRange: string
+  /** 现价取自库里旧快照时的时刻前缀：`数据 09:45`。 */
+  snapshotAsOf: string
   /** 段级状态灯的句子（按原因分，2026-12-10）。 */
   sectionLightOk: string
   sectionLightWarn: string

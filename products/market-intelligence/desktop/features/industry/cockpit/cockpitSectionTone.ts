@@ -41,7 +41,7 @@ export type CockpitDrawerToneInput = Readonly<{
   /** 页面「清算层」开关：关着时它不参与足迹那段的判据（没开不是故障）。 */
   liquidation?: Readonly<{ state: AnyState; enabled?: boolean }>
   /** 三只表/清算地图读的那份（常开、库优先）。 */
-  liquidationRead?: Readonly<{ state: AnyState }>
+  liquidationRead?: Readonly<{ state: AnyState & { result?: Readonly<{ levels?: readonly unknown[]; lastPrice?: number; asOf?: string }> } }>
   extras?: Readonly<{
     liquidationBars?: AnyState
     liquidationOrders?: AnyState
@@ -129,13 +129,26 @@ export function cockpitDrawerSections(input: CockpitDrawerToneInput): Readonly<R
     })
   }
   // 清算层关着时它**不参与**足迹那段的判据：没开不是故障，加进来会把整段误判成「有一部分没到」。
+  /**
+   * 清算地图的灯要看**这一段能不能真的画出图**（用户 2026-12-14：灯是绿的、内容是未接）。
+   * 段内画图的判据是「有档位 + 有现价」；档位为空时它只会写未接，灯就不能是 ok。
+   */
+  const mapDetail: CockpitDrawerSectionDetail = (() => {
+    const state = input.liquidationRead?.state
+    if (state === undefined) return { tone: 'muted' }
+    if (state.state !== 'available') return of(state)
+    const levels = (state as { result?: { levels?: readonly unknown[] } }).result?.levels
+    return (levels?.length ?? 0) > 0
+      ? { tone: 'ok', state: 'available' }
+      : { tone: 'muted', state: 'empty' }
+  })()
   const liquidationLayer = input.liquidation?.enabled === true ? input.liquidation.state : undefined
   const footprintParts = liquidationLayer === undefined
     ? [of(input.footprint?.state)]
     : [of(input.footprint?.state), of(liquidationLayer)]
   return Object.freeze({
     dials: merge([of(input.positioning), of(input.liquidationRead?.state)]),
-    map: of(input.liquidationRead?.state),
+    map: mapDetail,
     heatmap: of(input.extras?.liquidationHeatmap),
     liquidations: of(input.extras?.liquidationBars),
     orders: of(input.extras?.liquidationOrders),
@@ -146,25 +159,12 @@ export function cockpitDrawerSections(input: CockpitDrawerToneInput): Readonly<R
   })
 }
 
-/** 九段各自的灯（页头与段头共用这一份计算）。 */
+/** 九段各自的灯（页头与段头共用这一份计算）：从 `cockpitDrawerSections` 派生，口径只有一份。 */
 export function cockpitDrawerTones(input: CockpitDrawerToneInput): Readonly<Record<CockpitDrawerSectionId, CardStatusLightTone>> {
-  const of = (state: AnyState | undefined): CardStatusLightTone => cockpitToneOf(state?.state, state?.stale)
-  // 与 `cockpitDrawerSections` 同一条口径：清算层关着时不参与足迹段的判据。
-  const liquidationLayer = input.liquidation?.enabled === true ? input.liquidation.state : undefined
-  return Object.freeze({
-    // 三只表放大：左表读持仓、中表读清算、右表读持仓；费率那档不在这一段里。
-    dials: cockpitCombineTones([of(input.positioning), of(input.liquidationRead?.state)]),
-    map: of(input.liquidationRead?.state),
-    heatmap: of(input.extras?.liquidationHeatmap),
-    liquidations: of(input.extras?.liquidationBars),
-    orders: of(input.extras?.liquidationOrders),
-    series: cockpitCombineTones([of(input.positioning), of(input.funding)]),
-    ratios: of(input.ratio?.state),
-    footprint: liquidationLayer === undefined
-      ? of(input.footprint?.state)
-      : cockpitCombineTones([of(input.footprint?.state), of(liquidationLayer)]),
-    whales: cockpitCombineTones([of(input.extras?.whale?.bands), of(input.extras?.whale?.top)])
-  })
+  const details = cockpitDrawerSections(input)
+  return Object.freeze(Object.fromEntries(
+    COCKPIT_DRAWER_SECTION_IDS.map((id) => [id, details[id].tone])
+  ) as Record<CockpitDrawerSectionId, CardStatusLightTone>)
 }
 
 /** 一段在页头缺口句里叫什么（用段头自己的标题，不另起一套名字）。 */

@@ -94,6 +94,7 @@ export function CockpitCardSlot(props: CockpitCardSlotProps): React.JSX.Element 
     <div className="mi-cockpit-card-slot" data-cockpit-ratio-state={ratioState}>
       <CockpitCard
         render={render}
+        fallback={!live}
         tone={tone}
         text={props.text}
         asset={props.asset}

@@ -177,7 +177,7 @@ describe('判据（纯函数）：单份 state → 灯、多份合并、全抽�
       funding: { state: 'partial' },
       ratio: { state: { state: 'unavailable' } },
       footprint: { state: { state: 'empty' } },
-      liquidationRead: { state: { state: 'available' } },
+      liquidationRead: { state: { state: 'available', result: { levels: [{ price: 1_400, notionalUsd: 1e8 }], lastPrice: 1_448, asOf: '2026-12-14T00:00:00.000Z' } } },
       extras: {
         liquidationBars: { state: 'available' },
         liquidationOrders: { state: 'empty' },
@@ -244,7 +244,16 @@ describe('页头灯分级：关键段坏了才红', () => {
     funding: overrides.funding ?? { state: 'available' },
     ratio: { state: overrides.ratio ?? { state: 'available' } },
     footprint: { state: overrides.footprint ?? { state: 'available' } },
-    liquidationRead: { state: overrides.liquidationRead ?? { state: 'available' } },
+    // 地图那段的灯看的是「能不能真画出图」：available 还要带档位才算 ok。
+    liquidationRead: {
+      state: {
+        state: overrides.liquidationRead?.state ?? 'available',
+        ...(overrides.liquidationRead?.failureCode === undefined ? {} : { failureCode: overrides.liquidationRead.failureCode }),
+        ...((overrides.liquidationRead?.state ?? 'available') === 'available'
+          ? { result: { levels: [{ price: 1_400, notionalUsd: 1e8 }], lastPrice: 1_448, asOf: '2026-12-14T00:00:00.000Z' } }
+          : {})
+      }
+    },
     extras: {
       liquidationBars: overrides.liquidationBars ?? { state: 'available' },
       liquidationOrders: overrides.liquidationOrders ?? { state: 'available' },
