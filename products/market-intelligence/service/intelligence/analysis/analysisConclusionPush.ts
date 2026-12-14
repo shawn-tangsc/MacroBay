@@ -163,6 +163,8 @@ export const analysisConclusionPushPolicy = Object.freeze({
      * 的「周档真的进推送」那一条：删掉这一行，那条立刻红。
      */
     'market-state-weekly',
+    /** 每日兜底（2026-12-15 补登）：`schedule.macro.daily` 不判显著性，闸门为它写这个码。漏登记的表现与周档一字不差。 */
+    'macro-daily-fallback',
     /**
      * 定时盘口三条（2026-12-01 纳入）。**名字是查出来的，不是猜的**：
      * `analysisSignificancePolicy.ts` 的 `sessionSlot{Asia,Europe,Us}` 与账本里写的就是这三个串。

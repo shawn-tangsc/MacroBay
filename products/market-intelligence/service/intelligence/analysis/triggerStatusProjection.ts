@@ -116,6 +116,11 @@ export const triggerStatusPolicy = Object.freeze({
      * 要求每个码渲染层都认得；三张表（这里、renderer 白名单、两语文案）少一处就红。
      */
     marketStateWeekly: 'market-state-weekly',
+    /**
+     * 每日兜底（2026-12-15）：`schedule.macro.daily` 到点自己跑，不判显著性。它同样在推送白名单里，
+     * 三张表（这里、renderer 白名单、两语文案）必须同时有它，少一处这条判定就被客户端静默丢掉。
+     */
+    dailyMacroFallback: 'macro-daily-fallback',
     /** 一批信号的证据超过成员上限：这次没跑，且这一行就是「为什么没跑」。 */
     signalBatchOversized: 'signal-batch-oversized',
     signalFreezeUnavailable: 'signal-freeze-unavailable',

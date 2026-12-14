@@ -7,6 +7,7 @@ import { moduleGateFor } from './analysisModuleGates'
 import type { NewsSentimentEscalationRow } from './newsSentimentTriggerPolicy'
 import type { NewsSentimentTriggerInput } from './newsSentimentTriggerPolicy'
 import { analysisRunLineOf, isGateEligible, isWeeklyRegimeTriggerKey } from './analysisTriggerSourcePolicy'
+import { isDailyMacroTriggerKey } from './analysisSchedulePolicy'
 import { projectPreviousBaseline, type PreviousSignificanceBaseline } from './previousSignificanceBaseline'
 import type { SignificanceBaseline, SignificanceSignal } from './significanceChangeMatcher'
 
@@ -166,6 +167,42 @@ export type SignificanceGateOutcome = Readonly<{
   decisionRowId: string | null
 }>
 
+/**
+ * 闸门**不判显著性**、但仍必须写一行带原因码账本的自动触发键。判据只在这里一份。
+ *
+ * 它们不判显著性有各自的理由：周档问的「这一周是什么环境」正是那份分析要出的结论；每日兜底是
+ * 用户定的「宁可每天一条，也不要两天静默」。但两者都**必须留原因码行**：结论推送按原因码认
+ * （`triggerReasonOf` 读的就是 `analysis_run_id` 那一行），读不到就回落到 `signal.<模块>.<规则>`
+ * 的键形，而这两类键都不是那个形状——分析照跑、账本看着正常、**手机永远不响且不报错**。
+ * 2026-12-15 每日兜底就是这么漏的（第三次），所以新加一类自动触发键要加进这张表：加漏了
+ * `analysisSignificanceGate.test.ts` 与 `analysisConclusionPush.test.ts` 各红一条。
+ */
+export const significanceBypassTriggerKeys: readonly Readonly<{
+  /** 诊断名，不是读者文案。 */
+  source: 'weekly-regime' | 'daily-macro'
+  matches: (triggerKey: string) => boolean
+  reasonCode: string
+  /**
+   * 账本归并键：周号在键里，所以一周一行自带区分；每日兜底是同一个精确键、同一个常驻组，
+   * 必须带上 UTC 日，否则账本按 (组, 键, 归并键) 去重会让**所有日子共用一行**（保留第一行的
+   * `created_at`，前一天的运行也就查不回自己的原因码——`sessionSlotChangeHash` 记的是同一个坑）。
+   */
+  changeHash: (input: Readonly<{ triggerKey: string; utcDay: string }>) => string
+}>[] = Object.freeze([
+  Object.freeze({
+    source: 'weekly-regime' as const,
+    matches: isWeeklyRegimeTriggerKey,
+    reasonCode: analysisSignificancePolicy.reasonCodes.weeklyRegime,
+    changeHash: (input: Readonly<{ triggerKey: string; utcDay: string }>) => input.triggerKey
+  }),
+  Object.freeze({
+    source: 'daily-macro' as const,
+    matches: isDailyMacroTriggerKey,
+    reasonCode: analysisSignificancePolicy.reasonCodes.dailyMacroFallback,
+    changeHash: (input: Readonly<{ triggerKey: string; utcDay: string }>) => `${input.triggerKey}:${input.utcDay}`
+  })
+])
+
 export function createAnalysisSignificanceGate(dependencies: SignificanceGateDependencies) {
   const utcDayOf = (now: string): string => now.slice(0, 10)
   /** 当天窗口的计数：有持久层就读它，没有就用进程内存。 */
@@ -235,24 +272,24 @@ export function createAnalysisSignificanceGate(dependencies: SignificanceGateDep
         return { decision: 'queued', reasonCode: null, signals: [], triggeredEventKeys: new Set(), route: null, usedPreviousAsOf: null, dailyQuota: null, decisionRowId: null }
       }
       /**
-       * 周档（技术方案 184 §1.2）：**不判显著性**——「这一周是什么环境」正是那份分析要出的结论，
-       * 先拿它当门槛就是让模型去证明自己该不该跑；也不花额度（一周一次，不需要预算线）。
+       * 周档（技术方案 184 §1.2）与每日兜底（用户 2026-12-08）：**不判显著性**——「这一周是什么
+       * 环境」「今天有没有变化」正是那份分析要出的结论，先拿它当门槛就是让模型去证明自己该不该跑；
+       * 也不花额度（一周一次 / 一天一次，不需要预算线）。
        *
-       * 但必须留一行带原因码的账本：推送判定按原因码认（`triggerReasonOf` 读的就是
-       * `analysis_run_id` 这一行），没有它，周档照跑、账本看着正常、**手机永远不响且不报错**——
-       * 方案把这条列为本批第一风险，这一行就是它的落点。
+       * 但必须留一行带原因码的账本，判据与码在 `significanceBypassTriggerKeys` 一份。推送判定按
+       * 原因码认（`triggerReasonOf` 读的就是 `analysis_run_id` 这一行），没有它，这两类运行照跑、
+       * 账本看着正常、**手机永远不响且不报错**——方案把这条列为本批第一风险，这一行就是它的落点。
        */
-      if (isWeeklyRegimeTriggerKey(input.triggerKey)) {
-        const reasonCode = analysisSignificancePolicy.reasonCodes.weeklyRegime
+      for (const bypass of significanceBypassTriggerKeys) {
+        if (!bypass.matches(input.triggerKey)) continue
         const recordedRowId = dependencies.recordDecision({
           eventGroupId: input.eventGroupId,
           triggerKey: input.triggerKey,
-          // 周档没有「变了什么」的读数对比：这一周的键本身就是归并键（一周一行）。
-          changeHash: input.triggerKey,
+          changeHash: bypass.changeHash({ triggerKey: input.triggerKey, utcDay: utcDayOf(dependencies.now()) }),
           decision: 'queued',
-          reasonCode
+          reasonCode: bypass.reasonCode
         }) ?? null
-        return { decision: 'queued', reasonCode, signals: [], triggeredEventKeys: new Set(), route: null, usedPreviousAsOf: null, dailyQuota: null, decisionRowId: recordedRowId }
+        return { decision: 'queued', reasonCode: bypass.reasonCode, signals: [], triggeredEventKeys: new Set(), route: null, usedPreviousAsOf: null, dailyQuota: null, decisionRowId: recordedRowId }
       }
       // Not a key this gate judges: hand it back untouched and record nothing.
       if (!isGateEligible(input.triggerKey)) {

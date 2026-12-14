@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createAnalysisSignificanceGate, formatCalendarReadDiagnostic } from './analysisSignificanceGate'
 import type { MacroRoute } from '../public-query/macroRouteQuery'
+import { dailyMacroTriggerPolicy } from './analysisSchedulePolicy'
+import { analysisSignificancePolicy } from './analysisSignificancePolicy'
+import { automaticTriggerKeyRules } from './analysisTriggerSourcePolicy'
 
 const asOf = '2026-10-09T12:00:00.000Z'
 const previousAsOf = '2026-10-09T00:00:00.000Z'
@@ -315,3 +318,77 @@ const zeroCounts = {
   hourRuns: 0, dayRuns: 0, eventRunsToday: 0, eventRunsThisHour: 0, eventRunsTodayByModule: {},
   calendarRunsToday: 0, calendarRunsThisHour: 0, scheduledRunsToday: 0
 }
+
+/**
+ * 每日兜底（用户 2026-12-08／2026-12-15 手机没响那次）：`schedule.macro.daily` **不判显著性**，
+ * 但必须留一行带原因码的账本，否则推送判定读不到码、回落到 `signal.<模块>.<规则>` 键形又不匹配，
+ * 于是分析照跑、账本正常、手机永远不响且不报错。
+ */
+describe('daily macro fallback', () => {
+  const dailyKey = dailyMacroTriggerPolicy.triggerKey
+
+  it('records a queued decision under its own reason code and hands the row back', async () => {
+    const recordDecision = vi.fn(() => 'mi-tl-daily-1')
+    const queryMacroRoute = vi.fn(async () => route([event()]))
+    const instance = createAnalysisSignificanceGate({
+      now: () => asOf, queryMacroRoute, recordDecision, updateDecision: vi.fn()
+    } as never)
+
+    const outcome = await instance.evaluate({ eventGroupId: 'mi-eg-daily-1', triggerKey: dailyKey, asOf, previousSnapshot: null })
+
+    expect(outcome).toMatchObject({
+      decision: 'queued',
+      reasonCode: analysisSignificancePolicy.reasonCodes.dailyMacroFallback,
+      decisionRowId: 'mi-tl-daily-1'
+    })
+    expect(recordDecision).toHaveBeenCalledWith({
+      eventGroupId: 'mi-eg-daily-1',
+      triggerKey: dailyKey,
+      changeHash: `${dailyKey}:2026-10-09`,
+      decision: 'queued',
+      reasonCode: 'macro-daily-fallback'
+    })
+    // 它不判显著性：连日历都不读，一次本地写行就够。
+    expect(queryMacroRoute).not.toHaveBeenCalled()
+  })
+
+  /**
+   * 归并键必须带 UTC 日：组是常驻的一条、键是固定的一个，账本按 (组, 键, 归并键) 去重——
+   * 常量归并键会让**所有日子共用一行**（保留第一行的 created_at），前一天的运行就查不回自己的原因码。
+   */
+  it('gives each UTC day its own ledger row', async () => {
+    const hashes: string[] = []
+    for (const now of ['2026-12-14T22:15:00.000Z', '2026-12-15T22:15:00.000Z']) {
+      const recordDecision = vi.fn()
+      const instance = createAnalysisSignificanceGate({
+        now: () => now, queryMacroRoute: vi.fn(async () => route([event()])), recordDecision, updateDecision: vi.fn()
+      } as never)
+      await instance.evaluate({ eventGroupId: 'mi-eg-daily-1', triggerKey: dailyKey, asOf: now, previousSnapshot: null })
+      hashes.push((recordDecision.mock.calls[0]![0] as { changeHash: string }).changeHash)
+    }
+    expect(hashes).toEqual([`${dailyKey}:2026-12-14`, `${dailyKey}:2026-12-15`])
+  })
+})
+
+/**
+ * 防复发守卫（2026-12-15，第三次同类漏登记）：**冻结入口能放行的每一类自动触发键，闸门都要留下一个
+ * 原因码**——一个都不许静默穿过。信号键由 `signal.<模块>.<规则>` 键形自证，其余每一类都没有别的
+ * 退路，所以这一类漏了就是「手机永远不响且不报错」。
+ *
+ * 枚举源是 `automaticTriggerKeyRules`（冻结入口用的同一张表）：加一类自动触发键而不让闸门处理它，
+ * 这里立刻红——不用等到读者发现通知没来。
+ */
+describe('every automatic trigger key leaves a reason code', () => {
+  it('covers every key the freeze entry accepts', async () => {
+    for (const rule of automaticTriggerKeyRules) {
+      const { instance } = gate()
+      const outcome = await instance.evaluate({ eventGroupId: 'mi-eg-1', triggerKey: rule.sample, asOf, previousSnapshot: snapshot('3.2%') })
+      if (!rule.decidedByReasonCode) {
+        // 信号键：触发线自己写行，闸门再写一行就会盖掉那一条（所以这里必须是 null）。
+        expect(outcome.reasonCode, rule.source).toBeNull()
+        continue
+      }
+      expect(outcome.reasonCode, `${rule.source} (${rule.sample}) must leave a reason code`).not.toBeNull()
+    }
+  })
+})

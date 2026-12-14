@@ -45,7 +45,16 @@ export const analysisSignificancePolicy = Object.freeze({
      * 「数据变化达门槛」那一刻产生的，而是「这次是周档自己叫的」这件事本身——判据在闸门里，
      * 登记在 `analysisConclusionPushPolicy.thresholdReasonCodes`（不在那张正向白名单里就永不推送）。
      */
-    weeklyRegime: 'market-state-weekly'
+    weeklyRegime: 'market-state-weekly',
+    /**
+     * 每日兜底（用户 2026-12-08「宁可每天一条，也不要两天静默」）：22:15Z 那一跳，一天一次。
+     *
+     * 与周档同一个形状：它**不判显著性**（当天有没有变化正是这份分析要回答的），但闸门必须写一行
+     * 带这个码的账本。2026-12-15 用户报「已完成、手机没收到」就是这一行漏了：读不到原因码，判定
+     * 回落到 `signal.<模块>.<规则>` 键形，而 `schedule.macro.daily` 不是那个形状——分析照跑、
+     * 账本正常、手机永远不响且不报错。
+     */
+    dailyMacroFallback: 'macro-daily-fallback'
   })
 })
 

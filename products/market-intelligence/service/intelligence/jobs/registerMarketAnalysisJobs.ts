@@ -7,8 +7,7 @@ import {
 import { analysisSlotTickPolicy } from '../analysis/analysisSlotTick'
 import { freezeFailureReasonCodeOf } from '../analysis/analysisFreezeReasonCodes'
 import { newsBudgetLimits } from '../../../contracts/newsBudgetLimits'
-import { isDailyMacroTriggerKey, isScheduledSlotTriggerKey } from '../analysis/analysisSchedulePolicy'
-import { isSignalTriggerKey, isWeeklyRegimeTriggerKey } from '../analysis/analysisTriggerSourcePolicy'
+import { automaticTriggerKeyRules, isGateExempt, isSignalTriggerKey } from '../analysis/analysisTriggerSourcePolicy'
 import { calendarReleaseAnalysisScanDefinition } from '../macro-calendar/marketCalendarReleaseAnalysisScanJob'
 import { INTELLIGENCE_CALENDAR_RELEASE_ANALYSIS_JOB } from './intelligenceJobIds'
 
@@ -337,23 +336,16 @@ function assertPayload(value: unknown, requiredStrings: readonly string[], optio
   if (Object.keys(payload).some(key => !allowed.includes(key)) || wrongShape) throw new Error('analysis-invalid-job-payload')
 }
 
-/** 冻结入口认的触发来源。新增一类必须同时改这里，否则跑到冻结就红。 */
+/**
+ * 冻结入口认的触发来源：手动那三条（免闸）＋ `automaticTriggerKeyRules` 那一张表，判据不在这里第二份。
+ *
+ * 这张表同时是推送守卫的枚举源（`analysisSignificanceGate.test.ts` 逐类拿 `sample` 去问闸门：
+ * 自动键必须留下原因码，信号键由键形自证）。所以「能在冻结入口通过」与「推送判定认得它」现在是
+ * 同一件事的两面——每日兜底曾经两边各漏一次（2026-12-10 在入口被拒，2026-12-15 在推送无声）。
+ */
 function assertRegisteredTriggerKey(triggerKey: string): void {
-  if (triggerKey === 'calendar.refresh') return
-  if (triggerKey === 'manual.refresh' || triggerKey === 'manual.initial') return
-  // 舆情保留的那一半：读者按条解读，它只产 2–3 句话的解读，不是自动分析。
-  if (triggerKey === 'news.manual') return
-  if (isScheduledSlotTriggerKey(triggerKey)) return
-  // 周档（技术方案 184）：`market-state.weekly.<ISO 周>` 既不是盘口开盘也不是信号键，
-  // 不在这里登记就会在冻结入口被拒成 `analysis-trigger-key-unregistered`——组修好了、
-  // 运行行还是排不出来。判据与周档自己认键用的是同一个函数。
-  if (isWeeklyRegimeTriggerKey(triggerKey)) return
-  // 每日兜底（用户 2026-12-08）：它自己的时点（22:15Z）、自己的一天一次去重，不是盘口开盘，
-  // `isScheduledSlotTriggerKey` 认不出它。2026-12-10 真库连续 9 次在这里被拒；c7aa1d04b 加回过
-  // 这一行，a26474ca5 回退旧版时又弄丢了，这里按原有判据补回来（与每日兜底认键同一函数）。
-  if (isDailyMacroTriggerKey(triggerKey)) return
-  // 模块信号这一笔还在：它自己写尝试行、自己入队。删信号那一笔把这一行也删掉。
-  if (isSignalTriggerKey(triggerKey)) return
+  if (isGateExempt(triggerKey)) return
+  if (automaticTriggerKeyRules.some(rule => rule.matches(triggerKey))) return
   throw new Error('analysis-trigger-key-unregistered')
 }
 

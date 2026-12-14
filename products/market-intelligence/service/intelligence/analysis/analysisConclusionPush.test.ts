@@ -18,6 +18,8 @@ import { explainableTriggerReasonCodes } from '../../../desktop/shared/ipc/marke
 import { productText } from '../../../desktop/shared/i18n/productText'
 import { analysisPosterBadgeKeyFor, analysisPosterModuleBadges, analysisPosterNonModuleBadges } from '../../../desktop/pages/intelligence/analysisPosterBadges'
 import { signalAnalysisPolicy } from '../jobs/requestSignalAnalysis'
+import { significanceBypassTriggerKeys } from './analysisSignificanceGate'
+import { dailyMacroTriggerPolicy } from './analysisSchedulePolicy'
 
 /**
  * N12 判定层的三条判据（`02` 通知表）：**同向不推手机**、**配额上限**、**去重键不随 runId 变**。
@@ -310,6 +312,48 @@ describe('周档真的进推送', () => {
 })
 
 /**
+ * 每日兜底（用户 2026-12-08「宁可每天一条，也不要两天静默」；2026-12-15 手机没响那次）。
+ *
+ * 2026-12-15 06:18 的现场：`schedule.macro.daily` 跑完、结论写了、推送却在 `eligibility` 这一步被
+ * 跳过，日志是 `no-reason-code:schedule.macro.daily`——闸门没为它写原因码行，判定只好回落到
+ * `signal.<模块>.<规则>` 键形，而它根本不是那个形状。下面三条钉住三面：带码要推、没码不推（fail
+ * closed 不变）、别的码照旧不推（不许把「不在排除表就推」写进判定）。
+ */
+describe('每日兜底真的进推送', () => {
+  const dailyKey = dailyMacroTriggerPolicy.triggerKey
+
+  it('pushes the daily fallback by its reason code', () => {
+    expect(analysisConclusionPushPolicy.thresholdReasonCodes).toContain('macro-daily-fallback')
+    expect(analysisConclusionPushEligible({ triggerKey: dailyKey, reasonCode: 'macro-daily-fallback' })).toBe(true)
+  })
+
+  it('stays quiet when the decision row is gone — the daily key is not a signal key', () => {
+    expect(analysisConclusionPushEligible({ triggerKey: dailyKey })).toBe(false)
+  })
+
+  it('keeps manual runs and unknown codes out, so the fallback cannot be a backdoor', () => {
+    expect(analysisConclusionPushEligible({ triggerKey: 'manual.refresh', reasonCode: 'manual-request' })).toBe(false)
+    expect(analysisConclusionPushEligible({ triggerKey: dailyKey, reasonCode: 'macro-daily' })).toBe(false)
+  })
+})
+
+/**
+ * 防复发守卫：闸门**不判显著性**却必须写原因码的那几类键（`significanceBypassTriggerKeys`），
+ * 每一个码都要有推送决定。加一类这样的键而忘了给码一个决定，这条立刻红——「跑了、有记录、手机不响」
+ * 不许再靠读者发现。
+ */
+describe('every gate-recorded bypass code has a push decision', () => {
+  it('decides push or no-push for each of them', () => {
+    const decided = new Set([
+      ...analysisConclusionPushPolicy.thresholdReasonCodes,
+      ...analysisConclusionPushPolicy.excludedReasonCodes.map(entry => entry.code)
+    ])
+    const undecided = significanceBypassTriggerKeys.map(entry => entry.reasonCode).filter(code => !decided.has(code))
+    expect(undecided).toEqual([])
+  })
+})
+
+/**
  * 防复发守卫：模块规则码**每一个都要被决定过**「推 / 不推」。
  *
  * 同一个坑埋过两次——补 `market-state-sharp-move` 那次注释写得很清楚，可后面三条规则落地时没人
@@ -326,7 +370,9 @@ describe('周档真的进推送', () => {
  */
 const nonSignalEntryReasonCodes = [
   'session-slot-asia', 'session-slot-europe', 'session-slot-us',
-  'manual-request'
+  'manual-request',
+  // 每日兜底（2026-12-15）：`schedule.macro.daily` 不判显著性，闸门为它写这个码。
+  'macro-daily-fallback'
 ] as const
 
 /**

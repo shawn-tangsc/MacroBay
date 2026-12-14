@@ -1,6 +1,6 @@
 import type { AnalysisPhase } from '../../../contracts/marketAnalysisContracts'
 import { moduleSignalPolicy, signalModuleIdOfTriggerKey, signalRuleIdOfTriggerKey, type ModuleSignalModuleId } from '../../../contracts/moduleSignal'
-import { analysisSessionSlots, isScheduledSlotTriggerKey, triggerKeyForSlot, type AnalysisSessionSlot } from './analysisSchedulePolicy'
+import { analysisSessionSlots, dailyMacroTriggerPolicy, isDailyMacroTriggerKey, isScheduledSlotTriggerKey, triggerKeyForSlot, type AnalysisSessionSlot } from './analysisSchedulePolicy'
 
 /**
  * Which caller asked for this analysis, and what that means for the significance gate.
@@ -48,6 +48,35 @@ export const analysisTriggerSourcePolicy = Object.freeze({
 export function isWeeklyRegimeTriggerKey(triggerKey: string): boolean {
   return triggerKey.startsWith(analysisTriggerSourcePolicy.weeklyRegimeTriggerKeyPrefix)
 }
+
+/**
+ * 能产生一次**自动**分析的触发键来源：冻结入口按它登记，推送守卫按它逐类问「这一类有没有留下原因码」。
+ *
+ * 位置在策略里、不在冻结入口里：冻结入口是一串 if，守卫没法枚举；串在一处之后，「能在冻结入口通过」
+ * 与「推送判定认得它」是同一张表，加一类键只改这里，两处同时看见。
+ *
+ * 手动那三条（`gateExemptTriggerKeys`）不在这里：读者自己点的那一下按口径不推手机，它回答的是
+ * 一个 `manual-trigger:<键>`，不是原因码。
+ *
+ * `sample` 是这一类的一个**合法实例**（带周号的周档键、带模块与规则的信号键）：守卫拿它去问真闸门，
+ * 所以它必须真的走到那一类分支上。`decidedByReasonCode` 说的是推送判定读什么：信号键由
+ * `signal.<模块>.<规则>` 的键形自证，其余每一类都必须留下一行带原因码的账本。
+ */
+export const automaticTriggerKeyRules: readonly Readonly<{
+  source: 'calendar-refresh' | 'session-slot' | 'weekly-regime' | 'daily-macro' | 'module-signal'
+  matches: (triggerKey: string) => boolean
+  sample: string
+  decidedByReasonCode: boolean
+}>[] = Object.freeze([
+  Object.freeze({ source: 'calendar-refresh' as const, matches: (key: string) => key === 'calendar.refresh', sample: 'calendar.refresh', decidedByReasonCode: true }),
+  Object.freeze({ source: 'session-slot' as const, matches: isScheduledSlotTriggerKey, sample: triggerKeyForSlot('asia'), decidedByReasonCode: true }),
+  Object.freeze({
+    source: 'weekly-regime' as const, matches: isWeeklyRegimeTriggerKey,
+    sample: `${analysisTriggerSourcePolicy.weeklyRegimeTriggerKeyPrefix}2026-W51`, decidedByReasonCode: true
+  }),
+  Object.freeze({ source: 'daily-macro' as const, matches: isDailyMacroTriggerKey, sample: dailyMacroTriggerPolicy.triggerKey, decidedByReasonCode: true }),
+  Object.freeze({ source: 'module-signal' as const, matches: isSignalTriggerKey, sample: 'signal.market-state.sharp-move', decidedByReasonCode: false })
+])
 
 /**
  * Phase for a trigger key the gate judges. Gate-eligible keys (the calendar and the opens) are
