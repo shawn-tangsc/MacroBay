@@ -113,6 +113,7 @@ time. See [Status and limitations](reference/status-and-limitations.md).
 - [How the agents work together](./product/agent-team.md)
 - [Multi-agent chat](./product/multi-agent-chat.md)
 - [Talking to the AI from your phone](./product/mobile-channel.md)
+- [The Snake's newsroom](./product/newsroom.md)
 - [Architecture](./platform/architecture.md)
 - [Roadmap](../ROADMAP.md)
 - [Git workflow](./development/git-workflow.md)

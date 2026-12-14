@@ -63,6 +63,8 @@ Dog · perp cockpit.
 Every number on a card carries its source and its time; when a role cites a number in the room, it is the same
 reading.
 
+The editor's (Snake's) full desk is described in [The Snake's newsroom](./newsroom.md).
+
 ## How this fits together
 
 - The two who connect you to these roles are **Xiaodaotong** (in the app) and **Zushiye** (channel and phone);
