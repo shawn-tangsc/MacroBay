@@ -17,7 +17,7 @@ import type { GroupTaskRun } from '@platform/desktop/main/bypassEmbed/bypassEmbe
 
 import { allAgentRoles } from '../../../contracts/agentRoles'
 import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../../../contracts/notificationEventKeys'
-import { postOf, plainPostText, postBodyOfStep, splitPostOf } from '../../../contracts/postGenerationPost'
+import { draftBodyOfStep, plainPostText, postBodyOfStep, postOf, splitPostOf } from '../../../contracts/postGenerationPost'
 import type { PostGenerationMaterial } from './postGenerationMaterial'
 
 // 切分与清洗只有一份（contracts），这里沿用旧名字给调用方与用例，行为不变。
@@ -84,7 +84,9 @@ export function postGenerationBodyOf(run: GroupTaskRun, input: Readonly<{
   if (input.delivered) {
     // 推送只给**帖子本身**（用户 2026-12-14：要复制正文发出去，中间夹一句「结论：可发」很碍事）。
     // 推送出口按渠道转纯文本一次（唯一例外）；记录里仍是原样。
-    return postOf(channelPlainTextOf(draftRawOf(run)), reviewRawOf(run)).body
+    // 有结构化 fields.正文 就用它（交付物与交付话术分开）；老记录回落按标记切。
+    const draftStep = run.steps.find((step) => step.name === '正文')
+    return draftBodyOfStep(draftStep) || postOf(channelPlainTextOf(draftRawOf(run)), reviewRawOf(run)).body
   }
   /**
    * 失败只给**一句**卡点（2026-12-13 真机：同一句写了两遍——`卡在 白鳞 · 选题 (第 1 棒) · 卡在 白鳞 · 选题（第 1 棒：没交选题判断）`）。

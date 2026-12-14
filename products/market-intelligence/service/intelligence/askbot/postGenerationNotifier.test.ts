@@ -56,6 +56,31 @@ const runOf = (overrides: Partial<GroupTaskRun> = {}): GroupTaskRun => {
   })
 }
 
+describe('推送正文只认交付物（2026-12-14 用户：切不穷举所有情况）', () => {
+  it('正文那一步带了 fields.正文 → 推送正文就是它，原文里的改动说明/已交都不进稿', () => {
+    const messy = [
+      '【正文】',
+      '（已按审正文意见改两处，重交本单记录）',
+      '',
+      '麻了，12 月 8 日法院暂停了董事会权力。',
+      '',
+      '改动说明：身份句并进第 1 段末尾。',
+      '已交：墨鳞 · 观点评论 改过的【正文】，请 巳蛇 · 新闻编辑部 再审正文。'
+    ].join('\n')
+    const base = runOf()
+    const withFields = {
+      ...base,
+      steps: base.steps.map((step) => step.name === '正文'
+        ? { ...step, data: messy, fields: { 正文: '麻了，12 月 8 日法院暂停了董事会权力。' } }
+        : step)
+    } as typeof base
+    const body = String(postGenerationNotificationOf({ run: withFields, material, at: 'x' }).rendered?.['zh-CN']?.body)
+    expect(body).toContain('麻了，12 月 8 日法院暂停了董事会权力。')
+    expect(body).not.toContain('改动说明')
+    expect(body).not.toContain('已交')
+  })
+})
+
 describe('生成帖子：推手机', () => {
   it('成功：事件常量、不再是 test 命名空间、去重变量按模板、正文是纯文本稿子', () => {
     const request = postGenerationNotificationOf({ run: runOf(), material, at: '2026-12-13T02:03:00.000Z' })

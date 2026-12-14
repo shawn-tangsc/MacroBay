@@ -52,6 +52,7 @@ import {
   type PrepItemName
 } from '../../../contracts/postGenerationItems'
 import { postOf } from '../../../contracts/postGenerationPost'
+import { postOfRunStepsOf } from './postGenerationPostOf'
 import { plainPhoneText, postGenerationNotificationOf } from './postGenerationNotifier'
 import { CHIEF_NAME } from '@platform/desktop/main/bypassEmbed/bypassEmbedDsBotNames'
 import { pushFinishOnce } from './postGenerationDelivery'
@@ -407,8 +408,8 @@ export function createPostGenerationRunner(input: Readonly<{
       ...(request?.readerMessage === undefined ? {} : { reader: Object.freeze({ message: request.readerMessage }) }),
       // 交接按**步骤顺序**写（同一个人出现多步），不按成员表顺序；写手那几步写真名，不写占位。
       handover: (workflow.steps ?? []).map((step) => step.actor.name).join(' → '),
-      // 标题是独立字段：详情「这帖长什么样」取这里，手机与殿共用 postOf 同一条切法。
-      post: postOf(`${stepAt(current, 9)?.data ?? ''}\n${stepAt(current, 7)?.data ?? ''}`, stepAt(current, 10)?.data ?? ''),
+      // 成品取这份：正文优先结构化 fields.正文，标题走 postOf（详见 postGenerationPostOf）。
+      post: postOfRunStepsOf(current.steps),
       ok: current.ok,
       detail: current.detail,
       seconds: current.seconds,
@@ -469,11 +470,7 @@ export function createPostGenerationRunner(input: Readonly<{
         ...(input.pollMs === undefined ? {} : { pollMs: input.pollMs })
       }
     })
-    /**
-     * 终态以**收口那一刻的结论**为准（2026-12-14 真机：上报 succeeded，随后这里又重算自动判据、
-     * 恰好判据不认「过（第 2 次审）」，把同一单的最后一版写成了 failed）。
-     * 只有运行时早退、根本没走到 finish 时，才回落到自动判据。
-     */
+    // 终态以收口那一刻的结论为准（early-exit 才回落自动判据），理由见 postGenerationFinish。
     const final = finalAfterRunOf({ settled: settledFinish, auto: ledger.finalOf(run) })
     // 驳回那句 + 送达状态那一版（推送已在收口时发过，这里只记账）；细节见 postGenerationAfterRun。
     await recordAfterRunOf({

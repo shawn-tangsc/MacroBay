@@ -15,6 +15,7 @@ import {
   type PrepItemName
 } from './postGenerationItems'
 import { MATERIAL_SHEET_NAMES, OUTLINE_NAMES, materialSheetOf, outlineOf, reviewRecordOf } from '../service/intelligence/askbot/postGenerationTraceFields'
+import { postBodyOfStep, receiptOf } from './postGenerationPost'
 
 /** 嵌套字段的固定子键：同样「键全在、缺为 null」，不许只交一半。 */
 const NESTED_KEYS: Readonly<Record<string, readonly string[]>> = Object.freeze({
@@ -43,7 +44,7 @@ export const DELIVERY_FIELD_KEYS: Readonly<Record<string, readonly string[]>> = 
   开工卡: Object.freeze(['prep']),
   逻辑大纲: Object.freeze(['outline']),
   审卡与大纲: Object.freeze(['verdict', 'reason', 'round']),
-  正文: Object.freeze([]),
+  正文: Object.freeze(['正文', '回执']),
   审正文: Object.freeze(['verdict', 'reason', 'round']),
   标题: Object.freeze(['title']),
   审标题: Object.freeze(['verdict', 'reason', 'round'])
@@ -96,6 +97,12 @@ export function parsedDeliveryFieldsOf(step: string, data: string): Readonly<Rec
     out.verdict = parsed.verdict ?? null
     out.reason = parsed.reason ?? null
     out.round = parsed.rounds ?? null
+  } else if (step === '正文') {
+    // 2026-12-14：正文拆成结构化字段（交付物与交付话术分开）；这里按同一套结构标记回读，
+    // 取不到就 null——不拿「已交：」「改动说明：」这些附注凑。
+    const body = postBodyOfStep(data)
+    out.正文 = body.trim() === '' ? null : body
+    out.回执 = receiptOf(data)
   } else if (step === '标题') {
     const first = data.split('\n').map((line) => line.trim()).find((line) => line !== '') ?? ''
     out.title = first === '' ? null : first.replace(/^【标题】/u, '').trim()

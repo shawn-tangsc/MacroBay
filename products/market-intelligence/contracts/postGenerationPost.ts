@@ -32,6 +32,29 @@ export function postBodyOfStep(text: string): string {
   return stripDeliveryNotesOf(receiptAt >= 0 ? rest.slice(0, receiptAt) : rest)
 }
 
+/** `【回执】` 之后那一段（逐字，去掉标记）；没有这一节就是 null（不编）。 */
+export function receiptOf(text: string): string | null {
+  const cleaned = plainPostText(text)
+  const at = cleaned.indexOf('【回执】')
+  if (at < 0) return null
+  const value = cleaned.slice(at + '【回执】'.length).trim()
+  return value === '' ? null : value
+}
+
+/**
+ * 正文那一棒该进稿子的正文（2026-12-14 用户：切不穷举不完）。
+ *
+ * 优先取**显式提交的结构化字段** `fields.正文`——交付物与交付话术分开，写手在原文里怎么写
+ * 「改动说明」「已交」都进不了稿子；老记录没有这个字段，才回落到按结构标记切（`postBodyOfStep`）。
+ */
+export function draftBodyOfStep(
+  step: Readonly<{ data: string; fields?: Readonly<Record<string, unknown>> }> | undefined
+): string {
+  const structured = step?.fields?.['正文']
+  if (typeof structured === 'string' && structured.trim() !== '') return structured.trim()
+  return step === undefined ? '' : postBodyOfStep(step.data)
+}
+
 /**
  * 去掉**交付附注**（2026-12-14 真机：推送正文里混进了「（已按审正文意见改两处，重交本单记录）」
  * 「改动说明：…」「已交：墨鳞 · 观点评论 改过的【正文】…」）。
