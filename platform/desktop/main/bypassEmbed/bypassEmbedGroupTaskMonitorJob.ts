@@ -140,19 +140,34 @@ export async function sweepGroupTaskMonitor(deps: GroupTaskMonitorJobDeps): Prom
       deps.log?.('group-task-monitor-swept', { workKey: record.workKey, state: monitor.state, reason: decision.reason })
       continue
     }
-    const posted = await deps.postMessage({
-      roomId: record.roomId,
-      text: escalationMessageOf({ roomName: record.roomName, lastSpeaker, minutes: minutesOf(silentMs) })
-    })
+    const text = escalationMessageOf({ roomName: record.roomName, lastSpeaker, minutes: minutesOf(silentMs) })
+    const posted = await deps.postMessage({ roomId: record.roomId, text })
+    /**
+     * **只有真的发出去才算升级**（2026-12-14 真机）：20:21 那单 `escalationCount=3`，
+     * 但群里 0 条升级消息——失败也照样 +1，账面写着「已升级」，实际什么都没发生。
+     * 失败不 +1，把原因写进 `monitor.lastEscalationError`，下一轮再试。
+     */
+    if (!posted.ok) {
+      const failedMonitor: GroupTaskMonitor = Object.freeze({
+        ...monitor,
+        lastEscalationError: posted.reason ?? 'escalation-post-failed'
+      })
+      deps.writeMonitor({ record, monitor: failedMonitor })
+      deps.log?.('group-task-escalated', {
+        workKey: record.workKey, source: 'job', count: monitor.escalationCount,
+        ok: false, reason: posted.reason ?? 'escalation-post-failed'
+      })
+      continue
+    }
     const escalatedMonitor: GroupTaskMonitor = Object.freeze({
       ...monitor,
       escalationCount: monitor.escalationCount + 1,
-      lastEscalatedAt: new Date(now()).toISOString()
+      lastEscalatedAt: new Date(now()).toISOString(),
+      lastEscalationError: null
     })
     deps.writeMonitor({ record, monitor: escalatedMonitor })
     deps.log?.('group-task-escalated', {
-      workKey: record.workKey, source: 'job', count: escalatedMonitor.escalationCount,
-      ...(posted.ok ? {} : { reason: posted.reason })
+      workKey: record.workKey, source: 'job', count: escalatedMonitor.escalationCount, ok: true
     })
     escalated += 1
   }

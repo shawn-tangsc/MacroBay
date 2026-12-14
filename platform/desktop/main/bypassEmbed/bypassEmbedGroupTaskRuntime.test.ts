@@ -1153,3 +1153,62 @@ describe('兜底监看：进群唤醒主理人，并在记录里留三态', () =
     expect(result.steps.some((step) => step.actor === CHIEF_NAME)).toBe(false)
   })
 })
+
+/**
+ * 升级消息发不出去时不许记成「已升级」（2026-12-14 真机：monitor 写 escalationCount=3，
+ * 群里 0 条升级消息，读者以为小道童不理，其实平台根本没发出去）。
+ */
+describe('升级只算真发出去的（2026-12-14 真机）', () => {
+  const neverLedger: GroupTaskLedger = { ...ledger, settled: () => ({ settled: false, reason: '审稿还没给结论' }) }
+  const signalWorkflow: GroupTaskWorkflow = { ...workflow, stallMs: 10 * 60_000, hardLimitMs: 20 * 60_000 }
+
+  const driveWithPostFailure = async (postFails: boolean) => {
+    const time = clock()
+    const revisions: GroupTaskRecordRevision[] = []
+    const posts: string[] = []
+    const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
+    const base = makeRooms({ replies: () => 0, rows: (poll) => (poll === 1 ? [{ botId: lead.id, name: lead.name, text: '开跑' }] : []) })
+    const client: HostRoomClient = {
+      ...base.client,
+      postMessage: async ({ text }) => {
+        posts.push(text)
+        // 开场那条照常成功；升级那条按开关失败。
+        if (postFails && text.includes(`@${CHIEF_NAME}`)) return { ok: false, reason: 'send-refused: bot/refused · This group chat is paused' }
+        return { ok: true, value: null }
+      }
+    }
+    await runGroupTask({
+      workflow: signalWorkflow,
+      ledger: neverLedger,
+      deps: {
+        rooms: client,
+        record: (_run: GroupTaskRun, revision: GroupTaskRecordRevision) => { revisions.push(revision) },
+        now: time.now,
+        sleep: time.sleep,
+        pollMs: 100,
+        log: (event: string, fields?: Record<string, unknown>) => logs.push({ event, ...(fields === undefined ? {} : { fields }) })
+      }
+    })
+    return { revisions, posts, logs }
+  }
+
+  it('① 升级消息发不出去 → escalationCount 不加、写下 lastEscalationError、日志带 reason', async () => {
+    const { revisions, logs } = await driveWithPostFailure(true)
+    const monitors = revisions.map((revision) => revision.monitor).filter((monitor) => monitor !== undefined)
+    expect(monitors.some((monitor) => monitor.escalationCount > 0)).toBe(false)
+    const failed = monitors.find((monitor) => (monitor.lastEscalationError ?? '') !== '')
+    expect(failed?.lastEscalationError).toContain('send-refused')
+    const escalatedLog = logs.find((entry) => entry.event === 'group-task-escalated')
+    expect(escalatedLog?.fields?.ok).toBe(false)
+    expect(String(escalatedLog?.fields?.reason)).toContain('send-refused')
+  })
+
+  it('② 升级消息发得出去 → escalationCount=1、lastEscalatedAt 有值、群里真的多一条 @主理人', async () => {
+    const { revisions, posts } = await driveWithPostFailure(false)
+    const monitors = revisions.map((revision) => revision.monitor).filter((monitor) => monitor !== undefined)
+    const escalated = monitors.find((monitor) => monitor.escalationCount > 0)
+    expect(escalated?.escalationCount).toBe(1)
+    expect(escalated?.lastEscalatedAt).not.toBeNull()
+    expect(posts.some((text) => text.includes(`@${CHIEF_NAME}`))).toBe(true)
+  })
+})

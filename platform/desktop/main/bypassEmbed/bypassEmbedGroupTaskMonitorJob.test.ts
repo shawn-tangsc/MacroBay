@@ -37,21 +37,28 @@ const harness = (input: Readonly<{
   speaking?: readonly string[]
   roomUnavailable?: boolean
   now: number
+  /** 宿主拒绝升级消息（2026-12-14 真机：失败也照样 +1，账面写着已升级）。 */
+  postFails?: string
 }>) => {
   const written: GroupTaskMonitor[] = []
   const posts: string[] = []
   const closed: string[] = []
+  const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
   const deps: GroupTaskMonitorJobDeps = {
     listRunning: () => [input.record],
     readRoom: async () => (input.roomUnavailable === true
       ? null
       : { messages: input.messages ?? [], speaking: input.speaking ?? [], statusRows: 0 }),
-    postMessage: async ({ text }) => { posts.push(text); return { ok: true } },
+    postMessage: async ({ text }) => {
+      posts.push(text)
+      return input.postFails === undefined ? { ok: true } : { ok: false, reason: input.postFails }
+    },
     writeMonitor: ({ monitor }) => { written.push(monitor) },
     closeFailed: ({ detail }) => { closed.push(detail) },
-    now: () => input.now
+    now: () => input.now,
+    log: (event, fields) => logs.push({ event, ...(fields === undefined ? {} : { fields }) })
   }
-  return { deps, written, posts, closed }
+  return { deps, written, posts, closed, logs }
 }
 
 describe('应用重开：进程内没有循环，job 自己扫到还在跑的单', () => {
@@ -126,6 +133,48 @@ describe('应用重开：进程内没有循环，job 自己扫到还在跑的单
     expect(posts).toHaveLength(0)
     expect(written).toHaveLength(0)
     expect(closed).toHaveLength(0)
+  })
+
+  /**
+   * 2026-12-14 真机：20:21 那单 `monitor.escalationCount=3`、`lastEscalatedAt` 也有值，
+   * 群里却没有一条升级消息——失败也照样 +1，账面写着「已升级」，实际什么都没发生。
+   */
+  it('① 升级消息没发出去：计数不加、写下失败原因、日志带 reason', async () => {
+    const { deps, written, logs } = harness({
+      // 已有 monitor（上一轮扫过的结果）：最后一次进展在 0 分钟，现在 12 分钟没动静。
+      record: recordOf({ state: 'stalled', reason: '', lastProgressAt: iso(0), lastCheckedAt: iso(0), lastSpeaker: '墨鳞 · 观点评论', escalationCount: 0, lastEscalatedAt: null }),
+      messages: [messageOf(0, '墨鳞 · 观点评论')],
+      now: START + 12 * MIN,
+      postFails: 'send-refused: bot/refused · This group chat is paused'
+    })
+    const result = await sweepGroupTaskMonitor(deps)
+    expect(result.escalated).toBe(0)
+    const latest = written.at(-1)
+    expect(latest?.escalationCount).toBe(0)
+    expect(latest?.lastEscalatedAt).toBeNull()
+    expect(latest?.lastEscalationError).toContain('send-refused')
+    const escalatedLog = logs.find((entry) => entry.event === 'group-task-escalated')
+    expect(escalatedLog?.fields?.ok).toBe(false)
+    expect(String(escalatedLog?.fields?.reason)).toContain('send-refused')
+  })
+
+  it('② 发出去才算升级：计数 +1、时刻更新、错误清空', async () => {
+    const { deps, written } = harness({
+      record: recordOf({ state: 'stalled', reason: '', lastProgressAt: iso(0), lastCheckedAt: iso(0), lastSpeaker: '墨鳞 · 观点评论', escalationCount: 0, lastEscalatedAt: null }),
+      messages: [messageOf(0, '墨鳞 · 观点评论')],
+      now: START + 12 * MIN
+    })
+    await sweepGroupTaskMonitor(deps)
+    const latest = written.at(-1)
+    expect(latest?.escalationCount).toBe(1)
+    expect(latest?.lastEscalatedAt).toBe(new Date(START + 12 * MIN).toISOString())
+    expect(latest?.lastEscalationError).toBeNull()
+  })
+
+  it('③ job 的 deps 里有 log：每扫一轮至少一行结论日志', async () => {
+    const { deps, logs } = harness({ record: recordOf(), messages: [messageOf(0, '墨鳞 · 观点评论')], now: START + 2 * MIN })
+    await sweepGroupTaskMonitor(deps)
+    expect(logs.some((entry) => entry.event === 'group-task-monitor-swept')).toBe(true)
   })
 })
 

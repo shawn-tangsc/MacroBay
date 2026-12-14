@@ -286,10 +286,16 @@ export async function runGroupTask(input: Readonly<{
     }
     const minutes = Math.max(1, Math.round((now() - progressAtMs) / 60_000))
     const posted = await deps.rooms.postMessage({ sessionId: roomId, text: escalationMessageOf({ roomName, lastSpeaker, minutes }) })
-    monitorBlock = Object.freeze({ ...block, escalationCount: block.escalationCount + 1, lastEscalatedAt: new Date(now()).toISOString() })
+    /**
+     * **没发出去就不算升级**（2026-12-14 真机：账面写「已升级 3 次」、群里 0 条）。
+     * 失败只记原因（`lastEscalationError`），计数与时刻都不动，下一轮再试。
+     */
+    monitorBlock = posted.ok
+      ? Object.freeze({ ...block, escalationCount: block.escalationCount + 1, lastEscalatedAt: new Date(now()).toISOString(), lastEscalationError: null })
+      : Object.freeze({ ...block, lastEscalationError: posted.reason ?? 'escalation-post-failed' })
     deps.log?.('group-task-escalated', {
-      workKey, count: monitorBlock.escalationCount, minutes, lastSpeaker,
-      ...(posted.ok ? {} : { reason: posted.reason })
+      workKey, count: monitorBlock.escalationCount, minutes, lastSpeaker, ok: posted.ok,
+      ...(posted.ok ? {} : { reason: posted.reason ?? 'escalation-post-failed' })
     })
     const snapshot = snapshotOf(lastSummary)
     record(snapshot, { revision: recordedVersions + 1, status: 'running', actorKey: ledger.actorKeyOf(snapshot), object: ledger.objectOf(snapshot), summary: lastSummary, monitor: monitorBlock })

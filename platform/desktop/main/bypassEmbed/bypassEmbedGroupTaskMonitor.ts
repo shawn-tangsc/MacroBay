@@ -125,6 +125,11 @@ export type GroupTaskMonitor = Readonly<{
   lastSpeaker: string
   escalationCount: number
   lastEscalatedAt: string | null
+  /**
+   * 上一次升级**没发出去**的原因（2026-12-14 真机）：失败不算升级、计数不加，
+   * 但要把宿主原话留住，下一轮重试时能查；发成功就清空。
+   */
+  lastEscalationError?: string | null
 }>
 
 /**
@@ -146,7 +151,8 @@ export function monitorBlockOf(input: Readonly<{
     lastCheckedAt: new Date(input.now).toISOString(),
     lastSpeaker: input.lastSpeaker,
     escalationCount: leftStalled ? 0 : previous?.escalationCount ?? 0,
-    lastEscalatedAt: leftStalled ? null : previous?.lastEscalatedAt ?? null
+    lastEscalatedAt: leftStalled ? null : previous?.lastEscalatedAt ?? null,
+    lastEscalationError: leftStalled ? null : previous?.lastEscalationError ?? null
   })
 }
 

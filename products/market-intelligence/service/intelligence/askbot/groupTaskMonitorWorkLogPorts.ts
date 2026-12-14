@@ -201,6 +201,11 @@ export function createGroupTaskMonitorWorkLogPorts(input: Readonly<{
   return Object.freeze({
     listRunning,
     readRoom,
+    /**
+     * job 的 deps 里也要有 `log`（2026-12-14 真机）：这里漏了它，`group-task-escalated`
+     * 与 `group-task-monitor-swept` 一行都没落盘，升级失败的原因全丢了。
+     */
+    ...(input.log === undefined ? {} : { log: input.log }),
     postMessage: async ({ roomId, text }) => {
       const rooms = roomsOf()
       if (rooms === undefined) return { ok: false, reason: 'rooms-client-missing' }
