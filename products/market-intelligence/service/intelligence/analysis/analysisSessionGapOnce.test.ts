@@ -21,7 +21,7 @@ const moveQuestion = MARKET_STATE_QUESTIONS.find(question => question.id === 'mo
 
 describe('题面：开场先给结论，缺口只说一次', () => {
   it('asks the opening answer for the conclusion first, then the missing readings once', () => {
-    expect(moveQuestion.zh).toContain('这一档的结论')
+    expect(moveQuestion.zh).toContain('直接给现在的操作建议')
     expect(moveQuestion.zh).toContain('一次性点名这次缺的是哪几条读数')
     expect(moveQuestion.zh).toContain('只在开头说这一次，后面各段不许再提')
     // 旧口径「第一句不许出现窗口词」会让缺口清单根本写不出来，已换掉。
@@ -54,9 +54,20 @@ describe('题面：开场先给结论，缺口只说一次', () => {
   })
 })
 describe('四段的先后：结论 → 依据 → 作废条件 → 动作', () => {
-  it('asks the opening for the tier and whether work can continue', () => {
-    expect(moveQuestion.zh).toContain('这一档的结论')
-    expect(moveQuestion.zh).toContain('能不能继续做')
+  it('makes the opening line the operational call, not the tier name', () => {
+    // 用户 2026-12-14：「我觉得你的结论应该是现在的操作建议」。
+    expect(moveQuestion.zh).toContain('直接给现在的操作建议')
+    expect(moveQuestion.zh).toContain('继续做 / 降频 / 停手')
+    expect(moveQuestion.zh).toContain('不出现档位名')
+    // 档位与主导层挪到依据里，不许再当结论句的主语。
+    expect(moveQuestion.zh).toContain('第三句起再说依据')
+    expect(moveQuestion.zh).not.toContain('第一句先给**这一档的结论**')
+  })
+
+  it('keeps plan to the specifics instead of restating the opening call', () => {
+    const plan = MARKET_STATE_QUESTIONS.find(question => question.id === 'plan')!
+    expect(plan.zh).toContain('这里只写具体做什么、要避开什么')
+    expect(plan.zh).toContain('不要再把开头那句总动作重复一遍')
   })
 
   it('asks the third part as invalidation, not as a generic watch list', () => {
