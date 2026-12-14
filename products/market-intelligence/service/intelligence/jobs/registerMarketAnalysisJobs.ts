@@ -7,7 +7,7 @@ import {
 import { analysisSlotTickPolicy } from '../analysis/analysisSlotTick'
 import { freezeFailureReasonCodeOf } from '../analysis/analysisFreezeReasonCodes'
 import { newsBudgetLimits } from '../../../contracts/newsBudgetLimits'
-import { isScheduledSlotTriggerKey } from '../analysis/analysisSchedulePolicy'
+import { isDailyMacroTriggerKey, isScheduledSlotTriggerKey } from '../analysis/analysisSchedulePolicy'
 import { isSignalTriggerKey, isWeeklyRegimeTriggerKey } from '../analysis/analysisTriggerSourcePolicy'
 import { calendarReleaseAnalysisScanDefinition } from '../macro-calendar/marketCalendarReleaseAnalysisScanJob'
 import { INTELLIGENCE_CALENDAR_RELEASE_ANALYSIS_JOB } from './intelligenceJobIds'
@@ -348,6 +348,10 @@ function assertRegisteredTriggerKey(triggerKey: string): void {
   // 不在这里登记就会在冻结入口被拒成 `analysis-trigger-key-unregistered`——组修好了、
   // 运行行还是排不出来。判据与周档自己认键用的是同一个函数。
   if (isWeeklyRegimeTriggerKey(triggerKey)) return
+  // 每日兜底（用户 2026-12-08）：它自己的时点（22:15Z）、自己的一天一次去重，不是盘口开盘，
+  // `isScheduledSlotTriggerKey` 认不出它。2026-12-10 真库连续 9 次在这里被拒；c7aa1d04b 加回过
+  // 这一行，a26474ca5 回退旧版时又弄丢了，这里按原有判据补回来（与每日兜底认键同一函数）。
+  if (isDailyMacroTriggerKey(triggerKey)) return
   // 模块信号这一笔还在：它自己写尝试行、自己入队。删信号那一笔把这一行也删掉。
   if (isSignalTriggerKey(triggerKey)) return
   throw new Error('analysis-trigger-key-unregistered')

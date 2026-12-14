@@ -265,4 +265,17 @@ describe('registerMarketAnalysisJobs', () => {
     expect(freezeSnapshot).toHaveBeenCalledTimes(3)
   })
 
+  it('lets the daily macro fallback through — its own slot, its own registration', async () => {
+    // 2026-12-11 真库：每日兜底那一拍在 22:15Z 到点起来了，却在冻结入口连续 9 次
+    // `analysis-trigger-key-unregistered`（12-10T22:18Z…23:54Z），跨过 UTC 日界后又变回
+    // 「今天不该跑」——于是这条兜底上线以来一条运行都没产出过，且失败只落在作业记录里。
+    const handlers = new Map<string, JobHandler>()
+    const runtime = { registerHandler: (id: string, handler: JobHandler) => handlers.set(id, handler) } as unknown as JobRuntime
+    const freezeSnapshot = vi.fn(async () => undefined)
+    registerMarketAnalysisJobs(runtime, { freezeSnapshot, runAnalysis: vi.fn(), verifyPredictions: vi.fn(), recoverRuns: vi.fn(), sweepStalledRuns: vi.fn(), runSessionSlots: vi.fn(async () => undefined) })
+    const context = { jobRunId: 'job-1', signal: new AbortController().signal, log: vi.fn(async () => undefined), progress: vi.fn(async () => undefined) }
+    await handlers.get(FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB)!({ eventGroupId: 'mi-eg-daily-1', triggerKey: 'schedule.macro.daily', analysisPhase: 'initial', asOf: '2026-12-10T22:15:00.000Z' }, context)
+    expect(freezeSnapshot).toHaveBeenCalledTimes(1)
+  })
+
 })
