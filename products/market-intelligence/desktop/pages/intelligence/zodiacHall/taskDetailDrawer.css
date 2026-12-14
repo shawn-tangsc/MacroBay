@@ -69,7 +69,7 @@
    与行、原因共用 4px 的主间距档，不另造内距。 */
 .zodiac-task-detail__progress {
   margin: 4px 0 8px;
-  font-size: var(--font-meta, 11px);
+  font-size: var(--font-meta);
   line-height: var(--line-meta, 1.5);
   font-weight: 400;
   font-variant-numeric: tabular-nums;

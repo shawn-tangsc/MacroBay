@@ -184,7 +184,12 @@ describe('播报行第三行：期次 · 发布日 · 摘要（Chief 2026-12-11�
 
   it('计算值：11px 单行；三槽与缺槽两种行高相等（差 0）', () => {
     const style = document.createElement('style')
-    style.textContent = readFileSync(join(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/zodiacHall/zodiacHall.css'), 'utf8')
+    // 字号走 token：`--font-meta: 11px` 定义在平台 token 表里，只注入殿的 CSS 时变量是空的、
+    // 计算值量不出来（2026-12-15 去兜底后这条才暴露——它原来量到的是 `var(…, 11px)` 的兜底）。
+    style.textContent = [
+      readFileSync(join(process.cwd(), 'platform/ui/tokens/tokens.css'), 'utf8'),
+      readFileSync(join(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/zodiacHall/zodiacHall.css'), 'utf8')
+    ].join('\n')
     document.head.append(style)
     try {
       const view = render(idle({ items: [
