@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { postOf, splitPostOf, titleOfReviewStep } from './postGenerationPost'
+import { postBodyOfStep, postOf, splitPostOf, titleOfReviewStep } from './postGenerationPost'
 
 /**
  * 标题流程（用户 2026-12-13 定）：正文写完，**单独**起一句标题；标题挂在审稿那一棒。
@@ -32,6 +32,40 @@ describe('生成帖子：标题与正文分开切', () => {
     // 首行是整句（以句末标点收尾）就不当标题，整条留在正文里。
     expect(postOf('第一段。\n\n第二段。', '结论：发')).toEqual({ title: '', body: '第一段。\n\n第二段。' })
     expect(splitPostOf('标题行\n\n正文。').body).toBe('正文。')
+  })
+})
+
+describe('正文切干净（2026-12-14 真机：推送里混进改稿注与交接句）', () => {
+  it('没有【回执】时，在「已交：」「改动说明：」这类交付附注行前截断', () => {
+    const raw = [
+      '【正文】',
+      '麻了，12 月 8 日开曼群岛法院暂停了 BitMart 母公司的董事会权力。',
+      '',
+      '第二段正文。',
+      '改动说明：身份句并进第 1 段末尾，其余未动。',
+      '已交：墨鳞 · 观点评论 改过的【正文】，请 巳蛇 · 新闻编辑部 再审正文。'
+    ].join('\n')
+    const body = postBodyOfStep(raw)
+    expect(body).toBe('麻了，12 月 8 日开曼群岛法院暂停了 BitMart 母公司的董事会权力。\n\n第二段正文。')
+    expect(body).not.toContain('改动说明')
+    expect(body).not.toContain('已交')
+  })
+
+  it('正文开头整行的改稿括注去掉；正文中间的正常括号保留', () => {
+    const raw = [
+      '【正文】',
+      '（已按审正文意见改两处，重交本单记录）',
+      '',
+      '麻了，12 月 8 日法院暂停了董事会权力（清算人已接手）。'
+    ].join('\n')
+    const body = postBodyOfStep(raw)
+    expect(body.startsWith('（已按')).toBe(false)
+    expect(body).toBe('麻了，12 月 8 日法院暂停了董事会权力（清算人已接手）。')
+  })
+
+  it('正常正文不动（没有附注行时逐字保留）', () => {
+    const raw = '【正文】\n第一段。\n\n第二段：已交稿这件事我们做到了。'
+    expect(postBodyOfStep(raw)).toBe('第一段。\n\n第二段：已交稿这件事我们做到了。')
   })
 })
 

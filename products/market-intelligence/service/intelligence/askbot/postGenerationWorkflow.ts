@@ -15,6 +15,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { groupTaskRooms } from '@platform/desktop/main/bypassEmbed/bypassEmbedGroupTaskRooms'
 import {
   runGroupTask,
+  type GroupTaskFinish,
   type GroupTaskLedger,
   type GroupTaskRun,
   type GroupTaskStep,
@@ -54,7 +55,8 @@ import { postOf } from '../../../contracts/postGenerationPost'
 import { plainPhoneText, postGenerationNotificationOf } from './postGenerationNotifier'
 import { CHIEF_NAME } from '@platform/desktop/main/bypassEmbed/bypassEmbedDsBotNames'
 import { pushFinishOnce } from './postGenerationDelivery'
-import { finishOf } from './postGenerationFinish'
+import { finalAfterRunOf, finishOf } from './postGenerationFinish'
+import { recordAfterRunOf } from './postGenerationAfterRun'
 
 const SNAKE_ACTOR_KEY = 'zodiac-snake'
 /** 群成员：巳蛇 + 苍鳞 + 固定写手墨鳞（2026-12-14：观点评论只由这一只写，青鳞金鳞这条流不出场）。 */
@@ -279,7 +281,12 @@ export function createPostGenerationRunner(input: Readonly<{
           : { status: 'failed' as const, summary: runtimeReason === '' ? noReasonFailureOf(writer) : runtimeReason }
       },
       /** 业务唯一收口出口：判据由业务给（见 postGenerationDelivery），运行时拿到就停轮询、写终态、推一次。 */
-      finish: (run) => finishOf({ run, final: ledger.finalOf(run), settled: ledger.settled?.(run), hasReceipt: publishedReceiptOf(run.steps) !== undefined, material }),
+      finish: (run) => {
+        const settled = finishOf({ run, final: ledger.finalOf(run), settled: ledger.settled?.(run), hasReceipt: publishedReceiptOf(run.steps) !== undefined, material })
+        // 收口那一刻的结论要留住（2026-12-14 真机：上报 succeeded 后又被重算的自动判据写成 failed）。
+        if (settled !== undefined) settledFinish = settled
+        return settled
+      },
       /** 结算判据：正文审过才允许写标题，标题审过才收口；退回走 redo:N，最多一轮。 */
       settled: (run) => {
         if (publishedReceiptOf(run.steps) !== undefined) return { settled: true }
@@ -436,6 +443,8 @@ export function createPostGenerationRunner(input: Readonly<{
 
     /** 推送结局（finish 回调写入；运行时早退没走 finish 时为 undefined）。 */
     let pushState: Readonly<Record<string, unknown>> | undefined
+    /** 收口那一刻业务给的结论（运行时就是按它写终态的，事后不许拿重算的自动判据覆盖它）。 */
+    let settledFinish: GroupTaskFinish | undefined
     const run: GroupTaskRun = await runGroupTask({
       workflow,
       ledger,
@@ -461,35 +470,25 @@ export function createPostGenerationRunner(input: Readonly<{
       }
     })
     /**
-     * 推手机（2026-12-13）：有稿可推就推稿本身，其余推卡点/结论；「有稿可推」＝回执，或正文与标题都过审。
+     * 终态以**收口那一刻的结论**为准（2026-12-14 真机：上报 succeeded，随后这里又重算自动判据、
+     * 恰好判据不认「过（第 2 次审）」，把同一单的最后一版写成了 failed）。
+     * 只有运行时早退、根本没走到 finish 时，才回落到自动判据。
      */
-    /**
-     * 第 ① 步驳回：群里立刻说一句「不写：<原因>」（读者要有回音，原因用巳蛇原话不改写），不推稿。
-     */
-    const final = ledger.finalOf(run)
-    if (final.status === 'refused' && run.roomId !== '') {
-      await rooms.postMessage({ sessionId: run.roomId, text: `不写：${refusalReasonOf(textAt(run, 0))}` })
-    }
-    const finalStatus = final.status
-    // 送达状态：成功也要写（「没有」与「拿不到」必须分开）；推送已在 finish 里发过，这里只记账。
-    const markDelivery = (delivery: Readonly<{ state: string; at?: string; reason?: string }>): void => {
-      append(run, lastRevision + 1, finalStatus, ledger.objectOf(run), { delivery: deliveryPayloadOf(delivery) })
-    }
-    const recordDelivery = run.steps.length > 0
-    if (pushState !== undefined) {
-      if (recordDelivery) markDelivery({ ...pushState, state: typeof pushState.state === 'string' ? pushState.state : 'none' })
-    } else if (input.submitNotification === undefined || run.workKey === '') {
-      // 运行时早退（建群/点名就失败）没走到 finish：业务在这里补一条，仍只推一次。
-      if (recordDelivery) markDelivery({ state: 'none', reason: 'no-channel' })
-    } else {
-      try {
-        await input.submitNotification(postGenerationNotificationOf({ run, material, at: new Date().toISOString(), delivered: false, failureDetail: final.summary }))
-        if (recordDelivery) markDelivery({ state: 'sent', at: new Date().toISOString() })
-      } catch (error) {
-        input.log?.('warn', 'post-generation-push-failed', { message: error instanceof Error ? error.message : String(error) })
-        if (recordDelivery) markDelivery({ state: 'failed', reason: error instanceof Error ? error.message : String(error), at: new Date().toISOString() })
-      }
-    }
+    const final = finalAfterRunOf({ settled: settledFinish, auto: ledger.finalOf(run) })
+    // 驳回那句 + 送达状态那一版（推送已在收口时发过，这里只记账）；细节见 postGenerationAfterRun。
+    await recordAfterRunOf({
+      run,
+      final,
+      pushState,
+      material,
+      refusalText: `不写：${refusalReasonOf(textAt(run, 0))}`,
+      append,
+      objectOf: (current) => ledger.objectOf(current),
+      lastRevision,
+      ...(input.submitNotification === undefined ? {} : { submitNotification: input.submitNotification }),
+      postMessage: async (message) => await rooms.postMessage(message),
+      ...(input.log === undefined ? {} : { log: input.log })
+    })
     // 驳回也是合格决定：不算失败（ok=true），detail 给业务那句；真失败才 ok=false。
     input.log?.('info', 'post-generation-finished', { ok: final.status !== 'failed', status: final.status, roomName: run.roomName, seconds: run.seconds })
     return {

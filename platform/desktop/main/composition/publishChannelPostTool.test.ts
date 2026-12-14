@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+
+import { forgetPostDeliveryOnceForTest, markPostNotified, setPostSenderHeadProvider } from '../bypassEmbed/bypassEmbedPostDeliveryOnce'
 
 import {
   createPublishChannelPorts, createPublishChannelPostTool, registerShortOrderAlias,
@@ -42,6 +44,50 @@ describe('publish_channel_post：缺单号与无凭据', () => {
     const again = await callTool({ requestKey: 'post-a-20261212', text: '标题\n\n正文' })
     expect(JSON.parse(again)).toMatchObject({ ok: true, status: 'sent' })
     expect(delivered).toBe(2)
+  })
+})
+
+afterEach(() => { forgetPostDeliveryOnceForTest(); setPostSenderHeadProvider(null) })
+
+describe('频道那条也要发送者头（2026-12-14 用户「这个推送的巳蛇的头呢」）', () => {
+  const callTool = async (input: Record<string, unknown>): Promise<string> => {
+    const tool = createPublishChannelPostTool()
+    const result = await tool.call(input) as { content: ReadonlyArray<{ text: string }> }
+    return result.content[0]?.text ?? ''
+  }
+
+  it('投递正文第一行是 🐍 巳蛇 · 新闻编辑部；记录里 title 仍是帖子标题（头不进记录）', async () => {
+    setPostSenderHeadProvider(() => '🐍 巳蛇 · 新闻编辑部')
+    const { texts, ports } = captureDelivery()
+    setPublishChannelPostPorts(ports)
+    const records: Array<{ title?: string; body?: string }> = []
+    setPublishChannelPostRecordHook((record) => { records.push(record) })
+    const whole = '卧槽，BitMart 三选一方案被法院叫停，钱还卡着\n\n麻了，12 月 8 日法院暂停了董事会权力。'
+    await callTool({ requestKey: 'post-head-1', text: whole })
+    expect(texts[0]!.split('\n')[0]).toBe('🐍 巳蛇 · 新闻编辑部')
+    expect(texts[0]).toContain(whole)
+    expect(records[0]).toMatchObject({ title: '卧槽，BitMart 三选一方案被法院叫停，钱还卡着' })
+    expect(records[0]!.body).not.toContain('🐍')
+    setPublishChannelPostRecordHook(null)
+  })
+
+  it('text 已自带同一行头 → 不叠第二行', async () => {
+    setPostSenderHeadProvider(() => '🐍 巳蛇 · 新闻编辑部')
+    const { texts, ports } = captureDelivery()
+    setPublishChannelPostPorts(ports)
+    const whole = '🐍 巳蛇 · 新闻编辑部\n卧槽，标题\n\n正文。'
+    await callTool({ requestKey: 'post-head-2', text: whole })
+    expect(texts[0]).toBe(whole)
+    expect(texts[0]!.match(/巳蛇 · 新闻编辑部/gu)).toHaveLength(1)
+  })
+
+  it('结束通知已经推过这一单 → 发布不再发第二条（同一单只投一次）', async () => {
+    let delivered = 0
+    setPublishChannelPostPorts({ deliver: async () => { delivered += 1; return { status: 'sent' as const, at: 1 } } } as never)
+    markPostNotified('postgen:群甲@t')
+    const result = await callTool({ requestKey: 'postgen:群甲@t', text: '标题\n\n正文' })
+    expect(JSON.parse(result)).toMatchObject({ ok: true, status: 'sent', skipped: 'already-notified' })
+    expect(delivered).toBe(0)
   })
 })
 
@@ -109,7 +155,7 @@ describe('短号落库（2026-12-12 真机：publish_post.id 被写成 S1ER／FA
     registerShortOrderAlias('FAH0', 'post-runes-sweep-20261212')
     const tool = createPublishChannelPostTool()
     const result = await tool.call({ requestKey: 'FAH0', text: '标题\n\n正文一段' })
-    expect(String(result.content[0]!.text)).toContain('"ok":true')
+    expect(String((result.content[0] as { text?: string }).text)).toContain('"ok":true')
     expect(delivered[0]!.requestKey).toBe('post-runes-sweep-20261212')
     expect(records[0]!.requestKey).toBe('post-runes-sweep-20261212')
     setPublishChannelPostPorts(null as never)

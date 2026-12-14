@@ -29,7 +29,28 @@ export function postBodyOfStep(text: string): string {
   if (start < 0) return cleaned.trim()
   const rest = cleaned.slice(start + marker.length)
   const receiptAt = rest.indexOf('【回执】')
-  return (receiptAt >= 0 ? rest.slice(0, receiptAt) : rest).trim()
+  return stripDeliveryNotesOf(receiptAt >= 0 ? rest.slice(0, receiptAt) : rest)
+}
+
+/**
+ * 去掉**交付附注**（2026-12-14 真机：推送正文里混进了「（已按审正文意见改两处，重交本单记录）」
+ * 「改动说明：…」「已交：墨鳞 · 观点评论 改过的【正文】…」）。
+ *
+ * 只认结构：这些行本来该进【回执】，写进正文就是交付附注；正文里没有任何一句会以「已交：」开头。
+ * 开头那种**整行只有一处括注**（`（已按…改两处，重交本单记录）`）同样去掉——那是给审稿看的说明。
+ */
+function stripDeliveryNotesOf(body: string): string {
+  const NOTE_LINE = /^\s*(?:已交|改动说明|改稿说明|修订说明)\s*[：:]/u
+  const onlyParenthetical = /^\s*[（(][^（）()]*[）)]\s*$/u
+  const lines = body.split('\n')
+  const kept: string[] = []
+  for (const line of lines) {
+    if (NOTE_LINE.test(line)) break // 交付附注之后写的都是交接话，不是正文
+    // 正文开头那种整行括注：只在还没有实质内容时丢（正文中间的括号属正常写法，不动）。
+    if (kept.every((keptLine) => keptLine.trim() === '') && onlyParenthetical.test(line)) continue
+    kept.push(line)
+  }
+  return kept.join('\n').trim()
 }
 
 /** 帖子 = 第一行标题 + 其余正文（推送要「上面有标题」，正文里不再重复那一行）。 */

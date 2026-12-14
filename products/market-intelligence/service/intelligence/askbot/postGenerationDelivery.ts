@@ -7,6 +7,7 @@
  * 运行时不做任何业务判断，也不拼任何文案。
  */
 import type { GroupTaskFinish, GroupTaskRun } from '@platform/desktop/main/bypassEmbed/bypassEmbedGroupTaskRuntime'
+import { markPostNotified, wasPostPublishedOf } from '@platform/desktop/main/bypassEmbed/bypassEmbedPostDeliveryOnce'
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationSubmitContracts'
 
 import type { PostGenerationMaterial } from './postGenerationMaterial'
@@ -46,7 +47,15 @@ export async function pushFinishOnce(input: Readonly<{
   log?: (message: string) => void
 }>): Promise<DeliveryState> {
   if (input.submit === undefined || input.run.workKey === '') return { state: 'none', reason: 'no-channel' }
+  /**
+   * 同一单只投一次（2026-12-14 真机：频道里出现两条）：巳蛇已经用 `publish_channel_post` 把这一篇
+   * 发到频道了，结束通知就不再往通道推第二份（记录里照记「已发出」，因为它确实发出去了）。
+   */
+  if (input.finish.status === 'succeeded' && wasPostPublishedOf(input.run.workKey)) {
+    return { state: 'sent', reason: 'already-published', at: new Date().toISOString() }
+  }
   try {
+    markPostNotified(input.run.workKey)
     await input.submit(postGenerationNotificationOf({
       run: input.run,
       material: input.material,

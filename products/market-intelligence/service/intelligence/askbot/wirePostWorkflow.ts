@@ -8,6 +8,8 @@ import type { WorkLogStore } from '../store/workLogStore'
 import { createPostRunSourceReader, setPostRunSourceReader } from './postRunSource'
 import { createPostWorkflow } from './postWorkflow'
 import { setPublishChannelPostRecordHook } from '@platform/desktop/main/composition/publishChannelPostTool'
+import { setPostSenderHeadProvider } from '@platform/desktop/main/bypassEmbed/bypassEmbedPostDeliveryOnce'
+import { postGenerationSenderHeadOf } from './postGenerationNotifier'
 import { setUpdateWorkStatusPort } from '@platform/desktop/main/composition/updateWorkStatusTool'
 import { setStaleWorkReader } from '@platform/desktop/main/composition/staleWorkTrigger'
 import { findStaleWorkRows, staleWorkGoalOf } from './staleWorkSweep'
@@ -41,6 +43,11 @@ export function wirePostWorkflow(input: Readonly<{
   registerTaskGroup?: Parameters<typeof createPostWorkflow>[0]['registerTaskGroup']
 }>): void {
   const board = createPublishBoardStoreIfAvailable(input.dataDir, input.log)
+  /**
+   * 频道里那条也要有发送者头（2026-12-14 用户「这个推送的巳蛇的头呢」）：取法与通知推送同一处
+   * （角色表 → `🐍 巳蛇 · 新闻编辑部`），平台不手写名字，也不把这一行写进记录。
+   */
+  setPostSenderHeadProvider(() => postGenerationSenderHeadOf())
   // 巳蛇自己发成功后，工具调这里写三表（谁发谁记账）。
   setPublishChannelPostRecordHook((record) => {
     // 先补写记录（与 board 是否可用无关：成品的唯一凭据在这条链上）。

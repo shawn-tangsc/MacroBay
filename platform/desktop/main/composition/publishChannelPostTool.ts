@@ -1,6 +1,8 @@
 import { randomBytes } from 'node:crypto'
 
 import type { McpServerTool } from '../../../mcp/server'
+import { markPostPublished, postSenderHeadOf, wasPostNotifiedOf } from '../bypassEmbed/bypassEmbedPostDeliveryOnce'
+import { runningGroupTaskOrders } from '../bypassEmbed/bypassEmbedGroupTaskSubmissions'
 
 /**
  * 巳蛇自己发帖：平台 MCP 工具 `publish_channel_post`（2026-12-12「谁写谁发、谁发谁记账」）。
@@ -114,7 +116,12 @@ export function createPublishChannelPostTool(): McpServerTool {
        */
       const resolved = rawOrderId === '' ? undefined : resolveOrderId(rawOrderId)
       if (rawOrderId !== '' && resolved === undefined) return fail('unknown-short-id')
-      const requestKey = resolved ?? `pub-${String(Date.now())}-${Math.random().toString(36).slice(2, 8)}`
+      /**
+       * 没给单号时先绑**当前在跑的那一单**（2026-12-14：同一单只投一次要靠单号对上，
+       * 每次生成一个 pub- 号就对不上了）。没有在跑的单才现生成一个。
+       */
+      const live = resolved === undefined ? runningGroupTaskOrders() : []
+      const requestKey = resolved ?? (live.length === 1 ? live[0]!.workKey : `pub-${String(Date.now())}-${Math.random().toString(36).slice(2, 8)}`)
       // 唯一判据：整篇（第一行标题＋空行＋正文）不能空、不能只有一行标题没有正文。
       const [firstLine = '', ...restLines] = text.split('\n')
       if (text === '' || restLines.join('\n').trim() === '') return fail('empty-post')
@@ -123,11 +130,27 @@ export function createPublishChannelPostTool(): McpServerTool {
       const body = restLines.join('\n').trim()
       const current = ports
       if (current === null) return fail('not-configured')
-      // 用户 2026-12-14「重复推送就重复推送」：跨请求不再拦「这单发过」，一次调用就是一次投递。
+      /**
+       * 同一单只投一次（2026-12-14 真机）：结束通知已经往频道推过这一单，就不再发第二条。
+       * 判据只按单号（登记在 `bypassEmbedPostDeliveryOnce`），不看正文内容。
+       */
+      if (wasPostNotifiedOf(requestKey)) {
+        return { content: [{ type: 'text' as const, text: JSON.stringify({ ok: true, status: 'sent', skipped: 'already-notified' }) }] }
+      }
+      /**
+       * 发送者头（2026-12-14 用户「这个推送的巳蛇的头呢」）：频道里那条也要 `🐍 巳蛇 · 新闻编辑部`。
+       * 头从角色表取（产品启动时注册的 provider），平台不手写；text 已自带同一行头时不叠第二行；
+       * **记录里仍只切第一行标题、其余正文**——发送者头不进 payload.post。
+       */
+      const head = postSenderHeadOf()
+      const headLine = head === '' ? '' : head
+      const alreadyHeaded = headLine !== '' && text.startsWith(headLine)
+      const outgoing = alreadyHeaded || headLine === '' ? text : `${headLine}\n${text}`
       try {
-        const outcome = await current.deliver({ requestKey, text })
+        const outcome = await current.deliver({ requestKey, text: outgoing })
         const ok = outcome.status === 'sent' || outcome.status === 'unconfirmed'
         if (ok) {
+          markPostPublished(requestKey)
           const record: PublishOrderRecord = Object.freeze({ requestKey, title, body, status: outcome.status, at: outcome.at })
           results.set(requestKey, record)
           // 稿发出去了、记录没落库：不许只 warn——结果里带 record-failed，调用方必须看到。

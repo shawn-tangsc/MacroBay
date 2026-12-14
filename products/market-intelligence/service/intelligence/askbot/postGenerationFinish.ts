@@ -24,6 +24,20 @@ export type FinishInput = Readonly<{
   log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 }>
 
+/**
+ * 跑完之后写「终态那一版」用的结论（2026-12-14 真机：上报 succeeded，随后又被重算的自动判据写成 failed）。
+ *
+ * 规则一句话：**收口那一刻给的结论是事实，事后的自动判据不许改写它**；只有运行时早退、
+ * 根本没走到收口（`settled` 为 undefined）时，才用自动判据。
+ */
+export function finalAfterRunOf(input: Readonly<{
+  settled: GroupTaskFinish | undefined
+  auto: Readonly<{ status: 'succeeded' | 'failed' | 'refused'; summary: string }>
+}>): Readonly<{ status: 'succeeded' | 'failed' | 'refused'; summary: string }> {
+  if (input.settled === undefined) return input.auto
+  return { status: input.settled.status, summary: input.settled.detail }
+}
+
 export function finishOf(input: FinishInput): GroupTaskFinish | undefined {
   const reported = reportedFinishOf(input.run.workKey)
   if (reported !== undefined) {

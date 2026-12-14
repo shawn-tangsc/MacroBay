@@ -15,7 +15,13 @@ export function reviewVerdictOf(text: string): Readonly<{ final: boolean; reason
   const line = text.split('\n').map((raw) => raw.trim()).find((raw) => REVIEW_VERDICT_LINE.test(raw))
   if (line === undefined) return { final: false, reason: '审稿还没写「结论：」' }
   const value = (REVIEW_VERDICT_LINE.exec(line)?.[1] ?? '').trim()
-  if (FINAL_VERDICTS.includes(value)) return { final: true, reason: value }
+  /**
+   * 结论后面带**一个括注**也算同一个结论（2026-12-14 真机：巳蛇写「结论：过（第 2 次审）」，
+   * 旧判据只认整词「过」，把已经过审的成稿判成失败）。只剥**句尾那一处**括注：
+   * 「过（第 2 次审）但还要改标题」这种后面还有话的不算——那是没写清，不猜。
+   */
+  const bare = value.replace(/\s*[（(][^（）()]*[）)]\s*$/u, '').trim()
+  if (FINAL_VERDICTS.includes(bare)) return { final: true, reason: bare }
   if (REVISION_PATTERN.test(value)) return { final: false, reason: `审稿打回（${value}），等改稿后再审` }
   return { final: false, reason: `审稿结论还没落定（${value === '' ? '空' : value}）` }
 }

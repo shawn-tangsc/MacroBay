@@ -154,6 +154,7 @@ function seededStore() {
 }
 
 import { publishedReceiptOf } from './postGenerationWorkflow'
+import { finalAfterRunOf } from './postGenerationFinish'
 
 describe('生成帖子：新线走群任务运行时', () => {
   it('十一步接力：群名带新闻标题，记录挂巳蛇名下，开工卡 11 项与大纲都进 payload', async () => {
@@ -425,6 +426,16 @@ describe('发布回执改判（2026-12-13 真机：记录说失败，稿其实 2
 })
 
 describe('结算判据：审稿结论怎么算结算（2026-12-13 真机：打回不算做完）', () => {
+  it('结论后面带括注（「过（第 2 次审）」）也算过：剥括注再判，不猜', () => {
+    // 2026-12-14 真机：巳蛇写「结论：过（第 2 次审）」，旧判据只认整词「过」，把成稿判成失败。
+    const verdict = reviewVerdictOf('【审正文】\n结论：过（第 2 次审）\n\n改后第 1 段已按意见并进段末。')
+    expect(verdict.final).toBe(true)
+    expect(verdict.reason).toBe('过')
+    expect(reviewVerdictOf('结论：发 (第 3 轮)').final).toBe(true)
+    // 括注在中间、或后面还有话：不是「一句结论」，不猜。
+    expect(reviewVerdictOf('结论：过（第 2 次审）但还要改标题').final).toBe(false)
+  })
+
   it('发/不发/不继续 = 结算；打回/改 = 没结算；没写结论 = 没结算（不猜）', () => {
     expect(reviewVerdictOf('结论：发\n理由：三点齐').final).toBe(true)
     expect(reviewVerdictOf('结论：不发\n理由：不可发').final).toBe(true)
@@ -433,6 +444,26 @@ describe('结算判据：审稿结论怎么算结算（2026-12-13 真机：打�
     expect(revision.final).toBe(false)
     expect(revision.reason).toContain('打回')
     expect(reviewVerdictOf('我看还行，等稿').final).toBe(false)
+  })
+})
+
+describe('收口结论不许被重算覆盖（2026-12-14 真机：上报 succeeded 又被写成 failed）', () => {
+  it('上报 succeeded（收口那一刻的结论）压过事后重算的自动判据', () => {
+    // 库里同一毫秒一条 succeeded（收口）、一条 failed（记送达时重算自动判据，且判据不认「过（第 2 次审）」）。
+    const final = finalAfterRunOf({
+      settled: { status: 'succeeded', detail: '本单完成：卧槽，BitMart 三选一方案被法院叫停，钱还卡着', push: { title: '', body: '' } },
+      auto: { status: 'failed', summary: '审正文没写清「发 / 不发」，流程停在这一步（审稿人：巳蛇 · 新闻编辑部）' }
+    })
+    expect(final.status).toBe('succeeded')
+    expect(final.summary).toContain('本单完成')
+    // 驳回同样以收口那刻为准：不许被自动判据改成失败。
+    expect(finalAfterRunOf({
+      settled: { status: 'refused', detail: '不写：事件已过时效', push: { title: '', body: '不写：事件已过时效' } },
+      auto: { status: 'failed', summary: '卡在…' }
+    }).status).toBe('refused')
+    // 运行时早退、根本没走到收口：才用自动判据。
+    expect(finalAfterRunOf({ settled: undefined, auto: { status: 'failed', summary: '建群失败：x' } }))
+      .toMatchObject({ status: 'failed', summary: '建群失败：x' })
   })
 })
 
