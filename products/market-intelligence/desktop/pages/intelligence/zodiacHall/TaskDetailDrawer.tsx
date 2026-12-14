@@ -127,9 +127,11 @@ export function TaskDetailDrawer(props: Readonly<{
           ? <StatusPill labelKey={statusKey(concludedStatus as typeof item.status)} resolveText={resolveText} tone={toneOf(concludedStatus as typeof item.status)} />
           : (
             <StatusPill
-              labelKey={postConclusion === 'ok' ? POST_RUN_TEXT.outcome.ok : postConclusion === 'run' ? POST_RUN_TEXT.outcome.run : POST_RUN_TEXT.outcome.fail}
+              labelKey={postConclusion === 'ok'
+                ? POST_RUN_TEXT.outcome.ok
+                : postConclusion === 'run' ? POST_RUN_TEXT.outcome.run : postConclusion === 'refused' ? POST_RUN_TEXT.outcome.refused : POST_RUN_TEXT.outcome.fail}
               resolveText={resolveText}
-              tone={postConclusion === 'ok' ? 'ok' : postConclusion === 'run' ? 'info' : 'bad'}
+              tone={postConclusion === 'ok' ? 'ok' : postConclusion === 'run' ? 'info' : postConclusion === 'refused' ? 'warn' : 'bad'}
             />
           )}
         <button

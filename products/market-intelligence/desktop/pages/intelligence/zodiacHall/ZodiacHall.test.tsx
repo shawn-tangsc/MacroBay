@@ -708,4 +708,12 @@ describe('殿行药丸只表达「稿」（用户 2026-12-14：稿生成就算�
     const failPill = fail.querySelector('.zodiac-hall__card')?.textContent ?? ''
     expect(failPill).toContain('成稿未成')
   })
+
+  it('refused 是合格结论：药丸写「本次不写」、黄，不画成失败', () => {
+    const view = render(idle({ items: [row('refused', { schema: 2, post: { title: '', body: '' }, detail: '不写：素材没取到' })] }), { timeOf: () => '14:00' })
+    const pill = view.querySelector('.zodiac-hall__card .status-pill')
+    expect(pill?.textContent).toContain('本次不写')
+    expect(pill?.className).toContain('status-pill--warn')
+    expect(pill?.className).not.toContain('status-pill--bad')
+  })
 })

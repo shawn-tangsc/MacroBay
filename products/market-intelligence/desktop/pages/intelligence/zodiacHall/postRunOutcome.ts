@@ -73,10 +73,15 @@ export function hasPostOf(payload: unknown): boolean {
   return title !== '' || body !== ''
 }
 
-/** 稿这条轴的结论：进行中／成稿成功／成稿未成。投递不参与（2026-12-14 用户定）。 */
-export type PostConclusion = 'ok' | 'fail' | 'run'
+/**
+ * 稿这条轴的结论：进行中／成稿成功／成稿未成／本次不写。投递不参与（2026-12-14 用户定）。
+ * `refused`（判「不能出」）是**合格结论**，不许并进 `fail`——否则殿行与抽屉头说失败、
+ * 抽屉里那条状态条说「本次不写」，同一单两个结论（界面设计 2026-12-14 不签意见）。
+ */
+export type PostConclusion = 'ok' | 'fail' | 'run' | 'refused'
 
 export function postConclusionOf(input: Readonly<{ payload: unknown; status: string | undefined }>): PostConclusion {
   if (input.status === 'running') return 'run'
+  if (input.status === 'refused') return 'refused'
   return hasPostOf(input.payload) ? 'ok' : 'fail'
 }

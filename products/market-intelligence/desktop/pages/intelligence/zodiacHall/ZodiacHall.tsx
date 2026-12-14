@@ -418,8 +418,11 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
                             ? (() => {
                               // 稿那条轴（用户 2026-12-14）：有成品＝成稿成功，投递失败不改这颗药丸。
                               const conclusion = postConclusionOf({ payload: item.payload, status: item.status })
-                              const tone = conclusion === 'ok' ? 'ok' : conclusion === 'run' ? 'info' : 'bad'
-                              const labelKey = conclusion === 'ok' ? POST_RUN_TEXT.outcome.ok : conclusion === 'run' ? POST_RUN_TEXT.outcome.run : POST_RUN_TEXT.outcome.fail
+                              // 判「不能出」是合格结论（本次不写，黄），不许并进失败。
+                              const tone = conclusion === 'ok' ? 'ok' : conclusion === 'run' ? 'info' : conclusion === 'refused' ? 'warn' : 'bad'
+                              const labelKey = conclusion === 'ok'
+                                ? POST_RUN_TEXT.outcome.ok
+                                : conclusion === 'run' ? POST_RUN_TEXT.outcome.run : conclusion === 'refused' ? POST_RUN_TEXT.outcome.refused : POST_RUN_TEXT.outcome.fail
                               return <StatusPill tone={tone} labelKey={labelKey} resolveText={set} />
                             })()
                             : <StatusPill tone={toneOf(concludedStatus as WorkLogListItem['status'])} labelKey={statusKey(concludedStatus as WorkLogListItem['status'])} resolveText={set} />}

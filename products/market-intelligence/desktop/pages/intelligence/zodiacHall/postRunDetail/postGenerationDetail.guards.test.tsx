@@ -295,14 +295,26 @@ describe('状态条：两条轴（稿成不成／投递四值，用户 2026-12-1
     expect(text).not.toContain('没发出去')
   })
 
-  it('③ 没成稿才是「成稿未成」：failed + 没有 post → danger，附业务原因原话', () => {
+  it('③ refused 是合格结论：药丸与状态条都说「本次不写」，黄不是红', () => {
+    registerSnakeHallDetailContent()
+    mount(item({ kind: 'post-generation', schema: 2, post: { title: '', body: '' }, detail: '不写：素材没取到', seconds: 3 }, 'refused'))
+    const dialog = [...document.body.querySelectorAll('[role="dialog"]')].at(-1)!
+    const headPill = dialog.querySelector('.zodiac-task-detail__head .status-pill')
+    expect(headPill?.textContent).toContain('本次不写')
+    expect(headPill?.className).toContain('status-pill--warn')
+    expect(headPill?.className).not.toContain('status-pill--bad')
+    expect(contentSpans()[0]!.textContent).toContain('本次不写')
+    expect(bar().getAttribute('data-tone')).toBe('warn')
+  })
+
+  it('④ 没成稿才是「成稿未成」：failed + 没有 post → danger，附业务原因原话', () => {
     registerSnakeHallDetailContent()
     mount(item({ kind: 'post-generation', schema: 2, steps, ok: false, detail: '卡在审标题没等到巳蛇，稿没走完', seconds: 30 }, 'failed'))
     expect(bar().getAttribute('data-tone')).toBe('bad')
     expect(contentSpans()[0]!.textContent).toBe('成稿未成 卡在审标题没等到巳蛇，稿没走完')
   })
 
-  it('④ 投递没做成也各有说法：发出但没回执／无可用频道；没有投递记录就不画那一段', () => {
+  it('⑤ 投递没做成也各有说法：发出但没回执／无可用频道；没有投递记录就不画那一段', () => {
     registerSnakeHallDetailContent()
     mount(item({ ...withPost, delivery: { state: 'unconfirmed', channel: 'phone' } }))
     expect(contentSpans().map((el) => el.textContent)).toEqual(['成稿成功', '发出但没回执'])
@@ -312,7 +324,7 @@ describe('状态条：两条轴（稿成不成／投递四值，用户 2026-12-1
     expect(contentSpans().map((el) => el.textContent)).toEqual(['成稿成功'])
   })
 
-  it('⑤ 秒数不进状态条，进发布组「用时」', () => {
+  it('⑥ 秒数不进状态条，进发布组「用时」', () => {
     registerSnakeHallDetailContent()
     mount(item({ ...withPost, seconds: 141, delivery: { state: 'sent', channel: 'phone', at: '2026-12-13T06:33:00.000Z' } }))
     expect(bar().textContent).not.toContain('141 秒')

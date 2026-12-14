@@ -38,15 +38,17 @@ export function postGenerationStatusSegmentsOf(
   timeOf: (iso: string) => string
 ): Readonly<{ segments: readonly string[]; tone: StatusPillTone }> {
   const detail = textOf(payload.detail)
-  // 判「不能出」是合格结论：写「本次不写」，不许借 partial（那在中文表里是「成稿成功」）冒充成稿。
-  if (status === 'refused') return { segments: [resolveText(POST_RUN_TEXT.outcome.refused), detail].filter((part) => part !== ''), tone: TONE.refused! }
   const conclusion = postConclusionOf({ payload, status })
+  // 四档同出一处：进行中／成稿成功／成稿未成／本次不写（判「不能出」是合格结论）。
   const head = conclusion === 'run'
     ? [resolveText(POST_RUN_TEXT.outcome.run), detail].filter((part) => part !== '').join(' ')
     : conclusion === 'ok'
       ? resolveText(POST_RUN_TEXT.outcome.ok)
-      // 没成稿才是「成稿未成」；这里附上业务给的原因原话，不改写。
-      : [resolveText(POST_RUN_TEXT.outcome.fail), detail].filter((part) => part !== '').join(' ')
+      : conclusion === 'refused'
+        // 判「不能出」：首段只写「本次不写」，原因原话单列一段（不改写）。
+        ? resolveText(POST_RUN_TEXT.outcome.refused)
+        // 没成稿才是「成稿未成」；这里附上业务给的原因原话，不改写。
+        : [resolveText(POST_RUN_TEXT.outcome.fail), detail].filter((part) => part !== '').join(' ')
   const delivery = payload.delivery
   const state = delivery?.state
   const sentAt = delivery === undefined ? '' : timeOf(textOf(delivery.at))
@@ -60,8 +62,9 @@ export function postGenerationStatusSegmentsOf(
         : state === 'no-channel' || state === 'none'
           ? resolveText(POST_RUN_TEXT.deliverState.nochannel)
           : ''
+  const reasonSegment = conclusion === 'refused' ? detail : ''
   return {
-    segments: [head, delivered].filter((part) => part !== ''),
-    tone: conclusion === 'run' ? TONE.running! : conclusion === 'ok' ? TONE.ok! : TONE.failed!
+    segments: [head, reasonSegment, delivered].filter((part) => part !== ''),
+    tone: conclusion === 'run' ? TONE.running! : conclusion === 'ok' ? TONE.ok! : conclusion === 'refused' ? TONE.refused! : TONE.failed!
   }
 }
