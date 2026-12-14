@@ -227,11 +227,11 @@ and the Pig are not enabled yet):
 | Zodiac | Desk | What it covers | Real-world background |
 | --- | --- | --- | --- |
 | Rat | Market desk | Watches relative strength across assets and where things stand, and says when it cannot judge | Sell-side structure research moved to the buy side, with a spell in market-maker risk |
-| Ox | Event desk | Reads each release's time on the calendar, and explains the miss once it lands | Exchange announcement editor, plus macro data operations |
+| Ox | [Event desk](./docs/product/ox-macro-calendar.md) | Reads each release's time on the calendar, and explains the miss once it lands | Exchange announcement editor, plus macro data operations |
 | Tiger | Sentiment desk | Reads fear and greed and option skew, and explains what a shift means for a position | Retail trader turned sentiment researcher, a heavy option-skew user |
 | Rabbit | Briefing desk | Explains the day's key readings and published conclusions, and names what is missing | Morning financial-news editor |
 | Dragon | Macro desk | Judges beat or miss against forecast and prior, including rates and the policy path | Macro strategist at an overseas investment bank |
-| Snake | News desk | Runs the newsroom: sets the angle, reviews, signs off; writers supply the sentences | A social-media editor who picks what travels |
+| Snake | [News desk](./docs/product/newsroom.md) | Runs the newsroom: sets the angle, reviews, signs off; writers supply the sentences | A social-media editor who picks what travels |
 | Horse | Review desk (not enabled yet) | The second run on the same release: only what moved and what did not | Proprietary trader, ten years of daily review |
 | Goat | Funds desk | Tracks stablecoin and ETF net flows: money in or money out | Fund operations, plus on-chain flow research |
 | Monkey | Intel desk | Reads the polarity and strength of the news, and picks what is worth a deep read or a post | News aggregation editor |
