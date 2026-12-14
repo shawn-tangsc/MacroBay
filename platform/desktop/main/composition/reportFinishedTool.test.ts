@@ -13,8 +13,11 @@ import {
   forgetReportedFinishesForTest,
   reportedFinishOf,
   setFallbackFinishPort,
+  setFinishStateProbe,
+  type ExistingFinishState,
   type FallbackFinishRequest
 } from '../bypassEmbed/bypassEmbedPostGenerationFinishReports'
+import { forgetGroupTaskRoomsForTest, setGroupTaskRooms } from '../bypassEmbed/bypassEmbedGroupTaskRooms'
 import {
   REPORT_FINISHED_ALREADY,
   REPORT_FINISHED_FALLBACK_DONE,
@@ -22,7 +25,7 @@ import {
   createReportFinishedTool
 } from './reportFinishedTool'
 
-afterEach(() => { forgetReportedFinishesForTest() })
+afterEach(() => { forgetReportedFinishesForTest(); forgetGroupTaskRoomsForTest(); setFinishStateProbe(null) })
 
 const room = '巳蛇 · 生成帖子 · Bitcoin OG Wallet Moves 3,901 BTC 13:11:00'
 const orderOf = (name: string) => ({ workKey: `postgen:${name}@2026-12-14T05:11:00.000Z`, stepNames: ['初判', '正文'], currentStep: '正文' })
@@ -35,10 +38,14 @@ const call = async (tool: ReturnType<typeof createReportFinishedTool>, input: Re
   return { raw, structured, text }
 }
 
+let lastSeenBody = ''
+const seenBody = (): string => lastSeenBody
+
 const recorder = () => {
   const seen: FallbackFinishRequest[] = []
   const fallback = (request: FallbackFinishRequest) => {
     seen.push(request)
+    lastSeenBody = request.body
     return { ok: true as const, order: `postgen:${request.roomName}@t`, duplicate: false }
   }
   return { seen, fallback }
@@ -97,6 +104,40 @@ describe('report_finished：显式成品优先，其余尽力而为', () => {
     expect(seen[0]!.body).toBe('')
   })
 
+  it('⑥ 业务已收口：什么都不做（不建记录、不推送、不改状态），回「业务已收口」', async () => {
+    const { seen, fallback } = recorder()
+    setFinishStateProbe(() => 'business-done')
+    const tool = createReportFinishedTool({ orders: () => [], lastPostOf: () => draft, fallback })
+    const { structured, text } = await call(tool, { status: 'succeeded', detail: '完', room })
+    expect(structured.ok).toBe(true)
+    expect(structured.skipped).toBe(true)
+    expect(text).toContain('业务已收口')
+    expect(seen).toHaveLength(0)
+  })
+
+  it('⑥b 稿已发出 / 已兜底过：同样什么都不做', async () => {
+    for (const [state, expectText] of [['delivered', '稿已发出'], ['fallback-done', '已由小道童兜底收口']] as const) {
+      const { seen, fallback } = recorder()
+      setFinishStateProbe(() => state as ExistingFinishState)
+      const tool = createReportFinishedTool({ orders: () => [], lastPostOf: () => draft, fallback })
+      const { structured, text } = await call(tool, { status: 'succeeded', detail: '完', room })
+      expect(structured.skipped).toBe(true)
+      expect(text).toContain(expectText)
+      expect(seen).toHaveLength(0)
+    }
+  })
+
+  it('⑥c 业务还在跑（或没记录）：允许兜底，且只发生一次', async () => {
+    const { seen, fallback } = recorder()
+    setFinishStateProbe(() => 'running')
+    const tool = createReportFinishedTool({ orders: () => [], lastPostOf: () => draft, fallback })
+    const { structured } = await call(tool, { status: 'succeeded', detail: '完', room })
+    expect(structured.ok).toBe(true)
+    expect(structured.bodySource).toBe('group')
+    expect(seen).toHaveLength(1)
+    expect(seen[0]!.reason).toContain('running')
+  })
+
   it('⑥ 什么都不给：唯一该拒的形状 —— 要单号或群名', async () => {
     const tool = createReportFinishedTool({ orders: () => [] })
     const { structured } = await call(tool, { status: 'succeeded', detail: '完' })
@@ -129,6 +170,33 @@ describe('report_finished：显式成品优先，其余尽力而为', () => {
     const tool = createReportFinishedTool({ orders: () => [], lastPostOf: () => draft, fallback: () => ({ ok: true, order: 'postgen:群甲@t', duplicate: true }) })
     const { text } = await call(tool, { status: 'succeeded', detail: '完', room: '群甲' })
     expect(text).toContain(REPORT_FINISHED_ALREADY)
+  })
+
+  it('⑩ 群名少给了末尾时刻：仍能从宿主群消息里读到正文（按结构再认一次）', async () => {
+    const body = '<稿> 北京时间 12 月 14 日 6:27，一个休眠了六年多的钱包把 3,901 枚 $BTC 挪进新地址。'
+    const { fallback } = recorder()
+    setGroupTaskRooms({
+      createRoom: async () => ({ ok: false, reason: 'x' }),
+      updateRoom: async () => ({ ok: false, reason: 'x' }),
+      postMessage: async () => ({ ok: true, value: null }),
+      roomIdByName: async (name: string) => ({ ok: true as const, value: name.endsWith('13:11:00') ? 'room-1' : null }),
+      readState: async () => ({
+        ok: true,
+        value: { rooms: [{ id: 'room-1', name: '巳蛇 · 生成帖子 · Bitcoin OG Wallet Moves 3,901 BTC 13:11:00' }] }
+      }),
+      progress: async (roomId: string) => ({
+        ok: true,
+        value: roomId === 'room-1'
+          ? [{ callId: 'c1', speaking: [], replies: [{ botId: 'bot-1', name: '墨鳞 · 观点评论', text: body, time: '2026-12-14T06:11:00.000Z' }] }]
+          : []
+      })
+    } as never)
+    const tool = createReportFinishedTool({ orders: () => [], fallback })
+    // 只给「谁 · 做什么 · 对象」，不带末尾时刻。
+    const { structured } = await call(tool, { status: 'succeeded', detail: '完', room: '巳蛇 · 生成帖子 · Bitcoin OG Wallet Moves 3,901 BTC' })
+    expect(structured.ok).toBe(true)
+    expect(structured.bodySource).toBe('group')
+    expect(seenBody()).toBe(body)
   })
 
   it('⑨ 兜底未接线：如实回未接线，不假装收口', async () => {

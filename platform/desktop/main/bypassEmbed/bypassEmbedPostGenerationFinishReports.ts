@@ -56,6 +56,8 @@ export type FallbackFinishRequest = Readonly<{
   /** 群消息里那条正文的时刻（来源于群消息时记下）。 */
   bodyAt?: string
   roomId?: string
+  /** 为什么兜底（写进记录，回查用）：如「无记录（业务侧未上报）」「业务侧 12 分钟未上报」。 */
+  reason?: string
   at: number
 }>
 
@@ -68,6 +70,26 @@ export type FallbackFinishPort = (request: FallbackFinishRequest) => FallbackFin
 let fallbackPort: FallbackFinishPort | null = null
 /** 已经兜底收口过的群名 → 单号（幂等：同一单只补一条记录）。 */
 const closedRooms = new Map<string, string>()
+
+/**
+ * 兜底之前先看业务做没做（用户 2026-12-14：「这个是兜底的，业务自己做了，小道童就不做了」）：
+ * 业务已经收口／稿已发出／兜底已经补过一次 —— 都**什么都不做**，只回一句让模型别再试。
+ * 只有「记录还在跑」或「根本没有记录」才允许接手。
+ */
+export type ExistingFinishState = 'business-done' | 'fallback-done' | 'delivered' | 'running' | 'none'
+
+export type FinishStateProbe = (input: Readonly<{ roomName: string }>) => ExistingFinishState
+
+let stateProbe: FinishStateProbe | null = null
+
+/** 产品启动时注册（查询归产品：记录与投递状态都在产品库）。不注册＝不知道，按「没有记录」处理。 */
+export function setFinishStateProbe(next: FinishStateProbe | null): void {
+  stateProbe = next
+}
+
+export function finishStateOf(input: Readonly<{ roomName: string }>): ExistingFinishState {
+  return stateProbe === null ? 'none' : stateProbe(input)
+}
 
 /** 产品启动时注册一次（记录写入归产品）；不注册时工具如实回「未接线」，不假装收下。 */
 export function setFallbackFinishPort(next: FallbackFinishPort | null): void {

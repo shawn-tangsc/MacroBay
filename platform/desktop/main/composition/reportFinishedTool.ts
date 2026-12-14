@@ -9,7 +9,7 @@
  */
 import type { McpServerTool } from '../../../mcp/server'
 import { postWorkKeyOfTicket } from './generatePostTool'
-import { fallbackFinishOf, reportGroupTaskFinished, type FallbackFinishResult, type ReportedFinishStatus } from '../bypassEmbed/bypassEmbedPostGenerationFinishReports'
+import { fallbackFinishOf, finishStateOf, reportGroupTaskFinished, type FallbackFinishResult, type ReportedFinishStatus } from '../bypassEmbed/bypassEmbedPostGenerationFinishReports'
 import { ordersOfRoom, runningGroupTaskOrders } from '../bypassEmbed/bypassEmbedGroupTaskSubmissions'
 import { groupTaskRooms } from '../bypassEmbed/bypassEmbedGroupTaskRooms'
 
@@ -23,6 +23,12 @@ export const REPORT_FINISHED_FALLBACK_DONE = '已兜底收口：这一单在平�
 export const REPORT_FINISHED_ALREADY = '已经收口，不重复上报。'
 export const REPORT_FINISHED_NO_POST = '这个群里没有找到正文，无法兜底收口：请先把这一版稿子发在群里。'
 export const REPORT_FINISHED_NOT_WIRED = '兜底收口未接线（产品侧没注册记录写入），这一单先不假装收口。'
+/** 业务自己做完了：兜底不许再动（用户 2026-12-14「业务自己做了，小道童就不做了」）。 */
+export const REPORT_FINISHED_BUSINESS_DONE = '业务已收口，无需兜底（记录与推送都没有改动）。'
+/** 稿已经发出去了：不重复兜底、不重复推送。 */
+export const REPORT_FINISHED_ALREADY_DELIVERED = '稿已发出，不重复兜底（记录与推送都没有改动）。'
+/** 之前已经兜底过：业务再来也不重复。 */
+export const REPORT_FINISHED_FALLBACK_EXISTS = '已由小道童兜底收口，不重复上报。'
 /** 唯一该拒的一种：一个定位信息都没有（单号／群名／roomId 都没给，也没有显式成品）。 */
 export const REPORT_FINISHED_NO_LOCATOR = '给我单号或群名（roomId 也行），我才能把这单收掉。'
 /** 收口成功但正文没取到：不假装有稿，记录里标「正文未取到」。 */
@@ -48,9 +54,31 @@ async function lastPostInRoom(roomName: string): Promise<string | undefined> {
   const rooms = groupTaskRooms()
   if (rooms === undefined) return undefined
   try {
-    const id = await rooms.roomIdByName(roomName)
-    if (!id.ok || id.value === null) return undefined
-    const progress = await rooms.progress(id.value)
+    const resolvedRoom = await rooms.roomIdByName(roomName)
+    let roomId: string | null = resolvedRoom.ok ? resolvedRoom.value : null
+    /**
+     * 群名对不上就**再认一次**（用户 2026-12-14：整只拒的根因之一）：宿主里的群名带秒级时刻，
+     * 模型常只给「谁 · 做什么 · 对象」这一段。只按结构认（完全 → 前缀 → 包含），取最长那条，不做内容判断。
+     */
+    if (roomId === null) {
+      const state = await rooms.readState()
+      const list = state.ok ? (state.value as { rooms?: unknown } | null)?.rooms : undefined
+      if (Array.isArray(list)) {
+        const wanted = roomName.trim()
+        let best: { id: string; score: number } | undefined
+        for (const entry of list) {
+          const record = typeof entry === 'object' && entry !== null ? (entry as Record<string, unknown>) : {}
+          const name = typeof record.name === 'string' ? record.name.trim() : ''
+          const id = typeof record.id === 'string' ? record.id.trim() : ''
+          if (name === '' || id === '') continue
+          const score = name === wanted ? 3 : name.startsWith(wanted) ? 2 : name.includes(wanted) ? 1 : 0
+          if (score > 0 && (best === undefined || score > best.score || (score === best.score && name.length > 0))) best = { id, score }
+        }
+        roomId = best?.id ?? null
+      }
+    }
+    if (roomId === null) return undefined
+    const progress = await rooms.progress(roomId)
     if (!progress.ok) return undefined
     const rows = progress.value.flatMap((entry) => entry.replies)
     for (let index = rows.length - 1; index >= 0; index -= 1) {
@@ -150,6 +178,19 @@ export function createReportFinishedTool(deps: ReportFinishedToolDeps = {}): Mcp
         }
       }
       /**
+       * 兜底之前先看业务做没做（用户 2026-12-14）：业务已收口／稿已发出／已兜底过 → 什么都不做。
+       * 只有「还在跑」或「根本没有记录」才允许接手。
+       */
+      const state = roomText === '' ? 'none' : finishStateOf({ roomName: roomText })
+      if (state === 'business-done' || state === 'delivered' || state === 'fallback-done') {
+        const text = state === 'business-done' ? REPORT_FINISHED_BUSINESS_DONE : state === 'delivered' ? REPORT_FINISHED_ALREADY_DELIVERED : REPORT_FINISHED_FALLBACK_EXISTS
+        log?.('post-generation-reported-finished', { source: 'skip', state, room: roomText })
+        return {
+          content: [{ type: 'text' as const, text }],
+          structuredContent: { ok: true, skipped: true, state, duplicate: true }
+        }
+      }
+      /**
        * 兜底收口：显式成品 → 直接用；没有就按 记录 → 群消息 的顺序找；都没有也照样收口（标「未取到」）。
        * 只代劳「上报」这一步：不改稿、不换署名，记录仍挂业务线属主。
        */
@@ -170,6 +211,7 @@ export function createReportFinishedTool(deps: ReportFinishedToolDeps = {}): Mcp
         body,
         ...(explicitTitle === '' ? {} : { title: explicitTitle }),
         bodySource,
+        reason: state === 'none' ? '无记录（业务侧未上报）' : '业务侧未上报（记录仍在 running）',
         ...(roomIdText === '' ? {} : { roomId: roomIdText }),
         at: now()
       })
