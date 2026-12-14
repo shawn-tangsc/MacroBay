@@ -36,8 +36,13 @@ import './bypassEmbedSurface.css'
 
 export type BypassEmbedSurfaceProps = {
   language: AppLanguage
-  /** 我是谁：只有**当前持有者**才允许报矩形（2026-12-05 抽屉一直转圈的那次）。 */
-  role: BypassEmbedHostOwner
+  /**
+   * 我是谁：只有**当前持有者**才允许报矩形（2026-12-05 抽屉一直转圈的那次）。
+   *
+   * 名字是 `owner` 不是 ARIA 那类属性（2026-12-15）：它是**持有者身份**（tab／drawer），
+   * 从来不是 ARIA 角色——旧名会被手写页签扫描器当成 ARIA，也容易让下一个人以为这里该填 tabpanel。
+   */
+  owner: BypassEmbedHostOwner
   /** 现在是否由本宿主持有视图（所有权由 `bypassEmbedOwnership` 裁决，这里只执行）。 */
   hosting: boolean
   className?: string
@@ -87,7 +92,7 @@ function reportHidden(): void {
   void window.platform.bypassEmbed.setBounds({ x: 0, y: 0, width: 0, height: 0 })
 }
 
-export function BypassEmbedSurface({ language, role, hosting, className }: BypassEmbedSurfaceProps): ReactElement {
+export function BypassEmbedSurface({ language, owner, hosting, className }: BypassEmbedSurfaceProps): ReactElement {
   const hostRef = useRef<HTMLDivElement | null>(null)
   const [status, setStatus] = useState<BypassEmbedStatus>({ status: 'starting' })
 
@@ -98,7 +103,7 @@ export function BypassEmbedSurface({ language, role, hosting, className }: Bypas
    * 一次 0×0 —— 主进程照做 `setVisible(false)`，把抽屉刚挂上的视图藏了，用户看到一直转圈。
    * 所以判据不是「我是不是这个组件」，而是「这一刻持有者是不是我」：被抢占的一方**一律不发**。
    */
-  const mayReport = useCallback(() => getBypassEmbedHostOwner() === role, [role])
+  const mayReport = useCallback(() => getBypassEmbedHostOwner() === owner, [owner])
 
   /**
    * **页签被隐藏时，宿主不做看不见的活**（2026-12-13：主窗渲染进程烧 CPU 那轮的同一条口径）。

@@ -1,5 +1,6 @@
 /**
- * Owner: platform/desktop/main/composition。
+ * Owner: platform/product-registry（**唯一允许知道产品路径的平台模块**，见
+ * `platform/message-bus/boundary/crossModuleBoundary.test.ts` 的 `platform/product-registry/` 例外）。
  *
  * **产品技能目录在两种环境下的解析**（2026-12-06，用户问「新用户安装是不是默认装上了」）。
  *
@@ -12,7 +13,12 @@
  * - 开发期：由生成物 `@products/generated/productSkillsRoots` 给出（平台不写死任何产品路径与 id）。
  *
  * 两处都不存在时**不静默**：返回 `missing: true` 与具体候选路径，由调用方写一条具名 warn。
- * 这里只做路径决策，不读文件内容、不碰产品代码（分层规矩：平台不许 import 产品模块）。
+ * 这里只做路径决策，不读文件内容。
+ *
+ * 2026-12-15 移动位置：本文件原来在 `platform/desktop/main/composition/`，但平台核心目录
+ * （`platform/{ai,desktop,network,ui}`）不许 import 产品代码——它引 `@products/generated/...`
+ * 就是越界，边界用例红。产品路径的知识本来就该住在**产品注册表**这一层（守卫里唯一放行的平台模块），
+ * 所以整块搬来这里，`composition` 侧只 import 本模块，行为一个字没变。
  */
 
 import { PRODUCT_SKILLS_DEV_DIRS } from '@products/generated/productSkillsRoots'

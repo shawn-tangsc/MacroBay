@@ -66,7 +66,7 @@ export function BypassEmbedPage({ language }: Readonly<{ language: AppLanguage }
 
   return (
     <div className="bypass-embed-page" data-bypass-embed="page">
-      <BypassEmbedSurface className="bypass-embed-page__surface" hosting={owner === 'tab'} language={language} role="tab" />
+      <BypassEmbedSurface className="bypass-embed-page__surface" hosting={owner === 'tab'} language={language} owner="tab" />
     </div>
   )
 }

@@ -67,7 +67,7 @@ async function mountAndReport(): Promise<void> {
     root?.render(
       createElement(PageActivationProvider, {
         active: true,
-        children: createElement(BypassEmbedSurface, { language: 'zh-CN', role: 'tab', hosting: true })
+        children: createElement(BypassEmbedSurface, { language: 'zh-CN', owner: 'tab', hosting: true })
       })
     )
   })

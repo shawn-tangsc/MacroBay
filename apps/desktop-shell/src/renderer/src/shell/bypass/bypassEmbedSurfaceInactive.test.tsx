@@ -57,7 +57,7 @@ afterEach(async () => {
 function renderSurface(active: boolean): React.ReactElement {
   return createElement(PageActivationProvider, {
     active,
-    children: createElement(BypassEmbedSurface, { language: 'zh-CN', role: 'tab', hosting: true })
+        children: createElement(BypassEmbedSurface, { language: 'zh-CN', owner: 'tab', hosting: true })
   })
 }
 

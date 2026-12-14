@@ -153,7 +153,7 @@ export function BypassEmbedDrawer({ language, open, onClose }: BypassEmbedDrawer
       titleKey={BYPASS_DRAWER_TITLE_KEY}
     >
       <div className="bypass-embed-drawer__fill" ref={fillRef}>
-        <BypassEmbedSurface className="bypass-embed-drawer__surface" hosting={hosting} language={language} role="drawer" />
+        <BypassEmbedSurface className="bypass-embed-drawer__surface" hosting={hosting} language={language} owner="drawer" />
       </div>
     </Drawer>
   )

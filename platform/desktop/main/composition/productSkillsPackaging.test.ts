@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { PRODUCT_SKILLS_RESOURCE_DIR } from './productSkillsRoot'
+import { PRODUCT_SKILLS_RESOURCE_DIR } from '@platform/product-registry/productSkillsRoot'
 import { PRODUCT_SKILLS_DEV_DIRS } from '@products/generated/productSkillsRoots'
 
 /**

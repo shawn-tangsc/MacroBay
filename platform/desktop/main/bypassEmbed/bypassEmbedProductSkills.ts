@@ -2,7 +2,8 @@ import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { getPlatformLog } from '../composition/platformCore'
-import { resolveProductSkillsRoot } from '../composition/productSkillsRoot'
+// 产品路径的知识住在产品注册表（2026-12-15 移出 platform/desktop：平台核心目录不许 import 产品代码）。
+import { resolveProductSkillsRoot } from '@platform/product-registry/productSkillsRoot'
 
 /**
  * 产品技能目录的解析与清单日志（从 `composition/bypassEmbed.ts` 抽出来，2026-12-09）。
