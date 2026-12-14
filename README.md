@@ -202,9 +202,14 @@ it at 21:00 should produce two different, defensible answers — not one answer 
 
 ## When several agents work together
 
-An answer on the desk is not one model talking. A few roles share the work: one takes your message in the
-channel and decides who should handle it, one writes posts, several watch a slice of the market (price action,
-macro, flows, positioning, news), and a platform layer carries the result to your phone.
+An answer on the desk is not one model talking. Twenty-two roles share the work: twelve each watch one slice of
+the market (market state, calendar, sentiment, briefing, macro, news, review, funds, news sentiment, session
+opens, positioning, intraday) — two of them are not enabled yet — and six writers appear only inside a single job. Other roles take your message in the channel and decide who should handle it, and a platform
+layer carries the result to your phone.
+
+When one job needs several of them, they open a working group of their own: a card first names who delivers what,
+each leg wakes the next, and every leg writes into the record; if nobody picks a leg up in time, someone enters
+the group and wakes whoever is hosting.
 
 A request normally goes like this:
 

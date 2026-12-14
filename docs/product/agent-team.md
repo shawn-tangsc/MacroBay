@@ -2,40 +2,65 @@
 
 # How the agents work together
 
-A MacroBay answer is not one model working alone. Several roles share the job, and a platform layer connects
-them. This page describes what a reader sees and the boundaries that keep the pieces from drifting apart;
-implementation details stay in the development docs.
+A MacroBay answer is not one model working alone. Twenty-two roles share the job — twelve market roles plus six
+writers, with a few unnamed helpers — and a platform layer connects them. This page describes what a reader sees and the
+boundaries that keep the pieces from drifting apart; implementation details stay in the development docs.
 
 ## Who does what
 
 | Role | Responsibility |
 | --- | --- |
 | Channel responder | Takes your message in the channel, decides whether to answer itself or hand the job to a role |
-| Post writer | Turns the material into a finished post in its own style; never touches delivery or records |
-| Market roles | One each for market state, macro releases, flows, perpetual positioning, news — each judging in its own way |
+| Twelve market roles | One each for market state, calendar, sentiment, briefing, macro, news, review, funds, news sentiment, session opens, positioning, intraday |
+| Six writers | Each appears inside one job with one way of writing; a few unnamed helpers sit behind some roles and never appear in front of a reader |
 | The layer that passes messages | Hands a question to a role and carries a block of text back to the conversation; never judges what the text says |
 | Routines | For example the post desk: ask for the draft → publish it → ask for the reasoning → write the record |
 
 ## The twelve market roles
+
+Each cell gives three things: **zodiac · desk**, the slice it watches, and what it does in real life.
 
 Each role watches one slice; the badges in the hall are these twelve. **Horse and Pig are not enabled yet**:
 they still appear in the table, but produce no records and no automatic conclusions.
 
 | | | |
 | --- | --- | --- | --- |
-| <img src="../assets/agents/rat.png" alt="Rat badge" width="64"><br>**Rat · Market state**<br>Relative strength and where things stand | <img src="../assets/agents/ox.png" alt="Ox badge" width="64"><br>**Ox · Calendar**<br>Release schedule and readings | <img src="../assets/agents/tiger.png" alt="Tiger badge" width="64"><br>**Tiger · Fear & Greed**<br>Sentiment shifts and extremes | <img src="../assets/agents/rabbit.png" alt="Rabbit badge" width="64"><br>**Rabbit · Daily briefing**<br>One edition a day |
-| <img src="../assets/agents/dragon.png" alt="Dragon badge" width="64"><br>**Dragon · Macro releases**<br>What a release means | <img src="../assets/agents/snake.png" alt="Snake badge" width="64"><br>**Snake · Posts**<br>Draft, review, publish | <img src="../assets/agents/horse.png" alt="Horse badge" width="64"><br>**Horse · Review**<br>Not enabled yet | <img src="../assets/agents/goat.png" alt="Goat badge" width="64"><br>**Goat · Funds & flows**<br>Stablecoins and ETF flows |
-| <img src="../assets/agents/monkey.png" alt="Monkey badge" width="64"><br>**Monkey · News sentiment**<br>Polarity and strength across sources | <img src="../assets/agents/rooster.png" alt="Rooster badge" width="64"><br>**Rooster · Session opens**<br>Three opens a day | <img src="../assets/agents/dog.png" alt="Dog badge" width="64"><br>**Dog · Perpetual positioning**<br>Leverage building or unwinding | <img src="../assets/agents/pig.png" alt="Pig badge" width="64"><br>**Pig · Trading**<br>Not enabled yet |
+| <img src="../assets/agents/rat.png" alt="Rat badge" width="64"><br>**Rat · Market desk**<br>Relative strength across assets<br>In real life: sell-side structure research moved to the buy side, with a spell in market-maker risk | <img src="../assets/agents/ox.png" alt="Ox badge" width="64"><br>**Ox · Event desk**<br>Release times, and what a miss means<br>In real life: exchange announcement editor, plus macro data operations | <img src="../assets/agents/tiger.png" alt="Tiger badge" width="64"><br>**Tiger · Sentiment desk**<br>Fear & Greed and option skew<br>In real life: retail trader turned sentiment researcher, heavy option-skew user | <img src="../assets/agents/rabbit.png" alt="Rabbit badge" width="64"><br>**Rabbit · Briefing desk**<br>Today's six readings and what is missing<br>In real life: morning financial-news editor |
+| <img src="../assets/agents/dragon.png" alt="Dragon badge" width="64"><br>**Dragon · Macro desk**<br>Actual against forecast and prior<br>In real life: macro strategist at an overseas investment bank | <img src="../assets/agents/snake.png" alt="Snake badge" width="64"><br>**Snake · News desk**<br>Sets the angle, reviews, signs off<br>In real life: social-media editor who picks what travels | <img src="../assets/agents/horse.png" alt="Horse badge" width="64"><br>**Horse · Review desk**<br>What changed since the first run (not enabled)<br>In real life: proprietary trader, ten years of daily review | <img src="../assets/agents/goat.png" alt="Goat badge" width="64"><br>**Goat · Funds desk**<br>Stablecoins and ETF flows in or out<br>In real life: fund operations, plus on-chain flow research |
+| <img src="../assets/agents/monkey.png" alt="Monkey badge" width="64"><br>**Monkey · News desk**<br>Polarity and strength; worth a deep read<br>In real life: news aggregation editor | <img src="../assets/agents/rooster.png" alt="Rooster badge" width="64"><br>**Rooster · Open bell**<br>Three opens a day, no waiting for signals<br>In real life: a trader who watched the tape for a living | <img src="../assets/agents/dog.png" alt="Dog badge" width="64"><br>**Dog · Positioning desk**<br>Leverage building or unwinding<br>In real life: derivatives trader | <img src="../assets/agents/pig.png" alt="Pig badge" width="64"><br>**Pig · Trading desk**<br>What a position means (not enabled)<br>In real life: short-term trader with years of live accounts |
+
+## Six writers
+
+Beyond the twelve, six writers work the posting path, each with one way of writing, and their names are the
+ones on the signature line.
+
+| Role | Responsibility |
+| --- | --- |
+| **Bailin · Angles** | Offers three candidate angles, one line each with its basis; writes no body, picks nothing for the editor |
+| **Qinglin · Flash** | One or two facts plus one judgement, numbers with sources; no setup, no mechanism |
+| **Molin · Commentary** | Speaks from the reader's seat: what this costs now and how little time there is |
+| **Jinlin · Book** | Numbers first, judgement before reason, costs worked out; never invents a position |
+| **Yinlin · Deep review** | Three parts — why, how it reaches money, what would prove me wrong — ending in a checkable condition |
+| **Canglin · Material** | Produces a material sheet only: stored conclusions, plus originals and links when needed; names what is missing |
+
+Two more helpers sit behind the Ox and the Monkey — one for evidence and checks, one for fetching and
+distilling. They take no slot in the hall, never appear in front of a reader, and are called only while a job runs.
 
 ## The two who connect you
 
-Besides the twelve market roles, two more connect you to them — one inside the app, one on your phone. Two
-different jobs, not a boss and an assistant.
+Besides the twelve market roles, two more connect you to them — one inside the app, one on your phone. They split
+the work; neither outranks the other.
 
-| | |
-| --- | --- |
-| <img src="../assets/agents/chief.png" alt="Xiaodaotong badge" width="64"><br>**Xiaodaotong**<br>The one who greets you inside the app: you drop a question in, it decides who should handle it, hands the work out, and brings the result back to you | <img src="../assets/agents/founder.png" alt="Zushiye badge" width="64"><br>**Zushiye**<br>The one who answers you in the channel: it picks up your message on the phone, arranges for a role to do the job, and also handles divination readings |
+**Xiaodaotong · dispatch inside the app.** You drop a question in the app; it decides whether to answer itself or
+hand the job to a role, then collects what those roles concluded into one answer. It is written as a teenager of
+about sixteen — there is no profession behind it, because what it does is dispatch and summary, not a market.
 
+**Zushiye · answering in the channel.** You reach it from your phone; it decides whether to answer or hand the job
+out, and then says what came back. It also handles divination. It is written as an old trader who spent half a
+life on the street and reads people well. If you want to cast one yourself, there is a small companion page:
+[qifu.tangscsh.workers.dev](https://qifu.tangscsh.workers.dev/) — a web game for casting.
+
+Neither takes one of the twelve slots, and neither writes content for a role.
 
 ## The two paths a reader sees
 
