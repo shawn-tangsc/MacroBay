@@ -60,12 +60,31 @@ export const REVIEW_REVISION_WORDS: readonly string[] = Object.freeze(['不过',
 /**
  * 从「结论：」后面那段原文里认出结论词：先剥**句尾一处括注**（「过（第 2 次审）」＝过），
  * 再按词表认；打回类允许后面跟冒号/逗号继续说（「不过：改三处」）。认不出返回 undefined，不猜。
+ *
+ * 2026-12-15 真机：巳蛇把结论与理由写成**一行**——「【审正文】 结论：过 理由：正文只加了 3 处表情…」。
+ * 旧实现只认整词或「打回类＋冒号」，这种写法一律认不出，续单一直等到超时（读者频道什么都没收到）。
+ * 现在额外认「打头那个词」：按词表**最长匹配优先**（「不过」不能被「过」抢走），
+ * 且后面必须紧跟分隔（空白／标点／括注／结尾）——「过程太长」不算「过」。
  */
 export function reviewWordOf(value: string): string | undefined {
   const bare = value.replace(/\s*[（(][^（）()]*[）)]\s*$/u, '').trim()
   if ((REVIEW_VERDICTS as readonly string[]).includes(bare)) return bare
-  const prefix = /^(不过|打回|改|重写|退回|修改)\s*[：:，,]/u.exec(bare)
-  return prefix?.[1]
+  const byLength = [...REVIEW_VERDICTS].sort((left, right) => right.length - left.length)
+  for (const word of byLength) {
+    if (!bare.startsWith(word)) continue
+    const rest = bare.slice(word.length)
+    if (rest === '') return word
+    // 括注：后面只剩标点/空白才算结论（「过（第 2 次审）。」＝过）；
+    // 括注后面还有话（「过（第 2 次审）但还要改标题」）不是一句结论，不猜。
+    const paren = /^\s*[（(][^（）()]*[）)]\s*(.*)$/u.exec(rest)
+    if (paren !== null) {
+      if (/^[。．.！!；;，,、\s]*$/u.test(paren[1] ?? '')) return word
+      continue
+    }
+    // 紧接分隔符才算「打头那个判决词」；紧接汉字/字母的（过程、发出去、修改后…）不是结论。
+    if (/^[\s：:，,、。.！!；;｜|「【]/u.test(rest)) return word
+  }
+  return undefined
 }
 
 const LINE_PREFIX = /^\s*([^：:\n]{1,12})\s*[：:]\s?(.*)$/u
@@ -192,7 +211,9 @@ export function parseReviewOf(text: string): ReviewParsed {
   const out: { verdict?: ReviewVerdict; reason?: string; rounds?: number } = {}
   let current: 'reason' | 'rounds' | null = null
   for (const rawLine of text.split('\n')) {
-    const match = LINE_PREFIX.exec(rawLine)
+    // 一步一行前面可能带「【审正文】」「【审标题】」这种标签（2026-12-15 真机：标签与「结论」写在同一行）。
+    const line = rawLine.replace(/^\s*【[^】]{1,6}】\s*/u, '')
+    const match = LINE_PREFIX.exec(line)
     const name = match?.[1]?.trim() ?? ''
     const value = (match?.[2] ?? '').trim()
     if (name === '结论') {
@@ -200,6 +221,12 @@ export function parseReviewOf(text: string): ReviewParsed {
       // 与 postGenerationReview 同一份词表：过／通过／不过／打回…都认，存原词。
       const word = reviewWordOf(value)
       if (word !== undefined) out.verdict = word as ReviewVerdict
+      // 单行写法（「结论：过 理由：…」）：理由跟在结论后面，一并收下，详情才有理由可看。
+      const inline = /理由\s*[：:]\s*(.+)$/u.exec(value)
+      if (inline !== null) {
+        const reason = inline[1]!.trim()
+        if (reason !== '') out.reason = reason
+      }
       continue
     }
     if (name === '理由') {

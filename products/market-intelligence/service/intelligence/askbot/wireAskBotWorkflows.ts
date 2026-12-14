@@ -9,8 +9,12 @@ import { wirePostGenerationFallbackFinish } from './postGenerationFallbackFinish
 import { wireNewsWorkflow } from './wireNewsWorkflow'
 import { wirePostBoard } from './wirePostBoard'
 import { wirePostRevise } from './wirePostRevise'
-import { wakeBypassBotByName } from '@platform/desktop/main/bypassEmbed/bypassEmbedWakeBot'
-import { CHANNEL_BOT_NAME } from '@platform/desktop/main/bypassEmbed/bypassEmbedDsBotNames'
+import {
+  REVISION_WAKE_PENDING,
+  resumePendingRevisionWakes,
+  setRevisionWakeState,
+  wakeRevisionOf
+} from './postGenerationRevisionWake'
 
 type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 
@@ -96,18 +100,45 @@ export function wireAskBotWorkflows(input: Readonly<{
   wirePostRevise({
     workLog: input.workLog,
     handoffRevision: async ({ workKey, version, title, body }) => {
-      const text = [
-        `改版已过审：第 ${String(version)} 版（单号 ${workKey}）。`,
-        `改后标题：${title}`,
-        `改后正文：\n${body}`,
-        '请调 `publish_revision({ workKey })` 发到读者频道；发完回一句「已发」即可，**不要把改后正文再贴一遍**（频道里只该有一条改版）。'
-      ].join('\n')
-      const outcome = await wakeBypassBotByName({ botName: CHANNEL_BOT_NAME, text, idempotencyKey: `revision-wake:${workKey}:v${String(version)}` })
-      if (!outcome.ok) input.log?.('warn', 'post-revise-wake-failed', { reason: outcome.code })
-      else input.log?.('info', 'post-revise-wake-sent', { workKey, version })
+      const wakeInput = { workKey, version, title, body }
+      let outcome: Readonly<{ ok: true }> | Readonly<{ ok: false; code: string }>
+      try {
+        outcome = await wakeRevisionOf(wakeInput)
+      } catch (error) {
+        outcome = { ok: false, code: error instanceof Error ? error.message : String(error) }
+      }
+      if (outcome.ok) {
+        input.log?.('info', 'post-revise-wake-sent', { workKey, version })
+        return
+      }
+      // 一次失败不再哑掉（2026-12-15 真机 bot/unavailable）：留具名状态，应用启动时补叫醒这一次。
+      input.log?.('warn', 'post-revise-wake-failed', { workKey, version, reason: outcome.code })
+      try {
+        setRevisionWakeState(input.workLog, wakeInput, REVISION_WAKE_PENDING, outcome.code)
+        input.log?.('warn', 'post-revise-wake-pending', { workKey, version, reason: outcome.code })
+      } catch (error) {
+        input.log?.('warn', 'post-revise-wake-pending-unwritable', {
+          workKey, version, message: error instanceof Error ? error.message : String(error)
+        })
+      }
     },
     ...(input.log === undefined ? {} : { log: input.log })
   })
+  /**
+   * 上一个进程里没叫醒成的改版（`payload.revise.wake='pending'`）：启动时按同一个幂等键再叫一次。
+   * 不阻塞启动、失败了只记日志（下次启动再试），绝不改成「平台自己往频道推」。
+   */
+  void resumePendingRevisionWakes({
+    store: input.workLog,
+    ...(input.log === undefined ? {} : {
+      log: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => input.log?.(level, event, fields)
+    })
+  }).catch((error: unknown) => {
+    input.log?.('warn', 'post-revise-wake-resume-failed', {
+      message: error instanceof Error ? error.message : String(error)
+    })
+  })
+
   wireNewsWorkflow({
     register: input.register,
     dataDir: input.dataDir,

@@ -80,6 +80,11 @@ describe('续单闭环（2026-12-15 真机：写手改完只贴在群里，读�
     expect(reviseVerdictOf('不过')).toBe('unknown')
     expect(reviseVerdictOf('【审正文】结论：不过：改第二段')).toBe('reject')
     expect(reviseVerdictOf('结论：再看看')).toBe('unknown')
+    // 2026-12-15 真机：巳蛇把结论与理由写成一行「【审正文】 结论：过 理由：…」→ 认不出，续单一直等到超时。
+    expect(reviseVerdictOf('【审正文】 结论：过 理由：正文只加了 3 处表情：😤 加在开头「扣一笔没有上限的钱！」之后')).toBe('pass')
+    expect(reviseVerdictOf('【审正文】 结论：不过 理由：第二段数字对不上')).toBe('reject')
+    // 打头那个词才算：「过程太长」不能被「过」抢走。
+    expect(reviseVerdictOf('结论：过程太长，重写')).toBe('unknown')
   })
 })
 
@@ -165,5 +170,62 @@ describe('续单运行时 runPostRevise', () => {
     expect(reviseVerdictOf('结论：不发\n理由：素材不够')).toBe('reject')
     expect(reviseVerdictOf('我再看看')).toBe('unknown')
     expect(postOfGroupText('【标题】新标题\n【正文】正文第一段\n第二段')).toEqual({ title: '新标题', body: '正文第一段\n第二段' })
+  })
+})
+
+describe('端到端（2026-12-15 05:16 真机复现）：写手交回 → 巳蛇单行「结论：过 理由：…」→ 祖师爷发一条改版', () => {
+  it('整条走通：第 N+1 版进同一记录 → 唤醒祖师爷一次（带全文与工具名）→ publish_revision 只投一条', async () => {
+    const { createPublishRevisionTool, revisionTextOf } = await import('@platform/desktop/main/composition/publishRevisionTool')
+    const { revisionWakeTextOf } = await import('./postGenerationRevisionWake')
+    // 真机形状：墨鳞按【正文】交回整版改后稿；巳蛇把结论与理由写成**一行**。
+    const draft = '今早 8:30 前还不动，9 点一到，这三只美股 ETF 永续的空头就要被硬生生扣一笔没有上限的钱！😤 保证金撑不撑得到那一刻，看的是 8:30 前有没有动手。'
+    const h = harness({
+      rows: (poll) => poll === 1
+        ? [{ speaker: '墨鳞 · 观点评论', text: `【正文】${draft}`, at: 't1' }]
+        : [{ speaker: '巳蛇 · 新闻编辑部', text: '【审正文】 结论：过 理由：正文只加了 3 处表情，其余逐字未改。', at: 't2' }],
+      push: true
+    })
+    const outcome = await h.result
+    expect(outcome.ok).toBe(true)
+    // ① 第 N+1 版写进**同一条记录**（版本号 + 读者原话逐字 + 审稿原文）。
+    expect(h.appended).toEqual([{ version: 3, title: '上一版标题', body: draft, feedback: '第二段数字不对，按 101k 改', review: '【审正文】 结论：过 理由：正文只加了 3 处表情，其余逐字未改。' }])
+    // ② 只交给祖师爷一次，不直接推频道。
+    expect(h.handed).toEqual([{ version: 3, title: '上一版标题', body: draft }])
+    expect(h.pushed).toHaveLength(0)
+    // ③ 唤醒消息带单号、第几版、改后全文与要调的工具。
+    const wake = revisionWakeTextOf({ workKey: 'postgen:某群@2026-12-15T00:00:00.000Z', version: 3, title: '上一版标题', body: draft })
+    expect(wake).toContain('第 3 版')
+    expect(wake).toContain(draft)
+    expect(wake).toContain('publish_revision')
+    // ④ 祖师爷调 publish_revision → 频道投递一次，首行「改版 · 第 3 版」，第二行标题，空行后正文。
+    const sent: Array<{ conversationKey: string; text: string; sourceId: string }> = []
+    const recorded: string[] = []
+    const tool = createPublishRevisionTool({
+      draftOf: () => ({ workKey: 'postgen:x', version: 3, title: '上一版标题', body: draft, conversationKey: 'conv-777', delivered: false }),
+      send: (async (input: { conversationKey: string; text: string; sourceId: string }) => { sent.push(input); return { state: 'delivered' } }) as never,
+      recordDelivery: (_workKey, state) => { recorded.push(state) }
+    })
+    const posted = await tool.call({ workKey: 'postgen:x' })
+    expect((posted as { isError?: boolean }).isError).toBeUndefined()
+    expect(sent).toHaveLength(1)
+    expect(sent[0]!.text).toBe(revisionTextOf({ version: 3, title: '上一版标题', body: draft }))
+    expect(sent[0]!.text.split('\n')[0]).toBe('改版 · 第 3 版')
+    expect(sent[0]!.text.split('\n')[1]).toBe('上一版标题')
+    expect(sent[0]!.text).toContain(`\n\n${draft}`)
+    expect(sent[0]!.sourceId).toBe('revision:postgen:x:v3')
+    expect(recorded).toEqual(['sent'])
+  })
+
+  it('审稿单行「结论：不过 理由：…」→ 不写版、不唤醒祖师爷', async () => {
+    const h = harness({
+      rows: () => [{ speaker: '巳蛇 · 新闻编辑部', text: '【审正文】 结论：不过 理由：第二段数字对不上原文', at: 't1' }],
+      push: true,
+      timeoutMs: 3 * MIN
+    })
+    const outcome = await h.result
+    expect(outcome.ok).toBe(false)
+    expect(h.appended).toHaveLength(0)
+    expect(h.handed).toHaveLength(0)
+    expect(h.pushed).toHaveLength(0)
   })
 })

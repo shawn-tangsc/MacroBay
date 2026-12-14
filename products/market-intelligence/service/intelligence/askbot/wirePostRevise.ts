@@ -23,6 +23,13 @@ type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Record<s
 
 const textOf = (value: unknown): string => (typeof value === 'string' ? value : '')
 
+/**
+ * 叫审那条群消息的重试间隔（2026-12-15 真机 `bot/unavailable`：宿主说「没确认落盘，用同一个 requestId
+ * 重试」）。宿主按 requestId 幂等，所以重试不会在群里贴两遍。
+ */
+const WAKE_POST_RETRY_DELAYS_MS = Object.freeze([400, 1_200, 3_000])
+const sleepMs = (ms: number): Promise<void> => new Promise((resolve) => { setTimeout(resolve, ms) })
+
 export function wirePostRevise(input: Readonly<{
   workLog: Pick<WorkLogStore, 'detail' | 'appendWorkLog'>
   log?: LogFn
@@ -47,6 +54,8 @@ export function wirePostRevise(input: Readonly<{
     const reviewerName = allAgentRoles.find((role) => role.agentId === 'zodiac-snake')?.title ?? ''
     const rooms = groupTaskRooms()
     if (rooms === undefined) return { ok: false, detail: '宿主房间客户端没接线，盯不了群' }
+    /** 同一条叫审消息在重试之间复用同一个 requestId（宿主按它幂等）。 */
+    const wakeKeys = new Map<string, string>()
     const outcome = await runPostRevise(
       {
         workKey, roomId, feedback, version: latest.revision, previousTitle, previousBody,
@@ -98,9 +107,22 @@ export function wirePostRevise(input: Readonly<{
           }
         }),
         // 平台主动叫醒审稿：写手改完只贴在群里、没 @ 审稿时也不至于停住（2026-12-15 真机）。
+        // 失败按**同一个 requestId** 退避重试几次（2026-12-15 真机 bot/unavailable 一次失败就哑掉）。
         wakeReviewer: async ({ text }) => {
-          const posted = await rooms.postMessage({ sessionId: roomId, text })
-          if (!posted.ok) input.log?.('warn', 'post-revise-wake-post-failed', { reason: posted.reason })
+          const requestId = wakeKeys.get(text) ?? `revise-wake-post:${workKey}:${String(wakeKeys.size)}`
+          wakeKeys.set(text, requestId)
+          let lastReason = ''
+          for (let attempt = 0; ; attempt += 1) {
+            const posted = await rooms.postMessage({ sessionId: roomId, text, requestId })
+            if (posted.ok) {
+              input.log?.('info', 'post-revise-wake-post-sent', { requestId, attempts: attempt + 1 })
+              return
+            }
+            lastReason = posted.reason
+            if (attempt >= WAKE_POST_RETRY_DELAYS_MS.length) break
+            await sleepMs(WAKE_POST_RETRY_DELAYS_MS[attempt] ?? 0)
+          }
+          input.log?.('warn', 'post-revise-wake-post-failed', { requestId, reason: lastReason })
         },
         ...(input.pollMs === undefined ? {} : { pollMs: input.pollMs }),
         ...(input.timeoutMs === undefined ? {} : { timeoutMs: input.timeoutMs }),

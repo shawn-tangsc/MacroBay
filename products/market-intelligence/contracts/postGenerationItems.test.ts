@@ -117,6 +117,18 @@ describe('产物：按项解析', () => {
     expect(parseReviewOf('结论：再看看')).toEqual({})
   })
 
+  it('⑤d 单行「结论：过 理由：…」也认（2026-12-15 真机：巳蛇把结论与理由写成一行，判不出）', () => {
+    // 真机原文（04:47:12 那单，05:06 审正文）。
+    expect(parseReviewOf('【审正文】 结论：过 理由：正文只加了 3 处表情：😤 加在开头「扣一笔没有上限的钱！」之后'))
+      .toMatchObject({ verdict: '过', reason: '正文只加了 3 处表情：😤 加在开头「扣一笔没有上限的钱！」之后' })
+    // 打回类单行照旧认，后面跟理由也认。
+    expect(parseReviewOf('【审正文】 结论：不过 理由：第二段的数字对不上原文')).toMatchObject({ verdict: '不过' })
+    // 句尾句号不影响。
+    expect(parseReviewOf('【审正文】 结论：过。')).toMatchObject({ verdict: '过' })
+    // 「过程太长」这种句子不能被「过」抢走（打头那个词才算，且后面要接分隔）。
+    expect(parseReviewOf('结论：过程太长，重写')).toEqual({})
+  })
+
   it('⑥ 结论写了词表之外 → 当没写（不猜）', () => {
     expect(parseReviewOf('结论：看看再说\n理由：不确定')).toEqual({ reason: '不确定' })
   })
