@@ -1,28 +1,21 @@
 import {
   ChannelDeliveryMaintenance,
   ChannelDeliveryService,
-  ChannelDeliveryTransportRouter,
   ChannelDispatchRunRepository,
   ChannelInboundExecutionCoordinator,
   ChannelInboundExecutionRunner,
   ChannelInboundService,
   ChannelRuntimeSupervisor,
-  DiscordDeliveryTransport,
   DiscordRuntimeMaintenance,
   DiscordRuntimeManager,
-  LarkDeliveryTransport,
   LarkRuntimeMaintenance,
   LarkRuntimeManager,
-  QqDeliveryTransport,
   QqRuntimeMaintenance,
   QqRuntimeManager,
-  SlackDeliveryTransport,
   SlackRuntimeMaintenance,
   SlackRuntimeManager,
-  TelegramDeliveryTransport,
   TelegramRuntimeMaintenance,
   TelegramRuntimeManager,
-  WechatDeliveryTransport,
   WechatRuntimeMaintenance,
   WechatRuntimeManager,
   createChannelInboundContentGuard
@@ -45,7 +38,7 @@ import {
   readChannelConversationSession,
   touchChannelConversation
 } from '../../../ai/agent-platform/channels/channelConversationBindings'
-import { resolveDeliveryTarget } from '../../../ai/agent-platform/channels/channelDeliveryTargetResolution'
+import { createChannelDeliveryRouter, targetKindOf } from './channelDeliveryRouter'
 import { captureTelegramAttachment } from '../../../ai/agent-platform/channels/telegram/telegramAttachmentCapture'
 import { getNotificationRuntime } from '../../../notifications/ipc/registerNotificationIpc'
 import { notifyChannelConnectionLost } from '../../../notifications/producers/channelConnectionLost'
@@ -166,27 +159,13 @@ export function createChannelsAndJobs(ports: ChannelsAndJobsPorts) {
       broadcastChannelRuntimeSnapshot(channelRuntimeSupervisor.snapshot())
     }
   })
-  const telegramDeliveryTransport = new TelegramDeliveryTransport()
-  const slackDeliveryTransport = new SlackDeliveryTransport()
-  const larkDeliveryTransport = new LarkDeliveryTransport()
-  const qqDeliveryTransport = new QqDeliveryTransport()
-  const discordDeliveryTransport = new DiscordDeliveryTransport()
-  const wechatDeliveryTransport = new WechatDeliveryTransport()
-  // **同一个实例**同时充当文本与图片出口：只有一张路由表（方案 §2），不开第二张。
-  const channelDeliveryRouter = new ChannelDeliveryTransportRouter({
-    typeForChannel: (channelId) => channelManagementRepository.channelType(channelId),
-    // 图片能力还要看目标会话的种类（绑到 QQ 频道的发不了图）；目标解析复用投递层那一份，判不出就不收窄。
-    targetKindForChannel: (channelId) => {
-      const target = resolveDeliveryTarget(channelManagementService, channelId)
-      return target.ok ? target.kind : null
-    },
-    telegram: telegramDeliveryTransport,
-    slack: slackDeliveryTransport,
-    lark: larkDeliveryTransport,
-    qq: qqDeliveryTransport,
-    discord: discordDeliveryTransport,
-    wechat: wechatDeliveryTransport
+  // 一张路由表同时充当文本与图片出口（方案 §2），六个适配器实例留给运行管理器复用同一个。
+  const { router: channelDeliveryRouter, transports } = createChannelDeliveryRouter({
+    channelTypeOf: (channelId) => channelManagementRepository.channelType(channelId),
+    resolveTargetKind: (channelId) => targetKindOf(channelManagementService, channelId)
   })
+  const { telegram: telegramDeliveryTransport, slack: slackDeliveryTransport, lark: larkDeliveryTransport } = transports
+  const { qq: qqDeliveryTransport, discord: discordDeliveryTransport, wechat: wechatDeliveryTransport } = transports
   const channelDeliveryService = new ChannelDeliveryService({
     repository: channelDeliveryRepository,
     cipher: channelCredentialVault.payloadCipher,
