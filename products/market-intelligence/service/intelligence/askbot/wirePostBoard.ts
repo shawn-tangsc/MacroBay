@@ -1,12 +1,10 @@
 import { join } from 'node:path'
 
-import type { AskBotWorkflow } from '@platform/desktop/main/bypassEmbed/bypassEmbedAskBot'
 import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 
 import { createPublishBoardStore, type PublishBoardStore } from '../store/publishBoardStore'
 import type { WorkLogStore } from '../store/workLogStore'
 import { createPostRunSourceReader, setPostRunSourceReader } from './postRunSource'
-import { createPostWorkflow } from './postWorkflow'
 import { setPublishChannelPostRecordHook } from '@platform/desktop/main/composition/publishChannelPostTool'
 import { setPostSenderHeadProvider } from '@platform/desktop/main/bypassEmbed/bypassEmbedPostDeliveryOnce'
 import { postGenerationSenderHeadOf } from './postGenerationNotifier'
@@ -15,6 +13,21 @@ import { setStaleWorkReader } from '@platform/desktop/main/composition/staleWork
 import { findStaleWorkRows, staleWorkGoalOf } from './staleWorkSweep'
 import { writeAskBotWorkLog } from './askBotWorkLogSink'
 import { writeBackPublishedPost } from './postPublishWriteBack'
+
+/**
+ * 发帖台这台机器的**接线部分**（2026-12-15 从 `wirePostWorkflow.ts` 拆出来）。
+ *
+ * 为什么拆：那个文件原先干两件事——① 注册旧发帖工作流（`workflow=post`，2026-12-15 用户定删）；
+ * ② 接发布台的记账与只读端口。第 ② 件与新链路无关，必须留下：
+ * ```
+ * 帖子库打开            publish-board.sqlite（殿详情读历史 askbot: 单的正文／留痕／投递尝试）
+ * 发布记账 hook         巳蛇 publish_channel_post 成功后写三表＋补写记录
+ * 发送者头              🐍 巳蛇 · 新闻编辑部（角色表来的，不手写）
+ * 死账只读口            祖师爷巡检用，没有死账就 count 0
+ * 写终态端口            update_work_status：只许终态、必须带证据
+ * ```
+ * 所以这里**只接线、不注册任何 workflow**；旧链路删掉后，这台机器照旧在跑。
+ */
 
 type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 
@@ -33,14 +46,11 @@ export function createPublishBoardStoreIfAvailable(dataDir: string, log?: LogFn)
   }
 }
 
-/** 注册发帖工作流（`post`）：没有它，祖师爷带 `workflow=post` 的调用走不到受理路径。 */
-export function wirePostWorkflow(input: Readonly<{
-  register: (name: string, workflow: AskBotWorkflow) => void
+/** 发帖台端口接线（不注册 workflow）。 */
+export function wirePostBoard(input: Readonly<{
   workLog: Pick<WorkLogStore, 'appendWorkLog' | 'detail' | 'list'>
   dataDir: string
   log?: LogFn
-  /** 任务群登记（第 1 段）：不注入就不登记。 */
-  registerTaskGroup?: Parameters<typeof createPostWorkflow>[0]['registerTaskGroup']
 }>): void {
   const board = createPublishBoardStoreIfAvailable(input.dataDir, input.log)
   /**
@@ -90,12 +100,6 @@ export function wirePostWorkflow(input: Readonly<{
     })
     return written === 'written' ? 'written' : written === 'duplicate' ? 'existing' : 'not-found'
   })
-  input.register('post', createPostWorkflow({
-    selfPublish: true,
-    workLog: input.workLog,
-    ...(board === undefined ? {} : { board }),
-    ...(input.registerTaskGroup === undefined ? {} : { registerTaskGroup: input.registerTaskGroup })
-  }))
   // 只读那一半登记在这里（殿抽屉读正文／留痕／投递尝试）：IPC 那边按 `workLog.postRunSource` 取。
   setPostRunSourceReader(board === undefined ? undefined : createPostRunSourceReader(board))
 }

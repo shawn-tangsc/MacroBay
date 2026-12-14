@@ -2,14 +2,12 @@ import type { AskBotWorkflow } from '@platform/desktop/main/bypassEmbed/bypassEm
 import { setPostGenerationProgressReader, setPostGenerationRunner } from '@platform/desktop/main/bypassEmbed/bypassEmbedPostGenerationRunner'
 
 import type { WorkLogStore } from '../store/workLogStore'
-import { createTaskGroupRegistry } from '../store/taskGroupRegistry'
 import { createPostGenerationRunner } from './postGenerationWorkflow'
 import { closeRestartOrphanedPostOrders } from './postGenerationRestartSweep'
-import { registerTaskGroupWithRoomId } from './taskGroupRoomRegistration'
 import { wireSubmitDeliveryPorts } from './submitDeliveryPorts'
 import { wirePostGenerationFallbackFinish } from './postGenerationFallbackFinish'
 import { wireNewsWorkflow } from './wireNewsWorkflow'
-import { wirePostWorkflow } from './wirePostWorkflow'
+import { wirePostBoard } from './wirePostBoard'
 
 type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 
@@ -24,20 +22,23 @@ export function wireAskBotWorkflows(input: Readonly<{
   workLog: Pick<WorkLogStore, 'appendWorkLog' | 'detail' | 'list' | 'statusSummary'>
   dataDir: string
   log?: LogFn
-  /** 任务群登记（第 1 段）：给数据库就自己建注册表；也可直接注入 registerTaskGroup。 */
-  registerTaskGroup?: Parameters<typeof wirePostWorkflow>[0]['registerTaskGroup']
-  database?: import('node:sqlite').DatabaseSync
   /** 推手机（生成帖子与兜底收口用）：不传就只写记录、不推——不假装推过。 */
   submitNotification?: (request: import('@platform/notifications/contracts/notificationSubmitContracts').NotificationSubmitRequest) => Promise<unknown>
+  /** @deprecated 旧发帖工作流专用；2026-12-15 旧链删除后不再使用，只为不改调用点而保留（别再用）。 */
+  registerTaskGroup?: (input: Readonly<Record<string, unknown>>) => void
+  /** @deprecated 同上：旧链的任务群登记用它建注册表，现在没有调用方。 */
+  database?: import('node:sqlite').DatabaseSync
 }>): void {
-  const registryRegister = input.registerTaskGroup ?? (input.database === undefined ? undefined : createTaskGroupRegistry(input.database).register)
   /**
-   * 阶段 1（2026-12-13）：发帖链路的群是模型建的，登记那一刻补 roomId——按群名问平台要 id。
-   * 解析不到就写 null 并让登记表记 `task-group-room-unknown`（既有口径），**绝不用群名当 id**。
+   * 发帖台那台机器（帖子库、发布记账、死账只读口、写终态端口、殿详情只读口）照旧接上。
+   * **旧发帖工作流（`workflow=post`）已在 2026-12-15 按用户要求删除**：那条路已被
+   * `generate_post` → 群任务（`postgen`）取代；这里只留与它无关的记账与读口。
    */
-  const registerTaskGroup = registryRegister === undefined
-    ? undefined
-    : registerTaskGroupWithRoomId({ register: registryRegister })
+  wirePostBoard({
+    workLog: input.workLog,
+    dataDir: input.dataDir,
+    ...(input.log === undefined ? {} : { log: input.log })
+  })
   /**
    * 「生成帖子」新线（2026-12-13）：不碰巳蛇现有发帖链路，另起一条走群任务运行时。
    * 素材从新闻库读，成员与留痕口径都在本文件旁边那个 runner 里。
@@ -84,13 +85,6 @@ export function wireAskBotWorkflows(input: Readonly<{
     // 推手机：同一套通知入口（namespace='test'），没传就只写记录。
     ...(input.submitNotification === undefined ? {} : { submitNotification: input.submitNotification })
   }))
-  wirePostWorkflow({
-    register: input.register,
-    workLog: input.workLog,
-    dataDir: input.dataDir,
-    ...(input.log === undefined ? {} : { log: input.log }),
-    ...(registerTaskGroup === undefined ? {} : { registerTaskGroup })
-  })
   wireNewsWorkflow({
     register: input.register,
     dataDir: input.dataDir,

@@ -21,20 +21,26 @@ const judgement = { state: 'unavailable' as const, source: 'get_news_material' a
 const goal = (): string => goalOf(material, { canglin: '苍鳞 · 素材', snake: '巳蛇 · 新闻编辑部', writer: '墨鳞 · 观点评论' }, judgement, undefined, '2026-12-15T00:00:00.000Z')
 
 describe('群开场词：交接必须写进任务卡', () => {
-  it('写明用 delegate_work 叫下一棒，并说明只 @ 叫不醒人', () => {
+  it('派活只由发起者做：被派的人交完就停，越级派会被拒', () => {
     const text = goal()
-    expect(text).toContain('每一棒交完都必须自己叫下一棒')
-    expect(text).toContain('delegate_work')
-    expect(text).toContain('只 @ 不算')
-    expect(text).toContain('已交：<我交了什么>，请 <下一棒完整名> <要什么>')
+    expect(text).toContain('派活只由本链的发起者做')
+    expect(text).toContain('交完自己这一棒就**停**')
+    expect(text).toContain('不许自己往下派')
   })
 
-  it('把整条接力顺序按名字列出来，换人才叫', () => {
+  it('发起者派下一棒时要说清「交给谁、要什么」，只 @ 不算', () => {
     const text = goal()
-    expect(text).toContain('换人就叫、不换人不叫')
+    expect(text).toContain('发起者收到回执后再派下一棒')
+    expect(text).toContain('delegate_work')
+    expect(text).toContain('只 @ 不算')
+    expect(text).toContain('已交：<交了什么>，请 <下一位完整名> <要什么>')
+  })
+
+  it('顺序按「派一次、交一次」列出，关键一跳点明是巳蛇派写手', () => {
+    const text = goal()
     for (const name of ['巳蛇 · 新闻编辑部', '苍鳞 · 素材', '墨鳞 · 观点评论']) expect(text).toContain(name)
-    // 关键一跳：写手三候选之后是巳蛇选观点，不许漏。
-    expect(text).toContain('墨鳞 · 观点评论 三候选 → 巳蛇 · 新闻编辑部 选观点')
+    // 关键一跳：三候选由巳蛇派、写手交完就停，再由巳蛇去选观点（不是写手往下派）。
+    expect(text).toContain('巳蛇 · 新闻编辑部 派 墨鳞 · 观点评论 三候选 → 墨鳞 · 观点评论 停 → 巳蛇 · 新闻编辑部 选观点')
   })
 
   it('时效判据要的两个时间都在（事件时间与现在）', () => {
