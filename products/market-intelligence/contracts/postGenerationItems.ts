@@ -43,14 +43,39 @@ const isIndented = (line: string): boolean => /^(\s{2,}|\t)/u.test(line)
 export function parsePrepOf(text: string): Readonly<Record<PrepItemName, string>> {
   const out: Partial<Record<PrepItemName, string>> = {}
   let current: PrepItemName | null = null
-  for (const rawLine of text.split('\n')) {
-    const match = LINE_PREFIX.exec(rawLine)
+  const itemOf = (line: string): { name: PrepItemName; value: string } | null => {
+    const match = LINE_PREFIX.exec(line)
     const name = match?.[1]?.trim() ?? ''
     const aliased = PREP_ITEM_ALIASES[name]
-    if (aliased !== undefined || (PREP_ITEM_NAMES as readonly string[]).includes(name)) {
-      current = aliased ?? (name as PrepItemName)
-      const value = (match?.[2] ?? '').trim()
-      if (value !== '') out[current] = value
+    if (aliased !== undefined) return { name: aliased, value: (match?.[2] ?? '').trim() }
+    if ((PREP_ITEM_NAMES as readonly string[]).includes(name)) return { name: name as PrepItemName, value: (match?.[2] ?? '').trim() }
+    return null
+  }
+  for (const rawLine of text.split('\n')) {
+    // 整行先去掉「开工卡：」这个抬头（2026-12-14 真机：写手把整张卡写成一行，项之间用「｜」分隔）。
+    const line = rawLine.replace(/^\s*开工卡\s*[：:]\s*/u, '')
+    // 一行多段：按「｜」分开，每段是项就开新项，不是项就并进当前项的值（不丢内容）。
+    const segments = line.split(/[｜|]/u)
+    if (segments.length > 1) {
+      for (const segment of segments) {
+        const trimmed = segment.trim()
+        if (trimmed === '') continue
+        const item = itemOf(trimmed)
+        if (item !== null) {
+          current = item.name
+          if (item.value !== '') out[current] = item.value
+          continue
+        }
+        if (current !== null) {
+          out[current] = out[current] === undefined ? trimmed : `${out[current]}｜${trimmed}`
+        }
+      }
+      continue
+    }
+    const item = itemOf(segments[0] ?? '')
+    if (item !== null) {
+      current = item.name
+      if (item.value !== '') out[current] = item.value
       continue
     }
     // 缩进行并入上一项（多行值不拆散）；非缩进的散句不是任何一项的内容，丢掉不猜。

@@ -61,6 +61,16 @@ describe('开工前：按项解析', () => {
     expect(prep['关键读数']).toBe('18,050 日元\n112 美元\n同比 9.9%')
     expect(prep['素材']).toBe('X')
   })
+
+  it('④b 整张卡写成一行、项之间用「｜」分隔（2026-12-14 真机）→ 逐项收齐，不丢不串', () => {
+    const card = '开工卡：素材：CoinDesk 报道｜问题：先卡哪一头｜受众与标的：USDT 持有人 / USDT｜传导：冻结 → 出入金审核｜关键读数：6/169 个钱包被冻｜论证：① 原文有 ② 原文有｜简报：通道收紧｜钱怎么办：不碰俄相关地址的不动｜身份：常走大额 USDT 出入金的人｜心情：惊（主）＋急（次）｜体裁：观点评论'
+    const prep = parsePrepOf(card)
+    expect(prep['素材']).toBe('CoinDesk 报道')
+    expect(prep['问题']).toBe('先卡哪一头')
+    expect(prep['关键读数']).toBe('6/169 个钱包被冻')
+    expect(prep['身份']).toBe('常走大额 USDT 出入金的人')
+    expect(prep['体裁']).toBe('观点评论')
+  })
 })
 
 describe('产物：按项解析', () => {

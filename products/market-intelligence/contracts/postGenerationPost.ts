@@ -55,12 +55,26 @@ export function splitPostOf(post: string): Readonly<{ title: string; body: strin
  */
 export function titleOfReviewStep(text: string): string {
   const cleaned = plainPostText(text)
+  const lines = cleaned.split('\n').map((line) => line.trim())
   // ① 首行标记式交付：`【标题】<选定那句>`（2026-12-14 真机就是这种，旧实现只认「标题：」所以标题丢了）。
-  for (const line of cleaned.split('\n')) {
-    const trimmed = line.trim()
+  for (const trimmed of lines) {
     if (!trimmed.startsWith('【标题】')) continue
     const value = trimmed.slice('【标题】'.length).trim()
     if (value !== '') return value
+  }
+  /**
+   * 三条候选逐条收（2026-12-14 真机：写手把「【标题】」当成小标题，候选另起行、
+   * 「选：候选1」写的是候选号而不是成品句）。候选行两种写法都认：
+   * `候选1：<句子>`（情绪另起一行）与 `候选1（惊）：<句子>`。
+   */
+  const candidates = new Map<string, string>()
+  const candidateLine = /^候选\s*([1-9１-９一二三四五六七八九])\s*(?:[（(][^）)]*[）)])?\s*[：:]\s*(.+)$/u
+  for (const trimmed of lines) {
+    const matched = candidateLine.exec(trimmed)
+    if (matched === null) continue
+    const key = candidateNumber(matched[1] ?? '')
+    const value = (matched[2] ?? '').replace(/[（(]\s*情绪\s*[：:].*?[）)]\s*$/u, '').trim()
+    if (key !== '' && value !== '' && !candidates.has(key)) candidates.set(key, value)
   }
   // ② 「标题：」行（旧写法，行内任意位置）。
   const marker = /标题\s*[：:]/u.exec(cleaned)
@@ -69,9 +83,23 @@ export function titleOfReviewStep(text: string): string {
     if (value !== '') return value
   }
   // ③ 三候选里自选：`选定：<哪条>`，取不到就在调用方回落。
-  const picked = /^\s*选定\s*[：:]\s*(.+)$/mu.exec(cleaned)
-  return picked?.[1]?.trim() ?? ''
+  //   「选定：候选N」按候选号取那一条的句子；写的是整句就直接用整句。
+  const picked = /^\s*(?:选定|选)\s*[：:]\s*(.+)$/mu.exec(cleaned)
+  if (picked !== null) {
+    const raw = (picked[1] ?? '').trim()
+    const byNumber = /^候选\s*([1-9１-９一二三四五六七八九])/u.exec(raw)
+    if (byNumber !== null) {
+      const hit = candidates.get(candidateNumber(byNumber[1] ?? ''))
+      if (hit !== undefined) return hit
+    }
+    if (raw !== '') return raw
+  }
+  // ④ 只剩候选：取候选 1（不把三候选整块当标题）。
+  return candidates.get('1') ?? ''
 }
+
+const NUMBER_BY_DIGIT: Readonly<Record<string, string>> = { 一: '1', 二: '2', 三: '3', 四: '4', 五: '5', 六: '6', 七: '7', 八: '8', 九: '9', '１': '1', '２': '2', '３': '3', '４': '4', '５': '5', '６': '6', '７': '7', '８': '8', '９': '9' }
+const candidateNumber = (raw: string): string => NUMBER_BY_DIGIT[raw] ?? raw
 
 /**
  * 帖子 = 写手那棒的正文 + 写手在正文之后单独给的标题（用户 2026-12-13 定：标题归小弟，巳蛇只审）。
