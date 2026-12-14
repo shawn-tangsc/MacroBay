@@ -13,6 +13,7 @@ import type { GeneratedProductMenuEntry, GeneratedProductSettingsEntry } from '@
 import type { PlatformText } from '../i18n/platformText'
 import type { BuiltInPageMounts, createBuiltInPageAdapters } from './workspace/builtInPageAdapters'
 import { BypassEmbedPage } from './bypass/BypassEmbedPage'
+import { ShellPageIcon } from './navigation/ShellPageIcon'
 import { BypassDrawerHost } from './bypass/BypassDrawerHost'
 import type { ShellWorkspacePage } from './navigation/workspacePageRegistry'
 import type { useWorkspaceTabSession } from './workspace/useWorkspaceTabSession'
@@ -441,7 +442,7 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
                 // 稳定键：外壳的行为用例要能点到「具体哪一页」，而不是靠本地化后的可读文案去找按钮。
                 data-nav-key={item.key}
                 onClick={() => activateNavKey(item.key)}>
-                <Icon size={17} strokeWidth={1.8} />
+                <ShellPageIcon pageId={item.key} icon={Icon} size={17} strokeWidth={1.8} />
                 <span>{item.label}</span>
               </button>
             )
@@ -464,7 +465,7 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
                 // 稳定键：外壳的行为用例要能点到「具体哪一页」，而不是靠本地化后的可读文案去找按钮。
                 data-nav-key={item.key}
                 onClick={() => activateNavKey(item.key)}>
-                <Icon size={17} strokeWidth={1.8} />
+                <ShellPageIcon pageId={item.key} icon={Icon} size={17} strokeWidth={1.8} />
                 <span>{item.label}</span>
               </button>
             )

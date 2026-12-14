@@ -8,12 +8,14 @@ import { platformText } from '../../i18n/platformText'
 import { WorkspaceTabMenu, type WorkspaceTabMenuItem } from './WorkspaceTabMenu'
 import { executeWithStaleRetry, recordRejection } from './tabRejection'
 import { workspaceTabElementIds } from './WorkspacePageHost'
+import { ShellPageIcon } from '../navigation/ShellPageIcon'
 import {
   runWorkspaceDraftBatch,
   type WorkspaceDirtyProbe,
   type WorkspaceDraftDecision,
   type WorkspaceDraftOwnerPort
 } from './workspaceDraftGate'
+import type { WorkspaceTabPageDescriptor } from './workspaceTabPageDescriptor'
 
 /**
  * Owner: apps/desktop-shell renderer / workspace 顶部 Tab Strip（P2-02）。
@@ -42,16 +44,6 @@ export type WorkspaceTabPort = {
    * `.tabs.detachTab`：strip 只**转发**，绝不在这里判定权限、也绝不静默吞掉拒绝结果。
    */
   detachTab: (input: { workspaceInstanceKey: string }) => Promise<WorkspaceTabCommandResult>
-}
-
-/** P2-01 shell 投影（`createShellWorkspacePageRegistry`）的结构子集：可见文案/图标仍由它唯一提供。 */
-export type WorkspaceTabPageDescriptor = {
-  pageId: string
-  menuKey: string
-  label: string
-  icon: LucideIcon
-  supportsDetached: boolean
-  allowMultipleInstances: boolean
 }
 
 /**
@@ -441,7 +433,7 @@ function isCompositionKey(event: React.KeyboardEvent<HTMLElement>): boolean {
                   {...(descriptor === undefined ? { 'data-page-missing': 'true' } : {})}
                   onFocus={() => setFocusedKey(tab.workspaceInstanceKey)}
                   onClick={() => activate(tab.workspaceInstanceKey)}>
-                  {Icon ? <Icon size={14} strokeWidth={1.8} /> : null}
+                  {Icon ? <ShellPageIcon pageId={tab.pageId} icon={Icon} size={14} strokeWidth={1.8} /> : null}
                   <span>{descriptor?.label ?? labels.tabPageMissing}</span>
                 </button>
                 <button

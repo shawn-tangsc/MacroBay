@@ -16,11 +16,11 @@ describe('旁路菜单入口', () => {
 
   it('菜单项有可读标题，不把 module id 顶到界面上', () => {
     const item = createBuiltInNavItems('zh-CN').find((entry) => entry.id === 'bypass')
-    expect(item?.label).toBe('AI（直连）')
+    expect(item?.label).toBe('小道童一卦')
     expect(item?.label).not.toBe('platform.bypass')
   })
 
   it('中英都有名字（漏一边会在类型检查期红，这条是行为侧的第二道）', () => {
-    expect(createBuiltInNavItems('en-US').find((entry) => entry.id === 'bypass')?.label).toBe('AI (direct)')
+    expect(createBuiltInNavItems('en-US').find((entry) => entry.id === 'bypass')?.label).toBe('Xiao Daotong')
   })
 })

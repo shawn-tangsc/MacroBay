@@ -25,7 +25,7 @@ export type PlatformText = {
     docs: string
     settings: string
   }
-  /** AI（直连）旁路页：加载文案、缺凭据那句、以及被看板抽屉占用时的占位与取回。 */
+  /** 小道童一卦（旁路页，菜单名见 `nav.bypass`）：加载文案、缺凭据那句、以及被看板抽屉占用时的占位与取回。 */
   bypass: {
     loading: string
     /** 没有可用的 DeepSeek 凭据时，界面上要说的话（不出现它的登录页）。 */
@@ -1689,7 +1689,7 @@ export const platformText: Record<AppLanguage, PlatformText> = {
       chat: '聊天',
       assistants: '助手',
       agents: '智能体',
-      bypass: 'AI（直连）',
+      bypass: '小道童一卦',
       data: '数据',
       docs: '文档',
       settings: '设置'
@@ -3165,7 +3165,9 @@ export const platformText: Record<AppLanguage, PlatformText> = {
       chat: 'Chat',
       assistants: 'Assistants',
       agents: 'Agents',
-      bypass: 'AI (direct)',
+      // 用户 2026-12-14：「菜单名字给我改了，叫小道童一卦」。英文没有指定，给一个能用的名字，
+      // 不把「AI (Direct)」留在界面上（那一页已经不是「直连 AI」的语义了）。
+      bypass: 'Xiao Daotong',
       data: 'Data',
       docs: 'Docs',
       settings: 'Settings'

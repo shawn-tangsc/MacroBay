@@ -248,6 +248,16 @@ button {
   padding: 0;
 }
 
+/* 菜单 / 页签上的头像图标（用户 2026-12-14：「用小道童的头像做菜单icon」）。
+   与 Agent 浮钮同一形态：裁圆 + cover，不拉伸、不留白边。
+   尺寸不在这里写：组件按槽位给 width/height（侧栏 17、页签 14），这里再写一套就是两个真相。 */
+.shell-page-avatar {
+  display: block;
+  flex: none;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
 .nav-item:hover,
 .settings-nav-item:hover,
 .provider-row:hover {

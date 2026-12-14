@@ -37,7 +37,7 @@ describe('mergeShellNavigation', () => {
     const items = mergeShellNavItems('zh-CN', productMenuEntries)
 
     expect(items.map((item) => item.key)).toEqual(['assistants', 'agents', 'bypass', 'settings', '/sample-product/trades'])
-    expect(items.map((item) => item.label)).toEqual(['助手', '智能体', 'AI（直连）', '设置', '交易复盘'])
+    expect(items.map((item) => item.label)).toEqual(['助手', '智能体', '小道童一卦', '设置', '交易复盘'])
   })
 
   it('separates settings into the bottom sidebar menu', () => {

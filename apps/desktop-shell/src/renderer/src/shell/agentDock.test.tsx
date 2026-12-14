@@ -37,7 +37,7 @@ async function mount(): Promise<HTMLElement> {
   document.body.append(host)
   root = createRoot(host)
   act(() => {
-    root!.render(<ShellAgentDock label="AI（直连）" labelKey="nav.bypass" />)
+    root!.render(<ShellAgentDock label="小道童一卦" labelKey="nav.bypass" />)
   })
   await act(async () => {
     await Promise.resolve()
@@ -56,7 +56,7 @@ describe('ShellAgentDock：全局浮钮', () => {
     const button = dockButton()
     expect(button).not.toBeNull()
     // `BypassEmbedDrawer` 关闭时按这个属性回焦，缺了就是静默把焦点丢回 body。
-    expect(button?.getAttribute('aria-label')).toBe('AI（直连）')
+    expect(button?.getAttribute('aria-label')).toBe('小道童一卦')
   })
 
   it('opens the existing DSH drawer when clicked: one app-shell event, open: true', async () => {
