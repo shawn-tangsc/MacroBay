@@ -10,6 +10,7 @@ import {
   listAgentSessionEventEpochs,
   listAgentSessionEventsByEpoch,
   listAgentSessionEventsBySeqRange,
+  readAgentSessionEventLedgerSince,
   type NewAgentSessionEvent
 } from '../repositories/agentSessionEvents'
 import type { AgentEntity } from '../schemas/agentSchemas'
@@ -113,7 +114,10 @@ function serviceFor(database: AgentPlatformDatabase, sessions = [session('sessio
     sessionEvents: {
       listByEpoch: (input) => listAgentSessionEventsByEpoch(database, input),
       listBySeqRange: (input) => listAgentSessionEventsBySeqRange(database, input),
-      listEpochs: (input) => listAgentSessionEventEpochs(database, input)
+      listEpochs: (input) => listAgentSessionEventEpochs(database, input),
+      // 与生产接线同一份（`composition/repositories.ts`）：界面靠这个基准把「早于过程记录上线」
+      // 和「从没记过」分开，测试适配器不给它，就等于替生产值了一个 null。
+      ledgerSince: () => readAgentSessionEventLedgerSince(database)
     }
   })
 }
@@ -192,7 +196,12 @@ describe('过程账本只读面：空与读不到必须分开', () => {
       const result = await service.listByEpoch({ sessionId: 'session-1', runtimeEpoch: 'epoch-never-used' })
       expect(result).toEqual({ ok: true, events: [] })
       const epochs = await service.listEpochs({ sessionId: 'session-1' })
-      expect(epochs).toEqual({ ok: true, epochs: [] })
+      // 整份结果照新契约比对：空清单之外还必须带上「过程记录从什么时候开始」这个基准。
+      // 它不是可选装饰——界面靠它把「早于过程记录上线」和「从没记过」分开说；
+      // 这里要求非空，是为了让这条用例真的能红：基准被丢掉（回落成 null）时它会立刻失败。
+      const ledgerSince = readAgentSessionEventLedgerSince(database)
+      expect(ledgerSince).not.toBeNull()
+      expect(epochs).toEqual({ ok: true, epochs: [], ledgerSince })
     })
   })
 
