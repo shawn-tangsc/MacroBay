@@ -1,6 +1,7 @@
 import { readerWordsOf } from '../../../contracts/readerWords'
 import type { SessionDialogueOutcome } from './analysisSessionDialogueExecution'
 import type { SessionProfile } from './analysisSessionProfiles'
+import { parseSessionOpenChip } from './analysisSessionDialoguePrototype'
 import { dragonGapsOf, dragonPricingOf, dragonSectionSources, dragonSurpriseOf, dragonWorkOf } from './analysisDragonWork'
 
 import { readRunTriggerEvidence } from './analysisDialogueTriggerInputs'
@@ -54,6 +55,9 @@ export type DialogueRecord = Readonly<{
     dataCaveats: readonly never[]
     evidenceRefs: readonly never[]
     sessionPlan: Readonly<{ avoid: string; suggested: string }>
+    /** 逐问痕迹与判读状态（2026-12-15）：与 `conclusion` / `sessionNarrative` 同层，形状见契约。 */
+    sessionTrace?: readonly Readonly<{ questionId: string; text: string }>[]
+    judged?: Readonly<{ state: 'judged' | 'undecided'; reasonCode?: string }>
     /** 模型写的那句「钱贵不贵、松不松」；没有就不带。 */
     fundsStory?: string
     dragonWork?: import('../../../contracts/marketAnalysisDragonWork').DragonWork
@@ -277,6 +281,24 @@ export function dialogueRecordOf(input: Readonly<{
    * 直接展开 `dialogue.narrative` 会把缺口句带进来（`judgement` 在没有这一问时就是缺口句），
    * 于是短版正文里会冒出「这次没拿到」——那是「读不到」，不是「故意没写」。
    */
+  /**
+   * 逐问答案（2026-12-15，形状由市场状态定）：按**步骤 id** 落，不按调用序号。
+   *
+   * 步骤 id 只有八个（顺序即读者面顺序）：move / nature / sync / watch / direction /
+   * conclusion / action / report——问题 id 的 `chip→direction`、`plan→action` 在**这里**映射一次，
+   * 记录里不写 chip/plan，读者面也不写 call_index（重试会整体挪位）。
+   * 空答案不落：那一步没产出就不占一行（宁缺不凑，不拿别的步骤文本顶替）。
+   */
+  const STEP_ID_OF: Readonly<Record<string, string>> = { chip: 'direction', plan: 'action' }
+  const sessionTrace = profile.questions
+    .map(question => ({
+      questionId: STEP_ID_OF[String(question.id)] ?? String(question.id),
+      text: (dialogue.answers[question.id] ?? '').trim()
+    }))
+    .filter(entry => entry.text !== '')
+  /** 这次有没有下判断：模型在方向那一行自己标的；没标就整项不写（不按方向推断）。 */
+  const judgedState = parseSessionOpenChip(dialogue.answers.chip ?? '').judged
+  const judged = judgedState === undefined ? undefined : { state: judgedState }
   const eventNarrative = quiet
     ? { previous: composed.previous ?? '', judgement: composed.judgement ?? '', expectation: composed.expectation ?? '', plan: composed.plan ?? '', kind: narratedKind, quiet: true as const }
     : { ...composed, kind: narratedKind }
@@ -291,6 +313,10 @@ export function dialogueRecordOf(input: Readonly<{
   return {
     direction,
     value: {
+      // 逐问痕迹与判读状态是**payload 顶层**字段（形状由市场状态定，2026-12-15）：
+      // 与 conclusion / sessionNarrative 并列，读者面的八步折叠与状态牌直接读它们。
+      sessionTrace,
+      ...(judged === undefined ? {} : { judged }),
       conclusion: {
         direction,
         summary,

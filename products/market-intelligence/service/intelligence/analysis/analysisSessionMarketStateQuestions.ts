@@ -30,8 +30,8 @@ en: 'Who is moving right now, and which way? Start with this beat\'s direction o
   {
     // chip 仍排在 plan 之前：动作那一段写完要能读到这一行的**方向**（置信度已从读者可见处去掉）。
     id: 'chip',
-    zh: '只回答一行：方向：偏多/偏空/震荡。判不出方向写「暂不判断」，不要写成「震荡」。',
-    en: 'One line only: direction and confidence. If the direction cannot be judged, write 暂不判断, not 震荡; if the confidence is unsure, write low and say why in one sentence.'
+    zh: '只回答一行：方向：偏多/偏空/震荡｜判定：有判断/判不出。判不出方向写「暂不判断」，不要写成「震荡」；「判定」写这一次到底有没有下结论（有判断 / 判不出），这一格不由方向推断。',
+    en: 'One line only: 方向：偏多/偏空/震荡｜判定：有判断/判不出. If the direction cannot be judged, write 暂不判断, not 震荡; 判定 says whether this run reached a call at all (有判断 / 判不出) — it is never inferred from the direction.'
   },
   {
     // 结论/操作建议：**问在最后**（前面几问已经有事实、结构、来路、作废条件与方向），

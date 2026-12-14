@@ -40,7 +40,10 @@ const SUMMARY_PERSISTED_KEY_COVERAGE: Readonly<Record<keyof AnalysisSummary, tru
   createdAt: true,
   // 寅虎一次工作的结构化记录（2026-12-09）：**可选**键，老记录没有它照读。
   fearGreedWork: true,
-  dragonWork: true
+  dragonWork: true,
+  // 子鼠八步逐问答案与显式判读状态（2026-12-15）：同上，可选、老记录没有照读。
+  sessionTrace: true,
+  judged: true
 }
 
 /** 摘要落库时会写进 `payload_json` 的全部顶层键（顺序即上面声明顺序）。 */

@@ -456,6 +456,10 @@ export type AnalysisSummary = Readonly<{
      */
     kind?: 'session-open' | 'calendar-event' | 'ust-rates' | 'market-state' | 'fear-greed' | 'positioning' | 'capital'; quiet?: boolean; trigger?: Readonly<{ ruleId: string; dataDay?: string; readings: readonly Readonly<{ key: string; value: number }>[]; revision?: Readonly<{ key: string; previous: number; current: number }>; retry?: boolean }>
   }>
+  /** 子鼠八步逐问答案：按 step id（move/nature/sync/watch/direction/conclusion/action/report），不按调用序号；缺步不给、老记录没有＝没落。见 `marketStateDetailFacts`。 */
+  sessionTrace?: readonly Readonly<{ questionId: string; text: string }>[]
+  /** 这一次到底有没有判断（模型在方向那一行标），不由方向推断；reasonCode 只用现有码。 */
+  judged?: Readonly<{ state: 'judged' | 'undecided'; reasonCode?: string }>
   createdAt: string
   /**
    * 寅虎（恐惧贪婪）一次工作的结构化记录（用户 2026-12-09 批准）。

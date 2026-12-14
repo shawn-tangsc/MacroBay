@@ -419,15 +419,27 @@ export function buildSessionOpenQuestionMessage(input: Readonly<{
   return [{ role: 'user', content: lines.join('\n') }]
 }
 
-export type SessionOpenChip = Readonly<{ direction?: '偏多' | '偏空' | '震荡'; confidence?: '高' | '中' | '低' }>
+export type SessionOpenChip = Readonly<{
+  direction?: '偏多' | '偏空' | '震荡'
+  confidence?: '高' | '中' | '低'
+  /** 这一次有没有下判断（模型标，不由方向推断）。 */
+  judged?: 'judged' | 'undecided'
+}>
 
 /** 从一段人话里抽末尾那行芯片；没有就返回空对象（不猜方向）。 */
 export function parseSessionOpenChip(text: string): SessionOpenChip {
+  /**
+   * 「判定：有判断/判不出」是**模型自己标的**（2026-12-15）：方向与「这次有没有下判断」是两件事，
+   * 22:55 那次方向给的是偏空、正文却写着判不出。所以这一格单独解析，不由方向推断。
+   */
+  const judgedMatch = /判定[：:]\s*(有判断|判不出)/u.exec(text)
+  const judged = judgedMatch === null ? undefined : judgedMatch[1] === '判不出' ? 'undecided' as const : 'judged' as const
   const match = /方向[：:]\s*(偏多|偏空|震荡)(?:\s*[｜|]\s*置信度[：:]\s*(高|中|低))?/u.exec(text)
-  if (match === null) return {}
+  if (match === null) return judged === undefined ? {} : { judged }
   return {
     direction: match[1] as SessionOpenChip['direction'],
-    ...(match[2] === undefined ? {} : { confidence: match[2] as SessionOpenChip['confidence'] })
+    ...(match[2] === undefined ? {} : { confidence: match[2] as SessionOpenChip['confidence'] }),
+    ...(judged === undefined ? {} : { judged })
   }
 }
 
