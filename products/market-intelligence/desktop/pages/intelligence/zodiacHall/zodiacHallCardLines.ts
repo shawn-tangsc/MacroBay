@@ -103,7 +103,12 @@ export function failedReasonLineOf(input: Readonly<{
   /** 读不到人话时写这句（i18n，调用方传）。 */
   unrecordedText: string
 }>): string {
-  if (input.status !== 'failed') return ''
+  /**
+   * 终态 failed 与 **refused** 都要带原因（界面设计 2026-12-14）：判「不能出」也是合格结论，
+   * 读者行上就要看到那句「不写：<原因>」原话，不用点进抽屉才知道为什么。
+   * 成功／进行中保持原样。
+   */
+  if (input.status !== 'failed' && input.status !== 'refused') return ''
   const detail = typeof input.payload?.detail === 'string' ? input.payload.detail.trim() : ''
   const raw = detail !== '' ? detail : (input.summary ?? '').trim()
   const first = (raw.split(/[。\n]/u)[0] ?? '').trim()

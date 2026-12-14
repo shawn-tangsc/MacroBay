@@ -715,5 +715,7 @@ describe('殿行药丸只表达「稿」（用户 2026-12-14：稿生成就算�
     expect(pill?.textContent).toContain('本次不写')
     expect(pill?.className).toContain('status-pill--warn')
     expect(pill?.className).not.toContain('status-pill--bad')
+    // 行上还要带那句原因原话（判「不能出」的理由，不用点进抽屉才知道）。
+    expect(view.querySelector('.zodiac-hall__card-reason')?.textContent ?? '', 'refused 行要带原因').toContain('不写：素材没取到')
   })
 })
