@@ -11,6 +11,11 @@ export type ReportedFinish = Readonly<{
   status: ReportedFinishStatus
   /** 一句人话结论；驳回／失败时这句就是推给读者的正文（成功时正文从记录的 payload.post 取）。 */
   detail: string
+  /**
+   * 上报方**自己写好的成品**（用户 2026-12-14：「小道童的兜底收口，只要自己总结好，发出去就行了」）。
+   * 传了就按它发：不再去记录/群消息里找正文，也不改写——原文逐字进推送与记录。
+   */
+  post?: Readonly<{ title: string; body: string }>
   at: number
 }>
 
@@ -42,8 +47,15 @@ export type FallbackFinishRequest = Readonly<{
   status: ReportedFinishStatus
   /** 一句人话结论（失败／驳回时就是推给读者的正文）。 */
   detail: string
-  /** 群里最后一版正文**原文**（逐字，不清洗）。 */
+  /** 正文**原文**（逐字，不清洗）；显式传入优先，其次产品记录，再次群消息。 */
   body: string
+  /** 标题：显式传入优先；没有就由记录侧按群名/素材取。 */
+  title?: string
+  /** 正文从哪来：显式传入 / 产品记录 / 群消息 / 未取到（写进记录，便于回查）。 */
+  bodySource?: 'explicit' | 'record' | 'group' | 'none'
+  /** 群消息里那条正文的时刻（来源于群消息时记下）。 */
+  bodyAt?: string
+  roomId?: string
   at: number
 }>
 

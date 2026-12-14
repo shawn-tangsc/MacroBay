@@ -76,7 +76,11 @@ export function wireAskBotWorkflows(input: Readonly<{
   // 显式提交通道（2026-12-14）：11 个标记与留痕字段表的语义在这里注册一次，平台工具只留通道。
   wireSubmitDeliveryPorts()
   // 兜底收口（用户 2026-12-14）：业务侧没上报、平台查不到这单时，小道童可代报一次——记录由这里写。
-  wirePostGenerationFallbackFinish(input.workLog)
+  wirePostGenerationFallbackFinish(
+    input.workLog,
+    ...(input.submitNotification === undefined ? [] : [input.submitNotification]),
+    input.log
+  )
   setPostGenerationRunner(createPostGenerationRunner({
     workLog: input.workLog,
     dataDir: input.dataDir,

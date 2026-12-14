@@ -12,17 +12,23 @@
  * ③ 只补一条：同一群只补一次（幂等在平台那边按群名判，这里不再加一份）。
  * ```
  */
+import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationSubmitContracts'
 import { setFallbackFinishPort, type FallbackFinishResult, type FallbackFinishRequest } from '@platform/desktop/main/bypassEmbed/bypassEmbedPostGenerationFinishReports'
 
 import { postBodyOfStep } from '../../../contracts/postGenerationPost'
 import { workLogActorOf } from '../../../contracts/workLogActors'
 import type { WorkLogStore } from '../store/workLogStore'
+import { POST_GENERATION_EVENT_TYPE_ID } from './postGenerationNotifier'
+
+type SubmitNotification = (request: NotificationSubmitRequest) => Promise<unknown> | unknown
 
 /** 这条业务线的属主（兜底记录仍挂它名下，不换署名）。 */
 const SNAKE_ACTOR_KEY = 'zodiac-snake'
 
 /** 兜底补记那句话（可见文案由 i18n 渲染，这里只作 detail 的明确来源）。 */
 export const FALLBACK_RECORD_NOTE = '小道童兜底补记（业务侧未上报）'
+/** 正文没取到时的标注（缺就如实标缺，不编）。 */
+export const BODY_MISSING_NOTE = '｜正文未取到（业务侧未上报）'
 
 /** 群名第三段去掉末尾时刻 → 记录的对象（与正常记录同一句式）。 */
 export function objectOfRoomNameOf(roomName: string): string {
@@ -33,17 +39,32 @@ export function objectOfRoomNameOf(roomName: string): string {
 }
 
 /** 产品启动时注册进平台（记录写入归产品；平台不碰库）。 */
-export function wirePostGenerationFallbackFinish(workLog: Pick<WorkLogStore, 'appendWorkLog'>): void {
-  setFallbackFinishPort(postGenerationFallbackFinishPortOf(workLog))
+export function wirePostGenerationFallbackFinish(
+  workLog: Pick<WorkLogStore, 'appendWorkLog'>,
+  submitNotification?: SubmitNotification,
+  log?: (event: string, fields?: Record<string, unknown>) => void
+): void {
+  setFallbackFinishPort(postGenerationFallbackFinishPortOf(workLog, submitNotification, log))
 }
 
 export function postGenerationFallbackFinishPortOf(
-  workLog: Pick<WorkLogStore, 'appendWorkLog'>
+  workLog: Pick<WorkLogStore, 'appendWorkLog'>,
+  submitNotification?: SubmitNotification,
+  log?: (event: string, fields?: Record<string, unknown>) => void
 ): (request: FallbackFinishRequest) => FallbackFinishResult {
   return (request) => {
     const at = new Date(request.at).toISOString()
     const workKey = `postgen:${request.roomName}@${at}`
-    const object = objectOfRoomNameOf(request.roomName)
+    // 标题优先用上报方给的那一个（它自己总结好的）；没有再按群名取对象。
+    const object = (request.title ?? '').trim() !== '' ? request.title!.trim() : objectOfRoomNameOf(request.roomName)
+    const hasBody = request.body.trim() !== ''
+    const bodySource = request.bodySource ?? (hasBody ? 'explicit' : 'none')
+    /**
+     * 两条轴分开（用户 2026-12-14：「稿子生成就算成功，没发到手机不算失败」）：
+     * 终态只看**稿成不成**；推送成败另记 `delivery`，绝不改终态。驳回是合格结论，照原样。
+     */
+    const status: 'succeeded' | 'failed' | 'refused' = request.status === 'refused' ? 'refused' : hasBody ? 'succeeded' : 'failed'
+    const pushConfigured = hasBody && submitNotification !== undefined
     const titleKey = workLogActorOf(SNAKE_ACTOR_KEY).titleKeys.find((key) => key.endsWith('.aiAction'))
       ?? workLogActorOf(SNAKE_ACTOR_KEY).titleKeys[0]!
     try {
@@ -52,7 +73,7 @@ export function postGenerationFallbackFinishPortOf(
         revision: 1,
         actorKey: SNAKE_ACTOR_KEY,
         eventKind: 'ai-action',
-        status: request.status,
+        status,
         occurredAt: at,
         recordedAt: at,
         titleKey,
@@ -61,14 +82,32 @@ export function postGenerationFallbackFinishPortOf(
         detailRef: { groupName: request.roomName, fallback: true, reportedBy: 'chief' },
         payload: {
           kind: 'post-generation',
-          fallback: { by: 'chief', reason: FALLBACK_RECORD_NOTE },
-          // 引用的原文与群里最后一版稿子：逐字（零处理，不清洗、不截断）。
+          // 谁代报的、正文从哪来（显式传入 / 产品记录 / 群消息 / 未取到）：回查只认这几项。
+          fallback: { by: 'chief', reason: FALLBACK_RECORD_NOTE, bodySource, ...((request as { bodyAt?: number }).bodyAt === undefined ? {} : { bodyAt: (request as { bodyAt?: number }).bodyAt }) },
+          // 正文逐字（零处理，不清洗、不截断）；没取到就留空串并在 fallback 里标 none，不塞假正文。
           news: { itemId: '', title: object, body: request.body, publishedAt: '' },
           // 推送与详情读这一份：切稿只走既有那一处（去掉【正文】/【回执】标记，不读就不改）。
           post: { title: object, body: postBodyOfStep(request.body) },
-          detail: `${request.detail}｜${FALLBACK_RECORD_NOTE}`
+          // 投递是独立的第二轴：这里是「已交给通知系统、结果未知」（fire-and-forget），不写 sent。
+          delivery: pushConfigured
+            ? { state: 'unconfirmed', channel: 'phone', at, reason: 'settled-by-fallback' }
+            : { state: 'no-channel', channel: 'phone', at: null, reason: hasBody ? 'no-push-configured' : 'no-post' },
+          detail: `${request.detail}｜${FALLBACK_RECORD_NOTE}${hasBody ? '' : BODY_MISSING_NOTE}`
         }
       })
+      // 有正文才推（推送就是把成品发出去）；没有正文只收口、不假装有稿。
+      if (hasBody && submitNotification !== undefined) {
+        void Promise.resolve(submitNotification({
+          eventTypeId: POST_GENERATION_EVENT_TYPE_ID,
+          producerId: 'market-intelligence',
+          dedupeVars: { builder: 'template', vars: { runAt: at } },
+          titleParams: { title: object },
+          bodyParams: { body: request.body },
+          actions: [],
+          occurredAt: at
+        })).catch(() => undefined)
+      }
+      log?.('post-generation-fallback-recorded', { order: workKey, status, reportedStatus: request.status, bodySource, pushed: pushConfigured })
       return { ok: true, order: workKey, duplicate: false }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)

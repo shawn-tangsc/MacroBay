@@ -1,9 +1,10 @@
 /**
- * `report_finished` 的兜底收口（用户 2026-12-14 真机：稿子写完了，平台没挂上这单的记录，
- * 小道童调 report_finished 被拒「现在没有在跑的单，无从上报结束」）。
+ * `report_finished` 的兜底收口（用户 2026-12-14 真机 + 两次改口后的最终形状）：
  *
- * 口径：能找到这单就正常收口；找不到就**代业务上报一次**——稿子取群里最后一版原文逐字，
- * 记录仍挂业务线属主，同一群只补一次（不写稿、不改稿、不换署名）。
+ * · 小道童**自己总结好标题与正文**传进来 → 直接发出去，不去哪儿找（14:49 那条的定论）；
+ * · 不传内容 → 按 产品记录 → 群消息 顺序找；
+ * · 都没有 → 照样收口，正文标「未取到」，不假装有稿；
+ * · 只有两处仍拒：一个定位信息都没有；已经收口过。
  */
 import { afterEach, describe, expect, it } from 'vitest'
 
@@ -14,15 +15,18 @@ import {
   setFallbackFinishPort,
   type FallbackFinishRequest
 } from '../bypassEmbed/bypassEmbedPostGenerationFinishReports'
-import { REPORT_FINISHED_ALREADY, REPORT_FINISHED_FALLBACK_DONE, createReportFinishedTool } from './reportFinishedTool'
+import {
+  REPORT_FINISHED_ALREADY,
+  REPORT_FINISHED_FALLBACK_DONE,
+  REPORT_FINISHED_FALLBACK_NO_BODY,
+  createReportFinishedTool
+} from './reportFinishedTool'
 
 afterEach(() => { forgetReportedFinishesForTest() })
 
-const orderOf = (room: string, minute: number) => ({
-  workKey: `postgen:${room}@2026-12-14T05:${String(minute).padStart(2, '0')}:00.000Z`,
-  stepNames: ['初判', '正文'],
-  currentStep: '正文'
-})
+const room = '巳蛇 · 生成帖子 · Bitcoin OG Wallet Moves 3,901 BTC 13:11:00'
+const orderOf = (name: string) => ({ workKey: `postgen:${name}@2026-12-14T05:11:00.000Z`, stepNames: ['初判', '正文'], currentStep: '正文' })
+const draft = '<稿> 北京时间 12 月 14 日 6:27，一个休眠了六年多的钱包把 3,901 枚 $BTC 挪进新地址。'
 
 const call = async (tool: ReturnType<typeof createReportFinishedTool>, input: Record<string, unknown>) => {
   const raw = await tool.call(input)
@@ -31,70 +35,113 @@ const call = async (tool: ReturnType<typeof createReportFinishedTool>, input: Re
   return { raw, structured, text }
 }
 
-describe('report_finished：按群定位与兜底收口', () => {
-  it('① 不传单号、群里有一单在跑：直接收口（按群名定位）', async () => {
-    const order = orderOf('巳蛇 · 生成帖子 · 某新闻 13:11:00', 11)
-    const tool = createReportFinishedTool({ orders: () => [order] })
-    const { structured, text } = await call(tool, { status: 'succeeded', detail: '稿已定稿', room: '巳蛇 · 生成帖子 · 某新闻 13:11:00' })
-    expect(structured.ok).toBe(true)
-    expect(structured.order).toBe(order.workKey)
-    expect(text).toContain(order.workKey)
-    // 上报进了运行时收口通道（业务下一轮就能读到）。
-    expect(reportedFinishOf(order.workKey)?.status).toBe('succeeded')
-  })
+const recorder = () => {
+  const seen: FallbackFinishRequest[] = []
+  const fallback = (request: FallbackFinishRequest) => {
+    seen.push(request)
+    return { ok: true as const, order: `postgen:${request.roomName}@t`, duplicate: false }
+  }
+  return { seen, fallback }
+}
 
-  it('② 群里查不到这单：兜底代报一次，正文取群里最后一版原文（逐字）', async () => {
-    const body = '<稿> 北京时间 12 月 14 日 6:27，一个休眠了六年多的钱包把 3,901 枚 $BTC 挪进新地址。'
-    const seen: FallbackFinishRequest[] = []
-    const tool = createReportFinishedTool({
-      orders: () => [],
-      lastPostOf: (room) => (room === '巳蛇 · 生成帖子 · 某新闻 13:11:00' ? body : undefined),
-      fallback: (request) => {
-        seen.push(request)
-        return { ok: true, order: `postgen:${request.roomName}@now`, duplicate: false }
-      }
+describe('report_finished：显式成品优先，其余尽力而为', () => {
+  it('① 显式传 title+body、平台无任何记录：直接按它发（正文逐字，标题用传入的）', async () => {
+    const { seen, fallback } = recorder()
+    const tool = createReportFinishedTool({ orders: () => [], fallback })
+    const { structured } = await call(tool, {
+      status: 'succeeded', detail: '稿已定稿', room,
+      title: '醒醒吧，六年没动的 3,901 枚只是换了地址', body: draft
     })
-    const { structured, text } = await call(tool, { status: 'succeeded', detail: '稿已定稿', room: '巳蛇 · 生成帖子 · 某新闻 13:11:00' })
     expect(structured.ok).toBe(true)
-    expect(structured.fallback).toBe(true)
-    expect(text).toContain(REPORT_FINISHED_FALLBACK_DONE)
-    // 交给兜底通道的正文与群里最后一版**逐字相等**（零处理）。
+    expect(structured.bodySource).toBe('explicit')
     expect(seen).toHaveLength(1)
-    expect(seen[0]!.body).toBe(body)
+    expect(seen[0]!.body).toBe(draft)
+    expect(seen[0]!.title).toBe('醒醒吧，六年没动的 3,901 枚只是换了地址')
   })
 
-  it('②b 群里没有正文：如实回没找到，不假装收口', async () => {
-    const tool = createReportFinishedTool({ orders: () => [], lastPostOf: () => undefined })
-    const { structured } = await call(tool, { status: 'succeeded', detail: '稿已定稿', room: '空群 13:11:00' })
+  it('② 显式传入 + 平台有在跑的单：写进上报里（由业务收口时按它发），不退回记录里的旧稿', async () => {
+    const order = orderOf(room)
+    const tool = createReportFinishedTool({ orders: () => [order], fallback: recorder().fallback })
+    const { structured } = await call(tool, { status: 'succeeded', detail: '完', room, title: '新标题', body: draft })
+    // 显式内容走兜底记录（不是把旧记录收口）：记录里写明由小道童兜底总结。
+    expect(structured.ok).toBe(true)
+    expect(structured.bodySource).toBe('explicit')
+  })
+
+  it('③ 不传内容、有在跑的单：按记录收口（内容来源=record）', async () => {
+    const order = orderOf(room)
+    const logs: Array<Record<string, unknown>> = []
+    const tool = createReportFinishedTool({ orders: () => [order], log: (_event, fields) => { if (fields !== undefined) logs.push(fields) } })
+    const { structured } = await call(tool, { status: 'succeeded', detail: '完', room })
+    expect(structured.ok).toBe(true)
+    expect(structured.fallback).toBeUndefined()
+    expect(reportedFinishOf(order.workKey)?.status).toBe('succeeded')
+    expect(logs.at(-1)?.bodySource).toBe('record')
+  })
+
+  it('④ 不传内容、无记录、群里有正文：取群消息（来源=group）', async () => {
+    const { seen, fallback } = recorder()
+    const tool = createReportFinishedTool({ orders: () => [], lastPostOf: () => draft, fallback })
+    const { structured } = await call(tool, { status: 'succeeded', detail: '完', room })
+    expect(structured.bodySource).toBe('group')
+    expect(seen[0]!.body).toBe(draft)
+  })
+
+  it('⑤ 全都没有：照样收口，不推、正文标未取到（不假装有稿）', async () => {
+    const { seen, fallback } = recorder()
+    const tool = createReportFinishedTool({ orders: () => [], lastPostOf: () => undefined, fallback })
+    const { structured, text } = await call(tool, { status: 'failed', detail: '没成', room })
+    expect(structured.ok).toBe(true)
+    expect(structured.bodySource).toBe('none')
+    expect(text).toContain(REPORT_FINISHED_FALLBACK_NO_BODY.trim())
+    expect(seen[0]!.body).toBe('')
+  })
+
+  it('⑥ 什么都不给：唯一该拒的形状 —— 要单号或群名', async () => {
+    const tool = createReportFinishedTool({ orders: () => [] })
+    const { structured } = await call(tool, { status: 'succeeded', detail: '完' })
     expect(structured.ok).toBe(false)
-    expect(structured.reason).toBe('no-post-in-room')
+    expect(structured.reason).toBe('no-locator')
   })
 
-  it('④ 同一群重复兜底：第二次回「已经收口」，兜底通道只被调一次', async () => {
+  it('⑦ 群名对不上模板/群不在名单：仍收口，疑问写进日志（不拒）', async () => {
+    const { fallback } = recorder()
+    const logs: Array<Record<string, unknown>> = []
+    const tool = createReportFinishedTool({
+      orders: () => [], lastPostOf: () => draft, fallback,
+      log: (_event, fields) => { if (fields !== undefined) logs.push(fields) }
+    })
+    const { structured } = await call(tool, { status: 'succeeded', detail: '完', room: '不是一个标准群名' })
+    expect(structured.ok).toBe(true)
+    expect(logs.at(-1)?.source).toBe('fallback')
+    expect(logs.at(-1)?.locate).toBe('room')
+  })
+
+  it('⑧ 同一群重复兜底：第二次「已经收口」，通道只被调一次', async () => {
     let calls = 0
     setFallbackFinishPort((request) => {
       calls += 1
       return { ok: true, order: `postgen:${request.roomName}@t`, duplicate: false }
     })
-    const first = fallbackFinishOf({ roomName: '群甲', status: 'succeeded', detail: '完', body: '正文', at: 1 })
-    const second = fallbackFinishOf({ roomName: '群甲', status: 'succeeded', detail: '完', body: '正文', at: 2 })
-    expect(first).toMatchObject({ ok: true, duplicate: false })
-    expect(second).toMatchObject({ ok: true, duplicate: true })
+    expect(fallbackFinishOf({ roomName: '群甲', status: 'succeeded', detail: '完', body: draft, at: 1 })).toMatchObject({ ok: true, duplicate: false })
+    expect(fallbackFinishOf({ roomName: '群甲', status: 'succeeded', detail: '完', body: draft, at: 2 })).toMatchObject({ ok: true, duplicate: true })
     expect(calls).toBe(1)
-    // 工具那一侧回的就是这句。
-    const tool = createReportFinishedTool({
-      orders: () => [],
-      lastPostOf: () => '正文',
-      fallback: () => ({ ok: true, order: 'postgen:群甲@t', duplicate: true })
-    })
+    const tool = createReportFinishedTool({ orders: () => [], lastPostOf: () => draft, fallback: () => ({ ok: true, order: 'postgen:群甲@t', duplicate: true }) })
     const { text } = await call(tool, { status: 'succeeded', detail: '完', room: '群甲' })
     expect(text).toContain(REPORT_FINISHED_ALREADY)
   })
 
-  it('兜底未接线：如实回未接线，不假装收口', async () => {
-    const tool = createReportFinishedTool({ orders: () => [], lastPostOf: () => '正文', fallback: () => ({ ok: false, reason: 'not-wired' }) })
-    const { structured } = await call(tool, { status: 'succeeded', detail: '完', room: '群甲' })
+  it('⑨ 兜底未接线：如实回未接线，不假装收口', async () => {
+    const tool = createReportFinishedTool({ orders: () => [], lastPostOf: () => draft, fallback: () => ({ ok: false, reason: 'not-wired' }) })
+    const { structured } = await call(tool, { status: 'succeeded', detail: '完', room })
     expect(structured.ok).toBe(false)
     expect(structured.reason).toBe('not-wired')
+  })
+
+  it('兜底成功那条提示文案照旧（不是未取到）', async () => {
+    const { fallback } = recorder()
+    const tool = createReportFinishedTool({ orders: () => [], lastPostOf: () => draft, fallback })
+    const { text } = await call(tool, { status: 'succeeded', detail: '完', room })
+    expect(text).toContain(REPORT_FINISHED_FALLBACK_DONE)
   })
 })

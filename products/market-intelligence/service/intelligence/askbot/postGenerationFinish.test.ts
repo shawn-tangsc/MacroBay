@@ -62,6 +62,16 @@ describe('收口：先认上报，再走兜底', () => {
     expect(logs).toContain('post-generation-reported-finished:auto')
   })
 
+  it('上报方给了成品（小道童自己总结的）→ 按它发，不退回记录里的旧稿', () => {
+    const logs: string[] = []
+    const title = '醒醒吧，六年没动的 3,901 枚只是换了地址'
+    const body = '<稿> 北京时间 12 月 14 日 6:27，一个休眠了六年多的钱包把 3,901 枚 $BTC 挪进新地址。'
+    reportGroupTaskFinished('postgen:E', { status: 'succeeded', detail: '完', post: { title, body } })
+    const finish = finishOf(input('postgen:E', logs))
+    expect(finish?.push).toEqual({ title, body })
+    expect(logs.join(',')).toContain('post-generation-reported-finished:reported')
+  })
+
   it('重复上报只认第一次（结论不被改写）', () => {
     expect(reportGroupTaskFinished('postgen:D', { status: 'succeeded', detail: '第一次' })).toBe(true)
     expect(reportGroupTaskFinished('postgen:D', { status: 'failed', detail: '第二次' })).toBe(false)

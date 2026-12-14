@@ -23,6 +23,10 @@ export const REPORT_FINISHED_FALLBACK_DONE = '已兜底收口：这一单在平�
 export const REPORT_FINISHED_ALREADY = '已经收口，不重复上报。'
 export const REPORT_FINISHED_NO_POST = '这个群里没有找到正文，无法兜底收口：请先把这一版稿子发在群里。'
 export const REPORT_FINISHED_NOT_WIRED = '兜底收口未接线（产品侧没注册记录写入），这一单先不假装收口。'
+/** 唯一该拒的一种：一个定位信息都没有（单号／群名／roomId 都没给，也没有显式成品）。 */
+export const REPORT_FINISHED_NO_LOCATOR = '给我单号或群名（roomId 也行），我才能把这单收掉。'
+/** 收口成功但正文没取到：不假装有稿，记录里标「正文未取到」。 */
+export const REPORT_FINISHED_FALLBACK_NO_BODY = '已收口（正文未取到，记录里标了「未取到（业务侧未上报）」，没有推送）。单号：'
 export const REPORT_FINISHED_BAD_STATUS = '上报状态只能是 succeeded／failed／refused 之一。'
 
 export type ReportFinishedToolDeps = Readonly<{
@@ -90,60 +94,96 @@ export function createReportFinishedTool(deps: ReportFinishedToolDeps = {}): Mcp
       properties: {
         status: { type: 'string', description: 'succeeded／failed／refused 之一' },
         detail: { type: 'string', description: '一句人话结论（为什么结束；驳回／失败时这句就是推给读者的正文）' },
+        title: { type: 'string', description: '成品标题（你自己总结好的）；传了就按它发，可选' },
+        body: { type: 'string', description: '成品正文（你自己总结好的，逐字）；传了就按它发，不再去记录/群消息里找' },
         room: { type: 'string', description: '当前群名（原样）；按群名定位这一单最准' },
+        roomId: { type: 'string', description: '宿主 roomId（知道就传，比群名更确定）' },
         order: { type: 'string', description: '可不传：不传就是当前在跑的那一单' }
       },
       required: ['status', 'detail']
     },
     async call(raw: unknown) {
-      const input = (raw ?? {}) as { status?: unknown; detail?: unknown; room?: unknown; order?: unknown }
+      const input = (raw ?? {}) as { status?: unknown; detail?: unknown; room?: unknown; roomId?: unknown; order?: unknown; title?: unknown; body?: unknown }
       const status = typeof input.status === 'string' ? input.status.trim() : ''
       const detail = typeof input.detail === 'string' ? input.detail.trim() : ''
       if (status !== 'succeeded' && status !== 'failed' && status !== 'refused') return fail(REPORT_FINISHED_BAD_STATUS, 'bad-status')
-      const allLive = ordersOf()
       const roomText = typeof input.room === 'string' ? input.room.trim() : ''
-      const byRoom = roomText === '' ? [] : ordersOfRoom(allLive, roomText)
-      if (byRoom.length > 1) return fail(`群 ${roomText} 对上了 ${String(byRoom.length)} 条记录，请指名单号。`, 'ambiguous-room')
-      /**
-       * 群里查不到这一单 → **兜底收口**（用户 2026-12-14）：业务侧没上报时，小道童代劳上报。
-       * 只代劳这一步：稿子取群里最后一版原文逐字，记录仍挂业务线属主，不改稿、不换署名。
-       */
-      if (roomText !== '' && byRoom.length === 0) {
-        const body = await lastPostOf(roomText)
-        if (body === undefined || body.trim() === '') return fail(REPORT_FINISHED_NO_POST, 'no-post-in-room')
-        const result = fallback({
-          roomName: roomText,
-          status: status as ReportedFinishStatus,
-          detail: detail === '' ? '本单结束（没说原因）' : detail,
-          body,
-          at: now()
-        })
-        if (!result.ok) {
-          return fail(result.reason === 'not-wired' ? REPORT_FINISHED_NOT_WIRED : `兜底收口没成：${result.reason}`, result.reason)
-        }
-        log?.('post-generation-reported-finished', { source: 'fallback', status, room: roomText, order: result.order, duplicate: result.duplicate })
-        return {
-          content: [{ type: 'text' as const, text: `${result.duplicate ? REPORT_FINISHED_ALREADY : REPORT_FINISHED_FALLBACK_DONE}单号：${result.order}` }],
-          structuredContent: { ok: true, order: result.order, status, fallback: true, duplicate: result.duplicate }
-        }
-      }
-      const live = byRoom.length === 1 ? byRoom : allLive
+      const roomIdText = typeof input.roomId === 'string' ? input.roomId.trim() : ''
       const orderText = typeof input.order === 'string' ? input.order.trim() : ''
-      const workKey = orderText === ''
-        ? (live.length === 1 ? live[0]!.workKey : '')
-        : (ticketOf(orderText) ?? orderText)
-      if (workKey === '') return fail(live.length === 0 ? REPORT_FINISHED_NO_ORDER : REPORT_FINISHED_AMBIGUOUS, 'no-order')
-      if (!live.some((order) => order.workKey === workKey)) {
-        return fail(orderText === '' ? REPORT_FINISHED_NO_ORDER : `这一单没有记录：${orderText}。补救：用同一条素材调 generate_post 重开一单。`, 'no-record')
+      // 显式成品：传了就按它发（用户 2026-12-14「自己总结好，发出去就行了」）。
+      const explicitTitle = typeof input.title === 'string' ? input.title.trim() : ''
+      const explicitBody = typeof input.body === 'string' ? input.body : ''
+      const hasExplicit = explicitBody.trim() !== '' || explicitTitle !== ''
+      const allLive = ordersOf()
+      const byRoom = roomText === '' ? [] : ordersOfRoom(allLive, roomText)
+      /**
+       * 尽力而为（用户 2026-12-14「这个工具不能限制那么多啊」）：能定位就收口，缺东西只如实标注，不整只拒。
+       * 只有两处仍拒：①一个定位信息都没有（且没有任何显式成品）；②已经收口过。
+       */
+      if (roomText === '' && roomIdText === '' && orderText === '' && !hasExplicit) {
+        return fail(REPORT_FINISHED_NO_LOCATOR, 'no-locator')
       }
-      const first = reportGroupTaskFinished(workKey, {
+      const liveOf = (): readonly Readonly<{ workKey: string }>[] => {
+        if (byRoom.length > 0) return byRoom
+        if (orderText !== '') {
+          const ticket = ticketOf(orderText) ?? orderText
+          const hit = allLive.find((order) => order.workKey === ticket)
+          if (hit !== undefined) return [hit]
+        }
+        // 没给能认的定位：只有一单在跑就绑定它；多单时取**最近登记**那一单（Map 插入序的最后一条）。
+        return allLive.length === 0 ? [] : [allLive[allLive.length - 1]!]
+      }
+      const live = liveOf()
+      /**
+       * 找到在跑的单：显式成品优先（write 到上报里，由业务收口时按它发），否则按记录收口。
+       */
+      if (live.length > 0 && !hasExplicit) {
+        const workKey = live[0]!.workKey
+        const first = reportGroupTaskFinished(workKey, {
+          status: status as ReportedFinishStatus,
+          detail: detail === '' ? '本单结束（没说原因）' : detail
+        })
+        log?.('post-generation-reported-finished', { source: 'reported', status, locate: roomText !== '' ? 'room' : orderText !== '' ? 'order' : 'latest-live', bodySource: 'record', after: first ? 'accepted' : 'duplicate' })
+        return {
+          content: [{ type: 'text' as const, text: `${REPORT_FINISHED_DONE}（${status}），记录会按这条收口。单号：${workKey}` }],
+          structuredContent: { ok: true, order: workKey, status, duplicate: !first }
+        }
+      }
+      /**
+       * 兜底收口：显式成品 → 直接用；没有就按 记录 → 群消息 的顺序找；都没有也照样收口（标「未取到」）。
+       * 只代劳「上报」这一步：不改稿、不换署名，记录仍挂业务线属主。
+       */
+      let body = explicitBody
+      let bodySource: 'explicit' | 'record' | 'group' | 'none' = hasExplicit ? 'explicit' : 'none'
+      if (!hasExplicit && roomText !== '') {
+        const fromRoom = await lastPostOf(roomText)
+        if (fromRoom !== undefined && fromRoom.trim() !== '') {
+          body = fromRoom
+          bodySource = 'group'
+        }
+      }
+      const roomName = roomText !== '' ? roomText : `小道童兜底 · ${new Date(now()).toISOString()}`
+      const result = fallback({
+        roomName,
         status: status as ReportedFinishStatus,
-        detail: detail === '' ? '本单结束（没说原因）' : detail
+        detail: detail === '' ? '本单结束（没说原因）' : detail,
+        body,
+        ...(explicitTitle === '' ? {} : { title: explicitTitle }),
+        bodySource,
+        ...(roomIdText === '' ? {} : { roomId: roomIdText }),
+        at: now()
       })
-      log?.('post-generation-reported-finished', { source: 'reported', status, after: first ? 'accepted' : 'duplicate' })
+      if (!result.ok) {
+        return fail(result.reason === 'not-wired' ? REPORT_FINISHED_NOT_WIRED : `兜底收口没成：${result.reason}`, result.reason)
+      }
+      log?.('post-generation-reported-finished', {
+        source: 'fallback', status, locate: roomText !== '' ? 'room' : roomIdText !== '' ? 'roomId' : hasExplicit ? 'explicit' : 'fallback',
+        bodySource, order: result.order, duplicate: result.duplicate
+      })
+      const text = result.duplicate ? REPORT_FINISHED_ALREADY : bodySource === 'none' ? REPORT_FINISHED_FALLBACK_NO_BODY : REPORT_FINISHED_FALLBACK_DONE
       return {
-        content: [{ type: 'text' as const, text: `${REPORT_FINISHED_DONE}（${status}），记录会按这条收口。单号：${workKey}` }],
-        structuredContent: { ok: true, order: workKey, status, duplicate: !first }
+        content: [{ type: 'text' as const, text: `${text}单号：${result.order}` }],
+        structuredContent: { ok: true, order: result.order, status, fallback: true, duplicate: result.duplicate, bodySource }
       }
     }
   }

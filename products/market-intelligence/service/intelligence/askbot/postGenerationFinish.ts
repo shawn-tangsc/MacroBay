@@ -27,17 +27,39 @@ export type FinishInput = Readonly<{
 export function finishOf(input: FinishInput): GroupTaskFinish | undefined {
   const reported = reportedFinishOf(input.run.workKey)
   if (reported !== undefined) {
-    input.log?.('info', 'post-generation-reported-finished', { source: 'reported', status: reported.status })
+    // 推送内容与「上报」合并（用户 2026-12-14）：成稿早在记录里，不要再让它重贴一遍正文。
+    const title = postGenerationTitleOf(input.run, input.material)
+    const body = postGenerationBodyOf(input.run, { delivered: true, failureDetail: reported.detail })
+    const hasDraft = title.trim() !== '' && body.trim() !== ''
+    if (reported.status === 'succeeded' && !hasDraft) {
+      // 上报成功却没有成稿：按失败收口，别推一条空稿。
+      input.log?.('warn', 'post-generation-reported-finished', { source: 'reported', status: 'succeeded', pushSource: 'none', problem: 'no-post' })
+      return { status: 'failed', detail: '上报成功但没有成稿', push: { title: title.trim() === '' ? input.material.title : title, body: '上报成功但没有成稿' } }
+    }
+    /**
+     * 上报方自己写好的成品优先（用户 2026-12-14）：它就是最终稿，逐字发出去，不再拿记录里的旧版。
+     * 记一行日志写清「内容来源=explicit」，回查时能分清是谁定的稿。
+     */
+    const explicit = reported.post
+    if (explicit !== undefined && explicit.body.trim() !== '') {
+      input.log?.('info', 'post-generation-reported-finished', { source: 'reported', status: reported.status, pushSource: 'explicit' })
+      return {
+        status: reported.status,
+        detail: reported.detail,
+        push: { title: explicit.title.trim() === '' ? title : explicit.title, body: explicit.body }
+      }
+    }
+    const pushSource = reported.status === 'succeeded' ? 'record' : 'detail'
+    input.log?.('info', 'post-generation-reported-finished', { source: 'reported', status: reported.status, pushSource })
     return {
       status: reported.status,
       detail: reported.detail,
-      push: reported.push ?? {
-        title: postGenerationTitleOf(input.run, input.material),
-        body: postGenerationBodyOf(input.run, { delivered: reported.status === 'succeeded', failureDetail: reported.detail })
-      }
+      push: reported.status === 'succeeded'
+        ? { title, body }
+        : { title, body: reported.detail }
     }
   }
-  input.log?.('info', 'post-generation-reported-finished', { source: 'auto' })
+  input.log?.('info', 'post-generation-reported-finished', { source: 'auto', pushSource: 'record' })
   return businessFinishOf({
     run: input.run,
     final: input.final,
