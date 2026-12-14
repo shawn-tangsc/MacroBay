@@ -461,11 +461,11 @@ export function NewsAnalysisDetailContent(props: Readonly<{
   )
 
   if (data.object === undefined && data.verdict === undefined) {
-    return <p className="zodiac-hall__na-empty">{text.emptyAll}</p>
+    return <div className="zodiac-hall__na-scope"><p className="zodiac-hall__na-empty">{text.emptyAll}</p></div>
   }
 
   return (
-    <>
+    <div className="zodiac-hall__na-scope">
       {(
         <section className="zodiac-hall__na-hero">
           {data.object === undefined ? null : (
@@ -493,6 +493,6 @@ export function NewsAnalysisDetailContent(props: Readonly<{
       {qaBlock}
       {dataBlock}
       {metaBlock}
-    </>
+    </div>
   )
 }

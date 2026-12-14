@@ -3,7 +3,14 @@
 
 /* 主标题与参考页（发稿单详情）同规格：17 / 1.45 / 500。平台没有 17 这一档，
    所以按参考页的做法在根部声明一处局部尺寸，文件内只用 var()。 */
-.zodiac-hall__na-title-scope { --na-fs-title: 17px; }
+.zodiac-hall__na-scope {
+  --na-fs-title: 17px;
+  /* 正文行高只这一处（与参考页 1.62 同档）；标题行高 1.45 属标题规格，单独保留。 */
+  --na-lh-body: 1.62;
+}
+
+/* 容器宽度说明：这里是**宽容器**（殿抽屉 520，原型 520）；舆情卡片那套是**窄容器**（≤360），
+   两套阈值各自服务自己的容器，不合并。 */
 
 .zodiac-hall__na-hero { padding: 12px 0 10px; border-bottom: 1px solid var(--border); }
 .zodiac-hall__na-object { margin: 0; font-size: var(--na-fs-title); font-weight: 500; line-height: 1.45; color: var(--text); }
@@ -17,7 +24,7 @@
 .zodiac-hall__na-block:last-of-type { border-bottom: 0; }
 .zodiac-hall__na-label { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: var(--font-body, 12px); font-weight: 600; color: var(--text); }
 .zodiac-hall__na-count { font-weight: 400; font-size: var(--font-meta, 11px); color: var(--muted); }
-.zodiac-hall__na-text { margin: 0; font-size: var(--font-body, 12px); line-height: 1.75; color: var(--text); }
+.zodiac-hall__na-text { margin: 0; font-size: var(--font-body, 12px); line-height: var(--na-lh-body); color: var(--text); }
 .zodiac-hall__na-audience { margin: 6px 0 0; font-size: var(--font-meta, 11px); color: var(--muted); }
 
 /* 量级三字段 */
@@ -49,7 +56,7 @@
 .zodiac-hall__na-qa-more { display: flex; flex-direction: column; gap: 8px; padding: 2px 8px 10px 38px; }
 .zodiac-hall__na-qa-label { font-size: var(--font-meta, 11px); color: var(--muted); }
 .zodiac-hall__na-qa-text { margin: 0; padding: 8px 10px; border-radius: var(--radius-sm, 6px);
-  background: var(--surface-raised, var(--surface-soft)); font-size: var(--font-meta, 11px); line-height: 1.65;
+  background: var(--surface-raised, var(--surface-soft)); font-size: var(--font-meta, 11px); line-height: var(--na-lh-body);
   color: var(--text); white-space: pre-wrap; }
 
 /* 这次怎么跑了 */
