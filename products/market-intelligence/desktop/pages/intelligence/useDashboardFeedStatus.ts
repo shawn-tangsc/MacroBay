@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
+import { usePageActive } from '@platform/ui/shell/PageActivationContext'
+
 import type { CrossAssetSnapshot } from '../../../contracts/crossAssetObservationContracts'
 import type { DashboardFeedStatusView } from '../../../contracts/macro/dashboardFeedStatusContracts'
 import type { createCrossAssetObservationClient } from '../../shared/ipc/crossAssetObservationClient'
@@ -42,6 +44,11 @@ export function useDashboardFeedStatus({ client, crossAssetClient, now = Date.no
   const [attempt, setAttempt] = useState(0)
   const [index, setIndex] = useState<CrossAssetSnapshot>()
   const [indexState, setIndexState] = useState<'loading' | 'ready' | 'unavailable'>('loading')
+  /**
+   * 页签被切走时停表（2026-12-14）：这张表 60 秒一轮，隐藏页签上读出来没人看。
+   * 停表不清 state（切回来仍是上一次的表），重新活动时立刻补一次。
+   */
+  const pageActive = usePageActive()
   useEffect(() => {
     // 没有读口 = 这一份表**读不到**，不是「还在读」。停在 loading 会让上层 `decisionsUsable`
     // 恒为 false，整页一处都不读也不报错——静默停读（今晚 5 条用例被这个形状吃掉过一次）。
@@ -49,6 +56,8 @@ export function useDashboardFeedStatus({ client, crossAssetClient, now = Date.no
       setFeedState('failed')
       return
     }
+    // 没有读口是「读不到」（上面那条），有读口但页签被切走是「先不读」——停表，不落失败。
+    if (!pageActive) return
     let active = true
     let timer: ReturnType<typeof setTimeout> | undefined
     const read = async (): Promise<void> => {
@@ -74,7 +83,7 @@ export function useDashboardFeedStatus({ client, crossAssetClient, now = Date.no
     }
     void read()
     return () => { active = false; clearTimeout(timer) }
-  }, [client, crossAssetClient, attempt])
+  }, [client, crossAssetClient, attempt, pageActive])
   // 沿用上一次成功的表有界限：连续 5 次刷新都没成功（refreshMs × 5）就停止沿用，改整表报错。
   const withinStaleWindow = lastGoodAt.current !== undefined && now() - lastGoodAt.current <= dashboardFeedStatusViewPolicy.refreshMs * 5
   const useLastGood = feedState !== 'ready' && lastGood.current !== undefined && withinStaleWindow

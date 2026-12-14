@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+
+import { usePageActive } from '@platform/ui/shell/PageActivationContext'
 import { withQueryDeadline } from '../../../shared/ipc/queryDeadline'
 
 import type { MacroMarketSnapshotView } from '../../../../contracts/macro/macroMarketSnapshotContracts'
@@ -43,6 +45,11 @@ export function useMacroMarketSnapshot({ client, disabled = false, dollarSourceI
   /** Read synchronously inside the poll's catch: a failed poll may not blank what is on screen. */
   const snapshotRef = useRef<MacroMarketSnapshotView>(undefined)
   const [state, setState] = useState<MacroMarketViewState>('loading')
+  /**
+   * 页签被切走时停表（2026-12-14 22:55 那条 lag）：工作区页签全部常驻挂载，`document.hidden` 只反映窗口。
+   * 停表**不清 state**——切回来屏幕上仍是上一次读数，effect 重跑时立刻补一次。
+   */
+  const pageActive = usePageActive()
   useEffect(() => {
     // 关掉的格不读，也不给结论：停在加载态，表格里那几行由上层整行跳过。
     if (disabled) { setSnapshot(undefined); setState('loading'); return }
@@ -51,6 +58,7 @@ export function useMacroMarketSnapshot({ client, disabled = false, dollarSourceI
       setState('unavailable')
       return
     }
+    if (!pageActive) return undefined
     let active = true
     let timer: ReturnType<typeof setTimeout> | undefined
     /** 首答之前的连续失败数：读口挂了 10 秒期限，但轮询本身不该无限「加载中」。 */
@@ -82,6 +90,6 @@ export function useMacroMarketSnapshot({ client, disabled = false, dollarSourceI
     }
     void poll()
     return () => { active = false; clearTimeout(timer) }
-  }, [client, disabled, dollarSourceId])
+  }, [client, disabled, dollarSourceId, pageActive])
   return { snapshot, state }
 }
