@@ -5,7 +5,7 @@
 市场分析智能体是产品自带的智能体，运行在平台的 Claude Code 运行时上。它读取市场证据，输出
 条件化分析。
 
-![看板与分析智能体读的是同一批证据](../assets/screenshots/dashboard-window-en.png)
+![看板与分析智能体读的是同一批证据](../assets/screenshots/dashboard-window-zh.png)
 
 左边是看板，右边是智能体，两者读的是同一批证据记录。下面的录屏是同一个视图的动态版本：
 

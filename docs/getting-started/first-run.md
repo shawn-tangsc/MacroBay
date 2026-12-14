@@ -27,7 +27,7 @@ Open **Settings → Model Service**.
 The renderer only receives `hasApiKey` and a masked preview after saving. The raw key stays in the
 main process and the platform secret store.
 
-![Model service](../assets/screenshots/settings-en.png)
+![Model service. The screenshot shows the Chinese interface.](../assets/screenshots/settings.png)
 
 ### If the page says the model service is not ready
 

@@ -99,6 +99,7 @@ Windows x64 安装器可构建、可发布，未做真机安装验收（缺 Wind
 - [分析智能体](./product/analyst-agent.zh-CN.md)
 - [多角色协作](./product/agent-team.zh-CN.md)
 - [多 agent 协作聊天室](./product/multi-agent-chat.zh-CN.md)
+- [在手机上跟 AI 交互](./product/mobile-channel.zh-CN.md)
 - [架构](./platform/architecture.zh-CN.md)
 - [路线图](../ROADMAP.zh-CN.md)
 - [Git 工作流](./development/git-workflow.zh-CN.md)

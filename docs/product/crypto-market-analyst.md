@@ -121,7 +121,7 @@ The setting applies immediately; no restart is needed.
 | Authentication error | The proxy requires a username and password | Use a local port without auth, or an address format that carries credentials |
 | Everything fails after changing networks | Corporate network or hotspot blocks the proxy | Move back to a reachable network, or switch to the system proxy |
 
-![Intelligence sources settings](../assets/screenshots/sources-en.png)
+![Intelligence sources settings. The screenshot shows the Chinese interface.](../assets/screenshots/sources.png)
 
 ## 1. Configure the model
 

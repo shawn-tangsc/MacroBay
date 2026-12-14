@@ -32,7 +32,7 @@ Open **Settings → Intelligence Sources**.
 2. Add credentials for any source that requires them.
 3. Keep the default collection presets unless you have a reason to change them.
 
-![Intelligence source configuration](../assets/screenshots/sources-en.png)
+![Intelligence source configuration. The screenshot shows the Chinese interface.](../assets/screenshots/sources.png)
 
 The dashboard only renders panels backed by enabled sources. A missing or disabled source produces an
 explicit gap; it is not silently filled with a neutral value.

@@ -8,7 +8,7 @@ most explanations hand you a conclusion and skip the machinery.
 
 MacroBay shows the machinery.
 
-![The dashboard: numbers with a plain-language note, and an AI conclusion with its conditions](../assets/screenshots/dashboard-window-en.png)
+![The dashboard: numbers with a plain-language note, and an AI conclusion with its conditions. The screenshot shows the Chinese interface.](../assets/screenshots/dashboard-window-zh.png)
 
 ## What "understanding" looks like here
 

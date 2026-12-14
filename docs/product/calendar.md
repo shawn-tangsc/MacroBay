@@ -8,7 +8,7 @@ weeks, the lower half is the release calendar for the current month, and the rig
 watch next and the events of the day. Close it and you are back on the page you came from; the dashboard
 keeps its state.
 
-![Calendar drawer: title, rate expectation, policy path, three core indicator cards and the release calendar for the month](../assets/screenshots/calendar-drawer-en.png)
+![Calendar drawer: title, rate expectation, policy path, three core indicator cards and the release calendar for the month. The screenshot shows the Chinese interface.](../assets/screenshots/calendar-drawer-zh.png)
 
 ## Upper half: policy path and three core indicators
 
@@ -28,7 +28,7 @@ the long run; how the previous meeting split its vote; and the quote and basis â
 range and the as-of time, with a note at the bottom on where these odds come from and why the five buckets
 are normalised by their own sum, which usually runs slightly above 1.
 
-![Policy path detail: current distribution, SEP median path, last decision and the quote basis](../assets/screenshots/calendar-rate-path-en.png)
+![Policy path detail: current distribution, SEP median path, last decision and the quote basis. The screenshot shows the Chinese interface.](../assets/screenshots/calendar-rate-path-zh.png)
 
 ## Lower half: the release calendar for the month
 
@@ -77,7 +77,7 @@ readable from the calendar itself:
 - The table exports to Excel, so checking how many legs a single indicator is fed by does not require
   asking us.
 
-![Mapping rules: code table, unmapped and events tabs, filters by country, tier and official page, and per-row tier, measure, official page and data volume](../assets/screenshots/calendar-mapping-en.png)
+![Mapping rules: code table, unmapped and events tabs, filters by country, tier and official page, and per-row tier, measure, official page and data volume. The screenshot shows the Chinese interface.](../assets/screenshots/calendar-mapping-zh.png)
 
 ## Where the data comes from, and how large it is
 

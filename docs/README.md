@@ -4,7 +4,7 @@
 
 **Turn market information into analysis you can check.**
 
-![MacroBay daily brief: one page, every number with its source and cutoff](./assets/screenshots/brief-hero-en.png)
+![MacroBay daily brief: one page, every number with its source and cutoff. The screenshot shows the Chinese interface.](./assets/screenshots/brief-hero-zh.png)
 
 MacroBay is a local desktop app for reading markets with evidence. Open the dashboard, ask the
 analyst agent what changed, and see the source and time boundary behind each number. It is not a
@@ -112,6 +112,7 @@ time. See [Status and limitations](reference/status-and-limitations.md).
 - [Analyst agent](./product/analyst-agent.md)
 - [How the agents work together](./product/agent-team.md)
 - [Multi-agent chat](./product/multi-agent-chat.md)
+- [Talking to the AI from your phone](./product/mobile-channel.md)
 - [Architecture](./platform/architecture.md)
 - [Roadmap](../ROADMAP.md)
 - [Git workflow](./development/git-workflow.md)

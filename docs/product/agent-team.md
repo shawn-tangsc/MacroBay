@@ -69,7 +69,7 @@ out, and then says what came back. It also handles divination. It is written as 
 life on the street and reads people well. If you want to cast one yourself, there is a small companion page:
 [qifu.tangscsh.workers.dev](https://qifu.tangscsh.workers.dev/) — a web game for casting.
 
-Neither takes one of the twelve slots, and neither writes content for a role.
+Neither takes one of the twelve slots, and neither writes content for a role. The phone route is described in [Talking to the AI from your phone](./mobile-channel.md).
 
 ## The two paths a reader sees
 
