@@ -69,6 +69,63 @@ describe('the three failure notices', () => {
     expect(failureEpisodeRunId([ok(1), ok(2)])).toBeUndefined()
   })
 
+  /**
+   * 2026-12-14 真机：19:49 与 20:23 两次「分析已恢复正常」，而全日志里 `platform.analysis.repeated-failure`
+   * **一次都没发过**（0 条）。文案写着「故障期间发过失败提醒」，读者却从没收到过任何故障提醒——
+   * 恢复通知只能跟在一条真的发过的故障提醒后面，否则就是凭空出现的假消息。
+   */
+  it('announces a recovery only when that episode was worth a failure notice in the first place', () => {
+    // 一场只有 1 次失败的故障（远不够「连续失败」那一档）+ 连续两次成功：不该报恢复。
+    expect(decideAnalysisFailureNotice({ line: 'event', runs: [ok(0), ok(1), failed(2)] }))
+      .toEqual({ kind: 'none' })
+    // 一场够格发过「连续失败」的故障（6 次失败）+ 连续两次成功：报恢复，键是那场第一次失败。
+    const episode = [0, 1, 2, 3, 4, 5].map(failed)
+    expect(decideAnalysisFailureNotice({ line: 'event', runs: [ok(10), ok(11), ...episode] }))
+      .toMatchObject({ kind: 'recovered', episodeRunId: 'run-5' })
+  })
+
+  it('counts the analyses the outage did not generate, instead of always reporting zero', () => {
+    // 故障期间那几次失败都没有产出分析：这个数就是「故障期间有 N 篇分析没有生成」。
+    const episode = [0, 1, 2, 3, 4, 5, 6].map(failed)
+    expect(decideAnalysisFailureNotice({ line: 'event', runs: [ok(10), ok(11), ...episode] }))
+      .toMatchObject({ kind: 'recovered', missingCount: 7 })
+  })
+
+  it('counts only this episode, not every older failure after it', () => {
+    // 2026-12-14 真库形状：昨晚到今早整段旧失败之后隔了一次成功，今天又只有 1 次失败。
+    // 那一场（1 次）既不该报恢复，也不该把旧失败算进「故障期间没有生成」的篇数。
+    const oldBlock = Array.from({ length: 30 }, (_, index) => failed(index + 20))
+    const today = [ok(10), ok(11), failed(0)]
+    expect(decideAnalysisFailureNotice({ line: 'event', runs: [...today, ok(12), ...oldBlock] }))
+      .toEqual({ kind: 'none' })
+    // 同一段旧失败 + 今天这一场够格（6 次）：missing 只数今天这 6 次，不是 36。
+    const qualifying = [ok(10), ok(11), ...[0, 1, 2, 3, 4, 5].map(failed)]
+    expect(decideAnalysisFailureNotice({ line: 'event', runs: [...qualifying, ok(12), ...oldBlock] }))
+      .toMatchObject({ kind: 'recovered', missingCount: 6 })
+  })
+
+  it('allows one notice per episode and per line, never two for the same episode', () => {
+    const episode = [0, 1, 2, 3, 4, 5].map(failed)
+    const recovered = decideAnalysisFailureNotice({ line: 'event', runs: [ok(10), ok(11), ...episode] })
+    // 同一场故障判两次：键相同（平台按这个键去重，只发一条）——这是「同一场只发一条」的机制。
+    expect(analysisFailureNoticeDedupeVars(recovered as never, at(0))).toEqual({ episodeRunId: 'run-5' })
+    expect(analysisFailureNoticeDedupeVars(recovered as never, at(30))).toEqual({ episodeRunId: 'run-5' })
+    // 另一条线、另一场故障：两条各自一条，但键各不相同（各自一条是既定口径，不是去重失效）。
+    const calendar: AnalysisRunOutcome[] = [
+      { ...ok(10), line: 'calendar' },
+      { ...ok(11), line: 'calendar' },
+      ...Array.from({ length: 6 }, (_, index) => ({ ...failed(index), line: 'calendar' as const }))
+    ]
+    const otherLine = decideAnalysisFailureNotice({ line: 'calendar', runs: calendar })
+    expect(otherLine).toMatchObject({ kind: 'recovered', episodeRunId: 'run-5' })
+    // 同一场故障重复判（时间不同也一样）：键相同——平台据此只发一条。
+    expect(analysisFailureNoticeDedupeVars(otherLine as never, at(0)))
+      .toEqual(analysisFailureNoticeDedupeVars(otherLine as never, at(120)))
+    // 换了那场故障第一次失败那一行：键就不同，可以再发一条（不同故障）。
+    expect(analysisFailureNoticeDedupeVars({ kind: 'recovered', line: 'event', episodeRunId: 'run-other', missingCount: 6 }, at(0)))
+      .not.toEqual(analysisFailureNoticeDedupeVars(recovered as never, at(0)))
+  })
+
   it('treats an abandoned attempt as one fact, not a streak', () => {
     expect(decideAttemptAbandoned({ line: 'event', runId: 'run-9', abandon: 'release' }))
       .toMatchObject({ kind: 'attempt-abandoned', runId: 'run-9' })
@@ -112,6 +169,8 @@ describe('the three failure notices', () => {
     // 2026-11-11 的真机追问：正文原来写「可能是模型服务或网络的问题」，而那天的根因是我们自己的
     // 输出校验规则（负号被吃掉）。把责任推给外部，读者会去查网络、重启模型，永远查不到。
     // 这里的判据是**不许猜**：只写事实，原因指向那一次自己的失败说明。
+    // 2026-12-14：次数已从正文退役（`70cce9cc9`，用户定「正文与标题不再出现次数，共 N 次整句退役」），
+    // 所以这里不再断言正文含 6/10；仍钉住「不猜原因」这一条。
     const request = buildAnalysisFailureNoticeRequest(
       { kind: 'repeated-failure', line: 'event', failures: 6, sample: 10 }, at(0))
     const rendered = request?.rendered
@@ -119,8 +178,6 @@ describe('the three failure notices', () => {
     for (const language of ['zh-CN', 'en-US'] as const) {
       const body = rendered[language]?.body ?? ''
       expect(body, language).not.toBe('')
-      expect(body, language).toContain('6')
-      expect(body, language).toContain('10')
       expect(body, language).not.toMatch(/模型服务|网络|model service|network/iu)
       expect(body, language).toContain(language === 'zh-CN' ? '失败说明' : 'failure note')
     }
