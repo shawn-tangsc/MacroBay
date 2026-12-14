@@ -91,30 +91,61 @@ function sources(): ProducerGateSource[] {
  * `EVENT_IDS.xxx` 这种常量成员 → 映射查不到 → 判成「没有提交点」。门禁**少报时是绿的**，
  * 所以种子必须去掉、只认声明——这条有反向实测钉住（摘掉一条声明的解析，门禁必须红）。
  */
-function declaredEventIds(list: readonly ProducerGateSource[]): Set<string> {
-  const ids = new Set<string>()
-  for (const source of list) {
-    const code = stripComments(source.content)
-    for (const match of code.matchAll(/(?:notificationEvent|declaration)\(\s*'([a-z0-9-]+\.[a-z0-9.-]+)'/gu)) {
-      const id = match[1]
-      if (id !== undefined) ids.add(id)
-    }
-  }
-  return ids
-}
+type ScanIndex = { declared: Set<string>; constants: Record<string, string> }
 
-function idConstants(list: readonly ProducerGateSource[]): Record<string, string> {
-  const approved = declaredEventIds(list)
-  const map: Record<string, string> = {}
+/** 一遍扫完、按来源数组缓存：剥注释与正则扫全树各只做一次（多扫一遍就把这两条用例拖过 5s）。 */
+const scanCache = new WeakMap<readonly ProducerGateSource[], ScanIndex>()
+
+/**
+ * 声明实参允许两种写法：字面量、常量表成员（`notificationEvent(EVENT_IDS.x, …)`）。
+ * 后者不解析就等于「这条事件没登记」——准入集里少了它，它的提交点会被当成非法而丢掉，
+ * 已接好的一条会被判成没人发。所以先收一份「属性名 → 事件 id」的原始映射，再解声明。
+ *
+ * 注意这不是把种子换回批准表：准入仍然**只来自声明调用点**，映射只用来把声明实参
+ * 从 `EVENT_IDS.x` 还原成字符串；没被任何声明点用到的映射项不会让事件进准入集。
+ */
+function scanOf(list: readonly ProducerGateSource[]): ScanIndex {
+  const cached = scanCache.get(list)
+  if (cached !== undefined) return cached
+  const raw = new Map<string, string>()
+  const stripped: string[] = []
   for (const source of list) {
     const code = stripComments(source.content)
+    stripped.push(code)
     for (const match of code.matchAll(/([A-Za-z_$][\w$]*):\s*'([a-z0-9-]+\.[a-z0-9.-]+)'/gu)) {
       const name = match[1]
       const id = match[2]
-      if (name !== undefined && id !== undefined && approved.has(id)) map[name] = id
+      if (name !== undefined && id !== undefined) raw.set(name, id)
     }
   }
-  return map
+  const declared = new Set<string>()
+  for (const code of stripped) {
+    for (const match of code.matchAll(
+      /(?:notificationEvent|declaration)\(\s*(?:'([a-z0-9-]+\.[a-z0-9.-]+)'|([A-Za-z_$][\w$]*)\.([A-Za-z_$][\w$]*))/gu
+    )) {
+      const literal = match[1]
+      const member = match[3]
+      if (literal !== undefined) {
+        declared.add(literal)
+        continue
+      }
+      const resolved = member === undefined ? undefined : raw.get(member)
+      if (resolved !== undefined) declared.add(resolved)
+    }
+  }
+  const constants: Record<string, string> = {}
+  for (const [name, id] of raw) if (declared.has(id)) constants[name] = id
+  const result = { declared, constants }
+  scanCache.set(list, result)
+  return result
+}
+
+function declaredEventIds(list: readonly ProducerGateSource[]): Set<string> {
+  return scanOf(list).declared
+}
+
+function idConstants(list: readonly ProducerGateSource[]): Record<string, string> {
+  return scanOf(list).constants
 }
 
 describe('生产者门禁：登记了就必须有人发', () => {

@@ -3,7 +3,6 @@ import type {
   NotificationSubmitOutcome,
   NotificationSubmitRequest
 } from '@platform/notifications/contracts/notificationContracts'
-import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS as EVENT_IDS } from '../../../contracts/notificationEventKeys'
 import type { RuntimeStateRecord } from '@platform/jobs'
 
 import { isSourceStaleAsOf } from './macroSourceHealth'
@@ -80,11 +79,6 @@ export function silenceWindowFor(sourceId: string, now: string, timeZone: string
 }
 
 export type SourceIssueKind = 'consecutive-failed' | 'stale'
-
-const SOURCE_ISSUE_EVENT_IDS: Readonly<Record<SourceIssueKind, string>> = Object.freeze({
-  'consecutive-failed': EVENT_IDS.sourceConsecutiveFailed,
-  stale: EVENT_IDS.sourceStale
-})
 
 /** 来源采集 job 的 handler id：产品自己的 job 提交也要带它（契约 §3.2）。 */
 const SOURCE_COLLECTION_PRODUCER_ID = 'market-intelligence.collectSource'
@@ -252,6 +246,21 @@ export function createSourceIssueNotifier(deps: SourceIssueNotifierDeps) {
     const sourceName = deps.resolveSourceName?.(input.sourceId) ?? definition?.displayName ?? input.sourceId
     const failures = String(input.consecutiveFailures)
     const outcomes: NotificationSubmitOutcome[] = []
+    /**
+     * 两条事件除 `eventTypeId` 外完全同形，所以载荷抽一份；**事件 id 各自写成字面量**，
+     * 因为它必须能被生产者门禁静态看见（契约 §12.1：一条事件一处字面量，不许从表里查）。
+     */
+    const shared: Omit<NotificationSubmitRequest, 'eventTypeId'> = {
+      producerId: SOURCE_COLLECTION_PRODUCER_ID,
+      // 身份＝事件类型 + 键（键模板在 manifest 里各一条）；变量只给源 id，不拼字符串。
+      dedupeVars: { builder: 'template', vars: { sourceId: input.sourceId } },
+      titleParams: { sourceName, failures },
+      bodyParams: { sourceName, failures },
+      reasonParams: { sourceName, failures },
+      actions: sourceNoticeActions(input.sourceId),
+      deeplink: sourceNoticeDeeplink(input.sourceId),
+      occurredAt: input.now
+    }
     /** 先失败、后陈旧：级联抑制按「已有 active 的根源报警」判，从属先提交就压不住。 */
     for (const kind of kinds) {
       // 诊断：这次为什么判成陈旧、当时各源各静默多久。误报时能一眼分开「周末低产」与「真异常」。
@@ -267,18 +276,14 @@ export function createSourceIssueNotifier(deps: SourceIssueNotifierDeps) {
           ...(deps.silenceHours === undefined ? {} : { sources: deps.silenceHours() })
         })
       }
-      outcomes.push(await deps.submit({
-        eventTypeId: SOURCE_ISSUE_EVENT_IDS[kind],
-        producerId: SOURCE_COLLECTION_PRODUCER_ID,
-        // 身份＝事件类型 + 键（键模板在 manifest 里各一条）；变量只给源 id，不拼字符串。
-        dedupeVars: { builder: 'template', vars: { sourceId: input.sourceId } },
-        titleParams: { sourceName, failures },
-        bodyParams: { sourceName, failures },
-        reasonParams: { sourceName, failures },
-        actions: sourceNoticeActions(input.sourceId),
-        deeplink: sourceNoticeDeeplink(input.sourceId),
-        occurredAt: input.now
-      }))
+      if (kind === 'stale') {
+        outcomes.push(await deps.submit({ eventTypeId: 'market-intelligence.source.stale', ...shared }))
+      } else {
+        outcomes.push(await deps.submit({
+          eventTypeId: 'market-intelligence.source.consecutive-failed',
+          ...shared
+        }))
+      }
     }
     return outcomes
   }

@@ -182,7 +182,9 @@ function pushRequestOf(input: Readonly<{
   const role = allAgentRoles.find((candidate) => candidate.agentId === 'zodiac-snake')
   const headEn = role === undefined || (role.en ?? '') === '' ? head : `${role.emoji ?? ''} ${role.en ?? ''}`.trim() + ' · Newsroom'
   return {
-    eventTypeId: POST_GENERATION_EVENT_TYPE_ID,
+    // 直接写常量表成员：生产者门禁只认「字面量 / 常量表成员」，隔一层 `const` 就判成不可判；
+    // id 的唯一来源仍是 `notificationEventKeys`（`POST_GENERATION_EVENT_TYPE_ID` 只是给用例复用）。
+    eventTypeId: MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.postGenerationResult,
     producerId: 'market-intelligence',
     // 这条线现在是**标准流程**（用户 2026-12-13「还【测试】这个是标准流程了」）：
     // 不再用 test 命名空间，去重键与真实通知同一域；标题里的【测试】与正文首句由签署人从 i18n 文案表撤掉。

@@ -1,6 +1,5 @@
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
-import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS as EVENT_IDS } from '../../../contracts/notificationEventKeys'
 import type { ModuleSignal } from '../../../contracts/moduleSignal'
 import { crossAssetReadingStoryIds, type CrossAssetReadingStoryId } from '../../../contracts/crossAssetReadingStoryCopy'
 import { MARKET_STATE_NOTIFICATION_AGENT_ID, MARKET_STATE_NOTIFICATION_PRODUCER_ID } from './marketStateNotifiers'
@@ -20,7 +19,9 @@ export function buildRegimeChangeRequest(signal: Readonly<Pick<ModuleSignal, 'ru
   if (typeof bucket !== 'string' || bucket === '') return undefined
   if (!(crossAssetReadingStoryIds as readonly string[]).includes(reading)) return undefined
   return {
-    eventTypeId: EVENT_IDS.marketStateRegimeChanged,
+    // 事件 id 写成字面量：构造函数体是生产者门禁找 id 的地方（契约 §12.1），
+    // 隔一层常量表成员它会判成「不可判」。声明仍从 `notificationEventKeys` 取同一个 id。
+    eventTypeId: 'market-intelligence.market-state.regime-changed',
     producerId: MARKET_STATE_NOTIFICATION_PRODUCER_ID,
     sourceAgentId: MARKET_STATE_NOTIFICATION_AGENT_ID,
     dedupeVars: { builder: 'template', vars: { ruleId: signal.ruleId, reading, bucket } },

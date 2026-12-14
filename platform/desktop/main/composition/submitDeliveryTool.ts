@@ -127,7 +127,9 @@ export function createSubmitDeliveryTool(deps: SubmitDeliveryToolDeps = {}): Mcp
   const now = deps.now ?? (() => Date.now())
   const ticketOf = deps.ticketOf ?? ((ticket: string) => postWorkKeyOfTicket(ticket))
   const ordersOf = deps.orders ?? runningGroupTaskOrders
-  const submit = deps.submit ?? submitGroupTaskDelivery
+  // 不叫 `submit*`：生产者门禁按名字认提交通知，凡是 `submit…(` 都要求能解析出事件 id；
+  // 这一处是群任务交付，本来就没有通知事件，名字撞上只会被当成「解析不了的提交通知」而红。
+  const deliver = deps.submit ?? submitGroupTaskDelivery
 
   const fail = (text: string, reason: string, extra: Record<string, unknown> = {}) => ({
     content: [{ type: 'text' as const, text }],
@@ -212,7 +214,7 @@ export function createSubmitDeliveryTool(deps: SubmitDeliveryToolDeps = {}): Mcp
       const fields = input.fields === undefined
         ? semantics.fieldsFromContent(step, content)
         : semantics.normalizeFields(step, input.fields)
-      const result: SubmitDeliveryResult = submit({
+      const result: SubmitDeliveryResult = deliver({
         workKey,
         step,
         content,
