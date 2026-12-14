@@ -32,6 +32,9 @@ export type HostRoomProgressEntry = Readonly<{
   speaking: readonly string[]
 }>
 
+/** 群里的一行消息（宿主 `group-rows` 的 `rows[]`；只取我们要的三样，别的字段原样不动）。 */
+export type HostRoomRow = Readonly<{ speaker: string; text: string; at: string; kind?: string }>
+
 export type HostRoomClient = Readonly<{
   createRoom(input: Readonly<{ name: string; members: readonly string[] }>): Promise<HostRoomResult<Readonly<{ roomId: string; name: string }>>>
   /**
@@ -48,6 +51,18 @@ export type HostRoomClient = Readonly<{
    */
   addMembers?(input: Readonly<{ roomId: string; memberIds: readonly string[] }>): Promise<HostRoomResult<Readonly<{ roomId: string; name: string }>>>
   progress(roomId: string): Promise<HostRoomResult<readonly HostRoomProgressEntry[]>>
+  /**
+   * 按 seq **增量**读群消息（宿主 `group-rows`，channel.js:1265-1276）。
+   *
+   * 为什么需要它（2026-12-15 真机）：`room-progress` 只回**还活着的 round**，round 一结束
+   * 那几条回复就再也读不到了——续单等审稿正好卡在 round 结束之后，永远等不到结论。
+   * 这里读的是宿主那本账（结 round 之后仍在），只读、不写。
+   */
+  rowsSince?(input: Readonly<{ roomId: string; from: number; to?: number }>): Promise<HostRoomResult<Readonly<{
+    rows: readonly HostRoomRow[]
+    open: boolean
+    active: boolean
+  }>>>
   /** 读宿主 state（自测取成员、按群名解析 roomId；只读，不改任何东西）。 */
   readState(): Promise<HostRoomResult<unknown>>
 }>
@@ -163,6 +178,32 @@ export function createHostRoomClient(deps: HostRoomDeps): HostRoomClient {
     },
     async readState() {
       return post('state', {}, (value) => value)
+    },
+    async rowsSince(input) {
+      return post('group-rows', {
+        roomId: input.roomId,
+        from: input.from,
+        ...(input.to === undefined ? {} : { to: input.to })
+      }, (value) => {
+        const record = typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {}
+        const rows = Array.isArray(record.rows) ? record.rows : []
+        return {
+          rows: rows.map((entry) => {
+            const row = typeof entry === 'object' && entry !== null ? (entry as Record<string, unknown>) : {}
+            const name = typeof row.name === 'string' ? row.name : ''
+            const who = typeof row.who === 'string' ? row.who : ''
+            const kind = typeof row.kind === 'string' ? row.kind : ''
+            return {
+              speaker: name !== '' ? name : who,
+              text: typeof row.text === 'string' ? row.text : '',
+              at: String(row.time ?? ''),
+              ...(kind === '' ? {} : { kind })
+            }
+          }),
+          open: record.open === true,
+          active: record.active === true
+        }
+      })
     },
     async progress(roomId) {
       return post('room-progress', { roomId }, (value) => (Array.isArray(value) ? value : []).map((entry) => {

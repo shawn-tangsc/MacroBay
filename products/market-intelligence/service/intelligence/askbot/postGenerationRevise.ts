@@ -119,6 +119,8 @@ export async function runPostRevise(input: PostReviseInput, deps: PostReviseDeps
       deps.log?.('post-revise-wake-failed', { workKey: input.workKey, message: error instanceof Error ? error.message : String(error) })
     }
   }
+  /** 轮询次数：读不到东西时也要能说清「一直在读、读到几行」，别让失败无声（2026-12-15 真机）。 */
+  let polls = 0
   for (;;) {
     if (now() - started >= timeoutMs) {
       const detail = sawReject !== ''
@@ -128,10 +130,15 @@ export async function runPostRevise(input: PostReviseInput, deps: PostReviseDeps
       return { ok: false, reason: 'no-verdict', detail }
     }
     await sleep(pollMs)
+    polls += 1
     const rows = await deps.readRoom(input.roomId)
     if (rows === null) {
-      deps.log?.('post-revise-room-unavailable', { workKey: input.workKey })
+      deps.log?.('post-revise-room-unavailable', { workKey: input.workKey, polls })
       continue
+    }
+    // 读到了但第一轮就是空的：记一条（真机 06:01 那次「读完没结果」就是死在这里看不出来）。
+    if (rows.length === 0 && polls % 30 === 1) {
+      deps.log?.('post-revise-waiting', { workKey: input.workKey, polls, rows: 0 })
     }
     for (const row of rows) {
       const parsed = postOfGroupText(row.text)
@@ -139,6 +146,10 @@ export async function runPostRevise(input: PostReviseInput, deps: PostReviseDeps
       // 新的一版稿（带标记或写手本人发的长文）：平台主动叫审稿，别等写手自己想起来 @。
       if (looksLikeDraftOf(row, parsed.body)) await wakeOnce(parsed.body !== '' ? parsed.body : row.text.trim())
       const verdict = reviseVerdictOf(row.text)
+      // 看到结论就留一行（谁、判成什么、开头 20 字）——判不出时能直接看出是哪一句、为什么。
+      if (verdict !== 'unknown') {
+        deps.log?.('post-revise-review-row', { workKey: input.workKey, verdict, head: row.text.trim().slice(0, 20) })
+      }
       if (verdict === 'reject') sawReject = row.text
       if (verdict !== 'pass') continue
       // 审稿说「发」：此刻的稿就是最终版（最后一次收到的正文/标题）。

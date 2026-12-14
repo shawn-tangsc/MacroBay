@@ -24,6 +24,7 @@ const harness = (input: Readonly<{
   const pushed: Array<{ version: number; title: string }> = []
   const woken: string[] = []
   const handed: Array<{ version: number; title: string; body: string }> = []
+  const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
   let polls = 0
   let nowMs = 0
   const sleeps: number[] = []
@@ -47,10 +48,11 @@ const harness = (input: Readonly<{
       sleep: async (ms) => { sleeps.push(ms); nowMs += ms },
       now: () => nowMs,
       pollMs: 1_000,
-      timeoutMs: input.timeoutMs ?? 10 * MIN
+      timeoutMs: input.timeoutMs ?? 10 * MIN,
+      log: (event, fields) => { logs.push(fields === undefined ? { event } : { event, fields }) }
     }
   )
-  return { result, appended, pushed, handed, woken, sleeps, polls: () => polls }
+  return { result, appended, pushed, handed, woken, sleeps, logs, polls: () => polls }
 }
 
 describe('续单闭环（2026-12-15 真机：写手改完只贴在群里，读者什么都没收到）', () => {
@@ -170,6 +172,39 @@ describe('续单运行时 runPostRevise', () => {
     expect(reviseVerdictOf('结论：不发\n理由：素材不够')).toBe('reject')
     expect(reviseVerdictOf('我再看看')).toBe('unknown')
     expect(postOfGroupText('【标题】新标题\n【正文】正文第一段\n第二段')).toEqual({ title: '新标题', body: '正文第一段\n第二段' })
+  })
+})
+
+describe('2026-12-15 06:01 真机：审稿两行写法（【审正文】/结论：过/理由：…）+ 读完没结果要能诊断', () => {
+  it('两行写法「【审正文】\n结论：过\n理由：…」→ 判过、写第 N+1 版、交给祖师爷', async () => {
+    const draft = '今早 8:30 前还不动，9 点一到，这三只美股 ETF 永续的空头就要被硬生生扣一笔没有上限的钱！😱'
+    const h = harness({
+      rows: (poll) => poll === 1
+        ? [{ speaker: '墨鳞 · 观点评论', text: `【正文】${draft}`, at: 't1' }]
+        : [{
+            speaker: '巳蛇 · 新闻编辑部',
+            text: '【审正文】\n结论：过\n理由：第 41 版原有的 3 处表情位置没有改动；新增的 2 处都在句号之后。',
+            at: 't2'
+          }],
+      push: true
+    })
+    const outcome = await h.result
+    expect(outcome.ok).toBe(true)
+    expect(h.appended).toHaveLength(1)
+    expect(h.appended[0]!.version).toBe(3)
+    expect(h.handed).toEqual([{ version: 3, title: '上一版标题', body: draft }])
+    // 诊断：看得到那一条被判成 pass。
+    expect(h.logs.some((entry) => entry.event === 'post-revise-review-row'
+      && entry.fields?.verdict === 'pass')).toBe(true)
+  })
+
+  it('一直读到空（真机 06:01 那次没有任何日志就停住）→ 留可诊断的等待日志，不假装没事', async () => {
+    const h = harness({ rows: () => [], timeoutMs: 3 * MIN })
+    const outcome = await h.result
+    expect(outcome.ok).toBe(false)
+    expect(h.polls()).toBeGreaterThan(1)
+    expect(h.logs.some((entry) => entry.event === 'post-revise-waiting' && entry.fields?.rows === 0)).toBe(true)
+    expect(h.logs.some((entry) => entry.event === 'post-revise-timeout')).toBe(true)
   })
 })
 
