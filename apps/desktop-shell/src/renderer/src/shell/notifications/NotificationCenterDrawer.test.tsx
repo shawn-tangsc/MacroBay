@@ -7,7 +7,7 @@ import type { NotificationCenterAction, NotificationCenterItem, NotificationUnre
 
 import { platformText } from '../../i18n/platformText'
 
-import { NOTIFICATION_CENTER_PANEL_ID, NotificationCenterDrawer } from './NotificationCenterDrawer'
+import { detailEntryId, NOTIFICATION_CENTER_PANEL_ID, NotificationCenterDrawer } from './NotificationCenterDrawer'
 import { notificationActionTarget } from './notificationActionButton'
 import type { NotificationCenterSource } from './notificationCenterSource'
 
@@ -662,4 +662,51 @@ describe('长正文的展开/收起', () => {
     expect(toggle?.textContent).toBe(english.centerCollapse)
   })
 
+})
+
+describe('没有次数后缀，异常行能点开', () => {
+  it('never renders an occurrence count suffix', async () => {
+    const source = fakeSource({
+      list: async () => ({
+        items: [record({ id: 'merged-1', occurrenceCount: 7, body: '正文一'.repeat(60), category: 'failure' })]
+      })
+    })
+    await mount(source)
+    const text = rows()[0]?.textContent ?? ''
+    // 2026-12-12 用户明确不要次数：数据字段留着排查，界面上一个字都不显示。
+    expect(text).not.toContain('×')
+    expect(text).not.toMatch(/×\s*7|\b7\s*次/)
+  })
+
+  it('gives a failure without a poster a detail entry that opens inline in the drawer', async () => {
+    const source = fakeSource({
+      list: async () => ({
+        items: [
+          record({
+            id: 'failed-1',
+            category: 'failure',
+            body: '消息中心这一条没内容',
+            reason: '读者订阅了这个事件',
+            delivery: {},
+            actions: []
+          })
+        ]
+      })
+    })
+    await mount(source)
+    const entry = document.getElementById(detailEntryId('failed-1'))
+    expect(entry).not.toBeNull()
+    await act(async () => entry!.click())
+    // 点开是同一只抽屉换内容：能读到原因，而不是新开一个窗口。
+    const reason = document.body.querySelector('.notification-detail__reason')
+    expect(reason?.textContent).toBe('读者订阅了这个事件')
+  })
+
+  it('does not give a normal record a detail entry: it has nothing more to say', async () => {
+    const source = fakeSource({
+      list: async () => ({ items: [record({ id: 'normal-1', category: 'reminder', body: '常态', actions: [] })] })
+    })
+    await mount(source)
+    expect(document.getElementById(detailEntryId('normal-1'))).toBeNull()
+  })
 })

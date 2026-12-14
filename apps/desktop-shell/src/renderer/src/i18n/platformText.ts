@@ -1350,7 +1350,6 @@ export type PlatformText = {
     centerRecordedGroup: string
     centerExpand: string
     centerCollapse: string
-    centerMergedCount: (count: string) => string
     centerEmptyHint: string
     centerStaleNotice: string
     centerReload: string
@@ -2841,7 +2840,6 @@ export const platformText: Record<AppLanguage, PlatformText> = {
       centerRecordedGroup: '仅记录',
       centerExpand: '展开',
       centerCollapse: '收起',
-      centerMergedCount: (count) => `×${count}`,
       centerEmptyHint: '失败与系统问题会出现在这里。',
       centerStaleNotice: '刚才没能刷新，下面是上次读到的内容。',
       centerReload: '重新加载',
@@ -4319,7 +4317,6 @@ export const platformText: Record<AppLanguage, PlatformText> = {
       centerRecordedGroup: 'Recorded only',
       centerExpand: 'Show more',
       centerCollapse: 'Show less',
-      centerMergedCount: (count) => `×${count}`,
       centerEmptyHint: 'Failures and system problems will appear here.',
       centerStaleNotice: 'Could not refresh — showing what was read last time.',
       centerReload: 'Reload',

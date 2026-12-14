@@ -67,6 +67,8 @@ export function NotificationDetailView(props: Readonly<{
       </div>
       <p className="notification-detail__meta">{formatTime(props.item.createdAt)}</p>
       {props.item.body === '' ? null : <p className="notification-detail__body">{props.item.body}</p>}
+      {/* 为什么推了：异常条目点开必须能看到原因，否则「点开」只多看一眼标题。 */}
+      {props.item.reason === undefined ? null : <p className="notification-detail__reason">{props.item.reason}</p>}
 
       {showDelivery ? (
         <section className="notification-detail__delivery">

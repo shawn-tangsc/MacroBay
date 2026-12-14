@@ -53,3 +53,11 @@
   gap: 8px;
   padding-top: 4px;
 }
+
+/* 「为什么推了」：比正文轻一档，读者先看正文，再决定要不要读原因。 */
+.notification-detail__reason {
+  margin: 6px 0 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+}
