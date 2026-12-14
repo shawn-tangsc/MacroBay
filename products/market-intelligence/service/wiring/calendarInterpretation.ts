@@ -12,6 +12,10 @@ import { interpretationFactsOfEvent }
 import type { StructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
 import { createWorkLogWritePoints, type WorkLogWritePoints } from '../intelligence/store/workLogWritePoints'
 import { createWorkLogStore } from '../intelligence/store/workLogStore'
+import { createCalendarInterpretationOnRelease, calendarBackfillLogFields }
+  from '../intelligence/macro-calendar/interpretation/calendarEventInterpretationBackfillJob'
+import { setCalendarInterpretationReleaseRunner }
+  from '../intelligence/macro-calendar/interpretation/calendarInterpretationReleaseBridge'
 import {
   readCalendarInterpretation, recordCalendarInterpretationDelivered
 } from '../intelligence/macro-calendar/interpretation/calendarEventInterpretationStore'
@@ -200,6 +204,23 @@ export function wireMacroCalendarEventInterpretation(deps: Readonly<{
     }),
     now
   })
+  /**
+   * **把「发布到点」那一下接到解读上**（用户 2026-12-15：第一时间拿到最新发布的解读）。
+   *
+   * 晚期绑定：播报那一拍只喊一声（`runCalendarInterpretationRelease`），这里挂上真正的运行器。
+   * **绝不挂通用值写入口**——网上补值也走值写入，挂在那儿就会「补到一个值 → 冒出一条解读」，
+   * 正是用户说的「解读是解读，补值是补值」。窗口仍是 45 分钟（`releaseWindowMs` 默认值），
+   * 老场次进不来；一份发布仍只主指标一条（`collapseToOnePerRelease`）。
+   */
+  if (deps.readLocale !== undefined && deps.queryMonth !== undefined) {
+    const onRelease = createCalendarInterpretationOnRelease({
+      readEffectiveMonth: effectiveMonthReaderOf(deps.queryMonth),
+      interpretation, now, readLocale: deps.readLocale,
+      ...(deps.log === undefined ? {} : { log: (line) => deps.log!('info', line.marker, calendarBackfillLogFields(line)) })
+    })
+    setCalendarInterpretationReleaseRunner(() => onRelease.runOnce(),
+      (event, fields) => deps.log?.('warn', event, fields))
+  }
   return interpretation
 }
 

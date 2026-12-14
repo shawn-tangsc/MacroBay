@@ -89,6 +89,14 @@ export type CalendarEventReminderDeps = Readonly<{
   hasBroadcastRecorded?: (idPrefix: string) => boolean
   /** 选「前一天 20:00」用的本地时刻（读者时区）；缺省用 `timeZone` 现算。 */
   localClock?: (nowIso: string, timeZone: string) => Readonly<{ hour: number; day: string }>
+  /**
+   * **发布到点那一刻的一次回调**（2026-12-15：解读的自动触发挂在这条链上）。
+   *
+   * 只在这一拍**确实有刚到的发布**时调（本拍读到的发布里，有 `scheduledAt` 落在最近一拍内）；
+   * 不扫历史、不等别的定时器。解读那边自己还有 45 分钟窗，这里是「发布到了」的那一下。
+   * 不接＝没有这条链（测试与演示装配），**不影响播报**。
+   */
+  onReleaseLanded?: () => void
 }>
 
 export type CalendarEventReminderRunResult = Readonly<{
@@ -203,6 +211,18 @@ export function registerCalendarEventReminderJob(
     const settings = read.settings
     // 读不到就是读不到：不发、记具名原因，**不许**说成「接下来没有要关注的发布」。
     const eventsRead = settings.enabled ? deps.readEvents() : ({ state: 'available', events: [] } as const)
+    /**
+     * **发布到点 → 解读**：这一拍读到的事件里有「刚过去一拍之内」的发布，就把这一下交给解读链。
+     * 只在这一拍、不补历史：早于这一拍的场次不会因为这句话被重新捡起来（解读侧另有 45 分钟窗）。
+     */
+    if (eventsRead.state === 'available' && deps.onReleaseLanded !== undefined) {
+      const nowMs = Date.parse(deps.now())
+      const justLanded = eventsRead.events.some((event) => {
+        const at = event.scheduledAt === undefined ? Number.NaN : Date.parse(event.scheduledAt)
+        return Number.isFinite(at) && Number.isFinite(nowMs) && nowMs - at >= 0 && nowMs - at <= 5 * 60_000
+      })
+      if (justLanded) deps.onReleaseLanded()
+    }
     if (eventsRead.state === 'unavailable') {
       deps.log?.({ kind: 'skipped', reason: 'calendar-unreadable', count: 1 })
       return { submitted: [], skipped: { 'calendar-unreadable': 1 } }

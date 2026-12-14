@@ -8,6 +8,8 @@ import { marketCalendarPublicPolicy } from '../../contracts/macro/marketCalendar
 import { eventTypeNameByCode, nameByMetricKey, nameForMetricKey, registeredSourceIdentityName }
   from '../intelligence/macro-calendar/marketCalendarCodeNames'
 import { isDecisionEventMetricKey } from '../intelligence/macro-calendar/marketCalendarTierVisibility'
+import { runCalendarInterpretationRelease }
+  from '../intelligence/macro-calendar/interpretation/calendarInterpretationReleaseBridge'
 import { createStandardMonthPageReader } from '../intelligence/macro-calendar/marketCalendarStandardMonthPage'
 import { readReadyInterpretationText } from '../intelligence/macro-calendar/interpretation/calendarEventInterpretationStore'
 import type { WorkLogWritePoints } from '../intelligence/store/workLogWritePoints'
@@ -398,7 +400,13 @@ export function wireCalendarReadings(input: Readonly<{
     interpretationTextOf: (eventKey, language) => readReadyInterpretationText(input.database, { eventKey, locale: language }),
     // 单档错过补 `skipped` 行之前先问「这一批记过没有」（已发过的档位不再补「错过」）。
     hasBroadcastRecorded: (idPrefix) => broadcastLog.hasAnyFor(idPrefix),
-    readOptionExpiryDayList: optionExpiryDayList })
+    readOptionExpiryDayList: optionExpiryDayList,
+    /**
+     * **发布到点那一刻喊一声解读**（用户 2026-12-15：「第一时间拿到最新发布的解读」）。
+     * 只在这一拍确实有刚到的发布时被调用（判据在作业里），解读侧再按 45 分钟窗与主指标折叠出稿。
+     * 走晚期绑定：解读服务在这之后才装配好，没挂就等于没有这条链。
+     */
+    onReleaseLanded: () => runCalendarInterpretationRelease() })
   /**
    * 手动触发丑牛播报（用户 2026-12-04）：与自动播报**同一份 readEvents**，所以「同一场发布」
    * 两边看到的是同一行、同一份措辞；手动那条只送手机、不占自动播报的键。

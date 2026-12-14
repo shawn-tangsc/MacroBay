@@ -77,10 +77,14 @@ const EXPECTED_HANDLER_IDS: readonly string[] = [
   'market-intelligence.analysisSessionSlots',
   'market-intelligence.archiveCompaction',
   'market-intelligence.assessChangedItems',
-  // AI 解读的后端补生成（高档「已发布且有实际值」才挑，10 分钟一轮、一轮上限 3）：
-  // 注册在 boot 主 runtime 上，漏登记＝这条作业第一次跑才会炸。
-  'market-intelligence.calendar-event-interpretation',
+  // AI 解读的「补生成」作业已撤（用户 2026-12-15：「我不需要你补生成」）：
+  // 自动解读改由「发布到点」那条链触发（播报那一拍），不再有独立作业——这一格里不该出现它。
   'market-intelligence.calendar-event-reminder',
+  // 下面三条是**HEAD 上已注册**、而这份快照当初漏登记的（2026-12-15 补）：
+  // 快照的价值是「缺/多皆空」，不是「恰好我记得的那几条」。
+  'market-intelligence.marketStateWeekly',
+  'market-intelligence.refreshMacroCalendar.webEvidence',
+  'platform.groupTaskMonitor',
   'market-intelligence.calendar-integrity-audit',
   // 日历发布分析：发布时写待跑行、到点由一分钟扫描入队（2026-11-27 接上）。
   'market-intelligence.calendarReleaseAnalysis',
@@ -170,6 +174,8 @@ describe('boot 级 job handler 表面快照', () => {
     const missing = EXPECTED_HANDLER_IDS.filter((id) => !actual.includes(id))
     const extra = actual.filter((id) => !EXPECTED_HANDLER_IDS.includes(id))
     expect({ missing, extra }).toEqual({ missing: [], extra: [] })
-    expect(actual).toEqual([...EXPECTED_HANDLER_IDS])
+    // **集合相等**，不比注册顺序：快照要钉的是「哪些 handler 在」，顺序属于装配实现细节，
+    // 换个注册先后就红会把这条判据变成噪声。
+    expect([...actual].sort()).toEqual([...EXPECTED_HANDLER_IDS].sort())
   })
 })

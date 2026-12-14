@@ -109,6 +109,11 @@ export function registerCalendarEventReminder(input: Readonly<{
   hasBroadcastRecorded?: (idPrefix: string) => boolean
   /** 按（事件键, 语言）取已出稿的解读正文（用户 2026-12-11）：不传＝这一路没接，不带解读也不写占位。 */
   interpretationTextOf?: (eventKey: string, language: 'zh-CN' | 'en-US') => string | undefined
+  /**
+   * **发布到点那一刻的一次回调**（用户 2026-12-15）：解读的自动触发挂在这条链上，不挂通用值写入口。
+   * 只在「这一拍确实有刚到的发布」时被调用；不传＝没有这条链，播报照跑。
+   */
+  onReleaseLanded?: () => void
 }>): CalendarEventReminderWiring {
   const now = input.now ?? (() => new Date().toISOString())
   const settings = input.settings
@@ -214,6 +219,7 @@ export function registerCalendarEventReminder(input: Readonly<{
     readDayTypeSources: createDayTypeSourceReader(input),
     ...(input.recordBroadcast === undefined ? {} : { recordBroadcast: input.recordBroadcast }),
     ...(input.interpretationTextOf === undefined ? {} : { interpretationTextOf: input.interpretationTextOf }),
+    ...(input.onReleaseLanded === undefined ? {} : { onReleaseLanded: input.onReleaseLanded }),
     log: (line) => {
       console.log(JSON.stringify({ marker: 'MI_CALENDAR_REMINDER', ...line }))
     }
