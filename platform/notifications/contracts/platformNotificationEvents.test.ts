@@ -18,7 +18,8 @@ import {
 describe('platform notification event declarations', () => {
   it('every platform declaration has an approval of its own', () => {
     const ids = PLATFORM_NOTIFICATION_EVENTS.map((event) => event.id)
-    expect(ids).toHaveLength(16)
+    // 2026-12-15 少一条：额度用尽事件随额度功能整体退役（8b2181361）。
+    expect(ids).toHaveLength(15)
     for (const id of ids) {
       expect(id.startsWith('platform.'), id).toBe(true)
       // 遍历声明去查批准，不数字数：数字对不上时它不再证明任何事（架构师口径）。

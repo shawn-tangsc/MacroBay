@@ -104,18 +104,6 @@ export const PLATFORM_NOTIFICATION_EVENTS: readonly NotificationEventDeclaration
     dedupeUnit: 'condition',
     conditionWindowMs: 86_400_000
   }),
-  // P3 分析额度用尽：同一天只发一次，不随每次被拒重复。
-  declaration('platform.analysis.quota-exhausted', {
-    category: 'needs-action',
-    requiresUserAction: false,
-    requestedDisruptionLevels: ['toast'],
-    // 额度用尽是当日状态：按天一条，跨天是新状态（不是同一条一直挂着）。
-    dedupeKeyTemplate: 'quota-exhausted:{date}',
-    dedupeUnit: 'occurrence',
-    // 两个闸门各有一个原因码，正文按「哪个闸门拒的」选变体：按线拒绝说线名，全局兜底不带线名
-    // （否则读者一算就不平）。路由表不动：同一条事件、同一档打扰。
-    bodyVariants: ['line', 'global']
-  }),
   // P4a 供应商凭据失效：同一供应商 1 小时内合并；恢复是独立事件，不改这条的正文。
   declaration('platform.provider.credential-invalid', {
     category: 'needs-action',
@@ -238,7 +226,6 @@ export const PLATFORM_NOTIFICATION_EVENTS: readonly NotificationEventDeclaration
 export const PLATFORM_NOTIFICATION_APPROVALS: Readonly<Record<string, NotificationEventPolicyEntry>> = Object.freeze({
   'platform.job.failed-terminal': { approvedDisruptionLevels: ['center', 'toast', 'desktop'], approvedBypassQuietHours: false },
   'platform.job.repeated-failed': { approvedDisruptionLevels: ['center', 'toast', 'desktop'], approvedBypassQuietHours: false },
-  'platform.analysis.quota-exhausted': { approvedDisruptionLevels: ['center', 'toast', 'desktop'], approvedBypassQuietHours: false },
   'platform.ai.model-call-failed': { approvedDisruptionLevels: ['center', 'toast', 'desktop'], approvedBypassQuietHours: false },
   'platform.interface.call-failed': { approvedDisruptionLevels: ['center', 'toast', 'desktop'], approvedBypassQuietHours: false },
   'platform.provider.credential-invalid': { approvedDisruptionLevels: ['center', 'toast', 'desktop'], approvedBypassQuietHours: false },

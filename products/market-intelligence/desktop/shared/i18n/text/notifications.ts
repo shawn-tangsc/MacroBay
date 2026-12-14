@@ -185,10 +185,6 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [TITLE(IDS.postGenerationResult)]: '帖子生成结果 · {title}',
     [BODY(IDS.postGenerationResult)]: '{body}',
     [REASON(IDS.postGenerationResult)]: '生成帖子的一次结果。',
-    // 意图不明确时问读者一句（用户 2026-12-13）：问题原样带出，不改写；读者不回就不开工。
-    [TITLE(IDS.postGenerationClarification)]: '生成帖子前需要你确认一句',
-    [BODY(IDS.postGenerationClarification)]: '{question}',
-    [REASON(IDS.postGenerationClarification)]: '你回答之后才会开工。',
 
     // N12：信号唤起的那次分析出结论。正文由源头拼成品（结论一句 + 半句理由），这张表只是旧记录的回退句。
     [TITLE(IDS.analysisConclusion)]: '分析结论',
@@ -337,10 +333,6 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [TITLE(IDS.postGenerationResult)]: 'Post generation result · {title}',
     [BODY(IDS.postGenerationResult)]: '{body}',
     [REASON(IDS.postGenerationResult)]: 'One generated-post result.',
-    // Ask the reader one question when the intent is ambiguous; the question is passed through verbatim.
-    [TITLE(IDS.postGenerationClarification)]: 'One quick confirmation',
-    [BODY(IDS.postGenerationClarification)]: '{question}',
-    [REASON(IDS.postGenerationClarification)]: 'It starts only after your answer.',
 
     [TITLE(IDS.analysisConclusion)]: 'Analysis conclusion',
     [BODY(IDS.analysisConclusion)]: 'The conclusion from this analysis is ready.',

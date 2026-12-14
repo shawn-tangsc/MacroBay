@@ -323,17 +323,6 @@ export const marketIntelligenceProductManifest = {
       dedupeUnit: 'occurrence',
       requestedBypassQuietHours: false
     }),
-    // 「生成帖子」意图不明确时问读者一句（用户 2026-12-13）：祖师爷不猜、不默认、不自己挑一条新闻。
-    // 只申请手机一档；要读者回一句才继续，所以 `requiresUserAction` 为真。
-    notificationEvent('market-intelligence.post-generation.clarification', {
-      category: 'needs-action',
-      body: true,
-      requiresUserAction: true,
-      requestedDisruptionLevels: ['channel'],
-      dedupeKeyTemplate: 'clarification:{questionId}',
-      dedupeUnit: 'occurrence',
-      requestedBypassQuietHours: false
-    }),
     // N12：信号唤起的那次分析给出结论。只在这一条路径发，手动与日报都不发。
     // 去重键只用触发键与截止时刻——同一份证据重跑会换 runId，带上它读者会收到两条同样的结论。
     // 手机那一档按次收窄：同向收窄到只进中心，反向或新信息不传、按批准表全档（字段

@@ -70,8 +70,6 @@ describe('market-intelligence approvals', () => {
       // 生成帖子（用户 2026-12-13 要求推手机并标明测试）：读者按一次、推一条，去重键 runAt，
       // 重跑算新的一次；标题带【测试】。
       'market-intelligence.post-generation.result',
-      // 意图不明确的提问（2026-12-13）：问读者一句才继续，去重键 questionId，一次一条。
-      'market-intelligence.post-generation.clarification',
       // 市场状态换人（2026-11-30 产品经理签，`69a7bfc65`）：这是市场事实变了（谁在领涨），与
       // signal 同类；判据限死两种交叉、同拍同对一条、日限 12，噪声有上限。不批桌面、不批提示。
       // 环境档变了（签署人 2026-12-13 签）：读者做日内交易，档位一变要当场知道——批手机。
@@ -96,8 +94,6 @@ describe('market-intelligence approvals', () => {
       'market-intelligence.analysis.conclusion',
       // 生成帖子（2026-12-13）：同属「读者按出来的一次结果」，中心 + 手机，不弹提示。
       'market-intelligence.post-generation.result',
-      // 意图不明确的提问（2026-12-13）：要读者回一句，中心 + 手机，不弹提示。
-      'market-intelligence.post-generation.clarification',
       // 分析没跑成（2026-11-18）：只批中心——不进桌面、不进手机，提示那一格没有获批。
       'market-intelligence.analysis.failed',
       // R42（2026-11-18）：资金面读数变了，只批中心 + 提示弹框；toast 那一格没批。

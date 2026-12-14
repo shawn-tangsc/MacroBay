@@ -40,7 +40,6 @@ describe('platform approvals', () => {
     expect(ids.filter((id) => approved[id]!.approvedDisruptionLevels.includes('desktop'))).toEqual([
       'platform.job.failed-terminal',
       'platform.job.repeated-failed',
-      'platform.analysis.quota-exhausted',
       // 2026-12-11 用户点名要的两条：AI 模型调用失败、外部接口调用失败（顺序与批准表一致）。
       'platform.ai.model-call-failed',
       'platform.interface.call-failed',

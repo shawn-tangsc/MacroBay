@@ -90,7 +90,6 @@ export function notificationEventVariantKey(eventTypeId: string, variant: string
  */
 export const ANALYSIS_NOTIFICATION_EVENT_IDS = Object.freeze({
   manualFailed: 'platform.analysis.manual-failed',
-  quotaExhausted: 'platform.analysis.quota-exhausted',
   repeatedFailure: 'platform.analysis.repeated-failure',
   attemptAbandoned: 'platform.analysis.attempt-abandoned',
   recovered: 'platform.analysis.recovered'
@@ -139,13 +138,6 @@ export const MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS = Object.freeze({
    * （`已结论：不继续 · 理由`），不算失败也不重派。不穿免打扰。
    */
   postGenerationResult: 'market-intelligence.post-generation.result',
-  /**
-   * 「生成帖子」意图不明确时，祖师爷推一条问题给读者（用户 2026-12-13）。
-   *
-   * 一条问题一条通知：`clarification:{questionId}` 一次一条。**读者不回就不开工**——不猜、不默认、
-   * 不自己挑一条新闻；问题原文原样上手机，不改写。
-   */
-  postGenerationClarification: 'market-intelligence.post-generation.clarification',
   /**
    * 分析没跑成（2026-11-17 用户「失败了，怎么不报应用内通知出来」）。
    *

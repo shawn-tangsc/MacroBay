@@ -94,15 +94,16 @@ describe('可选段：拿不到就整段消失，不整条降级', () => {
   })
 
   it('参数缺失（必填也一样）只丢那一格，不整条降级', () => {
-    const requiredKey = 'notification.event.platform.analysis.quota-exhausted.body.line'
+    // 夹具用一条仍在用的模板：额度用尽事件 2026-12-15 整体退役后，别再拿它的文案表当锚
+    // （死键留在文案表里只为撑用例，就是下一次「删了还红」的来路）。
+    const requiredKey = 'notification.event.platform.provider.credential-invalid.title'
     const missing = port().resolveDetailed({ scope: 'platform', key: requiredKey }, 'zh-CN')
-    // 模板还在，所以不是兜底句；缺的那两格消失，句子剩下的部分照常。
+    // 模板还在，所以不是兜底句；缺的那一格消失，句子剩下的部分照常。
     expect(missing.text).not.toBeNull()
     expect(missing.text).not.toContain('{')
-    // 2026-12-11 用户要求：正文不写次数，这条模板现在只剩 `{line}` 一个必填格。
-    expect([...missing.missingParams].sort()).toEqual(['line'])
-    expect(port().resolve({ scope: 'platform', key: requiredKey, params: { line: '自动分析' } }, 'zh-CN'))
-      .toContain('自动分析今天的分析额度已经用完')
+    expect([...missing.missingParams].sort()).toEqual(['provider'])
+    expect(port().resolve({ scope: 'platform', key: requiredKey, params: { provider: '示例供应商' } }, 'zh-CN'))
+      .toContain('示例供应商')
   })
 })
 
@@ -117,15 +118,12 @@ describe('参数可以是引用（一层）', () => {
   })
 
   it('引用解析不到只丢那一格，并报出参数名', () => {
-    const requiredKey = 'notification.event.platform.analysis.quota-exhausted.body.line'
-    const params = {
-      used: { ref: { scope: 'job-title' as const, definitionId: 'gone' } },
-      limit: '10'
-    }
+    const requiredKey = 'notification.event.platform.provider.credential-invalid.title'
+    const params = { provider: { ref: { scope: 'job-title' as const, definitionId: 'gone' } } }
     const detailed = port().resolveDetailed({ scope: 'platform', key: requiredKey, params }, 'zh-CN')
-    // `line` 这次也没给：引用解析不到与根本没给，在端口看来都是「这一格缺」。
-    expect([...detailed.missingParams].sort()).toEqual(['line'])
-    expect(detailed.text).toContain('今天的分析额度已经用完')
+    // 引用解析不到与根本没给，在端口看来都是「这一格缺」。
+    expect([...detailed.missingParams].sort()).toEqual(['provider'])
+    expect(detailed.text).toContain('密钥失效了')
     expect(detailed.text).not.toContain('{')
   })
 
@@ -135,9 +133,9 @@ describe('参数可以是引用（一层）', () => {
   })
 
   it('缺参数时报出参数名（`copy-param-missing` 的输入），不许印占位符', () => {
-    const requiredKey = 'notification.event.platform.analysis.quota-exhausted.body.line'
+    const requiredKey = 'notification.event.platform.provider.credential-invalid.title'
     expect([...port().resolveDetailed({ scope: 'platform', key: requiredKey }, 'zh-CN').missingParams].sort())
-      .toEqual(['line'])
+      .toEqual(['provider'])
   })
 
   it('双语快照：按当前语言选；**缺那种语言就按缺参处理，绝不拿另一种顶上**', () => {

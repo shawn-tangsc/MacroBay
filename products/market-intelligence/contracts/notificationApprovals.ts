@@ -3,9 +3,9 @@ import type { NotificationEventPolicyEntry } from '@platform/notifications/contr
 /** 签署人（情报模块产品经理）。改档位只能由签署人改，签名哈希守卫会拦。 */
 export const SIGNED_BY = '情报模块产品经理' as const
 /** 签署日期。 */
-export const SIGNED_AT = '2026-12-13' as const
+export const SIGNED_AT = '2026-12-15' as const
 /** 对 `canonicalApprovalText({ formatVersion: 1, signedBy: SIGNED_BY, signedAt: SIGNED_AT, events })` 的 sha256（UTF-8 字节）。 */
-export const SIGNATURE = 'sha256:9fb8932769cc4cacaee71529b5331fe8e115397eb7dc6bb7c7b0b62f9e5bc756' as const
+export const SIGNATURE = 'sha256:4c1612e2646564aef950150e7beacbe03ea2768df1e5a6435dc72cdefa211911' as const
 
 /**
  * **签署记录（2026-12-13，补签）**：上一份签名停在 2026-12-02（`da35aa88a` 舆情撤强度分档那次），
@@ -120,15 +120,12 @@ export const MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS: Readonly<
    */
   'market-intelligence.post-generation.result': { approvedDisruptionLevels: ['center', 'channel'], approvedBypassQuietHours: false },
   /**
-   * 「生成帖子」意图不明确时的提问（签署人 2026-12-13 签，先声明后签）。
-   *
-   * **批 `center` + `channel`**：问题要在手机上落到读者眼前，中心留痕同给；
-   * **不批 desktop / `toast`**、**不穿免打扰**（凌晨弹出又问不出结果的打扰没有收益）。
-   *
-   * 一句口径写死在这里：**读者没回就不开工**——不许猜、不许默认、不许自己挑一条新闻顶上；
-   * 同一句意图重复触发只问一次（去重键 `clarification:{questionId}`）。
+   * **撤销记录（2026-12-15，Chief 裁，签署人复核）**：`market-intelligence.post-generation.clarification`
+   * 于 2026-12-13（3ae077952）签入——批准、去重键、两语文案齐，但全仓没有任何提交点，
+   * 且「意图不明→问读者」这条链本身没有实现。0.5.0 封版不保留「签了但没实现」的事件：
+   * 声明、批准行、事件 id、两语文案一并退役（先例 5b77fe1eb 舆情提醒）。将来真做这条链时，
+   * 事件与文案一起重新加回来，不靠改本行恢复。
    */
-  'market-intelligence.post-generation.clarification': { approvedDisruptionLevels: ['center', 'channel'], approvedBypassQuietHours: false },
   /**
    * 分析没跑成（2026-11-18 产品经理签署）。
    *
