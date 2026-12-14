@@ -11,6 +11,7 @@
  * 老记录没有结构化字段时才回落到旧解析（`postOf`／`postBodyOfStep`）——**只读侧兜底**，不回写库、
  * 不迁移；`source` 写清这一份是 structured 还是 legacy。
  */
+import { parsedDeliveryFieldsOf } from '../../../contracts/postGenerationDeliveryFields'
 import { postOf } from '../../../contracts/postGenerationPost'
 
 type StepLike = Readonly<{ name: string; data: string; fields?: Readonly<Record<string, unknown>> }>
@@ -25,6 +26,17 @@ const textFieldOf = (step: StepLike | undefined, key: string): string => {
   return typeof value === 'string' ? value.trim() : ''
 }
 
+/**
+ * 结构化字段**读不到时按同一张表从原文回读**（2026-12-15 真机：`标题` 步先 submit 带了
+ * `fields.title`，随后群里那条带【标题】的消息覆盖成 group 步、把 `fields` 丢了；快照只读
+ * `step.fields` 就取到空串，推送回落成新闻原标题）。与 `payload.steps` 的 fieldsOf 完全同一口径。
+ */
+const parsedFieldOf = (step: StepLike | undefined, key: string): string => {
+  if (step === undefined) return ''
+  const parsed = parsedDeliveryFieldsOf(step.name, step.data)?.[key]
+  return typeof parsed === 'string' ? parsed.trim() : ''
+}
+
 /** 结构化标题：去掉首尾 `【标题】` 与空白（技能要求成品行带标记时也能取干净）。 */
 const titleTextOf = (value: string): string => value.replace(/^【标题】\s*/u, '').replace(/\s*【标题】$/u, '').trim()
 
@@ -33,7 +45,12 @@ export function postSnapshotOfRunStepsOf(steps: readonly StepLike[]): PostSnapsh
   const titleStep = stepNamedOf(steps, '标题')
   const reviewStep = stepNamedOf(steps, '审标题')
   const structuredBody = textFieldOf(draftStep, '正文')
-  const structuredTitle = titleTextOf(textFieldOf(reviewStep, 'title')) || titleTextOf(textFieldOf(titleStep, 'title'))
+  const parsedBody = structuredBody === '' ? parsedFieldOf(draftStep, '正文') : ''
+  const titleFromFields = titleTextOf(textFieldOf(reviewStep, 'title')) || titleTextOf(textFieldOf(titleStep, 'title'))
+  // 字段丢了就按同一张表从原文回读（标题那一棒首行就是成品行）；仍取不到才走旧解析。
+  const structuredTitle = titleFromFields
+    || titleTextOf(parsedFieldOf(reviewStep, 'title'))
+    || titleTextOf(parsedFieldOf(titleStep, 'title'))
   // 旧解析只作回落：没有正文步时连它也不用（不许拿标题棒原文当稿子）。
   // 旧记录里审稿那一步可能还叫「审稿」（2026-12-13 之前）：legacy 回落时一并认。
   const legacyReview = reviewStep?.data ?? stepNamedOf(steps, '审稿')?.data ?? ''
@@ -42,13 +59,15 @@ export function postSnapshotOfRunStepsOf(steps: readonly StepLike[]): PostSnapsh
     // 没有正文步（驳回/早停）：正文空；标题只认结构化那条，不去原文里切。
     return { title: structuredTitle, body: '', source: 'structured' }
   }
-  const body = structuredBody !== '' ? structuredBody : (legacy?.body ?? '')
+  const body = structuredBody !== '' ? structuredBody : (parsedBody !== '' ? parsedBody : (legacy?.body ?? ''))
   const usedLegacyBody = structuredBody === ''
-  // 正文是结构化的、标题却没有结构化字段 → 标题给空串（不许切正文首行，也不许回原文里认）。
+  const hasTitleStep = titleStep !== undefined || reviewStep !== undefined || legacyReview !== ''
+  // 正文是结构化的、标题却没有标题步可回读 → 标题给空串（不许切正文首行充当标题）。
   const title = structuredTitle !== ''
     ? structuredTitle
-    : usedLegacyBody ? (legacy?.title ?? '') : ''
-  // 任一回落旧解析＝legacy；成品全从结构化字段来＝structured。
-  const source: PostSnapshot['source'] = usedLegacyBody ? 'legacy' : 'structured'
+    : hasTitleStep ? (legacy?.title ?? '') : ''
+  // 正文或标题任一来自原文回读/旧解析＝legacy；全从结构化字段来＝structured。
+  const titleFromContent = title !== '' && titleFromFields === ''
+  const source: PostSnapshot['source'] = usedLegacyBody || titleFromContent ? 'legacy' : 'structured'
   return { title, body, source }
 }

@@ -59,9 +59,22 @@ describe('payload.post 成品快照（契约 §4.3）', () => {
     expect(steps.find((candidate) => candidate.index === 10)).toBeUndefined()
   })
 
-  it('⑥ 没有正文步 → post.body === ""（不拿标题棒原文当稿子）', () => {
-    expect(postSnapshotOfRunStepsOf([step('标题', '【标题】标题一句')])).toEqual({ title: '', body: '', source: 'structured' })
+  it('⑥ 没有正文步 → post.body === ""（不拿标题棒原文当稿子；标题仍可读但无稿可推）', () => {
+    const post = postSnapshotOfRunStepsOf([step('标题', '【标题】标题一句')])
+    expect(post.body).toBe('')
     expect(postSnapshotOfRunStepsOf([]).body).toBe('')
+  })
+
+  it('⑥b 真机 02:36 形状：标题步先带 fields.title、后被一条 group 消息覆盖丢了 fields；审标题 fields.title=null', () => {
+    // group 覆盖后的步：fields 没了，data 是群里那条【标题】原文（首行就是成品句）。
+    const titleStep = step('标题', '【标题】完了，8:30 后 ETF 永续只许减仓，9 点空头交没上限分红费\n候选1：…\n选：候选1')
+    const reviewStep = { ...step('审标题', '【审标题】\n结论：过，选定的标题是候选1「完了，8:30 后 ETF 永续只许减仓，9 点空头交没上限分红费」'), fields: { title: null } }
+    const draftStep = step('正文', '【正文】\n今早 9 点前不看一眼保证金……', { 正文: '今早 9 点前不看一眼保证金……' })
+    const post = postSnapshotOfRunStepsOf([draftStep, titleStep, reviewStep])
+    expect(post.title).toBe('完了，8:30 后 ETF 永续只许减仓，9 点空头交没上限分红费')
+    expect(post.body).toBe('今早 9 点前不看一眼保证金……')
+    // 标题不是从字段来 → 如实记 legacy（只读兜底，不回写库）。
+    expect(post.source).toBe('legacy')
   })
 
   it('⑦ 推送正文来自 post 快照（notifier 不再自己解析 steps）', async () => {

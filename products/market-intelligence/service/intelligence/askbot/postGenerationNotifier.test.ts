@@ -56,6 +56,32 @@ const runOf = (overrides: Partial<GroupTaskRun> = {}): GroupTaskRun => {
   })
 }
 
+describe('推送形状（2026-12-15 用户：标题要穿过去；第二行加群名）', () => {
+  it('第一行帖子标题、第二行群名、空行、正文', () => {
+    const body = String(postGenerationNotificationOf({ run: runOf(), material, at: 't' }).rendered?.['zh-CN']?.body)
+    const lines = body.split('\n')
+    expect(lines[0]).toBe('优先层也不保本，先看这一刀')
+    expect(lines[1]).toBe(runOf().roomName)
+    // 群名是裸的一行，不加前缀。
+    expect(lines[1]!.startsWith('群名')).toBe(false)
+    expect(body).toContain('\n\n正文第一段。')
+  })
+
+  it('真机 02:36 形状：标题步 fields 被 group 覆盖丢了、审标题 fields.title=null → 推送标题是定稿那句，不是新闻原标题', () => {
+    const base = runOf()
+    const steps = [
+      { at: 't1', actor: '墨鳞 · 观点评论', name: '正文', data: '【正文】\n今早 9 点前不看一眼保证金，做空这三只就该知道怕。', ms: 1, index: 7, fields: { 正文: '今早 9 点前不看一眼保证金，做空这三只就该知道怕。' } },
+      { at: 't2', actor: '墨鳞 · 观点评论', name: '标题', data: '【标题】完了，8:30 后 ETF 永续只许减仓，9 点空头交没上限分红费\n候选1：…\n选：候选1', ms: 1, index: 9 },
+      { at: 't3', actor: '巳蛇 · 新闻编辑部', name: '审标题', data: '【审标题】\n结论：过', ms: 1, index: 10, fields: { title: null } }
+    ]
+    const body = String(postGenerationNotificationOf({ run: { ...base, steps } as typeof base, material, at: 't' }).rendered?.['zh-CN']?.body)
+    const lines = body.split('\n')
+    expect(lines[0]).toBe('完了，8:30 后 ETF 永续只许减仓，9 点空头交没上限分红费')
+    expect(lines[1]).toBe(base.roomName)
+    expect(lines[0]).not.toBe(material.title)
+  })
+})
+
 describe('推送正文只认交付物（2026-12-14 用户：切不穷举所有情况）', () => {
   it('正文那一步带了 fields.正文 → 推送正文就是它，原文里的改动说明/已交都不进稿', () => {
     const messy = [

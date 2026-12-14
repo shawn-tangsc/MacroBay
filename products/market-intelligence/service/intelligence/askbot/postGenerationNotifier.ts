@@ -101,7 +101,15 @@ function renderedBodyOfAt(language: 'zh-CN' | 'en-US', run: GroupTaskRun, materi
   }
   const title = postGenerationTitleOf(run, material)
   const body = postGenerationBodyOf(run, { delivered: true })
-  return [title, body].filter((part) => part.trim() !== '').join('\n\n')
+  /**
+   * 2026-12-15 用户：第二行要群名——这一版十二生肖殿里祖师爷能按群名把信息转回群里。
+   * 形状：帖子标题一行 → 群名一行（裸群名，不加「群名：」前缀）→ 空行 → 正文。
+   */
+  const room = run.roomName.trim()
+  const head = title.trim() === '' ? [] : [title.trim()]
+  if (room !== '') head.push(room)
+  const headText = head.join('\n')
+  return [headText, body.trim()].filter((part) => part !== '').join('\n\n')
 }
 
 export function postGenerationNotificationOf(input: Readonly<{
