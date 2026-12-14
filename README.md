@@ -32,7 +32,7 @@
 </p>
 
 <p align="center">
-  <img src="./docs/assets/screenshots/zodiac-hall-home-zh.jpg" alt="The zodiac hall home screen: a topology of the twelve zodiac roles, each node marked done, running, asleep or not enabled, with the hosts Xiaodaotong, Zushiye and the Snake at the centre; bottom left is the 14-slot role board and today's work log; bottom right is the live ZODIAC-BUS message stream. The screenshot shows the Chinese interface." width="100%">
+  <img src="./docs/assets/screenshots/zodiac-hall-home-zh.jpg" alt="The zodiac hall home screen: a topology of the twelve zodiac roles, with Xiaodaotong (the dispatch hub for roles and posts) at the centre and Zushiye (the outward-facing channels, X and Xiaohongshu) on the right; the Snake, the Goat, the Dragon and the rest each hold a node, and every node is marked running, busy or not enabled; bottom left is the 14-slot role board with today's 97 work records, bottom right is the live ZODIAC-BUS message stream. The screenshot shows the Chinese interface." width="100%">
 </p>
 
 <p align="center">
