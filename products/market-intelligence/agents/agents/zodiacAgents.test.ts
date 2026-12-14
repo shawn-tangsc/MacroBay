@@ -341,11 +341,23 @@ describe('十二生肖智能体', () => {
     // 2026-12-14 这条断言的措辞与技能已不一致（HEAD 上就是红的）：技能把 R120 改成
     // 「表情是情绪的余味，不是内容」，判定没变——按现文断，不删这条判据。
     expect(write).toContain('表情是情绪的余味')
-    // 同一批 2026-12-14 改写的措辞（数量从 3–6 改成 1–3、说法换成「余味」）：判据不动，按现文断。
+    // 用户 2026-12-15 07:28「观点评论文写的时候，适当的加上表情，懂了吗？」：
+    // 口径从「可选、0 个也不退」改成「必须适当加」，且不因超过 3 处退回（12-14 那版作废）。
+    // 断在动作句上，不断「表情」二字——它在三本里出现太多次，断它必假绿。
+    expect(write).toContain('必须适当加表情')
+    expect(write).toContain('通篇没有表情')
+    expect(write).not.toContain('一个都没有不许退')
+    expect(write).not.toContain('表情超过 3 处')
+    const reviewSkill = readFileSync(join(SKILLS_DIR, 'publish-review', 'SKILL.md'), 'utf8')
+    expect(reviewSkill).toContain('通篇没有表情')
+    expect(reviewSkill).not.toContain('一个表情都没有不许退')
+    // 表情口径在 2026-12-15 又改了一次（1–3 处、0 个不退回 → 必须适当加、不硬卡数量）：
+    // 断在新判据上，不把「一篇 **1–3 处**」塞回来保绿——那正是这一轮作废的旧口径。
     expect(write).toContain('不替代表达')
     expect(write).toContain('分析分节换了个脸')
     expect(write).toContain('同一个 emoji 连用三次以上')
-    expect(write).toContain('一篇 **1–3 处**')
+    expect(write).toContain('数量不硬卡')
+    expect(write).not.toContain('一篇 **1–3 处**')
     // 「用 emoji 冒充结构」全文件唯一（审稿对照里是「冒充分节」，不是这句）——删掉它必须红。
     expect(write).toContain('用 emoji 冒充结构')
     // 用户 2026-12-11「五段的骨头＋人写的肉」：开头从具体事与日期进、短判断可单独成段、长短句交替、收在可核节点。
