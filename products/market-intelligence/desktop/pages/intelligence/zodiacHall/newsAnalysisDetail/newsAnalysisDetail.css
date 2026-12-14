@@ -17,8 +17,8 @@
 .zodiac-hall__na-object a { color: var(--text); text-decoration: none; border-bottom: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); }
 .zodiac-hall__na-object a:hover { color: var(--accent); }
 .zodiac-hall__na-object a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
-.zodiac-hall__na-verdict { margin: 6px 0 0; font-size: var(--font-body, 12px); color: var(--text); }
-.zodiac-hall__na-meta-line { margin: 6px 0 0; font-size: var(--font-meta, 11px); color: var(--muted); }
+/* 头部只有两行：标题 + 来源·时间，行距 8px（多行长结论已删，不再挤）。 */
+.zodiac-hall__na-meta-line { margin: 8px 0 0; font-size: var(--font-meta, 11px); color: var(--muted); }
 
 .zodiac-hall__na-block { padding: 10px 0; border-bottom: 1px solid var(--border); }
 .zodiac-hall__na-block:last-of-type { border-bottom: 0; }
@@ -88,3 +88,35 @@
 
 /* 分组常在时的空态句（折叠展开后只有这一行） */
 .zodiac-hall__na-empty { margin: 0; padding: 8px 0; font-size: var(--font-meta, 11px); color: var(--muted); }
+
+/* 折叠外观照发稿单详情页那组覆盖（用户 2026-12-14：同一展示要一样）：
+   只在本页作用域里覆盖，不动共享 collapsibleGroup.css；字号用平台三档，不另立 --xx-fs-*。 */
+.zodiac-hall__na-scope .collapsible-group {
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: none;
+}
+.zodiac-hall__na-scope .collapsible-group .ant-collapse-header {
+  padding: 10px 0;
+  background: none;
+}
+.zodiac-hall__na-scope .collapsible-group__title {
+  color: var(--text);
+  font-size: var(--font-body, 12px);
+  font-weight: 400;
+}
+.zodiac-hall__na-scope .collapsible-group__meta {
+  color: var(--muted);
+  font-size: var(--font-meta, 11px);
+}
+.zodiac-hall__na-scope .collapsible-group__chevron {
+  margin-left: auto;
+  color: var(--muted);
+  transform: rotate(0deg);
+}
+.zodiac-hall__na-scope .collapsible-group__chevron[data-open='true'] {
+  transform: rotate(90deg);
+}
+.zodiac-hall__na-scope .collapsible-group .ant-collapse-content-box {
+  padding: 0 0 12px;
+}

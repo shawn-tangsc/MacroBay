@@ -428,7 +428,6 @@ export function NewsAnalysisDetailContent(props: Readonly<{
                 : <a href={data.object.url} rel="noreferrer" target="_blank">{data.object.title}</a>}
             </h2>
           )}
-          {data.verdict === undefined ? null : <p className="zodiac-hall__na-verdict">{data.verdict.line}</p>}
           {data.object?.meta === undefined ? null : <p className="zodiac-hall__na-meta-line">{data.object.meta}</p>}
         </section>
       )}

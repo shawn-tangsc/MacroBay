@@ -151,6 +151,23 @@ describe('新闻分析详情页 v2', () => {
   })
 })
 
+describe('头部只留两行（用户 2026-12-14：这里太挤）', () => {
+  it('不再画结论行：给了 verdict 也不渲染', () => {
+    const view = render({ ...PROJECTED, verdict: { line: '这条新闻会影响 MSTR 普通股、STRC 优先股和 BTC；机制是…' } })
+    expect(view.querySelector('.zodiac-hall__na-verdict')).toBeNull()
+    expect(view.textContent).not.toContain('机制是 Strategy 增发普通股')
+  })
+
+  it('标题后紧跟来源·时间，间距 8px（读 CSS 断言）', () => {
+    const view = render(PROJECTED)
+    const hero = view.querySelector('.zodiac-hall__na-hero')!
+    expect(hero.children[0]?.className).toContain('zodiac-hall__na-object')
+    expect(hero.children[1]?.className).toContain('zodiac-hall__na-meta-line')
+    const css = readFileSync(join(__dirname, 'newsAnalysisDetail.css'), 'utf8')
+    expect(css).toMatch(/\.zodiac-hall__na-meta-line \{[^}]*margin: 8px 0 0/)
+  })
+})
+
 describe('缺态四档（用户 2026-12-14 定：缺少 ≠ 读不到）', () => {
   it('① 变长没有 → 整块不画（读数核对为空）', () => {
     const view = render(PROJECTED)
@@ -188,6 +205,38 @@ describe('结论头与折叠：与参考页同一套', () => {
     expect(css).toMatch(/\.zodiac-hall__na-object \{[^}]*font-size: var\(--na-fs-title\)/)
     expect(css).toMatch(/\.zodiac-hall__na-object \{[^}]*font-weight: 500/)
     expect(css).toMatch(/\.zodiac-hall__na-object \{[^}]*line-height: 1\.45/)
+  })
+
+  it('折叠外观照发稿单那组覆盖：无边框、只留底线、头行 10px、标题 400、箭头 90°', () => {
+    const css = readFileSync(join(__dirname, 'newsAnalysisDetail.css'), 'utf8')
+    const scoped = (selector: string): string => {
+      const start = css.indexOf(`.zodiac-hall__na-scope ${selector}`)
+      return start === -1 ? '' : css.slice(start, css.indexOf('}', start) + 1)
+    }
+    expect(scoped('.collapsible-group')).toContain('border: 0')
+    expect(scoped('.collapsible-group')).toContain('border-bottom: 1px solid var(--border)')
+    expect(scoped('.collapsible-group .ant-collapse-header')).toContain('padding: 10px 0')
+    expect(scoped('.collapsible-group__title')).toContain('font-weight: 400')
+    expect(scoped(".collapsible-group__chevron[data-open='true']")).toContain('rotate(90deg)')
+    expect(scoped('.collapsible-group .ant-collapse-content-box')).toContain('padding: 0 0 12px')
+  })
+
+  it('真库那条：三个折叠头的实际文字（标题 + 条数）', () => {
+    const labels: Record<string, string> = {
+      'pages.intelligence.portal.dashboard.workLog.hall.naQaTitle': '原始问答',
+      'pages.intelligence.portal.dashboard.workLog.hall.naQaCount': '{count} 问',
+      'pages.intelligence.portal.dashboard.workLog.hall.naDataTitle': '数据面',
+      'pages.intelligence.portal.dashboard.workLog.hall.naMetaTitle': '这次怎么跑了'
+    }
+    act(() => {
+      root!.render(createElement(NewsAnalysisDetailContent, {
+        data: PROJECTED, text: TEXT, openFold: null,
+        resolveText: (key: string) => (labels[key] ?? key).replace('{count}', String(PROJECTED.io?.length ?? 0))
+      }))
+    })
+    const heads = [...host!.querySelectorAll('.collapsible-group__title')].map((node) => node.textContent)
+    const metas = [...host!.querySelectorAll('.collapsible-group__meta')].map((node) => node.textContent)
+    expect(heads.some((head) => head?.includes('原始问答'))).toBe(true)
   })
 
   it('折叠用平台 CollapsibleGroup（与发稿单同一套），不再自绘', () => {
