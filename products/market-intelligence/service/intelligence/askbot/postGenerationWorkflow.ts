@@ -53,7 +53,8 @@ import {
 import { postOf } from '../../../contracts/postGenerationPost'
 import { plainPhoneText, postGenerationNotificationOf } from './postGenerationNotifier'
 import { CHIEF_NAME } from '@platform/desktop/main/bypassEmbed/bypassEmbedDsBotNames'
-import { businessFinishOf, pushFinishOnce } from './postGenerationDelivery'
+import { pushFinishOnce } from './postGenerationDelivery'
+import { finishOf } from './postGenerationFinish'
 
 const SNAKE_ACTOR_KEY = 'zodiac-snake'
 /** 群成员：巳蛇 + 苍鳞 + 固定写手墨鳞（2026-12-14：观点评论只由这一只写，青鳞金鳞这条流不出场）。 */
@@ -154,8 +155,7 @@ export function createPostGenerationRunner(input: Readonly<{
     const writerSlot = stepActor(molin)
     const workflow: GroupTaskWorkflow = {
       workKeyPrefix: 'postgen',
-      // 群名第三段带本次时刻（带秒）：同名再建不撞，格式仍是三段。
-      name: `巳蛇 · 生成帖子 · ${sanitizeObject(material.title)} ${clockLabelOf(nowDate())}`,
+        name: `巳蛇 · 生成帖子 · ${sanitizeObject(material.title)} ${clockLabelOf(nowDate())}`,
       // 建群只拉两只（用户 2026-12-14）：小道童一卦 + 巳蛇；苍鳞与写手由巳蛇初判后通知小道童一卦加进来。
       members: [stepActor(CHIEF_NAME), stepActor(snake)],
       lateJoiners: [canglin, molin],
@@ -279,7 +279,7 @@ export function createPostGenerationRunner(input: Readonly<{
           : { status: 'failed' as const, summary: runtimeReason === '' ? noReasonFailureOf(writer) : runtimeReason }
       },
       /** 业务唯一收口出口：判据由业务给（见 postGenerationDelivery），运行时拿到就停轮询、写终态、推一次。 */
-      finish: (run) => businessFinishOf({ run, final: ledger.finalOf(run), settled: ledger.settled?.(run), hasReceipt: publishedReceiptOf(run.steps) !== undefined, material }),
+      finish: (run) => finishOf({ run, final: ledger.finalOf(run), settled: ledger.settled?.(run), hasReceipt: publishedReceiptOf(run.steps) !== undefined, material }),
       /** 结算判据：正文审过才允许写标题，标题审过才收口；退回走 redo:N，最多一轮。 */
       settled: (run) => {
         if (publishedReceiptOf(run.steps) !== undefined) return { settled: true }
