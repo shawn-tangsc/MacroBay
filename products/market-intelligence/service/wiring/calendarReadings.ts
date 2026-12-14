@@ -30,7 +30,6 @@ import { createMarketCalendarBriefingRefresh } from '../intelligence/macro-calen
 import { createCalendarInterpretationGenerator } from '../intelligence/macro-calendar/interpretation/calendarEventInterpretationGenerator'
 import { createMacroCalendarInterpretationService, type MacroCalendarInterpretationService }
   from '../intelligence/macro-calendar/macroCalendarEventInterpretationService'
-import { registerCalendarEventInterpretationBackfill } from '../intelligence/macro-calendar/interpretation/calendarEventInterpretationBackfillJob'
 import { createDayTypeSourceReader, registerCalendarEventReminder } from '../intelligence/macro-calendar/registerCalendarEventReminder'
 import { createCalendarPushUpcomingService } from '../intelligence/macro-calendar/calendarPushUpcomingService'
 import { calendarBroadcastReadout, type CalendarBroadcastReadout } from '../intelligence/macro-calendar/calendarBroadcastLog'

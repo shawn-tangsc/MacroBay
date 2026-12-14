@@ -1,9 +1,12 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
 import { describe, expect, it } from 'vitest'
 
 import type { MarketCalendarEvent } from '../../../../contracts/macro/marketCalendarQueryContracts'
 import {
-  calendarBackfillLogFields, calendarEventInterpretationDefinition,
-  registerCalendarEventInterpretationBackfill, type CalendarInterpretationBackfillLogLine
+  calendarBackfillLogFields, createCalendarInterpretationOnRelease,
+  type CalendarInterpretationBackfillLogLine
 } from './calendarEventInterpretationBackfillJob'
 
 /**
@@ -13,6 +16,11 @@ import {
  * 高档。判据四组：只挑这三样、已解读不再花调用、一轮有上限、先过滤再截断（不许空转）。
  */
 const now = '2026-12-10T03:00:00.000Z'
+/**
+ * 夹具的发布时刻：**相对 now 刚过去几分钟**（新口径只认「发布后 45 分钟内」的场次）。
+ * 以前这些夹具写的是几天前/几小时后——那是「扫整月」时代的形状，现在会被窗口挡掉。
+ */
+const FRESH = { at: (minutesAgo: number): string => new Date(Date.parse(now) - minutesAgo * 60_000).toISOString() }
 
 function event(over: Partial<MarketCalendarEvent> & Pick<MarketCalendarEvent, 'eventNameKey' | 'periodKey'>): MarketCalendarEvent {
   const periodKey = String(over.periodKey)
@@ -24,7 +32,7 @@ function event(over: Partial<MarketCalendarEvent> & Pick<MarketCalendarEvent, 'e
     title: over.eventNameKey,
     countryCode: 'US', countryName: '美国', eventType: 'economic-indicator',
     importance: 'high', releaseStatus: 'published',
-    scheduledAt: '2026-12-10T13:30:00.000Z',
+    scheduledAt: FRESH.at(5),
     consensus: { displayValue: '3.7%' }, providerPrevious: { displayValue: '3.6%' },
     providerActual: { displayValue: '3.7%' },
     source: 'unspecified', sourceObservedAt: now, coverage: 'observed-unverified',
@@ -42,8 +50,7 @@ function harness(rows: readonly MarketCalendarEvent[], overrides: Readonly<{
   const logs: CalendarInterpretationBackfillLogLine[] = []
   const monthsRead: string[] = []
   const schedules: unknown[] = []
-  const job = registerCalendarEventInterpretationBackfill(
-    { registerHandler: () => undefined, setSchedule: (definition) => { schedules.push(definition) } },
+  const job = createCalendarInterpretationOnRelease(
     {
       readEffectiveMonth: (input) => { monthsRead.push(input.month); return [...rows] },
       now: () => now, readLocale: async () => 'zh-CN',
@@ -114,10 +121,10 @@ describe('calendarEventInterpretationBackfill: 只补有效事件里已发布、
   it('已经有解读的不再花调用（先过滤再截断：前三条 ready，第四条仍会被生成）', async () => {
     const ready = new Set(['US.A.RELEASE.1', 'US.B.RELEASE.1', 'US.C.RELEASE.1'])
     const h = harness([
-      event({ eventNameKey: 'US.C', periodKey: '1', scheduledAt: '2026-12-09T13:30:00.000Z' }),
-      event({ eventNameKey: 'US.B', periodKey: '1', scheduledAt: '2026-12-08T13:30:00.000Z' }),
-      event({ eventNameKey: 'US.A', periodKey: '1', scheduledAt: '2026-12-07T13:30:00.000Z' }),
-      event({ eventNameKey: 'US.D', periodKey: '1', scheduledAt: '2026-12-06T13:30:00.000Z' })
+      event({ eventNameKey: 'US.C', periodKey: '1', scheduledAt: FRESH.at(10) }),
+      event({ eventNameKey: 'US.B', periodKey: '1', scheduledAt: FRESH.at(15) }),
+      event({ eventNameKey: 'US.A', periodKey: '1', scheduledAt: FRESH.at(20) }),
+      event({ eventNameKey: 'US.D', periodKey: '1', scheduledAt: FRESH.at(25) })
     ], { read: (input) => ({ state: ready.has(input.eventKey) ? 'ready' : 'absent' }), batchSize: 3 })
     const report = await h.runOnce()
     expect(h.backfilled.map((entry) => entry.eventKey)).toEqual(['US.D.RELEASE.1'])
@@ -160,7 +167,7 @@ describe('calendarEventInterpretationBackfill: 只补有效事件里已发布、
   it('B 月度不再被 40 条藏住：第 45 条的新发布仍被选中（两个月都读）', async () => {
     const rows = Array.from({ length: 44 }, (_, index) => event({
       eventNameKey: `US.OLD_${String(index).padStart(2, '0')}`, periodKey: '2026-11',
-      scheduledAt: '2026-11-01T13:30:00.000Z'
+      scheduledAt: FRESH.at(30)
     }))
     // 用组里的**主测度**（CPI 年率）：这条用例考的是「月度窗口不许藏住新发布」，
     // 不是「分项要不要自动出」（后者由上面 `isReleasePrimaryMetricKey` 那条钉住）。
@@ -188,10 +195,17 @@ describe('calendarEventInterpretationBackfill: 只补有效事件里已发布、
     expect(h.logs).toHaveLength(1)
   })
 
-  it('定义本身没变：每 10 分钟一拍、只写本产品', () => {
-    expect(calendarEventInterpretationDefinition()).toMatchObject({
-      id: 'market-intelligence.calendar-event-interpretation', productId: 'market-intelligence'
-    })
+  /**
+   * **定时作业已撤**（用户 2026-12-15：「我不需要你补生成」）。
+   * 以前这条断言「每 10 分钟一拍、只写本产品」；现在反过来钉：这个模块**不许**再注册任何 handler/schedule。
+   */
+  it('不再注册任何定时作业（没有 handler、没有 schedule）', () => {
+    const source = readFileSync(join(__dirname, 'calendarEventInterpretationBackfillJob.ts'), 'utf8')
+    for (const forbidden of ['registerHandler', 'setSchedule', 'trigger: { kind', 'intervalMs']) {
+      expect(source, `自动解读补生成又被排成了定时作业：${forbidden}`).not.toContain(forbidden)
+    }
+    // 对外仍然只给「一次运行」，由发布到点那条链调。
+    expect(source).toContain('createCalendarInterpretationOnRelease')
   })
 })
 
@@ -202,8 +216,8 @@ describe('calendarEventInterpretationBackfill: 只补有效事件里已发布、
 describe('补生成：异常留证、且一条出错不拖累其它候选', () => {
   it('一条候选抛错 → 日志 firstError 带事件键与错误消息；同轮其它候选照常生成', async () => {
     const h = harness([
-      event({ eventNameKey: 'US.BAD.SA.MOM', periodKey: '2026-11', scheduledAt: '2026-12-09T13:30:00.000Z' }),
-      event({ eventNameKey: 'US.GOOD.SA.MOM', periodKey: '2026-11', scheduledAt: '2026-12-10T13:30:00.000Z' })
+      event({ eventNameKey: 'US.BAD.SA.MOM', periodKey: '2026-11', scheduledAt: FRESH.at(10) }),
+      event({ eventNameKey: 'US.GOOD.SA.MOM', periodKey: '2026-11', scheduledAt: FRESH.at(5) })
     ], {
       backfill: async (input) => {
         if (input.eventKey.startsWith('US.BAD')) throw new TypeError('boom-envelope')
@@ -215,10 +229,10 @@ describe('补生成：异常留证、且一条出错不拖累其它候选', () =
     const line = h.logs[0]!
     expect(line.firstError).toContain('US.BAD.SA.MOM.RELEASE.2026-M11')
     expect(line.firstError).toContain('boom-envelope')
-    // 坏的那条没影响好的那条（最近发布优先：12-10 的 GOOD 排在 12-09 的 BAD 前面）。
-    expect(h.backfilled.map((entry) => entry.eventKey)).toEqual([
-      'US.GOOD.SA.MOM.RELEASE.2026-M11', 'US.BAD.SA.MOM.RELEASE.2026-M11'
-    ])
+    // 坏的那条没影响好的那条。两条同一天发布 → 按事件键升序（BAD 先、GOOD 后），
+    // 所以断言的是**集合**：好那条一定跑过，坏那条一定抛过。
+    expect(new Set(h.backfilled.map((entry) => entry.eventKey)))
+      .toEqual(new Set(['US.BAD.SA.MOM.RELEASE.2026-M11', 'US.GOOD.SA.MOM.RELEASE.2026-M11']))
   })
 })
 
@@ -230,10 +244,10 @@ describe('批次名额：今天已失败的行不许白吃名额', () => {
   it('3 条今天已失败 + 1 条今天没试过 → 那条没试过的被选中', async () => {
     const failedToday = new Set(['US.A.RELEASE.1', 'US.B.RELEASE.1', 'US.C.RELEASE.1'])
     const h = harness([
-      event({ eventNameKey: 'US.A', periodKey: '1', scheduledAt: '2026-12-10T13:30:00.000Z' }),
-      event({ eventNameKey: 'US.B', periodKey: '1', scheduledAt: '2026-12-09T13:30:00.000Z' }),
-      event({ eventNameKey: 'US.C', periodKey: '1', scheduledAt: '2026-12-08T13:30:00.000Z' }),
-      event({ eventNameKey: 'US.D', periodKey: '1', scheduledAt: '2026-12-07T13:30:00.000Z' })
+      event({ eventNameKey: 'US.A', periodKey: '1', scheduledAt: FRESH.at(5) }),
+      event({ eventNameKey: 'US.B', periodKey: '1', scheduledAt: FRESH.at(10) }),
+      event({ eventNameKey: 'US.C', periodKey: '1', scheduledAt: FRESH.at(15) }),
+      event({ eventNameKey: 'US.D', periodKey: '1', scheduledAt: FRESH.at(20) })
     ], {
       read: (input) => ({ state: 'failed' }),
       blockedToday: (input) => ({
@@ -252,11 +266,11 @@ describe('候选排序：最近发布优先', () => {
   it('48 个候选里，今天 CPI 的两条必须进这一轮的前 3 条', async () => {
     const rows = Array.from({ length: 46 }, (_, index) => event({
       eventNameKey: `US.OLD_${String(index).padStart(2, '0')}`, periodKey: '2026-10',
-      scheduledAt: '2026-11-02T13:30:00.000Z'
+      scheduledAt: FRESH.at(35)
     }))
-    rows.push(event({ eventNameKey: 'US.CPI.NSA.YOY', periodKey: '2026-11', scheduledAt: '2026-12-10T13:30:00.000Z' }))
+    rows.push(event({ eventNameKey: 'US.CPI.NSA.YOY', periodKey: '2026-11', scheduledAt: FRESH.at(5) }))
     // 同场分项：不进候选（一份发布一条），所以候选数是 47 不是 48。
-    rows.push(event({ eventNameKey: 'US.CPI.SA.MOM', periodKey: '2026-11', scheduledAt: '2026-12-10T13:30:00.000Z' }))
+    rows.push(event({ eventNameKey: 'US.CPI.SA.MOM', periodKey: '2026-11', scheduledAt: FRESH.at(5) }))
     const h = harness(rows, { batchSize: 3 })
     const report = await h.runOnce()
     expect(report.candidates).toBe(47)

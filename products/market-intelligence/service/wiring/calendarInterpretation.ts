@@ -10,9 +10,6 @@ import { createMacroCalendarInterpretationService, type MacroCalendarInterpretat
 import { interpretationFactsOfEvent }
   from '../intelligence/macro-calendar/interpretation/calendarInterpretationFacts'
 import type { StructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
-import {
-  calendarBackfillLogFields, registerCalendarEventInterpretationBackfill
-} from '../intelligence/macro-calendar/interpretation/calendarEventInterpretationBackfillJob'
 import { createWorkLogWritePoints, type WorkLogWritePoints } from '../intelligence/store/workLogWritePoints'
 import { createWorkLogStore } from '../intelligence/store/workLogStore'
 import {
@@ -63,7 +60,11 @@ export function wireMacroCalendarEventInterpretation(deps: Readonly<{
   /** 解读出稿推手机；不传＝这一路不推（测试与演示装配）。 */
   submitNotification?: (request: NotificationSubmitRequest) => Promise<Readonly<{ kind?: string }>>
   /** 高档自动补生成：没有作业运行时就不注册（测试与演示装配可以不排作业）。 */
-  jobRuntime?: Parameters<typeof registerCalendarEventInterpretationBackfill>[0]
+  /**
+   * 旧参数：**2026-12-15 起不再注册任何定时作业**（用户：「我不需要你补生成」）。
+   * 类型留 `unknown`：装配方照旧传，这里**一次都不读**——留着只为不改装配签名。
+   */
+  jobRuntime?: unknown
   readLocale?: () => Promise<'zh-CN' | 'en-US'>
   /**
    * **按事件键取这一条事件**（2026-12-13）：读者手里只有 UUID，解读请求要把它解成
@@ -199,21 +200,6 @@ export function wireMacroCalendarEventInterpretation(deps: Readonly<{
     }),
     now
   })
-  // 「实际值落库后自动生成一次」的自动那半：按轮扫已发布的高档行，一轮有上限。
-  if (deps.jobRuntime !== undefined && deps.readLocale !== undefined && deps.queryMonth !== undefined) {
-    registerCalendarEventInterpretationBackfill(deps.jobRuntime, {
-      readEffectiveMonth: effectiveMonthReaderOf(deps.queryMonth),
-      interpretation, now, readLocale: deps.readLocale,
-      /**
-       * 每轮一行。**字段一个都不在这里挑**：以前这里只转发 `candidates/generated/skipped`，
-       * 作业算出来的 `firstError` 与分桶因此从没进过 `app.log`——2026-12-11 那轮
-       * `candidates:48, skipped:48` 只能靠猜。形状由 `calendarBackfillLogFields` 一处给。
-       */
-      ...(deps.log === undefined ? {} : {
-        log: (line) => deps.log!('info', line.marker, calendarBackfillLogFields(line))
-      })
-    })
-  }
   return interpretation
 }
 

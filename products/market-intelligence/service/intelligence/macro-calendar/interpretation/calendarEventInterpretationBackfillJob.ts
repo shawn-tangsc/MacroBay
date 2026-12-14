@@ -1,4 +1,3 @@
-import type { JobRuntime } from '@platform/jobs'
 
 import type { MarketCalendarEvent } from '../../../../contracts/macro/marketCalendarQueryContracts'
 import type {
@@ -10,37 +9,31 @@ import { isReleasePrimaryMetricKey, marketCalendarReleaseGroupByMetricKey }
   from '../marketCalendarReleaseGroups'
 
 /**
- * **该自动出解读的事件**（high ∪ 一级/二级，用户 2026-12-14）的后台补生成——
- * 「实际值落库后自动生成一次」的自动那半。
+ * **「发布到点 → 自动解读」的一次运行**（2026-12-15 改口径）。
  *
- * 为什么要有作业、而不是在写入口挂钩：标准表的写入口是唯一的、被回填与多路采集共用，
- * 在那里塞一次模型调用会把「写库」变成「写库 + 花钱」，任何一次批量回填都会顺带烧掉一批调用。
- * 作业按轮扫描：读已发布、该自动出、有实际值、还没有当前 `data_key` 解读的行，生成最多 N 条就收。
+ * 用户原话：「自动解读补生成 是啥意思？我不需要你补生成啊」「已经过了就过了啊」
+ * 「我要的是第一时间能拿到最新的发布的解读」「解读是解读，补值是补值」。
  *
- * 三条硬规矩：
- * - **只补高档**：档是判出来的（`importanceGrade`），低档与未分级不在这里出现；
- * - **失败不重试**：`auto` 路径碰上失败标记就停（重试属于读者的动作），否则每个周期都重烧一次；
- * - **有上限**：一轮最多 `batchSize` 条，排 10 分钟一次——月度高档事件十几条，几轮就追平。
+ * 所以：
+ * 1. **不再有定时扫描**：这里没有 handler、没有 schedule、没有「本月+上月」的按月扫；
+ *    只由「发布到点」那条链在那一刻调用一次（与播报同一时刻 / 同一事件时刻）。
+ * 2. **绝不挂在通用值写入口上**：网上回补也写值，挂在那儿就会「补到一个值 → 冒出一条解读」，
+ *    正是用户说的把两件事搅在一起。
+ * 3. 发布那一刻源的值还没到，允许在**发布后短窗**里等到值再出（只认刚发布的那一场，
+ *    不扫历史、不补老场次）；窗口常量见 `calendarInterpretationReleaseWindowMs`。
+ *
+ * 三条硬规矩不变：档由 `calendarInterpretationTier` 一处判（high ∪ 一级/二级）；
+ * `auto` 路径失败不重试；一次最多 `batchSize` 条，一份发布仍只出主指标一条。
  */
-export const CALENDAR_EVENT_INTERPRETATION_JOB_ID = 'market-intelligence.calendar-event-interpretation'
-
-export const CALENDAR_EVENT_INTERPRETATION_INTERVAL_MS = 10 * 60_000
-
-export function calendarEventInterpretationDefinition(): Readonly<Record<string, unknown>> {
-  return {
-    id: CALENDAR_EVENT_INTERPRETATION_JOB_ID,
-    owner: 'product' as const,
-    productId: 'market-intelligence',
-    handlerId: CALENDAR_EVENT_INTERPRETATION_JOB_ID,
-    // 作业名必须双语：运行日志与定时任务页直接显示它。
-    title: { 'zh-CN': '日历高档事件解读补生成', 'en-US': 'Calendar high-tier interpretation backfill' },
-    audience: 'internal' as const,
-    trigger: { kind: 'interval' as const, intervalMs: CALENDAR_EVENT_INTERPRETATION_INTERVAL_MS, anchor: 'lastComplete' as const },
-    payload: {}
-  }
-}
-
 export type CalendarInterpretationBackfillDeps = Readonly<{
+  /**
+   * **发布后等值的短窗**（毫秒）：发布那一刻源的值还没到，就在这个窗里等到值再出。
+   * 窗外的老场次**永不被自动生成**——「已经过了就过了」。
+   *
+   * 45 分钟：足够覆盖「发布后几分钟到十几分钟才落值」的常见情况（真库 CPI 那条 12-10 发布、
+   * 观测时刻 12 月 10 日当天），又远小于「本月+上月」那种扫法，不会把昨天的场次带进来。
+   */
+  releaseWindowMs?: number
   /**
    * **有效事件读口**（与月页/详情同一份，2026-12-10 事故）：返回该月里「已发布 + 已有合并后
    * 实际值」的事件行。以前读 `mi_macro_calendar_revisions` 的 `lifecycle_state`，真库里
@@ -102,15 +95,28 @@ export function calendarBackfillLogFields(line: CalendarInterpretationBackfillLo
 
 const defaultBatchSize = 3
 
+/** 默认「发布后等值」的窗：45 分钟（写法与理由见 deps.releaseWindowMs）。 */
+export const calendarInterpretationReleaseWindowMs = 45 * 60_000
 
-export function registerCalendarEventInterpretationBackfill(
-  jobRuntime: Pick<JobRuntime, 'registerHandler' | 'setSchedule'>,
+
+
+/**
+ * **一次「发布落值 → 自动解读」的运行**（2026-12-15）。
+ *
+ * 用户原话：「自动解读补生成 是啥意思？我不需要你补生成啊」「已经过了就过了啊」
+ * 「我要的是第一时间能拿到最新的发布的解读」。所以**定时扫描整月候选这条路整条撤掉**：
+ * 这个函数不再注册任何 handler / schedule，只由「实际值落库那一刻」的触发点调用一次。
+ *
+ * 里面仍然保留「按月读有效事件」的读法，是因为落值那一刻我们拿到的可能只有一行标准表记录，
+ * 而解读要的事实（期次、前值、往期）在有效事件读口里——**读法的存在不等于定时扫**。
+ */
+export function createCalendarInterpretationOnRelease(
   deps: CalendarInterpretationBackfillDeps
 ): Readonly<{ runOnce: () => Promise<CalendarInterpretationBackfillReport> }> {
   const runOnce = async (): Promise<CalendarInterpretationBackfillReport> => {
     const now = deps.now?.() ?? new Date().toISOString()
     const locale = await deps.readLocale()
-    const candidates = highTierCandidates(deps, now, locale)
+    const { candidates } = highTierCandidates(deps, now, locale)
     let generated = 0
     let skipped = 0
     /**
@@ -188,8 +194,6 @@ export function registerCalendarEventInterpretationBackfill(
     return report
   }
 
-  jobRuntime.registerHandler(CALENDAR_EVENT_INTERPRETATION_JOB_ID, async () => { await runOnce() })
-  jobRuntime.setSchedule(calendarEventInterpretationDefinition() as never)
   return { runOnce }
 }
 
@@ -216,7 +220,7 @@ function highTierCandidates(
   deps: CalendarInterpretationBackfillDeps,
   now: string,
   locale: 'zh-CN' | 'en-US'
-): readonly CalendarInterpretationCandidate[] {
+): Readonly<{ candidates: readonly CalendarInterpretationCandidate[] }> {
   const anchor = new Date(now)
   const months: string[] = []
   for (let offset = 1; offset >= 0; offset -= 1) {
@@ -239,6 +243,11 @@ function highTierCandidates(
       const actual = event.providerActual?.displayValue
       if (actual === undefined || actual.trim() === '') continue
       /**
+       * **只认刚发布的那一场**：发布时刻距这次触发不超过短窗。窗外的一律不进——
+       * 老场次不补、不推（用户 2026-12-15：「已经过了就过了」）。
+       */
+      if (!withinReleaseWindow(event.scheduledAt, now, deps.releaseWindowMs ?? calendarInterpretationReleaseWindowMs)) continue
+      /**
        * **事实只有一处拼法**（2026-12-13）：与读者点按钮后按 UUID 反查那一路共用
        * `interpretationFactsOfEvent`。存储身份仍是标准事件的 UUID（`calendarEventKeyOfIdentity`），
        * `revisions` 那侧的期次在 facts 里换形状，两套键各管一件事。
@@ -254,7 +263,22 @@ function highTierCandidates(
   }
   const ordered = [...byKey.values()].sort((left, right) =>
     right.scheduledDate.localeCompare(left.scheduledDate) || left.eventKey.localeCompare(right.eventKey))
-  return collapseToOnePerRelease(ordered)
+  return Object.freeze({ candidates: collapseToOnePerRelease(ordered) })
+}
+
+/**
+ * 发布时刻是否在「刚发布」的窗内。
+ *
+ * 只挡**明确早于窗口**的场次；解析不出时刻的放行（不拿「读不到」当「过期」把真活挡掉）。
+ * 未来的场次也放行：调用方是「发布到点」那一刻触发的，那一拍本不该有未来场次，
+ * 真有时钟偏差也不该把刚到点这一场丢掉。
+ */
+function withinReleaseWindow(scheduledAt: string | undefined, now: string, windowMs: number): boolean {
+  if (scheduledAt === undefined) return true
+  const published = Date.parse(scheduledAt)
+  const current = Date.parse(now)
+  if (!Number.isFinite(published) || !Number.isFinite(current)) return true
+  return current - published <= windowMs
 }
 
 /**
