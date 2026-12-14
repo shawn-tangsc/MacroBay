@@ -217,6 +217,8 @@ export const workLogText = {
         notReported: '数据未上报',
         runningNoSteps: '还在跑，暂时没有可显示的步骤',
         emptyGroup: '暂无记录',
+        /** 过程行：这一棒一共交过几次（用户 2026-12-14：光秃秃的「×5」看不懂）。 */
+        stepTimes: '交过 {count} 次',
         narrative: {
           judgment: '一句话判断', why: '凭什么', transmit: '它怎么传到钱上',
           wrong: '什么情况下这个判断错', money: '读者该拿钱怎么办',
@@ -513,6 +515,7 @@ export const workLogText = {
         notReported: 'Data not reported',
         runningNoSteps: 'Still running; no steps to show yet',
         emptyGroup: 'No records yet',
+        stepTimes: 'submitted {count} times',
         narrative: {
           judgment: 'The call', why: 'Why we think so', transmit: 'How it reaches the money',
           wrong: 'What would make us wrong', money: 'What the reader should do',

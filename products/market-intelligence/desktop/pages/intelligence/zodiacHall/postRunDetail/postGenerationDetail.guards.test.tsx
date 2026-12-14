@@ -97,6 +97,7 @@ const LABELS: Readonly<Record<string, string>> = Object.freeze({
   [POST_RUN_TEXT.judgement.styleDefaulted]: '（按默认）',
   [POST_RUN_TEXT.judgement.styleDefaultedNote]: '初判没定体裁，按默认走',
   [POST_RUN_TEXT.judgement.form.opinionComment]: '观点评论',
+  [POST_RUN_TEXT.stepTimes]: '交过 {count} 次',
   [POST_RUN_TEXT.judgement.style]: '体裁',
   [POST_RUN_TEXT.fail.stepUnknown]: '未知步骤',
   [POST_RUN_TEXT.material.fact]: '事实句',
@@ -837,7 +838,7 @@ describe('投递契约形状（2026-12-14 bfdfa5647）：{state, channel, at}', 
   })
 })
 
-describe('过程行：只留四样 + ×N，不再铺旧版清单（用户 2026-12-14）', () => {
+describe('过程行：只留四样 + 「交过 N 次」，不再铺旧版清单（用户 2026-12-14）', () => {
   const base = {
     kind: 'post-generation', schema: 2,
     post: { title: '某帖标题', body: '正文第一段。' },
@@ -850,7 +851,7 @@ describe('过程行：只留四样 + ×N，不再铺旧版清单（用户 2026-1
   })
   const tlText = (): string => [...document.body.querySelectorAll('.post-run__tl-row')].map((row) => row.textContent ?? '').join('|')
 
-  it('交过 3 次：过程行标 ×3，整页不再出现「重交记录」与旧版清单', () => {
+  it('交过 3 次：过程行写「交过 3 次」，整页不再出现「重交记录」与旧版清单', () => {
     registerSnakeHallDetailContent()
     const text = mount(item({
       ...base,
@@ -860,17 +861,17 @@ describe('过程行：只留四样 + ×N，不再铺旧版清单（用户 2026-1
         { who: '墨鳞 · 观点评论', at: '2026-12-13T13:52:00.000Z', content: '当前版正文' }
       ])]
     }))
-    expect(tlText()).toContain('×3')
+    expect(tlText(), '次数要写成看得懂的话').toContain('交过 3 次')
     expect(text, '重交记录那块已撤').not.toContain('重交记录')
     expect(text).not.toContain('第一版正文')
     expect(text).not.toContain('第二版正文')
     expect(text).toContain('当前版正文')
   })
 
-  it('只交过一次：不画 ×1，也没有旧版清单', () => {
+  it('只交过一次：不画「交过 1 次」，也没有旧版清单', () => {
     registerSnakeHallDetailContent()
     const text = mount(item({ ...base, steps: [step([{ who: '墨鳞 · 观点评论', at: '2026-12-13T13:52:00.000Z', content: '当前版正文' }])] }))
-    expect(tlText()).not.toContain('×1')
+    expect(tlText()).not.toContain('交过 1 次')
     expect(text).not.toContain('重交记录')
   })
 
@@ -914,8 +915,8 @@ describe('模板占位符不许漏到屏上（2026-12-14 真机：{count} 字／
     expect(text, '模板占位符漏到屏上了').not.toMatch(/\{[a-zA-Z_][\w]*\}/u)
     expect(text).toContain('20 秒')
     expect(text).toContain('第 2 轮')
-    expect(text).toContain('×2')
-    expect(text).toContain('×2')
+    expect(text).toContain('交过 2 次')
+    expect(text).toContain('交过 2 次')
   })
 })
 
@@ -1025,5 +1026,22 @@ describe('界面设计补的两处（2026-12-14，签字后一并收）', () => 
     const text = document.body.textContent ?? ''
     expect(text).toContain('过（第 2 次审）')
     expect(text, '不许出现重复的「过 · 过」').not.toContain('过 · 过')
+  })
+})
+
+describe('过程行的「谁」列要放得下全长角色名（用户 2026-12-14：名字区域长一点）', () => {
+  it('第二列 >= 96px 且名字不折行（超出省略），其余四列不动', () => {
+    const css = readFileSync(join(__dirname, 'postRunDetail.css'), 'utf8')
+    const row = /\.post-run__tl-row\s*\{[^}]*grid-template-columns:\s*([^;]+);/u.exec(css)?.[1] ?? ''
+    // 五列：40px 固定 / 「谁」固定 px / 内容 minmax(0,1fr) / 次数 auto / 44px 固定。
+    const columns = row.trim()
+    expect(columns, '仍是五列').toMatch(/^40px\s+\d+px\s+minmax\(0,\s*1fr\)\s+auto\s+44px$/u)
+    const who = Number.parseInt(columns.split(/\s+/u)[1] ?? '', 10)
+    expect(Number.isFinite(who), `第二列应是固定 px：${columns}`).toBe(true)
+    expect(who, `「谁」列 ${who}px 放不下「巳蛇 · 新闻编辑部」`).toBeGreaterThanOrEqual(96)
+    // 名字再长也不折行，超出省略（折行就是用户截图里那两行）。
+    const whoRule = /\.post-run__tl-who\s*\{[^}]*\}/u.exec(css)?.[0] ?? ''
+    expect(whoRule).toContain('white-space: nowrap')
+    expect(whoRule).toContain('text-overflow: ellipsis')
   })
 })

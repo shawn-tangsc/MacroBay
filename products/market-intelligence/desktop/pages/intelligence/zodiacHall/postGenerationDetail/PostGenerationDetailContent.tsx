@@ -231,7 +231,8 @@ export function PostGenerationDetailContent({ detail, resolveText: resolveTextPr
                     <span className="post-run__tl-t">{textOf(step.at) === '' ? '' : timeOf(textOf(step.at))}</span>
                     <span className="post-run__tl-who">{actorDisplayOf(textOf(step.actor), members, resolveText)}</span>
                     <span className="post-run__tl-what">{stepCellTextOf(textOf(step.name), textOf(step.data))}</span>
-                    <span className="post-run__tl-res">{count > 1 ? `×${String(count)}` : ''}</span>
+                    {/* 光秃秃的「×5」读者看不懂（用户 2026-12-14）：写成「交过 5 次」，仍只在 >1 时出现。 */}
+                    <span className="post-run__tl-res">{count > 1 ? resolveText(POST_RUN_TEXT.stepTimes, { count: String(count) }) : ''}</span>
                     <span className="post-run__tl-ms">{msText(step.ms)}</span>
                   </div>
                 )

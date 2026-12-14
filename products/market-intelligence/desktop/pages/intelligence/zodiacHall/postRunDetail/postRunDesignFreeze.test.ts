@@ -17,7 +17,7 @@ import { describe, expect, it } from 'vitest'
  */
 const PINNED: Readonly<Record<string, string>> = Object.freeze({
   'PostRunDetailBody.tsx': '6f4be0a9fc4545b44556e36e43e7522be93c3d4f4f8e0bee091c440428db4aad',
-  'postRunDetail.css': '6493b4a6b81572de8728fd228de4380dc658847ac6afd046cefff0246a90967b'
+  'postRunDetail.css': 'ccee22bf0a2c4ed2a82d35756f41ddc253019da971decc900f7522ca9e5ec121'
 })
 
 const fileOf = (name: string): string => join(__dirname, name)

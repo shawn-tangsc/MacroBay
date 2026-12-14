@@ -76,6 +76,8 @@ export const POST_RUN_TEXT = Object.freeze({
   /** 分组里没有记录时展开可见的那一行（2026-12-12 用户）。 */
   emptyGroup: `${BASE}.emptyGroup`,
   /** 叙事版 v2 的段落标题（用户 2026-12-12 点头）。没有数据的段整段不出现。 */
+  /** 过程行「交过 N 次」（只在 >1 时出现）。 */
+  stepTimes: `${BASE}.stepTimes`,
   narrative: Object.freeze({
     judgment: `${BASE}.narrative.judgment`,
     why: `${BASE}.narrative.why`,

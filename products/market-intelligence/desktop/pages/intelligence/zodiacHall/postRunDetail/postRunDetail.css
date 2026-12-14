@@ -134,7 +134,9 @@
 
 .post-run__tl-row {
   display: grid;
-  grid-template-columns: 40px 64px minmax(0, 1fr) auto 44px;
+  /* 「谁」列 64 → 108px：角色名是「巳蛇 · 新闻编辑部」这种全长，64px 会折成两行（用户 2026-12-14：
+     「名字区域长一点呀，后面没那么长的需求」）。其余四列不动；名字再长也不折行，超出省略。 */
+  grid-template-columns: 40px 108px minmax(0, 1fr) auto 44px;
   gap: 8px;
   align-items: baseline;
   padding: 3px 0;
@@ -148,7 +150,7 @@
 }
 
 .post-run__tl-ms { text-align: right; }
-.post-run__tl-who { color: var(--text); }
+.post-run__tl-who { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .post-run__tl-what { min-width: 0; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .post-run__tl-res { color: var(--muted); }
 .post-run__tl-res[data-tone='bad'] { color: var(--danger); }
