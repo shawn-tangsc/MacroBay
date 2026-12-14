@@ -31,6 +31,14 @@
   <sub>Local-first. No bundled market data, no bundled API keys, no hosted account. Not affiliated with any venue or data provider.</sub>
 </p>
 
+<p align="center">
+  <img src="./docs/assets/screenshots/zodiac-hall-home-zh.jpg" alt="The zodiac hall home screen: a topology of the twelve zodiac roles, each node marked done, running, asleep or not enabled, with the hosts Xiaodaotong, Zushiye and the Snake at the centre; bottom left is the 14-slot role board and today's work log; bottom right is the live ZODIAC-BUS message stream. The screenshot shows the Chinese interface." width="100%">
+</p>
+
+<p align="center">
+  <sub>The zodiac hall — who holds which post, what they are on right now, and who handed what to whom.</sub>
+</p>
+
 ---
 
 MacroBay is a desktop intelligence desk for crypto. One screen holds what actually moves the market —
