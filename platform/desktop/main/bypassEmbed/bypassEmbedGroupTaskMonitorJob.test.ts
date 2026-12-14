@@ -1,0 +1,158 @@
+import { describe, expect, it } from 'vitest'
+
+import { CHIEF_NAME } from './bypassEmbedDsBotNames'
+import type { GroupTaskMonitor, GroupTaskMonitorMessage } from './bypassEmbedGroupTaskMonitor'
+import {
+  groupTaskMonitorJobId,
+  registerGroupTaskMonitorJob,
+  setGroupTaskMonitorJobEnabled,
+  sweepGroupTaskMonitor,
+  type GroupTaskMonitorJobDeps,
+  type GroupTaskMonitorJobRecord
+} from './bypassEmbedGroupTaskMonitorJob'
+
+/**
+ * 常驻兜底监看的守卫（用户 2026-12-14）：进程内循环不跑（等于应用刚重开）时，
+ * 这个 job 必须自己扫到还在跑的单、按事实升级、按上限收口，并把状态写回记录。
+ */
+const MIN = 60_000
+const START = Date.UTC(2026, 11, 14, 7, 0, 0)
+const iso = (minutes: number): string => new Date(START + minutes * MIN).toISOString()
+
+const recordOf = (monitor?: GroupTaskMonitor): GroupTaskMonitorJobRecord => ({
+  workKey: 'postgen:巳蛇 · 新闻编辑部 · 生成帖子 15:41:50@2026-12-14T07:41:50.000Z',
+  roomId: 'room-1',
+  roomName: '巳蛇 · 新闻编辑部 · 生成帖子 15:41:50',
+  summary: '进行中',
+  ...(monitor === undefined ? {} : { monitor })
+})
+
+const messageOf = (minutes: number, speaker: string, textLength = 80): GroupTaskMonitorMessage => ({
+  at: iso(minutes), speaker, textLength, deliveryMarked: false
+})
+
+const harness = (input: Readonly<{
+  record: GroupTaskMonitorJobRecord
+  messages?: readonly GroupTaskMonitorMessage[]
+  speaking?: readonly string[]
+  roomUnavailable?: boolean
+  now: number
+}>) => {
+  const written: GroupTaskMonitor[] = []
+  const posts: string[] = []
+  const closed: string[] = []
+  const deps: GroupTaskMonitorJobDeps = {
+    listRunning: () => [input.record],
+    readRoom: async () => (input.roomUnavailable === true
+      ? null
+      : { messages: input.messages ?? [], speaking: input.speaking ?? [], statusRows: 0 }),
+    postMessage: async ({ text }) => { posts.push(text); return { ok: true } },
+    writeMonitor: ({ monitor }) => { written.push(monitor) },
+    closeFailed: ({ detail }) => { closed.push(detail) },
+    now: () => input.now
+  }
+  return { deps, written, posts, closed }
+}
+
+describe('应用重开：进程内没有循环，job 自己扫到还在跑的单', () => {
+  it('① 15:41 那单的形状：交了稿之后 12 分钟没动静、没人写 → 扫一轮就进群唤醒主理人（只说事实）', async () => {
+    const { deps, posts, written } = harness({
+      record: recordOf({ state: 'stalled', reason: '', lastProgressAt: iso(0), lastCheckedAt: iso(0), lastSpeaker: '墨鳞 · 观点评论', escalationCount: 0, lastEscalatedAt: null }),
+      // 最后一次真消息就是那笔交付（12 分钟前）；之后没人说话、也没人在写。
+      messages: [messageOf(0, '墨鳞 · 观点评论')],
+      now: START + 12 * MIN
+    })
+    const result = await sweepGroupTaskMonitor(deps)
+    expect(result.escalated).toBe(1)
+    expect(posts[0]).toContain(`@${CHIEF_NAME}`)
+    expect(posts[0]).toContain('墨鳞 · 观点评论')
+    for (const forbidden of ['在等', '第 1 棒', '该你了', '没交']) expect(posts[0]).not.toContain(forbidden)
+    // 状态落库：升级计数与时刻都写回那一版记录。
+    expect(written.at(-1)?.state).toBe('stalled')
+    expect(written.at(-1)?.escalationCount).toBe(1)
+    expect(written.at(-1)?.lastEscalatedAt).toBe(new Date(START + 12 * MIN).toISOString())
+  })
+
+  it('② 扫一轮后记录里就有 lastCheckedAt / lastProgressAt / escalationCount', async () => {
+    const { deps, written } = harness({
+      record: recordOf(),
+      messages: [messageOf(0, '墨鳞 · 观点评论')],
+      now: START + 2 * MIN
+    })
+    await sweepGroupTaskMonitor(deps)
+    const monitor = written.at(-1)
+    expect(monitor?.lastCheckedAt).toBe(new Date(START + 2 * MIN).toISOString())
+    expect(monitor?.lastProgressAt.length).toBeGreaterThan(0)
+    expect(typeof monitor?.escalationCount).toBe('number')
+  })
+
+  it('③ 同一时间窗内不重复升级（升级计数只 +1）', async () => {
+    const first = harness({
+      record: recordOf({ state: 'active', reason: '', lastProgressAt: iso(0), lastCheckedAt: iso(0), lastSpeaker: '墨鳞 · 观点评论', escalationCount: 0, lastEscalatedAt: null }),
+      messages: [messageOf(0, '墨鳞 · 观点评论')],
+      now: START + 12 * MIN
+    })
+    await sweepGroupTaskMonitor(first.deps)
+    expect(first.posts).toHaveLength(1)
+    const after = first.written.at(-1)!
+    // 第二轮：把上一轮写回的 monitor 当记录状态（跨进程重开就是这个形状）。
+    const second = harness({
+      record: recordOf(after),
+      messages: [messageOf(0, '墨鳞 · 观点评论')],
+      now: START + 13 * MIN
+    })
+    await sweepGroupTaskMonitor(second.deps)
+    expect(second.posts).toHaveLength(0)
+    expect(second.written.at(-1)?.escalationCount).toBe(1)
+  })
+
+  it('④ 到兜底上限 → 收口失败，detail 写「多久没进展 + 最后一句是谁」', async () => {
+    const { deps, closed } = harness({
+      record: recordOf({ state: 'stalled', reason: '', lastProgressAt: iso(0), lastCheckedAt: iso(0), lastSpeaker: '墨鳞 · 观点评论', escalationCount: 2, lastEscalatedAt: iso(30) }),
+      messages: [messageOf(0, '墨鳞 · 观点评论')],
+      now: START + 61 * MIN
+    })
+    const result = await sweepGroupTaskMonitor(deps)
+    expect(result.closed).toBe(1)
+    expect(closed[0]).toContain('没有新进展')
+    expect(closed[0]).toContain('兜底上限')
+    expect(closed[0]).toContain('墨鳞 · 观点评论')
+  })
+
+  it('读不到群 ＝ 拿不到，不是断流：跳过、不催、不收口、不改状态', async () => {
+    const { deps, posts, written, closed } = harness({ record: recordOf(), roomUnavailable: true, now: START + 61 * MIN })
+    const result = await sweepGroupTaskMonitor(deps)
+    expect(result.skipped).toBe(1)
+    expect(posts).toHaveLength(0)
+    expect(written).toHaveLength(0)
+    expect(closed).toHaveLength(0)
+  })
+})
+
+describe('开关：跟模块启用状态走，不留常驻空转', () => {
+  const fakeRuntime = () => {
+    const schedules = new Map<string, unknown>()
+    const handlers = new Set<string>()
+    return {
+      runtime: {
+        registerHandler: (id: string, _handler: unknown) => { handlers.add(id) },
+        setSchedule: (definition: { id: string }) => { schedules.set(definition.id, definition) },
+        removeSchedule: (id: string) => { schedules.delete(id) }
+      },
+      ids: () => [...schedules.keys()],
+      handlers
+    }
+  }
+
+  it('⑤ 启用即注册、停用即移除，且登记了同一个 handler', () => {
+    const fake = fakeRuntime()
+    const { deps } = harness({ record: recordOf(), now: START })
+    registerGroupTaskMonitorJob(fake.runtime, deps)
+    expect(fake.ids()).toContain(groupTaskMonitorJobId)
+    expect(fake.handlers.has(groupTaskMonitorJobId)).toBe(true)
+    setGroupTaskMonitorJobEnabled(fake.runtime, false)
+    expect(fake.ids()).not.toContain(groupTaskMonitorJobId)
+    setGroupTaskMonitorJobEnabled(fake.runtime, true)
+    expect(fake.ids()).toContain(groupTaskMonitorJobId)
+  })
+})
