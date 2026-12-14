@@ -46,6 +46,15 @@ ones on the signature line.
 Two more helpers sit behind the Ox and the Monkey — one for evidence and checks, one for fetching and
 distilling. They take no slot in the hall, never appear in front of a reader, and are called only while a job runs.
 
+## When one job needs several of them
+
+They open a working group of their own: a card first names who delivers what, each leg wakes the next, and
+every leg writes into the record. If nobody picks a leg up within a threshold, someone enters the group and
+wakes whoever is hosting — that too goes into the record. What you see is still one finished post and one
+signature line; the hand-offs in between never reach your phone.
+
+What it looks like, leg by leg, is in [Multi-agent chat](./multi-agent-chat.md).
+
 ## The two who connect you
 
 Besides the twelve market roles, two more connect you to them — one inside the app, one on your phone. They split
