@@ -41,6 +41,9 @@ export type CalendarValueFilledPushOutcome = Readonly<{
   state: 'submitted' | 'push-failed' | 'skip' | 'judge-unavailable' | `push-blocked:${string}`
 }>
 
+/** 补值推送的开关：**永久关**，理由与判据见 `pushAfterFound` 开头。 */
+export const calendarValueFilledPushPolicy = Object.freeze({ disabled: true })
+
 export async function pushAfterFound(
   input: WebBackfillPushDeps & Readonly<{
     log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
@@ -54,6 +57,20 @@ export async function pushAfterFound(
     nowMs: number
   }>
 ): Promise<CalendarValueFilledPushOutcome> {
+  /**
+   * **补值不做任何推送**（用户 2026-12-15：「补值最多补往前一个月，而且不做任何推送」）。
+   *
+   * 停用**调用**、保留**登记**：`market-intelligence.calendar.value-filled` 仍留在
+   * `notificationApprovals` / `notificationEventKeys` / manifest 里（批准表只有签署人能改，
+   * 不替签署人删行），但这条路从此**一次都不提交**——不花那次判断模型调用、不进手机、
+   * 不进通知中心。补到值只在殿行与日历事件详情里可见。
+   * 判据：一次 found 之后 `judgeValueFilled` 0 次、`submitNotification` 0 次。
+   */
+  if (calendarValueFilledPushPolicy.disabled) {
+    input.log?.('info', 'macro-calendar.web-backfill.push-disabled', { value: found.value })
+    return Object.freeze({ state: 'skip' as const, decision: 'skip' as const,
+      reason: '补值不推送（用户 2026-12-15 定）' })
+  }
   const releaseMs = Date.parse(found.row.releaseAt)
   const tier = tierOfMetricKey(found.identity.metric)
   const base = {
