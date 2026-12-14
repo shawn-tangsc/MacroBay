@@ -444,7 +444,8 @@ export function createPostGenerationRunner(input: Readonly<{
         // 单号在写第一条记录之前交给调用方（频道那条路拿它建票据 → 进度可查）。
         ...(request?.onStart === undefined ? {} : { onWorkKey: request.onStart }),
         record: (current, revision) => {
-          append(current, revision.revision, revision.status, revision.object)
+          // 兜底监看状态（用户 2026-12-14）：三态 + 理由 + 最后进展 + 升级次数，与业务字段并列不混用。
+          append(current, revision.revision, revision.status, revision.object, revision.monitor === undefined ? {} : { monitor: revision.monitor })
         },
         // 逐行落日志：查「三只为什么都只说一句」只认这些行。
         log: (event, fields) => input.log?.('info', event, fields),

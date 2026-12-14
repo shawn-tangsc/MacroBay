@@ -26,11 +26,19 @@ import {
   textOf,
   uniqueMembers
 } from './bypassEmbedGroupTaskMembers'
-import { finishWithOf, mentionTargetOf, settlementOf, speakingNamesOf, runningDetailOf, stalledFailureOf, taskCardIssueOf, unsettledFailureOf, waitingDecisionOf } from './bypassEmbedGroupTaskSettlement'
+import { finishWithOf, mentionTargetOf, settlementOf, speakingNamesOf, runningDetailOf, taskCardIssueOf, unsettledFailureOf, waitingDecisionOf } from './bypassEmbedGroupTaskSettlement'
 import { CHIEF_NAME } from './bypassEmbedDsBotNames'
 import { advanceOf, actorQueueOf, stepIndexFor, stepNameOf, stepOfRow, stepSpecsOf } from './bypassEmbedGroupTaskSteps'
 import { replayStepsOf } from './bypassEmbedGroupTaskReplay'
 import { groupTaskNameIssueOf } from './bypassEmbedGroupTaskName'
+import {
+  escalationDecisionOf,
+  escalationMessageOf,
+  judgeGroupTaskMonitor,
+  monitorBlockOf,
+  type GroupTaskMonitor,
+  type GroupTaskMonitorMessage
+} from './bypassEmbedGroupTaskMonitor'
 import { applyGroupTaskDeliveries, beginGroupTaskDeliveries, endGroupTaskDeliveries, forgetGroupTaskDeliveries, noteGroupDelivery, type GroupTaskStepSubmission } from './bypassEmbedGroupTaskSubmissions'
 
 export { groupTaskNameIssueOf, type GroupTaskNameCheck } from './bypassEmbedGroupTaskName'
@@ -150,6 +158,11 @@ export type GroupTaskRecordRevision = Readonly<{
   actorKey: string
   object: string
   summary: string
+  /**
+   * 兜底监看状态（用户 2026-12-14）：三态 + 理由 + 最后进展时刻 + 升级次数。
+   * 与业务字段并列落库，**不混进业务 payload**；殿列表与详情读同一份。
+   */
+  monitor?: GroupTaskMonitor
 }>
 
 export type GroupTaskDeps = Readonly<{
@@ -219,6 +232,71 @@ export async function runGroupTask(input: Readonly<{
   let redos = 0
   /** 每次重来回到的步号（业务按步数「标题退了几次」这类判断要用）。 */
   const redoSteps: number[] = []
+  /**
+   * 兜底监看的现场（用户 2026-12-14「综合在一起判断」）：
+   * `progressAtMs` 只由**业务上报**推进（有人交付 / 显式提交 / 重来），群里刷屏不动它。
+   */
+  let progressAtMs = started
+  /** 群里真消息（留最近 30 条，够判「有没有新内容」）；状态行（kind 有值）只计数。 */
+  const monitorMessages: GroupTaskMonitorMessage[] = []
+  let statusRowCount = 0
+  let monitorBlock: GroupTaskMonitor | undefined
+  /** 上一版写进记录的那句摘要：监看更新时沿用，不另造话术。 */
+  let lastSummary = '进行中'
+  /** 最近一句是谁说的（事实）：监看升级句与判停理由都用它。 */
+  let lastSpeaker = ''
+  /** 宿主 `room-progress` 的 speaking：有人在写就等于「还在跑」，不能收口（2026-12-13 真机）。 */
+  let speakingNow: readonly string[] = []
+
+
+  /** 一次判定：把记录 / 真消息 / 状态行 / 正在写的人 / 此刻 一次给全，出一个结论。 */
+  const judgeNow = (status: 'running' | 'succeeded' | 'failed' | 'refused') =>
+    judgeGroupTaskMonitor({
+      record: { status, latestRevisionAt: new Date(progressAtMs).toISOString() },
+      messages: monitorMessages,
+      statusRows: statusRowCount,
+      speaking: speakingNow,
+      now: now(),
+      stallMs: stallLimitMs
+    })
+
+  /**
+   * 监看一步（用户 2026-12-14）：按事实更新三态；到阈值就**进群唤醒主理人**（@主理人）。
+   *
+   * 两条硬规矩：
+   * 1. 只带事实（最近一句是谁、多久没有新进展、群名），不写「在等谁」「第 N 棒」「该你了」；
+   * 2. 监看写的那一版记录**不算业务进展**（`progressAtMs` 不动），否则判定会自己把自己唤醒。
+   */
+  const pumpMonitor = async (): Promise<void> => {
+    const judgement = judgeNow('running')
+    const before = monitorBlock
+    const block = monitorBlockOf({ judgement, ...(before === undefined ? {} : { previous: before }), now: now(), lastSpeaker })
+    monitorBlock = block
+    if (before?.state !== block.state) {
+      deps.log?.('group-task-monitor', { workKey, state: block.state, reason: block.reason, lastProgressAt: block.lastProgressAt, escalationCount: block.escalationCount })
+      const snapshot = snapshotOf(lastSummary)
+      record(snapshot, { revision: recordedVersions + 1, status: 'running', actorKey: ledger.actorKeyOf(snapshot), object: ledger.objectOf(snapshot), summary: lastSummary, monitor: block })
+      recordedVersions += 1
+    }
+    if (block.state !== 'stalled') return
+    const decision = escalationDecisionOf({
+      judgement, escalationCount: block.escalationCount, lastEscalatedAt: block.lastEscalatedAt, now: now()
+    })
+    if (!decision.escalate) {
+      deps.log?.('group-task-escalation-skipped', { workKey, reason: decision.reason, escalationCount: block.escalationCount })
+      return
+    }
+    const minutes = Math.max(1, Math.round((now() - progressAtMs) / 60_000))
+    const posted = await deps.rooms.postMessage({ sessionId: roomId, text: escalationMessageOf({ roomName, lastSpeaker, minutes }) })
+    monitorBlock = Object.freeze({ ...block, escalationCount: block.escalationCount + 1, lastEscalatedAt: new Date(now()).toISOString() })
+    deps.log?.('group-task-escalated', {
+      workKey, count: monitorBlock.escalationCount, minutes, lastSpeaker,
+      ...(posted.ok ? {} : { reason: posted.reason })
+    })
+    const snapshot = snapshotOf(lastSummary)
+    record(snapshot, { revision: recordedVersions + 1, status: 'running', actorKey: ledger.actorKeyOf(snapshot), object: ledger.objectOf(snapshot), summary: lastSummary, monitor: monitorBlock })
+    recordedVersions += 1
+  }
 
   const record = (run: GroupTaskRun, revision: GroupTaskRecordRevision): void => { deps.record?.(run, revision) }
   /** 还没开跑就失败（成员解析不到 / 步骤表不对 / 群名不合规）：如实回一句，不建群、不留痕。 */
@@ -268,13 +346,22 @@ export async function runGroupTask(input: Readonly<{
       stuckAt: partial.stuckAt
     })
     const final = ledger.finalOf(run)
+    // 终态一写，监看就定格在 settled：此后不再扫、不再升级（用户 2026-12-14）。
+    const settledMonitor = monitorBlockOf({
+      judgement: judgeNow(final.status),
+      ...(monitorBlock === undefined ? {} : { previous: monitorBlock }),
+      now: now(),
+      lastSpeaker
+    })
+    monitorBlock = settledMonitor
     record(run, {
       // 没写过 running（建群/点名就没成）时，这一条就是第 1 版。
       revision: recordedVersions + 1,
       status: final.status,
       actorKey: ledger.actorKeyOf(run),
       object: ledger.objectOf(run),
-      summary: final.summary
+      summary: final.summary,
+      monitor: settledMonitor
     })
     return run
   }
@@ -307,8 +394,12 @@ export async function runGroupTask(input: Readonly<{
 
   // 中间版本：开跑/群建好/谁交了/谁正在写/还没结算都走这一口，同一行原地演进。
   const noteRunning = (detail: string): void => {
+    lastSummary = detail
     const snapshot = snapshotOf(detail)
-    record(snapshot, { revision: recordedVersions + 1, status: 'running', actorKey: ledger.actorKeyOf(snapshot), object: ledger.objectOf(snapshot), summary: detail })
+    record(snapshot, {
+      revision: recordedVersions + 1, status: 'running', actorKey: ledger.actorKeyOf(snapshot), object: ledger.objectOf(snapshot), summary: detail,
+      ...(monitorBlock === undefined ? {} : { monitor: monitorBlock })
+    })
     recordedVersions += 1
   }
 
@@ -331,7 +422,6 @@ export async function runGroupTask(input: Readonly<{
   const seenRows = new Set<string>()
   let lastSeenAt = now()
   const recentSaid: string[] = []
-  let lastSpeaker = ''
   let lastSaidAt = now(), assigned = '' // assigned：最近一次被 @ 的人（只有它能接走当前棒）
   /** `progress` 连续读失败次数（读不到群＝立刻收口，不怪 bot）。 */
   let failedPolls = 0
@@ -343,14 +433,9 @@ export async function runGroupTask(input: Readonly<{
     const name = typeof record.name === 'string' ? record.name.trim() : ''
     return name
   }
-  /** 等结算的起点与最近一次原因：业务判据没满足时从这里起算超时（不拿「每人说过一次」当完成）。 */
-  /** 第一次判到「没人在写也没新消息」的那刻：下一轮仍没进展才收口（期间有人说话就清掉，不锁死）。 */
-  let stalledSince: number | null = null
   let lastSettleReason = ''
   /** 上一轮「谁在写」的签名：变了才更新中间版本，别每 1.5 秒重写一行。 */
   let lastSpeakingKey = ''
-  /** 宿主 `room-progress` 的 speaking：有人在写就等于「还在跑」，不能收口（2026-12-13 真机）。 */
-  let speakingNow: readonly string[] = []
   /** 第几轮：末步（审稿）第二次以后开口就进下一轮。 */
   let round = 1
 
@@ -398,9 +483,18 @@ export async function runGroupTask(input: Readonly<{
         const record = typeof row === 'object' && row !== null ? (row as Record<string, unknown>) : {}
         const fieldOf = (key: string): string | null => (typeof record[key] === 'string' ? String(record[key]) : null)
         deps.log?.('group-task-progress-row', { workKey, botId: fieldOf('botId'), name: fieldOf('name'), kind: fieldOf('kind'), text: textOf(row), observedAt: new Date(observedAt).toISOString() })
-        if (!isRealMessage(row)) continue
+        // 状态行（kind 有值）不算消息：只计数，判「有人在推进」时不看它们（用户 2026-12-14）。
+        if (!isRealMessage(row)) { statusRowCount += 1; continue }
         const speaker = speakerOf(row)
         if (speaker === '') continue
+        // 监看要的是结构与时刻：正文长度、有没有交付标记；写的是什么不看（零处理原则）。
+        monitorMessages.push({
+          at: new Date(observedAt).toISOString(),
+          speaker,
+          textLength: textOf(row).trim().length,
+          deliveryMarked: workflow.markerStepOf?.(textOf(row)) !== undefined
+        })
+        if (monitorMessages.length > 30) monitorMessages.shift()
         // 同一行被反复读到不算「有人发言」（否则静默永远不成立、循环永不收口）。
         const rowTime = typeof record.time === 'string' ? record.time : ''
         const rowKey = `${speaker}|${rowTime}|${textOf(row)}`
@@ -431,6 +525,8 @@ export async function runGroupTask(input: Readonly<{
       }
       if (fresh > 0 || submitted > 0) {
         progressed = true
+        // 业务真的上报了东西（有人交付 / 显式提交）：这才是「进展」，群聊刷屏不算。
+        progressAtMs = observedAt
         // 提前结束（第 ① 步驳回）：业务判到此为止就立刻收口，不再等后面的步。
         if (cursor < specs.length) {
           const early: GroupTaskRun = snapshotOf('通过', true)
@@ -459,7 +555,7 @@ export async function runGroupTask(input: Readonly<{
         cursor = target
         redos += 1
         redoSteps.push(target)
-        stalledSince = null
+        progressAtMs = now()
         lastSettleReason = ''
         noteRunning(`回到这一步重来${settlement.reason === undefined ? '' : `：${settlement.reason}`}`)
         continue
@@ -490,20 +586,10 @@ export async function runGroupTask(input: Readonly<{
         noteRunning(`还在跑：等 ${waitingName} 的下一步（还没结算：${reason}）`)
       }
       /**
-       * 判死只看「无进展」（用户 2026-12-14）：没人写 + 距最后一条新消息 ≥ 静默上限。
-       * 第一次判到先记一句「停住了」，下一轮仍然没进展才收口——期间有人说话就清掉，不锁死。
+       * 静默到阈值**不再直接判死**（用户 2026-12-14）：先按综合判定进 stalled，进群唤醒主理人；
+       * 只有兜底上限才收口。判定函数是纯的（记录 / 真消息 / 状态行 / 谁在写 / 此刻一起喂）。
        */
-      if (!writing && quietMs >= stallLimitMs) {
-        if (stalledSince === null) {
-          stalledSince = now()
-          noteRunning(`停住了：${String(Math.max(1, Math.round(quietMs / 60_000)))} 分钟没有新消息（最后一句是 ${lastSpeaker}）`)
-        } else {
-          const detail = stalledFailureOf({ reason, minutes: quietMs / 60_000, lastSpeaker })
-          return await complete({ ok: false, detail, roomId, stuckAt: { who: lastActorName, step: '未结算' }, msFrom: started })
-        }
-      } else {
-        stalledSince = null
-      }
+      await pumpMonitor()
       // 兜底上限：唯一按总时长收口的地方，detail 明确写「兜底上限」。
       if (now() - started >= hardLimitMs) {
         return await complete({ ok: false, detail: `到了兜底上限 ${String(Math.round(hardLimitMs / 60_000))} 分钟，还没结算：${reason}（最后一句是 ${lastSpeaker}）`, roomId, stuckAt: { who: lastActorName, step: '未结算' }, msFrom: started })
@@ -522,9 +608,10 @@ export async function runGroupTask(input: Readonly<{
     const quietMs = now() - lastSaidAt
     deps.log?.('group-task-waiting', { workKey, who, step: stepCn, quietMs, nudges, lastSpeaker, recent: recentSaid })
     const verdict = settlementOf(ledger, snapshotOf('进行中'))
-    // 有人在写就先查群、继续等（用户 2026-12-14：群里还在写，不许按计时判死）。
+    // 静默到阈值**不再在运行时收口**（用户 2026-12-14）：进 stalled → 进群唤醒主理人；只有兜底上限才判失败。
+    // 这里只留业务认输（giveUp）这一个当场收口的理由，所以把静默上限传成无穷。
     const decision = waitingDecisionOf({
-      who, step: stepCn, quietMs, stallMs: stallLimitMs,
+      who, step: stepCn, quietMs, stallMs: Number.POSITIVE_INFINITY,
       speaking: speakingNow.length > 0,
       ...(verdict.giveUp === true && verdict.reason !== undefined ? { giveUpReason: verdict.reason } : {})
     })
@@ -532,9 +619,26 @@ export async function runGroupTask(input: Readonly<{
       if (isLateJoiner(workflow, who)) return await complete({ ok: false, detail: `${who} 没被拉进群（初判后应由${CHIEF_NAME}把它加进来）`, roomId, stuckAt: { who, step: stepCn }, msFrom: started })
       return await complete({ ok: false, detail: decision.detail, roomId, stuckAt: { who: who === '' ? '收尾' : who, step: stepCn }, msFrom: started })
     }
-    // 兜底上限：没人开口也只在总时长很大时才收口，且写明是兜底。
+    // 没人开口时也照样按事实更新监看：到阈值就进群唤醒主理人（它去看上下文决定催谁）。
+    await pumpMonitor()
+    /**
+     * 唯一例外：等的人**根本不在群里**（后加进群的那位，初判后应由主理人拉进来）。
+     * 平台 @ 他也唤不醒、等下去没有意义：升级已发（上面 pumpMonitor），这里按事实收口并写清原因。
+     */
+    if (quietMs >= stallLimitMs && isLateJoiner(workflow, who)) {
+      return await complete({ ok: false, detail: `${who} 没被拉进群（初判后应由${CHIEF_NAME}把它加进来）`, roomId, stuckAt: { who, step: stepCn }, msFrom: started })
+    }
+    // 兜底上限：静默到阈值先升级（上面 pumpMonitor 已进群唤醒主理人），只有总时长到上限才收口，且写明是兜底。
     if (now() - started >= hardLimitMs) {
-      return await complete({ ok: false, detail: `到了兜底上限 ${String(Math.round(hardLimitMs / 60_000))} 分钟，这一步一直没人交（等的是 ${who === '' ? '收尾' : who}）`, roomId, stuckAt: { who: who === '' ? '收尾' : who, step: stepCn }, msFrom: started })
+      const quietDetail = waitingDecisionOf({ who, step: stepCn, quietMs, stallMs: stallLimitMs, speaking: false })
+      const quietReason = quietDetail.kind === 'close'
+        ? quietDetail.detail
+        : `静默 ${String(Math.max(1, Math.round(quietMs / 60_000)))} 分钟没人接着交`
+      const cap = `已经到了兜底上限 ${String(Math.round(hardLimitMs / 60_000))} 分钟`
+      const detail = isLateJoiner(workflow, who)
+        ? `${who} 没被拉进群（初判后应由${CHIEF_NAME}把它加进来）；${cap}`
+        : `${quietReason}；${cap}`
+      return await complete({ ok: false, detail, roomId, stuckAt: { who: who === '' ? '收尾' : who, step: stepCn }, msFrom: started })
     }
     continue
   }

@@ -146,12 +146,12 @@ describe('群任务运行时', () => {
     // 运行时不再推：接口上已经没有 push / notify（推送归业务）。
   })
 
-  it('没人开口：运行时不往群里发任何催办，静默到上限才收口（话术用中文步骤名）', async () => {
+  it('没人开口：静默到阈值只进群唤醒主理人（只说事实），到兜底上限才收口', async () => {
     const { client, posts } = makeRooms({ replies: () => 0 })
     const { result, revisions } = await run(client)
 
     expect(result.ok).toBe(false)
-    // 用户 2026-12-14：守护归通用那条线（小道童巡检），运行时只管机制、不催、不报给主理人。
+    // 用户 2026-12-14：运行时不按成员表催人（平台没有上下文），升级只唤醒主理人。
     expect(result.nudges).toBe(0)
     // 先说为什么（静默多久没人接着交），人放括号里（用户 2026-12-14：「卡在 X」不是原因）。
     expect(result.detail.startsWith('卡在')).toBe(false)
@@ -161,9 +161,14 @@ describe('群任务运行时', () => {
     expect(result.detail).toContain('一个数据')
     expect(result.detail).not.toContain('第 1 棒')
     expect(result.stuckAt).toEqual({ who: lead.name, step: '一个数据' })
-    // 群里只有开场那一条：运行时一条催办都不发。
-    expect(posts).toHaveLength(1)
-    expect(revisions.map((revision) => revision.status)).toEqual(['running', 'running', 'failed'])
+    // 除开场外，群里只多出升级消息：一条催办都不发，@ 的只有主理人。
+    expect(posts[0]).toContain(`@${lead.name}`)
+    for (const text of posts.slice(1)) {
+      expect(text).toContain(`@${CHIEF_NAME}`)
+      expect(text).not.toContain(`@${lead.name}`)
+    }
+    expect(revisions.at(-1)?.status).toBe('failed')
+    expect(revisions.slice(0, -1).every((revision) => revision.status === 'running')).toBe(true)
     // 运行时不再推：接口上没有 push / notify（推送归业务）。
   })
 
@@ -279,8 +284,9 @@ describe('收口按「不同发言人」算，不按发言条数（2026-12-13 �
     expect(result.detail).toContain('等的是')
     expect(result.stuckAt).not.toBeNull()
     expect(result.steps).toHaveLength(1)
-    // 进行中 → 群已建好 → 第一棒已交 → 终态失败（同一行原地演进）。
-    expect(revisions.map((revision) => revision.status)).toEqual(['running', 'running', 'running', 'failed'])
+    // 进行中 → 群已建好 → 第一棒已交 →（监看那一版）→ 终态失败（同一行原地演进）。
+    expect(revisions.at(-1)?.status).toBe('failed')
+    expect(revisions.slice(0, -1).every((revision) => revision.status === 'running')).toBe(true)
   })
 })
 
@@ -332,8 +338,9 @@ describe('状态行不算发言（2026-12-13 真机：宿主每只后面都跟�
     expect(result.detail.startsWith('卡在')).toBe(false)
     expect(result.detail).toContain('静默')
     expect(result.detail).toContain('等的是')
-    // 运行时一条催办都不发：群里只有开场那一条。
-    expect(posts).toHaveLength(1)
+    // 状态行不算消息：除开场外只多出升级消息（唤醒主理人），没有催办。
+    expect(posts[0]).toContain(`@${lead.name}`)
+    for (const text of posts.slice(1)) expect(text).toContain(`@${CHIEF_NAME}`)
   })
 })
 
@@ -1063,13 +1070,13 @@ describe('判死只看无进展，不看整单跑了多久', () => {
       deps: {
         rooms: rooms.client,
         record: (_run, revision) => { revisions.push(revision) },
-        push: (finish) => { pushed.push(finish) },
+        push: (input) => { pushed.push(input.finish) },
         now: time.now,
         sleep: time.sleep,
         pollMs: 100
       }
     })
-    return { result, revisions, pushed }
+    return { result, revisions, pushed, posts: rooms.posts }
   }
 
   it('① 每 1 分钟都有新消息、总时长 15 分钟：0 次失败、0 条失败推送', async () => {
@@ -1090,12 +1097,16 @@ describe('判死只看无进展，不看整单跑了多久', () => {
     expect(revisions.some((revision) => revision.status === 'failed')).toBe(false)
   })
 
-  it('③ 真停了（没人写、3 分钟没有新消息、业务未结算）：才判失败，detail 说停了多久与最后一句是谁', async () => {
-    const { result } = await drive({ ledger: settledAt(999), rows: (poll) => (poll === 1 ? bothSaid(1) : []) })
+  /**
+   * 用户 2026-12-14 改口径：静默到阈值**不再直接判死**——先按综合判定进 stalled、进群唤醒主理人；
+   * 只有兜底上限才收口。这条用例就是「15:41 那单」的形状：群里没人再写、记录也不再动。
+   */
+  it('③ 真停了（没人写、3 分钟没有新版本、业务未结算）：先升级唤醒主理人，到兜底上限才判失败', async () => {
+    const { result, posts } = await drive({ ledger: settledAt(999), rows: (poll) => (poll === 1 ? bothSaid(1) : []) })
+    expect(posts.some((text) => text.includes(`@${CHIEF_NAME}`) && text.includes('这一单'))).toBe(true)
     expect(result.ok).toBe(false)
-    expect(result.detail).toContain('没有新消息')
+    expect(result.detail).toContain('兜底上限')
     expect(result.detail).toContain('最后一句是')
-    expect(result.detail).not.toContain('兜底上限')
   })
 
   it('④ 判过「停」之后群里又说话：回到正常轮询并正常收口（不锁死）', async () => {
@@ -1106,5 +1117,68 @@ describe('判死只看无进展，不看整单跑了多久', () => {
     })
     expect(result.ok).toBe(true)
     expect(revisions.some((revision) => revision.status === 'failed')).toBe(false)
+  })
+})
+
+/**
+ * 兜底监看（用户 2026-12-14「综合在一起判断」）：静默到阈值就**进群唤醒主理人**，
+ * 记录里留三态与升级次数；有人正在写、或已结算时一律不升级。
+ */
+describe('兜底监看：进群唤醒主理人，并在记录里留三态', () => {
+  const never: GroupTaskLedger = { ...ledger, settled: () => ({ settled: false, reason: '审稿还没给结论' }) }
+  const signalWorkflow: GroupTaskWorkflow = { ...workflow, stallMs: 10 * 60_000, hardLimitMs: 20 * 60_000 }
+
+  const driveSignal = async (input: Readonly<{
+    speaking?: (poll: number) => readonly string[]
+    rows?: (poll: number) => readonly unknown[]
+  }>) => {
+    const time = clock()
+    const revisions: GroupTaskRecordRevision[] = []
+    const rooms = makeRooms({
+      replies: () => 0,
+      rows: input.rows ?? ((poll) => (poll === 1 ? [{ botId: lead.id, name: lead.name, text: '开跑' }] : [])),
+      ...(input.speaking === undefined ? {} : { speaking: input.speaking })
+    })
+    const result = await runGroupTask({
+      workflow: signalWorkflow,
+      ledger: never,
+      deps: {
+        rooms: rooms.client,
+        record: (_run, revision) => { revisions.push(revision) },
+        now: time.now,
+        sleep: time.sleep,
+        pollMs: 100
+      }
+    })
+    return { result, revisions, posts: rooms.posts }
+  }
+
+  it('① 10 分钟没有新版本、没人写 → 群里出现 @主理人 的升级消息，只带事实', async () => {
+    const { posts } = await driveSignal({})
+    const escalated = posts.filter((text) => text.includes(`@${CHIEF_NAME}`))
+    expect(escalated.length).toBeGreaterThan(0)
+    for (const text of escalated) {
+      expect(text).toContain('这一单')
+      for (const forbidden of ['在等', '第 1 棒', '第 2 棒', '该你了', '没交']) {
+        expect(text).not.toContain(forbidden)
+      }
+    }
+  })
+
+  it('② 升级次数与三态落进记录（state=stalled、escalationCount≥1）', async () => {
+    const { revisions } = await driveSignal({})
+    const monitors = revisions.map((revision) => revision.monitor).filter((monitor) => monitor !== undefined)
+    expect(monitors.some((monitor) => monitor.state === 'stalled' && monitor.escalationCount >= 1)).toBe(true)
+  })
+
+  it('③ 有人一直在写 → 不升级、不判停（长稿不算停）', async () => {
+    const { posts, revisions } = await driveSignal({ speaking: () => [second.id] })
+    expect(posts.some((text) => text.includes(`@${CHIEF_NAME}`))).toBe(false)
+    expect(revisions.some((revision) => revision.monitor?.state === 'stalled')).toBe(false)
+  })
+
+  it('④ 终态那一版记录是 settled（此后不再扫、不再升级）', async () => {
+    const { revisions } = await driveSignal({})
+    expect(revisions.at(-1)?.monitor?.state).toBe('settled')
   })
 })

@@ -9,6 +9,7 @@
  */
 import { CHIEF_NAME } from './bypassEmbedDsBotNames'
 import type { GroupTaskDeps, GroupTaskFinish, GroupTaskLedger, GroupTaskRecordRevision, GroupTaskRun } from './bypassEmbedGroupTaskRuntime'
+import type { GroupTaskMonitor } from './bypassEmbedGroupTaskMonitor'
 
 /** 业务判「结算了吗」；没实现 `settled` 的线仍按旧口径（每人说过一次即完成）。 */
 export function settlementOf(ledger: GroupTaskLedger, run: GroupTaskRun): Readonly<{ settled: boolean; reason?: string; redo?: number; giveUp?: boolean }> {
@@ -187,6 +188,8 @@ export async function finishWithOf(input: Readonly<{
   push?: GroupTaskDeps['push']
   record: (run: GroupTaskRun, revision: GroupTaskRecordRevision) => void
   revision: number
+  /** 收口时那一版监看块（state=settled）：终态一写，监看不再升级（用户 2026-12-14）。 */
+  monitor?: GroupTaskMonitor
   log?: (event: string, fields?: Record<string, unknown>) => void
 }>): Promise<GroupTaskRun> {
   const run: GroupTaskRun = Object.freeze({
@@ -205,7 +208,8 @@ export async function finishWithOf(input: Readonly<{
     status: input.finish.status,
     actorKey: input.ledger.actorKeyOf(run),
     object: input.ledger.objectOf(run),
-    summary: input.finish.detail
+    summary: input.finish.detail,
+    ...(input.monitor === undefined ? {} : { monitor: input.monitor })
   })
   return run
 }

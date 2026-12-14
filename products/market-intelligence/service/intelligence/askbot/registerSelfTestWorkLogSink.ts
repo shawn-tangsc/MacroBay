@@ -82,7 +82,9 @@ export function registerSelfTestWorkLogSink(input: Readonly<{
           detail: run.detail,
           seconds: run.seconds,
           nudges: run.nudges,
-          channel: run.ok ? '手机已送达' : '未发送'
+          channel: run.ok ? '手机已送达' : '未发送',
+          // 兜底监看状态（用户 2026-12-14）：三态 + 理由 + 最后进展 + 升级次数，与业务字段并列。
+          ...(revision.monitor === undefined ? {} : { monitor: revision.monitor })
         }
       })
     } catch (error) {
