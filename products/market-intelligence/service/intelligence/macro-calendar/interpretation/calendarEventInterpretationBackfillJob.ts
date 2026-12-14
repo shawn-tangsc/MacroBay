@@ -6,6 +6,8 @@ import type {
 } from '../macroCalendarEventInterpretationService'
 import { interpretationFactsOfEvent } from './calendarInterpretationFacts'
 import { calendarInterpretationTier } from './calendarEventInterpretationPolicy'
+import { isReleasePrimaryMetricKey, marketCalendarReleaseGroupByMetricKey }
+  from '../marketCalendarReleaseGroups'
 
 /**
  * **该自动出解读的事件**（high ∪ 一级/二级，用户 2026-12-14）的后台补生成——
@@ -233,6 +235,7 @@ function highTierCandidates(
         importance: event.importance,
         ...(event.eventNameKey === undefined ? {} : { metricKey: event.eventNameKey })
       }) !== 'auto') continue
+
       const actual = event.providerActual?.displayValue
       if (actual === undefined || actual.trim() === '') continue
       /**
@@ -249,6 +252,39 @@ function highTierCandidates(
       }))
     }
   }
-  return [...byKey.values()].sort((left, right) =>
+  const ordered = [...byKey.values()].sort((left, right) =>
     right.scheduledDate.localeCompare(left.scheduledDate) || left.eventKey.localeCompare(right.eventKey))
+  return collapseToOnePerRelease(ordered)
+}
+
+/**
+ * **一份发布只自动出一条**（用户 2026-12-15：ISM 服务业一份发布被切成四条推）。
+ *
+ * 判「同一场发布」用两张现成表：`releaseGroupOfMetricKey`（码 → 组）与**同一个发布日**——
+ * 组 + 日期就是「这一份材料」。每个这样的键只留**一条**：
+ * - 组里登记了主测度且在候选里 → 留它（`marketCalendarReleaseGroupPrimary`）；
+ * - 主测度这一批没有值（例如 PCE 的季调码今天没落库）→ 留组内**事件键最小的那条**，
+ *   宁可出一条分项，也不能整场发布一条解读都没有；
+ * - 没有组的码（`evt.*` 决议/事件、表外辖区）原样各留一条——它们本来就不属于哪一场发布。
+ *
+ * 被留下的是分项时，它仍然是独立指标：读者点开照样能生成，只是不再**自动**推。
+ */
+function collapseToOnePerRelease(
+  ordered: readonly CalendarInterpretationCandidate[]
+): readonly CalendarInterpretationCandidate[] {
+  const chosen = new Map<string, CalendarInterpretationCandidate>()
+  for (const candidate of ordered) {
+    const metricKey = candidate.facts.metricKey
+    // 用**完整**的码→组表（164 码）：别名表只认少数跨源写法，拿它分组会把同族分项散成几条。
+    const group = metricKey === undefined ? undefined : marketCalendarReleaseGroupByMetricKey[metricKey]
+    if (group === undefined) { chosen.set(`solo:${candidate.eventKey}`, candidate); continue }
+    const releaseKey = `${group}|${candidate.scheduledDate}`
+    const current = chosen.get(releaseKey)
+    if (current === undefined) { chosen.set(releaseKey, candidate); continue }
+    // 已经留下主测度就什么都不换；否则新的这条是主测度才替换（其余按事件键先后保持先到）。
+    const currentKey = current.facts.metricKey
+    if (currentKey !== undefined && isReleasePrimaryMetricKey(currentKey, group)) continue
+    if (metricKey !== undefined && isReleasePrimaryMetricKey(metricKey, group)) chosen.set(releaseKey, candidate)
+  }
+  return Object.freeze([...chosen.values()])
 }

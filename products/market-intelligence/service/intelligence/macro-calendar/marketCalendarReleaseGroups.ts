@@ -361,6 +361,28 @@ export function tierOf(country: string | undefined, metricKey: string): 1 | 2 | 
   return isUnitedStates ? marketCalendarTierByMetricKey[metricKey] : undefined
 }
 
+/**
+ * **这条码是不是它那场发布的「主指标」**（用户 2026-12-15：一份发布只自动推一条）。
+ *
+ * 依据用现成的两张表，不新开清单：`marketCalendarReleaseGroupByMetricKey`（码 → 组）与
+ * `marketCalendarReleaseGroupPrimary`（组 → 主测度码）。所以「主指标」不是按名字猜、也不是
+ * 在调用点各写一份——它本来就是 19 号表里「哪一场发布」和「这一场的主测度」两列。
+ *
+ * 三种情况都**放行**（返回 true），宁可多播一条也不误伤：
+ * 1. 没有组的码（`evt.*` 决议/事件、表外辖区）：没有「一场发布」这回事；
+ * 2. 组里没登记主测度；
+ * 3. 组的主测度就是它自己。
+ *
+ * 只有「在同一组里、且不是主测度」才返回 false——ISM 服务业的分项（物价/就业/新订单/库存）
+ * 就是这样从自动范围里退出去的：它们仍然是独立指标、仍然能点开生成，只是不再各自推一条。
+ */
+export function isReleasePrimaryMetricKey(metricKey: string, group?: string): boolean {
+  const resolvedGroup = group ?? marketCalendarReleaseGroupByMetricKey[metricKey]
+  if (resolvedGroup === undefined) return true
+  const primary = marketCalendarReleaseGroupPrimary[resolvedGroup]
+  return primary === undefined ? true : primary === metricKey
+}
+
 /** 一个码的分级；没标就是「未分级」（返回 `undefined`，不返回 4）。国家从码的第一段取。 */
 export function tierOfMetricKey(metricKey: string): 1 | 2 | 3 | undefined {
   return tierOf(countryCodeOfMetricKey(metricKey), metricKey)

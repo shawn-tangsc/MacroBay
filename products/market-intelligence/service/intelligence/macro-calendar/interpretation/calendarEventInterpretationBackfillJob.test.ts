@@ -74,9 +74,9 @@ describe('calendarEventInterpretationBackfill: 只补有效事件里已发布、
       event({ eventNameKey: 'US.SCHEDULED.SA.MOM', periodKey: '2026-11', releaseStatus: 'scheduled' })
     ])
     await h.runOnce()
-    expect(h.backfilled.map((entry) => entry.eventKey)).toEqual([
-      'US.CPI.NSA.YOY.RELEASE.2026-M11', 'US.CPI.SA.MOM.RELEASE.2026-M11'
-    ])
+    // **一份发布只自动出一条**（用户 2026-12-15）：CPI 组的主测度是年率，月率是同场分项 → 不进自动队列。
+    // 月率仍是独立指标、读者点开照样能生成，只是不再各自推一条。
+    expect(h.backfilled.map((entry) => entry.eventKey)).toEqual(['US.CPI.NSA.YOY.RELEASE.2026-M11'])
     for (const entry of h.backfilled) {
       expect(entry.facts).toMatchObject({ actual: '3.7%', metricKey: expect.any(String), periodKey: expect.stringContaining('M') })
     }
@@ -100,6 +100,8 @@ describe('calendarEventInterpretationBackfill: 只补有效事件里已发布、
     ], { batchSize: 5 })
     await h.runOnce()
     // 同一天发布：按事件键升序（稳定序）。
+    // 这三条各属**不同**的发布组（us-cpi / us-pce / us-ppi），每组这一批只出现一条 → 各留一条；
+    // 「一组只留一条」由下面那条 ISM 用例钉住（同组五条只出主指标）。
     expect(h.backfilled.map((entry) => entry.eventKey)).toEqual([
       'US.CORE_CPI.NSA.YOY.RELEASE.2026-M11',
       'US.CORE_PCE.NSA.YOY.RELEASE.2026-M11',
@@ -126,17 +128,48 @@ describe('calendarEventInterpretationBackfill: 只补有效事件里已发布、
     })
   })
 
+  /**
+   * **一份发布只自动出一条**（用户 2026-12-15：ISM 服务业一份发布被切成四条推）。
+   *
+   * 真机现场：`US.ISM_SERVICES.SA.LEVEL`（主指标）+ 物价/就业/新订单/库存四条分项，
+   * 都是 medium 但 `tierOfMetricKey = 2`，于是四条都进了自动范围、各推一条。
+   * 判据：造这一组 → 自动产出**恰好 1 条**，且是主指标。红证：去掉折叠 → 5 条（或 4 条分项）。
+   */
+  it('ISM 服务业（主指标 + 4 分项）→ 自动只出主指标一条', async () => {
+    const h = harness([
+      event({ eventNameKey: 'US.ISM_SERVICES.SA.LEVEL', periodKey: '2026-11', importance: 'medium' }),
+      event({ eventNameKey: 'US.ISM_SERVICES_PRICES.SA.LEVEL', periodKey: '2026-11', importance: 'medium' }),
+      event({ eventNameKey: 'US.ISM_SERVICES_EMPLOYMENT.SA.LEVEL', periodKey: '2026-11', importance: 'medium' }),
+      event({ eventNameKey: 'US.ISM_SERVICES_NEW_ORDERS.SA.LEVEL', periodKey: '2026-11', importance: 'medium' }),
+      event({ eventNameKey: 'US.ISM_SERVICES_INVENTORIES.SA.LEVEL', periodKey: '2026-11', importance: 'medium' })
+    ], { batchSize: 5 })
+    const report = await h.runOnce()
+    expect(h.backfilled.map((entry) => entry.eventKey)).toEqual(['US.ISM_SERVICES.SA.LEVEL.RELEASE.2026-M11'])
+    expect(report.candidates, '候选也只剩一条：分项不进自动队列').toBe(1)
+  })
+
+  it('主测度这一批没有值时，组里留一条（宁出一条分项，也不整场没有解读）', async () => {
+    const h = harness([
+      // 真库现状：PCE 组主测度是季调码，今天只有未季调码有值。
+      event({ eventNameKey: 'US.CORE_PCE.NSA.YOY', periodKey: '2026-11' })
+    ], { batchSize: 3 })
+    await h.runOnce()
+    expect(h.backfilled.map((entry) => entry.eventKey)).toEqual(['US.CORE_PCE.NSA.YOY.RELEASE.2026-M11'])
+  })
+
   it('B 月度不再被 40 条藏住：第 45 条的新发布仍被选中（两个月都读）', async () => {
     const rows = Array.from({ length: 44 }, (_, index) => event({
       eventNameKey: `US.OLD_${String(index).padStart(2, '0')}`, periodKey: '2026-11',
       scheduledAt: '2026-11-01T13:30:00.000Z'
     }))
-    rows.push(event({ eventNameKey: 'US.CPI.SA.MOM', periodKey: '2026-11' }))
+    // 用组里的**主测度**（CPI 年率）：这条用例考的是「月度窗口不许藏住新发布」，
+    // 不是「分项要不要自动出」（后者由上面 `isReleasePrimaryMetricKey` 那条钉住）。
+    rows.push(event({ eventNameKey: 'US.CPI.NSA.YOY', periodKey: '2026-11' }))
     const ready = new Set(rows.slice(0, 44).map((row) => `${row.eventNameKey}.RELEASE.${row.periodKey!.replace('2026-11', '2026-M11')}`))
     const h = harness(rows, { read: (input) => ({ state: ready.has(input.eventKey) ? 'ready' : 'absent' }), batchSize: 3 })
     await h.runOnce()
     expect(h.monthsRead).toEqual(['2026-11', '2026-12'])
-    expect(h.backfilled.map((entry) => entry.eventKey)).toEqual(['US.CPI.SA.MOM.RELEASE.2026-M11'])
+    expect(h.backfilled.map((entry) => entry.eventKey)).toEqual(['US.CPI.NSA.YOY.RELEASE.2026-M11'])
   })
 
   it('C 每轮一行日志：四个分桶都要有；一轮最多 batchSize 条', async () => {
@@ -222,13 +255,14 @@ describe('候选排序：最近发布优先', () => {
       scheduledAt: '2026-11-02T13:30:00.000Z'
     }))
     rows.push(event({ eventNameKey: 'US.CPI.NSA.YOY', periodKey: '2026-11', scheduledAt: '2026-12-10T13:30:00.000Z' }))
+    // 同场分项：不进候选（一份发布一条），所以候选数是 47 不是 48。
     rows.push(event({ eventNameKey: 'US.CPI.SA.MOM', periodKey: '2026-11', scheduledAt: '2026-12-10T13:30:00.000Z' }))
     const h = harness(rows, { batchSize: 3 })
     const report = await h.runOnce()
-    expect(report.candidates).toBe(48)
-    // 前 3 条 = 今天两条 CPI + 最近的一条旧行（12-10 同日按事件键定序）。
+    expect(report.candidates).toBe(47)
+    // 前 2 条 = 今天 CPI 年率（主指标）+ 最近的两条旧行。
     expect(h.backfilled.slice(0, 3).map((entry) => entry.eventKey)).toEqual([
-      'US.CPI.NSA.YOY.RELEASE.2026-M11', 'US.CPI.SA.MOM.RELEASE.2026-M11', 'US.OLD_00.RELEASE.2026-M10'
+      'US.CPI.NSA.YOY.RELEASE.2026-M11', 'US.OLD_00.RELEASE.2026-M10', 'US.OLD_01.RELEASE.2026-M10'
     ])
   })
 
