@@ -5,7 +5,9 @@ export const workLogText = {
       rat: { ruleTrigger: '行情观察台 · {object}', aiAction: '子鼠 · 行情观察台 · 行情观察' },
       // 播报单独一个带槽位的键：对象由播报那侧从这一批自己的事实给（`calendarBroadcastWorkLogContentOf`），
       // 与取证、解读区分开——那只都用 `aiAction`，否则殿上分不清「播报」与「解读」（Chief 2026-12-11）。
-      ox: { aiAction: '丑牛 · 事件监听台 · 事件监听', webBackfill: '丑牛 · 网上取证 · {object}', calendarBroadcast: '丑牛 · 日历播报 · {object}' },
+      // 解读那一行：有对象用带槽位的 `.interpretation`；拿不到对象走 `.interpretationNoObject`
+      // （无槽位）——模板里留着 `{object}` 会把占位原样印出来（2026-12-15）。
+      ox: { aiAction: '丑牛 · 事件监听台 · 事件监听', webBackfill: '丑牛 · 网上取证 · {object}', calendarBroadcast: '丑牛 · 日历播报 · {object}', interpretation: '丑牛 · 发布解读 · {object}', interpretationNoObject: '丑牛 · 发布解读' },
       tiger: { ruleTrigger: '寅虎 · 情绪交易所 · 情绪判断', aiAction: '寅虎 · 情绪交易所 · 情绪判断' },
       // 对象 = 「日期 + 窗口」这句话：值由 `briefingWorkLogContent` 按这一期自己的语言填，词只在这里。
       rabbit: {
@@ -326,7 +328,7 @@ export const workLogText = {
   'en-US': {
     title: {
       rat: { ruleTrigger: 'Market state · {object}', aiAction: 'Rat · Market state · market watch' },
-      ox: { aiAction: 'Ox · Calendar monitor · event watch', webBackfill: 'Ox · Web evidence · {object}', calendarBroadcast: 'Ox · Calendar broadcast · {object}' },
+      ox: { aiAction: 'Ox · Calendar monitor · event watch', webBackfill: 'Ox · Web evidence · {object}', calendarBroadcast: 'Ox · Calendar broadcast · {object}', interpretation: 'Ox · Release interpretation · {object}', interpretationNoObject: 'Ox · Release interpretation' },
       tiger: { ruleTrigger: 'Tiger · Fear & greed · sentiment check', aiAction: 'Tiger · Fear & greed · sentiment check' },
       rabbit: {
         aiAction: 'Rabbit · Daily briefing · {editionDate} · news {newsItems} / events {macroItems}',

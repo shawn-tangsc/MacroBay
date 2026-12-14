@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { createWorkLogStore } from './workLogStore'
 import { createWorkLogWritePoints } from './workLogWritePoints'
 import { isReportableWorkLogOf } from './workLogListFilter'
+import { workLogText } from '../../../desktop/shared/i18n/text/pages/workLog'
 
 /**
  * **解读出稿那行必须能在殿里看见**（用户 2026-12-15：推送收到了，殿里三行全不见）。
@@ -51,6 +52,48 @@ describe('W8 解读行：可汇报过滤下仍看得见', () => {
     // 行本身还在库里（日志是账，不是展示品）。
     expect(h.workLog.list({ limit: 10 }).items.map((item) => item.workKey))
       .toEqual(['interpretation:uuid-no-name'])
+    h.database.close()
+  })
+
+  it('没对象 → 走无槽位标题键：标题里不许留字面 `{object}`', () => {
+    const h = harness()
+    h.points.interpretationRecorded({ eventKey: 'uuid-no-name-2', dataKey: 'hash-6', occurredAt: T0 })
+    const row = h.workLog.list({ limit: 1 }).items[0]!
+    expect(row.titleKey).toBe('pages.intelligence.portal.dashboard.workLog.title.ox.interpretationNoObject')
+    expect(workLogText['zh-CN'].title.ox.interpretationNoObject).toBe('丑牛 · 发布解读')
+    expect(workLogText['zh-CN'].title.ox.interpretationNoObject).not.toContain('{')
+    expect(workLogText['en-US'].title.ox.interpretationNoObject).toBe('Ox · Release interpretation')
+    h.database.close()
+  })
+
+  it('标题键是解读自己的那一份（不是 aiAction、不是播报）：模板印得出「丑牛 · 发布解读 · <对象>」', () => {
+    const h = harness()
+    h.points.interpretationRecorded({
+      eventKey: 'uuid-ism', dataKey: 'hash-4', occurredAt: T0, object: 'ISM 服务业 · 2026-11 期'
+    })
+    const row = h.workLog.list({ limit: 1 }).items[0]!
+    expect(row.titleKey).toBe('pages.intelligence.portal.dashboard.workLog.title.ox.interpretation')
+    expect(row.titleKey).not.toContain('aiAction')
+    expect(row.titleKey).not.toContain('calendarBroadcast')
+    const rendered = workLogText['zh-CN'].title.ox.interpretation
+      .replace(/\{(\w+)\}/gu, (_match, name: string) => String((row.titleParams as Record<string, unknown>)[name] ?? ''))
+    expect(rendered).toBe('丑牛 · 发布解读 · ISM 服务业 · 2026-11 期')
+    // 英文那一份同槽位。
+    expect(workLogText['en-US'].title.ox.interpretation.replace('{object}', 'ISM services'))
+      .toBe('Ox · Release interpretation · ISM services')
+    h.database.close()
+  })
+
+  it('三条不许串：播报仍是 calendarBroadcast、取证仍是 webBackfill', () => {
+    const h = harness()
+    h.points.broadcastSaved({ batchId: 'b-1', occurredAt: T0, titleParams: { object: 'CPI 年率' } })
+    h.points.webBackfillRecorded({ action: 'consensus', objectKey: 'US|US.CPI.NSA.YOY|2026-11',
+      occurredAt: T0, state: 'done', domain: 'bea.gov' })
+    h.points.interpretationRecorded({ eventKey: 'uuid-1', dataKey: 'k', occurredAt: T0, object: 'CPI 年率 · 2026-11 期' })
+    const byKind = new Map(h.workLog.list({ limit: 10 }).items.map((item) => [item.workKey.split(':')[0]!, item.titleKey]))
+    expect(byKind.get('broadcast')).toContain('calendarBroadcast')
+    expect(byKind.get('web-backfill')).toContain('webBackfill')
+    expect(byKind.get('interpretation')).toContain('interpretation')
     h.database.close()
   })
 

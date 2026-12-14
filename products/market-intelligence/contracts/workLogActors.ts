@@ -130,7 +130,12 @@ export const workLogActors: readonly WorkLogActorDeclaration[] = Object.freeze([
       // 取证与解读仍用上面的 aiAction——三行共用一个键，殿上就分不清「播报」与「解读」。
       'pages.intelligence.portal.dashboard.workLog.title.ox.calendarBroadcast',
       // 上网取证（补共识 / 补时刻 / 补官网）：一次尝试一行，用户 2026-12-10 要求殿上看得见。
-      'pages.intelligence.portal.dashboard.workLog.title.ox.webBackfill'
+      'pages.intelligence.portal.dashboard.workLog.title.ox.webBackfill',
+      // 发布解读（W8）专属：2026-12-15 用户看到解读行的头行写着「日程播报」——它借的是 aiAction，
+      // 殿线即便改成读 titleKey 也只会显示「事件监听」。带 `{object}` 才能一眼看出解读的是哪一场。
+      'pages.intelligence.portal.dashboard.workLog.title.ox.interpretation',
+      // 同一件事拿到不对象名时走这一份无槽位键：标题里不许印字面 `{object}`（缺值就是缺值）。
+      'pages.intelligence.portal.dashboard.workLog.title.ox.interpretationNoObject'
     ],
     detailRef: ['broadcast', 'web-backfill'],
     explicitlyExcluded: '不复制播报正文与对象名列表（明细表已有）；不把失败行改写成成功行——失败是发生过的事实；'

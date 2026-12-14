@@ -260,6 +260,8 @@ export function writeInterpretationRow(
   const seen = deps.database.prepare(`select 1 as present from ${workLogPolicy.table} where work_key=? and occurred_at=? limit 1`)
     .get(workKey, input.occurredAt) !== undefined
   if (seen) return false
+  /** 对象 = 读者看得懂的那句话；拿不到就是空串（写对象、选标题键两处都靠它判）。 */
+  const objectText = input.object?.trim() ?? ''
   try {
     return deps.appendAction({
       actorKey: 'zodiac-ox' as const,
@@ -273,8 +275,11 @@ export function writeInterpretationRow(
         dataKey: input.dataKey
       },
       // 有对象才写：拿不到名字时**不写空对象**——空对象照样被「可汇报」筛掉，还多一份假内容。
-      ...(input.object === undefined || input.object.trim() === ''
-        ? {} : { titleParams: { object: input.object.trim() } }),
+      ...(objectText === '' ? {} : { titleParams: { object: objectText } }),
+      // **解读行有自己的标题键**（2026-12-15 用户：这行头写着「日程播报」，它是发布解读不是日程播报）。
+      // 借 aiAction 时即便殿线改成读 titleKey，也只会显示「事件监听」。
+      // 没有对象就不许用带槽位的模板：`{object}` 会原样印在标题里（缺值就是缺值，不印占位）。
+      titleKeySuffix: objectText === '' ? '.interpretationNoObject' : '.interpretation',
       moduleId: 'market-intelligence'
     })
   } catch (error) {
