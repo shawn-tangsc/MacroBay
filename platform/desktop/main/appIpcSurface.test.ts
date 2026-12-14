@@ -33,6 +33,8 @@ const repositoriesSource = readSource('composition/repositories.ts')
 const agentRuntimeSource = readSource('composition/agentRuntime.ts')
 // 通道与任务作业的构造已搬到 composition/channelsAndJobs.ts（退出链仍留在 app.ts）。
 const channelsAndJobsSource = readSource('composition/channelsAndJobs.ts')
+// 投递路由表再从 channelsAndJobs 里抽出（0dcc72c55：装配文件回到 500 行以内），断言跟着实现走。
+const channelDeliveryRouterSource = readSource('composition/channelDeliveryRouter.ts')
 // 助手与智能体运行时驱动的构造已搬到 composition/assistantsAndRuntimes.ts（退出链与槽位仍在 app.ts）。
 const assistantsAndRuntimesSource = readSource('composition/assistantsAndRuntimes.ts')
 const assistantIpcSource = readSource('ipc/assistantIpc.ts')
@@ -204,7 +206,9 @@ describe('desktop main IPC surface', () => {
     expect(channelsAndJobsSource).toContain('WechatRuntimeManager')
     expect(channelsAndJobsSource).toContain("if (type === 'wechat') return wechatRuntimeManager.start(channelId, generation, token)")
     expect(channelsAndJobsSource).toContain('createPlatformWebSocketFactory')
-    expect(channelsAndJobsSource).toContain('ChannelDeliveryTransportRouter')
+    // 路由表本体在 `channelDeliveryRouter.ts`（0dcc72c55 抽出）；channelsAndJobs 只留一次构造调用。
+    expect(channelDeliveryRouterSource).toContain('ChannelDeliveryTransportRouter')
+    expect(channelsAndJobsSource).toContain('createChannelDeliveryRouter')
     expect(channelsAndJobsSource).toContain("if (type === 'slack') return slackRuntimeManager.start(channelId, generation, token)")
     // 围栏判定已抽到 `channelBootFence.ts`：app.ts 只留一次调用与审计落点，
     // 断言跟着实现搬到新文件，别删——删了就没有守卫看着启动围栏这块了。

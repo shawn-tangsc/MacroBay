@@ -391,7 +391,15 @@ describe('market analysis data-access matrix', () => {
       // 2026-12-09 巳蛇（审稿发帖）拆成三本，这份期望当时没跟；2026-12-10 与丑牛那份一起补齐。
       'publish-angle-skill-v1',
       'publish-write-skill-v1',
+      // 2026-12-13 银鳞·深评那本（`ced6f4be9`）。以下五本都是「manifest 加了、这份期望没跟」：
+      'publish-deep-review-skill-v1',
       'publish-review-skill-v1',
+      // 2026-12-15 观点评论母本（`c46dad226`）。
+      'publish-playbook-skill-v1',
+      // 2026-12-13 苍鳞那份《梳理素材》（`b57edf283`）。
+      'publish-material-skill-v1',
+      // 2026-12-13 能力清单随包走（`c9be89555`）。
+      'capability-map-skill-v1',
       'calendar-broadcast-skill-v1',
       // 2026-12-10 加：丑牛自己的发布解读（与辰龙那份分开，用户 2026-12 定）。
       'ox-macro-event-analysis-skill-v1',
@@ -402,6 +410,8 @@ describe('market analysis data-access matrix', () => {
       'funds-skill-v1',
       'positioning-skill-v1',
       'session-open-skill-v1',
+      // 2026-12-15《说人话》挂到全部角色（`cfc955c4c`）。
+      'plain-speech-skill-v1',
       'intelligence-ops-skill-v1'
     ])
     /**

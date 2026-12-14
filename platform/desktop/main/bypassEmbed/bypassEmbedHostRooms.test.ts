@@ -86,7 +86,11 @@ describe('宿主房间客户端', () => {
   it('只建不删：客户端没有 delete / disband 出口', async () => {
     const { fetchImpl } = makeDeps([])
     const client = createHostRoomClient({ ensureChild: async () => ({ ok: true, url: 'http://127.0.0.1:9000/' }), fetchImpl })
-    expect(Object.keys(client).sort()).toEqual(['createRoom', 'postMessage', 'progress', 'readState', 'roomIdByName', 'updateRoom'])
+    // 2026-12-14 两笔加了口子，都是「往群里加/读」，不是删：
+    // `addMembers`（6bdb7fe3b：建群只拉两只，初判后由小道童把写手拉进来）、
+    // `rowsSince`（98a5d7e8e：读群改走账本 group-rows）。判据仍是「没有 delete / disband」。
+    expect(Object.keys(client).sort()).toEqual(['addMembers', 'createRoom', 'postMessage', 'progress', 'readState', 'roomIdByName', 'rowsSince', 'updateRoom'])
+    expect(Object.keys(client).some((name) => /delete|disband/i.test(name))).toBe(false)
   })
 
   it('设公告：update-room + { id, notice }（channel.js:1291-1307），只改传了的字段', async () => {

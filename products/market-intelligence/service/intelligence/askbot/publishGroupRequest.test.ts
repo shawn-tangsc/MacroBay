@@ -18,11 +18,12 @@ import { KICKOFF_FIXED_LINES_MAX_CHARS } from './publishKickoffMaterial'
  * ② 回执**只认整行开头**，写在句子里的不算；③ 没有那一行就是 `null`——调用方落回一帖一会话。
  */
 describe('一帖一群：请求与回执', () => {
-  it('建群请求：群名规则＋七个成员全名（宿主、巳蛇、五个写手）＋只回一行', () => {
+  it('建群请求：群名规则＋八个成员全名（宿主、巳蛇、六个写手）＋只回一行', () => {
     const { names, missing } = groupMemberNames()
     // 用户 2026-12-11 真机：群成员只有小道童＋巳蛇，四个小弟一个没拉。
+    // 2026-12-13 加苍鳞·素材（1b8d6319e）；2026-12-14 取消三档，墨鳞改成「观点评论」（b1e1cd459）。
     expect(names).toEqual([
-      '小道童一卦', '巳蛇 · 新闻编辑部', '白鳞 · 选题', '青鳞 · 快讯', '墨鳞 · 深度', '金鳞 · 盘口', '银鳞 · 深评'
+      '小道童一卦', '巳蛇 · 新闻编辑部', '白鳞 · 选题', '青鳞 · 快讯', '墨鳞 · 观点评论', '金鳞 · 盘口', '银鳞 · 深评', '苍鳞 · 素材'
     ])
     expect(missing).toEqual([])
     const groupName = buildGroupName({ materialTitle: '矿企抛售 75,941 枚 BTC', now: 1_000 })
@@ -97,7 +98,7 @@ describe('一帖一群：请求与回执', () => {
   it('角色表缺一个写手：其余成员照给、缺的记下来（不拦建群）', () => {
     const roles = [...agentRoles, ...writerRoles].filter((role) => role.agentId !== 'publish-writer-bailin')
     const { names, missing } = groupMemberNames({ roles })
-    expect(names).toEqual(['小道童一卦', '巳蛇 · 新闻编辑部', '青鳞 · 快讯', '墨鳞 · 深度', '金鳞 · 盘口', '银鳞 · 深评'])
+    expect(names).toEqual(['小道童一卦', '巳蛇 · 新闻编辑部', '青鳞 · 快讯', '墨鳞 · 观点评论', '金鳞 · 盘口', '银鳞 · 深评', '苍鳞 · 素材'])
     expect(missing).toEqual(['publish-writer-bailin'])
   })
 

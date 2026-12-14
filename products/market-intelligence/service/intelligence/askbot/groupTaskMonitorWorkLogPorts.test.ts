@@ -15,7 +15,8 @@ import type { HostRoomClient, HostRoomProgressEntry } from '@platform/desktop/ma
  * 这几条断言的就是 Chief 点名的五件事：
  * ① 真库形状：running 超阈值 → 扫到并升级一次，monitor.escalationCount=1；
  * ② 不越界：非 running、已结算的不在被扫集合里；
- * ③ 到兜底上限写终态 failed，detail 说明原因；
+ * ③ 到点**不按总时长收口**（用户 2026-12-14「看门狗照旧，取消时长限制」）：61 分钟没进展仍然
+ *    只判 stalled 并升级一次，记录不动、不清成 failed——收口归群里的看门狗循环与业务；
  * ④ 写回只加/更新 payload.monitor，业务字段（news/steps）全等保留；
  * ⑤ 群的读法与说话的字段都来自宿主真形状（kind 有值的行不算消息）。
  */
@@ -221,15 +222,21 @@ describe('端到端：真库 + 真群形状，扫一轮就升级', () => {
     database.close()
   })
 
-  it('③ 61 分钟没进展 → 收口 failed，detail 写清原因', async () => {
+  it('③ 61 分钟没进展 → 不按总时长收口，只判 stalled 并升级一次', async () => {
     const { workLog, database } = seeded()
     const workKey = seed(workLog, { occurredAt: ago(61) })
     const posts: string[] = []
     const result = await sweepOf({ workLog, rows: [{ botId: 'bot-b', name: '墨鳞 · 观点评论', text: '交付', time: ago(61) }], now: NOW, posts })
-    expect(result.closed).toBe(1)
+    // 用户 2026-12-14 定「取消时长限制」：job 不再拿总时长收口（`void hardLimitMs`），closed 恒 0。
+    expect(result.closed).toBe(0)
+    expect(result.escalated).toBe(1)
+    expect(posts).toHaveLength(1)
     const latest = workLog.detail(workKey).items.at(-1)!
-    expect(latest.status).toBe('failed')
-    expect(String((latest.payload as Record<string, unknown>).detail)).toContain('兜底上限')
+    // 业务状态与业务字段一行不动，只写 `payload.monitor`。
+    expect(latest.status).toBe('running')
+    const monitor = (latest.payload as Record<string, unknown>).monitor as Record<string, unknown>
+    expect(monitor.state).toBe('stalled')
+    expect(monitor.escalationCount).toBe(1)
     database.close()
   })
 })

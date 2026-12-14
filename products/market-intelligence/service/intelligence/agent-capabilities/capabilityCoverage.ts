@@ -251,5 +251,37 @@ export const intelligenceCapabilityCoverage: Readonly<Record<string, CoverageDec
   'intelligenceTranslation.getStatus': exposed('get_translation_status'),
   'intelligenceTranslation.queueMissing': exposed('configure_translation'),
   'intelligenceTranslation.retryFailed': exposed('configure_translation'),
-  'intelligenceTranslation.saveSettings': exposed('configure_translation')
+  'intelligenceTranslation.saveSettings': exposed('configure_translation'),
+  /**
+   * 2026-12-13..15 新增的 18 条 IPC 路由（此前没补分类表，覆盖用例红）。
+   * 判法沿用本表既有口径：**拼面板的只读口 = `internal-view`**（能力面通过 public-query/provenance
+   * 适配器回答读者问题，不靠这些路由）；**有副作用的一次性动作 = `destructive`**；
+   * **返回整块 payload / 原始引用 = `raw-payload`**（同 `marketAnalysis.getAnalysisRunIo` 那一档）。
+   * 一条都没有暴露给 agent：能力目录里没有对应 capability，硬塞会指向不存在的 id。
+   */
+  // 频道职责与舆情巡检：面板轮询用，不回答 agent 问题。
+  'intelligence.channelDispatchDuty': excluded('internal-view'),
+  'intelligence.getNewsSentimentPatrol': excluded('internal-view'),
+  // 日历回填：两条只读状态拼面板；两条真的去取源（与 requestEventInterpretation 同档，有副作用）。
+  'intelligence.macro.economicCalendar.readCalendarBackfillDayState': excluded('internal-view'),
+  'intelligence.macro.economicCalendar.readCalendarBackfillState': excluded('internal-view'),
+  'intelligence.macro.economicCalendar.requestCalendarBackfill': excluded('destructive'),
+  'intelligence.macro.economicCalendar.requestTodayBackfill': excluded('destructive'),
+  // 驾驶舱与宏观序列读数：面板取数。
+  'intelligence.queryCockpitExtras': excluded('internal-view'),
+  'intelligence.queryCockpitReadings': excluded('internal-view'),
+  'intelligence.queryMacroSeriesReadings': excluded('internal-view'),
+  // 重发日历播报会往已启用通道再推一次（同 pushManualMacroConclusion 的判法）。
+  'marketAnalysis.retryCalendarBroadcast': excluded('destructive'),
+  // 十二生肖成员表：殿/设置页拼面板用。
+  'oxDivision.members': excluded('internal-view'),
+  // 立刻跑一次丑牛日历任务：触发采集与投递，有副作用。
+  runOxCalendarTaskNow: excluded('destructive'),
+  // 殿里的工作记录：列表与状态拼面板；detail 与 postRunSource 返回整块 payload / 原始引用。
+  'workLog.activity': excluded('internal-view'),
+  'workLog.completeness': excluded('internal-view'),
+  'workLog.detail': excluded('raw-payload'),
+  'workLog.list': excluded('internal-view'),
+  'workLog.postRunSource': excluded('raw-payload'),
+  'workLog.statusSummary': excluded('internal-view')
 }

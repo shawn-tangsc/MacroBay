@@ -61,7 +61,9 @@ describe('get_agent_roster', () => {
     expect(tools).toContain('get_cross_asset_snapshot')
     expect(rat.data.find((item) => item.tool === 'get_cross_asset_snapshot')?.label).toBe('跨资产快照')
     expect(rat.canGoOnline).toBe(false)
-    expect(rat.moduleName).toBe('市场状态')
+    // 2026-12-14 角色表统一改成机构名（cc0b5ff2a：行情观察台/新闻编辑部/情报黑市/合约赌坊…），
+    // 这条期望停在旧名「市场状态」，补的是期望不是行为。
+    expect(rat.moduleName).toBe('行情观察台')
     expect(rat.beastAge).toBe(720)
     expect(rat.formAge).toBe(34)
     expect(rat.heightCm).toBe(118)
@@ -71,7 +73,8 @@ describe('get_agent_roster', () => {
   it('只有铁角与青尾能出网，八只小弟的档位不串', async () => {
     const { agents } = await roster()
     const online = agents.filter((entry) => entry.canGoOnline).map((entry) => entry.agentId).sort()
-    expect(online).toEqual(['ox-division-fetcher', 'zodiac-monkey-fetch'])
+    // 2026-12-13 加苍鳞·素材（1b8d6319e）：它要抓原文，挂 `web_fetch`/`web_search`，出网是设计要求。
+    expect(online).toEqual(['ox-division-fetcher', 'publish-material-canglin', 'zodiac-monkey-fetch'])
   })
 
   it('缺数据就字段缺席：不写 unknown，也不拿 0 顶', async () => {
