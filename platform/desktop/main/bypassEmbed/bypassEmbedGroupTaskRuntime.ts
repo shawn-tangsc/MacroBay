@@ -444,17 +444,17 @@ export async function runGroupTask(input: Readonly<{
   /** 第几轮：末步（审稿）第二次以后开口就进下一轮。 */
   let round = 1
 
+  const finishNow = (finish: GroupTaskFinish): Promise<GroupTaskRun> => (endGroupTaskDeliveries(workKey), finishWithOf({ run: snapshotOf('进行中'), finish, ledger, push: deps.push, record, revision: recordedVersions + 1, log: deps.log }))
   for (;;) {
-    // 业务唯一出口：一给结论就停轮询、写终态、推一次（speaking 不参与；收口即 return＝幂等）。
     const businessFinish = ledger.finish?.(snapshotOf('进行中'))
-    if (businessFinish !== undefined) {
-      endGroupTaskDeliveries(workKey)
-      return await finishWithOf({ run: snapshotOf('进行中'), finish: businessFinish, ledger, push: deps.push, record, revision: recordedVersions + 1, log: deps.log })
-    }
+    if (businessFinish !== undefined) return await finishNow(businessFinish)
     const waitEnd = now() + deadlineMs
     let progressed = false
     while (now() < waitEnd) {
       await sleep(pollMs)
+      // 轮询窗口中间也看一次上报（2026-12-14 真机：19:27:43 已受理，却等到 19:30:43 窗口走完才收口）。
+      const reportedFinish = ledger.finish?.(snapshotOf('进行中'))
+      if (reportedFinish !== undefined) return await finishNow(reportedFinish)
       const progress = await deps.rooms.progress(roomId)
       if (!progress.ok) {
         // 读不到群：连续 3 次就收口写「读不到群」，不判 bot 没干。
