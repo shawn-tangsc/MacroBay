@@ -346,8 +346,7 @@ Chinese documentation: [docs/README.zh-CN.md](./docs/README.zh-CN.md)
 
 ## Data and privacy
 
-MacroBay is a client for providers you configure. The AGPL-3.0 license covers the code, not the data.
-There is no MacroBay-hosted data service, no resale, and no proxy: your data stays on your machine
+MacroBay is a client for providers you configure. There is no MacroBay-hosted data service, no resale, and no proxy: your data stays on your machine
 and credentials stay in the local secret store. You are responsible for provider terms, keys, rate
 limits, and any commercial use.
 

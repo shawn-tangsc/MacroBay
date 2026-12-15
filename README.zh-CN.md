@@ -301,9 +301,8 @@ English documentation: [docs/README.md](./docs/README.md)
 
 ## 数据与隐私
 
-MacroBay 是你所配置供应商的客户端。AGPL-3.0 许可证覆盖代码，不覆盖数据。没有 MacroBay 托管的数据
-服务，没有转售，也没有代理：数据留在你的机器上，密钥留在本地密钥存储里。供应商条款、密钥、
-速率限制以及任何商业用途由你负责。
+MacroBay 是你所配置供应商的客户端。没有 MacroBay 托管的数据服务，没有转售，也没有代理：数据留在你的机器上，
+密钥留在本地密钥存储里。供应商条款、密钥、速率限制以及任何商业用途由你负责。
 
 [数据与第三方服务](./docs/reference/data-disclaimer.zh-CN.md)
 
