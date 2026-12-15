@@ -2,7 +2,7 @@ import { Info } from 'lucide-react'
 
 import { IconButton } from '@platform/ui/components/icon-button'
 import { Modal } from '@platform/ui/components/modal'
-import { Popover } from '@platform/ui/components/popover'
+import { Popover, helpTrigger } from '@platform/ui/components/popover'
 
 import { formatDashboardChange, type DashboardSignalChip } from '../../../pages/intelligence/dashboardOpenInterestModel'
 import { SignalDetail } from '../shared'
@@ -65,7 +65,9 @@ export function PositioningSignalDialog(props: Readonly<{
             { labelKey: 'pages.intelligence.portal.dashboard.positioning.signalDetailsVolume', value: `${chip.volumeMultiple.toFixed(1)}×` },
             { labelKey: 'pages.intelligence.portal.dashboard.positioning.signalDetailsObservedAt', value: props.observedAt }
           ]}
-          noteKey="pages.intelligence.portal.dashboard.positioning.signalDetailsNote" />
+          />
+        {/* 这句是说明（这行牌子怎么读），按界面通则收进标题行那颗 ⓘ，不再压在弹层正文末尾。 */}
+        {helpTrigger({ text: props.resolveProductKey('pages.intelligence.portal.dashboard.positioning.signalDetailsNote') })}
       </div>
     </Modal>
   )

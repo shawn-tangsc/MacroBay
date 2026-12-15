@@ -6,7 +6,7 @@ import { CardStatusLight } from '@platform/ui/components/card-status-light'
 import { Segmented } from '@platform/ui/components/segmented'
 import { Info, Maximize2 } from 'lucide-react'
 
-import { Popover } from '@platform/ui/components/popover'
+import { Popover, helpTrigger } from '@platform/ui/components/popover'
 
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 
@@ -154,7 +154,9 @@ export function CockpitCard(props: CockpitCardProps): React.JSX.Element {
         <h2 data-card-title-with-zodiac>
           <CardZodiacName moduleId="open-interest" /><span className="mi-card-zodiac__card-name mi-cockpit-card__name">{props.text.cardName}</span>
           {props.fallback === true ? (
-            <span className="mi-cockpit-card__sample" data-cockpit-sample="1">{props.text.sampleValuesNote}</span>
+            // 「这一屏是样例」是说明，按界面通则收进 ⓘ（触发器紧跟卡名右侧，与其它卡的 ⓘ 同一位置）；
+            // `data-cockpit-sample` 留着：真机与用例靠它认「这一屏是兜底值」，不靠一段正文。
+            <span className="mi-cockpit-card__sample" data-cockpit-sample="1">{helpTrigger({ text: props.text.sampleValuesNote })}</span>
           ) : null}
         </h2>
         {/* 灯在徽记与卡名之间：DOM 写在 h2 之后、靠 order 排第 2 位，读屏先念卡名再念状态词。

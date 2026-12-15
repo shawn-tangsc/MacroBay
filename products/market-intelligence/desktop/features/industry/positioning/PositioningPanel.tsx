@@ -166,7 +166,7 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
   const signal = positioning.state === 'available' ? positioning.signal : undefined
   const chip = signal && signal.state !== 'hidden' ? signal : undefined
   const alertChip = chip?.state === 'alert' ? chip : undefined
-  // 强平判定的三种说法在独立模块里（`positioningLiquidationNote`）：卡面与抽屉读同一份投影，
+  // 强平判定的三种说法在独立模块里（见 positioningLiquidationNote）：卡面与抽屉读同一份投影，
   // 两处各算一套就会对同一天给出两个结论。
   const liquidationNote = positioningLiquidationNote(positioning)
   const liquidationNoteText = positioningLiquidationNoteText(liquidationNote, text)
@@ -373,7 +373,7 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
               （被关掉/没配置的格不会自己变出数据，等它就是在骗人）。 */}
           {hasChartData
             ? /* 量容器、排牌、那句截断数在图那一块里同源算，拆两处就会各算一套。
-                 费率只读到一条腿时仍是 partial，整句由 `fundingNote` 说。 */
+                 费率只读到一条腿时仍是 partial，整句由 fundingNote 那一句说。 */
               <PositioningChartBody {...(oiChart === undefined ? {} : { positioning: oiChart })}
                 {...(fundingChart === undefined ? {} : { funding: fundingChart })}
                 text={text}

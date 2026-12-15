@@ -601,8 +601,15 @@ describe('卡面完整渲染：写值跑过、图与尺都在、读数不是样�
     const card = host.querySelector('.mi-cockpit-card')!
     expect(card.getAttribute('data-cockpit-applied')).toBe('1')
     expect(card.getAttribute('data-cockpit-fallback'), '兜底没标出来').toBe('1')
-    // 兜底要显式可见：卡名后面一枚「样例值」，读者不会把样例当成真数。
-    expect(card.querySelector('[data-cockpit-sample]')?.textContent).toBe(CARD.sampleValuesNote)
+    /**
+     * 兜底要标得出来、也读得出来：卡名右侧一颗 ⓘ 带着「样例值」（说明句不进正文，用户 2026-11-10 定），
+     * 点开就是那句——读者不会把样例当成真数。
+     */
+    const sampleHelp = card.querySelector<HTMLButtonElement>('[data-cockpit-sample] button[aria-label="查看说明"]')
+    expect(sampleHelp, '兜底没有 ⓘ').not.toBeNull()
+    expect(card.textContent).not.toContain(CARD.sampleValuesNote)
+    await act(async () => sampleHelp!.click())
+    expect(document.body.textContent).toContain(CARD.sampleValuesNote)
     const art = host.querySelector('.mi-cockpit-card__artwork')!
     expect(art.querySelector('[data-cockpit-oi-curve]'), '兜底态没有曲线').not.toBeNull()
     expect(art.querySelector('[data-cockpit-oi-title]'), '兜底态没有图名').not.toBeNull()

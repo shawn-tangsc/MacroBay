@@ -1,4 +1,5 @@
 import type { CockpitExtraProps } from './cockpitExtraData'
+import { helpTrigger } from '@platform/ui/components/popover'
 import { base, stateLine, usd } from './cockpitExtrasFormat'
 import type { CockpitDrawerText } from './cockpitText'
 
@@ -264,8 +265,9 @@ export function CockpitLiquidationMap({ levels, lastPrice, text }: Readonly<{
         <span><i data-swatch="l3" />{`${text.mapBarHigh} >${money(p88)}`}</span>
         <span><i data-swatch="long" />{text.mapLegendLong}</span>
         <span><i data-swatch="short" />{text.mapLegendShort}</span>
-        <span>{text.mapLeverageNote}</span>
-        <span>{text.mapNoStackNote}</span>
+        {/* 两句都是说明（杠杆含义、没有可堆叠价位），按界面通则收进 ⓘ；图例本身只留标签与数值。 */}
+        <span>{helpTrigger({ text: text.mapLeverageNote })}</span>
+        <span>{helpTrigger({ text: text.mapNoStackNote })}</span>
         <span>{text.heatmapEstimate}</span>
       </div>
     </div>

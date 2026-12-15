@@ -284,8 +284,17 @@ describe('第 ② 段 · 清算地图（按故事线排在三只表之后）', (
     // 两条累计曲线 + 图例（不分杠杆档 + 估算）
     expect(map!.querySelector('.mi-cockpit-drawer__map-cum-long')).not.toBeNull()
     expect(map!.querySelector('.mi-cockpit-drawer__map-cum-short')).not.toBeNull()
-    // 图例在图外（带色块），所以整段文本里找。
-    expect(host.textContent).toContain(DRAWER.mapLeverageNote)
+    // 两句说明（杠杆维度、没有可堆叠价位）按界面通则收进 ⓘ：正文里只留标签与数值，不压说明句。
+    expect(host.textContent).not.toContain(DRAWER.mapLeverageNote)
+    expect(host.textContent).not.toContain(DRAWER.mapNoStackNote)
+    // 说明没被删掉：图例里有两颗平台 ⓘ，点开就是那两句（同 `CapitalConditionsPanel.windowLabel` 那条判据）。
+    const legendHelp = [...host.querySelectorAll<HTMLButtonElement>('[data-cockpit-legend="map"] button[aria-label="查看说明"]')]
+    expect(legendHelp).toHaveLength(2)
+    await act(async () => legendHelp[0]!.click())
+    expect(document.body.textContent).toContain(DRAWER.mapLeverageNote)
+    await act(async () => legendHelp[1]!.click())
+    expect(document.body.textContent).toContain(DRAWER.mapNoStackNote)
+    // 「估算」是状态词（这一层是估算值），不是说明，仍在图例里。
     expect(host.textContent).toContain(DRAWER.heatmapEstimate)
     // 三条图例色块：多单 / 空单 / 三档柱子
     const swatches = [...host.querySelectorAll('[data-cockpit-legend="map"] i')].map((node) => node.getAttribute('data-swatch'))
