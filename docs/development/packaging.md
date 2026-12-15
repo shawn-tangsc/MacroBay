@@ -106,6 +106,14 @@ current. The output directory is `release/`, which is ignored by git.
 - production dependencies of the root `package.json` (no dev dependencies, no tests, no docs);
 - `resources/skills` copied to `Contents/Resources/skills` through `extraResources`, which is where
   the main process reads built-in skills from a packaged app;
+- `build/bypass-dsh` staged before packaging (`pnpm stage:bypass-dsbot` and `pnpm stage:bypass-dsh`)
+  and copied **as one directory** through `extraResources` to `Contents/Resources/bypass-dsh/`. It
+  carries the team runtime (`ds-bot`), the embedded DeepSeek Harness (`dsh`, pinned to `0.3.0-rc.2`)
+  and the Node it runs on (`node`, pinned to `v24.24.0`, fetched from nodejs.org with its SHA-256
+  checked). The single directory entry is not a style choice: app-builder-lib drops a `node_modules`
+  that sits directly under the copy source, so per-directory entries would ship runtimes without
+  their dependencies, and `release.yml` asserts both the `dsh` entry and the `node` binary after
+  packaging;
 - `resources/icon.icns` as the bundle icon;
 - the agent runtime: `@anthropic-ai/claude-agent-sdk` plus its platform-native CLI
   (`@anthropic-ai/claude-agent-sdk-darwin-<arch>/claude`, about 237 MB). The CLI is installed by pnpm
