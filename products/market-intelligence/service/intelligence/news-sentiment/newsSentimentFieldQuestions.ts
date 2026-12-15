@@ -196,6 +196,11 @@ type QuestionInput = Readonly<{
   mainstream?: boolean
   /** 已判出的事件类：量级那一问按它取本类锚点与例子（**先判类、再判量级**）。 */
   eventKind?: NewsSentimentEventKind
+  /**
+   * 这条新闻的发布时间（UTC ISO）。**只给 S5 时效那一问**：事件发生时间要等判读才抽，
+   * 评分时拿不到，所以在事件时间未知时按发布时算——不给它，S5 只能一律记 0（真库实测 89%）。
+   */
+  publishedAt?: string
 }>
 
 function messagesOf(field: FieldQuestion, input: QuestionInput, bodyChars: number): FieldQuestionMessage[] {
@@ -222,7 +227,10 @@ function messagesOf(field: FieldQuestion, input: QuestionInput, bodyChars: numbe
       // 按类锚点 + 真实例子（2026-12-13）：同一件事在不同类里 7 分的含义不同。
       // 类缺席或该类没有内容 → 自动退回通用版，不报错、不猜类。
       { role: 'system', content: magnitudeSystemFor(input.eventKind) },
-      { role: 'user', content: `source: ${input.sourceName}\ntitle: ${input.title}\n\narticle:\n${input.body.slice(0, bodyChars)}` }
+      {
+        role: 'user',
+        content: `source: ${input.sourceName}\ntitle: ${input.title}\npublished_at (UTC): ${input.publishedAt ?? 'unknown'}\n\narticle:\n${input.body.slice(0, bodyChars)}`
+      }
     ]
   }
   if (field === 'reason') {

@@ -63,6 +63,14 @@ describe('量级题面按事件类取锚点', () => {
     expect(unknown).not.toContain('这一类的量级感')
   })
 
+  it('S5 时效：事件时间未知时按发布时间算，只有明确超过 72 小时才给 0', () => {
+    const text = magnitudeSystemFor('exploit')
+    expect(text).toContain('按题面给的 published_at（发布时间，UTC）算')
+    expect(text).toContain('并在依据里写明「按发布时间算」')
+    expect(text).toContain('只有明确超过 72 小时才给 0')
+    expect(text).toContain('把 S5= 留空，不要猜、不要填 0')
+  })
+
   it('题面始终包含「各判各的」与「不要编」的硬话，且用 7 行键值格式', () => {
     const text = magnitudeSystemFor('exploit')
     expect(text).toContain('五个小项各判各的整数，互不推导')
