@@ -23,7 +23,7 @@
     "dist:mac:dir": "pnpm stage:bypass-dsbot && pnpm build && pnpm build:info darwin arm64 && electron-builder --mac dmg --arm64 --dir",
     "dist:win": "pnpm stage:bypass-dsbot && pnpm build && pnpm build:info win32 x64 && electron-builder --win --x64",
     "dist:win:dir": "pnpm stage:bypass-dsbot && pnpm build && pnpm build:info win32 x64 && electron-builder --win --x64 --dir",
-    "pretest": "pnpm generate:products && pnpm generate:agent-capabilities && pnpm generate:bypass-roles && pnpm generate:product-skills-roots",
+    "pretest": "pnpm generate:products && pnpm generate:agent-capabilities && pnpm generate:analyst-writing && pnpm generate:bypass-roles && pnpm generate:product-skills-roots",
     "test": "pnpm --filter @macrobay/desktop-shell test",
     "pretypecheck": "pnpm generate:products && pnpm generate:agent-capabilities && pnpm generate:bypass-roles && pnpm generate:product-skills-roots",
     "lint": "pnpm --filter @macrobay/desktop-shell lint",
