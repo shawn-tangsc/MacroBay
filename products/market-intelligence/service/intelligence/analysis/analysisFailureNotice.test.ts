@@ -134,3 +134,21 @@ it('⑦ 没选出模型单独一档：正文说模型，不给网络指引', () 
   const labelKeys = request.actions.map(action => action.labelRef && 'key' in action.labelRef ? action.labelRef.key : null)
   expect(labelKeys).toEqual([ANALYSIS_CHECK_MODEL_SETTINGS_ACTION_KEY])
 })
+
+it('⑧ 本地模型服务没接住请求（dsh-*）：不说「模型服务返回了错误」，也不说成网络没就绪', () => {
+  // 2026-12-16 真机：DSH 子进程被启动超时误杀，所有分析落 dsh-run-not-started。
+  // 请求根本没发出去，归进 provider 会让正文写着「模型服务返回了错误」——与事实相反。
+  for (const detail of ['dsh-run-not-started', 'dsh-transport-error', 'dsh-not-ready', 'dsh-unavailable']) {
+    for (const kind of ['manual', 'automatic'] as const) {
+      const request = buildAnalysisFailureRequest({
+        ...base, kind, failureCode: 'analysis-provider-error', failureDetailCode: detail
+      })
+      const labelKeys = request.actions.map(action => action.labelRef && 'key' in action.labelRef ? action.labelRef.key : null)
+      expect(labelKeys, detail).toEqual([ANALYSIS_RETRY_ACTION_KEY])
+      expect(request.rendered!['zh-CN']!.body, detail).toContain('本地模型服务')
+      expect(request.rendered!['zh-CN']!.body, detail).not.toContain('返回了错误')
+      expect(request.rendered!['zh-CN']!.body, detail).not.toContain('网络')
+      expect(request.rendered!['zh-CN']!.reason, detail).toContain('本地模型服务')
+    }
+  }
+})

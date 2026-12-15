@@ -396,6 +396,8 @@ export function createWorkLogWritePoints(input: Readonly<{
         recordedAt: endedAt,
         extra: {
           ...(failureCode === undefined ? {} : { failureCode }),
+          // 细原因码也进指针（2026-12-16）：殿行原来只读粗码，落到「未记录原因」。翻译归上屏那层。
+          ...(failureDetailCode === undefined || failureDetailCode === null ? {} : { failureDetailCode }),
           ...(reconciled ? { reconciled: true } : {})
         }
       })

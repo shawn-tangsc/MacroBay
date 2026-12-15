@@ -47,6 +47,15 @@ describe('manual analysis failure notice', () => {
       .toContain('could not be reached')
   })
 
+  it('本地模型服务没接住请求时也有具名一句（2026-12-16 真机：只剩 dsh-* 码，读者面不能是「未记录原因」）', () => {
+    for (const detail of ['dsh-run-not-started', 'dsh-transport-error', 'dsh-not-ready', 'dsh-unavailable']) {
+      expect(manualAnalysisFailureReasonCopy({ failureCode: 'analysis-provider-error', failureDetailCode: detail })['zh-CN'])
+        .toContain('本地模型服务')
+      expect(manualAnalysisFailureReasonCopy({ failureCode: 'analysis-provider-error', failureDetailCode: detail })['zh-CN'])
+        .not.toBe('这次分析没有完成')
+    }
+  })
+
   it('still answers when the cause is only known at the coarse level', () => {
     expect(manualAnalysisFailureReasonCopy({ failureCode: 'analysis-invalid-output-schema', failureDetailCode: 'shape:conclusion' })['zh-CN'])
       .toContain('不符合要求')
