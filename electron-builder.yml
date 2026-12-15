@@ -26,11 +26,16 @@ files:
 # left unpacked until the executable path is rewritten for asar.
 asar: false
 
-# Built-in skills are read from `process.resourcesPath/skills` at runtime and from
-# `resources/skills` in development.
+# Built-in skills live in one platform root: `platform/ai/agent/skills` in the repo and
+# `process.resourcesPath/skills/platform` in a packaged app (see
+# platform/ai/agent/skills/skillRoots.ts). Product skills are a separate root (`skills/product`).
 extraResources:
-  - from: resources/skills
-    to: skills
+  # 平台技能根（find-skills、skill-creator、祖师爷起卦用的 liuyao / meihua）：运行时从
+  # `<resources>/skills/platform` 扫描（`builtinSkillResourceRoots`）。**整目录拷**，与产品根
+  # `skills/product` 并列、互不嵌套；`to:` 必须与那个常量一字不差，
+  # `scripts/release/platform-skills-packaging.test.mjs` 钉住。
+  - from: platform/ai/agent/skills
+    to: skills/platform
   # 产品自带的智能体技能（十二生肖各自的 SKILL.md，含辰龙 v2）：运行时从
   # `process.resourcesPath/skills/product` 只读挂载（见 composition/productSkillsRoot.ts）。
   # **整目录拷**，所以新增一份技能不需要改这里；目标目录与运行时那个常量一字不差，
