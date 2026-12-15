@@ -158,17 +158,7 @@ or a calendar event before and after its release.
 Notifications can go to **Telegram, Slack, Discord, QQ and Lark**; several channels can be enabled at
 once, each gets its own copy, and a channel that did not receive it says why.
 
-<p align="center">
-  <img src="./docs/assets/screenshots/multi-agent-dashboard-zh.jpg" alt="The MacroBay dashboard today: the rate path, Treasury yields, Rat market state (cross-asset relative strength), Tiger fear and greed premium (including option skew), Goat funds (stablecoins, ETF flows and external funding conditions), and Dog perpetual cockpit — every number carries its source and observation time. The screenshot shows the Chinese interface." width="100%">
-</p>
-
-<p align="center">
-  <sub>Today's desk — rate path, Treasury yields, market state, fear and greed, funds, and the perpetual cockpit, with a source and a time on every number.</sub>
-</p>
-
-<p align="center">
-  <sub>The desk behind the page — conclusion, market status, cross-asset returns, capital conditions, sentiment and funding, with the policy path, calendar and sentiment in the right column..</sub>
-</p>
+What the desk looks like is in [Multi-agent chat](./docs/product/multi-agent-chat.md), under "What the result looks like".
 
 - **Funding and positioning.** BTC and ETH perpetual funding, who pays whom, and the history behind
   today's print instead of a single number.

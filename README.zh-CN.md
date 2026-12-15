@@ -140,13 +140,7 @@ Silicon 的下载链接不变；`latest-mac.yml` 只由 arm64 那条构建产出
 通知可以发到 **Telegram、Slack、Discord、QQ 与飞书**；可以同时启用多条，一条通知每条通道各发一份，
 哪条没发出去会单独说明原因。
 
-<p align="center">
-  <img src="./docs/assets/screenshots/multi-agent-dashboard-zh.jpg" alt="MacroBay 当前看板：利率路径、国债收益率、子鼠·市场状态（跨资产相对强弱）、寅虎·恐惧与贪婪（含期权偏斜）、未羊·资金面（稳定币、ETF 净流与外部资金条件）、戌狗·合约驾驶舱，每个数字都带出处与时点" width="100%">
-</p>
-
-<p align="center">
-  <sub>现在的工作台——利率路径、国债收益率、市场状态、恐惧与贪婪、资金面、合约驾驶舱，每个数字都带出处与时点。</sub>
-</p>
+看板长什么样，见[多 agent 协作聊天室](./docs/product/multi-agent-chat.zh-CN.md)里「协作的结果长什么样」那一节。
 
 - **资金费率与持仓。** BTC、ETH 永续合约的资金费率，谁付钱给谁，以及今天这个数字背后的历史，
   而不是一个孤零零的报价。
