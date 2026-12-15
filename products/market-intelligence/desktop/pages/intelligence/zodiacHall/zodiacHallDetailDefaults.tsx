@@ -56,20 +56,24 @@ function fieldValueText(field: WorkLogPayloadFieldView, raw: unknown, resolveTex
  *
  * 值从 **`payload`** 取（契约是 `payload.fields`）：`detailRef` 只是指回正文的指针，
  * 从这里读字段等于把指针当内容（Chief 2026-12-15 查出的读侧缺陷）。
+ *
+ * **读口现算的格子优先**（`item.computedFields`，如酉鸡的「迟到补跑」）：它跟着读者时区变，
+ * 库里不存、也不拿存储里的旧值顶——现算覆盖存储。
  */
 export function visibleFieldPairs(detail: WorkLogDetail, resolveText: Resolve): readonly Readonly<{ label: string; value: string }>[] {
   const latest = detail.items.at(-1)
   if (latest === undefined) return []
   const declaration = workLogActors.find((actor) => actor.actorKey === latest.actorKey)
   if (declaration === undefined) return []
-  const payload = latest.payload
-  if (payload === undefined) return []
+  const payload: Readonly<Record<string, unknown>> = latest.payload ?? {}
+  const computed = latest.computedFields
   const pairs: Array<Readonly<{ label: string; value: string }>> = []
   for (const field of declaration.payload.fields) {
     if (field.visible !== true || field.labelKeys === undefined) continue
     const labelKey = field.labelKeys[0]
     if (labelKey === undefined) continue
-    const value = fieldValueText(field, payload[field.name], resolveText)
+    const computedValue = computed?.[field.name]
+    const value = fieldValueText(field, computedValue !== undefined ? computedValue : payload[field.name], resolveText)
     if (value === undefined || value === '') continue
     const label = resolveText(labelKey)
     if (label === '') continue

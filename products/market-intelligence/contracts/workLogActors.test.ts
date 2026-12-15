@@ -111,6 +111,11 @@ describe('workLogActors 登记', () => {
           expect(textOf('zh-CN', key), `${actor.actorKey}.${field.name} 的中文键不存在：${key}`).toBeDefined()
           expect(textOf('en-US', key), `${actor.actorKey}.${field.name} 的英文键不存在：${key}`).toBeDefined()
         }
+        // 闭集码的值键同一条两语要求：声明了却解析不出，这一格要么空白、要么把内部码退回给读者。
+        for (const key of Object.values(field.valueKeys ?? {})) {
+          expect(textOf('zh-CN', key), `${actor.actorKey}.${field.name} 的中文值键不存在：${key}`).toBeDefined()
+          expect(textOf('en-US', key), `${actor.actorKey}.${field.name} 的英文值键不存在：${key}`).toBeDefined()
+        }
       }
     }
   })

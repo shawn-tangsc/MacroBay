@@ -5,7 +5,6 @@ import type { WorkLogStore } from './workLogStore'
 import { currentWorkLogActivity } from './workLogActivity'
 import { SESSION_OPEN_SUMMARY_MISSING, sessionOpenWorkLogSummary } from './sessionOpenWorkLogContent'
 import { slotForTriggerKey } from '../analysis/analysisSchedulePolicy'
-import { slotCatchUpOf } from '../analysis/triggerStatusProjection'
 import type { WorkLogBriefingContent } from './workLogBriefingWrite'
 import { titleKeyOf } from './workLogActorResolution'
 import { readerPeriodLabelOf } from '../macro-calendar/calendarPeriodLabel'
@@ -66,16 +65,18 @@ export function hasWorkLogRow(database: DatabaseSync, workKey: string): boolean 
  * 盘口成功行的内容：取到正文前两段就写 `payload.summary`；取不到就**不写这个字段**，
  * 只留一行内部记录（`SESSION_OPEN_SUMMARY_MISSING` 是诊断码，不许上屏——产品裁决 2026-12-11）。
  *
- * 另两格（Chief 2026-12-15 拍板 #2）：`session` 从触发键推，三场闭集；`lateCatchUp` 与时间轴
- * 那一行**同一个判据**（`slotCatchUpOf`，不许在这里另写一套）。`focusRef` 没有生产者也没有
- * 读口，**不编、不写**——空着比造一个假引用好。
+ * 另两格只存**时区无关的事实**（Chief 2026-12-15 拍口子）：`session` 从触发键推（三场闭集），
+ * `queuedAt` 原样取这一跑自己的排队时刻（UTC）。「是不是迟到补跑」**不落库**：它跟着读者时区变，
+ * 存下来就会出现「同一跑在殿上说否、在时间轴上说是」。那一格由殿读口按当前读者时区、
+ * 用与时间轴同一个 `slotCatchUpOf` 现算。
+ *
+ * `focusRef` 没有生产者也没有读口，**不编、不写**——空着比造一个假引用好。
  */
 export type SessionOpenRowRun = Readonly<{
   runId: string
   triggerKey: string
+  /** 这一跑排队的那一刻，UTC 原值（不换算、不改写）。 */
   queuedAt: string
-  /** 读者时区：换算开盘时刻要用它；不给就不写补跑这一格（算不出 ≠ 准时）。 */
-  timeZone?: string
 }>
 
 export function sessionOpenRowContent(database: DatabaseSync, run: SessionOpenRowRun): WorkLogBriefingContent | undefined {
@@ -83,11 +84,9 @@ export function sessionOpenRowContent(database: DatabaseSync, run: SessionOpenRo
   const payload: Record<string, unknown> = {}
   if (summary !== undefined) payload.summary = summary
   const slot = slotForTriggerKey(run.triggerKey)
-  if (slot !== null) payload.session = slot
-  if (run.timeZone !== undefined) {
-    const catchUp = slotCatchUpOf(run.triggerKey, run.queuedAt, run.timeZone)
-    // 认不出是哪一场、或算不出开盘时刻：这两格**不写**，不拿 false 冒充准时。
-    if (catchUp !== undefined) payload.lateCatchUp = catchUp.slotDelayed
+  if (slot !== null) {
+    payload.session = slot
+    payload.queuedAt = run.queuedAt
   }
   if (summary === undefined) {
     try {

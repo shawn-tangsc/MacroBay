@@ -83,8 +83,8 @@ type RepositoryInput = ({ filePath: string; storage?: never } | { storage: Marke
    */
   runUsagesOf?: (runId: string) => readonly import('./workLogRunTokens').RunCallUsage[] | undefined
   /**
-   * 读者时区（Chief 2026-12-15 拍板 #2）：殿行的「迟到补跑」与时间轴那一行同判据。
-   * 装配处不注入＝算不出开盘时刻，那一格不写。
+   * 读者时区（Chief 2026-12-15 拍口子）：殿行「迟到补跑」由读口按它现算，与时间轴同判据。
+   * 装配处不注入＝算不出开盘时刻，那一格缺席（不知道 ≠ 准时）。
    */
   readerTimeZoneOf?: () => string
 }>
@@ -97,8 +97,8 @@ export function createMarketAnalysisRepository(input: RepositoryInput): MarketAn
   try {
     // 装配（迁移 + 三个存储）也在这层 try 里：迁移失败时，自开的库要和其它失败一样被关掉，
     // 否则一次坏库会留下一个句柄，下次重开就成了「文件被占用」。
-    const stores = assembleMarketAnalysisStores(sqlite, MARKET_ANALYSIS_SCHEMA_VERSION, input.onWorkLogAppended)
-    return createRepository(sqlite, owned, stores, input.newsJudgementOf, runUsagesOf, input.readerTimeZoneOf)
+    const stores = assembleMarketAnalysisStores(sqlite, MARKET_ANALYSIS_SCHEMA_VERSION, input.onWorkLogAppended, input.readerTimeZoneOf)
+    return createRepository(sqlite, owned, stores, input.newsJudgementOf, runUsagesOf)
   } catch (error) {
     if (owned) sqlite.close()
     throw error
@@ -110,8 +110,7 @@ function createRepository(
   owned: boolean,
   stores: MarketAnalysisRepositoryStores,
   newsJudgementOf?: (itemId: string) => import('../../../contracts/newsWorkLogContent').NewsWorkLogJudgement | undefined,
-  runUsagesOf?: (runId: string) => readonly import('./workLogRunTokens').RunCallUsage[] | undefined,
-  readerTimeZoneOf?: () => string
+  runUsagesOf?: (runId: string) => readonly import('./workLogRunTokens').RunCallUsage[] | undefined
 ) {
   const { analysisIo, records, retry } = stores
   // 六个写点共用的推导（谁 / 哪条链 / 第几行）。W1 在 `signalLedgerStore` 里用同一个实例。
@@ -119,8 +118,7 @@ function createRepository(
     database: sqlite.database,
     workLog: stores.workLog,
     ...(newsJudgementOf === undefined ? {} : { newsJudgementOf }),
-    ...(runUsagesOf === undefined ? {} : { runUsagesOf }),
-    ...(readerTimeZoneOf === undefined ? {} : { readerTimeZoneOf })
+    ...(runUsagesOf === undefined ? {} : { runUsagesOf })
   })
   const cursors = new Map<string, Readonly<{ eventGroupId?: string; occurredAt: string; id: string; expiresAt: number }>>()
 

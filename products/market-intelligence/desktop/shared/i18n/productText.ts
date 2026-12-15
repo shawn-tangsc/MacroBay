@@ -383,7 +383,7 @@ mi: miText['zh-CN'],
              * 前两个的原因来自两张不同的码表（账本的 signal-* / 运行的 analysis-*），第三个是中性
              * 停下的三句。码本身不上屏，查不到才落「原因没记录」。
              */
-            narrativeChipDirectionOnly: '{direction}', triggerStatus: { label: '最近一次判定', since: '起', signalBasisRule: '{rule}（{day}）', signalBasisRuleNoDay: '{rule}', signalBasisSeparator: ' · ', slotOpen: '开盘 ', slotDelayed: '延迟补跑', slotOnTime: '准时开跑', slotLateBy: '这次晚 {minutes} 分 {seconds} 秒开跑', slotLateByMinutes: '这次晚 {minutes} 分开跑', reasons: signalTriggerReasonText['zh-CN'] },
+            narrativeChipDirectionOnly: '{direction}', triggerStatus: { label: '最近一次判定', since: '起', signalBasisRule: '{rule}（{day}）', signalBasisRuleNoDay: '{rule}', signalBasisSeparator: ' · ', slotOpen: '开盘 ', slotOnTime: '准时开跑', slotLateBy: '这次晚 {minutes} 分 {seconds} 秒开跑', slotLateByMinutes: '这次晚 {minutes} 分开跑', reasons: signalTriggerReasonText['zh-CN'] },
             loadMore: '加载更多', selectEntry: '选择一个时间轴节点查看详情。',
             /** 日报那一行的可访问名（用户 2026-12-04）：整行可点，读屏要说得清打开的是**哪一期**。 */
             openBriefingEdition: '打开 {time} 这一期日报',
@@ -2894,7 +2894,7 @@ mi: miText['en-US'],
               sessionEntry: { open: 'Open this session', aria: 'Open the session for this analysis', notOpened: 'This session did not open', loading: 'Checking the session…' },
               rawOutput: { title: 'Raw model output', loading: 'Reading…', empty: 'This run left no model output', absent: 'This call left no output', corrupt: 'This output cannot be read (the archive is damaged)', withheld: 'This output was withheld (it may contain credentials)', truncated: 'Showing the first {count} characters', redacted: 'The text contained credentials; they were replaced with [REDACTED]', call: 'Call {n}', unreadable: 'This run\'s output could not be read', retry: 'Retry' }
             },
-            narrativeChipDirectionOnly: '{direction}', triggerStatus: { label: 'Latest decision', since: 'since', signalBasisRule: '{rule} ({day})', signalBasisRuleNoDay: '{rule}', signalBasisSeparator: ' · ', slotOpen: 'open ', slotDelayed: 'caught up late', slotOnTime: 'started on time', slotLateBy: 'started {minutes}m {seconds}s late', slotLateByMinutes: 'started {minutes}m late', reasons: signalTriggerReasonText['en-US'] },
+            narrativeChipDirectionOnly: '{direction}', triggerStatus: { label: 'Latest decision', since: 'since', signalBasisRule: '{rule} ({day})', signalBasisRuleNoDay: '{rule}', signalBasisSeparator: ' · ', slotOpen: 'open ', slotOnTime: 'started on time', slotLateBy: 'started {minutes}m {seconds}s late', slotLateByMinutes: 'started {minutes}m late', reasons: signalTriggerReasonText['en-US'] },
 loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
             /** Accessible name of the daily-brief row: the whole row is one action, so say which issue opens. */
             openBriefingEdition: 'Open the daily brief of {time}',

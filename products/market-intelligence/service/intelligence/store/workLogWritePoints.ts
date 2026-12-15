@@ -144,9 +144,8 @@ export function createWorkLogWritePoints(input: Readonly<{
    * **绝不拿字符数当 token**：桥上那个 `usage` 是文本字符数（见 `workLogRunTokens` 的注释）。
    */
   runUsagesOf?: (runId: string) => readonly import('./workLogRunTokens').RunCallUsage[] | undefined
-  readerTimeZoneOf?: () => string // 读者时区：殿行「迟到补跑」与时间轴同判据；不注入就不写那一格（算不出≠准时）
 }>): WorkLogWritePoints {
-  const { database, workLog, newsJudgementOf, runUsagesOf, readerTimeZoneOf } = input
+  const { database, workLog, newsJudgementOf, runUsagesOf } = input
 
   function runFacts(runId: string): RunFacts | undefined {
     const row = database.prepare('select id,trigger_key,module_id,started_at,queued_at from mi_analysis_runs where id=?').get(runId) as Record<string, unknown> | undefined
@@ -329,7 +328,6 @@ export function createWorkLogWritePoints(input: Readonly<{
     const content = runContentOf({
       database, runId, status: event.status, triggerKey: run.triggerKey,
       queuedAt: run.queuedAt,
-      ...(readerTimeZoneOf === undefined ? {} : { timeZone: readerTimeZoneOf() }),
       ...(newsJudgementOf === undefined ? {} : { newsJudgementOf }),
       ...(runUsagesOf === undefined ? {} : { runUsagesOf })
     })

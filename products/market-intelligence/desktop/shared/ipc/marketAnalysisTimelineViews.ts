@@ -112,7 +112,7 @@ export type MarketAnalysisTriggerStatus = Readonly<{
   triggerKey: string
   reasonCode: string
   decidedAt: string
-  /** Which open a session-slot run served, and whether it was caught up rather than on time. */
+  /** Which open a session-slot run served, and whether it started visibly late (a catch-up). */
   slotOpenAt?: string
   slotDelayed?: boolean
   /**

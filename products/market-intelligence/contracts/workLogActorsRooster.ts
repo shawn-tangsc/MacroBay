@@ -5,8 +5,9 @@ import type { WorkLogActorDeclaration } from './workLog'
  * 与卯兔同一个理由）。
  *
  * 三格只说「这一场开盘发生了什么」，不复述模型原文：正文在分析文档里，殿行只引 `run` / `snapshot`。
- * 2026-12-15（Chief 拍板 #2）：`session` 与 `lateCatchUp` 接上了生产者；`focusRef` 仍没有来源，
- * 保留缺口——登记了却没人写，比删掉更能看出「这一格还没接」。
+ * 2026-12-15（Chief 拍口子）：库里的两格是**时区无关的事实** `session` + `queuedAt`；
+ * `lateCatchUp` 不落库，由殿读口按当前读者时区与时间轴同一判据现算——存下来换一次时区就会打架。
+ * `focusRef` 仍没有来源，保留缺口——登记了却没人写，比删掉更能看出「这一格还没接」。
  */
 const valueKey = (slot: 'asia' | 'europe' | 'us'): string =>
   `pages.intelligence.portal.dashboard.workLog.field.rooster.value.${slot}`
@@ -14,7 +15,7 @@ const valueKey = (slot: 'asia' | 'europe' | 'us'): string =>
 export const roosterActorDeclaration: WorkLogActorDeclaration = {
   actorKey: 'zodiac-rooster',
   enabled: true,
-  payloadSchemaVersion: 1,
+  payloadSchemaVersion: 2,
   payload: {
     fields: [
       {
@@ -27,7 +28,7 @@ export const roosterActorDeclaration: WorkLogActorDeclaration = {
       },
       {
         name: 'lateCatchUp',
-        records: '是不是迟到补跑；补跑必须显式标出，否则「准时看了一次」与「晚了补的」分不开',
+        records: '是不是迟到补跑（读口现算，库里不存）；补跑必须显式标出，否则「准时看了一次」与「晚了补的」分不开',
         whenMissing: 'not-applicable',
         visible: true, labelKeys: ['pages.intelligence.portal.dashboard.workLog.field.rooster.lateCatchUp'],
       },

@@ -35,9 +35,15 @@ it('says which open a session-slot run served, and whether it was a catch-up', (
   expect(delayed?.slotOpenAt).toBe('2026-10-13T08:00:00.000Z')
   expect(delayed?.slotDelayed).toBe(true)
 
-  // On time: the US open served nine minutes after it opened.
-  const onTime = projectTriggerStatus([{ ...europe, triggerKey: 'schedule.us.open', reasonCode: 'session-slot-us', createdAt: '2026-10-13T16:00:30.000Z' }],
+  // 可见判据（产品经理 2026-12-15 拍）：晚于开盘超过文案容忍（60 秒）就是迟到补跑。
+  // 九分钟不再算准时——时间轴那一行本来就写着「这次晚 9 分开跑」，旧布尔与它自相矛盾。
+  const lateByNineMinutes = projectTriggerStatus([{ ...europe, triggerKey: 'schedule.us.open', reasonCode: 'session-slot-us', createdAt: '2026-10-13T16:00:30.000Z' }],
     run({ triggerKey: 'schedule.us.open', queuedAt: '2026-10-13T16:09:00.000Z', completedAt: '2026-10-13T16:10:00.000Z' }), TIME_ZONE)
+  expect(lateByNineMinutes?.slotOpenAt).toBe('2026-10-13T16:00:00.000Z')
+  expect(lateByNineMinutes?.slotDelayed).toBe(true)
+  // 秒级抖动不算：晚 30 秒仍是准时。
+  const onTime = projectTriggerStatus([{ ...europe, triggerKey: 'schedule.us.open', reasonCode: 'session-slot-us', createdAt: '2026-10-13T16:00:00.000Z' }],
+    run({ triggerKey: 'schedule.us.open', queuedAt: '2026-10-13T16:00:30.000Z', completedAt: '2026-10-13T16:01:00.000Z' }), TIME_ZONE)
   expect(onTime?.slotOpenAt).toBe('2026-10-13T16:00:00.000Z')
   expect(onTime?.slotDelayed).toBe(false)
   // A non-slot run carries neither field: nothing about it is session-shaped.
