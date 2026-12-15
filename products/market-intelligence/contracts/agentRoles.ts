@@ -40,7 +40,7 @@
  */
 export const AGENT_ROLE_COPY_REVISION = 24
 
-export const AGENT_ROLE_SEED_VERSION = 39
+export const AGENT_ROLE_SEED_VERSION = 40
 
 /**
  * 表内容摘要：`agentId` 之外**所有会影响读者所见能力**的列都进摘要（顺序也算）。
@@ -69,10 +69,10 @@ export function agentRoleTableDigest(roles: readonly AgentRole[] = allAgentRoles
  */
 export const AGENT_ROLE_SEAL = Object.freeze({
   version: AGENT_ROLE_SEED_VERSION,
-  digest: 'a3c52a0c',
-  // 39 = 巳蛇与四写手挂上《观点评论方法论》母本；写手与苍鳞补上活人性格（墨鳞＝满嘴脏话的大老粗交易员，正文带真粗话）；写手各有
-  // 博主风格与口头禅，帖子按各自人设的语气写进产出。
-  previous: Object.freeze({ version: 38, digest: 'fc7945b1' })
+  digest: '64eb0597',
+  // 40 = 亥猪按用户 2026-12-15 的新定位改写：量化交易策略 / 回测 / Polymarket 套利（旧「盘中持仓含义与动作」作废）；
+  // 描述、人设、skill 三处同批改，工具未变。
+  previous: Object.freeze({ version: 39, digest: 'a3c52a0c' })
 })
 
 export type AgentRole = Readonly<{
@@ -291,7 +291,7 @@ export const agentRoles: readonly AgentRole[] = Object.freeze([
     zodiacKey: 'marketTrading', emoji: '🐷', zh: '亥猪', en: 'Pig',
     agentId: 'zodiac-pig', color: 'magenta', title: '亥猪 · 交易厅',
     beastAge: 620, formAge: 35, heightCm: 150, moduleName: '交易厅', enabled: false,
-    description: '盘中只给持仓含义与动作（不追／减半／分批／等确认），不给点位，动作挂读数。',
+    description: '做量化交易策略、回测与 Polymarket 套利：把规则写成可检验的策略、在历史上扣完成本去验、算预测市场的价差；不下单、不承诺收益。',
     skillIds: ['market-trading-skill-v1', 'plain-speech-skill-v1'],
     toolIds: [
       'get_cross_asset_snapshot', 'get_market_analysis_context', 'get_daily_pulse', 'get_latest_conclusion',

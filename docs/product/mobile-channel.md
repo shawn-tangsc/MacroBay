@@ -15,7 +15,8 @@ What replies on your phone is not one of the twelve desks — it is **Zushiye**:
 line itself or hand it to a role, and then says what came back. It also handles divination; to cast one
 yourself, there is a small companion page: <https://qifu.tangscsh.workers.dev/>.
 
-Its place among the roles is on the [How the agents work together](./agent-team.md) page and is not repeated here.
+Its place among the roles is on the [How the agents work together](./agent-team.md) page, with its own page in
+[Zushiye](./zushiye.md); it is not repeated here.
 
 ## What the screenshot shows
 

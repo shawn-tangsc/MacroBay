@@ -30,6 +30,7 @@ const view = (overrides: Partial<PostRecordView> = {}): PostRecordView => ({
 
 describe('get_post_record', () => {
   const tool = (input: Readonly<{ record?: PostRecordView; workKey?: string; writes?: string[] }> = {}) => createGetPostRecordTool({
+    resolve: () => ({ workKey: input.workKey ?? 'postgen:某群@2026-12-15T00:00:00.000Z' }),
     workKeyOf: () => input.workKey ?? 'postgen:某群@2026-12-15T00:00:00.000Z',
     recordOf: () => input.record,
     log: () => undefined
@@ -54,6 +55,7 @@ describe('get_post_record', () => {
 
   it('② 查不到：没有票据也没有最近一单 → 照实回「查不到这一单」，不编', async () => {
     const result = await createGetPostRecordTool({
+      resolve: () => ({}),
       workKeyOf: () => undefined,
       recordOf: () => view(),
       log: () => undefined
@@ -67,6 +69,29 @@ describe('get_post_record', () => {
     const result = await tool({ record: undefined, workKey: 'postgen:x' }).call!({})
     const text = result.content.map((part) => ('text' in part ? part.text : '')).join('\n')
     expect(text).toBe(POST_RECORD_NOT_FOUND)
+  })
+
+
+  it('④ 命中多条 → 回「不止这一单」+ 编号群名，不回「查不到」（产品定句）', async () => {
+    const result = await createGetPostRecordTool({
+      resolve: () => ({
+        candidates: [
+          { workKey: 'postgen:a@1', groupName: '巳蛇 · 生成帖子 · 某条 04:47:12' },
+          { workKey: 'postgen:b@2', groupName: '巳蛇 · 生成帖子 · 另一条 05:10:00' }
+        ]
+      }),
+      recordOf: () => view(),
+      log: () => undefined
+    }).call!({ ticket: '巳蛇 · 生成帖子' })
+    const text = result.content.map((part) => ('text' in part ? part.text : '')).join('\n')
+    expect(text).toContain('不止这一单')
+    expect(text).toContain('1. 巳蛇 · 生成帖子 · 某条 04:47:12')
+    expect(text).toContain('2. 巳蛇 · 生成帖子 · 另一条 05:10:00')
+    expect(text).toContain('我按你指的查，不猜')
+    expect(text).not.toContain('查不到这一单')
+    // 不上屏单号/内部 id。
+    expect(text).not.toContain('postgen:')
+    expect(result.structuredContent).toMatchObject({ state: 'ambiguous' })
   })
 
   it('③ 只读：工具里没有任何写入口（schema 只有 ticket，且没有写函数依赖）', () => {

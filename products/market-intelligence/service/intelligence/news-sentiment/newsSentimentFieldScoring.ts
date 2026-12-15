@@ -168,6 +168,11 @@ export async function scoreWithFieldQuestions(input: {
   sourceName: string
   /** 评分那一刻的界面语言（通用设置唯一读口）：决定问几问、理由用哪种语言。 */
   language: FieldScoringLanguage
+  /**
+   * 这条新闻的发布时间（UTC ISO）：只喂 S5 时效那一问——事件时间未知时按它算，
+   * 否则（评分时没有事件时间）S5 一律 0，门槛会把几乎所有新闻挡在推送之外。
+   */
+  publishedAt?: string
   call: FieldCall
 }): Promise<FieldScoringResult> {
   // 事实问两语都跑；中文界面再跑方向/强度/理由/中文标题 = 5 问，英文界面跳过标题问 = 4 问。
@@ -268,7 +273,8 @@ export async function scoreWithFieldQuestions(input: {
     const built = fitMessages('impactgrade', {
       ...input,
       title,
-      ...(direction.eventKind === undefined ? {} : { eventKind: direction.eventKind })
+      ...(direction.eventKind === undefined ? {} : { eventKind: direction.eventKind }),
+      ...(input.publishedAt === undefined ? {} : { publishedAt: input.publishedAt })
     }, impactGradeBody)
     estimated.impactgrade = built.estimated
     const result = await input.call('impactgrade', built.messages, maxTokens.impactgrade)

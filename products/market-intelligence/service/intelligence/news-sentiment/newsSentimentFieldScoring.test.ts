@@ -261,6 +261,31 @@ describe('GDELT 三字段：问一次、按段解析、缺席不回落', () => {
     expect(system).toContain('Accretion承认在7月审计降级后误判Hylo漏洞')
   })
 
+  it('S5 的输入：题面带上发布时间（UTC）；没有发布时间就写 unknown，不编一个时刻', async () => {
+    const withTime = mockCall({
+      direction: ['bearish | BTC | exploit'],
+      impactgrade: ['S1=1 | 百万美元级\nS2=1 | 一个平台\nS3=0 | 一次性\nS4=0 | 日常\nS5=3 | 按发布时间算，2 小时前\nsystemic=否\nsensitivity=中'],
+      reason: ['理由'],
+      title: ['译文']
+    })
+    await scoreWithFieldQuestions({ ...base, publishedAt: '2026-12-15T08:00:00.000Z', call: withTime.call })
+    const sent = withTime.messages.impactgrade![0]!.find((message) => message.role === 'user')!.content
+    expect(sent).toContain('published_at (UTC): 2026-12-15T08:00:00.000Z')
+
+    const noTime = mockCall({
+      direction: ['bearish | BTC | exploit'],
+      impactgrade: ['S1=1 | 百万美元级\nS2=1 | 一个平台\nS3=0 | 一次性\nS4=0 | 日常\nS5=\nsystemic=否\nsensitivity=中'],
+      reason: ['理由'],
+      title: ['译文']
+    })
+    const result = await scoreWithFieldQuestions({ ...base, call: noTime.call })
+    const sentNoTime = noTime.messages.impactgrade![0]!.find((message) => message.role === 'user')!.content
+    expect(sentNoTime).toContain('published_at (UTC): unknown')
+    // S5 留空 → 五项不齐 → 算不出 score/magnitude（不拿 0 顶）。
+    expect(result.ok && result.impactGrade?.score).toBeUndefined()
+    expect(result.ok && result.impactGrade?.magnitude).toBeUndefined()
+  })
+
   it('量级题面跟着这一条自己的事件类走：换成 capital-flow 就只给锚点、不给例子', async () => {
     const { call, messages } = mockCall({
       direction: ['bearish | BTC | capital-flow'],

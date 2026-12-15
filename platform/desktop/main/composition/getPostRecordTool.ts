@@ -19,6 +19,7 @@
 import type { McpServerTool } from '../../../mcp/server'
 import { postRecordOf, type PostRecordView } from '../bypassEmbed/bypassEmbedPostGenerationRunner'
 import { lookupPostWorkKey } from './generatePostTool'
+import { ambiguousPostReplyOf, postLookupCandidateViewsOf } from './postLookupAmbiguity'
 
 export const POST_RECORD_NOT_FOUND = '查不到这一单（可能还没开跑，或记录已经清掉了）。'
 
@@ -55,13 +56,19 @@ export type GetPostRecordToolDeps = Readonly<{
   recordOf?: (workKey: string) => PostRecordView | undefined
   /** 用例注入：默认按票据查，没给票据就用最近一单。 */
   workKeyOf?: (ticket: string) => string | undefined
+  /** 用例注入：默认走 lookupPostWorkKey（内存票据 → 单号 → 群名匹配）。 */
+  resolve?: (ticket: string) => { workKey?: string; candidates?: readonly { workKey: string; groupName: string }[] }
   log?: (event: string, fields?: Record<string, unknown>) => void
 }>
 
 export function createGetPostRecordTool(deps: GetPostRecordToolDeps = {}): McpServerTool {
   const read = deps.recordOf ?? postRecordOf
-  // 票据命中就用它；否则回落持久记录（最近一单 / 单号 / 群名全等→前缀→包含）。
-  const workKeyOf = deps.workKeyOf ?? ((ticket: string): string | undefined => lookupPostWorkKey(ticket).workKey)
+  // 先看「命中了没有」：多条命中要单独答（与「没有这一单」分开）。
+    // 注入了 workKeyOf 的用例沿用旧口；否则走 lookupPostWorkKey（内存票据 → 单号 → 群名）。
+  const resolve = deps.resolve ?? ((ticket: string) => {
+    const fromInjected = deps.workKeyOf?.(ticket)
+    return fromInjected === undefined ? lookupPostWorkKey(ticket) : { workKey: fromInjected }
+  })
   return {
     name: 'get_post_record',
     description:
@@ -79,7 +86,15 @@ export function createGetPostRecordTool(deps: GetPostRecordToolDeps = {}): McpSe
     async call(raw: unknown) {
       const input = (raw ?? {}) as { ticket?: unknown }
       const ticket = typeof input.ticket === 'string' ? input.ticket.trim() : ''
-      const workKey = workKeyOf(ticket)
+      const resolution = resolve(ticket)
+      if (resolution.candidates !== undefined && resolution.candidates.length > 0) {
+        deps.log?.('post-record-ambiguous', { count: resolution.candidates.length })
+        return {
+          content: [{ type: 'text' as const, text: ambiguousPostReplyOf(resolution.candidates) }],
+          structuredContent: { found: false, state: 'ambiguous', candidates: postLookupCandidateViewsOf(resolution.candidates) }
+        }
+      }
+      const workKey = resolution.workKey
       if (workKey === undefined) {
         deps.log?.('post-record-not-found', { hasTicket: ticket !== '' })
         return {

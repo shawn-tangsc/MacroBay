@@ -7,7 +7,7 @@
 <h1 align="center">MacroBay</h1>
 
 <p align="center">
-  <strong>Crypto market intelligence with receipts.</strong>
+  <strong>Multi-agent collaboration for multiple investing verticals</strong>
 </p>
 
 <p align="center">
@@ -41,37 +41,26 @@
 
 ---
 
-MacroBay is a **multi-agent intelligence desk built for one vertical: investing**. What you see on the
-desk is not one model answering — it is twenty-two roles dividing the work: twelve market desks (market
-state, calendar, sentiment, briefing, macro, news, review, funds, news sentiment, session opens, positioning,
-intraday), six writers with one voice each, plus Xiaodaotong dispatching inside the app and Zushiye answering
-in your channel.
+MacroBay is a **multi-agent collaboration app for multiple investing verticals**. It starts with crypto,
+and the same approach carries over to other investing verticals.
 
-Three things share that one screen:
+What you see on the desk is not one model answering — it is twenty-two roles dividing the work: **twelve market
+desks** (market state, calendar, sentiment, briefing, macro, news, review, funds, news sentiment, session opens,
+positioning, quant trading — of which Horse · review desk and Pig · trading desk are not enabled yet), **six writers**
+with one voice each, and **four unnamed helpers** called only while a job runs. Two more are not among those
+twenty-two: **Xiaodaotong** dispatches inside the app, and **Zushiye** answers in your channel.
 
-- **The intelligence desk.** It watches the changes that would move a call: the macro calendar and its
-  releases, funding and positioning, stablecoin supply and ETF flows, sentiment and option skew, news.
-  Every number carries its source and cutoff time — **841 economic indicator codes and 524 collected release
-  events are built in**, with prior values and consensus aligned in one table.
-- **The analysis desk.** The analysis on the desk reads the same evidence: a conclusion can be traced back to
-  its source, and it carries its revisions and its cutoff. What cannot be traced is reported as a gap, never
-  filled with a neutral value that reads like data.
-- **The post desk.** The newsroom the Snake runs: pick an angle → set the view → a writer drafts in its own
-  voice → a review card says pass or fail and what to fix → the post goes out to the channels you enabled.
-  The whole chain can be read back in [Multi-agent chat](./docs/product/multi-agent-chat.md) and
-  [How the agents work together](./docs/product/agent-team.md).
-
-**More than a dozen financial data sources are integrated** — exchange announcements, central-bank and
-statistics-office release schedules, FRED and Treasury yields, ETF and stablecoin flows, option skew, news
+On the data side, more than a dozen financial data sources are integrated — exchange announcements, central-bank
+and statistics-office release schedules, FRED and Treasury yields, ETF and stablecoin flows, option skew, news
 RSS, among others; the raw readings land in a store on your own machine first.
 
-**The analysis is computed locally rather than restating someone else's conclusion.** Rate expectations, option
-skew, cross-asset normalisation, funding and positioning structure are all worked out from the raw readings on
-your machine, and only then handed to an AI role to read. What cannot be computed or read is reported as a gap —
-so every number points back to its source record and its cutoff.
+The analysis is computed locally rather than restating someone else's conclusion: rate expectations, option skew,
+cross-asset normalisation, funding and positioning structure are all worked out from the raw readings on your
+machine, and only then handed to an AI role to read. What cannot be computed or read is reported as a gap — so
+every number points back to its source record and its cutoff.
 
 It is not your charting tool: candles, indicators and order tickets stay in the software you already use. It
-does two other things — it watches for the **changes that would move a call**, and it uses AI to say what the
+does another kind of thing — it watches for the **changes that would move a call**, and it uses AI to say what the
 change means: which reading moved, by how much, what it is tied to, and what would prove the call wrong. Then
 it pushes a notification to the channels you enabled, with the source and the cutoff.
 
@@ -132,7 +121,7 @@ Built for people whose read has to survive a follow-up question — whether that
 
 ## Why crypto first
 
-Crypto is the hardest place to fake a market read, which makes it the right place to build one.
+We start with crypto and move outward to more investing verticals — crypto is the hardest place to fake a market read, which makes it the right place to build one.
 
 - **The market never closes.** Funding flips at 00:00 UTC, a listing lands at 3am, CPI prints
   mid-session. There is no closing bell that consolidates the story, so the timestamp and the source
@@ -158,17 +147,7 @@ or a calendar event before and after its release.
 Notifications can go to **Telegram, Slack, Discord, QQ and Lark**; several channels can be enabled at
 once, each gets its own copy, and a channel that did not receive it says why.
 
-<p align="center">
-  <img src="./docs/assets/screenshots/multi-agent-dashboard-zh.jpg" alt="The MacroBay dashboard today: the rate path, Treasury yields, Rat market state (cross-asset relative strength), Tiger fear and greed premium (including option skew), Goat funds (stablecoins, ETF flows and external funding conditions), and Dog perpetual cockpit — every number carries its source and observation time. The screenshot shows the Chinese interface." width="100%">
-</p>
-
-<p align="center">
-  <sub>Today's desk — rate path, Treasury yields, market state, fear and greed, funds, and the perpetual cockpit, with a source and a time on every number.</sub>
-</p>
-
-<p align="center">
-  <sub>The desk behind the page — conclusion, market status, cross-asset returns, capital conditions, sentiment and funding, with the policy path, calendar and sentiment in the right column..</sub>
-</p>
+What the desk looks like is in [Multi-agent chat](./docs/product/multi-agent-chat.md), under "What the result looks like".
 
 - **Funding and positioning.** BTC and ETH perpetual funding, who pays whom, and the history behind
   today's print instead of a single number.
@@ -216,14 +195,13 @@ it at 21:00 should produce two different, defensible answers — not one answer 
 
 ## When several agents work together
 
-An answer on the desk is not one model talking. Twenty-two roles share the work: twelve each watch one slice of
-the market (market state, calendar, sentiment, briefing, macro, news, review, funds, news sentiment, session
-opens, positioning, intraday) — two of them are not enabled yet — and six writers appear only inside a single job. Other roles take your message in the channel and decide who should handle it, and a platform
-layer carries the result to your phone.
+**The data dashboard is the carrier for all of it**: the rate path, Treasury yields, Rat market state, Tiger fear
+and greed, Goat funds and Dog perp cockpit cards all sit on it; the calendar drawer, sentiment, the briefing and
+the post desk each have their own entry or screen. Grouped, these are the intelligence desk, the analysis desk and
+the post desk — three categories, not "only three jobs". The post desk has its own page in
+[The Snake's newsroom](./docs/product/newsroom.md).
 
-What each of the twelve holds, what it covers, and what it did in real life are in the table below (the Horse
-and the Pig are not enabled yet — both are reserved for **live quantitative trading** in the future; that
-capability does not exist today):
+What each of the twelve holds, what it covers, and what it did in real life are in the table below:
 
 | Zodiac | Desk | What it covers | Real-world background |
 | --- | --- | --- | --- |
@@ -238,7 +216,7 @@ capability does not exist today):
 | Monkey | Intel desk | Reads the polarity and strength of the news, and picks what is worth a deep read or a post | News sentiment researcher |
 | Rooster | Open bell | Looks once at each open: how the stretch went and what to watch next | Sell-side intraday strategist |
 | Dog | [Positioning desk](./docs/product/dog-cockpit.md) | Reads positioning and funding: is leverage building or unwinding, and who pays | Derivatives positioning analyst |
-| Pig | Trading desk (not enabled yet) | Explains what a position means and what can be done — no levels | Short-term trader |
+| Pig | Trading desk (not enabled yet) | Quant trading strategies, backtesting and Polymarket arbitrage | Quant trader |
 
 The twelve are not written from character sketches: **each one is built around the industry standard of its
 real-world job, and around what that standard says its inputs and outputs should be.** The Rat's cross-asset calls
@@ -323,12 +301,7 @@ boundary it used.
 
 ## Status
 
-MacroBay is **alpha** (`0.5.0`). macOS is the primary development and build platform; it was actually
-installed and used during 0.4.0, and has not been re-verified by a real install since. Panels still
-need your own provider credentials; anything that cannot be read is reported as a gap. The macOS `.dmg`
-is unsigned; Windows installers build in CI and on Windows 11 x64 hardware, but the installed app is
-not verified there yet, and Linux has no packaging.
-See [Status and limitations](./docs/reference/status-and-limitations.md).
+MacroBay is **alpha** (`0.5.0`). See [Status and limitations](./docs/reference/status-and-limitations.md).
 
 ## Roadmap
 
@@ -351,8 +324,7 @@ Chinese documentation: [docs/README.zh-CN.md](./docs/README.zh-CN.md)
 
 ## Data and privacy
 
-MacroBay is a client for providers you configure. The AGPL-3.0 license covers the code, not the data.
-There is no MacroBay-hosted data service, no resale, and no proxy: your data stays on your machine
+MacroBay is a client for providers you configure. There is no MacroBay-hosted data service, no resale, and no proxy: your data stays on your machine
 and credentials stay in the local secret store. You are responsible for provider terms, keys, rate
 limits, and any commercial use.
 
@@ -379,12 +351,15 @@ Electron 41 · React 19 · TypeScript 5.8 · pnpm 10. Local AI development notes
 
 This release replaces the underlying AI engine with **DeepSeek Harness (DSH)** and brings in the **DS-Bot**
 multi-agent team model (the zodiac roles, group-task hand-offs between them, and the process records).
-**With special thanks to DeepSeek Harness and DS-Bot** — their foundations are what made the above possible.
+**With special thanks to [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) and [DS-Bot](https://github.com/Fei-Craft/DS-Bot)** — their foundations are what made the above possible.
+
+## Still can't decide?
+
+The numbers are read, both sides hold up, and you still can't pull the trigger — that happens to me with this
+thing too. There is a companion divination page, the Cyber Taoist Temple (赛博道观):
+[qifu.tangscsh.workers.dev](https://qifu.tangscsh.workers.dev/).
+Zushiye casts on the side; it will not improve your returns, only your mood.
 
 ## License
 
 [AGPL-3.0](./LICENSE) © 2026 MacroBay contributors
-
-Use it, change it, run it yourself, share it — no fee, no permission needed. The one thing not
-allowed: taking a modified version, running it as a hosted service for others, and keeping your
-changes closed. Data, your own keys and what is on your machine are outside this license.
