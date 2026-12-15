@@ -660,11 +660,15 @@ describe('殿按钮那条路也先判时效（用户 2026-12-14：不许建出�
     const { db, store } = seededStore()
     const rooms = fakeRooms(1)
     setGroupTaskRooms(rooms.client)
-    const runner = createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read' })
+    // 假钟：时效判据与记录时刻都取这个「现在」（原来用真实今天，天数每天变，是一条定时炸弹）。
+    const NOW = '2026-12-15T00:00:00.000Z'
+    const runner = createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read', now: () => new Date(NOW) })
     const result = await runner({ title: '旧闻', body: '事件发生时间：2026-01-10\nA Trezor user lost...', source: 'quoted' })
     expect(result.ok).toBe(true)
     expect(result.detail).toContain('事件已过时效')
-    expect(result.detail).toMatch(/距今 33[78] 天/u)
+    // 期望值按同一组日期现算，不写死数字：换掉 NOW 也照样对。
+    const expectedDays = Math.floor((Date.parse(NOW) - Date.parse('2026-01-10')) / 86_400_000)
+    expect(result.detail).toBe(`第 ① 步驳回：不写（事件已过时效（2026-01-10 距今 ${expectedDays} 天））`)
     expect(rooms.created).toHaveLength(0) // 零建群
     const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
     expect(rows.at(-1)!.status).toBe('refused')

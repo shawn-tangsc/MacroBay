@@ -15,19 +15,23 @@ export type StaleRefuseInput = Readonly<{
   actorKey: string
   /** 记录标题键（与业务流程同一处取：`workLogActorOf(SNAKE_ACTOR_KEY).titleKeys`）。 */
   titleKey: string
+  /** 「现在」的毫秒数。调用方注入（业务流程把 `now` 传下来），不注入才用系统时间。 */
+  nowMs?: number
   log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 }>
 
 /** 超时效返回那句 detail（已落一条 refused 记录）；未超时或认不出事件时间返回 undefined。 */
 export function refuseStaleOf(input: StaleRefuseInput): string | undefined {
   if (input.material === undefined) return undefined
-  const verdict = freshnessOf({ text: `${input.material.body}\n${input.material.title}`, now: Date.now() })
+  // 时钟只认一个来源：注入的 `nowMs`，没有才取系统时间——判例与记录上的时刻必须在同一刻度上。
+  const nowMs = input.nowMs ?? Date.now()
+  const verdict = freshnessOf({ text: `${input.material.body}\n${input.material.title}`, now: nowMs })
   if (verdict.state !== 'stale') return undefined
   const detail = `事件已过时效（${verdict.eventTime} 距今 ${String(verdict.days)} 天）`
-  const at = new Date().toISOString()
+  const at = new Date(nowMs).toISOString()
   const object = input.material.title.trim() === '' ? '未指定对象' : input.material.title
   input.workLog.appendWorkLog({
-    workKey: `postgen:时效驳回@${new Date().toISOString()}`,
+    workKey: `postgen:时效驳回@${at}`,
     revision: 1,
     status: 'refused',
     actorKey: input.actorKey,

@@ -114,7 +114,8 @@ export function createPostGenerationRunner(input: Readonly<{
       dataDir: input.dataDir
     })
     // 时效闸（2026-12-14）：跟频道入口共用同一处判据；超时直接 refused、零建群。
-    const staleDetail = refuseStaleOf({ material, workLog: input.workLog, actorKey: SNAKE_ACTOR_KEY, titleKey: (workLogActorOf(SNAKE_ACTOR_KEY).titleKeys.find((key) => key.endsWith('.aiAction')) ?? workLogActorOf(SNAKE_ACTOR_KEY).titleKeys[0])!, ...(input.log === undefined ? {} : { log: input.log }) })
+    // 时钟走 `input.now`（用例注入的那个）：时效判据与建群名上的时刻必须用同一个「现在」。
+    const staleDetail = refuseStaleOf({ material, workLog: input.workLog, actorKey: SNAKE_ACTOR_KEY, titleKey: (workLogActorOf(SNAKE_ACTOR_KEY).titleKeys.find((key) => key.endsWith('.aiAction')) ?? workLogActorOf(SNAKE_ACTOR_KEY).titleKeys[0])!, nowMs: (input.now ?? (() => new Date()))().getTime(), ...(input.log === undefined ? {} : { log: input.log }) })
     if (staleDetail !== undefined) return { ok: true, detail: staleDetail, seconds: 0 }
     const materialNote = request?.materialNote?.trim() ?? '' // 来源说明（卡名当标题等）：只进记录与开场
     // 门槛只剩一条：正文与链接都没有才是真没料（2026-12-14：不引用申猴、只给一条 X 帖也得能跑）。
