@@ -132,4 +132,17 @@ describe('角色行：平台角色也列出来', () => {
   it('平台角色不存在时不硬凑一行（避免点进去是空的）', () => {
     expect(apiWith([]).list().rows.filter((row) => row.group === 'platform')).toEqual([])
   })
+
+  it('平台角色的会话大小：读不到是 undefined（界面写未知），不是 0', () => {
+    // 「没有」和「拿不到」两种状态（基础规范第 2 条）：会话目录不存在/读不出来时，
+    // sessionBytes 必须留空，写成 0 会让界面把「读不到」画成「确实没有」。
+    const rows = apiWith([
+      { id: 'session-channel', name: '祖师爷' },
+      { id: 'session-chief', name: '小道童一卦' }
+    ]).list().rows.filter((row) => row.group === 'platform')
+    expect(rows.map((row) => [row.roleId, row.sessionBytes])).toEqual([
+      ['channel-bot', undefined],
+      ['chief', undefined]
+    ])
+  })
 })
