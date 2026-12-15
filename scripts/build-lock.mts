@@ -222,6 +222,19 @@ if (invokedDirectly) {
   }
 }
 
+/**
+ * 子进程怎么起：**Windows 上 `pnpm` 只有 `.cmd`/`.ps1` 入口，没有 `.exe`**。`spawn` 不走 PATHEXT，
+ * 直接调 `pnpm` 会以 `ENOENT` 失败（0.5.0 的 Windows 作业就红在 Build）；过一层 shell 才解析得到
+ * `pnpm.cmd`。同 `scripts/verify-run.mts` 的写法，参数都是 `package.json` 里的字面量，不经引号拼接。
+ * POSIX 上保持 `shell: false`——不经 shell，信号与退出码都按 child 原样传。
+ */
+export function spawnPlan(
+  command: readonly string[],
+  platform: NodeJS.Platform = process.platform
+): { file: string; args: readonly string[]; shell: boolean } {
+  return { file: command[0] ?? '', args: command.slice(1), shell: platform === 'win32' }
+}
+
 function run(command: readonly string[], lockPath: string | null): void {
   const released = { done: false }
   const release = (): void => {
@@ -230,7 +243,8 @@ function run(command: readonly string[], lockPath: string | null): void {
     releaseLock({ lockPath })
   }
 
-  const child = spawn(command[0] as string, command.slice(1), { stdio: 'inherit', cwd: process.cwd() })
+  const plan = spawnPlan(command)
+  const child = spawn(plan.file, [...plan.args], { stdio: 'inherit', cwd: process.cwd(), shell: plan.shell })
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
     process.on(signal, () => {
       release()

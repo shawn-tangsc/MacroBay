@@ -116,6 +116,21 @@ describe('W2/W3：运行生命周期两行，链身份不变', () => {
     expect(JSON.parse(String(rows[1]!.detail_ref_json)).failureCode).toBe('analysis-model-timeout')
   })
 
+  it('更细的失败原因码也进 detail_ref（2026-12-16：殿失败行只读到粗码，落到「未记录原因」）', () => {
+    const { database, repository } = seed()
+    insertRun(database, { id: 'run-2', status: 'queued', triggerKey: 'signal.market-state.sharp-move', moduleId: 'market-state' })
+    expect(repository.claimRun('run-2', T0)).toBe(true)
+    expect(repository.updateRunStatus({
+      id: 'run-2', status: 'failed', completedAt: T1,
+      failureCode: 'analysis-provider-error', failureDetailCode: 'dsh-run-not-started'
+    })).toBe(true)
+    const rows = workLogRows(database).filter((row) => row.work_key === 'run:run-2')
+    expect(JSON.parse(String(rows[rows.length - 1]!.detail_ref_json))).toMatchObject({
+      failureCode: 'analysis-provider-error',
+      failureDetailCode: 'dsh-run-not-started'
+    })
+  })
+
   /**
    * 用户 2026-12-11 真库查证：盘口那格 `title_params_json` 与 `payload_json` 全是 `{}`，
    * 殿上只显示裸类型。判据：盘口一次运行写进去的那行，必须带着「16:00 开盘 · BTC/ETH」；

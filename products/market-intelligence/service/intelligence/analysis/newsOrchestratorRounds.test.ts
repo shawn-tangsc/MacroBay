@@ -39,7 +39,9 @@ const run = {
   queuedAt: asOf, startedAt: null, completedAt: null
 }
 
+const SCORE_ANSWER = ['S1=3 | 金额', 'S2=3 | 跨市场', 'S3=2 | 改规则', 'S4=2 | 首次', 'S5=3 | 近期', 'systemic=是', 'sensitivity=高'].join('\n')
 const answerFor = (question: string): string => {
+  if (question.includes('权重评分')) return SCORE_ANSWER
   if (question.includes('发生了什么')) return '币安因公钥暴露，把约 24.86 万枚比特币转入新钱包。'
   if (question.includes('印证')) return 'A：印证，价格没跟涨\nB：否证，ETF 还在净流出'
   if (question.includes('影响哪个资产')) return '影响现货与托管信心，经 ETF 净流传导。'
@@ -73,7 +75,7 @@ describe('编排器：新闻线走四轮问答', () => {
 
     // 一问一次：六问正文（含 2026-12-09 独立出来的「受众」那一问）+ 一问答「转深评」= 七次纯文本调用；
     // 结构化调用一次都没发生。
-    expect(invokeText).toHaveBeenCalledTimes(7)
+    expect(invokeText).toHaveBeenCalledTimes(8)
     // 题面里不再要求任何 JSON 结构。
     for (const text of sent) {
       expect(text).not.toContain('字段结构')
@@ -123,24 +125,27 @@ describe('编排器：新闻线走四轮问答', () => {
       resetAnalysisDiagnosticLog()
     }
     // 六问 = 六行 io，序号连续，回填的是真实回答。
-    expect(begin).toHaveBeenCalledTimes(7)
-    expect(begin.mock.calls.map(call => (call[0] as { callIndex: number }).callIndex)).toEqual([1, 2, 3, 4, 5, 6, 7])
+    expect(begin).toHaveBeenCalledTimes(8)
+    expect(begin.mock.calls.map(call => (call[0] as { callIndex: number }).callIndex)).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
     expect(begin.mock.calls[0]![0]).toMatchObject({ analysisRunId: run.id, callKind: 'dialogue' })
-    expect(complete).toHaveBeenCalledTimes(7)
-    expect(complete.mock.calls[0]![0]).toMatchObject({ outputStatus: 'answered', output: answerFor('发生了什么') })
+    expect(complete).toHaveBeenCalledTimes(8)
+    expect(complete.mock.calls[0]![0]).toMatchObject({ outputStatus: 'answered', output: SCORE_ANSWER })
     // 逐问日志：序号 + 提问字符数 + 回答字符数，走平台诊断口（app.log 只收这一路）。
     const rounds = sink.filter(entry => entry.event === 'news-round')
-    expect(rounds).toHaveLength(7)
+    expect(rounds).toHaveLength(8)
     const first = JSON.parse(String((rounds[0]!.fields as { line: string }).line)) as Record<string, unknown>
     expect(first.marker).toBe('MI_NEWS_ROUND')
     expect(first.q).toBe(1)
     expect(Number(first.promptChars)).toBeGreaterThan(0)
-    expect(first.answerChars).toBe(answerFor('发生了什么').length)
+    expect(first.answerChars).toBe(SCORE_ANSWER.length)
   })
 
   /** 四问全空 = 没有输出可发：闭集码是「模型这次没有回答」，不是「写库失败」。 */
   it('reports an empty answer as a named empty answer, never as a storage failure', async () => {
-    const invokeText = vi.fn(async () => ({ ok: true as const, text: '   ' }))
+    const invokeText = vi.fn(async (request: { messages: readonly { content: string }[] }) => {
+      const question = request.messages.at(-1)!.content
+      return { ok: true as const, text: question.includes('权重评分') ? SCORE_ANSWER : '   ' }
+    })
     const updateRunStatus = vi.fn()
     const orchestrator = createAnalysisOrchestrator({
       repository: {

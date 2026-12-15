@@ -397,7 +397,7 @@ describe('MarketAnalysisTimeline', () => {
         refreshRequests += 1
         return { itemId: 'item-1', queued: true }
       }
-      if (method === 'marketAnalysis.getSettings') return { enabled: true, providerId: 'provider-1', modelId: 'model-1', updatedAt: asOf }
+      if (method === 'marketAnalysis.getSettings') return { enabled: true, updatedAt: asOf }
       return undefined
     })
     vi.stubGlobal('platform', { products: { invoke } })
@@ -440,7 +440,7 @@ describe('MarketAnalysisTimeline', () => {
     const invoke = vi.fn(async (_product: string, method: string) => {
       if (method === 'marketAnalysis.listTimeline') return { schemaVersion: 1, items: [{ id: 'mi-tl-1', eventGroupId: 'mi-eg-1', analysisRunId: 'mi-ar-1', kind: 'analysis', status: 'published', occurredAt: asOf, summaryRef: 'mi-as-1', safeTitle: '市场分析已生成', safeExcerpt: '旧摘要', version: 1, triggerStatus: null }], nextCursor: null }
       if (method === 'marketAnalysis.getLatestAttempt') return { id: 'mi-ar-failed', status: 'invalid-output', failureCode: 'analysis-invalid-output-schema', queuedAt: asOf, evidenceCount: 2 }
-      if (method === 'marketAnalysis.getSettings') return { enabled: true, providerId: 'provider-1', modelId: 'model-1', updatedAt: asOf }
+      if (method === 'marketAnalysis.getSettings') return { enabled: true, updatedAt: asOf }
       refreshRequests += 1
       // The first refresh is queued and then rejected; the second click fails before any run.
       if (refreshRequests === 1) return { itemId: 'item-1', queued: true }
@@ -468,7 +468,7 @@ describe('MarketAnalysisTimeline', () => {
     const invoke = vi.fn(async (_product: string, method: string) => {
       if (method === 'marketAnalysis.listTimeline') return { schemaVersion: 1, items: [{ id: 'mi-tl-1', eventGroupId: 'mi-eg-1', analysisRunId: 'mi-ar-1', kind: 'analysis', status: 'published', occurredAt: asOf, summaryRef: 'mi-as-1', safeTitle: '市场分析已生成', safeExcerpt: '旧摘要', version: 1, triggerStatus: null }], nextCursor: null }
       if (method === 'marketAnalysis.getLatestAttempt') return { id: 'mi-ar-1', status: 'running', failureCode: null, queuedAt: asOf, evidenceCount: 2 }
-      if (method === 'marketAnalysis.getSettings') return { enabled: true, providerId: 'provider-1', modelId: 'model-1', updatedAt: asOf }
+      if (method === 'marketAnalysis.getSettings') return { enabled: true, updatedAt: asOf }
       return { itemId: 'item-1', queued: true }
     })
     vi.stubGlobal('platform', { products: { invoke } })
@@ -497,7 +497,7 @@ describe('MarketAnalysisTimeline', () => {
         if (timelineReads > 1) throw new Error('read failed')
         return { schemaVersion: 1, items: [{ id: 'mi-tl-1', eventGroupId: 'mi-eg-1', analysisRunId: 'mi-ar-1', kind: 'analysis', status: 'published', occurredAt: asOf, summaryRef: 'mi-as-1', safeTitle: '市场分析已生成', safeExcerpt: '旧摘要', version: 1, triggerStatus: null }], nextCursor: null }
       }
-      if (method === 'marketAnalysis.getSettings') return { enabled: true, providerId: 'provider-1', modelId: 'model-1', updatedAt: asOf }
+      if (method === 'marketAnalysis.getSettings') return { enabled: true, updatedAt: asOf }
       return { itemId: 'item-1', queued: true }
     })
     vi.stubGlobal('platform', { products: { invoke } })
@@ -613,10 +613,10 @@ describe('MarketAnalysisTimeline', () => {
     const invoke = vi.fn(async (_product: string, method: string, payload?: { enabled?: boolean }) => {
       if (method === 'marketAnalysis.listTimeline') return { schemaVersion: 1, items: [], nextCursor: null }
       if (method === 'marketAnalysis.getLatestAttempt') return null
-      if (method === 'marketAnalysis.getSettings') return { enabled, providerId: '', modelId: '', updatedAt: asOf }
+      if (method === 'marketAnalysis.getSettings') return { enabled, updatedAt: asOf }
       if (method === 'marketAnalysis.saveSettings') {
         enabled = payload?.enabled ?? enabled
-        return { enabled, providerId: 'provider-1', modelId: 'model-1', updatedAt: asOf }
+        return { enabled, updatedAt: asOf }
       }
       return { itemId: 'item-1', queued: true }
     })
@@ -653,44 +653,8 @@ describe('MarketAnalysisTimeline', () => {
     const save = Array.from(document.querySelectorAll('button')).find(button => labelled(button, text.save))
     await act(async () => save?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
     await flushReads()
-    expect(invoke).toHaveBeenCalledWith('market-intelligence', 'marketAnalysis.saveSettings', { enabled: true, providerId: '', modelId: '' })
+    expect(invoke).toHaveBeenCalledWith('market-intelligence', 'marketAnalysis.saveSettings', { enabled: true })
     expect(container.querySelector('.mi-analysis-timeline__mask')).toBeNull()
-  })
-
-  it('shows a stored model that is the platform default as following the default', async () => {
-    const provider = {
-      id: 'provider-1', name: 'TokenRhythm',
-      endpoints: [{ protocol: 'chat-completions', baseUrl: 'https://example.test' }],
-      enabled: true, baseUrl: 'https://example.test', hasApiKey: true, apiKeyPreview: 'sk-**********test', isSystem: false,
-      models: [{ id: 'model-1', name: 'deepseek-v4.1-flash-1017', capabilities: { chat: true } }]
-    }
-    const invoke = vi.fn(async (_product: string, method: string) => {
-      if (method === 'marketAnalysis.listTimeline') return { schemaVersion: 1, items: [], nextCursor: null }
-      if (method === 'marketAnalysis.getLatestAttempt') return null
-      if (method === 'marketAnalysis.getSettings') return { enabled: true, providerId: 'provider-1', modelId: 'model-1', updatedAt: asOf }
-      return { itemId: 'item-1', queued: true }
-    })
-    vi.stubGlobal('platform', {
-      products: { invoke },
-      modelProviders: { list: vi.fn(async () => [provider]) },
-      settings: { get: vi.fn(async () => ({ modelDefaults: { assistantModelId: 'provider-1:model-1' } })) }
-    })
-    const container = document.createElement('div')
-    document.body.append(container)
-    root = createRoot(container)
-    await act(async () => root?.render(createElement(Timeline, { text })))
-    await flushReads()
-
-    const settings = Array.from(container.querySelectorAll('button')).find(button => labelled(button, text.settings))
-    expect(settings).toBeDefined()
-    await act(async () => settings?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
-    await flushReads()
-
-    // The reader followed the platform default, so the picker says so instead of printing the
-    // snapshot it happens to equal. The raw "modelIdproviderId" trigger only appears when the
-    // candidates cannot be resolved.
-    expect(document.body.textContent).toContain(`${text.followsDefaultPrefix}TokenRhythm / deepseek-v4.1-flash-1017`)
-    expect(document.body.textContent).not.toContain('model-1provider-1')
   })
 
   it('hands the settings entry to the host instead of opening a second dialog', async () => {
@@ -727,8 +691,8 @@ describe('MarketAnalysisTimeline', () => {
     const invoke = vi.fn(async (_product: string, method: string) => {
       if (method === 'marketAnalysis.listTimeline') return { schemaVersion: 1, items: [], nextCursor: null }
       if (method === 'marketAnalysis.getLatestAttempt') return null
-      if (method === 'marketAnalysis.getSettings') return { enabled: true, providerId: 'provider-1', modelId: 'model-1', updatedAt: asOf }
-      if (method === 'marketAnalysis.saveSettings') return { enabled: true, providerId: 'provider-1', modelId: 'model-1', updatedAt: asOf }
+      if (method === 'marketAnalysis.getSettings') return { enabled: true, updatedAt: asOf }
+      if (method === 'marketAnalysis.saveSettings') return { enabled: true, updatedAt: asOf }
       return { itemId: 'item-1', queued: true }
     })
     vi.stubGlobal('platform', { products: { invoke }, modelProviders: { list: vi.fn(async () => []) } })
@@ -747,7 +711,7 @@ describe('MarketAnalysisTimeline', () => {
     const save = Array.from(document.querySelectorAll('button')).find(button => labelled(button, text.save))
     await act(async () => save?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
     await flushReads()
-    expect(invoke).toHaveBeenCalledWith('market-intelligence', 'marketAnalysis.saveSettings', expect.objectContaining({ enabled: true }))
+    expect(invoke).toHaveBeenCalledWith('market-intelligence', 'marketAnalysis.saveSettings', { enabled: true })
   })
 
   it('keeps a settled empty state on screen while a background read refreshes it', async () => {
@@ -1511,7 +1475,7 @@ describe('running 与 failed 同时存在时的顺序与状态', () => {
     }
     const invoke = vi.fn(async (_product: string, method: string) => {
       if (method === 'marketAnalysis.listTimeline') return { schemaVersion: 1, items: [entry], nextCursor: null }
-      if (method === 'marketAnalysis.getSettings') return { enabled: true, providerId: 'p', modelId: 'm', updatedAt: asOf }
+      if (method === 'marketAnalysis.getSettings') return { enabled: true, updatedAt: asOf }
       return null
     })
     vi.stubGlobal('platform', { products: { invoke } })
@@ -1535,7 +1499,7 @@ describe('running 与 failed 同时存在时的顺序与状态', () => {
     const render = async (triggerStatus: Record<string, unknown>) => {
       const invoke = vi.fn(async (_product: string, method: string) => {
         if (method === 'marketAnalysis.listTimeline') return { schemaVersion: 1, items: [entry(triggerStatus)], nextCursor: null }
-        if (method === 'marketAnalysis.getSettings') return { enabled: true, providerId: 'p', modelId: 'm', updatedAt: asOf }
+        if (method === 'marketAnalysis.getSettings') return { enabled: true, updatedAt: asOf }
         return null
       })
       vi.stubGlobal('platform', { products: { invoke } })

@@ -28,7 +28,12 @@ export type MarketAnalysisRepositoryStores = Readonly<{
 export function assembleMarketAnalysisStores(
   sqlite: MarketAnalysisSqlite,
   schemaVersion: number,
-  onWorkLogAppended?: (payload: { maxSeq: number }) => void
+  onWorkLogAppended?: (payload: { maxSeq: number }) => void,
+  /**
+   * 读者时区（Chief 2026-12-15 拍口子）：殿行「迟到补跑」由读口按它现算，与时间轴同判据。
+   * 不注入＝算不出开盘时刻，那一格缺席——不拿一个默认时区猜。
+   */
+  readerTimeZoneOf?: () => string
 ): MarketAnalysisRepositoryStores {
   migrateAnalysisSchema(sqlite.database, schemaVersion)
   // One row per model call, in the analysis database but with its own table and its own cleanup:
@@ -42,6 +47,9 @@ export function assembleMarketAnalysisStores(
   const records = createAnalysisRecordReader(sqlite.database)
   // 十二生肖殿：新表由它自己建（与未羊明细表同一类），这里只把唯一写者接起来。
   // S1 只建表与写口；W1–W6 的接线在 S2，读口与实时在 S3。
-  const workLog = createWorkLogStore(sqlite.database, onWorkLogAppended === undefined ? {} : { emitAppended: onWorkLogAppended })
+  const workLog = createWorkLogStore(sqlite.database, {
+    ...(onWorkLogAppended === undefined ? {} : { emitAppended: onWorkLogAppended }),
+    ...(readerTimeZoneOf === undefined ? {} : { readerTimeZoneOf })
+  })
   return { analysisIo, retry, records, workLog }
 }

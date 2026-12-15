@@ -14,7 +14,13 @@
  *
  * 本脚本只负责「摆好文件并核结构」，不打包、不签名、不改 electron-builder 配置。
  * 用法：
- *   node scripts/release/stage-bypass-dsh.mjs --dest <dir> [--version 0.2.3-alpha.3] [--node-bin <path>] [--prune]
+ *   node scripts/release/stage-bypass-dsh.mjs --dest <dir> [--version <精确版本>]
+ *     [--platform darwin] [--arch arm64] [--node-bin <path>] [--prune]
+ *
+ * **默认自己取官方 Node**（`fetch-node-runtime.mjs`：nodejs.org + SHA-256 校验，版本钉在
+ * `bypass-dsh-layout.mjs`）。`--node-bin` 只留给离线/自建镜像：传进来的那份也必须过 engines。
+ * `--platform/--arch` 是**目标产物**的平台/架构，不是本机的：在 arm64 Mac 上打 x64 包时必须显式传，
+ * 否则随包 Node 是 arm64，装到 Intel 机器上起不来。
  *
  * **Node 必须是官方发行版（nodejs.org）**：实测它自己那份 `runtime/.../node`（24.21.0）加载
  * `node-addon-require-builtin-*-napi-v9.node` 会被 macOS 的库校验拒掉
@@ -23,9 +29,25 @@
  * 退出码：0 成功；1 结构不符（点名缺的是哪一条）。
  */
 import { execFileSync } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs'
+import { cpSync, chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+
+import {
+  DSH_PINNED_VERSION,
+  DSH_STAGE_SUBDIR,
+  NODE_STAGE_SUBDIR,
+  dshAppBootRelative,
+  dshEntryRelative,
+  nodeExecutableName,
+  parseNodeVersion,
+  resolveDshVersion,
+  satisfiesEngine,
+  stagedNodeBinaryRelative
+} from './bypass-dsh-layout.mjs'
+import { ensureNodeRuntime } from './fetch-node-runtime.mjs'
+import { directorySizeBytes, megabytes } from './directory-size.mjs'
+import { commandPlan, executableMode } from './platform-command.mjs'
 
 const args = process.argv.slice(2)
 const readFlag = (name) => {
@@ -34,8 +56,19 @@ const readFlag = (name) => {
 }
 
 const dest = readFlag('dest')
-const version = readFlag('version') ?? 'latest'
+// 版本钉死（`bypass-dsh-layout.mjs` 的 DSH_PINNED_VERSION）：同一个 tag 两次构建必须装同一版。
+// `--version` 只给本地对比试验用，且只接受精确版本——`latest` 会让产物随上游漂。
+const requestedVersion = readFlag('version')
+let version
+try {
+  version = resolveDshVersion(requestedVersion)
+} catch (error) {
+  console.error(`stage-bypass-dsh: ${error instanceof Error ? error.message : String(error)}`)
+  process.exit(1)
+}
 const nodeBin = readFlag('node-bin')
+const platform = readFlag('platform') ?? process.platform
+const arch = readFlag('arch') ?? process.arch
 const prune = args.includes('--prune') || args.includes('--prune-only')
 const pruneOnly = args.includes('--prune-only')
 
@@ -58,8 +91,8 @@ if (insideRepo && !insideIgnoredBuild) {
   console.error('stage-bypass-dsh: 理由：这类载荷是可重建产物，放在仓库根下会把共享检出弄脏（2.2 GB 那次事故）。')
   process.exit(1)
 }
-const dshRoot = join(root, 'dsh')
-const nodeRoot = join(root, 'node', 'bin')
+const dshRoot = join(root, DSH_STAGE_SUBDIR)
+const nodeRoot = join(root, NODE_STAGE_SUBDIR)
 
 const step = (label) => console.log(`stage-bypass-dsh: ${label}`)
 
@@ -69,41 +102,64 @@ mkdirSync(dshRoot, { recursive: true })
 if (pruneOnly) {
   step(`--prune-only：跳过安装，直接在 ${dshRoot} 上裁剪`)
 } else {
-step(`安装 @deepseek-ai/dsh@${version} → ${dshRoot}（--install-strategy=nested）`)
-execFileSync(
-  'npm',
-  ['install', `@deepseek-ai/dsh@${version}`, '--prefix', dshRoot, '--install-strategy=nested', '--omit=dev', '--no-audit', '--no-fund'],
-  { stdio: 'inherit' }
+step(
+  requestedVersion === undefined
+    ? `安装 @deepseek-ai/dsh@${version}（钉死版本）→ ${dshRoot}（--install-strategy=nested）`
+    : `安装 @deepseek-ai/dsh@${version}（--version 覆盖钉死版本 ${DSH_PINNED_VERSION}，只用于本地试验）→ ${dshRoot}`
 )
+// Windows 上 npm 只有 npm.cmd，execFileSync 不走 PATHEXT，需要 shell 才能解析到它。
+const npm = commandPlan('npm', ['install', `@deepseek-ai/dsh@${version}`, '--prefix', dshRoot, '--install-strategy=nested', '--omit=dev', '--no-audit', '--no-fund'])
+execFileSync(npm.command, npm.args, { stdio: 'inherit', shell: npm.shell })
 }
 
 // ── 2. 当场核结构（这三条对不上就别往下走）──────────────────────────────────────
-const entry = join(dshRoot, 'node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js')
-const appBoot = join(dshRoot, 'node_modules', '@deepseek-ai', 'dsh', 'node_modules', '@deepseek-ai', 'dsh-app-boot')
+const entry = join(root, dshEntryRelative())
+const appBoot = join(root, dshAppBootRelative())
+const dshManifestPath = join(dshRoot, 'node_modules', '@deepseek-ai', 'dsh', 'package.json')
+const dshLicense = join(dshRoot, 'node_modules', '@deepseek-ai', 'dsh', 'LICENSE')
 const failures = []
 if (!existsSync(entry)) failures.push(`缺入口: ${entry}`)
 if (!existsSync(appBoot)) failures.push(`依赖被扁平化了（应存在嵌套路径）: ${appBoot}`)
+if (!existsSync(dshLicense)) failures.push(`缺 LICENSE（不许分发一份没有许可的 dsh）: ${dshLicense}`)
 if (failures.length > 0) {
   for (const failure of failures) console.error(`stage-bypass-dsh: ${failure}`)
   process.exit(1)
 }
+const manifest = JSON.parse(readFileSync(dshManifestPath, 'utf8'))
+if (manifest.version !== version) {
+  // npm 装错版本（别名、registry 抖动、上游把某个版本重发）时必须停下来，不许打成「看着对」的包。
+  console.error(`stage-bypass-dsh: 装出来的版本不是要的那个（要 ${version}，拿到 ${manifest.version}）：${dshManifestPath}`)
+  process.exit(1)
+}
+const engines = manifest.engines?.node
+if (typeof engines !== 'string') {
+  console.error(`stage-bypass-dsh: dsh 的 package.json 没有声明 engines.node，无法判断随包 Node 够不够：${dshManifestPath}`)
+  process.exit(1)
+}
 
 // ── 3. 普通 Node（≥24.9），不是它的 Electron ──────────────────────────────────
-mkdirSync(nodeRoot, { recursive: true })
+mkdirSync(join(nodeRoot, 'bin'), { recursive: true })
+const target = join(nodeRoot, 'bin', nodeExecutableName(platform))
 if (nodeBin === undefined) {
-  step('未传 --node-bin：跳过 Node（真打包时必须给，否则旁路起不来）')
+  step(`取官方 Node（平台 ${platform}/${arch}）→ ${nodeRoot}`)
+  ensureNodeRuntime({ dest: nodeRoot, platform, arch, log: step })
 } else {
-  const target = join(nodeRoot, 'node')
+  step(`用 --node-bin 指定的那份：${resolve(nodeBin)}`)
   cpSync(resolve(nodeBin), target)
-  execFileSync('chmod', ['755', target])
+  // chmod 只在 POSIX 有意义；Windows 上 chmod 不理解 0o755（executableMode 返回 null 时跳过）。
+  const mode = executableMode()
+  if (mode !== null) chmodSync(target, mode)
+  step(`已放好：${target}`)
+}
+{
+  // 判据不是「版本够新」，而是「跑得动这个版本的 dsh」：它自己 engines 里写着。
   const reported = execFileSync(target, ['-v'], { encoding: 'utf8' }).trim()
-  const major = Number(reported.replace(/^v/, '').split('.')[0])
-  const minor = Number(reported.replace(/^v/, '').split('.')[1])
-  if (!(major > 24 || (major === 24 && minor >= 9))) {
-    console.error(`stage-bypass-dsh: Node 版本不够（要 >=24.9，拿到 ${reported}）`)
+  const parsed = parseNodeVersion(reported)
+  if (parsed === null || !satisfiesEngine(engines, parsed)) {
+    console.error(`stage-bypass-dsh: 随包 Node 不满足 dsh 的 engines（engines=${engines}，拿到 ${reported}）`)
     process.exit(1)
   }
-  step(`Node 已放好：${reported}`)
+  step(`随包 Node 可用：${reported}（满足 engines ${engines}）`)
 }
 
 // ── 3.5 可选裁剪（2026-12-04 实测：2133 MB → 991 MB，且 web profile 仍能起）────────
@@ -166,15 +222,9 @@ if (prune) {
 }
 
 // ── 4. 报体积与布局（给人看的数字，不做判断）──────────────────────────────────
-const du = (path) => {
-  try {
-    return Number(execFileSync('du', ['-sk', path], { encoding: 'utf8' }).split('\t')[0])
-  } catch {
-    return 0
-  }
-}
-const manifest = JSON.parse(readFileSync(join(dshRoot, 'node_modules', '@deepseek-ai', 'dsh', 'package.json'), 'utf8'))
+// 不用 `du`（Windows 没有）：两个平台都用同一段 Node 目录求和。
 step(`dsh 版本: ${manifest.version}（engines.node=${manifest.engines?.node ?? '未声明'}）`)
-step(`体积: dsh=${(du(dshRoot) / 1024).toFixed(1)} MB, node=${(du(join(root, 'node')) / 1024).toFixed(1)} MB`)
+step(`体积: dsh=${megabytes(directorySizeBytes(dshRoot))} MB, node=${megabytes(directorySizeBytes(nodeRoot))} MB`)
 step(`嵌套仍成立: ${existsSync(appBoot) ? 'yes' : 'no'}`)
+step(`安装包内落点: ${dshEntryRelative()} · ${stagedNodeBinaryRelative(platform)}`)
 step('完成（未打包、未签名）')

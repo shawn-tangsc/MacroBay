@@ -15,13 +15,35 @@
  *
  * **每个角色怎么分析、怎么开场、动作怎么写，写在它自己的 `SKILL.md` 里**，这里不再规定。
  */
+import type { AnalysisConclusionDirection } from './marketAnalysisContracts'
+
 export type AnalystSharedWritingRule = Readonly<{ id: string; text: string }>
+
+/**
+ * 方向词闭集（渲染契约的第一条）：题面、解析、记录、读侧都认这一张表。
+ *
+ * 2026-12-15：芯片题面已按五词问，解析/记录/读侧还只认前三个，于是「暂不判断」与
+ * 「信号冲突」都被落成「没有方向」——读者分不出「判不出」与「证据打架」。闭集放在这里，
+ * 由下面这张表一处映射到语言无关的 key，别的文件不再各写一份三个词。
+ */
+export const ANALYSIS_DIRECTION_TERMS = ['偏多', '偏空', '震荡', '暂不判断', '信号冲突'] as const
+export type AnalysisDirectionTerm = (typeof ANALYSIS_DIRECTION_TERMS)[number]
+
+/** 方向词 → 语言无关的方向 key（与 `AnalysisConclusionDirection` 同一套五个 key）。 */
+export const ANALYSIS_DIRECTION_KEY_OF_TERM: Readonly<Record<AnalysisDirectionTerm, AnalysisConclusionDirection>> = Object.freeze({
+  偏多: 'bullish',
+  偏空: 'bearish',
+  震荡: 'range',
+  暂不判断: 'undecided',
+  信号冲突: 'mixed'
+})
 
 export const ANALYST_SHARED_WRITING_RULES = Object.freeze([
   {
     /** 渲染契约：界面与推送按这个闭集取色取值。 */
     id: 'three-directions',
-    text: '方向只取这五个词之一：偏多、偏空、震荡、暂不判断、信号冲突。判不出写「暂不判断」并说清缺哪项，证据互相打架写「信号冲突」并说清哪两条——这两个词不许写成「震荡」。'
+    // 词表从 `ANALYSIS_DIRECTION_TERMS` 来：题面怎么写与解析认什么不许各写一份。
+    text: `方向只取这五个词之一：${ANALYSIS_DIRECTION_TERMS.join('、')}。判不出写「暂不判断」并说清缺哪项，证据互相打架写「信号冲突」并说清哪两条——这两个词不许写成「震荡」。`
   },
   {
     /** 读者可见语义：两种「没有」不能合并。 */

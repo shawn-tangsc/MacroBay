@@ -29,7 +29,7 @@ function signalGroup(): EventGroup {
   }
 }
 
-function setup(overrides: Readonly<{ isEnabled?: () => Promise<boolean>; hasModel?: () => Promise<boolean> }> = {}) {
+function setup(overrides: Readonly<{ isEnabled?: () => Promise<boolean> }> = {}) {
   const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
   const jobRuntime = createJobRuntime()
   cleanups.push(() => { jobRuntime.stopAll(); repository.close() })
@@ -40,7 +40,6 @@ function setup(overrides: Readonly<{ isEnabled?: () => Promise<boolean>; hasMode
   const request = createGroupCorrectionRequest({
     repository, jobRuntime, now: () => asOf,
     ...(overrides.isEnabled ? { isEnabled: overrides.isEnabled } : {}),
-    hasModel: overrides.hasModel ?? (async () => true)
   })
   return { repository, jobRuntime, group, frozen, request }
 }
@@ -91,12 +90,6 @@ describe('createGroupCorrectionRequest', () => {
   it('能力关闭时不排冻结、不留痕', async () => {
     const fixture = setup({ isEnabled: async () => false })
     await expect(fixture.request(fixture.group.id)).rejects.toThrow('analysis-not-enabled')
-    expect(fixture.frozen).toHaveLength(0)
-  })
-
-  it('没有可用模型时在入队之前就拒：不排冻结，读者不必等一次注定失败的运行', async () => {
-    const fixture = setup({ hasModel: async () => false })
-    await expect(fixture.request(fixture.group.id)).rejects.toThrow('analysis-provider-not-ready')
     expect(fixture.frozen).toHaveLength(0)
   })
 

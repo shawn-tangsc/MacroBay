@@ -11,6 +11,7 @@ import {
 } from './calendarReleaseBroadcast'
 import type { CalendarReminderEventRead } from './registerCalendarEventReminder'
 import { buildCalendarDayTypeBroadcast, type CalendarDayTypeSources } from './calendarDayTypeBroadcast'
+import { releaseInterpretationDue } from './calendarInterpretationReleaseDue'
 import type {
   CalendarBroadcastCandidate as CalendarReminderCandidate,
   CalendarBroadcastEvent as CalendarReminderEvent,
@@ -90,10 +91,8 @@ export type CalendarEventReminderDeps = Readonly<{
   /** 选「前一天 20:00」用的本地时刻（读者时区）；缺省用 `timeZone` 现算。 */
   localClock?: (nowIso: string, timeZone: string) => Readonly<{ hour: number; day: string }>
   /**
-   * **发布到点那一刻的一次回调**（2026-12-15：解读的自动触发挂在这条链上）。
-   *
-   * 只在这一拍**确实有刚到的发布**时调（本拍读到的发布里，有 `scheduledAt` 落在最近一拍内）；
-   * 不扫历史、不等别的定时器。解读那边自己还有 45 分钟窗，这里是「发布到了」的那一下。
+   * **发布到点 / 值落库后的一次回调**（2026-12-15：解读的自动触发挂在这条链上）。
+   * 判据在 `releaseInterpretationDue`：值已落库 + 发布后 45 分钟窗内，不扫历史、不放宽窗。
    * 不接＝没有这条链（测试与演示装配），**不影响播报**。
    */
   onReleaseLanded?: () => void
@@ -216,17 +215,11 @@ export function registerCalendarEventReminderJob(
     // 读不到就是读不到：不发、记具名原因，**不许**说成「接下来没有要关注的发布」。
     const eventsRead = settings.enabled ? deps.readEvents() : ({ state: 'available', events: [] } as const)
     /**
-     * **发布到点 → 解读**：这一拍读到的事件里有「刚过去一拍之内」的发布，就把这一下交给解读链。
-     * 只在这一拍、不补历史：早于这一拍的场次不会因为这句话被重新捡起来（解读侧另有 45 分钟窗）。
+     * **发布到点 / 值晚到 → 解读**：判据抽在 `releaseInterpretationDue`（值已落库 + 45 分钟窗）。
+     * 今天是值 30 分钟后才落库，旧判据「最近 5 分钟内到点」喊完就再没人看，四个 high 全漏。
      */
-    if (eventsRead.state === 'available' && deps.onReleaseLanded !== undefined) {
-      const nowMs = Date.parse(deps.now())
-      const justLanded = eventsRead.events.some((event) => {
-        const at = event.scheduledAt === undefined ? Number.NaN : Date.parse(event.scheduledAt)
-        return Number.isFinite(at) && Number.isFinite(nowMs) && nowMs - at >= 0 && nowMs - at <= 5 * 60_000
-      })
-      if (justLanded) deps.onReleaseLanded()
-    }
+    if (eventsRead.state === 'available' && deps.onReleaseLanded !== undefined
+      && releaseInterpretationDue(eventsRead.events, deps.now())) deps.onReleaseLanded()
     if (eventsRead.state === 'unavailable') {
       deps.log?.({ kind: 'skipped', reason: 'calendar-unreadable', count: 1 })
       return { submitted: [], skipped: { 'calendar-unreadable': 1 } }
@@ -325,6 +318,11 @@ export function registerCalendarEventReminderJob(
       try {
         const receipt = await deps.submit(buildCalendarBroadcastRequest(candidate, deps))
         const sent = calendarBroadcastDelivery(receipt)
+        // 平台判同键合并：既不是失败，也不是这一次的投递——两边都不写（2026-12-15 的假失败）。
+        if (sent.merged === true) {
+          deps.log?.({ kind: 'skipped', reason: 'not-delivered', count: 1, detail: 'dedupe-key-merged' })
+          continue
+        }
         if (!sent.delivered) {
           const failureCode = sent.reason ?? 'channel-rejected'
           undelivered.push(failureCode)
@@ -381,7 +379,10 @@ export function registerCalendarEventReminderJob(
       try {
         const receipt = await deps.submit(dayType)
         const sent = calendarBroadcastDelivery(receipt)
-        if (!sent.delivered) {
+        if (sent.merged === true) {
+          // 日期类同样：同键已由前一次提交处理，不写失败行。
+          deps.log?.({ kind: 'skipped', reason: 'not-delivered', count: 1, detail: 'dedupe-key-merged' })
+        } else if (!sent.delivered) {
           const failureCode = sent.reason ?? 'channel-rejected'
           undelivered.push(failureCode)
           // 日期类没发出去也留一行：这一条正是「殿上永远看不到」的那种。

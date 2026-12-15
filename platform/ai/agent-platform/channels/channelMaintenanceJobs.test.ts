@@ -6,6 +6,7 @@ import {
   channelAdapterMaintenanceTypes,
   channelMaintenanceJobDefinitions,
   channelMaintenanceJobIds,
+  channelStartupResumeRetryIntervalMs,
   registerChannelMaintenanceJobHandlers,
   scheduleChannelMaintenanceJobs,
   type ChannelMaintenanceJobDependencies
@@ -16,6 +17,7 @@ function dependencies(overrides: Partial<ChannelMaintenanceJobDependencies> = {}
     deliveryCleanup: vi.fn(),
     deliveryRetry: vi.fn(async () => {}),
     inboundRecovery: vi.fn(async () => {}),
+    startupResume: vi.fn(async () => {}),
     // Object.fromEntries widens the per-key mock to `Mock<Procedure>`; the cast goes through
     // unknown because the keyed record and a plain mock map do not overlap structurally.
     adapterMaintenance: Object.fromEntries(
@@ -36,6 +38,7 @@ describe('channel maintenance jobs', () => {
         channelMaintenanceJobIds.deliveryCleanup,
         channelMaintenanceJobIds.deliveryRetry,
         channelMaintenanceJobIds.inboundRecovery,
+        channelMaintenanceJobIds.startupResume,
         ...channelAdapterMaintenanceTypes.map((type) => channelMaintenanceJobIds.adapterMaintenance(type))
       ].sort()
     )
@@ -60,11 +63,13 @@ describe('channel maintenance jobs', () => {
     await handlers.get(channelMaintenanceJobIds.deliveryCleanup)?.()
     await handlers.get(channelMaintenanceJobIds.deliveryRetry)?.()
     await handlers.get(channelMaintenanceJobIds.inboundRecovery)?.()
+    await handlers.get(channelMaintenanceJobIds.startupResume)?.()
     await handlers.get(channelMaintenanceJobIds.adapterMaintenance('telegram'))?.()
 
     expect(deps.deliveryCleanup).toHaveBeenCalledTimes(1)
     expect(deps.deliveryRetry).toHaveBeenCalledTimes(1)
     expect(deps.inboundRecovery).toHaveBeenCalledTimes(1)
+    expect(deps.startupResume).toHaveBeenCalledTimes(1)
     expect(deps.adapterMaintenance.telegram).toHaveBeenCalledTimes(1)
     // Only the invoked adapter ran: one handler per independently toggled capability.
     expect(deps.adapterMaintenance.wechat).not.toHaveBeenCalled()
@@ -87,6 +92,7 @@ describe('channel maintenance jobs', () => {
     expect(deps.deliveryCleanup).toHaveBeenCalledTimes(1)
     expect(deps.deliveryRetry).toHaveBeenCalledTimes(1)
     expect(deps.inboundRecovery).toHaveBeenCalledTimes(1)
+    expect(deps.startupResume).toHaveBeenCalledTimes(1)
     expect(deps.adapterMaintenance.lark).toHaveBeenCalledTimes(1)
     expect(scheduled.sort()).toEqual(channelMaintenanceJobDefinitions(deps).map((item) => item.id).sort())
 
@@ -94,5 +100,21 @@ describe('channel maintenance jobs', () => {
 
     // Disabling the group leaves nothing registered: the disposer owns every id it scheduled.
     expect(removed.sort()).toEqual(scheduled.sort())
+  })
+
+  // 2026-12-15：退避用尽时离代理回来只差 23 秒，之后整晚没人再试。这条守的是**节奏**本身——
+  // 作业挂成一小时一次，等于把「一分钟内能救回来」变回「一小时内都发不出去」。
+  it('启动恢复的晚重试是分钟级，不是维护级的十五分钟', () => {
+    expect(channelStartupResumeRetryIntervalMs).toBeLessThanOrEqual(60_000)
+    expect(channelStartupResumeRetryIntervalMs).toBeLessThan(15 * 60_000)
+    const definition = channelMaintenanceJobDefinitions(dependencies())
+      .find((item) => item.id === channelMaintenanceJobIds.startupResume)
+    expect(definition).toBeDefined()
+    expect(definition!.trigger).toEqual({
+      kind: 'interval',
+      intervalMs: channelStartupResumeRetryIntervalMs,
+      anchor: 'lastComplete'
+    })
+    expect(definition!.audience).toBe('internal')
   })
 })

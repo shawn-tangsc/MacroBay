@@ -38,9 +38,15 @@ describe('播报投递回执：只有手机那一跳被受理才算发出去', (
       .toEqual({ delivered: false, reason: 'push-not-attempted' })
   })
 
-  it('合并（普通）不带投递 → 这一拍没有新的手机消息', () => {
+  it('合并（同键已由前一次提交处理）→ 不是失败，也不是这次的投递', () => {
+    // 2026-12-15 真机：单档 15 分钟窗连中三拍，第 2/3 拍平台回 `merged`，
+    // 以前这里落 `push-not-attempted`，一天写出 9 条假失败。合并要自成一档：
+    // 既不许当成功写 `delivered`，也不许当失败写 `failed`。
     expect(calendarBroadcastDelivery({ kind: 'merged', recordId: 'r1', occurrenceCount: 2, mergedEventTypes: [] }))
-      .toEqual({ delivered: false, reason: 'push-not-attempted' })
+      .toEqual({ delivered: false, merged: true, reason: 'dedupe-key-merged' })
+    expect(calendarBroadcastDelivery({
+      kind: 'merged', recordId: 'r1', occurrenceCount: 2, mergedEventTypes: [], mergedBy: 'minimum-gap-active'
+    })).toEqual({ delivered: false, merged: true, reason: 'dedupe-key-merged' })
   })
 
   it('被拒 / 让渡 / 折叠 / 空回执 → 都没发出去，且各带自己的码', () => {

@@ -46,6 +46,8 @@ export type ModelIpcPorts = Readonly<{
   >
   assistantImageMessages: ReturnType<typeof createAssistantImageMessageService>
   generatedImageStorage: ReturnType<typeof createGeneratedImageStorage>
+  /** 上游凭据可能变了（保存/启用/删除供应商后调用）；嵌入宿主据此决定是否重启。 */
+  onModelCredentialChanged?: () => void
 }>
 
 export function registerModelIpc(
@@ -62,7 +64,8 @@ export function registerModelIpc(
     inUseModelPatrol,
     providerRuntimeCheckService,
     assistantImageMessages,
-    generatedImageStorage
+    generatedImageStorage,
+    onModelCredentialChanged
   } = ports
 
 ipcMain.handle(IpcChannels.modelProvidersList, () => providerStore.list())
@@ -73,18 +76,21 @@ ipcMain.handle(IpcChannels.modelProvidersUpsert, async (_event: IpcMainInvokeEve
   // "同一供应商有的模型说缺少 API Key、有的正常"（旧快照没失效）。
   await agentRuntimeProbeSnapshotStore.invalidateProvider(provider.id).catch(() => undefined)
   syncInUseModelPatrolScheduleFromState()
+  onModelCredentialChanged?.()
   return result
 })
 ipcMain.handle(IpcChannels.modelProvidersRemove, async (_event: IpcMainInvokeEvent, providerId: string) => {
   const result = await providerStore.remove(providerId)
   invalidateAgentModelCompatibilityCache(providerId)
   syncInUseModelPatrolScheduleFromState()
+  onModelCredentialChanged?.()
   return result
 })
 ipcMain.handle(IpcChannels.modelProvidersSetEnabled, (_event: IpcMainInvokeEvent, providerId: string, enabled: boolean) =>
   providerStore.setEnabled(providerId, enabled).then((result) => {
     invalidateAgentModelCompatibilityCache(providerId)
     syncInUseModelPatrolScheduleFromState()
+    onModelCredentialChanged?.()
     return result
   })
 )

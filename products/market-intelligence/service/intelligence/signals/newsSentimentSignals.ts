@@ -7,7 +7,7 @@ import { decideNewsSentimentTrigger, newsSentimentDedupeKey, newsSentimentEscala
 import { withRuleWindow, type ModuleSignalQuery } from './moduleSignalQuery'
 
 /**
- * 重点舆情这条腿：把「强到值得分析」的新闻变成一条模块信号。
+ * 重点舆情这条腿：把最新新闻变成模块信号（2026-12-16 起：每条新新闻都交给申猴）。
  *
  * 它只做三件事——读最近 **3 小时**（补跑窗口，2026-12-02）的判定、按判据筛出该跑的那些、
  * 把每条说成同一种信号形状。主路是事件驱动（判定落库即排），这里只负责捞漏与补跑。
@@ -74,10 +74,9 @@ export function createNewsSentimentSignalQuery(deps: Readonly<{
       const triggerKey = signalTriggerKey(newsSentimentTriggerPolicy.moduleId, newsSentimentTriggerPolicy.ruleId)
       if (triggerKey === undefined) return []
       const signals: ModuleSignal[] = []
-      // **不设次数上限**（用户 2026-12-09：「为什么要加？我都说了要放开，我要观察问题」）。
-      // 早先按 UTC 日截到 10 条的那段已撤；开放的是量，不是判据——四道闸（档位、归并键、
-      // 时新、冷启动）一条不少，仍由 `newsSentimentSignalOf` 判。
-      // 想看清量就看账本与日志：每次入队照旧写一行，按天/小时/事件组都能数。
+      // **不设次数上限**（用户 2026-12-09）。2026-12-16 起不再用本地深度/量级/归并键筛内容：
+      // 每条模型判定的新闻都出信号，只保留时新与冷启动两道时间闸（由 `newsSentimentSignalOf` 判）；
+      // 没有归并键的条目退回条目级去重键。
       for (const record of records) {
         const signal = newsSentimentSignalOf(record, { asOf, enabledAt })
         if (signal === undefined) continue
@@ -124,24 +123,33 @@ export function newsSentimentSignalOf(
   if (decideNewsSentimentTrigger({ record, asOf: input.asOf, enabledAt: input.enabledAt }).decision !== 'queued') return undefined
   const dedupeKey = newsSentimentDedupeKey(record)
   if (dedupeKey === undefined) return undefined
+  const values: Record<string, number> = {
+    ...(typeof record.strength === 'number' ? { strength: record.strength } : {}),
+    ...(record.impactGrade?.magnitude === undefined ? {} : { magnitude: record.impactGrade.magnitude })
+  }
+  // 本地只做翻译后，准入记录没有 strength / magnitude；账本证据仍要求至少一个数字读数
+  // （`moduleSignalEvidence.isValues`）。没有可报的读数时写发布距今天数，不让整条信号被拒。
+  if (Object.keys(values).length === 0) {
+    const publishedMs = Date.parse(record.publishedAt)
+    const asOfMs = Date.parse(input.asOf)
+    values.dueOffsetMinutes = Number.isFinite(publishedMs) && Number.isFinite(asOfMs)
+      ? Math.max(0, Math.round((asOfMs - publishedMs) / 60_000))
+      : 0
+  }
   return {
     version: moduleSignalPolicy.version,
     moduleId: newsSentimentTriggerPolicy.moduleId,
     ruleId: newsSentimentTriggerPolicy.ruleId,
     // 一条新闻可以没有标的：`news-sentiment` 不在 singleAssetModules 里，`null` 是合法值。
     asset: null,
-    // 严重度按 GDELT 量级判（2026-12-13）：够「推手机」那一档（`deservesPush`）才算 high，
-    // 其余是「影响一类资产」。阈值只在 `NEWS_GATE_THRESHOLDS`，本文件不写数字；
-    // 量级缺席 → medium（不是 high，也不回落已停写的强度）。
+    // 严重度只影响信号的展示档与原因码：够「推手机」那一档（高或中敏感度）才算 high，其余 medium。
+    // 推送另有自己的闸（自动推送看量级，手动按条解读不设量级门槛）。
     severity: deservesPush(record.impactGrade) ? 'high' : 'medium',
     observedAt: record.publishedAt,
     cadence: { kind: 'intraday', bucketMs: NEWS_SENTIMENT_BUCKET_MS },
     // 证据只收数字（`isValues`）。强度停写后不再保证有值：缺席就不写那个键，不拿 0 顶
     // （0 会被读成「很弱」）。能量到门槛就说明量级有值，所以入队的信号一定带 magnitude。
-    values: {
-      ...(typeof record.strength === 'number' ? { strength: record.strength } : {}),
-      ...(record.impactGrade?.magnitude === undefined ? {} : { magnitude: record.impactGrade.magnitude })
-    },
+    values,
     dedupeKey,
     readiness: 'available',
     triggerOwner: 'module-signal',

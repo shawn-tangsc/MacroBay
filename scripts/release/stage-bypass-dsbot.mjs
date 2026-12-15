@@ -22,6 +22,10 @@ import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { tmpdir } from 'node:os'
 
+import { directorySizeBytes, megabytes } from './directory-size.mjs'
+import { commandPlan } from './platform-command.mjs'
+import { BYPASS_DSBOT_VERSION } from './bypassDsBotVersion.mjs'
+
 const args = process.argv.slice(2)
 const readFlag = (name) => {
   const index = args.indexOf(`--${name}`)
@@ -29,7 +33,7 @@ const readFlag = (name) => {
 }
 
 const dest = readFlag('dest')
-const version = readFlag('version') ?? '0.4.9'
+const version = readFlag('version') ?? BYPASS_DSBOT_VERSION
 if (dest === undefined) {
   console.error('stage-bypass-dsbot: 缺 --dest <dir>')
   process.exit(1)
@@ -52,21 +56,19 @@ const step = (label) => console.log(`stage-bypass-dsbot: ${label}`)
 rmSync(bundleRoot, { recursive: true, force: true })
 mkdirSync(bundleRoot, { recursive: true })
 step(`安装 ds-bot@${version} → ${bundleRoot}（--install-strategy=nested）`)
-execFileSync(
-  'npm',
-  [
-    'install', `ds-bot@${version}`,
-    '--prefix', bundleRoot,
-    '--install-strategy=nested',
-    '--omit=dev',
-    // 它的 peerDependencies 全是由 DSH 运行时提供的 @deepseek-ai/dsh-*（加载时才注入），
-    // 让 npm 去自动装这些 peer 会撞版本（实测：@deepseek-ai/cordis 与 dsh-llm 冲突）。
-    // 用 legacy 策略跳过 peer 自动安装，只装它自己的运行时依赖。
-    '--legacy-peer-deps',
-    '--no-audit', '--no-fund'
-  ],
-  { stdio: 'inherit' }
-)
+const npm = commandPlan('npm', [
+  'install', `ds-bot@${version}`,
+  '--prefix', bundleRoot,
+  '--install-strategy=nested',
+  '--omit=dev',
+  // 它的 peerDependencies 全是由 DSH 运行时提供的 @deepseek-ai/dsh-*（加载时才注入），
+  // 让 npm 去自动装这些 peer 会撞版本（实测：@deepseek-ai/cordis 与 dsh-llm 冲突）。
+  // 用 legacy 策略跳过 peer 自动安装，只装它自己的运行时依赖。
+  '--legacy-peer-deps',
+  '--no-audit', '--no-fund'
+])
+// Windows 上 npm 只有 npm.cmd，execFileSync 不走 PATHEXT，需要 shell 才能解析到它。
+execFileSync(npm.command, npm.args, { stdio: 'inherit', shell: npm.shell })
 
 // ── 当场核结构 ────────────────────────────────────────────────────────────────
 const packageDir = join(bundleRoot, 'node_modules', 'ds-bot')
@@ -93,16 +95,20 @@ if (failures.length > 0) {
 }
 
 // ── 报体积（未压缩 + 真实 gzip）───────────────────────────────────────────────
-const duKb = (path) => Number(execFileSync('du', ['-sk', path], { encoding: 'utf8' }).split('\t')[0])
+// 不能用 `du`：Windows 没有它。目录体积用 Node 自己走（directory-size.mjs），两个平台同一个数。
+const uncompressedMb = megabytes(directorySizeBytes(bundleRoot))
 const tgz = join(tmpdir(), `dsbot-stage-${process.pid}.tgz`)
 let gzipMb = 0
 try {
-  execFileSync('tar', ['-czf', tgz, '-C', root, 'ds-bot'])
+  // `tar`：Windows 10 1803+ / Server 2019+ 自带 bsdtar（System32/tar.exe），-czf 与 -C 都支持，
+  // 不经 shell，参数里的路径不会被 cmd 再解析一次。
+  const tar = commandPlan('tar', ['-czf', tgz, '-C', root, 'ds-bot'])
+  execFileSync(tar.command, tar.args, { shell: tar.shell })
   gzipMb = statSync(tgz).size / 1048576
 } finally {
   rmSync(tgz, { force: true })
 }
 step(`版本: ${manifest.version}（license=${manifest.license ?? '未声明'}）`)
-step(`体积: 未压缩 ${(duKb(bundleRoot) / 1024).toFixed(1)} MB；gzip ${gzipMb.toFixed(2)} MB`)
+step(`体积: 未压缩 ${uncompressedMb} MB；gzip ${gzipMb.toFixed(2)} MB`)
 step(`嵌套仍成立: ${existsSync(nestedDep) ? 'yes' : 'no'}；LICENSE: 在`)
 step('完成（未打包、未签名）')

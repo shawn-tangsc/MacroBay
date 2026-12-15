@@ -245,6 +245,11 @@ describe('itemIdOfStoryKey', () => {
     expect(itemIdOfStoryKey('story:2026-11-30:plain-item')).toBe('plain-item')
   })
 
+  it('reads the item-level dedupe key used when a news item has no story key', () => {
+    expect(itemIdOfStoryKey('item:item-rss:guid:news-1')).toBe('item-rss:guid:news-1')
+    expect(itemIdOfStoryKey('item:')).toBeUndefined()
+  })
+
   it('answers undefined for a key that is not a story key, so the caller can say "no anchor"', () => {
     expect(itemIdOfStoryKey('manual.refresh')).toBeUndefined()
     expect(itemIdOfStoryKey('story:2026-11-30:')).toBeUndefined()

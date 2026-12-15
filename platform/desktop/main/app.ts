@@ -115,7 +115,9 @@ import { listQuarantineCopies } from '../../storage/quarantine/quarantineCopies'
 import { composeUpdateCheck } from './composition/updateCheck'
 import { IpcChannels } from '../ipc/channels'
 import { assertBoolean } from '../../ai/agent-platform/channels/ChannelManagementContracts'
-import { bootChannelRuntimes } from './channelBootFence'
+import { markBootStep } from '../window/bootMarks'
+import { loadWindowThenRestoreInBackground } from './boot/desktopBootSequence'
+import { restoreChannelRuntimesAfterWindow } from './boot/channelStartupRestore'
 import { retainChannelAcceptance } from '../../ai/agent-platform/channels/channelAcceptanceOverride'
 import type { AgentChannelType } from '../../ai/agent-platform/schemas/channelSchemas'
 import { createProductIpcRegistry, type ProductIpcMethod } from '../ipc/productIpcRegistry'
@@ -1134,30 +1136,11 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
     )
   )
 
+  markBootStep('restore-task-records', 'start')
   await getAgentTaskExecutionCoordinatorOrNull()?.recoverAfterRestart()
+  // 通道的**库内**收尾留在这里（首屏读到的通道状态必须是收尾之后的）；起运行时与网络自检在挂载之后。
+  markBootStep('channels.recover', 'start')
   await channelManagementService.recover()
-  await bootChannelRuntimes({
-    active: channelManagementRepository.activeRuntimeChannels(new Date().toISOString()),
-    readType: (channelId) => channelManagementRepository.channelType(channelId),
-    canEnable: (type) => channelAdapterRegistry.canEnable(type),
-    fenceKeepingIntent: (channelId, now) => channelManagementRepository.fenceRuntimeGenerationKeepingIntent(channelId, now),
-    disableGeneration: (channelId, generation, now) => channelManagementRepository.disableRuntimeGeneration(channelId, generation, now),
-    retainAcceptance: (type) => retainChannelAcceptance(type),
-    auditFenced: (channelId, type, kind) => {
-      const suffix = kind === 'evidence-missing' ? 'evidence-missing' : 'start-failed'
-      if (type === 'slack') slackRuntimeRepository.auditBootstrapFenced(channelId, `slack-runtime-${suffix}`)
-      else if (type === 'telegram') telegramOffsetRepository.auditBootstrapFenced(channelId, `telegram-runtime-${suffix}`)
-    },
-    start: (type, channelId, generation, token) =>
-      type === 'slack' ? slackRuntimeManager.start(channelId, generation, token)
-        : type === 'feishu' ? larkRuntimeManager.start(channelId, generation, token)
-          : type === 'qq' ? qqRuntimeManager.start(channelId, generation, token)
-            : type === 'discord' ? discordRuntimeManager.start(channelId, generation, token)
-              : type === 'wechat' ? wechatRuntimeManager.start(channelId, generation, token)
-                : telegramRuntimeManager.start(channelId, generation, token),
-    now: () => new Date().toISOString()
-  })
-  await channelManagementService.resumeRequested()
   registerInUseModelPatrolHandler(jobRuntime, { patrol: inUseModelPatrol })
   await syncInUseModelPatrolSchedule(jobRuntime, {
     isReady: async () => {
@@ -1166,23 +1149,34 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
     }
   })
   taskAutomationMaintenance.recoverAfterRestart()
+  markBootStep('restore-tools-mcp-scheduler', 'start')
   syncProductToolsRuntimeFromState(await agentStore.getState())
   mcpRuntimeService.syncFromState(await agentStore.getState())
   agentTaskSchedulerRuntimeService.syncFromState(await agentStore.getState())
-  await mainWindowHost.loadAndMount() // 界面先上：会在界面体现状态的恢复（通道/任务/工具/巡检）都已完成。
+  // 界面先上：通道的网络恢复（起运行时 + 自检退避）挪到挂载之后，理由见 `boot/desktopBootSequence.ts`。
+  await loadWindowThenRestoreInBackground({
+    log: appLog,
+    loadWindow: () => mainWindowHost.loadAndMount(),
+    restoreChannels: () => restoreChannelRuntimesAfterWindow({
+      repository: channelManagementRepository, adapterRegistry: channelAdapterRegistry,
+      retainAcceptance: retainChannelAcceptance, slackRuntimeRepository, telegramOffsetRepository,
+      runtimeStarters: { slack: slackRuntimeManager, feishu: larkRuntimeManager, qq: qqRuntimeManager,
+        discord: discordRuntimeManager, wechat: wechatRuntimeManager, telegram: telegramRuntimeManager },
+      resumeRequested: () => channelManagementService.resumeRequested()
+    })
+  })
   setDisposeTaskAutomationMaintenance(scheduleTaskAutomationMaintenance(taskAutomationMaintenance))
   setDisposeJobRunRetention(scheduleJobRunRetention(jobRunStore, { log: appLog.log }))
   const channelMaintenanceJobDeps = {
     deliveryCleanup: () => channelDeliveryMaintenance.runSlice(),
     deliveryRetry: () => channelDeliveryMaintenance.runRetrySlice(),
     inboundRecovery: () => channelInboundExecutionRunner.recoverOnce(),
+    // 启动恢复退避用尽之后继续试：2026-12-15 代理比退避晚 23 秒回来，代价是两小时没有推送。
+    startupResume: () => channelManagementService.resumePending(),
     adapterMaintenance: {
-      telegram: () => telegramRuntimeMaintenance.runOnce(),
-      slack: () => slackRuntimeMaintenance.runOnce(),
-      lark: () => larkRuntimeMaintenance.runOnce(),
-      qq: () => qqRuntimeMaintenance.runOnce(),
-      discord: () => discordRuntimeMaintenance.runOnce(),
-      wechat: () => wechatRuntimeMaintenance.runOnce()
+      telegram: () => telegramRuntimeMaintenance.runOnce(), slack: () => slackRuntimeMaintenance.runOnce(),
+      lark: () => larkRuntimeMaintenance.runOnce(), qq: () => qqRuntimeMaintenance.runOnce(),
+      discord: () => discordRuntimeMaintenance.runOnce(), wechat: () => wechatRuntimeMaintenance.runOnce()
     }
   }
   registerChannelMaintenanceJobHandlers(jobRuntime, channelMaintenanceJobDeps)

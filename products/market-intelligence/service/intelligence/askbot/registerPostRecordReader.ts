@@ -21,6 +21,7 @@ import { setPostRevisionTargetReader, type PostRevisionTarget } from '@platform/
 import { setPostLookup, type PostLookupEntry } from '@platform/desktop/main/bypassEmbed/bypassEmbedPostGenerationRunner'
 
 import type { WorkLogStore } from '../store/workLogStore'
+import { appendMergedVersion } from './workLogAppendNext'
 
 type DetailReader = Pick<WorkLogStore, 'detail'> & Partial<Pick<WorkLogStore, 'appendWorkLog' | 'list'>>
 
@@ -109,13 +110,22 @@ export function registerPostRecordReader(input: Readonly<{ workLog: DetailReader
    * 续单改版回频道（用户 2026-12-15 拍 C）：三件事都写这一条记录，不新开单/群。
    * 记录只能在这里写（平台不碰库）：记频道上下文、读待发改版、写投递结果。
    */
-  const appendVersionWith = (workKey: string, patch: Readonly<Record<string, unknown>>): void => {
+  const appendVersionWith = (
+    workKey: string,
+    patchOf: (latest: Readonly<Record<string, unknown>>, latestRevision: number) => Readonly<Record<string, unknown>>
+  ): void => {
     const append = input.workLog.appendWorkLog
     if (append === undefined) return
     const latest = input.workLog.detail(workKey).items.at(-1)
     if (latest === undefined) return
-    const base = (latest.payload ?? {}) as Readonly<Record<string, unknown>>
-    append({
+    /**
+     * 以**写这一刻**库里的最新一版为底（2026-12-15 真机：生成工作流还在写，它那一版会把这里记的
+     * `reviseChannel` 冲掉；反过来这里也不能把它的 `news`／`steps` 冲掉）。版本号撞了就重读重试。
+     */
+    appendMergedVersion({
+      appendWorkLog: append,
+      ...(input.workLog.detail === undefined ? {} : { detail: input.workLog.detail })
+    }, {
       workKey,
       revision: latest.revision + 1,
       actorKey: latest.actorKey,
@@ -124,13 +134,12 @@ export function registerPostRecordReader(input: Readonly<{ workLog: DetailReader
       occurredAt: latest.occurredAt,
       recordedAt: new Date().toISOString(),
       titleKey: latest.titleKey,
-      titleParams: latest.titleParams,
-      detailRef: { ...latest.detailRef },
-      payload: { ...base, ...patch } as never
-    } as never)
+      titleParams: latest.titleParams as never,
+      detailRef: { ...latest.detailRef }
+    } as never, (base) => ({ ...(base ?? {}), ...patchOf(base ?? {}, latest.revision) }), { fallbackRevision: latest.revision + 1 })
   }
   setPostRevisionChannelRecorder((workKey, ctx) => {
-    appendVersionWith(workKey, { reviseChannel: { ...ctx } })
+    appendVersionWith(workKey, () => ({ reviseChannel: { ...ctx } }))
   })
   setPostRevisionDraftReader((workKey) => {
     const latest = input.workLog.detail(workKey).items.at(-1)
@@ -158,16 +167,15 @@ export function registerPostRecordReader(input: Readonly<{ workLog: DetailReader
     }
   })
   setPostRevisionDeliveryRecorder((workKey, state, reason) => {
-    const latest = input.workLog.detail(workKey).items.at(-1)
-    if (latest === undefined) return
-    const payload = (latest.payload ?? {}) as Readonly<Record<string, unknown>>
-    const revise = typeof payload.revise === 'object' && payload.revise !== null ? payload.revise as Record<string, unknown> : {}
-    const version = typeof revise.version === 'number' ? revise.version : latest.revision
-    appendVersionWith(workKey, {
-      // 只写改版那一份，**不动** payload.delivery（原帖投递轴）。
-      revise: {
-        ...revise,
-        delivery: { state, channel: 'phone', version, at: new Date().toISOString(), ...(reason === undefined ? {} : { reason }) }
+    appendVersionWith(workKey, (base, latestRevision) => {
+      const revise = typeof base.revise === 'object' && base.revise !== null ? base.revise as Record<string, unknown> : {}
+      const version = typeof revise.version === 'number' ? revise.version : latestRevision
+      return {
+        // 只写改版那一份，**不动** payload.delivery（原帖投递轴）。
+        revise: {
+          ...revise,
+          delivery: { state, channel: 'phone', version, at: new Date().toISOString(), ...(reason === undefined ? {} : { reason }) }
+        }
       }
     })
   })

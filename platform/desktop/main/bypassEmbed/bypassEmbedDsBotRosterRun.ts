@@ -19,7 +19,7 @@ import { setupChannelBot } from './bypassEmbedDsBotChannelBotSetup'
 import { CHANNEL_BOT_PERMISSION } from './bypassEmbedDsBotChannelBotPermission'
 import { CHANNEL_BOT_NAME, CHANNEL_BOT_PRESET_ID, CHANNEL_BOT_WORK_DIR_SEGMENT, LEGACY_AGENT_PRESET } from './bypassEmbedDsBotRoster'
 import type { RosterDeps, RosterMap, RosterOutcome } from './bypassEmbedDsBotRoster'
-import { mountRosterSkills, skillMountNeeded } from './bypassEmbedSkillMounting'
+import { mountChannelBotSkills, mountRosterSkills, skillMountNeeded, skillPlansWithChannel } from './bypassEmbedSkillMounting'
 import { alignmentTargets } from './bypassEmbedDsBotSectionAlign'
 import { deputyRenameTargets } from './bypassEmbedDsBotDeputyRename'
 import { applyColorAlignment, applyDeputyRenames, applyEmptySectionRemoval, applySectionAlignment, colorTargetsOf, firstCookie } from './bypassEmbedDsBotRosterSteps'
@@ -165,7 +165,7 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
     channelBotInstructionsStale ? 'channel-bot-instructions' : null
   ].filter((action): action is string => action !== null)
 
-  if (pendingActions.length === 0 && !skillMountNeeded({ plans: deps.plans, bots: liveBots, pendingPlans: pending, skillsRoot: deps.skillsRoot, dshHome: deps.dshHome, rosterMap: map })) {
+  if (pendingActions.length === 0 && !skillMountNeeded({ plans: skillPlansWithChannel(deps.plans, channelBot), bots: liveBots, pendingPlans: pending, skillsRoot: deps.skillsRoot, dshHome: deps.dshHome, rosterMap: map })) {
     deps.log?.('bypass.roster.noop', { reason: 'no-pending-actions' })
     // 权限档已是对的也要留一条「跳过」——否则「注册即仅可查看」在日志里看不出是否生效。
     if (channelBot !== undefined) {
@@ -261,7 +261,7 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
       name: plan.name,
       role: plan.role,
       color: plan.color,
-      avatar: { shape: plan.shape },
+      avatar: plan.avatarImage === undefined ? { shape: plan.shape } : { image: plan.avatarImage },
       model: plan.model,
       instructions: plan.instructions,
       ...(plan.section === undefined ? {} : { section: plan.section })
@@ -307,14 +307,14 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
       continue
     }
     outcome.created.push({ id: plan.id, botId })
-    liveBots.push({ id: botId, name: plan.name, avatarShape: plan.shape })
+    liveBots.push({ id: botId, name: plan.name, avatarShape: plan.shape, ...(plan.avatarImage === undefined ? {} : { avatarImage: plan.avatarImage }) })
     map[plan.id] = botId
     deps.onRosterMap?.({ ...map })
     deps.log?.('bypass.roster.created', { id: plan.id, botId })
   }
 
   // 技能挂载放建角色之后（新建的才拿得到 id）；只补缺、失败即停手。
-  if (!(await mountRosterSkills({ plans: deps.plans, bots: liveBots, skillsRoot: deps.skillsRoot, dshHome: deps.dshHome, rosterMap: map, post, log: deps.log, outcome }))) return outcome
+  if (!(await mountRosterSkills({ plans: skillPlansWithChannel(deps.plans, channelBot), bots: liveBots, skillsRoot: deps.skillsRoot, dshHome: deps.dshHome, rosterMap: map, post, log: deps.log, outcome }))) return outcome
 
   if (deps.mode === 'create-only') {
     // 启动路径到此为止：只补了缺的角色，别的一律不动（用户 2026-12-10）。
@@ -374,6 +374,8 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
     outcome.failure = { kind: 'auth-rejected', detail: channelBotSetup.authRejected }
     return outcome
   }
+
+  if (outcome.created.some((entry) => entry.id === CHANNEL_BOT_PRESET_ID) && !(await mountChannelBotSkills({ channelBot, existing, liveBots, created: outcome.created, skillsRoot: deps.skillsRoot, dshHome: deps.dshHome, rosterMap: map, post, log: deps.log, outcome }))) return outcome
 
   // 3) Chief 由它自建，我们只补人设：走它自己的 update-bot 路由，**不直写 state.json**。
   if (deps.chiefInstructions !== undefined && chief !== undefined) {
@@ -469,7 +471,6 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
     }
   }
 
-
   // 7) 清掉我们早期错误写入的 agentPreset：ds-bot 不许 Bot 用 preset，留着设置页就报红字。
   //    只在值仍是我们写的那一个（LEGACY_AGENT_PRESET）时才清；空串表示清除。
   if (chief !== undefined && chief.agentPreset === LEGACY_AGENT_PRESET) {
@@ -497,4 +498,3 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
 
   return outcome
 }
-

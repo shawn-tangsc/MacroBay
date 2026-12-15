@@ -46,11 +46,11 @@ describe('评分组成：素材字段 → 显示行 + 三档判定', () => {
 
   it('三档用共享判据：按清单总分 score，不按展示值 magnitude', () => {
     // 2026-12-15 `a1059fa51`：清单加回 S5 时效——score = 4·S1 + 2·S2 + 2·S3 + 2·S4 + 3·S5（0–39），
-    // 闸门阈值按 magnitude 3/7/9 反解：`entersList` score≥8、`deservesPush` score≥24 且 sensitivity=high、
+    // 闸门阈值按 magnitude 3/7/9 反解：`entersList` score≥8、`deservesPush` score≥24 且 sensitivity 为高或中、
     // `deepReviewCandidate` score≥33。
     // `magnitude` 从此只是展示值，**不再参与判定**——下面几组特意把 magnitude 固定成 7，只有清单变。
     // 素材表里的字段名是 `magnitude_s1..s5`（不是 s1..s5）；`magnitude` 只是展示值。
-    const checklist = (s1: number, s2: number, s3: number, s4: number, s5: number, sensitivity: 'high' | 'medium') => materials({
+    const checklist = (s1: number, s2: number, s3: number, s4: number, s5: number, sensitivity: 'high' | 'medium' | 'low') => materials({
       numbers: { magnitude_s1: s1, magnitude_s2: s2, magnitude_s3: s3, magnitude_s4: s4, magnitude_s5: s5, magnitude: 7 },
       sensitivity
     })
@@ -61,11 +61,14 @@ describe('评分组成：素材字段 → 显示行 + 三档判定', () => {
     // 展示值仍是 fixture 里那个 7，说明它没有参与判定。
     expect(listOnly?.gates[0]?.magnitude).toBe(7)
 
-    // 3×4 + 3×2 + 3×2 = 24：进列表 + 推手机（sensitivity 必须 high）。
+    // 3×4 + 3×2 + 3×2 = 24：进列表 + 推手机（sensitivity 高或中）。
     const pushed = newsScoringCompositionOf(checklist(3, 3, 3, 0, 0, 'high'))
     expect(pushed?.gates.map(gate => [gate.tier, gate.met])).toEqual([['list', true], ['push', true], ['deepReview', false]])
-    // 同样 24 分但 sensitivity=medium：不推。
-    const notPushed = newsScoringCompositionOf(checklist(3, 3, 3, 0, 0, 'medium'))
+    // 同样 24 分、sensitivity=medium：也推（用户 2026-12-16）。
+    const pushedMedium = newsScoringCompositionOf(checklist(3, 3, 3, 0, 0, 'medium'))
+    expect(pushedMedium?.gates.map(gate => [gate.tier, gate.met])).toEqual([['list', true], ['push', true], ['deepReview', false]])
+    // 同样 24 分但 sensitivity=low：不推。
+    const notPushed = newsScoringCompositionOf(checklist(3, 3, 3, 0, 0, 'low'))
     expect(notPushed?.gates.map(gate => [gate.tier, gate.met])).toEqual([['list', true], ['push', false], ['deepReview', false]])
 
     // 2×4 + 3×2 + 3×2 + 3×2 + 2×3 = 32：差 1 分不转深评。

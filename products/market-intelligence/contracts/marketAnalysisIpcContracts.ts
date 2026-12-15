@@ -40,18 +40,15 @@ export type MarketAnalysisIpcMethod = (typeof MARKET_ANALYSIS_IPC_METHODS)[keyof
 
 /**
  * Closed key set: a patch that names anything else is a boundary error, not a stored field.
- * `enabled` is optional so "only change the model" is expressible; a value of the wrong type or an
- * unknown key is refused rather than coerced, because it would otherwise persist as a silent default.
+ * A value of the wrong type or an unknown key is refused rather than coerced.
  */
-export function isMarketAnalysisSettingsPatchInput(value: unknown): value is Readonly<{ enabled?: boolean; providerId?: string; modelId?: string }> {
+export function isMarketAnalysisSettingsPatchInput(value: unknown): value is Readonly<{ enabled?: boolean }> {
   if (!value || typeof value !== 'object' || Array.isArray(value) || Object.getPrototypeOf(value) !== Object.prototype) return false
   const candidate = value as Record<string, unknown>
   const keys = Object.keys(candidate)
-  if (keys.some(key => !['enabled', 'providerId', 'modelId'].includes(key))) return false
+  if (keys.some(key => key !== 'enabled')) return false
   if (keys.length === 0) return false
   if (candidate.enabled !== undefined && typeof candidate.enabled !== 'boolean') return false
-  if (candidate.providerId !== undefined && (typeof candidate.providerId !== 'string' || candidate.providerId.length > 200)) return false
-  if (candidate.modelId !== undefined && (typeof candidate.modelId !== 'string' || candidate.modelId.length > 200)) return false
   return true
 }
 

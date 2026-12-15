@@ -1,6 +1,8 @@
 {
   "extends": "./tsconfig.json",
   "include": [
+    "data-capabilities/**/*.ts",
+    "data-capabilities/**/*.tsx",
     "products/**/*.ts",
     "products/**/*.tsx",
     "apps/desktop-shell/src/renderer/shared/types/platform-api.d.ts",

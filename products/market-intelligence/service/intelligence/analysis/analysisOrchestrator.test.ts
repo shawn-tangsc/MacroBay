@@ -9,6 +9,7 @@ import { buildAnalysisReferenceMap } from './analysisReferenceHandles'
 import { buildNewsIdentityLine } from './analysisNewsIdentityLine'
 import { newsIdentityRejectionOf } from './analysisNewsIdentityRule'
 import { formatShellInstant } from '@platform/ui/time/shellTimeFormat'
+import { conversationLane } from '@platform/ai/conversation-lane/conversationLane'
 
 const asOf = '2026-09-28T00:00:00.000Z'
 
@@ -20,6 +21,50 @@ describe('analysisOrchestrator', () => {
     const orchestrator = createAnalysisOrchestrator({ repository, structuredModelInvocation: { invoke } as never, now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory() })
     await expect(orchestrator.run({ analysisRunId: 'mi-ar-1' })).resolves.toEqual({ status: 'failed', errorCode: 'analysis-missing-evidence' })
     expect(invoke).not.toHaveBeenCalled()
+  })
+
+  it('同一次会话的第二条要排队：轮到车道之前不认领、不把运行翻成进行中', async () => {
+    let releaseFirst: (() => void) | undefined
+    const firstBlocked = new Promise<void>((resolve) => { releaseFirst = resolve })
+    const claims: string[] = []
+    const repository = createRepository({
+      getRun: (id: string) => ({ ...fixtureRunShape(), id }),
+      claimRun: vi.fn((id: string) => { claims.push(id); return true })
+    })
+    let calls = 0
+    const invoke = vi.fn(async (request: { taskId: string }) => {
+      calls += 1
+      if (calls === 1) await firstBlocked
+      return {
+        ok: true as const,
+        output: validOutput(),
+        providerId: 'provider-1',
+        modelId: 'model-1',
+        trace: { taskId: request.taskId, durationMs: 1 }
+      }
+    })
+    const author = {
+      invoke,
+      runInConversationLane: <T,>(workKey: string, task: () => Promise<T>): Promise<T> =>
+        conversationLane.run({ laneKey: 'session-monkey', workKey, leaseMs: 1_000 }, task).then((result) => result.value)
+    }
+    const orchestrator = createAnalysisOrchestrator({
+      repository,
+      structuredModelInvocation: { invoke } as never,
+      authorInvocationFor: () => author as never,
+      now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory()
+    })
+
+    const first = orchestrator.run({ analysisRunId: 'mi-ar-1' })
+    const second = orchestrator.run({ analysisRunId: 'mi-ar-2' })
+    await new Promise<void>((resolve) => { setTimeout(resolve, 0) })
+    // 第一条已经认领并在问；第二条在车道上等，还没轮到它认领。
+    expect(claims).toEqual(['mi-ar-1'])
+
+    releaseFirst?.()
+    await Promise.all([first, second])
+    expect(claims).toEqual(['mi-ar-1', 'mi-ar-2'])
+    expect(conversationLane.status()).toEqual([])
   })
 
   it('leaves a marker when the run conversation cannot be created', async () => {
@@ -1588,6 +1633,30 @@ describe('analysisOrchestrator', () => {
     expect(invoke).toHaveBeenCalledTimes(1)
   })
 
+  it('lets a DSH zodiac author run even when the analysis model is local or unset', async () => {
+    const authorInvoke = vi.fn(async () => ({
+      ok: true as const, output: validOutput(), providerId: 'dsh', modelId: 'session-shenhou',
+      trace: { taskId: 'mi-ar-1', durationMs: 1 }
+    }))
+    const productInvoke = vi.fn()
+    const run = {
+      id: 'mi-ar-1', schemaVersion: 1, analysisKind: 'market', eventGroupId: 'mi-eg-1', snapshotId: 'mi-es-1', snapshotHash: 'snapshot-hash',
+      analysisPhase: 'initial', triggerKey: 'macro.actual.first-confirmed', idempotencyKey: 'key', status: 'queued', attempt: 1,
+      retryOfRunId: null, modelProviderId: 'ollama', modelId: 'qwen2.5-7b', policyVersion: 'policy', promptVersion: 'market-analysis-v1',
+      skillVersion: 'market-analysis-v1', outputSchemaVersion: 1, jobRunId: null, traceId: null, failureCode: null,
+      failureDetailCode: null, queuedAt: asOf, startedAt: null, completedAt: null
+    }
+    const orchestrator = createAnalysisOrchestrator({
+      repository: createRepository({ getRun: () => run }),
+      structuredModelInvocation: { invoke: productInvoke } as never,
+      authorInvocationFor: () => ({ invoke: authorInvoke }) as never,
+      now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory()
+    })
+    await expect(orchestrator.run({ analysisRunId: 'mi-ar-1' })).resolves.toMatchObject({ status: 'succeeded' })
+    expect(authorInvoke).toHaveBeenCalledTimes(1)
+    expect(productInvoke).not.toHaveBeenCalled()
+  })
+
   it('records a caller-cancelled model call as cancelled, not as a timeout', async () => {
     const updateRunStatus = vi.fn()
     const commitSuccessfulAnalysis = vi.fn()
@@ -1673,10 +1742,10 @@ describe('news line through the orchestrator (R39 C)', () => {
     expect(committed).toMatchObject({ predictions: [], recordGroupPointer: false })
     expect(committed.timeline).toBeDefined()
     expect(appendRunSummary).not.toHaveBeenCalled()
-    // **推送另有一道闸（用户 2026-12-13）**：一条新闻最多一条推送，唯一路径是申猴判读写出的量级；
-    // 这次没有那几个字段（`newsPushMagnitudeOf` 未注入）→ 不推 + 一行诊断，不拿 strength 兜底。
-    // 2026-12-15 之前这里期望「入口统一，所以手动也推」，那是闸之前的口径。
-    expect(notifyAnalysisConclusion).not.toHaveBeenCalled()
+    // 手动按条解读不走自动推送的量级闸（用户 2026-12-16）：分析完成就推，
+    // 即使没有 `newsPushMagnitudeOf` 读口；notifier 自己的去重/日上限/免打扰照旧。
+    expect(notifyAnalysisConclusion).toHaveBeenCalledTimes(1)
+    expect(notifyAnalysisConclusion).toHaveBeenCalledWith(expect.objectContaining({ triggerKey: 'news.manual' }))
   })
 
   it('shows the reader what is missing and refuses to give a direction when the model reports gaps', async () => {

@@ -379,15 +379,11 @@ export function createIntelligenceRuntimes(input: {
     syncNewsSentimentPublicQuery()
     return rebuilt.quarantinedCopy ? { quarantinedCopy: rebuilt.quarantinedCopy } : {}
   }
-  // The analysis switches own the model as well as the on/off state: a background job may only
-  // spend a request on a model the reader enabled it with.
   const marketAnalysisSettingsService = createMarketAnalysisSettingsService({
     store: createMarketAnalysisSettingsStore(
       createMarketAnalysisSettingsJsonStorage(join(dataDir, 'intelligence-analysis-settings.json'))
     ),
-    now: () => new Date().toISOString(),
-    ...(hooks?.getProviderState ? { getProviderState: hooks.getProviderState } : {}),
-    ...(hooks?.getModelDefaults ? { getModelDefaults: hooks.getModelDefaults } : {})
+    now: () => new Date().toISOString()
   })
   // 启动窗口的网络就绪门：启动引导阶段由 `createIntelligenceStartup` 调一次 `start()`，
   // 启动窗口内排队的运行经编排器等它。**只覆盖启动窗口，不是网络抖动的通用兜底**。
@@ -437,6 +433,7 @@ export function createIntelligenceRuntimes(input: {
     latestNewsSentiment: (itemId, asOf) => newsSentimentExposure.store?.getLatestSentiment(itemId, asOf),
     // 模块闸读的那一份：按账本行的归并键取这条新闻的最新判定（不按组取）。
     latestNewsSentimentByStoryKey: (storyKey, asOf) => newsSentimentExposure.store?.getLatestSentimentByStoryKey(storyKey, asOf),
+    newsBodyOf: (itemId) => newsSentimentExposure.store?.getDocument(itemId)?.bodyText,
     escalationByItemId: itemId => newsSentimentExposure.store?.escalations.get(itemId),
     ...(newsAnalysisBaseline === undefined ? {} : { newsAnalysisBaseline }),
     onSignalsQueued: newsSentimentEscalationHandoff(() => newsSentimentExposure.store, () => new Date().toISOString()),

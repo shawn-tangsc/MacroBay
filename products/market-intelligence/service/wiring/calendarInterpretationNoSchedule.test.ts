@@ -26,7 +26,6 @@ describe('装配：不再注册任何解读定时作业', () => {
       invoke: (async () => ({ ok: false as const, errorCode: 'timeout',
         trace: { taskId: 't', durationMs: 1 } })) as never,
       now: () => now,
-      readModel: async () => ({ providerId: 'p', modelId: 'm' }),
       readLocale: async () => 'zh-CN' as const,
       queryMonth: (() => ({ state: 'available', month: '2026-12', locale: 'zh', asOf: now,
         events: [], sources: [] })) as never,

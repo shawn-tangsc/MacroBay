@@ -1,4 +1,5 @@
 import type { MarketAnalysisTimelineDetail } from './marketAnalysisTimelineViews'
+import { ANALYSIS_DIRECTION_TERMS, type AnalysisDirectionTerm } from '../../../contracts/analystSharedWriting'
 
 /**
  * 盘口四段与两段动作的读取（用户 2026-12-06 21:3x）。
@@ -12,7 +13,7 @@ export type SessionPlanRead = NonNullable<MarketAnalysisTimelineDetail['summary'
 
 const isText = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0
 
-/** 四段人话：四段正文都必须是字符串；方向/置信度只认三档闭集，脏值当没有。 */
+/** 四段人话：四段正文都必须是字符串；方向认五词闭集、置信度认三档，脏值当没有。 */
 export function readSessionNarrative(value: unknown): SessionNarrativeRead | undefined {
   if (typeof value !== 'object' || value === null) return undefined
   const record = value as Record<string, unknown>
@@ -26,7 +27,13 @@ export function readSessionNarrative(value: unknown): SessionNarrativeRead | und
   if (quiet) {
     if (!isText(record.previous) || !isText(record.expectation)) return undefined
   } else if (!isText(record.previous) || !isText(record.judgement) || !isText(record.expectation) || !isText(record.plan)) return undefined
-  const direction = record.direction === '偏多' || record.direction === '偏空' || record.direction === '震荡' ? record.direction : undefined
+  /**
+   * 方向认**与题面、解析同一张**词表：只认前三个词时，「暂不判断」「信号冲突」写进了记录、
+   * 读回来却没有了——读者看到的是「这一跑没给方向」，与「判不出 / 证据打架」都不同。
+   */
+  const direction = typeof record.direction === 'string' && (ANALYSIS_DIRECTION_TERMS as readonly string[]).includes(record.direction)
+    ? record.direction as AnalysisDirectionTerm
+    : undefined
   const confidence = record.confidence === '高' || record.confidence === '中' || record.confidence === '低' ? record.confidence : undefined
   const kind = record.kind === 'calendar-event' ? 'calendar-event' as const
     : record.kind === 'market-state' ? 'market-state' as const

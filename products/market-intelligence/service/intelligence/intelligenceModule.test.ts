@@ -28,6 +28,7 @@ import type { CapitalConditionsPlatformFetch } from './capital-conditions/capita
 import { intelligenceCollectJobId } from './application/sourceRuntimeOrchestrator'
 import { INTELLIGENCE_NORMALIZE_RAW_RECORDS_JOB } from './jobs/intelligenceJobIds'
 import { RECOVER_MARKET_ANALYSIS_RUNS_JOB, FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB, RUN_MARKET_ANALYSIS_JOB, VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB } from './jobs/marketAnalysisJobIds'
+import { dailyMacroTriggerPolicy, isScheduledSlotTriggerKey } from './analysis/analysisSchedulePolicy'
 import { access } from 'node:fs/promises'
 
 /** The module now requires its platform hooks on the first call; the mocked net.fetch stands in. */
@@ -62,7 +63,7 @@ describe('intelligence module calendar evidence composition', () => {
     expect(jobRuntime.listRuns({ handlerId: FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB })).toHaveLength(0)
     expect(jobRuntime.listRuns({ handlerId: RUN_MARKET_ANALYSIS_JOB })).toHaveLength(0)
 
-    await module.marketAnalysisRuntime.updateSettings({ enabled: true, providerId: 'provider-1', modelId: 'model-1' })
+    await module.marketAnalysisRuntime.updateSettings({ enabled: true })
 
     // The full suite runs many job/SQLite workers; the default 1s wait is too tight under load.
     await vi.waitFor(() => {
@@ -74,12 +75,17 @@ describe('intelligence module calendar evidence composition', () => {
     // 冻结不再是「一次都没有」：每日兜底的启动实例（`489092955e`，随后 deef3e162 / b7a2f9f33
     // 补原因码与触发键）在打开时问一次「今天该出的那份排程读数还没出就补上」，它排的就是一次冻结。
     // 判据改成**每一次冻结都挂在那条排程上**——有别的触发源混进来，才说明开关被绕过。
+    // 排程里能排冻结的不止每日那条：三盘开盘（asia/europe/us.open）的定时盘口同样走这条冻结
+    // （2026-12-16 起启动补跑会带出 schedule.europe.open），两条都是排程自带的触发键。
+    const isScheduledTrigger = (key: unknown): boolean =>
+      key === dailyMacroTriggerPolicy.triggerKey ||
+      (typeof key === 'string' && isScheduledSlotTriggerKey(key))
     for (const run of jobRuntime.listRuns({ handlerId: FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB })) {
-      expect((run.payload as { triggerKey?: string }).triggerKey).toBe('schedule.macro.daily')
+      expect(isScheduledTrigger((run.payload as { triggerKey?: string }).triggerKey)).toBe(true)
     }
-    // 分析运行同理：只许来自那条排程的冻结，不许是「随便找一条情报重跑」。
+    // 分析运行同理：只许来自排程的触发键，不许是「随便找一条情报重跑」。
     for (const run of module.marketAnalysisRuntime.repository.listRuns()) {
-      expect(run.triggerKey.startsWith('schedule.macro.daily')).toBe(true)
+      expect(isScheduledTrigger(run.triggerKey), `分析运行 ${run.id} 的触发键 ${run.triggerKey} 不是排程键`).toBe(true)
     }
     expect(jobRuntime.listRuns({ handlerId: VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB })).toHaveLength(1)
   })

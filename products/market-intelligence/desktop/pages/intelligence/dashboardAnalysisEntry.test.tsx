@@ -47,7 +47,7 @@ const dashboardProps = {
 /** 分析开关关着 → 卡片走「开启 AI 分析」那一支（按钮才出现）。 */
 function stubPlatform(): void {
   const invoke = vi.fn(async (_product: string, method: string) => {
-    if (method === 'marketAnalysis.getSettings') return { enabled: false, providerId: '', modelId: '', updatedAt: asOf }
+    if (method === 'marketAnalysis.getSettings') return { enabled: false, updatedAt: asOf }
     if (method === 'marketAnalysis.listTimeline') return { schemaVersion: 1, nextCursor: null, items: [] }
     if (method === 'marketAnalysis.getLatestAttempt') return null
     return []

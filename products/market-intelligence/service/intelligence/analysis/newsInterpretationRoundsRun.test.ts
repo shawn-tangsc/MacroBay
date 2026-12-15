@@ -41,11 +41,31 @@ const answers = [
   '交易所损失约 986 万美元，持币人账面亏损，影响按周。'
 ]
 
+const SCORE_PASS_ANSWER = ['S1=2 | 测试', 'S2=2 | 测试', 'S3=1 | 测试', 'S4=1 | 测试', 'S5=2 | 测试', 'systemic=否', 'sensitivity=中'].join('\n')
+const SCORE_HIGH_ANSWER = ['S1=3 | 测试', 'S2=3 | 测试', 'S3=2 | 测试', 'S4=2 | 测试', 'S5=3 | 测试', 'systemic=是', 'sensitivity=高'].join('\n')
+
 describe('四轮问答执行器', () => {
+  it('第一问是申猴权重评分：分数不够就停在第一问，后面几问一次都不问', async () => {
+    const asked: string[] = []
+    const invokeText = vi.fn(async (request: { messages: readonly { content: string }[] }) => {
+      const question = request.messages.at(-1)!.content
+      asked.push(question)
+      if (question.includes('权重评分')) {
+        return { ok: true as const, text: ['S1=0 | 无金额', 'S2=0 | 单一项目', 'S3=0 | 一次性', 'S4=0 | 日常', 'S5=0 | 超过72小时', 'systemic=否', 'sensitivity=低'].join('\n') }
+      }
+      return { ok: true as const, text: '不该被问到' }
+    })
+    const outcome = await runNewsInterpretationRounds({ runId: 'mi-ar-low', snapshot, invokeText, language: 'zh-CN' })
+    expect(outcome).toMatchObject({ ok: false, errorCode: 'news-score-below-threshold', calls: 1 })
+    expect(invokeText).toHaveBeenCalledTimes(1)
+    expect(asked[0]).toContain('权重评分')
+  })
+
   it('asks four questions once each, over plain text, and assembles the record', async () => {
     const sent: string[] = []
     const invokeText = vi.fn(async (request: { taskId: string; messages: readonly { content: string }[] }) => {
       const question = request.messages.at(-1)!.content
+      if (question.includes('权重评分')) return { ok: true as const, text: SCORE_PASS_ANSWER }
       for (const message of request.messages) sent.push(message.content)
       // 按问句分派（问的影响排在读数之前，不能再用下标猜）。
       const text = question.includes('发生了什么') ? answers[0]!
@@ -77,6 +97,8 @@ describe('四轮问答执行器', () => {
     expect(outcome.ignoredLetters).toEqual(['Z'])
     // 受众按开放回答收（12 字上限、去掉包裹引号）。
     expect(outcome.audienceText).toBe('做 ETH 合约的短线交易者')
+    // 第一问的权重评分随正文一起落进判读记录（后续素材行/推送门槛都读它）。
+    expect(outcome.body.magnitude).toMatchObject({ score: 22, magnitude: 6 })
     // 方向沿用评分极性（触发事实开头），不编。
     expect(outcome.body.outlook.direction).toBe('bearish')
     // 传导与作废条件**分成两格**（2026-12-12）：抽屉要单独画「什么情况作废」一块，
@@ -97,6 +119,7 @@ describe('四轮问答执行器', () => {
   it('leaves the invalidation block absent when the model wrote no condition', async () => {
     const invokeText = vi.fn(async (request: { messages: readonly { content: string }[] }) => {
       const question = request.messages.at(-1)!.content
+      if (question.includes('权重评分')) return { ok: true as const, text: SCORE_PASS_ANSWER }
       const text = question.includes('发生了什么') ? answers[0]!
         : question.includes('影响哪个资产') ? answers[2]!
           : question.includes('印证') ? answers[1]!
@@ -122,6 +145,7 @@ describe('四轮问答执行器', () => {
     const realInvalidation = '下一个交易日 ETH 现货 ETF 合计净流转正，或者富达 FETH 恢复净申购并盖过赎回；又或者发行商披露，这批赎回属于单一客户换仓而非持续撤资。出现以上任一情况，这个判断就不成立。'
     const invokeText = vi.fn(async (request: { messages: readonly { content: string }[] }) => {
       const question = request.messages.at(-1)!.content
+      if (question.includes('权重评分')) return { ok: true as const, text: SCORE_PASS_ANSWER }
       const text = question.includes('发生了什么') ? '灰度以太坊迷你信托单日净流出 290 万美元。'
         : question.includes('印证') ? 'A：印证，价格没跟着涨'
           : question.includes('影响哪个资产') ? realTransmission
@@ -152,6 +176,7 @@ describe('四轮问答执行器', () => {
   it('uses an answer wrapped in code fences as-is', async () => {
     const invokeText = vi.fn(async (request: { messages: readonly { content: string }[] }) => {
       const question = request.messages.at(-1)!.content
+      if (question.includes('权重评分')) return { ok: true as const, text: SCORE_PASS_ANSWER }
       const text = question.includes('发生了什么') ? '```\n某公司宣布裁员。\n```'
         : question.includes('印证') ? 'A：印证，价格没动'
           : question.includes('影响哪个资产') ? '影响现货，经 ETF 净流传导。'
@@ -168,7 +193,10 @@ describe('四轮问答执行器', () => {
 
 describe('唯一的失败条件是「没有输出」', () => {
   it('fails with a named no-output code when all four answers are blank', async () => {
-    const blank = vi.fn(async () => ({ ok: true as const, text: '   ' }))
+    const blank = vi.fn(async (request: { messages: readonly { content: string }[] }) => {
+      const question = request.messages.at(-1)!.content
+      return { ok: true as const, text: question.includes('权重评分') ? SCORE_PASS_ANSWER : '   ' }
+    })
     const outcome = await runNewsInterpretationRounds({ runId: 'mi-ar-1', snapshot, invokeText: blank, language: 'zh-CN' })
     expect(outcome.ok).toBe(false)
     if (outcome.ok) return
@@ -181,6 +209,7 @@ describe('唯一的失败条件是「没有输出」', () => {
     const asked: string[] = []
     const invokeText = vi.fn(async (request: { messages: readonly { content: string }[] }) => {
       const question = request.messages.at(-1)!.content
+      if (question.includes('权重评分')) return { ok: true as const, text: SCORE_PASS_ANSWER }
       asked.push(question)
       const text = question.includes('发生了什么') ? answers[0]!
         : question.includes('影响哪个资产') ? answers[2]!
@@ -189,7 +218,7 @@ describe('唯一的失败条件是「没有输出」', () => {
               : answers[4]!
       return { ok: true as const, text }
     })
-    const outcome = await runNewsInterpretationRounds({ runId: 'mi-ar-mag8', snapshot, invokeText, language: 'zh-CN', impactScore: 20 })
+    const outcome = await runNewsInterpretationRounds({ runId: 'mi-ar-mag8', snapshot, invokeText, language: 'zh-CN' })
     expect(outcome.ok).toBe(true)
     if (!outcome.ok) return
     expect(asked.some(question => question.includes('转成深评'))).toBe(false)
@@ -199,6 +228,7 @@ describe('唯一的失败条件是「没有输出」', () => {
   it('asks the deep-review question at the systemic tier, and keeps a plain "no" as no', async () => {
     const invokeText = vi.fn(async (request: { messages: readonly { content: string }[] }) => {
       const question = request.messages.at(-1)!.content
+      if (question.includes('权重评分')) return { ok: true as const, text: SCORE_HIGH_ANSWER }
       const text = question.includes('发生了什么') ? answers[0]!
         : question.includes('影响哪个资产') ? answers[2]!
           : question.includes('印证') ? answers[1]!
@@ -207,7 +237,7 @@ describe('唯一的失败条件是「没有输出」', () => {
                 : answers[4]!
       return { ok: true as const, text }
     })
-    const outcome = await runNewsInterpretationRounds({ runId: 'mi-ar-mag9', snapshot, invokeText, language: 'zh-CN', impactScore: 27 })
+    const outcome = await runNewsInterpretationRounds({ runId: 'mi-ar-mag9', snapshot, invokeText, language: 'zh-CN' })
     expect(outcome.ok).toBe(true)
     if (!outcome.ok) return
     expect(outcome.body.deepReview).toEqual({ transfer: false })
@@ -229,6 +259,7 @@ describe('受众：答成「……的」就追问一次（用户 2026-12-09）',
     const asked: string[] = []
     const invokeText = vi.fn(async (request: { messages: readonly { content: string }[] }) => {
       const question = request.messages.at(-1)!.content
+      if (question.includes('权重评分')) return { ok: true as const, text: SCORE_PASS_ANSWER }
       asked.push(question)
       if (question === newsAudienceFollowUpQuestion) return { ok: true as const, text: '拉美宏观基金' }
       if (question.includes('发生了什么')) return { ok: true as const, text: '日银表态。' }
@@ -253,6 +284,7 @@ describe('受众：答成「……的」就追问一次（用户 2026-12-09）',
     let audienceCalls = 0
     const invokeText = vi.fn(async (request: { messages: readonly { content: string }[] }) => {
       const question = request.messages.at(-1)!.content
+      if (question.includes('权重评分')) return { ok: true as const, text: SCORE_PASS_ANSWER }
       if (question.includes('发生了什么')) return { ok: true as const, text: '日银表态。' }
       if (question.includes('影响哪个资产')) return { ok: true as const, text: '影响日元。' }
       if (question.includes('印证')) return { ok: true as const, text: 'A：印证，ETF 净流入' }
@@ -273,12 +305,14 @@ describe('受众：答成「……的」就追问一次（用户 2026-12-09）',
 
 /**
  * 第 6 问：要不要转深评（Chief 2026-12-12，深评选题包的硬前置）。
- * 只记申猴自己的判断：是 → 带一句 ≤20 字理由；否 → 不带理由；答不成是/否 → 整格缺席。
+ * 只记申猴自己的判断：是 → 带模型原话理由（≤20 字是题面约束，代码不截断）；
+ * 否 → 不带理由；答不成是/否 → 整格缺席。
  */
 describe('转深评：是 / 否 / 说不清', () => {
   const base = { runId: 'mi-ar-1', snapshot, language: 'zh-CN' as const }
   const answersWith = (deepReview: string) => vi.fn(async (request: { messages: readonly { content: string }[] }) => {
     const question = request.messages.at(-1)!.content
+    if (question.includes('权重评分')) return { ok: true as const, text: SCORE_HIGH_ANSWER }
     const text = question.includes('发生了什么') ? '日银表态。'
       : question.includes('印证') ? 'A：印证，ETF 净流入'
         : question.includes('影响哪个资产') ? '影响日元。'
@@ -288,15 +322,18 @@ describe('转深评：是 / 否 / 说不清', () => {
     return { ok: true as const, text }
   })
 
-  it('records 是 with a reason, capped at 20 characters', async () => {
-    const outcome = await runNewsInterpretationRounds({ ...base, invokeText: answersWith('是：关键数字和我们给的读数对不上，值得展开发稿继续追') })
+  it('keeps the model reason whole — 20 characters is a prompt constraint, not a code cut', async () => {
+    // 22:35 真机那条（mi-ar-86eeda5c）的 q7 原话：原来被 slice(0, 20) 切在「这一价」。
+    const modelAnswer = '是。这组数据里，1,733 倍与 26 美元这一价位对不上，需要 OG 查充值'
+    const outcome = await runNewsInterpretationRounds({ ...base, invokeText: answersWith(modelAnswer) })
     expect(outcome.ok).toBe(true)
     if (!outcome.ok) return
     expect(outcome.body.deepReview).toBeDefined()
     expect(outcome.body.deepReview).toMatchObject({ transfer: true })
     const reason = (outcome.body.deepReview as { reason?: string }).reason ?? ''
-    expect(reason.length).toBeGreaterThan(0)
-    expect(reason.length).toBeLessThanOrEqual(20)
+    expect(reason).toBe('这组数据里，1,733倍与26美元这一价位对不上，需要OG查充值')
+    expect(reason.length).toBeGreaterThan(20)
+    expect(reason).toContain('需要OG查充值')
   })
 
   it('records 否 with no reason at all', async () => {
@@ -345,6 +382,7 @@ describe('会话切断诊断（只记日志）', () => {
     try {
       const invokeText = vi.fn(async (request: { messages: readonly { content: string }[] }) => {
         const question = request.messages.at(-1)!.content
+      if (question.includes('权重评分')) return { ok: true as const, text: SCORE_PASS_ANSWER }
         // 第 2 问落进没有前文的新会话：答成了跟自己上下文对话的样子。
         if (question.includes('印证')) return { ok: true as const, text: '我手上没看到「上面」那列读数，先翻一下自己这边的上下文，别瞎接。' }
         return { ok: true as const, text: answerForTest(question) }
@@ -354,7 +392,7 @@ describe('会话切断诊断（只记日志）', () => {
       expect(outcome.ok).toBe(true)
       const detached = lines.filter(line => line.includes('MI_NEWS_ROUND_DETACHED'))
       expect(detached).toHaveLength(1)
-      expect(JSON.parse(detached[0]!)).toMatchObject({ runId: 'mi-ar-detached', q: 3 })
+      expect(JSON.parse(detached[0]!)).toMatchObject({ runId: 'mi-ar-detached', q: 4 })
     } finally {
       resetAnalysisDiagnosticLog()
     }
@@ -365,6 +403,7 @@ describe('会话切断诊断（只记日志）', () => {
     try {
       const invokeText = vi.fn(async (request: { messages: readonly { content: string }[] }) => {
         const question = request.messages.at(-1)!.content
+      if (question.includes('权重评分')) return { ok: true as const, text: SCORE_PASS_ANSWER }
         if (question.includes('印证')) return { ok: true as const, text: '都不沾。' }
         return { ok: true as const, text: answerForTest(question) }
       })
@@ -391,6 +430,7 @@ describe('规则与读数只发一次（用户 2026-12-11 截图）', () => {
     const invokeText = vi.fn(async (request: { messages: readonly { role: string; content: string }[] }) => {
       messages.push(request.messages)
       const question = request.messages.at(-1)!.content
+      if (question.includes('权重评分')) return { ok: true as const, text: SCORE_PASS_ANSWER }
       const text = question.includes('发生了什么') ? '一件事。'
         : question.includes('影响哪个资产') ? '影响现货。'
           : question.includes('印证') ? 'A 印证' : question.includes('不成立') ? '若转负则不成立。' : '现货持有者'
@@ -409,6 +449,8 @@ describe('规则与读数只发一次（用户 2026-12-11 截图）', () => {
   it('gives no readings to a news item that has nothing to do with crypto or macro', async () => {
     const sent: string[] = []
     const invokeText = vi.fn(async (request: { messages: readonly { role: string; content: string }[] }) => {
+      const __scoreQuestion = request.messages[request.messages.length - 1]!.content
+      if (__scoreQuestion.includes('权重评分')) return { ok: true as const, text: SCORE_PASS_ANSWER }
       sent.push(request.messages.map(message => message.content).join('\n'))
       return { ok: true as const, text: ['1) 一件事。', '2) 影响拍卖。', '3) 都不沾', '4) 若流拍则不成立。', '5) 收藏家'].join('\n') }
     })
@@ -440,6 +482,7 @@ describe('空段不许把一条解读判死（2026-12-11）', () => {
   it('keeps the readings paragraph when the answer carries no numbered judgement', async () => {
     const invokeText = vi.fn(async (request: { messages: readonly { content: string }[] }) => {
       const question = request.messages.at(-1)!.content
+      if (question.includes('权重评分')) return { ok: true as const, text: SCORE_PASS_ANSWER }
       const text = question.includes('发生了什么') ? '币安因公钥暴露把 24.86 万枚比特币转入新钱包。'
         : question.includes('印证') ? '这几条读数都不沾：ETF 净流出是上周的事，资金费率也没动。'
           : question.includes('影响哪个资产') ? '影响现货与托管信心。'
@@ -460,6 +503,7 @@ describe('空段不许把一条解读判死（2026-12-11）', () => {
     const asked: string[] = []
     const invokeText = vi.fn(async (request: { messages: readonly { content: string }[] }) => {
       const question = request.messages.at(-1)!.content
+      if (question.includes('权重评分')) return { ok: true as const, text: SCORE_PASS_ANSWER }
       if (question.includes('发生了什么')) {
         asked.push(question)
         // 第一次回空，第二次才答。
@@ -482,6 +526,7 @@ describe('空段不许把一条解读判死（2026-12-11）', () => {
   it('names the missing section instead of leaving an empty paragraph', async () => {
     const invokeText = vi.fn(async (request: { messages: readonly { content: string }[] }) => {
       const question = request.messages.at(-1)!.content
+      if (question.includes('权重评分')) return { ok: true as const, text: SCORE_PASS_ANSWER }
       if (question.includes('印证')) return { ok: true as const, text: '   ' }
       const text = question.includes('发生了什么') ? '一件事。'
         : question.includes('影响哪个资产') ? '影响现货。'
@@ -518,7 +563,9 @@ describe('读数跟进读数那一问 · 三小项受众 · 压短三条（用�
   it('读数清单贴在「问读数」那一条消息里，一行一条「指标 = 值（时点）」，第一问不夹', async () => {
     const turns: string[] = []
     const invokeText = vi.fn(async (request: { messages: readonly { content: string }[] }) => {
+      const __scoreQuestion = request.messages[request.messages.length - 1]!.content
       turns.push(request.messages.map(message => message.content).join('\n'))
+      if (__scoreQuestion.includes('权重评分')) return { ok: true as const, text: SCORE_PASS_ANSWER }
       return { ok: true as const, text: '答。' }
     })
     await runNewsInterpretationRounds({ runId: 'mi-ar-1', snapshot, invokeText, language: 'zh-CN' })
@@ -538,6 +585,7 @@ describe('读数跟进读数那一问 · 三小项受众 · 压短三条（用�
     let audienceAnswer = 'ETH 合约短线客 | 无 | 做市商，价差扩大，接货成本更低'
     const invokeText = vi.fn(async (request: { messages: readonly { content: string }[] }) => {
       const question = request.messages.at(-1)!.content
+      if (question.includes('权重评分')) return { ok: true as const, text: SCORE_PASS_ANSWER }
       if (question.includes('跟谁有关')) return { ok: true as const, text: audienceAnswer }
       if (question.includes('发生了什么')) return { ok: true as const, text: '币安把 24 万枚比特币转入新钱包。' }
       if (question.includes('影响哪个资产')) return { ok: true as const, text: '影响 BTC 现货。' }
@@ -561,7 +609,9 @@ describe('读数跟进读数那一问 · 三小项受众 · 压短三条（用�
   it('压短三条逐字进题面（系统提示），且题面没有让模型自己数句子的实现痕迹', async () => {
     const turns: string[] = []
     const invokeText = vi.fn(async (request: { messages: readonly { content: string }[] }) => {
+      const __scoreQuestion = request.messages[request.messages.length - 1]!.content
       turns.push(request.messages.map(message => message.content).join('\n'))
+      if (__scoreQuestion.includes('权重评分')) return { ok: true as const, text: SCORE_PASS_ANSWER }
       return { ok: true as const, text: '答。' }
     })
     await runNewsInterpretationRounds({ runId: 'mi-ar-1', snapshot, invokeText, language: 'zh-CN' })
@@ -590,6 +640,8 @@ describe('对比基线接线（用户 2026-12-14 批的第 ② 条）', () => {
   const run = async (input: EvidenceSnapshot) => {
     const turns: string[] = []
     const invokeText = vi.fn(async (request: { messages: readonly { content: string }[] }) => {
+      const __scoreQuestion = request.messages[request.messages.length - 1]!.content
+      if (__scoreQuestion.includes('权重评分')) return { ok: true as const, text: SCORE_PASS_ANSWER }
       turns.push(request.messages.map(message => message.content).join('\n'))
       return { ok: true as const, text: '答。' }
     })
@@ -643,6 +695,8 @@ describe('上一期优先来自历史库（用户 2026-12-14 批，Chief 派）'
   const runWith = async (readingHistory?: (query: unknown) => unknown) => {
     const turns: string[] = []
     const invokeText = vi.fn(async (request: { messages: readonly { content: string }[] }) => {
+      const __scoreQuestion = request.messages[request.messages.length - 1]!.content
+      if (__scoreQuestion.includes('权重评分')) return { ok: true as const, text: SCORE_PASS_ANSWER }
       turns.push(request.messages.map(message => message.content).join('\n'))
       return { ok: true as const, text: '答。' }
     })
@@ -683,6 +737,7 @@ describe('硬时效线（用户 2026-12-14）：第 1 问回来就判，过期�
   const runWith = async (options: Readonly<{ factsAnswer: string; eventKind?: string; publishedAt?: string }>) => {
     const invokeText = vi.fn(async (request: { messages: readonly { content: string }[] }) => {
       const question = request.messages.at(-1)!.content
+      if (question.includes('权重评分')) return { ok: true as const, text: SCORE_PASS_ANSWER }
       if (question.includes('发生了什么')) return { ok: true as const, text: options.factsAnswer }
       return { ok: true as const, text: '答。' }
     })
@@ -696,7 +751,7 @@ describe('硬时效线（用户 2026-12-14）：第 1 问回来就判，过期�
 
   it('① 事件 3 天前、类别普通 → 不判读、后续问零调用、码 event-stale', async () => {
     const { outcome, calls } = await runWith({ factsAnswer: '事件发生在 2026-12-06 00:00 UTC，资金被取走。', eventKind: 'exploit' })
-    expect(calls).toBe(1)
+    expect(calls).toBe(2)
     expect(outcome).toMatchObject({ ok: false, errorCode: 'event-stale' })
     if (outcome.ok) return
     expect(outcome.detailCode).toContain('不能：事件已过时效')
@@ -711,7 +766,7 @@ describe('硬时效线（用户 2026-12-14）：第 1 问回来就判，过期�
 
   it('③ 事件 8 天前、类别 policy → 拦（超过 7 天）', async () => {
     const { outcome, calls } = await runWith({ factsAnswer: '政策于 2026-12-01 00:00 UTC 发布。', eventKind: 'policy' })
-    expect(calls).toBe(1)
+    expect(calls).toBe(2)
     expect(outcome).toMatchObject({ ok: false, errorCode: 'event-stale' })
   })
 
@@ -733,7 +788,7 @@ describe('硬时效线（用户 2026-12-14）：第 1 问回来就判，过期�
       eventKind: 'exploit',
       publishedAt: '2026-12-04T00:00:00.000Z'
     })
-    expect(calls).toBe(1)
+    expect(calls).toBe(2)
     expect(outcome).toMatchObject({ ok: false, errorCode: 'event-stale' })
   })
 })

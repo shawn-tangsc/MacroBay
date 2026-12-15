@@ -43,7 +43,7 @@ describe('market analysis run links', () => {
       structuredModelInvocation: { invoke: vi.fn() } as never,
       settingsService: createMarketAnalysisSettingsService({
         store: createMarketAnalysisSettingsStore(
-          createInMemoryMarketAnalysisSettingsStorage({ enabled: true, providerId: '', modelId: '', updatedAt: now() }),
+          createInMemoryMarketAnalysisSettingsStorage({ enabled: true, updatedAt: now() }),
           now
         ),
         now

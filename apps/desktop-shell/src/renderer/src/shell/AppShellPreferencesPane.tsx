@@ -1,5 +1,8 @@
+import { useEffect, useState } from 'react'
 import { Globe2, Languages, Palette } from 'lucide-react'
 import { Button, Input, Select } from 'antd'
+
+import { validateNetworkSettings } from '@platform/network/proxyConfig'
 
 import { Segmented } from '@platform/ui/components/segmented'
 import type { AppLanguage, AppSettings, AppSettingsPatch, NetworkSettings, ProxyMode, ThemeMode } from '@platform/settings/schema/appSettings'
@@ -53,6 +56,33 @@ export function AppShellPreferencesPane(props: AppShellPreferencesPaneProps): Re
     onDraftSettingsChange: setSettings,
     onRunProxySelfTest: runProxySelfTest
   } = props
+
+  /**
+   * 自定义代理需要地址才能保存，但地址输入框只在自定义模式下渲染。
+   * 选到自定义时先亮出输入框、不立刻落盘空地址（否则主进程按 empty 拒绝，
+   * 模式切不过去，输入框也永远出不来）；地址填完失焦再一并保存。
+   */
+  const [pendingProxyMode, setPendingProxyMode] = useState<ProxyMode | null>(null)
+  const effectiveProxyMode = pendingProxyMode ?? settings.network.proxyMode
+
+  useEffect(() => {
+    if (pendingProxyMode !== null && settings.network.proxyMode === pendingProxyMode) {
+      setPendingProxyMode(null)
+    }
+  }, [pendingProxyMode, settings.network.proxyMode])
+
+  function handleProxyModeChange(value: ProxyMode): void {
+    if (value !== 'custom') {
+      setPendingProxyMode(null)
+      void updateNetworkSettings({ proxyMode: value })
+      return
+    }
+    setPendingProxyMode('custom')
+    // 之前存过合法地址就直接切过去；空地址/旧非法值不送主进程，等失焦再存。
+    if (validateNetworkSettings({ ...settings.network, proxyMode: 'custom' }).ok) {
+      void updateNetworkSettings({ proxyMode: 'custom' })
+    }
+  }
 
   return (
 
@@ -119,12 +149,12 @@ export function AppShellPreferencesPane(props: AppShellPreferencesPaneProps): Re
           </div>
           <Select<ProxyMode>
             className="preference-select"
-            value={settings.network.proxyMode}
+            value={effectiveProxyMode}
             options={proxyModeOptions.map((option) => ({
               value: option.value,
               label: t.preferences[option.labelKey]
             }))}
-            onChange={(value) => void updateNetworkSettings({ proxyMode: value })}
+            onChange={handleProxyModeChange}
           />
           <div className="preference-proxy-probe">
             <Button
@@ -151,7 +181,7 @@ export function AppShellPreferencesPane(props: AppShellPreferencesPaneProps): Re
               </p>
             ) : null}
           </div>
-          {settings.network.proxyMode === 'custom' ? (
+          {effectiveProxyMode === 'custom' ? (
             <div className="preference-fields">
               <label className="preference-field">
                 <span>{t.preferences.proxyAddress}</span>
@@ -164,7 +194,12 @@ export function AppShellPreferencesPane(props: AppShellPreferencesPaneProps): Re
                       network: { ...current.network, proxyUrl: event.target.value }
                     }))
                   }
-                  onBlur={(event) => void updateNetworkSettings({ proxyUrl: event.target.value.trim() })}
+                  onBlur={(event) =>
+                    void updateNetworkSettings({
+                      proxyMode: 'custom',
+                      proxyUrl: event.target.value.trim()
+                    })
+                  }
                 />
                 {proxyAddressUsesImplicitSocks5(settings.network.proxyUrl) ? (
                   <p className="preference-hint" data-proxy-implicit-protocol>
@@ -183,9 +218,11 @@ export function AppShellPreferencesPane(props: AppShellPreferencesPaneProps): Re
                       network: { ...current.network, proxyBypassRules: event.target.value }
                     }))
                   }
-                  onBlur={(event) =>
+                  onBlur={(event) => {
+                    // 自定义模式尚未保存成功时，绕过规则随地址一起保存，不单独提交半截设置。
+                    if (pendingProxyMode === 'custom') return
                     void updateNetworkSettings({ proxyBypassRules: event.target.value.trim() })
-                  }
+                  }}
                 />
               </label>
             </div>

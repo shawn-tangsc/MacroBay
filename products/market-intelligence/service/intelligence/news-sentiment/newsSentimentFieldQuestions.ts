@@ -2,7 +2,6 @@ import type { AppLanguage } from '@platform/settings/schema/appSettings'
 
 import { FACTS_SYSTEM } from './newsSentimentFactsExtraction'
 import { DIRECTION_SYSTEM } from './newsSentimentDirectionPrompt'
-import { magnitudeSystemFor } from './newsSentimentMagnitudePrompt'
 import type { NewsSentimentEventKind } from '../schema/newsSentiment'
 
 /**
@@ -13,7 +12,7 @@ import type { NewsSentimentEventKind } from '../schema/newsSentiment'
  * 每问只调用一次（用户 2026-12-09「回问即引导」），所以这里没有任何「第二次更严格」的题面。
  */
 
-export type FieldQuestion = 'facts' | 'direction' | 'mainstream' | 'impactgrade' | 'reason' | 'title' | 'audience' | 'deepread'
+export type FieldQuestion = 'facts' | 'direction' | 'mainstream' | 'reason' | 'title' | 'audience'
 
 /** 语言只认通用设置里那个界面语言（`getAppLanguage()`），这里只是它的类型别名，不另立来源。 */
 export type FieldScoringLanguage = AppLanguage
@@ -34,15 +33,11 @@ export const FIELD_TOKEN_BUDGET = Object.freeze({
   factsBodyChars: 4000,
   /** 受众问只看标题与开头几句。 */
   audienceBodyChars: 600,
-  /** 深读闸要看得出「后果不明朗、牵涉多方」，带前 1500 字。 */
-  deepReadBodyChars: 1500,
   directionBodyChars: 6000,
   /** 「是否影响主流资产」只判有无，看开头就够。 */
   mainstreamBodyChars: 1500,
-  /** GDELT 三字段问：只看标题与开头，一行三段短答（与标签问同量级）。 */
-  impactGradeBodyChars: 1500,
   reasonBodyChars: 1500,
-  maxTokens: Object.freeze({ facts: 200, direction: 64, mainstream: 8, impactgrade: 200, reason: 80, title: 100, audience: 24, deepread: 80 } as const)
+  maxTokens: Object.freeze({ facts: 200, direction: 64, mainstream: 8, reason: 80, title: 100, audience: 24 } as const)
 })
 
 /**
@@ -139,61 +134,12 @@ export function parseMainstreamAnswer(text: string): boolean | undefined {
   return undefined
 }
 
-/** 带进强度题面的上一问答案：没答出来就写 unanswered，不猜一个值顶上。 */
-function mainstreamAnswerText(answer: boolean | undefined): string {
-  return answer === undefined ? 'unanswered' : answer ? '是' : '否'
-}
-
-/**
- * 深读闸（用户 2026-12-10：让本地模型做大部分判断、决定哪条升级给更深一层分析）。
- *
- * 判据写在题面里（那是模型的活）；代码只认「是/否」与一句可选理由，不做词表。
- */
-export const DEEP_READ_SYSTEM = [
-  '请判断：这条内容值得交给更深一层的分析去深读吗？只回答「是」或「否」。',
-  // 2026-12-11 实测两次放水：三条判据时 57% 判「是」，改成四条后仍 86%（样本 7 条）。
-  // 看真库那些「是」的理由，全是「是否会导致…」「需进一步分析」——含糊本身被当成了理由。
-  // 所以改成**默认否**，并且要求它答得出量级与具体决定；含糊的说法明确不算理由。
-  '默认答案是「否」。只有下面三句你都能明确答出来，才回「是」：',
-  '一、影响谁：具体到 BTC/ETH 的价格或资金流、某家主流交易所或托管的风险、或某条监管规则本身（正文只是提到这些名词不算）。',
-  '二、影响多大：答得出量级（例如「上亿美元的资金流」「占某交易所成交的一成」）；答不出量级就回「否」。',
-  '三、会改变什么决定：答得出一个具体决定（加仓减仓、换平台、暂停某个策略）；答不出就回「否」。',
-  '「是否需要进一步观察」「是否会导致」「可能会」「需结合实际事件分析」这类含糊说法**不算理由**，写成这样一律回「否」。',
-  '不值得深读（回「否」）：科普与入门、例行公告与产品更新、纯观点预测与名人表态、单一数字复述、小项目人事与清算、已经给出结论的通稿、把一条价格变动换个说法的行情播报。',
-  '回「是」时，用一句不超过 30 字说明为什么值得深读，并且必须带上第二句里的量级。'
-].join(' ')
-
-/**
- * 解析深读答案：只看形状。首字是「是/yes」→ yes，「否/no」→ no，其余一律 unanswered（不判失败）。
- * 理由就是第一个分隔符之后那句（可空），去引号与首尾空白，≤30 字截断。
- */
-export function parseDeepReadAnswer(text: string): { verdict: 'yes' | 'no' | 'unanswered'; reason?: string } {
-  const cleaned = stripTemplateTokens(text).trim()
-  if (cleaned.length === 0) return { verdict: 'unanswered' }
-  const head = cleaned.slice(0, 4).toLowerCase()
-  const yes = /^(是|yes|y)?/u.test(head) || head.startsWith('是')
-  const no = /^(否|no|n)?/u.test(head) || head.startsWith('否')
-  const verdict: 'yes' | 'no' | 'unanswered' = yes ? 'yes' : no ? 'no' : 'unanswered'
-  if (verdict === 'unanswered') return { verdict }
-  // 理由：去掉开头那个「是/否」与它后面的分隔符，空就不落。
-  const rest = cleaned
-    .replace(/^(是|yes|y|否|no|n)/iu, '')
-    .replace(/^[\s:：,，、.。；;、|｜\-—]+/u, '')
-    .replace(/^["“”'‘’]+|["“”'‘’]+$/gu, '')
-    .trim()
-  return rest.length === 0 ? { verdict } : { verdict, reason: rest.slice(0, FIELD_DEEP_READ_REASON_MAX_CHARS) }
-}
-
-/** 深读理由最长字数（超了截断，不因此判无效）。 */
-export const FIELD_DEEP_READ_REASON_MAX_CHARS = 30
-
 type QuestionInput = Readonly<{
   title: string
   body: string
   sourceName: string
   language: FieldScoringLanguage
   directionLine?: string
-  mainstream?: boolean
   /** 已判出的事件类：量级那一问按它取本类锚点与例子（**先判类、再判量级**）。 */
   eventKind?: NewsSentimentEventKind
   /**
@@ -222,32 +168,12 @@ function messagesOf(field: FieldQuestion, input: QuestionInput, bodyChars: numbe
       { role: 'user', content: `source: ${input.sourceName}\ntitle: ${input.title}\n\narticle:\n${input.body.slice(0, bodyChars)}` }
     ]
   }
-  if (field === 'impactgrade') {
-    return [
-      // 按类锚点 + 真实例子（2026-12-13）：同一件事在不同类里 7 分的含义不同。
-      // 类缺席或该类没有内容 → 自动退回通用版，不报错、不猜类。
-      { role: 'system', content: magnitudeSystemFor(input.eventKind) },
-      {
-        role: 'user',
-        content: `source: ${input.sourceName}\ntitle: ${input.title}\npublished_at (UTC): ${input.publishedAt ?? 'unknown'}\n\narticle:\n${input.body.slice(0, bodyChars)}`
-      }
-    ]
-  }
   if (field === 'reason') {
     return [
       { role: 'system', content: reasonSystem(input.language) },
       {
         role: 'user',
         content: `title: ${input.title}\ndirection: ${input.directionLine ?? ''}\n\narticle:\n${input.body.slice(0, bodyChars)}`
-      }
-    ]
-  }
-  if (field === 'deepread') {
-    return [
-      { role: 'system', content: DEEP_READ_SYSTEM },
-      {
-        role: 'user',
-        content: `title: ${input.title}\ndirection: ${input.directionLine ?? ''}\nmainstream: ${mainstreamAnswerText(input.mainstream)}\n\narticle:\n${input.body.slice(0, bodyChars)}`
       }
     ]
   }
@@ -379,4 +305,3 @@ export function parseReasonAnswer(text: string): string | undefined {
   if (cleaned.length === 0) return undefined
   return cleaned.slice(0, FIELD_REASON_MAX_CHARS)
 }
-

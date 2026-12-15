@@ -67,8 +67,10 @@ export const NEWS_MAGNITUDE_MAX_SCORE = 39
 export const NEWS_GATE_THRESHOLDS = Object.freeze({
   /** 进列表：score ≥ 8（magnitude 3 在新分母下的等价值）。 */
   entersList: 8,
-  /** 推手机：score ≥ 24 **且** sensitivity = high（magnitude 7 的等价值）。 */
+  /** 推手机：score ≥ 24 **且** sensitivity 为高或中（magnitude 7 的等价值；用户 2026-12-16 定）。 */
   deservesPush: 24,
+  /** 推手机还要市场敏感度达到的档位：高或中（用户 2026-12-16：中就推）。 */
+  pushSensitivities: Object.freeze(['high', 'medium'] as const),
   /** 转深评候选：score ≥ 33（magnitude 9 的等价值）。 */
   deepReviewCandidate: 33
 })
@@ -134,10 +136,12 @@ export function entersList(parts: NewsMagnitude | undefined): boolean {
   return score !== undefined && score >= NEWS_GATE_THRESHOLDS.entersList
 }
 
-/** 推手机：清单分够**且**市场会重估。两条件缺一不可（「很大但市场无感」不推）。 */
+/** 推手机：清单分够**且**市场敏感度为高或中。两条件缺一不可（「很大但市场无感」不推）。 */
 export function deservesPush(parts: NewsMagnitude | undefined): boolean {
   const score = scoreOf(parts)
-  return score !== undefined && score >= NEWS_GATE_THRESHOLDS.deservesPush && parts?.sensitivity === 'high'
+  const sensitivities: readonly (NewsMagnitude['sensitivity'])[] = NEWS_GATE_THRESHOLDS.pushSensitivities
+  return score !== undefined && score >= NEWS_GATE_THRESHOLDS.deservesPush
+    && parts?.sensitivity !== undefined && sensitivities.includes(parts.sensitivity)
 }
 
 /** 转深评候选：与 sensitivity 无关——转不转由申猴按四条依据判。 */

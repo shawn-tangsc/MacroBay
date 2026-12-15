@@ -1,5 +1,6 @@
 import type { NewsSentimentStore } from './newsSentimentStore'
 import type { NewsMagnitude } from './newsSentimentMagnitude'
+import type { NewsMaterials } from '../store/newsMaterialStore'
 
 /**
  * 「按新闻取量级」的只读读口（2026-12-13，第 B 步）。
@@ -31,4 +32,31 @@ export function readNewsMagnitudeOf(store: NewsMagnitudeStore, input: NewsMagnit
   if (grade === undefined) return undefined
   if (grade.magnitude === undefined && grade.systemic === undefined && grade.sensitivity === undefined) return undefined
   return grade
+}
+
+/**
+ * 从素材表读权重评分（2026-12-16）：量级改由申猴第一问打分，判读侧把清单五项写进
+ * `news_material`（`source='interpretation'`）。读不到返回 `undefined`，不回落旧 strength。
+ */
+export function readNewsMagnitudeOfMaterials(materials: NewsMaterials | undefined): NewsMagnitude | undefined {
+  if (materials === undefined) return undefined
+  const n = materials.numbers
+  const t = materials.text
+  const grade: NewsMagnitude = {
+    ...(n.magnitude_s1 === undefined ? {} : { s1: n.magnitude_s1 }),
+    ...(n.magnitude_s2 === undefined ? {} : { s2: n.magnitude_s2 }),
+    ...(n.magnitude_s3 === undefined ? {} : { s3: n.magnitude_s3 }),
+    ...(n.magnitude_s4 === undefined ? {} : { s4: n.magnitude_s4 }),
+    ...(n.magnitude_s5 === undefined ? {} : { s5: n.magnitude_s5 }),
+    ...(n.magnitude_score === undefined ? {} : { score: n.magnitude_score }),
+    ...(n.magnitude === undefined ? {} : { magnitude: n.magnitude }),
+    ...(t.magnitude_s1_reason === undefined ? {} : { s1Reason: t.magnitude_s1_reason }),
+    ...(t.magnitude_s2_reason === undefined ? {} : { s2Reason: t.magnitude_s2_reason }),
+    ...(t.magnitude_s3_reason === undefined ? {} : { s3Reason: t.magnitude_s3_reason }),
+    ...(t.magnitude_s4_reason === undefined ? {} : { s4Reason: t.magnitude_s4_reason }),
+    ...(t.magnitude_s5_reason === undefined ? {} : { s5Reason: t.magnitude_s5_reason }),
+    ...(materials.booleans.systemic === undefined ? {} : { systemic: materials.booleans.systemic }),
+    ...(materials.sensitivity === undefined ? {} : { sensitivity: materials.sensitivity })
+  }
+  return Object.keys(grade).length === 0 ? undefined : grade
 }

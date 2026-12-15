@@ -122,6 +122,11 @@ export type WorkLogStoreOptions = Readonly<{
   /** 深评转出判据；不接＝不知道，殿不画「已转深评」那一行。 */
   isDeepReviewTransferred?: (runId: string) => boolean
   /**
+   * 读者时区（Chief 2026-12-15 拍口子）：殿行「迟到补跑」不落库，读的时候按它现算，
+   * 与时间轴同一函数。不接＝算不出开盘时刻，那一格缺席（不知道 ≠ 准时）。
+   */
+  readerTimeZoneOf?: () => string
+  /**
    * 提交之后叫醒读方一次，载荷只有 `{ maxSeq }`（事件是叫醒不是事实，见事件契约）。
    *
    * 由调用方注入而不是在这里 import 平台 IPC：存储层不许知道产品事件通道长什么样，
@@ -329,7 +334,8 @@ export function createWorkLogStore(database: DatabaseSync, options: WorkLogStore
   })
   // 读者注入之前恒假＝不画那一行；注入之后按判据给字段。
   const reader = createWorkLogReader(database, {
-    isDeepReviewTransferred: (runId: string) => detailReaders.isDeepReviewTransferred?.(runId) === true
+    isDeepReviewTransferred: (runId: string) => detailReaders.isDeepReviewTransferred?.(runId) === true,
+    ...(options.readerTimeZoneOf === undefined ? {} : { readerTimeZoneOf: options.readerTimeZoneOf })
   })
   /**
    * 申猴新闻分析那一页（用户 2026-12-12）：投影只认「这一次运行」的指针，判定读口由装配根注入。

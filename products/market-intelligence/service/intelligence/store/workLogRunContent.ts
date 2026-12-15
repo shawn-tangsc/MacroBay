@@ -29,10 +29,16 @@ export function runContentOf(input: Readonly<{
   runId: string
   status: 'running' | 'succeeded' | 'failed' | 'abandoned'
   triggerKey: string
+  /**
+   * 这一跑排队的那一刻（UTC 原值）：盘口行只存事实，「是不是迟到补跑」由殿读口
+   * 按当前读者时区现算（Chief 2026-12-15 拍口子）——存一个跟随时区变的布尔会与时间轴打架。
+   */
+  queuedAt: string
   newsJudgementOf?: (itemId: string) => import('../../../contracts/newsWorkLogContent').NewsWorkLogJudgement | undefined
   runUsagesOf?: (runId: string) => readonly RunCallUsage[] | undefined
 }>): RunContent | undefined {
   const { database, runId, status, triggerKey } = input
+  const sessionOpenRun = { runId, triggerKey, queuedAt: input.queuedAt }
   const content = dragonWorkLogContentOfRun(database, runId)  // 辰龙：快照里主指标 + 读数
     ?? capitalWorkLogContentOfRun(database, runId)  // 未羊：资金面，从本跑快照算，不继承触发行
     ?? analysisWorkLogContentOfRun(database, runId)  // 戌狗：永续持仓与资金费率，读不到不留占位
@@ -43,7 +49,7 @@ export function runContentOf(input: Readonly<{
      */
     ?? marketStateWorkLogContentOf(database, runId)
     // 酉鸡：盘口成功那行写四段正文前两段；取不到就不写 summary（产品裁决 2026-12-11）。
-    ?? (status === 'succeeded' && isSessionOpenTrigger(triggerKey) ? sessionOpenRowContent(database, runId) : undefined)
+    ?? (status === 'succeeded' && isSessionOpenTrigger(triggerKey) ? sessionOpenRowContent(database, sessionOpenRun) : undefined)
     // 寅虎：情绪研判，读不到留空 + completeness（Chief 2026-12-11）。
     ?? fearGreedWorkLogContentOfRun(database, runId)
     // 申猴：运行 → itemId → 判定 → 「对象 + 结果」；跨库取值由注入的读口给（Chief 2026-12-11）。

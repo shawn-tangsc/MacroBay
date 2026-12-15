@@ -64,7 +64,6 @@ function harness() {
     // revisions 里没有这一条（真库 CPI 就是）：解析全靠反查标准表。
     repository: { getEffectiveEventAsOf: () => undefined, listEffectiveMonthAsOf: () => [] } as never,
     database: calendar, invoke, resolveDshRuntime, now: () => now,
-    readModel: async () => ({ providerId: 'p', modelId: 'm' }),
     workLogWrites: createWorkLogWritePoints({ database: hall, workLog: createWorkLogStore(hall) }),
     submitNotification: submit,
     queryEventByKey: reader.queryEventByKey

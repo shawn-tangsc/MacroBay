@@ -93,8 +93,8 @@ export function registerDshAnalysisAuthorForRole(input: Readonly<{
       timeoutMs: input.timeoutMs,
       // 只有宏观那档拿到联网两件；其余档不传，行为与加这个位置之前一字不变。
       ...(analysisDshAllowedToolsFor(role.zodiacKey) === undefined ? {} : { allowedTools: analysisDshAllowedToolsFor(role.zodiacKey)! }),
-      // 新闻线：每单第一问前换一次干净 part（默认开，MACROBAY_FRESH_PART_AFTER_NEWS=0 关）；
-      // 只给申猴这一档，其它模块不动。
+      // 新闻线：每单第一问前换一次干净 part（**默认关**；显式 MACROBAY_FRESH_PART_AFTER_NEWS=1/
+      // true/yes/on 才开，见 `newsFreshPartEnabled`）。只给申猴这一档，其它模块不动。
       ...(role.zodiacKey === 'news-sentiment' && newsFreshPartEnabled(globalThis.process.env)
         ? { freshPartBeforeRun: true }
         : {})

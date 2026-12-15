@@ -1,8 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
 
-import type { SafeModelProvider } from '@platform/ai/providers/modelProviderTypes'
-import { resolveConfiguredModel } from '@platform/ai/model-defaults/configuredDefaultModel'
-
 import {
   marketAnalysisTimelineClient,
   type MarketAnalysisSettingsPatch,
@@ -11,14 +8,6 @@ import {
 } from '../../shared/ipc/marketAnalysisTimelineClient'
 
 export type MarketAnalysisSettingsRefusal = Extract<MarketAnalysisSettingsSaveResult, { state: 'refused' }>['reason']
-
-/** The platform's default assistant model, which an empty choice follows. */
-export type MarketAnalysisDefaultModel = Readonly<{
-  providerId: string
-  modelId: string
-  providerName: string
-  modelName: string
-}>
 
 /**
  * The panel and the main-area conclusion card each read the switches, so a save in one must not
@@ -34,44 +23,12 @@ function announceSettingsChanged(): void {
 export type UseMarketAnalysisSettingsResult = Readonly<{
   /** Absent while the first read is in flight or when the service cannot answer. */
   settings?: MarketAnalysisSettingsView
-  /** The model candidates the picker offers; the platform's chat-capable models. */
-  providers: readonly SafeModelProvider[]
-  /**
-   * What "leave it empty" means right now, resolved from the model service's default assistant
-   * model. The picker shows this instead of a name the reader never picked.
-   */
-  defaultModel?: MarketAnalysisDefaultModel | null
   saving: boolean
   refusal?: MarketAnalysisSettingsRefusal
   /** The dialog is the only writer: the mask opens it instead of saving on its own. */
   save: (patch: MarketAnalysisSettingsPatch) => Promise<boolean>
   reload: () => void
 }>
-
-async function readAssistantModelId(): Promise<string | undefined> {
-  try {
-    const settings = await window.platform?.settings?.get() as { modelDefaults?: { assistantModelId?: unknown } } | undefined
-    const value = settings?.modelDefaults?.assistantModelId
-    return typeof value === 'string' ? value : undefined
-  } catch {
-    return undefined
-  }
-}
-
-function resolveDefaultAssistantModel(
-  providers: readonly SafeModelProvider[],
-  assistantModelId: string | undefined
-): MarketAnalysisDefaultModel | null {
-  if (!assistantModelId) return null
-  const resolved = resolveConfiguredModel({
-    value: assistantModelId,
-    providers,
-    isModelAcceptable: (_provider, model) => model.capabilities.chat === true
-  })
-  return resolved.ok
-    ? { providerId: resolved.ref.providerId, modelId: resolved.ref.modelId, providerName: resolved.providerName, modelName: resolved.modelName }
-    : null
-}
 
 /**
  * Owns the analysis switches for whichever surface renders the timeline.
@@ -83,8 +40,6 @@ function resolveDefaultAssistantModel(
  */
 export function useMarketAnalysisSettings(): UseMarketAnalysisSettingsResult {
   const [settings, setSettings] = useState<MarketAnalysisSettingsView>()
-  const [providers, setProviders] = useState<readonly SafeModelProvider[]>([])
-  const [defaultModel, setDefaultModel] = useState<MarketAnalysisDefaultModel | null>()
   const [saving, setSaving] = useState(false)
   const [refusal, setRefusal] = useState<MarketAnalysisSettingsRefusal>()
 
@@ -92,14 +47,6 @@ export function useMarketAnalysisSettings(): UseMarketAnalysisSettingsResult {
     const read = async (): Promise<void> => {
       const next = await marketAnalysisTimelineClient.getSettings().catch(() => undefined)
       if (next) setSettings(next)
-      try {
-        const candidates = await window.platform?.modelProviders?.list() as SafeModelProvider[] | undefined
-        const available = candidates ?? []
-        setProviders(available)
-        setDefaultModel(resolveDefaultAssistantModel(available, await readAssistantModelId()))
-      } catch {
-        // An empty picker is honest about a failed read; it must not block the switch.
-      }
     }
     void read()
   }, [])
@@ -131,8 +78,6 @@ export function useMarketAnalysisSettings(): UseMarketAnalysisSettingsResult {
 
   return {
     settings,
-    providers,
-    defaultModel,
     saving,
     refusal,
     save: apply,

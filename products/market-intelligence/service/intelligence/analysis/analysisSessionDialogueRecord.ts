@@ -1,4 +1,6 @@
 import { readerWordsOf } from '../../../contracts/readerWords'
+import { ANALYSIS_DIRECTION_KEY_OF_TERM, type AnalysisDirectionTerm } from '../../../contracts/analystSharedWriting'
+import type { AnalysisConclusionDirection } from '../../../contracts/marketAnalysisContracts'
 import type { SessionDialogueOutcome } from './analysisSessionDialogueExecution'
 import type { SessionProfile } from './analysisSessionProfiles'
 import { parseSessionOpenChip } from './analysisSessionDialoguePrototype'
@@ -32,10 +34,10 @@ function firstSentenceOf(text: string): string | undefined {
 }
 
 export type DialogueRecord = Readonly<{
-  direction: 'bullish' | 'bearish' | 'range' | 'undecided'
+  direction: AnalysisConclusionDirection
   value: Readonly<{
     conclusion: Readonly<{
-      direction: 'bullish' | 'bearish' | 'range' | 'undecided'
+      direction: AnalysisConclusionDirection
       summary: string
       change: string
       causalChain: string
@@ -122,11 +124,14 @@ export function gapOr(value: string | undefined): string {
   return text === '' ? '这次没拿到。' : text
 }
 
-/** 芯片没回来就不猜方向（不把「没答」写成「震荡」）：落 undecided，界面说未定。 */
-function directionOf(narrative: Readonly<{ direction?: '偏多' | '偏空' | '震荡' }>): DialogueRecord['direction'] {
-  return narrative.direction === '偏多' ? 'bullish'
-    : narrative.direction === '偏空' ? 'bearish'
-      : narrative.direction === '震荡' ? 'range' : 'undecided'
+/**
+ * 芯片没回来就不猜方向（不把「没答」写成「震荡」）：落 undecided，界面说未定。
+ *
+ * 芯片写了两个「没有说话方向」的词时**不许并成一个**：暂不判断 → undecided（这次判不出），
+ * 信号冲突 → mixed（证据互相打架）。映射只这一处，词表在共用渲染契约里。
+ */
+function directionOf(narrative: Readonly<{ direction?: AnalysisDirectionTerm }>): DialogueRecord['direction'] {
+  return narrative.direction === undefined ? 'undecided' : ANALYSIS_DIRECTION_KEY_OF_TERM[narrative.direction]
 }
 
 /**

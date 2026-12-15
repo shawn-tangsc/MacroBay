@@ -19,6 +19,7 @@ import {
 import { allAgentRoles } from '../../../contracts/agentRoles'
 import type { WorkLogStore } from '../store/workLogStore'
 import { runPostRevise } from './postGenerationRevise'
+import { appendMergedVersion } from './workLogAppendNext'
 
 type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 
@@ -129,7 +130,12 @@ export function wirePostRevise(input: Readonly<{
         },
         appendVersion: ({ version, title, body, review }) => {
           const at = new Date().toISOString()
-          input.workLog.appendWorkLog({
+          /**
+           * payload 以**写这一刻**库里最新一版为底（2026-12-15 真机）：以前用 runner 启动时抓的那份
+           * `payload` 快照重拼整份，中间别的写者记的键（`reviseChannel` 尤其）会被冲掉，改版就发不回去。
+           * 这里只覆盖改版自己那三样：reader／revise／post.title·body。
+           */
+          const written = appendMergedVersion(input.workLog, {
             workKey,
             revision: version,
             actorKey: latest.actorKey,
@@ -139,15 +145,22 @@ export function wirePostRevise(input: Readonly<{
             recordedAt: at,
             titleKey: latest.titleKey,
             titleParams: latest.titleParams as never,
-            detailRef: { ...latest.detailRef },
-            payload: {
-              ...payload,
+            detailRef: { ...latest.detailRef }
+          } as never, (latestPayload) => {
+            const base = latestPayload ?? payload
+            const basePost = typeof base.post === 'object' && base.post !== null ? base.post as Record<string, unknown> : {}
+            return {
+              ...base,
               // 读者原话逐字进记录（零处理），版本号一并记下。
               reader: { message: feedback },
               revise: { version, readerFeedback: feedback, review, ofVersion: latest.revision },
-              post: { ...(typeof payload.post === 'object' && payload.post !== null ? payload.post : {}), title, body }
+              post: { ...basePost, title, body }
             }
-          } as never)
+          }, {
+            fallbackRevision: version,
+            ...(input.log === undefined ? {} : { log: (event: string, fields?: Record<string, unknown>) => input.log?.('warn', event, fields) })
+          })
+          if (written === undefined) input.log?.('warn', 'post-revise-version-failed', { workKey, version })
         },
         ...(input.handoffRevision === undefined ? {} : {
           handoffRevision: async ({ version, title, body }) => {

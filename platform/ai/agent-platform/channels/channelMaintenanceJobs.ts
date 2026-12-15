@@ -16,17 +16,24 @@ import type { JobRuntime, ScheduledJobDefinition } from '@platform/jobs'
  */
 
 import { CHANNEL_DISPLAY_NAME, CHANNEL_TYPE_BY_ADAPTER_KEY } from '../../../channels/channelDisplayNames'
+import { CHANNEL_RESUME_LATE_RETRY_TICK_MS } from './channelStartupResumeLate'
 
 export const channelAdapterMaintenanceTypes = ['telegram', 'slack', 'lark', 'qq', 'discord', 'wechat'] as const
 export type ChannelAdapterMaintenanceType = (typeof channelAdapterMaintenanceTypes)[number]
 
 export const channelMaintenanceIntervalMs = 15 * 60_000
 export const channelDeliveryRetryIntervalMs = 30_000
+/**
+ * 启动恢复用尽之后的慢重试节奏。它比维护间隔短得多是**故意的**：这条链补的是「重启那一刻代理没就绪、
+ * 之后整晚没人再看一眼」——2026-12-15 代理比退避晚 23 秒回来，代价是两小时没有一条推送。
+ */
+export const channelStartupResumeRetryIntervalMs = CHANNEL_RESUME_LATE_RETRY_TICK_MS
 
 export const channelMaintenanceJobIds = {
   deliveryCleanup: 'platform.channelDeliveryCleanup',
   deliveryRetry: 'platform.channelDeliveryRetry',
   inboundRecovery: 'platform.channelInboundRecovery',
+  startupResume: 'platform.channelStartupResumeRetry',
   adapterMaintenance: (type: ChannelAdapterMaintenanceType) => `platform.channelRuntimeMaintenance.${type}`
 } as const
 
@@ -37,6 +44,11 @@ export type ChannelMaintenanceJobDependencies = {
   deliveryRetry: () => Promise<void>
   /** Reclaims expired inbound execution claims. */
   inboundRecovery: () => Promise<void>
+  /**
+   * 启动恢复退避用尽之后的慢重试：一分钟一次 tick，到点的通道才试一次。
+   * 没有待办时是一次纯本地读，不发请求。
+   */
+  startupResume: () => Promise<void>
   adapterMaintenance: Readonly<Record<ChannelAdapterMaintenanceType, () => void>>
 }
 
@@ -53,6 +65,9 @@ export function registerChannelMaintenanceJobHandlers(
   })
   jobRuntime.registerHandler(channelMaintenanceJobIds.inboundRecovery, async () => {
     await deps.inboundRecovery()
+  })
+  jobRuntime.registerHandler(channelMaintenanceJobIds.startupResume, async () => {
+    await deps.startupResume()
   })
   for (const type of channelAdapterMaintenanceTypes) {
     jobRuntime.registerHandler(channelMaintenanceJobIds.adapterMaintenance(type), async () => {
@@ -93,6 +108,15 @@ export function channelMaintenanceJobDefinitions(
       trigger: { kind: 'interval', intervalMs: channelMaintenanceIntervalMs, anchor: 'lastComplete' },
       payload: {}
     },
+    {
+      id: channelMaintenanceJobIds.startupResume,
+      owner: 'platform',
+      handlerId: channelMaintenanceJobIds.startupResume,
+      title: { 'zh-CN': '重试启动时没连上的通道', 'en-US': 'Retry channels that did not start at boot' },
+      audience: 'internal',
+      trigger: { kind: 'interval', intervalMs: channelStartupResumeRetryIntervalMs, anchor: 'lastComplete' },
+      payload: {}
+    },
     ...channelAdapterMaintenanceTypes.map((type): ScheduledJobDefinition => ({
       id: channelMaintenanceJobIds.adapterMaintenance(type),
       owner: 'platform' as const,
@@ -125,6 +149,7 @@ export function scheduleChannelMaintenanceJobs(
   deps.deliveryCleanup()
   void deps.deliveryRetry()
   void deps.inboundRecovery()
+  void deps.startupResume()
   for (const type of channelAdapterMaintenanceTypes) deps.adapterMaintenance[type]()
 
   const definitions = channelMaintenanceJobDefinitions(deps)

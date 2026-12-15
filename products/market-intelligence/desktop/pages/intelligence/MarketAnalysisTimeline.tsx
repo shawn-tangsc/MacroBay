@@ -88,19 +88,13 @@ export type MarketAnalysisTimelineText = AnalysisTimelineText & Readonly<{
   retryAnalysis: string
   /** Label of the control that puts an error banner away. */
   dismissError: string
-  /** Settings surface: the switch, the model, and the reasons a save was refused. */
+  /** Settings surface: the switch and the reason a save was refused. */
   settings: string
   settingsTitle: string
   analysisEnabled: string
   analysisEnabledHint: string
-  analysisModel: string
-  modelFollowDefault: string
-  /** Prefix for "this is the platform's default assistant model, not an explicit pick". */
-  followsDefaultPrefix: string
   enableAnalysis: string
   analysisOffHint: string
-  refusalModelUnconfigured: string
-  refusalModelUnavailable: string
   refusalFailed: string
   saving: string
   save: string
@@ -201,10 +195,7 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
   const masked = analysisEnabled === false
   const [settingsOpen, setSettingsOpen] = useState(false)
   const refusalText = (refusal: MarketAnalysisSettingsRefusal | undefined): string | undefined =>
-    refusal === 'model-unconfigured' ? text.refusalModelUnconfigured
-      : refusal === 'model-unavailable' ? text.refusalModelUnavailable
-        : refusal === 'failed' ? text.refusalFailed
-          : undefined
+    refusal === undefined ? undefined : text.refusalFailed
   // Eight at a time; reaching the end of what is shown brings the next eight in (instantly while the workspace still holds read nodes, by reading on once it does not).
   const [pagesSuccess, setPagesSuccess] = useState(1)
   const [pagesFailed, setPagesFailed] = useState(1)

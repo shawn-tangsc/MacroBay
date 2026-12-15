@@ -5,6 +5,8 @@ import { createWorkLogListQuery } from './workLogListQuery'
 import { workLogPolicy, workLogStatusesOf, zodiacActorKeys, type WorkLogActorStatus, type WorkLogEventKind, type WorkLogStatus, type ZodiacActorKey } from '../../../contracts/workLog'
 import { analysisConclusionRetentionPolicy } from '../retention/analysisConclusionRetention'
 import type { AnalysisBody } from '../analysis/analysisBodyRead'
+import type { AnalysisSessionSlot } from '../analysis/analysisSchedulePolicy'
+import { sessionSlotCatchUpOf } from '../analysis/triggerStatusProjection'
 import { marketStateDetailOf } from './marketStateDetailFacts'
 import type { WorkLogStore } from './workLogStore'
 
@@ -85,6 +87,11 @@ export type WorkLogListItem = Readonly<{
    * 旧记录没有这个字段——殿保持现在的显示，不编状态。
    */
   monitor?: WorkLogMonitor
+  /**
+   * 读口现算的格子（不进库）：目前只有酉鸡的 `lateCatchUp`——按**当前读者时区**算，
+   * 与时间轴同一函数。缺 `session`/`queuedAt` 的行没有这个字段，不把「算不出」当「准时」。
+   */
+  computedFields?: Readonly<Record<string, unknown>>
 }>
 
 export type WorkLogPage = Readonly<{
@@ -173,8 +180,24 @@ export function createWorkLogReader(
     analysisBody?: (detailRef: Readonly<Record<string, unknown>>) => AnalysisBody | undefined
     /** 深评转出判据；不接＝不知道，不画那一行。 */
     isDeepReviewTransferred?: (runId: string) => boolean
+    /**
+     * 读者时区（Chief 2026-12-15 拍口子）：殿行「迟到补跑」不落库，每次读按它现算。
+     * 不接＝算不出开盘时刻，那一格缺席（不知道 ≠ 准时）。
+     */
+    readerTimeZoneOf?: () => string
   }>
 ): WorkLogReaderWithBodyResolver {
+  /**
+   * 殿行的「迟到补跑」：库里只有 `session` + `queuedAt`（时区无关），这一格**每次读**按当前
+   * 读者时区现算，与时间轴同一函数。存储里的旧布尔一律忽略——现算覆盖存储（a0c3beec6 的存量行）。
+   */
+  function computedLateCatchUpOf(payload: Readonly<Record<string, unknown>>): boolean | undefined {
+    if (options?.readerTimeZoneOf === undefined) return undefined
+    const { session, queuedAt } = payload
+    if (typeof session !== 'string' || typeof queuedAt !== 'string') return undefined
+    // 认不出的场次由 `sessionSlotCatchUpOf` 自己返回 undefined（闭集查表），这里不猜。
+    return sessionSlotCatchUpOf(session as AnalysisSessionSlot, queuedAt, options.readerTimeZoneOf())?.slotDelayed
+  }
   /**
    * 状态条的一格 = 每只四个数（第 1 段，Chief 2026-12-11）：最近时刻、在干几条、今天几件、最近一件。
    *
@@ -351,7 +374,10 @@ export function createWorkLogReader(
   function itemOf(row: Record<string, unknown>): WorkLogListItem {
     const detailRef = parseJson(row.detail_ref_json)
     // 摘要：写侧写在 `payload_json.summary`；空串与旧行的 `{}` 一样当作「没有」。
-    const payload = parseJson(row.payload_json)
+    // 「迟到补跑」自 2026-12-15 起是读口现算：存量布尔（旧行）不再当真相，投影里先摘掉。
+    const payload = { ...parseJson(row.payload_json) }
+    delete payload.lateCatchUp
+    const lateCatchUp = computedLateCatchUpOf(payload)
     const summary = typeof payload.summary === 'string' && payload.summary.trim() !== '' ? payload.summary : undefined
     const tokens = tokensOf(payload)
     const monitor = monitorOf(payload)
@@ -377,6 +403,7 @@ export function createWorkLogReader(
       ...(ruleTrigger === undefined ? {} : { ruleTrigger }),
       ...(summary === undefined ? {} : { summary }),
       ...(Object.keys(payload).length === 0 ? {} : { payload }),
+      ...(lateCatchUp === undefined ? {} : { computedFields: { lateCatchUp } }),
       ...(tokens === undefined ? {} : { tokens }),
       ...(monitor === undefined ? {} : { monitor }),
       ...(options?.isDeepReviewTransferred !== undefined && typeof detailRef.runId === 'string' && detailRef.runId !== ''

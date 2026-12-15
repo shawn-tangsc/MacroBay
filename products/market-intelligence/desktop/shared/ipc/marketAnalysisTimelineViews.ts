@@ -112,7 +112,7 @@ export type MarketAnalysisTriggerStatus = Readonly<{
   triggerKey: string
   reasonCode: string
   decidedAt: string
-  /** Which open a session-slot run served, and whether it was caught up rather than on time. */
+  /** Which open a session-slot run served, and whether it started visibly late (a catch-up). */
   slotOpenAt?: string
   slotDelayed?: boolean
   /**
@@ -368,20 +368,17 @@ export type MarketAnalysisFailedRunDetail = Readonly<{
 
 export type MarketAnalysisRunDetail = MarketAnalysisTimelineDetail | MarketAnalysisFailedRunDetail
 
-/** The switches the panel owns: whether the capability runs, and the model it may call. */
+/** The switch the panel owns: whether the capability runs. */
 export type MarketAnalysisSettingsView = Readonly<{
   enabled: boolean
-  providerId: string
-  modelId: string
   updatedAt: string
 }>
 
-export type MarketAnalysisSettingsPatch = Readonly<{ enabled?: boolean; providerId?: string; modelId?: string }>
+export type MarketAnalysisSettingsPatch = Readonly<{ enabled?: boolean }>
 
 export type MarketAnalysisSettingsSaveResult =
   | { state: 'saved'; settings: MarketAnalysisSettingsView }
-  /** `analysis-model-unconfigured` / `analysis-model-unavailable` are answers, not failures. */
-  | { state: 'refused'; reason: 'model-unconfigured' | 'model-unavailable' | 'failed' }
+  | { state: 'refused'; reason: 'failed' }
 
 export type MarketAnalysisTimelineClient = Readonly<{
   getSettings: () => Promise<MarketAnalysisSettingsView | undefined>

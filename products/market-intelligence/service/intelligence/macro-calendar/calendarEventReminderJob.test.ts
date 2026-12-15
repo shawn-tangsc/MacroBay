@@ -287,6 +287,21 @@ describe('calendar reminder job', () => {
     expect(result.skipped['not-delivered']).toBe(1)
   })
 
+  it('同键已被平台合并（merged）→ 不写失败行（2026-12-15 那 9 条假失败的来源）', async () => {
+    // 单档 15 分钟窗连中三拍：第一拍真发出去并写了 `delivered`，第 2/3 拍平台判同键合并。
+    // 以前这里按 `push-not-attempted` 写 `failed`，一天多出 9 条假失败、把人往「播报坏了」带。
+    const { job, submit, recordBroadcast } = harness({ events: [event()] })
+    submit.mockResolvedValueOnce({
+      kind: 'merged', recordId: 'notification-1', occurrenceCount: 2, mergedEventTypes: [],
+      mergedBy: 'dedupe-key-matched'
+    } as never)
+    const result = await job.runOnce()
+    // 合并不是失败，也不是这一次的投递：既不写 `failed`，也不写 `delivered`。
+    expect(recordBroadcast).not.toHaveBeenCalled()
+    expect(result.submitted).toEqual([])
+    expect(result.skipped['not-delivered']).toBeUndefined()
+  })
+
   it('记录里的档位是殿上认得的名字，不是分钟数（2026-12-09 修的真身）', async () => {
     // 以前写 `String(offsetMinutes)`＝`60`，而殿上闭集只认 `24h/2h/1h/10min`，
     // 于是**所有自动播报行都落成 other**、档位这一列等于没有。这条钉住「写的是名字」。

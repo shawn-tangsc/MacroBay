@@ -1,4 +1,6 @@
 import type { NewsSentimentRecord } from '../schema/newsSentiment'
+import { itemIdOfStoryKey } from '../news-sentiment/newsSentimentStoryKey'
+import type { NewsSentimentTriggerInput } from './newsSentimentTriggerPolicy'
 
 /**
  * 「这次尝试那条新闻的最新判定」：按**归并键**（storyKey）读，与模块闸同一条链。
@@ -33,6 +35,12 @@ export function latestNewsSentimentForFreeze(deps: Readonly<{
       // 账本行在但查不到：自动那条路的装配错，保持 undefined（闸门会炸，那是对的）；
       // 只有「本来就没有账本行」的手动路径回落到条目级读取器。
       if (row === undefined) return undefined
+      // 没有归并键的新闻用条目级去重键（`item:<itemId>`）：读判定也得走条目级读口，
+      // 按 story_key 查必然落空（2026-12-16）。
+      if (row.changeHash.startsWith('item:')) {
+        const itemId = itemIdOfStoryKey(row.changeHash)
+        return itemId === undefined ? undefined : deps.fallback?.(itemId, deps.now())
+      }
       return byStoryKey(row.changeHash, deps.now())
     }
   }
@@ -52,20 +60,25 @@ export function newsSentimentForAttempt(deps: Readonly<{
   at: string
   getRow: (id: string) => { changeHash: string } | undefined
   byStoryKey?: (storyKey: string, asOf: string) => NewsSentimentRecord | undefined
-}>): Readonly<Pick<NewsSentimentRecord, 'engine' | 'impactGrade' | 'publishedAt' | 'storyKey' | 'deepRead'>> | 'missing' | undefined {
-  if (deps.byStoryKey === undefined) return undefined
+  /** 条目级读口：没有归并键的新闻用 `item:<itemId>` 去重键，按它取最新判定。 */
+  byItemId?: (itemId: string, asOf: string) => NewsSentimentRecord | undefined
+}>): NewsSentimentTriggerInput | 'missing' | undefined {
   const row = deps.getRow(deps.attemptLedgerId)
   if (row === undefined) return undefined
-  const record = deps.byStoryKey(row.changeHash, deps.at)
+  let record: NewsSentimentRecord | undefined
+  if (row.changeHash.startsWith('item:')) {
+    if (deps.byItemId === undefined) return undefined
+    const itemId = itemIdOfStoryKey(row.changeHash)
+    record = itemId === undefined ? undefined : deps.byItemId(itemId, deps.at)
+  } else {
+    if (deps.byStoryKey === undefined) return undefined
+    record = deps.byStoryKey(row.changeHash, deps.at)
+  }
   if (record === undefined) return 'missing'
   return {
     engine: record.engine,
-    // 判据是 GDELT 三字段的进列表门槛（用户 2026-12-13）；旧的 strength 三档已作废，不再往下传。
-    ...(record.impactGrade === undefined ? {} : { impactGrade: record.impactGrade }),
+    itemId: record.itemId,
     publishedAt: record.publishedAt,
-    ...(record.storyKey === undefined ? {} : { storyKey: record.storyKey }),
-    // 升级闸的判据必须在投影里：少了它，闸门只能看见强度，把「模型说值得深读」的路全部退回强度判据
-    // （2026-12-11 真库：deep_read=yes、strength=3 的记录被判 sentiment-below-strength）。
-    ...(record.deepRead === undefined ? {} : { deepRead: record.deepRead })
+    ...(record.storyKey === undefined ? {} : { storyKey: record.storyKey })
   }
 }

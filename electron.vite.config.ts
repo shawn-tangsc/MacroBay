@@ -8,6 +8,7 @@ export default defineConfig({
     resolve: {
       alias: {
         '@platform': resolve(__dirname, 'platform'),
+        '@data-capabilities': resolve(__dirname, 'data-capabilities'),
         '@products': resolve(__dirname, 'products')
       }
     },
@@ -55,6 +56,7 @@ export default defineConfig({
         // 与 tsconfig / vitest 的别名保持一致：`@renderer` = 渲染器源码根（renderer/src）。
         '@renderer': resolve(__dirname, 'apps/desktop-shell/src/renderer/src'),
         '@platform': resolve(__dirname, 'platform'),
+        '@data-capabilities': resolve(__dirname, 'data-capabilities'),
         '@products': resolve(__dirname, 'products'),
         // 打包用的图标只有一份：渲染层直接引它，不复制第二份（两份必然有一天不一致）。
         '@resources': resolve(__dirname, 'resources'),

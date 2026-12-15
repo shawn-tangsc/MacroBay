@@ -3,7 +3,10 @@ import type { DatabaseSync } from 'node:sqlite'
 import { type WebBackfillPushDeps, pushAfterFound } from './marketCalendarWebBackfillPush'
 import { tierOfMetricKey } from './marketCalendarReleaseGroups'
 import { nextConsensusAttemptAt } from './calendarTaskDurations'
-import { parseWebBackfillJson, type CalendarWebBackfillMeasure } from './macroCalendarWebBackfillValues'
+import { type CalendarWebBackfillMeasure } from './macroCalendarWebBackfillValues'
+import {
+  closeWebBackfillIfValuePresent, readCalendarValues, webBackfillHasMeasure
+} from './marketCalendarWebBackfillPresence'
 import {
   domainOfSourceUrl, dueWebBackfill, enqueueWebBackfill, ensureWebBackfillTables, nextWebBackfillAttemptAt,
   recordWebBackfillAttempt, webBackfillEligibility, webBackfillScope, writeWebBackfillValue,
@@ -67,6 +70,11 @@ export type { WebBackfillPushDeps } from './marketCalendarWebBackfillPush'
 export type WebBackfillTickOutcome = Readonly<{
   enqueued: number
   expired: number
+  /**
+   * **这一拍因「值已到」收口的行数**（2026-12-16）：入队时没值、值后来到了的行在这里被关掉，
+   * 不调 analyst、不写殿行。它不计入 `dispatched`——那一格只算真的派出去过的。
+   */
+  closed: number
   /** 这一 tick 派出去的那一条（没有可派的就没有这个键）。 */
   dispatched?: Readonly<{ valueKey: string; measure: CalendarWebBackfillMeasure
     result: 'found' | 'not-found' | 'failed' | 'rejected' | 'timeout' | 'no-means'
@@ -130,14 +138,8 @@ function candidatesOf(database: DatabaseSync, nowMs: number): readonly WebBackfi
     const releaseAt = row.scheduled_at === null || row.scheduled_at === undefined
       ? `${String(row.scheduled_date)}T00:00:00.000Z`
       : String(row.scheduled_at)
-    const values = readValues(row.values_json)
-    const backfill = parseWebBackfillJson(row.web_backfill_json)
-    /** 逐测度有没有值：共识看它自己那一格（标准行给了，或网上已经抓到），不看 `value_state`。 */
-    const hasMeasure = Object.freeze({
-      actual: (values.actual ?? '').trim() !== '' || backfill.actual !== undefined,
-      previous: (values.previous ?? '').trim() !== '' || backfill.previous !== undefined,
-      consensus: (values.consensus ?? '').trim() !== '' || backfill.consensus !== undefined
-    }) as Readonly<Record<'actual' | 'previous' | 'consensus', boolean>>
+    /** 逐测度有没有值：判据在 `webBackfillHasMeasure`（与派单前复核同一处）。 */
+    const hasMeasure = webBackfillHasMeasure(row.values_json, row.web_backfill_json)
     for (const measure of ['actual', 'previous', 'consensus'] as const) {
       const verdict = webBackfillEligibility({
         valueKey: `${countryCode}|${metricKey}|${String(row.period_key)}`, countryCode, metricKey,
@@ -158,16 +160,6 @@ function candidatesOf(database: DatabaseSync, nowMs: number): readonly WebBackfi
 
 const isEventType = (value: string): value is 'economic-indicator' | 'central-bank-activity' | 'financial-event' =>
   value === 'economic-indicator' || value === 'central-bank-activity' || value === 'financial-event'
-
-function readValues(raw: unknown): Readonly<Record<string, string>> {
-  if (typeof raw !== 'string') return {}
-  try {
-    const parsed: unknown = JSON.parse(raw)
-    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
-    return Object.fromEntries(Object.entries(parsed as Record<string, unknown>)
-      .filter((entry): entry is [string, string] => typeof entry[1] === 'string'))
-  } catch { return {} }
-}
 
 /** 满 24 小时的待跑行标 `expired`：**不再调用**。返回条数，供日志。 */
 export function expireWebBackfill(database: DatabaseSync, nowMs: number): number {
@@ -241,7 +233,7 @@ export async function runWebBackfillTick(
   const candidates = candidatesOf(database, nowMs)
   const enqueued = candidates.length === 0 ? 0 : enqueueWebBackfill(database, candidates)
   const expired = expireWebBackfill(database, nowMs)
-  const dispatched = await dispatchOne(database, nowMs, input)
+  const { first: dispatched, closed } = await dispatchOne(database, nowMs, input)
   if (dispatched !== undefined && input.workLog !== undefined) {
     await recordDispatchedAttempt({ workLog: input.workLog, dispatched, nowMs })
   }
@@ -249,9 +241,10 @@ export async function runWebBackfillTick(
    * 每拍一行队列自检（不改派单行为）：下一次「为什么一条没派」不用再靠人肉比对队列。
    */
   input.log?.('info', 'macro-calendar.web-backfill.queue', {
-    ...webBackfillQueueSnapshot(database, nowMs), dispatched: dispatched === undefined ? 0 : 1
+    ...webBackfillQueueSnapshot(database, nowMs), dispatched: dispatched === undefined ? 0 : 1,
+    ...(closed === 0 ? {} : { closed })
   })
-  return Object.freeze({ enqueued, expired, ...(dispatched === undefined ? {} : { dispatched }) })
+  return Object.freeze({ enqueued, expired, closed, ...(dispatched === undefined ? {} : { dispatched }) })
 }
 
 async function dispatchOne(
@@ -261,11 +254,23 @@ async function dispatchOne(
     requestGroup?: ManualEvidenceGroupPort
     log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void }>
     & WebBackfillPushDeps
-): Promise<NonNullable<WebBackfillTickOutcome['dispatched']> | undefined> {
+): Promise<Readonly<{ first?: NonNullable<WebBackfillTickOutcome['dispatched']>; closed: number }>> {
   // 上限是**策略常量**（默认 1）：这是「一次只放一条」的唯一开关，调大就是并发轰炸。
   const due = dueWebBackfill(database, nowMs).slice(0, webBackfillDispatchPolicy.maximumPerTick)
   let first: NonNullable<WebBackfillTickOutcome['dispatched']> | undefined
+  const closedRef = { count: 0 } // 认领之后那一次收口在 dispatchRow 里，两边数进同一个数
   for (const row of due) {
+    /**
+     * **派单前复核「值是不是已经到了」**（2026-12-16 真机两条假失败）：入队时没值、值后来到了，
+     * 以前这一行照样每小时派 analyst 上网找，找不到就写一行失败。收口发生在建群/开上下文之前，
+     * 所以一条没值的活也不会留下空群或空会话。
+     */
+    if (closeWebBackfillIfValuePresent(database, row)) {
+      closedRef.count += 1
+      input.log?.('info', 'macro-calendar.web-backfill.value-present-closed',
+        { valueKey: row.valueKey, measure: row.measure, stage: 'due' })
+      continue
+    }
     /**
      * 后台自动派单**默认不建群**（用户 2026-12-12：一小时六拍会把侧栏撑满，群里也没有活人交接）。
      * 开关只在 `calendarEvidenceGroupPolicy.groupsForScheduledBackfill` 一处；开着但没接线只落一行日志，
@@ -286,14 +291,14 @@ async function dispatchOne(
     }
     // 派单当场开的上下文由 `dispatchRow` 写进这个盒子（它知道 claim 成没成），取件处一次带上。
     const part: { sessionId?: string } = {}
-    const outcome = await dispatchRow(database, row, nowMs, input, part)
+    const outcome = await dispatchRow(database, row, nowMs, input, part, closedRef)
     if (outcome !== undefined && first === undefined) {
       first = Object.freeze({ ...outcome,
         ...(groupName === undefined ? {} : { groupName }),
         ...(part.sessionId === undefined ? {} : { sessionId: part.sessionId }) })
     }
   }
-  return first
+  return Object.freeze({ ...(first === undefined ? {} : { first }), closed: closedRef.count })
 }
 
 async function dispatchRow(
@@ -305,7 +310,8 @@ async function dispatchRow(
     requestGroup?: ManualEvidenceGroupPort
     log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void }>
     & WebBackfillPushDeps & Readonly<{ workLog?: Readonly<{ evidencePart?: EvidencePartPorts }> }>,
-  part: { sessionId?: string }
+  part: { sessionId?: string },
+  closedRef: { count: number }
 ): Promise<NonNullable<WebBackfillTickOutcome['dispatched']> | undefined> {
   /**
    * **小弟先报到**（2026-12-10「派了等于没派」）：同一条任务复用同一个小弟（任务键＝`补什么|事件键`，
@@ -328,6 +334,16 @@ async function dispatchRow(
     where value_key = ? and measure = ? and status = 'pending'`)
     .run(new Date(nowMs).toISOString(), row.valueKey, row.measure).changes
   if (Number(claimed) !== 1) return undefined
+  /**
+   * **认领之后再复核一次**（2026-12-16）：扫描与认领之间值可能刚到（并发 / 重试）。
+   * 这一支不写殿行、不记尝试——它连分析师都没调；任务链保持原样，等下一次真正的尝试或 24 小时收期。
+   */
+  if (closeWebBackfillIfValuePresent(database, row, ['running'])) {
+    closedRef.count += 1
+    input.log?.('info', 'macro-calendar.web-backfill.value-present-closed',
+      { valueKey: row.valueKey, measure: row.measure, stage: 'claimed' })
+    return undefined
+  }
   /**
    * **只在真派出去这一刻开上下文**（架构师 2026-12-12，规范 §3.6）：claim 成功才算真派出去；
    * not-due / 过期 / 被硬闸挡下的行根本走不到这里，所以不会开出空房。
@@ -476,7 +492,7 @@ Readonly<{ previous?: string; consensus?: string }> {
   const row = database.prepare(`select values_json from ${calendarStandardTablePolicy.eventsTable}
     where country_code = ? and metric_key = ? and period_key = ? order by scheduled_date desc limit 1`)
     .get(identity.country, identity.metric, identity.period) as { values_json?: unknown } | undefined
-  const values = readValues(row?.values_json)
+  const values = readCalendarValues(row?.values_json)
   return Object.freeze({
     ...(values.previous === undefined ? {} : { previous: values.previous }),
     ...(values.consensus === undefined ? {} : { consensus: values.consensus })

@@ -327,6 +327,7 @@ export function createWorkLogWritePoints(input: Readonly<{
     // 内容（六个分支 + 这一次花多少）都在 `workLogRunContent`：这里只取结果，判据不在这里。
     const content = runContentOf({
       database, runId, status: event.status, triggerKey: run.triggerKey,
+      queuedAt: run.queuedAt,
       ...(newsJudgementOf === undefined ? {} : { newsJudgementOf }),
       ...(runUsagesOf === undefined ? {} : { runUsagesOf })
     })
@@ -395,6 +396,8 @@ export function createWorkLogWritePoints(input: Readonly<{
         recordedAt: endedAt,
         extra: {
           ...(failureCode === undefined ? {} : { failureCode }),
+          // 细原因码也进指针（2026-12-16）：殿行原来只读粗码，落到「未记录原因」。翻译归上屏那层。
+          ...(failureDetailCode === undefined || failureDetailCode === null ? {} : { failureDetailCode }),
           ...(reconciled ? { reconciled: true } : {})
         }
       })

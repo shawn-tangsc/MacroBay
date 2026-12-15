@@ -10,7 +10,7 @@ import { newsPushGateOf } from './analysisNewsPushGate'
  *
  * 守三件能反向变红的事：
  * 1. 三字段缺 → `magnitude-absent`（不是「不够格」：不知道与没过闸要分开查）；
- * 2. 没过闸 → `gate-not-met`；`magnitude ≥ 7` 但 `sensitivity` 不是 high 也不推；
+ * 2. 没过闸 → `gate-not-met`；分数够但 `sensitivity` 为低也不推；
  * 3. 阈值只有一处：这个文件里不许出现 3 / 7 / 9 的字面比较。
  */
 describe('newsPushGateOf', () => {
@@ -23,12 +23,12 @@ describe('newsPushGateOf', () => {
 
   it('有量级但没过闸：gate-not-met（含「重大但市场无感」）', () => {
     expect(newsPushGateOf({ score: 17, magnitude: 6,sensitivity: 'high' })).toEqual({ push: false, reason: 'gate-not-met' })
-    expect(newsPushGateOf({ score: 24, magnitude: 7,sensitivity: 'medium' })).toEqual({ push: false, reason: 'gate-not-met' })
     expect(newsPushGateOf({ score: 24, magnitude: 7,sensitivity: 'low' })).toEqual({ push: false, reason: 'gate-not-met' })
   })
 
-  it('重大以上且市场会重估：推', () => {
+  it('重大以上且市场敏感度为高或中：推', () => {
     expect(newsPushGateOf({ score: 24, magnitude: 7,sensitivity: 'high' })).toEqual({ push: true })
+    expect(newsPushGateOf({ score: 24, magnitude: 7,sensitivity: 'medium' })).toEqual({ push: true })
     expect(newsPushGateOf({ score: 30, magnitude: 10,sensitivity: 'high' })).toEqual({ push: true })
   })
 

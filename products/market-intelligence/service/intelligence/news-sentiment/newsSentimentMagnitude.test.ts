@@ -60,9 +60,10 @@ describe('量级清单与闸门', () => {
     expect(entersList({ score: 8 })).toBe(true)
   })
 
-  it('推手机：score ≥ 24 且 sensitivity = high（缺一不推）', () => {
+  it('推手机：score ≥ 24 且 sensitivity 为高或中（缺一不推）', () => {
     expect(deservesPush({ score: 24, sensitivity: 'high' })).toBe(true)
-    expect(deservesPush({ score: 24, sensitivity: 'medium' })).toBe(false)
+    expect(deservesPush({ score: 24, sensitivity: 'medium' })).toBe(true)
+    expect(deservesPush({ score: 24, sensitivity: 'low' })).toBe(false)
     expect(deservesPush({ score: 23, sensitivity: 'high' })).toBe(false)
   })
 
@@ -80,6 +81,6 @@ describe('量级清单与闸门', () => {
   })
 
   it('阈值只在这一处：8 / 24 / 33，单位是清单总分（改数字即红）', () => {
-    expect(NEWS_GATE_THRESHOLDS).toEqual({ entersList: 8, deservesPush: 24, deepReviewCandidate: 33 })
+    expect(NEWS_GATE_THRESHOLDS).toEqual({ entersList: 8, deservesPush: 24, pushSensitivities: ['high', 'medium'], deepReviewCandidate: 33 })
   })
 })

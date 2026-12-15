@@ -30,8 +30,6 @@ import type { PreparationDependencies } from './analysisSnapshotPreparation'
  */
 export type NewsInterpretationEndpointDependencies = PreparationDependencies & Readonly<{
   isEnabled: () => Promise<boolean>
-  /** 模型是否已配置（provider + model）。与开关分开判：两种「没就绪」读者的下一步不同。 */
-  hasModel: () => Promise<boolean>
   ensureGroup: (itemId: string) => Promise<EventGroup | undefined>
   enqueue: (input: EnqueueAnalysisRunInput) => Promise<EnqueueAnalysisRunOutcome>
   /**
@@ -81,7 +79,6 @@ export function createNewsInterpretationEndpoints(deps: NewsInterpretationEndpoi
       }
     }
     if (!await deps.isEnabled()) return { state: 'not-ready', itemId, failureCode: NEWS_INTERPRETATION_FAILURE_CODES.notEnabled }
-    if (!await deps.hasModel()) return { state: 'not-ready', itemId, failureCode: NEWS_INTERPRETATION_FAILURE_CODES.providerNotReady }
 
     // 先确保事件组存在：当前证据指纹是按组算的，第一次点这条时还没有组，先建组才能判断
     // 「这条新闻此刻能不能建出可引用的证据」，也才能在排运行之前 fail-closed。

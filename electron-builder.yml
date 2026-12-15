@@ -44,8 +44,22 @@ extraResources:
   # 团队形态（ds-bot）：由 `node scripts/release/stage-bypass-dsbot.mjs --dest build/bypass-dsh`
   # 预先 stage 到 build/ 下（含 LICENSE，Apache-2.0 必须随分发保留）。开关关着时运行期不接管，
   # 但文件随包走——「产品内置」要求包里先有它。
-  - from: build/bypass-dsh/ds-bot
-    to: bypass-dsh/ds-bot
+  #
+  # 来源是 `build/bypass-dsh`（整目录），不是 `build/bypass-dsh/ds-bot`：app-builder-lib 的
+  # createFilter 会把**来源根目录正下方**的 `node_modules` 整棵过滤掉（`relative === "node_modules"`），
+  # 所以写 `from: build/bypass-dsh/ds-bot` 时 `ds-bot/node_modules` 会被丢掉，包里只剩 package.json
+  # （0.5.0 的 macOS 作业就红在这里）。改成上一层后 `ds-bot/node_modules` 是嵌套路径，不会被过滤，
+  # 产物落点仍是 `bypass-dsh/ds-bot`，`platform/desktop/main/bypassEmbed/bypassEmbedDsBotInstall.ts`
+  # 与 release.yml 里的断言路径都不用动。
+  - from: build/bypass-dsh
+    to: bypass-dsh
+  # 角色头像素材（小道童 / 祖师爷 / 十二生肖）：运行时按 `assets/brand/<file>` 的相对路径读——
+  # 开发期基址是仓库根，打包后基址是 `process.resourcesPath`。整目录只有 636 KB 且全是品牌素材；
+  # 用 filter 只挑那几张，等于再写一份「有哪些头像」的清单，新增一只角色时就会「头像静默退回图形」
+  # ——正是 0.5.1 里那个缺陷的形状。落点与运行时相对路径一字不差，
+  # `scripts/release/brand-avatar-packaging.test.mjs` 钉住。
+  - from: assets/brand
+    to: assets/brand
 
 # No native modules are rebuilt: the app uses Node built-ins only (node:sqlite).
 npmRebuild: false

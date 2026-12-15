@@ -10,10 +10,16 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { forgetGroupTaskRoomsForTest, setGroupTaskRooms } from '@platform/desktop/main/bypassEmbed/bypassEmbedGroupTaskRooms'
 import type { HostRoomClient } from '@platform/desktop/main/bypassEmbed/bypassEmbedHostRooms'
+import {
+  postRevisionDraftOf,
+  recordPostRevisionChannel,
+  recordPostRevisionDelivery
+} from '@platform/desktop/main/bypassEmbed/bypassEmbedPostGenerationRunner'
 
 import { workLogPolicy } from '../../../contracts/workLog'
 import { createWorkLogStore } from '../store/workLogStore'
 import { createPostGenerationRunner, reviewVerdictOf } from './postGenerationWorkflow'
+import { registerPostRecordReader } from './registerPostRecordReader'
 import { planFormOf, prepOfCardAndOutline } from './postGenerationTraceFields'
 
 /**
@@ -1012,5 +1018,58 @@ describe('祖师爷不进生成群（查找走记录，不靠进群）', () => {
     const source = readFileSync(join(__dirname, 'postGenerationWorkflow.ts'), 'utf8')
     // 只有「不拉它进群」这一条成立，才谈得上「靠记录找」。写进成员表就会多一只吃上下文的。
     expect(source).not.toContain('CHANNEL_BOT_NAME')
+  })
+})
+
+/**
+ * 同一份记录多个写者（2026-12-15 真机）：改版在第 24 版记下频道，0.8 秒后仍在跑的生成工作流
+ * 用自己内存里的 run 快照重拼整份 payload 写了第 25 版，`reviseChannel`（连 `revise`）被冲掉——
+ * 第 28 版审过了却发不回读者频道（publish_revision 回「这一单没记频道」）。
+ *
+ * 判据：① 工作流后写的版本，必须保留别人刚写进最新一版的键；② 反过来，改版写者后写时
+ * 也不能把工作流的字段（news／steps／plan）冲掉。
+ */
+describe('同一份记录多写者：写这一刻以最新一版为底合并', () => {
+  it('改版记了频道 → 生成工作流再写一版 → publish_revision 读到的 draft 仍有 conversationKey', async () => {
+    const { db, store } = seededStore()
+    registerPostRecordReader({ workLog: store })
+    const rooms = fakeRooms(1)
+    const progressOf = rooms.client.progress
+    let recorded = false
+    setGroupTaskRooms({
+      ...rooms.client,
+      progress: async (roomId: string) => {
+        if (!recorded) {
+          const row = db.prepare(`select work_key from ${workLogPolicy.table} order by seq limit 1`).get() as { work_key?: string } | undefined
+          if (row?.work_key !== undefined) {
+            recorded = true
+            // 与真机同一条路：频道回合里 revise_post 把这单的 conversationKey 记进当前版本。
+            recordPostRevisionChannel(row.work_key, { conversationKey: 'conv-777' })
+          }
+        }
+        return progressOf(roomId)
+      }
+    })
+    const runner = createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read', material })
+    const result = await runner()
+    expect(result.ok, result.detail).toBe(true)
+    expect(recorded, '用例没能在工作流跑到一半时记下频道').toBe(true)
+
+    const rows = db.prepare(`select work_key from ${workLogPolicy.table} order by seq`).all() as { work_key: string }[]
+    const workKey = rows[0]!.work_key
+    // 改前红：工作流后续几版把 reviseChannel 冲掉 → draft 没有 conversationKey，改版发不回去。
+    expect(postRevisionDraftOf(workKey)?.conversationKey).toBe('conv-777')
+
+    // 反方向：改版投递再写一版，工作流字段一个都不许丢。
+    recordPostRevisionDelivery(workKey, 'sent')
+    const latest = db.prepare(
+      `select payload_json from ${workLogPolicy.table} where work_key = ? order by seq desc limit 1`
+    ).get(workKey) as { payload_json: string }
+    const payload = JSON.parse(latest.payload_json) as Record<string, unknown>
+    expect((payload.news as Record<string, unknown>).itemId).toBe('news-1')
+    expect(Array.isArray(payload.steps) ? (payload.steps as unknown[]).length : -1).toBe(11)
+    expect((payload.plan as Record<string, unknown>).form).toBe('opinion-comment')
+    expect((payload.revise as Record<string, unknown>).delivery).toMatchObject({ state: 'sent' })
+    expect((payload.reviseChannel as Record<string, unknown>).conversationKey).toBe('conv-777')
   })
 })

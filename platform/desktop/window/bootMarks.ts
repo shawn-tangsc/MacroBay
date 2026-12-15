@@ -27,3 +27,14 @@ export function markBoot(mark: string): void {
   }
   console.info(`[boot.mark] ${mark} at=${at}`)
 }
+
+/**
+ * 引导链的**逐步打点**（同样是纯观测，不决定任何先后）：`boot.step:<step>:<phase>`。
+ *
+ * 为什么另立一个名字：`boot.mark` 是时间线（`app.ready` / `window-created` / `renderer-loaded`），
+ * 卡住时只知道「停在两段之间」；`boot.step` 是链上每一步的进入与离开，卡住时**最后一条就是那一步**。
+ * 2026-12-16 的两次安装包黑屏，两次都停在「到底卡在哪一步」这个问题上。
+ */
+export function markBootStep(step: string, phase: 'start' | 'done' | 'failed'): void {
+  markBoot(`boot.step:${step}:${phase}`)
+}

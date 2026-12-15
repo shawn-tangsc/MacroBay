@@ -579,3 +579,44 @@ describe('perfProbe 开关：开发期默认开、打包版默认关、env 可�
     expect(perfProbeEnabled({ MACROBAY_BYPASS_PERF_PROBE: '0' }, false)).toBe(false)
   })
 })
+
+describe('没配模型时不允许打开嵌入页', () => {
+  it('attach / retry 都返回 model-credential-missing，且不创建视图', async () => {
+    const window = fakeWindow()
+    const view = fakeView()
+    const createView = vi.fn(() => view as never)
+    const host = createBypassEmbedHost({
+      window: window as never,
+      process: readyProcess(),
+      createView,
+      modelReady: async () => false
+    })
+
+    await expect(host.attach({ x: 0, y: 0, width: 800, height: 600 })).resolves.toEqual({
+      status: 'failed',
+      reason: 'model-credential-missing'
+    })
+    await expect(host.retry({ x: 0, y: 0, width: 800, height: 600 })).resolves.toEqual({
+      status: 'failed',
+      reason: 'model-credential-missing'
+    })
+    expect(createView).not.toHaveBeenCalled()
+    expect(view.webContents.loadURL).not.toHaveBeenCalled()
+  })
+
+  it('配好模型后 attach 正常打开', async () => {
+    const window = fakeWindow()
+    const view = fakeView()
+    const createView = vi.fn(() => view as never)
+    const host = createBypassEmbedHost({
+      window: window as never,
+      process: readyProcess(),
+      createView,
+      modelReady: async () => true
+    })
+
+    await expect(host.attach({ x: 0, y: 0, width: 800, height: 600 })).resolves.toEqual({ status: 'ready' })
+    expect(createView).toHaveBeenCalledTimes(1)
+    expect(view.webContents.loadURL).toHaveBeenCalled()
+  })
+})

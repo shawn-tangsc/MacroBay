@@ -11,8 +11,11 @@
  *   按「发出去过」算（把「拿不到」说成「没有」是红线）。
  *
  * 其余一律算没发到：`failed`（含 `channel-rejected`）、`queued`（退避隔离，这一跳没调用）、
- * 没有 `push` 字段（这一档根本没排手机）、以及被拒/合并/让渡这几类回执。
+ * 没有 `push` 字段（这一档根本没排手机）、以及被拒/让渡/折叠这几类回执。
  * 理由原样带回，供调用点记具名原因——不写「没有播报」。
+ *
+ * **合并（`merged`）自成一档**（2026-12-15）：同键已由前一次提交处理，这一次既没发也没失败，
+ * 返回 `merged: true`，调用点两边都不写。
  */
 export type CalendarBroadcastDelivery = Readonly<{
   /** 手机那一跳被通道受理了。 */
@@ -21,6 +24,14 @@ export type CalendarBroadcastDelivery = Readonly<{
   reason?: string
   /** 记录上的投递状态词（`sent-accepted` / `failed` / `queued` …），排障用。 */
   state?: string
+  /**
+   * **平台判同键合并**（2026-12-15）：这条键已经由前一次提交处理过，这一次没有新的手机消息。
+   *
+   * 它既不是「发到了」（这次不是它发的），也不是「没发出去」（并没有哪一步失败）——
+   * 所以调用点既不写 `delivered` 行、也不写 `failed` 行。2026-12-15 之前这里落到
+   * `push-not-attempted`，单档 15 分钟窗连中三拍就写出 9 条假失败。
+   */
+  merged?: boolean
 }>
 
 type SubmitReceipt = Readonly<{
@@ -38,6 +49,8 @@ export function calendarBroadcastDelivery(outcome: unknown): CalendarBroadcastDe
   }
   if (receipt.kind === 'delegated') return { delivered: false, reason: 'delegated' }
   if (receipt.kind === 'collapsed') return { delivered: false, reason: 'collapsed' }
+  // 合并：同键已由前一次提交处理（普通合并不带投递——旧记录的投递是历史，不是这次的结果）。
+  if (receipt.kind === 'merged') return { delivered: false, merged: true, reason: 'dedupe-key-merged' }
   const push = receipt.delivery?.push
   if (push?.state === undefined) return { delivered: false, reason: 'push-not-attempted' }
   if (push.state === 'sent-accepted' || push.state === 'sent-unconfirmed') {

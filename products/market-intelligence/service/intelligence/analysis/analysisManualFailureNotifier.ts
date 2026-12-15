@@ -68,6 +68,24 @@ const REASON_COPY: Readonly<Record<string, ReasonCopy>> = Object.freeze({
     'zh-CN': '网络还没就绪，稍后重试',
     'en-US': 'the network was not ready; try again shortly'
   },
+  // 本地模型服务（DSH 子进程）这一层没接住请求：请求根本没发出去。
+  // 2026-12-16 真机：启动超时误杀子进程后，所有分析落这两个码，读者面却只剩「未记录原因」。
+  'dsh-run-not-started': {
+    'zh-CN': '本地模型服务没接住这次请求，稍后重试',
+    'en-US': 'the local model service did not take the request; try again shortly'
+  },
+  'dsh-transport-error': {
+    'zh-CN': '连不上本地模型服务（它没在运行），稍后重试',
+    'en-US': 'the local model service was not running; try again shortly'
+  },
+  'dsh-not-ready': {
+    'zh-CN': '本地模型服务还没起来，稍后重试',
+    'en-US': 'the local model service was still starting; try again shortly'
+  },
+  'dsh-unavailable': {
+    'zh-CN': '本地模型服务没在运行，稍后重试',
+    'en-US': 'the local model service was not running; try again shortly'
+  },
   'provider-other': {
     'zh-CN': '模型服务返回了错误',
     'en-US': 'the model service returned an error'

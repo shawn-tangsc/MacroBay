@@ -15,7 +15,8 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import type { DsBotRosterPlan, RosterMap, RosterOutcome } from './bypassEmbedDsBotRoster'
+import { CHANNEL_BOT_SKILL_DIRS, type ChannelBotSpec } from './bypassEmbedDsBotChannelBot'
+import { CHANNEL_BOT_PRESET_ID, type RosterMap, type RosterOutcome } from './bypassEmbedDsBotRoster'
 import { readCapabilityLibrary } from './bypassEmbedDsBotState'
 
 export type SkillMountWork = Readonly<{
@@ -26,6 +27,25 @@ export type SkillMountWork = Readonly<{
 }>
 
 export type SkillPlan = Readonly<{ id: string; name: string; skillDirs: readonly string[] }>
+
+/** 只要 id / name / skillDirs 三样：花名册计划与频道 bot 的轻量计划都满足。 */
+export type RosterSkillPlan = Readonly<{ id: string; name: string; skillDirs?: readonly string[] }>
+
+/** 祖师爷的轻量技能计划（它不在花名册 plans 里，走单独的建法）。 */
+export function channelBotSkillPlan(channelBot: ChannelBotSpec | undefined): RosterSkillPlan | undefined {
+  if (channelBot === undefined) return undefined
+  const dirs = channelBot.skillDirs ?? CHANNEL_BOT_SKILL_DIRS
+  return dirs.length === 0 ? undefined : { id: CHANNEL_BOT_PRESET_ID, name: channelBot.name, skillDirs: dirs }
+}
+
+/** 花名册计划 + 祖师爷（若有技能）：提前返回与挂载都用这一份，别两处各算一遍。 */
+export function skillPlansWithChannel(
+  plans: readonly RosterSkillPlan[],
+  channelBot: ChannelBotSpec | undefined
+): readonly RosterSkillPlan[] {
+  const channelPlan = channelBotSkillPlan(channelBot)
+  return channelPlan === undefined ? plans : [...plans, channelPlan]
+}
 
 export type SkillTarget = Readonly<{
   id: string
@@ -132,9 +152,9 @@ export type SkillMountOutcome = Readonly<{
  * 「待建角色也带技能」也算要——新建出来的 bot 还没有能力，挂载那一步会给它挂上。
  */
 export function skillMountNeeded(input: {
-  plans: readonly DsBotRosterPlan[]
+  plans: readonly RosterSkillPlan[]
   bots: ReadonlyArray<{ id: string; name: string; capabilities?: readonly string[] }>
-  pendingPlans?: readonly DsBotRosterPlan[]
+  pendingPlans?: readonly RosterSkillPlan[]
   skillsRoot?: string
   dshHome?: string
   rosterMap?: RosterMap
@@ -158,7 +178,7 @@ export function skillMountNeeded(input: {
  * （调用方据此停手，与其它 roster 步骤同一套失败口径）。
  */
 export async function mountRosterSkills(input: {
-  plans: readonly DsBotRosterPlan[]
+  plans: readonly RosterSkillPlan[]
   bots: ReadonlyArray<{ id: string; name: string; capabilities?: readonly string[] }>
   skillsRoot?: string
   dshHome?: string
@@ -186,6 +206,41 @@ export async function mountRosterSkills(input: {
   }
   input.log?.('bypass.skills.mounted', { saved: mounted.saved.length, attached: mounted.attached.length })
   return true
+}
+
+/**
+ * 祖师爷的技能要等它建出来（或确认已存在）之后才能按 id 挂：
+ * save 在常规挂载那一步可能已做，attach 必须在这一步之后。
+ */
+export async function mountChannelBotSkills(input: {
+  channelBot?: ChannelBotSpec
+  existing: ReadonlyArray<{ id: string; name: string }>
+  liveBots: Array<{ id: string; name: string; capabilities?: readonly string[] }>
+  created: ReadonlyArray<{ id: string; botId: string }>
+  skillsRoot?: string
+  dshHome?: string
+  rosterMap?: RosterMap
+  post: (endpoint: string, payload: Record<string, unknown>) => Promise<Response | null>
+  log?: (event: string, fields?: Record<string, unknown>) => void
+  outcome: RosterOutcome
+}): Promise<boolean> {
+  const plan = channelBotSkillPlan(input.channelBot)
+  if (plan === undefined || input.channelBot === undefined) return true
+  const botId = input.created.find((entry) => entry.id === CHANNEL_BOT_PRESET_ID)?.botId
+    ?? input.existing.find((bot) => bot.name === input.channelBot!.name)?.id
+  if (botId !== undefined && !input.liveBots.some((bot) => bot.id === botId)) {
+    input.liveBots.push({ id: botId, name: input.channelBot.name, capabilities: [] })
+  }
+  return mountRosterSkills({
+    plans: [plan],
+    bots: input.liveBots,
+    skillsRoot: input.skillsRoot,
+    dshHome: input.dshHome,
+    rosterMap: input.rosterMap,
+    post: input.post,
+    log: input.log,
+    outcome: input.outcome
+  })
 }
 
 /**

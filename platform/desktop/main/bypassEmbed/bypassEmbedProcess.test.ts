@@ -49,6 +49,14 @@ function testConfig(root: string): ReturnType<typeof resolveBypassEmbedConfig> {
   })
 }
 
+
+/**
+ * 预置那一步现在是 `await` 的（`bypassEmbedStartPreparation`）：spawn 落在微任务之后。
+ * 用例里「start 之后立刻 emit 地址」的写法先让一个宏任务过去，进程才真的被起出来。
+ * 这是对**时序**的等待，不是对结果的放宽：地址行到得晚于进程，本来就不可能更早。
+ */
+const tick = (): Promise<void> => new Promise((resolve) => { setTimeout(resolve, 0) })
+
 const roots: string[] = []
 function tempRoot(): string {
   const dir = mkdtempSync(join(tmpdir(), 'mb-bypass-'))
@@ -60,12 +68,15 @@ afterEach(() => {
   for (const dir of roots.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
-function make(input: { root: string; spawn: BypassEmbedProcessDeps['spawn']; readProcess?: BypassEmbedProcessDeps['readProcess']; kill?: BypassEmbedProcessDeps['kill']; timeoutMs?: number; resolveCredential?: () => Promise<{ ok: true; env: Readonly<Record<string, string>> } | { ok: false; snapshot: unknown }>; sweepOrphans?: () => void; resolveProxy?: () => Promise<{ decision: { kind: 'direct' } | { kind: 'proxy'; url: string }; bypassRules: string } | null>; sharedWritingBlock?: string; presetsFailure?: (reason: string) => void }) {
+function make(input: { root: string; spawn: BypassEmbedProcessDeps['spawn']; readProcess?: BypassEmbedProcessDeps['readProcess']; kill?: BypassEmbedProcessDeps['kill']; now?: () => number; timeoutMs?: number; autostartDelayMs?: number; onLog?: (event: string, fields?: Record<string, unknown>) => void; onReady?: (info: { url: string; port: number }) => void; resolveCredential?: () => Promise<{ ok: true; env: Readonly<Record<string, string>> } | { ok: false; snapshot: unknown }>; sweepOrphans?: () => void; resolveProxy?: () => Promise<{ decision: { kind: 'direct' } | { kind: 'proxy'; url: string }; bypassRules: string } | null>; sharedWritingBlock?: string; presetsFailure?: (reason: string) => void }) {
   const config = { ...testConfig(input.root), startTimeoutMs: input.timeoutMs ?? 200 }
   const kills: Array<{ pid: number; signal: string }> = []
   const process = createBypassEmbedProcess({
     config,
     killGraceMs: 5,
+    ...(input.autostartDelayMs === undefined ? {} : { autostartDelayMs: input.autostartDelayMs }),
+    ...(input.onLog === undefined ? {} : { onLog: input.onLog }),
+    ...(input.onReady === undefined ? {} : { onReady: input.onReady }),
     ...(input.resolveCredential === undefined ? {} : { resolveCredential: input.resolveCredential }),
     ...(input.sweepOrphans === undefined ? {} : { sweepOrphans: input.sweepOrphans }),
     ...(input.resolveProxy === undefined ? {} : { resolveProxy: input.resolveProxy }),
@@ -75,7 +86,7 @@ function make(input: { root: string; spawn: BypassEmbedProcessDeps['spawn']; rea
       spawn: input.spawn,
       readProcess: input.readProcess ?? (() => ({ command: 'x', startedAt: 'y' })),
       kill: input.kill ?? ((pid, signal) => { kills.push({ pid, signal }) }),
-      now: () => 0
+      now: input.now ?? (() => 0)
     }
   })
   return { process, config, kills }
@@ -92,6 +103,7 @@ describe('旁路进程：把观潮的代理如实传下去', () => {
       resolveProxy: async () => ({ decision: { kind: 'proxy', url: 'http://127.0.0.1:7888' }, bypassRules: '*.internal' })
     })
     const pending = process.start()
+    await tick()
     await vi.waitFor(() => expect(spawn).toHaveBeenCalledTimes(1))
     child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5040/?token=t\\n'))
     await pending
@@ -126,6 +138,7 @@ describe('旁路进程：起之前写入内置智能体', () => {
       sharedWritingBlock: marker
     })
     const pending = process.start()
+    await tick()
     child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5060/?token=t\\n'))
     await pending
     const patch = readFileSync(join(config.root, 'dsh-home', 'profiles', 'web', 'cordis.patch.yml'), 'utf8')
@@ -150,6 +163,7 @@ describe('旁路进程：拿不到共用写法就不写预置', () => {
       presetsFailure: failure
     })
     const pending = process.start()
+    await tick()
     child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5061/?token=t\\n'))
     await pending
     const patchFile = join(config.root, 'dsh-home', 'profiles', 'web', 'cordis.patch.yml')
@@ -165,7 +179,9 @@ describe('旁路进程：单飞（一次打开只许一个子进程）', () => {
     const { process } = make({ root: tempRoot(), spawn: spawn as unknown as BypassEmbedProcessDeps['spawn'] })
     // 关键：**不 await 第一个**就发第二个——这正是真机里的形状（两次 attach 前后脚到）。
     const first = process.start()
+    await tick()
     const second = process.start()
+    await tick()
     expect(spawn).toHaveBeenCalledTimes(1)
     child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5050/?token=t\\n'))
     await expect(first).resolves.toMatchObject({ status: 'ready' })
@@ -173,7 +189,7 @@ describe('旁路进程：单飞（一次打开只许一个子进程）', () => {
     expect(spawn).toHaveBeenCalledTimes(1)
   })
 
-  it('第一次失败后可以重试：第二次要真的再 spawn', async () => {
+  it('首次拿不到凭据也不拦启动：宿主照常起来，env 里不带 Key', async () => {
     const child = fakeChild()
     const spawn = vi.fn(() => child)
     let attempt = 0
@@ -182,21 +198,20 @@ describe('旁路进程：单飞（一次打开只许一个子进程）', () => {
       spawn: spawn as unknown as BypassEmbedProcessDeps['spawn'],
       resolveCredential: async () => {
         attempt += 1
-        // 第一次 start() 内三次都拿不到 → 判死；之后（用户点重试）就能拿到。
-        // 2026-12-05：只判一次会把「还没就绪」判成「没有」，所以 start 内部会试三次。
+        // start() 内仍会给 vault 三次机会；三次都拿不到只记日志，不阻止启动。
         return attempt <= 3
           ? { ok: false as const, snapshot: { kind: 'key-unreadable', providers: [], attempt } }
           : { ok: true as const, env: { DEEPSEEK_API_KEY: 'sk' } }
       }
     })
-    await expect(process.start()).resolves.toEqual({ status: 'failed', reason: 'model-credential-missing' })
-    expect(spawn).not.toHaveBeenCalled()
-    expect(attempt).toBe(3)
-
-    const retry = process.start()
-    await vi.waitFor(() => expect(spawn).toHaveBeenCalledTimes(1))
+    const pending = process.start()
+    await tick()
+    await vi.waitFor(() => expect(spawn).toHaveBeenCalledTimes(1), { timeout: 5000 })
     child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5051/?token=t\\n'))
-    await expect(retry).resolves.toMatchObject({ status: 'ready' })
+    await expect(pending).resolves.toMatchObject({ status: 'ready' })
+    expect(attempt).toBe(3)
+    const env = (spawn.mock.calls[0] as unknown as [string, string[], { env: Record<string, string> }])[2].env
+    expect(env.DEEPSEEK_API_KEY).toBeUndefined()
   })
 
   it('在途时 restart 不会另起一份（等它落定再重启）', async () => {
@@ -204,7 +219,9 @@ describe('旁路进程：单飞（一次打开只许一个子进程）', () => {
     const spawn = vi.fn(() => first)
     const { process } = make({ root: tempRoot(), spawn: spawn as unknown as BypassEmbedProcessDeps['spawn'] })
     const started = process.start()
+    await tick()
     const restarted = process.restart()
+    await tick()
     expect(spawn).toHaveBeenCalledTimes(1)
     first.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5052/?token=t\\n'))
     await started
@@ -239,10 +256,12 @@ describe('旁路进程：代际（2026-12-09 真机「一次打开两个进程�
     })
 
     const started = process.start()
+    await tick()
     first.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5053/?token=t\n'))
     await expect(started).resolves.toMatchObject({ status: 'ready' })
 
     const restarted = process.restart()
+    await tick()
     await vi.waitFor(() => expect(spawned).toHaveLength(2))
     expect(kills).toEqual([{ pid: 6101, signal: 'SIGTERM' }])
 
@@ -267,6 +286,99 @@ describe('旁路进程：代际（2026-12-09 真机「一次打开两个进程�
   })
 })
 
+describe('旁路进程：启动超时只判「这一代」，运行时死掉要有人接管（2026-12-16 真机）', () => {
+  it('定时器被主线程卡顿拖迟到 → 不杀子进程、不落 start-timeout；地址到了照样 ready', async () => {
+    const child = fakeChild(7401)
+    const kills: Array<{ pid: number; signal: string }> = []
+    const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
+    let clock = 0
+    const { process } = make({
+      root: tempRoot(),
+      spawn: (() => child) as unknown as BypassEmbedProcessDeps['spawn'],
+      kill: (pid, signal) => { kills.push({ pid, signal }) },
+      now: () => clock,
+      timeoutMs: 30,
+      onLog: (event, fields) => { logs.push({ event, ...(fields === undefined ? {} : { fields }) }) }
+    })
+    const started = process.start()
+    await tick()
+    // 主线程卡了 4 分钟：30ms 的定时器这时才被调用（真机 overshoot 232 秒）。
+    clock = 240_000
+    await new Promise((resolve) => setTimeout(resolve, 40))
+    // 唯一判据：不许杀、不许判死——子进程还活着，只是我们刚才读不到它。
+    expect(kills).toEqual([])
+    expect(process.state()).toEqual({ status: 'starting' })
+    expect(logs.some((entry) => entry.event === 'bypass.state' && entry.fields?.status === 'failed')).toBe(false)
+    // 它其实只是慢：地址随后从管道里出来（真机 21:04:53.124 那一行）。
+    clock = 240_010
+    child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:64393/?token=t\n'))
+    expect(process.state()).toMatchObject({ status: 'ready', port: 64393 })
+    await expect(started).resolves.toMatchObject({ status: 'starting' })
+  })
+
+  it('已判超时并收掉的那一代，迟到的地址行不许把状态改回 ready（真机把它写成 ready 挂在死端口上）', async () => {
+    const child = fakeChild(7402)
+    const onReady = vi.fn()
+    const { process, kills } = make({
+      root: tempRoot(),
+      spawn: (() => child) as unknown as BypassEmbedProcessDeps['spawn'],
+      timeoutMs: 30,
+      onReady
+    })
+    await expect(process.start()).resolves.toMatchObject({ status: 'failed' })
+    // 收到 SIGTERM 之后才打印的地址：真机比 failed 晚 10.3 秒。
+    child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:64393/?token=t\n'))
+    expect(process.state().status).toBe('failed')
+    expect(onReady).not.toHaveBeenCalled()
+    expect(kills).toEqual([{ pid: 7402, signal: 'SIGTERM' }])
+  })
+
+  it('ready 之后子进程死掉：状态变具名失败并自动拉起一次，不许永远停在 ready', async () => {
+    const first = fakeChild(7403)
+    const second = fakeChild(7404)
+    const queue = [first, second]
+    const spawn = vi.fn(() => queue.shift()!)
+    const { process } = make({
+      root: tempRoot(),
+      spawn: spawn as unknown as BypassEmbedProcessDeps['spawn'],
+      timeoutMs: 500,
+      autostartDelayMs: 20
+    })
+    const started = process.start()
+    await tick()
+    first.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5101/?token=t\n'))
+    await expect(started).resolves.toMatchObject({ status: 'ready' })
+    first.exitCode = 1
+    first.emit('exit', 1, null)
+    expect(process.state()).toMatchObject({ status: 'failed' })
+    expect(String((process.state() as { reason?: string }).reason)).toContain('process-exited')
+    await vi.waitFor(() => expect(spawn).toHaveBeenCalledTimes(2), { timeout: 2_000 })
+  })
+
+  it('状态停在 ready 但子进程句柄已经没了：不许交回过期地址，要重新起一份', async () => {
+    const first = fakeChild(7405)
+    const second = fakeChild(7406)
+    const queue = [first, second]
+    const spawn = vi.fn(() => queue.shift()!)
+    const { process } = make({
+      root: tempRoot(),
+      spawn: spawn as unknown as BypassEmbedProcessDeps['spawn'],
+      timeoutMs: 500
+    })
+    const started = process.start()
+    await tick()
+    first.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5102/?token=t\n'))
+    await expect(started).resolves.toMatchObject({ status: 'ready' })
+    // exit 事件没送到（真机被当成 superseded 放过），只有句柄记得它已经死了。
+    first.exitCode = 0
+    const again = process.start()
+    await tick()
+    await vi.waitFor(() => expect(spawn).toHaveBeenCalledTimes(2), { timeout: 2_000 })
+    second.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5103/?token=t\n'))
+    await expect(again).resolves.toMatchObject({ status: 'ready', port: 5103 })
+  })
+})
+
 describe('旁路进程：起之前先扫孤儿', () => {
   it('start 之前调用一次 sweepOrphans（观潮被强退时子进程会留下来）', async () => {
     const root = tempRoot()
@@ -278,6 +390,7 @@ describe('旁路进程：起之前先扫孤儿', () => {
       sweepOrphans
     })
     const pending = process.start()
+    await tick()
     child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5030/?token=t\\n'))
     await pending
     expect(sweepOrphans).toHaveBeenCalledTimes(1)
@@ -291,6 +404,7 @@ describe('旁路进程：起进程前预置它的数据（目录 + 名字）', (
     const spawn = vi.fn(() => child)
     const { process, config } = make({ root, spawn: spawn as unknown as BypassEmbedProcessDeps['spawn'] })
     const pending = process.start()
+    await tick()
     child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5020/?token=t\\n'))
     await pending
 
@@ -318,6 +432,7 @@ describe('旁路进程：起进程前预置它的数据（目录 + 名字）', (
     const child = fakeChild()
     const { process } = make({ root, spawn: (() => child) as unknown as BypassEmbedProcessDeps['spawn'] })
     const pending = process.start()
+    await tick()
     child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5021/?token=t\\n'))
     await pending
 
@@ -328,17 +443,22 @@ describe('旁路进程：起进程前预置它的数据（目录 + 名字）', (
   })
 })
 
-describe('旁路进程：没有模型凭据就根本不启动（绝不先弹它的登录页）', () => {
-  it('resolveCredential 返回 null → failed model-credential-missing，且 spawn 一次都没调', async () => {
-    const spawn = vi.fn()
+describe('旁路进程：没有模型凭据也照常启动', () => {
+  it('resolveCredential 拿不到 → 照常 spawn，env 里没有 DEEPSEEK_API_KEY', async () => {
+    const child = fakeChild()
+    const spawn = vi.fn(() => child)
     const { process } = make({
       root: tempRoot(),
       spawn: spawn as unknown as BypassEmbedProcessDeps['spawn'],
       resolveCredential: async () => ({ ok: false as const, snapshot: { kind: 'no-provider', providers: [] } })
     })
-    const state = await process.start()
-    expect(state).toEqual({ status: 'failed', reason: 'model-credential-missing' })
-    expect(spawn).not.toHaveBeenCalled()
+    const pending = process.start()
+    await tick()
+    await vi.waitFor(() => expect(spawn).toHaveBeenCalledTimes(1), { timeout: 5000 })
+    child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5011/?token=t\\n'))
+    await expect(pending).resolves.toMatchObject({ status: 'ready' })
+    const env = (spawn.mock.calls[0] as unknown as [string, string[], { env: Record<string, string> }])[2].env
+    expect(env.DEEPSEEK_API_KEY).toBeUndefined()
   })
 
   it('拿到凭据 → 原样进子进程 env（DEEPSEEK_API_KEY），且不进状态/记录', async () => {
@@ -351,6 +471,7 @@ describe('旁路进程：没有模型凭据就根本不启动（绝不先弹它�
       resolveCredential: async () => ({ ok: true as const, env: { DEEPSEEK_API_KEY: 'sk-injected-into-env' } })
     })
     const pending = process.start()
+    await tick()
     // 凭据是异步解析的：等 spawn 真的发生再喂地址，否则事件没人听。
     await vi.waitFor(() => expect(spawn).toHaveBeenCalledTimes(1))
     child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5010/?token=t\n'))
@@ -377,6 +498,7 @@ describe('旁路进程：懒启动与地址解析', () => {
     const child = fakeChild()
     const { process } = make({ root: tempRoot(), spawn: (() => child) as unknown as BypassEmbedProcessDeps['spawn'] })
     const pending = process.start()
+    await tick()
     child.stdout.emit('data', Buffer.from('booting…\ndsh web: http://127.0.0.1:51234/?token=one-shot-token\n'))
     await expect(pending).resolves.toMatchObject({ status: 'ready', port: 51234, url: 'http://127.0.0.1:51234/?token=one-shot-token' })
   })
@@ -390,6 +512,7 @@ describe('旁路进程：懒启动与地址解析', () => {
       readProcess: (pid) => ({ command: 'launcher-dsh', startedAt: `lstart-${pid}` })
     })
     const pending = process.start()
+    await tick()
     child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5001/?token=super-secret-token\n'))
     await pending
     const recordPath = join(config.root, 'process.json')
@@ -410,6 +533,7 @@ describe('旁路进程：懒启动与地址解析', () => {
       readProcess: () => ({ command: execForm, startedAt: 'Thu Dec 4 16:00:00 2026' })
     })
     const pending = process.start()
+    await tick()
     expect(existsSync(join(config.root, 'process.json'))).toBe(false)
     child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5007/?token=t\n'))
     await pending
@@ -432,6 +556,7 @@ describe('旁路进程：懒启动与地址解析', () => {
     const child = fakeChild()
     const { process } = make({ root: tempRoot(), spawn: (() => child) as unknown as BypassEmbedProcessDeps['spawn'] })
     const pending = process.start()
+    await tick()
     child.emit('exit', 1, null)
     const state = await pending
     expect(state.status).toBe('failed')
@@ -443,6 +568,7 @@ describe('旁路进程：懒启动与地址解析', () => {
     const child = fakeChild()
     const { process, config } = make({ root, spawn: (() => child) as unknown as BypassEmbedProcessDeps['spawn'] })
     const pending = process.start()
+    await tick()
     child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5002/?token=t\n'))
     await pending
     expect(existsSync(join(config.root, 'home'))).toBe(true)
@@ -454,6 +580,7 @@ describe('旁路进程：懒启动与地址解析', () => {
     const spawn = vi.fn(() => child)
     const { process } = make({ root: tempRoot(), spawn: spawn as unknown as BypassEmbedProcessDeps['spawn'] })
     const pending = process.start()
+    await tick()
     child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5003/?token=t\n'))
     await pending
     const args = (spawn.mock.calls[0] as unknown as [string, string[]])[1]
@@ -482,6 +609,7 @@ describe('旁路进程：残留清理只在三者全同时动手', () => {
       readProcess: () => ({ command: '/Applications/DeepSeek Harness.app/Contents/MacOS/DeepSeek Harness --expose-internals …/cli.js --profile web', startedAt: 'Thu Dec 4 10:00:00 2026' })
     })
     const pending = process.start()
+    await tick()
     child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5004/?token=t\n'))
     await pending
     expect(kills.some((entry) => entry.pid === 9001)).toBe(true)
@@ -499,6 +627,7 @@ describe('旁路进程：残留清理只在三者全同时动手', () => {
       readProcess: () => ({ command: '/Applications/DeepSeek Harness.app/Contents/MacOS/DeepSeek Harness --expose-internals …/cli.js --profile web', startedAt: 'Fri Dec 5 09:00:00 2026' })
     })
     const pending = process.start()
+    await tick()
     child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5005/?token=t\n'))
     await pending
     expect(kills.some((entry) => entry.pid === 9002)).toBe(false)
@@ -516,6 +645,7 @@ describe('旁路进程：残留清理只在三者全同时动手', () => {
       readProcess: () => null
     })
     const pending = process.start()
+    await tick()
     child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5006/?token=t\n'))
     await pending
     expect(kills).toHaveLength(0)
@@ -541,6 +671,7 @@ describe('旁路进程：把观潮的 MCP 端点交给它（失败不许拖死�
       onMcpLog: (line) => logs.push(line)
     })
     const pending = process.start()
+    await tick()
     await vi.waitFor(() => expect(spawn).toHaveBeenCalledTimes(1))
     order.push('spawn')
     child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5040/?token=t\n'))
@@ -566,6 +697,7 @@ describe('旁路进程：把观潮的 MCP 端点交给它（失败不许拖死�
       onMcpLog: (line) => logs.push(line)
     })
     const pending = process.start()
+    await tick()
     await vi.waitFor(() => expect(spawn).toHaveBeenCalledTimes(1))
     child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5040/?token=t\n'))
     const state = await pending
@@ -587,6 +719,7 @@ describe('旁路进程：把观潮的 MCP 端点交给它（失败不许拖死�
       onMcpLog: (line) => logs.push(line)
     })
     const pending = process.start()
+    await tick()
     await vi.waitFor(() => expect(spawn).toHaveBeenCalledTimes(1))
     child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5040/?token=t\n'))
     expect((await pending).status).toBe('ready')
@@ -605,6 +738,7 @@ describe('旁路进程：把观潮的 MCP 端点交给它（失败不许拖死�
       onMcpLog: (line) => logs.push(line)
     })
     const pending = process.start()
+    await tick()
     await vi.waitFor(() => expect(spawn).toHaveBeenCalledTimes(1))
     child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5040/?token=t\n'))
     expect((await pending).status).toBe('ready')
@@ -622,6 +756,7 @@ describe('旁路进程：把观潮的 MCP 端点交给它（失败不许拖死�
       stopMcp
     })
     const pending = process.start()
+    await tick()
     await vi.waitFor(() => expect(spawn).toHaveBeenCalledTimes(1))
     child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5040/?token=t\n'))
     await pending
@@ -663,6 +798,7 @@ describe('旁路进程：起之前预置「首启说明已看过」', () => {
       spawn: (() => child) as unknown as BypassEmbedProcessDeps['spawn']
     })
     const pending = process.start()
+    await tick()
     child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5070/?token=t\n'))
     await pending
     const patch = readFileSync(join(config.root, 'dsh-home', 'profiles', 'web', 'cordis.patch.yml'), 'utf8')
@@ -682,6 +818,7 @@ describe('旁路进程：团队形态（ds-bot）默认关闭', () => {
       spawn: (() => child) as unknown as BypassEmbedProcessDeps['spawn']
     })
     const pending = process.start()
+    await tick()
     child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5080/?token=t\n'))
     await pending
     const patch = readFileSync(join(config.root, 'dsh-home', 'profiles', 'web', 'cordis.patch.yml'), 'utf8')
@@ -699,6 +836,7 @@ describe('旁路进程：团队形态（ds-bot）默认关闭', () => {
       dsBotEnabled: true
     })
     const pending = process.start()
+    await tick()
     child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5081/?token=t\n'))
     await pending
     const patch = readFileSync(join(config.root, 'dsh-home', 'profiles', 'web', 'cordis.patch.yml'), 'utf8')
@@ -744,6 +882,7 @@ describe('旁路进程：首启就把工作区名字种好', () => {
       spawn: (() => child) as unknown as BypassEmbedProcessDeps['spawn']
     })
     const pending = process.start()
+    await tick()
     child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5090/?token=t\n'))
     await pending
     const store = JSON.parse(readFileSync(join(config.root, 'dsh-home', 'storages', 'workspace.json'), 'utf8')) as {
@@ -780,6 +919,7 @@ describe('旁路进程：app 被移动后，第一次启动就自愈', () => {
       dsBotBundleRoot: bundle
     })
     const pending = process.start()
+    await tick()
     child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5091/?token=t\n'))
     await pending
     // 链接已经指向当前包位置，版本读得出来
@@ -789,9 +929,11 @@ describe('旁路进程：app 被移动后，第一次启动就自愈', () => {
 })
 
 describe('旁路进程：失败必须留痕（2026-12-05 查不动的那次）', () => {
-  it('拿不到凭据 → 日志里有 bypass.state 且带 reason', async () => {
+  it('拿不到凭据 → 日志里有 bypass.credential，宿主照常启动', async () => {
     const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
     const root = tempRoot()
+    const child = fakeChild()
+    const spawn = vi.fn(() => child)
     const { process } = (() => {
       const config = { ...testConfig(root), startTimeoutMs: 200 }
       return {
@@ -800,13 +942,18 @@ describe('旁路进程：失败必须留痕（2026-12-05 查不动的那次）',
           killGraceMs: 5,
           resolveCredential: async () => ({ ok: false as const, snapshot: { kind: 'no-provider', providers: [] } }),
           onLog: (event, fields) => logs.push({ event, ...(fields === undefined ? {} : { fields }) }),
-          deps: { spawn: (() => fakeChild()) as unknown as BypassEmbedProcessDeps['spawn'], readProcess: () => ({ command: 'x', startedAt: 'y' }), kill: () => {}, now: () => 0 }
+          deps: { spawn: spawn as unknown as BypassEmbedProcessDeps['spawn'], readProcess: () => ({ command: 'x', startedAt: 'y' }), kill: () => {}, now: () => 0 }
         })
       }
     })()
-    const state = await process.start()
-    expect(state).toEqual({ status: 'failed', reason: 'model-credential-missing' })
-    expect(logs.some((entry) => entry.event === 'bypass.state' && entry.fields?.reason === 'model-credential-missing')).toBe(true)
+    const pending = process.start()
+    await tick()
+    await vi.waitFor(() => expect(spawn).toHaveBeenCalledTimes(1), { timeout: 5000 })
+    child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5020/?token=t\\n'))
+    const state = await pending
+    expect(state.status).toBe('ready')
+    expect(logs.some((entry) => entry.event === 'bypass.credential')).toBe(true)
+    expect(logs.some((entry) => entry.event === 'bypass.credential' && entry.fields?.snapshot !== undefined)).toBe(true)
   })
 
   it('启动过程抛错 → bypass.start-threw，且返回具名失败（不是把异常丢给渲染层）', async () => {
@@ -838,6 +985,7 @@ describe('旁路进程：失败必须留痕（2026-12-05 查不动的那次）',
       deps: { spawn: (() => child) as unknown as BypassEmbedProcessDeps['spawn'], readProcess: () => ({ command: 'x', startedAt: 'y' }), kill: () => {}, now: () => 0 }
     })
     const pending = process.start()
+    await tick()
     child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5092/?token=t\n'))
     await pending
     const patchLog = logs.find((entry) => entry.event === 'bypass.patch')

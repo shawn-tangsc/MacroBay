@@ -7,6 +7,7 @@ import { ChannelManagementService } from './ChannelManagementService'
 import { CHANNEL_RESUME_RETRY_DELAYS_MS } from './channelStartupResume'
 import { ChannelSecureHandoff } from './ChannelSecureHandoff'
 import { seedChannelAdapterSupport } from './channelTestSupport'
+import { isChannelRuntimeFailureMirrorCode, mirrorRuntimeFailure } from './channelRuntimeFailureMirror'
 
 /**
  * 重启恢复：靠「现场自检」启用的频道，重启后要自己回来（用户 2026-11-04 报的 bug）。
@@ -19,7 +20,7 @@ import { seedChannelAdapterSupport } from './channelTestSupport'
  * 下次启动再试，而不是把读者的意图清掉。
  */
 
-function harness(options: { smokeOk: boolean | (() => boolean) }) {
+function harness(options: { smokeOk: boolean | (() => boolean); lateNowMs?: () => number }) {
   const database = createAgentPlatformDatabase(':memory:')
   // 六行全 blocked：这个用户是靠自检启用的。
   seedChannelAdapterSupport(database, [])
@@ -45,8 +46,18 @@ function harness(options: { smokeOk: boolean | (() => boolean) }) {
       const ok = typeof options.smokeOk === 'function' ? options.smokeOk() : options.smokeOk
       return ok ? { ok: true } : { ok: false, code: 'telegram-network-unavailable' }
     },
-    // 退避在用例里必须是确定性的：不等真时钟，但要真的走重试那几条路。
-    resumeRetry: { delaysMs: [0, 0], wait: async () => undefined },
+    resume: {
+      // 退避在用例里必须是确定性的：不等真时钟，但要真的走重试那几条路。
+      retry: { delaysMs: [0, 0], wait: async () => undefined },
+      // 晚重试的真实刻度是分钟级；这里注入同一份确定性的时钟与刻度，走的是同一条代码路径。
+      ...(options.lateNowMs === undefined ? {} : { late: { nowMs: options.lateNowMs, delaysMs: [60_000] } }),
+      // 与组合根同一份约定：闭集内的码镜像进运行日志面板（读者看得见的那张表）。
+      recordRuntimeFailure: (channelId: string, code: string) => {
+        if (isChannelRuntimeFailureMirrorCode(code)) {
+          mirrorRuntimeFailure(database, channelId, null, code, new Date('2026-11-04T14:00:00.000Z'))
+        }
+      }
+    },
     now: () => new Date('2026-11-04T14:00:00.000Z')
   })
   return { database, runtime, service }
@@ -136,5 +147,59 @@ describe('resuming a channel that was enabled by the on-the-spot self-check', ()
     // 恢复链在 app.ts 里是 await 的：拖太久会压住界面首帧，60 秒是硬上限。
     expect(total).toBeLessThanOrEqual(60_000)
     expect([...CHANNEL_RESUME_RETRY_DELAYS_MS]).toEqual([...CHANNEL_RESUME_RETRY_DELAYS_MS].sort((a, b) => a - b))
+  })
+
+  // 2026-12-15：启动 5 次全失败、退避用尽，代理 23 秒后才回来，之后整晚没人再试。
+  // 这一段守的是「用尽 ≠ 结束」以及**读者看得见原因**，两件事缺一条都还是那个事故。
+  it('退避用尽时把真实原因写进运行日志面板，而不只是管理审计', async () => {
+    const { database, service } = harness({ smokeOk: false })
+
+    await service.resumeRequested()
+
+    const rows = database.connection.prepare(
+      'select channel_id, generation, code from channel_runtime_audits order by rowid'
+    ).all()
+    expect(rows).toEqual([{
+      channel_id: 'channel-a',
+      // 启动期失败发生在代际建立之前：编一个数字不如留空。
+      generation: null,
+      code: 'telegram-network-unavailable'
+    }])
+  })
+
+  it('退避用尽之后还会自己再试：网络回来就起来，不用读者重启也不用再点一次', async () => {
+    let tries = 0
+    const clock = { ms: Date.parse('2026-12-15T20:09:02.634Z') }
+    const { database, runtime, service } = harness({
+      smokeOk: () => { tries += 1; return tries >= 5 },
+      lateNowMs: () => clock.ms
+    })
+
+    // 启动那 46 秒的快速退避：三次全落空，运行时一次都没起来。
+    await service.resumeRequested()
+    expect(tries).toBe(3)
+    expect(runtime.start).not.toHaveBeenCalled()
+    expect(service.pendingResumeCount()).toBe(0)
+
+    // 第一个 tick 只排期：启动恢复刚刚试过，不在同一秒再打一遍。
+    await service.resumePending()
+    expect(tries).toBe(3)
+    expect(service.pendingResumeCount()).toBe(1)
+
+    // 一分钟后：代理还没好，再失败一次，但待办还在。
+    clock.ms += 60_000
+    await service.resumePending()
+    expect(tries).toBe(4)
+    expect(service.pendingResumeCount()).toBe(1)
+
+    // 再一分钟：网络通了，这条通道自己起来，待办清空。
+    clock.ms += 60_000
+    await service.resumePending()
+    expect(tries).toBe(5)
+    expect(runtime.start).toHaveBeenCalledTimes(1)
+    expect(service.pendingResumeCount()).toBe(0)
+    expect(database.connection.prepare(
+      'select lifecycle_state, requested_enabled from agent_channels where id = ?'
+    ).get('channel-a')).toEqual({ lifecycle_state: 'enabled', requested_enabled: 1 })
   })
 })

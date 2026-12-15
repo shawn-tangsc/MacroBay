@@ -180,13 +180,17 @@ describe('建角色：成功路径', () => {
         expect(init?.redirect).toBeUndefined()
         return handshakeOk()
       }
-      const body = JSON.parse(String(init?.body)) as { endpoint: string; payload: { name?: string; instructions?: string; section?: string } }
+      const body = JSON.parse(String(init?.body)) as { endpoint: string; payload: { name?: string; instructions?: string; section?: string; avatar?: { shape?: string; image?: string } } }
       if (body.endpoint === 'update-bot') return new Response(JSON.stringify({ ok: true, value: {} }), { status: 200 })
       expect(body.endpoint).toBe('create-bot')
       expect(plans.map((plan) => plan.name)).toContain(body.payload.name)
       expect(body.payload.instructions ?? '').toContain(BYPASS_DATA_GUARD)
       // 用户 2026-12-11：每个模块一个侧栏分组；主人用自己的模块名，写手/小弟用**主人的**模块名。
       expect(body.payload.section).toBe(plans.find((plan) => plan.name === body.payload.name)?.section)
+      const plan = plans.find((candidate) => candidate.name === body.payload.name)
+      expect(body.payload.avatar).toEqual(
+        plan?.avatarImage === undefined ? { shape: plan?.shape } : { image: plan.avatarImage }
+      )
       // 不再手动带 cookie：同源 cookie 由网络栈自动附上（这正是修 303 的关键）
       expect((init?.headers as Record<string, string>).cookie).toBeUndefined()
       return created(`session-${body.payload.name}`)
@@ -200,13 +204,13 @@ describe('建角色：成功路径', () => {
       sessionExists: (id) => id.startsWith('session-')
     })
     expect(outcome.failure).toBeUndefined()
-    // 这一轮起：建角色成功后还会为同一角色补一次头像（`<id>:avatar`），所以只断言"建"那一类
+    // 图片头像随 create-bot 一起提交（payload.avatar.image），不再建完再补 update-bot。
     expect(outcome.created.map((entry) => entry.id).filter((id) => !id.endsWith(':avatar'))).toEqual(ENABLED_ROSTER_IDS)
     expect(calls[0]).toBe('GET http://127.0.0.1:5000/?token=tok')
-    // 两类条目分开数：create 一轮 15 条；有素材的角色各再补一次 avatar
+    // 只建角色一轮，没有额外的 avatar 补齐请求。
     const avatarCount = outcome.created.filter((entry) => entry.id.endsWith(':avatar')).length
-    expect(avatarCount).toBe(ENABLED_ZODIAC_IDS.length)
-    expect(calls.filter((call) => call.startsWith('POST'))).toHaveLength(ENABLED_ROSTER_IDS.length + avatarCount)
+    expect(avatarCount).toBe(0)
+    expect(calls.filter((call) => call.startsWith('POST'))).toHaveLength(ENABLED_ROSTER_IDS.length)
   })
 
   it('空且非内置的分组 → 发一条 section-delete；内置组与非空组不动', async () => {
@@ -1049,5 +1053,172 @@ describe('祖师爷 instructions 刷新（2026-12-09：已存在的 bot 拿不�
     )
     const failed = events.find((entry) => entry.event === 'bypass.roster.channel-bot-failed')
     expect(JSON.stringify(failed?.fields)).toContain('instructions too long')
+  })
+})
+
+describe('祖师爷技能挂载：liuyao / meihua 必须进能力库并挂到它身上', () => {
+  const spec = {
+    name: '祖师爷',
+    role: '起卦断卦',
+    color: 'brown',
+    instructions: '软约束',
+    workDir: '/tmp/channel-workspace-skill',
+    shape: 'gumdrop'
+  }
+
+  function skillFixture(library: Record<string, { kind: string; content?: string }> = {}) {
+    const dir = mkdtempSync(join(tmpdir(), 'mb-channel-skill-'))
+    const skillsRoot = join(dir, 'skills')
+    for (const [name, body] of [['liuyao', '六爻正文'], ['meihua', '梅花正文']] as const) {
+      mkdirSync(join(skillsRoot, name), { recursive: true })
+      writeFileSync(join(skillsRoot, name, 'SKILL.md'), body, 'utf8')
+    }
+    const dshHome = join(dir, 'dsh-home')
+    mkdirSync(join(dshHome, 'bot'), { recursive: true })
+    writeFileSync(
+      join(dshHome, 'bot', 'state.json'),
+      JSON.stringify({ capabilities: { items: library } }),
+      'utf8'
+    )
+    return { dir, skillsRoot, dshHome }
+  }
+
+  it('a 已存在的祖师爷没挂技能：即使别的都齐了也必须保存并挂上两本', async () => {
+    const { skillsRoot, dshHome } = skillFixture()
+    const bodies: Array<{ endpoint: string; payload: Record<string, unknown> }> = []
+    const fetchImpl = (async (input: string | URL, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'GET') return handshakeOk()
+      const body = JSON.parse(String(init?.body)) as { endpoint: string; payload: Record<string, unknown> }
+      bodies.push(body)
+      return new Response(JSON.stringify({ ok: true, value: {} }), { status: 200 })
+    }) as unknown as typeof fetch
+
+    const outcome = await ensureDsBotRoster({
+      url: URL_WITH_TOKEN,
+      plans: [],
+      existingNames: ['祖师爷'],
+      existingBots: [{
+        id: 'session-founder',
+        name: '祖师爷',
+        instructions: spec.instructions,
+        permission: 'read-only',
+        capabilities: []
+      }] as never,
+      channelBot: spec,
+      dshHome,
+      skillsRoot,
+      fetchImpl,
+      sessionExists: () => true
+    })
+    expect(outcome.failure).toBeUndefined()
+    expect(bodies.filter((body) => body.endpoint === 'capability-save').map((body) => body.payload.name))
+      .toEqual(['liuyao', 'meihua'])
+    expect(bodies.filter((body) => body.endpoint === 'bot-capability').map((body) => body.payload))
+      .toEqual([
+        expect.objectContaining({ botId: 'session-founder', name: 'liuyao', attached: true }),
+        expect.objectContaining({ botId: 'session-founder', name: 'meihua', attached: true })
+      ])
+  })
+
+  it('b 本轮新建祖师爷：先建出 id，再把两本挂到新 id 上', async () => {
+    const { dir, skillsRoot, dshHome } = skillFixture()
+    const bodies: Array<{ endpoint: string; payload: Record<string, unknown> }> = []
+    const fetchImpl = (async (input: string | URL, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'GET') return handshakeOk()
+      const body = JSON.parse(String(init?.body)) as { endpoint: string; payload: Record<string, unknown> }
+      bodies.push(body)
+      return body.endpoint === 'create-bot'
+        ? new Response(JSON.stringify({ ok: true, value: { id: 'session-new-founder' } }), { status: 200 })
+        : new Response(JSON.stringify({ ok: true, value: {} }), { status: 200 })
+    }) as unknown as typeof fetch
+
+    const outcome = await ensureDsBotRoster({
+      url: URL_WITH_TOKEN,
+      plans: [],
+      existingNames: [],
+      existingBots: [],
+      channelBot: { ...spec, workDir: join(dir, 'channel-workspace') },
+      dshHome,
+      skillsRoot,
+      fetchImpl,
+      sessionExists: () => true
+    })
+    expect(outcome.failure).toBeUndefined()
+    expect(bodies.some((body) => body.endpoint === 'create-bot')).toBe(true)
+    expect(bodies.filter((body) => body.endpoint === 'bot-capability').map((body) => body.payload))
+      .toEqual([
+        expect.objectContaining({ botId: 'session-new-founder', name: 'liuyao', attached: true }),
+        expect.objectContaining({ botId: 'session-new-founder', name: 'meihua', attached: true })
+      ])
+  })
+
+  it('c 已挂好且内容一致：不再保存、不再挂、整轮 noop', async () => {
+    const { skillsRoot, dshHome } = skillFixture({
+      liuyao: { kind: 'skill', content: '六爻正文' },
+      meihua: { kind: 'skill', content: '梅花正文' }
+    })
+    const bodies: Array<{ endpoint: string; payload: Record<string, unknown> }> = []
+    const fetchImpl = (async (input: string | URL, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'GET') return handshakeOk()
+      bodies.push(JSON.parse(String(init?.body)) as { endpoint: string; payload: Record<string, unknown> })
+      return new Response(JSON.stringify({ ok: true, value: {} }), { status: 200 })
+    }) as unknown as typeof fetch
+
+    await ensureDsBotRoster({
+      url: URL_WITH_TOKEN,
+      plans: [],
+      existingNames: ['祖师爷'],
+      existingBots: [{
+        id: 'session-founder',
+        name: '祖师爷',
+        instructions: spec.instructions,
+        permission: 'read-only',
+        capabilities: ['liuyao', 'meihua']
+      }] as never,
+      channelBot: spec,
+      dshHome,
+      skillsRoot,
+      fetchImpl,
+      sessionExists: () => true
+    })
+    expect(bodies).toEqual([])
+  })
+
+  it('d 启动的 create-only 模式：已存在的祖师爷缺技能也必须挂上（不能卡在提前返回）', async () => {
+    const { skillsRoot, dshHome, dir } = skillFixture()
+    const bodies: Array<{ endpoint: string; payload: Record<string, unknown> }> = []
+    const fetchImpl = (async (input: string | URL, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'GET') return handshakeOk()
+      const body = JSON.parse(String(init?.body)) as { endpoint: string; payload: Record<string, unknown> }
+      bodies.push(body)
+      return new Response(JSON.stringify({ ok: true, value: {} }), { status: 200 })
+    }) as unknown as typeof fetch
+
+    await ensureDsBotRoster({
+      url: URL_WITH_TOKEN,
+      mode: 'create-only',
+      plans: [],
+      existingNames: ['祖师爷'],
+      existingBots: [{
+        id: 'session-founder',
+        name: '祖师爷',
+        instructions: spec.instructions,
+        permission: 'read-only',
+        capabilities: []
+      }] as never,
+      channelBot: { ...spec, workDir: join(dir, 'channel-workspace') },
+      dshHome,
+      skillsRoot,
+      fetchImpl,
+      sessionExists: () => true
+    })
+    expect(bodies.filter((body) => body.endpoint === 'bot-capability').map((body) => body.payload))
+      .toEqual([
+        expect.objectContaining({ botId: 'session-founder', name: 'liuyao', attached: true }),
+        expect.objectContaining({ botId: 'session-founder', name: 'meihua', attached: true })
+      ])
+    // create-only 不碰祖师爷的权限/instructions（也不建它），只补技能。
+    expect(bodies.some((body) => body.endpoint === 'create-bot')).toBe(false)
+    expect(bodies.some((body) => body.endpoint === 'update-bot')).toBe(false)
   })
 })

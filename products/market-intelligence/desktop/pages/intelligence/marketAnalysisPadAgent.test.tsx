@@ -57,7 +57,7 @@ function stubPlatform(newsItems: readonly unknown[] = [], timelineItems: readonl
       id: 'mi-ar-1', eventGroupId: 'mi-eg-1', analysisPhase: 'initial', status: 'succeeded', failureCode: null,
       queuedAt: asOf, startedAt: asOf, completedAt: asOf, asOf, dataCutoff: asOf, evidenceCount: 1, change: null
     }
-    if (method === 'marketAnalysis.getSettings') return { enabled: detailReadable, providerId: detailReadable ? 'provider-1' : '', modelId: detailReadable ? 'model-1' : '', updatedAt: asOf }
+    if (method === 'marketAnalysis.getSettings') return { enabled: detailReadable, updatedAt: asOf }
     if (method === 'marketAnalysis.listTimeline') return { schemaVersion: 1, nextCursor: null, items: timelineItems }
     if (method === 'marketAnalysis.getLatestAttempt') return null
     if (method === 'intelligence.getNewsSentiment') {

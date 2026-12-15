@@ -41,7 +41,22 @@ export type AnalysisFailureNoticeInput = Readonly<{
   occurredAt: string
 }>
 
-export type AnalysisFailureClass = 'connection' | 'network' | 'not-ready' | 'provider-rejected' | 'provider' | 'other'
+export type AnalysisFailureClass = 'connection' | 'network' | 'not-ready' | 'service' | 'provider-rejected' | 'provider' | 'other'
+
+/**
+ * 本地模型服务（DSH 子进程）这一层没接住请求的码。
+ *
+ * 2026-12-16 真机：子进程被启动超时误杀之后，所有分析落 `dsh-run-not-started` /
+ * `dsh-transport-error`。它们既不是「网络没就绪」，也不是「供应商返回错误」——请求根本没发出去，
+ * 读者要做的是等本地服务起来再重试。归进 `provider` 会让正文说「模型服务返回了错误」，
+ * 与事实相反。
+ */
+const LOCAL_SERVICE_DETAILS: ReadonlySet<string> = new Set([
+  'dsh-run-not-started',
+  'dsh-transport-error',
+  'dsh-not-ready',
+  'dsh-unavailable'
+])
 
 /**
  * 失败类别只看**事实**，不看粗码。
@@ -54,6 +69,7 @@ export function classifyAnalysisFailure(input: Pick<AnalysisFailureNoticeInput, 
   const detail = input.failureDetailCode
   if (detail === 'network-not-ready') return 'network'
   if (detail === 'model-not-selected' || input.failureCode === 'analysis-provider-not-ready') return 'not-ready'
+  if (detail !== null && LOCAL_SERVICE_DETAILS.has(detail)) return 'service'
   if (detail === 'connect-failed') return 'connection'
   if (detail === 'http-4xx') return 'provider-rejected'
   if (input.failureCode === 'analysis-provider-error' || input.failureCode === 'analysis-timeout') return 'provider'
@@ -168,9 +184,12 @@ export function buildAnalysisFailureRequest(input: AnalysisFailureNoticeInput): 
     // 启动窗口的网络没就绪：稍后会好，动作只有「重试」。
     : failureClass === 'network'
       ? [retryAction]
-      // 没选出模型 / 供应商明确拒绝：读者要做的是看模型配置，不是重试到天荒地老。
-      : failureClass === 'not-ready' || failureClass === 'provider-rejected'
-        ? [checkModelSettingsAction]
+      // 本地模型服务没起来：请求没发出去，读者能做的是稍后重试（服务起来后同一次重试就成立）。
+      : failureClass === 'service'
+        ? [retryAction]
+        // 没选出模型 / 供应商明确拒绝：读者要做的是看模型配置，不是重试到天荒地老。
+        : failureClass === 'not-ready' || failureClass === 'provider-rejected'
+          ? [checkModelSettingsAction]
         // 其余（供应商/网关错误）与「其他失败」同一条动作规则：
         // 新闻解读不进时间轴——动作只有「重试」，不给「查看时间轴」（那条 deeplink 里没有这条解读）。
         // 新闻解读**两种来路都给重试**（2026-12-09 `missing-action` 2 条）：这条事件声明了
@@ -215,6 +234,17 @@ function failureBody(
       : {
         'zh-CN': '还没有可用的模型，这次分析没有开始。到设置里确认所选模型可用后再试。',
         'en-US': 'No usable model was available, so this analysis did not start. Check that the selected model is available in settings, then try again.'
+      }
+  }
+  if (failureClass === 'service') {
+    return news
+      ? {
+        'zh-CN': '本地模型服务这次没有接住请求，这条新闻的解读没有开始，稍后重试。',
+        'en-US': 'The local model service did not take this request, so this news reading did not start. Try again shortly.'
+      }
+      : {
+        'zh-CN': '本地模型服务这次没有接住请求，分析没有开始，稍后重试。',
+        'en-US': 'The local model service did not take this request, so this analysis did not start. Try again shortly.'
       }
   }
   if (failureClass === 'connection') {
@@ -273,6 +303,12 @@ function failureReason(failureClass: AnalysisFailureClass): Readonly<{ 'zh-CN': 
     return {
       'zh-CN': '还没有可用的模型，这次分析没有开始。',
       'en-US': 'No usable model was available, so this analysis did not start.'
+    }
+  }
+  if (failureClass === 'service') {
+    return {
+      'zh-CN': '本地模型服务没有接住这次请求，分析没有开始。',
+      'en-US': 'The local model service did not take the request, so the analysis did not start.'
     }
   }
   if (failureClass === 'connection') {

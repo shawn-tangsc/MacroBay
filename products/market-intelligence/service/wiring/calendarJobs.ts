@@ -14,7 +14,6 @@ import { createWebBackfillAnalystFromLookup }
 import { createCalendarValueFilledJudge } from '../intelligence/macro-calendar/calendarValueFilledJudge'
 import type { WebBackfillPushDeps }
   from '../intelligence/macro-calendar/marketCalendarWebBackfillDispatch'
-import { withAnalysisModel } from './calendarInterpretation'
 import type { CalendarReleaseValueLookup }
   from '../intelligence/release-lookup/calendarReleaseValueLookup'
 
@@ -68,13 +67,12 @@ export type MacroCalendarJobsWiringInput = Readonly<{
    * **补到值之后「该不该推给读者」的接线**（用户 2026-12-11：由丑牛自己判断）。
    *
    * 三样都在这里接，缺一样就退化成「不推」（`judge-unavailable`），不是「默认推」：
-   * - 判断：读者配置的那个分析模型，问一次短问（与解读同一条模型解析，不另开一套）；
+   * - 判断：用平台默认模型问一次短问（与解读同一条模型解析，不另开一套）；
    * - 提交：只送手机的那条口；
    * - 本小时已推几条：**从平台的推送记录取**（那是唯一出处，产品侧不另记一份计数）。
    */
   valueFilledPush?: Readonly<{
     invoke: StructuredModelInvocationService['invoke']
-    readModel?: () => Promise<Readonly<{ providerId?: string; modelId?: string }>>
     submitNotification?: (request: NotificationSubmitRequest) => Promise<unknown>
     /** 平台最近若干条通知（只读）：判「本小时已推几条」用它，接口形状按需要取两个字段。 */
     recentNotifications?: () => Promise<readonly Readonly<{ eventTypeId?: string; createdAt: string }>[]>
@@ -93,7 +91,7 @@ function valueFilledPushOf(
 ): WebBackfillPushDeps {
   if (input === undefined) return {}
   const judge = createCalendarValueFilledJudge({
-    invoke: withAnalysisModel(input.invoke, input.readModel, log),
+    invoke: input.invoke,
     ...(log === undefined ? {} : { log })
   })
   return Object.freeze({

@@ -82,20 +82,22 @@ export function DashboardSourcesPanel(props: {
     definitions.map((definition) => [definition.sourceId, definition.supportsRunNow])
   )
 
-  // 没选过就落在第一个供应商上：右栏不该是一片空白。
-  useEffect(() => {
-    if (selectedProviderId !== undefined || settingsView === undefined) return
-    const first = settingsView.groups.flatMap((group) => group.providers)[0]
-    if (first !== undefined) setSelectedProviderId(first.providerId)
-  }, [settingsView, selectedProviderId])
-
   /** 一个源属于哪个 provider（点名字/整行跳转时要先选中它，否则详情根本不显示这个源）。 */
   const providerOfSource = (sourceId: string): string | undefined => settingsView?.groups
     .flatMap((group) => group.providers)
     .find((provider) => provider.sources.some((source) => source.sourceId === sourceId))?.providerId
+  /** 宿主带着 `initialSourceId` 打开时，要落到的那个 provider（只算一次，读者之后可以自己换）。 */
+  const initialFocusProvider = props.initialSourceId === undefined ? undefined : providerOfSource(props.initialSourceId)
+
+  // 没选过就落在第一个供应商上：右栏不该是一片空白。带定位打开时先别抢，等下面落到目标 provider。
+  useEffect(() => {
+    if (selectedProviderId !== undefined || settingsView === undefined) return
+    if (initialFocusProvider !== undefined) return
+    const first = settingsView.groups.flatMap((group) => group.providers)[0]
+    if (first !== undefined) setSelectedProviderId(first.providerId)
+  }, [settingsView, selectedProviderId, initialFocusProvider])
 
   // 宿主带着 `initialSourceId` 打开时，先把它的 provider 选中（只做一次，读者之后可以自己换）。
-  const initialFocusProvider = props.initialSourceId === undefined ? undefined : providerOfSource(props.initialSourceId)
   useEffect(() => {
     if (initialFocusProvider === undefined) return
     setSelectedProviderId((current) => current ?? initialFocusProvider)

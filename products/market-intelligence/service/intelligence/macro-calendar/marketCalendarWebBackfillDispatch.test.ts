@@ -53,6 +53,19 @@ const foundReply = (value = '3.1%'): WebBackfillAnalystReply => Object.freeze({
 const statusOf = (db: DatabaseSync): string => (db.prepare(
   `select status from mi_calendar_web_backfill where value_key = ? and measure = 'actual'`).get(valueKey) as { status: string }).status
 
+/** 队列行（actual 那一条）：收口时看 `status` 与 `last_result`。 */
+const queueRowOf = (db: DatabaseSync): { status: string; last_result?: string } => db.prepare(
+  `select status, last_result from mi_calendar_web_backfill where value_key = ? and measure = 'actual'`).get(valueKey) as
+  { status: string; last_result?: string }
+
+/** 源在这一刻把实际值写进标准行（与真机同一条事实：`values_json.actual`）。 */
+const landActualValue = (db: DatabaseSync, value: string): void => {
+  const row = db.prepare(`select values_json from mi_calendar_events where metric_key = ? and period_key = '2026-11'`)
+    .get(metricKey) as { values_json: string }
+  db.prepare(`update mi_calendar_events set values_json = ? where metric_key = ? and period_key = '2026-11'`)
+    .run(JSON.stringify({ ...(JSON.parse(row.values_json) as Record<string, string>), actual: value }), metricKey)
+}
+
 /**
  * **共识要在发布前 24 小时就进队**（2026-12-10 真机 CPI 查出的结构性缺口）：
  * 扫描窗以前只看到「现在」，有时间时刻的发布在发布前永远扫不进来，于是「发布前 24 小时起」这条
@@ -118,6 +131,57 @@ describe('日历 → 分析师 的调度', () => {
     // 满一小时：再调一次
     await runWebBackfillTick(db, { now: () => minutesAfter(71), askAnalyst })
     expect(askAnalyst).toHaveBeenCalledTimes(2)
+    db.close()
+  })
+
+  /**
+   * **值晚到之后队列必须收口**（2026-12-16 真机：PPI 两条假失败）。
+   *
+   * 入队时值还没到（发布 + 10 分钟），值 30 分钟后由源落库；队列却每小时继续派 analyst 上网找，
+   * 每次 not-found 都在殿上写一行失败。判据：值已在 → 不再派、行以 `value-present` 收口、
+   * 殿上这一拍一行都不新增（收口不能冒充失败，也不能冒充「找到」）。
+   */
+  it('⑤ 值晚到：下一拍到点不再派，行以 value-present 收口，W7 不写失败行', async () => {
+    const db = database()
+    const askAnalyst = vi.fn<WebBackfillAnalyst>(async () => ({ kind: 'not-found', reason: 'no page' }))
+    const workLog = { webBackfillRecorded: vi.fn((_: unknown) => true) }
+    // 第一拍：发布 +11 分钟，值还没到 → 真派一次（not-found，排到 +1 小时）
+    await runWebBackfillTick(db, { now: () => minutesAfter(11), askAnalyst, workLog })
+    expect(askAnalyst).toHaveBeenCalledTimes(1)
+    // 值在发布后 30 分钟才由源落库（2026-12-15 PPI 就是这一档）
+    landActualValue(db, '5.7%')
+    // 第二拍：+1 小时到点，值已到 —— 不许再派
+    const outcome = await runWebBackfillTick(db, { now: () => minutesAfter(71), askAnalyst, workLog })
+    expect(askAnalyst, '值已到还派 analyst 上网找').toHaveBeenCalledTimes(1)
+    expect(outcome.dispatched).toBeUndefined()
+    expect(queueRowOf(db)).toMatchObject({ status: 'found', last_result: 'value-present' })
+    // 殿上不再新增：这一拍一行都没写（第一拍那行是它自己没找到，留作历史）
+    expect(workLog.webBackfillRecorded).toHaveBeenCalledTimes(1)
+    expect(workLog.webBackfillRecorded.mock.calls[0]![0]).toMatchObject({ state: 'failed', reasonCode: 'not-found' })
+    db.close()
+  })
+
+  /**
+   * **扫描与认领之间值刚到**（并发 / 重试）：派单入口自己再核一次，不许把这条派出去。
+   *
+   * 做法：让 `members.ensureTask`（派单前必调、在认领之前）把值写进标准行——正好落在
+   * 「派单前复核」与「认领」之间那一瞬，判据若只查一次就会派出去。
+   */
+  it('⑥ 认领这瞬值刚落地 → 入口再核一次，不调分析师、不写殿行', async () => {
+    const db = database()
+    const askAnalyst = vi.fn(async () => foundReply())
+    const workLog = { webBackfillRecorded: vi.fn((_: unknown) => true) }
+    const members = {
+      ensureTask: vi.fn(async () => { landActualValue(db, '5.7%'); return { memberId: 'member-1' } }),
+      settle: vi.fn(async () => undefined)
+    }
+    const outcome = await runWebBackfillTick(db, { now: () => minutesAfter(11), askAnalyst,
+      workLog, members: members as never })
+    expect(askAnalyst).not.toHaveBeenCalled()
+    expect(outcome.dispatched).toBeUndefined()
+    expect(outcome.closed).toBe(1)
+    expect(queueRowOf(db)).toMatchObject({ status: 'found', last_result: 'value-present' })
+    expect(workLog.webBackfillRecorded).not.toHaveBeenCalled()
     db.close()
   })
 
@@ -523,6 +587,16 @@ describe('取证 part：开不出来是旁路', () => {
 describe('任务链终态：过期与 refused', () => {
   const seedConsensus = (db: DatabaseSync): void => {
     ensureWebBackfillTables(db)
+    /**
+     * 这一行测的是「共识还缺」的那条命运：队列行是直接种进去的（绕过入队判据），
+     * 所以标准行里的共识也要真的没有——否则派单前复核会按「值已到」把它收口（那是另一条用例）。
+     */
+    const standard = db.prepare(`select values_json from mi_calendar_events where metric_key = ? and period_key = '2026-11'`)
+      .get(metricKey) as { values_json: string }
+    const values = JSON.parse(standard.values_json) as Record<string, string>
+    delete values.consensus
+    db.prepare(`update mi_calendar_events set values_json = ? where metric_key = ? and period_key = '2026-11'`)
+      .run(JSON.stringify(values), metricKey)
     db.prepare(`insert into mi_calendar_web_backfill
       (value_key, measure, event_key, release_at, status, attempts, next_attempt_at)
       values (?,?,?,?,'pending',0,?)`)

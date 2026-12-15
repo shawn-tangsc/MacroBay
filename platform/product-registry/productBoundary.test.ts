@@ -1,9 +1,15 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { productIds, productSettingsEntries } from '@products/generated/shellRegistry'
+import {
+  REPO_ROOT,
+  filesUnder,
+  importSpecifiers,
+  productTokens,
+  repoPath
+} from './boundaryScan'
 
 /**
  * 平台不许知道产品：`platform/**` 与 `apps/desktop-shell/src/**` 里
@@ -17,56 +23,18 @@ import { productIds, productSettingsEntries } from '@products/generated/shellReg
  * （`<productId>.<panelId>` 去掉产品前缀），那等于壳层记住某个产品的内部分区名。
  *
  * 测试文件只对 import 规则负责：用例可以拿产品 id 当夹具（真实集成断言），生产代码不行。
+ *
+ * 能力层的边界在同目录的 `dataLayerBoundary.test.ts`；两条守卫共用 `boundaryScan.ts` 的扫描与
+ * 别名解析——各写一份，同一条 import 就会在一边红、一边绿，而没人知道哪边对。
  */
-const ROOT = process.cwd()
 const SCANNED_ROOTS = ['platform', 'apps/desktop-shell/src'] as const
 const ALLOWED_IMPORT_PREFIX = '@products/generated/'
-
-/** 产品在平台侧的全部合法称呼：id、注册面板 id、面板 id 的产品内短名。 */
-export function productTokens(): string[] {
-  const tokens = new Set<string>(productIds)
-  // 生成物里的设置条目今天可能是空数组（产品撤了注册），类型会被推成 `readonly []`；
-  // 这里显式写元素类型，只影响类型，不改运行时数据。
-  const entries: readonly { id: string; productId: string }[] = productSettingsEntries
-  for (const entry of entries) {
-    tokens.add(entry.id)
-    if (entry.id.startsWith(`${entry.productId}.`)) tokens.add(entry.id.slice(entry.productId.length + 1))
-  }
-  return [...tokens]
-}
-
-export function filesUnder(dir: string, out: string[] = []): string[] {
-  for (const name of readdirSync(dir)) {
-    if (['node_modules', 'out', 'dist', 'build', 'coverage', '.git'].includes(name)) continue
-    const absolute = join(dir, name)
-    if (statSync(absolute).isDirectory()) filesUnder(absolute, out)
-    else if (/\.(ts|tsx)$/.test(name)) out.push(absolute)
-  }
-  return out
-}
-
-/** 源码里每个 import / export-from / require / 动态 import 的说明符与行号。 */
-export function importSpecifiers(source: string): Array<{ line: number; specifier: string }> {
-  const found: Array<{ line: number; specifier: string }> = []
-  source.split('\n').forEach((line, index) => {
-    const patterns = [
-      /(?:^|\s)(?:import|export)\b[^'"]*?from\s*['"]([^'"]+)['"]/u,
-      /\brequire\(\s*['"]([^'"]+)['"]\s*\)/u,
-      /\bimport\(\s*['"]([^'"]+)['"]\s*\)/u
-    ]
-    for (const pattern of patterns) {
-      const match = pattern.exec(line)
-      if (match) found.push({ line: index + 1, specifier: match[1]! })
-    }
-  })
-  return found
-}
 
 function offendersForImports(): string[] {
   const offenders: string[] = []
   for (const root of SCANNED_ROOTS) {
-    for (const file of filesUnder(join(ROOT, root))) {
-      const path = relative(ROOT, file).split('\\').join('/')
+    for (const file of filesUnder(join(REPO_ROOT, root))) {
+      const path = repoPath(file)
       for (const { line, specifier } of importSpecifiers(readFileSync(file, 'utf8'))) {
         if (!specifier.includes('products/')) continue
         if (specifier.startsWith(ALLOWED_IMPORT_PREFIX)) continue
@@ -80,12 +48,12 @@ function offendersForImports(): string[] {
 function offendersForTokens(tokens: readonly string[]): string[] {
   const offenders: string[] = []
   for (const root of SCANNED_ROOTS) {
-    for (const file of filesUnder(join(ROOT, root))) {
-      if (/\.test\.(ts|tsx)$/.test(file)) continue
-      const path = relative(ROOT, file).split('\\').join('/')
+    for (const file of filesUnder(join(REPO_ROOT, root))) {
+      if (/\.test\.(ts|tsx)$/u.test(file)) continue
+      const path = repoPath(file)
       const source = readFileSync(file, 'utf8')
       for (const token of tokens) {
-        const pattern = new RegExp(`(^|[^\\w-])${token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^\\w-]|$)`, 'u')
+        const pattern = new RegExp(`(^|[^\\w-])${token.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')}([^\\w-]|$)`, 'u')
         if (pattern.test(source)) offenders.push(`${path} names the product token "${token}"`)
       }
     }

@@ -62,7 +62,7 @@ import {
 } from '../../../contracts/postGenerationItems'
 import { postSnapshotOfRunStepsOf } from './postGenerationPostOf'
 import { clockLabelOf, memberNameOf, objectOfMaterial, readableFailureOf, sanitizeObject, stepAtOf, textAtOf, textOfNamedOf } from './postGenerationNaming'
-import { appendNextVersion } from './workLogAppendNext'
+import { appendRunVersion } from './postGenerationRecordWrite'
 import { plainPhoneText, postGenerationNotificationOf } from './postGenerationNotifier'
 import { CHIEF_NAME } from '@platform/desktop/main/bypassEmbed/bypassEmbedDsBotNames'
 import { pushFinishOnce } from './postGenerationDelivery'
@@ -416,34 +416,24 @@ export function createPostGenerationRunner(input: Readonly<{
       nudges: current.nudges,
       ...extra
     })
+    /**
+     * 逐版落记录。**写这一刻**读库里最新一版为底合并（不是内存 run 快照重拼）：
+     * 同一份 work_key 还有改版／监看／投递几个写者，冲掉别人的键会让改版发不回频道（2026-12-15 真机）。
+     */
     const append = (current: GroupTaskRun, revision: number, status: 'running' | 'succeeded' | 'failed' | 'refused', object: string, extra: Readonly<Record<string, unknown>> = {}): void => {
-      const at = new Date().toISOString()
-      try {
-        // 版本号以库为准（2026-12-15 真机：三路计数器撞 revision，整版记录被丢）；撞了重读重试。
-        const written = appendNextVersion(input.workLog, {
-          workKey: current.workKey,
-          revision,
-          actorKey: SNAKE_ACTOR_KEY,
-          eventKind: 'ai-action',
-          status,
-          occurredAt: at,
-          recordedAt: at,
-          titleKey,
-          titleParams: { object },
-          detailRef: {
-            groupName: current.roomName,
-            ...(current.roomId === '' ? {} : { roomId: current.roomId }),
-            newsItemId: material.itemId
-          },
-          payload: payloadOf(current, extra)
-        }, {
-          fallbackRevision: revision,
-          ...(input.log === undefined ? {} : { log: (event: string, fields?: Record<string, unknown>) => input.log?.('warn', event, fields) })
-        })
-        lastRevision = written ?? revision
-      } catch (error) {
-        input.log?.('warn', 'post-generation-record-failed', { message: error instanceof Error ? error.message : String(error) })
-      }
+      const written = appendRunVersion({
+        workLog: input.workLog,
+        run: current,
+        revision,
+        status,
+        object,
+        newsItemId: material.itemId,
+        actorKey: SNAKE_ACTOR_KEY,
+        titleKey,
+        payload: payloadOf(current, extra),
+        ...(input.log === undefined ? {} : { log: input.log })
+      })
+      lastRevision = written ?? revision
     }
 
     let pushState: Readonly<Record<string, unknown>> | undefined // 收口那次推送的结果；早退时 undefined

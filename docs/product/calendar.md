@@ -65,6 +65,21 @@ different states**, never merged into one empty dash.
 - **The website link is drawn from data**: an event gets one only when it has a matching indicator code;
   otherwise it says "to be checked" rather than pointing at a guessed address.
 
+## One release, several sources
+
+- **One release shows once**: when the official schedule and a market calendar both carry the same
+  release, the calendar has a single row; two sources disagreeing about its date does not produce two
+  rows side by side.
+- **Disagreeing values are not merged**: when two sources both give an actual value and they differ,
+  both rows stay, each labelled with its source — no silent pick. A genuine second release for the same
+  period (preliminary/final, a second reading) is its own row too, never swallowed as a duplicate.
+- **Your own entry wins**: your entry > source-published > web backfill. A reader-entered cell says
+  "· manual"; once the official value lands, the web backfill yields to it and keeps the record of where
+  it came from.
+- **Unreadable is not empty**: a failed read is an error state with a retry; only a genuine absence is
+  empty. A source that has **stopped producing** is called out separately — that means we could not
+  collect it, not that these days have no schedule.
+
 ## Mapping rules: 841 codes, 524 events
 
 Which indicators can appear at all, and which code each one maps to, come from a mapping table that is

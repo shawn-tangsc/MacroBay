@@ -18,7 +18,7 @@ import { projectChannelCatalog } from './channelCatalogProjection'
 import { createChannelTestMessageSender, type ChannelTestMessageReceipt } from './channelTestMessage'
 import { requestSmokeEnabledChannel } from './channelSmokeEnable'
 import { releaseChannelAcceptance } from './channelAcceptanceOverride'
-import { resumeRequestedChannels } from './channelStartupResume'
+import { createChannelResumeScheduler, type ChannelResumeOptions, type ChannelResumeScheduler } from './channelResumeScheduler'
 import { getWithCredentialPreviews, listWithCredentialPreviews } from './channelCredentialProjection'
 import { createChannelInventory, type ChannelInventory } from './channelInventoryQueries'
 import { requireExistingChannel } from './channelLookup'
@@ -61,11 +61,10 @@ type ManagementDependencies = {
   }
   now?: () => Date
   /**
-   * 启动恢复的退避重试（测试注入）。生产不传 → 用 `CHANNEL_RESUME_RETRY_DELAYS_MS` 与真计时器。
-   * 为什么允许覆盖：重启时「代理还没就绪 → 自检失败 → 立刻放弃」正是 2026-12-11 的事故形状，
-   * 这条行为必须有确定性用例，而不是靠等真时钟。
+   * 启动恢复与晚重试的装配（退避刻度、时钟注入、失败码落哪张表、代理探针）。
+   * 判定与两段退避都在 `channelResumeScheduler`：这里只交出「怎么重启一条通道」，不放宽任何边界。
    */
-  resumeRetry?: { delaysMs: readonly number[]; wait: (ms: number) => Promise<void> }
+  resume?: ChannelResumeOptions
 }
 
 type MutationInput = { id: unknown; actorId: unknown }
@@ -74,6 +73,7 @@ export class ChannelManagementService {
   private readonly credentials: ChannelManagementCredentialService
   private readonly testMessage: ReturnType<typeof createChannelTestMessageSender>
   private readonly channelMutations = new Map<string, Promise<void>>()
+  private readonly resumeScheduler: ChannelResumeScheduler
 
   private readonly inventory: ChannelInventory
 
@@ -86,6 +86,15 @@ export class ChannelManagementService {
       cipher: deps.cipher,
       handoff: deps.handoff,
       now: () => this.now()
+    })
+    this.resumeScheduler = createChannelResumeScheduler({
+      repository: deps.repository,
+      now: () => this.now(),
+      canEnableAdapter: (channel) => this.canEnableAdapter(channel.type as AgentChannelType),
+      restart: (input) => this.restart(input),
+      requestEnable: (input) => this.requestEnable(input),
+      disable: (input) => this.disable(input),
+      ...(deps.resume === undefined ? {} : { options: deps.resume })
     })
   }
 
@@ -359,18 +368,20 @@ export class ChannelManagementService {
 
   /** 启动恢复：按每条通道自己的开启意图恢复，不再做「只留一条」的对账（多频道方案 §1b）。 */
   async resumeRequested(): Promise<void> {
-    await resumeRequestedChannels({
-      repository: this.deps.repository,
-      now: () => this.now(),
-      resumableChannelIds: () => this.deps.repository.resumableChannelIds(),
-      readChannel: (id) => this.deps.repository.query.get(id),
-      canEnableAdapter: (channel) => this.canEnableAdapter(channel.type as AgentChannelType),
-      restart: (input) => this.restart(input), requestEnable: (input) => this.requestEnable(input),
-      disable: (input) => this.disable(input),
-      // 测试注入：让「退避重试」在用例里是确定性的，不等真时钟。
-      ...(this.deps.resumeRetry === undefined ? {} : { wait: this.deps.resumeRetry.wait }),
-      ...(this.deps.resumeRetry === undefined ? {} : { retryDelaysMs: this.deps.resumeRetry.delaysMs })
-    })
+    await this.resumeScheduler.resumeRequested()
+  }
+
+  /**
+   * 启动恢复退避用尽之后的慢重试：由 `platform.channelStartupResumeRetry` 作业每分钟驱动一次。
+   * 一次 tick 里到点的才试；没有待办时立刻返回（不打任何请求、写任何行）。
+   */
+  async resumePending(): Promise<void> {
+    await this.resumeScheduler.resumePending()
+  }
+
+  /** 还在等晚重试的通道条数（作业据此判断「这次 tick 有没有事做」）。 */
+  pendingResumeCount(): number {
+    return this.resumeScheduler.pendingCount()
   }
 
   async recover(): Promise<void> {
@@ -485,4 +496,3 @@ export class ChannelManagementService {
     return { ok: false, code, channel }
   }
 }
-

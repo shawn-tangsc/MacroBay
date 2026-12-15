@@ -21,6 +21,7 @@ import { setAskBotUsageDatabase } from './askBotUsageDatabase'
 import { createAssistantPlatformDatabase } from '../../../ai/assistant-platform/db/createAssistantPlatformDatabase'
 import { createAssistantPlatformRepositories } from '../../../ai/assistant-platform/repositories/createAssistantPlatformRepositories'
 import { createChannelSmokeRouter } from '../../../ai/agent-platform/channels/channelSmokeEnable'
+import { isChannelRuntimeFailureMirrorCode, mirrorRuntimeFailure } from '../../../ai/agent-platform/channels/channelRuntimeFailureMirror'
 import { createDiscordChannelSmoke } from '../../../ai/agent-platform/channels/discord/discordChannelSmoke'
 import { discordUserAgent } from '../../../ai/agent-platform/channels/discord/discordUserAgent'
 import { createLarkChannelSmoke } from '../../../ai/agent-platform/channels/lark/larkChannelSmoke'
@@ -163,7 +164,22 @@ const channelManagementService = new ChannelManagementService({
       describeProxy: describeActiveProxy,
       fetchKind: 'net'
     })
-  })
+  }),
+  resume: {
+    /**
+     * 恢复失败的原因要落在**读者能看见的那张表**（运行日志面板）里。
+     * 只镜像闭集内的码：闭集外的码没有对应文案，写进去只会让面板多一行看不懂的东西，
+     * 它们仍留在 `channel_management_audits`（排查用）。
+     */
+    recordRuntimeFailure: (channelId, code) => {
+      if (isChannelRuntimeFailureMirrorCode(code)) mirrorRuntimeFailure(agentDatabase, channelId, null, code, new Date())
+    },
+    /**
+     * 晚重试的「代理回来了」判据。URL 只决定 PAC/绕过规则，`system` 与 `custom` 两种代理模式下
+     * 代理是否生效都是会话级事实，所以拿一个稳定目标问一次就够。
+     */
+    proxyProbe: () => describeActiveProxy('https://api.telegram.org')
+  }
 })
 const agentStore = createAgentSqliteStoreWithOptions(
   agentDatabase,

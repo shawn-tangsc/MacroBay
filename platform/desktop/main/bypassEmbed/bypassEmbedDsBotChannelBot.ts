@@ -16,6 +16,14 @@ import { mkdirSync } from 'node:fs'
 
 import { BYPASS_DS_BOT_MODEL } from './bypassEmbedDsBot'
 
+/**
+ * 祖师爷要挂的技能目录（产品技能目录下的目录名，也就是共享能力名）。
+ * instructions 里「按 liuyao / meihua 两份 skill 的流程走」引用的就是这两本；
+ * 挂载由 roster 的 `mountRosterSkills` 走 capability-save + bot-capability，
+ * 不再只写在 preset 里（花名册 Bot 不用 preset）。
+ */
+export const CHANNEL_BOT_SKILL_DIRS: readonly string[] = Object.freeze(['liuyao', 'meihua'])
+
 export type ChannelBotSpec = {
   name: string
   role: string
@@ -24,6 +32,8 @@ export type ChannelBotSpec = {
   workDir: string
   avatarImage?: string
   shape: string
+  /** 这只 bot 要挂的技能目录；缺省按 CHANNEL_BOT_SKILL_DIRS 算。 */
+  skillDirs?: readonly string[]
 }
 
 export type ChannelBotResult =

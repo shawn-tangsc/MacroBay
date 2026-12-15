@@ -7,7 +7,7 @@ import type { ChannelIpcPorts } from './channelIpc'
 
 const { registerChannelIpc } = await import('./channelIpc')
 
-/** 25 个渠道管理通道：顺序即注册顺序。 */
+/** 渠道管理通道：顺序即注册顺序（含图消息的投影与发送两条）。 */
 const MANAGEMENT_CHANNELS = [
   'platform:channels-catalog',
   'platform:channels-list',
@@ -38,6 +38,12 @@ const MANAGEMENT_CHANNELS = [
   'platform:channels-set-target'
 ]
 
+/** 图消息「发到频道」：投影与动作（此前被错误嵌在 send-test-message 处理函数里，二次调用会重复注册）。 */
+const IMAGE_CHANNELS = [
+  'platform:channels-image-target',
+  'platform:channels-send-message-image'
+]
+
 /** 3 个入站通道：接在管理面之后。 */
 const INBOUND_CHANNELS = [
   'platform:channels-list-candidates',
@@ -46,7 +52,7 @@ const INBOUND_CHANNELS = [
   'platform:channels-open-conversation'
 ]
 
-const EXPECTED_CHANNELS = [...MANAGEMENT_CHANNELS, ...INBOUND_CHANNELS]
+const EXPECTED_CHANNELS = [...MANAGEMENT_CHANNELS, ...IMAGE_CHANNELS, ...INBOUND_CHANNELS]
 
 function record(): { channels: string[]; ipcMain: { handle: (channel: string, listener: unknown) => void } } {
   const channels: string[] = []
@@ -126,7 +132,7 @@ function setup() {
 const event = { sender: { id: 42 } } as never
 
 describe('channel ipc surface', () => {
-  it('registers 25 management channels then 4 inbound channels, in that order', () => {
+  it('registers management channels then 4 inbound channels, in that order', () => {
     const { channels, ipcMain } = record()
     const management = sentinelService('management', MANAGEMENT_METHODS)
     const inbound = sentinelService('inbound', INBOUND_METHODS)

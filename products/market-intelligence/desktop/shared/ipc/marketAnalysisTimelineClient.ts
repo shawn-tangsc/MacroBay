@@ -60,8 +60,6 @@ export const marketAnalysisTimelineClient: MarketAnalysisTimelineClient = {
       return saved ? { state: 'saved', settings: saved } : { state: 'refused', reason: 'failed' }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
-      if (message.includes('analysis-model-unconfigured')) return { state: 'refused', reason: 'model-unconfigured' }
-      if (message.includes('analysis-model-unavailable')) return { state: 'refused', reason: 'model-unavailable' }
       return { state: 'refused', reason: 'failed' }
     }
   },

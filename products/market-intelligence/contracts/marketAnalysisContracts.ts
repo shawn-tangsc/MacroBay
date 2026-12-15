@@ -1,4 +1,5 @@
 import type { AnalysisKind } from './analysisKinds'
+import type { AnalysisDirectionTerm } from './analystSharedWriting'
 import type { FearGreedWork } from './marketAnalysisWorkRecord'
 import type { NewsInterpretationRecord } from './newsInterpretationContracts'
 import type {
@@ -146,7 +147,7 @@ export const MARKET_ANALYSIS_ERROR_CODES = Object.freeze({
   emptyAnswer: 'analysis-empty-answer',
   /** 事件已过时效（用户 2026-12-14 的硬时效线）：不判读、不推手机，只留痕。 */
   eventStale: 'analysis-event-stale',
-  cancelled: 'analysis-cancelled',
+  cancelled: 'analysis-cancelled', newsScoreBelowThreshold: 'analysis-news-score-below-threshold',
   invalidJson: 'analysis-invalid-json',
   invalidOutputSchema: 'analysis-invalid-output-schema',
   missingEvidence: 'analysis-missing-evidence',
@@ -447,7 +448,8 @@ export type AnalysisSummary = Readonly<{
     judgement: string
     expectation: string
     plan: string
-    direction?: '偏多' | '偏空' | '震荡'
+    /** 方向词取共用渲染契约的五词闭集（`ANALYSIS_DIRECTION_KEY_OF_TERM` 映射到方向 key）。 */
+    direction?: AnalysisDirectionTerm
     confidence?: '高' | '中' | '低'
     /**
      * 这四段是哪一档的（用户 2026-12-06 22:2x）：盘口＝过去 8 小时那套；

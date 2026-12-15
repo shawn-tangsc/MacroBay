@@ -83,6 +83,24 @@ describe('判读状态由模型标，不按方向推断', () => {
   })
 })
 
+describe('方向五档落成语言无关的 key', () => {
+  it('keeps 信号冲突 as mixed and 暂不判断 as undecided', async () => {
+    // 「判不出」和「证据打架」对读者是两件事；推送层本来就能区分 mixed，这里不许掉档。
+    const conflict = await record('方向：信号冲突｜判定：判不出')
+    expect(conflict.conclusion.direction).toBe('mixed')
+    const undecided = await record('方向：暂不判断｜判定：判不出')
+    expect(undecided.conclusion.direction).toBe('undecided')
+  })
+
+  it('maps the three directional words and leaves a missing chip open', async () => {
+    expect((await record('方向：偏多｜判定：有判断')).conclusion.direction).toBe('bullish')
+    expect((await record('方向：偏空｜判定：有判断')).conclusion.direction).toBe('bearish')
+    expect((await record('方向：震荡｜判定：有判断')).conclusion.direction).toBe('range')
+    expect((await record('')).conclusion.direction).toBe('undecided')
+    expect((await record('我的看法是偏空一点')).conclusion.direction).toBe('undecided')
+  })
+})
+
 describe('两个档的题面都要求标这一格', () => {
   it('asks the chip question for 判定 in both tiers', () => {
     const intraday = MARKET_STATE_QUESTIONS.find(question => question.id === 'chip')!
