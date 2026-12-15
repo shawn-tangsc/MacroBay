@@ -77,6 +77,11 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=8192
         run: pnpm typecheck
 
+      # 这里直接调 vitest，不走 `pnpm test`，所以不会触发 pretest 的生成器；bypassEmbed 用例
+      # 要读 build/analyst-shared-writing.txt（2026-12-15 这条在 Windows 上 ENOENT 红）。
+      - name: Generate analyst writing
+        run: pnpm generate:analyst-writing
+
       # 启动、存储、路径、脚本这四类是最容易带平台假设的，先只跑它们。
       # `platform/desktop/window` 必须在这里：应用入口判定的唯一实现就在那儿，而「Windows 上整个
       # 应用起不来」那次事故正是它——那次它的用例一条都没在 Windows 上跑过（2026-11-07 补）。
