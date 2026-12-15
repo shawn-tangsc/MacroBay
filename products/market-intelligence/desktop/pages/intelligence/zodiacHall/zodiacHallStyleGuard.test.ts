@@ -6,12 +6,20 @@ import { describe, expect, it } from 'vitest'
 /**
  * 殿样式守卫（用户 2026-12-11：设计样式开发不许自己发挥）。
  *
- * 来源只有两个：v2 原型 CSS（docs-private/.../2026-12-10-十二生肖殿-v2.html）与平台既有 token 档位。
+ * 来源只有两个：v2 原型的样式段（**本目录的版本管理夹具**）与平台既有 token 档位。
  * 殿目录（zodiacHall/**）里出现的 px / hex / rgb 字面量，必须能在来源里找到，否则红。
  * 例外必须登记「值 + 理由」，不许只写值。
+ *
+ * 为什么原型不直接读 docs-private（2026-12-15）：设计稿在 docs-private 里，而那个目录被 gitignore，
+ * 干净检出与 CI 里**永远没有它**——守卫在那里报 ENOENT，等于这条判据只在本地主仓有效。
+ * 现在读同目录 `__fixtures__/hall-v2-prototype.style.txt`：它是原型 `<style>` 段的逐字副本（字面量集合与
+ * 整份 HTML 逐字相同，63 个），设计改版时必须同笔更新这份夹具。**不是「文件不在就 skip」**：
+ * 夹具读不到仍然红，且下面还有一条「夹具不许被清空」的判据。
  */
 const HALL_DIR = 'products/market-intelligence/desktop/pages/intelligence/zodiacHall'
-const PROTOTYPE = 'docs-private/05-desktop/ui-audit/prototypes/2026-12-10-十二生肖殿-v2.html'
+const PROTOTYPE = 'products/market-intelligence/desktop/pages/intelligence/zodiacHall/__fixtures__/hall-v2-prototype.style.txt'
+/** 供后续核对：设计稿原件（不进 git，只作来源说明）。 */
+const PROTOTYPE_ORIGIN = 'docs-private/05-desktop/ui-audit/prototypes/2026-12-10-十二生肖殿-v2.html'
 
 /** 平台既有档位：间距 4/6/8/10/12/16、头像 22、圆角 10/8/6、边框 1 等（README 与 token 表）。 */
 const TOKEN_SCALE = new Set(['0', '1', '2', '4', '6', '8', '10', '12', '14', '16', '20', '22', '24', '32', '44', '56'])
@@ -46,6 +54,8 @@ describe('字号与行高只许用 token，不许带兜底', () => {
     const offenders: string[] = []
     for (const file of readdirSync(dir, { recursive: true }) as string[]) {
       if (!file.endsWith('.css')) continue
+      // `__fixtures__` 是设计稿的逐字副本（出处材料），不是殿自己的样式，不参与这条判据。
+      if (file.startsWith('__fixtures__')) continue
       const text = readFileSync(join(dir, file), 'utf8')
       for (const match of text.matchAll(/var\(--(?:font|line)-[a-z-]+,\s*[\d.]+(?:px)?/gu)) {
         offenders.push(`${file}: ${match[0]}`)
@@ -59,6 +69,8 @@ describe('殿样式只有一个来源（v2 原型 CSS + 平台 token）', () => 
   it('殿目录里的 px / hex / rgb 都能找到出处；例外必须带理由', () => {
     const prototype = readFileSync(join(process.cwd(), PROTOTYPE), 'utf8')
     const allowed = new Set(literalsOf(prototype))
+    // 夹具被清空/截断时不许静默变绿：判据从此没有出处，等于整条守卫失效。
+    expect(allowed.size, `夹具字面量太少（${String(allowed.size)}）——原型来源见 ${PROTOTYPE_ORIGIN}`).toBeGreaterThanOrEqual(50)
     for (const entry of ALLOWLIST) {
       expect(entry.reason.trim(), `例外 ${entry.value} 没有理由`).not.toBe('')
       allowed.add(entry.value)
