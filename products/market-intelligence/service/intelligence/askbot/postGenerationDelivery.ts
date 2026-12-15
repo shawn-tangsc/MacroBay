@@ -32,7 +32,7 @@ export function businessFinishOf(input: Readonly<{
     status: input.final.status,
     detail: input.final.summary,
     push: {
-      title: postGenerationTitleOf(input.run, input.material),
+      title: postGenerationTitleOf(input.run),
       body: postGenerationBodyOf(input.run, { delivered, failureDetail: input.final.summary })
     }
   }

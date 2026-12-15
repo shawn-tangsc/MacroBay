@@ -254,7 +254,7 @@ describe('推送标题与结论（用户 2026-12-13）', () => {
     expect(body).toContain('第二段。')
   })
 
-  it('② 稿件没有标题行 → 标题回落新闻原标题，正文不丢', () => {
+  it('② 稿件没有标题行 → **不拿新闻原标题顶标题行**（用户口径：标题不许回落 material.title），正文不丢', () => {
     const noTitle = '正文第一段。\n\n正文第二段。'
     const request = postGenerationNotificationOf({
       run: runOf({ steps: [
@@ -266,8 +266,14 @@ describe('推送标题与结论（用户 2026-12-13）', () => {
       at: '2026-12-13T02:05:00.000Z',
       delivered: true
     })
-    expect(String(request.rendered?.['zh-CN']?.body)).toContain('BTC 算力创新高') // 没标题行就回落新闻原标题，仍在正文
     const body = String(request.rendered?.['zh-CN']?.body)
+    // 2026-12-15 口径：没有定稿标题就不印标题行，绝不拿素材新闻标题当帖子标题推出去。
+    // （群名那一行本身带新闻名，所以判「有没有单独一行是新闻标题」，不判整段含不含。）
+    const lines = body.split('\n')
+    expect(lines).not.toContain(material.title)
+    expect(lines[0]).toBe(runOf().roomName)
+    expect(lines[1]).toBe('')
+    expect(lines[2]).toBe('正文第一段。')
     expect(body).not.toContain('结论：') // 推送只给帖子本身，不夹内部判断句
     expect(body).toContain('正文第二段')
   })

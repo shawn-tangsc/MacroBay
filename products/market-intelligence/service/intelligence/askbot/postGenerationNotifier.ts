@@ -57,11 +57,15 @@ export function postGenerationSenderHeadOf(): string {
   return emoji === '' ? title : `${emoji} ${title}`
 }
 
-/** 推送标题：**帖子标题**（巳蛇那棒单独起的）；取不到回落旧切法，再取不到回落新闻原标题（不编标题）。 */
-export function postGenerationTitleOf(run: GroupTaskRun, material: PostGenerationMaterial): string {
-  // 成品只读**同一份快照**（契约 §4.3）：structured 优先，老记录 legacy 兜底；这里不再另解析 steps。
-  const { title } = postSnapshotOfRunStepsOf(run.steps)
-  return title !== '' ? title : material.title
+/**
+ * 推送标题：**帖子标题**（写手／审稿那一棒单独起的定稿标题）。
+ *
+ * 2026-12-15 用户口径：**标题不许回落成新闻原标题**。快照取不到定稿标题就返回空串，
+ * 推送那边自然不印标题行（群名 → 空行 → 正文），绝不拿素材标题冒充帖子标题。
+ * 成品只读**同一份快照**（契约 §4.3）：structured 优先，老记录 legacy 兜底；这里不再另解析 steps。
+ */
+export function postGenerationTitleOf(run: GroupTaskRun): string {
+  return postSnapshotOfRunStepsOf(run.steps).title
 }
 
 /** 正文参数（i18n 模板的 `{body}` 那一段）：成功给稿子本身，失败给「卡在谁（第几棒）」这句话。 */
@@ -99,7 +103,7 @@ function renderedBodyOfAt(language: 'zh-CN' | 'en-US', run: GroupTaskRun, materi
     if (business !== '') return business
     return run.stuckAt === null ? '' : `卡在 ${run.stuckAt.who}（${run.stuckAt.step}）`
   }
-  const title = postGenerationTitleOf(run, material)
+  const title = postGenerationTitleOf(run)
   const body = postGenerationBodyOf(run, { delivered: true })
   /**
    * 2026-12-15 用户（05:03 截图原话「这两行位置换一下，标题和正文要连在一起」）：

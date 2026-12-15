@@ -42,7 +42,7 @@ export function finishOf(input: FinishInput): GroupTaskFinish | undefined {
   const reported = reportedFinishOf(input.run.workKey)
   if (reported !== undefined) {
     // 推送内容与「上报」合并（用户 2026-12-14）：成稿早在记录里，不要再让它重贴一遍正文。
-    const title = postGenerationTitleOf(input.run, input.material)
+    const title = postGenerationTitleOf(input.run)
     const body = postGenerationBodyOf(input.run, { delivered: true, failureDetail: reported.detail })
     const hasDraft = title.trim() !== '' && body.trim() !== ''
     if (reported.status === 'succeeded' && !hasDraft) {
