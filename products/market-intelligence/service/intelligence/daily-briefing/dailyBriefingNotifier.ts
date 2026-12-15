@@ -23,11 +23,14 @@ import { notificationAuthorOf } from '../../../contracts/notificationAuthorAgent
 const briefingAuthor = notificationAuthorOf('dailyBriefing')
 
 /**
- * 日报线的三条通知：`briefing.ready`（一天一期完成提醒）、`briefing.failed`（两种正文变体）、
+ * 日报线的三条通知：`briefing.ready`（一期一条完成提醒）、`briefing.failed`（两种正文变体）、
  * `timezone.invalid`。
  *
- * **完成类一天一期**（读者 2026-11-04 翻案恢复，撤销 §28 的「成功保持静默」）：日报生成并落盘后
- * 发一条，键只带日期；同一天重新生成不新增第二条。只进中心，读者在情报页勾了才推手机，桌面不弹。
+ * **完成类一期一条**（读者 2026-11-04 翻案恢复，撤销 §28 的「成功保持静默」）：日报生成并落盘后
+ * 发一条，键带**日期 + 期号 + 语言**（下面 `kind: 'ready'` 的 `dedupeVars`）；同一天的两期、同刻
+ * 的两种语言各是一条，只有同一期同一语言重新生成才不新增第二条。早先这里写作「只按日期去重」，
+ * 会把同日不同期、不同语言折成一条，2026-12-15 按实参改正（行为没变，行为本来就带这三个变量）。
+ * 只进中心，读者在情报页勾了才推手机，桌面不弹。
  *
  * 提交只带**参数**，键由平台按声明展开（契约 §3.2）：`brief-failed:{date}:{period}`、
  * `timezone-invalid:{date}` 的变量从这里进，拼键只在声明一处。
@@ -43,8 +46,9 @@ export type DailyBriefingNotice =
   | Readonly<{ kind: 'failed'; variant: 'not-generated' | 'editorial-missing'; date: string; periodId: string; locale?: string; timeLabel?: string }>
   | Readonly<{ kind: 'timezone-invalid'; date: string }>
   /**
-   * 完成类：一天一期。`edition` 是读者眼前那一版的身份，落库供「发布频道」核对；`deliver: false`
-   * 用于手动重新生成——照常建/合并记录，但不投递任何表面，读者点按钮时才有东西可重投。
+   * 完成类：一期一条（去重键是日期 + 期号 + 语言）。`edition` 是读者眼前那一版的身份，落库供
+   * 「发布频道」核对；`deliver: false` 用于手动重新生成——照常建/合并记录，但不投递任何表面，
+   * 读者点按钮时才有东西可重投。
    */
   | Readonly<{
     kind: 'ready'
