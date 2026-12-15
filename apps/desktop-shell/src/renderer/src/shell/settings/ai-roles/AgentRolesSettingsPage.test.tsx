@@ -247,7 +247,7 @@ describe('AI 角色：只显示与「应用」，没有任何清会话的动作'
       list: vi.fn(async () => ({ rows, pending: 0, reconciling: true }))
     })
     await render(bridge)
-    expect(document.body.textContent).toContain(agentRolesText['zh-CN'].reconcilingNote)
+    expect(document.body.textContent).toContain(agentRolesText['zh-CN'].reconciling)
     expect(document.querySelectorAll('[data-agent-role] button')).toHaveLength(0)
   })
 })

@@ -218,9 +218,8 @@ export function AgentRolesSettingsPage(props: {
             </div>
           ) : null}
           {state.reconciling ? (
-            <p className="agent-roles-notice" role="status" id="agent-roles-reconciling">
-              {text.reconcilingNote}
-            </p>
+            // 这是**等待态**，不是说明句：走平台唯一的等待件（自带 role="status" / aria-busy）。
+            <LoadingState layout="inline" size="sm" className="agent-roles-reconciling" label={text.reconciling} />
           ) : null}
           {notice !== null ? <p className="agent-roles-notice" role="status">{notice}</p> : null}
           {state.rows.length === 0 ? (

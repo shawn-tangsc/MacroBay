@@ -29,6 +29,11 @@
   font-size: var(--font-body);
 }
 
+/* 对账进行中那一行：标准等待件（inline），只补与提示行同样的下间距。 */
+.agent-roles-reconciling {
+  margin: 0 0 12px;
+}
+
 .agent-roles-list {
   display: grid;
   margin: 0;

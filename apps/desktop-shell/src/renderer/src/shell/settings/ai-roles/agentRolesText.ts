@@ -46,8 +46,8 @@ export type AgentRolesText = {
   rebuildConfig: string
   rebuilding: string
   rebuildFailed: string
-  /** 对账期间待应用动作不出现的可读原因。 */
-  reconcilingNote: string
+  /** 对账进行中那一行状态（不是说明句：它是等待态，由 `LoadingState` 念出来）。 */
+  reconciling: string
   failures: Record<string, string>
 }
 
@@ -87,7 +87,7 @@ const zh: AgentRolesText = {
   rebuildConfig: '重建角色配置',
   rebuilding: '正在重建…',
   rebuildFailed: '没能重建角色配置，请再点一次。',
-  reconcilingNote: '正在核对角色配置，稍等',
+  reconciling: '正在核对角色配置，稍等',
   failures: {
     'dsh-unavailable': 'AI 引擎还没起来，先打开一次 AI 页再试',
     'shared-writing-missing': '角色的预置文件缺失，重建它之前无法执行',
@@ -130,7 +130,7 @@ const en: AgentRolesText = {
   rebuildConfig: 'Rebuild role configuration',
   rebuilding: 'Rebuilding…',
   rebuildFailed: 'The role configuration could not be rebuilt; try again.',
-  reconcilingNote: 'Checking the role configuration; one moment',
+  reconciling: 'Checking the role configuration; one moment',
   failures: {
     'dsh-unavailable': 'The AI engine is not running yet; open the AI page once and retry',
     'shared-writing-missing': 'The role preset file is missing, so this cannot run until it is rebuilt',
