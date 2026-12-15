@@ -319,12 +319,9 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
     text={text}
   />
 
-  /**
-   * 内嵌的 AI 时间轴（块在 `AnalysisDrawerTimeline`，这里只接线）。
-   *
-   * **两个容器共用同一份节点**：窄档放进左抽屉，宽档放进右栏顶部（`conclusionHost` → 栏头挂点）。
-   * 宽档把三颗动作画在块自己头上——那里没有抽屉标题行可挂；窄档的动作在抽屉标题行里。
-   */
+  /** 殿（块在 `AnalysisHallNode`）：窄档进左抽屉、宽档进右栏，`data-agent-hall` 只在殿节点身上。
+   * 宽档把动作画在块自己头上；窄档的在抽屉标题行里。2026-12-15（`2be8ecd96`）起旧时间轴与
+   * 「最新 AI 结论」卡都不再渲染——下面 `conclusionCardNode` 已无渲染处，是等清理的死代码。 */
   // 殿：抽屉与右栏共用同一份节点（见 AnalysisHallNode）。
   const embeddedTimelineNode = (
     <AnalysisHallNode
