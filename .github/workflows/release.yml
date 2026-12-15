@@ -81,7 +81,7 @@ jobs:
       # default heap from the runner's available memory (~2 GB) and tsc aborts with SIGABRT.
       - name: Typecheck
         env:
-          NODE_OPTIONS: --max-old-space-size=4096
+          NODE_OPTIONS: --max-old-space-size=8192
         run: pnpm typecheck
 
       - name: Build
@@ -187,7 +187,7 @@ jobs:
       # default heap from the runner's available memory (~2 GB) and tsc aborts with SIGABRT.
       - name: Typecheck
         env:
-          NODE_OPTIONS: --max-old-space-size=4096
+          NODE_OPTIONS: --max-old-space-size=8192
         run: pnpm typecheck
 
       - name: Build
@@ -276,7 +276,7 @@ jobs:
       # default heap from the runner's available memory (~2 GB) and tsc aborts with SIGABRT.
       - name: Typecheck
         env:
-          NODE_OPTIONS: --max-old-space-size=4096
+          NODE_OPTIONS: --max-old-space-size=8192
         run: pnpm typecheck
 
       - name: Build
