@@ -67,4 +67,32 @@ describe('新闻解读的工具预算账', () => {
     expect(begin).not.toHaveBeenCalled()
     expect(rounds).not.toHaveBeenCalled()
   })
+
+  it('在车道上排队期间不开账：账本属于真正跑到的那一单', async () => {
+    begin.mockClear()
+    end.mockClear()
+    rounds.mockClear()
+    rounds.mockImplementation(async () => {
+      return { ok: true, paragraphs: { summary: 'a', change: 'b', causalChain: 'c' }, body: {}, calls: 1 }
+    })
+    let release: (() => void) | undefined
+    const gate = new Promise<void>((resolve) => { release = resolve })
+    const queuedAuthor = {
+      invokeText: vi.fn(async () => ({ ok: true, text: 'ok' })),
+      runInConversationLane: async <T>(_workKey: string, task: () => Promise<T>): Promise<T> => {
+        await gate
+        return task()
+      }
+    }
+
+    const pending = newsRoundsWiringOf({ run: newsRun, authorInvocation: queuedAuthor, snapshot, timeoutMs: 1_000 })
+    await Promise.resolve()
+    expect(begin).not.toHaveBeenCalled()
+    expect(rounds).not.toHaveBeenCalled()
+
+    release?.()
+    await expect(pending).resolves.toMatchObject({ ok: true })
+    expect(begin).toHaveBeenCalledTimes(1)
+    expect(end).toHaveBeenCalledTimes(1)
+  })
 })

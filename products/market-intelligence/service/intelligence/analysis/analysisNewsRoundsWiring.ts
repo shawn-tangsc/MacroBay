@@ -6,6 +6,7 @@ import { newsSourceLabelOf } from './analysisNewsIdentityLine'
 import { runNewsInterpretationRounds, type NewsRoundInvokeText } from './newsInterpretationRoundsRun'
 import type { NewsReadingHistoryLookup } from './newsReadingBaseline'
 import { analysisToolBudgetPolicy } from './analysisToolBudget'
+import { analysisDiagnosticLog } from './analysisDiagnosticLog'
 
 /**
  * 编排器把新闻运行接到四轮问答的那一小段（用户 2026-12-09）：抽出来只为体积，
@@ -26,6 +27,9 @@ export type NewsRoundsWiring = Readonly<{
   calls: number
 }> | Readonly<{ ok: false; errorCode: string; detailCode?: string }>
 
+/** 会话车道（§H）：把一次工作整段交出去，同会话串行、跨会话并行。 */
+type LaneRunner = <T>(workKey: string, task: () => Promise<T>) => Promise<T>
+
 export async function newsRoundsWiringOf(input: Readonly<{
   run: Pick<AnalysisRun, 'id' | 'analysisKind'>
   authorInvocation: unknown
@@ -41,6 +45,8 @@ export async function newsRoundsWiringOf(input: Readonly<{
   if (input.run.analysisKind !== 'news') return undefined
   const invokeText = (input.authorInvocation as { invokeText?: NewsRoundInvokeText } | undefined)?.invokeText
   if (invokeText === undefined) return undefined
+  // 生肖作者自带车道；产品侧作者没有会话可串，照旧直接跑。
+  const runInLane = (input.authorInvocation as { runInConversationLane?: LaneRunner } | undefined)?.runInConversationLane
   const facts = input.snapshot.facts ?? []
   const triggerFact = facts.find(fact => fact.factId === input.snapshot.trigger?.factId)
   // 发布时刻：事件时间取不到时当上限。证据引用里那条最准（就是这条新闻的发布时刻），
@@ -48,32 +54,43 @@ export async function newsRoundsWiringOf(input: Readonly<{
   const publishedAt = (input.snapshot.evidenceRefs ?? []).find(ref => ref.evidenceRefId === input.snapshot.trigger?.evidenceRefId)?.publishedAt
     ?? (typeof triggerFact?.observedAt === 'string' ? triggerFact.observedAt : undefined)
   /**
-   * 工具预算的硬挡（用户 2026-12-12）：走我们 MCP 的那些工具按这次运行记账，第 4 次直接拒。
-   * 账本只覆盖「这一跑」——`finally` 一定撤，失败/超时也不留一本脏账给下一单。
-   * 预算数字仍只在 `analysisToolBudgetPolicy` 一处，平台侧只收参数、不复制 3/2/1。
+   * 整条多问链是一段不可打断的工作（§H）：**先在车道上排到位置，再开账、再换 part、再问**。
+   * 账本与换 part 的登记都是进程级的，排队期间提前 `begin` 会覆盖正在跑的那一单。
    */
-  beginAnalysisToolLedger({ runId: input.run.id, budget: analysisToolBudgetPolicy })
-  // 整条多问链的边界：换 part 只允许在本链开始后、第一问前发生一次，链中途不换。
-  beginNewsAnalysisRun(input.run.id)
-  let rounds: Awaited<ReturnType<typeof runNewsInterpretationRounds>>
-  try {
-    rounds = await runNewsInterpretationRounds({
-      runId: input.run.id,
-      snapshot: input.snapshot,
-      invokeText,
-      language: input.proseLanguage ?? 'zh-CN',
-      ...(typeof triggerFact?.sourceId === 'string' ? { sourceLabel: newsSourceLabelOf(triggerFact.sourceId) } : {}),
-      ...(typeof triggerFact?.sourceUrl === 'string' ? { sourceUrl: triggerFact.sourceUrl } : {}),
-      timeoutMs: input.timeoutMs,
-      ...(input.readingHistory === undefined ? {} : { readingHistory: input.readingHistory }),
-      ...(input.eventKind === undefined ? {} : { eventKind: input.eventKind }),
-      ...(publishedAt === undefined ? {} : { publishedAt }),
-      ...(input.signal === undefined ? {} : { signal: input.signal })
-    })
-  } finally {
-    endNewsAnalysisRun(input.run.id)
-    endAnalysisToolLedger()
+  const runWork = async (): Promise<Awaited<ReturnType<typeof runNewsInterpretationRounds>>> => {
+    /**
+     * 工具预算的硬挡（用户 2026-12-12）：走我们 MCP 的那些工具按这次运行记账，第 4 次直接拒。
+     * 账本只覆盖「这一跑」——`finally` 一定撤，失败/超时也不留一本脏账给下一单。
+     * 预算数字仍只在 `analysisToolBudgetPolicy` 一处，平台侧只收参数、不复制 3/2/1。
+     */
+    beginAnalysisToolLedger({ runId: input.run.id, budget: analysisToolBudgetPolicy })
+    // 整条多问链的边界：换 part 只允许在本链开始后、第一问前发生一次，链中途不换。
+    // 车道上不会与另一条新闻链并存；返回值仍检查并留痕，不再静默忽略。
+    if (!beginNewsAnalysisRun(input.run.id)) {
+      analysisDiagnosticLog()?.('warn', 'news-analysis-run-overlap', { runId: input.run.id })
+    }
+    try {
+      return await runNewsInterpretationRounds({
+        runId: input.run.id,
+        snapshot: input.snapshot,
+        invokeText,
+        language: input.proseLanguage ?? 'zh-CN',
+        ...(typeof triggerFact?.sourceId === 'string' ? { sourceLabel: newsSourceLabelOf(triggerFact.sourceId) } : {}),
+        ...(typeof triggerFact?.sourceUrl === 'string' ? { sourceUrl: triggerFact.sourceUrl } : {}),
+        timeoutMs: input.timeoutMs,
+        ...(input.readingHistory === undefined ? {} : { readingHistory: input.readingHistory }),
+        ...(input.eventKind === undefined ? {} : { eventKind: input.eventKind }),
+        ...(publishedAt === undefined ? {} : { publishedAt }),
+        ...(input.signal === undefined ? {} : { signal: input.signal })
+      })
+    } finally {
+      endNewsAnalysisRun(input.run.id)
+      endAnalysisToolLedger()
+    }
   }
+  const rounds = runInLane === undefined
+    ? await runWork()
+    : await runInLane(input.run.id, runWork)
   if (!rounds.ok) {
     return { ok: false, errorCode: rounds.errorCode, ...(rounds.detailCode === undefined ? {} : { detailCode: rounds.detailCode }) }
   }

@@ -1,10 +1,12 @@
 import { analysisDiagnosticLog } from './analysisDiagnosticLog'
 import { analysisToolAuditOf } from './analysisToolBudget'
 import type { StructuredModelTaskRequest, StructuredModelTaskResult, SafeModelInvocationTrace, StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
+import { conversationLane } from '@platform/ai/conversation-lane/conversationLane'
 
 import { buildDshAnalysisTaskMessages } from './analysisDshTaskMessage'
 import type { DshInvocationPort } from '@platform/desktop/main/dsh/dshInvocationPort'
 import { claimFreshPartForNewsRun } from '@platform/desktop/main/bypassEmbed/bypassEmbedNewsRunContext'
+import { analysisRunStallPolicy } from './analysisRunStaleness'
 
 /**
  * 让 DSH 生肖 bot 充当「分析作者」（用户 2026-12-06：把 AI 分析按模块拆到预制的生肖 bot 上）。
@@ -44,6 +46,12 @@ export type DshAnalysisInvocation = Readonly<{
    * （人设归 bot 自己的 SKILL.md，用户 2026-12-06）。编排器优先用它替代 `line.buildMessages`。
    */
   buildMessages: (input: DshTaskMessageInput) => StructuredModelMessage[]
+  /**
+   * 把**一次工作**整段放进该 bot 的会话车道（2026-12-09 裁定 §H）：
+   * 同一 DSH 会话一次只跑一件工作，跨会话互不阻塞。多问链必须走这里，
+   * 否则另一条新闻的 q1 会插进本条的 q4 与 q5 之间（2026-12-15 真库三条串台）。
+   */
+  runInConversationLane: <T>(workKey: string, task: () => Promise<T>) => Promise<T>
 }>
 
 export type DshAnalysisRuntime = Readonly<{ port: DshInvocationPort; botId: string }>
@@ -112,6 +120,23 @@ export function createDshAnalysisInvocation(deps: Readonly<{
     const sink = analysisDiagnosticLog()
     if (sink === undefined) console.log(JSON.stringify({ marker: 'MI_DSH_FRESH_PART', ...fields }))
     else sink(level, 'MI_DSH_FRESH_PART', fields)
+  }
+
+  /**
+   * 一次工作占住运行时真正在用的那条会话，整段跑完再放。
+   *
+   * 取不到运行时就没有「同一会话」可串：照旧执行，每一问会自己具名失败（`model-not-ready`）。
+   * 租期取产品自己的卡死判据，不再凭空写一个数字。
+   */
+  const runInConversationLane = async <T>(workKey: string, task: () => Promise<T>): Promise<T> => {
+    const runtime = await deps.resolveRuntime().catch(() => undefined)
+    if (runtime === undefined) return task()
+    const { value } = await conversationLane.run({
+      laneKey: runtime.botId,
+      workKey,
+      leaseMs: analysisRunStallPolicy.stalledAfterMs
+    }, task)
+    return value
   }
 
   /**
@@ -234,6 +259,7 @@ export function createDshAnalysisInvocation(deps: Readonly<{
   return Object.freeze({
     buildMessages: (input: DshTaskMessageInput): StructuredModelMessage[] => [...buildDshAnalysisTaskMessages(input)],
     invokeText: sendText,
+    runInConversationLane,
     invoke: async <TOutput>(request: StructuredModelTaskRequest<TOutput>): Promise<StructuredModelTaskResult<TOutput>> => {
       const startedAt = now()
       const runtime = await deps.resolveRuntime().catch(() => undefined)
