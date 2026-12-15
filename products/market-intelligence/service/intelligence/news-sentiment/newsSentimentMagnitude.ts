@@ -1,18 +1,18 @@
 /**
- * 量级的**唯一来源**：清单四项打分 → 代码加总 → 折成 1–10（用户 2026-12-15 拍 B 方案）。
+ * 量级的**唯一来源**：清单五项打分 → 代码加总 → 折成 1–10（用户 2026-12-15 拍 B 方案）。
  *
  * 为什么改：让模型直接报一个 1–10，读者（和运营）看不出这个数字怎么来的，改不动、也核不了。
- * 拆成四个各自可判的小项、由代码按固定权重加总，同一个分数永远能拆回「哪一项给了几分」。
+ * 拆成五个各自可判的小项、由代码按固定权重加总，同一个分数永远能拆回「哪一项给了几分」。
  *
  * 三个字段互不推导（用户 2026-12-12 定的边界，这里继续守）：
  * - `systemic`（主体是否系统节点）与 `sensitivity`（市场会不会重估）**不进总分**、不参与换算；
  * - 清单分测「这条新闻有多大」，sensitivity 测「市场会不会因此重估」——两件事分开显示。
  *
  * **阈值只许出现在这一处**：进列表、推手机、转深评候选三处都调下面几个函数，
- * 单位是**清单总分 `score`（0–30）**，`magnitude`（1–10）只作展示。
+ * 单位是**清单总分 `score`（0–39）**，`magnitude`（1–10）只作展示。
  */
 
-/** 清单四项，各 0–3 整数（判据见 `newsSentimentImpactGradeQuestion` 的题面）。 */
+/** 清单五项，各 0–3 整数（判据见 `newsSentimentImpactGradeQuestion` 的题面）。 */
 export type NewsMagnitudeChecklist = Readonly<{
   /** S1 规模：0 无金额/纯定性、1 <1000 万美元、2 1000 万–10 亿、3 ≥10 亿。 */
   s1?: number
@@ -27,7 +27,7 @@ export type NewsMagnitudeChecklist = Readonly<{
    * `>72h` 的条目本来就被硬闸挡在判读之外——硬闸决定「要不要判」，S5 决定「判出来多重」。
    */
   s5?: number
-  /** 加总结果 0–30（由本模块算出，不许外部写）。 */
+  /** 加总结果 0–39（由本模块算出，不许外部写）。 */
   score?: number
   /**
    * 每项那句依据（模型原话，**原样存、不改写不截断**）：详情页要能说清「为什么是 2 分」。
@@ -61,7 +61,7 @@ export const NEWS_MAGNITUDE_WEIGHTS = Object.freeze({ s1: 4, s2: 2, s3: 2, s4: 2
 export const NEWS_MAGNITUDE_MAX_SCORE = 39
 
 /**
- * 闸门阈值——**单位是清单总分 score（0–30）**，不是 1–10 的展示值。
+ * 闸门阈值——**单位是清单总分 score（0–39）**，不是 1–10 的展示值。
  * 换算关系：magnitude = clamp(1, 10, 1 + round(0.3 × score))。
  */
 export const NEWS_GATE_THRESHOLDS = Object.freeze({
@@ -78,7 +78,7 @@ function itemOf(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 3 ? value : undefined
 }
 
-/** 清单四项 → 0–30；**缺任何一项就是拼不出**（不拿默认 0 顶，那是把「没答」写成「最小」）。 */
+/** 清单五项 → 0–39；**缺任何一项就是拼不出**（不拿默认 0 顶，那是把「没答」写成「最小」）。 */
 export function scoreOfChecklist(parts: NewsMagnitudeChecklist | undefined): number | undefined {
   const s1 = itemOf(parts?.s1)
   const s2 = itemOf(parts?.s2)
@@ -90,7 +90,7 @@ export function scoreOfChecklist(parts: NewsMagnitudeChecklist | undefined): num
     NEWS_MAGNITUDE_WEIGHTS.s4 * s4 + NEWS_MAGNITUDE_WEIGHTS.s5 * s5
 }
 
-/** 0–30 → 展示用 1–10（唯一算法）。 */
+/** 0–39 → 展示用 1–10（唯一算法）。 */
 export function magnitudeOfScore(score: number | undefined): number | undefined {
   if (score === undefined || !Number.isFinite(score)) return undefined
   // 分母 39 → 满分 10、零分 1；中间四舍五入（26 分 → 1+round(6.0)=7，Velocity 那条）。
@@ -100,7 +100,7 @@ export function magnitudeOfScore(score: number | undefined): number | undefined 
 
 /**
  * 清单 → `{score, magnitude}`。**唯一的加总与折算入口**：调用方拿到什么就地存，
- * UI 与别处都不许再算一遍。四项缺一 → undefined（magnitude 随之缺席，闸门按「不知道」处理）。
+ * UI 与别处都不许再算一遍。五项缺一 → undefined（magnitude 随之缺席，闸门按「不知道」处理）。
  */
 export function synthesizeMagnitudeOf(
   parts: NewsMagnitudeChecklist | undefined
@@ -112,7 +112,7 @@ export function synthesizeMagnitudeOf(
 }
 
 /**
- * 记录里的分数：清单四项齐就按公式现算（权威），否则用库里存的 `score`（旧行没有就是不知道）。
+ * 记录里的分数：清单五项齐就按公式现算（权威），否则用库里存的 `score`（旧行没有就是不知道）。
  * **绝不从 `magnitude` 反推**——那是把展示值当证据。
  */
 export function scoreOf(parts: NewsMagnitude | undefined): number | undefined {
