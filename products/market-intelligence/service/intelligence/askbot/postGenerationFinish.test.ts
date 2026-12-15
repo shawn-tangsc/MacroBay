@@ -62,6 +62,9 @@ describe('收口：先认上报，再走兜底', () => {
     const finish = finishOf(input('postgen:A2', logs))
     expect(finish).toMatchObject({ status: 'failed', detail: '上报成功但没有成稿' })
     expect(finish?.push).toMatchObject({ body: '上报成功但没有成稿' })
+    // 2026-12-15 口径：没有定稿标题就不印标题，**不拿素材/新闻原标题顶**（与 0ee0bfde8 同口径）。
+    expect(finish?.push?.title).toBe('')
+    expect(finish?.push?.title).not.toBe(material.title)
   })
 
   it('上报了 failed → 按失败收口，结论用上报那句（不是自动判的）', () => {

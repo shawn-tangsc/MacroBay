@@ -48,7 +48,8 @@ export function finishOf(input: FinishInput): GroupTaskFinish | undefined {
     if (reported.status === 'succeeded' && !hasDraft) {
       // 上报成功却没有成稿：按失败收口，别推一条空稿。
       input.log?.('warn', 'post-generation-reported-finished', { source: 'reported', status: 'succeeded', pushSource: 'none', problem: 'no-post' })
-      return { status: 'failed', detail: '上报成功但没有成稿', push: { title: title.trim() === '' ? input.material.title : title, body: '上报成功但没有成稿' } }
+      // 2026-12-15 口径（与 0ee0bfde8 同）：没有定稿标题就空着，不拿素材/新闻原标题当失败通知的对象。
+      return { status: 'failed', detail: '上报成功但没有成稿', push: { title: title.trim(), body: '上报成功但没有成稿' } }
     }
     /**
      * 上报方自己写好的成品优先（用户 2026-12-14）：它就是最终稿，逐字发出去，不再拿记录里的旧版。
