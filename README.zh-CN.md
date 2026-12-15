@@ -319,7 +319,7 @@ Electron 41 · React 19 · TypeScript 5.8 · pnpm 10。本地 AI 开发笔记可
 ## 致谢
 
 这一版把底层 AI 引擎换成了 **DeepSeek Harness（DSH）**，并把 **DS-Bot** 的多 agent 团队体系引了进来
-（十二生肖角色、角色之间的群任务交接、过程记录）。**特别鸣谢 DeepSeek Harness 与 DS-Bot**——它们的
+（十二生肖角色、角色之间的群任务交接、过程记录）。**特别鸣谢 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 与 [DS-Bot](https://github.com/Fei-Craft/DS-Bot)**——它们的
 地基让上面这些成为可能。
 
 ## 还是拿不定主意？
