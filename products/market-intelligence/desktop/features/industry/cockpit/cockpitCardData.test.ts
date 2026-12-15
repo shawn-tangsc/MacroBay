@@ -16,7 +16,9 @@ import type { CockpitCardText } from './cockpitText'
  */
 const TEXT: CockpitCardText = {
   title: '戌狗 · 合约驾驶舱', cardName: '合约驾驶舱', cardInfoAria: '这张卡怎么看', cardInfo: '口径说明', assetBtc: 'BTC', assetEth: 'ETH', obsPrefix: 'OBS',
-  notConnected: '未接', dialFlow: '钱在怎么动', flowSubNotConnected: '流入', flowIn: '流入', flowOut: '流出', flowFlat: '走平',
+  notConnected: '未接', cellMissing: '没配置', cellDisabled: '未启用', cellUnreadable: '没读到',
+  sourceDisabled: '{source} 没启用', fundingSourceName: '币安永续', fundingLoading: '正在读', fundingEmpty: '这段时间没有',
+  dialFlow: '钱在怎么动', flowSubNotConnected: '流入', flowIn: '流入', flowOut: '流出', flowFlat: '走平',
   dialRisk: '哪里会炸', dialRemaining: '钱还剩多少', range7d: '近 7 日 {range}', deltaWindow: '24h',
   snapshotAsOf: '数据 {time}', sampleValuesNote: '样例值',
   funding: '资金费率', ratios: '多空比', ratioTopAccounts: '大户账户',
@@ -555,5 +557,56 @@ describe('数据一变，读数与针角跟着变（实时接数的判据）', (
     const flags2 = v2.rail?.flags.map((flag) => flag.price) ?? []
     expect(flags1[0]).not.toBe(flags2[0])
     expect(flags1[1]).not.toBe(flags2[1])
+  })
+})
+
+/**
+ * 费率那一格的填空（2026-12-15）。
+ *
+ * 2026-12-15 之前所有情况都写「未接」：读者分不出「这一格关掉了」（去开开关）、
+ * 「源没启用」（去启用源）、「这段时间确实没有结算点」（明天再看）、「这次没读到」（等一下重试）。
+ * 四件事在卡面必须写成不同的词，这是质量红线「没有与拿不到必须区分」在卡面上的落点。
+ */
+describe('费率那一格：格状态、源状态与「确实没有」分开写', () => {
+  const point = (ratePercent: number) => ({ observedAt: '2026-12-15T00:00:00.000Z', ratePercent, paymentDirection: 'long-pays-short' as never })
+
+  it('这一格没配置 / 没启用 / 没读到：三个词各说各的，都不叫「未接」', () => {
+    for (const [cell, expected] of [['missing', '没配置'], ['disabled', '未启用'], ['unreadable', '没读到']] as const) {
+      const view = cockpitCardView({ asset: 'btc', fundingState: 'unavailable', cells: { funding: cell } })
+      expect(cockpitRenderFromView(view, TEXT, time).fund).toBe(expected)
+    }
+  })
+
+  it('源没启用时卡面点名那个源：格位写短词，OBS 行写整句', () => {
+    const view = cockpitCardView({
+      asset: 'btc', fundingState: 'unavailable',
+      cells: { funding: 'disabled', sources: { funding: 'binance-futures-positioning' } }
+    })
+    const render = cockpitRenderFromView(view, TEXT, time)
+    expect(render.fund).toBe('未启用')
+    expect(render.obs).toBe('币安永续 没启用')
+  })
+
+  it('正在读 / 确实没有 / 拿不到 / 单币种空：四句话互不冒充', () => {
+    expect(cockpitRenderFromView(cockpitCardView({ asset: 'btc', fundingState: 'loading' }), TEXT, time).fund).toBe('正在读')
+    expect(cockpitRenderFromView(cockpitCardView({ asset: 'btc', fundingState: 'empty' }), TEXT, time).fund).toBe('这段时间没有')
+    expect(cockpitRenderFromView(cockpitCardView({ asset: 'btc', fundingState: 'unavailable' }), TEXT, time).fund).toBe('未接')
+    // 整份 partial、但 BTC 这一腿没有点：只说这一资产没读到，不说整份读失败。
+    const partial = cockpitCardView({ asset: 'btc', fundingState: 'partial', cells: { funding: 'available' } })
+    expect(cockpitRenderFromView(partial, TEXT, time).fund).toBe('未接')
+    // 有数的那一腿照旧显示数字。
+    const eth = cockpitCardView({ asset: 'eth', fundingState: 'partial', fundingSeries: [point(0.0123)], cells: { funding: 'available' } })
+    expect(cockpitRenderFromView(eth, TEXT, time).fund).toBe('+0.0123%')
+  })
+
+  it('持仓那一格关掉：两张表写「未启用」，副行整行藏起来（不写空串、不留示例值）', () => {
+    const view = cockpitCardView({ asset: 'btc', cells: { oi: 'disabled' } })
+    const render = cockpitRenderFromView(view, TEXT, time)
+    expect(render.lv1).toBe('未启用')
+    expect(render.rv1).toBe('未启用')
+    expect(render.lv2Hidden).toBe(true)
+    expect(render.rv2Hidden).toBe(true)
+    // 状态词不是读数：别给它染成涨跌色。
+    expect(render.fundNegative).toBe(false)
   })
 })

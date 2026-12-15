@@ -6,6 +6,7 @@ import type { LongShortRatioResult } from '../../../../contracts/longShortRatio'
 import type { LiquidationMapReferenceResult } from '../../../../contracts/liquidationMapReference'
 import type { DashboardFundingRateHistoryPoint, DashboardFundingRateHistoryState } from '../../../pages/intelligence/dashboardFundingRateHistoryModel'
 import type { DashboardPositioningViewState } from '../../../pages/intelligence/dashboardOpenInterestModel'
+import type { PositioningCellState } from '../../../pages/intelligence/dashboardPositioningSourceState'
 import { ratioDomainOf } from '../positioning/positioningRatioModel'
 
 /**
@@ -26,8 +27,16 @@ import { ratioDomainOf } from '../positioning/positioningRatioModel'
  */
 export type CockpitCardAsset = 'btc' | 'eth'
 
+/**
+ * 费率这一份的源状态（与 `DashboardFundingRateHistoryState` 的 state 同字）。
+ * 单独列一份是为了让卡面的填空判定有个闭集可穷举——漏一档就是又一个「全都写成未接」。
+ */
+export type CockpitFundingState = 'loading' | 'available' | 'partial' | 'empty' | 'unavailable'
+
 export type CockpitCardView = Readonly<{
   asset: CockpitCardAsset
+  /** 「持仓名义额」这一格的可用性（与费率那一格各记各的，不合成一句）。 */
+  oiCell?: PositioningCellState
   obs: Readonly<{ asOf?: string; price?: number; change24hPct?: number; /** 现价取自库快照时的快照时刻。 */ priceAsOf?: string }>
   left: Readonly<{ change24hPct?: number; angleDeg: number | null; /** 这一次实际用的量程（±）：刻度与针都按它画。 */ rangePct: number }>
   center: Readonly<{
@@ -51,7 +60,23 @@ export type CockpitCardView = Readonly<{
     /** 与 `series` 一一对应的时刻（卡面 x 轴标时间用）。 */
     seriesAt?: readonly string[]
   }>
-  funding: Readonly<{ ratePercent8h: number | null }>
+  /**
+   * 费率这一格：**读数与状态分开**（2026-12-15）。
+   *
+   * 原来只有 `ratePercent8h`，所有情况都落到「未接」——读到了确实没有、还没读到、
+   * 这一格没启用、那个源没启用，在卡面上是同一句话，读者分不出该改什么（质量红线「没有与拿不到必须区分」）。
+   */
+  funding: Readonly<{
+    ratePercent8h: number | null
+    /** 费率这一份的源状态（宿主给，卡片不猜）。 */
+    state?: CockpitFundingState
+    /** 这一格的可用性：没配置 / 没启用 / 读不到 / 可用。 */
+    cell?: PositioningCellState
+    /** 整份可用、但当前资产那一腿没有点（单币种空）。 */
+    assetEmpty?: boolean
+    /** 这一格没启用的原因是**源**没启用（不是格关掉）。 */
+    sourceOff?: boolean
+  }>
   ratios: Readonly<{
     topPositions: number | null
     topAccounts: number | null
@@ -84,6 +109,18 @@ export type CockpitCardInputs = Readonly<{
   change24hPct?: number
   notionalSeries?: readonly Readonly<{ observedAt: string; notionalUsd: number }>[]
   fundingSeries?: readonly DashboardFundingRateHistoryPoint[]
+  /** 费率这一份的源状态：`loading / available / partial / empty / unavailable`，宿主原样给。 */
+  fundingState?: CockpitFundingState
+  /**
+   * 两格的可用性（`projectPositioningCells` 的投影）：格关了 / 源关了 / 没配置 / 读不到。
+   * 判定不在卡面里重算——页面已经按「未配置 → 未启用 → 读不到」判过一次。
+   */
+  cells?: Readonly<{
+    oi?: PositioningCellState
+    funding?: PositioningCellState
+    /** 这一格绑的是哪个源（`source-disabled` 才有）：只用来区分「格关」与「源关」。 */
+    sources?: Readonly<{ oi?: string; funding?: string }>
+  }>
   ratio?: Extract<LongShortRatioResult, { state: 'available' }>
   liquidation?: Extract<LiquidationMapReferenceResult, { state: 'available' }>
   /**
@@ -113,6 +150,12 @@ export function cockpitCardInputs(from: Readonly<{
   liquidation?: Readonly<{ state: Readonly<{ state: string }> & Partial<Readonly<{ result: Extract<LiquidationMapReferenceResult, { state: 'available' }> }>> }>
   /** 实时现价（子鼠卡同一份行情快照）；没有就写未接，不拿清算快照的旧价顶替。 */
   quote?: Readonly<{ price: number }>
+  /** 两格的可用性（`projectPositioningCells` 的投影）；判定不在这里重算。 */
+  cells?: Readonly<{
+    oi?: PositioningCellState
+    funding?: PositioningCellState
+    sources?: Readonly<{ oi?: string; funding?: string }>
+  }>
 }>): CockpitCardInputs {
   const { asset } = from
   const observedAt = from.positioning?.state === 'available'
@@ -149,6 +192,8 @@ export function cockpitCardInputs(from: Readonly<{
     ...(change24hPct === undefined || !Number.isFinite(change24hPct) ? {} : { change24hPct }),
     ...(positioningSeries === undefined ? {} : { notionalSeries: positioningSeries }),
     ...(fundingSeries === undefined ? {} : { fundingSeries }),
+    ...(from.funding === undefined ? {} : { fundingState: from.funding.state }),
+    ...(from.cells === undefined ? {} : { cells: from.cells }),
     ...(ratio === undefined ? {} : { ratio }),
     ...(matchingLiquidation === undefined ? {} : { liquidation: matchingLiquidation }),
     ...(quote === undefined ? {} : { quote })
@@ -219,6 +264,7 @@ export function cockpitCardView(inputs: CockpitCardInputs): CockpitCardView {
 
   return Object.freeze({
     asset: inputs.asset,
+    ...(inputs.cells?.oi === undefined ? {} : { oiCell: inputs.cells.oi }),
     obs: Object.freeze({
       ...(inputs.observedAt === undefined ? {} : { asOf: inputs.observedAt }),
       ...(price === undefined ? {} : { price }),
@@ -256,7 +302,14 @@ export function cockpitCardView(inputs: CockpitCardInputs): CockpitCardView {
         seriesAt: sampleTimes(safeSeries, 120)
       })
     }),
-    funding: Object.freeze({ ratePercent8h: inputs.fundingSeries?.at(-1)?.ratePercent ?? null }),
+    funding: Object.freeze({
+      ratePercent8h: inputs.fundingSeries?.at(-1)?.ratePercent ?? null,
+      ...(inputs.fundingState === undefined ? {} : { state: inputs.fundingState }),
+      ...(inputs.cells?.funding === undefined ? {} : { cell: inputs.cells.funding }),
+      // 单币种空：整份是 partial，但**这个资产**一腿没给——与「整份都读不到」不是一件事。
+      ...(inputs.fundingState === 'partial' && inputs.fundingSeries === undefined ? { assetEmpty: true } : {}),
+      ...(inputs.cells?.funding === 'disabled' && inputs.cells.sources?.funding !== undefined ? { sourceOff: true } : {})
+    }),
     ratios: Object.freeze({
       topPositions: ratioLatest('topPositions') ?? null,
       topAccounts: ratioLatest('topAccounts') ?? null,
@@ -312,172 +365,7 @@ function ratioSeriesOf(ratio: CockpitCardInputs['ratio']): CockpitCardView['rati
 }
 
 /**
- * view → 渲染描述（2026-12-08 第二笔）：卡面从「定稿冻结值」换成**实时值**。
- *
- * 只做映射，不做判定：哪一段能读、哪一段读不到，由 `cockpitCardView` 决定；
- * 读不到的段这里一律映射成 `text.notConnected` 与 `angle: null`（指针隐藏），**不沿用旧数、不写 0**。
+ * 渲染层抽到 `cockpitCardRender.ts`（体积门限）：这里继续导出，老调用点一行都不用改。
+ * 三个名字都是「view/数值 → 读者看的东西」，与数据派生不同层，分开放也不影响谁读谁。
  */
-export function cockpitRenderFromView(
-  view: CockpitCardView,
-  text: Readonly<{ notConnected: string; range7d: string; flowSubNotConnected: string }>
-    & Partial<import('./cockpitText').CockpitCardText>,
-  formatTime?: (instant: string, precision?: 'minute' | 'second') => string
-): import('./cockpitCardApply').CockpitCardRender {
-  /**
-   * 卡头 OBS 行：`OBS <时刻> · <币种> <现价> · 24h <涨跌>`（v13-final 第二行）。
-   *
-   * 三段**各自独立**：缺哪段省哪段，全缺才写一次「未接」。以前任何一段缺就整行退化，
-   * 于是有数据时这一行也是空的（2026-12-09 真机）。`OBS` 三个字母走文案键，不写字面量。
-   */
-  const obsParts: string[] = []
-  const obsPrefix = text.obsPrefix
-  if (view.obs.asOf !== undefined && formatTime !== undefined && obsPrefix !== undefined) {
-    obsParts.push(`${obsPrefix} ${formatTime(view.obs.asOf, 'minute')}`)
-  }
-  if (view.obs.price !== undefined) {
-    // 币种与现价是同一段：只给币种没有价格，读者会拿它当「价格没变」。
-    const pair = view.asset === 'eth' ? 'ETHUSDT' : 'BTCUSDT'
-    obsParts.push(`${pair} ${Math.round(view.obs.price).toLocaleString('en-US')}`)
-  }
-  if (view.obs.change24hPct !== undefined) {
-    obsParts.push(`24h ${view.obs.change24hPct < 0 ? '−' : '+'}${Math.abs(view.obs.change24hPct).toFixed(1)}%`)
-  }
-  const funding = view.funding.ratePercent8h
-  const notConnected = text.notConnected
-  const ratioAxis = view.ratios.series === null
-    ? null
-    : ratioGridOf([...view.ratios.series.topPositions, ...view.ratios.series.topAccounts, ...view.ratios.series.allAccounts])
-  return {
-    // 标签**必须来自文案表**：这里曾写成空串，写值那一步照写，把美术层自带的定稿文字擦成了空白
-    // （2026-12-08 真机第三次「文字全丢」）。缺键就不传，交给美术层自己的默认值。
-    labels: {
-      ...(text.title === undefined ? {} : { title: text.title }),
-      ...(text.dialFlow === undefined ? {} : { flow: text.dialFlow }),
-      ...(text.dialRisk === undefined ? {} : { risk: text.dialRisk }),
-      ...(text.dialRemaining === undefined ? {} : { remaining: text.dialRemaining }),
-      ...(text.funding === undefined ? {} : { funding: text.funding }),
-      ...(text.ratios === undefined ? {} : { ratios: text.ratios }),
-      ...(text.ratioTopAccounts === undefined ? {} : { legendTopAccounts: text.ratioTopAccounts }),
-      ...(text.ratioAllAccounts === undefined ? {} : { legendAllAccounts: text.ratioAllAccounts }),
-      ...(text.ratioTopPositions === undefined ? {} : { legendTopPositions: text.ratioTopPositions })
-    } as never,
-    obs: obsParts.length === 0 ? notConnected : obsParts.join(' · '),
-    ...(view.obs.asOf === undefined ? {} : { obsAsOf: view.obs.asOf }),
-    // 费率按**有效数字**印：4 位小数会把 −0.0042% 压成 0.0000%（2026-12-09 真机）。
-    /*
-     * `ratePercent` **已经是百分数**：同一份数据页面那边用 `formatRate(v) = v.toFixed(4) + '%'`（不乘 100），
-     * 显示 +0.0043% 是对的；卡面这里再乘一次 100 就成了 +0.4341%（用户 2026-12-09 报的 100 倍差）。
-     * 以页面那个格式化器为准，卡面不再乘。
-     */
-    fund: funding === null ? notConnected : `${funding < 0 ? '−' : '+'}${significantPercent(funding)}%`,
-    fundNegative: funding !== null && funding < 0,
-    lv1: view.left.change24hPct === undefined ? notConnected : `${view.left.change24hPct < 0 ? '−' : '+'}${Math.abs(view.left.change24hPct).toFixed(2)}%`,
-    // 未接时**每块只出现一次**：主读数写「未接」，副行藏起来（不写空串，也不留着美术层的示例值）。
-    /*
-     * 副行只给方向词（用户 2026-12-09：「流入 · 爆仓 未接」读起来像爆仓坏了）。
-     * 爆仓倍数这个字段**没有数据源**，不是读失败，所以整段不占位、也不写「未接」。
-     */
-    lv2: view.left.change24hPct === undefined
-      ? ''
-      : view.left.change24hPct > 0
-        ? (text.flowIn ?? '')
-        : view.left.change24hPct < 0 ? (text.flowOut ?? '') : (text.flowFlat ?? ''),
-    lv2Hidden: view.left.change24hPct === undefined,
-    rv1: view.right.notionalUsd === undefined ? notConnected
-      : view.right.notionalUsd >= 1e9 ? `$${(view.right.notionalUsd / 1e9).toFixed(2)}B` : `$${Math.round(view.right.notionalUsd).toLocaleString('en-US')}`,
-    // 持仓副行＝**24h 变化**（ΔOI，带正负号）：只有存量数时读者判不出「在加还是在减」；
-    // 取不到变化就写「未接」，不许退回只留存量、也不许写 0（2026-12-09）。
-    rv2: view.right.change24hPct === undefined
-      ? notConnected
-      : `${text.deltaWindow} ${view.right.change24hPct < 0 ? '−' : '+'}${Math.abs(view.right.change24hPct).toFixed(2)}%`,
-    rv2Hidden: view.right.notionalUsd === undefined,
-    rv2Delta: view.right.change24hPct === undefined || view.right.change24hPct === 0
-      ? 'none'
-      : view.right.change24hPct > 0 ? 'up' : 'down',
-    // 现价取自库快照时，把那份快照的时刻标在**中表标题旁**（读数窗太小，放不下第三行）。
-    dataAsOf: view.obs.priceAsOf === undefined || formatTime === undefined || text.snapshotAsOf === undefined
-      ? undefined
-      : text.snapshotAsOf.replace('{time}', formatTime(view.obs.priceAsOf, 'minute')),
-    // 中表读数窗两行各一次；**没有任何清算数据时只写一行「未接」**，不重复两行（2026-12-09 真机）。
-    mv1: view.center.downPct === undefined ? notConnected : `−${Math.abs(view.center.downPct).toFixed(2)}%`,
-    mv2: view.center.upPct === undefined ? '' : `+${Math.abs(view.center.upPct).toFixed(2)}%`,
-    mv2Hidden: view.center.upPct === undefined,
-    hasLiquidation: view.center.hasLiquidation,
-    leftAngle: view.left.angleDeg,
-    leftRangePct: view.left.rangePct,
-    rightAngle: view.right.angleDeg,
-    downAngle: view.center.downAngle,
-    upAngle: view.center.upAngle,
-    ratios: {
-      topAccounts: view.ratios.topAccounts === null ? notConnected : view.ratios.topAccounts.toFixed(2),
-      allAccounts: view.ratios.allAccounts === null ? notConnected : view.ratios.allAccounts.toFixed(2),
-      topPositions: view.ratios.topPositions === null ? notConnected : view.ratios.topPositions.toFixed(2)
-    },
-    // y 轴口径与页面那张图**同一个规则**（分位定界、含 1.0、两端留白），所以参考线落在
-    // 同一条 1.0/3.09/5.51 上，曲线也铺满绘图区；不再是写死的 1–5.6 把真实数据挤在底部。
-    rightSeries: view.right.series ?? null,
-    // 走势图的横轴是**时间**（用户 2026-12-09：现在标的 49,000/49,500 是价位，跑错了）。
-    rightSeriesLabels: view.right.seriesAt === undefined || view.right.seriesAt.length < 2
-      ? null
-      : [0, Math.floor((view.right.seriesAt.length - 1) / 2), view.right.seriesAt.length - 1]
-          .map((index) => formatTime?.(view.right.seriesAt![index]!, 'minute') ?? ''),
-    series: view.ratios.series === null || ratioAxis === null ? null : {
-      topPositions: view.ratios.series.topPositions,
-      topAccounts: view.ratios.series.topAccounts,
-      allAccounts: view.ratios.series.allAccounts,
-      v0: ratioAxis.minimum, v1: ratioAxis.maximum, grid: ratioAxis.grid
-    },
-    rail: view.rail === null ? null : {
-      minimum: view.rail.minimum, maximum: view.rail.maximum,
-      tickFrom: Math.ceil(view.rail.minimum / view.rail.step) * view.rail.step, tickTo: view.rail.maximum,
-      step: view.rail.step, flags: view.rail.flags
-    }
-  }
-}
-
-
-/**
- * 4 位有效数字的百分数：0.0042 → 0.0042，0.000178 → 0.000178，真 0 才写 0。
- *
- * 取到 4 位有效数字之后**剥掉尾部多余的 0**，但至少留一位小数（`+0.001100%` 应印 `+0.0011%`）。
- * 尾零不是精度，是「这个数没取够位」的假象：`.0011` 与 `.001100` 是同一个数，读起来却差一个量级。
- */
-export function significantPercent(value: number, digits = 4): string {
-  const absolute = Math.abs(value)
-  if (absolute === 0) return '0'
-  const exponent = Math.floor(Math.log10(absolute))
-  const decimals = Math.max(0, digits - 1 - exponent)
-  const fixed = absolute.toFixed(Math.min(decimals, 10))
-  if (!fixed.includes('.')) return fixed
-  const trimmed = fixed.replace(/0+$/, '')
-  return trimmed.endsWith('.') ? `${trimmed}0` : trimmed
-}
-
-
-/**
- * 卡面多空比图的 y 轴（2026-12-09）。
- *
- * 与页面 `PositioningChart` 同一个口径：域由 `ratioDomainOf` 按分位定界、必定含 1.0。
- * 参考线挑法照页面那条 14px 规则——**1.0 平衡线先占位、永远保留**，再按「上界 / 中点 / 下界」
- * 依次放，挤不下就丢掉那一档。页面给的是 1.0/3.09/5.51，卡面就是对得上的那三条，
- * 曲线也铺满绘图区，不再掉在底部。
- *
- * 返回的 `grid` 是值（画横线用），`minimum/maximum` 是 y 轴两端。
- */
-export function ratioGridOf(values: readonly number[], plotHeight = 168): Readonly<{
-  minimum: number
-  maximum: number
-  grid: readonly number[]
-}> {
-  const domain = ratioDomainOf(values)
-  const minimum = domain.minimum
-  const maximum = domain.maximum
-  const span = maximum - minimum
-  if (!(span > 0)) return Object.freeze({ minimum: 1, maximum: 2, grid: Object.freeze([1]) })
-  const yOf = (value: number): number => ((maximum - value) / span) * plotHeight
-  const kept: number[] = [1]
-  for (const candidate of [maximum, (maximum + minimum) / 2, minimum]) {
-    if (kept.every((placed) => Math.abs(yOf(placed) - yOf(candidate)) >= 14)) kept.push(candidate)
-  }
-  return Object.freeze({ minimum, maximum, grid: Object.freeze(kept.sort((left, right) => right - left)) })
-}
+export { cockpitRenderFromView, ratioGridOf, significantPercent } from './cockpitCardRender'

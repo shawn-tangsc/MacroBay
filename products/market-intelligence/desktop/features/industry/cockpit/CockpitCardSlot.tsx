@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import type { DashboardPositioningViewState } from '../../../pages/intelligence/dashboardOpenInterestModel'
 import type { DashboardFundingRateHistoryState } from '../../../pages/intelligence/dashboardFundingRateHistoryModel'
+import type { PositioningCells } from '../../../pages/intelligence/dashboardPositioningSourceState'
 import type { useDashboardRatio } from '../../../pages/intelligence/useDashboardRatio'
 import type { useDashboardLiquidationOverlay } from '../../../pages/intelligence/useDashboardLiquidationOverlay'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
@@ -33,6 +34,11 @@ export type CockpitCardSlotProps = Readonly<{
   entryRef?: React.RefObject<HTMLButtonElement | null>
   /** 宿主已读好的四份结果：卡面只显示，不再自己发请求（2026-12-08 第二笔）。 */
   positioning?: DashboardPositioningViewState
+  /**
+   * 两格的可用性（页面用 `projectPositioningCells` 判过）：格关了 / 源关了 / 没配置 / 读不到。
+   * 卡面据此写「未启用 / 没配置 / 没读到」，不再把这些都写成「未接」（那是「读失败」的说法）。
+   */
+  cells?: PositioningCells
   funding?: DashboardFundingRateHistoryState
   ratio?: ReturnType<typeof useDashboardRatio>
   liquidation?: ReturnType<typeof useDashboardLiquidationOverlay>
@@ -59,7 +65,8 @@ export function CockpitCardSlot(props: CockpitCardSlotProps): React.JSX.Element 
       ...(props.funding === undefined ? {} : { funding: props.funding }),
       ...(props.ratio === undefined ? {} : { ratio: props.ratio }),
       ...(props.liquidation === undefined ? {} : { liquidation: props.liquidation }),
-      ...(props.quote === undefined ? {} : { quote: props.quote })
+      ...(props.quote === undefined ? {} : { quote: props.quote }),
+      ...(props.cells === undefined ? {} : { cells: props.cells })
     }))
     const base = cockpitRenderFromView(view, props.text, formatTime)
     /**
@@ -69,7 +76,7 @@ export function CockpitCardSlot(props: CockpitCardSlotProps): React.JSX.Element 
      */
     if (props.liquidation?.state.state !== 'loading') return base
     return { ...base, mv1: props.text.liquidationLoading ?? props.text.notConnected, mv2: '', mv2Hidden: true }
-  }, [live, props.asset, props.text, props.positioning, props.funding, props.ratio, props.liquidation, props.quote, formatTime])
+  }, [live, props.asset, props.text, props.positioning, props.funding, props.ratio, props.liquidation, props.quote, props.cells, formatTime])
   /**
    * 卡头警告灯的四档（用户 2026-12-09 定，ui-rules §5）：**四路（持仓、费率、多空比、清算）
    * 全部调不通才红**；部分不通/部分未接/旧读数黄；全通且新绿；全部未接灰。
@@ -79,12 +86,22 @@ export function CockpitCardSlot(props: CockpitCardSlotProps): React.JSX.Element 
    * 只有持仓坏却红，判据写错了对象。
    * 颜色只是提示，读屏靠 `aria-label` 的状态词（闭集 `ui.cardStatus.*`）。
    */
-  const tone = cockpitCardStatusTone({
+  /**
+   * 读者自己关掉的格**不判红**：关掉是「没启用」，不是「坏了」。
+   * 页面在这一格关掉时把 hook 停在 `unavailable`（终态、不再用加载中冒充），
+   * 直接喂给灯就是红灯——那是把读者的设置说成故障（2026-12-15）。
+   */
+  const cellsOff = props.cells !== undefined
+    && (props.cells.oi === 'disabled' || props.cells.oi === 'missing')
+    && (props.cells.funding === 'disabled' || props.cells.funding === 'missing')
+  const tone = cellsOff
+    ? 'muted'
+    : cockpitCardStatusTone({
     ...(props.positioning === undefined ? {} : { positioning: props.positioning }),
     ...(props.funding === undefined ? {} : { funding: props.funding }),
     ...(props.ratio === undefined ? {} : { ratio: props.ratio }),
     ...(props.liquidation === undefined ? {} : { liquidation: props.liquidation })
-  })
+    })
   /**
    * 多空比那三个数的**真实状态**（2026-12-09 用户：三个数都成了「未接」）。
    *
@@ -97,8 +114,25 @@ export function CockpitCardSlot(props: CockpitCardSlotProps): React.JSX.Element 
     : props.ratio.state.state === 'unavailable'
       ? `unavailable:${props.ratio.state.failureCode ?? 'unknown'}`
       : props.ratio.state.state
+  /**
+   * 费率这一格的真实状态（与多空比那条同一个写法）：`absent`（宿主没传）/
+   * `cell-*`（格没配置、没启用、没读到）/ `loading` / `empty` / `partial` / `available`
+   * / `unavailable:<码>`。屏上仍是短词，这里给真机一个能一眼读出的钩子。
+   */
+  const fundingCell = props.cells?.funding
+  const fundingState = fundingCell === 'missing'
+    ? 'cell-missing'
+    : fundingCell === 'disabled'
+      ? (props.cells?.sources?.funding === undefined ? 'cell-disabled' : 'source-disabled')
+      : fundingCell === 'unreadable'
+        ? 'cell-unreadable'
+        : props.funding === undefined
+          ? 'absent'
+          : props.funding.state === 'unavailable'
+            ? 'unavailable'
+            : props.funding.state
   return (
-    <div className="mi-cockpit-card-slot" data-cockpit-ratio-state={ratioState}>
+    <div className="mi-cockpit-card-slot" data-cockpit-ratio-state={ratioState} data-cockpit-funding-state={fundingState}>
       <CockpitCard
         render={render}
         fallback={!live}

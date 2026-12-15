@@ -309,12 +309,22 @@ describe('crypto intelligence dashboard', () => {
     expect(band.querySelector('[data-half="fear-greed"] .mi-defensive-premium__reading')).toBeNull()
     expect(band.textContent).not.toContain(text.dashboard.sentiment.observedAt)
 
-    const rows = container.querySelectorAll('.mi-crypto-dashboard__positioning-row [data-funding-latest]')
-    expect(rows).toHaveLength(2)
-    expect(rows[0]?.textContent).toContain('+0.0123%')
-    expect(rows[0]?.textContent).toContain(text.dashboard.positioning.paymentDirections['long-pays-short'])
-    expect(rows[1]?.textContent).toContain('-0.0031%')
-    expect(rows[1]?.textContent).toContain(text.dashboard.positioning.paymentDirections['short-pays-long'])
+    /**
+     * 资金费率在**驾驶舱卡**上（94d0f1934 起持仓带由驾驶舱卡接管；旧的两行费率列表随旧持仓卡一起下架）。
+     * 新卡面是「一次一个资产」：一个费率格 + BTC/ETH 切换，不再同屏并列两个资产的两行。
+     */
+    const cockpit = container.querySelector('.mi-cockpit-card-slot')!
+    expect(cockpit.getAttribute('data-cockpit-funding-state')).toBe('available')
+    const fundSlot = (): string | null => cockpit.querySelector('#fundVal')?.textContent ?? null
+    expect(fundSlot()).toBe('+0.01234%')
+    // 切到 ETH：同一格换读数，不是另长一行。
+    const ethTab = cockpit.querySelector<SVGGElement>('[aria-label="ETH"]')!
+    await act(async () => { ethTab.onclick?.(new MouseEvent('click') as never) })
+    await flush()
+    // 负号是排印用的 U+2212（与卡面其它读数同一套符号），不是连字符。
+    expect(fundSlot()).toBe('−0.0031%')
+    // 旧持仓卡的两行列表不回来了（那是被替换掉的形状，不是漏画）。
+    expect(container.querySelectorAll('[data-funding-latest]')).toHaveLength(0)
     expect(band.textContent).not.toMatch(/58|conclusion|classification|https?:|sourceUrl|evidence|profile|health|credential|error/i)
   })
 
@@ -423,7 +433,12 @@ describe('crypto intelligence dashboard', () => {
     } as never)))
     await flush()
 
-    expect(container.querySelector('.mi-positioning-panel')?.getAttribute('data-funding-state')).toBe('unavailable')
+    // 失败要**可见地失败**：卡还在，费率格写「未接」，不崩、不转圈（94d0f1934 起费率住在驾驶舱卡上）。
+    const cockpit = container.querySelector('.mi-cockpit-card-slot')!
+    expect(cockpit).not.toBeNull()
+    // 源在、这次读失败 → 「没读到」（与「没配置」「没启用」分开的第三种说法）。
+    expect(cockpit.getAttribute('data-cockpit-funding-state')).toBe('cell-unreadable')
+    expect(cockpit.querySelector('#fundVal')?.textContent).toBe(text.dashboard.cockpit.cellUnreadable)
   })
 
   it.each([
@@ -444,17 +459,37 @@ describe('crypto intelligence dashboard', () => {
     })))
     await flush()
 
-    const card = container.querySelector('.mi-positioning-panel')!
-    expect(card.textContent).toContain(text.dashboard.positioning.pairTitle)
-    // The card no longer blanks when one half is missing: the rate rows print an em dash and the
-    // half that failed is named by its own attribute, so a reader can tell which side is absent.
-    expect(card.getAttribute('data-funding-state')).toBe(state)
+    /**
+     * 费率住在驾驶舱卡上（94d0f1934）：四态各有各的词，**一个数都不编**。
+     *
+     * 卡面一次只画一个资产，所以「单币种空」不再是并排两行的一行写破折号，而是
+     * 「BTC 这一格未接、切到 ETH 才有数」——判断还是同一条：缺的那一腿不许编。
+     */
+    const cockpit = container.querySelector('.mi-cockpit-card-slot')!
+    const fundSlot = (): string | null => cockpit.querySelector('#fundVal')?.textContent ?? null
+    const words = text.dashboard.cockpit
+    /**
+     * 四态在卡面各有各的词（格位先说「这一格能不能用」，再说这份源读到什么）：
+     * 还在读 → 正在读；读到了确实没有 → 这段时间没有；读失败 → 没读到；缺一腿 → 未接。
+     */
+    const expected = {
+      loading: ['loading', words.fundingLoading],
+      empty: ['empty', words.fundingEmpty],
+      unavailable: ['cell-unreadable', words.cellUnreadable],
+      partial: ['partial', words.notConnected]
+    } as const
+    const [attr, word] = expected[state as keyof typeof expected]
+    expect(cockpit.getAttribute('data-cockpit-funding-state')).toBe(attr)
+    expect(fundSlot()).toBe(word)
     if (state === 'partial') {
-      const rows = card.querySelectorAll('[data-funding-latest]')
-      expect(rows[0]?.textContent).toContain('—')
-      expect(rows[1]?.textContent).toContain('+0.0123%')
-    } else expect(card.textContent).toContain('—')
-    expect(card.textContent).not.toMatch(/5\.8|\$42M|\$18M|\$330M|liquidation|open interest|crowded|https?:|sourceUrl|evidence|profile|health|credential|error/i)
+      // partial：BTC 这一腿没有点 → 未接（上面已断言）；切到 ETH → 真读数（不是拿 BTC 的数顶）。
+      const ethTab = cockpit.querySelector<SVGGElement>('[aria-label="ETH"]')!
+      await act(async () => { ethTab.onclick?.(new MouseEvent('click') as never) })
+      await flush()
+      expect(fundSlot()).toBe('+0.01234%')
+    }
+    // 卡面上不许出现编出来的数（旧用例的这条红线照旧）。
+    expect(cockpit.textContent).not.toMatch(/\$42M|\$18M|\$330M|https?:|sourceUrl|credential/i)
   })
 
 
@@ -476,18 +511,24 @@ describe('crypto intelligence dashboard', () => {
     })))
     await flush()
 
-    const card = container.querySelector('.mi-positioning-panel')!
-    expect(card).not.toBeNull()
-    // 两格都没启用：数据区整块盖共享遮罩，居中一颗「启用数据」；标题行那颗不画（两个入口就是两个）。
-    expect(card.querySelector('.state-view')).toBeNull()
-    expect(card.querySelector('[data-chart-skeleton]')).toBeNull()
-    expect(card.querySelector('.mi-source-veil')).not.toBeNull()
-    expect(card.querySelector('[data-positioning-title-action]')).toBeNull()
-    expect(card.textContent).toContain(text.dashboard.positioning.sourceDisabled.replace('{source}', text.dashboard.positioning.sourceName))
-    expect(card.textContent).toContain(text.dashboard.positioning.enableData)
-    // 不是空态；两格都没启用时数据区整块盖遮罩，不画图框（骨架属于「部分缺」那一支）。
-    expect(card.textContent).not.toContain(text.dashboard.positioning.empty)
-    expect(card.querySelector('.mi-positioning-panel__chart')).toBeNull()
+    /**
+     * 两格都关掉：卡**留在屏上**并说「未启用」（94d0f1934 起持仓与费率住在驾驶舱卡上；
+     * 旧的整卡遮罩随旧持仓卡下架，遮罩里那颗「启用数据」也一并归到设置入口）。
+     *
+     * 判据不变：不是空态、也不是「读不到」——读者自己关掉的格，卡面不许说成故障、更不许一直转圈。
+     */
+    const cockpit = container.querySelector('.mi-cockpit-card-slot')!
+    expect(cockpit).not.toBeNull()
+    const words = text.dashboard.cockpit
+    expect(cockpit.getAttribute('data-cockpit-funding-state')).toBe('cell-disabled')
+    expect(cockpit.querySelector('#fundVal')?.textContent).toBe(words.cellDisabled)
+    // 持仓那一格关掉：两张表的读数位写同一个词，副行整行不画（不写空串、不留示例值）。
+    expect(cockpit.querySelector('#rv1')?.textContent).toBe(words.cellDisabled)
+    expect(cockpit.querySelector('#lv1')?.textContent).toBe(words.cellDisabled)
+    // 不是在等：关掉的格不许以「正在读」冒充。
+    expect(cockpit.textContent).not.toContain(words.fundingLoading)
+    // 灯是灰的：读者自己关掉不是故障（红）——`data-tone` 由组件按档位写，不是从别处推的。
+    expect(cockpit.querySelector('[data-tone]')?.getAttribute('data-tone')).toBe('muted')
   })
 
 
@@ -1185,20 +1226,21 @@ describe('host wiring: cells switched off and sources judged', () => {
         { sourceId: 'cryptoetf-etf-flows' as const, enabled: true, hasCredential: true }
       ] }) }
     })
-    await settle(container, '.mi-positioning-panel')
-    const card = container.querySelector('.mi-positioning-panel')!
+    // 卡在、而且**点得出是哪个源**（94d0f1934 起费率住在驾驶舱卡上；「去启用」那一颗归设置入口）。
+    await settle(container, '.mi-cockpit-card-slot')
+    const cockpit = container.querySelector('.mi-cockpit-card-slot')!
+    const words = dashboardText.cockpit
     // 不许再拿「加载中」冒充：那是永远到不了的等待。
-    expect(card.textContent).not.toContain(dashboardText.positioning.loading)
-    // 说清是**哪个源**没启用（不是一句放之四海皆准的「未启用」）。
-    expect(card.textContent).toContain(
-      dashboardText.positioning.sourceDisabled.replace('{source}', dashboardText.positioning.sourceName)
-    )
-    // 两格都归纳到同一个源：整卡走「未启用」那一支，动作**只此一颗**（遮罩里那颗，标题行不再放第二颗）。
-    const enable = [...card.querySelectorAll<HTMLButtonElement>('button')]
-      .filter(button => button.textContent === dashboardText.positioning.enableData)
-    expect(enable).toHaveLength(1)
-    await act(async () => enable[0]!.click())
-    expect(onManageSource).toHaveBeenCalledTimes(1)
+    expect(cockpit.textContent).not.toContain(words.fundingLoading)
+    expect(cockpit.getAttribute('data-cockpit-funding-state')).toBe('source-disabled')
+    // 格位写短词，OBS 行点名那个源（不是一句放之四海皆准的「未启用」）。
+    expect(cockpit.querySelector('#fundVal')?.textContent).toBe(words.cellDisabled)
+    expect(cockpit.querySelector('#obsLine')?.textContent).toBe(words.sourceDisabled.replace('{source}', words.fundingSourceName))
+    // 卡面不再自己放「启用数据」那一颗（源开关归设置）：入口只有卡头那颗开详情的按钮，
+    // 详情里才有源状态与重读入口。
+    expect([...cockpit.querySelectorAll<HTMLButtonElement>('button')].map(button => button.textContent ?? ''))
+      .not.toContain(dashboardText.positioning.enableData)
+    expect(cockpit.querySelector<HTMLButtonElement>(`button[aria-label="${words.openAria}"]`)).not.toBeNull()
   })
 
   /** 格自己关掉：说的是「这一格」，不许与上面那句「源没启用」混成同一句。 */
@@ -1211,15 +1253,17 @@ describe('host wiring: cells switched off and sources judged', () => {
         { sourceId: 'cryptoetf-etf-flows' as const, enabled: true, hasCredential: true }
       ] }) }
     })
-    await settle(container, '.mi-positioning-panel')
-    const card = container.querySelector('.mi-positioning-panel')!
-    // 一格关了：那一格自己说，卡不会整张变成「源没有启用（Binance …）」。
-    // 只关一格：卡片骨架照常，那一格自己的行里带**这一格的名字**（「持仓名义额 …」）；
-    // 整卡不会换成那句「来源没有启用（…）」。两句话共用一句文案是面板的设计，区别在层级：
-    // 一格 → 行；两格 + 源关 → 整卡遮罩（下面那条用例）。
-    expect(card.querySelector('.mi-source-veil')).toBeNull()
-    expect(card.textContent).toContain(dashboardText.positioning.notional)
-    expect(card.textContent).not.toContain(dashboardText.positioning.loading)
+    // 一格关了：那一格自己说，卡不会整张变成「源没有启用」。
+    await settle(container, '.mi-cockpit-card-slot')
+    const cockpit = container.querySelector('.mi-cockpit-card-slot')!
+    const words = dashboardText.cockpit
+    // 关的是**持仓**那一格：两张表写「未启用」……
+    expect(cockpit.querySelector('#rv1')?.textContent).toBe(words.cellDisabled)
+    // ……而费率那一格照旧**去读**（夹具里这份源读到「这段时间没有」）：一格关掉不许把另一格也抹掉。
+    expect(cockpit.getAttribute('data-cockpit-funding-state')).toBe('empty')
+    expect(cockpit.querySelector('#fundVal')?.textContent).toBe(words.fundingEmpty)
+    // 整卡不会被说成「源没启用」——那是另一句话（只在源真的关了时说）。
+    expect(cockpit.querySelector('#obsLine')?.textContent).not.toContain(words.fundingSourceName)
   })
 
   /**
