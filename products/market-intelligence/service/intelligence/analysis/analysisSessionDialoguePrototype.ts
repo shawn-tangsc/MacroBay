@@ -10,6 +10,8 @@
  * `sessionNarrative` 或另开文档型记录），那是单独一笔，不在原型里偷改。
  */
 
+import { ANALYSIS_DIRECTION_TERMS, type AnalysisDirectionTerm } from '../../../contracts/analystSharedWriting'
+
 export type SessionOpenQuestionId =
   | 'previous' | 'judgement' | 'expectation' | 'plan' | 'chip'
   // 辰龙（日历发布解读，用户 2026-12-06 22:2x）：按 v2 技能的问法走七问。
@@ -421,7 +423,8 @@ export function buildSessionOpenQuestionMessage(input: Readonly<{
 }
 
 export type SessionOpenChip = Readonly<{
-  direction?: '偏多' | '偏空' | '震荡'
+  /** 方向词取共用渲染契约的闭集（`ANALYSIS_DIRECTION_TERMS`）：五个词，不是一个三元组。 */
+  direction?: AnalysisDirectionTerm
   confidence?: '高' | '中' | '低'
   /** 这一次有没有下判断（模型标，不由方向推断）。 */
   judged?: 'judged' | 'undecided'
@@ -435,7 +438,8 @@ export function parseSessionOpenChip(text: string): SessionOpenChip {
    */
   const judgedMatch = /判定[：:]\s*(有判断|判不出)/u.exec(text)
   const judged = judgedMatch === null ? undefined : judgedMatch[1] === '判不出' ? 'undecided' as const : 'judged' as const
-  const match = /方向[：:]\s*(偏多|偏空|震荡)(?:\s*[｜|]\s*置信度[：:]\s*(高|中|低))?/u.exec(text)
+  // 词表与题面同源：模型照题面写的五档都要认，否则「暂不判断」与「信号冲突」一起落空。
+  const match = new RegExp(`方向[：:]\\s*(${ANALYSIS_DIRECTION_TERMS.join('|')})(?:\\s*[｜|]\\s*置信度[：:]\\s*(高|中|低))?`, 'u').exec(text)
   if (match === null) return judged === undefined ? {} : { judged }
   return {
     direction: match[1] as SessionOpenChip['direction'],

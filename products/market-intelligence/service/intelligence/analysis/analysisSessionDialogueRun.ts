@@ -1,5 +1,6 @@
 import type { StructuredModelTaskResult } from '@platform/ai/invocation/structuredModelInvocationTypes'
 
+import type { AnalysisDirectionTerm } from '../../../contracts/analystSharedWriting'
 import type { SessionSliceFamily } from './analysisSessionDialogueSlices'
 
 import { buildSessionOpenQuestionMessage, failurePolicyOf, parsePlanLines, parseSessionOpenChip, sessionGapReasonText, sessionOpenQuestionSet, untracedProseNumber, type SessionOpenQuestionId, type SessionOpenQuestionSet } from './analysisSessionDialoguePrototype'
@@ -31,7 +32,7 @@ export type SessionDialogueSlice = Readonly<{ id: SessionOpenQuestionId; facts: 
 export type SessionDialogueResult =
   | Readonly<{
     kind: 'ok'
-    narrative: { previous: string; judgement: string; expectation: string; plan: string; direction?: '偏多' | '偏空' | '震荡'; confidence?: '高' | '中' | '低' }
+    narrative: { previous: string; judgement: string; expectation: string; plan: string; direction?: AnalysisDirectionTerm; confidence?: '高' | '中' | '低' }
     sessionPlan: { avoid: string; suggested: string }
     /** 每一问的原文（按问题 id）：七问那档由调用方自己组装四段，不再塞进盘口那四个键。 */
     answers: Readonly<Partial<Record<SessionOpenQuestionId, string>>>

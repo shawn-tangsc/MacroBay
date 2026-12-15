@@ -1,6 +1,7 @@
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 
 import type { FearGreedLeg, FearGreedWork } from '../../../contracts/marketAnalysisWorkRecord'
+import type { AnalysisDirectionTerm } from '../../../contracts/analystSharedWriting'
 
 /**
  * 寅虎的自审回合（用户 2026-12-09）：写完四段之后，把「自己写的」和「本次六路读数」放在一起再问一次——
@@ -33,7 +34,7 @@ export type SelfReviewRecord = Readonly<{
 }>
 
 export type SelfReviewResult = Readonly<{
-  narrative: Readonly<{ previous: string; judgement: string; expectation: string; plan: string; direction?: '偏多' | '偏空' | '震荡'; confidence?: '高' | '中' | '低' }>
+  narrative: Readonly<{ previous: string; judgement: string; expectation: string; plan: string; direction?: AnalysisDirectionTerm; confidence?: '高' | '中' | '低' }>
   record: SelfReviewRecord
 }>
 

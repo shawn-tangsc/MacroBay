@@ -1,6 +1,7 @@
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 
 import { MARKET_ANALYSIS_ERROR_CODES } from '../../../contracts/marketAnalysisContracts'
+import type { AnalysisDirectionTerm } from '../../../contracts/analystSharedWriting'
 import type { SignalEvidence } from '../../../contracts/moduleSignalEvidence'
 import { marketAnalysisInvocationPolicy } from './analysisInvocationPolicy'
 import { sessionProfileOf, type SessionProfile, type SessionProfileId } from './analysisSessionProfiles'
@@ -33,7 +34,7 @@ type Fact = Readonly<{ metric: string; value: unknown; unit: string | null; obse
 export type SessionDialogueOutcome =
   | Readonly<{
     kind: 'ok'
-    narrative: Readonly<{ previous: string; judgement: string; expectation: string; plan: string; direction?: '偏多' | '偏空' | '震荡'; confidence?: '高' | '中' | '低' }>
+    narrative: Readonly<{ previous: string; judgement: string; expectation: string; plan: string; direction?: AnalysisDirectionTerm; confidence?: '高' | '中' | '低' }>
     sessionPlan: Readonly<{ avoid: string; suggested: string }>
     /** 每一问原文（发布解读那档按问题 id 取用）。 */
     answers: Readonly<Partial<Record<string, string>>>

@@ -167,6 +167,23 @@ describe('盘口五问编排', () => {
     expect(result.gaps).toEqual([])
   })
 
+  it('keeps 暂不判断 and 信号冲突 apart instead of collapsing both into “no direction”', async () => {
+    // 题面问五档、解析只认三档时，这两个词都会落空 → 方向变成 undefined、还记一条
+    // 「解析不出」；读者分不出「判不出」与「证据打架」。
+    for (const [written, expected] of [['暂不判断', '暂不判断'], ['信号冲突', '信号冲突']] as const) {
+      const unchecked: Array<Record<string, unknown>> = []
+      const base = deps({
+        previous: '过去 8 小时 BTC 涨 0.31%。', judgement: '杠杆在加仓。', expectation: '偏震荡。',
+        plan: '建议：等确认\n避免：追高', chip: `方向：${written}`
+      })
+      const result = await runSessionOpenDialogue({ ...base.deps, onUnchecked: (input) => unchecked.push({ ...input }) })
+      expect(result.kind).toBe('ok')
+      if (result.kind !== 'ok') return
+      expect(result.narrative.direction).toBe(expected)
+      expect(unchecked).not.toContainEqual({ questionId: 'chip', kind: 'direction-chip' })
+    }
+  })
+
   it('records a direction line it cannot read, without blocking or dropping anything', async () => {
     // 用户 2026-12-09：芯片解析不出三档之一 → 只记录，方向按「未定」走，那一段照发。
     const unchecked: Array<Record<string, unknown>> = []

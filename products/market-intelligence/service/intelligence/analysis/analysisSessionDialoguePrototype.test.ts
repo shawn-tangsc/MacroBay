@@ -59,6 +59,14 @@ describe('四问一答的原型件', () => {
     expect(parseSessionOpenChip('就是偏空吧')).toEqual({})
   })
 
+  it('reads all five words of the direction closed set instead of collapsing the last two', () => {
+    // 题面问的是五档（`031346921`），共用渲染契约也写「暂不判断/信号冲突不许写成震荡」；
+    // 解析只认三档时，后两个词的差别会在这里被吃掉——「判不出」与「证据打架」变成同一件事。
+    expect(parseSessionOpenChip('方向：暂不判断')).toEqual({ direction: '暂不判断' })
+    expect(parseSessionOpenChip('方向：信号冲突')).toEqual({ direction: '信号冲突' })
+    expect(parseSessionOpenChip('方向：信号冲突｜判定：判不出')).toEqual({ direction: '信号冲突', judged: 'undecided' })
+  })
+
   it('keeps the two hard questions fatal and turns the other three into gaps', () => {
     expect(failurePolicyOf('previous')).toBe('fail-run')
     expect(failurePolicyOf('judgement')).toBe('fail-run')
