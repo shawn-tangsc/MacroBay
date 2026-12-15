@@ -718,7 +718,14 @@ describe('契约 schema:2 —— 只读结构化字段，不按步骤序号抓�
     expect(text).toContain('观点评论')
     expect(text).toContain('青鳞 · 快讯')
     expect(text).toContain('（按默认）')
-    expect(text).toContain('初判没定体裁，按默认走')
+    // 「初判没定体裁，按默认走」是说明句：按稿只许进 ⓘ（`helpTrigger`），不再占正文一行。
+    // 断三件：正文里没有、那颗 ⓘ 在、句子仍在浮层里（没被删掉）。
+    expect(text).not.toContain('初判没定体裁，按默认走')
+    const judgementBody = [...document.body.querySelectorAll('.ant-collapse-header')]
+      .find((node) => (node.textContent ?? '').startsWith('判断'))?.closest('.ant-collapse-item')
+      ?.querySelector('.collapsible-group__body')
+    // 句子在 ⓘ 的可访问名/浮层里，`textContent` 读不到——按 innerHTML 看那颗按钮在不在。
+    expect(judgementBody?.innerHTML ?? '').toContain('查看说明')
     expect(text, '旧三档词不许当体裁上屏').not.toMatch(/体裁\s*(快讯|深度|盘口)/u)
   })
 

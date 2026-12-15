@@ -1,5 +1,6 @@
 import { Fragment, type ReactElement } from 'react'
 
+import { helpTrigger } from '@platform/ui/components/popover'
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 import { formatShellClock } from '@platform/ui/time/shellTimeFormat'
 
@@ -294,9 +295,7 @@ export function PostGenerationDetailContent({ detail, resolveText: resolveTextPr
               )}
             </Line>
             <Line labelKey={POST_RUN_TEXT.judgement.writer} resolveText={resolveText} value={plan === null ? '' : actorDisplayOf(textOf(plan.writer), members, resolveText)} missing={missing} />
-            {formDefaulted
-              ? <p className="post-run__tl-ms">{resolveText(POST_RUN_TEXT.judgement.styleDefaultedNote)}</p>
-              : null}
+            {formDefaulted ? helpTrigger({ text: resolveText(POST_RUN_TEXT.judgement.styleDefaultedNote) }) : null}
             {judgement?.state === 'unavailable' ? (
               <Line labelKey={POST_RUN_TEXT.judgement.reader} resolveText={resolveText}>
                 <>

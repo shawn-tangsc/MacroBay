@@ -1,6 +1,7 @@
 import { useState, type ReactElement } from 'react'
 
 import { CollapsibleGroup } from '@platform/ui/components/collapsible-group'
+import { helpTrigger } from '@platform/ui/components/popover'
 import { StatusPill, type StatusPillTone } from '@platform/ui/components/status-pill'
 
 import type { MarketStateLeg } from '../../../../service/intelligence/store/marketStateDetailFacts'
@@ -29,7 +30,7 @@ const KEYS = {
   reads: 'pages.intelligence.portal.dashboard.workLog.hall.detailReads',
   readsWindow: 'pages.intelligence.portal.dashboard.workLog.hall.detailReadsWindow24h',
   missing: 'pages.intelligence.portal.dashboard.workLog.hall.detailReadsMissing',
-  indexNote: 'pages.intelligence.portal.dashboard.workLog.hall.legIndexNote',
+  indexProxy: 'pages.intelligence.portal.dashboard.workLog.hall.legIndexProxy',
   judgedUndecided: 'pages.intelligence.portal.dashboard.workLog.hall.detailJudgedUndecided',
   trace: 'pages.intelligence.portal.dashboard.workLog.hall.detailTrace',
   traceMeta: 'pages.intelligence.portal.dashboard.workLog.hall.detailTraceMeta',
@@ -219,7 +220,6 @@ export function marketStateDetailContent(
   const triggerLabel = resolveText(KEYS.trigger)
   const subjectLabel = resolveText(KEYS.subject)
   const invalidationLabel = resolveText(KEYS.invalidation)
-  const indexNote = resolveText(KEYS.indexNote)
   // 同一条规矩：`resolveText` 不认参数，缺口的腿名自己填（否则屏幕上会印出 `{legs}`）。
   const missingLine = missing.length === 0
     ? ''
@@ -273,7 +273,8 @@ export function marketStateDetailContent(
                     {windowLabel}
                     {' · '}
                     {readingTime(reading.atMs, formatClock)}
-                    {reading.leg === 'index' ? ` · ${indexNote}` : ''}
+                    {/* 「QQQ 代理」是说明句（这行不是纳指自己的点位），按稿只许进 ⓘ。 */}
+                    {reading.leg === 'index' ? helpTrigger({ text: resolveText(KEYS.indexProxy) }) : null}
                   </span>
                 </li>
               ))}

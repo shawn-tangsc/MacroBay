@@ -35,7 +35,7 @@ const WORDS: Record<string, string> = {
   [P + 'legNasdaq']: '纳指',
   [P + 'legDollar']: '美元',
   [P + 'legGold']: '黄金',
-  [P + 'legIndexNote']: 'QQQ 代理',
+  [P + 'legIndexProxy']: 'QQQ 代理',
   [P + 'detailTrace']: '它是怎么想到的',
   [P + 'detailTraceMeta']: '{count} 步',
   [P + 'detailJudgedUndecided']: '判不出',
@@ -197,7 +197,10 @@ describe('殿详情 · 子鼠那一单', () => {
     expect(out).toContain('+2.13%')
     expect(out).toContain('−0.42%')
     expect(out).toContain('24 小时 · 14:35')
-    expect(out).toContain('QQQ 代理')
+    // 「QQQ 代理」是说明句（这行不是纳指自己的点位）：按稿只许进 ⓘ，不许写在正文里。
+    // 三件事一起断：正文没有、读者点得到那颗 ⓘ、那句话仍在浮层里（不是被删掉）。
+    expect(out).not.toContain('QQQ 代理')
+    expect(out).toContain('查看说明')
   })
 
   it('缺的腿单独写「这次没读到」，不写 0、也不拿别的窗口凑', () => {
