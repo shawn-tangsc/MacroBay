@@ -92,6 +92,17 @@ describe('判读推送门槛：量级读口透传到闸门', () => {
     expect(notify).toHaveBeenCalledOnce()
   })
 
+  it('分数够、市场敏感度为中也推（用户 2026-12-16）', async () => {
+    const { deps, notify } = persistWith({})
+    ;(body as { magnitude?: unknown }).magnitude = { score: 25, magnitude: 7, systemic: true, sensitivity: 'medium' }
+    try {
+      await newsAnalysisLine.persist({ id: 'mi-ar-8', eventGroupId: 'mi-eg-8', triggerKey: 'signal.news-sentiment.strong-story', moduleId: 'news-sentiment' } as never, body as never, deps as never)
+    } finally {
+      delete (body as { magnitude?: unknown }).magnitude
+    }
+    expect(notify).toHaveBeenCalledOnce()
+  })
+
   it('读口缺省（或返回 undefined）：不推，并留一行 magnitude-absent 诊断', async () => {
     const absent = persistWith({})
     await newsAnalysisLine.persist({ id: 'mi-ar-2', eventGroupId: 'mi-eg-2', triggerKey: 'signal.news-sentiment.strong-story', moduleId: 'news-sentiment' } as never, body as never, absent.deps as never)

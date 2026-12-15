@@ -53,12 +53,13 @@ describe('createNewsSentimentSignalQuery', () => {
   })
 
   it('reads the severity from the GDELT magnitude, not from the retired score', async () => {
-    // 严重度按「够不够推手机」那一档（`deservesPush`：magnitude ≥7 且 sensitivity=high）。
+    // 严重度按「够不够推手机」那一档（`deservesPush`：清单总分 ≥24 且 sensitivity 为高或中）。
     expect((await query([record({ impactGrade: { score: 26, magnitude: 7, sensitivity: 'high' } })]).query({ asOf }))[0]!.signal.severity).toBe('high')
+    expect((await query([record({ impactGrade: { score: 26, magnitude: 7, sensitivity: 'medium' } })]).query({ asOf }))[0]!.signal.severity).toBe('high')
     // 量级 6 是「一般」档：仍进列表（≥3），但够不上推手机 → medium。
     expect((await query([record({ impactGrade: { score: 17, magnitude: 6, sensitivity: 'high' } })]).query({ asOf }))[0]!.signal.severity).toBe('medium')
-    // 量级够但市场无感：也不到 high。
-    expect((await query([record({ impactGrade: { score: 26, magnitude: 7, sensitivity: 'medium' } })]).query({ asOf }))[0]!.signal.severity).toBe('medium')
+    // 量级够但市场无感（低敏感度）：也不到 high。
+    expect((await query([record({ impactGrade: { score: 26, magnitude: 7, sensitivity: 'low' } })]).query({ asOf }))[0]!.signal.severity).toBe('medium')
     // 量级缺席 → 仍然出信号（量级不再是准入门槛），严重度 medium。
     const missingGrade = await query([record({ impactGrade: undefined })]).query({ asOf })
     expect(missingGrade).toHaveLength(1)

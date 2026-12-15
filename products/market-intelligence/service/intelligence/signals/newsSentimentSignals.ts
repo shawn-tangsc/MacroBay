@@ -142,7 +142,7 @@ export function newsSentimentSignalOf(
     ruleId: newsSentimentTriggerPolicy.ruleId,
     // 一条新闻可以没有标的：`news-sentiment` 不在 singleAssetModules 里，`null` 是合法值。
     asset: null,
-    // 严重度只影响信号的展示档与原因码：够「推手机」那一档才算 high，其余 medium。
+    // 严重度只影响信号的展示档与原因码：够「推手机」那一档（高或中敏感度）才算 high，其余 medium。
     // 推送另有自己的闸（自动推送看量级，手动按条解读不设量级门槛）。
     severity: deservesPush(record.impactGrade) ? 'high' : 'medium',
     observedAt: record.publishedAt,
