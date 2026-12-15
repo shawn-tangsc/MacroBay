@@ -7,6 +7,7 @@ export default {
   resolve: {
     alias: {
       '@platform': resolve(__dirname, 'platform'),
+      '@data-capabilities': resolve(__dirname, 'data-capabilities'),
       '@products': resolve(__dirname, 'products'),
       '@renderer': resolve(__dirname, 'apps/desktop-shell/src/renderer/src'),
       // 与 electron.vite.config 的 `@resources` 保持一致：渲染层直接引打包用的那张图，不复制。
