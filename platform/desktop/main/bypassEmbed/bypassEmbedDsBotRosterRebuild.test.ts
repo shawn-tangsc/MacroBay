@@ -55,14 +55,23 @@ describe('重建角色配置：只重写文件，不删任何东西', () => {
     const dir = root()
     const broken = '{"version":1,"bots":'
     writeFileSync(rosterMapPath(dir), broken, 'utf8')
-    chmodSync(dir, 0o500)
+    /**
+     * 「写不进去」要在两种平台上都成立，断言一个字不改：
+     * - POSIX：收掉目录写权限 → 连临时文件都建不出来（EACCES）；
+     * - Windows：`chmod` 对目录不管用（2026-12-15 Windows CI 就是这条红）。改成把**目标文件**
+     *   设成只读——重建是「写临时文件再 rename 覆盖」，覆盖只读文件时 Windows 给 EPERM/ EACCES。
+     */
+    const readOnlyTarget = process.platform === 'win32'
+    if (readOnlyTarget) chmodSync(rosterMapPath(dir), 0o400)
+    else chmodSync(dir, 0o500)
     try {
       const result = await rebuildRosterConfig({ root: dir, plans: PLANS })
       expect(result.ok).toBe(false)
       expect(result.ok === false && result.failure.kind).toBe('unwritable')
       expect(readFileSync(rosterMapPath(dir), 'utf8')).toBe(broken)
     } finally {
-      chmodSync(dir, 0o700)
+      if (readOnlyTarget) chmodSync(rosterMapPath(dir), 0o600)
+      else chmodSync(dir, 0o700)
     }
   })
 

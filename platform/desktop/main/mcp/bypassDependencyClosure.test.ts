@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { dirname, resolve, sep } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
@@ -52,7 +52,13 @@ function resolveSpecifier(fromFile: string, specifier: string): string | null {
   ]
   for (const candidate of candidates) {
     if (existsSync(candidate) && statSync(candidate).isFile()) {
-      return candidate.startsWith(ROOT) ? candidate.slice(ROOT.length + 1) : null
+      /**
+       * 统一归一成 `/`（2026-12-15 Windows CI）：`resolve()` 在 Windows 上给的是反斜杠，
+       * 原来直接 `slice(ROOT.length + 1)` 会得到 `platform\mcp\server\x.ts`——`isOurs()` 判它不以
+       * `platform/` 开头，整条边被丢掉，闭包只剩 3 个目录、断言全红且看不出为什么。
+       * 闭包里的键与断言/展示一律用正斜杠，跟仓里其它路径判据一致。
+       */
+      return candidate.startsWith(ROOT) ? candidate.slice(ROOT.length + 1).split(sep).join('/') : null
     }
   }
   return null

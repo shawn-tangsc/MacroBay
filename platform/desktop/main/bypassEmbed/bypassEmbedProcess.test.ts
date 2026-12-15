@@ -6,7 +6,7 @@ import { join } from 'node:path'
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { resolveBypassEmbedConfig } from './bypassEmbedConfig'
+import { preconditionFailure, resolveBypassEmbedConfig } from './bypassEmbedConfig'
 import { BYPASS_WORKSPACE_TITLE } from './bypassEmbedWorkspace'
 import { createBypassEmbedProcess, type BypassEmbedProcessDeps } from './bypassEmbedProcess'
 
@@ -34,6 +34,21 @@ function fakeChild(pid = 4242): FakeChild {
   return child
 }
 
+/**
+ * 测试配置：**不许依赖本机装没装 DSH**（CI runner 上没有那套 `/Applications/DeepSeek Harness.app`）。
+ *
+ * 这些用例本来就用假 spawn、不真起进程；env 覆盖只是让 `preconditionFailure` 直接放行，
+ * 生产那条「缺启动器就拦住」的判据一个字没动（下面有一条用例专门钉它）。
+ */
+function testConfig(root: string): ReturnType<typeof resolveBypassEmbedConfig> {
+  return resolveBypassEmbedConfig({
+    userDataDir: root,
+    isPackaged: false,
+    resourcesPath: '/nonexistent',
+    env: { MACROBAY_BYPASS_EMBED_COMMAND: 'test-launcher' }
+  })
+}
+
 const roots: string[] = []
 function tempRoot(): string {
   const dir = mkdtempSync(join(tmpdir(), 'mb-bypass-'))
@@ -46,7 +61,7 @@ afterEach(() => {
 })
 
 function make(input: { root: string; spawn: BypassEmbedProcessDeps['spawn']; readProcess?: BypassEmbedProcessDeps['readProcess']; kill?: BypassEmbedProcessDeps['kill']; timeoutMs?: number; resolveCredential?: () => Promise<{ ok: true; env: Readonly<Record<string, string>> } | { ok: false; snapshot: unknown }>; sweepOrphans?: () => void; resolveProxy?: () => Promise<{ decision: { kind: 'direct' } | { kind: 'proxy'; url: string }; bypassRules: string } | null>; sharedWritingBlock?: string; presetsFailure?: (reason: string) => void }) {
-  const config = { ...resolveBypassEmbedConfig({ userDataDir: input.root, isPackaged: false, resourcesPath: '/nonexistent' }), startTimeoutMs: input.timeoutMs ?? 200 }
+  const config = { ...testConfig(input.root), startTimeoutMs: input.timeoutMs ?? 200 }
   const kills: Array<{ pid: number; signal: string }> = []
   const process = createBypassEmbedProcess({
     config,
@@ -206,7 +221,7 @@ describe('旁路进程：代际（2026-12-09 真机「一次打开两个进程�
     const second = fakeChild(6102)
     const spawned: FakeChild[] = []
     const kills: Array<{ pid: number; signal: string }> = []
-    const config = { ...resolveBypassEmbedConfig({ userDataDir: root, isPackaged: false, resourcesPath: '/nonexistent' }), startTimeoutMs: 500 }
+    const config = { ...testConfig(root), startTimeoutMs: 500 }
     const process = createBypassEmbedProcess({
       config,
       killGraceMs: 5,
@@ -292,7 +307,7 @@ describe('旁路进程：起进程前预置它的数据（目录 + 名字）', (
 
   it('默认工作区标题在起进程前被改成 macrobay-workspace（存档里原来叫 default-workspace）', async () => {
     const root = tempRoot()
-    const config = resolveBypassEmbedConfig({ userDataDir: root, isPackaged: false, resourcesPath: '/nonexistent' })
+    const config = testConfig(root)
     const storePath = join(config.root, 'dsh-home', 'storages', 'workspace.json')
     mkdirSync(join(config.root, 'dsh-home', 'storages'), { recursive: true })
     writeFileSync(storePath, JSON.stringify({
@@ -457,7 +472,7 @@ describe('旁路进程：残留清理只在三者全同时动手', () => {
 
   it('pid + 启动时刻 + 命令都一致才 kill', async () => {
     const root = tempRoot()
-    const config = resolveBypassEmbedConfig({ userDataDir: root, isPackaged: false, resourcesPath: '/nonexistent' })
+    const config = testConfig(root)
     mkdirSync(config.root, { recursive: true })
     record(config.root, { pid: 9001, startedAt: 'Thu Dec 4 10:00:00 2026', command: '/Applications/DeepSeek Harness.app/Contents/MacOS/DeepSeek Harness --expose-internals …/cli.js --profile web' })
     const child = fakeChild()
@@ -474,7 +489,7 @@ describe('旁路进程：残留清理只在三者全同时动手', () => {
 
   it('启动时刻不同（别人的进程）→ 一个都不杀', async () => {
     const root = tempRoot()
-    const config = resolveBypassEmbedConfig({ userDataDir: root, isPackaged: false, resourcesPath: '/nonexistent' })
+    const config = testConfig(root)
     mkdirSync(config.root, { recursive: true })
     record(config.root, { pid: 9002, startedAt: 'Thu Dec 4 10:00:00 2026', command: '/Applications/DeepSeek Harness.app/Contents/MacOS/DeepSeek Harness --expose-internals …/cli.js --profile web' })
     const child = fakeChild()
@@ -491,7 +506,7 @@ describe('旁路进程：残留清理只在三者全同时动手', () => {
 
   it('记录说 pid 已不在 → 不杀，也不报错', async () => {
     const root = tempRoot()
-    const config = resolveBypassEmbedConfig({ userDataDir: root, isPackaged: false, resourcesPath: '/nonexistent' })
+    const config = testConfig(root)
     mkdirSync(config.root, { recursive: true })
     record(config.root, { pid: 9003, startedAt: 'x', command: '/some/launcher/dsh' })
     const child = fakeChild()
@@ -622,7 +637,7 @@ function makeWithMcp(input: {
   stopMcp?: () => Promise<void>
   onMcpLog?: (line: string) => void
 }) {
-  const config = { ...resolveBypassEmbedConfig({ userDataDir: input.root, isPackaged: false, resourcesPath: '/nonexistent' }), startTimeoutMs: 500 }
+  const config = { ...testConfig(input.root), startTimeoutMs: 500 }
   const process = createBypassEmbedProcess({
     config,
     killGraceMs: 5,
@@ -701,7 +716,7 @@ function makeWithDsBot(input: {
   dsBotBundleRoot?: string
   onDsBotFailure?: (reason: string) => void
 }) {
-  const config = { ...resolveBypassEmbedConfig({ userDataDir: input.root, isPackaged: false, resourcesPath: '/nonexistent' }), startTimeoutMs: 500 }
+  const config = { ...testConfig(input.root), startTimeoutMs: 500 }
   return {
     config,
     process: createBypassEmbedProcess({
@@ -752,7 +767,7 @@ describe('旁路进程：app 被移动后，第一次启动就自愈', () => {
   it('启动时发现链接悬空 → 先重连再 spawn，第一次启动就能加载', async () => {
     const root = tempRoot()
     const bundle = makeBundle()
-    const profileDir = join(resolveBypassEmbedConfig({ userDataDir: root, isPackaged: false, resourcesPath: '/nonexistent' }).root, 'dsh-home', 'profiles', 'web')
+    const profileDir = join(testConfig(root).root, 'dsh-home', 'profiles', 'web')
     // 先制造一个悬空链接（模拟 app 被挪走后的状态）
     mkdirSync(join(profileDir, 'node_modules'), { recursive: true })
     symlinkSync(join(bundle, '..', 'gone'), join(profileDir, 'node_modules', 'ds-bot'), 'dir')
@@ -778,7 +793,7 @@ describe('旁路进程：失败必须留痕（2026-12-05 查不动的那次）',
     const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
     const root = tempRoot()
     const { process } = (() => {
-      const config = { ...resolveBypassEmbedConfig({ userDataDir: root, isPackaged: false, resourcesPath: '/nonexistent' }), startTimeoutMs: 200 }
+      const config = { ...testConfig(root), startTimeoutMs: 200 }
       return {
         process: createBypassEmbedProcess({
           config,
@@ -797,7 +812,7 @@ describe('旁路进程：失败必须留痕（2026-12-05 查不动的那次）',
   it('启动过程抛错 → bypass.start-threw，且返回具名失败（不是把异常丢给渲染层）', async () => {
     const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
     const root = tempRoot()
-    const config = { ...resolveBypassEmbedConfig({ userDataDir: root, isPackaged: false, resourcesPath: '/nonexistent' }), startTimeoutMs: 200 }
+    const config = { ...testConfig(root), startTimeoutMs: 200 }
     const process = createBypassEmbedProcess({
       config,
       killGraceMs: 5,
@@ -814,7 +829,7 @@ describe('旁路进程：失败必须留痕（2026-12-05 查不动的那次）',
     const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
     const root = tempRoot()
     const child = fakeChild()
-    const config = { ...resolveBypassEmbedConfig({ userDataDir: root, isPackaged: false, resourcesPath: '/nonexistent' }), startTimeoutMs: 500 }
+    const config = { ...testConfig(root), startTimeoutMs: 500 }
     const process = createBypassEmbedProcess({
       config,
       killGraceMs: 5,
@@ -828,5 +843,27 @@ describe('旁路进程：失败必须留痕（2026-12-05 查不动的那次）',
     const patchLog = logs.find((entry) => entry.event === 'bypass.patch')
     expect(String(patchLog?.fields?.sections)).toContain('presets')
     expect(String(patchLog?.fields?.sections)).toContain('notice')
+  })
+})
+
+/**
+ * 上面全部用例都把启动器指成假的（`testConfig`），**这条守住生产那条真判据**：
+ * 没装 DSH 的机器上必须如实拦住并指名路径，不能因为测试放开了就跟着放开。
+ */
+describe('缺启动器时如实拦住（生产判据，不随测试放开）', () => {
+  it('installed dsh launcher 不存在 → launch-missing，并点名那条路径', () => {
+    expect(preconditionFailure({
+      label: 'installed dsh launcher' as const,
+      command: '/definitely/not/installed/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh',
+      argsPrefix: []
+    })).toBe('launch-missing: /definitely/not/installed/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh')
+  })
+
+  it('env 显式覆盖不受此限（开发期故意指到另一个解包目录）', () => {
+    expect(preconditionFailure({
+      label: 'env override' as const,
+      command: '/definitely/not/installed/dsh',
+      argsPrefix: []
+    })).toBeNull()
   })
 })
