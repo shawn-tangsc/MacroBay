@@ -39,7 +39,7 @@ jobs:
   macos:
     name: macOS arm64 dmg
     runs-on: macos-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -109,6 +109,13 @@ jobs:
           BUILD_ARCH: arm64
         run: pnpm build:info "$BUILD_PLATFORM" "$BUILD_ARCH" --require-clean
 
+      # dmgbuild 建完卷后要卸下挂载卷；新建的 1.2 GB 卷会被 Spotlight 立刻索引，
+      # hdiutil detach 连续 12 次报 "Resource busy"（2026-12-15 干跑 mac x64 就红在这里）。
+      # 打包机不需要索引，建卷前先关掉；带上 DSH 后一台 mac 从装依赖到出 dmg 约 50 分钟，
+      # 所以这两个 mac 作业的超时也放到 90 分钟。
+      - name: Disable Spotlight indexing before building the dmg
+        run: sudo mdutil -a -i off
+
       - name: Package macOS dmg
         run: pnpm exec electron-builder --mac dmg --arm64 --publish never
 
@@ -164,7 +171,7 @@ jobs:
     # on `macos-latest` with pnpm `supportedArchitectures` for darwin/x64 and keep the
     # CLI-architecture assertion below (do not drop it).
     runs-on: macos-15-intel
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -230,6 +237,10 @@ jobs:
           BUILD_PLATFORM: darwin
           BUILD_ARCH: x64
         run: pnpm build:info "$BUILD_PLATFORM" "$BUILD_ARCH" --require-clean
+
+      # 同 arm64 作业：Spotlight 索引会让 dmgbuild 卸载卷时 Resource busy。
+      - name: Disable Spotlight indexing before building the dmg
+        run: sudo mdutil -a -i off
 
       - name: Package macOS dmg
         run: pnpm exec electron-builder --mac dmg --x64 --publish never
