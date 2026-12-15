@@ -180,6 +180,7 @@ export function AgentRolesSettingsPage(props: {
           ) : null}
         </div>
       ) : null}
+      {/* state-ternary: reviewed — 错误位只画一个 StateView，正文内容在 ready 分支单独渲染，读失败不会连内容一起藏掉。 */}
       {state.status === 'error' ? (
         <StateView
           state="error"
@@ -187,6 +188,7 @@ export function AgentRolesSettingsPage(props: {
           action={{ labelKey: 'ui.state.action.retry', onSelect: () => { void load() } }}
         />
       ) : null}
+      {/* state-ternary: reviewed — ready 是唯一有数据的态，空表仍按 rows 长度为 0 交给 StateView 空态，不由状态位藏内容。 */}
       {state.status === 'ready' ? (
         <>
           <p className="agent-roles-intro">{text.intro}</p>
