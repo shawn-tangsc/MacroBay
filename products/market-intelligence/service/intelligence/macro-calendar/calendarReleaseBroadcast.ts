@@ -94,6 +94,15 @@ export type CalendarBroadcastEvent = Readonly<{
    */
   official?: Readonly<{ kind: 'verified'; agency: string; url: string }> | Readonly<{ kind: 'pending' }>
   instantKind: 'start' | 'settle'
+  /**
+   * **这一场的实际值是否已经落库**（2026-12-15）：只用于「值晚到之后再看一眼解读」那一下，
+   * 不参与播报正文、不写记录、也不上屏。
+   *
+   * 与解读候选的判据是**同一个事实**（`providerActual` 的展示串非空）：这边只搬布尔，
+   * 不在播报侧重新判一次「算不算有值」。没有这个字段（老装配）＝不知道，按「还没到」处理，
+   * 不会替读者编一个「值已到」。
+   */
+  actualLanded?: boolean
 }>
 
 export type CalendarBroadcastItem = Readonly<{

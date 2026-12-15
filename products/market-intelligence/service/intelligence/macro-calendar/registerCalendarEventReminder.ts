@@ -211,7 +211,13 @@ export function registerCalendarEventReminder(input: Readonly<{
           : official.kind === 'pending' ? { official: { kind: 'pending' as const } }
             : {}),
         // 「发布」还是「结算」由事件族判（判据在 `calendarEventImportance`，不在这里再写一张表）。
-        instantKind: eventInstantKindOf(event.eventNameKey ?? '')
+        instantKind: eventInstantKindOf(event.eventNameKey ?? ''),
+        /**
+         * **值到没到**（2026-12-15）：解读的自动触发要等到实际值落库，才让「值晚到的场次」再看一眼。
+         * 事实与解读候选同一个（`providerActual` 非空）；这里只搬一个布尔，不另判一次。
+         */
+        ...(event.providerActual === null || event.providerActual === undefined
+          ? {} : { actualLanded: true })
       })
     }
     return { state: 'available', events: broadcastEvents }
@@ -311,4 +317,3 @@ export function createDayTypeSourceReader(input: Readonly<{
     }
   }
 }
-
