@@ -4,7 +4,10 @@ import { createRoot, type Root } from 'react-dom/client'
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
+import { ConfigProvider } from 'antd'
+
 import { ToastHost } from '@platform/ui/components/toast'
+import { WINDOW_ANTD_BUTTON_CONFIG } from '@platform/ui/theme/windowAntdTheme'
 
 import type { PostRunSource } from '../../../../../contracts/postRunSource'
 import type { WorkLogDetail, WorkLogListItem } from '../../../../../service/intelligence/store/workLogStore'
@@ -89,8 +92,16 @@ afterEach(() => {
   host = undefined
 })
 
+/**
+ * 真实树里这一页挂在 `AppShellView` 的 `ConfigProvider` 底下，`autoInsertSpace` 由**那一处**统一关掉
+ * （`WINDOW_ANTD_BUTTON_CONFIG`）。所以用例也要挂同一个 provider：裸渲染测到的是 antd 默认值，
+ * 「发布」会变成「发 布」——那是测试环境与线上不一致，不是线上坏了。
+ */
 function renderBody(props: Parameters<typeof PostRunDetailBody>[0]): HTMLDivElement {
-  act(() => root?.render(createElement(ToastHost, null, createElement(PostRunDetailBody, props))))
+  act(() => root?.render(
+    createElement(ConfigProvider, { button: WINDOW_ANTD_BUTTON_CONFIG },
+      createElement(ToastHost, null, createElement(PostRunDetailBody, props)))
+  ))
   return host as HTMLDivElement
 }
 
