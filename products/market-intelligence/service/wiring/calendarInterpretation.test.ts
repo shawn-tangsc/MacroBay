@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { DatabaseSync } from 'node:sqlite'
 
-import type { DshInvocationPort } from '@platform/desktop/main/dsh/dshInvocationPort'
+import type { DshInvocationPort } from '@platform/ai/agent/frameworks/dsh/dshInvocationPort'
 
 import { wireMacroCalendarEventInterpretation } from './calendarInterpretation'
 import { createCalendarInterpretationIoStore } from '../intelligence/macro-calendar/interpretation/calendarInterpretationIoStore'

@@ -1,4 +1,4 @@
-import { roleKeyOfDshBotId } from '@platform/desktop/main/dsh/dshProcessAccess'
+import { roleKeyOfDshBotId } from '@platform/ai/agent/frameworks/dsh/dshProcessAccess'
 
 import { agentRoles } from '../../../contracts/agentRoles'
 import type { ModuleSignalModuleId } from '../../../contracts/moduleSignal'

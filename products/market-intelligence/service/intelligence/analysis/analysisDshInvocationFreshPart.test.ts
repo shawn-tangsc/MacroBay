@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { DshFreshPartOutcome } from '@platform/desktop/main/dsh/dshInvocationPort'
+import type { DshFreshPartOutcome } from '@platform/ai/agent/frameworks/dsh/dshInvocationPort'
 import { resetAnalysisDiagnosticLog, setAnalysisDiagnosticLog } from './analysisDiagnosticLog'
 import { createDshAnalysisInvocation } from './analysisDshInvocation'
 import {

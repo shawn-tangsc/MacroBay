@@ -1,5 +1,5 @@
 /**
- * Owner: platform/desktop/main/dsh。
+ * Owner: platform/ai/agent/frameworks/dsh。
  *
  * 旁路装配里的 **DSH 端口工厂**：传输（host 桥）+ 调用端口 + 两条诊断出口，一处造、一处接线。
  *
@@ -13,10 +13,10 @@
  *
  * `endpoint` 只留 origin：token 在 query 里，**不进日志**。
  */
-import { createDshHttpTransport } from '../dsh/dshHttpTransport'
-import { setDshProcessAccess } from '../dsh/dshProcessAccess'
-import { createDshInvocationPort, type DshInvocationPort } from '../dsh/dshInvocationPort'
-import type { DshEnsureOutcome, DshProcessState } from '../dsh/dshEnsureRunning'
+import { createDshHttpTransport } from '@platform/ai/agent/frameworks/dsh/dshHttpTransport'
+import { setDshProcessAccess } from '@platform/ai/agent/frameworks/dsh/dshProcessAccess'
+import { createDshInvocationPort, type DshInvocationPort } from '@platform/ai/agent/frameworks/dsh/dshInvocationPort'
+import type { DshEnsureOutcome, DshProcessState } from '@platform/ai/agent/frameworks/dsh/dshEnsureRunning'
 
 /**
  * 地址解析：**等就绪**（冷启动窗口内不把 `starting` 当「起不来」），首次 ready 时点火端口自检。

@@ -11,7 +11,7 @@ import {
   WORK_RESULT_FALLBACK_SCAN_MS,
   type WorkFallbackCandidate
 } from '../bypassEmbed/bypassEmbedWorkResultFallback'
-import { dshProcessAccess, ensureDshReady } from '../dsh/dshProcessAccess'
+import { dshProcessAccess, ensureDshReady } from '@platform/ai/agent/frameworks/dsh/dshProcessAccess'
 import { getPlatformFetch } from '../../../network/platformFetch'
 import { openSqliteDatabase } from '../../../storage/sqlite/openSqliteDatabase'
 

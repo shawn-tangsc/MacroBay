@@ -11,7 +11,7 @@
  *
  * 文案一个字都不在这里：码 → 文案键，句子在 `productText.pages.intelligence.portal.analysisTimeline.dshFailure`。
  */
-import type { DshInvocationOutcome } from '@platform/desktop/main/dsh/dshInvocationOutcome'
+import type { DshInvocationOutcome } from '@platform/ai/agent/frameworks/dsh/dshInvocationOutcome'
 
 /** 端口/映射层给出的失败码（不含 `running/completed/waiting-human`）。 */
 export type DshFailureCode =

@@ -4,7 +4,7 @@ import type { StructuredModelTaskRequest, StructuredModelTaskResult, SafeModelIn
 import { conversationLane } from '@platform/ai/conversation-lane/conversationLane'
 
 import { buildDshAnalysisTaskMessages } from './analysisDshTaskMessage'
-import type { DshInvocationPort } from '@platform/desktop/main/dsh/dshInvocationPort'
+import type { DshInvocationPort } from '@platform/ai/agent/frameworks/dsh/dshInvocationPort'
 import { claimFreshPartForNewsRun } from '@platform/desktop/main/bypassEmbed/bypassEmbedNewsRunContext'
 import { analysisRunStallPolicy } from './analysisRunStaleness'
 

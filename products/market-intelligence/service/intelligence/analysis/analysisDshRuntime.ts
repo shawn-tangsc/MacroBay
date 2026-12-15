@@ -1,6 +1,6 @@
 import { getBypassEmbedComposition } from '@platform/desktop/main/composition/bypassEmbed'
-import type { DshInvocationPort } from '@platform/desktop/main/dsh/dshInvocationPort'
-import { resolveDshBriefRuntime } from '@platform/desktop/main/dsh/dshProcessAccess'
+import type { DshInvocationPort } from '@platform/ai/agent/frameworks/dsh/dshInvocationPort'
+import { resolveDshBriefRuntime } from '@platform/ai/agent/frameworks/dsh/dshProcessAccess'
 
 /**
  * 按角色键取 DSH 运行时（用户 2026-12-06：分析按模块拆到生肖 bot）。

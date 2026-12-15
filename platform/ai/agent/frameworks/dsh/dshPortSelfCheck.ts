@@ -1,5 +1,5 @@
 /**
- * Owner: platform/desktop/main/dsh。
+ * Owner: platform/ai/agent/frameworks/dsh。
  *
  * **DSH 端口的启动自检**（用户 2026-12-05 22:0x：「啥意思？要我做吗？」→ 不要他做，让它自己验）。
  *

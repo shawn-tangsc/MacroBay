@@ -1,5 +1,5 @@
 /**
- * Owner: platform/desktop/main/dsh。
+ * Owner: platform/ai/agent/frameworks/dsh。
  *
  * Bot 生命周期的两个动作：`duplicate-bot` / `delete-bot`（都是 ds-bot 现有端点，纯本地接线）。
  *

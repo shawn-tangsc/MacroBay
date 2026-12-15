@@ -5,8 +5,8 @@ import { join } from 'node:path'
 import { zstdCompressSync } from 'node:zlib'
 
 import { describe, expect, it } from 'vitest'
-import { readDshRunUsages } from '@platform/desktop/main/dsh/dshRunUsage'
-import { setDshProcessAccess } from '@platform/desktop/main/dsh/dshProcessAccess'
+import { readDshRunUsages } from '@platform/ai/agent/frameworks/dsh/dshRunUsage'
+import { setDshProcessAccess } from '@platform/ai/agent/frameworks/dsh/dshProcessAccess'
 
 import { createMarketAnalysisRepository } from './marketAnalysisRepository'
 import { createMarketAnalysisSqlite } from './marketAnalysisSqlite'

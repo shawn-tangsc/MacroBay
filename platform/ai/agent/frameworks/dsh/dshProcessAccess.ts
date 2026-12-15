@@ -1,5 +1,5 @@
 /**
- * Owner: platform/desktop/main/dsh。
+ * Owner: platform/ai/agent/frameworks/dsh。
  *
  * **DSH 进程的访问口**（用户 2026-12-06 10:2x：日报生成卡在频道线那个装配文件上是所有权问题，不是真依赖）。
  *

@@ -1,5 +1,5 @@
 /**
- * Owner: platform/desktop/main/dsh。
+ * Owner: platform/ai/agent/frameworks/dsh。
  *
  * 「让 DSH 干一件事并等它干完」的端口（架构师 2026-12-05 契约 `docs-private/0bf15be`）。
  *

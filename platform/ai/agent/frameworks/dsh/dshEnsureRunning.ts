@@ -1,5 +1,5 @@
 /**
- * Owner: platform/desktop/main/dsh。
+ * Owner: platform/ai/agent/frameworks/dsh。
  *
  * **按需拉起 DSH**（用户 2026-12-05 00:5x：不该要求每次启动应用都去点开「AI（直连）」）。
  *

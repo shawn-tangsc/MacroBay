@@ -9,7 +9,7 @@
  * 找不到 bot、DSH 没就绪、send 失败都**具名返回**，不抛、不假装叫醒。
  */
 import { getPlatformFetch } from '../../../network/platformFetch'
-import { dshProcessAccess, ensureDshReady } from '../dsh/dshProcessAccess'
+import { dshProcessAccess, ensureDshReady } from '@platform/ai/agent/frameworks/dsh/dshProcessAccess'
 import { createDshBotPost } from './bypassEmbedDsBotPost'
 import { findBypassBotIdByName } from './bypassEmbedFreshPartStart'
 import { readBotsForRoster } from './bypassEmbedDsBotRosterInputs'

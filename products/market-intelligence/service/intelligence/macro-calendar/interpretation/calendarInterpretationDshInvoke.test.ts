@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 
 import { describe, expect, it, vi } from 'vitest'
 
-import type { DshInvocationPort, DshInvocationResult } from '@platform/desktop/main/dsh/dshInvocationPort'
+import type { DshInvocationPort, DshInvocationResult } from '@platform/ai/agent/frameworks/dsh/dshInvocationPort'
 
 import {
   calendarInterpretationDshFailureCodes, createCalendarInterpretationDshInvoke, idempotencyKeyOf

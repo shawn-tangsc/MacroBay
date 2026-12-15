@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { DshInvocationOutcome } from '@platform/desktop/main/dsh/dshInvocationOutcome'
+import type { DshInvocationOutcome } from '@platform/ai/agent/frameworks/dsh/dshInvocationOutcome'
 import { createDshBriefRunner } from './dailyBriefDshRunner'
 
 /**

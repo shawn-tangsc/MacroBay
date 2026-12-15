@@ -9,7 +9,7 @@
  *
  * 隐藏只影响侧栏：探针照旧投进这只 bot，不因为藏着就投不进去。
  */
-import { hideSelfCheckBot } from '../dsh/dshSelfCheckBot'
+import { hideSelfCheckBot } from '@platform/ai/agent/frameworks/dsh/dshSelfCheckBot'
 
 import { createDshBotPost } from './bypassEmbedDsBotPost'
 

@@ -1,4 +1,4 @@
-import type { DshInvocationResult } from '../dsh/dshInvocationPort'
+import type { DshInvocationResult } from '@platform/ai/agent/frameworks/dsh/dshInvocationPort'
 import type { AskBotInvocationResult } from './bypassEmbedAskBot'
 
 /**

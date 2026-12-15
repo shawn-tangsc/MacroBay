@@ -1,5 +1,5 @@
 /**
- * Owner: platform/desktop/main/dsh。
+ * Owner: platform/ai/agent/frameworks/dsh。
  *
  * DSH 端口自检的「发到哪」与「多久发一次」（用户 2026-12-07：一串「在吗」烦到了他）。
  *

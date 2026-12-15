@@ -6,7 +6,7 @@
  */
 
 import { getPlatformFetch } from '../../../network/platformFetch'
-import { dshProcessAccess, ensureDshReady } from '../dsh/dshProcessAccess'
+import { dshProcessAccess, ensureDshReady } from '@platform/ai/agent/frameworks/dsh/dshProcessAccess'
 import { createDshBotPost } from './bypassEmbedDsBotPost'
 import { readBotsForRoster } from './bypassEmbedDsBotRosterInputs'
 import type { FreshPartOutcome } from './bypassEmbedFreshPartExperiment'

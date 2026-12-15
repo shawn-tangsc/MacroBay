@@ -8,7 +8,7 @@ vi.mock('@platform/desktop/main/composition/bypassEmbed', () => ({
 }))
 
 const accessorRuntime = vi.fn()
-vi.mock('@platform/desktop/main/dsh/dshProcessAccess', () => ({
+vi.mock('@platform/ai/agent/frameworks/dsh/dshProcessAccess', () => ({
   resolveDshBriefRuntime: (...args: unknown[]) => accessorRuntime(...args)
 }))
 

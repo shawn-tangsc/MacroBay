@@ -1,5 +1,5 @@
 import { getBypassEmbedComposition } from '@platform/desktop/main/composition/bypassEmbed'
-import { resolveDshBriefRuntime } from '@platform/desktop/main/dsh/dshProcessAccess'
+import { resolveDshBriefRuntime } from '@platform/ai/agent/frameworks/dsh/dshProcessAccess'
 
 import type { DailyBriefAgentRunner } from './dailyBriefAgentRunner'
 import { createDshBriefRunner } from './dailyBriefDshRunner'

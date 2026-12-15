@@ -1,5 +1,5 @@
 /**
- * Owner: platform/desktop/main/dsh。
+ * Owner: platform/ai/agent/frameworks/dsh。
  *
  * 端口的 host 桥传输层：DSH 嵌在窗口里那一套 **host 桥接口**，不是 `/v1` 那套独立 HTTP 通道。
  *
