@@ -780,7 +780,9 @@ describe('通知配置后的测试按钮（R201）', () => {
   it('says the per-row 「nothing to send」 sentence and never shows a reason code', async () => {
     install({ calendarReminderEnabled: true,
       getDeliverySettings: vi.fn(async () => ({ toastEnabled: true, pushWired: true, channels: oneChannel, lastPushFailureAt: null, lastPushFailureReason: null })),
-      sendTest: vi.fn(async () => ({ state: 'no-data' as const, reasonCode: 'sentiment-none' }))
+      // 原因码取渲染层闭集里登记过的那个：`sentiment-none` 随舆情推送整条链退役（5b77fe1eb），
+      // 回执解析器认不出会抛，界面只剩兜底句——这里要验的是「按行给无数据那句」，不是回执容错。
+      sendTest: vi.fn(async () => ({ state: 'no-data' as const, reasonCode: 'calendar-upcoming-none' }))
     })
     await render()
     await selectItem(2)
