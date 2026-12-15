@@ -60,12 +60,14 @@ export type NewsAnalysisDetailData = Readonly<{
     s2?: number
     s3?: number
     s4?: number
+    s5?: number
     score?: number
     /** 每项一句依据（模型原话）；投影给了才画。 */
     s1Reason?: string
     s2Reason?: string
     s3Reason?: string
     s4Reason?: string
+    s5Reason?: string
   }>
   /** 谁最关心：单独一块（不再只当结论行里的标签）。 */
   audienceText?: string
@@ -152,6 +154,7 @@ export type NewsAnalysisDetailText = Readonly<{
   s2: string
   s3: string
   s4: string
+  s5: string
   scoreFormula: string
   triggerSignal: string
   severity: string
@@ -208,10 +211,11 @@ export function NewsAnalysisDetailContent(props: Readonly<{
     { score: data.why?.s1, label: text.s1, reason: data.why?.s1Reason, weight: 4 },
     { score: data.why?.s2, label: text.s2, reason: data.why?.s2Reason, weight: 2 },
     { score: data.why?.s3, label: text.s3, reason: data.why?.s3Reason, weight: 2 },
-    { score: data.why?.s4, label: text.s4, reason: data.why?.s4Reason, weight: 2 }
+    { score: data.why?.s4, label: text.s4, reason: data.why?.s4Reason, weight: 2 },
+    { score: data.why?.s5, label: text.s5, reason: data.why?.s5Reason, weight: 3 }
   ].filter((item): item is { score: number; label: string; reason: string | undefined; weight: number } => typeof item.score === 'number')
-  // 四项齐全才画算式：缺项时算式不成立，硬写就是编。
-  const formula = checklist.length === 4
+  // 五项齐全才画算式：缺项时算式不成立，硬写就是编。
+  const formula = checklist.length === 5
     ? checklist.map((item) => `${item.weight}×${item.score}`).join(' + ')
     : undefined
 

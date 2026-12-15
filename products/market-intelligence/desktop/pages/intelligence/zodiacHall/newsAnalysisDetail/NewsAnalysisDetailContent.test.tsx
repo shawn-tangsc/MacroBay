@@ -31,7 +31,7 @@ const TEXT: NewsAnalysisDetailText = {
   scoringTitle: '评分组成', scoringCount: '{count} 项', parsedLabel: '代码解析到', mismatchLabel: '解析值不同',
   gateTitle: '三档判定', gatePass: '达标', gateFail: '未达标',
   triggerSignal: '触发依据', severity: '严重度',
-  s1: 'S1 规模', s2: 'S2 波及范围', s3: 'S3 结构性', s4: 'S4 罕见度',
+  s1: 'S1 规模', s2: 'S2 波及范围', s3: 'S3 结构性', s4: 'S4 罕见度', s5: 'S5 时效',
   scoreFormula: '清单总分 {score} = {formula}',
   sepColon: '：', sepDot: ' · ', listSeparator: '、',
   emptyAll: '数据未上报', unreadable: '这块读不到', emptyGroup: '暂无记录', missingField: '未记录 · 字段未落',
@@ -170,25 +170,26 @@ describe('头部只留两行（用户 2026-12-14：这里太挤）', () => {
   })
 })
 
-describe('量级清单四项（用户 2026-12-15）', () => {
+describe('量级清单五项（用户 2026-12-15，含 S5 时效）', () => {
+  // 真库 Velocity 那条：3/2/1/1/2 → score 26 → magnitude 7（舆情·评分 a1059fa51 实算）。
   const withChecklist = (over: Partial<NonNullable<NewsAnalysisDetailData['why']>>) => ({
     ...PROJECTED,
-    why: { ...PROJECTED.why, s1: 2, s2: 1, s3: 0, s4: 1, score: 12, magnitude: 5, ...over }
+    why: { ...PROJECTED.why, s1: 3, s2: 2, s3: 1, s4: 1, s5: 2, score: 26, magnitude: 7, ...over }
   })
 
-  it('四项齐：四项各一行 + 算式与 score、量级一致', () => {
+  it('五项齐：五项各一行 + 五项算式与 score、量级一致', () => {
     const view = render(withChecklist({}))
     const rows = [...view.querySelectorAll('.zodiac-hall__na-check-row')].map((node) => node.textContent)
-    expect(rows).toEqual(['S1 规模2', 'S2 波及范围1', 'S3 结构性0', 'S4 罕见度1'])
+    expect(rows).toEqual(['S1 规模3', 'S2 波及范围2', 'S3 结构性1', 'S4 罕见度1', 'S5 时效2'])
     expect(view.querySelector('.zodiac-hall__na-formula')?.textContent)
-      .toBe('清单总分 12 = 4×2 + 2×1 + 2×0 + 2×1')
-    expect(view.textContent).toContain('5/10')
+      .toBe('清单总分 26 = 4×3 + 2×2 + 2×1 + 2×1 + 3×2')
+    expect(view.textContent).toContain('7/10')
   })
 
-  it('某项缺：只列有的项，不画算式（算式不成立）', () => {
-    const view = render(withChecklist({ s4: undefined }))
+  it('S5 缺席：只剩四项、不画算式（五项算式不成立）', () => {
+    const view = render(withChecklist({ s5: undefined }))
     const rows = [...view.querySelectorAll('.zodiac-hall__na-check-row')].map((node) => node.textContent)
-    expect(rows).toEqual(['S1 规模2', 'S2 波及范围1', 'S3 结构性0'])
+    expect(rows).toEqual(['S1 规模3', 'S2 波及范围2', 'S3 结构性1', 'S4 罕见度1'])
     expect(view.querySelector('.zodiac-hall__na-formula')).toBeNull()
   })
 
