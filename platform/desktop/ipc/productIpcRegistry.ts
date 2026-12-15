@@ -19,6 +19,15 @@ export type ProductIpcRegistrar = (productId: string, method: string, handler: P
 
 export type ProductIpcMethod = Readonly<{ productId: string; method: string }>
 
+/**
+ * 「平台运行时不可用」的具名码。
+ *
+ * 住在这里而不是 `main/productIpcInvoker.ts`：主进程 resolve 的结构化结果、渲染层的客户端、
+ * 以及两边的用例都要认同一个字符串，而 renderer 不许 import main 的 handler 实现。
+ * 一处定义，main 侧 re-export 保持既有引用不变。
+ */
+export const PRODUCT_IPC_UNAVAILABLE_CODE = 'platform-unavailable' as const
+
 export type ProductIpcRegistryErrorCode =
   | 'product-runtime-booting'
   | 'product-runtime-unavailable'
@@ -65,7 +74,16 @@ export function createProductIpcRegistry(): ProductIpcRegistry {
     seal(expectedMethods) {
       if (state !== 'booting') throw new Error('Product IPC registry is sealed.')
       if (expectedMethods && !hasSameMethods(methods, expectedMethods)) {
-        throw new Error('product-runtime-method-baseline-mismatch')
+        // 诊断（2026-12-10）：只报一个码名等于让下一个人从头猜。把缺失/多出的方法名一起带出来，
+        // 启动失败页的「技术详情」里能直接读到，日志里也能 grep。
+        const actualKeys = new Set(methods.map(({ productId, method }) => toHandlerKey(productId, method)))
+        const expectedKeys = new Set(expectedMethods.map(({ productId, method }) => toHandlerKey(productId, method)))
+        const missing = [...expectedKeys].filter((key) => !actualKeys.has(key))
+        const extra = [...actualKeys].filter((key) => !expectedKeys.has(key))
+        throw new Error(
+          `product-runtime-method-baseline-mismatch expected=${expectedKeys.size} actual=${actualKeys.size} `
+          + `missing=[${missing.join(', ')}] extra=[${extra.join(', ')}]`
+        )
       }
       state = 'active'
       return methods

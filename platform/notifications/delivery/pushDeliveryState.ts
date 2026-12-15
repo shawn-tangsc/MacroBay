@@ -1,7 +1,14 @@
 import type { NotificationDeliveryState } from '../contracts/notificationContracts'
 
 /** 通道层的一次结果（`ok` + 原因码 + 可选的通道回执号）。 */
-export type PushAttemptResult = Readonly<{ ok: boolean; reason?: string; messageId?: string }>
+export type PushAttemptResult = Readonly<{
+  ok: boolean
+  reason?: string
+  /** 我们的投递尝试 id（语义见 ChannelDeliveryResult.attemptId）。 */
+  messageId?: string
+  /** 上游那条消息的 id：手机「回复某条推送」靠它找回来源角色。 */
+  providerMessageId?: string
+}>
 
 /**
  * **唯一**的「一次推送结果 → 记录上的投递状态」映射（2026-11-08）。

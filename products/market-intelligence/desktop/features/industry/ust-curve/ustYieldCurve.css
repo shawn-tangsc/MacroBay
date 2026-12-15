@@ -10,14 +10,24 @@
   --mi-ust-quote-wide: 380px;
   container-type: inline-size;
   container-name: mi-ust;
-  /* 与上面那一排（钟表 + 利率路径）留出同一档间距，但**不画线**——那一排没有下边框，画线就是多一条。
-     2026-11-27 用户把这卡挪到利率路径下面、跨市场观察上面：下面那张面板自带 16px 上边距，不用这张卡补。 */
-  margin-top: 16px;
+  /* 卡间距归页面容器一条规则（`.mi-crypto-dashboard__scroll > * + *` = 12），卡根 margin 一律 0。
+     从前这里写 `margin-top: 16px`，加上下家自带的上边距，同一条竖线上叠了两层留白——用户说的
+     「一层一层叠边距」就是这一处。 */
+  margin: 0;
+  /* 卡内距四边一致 12（ui-rules §5 定稿 894da1075）：只在这里写一次 padding，不用 margin 造内距。 */
+  padding: 12px;
+  /* 卡头→正文 8（§5：由卡体 gap 给，卡头不写 margin）。 */
   display: flex; flex-direction: column; gap: 8px; min-width: 0;
 }
-.mi-ust__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+/* 卡头一行 22（§5）：标记/名字/ⓘ 都是 22，一行装得下。 */
+.mi-ust__head { min-height: 22px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .mi-ust__heading { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
-.mi-ust__heading h3 { margin: 0; font-size: var(--font-body); font-weight: 600; color: var(--text); }
+/* ⓘ 与警告灯是一组：组内 6（§5 卡头顺序：卡名 → ⓘ 4 → 灯 6），组外仍归 heading 的 4。 */
+.mi-ust__status { display: inline-flex; align-items: center; gap: 6px; }
+.mi-ust__heading h3 {
+  margin: 0; font-size: var(--font-card-title); line-height: var(--line-card-title);
+  font-weight: 650; color: var(--text);
+}
 
 .mi-ust__body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
 .mi-ust__body[data-whole="true"] { grid-template-columns: minmax(0, 1fr); }
@@ -39,23 +49,31 @@
 .mi-ust__table .mi-ust__col-latest { width: 17%; }
 .mi-ust__table .mi-ust__col-window { width: 12.5%; }
 .mi-ust__table thead th {
-  padding: 0 0 6px; color: var(--muted); font-size: var(--font-meta);
-  font-weight: 500; text-align: right; white-space: nowrap; vertical-align: bottom;
+  /* 表头 11 / 1.5 / 400 + tabular-nums（§5）；表头到第一行 8——但**跨列组头与列头之间不再叠一层**。 */
+  padding: 0; color: var(--muted); font-size: var(--font-meta); line-height: var(--line-meta);
+  font-weight: 400; font-variant-numeric: tabular-nums;
+  text-align: right; white-space: nowrap; vertical-align: bottom;
   border-bottom: 1px solid var(--border);
 }
-.mi-ust__table thead th[scope="colgroup"] { text-align: center; }
-.mi-ust__table thead tr + tr th { padding-bottom: 4px; }
+.mi-ust__table thead th[scope="colgroup"] { text-align: center; padding-bottom: 0; }
+/* 表头到首行 8 只落在**最后一排**表头（跨两行的名称/最新列、以及第二排的四个窗口列）。 */
+.mi-ust__table thead tr + tr th,
+.mi-ust__table thead th[rowspan] { padding-bottom: 8px; }
 .mi-ust__table th.mi-ust__is-left, .mi-ust__table td.mi-ust__is-left { text-align: left; }
 /* 一列一条极淡的竖线：四个带符号的数挤在一起时，读者得先看出一个数到哪儿结束。 */
 .mi-ust__table thead th + th, .mi-ust__table tbody td + td {
   border-left: 1px solid color-mix(in srgb, var(--border) 45%, transparent);
 }
+.mi-ust__table tbody tr { height: 32px; }
+/* 行高 32 用行高本身达成（§5：不许靠上下 padding 凑），单元格只做垂直居中。 */
 .mi-ust__table tbody th {
-  padding: 4px 0; text-align: left; font-weight: 600; font-size: var(--font-body);
+  padding: 0; height: 32px; vertical-align: middle;
+  text-align: left; font-weight: 600; font-size: var(--font-body);
   color: var(--text); white-space: nowrap;
 }
 .mi-ust__table tbody td {
-  padding: 4px 0; text-align: right; white-space: nowrap;
+  padding: 0; height: 32px; vertical-align: middle;
+  text-align: right; white-space: nowrap;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--font-body);
   color: var(--text);
 }

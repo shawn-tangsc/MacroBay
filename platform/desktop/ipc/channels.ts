@@ -164,6 +164,17 @@ export const IpcChannels = {
   /** 频道设置页「选择文件夹…」：路径 → 工作区编号；没有就先登记一条（写操作，因此不在只读表里）。 */
   agentsEnsureWorkspace: 'platform:agents-ensure-workspace',
   agentsListSessionMessages: 'platform:agents-list-session-messages',
+  /**
+   * 过程事件账本（`agent_session_events`）的三个只读口。**没有任何写口**：
+   * 事件由运行时自己落账，渲染层只读。
+   *
+   * 三条分开而不是合成一条带可选参数：一段 epoch 的全部事件、折起的一段（seq 区间）、
+   * 这个会话有几段 epoch——三者在界面上是三次不同的需要，合成一条会让「区间没给全」
+   * 和「这一段确实没有事件」变成同一个返回值。
+   */
+  agentsListSessionEvents: 'platform:agents-list-session-events',
+  agentsListSessionEventsBySeqRange: 'platform:agents-list-session-events-by-seq-range',
+  agentsListSessionEventEpochs: 'platform:agents-list-session-event-epochs',
   agentsCreateSession: 'platform:agents-create-session',
   agentsUpdateAgent: 'platform:agents-update-agent',
   agentsDeleteAgent: 'platform:agents-delete-agent',
@@ -184,6 +195,9 @@ export const IpcChannels = {
   agentsCancelMessage: 'platform:agents-cancel-message',
   agentsCancelSession: 'platform:agents-cancel-session',
   agentsRefreshMcpTools: 'platform:agents-refresh-mcp-tools',
+  localMcpStatus: 'platform:local-mcp-status',
+  localMcpSetEnabled: 'platform:local-mcp-set-enabled',
+  localMcpResetToken: 'platform:local-mcp-reset-token',
   agentsSkillsList: 'platform:agents-skills-list',
   agentsSkillsGetRuntime: 'platform:agents-skills-get-runtime',
   agentsSkillsSearch: 'platform:agents-skills-search',
@@ -311,6 +325,25 @@ export const IpcChannels = {
   workspaceTabsHostLifecycle: 'platform:workspace-tabs-host-lifecycle',
   /** Main → renderer 的定向布局事件（含真实 layoutRevision）。 */
   workspaceEvent: 'platform:workspace-event',
+  /**
+   * 旁路（AI 直连页）：把 DSH 自己的 web 界面嵌进主窗的一块矩形。
+   *
+   * 五条只服务这一页，且**不 attach 就不起进程**（「不点它 → 与今天完全一样」的可逆判据）。
+   * 地址与一次性 token 只在主进程内存里，`status` 不回传 url。
+   */
+  bypassEmbedAttach: 'platform:bypass-embed-attach',
+  bypassEmbedSetBounds: 'platform:bypass-embed-set-bounds',
+  bypassEmbedDetach: 'platform:bypass-embed-detach',
+  bypassEmbedRetry: 'platform:bypass-embed-retry',
+  bypassEmbedStatus: 'platform:bypass-embed-status',
+  bypassEmbedFocus: 'platform:bypass-embed-focus',
+  /** 殿里「生成帖子」按钮：从新闻库捞一条素材，走群任务运行时让巳蛇那条线出一帖（2026-12-13）。 */
+  bypassEmbedPostGeneration: 'platform:bypass-embed-post-generation',
+  /** 花名册（DSH 角色）：列出现状 / 预览重置代价 / 重置单只 / 应用清单差异。 */
+  bypassRolesList: 'platform:bypass-roles-list',
+  bypassRolesApply: 'platform:bypass-roles-apply',
+  /** 用代码里的清单重写角色配置文件：不删 bot、不删会话（2026-12-11 用户要求的出路）。 */
+  bypassRolesRebuildConfig: 'platform:bypass-roles-rebuild-config',
   /** 通用 product IPC 分发：payload 为 (productId, method, data?) */
   productIpcInvoke: 'platform:product-ipc-invoke',
   /** 通用 product IPC 事件：payload 为 { productId, event, data } */

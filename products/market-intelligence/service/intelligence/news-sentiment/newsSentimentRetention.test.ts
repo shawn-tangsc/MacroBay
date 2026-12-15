@@ -34,7 +34,8 @@ function seedSentiment(store: ReturnType<typeof createNewsSentimentSqliteStore>,
     confidence: 50,
     symbols: [],
     reasonCode: 'news.no-rule.v1',
-    engine: 'rules',
+    engine: 'model',
+    modelRef: 'p:m',
     ruleId: 'news.no-rule.v1',
     caveats: []
   })

@@ -55,6 +55,46 @@ const withoutPeriod = (): DailyBriefingDocument => {
   return { ...value, edition }
 }
 
+/**
+ * 跨端守卫：写侧改字段，读侧必须同笔跟。
+ *
+ * 2026-12-08 真机：`5bf7e9d73` 把 `BriefingNewsItem.confidence` 改成可缺席（评分链不问置信），
+ * 同笔改了三处服务侧，**漏了这里的 `isNewsItem`**。于是当天那期要闻 6 条里有 4 条没有 confidence，
+ * 整份文档被判非法——页面、导出、复制、海报窗口一起打不开。
+ *
+ * 这条用例的形状就是那天库里的文档（要闻条目逐字取自 12-08 那期），它守的是**两侧契约一致**，
+ * 不是某一侧的取值口味：以后写侧再动字段、读侧没跟，这里先红。
+ */
+describe('写侧把 confidence 改成可缺席之后，读侧必须跟着接受（2026-12-08）', () => {
+  const newsItem = (overrides: Record<string, unknown> = {}): Record<string, unknown> => ({
+    itemId: 'item-binance-square-news:396471411456813',
+    title: 'Ionic Digital Sells 2,991 Bitcoin, Nets $175 Million',
+    translatedTitle: 'Ionic Digital售出2991枚比特币，获利1.75亿美元',
+    sourceName: 'Binance Square news',
+    publishedAt: '2026-12-07T23:26:18.000Z',
+    polarity: 'bearish',
+    strength: 4,
+    symbols: [],
+    why: '又有一家持币主体在卖出比特币并兑现盈利。',
+    visibility: 'shown',
+    ...overrides
+  })
+  const withNews = (items: readonly Record<string, unknown>[]): DailyBriefingDocument =>
+    ({ ...document(), news: { items: items as never, macro: [], notes: {} } })
+
+  it('真实 writer 形状（要闻没有 confidence）是合法文档 —— 今天这期正是被它拒掉的', () => {
+    expect(isDocument(withNews([newsItem()]))).toBe(true)
+    // 四条都没有，也一样合法：缺席是形态的一部分，不是「少写了一个字段」。
+    expect(isDocument(withNews([newsItem(), newsItem({ itemId: 'item-b' }), newsItem({ itemId: 'item-c' })]))).toBe(true)
+  })
+
+  it('给了 confidence 就必须是数字：字符串仍是坏文档（可缺席 ≠ 什么都可以）', () => {
+    expect(isDocument(withNews([newsItem({ confidence: 82 })]))).toBe(true)
+    expect(isDocument(withNews([newsItem({ confidence: '82' })]))).toBe(false)
+    expect(isDocument(withNews([newsItem({ confidence: null })]))).toBe(false)
+  })
+})
+
 describe('daily briefing document guard at schema 13', () => {
   it('accepts a 13 document that carries the full period identity', () => {
     expect(isDocument(document())).toBe(true)

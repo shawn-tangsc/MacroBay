@@ -5,7 +5,7 @@
 The model service connects MacroBay to the model provider that powers assistants and agents. It is
 configured locally; there is no MacroBay-hosted model proxy.
 
-![Model service](../assets/screenshots/settings-en.png)
+![Model service. The screenshot shows the Chinese interface.](../assets/screenshots/settings.png)
 
 ## Concepts
 

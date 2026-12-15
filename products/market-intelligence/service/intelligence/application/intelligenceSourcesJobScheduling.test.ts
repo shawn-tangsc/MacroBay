@@ -58,16 +58,15 @@ describe('a source that is switched off owns no job', () => {
     expect(scheduledIds(jobRuntime)).not.toContain(MACRO_MARKET_COLLECT_JOB_ID)
   })
 
-  it('takes both real-index jobs with the source when it is switched off', async () => {
+  it('takes the dollar clock with the source, and no longer the retired index clock', async () => {
     const jobRuntime = createJobRuntime()
     const service = createService(jobRuntime)
     await service.testCredentials({ sourceId: 'realmarketapi-market', credentialDraft: REAL_MARKET_API_KEY })
 
     await service.setEnabled({ sourceId: 'realmarketapi-market', enabled: true })
-    expect(scheduledIds(jobRuntime)).toEqual(expect.arrayContaining([
-      REAL_MARKET_API_DXY_COLLECT_JOB_ID,
-      CROSS_ASSET_INDEX_COLLECT_JOB_ID
-    ]))
+    expect(scheduledIds(jobRuntime)).toContain(REAL_MARKET_API_DXY_COLLECT_JOB_ID)
+    // 纳指真实指数已停采（套餐不含 USTEC）：启用这个源也不该再给它排一条时钟。
+    expect(scheduledIds(jobRuntime)).not.toContain(CROSS_ASSET_INDEX_COLLECT_JOB_ID)
 
     await service.setEnabled({ sourceId: 'realmarketapi-market', enabled: false })
     expect(scheduledIds(jobRuntime)).not.toContain(REAL_MARKET_API_DXY_COLLECT_JOB_ID)
@@ -112,9 +111,10 @@ describe('a source that is switched off owns no job', () => {
     expect(scheduledIds(jobRuntime)).not.toContain(intelligenceCollectJobId('federal-reserve-rss'))
     expect(scheduledIds(jobRuntime)).toEqual(expect.arrayContaining([
       REAL_MARKET_API_DXY_COLLECT_JOB_ID,
-      CROSS_ASSET_INDEX_COLLECT_JOB_ID,
       intelligenceCollectJobId('binance-futures-positioning')
     ]))
+    // 停采的那条时钟不该在任何一条恢复路径上被排回来。
+    expect(scheduledIds(jobRuntime)).not.toContain(CROSS_ASSET_INDEX_COLLECT_JOB_ID)
     await expectEveryScheduledSourceJobEnabled(service, jobRuntime)
   })
 

@@ -36,6 +36,10 @@ const EXEMPT_LOG_ONLY: Readonly<Record<string, string>> = {
   'delivery-image-unavailable': '图取不到（missing / read-failed）：读者动作在来源侧（重新生成）',
   'delivery-image-source-not-allowed': '来源不是「这条助手消息自己带着这张图」：调用方缺陷，不给读者看',
   'delivery-caption-too-long': 'caption 超限：生产者应改发两条，读者无需动作',
+  // 迟回复这条出口只产出「助手主动发」一档；闭集外的来源（例如带派发所有权的 inbound-reply）
+  // 被它拒掉，是调用方写错了档，读者既没做错也不知该做什么。与 `delivery-image-source-not-allowed`
+  // 同一类：投递口拒绝调用方，不给读者看。
+  'delivery-source-not-allowed': '迟回复只发「助手主动发」：闭集外的来源是调用方缺陷，读者无动作',
   // 简报海报的**取图入口内部码**（方案 §12.3）：只活在 `briefingPosterReadRegistry` 与
   // `channelImageSource` 之间，进读者的永远是它翻译后的投递码（`delivery-image-source-not-allowed` /
   // `delivery-image-unavailable`）。这两条存在的意义正是**在翻译之前**把「这一版没有图」与
@@ -62,7 +66,14 @@ const DELIVERY_EXEMPT: Readonly<Record<string, string>> = {
   'delivery-image-unsupported': '这一版/这个通道发不了这类图（格式、能力、caption）：终态，理由留在尝试行',
   'delivery-image-unavailable': '图取不到（missing / read-failed）：读者动作是「重新生成那张图」，由来源侧提示',
   'delivery-image-source-not-allowed': '来源不是「这条助手消息自己带着这张图」：投递口拒绝，属于调用方缺陷',
-  'delivery-caption-too-long': 'caption 超限：生产者应改发两条，读者无需动作；原因留在尝试行'
+  'delivery-caption-too-long': 'caption 超限：生产者应改发两条，读者无需动作；原因留在尝试行',
+  // 内容去重（用户 2026-12-09「同一个问题最多到手机一次」）：同一段正文一分钟内重复，
+  // 跳过时 **`attemptId` 为 null**——不写尝试行，日志面板里根本没有这一条可画。
+  // 读者看到的是「这条没有发出」，而原因（`bypass.channel-dedup-skip`）只进 app.log。
+  // 将来若把去重跳过做成读者可见的一类，这个码必须从这张表里搬走（它在豁免表里就是承认「不给读者看」）。
+  'delivery-duplicate-content': '正文去重跳过：不产生投递尝试（attemptId 为 null），读者无动作；原因只进 app.log',
+  // 迟回复的来源闭集：调用方缺陷，读者既没做错也不知该做什么。
+  'delivery-source-not-allowed': '迟回复只发「助手主动发」一档：闭集外的来源属于调用方缺陷，不给读者看'
 }
 
 export function deliveryCodesIn(source: string): string[] {

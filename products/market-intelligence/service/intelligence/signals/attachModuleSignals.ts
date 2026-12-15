@@ -8,6 +8,9 @@ import { sentimentOptionsCardPolicy } from '../public-query/sentimentOptionsCard
 import { createCalendarSignalQuery, createEtfFlowAnomalySignalQuery, createFundingSignFlipSignalQuery, createOpenInterestSignalQuery, type ModuleSignalProducer } from './moduleSignalQuery'
 import { createCapitalStablecoinSignalQuery } from './capitalStablecoinSignal'
 import { createFearGreedSignalQuery } from './fearGreedSignal'
+import { createUstRatesSignalQuery } from './ustRatesSignal'
+import type { MacroRatesSnapshot } from '../macro-rates/macroRatesSnapshotQuery'
+import type { PolicyPathContextRead } from '../policy-path/policyPathQueryService'
 import { assembleSignalAnalysisRead, type ModuleSignalAnalysisRead } from '../analysis/signalAnalysisRead'
 import type { SignalTriggerLedgerState } from '../analysis/signalAnalysisState'
 
@@ -28,6 +31,16 @@ export type ModuleSignalHost = {
   querySentimentOptionsCard: (input: SentimentOptionsCardQueryInput) => Promise<SentimentOptionsCardResult>
   queryModuleSignals: (input: Readonly<{ asOf: string }>) => Promise<readonly SignalWithWindow[]>
   addModuleSignalProducer: (producer: ModuleSignalProducer) => void
+  /**
+   * 国债曲线与利率路径这两条腿读的两个现成口：市场状态块画的日频曲线（含 10Y−2Y 利差），与政策
+   * 路径卡的盘口概率。
+   *
+   * **可选**，因为迟绑定：`publicQueryService` 在 bootstrap 里才把 store 注入进来，而一些窄测试只
+   * 需要别的腿。两个都在时才挂这条腿——「一条腿能回答的时候才加入列表」是这份文件本来的规矩，
+   * 挂一条永远 `read-failed` 的腿只会让扫描的「读不到」计数天天有数。
+   */
+  queryMacroRatesSnapshot?: () => MacroRatesSnapshot | undefined
+  queryPolicyPath?: (input: Readonly<{ asOf: string }>) => Promise<PolicyPathContextRead>
 } & MacroRouteQuery
 
 /**
@@ -90,6 +103,14 @@ export function attachModuleSignals(host: ModuleSignalHost & {
     }),
     // The calendar's own trigger key stays the only one that spends a call; this leg exists so the
     // chip and the analysis name the same release the same way.
+    // 国债曲线与利率路径（用户 2026-12-06 拍板：两条规则同挂 `ust-rates`，不拆模块）。曲线读市场
+    // 状态块同一份日频收盘、利差读快照里算好的那一条（不在这里再减一遍）；路径读政策路径卡的盘口。
+    ...(host.queryMacroRatesSnapshot !== undefined && host.queryPolicyPath !== undefined
+      ? [createUstRatesSignalQuery({
+        readRates: () => host.queryMacroRatesSnapshot!(),
+        readPolicyPath: input => host.queryPolicyPath!(input)
+      })]
+      : []),
     createCalendarSignalQuery({
       // A side we could not read must surface as an unavailable signal, not as a quiet market:
       // throwing here is the leg's existing "reported as failed" path (moduleSignalQuery.ts).

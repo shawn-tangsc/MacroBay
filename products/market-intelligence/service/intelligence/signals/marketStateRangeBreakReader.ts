@@ -99,6 +99,17 @@ export type RangeBreakTickReaderDeps = Readonly<{
   readStore: (input: Readonly<{ symbol: string; fromMs: number; toMs: number; asOfMs: number }>) => readonly ClosedBar[]
   /** 纳指这一拍走哪条腿（`indexSource`），从面板快照里读出来。 */
   readIndexSource: (input: Readonly<{ asOf: string }>) => Promise<SharpMoveIndexSource> | SharpMoveIndexSource
+  /**
+   * **上一拍每条腿是否仍在区间外**（2026-12-10 状态机）。可选：没装就是「没有上一拍信息」，
+   * 判据按「见到即新」处理——老装配与回放脚本行为不变。
+   *
+   * 这一份必须**持久**（wiring 落在 `cross_asset_meta`）：只放内存的话，重启后第一拍会把
+   * 「一直在外面」误判成新突破，又报一次。
+   */
+  readPreviousPassed?: (input: Readonly<{
+    tickBucketStart: string
+    previousTickBucketStart: string
+  }>) => Readonly<Partial<Record<SharpMoveLeg, boolean>>> | Promise<Readonly<Partial<Record<SharpMoveLeg, boolean>>>>
 }>
 
 function emptyReading(tickBucketStart: string, previousTickBucketStart: string | null, indexSource: SharpMoveIndexSource): RangeBreakTickReading {
@@ -164,6 +175,12 @@ export function createRangeBreakTickReader(
       }
     }
     void sharpMoveTickBucketStart
-    return { tickBucketStart, previousTickBucketStart, indexSource, legs: Object.freeze(legs) }
+    const previousPassed = deps.readPreviousPassed === undefined
+      ? undefined
+      : await deps.readPreviousPassed({ tickBucketStart, previousTickBucketStart })
+    return {
+      tickBucketStart, previousTickBucketStart, indexSource, legs: Object.freeze(legs),
+      ...(previousPassed === undefined ? {} : { previousPassed })
+    }
   }
 }

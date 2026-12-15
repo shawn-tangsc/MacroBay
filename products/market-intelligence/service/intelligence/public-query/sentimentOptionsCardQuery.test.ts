@@ -4,6 +4,7 @@ import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import type { MetricIntelligenceEvent } from '../schema/intelligenceMetricEvent'
 import type { IntelligenceItem } from '../schema/intelligenceRecord'
 import { querySentimentOptionsCard, type OptionSkewStoredPoint } from './sentimentOptionsCardQuery'
+import type { DvolCardSection as SentimentOptionsCardDvol } from '../../../contracts/intelligenceQueryContracts'
 import { computeOptionSkewDirection } from './sentimentOptionsCardPolicy'
 
 const asOf = '2026-11-21T12:00:00.000Z'
@@ -20,7 +21,10 @@ describe('querySentimentOptionsCard', () => {
         windowDays: input.windowDays,
         timeZone: input.timeZone,
         fearGreed: { state: 'unavailable', failureCode: 'fear-greed-query-unavailable' },
-        optionSkew: { state: 'unavailable', failureCode: 'option-skew-query-unavailable' }
+        optionSkew: { state: 'unavailable', failureCode: 'option-skew-query-unavailable' },
+        vix: { state: 'unavailable', failureCode: 'vix-query-unavailable' },
+        dvol: { state: 'not-connected' },
+        price: { state: 'unavailable', failureCode: 'btc-price-query-unavailable' }
       })
     }
   })
@@ -121,6 +125,223 @@ describe('querySentimentOptionsCard', () => {
     expect(wide.optionSkew.direction).toEqual({ kind: 'steeper' })
     expect(narrow.optionSkew.direction).toEqual({ kind: 'steeper' })
     expect(wide.optionSkew.points.length).toBe(10)
+  })
+})
+
+describe('the VIX series on the same card', () => {
+  const opening = { asOf, timeZone: 'Asia/Shanghai', windowDays: 30 as const, pipeline: pipeline({}) }
+
+  it('is unavailable when no reader is wired, and never a zero-filled series', () => {
+    expect(querySentimentOptionsCard(opening).vix).toEqual({ state: 'unavailable', failureCode: 'vix-query-unavailable' })
+  })
+
+  it('reads every stored day inside the window, newest first, one point per day', () => {
+    const result = querySentimentOptionsCard({
+      ...opening,
+      readVixRecent: () => [
+        { atMs: Date.UTC(2026, 10, 20), value: 26.23 },
+        { atMs: Date.UTC(2026, 10, 19), value: 20.73 },
+        { atMs: Date.UTC(2026, 10, 19), value: 99 },          // 同一天的第二行不覆盖第一行
+        { atMs: Date.UTC(2026, 9, 1), value: 12 }              // 窗口外，卡片不问
+      ]
+    })
+    expect(result.vix).toEqual({
+      state: 'available', unit: 'index', latestDay: '2026-11-20',
+      readings: [{ day: '2026-11-20', value: 26.23 }, { day: '2026-11-19', value: 20.73 }]
+    })
+  })
+
+  it('separates "no day in the window" from "read failed"', () => {
+    expect(querySentimentOptionsCard({ ...opening, readVixRecent: () => [] }).vix).toEqual({ state: 'empty' })
+    expect(querySentimentOptionsCard({
+      ...opening,
+      readVixRecent: () => { throw new Error('disk') }
+    }).vix).toEqual({ state: 'unavailable', failureCode: 'vix-query-unavailable' })
+  })
+
+  it('drops a row that is not a usable reading instead of guessing a day', () => {
+    const result = querySentimentOptionsCard({
+      ...opening,
+      readVixRecent: () => [{ atMs: Number.NaN, value: 20 }, { atMs: Date.UTC(2026, 10, 18), value: 19.08 }]
+    })
+    expect(result.vix).toEqual({
+      state: 'available', unit: 'index', latestDay: '2026-11-18',
+      readings: [{ day: '2026-11-18', value: 19.08 }]
+    })
+  })
+})
+
+describe('the price sentence shares the legend window', () => {
+  /**
+   * 反证（用户/Chief 2026-12-13 真机）：恐惧贪婪读到 11-20、VIX 停在 11-18 时，
+   * 卡底那句的末日必须是 **VIX 那天**（= 图例的「截至」），不能跟着恐惧贪婪走到 11-20——
+   * 否则同一句话里「同期」两端差两天。把末日改回「恐惧贪婪最后一天」这里就红。
+   */
+  const opening = { asOf, timeZone: 'Asia/Shanghai', windowDays: 30 as const, pipeline: pipeline({}) }
+  const fearGreedDays = ['2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20']
+
+  it('ends the price leg on the VIX latest day when fear-greed runs longer', () => {
+    const result = querySentimentOptionsCard({
+      ...opening,
+      pipeline: pipeline({
+        metrics: fearGreedDays.map((day, index) => ({
+          metricEventId: `metric-${day}`, itemId: `item-${day}`, sourceId: 'alternative-fear-greed',
+          metricKey: 'FEAR_GREED_INDEX', metricName: 'Fear & Greed Index', metricKind: 'fear-greed',
+          actual: 20 + index, releaseTime: `${day}T00:00:00.000Z`,
+          comparisonBasis: 'level', surpriseDirection: 'unknown', metricVersion: 'v1'
+        })),
+        items: fearGreedDays.map((day) => ({
+          itemId: `item-${day}`, primaryRawRecordId: `raw-${day}`, canonicalDedupeKey: `dedupe-${day}`,
+          sourceId: 'alternative-fear-greed', eventType: 'metric', title: 'Fear & Greed', sourceCategory: 'metric',
+          sourceTrust: 'aggregator', detectedAt: `${day}T00:00:00.000Z`, timelineStatus: 'evaluated', normalizerVersion: 'v1'
+        }))
+      }),
+      readVixRecent: () => [
+        { atMs: Date.UTC(2026, 10, 18), value: 24.56 },
+        { atMs: Date.UTC(2026, 10, 17), value: 25.46 },
+        { atMs: Date.UTC(2026, 10, 16), value: 22.91 }
+      ],
+      readBtcDayClose: (day) => ({ value: day === '2026-11-16' ? 100 : 90, observedAt: `${day}T23:59:00.000Z` })
+    })
+
+    expect(result.vix.state).toBe('available')
+    expect(result.price.state).toBe('available')
+    if (result.price.state !== 'available' || result.vix.state !== 'available') return
+    // 图例的「截至」就是 VIX 最新日；价格末日必须与它同一天，而不是 11-20。
+    expect(result.price.to.day).toBe(result.vix.latestDay)
+    expect(result.price.to.day).toBe('2026-11-18')
+    // 11-16 → 11-18 是 3 个自然日（首末都算），卡底那句的「近 N 天」读它，不写死 30。
+    expect(result.price.spanDays).toBe(3)
+    expect(result.price.pct).toBe(-10)
+  })
+})
+
+describe('the BTC price leg behind the card-bottom sentence', () => {
+  const opening = { asOf, timeZone: 'Asia/Shanghai' as never, windowDays: 30 as const, pipeline: pipeline({}) }
+  const base = { ...opening, timeZone: 'UTC' }
+  const fearGreedHistory = (days: readonly string[]) => ({
+    metrics: days.map((day, index): MetricIntelligenceEvent => ({
+      metricEventId: `metric-${day}`, itemId: `item-${day}`, sourceId: 'alternative-fear-greed',
+      metricKey: 'FEAR_GREED_INDEX', metricName: 'Fear & Greed Index', metricKind: 'fear-greed',
+      actual: 20 + index, releaseTime: `${day}T00:00:00.000Z`,
+      comparisonBasis: 'level', surpriseDirection: 'unknown', metricVersion: 'v1'
+    })),
+    items: days.map((day): IntelligenceItem => ({
+      itemId: `item-${day}`, primaryRawRecordId: `raw-${day}`, canonicalDedupeKey: `dedupe-${day}`,
+      sourceId: 'alternative-fear-greed', eventType: 'metric', title: 'Fear & Greed', sourceCategory: 'metric',
+      sourceTrust: 'aggregator', detectedAt: `${day}T00:00:00.000Z`, timelineStatus: 'evaluated', normalizerVersion: 'v1'
+    }))
+  })
+  const days = ['2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20']
+  const withVix = (latest: string) => [
+    { atMs: Date.parse(`${latest}T00:00:00.000Z`), value: 24.56 },
+    { atMs: Date.parse('2026-11-16T00:00:00.000Z'), value: 22.91 }
+  ]
+  const ready = {
+    ...base,
+    pipeline: pipeline(fearGreedHistory(days)),
+    readVixRecent: () => withVix('2026-11-19')
+  }
+
+  it('is unavailable when no reader is injected — the sentence is not drawn from a guess', () => {
+    // 守卫 a：注入缺失是「读不到」，不是「没有」。
+    expect(querySentimentOptionsCard(ready).price).toEqual({ state: 'unavailable', failureCode: 'btc-price-query-unavailable' })
+  })
+
+  it('is empty when either end has no close, and never borrows the other end', () => {
+    // 守卫 b：只给一端 → empty，不拿那一端顶替另一端。
+    expect(querySentimentOptionsCard({
+      ...ready,
+      readBtcDayClose: (day) => day === '2026-11-16' ? { value: 100, observedAt: '2026-11-16T23:59:00.000Z' } : undefined
+    }).price).toEqual({ state: 'empty' })
+  })
+
+  it('does not treat a day that has not finished as a closed day', () => {
+    // 守卫 c：asOf 11-21 12:00 时，末日（VIX 最新日 11-19）已走完 → 可用；把 asOf 换成 11-19 06:00，
+    // 末日那 24 小时还没走完，读函数就算给了值也不许当成已发生（不拿盘中最后一根顶成收盘）。
+    expect(querySentimentOptionsCard({
+      ...ready,
+      readBtcDayClose: (day) => ({ value: day === '2026-11-16' ? 100 : 90, observedAt: `${day}T23:59:00.000Z` })
+    }).price.state).toBe('available')
+
+    const midDay = querySentimentOptionsCard({
+      ...ready,
+      asOf: '2026-11-19T06:00:00.000Z',
+      readBtcDayClose: (day) => ({ value: day === '2026-11-16' ? 100 : 90, observedAt: `${day}T23:59:00.000Z` })
+    })
+    expect(midDay.price.state).toBe('empty')
+  })
+
+  it('hands each read the as-of of this query, not the one from wiring time', () => {
+    // 守卫 c 的第二面：asOf 必须逐次传下去；固化在装配处的那一刻这里就红。
+    const seen: number[] = []
+    querySentimentOptionsCard({
+      ...ready,
+      readBtcDayClose: (day, asOfMs) => { seen.push(asOfMs); return { value: 100, observedAt: `${day}T23:59:00.000Z` } }
+    })
+    expect(seen).toEqual([Date.parse(asOf), Date.parse(asOf)])
+  })
+})
+
+describe('the DVOL legs on the same card', () => {
+  const opening = { asOf, timeZone: 'Shanghai' as never, windowDays: 30 as const, pipeline: pipeline({}) }
+  const base = { ...opening, timeZone: 'UTC' }
+  const available = (index: 'BTC' | 'ETH', value: number, observedAt: string) =>
+    ({ state: 'available' as const, index, value, observedAt, unit: 'index' as const })
+
+  it('is not-connected when no reader is wired, which is not an empty reading', () => {
+    expect(querySentimentOptionsCard(base).dvol).toEqual({ state: 'not-connected' })
+  })
+
+  it('reads BTC and ETH separately, each with its own collection time and UTC day', () => {
+    const result = querySentimentOptionsCard({
+      ...base,
+      readDvol: (index) => index === 'BTC'
+        ? available('BTC', 66.6, '2026-11-21T06:32:59.159Z')
+        : available('ETH', 71.82, '2026-11-19T06:32:59.159Z')
+    })
+    expect(result.dvol).toEqual({
+      state: 'connected',
+      btc: { state: 'available', index: 'BTC', value: 66.6, observedAt: '2026-11-21T06:32:59.159Z', day: '2026-11-21', unit: 'index', stale: false },
+      // 11-19 06:32 → asOf 11-21 12:00 是 53.5 小时，过 36 小时算旧；旧照旧给读数，不当缺。
+      eth: { state: 'available', index: 'ETH', value: 71.82, observedAt: '2026-11-19T06:32:59.159Z', day: '2026-11-19', unit: 'index', stale: true }
+    })
+  })
+
+  it('separates empty, unreadable and an unusable reading — never a zero', () => {
+    const result = querySentimentOptionsCard({
+      ...base,
+      readDvol: (index) => index === 'BTC'
+        ? { state: 'empty' as const }
+        : { state: 'unavailable' as const, failureCode: 'reading-invalid' as const }
+    })
+    expect(result.dvol).toEqual({
+      state: 'connected',
+      btc: { state: 'empty' },
+      eth: { state: 'unavailable', failureCode: 'dvol-reading-invalid' }
+    })
+    expect(querySentimentOptionsCard({
+      ...base,
+      readDvol: () => { throw new Error('disk') }
+    }).dvol).toEqual({
+      state: 'connected',
+      btc: { state: 'unavailable', failureCode: 'dvol-query-unavailable' },
+      eth: { state: 'unavailable', failureCode: 'dvol-query-unavailable' }
+    })
+  })
+
+  it('marks stale past 36 hours and keeps 36 hours exactly as fresh', () => {
+    // 阈值边界：36 小时整不算旧（`>` 不是 `>=`），36 小时零 1 分算旧。
+    const asOfMs = Date.parse(asOf)
+    const at = (hours: number) => new Date(asOfMs - hours * 3_600_000).toISOString()
+    const dvolAt = (hours: number) => querySentimentOptionsCard({
+      ...base,
+      readDvol: () => available('BTC', 66.6, at(hours))
+    }).dvol as Extract<SentimentOptionsCardDvol, { state: 'connected' }>
+    const exactly = dvolAt(36).btc
+    expect(exactly.state === 'available' && exactly.stale).toBe(false)
+    const older = dvolAt(36.0167).btc
+    expect(older.state === 'available' && older.stale).toBe(true)
   })
 })
 

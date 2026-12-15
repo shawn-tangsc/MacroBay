@@ -11,7 +11,7 @@ function memoryStorage(seed: readonly MacroCalendarReleaseTimeOverride[] = []) {
   }
 }
 
-const good = { eventKey: 'US.CORE_CPI.RELEASE.2026-M09', scheduledDate: '2026-10-14', scheduledAt: '2026-10-14T12:30:00.000Z', updatedAt: '2026-10-15T00:00:00.000Z' }
+const good = { eventKey: 'US.CORE_CPI.RELEASE.2026-M09', scheduledDate: '2026-10-14', scheduledAt: '2026-10-14T12:30:00.000Z', updatedAt: '2026-10-15T00:00:00.000Z', source: 'user-edited' as const }
 
 describe('macro calendar release time override store', () => {
   it('keeps the reader edit as a canonical instant with the date they actually chose', async () => {
@@ -34,7 +34,7 @@ describe('macro calendar release time override store', () => {
       { ...good, scheduledAt: '2026-02-30T12:30:00.000Z' },    // not a real date
       { ...good, scheduledDate: '2026-10-13' },                // date disagrees with the instant
       { ...good, scheduledDate: '14/10/2026' },                // not a date
-      { ...good, updatedAt: 'yesterday' },
+      { ...good, updatedAt: 'yesterday', source: 'user-edited' as const },
       { ...good, eventKey: '' },
       { ...good, eventKey: 'x'.repeat(200) }
     ]) {
@@ -48,7 +48,7 @@ describe('macro calendar release time override store', () => {
     const storage = memoryStorage()
     const store = createMacroCalendarReleaseTimeOverrideStore(storage)
     await store.set(good)
-    const moved = { ...good, scheduledDate: '2026-10-15', scheduledAt: '2026-10-15T12:30:00.000Z', updatedAt: '2026-10-15T01:00:00.000Z' }
+    const moved = { ...good, scheduledDate: '2026-10-15', scheduledAt: '2026-10-15T12:30:00.000Z', updatedAt: '2026-10-15T01:00:00.000Z', source: 'user-edited' as const }
     await store.set(moved)
     expect(await store.list()).toEqual([moved])
   })
@@ -83,7 +83,8 @@ describe('the synchronous view a calendar query reads', () => {
     const cache = createMacroCalendarReleaseTimeOverrideCache(store)
     expect(cache.get(good.eventKey)).toBeUndefined()
     expect(await cache.refresh()).toBe(true)
-    expect(cache.get(good.eventKey)).toEqual({ scheduledAt: good.scheduledAt, scheduledDate: good.scheduledDate })
+    expect(cache.get(good.eventKey)).toEqual({ scheduledAt: good.scheduledAt, scheduledDate: good.scheduledDate,
+      source: 'user-edited' as const })
     const reads = storage.readAll.mock.calls.length
     await cache.refresh()
     expect(storage.readAll.mock.calls.length).toBe(reads)

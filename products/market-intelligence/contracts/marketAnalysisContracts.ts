@@ -1,4 +1,5 @@
 import type { AnalysisKind } from './analysisKinds'
+import type { FearGreedWork } from './marketAnalysisWorkRecord'
 import type { NewsInterpretationRecord } from './newsInterpretationContracts'
 import type {
   AgentFact,
@@ -54,60 +55,8 @@ export const MARKET_ANALYSIS_CONTRACT_POLICY = Object.freeze({
  */
 export const MARKET_ANALYSIS_CONTEXT_SCHEMA_VERSION = 2
 
-export const MARKET_ANALYSIS_CONTEXT_CAVEATS = Object.freeze({
-  maxItemsTruncated: 'max-items-truncated',
-  sourceHealthUnavailable: 'source-health-unavailable',
-  queryUnavailable: 'query-unavailable',
-  queryEmpty: 'query-empty',
-  evidenceUnavailable: 'evidence-unavailable',
-  notComparable: 'not-comparable',
-  /** The news-sentiment store could not answer, so this run carries no new 舆情 facts. */
-  newsSentimentUnavailable: 'news-sentiment-unavailable',
-  /** 期权偏斜这一路读不到（指数还在时也要写进缺口：两条腿不许互相顶替）。 */
-  optionSkewUnavailable: 'option-skew-unavailable',
-  /** 偏斜历史还没攒满分析窗口（r48 AC-15）：结论不得据此声称历史水位 / 长期均值。 */
-  optionSkewCoverageShort: 'option-skew-coverage-short',
-  macroCalendarUnavailable: 'macro-calendar-unavailable',
-  macroCalendarEmpty: 'macro-calendar-empty',
-  macroCalendarConsensusUnavailable: 'macro-calendar-consensus-unavailable',
-  /** Both values exist but no displayable difference can be computed (unit form or zero denominator). */
-  providerSurpriseNotComparable: 'provider-surprise-not-comparable',
-  macroCalendarQueryNotWired: 'macro-calendar-query-not-wired',
-  /** 这个上下文里有读者自填的数值（汇总一句；逐条来源由 `reader-entered-*` 指标名承担）。 */
-  readerEnteredValue: 'reader-entered-value',
-  /**
-   * The Nasdaq 100 row's preferred instrument is a cash index: it prints only inside the US cash
-   * session, so it cannot explain a move that happened while its market was shut.
-   */
-  crossAssetIndexCashSession: 'us-cash-session',
-  /**
-   * The same row fell back to Binance's tokenised `QQQUSDT` perpetual: a 24/7 synthetic that is not the
-   * standard index, and whose price is its own market rather than the index itself.
-   */
-  crossAssetIndexProxy: 'tokenized-index-proxy',
-  /**
-   * A source whose newest reading is older than its own freshness bound answered, but not with a
-   * current value: the reading is dropped from the facts and the gap is named instead.
-   */
-  queryStale: 'query-stale',
-  /**
-   * Two daily series disagreed about which trading day they describe, so the difference between them
-   * describes no single day. The legs are still facts; their spread is not stated.
-   */
-  macroRatesMixedPeriods: 'macro-rates-mixed-observation-dates',
-  /** The policy-path source is enabled but the read has no meeting or no usable odds. */
-  policyPathUnavailable: 'policy-path-unavailable',
-  /** The policy-path fact set hit its own fixed budget. */
-  policyPathTruncated: 'policy-path-facts-truncated',
-  /** The odds exist but the series does not reach back 24 hours yet, so no change is stated. */
-  policyPathChange24hUnavailable: 'policy-path-24h-change-unavailable',
-  /** No SEP is stored for a meeting at or before the analysis boundary. */
-  policyPathSepUnavailable: 'policy-path-sep-unavailable',
-  /** Neither a parsed statement nor FRED published a target range. */
-  policyPathRangeUnavailable: 'policy-path-target-range-unavailable',
-  /** A computed source URL was not https on an admitted host, so it was dropped. */
-  policyPathSourceUrlInvalid: 'policy-path-source-url-invalid'
-} as const)
+/** caveat 码表在独立模块里（体积基线文件只许变短）：这里原样转出，导入路径不变。 */
+export { MARKET_ANALYSIS_CONTEXT_CAVEATS } from './marketAnalysisCaveats'
 
 /** The source whose facts the analysis reads as a *fixed share* of the context, not an open feed. */
 export const MARKET_ANALYSIS_POLICY_PATH_SOURCE_ID = 'policy-path-market'
@@ -121,6 +70,14 @@ export const MARKET_ANALYSIS_POLICY_PATH_METRICS = Object.freeze({
   nextMeetingDate: 'policy-next-meeting-date',
   impliedProbability: 'policy-implied-probability',
   probabilityChange24h: 'policy-implied-probability-change-24h',
+  /**
+   * 五桶分布合成的隐含变动（bp），滚动 24 小时。
+   *
+   * 它存在的原因是**触发要看它**：利率路径那条规则的第二把尺是「非领先桶被重定价」，领先桶概率
+   * 可以一点没动而这条已经动了 8bp。没有这个事实，那一次运行引用不到自己的触发数字，只能空口说
+   * 「市场重定价了」。
+   */
+  expectationChange24h: 'policy-expectation-change-24h',
   targetRange: 'policy-target-range',
   sepMedianCurrentYear: 'policy-sep-median-current-year',
   sepMedianPath: 'policy-sep-median-path',
@@ -147,6 +104,8 @@ export const MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS = Object.freeze({
   // (`pp` or `relative-percent`), so a conclusion can cite the surprise instead of subtracting
   // two display strings it cannot compare.
   surprise: 'surprise',
+  /** 重要性档（`high`/`medium`/`low`）：读者问「后面几小时盯哪个」就靠它；缺席＝源没给，不占位。 */
+  importance: 'importance',
   /** 来源即指标名（v2 §5）：读者的数**替代** `actual` / `consensus` / `surprise`，值只出现一次。 */
   readerEnteredActual: 'reader-entered-actual',
   readerEnteredConsensus: 'reader-entered-consensus',
@@ -183,6 +142,10 @@ export const MARKET_ANALYSIS_ERROR_CODES = Object.freeze({
   providerNotReady: 'analysis-provider-not-ready',
   providerError: 'analysis-provider-error',
   timeout: 'analysis-timeout',
+  /** 五问里某一问模型什么都没回（空回答）：与「格式不对」「超时」分开说。 */
+  emptyAnswer: 'analysis-empty-answer',
+  /** 事件已过时效（用户 2026-12-14 的硬时效线）：不判读、不推手机，只留痕。 */
+  eventStale: 'analysis-event-stale',
   cancelled: 'analysis-cancelled',
   invalidJson: 'analysis-invalid-json',
   invalidOutputSchema: 'analysis-invalid-output-schema',
@@ -201,7 +164,15 @@ export const MARKET_ANALYSIS_ERROR_CODES = Object.freeze({
    * 与 `missingEvidence` 分开是这条码存在的全部理由：把「没读到」拒成「输出不合规」，
    * 以后查不出到底是模型的问题还是我们的问题。
    */
-  triggerLedgerUnreadable: 'analysis-trigger-ledger-unreadable'
+  triggerLedgerUnreadable: 'analysis-trigger-ledger-unreadable',
+  /**
+   * 舆情解读没有围绕那条新闻（架构师 2026-12-02 §3，用户 2026-12-02 验收标准）。
+   *
+   * 两条码分开：一条是**正文没以身份行开头**，一条是**论证区没引用那条新闻自己的证据**。
+   * 合成一条会分不出「谁写的」与「引用漏了」——这两件事的修法完全不同。
+   */
+  newsIdentityMissing: 'analysis-news-identity-missing',
+  newsEvidenceMissing: 'analysis-news-evidence-missing'
 })
 
 /**
@@ -458,7 +429,50 @@ export type AnalysisSummary = Readonly<{
   nextCatalysts: readonly Catalyst[]
   dataCaveats: readonly string[]
   evidenceRefs: readonly string[]
+  /** 定时盘口的两段动作（避免／建议）；别的档没有。旧摘要没有这个键，照旧可读。 */
+  sessionPlan?: Readonly<{ avoid: string; suggested: string }>
+  /**
+   * 资金面卡上那句「一句话故事」（用户 2026-12-13）：只说钱贵不贵、松不松。
+   *
+   * **只来自模型输出**（资金面那一档的 `story` 一问），代码不许按阈值拼。
+   * 可选：没有就不画整行，不写「暂无」，更不影响其它段发布。
+   */
+  fundsStory?: string
+  /**
+   * 定时盘口的四段人话（用户 2026-12-06）：上一轮怎么走 / 我判断 / 接下来 / 怎么做。
+   * 与 `sessionPlan` 并存：四段供详情按序渲染，两段动作供推送与芯片。
+   */
+  sessionNarrative?: Readonly<{
+    previous: string
+    judgement: string
+    expectation: string
+    plan: string
+    direction?: '偏多' | '偏空' | '震荡'
+    confidence?: '高' | '中' | '低'
+    /**
+     * 这四段是哪一档的（用户 2026-12-06 22:2x）：盘口＝过去 8 小时那套；
+     * 发布解读（辰龙）＝这场发布 / 关键变量 / 传导与定价 / 情景与动作。旧记录没有它＝盘口那套。
+     * `quiet`＝平静日短版（2026-12-08）：只有「结论 + 观察点」两段，`judgement`/`plan` 是空串（不是缺口）。
+     */
+    kind?: 'session-open' | 'calendar-event' | 'ust-rates' | 'market-state' | 'fear-greed' | 'positioning' | 'capital'; quiet?: boolean; trigger?: Readonly<{ ruleId: string; dataDay?: string; readings: readonly Readonly<{ key: string; value: number }>[]; revision?: Readonly<{ key: string; previous: number; current: number }>; retry?: boolean }>
+  }>
+  /** 子鼠八步逐问答案：按 step id（move/nature/sync/watch/direction/conclusion/action/report），不按调用序号；缺步不给、老记录没有＝没落。见 `marketStateDetailFacts`。 */
+  sessionTrace?: readonly Readonly<{ questionId: string; text: string }>[]
+  /** 这一次到底有没有判断（模型在方向那一行标），不由方向推断；reasonCode 只用现有码。 */
+  judged?: Readonly<{ state: 'judged' | 'undecided'; reasonCode?: string }>
   createdAt: string
+  /**
+   * 寅虎（恐惧贪婪）一次工作的结构化记录（用户 2026-12-09 批准）。
+   *
+   * 老记录没有这个键：读侧出 `undefined`，含义是「这条老记录没有结构化记录」，
+   * **不是**「六路全空」——不补造、不迁移、不 bump schema。
+   */
+  fearGreedWork?: FearGreedWork
+  /**
+   * 辰龙（宏观发布解读）一次工作的结构化记录（用户 2026-12-09 批准）：六段 + 证据 + 缺口。
+   * 老记录没有这个键：读侧出 `undefined`，含义是「这条老记录没有结构化记录」，不是「六段全空」。
+   */
+  dragonWork?: import('./marketAnalysisDragonWork').DragonWork
 }>
 
 export type FactClaim = Readonly<{ factId: string; statement: string; evidenceRefIds: readonly string[] }>
@@ -575,6 +589,10 @@ export type PredictionLedgerEntry = Readonly<{
   evidenceRefCount: number
   predictionCreatedAt: string
   evaluatedAt: string
+  /** 这份判断依赖的腿（需求稿 185）：`["btc","dxy"]`；老行没有这一列＝`undefined`（不是「没有腿」）。 */
+  legs?: readonly string[]
+  /** 错因闭集；老行按迁移缺省是 `unattributed`（没归因，不是「没错」）。 */
+  errorClass?: PredictionErrorClass
 }>
 
 /**
@@ -582,7 +600,31 @@ export type PredictionLedgerEntry = Readonly<{
  * was decided on, and how many conditions it carried. The rest of the ledger row is read off that row
  * when the verdict is written, so the two can never disagree about what was judged.
  */
-export type PredictionLedgerCondition = Readonly<{ predicate: string | null; conditionCount: number }>
+/**
+ * 错因闭集（需求稿 185 / 技术方案 186 §5）：六值，前五类是要的，第六个是诚实兜底。
+ *
+ * **谁能填是铁律**：代码只许填 `leg-missing-unreported` / `window-too-short` / `event-shock` /
+ * `unattributed` 这四个「拿得出观测证据」的；`wrong-leg` 与 `judgement-wrong` **只许人工/复盘侧填**——
+ * 让代码或模型猜「错在哪」，等于拿它自己的话定它的罪，与「不许用规则卡 AI 输出」同一类问题。
+ */
+export const predictionErrorClasses = Object.freeze([
+  'wrong-leg', 'leg-missing-unreported', 'window-too-short', 'event-shock', 'judgement-wrong', 'unattributed'
+] as const)
+export type PredictionErrorClass = (typeof predictionErrorClasses)[number]
+
+/** 代码能填的四档（其余两档只归人工/复盘）。 */
+export const codeFillablePredictionErrorClasses = Object.freeze([
+  'leg-missing-unreported', 'window-too-short', 'event-shock', 'unattributed'
+] as const)
+
+export type PredictionLedgerCondition = Readonly<{
+  predicate: string | null
+  conditionCount: number
+  /** 这份判断依赖的腿（闭集取判读腿）：`["btc","dxy"]`。没有就不写。 */
+  legs?: readonly string[]
+  /** 错因：缺省＝`unattributed`（「没归因」，不是「没错」）。 */
+  errorClass?: PredictionErrorClass
+}>
 
 export type TimelineEntry = Readonly<{
   id: string
@@ -609,8 +651,13 @@ export function isMarketAnalysisCanonicalUtc(value: unknown): value is string {
   }
 }
 
+/**
+ * 合法有限数。**`-0` 算**：它在 JSON 里就是 `0`，`Number((-0.004).toFixed(2))` 这类四舍五入很容易
+ * 得到它；把「规范化」塞进「合法性」，一次格式边界就会打死整条分析（2026-12-07 5 模块 7 次冻结
+ * 全挂在 `analysis-invalid-output-schema`）。规范化归 `canonicalize` 与脱敏 walker；`NaN`/`±Infinity` 仍拒。
+ */
 export function isMarketAnalysisFiniteNumber(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value) && !Object.is(value, -0)
+  return typeof value === 'number' && Number.isFinite(value)
 }
 
 export function isMarketAnalysisId(kind: MarketAnalysisIdKind, value: unknown): value is string {

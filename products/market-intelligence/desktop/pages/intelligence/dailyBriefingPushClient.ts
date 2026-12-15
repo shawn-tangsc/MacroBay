@@ -45,6 +45,13 @@ export type BriefingPushChannelResult = Readonly<{
  * （后者是 `state: 'failed'` 那一支，带具名原因）。
  */
 export type BriefingPushOutcome =
+  /**
+   * 这一版刚才已经发到这个通道了：**完成态，不是失败**。
+   *
+   * 平台重发只补没到的通道，一条都没补就说明已经到过；以前这条路被写成「整条被拒」，
+   * 读者连点三次看到三根红条，而手机上一小时前就有那张图（用户 2026-12-04 08:45）。
+   */
+  | Readonly<{ state: 'already-sent' }>
   | Readonly<{
       state: 'result'
       delivery: 'sent-accepted' | 'sent-unconfirmed' | 'failed' | 'queued'
@@ -80,6 +87,13 @@ export type BriefingPushFailure =
    * 走到这里多半是版次对不上——**不偷偷降级成纯文字**（那是读者自己的选择）。
    */
   | 'poster-refused'
+  /**
+   * 图或导读不合规（码：`delivery-caption-too-long` / `delivery-image-too-large` / `-unsupported`
+   * / `-unavailable` / `-source-not-allowed`）：唯一的出路是只发文字，重试没用。
+   */
+  | 'poster-invalid'
+  /** 通道侧拒了（或没有可用通道）：该重试或去看通道，不是图的问题。 */
+  | 'channel-rejected'
   /**
    * 海报没渲染出来：**一次 IPC 都没发**。产品键就叫 `poster-render-failed`（不是平台码）。
    * 与 `invoke-failed` 分开：一个是我们自己没出图，一个是请求出去了没回来。
@@ -184,8 +198,14 @@ export async function redeliverBriefingPush(
     return fail(edition, 'invoke-failed', errorText(error))
   }
   if (!isRecord(result)) return fail(edition, 'receipt-unknown', `shape:${typeof result}`)
-  if (result.kind === 'rejected') return fail(edition, rejectionReason(result.reason), `rejected:${String(result.reason)}`)
+  if (result.kind === 'rejected') {
+    // 细节里带**平台真码**：界面按码分句、明细给码，不再只写一个产品词（用户 2026-12-04）。
+    const code = typeof result.failureCode === 'string' ? result.failureCode : undefined
+    const detail = code === undefined ? `rejected:${String(result.reason)}` : `rejected:${String(result.reason)}:${code}`
+    return fail(edition, rejectionReason(result.reason, code), detail)
+  }
   if (result.kind !== 'accepted') return fail(edition, 'receipt-unknown', `kind:${String(result.kind)}`)
+  if (result.alreadySent === true) return { state: 'already-sent' }
   const delivery = result.delivery as Partial<NotificationDeliveryState> | undefined
   const channels = readChannelResults(delivery)
   // 聚合档原样照抄四档（缺省按 `sent-unconfirmed`：拿到「accepted」却没有投递证据，只能是「不知道」）。
@@ -196,16 +216,24 @@ export async function redeliverBriefingPush(
   return { state: 'result', delivery: state, ...deliveryReason, ...(channels === undefined ? {} : { channels }) }
 }
 
+/** 「这张图/这段导读不合规」那一类专业码：唯一出路是换文字，重试没用。 */
+const posterInvalidCodes: ReadonlySet<string> = new Set([
+  'delivery-caption-too-long', 'delivery-image-too-large', 'delivery-image-unsupported',
+  'delivery-image-unavailable', 'delivery-image-source-not-allowed'
+])
+
 /** The platform's five rejections, in the reader's terms. */
-function rejectionReason(code: unknown): BriefingPushFailure {
+function rejectionReason(code: unknown, failureCode?: string): BriefingPushFailure {
   switch (code) {
     case 'redeliver-target-missing': return 'record-missing'
     // 主进程先写后推之后，遇到的多半是「这一版根本还没生成」；读者要做的同一件事：先去生成。
     case 'edition-missing': return 'record-missing'
     case 'redeliver-edition-mismatch': return 'edition-mismatch'
     case 'redeliver-surface-invalid': return 'surface-invalid'
-    // 带图发布被整条拒：不降级、不重试成纯文字，读者要用「只发文字」自己选。
-    case 'poster-refused': return 'poster-refused'
+    // 带图发布被整条拒：**按平台真码再分一层**，读者的下一步不同——
+    // 图或导读不合规 → 只能换文字；通道拒收/没配好 → 该重试或去看通道。
+    case 'poster-refused':
+      return failureCode !== undefined && posterInvalidCodes.has(failureCode) ? 'poster-invalid' : 'channel-rejected'
     case 'push-paused': return 'push-paused'
     case 'channel-missing': return 'channel-not-configured'
     // 主进程说「重投入口没装配」＝这个版本没有这个能力，不是「服务没启动」。

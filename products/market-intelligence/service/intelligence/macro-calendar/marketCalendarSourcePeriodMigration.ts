@@ -34,12 +34,50 @@ export type SourcePeriodMigrationReport = Readonly<{
   droppedRows: number
 }>
 
+const columnNamesOf = (database: DatabaseSync, table: string): string[] =>
+  (database.prepare(`pragma table_info(${table})`).all() as unknown as { name: string }[]).map((row) => row.name)
+
+const tableExists = (database: DatabaseSync, table: string): boolean =>
+  database.prepare("select 1 from sqlite_master where type = 'table' and name = ?").get(table) !== undefined
+
+/**
+ * **归档表必须与当前表同形**（2026-12-15 真库）。
+ *
+ * `create table if not exists … as select * from events where 0` 只会建一次：旧迁移留下的
+ * `…_period_merge_dropped_v21` 是 27 列（现在是 39 列），之后每次 `insert … select *` 都会报
+ * 「27 columns but 39 values were supplied」，把同一段启动 try 整个带停。
+ *
+ * 处理方式按「不删数据」：形状不一致就把旧表**改名留档**（`…_legacy`、`…_legacy2`…），
+ * 再照当前表建一张新的。归档行一律按**列名**抄（`prepareArchiveInsert`），不按位置。
+ */
+function ensureArchiveTable(database: DatabaseSync, archiveTable: string, sourceTable: string): void {
+  const columns = columnNamesOf(database, sourceTable)
+  if (tableExists(database, archiveTable)) {
+    const archived = columnNamesOf(database, archiveTable)
+    const sameShape = archived.length === columns.length && archived.every((name, index) => name === columns[index])
+    if (sameShape) return
+    let target = `${archiveTable}_legacy`
+    for (let attempt = 2; tableExists(database, target); attempt += 1) target = `${archiveTable}_legacy${attempt}`
+    database.exec(`alter table ${archiveTable} rename to ${target}`)
+    // 留一句可查的话：旧归档去哪了、为什么让位。数据一行没删。
+    console.warn(`[macro-calendar] 归档表形状与当前表不一致（旧 ${archived.length} 列 / 现 ${columns.length} 列）：`
+      + `${archiveTable} 改名留档为 ${target}，另建同形归档表`)
+  }
+  database.exec(`create table if not exists ${archiveTable} as select * from ${sourceTable} where 0`)
+}
+
+/** 按**当前列名**把一行抄进归档表（源是当前表，形状天然一致；位置写法在形状漂移时会静默错位）。 */
+function prepareArchiveInsert(database: DatabaseSync, archiveTable: string, sourceTable: string): ReturnType<DatabaseSync['prepare']> {
+  const columns = columnNamesOf(database, sourceTable).map((name) => `"${name}"`).join(', ')
+  return database.prepare(`insert into ${archiveTable} (${columns}) select ${columns} from ${sourceTable} where rowid = ?`)
+}
+
 export function normalizeSourcePeriods(database: DatabaseSync): SourcePeriodMigrationReport {
   const table = calendarStandardTablePolicy.eventsTable
   const version = calendarSourcePeriodPolicy.migrationVersion
   const done = database.prepare('select 1 from mi_macro_calendar_migrations where version = ?').get(version)
   if (done !== undefined) return { scanned: 0, rewritten: 0, unknown: 0, mergedGroups: 0, droppedRows: 0 }
-  const rows = database.prepare(`select country_code, metric_key, period_key, scheduled_date, first_scheduled_date,
+  const rows = database.prepare(`select rowid as rowId, country_code, metric_key, period_key, scheduled_date, first_scheduled_date,
       source_event_id, source_label, source_label_en, values_json, status, value_state, observed_at
     from ${table} where metric_key like '[%'`).all() as unknown as Record<string, unknown>[]
   const report = { scanned: rows.length, rewritten: 0, unknown: 0, mergedGroups: 0, droppedRows: 0 }
@@ -47,8 +85,8 @@ export function normalizeSourcePeriods(database: DatabaseSync): SourcePeriodMigr
   database.exec('begin')
   try {
     database.exec(`create table if not exists ${calendarSourcePeriodPolicy.backupTable} as select * from ${table}`)
-    database.exec(`create table if not exists ${calendarSourcePeriodPolicy.droppedTable} as
-      select * from ${table} where 0`)
+    ensureArchiveTable(database, calendarSourcePeriodPolicy.droppedTable, table)
+    const archiveInsert = prepareArchiveInsert(database, calendarSourcePeriodPolicy.droppedTable, table)
     // **先分组、后写库**：主键含 `period_key`，若逐行直接改，先改的那行会撞上还没改的那行。
     // 所以顺序是：① 全部删掉被合并的行（原文先落 dropped 表）→ ② 再把留下的行改成最终期次。
     const groups = new Map<string, Record<string, unknown>[]>()
@@ -76,12 +114,14 @@ export function normalizeSourcePeriods(database: DatabaseSync): SourcePeriodMigr
       if (ranked.length < 2) continue
       report.mergedGroups += 1
       for (const loser of ranked.slice(1)) {
-        // **被合并掉的行原文单独留一份**：合并后要能查「本来有两条什么」。
-        database.prepare(`insert into ${calendarSourcePeriodPolicy.droppedTable}
-          select * from ${calendarSourcePeriodPolicy.backupTable}
-          where country_code = ? and metric_key = ? and first_scheduled_date = ? and source_event_id = ? limit 1`)
-          .run(String(loser.country_code), String(loser.metric_key), String(loser.first_scheduled_date),
-            String(loser.source_event_id))
+        /**
+         * **被合并掉的行原文单独留一份**：合并后要能查「本来有两条什么」。
+         *
+         * 按 **rowid + 现列名** 抄，不再 `select * from 备份表`（2026-12-15）：备份表与归档表都是
+         * `create table if not exists` 建出来的，旧迁移留下的那份比现在的表少 12 列，
+         * `select *` 会把 27 列的值塞进 39 列的插入里，整段带停。
+         */
+        archiveInsert.run(Number(loser.rowId))
         drop.run(String(loser.country_code), String(loser.metric_key), String(loser.period_key),
           String(loser.first_scheduled_date))
         report.droppedRows += 1
@@ -133,8 +173,8 @@ export function normalizeSourcePeriodsByShape(database: DatabaseSync): SourcePer
   database.exec('begin')
   try {
     database.exec(`create table if not exists ${calendarSourcePeriodPolicy.backupTable} as select * from ${table}`)
-    database.exec(`create table if not exists ${calendarSourcePeriodPolicy.droppedTable} as
-      select * from ${table} where 0`)
+    ensureArchiveTable(database, calendarSourcePeriodPolicy.droppedTable, table)
+    const archiveOfRowId = prepareArchiveInsert(database, calendarSourcePeriodPolicy.droppedTable, table)
     const hasValue = (values: unknown): boolean => {
       try { return Object.keys(JSON.parse(String(values ?? '{}'))).length > 0 } catch { return false }
     }
@@ -160,8 +200,6 @@ export function normalizeSourcePeriodsByShape(database: DatabaseSync): SourcePer
     }
     const renameByRowId = database.prepare(`update ${table} set period_key = ? where rowid = ?`)
     const deleteByRowId = database.prepare(`delete from ${table} where rowid = ?`)
-    const archiveLoser = database.prepare(`insert into ${calendarSourcePeriodPolicy.droppedTable}
-      select * from ${table} where rowid = ?`)
     const fillTarget = database.prepare(`update ${table} set values_json = ? where rowid = ?`)
     for (const row of rows) {
       // **事件型（`evt.*`）的期次就是那一场活动的日期**（事件身份 = 类型 + 日期），
@@ -189,7 +227,7 @@ export function normalizeSourcePeriodsByShape(database: DatabaseSync): SourcePer
         fillTarget.run(String(row.values_json), occupied.rowId)
         occupied.valuesJson = row.values_json
       }
-      archiveLoser.run(Number(row.rowId))
+      archiveOfRowId.run(Number(row.rowId))
       deleteByRowId.run(Number(row.rowId))
       report.mergedGroups += 1
       report.droppedRows += 1

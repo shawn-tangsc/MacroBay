@@ -141,10 +141,24 @@ describe('官方发布先进标准表（source 身份）', () => {
         releaseGroupKey: 'US.PCE.RELEASE.2026-M09', periodKey: '2026-M09',
         providerId: 'macro-calendar-bea', lifecycleState: 'scheduled', actual: undefined, previous: undefined })]
     })
-    // **按发布组展开**：CPI 组 4 行（排除两个指数水平）+ PCE 组 4 行 = 8，加上原本两条自己 = 10。
-    expect(counts).toEqual({ written: 12, failed: 0, numericUnparsed: 0 })
+    /**
+     * **按发布组展开**：CPI 组 4 行（排除两个指数水平）+ PCE 组 4 行 = 8，加上原本两条自己 = 10，
+     * 两个 revision 合起来这一批 12 行。
+     *
+     * 这里原写的是「写入 5 + 空写 7」，把 7 行算成「同一身份内容一样所以空写」。2026-12-15 修实：
+     * 那 7 行**根本没落库**——兄弟行共用同一个 `sourceEventId`，第二只按发布 id 找行认到第一只身上，
+     * 于是「内容没变」跳过（`dualWriteMeasureRows` 的目标行现在按码+期次认）。所以判据改成
+     * 「12 行一条不少、全部是真实写入」：这才是「对上的行数」。
+     */
+    expect(counts).toMatchObject({ written: 12, failed: 0, numericUnparsed: 0, skippedUnchanged: 0 })
     const rows = database.prepare('select metric_key, identity_kind, status, value_state from mi_calendar_releases order by metric_key')
       .all() as { metric_key: string; identity_kind: string; status: string; value_state: string }[]
+    // 展开出来的每条码各自一行：少一行就是「读者那一格永远空」。
+    expect(rows.map((row) => row.metric_key)).toEqual([
+      'US.CORE_CPI.NSA.YOY', 'US.CORE_CPI.SA.MOM', 'US.CORE_PCE.NSA.YOY', 'US.CORE_PCE.SA.MOM',
+      'US.CORE_PCE.SA.YOY', 'US.CPI.NSA.YOY', 'US.CPI.SA.MOM', 'US.PCE.NSA.YOY', 'US.PCE.SA.MOM',
+      'US.PCE.SA.YOY', 'US.PERSONAL_INCOME.SA.MOM', 'US.PERSONAL_SPENDING.SA.MOM'
+    ])
     expect(rows.every((row) => row.identity_kind === 'code')).toBe(true)
     // 验收点：**价格指数水平不单独成行**（同一次发布已有年率与月率）。
     expect(rows.map((row) => row.metric_key)).not.toContain('US.CPI.NSA.LEVEL')

@@ -1,14 +1,18 @@
 .mi-positioning-panel {
   --mi-positioning-summary-width: 264px;
+  /* 卡内距 12，四边同一档；卡头 → 正文 8 由根 grid 的行距给（§5 卡片骨架）。
+     卡界不再自己画：原来这条 `border-bottom` 与下一张卡所在行容器的 `border-top`
+     贴在一起，卡与卡之间是 2px（架构师 2026-12-09 核出）。 */
   display: grid;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
-  padding: 6px 0 10px;
-  border-bottom: 1px solid var(--mi-dashboard-line);
+  padding: 12px;
 }
 
-.mi-positioning-panel__head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.mi-positioning-panel h2 { margin: 0; color: var(--mi-dashboard-text); font-size: 13px; font-weight: 650; }
+/* 卡头 22 高、gap 4（§5：徽记 → 灯 → 卡名各 6 = gap 4 + 灯左右各 2）。
+   灯与姓名的视觉顺序由 cardZodiacMark.css 的 order 给，这里只给容器。 */
+.mi-positioning-panel__head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 22px; }
+.mi-positioning-panel h2 { margin: 0; color: var(--mi-dashboard-text); font-size: var(--font-card-title); line-height: var(--line-card-title); font-weight: 650; }
 /* 两段时刻同一档 meta（`--font-meta` / `--line-meta` / 400 / `--muted`）；数字对齐靠 `tabular-nums`，
    不是靠 monospace 字族——对齐是数字的事（界面设计 2026-11-10）。 */
 .mi-positioning-panel__asof { margin-left: auto; color: var(--muted); font-size: var(--font-meta); line-height: var(--line-meta); font-weight: 400; font-variant-numeric: tabular-nums; }
@@ -77,6 +81,9 @@
 .mi-positioning-panel__line[data-series='eth'] { stroke: var(--mi-dashboard-etf-eth); }
 .mi-positioning-panel__bar[data-series='btc'] { fill: var(--mi-dashboard-etf-btc); opacity: .95; }
 .mi-positioning-panel__bar[data-series='eth'] { fill: var(--mi-dashboard-etf-eth); opacity: .5; }
+/* 浅色主题下 ETH 柱实心：`.5` 是两根柱共用一条 8 小时带、互相压色时的残留，现在两柱并排不重叠，
+   它剩下的作用只有把 2.40:1 压成 1.51:1。深色主题保持原样（那里的底色是深色，`.5` 是刻意的层次）。 */
+:root[data-theme='light'] .mi-positioning-panel__bar[data-series='eth'] { opacity: 1; }
 /* 一枚牌的方向决定这一枚的颜色：多头＝负向色，空头＝正向色（涨出来的那条画成红的就是反方向）。
    位置会把贴边的两枚钳到同一个 x（用户那组 972/992 都成 943.5），那时只剩颜色能把牌配回自己的线，
    所以牌框、竖线、圆点、牌字全部走同一个 `currentColor`，一处声明、四处跟着变。 */
@@ -222,3 +229,114 @@ body:has(.mi-positioning-panel__help-dialog) .ant-tooltip { display: none; }
   margin: 4px 0 0; color: var(--mi-dashboard-muted);
   font-size: var(--mi-reading-note-size); line-height: var(--mi-reading-note-line-height);
 }
+
+/* 多空比一行（2026-12-07）：整卡一行，固定近 7 天，不跟卡头窗口切换。 */
+.mi-positioning-panel__ratio-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--mi-dashboard-line);
+}
+.mi-positioning-ratio { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.mi-positioning-ratio__head {
+  display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
+  font-size: var(--font-meta); color: var(--mi-dashboard-muted);
+}
+.mi-positioning-ratio__title { color: var(--mi-dashboard-text); font-weight: 600; }
+.mi-positioning-ratio__legend { display: flex; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.mi-positioning-ratio__legend li { display: inline-flex; align-items: center; gap: 5px; }
+.mi-positioning-ratio__legend i { display: inline-block; width: 18px; height: 2px; }
+.mi-positioning-ratio__asset,
+.mi-positioning-footprint__asset { color: var(--mi-dashboard-text); }
+.mi-positioning-ratio__howto { color: var(--mi-dashboard-muted); }
+/* 线型样张：点线与虚线**各用一条条纹**，与线上 `stroke-dasharray` 的节距一致。
+   两条共用一个条纹等于没画——色弱读者正是靠线型分辨这三条线（界面设计 2026-12-07）。 */
+.mi-positioning-ratio__legend i[data-dash='dot'] {
+  -webkit-mask-image: repeating-linear-gradient(to right, #000 0 2px, transparent 2px 5px);
+  mask-image: repeating-linear-gradient(to right, #000 0 2px, transparent 2px 5px);
+}
+.mi-positioning-ratio__legend i[data-dash='dash'] {
+  -webkit-mask-image: repeating-linear-gradient(to right, #000 0 7px, transparent 7px 10px);
+  mask-image: repeating-linear-gradient(to right, #000 0 7px, transparent 7px 10px);
+}
+.mi-positioning-ratio__plot { position: relative; height: 150px; min-width: 0; }
+/* 十字线与读数浮层（2026-12-07：读者把鼠标移上去没有任何反馈）。 */
+.mi-positioning-ratio__plot svg:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mi-positioning-ratio__cursor line {
+  /* .38：深色约 3.3:1（.35 实测 2.89:1，卡在 3:1 门口）。它只是定位辅助，
+     读数靠那三个点（深 5.59 / 浅 3.5），不必更亮。 */
+  stroke: var(--mi-dashboard-text); stroke-opacity: .38; stroke-width: 1;
+}
+.mi-positioning-ratio__readout {
+  position: absolute; top: 6px; z-index: 2; min-width: 160px;
+  padding: 6px 8px; border-radius: 6px; pointer-events: none;
+  background: var(--mi-dashboard-surface); border: 1px solid var(--mi-dashboard-line);
+  color: var(--mi-dashboard-text); font-size: var(--mi-chart-label-size);
+  display: flex; flex-direction: column; gap: 4px;
+}
+.mi-positioning-ratio__readout-at { color: var(--mi-dashboard-muted); }
+.mi-positioning-ratio__readout ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
+.mi-positioning-ratio__readout li { display: flex; align-items: center; gap: 6px; }
+.mi-positioning-ratio__readout li i { display: inline-block; width: 14px; height: 2px; }
+.mi-positioning-ratio__readout li i[data-dash='dot'] {
+  -webkit-mask-image: repeating-linear-gradient(to right, #000 0 2px, transparent 2px 5px);
+  mask-image: repeating-linear-gradient(to right, #000 0 2px, transparent 2px 5px);
+}
+.mi-positioning-ratio__readout li i[data-dash='dash'] {
+  -webkit-mask-image: repeating-linear-gradient(to right, #000 0 7px, transparent 7px 10px);
+  mask-image: repeating-linear-gradient(to right, #000 0 7px, transparent 7px 10px);
+}
+.mi-positioning-ratio__readout b { margin-left: auto; font-weight: 600; }
+/* 1.0 是这张图的判读基准，不是分隔线：用分隔线色只有 2.03:1（浅色约 1.2:1），看不见。
+   与卡上其它零线同一写法——文字色压 .62 透明：实测深色 6.85:1、浅色 4.31:1。
+   （界面设计 2026-12-07 实测：原来是 .5，浅色 3.07:1，只剩 0.07 余量。） */
+.mi-positioning-ratio__balance {
+  stroke: var(--mi-dashboard-text); stroke-opacity: .62; stroke-width: 1; stroke-dasharray: 3 3;
+}
+.mi-positioning-ratio__outlier { fill: var(--mi-dashboard-text); opacity: .55; }
+.mi-positioning-ratio__balance-label,
+.mi-positioning-ratio__tick { fill: var(--mi-dashboard-muted); font-size: var(--mi-chart-label-size); }
+.mi-positioning-ratio__zone { margin: 0; font-size: var(--mi-chart-label-size); color: var(--mi-dashboard-muted); }
+.mi-positioning-panel__ratio-note {
+  margin: 0; font-size: var(--font-meta); color: var(--mi-dashboard-muted);
+  display: inline-flex; align-items: center; gap: 8px;
+}
+.mi-positioning-panel__ratio-retry {
+  border: 0; background: none; padding: 0; cursor: pointer; color: inherit;
+  text-decoration: underline; font-size: inherit;
+}
+
+/* 足迹图一行（2026-12-07）：整卡一行，固定近 7 天；买绿卖红用既有涨跌 token。 */
+.mi-positioning-panel__footprint-row {
+  display: flex; flex-direction: column; gap: 6px; min-width: 0;
+  padding-top: 10px; border-top: 1px solid var(--mi-dashboard-line);
+}
+.mi-positioning-footprint { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.mi-positioning-footprint__head {
+  display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
+  font-size: var(--font-meta); color: var(--mi-dashboard-muted);
+}
+.mi-positioning-footprint__title { color: var(--mi-dashboard-text); font-weight: 600; }
+.mi-positioning-footprint__howto { color: var(--mi-dashboard-muted); }
+/* 清算层那颗开关与它的口径说明：一行内联，不占版面。 */
+.mi-positioning-footprint__toggle {
+  display: inline-flex; align-items: center; gap: 6px; margin-left: auto;
+}
+.mi-positioning-footprint__toggle > span { color: var(--mi-dashboard-text); }
+.mi-positioning-footprint__plot { position: relative; height: 220px; min-width: 0; }
+.mi-positioning-footprint__axis { stroke: var(--mi-dashboard-line); stroke-width: 1; }
+.mi-positioning-footprint__buy { fill: var(--mi-dashboard-positive); }
+.mi-positioning-footprint__sell { fill: var(--mi-dashboard-negative); }
+.mi-positioning-footprint__widest { stroke: var(--mi-dashboard-text); stroke-width: 1; stroke-dasharray: 4 3; opacity: .7; }
+/* 清算参考层：半透明填充 + 虚线边，颜色用卡内既有的「提醒/估算」琥珀色，不新造色值。
+   它画在柱下面——先读成交，再看这层盖在哪一带；标签必须带「估算」。 */
+.mi-positioning-footprint__liquidation {
+  fill: color-mix(in srgb, var(--mi-dashboard-caution) 16%, transparent);
+  stroke: var(--mi-dashboard-caution); stroke-width: 1; stroke-dasharray: 5 4;
+}
+.mi-positioning-footprint__liquidation-label { fill: var(--mi-dashboard-caution); font-size: var(--mi-chart-label-size); }
+.mi-positioning-footprint__widest-label,
+.mi-positioning-footprint__tick,
+.mi-positioning-footprint__volume-tick { fill: var(--mi-dashboard-muted); font-size: var(--mi-chart-label-size); }

@@ -4,7 +4,7 @@ import { ANALYSIS_DRAWER_DRAG, wheelGesture, type WheelSession } from './analysi
  * 日报页的左抽屉（期次列表）——**只放判据**，画在 `DailyBriefingRailDrawer.tsx`。
  *
  * 手势不另起一套：阈值、横向占比、同一段手势的间隔全部来自 `analysisDrawerDrag.ts` 的
- * `ANALYSIS_DRAWER_WHEEL` 与 `wheelGesture`（「AI 分析与舆情」抽屉用的同一份）。这里只做**镜像**：
+ * `ANALYSIS_DRAWER_WHEEL` 与 `wheelGesture`（「十二生肖殿」抽屉用的同一份）。这里只做**镜像**：
  * 那个抽屉是「手指往左滑开右边」，日报这个是「手指往右滑开左边」。两处各写一份 40/1.5，
  * 下一个人改一处必错——所以常量一个都不复制。
  */

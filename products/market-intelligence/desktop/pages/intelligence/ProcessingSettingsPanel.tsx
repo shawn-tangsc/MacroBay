@@ -1,10 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { resolveConfiguredModel } from '@platform/ai/model-defaults/configuredDefaultModel'
 import type { SafeModelProvider } from '@platform/ai/providers/modelProviderTypes'
 import { IconButton } from '@platform/ui/components/icon-button'
 import { InlineNotice } from '@platform/ui/components/inline-notice'
-import { LoadingState } from '@platform/ui/components/loading'
 import { Popover } from '@platform/ui/components/popover'
 import { SettingsRow } from '@platform/ui/components/settings-row'
 import { SettingsSection } from '@platform/ui/components/settings-section'
@@ -13,12 +12,10 @@ import { Info } from 'lucide-react'
 import { Button, Select, Switch } from 'antd'
 
 import type { NewsSentimentSettingsView } from '../../../service/intelligence/schema/newsSentiment'
-import type { SafeIntelligenceTranslationSettings } from '../../../service/intelligence/schema/intelligenceTranslation'
 import { newsSentimentClient } from '../../shared/ipc/newsSentimentClient'
 import { openModelSettings } from '../../shared/navigation/productShellNavigation'
 import { productText } from '../../shared/i18n/productText'
 import { useProductTextKey } from '../../shared/i18n/productTextKey'
-import { useIntelligenceTranslationSettings } from '../../settings/intelligence-sources/useIntelligenceTranslationSettings'
 import './ProcessingSettingsPanel.css'
 
 /**
@@ -45,16 +42,14 @@ import './ProcessingSettingsPanel.css'
  * 锚点本来就在这一屏的 DOM 上（`data-processing-section`），所以定位放在这一层：
  * 谁画的谁知道自己有几块，抽屉壳不必认识每一屏的分区。
  */
-export type ProcessingSection = 'translation' | 'sentiment'
+export type ProcessingSection = 'sentiment'
 
 export function ProcessingSettingsPanel({ initialSection }: { initialSection?: ProcessingSection } = {}): React.ReactElement {
   const language = useShellLanguage()
-  const sourcesText = productText[language].settings.intelligenceSources
   const copy = productText[language].pages.intelligence.portal.dashboard.configDrawer
   // 「再试一次」这一句是共用词表里的那一句（读不到与失败的下一步都指向它），不另写一条。
   const dataText = productText[language].pages.intelligence.portal.data
   const settingsText = productText[language].pages.intelligence.portal.newsSentiment.settingsModal
-  const labels = sourcesText.translationPreferences
   // 表解析器：键 → 句子；这几个动作用的都是文案表里真实存在的完整路径。
   const resolveTextKey = useProductTextKey()
   // 只作初值、只跑一次：读者切到别的块之后，这里不再把他拽回去。
@@ -66,114 +61,10 @@ export function ProcessingSettingsPanel({ initialSection }: { initialSection?: P
     anchor.setAttribute('data-focused', 'true')
     return () => { anchor.removeAttribute('data-focused') }
   }, [initialSection])
-  const translation = useIntelligenceTranslationSettings(labels)
   const sentiment = useSentimentModelSettings()
 
-  const settings = translation.settings
-  const counts = translation.moduleStatus
-  const modelOptions = useMemo(() => {
-    const providers = translation.modelProviders ?? []
-    const models = providers.flatMap((provider) =>
-      provider.models
-        .filter((model) => model.capabilities.chat)
-        .map((model) => ({ value: `${provider.id}:${model.id}`, label: `${provider.name} · ${model.name}` }))
-    )
-    return [{ value: '', label: buildFollowDefaultLabel(settings, providers, labels) }, ...models]
-  }, [labels, settings, translation.modelProviders])
 
   return <div className="config-drawer-processing" data-processing-panel="true">
-    <div data-processing-section="translation">
-    <SettingsSection title={labels.title} variant="flat">
-      {translation.loading ? <LoadingState label={labels.loading} minHeight={60} /> : null}
-      {!translation.loading && settings === undefined
-        ? <SettingsRow
-          controlWrapperClassName="config-drawer__value config-drawer__value--with-info"
-          copyClassName="config-drawer__label"
-          label={labels.moduleStatus}
-          rowClassName="config-drawer__row">
-          <Unreadable reason={translation.errorMessage ?? labels.loadFailed} />
-        </SettingsRow>
-        : null}
-      {settings === undefined ? null : <>
-        <FieldRow label={labels.autoTranslateEnabled} rowKey="autoTranslateEnabled">
-          <Switch
-            aria-label={labels.autoTranslateEnabled}
-            checked={settings.autoTranslateEnabled}
-            disabled={translation.saving}
-            onChange={(autoTranslateEnabled) => void translation.updateSettings({ autoTranslateEnabled })}
-            size="small" />
-        </FieldRow>
-        <FieldRow label={labels.targetLocale} rowKey="targetLocale">
-          <Select
-            aria-label={labels.targetLocale}
-            disabled={translation.saving}
-            onChange={(targetLocale) => void translation.updateSettings({
-              targetLocale: targetLocale as SafeIntelligenceTranslationSettings['targetLocale']
-            })}
-            options={Object.entries(labels.targetLocales).map(([value, label]) => ({ value, label }))}
-            size="small"
-            value={settings.targetLocale} />
-        </FieldRow>
-        <FieldRow label={labels.translationModel} rowKey="translationModel">
-          <Select
-            aria-label={labels.translationModel}
-            disabled={translation.saving}
-            onChange={(ref) => {
-              const [providerId = '', modelId = ''] = String(ref).split(':')
-              void translation.updateSettings({ providerId, modelId })
-            }}
-            options={modelOptions}
-            size="small"
-            value={settings.providerId && settings.modelId ? `${settings.providerId}:${settings.modelId}` : ''} />
-        </FieldRow>
-        <FieldRow label={labels.translateTitle} rowKey="translateTitle">
-          <Switch
-            aria-label={labels.translateTitle}
-            checked={settings.translateTitle}
-            disabled={translation.saving}
-            onChange={(translateTitle) => void translation.updateSettings({ translateTitle })}
-            size="small" />
-        </FieldRow>
-        <FieldRow label={labels.translateSummary} rowKey="translateSummary">
-          <Switch
-            aria-label={labels.translateSummary}
-            checked={settings.translateSummary}
-            disabled={translation.saving}
-            onChange={(translateSummary) => void translation.updateSettings({ translateSummary })}
-            size="small" />
-        </FieldRow>
-        <FieldRow label={labels.translateEvidenceExcerpt} rowKey="translateEvidenceExcerpt">
-          <Switch
-            aria-label={labels.translateEvidenceExcerpt}
-            checked={settings.translateEvidenceExcerpt}
-            disabled={translation.saving}
-            onChange={(translateEvidenceExcerpt) => void translation.updateSettings({ translateEvidenceExcerpt })}
-            size="small" />
-        </FieldRow>
-        {/* 统计与动作合成一行：不再三个独立小盒，行尾一颗动作。 */}
-        <div className="config-drawer__row" data-drawer-row="translationStats">
-          <span className="config-drawer__label">{labels.moduleStatus}</span>
-          <span className="config-drawer__value">
-            {counts === undefined
-              ? <Unreadable reason={translation.errorMessage ?? labels.loadFailed} />
-              : `${labels.pendingCount} ${counts.pendingCount}${labels.joiner}${labels.failedCount} ${counts.failedCount}${labels.joiner}${labels.translatedCount} ${counts.translatedCount}`}
-          </span>
-          <Button
-            className="text-action"
-            disabled={translation.queuing}
-            loading={translation.queuing}
-            onClick={() => void translation.queueMissing([])}
-            size="small">
-            {labels.queueMissing}
-          </Button>
-        </div>
-        {translation.errorMessage === null || translation.errorMessage === undefined
-          ? null
-          : <InlineNotice tone="danger">{translation.errorMessage}</InlineNotice>}
-      </>}
-    </SettingsSection>
-    </div>
-
     <div data-processing-section="sentiment">
     <SettingsSection title={copy.groups.sentimentScoring} variant="flat">
       {/* 两行：开关是「是否用模型判断情绪」的总开关，模型是它打开后才有的第二行。
@@ -288,33 +179,6 @@ function Unreadable(props: Readonly<{ reason: string }>): React.ReactElement {
 }
 
 
-/** 跟随默认模型那一项的说法：没配 / 供应商列表还没到 / 配了但不可用，各说各的。 */
-function buildFollowDefaultLabel(
-  settings: SafeIntelligenceTranslationSettings | undefined,
-  providers: readonly SafeModelProvider[],
-  labels: Readonly<{
-    followModelServiceDefault: string
-    parenOpen: string
-    parenClose: string
-    defaultModelNotConfigured: string
-    defaultModelUnavailable: string
-    joiner: string
-    modelPathSep: string
-  }>
-): string {
-  if (settings === undefined || providers.length === 0) return labels.followModelServiceDefault
-  if (!settings.defaultModelId.trim()) {
-    return `${labels.followModelServiceDefault}${labels.parenOpen}${labels.defaultModelNotConfigured}${labels.parenClose}`
-  }
-  const resolved = resolveConfiguredModel({
-    value: settings.defaultModelId,
-    providers,
-    isModelAcceptable: (_provider, model) => model.capabilities.chat === true
-  })
-  return resolved.ok
-    ? `${labels.followModelServiceDefault}${labels.joiner}${resolved.providerName}${labels.modelPathSep}${resolved.modelName}`
-    : `${labels.followModelServiceDefault}${labels.parenOpen}${labels.defaultModelUnavailable}${labels.parenClose}`
-}
 
 function sentimentOptions(
   state: Extract<SentimentModelState, { state: 'ready' }>,

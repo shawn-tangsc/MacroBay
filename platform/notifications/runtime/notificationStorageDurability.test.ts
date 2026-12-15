@@ -37,7 +37,7 @@ const catalog = createNotificationEventCatalog({
         titleKey: 'notification.test.title',
         reasonKey: 'notification.test.body',
         requiresUserAction: false,
-    category: 'reminder',
+    category: 'failure',
         requestedDisruptionLevels: [],
         dedupeKeyTemplate: `${id}:{date}`,
         dedupeUnit: 'occurrence' as const,

@@ -3,6 +3,7 @@ import {
   macroMarketSnapshotOutputSchema,
   macroRatesSnapshotOutputSchema,
   macroSnapshotEmptyInputSchema,
+  squareHotTopicsOutputSchema,
   marketAnalysisContextInputSchema,
   marketAnalysisContextOutputSchema,
   marketIntelligenceEvidenceInputSchema,
@@ -13,6 +14,11 @@ import {
   provenanceExplainInputSchema,
   provenanceExplainOutputSchema
 } from './capabilitySchemas'
+import { dashboardFactCapabilities } from './dashboardFactCapabilities'
+import { newsQueryCapabilities } from './newsQueryCapabilities'
+import { releaseLookupCapabilities } from './releaseLookupCapability'
+import { priceCandlesCapabilities } from './priceCandlesCapability'
+import { rosterCapabilities } from './rosterCapability'
 import {
   calendarStateInputSchema,
   calendarStateOutputSchema,
@@ -32,6 +38,8 @@ import {
   newsSentimentInputSchema,
   newsSentimentItemInputSchema,
   newsSentimentItemOutputSchema,
+  newsMaterialInputSchema,
+  newsMaterialOutputSchema,
   newsSentimentOutputSchema,
   macroCalendarMonthOutputSchema,
   operationsHealthInputSchema,
@@ -192,7 +200,13 @@ export const intelligenceAgentCapabilities = [
     kind: 'read',
     title: { 'zh-CN': '证据摘录', 'en-US': 'Evidence excerpt' },
     description:
-      'Get a renderer-safe evidence excerpt for one intelligence item at asOf, identified by evidenceRefId, itemId, impactId, or clusterId. The excerpt is bounded by maxExcerptChars and by asOf; ask again with a narrower reference rather than assuming the missing tail.',
+      '读取某条情报在 asOf 时刻可对外展示的证据摘录（渲染安全：不含凭据、请求头与内部字段）。'
+      + '返回字段：查询信封（`asOf`、`servedAt`、`caveats`、`evidenceRefs`、`sourceCoverage` 等）＋ `data` 里的 `evidenceRef`、`title`、`excerpt`、`sourceUrl`、`language`、`translated`；'
+      + '`excerpt` 按 `maxExcerptChars` 与 `asOf` **截断**，不够就换一个更窄的引用再问，不许假设被截掉的尾巴。'
+      + '取不到时的状态词：`excerpt` 缺席、`caveats` 带 `evidence-not-visible-as-of`——这说的是「那一刻这条证据看不到」，'
+      + '**不是**「这条证据不存在」，也不许拿别处的记忆补写。'
+      + '无引用怎么办：输入必须有 `asOf`，并至少给一个引用（`evidenceRefId` / `itemId` / `impactId` / `clusterId`）；'
+      + '一个引用都不给时查不到具体证据（照旧回上面那条 caveat），**不按时间随便挑一条最近的说**。',
     inputSchema: marketIntelligenceEvidenceInputSchema,
     outputSchema: marketIntelligenceQueryOutputSchema,
     handlerId: 'market-intelligence.get-evidence-excerpt',
@@ -288,32 +302,6 @@ export const intelligenceAgentCapabilities = [
     outputSchema: calendarStateOutputSchema,
     handlerId: 'market-intelligence.get-calendar-state',
     timeoutMs: 5_000,
-    maxOutputBytes: READ_OUTPUT_BYTES
-  },
-  {
-    id: 'query_news_sentiment',
-    domain: 'query',
-    kind: 'read',
-    title: { 'zh-CN': '重点舆情', 'en-US': 'Key news sentiment' },
-    description:
-      '读取面板「重点舆情」同一份数据：按时间窗口聚合的新闻/公告条目、多空判定、强度、置信度、来源与情绪汇总。限制：这是读时聚合，不触发打分或翻译；窗口内没有条目时 state=empty 并带 news-empty-window，不要当成「没有新闻」；条目正文常只有标题（caveat body-limited），引用时必须带来源与发布时间；不返回原始网页、请求头或凭据。',
-    inputSchema: newsSentimentInputSchema,
-    outputSchema: newsSentimentOutputSchema,
-    handlerId: 'market-intelligence.query-news-sentiment',
-    timeoutMs: 10_000,
-    maxOutputBytes: READ_OUTPUT_BYTES
-  },
-  {
-    id: 'get_news_sentiment_item',
-    domain: 'query',
-    kind: 'read',
-    title: { 'zh-CN': '舆情条目详情', 'en-US': 'News sentiment item' },
-    description:
-      '读取单条舆情的详情：标题、来源、发布时间、多空判定与正文摘录（可能来自翻译）。限制：itemId 必须来自 query_news_sentiment 的返回；查不到时返回 state=unavailable，不要自行编造内容；正文摘录受长度限制，缺失时说明只有标题。',
-    inputSchema: newsSentimentItemInputSchema,
-    outputSchema: newsSentimentItemOutputSchema,
-    handlerId: 'market-intelligence.get-news-sentiment-item',
-    timeoutMs: 10_000,
     maxOutputBytes: READ_OUTPUT_BYTES
   },
   {
@@ -471,7 +459,25 @@ export const intelligenceAgentCapabilities = [
     handlerId: 'market-intelligence.request-source-credential',
     timeoutMs: 5_000,
     maxOutputBytes: READ_OUTPUT_BYTES
-  }
+  },
+  {
+    id: 'get_square_hot_topics',
+    domain: 'query',
+    kind: 'read',
+    title: { 'zh-CN': '广场热门话题', 'en-US': 'Square hot topics' },
+    description:
+      '读取币安广场「热门话题」榜单（排名、话题标签、币种、涨跌、讨论数）。'
+      + '限制：采集粒度 30 分钟一次，最多滞后一个周期；返回 capturedAt（最近一次成功抓到的时间）与 stale；'
+      + '每一行的数值都是该行自己的读数，缺失的字段不会以 0 或他行的值出现（不要把它解释成源侧没有差异）；'
+      + '过期时 state 为 expired 且**不返回 rows**，不要拿它当实时行情；从没抓到过时 state 为 not-captured，'
+      + '那与「今天没有热门话题」是两件事。只读，不触发采集。',
+    inputSchema: macroSnapshotEmptyInputSchema,
+    outputSchema: squareHotTopicsOutputSchema,
+    handlerId: 'market-intelligence.get-square-hot-topics',
+    timeoutMs: 5_000,
+    maxOutputBytes: READ_OUTPUT_BYTES
+  },
+  ...dashboardFactCapabilities, ...releaseLookupCapabilities, ...newsQueryCapabilities,
+  ...rosterCapabilities, ...priceCandlesCapabilities
 ] as const satisfies readonly IntelligenceAgentCapability[]
-
 export type CapabilityId = (typeof intelligenceAgentCapabilities)[number]['id']

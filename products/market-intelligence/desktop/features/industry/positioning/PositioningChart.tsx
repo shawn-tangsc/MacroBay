@@ -92,8 +92,10 @@ export function PositioningChartSkeleton({ text }: Readonly<{ text: PositioningP
 }
 
 export function PositioningChart({ positioning, funding, text, geometry, marks, box }: Readonly<{
-  positioning: Extract<DashboardPositioningViewState, { state: 'available' }>
-  funding: DashboardFundingRateHistoryState
+  /** 持仓腿：还没到就是 undefined，图按另一条腿的时间点画（2026-12-14）。 */
+  positioning?: Extract<DashboardPositioningViewState, { state: 'available' }>
+  /** 费率腿：还没到就是 undefined；到了才画柱子。 */
+  funding?: DashboardFundingRateHistoryState
   text: PositioningPanelText
   /** 像素坐标系：量到容器就是实测宽高。 */
   geometry: PositioningChartGeometry
@@ -110,10 +112,23 @@ export function PositioningChart({ positioning, funding, text, geometry, marks, 
   const formatTick = (instant: string): string => formatShellClock(instant, { timeZone }) ?? formatTime(instant)
   const resolveProductKey = useProductTextKey()
 
-  const rows = positioning.btc.length >= positioning.eth.length ? positioning.btc : positioning.eth
-  const count = rows.length
-  const startMs = count > 0 ? Date.parse(rows[0]!.observedAt) : 0
-  const endMs = count > 0 ? Date.parse(rows.at(-1)!.observedAt) : 0
+  /**
+   * 横轴的时间点（2026-12-14）：持仓在就用持仓（15 分钟点，最密）；持仓还没到、费率已到，
+   * 就按费率自己的时刻铺满绘图区。两条腿各自可缺，缺的那条不画，另一条照常。
+   */
+  const oiRows = positioning === undefined
+    ? undefined
+    : positioning.btc.length >= positioning.eth.length ? positioning.btc : positioning.eth
+  // 只有真读到（available / partial）的费率才有时间点；在等/读不到/没有都不参与横轴。
+  const fundingTimesMs = funding === undefined || (funding.state !== 'available' && funding.state !== 'partial')
+    ? []
+    : [...(funding.btc ?? []), ...(funding.eth ?? [])].map(point => Date.parse(point.observedAt)).filter(Number.isFinite)
+  const timeMs = oiRows !== undefined && oiRows.length > 0
+    ? oiRows.map(point => Date.parse(point.observedAt))
+    : [...new Set(fundingTimesMs)].sort((left, right) => left - right)
+  const count = timeMs.length
+  const startMs = count > 0 ? timeMs[0]! : 0
+  const endMs = count > 0 ? timeMs.at(-1)! : 0
   const span = Math.max(1, endMs - startMs)
   const x = (ms: number) => geometry.left + ((ms - startMs) / span) * (geometry.right - geometry.left)
   const xAt = (index: number) => count <= 1 ? geometry.left : geometry.left + (index / (count - 1)) * (geometry.right - geometry.left)
@@ -126,17 +141,19 @@ export function PositioningChart({ positioning, funding, text, geometry, marks, 
     const max = Math.max(...values)
     return { min, range: Math.max(max - min, dashboardPositioningPresentationPolicy.chart.minimumNotionalSpan) }
   }
-  const btcScale = scaleOf(positioning.btc)
-  const ethScale = scaleOf(positioning.eth)
+  const btcScale = scaleOf(positioning?.btc ?? [])
+  const ethScale = scaleOf(positioning?.eth ?? [])
   const upperY = (value: number, scale: Readonly<{ min: number; range: number }>) =>
     geometry.upperBottom - ((value - scale.min) / scale.range) * (geometry.upperBottom - geometry.upperTop)
 
   const periodMs = 8 * 3_600_000
   // One readable leg is still a readable leg: draw the points that came back, the card names the
   // other one as unknown. Both missing never reaches this component (the model says unavailable).
-  const fundingLegs = funding.state === 'available'
-    ? funding
-    : funding.state === 'partial' ? { btc: funding.btc ?? [], eth: funding.eth ?? [] } : undefined
+  const fundingLegs = funding === undefined
+    ? undefined
+    : funding.state === 'available'
+      ? funding
+      : funding.state === 'partial' ? { btc: funding.btc ?? [], eth: funding.eth ?? [] } : undefined
   const fundingPoints = fundingLegs
     ? [...fundingLegs.btc.map(point => ({ ...point, asset: 'btc' as const })), ...fundingLegs.eth.map(point => ({ ...point, asset: 'eth' as const }))]
         // A settlement a few seconds after the newest reading still belongs to the last period,
@@ -175,13 +192,13 @@ export function PositioningChart({ positioning, funding, text, geometry, marks, 
   const groupLeft = (centre: number) => Math.min(Math.max(centre - groupWidth / 2, geometry.left), geometry.right - groupWidth)
   const barX = (centre: number, asset: 'btc' | 'eth') => groupLeft(centre) + (asset === 'btc' ? 0 : barWidth + barGap)
 
-  const hovered = hover === undefined ? undefined : rows[hover.index]
+  const hoveredMs = hover === undefined ? undefined : timeMs[hover.index]
   // The rate that applies at the pointed instant: the period it falls in, not "the last point
   // before it" — with the two symbols settling seconds apart that lookup returned whichever
   // symbol happened to be stored first.
-  const hoveredSlot = hovered === undefined
+  const hoveredSlot = hoveredMs === undefined
     ? undefined
-    : slots.get(Math.floor(Date.parse(hovered.observedAt) / periodMs) * periodMs + periodMs)
+    : slots.get(Math.floor(hoveredMs / periodMs) * periodMs + periodMs)
 
   const pick = (event: React.MouseEvent<SVGSVGElement>) => {
     const rect = ref.current?.getBoundingClientRect()
@@ -208,8 +225,12 @@ export function PositioningChart({ positioning, funding, text, geometry, marks, 
         <text x="0" y={geometry.upperTop - 8} className="mi-positioning-panel__lane">{text.notional}</text>
         <text x="0" y={geometry.upperBottom + 18} className="mi-positioning-panel__lane">{text.rateLabel}</text>
         <line x1={geometry.left} x2={geometry.right} y1={geometry.upperBottom + 6} y2={geometry.upperBottom + 6} className="mi-positioning-panel__rule" />
-        <path d={linePath(positioning.btc, x, point => upperY(point.notionalUsd, btcScale))} className="mi-positioning-panel__line" data-series="btc" />
-        <path d={linePath(positioning.eth, x, point => upperY(point.notionalUsd, ethScale))} className="mi-positioning-panel__line" data-series="eth" />
+        {positioning === undefined ? null : (
+          <>
+            <path d={linePath(positioning.btc, x, point => upperY(point.notionalUsd, btcScale))} className="mi-positioning-panel__line" data-series="btc" />
+            <path d={linePath(positioning.eth, x, point => upperY(point.notionalUsd, ethScale))} className="mi-positioning-panel__line" data-series="eth" />
+          </>
+        )}
         <line x1={geometry.left} x2={geometry.right} y1={geometry.zero} y2={geometry.zero} className="mi-positioning-panel__zero" />
         {[...slots.entries()].map(([settlesAt, slot]) => (['btc', 'eth'] as const).map(asset => {
           const rate = slot[asset]
@@ -224,8 +245,8 @@ export function PositioningChart({ positioning, funding, text, geometry, marks, 
             the heights are not comparable — the labels are what tie a point on the curve back to
             the notional in the summary column. */}
         {(['btc', 'eth'] as const).map(asset => {
-          const last = positioning[asset].at(-1)
-          if (!last) return null
+          const last = positioning?.[asset].at(-1)
+          if (positioning === undefined || !last) return null
           const cx = x(Date.parse(last.observedAt))
           const cy = upperY(last.notionalUsd, asset === 'btc' ? btcScale : ethScale)
           // One label above its line, one below: the two ends are often a few units apart, and
@@ -264,31 +285,33 @@ export function PositioningChart({ positioning, funding, text, geometry, marks, 
             </g>
           </Tooltip>
         ))}
-        {hovered && hover ? <line className="mi-positioning-panel__crosshair" x1={xAt(hover.index)} x2={xAt(hover.index)} y1={geometry.upperTop} y2={geometry.height - 10} /> : null}
+        {hoveredMs !== undefined && hover ? <line className="mi-positioning-panel__crosshair" x1={xAt(hover.index)} x2={xAt(hover.index)} y1={geometry.upperTop} y2={geometry.height - 10} /> : null}
         {axisTicks(startMs, span, count).map(tick => (
           <text key={tick.at} x={x(tick.at)} y={geometry.height - 6}
             textAnchor={tick.first ? 'start' : tick.last ? 'end' : 'middle'}
             className="mi-positioning-panel__tick">{formatTick(new Date(tick.at).toISOString())}</text>
         ))}
       </svg>
-      {hovered && hover ? (
+      {hoveredMs !== undefined && hover ? (
         <div className="mi-positioning-panel__tooltip" style={placePositioningTooltip({
           x: hover.left, y: hover.top, boxWidth: hover.width, boxHeight: hover.height
         })}>
-          <strong>{formatTime(hovered.observedAt)}</strong>
+          <strong>{formatTime(new Date(hoveredMs).toISOString())}</strong>
           {(['btc', 'eth'] as const).map(asset => {
-            const notional = positioning[asset][hover!.index]?.notionalUsd
+            const notional = positioning?.[asset][hover!.index]?.notionalUsd
             const rate = hoveredSlot?.[asset]
             return (
               <span key={asset} data-series={asset}>
                 <b>{text.assets[asset]}</b>
-                <em>{text.oiShort}</em> {notional === undefined ? text.missingValue : formatDashboardNotional(notional)}
+                {positioning === undefined ? null : (
+                  <><em>{text.oiShort}</em> {notional === undefined ? text.missingValue : formatDashboardNotional(notional)}</>
+                )}
                 <em>{text.rateShort}</em> {rate === undefined ? text.noRate : formatRate(rate)}
               </span>
             )
           })}
           {hoveredSlot
-            ? <small>{text.settledAt} {formatTime(new Date(Math.round(Date.parse(hovered.observedAt) / periodMs) * periodMs).toISOString())}</small>
+            ? <small>{text.settledAt} {formatTime(new Date(Math.round(hoveredMs / periodMs) * periodMs).toISOString())}</small>
             : null}
         </div>
       ) : null}
@@ -302,9 +325,14 @@ export function PositioningChart({ positioning, funding, text, geometry, marks, 
  * 量在这里、算也在这里：牌能不能放下取决于图有多宽，截断数又是「服务端截断 + 排不下」一个数字，
  * 三者必须同源，拆到两处就会各算一套。脚注放在量出来的框**外面**，不占图的高度。
  */
+/** 没有持仓腿时的牌带：没有命中可排，排数走最少两排（几何与有牌时同一套）。 */
+const EMPTY_MARKER_LAYOUT: LiquidationMarkLayout = Object.freeze({ chips: [], rows: MINIMUM_MARKER_ROWS, hidden: 0 })
+
 export function PositioningChartBody({ positioning, funding, text, fundingNote }: Readonly<{
-  positioning: Extract<DashboardPositioningViewState, { state: 'available' }>
-  funding: DashboardFundingRateHistoryState
+  /** 持仓腿：还没到就是 undefined；牌带随之不画（命中是持仓派生的）。 */
+  positioning?: Extract<DashboardPositioningViewState, { state: 'available' }>
+  /** 费率腿：还没到就是 undefined。 */
+  funding?: DashboardFundingRateHistoryState
   text: PositioningPanelText
   /** 一条腿读不到时的说明（面板按 `funding.missing` 造句，这里只排位置）。 */
   fundingNote: string
@@ -314,13 +342,19 @@ export function PositioningChartBody({ positioning, funding, text, fundingNote }
   // 牌心与 clamp 只吃 left/right（横向），换排数不移动任何一枚牌，所以这一遍算出来的牌仍然成立。
   const baseGeometry = useMemo(() => geometryOf(box), [box.width, box.height])
   const rowCap = useMemo(() => maximumMarkerRows(box.height > 0 ? box.height : POSITIONING_CHART_FALLBACK.height), [box.height])
-  const marks = useMemo(() => layoutLiquidationMarks(positioning, text, baseGeometry, rowCap), [positioning, text, baseGeometry, rowCap])
+  const marks = useMemo(
+    () => positioning === undefined
+      ? EMPTY_MARKER_LAYOUT
+      : layoutLiquidationMarks(positioning, text, baseGeometry, rowCap),
+    [positioning, text, baseGeometry, rowCap]
+  )
   const geometry = marks.rows === MINIMUM_MARKER_ROWS ? baseGeometry : geometryOf(box, marks.rows)
-  const undrawn = positioning.hiddenHits + marks.hidden
+  const undrawn = (positioning?.hiddenHits ?? 0) + marks.hidden
   return (
     <>
       <div className="mi-positioning-panel__chart-body" ref={ref}>
-        <PositioningChart positioning={positioning} funding={funding} text={text} geometry={geometry} marks={marks} box={box} />
+        <PositioningChart {...(positioning === undefined ? {} : { positioning })} {...(funding === undefined ? {} : { funding })}
+          text={text} geometry={geometry} marks={marks} box={box} />
       </div>
       {/* 一条腿读不到：整句、muted、不带重试——另半张图照常画，读者要知道少了哪条腿。 */}
       {fundingNote ? (

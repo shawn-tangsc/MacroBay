@@ -22,3 +22,6 @@ export function conclusionLanguageNote(
   if (proseLanguage === undefined || proseLanguage === uiLanguage) return undefined
   return text.conclusionLanguageNote.replace('{language}', languageName(proseLanguage))
 }
+
+/** 「数据来源」那颗 ⓘ 的可访问名：与浮层标题同字，读者用读屏也能听到是哪颗。 */
+export const analysisConclusionDataSourcesKey = 'pages.intelligence.portal.analysisWorkspace.triggerOrigin.dataSourcesAria'

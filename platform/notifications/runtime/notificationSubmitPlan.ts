@@ -34,6 +34,8 @@ import { createNotificationId } from '../store/notificationStore'
 import { isInsideQuietHours, type QuietHoursDecision } from './quietHours'
 import { decideQuietHoursBypass } from './notificationBypassQualification'
 import { resolveSubmitSurfaces, type NotificationSurfaceDecision } from './notificationSurfaceDecision'
+import { centerAdmissionOf } from '../contracts/notificationCenterAdmission'
+import type { NotificationCategory } from '../contracts/notificationEventCatalog'
 import { applySurfaceNarrowing, effectiveLevels } from './notificationSurfaceLevels'
 import {
   crossProductPrefix,
@@ -179,18 +181,11 @@ export function planNotificationSubmit(input: NotificationSubmitPlanInput): Noti
   // 测试与真实**永不互相吞掉**：同一个键、两个域（§2），前缀只在这一处加。
   const dedupeKey = input.request.namespace === 'test' ? `test:${entry.productId}|${rawDedupeKey}` : `${entry.productId}|${rawDedupeKey}`
 
-  // 当日上限与最小间隔：只在**会新建记录**的提交上判（合并进已有那一条不算新的一条）。
+  // 最小间隔：只在**会新建记录**的提交上判（合并进已有那一条不算新的一条）。
   // 数从记录里来（`sameEventToday`），这一处只负责比大小——所以平台与生产者不会各有一套阈值。
-  // `dailyLimit` 是**可选**的：没写就不判。0′（读者手动点的那次失败）就是靠「没写」拿到豁免，
-  // 不是靠某个特判分支——特判会在下一次改造里被顺手删掉。
+  // **没有当日条数上限**（用户 2026-12-13 两次明确「不要有任何额度」）：按条数挡的机制整条退役，
+  // 这里只剩「刚说过、等一下再说」这一条时间冷却。
   if (input.duplicate === undefined) {
-    const sentToday = input.sameEventToday?.count ?? 0
-    if (entry.dailyLimit !== undefined && sentToday >= entry.dailyLimit) {
-      return rejected(
-        'daily-limit-reached',
-        `notification event "${entry.id}" already sent ${sentToday} of ${entry.dailyLimit} today (UTC); this one is refused, not silently dropped`
-      )
-    }
     const last = input.sameEventToday?.lastOccurredAt
     if (entry.minimumGapMs !== undefined && typeof last === 'string') {
       const elapsed = Date.parse(input.now) - Date.parse(last)
@@ -208,7 +203,9 @@ export function planNotificationSubmit(input: NotificationSubmitPlanInput): Noti
     entry,
     list: () => input.catalog.list(),
     settings: input.settings,
-    desktopSupported: input.desktopSupported
+    desktopSupported: input.desktopSupported,
+    // 变体参与分档（leg-status）：判据只有 `centerAdmissionOf` 一处，这里只负责把变体交过去。
+    ...(input.request.bodyVariant === undefined ? {} : { variant: input.request.bodyVariant })
   })
   // 免打扰**只算这一次**：手机这一档按它摘掉（验收 S6 / 用户测试单第 18 条「只进中心，
   // 不弹、不发手机」），同一个决定原样传给投递路由——两处各判会产出「一处放过、另一处筛掉」的假事实。
@@ -241,7 +238,9 @@ export function planNotificationSubmit(input: NotificationSubmitPlanInput): Noti
   if (narrowed !== undefined) {
     // 收窄只能**变少**、不能**变出**：出现批准表没批的档位就是生产者写错了，**拒收**，
     // 不静默求交（那会让生产者以为那一档发出去了）。与「申请了未批准的档位」同一个处理。
-    const unapproved = narrowed.filter((level) => !approved.includes(level))
+    // 判「越权」只能对**批准表**：`approved` 是本次生效面（免打扰、分类裁定都会把它收窄），
+    // 拿它判会把「读者被免打扰」误报成「生产者写错了档位」。
+    const unapproved = narrowed.filter((level) => !entry.approvedDisruptionLevels.includes(level))
     if (unapproved.length > 0) {
       return rejected('surface-not-approved', `notification event "${entry.id}" narrowed to an unapproved level: ${unapproved.join(', ')}`)
     }
@@ -253,7 +252,9 @@ export function planNotificationSubmit(input: NotificationSubmitPlanInput): Noti
   // 「批准表本身不写 center」，按次收窄是另一条能产生投递的路：失败、要读者动手、持续状况的事件
   // 只要提交时传一个不含 center 的收窄，就绕开了那条守卫，读者会丢一条该留在中心的事实。
   // 判据直接复用目录那一份（`isNonActionableOccurrence`），不在这里复制第二套条件。
-  if (!levels.includes('center') && !isNonActionableOccurrence(entry)) {
+  // 2026-12-11：常态事件按新口径**本来就不进中心**，所以「必须有中心」只在它允许进中心时才成立——
+  // 否则这条守卫会把「常态只推手机」整条拒掉（现场：提醒类事件全部变成 surface-not-approved）。
+  if (!levels.includes('center') && !isNonActionableOccurrence(entry) && centerAdmissionOf(entry, input.request.bodyVariant)) {
     return rejected(
       'surface-not-approved',
       `notification event "${entry.id}" requires a centre record and cannot be narrowed away`
@@ -270,6 +271,9 @@ export function planNotificationSubmit(input: NotificationSubmitPlanInput): Noti
       duplicate: input.duplicate,
       incoming,
       quietHours,
+      // 计数：持续状况按窗口累加；**异常事件**也累加（2026-12-11）——
+      // 同一天反复发生要能说「一共 N 次」，否则「桌面通知被拒了 47 次」在中心里只有一条、没有次数。
+      // 次数不再表达严重程度（2026-12-11 遥信模型：报警是状态，不是计数）。
       incrementCount: entry.dedupeUnit === 'condition'
     }
   }
@@ -336,7 +340,10 @@ function toLegacyRequest(
     ...(request.correlationId === undefined ? {} : { correlationId: request.correlationId }),
     ...(request.edition === undefined ? {} : { edition: request.edition }),
     ...(request.editionPoster === undefined ? {} : { editionPoster: request.editionPoster }),
-    ...(request.editionPosterRow === undefined ? {} : { editionPosterRow: request.editionPosterRow })
+    ...(request.editionPosterCaption === undefined ? {} : { editionPosterCaption: request.editionPosterCaption }),
+    ...(request.editionPosterRow === undefined ? {} : { editionPosterRow: request.editionPosterRow }),
+    ...(request.sourceAgentId === undefined ? {} : { sourceAgentId: request.sourceAgentId }),
+    ...(request.sourceItemId === undefined ? {} : { sourceItemId: request.sourceItemId })
   }
 }
 
@@ -390,9 +397,17 @@ function createRecord(
     ...(request.correlationId === undefined ? {} : { correlationId: request.correlationId }),
     ...(request.edition === undefined ? {} : { edition: request.edition }),
     ...(request.editionPoster === undefined ? {} : { editionPoster: request.editionPoster }),
+    ...(request.editionPosterCaption === undefined ? {} : { editionPosterCaption: request.editionPosterCaption }),
     ...(request.editionPosterRow === undefined ? {} : { editionPosterRow: request.editionPosterRow }),
+    ...(request.sourceAgentId === undefined ? {} : { sourceAgentId: request.sourceAgentId }),
+    ...(request.sourceItemId === undefined ? {} : { sourceItemId: request.sourceItemId }),
     occurrenceCount: 1,
     createdAt: now,
     updatedAt: now
   }
+}
+
+/** 「异常」= 进中心的那一类，判据同 `centerAdmissionOf`（一处定义，两处引用）。 */
+function isAnomaly(entry: { readonly id: string; readonly category: NotificationCategory }, variant?: string): boolean {
+  return centerAdmissionOf(entry, variant)
 }

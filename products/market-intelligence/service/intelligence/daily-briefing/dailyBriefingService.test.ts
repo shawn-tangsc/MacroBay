@@ -4,9 +4,7 @@ import { factSnapshotFromPacket } from './dailyBriefingFactSnapshot'
 import type { DailyBriefingLocale } from '../../../contracts/dailyBriefing'
 import type { NewsSentimentItemView } from '../news-sentiment/newsSentimentQuery'
 import type { DailyBriefingCalendarEvent, DailyBriefingFactPacket } from './dailyBriefingFactPacket'
-import { createDailyBriefAgentRunner } from './dailyBriefAgentRunner'
 import { DailyBriefTurnAbortedError } from './dailyBriefAgentTurn'
-import { createDailyBriefEditorSessionPort } from './dailyBriefEditorSessionPort'
 import { createDailyBriefSessionLinkStore } from './dailyBriefSessionLinks'
 import { createDailyBriefingSqliteStore } from './dailyBriefingStore'
 import {
@@ -402,34 +400,30 @@ describe('daily briefing service', () => {
     expect(store.rows.size).toBe(0)
   })
 
-  it('cancels the runtime session, and still publishes the data with the reason when the editorial deadline fires', async () => {
+  it('publishes the data with the reason when the editorial deadline fires, and abandons the session', async () => {
     vi.useFakeTimers()
     try {
       const store = memoryStore()
       const links = createDailyBriefSessionLinkStore(':memory:')
-      const cancelAgentSession = vi.fn(async () => undefined)
-      const port = createDailyBriefEditorSessionPort({
-        links,
-        createSession: async () => ({ id: 's-timeout' } as never),
-        send: () => new Promise<never>(() => undefined),
-        cancelAgentSession,
-        now: () => asOf
-      })
-      const service = createDailyBriefingService({
-        source: fakeSource(), store, now: () => asOf,
-        agentRunner: createDailyBriefAgentRunner({ port, agentId: 'daily-brief-editor' })
-      })
+      const finish = vi.fn(async () => undefined)
+      // 这一条只管服务侧的截止行为：runner 一直不回话，服务到点就中止并落 editorial-timeout。
+      const runner = {
+        start: async (input: { onSession?: (sessionId: string) => void }) => {
+          input.onSession?.('s-timeout')
+          return new Promise<never>(() => undefined)
+        },
+        continue: async () => new Promise<never>(() => undefined),
+        finish
+      }
+      const service = createDailyBriefingService({ source: fakeSource(), store, now: () => asOf, agentRunner: runner as never })
 
       const pending = service.getToday({ locale: 'zh-CN', timeZone: 'Asia/Shanghai' })
       await vi.advanceTimersByTimeAsync(DAILY_BRIEF_GENERATION_BUDGET_MS)
       const result = await pending
 
-      expect(cancelAgentSession).toHaveBeenCalledWith('s-timeout')
-      // 超时属模型类原因（r17 情形二）：版次照发（读者拿到数据），但原因写进 provenance、
-      // 这次尝试记失败——不是"悄悄发一份看起来完整的模板版"。
+      expect(finish).toHaveBeenCalledWith(expect.any(String), 'abandoned')
       expect(result.state).toBe('available')
       expect(store.rows.size).toBe(1)
-      expect((await links.findBySession('s-timeout'))?.state).toBe('abandoned')
       if (result.state === 'available') {
         expect(result.document.provenance.editorialFailure).toBe('editorial-timeout')
         expect(result.document.lede.source).not.toBe('agent')

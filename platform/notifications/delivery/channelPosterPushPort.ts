@@ -11,7 +11,8 @@ import type { ChannelPushPortDeps, ChannelPushTarget } from './channelPushPort'
 /**
  * 简报海报**随推送**发出的端口（方案 §12.1/§12.4）。
  *
- * 与正文那条端口分开的理由：形态不同（图无 caption）、幂等键不同（带内容 hash）、失败不影响正文的账。
+ * 与正文那条端口分开的理由：幂等键不同（带内容 hash）、失败不影响正文的账。
+ * caption 与手动发布同源：记录上带什么就发什么，两条路径发图的方式必须一致（用户 2026-12-04）。
  * 三条纪律照抄正文那条，不另立一套：
  * - 只发到**被点名的**目标（谁可用、谁在退避由 runtime 判，端口不重判）；
  * - 串行、按传进来的顺序；单通道异常只记它自己失败；
@@ -78,8 +79,9 @@ export function createChannelPosterPushPort(deps: ChannelPosterPushPortDeps): Ch
           // 幂等键带**内容版本**：同一张图重投是同一键（幂等），换一张图就是新键（新尝试）。
           sourceId: channelPosterPushSourceId(record.id, hash),
           image: { mime: poster.mime, bytes: poster.bytes },
-          // 图**不带 caption**（方案 §12.1）：正文那一条已经说完了话，图是同一内容的展示形态。
-          caption: ''
+          // 用户 2026-12-04 定：自动推送与手动发布**方式一致**，图都带同一段 caption。
+          // 字由产品侧同一个构造函数产出、随记录提交，这里只透传；没有就空串（老记录/非简报推送）。
+          caption: record.editionPosterCaption ?? ''
         }
         let result = await deps.deliverImage(request)
         const retryMs = retryWaitMs(result)

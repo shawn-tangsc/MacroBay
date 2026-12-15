@@ -3,9 +3,46 @@ import type { NotificationEventPolicyEntry } from '@platform/notifications/contr
 /** 签署人（情报模块产品经理）。改档位只能由签署人改，签名哈希守卫会拦。 */
 export const SIGNED_BY = '情报模块产品经理' as const
 /** 签署日期。 */
-export const SIGNED_AT = '2026-12-01' as const
+export const SIGNED_AT = '2026-12-15' as const
 /** 对 `canonicalApprovalText({ formatVersion: 1, signedBy: SIGNED_BY, signedAt: SIGNED_AT, events })` 的 sha256（UTF-8 字节）。 */
-export const SIGNATURE = 'sha256:2ffef73cee1b595999f5fcef6eadf9dda69af7022e754a8b29baab13f60ae11a' as const
+export const SIGNATURE = 'sha256:4c1612e2646564aef950150e7beacbe03ea2768df1e5a6435dc72cdefa211911' as const
+
+/**
+ * **签署记录（2026-12-13，补签）**：上一份签名停在 2026-12-02（`da35aa88a` 舆情撤强度分档那次），
+ * 之后有三次**只加档、未补签**，签名守卫因此一直是红的——这正是它要挡的「值漂了没人知道」：
+ *
+ * - `af8902f67` 加 `calendar.interpretation`（日历解读出稿）；
+ * - `71ef1039c` 加 `calendar.value-filled`（日历补值）；
+ * - `22ed225d4` 加 `group-self-test.result`（群自测结论）。
+ *
+ * 本次按**现行值**整体重签，值一个未改；补记这三行只为让「谁批的、什么时候进来的」可查。
+ *
+ * **用户确认（2026-12-13，用户本人在群里明确同意）**：上述三条——`calendar.interpretation`（日历解读出稿）、
+ * `calendar.value-filled`（日历补值）、`group-self-test.result`（群自测结论）——**均经用户同意**。
+ * 确认人是用户本人，确认日期 2026-12-13；签署人据此事后补记，不因此改动任何档位。
+ * 若将来其中任何一条被用户撤回，另开一笔撤销（连批准文件与签署表一起改），不动这条记录。
+ *
+ * **纪律（治本，2026-12-13 用户确认后写死）**：批准表**只有签署人能改**。别的线要加事件，**只许报给签署人**
+ * （说明事件 id、申请哪些档、读者可见的行为），由签署人同笔加行并重签；**不许自己把行上进去**——那会让签名
+ * 从「闸」退化成「事后记录」，而且下一笔会以「反正补签就行」继续绕。绕过签名自己加行按「闸门被绕」处理，
+ * 补签不算完。改过档位的线，在合并前先跑一次签名守卫，别等下一笔才发现它一直在空转。
+ *
+ * **签署记录（2026-12-13，新增一条）**：`market-state.regime-changed`（环境档变了）——申请侧只要
+ * `channel`，批 `center` + `channel`（手机），不批桌面、不穿透免打扰、不写 `dailyLimit`；依据是
+ * 用户 2026-12-12 在群里明确同意「轻通知与重分析都推手机」。值由签署人落，不是别人代加后再补签。
+ */
+
+/**
+ * **撤销记录（2026-12-14，Chief 2026-12-14 的删除清单）**：`group-self-test.result`（群自测结论）
+ * 随「测试群能力」整条旧链一起退役——按钮、runner、sink、IPC、文案、事件声明全删；没有生产者的
+ * 批准行就是签名表里的孤儿，两侧比对守卫会一直红。撤的只是这一条事件，其它任何一条档位未动。
+ * 签署人复核如觉不妥，另开一笔恢复，不靠改这一笔。
+ *
+ * **撤销记录（2026-12-13，签署人）**：`market-intelligence.market-state.relative-strength`
+ * （相对强弱换人的手机推送）已由市场状态线在 `105355fc4` 撤除声明与文案——手机档不再要这条，
+ * 图上交叉标记照留。批准行随之撤销：**留着就是签名表里的孤儿**，两侧比对守卫会一直红。
+ * 撤销的只是这一条事件，其它任何一条的档位未动；日后要恢复，走「新增事件」的老路，不靠改这一笔。
+ */
 
 /**
  * 情报模块**签署过的批准值**（与「申请」分开的两份数据之一）。
@@ -27,6 +64,9 @@ export const MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS: Readonly<
   'market-intelligence.signal.triggered': { approvedDisruptionLevels: ['center', 'toast', 'channel'], approvedBypassQuietHours: false },
   'market-intelligence.macro.event-landed': { approvedDisruptionLevels: ['center', 'toast', 'channel'], approvedBypassQuietHours: false, surfaceGroup: 'calendar-events' },
   'market-intelligence.calendar.event-upcoming': { approvedDisruptionLevels: ['center', 'toast', 'channel'], approvedBypassQuietHours: false, surfaceGroup: 'calendar-events' },
+  // 发布解读出稿：与播报同一组（日历事件），同样不穿透免打扰。
+  'market-intelligence.calendar.interpretation': { approvedDisruptionLevels: ['center', 'toast', 'channel'], approvedBypassQuietHours: false, surfaceGroup: 'calendar-events' },
+  'market-intelligence.calendar.value-filled': { approvedDisruptionLevels: ['center', 'toast', 'channel'], approvedBypassQuietHours: false, surfaceGroup: 'calendar-events' },
   /**
    * 刷新失败（2026-11-11 用户「失败了，要通知」；同日产品经理签署）。
    *
@@ -55,28 +95,37 @@ export const MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS: Readonly<
   'market-intelligence.source.symbol-not-supported': { approvedDisruptionLevels: ['center', 'toast', 'desktop'], approvedBypassQuietHours: false },
   'market-intelligence.timezone.invalid': { approvedDisruptionLevels: ['center', 'toast', 'desktop'], approvedBypassQuietHours: false },
   /**
-   * 舆情到强度门槛（N10）。
-   *
-   * **2026-11-18 用户改口径**：舆情**不进中心**（R40 需求 §3），所以撤掉 `center`，只留 `channel`。
-   * 桌面由另一条事件负责（`news.item-arrived`，只桌面），两条各自只干一件事。
-   */
-  'market-intelligence.sentiment.alert': { approvedDisruptionLevels: ['channel'], approvedBypassQuietHours: false },
-  /**
    * 一条非低重要性的舆情刚入库（R40，用户 2026-11-18）。
    *
    * **只批桌面**：不进中心、不进手机、不穿免打扰。桌面会打断人，读者设了免打扰就是不想被打断，
-   * 这条最该尊重；手机上那条由 `sentiment.alert` 负责，两条各只说一件事。
+   * 这条最该尊重；手机那一条（旧的「舆情提醒」）已随评分侧推送链整条退役，此后再没有同型的第二条。
    */
   'market-intelligence.news.item-arrived': { approvedDisruptionLevels: ['desktop'], approvedBypassQuietHours: false },
-  /**
-   * 强度恰为 3 的那一档（用户 2026-12-01 拍的分档，情报模块产品经理给的数字）：**只批中心**。
-   *
-   * 不批桌面：11-30 那天强度 3 有 88 条，桌面每条一弹把产品每日额度打满，手机推送被折叠；
-   * 不批手机：手机由 `sentiment.alert` 按读者门槛自己判，两条各只说一件事；
-   * 不穿免打扰：中心记录不是打扰。
-   */
-  'market-intelligence.news.item-arrived-center-only': { approvedDisruptionLevels: ['center'], approvedBypassQuietHours: false },
   'market-intelligence.analysis.conclusion': { approvedDisruptionLevels: ['center', 'channel'], approvedBypassQuietHours: false },
+  /**
+   * 「生成帖子」新线的结果（签署人 2026-12-13 签，**先声明后签的一笔**）。
+   *
+   * **批 `center` + `channel`**：读者点了「生成帖子」，稿子生成完要在手机上看到稿本身；
+   * 中心留痕同给。**不批桌面、不批 `toast`、不穿免打扰**——它与自测结论同类，是读者自己按出来的
+   * 一次结果，不是失败告警。
+   *
+   * 三条边界（用户 2026-12-13 在群里明确要求，写死在这里）：
+   * 1. **「生成完成」就是它的推送时刻**：这条线只生成、不真发（没有发布工具），所以不存在「发给读者的
+   *    那一刻」；将来真接发布时，另开一笔加事件，**不许把这条的含义改掉**。
+   * 2. **失败必推**：卡在谁、第几棒、理由，一句话说清；推送失败只记「未送达」，**不算任务失败**。
+   * 3. **拒稿是结论不是失败**：推 `已结论：不继续 · 理由`，措辞不按失败写。
+   *
+   * 文案硬约束（2026-12-13 起正式）：标题不带测试标记；正文由业务线拼好（成功＝「结论：…」+帖子本身，
+   * 失败＝卡在谁第几棒），这一格只原样承接；手机上看不到任何内部标识（itemId、requestKey、短号不上手机）。
+   */
+  'market-intelligence.post-generation.result': { approvedDisruptionLevels: ['center', 'channel'], approvedBypassQuietHours: false },
+  /**
+   * **撤销记录（2026-12-15，Chief 裁，签署人复核）**：`market-intelligence.post-generation.clarification`
+   * 于 2026-12-13（3ae077952）签入——批准、去重键、两语文案齐，但全仓没有任何提交点，
+   * 且「意图不明→问读者」这条链本身没有实现。0.5.0 封版不保留「签了但没实现」的事件：
+   * 声明、批准行、事件 id、两语文案一并退役（先例 5b77fe1eb 舆情提醒）。将来真做这条链时，
+   * 事件与文案一起重新加回来，不靠改本行恢复。
+   */
   /**
    * 分析没跑成（2026-11-18 产品经理签署）。
    *
@@ -105,8 +154,9 @@ export const MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS: Readonly<
    * 市场状态：一条腿读不到 / 后来又恢复（判据 `45d7bc9a4`）。产品经理 2026-11-30 签。
    *
    * **只批 `center`，不批手机**：它说的是「我们没读到这条腿」，不是市场出了事；读者在卡上就能看见
-   * 那条线为什么暂时不判，手机档留给「出了份分析」和「要你动手」两类。五条腿来回抖时，一天八条
-   * 手机推送只会教人关通知。中心里留着，配声明里的 `dailyLimit: 8` 足够。
+   * 那条线为什么暂时不判，手机档留给「出了份分析」和「要你动手」两类。
+   * 条数不设上限（用户 2026-12-13「不要有任何额度」）：重复由「腿 + 状态 + 起点」那条键挡，
+   * 不靠每日条数——真抖起来说明判据在抖，该修判据。
    *
    * 声明侧申请是空数组（`center` 是默认面，不写进申请），两边不打架。
    */
@@ -115,14 +165,16 @@ export const MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS: Readonly<
     approvedBypassQuietHours: false
   },
   /**
-   * 市场状态：相对强弱换人（判据 `38c2d909d`）。产品经理 2026-11-30 签。
+   * 市场状态：**环境档变了**（需求稿 183 / 技术方案 184）。签署人 2026-12-13 签。
    *
-   * **批 `center` + `channel`**：这是市场事实变了（谁在领涨、币内换手），与 `signal.triggered` 同类；
-   * 判据已限死两种交叉、同拍同对一条、日限 12，噪声有上限。不批桌面——桌面只留给失败／需修正／系统状态。
+   * **批 `center` + `channel`（手机）**：读者做日内交易，环境一变要他当场知道——这正是这一批之所以存在
+   * 的理由；口头依据是用户 2026-12-12 同意「轻通知与重分析都推手机」。**不批桌面**：桌面只留给
+   * 失败／需修正／系统状态。也不批免打扰穿透。
    *
-   * 两条都**不写 `surfaceGroup`**：今天没有「市场状态整条线的通知开关」这个读者面，不为它凭空造一个组。
+   * 噪声靠机制而不是靠限额：只在**确认拍**报（T 拍变化只落 pending，T+1 仍在新档才发）、同一档里来回不算、
+   * 同一事件只报一次。所以声明侧**不写 `dailyLimit`**（缺省不限），这里也不额外收紧。
    */
-  'market-intelligence.market-state.relative-strength': {
+  'market-intelligence.market-state.regime-changed': {
     approvedDisruptionLevels: ['center', 'channel'],
     approvedBypassQuietHours: false
   }

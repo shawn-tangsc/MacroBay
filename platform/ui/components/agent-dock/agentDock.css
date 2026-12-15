@@ -1,0 +1,128 @@
+/*
+ * 全局 Agent 停靠位（`AgentDockHost`）的样式。
+ *
+ * 类名归属：`agent-dock` 这个块只在这里定义，壳层与产品侧都不许单独写它的规则——同名同特异性
+ * 时胜负只由加载顺序定，没有编译错、只有视觉后果。
+ *
+ * 层级：**压在页面卡片、页签内容、产品抽屉面板与抽屉遮罩之上**（用户 2026-12-10 02:20：
+ * 「这颗悬浮钮的层级应该最高」），值只取 `--layer-agent-dock`（1180），低于右键菜单 1200——
+ * 角落弹出的菜单仍要盖住它。
+ *
+ * 一处做不到、也不许声称做到的：原生 `WebContentsView` 永远画在网页之上，网页里的 z-index
+ * 管不到它。AI 抽屉打开时这颗钮本来就让开（壳层 `useBypassDrawerOpen`）；页签持有视图且两者
+ * 矩形重叠时，它会被原生视图盖住——这是原生层的性质，不是层级没调对。
+ */
+.agent-dock__button {
+  position: fixed;
+  /* 只认 token，不写字面量：层级表在 `platform/ui/tokens/tokens.css`。 */
+  z-index: var(--layer-agent-dock);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* 尺寸（56 / 44）与 `touch-action` 由组件写行内：那是两档的契约，且行内值是测试读得到的。
+     这里只放外观——颜色、描边、阴影、光标。 */
+  padding: 0;
+  /*
+   * 头像铺满这颗钮：绿底绿边已撤，边界改由**外面这三层**承担。
+   *
+   * 为什么不是 border：`border-box` 会把 56 的直径切成 54，头像可见直径就变了；而且素材边缘
+   * （rgb(45,70,76)，L≈0.055）与深色 `--surface`（L≈0.008）几乎同亮度，1px 的描边在两种主题下
+   * 都只有 1.0–1.3:1 —— 用户说的「都是黑色、被藏进后面」就是这个（界面设计 2026-12-06 量化确诊）。
+   *
+   * 三层各管一件事（顺序即语义）：
+   *   ① 发丝环：硬边，管「钮到哪儿结束」，并起对比度（深 6.78–7.25 / 浅 4.59–4.88，全 ≥3:1）；
+   *   ② 对偶辉光：柔，管「从深底浮起」——深色底上环够亮但面积太小，靠这层把钮托出来；
+   *   ③ 落地影：管浅色底上的贴合，别让钮像贴纸。
+   * 深浅两套不写两份值：全部由 token 混合，主题一变跟着变。
+   */
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--surface);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--text-strong) 62%, var(--bg)),
+    0 0 14px color-mix(in srgb, var(--text-strong) 18%, transparent),
+    0 6px 16px color-mix(in srgb, var(--scrim) 70%, transparent);
+  cursor: grab;
+}
+
+.agent-dock__button:hover {
+  /* 悬停：环 62%→78%、辉光 18%→26%，并轻放 1.02（120ms，不循环）。 */
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--text-strong) 78%, var(--bg)),
+    0 0 14px color-mix(in srgb, var(--text-strong) 26%, transparent),
+    0 6px 16px color-mix(in srgb, var(--scrim) 70%, transparent);
+  transform: scale(1.02);
+  transition: transform 120ms cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+.agent-dock__button:active {
+  cursor: grabbing;
+}
+/*
+ * 「有新东西」：浮一次就停（用户 2026-12-06 的规格）。
+ * 全程只用 `scale`——不许 translate / rotate / filter；`<img>` 上不许有 animation 与 transform
+ * （头像本身不动），所以动的是这颗钮本身。
+ * 浮的那 420ms 里悬停**只提亮环、不缩放**：两个 scale 叠在一起会抖。
+ */
+.agent-dock__button[data-pulse] {
+  animation: agent-dock-pulse 420ms cubic-bezier(0.22, 0.61, 0.36, 1) 1;
+}
+
+.agent-dock__button[data-pulse]:hover {
+  transform: none;
+}
+
+@keyframes agent-dock-pulse {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.045); }
+  100% { transform: scale(1); }
+}
+
+/*
+ * `prefers-reduced-motion`：动画去掉，**信息不许跟着丢**——「有新东西」退化成 2px 的中性加粗环
+ * （同一颜色只加厚，不引入 accent 绿：12-06 已定无绿底绿环）；悬停只留环与辉光的数值变化。
+ */
+@media (prefers-reduced-motion: reduce) {
+  .agent-dock__button[data-pulse] {
+    animation: none;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--text-strong) 62%, var(--bg)),
+      0 0 14px color-mix(in srgb, var(--text-strong) 18%, transparent),
+      0 6px 16px color-mix(in srgb, var(--scrim) 70%, transparent);
+  }
+
+  .agent-dock__button:hover,
+  .agent-dock__button[data-pulse]:hover {
+    transform: none;
+    transition: none;
+  }
+}
+
+
+.agent-dock__button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  /* 聚焦永不缩放：键盘读者的位置不该被自己的焦点挤动。 */
+  transform: none;
+  transition: none;
+}
+
+/* 图标外框：尺寸归宿主（外框就是那颗钮），产品只交图/图标。 */
+.agent-dock__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  overflow: hidden;
+}
+
+/* 头像是图片：铺满圆形、按构图取景（脸部略偏上），不当成一张拉伸的方图。 */
+.agent-dock__icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 45%;
+  border-radius: 50%;
+}

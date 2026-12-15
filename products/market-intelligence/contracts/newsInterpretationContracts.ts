@@ -1,4 +1,5 @@
 import type { AnalysisConclusionDirection } from './marketAnalysisContracts'
+import type { NewsAudienceGroups } from './newsAudience'
 
 /**
  * 新闻线（R39 C）的内部契约。
@@ -11,6 +12,18 @@ import type { AnalysisConclusionDirection } from './marketAnalysisContracts'
  * 但不进渲染层。落库映射由 `toSummaryParagraphs(record)` 一个函数完成。
  */
 export type NewsInterpretationStance = 'bullish' | 'bearish' | 'neutral'
+
+/**
+ * 事件发生时间（用户 2026-12-07）：段 1 第二行说的是「新闻里那件事什么时候发生」，
+ * **不是新闻发布时间**——发布时间在原文链接里就有。
+ *
+ * `text` 是从正文里读到的**原文表述**（如「据称在本周四」），必填；`instant` 是能确定换算时
+ * 才给的规范 UTC 时刻（可选）。换算不确定时只留原文——代码不猜。
+ */
+export type NewsInterpretationEventTime = Readonly<{
+  text: string
+  instant?: string
+}>
 export type NewsInterpretationCheckEffect = 'supports' | 'contradicts' | 'unrelated'
 export type NewsInterpretationVerdict = NewsInterpretationCheckEffect
 export type NewsInterpretationGapItem = 'amount' | 'symbol' | 'time' | 'market-data'
@@ -34,6 +47,17 @@ export type NewsInterpretationInvalidation =
   | Readonly<{ refKind: 'fact'; factId: string }>
   | Readonly<{ refKind: 'instant'; at: string }>
 
+/**
+ * 要不要转深评（Chief 2026-12-12 派工；深评选题包的硬前置）。
+ *
+ * 模型只答是/否：答「是」时带一句 ≤20 字理由（超了在落库前截断），答「否」时不带理由；
+ * 答不成是/否（说不清、答别的）就**整个字段缺席**——不编理由、也不默认成「否」。
+ * 转不转、什么时候转由下游（深评选题包）定，这一格只记申猴自己的判断。
+ */
+export type NewsInterpretationDeepReview =
+  | Readonly<{ transfer: true; reason?: string }>
+  | Readonly<{ transfer: false }>
+
 export type NewsInterpretationGap = Readonly<{
   item: NewsInterpretationGapItem
   state: NewsInterpretationGapState
@@ -52,10 +76,19 @@ export type NewsInterpretationRecord = Readonly<{
   what: Readonly<{
     /** 触发这条解读的新闻证据：必须等于快照触发指针的 evidenceRefId。 */
     evidenceRefId: string
+    /**
+     * 「谁」。**新闻线目前恒为空串**（2026-12-12 用户拍定）：模型只答一句「发生了什么」，
+     * 主体就在那句里、也在标题里；不为这一个字段再加一问、多一次调用。
+     * 读侧规则：详情页「这条新闻是什么」一块按 `action` 画，`actor` 空不影响这一块出现；
+     * 别把它当成「数据缺失」去隐藏整块。
+     */
     actor: string
+    /** 「做了什么」——这一块真正上屏的那一句。 */
     action: string
     whyRelated: string
     stance: NewsInterpretationStance
+    /** 正文里事件什么时候发生；正文没写就不给（界面印「新闻未写明事件发生时间」）。 */
+    eventTime?: NewsInterpretationEventTime
   }>
   reading: Readonly<{
     checks: readonly NewsInterpretationCheck[]
@@ -64,17 +97,41 @@ export type NewsInterpretationRecord = Readonly<{
   }>
   outlook: Readonly<{
     direction: AnalysisConclusionDirection
-    /** 第三段正文：方向 → 机制 → 盯什么 → 作废条件。 */
+    /**
+     * 经济影响一句（用户 2026-12-13：第七问，固定三小项——涉及多少钱、影响谁的账本、持续多久）。
+     * 一句话、不写方向、不写读数；模型没写就缺席，不印「未写明」。
+     */
+    economicImpactText?: string
+    /** 第三段正文：**只放传导**（哪个变量、怎么传到价格、多快）；作废条件在 `invalidationText`。 */
     mechanism: string
     watchFor: readonly NewsInterpretationWatchRef[]
+    /**
+     * 作废条件的**原话**（2026-12-12）：`invalidation` 只是快照里的引用，给校验用，读不出句子；
+     * 详情抽屉要单独画「什么情况作废」一块，就得有这一格。模型没写就缺席，不印「未写明」。
+     */
+    invalidationText?: string
     invalidation: NewsInterpretationInvalidation
   }>
+  /**
+   * 缺口。**新闻线目前恒为 `[]`**（2026-12-12）：缺口计算尚未实现，写死空数组。
+   * 所以「空」在这里的意思是**没算**，不是「确实没有缺口」——读侧不得拿它证明「这条没缺口」；
+   * 详情页这一块先不画，等快照能算出「缺哪个域、缺哪条读数」再接上。
+   */
   gaps: readonly NewsInterpretationGap[]
+  /** 要不要转深评：缺席 = 这次没答成是/否（不编、不默认否）。 */
+  deepReview?: NewsInterpretationDeepReview
+  /**
+   * 三小项受众（用户 2026-12-14）：谁最关心 / 谁受损 / 谁受益。
+   *
+   * 从同一问按 `|` 切出来的三段；缺哪项只缺哪项（`无 / 不知道` 记缺席，不写占位）。
+   * `cared` 同时仍是评分库里那个 `audience_tag` 的来源（两处取同一个值，不各算一遍）。
+   */
+  audience?: NewsAudienceGroups
 }>
 
 /** 模型产出的结构化正文之外的部分：身份字段由写入侧补。 */
 export type NewsInterpretationBody = Pick<
-  NewsInterpretationRecord, 'analysisKind' | 'schemaVersion' | 'what' | 'reading' | 'outlook' | 'gaps'
+  NewsInterpretationRecord, 'analysisKind' | 'schemaVersion' | 'what' | 'reading' | 'outlook' | 'gaps' | 'deepReview' | 'audience'
 >
 
 /**

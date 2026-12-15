@@ -1,4 +1,5 @@
 import { extractSseEvents, tryParseJsonChunk } from '../../chat/sseStreamParser'
+import { withModelCallFailureReport } from './providerChatFailureReporting'
 import { buildChatCompletionsUrl } from '../../providers/providerEndpoints'
 import {
   classifyModelLifecycleFailure,
@@ -277,7 +278,7 @@ async function executeTurn(input: {
       ? { providers: providerState.providers.map((provider) => provider.id === runtimeProvider.id ? runtimeProvider : provider) }
       : providerState
     let streamingState = withPending
-    const response = await runProviderChatCompletion({
+    const response = await withModelCallFailureReport({ providerId, modelId: resolveModelReference(agent.model).modelId }, () => runProviderChatCompletion({
       providerState: runtimeProviderState,
       state: withPending,
       agent,
@@ -294,7 +295,7 @@ async function executeTurn(input: {
           data: createRuntimeTextData(partialText)
         })
       }
-    })
+    }))
     const successState = await patchRuntimeAssistantMessage(input.deps, input.session.id, assistantMessageId, {
       status: 'success',
       data: createRuntimeTextData(response.text),
@@ -619,7 +620,6 @@ function extractDeltaText(payload: ChatCompletionStreamChunk): string {
   if (typeof firstChoice?.text === 'string') return firstChoice.text
   return ''
 }
-
 
 
 function normalizeUsage(usage: ChatCompletionUsage | undefined): MessageStats | null {

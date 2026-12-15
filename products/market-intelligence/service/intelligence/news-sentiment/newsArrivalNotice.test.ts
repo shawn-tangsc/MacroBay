@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
 import { describe, expect, it, vi } from 'vitest'
 
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
@@ -5,21 +8,26 @@ import type { NotificationSubmitRequest } from '@platform/notifications/contract
 import { NEWS_ARRIVAL_HEADLINE_LIMIT, readerTimeLabel, renderNewsArrival } from '../../../contracts/newsArrivalSentences'
 import {
   buildNewsArrivalRequest,
+  isNewsArrivalFresh,
   isNewsArrivalWorthNotifying,
+  newsArrivalNoticePolicy,
   notifyNewsArrival,
   type NewsArrivalNoticeInput
 } from './newsArrivalNotice'
 
 /**
- * 判据都来自 R40 需求稿 §1 / §5 / §6：
- * 低重要性 = `strength = 1` 或例行公告；只看强度不看方向；没有判定就不发（这里表现为调用点不给它）；
+ * 到达提醒（R40）的判据：**按量级**（2026-12-13 改）。
+ *
+ * 量级口径落地后，旧的那一位不再由评分写；这里若还读它，提醒会在它停写那天静默消失。
+ * 判据只有 `entersList` 一处（阈值住 `newsSentimentMagnitude`），本文件不写数字、不换算。
+ *
+ * 判据都来自 R40 需求稿 §1 / §5 / §6：低重要性 = 量级不到门槛或例行公告；缺席＝不知道，不发；
  * 动作只到舆情页，所以文案不许出现「查看这条」。
  */
 const BASE: NewsArrivalNoticeInput & { sourceName: string } = {
   itemId: 'item-a',
   headline: 'SEC Approves Spot Ethereum ETF Options',
   sourceName: 'CoinDesk RSS',
-  polarity: 'bullish',
   publishedAt: '2026-10-24T12:00:00.000Z',
   timeZone: 'Asia/Shanghai',
   // 常态：判定发生在发布后一小时，落在 6 小时新鲜窗口内。
@@ -27,42 +35,50 @@ const BASE: NewsArrivalNoticeInput & { sourceName: string } = {
 }
 
 describe('isNewsArrivalWorthNotifying', () => {
-  it('holds back the whole low tier (strength 1 and 2)', () => {
-    // 用户 2026-11-18：≤2 就是低。2 是最容易被写回 1 的边界，所以单独钉一次。
-    expect(isNewsArrivalWorthNotifying({ title: 'A quiet weekend', polarity: 'neutral', strength: 1 })).toBe(false)
-    expect(isNewsArrivalWorthNotifying({ title: 'Ether ETF options approved', polarity: 'bullish', strength: 2 })).toBe(false)
+  it('holds back everything below the list threshold', () => {
+    // 2 是最容易被写回「比门槛少一档」的边界，所以单独钉一次。
+    expect(isNewsArrivalWorthNotifying({ title: 'A quiet weekend', polarity: 'neutral', impactGrade: { score: 1, magnitude: 1 } })).toBe(false)
+    expect(isNewsArrivalWorthNotifying({ title: 'Ether ETF options approved', polarity: 'bullish', impactGrade: { score: 2, magnitude: 2 } })).toBe(false)
   })
 
-  it('lets a story through as soon as strength reaches 3 — the same threshold the phone uses', () => {
-    expect(isNewsArrivalWorthNotifying({ title: 'Ether ETF options approved', polarity: 'bullish', strength: 3 })).toBe(true)
+  it('sends as soon as the magnitude reaches the list threshold', () => {
+    expect(isNewsArrivalWorthNotifying({ title: 'Ether ETF options approved', polarity: 'bullish', impactGrade: { score: 8, magnitude: 3 } })).toBe(true)
+    expect(isNewsArrivalWorthNotifying({ title: 'Ether ETF options approved', polarity: 'bullish', impactGrade: { score: 20, magnitude: 8 } })).toBe(true)
   })
 
   it('judges importance without looking at direction', () => {
-    // 中性但强度高也是「重要但没方向」，读者该知道。
-    expect(isNewsArrivalWorthNotifying({ title: 'Exchange publishes quarterly attestation', polarity: 'neutral', strength: 3 })).toBe(true)
+    // 中性但量级高也是「重要但没方向」，读者该知道。
+    expect(isNewsArrivalWorthNotifying({ title: 'Exchange publishes quarterly attestation', polarity: 'neutral', impactGrade: { score: 12, magnitude: 4 } })).toBe(true)
+  })
+
+  it('says nothing when the magnitude is absent — including a row that only carries the retired score', () => {
+    // 旧行只有已作废的那一位、没有量级：不知道就不弹。不许回落、不许换算。
+    expect(isNewsArrivalWorthNotifying({ title: 'Ether ETF options approved', polarity: 'bullish' })).toBe(false)
+    expect(isNewsArrivalWorthNotifying({ title: 'Ether ETF options approved', polarity: 'bullish', impactGrade: {} })).toBe(false)
+    // 量级越界/非整数＝不知道（契约把「不是 1–10 的整数」判成没值）。
+    expect(isNewsArrivalWorthNotifying({ title: 'Ether ETF options approved', polarity: 'bullish', impactGrade: { magnitude: 12 } })).toBe(false)
   })
 
   it('holds back routine announcements — the existing routine rule decides, not a second one', () => {
-    // 例行公告今天定义在 `strength <= 2` 这一档，所以它本来也落在门槛下面；这条留在这里是因为
-    // 例行规则若放宽档位，门槛不该替它决定——两件事各自有一次判据。
-    expect(isNewsArrivalWorthNotifying({ title: 'OKX to Perform Scheduled Maintenance on the RFQ System', polarity: 'neutral', strength: 2 })).toBe(false)
-    // 同一条标题若是利空的真事故（强度 4），那是新闻、不是例行公告。
-    expect(isNewsArrivalWorthNotifying({ title: 'System maintenance caused a 6-hour outage', polarity: 'bearish', strength: 4 })).toBe(true)
+    // 例行公告：中性 + 例行标题。量级闸已经过了，仍由这条规则压住。
+    expect(isNewsArrivalWorthNotifying({ title: 'OKX to Perform Scheduled Maintenance on the RFQ System', polarity: 'neutral', impactGrade: { score: 12, magnitude: 4 } })).toBe(false)
+    // 同一条标题若是利空的真事故，那是新闻、不是例行公告。
+    expect(isNewsArrivalWorthNotifying({ title: 'System maintenance caused a 6-hour outage', polarity: 'bearish', impactGrade: { score: 12, magnitude: 4 } })).toBe(true)
   })
 })
 
 describe('renderNewsArrival', () => {
-  it('puts the source and the story in the title, and the direction plus the reader-local time in the body', () => {
+  it('puts the source and the story in the title, and only the reader-local time in the body', () => {
     const zh = renderNewsArrival({ ...BASE, locale: 'zh-CN' })!
     expect(zh.title).toBe('CoinDesk RSS · SEC Approves Spot Ethereum ETF Options')
-    // 2026-10-24T12:00Z 在 Asia/Shanghai 是 20:00。
-    expect(zh.body).toBe('偏多 · 10-24 20:00')
+    // 2026-10-24T12:00Z 在 Asia/Shanghai 是 20:00。**方向不外显**：正文里没有偏多/偏空。
+    expect(zh.body).toBe('10-24 20:00')
     expect(zh.reason).not.toBe('')
   })
 
   it('uses the reader’s time zone, not the machine one', () => {
     const tokyo = renderNewsArrival({ ...BASE, locale: 'zh-CN', timeZone: 'Asia/Tokyo' })!
-    expect(tokyo.body).toBe('偏多 · 10-24 21:00')
+    expect(tokyo.body).toBe('10-24 21:00')
   })
 
   it('truncates a long headline but never the source', () => {
@@ -75,7 +91,7 @@ describe('renderNewsArrival', () => {
 
   it('says the time is unknown instead of printing an unformattable one', () => {
     const zh = renderNewsArrival({ ...BASE, publishedAt: 'not-a-time', locale: 'zh-CN' })!
-    expect(zh.body).toBe('偏多 · 时间未知')
+    expect(zh.body).toBe('时间未知')
     expect(readerTimeLabel('not-a-time', 'Asia/Shanghai')).toBe('')
   })
 })
@@ -113,47 +129,59 @@ describe('notifyNewsArrival', () => {
     const submit = vi.fn(async (_request: NotificationSubmitRequest) => {
       throw new Error('runtime down')
     })
-    await expect(notifyNewsArrival(submit, BASE, 4)).resolves.toBeUndefined()
+    await expect(notifyNewsArrival(submit, BASE, { score: 20, magnitude: 8 })).resolves.toBeUndefined()
     expect(submit).toHaveBeenCalledTimes(1)
     expect((submit.mock.calls[0]![0] as NotificationSubmitRequest).eventTypeId).toBe('market-intelligence.news.item-arrived')
   })
 
+  it('sends one notice per item — five stories make five notices, never one merged line', async () => {
+    // PRD §4：每条一弹、不合并。合并成「本轮 N 条」会让点开失去意义。
+    const submit = vi.fn(async (_request: NotificationSubmitRequest): Promise<unknown> => ({ kind: 'accepted', recordId: 'r' }))
+    for (let index = 0; index < 5; index += 1) {
+      await notifyNewsArrival(submit, { ...BASE, itemId: `item-${index}` }, { score: 15, magnitude: 5 })
+    }
+    expect(submit).toHaveBeenCalledTimes(5)
+    const dedupeIds = submit.mock.calls.map((call) => {
+      const request = call[0] as NotificationSubmitRequest
+      return request.dedupeVars.builder === 'template' ? request.dedupeVars.vars.itemId : undefined
+    })
+    expect(new Set(dedupeIds).size).toBe(5)
+  })
+
   it('does nothing at all when no submission point is wired', async () => {
-    await expect(notifyNewsArrival(undefined, BASE, 4)).resolves.toBeUndefined()
+    await expect(notifyNewsArrival(undefined, BASE, { score: 20, magnitude: 8 })).resolves.toBeUndefined()
   })
 })
 
 /**
- * 用户 2026-12-01：桌面提醒按强度分两档。
+ * 用户 2026-11-16 定、2026-12-02 再次纠正：**舆情弹桌面、不进通知中心**。
  *
- * 11-30 那天强度 3 有 88 条、强度 4 只有 17 条——桌面「每条一弹」把平台对这个产品的每日额度
- * 打满，手机推送跟着被折叠。所以强度恰为 3 的那一档改成**只写通知中心、不弹窗**。
- *
- * 判据只有一处（`arrivalDeliveryFor`），这里从**提交出去的事件 id** 反推档位：换一个事件 id
- * 就是换一档，光把强度门槛改回 3 会让下面第一条立刻红。
+ * 判据只有一处：量级过 `entersList` 就走桌面那条事件，否则一条都不提交。
  */
-describe('desktop tiering by strength (2026-12-01)', () => {
+describe('desktop only, never the centre (2026-12-02)', () => {
   const accepted = async (_request: NotificationSubmitRequest): Promise<unknown> => ({ kind: 'accepted', recordId: 'r' })
 
-  it('still pops the desktop for a strong story (strength >= 4)', async () => {
+  it('pops the desktop as soon as the magnitude reaches the list threshold', async () => {
     const submit = vi.fn(accepted)
-    await notifyNewsArrival(submit, BASE, 4)
+    await notifyNewsArrival(submit, BASE, { score: 8, magnitude: 3 })
+    expect(submit).toHaveBeenCalledTimes(1)
     expect((submit.mock.calls[0]![0] as NotificationSubmitRequest).eventTypeId)
       .toBe('market-intelligence.news.item-arrived')
   })
 
-  it('keeps a medium story (strength = 3) out of the desktop and in the centre only', async () => {
+  it('still pops the desktop for a major story', async () => {
     const submit = vi.fn(accepted)
-    await notifyNewsArrival(submit, BASE, 3)
-    expect(submit).toHaveBeenCalledTimes(1)
+    await notifyNewsArrival(submit, BASE, { score: 20, magnitude: 8, sensitivity: 'high' })
     expect((submit.mock.calls[0]![0] as NotificationSubmitRequest).eventTypeId)
-      .toBe('market-intelligence.news.item-arrived-center-only')
+      .toBe('market-intelligence.news.item-arrived')
   })
 
-  it('says nothing at all for the low tier (strength <= 2)', async () => {
+  it('says nothing at all below the threshold, and nothing when the magnitude is absent', async () => {
     const submit = vi.fn(accepted)
-    await notifyNewsArrival(submit, BASE, 2)
-    await notifyNewsArrival(submit, BASE, 1)
+    await notifyNewsArrival(submit, BASE, { score: 2, magnitude: 2 })
+    await notifyNewsArrival(submit, BASE, { score: 1, magnitude: 1 })
+    await notifyNewsArrival(submit, BASE, undefined)
+    await notifyNewsArrival(submit, BASE, {})
     expect(submit).not.toHaveBeenCalled()
   })
 })
@@ -174,7 +202,7 @@ describe('only a freshly published story may ring (six-hour freshness window)', 
       ...BASE,
       publishedAt: '2026-10-24T06:59:59.999Z',
       now: '2026-10-24T13:00:00.000Z'
-    }, 4)
+    }, { score: 20, magnitude: 8 })
     expect(submit).not.toHaveBeenCalled()
   })
 
@@ -185,7 +213,7 @@ describe('only a freshly published story may ring (six-hour freshness window)', 
       itemId: 'item-edge',
       publishedAt: '2026-10-24T07:00:00.000Z',
       now: '2026-10-24T13:00:00.000Z'
-    }, 4)
+    }, { score: 20, magnitude: 8 })
     expect(submit).toHaveBeenCalledTimes(1)
   })
 
@@ -198,7 +226,7 @@ describe('only a freshly published story may ring (six-hour freshness window)', 
         itemId: `item-backlog-${index}`,
         publishedAt: '2026-11-20T09:32:10.513Z',
         now: '2026-11-21T20:49:29.982Z'
-      }, 4)
+      }, { score: 20, magnitude: 8 })
     }
     expect(submit).not.toHaveBeenCalled()
   })
@@ -209,14 +237,42 @@ describe('only a freshly published story may ring (six-hour freshness window)', 
       ...BASE,
       publishedAt: '2026-10-24T13:00:30.000Z',
       now: '2026-10-24T13:00:00.000Z'
-    }, 4)
+    }, { score: 20, magnitude: 8 })
     expect(submit).toHaveBeenCalledTimes(1)
   })
 
   it('refuses to guess when either timestamp is unreadable — fail closed', async () => {
     const submit = vi.fn(accepted)
-    await notifyNewsArrival(submit, { ...BASE, publishedAt: 'not-a-date', now: '2026-10-24T13:00:00.000Z' }, 4)
-    await notifyNewsArrival(submit, { ...BASE, now: 'not-a-date' }, 4)
+    await notifyNewsArrival(submit, { ...BASE, publishedAt: 'not-a-date', now: '2026-10-24T13:00:00.000Z' }, { score: 20, magnitude: 8 })
+    await notifyNewsArrival(submit, { ...BASE, now: 'not-a-date' }, { score: 20, magnitude: 8 })
     expect(submit).not.toHaveBeenCalled()
+  })
+
+  it('keeps the freshness window itself as the only clock rule', () => {
+    expect(newsArrivalNoticePolicy.maximumAgeMs).toBe(6 * 60 * 60 * 1000)
+    expect(isNewsArrivalFresh({ publishedAt: '2026-10-24T07:00:00.000Z', now: '2026-10-24T13:00:00.000Z' })).toBe(true)
+    expect(isNewsArrivalFresh({ publishedAt: '2026-10-24T06:59:00.000Z', now: '2026-10-24T13:00:00.000Z' })).toBe(false)
+  })
+})
+
+/**
+ * 守卫（Chief 2026-12-13 写死）：这个文件里**不许再出现**已作废的那一位、也不许自己写闸门数字。
+ *
+ * 判据必须来自 `entersList`；一旦有人把数字或旧字段写回来，阈值就有了第二份、退役也会被悄悄逆转。
+ */
+describe('arrival judge keeps no second threshold', () => {
+  const source = readFileSync(join(__dirname, 'newsArrivalNotice.ts'), 'utf8')
+  const code = source
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\/\/.*$/gm, '')
+
+  it('does not read the retired score', () => {
+    expect(code).not.toContain('strength')
+    expect(source).not.toContain('strength')
+  })
+
+  it('does not write the gate numbers itself', () => {
+    // 只看代码：字面 3 / 7 / 9 一个都不许有（注释里的年份与日期不在等号/比较/数组里）。
+    expect(code).not.toMatch(/(?<![\d.-])[379](?![\d.-])/u)
   })
 })

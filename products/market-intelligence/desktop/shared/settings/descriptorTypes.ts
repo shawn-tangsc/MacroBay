@@ -23,7 +23,6 @@ import {
   CALENDAR_LANDED_COUNTRY_CODES,
   DEFAULT_CALENDAR_LANDED_COUNTRIES
 } from '../../../contracts/calendarLandedCountries'
-import { DEFAULT_NEWS_PUSH_THRESHOLD } from '../../../contracts/newsSentimentTiers'
 
 /** 六格菜单 id：与 `01-prd-structure.md` 的六格一一对应，顺序一致。 */
 export const SETTING_MENUS = [
@@ -62,7 +61,6 @@ export type SettingOptionsRef =
 
 /** 控件可选项只许来自这里声明的集合，不许在行里手写列表。 */
 export type SettingOptionsSource =
-  | 'news-push-thresholds'
   | 'calendar-reminder-leads'
   | 'calendar-reminder-importance'
   | 'calendar-landed-filter'
@@ -100,7 +98,6 @@ export type PlatformCommandId = (typeof IpcChannels)[keyof typeof IpcChannels]
  * 运行期分不出「引用的 false」和「手写的 false」，所以默认值用类型强制（写字面量编译不过）。
  */
 export const SERVER_DEFAULTS = Object.freeze({
-  newsPushThreshold: DEFAULT_NEWS_PUSH_THRESHOLD,
   'calendarReminder.enabled': DEFAULT_CALENDAR_REMINDER_SETTINGS.enabled,
   'calendarReminder.leadMinutes': DEFAULT_CALENDAR_REMINDER_SETTINGS.leadMinutes,
   'calendarReminder.importance': DEFAULT_CALENDAR_REMINDER_SETTINGS.importance,
@@ -191,7 +188,6 @@ export type SettingOption = Readonly<{ value: string | number }>
  */
 export const SETTING_OPTION_SETS: Readonly<Record<SettingOptionsSource, readonly SettingOption[]>> = Object.freeze({
   // 顺序跟页面那颗 `Segmented` 一致（高 / 中 / 低，`03-fields` 同序）：换了顺序 DOM 就变了。
-  'news-push-thresholds': Object.freeze([{ value: 'high' }, { value: 'medium' }, { value: 'low' }]),
   'calendar-reminder-leads': Object.freeze(CALENDAR_REMINDER_LEAD_MINUTES.map((value) => ({ value }))),
   'calendar-reminder-importance': Object.freeze([{ value: 'high' }, { value: 'medium' }, { value: 'low' }]),
   'calendar-landed-filter': Object.freeze([{ value: 'surprise-only' }, { value: 'also-matched' }]),

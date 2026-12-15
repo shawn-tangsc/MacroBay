@@ -13,13 +13,13 @@ const run = (overrides: Record<string, unknown> = {}) => ({
 
 it('states its version and the codes it can explain', () => {
   expect(triggerStatusPolicy.version).toBe('marketAnalysisTriggerStatusPolicy.v1')
-  expect(Object.values(triggerStatusPolicy.explainableReasonCodes)).toContain('interval-active')
+  expect(Object.values(triggerStatusPolicy.explainableReasonCodes)).toContain('sentiment-stale')
   // Every slot the gate can be asked about, plus the historical startup key, which stays
   // explainable so rows recorded under it keep their line after the schedule replaced that path.
   expect(triggerStatusPolicy.explainableTriggerKeys).toEqual([
     'calendar.refresh', 'schedule.asia.open', 'schedule.europe.open', 'schedule.us.open', 'startup.refresh'
   ])
-  for (const code of ['session-slot-asia', 'session-slot-europe', 'session-slot-us', 'schedule-reserve-exhausted']) {
+  for (const code of ['session-slot-asia', 'session-slot-europe', 'session-slot-us']) {
     expect(Object.values(triggerStatusPolicy.explainableReasonCodes)).toContain(code)
   }
   expect(Object.isFrozen(triggerStatusPolicy)).toBe(true)
@@ -99,14 +99,49 @@ it('explains a module signal run from its own ledger row, by prefix', () => {
   // signal's run loses its line and the timeline shows a reason-less analysis.
   const key = 'signal.open-interest.oi-liquidation-proxy'
   const signalRun = run({ triggerKey: key, queuedAt: '2026-11-03T02:07:00.000Z', completedAt: '2026-11-03T02:08:00.000Z' })
+  // 规则 id 从触发键第三段取：`signalBasis` 让那一行能说出「哪条规则」（用户名由渲染层给）。
   expect(projectTriggerStatus([row({ triggerKey: key, reasonCode: 'signal-high-triggered', decision: 'queued', createdAt: '2026-11-03T02:07:00.000Z' })], signalRun, TIME_ZONE))
-    .toEqual({ triggerKey: key, reasonCode: 'signal-high-triggered', decidedAt: '2026-11-03T02:07:00.000Z' })
+    .toEqual({
+      triggerKey: key, reasonCode: 'signal-high-triggered', decidedAt: '2026-11-03T02:07:00.000Z',
+      // 这一行没有证据：只给规则 id，读数留空——绝不补一个看起来合理的数。
+      signalBasis: { ruleId: 'oi-liquidation-proxy', readings: [] }
+    })
   // A skipped signal explains the non-run too: that is the reader's "why was this not analysed".
-  expect(projectTriggerStatus([row({ triggerKey: key, reasonCode: 'hour-budget-exhausted', decision: 'skipped', createdAt: '2026-11-03T02:06:00.000Z' })], signalRun, TIME_ZONE)?.reasonCode)
-    .toBe('hour-budget-exhausted')
+  expect(projectTriggerStatus([row({ triggerKey: key, reasonCode: 'sentiment-stale', decision: 'skipped', createdAt: '2026-11-03T02:06:00.000Z' })], signalRun, TIME_ZONE)?.reasonCode)
+    .toBe('sentiment-stale')
   // A key outside the registry stays unexplained: the prefix is the only thing added.
   const unknown = run({ triggerKey: 'future.unknown.key' })
   expect(projectTriggerStatus([row({ triggerKey: 'future.unknown.key' })], unknown, TIME_ZONE)).toBeNull()
+})
+
+it('says which rule fired, on which data day, with the readings it wrote — never a made-up number', () => {
+  const key = 'signal.etf-flows.etf-flow-anomaly'
+  const signalRun = run({ triggerKey: key, queuedAt: '2026-12-07T06:25:00.000Z', completedAt: null })
+  // 账本行的证据：一条信号（数据日 12-04）+ 两个读数 + 两个覆盖率数（覆盖率不是读数）。
+  const evidenceJson = JSON.stringify({
+    signalCount: 1,
+    signals: [{
+      severity: 'medium', observedAt: '2026-12-04T00:00:00.000Z',
+      window: { unit: 'trading-days', amount: 3, upperBoundMs: null },
+      values: { netFlowUsd: -480_000_000, percent: -0.12, coveredDays: 3, requiredDays: 3 },
+      moduleId: 'etf-flows', ruleId: 'etf-flow-anomaly', asset: 'btc'
+    }]
+  })
+  const basis = projectTriggerStatus(
+    [row({ triggerKey: key, reasonCode: 'signal-medium-triggered', decision: 'queued', createdAt: '2026-12-07T06:25:00.000Z', evidenceJson })],
+    signalRun, TIME_ZONE
+  )?.signalBasis
+  // 规则 id 从触发键第三段取；数据日是信号自己的（ETF 交易日），不是扫描时刻。
+  expect(basis?.ruleId).toBe('etf-flow-anomaly')
+  expect(basis?.dataDay).toBe('2026-12-04')
+  expect(basis?.readings).toEqual([{ key: 'netFlowUsd', value: -480_000_000 }, { key: 'percent', value: -0.12 }])
+
+  // 证据读不出来：只给规则 id，读数留空——绝不补一个看起来合理的数。
+  const unreadable = projectTriggerStatus(
+    [row({ triggerKey: key, reasonCode: 'signal-medium-triggered', decision: 'queued', createdAt: '2026-12-07T06:25:00.000Z', evidenceJson: 'not-json' })],
+    signalRun, TIME_ZONE
+  )?.signalBasis
+  expect(unreadable).toEqual({ ruleId: 'etf-flow-anomaly', readings: [] })
 })
 
 it('registers every reason a signal decision can carry, so the timeline can translate it', () => {

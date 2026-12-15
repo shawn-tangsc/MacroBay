@@ -10,14 +10,11 @@ import type { SettingDescriptor } from '../../shared/settings/descriptorTypes'
 import { settingRegistry } from '../../shared/settings/registry'
 import { SettingField } from '../../shared/settings/SettingField'
 import { CalendarDetail } from './calendarDetail'
-import { NewsPushThresholdRow } from './newsPushThresholdRow'
 import { SettingsInfo } from './settingsRow'
 import { TestNotificationButton } from './testNotificationButton'
 import { intelligenceNotificationText } from './text'
 import { useCalendarReminderSettings } from './useCalendarReminderSettings'
 import { INTELLIGENCE_CHANNEL_EVENT_ROWS, useChannelEventSettings } from './useChannelEventSettings'
-import { useNewsPushOutletSwitch } from './useNewsPushOutletSwitch'
-import { useNewsPushThreshold } from './useNewsPushThreshold'
 import { useNotificationLayout } from './useNarrowWindow'
 import { useSurfaceSelection } from './useSurfaceSelection'
 
@@ -57,8 +54,7 @@ const STATUS_WORD_KEY: Readonly<Record<'on' | 'off' | 'unreadable' | 'loading', 
 
 const SWITCH_DESCRIPTOR_BY_ITEM: Readonly<Record<Exclude<ItemKey, 'calendar'>, string>> = {
   signal: 'setting:notifications.channel-event.signal-triggered',
-  briefing: 'setting:notifications.channel-event.briefing-ready',
-  sentiment: 'setting:notifications.push-outlet'
+  briefing: 'setting:notifications.channel-event.briefing-ready'
 }
 
 const ROW_CLASS = 'intelligence-notification-form-row'
@@ -85,7 +81,6 @@ export function itemForFocus(focusEntityId: string | null | undefined): ItemKey 
 
 export const MIGRATED_SETTING_KEYS: readonly string[] = [
   ...Object.values(SWITCH_DESCRIPTOR_BY_ITEM),
-  'setting:notifications.push-threshold',
   'setting:notifications.surfaces',
   'setting:notifications.calendar.enabled',
   'setting:notifications.calendar.lead',
@@ -103,8 +98,6 @@ export function NotificationPageScreen({ focusEntityId }: Readonly<{
   const text = intelligenceNotificationText[language]
   const resolveText = (key: string): string => text[key] ?? ''
   const { status, values, savingEventId, failedEventIds, channelReady, reload, toggle } = useChannelEventSettings()
-  const outlet = useNewsPushOutletSwitch()
-  const threshold = useNewsPushThreshold()
   const reminder = useCalendarReminderSettings()
   const surfaces = useSurfaceSelection(CALENDAR_GROUP_EVENT_ID)
   const [selected, setSelected] = useState<ItemKey>(() => itemForFocus(focusEntityId))
@@ -118,7 +111,7 @@ export function NotificationPageScreen({ focusEntityId }: Readonly<{
       return reminder.value.enabled ? 'on' : 'off'
     }
     const row = ROW_BY_ITEM[key]
-    const enabled = row.control === 'outlet' ? outlet.enabled : values[row.eventId] ?? true
+    const enabled = values[row.eventId] ?? true
     return enabled ? 'on' : 'off'
   }
 
@@ -184,9 +177,9 @@ export function NotificationPageScreen({ focusEntityId }: Readonly<{
 
   const switchRow = (key: Exclude<ItemKey, 'calendar'>): ReactElement => {
     const row = ROW_BY_ITEM[key]
-    const enabled = row.control === 'outlet' ? outlet.enabled : values[row.eventId] ?? true
-    const saving = row.control === 'outlet' ? outlet.saving : savingEventId === row.eventId
-    const failed = row.control === 'outlet' ? outlet.saveFailed : failedEventIds.has(row.eventId)
+    const enabled = values[row.eventId] ?? true
+    const saving = savingEventId === row.eventId
+    const failed = failedEventIds.has(row.eventId)
     return <SettingField
       busy={saving}
       controlWrapperClassName={CONTROL_CLASS}
@@ -194,8 +187,7 @@ export function NotificationPageScreen({ focusEntityId }: Readonly<{
       descriptor={descriptorOf(SWITCH_DESCRIPTOR_BY_ITEM[key])}
       labelTextClassName={LABEL_TEXT_CLASS}
       onChange={(next) => {
-        if (row.control === 'outlet') outlet.setEnabled(next === true)
-        else toggle(row.eventId, next === true)
+        toggle(row.eventId, next === true)
       }}
       resolveOptionLabel={() => ''}
       resolveText={resolveText}
@@ -205,15 +197,6 @@ export function NotificationPageScreen({ focusEntityId }: Readonly<{
     >
       {failed
         ? <span className="intelligence-notification-form-note" role="status">{text['pages.intelligence.notification.saveFailed'] ?? ''}</span>
-        : null}
-      {key === 'sentiment'
-        ? <TestNotificationButton
-          channelReady={channelReady}
-          disabled={!enabled}
-          kind="sentiment"
-          labelKey="pages.intelligence.notification.test.sentiment"
-          resolveText={resolveText}
-        />
         : null}
     </SettingField>
   }
@@ -241,14 +224,6 @@ export function NotificationPageScreen({ focusEntityId }: Readonly<{
     />
     : <SettingsSection title={itemName(selected)}>
       {switchRow(selected)}
-      {selected === 'sentiment'
-        ? <NewsPushThresholdRow
-          last
-          resolveText={resolveText}
-          state={threshold}
-          text={text}
-        />
-        : null}
     </SettingsSection>
 
   return shell(<>

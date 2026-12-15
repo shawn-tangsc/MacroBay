@@ -46,13 +46,11 @@ describe('the events this product signs off without a centre record', () => {
       ).toBe(true)
     }
     expect(omitted.map((entry) => entry.id)).toContain('market-intelligence.news.item-arrived')
-    expect(omitted.map((entry) => entry.id)).toContain('market-intelligence.sentiment.alert')
   })
 
-  it('sends the arriving news to the desktop only, and the intensity alert to the phone only', () => {
-    // 两条各只说一件事：桌面那条不进手机，手机那条不进桌面。改档要连用户口径一起改。
+  it('sends the arriving news to the desktop only', () => {
+    // 只桌面、不进手机、不进中心。改档要连用户口径一起改。
     expect(catalog.get('market-intelligence.news.item-arrived')?.approvedDisruptionLevels).toEqual(['desktop'])
-    expect(catalog.get('market-intelligence.sentiment.alert')?.approvedDisruptionLevels).toEqual(['channel'])
   })
 
   it('keeps the conclusion and the failure in the centre, so a narrowing cannot quietly drop them', () => {

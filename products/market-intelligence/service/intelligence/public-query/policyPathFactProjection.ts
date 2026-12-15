@@ -90,6 +90,20 @@ export function projectPolicyPath(
         suffix: `${reading.meetingDate}-change-24h`
       })
     }
+    /*
+     * 整条分布挪了多少（bp，滚动 24 小时）。subject 是 `fomc` 而不是某一个桶：它是五桶的加权合成，
+     * 不属于其中任何一桶——挂在胜出的那桶上会让人以为「这一个结果的赔率动了 8bp」。
+     *
+     * 缺席时**不写 0、不写一句「没动」**：那是「还没读到 24 小时前的分布」，与「分布没挪」是两件
+     * 事，读者据前者知道该等，据后者会得到一个错误的事实。
+     */
+    if (probability.expectationChange24hBp !== undefined) {
+      add({
+        metric: METRICS.expectationChange24h, subject: 'fomc', value: probability.expectationChange24hBp, unit: 'bp',
+        observedAt: probability.asOf, sourceUrl: probabilityUrl ?? POLICY_PATH_SOURCE_URLS.polymarket,
+        suffix: `${reading.meetingDate}-expectation-change-24h`
+      })
+    }
   }
   add({
     metric: METRICS.nextMeetingDate, subject: 'fomc', value: reading.meetingDate, unit: null,

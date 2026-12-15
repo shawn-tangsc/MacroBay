@@ -21,6 +21,13 @@ export type MacroMetricKind =
   | 'treasury-yield'
   | 'dollar'
   | 'rate'
+  /**
+   * 信用利差与波动率各占一个值（用户 2026-12-12 批的三条领先读数）：
+   * 利差和收益率、美元不是同一种东西（单位、读法、阈值都不同），塞进 `rate` 或 `dollar`
+   * 只会让下游按「利率」解释一个 300bp 的信用利差。
+   */
+  | 'credit-spread'
+  | 'volatility'
 
 export type MacroComparisonBasis =
   | 'actual-vs-forecast'
@@ -219,10 +226,82 @@ export const FRED_MACRO_SERIES: MacroSeriesDefinition[] = [
     comparisonBasis: 'period-change',
     frequency: 'daily',
     unit: 'percent'
-  }
+  },
+  /**
+   * 三条领先读数 + 两个流动性观察（用户 2026-12-12 批准，走已注册的 FRED，不新增源）。
+   *
+   * **许可限制（重要，别把原始序列对外分发）**：
+   * - `BAMLH0A0HYM2` / `BAMLC0A0CM` 是 ICE BofA 的指数，FRED 上只保留近三年；使用时须署名
+   *   ICE Data Indices, LLC，**不得再分发原始序列**——本地展示（本机界面、本机分析）可以。
+   * - `VIXCLS` 是 CBOE 的收盘价，须署名 Cboe Global Markets；同样只在本机展示，不再分发。
+   * - `DEXJPUS` / `RRPONTSYD` 无额外限制。
+   * 本地只落「日频收盘」的点值，不落 ICE/CBOE 的完整原始文档。
+   */
+  {
+    key: 'HY_CREDIT_SPREAD',
+    providerSeriesId: 'BAMLH0A0HYM2',
+    metricName: 'US High Yield Option-Adjusted Spread',
+    metricKind: 'credit-spread',
+    comparisonBasis: 'period-change',
+    frequency: 'daily',
+    unit: 'percent'
+  },
+  {
+    key: 'IG_CREDIT_SPREAD',
+    providerSeriesId: 'BAMLC0A0CM',
+    metricName: 'US Corporate Investment Grade Option-Adjusted Spread',
+    metricKind: 'credit-spread',
+    comparisonBasis: 'period-change',
+    frequency: 'daily',
+    unit: 'percent'
+  },
+  {
+    key: 'VIX_CLOSE',
+    providerSeriesId: 'VIXCLS',
+    metricName: 'CBOE Volatility Index Close',
+    metricKind: 'volatility',
+    comparisonBasis: 'period-change',
+    frequency: 'daily',
+    unit: 'index'
+  },
+  {
+    key: 'USD_JPY',
+    providerSeriesId: 'DEXJPUS',
+    metricName: 'Japanese Yen to USD Spot Rate',
+    metricKind: 'dollar',
+    comparisonBasis: 'period-change',
+    frequency: 'daily',
+    unit: 'jpy-per-usd'
+  },
+  /**
+   * 隔夜逆回购：**不是 TGA 的重复**。TGA 是财政部在美联储的账户余额，RRP 是美联储逆回购工具的
+   * 存量，准备金 ≈ 资产负债表 − TGA − RRP，三者各是一腿；少一条就解释不了流动性去哪了。
+   */
+  {
+    key: 'REVERSE_REPO_BALANCE',
+    providerSeriesId: 'RRPONTSYD',
+    metricName: 'Overnight Reverse Repurchase Agreements',
+    metricKind: 'liquidity',
+    comparisonBasis: 'period-change',
+    frequency: 'daily',
+    unit: 'billions-usd'
+  },
 ]
 
-/** Treasury Fiscal Data filtered endpoints (doc 19). */
+/**
+ * Treasury Fiscal Data filtered endpoints (doc 19).
+ *
+ * 实测（2026-12-13）：数据集已从 `/v1/accounting/od/*` 迁到 Daily Treasury Statement 的
+ * `/v1/accounting/dts/*`；旧路径整条 404，旧过滤条件 `account_type:eq:Treasury General Account`
+ * 在真实响应里匹配 0 行（现在的行名带后缀）。这里只保留卡片要读的一条：TGA 每日收盘余额。
+ *
+ * 一个端点、一个过滤条件：Fiscal Data 只认一个 `filter` 参数（重复传要 AND 的条件要用逗号连写），
+ * 所以「只取收盘行」必须写在过滤条件里，不能靠排序后取第一条——同一天还有 Opening / Deposits /
+ * Withdrawals 三行，按日期取第一条会拿到开盘数。
+ *
+ * 取 400 行（约一年半）而不是最新几行：与 FRED 那批日频收盘同一理由——窗口就是这条序列的价值，
+ * 缺的一天照旧没有行，不补 0。
+ */
 export const TREASURY_MACRO_ENDPOINTS: MacroTreasuryEndpointDefinition[] = [
   {
     key: 'US_TGA_BALANCE',
@@ -230,41 +309,14 @@ export const TREASURY_MACRO_ENDPOINTS: MacroTreasuryEndpointDefinition[] = [
     metricKind: 'liquidity',
     comparisonBasis: 'period-change',
     frequency: 'daily',
-    unit: 'millions-usd',
-    path: 'v1/accounting/od/operating_cash_balance',
-    fields: ['record_date', 'account_type', 'close_today_bal'],
-    filters: ['account_type:eq:Treasury General Account'],
+    // 用户 2026-12-13 定：落库用 USD 原始金额，不在序列里预先折成百万/十亿。
+    unit: 'usd',
+    path: 'v1/accounting/dts/operating_cash_balance',
+    fields: ['record_date', 'account_type', 'open_today_bal', 'close_today_bal'],
+    filters: ['account_type:eq:Treasury General Account (TGA) Closing Balance'],
     sort: '-record_date',
-    pageSize: 10,
+    pageSize: 400,
     valueField: 'close_today_bal'
-  },
-  {
-    key: 'US_TGA_DEPOSITS',
-    metricName: 'Treasury General Account Deposits',
-    metricKind: 'liquidity',
-    comparisonBasis: 'period-change',
-    frequency: 'daily',
-    unit: 'millions-usd',
-    path: 'v1/accounting/od/deposits_withdrawals_operating_cash',
-    fields: ['record_date', 'account_type', 'transaction_type', 'transaction_today_amt'],
-    filters: ['account_type:eq:Treasury General Account', 'transaction_type:eq:Deposits'],
-    sort: '-record_date',
-    pageSize: 20,
-    valueField: 'transaction_today_amt'
-  },
-  {
-    key: 'US_TGA_WITHDRAWALS',
-    metricName: 'Treasury General Account Withdrawals',
-    metricKind: 'liquidity',
-    comparisonBasis: 'period-change',
-    frequency: 'daily',
-    unit: 'millions-usd',
-    path: 'v1/accounting/od/deposits_withdrawals_operating_cash',
-    fields: ['record_date', 'account_type', 'transaction_type', 'transaction_today_amt'],
-    filters: ['account_type:eq:Treasury General Account', 'transaction_type:eq:Withdrawals'],
-    sort: '-record_date',
-    pageSize: 20,
-    valueField: 'transaction_today_amt'
   }
 ]
 

@@ -90,8 +90,14 @@ describe('同一发布改排期：冻结首排期、更新显示排期', () => {
     ensureCalendarStandardTables(database)
     // 旧版本写进去的行：没有 source_release_id
     write(database, [rowOf({ sourceReleaseId: undefined })])
+    /**
+     * **2026-12-09 起**：同码同期「同值换排期」的重发不再插第二行（停靠成 duplicate）。
+     * 这条用例验的是**旧行无判别器**那一档，所以让这一笔的值真的不同（终值/修订）——
+     * 那才是「新行 + 计数」该管的形状；同值的重发另有闸门用例。
+     */
     const counts = write(database, [rowOf({
       scheduledDate: '2026-11-20',
+      actual: '52',
       sourceEventId: narwhalStandardSourceEventId({
         countryCode: 'USA', metricKey: METRIC, periodKey: PERIOD, firstScheduledDate: '2026-11-20'
       })

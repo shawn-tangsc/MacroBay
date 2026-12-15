@@ -22,11 +22,21 @@ export const DIAGNOSTIC_LOG_FIELDS = [
   'step',
   'language',
   'count',
+  'channelId',
+  'state',
+  'attemptId',
   'operation',
   'headOperation',
   'elapsedMs',
   'waitedMs',
   'states',
+  // 2026-12-07「手机上显示兜底句」：这一组是**推送体对账**用的，不含凭据/路径；
+  // preview 各截 40 字（见 `push-payload` 的注释），只为回答「发给读者的是哪一份」。
+  'source',
+  'pickedLanguage',
+  'blockedBy',
+  'titlePreview',
+  'bodyPreview',
   'at'
 ] as const satisfies readonly Exclude<keyof NotificationDiagnosticsEntry, 'code' | 'level'>[]
 

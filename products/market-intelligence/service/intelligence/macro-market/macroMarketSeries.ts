@@ -83,6 +83,55 @@ export const macroMarketRatesSeries: Readonly<Record<string, string>> = Object.f
   Object.fromEntries(macroRateSeriesRegistry.map((entry) => [entry.providerSeriesId, entry.series]))
 )
 
+/**
+ * 日频「非曲线」读数（用户 2026-12-12 批准）：信用利差、波动率、日元、隔夜逆回购。
+ *
+ * 与 `macroMarketRatesSeries` 分开表：那 19 条是**曲线**（名义/实际/通胀预期，按期限排），
+ * 这几条不是期限，混进曲线表会让「收益率曲线」多出四条不是它的线。
+ * 名字仍用品种：`hy-credit-spread` / `ig-credit-spread` / `vix` / `usd-jpy` / `reverse-repo`。
+ */
+export const macroMarketDailySeries = Object.freeze({
+  /** 与资金面 `FundsLeadReadingId` 同名：消费方按这四个 id 取，不另起一套。 */
+  BAMLH0A0HYM2: 'credit-spread-hy',
+  BAMLC0A0CM: 'credit-spread-ig',
+  VIXCLS: 'vix',
+  /**
+   * **不能叫 `usd-jpy`**：分钟线采集按品种生成序列名（`seriesIdForSymbol('USD/JPY')` → `usd-jpy`），
+   * 那个 id 已经在写 15 分钟 bar。日频官方收盘与盘中 bar 是两个事实，混进一个序列会把两种时间刻度
+   * 画进同一条线；这里用 `usd-jpy-official`，等资金面定「哪条算 USD/JPY 的读数」再决定要不要合并。
+   */
+  DEXJPUS: 'usd-jpy-official',
+  RRPONTSYD: 'reverse-repo'
+} as const)
+
+/** 品种名 → 单位：读取口按它给读者带单位，不让每个调用点各自记一份。 */
+export const macroMarketDailySeriesUnits: Readonly<Record<string, string>> = Object.freeze({
+  'credit-spread-hy': 'percent',
+  'credit-spread-ig': 'percent',
+  vix: 'index',
+  'usd-jpy-official': 'jpy-per-usd',
+  'reverse-repo': 'billions-usd'
+})
+
+/**
+ * 财政部每日报表的日频收盘（不经 FRED）：`US_TGA_BALANCE` → 品种名 `tga`。
+ *
+ * 为什么单独一张映射：`macroMarketDailySeries` 的键是 **FRED 的序列代码**，FRED 的整窗出口按它
+ * 反查品种名；把财政部的键混进去，等于让 FRED 的解析器认识一个它永远收不到的代码。单位也与那批
+ * FRED 序列不同——这里是 USD 原始金额（用户 2026-12-13 定），不是百万/十亿。
+ */
+export const macroMarketTreasurySeries = Object.freeze({
+  US_TGA_BALANCE: 'tga'
+} as const)
+
+export const macroMarketTreasurySeriesUnits: Readonly<Record<string, string>> = Object.freeze({
+  tga: 'usd'
+})
+
+export const macroMarketDailySeriesIds: readonly string[] = Object.freeze(Object.values(macroMarketDailySeries))
+
+export const macroMarketTreasurySeriesIds: readonly string[] = Object.freeze(Object.values(macroMarketTreasurySeries))
+
 export const macroMarketBarSeriesIds: readonly string[] = Object.freeze(Object.values(macroMarketBarSeries))
 
 export const macroMarketRatesSeriesIds: readonly string[] = Object.freeze(

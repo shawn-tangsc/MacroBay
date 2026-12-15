@@ -1,5 +1,7 @@
 import { getIntelligenceService } from '../ipc/registerIntelligenceIpc'
 import { intelligenceAgentCapabilities } from './capabilityCatalog'
+import { canonicalAsOfOf } from './readAsOfNormalization'
+import { readCrossAssetFailure } from '../public-query/crossAssetFailureReason'
 import type { IntelligenceModule } from '../intelligenceModule'
 import type { CapabilityDomain } from './capabilityTypes'
 import { projectTimelineRow } from './projections'
@@ -26,7 +28,8 @@ export {
 } from './readCalendarHandlers'
 export {
   handleQueryNewsSentiment,
-  handleGetNewsSentimentItem
+  handleGetNewsSentimentItem,
+  handleGetNewsMaterial
 } from './readNewsHandlers'
 
 export async function handleGetIntelligenceTimeline(
@@ -134,26 +137,40 @@ export async function handleGetCrossAssetSnapshot(
   input: unknown,
   deps: ReadHandlerDeps
 ): Promise<unknown> {
-  const { range, asOf } = (input ?? {}) as CrossAssetInput
+  const { range } = (input ?? {}) as CrossAssetInput
   const interfaceStatus = await readCrossAssetInterface(deps)
-  // This reader wants the window's own point-in-time view; it is not the brief's late-data path.
-  const askedAsOf = asOf ?? new Date().toISOString()
+  /**
+   * 工具面收任意 RFC3339（模型常传 `2026-12-14 00:13`、`+08:00`），跨资产查询只认规范 UTC 毫秒形式——
+   * 原样往下传会被 `parseCrossAssetInput` 当场拒成 `invalid-query`，于是**三个窗口一起**变成读不到
+   * （2026-12-13 真机那次）。规范化只调一处（`canonicalAsOfOf`，能力层已有）。
+   */
+  const rawAsOf = (input as { asOf?: unknown } | null)?.asOf
+  const askedAsOf = rawAsOf === undefined ? new Date().toISOString() : canonicalAsOfOf(input)
+  // 给了时刻却解析不出来：具名拒绝。退回「读不到」会让模型自己猜原因，也让下一层分不清是谁的错。
+  if (askedAsOf === undefined) throw new Error('cross-asset-invalid-as-of')
   const snapshot = await deps.intelligenceModule.publicQueryService.queryCrossAssetSnapshot({
     range,
     asOf: askedAsOf,
     // This reader has no late-data grace: what the window end knew is what it reports.
     knowledgeAt: askedAsOf
   })
-  // Even an unavailable snapshot carries the channel state; otherwise the model can only guess
-  // whether there is no data or the interface never ran.
+  /**
+   * **每个窗口各自一个 state**（用户 2026-12-13）：这一条回答只属于 `range` 指的那一个窗口，
+   * 失败也不许把另外两个窗口说成不可用——所以把窗口名一起交出去，读侧不会把一次失败读成三窗全灭。
+   *
+   * 失败原因按窗口给出：`not-wired`（没接线）/ `threw:<code>`（查询抛错，如 `threw:invalid-query`）/
+   * `rejected:<field>`（契约拒绝）。有了它，「当时传的是本地格式」这类根因才拿得到直证。
+   */
   if (!snapshot) {
     return {
       state: 'unavailable',
+      window: range,
+      reason: readCrossAssetFailure() ?? 'unknown',
       interface: interfaceStatus,
       caveats: ['cross-asset-snapshot-unavailable']
     }
   }
-  return { state: 'available', snapshot, interface: interfaceStatus, caveats: [] }
+  return { state: 'available', window: range, snapshot, interface: interfaceStatus, caveats: [] }
 }
 
 export async function handleGetDashboardFeedStatus(
@@ -212,6 +229,36 @@ export async function handleGetLatestConclusion(
 }
 
 /**
+ * 一行读数「为什么没有值」→ 读者面能用的**一个**具名码 + 来源（用户 2026-12-13）。
+ *
+ * 为什么在这一层换：`buildMarketPulseRows` 那三行共用 `query-failed`（`contracts/marketPulse.ts` 的
+ * `failed()`），契约是日报与看板共读的，改它要连带六处；而模型念给读者听的是**工具输出**，
+ * 所以在这一层把笼统码换成逐行具名码，`query-failed` 就再没有机会从模型嘴里上屏。
+ *
+ * `capital-gate` 原样保留：它是「前置条件没满足」（资金面那一步没读到），不是「这一行的源没数据」，
+ * 两者对读者的动作不同——一个去查资金面，一个去查这一行自己的源。
+ */
+export type DailyPulseFailure = Readonly<{ code: string; source: string }>
+
+const PULSE_SOURCE_BY_ROW: Readonly<Record<string, Readonly<{ code: string; source: string }>>> = Object.freeze({
+  'fear-greed': { code: 'fear-greed-read-failed', source: 'fear-greed-index' },
+  'funding-btc': { code: 'funding-rate-read-failed', source: 'funding-rate-history' },
+  'funding-eth': { code: 'funding-rate-read-failed', source: 'funding-rate-history' },
+  stablecoin: { code: 'stablecoin-read-failed', source: 'stablecoin-supply' },
+  'etf-btc': { code: 'etf-read-failed', source: 'etf-flows' },
+  'etf-eth': { code: 'etf-read-failed', source: 'etf-flows' }
+})
+
+export function dailyPulseFailureOf(row: Readonly<{ id: string; reason?: string }>): DailyPulseFailure | undefined {
+  if (row.reason === undefined) return undefined
+  if (row.reason === 'capital-gate') return Object.freeze({ code: 'capital-gate', source: 'capital-conditions' })
+  if (row.reason === 'not-collected') return Object.freeze({ code: 'not-collected', source: PULSE_SOURCE_BY_ROW[row.id]?.source ?? 'unknown' })
+  // `query-failed` 与 `etf-unavailable` 都换成这一行自己的码；表外的行不许退回笼统码。
+  const named = PULSE_SOURCE_BY_ROW[row.id]
+  return named === undefined ? undefined : Object.freeze({ ...named })
+}
+
+/**
  * The agent's view of today's readings. It is deliberately not the document service: this tool
  * never generates, writes or fetches; it reads what the existing queries can answer at `asOf`.
  */
@@ -219,8 +266,10 @@ export async function handleGetDailyPulse(
   input: unknown,
   deps: ReadHandlerDeps
 ): Promise<unknown> {
-  const asOf = (input as { asOf?: unknown } | null)?.asOf
-  if (typeof asOf !== 'string' || !Number.isFinite(Date.parse(asOf))) throw new Error('daily-pulse-invalid-as-of')
+  // 工具面收任意 RFC3339（模型常传 `+08:00`），下面三个读口只认 UTC 毫秒形式：
+  // 不在这里换一次，合法的时间写法会一路变成「六行全读不到」。
+  const asOf = canonicalAsOfOf(input)
+  if (asOf === undefined) throw new Error('daily-pulse-invalid-as-of')
   const module = deps.intelligenceModule
   const [fearGreed, funding, capital, news, profiles] = await Promise.all([
     readOr(() => module.publicQueryService.queryFearGreedSnapshot({ asOf }), {
@@ -242,18 +291,22 @@ export async function handleGetDailyPulse(
     funding,
     capital
   })
-  const readings = rows.map((row) => Object.freeze({
-    id: row.id,
-    group: row.id === 'fear-greed' ? 'sentiment' as const : 'funds' as const,
-    labelKey: row.labelKey,
-    state: row.state,
-    value: row.value,
-    change: row.change,
-    ...(row.changeReason ? { changeReason: row.changeReason } : {}),
-    window: row.window,
-    observedAt: row.observedAt,
-    ...(row.reason ? { reason: row.reason } : {})
-  }))
+  const readings = rows.map((row) => {
+    // 每一行给自己的失败码与来源：笼统的 `query-failed` 不许出这一层（用户 2026-12-13）。
+    const failure = dailyPulseFailureOf(row)
+    return Object.freeze({
+      id: row.id,
+      group: row.id === 'fear-greed' ? 'sentiment' as const : 'funds' as const,
+      labelKey: row.labelKey,
+      state: row.state,
+      value: row.value,
+      change: row.change,
+      ...(row.changeReason ? { changeReason: row.changeReason } : {}),
+      window: row.window,
+      observedAt: row.observedAt,
+      ...(failure === undefined ? {} : { reason: failure.code, source: failure.source })
+    })
+  })
   const hasValue = readings.some((row) => row.state === 'available' || row.state === 'stale')
   const hasGap = readings.some((row) => row.state === 'unavailable' || row.state === 'source-disabled')
   return Object.freeze({

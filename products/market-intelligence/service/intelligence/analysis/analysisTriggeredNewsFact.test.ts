@@ -4,7 +4,7 @@ import type { MarketAnalysisContextAvailable } from '../../../contracts/marketAn
 import type { IntelligenceItem } from '../schema/intelligenceRecord'
 import type { NewsSentimentRecord } from '../schema/newsSentiment'
 import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
-import { appendTriggeredNewsFact } from './analysisTriggeredNewsFact'
+import { appendTriggeredNewsFact, triggeredNewsForFreeze } from './analysisTriggeredNewsFact'
 
 const asOf = '2026-11-16T09:07:42.000Z'
 
@@ -115,19 +115,92 @@ describe('触发项作为强制事实进快照（R37 §1）', () => {
     expect(value).not.toContain('[REDACTED]')
   })
 
-  it('建不出证据引用就 fail-closed：不写事实、报可判的 detail', async () => {
-    const cases = [
-      appendTriggeredNewsFact(context, { itemId: item.itemId, items: [item], verdict: undefined, query: queryReturning() }),
-      appendTriggeredNewsFact(context, { itemId: item.itemId, items: [], verdict, query: queryReturning() }),
-      appendTriggeredNewsFact(context, { itemId: item.itemId, items: [item], verdict, query: queryReturning({}, { visibleAt: '2026-11-16T10:00:00.000Z' }) }),
-      appendTriggeredNewsFact(context, { itemId: item.itemId, items: [item], verdict, query: queryReturning({ title: '[REDACTED]' }) }),
-      appendTriggeredNewsFact(context, {
-        itemId: item.itemId, items: [item], verdict,
-        query: { getEvidenceExcerpt: async () => { throw new Error('read-failed') } } as never
-      })
-    ]
-    for (const outcome of await Promise.all(cases)) {
-      expect(outcome).toEqual({ state: 'unavailable', detail: 'news-trigger-evidence-missing' })
-    }
+  it('报具名原因：条目不在 → item-missing', async () => {
+    // 2026-12-02：原来只有一个笼统的 detail，现场分不清是哪一步。四种原因各自一条。
+    const outcome = await appendTriggeredNewsFact(context, {
+      itemId: item.itemId, items: [], verdict, query: queryReturning()
+    })
+    expect(outcome).toEqual({ state: 'unavailable', detail: 'item-missing' })
+  })
+
+  it('报具名原因：判定不在 → verdict-missing', async () => {
+    const outcome = await appendTriggeredNewsFact(context, {
+      itemId: item.itemId, items: [item], verdict: undefined, query: queryReturning()
+    })
+    expect(outcome).toEqual({ state: 'unavailable', detail: 'verdict-missing' })
+  })
+
+  it('报具名原因：这条在 asOf 时还不可见 → triggered-item-not-yet-visible，不与摘录问题混成一个码', async () => {
+    // 2026-12-07：`visibleAt > asOf` 原来混在 `excerpt-missing` 里，于是「时刻不对」（可被一次更晚的
+    // 运行治好）和「摘录真的取不到」（要换数据）看起来一模一样。前者必须是它自己的码，否则
+    // 这次那两条 `permanent` 永远读不出是「冻结用了一个早于新闻的时刻」。
+    const late = await appendTriggeredNewsFact(context, {
+      itemId: item.itemId, items: [item], verdict,
+      query: queryReturning({}, { visibleAt: '2026-11-16T10:00:00.000Z' })
+    })
+    expect(late).toEqual({ state: 'unavailable', detail: 'triggered-item-not-yet-visible' })
+    // 发布时间晚于 asOf 同理：那是「还没发生」，不是「取不到」。
+    const futurePublished = await appendTriggeredNewsFact(context, {
+      itemId: item.itemId, items: [item], verdict,
+      query: queryReturning({}, { publishedAt: '2026-11-16T10:00:00.000Z' })
+    })
+    expect(futurePublished).toEqual({ state: 'unavailable', detail: 'triggered-item-not-yet-visible' })
+  })
+
+  it('报具名原因：摘录取不到（读失败、引用对不上）→ excerpt-missing', async () => {
+    const unreadable = await appendTriggeredNewsFact(context, {
+      itemId: item.itemId, items: [item], verdict,
+      query: { getEvidenceExcerpt: async () => { throw new Error('read-failed') } } as never
+    })
+    expect(unreadable).toEqual({ state: 'unavailable', detail: 'excerpt-missing' })
+    const mismatched = await appendTriggeredNewsFact(context, {
+      itemId: item.itemId, items: [item], verdict,
+      query: queryReturning({ evidenceRef: { evidenceRefId: 'news:other' } })
+    })
+    expect(mismatched).toEqual({ state: 'unavailable', detail: 'excerpt-missing' })
+  })
+
+  it('置信问不到就不写这个键：不是 0，也不是 50（用户 2026-12-08「不许填假数」）', async () => {
+    // 本机小模型按口径不问置信；旧链那条缺省填的 50 必须消失。
+    const withoutConfidence = { ...verdict } as Record<string, unknown>
+    delete withoutConfidence.confidence
+    const outcome = await appendTriggeredNewsFact(context, {
+      itemId: item.itemId, items: [item], verdict: withoutConfidence as never, query: queryReturning()
+    })
+    if (outcome.state !== 'appended') throw new Error('expected appended')
+    const fact = outcome.context.facts[0] as Record<string, unknown>
+    // 断言**键不存在**：写 0 等于「完全不可信」，写 50 是编数。
+    expect('confidence' in fact).toBe(false)
+    // 给模型读的那段值文本里也不出现 confidence 那一段。
+    expect(String(fact.value)).not.toContain('confidence')
+    expect(String(fact.value)).toContain('strength')
+  })
+
+  it('有置信就照旧写入并可读', async () => {
+    const outcome = await appendTriggeredNewsFact(context, {
+      itemId: item.itemId, items: [item], verdict, query: queryReturning()
+    })
+    if (outcome.state !== 'appended') throw new Error('expected appended')
+    const fact = outcome.context.facts[0] as Record<string, unknown>
+    expect(fact.confidence).toBeCloseTo(0.8, 5)
+    expect(String(fact.value)).toContain('confidence 80%')
+  })
+
+  it('报具名原因：摘录不能用（脱敏占位、空标题）→ excerpt-unsafe', async () => {
+    const redacted = await appendTriggeredNewsFact(context, {
+      itemId: item.itemId, items: [item], verdict, query: queryReturning({ title: '[REDACTED]' })
+    })
+    expect(redacted).toEqual({ state: 'unavailable', detail: 'excerpt-unsafe' })
+    const blank = await appendTriggeredNewsFact(context, {
+      itemId: item.itemId, items: [item], verdict, query: queryReturning({ title: '   ' })
+    })
+    expect(blank).toEqual({ state: 'unavailable', detail: 'excerpt-unsafe' })
+  })
+
+  it('失败码形状不变，只在尾部带上具名原因', async () => {
+    // 界面侧按 includes('news-trigger-evidence-missing') 匹配，所以外层一定要原样保留。
+    await expect(triggeredNewsForFreeze(context, {
+      triggeredItemId: item.itemId, items: [], verdict, query: queryReturning()
+    })).rejects.toThrow('analysis-missing-evidence:news-trigger-evidence-missing:item-missing')
   })
 })

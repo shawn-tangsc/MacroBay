@@ -69,7 +69,7 @@ function install(): void {
   }
 }
 
-async function render(initialSection?: 'push' | 'sentiment' | 'calendar'): Promise<HTMLElement> {
+async function render(initialSection?: 'push' | 'calendar'): Promise<HTMLElement> {
   install()
   const container = document.createElement('div')
   document.body.append(container)

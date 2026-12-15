@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createAnalysisSignificanceGate, formatCalendarReadDiagnostic } from './analysisSignificanceGate'
 import type { MacroRoute } from '../public-query/macroRouteQuery'
+import { dailyMacroTriggerPolicy } from './analysisSchedulePolicy'
+import { analysisSignificancePolicy } from './analysisSignificancePolicy'
+import { automaticTriggerKeyRules } from './analysisTriggerSourcePolicy'
 
 const asOf = '2026-10-09T12:00:00.000Z'
 const previousAsOf = '2026-10-09T00:00:00.000Z'
@@ -72,12 +75,6 @@ it('lets the item and manual keys through untouched, recording nothing', async (
     // A key it does not judge costs nothing at all, not even a route read.
     expect(queryMacroRoute).not.toHaveBeenCalled()
   }
-})
-
-it('reports the limits instead of the data when the budget is spent', async () => {
-  const { instance } = gate({ countRuns: () => ({ hourRuns: 3, dayRuns: 3, eventRunsToday: 0, eventRunsThisHour: 0, eventRunsTodayByModule: {}, calendarRunsToday: 3, calendarRunsThisHour: 3, scheduledRunsToday: 0 }) })
-  expect(await instance.evaluate({ eventGroupId: 'mi-eg-1', triggerKey: 'calendar.refresh', asOf, previousSnapshot: snapshot('3.1%') }))
-    .toMatchObject({ decision: 'skipped', reasonCode: 'hour-budget-exhausted' })
 })
 
 it('hands back the ledger row it wrote, so the run can be looked up by its reason', async () => {
@@ -165,79 +162,6 @@ it('stays quiet for a routine provider release even though its actual is new to 
   expect(recordDecision).toHaveBeenCalledWith(expect.objectContaining({ decision: 'skipped', reasonCode: 'significance-below-threshold' }))
 })
 
-it('rewrites the attempt row it was given instead of adding a second decision row', async () => {
-  const { instance, recordDecision, updateDecision } = gate({
-    countRuns: () => ({ hourRuns: 3, dayRuns: 3, eventRunsToday: 0, eventRunsThisHour: 0, eventRunsTodayByModule: {}, calendarRunsToday: 3, calendarRunsThisHour: 3, scheduledRunsToday: 0 })
-  })
-  const outcome = await instance.evaluate({
-    eventGroupId: 'mi-eg-1', triggerKey: 'calendar.refresh', asOf, previousSnapshot: snapshot('3.1%'), attemptLedgerId: 'mi-ledger-7'
-  })
-  expect(outcome).toMatchObject({ decision: 'skipped', reasonCode: 'hour-budget-exhausted' })
-  // One attempt, one row: the refusal lands on the row the trigger line already wrote.
-  expect(updateDecision).toHaveBeenCalledWith('mi-ledger-7', 'skipped', 'hour-budget-exhausted')
-  expect(recordDecision).not.toHaveBeenCalled()
-})
-
-it('records its own decision for a line that has no attempt row', async () => {
-  const { instance, recordDecision, updateDecision } = gate({
-    countRuns: () => ({ hourRuns: 3, dayRuns: 3, eventRunsToday: 0, eventRunsThisHour: 0, eventRunsTodayByModule: {}, calendarRunsToday: 3, calendarRunsThisHour: 3, scheduledRunsToday: 0 })
-  })
-  const outcome = await instance.evaluate({ eventGroupId: 'mi-eg-1', triggerKey: 'calendar.refresh', asOf, previousSnapshot: snapshot('3.1%') })
-  expect(outcome).toMatchObject({ decision: 'skipped', reasonCode: 'hour-budget-exhausted' })
-  expect(updateDecision).not.toHaveBeenCalled()
-  expect(recordDecision).toHaveBeenCalledTimes(1)
-})
-
-it('tells the reader when the day quota refused the run, and carries the pair that refused it', async () => {
-  // P3：只有「今天的次数用完了」这一种拒绝要通知；小时窗口、合并区间、时段保留位都不是。
-  const notifyQuotaExhausted = vi.fn(async () => undefined)
-  const { instance } = gate({
-    countRuns: () => ({ hourRuns: 48, dayRuns: 48, eventRunsToday: 48, eventRunsThisHour: 0, eventRunsTodayByModule: {}, calendarRunsToday: 0, calendarRunsThisHour: 0, scheduledRunsToday: 0 }),
-    notifyQuotaExhausted
-  })
-  const outcome = await instance.evaluate({
-    eventGroupId: 'mi-eg-1', triggerKey: 'signal.open-interest.oi-liquidation-proxy', asOf, previousSnapshot: snapshot('3.1%'), attemptLedgerId: 'mi-ledger-8'
-  })
-  expect(outcome).toMatchObject({ decision: 'skipped', reasonCode: 'day-budget-exhausted', dailyQuota: { used: 48, limit: 48 } })
-  expect(notifyQuotaExhausted).toHaveBeenCalledTimes(1)
-  expect(notifyQuotaExhausted).toHaveBeenCalledWith({ used: 48, limit: 48, occurredAt: asOf, scope: { kind: 'line', line: 'event' } })
-})
-
-it('tells the notice it was the global ceiling, not this line, that refused', async () => {
-  // 全局兜底与按线拒绝各有一个码：句子靠「哪个闸门拒的」选，不靠数字比较。
-  const notifyQuotaExhausted = vi.fn(async () => undefined)
-  const { instance } = gate({
-    countRuns: () => ({ hourRuns: 5, dayRuns: 60, eventRunsToday: 47, eventRunsThisHour: 0, eventRunsTodayByModule: {}, calendarRunsToday: 0, calendarRunsThisHour: 0, scheduledRunsToday: 0 }),
-    notifyQuotaExhausted
-  })
-  const outcome = await instance.evaluate({
-    eventGroupId: 'mi-eg-1', triggerKey: 'signal.open-interest.oi-liquidation-proxy', asOf, previousSnapshot: snapshot('3.1%'), attemptLedgerId: 'mi-ledger-9'
-  })
-  expect(outcome).toMatchObject({ decision: 'skipped', reasonCode: 'global-day-budget-exhausted', dailyQuota: { used: 60, limit: 60 } })
-  expect(notifyQuotaExhausted).toHaveBeenCalledWith({ used: 60, limit: 60, occurredAt: asOf, scope: { kind: 'global' } })
-})
-
-it('reports the calendar line’s own nine, not the event line’s forty-eight', async () => {
-  const notifyQuotaExhausted = vi.fn(async () => undefined)
-  const { instance } = gate({
-    countRuns: () => ({ hourRuns: 9, dayRuns: 9, eventRunsToday: 0, eventRunsThisHour: 0, eventRunsTodayByModule: {}, calendarRunsToday: 9, calendarRunsThisHour: 0, scheduledRunsToday: 0 }),
-    notifyQuotaExhausted
-  })
-  await instance.evaluate({ eventGroupId: 'mi-eg-1', triggerKey: 'calendar.refresh', asOf, previousSnapshot: snapshot('3.1%') })
-  expect(notifyQuotaExhausted).toHaveBeenCalledWith({ used: 9, limit: 9, occurredAt: asOf, scope: { kind: 'line', line: 'calendar' } })
-})
-
-it('stays silent for an hourly refusal: the day is not used up', async () => {
-  const notifyQuotaExhausted = vi.fn(async () => undefined)
-  const { instance } = gate({
-    countRuns: () => ({ hourRuns: 12, dayRuns: 12, eventRunsToday: 12, eventRunsThisHour: 12, eventRunsTodayByModule: {}, calendarRunsToday: 0, calendarRunsThisHour: 0, scheduledRunsToday: 0 }),
-    notifyQuotaExhausted
-  })
-  const outcome = await instance.evaluate({ eventGroupId: 'mi-eg-1', triggerKey: 'signal.open-interest.oi-liquidation-proxy', asOf, previousSnapshot: snapshot('3.1%') })
-  expect(outcome).toMatchObject({ decision: 'skipped', reasonCode: 'hour-budget-exhausted' })
-  expect(notifyQuotaExhausted).not.toHaveBeenCalled()
-})
-
 it('queues the run when the calendar could not be read, instead of concluding "no change"', async () => {
   const recordDecision = vi.fn()
   const instance = createAnalysisSignificanceGate({
@@ -250,20 +174,6 @@ it('queues the run when the calendar could not be read, instead of concluding "n
   const outcome = await instance.evaluate({ eventGroupId: 'mi-eg-1', triggerKey: 'calendar.refresh', asOf, previousSnapshot: snapshot('3.1%') })
   // "Could not read" must never become "nothing happened": the run is allowed, and the reason says why.
   expect(outcome).toMatchObject({ decision: 'queued', reasonCode: 'calendar-unavailable' })
-})
-
-it('still refuses on budget when the calendar could not be read', async () => {
-  const instance = createAnalysisSignificanceGate({
-    now: () => asOf,
-    queryMacroRoute: vi.fn(async () => route([], { providerState: 'unavailable' })),
-    recordDecision: vi.fn(), updateDecision: vi.fn(),
-    countRuns: () => ({ hourRuns: 3, dayRuns: 3, eventRunsToday: 0, eventRunsThisHour: 0, eventRunsTodayByModule: {}, calendarRunsToday: 3, calendarRunsThisHour: 3, scheduledRunsToday: 0 }),
-    lastAutoRunAt: () => null
-  } as never)
-  const outcome = await instance.evaluate({ eventGroupId: 'mi-eg-1', triggerKey: 'calendar.refresh', asOf, previousSnapshot: snapshot('3.1%') })
-  // Reading less than expected never buys extra budget.
-  expect(outcome.decision).toBe('skipped')
-  expect(outcome.reasonCode).not.toBeNull()
 })
 
 it('does not spend a run on every tick just because this build has no calendar wired', async () => {
@@ -382,41 +292,11 @@ describe('module gate', () => {
   const newsKey = 'signal.news-sentiment.strong-story'
   const newsRecord = {
     engine: 'model' as const,
-    strength: 3,
+    impactGrade: { score: 20, magnitude: 8, systemic: true, sensitivity: 'high' as const },
     storyKey: 'story:2026-10-09:item-rss:guid:614afcd7',
     publishedAt: '2026-10-09T11:30:00.000Z'
   }
   const enabledAt = '2026-10-09T00:00:00.000Z'
-
-  it('refuses before the budget, on the module own reason code, and charges no quota', async () => {
-    const countRuns = vi.fn(() => ({
-      hourRuns: 0, dayRuns: 0, eventRunsToday: 0, eventRunsThisHour: 0, eventRunsTodayByModule: {},
-      calendarRunsToday: 0, calendarRunsThisHour: 0, scheduledRunsToday: 0
-    }))
-    const { instance, updateDecision, recordDecision } = gate({
-      countRuns,
-      newsSentimentForAttempt: () => ({ ...newsRecord, strength: 2 }),
-      newsAnalysisEnabledAt: () => enabledAt
-    })
-    const outcome = await instance.evaluate({
-      eventGroupId: 'mi-eg-1', triggerKey: newsKey, asOf, previousSnapshot: undefined, attemptLedgerId: 'mi-ledger-1'
-    })
-    // 原因码是模块自己的，不是泛码；配额是 null——这一次模型一次都没调。
-    expect(outcome).toMatchObject({ decision: 'skipped', reasonCode: 'sentiment-below-strength', dailyQuota: null })
-    expect(updateDecision).toHaveBeenCalledWith('mi-ledger-1', 'skipped', 'sentiment-below-strength')
-    // 同一个写入方：闸门不再自己记一行。
-    expect(recordDecision).not.toHaveBeenCalled()
-    // 不花额度的拒绝，不该先查额度——否则「今天用完了」会盖住「强度不够」。
-    expect(countRuns).not.toHaveBeenCalled()
-  })
-
-  it('lets a module without a gate reach the budget exactly as before', async () => {
-    const { instance } = gate()
-    const outcome = await instance.evaluate({
-      eventGroupId: 'mi-eg-1', triggerKey: 'signal.etf-flows.etf-flow-anomaly', asOf, previousSnapshot: undefined
-    })
-    expect(outcome.decision).toBe('queued')
-  })
 
   it('fails closed for a module nobody registered, instead of spending the event line', async () => {
     const { instance } = gate()
@@ -425,23 +305,6 @@ describe('module gate', () => {
     })).rejects.toThrow('analysis-trigger-key-unregistered')
   })
 
-  it('runs a story that passes the module gate, and the day count is not charged by a refusal', async () => {
-    // 先被拒一条，再放行一条：被拒那一条没有让计数动过，所以放行这一条仍然从 0 起算。
-    const countRuns = vi.fn(() => ({
-      hourRuns: 0, dayRuns: 0, eventRunsToday: 0, eventRunsThisHour: 0, eventRunsTodayByModule: {},
-      calendarRunsToday: 0, calendarRunsThisHour: 0, scheduledRunsToday: 0
-    }))
-    const { instance } = gate({
-      countRuns,
-      newsSentimentForAttempt: () => newsRecord,
-      newsAnalysisEnabledAt: () => enabledAt
-    })
-    const outcome = await instance.evaluate({
-      eventGroupId: 'mi-eg-1', triggerKey: newsKey, asOf, previousSnapshot: undefined, attemptLedgerId: 'mi-ledger-2'
-    })
-    expect(outcome.decision).toBe('queued')
-    expect(countRuns).toHaveBeenCalled()
-  })
 })
 
 /**
@@ -456,44 +319,76 @@ const zeroCounts = {
   calendarRunsToday: 0, calendarRunsThisHour: 0, scheduledRunsToday: 0
 }
 
-it('refuses a module’s thirteenth run on the same ledger row, never by adding one', async () => {
-  const { instance, updateDecision, recordDecision } = gate({
-    countRuns: () => ({
-      ...zeroCounts, hourRuns: 12, dayRuns: 12, eventRunsToday: 12, eventRunsThisHour: 0,
-      eventRunsTodayByModule: { 'market-state': 12 }
+/**
+ * 每日兜底（用户 2026-12-08／2026-12-15 手机没响那次）：`schedule.macro.daily` **不判显著性**，
+ * 但必须留一行带原因码的账本，否则推送判定读不到码、回落到 `signal.<模块>.<规则>` 键形又不匹配，
+ * 于是分析照跑、账本正常、手机永远不响且不报错。
+ */
+describe('daily macro fallback', () => {
+  const dailyKey = dailyMacroTriggerPolicy.triggerKey
+
+  it('records a queued decision under its own reason code and hands the row back', async () => {
+    const recordDecision = vi.fn(() => 'mi-tl-daily-1')
+    const queryMacroRoute = vi.fn(async () => route([event()]))
+    const instance = createAnalysisSignificanceGate({
+      now: () => asOf, queryMacroRoute, recordDecision, updateDecision: vi.fn()
+    } as never)
+
+    const outcome = await instance.evaluate({ eventGroupId: 'mi-eg-daily-1', triggerKey: dailyKey, asOf, previousSnapshot: null })
+
+    expect(outcome).toMatchObject({
+      decision: 'queued',
+      reasonCode: analysisSignificancePolicy.reasonCodes.dailyMacroFallback,
+      decisionRowId: 'mi-tl-daily-1'
     })
+    expect(recordDecision).toHaveBeenCalledWith({
+      eventGroupId: 'mi-eg-daily-1',
+      triggerKey: dailyKey,
+      changeHash: `${dailyKey}:2026-10-09`,
+      decision: 'queued',
+      reasonCode: 'macro-daily-fallback'
+    })
+    // 它不判显著性：连日历都不读，一次本地写行就够。
+    expect(queryMacroRoute).not.toHaveBeenCalled()
   })
-  const outcome = await instance.evaluate({
-    eventGroupId: 'mi-eg-signal', triggerKey: 'signal.market-state.sharp-move-btc', asOf,
-    previousSnapshot: null, attemptLedgerId: 'mi-ledger-13'
+
+  /**
+   * 归并键必须带 UTC 日：组是常驻的一条、键是固定的一个，账本按 (组, 键, 归并键) 去重——
+   * 常量归并键会让**所有日子共用一行**（保留第一行的 created_at），前一天的运行就查不回自己的原因码。
+   */
+  it('gives each UTC day its own ledger row', async () => {
+    const hashes: string[] = []
+    for (const now of ['2026-12-14T22:15:00.000Z', '2026-12-15T22:15:00.000Z']) {
+      const recordDecision = vi.fn()
+      const instance = createAnalysisSignificanceGate({
+        now: () => now, queryMacroRoute: vi.fn(async () => route([event()])), recordDecision, updateDecision: vi.fn()
+      } as never)
+      await instance.evaluate({ eventGroupId: 'mi-eg-daily-1', triggerKey: dailyKey, asOf: now, previousSnapshot: null })
+      hashes.push((recordDecision.mock.calls[0]![0] as { changeHash: string }).changeHash)
+    }
+    expect(hashes).toEqual([`${dailyKey}:2026-12-14`, `${dailyKey}:2026-12-15`])
   })
-  expect(outcome).toMatchObject({ decision: 'skipped', reasonCode: 'module-day-budget-exhausted', dailyQuota: null })
-  // 同一行翻成拒绝：新增一行会让「今天已花 12 次」变成 13 次，被拒的那次从此也算一次。
-  expect(updateDecision).toHaveBeenCalledWith('mi-ledger-13', 'skipped', 'module-day-budget-exhausted')
-  expect(recordDecision).not.toHaveBeenCalled()
 })
 
-it('keeps the line-level quota notification for line refusals only', async () => {
-  const notifyQuotaExhausted = vi.fn(async () => {})
-  const moduleRefusal = gate({
-    notifyQuotaExhausted,
-    countRuns: () => ({ ...zeroCounts, eventRunsToday: 12, eventRunsTodayByModule: { 'market-state': 12 } })
+/**
+ * 防复发守卫（2026-12-15，第三次同类漏登记）：**冻结入口能放行的每一类自动触发键，闸门都要留下一个
+ * 原因码**——一个都不许静默穿过。信号键由 `signal.<模块>.<规则>` 键形自证，其余每一类都没有别的
+ * 退路，所以这一类漏了就是「手机永远不响且不报错」。
+ *
+ * 枚举源是 `automaticTriggerKeyRules`（冻结入口用的同一张表）：加一类自动触发键而不让闸门处理它，
+ * 这里立刻红——不用等到读者发现通知没来。
+ */
+describe('every automatic trigger key leaves a reason code', () => {
+  it('covers every key the freeze entry accepts', async () => {
+    for (const rule of automaticTriggerKeyRules) {
+      const { instance } = gate()
+      const outcome = await instance.evaluate({ eventGroupId: 'mi-eg-1', triggerKey: rule.sample, asOf, previousSnapshot: snapshot('3.2%') })
+      if (!rule.decidedByReasonCode) {
+        // 信号键：触发线自己写行，闸门再写一行就会盖掉那一条（所以这里必须是 null）。
+        expect(outcome.reasonCode, rule.source).toBeNull()
+        continue
+      }
+      expect(outcome.reasonCode, `${rule.source} (${rule.sample}) must leave a reason code`).not.toBeNull()
+    }
   })
-  await moduleRefusal.instance.evaluate({
-    eventGroupId: 'mi-eg-signal', triggerKey: 'signal.market-state.sharp-move-btc', asOf,
-    previousSnapshot: null, attemptLedgerId: 'mi-ledger-13'
-  })
-  // 那条正文按线写（「行情变动分析今天已用 N 次」）：拿模块的 12 去发，读者会以为整条线用完。
-  expect(notifyQuotaExhausted).not.toHaveBeenCalled()
-
-  // 正向对照：同一个通知器，线满时必须响——不响就说明上面那条断言是空的。
-  const lineRefusal = gate({
-    notifyQuotaExhausted,
-    countRuns: () => ({ ...zeroCounts, eventRunsToday: 48, eventRunsTodayByModule: { 'market-state': 3 } })
-  })
-  await lineRefusal.instance.evaluate({
-    eventGroupId: 'mi-eg-signal', triggerKey: 'signal.market-state.sharp-move-btc', asOf,
-    previousSnapshot: null, attemptLedgerId: 'mi-ledger-49'
-  })
-  expect(notifyQuotaExhausted).toHaveBeenCalledTimes(1)
 })

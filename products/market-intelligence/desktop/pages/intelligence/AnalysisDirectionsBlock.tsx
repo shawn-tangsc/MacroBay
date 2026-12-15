@@ -32,10 +32,12 @@ export function AnalysisDirectionsBlock({ directions, text, hideLowConfidenceRow
    */
   hideLowConfidenceRows?: boolean
 }>): React.ReactElement | null {
+  // 语言在**任何早返回之前**取：以前放在 `rows.length === 0` 的 return 后面，方向数据从有到无
+  // （或低置信度全被滤掉）时 hook 数会变（2026-12-10 扫全仓查出）。
+  const language = useShellLanguage()
   const rows = hideLowConfidenceRows ? directions.filter(direction => direction.confidence !== 'low') : directions
   // Every row hidden means there is nothing to show, not an empty box.
   if (rows.length === 0) return null
-  const language = useShellLanguage()
   const directionKey = (term: string): AnalysisConclusionDirection | undefined => analysisDirectionKey(term)
   return <section className="mi-analysis-directions" aria-label={text.title}>
     <p className="mi-analysis-directions__title"><Compass aria-hidden="true" size={13} />{text.title}</p>

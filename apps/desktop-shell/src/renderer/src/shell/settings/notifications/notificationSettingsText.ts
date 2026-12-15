@@ -43,6 +43,20 @@ export type NotificationSettingsText = {
   writeFailed: string
   retry: string
   loading: string
+  /** 免打扰时段：组标题、开关行、开始/结束两行。 */
+  quietHoursGroup: string
+  quietHoursRow: string
+  /** 组标题下那一句：关闭时是什么、打开后是什么（用户 2026-12-07 要「抬头一句话」）。 */
+  quietHoursBehavior: string
+  quietHoursHint: string
+  quietHoursHintLabel: string
+  quietHoursStart: string
+  quietHoursEnd: string
+  /** 开着但起止没填全：不写盘，界面上要明说「还没生效」。 */
+  quietHoursIncomplete: string
+  quietHoursCollapsed: string
+  quietHoursWriteFailed: string
+  quietHoursLoading: string
 }
 
 const zh: NotificationSettingsText = {
@@ -66,7 +80,20 @@ const zh: NotificationSettingsText = {
   reasonCode: '原因码',
   writeFailed: '这次没有保存上。',
   retry: '重试',
-  loading: '正在读取通知设置…'
+  loading: '正在读取通知设置…',
+  quietHoursGroup: '免打扰时段',
+  quietHoursRow: '启用免打扰时段',
+  quietHoursBehavior:
+    '关闭时任何时间都推手机。打开后，这段时间里不推手机、也不补发；应用内仍会留下记录。',
+  quietHoursHint:
+    '按你的设置时区判断，跨零点照常算（例如 22:00–08:00 覆盖凌晨 2 点）。开始与结束相同等于不设免打扰。三个都空着就是没有免打扰。',
+  quietHoursHintLabel: '免打扰时段说明',
+  quietHoursStart: '开始',
+  quietHoursEnd: '结束',
+  quietHoursIncomplete: '还没生效：开始和结束时间都要填上，两个都填了才会保存。',
+  quietHoursCollapsed: '开始和结束相同，等于不设免打扰——已按关闭保存。',
+  quietHoursWriteFailed: '这次没有保存上，时间仍是上一次保存的。',
+  quietHoursLoading: '正在读取免打扰时段…'
 }
 
 const en: NotificationSettingsText = {
@@ -91,7 +118,35 @@ const en: NotificationSettingsText = {
   reasonCode: 'Reason code',
   writeFailed: 'That change was not saved.',
   retry: 'Retry',
-  loading: 'Reading the notification settings…'
+  loading: 'Reading the notification settings…',
+  quietHoursGroup: 'Quiet hours',
+  quietHoursRow: 'Turn on quiet hours',
+  quietHoursBehavior:
+    'When off, notifications reach your phone at any hour. When on, nothing is sent to your phone and nothing is held back for later; the in-app list still keeps every record.',
+  quietHoursHint:
+    'Judged in your configured time zone, and a window that crosses midnight works normally (22:00–08:00 covers 2 AM). The same start and end time means no quiet hours. All three empty means there are none.',
+  quietHoursHintLabel: 'How quiet hours work',
+  quietHoursStart: 'Start',
+  quietHoursEnd: 'End',
+  quietHoursIncomplete: 'Not in effect yet: fill in both the start and end time, and it saves once both are set.',
+  quietHoursCollapsed: 'Start and end are the same, so this means no quiet hours — saved as off.',
+  quietHoursWriteFailed: 'That change was not saved; the times are still the last saved ones.',
+  quietHoursLoading: 'Reading quiet hours…'
+}
+
+/**
+ * 免打扰时段那颗 ⓘ 的两个键与解析器。
+ *
+ * 句子映射住在 `.ts` 里：正文门禁按「`*Hint` 成员访问出现在哪」判，写在 `.tsx` 的分支里
+ * 哪怕只喂给 ⓘ 也会被算成正文位置的使用；页面只交键，句子由这里给。
+ */
+export const QUIET_HOURS_HINT_KEY = 'settings.notifications.hint.quietHours'
+export const QUIET_HOURS_HINT_LABEL_KEY = 'settings.notifications.hintLabel.quietHours'
+
+export function quietHoursHintText(key: string, text: NotificationSettingsText): string {
+  if (key === QUIET_HOURS_HINT_KEY) return text.quietHoursHint
+  if (key === QUIET_HOURS_HINT_LABEL_KEY) return text.quietHoursHintLabel
+  return ''
 }
 
 export const notificationSettingsText: Record<AppLanguage, NotificationSettingsText> = {

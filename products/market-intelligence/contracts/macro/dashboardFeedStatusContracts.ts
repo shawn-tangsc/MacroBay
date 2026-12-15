@@ -32,7 +32,11 @@ const dashboardFeedSourceIds = Object.freeze([
   'alternative-fear-greed', 'policy-path-market',
   'macro-calendar-fed', 'macro-calendar-bea', 'macro-calendar-bls',
   'macro-calendar-narwhal-economic-data', 'macro-calendar-narwhal-financial-events',
-  'macro-calendar-narwhal-central-bank-activities'
+  'macro-calendar-narwhal-central-bank-activities',
+  /* 持仓卡两张新图（2026-12-07）：看板按格判读时要能查到这两个源的启用状态。
+     它们不在这张表里时，`decideCellRead` 对这两格恒为 `source-unknown`——读者把源关掉也判不出来，
+     那一天两行图正是因此消失过。加到表里，源状态才判得准。 */
+  '0xrouter-futures-long-short-ratio', '0xrouter-futures-liquidation-map'
 ] as const)
 
 export const dashboardFeedStatusPublicPolicy = Object.freeze({
@@ -66,7 +70,7 @@ export const dashboardFeedStatusPublicPolicy = Object.freeze({
   }>>>>,
   /** `unavailable:<code>` is the one outcome spelling that names a failure. */
   unavailableOutcomePrefix: 'unavailable:',
-  maximumSources: 14,
+  maximumSources: 16,
   /** One tick collects a handful of instruments; a long list would be data, not this source's shape. */
   maximumSymbolFailures: 8,
   maximumSnapshotBytes: 8 * 1024

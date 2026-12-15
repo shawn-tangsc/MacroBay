@@ -26,6 +26,26 @@ describe('月格计数：规则日程只出角标', () => {
 })
 
 /**
+ * **会期行不占月格名字位**（用户 2026-12-09）：`US.FOMC.<日期>` 是日期型央行活动（美东会期日），
+ * 摆在名字位会和同一天有时刻的政策声明并排，读成「利率时间差一天」。
+ * 它仍计入「当天 N 条」；有时刻的决议（minute）照常出名字。
+ * 红证：去掉 `cellCountParts` 里 `sessionOnly` 那一条 → 第一例红。
+ */
+describe('月格名字位：会期行不占行', () => {
+  const session = { metricKey: 'US.FOMC.2026-12-09', sessionOnly: true }
+  it('日期型央行活动只进数字，不出名字', () => {
+    const { slots, hidden } = cellCountParts([session, item('US.CPI.NSA.YOY')], 2, true)
+    expect(keysOf(slots)).toEqual(['US.CPI.NSA.YOY'])
+    expect(hidden).toBe(1)
+  })
+
+  it('有时刻的决议照常出名字（不一刀切）', () => {
+    const { slots } = cellCountParts([item('evt.monetary-policy-statement')], 2, true)
+    expect(keysOf(slots)).toEqual(['evt.monetary-policy-statement'])
+  })
+})
+
+/**
  * **名字位收谁、按什么顺序填**（用户 2026-12-01 定稿，Chief 转达）：
  * 一级指标（含决议类）→ 节日（格子顶部那块，原结构不动）→ 结构日 → 二级指标；
  * 按这个顺序依次填，填满为止，其余进「当天 N 条」；三级与未分级永不进名字位。

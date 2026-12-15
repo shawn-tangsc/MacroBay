@@ -74,7 +74,7 @@ function fixture() {
       workspace: { supportsDetached: true, allowMultipleInstances: true },
       load: async () => ({})
     }],
-    builtInPageLoaders: { assistants: async () => ({}), agents: async () => ({}), settings: async () => ({}) }
+    builtInPageLoaders: { assistants: async () => ({}), agents: async () => ({}), bypass: async () => ({}), settings: async () => ({}) }
   }).list()
   let request = 0
   const mutate = () => ({
@@ -451,11 +451,12 @@ describe('WorkspaceTabStrip：菜单动作（关闭其他/右侧/重开/空工�
     expect(ui.openTabs()).toEqual([])
     expect(ui.container.querySelector('[data-workspace-page-host="empty"]')).not.toBeNull()
     expect(ui.container.textContent).toContain(labels.tabEmptyTitle)
-    // 空工作区仍可打开全部注册菜单（内置 3 + 产品 1），不是被隐藏的菜单
+    // 空工作区仍可打开全部注册菜单（内置 4 + 产品 1），不是被隐藏的菜单
     await click(ui.container.querySelector<HTMLElement>('[data-tab-strip-open-page]'))
     expect(menuItems(ui.container).map((node) => node.textContent)).toEqual([
       text.nav.assistants,
       text.nav.agents,
+      text.nav.bypass,
       text.nav.settings,
       'Alpha page'
     ])
@@ -486,8 +487,9 @@ describe('WorkspaceTabStrip：菜单动作（关闭其他/右侧/重开/空工�
     const [first] = ui.openTabKeys()
     stale = true
     await click(ui.tabEl(first))
-    // 权威拒绝（stale revision）不得被 strip 解释成成功，也不得把错误码直接渲染出来
-    expect(ui.container.textContent).toContain(labels.tabCommandRejected)
+    // 权威拒绝（stale revision）不得被 strip 解释成成功，也不得把错误码直接渲染出来。
+    // 2026-12-13 起这类拒绝有**自己的句子**（自动重试一次后仍被拒），不再是通用那句。
+    expect(ui.container.textContent).toContain(labels.tabRejectStaleRevision)
     expect(ui.container.textContent).not.toContain('stale-revision')
     expect(ui.container.textContent).not.toContain('errorCode')
   })

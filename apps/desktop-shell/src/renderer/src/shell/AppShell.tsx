@@ -2,7 +2,7 @@ import {
   Activity,
   Settings,
 } from 'lucide-react'
-import {useEffect, useLayoutEffect, useMemo, useState} from 'react'
+import {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react'
 
 
 import type {AppLanguage, AppSettings, AppSettingsPatch, NetworkSettings} from '@platform/settings/schema/appSettings'
@@ -35,6 +35,7 @@ import {NotificationBanner} from './notifications/NotificationBanner'
 import {useNotificationNavigation} from './notifications/notificationDeeplinkWiring'
 import {AppShellPreferencesPane} from './AppShellPreferencesPane'
 import { markRendererBoot } from './bootMarks'
+import { startMemorySampling } from './memorySampling'
 import {AppShellSettingsLayout} from './AppShellSettingsLayout'
 import {useProxySelfTest} from './useProxySelfTest'
 import {AppShellView, type AppInfo, type AssistantOpenRequest, type ProductSummary} from './AppShellView'
@@ -72,8 +73,6 @@ import {
 import {ProviderConnectionCheckDrawer} from './ProviderConnectionCheckDrawer'
 import {ProviderModelSyncDrawer} from './ProviderModelSyncDrawer'
 
-import {AgentPage} from './agents/AgentPage'
-import {AssistantPage} from './assistants/AssistantPage'
 import {resolveLiveText} from './liveText'
 import {useLiveNotice} from './useLiveNotice'
 
@@ -203,6 +202,10 @@ function AppShellContent(props: { onLanguageChange?: (language: AppLanguage) => 
     []
   )
   const [activeNavKey, setActiveNavKey] = useState(landingNavKey)
+  // 只观测：dev 下每 60 秒一行 window.memory.renderer，带当前一级页，便于和主进程那行按 pid 对上窗口。
+  const activeNavKeyRef = useRef(activeNavKey)
+  activeNavKeyRef.current = activeNavKey
+  useEffect(() => startMemorySampling({ route: () => activeNavKeyRef.current }), [])
   const [settingsPanelKey, setSettingsPanelKey] = useState('models')
   const [notificationCenterOpen, setNotificationCenterOpen] = useState(false)
   // 装配与定位状态收在 `notificationDeeplinkWiring`：绑错 `navigate` 只换高亮不切页，那件事要有守卫盯着。
@@ -280,6 +283,8 @@ function AppShellContent(props: { onLanguageChange?: (language: AppLanguage) => 
       builtInPageLoaders: {
         assistants: () => Promise.resolve(null),
         agents: () => Promise.resolve(null),
+        // 旁路页的正文由 AppShellView 的 mounts 直接给（主进程视图盖在它上面），loader 只占位。
+        bypass: () => Promise.resolve(null),
         settings: () => Promise.resolve(null)
       }
     }).list().map((page: ShellWorkspacePage) => ({

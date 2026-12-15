@@ -50,6 +50,9 @@ describe('zeroXRouter calendar scheduler', () => {
     })
     try {
       await scheduler.initialize()
+      // 2026-12-02：首次刷新等首帧 + 短延迟（不压窗口首帧），初始化本身立刻返回。
+      expect(started).toHaveLength(0)
+      await vi.advanceTimersByTimeAsync(zeroXRouterCalendarSchedulerPolicy.firstRefreshDelayMs)
 
       expect(started).toHaveLength(3)
       expect(started.map((item) => item.id)).toContain(firstJobId)

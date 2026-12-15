@@ -39,17 +39,42 @@ function transportWith(fetchImpl: typeof fetch) {
 
 describe('telegram delivery target', () => {
   it('sends to the numeric chat id parsed out of the conversation key', async () => {
-    const { fetch, calls } = fakeTelegram([{ status: 200, body: { ok: true, result: true } }])
+    const { fetch, calls } = fakeTelegram([{ status: 200, body: { ok: true, result: { message_id: 450 } } }])
     const transport = transportWith(fetch)
 
     const result = await transport.send({
       channelId: 'channel-a', providerConversationKey: 'telegram:chat:819234567', text: '你好', idempotencyKey: 'k1'
     })
 
-    expect(result).toEqual({ kind: 'delivered' })
+    expect(result).toEqual({ kind: 'delivered', detail: '{"telegramMessageId":450}', providerMessageId: '450' })
     expect(calls[0].url).toContain('/sendMessage')
     // 关键：发的是 `819234567`，不是 `telegram:chat:819234567`。
     expect(calls[0].body.chat_id).toBe('819234567')
+  })
+
+  it('sends the body as plain text: one call even when it contains ( ) . !', async () => {
+    // 正文不是 markdown 了（模型被要求在 prompt 里别写，投递层不再硬转）。
+    // 但发送方式必须是 plain：MarkdownV2 下这些字符会被上游拒一次再重发 plain → 每条发两遍。
+    const calls: Array<Record<string, unknown>> = []
+    const fetchImpl = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const body = typeof init?.body === 'string' ? JSON.parse(init.body) as Record<string, unknown> : {}
+      calls.push(body)
+      // 只有带 parse_mode 的那次会被上游拒（真实行为：纯文本里的 ( ) . ! 不是合法 V2）。
+      if (body.parse_mode !== undefined) {
+        return new Response(JSON.stringify({ ok: false, error_code: 400, description: "Bad Request: can't parse entities" }), { status: 400 })
+      }
+      return new Response(JSON.stringify({ ok: true, result: { message_id: 451 } }), { status: 200 })
+    }) as typeof fetch
+    const transport = transportWith(fetchImpl)
+
+    const result = await transport.send({
+      channelId: 'channel-a', providerConversationKey: 'telegram:chat:819234567',
+      text: '美元 (DXY) 98.2. 注意!', idempotencyKey: 'k-plain'
+    })
+
+    expect(result).toEqual({ kind: 'delivered', detail: '{"telegramMessageId":451}', providerMessageId: '451' })
+    expect(calls).toHaveLength(1)
+    expect(calls[0]).not.toHaveProperty('parse_mode')
   })
 
   it('accepts a bare numeric chat id from older rows', async () => {

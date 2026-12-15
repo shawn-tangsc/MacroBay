@@ -20,9 +20,19 @@ export type PlatformText = {
     chat: string
     assistants: string
     agents: string
+    bypass: string
     data: string
     docs: string
     settings: string
+  }
+  /** 小道童一卦（旁路页，菜单名见 `nav.bypass`）：加载文案、缺凭据那句、以及被看板抽屉占用时的占位与取回。 */
+  bypass: {
+    loading: string
+    /** 没有可用的 DeepSeek 凭据时，界面上要说的话（不出现它的登录页）。 */
+    needsModel: string
+    /** 同一份视图只能挂一处：抽屉拿着时，页签这一页显示这句。 */
+    inDrawer: string
+    takeBack: string
   }
   status: {
     productLoaded: string
@@ -131,6 +141,17 @@ export type PlatformText = {
     tabDetachUnsupported: string
     tabDetachAlreadyDetached: string
     tabDetachLimitReached: string
+    /**
+     * 命令被拒的**逐码**说明（用户 2026-12-13：拒绝不许折叠成一句「操作被拒绝」）。
+     * 每条都回答三件事：谁没做、为什么、再点一次有没有用。错误码本身永远不出给读者。
+     */
+    tabRejectStaleRevision: string
+    tabRejectNotOwner: string
+    tabRejectInvalidRequest: string
+    tabRejectRegistrationMissing: string
+    tabRejectTransferInProgress: string
+    tabRejectMainWindowClosing: string
+    tabRejectUnsupported: string
     /** P2-15：独立页面窗右上角的「回停靠到主窗口」悬浮控件。 */
     pageWindowRedock: string
     /** PLAT-40：分离面板窗顶栏的「回停靠到主窗口」入口 + 被拒/失败时的可见提示。 */
@@ -149,9 +170,13 @@ export type PlatformText = {
   settings: {
     modelService: string
     assistantLibrary: string
+    /** 设置 › AI 角色：花名册角色的重置入口。 */
+    aiRoles: string
     webSearch: string
     storageAndCache: string
     taskAutomation: string
+    /** 设置 → 本机 MCP 的导航名（正文在 settings/local-mcp）。 */
+    localMcp: string
     basicSettings: string
     /** 启动时设置文件读不到：主句（只说事实，不说"已恢复"）。 */
     settingsFileUnreadable: string
@@ -1325,7 +1350,6 @@ export type PlatformText = {
     centerRecordedGroup: string
     centerExpand: string
     centerCollapse: string
-    centerMergedCount: (count: string) => string
     centerEmptyHint: string
     centerStaleNotice: string
     centerReload: string
@@ -1665,9 +1689,16 @@ export const platformText: Record<AppLanguage, PlatformText> = {
       chat: '聊天',
       assistants: '助手',
       agents: '智能体',
+      bypass: '小道童一卦',
       data: '数据',
       docs: '文档',
       settings: '设置'
+    },
+    bypass: {
+      loading: '正在启动它自己的界面…',
+      needsModel: '这一页要用观潮里配好的 DeepSeek 供应商。请先去「模型设置」填一个 API Key，回来再点一次。',
+      inDrawer: '这一页正在看板的抽屉里打开。',
+      takeBack: '取回到这里'
     },
     status: {
       productLoaded: '个产品已加载',
@@ -1719,6 +1750,13 @@ export const platformText: Record<AppLanguage, PlatformText> = {
       tabDetach: '分离到新窗口', tabDetachUnavailable: '当前没有可分离的标签',
       tabDetachUnsupported: '该页面不支持分离到新窗口', tabDetachAlreadyDetached: '该标签已在独立窗口中',
       tabDetachLimitReached: '独立窗口数量已达上限，请先把其中一个窗口回停靠',
+      tabRejectStaleRevision: '界面里的布局刚被别处改过，这次操作没生效，已按最新布局重试',
+      tabRejectNotOwner: '这个标签属于另一个窗口，请在那边操作',
+      tabRejectInvalidRequest: '这次操作的参数不完整，再点一次也没用；请关掉窗口重开后再试',
+      tabRejectRegistrationMissing: '这个页面没在当前窗口注册，打不开',
+      tabRejectTransferInProgress: '这个标签正在另一个窗口之间转移，等它落定后再点一次',
+      tabRejectMainWindowClosing: '主窗口正在关闭，这次操作没有执行；重新打开后再试',
+      tabRejectUnsupported: '当前版本不支持这个操作，重试也不会变成可用',
       pageWindowRedock: '回停靠到主窗口',
       panelWindowRedock: '回停靠到主窗口',
       panelWindowRedockFailed: '回停靠失败，请重试或点击窗口关闭按钮',
@@ -1730,9 +1768,11 @@ export const platformText: Record<AppLanguage, PlatformText> = {
     settings: {
       modelService: '模型服务',
       assistantLibrary: '助手库',
+      aiRoles: 'AI 角色',
       webSearch: '网页搜索',
       storageAndCache: '存储与缓存',
       taskAutomation: '任务自动化',
+      localMcp: '本机 MCP',
       basicSettings: '基础设置',
       settingsFileUnreadable: '设置文件读不到，已按默认设置启动。',
       settingsFileRetry: '重试读取',
@@ -2800,7 +2840,6 @@ export const platformText: Record<AppLanguage, PlatformText> = {
       centerRecordedGroup: '仅记录',
       centerExpand: '展开',
       centerCollapse: '收起',
-      centerMergedCount: (count) => `×${count}`,
       centerEmptyHint: '失败与系统问题会出现在这里。',
       centerStaleNotice: '刚才没能刷新，下面是上次读到的内容。',
       centerReload: '重新加载',
@@ -3126,9 +3165,18 @@ export const platformText: Record<AppLanguage, PlatformText> = {
       chat: 'Chat',
       assistants: 'Assistants',
       agents: 'Agents',
+      // 用户 2026-12-14：「菜单名字给我改了，叫小道童一卦」。英文没有指定，给一个能用的名字，
+      // 不把「AI (Direct)」留在界面上（那一页已经不是「直连 AI」的语义了）。
+      bypass: 'Xiao Daotong',
       data: 'Data',
       docs: 'Docs',
       settings: 'Settings'
+    },
+    bypass: {
+      loading: 'Starting its own interface…',
+      needsModel: 'This page uses the DeepSeek provider configured in this app. Add an API Key in Model settings, then open it again.',
+      inDrawer: 'This page is open in the dashboard drawer.',
+      takeBack: 'Bring it back here'
     },
     status: {
       productLoaded: 'product loaded',
@@ -3180,6 +3228,13 @@ export const platformText: Record<AppLanguage, PlatformText> = {
       tabDetach: 'Detach to new window', tabDetachUnavailable: 'No tab can be detached right now',
       tabDetachUnsupported: 'This page cannot be detached into a new window', tabDetachAlreadyDetached: 'This tab already has its own window',
       tabDetachLimitReached: 'Too many separate windows; dock one of them back first',
+      tabRejectStaleRevision: 'The layout was just changed elsewhere, so this action did not apply; it was retried on the latest layout',
+      tabRejectNotOwner: 'This tab belongs to another window; act on it there',
+      tabRejectInvalidRequest: 'This action is missing something it needs, so trying again will not help; reopen the window and try once more',
+      tabRejectRegistrationMissing: 'This page is not registered in the current window, so it cannot be opened',
+      tabRejectTransferInProgress: 'This tab is moving between windows; try again once it settles',
+      tabRejectMainWindowClosing: 'The main window is closing, so this action did not run; try again after reopening',
+      tabRejectUnsupported: 'This version does not support that action, and retrying will not change that',
       pageWindowRedock: 'Dock back into the main window',
       panelWindowRedock: 'Dock back into the main window',
       panelWindowRedockFailed: 'Dock back failed. Retry, or use the window close button',
@@ -3191,9 +3246,11 @@ export const platformText: Record<AppLanguage, PlatformText> = {
     settings: {
       modelService: 'Model Service',
       assistantLibrary: 'Assistant Library',
+      aiRoles: 'AI Roles',
       webSearch: 'Web Search',
       storageAndCache: 'Storage and Cache',
       taskAutomation: 'Task Automation',
+      localMcp: 'Local MCP',
       basicSettings: 'Basic Settings',
       settingsFileUnreadable: 'Your settings file could not be read, so the app started with default settings.',
       settingsFileRetry: 'Try reading it again',
@@ -4262,7 +4319,6 @@ export const platformText: Record<AppLanguage, PlatformText> = {
       centerRecordedGroup: 'Recorded only',
       centerExpand: 'Show more',
       centerCollapse: 'Show less',
-      centerMergedCount: (count) => `×${count}`,
       centerEmptyHint: 'Failures and system problems will appear here.',
       centerStaleNotice: 'Could not refresh — showing what was read last time.',
       centerReload: 'Reload',

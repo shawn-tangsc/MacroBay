@@ -1,6 +1,31 @@
 import { NEWS_SENTIMENT_LIMITS } from '../schema/newsSentiment'
 
-export const NEWS_BODY_MIN_CHARS = 200
+/**
+ * 正文**够不够用**的下限（2026-12-09 从 200 降到 80）。
+ *
+ * 这是**抓取判据，不是质量判据**：100–200 字的短简报是正常新闻（实测全库 1080 条被判太短，
+ * 其中 985 条是 100–200 字），旧值把它们当成「没有正文」，于是解读只能写「仅据标题」。
+ *
+ * 状态与可用性**分开**（用户 2026-12-09：不许让「有正文」和「没正文」共用一个状态）：
+ * - `available`（≥80 字）：正常正文；
+ * - `too-short`（有正文但偏短）：**正文存在**，`body_text` 照常传给下游，是否可用由
+ *   `NEWS_BODY_USABLE_MIN_CHARS` 判——`too-short` 不等于「没有正文」；
+ * - `failed`：抓取失败（真没有），带具名原因码。
+ */
+export const NEWS_BODY_MIN_CHARS = 80
+
+/** 偏短正文的**可用下限**：50 字以下当没有（一两个词不构成可解读的正文）。 */
+export const NEWS_BODY_USABLE_MIN_CHARS = 50
+
+/** 一条已落库的正文能不能拿去解读：抓取没失败、正文够长、且真的有字。 */
+export function isNewsBodyUsable(document: { state: string; bodyText?: string; bodyChars?: number } | undefined): boolean {
+  if (document === undefined || document.state === 'failed') return false
+  if (!document.bodyText) return false
+  // `available` 就是抽取成功：不再用字数二次判它（老记录可能没写 bodyChars）。
+  if (document.state === 'available') return true
+  const chars = document.bodyChars ?? document.bodyText.length
+  return chars >= NEWS_BODY_USABLE_MIN_CHARS
+}
 
 export type ExtractedNewsBody = {
   text: string

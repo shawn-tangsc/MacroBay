@@ -99,6 +99,10 @@ export function createZeroXRouterCalendarTransport(deps: Readonly<{
       }
       inFlight.delete(entry.key)
       entry.resolve(result)
+      // 页与页之间让出事件循环（2026-12-02 启动慢）：一轮自动采集是十几个串行请求，每个回包
+      // 后面都跟着同步的解析与写库。一个接一个地跑，主线程就再也排不到窗口的 IPC——用户看到的是
+      // 「启动几分钟都点不动」。这里只让出一次控制权，不改变请求顺序、并发度或任何判据。
+      await yieldToEventLoop()
     }
     draining = false
   }
@@ -273,6 +277,17 @@ function isLocale(value: unknown): value is Locale {
 
 function hasOnlyKeys(value: unknown, allowed: readonly string[]): boolean {
   return Boolean(value && typeof value === 'object' && Object.keys(value).every((key) => allowed.includes(key)))
+}
+
+/**
+ * 让出一次事件循环（`setImmediate`，不是 `setTimeout(0)`）。
+ *
+ * 两个区别都要：`setImmediate` 排在 I/O 回调**之后**，所以让出期间到达的主进程 IPC 会真的被处理；
+ * 而 `Promise.resolve()` 只排微任务，宏任务（IPC、窗口消息）照样等不到。用 `setImmediate` 而不是
+ * `setTimeout(0)`：后者在 1ms 的定时器队列里，一轮十几页会平白多出十几毫秒。
+ */
+function yieldToEventLoop(): Promise<void> {
+  return new Promise((resolve) => { setImmediate(resolve) })
 }
 
 function requestUrl(input: CalendarRequest): string {

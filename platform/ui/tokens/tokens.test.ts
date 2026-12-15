@@ -82,23 +82,37 @@ describe('UI token file', () => {
   /**
    * 层级 token 与主题无关：只在 `:root` 定义一次，**不进浅色块**。
    *
-   * 这条是**棘轮**（防数值倒退/重复），不是行为负向验证：行为在抽屉用例里量真实层级，
-   * 这里只钉住「一处定义 + 1100 < 1150 < 1200」的顺序。架构师 2026-11-20 定的：
-   * antd 1000 → 智能体浮窗 1100 → --layer-modal-top 1150 → 右键菜单 1200。
+   * 这条是**棘轮**（防数值倒退/重复），不是行为负向验证：行为在真机上看，这里只钉住顺序与来源。
+   *
+   * 2026-12-10 用户定「悬浮钮层级应该最高」：它要压过卡片、页签内容、产品抽屉面板与抽屉遮罩
+   * （antd 遮罩 1000），所以 `--layer-agent-dock` 放在 1150 之上、1200（右键菜单）之下。
+   * 2026-12-06 `768617cc0` 退役了旧产品浮钮（连同 `--mi-agent-floating-z`），这里改钉现役这一档。
+   *
+   * 两条退化方向都要红：把停靠钮调回 1000 以下（又会被遮罩压住）、或让菜单低于它（角落菜单被盖）。
    */
-  it('defines --layer-modal-top exactly once, above the agent layer and below the context menu', () => {
+  it('keeps the dock above the antd modal layer and below the context menu, by token only', () => {
     expect((css.match(/--layer-modal-top\s*:/g) ?? [])).toHaveLength(1)
     expect(dark).toMatch(/--layer-modal-top:\s*1150;/)
     expect(light).not.toMatch(/--layer-modal-top/)
 
-    const agentCss = readFileSync(join(ROOT, 'products/market-intelligence/desktop/pages/intelligence/intelligence.css'), 'utf8')
+    expect((css.match(/--layer-agent-dock\s*:/g) ?? [])).toHaveLength(1)
+    expect(dark).toMatch(/--layer-agent-dock:\s*1180;/)
+    expect(light).not.toMatch(/--layer-agent-dock/)
+
+    const dockCss = readFileSync(join(ROOT, 'platform/ui/components/agent-dock/agentDock.css'), 'utf8')
     const menuCss = readFileSync(join(ROOT, 'platform/ui/components/menu/contextMenu.css'), 'utf8')
-    const agent = Number(/--mi-agent-floating-z:\s*(\d+)/.exec(agentCss)?.[1])
     const menu = Number(/z-index:\s*(\d+)/.exec(menuCss)?.[1])
     const top = Number(/--layer-modal-top:\s*(\d+)/.exec(css)?.[1])
-    expect(agent).toBeGreaterThan(1000)
-    expect(top).toBeGreaterThan(agent)
-    expect(menu).toBeGreaterThan(top)
+    const dockLayer = Number(/--layer-agent-dock:\s*(\d+)/.exec(css)?.[1])
+
+    // 停靠钮的 z-index 只许来自 token：字面量就是第二份层级表（不许出现 9999 那种魔法值）。
+    expect(dockCss).toMatch(/\.agent-dock__button\s*\{[^}]*z-index:\s*var\(--layer-agent-dock\)/u)
+    expect(dockCss).not.toMatch(/\.agent-dock__button\s*\{[^}]*z-index:\s*\d/u)
+
+    // antd 的 1000 是 rc-dialog 内联的，不是我们的 token，只能当常量比较。
+    expect(top).toBeGreaterThan(1000)
+    expect(dockLayer).toBeGreaterThan(top)
+    expect(menu).toBeGreaterThan(dockLayer)
   })
 
   it('has no colour fallback at the call site', () => {
@@ -156,6 +170,28 @@ describe('UI token file', () => {
       const expectText = hexOf(block, 'caution')
       const surface = WINDOW_ANTD_COLOR_TOKENS[variant].colorBgElevated
       expect(contrast(expectText, surface), `${variant}：${expectText} 压在 ${surface} 上`)
+        .toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
+  /**
+   * `--danger` 当**正文**压 `--surface` 时，两套主题都必须过 4.5:1。
+   *
+   * `check:danger-color` 只数出现次数、不量对比度：谁把红调一点，计数不变、门禁照样绿，字就掉到 4.5
+   * 以下。深色现值 `#e04a4f` 压 `#14171c` 是 4.5009——余量 0.0009，再深一点就破线；浅色 5.3276。
+   * 两处 `--danger` / `--surface` 都住在壳层 `styles.css` 的两个主题块里，跨块读法与上面两条同源。
+   * 这是**正文**判据；下面那条 3:1 的是月格红点，两件事不互相顶替。
+   */
+  it('keeps --danger readable as body text on --surface, in both themes', () => {
+    const shell = readFileSync(join(ROOT, 'apps/desktop-shell/src/renderer/src/styles.css'), 'utf8')
+    const blocks = {
+      dark: shell.slice(shell.indexOf(':root {'), shell.indexOf(':root[data-theme="light"]')),
+      light: shell.slice(shell.indexOf(':root[data-theme="light"]'), shell.indexOf(':root[data-platform='))
+    } as const
+    for (const theme of ['dark', 'light'] as const) {
+      const danger = hexOf(blocks[theme], 'danger')
+      const surface = hexOf(blocks[theme], 'surface')
+      expect(contrast(danger, surface), `${theme === 'dark' ? '深色' : '浅色'}：${danger} 压在 ${surface} 上`)
         .toBeGreaterThanOrEqual(4.5)
     }
   })

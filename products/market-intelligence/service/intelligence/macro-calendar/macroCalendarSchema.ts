@@ -79,6 +79,16 @@ export function migrateMacroCalendarSchema(database: ReturnType<typeof createMac
      */
     execute("create table if not exists mi_macro_calendar_event_interpretation (event_key text not null, data_key text not null, locale text not null check(locale in ('zh-CN','en-US')), state text not null check(state in ('ready','failed')), text text, model_ref text, generated_at text not null, snapshot_hash text not null, evidence_scope_json text not null, failure_code text, primary key (event_key, data_key, locale)); create index if not exists idx_mi_calendar_interpretation_event on mi_macro_calendar_event_interpretation(event_key, locale, generated_at desc); insert or ignore into mi_macro_calendar_migrations(version) values (12)")
     /**
+     * **推送给客户的那一份原文**（用户 2026-12-12）：抽屉第一块必须与手机收到的**逐字一致**，
+     * 所以推送成功时把「标题 + 正文」原样存这一列，抽屉读它，不再自己从解读表拼第二份。
+     * 幂等加列；旧行 NULL＝那一版还没记（那时正文是截断版，不能假装与手机一样）。
+     */
+    const interpretationColumns = new Set((database.prepare('pragma table_info(mi_macro_calendar_event_interpretation)')
+      .all() as { name: string }[]).map((column) => column.name))
+    if (!interpretationColumns.has('delivered_json')) {
+      execute("alter table mi_macro_calendar_event_interpretation add column delivered_json text")
+    }
+    /**
      * **R47：休市与法定假日按天落表**（技术方案 §2.1/§2.2）。版本 **22** 不是 13：
      * 这个库里还有一批「数据迁移」占着 13–21（它们由启动归一各写各的 marker，不走本文件的 DDL），
      * 真库 `mi_macro_calendar_migrations` 实测 15 条、max 21（2026-11-25 只读副本）。
@@ -90,6 +100,21 @@ export function migrateMacroCalendarSchema(database: ReturnType<typeof createMac
      * - `day` 存**源给的当地日历日**，不换成 UTC 日：把「周五 16:00 ET 收盘后」与「周六 UTC」
      *   混成一天，正是这一列要避免的错。
      */
+    /**
+     * **重生成要留历史**（用户 2026-12-13「已经生成的，也支持我手动再生成一遍」）：
+     * 主键加 `generation`，每次重生成写新一行（旧稿仍可查）。老行一律 generation=1。
+     * 搬家式迁移：建新表 → 原样搬 → 删旧表 → 改名 → 重建索引；只加一列，不改任何值。
+     */
+    execute("create table if not exists mi_macro_calendar_event_interpretation_v13 (event_key text not null, data_key text not null, locale text not null check(locale in ('zh-CN','en-US')), generation integer not null default 1, state text not null check(state in ('ready','failed')), text text, model_ref text, generated_at text not null, snapshot_hash text not null, evidence_scope_json text not null, failure_code text, delivered_json text, primary key (event_key, data_key, locale, generation))")
+    const interpretationHasGeneration = (database.prepare('pragma table_info(mi_macro_calendar_event_interpretation)')
+      .all() as { name: string }[]).some((column) => column.name === 'generation')
+    if (!interpretationHasGeneration) {
+      execute("insert or ignore into mi_macro_calendar_event_interpretation_v13 (event_key, data_key, locale, generation, state, text, model_ref, generated_at, snapshot_hash, evidence_scope_json, failure_code, delivered_json) select event_key, data_key, locale, 1, state, text, model_ref, generated_at, snapshot_hash, evidence_scope_json, failure_code, delivered_json from mi_macro_calendar_event_interpretation")
+      execute("drop table mi_macro_calendar_event_interpretation")
+      execute("alter table mi_macro_calendar_event_interpretation_v13 rename to mi_macro_calendar_event_interpretation")
+    }
+    execute("create index if not exists idx_mi_calendar_interpretation_event on mi_macro_calendar_event_interpretation(event_key, locale, generated_at desc)")
+    execute("insert or ignore into mi_macro_calendar_migrations(version) values (29)")
     execute("create table if not exists mi_calendar_day_notes (day text not null, scope_kind text not null check(scope_kind in ('exchange','country')), scope_code text not null, note_kind text not null check(note_kind in ('closed','holiday','early-close','late-open')), holiday_key text, holiday_name text, day_type text, status text, close_local text, open_local text, source_provider_id text not null, observed_at text not null, primary key (day, scope_kind, scope_code, note_kind)); create index if not exists idx_mi_calendar_day_notes_month on mi_calendar_day_notes(day)")
     /**
      * **「这一年拉成功了吗」单独一张表**（技术方案 §2.2）：`dayNotesState` 由它算，不由「有没有行」算。

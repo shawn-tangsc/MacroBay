@@ -95,7 +95,11 @@ export type AnalysisFailureNoticeDecision =
 export function decideAnalysisFailureNotice(input: Readonly<{
   runs: readonly AnalysisRunOutcome[]
   line: AnalysisRunLine
-  /** Failures in this episode that produced no analysis — what the recovery sentence counts. */
+  /**
+   * 覆盖「故障期间有几篇分析没有生成」。**不传就按这一场故障自己的失败次数算**
+   * （每一次失败都没有产出分析），不再固定写 0——2026-12-14 真机两条恢复通知都写「0 篇」，
+   * 而故障里明明有失败。
+   */
   missingCount?: number
 }>): AnalysisFailureNoticeDecision {
   const runs = input.runs.filter(run => run.line === input.line)
@@ -108,7 +112,31 @@ export function decideAnalysisFailureNotice(input: Readonly<{
     if (successes >= analysisFailureNoticePolicy.recoverySuccessStreak) {
       const episodeRunId = failureEpisodeRunId(runs.slice(successes))
       if (episodeRunId) {
-        return { kind: 'recovered', line: input.line, episodeRunId, missingCount: input.missingCount ?? 0 }
+        /**
+         * **恢复只在「那一场真的够格发过失败提醒」时发**（2026-12-14 真机：19:49 与 20:23 两条
+         * 「分析已恢复正常」，而全日志里 `platform.analysis.repeated-failure` 一条都没发过）。
+         * 文案写着「故障期间发过失败提醒」，读者却从没收到过任何故障提醒——那就是凭空出现的假消息。
+         * 判据与「连续失败」同一档：这一场里的失败数到了 `repeatedFailureMinimumFailures` 才算发过。
+         */
+        /**
+         * 只数**这一场**的失败：从连续成功之后的第一段失败算起，遇到下一次成功就停。
+         * 不能拿 `runs.slice(successes)` 整段去做 `filter`——2026-12-14 真库里那样会把
+         * 半年前的 205 次旧失败算进「昨晚那一次失败」那一场（missing 直接变成 207）。
+         */
+        let episodeFailures = 0
+        for (const run of runs.slice(successes)) {
+          if (run.status === 'succeeded') break
+          if (isNeutral(run.status)) continue
+          if (isFailure(run.status)) episodeFailures += 1
+        }
+        if (episodeFailures < analysisFailureNoticePolicy.repeatedFailureMinimumFailures) return { kind: 'none' }
+        return {
+          kind: 'recovered',
+          line: input.line,
+          episodeRunId,
+          // 每一次失败都没有产出分析：这个数就是「故障期间有 N 篇分析没有生成」。
+          missingCount: input.missingCount ?? episodeFailures
+        }
       }
     }
     return { kind: 'none' }

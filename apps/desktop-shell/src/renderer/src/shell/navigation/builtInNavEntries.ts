@@ -5,7 +5,7 @@ import {
   type BuiltInWorkspacePageTitleKey
 } from '@platform/workspace/registry/builtInWorkspacePages'
 import type { LucideIcon } from 'lucide-react'
-import { Bell, Bot, Database, Globe2, Info, KeyRound, Languages, ListChecks, MessagesSquare } from 'lucide-react'
+import { Bell, Bot, Database, Globe2, Info, KeyRound, Languages, ListChecks, MessagesSquare, Server } from 'lucide-react'
 
 import { platformText } from '../../i18n/platformText'
 import { resolveShellIcon } from './shellIconRegistry'
@@ -36,6 +36,7 @@ function builtInPageLabels(language: AppLanguage): Record<BuiltInWorkspacePageTi
   return {
     'nav.assistants': t.nav.assistants,
     'nav.agents': t.nav.agents,
+    'nav.bypass': t.nav.bypass,
     'nav.settings': t.nav.settings
   }
 }
@@ -56,13 +57,15 @@ export function createBuiltInNavItems(language: AppLanguage): BuiltInNavItem[] {
 }
 
 export function isBuiltInNavItemId(value: string): value is BuiltInNavItemId {
-  return value === 'assistants' || value === 'agents' || value === 'settings'
+  return value === 'assistants' || value === 'agents' || value === 'bypass' || value === 'settings'
 }
 
 export type BuiltInSettingsPanelId =
   | 'models'
   | 'assistant-library'
+  | 'ai-roles'
   | 'web-search'
+  | 'local-mcp'
   | 'storage-cache'
   | 'preferences'
   | 'notifications'
@@ -88,7 +91,9 @@ export function createBuiltInSettingsPanels(language: AppLanguage): BuiltInSetti
   return [
     { id: 'models', label: t.settings.modelService, icon: KeyRound, group: 'models' },
     { id: 'assistant-library', label: t.settings.assistantLibrary, icon: Bot, group: 'models' },
+    { id: 'ai-roles', label: t.settings.aiRoles, icon: Bot, group: 'models' },
     { id: 'web-search', label: t.settings.webSearch, icon: Globe2, group: 'system' },
+    { id: 'local-mcp', label: t.settings.localMcp, icon: Server, group: 'system' },
     { id: 'storage-cache', label: t.settings.storageAndCache, icon: Database, group: 'system' },
     { id: 'task-automation', label: t.settings.taskAutomation, icon: ListChecks, group: 'system' },
     { id: 'preferences', label: t.settings.basicSettings, icon: Languages, group: 'other' },
@@ -103,7 +108,9 @@ export function isBuiltInSettingsPanelId(value: string): value is BuiltInSetting
   return (
     value === 'models' ||
     value === 'assistant-library' ||
+    value === 'ai-roles' ||
     value === 'web-search' ||
+    value === 'local-mcp' ||
     value === 'storage-cache' ||
     value === 'task-automation' ||
     value === 'preferences' ||

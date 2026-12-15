@@ -62,6 +62,11 @@ export function analysisPromptSchemaExample(): Record<string, unknown> {
       dataGaps: ['<一个数据缺口，以及它如何影响置信度>'],
       // R39 C：`newsImpact` 从新市场输出契约里移除；新闻线用自己的契约与提示词。
     },
+    // 定时盘口必填、其余档可省：两段动作是结构化字段，不靠句子猜（用户 2026-12-06）。
+    sessionPlan: {
+      avoid: '<尽量避免做什么：这一盘最容易犯的错，写具体动作>',
+      suggested: '<建议做什么：动作＋触发条件＋失效条件，不写目标价、不写仓位百分比>'
+    },
     knownFacts: [{ factId: '输入事实的 factRef 原文', statement: '<该事实描述>', evidenceRefIds: ['该事实的 evidenceRef 原文'] }],
     transmissionHypotheses: [{ statement: '<条件式传导假设，不能声称因果已确认>', evidenceRefIds: ['输入中的 evidenceRef 原文'] }],
     marketReaction: [{ statement: '<可比行情支持的市场反应>', factIds: ['输入中支持该反应的 factRef 原文'], evidenceRefIds: ['对应证据的 evidenceRef 原文'] }],

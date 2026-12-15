@@ -1,3 +1,4 @@
+import type { AgentTextProcess } from './agentTextProcessTypes'
 import type {
   AgentChannelRuntimeCredentialState,
   AgentChannelRuntimeLifecycleState,
@@ -355,4 +356,4 @@ export type AgentText = {
     stop: string
     send: string
   }
-} & AgentTextWorkbench
+} & AgentTextWorkbench & AgentTextProcess

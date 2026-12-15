@@ -257,12 +257,13 @@ describe('国债收益率卡', () => {
     const { host, unmount } = mount()
     try {
       const svg = host.querySelector('svg.mi-ust__svg')!
-      // 最右一列：图的右缘 = 800 − 16 = 784（线末读数已去掉，右缘只留 16）；指针落在这里，十字线就在最后一根上。
-      act(() => { svg.dispatchEvent(new MouseEvent('mousemove', { clientX: 784, bubbles: true })) })
+      // 最右一列：绘图区右缘 = 容器右缘 800（2026-12-09 起不再留 16 的右槽，末点标签本来就向左长）；
+      // 指针落在这里，十字线就在最后一根上。
+      act(() => { svg.dispatchEvent(new MouseEvent('mousemove', { clientX: 800, bubbles: true })) })
       const tooltip = host.querySelector<HTMLElement>('[data-ust-tooltip]')!
       expect(tooltip).not.toBeNull()
-      // 右边放不下（800 − 784 = 16 < 228）→ 翻到左侧 784 − 12 − 210 = 562，右缘 772 不越界。
-      expect(tooltip.style.left).toBe('562px')
+      // 右边放不下（800 − 800 = 0 < 228）→ 翻到左侧 800 − 12 − 210 = 578，右缘 788 不越界。
+      expect(tooltip.style.left).toBe('578px')
       expect(parseFloat(tooltip.style.left) + 210).toBeLessThanOrEqual(800 - 6)
       // 默认归一：牌上的数是 bp。
       const normalizedValues = cells(tooltip, 'b').map(text)
@@ -273,7 +274,7 @@ describe('国债收益率卡', () => {
       const level = cells(host, '.segmented__item').find((item) => text(item) === t('mode.level'))!
       act(() => { level.click() })
       const next = host.querySelector<HTMLElement>('[data-ust-tooltip]')!
-      expect(next.style.left).toBe('562px')
+      expect(next.style.left).toBe('578px')
       const levelValues = cells(next, 'b').map(text)
       expect(levelValues.length).toBe(normalizedValues.length)
       for (const value of levelValues) expect(value).toMatch(/%$/)
@@ -312,6 +313,29 @@ describe('国债收益率卡', () => {
     // 空态里不给假按钮（标题行的刷新与说明是卡级的，不算空态的出口）。
     expect(cells(emptyBlock as HTMLElement, 'button')).toHaveLength(0)
     empty.unmount()
+  })
+
+  it('draws the rows an early read already returned and waits only inside the chart area', () => {
+    // 2026-12-14 用户报「读数据那么费劲」：卡级「还在读」曾经等于整卡转圈，快照已经到了也不画。
+    // 现在「没读完」只封住图区：表里已有的九行先出现，图自己转圈。
+    const { host, unmount } = mount({ state: 'loading' })
+    const table = host.querySelector('.mi-ust__table')
+    expect(table).not.toBeNull()
+    expect(host.querySelectorAll('.mi-ust__table tbody tr')).toHaveLength(9)
+    // 表不在任何「正在读」的容器里（不许出现「表格被转圈包住」的旧形状）。
+    expect(table!.closest('[aria-busy="true"]')).toBeNull()
+    expect(host.querySelector('.mi-ust__chart-col [aria-busy="true"]')).not.toBeNull()
+    expect(host.querySelector('svg.mi-ust__svg')).toBeNull()
+    unmount()
+  })
+
+  it('still spins the whole card when there is nothing to draw yet', () => {
+    // 还没拿到任何快照时不给空表：那会让读者以为「数据就是空的」。
+    const { host, unmount } = mount({ state: 'loading', snapshot: undefined })
+    expect(host.querySelector('.mi-ust__table')).toBeNull()
+    expect(host.querySelector('.mi-ust__body')?.getAttribute('data-whole')).toBe('true')
+    expect(host.querySelector('[aria-busy="true"]')).not.toBeNull()
+    unmount()
   })
 
   it('asks the page to re-read the same snapshot from the refresh control', () => {
@@ -441,3 +465,48 @@ describe('国债收益率卡的行名外链', () => {
   })
 })
 
+/**
+ * 警告灯（用户 2026-12-09：每张模块卡名字后面都要有）。四档按卡的真实状态算，不是拍：
+ * 源关掉 / 还在读 → muted；整块读不到 → bad；读到但空或最新一条落后 ≥2 个交易日 → warn；正常 → ok。
+ */
+describe('kard heading 后面的警告灯', () => {
+  const lightOf = (host: HTMLElement): HTMLElement | null => host.querySelector('[data-tone]')
+
+  it('正常有读数：ok（最新一条就是最近一个交易日的收盘）', () => {
+    // 夹具默认那批窗口停在 2 月、asOf 是 11 月——那本来就是旧数据（warn 才对），
+    // 所以这里给一份「最新收盘 = 最近交易日」的快照。
+    const fresh = {
+      state: 'available', asOf: '2026-12-09T08:00:00.000Z',
+      readings: [{ seriesId: 'DGS10', metricKey: 'US_10Y_YIELD', actual: 5.01, period: '2026-12-08', window: [{ period: '2026-12-08', value: 5.01 }] }],
+      spreads: [], caveats: ['official-daily-close']
+    }
+    const { host } = mount({ snapshot: fresh as never })
+    expect(lightOf(host)?.getAttribute('data-tone')).toBe('ok')
+  })
+
+  it('源被关掉：muted（不是 bad——读者自己关的，不是读不到）', () => {
+    const { host } = mount({ sourceDisabled: true })
+    expect(lightOf(host)?.getAttribute('data-tone')).toBe('muted')
+  })
+
+  it('整块读不到：bad', () => {
+    const { host } = mount({ state: 'unavailable' })
+    expect(lightOf(host)?.getAttribute('data-tone')).toBe('bad')
+  })
+
+  it('读到了但一条读数都没有：warn', () => {
+    const { host } = mount({ snapshot: { state: 'empty', asOf: '2026-12-09T08:00:00.000Z', readings: [], spreads: [], caveats: [] } as never })
+    expect(lightOf(host)?.getAttribute('data-tone')).toBe('warn')
+  })
+
+  it('最新一条落后两个交易日以上（源停更）：warn', () => {
+    // 12-04 是周五；12-09 的 08:00Z 之前，最近收盘应是 12-08，落后 2 个交易日。
+    const stale = {
+      state: 'available', asOf: '2026-12-09T08:00:00.000Z',
+      readings: [{ seriesId: 'DGS10', metricKey: 'US_10Y_YIELD', actual: 5.01, period: '2026-12-04', window: [{ period: '2026-12-04', value: 5.01 }] }],
+      spreads: [], caveats: ['official-daily-close']
+    }
+    const { host } = mount({ snapshot: stale as never })
+    expect(lightOf(host)?.getAttribute('data-tone')).toBe('warn')
+  })
+})

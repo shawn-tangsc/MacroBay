@@ -17,13 +17,14 @@ import { resolve } from 'node:path'
 
 import { act, createElement, useMemo } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { AgentEntity } from '@platform/ai/agent-platform/schemas/agentSchemas'
 import type { AgentSessionEntity } from '@platform/ai/agent-platform/schemas/sessionSchemas'
 import type { AgentWorkspaceEntity } from '@platform/ai/agent-platform/schemas/workspaceSchemas'
 import { createAgentStoreState } from '@platform/ai/agent-platform/store/agentStore'
 import { createDefaultAppSettings, type AppLanguage } from '@platform/settings/schema/appSettings'
+import { ConfirmProvider } from '@platform/ui/components/confirm'
 import type { GeneratedProductMenuEntry } from '@platform/product-registry/types'
 import type { WorkspaceTabSnapshot } from '@platform/workspace/contracts'
 import { platformText } from '../../i18n/platformText'
@@ -229,6 +230,8 @@ describe('P2-03 F1：独立页窗渲染真实页面正文', { timeout: SHELL_REN
     const harness = createDetachedPageHarness()
     const view = await renderPageWindow(harness)
 
+    // 智能体页改成懒加载：等那一块落下来（加载期是 StateView.loading，不是占位壳）
+    await vi.waitFor(() => expect(view.querySelector('section.agent-page') ?? null).not.toBeNull(), { timeout: 5000 })
     // 真实正文：`AgentPage` 自己的根节点（占位壳只会给 data-page-body-status / data-page-missing）
     expect(view.querySelector('section.agent-page')).not.toBeNull()
     expect(view.querySelector('[data-page-body="agents"]')).not.toBeNull()
@@ -246,7 +249,7 @@ describe('P2-03 F1：独立页窗渲染真实页面正文', { timeout: SHELL_REN
   it('② one controlled increment after detach updates the page-window DOM without unmounting the body', async () => {
     const harness = createDetachedPageHarness()
     const view = await renderPageWindow(harness)
-    expect(view.textContent ?? '').toContain('Research session')
+    await vi.waitFor(() => expect(view.textContent ?? '').toContain('Research session'), { timeout: 5000 })
     expect(view.textContent ?? '').not.toContain('Realtime detached session')
 
     // 受控增量 ①：Main 推送新的 agent 状态（`agents.onStateChanged`）⇒ 页窗 DOM 就地更新
@@ -336,12 +339,35 @@ describe('P2-03 F1：独立页窗渲染真实页面正文', { timeout: SHELL_REN
     await settle(20)
 
     expect(container.querySelector('[data-page-body="settings"]')).not.toBeNull()
-    // 真实设置导航（键值来自 shell 同一投影）+ 真实的 web-search 面板正文
+    // 真实设置导航（键值来自 shell 同一投影）+ 真实的 web-search 面板正文（懒加载，等它落下来）
     expect(container.querySelector('.settings-nav')).not.toBeNull()
     expect(container.querySelector('[data-page-body-panel="web-search"]')).not.toBeNull()
-    expect(container.querySelector('.web-search-settings')).not.toBeNull()
+    await vi.waitFor(() => expect(container?.querySelector('.web-search-settings') ?? null).not.toBeNull())
     expect(container.querySelector('[data-page-panel="host-only"]')).toBeNull()
     expect(harness.state.settings.agent).toBeDefined()
+  })
+
+  // 分离窗与主窗口各有一份设置正文派发；只接一处，另一处点开就是空白（2026-12-07 漏过一次）。
+  // 这条走真实设置导航点击，断言 local-mcp 那一支派发出真实正文。
+  it('renders the local MCP panel in the detached settings body', async () => {
+    createDetachedPageHarness()
+    const provider = createWorkspacePageContentProvider()
+    const body = provider.render({ pageId: 'settings', menuKey: 'settings', language: 'zh-CN', active: true })
+    container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+    const current = root
+    await act(async () => { current.render(createElement(ConfirmProvider, null, createElement('div', null, body))) })
+    await settle(20)
+
+    const navItem = Array.from(container.querySelectorAll<HTMLButtonElement>('.settings-nav-item'))
+      .find((item) => item.textContent?.includes(platformText['zh-CN'].settings.localMcp))
+    expect(navItem).toBeDefined()
+    await act(async () => { navItem?.click() })
+    await settle(20)
+
+    expect(container.querySelector('[data-page-body-panel="local-mcp"]')).not.toBeNull()
+    await vi.waitFor(() => expect(container?.querySelector('.local-mcp-pane') ?? null).not.toBeNull())
   })
 
   it('keeps the detached page provider and the shell on one dispatch table (source guard)', () => {

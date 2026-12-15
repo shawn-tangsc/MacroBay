@@ -1,13 +1,15 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 import { useStateViewText } from '@platform/ui/components/state/stateViewText'
 
 import type { NewsSentimentClient } from '../../../shared/ipc/newsSentimentClient'
 import { newsSentimentClient } from '../../../shared/ipc/newsSentimentClient'
 import type { NewsSentimentWindow } from '../../../../service/intelligence/schema/newsSentiment'
+import type { NewsSentimentPatrolView } from '../../../../service/intelligence/news-sentiment/newsSentimentPatrolView'
 import type { NewsSentimentText } from './NewsSentimentCard'
 import { NewsSentimentCard } from './NewsSentimentCard'
 import { NewsSentimentDrawer } from './NewsSentimentDrawer'
+import { withTimeout } from './newsSentimentTimeout'
 import { useNewsSentiment } from './useNewsSentiment'
 
 import './newsSentiment.css'
@@ -17,12 +19,13 @@ import './newsSentiment.css'
  * 卡片与抽屉共享同一个窗口状态，避免两处各读一份。
  */
 export function NewsSentimentFeature(props: {
-  language?: 'zh-CN' | 'en-US'
   text: NewsSentimentText
   client?: NewsSentimentClient
   now?: () => Date
   /** Tests shorten the read deadline; production uses the hook's default. */
   readDeadlineMs?: number
+  /** 重试间隔（启动竞态那三次读之间）；测试缩短它。 */
+  readRetryDelayMs?: number
   /**
    * 宿主给「打开设置」的去处时调它（现在指：打开配置抽屉并停在内容处理屏）。
    * **不传就退回本地弹框**——判空与回落写在同一处，别在外面再包一层 if。
@@ -41,8 +44,8 @@ export function NewsSentimentFeature(props: {
   const state = useNewsSentiment({
     client,
     now,
-    language: props.language ?? 'zh-CN',
-    ...(props.readDeadlineMs === undefined ? {} : { readDeadlineMs: props.readDeadlineMs })
+    ...(props.readDeadlineMs === undefined ? {} : { readDeadlineMs: props.readDeadlineMs }),
+    ...(props.readRetryDelayMs === undefined ? {} : { readRetryDelayMs: props.readRetryDelayMs })
   })
   const refresh = state.refresh
   // The `older-than-window` state advertises "widen the time window"; this is that action, and it must
@@ -52,15 +55,26 @@ export function NewsSentimentFeature(props: {
     const next = WINDOW_ORDER[Math.min(WINDOW_ORDER.indexOf(state.window) + 1, WINDOW_ORDER.length - 1)]
     if (next && next !== state.window) state.setWindow(next)
   }
-  // English is the source language for the feed, so the English UI has no translation surface.
-  // Any future non-English UI language reuses the same controls and translates into that language.
-  const language = props.language ?? 'zh-CN'
-  const translationEnabled = language !== 'en-US'
   // StateView prints platform state sentences; the product only chooses the state and its code.
   // 语言来自壳层上下文——产品不许自带语言参数，也不再从 app 层借解析函数。
   const resolveStateText = useStateViewText()
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [focusItemId, setFocusItemId] = useState<string>()
+  // 巡榜/综述是抽屉打开时读一次的只读数据：与新闻列表各读各的，一处失败不连累另一处。
+  const [patrol, setPatrol] = useState<NewsSentimentPatrolView>()
+  const [patrolLoading, setPatrolLoading] = useState(false)
+  const [patrolFailed, setPatrolFailed] = useState(false)
+  const readPatrol = useCallback((): void => {
+    setPatrolLoading(true)
+    setPatrolFailed(false)
+    void withTimeout(client.getPatrol())
+      .then((next) => { setPatrol(next); setPatrolFailed(false) })
+      .catch(() => { setPatrolFailed(true) })
+      .finally(() => { setPatrolLoading(false) })
+  }, [client])
+  useEffect(() => {
+    if (drawerOpen) readPatrol()
+  }, [drawerOpen, readPatrol])
 
   return (
     <>
@@ -77,7 +91,6 @@ export function NewsSentimentFeature(props: {
         view={state.view}
       />
       <NewsSentimentDrawer
-        translationEnabled={translationEnabled}
         client={client}
         failed={state.failed}
         filters={state.filters}
@@ -88,7 +101,11 @@ export function NewsSentimentFeature(props: {
         onOpenSettings={props.onOpenSettings === undefined ? undefined : () => props.onOpenSettings!({ business: 'sentiment' })}
         onRefresh={state.refresh}
         onWindowChange={state.setWindow}
+        onPatrolRetry={readPatrol}
         open={drawerOpen}
+        patrol={patrol}
+        patrolFailed={patrolFailed}
+        patrolLoading={patrolLoading}
         text={props.text}
         view={state.view}
         window={state.window}

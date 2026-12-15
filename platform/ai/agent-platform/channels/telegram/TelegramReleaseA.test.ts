@@ -23,6 +23,49 @@ describe('Telegram Release A contracts', () => {
     expect(stableTelegramAttachment({ kind: 'file', fileId: 'x', size: -1 })).toBeNull()
   })
 
+  it('群聊里「回复我发的消息」等于对我说话：不用 @ 也照常应答', () => {
+    // 用户 2026-12-10 真机：引用一条推送回「写一篇帖子」，没 @ 就被当成没人说话。
+    const replyToBot = normalizeTelegramUpdate({
+      update_id: 20,
+      message: {
+        message_id: 21,
+        chat: { id: -100, type: 'supergroup' },
+        from: { id: 4 },
+        text: '写一篇帖子',
+        reply_to_message: { message_id: 1037, text: '上一版稿子', from: { id: 99, username: 'RelayBot', is_bot: true } }
+      }
+    }, 'relaybot')
+    expect(replyToBot?.mentionedBot).toBe(true)
+    // 同一条事实还要能告诉派发层「被引用的是我们自己发的」——三种「查不到」靠它分开。
+    expect(replyToBot?.replyToFromBot).toBe(true)
+    // 被引用那条是别人发的 → 不算对我说话（不许抢答）。
+    const replyToOther = normalizeTelegramUpdate({
+      update_id: 22,
+      message: {
+        message_id: 23,
+        chat: { id: -100, type: 'supergroup' },
+        from: { id: 4 },
+        text: '写一篇帖子',
+        reply_to_message: { message_id: 1038, text: '别人说的话', from: { id: 5, username: 'someone' } }
+      }
+    }, 'relaybot')
+    expect(replyToOther?.mentionedBot).toBe(false)
+    expect(replyToOther?.replyToFromBot).toBe(false)
+    // 同一条里 @ 了别的角色 → 不抢答。
+    const replyToBotButMentionsOther = normalizeTelegramUpdate({
+      update_id: 24,
+      message: {
+        message_id: 25,
+        chat: { id: -100, type: 'supergroup' },
+        from: { id: 4 },
+        text: '@sheshe 写一篇帖子',
+        entities: [{ type: 'mention', offset: 0, length: 7 }],
+        reply_to_message: { message_id: 1039, text: '上一版稿子', from: { id: 99, username: 'relaybot', is_bot: true } }
+      }
+    }, 'relaybot')
+    expect(replyToBotButMentionsOther?.mentionedBot).toBe(false)
+  })
+
   it('uses UTF-16-safe 4096 unit segmentation', () => {
     const text = `${'x'.repeat(4095)}😀tail`
     const parts = splitTelegramText(text)
@@ -130,7 +173,7 @@ describe('Telegram Release A contracts', () => {
     expect(api.updates).toHaveBeenCalledTimes(1)
   })
 
-  it('passes lifetime cancellation to typing, segments and one markdown plain retry', async () => {
+  it('passes lifetime cancellation to typing, segments and one plain retry', async () => {
     let current = true
     const controller = new AbortController()
     const calls: Array<{ text: string; plain: boolean; signal?: AbortSignal }> = []
@@ -142,8 +185,10 @@ describe('Telegram Release A contracts', () => {
     await transport.typing({ channelId: 'channel-a', providerConversationKey: '1' })
     // 送达要带上游 message_id：它是唯一能把「发到了」与「发到了别处」分开的证据。
     await expect(transport.send({ channelId: 'channel-a', providerConversationKey: '1', text: 'hello', idempotencyKey: 'opaque' }))
-      .resolves.toEqual({ kind: 'delivered', detail: '{"telegramMessageId":1}' })
-    expect(calls).toEqual(expect.arrayContaining([expect.objectContaining({ plain: false, signal: controller.signal }), expect.objectContaining({ plain: true, signal: controller.signal })]))
+      .resolves.toEqual({ kind: 'delivered', detail: '{"telegramMessageId":1}', providerMessageId: '1' })
+    // 正文现在一直按 plain 发（避免 MarkdownV2 被拒后每条发两遍）；上游仍拒一次时只重发一次 plain。
+    expect(calls).toHaveLength(2)
+    expect(calls.every((call) => call.plain === true && call.signal === controller.signal)).toBe(true)
     current = false
     await expect(transport.send({ channelId: 'channel-a', providerConversationKey: '1', text: 'stale', idempotencyKey: 'opaque' })).resolves.toEqual({ kind: 'failed', code: 'delivery-host-unavailable' })
   })

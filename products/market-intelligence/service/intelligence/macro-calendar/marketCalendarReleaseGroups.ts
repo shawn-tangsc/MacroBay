@@ -1,4 +1,5 @@
 import { germanTierByMetricKey } from './marketCalendarGermanSourceMappings'
+import { fomcDecisionReleaseGroup, releaseGroupOfMetricKey } from './marketCalendarReleaseGroupAliases'
 import type { UsMetricCode } from './marketCalendarCodeNames'
 
 /**
@@ -299,17 +300,107 @@ export const marketCalendarTierByMetricKey: Readonly<Record<string, 1 | 2 | 3>> 
   'US.MICHIGAN_INFLATION_5Y.NONE.LEVEL': 2,
   'US.MICHIGAN_SENTIMENT.NONE.LEVEL': 2,
   'US.PARTICIPATION_RATE.SA.RATE': 2,
-  'US.RETAIL_SALES.NSA.YOY': 2,
+  // 零售销售：**清掉标准表里不存在的变体**（用户 2026-12-07）。`_EX_AUTOS` / `_EX_GAS_AUTOS`
+  // 与 `.SA.MOM` / `.NSA.YOY` 四个码在标准表里一行都没有，登记它们等于登记一个永远判不中的判据。
+  // 真实存在的是 `.NONE.MOM` / `.NONE.AMOUNT` / `_CONTROL_GROUP.SA.MOM`；前两个的组与名字
+  // 还没补上（见本轮报告），所以这里暂时只留对照组。
+  // 回填后（2026-12-07）真实出现的两个标准码：零售销售月率、新屋销售月率。
+  // 谘商会消费者信心（用户 2026-12-07 定级）：读者会盯的消费前瞻，和 ADP 同一类——此前只在库里有、
+  // 界面不露名（未分级 → 只进「+N」）。组沿用已有的 `us-conference-board`，不新开组。
+  'US.CONFERENCE_BOARD_CONFIDENCE.NONE.LEVEL': 2,
   'US.RETAIL_SALES.SA.MOM': 2,
+  'US.NEW_HOME_SALES.SA.MOM': 2,
   'US.RETAIL_SALES_CONTROL_GROUP.SA.MOM': 2,
-  'US.RETAIL_SALES_EX_AUTOS.SA.MOM': 2,
-  'US.RETAIL_SALES_EX_GAS_AUTOS.SA.MOM': 2,
+  // 这一轮批准升二级的码（只登记三张表里都已存在的那几个；零售销售与新屋销售的 `.NONE`
+  // 变体还缺组/名字，单独跟进）。
+  'US.PPI.NSA.YOY': 2,
+  // PPI 月率与年率同一场发布（用户 2026-12-14：「同一场里年率进了自动范围、月率还是点开才生成，
+  // 不该这样」）：同档二级。分级表里只登记三个表都存在的码，月率本来就在组表里（`us-ppi`）。
+  'US.PPI.SA.MOM': 2,
+  'US.JOLTS_OPENINGS.SA.COUNT': 2,
+  'US.DURABLE_GOODS_ORDERS.SA.MOM': 2,
+  'US.CONSTRUCTION_SPENDING.SA.MOM': 2,
+  'US.EXISTING_HOME_SALES.SA.MOM': 2,
+  'US.NEW_HOME_SALES.SA.COUNT': 2,
+  'US.TRADE_BALANCE.NONE.DIFF': 2,
+  'US.PERSONAL_INCOME.SA.MOM': 2,
+  'US.PERSONAL_SPENDING.SA.MOM': 2,
   'US.UNEMPLOYMENT_U6.SA.RATE': 2,
+  // **ADP 小非农**（用户 2026-12-02「日历里怎么没有 ADP 小非农」）：库里一直有这条
+  // （`US.ADP.SA.CHANGE`，名表也有「ADP 就业人数变动 / ADP 就业」），但**从没登记分级**，
+  // 而月格名字位与「最新已公布」都只收一、二级——于是读者盯着看的就业前瞻被折进「+N」。
+  // 它是非农前最接近的就业读数，定二级。
+  'US.ADP.SA.CHANGE': 2
 } satisfies Readonly<Partial<Record<UsMetricCode, 1 | 2 | 3>>>)
 
-/** 一个码的分级；没标就是「未分级」（返回 `undefined`，不返回 4）。 */
+/** 码的第一段就是国家码（`US.FOMC.2026-12-09` → `US`）：分级的国家维度从这里来。 */
+export function countryCodeOfMetricKey(metricKey: string): string | undefined {
+  const head = metricKey.split('.')[0]
+  return head !== undefined && /^[A-Z]{2,3}$/.test(head) ? head : undefined
+}
+
+/**
+ * **分级带国家维度**（用户 2026-12-10「国家要分的」，Chief 并成一条）：
+ * 先定国家、再按那个国家自己的表查——**美国的「利率发布＝一级」只作用于美国码**，
+ * 别国撞上同一个指标族不会被算成美国的一级。
+ *
+ * 美国：`US.FOMC.`（美联储决议）、`US.FEDERAL_FUNDS_BENCHMARK.`（联邦基金利率本身）、
+ * 美国 `.POLICY_RATE.` → 一级；其码按美国那张表。
+ * 其他国家：只查各自国家的表（现在只有德国那张）；没有就是**未分级**——它们的政策利率
+ * 仍是高重要性事件（importance 是源给的证据），但不占一级名字位、不按一级排播报。
+ *
+ * 利率发布组（`us-fomc-decision`）是美国的：组内政策声明、发布会没有 `POLICY_RATE` 段，
+ * 但也是那一场决议的分项——按**组**判一次，不在这里再列一遍码。
+ */
+export function tierOf(country: string | undefined, metricKey: string): 1 | 2 | 3 | undefined {
+  const resolved = country === undefined || country === '' ? countryCodeOfMetricKey(metricKey) : country
+  const isUnitedStates = resolved === 'US'
+  if (isUnitedStates && isUsRateReleaseKey(metricKey)) return 1
+  if (releaseGroupOfMetricKey(metricKey) === fomcDecisionReleaseGroup) return 1
+  if (resolved === 'DE') return germanTierByMetricKey[metricKey]
+  return isUnitedStates ? marketCalendarTierByMetricKey[metricKey] : undefined
+}
+
+/**
+ * **这条码是不是它那场发布的「主指标」**（用户 2026-12-15：一份发布只自动推一条）。
+ *
+ * 依据用现成的两张表，不新开清单：`marketCalendarReleaseGroupByMetricKey`（码 → 组）与
+ * `marketCalendarReleaseGroupPrimary`（组 → 主测度码）。所以「主指标」不是按名字猜、也不是
+ * 在调用点各写一份——它本来就是 19 号表里「哪一场发布」和「这一场的主测度」两列。
+ *
+ * 三种情况都**放行**（返回 true），宁可多播一条也不误伤：
+ * 1. 没有组的码（`evt.*` 决议/事件、表外辖区）：没有「一场发布」这回事；
+ * 2. 组里没登记主测度；
+ * 3. 组的主测度就是它自己。
+ *
+ * 只有「在同一组里、且不是主测度」才返回 false——ISM 服务业的分项（物价/就业/新订单/库存）
+ * 就是这样从自动范围里退出去的：它们仍然是独立指标、仍然能点开生成，只是不再各自推一条。
+ */
+export function isReleasePrimaryMetricKey(metricKey: string, group?: string): boolean {
+  const resolvedGroup = group ?? marketCalendarReleaseGroupByMetricKey[metricKey]
+  if (resolvedGroup === undefined) return true
+  const primary = marketCalendarReleaseGroupPrimary[resolvedGroup]
+  return primary === undefined ? true : primary === metricKey
+}
+
+/** 一个码的分级；没标就是「未分级」（返回 `undefined`，不返回 4）。国家从码的第一段取。 */
 export function tierOfMetricKey(metricKey: string): 1 | 2 | 3 | undefined {
-  return marketCalendarTierByMetricKey[metricKey] ?? germanTierByMetricKey[metricKey]
+  return tierOf(countryCodeOfMetricKey(metricKey), metricKey)
+}
+
+/** 老调用点的写法：按码自身推国家（等价于 `tierOf(countryCodeOfMetricKey(key), key)`）。 */
+export function isPolicyRateDecisionKey(metricKey: string): boolean {
+  const country = countryCodeOfMetricKey(metricKey)
+  return country === 'US' ? isUsRateReleaseKey(metricKey) : releaseGroupOfMetricKey(metricKey) === fomcDecisionReleaseGroup
+}
+
+/**
+ * 美国的「利率发布」三种写法：美联储会议前缀、联邦基金利率本身、美国的政策利率段。
+ * **只在国家判定为美国之后才问它**——这就是「带 POLICY_RATE 就一级」那个宽口径的收窄处。
+ */
+export function isUsRateReleaseKey(metricKey: string): boolean {
+  return metricKey.startsWith('US.FOMC.') || metricKey.startsWith('US.FEDERAL_FUNDS_BENCHMARK.') ||
+    (countryCodeOfMetricKey(metricKey) === 'US' && metricKey.split('.').includes('POLICY_RATE'))
 }
 
 /** 一级码集合：配额与缺口检查用它，别在调用点各自写一份。 */

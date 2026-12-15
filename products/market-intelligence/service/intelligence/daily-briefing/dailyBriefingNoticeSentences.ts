@@ -11,6 +11,9 @@ import { marketIntelligenceNotificationCopy } from '../../../desktop/shared/i18n
 // 页头那句「今天开不开市」的文案就这一张表：海报、复制文本、推送三处共用，不许各自抄一份句子。
 import { dailyBriefingText } from '../../../desktop/shared/i18n/text/pages/dailyBriefing'
 import { briefingSessionLine } from '../../../contracts/dailyBriefingSession'
+// 「日报已生成」标题开头那枚徽记的值**只取这一份**（用户 2026-12-03：徽记不许自己写一份）。
+// 表在分析推送那边，是同一个产品的唯一真源；这里只读取，不复制 emoji / 干支。
+import { analysisConclusionPushBadges, analysisConclusionPushPolicy } from '../analysis/analysisConclusionPush'
 import type { DailyBriefingDocument, DailyBriefingLocale } from '../../../contracts/dailyBriefing'
 
 /**
@@ -62,6 +65,29 @@ export function monthDay(date: string): string {
  * 开市句与海报、复制文本**同一条**：句子在 `briefingSessionLine` 里拼一次，文案只从那张表取。
  * 三个出口各拼一套，读者把图发出去和把文字发出去就会看到两种说法。
  */
+/**
+ * 「发到手机上的文字」那一行的**唯一构造器**：徽记 + 干支/动物名 + 空格 + 本期名字。
+ *
+ * 用户 2026-12-04 16:45 定的形状，三条都别改：
+ * - 名字是**本期名字**（文案表 `title`：「每日简报」／「Daily brief」），不是「日报已完成」也不是「日报」；
+ * - 三段之间**用空格**，不用 ` · `；
+ * - 英文只写动物名，不带地支音译。
+ *
+ * **自动推送的标题与手动「发布频道」的 caption 首行都调这一个函数**——两处各拼一次，就等着有一天
+ * 它们写成两句不同的话（今天已经出现过一次：自动是「日报已完成」、手动是「每日简报」）。
+ * 值只取 `analysisConclusionPushBadges.dailyBriefing`；这里不写 emoji、不写干支。
+ * 失败类与时区无效那两类不调它：它们不是「日报已生成」。
+ */
+export function briefingBadgeTitleLine(language: DailyBriefingLocale): string {
+  const badge = analysisConclusionPushBadges.dailyBriefing
+  return `${badge.emoji} ${badge.zodiac[language]} ${dailyBriefingText[language].title}`
+}
+
+/** 推送标题就是那一行：与手动 caption 首行逐字相同，不另拼。 */
+function readyTitle(language: DailyBriefingLocale): string {
+  return briefingBadgeTitleLine(language)
+}
+
 export function readyCopy(input: EditionMoment & Readonly<{ lede?: string; session?: DailyBriefingDocument['session'] }>): NotificationContentByLanguage {
   const values = momentValues(input)
   const lede = input.lede?.trim() ?? ''
@@ -70,7 +96,7 @@ export function readyCopy(input: EditionMoment & Readonly<{ lede?: string; sessi
     .filter((part) => part !== '')
     .join('\n\n')
   const entry = {
-    title: sentence(input.locale, notificationEventTitleKey(IDS.briefingReady)),
+    title: readyTitle(input.locale),
     body,
     reason: sentence(input.locale, notificationEventReasonKey(IDS.briefingReady))
   }

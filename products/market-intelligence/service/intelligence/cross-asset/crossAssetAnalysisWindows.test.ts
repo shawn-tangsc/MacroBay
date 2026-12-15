@@ -16,6 +16,8 @@ describe('cross-asset analysis windows', () => {
     expect(crossAssetAnalysisWindowPolicy.priceReturns).toEqual([
       { horizon: '15m', kind: 'curve', range: '1h', lookbackPoints: 3 },
       { horizon: '2h', kind: 'curve', range: '24h', lookbackPoints: 24 },
+      // 8 小时＝24 小时曲线上 96 根五分钟 bar（用户 2026-12-06 18:4x 要的四段话术窗口）。
+      { horizon: '8h', kind: 'curve', range: '24h', lookbackPoints: 96 },
       { horizon: '24h', kind: 'closed-return', range: '24h' },
       { horizon: '3d', kind: 'curve', range: '7d', lookbackPoints: 72 }
     ])

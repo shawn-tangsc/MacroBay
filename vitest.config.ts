@@ -11,6 +11,7 @@ export default {
       '@renderer': resolve(__dirname, 'apps/desktop-shell/src/renderer/src'),
       // 与 electron.vite.config 的 `@resources` 保持一致：渲染层直接引打包用的那张图，不复制。
       '@resources': resolve(__dirname, 'resources'),
+      '@brand': resolve(__dirname, 'assets/brand'),
       antd: resolve(__dirname, 'apps/desktop-shell/node_modules/antd'),
       dayjs: resolve(__dirname, 'apps/desktop-shell/node_modules/dayjs')
     }
@@ -45,7 +46,9 @@ export default {
           // `outputs/` 是可独立运行、独立部署的产物（例如 `outputs/investment-hexagram`）：
           // 它们自带 `node worker/worker.test.mjs` 这样的运行方式，会自己 `process.exit`，
           // 不是本应用的测试。收进测试池只会让整套跑死在别人的收尾上。
-          exclude: [...configDefaults.exclude, ...MEASUREMENT_TESTS, 'outputs/**']
+          // `release/` 是 gitignored 的打包残留（`release/MacroBay-dir/…` 里带着一份复制进去的
+          // 应用与它的 test 文件）；扫描它会把过期的副本当成本仓的用例（2026-12-15 全量即因此多红一个文件）。
+          exclude: [...configDefaults.exclude, ...MEASUREMENT_TESTS, 'outputs/**', 'release/**']
         }
       },
       {

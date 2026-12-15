@@ -1,7 +1,8 @@
 import { Modal as AntModal } from 'antd'
-import type { ReactElement, ReactNode } from 'react'
+import { useId, type ReactElement, type ReactNode } from 'react'
 
 import { fillLabelParams } from '../textKeyParams'
+import { useOverlayOcclusion } from '../../shell/overlayOcclusion'
 import { useModalText } from './modalText'
 
 import './modal.css'
@@ -100,6 +101,10 @@ export function Modal(props: ModalProps): ReactElement {
   const headless = props.titleKey === undefined
   const closeLabel = useModalText()()
   const zIndex = LAYER_Z_INDEX[layer]
+
+  // 弹窗压在内容区上：登记，让原生子视图（内嵌 AI 页）让开，别盖住读者正在看的框。
+  const occlusionId = useId()
+  useOverlayOcclusion(occlusionId, open)
 
   // 无标题档也要有名字：把读屏名做成视觉隐藏的标题，它同时是 `aria-labelledby` 的落点。
   // rc-dialog 只在有 title 时写 `aria-labelledby`，没有 `aria-label` 通道（rc-dialog Panel.js）。

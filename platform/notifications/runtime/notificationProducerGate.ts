@@ -20,6 +20,14 @@ export function evaluateProducerGate(input: {
   diagnostics?: NotificationDiagnosticsSink
   seenUnclaimedProducers: Set<string>
   now: string
+  /**
+   * 这条事件算不算异常（`centerAdmissionOf` 的结论，调用方传入）：异常**不许让渡**（2026-12-11）。
+   *
+   * 由来：`platform.job.failed-terminal` 被判给产品后，平台就不再落库，而产品侧从没发过——
+   * 实测 420 次 delegated、中心 0 条。异常是平台对读者的承诺，不能交给一个没人兑现的出口；
+   * 常态事件仍可让渡（产品有更完整的正文）。
+   */
+  isAnomaly?: boolean
 }): ProducerGateDecision {
   const producerId = input.producerId
   if (producerId === undefined) return { action: 'send' }
@@ -32,9 +40,25 @@ export function evaluateProducerGate(input: {
   const owner = input.ownership?.[producerId]
   if (owner !== undefined) {
     if (owner === 'platform') return { action: 'send' }
+    // 产品自有、平台照发：登记了归属，但**不让渡**——`platform.*` 事件（任务失败通知就在这里）
+    // 必须照常投递。诊断只说「这个 handler 归产品、投递仍由平台做」，一次即可。
+    if ('platformDelivers' in owner) {
+      if (!input.seenUnclaimedProducers.has(producerId)) {
+        input.seenUnclaimedProducers.add(producerId)
+        input.diagnostics?.({
+          code: 'platform-delivers-for-product',
+          eventTypeId: input.eventTypeId,
+          producerId,
+          at: input.now
+        })
+      }
+      return { action: 'send' }
+    }
     // 让渡只吞**平台事件**：产品自己的 `<productId>.*` 提交照常走，claim 不能把
     // 产品自有事件整 handler 吞掉。
     if (input.eventTypeId.startsWith('platform.')) {
+      // 异常不许让渡：让渡等于平台不落库，而「产品会发」没有任何机制保证（实测 420 次一条没发）。
+      if (input.isAnomaly === true) return { action: 'send' }
       input.diagnostics?.({ code: 'delegated', eventTypeId: input.eventTypeId, producerId, at: input.now })
       return { action: 'delegated', ownerProductId: owner.productId }
     }

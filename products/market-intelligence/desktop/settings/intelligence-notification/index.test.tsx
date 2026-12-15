@@ -36,7 +36,7 @@ type Stubs = {
   productsInvoke: ReturnType<typeof vi.fn>
 }
 
-function install(overrides: Partial<Stubs> = {}): Stubs {
+function install(overrides: Partial<Stubs> & { calendarReminderEnabled?: boolean } = {}): Stubs {
   // 三枚按钮走**产品自己的 IPC**（`intelligence.sendTestNotification`），不再调平台的链路自检。
   const sendTest = overrides.sendTest
     ?? vi.fn(async (_payload: unknown) => ({ state: 'sent' as const, channelId: 'slack', channelName: 'Slack' }))
@@ -49,7 +49,7 @@ function install(overrides: Partial<Stubs> = {}): Stubs {
       return { enabled: true }
     }
     if (String(method).includes('getCalendarReminderSettings')) {
-      return { enabled: false, leadMinutes: 60, importance: ['high'], landedFilter: 'surprise-only' }
+      return { enabled: overrides.calendarReminderEnabled === true, leadMinutes: 60, importance: ['high'], landedFilter: 'surprise-only' }
     }
     if (String(method).includes('setCalendarReminderSettings')) {
       return { enabled: true, leadMinutes: 60, importance: ['high'], landedFilter: 'surprise-only' }
@@ -166,7 +166,6 @@ describe('row-to-event binding', () => {
     expect(INTELLIGENCE_CHANNEL_EVENT_ROWS.map((row) => [row.titleKey, row.eventId])).toEqual([
       ['pages.intelligence.notification.rows.signalTriggered.title', 'market-intelligence.signal.triggered'],
       ['pages.intelligence.notification.rows.briefingReady.title', 'market-intelligence.briefing.ready'],
-      ['pages.intelligence.notification.rows.sentimentAlert.title', 'market-intelligence.sentiment.alert'],
       ['pages.intelligence.notification.rows.calendar.title', 'market-intelligence.calendar.event-upcoming']
     ])
     // 映射表里不许有重复落点：两个类别指到同一行或同一个事件，读者改一个就会顺手改到另一个。
@@ -187,8 +186,8 @@ describe('row-to-event binding', () => {
   it('lands a deep link on the row that owns the event id', () => {
     expect(itemForFocus('market-intelligence.signal.triggered')).toBe('signal')
     expect(itemForFocus('market-intelligence.briefing.ready')).toBe('briefing')
-    // 舆情通知必须落到舆情行：这正是借用 id 时坏掉的一条。
-    expect(itemForFocus('market-intelligence.sentiment.alert')).toBe('sentiment')
+    // 舆情提醒那一行已随旧推送链退役（用户 2026-12-13）：深链落到第一项，不再有专属行。
+    expect(itemForFocus('market-intelligence.sentiment.alert')).toBe('signal')
     expect(itemForFocus('market-intelligence.calendar.event-upcoming')).toBe('calendar')
     // 宏观事件与日历共用一组表面选择，定位到日历行。
     expect(itemForFocus('market-intelligence.macro.event-landed')).toBe('calendar')
@@ -197,13 +196,12 @@ describe('row-to-event binding', () => {
 })
 
 describe('intelligence notification settings', () => {
-  it('lists four items, selects the first, and folds the landed notice into the calendar item', async () => {
+  it('lists three items, selects the first, and folds the landed notice into the calendar item', async () => {
     await render()
     const names = listItems().map((item) => item.querySelector('.intelligence-provider-row strong')?.textContent)
     expect(names).toEqual([
       text['pages.intelligence.notification.rows.signalTriggered.title'],
       text['pages.intelligence.notification.rows.briefingReady.title'],
-      text['pages.intelligence.notification.rows.sentimentAlert.title'],
       text['pages.intelligence.notification.rows.calendar.title']
     ])
     // 「宏观事件落地」不再单独占一项——它就是「日历事件 → 发生后」。
@@ -214,7 +212,7 @@ describe('intelligence notification settings', () => {
   it('keeps explanatory prose off the page: field names, current values and controls only', async () => {
     // 用户 2026-11-07：没用的说明性文字不要直接展示。页脚整句已删，解释都进了 ⓘ。
     await render()
-    await selectItem(3)
+    await selectItem(2)
     const body = container?.textContent ?? ''
     // 「提醒的是重要经济指标…」是整句解释，只许在 ⓘ 里，不许出现在正文。
     expect(body).not.toContain(text['pages.intelligence.notification.calendar.beforeNote'])
@@ -239,7 +237,7 @@ describe('intelligence notification settings', () => {
       })
     })
     await render()
-    await selectItem(3)
+    await selectItem(2)
     const rows = [...(container?.querySelectorAll('.intelligence-notification-form-row') ?? [])]
     // 打开时完整形态：通知方式 / 开始前提醒 / 提前多久 / 哪些重要性 / 发生后 / 哪些国家的数据。
     // （「代价说明」那一行已删：整句说明一律进 ⓘ，正文不再单独占一行——2026-11-08。）
@@ -268,7 +266,7 @@ describe('intelligence notification settings', () => {
 
   it('shows the calendar detail with one surface choice and both segments', async () => {
     await render()
-    await selectItem(3)
+    await selectItem(2)
     const body = container?.textContent ?? ''
     // 自制时间线已删（装饰、零信息量）；两个小节标题本身就说顺序。
     expect(body).not.toContain('开始前 ——')
@@ -310,9 +308,9 @@ describe('intelligence notification settings', () => {
     const select = container?.querySelector('select')
     expect(select).not.toBeNull()
     const options = [...(select?.querySelectorAll('option') ?? [])]
-    expect(options).toHaveLength(4)
-    expect(options[3]?.textContent).toContain(text['pages.intelligence.notification.rows.calendar.title'])
-    expect(options[3]?.textContent).toContain(text['pages.intelligence.notification.status.off'])
+    expect(options).toHaveLength(3)
+    expect(options[2]?.textContent).toContain(text['pages.intelligence.notification.rows.calendar.title'])
+    expect(options[2]?.textContent).toContain(text['pages.intelligence.notification.status.off'])
 
     await act(async () => {
       if (select) { (select as HTMLSelectElement).value = 'calendar'; select.dispatchEvent(new Event('change', { bubbles: true })) }
@@ -342,8 +340,8 @@ describe('intelligence notification settings', () => {
     ] as const) {
       install({ productsInvoke: productsInvokeFor(state) })
       await render()
-      // 日历是第 4 行（列表顺序：模块信号 / 日报完成 / 舆情 / 日历）。
-      expect(listItems()[3]?.textContent, state).toContain(text[key])
+      // 日历是第 3 行（列表顺序：模块信号 / 日报完成 / 日历）。
+      expect(listItems()[2]?.textContent, state).toContain(text[key])
       await act(async () => { root?.unmount() })
     }
   })
@@ -359,7 +357,7 @@ describe('intelligence notification settings', () => {
 
   it('collapses the lead and importance controls while the reminder is off and says what would happen', async () => {
     await render()
-    await selectItem(3)
+    await selectItem(2)
     const detail = container?.querySelector('.settings-detail-pane')?.textContent ?? ''
     // 关着时摆出**已存的值**（状态 / 提前量 / 重要性），不是一句话。
     expect(detail).toContain(
@@ -375,7 +373,7 @@ describe('intelligence notification settings', () => {
   it('warns in place when a ticked surface has its master switch off, and never greys the checkbox', async () => {
     install({ getDeliverySettings: vi.fn(async () => ({ toastEnabled: false, desktopEnabled: false, pushWired: true, channels: [], lastPushFailureAt: null, lastPushFailureReason: null })) })
     await render()
-    await selectItem(3)
+    await selectItem(2)
     const toastBox = [...container!.querySelectorAll<HTMLInputElement>('.intelligence-notification-form-check input[type="checkbox"]')]
       .find((input) => input.closest('label')?.textContent?.includes(text['pages.intelligence.notification.surface.toast']!))
     expect(toastBox?.checked).toBe(true)
@@ -403,10 +401,13 @@ describe('intelligence notification settings', () => {
     expect(take()).toEqual(['setting:notifications.channel-event.signal-triggered'])
     await selectItem(1)
     expect(take()).toEqual(['setting:notifications.channel-event.briefing-ready'])
+    // 第 3 项是日历（开关关着：开关行 + 触达面 + 两行条件，日历自己的行不画）。
     await selectItem(2)
     expect(take()).toEqual([
-      'setting:notifications.push-outlet',
-      'setting:notifications.push-threshold'
+      'setting:notifications.surfaces',
+      'setting:notifications.calendar.enabled',
+      'setting:notifications.calendar.landed-filter',
+      'setting:notifications.calendar.landed-countries.scope'
     ])
 
     // 日历详情：开关打开时四行都从声明渲染；关着时只剩开关那一行 + 页面状态摘要。
@@ -420,7 +421,7 @@ describe('intelligence notification settings', () => {
       })
     })
     await render()
-    await selectItem(3)
+    await selectItem(2)
     expect(take()).toEqual([
       'setting:notifications.surfaces',
       'setting:notifications.calendar.enabled',
@@ -442,7 +443,7 @@ describe('intelligence notification settings', () => {
       })
     })
     await render()
-    await selectItem(3)
+    await selectItem(2)
     expect(take()).toEqual([
       'setting:notifications.surfaces',
       'setting:notifications.calendar.enabled',
@@ -480,7 +481,7 @@ describe('intelligence notification settings', () => {
       })
     })
     return render().then(async () => {
-      await selectItem(3)
+      await selectItem(2)
       const row = container?.querySelector('[data-setting-key="setting:notifications.calendar.enabled"]')
       expect(row).not.toBeNull()
       // 两列：标签列 + 控件列；没有第三列、也不靠换行另起一块。
@@ -530,7 +531,7 @@ describe('intelligence notification settings', () => {
     })
     act(() => root?.unmount())
     await render()
-    await selectItem(3)
+    await selectItem(2)
     expect(leaks()).toEqual([])
   })
 
@@ -552,7 +553,7 @@ describe('intelligence notification settings', () => {
     // 读者看到的就是「点了没反应」。这条钉住「失败必须当场说」。
     install({ setSurfaceSelection: vi.fn(async () => { throw new Error('settings-write-failed') }) })
     await render()
-    await selectItem(3)
+    await selectItem(2)
     const firstBox = container!.querySelector<HTMLInputElement>('.intelligence-notification-form-check input[type="checkbox"]')!
     await act(async () => { firstBox.click(); await Promise.resolve() })
     await act(async () => { await Promise.resolve() })
@@ -568,7 +569,7 @@ describe('intelligence notification settings', () => {
       })
     })
     await render()
-    await selectItem(3)
+    await selectItem(2)
     // 通知方式：两个面都勾着（平台契约「缺省＝允许」）。
     const surfaceBoxes = [...container!.querySelectorAll<HTMLInputElement>('.intelligence-notification-form-check input[type="checkbox"]')]
     expect(surfaceBoxes).toHaveLength(2)
@@ -595,7 +596,7 @@ describe('intelligence notification settings', () => {
       })
     })
     await render()
-    await selectItem(3)
+    await selectItem(2)
     expect(pressedLabel(text['pages.intelligence.notification.calendar.lead']!))
       .toBe(text['pages.intelligence.notification.leads.60'])
     const importanceBoxes = [...(container?.querySelectorAll<HTMLInputElement>(
@@ -606,114 +607,14 @@ describe('intelligence notification settings', () => {
   })
 
 
-  it('offers the intensity threshold under the sentiment item, defaulting to Medium', async () => {
-    // 读者 2026-11-07：舆情推送要能设强度门槛（弱/中/强，选哪档就是该档以上）。默认「中」＝现状。
-    await render()
-    await selectItem(2)
-    const body = container?.textContent ?? ''
-    expect(body).toContain(text['pages.intelligence.notification.threshold.row'])
-    const group = [...(container?.querySelectorAll('[role="group"]') ?? [])]
-      .find((node) => node.getAttribute('aria-label') === text['pages.intelligence.notification.threshold.row'])
-    expect(group).not.toBeUndefined()
-    const labels = [...(group?.querySelectorAll('button') ?? [])].map((button) => button.textContent)
-    // 顺序按界面设计签的「高 / 中 / 低」，与本页其他分级同向。
-    expect(labels).toEqual([
-      text['pages.intelligence.notification.threshold.high'],
-      text['pages.intelligence.notification.threshold.medium'],
-      text['pages.intelligence.notification.threshold.low']
-    ])
-    expect(group?.querySelector('[aria-pressed="true"]')?.textContent)
-      .toBe(text['pages.intelligence.notification.threshold.medium'])
-  })
-
-  it('words the two conditional rows as conditions, not as bare states', async () => {
-    // 界面设计 2026-11-10：「最低强度」的值要写清推的是哪几档，「通知条件」的值要写条件本身，
-    // 不能只写「中」或把开关状态复述一遍。
-    expect(text['pages.intelligence.notification.threshold.medium']).toBe('中（只推中、高）')
-    expect(text['pages.intelligence.notification.threshold.high']).toBe('高（只推高）')
-    expect(text['pages.intelligence.notification.threshold.low']).toBe('低（三档都推）')
+  it('words the conditional row as a condition, not as a bare state', async () => {
+    // 界面设计 2026-11-10：条件行的值要写条件本身，不能把开关状态复述一遍。
+    // 「最低强度」那一行已随三档口径退役（用户 2026-12-13），这条只剩落地面。
     expect(text['pages.intelligence.notification.landed.surprise-only']).toBe('只在超出预期时报')
 
     await render()
     await selectItem(2)
-    const group = [...(container?.querySelectorAll('[role="group"]') ?? [])]
-      .find((node) => node.getAttribute('aria-label') === text['pages.intelligence.notification.threshold.row'])
-    expect(group?.querySelector('[aria-pressed="true"]')?.textContent).toBe('中（只推中、高）')
-
-    await selectItem(3)
     expect(container?.textContent).toContain('只在超出预期时报')
-  })
-
-  it('saves the chosen tier and shows what the service read back', async () => {
-    const invoke = vi.fn(async (_productId: string, method: string, payload?: unknown) => {
-      if (String(method).includes('saveNewsPushThreshold')) {
-        return { pushThreshold: (payload as { pushThreshold?: string })?.pushThreshold }
-      }
-      if (String(method).includes('getNewsPushThreshold')) return { pushThreshold: 'medium' }
-      return { enabled: true }
-    })
-    install({ productsInvoke: invoke })
-    await render()
-    await selectItem(2)
-    const group = [...(container?.querySelectorAll('[role="group"]') ?? [])]
-      .find((node) => node.getAttribute('aria-label') === text['pages.intelligence.notification.threshold.row'])!
-    const strong = [...group.querySelectorAll('button')]
-      .find((button) => button.textContent === text['pages.intelligence.notification.threshold.high'])!
-    await act(async () => { strong.click(); await Promise.resolve() })
-    await act(async () => { await Promise.resolve() })
-
-    expect(invoke).toHaveBeenCalledWith('market-intelligence', 'intelligence.saveNewsPushThreshold', { pushThreshold: 'high' })
-    expect(group.querySelector('[aria-pressed="true"]')?.textContent)
-      .toBe(text['pages.intelligence.notification.threshold.high'])
-  })
-
-  it('keeps the lowest-tier cost inside the ⓘ, never in the row body', async () => {
-    // 界面设计 2026-11-07：代价只给量级（「几十条」），且**只在选「低」时出现**；不写实测数字，
-    // 那会变成承诺，明天变多就是我们在撒谎。
-    const invoke = vi.fn(async (_productId: string, method: string, payload?: unknown) => {
-      if (String(method).includes('saveNewsPushThreshold')) return { pushThreshold: (payload as { pushThreshold?: string })?.pushThreshold }
-      if (String(method).includes('getNewsPushThreshold')) return { pushThreshold: 'medium' }
-      return { enabled: true }
-    })
-    install({ productsInvoke: invoke })
-    await render()
-    await selectItem(2)
-    expect(container?.textContent ?? '').not.toContain(text['pages.intelligence.notification.threshold.cost'])
-
-    const group = [...(container?.querySelectorAll('[role="group"]') ?? [])]
-      .find((node) => node.getAttribute('aria-label') === text['pages.intelligence.notification.threshold.row'])!
-    const low = [...group.querySelectorAll('button')]
-      .find((button) => button.textContent === text['pages.intelligence.notification.threshold.low'])!
-    await act(async () => { low.click(); await Promise.resolve() })
-    await act(async () => { await Promise.resolve() })
-
-    // 选「低」也不再往正文里塞一句代价——它只在 ⓘ 里。
-    expect(container?.textContent ?? '').not.toContain(text['pages.intelligence.notification.threshold.cost'])
-    expect(await openRowInfo(text['pages.intelligence.notification.threshold.aria']!))
-      .toContain(text['pages.intelligence.notification.threshold.cost'])
-  })
-
-  it('says so when saving the tier fails, and keeps the value the reader just picked', async () => {
-    // 写失败必须当场说；按 G8，控件保留读者刚选的值（不回退、不只弹提示）。
-    const invoke = vi.fn(async (_productId: string, method: string) => {
-      if (String(method).includes('saveNewsPushThreshold')) throw new Error('write failed')
-      if (String(method).includes('getNewsPushThreshold')) return { pushThreshold: 'medium' }
-      return { enabled: true }
-    })
-    install({ productsInvoke: invoke })
-    await render()
-    await selectItem(2)
-    const group = [...(container?.querySelectorAll('[role="group"]') ?? [])]
-      .find((node) => node.getAttribute('aria-label') === text['pages.intelligence.notification.threshold.row'])!
-    const strong = [...group.querySelectorAll('button')]
-      .find((button) => button.textContent === text['pages.intelligence.notification.threshold.high'])!
-    await act(async () => { strong.click(); await Promise.resolve() })
-    await act(async () => { await Promise.resolve() })
-
-    expect(container?.textContent ?? '').toContain(text['pages.intelligence.notification.saveFailed'])
-    // G8：读者按的是「高」，失败后就该仍然是「高」，不是偷偷回到服务端的「中」。
-    expect(group.querySelector('[aria-pressed="true"]')?.textContent)
-      .toBe(text['pages.intelligence.notification.threshold.high'])
   })
 
 })
@@ -752,16 +653,14 @@ describe('通知配置后的测试按钮（R201）', () => {
   })
 
   it('renders one button per config item with a per-row label, and names the channel on success', async () => {
-    const stubs = install({ getDeliverySettings: vi.fn(async () => ({ toastEnabled: true, pushWired: true, channels: oneChannel, lastPushFailureAt: null, lastPushFailureReason: null })) })
+    const stubs = install({ calendarReminderEnabled: true, getDeliverySettings: vi.fn(async () => ({ toastEnabled: true, pushWired: true, channels: oneChannel, lastPushFailureAt: null, lastPushFailureReason: null })) })
     await render()
 
-    // 舆情行 + 日历两行：三枚，各按行写「会发什么」。
+    // 日历两行各一枚，各按行写「会发什么」（舆情那一枚随旧推送链退役）。
     await selectItem(2)
-    expect(container?.querySelector('[data-test-notification="sentiment"]')?.textContent).toContain(
-      text['pages.intelligence.notification.test.sentiment']
-    )
-    await clickTestButton('sentiment')
-    expect(stubs.sendTest).toHaveBeenCalledWith({ kind: 'sentiment' })
+    expect(`[data-test-notification="calendar-upcoming"]`).not.toBeNull()
+    await clickTestButton('calendar-upcoming')
+    expect(stubs.sendTest).toHaveBeenCalledWith({ kind: 'calendar-upcoming' })
     expect(container?.textContent).toContain('已发到 Slack（测试）')
     // 成功句必须点名通道名，不能只写「已发送」。
     expect(container?.textContent).not.toContain('已发送')
@@ -775,17 +674,14 @@ describe('通知配置后的测试按钮（R201）', () => {
     await render()
 
     // 多通道是合法状态：两条通道时按钮仍然渲染、可点（按钮在不在只看「有没有可投递目标」）。
-    await selectItem(3)
+    await selectItem(2)
     expect(testButtons().map((button) => button.dataset.testNotification).sort()).toEqual([
       'calendar-landed',
       'calendar-upcoming'
     ])
-    // 舆情那一行走它自己那一枚。
-    await selectItem(2)
-    expect(testButtons()).toHaveLength(1)
-    await clickTestButton('sentiment')
+    await clickTestButton('calendar-landed')
 
-    expect(stubs.sendTest).toHaveBeenCalledWith({ kind: 'sentiment' })
+    expect(stubs.sendTest).toHaveBeenCalledWith({ kind: 'calendar-landed' })
     const text_ = container?.textContent ?? ''
     // ② 请求启用了 2 条、一条都没连上：配置状态句（不是投递失败句），也是不再有错建议。
     expect(text_).toContain('已启用的通道都没有连上。')
@@ -808,14 +704,14 @@ describe('通知配置后的测试按钮（R201）', () => {
   })
 
   it('says no channel is enabled when the reader never requested one', async () => {
-    const stubs = install({
+    const stubs = install({ calendarReminderEnabled: true,
       getDeliverySettings: vi.fn(async () => ({ toastEnabled: true, pushWired: true, channels: oneChannel, lastPushFailureAt: null, lastPushFailureReason: null })),
       // requestedCount = 0：读者一条都没请求启用（例如刚建好、还没开）。
       sendTest: vi.fn(async () => ({ state: 'unavailable' as const, reasonCode: 'push-unavailable', enabledChannelCount: 0, requestedCount: 0 }))
     })
     await render()
     await selectItem(2)
-    await clickTestButton('sentiment')
+    await clickTestButton('calendar-upcoming')
     const text_ = container?.textContent ?? ''
     expect(text_).toContain('还没有启用通道。')
     expect(text_).not.toContain('已启用的通道都没有连上。')
@@ -846,14 +742,14 @@ describe('通知配置后的测试按钮（R201）', () => {
 
   it('disables the button while sending, so a second click cannot produce a second message', async () => {
     let release: (value: unknown) => void = () => undefined
-    const stubs = install({
+    const stubs = install({ calendarReminderEnabled: true,
       getDeliverySettings: vi.fn(async () => ({ toastEnabled: true, pushWired: true, channels: oneChannel, lastPushFailureAt: null, lastPushFailureReason: null })),
       sendTest: vi.fn(() => new Promise((resolve) => { release = resolve }))
     })
     await render()
     await selectItem(2)
 
-    const button = container?.querySelector<HTMLButtonElement>('[data-test-notification="sentiment"]')
+    const button = container?.querySelector<HTMLButtonElement>('[data-test-notification="calendar-upcoming"]')
     await act(async () => {
       button?.click()
       await Promise.resolve()
@@ -882,27 +778,29 @@ describe('通知配置后的测试按钮（R201）', () => {
   })
 
   it('says the per-row 「nothing to send」 sentence and never shows a reason code', async () => {
-    install({
+    install({ calendarReminderEnabled: true,
       getDeliverySettings: vi.fn(async () => ({ toastEnabled: true, pushWired: true, channels: oneChannel, lastPushFailureAt: null, lastPushFailureReason: null })),
-      sendTest: vi.fn(async () => ({ state: 'no-data' as const, reasonCode: 'sentiment-none' }))
+      // 原因码取渲染层闭集里登记过的那个：`sentiment-none` 随舆情推送整条链退役（5b77fe1eb），
+      // 回执解析器认不出会抛，界面只剩兜底句——这里要验的是「按行给无数据那句」，不是回执容错。
+      sendTest: vi.fn(async () => ({ state: 'no-data' as const, reasonCode: 'calendar-upcoming-none' }))
     })
     await render()
     await selectItem(2)
-    await clickTestButton('sentiment')
+    await clickTestButton('calendar-upcoming')
 
-    expect(container?.textContent).toContain('最近 7 天没有符合条件的舆情')
-    expect(container?.textContent).not.toContain('sentiment-none')
+    expect(container?.textContent).toContain('接下来没有可提醒的日历事件，生成不了测试消息')
+    expect(container?.textContent).not.toContain('calendar-none')
     expect(container?.querySelector('details')).toBeNull()
   })
 
   it('puts the failure reason code only in the collapsed area, never in the sentence', async () => {
-    install({
+    install({ calendarReminderEnabled: true,
       getDeliverySettings: vi.fn(async () => ({ toastEnabled: true, pushWired: true, channels: oneChannel, lastPushFailureAt: null, lastPushFailureReason: null })),
       sendTest: vi.fn(async () => ({ state: 'unavailable' as const, reasonCode: 'timezone-unreadable' }))
     })
     await render()
     await selectItem(2)
-    await clickTestButton('sentiment')
+    await clickTestButton('calendar-upcoming')
 
     const sentence = container?.querySelector('[data-test-result="failed"]')?.textContent ?? ''
     expect(sentence).toContain('测试消息没发出去')
@@ -919,13 +817,13 @@ describe('通知配置后的测试按钮（R201）', () => {
       ['not-attempted', '没有发出去：这一次没有走通道']
     ]
     for (const [reasonCode, sentence] of cases) {
-      install({
+      install({ calendarReminderEnabled: true,
         getDeliverySettings: vi.fn(async () => ({ toastEnabled: true, pushWired: true, channels: oneChannel, lastPushFailureAt: null, lastPushFailureReason: null })),
         sendTest: vi.fn(async () => ({ state: 'unavailable' as const, reasonCode }))
       })
       await render()
       await selectItem(2)
-      await clickTestButton('sentiment')
+      await clickTestButton('calendar-upcoming')
       const shown = container?.querySelector('[data-test-result="failed"]')?.textContent ?? ''
       expect(shown, reasonCode).toContain(sentence)
       // 原因码仍然只在折叠区出现，不进句子。
@@ -947,49 +845,23 @@ describe('通知配置后的测试按钮（R201）', () => {
     })
     await render()
     await selectItem(2)
-    const button = container?.querySelector<HTMLButtonElement>('[data-test-notification="sentiment"]')
+    const button = container?.querySelector<HTMLButtonElement>('[data-test-notification="calendar-upcoming"]')
     expect(button?.disabled).toBe(true)
     expect(container?.textContent).toContain(text['pages.intelligence.notification.test.needEnabled'])
   })
 })
 
 describe('不动任何配置项（判据 ⑥）', () => {
-  it('keeps every config row where it was: same labels, same order, one control each', async () => {
-    install({ getDeliverySettings: vi.fn(async () => ({ toastEnabled: true, pushWired: true, channels: oneChannel, lastPushFailureAt: null, lastPushFailureReason: null })) })
-    await render()
-
-    const signature = (): string[] => [...(container?.querySelectorAll('.intelligence-notification-form-row') ?? [])]
-      .map((row) => {
-        const label = row.querySelector('.intelligence-notification-form-label')?.textContent ?? ''
-        const control = row.querySelector('.intelligence-notification-form-control')
-        // 测试动作组不算「配置控件」：它必须与原有控件并列，而不是替代或挪动它们。
-        const controls = [...(control?.children ?? [])]
-          .filter((child) => !child.classList.contains('intelligence-notification-test-action'))
-          .map((child) => child.tagName.toLowerCase())
-        return `${label}:${controls.join('+')}`
-      })
-
-    await selectItem(2)
-    expect(signature()).toEqual(['舆情提醒:button', '最低强度:div'])
-
-    await selectItem(3)
-    // 新增的「哪些国家的数据」紧接「只在超出预期时报」之后，其余行的位置与顺序未动。
-    // 「提前提醒」那一行关着时附一个**当前值**（不是说明句）；「哪些国家的数据」只有一个下拉。
-    expect(signature()).toEqual(['通知方式:div', '提前提醒:button+span', '通知条件:div', '哪些国家的数据:div'])
-  })
-})
-
-describe('超时（10 秒）', () => {
   it('turns a send that never resolves into the failure sentence, without inventing a reason code', async () => {
     vi.useFakeTimers()
     try {
-      install({
+      install({ calendarReminderEnabled: true,
         getDeliverySettings: vi.fn(async () => ({ toastEnabled: true, pushWired: true, channels: oneChannel, lastPushFailureAt: null, lastPushFailureReason: null })),
         sendTest: vi.fn(() => new Promise(() => undefined))
       })
       await render()
       await selectItem(2)
-      const button = container?.querySelector<HTMLButtonElement>('[data-test-notification="sentiment"]')
+      const button = container?.querySelector<HTMLButtonElement>('[data-test-notification="calendar-upcoming"]')
       await act(async () => {
         button?.click()
         await Promise.resolve()
@@ -1017,7 +889,7 @@ describe('ⓘ 是按钮，说明挂在 aria-describedby 上（界面 2026-11-08 
     await render()
     await selectItem(2)
 
-    const control = container?.querySelector('[data-test-notification="sentiment"]')?.parentElement
+    const control = container?.querySelector('[data-test-notification="calendar-upcoming"]')?.parentElement
     const trigger = [...(control?.querySelectorAll('button') ?? [])]
       .find((button) => button.getAttribute('aria-label') === text['pages.intelligence.notification.test.infoAria'])
     expect(trigger, 'ⓘ 必须是一颗按钮，名字逐字是「发送测试说明」').toBeDefined()

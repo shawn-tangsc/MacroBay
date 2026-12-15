@@ -14,6 +14,8 @@ import { ChatProtocolFailureError } from '../../chat/chatProtocolFailure'
 import { requestConfiguredChatProtocolCompletion } from '../../chat/chatProtocolTransport'
 import type { ChatProtocolTool, ChatProtocolToolCall, ChatProtocolToolResult } from '../../chat/chatProtocolTypes'
 import type { AssistantMessagePart } from '../schemas/messageSchemas'
+import { reportModelCallFailure } from '../../../notifications/producers/failureReportingPort'
+import { isAuthOrQuotaFailure } from '../../../notifications/producers/failureKind'
 
 /**
  * T4/T5：助手聊天的协议派发。
@@ -45,6 +47,24 @@ export type AssistantChatProtocolRequest = {
 }
 
 export async function requestAssistantChatCompletion(
+  input: AssistantChatProtocolRequest
+): Promise<AssistantStreamResult> {
+  try {
+    return await runAssistantChatCompletion(input)
+  } catch (error) {
+    // 这里是「一次调用」的入口：重试在更上层（另一轮运行），所以这里失败＝最终失败。
+    reportModelCallFailure({
+      final: true,
+      kind: isAuthOrQuotaFailure(error) ? 'auth' : 'no-result',
+      provider: input.providerId ?? 'unknown-provider',
+      model: input.modelId,
+      occurredAt: new Date().toISOString()
+    })
+    throw error
+  }
+}
+
+async function runAssistantChatCompletion(
   input: AssistantChatProtocolRequest
 ): Promise<AssistantStreamResult> {
   const resolved = resolveModelChatProtocol({

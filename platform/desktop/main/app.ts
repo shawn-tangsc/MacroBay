@@ -85,11 +85,11 @@ import {
 import { createProviderStore } from '../../ai/providers/providerStore'
 import { createProviderSqliteStorage } from '../../ai/providers/storage/providerSqliteStorage'
 import { createElectronSecretVault } from '../../secrets'
-import { summarizeProductManifests, type ProductManifest } from '../../product-manifest'
+import { resolveDefaultAgentId, summarizeProductManifests, type ProductManifest } from '../../product-manifest'
 import {
   createPlatformAgentSeed,
   localizeBuiltinSeedCopy,
-  mergeAgentSeeds,
+  mergeAgentSeeds, syncDesiredProductAgentNames,
   type BuiltinSeedLanguageVariant
 } from '../../ai/agent-platform/seeds'
 import type { ProductAgentSeedFactory } from '../../ai/agent-platform/seeds/mergeAgentSeeds'
@@ -138,6 +138,7 @@ import { runProductBootstrap } from './productBootstrap'
 import { showBootFailurePage } from './bootFailureWindow'
 import { registerProductIpcEventSender } from '../ipc/productIpcEventBridge'
 import { createJobRunQueryService, createJobRunSqliteStore, createJobRuntime, createJobScheduleQueryService, scheduleJobRunRetention, type JobRuntime } from '../../jobs'
+import { configureBypassEmbedComposition, getBypassEmbedComposition } from './composition/bypassEmbed'
 import { registerNotificationIpcHandlers } from '../../notifications/ipc/notificationIpcHandlers'
 import { configureNotificationRuntime, getNotificationRuntime } from '../../notifications/ipc/registerNotificationIpc'
 import { createTaskFailureNotifier } from './taskFailureNotifications'
@@ -149,6 +150,7 @@ import { buildAppMenu } from '../menu/appMenu'
 import { createAppTray } from '../tray/appTray'
 import { createMainWindow, loadMainWindowRenderer } from '../window/createMainWindow'
 import { wireRendererProcessDiagnostics } from '../window/rendererProcessDiagnostics'
+import { startWindowMemoryObservation } from './window/windowMemoryObserver'
 import { createRendererProcessLog } from '../window/rendererProcessLog'
 import { createAppLog } from '../../observability/logging/appLog'
 import { redactText } from '../../secrets/redaction/redactText'
@@ -163,7 +165,7 @@ import {
 } from './workspace/panelWorkspaceStartupReport'
 import { createWorkspaceWindowRegistry } from './workspace/workspaceWindowRegistry'
 import { MAIN_WINDOW_PRELOAD_PATH, createSecureWindowSecurity } from '../window/createMainWindow'
-import { createBriefingPosterCapture, type BriefingPosterCapture } from './window/briefingPosterCapture'
+import { createProductHiddenWindowDeps, type ProductHiddenWindowDeps } from './window/productHiddenWindowDeps'
 import { expectedProductIpcMethods, resolveBootstrapProductManifests } from './productBootstrapSelection'
 import { screen } from 'electron'
 import { pathToFileURL } from 'node:url'
@@ -399,7 +401,9 @@ const runtimeDisposer = createRuntimeDisposer({
     () => larkRuntimeManager.dispose(),
     () => qqRuntimeManager.dispose(),
     () => discordRuntimeManager.dispose(),
-    () => wechatRuntimeManager.dispose()
+    () => wechatRuntimeManager.dispose(),
+    // 旁路子进程：退出必须收掉，否则应用关了它还占着一个端口。
+    async () => { getBypassEmbedComposition().dispose(); await (await import('./mcp/localMcpStartup')).disposeLocalMcp() },
   ],
   fenceChannels: () => channelManagementRepository.fenceAllForQuit(new Date().toISOString()),
   stopTaskScheduler: () => agentTaskSchedulerRuntimeService.stop(),
@@ -418,7 +422,7 @@ async function disposePlatformRuntimes(): Promise<void> {
 // 两条纯闭包（唯一依赖是接缝之后就绪的 `mainWindowHost`）提到通道构造之前：行为不变——发送那一刻
 // 仍然现取主窗。通道运行时快照的广播就是这个出口，而通道构造仍在它原本的位置。
 const getMainWindow = (): BrowserWindow | null => mainWindowHost.getMainWindow()
-const agentBroadcasts = createAgentBroadcasts({ getMainWindow: () => getMainWindow() })
+const agentBroadcasts = createAgentBroadcasts({ getMainWindow: () => getMainWindow(), log: appLog.log })
 
 /**
  * 通道与任务作业的构造。**退出链没有搬**：`markClosed → flush 布局 → 8 个维护定时器 → 6 个
@@ -643,7 +647,7 @@ export type DesktopAppBootstrapOptions = {
    * 各产品在 service/bootstrap 中注册 IPC 与 job handlers，platform 不包含产品域逻辑。
    */
   registerProductServices?: (deps: {
-    register: ReturnType<typeof createProductIpcRegistry>['register']
+    channelDispatchDuty?: import('@platform/ai/agent-platform/channels').ChannelDispatchRunRepository; register: ReturnType<typeof createProductIpcRegistry>['register']
     jobRuntime: JobRuntime
     eventBusRuntime: ReturnType<typeof getEventBusRuntime>
     getProviderState: () => Promise<ProviderState>
@@ -660,9 +664,7 @@ export type DesktopAppBootstrapOptions = {
     registerProductAgentToolHandler: (registration: ProductAgentToolHandlerRegistration) => void
     registerProductCache: ReturnType<typeof createProductCacheRegistrar>
     registerProductDisposer: ReturnType<typeof createProductServiceDisposerRegistry>['register']
-    /** 一次性隐藏窗口：入口 URL、preload 与窗口纪律在 `briefingPosterCapture`；未注入＝不出图。 */
-    captureBriefingPoster?: BriefingPosterCapture
-  } & ProductAgentPlatformDeps) => void | Promise<void>
+  } & ProductHiddenWindowDeps & ProductAgentPlatformDeps) => void | Promise<void>
 }
 
 function reportProductAcceptanceRegistration(input: {
@@ -690,11 +692,11 @@ function registerIpcHandlers(
         ? await app.getApplicationInfoForProtocol(protocol)
         : {}
     ),
-    openExternal: async (url) => { await shell.openExternal(url) }
+    openExternal: (url) => platformCore.openExternal.open(url, 'external-app')
   })
 
   // 窗口/应用/外壳/对话框类 16 个 handler 搬到 ipc/windowIpc.ts：运行期状态只经两个端口进来。
-  registerWindowIpc(ipcMain, { getMainWindow, resolveInvokingWindow })
+  registerWindowIpc(ipcMain, { getMainWindow, resolveInvokingWindow, openExternal: (url) => platformCore.openExternal.open(url, 'renderer') })
 
   // 存储/缓存 + 外部应用 + 产品清单摘要 8 个 handler 搬到 ipc/storageIpc.ts。
   composeStorageIpc(ipcMain, {
@@ -716,7 +718,7 @@ function registerIpcHandlers(
   })
   // 渠道管理 / 入站两个服务共 25 个 handler 搬到 ipc/channelIpc.ts；
   // 退出链（dispose 五步、维护定时器、adapter dispose、fenceAllForQuit）仍留在本文件。
-  registerChannelIpc(ipcMain, { channelManagementService, channelInboundService, channelImages: channelImageSend })
+  registerChannelIpc(ipcMain, { channelManagementService, channelInboundService, channelImages: channelImageSend, defaultAgentId: resolveDefaultAgentId(productManifests) })
 
   // 模型服务 19 个 handler（含检测事件推送）在 ipc/modelIpc.ts；端口与其状态读法在 composition/model.ts。
   composeModelIpc(ipcMain, {
@@ -773,6 +775,8 @@ function registerIpcHandlers(
   })
 
   registerNotificationIpcHandlers()
+  configureBypassEmbedComposition({ getMainWindow, userDataDir: app.getPath('userData'), isPackaged: app.isPackaged, resourcesPath: process.resourcesPath, getProviderState: providerStore.getState, revealApiKey: (providerId) => providerStore.revealApiKey(providerId), getThemeMode: async () => (await settingsStore.readStartup()).themeMode, onSettingsCommitted: settingsStore.onCommitted, getNetworkSettings: async () => (await settingsStore.readStartup()).network, getTimeZone: () => shellTimeZone.get(), syncAgentNames: async () => { await syncDesiredProductAgentNames({ desired: productManifests.flatMap((manifest) => manifest.agents.map((agent) => ({ id: agent.id, name: agent.title }))), getState: () => agentStore.getState(), replaceState: (state) => replaceAgentState(state), log: (event, fields) => appLog.log('info', event, fields) }) } })
+  getBypassEmbedComposition().register(ipcMain); void import('./mcp/localMcpStartup').then((m) => m.startLocalMcp(ipcMain, app.getPath('userData')))
   registerEventBusIpcHandlers()
   registerJobIpcHandlers(ipcMain, jobRunQueryService, jobScheduleQueryService)
 
@@ -879,7 +883,7 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
   /* 扇出：原有那条（任务失败通知）原样保留；产品登记的数据变更发射器从登记表里取。
      平台不 import 产品，产品在自己的装配处 `registerProductRunTerminalListener` 登记。 */
   const onRunTerminal = fanOutRunTerminal([taskFailureNotifier])
-  const jobRuntime = createJobRuntime({ store: jobRunStore, onRunTerminal })
+  const jobRuntime = createJobRuntime({ store: jobRunStore, onRunTerminal, startupGate: platformCore.startupQuietWindow })
   setJobRuntimeForDisposal(jobRuntime)
   jobRuntime.recover()
   const jobRunQueryService = createJobRunQueryService({ runtime: jobRuntime })
@@ -942,7 +946,7 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
     currentVersion: app.getVersion(), platform: process.platform,
     stateFilePath: join(platformDataDirectory, 'updates', 'state.json'), releaseNotesFilePath: join(platformDataDirectory, 'updates', 'release-notes.json'), fetch: getPlatformFetch(),
     now: () => new Date(), isCheckEnabled: async () => (await settingsStore.get()).updates.checkEnabled,
-    openExternal: (url) => shell.openExternal(url), log: appLog.log,
+    openExternal: (url) => platformCore.openExternal.open(url, 'update-check'), log: appLog.log,
     broadcast: (projection) => safeSendToMainWindow(getMainWindow, IpcChannels.updatesChanged, projection)
   })
 
@@ -983,7 +987,7 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
     entryUrl: workspaceDetachedEntryUrl,
     devOrigins: workspaceDetachedDevOrigins,
     // 外链出口与主窗同源：独立窗的 window.open 一律 deny，只有 http(s) 交给系统浏览器
-    openExternal: (url) => void shell.openExternal(url),
+    openExternal: (url) => { void platformCore.openExternal.open(url, 'detached-window') },
     onNativeClose: (input) => { void panelWorkspaceMainHostBridge?.nativeClose(input).catch(() => undefined) },
     onWindowDestroyed: (input) => { void panelWorkspaceMainHostBridge?.windowDestroyed(input).catch(() => undefined) },
     // P1-06m：退出期标记注入 —— 退出期间 close 绝不 preventDefault（否则 app.quit() 被取消、主进程残留）
@@ -994,10 +998,10 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
     appRoot: workspaceRendererRootUrl,
     devOrigins: workspaceDetachedDevOrigins,
     createWindow: panelDetachedWindowFactory,
-    // 与主窗逐字段同源的安全基线：preload 用同一个路径，外链出口复用同一 shell.openExternal
+    // 与主窗逐字段同源的安全基线：preload 用同一个路径，外链出口复用同一个守卫
     security: createSecureWindowSecurity({
       preload: join(__dirname, MAIN_WINDOW_PRELOAD_PATH),
-      openExternal: (url) => void shell.openExternal(url)
+      openExternal: (url) => { void platformCore.openExternal.open(url, 'detached-window') }
     }),
     registry: workspaceWindowRegistry,
     // 显示器工作区只作安置策略输入（DIP）；不读 profile/userData，不上抛到 renderer
@@ -1038,6 +1042,10 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
 
   await mainWindowHost.createAndWire()
   tray = createAppTray(getMainWindow)
+  // 内存观测：应用就绪后每 60 秒一行 `window.memory`（pid ↔ webContentsId ↔ 脱敏地址 ↔ RSS/CPU）。
+  // 只读，不改行为；它回答的是「2.8GB 是哪个窗口」，取代按 pid 猜页面的做法。
+  const stopWindowMemoryObservation = startWindowMemoryObservation({ log: appLog.log })
+  app.once('will-quit', () => { stopWindowMemoryObservation() })
   await applySessionProxySettings((await settingsStore.readStartup()).network, {
     // 历史遗留的坏地址只可能是旧版本存进去的：退回直连，但要在日志里留一句，不许无声。
     onRejectedProxyConfig: (reason) => appLog.log('warn', 'app.proxy.invalid-config', { reason })
@@ -1045,7 +1053,7 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
 
   const productBootstrap = await runProductBootstrap({
       registerProductServices: taskAutomationSmokeProfile.enabled ? undefined : async () => options.registerProductServices?.({
-              register: productIpcRegistry.register,
+              channelDispatchDuty: new (await import('@platform/ai/agent-platform/channels')).ChannelDispatchRunRepository(agentDatabase), register: productIpcRegistry.register,
               jobRuntime,
               eventBusRuntime: getEventBusRuntime(),
               getProviderState: providerStore.getState,
@@ -1067,7 +1075,7 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
               registerProductAgentToolHandler,
               registerProductCache,
               registerProductDisposer: productServiceDisposerRegistry.register,
-              captureBriefingPoster: createBriefingPosterCapture({ entryUrl: workspaceDetachedEntryUrl, preload: join(__dirname, MAIN_WINDOW_PRELOAD_PATH) }),
+              ...createProductHiddenWindowDeps({ entryUrl: workspaceDetachedEntryUrl, preload: join(__dirname, MAIN_WINDOW_PRELOAD_PATH), readNetwork: async () => (await settingsStore.readStartup()).network }),
               // 产品能看到的智能体会话面：形状与绑定都在 `productAgentPlatformWiring`，这里只传服务。
               ...composeProductAgentPlatformDeps({
                 agentStore,
@@ -1163,7 +1171,7 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
   agentTaskSchedulerRuntimeService.syncFromState(await agentStore.getState())
   await mainWindowHost.loadAndMount() // 界面先上：会在界面体现状态的恢复（通道/任务/工具/巡检）都已完成。
   setDisposeTaskAutomationMaintenance(scheduleTaskAutomationMaintenance(taskAutomationMaintenance))
-  setDisposeJobRunRetention(scheduleJobRunRetention(jobRunStore))
+  setDisposeJobRunRetention(scheduleJobRunRetention(jobRunStore, { log: appLog.log }))
   const channelMaintenanceJobDeps = {
     deliveryCleanup: () => channelDeliveryMaintenance.runSlice(),
     deliveryRetry: () => channelDeliveryMaintenance.runRetrySlice(),
@@ -1183,7 +1191,7 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
   agentRuntimeService.subscribe((snapshot) => {
     agentBroadcasts.runtimeStateChanged(snapshot)
   })
-  buildAppMenu(getMainWindow)
+  buildAppMenu(getMainWindow, (url) => { void platformCore.openExternal.open(url, 'menu') })
 
   // 自动检查：主界面出来之后才排，一次性、延迟 15 秒；闸门与静默都在服务里。
   updateCheck.startAutomaticCheck()

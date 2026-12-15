@@ -20,7 +20,7 @@ export function NotificationSettingsPanel({ focusEntityId, variant = 'drawer', i
   focusEntityId?: string | null
   variant?: 'page' | 'drawer'
   /** 抽屉那一面的屏内定位（只作初值）；设置页那一面不认这个口。 */
-  initialSection?: 'push' | 'sentiment' | 'calendar'
+  initialSection?: 'push' | 'calendar'
 }>): ReactElement {
   return variant === 'page'
     ? <NotificationPageScreen focusEntityId={focusEntityId} />

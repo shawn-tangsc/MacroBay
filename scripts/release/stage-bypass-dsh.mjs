@@ -1,0 +1,180 @@
+#!/usr/bin/env node
+/**
+ * Owner: scripts/release。把旁路要打进安装包的那一坨「试装」到 staging 目录，并当场核结构。
+ *
+ * 权威：`docs-private/iterations/r49-embedded-agent-runtime/09-embed-dsh-web.md` §2.0/§2.1。
+ *
+ * 三条硬要求（都有实测出处）：
+ *  1. **依赖必须嵌套**，不许扁平化。实测把依赖 hoist 到顶层会报
+ *     `Cannot find package …/dsh/node_modules/@deepseek-ai/dsh-app-boot`。
+ *     所以这里用 npm 的 `--install-strategy=nested`，并在装完**当场断言**那个嵌套路径存在。
+ *  2. **不能带它自己的 Electron**：它按 Electron 指纹白名单拒绝（只认 43.0.0/44.0.0/44.7.0/45.0.0-alpha.6），
+ *     所以随包带一个**普通 Node ≥ 24.9**，由观潮主进程用它跑 `@deepseek-ai/dsh/lib/bin.js`。
+ *  3. **不带 `runtime/`（python/pnpm，约 310 MB）**：实测 web 形态启动不需要它。
+ *
+ * 本脚本只负责「摆好文件并核结构」，不打包、不签名、不改 electron-builder 配置。
+ * 用法：
+ *   node scripts/release/stage-bypass-dsh.mjs --dest <dir> [--version 0.2.3-alpha.3] [--node-bin <path>] [--prune]
+ *
+ * **Node 必须是官方发行版（nodejs.org）**：实测它自己那份 `runtime/.../node`（24.21.0）加载
+ * `node-addon-require-builtin-*-napi-v9.node` 会被 macOS 的库校验拒掉
+ * （dlopen: code signature ... not valid for use in process），同一份 .node 用官方 Node 24.14.1 就正常。
+ * 也就是说：**不能图省事复用它自带的 node**。
+ * 退出码：0 成功；1 结构不符（点名缺的是哪一条）。
+ */
+import { execFileSync } from 'node:child_process'
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const args = process.argv.slice(2)
+const readFlag = (name) => {
+  const index = args.indexOf(`--${name}`)
+  return index >= 0 ? args[index + 1] : undefined
+}
+
+const dest = readFlag('dest')
+const version = readFlag('version') ?? 'latest'
+const nodeBin = readFlag('node-bin')
+const prune = args.includes('--prune') || args.includes('--prune-only')
+const pruneOnly = args.includes('--prune-only')
+
+if (dest === undefined) {
+  console.error('stage-bypass-dsh: 缺 --dest <dir>')
+  process.exit(1)
+}
+
+const root = resolve(dest)
+
+// 护栏（2026-12-04 事故）：一次把载荷 stage 到仓库根下的 `.bypass-stage/`，留下 2.2 GB 未跟踪目录、
+// 还没被 .gitignore 覆盖——一次 `git add -A` 就会把它卷进索引，而共享检出里脏树会让全量读数作废。
+// 规则：**只允许写到仓库外，或仓库内已被忽略的 `build/` 下**。
+const repoRoot = resolve(fileURLToPath(new URL('../..', import.meta.url)))
+const insideRepo = root === repoRoot || root.startsWith(`${repoRoot}/`)
+const insideIgnoredBuild = root.startsWith(`${join(repoRoot, 'build')}/`)
+if (insideRepo && !insideIgnoredBuild) {
+  console.error(`stage-bypass-dsh: 拒绝写到仓库内的 ${root}`)
+  console.error(`stage-bypass-dsh: 只能写到仓库外（例如 /tmp/...），或仓库内已忽略的 ${join(repoRoot, 'build')}/ 下。`)
+  console.error('stage-bypass-dsh: 理由：这类载荷是可重建产物，放在仓库根下会把共享检出弄脏（2.2 GB 那次事故）。')
+  process.exit(1)
+}
+const dshRoot = join(root, 'dsh')
+const nodeRoot = join(root, 'node', 'bin')
+
+const step = (label) => console.log(`stage-bypass-dsh: ${label}`)
+
+// ── 1. 装 dsh（嵌套布局）───────────────────────────────────────────────────────
+if (!pruneOnly) rmSync(dshRoot, { recursive: true, force: true })
+mkdirSync(dshRoot, { recursive: true })
+if (pruneOnly) {
+  step(`--prune-only：跳过安装，直接在 ${dshRoot} 上裁剪`)
+} else {
+step(`安装 @deepseek-ai/dsh@${version} → ${dshRoot}（--install-strategy=nested）`)
+execFileSync(
+  'npm',
+  ['install', `@deepseek-ai/dsh@${version}`, '--prefix', dshRoot, '--install-strategy=nested', '--omit=dev', '--no-audit', '--no-fund'],
+  { stdio: 'inherit' }
+)
+}
+
+// ── 2. 当场核结构（这三条对不上就别往下走）──────────────────────────────────────
+const entry = join(dshRoot, 'node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js')
+const appBoot = join(dshRoot, 'node_modules', '@deepseek-ai', 'dsh', 'node_modules', '@deepseek-ai', 'dsh-app-boot')
+const failures = []
+if (!existsSync(entry)) failures.push(`缺入口: ${entry}`)
+if (!existsSync(appBoot)) failures.push(`依赖被扁平化了（应存在嵌套路径）: ${appBoot}`)
+if (failures.length > 0) {
+  for (const failure of failures) console.error(`stage-bypass-dsh: ${failure}`)
+  process.exit(1)
+}
+
+// ── 3. 普通 Node（≥24.9），不是它的 Electron ──────────────────────────────────
+mkdirSync(nodeRoot, { recursive: true })
+if (nodeBin === undefined) {
+  step('未传 --node-bin：跳过 Node（真打包时必须给，否则旁路起不来）')
+} else {
+  const target = join(nodeRoot, 'node')
+  cpSync(resolve(nodeBin), target)
+  execFileSync('chmod', ['755', target])
+  const reported = execFileSync(target, ['-v'], { encoding: 'utf8' }).trim()
+  const major = Number(reported.replace(/^v/, '').split('.')[0])
+  const minor = Number(reported.replace(/^v/, '').split('.')[1])
+  if (!(major > 24 || (major === 24 && minor >= 9))) {
+    console.error(`stage-bypass-dsh: Node 版本不够（要 >=24.9，拿到 ${reported}）`)
+    process.exit(1)
+  }
+  step(`Node 已放好：${reported}`)
+}
+
+// ── 3.5 可选裁剪（2026-12-04 实测：2133 MB → 991 MB，且 web profile 仍能起）────────
+/**
+ * 只剪「web 形态不会加载」的整包。每一条都要能说出代价：
+ *  - 剪完必须真 boot 一次（临时 HOME/DSH_HOME），起得来、页面 200 才算数；
+ *  - 剪掉的东西与代价写在这里，也写进 09 文档。
+ * 判据是「包名 + 目录形态」，不按路径猜；找不到就跳过（升级后改名不会把脚本弄红）。
+ */
+const PRUNE_PACKAGES = [
+  { name: 'dsh-sdk-app', saving: '340 MB', cost: 'sdk 形态（我们只用 web 形态）' },
+  { name: 'dsh-sdk-minimal', saving: '79 MB', cost: '同上' },
+  { name: 'dsh-office-kit', saving: '340 MB', cost: '办公文档预览会不可用（它本来就会回落用户环境的 python）' },
+  { name: 'dsh-experimental-forge-bundle', saving: '50 MB', cost: '实验功能（forge）' },
+  { name: 'dsh-experimental-voice-input-bundle', saving: '50 MB', cost: '实验功能（语音输入）' },
+  { name: 'dsh-experimental-inspector-profile', saving: '33 MB', cost: '实验功能（inspector profile）' },
+  { name: 'dsh-cua-bundle', saving: '26 MB', cost: '实验功能（CUA）' },
+  { name: 'dsh-experimental-plugin-market-bundle', saving: '17 MB', cost: '实验功能（插件市场）' },
+  { name: 'dsh-experimental-liveshare', saving: '15 MB', cost: '实验功能（liveshare）' },
+  { name: 'dsh-personalized-recommendations', saving: '28 MB', cost: '个性化推荐' },
+  { name: 'dsh-host-product-telemetry-otel', saving: '57 MB', cost: '遥测上报（我们本来也不要）' },
+  { name: 'dsh-otel', saving: '56 MB', cost: '同上' },
+  { name: 'dsh-client-ui-sidebar-documentpreview', saving: '24 MB', cost: '侧栏的文档预览面板' },
+  { name: 'dsh-plugin-market', saving: '15 MB', cost: '插件市场界面' },
+  { name: 'dsh-api-terminal-controller', saving: '11 MB', cost: '内置终端（CLI 面板）' }
+]
+
+if (prune) {
+  const removePackage = (name) => {
+    // 按目录名找（可能在多层嵌套里），删之前确认它确实是个包目录（有 package.json）。
+    // 注意：**所有目录都要下探**。之前只下探 node_modules/@*/dsh-* 是错的——
+    // npm 的嵌套布局是 `…/@deepseek-ai/dsh/node_modules/@deepseek-ai/dsh-xxx`，
+    // 中间那层叫 `dsh`（不以 `dsh-` 开头），于是整棵树都剪不到（实测：12 条全跳过、体积 2129 MB 没变）。
+    const stack = [{ dir: dshRoot, depth: 0 }]
+    const found = []
+    while (stack.length > 0) {
+      const { dir, depth } = stack.pop()
+      if (depth > 10) continue
+      let entries
+      try {
+        entries = readdirSync(dir, { withFileTypes: true })
+      } catch {
+        continue
+      }
+      for (const entry of entries) {
+        if (!entry.isDirectory()) continue
+        const full = join(dir, entry.name)
+        if (entry.name === name && existsSync(join(full, 'package.json'))) found.push(full)
+        stack.push({ dir: full, depth: depth + 1 })
+      }
+    }
+    for (const target of found) rmSync(target, { recursive: true, force: true })
+    return found.length
+  }
+  step('开始裁剪（清单见脚本；剪完请自己真 boot 一次）')
+  for (const entry of PRUNE_PACKAGES) {
+    const removed = removePackage(entry.name)
+    step(`  ${removed === 0 ? '跳过（本次没装）' : '已删'} ${entry.name}（省 ${entry.saving}；代价：${entry.cost}）`)
+  }
+}
+
+// ── 4. 报体积与布局（给人看的数字，不做判断）──────────────────────────────────
+const du = (path) => {
+  try {
+    return Number(execFileSync('du', ['-sk', path], { encoding: 'utf8' }).split('\t')[0])
+  } catch {
+    return 0
+  }
+}
+const manifest = JSON.parse(readFileSync(join(dshRoot, 'node_modules', '@deepseek-ai', 'dsh', 'package.json'), 'utf8'))
+step(`dsh 版本: ${manifest.version}（engines.node=${manifest.engines?.node ?? '未声明'}）`)
+step(`体积: dsh=${(du(dshRoot) / 1024).toFixed(1)} MB, node=${(du(join(root, 'node')) / 1024).toFixed(1)} MB`)
+step(`嵌套仍成立: ${existsSync(appBoot) ? 'yes' : 'no'}`)
+step('完成（未打包、未签名）')

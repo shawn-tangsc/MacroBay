@@ -99,6 +99,56 @@ export type MarketCalendarOptionsExpiry = Readonly<{
   significance?: 'important' | 'not-important' | 'uncomputable'
 }>
 /**
+ * 「同一格上另一个数」的形状校验（Chief 2026-12-10 §2.4）。
+ *
+ * 放在这个文件里只为体积：出口契约主文件顶在门禁基线上（522 行，只许变小），而它的 imports
+ * 里已经有这个模块，不新增一行 import。
+ *
+ * 三条：最多 3 条（与读侧上限一致）、每条都有值、抓取时刻是规范瞬时；域名与网址可以缺
+ * （有的页给不出域名），缺了就不画那一段，不写空串。
+ */
+const webBackfillAlternatesInstant = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
+
+export function isMarketCalendarWebBackfillAlternatesShape(value: unknown): value is readonly Readonly<{
+  value: string; domain?: string; sourceUrl?: string; fetchedAt: string
+}>[] {
+  if (!Array.isArray(value) || value.length === 0 || value.length > 3) return false
+  return value.every((entry) => {
+    if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) return false
+    const record = entry as Record<string, unknown>
+    const fields = Object.getOwnPropertyNames(record)
+    if (!fields.every((field) => field === 'value' || field === 'domain' || field === 'sourceUrl' || field === 'fetchedAt')) return false
+    if (typeof record.value !== 'string' || record.value.trim() === '') return false
+    if (typeof record.fetchedAt !== 'string' || !webBackfillAlternatesInstant.test(record.fetchedAt)) return false
+    if (record.domain !== undefined && (typeof record.domain !== 'string' || record.domain.trim() === '')) return false
+    if (record.sourceUrl !== undefined && (typeof record.sourceUrl !== 'string' || record.sourceUrl.trim() === '')) return false
+    return true
+  })
+}
+
+/** 给 `isMarketCalendarEvent` 用的一行判定（导出成函数只为让那一行改动尽可能短）。 */
+/**
+ * 运行时补录的官网页（Chief 2026-12-10）：必须有 https 地址、域名、核对时刻（规范瞬时）。
+ * 缺一样就当没有这一条——不给渲染层一个半截地址。
+ */
+export function officialSourceOverrideOk(value: Record<string, unknown>): boolean {
+  return !Object.hasOwn(value, 'officialSourceOverride') || (() => {
+    const override = value.officialSourceOverride
+    if (override === null || typeof override !== 'object' || Array.isArray(override)) return false
+    const record = override as Record<string, unknown>
+    return Object.getOwnPropertyNames(record).every((field) => field === 'url' || field === 'domain' || field === 'verifiedAt') &&
+      typeof record.url === 'string' && record.url.startsWith('https://') &&
+      typeof record.domain === 'string' && record.domain.trim() !== '' &&
+      typeof record.verifiedAt === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(record.verifiedAt)
+  })()
+}
+
+export function webBackfillAlternatesFieldOk(value: Record<string, unknown>): boolean {
+  return !Object.hasOwn(value, 'webBackfillAlternates') ||
+    isMarketCalendarWebBackfillAlternatesShape(value.webBackfillAlternates)
+}
+
+/**
  * 休市字段的校验（R47 §5.1）：**四类标记的闭集，一天一条，`day` 必须落在查询月内**。
  *
  * 三态与标记是成对的：`available` 之外不许带标记（读不到的那一年不能显示去年的休市），

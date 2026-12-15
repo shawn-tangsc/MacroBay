@@ -56,22 +56,6 @@
     "bypass": false,
     "channel": false
   },
-  "market-intelligence.news.item-arrived-center-only": {
-    "levels": [
-      "center"
-    ],
-    "group": null,
-    "bypass": false,
-    "channel": false
-  },
-  "market-intelligence.sentiment.alert": {
-    "levels": [
-      "channel"
-    ],
-    "group": null,
-    "bypass": false,
-    "channel": true
-  },
   "market-intelligence.signal.triggered": {
     "levels": [
       "center",
@@ -131,24 +115,15 @@
     "bypass": false,
     "channel": false
   },
-  "platform.analysis.quota-exhausted": {
-    "levels": [
-      "center",
-      "desktop",
-      "toast"
-    ],
-    "group": null,
-    "bypass": false,
-    "channel": false
-  },
   "platform.analysis.recovered": {
     "levels": [
       "center",
+      "channel",
       "toast"
     ],
     "group": null,
     "bypass": false,
-    "channel": false
+    "channel": true
   },
   "platform.analysis.repeated-failure": {
     "levels": [
@@ -173,12 +148,13 @@
   "platform.channel.push-resumed": {
     "levels": [
       "center",
+      "channel",
       "desktop",
       "toast"
     ],
     "group": null,
     "bypass": false,
-    "channel": false
+    "channel": true
   },
   "platform.channel.push-suspended": {
     "levels": [
@@ -232,12 +208,13 @@
   "platform.provider.credential-recovered": {
     "levels": [
       "center",
+      "channel",
       "desktop",
       "toast"
     ],
     "group": null,
     "bypass": false,
-    "channel": false
+    "channel": true
   },
   "market-intelligence.market-state.leg-status": {
     "levels": [
@@ -246,14 +223,5 @@
     "group": null,
     "bypass": false,
     "channel": false
-  },
-  "market-intelligence.market-state.relative-strength": {
-    "levels": [
-      "center",
-      "channel"
-    ],
-    "group": null,
-    "bypass": false,
-    "channel": true
   }
 }

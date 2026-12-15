@@ -24,7 +24,7 @@ const baseline = (official_: readonly MacroEconomicCalendarEventView[]): Signifi
   ({ official: official_, provider: [], months: ['2026-09', '2026-10'], asOf: now })
 
 const key = (metric: string) => semanticKeyOf('macro', 'consumer-price-index', metric, eventKey)
-const roomy = { now, lastAutoRunAt: null, hourRuns: 0, dayRuns: 0, eventRunsToday: 0, eventRunsThisHour: 0, calendarRunsToday: 0, calendarRunsThisHour: 0, scheduledRunsToday: 0 }
+const roomy = { now, }
 const evaluate = (overrides: Partial<SignificanceEvaluationInput> = {}) => evaluateSignificance({
   triggerKey: 'calendar.refresh', previousAsOf, current: baseline([official()]), previous: new Map([[key('actual'), '3.1%']]), ...roomy, ...overrides
 })
@@ -55,25 +55,6 @@ it('ignores medium and low importance even when the value really changed', () =>
     const decision = evaluate({ current: baseline([official({ importance } as never)]) })
     expect(decision).toMatchObject({ decision: 'skipped', reasonCode: 'significance-below-threshold' })
   }
-})
-
-it('drops a below-threshold change when a limit is already reached, and says which limit', () => {
-  expect(evaluate({ calendarRunsThisHour: 3 })).toMatchObject({ decision: 'skipped', reasonCode: 'hour-budget-exhausted' })
-  expect(evaluate({ calendarRunsToday: 9 })).toMatchObject({ decision: 'skipped', reasonCode: 'day-budget-exhausted' })
-  expect(evaluate({ lastAutoRunAt: '2026-10-09T11:45:00.000Z' })).toMatchObject({ decision: 'skipped', reasonCode: 'interval-active' })
-})
-
-it('lets a session slot through without a signal but still respects its own reserve', () => {
-  const unchanged = new Map([[key('actual'), '3.2%']])
-  // The open is the trigger: no data change needed, and neither the hourly gate nor the
-  // coalescing interval applies to it.
-  expect(evaluate({ triggerKey: 'schedule.asia.open', previous: unchanged, hourRuns: 3, lastAutoRunAt: '2026-10-09T11:59:00.000Z' }))
-    .toMatchObject({ decision: 'queued', reasonCode: 'session-slot-asia', signals: [] })
-  expect(evaluate({ triggerKey: 'schedule.asia.open', previous: unchanged, scheduledRunsToday: 3 }))
-    .toMatchObject({ decision: 'skipped', reasonCode: 'schedule-reserve-exhausted' })
-  // Reserved, so the daily total does not reach it — only the line's own reserve can refuse an open.
-  expect(evaluate({ triggerKey: 'schedule.asia.open', previous: unchanged, dayRuns: 12 }))
-    .toMatchObject({ decision: 'queued', reasonCode: 'session-slot-asia' })
 })
 
 it('gives a slot run an identity the ledger cannot confuse with another day', () => {
@@ -156,11 +137,4 @@ describe('a provider release that surprised the market', () => {
     expect(decision.signals.map(signal => signal.kind).sort()).toEqual(['actual-changed', 'provider-surprise'])
   })
 
-  it('obeys the same budget as the official line', () => {
-    // 与官方线共享冷却与额度：这是"同一条发布不产生两次运行"的一半（另一半是上一条的 freshness）。
-    const input = { current: route([released()]), previous: new Map<string, string | null>() }
-    expect(evaluate({ ...input, calendarRunsThisHour: 3 })).toMatchObject({ decision: 'skipped', reasonCode: 'hour-budget-exhausted' })
-    expect(evaluate({ ...input, lastAutoRunAt: '2026-10-09T11:45:00.000Z' })).toMatchObject({ decision: 'skipped', reasonCode: 'interval-active' })
-    expect(evaluate(input)).toMatchObject({ decision: 'queued', reasonCode: 'provider-surprise-confirmed' })
-  })
 })

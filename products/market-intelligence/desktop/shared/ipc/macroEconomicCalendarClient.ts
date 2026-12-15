@@ -22,6 +22,10 @@ import {
 } from '../../../contracts/macro/economicCalendarQueryContracts'
 import { macroEconomicCalendarCaveatPolicy } from '../macroEconomicCalendarCaveatPolicy'
 import { macroEconomicCalendarConsensusPolicy } from '../macroEconomicCalendarConsensusPolicy'
+import { sanitizePushUpcoming, type CalendarPushUpcomingView } from './calendarPushUpcomingReadback'
+import { createCalendarBackfillClientMethods, type CalendarBackfillClient } from './macroCalendarBackfillClient'
+
+export type { CalendarPushUpcomingView }
 
 const productId = 'market-intelligence'
 
@@ -76,9 +80,16 @@ export type MacroEconomicCalendarClient = {
   readEventInterpretation: (input: MacroCalendarInterpretationInput) => Promise<MacroCalendarInterpretationView>
   /** 生成 / 重试：服务侧按档门控，低档与未分级返回 `not-applicable`（不花模型调用）。 */
   requestEventInterpretation: (input: MacroCalendarInterpretationInput) => Promise<MacroCalendarInterpretationView>
-}
+  /**
+   * 手动触发丑牛播报（用户 2026-12-04）：把「接下来 24 小时本来会播的那一批」发一条到手机。
+   * 返回三态：`empty`（窗口内没有，**不发空推送**）、`sent`（点名通道）、`failed`（具名原因码）。
+   */
+  pushUpcomingToPhone: () => Promise<CalendarPushUpcomingView>
+} & CalendarBackfillClient
 
 export const macroEconomicCalendarClient: MacroEconomicCalendarClient = {
+  // 手动触发补采那三个方法（读者按一下 → 进自动那条队列）：独立模块，`invoke` 仍是上面那一处。
+  ...createCalendarBackfillClientMethods(invoke),
   async queryMonth(input) {
     if (!isMonthInput(input)) return monthUnavailable('query-input-invalid')
     return sanitizeMonth(await invoke(MACRO_ECONOMIC_CALENDAR_IPC_METHODS.queryMonth, input), input)
@@ -86,6 +97,9 @@ export const macroEconomicCalendarClient: MacroEconomicCalendarClient = {
   async getEventDetail(input) {
     if (!isDetailInput(input)) return detailUnavailable('query-input-invalid')
     return sanitizeDetail(await invoke(MACRO_ECONOMIC_CALENDAR_IPC_METHODS.getEventDetail, input), input)
+  },
+  async pushUpcomingToPhone() {
+    return sanitizePushUpcoming(await invoke(MACRO_ECONOMIC_CALENDAR_IPC_METHODS.pushUpcomingToPhone, {}))
   },
   async previewManualBlsIcs(input) {
     if (!isManualBlsIcsInput(input)) return manualPreviewFailure(macroEconomicCalendarClientPolicy.manualBlsIcsInvalidInputFailureCode)
@@ -253,7 +267,7 @@ function readManualBlsIcsCounts(
 function sanitizeEvent(value: unknown, asOf: string): MacroEconomicCalendarEventView | undefined {
   if (!isRecord(value) || !hasOnlyFields(value, [
     'eventKey', 'releaseGroupKey', 'eventFamily', 'titleKey', 'countryCode', 'importance', 'periodKey', 'lifecycleState',
-    'coverage', 'scheduledDate', 'scheduledAt', 'releaseTimeSource', 'conventionScheduledAt', 'officialReleaseDate', 'publishedAt', 'detectedAt', 'createdAt', 'actualDetectedAt', 'actual', 'previous', 'consensus',
+    'coverage', 'scheduledDate', 'scheduledAt', 'releaseTimeSource', 'releaseTimeDomain', 'conventionScheduledAt', 'officialReleaseDate', 'publishedAt', 'detectedAt', 'createdAt', 'actualDetectedAt', 'actual', 'previous', 'consensus',
     'consensusState', 'surprise', 'providerIds', 'caveats'
   ]) || !hasRequiredFields(value, [
     'eventKey', 'releaseGroupKey', 'eventFamily', 'titleKey', 'countryCode', 'periodKey', 'lifecycleState',
@@ -272,6 +286,8 @@ function sanitizeEvent(value: unknown, asOf: string): MacroEconomicCalendarEvent
     countryCode: 'US', ...(value.importance === undefined ? {} : { importance: value.importance as MacroEconomicCalendarImportance }), periodKey: value.periodKey, lifecycleState: value.lifecycleState,
     coverage: value.coverage, scheduledDate: value.scheduledDate, ...(value.scheduledAt ? { scheduledAt: value.scheduledAt } : {}),
     releaseTimeSource: value.releaseTimeSource as MacroEconomicCalendarEventView['releaseTimeSource'],
+    ...(typeof value.releaseTimeDomain === 'string' && value.releaseTimeDomain.length > 0
+      ? { releaseTimeDomain: value.releaseTimeDomain } : {}),
     ...(value.conventionScheduledAt ? { conventionScheduledAt: value.conventionScheduledAt as string } : {}),
     ...(value.officialReleaseDate ? { officialReleaseDate: value.officialReleaseDate as string } : {}),
     ...(value.publishedAt ? { publishedAt: value.publishedAt } : {}), detectedAt: value.detectedAt,

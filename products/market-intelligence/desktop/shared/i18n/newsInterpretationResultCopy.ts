@@ -37,6 +37,8 @@ const ACTIONS: Readonly<Record<string, NewsInterpretationResultAction>> = Object
   'analysis-event-group-not-found': 'refresh',
   'insufficient-facts:trigger-evidence-missing': 'details',
   'insufficient-facts:market-facts-below-minimum': 'details',
+  // 这条新闻已经不在库里：重试还是找不到，能做的只有刷新列表（重新读库）。
+  'item-not-found': 'refresh',
   // 运行被打断/卡住：它没跑完，重试是唯一有用的动作（设置、刷新、看原因都不对路）。
   [MARKET_ANALYSIS_ERROR_CODES.runInterrupted]: 'retry'
 })
@@ -51,6 +53,13 @@ const BY_CODE: Readonly<Record<NewsInterpretationFailureCode, CopyEntry>> = Obje
 
 /** 写端点两个「本来就不该开始」的结局：与失败码、与兜底句都不是同一句话。 */
 export type NewsInterpretationResultState = 'no-judgment' | 'not-eligible'
+/**
+ * `not-eligible` 里**读者该看到另一句话**的原因各有自己的句子；其余仍落通用那一句。
+ *
+ * `item-not-found` 必须在这里：它说的是「这条新闻我们找不到」（库和内存都没有），而通用那句说的
+ * 是「这条不该单独解读」——两件事，把「没有」说成「不够格」就是让读者以为自己做错了什么。
+ */
+export type NewsInterpretationNotEligibleReason = 'news-title-not-recorded' | 'item-not-found'
 
 const BY_STATE: Readonly<Record<NewsInterpretationResultState, CopyEntry>> = Object.freeze({
   'no-judgment': state('no-judgment'),
@@ -61,6 +70,14 @@ const BY_STATE: Readonly<Record<NewsInterpretationResultState, CopyEntry>> = Obj
  * 运行自己的失败码（不是写端点那套闭集）。`lastRun` 只带 failureCode、不带 detail，
  * 「应用关了」与「运行时卡住」两个成因共用一句。
  */
+const BY_NOT_ELIGIBLE_REASON: Readonly<Record<NewsInterpretationNotEligibleReason, CopyEntry>> = Object.freeze({
+  // 结构性原因：标题没落库。重试无用（所以 `action: null`），也不能并进「不在范围内」——
+  // 那条说的是「这条不该解读」，这条说的是「我们没把它叫什么记下来」。
+  'news-title-not-recorded': state('news-title-not-recorded'),
+  // 库里和内存里都没有这一条：这是「找不到」，不是「不够格」。重试同样无用（行已经不在）。
+  'item-not-found': state('item-not-found')
+})
+
 const BY_RUN_FAILURE_CODE: Readonly<Record<string, CopyEntry>> = Object.freeze({
   [MARKET_ANALYSIS_ERROR_CODES.runInterrupted]: state(MARKET_ANALYSIS_ERROR_CODES.runInterrupted)
 })
@@ -78,7 +95,12 @@ export function newsInterpretationResultCopy(input: Readonly<{
   failureCode?: string
   /** 只在 `insufficient-facts` 这一档有意义。 */
   insufficientReason?: string
+  /** 只在 `not-eligible` 这一档有意义：能给出读者能用的原因时用它的句子。 */
+  notEligibleReason?: string
 }>): CopyEntry {
+  if (input.notEligibleReason !== undefined && input.notEligibleReason in BY_NOT_ELIGIBLE_REASON) {
+    return BY_NOT_ELIGIBLE_REASON[input.notEligibleReason as NewsInterpretationNotEligibleReason]
+  }
   if (input.state !== undefined && input.state in BY_STATE) return BY_STATE[input.state as NewsInterpretationResultState]
   if (input.failureCode !== undefined && input.failureCode in BY_CODE) return BY_CODE[input.failureCode as NewsInterpretationFailureCode]
   if (input.failureCode !== undefined && input.failureCode in BY_RUN_FAILURE_CODE) return BY_RUN_FAILURE_CODE[input.failureCode]
@@ -91,6 +113,7 @@ export function newsInterpretationResultCopy(input: Readonly<{
 /** 所有会出句子的键（守卫用例逐条解析，确保两种语言都真有这两句）。 */
 export const newsInterpretationResultCopyKeys: readonly string[] = Object.freeze([
   ...Object.values(BY_STATE).map(entry => entry.sentenceKey),
+  ...Object.values(BY_NOT_ELIGIBLE_REASON).map(entry => entry.sentenceKey),
   ...Object.values(BY_CODE).map(entry => entry.sentenceKey),
   ...Object.values(BY_RUN_FAILURE_CODE).map(entry => entry.sentenceKey),
   ...Object.values(BY_INSUFFICIENT).map(entry => entry.sentenceKey),

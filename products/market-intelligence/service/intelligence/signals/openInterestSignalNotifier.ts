@@ -1,4 +1,5 @@
 import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
+import { sourceAgentIdOfModule } from '../analysis/analysisSourceAgent'
 
 import type { OpenInterestHistoryResult } from '../../../contracts/openInterestHistory'
 import type { ModuleSignal } from '../../../contracts/moduleSignal'
@@ -108,6 +109,8 @@ export function buildOpenInterestSignalRequest(
 
   return {
     eventTypeId: EVENT_IDS.signalTriggered,
+    // 谁发的：永续持仓这条信号由戌狗发（角色表按同名模块取）；取不到就不传。
+    ...(sourceAgentIdOfModule('open-interest') === undefined ? {} : { sourceAgentId: sourceAgentIdOfModule('open-interest')! }),
     producerId: OPEN_INTEREST_PRODUCER_ID,
     signalSeverity: signal.severity,
     dedupeVars,

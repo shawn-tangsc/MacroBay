@@ -182,3 +182,47 @@ describe('日历发布分析的到点扫描', () => {
     expect(table.read(releaseKey, 'initial')?.skipReason).toBe('source-disabled')
   })
 })
+
+/**
+ * **额度码整体退役**（用户 2026-12-13，`8b2181361`：日/时额度与观察窗全去掉，六个额度码一并删，
+ * 待跑表的镜像清单也随之清零）。
+ *
+ * 这一组原来说的是「额度拒绝是终态 → 窗口内重排、窗口外收口」。额度没了，账本不可能再产出
+ * `skipped / day-budget-exhausted`，重排那一步也一起消失。现在钉住的是**退役后的契约**：
+ * 哪怕真回问到 `refused` + 旧额度码（历史行），扫描方也只当「还没有答案」——不重排、不记终态，
+ * 由两小时窗口过期收口。谁想照旧文档把重排分支加回来，这条先红。
+ */
+describe('额度码退役后：不再有「额度拒绝重排」这条终态路径', () => {
+  const refusedByFormerQuota = [{ state: 'refused' as const, reasonCode: 'day-budget-exhausted' }]
+
+  it('窗口内：不重排、也不记终态，这一行继续等', async () => {
+    const { table, enqueue, initial } = setup()
+    await scanMarketCalendarReleaseAnalysis({ table, enqueue, now: () => initial.dueAt })
+    expect(table.read(releaseKey, 'initial')?.status).toBe('queued')
+    enqueue.mockClear()
+
+    const summary = await scanMarketCalendarReleaseAnalysis({
+      table, enqueue, now: () => initial.dueAt, readRunOutcome: () => refusedByFormerQuota[0]
+    })
+    expect(enqueue).not.toHaveBeenCalled()
+    expect(table.read(releaseKey, 'initial')?.status).toBe('queued')
+    expect(summary.enqueued).toBe(0)
+    expect(summary.skipped).toBe(0)
+    // 走的是「还没有答案，等下一拍」那一支——不是终态。
+    expect(summary.waiting).toBeGreaterThanOrEqual(1)
+  })
+
+  it('合并窗（interval-active）不是额度：既不重排也不记终态，等下一拍', async () => {
+    const { table, enqueue, initial } = setup()
+    await scanMarketCalendarReleaseAnalysis({ table, enqueue, now: () => initial.dueAt })
+    enqueue.mockClear()
+    const summary = await scanMarketCalendarReleaseAnalysis({
+      table, enqueue, now: () => initial.dueAt,
+      readRunOutcome: () => ({ state: 'refused', reasonCode: 'interval-active' })
+    })
+    expect(enqueue).not.toHaveBeenCalled()
+    expect(table.read(releaseKey, 'initial')?.status).toBe('queued')
+    expect(summary.waiting).toBeGreaterThanOrEqual(1)
+    expect(summary.skipped).toBe(0)
+  })
+})

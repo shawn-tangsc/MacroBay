@@ -190,6 +190,28 @@ export type DashboardCellEnabledState = Readonly<{
   selections: Readonly<Record<string, string>>
 }>
 
+/**
+ * 会话期内的配置缓存：**同一窗口里页面切走再切回不重读**（2026-12-07 实测：每次进入 2×IPC，占 93%）。
+ *
+ * 失效只有一条路——设置侧写完发 `sources` 信号（`notifySettingsRevision`），这里收到就清空并重读。
+ * **不是定时轮询**，也不是「缓存 N 秒」：读者改完开关，下一次进页面必须看到新的。
+ *
+ * 为什么放模块级而不是 React 状态：它要在**页面卸载之后**还活着，重挂载时才用得上。也正因为如此，
+ * 它随渲染进程销毁——应用重启后第一次进入仍会真读一次，这是应该的（那次读到的是磁盘上的真相）。
+ */
+/** 这一轮读最多等多久：挂住不返回等同于读失败，不许让它比失败更糟（Chief 2026-12-12）。 */
+export const DASHBOARD_CELL_READ_TIMEOUT_MS = 7_000
+
+let sessionCache: Readonly<{
+  /** 缓存属于哪个读口：换了读口（另一个客户端、另一个用例）就必须重读，不是同一份真相。 */
+  io: unknown
+  cells: Readonly<Record<string, boolean>>
+  selections: Readonly<Record<string, string>>
+}> | undefined
+
+/** 只给用例：清空会话缓存，避免一个文件的读数漏到下一个文件（与平台的 `…ForTests` 同一套做法）。 */
+export function resetDashboardCellEnabledCacheForTests(): void { sessionCache = undefined }
+
 export function useDashboardCellEnabled(input: { io?: CellEnabledIo }): DashboardCellEnabledState {
   const [state, setState] = useState<DashboardCellEnabledState>({ ready: input.io === undefined, cells: {}, selections: {} })
   const lastKnown = useRef<Readonly<Record<string, boolean>>>({})
@@ -205,31 +227,71 @@ export function useDashboardCellEnabled(input: { io?: CellEnabledIo }): Dashboar
     /** 同一时刻只跑一轮读；读的过程中又来信号 → 记一个排队，本轮结束后补读一次。 */
     let inFlight = false
     let queued = false
-    const readState = (): void => {
+    /** 第几轮读：超时之后迟到的那一轮不许覆盖新一轮的结果。 */
+    let round = 0
+    /**
+     * `force` = 这一轮必须真读（设置变更信号的补读）。缓存只服务「首次进入且没有新变更」那条路，
+     * 不许把「读进行中改的设置」吞掉——那正是补读存在的理由。
+     */
+    const readState = (force = false): void => {
+      // 会话期内已读过：直接用，不发 IPC。设置变了会先把缓存清掉（下面的订阅）。
+      if (!force && sessionCache !== undefined && sessionCache.io === io) {
+        lastKnown.current = sessionCache.cells
+        lastSelection.current = sessionCache.selections
+        setState({ ready: true, cells: sessionCache.cells, selections: sessionCache.selections })
+        return
+      }
       if (inFlight) { queued = true; return }
       inFlight = true
+      const myRound = ++round
+      let done = false
+      /**
+       * 挂住的那一轮：读口不返回时 `ready` 永远 false，整屏卡片就停在加载态——用户看到的
+       * 「莫名其妙刷不出来」就是这个（Chief 2026-12-12）。挂住等同读失败：到点按「沿用上一次」
+       * 落一次就绪（首次即全启用），并留一条**具名日志**，不静默降级。
+       */
+      const ports = io.readSelection === undefined ? ['read'] : ['read', 'readSelection']
+      const timer = setTimeout(() => {
+        if (done || !active || myRound !== round) return
+        console.warn(JSON.stringify({ marker: 'MI_DASHBOARD_CELL_READ_TIMEOUT', elapsedMs: DASHBOARD_CELL_READ_TIMEOUT_MS, ports }))
+        setState({ ready: true, cells: lastKnown.current, selections: lastSelection.current })
+        // 这一轮不再占着 inFlight：否则一次挂住会把这个窗口里后面的重读全部饿死（「超时后再读一次」就永远轮不到）。
+        inFlight = false
+        if (queued && active) { queued = false; readState(true) }
+      }, DASHBOARD_CELL_READ_TIMEOUT_MS)
       // 启用与选源是同一份文档的两块：一起读，一起就绪；任一读失败沿用上一次（第一次失败 = 全启用 + 全默认源）。
       void Promise.all([
         io.read(),
         io.readSelection === undefined ? Promise.resolve(lastSelection.current) : io.readSelection()
       ]).then(([saved, selections]) => {
-        if (active) {
-          lastKnown.current = saved
-          lastSelection.current = selections
-          setState({ ready: true, cells: saved, selections })
-        }
+        clearTimeout(timer)
+        // 迟到但仍在当前轮：值是真的，照用（超时不该把已经读到的值丢掉）。
+        if (!active || done || myRound !== round) return
+        done = true
+        lastKnown.current = saved
+        lastSelection.current = selections
+        sessionCache = { io, cells: saved, selections }
+        setState({ ready: true, cells: saved, selections })
       }).catch(() => {
+        clearTimeout(timer)
         // 重读失败沿用上一次：一次读失败不许把整屏关掉。
-        if (active) setState({ ready: true, cells: lastKnown.current, selections: lastSelection.current })
+        if (!active || done || myRound !== round) return
+        done = true
+        setState({ ready: true, cells: lastKnown.current, selections: lastSelection.current })
       }).finally(() => {
-        inFlight = false
-        if (queued && active) { queued = false; readState() }
+        if (!active) return
+        if (myRound === round) inFlight = false
+        if (queued && active) { queued = false; readState(true) }
       })
     }
     readState()
     // 同窗口里设置改了（抽屉里开关格/选源）：重读一次。不轮询、不看 visibilitychange，
     // 发信号的是设置侧（`C8`），这里是唯一的重读入口。
-    const unsubscribe = subscribeSettingsRevision('sources', () => { readState() })
+    const unsubscribe = subscribeSettingsRevision('sources', () => {
+      // 设置侧写完了：缓存作废，重读一次（读者改完开关，下一次进页面必须看到新的）。
+      sessionCache = undefined
+      readState(true)
+    })
     return () => { active = false; unsubscribe() }
   }, [input.io])
   return state

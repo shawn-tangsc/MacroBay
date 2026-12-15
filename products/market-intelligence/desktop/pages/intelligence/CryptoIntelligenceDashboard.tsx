@@ -10,14 +10,19 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Info } from 'lucide-react'
 
 import type { MacroEconomicCalendarClient } from '../../features/macro/economic-calendar'
-import { DivergencePanel } from '../../features/industry/divergence/DivergencePanel'
-import { PositioningPanel } from '../../features/industry/positioning/PositioningPanel'
+import { CockpitCardSlot } from '../../features/industry/cockpit/CockpitCardSlot'
+import { CockpitDrawer } from '../../features/industry/cockpit/CockpitDrawer'
+import { positioningFigureRowVisible } from './futuresCrowdingRowState'
 import { positioningDefaultWindow } from '../../features/industry/positioning/positioningWindow'
 import { useDashboardDivergence } from './useDashboardDivergence'
+import { useCockpitCardSources } from '../../features/industry/cockpit/cockpitCardSources'
+import { useCockpitQuote } from '../../features/industry/cockpit/useCockpitQuote'
 import { useDashboardOpenInterest } from './useDashboardOpenInterest'
 import type { MarketDivergenceResult } from '../../../contracts/marketDivergence'
 import type { OpenInterestHistoryResult, OpenInterestWindow } from '../../../contracts/openInterestHistory'
 import { CapitalConditionsPanel, useCapitalConditions, type IntelligenceCapitalConditionsClient } from '../../features/industry/capital-conditions'
+import { useCapitalLeadReadings } from '../../features/industry/capital-conditions/useCapitalLeadReadings'
+import type { IntelligenceMacroSeriesReadingsClient } from '../../shared/ipc/intelligenceMacroSeriesReadingsClient'
 import type { DashboardCapitalCellAvailability, DashboardCapitalCellOff } from '../../features/industry/capital-conditions/CapitalConditionsPanel'
 
 import { projectPositioningCells } from './dashboardPositioningSourceState'
@@ -73,7 +78,7 @@ import { DashboardSettingsDrawer } from './DashboardSettingsDrawer'
 import type { CryptoDashboardText } from './cryptoDashboardText'
 import type { CalendarDashboardInjectedProps } from './calendarDashboardInjectedProps'
 
-type Props = { text: CryptoDashboardText; locale?: 'zh-CN' | 'en-US'; briefingEnabled?: boolean; onOpenBriefing?: () => void; client: Pick<MacroEconomicCalendarClient, 'queryMonth'>; fundingRateClient: { query: (input: { asOf: string }) => Promise<unknown> }; openInterestClient: { query: (input: { asOf: string; window: OpenInterestWindow }) => Promise<OpenInterestHistoryResult> }; divergenceClient?: { query: (input: { asOf: string }) => Promise<MarketDivergenceResult> }; capitalConditionsClient?: Pick<IntelligenceCapitalConditionsClient, 'querySnapshot'>; sentimentOptionsClient?: Pick<IntelligenceSentimentOptionsCardClient, 'query'>; now: () => Date; onConfigureSources: () => void
+type Props = { text: CryptoDashboardText; locale?: 'zh-CN' | 'en-US'; briefingEnabled?: boolean; onOpenBriefing?: (edition?: Readonly<{ editionDate: string; periodId: string }>) => void; client: Pick<MacroEconomicCalendarClient, 'queryMonth'>; fundingRateClient: { query: (input: { asOf: string }) => Promise<unknown> }; openInterestClient: { query: (input: { asOf: string; window: OpenInterestWindow }) => Promise<OpenInterestHistoryResult> }; divergenceClient?: { query: (input: { asOf: string }) => Promise<MarketDivergenceResult> }; capitalConditionsClient?: Pick<IntelligenceCapitalConditionsClient, 'querySnapshot'>; leadReadingsClient?: IntelligenceMacroSeriesReadingsClient; sentimentOptionsClient?: Pick<IntelligenceSentimentOptionsCardClient, 'query'>; now: () => Date; onConfigureSources: () => void
   /**
    * 「管理这个来源」的去处。**可以带屏内位置**：资金面/持仓这些卡片知道自己是哪一格，
    * 不带就跟以前一样落在采集与数据的第一屏。
@@ -88,7 +93,7 @@ type Props = { text: CryptoDashboardText; locale?: 'zh-CN' | 'en-US'; briefingEn
   /** 「接下来要看的」那块（layout 用同一次 cardData 构造后注入），透传给抽屉。 */
   calendarBlock?: React.ReactNode }
 
-export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEnabled = true, onOpenBriefing, client, fundingRateClient, openInterestClient, divergenceClient, capitalConditionsClient, sentimentOptionsClient, now, onConfigureSources, onManageSource, openIndicatorDrawerRequest, calendarBlock, collectCapitalConditionsSources, crossAssetClient, macroMarketClient, macroRatesClient, dashboardFeedStatusClient, conclusionSlot, policySlot, calendarEventTitles, readCalendarMonth, onSelectChartEvent, initialSettingsMenu, initialSourceFilter, initialBusinessPosition, initialDrawerSection, openSettingsRequest, cellEnabledIo, onOpenProcessingSettings, onModalLayerChange }: Props & CalendarDashboardInjectedProps): React.ReactElement {
+export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEnabled = true, onOpenBriefing, client, fundingRateClient, openInterestClient, divergenceClient, capitalConditionsClient, leadReadingsClient, sentimentOptionsClient, now, onConfigureSources, onManageSource, openIndicatorDrawerRequest, calendarBlock, collectCapitalConditionsSources, crossAssetClient, macroMarketClient, macroRatesClient, dashboardFeedStatusClient, conclusionSlot, policySlot, calendarEventTitles, readCalendarMonth, onSelectChartEvent, initialSettingsMenu, initialSourceFilter, initialBusinessPosition, initialDrawerSection, openSettingsRequest, cellEnabledIo, onOpenProcessingSettings, onModalLayerChange }: Props & CalendarDashboardInjectedProps): React.ReactElement {
   const resolveProductKey = useProductTextKey()
   const formatTime = useShellTimeFormat()
   // 格级启用：先算出「哪些格读、哪些格不读」，再决定要不要调各 client（关掉的格一次请求都不发）。
@@ -188,6 +193,10 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
   })
   // 默认窗口见 `positioningDefaultWindow`：查询按窗口读，换窗口就是再读一次。
   const [positioningWindow, setPositioningWindow] = useState<OpenInterestWindow>(positioningDefaultWindow)
+  /* 驾驶舱：资产状态在宿主，卡面与抽屉共用同一份；抽屉挂在布局根（挂卡片里会把自己 inert 掉）。 */
+  const [cockpitAsset, setCockpitAsset] = useState<'btc' | 'eth'>('btc')
+  const [cockpitDrawerOpen, setCockpitDrawerOpen] = useState(false)
+  const cockpitEntry = useRef<HTMLButtonElement | null>(null)
   // TODO(0.4.3-settings-drawer): 数据接入后删除——静态版配置抽屉的临时开关。
   const [settingsDrawerOpen, setSettingsDrawerOpen] = useState(false)
   // 页面层的入口（日报页 / 日历 / 门户）通过计数请求打开某��屏：计数一变就打开一次。
@@ -222,6 +231,15 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
         funding: fundingRateState
       })
     : undefined
+  /* 多空比 / 足迹 / 清算层：宿主读一次，面板与（下一步的）卡面、抽屉共用同一份结果。 */
+  const cockpitSources = useCockpitCardSources(readsReady && positioningFigureRowVisible(decide('positioning', '多空比')))
+  /* 驾驶舱现价：与子鼠卡**同一份**行情（同一个 hook、同一个字段 `quotes[asset].price`）。
+     清算快照的 `lastPrice` 最多差 5 小时，只够算档位，不再当现价显示（用户 2026-12-09）。 */
+  const cockpitQuote = useCockpitQuote({
+    ...(crossAssetClient === undefined ? {} : { client: crossAssetClient }),
+    enabled: readsReady && anyReadable(['quotes', 'btc'], ['quotes', 'eth']),
+    asset: cockpitAsset
+  })
   const divergence = useDashboardDivergence({ client: divergenceClient, now, revision: dataRevision })
   // 刷新 re-collects the sources before re-reading: re-reading the stored snapshot only ever
   // shows the reader the state they are already looking at.
@@ -229,6 +247,12 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
   const [capitalRefreshing, setCapitalRefreshing] = useState(false)
   const [capitalRefreshFailed, setCapitalRefreshFailed] = useState(false)
   const capitalConditionsState = useCapitalConditions({ client: capitalConditionsClient, disabled: !anyReadable(['capital', 'stablecoin'], ['capital', 'etf']), now, reloadKey: capitalReloadKey, revision: dataRevision })
+  // 卡底「外部资金条件」（用户 2026-12-13 方案 C）：四条日频读数各取 90 天，缺的由模型分三档。
+  const capitalLeadGroups = useCapitalLeadReadings({
+    client: leadReadingsClient,
+    disabled: leadReadingsClient === undefined,
+    reloadKey: capitalReloadKey
+  })
   // One macro read feeds two readers: the 市场状态 table inside the panel and the 来源状态 strip
   // below, so the strip cannot disagree with the figures it is describing.
   // 美元格按「启用的那一格」选的源读：主格关掉就看备用格（两格同属美元这一行，见 `QUOTES_STATUS_ROW_CELLS`）；没选过走默认主源。
@@ -334,7 +358,7 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
           {/* 两处页头命令按钮：换 antd `Button` 默认档，className 原样保留——尺寸/字重仍由
               `cryptoDashboard.css` 那几条决定（选择器已加 `.ant-btn` 提高特异性），视觉档位不变。
               原来还有第三颗「返回 Agent」，用户 2026-11-09 定：那个说法已经不存在，按钮整个去掉。 */}
-          {briefingEnabled ? <Button className="mi-crypto-dashboard__briefing" onClick={onOpenBriefing} type="default">{text.dailyBriefing.entry}</Button> : null}
+          {briefingEnabled ? <Button className="mi-crypto-dashboard__briefing" onClick={() => onOpenBriefing?.()} type="default">{text.dailyBriefing.entry}</Button> : null}
           <Button className="mi-crypto-dashboard__configure" onClick={onConfigureSources} type="default">{text.configureSources}</Button>
         </div>
       </header>
@@ -436,23 +460,30 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
         <CapitalConditionsPanel state={capitalConditionsState} text={text.capitalConditions}
           onRefresh={() => void refreshCapitalConditions()}
           refreshing={capitalRefreshing} refreshFailed={capitalRefreshFailed}
-          cellAvailability={capitalCellAvailability} />
+          cellAvailability={capitalCellAvailability}
+          {...(capitalLeadGroups === undefined ? {} : { leadGroups: capitalLeadGroups })} />
       </div>
-      <div className="mi-crypto-dashboard__positioning-row">
-        <PositioningPanel funding={fundingRateState} positioning={positioningState} window={positioningWindow}
-          onWindowChange={setPositioningWindow} text={text.positioning}
-          {...(positioningCells ? { cells: positioningCells } : {})}
-          onOpenSources={() => onManageSource({ business: 'dashboard', moduleKey: 'positioning', cellId: 'positioning:oi' })}
-          onReloadFunding={() => setFundingReloadKey(key => key + 1)} />
-        {/* A conclusion about the card above it, not another section: the reader asks "so what do
-            these two legs mean together" while looking at the chart, and a band of its own read
-            as an unrelated module. */}
-        <DivergencePanel state={divergence.state} text={text.divergence} onRetry={divergence.reload} />
-      </div>
-
+      {/* 合约驾驶舱（戌狗）：挂在「未羊 · 资金面」正下方，同一列、同宽（用户 2026-12-08 定）。
+          数据全部复用既有通道，卡面自己不新开读取契约。 */}
+      <CockpitCardSlot text={text.cockpit} asset={cockpitAsset} onAssetChange={(next) => { setCockpitAsset(next); cockpitSources.setAsset(next) }}
+        {...(positioningCells === undefined ? {} : { cells: positioningCells })}
+        positioning={positioningState} funding={fundingRateState} ratio={cockpitSources.ratio} liquidation={cockpitSources.cardLiquidation}
+        {...(cockpitQuote === undefined ? {} : { quote: cockpitQuote })}
+        now={now} revision={dataRevision} onOpen={() => setCockpitDrawerOpen(true)} entryRef={cockpitEntry} />
       {/* 持仓那一格**转述卡片算出来的判定**（`positioningState`），不自己判新鲜度：
               阈值只在 `dashboardPositioningPresentationPolicy` 里存在一次，行与卡不可能各判一套。 */}
       </div>
+      {cockpitDrawerOpen ? (
+        <CockpitDrawer text={text.cockpitDrawer} asset={cockpitAsset}
+          /* 抽屉里切资产与卡面同一条路：只改页面状态会让清算档位留在上一个资产——2026-12-10 真机
+             「现价 1,520 + 上方 +2746.05%」就是 ETH 行情配了 BTC 的清算档位。 */
+          onAssetChange={(next) => { setCockpitAsset(next); cockpitSources.setAsset(next) }} positioning={positioningState}
+          funding={fundingRateState} positioningText={text.positioning} ratio={cockpitSources.ratio}
+          footprint={cockpitSources.footprint} liquidation={cockpitSources.liquidation} ratioAsset={cockpitSources.asset}
+          {...(cockpitQuote === undefined ? {} : { quote: cockpitQuote })}
+          onRatioAssetChange={cockpitSources.setAsset} window={positioningWindow} onWindowChange={setPositioningWindow}
+          onClose={() => setCockpitDrawerOpen(false)} returnFocusTo={cockpitEntry.current} />
+      ) : null}
     </main>
   )
 }

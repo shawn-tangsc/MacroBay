@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
+import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 
 const mainDir = resolve(__dirname, '..')
@@ -49,8 +50,43 @@ describe('composition call site', () => {
     for (const name of readdirSync(__dirname)) {
       if (!name.endsWith('.ts') || name.endsWith('.test.ts')) continue
       const source = readFileSync(join(__dirname, name), 'utf8')
-      if (/app\.getPath|app\.getName|app\.isPackaged/.test(source)) offenders.push(name)
+      if (appFactUsages(source).length > 0) offenders.push(name)
     }
     expect(offenders).toEqual([])
   })
+
+  /**
+   * 判据是**使用处**，不是「文本里出现过」：注释里写 `app.getPath('userData')` 解释一件事
+   * 不该被判红（`bypassEmbed.ts` 2026-12-04 就这么误红过一次）。反过来，真的调用一眼就要抓住。
+   */
+  it('judges app-level facts by usage, not by mentions in comments', () => {
+    // 注释与字符串里的提及：不算。
+    expect(appFactUsages("// app.getPath('userData') is decided by the seam\nconst x = 'app.getName()'")).toEqual([])
+    // 真正的属性访问：算，且点名是哪一个。
+    expect(appFactUsages("const dir = app.getPath('userData')")).toEqual(['getPath'])
+    expect(appFactUsages('if (app.isPackaged) { run() }')).toEqual(['isPackaged'])
+    // 别的对象上的同名方法不算（`other.getPath()` 不是 app 的事实）。
+    expect(appFactUsages("const dir = other.getPath('userData')")).toEqual([])
+  })
 })
+
+/** 这一份源码里对 app 级事实的**真实使用**（AST 属性访问），注释与字符串一律不算。 */
+function appFactUsages(source: string): string[] {
+  const file = ts.createSourceFile('composition-module.ts', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
+  const usages: string[] = []
+  const walk = (node: ts.Node): void => {
+    if (
+      ts.isPropertyAccessExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      node.expression.text === 'app' &&
+      (APP_FACTS as readonly string[]).includes(node.name.text)
+    ) {
+      usages.push(node.name.text)
+    }
+    ts.forEachChild(node, walk)
+  }
+  walk(file)
+  return usages
+}
+
+const APP_FACTS = ['getPath', 'getName', 'isPackaged'] as const

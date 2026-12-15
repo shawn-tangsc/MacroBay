@@ -533,6 +533,8 @@ export const newsSentimentItemOutputSchema = {
   }
 } as const
 
+export { newsMaterialInputSchema, newsMaterialOutputSchema } from './newsMaterialCapabilitySchemas'
+
 export const dailyPulseInputSchema = {
   type: 'object',
   additionalProperties: false,

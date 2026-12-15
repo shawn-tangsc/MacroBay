@@ -35,7 +35,7 @@ function catalogFor(dedupeUnit: 'condition' | 'occurrence') {
             bodyKey: 'notification.taskFailed.body',
             reasonKey: 'notification.taskFailed.body',
             requiresUserAction: false,
-            category: 'reminder',
+            category: 'failure',
             requestedDisruptionLevels: ['channel'],
             dedupeKeyTemplate: 'signal:{id}',
             dedupeUnit,

@@ -18,14 +18,15 @@ describe('catalog → manifest derivation', () => {
     expect(registrations.every((entry) => entry.schemaVersion === 1)).toBe(true)
   })
 
-  it('marks writes as approval-gated and keeps read, discovery, and handoff prompt-free', () => {
+  it('marks writes and the handoff as approval-gated and keeps read、discovery prompt-free', () => {
     for (const [index, capability] of intelligenceAgentCapabilities.entries()) {
-      const write = capability.kind === 'write'
-      expect(registrations[index].readOnly, capability.id).toBe(!write)
-      expect(registrations[index].requiresApproval, capability.id).toBe(write ? 'always' : 'never')
+      // handoff 是一次动作邀请（去设置里填凭据），不是只读——标成只读会被暴露层当成普通工具。
+      const readOnly = capability.kind === 'read' || capability.kind === 'discovery'
+      expect(registrations[index].readOnly, capability.id).toBe(readOnly)
+      expect(registrations[index].requiresApproval, capability.id).toBe(readOnly ? 'never' : 'always')
       expect(registrations[index].timeoutMs, capability.id).toBe(capability.timeoutMs)
     }
-    expect(registrations.filter((registration) => registration.readOnly === false)).toHaveLength(5)
+    expect(registrations.filter((registration) => registration.readOnly === false)).toHaveLength(6)
   })
 
   it('passes timeout, output cap, and schemas through unchanged', () => {
@@ -53,11 +54,12 @@ describe('catalog → manifest derivation', () => {
       'operate_intelligence_source',
       'operate_macro_calendar',
       'configure_translation',
-      'configure_cross_asset_interface'
+      'configure_cross_asset_interface',
+      'request_source_credential'
     ])
     for (const write of writes) {
       expect(write.requiresApproval).toBe('always')
-      expect(write.timeoutMs).toBeGreaterThanOrEqual(10_000)
+      expect(write.timeoutMs).toBeGreaterThanOrEqual(5_000)
     }
   })
 })

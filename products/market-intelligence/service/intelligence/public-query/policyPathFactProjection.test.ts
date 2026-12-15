@@ -58,6 +58,30 @@ function policyFacts(result: Awaited<ReturnType<typeof context>>) {
   return result.facts.filter(fact => fact.sourceId === 'policy-path-market')
 }
 
+/**
+ * 隐含变动（五桶合成的 bp，滚动 24 小时）是一条**触发数字**：利率路径的第二把尺量的是它，而领先桶
+ * 概率可以一点没动。所以它必须带着观测时刻进快照——那一次运行才引用得到「触发值 + 观测日」。
+ */
+describe('policy path expectation change fact', () => {
+  it('把整条分布的隐含变动连同观测时刻落成事实', async () => {
+    const withExpectation: PolicyPathReading = {
+      ...reading,
+      probability: { ...reading.probability!, expectationChange24hBp: 8.4 }
+    }
+    const facts = policyFacts(await context(withExpectation))
+    const fact = facts.find(candidate => candidate.metric === MARKET_ANALYSIS_POLICY_PATH_METRICS.expectationChange24h)
+    expect(fact).toMatchObject({ subject: 'fomc', value: 8.4, unit: 'bp', observedAt: '2026-09-25T08:20:00.000Z' })
+    // 身份里带会议日期与这一支的名字：两场会议的同名事实不能落成同一个 factId。
+    expect(fact?.factId).toContain('2026-11-04-expectation-change-24h')
+  })
+
+  it('读不到 24 小时前的分布：不写 0，也不写一句「没动」', async () => {
+    const facts = policyFacts(await context(reading))
+    expect(facts.some(candidate => candidate.metric === MARKET_ANALYSIS_POLICY_PATH_METRICS.expectationChange24h))
+      .toBe(false)
+  })
+})
+
 describe('policy path analysis facts', () => {
   it('projects every reading with its own as-of and a public source link', async () => {
     const result = await context(reading)

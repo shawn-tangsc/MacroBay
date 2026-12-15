@@ -67,8 +67,31 @@ describe('「AI 解读」结果条文案（R37 §9.4）', () => {
       'analysis-event-group-not-found', 'analysis-initial-request-failed', 'analysis-initial-request-unavailable',
       'analysis-not-enabled', 'analysis-provider-not-ready', 'analysis-run-interrupted',
       'insufficient-facts:market-facts-below-minimum', 'insufficient-facts:trigger-evidence-missing',
-      'no-judgment', 'not-eligible'
+      'no-judgment', 'not-eligible', 'news-title-not-recorded', 'item-not-found'
     ].sort())
+  })
+
+  it('「库里没有这条」也有自己那句：找不到不等于不够格', () => {
+    // 三条理由过去共用「不在可单独解读的范围内」——对「找不到」说错了话：那条新闻已经不在了，
+    // 不是它不够格。读者要能分清「我们没这条」与「这条不该解读」。
+    const generic = newsInterpretationResultCopy({ state: 'not-eligible' })
+    const missing = newsInterpretationResultCopy({ state: 'not-eligible', notEligibleReason: 'item-not-found' })
+    expect(missing.sentenceKey).not.toBe(generic.sentenceKey)
+    for (const locale of ['zh-CN', 'en-US'] as const) {
+      expect(resolve(missing.sentenceKey, locale), locale).toBeTruthy()
+    }
+    // 行已经不在了，重试无用，能做的只有刷新列表。
+    expect(missing.action).toBe('refresh')
+  })
+
+  it('标题没落库用自己那句，不并进「不在解读范围内」', () => {
+    // 两件事：一条说「这条不该解读」，一条说「我们没把它叫什么记下来」。合并就是让读者
+    // 以为新闻有问题，而实际是我们少一列。
+    const generic = newsInterpretationResultCopy({ state: 'not-eligible' })
+    const missing = newsInterpretationResultCopy({ state: 'not-eligible', notEligibleReason: 'news-title-not-recorded' })
+    expect(missing.sentenceKey).not.toBe(generic.sentenceKey)
+    // 结构性原因：重试无用，所以没有动作。
+    expect(missing.action).toBeNull()
   })
 })
 

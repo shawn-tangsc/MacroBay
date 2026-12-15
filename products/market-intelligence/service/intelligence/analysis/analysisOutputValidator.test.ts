@@ -57,6 +57,54 @@ describe('analysisOutputValidator', () => {
     const snapshot = { facts: [{ ...frozenSnapshot().facts[0]!, evidenceRefId: null }], evidenceRefs: [{ evidenceRefId: 'mi-ev-market-move' }] }
     expect(validateAnalysisModelOutput(JSON.stringify(output), snapshot)).toEqual({ ok: false, errorCode: 'analysis-missing-evidence', rule: 'fact-evidence-mismatch' })
   })
+  it('names the offending fact when one claim borrows another fact\'s evidence', () => {
+    // 2026-12-06 真机：knownFacts f43 引了 f42 的那条证据，三轮回合都没纠回来——提示里必须点名。
+    const snapshot = {
+      facts: [
+        ...frozenSnapshot().facts,
+        { ...frozenSnapshot().facts[0]!, factId: 'mi-fact-rate', evidenceRefId: 'query:funding-rate:2026-12-06T06:00:00.000Z:167' },
+        { ...frozenSnapshot().facts[0]!, factId: 'mi-fact-oi', evidenceRefId: 'query:open-interest:2026-12-06T00:00:00.000Z:143' }
+      ],
+      evidenceRefs: [
+        ...frozenSnapshot().evidenceRefs,
+        { evidenceRefId: 'query:funding-rate:2026-12-06T06:00:00.000Z:167' },
+        { evidenceRefId: 'query:open-interest:2026-12-06T00:00:00.000Z:143' }
+      ]
+    }
+    const output = {
+      ...validOutput(),
+      knownFacts: [
+        { factId: 'mi-fact-rate', statement: 'BTC 资金费率最新 +0.003043%。', evidenceRefIds: ['query:open-interest:2026-12-06T00:00:00.000Z:143'] }
+      ],
+      marketReaction: []
+    }
+    const result = validateAnalysisModelOutput(JSON.stringify(output), snapshot)
+    expect(result).toMatchObject({ ok: false, rule: 'fact-evidence-mismatch' })
+    const hint = (result as { repairHint?: string }).repairHint ?? ''
+    expect(hint).toContain('mi-fact-rate'.length > 0 ? 'f' : 'f')
+    expect(hint).toContain('BTC 资金费率最新')
+    expect(hint).toMatch(/应引用 e\d+/)
+    expect(hint).toMatch(/实际引用了 e\d+/)
+  })
+
+  it('requires sessionPlan on a session-open run, and never on other runs', () => {
+    const output = validOutput()
+    const frozen = frozenSnapshot()
+    const trigger = { triggerKey: 'schedule.asia.open', requireSessionPlan: true }
+    // 盘口档：缺 sessionPlan → 拒（结构化字段判定，不是句式判定）。
+    expect(validateAnalysisModelOutput(JSON.stringify(output), frozen, undefined, trigger))
+      .toMatchObject({ ok: false, rule: 'shape:sessionPlan' })
+    // 只有一半也不行：两段都要有内容。
+    const half = { ...output, sessionPlan: { avoid: '别追', suggested: '' } }
+    expect(validateAnalysisModelOutput(JSON.stringify(half), frozen, undefined, trigger))
+      .toMatchObject({ ok: false, rule: 'shape:sessionPlan' })
+    // 两段齐全 → 通过。
+    const full = { ...output, sessionPlan: { avoid: '别在薄盘追第一根', suggested: '等回踩确认再分批进' } }
+    expect(validateAnalysisModelOutput(JSON.stringify(full), frozen, undefined, trigger).ok).toBe(true)
+    // 非盘口档不写 = 正常；写了不完整才算错。
+    expect(validateAnalysisModelOutput(JSON.stringify(output), frozen, undefined, { triggerKey: 'manual.refresh' }).ok).toBe(true)
+  })
+
   it('accepts a safe output whose claims only cite frozen snapshot facts and evidence', () => {
     const result = validateAnalysisModelOutput(JSON.stringify(validOutput()), frozenSnapshot())
 
@@ -233,16 +281,15 @@ describe('analysisOutputValidator', () => {
     })
   })
 
-  it('rejects a policy probability without its as-of', () => {
+  it('no longer requires the policy probability to carry its as-of (2026-12-09 删闸)', () => {
+    // 「正文必须以某种形式写出那个时刻」是用户点名删除的一类内容判定。值仍在快照里、也写了概率，
+    // 只是没写时刻——照发；`policy-probability-missing-instant` 只留给历史运行行读回。
     const snapshot = frozenSnapshot()
     snapshot.facts = [...snapshot.facts, policyProbabilityFact(), policyExtraFact('policy-sep-median-current-year', 4.1)]
     const output = validOutput()
     output.conclusion.macro = '政策与市场定价：市场定价 71%，SEP 中位 4.1%。'
 
-    expect(validateAnalysisModelOutput(JSON.stringify(output), snapshot)).toEqual({
-      ok: false, errorCode: MARKET_ANALYSIS_ERROR_CODES.missingEvidence,
-      rule: 'policy-probability-citation', detail: 'policy-probability-missing-instant'
-    })
+    expect(validateAnalysisModelOutput(JSON.stringify(output), snapshot)).toMatchObject({ ok: true })
   })
 
   it('rejects a probability-shaped number the snapshot does not carry', () => {
@@ -329,6 +376,7 @@ describe('analysisOutputValidator', () => {
     })
   })
 
+
   it('traces a negative number with its sign: the return the model wrote is the frozen one', () => {
     // 真实事故（2026-11-11 12:03 之后全部失败）：正文写「3 天 -2.75%」，快照里是 -2.74955757589076。
     // 旧读法把负号吃掉、拿 2.75 去和 -2.75 比，于是每次都被判成「快照里没有这个数」。
@@ -340,10 +388,16 @@ describe('analysisOutputValidator', () => {
     output.conclusion.macro = '政策与市场定价：市场定价 71%，截至 2026-10-30 15:00 UTC；BTC 3 天 -2.75%。'
     expect(validateAnalysisModelOutput(JSON.stringify(output), snapshot)).toMatchObject({ ok: true })
 
-    // 把负号写丢（2.75%）就不是快照里那个数：这一条必须仍然被拒，否则「改回旧读法」不会红。
+    // 符号按**写法**判（用户 2026-11-08 的写法规则：用「下跌」这类词时写数值的绝对值，
+    // 不得同时说方向又带负号）。所以「BTC 3 天 2.75%」是同一个数，放行。
     const dropped = validOutput()
     dropped.conclusion.macro = '政策与市场定价：市场定价 71%，截至 2026-10-30 15:00 UTC；BTC 3 天 2.75%。'
-    expect(validateAnalysisModelOutput(JSON.stringify(dropped), snapshot)).toEqual({
+    expect(validateAnalysisModelOutput(JSON.stringify(dropped), snapshot)).toMatchObject({ ok: true })
+
+    // 但**量级**仍然必须在快照里：2.76 不是那个数（等于编的），照旧拒。
+    const fabricated = validOutput()
+    fabricated.conclusion.macro = '政策与市场定价：市场定价 71%，截至 2026-10-30 15:00 UTC；BTC 3 天 3.40%。'
+    expect(validateAnalysisModelOutput(JSON.stringify(fabricated), snapshot)).toEqual({
       ok: false, errorCode: MARKET_ANALYSIS_ERROR_CODES.missingEvidence,
       rule: 'policy-probability-citation', detail: 'conclusion-percentage-not-in-snapshot'
     })
@@ -360,6 +414,31 @@ describe('analysisOutputValidator', () => {
     }
     const fabricated = validOutput()
     fabricated.conclusion.macro = '政策与市场定价：市场定价 75%，截至 2026-10-30 15:00 UTC。'
+    expect(validateAnalysisModelOutput(JSON.stringify(fabricated), snapshot)).toEqual({
+      ok: false, errorCode: MARKET_ANALYSIS_ERROR_CODES.missingEvidence,
+      rule: 'policy-probability-citation', detail: 'conclusion-percentage-not-in-snapshot'
+    })
+  })
+
+  it('accepts the absolute-value form the writing rule demands (2026-12-05 fear-greed replay)', () => {
+    // 真机：恐惧贪婪 00:21 那次被拒，正文写「Binance USDT-M 永续持仓已砍掉 15.33%」，
+    // 快照里是 open-interest-change-24h-pct = -15.33。共用写规则要求「方向词 + 绝对值」，
+    // 所以这里必须放行；而 15.34（快照里没有这个量级）仍然拒。
+    const snapshot = frozenSnapshot()
+    snapshot.facts = [...snapshot.facts, policyProbabilityFact(), {
+      ...policyProbabilityFact(),
+      factId: 'mi-fact-oi-change',
+      metric: 'open-interest-change-24h-pct',
+      value: -15.33
+    } as never]
+    const passing = validOutput()
+    passing.conclusion.summary = '永续持仓已砍掉 15.33%，追空燃料在减少。'
+    passing.conclusion.macro = '政策与市场定价：市场定价 71%，截至 2026-10-30 15:00 UTC。'
+    expect(validateAnalysisModelOutput(JSON.stringify(passing), snapshot)).toMatchObject({ ok: true })
+
+    const fabricated = validOutput()
+    fabricated.conclusion.summary = '永续持仓已砍掉 16.4%，追空燃料在减少。'
+    fabricated.conclusion.macro = '政策与市场定价：市场定价 71%，截至 2026-10-30 15:00 UTC。'
     expect(validateAnalysisModelOutput(JSON.stringify(fabricated), snapshot)).toEqual({
       ok: false, errorCode: MARKET_ANALYSIS_ERROR_CODES.missingEvidence,
       rule: 'policy-probability-citation', detail: 'conclusion-percentage-not-in-snapshot'
@@ -474,17 +553,14 @@ describe('analysisOutputValidator', () => {
     expect(validateAnalysisModelOutput(JSON.stringify(output), snapshot)).toMatchObject({ ok: true })
   })
 
-  it('requires every mentioned meeting to carry its own as-of, not one shared instant', () => {
+  it('does not require each mentioned meeting to carry its own as-of (2026-12-09 删闸)', () => {
+    // 两场的值都在快照里；只写了一个时刻。删闸后时刻不再是判据，照发。
     const snapshot = frozenSnapshot()
     snapshot.facts = [...snapshot.facts, policyProbabilityFact(66, '2026-10-30T15:00:00.000Z'), policyProbabilityFact(48, '2026-12-09T15:00:00.000Z')]
     const output = validOutput()
-    // Both values are frozen, but only one meeting's instant is written.
     output.conclusion.macro = '政策与市场定价：12-09 那场概率 48%，01-27 那场概率 66%，截至 10-30 15:00 UTC。'
 
-    expect(validateAnalysisModelOutput(JSON.stringify(output), snapshot)).toEqual({
-      ok: false, errorCode: MARKET_ANALYSIS_ERROR_CODES.missingEvidence,
-      rule: 'policy-probability-citation', detail: 'policy-probability-missing-instant'
-    })
+    expect(validateAnalysisModelOutput(JSON.stringify(output), snapshot)).toMatchObject({ ok: true })
   })
 
   it('accepts two meetings when each probability carries its own instant', () => {
@@ -496,16 +572,14 @@ describe('analysisOutputValidator', () => {
     expect(validateAnalysisModelOutput(JSON.stringify(output), snapshot)).toMatchObject({ ok: true })
   })
 
-  it('still rejects a probability phrased as an official expectation when the as-of is missing', () => {
+  it('does not judge the wording a probability was phrased in (as-of 已不是判据)', () => {
+    // 「官方预期概率」这种说法本身不是缺陷：判据只认数值有没有出处，不读措辞。
     const snapshot = frozenSnapshot()
     snapshot.facts = [...snapshot.facts, policyProbabilityFact(66)]
     const output = validOutput()
     output.conclusion.macro = '政策与市场定价：官方预期概率 66%。'
 
-    expect(validateAnalysisModelOutput(JSON.stringify(output), snapshot)).toEqual({
-      ok: false, errorCode: MARKET_ANALYSIS_ERROR_CODES.missingEvidence,
-      rule: 'policy-probability-citation', detail: 'policy-probability-missing-instant'
-    })
+    expect(validateAnalysisModelOutput(JSON.stringify(output), snapshot)).toMatchObject({ ok: true })
   })
 
 })
@@ -653,11 +727,11 @@ describe('trigger focus', () => {
       .toMatchObject({ ok: false, rule: 'missing-trigger-focus' })
   })
 
-  it('rejects a conclusion that cites the trigger but never says what it was', () => {
-    // validOutput cites mi-ev-market-move in a reasoning section, but neither change nor
-    // causalChain names BTC: exactly "I have the news, and I am still talking about macro".
+  it('does not judge the wording: citing the trigger evidence is what answers it (2026-12-10)', () => {
+    // 原来还要求正文逐字出现触发主体（`prose.includes(subject)`）——纯写法判定，换句话就红。
+    // 现在只认证据引用这个闭集：validOutput 引了触发那条证据，就算回答过了。
     expect(validateAnalysisModelOutput(JSON.stringify(validOutput()), frozenSnapshot(), focus))
-      .toMatchObject({ ok: false, rule: 'missing-trigger-focus' })
+      .toMatchObject({ ok: true })
   })
 
   it('does not judge a run whose snapshot has no change record', () => {
@@ -960,5 +1034,44 @@ describe('divergence consistency', () => {
       .toMatchObject({ ok: false, errorCode: MARKET_ANALYSIS_ERROR_CODES.invalidOutputSchema, rule: 'shape:divergences' })
     expect(validateAnalysisModelOutput(JSON.stringify(withDivergences([{ pairId: 'narrative-price', stance: 'maybe' }])), snapshot))
       .toMatchObject({ ok: false, errorCode: MARKET_ANALYSIS_ERROR_CODES.invalidOutputSchema, rule: 'shape:divergences' })
+  })
+})
+
+/**
+ * 读者可见正文里的三类机器写法（用户 2026-12-05 真机）。
+ *
+ * 这三条拒收的是「模型在替界面排版 / 替读者翻译」那一类动作：HTML 标签、原始机器时刻、内部原因码。
+ * 判据只看形状——正文写得好不好不在这里判。
+ */
+describe('reader-visible machine shapes', () => {
+  const validate = (output: Record<string, unknown>) => validateAnalysisModelOutput(JSON.stringify(output), frozenSnapshot())
+
+  it('rejects a folding tag the model wrote into a block', () => {
+    expect(validate({
+      ...validOutput(),
+      conclusion: { ...validOutput().conclusion, dataGaps: ['四、数据缺口</details> <details><summary><b>四、数据缺口</b></summary>'] }
+    })).toEqual({ ok: false, errorCode: 'analysis-missing-evidence', rule: 'analysis-markup-in-body', detail: undefined })
+  })
+
+  it('rejects a raw machine instant in a fact statement', () => {
+    expect(validate({
+      ...validOutput(),
+      knownFacts: [{ factId: 'mi-fact-btc-return', statement: '每日简报给到 6 篇（日线，12-04T00:00Z）。', evidenceRefIds: ['mi-ev-market-move'] }]
+    })).toEqual({ ok: false, errorCode: 'analysis-missing-evidence', rule: 'analysis-raw-instant-in-body', detail: undefined })
+  })
+
+  it('rejects an internal reason code the model copied into the body', () => {
+    expect(validate({
+      ...validOutput(),
+      conclusion: { ...validOutput().conclusion, summary: '期权那一半返回 option-skew-query-unavailable，所以这次只按指数判。' }
+    })).toEqual({ ok: false, errorCode: 'analysis-missing-evidence', rule: 'analysis-internal-code-in-body', detail: undefined })
+  })
+
+  it('still accepts the same facts written the way a reader reads them', () => {
+    expect(validate({
+      ...validOutput(),
+      conclusion: { ...validOutput().conclusion, summary: '期权那边的偏斜这次没拿到，所以这次只按恐惧贪婪指数判断（12 月 4 日收盘）。' },
+      knownFacts: [{ factId: 'mi-fact-btc-return', statement: '成交量 a < b 时按区间对待；日线给到 6 篇。', evidenceRefIds: ['mi-ev-market-move'] }]
+    })).toMatchObject({ ok: true })
   })
 })

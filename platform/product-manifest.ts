@@ -127,6 +127,13 @@ export interface ProductAgentRegistration {
   id: string
   title: string
   description?: string
+  /**
+   * 这个产品把哪个 agent 当作**默认**（例如频道消息默认交给它作答）。
+   *
+   * 一个产品的清单里**最多一个**为真——两个就是两份默认，读的人只能猜；`resolveDefaultAgentId`
+   * 与装配期校验都会因此判不出（返回 `undefined`，不是挑第一个）。
+   */
+  isDefault?: boolean
   seedModule?: string
   /** Explicit opt-in: preview/demo seed modules must never run during desktop startup. */
   seedOnStartup?: boolean
@@ -286,6 +293,17 @@ export interface ProductManifest {
    * `unclaimed-producer` 诊断。格式在生成期校验（前缀、非空、去重），存在性只能运行期观察。
    */
   notificationProducerClaims?: readonly string[]
+  /**
+   * 该产品**声明归属、但不让渡投递**的 producerId（契约 §14.1，2026-12-08）。
+   *
+   * 与 `notificationProducerClaims` 的区别只有一个：认领会让渡——产品的 `platform.*` 事件
+   * 从此不由平台发；而这一档**只登记归属，投递仍由平台做**。
+   *
+   * 为什么需要它：`runMarketAnalysis` 这类处理器既发自己产品的事件、又发 `platform.analysis.*`
+   * 失败通知。用 claim 登记它，等于把五类真实失败通知一起吞掉；不登记，日志里永远是一条
+   * `unclaimed-producer`。两难的正确解是第三档，而不是二选一。
+   */
+  notificationProducerPlatformDelivers?: readonly string[]
   productAgentTools?: readonly ProductAgentToolRegistration[]
   assistantTemplates?: readonly ProductAssistantTemplateRegistration[]
   /**
@@ -309,6 +327,17 @@ export interface ProductSummary {
   skillCount: number
   agentCount: number
   workflowCount: number
+}
+
+/**
+ * 全仓的默认 agent：清单里**恰好一个** `isDefault` 时才返回它。
+ *
+ * 为什么只认「恰好一个」：没有就是没有（调用方必须自己决定怎么报错），两个就是配置写错了——
+ * 这两种都不许悄悄挑一个，否则「默认」在哪就取决于遍历顺序。
+ */
+export function resolveDefaultAgentId(manifests: readonly ProductManifest[]): string | undefined {
+  const marked = manifests.flatMap((manifest) => manifest.agents.filter((agent) => agent.isDefault === true).map((agent) => agent.id))
+  return marked.length === 1 ? marked[0] : undefined
 }
 
 export function summarizeProductManifests(manifests: readonly ProductManifest[]): ProductSummary[] {

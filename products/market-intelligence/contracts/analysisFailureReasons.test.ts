@@ -8,6 +8,19 @@ import { analysisFailureReasonOf, analysisOutputShapeSections } from './analysis
  * 判据是**数据**：`failure_detail_code` 是写入时的事实记录，这里只把它读成一条可解释的形状；
  * 不读句子、不猜成因。空 detail 是「旧版本没记」，不是「没原因」。
  */
+describe('failure detail that is not a code never reaches the reader', () => {
+  it('turns a raw instant into the generic missing-evidence sentence', () => {
+    // 2026-12-06 真机：`failure_detail_code` 被写成 ISO 时刻，界面直接当句子显示。
+    expect(analysisFailureReasonOf('2026-12-06T00:00:00.000Z'))
+      .toEqual({ kind: 'code', code: 'analysis-missing-evidence' })
+    expect(analysisFailureReasonOf('mi-ar-88f1f379')).toEqual({ kind: 'code', code: 'analysis-missing-evidence' })
+    expect(analysisFailureReasonOf('2026-12-06')).toEqual({ kind: 'code', code: 'analysis-missing-evidence' })
+    // 具名码照旧原样交给文案表。
+    expect(analysisFailureReasonOf('analysis-raw-instant-in-body')).toEqual({ kind: 'code', code: 'analysis-raw-instant-in-body' })
+    expect(analysisFailureReasonOf('shape:knownFacts')).toMatchObject({ kind: 'shape-section', section: 'knownFacts' })
+  })
+})
+
 describe('analysisFailureReasonOf', () => {
   it('names the section the model got wrong and the keys that section requires', () => {
     expect(analysisFailureReasonOf('shape:knownFacts')).toEqual({
@@ -45,5 +58,41 @@ describe('analysisFailureReasonOf', () => {
     expect(analysisFailureReasonOf(null)).toEqual({ kind: 'not-recorded' })
     expect(analysisFailureReasonOf(undefined)).toEqual({ kind: 'not-recorded' })
     expect(analysisFailureReasonOf('   ')).toEqual({ kind: 'not-recorded' })
+  })
+})
+
+/**
+ * 盘口五问的 detail 是 `dialogue-<哪一问>:<什么原因>`（2026-12-06 真机：
+ * `dialogue-previous:timeout`）。它必须被解析成两段，而不是当成一个不明符号码原样上屏。
+ */
+describe('dialogue-<question>:<reason>', () => {
+  it('splits into the question and the reason', () => {
+    expect(analysisFailureReasonOf('dialogue-previous:timeout'))
+      .toEqual({ kind: 'dialogue', question: 'previous', reason: 'timeout' })
+    expect(analysisFailureReasonOf('dialogue-chip:empty-answer'))
+      .toEqual({ kind: 'dialogue', question: 'chip', reason: 'empty-answer' })
+  })
+
+  it('leaves other detail shapes alone', () => {
+    expect(analysisFailureReasonOf('shape:conclusion')).toMatchObject({ kind: 'shape-section' })
+    expect(analysisFailureReasonOf('http-429')).toEqual({ kind: 'code', code: 'http-429' })
+  })
+})
+
+describe('盘口某一问失败：要能说出「哪个数」', () => {
+  /**
+   * 用户 2026-12-08 07:3x：失败行只写「输出和证据对不上」，看不出是哪一问、哪个数。
+   * 写入侧改成 `dialogue-<哪一问>:<什么原因>:<命中的值>`，读侧必须把它解出来。
+   */
+  it('reads the value out of dialogue-<question>:<reason>:<value>', () => {
+    expect(analysisFailureReasonOf('dialogue-judgement:number-not-traced:3.7%')).toEqual({
+      kind: 'dialogue', question: 'judgement', reason: 'number-not-traced', value: '3.7%'
+    })
+    // 没有值的老行照旧解，不许多一个键。
+    expect(analysisFailureReasonOf('dialogue-previous:timeout')).toEqual({ kind: 'dialogue', question: 'previous', reason: 'timeout' })
+    // 值里带冒号也不许把原因切坏（只按第一个冒号分）。
+    expect(analysisFailureReasonOf('dialogue-plan:number-not-traced:建议：分批')).toMatchObject({
+      question: 'plan', reason: 'number-not-traced', value: '建议：分批'
+    })
   })
 })

@@ -90,6 +90,29 @@ describe('日历发布分析的触发判定（口径：一级与 FOMC 发布即�
     expect(decideReleaseAnalysisTrigger({ ...base, actual: '46.0', consensus: '50.0' }).schedule).toBe(true)
   })
 
+  /**
+   * 真库那一行（2026-12-08 美国贸易账，`US.TRADE_BALANCE.NONE.DIFF`，期次 2026-10）：
+   * `{"consensus":"-119.3","previous":"-105.0","actual":"-29.4"}`，重要性列是 high、档位是二级。
+   * 判定是 surprise-above-threshold（相对偏离 75.4%），**不是**未触发——线上它被额度拒掉，
+   * 这一条钉住「闸门本身没判错」，免得下次把额度问题误读成判据问题。
+   */
+  it('真库的负数贸易账不因负号或单位被判不可比：相对偏离过线就排', () => {
+    const diff = decideReleaseAnalysisTrigger({
+      eventKey: '["207198",54688]',
+      metricKeys: ['US.EXPORTS.NONE.AMOUNT', 'US.IMPORTS.NONE.AMOUNT', 'US.TRADE_BALANCE.NONE.DIFF'],
+      actual: '-29.4', consensus: '-119.3', importance: 'high'
+    })
+    expect(diff.schedule).toBe(true)
+    expect(diff.reasonCode).toBe('surprise-above-threshold')
+    expect(diff.triggerBasis?.thresholdRelativeFraction).toBe(0.05)
+    expect(diff.triggerBasis?.observedRelativeFraction).toBeCloseTo(0.7536, 3)
+    // 这一场被判 importance 为 low 时也一样排：二级不看重要性。
+    expect(decideReleaseAnalysisTrigger({
+      eventKey: '["207198",54688]', metricKeys: ['US.TRADE_BALANCE.NONE.DIFF'],
+      actual: '-29.4', consensus: '-119.3', importance: 'low'
+    }).schedule).toBe(true)
+  })
+
   it('二级指标没有预期：没有可比之物，不触发', () => {
     expect(decideReleaseAnalysisTrigger({
       eventKey: 'US.ISM_MANUFACTURING.2026-10', metricKeys: ['US.ISM_MANUFACTURING.SA.LEVEL'], actual: '48.2'
@@ -102,6 +125,8 @@ describe('发布落地时写待跑表', () => {
     const database = setup([row({ metricKey: 'US.CORE_PCE.SA.YOY', actual: '3.3', sourceEventId: 'US.CORE_PCE.2026-10' })])
     const report = scheduleLandedReleaseAnalysis(database, { today: '2026-11-25' })
     expect(report).toMatchObject({ scheduled: 1, notTriggered: 0, incomplete: 0 })
+    // 原因码分组：只报一个总数时，分不清「口径本来就不该跑」与「我们没判出来」。
+    expect(report.reasonCodes).toEqual({ 'tier-one-release': 1 })
     const rows = dueRows(database)
     expect(rows.map((entry) => entry.phase)).toEqual(['initial', 'review'])
     expect(rows[0]!.due_at).toBe('2026-11-25T13:45:00.000Z')
@@ -201,5 +226,59 @@ describe('发布落地时写待跑表', () => {
     ])
     expect(scheduleLandedReleaseAnalysis(database, { today: '2026-11-25' }).scheduled).toBe(0)
     expect(dueRows(database)).toHaveLength(0)
+  })
+})
+
+describe('报告按原因码分组', () => {
+  it('没抓住的那几场各自带原因，不是一个 notTriggered 总数', () => {
+    const database = setup([
+      // 二级、偏离 3.6% < 5%：口径本来就不该跑。
+      row({ metricKey: 'US.ISM_MANUFACTURING.SA.LEVEL', actual: '48.2', consensus: '50.0', periodKey: '2026-10', scheduledDate: '2026-11-02' }),
+      // 一级：不看偏离，直接排。
+      row({ metricKey: 'US.CORE_PCE.SA.YOY', actual: '3.3', consensus: '3.9', periodKey: '2026-10', scheduledDate: '2026-11-02' })
+    ])
+    const report = scheduleLandedReleaseAnalysis(database, { sinceDate: '2026-11-01', today: '2026-11-02' })
+    expect(report.notTriggered).toBe(1)
+    // 「口径不该跑」与「排了」两件事各自有数，日志里能分开读。
+    expect(report.reasonCodes).toEqual({ 'below-threshold': 1, 'tier-one-release': 1 })
+  })
+})
+
+/**
+ * 一场发布里任一测度过线就排（用户 2026-12-10：成屋销售 COUNT 相对 4.38% 没到 5%，
+ * MOM 低 4.2 个百分点；只看主测度就漏了整场）。
+ */
+describe('按组内全部测度判偏离', () => {
+  const count = { metricKey: 'US.EXISTING_HOME_SALES.SA.COUNT', actual: '3.49', consensus: '3.65' }
+  const mom = { metricKey: 'US.EXISTING_HOME_SALES.SA.MOM', actual: '-6.2%', consensus: '-2.0%' }
+
+  it('主测度不过线、另一测度过线 → 排，且依据记的是过线那一条', () => {
+    const decision = decideReleaseAnalysisTrigger({
+      eventKey: 'US.EXISTING_HOME_SALES.2026-M11',
+      metricKeys: [count.metricKey, mom.metricKey],
+      actual: count.actual, consensus: count.consensus,
+      measures: [count, mom]
+    })
+    expect(decision.schedule).toBe(true)
+    expect(decision.reasonCode).toBe('surprise-above-threshold')
+    expect(decision.triggerBasis?.measureMetricKey).toBe(mom.metricKey)
+    // MOM 是百分点口径：依据里记的是 pp，不是相对比例。
+    expect(decision.triggerBasis?.thresholdPp).toBe(0.2)
+  })
+
+  it('两个测度都不过线 → 不排', () => {
+    expect(decideReleaseAnalysisTrigger({
+      eventKey: 'US.EXISTING_HOME_SALES.2026-M11',
+      metricKeys: [count.metricKey, mom.metricKey],
+      measures: [count, { ...mom, actual: '-2.1%', consensus: '-2.0%' }]
+    })).toMatchObject({ schedule: false, reasonCode: 'below-threshold' })
+  })
+
+  it('一个测度读数缺失、另一个过线：照样按有的那条判', () => {
+    expect(decideReleaseAnalysisTrigger({
+      eventKey: 'US.EXISTING_HOME_SALES.2026-M11',
+      metricKeys: [count.metricKey, mom.metricKey],
+      measures: [{ metricKey: count.metricKey, actual: '3.49' }, mom]
+    }).schedule).toBe(true)
   })
 })

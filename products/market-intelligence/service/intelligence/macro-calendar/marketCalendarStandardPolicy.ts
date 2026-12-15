@@ -75,5 +75,11 @@ export const calendarStandardTablePolicy = Object.freeze({
      * 它不是「未映射」——映射那一半已经做完了，缺的是源没给的那一半，所以只作诊断、不进列表。
      * 这条口径与 `bad-period` 分开：那个是「码都没定」，这个是「码定了、期次没给」。
      */
-    'period-unresolved'] as const)
+    'period-unresolved',
+    /**
+     * **同一 (国家, 码, 期次) 已经有行、这一期也已经发布**，源又换 `source_event_id` 重发一条
+     * （排期也变了）：那是一条重复，不再插第二行（用户 2026-12-09 拍板）。
+     * 它和 `no-standard-row` 的区别是「有行、而且有值」——不是没进表，是重复投递。
+     */
+    'duplicate'] as const)
 })

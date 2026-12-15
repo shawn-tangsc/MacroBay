@@ -14,37 +14,13 @@ import type { PolicyPathObservationStore } from './policyPathObservationStore'
  * The meeting date comes from the calendar, the official readings from the fact row, and the odds
  * from the observation series. It never fetches: collection is a job, this is a read.
  */
-export type PolicyPathReading = Readonly<{
-  meetingDate: string
-  daysUntilMeeting: number
-  hasProjectionMaterials: boolean
-  /** The shape the block takes at the instant the reading was asked for. */
-  phase: PolicyPathPhase
-  /** At most one repricing chip; absent when neither window moved enough to name. */
-  markers?: readonly PolicyPathMarker[]
-  /** The realised band against the price one hour before the decision; settlement and verdict only. */
-  settlement?: PolicyPathSettlement
-  targetRange?: Readonly<{ lowerPercent: number; upperPercent: number; source?: 'statement' | 'fred' }>
-  sep?: Readonly<{
-    asOf: string
-    medianPath?: Readonly<Record<string, number>>
-    medianCurrentYear?: number
-    previousMedian?: number
-    rangeCurrentYear?: Readonly<{ low: number; high: number }>
-    /** What the median still implies against the current midpoint, in 25bp steps. */
-    stepsFromCurrent?: number
-    /** The same gap for the previous quarter's median, so the move can be read at a glance. */
-    previousStepsFromCurrent?: number
-    sourceUrl: string
-  }>
-  lastDecision?: Readonly<{
-    vote?: Readonly<{ for: number; against: number }>
-    dissents?: ReadonlyArray<Readonly<{ name: string; preferred: 'raise' | 'lower' | 'maintain' }>>
-    statementUrl?: string
-    /** What the decision did, from the range before it: the card must not call every decision "维持". */
-    outcome?: PolicyPathOutcome
-  }>
-  probability?: Readonly<{
+/**
+ * 一场会议的盘口块：五桶分布、逐点序列、24 小时变化、盘口页地址。
+ *
+ * 提成独立类型是因为读数现在要同时说**两场会议**（用户 2026-12-10）：这一场与下一场各一份，
+ * 形状相同，只有 `meetingDate` 不同——两处各写一遍，下一次加字段就会只改一半。
+ */
+export type PolicyPathProbability = Readonly<{
     venue: string
     asOf: string
     outcome: PolicyPathOutcome
@@ -80,6 +56,52 @@ export type PolicyPathReading = Readonly<{
     series?: readonly PolicyPathSeriesPoint[]
     /** 序列被保护性行数上限截断过：界面必须说出来，不能假装这就是全部历史。 */
     seriesTruncated?: true
+}>
+
+export type PolicyPathReading = Readonly<{
+  meetingDate: string
+  /** 会议**时刻**（源给的，或用 FOMC 约定时刻）；读者时区就按这个换算显示。 */
+  meetingAt?: string
+  daysUntilMeeting: number
+  hasProjectionMaterials: boolean
+  /** The shape the block takes at the instant the reading was asked for. */
+  phase: PolicyPathPhase
+  /** At most one repricing chip; absent when neither window moved enough to name. */
+  markers?: readonly PolicyPathMarker[]
+  /** The realised band against the price one hour before the decision; settlement and verdict only. */
+  settlement?: PolicyPathSettlement
+  targetRange?: Readonly<{ lowerPercent: number; upperPercent: number; source?: 'statement' | 'fred' }>
+  sep?: Readonly<{
+    asOf: string
+    medianPath?: Readonly<Record<string, number>>
+    medianCurrentYear?: number
+    previousMedian?: number
+    rangeCurrentYear?: Readonly<{ low: number; high: number }>
+    /** What the median still implies against the current midpoint, in 25bp steps. */
+    stepsFromCurrent?: number
+    /** The same gap for the previous quarter's median, so the move can be read at a glance. */
+    previousStepsFromCurrent?: number
+    sourceUrl: string
+  }>
+  lastDecision?: Readonly<{
+    vote?: Readonly<{ for: number; against: number }>
+    dissents?: ReadonlyArray<Readonly<{ name: string; preferred: 'raise' | 'lower' | 'maintain' }>>
+    statementUrl?: string
+    /** What the decision did, from the range before it: the card must not call every decision "维持". */
+    outcome?: PolicyPathOutcome
+  }>
+  probability?: PolicyPathProbability
+  /**
+   * **当前定价会议之后那一场的盘口**（用户 2026-12-10「其实同时会有这一期的盘口和下一期的盘口」）。
+   *
+   * 采集并行跟两场，所以这一场还在交易时，下一场已经有序列；换会时它升为 `meetingDate`，曲线不断崖。
+   * 缺席 = 源侧还没有这一场的市场、或它还没有读数——**不补造、不插值**。
+   */
+  followingMeeting?: Readonly<{
+    meetingDate: string
+    /** 那一场的会议时刻（同 `meetingAt` 的口径）。 */
+    meetingAt?: string
+    probability: PolicyPathProbability
   }>
   staleness: PolicyPathStaleness
 }>
@@ -117,7 +139,7 @@ export const policyPathQueryPolicy = {
 } as const
 
 export function createPolicyPathQueryService(deps: {
-  calendar: Pick<MacroEconomicCalendarQueryService, 'nextFomcMeeting'>
+  calendar: Pick<MacroEconomicCalendarQueryService, 'nextFomcMeeting' | 'upcomingFomcMeetings'>
   facts: Pick<PolicyPathFactStore, 'read' | 'readLatestDecision' | 'readLatestDecisionBefore' | 'readLatestSep'>
   observations: Pick<PolicyPathObservationStore, 'list'>
   /** The venue page behind the odds, when the collector has seen it. */
@@ -141,12 +163,23 @@ export function createPolicyPathQueryService(deps: {
       // The projections belong to the latest SEP meeting, which is usually not the meeting that last
       // decided; reading them off `decided` would hide a September SEP behind an October statement.
       const sepFact = decided?.sep ? decided : deps.facts.readLatestSep(asOf)
-      const daysUntilMeeting = Math.round((Date.parse(`${meetingDate}T00:00:00.000Z`) - Date.parse(asOf)) / 86_400_000)
+      /**
+       * 天数按**会议时刻**算，不按美东日期算（用户 2026-12-10：美东 12-09 14:00 的决议，北京已是 12-10
+       * 03:00，按日期算下午就变成 −1）。向上取整并**夹到 0**：会议当天为 0（显示「今天」），
+       * 开完但结果没落地也还是 0，永远不会出现负数。
+       */
+      const meetingAt = next.meeting.releaseAt ?? `${meetingDate}T00:00:00.000Z`
+      const daysUntilMeeting = Math.max(0, Math.ceil((Date.parse(meetingAt) - Date.parse(asOf)) / 86_400_000))
       // Replays ask for a past instant; only points at or before it may be used, or the reading would
       // describe the future it was asked about.
       const asOfMs = Date.parse(asOf)
       const seriesStart = Number.isFinite(asOfMs)
         ? new Date(asOfMs - policyPathQueryPolicy.windowDays * 86_400_000).toISOString()
+        : undefined
+      // 采集并行跟两场：这一场的读法不变，下一场单独取一份，供同一张图画第二条曲线。
+      const upcoming = deps.calendar.upcomingFomcMeetings({ asOf, limit: 2 })
+      const secondMeeting = upcoming.state === 'available'
+        ? upcoming.meetings.find((meeting) => meeting.scheduledDate !== meetingDate)
         : undefined
       const listed = deps.observations.list(meetingDate, {
         ...(seriesStart === undefined ? {} : { from: seriesStart }),
@@ -154,6 +187,9 @@ export function createPolicyPathQueryService(deps: {
       })
       const series = listed.observations
         .filter((row) => !Number.isFinite(asOfMs) || Date.parse(row.at) <= asOfMs)
+      const followingMeeting = secondMeeting === undefined
+        ? undefined
+        : followingMeetingBlockOf(secondMeeting, asOf, seriesStart, deps)
       const range = targetRangeOf(decided?.targetRange, deps.readTargetRange)
       const markers = markersOf(series)
       const nextPhase = phaseOfMeeting(meetingDate, asOf)
@@ -201,6 +237,7 @@ export function createPolicyPathQueryService(deps: {
           : { kind: 'normal' }
       return {
         meetingDate,
+        meetingAt,
         daysUntilMeeting,
         hasProjectionMaterials: facts?.hasProjectionMaterials ?? false,
         phase,
@@ -219,6 +256,7 @@ export function createPolicyPathQueryService(deps: {
           } }
           : {}),
         ...(series.length ? { probability: probabilityOf(series, asOf, deps.marketLinks?.read(meetingDate)?.url, listed.truncated) } : {}),
+        ...(followingMeeting === undefined ? {} : { followingMeeting }),
         staleness: series.length ? stalenessOf(series[series.length - 1]!.at, asOf) : 'unavailable'
       }
     }
@@ -367,6 +405,32 @@ function sepOf(
     ...(stepsFromCurrent === undefined ? {} : { stepsFromCurrent }),
     ...(previousStepsFromCurrent === undefined ? {} : { previousStepsFromCurrent }),
     sourceUrl: sep.sourceUrl
+  }
+}
+
+/**
+ * 下一场会议的那一块：读它自己的序列（同一时间窗、同一行数上限），算成与这一场同形的盘口。
+ *
+ * 没有序列就返回 `undefined`——「源侧还没开这个市场」与「读不到」都不许拿一个零分布顶上。
+ */
+function followingMeetingBlockOf(
+  meeting: Readonly<{ scheduledDate: string; releaseAt?: string }>,
+  asOf: string,
+  seriesStart: string | undefined,
+  deps: Parameters<typeof createPolicyPathQueryService>[0]
+): NonNullable<PolicyPathReading['followingMeeting']> | undefined {
+  const listed = deps.observations.list(meeting.scheduledDate, {
+    ...(seriesStart === undefined ? {} : { from: seriesStart }),
+    limit: policyPathQueryPolicy.rowCap
+  })
+  const asOfMs = Date.parse(asOf)
+  const series = listed.observations
+    .filter((row) => !Number.isFinite(asOfMs) || Date.parse(row.at) <= asOfMs)
+  if (series.length === 0) return undefined
+  return {
+    meetingDate: meeting.scheduledDate,
+    ...(meeting.releaseAt === undefined ? {} : { meetingAt: meeting.releaseAt }),
+    probability: probabilityOf(series, asOf, deps.marketLinks?.read(meeting.scheduledDate)?.url, listed.truncated)
   }
 }
 

@@ -47,10 +47,12 @@ describe('marketAnalysisContracts', () => {
     expect(isMarketAnalysisCanonicalUtc('not-a-time')).toBe(false)
   })
 
-  it('accepts finite numbers but rejects NaN, infinity, and negative zero', () => {
+  it('accepts finite numbers including negative zero, and rejects NaN and infinity', () => {
     expect(isMarketAnalysisFiniteNumber(0)).toBe(true)
     expect(isMarketAnalysisFiniteNumber(0.5)).toBe(true)
-    expect(isMarketAnalysisFiniteNumber(-0)).toBe(false)
+    // `-0` 是合法有限数：它在 JSON 里就是 0，取负/四舍五入很容易得到它；规范化归下游那一层
+    // （`canonicalize` 与脱敏 walker 归一成 0）。把它判成非法，会让一次格式边界把整条分析打死。
+    expect(isMarketAnalysisFiniteNumber(-0)).toBe(true)
     expect(isMarketAnalysisFiniteNumber(Number.NaN)).toBe(false)
     expect(isMarketAnalysisFiniteNumber(Number.POSITIVE_INFINITY)).toBe(false)
   })

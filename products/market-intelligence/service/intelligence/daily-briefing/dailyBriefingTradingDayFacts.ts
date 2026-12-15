@@ -129,6 +129,33 @@ export function tradingDayDateHints(document: DailyBriefingDocument): Readonly<R
 }
 
 /**
+ * 这段话有没有说出「那一天」。
+ *
+ * 判据只认**日期本身出现**，不认措辞（「上一交易日」「那一场」都行）；但**同一个日的几种正常写法都得算**：
+ * 模型写「12 月 1 日」「12/1」「12-01」说的是同一天。12-03 那两期就是死在这里——它写了日期，只是写成
+ * 中文式，而判据只认 `12-01`，于是四轮重写全被拒、整版失败（用户 2026-12-03 真机）。
+ * 这不是放宽：换一种写法不改变「读者知不知道是哪一天」。
+ */
+export function namesTradingDay(text: string, fact: Readonly<{ day: string; token: string }>): boolean {
+  if (text.includes(fact.token)) return true
+  const [year, month, day] = fact.day.split('-')
+  if (month === undefined || day === undefined) return false
+  const monthNumber = String(Number(month))
+  const dayNumber = String(Number(day))
+  const variants = [
+    `${monthNumber}/${dayNumber}`,
+    `${monthNumber}月${dayNumber}日`,
+    `${monthNumber} 月 ${dayNumber} 日`,
+    `${month}月${day}日`,
+    `${month} 月 ${day} 日`,
+    // 英文里的 `Dec 1` / `December 1` 由模型自己按本期语言写，这里只补最常见的月份缩写形式。
+    `${month}-${day}`,
+    `${year}-${month}-${day}`
+  ]
+  return variants.some((variant) => text.includes(variant))
+}
+
+/**
  * 一段正文引用了「不是本期那天」的交易日事实、却没写出那一天 → 返回点名细节；没有就是 `undefined`。
  *
  * 只判这一条：**引用了就必须说清是哪一天的**。写哪几个字（「上一交易日」「上周五」「11-27 那一场」）
@@ -144,7 +171,7 @@ export function missingTradingDayDate(
   if (tokens.size === 0) return undefined
   for (const fact of facts) {
     const cited = [...fact.numbers].some((number) => tokens.has(number))
-    if (!cited || text.includes(fact.token)) continue
+    if (!cited || namesTradingDay(text, fact)) continue
     // 修复提示只说「写哪一天」，「上一交易日」这个关系词由提示词按 `lastSession` 决定：
     // 说不说得上关系，取决于它是不是最近一场，不是这条判据管的事。
     return `${field}: ${fact.factId} is the ${fact.day} session's reading; name ${fact.token} in this field`

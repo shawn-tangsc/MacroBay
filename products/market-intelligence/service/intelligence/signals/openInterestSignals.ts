@@ -145,6 +145,54 @@ function build(input: Readonly<{
     values: Object.freeze({ ...input.values }),
     dedupeKey,
     readiness: input.ready ? 'available' as const : 'unavailable' as const,
-    triggerOwner: rule.triggerOwner
+    triggerOwner: rule.triggerOwner,
+    subjectLabel: subjectLabelOf(rule, input.asset, input.values, input.ready),
+    subjectSummary: subjectSummaryOf(rule, input.asset, input.values, input.ready)
   })
+}
+
+/**
+ * 殿上那一行读什么（Chief 2026-12-11）：币种 + 哪一边被清 + 这一桶的持仓跌幅。
+ *
+ * 方向只由规则带（多头规则 / 空头规则），不从跌幅符号猜；读不到就写「没读到」，不写 0。
+ */
+function subjectLabelOf(rule: OpenInterestSignalRule, asset: 'btc' | 'eth', values: Readonly<Record<string, number>>, ready: boolean): string {
+  const name = asset.toUpperCase()
+  const drop = ready ? finiteOf(values.dropPct) : undefined
+  if (drop === undefined) return `${name} 永续 · 持仓 · 这次没读到`
+  return `${name} 永续 · 强平嫌疑 ${percentOf(drop, 2)}`
+}
+
+/** 摘要 ≤2 行：先读数（持仓 / 价格 / 量能），再一句含义；强平是推断值，必须写明。 */
+function subjectSummaryOf(rule: OpenInterestSignalRule, asset: 'btc' | 'eth', values: Readonly<Record<string, number>>, ready: boolean): string {
+  const name = asset.toUpperCase()
+  const drop = ready ? finiteOf(values.dropPct) : undefined
+  if (drop === undefined) return `这一次没有读到 ${name} 的持仓桶，没有据此判断强平嫌疑。`
+  const minutes = Math.round(rule.bucketMs / 60_000)
+  const facts = [`${minutes} 分钟持仓 ${percentOf(drop, 2)}`]
+  const price = finiteOf(values.priceChangePct)
+  if (price !== undefined) facts.push(`价格 ${percentOf(price, 2)}`)
+  const volume = finiteOf(values.volumeMultiple)
+  if (volume !== undefined) facts.push(`量能 ${timesOf(volume)} 倍`)
+  const long = rule.direction === 'long'
+  return [
+    `${facts.join('，')}：${long ? '多头被动卖出' : '空头被动回补'}（推断值，非交易所强平）。`,
+    '可在持仓卡与合约驾驶舱核对同一条持仓名义额曲线。'
+  ].join('\n')
+}
+
+function finiteOf(value: number | undefined): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined
+}
+
+/** 百分数：符号必须在，小数位按给定精度收（OI 读数给两位）。 */
+function percentOf(value: number, digits: number): string {
+  const sign = value < 0 ? '-' : '+'
+  const text = Math.abs(value).toFixed(digits).replace(/0+$/, '').replace(/\.$/, '')
+  return `${sign}${text}%`
+}
+
+/** 倍数：2.4 倍，不补零。 */
+function timesOf(value: number): string {
+  return Math.abs(value).toFixed(1).replace(/\.0$/, '')
 }

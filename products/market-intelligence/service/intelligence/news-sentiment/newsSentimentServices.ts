@@ -1,8 +1,8 @@
+import { extractNewsBody } from './newsDocumentExtractor'
 import { join } from 'node:path'
 
 import type { IntelligenceModulePlatformHooks } from '../intelligenceModule'
 import type { createSourceProfileStore } from '../application/sourceProfileStore'
-import type { createIntelligenceTranslationService } from '../application/intelligenceTranslationService'
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import type { createStructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
 
@@ -12,25 +12,30 @@ import { listIntelligenceSourceDefinitions } from '../application/sourceCatalog'
 import { resolveRuntimeConfig } from '../application/sourceRuntimeConfig'
 import { buildSourceCoverageAsOf } from '../public-query/sourceCoverageAsOf'
 import { NEWS_SENTIMENT_SOURCE_IDS } from '../schema/newsSentiment'
-import { createNewsSentimentBodyTranslationService } from './newsSentimentBodyTranslation'
+import { createNewsBodyUrlFailuresStore } from './newsBodyUrlFailuresStore'
 import { createNewsSentimentEnrichmentService } from './newsSentimentEnrichmentService'
 import { createNewsSentimentQuery } from './newsSentimentQuery'
 import { summarizeNewsSentimentReadiness } from './newsSentimentReadiness'
-import { createNewsSentimentScoringService, newsPushLedgerPolicy } from './newsSentimentScoringService'
+import { createNewsSentimentScoringService } from './newsSentimentScoringService'
+import { createNewsMaterialStoreOrUndefined } from '../store/newsMaterialStore'
 import { resolveNewsSentimentModel } from './newsSentimentSettings'
 import type { createNewsSentimentSettingsStore } from './newsSentimentSettingsStore'
-import type { createIntelligenceTranslationJsonStorage } from '../store/intelligenceTranslationStorage'
 import type { createNewsSentimentSqliteStore } from './newsSentimentStore'
 import type { NewsSentimentAutoAnalysisRead } from './newsSentimentAutoAnalysis'
 
 export type NewsSentimentServiceDeps = Readonly<{
   pipeline: IntelligencePipeline
   settingsStore: ReturnType<typeof createNewsSentimentSettingsStore>
-  translationService: ReturnType<typeof createIntelligenceTranslationService>
-  translationSettingsStorage: Pick<ReturnType<typeof createIntelligenceTranslationJsonStorage>, 'readSettings'>
   invoke: ReturnType<typeof createStructuredModelInvocationService>['invoke']
-  getAppLanguage: () => Promise<'zh-CN' | 'en-US'>
-  profileStore: Pick<ReturnType<typeof createSourceProfileStore>, 'listProfiles'>
+  /**
+   * 纯文本调用口：给了就走四问字段流（一次一条、逐问短答），不给就留在旧的整块 JSON 分支。
+   * 两个口都透传下去，**评分服务自己决定**用哪一支，装配处不替它判断。
+   */
+  invokeText?: ReturnType<typeof createStructuredModelInvocationService>['invokeText']
+  /** 语言唯一来源：通用设置的界面语言（`getAppLanguage()`）。 */
+  getAppLanguage?: () => Promise<'zh-CN' | 'en-US'>
+  /** `resolveProfile` 也放进来：广场热门话题的调度要按「币安广场源开着没有」决定注册与否。 */
+  profileStore: Pick<ReturnType<typeof createSourceProfileStore>, 'listProfiles' | 'resolveProfile'>
   hooks?: IntelligenceModulePlatformHooks
   /**
    * 自动分析状态读口（可选）：回答「这条为什么没自动分析」。不给就整块不出现——
@@ -80,10 +85,12 @@ function articleFetchHeaders(url: string): Record<string, string> {
 }
 
 /**
- * 舆情服务的唯一装配处：内容抓取、打分、正文翻译、读取查询。
+ * 舆情服务的唯一装配处：内容抓取、打分、读取查询。
  *
  * 从组合根抽出来（0.4.2 体积门禁）：组合根只该有「把什么拼成什么」。重建入口也要用同一份
  * 装配，所以这里必须是唯一实现，不能在组合根和重建路径各写一份。
+ *
+ * 2026-12-06：正文翻译装配已删（用户定：读者直接看原文）。
  */
 export function createNewsSentimentServices(
   store: ReturnType<typeof createNewsSentimentSqliteStore>,
@@ -91,9 +98,6 @@ export function createNewsSentimentServices(
 ) {
   const {
     pipeline,
-    translationService,
-    translationSettingsStorage,
-    getAppLanguage,
     profileStore,
     hooks,
     dataDir,
@@ -104,6 +108,31 @@ export function createNewsSentimentServices(
   const enrichment = createNewsSentimentEnrichmentService({
     pipeline,
     store,
+    // 坏链接按 URL 退避（2026-12-10）：装配处注入，不注入就等于不退避。
+    urlFailures: createNewsBodyUrlFailuresStore(join(dataDir, 'news-body-url-failures.sqlite')),
+    // ② 按标题搜同一件事的其它报道（用户 2026-12-10 三条路的第二条）：
+    // 用平台的搜索口（代理感知、供应商与授权由平台管），搜到取第一条链接、走与原文同一条抓取与抽取；
+    // **一次运行最多 1 次**由补正文服务内部保证，这里只负责这一次调用。
+    ...(hooks?.searchWeb === undefined
+      ? {}
+      : {
+          searchArticle: async ({ title }: { title: string }) => {
+            try {
+              const searched = await hooks.searchWeb!({ keywords: [title] })
+              const first = searched.results?.[0]?.url
+              if (first === undefined || !/^https?:\/\//iu.test(first)) return undefined
+              const response = await intelligenceHttpRequest(
+                { url: articleFetchUrl(first), method: 'GET', headers: articleFetchHeaders(first), cache: 'no-store', credentials: 'omit', timeoutMs: 15_000 },
+                { retryPolicy: { maxAttempts: 1 } }
+              )
+              if (response.status < 200 || response.status >= 300) return undefined
+              const extracted = extractNewsBody({ sourceId: 'search-result', html: response.bodyText })
+              return extracted.state === 'available' ? extracted.text : undefined
+            } catch {
+              return undefined
+            }
+          }
+        }),
     fetchArticle: async (url) => {
       const response = await intelligenceHttpRequest(
         {
@@ -120,18 +149,20 @@ export function createNewsSentimentServices(
     },
     now
   })
+  const newsMaterialStore = createNewsMaterialStoreOrUndefined(join(dataDir, 'intelligence-news-material.sqlite'))
   const scoring = createNewsSentimentScoringService({
     pipeline,
     store,
+    ...(newsMaterialStore === undefined ? {} : { recordNewsMaterials: (rows: readonly import('../../../contracts/newsMaterialFields').NewsMaterialRow[]) => { newsMaterialStore.append(rows) } }),
     settingsStore: newsSentimentSettingsStore,
     ...(hooks?.getProviderState ? { getProviderState: hooks.getProviderState } : {}),
     ...(hooks?.getModelDefaults ? { getModelDefaults: hooks.getModelDefaults } : {}),
     invoke: structuredModelInvocation.invoke,
+    ...(deps.invokeText === undefined ? {} : { invokeText: deps.invokeText }),
+    ...(deps.getAppLanguage === undefined ? {} : { getAppLanguage: deps.getAppLanguage }),
     ...(hooks?.submitNotification
       ? {
           notificationDelivery: {
-            ledgerPath: join(dataDir, newsPushLedgerPolicy.fileName),
-            thresholdFilePath: join(dataDir, 'intelligence-news-push-threshold.json'),
             submit: hooks.submitNotification,
             // 桌面提醒正文里的时刻按读者设置时区写（`IntelligenceModulePlatformHooks` 必填项）。
             timeZone: hooks.getTimeZone
@@ -140,26 +171,9 @@ export function createNewsSentimentServices(
       : {}),
     now
   })
-  const bodyTranslation = createNewsSentimentBodyTranslationService({
-    store,
-    invoke: structuredModelInvocation.invoke,
-    readSettings: async () => {
-      const settings = await translationSettingsStorage.readSettings()
-      // Body translation always targets the language the app is currently displayed in, not a
-      // separate preference that could drift from the UI locale.
-      return { settings, targetLocale: await getAppLanguage() }
-    },
-    getProviderState: hooks?.getProviderState,
-    getModelDefaults: hooks?.getModelDefaults,
-    getTitle: (itemId) => pipeline.listItems().find((item) => item.itemId === itemId)?.title,
-    now
-  })
   const query = createNewsSentimentQuery({
     store,
     pipeline,
-    translation: translationService,
-    getDisplayLocale: getAppLanguage,
-    bodyTranslation,
     // The four sources' readiness, read from the one projection that already answers "what is
     // this source doing": the card needs it to name the cause of an empty window.
     /**
@@ -210,6 +224,5 @@ export function createNewsSentimentServices(
     },
     now
   })
-  return { enrichment, scoring, bodyTranslation, query }
-  return { enrichment, scoring, bodyTranslation, query }
+  return { enrichment, scoring, query }
 }

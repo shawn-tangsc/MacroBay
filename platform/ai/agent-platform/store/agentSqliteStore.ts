@@ -47,7 +47,6 @@ export function createAgentSqliteStoreWithOptions(
   const safeSeed: AgentStoreSeed = { ...seed, channels: [] }
   let state: AgentStoreState | null = null
   let stateMutationQueue: Promise<void> = Promise.resolve()
-
   async function load(): Promise<AgentStoreState> {
     if (state) return state
 
@@ -629,7 +628,8 @@ function hasPersistedStorage(database: AgentPlatformDatabase): boolean {
   for (const table of ['agent_entities', 'agent_sessions', 'agent_workspaces', 'agent_channels']) {
     if (database.connection.prepare(`select 1 from ${table} limit 1`).get()) return true
   }
-  return Boolean(database.connection.prepare('select 1 from agent_platform_state_entries limit 1').get())
+  // 账本版本行是元数据，不是「已持久化状态」：把它算进来会让全新库跳过 legacy 导入。
+  return Boolean(database.connection.prepare("select 1 from agent_platform_state_entries where key <> 'agent_session_event_ledger' limit 1").get())
 }
 
 function hasPendingChannelFallbackScrub(database: AgentPlatformDatabase): boolean {

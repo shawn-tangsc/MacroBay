@@ -22,7 +22,8 @@ describe('日历按分级收窄：只出一级二级，其余进计数行', () =
   })
 
   it('未标级的名字绝不出现在格子里，但一定计入数字（事件型与源内身份也算未标级）', () => {
-    const result = filterVisibleByTier([entry('US.PPI.NSA.YOY'), entry('evt.central-bank-speech'),
+    // PPI 年率 2026-12-07 已升二级，不能再拿它当「未分级」的例子——换成仍未来分级的码。
+    const result = filterVisibleByTier([entry('US.GSCPI.NONE.LEVEL'), entry('evt.central-bank-speech'),
       entry('r-source-id'), entry('US.CPI.NSA.YOY')])
     expect(result.visible).toEqual(['US.CPI.NSA.YOY'])
     expect(result.hiddenUntiered).toBe(3)   // 数字不为 0 → 界面必须画出那行计数

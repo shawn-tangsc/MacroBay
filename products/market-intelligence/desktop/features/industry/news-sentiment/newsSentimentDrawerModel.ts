@@ -1,6 +1,4 @@
-import type { MenuItem } from '@platform/ui/components/menu'
-
-import type { NewsSentimentItemView, NewsSentimentView } from '../../../../service/intelligence/news-sentiment/newsSentimentQuery'
+import type { NewsSentimentView } from '../../../../service/intelligence/news-sentiment/newsSentimentQuery'
 
 export type DrawerSourceOption = { value: string; label: string }
 
@@ -18,29 +16,4 @@ export function drawerSourceOptions(
   for (const source of view?.availableSources ?? []) seen.set(source.sourceId, source.sourceName)
   for (const row of view?.items ?? []) if (!seen.has(row.sourceId)) seen.set(row.sourceId, row.sourceName)
   return [{ value: 'all', label: allLabel }, ...[...seen].map(([value, label]) => ({ value, label }))]
-}
-
-/**
- * 右键菜单里那一条「翻译 / 重译」：按这一行有没有译文决定措辞。
- *
- * 平台 `MenuItem` 只收键，所以句子仍由本功能的文案表解析——这里只决定键。
- */
-export function drawerTranslateMenuItem(input: {
-  contextMenuItemId: string | undefined
-  translationStates: Readonly<Record<string, string>> | undefined
-  rows: readonly Pick<NewsSentimentItemView, 'itemId' | 'bodyTranslationState'>[]
-}): MenuItem[] {
-  const row = input.contextMenuItemId
-    ? input.rows.find((candidate) => candidate.itemId === input.contextMenuItemId)
-    : undefined
-  // 队列里的状态先于记录里的：正在翻的这一条，菜单要跟着它已经有的译文变。
-  const state = input.contextMenuItemId
-    ? input.translationStates?.[input.contextMenuItemId] ?? row?.bodyTranslationState
-    : undefined
-  return [{
-    key: 'translate',
-    labelKey: state === 'translated'
-      ? 'pages.intelligence.portal.newsSentiment.drawer.translationStatus.retranslateOne'
-      : 'pages.intelligence.portal.newsSentiment.drawer.translationStatus.translateOne'
-  }]
 }

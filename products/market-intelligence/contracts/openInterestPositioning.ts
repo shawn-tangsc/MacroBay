@@ -37,7 +37,13 @@ export const positioningPolicy = Object.freeze({
    * *neutral* level, not zero. These two bounds are expressed as funding percentages.
    */
   fundingNegativePct: 0,
-  fundingCrowdedPct: 0.03
+  fundingCrowdedPct: 0.03,
+  /**
+   * 费率中性区边界 = **拥挤档的一半**（派生，不另写 0.015 字面量）。
+   * 驾驶舱费率表的量程也从 `fundingCrowdedPct` 取：量程与分档同源，不许界面各写一份。
+   * 数字归指标口径（架构师签），措辞（紧/中/松）归产品。
+   */
+  fundingNeutralBandPct: 0.03 / 2
 })
 
 export type PositioningInput = Readonly<{

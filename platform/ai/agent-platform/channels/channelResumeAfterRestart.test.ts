@@ -4,6 +4,7 @@ import { createAgentPlatformDatabase } from '../db/createAgentPlatformDatabase'
 import { ChannelAdapterAcceptanceRegistry } from './ChannelAdapterAcceptanceRegistry'
 import { ChannelManagementRepository } from './ChannelManagementRepository'
 import { ChannelManagementService } from './ChannelManagementService'
+import { CHANNEL_RESUME_RETRY_DELAYS_MS } from './channelStartupResume'
 import { ChannelSecureHandoff } from './ChannelSecureHandoff'
 import { seedChannelAdapterSupport } from './channelTestSupport'
 
@@ -18,7 +19,7 @@ import { seedChannelAdapterSupport } from './channelTestSupport'
  * 下次启动再试，而不是把读者的意图清掉。
  */
 
-function harness(options: { smokeOk: boolean }) {
+function harness(options: { smokeOk: boolean | (() => boolean) }) {
   const database = createAgentPlatformDatabase(':memory:')
   // 六行全 blocked：这个用户是靠自检启用的。
   seedChannelAdapterSupport(database, [])
@@ -40,7 +41,12 @@ function harness(options: { smokeOk: boolean }) {
     acceptance: { isSupported: () => false },
     handoff: new ChannelSecureHandoff(),
     runtime,
-    smoke: async () => (options.smokeOk ? { ok: true } : { ok: false, code: 'telegram-network-unavailable' }),
+    smoke: async () => {
+      const ok = typeof options.smokeOk === 'function' ? options.smokeOk() : options.smokeOk
+      return ok ? { ok: true } : { ok: false, code: 'telegram-network-unavailable' }
+    },
+    // 退避在用例里必须是确定性的：不等真时钟，但要真的走重试那几条路。
+    resumeRetry: { delaysMs: [0, 0], wait: async () => undefined },
     now: () => new Date('2026-11-04T14:00:00.000Z')
   })
   return { database, runtime, service }
@@ -77,5 +83,58 @@ describe('resuming a channel that was enabled by the on-the-spot self-check', ()
     expect(database.connection.prepare(
       "select count(*) as count from channel_runtime_audits where code = 'channel-runtime-started'"
     ).get()).toEqual({ count: 0 })
+  })
+
+  it('retries when the boot-time self-check hits a network blip, then comes up without the reader clicking', async () => {
+    // 2026-12-11 现场：重启那一刻代理还没就绪，自检报 telegram-network-unavailable；
+    // 旧行为只保留意图就收手，读者看到「开关开着、运行时没起」。现在要自己再试。
+    let tries = 0
+    const { database, runtime, service } = harness({ smokeOk: () => { tries += 1; return tries >= 3 } })
+
+    await service.resumeRequested()
+
+    expect(tries).toBe(3)
+    expect(runtime.start).toHaveBeenCalledTimes(1)
+    // 起来了：状态与意图都在，且没有留下「恢复失败」的结论。
+    expect(database.connection.prepare(
+      'select lifecycle_state, requested_enabled from agent_channels where id = ?'
+    ).get('channel-a')).toEqual({ lifecycle_state: 'enabled', requested_enabled: 1 })
+    // 最终起来了：不该留下「恢复失败」的结论。
+    expect(database.connection.prepare(
+      "select count(*) as count from channel_management_audits where action = 'resume-failed'"
+    ).get()).toEqual({ count: 0 })
+  })
+
+  it('leaves a durable reason when every retry still fails — not just an in-memory flag', async () => {
+    const { database, service } = harness({ smokeOk: false })
+
+    await service.resumeRequested()
+
+    // 意图保住（下次还会试），但这次必须能查到「为什么没起来」。
+    expect(database.connection.prepare(
+      'select requested_enabled from agent_channels where id = ?'
+    ).get('channel-a')).toEqual({ requested_enabled: 1 })
+    const rows = database.connection.prepare(
+      "select code, summary_json from channel_management_audits where action = 'resume-failed'"
+    ).all() as Array<{ code: string; summary_json: string }>
+    expect(rows).toHaveLength(1)
+    expect(rows[0]!.code).toBe('telegram-network-unavailable')
+    const summary = JSON.parse(rows[0]!.summary_json) as Record<string, string>
+    expect(summary.attempts).toBe('3')
+    expect(summary.disposition).toBe('retry-exhausted')
+    // 没起来就是没起来，不许写成成功：运行时一次都没被启动。
+    expect(database.connection.prepare(
+      "select count(*) as count from channel_management_audits where action = 'request-enable' and code is null"
+    ).get()).toEqual({ count: 0 })
+  })
+
+  it('生产默认的退避不是空表：启动期瞬时失败必须有「再试一次」的机会', () => {
+    // 这条守的是**默认策略**：用例里可以注入 0 延迟，但生产不能不重试——
+    // 2026-12-11 的事故就是「一次 network-unavailable 就此收手」。
+    expect(CHANNEL_RESUME_RETRY_DELAYS_MS.length).toBeGreaterThan(0)
+    const total = CHANNEL_RESUME_RETRY_DELAYS_MS.reduce((sum, ms) => sum + ms, 0)
+    // 恢复链在 app.ts 里是 await 的：拖太久会压住界面首帧，60 秒是硬上限。
+    expect(total).toBeLessThanOrEqual(60_000)
+    expect([...CHANNEL_RESUME_RETRY_DELAYS_MS]).toEqual([...CHANNEL_RESUME_RETRY_DELAYS_MS].sort((a, b) => a - b))
   })
 })

@@ -31,30 +31,12 @@ export const marketStateNotificationEvents: readonly NotificationEventDeclaratio
      */
     dedupeKeyTemplate: 'market-state-leg:{leg}:{variant}:{sinceBucket}',
     dedupeUnit: 'occurrence',
-    /**
-     * 15 = 5 条腿 × 3 种状态（`gap` / `failed` / `recovered`），一次完整来回正好装得下、不截尾
-     * （产品经理 2026-11-30 签，撤回原建议的 12：12 在「五条腿各走一遍完整变化」时仍会截掉末尾
-     * 那几条恢复，而恢复恰恰是读者最需要看到的）。这条只进中心、不占手机，15 条不算打扰；
-     * 真要再高说明判据在抖，该修判据而不是抬上限。
+    /*
+     * **不写 `dailyLimit`**（用户 2026-12-13：通知线不许有按条数挡的上限）。
+     * 原来这里有 15（＝5 条腿 × 3 种状态的整轮来回），2026-11-30 签；现在撤掉：
+     * 频次由上面那条键表达——同一腿同一状态只报一次，状态变了才报，
+     * 一轮完整来回本来就只有 15 条键，不需要再用数字兜一遍。
      */
-    dailyLimit: 15,
-    requestedBypassQuietHours: false
-  }),
-  /**
-   * 相对强弱换人。只判两种交叉，正文分两变体。
-   *
-   * 申请 `channel`：批准 `center` + `channel`（产品经理 2026-11-30 签），与 `signal.triggered` 同类；
-   * 不进桌面——桌面只留给失败／需修正／系统状态。
-   */
-  notificationEvent('market-intelligence.market-state.relative-strength', {
-    category: 'reminder',
-    bodyVariants: ['leaderChange', 'btcEth'],
-    requiresUserAction: false,
-    requestedDisruptionLevels: ['channel'],
-    // 键 = 对 + 拍桶，与判据自己的 dedupeKey 逐字一致（`对@拍桶`）。
-    dedupeKeyTemplate: 'relative-strength:{a}-{b}@{bucket}',
-    dedupeUnit: 'occurrence',
-    dailyLimit: 12,
     requestedBypassQuietHours: false
   })
 ])

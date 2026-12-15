@@ -36,8 +36,8 @@ describe('mergeShellNavigation', () => {
 
     const items = mergeShellNavItems('zh-CN', productMenuEntries)
 
-    expect(items.map((item) => item.key)).toEqual(['assistants', 'agents', 'settings', '/sample-product/trades'])
-    expect(items.map((item) => item.label)).toEqual(['助手', '智能体', '设置', '交易复盘'])
+    expect(items.map((item) => item.key)).toEqual(['assistants', 'agents', 'bypass', 'settings', '/sample-product/trades'])
+    expect(items.map((item) => item.label)).toEqual(['助手', '智能体', '小道童一卦', '设置', '交易复盘'])
   })
 
   it('separates settings into the bottom sidebar menu', () => {
@@ -56,7 +56,28 @@ describe('mergeShellNavigation', () => {
 
     const layout = splitShellSidebarNavItems(items)
 
-    expect(layout.primaryItems.map((item) => item.key)).toEqual(['assistants', 'agents', '/sample-product/trades'])
+    expect(layout.primaryItems.map((item) => item.key)).toEqual(['assistants', 'bypass', '/sample-product/trades'])
+    expect(layout.bottomItems.map((item) => item.key)).toEqual(['settings'])
+  })
+
+  /**
+   * 用户 2026-12-06：侧栏那颗「智能体」删掉。**只删菜单，不删页面**——
+   * 设置里的「任务自动化」与频道会话都还会程序化跳到 `agents`，那一页必须仍然可达。
+   *
+   * 所以判据是成对的：导航项里**还在**（页面可路由），侧栏里**不在**（没有那颗菜单）。
+   * 只断一边的话，「把页面一起删了」和「菜单还在」都会绿。
+   */
+  it('hides the agents entry from the sidebar while keeping the page reachable', () => {
+    const navItems = mergeShellNavItems('zh-CN', [])
+    const layout = splitShellSidebarNavItems(navItems)
+
+    // 页面还在：程序化导航（settings 里的「任务自动化」、频道会话）仍然有目的地。
+    expect(navItems.map((item) => item.key)).toContain('agents')
+    // 菜单没了：侧栏上下两段都不出现它。
+    expect(layout.primaryItems.map((item) => item.key)).not.toContain('agents')
+    expect(layout.bottomItems.map((item) => item.key)).not.toContain('agents')
+    // 其余内置页一个不少（不是「顺手把别的也滤了」）。
+    expect(layout.primaryItems.map((item) => item.key)).toEqual(['assistants', 'bypass'])
     expect(layout.bottomItems.map((item) => item.key)).toEqual(['settings'])
   })
 
@@ -100,6 +121,19 @@ describe('mergeShellNavigation', () => {
     expect(chineseGroups.find((group) => group.id === 'sample-product')?.panels[0]?.label).toBe('风险偏好')
   })
 
+  // AI 角色（DSH 花名册）与助手库同属「模型与助手」组，紧跟其后：两处都是「AI 里有谁」。
+  it('keeps AI roles as a built-in platform settings panel right after the assistant library', () => {
+    const panels = createBuiltInSettingsPanels('zh-CN')
+    const ids = panels.map((panel) => panel.id)
+    const panel = panels.find((candidate) => candidate.id === 'ai-roles')
+
+    expect(ids).toContain('ai-roles')
+    expect(panel?.label).toBe('AI 角色')
+    expect(panel?.group).toBe('models')
+    expect(ids.indexOf('ai-roles')).toBe(ids.indexOf('assistant-library') + 1)
+    expect(createBuiltInSettingsPanels('en-US').find((candidate) => candidate.id === 'ai-roles')?.label).toBe('AI Roles')
+  })
+
   it('keeps assistant library as a built-in platform settings panel', () => {
     const panels = createBuiltInSettingsPanels('zh-CN')
 
@@ -121,6 +155,20 @@ describe('mergeShellNavigation', () => {
     expect(panels.find((panel) => panel.id === 'storage-cache')?.label).toBe('存储与缓存')
   })
 
+  // 「本机 MCP」与「网页搜索」互为方向相反的数据交换（我们出去取数 / 别的程序进来取数），
+  // 所以它紧跟在网页搜索后面、同在 system 组：顺序是这个理由的一部分，不是排版随意。
+  it('keeps local MCP as a built-in platform settings panel right after web search', () => {
+    const panels = createBuiltInSettingsPanels('zh-CN')
+    const ids = panels.map((panel) => panel.id)
+    const panel = panels.find((candidate) => candidate.id === 'local-mcp')
+
+    expect(ids).toContain('local-mcp')
+    expect(panel?.label).toBe('本机 MCP')
+    expect(panel?.group).toBe('system')
+    expect(ids.indexOf('local-mcp')).toBe(ids.indexOf('web-search') + 1)
+    expect(createBuiltInSettingsPanels('en-US').find((candidate) => candidate.id === 'local-mcp')?.label).toBe('Local MCP')
+  })
+
   it('keeps task automation as a built-in platform settings panel', () => {
     const panels = createBuiltInSettingsPanels('en-US')
 
@@ -137,8 +185,8 @@ describe('mergeShellNavigation', () => {
       }
     ] as const satisfies readonly GeneratedProductMenuEntry[])
 
-    expect(items.map((item) => item.pageId)).toEqual(['assistants', 'agents', 'settings', 'sample-product.trades'])
-    expect(items.map((item) => item.menuKey)).toEqual(['assistants', 'agents', 'settings', '/sample-product/trades'])
+    expect(items.map((item) => item.pageId)).toEqual(['assistants', 'agents', 'bypass', 'settings', 'sample-product.trades'])
+    expect(items.map((item) => item.menuKey)).toEqual(['assistants', 'agents', 'bypass', 'settings', '/sample-product/trades'])
     expect(items.every((item) => item.supportsDetached)).toBe(true)
     expect(items.every((item) => item.allowMultipleInstances === false)).toBe(true)
   })
@@ -163,7 +211,7 @@ describe('mergeShellNavigation', () => {
     const extended = items.find((item) => item.key === '/sample-product/portfolio')
     expect(legacy).toMatchObject({ supportsDetached: true, allowMultipleInstances: false })
     expect(extended).toMatchObject({ supportsDetached: true, allowMultipleInstances: true })
-    expect(mergeShellNavItems('zh-CN', []).map((item) => item.menuKey)).toEqual(['assistants', 'agents', 'settings'])
+    expect(mergeShellNavItems('zh-CN', []).map((item) => item.menuKey)).toEqual(['assistants', 'agents', 'bypass', 'settings'])
   })
 
   it('never promotes settings sub-panels to top-level menu items', () => {
@@ -231,7 +279,7 @@ describe('默认首页排在菜单第一位（规则，不是调 order）', () =
 
     expect(items.map((item) => item.key)).toEqual([
       '/sample-product/intelligence',
-      'assistants', 'agents', 'settings',
+      'assistants', 'agents', 'bypass', 'settings',
       '/sample-product/second'
     ])
   })
@@ -245,7 +293,7 @@ describe('默认首页排在菜单第一位（规则，不是调 order）', () =
 
     expect(items.map((item) => item.key)).toEqual([
       '/sample-product/intelligence',
-      'assistants', 'agents', 'settings',
+      'assistants', 'agents', 'bypass', 'settings',
       '/sample-product/first'
     ])
 
@@ -256,7 +304,7 @@ describe('默认首页排在菜单第一位（规则，不是调 order）', () =
 
     // 零个 home：内置页在前，产品页仍按 order —— 与今天的形状逐字一致。
     expect(withoutHome.map((item) => item.key)).toEqual([
-      'assistants', 'agents', 'settings',
+      'assistants', 'agents', 'bypass', 'settings',
       '/sample-product/first',
       '/sample-product/intelligence'
     ])
@@ -267,7 +315,7 @@ describe('默认首页排在菜单第一位（规则，不是调 order）', () =
     const withBuiltInHome = base.map((item) => (item.key === 'agents' ? { ...item, home: true as const } : item))
 
     expect(orderShellNavItems(withBuiltInHome).map((item) => item.key)).toEqual([
-      'agents', 'assistants', 'settings', '/sample-product/only'
+      'agents', 'assistants', 'bypass', 'settings', '/sample-product/only'
     ])
   })
 
@@ -297,7 +345,7 @@ describe('菜单排序的稳定性（契约 §4c 硬约束：同 order 保持注
     const entries = [entry(10, 'alpha'), entry(10, 'beta')] as const
     const first = mergeShellNavItems('en-US', entries).map((item) => item.key)
 
-    expect(first).toEqual(['assistants', 'agents', 'settings', '/sample-product/alpha', '/sample-product/beta'])
+    expect(first).toEqual(['assistants', 'agents', 'bypass', 'settings', '/sample-product/alpha', '/sample-product/beta'])
     // 同一个输入跑多次：结果逐字相同（偶发换位是最难查的一类缺陷，趁现在钉住）。
     for (let run = 0; run < 25; run += 1) {
       expect(mergeShellNavItems('en-US', entries).map((item) => item.key)).toEqual(first)
@@ -310,7 +358,7 @@ describe('菜单排序的稳定性（契约 §4c 硬约束：同 order 保持注
 
     expect(keys).toEqual([
       '/sample-product/gamma',
-      'assistants', 'agents', 'settings',
+      'assistants', 'agents', 'bypass', 'settings',
       '/sample-product/alpha', '/sample-product/beta'
     ])
   })

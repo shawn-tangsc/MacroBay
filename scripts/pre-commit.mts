@@ -14,11 +14,14 @@
  */
 import { execFileSync, spawnSync } from 'node:child_process'
 import { findCallers, programFiles } from './pre-commit-callers.mts'
+import { fileSizeCheckVerdict, mergeSizePaths } from './pre-commit-file-size.mts'
+import { guardRunOutcome, pickNode, requiredNodeMajor } from './pre-commit-node.mts'
+import { notCheckedVerdict } from './pre-commit-not-checked.mts'
 import { filesWithUnstagedChanges } from './pre-commit-unstaged.mts'
 import { materializeCommitTree, readDeletedPaths } from './pre-commit-tree.mts'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { delimiter, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { performance } from 'node:perf_hooks'
 
@@ -32,6 +35,12 @@ const BUDGET_MS = Number(process.env.PRE_COMMIT_BUDGET_MS ?? 58_000)
  */
 const HOOK_SCRIPTS = dirname(fileURLToPath(import.meta.url))
 const CODE_FILE = /\.(?:[cm]?[jt]sx?)$/
+/**
+ * 技能正文（2026-12-11）：它不算代码（没有类型可查），但**有一条守卫必须对它生效**——
+ * 「旧口径 → 新规则」自检。原来「没有代码文件就跳过整个预检」的短路，正好让这条守卫在它唯一该跑的
+ * 场景（只改 SKILL.md）里从不运行：探针提交实测通过，才发现。
+ */
+const SKILL_FILE = /^products\/[^/]+\/agents\/skills\/[^/]+\/SKILL\.md$/
 /**
  * 按目录扫的守卫：四条组件守卫 + 五条**全仓**守卫。
  *
@@ -52,7 +61,53 @@ const GUARDS = [
   'platform/ui/components/choice/choiceCallSiteGuard.test.ts',
   'platform/ui/theme/buttonRadiusGuard.test.ts',
   'products/market-intelligence/service/bootstrap.test.ts',
-  'products/market-intelligence/service/bootstrap.jobHandlers.test.ts'
+  'products/market-intelligence/service/bootstrap.jobHandlers.test.ts',
+  /**
+   * 体积基线的**单点绳子**（2026-12-09）：`53badf234` 把 orchestrator 推到 624 而基线仍 595，
+   * 那次钩子没被调用（SKIP/--no-verify），所以规则没机会拦。这条用例进 GUARDS 后，
+   * **任何一次提交**都会跑它——不是只在那笔带了该文件时才跑。
+   */
+  'products/market-intelligence/service/intelligence/analysis/analysisOrchestrator.sizeGuard.test.ts',
+  /**
+   * 平台边界：`platform/**` 与 `apps/desktop-shell/src/**` 不许出现产品 id、不许 import 产品代码
+   * （2026-12-09 加进钩子）。
+   *
+   * 它**扫全仓**（整个 platform 与壳层），不是只看本笔路径——这跟本文件其它九条同一个性质。
+   * 慢一点（实测单条 412ms、连 node 启动约 0.8s），换来的是「别的笔带进来、本笔没碰」也能挡住：
+   * 这条守卫红了四天没人看见，正是因为只在全量跑（一次七分钟）。
+   *
+   * 归属仍走下面同一套判据（失败行里有没有本次提交的文件）：HEAD 上已有的违规不会替别人背锅。
+   */
+  'platform/product-registry/productBoundary.test.ts',
+  /**
+   * **文档自检，不是内容判断**（2026-12-11，「旧口径 → 新规则」对照表）。
+   *
+   * 它只做两件事：① 三本 SKILL.md 正文里**不许再出现**已作废的旧句（整句匹配，表在
+   * `products/market-intelligence/agents/agents/retiredSkillWording.ts`）；
+   * ② 范围声明那一行必须等于当前最大 R 号。
+   *
+   * **它不是卡 AI 的输出**：不判稿子写得好不好、不扫渲染与投递、不做词表。它卡的是我们自己
+   * 的规则文档不打架——同类已经三次（表情/tag、交付形状、R122↔R91），靠人 grep 会漏。
+   *
+   * 成本实测（2026-12-11，机器有负载）：加入这条后整套守卫的**边际耗时 121–409ms**，
+   * 单跑该文件含 node 启动约 0.73–0.79s。低于 1 秒的门槛，所以进钩子而不是 docs:check。
+   */
+  'products/market-intelligence/agents/agents/retiredSkillWording.test.ts',
+  /**
+   * **通知批准表的签名校验**（2026-12-13 加进钩子）。
+   *
+   * 事故：这道闸的守卫一直写着、也一直是对的，但**它只在全量里跑**。于是「改了档位、忘了补签」的
+   * 三笔（`af8902f67` 日历解读出稿、`71ef1039c` 日历补值、`22ed225d4` 群自测结论）就这样进 HEAD，
+   * 签名连续三笔没更新而没人知道——最后是产品经理在做别的事时撞见 1 failed 才发现的。
+   * 守卫好、但没人跑到它，等于没有守卫。
+   *
+   * 它扫的是**整张批准表**（不是本笔路径），所以「别人加的档没补签」也会在这里被看见；
+   * 归属仍走下面同一套判据，HEAD 上已有的红不替别人背锅。
+   *
+   * 成本实测（2026-12-13，同一台机器，连跑实测）：单跑该文件含 node 启动 0.50–0.64s；
+   * 整套守卫 12 条 9.57s → 13 条 10.12s，边际约 0.55s，基本就是一次 node 启动——纯静态计算，无网络、无 IO。
+   */
+  'products/market-intelligence/contracts/notificationApprovals.guard.test.ts'
 ]
 
 const started = performance.now()
@@ -79,6 +134,95 @@ try {
 }
 
 /**
+ * 选 node：**不依赖调用方 shell 的 PATH**（2026-12-10）。
+ *
+ * 事故：守卫那步用 `node_modules/.bin/vitest`，shim 是 `#!/usr/bin/env node`，于是走 PATH 里那个
+ * v19.6.0；`.nvmrc` 与 `engines.node` 都要求 ≥22，v19 下 vitest 4 `ERR_REQUIRE_ESM` 起不来，
+ * 输出里没有任何本笔文件路径，归属判据便读成「红在别人那里」——**整步静默放行**。
+ *
+ * 下限只读仓库声明；找不到满足下限的 node 就阻塞（凑合用等于把门禁关掉）。
+ */
+function readIfPresent(path: string): string | undefined {
+  try {
+    return readFileSync(path, 'utf8')
+  } catch {
+    return undefined
+  }
+}
+
+const nodeFloor = requiredNodeMajor({
+  enginesNode: (() => {
+    try {
+      return (JSON.parse(readIfPresent(join(root, 'package.json')) ?? '{}') as { engines?: { node?: string } }).engines?.node
+    } catch {
+      return undefined
+    }
+  })(),
+  nvmrc: readIfPresent(join(root, '.nvmrc'))
+})
+
+const nvmMajor = (() => {
+  const raw = (readIfPresent(join(root, '.nvmrc')) ?? '').trim()
+  const match = /v?(\d+)/u.exec(raw)
+  return match === null ? undefined : Number(match[1])
+})()
+
+if (nodeFloor === undefined) {
+  const verdict = notCheckedVerdict('仓库没有声明 node 版本下限（`engines.node` / `.nvmrc` 都读不到）')
+  for (const line of verdict.lines) console.error(`[pre-commit] ${line}`)
+  process.exit(1)
+}
+
+/** 当前进程自己排第一：能不换就不换，换 node 等于让子进程与钩子跑在不同运行时上。 */
+function nodeCandidate(bin: string): { bin: string; version: string | undefined } {
+  try {
+    return { bin, version: execFileSync(bin, ['-v'], { encoding: 'utf8' }).trim() }
+  } catch {
+    return { bin, version: undefined }
+  }
+}
+
+const nvmNodes = ((): string[] => {
+  const base = join(process.env.HOME ?? '', '.nvm', 'versions', 'node')
+  try {
+    return readdirSync(base).sort().reverse().map((dir) => join(base, dir, 'bin', 'node'))
+  } catch {
+    return []
+  }
+})()
+
+const chosenNode = pickNode(
+  [
+    nodeCandidate(process.execPath),
+    ...nvmNodes.map(nodeCandidate),
+    nodeCandidate('/opt/homebrew/bin/node'),
+    nodeCandidate('/usr/local/bin/node'),
+    nodeCandidate('/usr/bin/node')
+  ].filter((candidate, index, all) => all.findIndex((other) => other.bin === candidate.bin) === index && existsSync(candidate.bin)),
+  nodeFloor,
+  // `.nvmrc` 写了确切大版本时优先它，别因为机器上还装了更新的就把声明当摆设。
+  nvmMajor
+)
+
+if (chosenNode === undefined) {
+  const verdict = notCheckedVerdict(
+    `找不到 node ≥ ${nodeFloor}（\`engines.node\` / \`.nvmrc\` 的下限），这次无法可靠地跑任何检查`,
+    `当前进程：${process.execPath}（${process.version}）；已尝试：${[process.execPath, ...nvmNodes, '/usr/local/bin/node'].slice(0, 6).join('、')}`
+  )
+  for (const line of verdict.lines) console.error(`[pre-commit] ${line}`)
+  process.exit(1)
+}
+
+/**
+ * 把选中的 node 放到 PATH 最前：`.bin/*` 的 shim 都是 `#!/usr/bin/env node`，一条 PATH 就覆盖
+ * vitest / tsx / tsc 三个子进程，不必分别改成「node + JS 入口」（那样每处都要知道包的入口文件名）。
+ */
+process.env.PATH = [dirname(chosenNode.bin), process.env.PATH ?? ''].filter((part) => part !== '').join(delimiter)
+if (dirname(chosenNode.bin) !== dirname(process.execPath)) {
+  say(`钩子改用 node ${chosenNode.version}（当前进程 ${process.version} 低于声明下限 ${nodeFloor}）`)
+}
+
+/**
  * 本次提交涉及哪些路径。`git commit -- <path>` 会用一个**临时索引**，`--cached` 读到的就是那一份；
  * 所以这里不用 `git status`（它会混进别人未暂存的改动）。
  */
@@ -91,12 +235,23 @@ try {
     .split('\n')
     .map((line) => line.trim())
     .filter((line) => line.length > 0)
-} catch {
-  process.exit(0)
+} catch (error) {
+  // 连「这一笔有哪些文件」都读不出来，就等于什么都没查。同一口径：没有结论不算通过。
+  const verdict = notCheckedVerdict(
+    '读不出本次提交的路径（git diff --cached 失败）',
+    error instanceof Error ? error.message.split('\n').slice(0, 3).join('\n') : String(error)
+  )
+  for (const line of verdict.lines) console.error(`[pre-commit] ${line}`)
+  process.exit(1)
 }
 
 const codeStaged = staged.filter((path) => CODE_FILE.test(path))
-if (codeStaged.length === 0) {
+const skillStaged = staged.filter((path) => SKILL_FILE.test(path))
+/**
+ * 只改了技能正文：仍有守卫要跑（旧口径自检），但**没有类型可查**，所以跑完守卫就收工。
+ */
+const onlySkillFiles = codeStaged.length === 0 && skillStaged.length > 0
+if (codeStaged.length === 0 && !onlySkillFiles) {
   // 纯文档/配置的提交没有类型可查，但**文档有自己的门禁**：这句话必须在跳过的同一行说出来，
   // 否则「要不要自己跑 docs:check」就只靠记性——2026-11-06 刚把它定成规矩，规矩不该依赖记忆。
   say(
@@ -108,9 +263,15 @@ if (codeStaged.length === 0) {
 }
 
 const owns = (path: string): boolean => codeStaged.includes(path)
+/** 归属判据要算上技能正文，否则「只改 SKILL.md」时那条红会被当成别人的。 */
+const blamed = [...codeStaged, ...skillStaged]
 const normalize = (path: string): string => path.replace(/^\.\//, '')
 
-say(`预检 ${codeStaged.length} 个代码文件（预算 ${Math.round(BUDGET_MS / 1000)}s）`)
+say(
+  onlySkillFiles
+    ? `预检 ${skillStaged.length} 个技能正文（只跑守卫，没有类型可查；预算 ${Math.round(BUDGET_MS / 1000)}s）`
+    : `预检 ${codeStaged.length} 个代码文件（预算 ${Math.round(BUDGET_MS / 1000)}s）`
+)
 
 /**
  * 第二条警示：**要提交的文件同时还有未暂存改动**（只警告、不拦截）。
@@ -137,7 +298,35 @@ if (drifted.length > 0) {
 }
 
 // ── 1. 按目录扫的守卫（组件四条 + 全仓五条）：红了也要看是谁的文件 ──────────────────────
-const guard = spawnSync('node_modules/.bin/vitest', ['run', ...GUARDS], {
+/**
+ * 让 vitest 同时写一份 json 报告：默认报告给人看，json 用来判「它到底跑起来了没有」。
+ *
+ * 这条判据必须来自机器产物。用「输出里出现守卫路径」判会被骗——守卫路径写错时 vitest 会把
+ * 传进去的过滤器回显在报错里（2026-12-10 实测）。
+ */
+/**
+ * 守卫清单里每一条都得真的存在。
+ *
+ * 实测（2026-12-10）：清单里写错一条路径，vitest 把它当过滤器，其余守卫照跑、退出码仍是 0——
+ * 那条守卫就**静静地从检查里消失**了，没有任何红。清单是我们自己写的来源数据，存在性可以查。
+ */
+const missingGuards = GUARDS.filter((guard) => !existsSync(join(root, guard)))
+if (missingGuards.length > 0) {
+  const verdict = notCheckedVerdict(
+    '守卫清单里有不存在的路径，这一笔没法确保每条守卫都跑了',
+    missingGuards.join('\n')
+  )
+  for (const line of verdict.lines) console.error(`[pre-commit] ${line}`)
+  process.exit(1)
+}
+
+const guardReportDir = mkdtempSync(join(tmpdir(), 'macrobay-guards-'))
+const guardReportPath = join(guardReportDir, 'guards.json')
+// 一次性清理：成功、失败、后面任何一步 exit 都会走到（否则 /tmp 里每次提交留一个目录）。
+process.on('exit', () => { try { rmSync(guardReportDir, { recursive: true, force: true }) } catch { /* 清理失败不改判定 */ } })
+const guard = spawnSync('node_modules/.bin/vitest', [
+  'run', '--reporter=default', '--reporter=json', `--outputFile.json=${guardReportPath}`, ...GUARDS
+], {
   cwd: root,
   encoding: 'utf8',
   timeout: remaining()
@@ -150,6 +339,34 @@ if (guard.error !== undefined && guard.error !== null && (guard.error as NodeJS.
 if (guard.status !== 0) {
   const guardOutput = `${guard.stdout ?? ''}${guard.stderr ?? ''}`
   /**
+   * **先判它跑没跑起来**，再判红在谁头上（2026-12-10）。
+   *
+   * 起不来也是非零退出码，而下面的归属判据会把「输出里没有本笔文件」读成「红在别人的文件上」——
+   * 于是整步静默放行。实测：PATH 里是 v19.6.0 时 vitest 4 `ERR_REQUIRE_ESM` 起不来，
+   * 输出里一个守卫文件都没有，钩子照样说「都不在本次提交的文件里」。
+   *
+   * 判据用我们自己的 `GUARDS` 清单（来源数据，不是猜措辞）：一个都没出现 = 没跑出结论 = 拦。
+   */
+  const guardReport = ((): { reportExists: boolean; totalTests: number | undefined } => {
+    try {
+      const parsed = JSON.parse(readFileSync(guardReportPath, 'utf8')) as { numTotalTests?: unknown }
+      return { reportExists: true, totalTests: typeof parsed.numTotalTests === 'number' ? parsed.numTotalTests : undefined }
+    } catch {
+      return { reportExists: false, totalTests: undefined }
+    }
+  })()
+  const guardOutcome = guardRunOutcome(guardReport)
+  if (guardOutcome !== 'ran') {
+    const verdict = notCheckedVerdict(
+      guardOutcome === 'not-run'
+        ? '守卫没能跑起来（没有写出任何结果，通常是 node 版本不对）'
+        : '守卫跑起来了，但一条用例都没执行（守卫路径写错时也会这样）',
+      guardOutput.trim().split('\n').slice(0, 8).join('\n')
+    )
+    for (const line of verdict.lines) console.error(`[pre-commit] ${line}`)
+    process.exit(1)
+  }
+  /**
    * 守卫红在别人的文件上时同样不拦：它扫的是目录，不是「这一笔」。
    *
    * 判据是「**失败行**里有没有本次提交的文件」。以前直接拿整段输出做 `includes`，于是通过用例那几行
@@ -160,14 +377,30 @@ if (guard.status !== 0) {
     .split('\n')
     .filter((line) => !/^\s*✓/.test(line))
     .join('\n')
-  const blamesStaged = codeStaged.some((path) => failureText.includes(path))
+  const blamesStaged = blamed.some((path) => failureText.includes(path))
   if (blamesStaged) {
     console.error('[pre-commit] ✗ 守卫有红，且命中了本次提交的文件：')
-    console.error(guardOutput.split('\n').filter((line) => line.includes('FAIL') || line.includes('×')).slice(0, 20).join('\n'))
+    /**
+     * 摘录里**必须带上「命中本笔的那几行」**。
+     *
+     * 原来只筛 `FAIL` / `×`，于是提交者看到的是「有红，且命中了你的文件」，却看不到是哪一行——
+     * 2026-12-09 加平台边界守卫时实测：探针文件明明被指名拦下，打出来的摘录里一个文件名都没有。
+     * 被拦下却看不到理由，下一步一定是有人去用 `SKIP_PRE_COMMIT=1`，那比这条红更难收拾。
+     */
+    const blameLines = guardOutput
+      .split('\n')
+      .filter((line) => line.includes('FAIL') || line.includes('×') || blamed.some((path) => line.includes(path)))
+    console.error(blameLines.slice(0, 20).join('\n'))
     console.error('[pre-commit] 紧急回滚可跳过：SKIP_PRE_COMMIT=1 git commit …')
     process.exit(1)
   }
   say('守卫有红，但都不在本次提交的文件里（别人的在途改动），本次不拦截。')
+}
+
+// 只改了技能正文：守卫（含旧口径自检）已经跑过，没有代码要类型检查，到此收工。
+if (onlySkillFiles) {
+  say('技能正文改动：守卫已跑，跳过类型检查与体积门禁。')
+  process.exit(0)
 }
 
 // ── 2. 查「将要提交的那棵树」，不查工作区 ────────────────────────────────────────────────
@@ -203,11 +436,14 @@ try {
     deleted: readDeletedPaths(root)
   })
 } catch (error) {
-  // 树落不出来 ⇒ 后面任何类型错都是假的。明说「没检查」，不静默放行。
-  say(`提交树没能落出来，**这一次没有检查**；请自己跑 pnpm typecheck。`)
-  console.error(error instanceof Error ? error.message.split('\n').slice(0, 5).join('\n') : String(error))
+  // 树落不出来 ⇒ 后面任何类型错都是假的。所以这一次**什么都没验证**：没有结论就不算通过。
+  const verdict = notCheckedVerdict(
+    '提交树无法落出',
+    error instanceof Error ? error.message.split('\n').slice(0, 5).join('\n') : String(error)
+  )
+  for (const line of verdict.lines) console.error(`[pre-commit] ${line}`)
   rmSync(treeRoot, { recursive: true, force: true })
-  process.exit(0)
+  process.exit(1)
 }
 /** 临时树用完就删（报错信息里已经把路径剥成仓库相对形式，作者不需要它留在磁盘上）。 */
 const dropTree = (): void => { rmSync(treeRoot, { recursive: true, force: true }) }
@@ -233,34 +469,41 @@ const timedOut = (result: ReturnType<typeof spawnSync>): boolean =>
 //  - **规则不在这里**：跑的是门禁脚本本身（`FILE_SIZE_PATHS` 模式），同一份阈值、同一份基线，
 //    不复制数字——两处各写一份，早晚一边红一边绿；
 //  - **基线读提交树里那份**：同一提交里更新基线是文档允许的做法（让评审看见），钩子不该判成违规。
-const SIZE_BUDGET_MS = 2_000
+//
+// 2026-12-08 修订：**没有结论不放行**。上一版对「超预算」与「跑不起来」各打一行就放行，结果
+// `platform/product-registry/validate.ts`（496 → 536）照样落库——而规则本身是对的（同一份脚本
+// 单跑它当场红）。这条检查实测 400 个文件 76ms，超时只说明机器或脚本出了问题，不该被读成「没问题」。
+// 预算给到 10s 只是兜底（远低于钩子总预算），绕过必须显式：`SKIP_PRE_COMMIT=1`。
+const SIZE_BUDGET_MS = 10_000
 const sizeStart = performance.now()
-const sizeCheck = spawnSync(process.execPath, [join(HOOK_SCRIPTS, 'check-file-size.mjs')], {
+const sizeCheck = spawnSync(chosenNode.bin, [join(HOOK_SCRIPTS, 'check-file-size.mjs')], {
   cwd: treeRoot,
   encoding: 'utf8',
   timeout: SIZE_BUDGET_MS,
   // 显式指到树里那份：从环境继承会把开发者 shell 里的 `FILE_SIZE_BASELINE` 带进来。
   env: {
     ...process.env,
-    FILE_SIZE_PATHS: staged.join('\n'),
+    // 只验**本笔**路径：树里别人的超基线文件看不见（替全仓背锅会让整条检查被绕过）。
+    FILE_SIZE_PATHS: mergeSizePaths(staged).join('\n'),
     FILE_SIZE_BASELINE: join(treeRoot, 'scripts', 'file-size-baseline.json')
   }
 })
 const sizeMs = Math.round(performance.now() - sizeStart)
-if (timedOut(sizeCheck)) {
-  say(`体积检查超过 ${SIZE_BUDGET_MS / 1000}s，本次跳过（未拦截）。`)
-} else if (sizeCheck.status === 1) {
-  console.error('[pre-commit] ✗ 文件体积门禁未通过（只验本笔涉及的文件）：')
-  console.error(`${sizeCheck.stderr ?? ''}`.trimEnd())
-  console.error('[pre-commit] 做法：先抽离再补功能；确实必须增长，就在同一提交里更新 scripts/file-size-baseline.json。')
-  console.error('[pre-commit] 紧急回滚可跳过：SKIP_PRE_COMMIT=1 git commit …')
+const sizeVerdict = fileSizeCheckVerdict({
+  status: sizeCheck.status,
+  timedOut: timedOut(sizeCheck),
+  stdout: sizeCheck.stdout,
+  stderr: sizeCheck.stderr,
+  ...(sizeCheck.error === undefined || sizeCheck.error === null ? {} : { spawnError: sizeCheck.error.message })
+})
+if (sizeVerdict.decision === 'block') {
+  for (const line of sizeVerdict.lines) console.error(`[pre-commit] ${line}`)
   dropTree()
   process.exit(1)
-} else if (sizeCheck.status !== 0) {
-  // 跑不起来 ≠ 违规：与生成器、tsc 超时同一姿态——明说「这次没检查」，不静默通过。
-  say(`体积检查没能跑起来（${String(sizeCheck.status ?? sizeCheck.error?.message ?? 'spawn')}），本次没有检查；请自己跑 pnpm check:file-size。`)
-} else {
-  say(`${(sizeCheck.stdout ?? '').trim()}（${sizeMs}ms）`)
+}
+{
+  const summary = sizeVerdict.lines.join(' ')
+  if (summary !== '') say(`${summary}（${sizeMs}ms）`)
 }
 
 /**
@@ -285,16 +528,20 @@ const generation = spawnSync(join(root, 'node_modules', '.bin', 'tsx'), ['script
 })
 if (timedOut(generation) || generation.status !== 0) {
   // 生成不出来 ⇒ 这棵树缺了「入库文件之外的一半」，此时 tsc 的报错全是假的，跑了也只会骗人。
-  say(`生成物没能在提交树里生成（${Math.round(performance.now() - generateStart)}ms），**这一次没有检查**；请自己跑 pnpm typecheck。`)
-  const detail = `${generation.stdout ?? ''}${generation.stderr ?? ''}`.trim()
-  if (detail !== '') console.error(detail.split('\n').slice(-5).join('\n'))
+  // 同一姿态：没有结论就不算通过。
+  const verdict = notCheckedVerdict(
+    `生成物没能在提交树里生成（${Math.round(performance.now() - generateStart)}ms）`,
+    `${generation.stdout ?? ''}${generation.stderr ?? ''}`.trim().split('\n').slice(-5).join('\n')
+  )
+  for (const line of verdict.lines) console.error(`[pre-commit] ${line}`)
   dropTree()
-  process.exit(0)
+  process.exit(1)
 }
 if (!existsSync(join(treeRoot, 'products', 'generated', 'shellRegistry.ts'))) {
-  say('生成器跑完了但树里仍没有 products/generated/shellRegistry.ts，**这一次没有检查**；请自己跑 pnpm typecheck。')
+  const verdict = notCheckedVerdict('生成器跑完了但树里仍没有 products/generated/shellRegistry.ts')
+  for (const line of verdict.lines) console.error(`[pre-commit] ${line}`)
   dropTree()
-  process.exit(0)
+  process.exit(1)
 }
 /**
  * 环境声明（`*.d.ts`）必须一起进这棵树。

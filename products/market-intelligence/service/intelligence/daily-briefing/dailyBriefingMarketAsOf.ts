@@ -1,4 +1,4 @@
-import type { CapitalConditionsSnapshotResult } from '../../../contracts/intelligenceQueryContracts'
+import type { CapitalConditionsSnapshotResult, EtfProjection } from '../../../contracts/intelligenceQueryContracts'
 import type { MacroHistoryAsOfReading, MacroHistoryAsOfSeries } from '../public-query/macroHistoryAsOf'
 import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
 import type { DailyBriefingFactPacket } from './dailyBriefingFactPacket'
@@ -84,16 +84,21 @@ function macroReadingAsOf(
 export function capitalAsOf(result: CapitalConditionsSnapshotResult, cutoff: string): CapitalConditionsSnapshotResult {
   if (result.state !== 'available') return result
   const core = result.coreStablecoins
+  const etf = etfAtOrBefore(result.etf, cutoff)
   if (core.observedAt > cutoff || core.verifiedAt > cutoff) {
-    return Object.freeze({ state: 'empty' as const, asOf: cutoff })
+    // 稳定币那半越界只降这一半：ETF 的窗口是另一份数据，跟着一起丢就是又一次连坐
+    // （2026-12-13 用户：一行失败不许把别的行打成没有）。
+    return Object.freeze({ state: 'empty' as const, asOf: cutoff, etf })
   }
-  if (result.etf.state !== 'available') return result
-  const etf = result.etf
+  return etf === result.etf ? result : Object.freeze({ ...result, etf })
+}
+
+/** ETF 窗口自己也要过截止线：有 cutoff 之后才被观测到的行，就不是那一刻已知的事实。 */
+function etfAtOrBefore(etf: EtfProjection, cutoff: string): EtfProjection {
+  if (etf.state !== 'available') return etf
   const late = etf.verifiedAt > cutoff ||
     [...etf.btc.rows, ...etf.eth.rows].some((row) => row.observedAt > cutoff)
-  return late
-    ? Object.freeze({ ...result, etf: Object.freeze({ state: 'unavailable' as const }) })
-    : result
+  return late ? Object.freeze({ state: 'unavailable' as const }) : etf
 }
 
 /**

@@ -58,6 +58,8 @@ export default defineConfig({
         '@products': resolve(__dirname, 'products'),
         // 打包用的图标只有一份：渲染层直接引它，不复制第二份（两份必然有一天不一致）。
         '@resources': resolve(__dirname, 'resources'),
+        // 头像素材只有一份（与 `@resources` 同一条理由）：渲染层直接引仓库里那张图，不复制第二份。
+        '@brand': resolve(__dirname, 'assets/brand'),
         antd: resolve(__dirname, 'apps/desktop-shell/node_modules/antd'),
         dayjs: resolve(__dirname, 'apps/desktop-shell/node_modules/dayjs'),
         'lucide-react': resolve(__dirname, 'apps/desktop-shell/node_modules/lucide-react')

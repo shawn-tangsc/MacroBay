@@ -1,4 +1,6 @@
 import { getIntelligenceSourceDefinition } from '../application/sourceCatalog'
+import { isNewsBodyUsable } from './newsDocumentExtractor'
+import { modelUnavailableView } from './newsSentimentModelHealthStore'
 import { aggregateSentimentSignals } from '../application/sentimentScoring'
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import type { SentimentSignalInput } from '../schema/intelligenceSentiment'
@@ -15,23 +17,28 @@ import {
   type NewsSentimentWindow
 } from '../schema/newsSentiment'
 import type { NewsSentimentStore } from './newsSentimentStore'
-import type { NewsBodyTranslationRecord } from '../schema/newsSentiment'
 import { isRoutineNewsNotice } from './newsSentimentRules'
 import { isAdmittedNewsItem } from './newsSentimentAdmission'
 import type { NewsSentimentAutoAnalysisRead, NewsSentimentAutoAnalysisView } from './newsSentimentAutoAnalysis'
-
-type TranslationReader = {
-  resolveDisplayTexts: (input: {
-    itemIds: string[]
-    textMode?: 'translated' | 'original'
-  }) => Promise<Record<string, { title?: string; status?: string; titleLocale?: string } | undefined>>
-}
+import { logQueryUnavailable } from './newsSentimentQueryDiagnostics'
 
 export type NewsSentimentItemView = {
   itemId: string
   title: string
+  /**
+   * 中文标题（2026-12-07 用户改口径）：评分**同一次**模型调用顺带产出 `titleZh`，落
+   * `news_sentiment.title_zh`；有译文就显示中文标题，没有就缺席、调用方回落原文。
+   *
+   * `titleLocale` 是**这条记录评分时的界面语言快照**（`scored_language`）：中文界面产出的译文是
+   * `'zh-CN'`，旧行没有快照时按 `'zh-CN'`（那一代只产出中文）；`dailyBriefingNewsItem.ts` 用它判
+   * 「译文是不是本期语言」——英文版会因语言不符回落原文，不会把中文标题混进英文版。
+   * 正文翻译仍不做（2026-12-06）。
+   *
+   * **调用方取标题必须走 `newsTitleLanguage.usableTranslatedTitle`**（语言一致才用译文），
+   * 不许直接 `displayTitle ?? title`——英文界面会因此显示中文（2026-12-07 界面设计不签那一案）。
+   */
   displayTitle?: string
-  /** The language `displayTitle` was translated into; absent means unknown, never "same as the edition". */
+  /** `displayTitle` 的语言；缺席＝未知，绝不写成「本期语言」。 */
   titleLocale?: string
   sourceId: string
   sourceName: string
@@ -39,16 +46,27 @@ export type NewsSentimentItemView = {
   publishedAt: string
   scoredAt: string
   polarity: NewsPolarity
-  strength: number
-  confidence: number
+  /** 评分链 2026-12-13 起停写；老行仍有，新行缺席，下游缺席就不显示。 */
+  strength?: number
+  /** 置信可缺席（四问链路不问它）：缺席＝不可得，下游不显示，不补 50/0。 */
+  confidence?: number
   symbols: NewsSentimentSymbol[]
   reasonCode: string
   evidenceQuote?: string
+  /** 受众标签（2026-12-09，开放文本）：详情与列表各显示一个小标签，缺就不显示。 */
+  audienceTag?: string
+  /** 判定理由（结论句）：详情页显示一行，缺就不显示这一行；列表不显示。 */
+  reasonText?: string
+  /** 理由问的结局（`done` / `failed:<码>`）：用来区分「没问」与「问了没拿到」。 */
+  reasonState?: NewsSentimentRecord['reasonState']
+  /** 中文标题的结局：英文界面 `not-needed`——界面据此回落原文，不写「未翻译」。 */
+  titleTranslationState?: NewsSentimentRecord['titleTranslationState']
+  /** 评分那一刻的界面语言快照；显示按它判，不按当前界面语言现算。 */
+  scoredLanguage?: NewsSentimentRecord['scoredLanguage']
   engine: 'model' | 'rules'
   modelRef?: string
   promptVersion?: string
   caveats: string[]
-  bodyTranslationState?: 'translated' | 'failed' | 'missing'
   /**
    * 这条新闻的**自动分析**到哪一步、没跑是因为哪一条（用户 2026-11-27 定）。被模块闸拒的新闻
    * 没有运行记录，时间轴上没有它那一行，所以解释落在卡片上；`not-triggered` 才带原因码。
@@ -102,11 +120,18 @@ export type NewsSentimentView = {
    * 「为什么空」，不参与任何判定。
    */
   unjudgedCause?: 'model-off' | 'model-unavailable'
+  /**
+   * 打分模型**连续不可用**的轮数与起点（2026-12-11：静默 9 小时那次）。
+   *
+   * 值来自持久状态表（评分侧每轮写、这里只读），**不在组件里再算一遍**；
+   * 只在轮数达到 3（`NEWS_MODEL_UNAVAILABLE_ALERT_ROUNDS`）时给，卡片的可见文案由界面签字后接。
+   */
+  /** 打分模型连续暂停（≥3 轮）：两句按 cause 选，卡片不许自己算。 */
+  modelUnavailable?: { rounds: number; since?: string; cause?: 'model-off' | 'model-unavailable' }
 }
 
 export type NewsSentimentItemDetail = NewsSentimentItemView & {
   bodyExcerpt?: string
-  translatedBodyExcerpt?: string
   asOf: string
 }
 
@@ -114,14 +139,10 @@ export type NewsSentimentItemDetail = NewsSentimentItemView & {
  * 读时聚合：窗口在查询时计算，不落物化表。打分复用既有 `aggregateSentimentSignals`，
  * 因此 recency decay、scope 权重与 mixed 判定只有一份实现（设计 154 §8.2）。
  */
+
 export function createNewsSentimentQuery(deps: {
-  store: Pick<NewsSentimentStore, 'listLatestSentiment' | 'getLatestSentiment' | 'getDocument'>
+  store: Pick<NewsSentimentStore, 'listLatestSentiment' | 'getLatestSentiment' | 'getDocument' | 'modelHealth'>
   pipeline: Pick<IntelligencePipeline, 'listItems'>
-  translation?: TranslationReader
-  getDisplayLocale?: () => Promise<string>
-  bodyTranslation?: {
-    get: (itemId: string, targetLocale?: string) => NewsBodyTranslationRecord | undefined
-  }
   /** Optional: a source status that cannot be read must not fail the news read itself. */
   readSourceReadiness?: (asOf: string) => Promise<NewsSentimentSourceReadiness>
   /** 模型现在能不能判：只给空态那句「为什么空」用。读不到就不说原因，不猜。 */
@@ -141,11 +162,12 @@ export function createNewsSentimentQuery(deps: {
       const window = input.window
       const generatedAt = deps.now()
       if (!asOf || !NEWS_SENTIMENT_WINDOW_MS[window]) {
+        // 入参问题与读库失败必须分开说（2026-12-02：面板只回「暂时不可用」，日志一点痕迹没有）。
+        logQueryUnavailable('query-invalid-input', { asOf: input.asOf, window })
         return { state: 'unavailable', asOf: input.asOf, generatedAt, window, items: [], caveats: [NEWS_SENTIMENT_CAVEATS.queryFailed] }
       }
 
       try {
-        const displayLocale = await deps.getDisplayLocale?.()
         const readiness = await readReadiness(deps.readSourceReadiness, asOf)
         const from = new Date(Date.parse(asOf) - NEWS_SENTIMENT_WINDOW_MS[window]).toISOString()
         const rows = deps.store.listLatestSentiment({ from, to: asOf, limit: 500 })
@@ -181,6 +203,7 @@ export function createNewsSentimentQuery(deps: {
         // says "5 minutes ago" while the other says "3 hours".
         const latestKnownItemAt = deps.store.listLatestSentiment({ from: EPOCH_ISO, to: asOf, limit: 1 })[0]?.publishedAt
 
+        const modelUnavailable = modelUnavailableView(deps.store.modelHealth.read())
         if (visible.length === 0) {
           // An empty window still has to say whether anything ever arrived: without this the card
           // cannot tell "quiet period" from "the feed stopped hours ago".
@@ -199,21 +222,17 @@ export function createNewsSentimentQuery(deps: {
             caveats: [NEWS_SENTIMENT_CAVEATS.emptyWindow],
             ...(readiness ? { readiness } : {}),
             ...(latestKnownItemAt ? { latestKnownItemAt } : {}),
+            ...(modelUnavailable === undefined ? {} : { modelUnavailable }),
             ...(unjudgedInWindow > 0 ? { unjudgedInWindow } : {}),
             ...(judging === 'model-off' || judging === 'model-unavailable' ? { unjudgedCause: judging } : {})
           }
         }
-        const itemIds = visible.map((row) => row.itemId)
-        const translations = await readTranslations(deps.translation, itemIds)
         const autoAnalysis = await readAutoAnalysisStates(deps.readAutoAnalysis, visible, asOf)
         const items = visible.map((row) => {
-          const body = deps.bodyTranslation?.get(row.itemId, displayLocale)
           const auto = row.storyKey === undefined ? undefined : autoAnalysis.get(row.storyKey)
           return {
-            ...toItemView(row, itemsById.get(row.itemId), translations[row.itemId]),
-            ...(body?.titleText ? { displayTitle: body.titleText, titleLocale: displayLocale } : {}),
-            ...(auto === undefined ? {} : { autoAnalysis: auto }),
-            bodyTranslationState: (body?.state === 'translated' || body?.state === 'failed' ? body.state : 'missing') as NewsSentimentItemView['bodyTranslationState']
+            ...toItemView(row, itemsById.get(row.itemId)),
+            ...(auto === undefined ? {} : { autoAnalysis: auto })
           }
         })
         // Only windows the existing aggregate can express get a summary. 7d and all have no
@@ -228,6 +247,7 @@ export function createNewsSentimentQuery(deps: {
           asOf,
           generatedAt,
           window,
+          ...(modelUnavailable === undefined ? {} : { modelUnavailable }),
           ...(aggregate ? { summary: {
             label: aggregate.label,
             score: aggregate.score,
@@ -238,7 +258,8 @@ export function createNewsSentimentQuery(deps: {
             ...(visible[0]?.publishedAt ? { latestItemAt: visible[0].publishedAt } : {}),
             engineMix: {
               model: visible.filter((row) => row.engine === 'model').length,
-              rules: visible.filter((row) => row.engine === 'rules').length
+              // 规则引擎 2026-12-07 退役：读取侧只给模型判定，这个计数恒 0（字段保留给旧视图）。
+              rules: 0
             },
             lastScoredAt: visible.map((row) => row.scoredAt).sort().at(-1)
           } } : {}),
@@ -248,7 +269,9 @@ export function createNewsSentimentQuery(deps: {
           ...(latestKnownItemAt ? { latestKnownItemAt } : {}),
           caveats
         }
-      } catch {
+      } catch (error) {
+        // 读口没挂上／SQL 失败／依赖缺失都落这一支：把名字打出来。
+        logQueryUnavailable('query-threw', { window, error: error instanceof Error ? `${error.name}:${error.message}` : String(error) })
         return { state: 'unavailable', asOf: input.asOf, generatedAt, window, items: [], caveats: [NEWS_SENTIMENT_CAVEATS.queryFailed] }
       }
     },
@@ -260,19 +283,12 @@ export function createNewsSentimentQuery(deps: {
       if (!row) return undefined
       const item = deps.pipeline.listItems().find((entry) => entry.itemId === input.itemId)
       if (!item) return undefined
-      const translations = await readTranslations(deps.translation, [input.itemId])
       const document = deps.store.getDocument(input.itemId)
-      const displayLocale = await deps.getDisplayLocale?.()
-      const body = deps.bodyTranslation?.get(input.itemId, displayLocale)
-      const translatedBody = body?.bodyText
-      const bodyTitle = body?.titleText
       return {
-        ...toItemView(row, item, translations[input.itemId]),
-        ...(bodyTitle ? { displayTitle: bodyTitle, titleLocale: displayLocale } : {}),
-        ...(document?.state === 'available' && document.bodyText
+        ...toItemView(row, item),
+        ...(isNewsBodyUsable(document) && document?.bodyText
           ? { bodyExcerpt: document.bodyText.slice(0, 8_000) }
           : {}),
-        ...(translatedBody ? { translatedBodyExcerpt: translatedBody.slice(0, 8_000) } : {}),
         asOf
       }
     }
@@ -317,7 +333,7 @@ function toSignal(
     sourceGroup: item?.sourceCategory ?? row.sourceId,
     sentimentLabel: polarityToLabel(row.polarity),
     strength: row.strength,
-    confidence: row.confidence,
+    ...(row.confidence === undefined ? {} : { confidence: row.confidence }),
     trustLevel: (item?.sourceTrust as 'high' | 'medium' | 'low' | undefined) ?? 'high',
     createdAt: row.publishedAt
   }
@@ -325,31 +341,31 @@ function toSignal(
 
 function toItemView(
   row: NewsSentimentRecord,
-  item: { itemId: string; title: string; url?: string; sourceId: string } | undefined,
-  translation: { title?: string; status?: string; titleLocale?: string } | undefined
+  item: { itemId: string; title: string; url?: string; sourceId: string } | undefined
 ): NewsSentimentItemView {
   const definition = getIntelligenceSourceDefinition(row.sourceId)
   return {
     itemId: row.itemId,
     title: item?.title ?? '',
-    ...(translation?.status === 'translated' && translation.title
-      ? {
-        displayTitle: translation.title,
-        // 只接受这一版认识的两种语言；别的一律不标，调用方按"不等于本期语言"处理。
-        ...(translation.titleLocale === 'zh-CN' || translation.titleLocale === 'en-US' ? { titleLocale: translation.titleLocale } : {})
-      }
-      : {}),
+    // 译文语言＝**当次评分的语言快照**，不是当前界面语言，也不是写死的 'zh-CN'：
+    // 读者后来切了界面语言，历史记录的译文语言不能跟着变。
+    ...(row.titleZh ? { displayTitle: row.titleZh, titleLocale: row.scoredLanguage ?? 'zh-CN' } : {}),
+    ...(row.scoredLanguage === undefined ? {} : { scoredLanguage: row.scoredLanguage }),
     sourceId: row.sourceId,
     sourceName: definition?.displayName ?? row.sourceId,
     ...(item?.url ? { url: item.url } : {}),
     publishedAt: row.publishedAt,
     scoredAt: row.scoredAt,
     polarity: row.polarity,
-    strength: row.strength,
-    confidence: row.confidence,
+    ...(row.strength === undefined ? {} : { strength: row.strength }),
+    ...(row.confidence === undefined ? {} : { confidence: row.confidence }),
     symbols: row.symbols,
     reasonCode: row.reasonCode,
     ...(row.evidenceQuote ? { evidenceQuote: row.evidenceQuote } : {}),
+    ...(row.audienceTag ? { audienceTag: row.audienceTag } : {}),
+    ...(row.reasonText ? { reasonText: row.reasonText } : {}),
+    ...(row.reasonState === undefined ? {} : { reasonState: row.reasonState }),
+    ...(row.titleTranslationState === undefined ? {} : { titleTranslationState: row.titleTranslationState }),
     engine: row.engine,
     ...(row.modelRef ? { modelRef: row.modelRef } : {}),
     ...(row.promptVersion ? { promptVersion: row.promptVersion } : {}),
@@ -373,18 +389,6 @@ async function readReadiness(
     return await reader(asOf)
   } catch {
     return undefined
-  }
-}
-
-async function readTranslations(
-  reader: TranslationReader | undefined,
-  itemIds: string[]
-): Promise<Record<string, { title?: string; status?: string; titleLocale?: string } | undefined>> {
-  if (!reader) return {}
-  try {
-    return await reader.resolveDisplayTexts({ itemIds, textMode: 'translated' })
-  } catch {
-    return {}
   }
 }
 
@@ -492,3 +496,4 @@ async function readAutoAnalysisStates(
     return new Map()
   }
 }
+

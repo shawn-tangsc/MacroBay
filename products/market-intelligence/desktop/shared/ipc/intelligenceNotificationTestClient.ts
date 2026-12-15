@@ -46,7 +46,7 @@ export function readTestNotificationReceipt(value: unknown): IntelligenceTestRec
   throw new Error('test-notification-unreadable')
 }
 
-const NO_DATA_REASONS = ['sentiment-none', 'calendar-upcoming-none', 'calendar-landed-none'] as const
+const NO_DATA_REASONS = ['calendar-upcoming-none', 'calendar-landed-none'] as const
 const UNAVAILABLE_REASONS = [
   'push-unavailable',
   'source-disabled',

@@ -15,6 +15,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../shared/i18n/productText'
 import { MarketAnalysisTimeline } from './MarketAnalysisTimeline'
+import { analysisZodiacBadgeImageOf } from './zodiacBadgeImages'
 import type { MarketAnalysisTimelineEntry } from '../../shared/ipc/marketAnalysisTimelineClient'
 import type { UseMarketAnalysisTimelineResult } from './useMarketAnalysisTimeline'
 
@@ -85,26 +86,32 @@ describe('timeline poster row', () => {
 
   it('picks the animal by the run module, not by the eleven-category bucket', async () => {
     // 模块由运行行带出来（`moduleId`）；触发键只用来判盘口/重跑两种非模块触发。
+    // 用户 2026-12-05：ETF 并入资金面（同未羊），两条线靠**颜色 token** 与名字区分，不再靠两只动物。
     const host = await mount([
       entry({ id: 'capital', moduleId: 'capital', triggerKey: 'signal.capital.base', triggerStatus: { triggerKey: 'signal.capital.base', reasonCode: 'signal-confirmed', decidedAt: '2026-11-30T13:30:48.000+08:00' } }),
       entry({ id: 'etf', moduleId: 'etf-flows', triggerKey: 'signal.etf-flows.three-day-outflow', triggerStatus: { triggerKey: 'signal.etf-flows.three-day-outflow', reasonCode: 'signal-confirmed', decidedAt: '2026-11-30T13:31:48.000+08:00' } })
     ])
-    const glyphs = [...host.querySelectorAll('.mi-analysis-timeline__badge-glyph')].map((node) => node.textContent)
-    // 两行同属「资金面」分类，但必须是两只不同的动物（羊 / 兔）。
-    expect(glyphs).toEqual(['🐐', '🐰'])
+    // 2026-12-06 起十二枚徽记都换真头像：框里是图，不再有 emoji 字形。
+    const images = [...host.querySelectorAll('.mi-analysis-timeline__badge img')].map(node => node.getAttribute('src'))
+    // 两行同属「资金面」分类、同一张未羊的图；颜色 token 各自一枚（下一段断言）。
+    expect(images).toEqual([analysisZodiacBadgeImageOf('capital'), analysisZodiacBadgeImageOf('etf-flows')])
+    expect(host.querySelectorAll('.mi-analysis-timeline__badge-glyph')).toHaveLength(0)
+    const tokens = [...host.querySelectorAll('.mi-analysis-timeline__badge')].map(node => (node as HTMLElement).style.getPropertyValue('--mi-badge-color'))
+    expect(tokens).toEqual(['var(--mi-badge-capital)', 'var(--mi-badge-etf-flows)'])
     // 圆形＝模块触发。
     expect(host.querySelectorAll('.mi-analysis-timeline__badge[data-shape="circle"]').length).toBe(2)
   })
 
-  it('marks a null-module run by its own key family and leaves the historical item keys as the ox', async () => {
-    // 两行都只有触发键、没有模块归属：读者重跑＝方框鸡；历史条目键＝虚线牛，不替它借一个模块。
+  it('marks a null-module run by its own key family, and gives the unclassifiable one no animal at all', async () => {
+    // 两行都只有触发键、没有模块归属：读者重跑＝方框、**不配生肖**（用户 2026-12-05：
+    // 「鸡也不算职位，重跑还是跑的对应生肖的」）；认不出的历史条目也不给生肖。
     const host = await mount([
       entry({ id: 'manual', moduleId: null, triggerKey: 'manual.refresh', occurredAt: '2026-11-30T13:34:50.000+08:00' }),
       entry({ id: 'legacy', moduleId: null, triggerKey: 'macro.actual.first-confirmed', occurredAt: '2026-11-30T13:33:50.000+08:00' })
     ])
     const badges = [...host.querySelectorAll('.mi-analysis-timeline__badge')]
     expect(badges.map(node => node.getAttribute('data-shape'))).toEqual(['square', 'dashed'])
-    expect(badges.map(node => node.textContent)).toEqual(['🐔', '🐮'])
+    expect(badges.map(node => node.textContent)).toEqual(['', ''])
   })
 
   it('does not dress a missing trigger key as "unknown source"', async () => {

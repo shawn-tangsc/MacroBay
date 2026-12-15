@@ -34,20 +34,26 @@ import type { NotificationCopyLanguage } from '../../i18n/notificationCopy'
 import { createNotificationCenterReader } from './notificationCenterRead'
 import type { PosterChannelCapability } from './notificationPosterEvidence'
 import { pruneNotificationRecords } from '../store/notificationRetention'
-import { findActiveDuplicate } from '../runtime/notificationDedupe'
+import { conditionWindowFor, findActiveDuplicate } from '../runtime/notificationDedupe'
 import { planNotificationSubmit } from './notificationSubmitPlan'
 import { countCriticalFactBypassesForCatalog } from './notificationBypassQualification'
-import { rejectionTraceLevel } from '../contracts/notificationSubmitRejection'
 import { reportPersistFailure, traceSubmitFailure } from './notificationSubmitFailureTrace'
 import { pruneNotificationDailyCounters } from './notificationBreaker'
 import { countSameEventToday, foldSuppressedIntoLatest, withCenterForDisruptiveChannels } from './notificationAggregate'
 import { evaluateProducerGate } from './notificationProducerGate'
 import { emitBackoffEvent } from './notificationBackoffEvents'
 import { reportProviderCredentialFlip, type ProviderCredentialSignal } from './notificationCredentialHealth'
+import { findPushSourceAgent } from './notificationPushSource'
 import { pruneNotificationState } from './notificationRuntimePrune'
 import { createNotificationMutationQueue, currentMutationEpoch } from './notificationMutationQueue'
 import { createNotificationStoreCache } from './notificationStoreCache'
 import { decideSubmitQuota } from './notificationSubmitQuota'
+import { discardOverCap } from './notificationDailyCapDiscard'
+import { alarmVarsOf, applyAlarmClearRecords, prepareAlarmTransitions } from './notificationAlarmTransitions'
+import { composeAlarmClearSurface } from './notificationAlarmClearSurface'
+import { applyCopyGate } from './notificationCopyGate'
+import { centerAdmissionFromCatalog } from '../contracts/notificationCenterAdmission'
+import { traceSubmitNotDelivered } from './notificationSubmitOutcomeTrace'
 import {
   normalizeRequestedChannels,
   routeTransientDelivery,
@@ -71,8 +77,6 @@ import {
   resumeIndex,
   unreadStateOf
 } from './notificationRuntimeQuery'
-
-// 文件存储搬到自己的模块（运行时越过 500 行后抽出）；消费方仍从这里取，导入面不变。
 import type { NotificationStorage } from './notificationJsonStorage'
 export { createNotificationJsonStorage, type NotificationStorage } from './notificationJsonStorage'
 
@@ -128,7 +132,7 @@ export type NotificationRuntimeDependencies = {
 }
 
 export function createNotificationRuntime(deps: NotificationRuntimeDependencies) {
-  /** 唯一的「现在」：不可注入的时钟等于不可测的熔断，跨零点会长出一条自己变红的用例。 */
+  /** 唯一的「现在」：不可注入的时钟等于不可测的熔断。 */
   const nowIso = (): string => deps.clock.now().toISOString()
   /** 进程内单调递增的变更版本：订阅方用它丢掉重复/乱序事件，重启后从 1 重新开始即可。 */
   let version = 0
@@ -176,15 +180,7 @@ export function createNotificationRuntime(deps: NotificationRuntimeDependencies)
   /** 新提交路径（契约 §3.2）：规划器回答「变成什么」，这里落库、合并与投递。 */
   async function submitEvent(request: NotificationSubmitRequest): Promise<NotificationSubmitOutcome> {
     const outcome = await traceSubmitFailure(() => decideAndStoreSubmit(request), { eventTypeId: request.eventTypeId, diagnostics: deps.diagnostics, at: nowIso })
-    // 被拒也要留一行痕（2026-11-08）：调用方普遍 `catch {}`，拒收原本三处都查不到。只留痕、不改行为。
-    if (outcome.kind === 'rejected') {
-      deps.diagnostics({
-        code: outcome.reason,
-        level: rejectionTraceLevel(outcome.reason),
-        eventTypeId: request.eventTypeId,
-        at: nowIso()
-      })
-    }
+    traceSubmitNotDelivered(outcome, { diagnostics: deps.diagnostics, eventTypeId: request.eventTypeId, at: nowIso() })
     return outcome
   }
 
@@ -203,7 +199,8 @@ export function createNotificationRuntime(deps: NotificationRuntimeDependencies)
       productIds: deps.productIds,
       diagnostics: deps.diagnostics,
       seenUnclaimedProducers,
-      now
+      now,
+      isAnomaly: centerAdmissionFromCatalog(deps.catalog, request.eventTypeId, request.bodyVariant)
     })
     if (gate.action === 'delegated' && request.producerId !== undefined) {
       return {
@@ -231,9 +228,9 @@ export function createNotificationRuntime(deps: NotificationRuntimeDependencies)
     }
     const first = planNotificationSubmit(planInput)
     if (first.kind === 'rejected') {
-      // 被上限/冷却拦下的那一条不能凭空消失：「今天还出过一次」要落到今天最后那条同事件记录上，
+      // 被冷却拦下的那一条不能凭空消失：「今天还出过一次」要落到今天最后那条同事件记录上，
       // 读者看到「共 N 次」，排障在记录里读到 `lastSuppressedReason`；没有可折叠记录才原样拒收。
-      if (first.outcome.reason === 'daily-limit-reached' || first.outcome.reason === 'minimum-gap-active') {
+      if (first.outcome.reason === 'minimum-gap-active') {
         const folded = foldSuppressedIntoLatest({
           records: state.records,
           eventTypeId: request.eventTypeId,
@@ -247,20 +244,20 @@ export function createNotificationRuntime(deps: NotificationRuntimeDependencies)
             kind: 'merged',
             recordId: folded.record.id,
             occurrenceCount: folded.record.occurrenceCount,
-            mergedEventTypes: folded.record.mergedEventTypes ?? [folded.record.eventTypeId]
+            mergedEventTypes: folded.record.mergedEventTypes ?? [folded.record.eventTypeId],
+            mergedBy: first.outcome.reason
           }
         }
       }
       return first.outcome
     }
 
-    // 合并目标要看窗口：`condition` 事件只在「最近一次更新还在窗口内」时合并，窗口外开新行。
-    const duplicateEntry = deps.catalog?.get(request.eventTypeId)
+    // 合并目标要看时间窗；报警不带窗（报警是状态，窗口会把一条没恢复的报警劈成两条）。
     const duplicate = findActiveDuplicate(
       state.records,
       first.incoming,
       now,
-      duplicateEntry?.dedupeUnit === 'condition' ? duplicateEntry.conditionWindowMs : undefined
+      conditionWindowFor(deps.catalog, request.eventTypeId)
     )
     const plan = duplicate ? planNotificationSubmit({ ...planInput, duplicate }) : first
     if (plan.kind === 'rejected') return plan.outcome
@@ -295,6 +292,7 @@ export function createNotificationRuntime(deps: NotificationRuntimeDependencies)
         recordId: settled.id,
         occurrenceCount: settled.occurrenceCount,
         mergedEventTypes: settled.mergedEventTypes ?? [settled.eventTypeId],
+        mergedBy: 'dedupe-key-matched',
         // 只有严重度升级那一次真的又推了手机；普通合并里旧记录的投递是历史，不是这次的结果。
         ...(next?.record.delivery.push === undefined ? {} : { delivery: { push: next.record.delivery.push } })
       }
@@ -302,22 +300,16 @@ export function createNotificationRuntime(deps: NotificationRuntimeDependencies)
 
     const entry = deps.catalog.get(request.eventTypeId)
     const ownerId = entry?.productId ?? 'platform'
-    // 两套计数（2026-12-01）：会发手机的走手机额度，纯中心的才进中心桶——判据在 `notificationSubmitQuota`。
-    const quota = decideSubmitQuota({ state, request: plan.incoming, record: plan.record, ownerId, now,
-      ...(entry?.channelDailyLimit === undefined ? {} : { channelDailyLimit: entry.channelDailyLimit }) })
+    // 没有按条数挡的额度（2026-12-13 用户两次定）：剩下的只有中心写入的防跑飞熔断，判在 `decideSubmitQuota` 里。
+    const quota = decideSubmitQuota({ state, request: plan.incoming, record: plan.record, ownerId, now })
     const dailyCounters = quota.counters
-    // 折叠第二层：超过当日上限后原文不落库，只留下「今天还出过几条」（T2/T10）。
     if (quota.kind === 'fold') {
-      await persistWithDiagnostics({ ...state, records: quota.records, dailyCounters })
-      notifyChanged()
-      return {
-        kind: 'collapsed',
-        aggregateRecordId: quota.aggregate.id,
-        collapsedCount: quota.aggregate.collapsedCount ?? 1
-      }
+      await discardOverCap({ eventTypeId: request.eventTypeId, used: quota.used, now,
+        persistCounters: () => persistWithDiagnostics({ ...state, dailyCounters }), notifyChanged, diagnostics: deps.diagnostics })
+      return { kind: 'collapsed', collapsedCount: quota.used }
     }
 
-    const record = plan.record
+    const record = applyCopyGate({ record: plan.record, copy: deps.copy, language: (await deps.getLanguage?.()) ?? 'zh-CN', diagnostics: deps.diagnostics, now })
     // 同组两条的存量选择对不上：三面已按「都关」处理，这里补一行诊断——
     // 「都关」看起来跟读者自己关掉一模一样，不记就没人知道少了什么（契约 §5.5）。
     if (plan.surfaceConflict) {
@@ -328,10 +320,15 @@ export function createNotificationRuntime(deps: NotificationRuntimeDependencies)
         recordId: record.id
       })
     }
-    await persistWithDiagnostics({ ...state, records: [record, ...state.records], dailyCounters })
+    const alarmVars = alarmVarsOf(request.dedupeVars)
+    const alarm = prepareAlarmTransitions({ records: state.records, record, vars: alarmVars, catalog: deps.catalog!, diagnostics: deps.diagnostics, now })
+    // 恢复事件与记录插入同一次落库：报警清位不等待投递结果。
+    const alarmRecords = applyAlarmClearRecords({ records: state.records, entry, vars: alarmVars, catalog: deps.catalog!, now })
+    await persistWithDiagnostics({ ...state, records: [record, ...alarmRecords], dailyCounters })
     notifyChanged()
+    const suppression = alarm.suppression
     const delivered = await delivery.deliverNewRecord(record, settings, state.pushBackoff, request.signalSeverity, plan.quietHours,
-      quota.pushSuppressionReason === undefined ? undefined : { reason: quota.pushSuppressionReason, at: now })
+      suppression === undefined ? undefined : { reason: suppression, at: now })
     if (delivered.record !== record || delivered.pushBackoff !== state.pushBackoff) {
       const records = [delivered.record, ...state.records]
       await persistWithDiagnostics({ ...state, records, pushBackoff: delivered.pushBackoff, dailyCounters })
@@ -348,7 +345,8 @@ export function createNotificationRuntime(deps: NotificationRuntimeDependencies)
         await submitEvent({
           eventTypeId: 'platform.desktop.blocked',
           producerId: 'platform',
-          dedupeVars: { builder: 'template', vars: { recordId: record.id } },
+          // 键按天：同一天多次被系统拒，合并成一条带次数（2026-12-11 用户要求），不再一条一条堆。
+          dedupeVars: { builder: 'template', vars: { date: now.slice(0, 10) } },
           rendered: blockedCopy,
           actions: [],
           occurredAt: now
@@ -380,7 +378,6 @@ export function createNotificationRuntime(deps: NotificationRuntimeDependencies)
     return { ...plan.outcome, suppressedLevels, delivery: delivered.record.delivery }
   }
 
-  /** P4a/P4b 的提交点：抽出到 `notificationCredentialHealth.ts`，这里只接线。 */
   const reportProviderCredential = (input: ProviderCredentialSignal) => reportProviderCredentialFlip(input, { load, persistWithDiagnostics, notifyChanged, submit: submitEvent, now: nowIso })
 
   // 两个面（设置面 / 投递面）的装配搬到 `notificationRuntimeSurfaces.ts`：这里只留接线一条。
@@ -420,19 +417,22 @@ export function createNotificationRuntime(deps: NotificationRuntimeDependencies)
 
     ...composeRedeliverSurface({ getSettings: deps.getSettings, resolveContent: (record) => delivery.resolveContent(record), pushHook: deps.deliveryHooks?.push, now: nowIso, load, exclusive, persistWithDiagnostics, notifyChanged, diagnostics: deps.diagnostics, resolvePushChannels: deps.resolvePushChannels ?? (async () => NO_PUSH_CHANNELS) }),
 
+    /** 「这条推送是谁发的」：手机回复某条推送用它找回来源角色；查不到返回 null（不猜）。 */
+    async readPushSource(input: { channelId: string; providerMessageId: string; language?: 'zh-CN' | 'en-US' }) {
+      const state = await load()
+      return findPushSourceAgent({ records: state.records, ...input })
+    },
+
     async initialize(): Promise<void> {
       await load()
     },
 
-    /** 保留期清理（实现见 `notificationRuntimePrune.ts`）：只剪记录与计数桶，不碰判定状态。 */
+    /** 保留期清理：只剪记录与计数桶。 */
     prune(): Promise<{ removedRecords: number; removedCounters: number }> {
       return pruneNotificationState({ load, retentionDays: async () => (await deps.getSettings()).retentionDays, persist, notifyChanged, exclusive, now: nowIso })
     },
 
     /**
-     * 用户手动自检专用：**不占当日写入额度**。绕过口只在这里，
-     * 公开的 `submit()` 没有参数能让产品线传进来——不是“不该传”，是没有地方传。
-     */
     /**
      * 测试通知：走**完整投递链路**并把每次投递的结果一起交回。
      *
@@ -461,6 +461,7 @@ export function createNotificationRuntime(deps: NotificationRuntimeDependencies)
       }, 'self-test')
     },
 
+    ...composeAlarmClearSurface({ load, exclusive, persistWithDiagnostics, notifyChanged, catalog: deps.catalog ?? { get: () => undefined }, now: nowIso }),
     ...composeNotificationReadSurface({
       load,
       exclusive,
@@ -470,6 +471,7 @@ export function createNotificationRuntime(deps: NotificationRuntimeDependencies)
       nowIso,
       centerItem,
       resolveContent: (record, language) => delivery.resolveContent(record, language),
+      isAdmitted: (record) => centerAdmissionFromCatalog(deps.catalog, record.eventTypeId),
       ...(deps.getLanguage === undefined ? {} : { getLanguage: () => deps.getLanguage!() }),
       ...(deps.readDesktopPermission === undefined
         ? {}

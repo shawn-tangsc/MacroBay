@@ -27,6 +27,7 @@ export function createAgentTaskJobBridge(deps: AgentTaskJobBridgeDependencies): 
 
   return {
     async startTaskRun(input) {
+      // 用户在任务页点的「立即运行」：不受启动静默窗限制。
       const run = await deps.jobRuntime.enqueueDefinition({
         id: `platform.agent.task.${input.runLogId}`,
         owner: 'platform',
@@ -45,7 +46,7 @@ export function createAgentTaskJobBridge(deps: AgentTaskJobBridgeDependencies): 
         concurrencyKey: `platform.agent.task.${input.taskId}`,
         timeoutMs: toTimeoutMs(input.timeoutMinutes),
         redact: redactAgentTaskJobPayload
-      })
+      }, { bypassStartupQuiet: true })
 
       return {
         jobRunId: run.id,

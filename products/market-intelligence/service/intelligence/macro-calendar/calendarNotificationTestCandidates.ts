@@ -1,5 +1,5 @@
-import { calendarReminderRemainingMinutes, selectCalendarReminderCandidates } from './calendarEventReminderScan'
-import type { CalendarReminderEvent } from './calendarEventReminderScan'
+import { calendarBroadcastRemainingMinutes, selectCalendarReleaseBroadcasts } from './calendarReleaseBroadcast'
+import type { CalendarBroadcastEvent as CalendarReminderEvent } from './calendarReleaseBroadcast'
 import type { CalendarReminderImportance, CalendarReminderSettings } from '../../../contracts/calendarEventReminder'
 
 /**
@@ -111,7 +111,7 @@ export const CALENDAR_TEST_FALLBACK_WINDOW_MS = 12 * 3_600_000
  *   `queryMonth` 抛错或 `state === 'unavailable'` → `unreadable`；都不许用空数组顶替。
  * - `now`：调用方的现在，ISO 8601。本模块只按 UTC 比时刻，格式化由上层做。
  *
- * 候选判定**复用** `selectCalendarReminderCandidates`
+ * 候选判定**复用** `selectCalendarReleaseBroadcasts`
  * （`calendarEventReminderScan.ts:59`）：窗口、已开始、重要性都在那一处定义，
  * 这里不写第二份口径；`remainingMinutes` 也直接取它的结果。
  */
@@ -127,14 +127,18 @@ export function calendarUpcomingTestCandidate(input: Readonly<{
   const nowMs = Date.parse(input.now)
   if (!Number.isFinite(nowMs)) return Object.freeze({ kind: 'unreadable' as const })
 
-  const { candidates } = selectCalendarReminderCandidates({ events: input.events, settings: input.settings, now: input.now })
+  const { candidates } = selectCalendarReleaseBroadcasts({ events: input.events, settings: input.settings, now: input.now })
   const inWindow = [...candidates]
     .filter((candidate) => Date.parse(candidate.scheduledAt) - nowMs <= CALENDAR_TEST_FALLBACK_WINDOW_MS)
     .sort((left, right) => Date.parse(left.scheduledAt) - Date.parse(right.scheduledAt))
   const first = inWindow[0]
   if (first) {
-    return Object.freeze({ kind: 'reminder' as const, eventKey: first.eventKey, title: first.title,
-      scheduledAt: first.scheduledAt, importance: first.importance, remainingMinutes: first.remainingMinutes })
+    // 候选现在是一整批（同一发布时刻）：样例取第一条对象的名字，重要性回原事件取。
+    const primary = first.items[0]
+    return Object.freeze({ kind: 'reminder' as const, eventKey: primary?.eventKey ?? 'release',
+      title: primary?.title ?? '', scheduledAt: first.scheduledAt, remainingMinutes: first.remainingMinutes,
+      ...(primary === undefined || sourceEventOf(input.events, primary.eventKey)?.importance === undefined
+        ? {} : { importance: sourceEventOf(input.events, primary.eventKey)!.importance }) })
   }
 
   // 没有候选：退到最近的一条未来事件，并把它的真实时间交出去。
@@ -146,7 +150,7 @@ export function calendarUpcomingTestCandidate(input: Readonly<{
   if (!nearest) return Object.freeze({ kind: 'none-upcoming' as const })
   return Object.freeze({ kind: 'nearest-future' as const, eventKey: nearest.event.eventKey, title: nearest.event.title,
     scheduledAt: nearest.event.scheduledAt, importance: nearest.event.importance,
-    minutesUntil: calendarReminderRemainingMinutes(nearest.scheduledMs, nowMs) })
+    minutesUntil: calendarBroadcastRemainingMinutes(nearest.scheduledMs, nowMs) })
 }
 
 /**
@@ -176,4 +180,12 @@ export function calendarLandedTestCandidate(input: Readonly<{
   return Object.freeze({ kind: 'landed' as const, eventKey: latest.event.eventKey, title: latest.event.title,
     scheduledAt: latest.event.scheduledAt, importance: latest.event.importance,
     actual: latest.event.actual!.displayValue })
+}
+
+/** 候选只带播报需要的三样，重要性要回原事件取——不在这里另存一份。 */
+function sourceEventOf(
+  events: readonly CalendarReminderEvent[],
+  eventKey: string
+): CalendarReminderEvent | undefined {
+  return events.find((event) => event.eventKey === eventKey)
 }

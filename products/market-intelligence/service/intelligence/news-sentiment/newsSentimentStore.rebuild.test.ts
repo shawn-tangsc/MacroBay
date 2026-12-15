@@ -83,7 +83,8 @@ describe('rebuildNewsSentimentStorage', () => {
     expect(readFileSync(filePath, 'utf8')).toBe(originalBytes)
     expect(corruptCopies(filePath)).toEqual([])
     // 仍然打不开：没有在没保住原件的情况下建出新库。
-    expect(() => openNewsSentimentDatabase(filePath)).toThrow('news-sentiment-storage-unavailable')
+    // 损坏文件（复制现场失败）仍然报「损坏」，不报笼统的「打不开」。
+    expect(() => openNewsSentimentDatabase(filePath)).toThrow('news-sentiment-storage-corrupt')
     expect(existsSync(filePath)).toBe(true)
   })
 

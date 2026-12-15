@@ -276,7 +276,8 @@ function modelFacts(facts: readonly AgentFact[], map: AnalysisReferenceMap, lang
       observedAt: fact.observedAt,
       asOf: fact.asOf,
       freshness: fact.freshness,
-      confidence: fact.confidence,
+      // 缺席就不给这个字段：给 `undefined` 会让提示词里出现一个空档，模型会当成 0。
+      ...(fact.confidence === undefined ? {} : { confidence: fact.confidence }),
       comparability: readableAnalysisName(analysisModelVocabulary, 'comparability', fact.comparability),
       /**
        * 这条事实能不能进 `marketReaction`，逐条标出来，判据就是校验器用的那一个

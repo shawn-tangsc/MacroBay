@@ -13,6 +13,13 @@ export type NotificationDiagnosticsEntry = {
     | 'unclaimed-producer'
     | 'claim-never-registered'
     /**
+     * **产品自有、平台照发**（2026-12-08）：这个 producerId 由产品登记归属，但投递仍由平台做。
+     *
+     * 它不是问题，是**事实**：读者要能从日志里读出「这条事件没被让渡、平台仍然代发」，
+     * 而不是看到一条含糊的 `unclaimed-producer` 就去补 claim——补了会把真实失败通知吞掉。
+     */
+    | 'platform-delivers-for-product'
+    /**
      * 这一侧**只剩一种文案失败**（契约 v2.56 收窄）：按挑选顺序挑不出可发的成品——
      * 两份都没有、或选中的那一段里有裸键 / 花括号 / 内部 id / 指向本条通知的动作词（平台**只拦不改**）。
      *
@@ -20,6 +27,16 @@ export type NotificationDiagnosticsEntry = {
      * 建一个永远没有实例的码比没有更糟；产品侧的留痕由产品自己打日志。
      */
     | 'copy-unresolved'
+    /**
+     * **推送体到底拿了哪一份文案**（2026-12-07）：自动推送在手机上显示成「有一条新通知」，
+     * 而库里 `rendered` 是完整的（用户第三次报同一症状）。`copy-unresolved` 只说「降级了」，
+     * 说不了「降级前挑到了哪一版、被哪条规矩拦下」——这行把两者补齐。
+     *
+     * 只在**这一条会走手机**（`appliedLevels` 含 `channel`）时记：中心/桌面读到同一份内容，
+     * 每条记录都记会把真故障淹掉。`titlePreview` / `bodyPreview` 各截 40 字，只为对账，
+     * 不是读者文案，也不含凭据与路径。
+     */
+    | 'push-payload'
     /**
      * 动作标签解析不到，这条动作因此**不渲染**（v2.58）。带记录 id、动作 id 与键名，**不带句子**。
      *
@@ -38,6 +55,14 @@ export type NotificationDiagnosticsEntry = {
     | 'push-hook-missing'
     /** 推送**没有派生入口**（`resolvePushChannel` 缺席）：装配漏了这根线（2026-11-08 事故的形态）。 */
     | 'push-resolver-missing'
+    /**
+     * 手机这一跳的**逐通道结果**（2026-12-08）：成功也要有一行。
+     *
+     * 由来：一次分析结论投递成功、库里 `delivery.push` 有回执，但日志里一个字都没有，
+     * 排障只能靠翻库——「发出去了」和「根本没发」在终端的观感是一样的。
+     * 每次推送**每个目标通道一行**；没发出去的（事件关、无目标、退避中）也各一行并带原因。
+     */
+    | 'push-delivery'
     /** 0 条通道：`channels.list()` 里就一条都没有——配置事实，不是瞬时失败。 */
     | 'push-target-none'
     /** 有通道、但没有一条是 `runtime-ready`：带状态直方图，说清「卡在哪种状态」。 */
@@ -64,6 +89,18 @@ export type NotificationDiagnosticsEntry = {
      * 补救动作也不同（前者看那次提交，后者只能重启）。
      */
     | 'mutation-queue-stuck'
+    /**
+     * 提交**成功但没有发任何东西**（2026-12-09）：`merged`＝去重键命中已有记录（不新建、不重推），
+     * `collapsed`＝当日写入额度用完（原文不落库，只更新聚合）。两条按契约都不重推，
+     * 但「按设计不发」必须可查——否则读者问「为什么没收到」时手里只有一句「提交成功了」。
+     */
+    /**
+     * 从属报警被根源压住、**只压上送**（2026-12-11 遥信模型）：记录仍进中心列表，
+     * 读者能看到全貌；只是不推手机/桌面。`reason` 里带根源报警 id，便于回答「为什么没上手机」。
+     */
+    | 'alarm-suppressed'
+    | 'submit-merged'
+    | 'submit-collapsed'
     /** 提交被拒（`rejected`）**沿用拒绝码本身**，不发明第二个码：原因就是这行痕要回答的问题。 */
     | NotificationSubmitRejectionReason
   eventTypeId?: string
@@ -82,6 +119,11 @@ export type NotificationDiagnosticsEntry = {
   language?: 'zh-CN' | 'en-US'
   /** 条数（这几种伤病都用它，不含通道名与凭据）。 */
   count?: number
+  /** `push-delivery` 用：哪条通道、这一跳的结局（`sent-accepted` / `failed` / `queued`）。 */
+  channelId?: string
+  state?: string
+  /** `push-delivery` 用：通道给的上游受理凭据（与记录里 `channels[].attemptId` 同一份）。 */
+  attemptId?: string
   /**
    * `mutation-queue-stuck` 用：**哪一条操作**。`queue-watchdog` 记卡住的那条（队头）；
    * `queued-operation-timeout` 记被拒的那个调用方。
@@ -95,6 +137,23 @@ export type NotificationDiagnosticsEntry = {
   waitedMs?: number
   /** `push-target-not-ready` 用：**按状态**的通道条数（`{ 'runtime-ready': 0, 'credential-missing': 1 }`）。 */
   states?: Readonly<Record<string, number>>
+  /** `push-payload` 用：这份推送体取自记录自己的成品（`rendered`）还是兜底句。 */
+  source?: 'rendered' | 'fallback'
+  /** `push-payload` 用：实际挑中的是哪一版；没挑中任何一版时不写。 */
+  pickedLanguage?: 'zh-CN' | 'en-US'
+  /** `push-payload` 用：成品被哪条规矩判成不可发（`undefined`＝没被拦）。 */
+  /**
+   * 这条推送体的**可疑点**（`empty` / `placeholder` / `key-only` / `action-directive`）。
+   *
+   * **只作诊断，不改变发送**（Chief 2026-12-07「投递层零审查」）：命中也照样原文发出，
+   * 检查与 fail-fast 在组装端（构建器产出后立即校验），投递层只负责把这份字交到读者手里。
+   * 有它，上游才知道自己的文案病在哪；没有它，就只能看到「读者收到一句话」。
+   */
+  blockedBy?: 'empty' | 'placeholder' | 'key-only' | 'action-directive'
+  /** `push-payload` 用：标题前 40 字（对账用，不是读者文案）。 */
+  titlePreview?: string
+  /** `push-payload` 用：正文前 40 字（同上）。 */
+  bodyPreview?: string
   /** 只有「提交被拒」这一支自带档位（同一出口要记 `error` 与 `info`，规则见 `rejectionTraceLevel`）；其它码由装配层定。 */
   level?: 'info' | 'warn' | 'error'
   at: string

@@ -71,11 +71,17 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
+      # Electron 42 起 `electron` 包不再在 postinstall 下载二进制（RFC #22），改成首次运行按需下载，
+      # 所以 install 之后 node_modules/electron/dist 是空的；打包前必须显式装一次，否则
+      # electron-builder 找不到 Electron.app，三个作业都会在打包那一步挂。
+      - name: Install the Electron binary
+        run: pnpm exec install-electron
+
       # The root tsconfig covers the product sources too: peak RSS 2.8 GB, while Node sizes its
       # default heap from the runner's available memory (~2 GB) and tsc aborts with SIGABRT.
       - name: Typecheck
         env:
-          NODE_OPTIONS: --max-old-space-size=4096
+          NODE_OPTIONS: --max-old-space-size=8192
         run: pnpm typecheck
 
       - name: Build
@@ -83,6 +89,12 @@ jobs:
 
       # 打包前写 build-info.json：产物必须能反查提交与 tag，这条不依赖 Actions 页面留存。
       # `--require-clean`：带未提交改动打出的包，commit 记的是 HEAD，但构建用的不是它，发布通道直接红。
+
+      # 团队形态（ds-bot）随包带：先 stage 到 build/，electron-builder 的 extraResources 再带进产物。
+      # 它自己的依赖必须嵌套（与 DSH 同一条理由），脚本里当场核结构、许可与体积。
+      - name: Stage bundled ds-bot
+        run: pnpm stage:bypass-dsbot
+
       - name: Write build info
         env:
           BUILD_PLATFORM: darwin
@@ -91,6 +103,12 @@ jobs:
 
       - name: Package macOS dmg
         run: pnpm exec electron-builder --mac dmg --arm64 --publish never
+
+      # 「产品内置」必须能在产物里指出来：包里没有它，就说明 stage 或 extraResources 断了。
+      - name: Assert the packaged app carries ds-bot
+        run: |
+          test -f release/mac*/MacroBay.app/Contents/Resources/bypass-dsh/ds-bot/node_modules/ds-bot/package.json
+          du -sh release/mac*/MacroBay.app/Contents/Resources/bypass-dsh/ds-bot
 
       - name: Verify the disk image
         run: hdiutil verify release/*.dmg
@@ -159,15 +177,27 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
+      # Electron 42 起 `electron` 包不再在 postinstall 下载二进制（RFC #22），改成首次运行按需下载，
+      # 所以 install 之后 node_modules/electron/dist 是空的；打包前必须显式装一次，否则
+      # electron-builder 找不到 Electron.app，三个作业都会在打包那一步挂。
+      - name: Install the Electron binary
+        run: pnpm exec install-electron
+
       # The root tsconfig covers the product sources too: peak RSS 2.8 GB, while Node sizes its
       # default heap from the runner's available memory (~2 GB) and tsc aborts with SIGABRT.
       - name: Typecheck
         env:
-          NODE_OPTIONS: --max-old-space-size=4096
+          NODE_OPTIONS: --max-old-space-size=8192
         run: pnpm typecheck
 
       - name: Build
         run: pnpm build
+
+
+      # 团队形态（ds-bot）随包带：先 stage 到 build/，electron-builder 的 extraResources 再带进产物。
+      # 它自己的依赖必须嵌套（与 DSH 同一条理由），脚本里当场核结构、许可与体积。
+      - name: Stage bundled ds-bot
+        run: pnpm stage:bypass-dsbot
 
       - name: Write build info
         env:
@@ -177,6 +207,12 @@ jobs:
 
       - name: Package macOS dmg
         run: pnpm exec electron-builder --mac dmg --x64 --publish never
+
+      # 「产品内置」必须能在产物里指出来：包里没有它，就说明 stage 或 extraResources 断了。
+      - name: Assert the packaged app carries ds-bot
+        run: |
+          test -f release/mac*/MacroBay.app/Contents/Resources/bypass-dsh/ds-bot/node_modules/ds-bot/package.json
+          du -sh release/mac*/MacroBay.app/Contents/Resources/bypass-dsh/ds-bot
 
       - name: Verify the disk image
         run: hdiutil verify release/MacroBay-x64.dmg
@@ -230,11 +266,17 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
+      # Electron 42 起 `electron` 包不再在 postinstall 下载二进制（RFC #22），改成首次运行按需下载，
+      # 所以 install 之后 node_modules/electron/dist 是空的；打包前必须显式装一次，否则
+      # electron-builder 找不到 Electron.app，三个作业都会在打包那一步挂。
+      - name: Install the Electron binary
+        run: pnpm exec install-electron
+
       # The root tsconfig covers the product sources too: peak RSS 2.8 GB, while Node sizes its
       # default heap from the runner's available memory (~2 GB) and tsc aborts with SIGABRT.
       - name: Typecheck
         env:
-          NODE_OPTIONS: --max-old-space-size=4096
+          NODE_OPTIONS: --max-old-space-size=8192
         run: pnpm typecheck
 
       - name: Build
@@ -244,6 +286,12 @@ jobs:
       - name: Assert an x64 runner
         run: node -e "if (process.arch !== 'x64') { throw new Error('expected an x64 runner, got ' + process.arch) }"
 
+
+      # 团队形态（ds-bot）随包带：先 stage 到 build/，electron-builder 的 extraResources 再带进产物。
+      # 它自己的依赖必须嵌套（与 DSH 同一条理由），脚本里当场核结构、许可与体积。
+      - name: Stage bundled ds-bot
+        run: pnpm stage:bypass-dsbot
+
       - name: Write build info
         env:
           BUILD_PLATFORM: win32
@@ -252,6 +300,11 @@ jobs:
 
       - name: Package Windows installer
         run: pnpm exec electron-builder --win --x64 --publish never
+
+      - name: Assert the packaged app carries ds-bot
+        shell: pwsh
+        run: |
+          if (-not (Test-Path 'release/win-unpacked/resources/bypass-dsh/ds-bot/node_modules/ds-bot/package.json')) { throw 'packaged app is missing bypass-dsh/ds-bot' }
 
       - name: Assert stable artifact names
         shell: pwsh

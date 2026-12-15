@@ -56,6 +56,19 @@ function imageInput(caption = '日报 *重点*') {
 }
 
 describe('telegram sendPhoto', () => {
+  /**
+   * 没有 provider message id 就不是「已送达」：那意味着我们连「这条进了哪个会话」都指不出来。
+   * Telegram 正常总回 message_id；网关变体可能不回——那种情况只能是「发出去了、未确认」，
+   * 写成 sent-accepted 就是 2026-12-04「回执说收到、手上什么都没有」的同一类错。
+   */
+  it('accepted upload without a provider message id is unconfirmed, not delivered', async () => {
+    const { fetch } = fakeFetch([{ status: 200, body: { ok: true, result: {} } }])
+    const { transport } = transportWith(fetch)
+
+    await expect(transport.sendImage(imageInput())).resolves.toEqual({ kind: 'unknown-after-send' })
+  })
+
+
   it('posts the bytes as a photo part with the caption in the same message', async () => {
     const { fetch, calls } = fakeFetch([{ status: 200, body: { ok: true, result: { message_id: 4242 } } }])
     const { transport } = transportWith(fetch)
@@ -63,7 +76,7 @@ describe('telegram sendPhoto', () => {
     expect(transport.supportsImage('channel-a')).toBe(true)
     const result = await transport.sendImage(imageInput())
 
-    expect(result).toEqual({ kind: 'delivered', detail: '{"telegramMessageId":4242}' })
+    expect(result).toEqual({ kind: 'delivered', detail: '{"telegramMessageId":4242}', providerMessageId: '4242' })
     expect(calls[0].url).toContain('/sendPhoto')
     const form = calls[0].form
     expect(form).not.toBeNull()
@@ -136,10 +149,10 @@ describe('delivery router with one table for both kinds', () => {
   })
 
   it('keeps the text path on the same instance unchanged', async () => {
-    const instance = router(fakeFetch([{ status: 200, body: { ok: true, result: true } }]).fetch)
+    const instance = router(fakeFetch([{ status: 200, body: { ok: true, result: { message_id: 450 } } }]).fetch)
     await expect(instance.send({
       channelId: 'channel-a', providerConversationKey: 'telegram:chat:819234567', text: 'hi', idempotencyKey: 'k'
-    })).resolves.toEqual({ kind: 'delivered' })
+    })).resolves.toEqual({ kind: 'delivered', detail: '{"telegramMessageId":450}', providerMessageId: '450' })
     // 同一个实例同时有两个接口：这就是「不开第二张路由表」的可执行判据。
     expect(typeof instance.send).toBe('function')
     expect(typeof instance.sendImage).toBe('function')

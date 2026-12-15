@@ -82,6 +82,57 @@ describe('option skew runtime', () => {
     expect(points[0]).toMatchObject({ day: '2026-11-22', putIv25: 62.7, callIv25: 56, tenorDays: 30 })
   })
 
+  it('writes DVOL in the same round and lets a DVOL failure leave the skew round alone', async () => {
+    const { store, points } = memoryStore()
+    const written: string[] = []
+    const dvol = {
+      client: {
+        fetchDvol: async (nowMs: number) => ({
+          state: 'available' as const,
+          readings: [
+            { index: 'BTC' as const, value: 68.37, observedAt: new Date(nowMs).toISOString() },
+            { index: 'ETH' as const, value: 74.89, observedAt: new Date(nowMs).toISOString() }
+          ],
+          missing: [] as const,
+          observedAt: new Date(nowMs).toISOString()
+        })
+      },
+      store: {
+        load: async () => undefined,
+        readLatest: () => undefined,
+        recordSnapshot: async (snapshot: { readings: readonly { index: string }[] }) => { written.push(...snapshot.readings.map(reading => reading.index)) },
+        recordFailure: async () => { written.push('failed') },
+        readState: () => ({ schemaVersion: 1 as const, points: [], consecutiveFailures: 0 })
+      }
+    }
+    const runtime = createOptionSkewRuntime({
+      jobRuntime: jobRuntimeStub() as never,
+      store,
+      client: clientReturning(availableSnapshot(buildOptionSkewChainFixture(), new Date(NOW_MS).toISOString())),
+      isEnabled: async () => true,
+      dvol
+    })
+    expect(await runtime.run(NOW_MS)).toMatchObject({ state: 'recorded' })
+    expect(points).toHaveLength(1)
+    expect(written).toEqual(['BTC', 'ETH'])
+  })
+
+  it('keeps the skew point when the DVOL fetch explodes', async () => {
+    const { store, points } = memoryStore()
+    const runtime = createOptionSkewRuntime({
+      jobRuntime: jobRuntimeStub() as never,
+      store,
+      client: clientReturning(availableSnapshot(buildOptionSkewChainFixture(), new Date(NOW_MS).toISOString())),
+      isEnabled: async () => true,
+      dvol: {
+        client: { fetchDvol: async () => { throw new Error('boom') } },
+        store: { load: async () => undefined, readLatest: () => undefined, recordSnapshot: async () => undefined, recordFailure: async () => undefined, readState: () => ({ schemaVersion: 1 as const, points: [], consecutiveFailures: 0 }) }
+      }
+    })
+    expect(await runtime.run(NOW_MS)).toMatchObject({ state: 'recorded' })
+    expect(points).toHaveLength(1)
+  })
+
   it('does nothing while the reader has the source switched off', async () => {
     const { store, points } = memoryStore()
     const fetchChain = vi.fn()

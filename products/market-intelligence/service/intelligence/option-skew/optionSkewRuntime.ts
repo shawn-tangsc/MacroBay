@@ -2,6 +2,8 @@ import type { JobRuntime } from '@platform/jobs'
 
 import { computeOptionSkew } from './optionSkewCalculator'
 import type { DeribitChainSnapshot, DeribitOptionsClient } from './deribitOptionsClient'
+import type { DeribitDvolClient } from './deribitDvolClient'
+import type { DvolPointStore } from './deribitDvolStore'
 import type { OptionSkewPointStore } from './optionSkewPointStore'
 import { optionSkewPolicy, utcDayOf, type OptionSkewPoint, type OptionSkewStoreState } from './optionSkewPolicy'
 import { aggregateOptionsExpiries, aggregateOptionsExpiryDays, readOptionsExpirySourceMonths, type OptionsExpiryPeriodRow, type OptionsExpiryRoundSummary, type OptionsExpirySnapshot, type OptionsExpirySourceMonth } from '../macro-calendar/options-expiry/optionsExpiryAggregator'
@@ -47,6 +49,11 @@ export function createOptionSkewRuntime(deps: {
   now?: () => string
   log?: (entry: Readonly<{ level: 'info' | 'warn'; message: string }>) => void
   /**
+   * DVOL（用户 2026-12-13）：与偏斜同一个 Deribit 通道、同一轮采集。任一腿读不到只记失败，
+   * **不许连累偏斜那一轮**——两张卡共用一次采集，一条腿断不是整轮失败。
+   */
+  dvol?: Readonly<{ client: DeribitDvolClient; store: DvolPointStore }>
+  /**
    * 到期规模快照的写入口（R46 §5）：**同一轮采集顺手算**，不额外拉链、不加作业。
    * 不注入就不写——偏斜卡不依赖它，测试与只读装配可以只要偏斜。
    */
@@ -73,6 +80,7 @@ export function createOptionSkewRuntime(deps: {
   async function run(nowMs?: number): Promise<OptionSkewRunResult> {
     if (!(await enabled())) return { state: 'disabled' }
     const at = nowMs === undefined ? now() : new Date(nowMs).toISOString()
+    await collectDvol(at)
     const snapshot = await deps.client.fetchChain(Date.parse(at))
     if (snapshot.state === 'unavailable') {
       // 抓失败：偏斜与到期规模两边都算「这一轮没采到」。
@@ -113,6 +121,24 @@ export function createOptionSkewRuntime(deps: {
     }
     await deps.store.recordPoint(point)
     return { state: 'recorded', day: point.day, riskReversal: point.riskReversal }
+  }
+
+  /** DVOL 这一轮：读到了写日点，读不到只记失败；任何异常都不外抛。 */
+  async function collectDvol(at: string): Promise<void> {
+    const dvol = deps.dvol
+    if (dvol === undefined) return
+    try {
+      const snapshot = await dvol.client.fetchDvol(Date.parse(at))
+      if (snapshot.state === 'available') {
+        await dvol.store.recordSnapshot(snapshot)
+        return
+      }
+      await dvol.store.recordFailure({ at, failureCode: snapshot.failureCode })
+      log({ level: 'warn', message: `DVOL fetch failed: ${snapshot.failureCode}.` })
+    } catch {
+      // 存储写失败也是「这一轮没落成」：记一条日志，别把偏斜那一轮带红。
+      log({ level: 'warn', message: 'DVOL round failed to persist.' })
+    }
   }
 
   function recordExpiries(snapshot: Extract<DeribitChainSnapshot, { state: 'available' }>): void {

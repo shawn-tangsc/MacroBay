@@ -19,6 +19,10 @@ export type CalendarInterpretationEventFacts = Readonly<{
   actual?: string
   previous?: string
   consensus?: string
+  /** 原始数值（展示串按精度取整之前的那一位）；没有就不带，不拿展示串反推一个。 */
+  actualNumber?: number
+  previousNumber?: number
+  consensusNumber?: number
   /** 来源名（`BLS` / `BEA` / `Fed`）。 */
   source: string
 }>
@@ -31,6 +35,14 @@ export type CalendarInterpretationHistoryRow = Readonly<{
 }>
 
 export type CalendarInterpretationEnvelope = Readonly<{
+  /**
+   * 原始数值（源给的、未按展示精度取整的那一位），只用于「正文引用的数有没有出处」。
+   *
+   * 2026-12-09 用户报的那类：「快照原始值是 76.43，展示串印成 76.4%，模型写 76.43 被判编造」。
+   * 展示串是给读者看的，出处应当以原始值为准；两样都在，判据才既能接受 76.43 也能接受 76.4。
+   * 缺席＝这条没有原始值（真实情况），不补 0。
+   */
+  numeric?: Readonly<{ actual?: number; consensus?: number; previous?: number }>
   event: Readonly<{
     key: string; title: string; country: string; importance: 'high' | 'medium' | 'low'
     period: string; releaseDate: string; releaseTime?: string; source: string
@@ -53,6 +65,11 @@ export function buildCalendarInterpretationEnvelope(input: Readonly<{
     ...(event.previous === undefined ? {} : { previous: event.previous }),
     ...(event.consensus === undefined ? {} : { consensus: event.consensus })
   }
+  const numeric = {
+    ...(event.actualNumber === undefined ? {} : { actual: event.actualNumber }),
+    ...(event.consensusNumber === undefined ? {} : { consensus: event.consensusNumber }),
+    ...(event.previousNumber === undefined ? {} : { previous: event.previousNumber })
+  }
   const history = input.history
     .filter((row) => row.actual !== undefined || row.previous !== undefined)
     .slice(0, calendarInterpretationHistoryLimit)
@@ -69,6 +86,8 @@ export function buildCalendarInterpretationEnvelope(input: Readonly<{
       source: event.source
     },
     values,
+    ...(numeric.actual === undefined && numeric.consensus === undefined && numeric.previous === undefined
+      ? {} : { numeric }),
     ...(history.length === 0 ? {} : { history })
   }
   return {
@@ -89,24 +108,39 @@ export function buildCalendarInterpretationEnvelope(input: Readonly<{
 export type CalendarInterpretationLocale = 'zh-CN' | 'en-US'
 
 /**
- * 提示词只写要求，不写「遇到这些说法就判红」的句式清单（AGENTS.md「Constraining AI Output」）：
- * 事实由 `interpretationCitesOnlyEnvelopeNumbers` 在出模型之后校验，措辞交给模型。
+ * 给写解读那只 bot 的**任务消息**（用户 2026-12-15：解读改走 DSH 丑牛）。
+ *
+ * 只放三样：**任务**（解读哪条发布）、**冻结读数**（信封 JSON，唯一事实来源）、
+ * **交付形状**（纯文本、语言、事件名 · 期次）。
+ *
+ * **不写人设、不写写法**（用户 2026-12-06、Chief 2026-12-15）：从前的版本把「写 2 到 3 句、
+ * 第 (3) 点必须写 what to watch next」写死在这里，等于用产品侧的一套写法压住每一只 bot，
+ * 与它自己的 skill（`ox-macro-event-analysis` / `calendar-broadcast`）打架。已删。
+ *
+ * 两条消息：第一条是任务与交付形状，第二条是**纯 JSON 信封**（不掺一句话，取数的人可以直接
+ * `JSON.parse`）。DSH 那一层把两条拼成一次发言发给 bot，不另讲一套格式。
  */
-export function calendarInterpretationMessages(
+export function calendarInterpretationTaskMessages(
   envelope: CalendarInterpretationEnvelope,
   locale: CalendarInterpretationLocale
-): readonly Readonly<{ role: 'system' | 'user'; content: string }>[] {
-  const language = locale === 'en-US' ? 'English' : 'Simplified Chinese'
+): readonly Readonly<{ role: 'user'; content: string }>[] {
+  const { title, period } = envelope.event
+  const subject = period.trim() === '' ? title : `${title} · ${period}`
+  const header = locale === 'en-US'
+    ? [
+      'Task: interpret this macro data release for a reader of a market-intelligence app.',
+      `Event: ${subject}`,
+      'Deliverable: the body only — plain text, English, no markdown, no heading, no commentary.',
+      'The frozen readings below are the only source of facts.'
+    ].join('\n')
+    : [
+      '任务：给一位市场情报读者解读这条宏观发布。',
+      `事件：${subject}`,
+      '交付：只给正文——纯文本，简体中文，不带 markdown、不带标题与前后说明。',
+      '下面这份冻结读数是唯一事实来源。'
+    ].join('\n')
   return [
-    {
-      role: 'system',
-      content: [
-        `You explain one macroeconomic data release to a reader of a market-intelligence app. Write in ${language}.`,
-        'Use only the facts inside the JSON snapshot the user provides. Every number you mention must appear verbatim in that snapshot; never compute a new number, never recall outside facts, never mention other releases.',
-        'Write 2 to 3 sentences: (1) what this reading says, (2) what it means against the expectation and the previous reading, (3) what to watch next. If the snapshot has no expectation, do not imply one.',
-        'Return JSON only, shaped {"text":"..."}, with no markdown and no commentary.'
-      ].join(' ')
-    },
+    { role: 'user', content: header },
     { role: 'user', content: JSON.stringify(envelope) }
   ]
 }

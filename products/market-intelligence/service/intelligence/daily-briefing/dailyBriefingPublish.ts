@@ -58,8 +58,11 @@ export async function publishDailyBriefingEdition(input: Readonly<{
     const recordedFailure = editorialFailure !== undefined && editorialFailure !== 'editorial-disabled' ? editorialFailure : undefined
     const settled = attempts.build(recordedFailure ? 'failed' : 'succeeded', traced.provenance.generationTrace?.finishedAt ?? input.now(), {
       ...(recordedFailure ? { failureCode: recordedFailure } : {}),
-      // 只有失败才把阶段表写进尝试记录：成功的版次原本不带，别在这一笔里改变它的形状。
-      ...(recordedFailure && traced.provenance.generationTrace ? { trace: traced.provenance.generationTrace } : {})
+      // 失败照旧带阶段表；成功版次只有**走了 DSH** 时才带（用户 2026-12-06：成功那期也要能追到是哪个
+      // run，否则只能翻会话）。没有 dsh 的成功记录形状不变。
+      ...(traced.provenance.generationTrace && (recordedFailure || traced.provenance.generationTrace.dsh !== undefined)
+        ? { trace: traced.provenance.generationTrace }
+        : {})
     })
     // The edition row and the attempt that wrote it are one write: a reader never sees one without
     // the other.

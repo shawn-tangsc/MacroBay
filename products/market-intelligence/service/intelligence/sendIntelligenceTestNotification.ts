@@ -12,15 +12,14 @@ import {
   buildCalendarLandedTestRequest,
   buildCalendarUpcomingTestRequest,
   buildIntelligenceTestRequest,
-  buildSentimentTestRequest,
   type TestNotificationPayload
 } from './notificationTestRequests'
 
 /**
- * 三枚「发一条…」按钮的主进程实现（产品侧）。
+ * 两枚「发一条…」按钮的主进程实现（产品侧）。舆情那条已随「舆情提醒」链退役（2026-12-13）。
  *
  * **测试只为验证通路**（用户 2026-11-10 定）：不读真实日历、不读真实源、不读真实舆情；
- * 四种 kind 都用内置样例（固定事件名、固定偏移时间、按读者语言给句子）。所以「没数据」不再是
+ * 两种 kind 都用内置样例（固定事件名、固定偏移时间、按读者语言给句子）。所以「没数据」不再是
  * 测试失败的原因——点下去只有两种结果：**发出去了**（点名通道）或**传输层原因**（没有可用通道、
  * 提交被拒）。这也顺手去掉了旧路径里「把应用语言塞进只收两字母的查询」那类自伤。
  *
@@ -54,20 +53,6 @@ export function buildSampleTestPayload(
   language: 'zh-CN' | 'en-US'
 ): TestNotificationPayload {
   const title = sampleEventTitle(language)
-  if (kind === 'sentiment') {
-    return buildSentimentTestRequest({
-      itemId: 'test-sample-sentiment',
-      title: language === 'en-US' ? 'Sample headline: liquidity tightens (sample)' : '样例标题：流动性边际收紧（样例）',
-      sourceId: 'test-sample',
-      sourceName: language === 'en-US' ? 'Sample source' : '样例来源',
-      publishedAt: now,
-      polarity: 'bearish',
-      strength: 4,
-      tier: 'high',
-      confidence: 0.9,
-      engine: 'rules'
-    }, now)
-  }
   if (kind === 'calendar-upcoming') {
     return buildCalendarUpcomingTestRequest({
       kind: 'reminder',

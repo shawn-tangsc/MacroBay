@@ -47,7 +47,13 @@ export type MacroCalendarProviderObservation =
      * 生效值的来源。投影据此把指标名换成 `reader-entered-*`（技术方案 v2 §5）：来源必须逐条可判，
      * 只挂一条上下文级 caveat 会让模型分不清是哪一条。
      */
-    valueSources?: Readonly<{ actual?: 'source' | 'manual'; consensus?: 'source' | 'manual'; updatedAt?: string }>
+    /**
+     * 生效值的来源。三档：源、读者手填、**网上回补**（用户 2026-12-07）。回补值参与显示与
+     * 预期差，但**不触发偏离通知**——通知只认官方/源值（判据在回补的写入与通知选择两处，各一处）。
+     */
+    valueSources?: Readonly<{ actual?: 'source' | 'manual' | 'web-backfill'
+      consensus?: 'source' | 'manual' | 'web-backfill'
+      previous?: 'source' | 'manual' | 'web-backfill'; updatedAt?: string }>
   }>
 
 export type MacroCalendarProviderObservationSet = Readonly<{

@@ -21,6 +21,7 @@
 import type { NotificationApprovedLevel, NotificationEventCatalogEntry } from '../contracts/notificationEventCatalog'
 import type { NotificationRuntimeSettings } from '../contracts/notificationContracts'
 import { resolveSurfaceSelection, type NotificationSurfaceSelection } from '../contracts/notificationSurfaceSelection'
+import { centerAdmissionOf } from '../contracts/notificationCenterAdmission'
 
 export type NotificationSurfaceDecision = Readonly<{
   desktop: boolean
@@ -54,8 +55,17 @@ export function decideNotificationSurfaces(input: {
    * **是否决位，不是许可位**：它不能把没批 `channel` 的事件推上手机——批准表永远是上限。
    */
   eventChannelEnabled?: boolean
+  /**
+   * 这条通知算不算「异常」，由 `centerAdmissionOf` 一处判（缺省 true＝进中心）。
+   * 判定不在这里重复：拿到这里的是一个结论，不是一个事件 id。
+   */
+  entersCenter?: boolean
 }): NotificationSurfaceDecision {
   const selection = input.selection ?? {}
+  // 2026-12-13 用户定稿：「业务结果是推送手机的，异常情况是进中心的」。
+  // 两个开关彻底分开：**推送只看批准表**（channel/desktop/toast + 读者选择 + 事件开关），
+  // 与「进不进中心」无关；`entersCenter` 只管记录面。把两者并成一个布尔，就是 2026-12-12
+  // 那次「业务结果一条都推不出去」的事故。
   const desktop =
     input.approvedDisruptionLevels.includes('desktop') &&
     input.settings.desktopEnabled &&
@@ -70,7 +80,8 @@ export function decideNotificationSurfaces(input: {
     selection.channel !== false &&
     input.eventChannelEnabled !== false
   // center 与另外三档不同：它是**记录面**，只由批准表决定（没有开关、没有选择、没有免打扰）。
-  const center = input.approvedDisruptionLevels.includes('center')
+  // 中心只收**异常**：批准表说「可以进中心」，判据说「该不该进」；推送面不看这个判据。
+  const center = input.approvedDisruptionLevels.includes('center') && input.entersCenter !== false
   return Object.freeze({ desktop, toast, channel, center })
 }
 
@@ -85,6 +96,8 @@ export function resolveSubmitSurfaces(input: {
   list: () => readonly NotificationEventCatalogEntry[]
   settings: NotificationRuntimeSettings
   desktopSupported: boolean
+  /** 这次提交的正文变体（如 leg-status 的 `legFailed` / `legRecovered`）：按变体分档要用它。 */
+  variant?: string
 }): { surfaces: NotificationSurfaceDecision; conflict: boolean } {
   const resolution = resolveSurfaceSelection({
     entry: input.entry,
@@ -98,7 +111,8 @@ export function resolveSubmitSurfaces(input: {
       desktopSupported: input.desktopSupported,
       selection: resolution.selection,
       // 事件级开关：只读这一个键，缺省为开。日历那条走组选择，不受这里影响。
-      eventChannelEnabled: (input.settings.channelEvents ?? {})[input.entry.id]
+      eventChannelEnabled: (input.settings.channelEvents ?? {})[input.entry.id],
+      entersCenter: centerAdmissionOf(input.entry, input.variant)
     }),
     conflict: resolution.conflict
   }

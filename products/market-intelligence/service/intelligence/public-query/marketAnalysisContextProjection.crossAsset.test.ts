@@ -55,20 +55,22 @@ describe('projectCrossAsset', () => {
     const { facts, observation } = project(allRanges())
 
     const priceMetrics = facts.filter(entry => entry.metric.startsWith('price-return'))
-    // One fact per window per asset, plus the index row's 24h close: nine in total, all comparable.
-    expect(priceMetrics).toHaveLength(9)
+    // One fact per window per asset, plus the index row's 24h close: eleven in total, all comparable.
+    expect(priceMetrics).toHaveLength(11)
     for (const asset of ['BTC', 'ETH', 'USTEC'] as const) {
-      const windows = asset === 'USTEC' ? ['24h-24h'] : ['1h-15m', '24h-2h', '24h-24h', '7d-3d']
+      const windows = asset === 'USTEC' ? ['24h-24h'] : ['1h-15m', '24h-2h', '24h-8h', '24h-24h', '7d-3d']
       for (const suffix of windows) expect(factFor(priceMetrics, asset, suffix), `${asset} ${suffix}`).toBeDefined()
     }
     expect(priceMetrics.every(entry => entry.comparability === 'comparable' && entry.unit === 'percent')).toBe(true)
     // The window must be readable from the fact itself, not only from its internal id.
     expect(priceMetrics.map(entry => entry.metric).sort()).toEqual([
       'price-return-15m', 'price-return-15m', 'price-return-24h', 'price-return-24h', 'price-return-24h',
-      'price-return-2h', 'price-return-2h', 'price-return-3d', 'price-return-3d'
+      'price-return-2h', 'price-return-2h', 'price-return-3d', 'price-return-3d',
+      'price-return-8h', 'price-return-8h'
     ])
-    // 2h reads 24 points back on a 0.1/step curve; 15m reads 3 points; the 24h close is the metric.
+    // 2h reads 24 points back on a 0.1/step curve; 8h reads 96; 15m reads 3; the 24h close is the metric.
     expect(factFor(facts, 'BTC', '24h-2h')?.value).toBeCloseTo(2.4)
+    expect(factFor(facts, 'BTC', '24h-8h')?.value).toBeCloseTo(9.6)
     expect(factFor(facts, 'BTC', '1h-15m')?.value).toBeCloseTo(0.3)
     expect(factFor(facts, 'BTC', '24h-24h')?.value).toBe(2)
     expect(observation).toMatchObject({ queryState: 'available' })
@@ -119,8 +121,9 @@ describe('projectCrossAsset', () => {
     // 对照：五分钟一根的正常来源，四个窗口一条不少（同一条判据，不许把好来源一起关掉）。
     const { facts } = project(allRanges())
     const priceMetrics = facts.filter(entry => entry.metric.startsWith('price-return'))
-    expect(priceMetrics).toHaveLength(9)
+    expect(priceMetrics).toHaveLength(11)
     expect(factFor(priceMetrics, 'BTC', '24h-2h')).toBeDefined()
+    expect(factFor(priceMetrics, 'BTC', '24h-8h')).toBeDefined()
     expect(factFor(priceMetrics, 'USTEC', '24h-24h')).toBeDefined()
   })
 
@@ -148,6 +151,49 @@ describe('projectCrossAsset', () => {
   it('contributes no index fact at all when neither leg answered the row', () => {
     const { facts } = project(new Map([['24h', snapshot('24h', { indexSource: 'unavailable' })]]))
     expect(facts.some(entry => entry.subject === 'USTEC' || entry.subject === 'QQQUSDT')).toBe(false)
+  })
+
+  it('reads the proxy leg over the same multi-day windows as crypto, and the licensed index over none', () => {
+    // 2026-12-14 真机（周档 `mi-ar-3dede523`）：模型只拿到「QQQUSDT 24 小时 -0.18%」，于是过去三天判不出。
+    // 代币化代理 24/7 连续成交、网格与契约一致，点数就是时间；真指数是场次曲线，同样的点数在它身上
+    // 是另一段时间，所以它照旧只读已发布的 24 小时收盘。
+    // 代币化代理是同一档快照里的一条腿：24 小时与 7 天两档都标着 proxy。
+    const proxy = project(new Map([
+      ['1h', snapshot('1h', { indexSource: 'proxy' })],
+      ['24h', snapshot('24h', { indexSource: 'proxy' })],
+      ['7d', snapshot('7d', { indexSource: 'proxy' })]
+    ]))
+    expect(factFor(proxy.facts, 'QQQUSDT', '7d-3d'), 'proxy 3d').toBeDefined()
+    expect(factFor(proxy.facts, 'QQQUSDT', '24h-24h'), 'proxy 24h close').toBeDefined()
+    // 24 小时只出现一次：曲线窗口不覆盖收盘那一档。
+    expect(proxy.facts.filter(entry => entry.subject === 'QQQUSDT' && entry.metric === 'price-return-24h')).toHaveLength(1)
+
+    const real = project(allRanges())
+    expect(factFor(real.facts, 'USTEC', '7d-3d'), 'licensed index has no curve window').toBeUndefined()
+    expect(real.facts.filter(entry => entry.subject === 'USTEC').map(entry => entry.metric)).toEqual(['price-return-24h'])
+  })
+
+  it('measures every curve window from the last close it actually has, not from an empty grid endpoint', () => {
+    // 2026-12-14 真机（`mi-ar-e7f66ac6`，22:55）：分析边界 14:55:16，最后一根 K 到 14:56:36 才落库，
+    // 于是网格末点 14:55 的 returnPercent 是 null。旧写法取 `curve.at(-1)` 拿到空点，
+    // 15m/2h/8h/3d 与相对强弱一起消失，只剩 24 小时收盘收益——正是用户看到「这些读数这次没给到」。
+    const blankEnd = (range: CrossAssetRange) => {
+      const base = snapshot(range)
+      const blank = <T,>(curve: readonly T[]) => [...curve.slice(0, -1), { ...(curve.at(-1) as object), returnPercent: null }]
+      return { ...base, curves: { btc: blank(base.curves.btc), eth: blank(base.curves.eth), index: blank(base.curves.index) } } as unknown as CrossAssetSnapshot
+    }
+    const { facts, observation } = project(new Map([
+      ['1h', blankEnd('1h')], ['24h', blankEnd('24h')], ['7d', blankEnd('7d')]
+    ]))
+
+    for (const suffix of ['1h-15m', '24h-2h', '24h-8h', '7d-3d']) {
+      expect(factFor(facts, 'BTC', suffix), `BTC ${suffix}`).toBeDefined()
+    }
+    expect(facts.some(entry => entry.metric === 'relative-return-2h')).toBe(true)
+    // 观测时刻是那一根自己的时刻，不是网格末尾——读者要能看出这个数截至哪一根。
+    const second = snapshot('24h').curves.btc.at(-2)!
+    expect(factFor(facts, 'BTC', '24h-2h')?.observedAt).toBe(second.at)
+    expect(observation).toMatchObject({ queryState: 'available' })
   })
 
   it('leaves the domain not-comparable when nothing usable was read, instead of throwing', () => {

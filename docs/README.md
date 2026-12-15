@@ -4,7 +4,7 @@
 
 **Turn market information into analysis you can check.**
 
-![MacroBay daily brief: one page, every number with its source and cutoff](./assets/screenshots/brief-hero-en.png)
+![MacroBay daily brief: one page, every number with its source and cutoff. The screenshot shows the Chinese interface.](./assets/screenshots/brief-hero-zh.png)
 
 MacroBay is a local desktop app for reading markets with evidence. Open the dashboard, ask the
 analyst agent what changed, and see the source and time boundary behind each number. It is not a
@@ -74,7 +74,7 @@ historical answer does not silently use it.
 
 ## Data and third-party services
 
-The MIT license covers the code, not market data or provider content. MacroBay does not resell,
+The AGPL-3.0 license covers the code, not market data or provider content. MacroBay does not resell,
 host, or proxy third-party data. Your use of a provider is governed by that provider's terms.
 
 [Data and third-party services](./reference/data-disclaimer.md)
@@ -103,12 +103,18 @@ time. See [Status and limitations](reference/status-and-limitations.md).
 - [Product overview](./product/overview.md)
 - [Analysis workflow](./product/analysis-workflow.md)
 - [Macro calendar](./product/calendar.md)
+- [The Ox's macro calendar](./product/ox-macro-calendar.md)
 - [Traceability](./product/traceability.md)
 - [Crypto Market Analyst](./product/crypto-market-analyst.md)
 - [For professionals](./product/for-professionals.md)
 - [For newcomers](./product/for-newcomers.md)
 - [News sentiment](./product/news-sentiment.md)
 - [Analyst agent](./product/analyst-agent.md)
+- [How the agents work together](./product/agent-team.md)
+- [Multi-agent chat](./product/multi-agent-chat.md)
+- [Talking to the AI from your phone](./product/mobile-channel.md)
+- [The Snake's newsroom](./product/newsroom.md)
+- [The Dog's perp cockpit](./product/dog-cockpit.md)
 - [Architecture](./platform/architecture.md)
 - [Roadmap](../ROADMAP.md)
 - [Git workflow](./development/git-workflow.md)
@@ -145,4 +151,4 @@ time. See [Status and limitations](reference/status-and-limitations.md).
 
 ## License
 
-[MIT](../LICENSE) © 2026 MacroBay contributors
+[AGPL-3.0](../LICENSE) © 2026 MacroBay contributors

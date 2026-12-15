@@ -26,6 +26,14 @@ export const macroIndicatorDrawerText = {
     rateDeltaUp: '↑ +{value}bp · 较上一日',
     rateDeltaDown: '↓ −{value}bp · 较上一日',
     rateTruncated: '序列已截断，只画了最近 {days} 天',
+    /* 两场会议两条线（界面设计 2026-12-10 签字）：图例只放名字与日期，解释进图注。 */
+    rateLegendCurrent: '本场会议',
+    rateLegendFollowing: '下一场会议',
+    rateSeriesNote: '实线＝本场会议，虚线＝下一场会议',
+    rateSeriesNoteNarrow: '虚线＝下一场会议',
+    rateJustOpened: '盘口刚开',
+    rateNotComparable: '这一场盘口刚开市，还没有可比的历史',
+    rateMeetingMark: '会议日',
     chartAria: '利率数学期望曲线：每个点是那一刻五档概率的加权期望，单位 bp',
     eventNames: {
       cpi: 'CPI 年率', coreCpi: '核心 CPI', payrolls: '新增就业', corePce: '核心 PCE',
@@ -167,6 +175,9 @@ export const macroIndicatorDrawerText = {
       expiryGroup: '期权到期 · {count} 条',
       structureGroup: '市场结构日 · {count}',
       tierGroup: '{tier} · {count} 条',
+      /* 同一场发布的分项（用户 2026-12-09）：组头写场名 + 条数，组内各分项各留时刻与名字。 */
+      releaseGroup: '{name} · {count} 条',
+      releaseGroups: { 'us-fomc-decision': '利率发布' },
       tiers: { '1': '一级指标', '2': '二级指标', '3': '三级指标', other: '未分级' },
       /* 两个 tab（界面设计 2026-11-16）：条数进标签，**0 也显示 `(0)`**——tab 条是框架，
          不随当天数据变形，否则读者会以为功能没了。读不到时不带数字（数量未知，写 0 就是撒谎）。 */
@@ -223,7 +234,7 @@ export const macroIndicatorDrawerText = {
       mappingUnmappedReasons: {
         'no-code': '没有对应的码', 'period-unresolved': '源没给统计期', 'no-standard-row': '没进标准表',
         'unknown-event-type': '事件，不是指标', 'missing-country': '源没给国家', 'bad-identity': '认不出是什么',
-        'no-values': '这次没带数值'
+        'no-values': '这次没带数值', duplicate: '同一期已经有值（重复投递）'
       },
       mappingReasonFilter: '按原因筛选', mappingReasonAll: '全部原因',
       /* 分级用星级：列里和筛选项同一套写法；读屏名写全（「一级（三颗星）」），不只念符号。 */
@@ -271,6 +282,13 @@ export const macroIndicatorDrawerText = {
     rateDeltaUp: '↑ +{value}bp · vs yesterday',
     rateDeltaDown: '↓ −{value}bp · vs yesterday',
     rateTruncated: 'Series truncated — only the last {days} days are drawn',
+    rateLegendCurrent: 'This meeting',
+    rateLegendFollowing: 'Next meeting',
+    rateSeriesNote: 'Solid = this meeting, dashed = next meeting',
+    rateSeriesNoteNarrow: 'Dashed = next meeting',
+    rateJustOpened: 'Market just opened',
+    rateNotComparable: 'This meeting’s market just opened — no earlier reading to compare yet',
+    rateMeetingMark: 'Meeting day',
     chartAria: 'Rate expectation curve: each point is the five-bucket weighted expectation at that instant, in bp',
     eventNames: {
       cpi: 'CPI YoY', coreCpi: 'Core CPI', payrolls: 'Payrolls', corePce: 'Core PCE',
@@ -382,6 +400,8 @@ export const macroIndicatorDrawerText = {
       expiryGroup: 'Options expiry · {count}',
       structureGroup: 'Market structure · {count}',
       tierGroup: '{tier} · {count} events',
+      releaseGroup: '{name} · {count} events',
+      releaseGroups: { 'us-fomc-decision': 'Fed rate decision' },
       tiers: { '1': 'Tier 1', '2': 'Tier 2', '3': 'Tier 3', other: 'Untiered' },
       tabStandard: 'Standard ({count})',
       tabUnmapped: 'Not mapped ({count})',
@@ -426,7 +446,7 @@ export const macroIndicatorDrawerText = {
       mappingUnmappedReasons: {
         'no-code': 'No matching code', 'period-unresolved': 'Source gave no period', 'no-standard-row': 'Not in the standard table',
         'unknown-event-type': 'Event, not an indicator', 'missing-country': 'Source gave no country', 'bad-identity': 'Cannot identify',
-        'no-values': 'No values in this release'
+        'no-values': 'No values in this release', duplicate: 'This period already has a value (duplicate delivery)'
       },
       mappingReasonFilter: 'Filter by reason', mappingReasonAll: 'All reasons',
       mappingTierStars: { '1': '★★★', '2': '★★', '3': '★', other: '—' },

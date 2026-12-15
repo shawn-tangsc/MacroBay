@@ -1,6 +1,5 @@
 import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../../../../contracts/notificationEventKeys'
 import { CALENDAR_REMINDER_GROUP_KEY, type CalendarLandedFilter, type CalendarReminderLeadMinutes } from '../../../../contracts/calendarEventReminder'
-import type { NewsSentimentTierThreshold } from '../../../../contracts/newsSentimentTiers'
 
 import type { SettingDescriptor } from '../descriptorTypes'
 import { firstChangedSurface, readSelection, readViewField } from '../descriptorTypes'
@@ -49,29 +48,6 @@ export const NOTIFICATION_ROWS: readonly SettingDescriptor[] = Object.freeze([
     availability: 'live'
   },
   {
-    // 舆情提醒挂着 `sentimentAlert` 的 itemKey，但**不是**那条事件的批准位：读者拨的是推送水位
-    // （`intelligence.setNewsPushOutletEnabled`），批准值由批准文件与平台决定，本页不暴露。
-    key: 'setting:notifications.push-outlet',
-    menu: 'notifications',
-    surfaces: ['settings'],
-    level: 'product',
-    field: { kind: 'switch' },
-    read: {
-      command: 'intelligence.getNewsPushOutletState',
-      select: (view) => readViewField(view, 'enabled')
-    },
-    write: {
-      kind: 'value',
-      command: 'intelligence.setNewsPushOutletEnabled',
-      toPayload: (value) => ({ enabled: value === true })
-    },
-    copy: {
-      labelKey: 'pages.intelligence.notification.rows.sentimentAlert.title',
-      helpKey: 'pages.intelligence.notification.rows.sentimentAlert.info'
-    },
-    availability: 'live'
-  },
-  {
     // 「日历事件」是产品自己的提醒设置：开关在详情「开始前」组内，**列表行只显示状态徽标**。
     // 不要按别的行在列表上再补一个开关——那会凭空多出一个入口。
     key: 'setting:notifications.calendar.enabled',
@@ -92,30 +68,6 @@ export const NOTIFICATION_ROWS: readonly SettingDescriptor[] = Object.freeze([
     copy: {
       labelKey: 'pages.intelligence.notification.calendar.beforeRow',
       helpKey: 'pages.intelligence.notification.calendar.beforeNote'
-    },
-    availability: 'live'
-  },
-  {
-    key: 'setting:notifications.push-threshold',
-    menu: 'notifications',
-    surfaces: ['settings'],
-    level: 'product',
-    field: { kind: 'select', optionsFrom: 'news-push-thresholds', presentation: 'segmented' },
-    read: { command: 'intelligence.getNewsPushThreshold', select: (view) => readViewField(view, 'pushThreshold') },
-    write: {
-      kind: 'value',
-      command: 'intelligence.saveNewsPushThreshold',
-      toPayload: (value) => ({ pushThreshold: value as NewsSentimentTierThreshold })
-    },
-    defaultValueFrom: 'newsPushThreshold',
-    copy: {
-      labelKey: 'pages.intelligence.notification.threshold.row',
-      // 两条说明（怎么算 + 代价），读屏名是专用键——与页面那一行的 ⓘ 逐字一致。
-      helpKeys: [
-        'pages.intelligence.notification.threshold.info',
-        'pages.intelligence.notification.threshold.cost'
-      ],
-      helpAriaKey: 'pages.intelligence.notification.threshold.aria'
     },
     availability: 'live'
   },

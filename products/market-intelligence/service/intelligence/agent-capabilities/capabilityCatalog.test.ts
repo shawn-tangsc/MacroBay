@@ -5,10 +5,11 @@ import { marketIntelligenceProductManifest } from '../../../product.manifest'
 
 describe('intelligence agent capability catalog', () => {
   it('declares the full read, write, discovery, and handoff surface', () => {
-    expect(intelligenceAgentCapabilities).toHaveLength(31)
-    expect(new Set(intelligenceAgentCapabilities.map((capability) => capability.id)).size).toBe(31)
-    expect(new Set(intelligenceAgentCapabilities.map((capability) => capability.handlerId)).size).toBe(31)
-    expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'read')).toHaveLength(24)
+    // 42 = 41 + `get_news_material`（2026-12-13 巳蛇直接问申猴要某条新闻的判读素材：只读、一行一个字段）。
+    expect(intelligenceAgentCapabilities).toHaveLength(42)
+    expect(new Set(intelligenceAgentCapabilities.map((capability) => capability.id)).size).toBe(42)
+    expect(new Set(intelligenceAgentCapabilities.map((capability) => capability.handlerId)).size).toBe(42)
+    expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'read')).toHaveLength(35)
     expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'write')).toHaveLength(5)
     expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'handoff')).toHaveLength(1)
     expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'discovery')).toHaveLength(1)

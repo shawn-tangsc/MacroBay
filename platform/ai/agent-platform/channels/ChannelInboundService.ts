@@ -100,7 +100,7 @@ export class ChannelInboundService {
       }
       // Guard before the payload is encrypted: what the agent later reads is already protected,
       // so replaying stored work cannot reintroduce raw external text.
-      const guarded = this.deps.contentGuard(request)
+      const guarded = await this.deps.contentGuard(request)
       const [event, encryptedConversation, encryptedUser, payload] = await Promise.all([
         this.deps.encryption.cipher.encrypt(request.channelId, bytes(request.providerEventKey)),
         this.deps.encryption.cipher.encrypt(request.channelId, bytes(request.providerConversationKey)),

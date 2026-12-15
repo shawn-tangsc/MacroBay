@@ -1,0 +1,110 @@
+/*
+ * 设置 › AI 角色。只有四件事需要排版：一行说明、待应用条、角色列表、行内失败。
+ * 间距只用主档（8 / 12 / 16），颜色只用 token；无圆角/阴影叠加。
+ */
+
+.agent-roles-pane .agent-roles-intro {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: var(--font-body);
+  line-height: 1.6;
+}
+
+.agent-roles-pending {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-soft);
+  font-size: var(--font-body);
+}
+
+.agent-roles-notice {
+  margin: 0 0 12px;
+  color: var(--muted-strong);
+  font-size: var(--font-body);
+}
+
+/* 对账进行中那一行：标准等待件（inline），只补与提示行同样的下间距。 */
+.agent-roles-reconciling {
+  margin: 0 0 12px;
+}
+
+.agent-roles-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agent-role-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--font-body);
+}
+
+.agent-role-name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agent-role-size {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* 待应用明细：一行一只角色，说清「是谁、变了什么」；不在下方列表的要标出来。 */
+.agent-roles-pending-list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+
+.agent-roles-pending-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.agent-roles-pending-note {
+  color: var(--muted);
+}
+
+/* 平台角色（祖师爷 / 小道童）的分组标题：它们不在 12 生肖那组里。 */
+.agent-roles-group-title {
+  margin: 16px 0 4px;
+  color: var(--muted);
+  font-size: var(--font-meta);
+  font-weight: 600;
+}
+
+/* 行内第二行：上次被重建过（没有旧对话可去，所以不给链接）。 */
+.agent-role-rebuilt {
+  grid-column: 1 / -1;
+  color: var(--muted);
+}
+
+/* 配置读不出来 / 还没建立：整屏一条状态 + 唯一的出路按钮。 */
+.agent-roles-rebuild-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}

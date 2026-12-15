@@ -1,3 +1,4 @@
+import { roleKeyOfDshBotId } from '@platform/desktop/main/dsh/dshProcessAccess'
 import { marketAnalysisTimelineLimits } from '../../../contracts/marketAnalysisTimelineLimits'
 import type { MarketAnalysisChangeViewShape } from '../../../contracts/marketAnalysisChangeViewFields'
 import { signalModuleIdOfTriggerKey, type ModuleSignalModuleId } from '../../../contracts/moduleSignal'
@@ -5,14 +6,17 @@ import type { AnalysisRun, AnalysisSummary, Prediction, TimelineEntry } from '..
 import { analysisWorkspacePolicy, type AnalysisFollowUpInput } from '../../../contracts/analysisWorkspaceContracts'
 import { parseSignalEvidence } from '../../../contracts/moduleSignalEvidence'
 import { projectTriggerStatus, type TriggerStatus, type TriggerStatusRow } from './triggerStatusProjection'
+import type { AnalysisTriggerNewsResolution } from './analysisTriggerNews'
 import { withSnapshotChange } from './snapshotChange'
 import type { EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
 import type { AnalysisRecordReader } from '../store/analysisRecordReader'
 import { predictionView, type PredictionView } from './analysisPredictionView'
+import { triggerSubjectLabel } from './analysisTimelineSubject'
+import { getSource } from '../application/providerRegistry'
 
 type ComparableSnapshot = Pick<EvidenceSnapshot, 'id' | 'eventGroupId' | 'createdAt' | 'snapshotHash' | 'facts' | 'missingDomains' | 'caveats' | 'evidenceRefs' | 'change'>
 
-type Repository = Readonly<{
+export type Repository = Readonly<{
   listTimeline: (input: { eventGroupId?: string; cursor?: string | null; limit?: number }) => { items: readonly TimelineEntry[]; nextCursor: string | null }
   getTimelineEntry?: (id: string) => TimelineEntry | undefined
   /**
@@ -60,6 +64,16 @@ export type RendererTimelineStatus = TimelineEntry['status'] | 'running' | 'fail
 export type RendererTimelineEntry = Readonly<Omit<Pick<TimelineEntry, 'id' | 'eventGroupId' | 'analysisRunId' | 'kind' | 'status' | 'occurredAt' | 'summaryRef' | 'safeTitle' | 'safeExcerpt' | 'direction' | 'version'>, 'status'> & {
   status: RendererTimelineStatus
   /**
+   * 正文四段（结论 / 论据 / 判断 / 操作建议），**每段一段自然话、不带标签**（用户 2026-12-07：
+   * 「就像正常人在给我说话」）。空段不进来；行里按段渲染成独立块、段间空行。
+   *
+   * 只有一句 `safeExcerpt` 的时候读者只看到结论首句——四段都在库里，界面却没印出来。
+   */
+  narrativeSections?: readonly string[]
+  triggerBasis?: TimelineTriggerBasis // 与详情同一函数同一份证据（旧主进程不带，渲染层回退 triggerStatus.signalBasis）
+  /** 芯片的置信度（方向在 `direction` 上）：短版四段之外单独一行，不与正文同段。 */
+  narrativeConfidence?: '高' | '中' | '低'
+  /**
    * 同一次运行稳定不变的键：`running` → `published` / `failed` 之间不变，界面靠它就地把那
    * 一行换状态、行数不变（`id` 会从 `run:<runId>` 变成真实时间轴行 id）。没有运行的旧行用
    * `entry:<id>`。
@@ -67,6 +81,8 @@ export type RendererTimelineEntry = Readonly<Omit<Pick<TimelineEntry, 'id' | 'ev
   runKey: string
   /** `failed` 行上运行自己的失败码；界面遇到未知码兜一句「解析失败」，不把码印给读者。 */
   failureCode: string | null
+  /** 失败明细码（哪一问、某个数）：行上的那句话靠它说清原因，不是只有一句「对不上」。 */
+  failureDetailCode?: string
   /** Why the newest automatic decision for this group happened, or why it did not. */
   triggerStatus: TriggerStatus | null
   /**
@@ -86,17 +102,33 @@ export type RendererTimelineEntry = Readonly<Omit<Pick<TimelineEntry, 'id' | 'ev
   /** The group's own subject (a news headline, a series name) — what the conclusion is about. */
   groupSubject: string | null
 }>
-export type RendererTimelinePage = Readonly<{ schemaVersion: 1; items: readonly RendererTimelineEntry[]; nextCursor: string | null }>
+import type { RendererBriefingEntry } from './analysisTimelineBriefing'
+import { narrativeSectionsOf } from './analysisTimelineNarrativeSections'
+import { readRunTriggerBasis, type TimelineTriggerBasis } from './analysisTimelineTriggerBasis'
+export type { RendererBriefingEntry }
+
+export type RendererTimelinePage = Readonly<{
+  schemaVersion: 1
+  items: readonly RendererTimelineEntry[]
+  /** 日报行（一期一条）。`undefined` 与空数组是两种状态：读不到 / 这段确实没有。 */
+  briefings?: readonly RendererBriefingEntry[]
+  nextCursor: string | null
+}>
 
 export function createAnalysisTimelineService(deps: Readonly<{
   repository: Repository
   /** 读者时区：时间线的「哪个开盘」按它换算。 */
   timeZone: () => string
   createFollowUpSession?: (input: AnalysisFollowUpInput) => Promise<string>
+  /**
+   * 舆情档「这条解读对应哪条新闻」（用户 2026-12-02）。身份在账本里，缺的只是投影；
+   * 不传时（headless/测试装配）这一项不出现——「没装配」与「认不出」分开。
+   */
+  readTriggerNews?: (run: AnalysisRun) => AnalysisTriggerNewsResolution
 }>): Readonly<{
   listTimeline: (input: { eventGroupId?: string; cursor?: string | null; limit?: number }) => RendererTimelinePage
   getTimelineEntry: (id: string) => RendererTimelineEntry
-  getAnalysisRun: (id: string) => Readonly<Pick<AnalysisRun, 'id' | 'eventGroupId' | 'analysisPhase' | 'status' | 'failureCode' | 'queuedAt' | 'startedAt' | 'completedAt' | 'triggerKey' | 'moduleId'> & { asOf: string; dataCutoff: string; evidenceCount: number; change: RendererChangeView | null; initialRunCompletedAt?: string; failureDetailCode?: string }>
+  getAnalysisRun: (id: string) => Readonly<Pick<AnalysisRun, 'id' | 'eventGroupId' | 'analysisPhase' | 'status' | 'failureCode' | 'queuedAt' | 'startedAt' | 'completedAt' | 'triggerKey' | 'moduleId'> & { asOf: string; dataCutoff: string; evidenceCount: number; change: RendererChangeView | null; initialRunCompletedAt?: string; failureDetailCode?: string; triggerNews?: AnalysisTriggerNewsResolution; dataSources?: readonly Readonly<{ sourceId: string; label: string; registered: boolean }>[] }>
   getSummary: (id: string) => Readonly<AnalysisSummary>
   listPredictions: (summaryId: string) => readonly PredictionView[]
   startFollowUp: (input: { eventGroupId: string; analysisRunId: string; existingSessionId?: string }) => Promise<{ agentId: string; sessionId: string; eventGroupId: string; analysisRunId: string }>
@@ -113,7 +145,7 @@ export function createAnalysisTimelineService(deps: Readonly<{
       groups.set(eventGroupId, resolved)
       return resolved
     }
-    const items = page.items.map(entry => toTimelineEntry(entry, readSummary(deps, entry), readTriggerStatus(deps, entry), groupFor(entry.eventGroupId), runOf(deps, entry)))
+    const items = page.items.map(entry => toTimelineEntry(entry, readSummary(deps, entry), readTriggerStatus(deps, entry), groupFor(entry.eventGroupId), runOf(deps, entry), readRunTriggerBasis(deps.repository, entry)))
     // 翻页不注入：正在跑的运行永远属于最新那一屏，往历史页里塞反而会让游标对不上。
     if (input.cursor) return { schemaVersion: 1, items, nextCursor: page.nextCursor }
     const represented = new Set(items.flatMap(item => item.analysisRunId ? [item.analysisRunId] : []))
@@ -128,7 +160,7 @@ export function createAnalysisTimelineService(deps: Readonly<{
   function getTimelineEntry(id: string): RendererTimelineEntry {
     const entry = deps.repository.getTimelineEntry?.(id)
     if (!entry) throw new Error('analysis-timeline-entry-not-found')
-    return toTimelineEntry(entry, readSummary(deps, entry), readTriggerStatus(deps, entry), readGroup(deps, entry.eventGroupId), runOf(deps, entry))
+    return toTimelineEntry(entry, readSummary(deps, entry), readTriggerStatus(deps, entry), readGroup(deps, entry.eventGroupId), runOf(deps, entry), readRunTriggerBasis(deps.repository, entry))
   }
 
   function getAnalysisRun(id: string) {
@@ -146,10 +178,13 @@ export function createAnalysisTimelineService(deps: Readonly<{
           .map(candidate => candidate.completedAt as string)
           .sort()[0]
     const triggerEvidence = readTriggerEvidence(run.id, run.eventGroupId)
+    // 舆情档：这条解读对应哪条新闻。三种结果（认得出／认不出／读不到）各自一种形状，
+    // 界面据此分别说「对应：…」「没记录是哪条新闻」「读不到」——不许合并成空白。
+    const triggerNews = deps.readTriggerNews?.(run)
     const dataSources = readDataSources(snapshot)
     // `failureDetailCode` 跟着详情走（用户 2026-11-30）：失败原因要到得了界面，界面才有「为什么」可说；
     // 这一列是写入时的事实记录，这里只透传，不重判。
-    return { id: run.id, eventGroupId: run.eventGroupId, analysisPhase: run.analysisPhase, status: run.status, failureCode: run.failureCode, ...(run.failureDetailCode ? { failureDetailCode: run.failureDetailCode } : {}), queuedAt: run.queuedAt, startedAt: run.startedAt, completedAt: run.completedAt, triggerKey: run.triggerKey, ...(displayModuleIdOf(run) === undefined ? {} : { moduleId: displayModuleIdOf(run) as ModuleSignalModuleId | null }), ...(triggerEvidence === undefined ? {} : { triggerEvidence }), ...(dataSources.length === 0 ? {} : { dataSources }), asOf: snapshot.asOf, dataCutoff: snapshot.dataCutoff, evidenceCount: snapshot.evidenceRefs.length, change: changeViewFor(run, deps.repository), ...(initialRunCompletedAt === undefined ? {} : { initialRunCompletedAt }) }
+    return { id: run.id, eventGroupId: run.eventGroupId, analysisPhase: run.analysisPhase, status: run.status, failureCode: run.failureCode, ...(run.failureDetailCode ? { failureDetailCode: run.failureDetailCode } : {}), queuedAt: run.queuedAt, startedAt: run.startedAt, completedAt: run.completedAt, triggerKey: run.triggerKey, ...(displayModuleIdOf(run) === undefined ? {} : { moduleId: displayModuleIdOf(run) as ModuleSignalModuleId | null }), ...(triggerEvidence === undefined ? {} : { triggerEvidence }), ...(triggerNews === undefined ? {} : { triggerNews }), ...(dataSources.length === 0 ? {} : { dataSources }), asOf: snapshot.asOf, dataCutoff: snapshot.dataCutoff, evidenceCount: snapshot.evidenceRefs.length, change: changeViewFor(run, deps.repository), ...(initialRunCompletedAt === undefined ? {} : { initialRunCompletedAt }) }
   }
 
   /**
@@ -190,13 +225,22 @@ export function createAnalysisTimelineService(deps: Readonly<{
    * 界面据此整行不渲染——画一个空的「数据来源：」比不画更糟：读者会以为这一次没有数据。
    */
   function readDataSources(snapshot: ComparableSnapshot) {
-    const seen = new Map<string, string>()
+    const seen = new Map<string, { label: string; registered: boolean }>()
     for (const ref of snapshot.evidenceRefs) {
       const sourceId = String((ref as { sourceId?: unknown }).sourceId ?? '')
       if (sourceId.length === 0 || seen.has(sourceId)) continue
-      seen.set(sourceId, String((ref as { sourceLabel?: unknown }).sourceLabel ?? sourceId))
+      // 来源 id 不给人看（2026-12-02 用户：「详情的数据来源不许出现内部 id」）：
+      // 名字从**来源注册表**取，不另造一张表；注册表里没有的老 id 原样给出，
+      // 由界面标「未登记的来源」——不静默丢，也不假造一个名字。
+      const displayName = getSource(sourceId)?.displayName
+      seen.set(sourceId, {
+        label: displayName ?? String((ref as { sourceLabel?: unknown }).sourceLabel ?? sourceId),
+        // 注册表里有这个源才算「登记过」：没有的不静默丢、也不假造名字，界面据此标「未登记的来源」。
+        registered: displayName !== undefined
+      })
     }
-    return [...seen].map(([sourceId, label]) => ({ sourceId, label })).sort((left, right) => left.sourceId.localeCompare(right.sourceId))
+    return [...seen].map(([sourceId, value]) => ({ sourceId, ...value }))
+      .sort((left, right) => left.sourceId.localeCompare(right.sourceId))
   }
 
   function getSummary(id: string): AnalysisSummary {
@@ -261,6 +305,11 @@ function unpublishedRunEntries(
         status: pendingRunStatuses.has(run.status) ? 'running' : 'failed',
         runKey: run.id,
         failureCode: failedRunStatuses.has(run.status) ? run.failureCode ?? null : null,
+        ...(failedRunStatuses.has(run.status) && run.failureDetailCode ? { failureDetailCode: run.failureDetailCode } : {}),
+        // 谁写的：作者列有值就按 roster 反查角色键；产品侧作者是 null；旧行没有这一列就不出现。
+        ...(run.authorBotId === undefined
+          ? {}
+          : { authorRoleKey: run.authorBotId === null ? null : roleKeyOfDshBotId(run.authorBotId) ?? null }),
         // 排队那一刻就要出现在时间轴上：读者是按下按钮之后立刻去找它的。
         occurredAt: run.startedAt ?? run.queuedAt,
         summaryRef: null,
@@ -279,20 +328,12 @@ function unpublishedRunEntries(
     })
 }
 
-function triggerSubjectLabel(deps: { repository: Repository }, run: AnalysisRun): string | null {
-  const snapshot = deps.repository.getSnapshot?.(run.snapshotId) as
-    Readonly<{ trigger?: { factId: string }; facts?: readonly Readonly<{ factId: string; subjectLabel?: string }>[] }> | undefined
-  if (!snapshot?.trigger) return null
-  const fact = snapshot.facts?.find(candidate => candidate.factId === snapshot.trigger!.factId)
-  return fact?.subjectLabel?.trim() || null
-}
-
 // The published conclusion lives in the immutable summary. Timeline nodes keep a
 // stored excerpt for historical rows and for summaries that can no longer be
 // read, so every renderer read restores the complete conclusion through the same
 // summaryRef before falling back. `??` rather than `||` on purpose: an empty
 // published assessment must stay empty instead of resurrecting a stored preview.
-function readSummary(deps: { repository: Repository }, entry: TimelineEntry): { eventAssessment?: string; conclusion?: { summary: string; direction: string } } | undefined {
+function readSummary(deps: { repository: Repository }, entry: TimelineEntry): AnalysisSummary | undefined {
   const summaryRef = entry.summaryRef
   if (!summaryRef || !deps.repository.getSummary) return undefined
   try {
@@ -301,6 +342,8 @@ function readSummary(deps: { repository: Repository }, entry: TimelineEntry): { 
     return undefined
   }
 }
+
+/**
 
 /**
  * The decision that explains this entry's own run; a missing ledger or an unreadable run reads as
@@ -350,7 +393,7 @@ export function subjectFromMergeKey(mergeKey: string | null | undefined): string
   return subject.length > 80 ? `${subject.slice(0, 79)}…` : subject
 }
 
-function toTimelineEntry(entry: TimelineEntry, summary?: { eventAssessment?: string; conclusion?: { summary: string; direction: string } }, triggerStatus: TriggerStatus | null = null, group: { groupType: string | null; groupSubject: string | null } = { groupType: null, groupSubject: null }, run?: AnalysisRun): RendererTimelineEntry {
+function toTimelineEntry(entry: TimelineEntry, summary?: AnalysisSummary, triggerStatus: TriggerStatus | null = null, group: { groupType: string | null; groupSubject: string | null } = { groupType: null, groupSubject: null }, run?: AnalysisRun, triggerBasis?: TimelineTriggerBasis): RendererTimelineEntry {
   const { schemaVersion: _schemaVersion, ...safe } = entry
   const moduleId = displayModuleIdOf(run)
   // Structured summaries publish their verdict as `summary`; legacy rows keep the stored excerpt.
@@ -360,10 +403,20 @@ function toTimelineEntry(entry: TimelineEntry, summary?: { eventAssessment?: str
     // 同一次运行在「正在解析 → 已发布」之间用同一个键，行不换身份。
     runKey: entry.analysisRunId ?? `entry:${entry.id}`,
     failureCode: null,
+    // 谁写的：发布行同样带上；旧行/产品侧作者是 null，界面写「这次没记录是谁写的」。
+    ...(run?.authorBotId === undefined
+      ? {}
+      : { authorRoleKey: run.authorBotId === null ? null : roleKeyOfDshBotId(run.authorBotId) ?? null }),
+    // 行里只放**正文第一句** + 方向芯片（用户 2026-12-07 11:3x）：四段小标题是详情里的分段，
+    // 拼进行里会读成「过去 8 小时 这一拍动的是…」——小标题被当成了正文开头。
+    // 四段本身仍按原样存在 `sessionNarrative` 里，详情读它。
     safeExcerpt: summary?.conclusion?.summary ?? summary?.eventAssessment ?? safe.safeExcerpt,
+    // 四段自然话：与详情同一份 `sessionNarrative`，这里只挑非空段，顺序就是读者读的顺序。
+    ...narrativeSectionsOf(summary),
     direction: (summary?.conclusion?.direction as TimelineEntry['direction']) ?? safe.direction ?? null,
     triggerStatus,
-    // 徽记来源：有记录值一律以记录为准；只有**列落地之前**写下的行（null/缺席）才从
+    // 触发依据：与详情同一函数同一份证据（老进程不带这一列时由渲染层回退到 triggerStatus.signalBasis）。
+    ...(triggerBasis === undefined ? {} : { triggerBasis }),
     // `signal.<模块>.*` 的精确键补出模块——第二段是九模块闭集里的 id，不是前缀猜测。
     // 新行仍然以记录为准，闭集复用 `moduleSignalPolicy.modules`（经 `signalModuleIdOfTriggerKey`），
     // 不另抄一份名单；闭集外、非 `signal.*`、无键时保持原样（null/缺席）。
@@ -440,3 +493,4 @@ function changeViewFor(run: AnalysisRun, repository: Repository): RendererChange
     evidenceRefsRemoved: change.evidenceRefsRemoved.length
   }
 }
+

@@ -1,8 +1,10 @@
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
+
 import {
   createMarketCalendarAnalysisDueTable,
+  marketCalendarAnalysisBudgetSkipReasons,
   decideDueAction,
   eventKeyOfReleaseKey,
   decideReviewAction,
@@ -145,3 +147,8 @@ describe('eventKeyOfReleaseKey', () => {
     expect(eventKeyOfReleaseKey('no-separators')).toBeUndefined()
   })
 })
+
+/**
+ * 待跑表里的额度码是**镜像**，不是第二份定义（不 import 分析层是为了不造循环依赖）。
+ * 镜像会漂：分析侧改一个码，这里没人改，页面上就永远落一个谁也认不出的理由。
+ */

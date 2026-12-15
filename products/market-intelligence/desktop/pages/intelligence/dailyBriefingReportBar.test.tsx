@@ -66,6 +66,13 @@ describe('the edition bar belongs to the card, not to the scrolling sheet', () =
     expect(bar.querySelector('.mi-briefing-tool__btn--primary')).toBeNull()
   })
 
+  it('never offers an "open session" action again', () => {
+    // 用户 2026-12-06：「打开会话的按钮就不要了」。日报现在跑在 DSH 卯兔会话里，
+    // 产品侧没有那条会话可开；再加回来就是给读者一个点不开的按钮。
+    render()
+    expect(host.querySelector('[data-toolbar-action="open-session"]')).toBeNull()
+  })
+
   it('has no scroll state at all: the bar does not move, so nothing may change with scrolling', () => {
     // 结构改成"工具栏固定 + 只包纸的滚动区"之后，`sticky`、`data-stuck`、零高哨兵与
     // `IntersectionObserver` 全都不需要了。留着就是两套外观：静止一套、滚动中一套。

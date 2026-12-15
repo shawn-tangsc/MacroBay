@@ -29,7 +29,7 @@ const catalog = createNotificationEventCatalog({
           titleKey: 'notification.test.title',
           reasonKey: 'notification.test.body',
           requiresUserAction: false,
-    category: 'reminder',
+    category: 'failure',
           requestedDisruptionLevels: [],
           dedupeKeyTemplate: 'source:{sourceId}',
           dedupeUnit: 'occurrence',
@@ -55,18 +55,31 @@ const catalog = createNotificationEventCatalog({
           bodyKey: 'notification.taskFailed.body',
           reasonKey: 'notification.taskFailed.body',
           requiresUserAction: false,
-    category: 'reminder',
+    category: 'failure',
           requestedDisruptionLevels: ['desktop'],
           dedupeKeyTemplate: 'failed:{id}:{date}',
           dedupeUnit: 'condition',
           conditionWindowMs: 86_400_000,
         },
         {
+          // 常态事件（`reminder`）：让渡只对这类成立（异常不许让渡，2026-12-11）。
+          id: 'platform.normal-delegated',
+          // 让渡只对常态成立：这条必须是 reminder（批量改动时被误伤过）。
+          category: 'reminder',
+          titleKey: 'notification.taskFailed.title',
+          bodyKey: 'notification.taskFailed.body',
+          reasonKey: 'notification.taskFailed.body',
+          requiresUserAction: false,
+                    requestedDisruptionLevels: ['desktop'],
+          dedupeKeyTemplate: 'normal-delegated:{date}',
+          dedupeUnit: 'occurrence'
+        },
+        {
           id: 'platform.done',
           titleKey: 'notification.test.title',
           reasonKey: 'notification.test.body',
           requiresUserAction: false,
-    category: 'reminder',
+    category: 'failure',
           requestedDisruptionLevels: ['desktop'],
           dedupeKeyTemplate: 'done:{date}',
           dedupeUnit: 'occurrence',
@@ -77,7 +90,7 @@ const catalog = createNotificationEventCatalog({
           bodyKey: 'notification.taskFailed.body',
           reasonKey: 'notification.taskFailed.body',
           requiresUserAction: false,
-    category: 'reminder',
+    category: 'failure',
           requestedDisruptionLevels: [],
           dedupeKeyTemplate: 'shared:{id}',
           dedupeUnit: 'occurrence',
@@ -85,10 +98,10 @@ const catalog = createNotificationEventCatalog({
         {
           id: 'platform.merge-b',
           titleKey: 'notification.test.title',
-          bodyKey: 'notification.aggregate.title',
+          bodyKey: 'notification.test.body',
           reasonKey: 'notification.test.body',
           requiresUserAction: false,
-    category: 'reminder',
+    category: 'failure',
           requestedDisruptionLevels: [],
           dedupeKeyTemplate: 'shared:{id}',
           dedupeUnit: 'occurrence',
@@ -98,18 +111,19 @@ const catalog = createNotificationEventCatalog({
           titleKey: 'notification.test.title',
           reasonKey: 'notification.test.body',
           requiresUserAction: false,
-    category: 'reminder',
+    category: 'failure',
           requestedDisruptionLevels: [],
           dedupeKeyTemplate: 'capped:{id}',
           dedupeUnit: 'occurrence',
-          dailyLimit: 1
+          // 折叠由**时间冷却**触发（条数额度已退役）：同一事件 6 小时内再来一次，折进今天最后那条。
+          minimumGapMs: 6 * 60 * 60 * 1_000
         },
         {
           id: 'platform.merge-c',
           titleKey: 'notification.test.title',
           reasonKey: 'notification.test.body',
           requiresUserAction: false,
-    category: 'reminder',
+    category: 'failure',
           requestedDisruptionLevels: [],
           dedupeKeyTemplate: 'shared:{id}',
           dedupeUnit: 'occurrence',
@@ -197,36 +211,32 @@ describe('notification runtime submit', () => {
     expect(state().records[0]?.delivery.toast).toBeUndefined()
   })
 
-  it('T27: merges two event types under one key, keeping title/actions of the first and body of the latest', async () => {
+  it('T27: keeps two event types apart even when their key text is identical', async () => {
     const { runtime, state } = createRuntime()
     const first = await runtime.submit(
       request({ eventTypeId: 'platform.merge-a', dedupeVars: { builder: 'template', vars: { id: 'x' } } })
     )
     expect(first.kind).toBe('accepted')
 
+    // 2026-12-12：身份＝事件类型＋键。两条不同事件即使键字面相同，也不是同一条报警——
+    // 过去的跨事件合并会把从属报警吞掉（`sourceIssue` 的两个事件共用一眼相同的键）。
     const second = await runtime.submit(
       request({ eventTypeId: 'platform.merge-b', dedupeVars: { builder: 'template', vars: { id: 'x' } } })
     )
-    expect(second).toMatchObject({
-      kind: 'merged',
-      occurrenceCount: 1,
-      mergedEventTypes: ['platform.merge-a', 'platform.merge-b']
-    })
-    expect(state().records).toHaveLength(1)
-    const record = state().records[0]
-    expect(record.titleKey).toBe('notification.taskFailed.title')
-    expect(record.bodyKey).toBe('notification.aggregate.title')
+    expect(second.kind).toBe('accepted')
+    expect(state().records).toHaveLength(2)
   })
 
-  it('T28: a later submission without a body keeps the existing body', async () => {
+  it('T28: a later submission of the same event keeps the existing body', async () => {
     const { runtime, state } = createRuntime()
     await runtime.submit(
       request({ eventTypeId: 'platform.merge-b', dedupeVars: { builder: 'template', vars: { id: 'y' } } })
     )
     await runtime.submit(
-      request({ eventTypeId: 'platform.merge-c', dedupeVars: { builder: 'template', vars: { id: 'y' } } })
+      request({ eventTypeId: 'platform.merge-b', dedupeVars: { builder: 'template', vars: { id: 'y' } } })
     )
-    expect(state().records[0].bodyKey).toBe('notification.aggregate.title')
+    expect(state().records).toHaveLength(1)
+    expect(state().records[0].bodyKey).toBe('notification.test.body')
   })
 
   it('S10: a claimed producer is delegated to its product, with one diagnostic', async () => {
@@ -234,8 +244,9 @@ describe('notification runtime submit', () => {
       producerOwnership: { 'market-intelligence.dailyBriefing': { productId: 'market-intelligence' } },
       productIds: ['market-intelligence']
     })
+    // 让渡只对**常态**事件成立：异常一律由平台自己记（下面那条 S10b 钉住）。
     await expect(
-      runtime.submit(request({ producerId: 'market-intelligence.dailyBriefing' }))
+      runtime.submit(request({ eventTypeId: 'platform.normal-delegated', producerId: 'market-intelligence.dailyBriefing' }))
     ).resolves.toMatchObject({
       kind: 'delegated',
       producerId: 'market-intelligence.dailyBriefing',
@@ -243,6 +254,19 @@ describe('notification runtime submit', () => {
     })
     expect(state().records).toHaveLength(0)
     expect(diagnostics).toEqual(['delegated'])
+  })
+
+  it('S10b: an anomaly event is never delegated, even when its handler is claimed by a product', async () => {
+    const { runtime, state, diagnostics } = createRuntime(undefined, {
+      producerOwnership: { 'market-intelligence.dailyBriefing': { productId: 'market-intelligence' } },
+      productIds: ['market-intelligence']
+    })
+    // `platform.failed` 默认分类是 anomaly：让渡等于平台不落库，而「产品会发」没有机制保证
+    // （2026-12-11：420 次 delegated、中心 0 条）。
+    const outcome = await runtime.submit(request({ producerId: 'market-intelligence.dailyBriefing' }))
+    expect(outcome.kind).toBe('accepted')
+    expect(state().records).toHaveLength(1)
+    expect(diagnostics).toEqual([])
   })
 
   it('S10: a product-prefixed unclaimed producer is sent by the platform and diagnosed once', async () => {
@@ -307,7 +331,7 @@ describe('notification runtime: a refusal leaves exactly one trace', () => {
     expect(state().records).toHaveLength(0)
   })
 
-  it('S37②: the entry stopped by the daily cap folds into today last record instead of logging a refusal', async () => {
+  it('S37②: the entry stopped by the cooldown folds into today last record instead of logging a refusal', async () => {
     const { runtime, state, diagnosticEntries } = createRuntime()
     const first = await runtime.submit(
       request({ eventTypeId: 'platform.capped', dedupeVars: { builder: 'template', vars: { id: 'a' } } })
@@ -317,11 +341,20 @@ describe('notification runtime: a refusal leaves exactly one trace', () => {
     const second = await runtime.submit(
       request({ eventTypeId: 'platform.capped', dedupeVars: { builder: 'template', vars: { id: 'b' } } })
     )
-    // 折叠不是「被拒」：记录里有痕（`lastSuppressedReason`），日志里不该再有一条——两个痕迹就是两套说法。
+    // 折叠不是「被拒」：不许记任何拒收码（那会让调用方以为这条该重试或该换句话）。
+    // 但 2026-12-09 起它要留**一行 `submit-merged`**（info）：读者问「为什么没收到新的」时，
+    // 「没发」必须有据可查——记录里的 `lastSuppressedReason` 只有翻库才看得到，日志里不能一片空白。
     expect(second).toMatchObject({ kind: 'merged', occurrenceCount: 2 })
-    expect(diagnosticEntries).toEqual([])
+    expect(diagnosticEntries.map((entry) => entry.code)).toEqual(['submit-merged'])
+    // 这一类是「冷却折进来」，与「去重键命中」是两件事：诊断必须说清是哪一种（2026-12-09 现场）。
+    expect(diagnosticEntries[0]).toMatchObject({
+      level: 'info',
+      reason: 'minimum-gap-active',
+      count: second.kind === 'merged' ? second.occurrenceCount : -1
+    })
+    expect(second.kind === 'merged' ? second.mergedBy : undefined).toBe('minimum-gap-active')
     expect(state().records).toHaveLength(1)
-    expect(state().records[0]?.safeMetadata.lastSuppressedReason).toBe('daily-limit-reached')
+    expect(state().records[0]?.safeMetadata.lastSuppressedReason).toBe('minimum-gap-active')
   })
 
   it('S37③: one submission leaves one line, not zero and not two', async () => {

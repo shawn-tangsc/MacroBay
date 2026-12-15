@@ -48,8 +48,7 @@ export type ConfigDrawerMenu = (typeof DRAWER_MENUS)[number]
 
 /** 已经确认存在的文案键（写在这里 = 我核过它今天就在文案表里）。 */
 export const EXISTING_LABEL_KEYS = {
-  collectionPreset: 'settings.intelligenceSources.collectionPolicy.collectionPreset',
-  translation: 'settings.intelligenceSources.translationPreferences.title'
+  collectionPreset: 'settings.intelligenceSources.collectionPolicy.collectionPreset'
 } as const
 
 export const DRAWER_PREVIEW_SCREENS: readonly PreviewScreen[] = [
@@ -85,9 +84,6 @@ export const DRAWER_PREVIEW_SCREENS: readonly PreviewScreen[] = [
     groups: [
       {
         rows: [
-          { key: 'autoTranslate', labelKey: 'configDrawer.rows.autoTranslate', control: 'readonly' },
-          { key: 'targetLocale', labelKey: 'configDrawer.rows.targetLocale', control: 'readonly' },
-          { key: 'translationModel', labelKey: 'configDrawer.rows.translationModel', control: 'readonly' },
           { key: 'sentimentModel', labelKey: 'configDrawer.rows.sentimentModel', control: 'readonly' },
           { key: 'retentionMode', labelKey: 'configDrawer.rows.retentionMode', control: 'readonly' }
         ]

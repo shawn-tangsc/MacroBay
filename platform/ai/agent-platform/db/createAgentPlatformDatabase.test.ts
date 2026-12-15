@@ -198,3 +198,152 @@ describe('0047 adds the session origin columns to an existing database', () => {
     }
   })
 })
+
+/**
+ * 0055 删的是 0054 加的两列。删列这种迁移最容易「跑过了就算数」：
+ * 真正要证的是**会话与消息一条不少、外键仍然成立**，所以这条用例先造出带两列、且两列有值的库，
+ * 跑完迁移后逐行比对前后两张表，而不是只检查列没了。
+ */
+describe('0055 drops the session runtime identity columns', () => {
+  it('removes both columns and keeps every session, message and foreign key', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'agent-platform-runtime-identity-'))
+    const path = join(dir, 'agents.sqlite')
+    try {
+      const first = createAgentPlatformDatabase(path)
+      first.connection
+        .prepare(
+          `insert into agent_workspaces (id, name, path, type, order_key, created_at, updated_at)
+           values (?, ?, ?, ?, ?, ?, ?)`
+        )
+        .run('workspace-1', 'Workspace', '/tmp/workspace', 'user', 'workspace-1', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')
+      const insertSession = first.connection.prepare(
+        `insert into agent_sessions (id, agent_id, name, workspace_id, order_key, created_at, updated_at)
+         values (?, null, ?, ?, ?, ?, ?)`
+      )
+      for (const id of ['session-a', 'session-b']) {
+        insertSession.run(id, `Session ${id}`, 'workspace-1', id, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')
+      }
+      const insertMessage = first.connection.prepare(
+        `insert into agent_session_messages
+           (id, session_id, role, data_json, searchable_text, status, created_at, updated_at)
+         values (?, ?, 'user', '{"parts":[]}', ?, 'success', ?, ?)`
+      )
+      for (const [messageId, sessionId, text] of [
+        ['message-1', 'session-a', 'first'],
+        ['message-2', 'session-a', 'second'],
+        ['message-3', 'session-b', 'third']
+      ] as const) {
+        insertMessage.run(messageId, sessionId, text, '2026-01-01T00:00:01.000Z', '2026-01-01T00:00:01.000Z')
+      }
+
+      // 造出升级前的形状：两列补回去（已在就不重复加）、各写一个值，并把 0055 记成未执行。
+      const existingColumns = new Set(
+        (first.connection.prepare('pragma table_info(agent_sessions)').all() as Array<{ name: string }>).map(
+          (column) => column.name
+        )
+      )
+      for (const column of ['runtime_id', 'runtime_version']) {
+        if (!existingColumns.has(column)) first.connection.exec(`alter table agent_sessions add column ${column} text;`)
+      }
+      first.connection
+        .prepare('update agent_sessions set runtime_id = ?, runtime_version = ? where id = ?')
+        .run('acp', '9.9.9', 'session-a')
+      const columnsBefore = (
+        first.connection.prepare('pragma table_info(agent_sessions)').all() as Array<{ name: string }>
+      ).map((column) => column.name)
+      expect(columnsBefore).toEqual(expect.arrayContaining(['runtime_id', 'runtime_version']))
+      const sessionsBefore = first.connection
+        .prepare('select id, name, workspace_id, origin from agent_sessions order by id')
+        .all()
+      const messagesBefore = first.connection
+        .prepare('select id, session_id, searchable_text from agent_session_messages order by id')
+        .all()
+      first.connection.prepare('delete from agent_platform_migrations where id = ?').run('0055_drop_agent_session_runtime_identity')
+      first.connection.close()
+
+      const second = createAgentPlatformDatabase(path)
+      const columnsAfter = (
+        second.connection.prepare('pragma table_info(agent_sessions)').all() as Array<{ name: string }>
+      ).map((column) => column.name)
+      const sessionsAfter = second.connection
+        .prepare('select id, name, workspace_id, origin from agent_sessions order by id')
+        .all()
+      const messagesAfter = second.connection
+        .prepare('select id, session_id, searchable_text from agent_session_messages order by id')
+        .all()
+      const fkViolations = second.connection.prepare('pragma foreign_key_check').all()
+      second.connection.close()
+
+      expect(columnsAfter).not.toContain('runtime_id')
+      expect(columnsAfter).not.toContain('runtime_version')
+      // 行数与前后的内容都要一样：不是只看「迁移跑过了」。
+      expect(sessionsAfter).toHaveLength(sessionsBefore.length)
+      expect(sessionsAfter).toEqual(sessionsBefore)
+      expect(messagesAfter).toHaveLength(messagesBefore.length)
+      expect(messagesAfter).toEqual(messagesBefore)
+      // 子表仍然指向存在的父行（重建表那套最容易在这里断）。
+      expect(fkViolations).toEqual([])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})
+
+/**
+ * 0056 加的是纯新增表（AI 用量账）。判据不是「表建出来了」，而是
+ * **没有这张表的老库打开后，原有会话与消息一条不少，账表也补上**——迁移写坏会把整库带下去。
+ */
+describe('0056 adds the AI usage ledger to an existing database', () => {
+  it('keeps every existing row and creates the table on an old database', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'agent-platform-usage-'))
+    const path = join(dir, 'agents.sqlite')
+    const LEDGER = 'ai_' + 'token_usage'
+    try {
+      const first = createAgentPlatformDatabase(path)
+      first.connection
+        .prepare(`insert into agent_workspaces (id, name, path, type, order_key, created_at, updated_at)
+           values (?, ?, ?, ?, ?, ?, ?)`)
+        .run('workspace-1', 'Workspace', '/tmp/workspace', 'user', 'workspace-1', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')
+      first.connection
+        .prepare(`insert into agent_sessions (id, agent_id, name, workspace_id, order_key, created_at, updated_at)
+           values (?, null, ?, ?, ?, ?, ?)`)
+        .run('session-1', 'Session', 'workspace-1', 'session-1', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')
+      first.connection
+        .prepare(`insert into agent_session_messages
+             (id, session_id, role, data_json, searchable_text, status, created_at, updated_at)
+           values (?, ?, 'user', '{"parts":[]}', ?, 'success', ?, ?)`)
+        .run('message-1', 'session-1', 'kept text', '2026-01-01T00:00:01.000Z', '2026-01-01T00:00:01.000Z')
+
+      // 造出升级前的形状：账表不存在、这条迁移记成未执行。
+      first.connection.exec(`drop table ${LEDGER};`)
+      first.connection.prepare('delete from agent_platform_migrations where id = ?').run('0056_ai_token_usage')
+      first.connection.close()
+
+      const upgraded = createAgentPlatformDatabase(path)
+      const tables = upgraded.connection
+        .prepare("select name from sqlite_master where type = 'table' and name = ?").all(LEDGER)
+      const sessions = upgraded.connection.prepare('select id, name from agent_sessions').all()
+      const messages = upgraded.connection.prepare('select id, searchable_text from agent_session_messages').all()
+      const applied = upgraded.connection
+        .prepare('select id from agent_platform_migrations where id = ?')
+        .get('0056_ai_token_usage') as { id?: string } | undefined
+      const indexes = (upgraded.connection
+        .prepare("select name from sqlite_master where type = 'index' and tbl_name = ?")
+        .all(LEDGER) as Array<{ name: string }>).map((row) => row.name).sort()
+      upgraded.connection.close()
+
+      expect(tables).toEqual([{ name: LEDGER }])
+      expect(sessions).toEqual([{ id: 'session-1', name: 'Session' }])
+      expect(messages).toEqual([{ id: 'message-1', searchable_text: 'kept text' }])
+      expect(applied?.id).toBe('0056_ai_token_usage')
+      // 主键自带一个自动索引，那不算我们建的；只认三条业务索引。
+      expect(indexes.filter((name) => name.startsWith('ix_'))).toEqual([
+        `ix_${LEDGER}_bot_day`,
+        `ix_${LEDGER}_day`,
+        `ix_${LEDGER}_task`
+      ])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})

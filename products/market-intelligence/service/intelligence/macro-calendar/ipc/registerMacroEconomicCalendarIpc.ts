@@ -1,8 +1,13 @@
+import type { DatabaseSync } from 'node:sqlite'
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 
 import {
-  MACRO_ECONOMIC_CALENDAR_IPC_METHODS
+  MACRO_ECONOMIC_CALENDAR_IPC_METHODS, calendarBackfillItems, type CalendarBackfillIdentity,
+  type CalendarBackfillItem
 } from '../../../../contracts/macro/economicCalendarQueryContracts'
+import {
+  calendarBackfillDayStateOf, calendarBackfillStateOf, requestCalendarBackfill, requestTodayBackfill
+} from '../marketCalendarManualBackfill'
 import type { MacroCalendarInterpretationService } from '../macroCalendarEventInterpretationService'
 import type { MacroCalendarProviderSettingsService } from '../macroCalendarProviderSettingsService'
 import type { MarketCalendarPage } from '../../../../contracts/macro/marketCalendarQueryContracts'
@@ -14,6 +19,8 @@ import type { ManualBlsIcsImportService } from '../bls-ics-manual/blsManualIcsIm
 import type { BlsEmploymentMvpRefreshService } from '../bls-employment-refresh/blsEmploymentMvpRefreshService'
 import type { BlsScheduleAndValuesSyncWorkflow } from '../bls-schedule-catch-up/blsScheduleAndLatestValuesSyncWorkflow'
 import type { FedFomcManualRefreshService } from '../fed-statements/fedFomcManualRefreshService'
+import { createMonthFallbackLogGate } from './monthFallbackLogGate'
+import { marketCalendarPageShapeProblem } from '../../../../contracts/macro/marketCalendarPageShape'
 import { isMarketCalendarFreshness, isMarketCalendarPage, isMarketCalendarQuery, isMarketCalendarRefreshNowResult,
   isMarketCalendarScope, isMarketCalendarRefreshResult, marketCalendarPublicPolicy } from '../../../../contracts/macro/marketCalendarQueryContracts'
 import { createMacroCalendarLinkedQueryService, type SafeMarketQuery } from '../macroCalendarLinkedQueryService'
@@ -46,6 +53,18 @@ function localeOf(payload: unknown): 'zh' | 'en' {
   return raw.locale === 'en' ? 'en' : 'zh'
 }
 
+/**
+ * 回落日志的闸门：**同一个月的回落一分钟最多记一条**（Chief 2026-12-10）。
+ * 2026-12-09 18:52 那次 8 分钟 6117 条把日志淹了，判据反而看不见；节奏由渲染循环决定，
+ * 可读性不该跟着它走。挡的是日志，不是回落本身。
+ */
+let monthFallbackGate = createMonthFallbackLogGate()
+
+/** 用例用：闸门是进程级状态，上一个用例记过的那一分钟会串到下一个。 */
+export function resetMonthFallbackGateForTests(): void {
+  monthFallbackGate = createMonthFallbackLogGate()
+}
+
 export function registerMacroEconomicCalendarIpc(
   register: ProductIpcRegistrar,
   repository: Pick<MacroCalendarRepository, 'listEffectiveMonthAsOf' | 'getEffectiveEventAsOf'>,
@@ -59,6 +78,16 @@ export function registerMacroEconomicCalendarIpc(
     /** The reader's own consensus / actual numbers, wired the same way. */
     valueOverrides?: MacroCalendarValueOverrides
     valueOverrideStore?: MacroCalendarValueOverrideStore
+    /**
+     * **手动触发补采**（用户 2026-12-10）：读者按一下 = 把这一项放进自动那条队列。
+     * 不给数据库就不注册这三个方法——界面拿不到一个必然失败的入口。
+     */
+    calendarBackfill?: Readonly<{ database: DatabaseSync; now: () => Date
+      /** 小弟实体：派单当场建（事业部立刻看到这几条在干），跑完由 tick `settle`。 */
+      members?: Pick<import('../oxDivisionMemberStore').OxDivisionMemberStore, 'ensureTask'>
+      /** 任务链写口（`calendar-evidence:<requestKey>`）。 */
+      evidenceTask?: import('../../store/calendarEvidenceTaskRecord').EvidenceTaskRecorder
+      log?: import('../calendarEvidenceGroupAttach').ManualBackfillLogFn }>
   },
   blsEmploymentRefresh?: BlsEmploymentMvpRefreshService,
   blsEmploymentSchedule?: BlsScheduleAndValuesSyncWorkflow,
@@ -86,7 +115,12 @@ export function registerMacroEconomicCalendarIpc(
    */
   standardMonth?: Readonly<{ queryMonth: (payload: unknown) => MarketCalendarPage }>,
   /** 主进程日志：标准月读回落时记一条（只记结构，不记任何事件内容与值）。 */
-  log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
+  log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void,
+  /**
+   * 手动触发丑牛播报（用户 2026-12-04）。未注入＝这个方法不注册：能力没接线时界面也拿不到
+   * 一个必然失败的入口（与「0 条通道不摆按钮」同一条规矩）。
+   */
+  pushUpcomingToPhone?: () => Promise<unknown>
 ): void {
   const releaseTimeOverrides = connection?.releaseTimeOverrides
   const valueOverrides = connection?.valueOverrides
@@ -161,8 +195,11 @@ export function registerMacroEconomicCalendarIpc(
         let payloadMonth: string | undefined
         let payloadLocale: string | undefined
         let pageLocale: string | undefined
+        /** 标准读的产物：诊断要在 `try` 之外用它，所以提到外面（曾经写在里面，运行期 ReferenceError）。 */
+        let standardPage: unknown
         try {
           const standard = await standardMonth.queryMonth(payload)
+          standardPage = standard
           standardState = (standard as { state?: string }).state
           /**
            * **`state !== 'available'` 必须单独判**：出口校验 `isMarketCalendarPage` 对
@@ -192,14 +229,24 @@ export function registerMacroEconomicCalendarIpc(
         } catch {
           reason = 'threw'
         }
-        log?.('warn', 'macro-calendar.month-read-fallback', {
+        /**
+         * **shape 失败要点名是哪一条**（Chief 2026-12-10）：诊断只给判据名，不放事件内容；
+         * 放行与拦截仍只有 `isMarketCalendarPage` 一处。
+         */
+        const shapeFail = mismatch === 'shape' ? marketCalendarPageShapeProblem(standardPage, payload) : undefined
+        const gate = monthFallbackGate.admit(typeof (payload as { month?: unknown }).month === 'string'
+          ? String((payload as { month?: unknown }).month) : 'unknown')
+        if (gate.log) log?.('warn', 'macro-calendar.month-read-fallback', {
           month: (payload as { month?: unknown }).month, reason,
           ...(failureCode === undefined ? {} : { failureCode }),
           ...(standardState === undefined ? {} : { standardState }),
           ...(mismatch === undefined ? {} : { mismatch }),
           ...(payloadMonth === undefined ? {} : { payloadMonth }),
           ...(payloadLocale === undefined ? {} : { payloadLocale }),
-          ...(pageLocale === undefined ? {} : { pageLocale })
+          ...(pageLocale === undefined ? {} : { pageLocale }),
+          ...(shapeFail === undefined ? {} : { shapeFail }),
+          // 这一分钟内被闸门挡掉的条数：为 0 时不写（常态是每分钟一条）。
+          ...(gate.suppressed === 0 ? {} : { suppressed: gate.suppressed })
         })
       }
       if (isMarketCalendarQuery(payload) && market) {
@@ -330,6 +377,10 @@ export function registerMacroEconomicCalendarIpc(
     return { state: 'unavailable', failureCode: 'readiness-unavailable', sources: [] }
   })
   register(productId, MACRO_ECONOMIC_CALENDAR_IPC_METHODS.queryMonth, async (payload) => service.queryMonth(payload))
+  // 手动触发丑牛播报：未注入就不注册（能力没接线时不摆一个必然失败的入口）。
+  if (pushUpcomingToPhone !== undefined) {
+    register(productId, MACRO_ECONOMIC_CALENDAR_IPC_METHODS.pushUpcomingToPhone, async () => pushUpcomingToPhone())
+  }
   register(productId, MACRO_ECONOMIC_CALENDAR_IPC_METHODS.getEventDetail, async (payload) => service.getEventDetail(payload))
   /** 解读：读只读、不触发生成；request 才是唯一会花模型调用的入口，档门控在服务侧。 */
   if (interpretation) {
@@ -361,6 +412,77 @@ export function registerMacroEconomicCalendarIpc(
     register(productId, MACRO_ECONOMIC_CALENDAR_IPC_METHODS.getProviderSchedule, async (payload) => { try { return isProviderInput(payload) ? safeProviderSchedule(() => providerSettings.getProviderSchedule(payload.providerId), payload.providerId) : providerUnavailable() } catch { return providerUnavailable() } })
   }
   register(productId, MACRO_ECONOMIC_CALENDAR_IPC_METHODS.testProviderConnection, async (payload) => actions.testProviderConnection(payload))
+  /**
+   * 手动补采三件（用户 2026-12-10）：**同一个队列、同一个写入口**，这里只是把到点提到「现在」。
+   * 入参只认身份三段（页面那个每批轮换的 eventKey 存不住队列身份）；形状不对就回不可用，
+   * 不拿一个「已派 0 条」冒充成功。
+   */
+  const backfill = connection?.calendarBackfill
+  if (backfill !== undefined) {
+    const identityOf = (payload: unknown): CalendarBackfillIdentity | undefined => {
+      const raw = (payload ?? {}) as { identity?: unknown }
+      const identity = raw.identity as Record<string, unknown> | undefined
+      if (identity === undefined || identity === null) return undefined
+      const { countryCode, metricKey, periodKey } = identity
+      if (typeof countryCode !== 'string' || countryCode === ''
+        || typeof metricKey !== 'string' || metricKey === ''
+        || typeof periodKey !== 'string' || periodKey === '') return undefined
+      if ([countryCode, metricKey, periodKey].some((part) => part.includes('|'))) return undefined
+      return Object.freeze({ countryCode, metricKey, periodKey })
+    }
+    const itemsOf = (payload: unknown): readonly CalendarBackfillItem[] | undefined => {
+      const raw = (payload ?? {}) as { items?: unknown }
+      if (!Array.isArray(raw.items)) return undefined
+      const items = raw.items.filter((item): item is CalendarBackfillItem =>
+        typeof item === 'string' && (calendarBackfillItems as readonly string[]).includes(item))
+      return items.length === 0 ? undefined : Object.freeze(items)
+    }
+    register(productId, MACRO_ECONOMIC_CALENDAR_IPC_METHODS.requestCalendarBackfill, async (payload) => {
+      const identity = identityOf(payload)
+      if (identity === undefined) return { state: 'unavailable', reasonCode: 'unknown-event', enqueued: 0 }
+      const items = itemsOf(payload)
+      try {
+        return requestCalendarBackfill(backfill.database, {
+          identity, now: backfill.now(), ...(items === undefined ? {} : { items }),
+          ...(backfill.members === undefined ? {} : { members: backfill.members }),
+          ...(backfill.evidenceTask === undefined ? {} : { evidenceTask: backfill.evidenceTask }),
+          ...(backfill.log === undefined ? {} : { log: backfill.log }),
+          // 读者手填过时刻的行**不给时间那颗**：判据要读覆盖层，而它不在这一本库里。
+          ...(releaseTimeOverrides === undefined ? {} : {
+            readReleaseTime: (eventKey: string) => releaseTimeOverrides.get(eventKey) }) })
+      } catch { return { state: 'unavailable', reasonCode: 'read-failed', enqueued: 0 } }
+    })
+    register(productId, MACRO_ECONOMIC_CALENDAR_IPC_METHODS.readCalendarBackfillState, async (payload) => {
+      const identity = identityOf(payload)
+      if (identity === undefined) return { state: 'unavailable', reasonCode: 'unknown-event' }
+      try {
+        return calendarBackfillStateOf(backfill.database, {
+          identity, nowMs: backfill.now().getTime(),
+          ...(releaseTimeOverrides === undefined ? {} : {
+            readReleaseTime: (eventKey: string) => releaseTimeOverrides.get(eventKey) }) })
+      } catch { return { state: 'unavailable', reasonCode: 'read-failed' } }
+    })
+    register(productId, MACRO_ECONOMIC_CALENDAR_IPC_METHODS.readCalendarBackfillDayState, async (payload) => {
+      const raw = (payload ?? {}) as { date?: unknown }
+      // 只认 `YYYY-MM-DD`：界面那边可能递来一整天的时间串，收严在边界，不猜。
+      if (typeof raw.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(raw.date)) {
+        return { state: 'unavailable', reasonCode: 'read-failed' }
+      }
+      try {
+        return calendarBackfillDayStateOf(backfill.database, { date: raw.date, nowMs: backfill.now().getTime(),
+          ...(releaseTimeOverrides === undefined ? {} : {
+            readReleaseTime: (eventKey: string) => releaseTimeOverrides.get(eventKey) }) })
+      } catch { return { state: 'unavailable', reasonCode: 'read-failed' } }
+    })
+    register(productId, MACRO_ECONOMIC_CALENDAR_IPC_METHODS.requestTodayBackfill, async () => {
+      try {
+        return requestTodayBackfill(backfill.database, { now: backfill.now(),
+          ...(backfill.members === undefined ? {} : { members: backfill.members }),
+          ...(backfill.evidenceTask === undefined ? {} : { evidenceTask: backfill.evidenceTask }),
+          ...(backfill.log === undefined ? {} : { log: backfill.log }) })
+      } catch { return { state: 'unavailable', reasonCode: 'read-failed' } }
+    })
+  }
 }
 
 /** 解读入参只有两个字段：事件身份与界面语言；别的形状一律当作「没有请求」。 */

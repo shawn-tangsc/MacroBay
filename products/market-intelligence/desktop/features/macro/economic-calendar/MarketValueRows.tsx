@@ -3,11 +3,14 @@ import { Check, Pencil, RotateCcw, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
 
 import { IconButton } from '@platform/ui/components/icon-button'
+import { helpTrigger } from '@platform/ui/components/popover'
 import { calendarValueKey } from '../../../../service/intelligence/macro-calendar/macroCalendarManualValues'
 import type { MacroEconomicCalendarManualValueResult } from '../../../../contracts/macro/economicCalendarQueryContracts'
 import type { MarketCalendarEvent } from '../../../../contracts/macro/marketCalendarQueryContracts'
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 import type { EconomicCalendarText } from './economicCalendarText'
+import { CalendarBackfillQuery } from './CalendarBackfillQuery'
+import type { CalendarBackfillItemView } from './useCalendarBackfill'
 
 /**
  * 「市场预期 / 公布值 / 前值」三行，以及其中两行的人工录入。
@@ -27,7 +30,9 @@ export type MarketValueWriteClient = Readonly<{
 
 type Field = 'consensus' | 'actual'
 type ValueError = 'empty' | 'format' | 'unit' | 'decimals'
-type RowValue = Readonly<{ displayValue?: string; manual: boolean }>
+type RowValue = Readonly<{ displayValue?: string; manual: boolean; webBackfillDomain?: string
+  /** 共识这一格上另一个被拒的数（「两源不一致」）：没有就不出现，不写空数组。 */
+  alternates?: readonly Readonly<{ value: string; domain?: string; sourceUrl?: string; fetchedAt: string }>[] }>
 
 /** `^-?\d+(\.\d{1,3})?$` 的那四条失败原因；顺序即提示优先级（说清怎么改，不说「格式错误」）。 */
 export function valueInputError(raw: string): ValueError | undefined {
@@ -47,9 +52,14 @@ const identityOf = (event: MarketCalendarEvent): Readonly<{ countryCode: string;
   return { countryCode, metricKey: eventNameKey, periodKey }
 }
 
-export function MarketValueRows({ event, text, client, renderSurprise, onValueChanged }: {
+export function MarketValueRows({ event, text, client, renderSurprise, onValueChanged, consensusBackfill }: {
   event: MarketCalendarEvent
   text: EconomicCalendarText
+  /**
+   * 「市场预期」行尾那颗「让丑牛查」：已有盘口/数据商值时照样可点（核对），
+   * 排队那句会写清「抓到后与现有值并列显示、不覆盖」——由这一块统一给。
+   */
+  consensusBackfill?: Readonly<{ view?: CalendarBackfillItemView; onSelect: () => void }>
   client?: MarketValueWriteClient
   /**
    * 预期差那一行的渲染（含「多条预期互相矛盾」那套既有判断）：它读的必须是**这一行现在显示的**
@@ -65,15 +75,28 @@ export function MarketValueRows({ event, text, client, renderSurprise, onValueCh
   const resolveKey = useProductTextKey()
   const identity = identityOf(event)
   const initial = (): Readonly<Record<Field, RowValue>> => ({
-    consensus: { ...(event.consensus?.displayValue === undefined ? {} : { displayValue: event.consensus.displayValue }), manual: event.valueSources?.consensus === 'manual' },
-    actual: { ...(event.providerActual?.displayValue === undefined ? {} : { displayValue: event.providerActual.displayValue }), manual: event.valueSources?.actual === 'manual' }
+    consensus: {
+      ...(event.consensus?.displayValue === undefined ? {} : { displayValue: event.consensus.displayValue }),
+      manual: event.valueSources?.consensus === 'manual',
+      // 网上回补值：行尾标「网上回补 · 域名」（用户 2026-12-07）。手填盖过之后不标——那已经是读者的数。
+      ...(event.valueSources?.consensus === 'web-backfill' && event.webBackfill?.consensus !== undefined
+        ? { webBackfillDomain: event.webBackfill.consensus.domain } : {}),
+      ...(event.webBackfillAlternates === undefined || event.webBackfillAlternates.length === 0
+        ? {} : { alternates: event.webBackfillAlternates })
+    },
+    actual: {
+      ...(event.providerActual?.displayValue === undefined ? {} : { displayValue: event.providerActual.displayValue }),
+      manual: event.valueSources?.actual === 'manual',
+      ...(event.valueSources?.actual === 'web-backfill' && event.webBackfill?.actual !== undefined
+        ? { webBackfillDomain: event.webBackfill.actual.domain } : {})
+    }
   })
   const [values, setValues] = useState<Readonly<Record<Field, RowValue>>>(initial)
   /**
    * 组件**跟着它渲染的那条事件走**：抽屉重读回来（源补了值、读者刚保存过）时，行上的数与来源标记
    * 必须换成新的。只认 props 里这三个会变的东西——组件内部的编辑结果不在这里，保存后不会被冲掉。
    */
-  const signature = `${event.consensus?.displayValue ?? ''}|${event.providerActual?.displayValue ?? ''}|${event.valueSources?.updatedAt ?? ''}`
+  const signature = `${event.consensus?.displayValue ?? ''}|${event.providerActual?.displayValue ?? ''}|${event.valueSources?.updatedAt ?? ''}|${event.valueSources?.consensus ?? ''}|${event.valueSources?.actual ?? ''}|${event.webBackfill?.consensus?.fetchedAt ?? ''}|${event.webBackfill?.actual?.fetchedAt ?? ''}|${event.webBackfillAlternates?.map((alternate) => alternate.value).join(',') ?? ''}`
   const [rendered, setRendered] = useState(signature)
   if (rendered !== signature) {
     // React 允许在渲染期用新 props 调整自己的 state（会立刻重渲染，不产生第二次绘制）。
@@ -182,7 +205,22 @@ export function MarketValueRows({ event, text, client, renderSurprise, onValueCh
     const isEditing = editing === field
     // 属性名沿用这一块原来的三个键（`providerActual` 等）：外部的选择器与用例按它们找这一行。
     return <div key={field} data-market-value={field === 'actual' ? 'providerActual' : field} data-manual={value.manual ? 'true' : undefined}>
-      <span>{label}{value.manual ? <span className="mi-calendar-value__manual"> · {text.details.valueEdit.manual}</span> : null}</span>
+      <span>{label}
+        {value.manual ? <span className="mi-calendar-value__manual"> · {text.details.valueEdit.manual}</span> : null}
+        {value.webBackfillDomain === undefined ? null
+          : <span className="mi-calendar-value__manual" data-web-backfill={value.webBackfillDomain}>
+              · {(field === 'consensus' ? text.details.valueEdit.webConsensus : text.details.valueEdit.webBackfill)
+                .replace('{domain}', value.webBackfillDomain)}
+            </span>}
+        {/* 「两源不一致」：并列的数与各自域名放进 ⓘ（多行说明不塞 tooltip），不替读者选。 */}
+        {value.alternates === undefined ? null
+          : <span className="mi-calendar-value__manual" data-web-consensus-conflict={value.alternates.length}>
+              · {text.details.valueEdit.webConsensusConflict}{' '}
+              {helpTrigger({ text: value.alternates.map((alternate) => text.details.valueEdit.webConsensusAlternate
+                .replace('{value}', alternate.value)
+                .replace('{domain}', alternate.domain ?? text.market.sourceUnknown ?? '')).join('\n') })}
+            </span>}
+      </span>
       {isEditing
         ? <span className="mi-calendar-value">
             <Input
@@ -215,6 +253,17 @@ export function MarketValueRows({ event, text, client, renderSurprise, onValueCh
           </span>
         : <span className="mi-calendar-value">
             <strong>{value.displayValue ?? text.market.missingValue}</strong>
+            {/* 动作槽顺序 `[查询][编辑]`：查询在前、铅笔在后（界面设计 2026-12-10）。 */}
+            {field === 'consensus' && consensusBackfill !== undefined
+              ? <CalendarBackfillQuery
+                  ariaLabelKey="pages.intelligence.portal.calendar.details.backfill.queryConsensus"
+                  item="consensus"
+                  onSelect={() => consensusBackfill.onSelect()}
+                  resolveText={resolveKey}
+                  text={text}
+                  view={consensusBackfill.view}
+                />
+              : null}
             {/* 拼不出身份键时**不给铅笔**，但要说明为什么——默默不出现，读者会以为这个值本来就不让改。 */}
             {!editable && identity !== undefined && client !== undefined
               ? <span className="mi-market-value__unwritable" data-value-unwritable>{text.details.valueEdit.unavailable}</span>
@@ -244,7 +293,12 @@ export function MarketValueRows({ event, text, client, renderSurprise, onValueCh
     {row('consensus', text.market.consensus)}
     {row('actual', text.market.providerActual)}
     <div data-market-value="providerPrevious">
-      <span>{text.market.providerPrevious}</span>
+      <span>{text.market.providerPrevious}
+        {event.valueSources?.previous !== 'web-backfill' || event.webBackfill?.previous === undefined ? null
+          : <span className="mi-calendar-value__manual" data-web-backfill={event.webBackfill.previous.domain}>
+              · {text.details.valueEdit.webBackfill.replace('{domain}', event.webBackfill.previous.domain)}
+            </span>}
+      </span>
       <span className="mi-calendar-value">
         <strong>{event.providerPrevious?.displayValue ?? text.market.missingValue}</strong>
         <span aria-hidden="true" className="mi-calendar-value__slot" />

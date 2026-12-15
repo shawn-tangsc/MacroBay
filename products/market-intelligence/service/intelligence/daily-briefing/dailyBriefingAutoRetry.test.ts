@@ -10,7 +10,7 @@ const CUTOFF = '2026-11-07T23:00:00.000Z'
 describe('only environment failures are retried', () => {
   // 用户 2026-11-06：应用被关、超时、返回不合法或不合格式 —— 重试有意义；配置类重试只会再失败一次。
   it('treats a closed app, a timeout and an unreadable reply as environment failures', () => {
-    for (const code of ['run-interrupted', 'editorial-timeout', 'run-timeout', 'invalid-json', 'invalid-shape', 'schema-validation-failed', 'provider-error', 'agent-turn-output-truncated']) {
+    for (const code of ['run-interrupted', 'editorial-timeout', 'run-timeout', 'invalid-json', 'invalid-shape', 'schema-validation-failed', 'provider-error', 'agent-turn-output-truncated', 'dsh-run-timeout']) {
       expect(isEnvironmentFailure(code), code).toBe(true)
     }
   })
@@ -20,10 +20,10 @@ describe('only environment failures are retried', () => {
     // 裸码 `timeout` 已经删掉：日报运行永远不会返回它（AI 超时先映射成 `editorial-timeout`），
     // 留着就是代码自己承认永远不会发生的死码；换进来的是真会发生的 provider 报错与单轮截断。
     expect([...environmentFailureCodes].sort()).toEqual([
-      'agent-turn-output-truncated', 'editorial-timeout', 'invalid-json', 'invalid-shape',
+      'agent-turn-output-truncated', 'dsh-run-timeout', 'editorial-timeout', 'invalid-json', 'invalid-shape',
       'provider-error', 'run-interrupted', 'run-timeout', 'schema-validation-failed'
     ])
-    expect(environmentFailureCodes).toHaveLength(8)
+    expect(environmentFailureCodes).toHaveLength(9)
     expect(isEnvironmentFailure('timeout'), '裸 timeout 是死码，不许回到集合里').toBe(false)
   })
 
@@ -83,6 +83,14 @@ describe('the retrying entry point', () => {
     // 留痕：第二次的触发是 `auto-retry`，列表上来源写「自动重试」——与读者手点的「重试」不同词。
     expect(run.mock.calls[1]![0]).toMatchObject({ runTrigger: autoRetryTrigger })
     expect(autoRetryTrigger).not.toBe('retry')
+  })
+
+  it('DSH 那一跳被环境吞掉（零会话写入的超时）也重试一次，第二次记 auto-retry（2026-12-07 20:00）', async () => {
+    const { run, resolve } = harness([failure('dsh-run-timeout'), { state: 'available' }])
+    const result = await resolve({ asOf: CUTOFF }, true)
+    expect(result.state).toBe('available')
+    expect(run).toHaveBeenCalledTimes(2)
+    expect(run.mock.calls[1]![0]).toMatchObject({ runTrigger: autoRetryTrigger })
   })
 
   it('does not retry a configuration failure', async () => {

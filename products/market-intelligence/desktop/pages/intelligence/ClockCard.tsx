@@ -8,9 +8,11 @@ import { Popover } from '@platform/ui/components/popover'
 import type { ClockCardModel, ClockCenterFace, ClockRingArrow, ClockRingArrowEntry, ClockRingStructureMark } from './clockCardModel'
 import { clockCardCenter, clockCardGeometry, clockRingPointSvg } from './clockCardModel'
 import { clockArrowGeometry } from './clockCardModel'
-import { clockSvgGeometry, clockSvgMarks, clockTickRadius } from './clockCardSvg'
+import { clockFlowStyleVars, clockTickLines } from './clockCardSvg'
+import rimUrl from './assets/clock-rim.webp'
 import { ClockCategoryDetail } from './ClockCategoryDetail'
 import { ClockStructureDetail } from './ClockStructureDetail'
+import { ClockFace } from './ClockFace'
 import { shortMonthDay } from './clockCardTextFormat'
 import './clockCard.css'
 
@@ -25,21 +27,6 @@ import './clockCard.css'
  * 环与刻度环的路径在 `clockCardSvg` 里：照原型逐字搬，再按 A 方案的系数等比缩一次
  * （用户 2026-11：整体小四分之一），组件里不写死任何一个坐标。
  */
-/** 刻度：按 30° 布置 12 个位置，240° 那个已删（它在 8 点断口上）→ 实画 11 根。 */
-const TICK_ANGLES = [0, 30, 60, 90, 120, 150, 180, 210, 270, 300, 330] as const
-const TICK_INNER = clockTickRadius.inner
-const TICK_OUTER = clockTickRadius.outer
-
-function tick(angle: number): Readonly<{ x1: number; y1: number; x2: number; y2: number }> {
-  const radians = angle * Math.PI / 180
-  return {
-    x1: Number((clockCardCenter.svgX + TICK_INNER * Math.sin(radians)).toFixed(1)),
-    y1: Number((clockCardCenter.svgY - TICK_INNER * Math.cos(radians)).toFixed(1)),
-    x2: Number((clockCardCenter.svgX + TICK_OUTER * Math.sin(radians)).toFixed(1)),
-    y2: Number((clockCardCenter.svgY - TICK_OUTER * Math.cos(radians)).toFixed(1))
-  }
-}
-
 export type ClockCardText = Readonly<{
   ariaLabel: string
   /** 指标缩写：牌上第一行。 */
@@ -132,7 +119,16 @@ export type ClockCardText = Readonly<{
   /** 窗口内读不到：`{name}暂时读不到`。 */
   metricUnreadable: string
   /** 窗口内没有盘口预期：`暂无预期（盘未开）`。 */
-  expectationNotOpen: string
+  /** 预期来源与空态（用户 2026-12-04）。 */
+  expectationMarket: string
+  expectationConsensusLabel: string
+  previousLabel: string
+  /** 第四行合并成一行（共识 · 前值）的三种形态。 */
+  centerFactsBoth: string
+  centerPrevOnly: string
+  centerConsensusOnly: string
+  expectationEmpty: string
+  expectationEmptyReason: string
   /** 倒计时胶囊：`{hours} 小时前` / `{hours} 小时后发布` / `已过 {hours} 小时`。 */
   pillHoursAgo: string
   pillReleasesIn: string
@@ -198,51 +194,47 @@ export function ClockCard({ model, text, actionLabelKey, onOpenDetail, onOpenCal
     </section>
   }
   return <section className="mi-clock" aria-label={text.ariaLabel}
-    style={{ '--mi-clock-center-x': `${clockCardCenter.svgX}px`, '--mi-clock-center-y': `${clockCardCenter.svgY}px` } as React.CSSProperties}>
-      <svg className="mi-clock__svg" viewBox={`0 0 ${clockCardGeometry.svgWidth} ${clockCardGeometry.svgHeight}`} aria-hidden="true">
-        <defs>
-          <filter id="miClockFlowGlow" x="-25%" y="-25%" width="150%" height="150%"><feGaussianBlur stdDeviation="2.5" /></filter>
-          <clipPath id="miClockGlowClip" clipPathUnits="userSpaceOnUse">
-            <path d={clockSvgGeometry.glowClipA} fill="#fff" /><path d={clockSvgGeometry.glowClipB} fill="#fff" />
-          </clipPath>
-          <clipPath id="miClockFlowClip" clipPathUnits="userSpaceOnUse">
-            <path d={clockSvgGeometry.flowClipA} fill="#fff" /><path d={clockSvgGeometry.flowClipB} fill="#fff" />
-          </clipPath>
-          <linearGradient id="miClockFlowGrad" gradientUnits="userSpaceOnUse" x1="65.93" y1="153.00" x2="246.07" y2="153.00">
-            <stop className="mi-clock__flowStart" offset="0" /><stop className="mi-clock__flowEnd" offset="1" />
-          </linearGradient>
-        </defs>
-        <circle className="mi-clock__ring" cx={clockCardCenter.svgX} cy={clockCardCenter.svgY} r={clockCardGeometry.orbitRadius} strokeWidth="1" opacity=".9" />
-        <path className="mi-clock__zone-future" d={clockSvgGeometry.zoneFuture} />
-        <path className="mi-clock__zone-past" d={clockSvgGeometry.zonePast} />
-        <path d={clockSvgGeometry.scaleArcA} fill="none" stroke="currentColor" strokeWidth="1" />
-        <path d={clockSvgGeometry.scaleArcB} fill="none" stroke="currentColor" strokeWidth="1" />
-        {TICK_ANGLES.map((angle) => {
-          const line = tick(angle)
-          return <line key={angle} x1={line.x1} y1={line.y1} x2={line.x2} y2={line.y2} stroke="currentColor" strokeWidth="1" />
-        })}
-        <g clipPath="url(#miClockGlowClip)"><g className="mi-clock__orbit">
-          <path className="mi-clock__glow" d={clockSvgGeometry.flowFan} fill="url(#miClockFlowGrad)" />
-        </g></g>
-        {/* 内圈那块静态渐变扇：仍用旧遮罩（半径 102.5~105.5），与高光无关。 */}
-        <g clipPath="url(#miClockFlowClip)"><g className="mi-clock__orbit">
-          <path d={clockSvgGeometry.flowFan} fill="url(#miClockFlowGrad)" clipPath="url(#miClockFlowClip)" />
-        </g></g>
+    style={{
+      '--mi-clock-center-x': `${clockCardCenter.svgX}px`,
+      '--mi-clock-center-y': `${clockCardCenter.svgY}px`,
+      ...clockFlowStyleVars()
+    } as React.CSSProperties}>
+      {/* 底图：用户的原图（用户 2026-12-08：「别动我的图」），只等比缩放，**一个像素都不改**。
+          它自带内孔（≤82.2）、粉蓝渐变弧（84.3–99.8）、密集刻度（100–114）与金属外圈（114–122.6），
+          所以自绘的刻度、色带、区域底色、r101 发丝线全部删掉。 */}
+      <img className="mi-clock__rim" src={rimUrl} alt="" aria-hidden="true" />
 
-        {/* 近期仓位变化期（用户 2026-12-01 改形态）：**和一级指标同款**——一支大类箭头 + 一枚名字卡。
-            窗口是前 15 天到后 3 天；与四类箭头同角度时让位（那一枚仍在 ⓘ 清单里）。
-            原先那颗 3×3 小方点读者认不出来，已删。颜色走 `--text-secondary`，不占四类语义色。 */}
+      {/* 流光（用户 2026-12 定的最简做法）：**一整个圆 + conic 渐变**——头最亮、90° 内衰减到 0、
+          之后全程透明，整圈 8 秒转一圈。不再是切片，也没有沿弧描边，所以边缘不可能有折线。
+
+          两层结构，各管一件事（断口跟着转的教训）：
+          - `.mi-clock__flow` **不转**，遮罩只做 7–8 点那一刀（210°–240°）——断口钉在原地；
+          - `.mi-clock__orbit` 才是自转的渐变圆，遮罩是环带（绕圆心自转的环带等于没转）。
+          柔光同一套，环带换成 80.5–85.0、再加一点 blur 与不透明度。 */}
+      <div className="mi-clock__flow" aria-hidden="true">
+        <div className="mi-clock__orbit" />
+      </div>
+      <div className="mi-clock__flow is-glow" aria-hidden="true">
+        <div className="mi-clock__orbit is-glow" />
+      </div>
+
+      {/* 自绘层覆盖**整卡**：viewBox 就是 0 0 252 248、圆心 (126,124)，与底图同一个心。
+          这一层只有两样东西（用户 2026-12：原来那两样自绘元素必须保留）——
+          内圈细刻度 76→80.5、流光带 81.3–83.3；其余（渐变弧、密集刻度、金属圈）都在底图里。 */}
+      <svg className="mi-clock__svg" viewBox={`0 0 ${clockCardGeometry.cardWidth} ${clockCardGeometry.cardHeight}`} aria-hidden="true">
+        {/* 浅色主题那条 1px 发丝线（r101）。**只在浅色画**：浅色不铺底图，靠它把环立出来；
+            暗色里图自带同一位置的密集刻度，再画就是两层颜色（哪个主题画哪一层只在样式里写一处）。 */}
+        <circle className="mi-clock__ring" cx={clockCardCenter.svgX} cy={clockCardCenter.svgY}
+          r={clockCardGeometry.hairline.radius} strokeWidth={clockCardGeometry.hairline.strokeWidth}
+          opacity={clockCardGeometry.hairline.opacity} />
+
+        {/* 内圈细刻度：每 15° 一根、240°（8 点断口）那根不画。 */}
+        {clockTickLines().map((line) => <line key={`tick-${line.angle}`} className="mi-clock__tick"
+          x1={line.x1} y1={line.y1} x2={line.x2} y2={line.y2} />)}
+
+        {/* 尚未到发布的四类 + 结构日：箭头（小三角，72.5→80.5，弧内侧指向刻度）。 */}
         {(model.structure?.marks ?? []).map((mark) => <path key={`structure-${mark.key}`}
           className={`mi-clock__arrow is-structure zone-${mark.zone}`} d={mark.path} aria-hidden="true" />)}
-
-        {/* 12 点只剩一颗 2.5px 的圆点：原来那支「现在」小三角删掉（用户 2026-11）——
-            环上已经有四支类别箭头，再来一支无色彩的同形三角会被读成第五类。也不写「现在」二字。 */}
-        <circle className="mi-clock__nowmark" cx={clockCardCenter.svgX} cy={clockSvgMarks.nowMarkY} r="2.5" />
-        <circle className="mi-clock__zoneend" cx={clockSvgMarks.zoneEndA.x} cy={clockSvgMarks.zoneEndA.y} r="3.5" />
-        <circle className="mi-clock__zoneend" cx={clockSvgMarks.zoneEndB.x} cy={clockSvgMarks.zoneEndB.y} r="3.5" />
-
-        {/* 四支大类箭头（用户 2026-11 第三版）：从环内朝外指，箭尖在 r101、底边 r91。
-            纯装饰、不可点（`aria-hidden` 在 svg 上），信息全在名字那颗按钮的浮层里。 */}
         {arrows.map((arrow: ClockRingArrow) => <path key={arrow.category} className={`mi-clock__arrow is-${arrow.category}`}
           d={arrow.path} aria-hidden="true" />)}
       </svg>
@@ -391,108 +383,3 @@ function categoryAria(arrow: ClockRingArrow, text: ClockCardText): string {
     .replace('{date}', date)
     .replace('{days}', String(arrow.daysUntil))
 }
-
-function ClockFace({ center, text, policyState, notice }: Readonly<{
-  center: ClockCenterFace
-  text: ClockCardText
-  policyState?: 'disabled' | 'unreadable'
-  notice?: Readonly<{ sentence: string; actionLabel?: string; onAction?: () => void }>
-}>): React.ReactElement {
-  return center.kind === 'metric'
-    ? <MetricFace face={center} text={text} />
-    : <PolicyFace face={center} text={text}
-        {...(policyState === undefined ? {} : { policyState })}
-        {...(notice === undefined ? {} : { notice })} />
-}
-
-/** 平时的利率路径面（版本一）：档名 + 概率大字 + 会议日 · 天数。 */
-function PolicyFace({ face, text, policyState, notice }: Readonly<{
-  face: Extract<ClockCenterFace, { kind: 'policy' }>
-  text: ClockCardText
-  policyState?: 'disabled' | 'unreadable'
-  notice?: Readonly<{ sentence: string; actionLabel?: string; onAction?: () => void }>
-}>): React.ReactElement {
-  const head = <span className="mi-clock__row1"><span className="mi-clock__name">{text.facePath}</span></span>
-  if (policyState === 'disabled') {
-    return <>{head}
-      <p className="mi-clock__sentence">{text.pathDisabled}</p>
-      {faceAction(notice?.actionLabel ?? text.enableSource, notice?.onAction)}
-    </>
-  }
-  if (policyState === 'unreadable') {
-    // 原因句由宿主给（哪一格没开 / 源自己关着 / 读失败）；没有就不写，不编一句。
-    return <>{head}
-      <p className="mi-clock__sentence">{text.pathUnreadable}</p>
-      {notice === undefined ? null : <span className="mi-clock__sub">{notice.sentence}</span>}
-      {faceAction(notice?.actionLabel ?? text.retry, notice?.onAction)}
-    </>
-  }
-  const outcomeName = face.outcome === undefined ? undefined : text.policyOutcomeNames[face.outcome]
-  // 档名按主推档生成：hike-25 → 「12 月加息 25bp」。取不到档位就不写这一行，不编一个。
-  const lead = outcomeName === undefined || face.meetingDate === undefined ? undefined
-    : text.policyOutcomeLead
-      .replace('{month}', String(Number(face.meetingDate.slice(5, 7))))
-      .replace('{outcome}', outcomeName)
-  return <>{head}
-    {lead === undefined ? null : <span className="mi-clock__label">{lead}</span>}
-    {face.probability === undefined
-      ? <p className="mi-clock__sentence">{text.probabilityMissing}</p>
-      : <p className="mi-clock__value">{face.probability}</p>}
-    {face.meetingDate === undefined || face.daysUntil === undefined ? null : <span className="mi-clock__sub">
-      {text.meetingLine.replace('{date}', shortMonthDay(face.meetingDate)).replace('{days}', String(face.daysUntil))}
-    </span>}
-  </>
-}
-
-/** 窗口内的指标面：四态按 42 号文件 §四——有结果 / 未到发布 / 已过时刻无结果 / 该指标读不到。 */
-function MetricFace({ face, text }: Readonly<{
-  face: Extract<ClockCenterFace, { kind: 'metric' }>
-  text: ClockCardText
-}>): React.ReactElement {
-  const name = text.names[face.nameKey] ?? face.nameKey
-  const hours = Math.max(1, Math.round(Math.abs(face.hoursFromNow)))
-  const pill = face.phase === 'upcoming' ? text.pillReleasesIn.replace('{hours}', String(hours))
-    : face.phase === 'released' ? text.pillHoursAgo.replace('{hours}', String(hours))
-      : text.pillOverdue.replace('{hours}', String(hours))
-  const head = <span className="mi-clock__row1">
-    <span className="mi-clock__name">{name}</span>
-    <span className="mi-clock__badge">{pill}</span>
-  </span>
-  // 预期、前值、结果全取不到：说这条暂时读不到，不拿别的数顶。
-  if (face.expected === undefined && face.previous === undefined && face.result === undefined) {
-    return <>{head}<p className="mi-clock__sentence">{text.metricUnreadable.replace('{name}', name)}</p></>
-  }
-  if (face.phase === 'upcoming') {
-    return <>{head}
-      <span className="mi-clock__label">{text.expectation}</span>
-      <p className="mi-clock__value">{face.expected ?? text.expectationNotOpen}</p>
-      {face.previous === undefined ? null : <span className="mi-clock__sub">{text.prevOnly.replace('{previous}', face.previous)}</span>}
-    </>
-  }
-  if (face.phase === 'overdue') {
-    return <>{head}
-      <p className="mi-clock__sentence">{text.waitingResult}</p>
-      {face.previous === undefined ? null : <span className="mi-clock__sub">{text.prevOnly.replace('{previous}', face.previous)}</span>}
-    </>
-  }
-  // 已发布：大字是实际值；「高于/低于预期」只在两个值都齐时才写。
-  const delta = face.delta === undefined ? undefined
-    : (face.deltaDirection === 'below' ? text.deltaBelow : text.deltaAbove).replace('{delta}', face.delta)
-  const sub = face.consensus !== undefined && face.previous !== undefined
-    ? text.expectPrevShort.replace('{expected}', face.consensus).replace('{previous}', face.previous)
-    : face.previous === undefined ? undefined : text.prevOnly.replace('{previous}', face.previous)
-  return <>{head}
-    <span className="mi-clock__label">{text.actualLabel}</span>
-    <p className="mi-clock__value">{face.result ?? text.waitingResult}</p>
-    {delta === undefined ? null : <span className="mi-clock__delta">{delta}</span>}
-    {sub === undefined ? null : <span className="mi-clock__sub">{sub}</span>}
-  </>
-}
-
-/** 一格只给一个主动作：再试 或 去启用。没有动作通道就不画按钮（不画一个点不动的）。 */
-function faceAction(label: string | undefined, onAction: (() => void) | undefined): React.ReactElement | null {
-  if (label === undefined || onAction === undefined) return null
-  return <button type="button" className="mi-clock__face-action" onClick={onAction}>{label}</button>
-}
-
-/** `2026-12-09` → `12–09`：会议日来自政策读数的日期串，不做时区换算（它是「哪一天开会」）。 */

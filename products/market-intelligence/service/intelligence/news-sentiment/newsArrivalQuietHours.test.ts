@@ -9,7 +9,6 @@ import { isCenterRecord } from '@platform/notifications/runtime/notificationRunt
 import { MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS } from '../../../contracts/notificationApprovals'
 import { marketIntelligenceProductManifest } from '../../../product.manifest'
 import { buildNewsArrivalRequest, type NewsArrivalNoticeInput } from './newsArrivalNotice'
-import { buildSentimentAlertRequest } from './newsSentimentAlertRequest'
 
 /**
  * 判据④（R40 §2）：**免打扰时段一条桌面都不弹**，而同一条在免打扰外照发。
@@ -38,7 +37,6 @@ const STORY: NewsArrivalNoticeInput = {
   itemId: 'item-a',
   headline: 'SEC Approves Spot Ethereum ETF Options',
   sourceName: 'CoinDesk RSS',
-  polarity: 'bullish',
   publishedAt: '2026-11-18T11:40:00.000Z',
   timeZone: 'Asia/Shanghai'
 }
@@ -124,23 +122,4 @@ describe('a new story reaching the desktop respects quiet hours', () => {
     expect(isCenterRecord(record as never)).toBe(false)
   })
 
-  it('the threshold alert is out of the centre too, and keeps the phone leg', async () => {
-    // `sentiment.alert` 只批 `channel`：中心不该再有它，手机照旧（R40 §3）。走真实的提交请求，
-    // 不是拿批准值拼一个假记录。
-    const { runtime, records } = harness(DAY)
-    const alert = buildSentimentAlertRequest({
-      storyKey: 'story:2026-11-18:item-a',
-      strength: 'high',
-      headline: STORY.headline,
-      sourceName: 'CoinDesk RSS',
-      url: 'https://www.coindesk.com/x',
-      publishedAt: STORY.publishedAt
-    })!
-    await runtime.submit({ ...alert, eventTypeId: 'market-intelligence.sentiment.alert' })
-
-    const [record] = records()
-    expect(record?.appliedLevels).toContain('channel')
-    expect(record?.appliedLevels).not.toContain('center')
-    expect(isCenterRecord(record as never)).toBe(false)
-  })
 })

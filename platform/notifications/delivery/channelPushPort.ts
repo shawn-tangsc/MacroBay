@@ -52,6 +52,13 @@ export type ChannelPushResult = {
    * 而通道服务不返回上游消息 id——它能给出、也能在投递审计里查到的就是这一串。
    */
   messageId?: string
+  /** 上游那条消息的 id：手机「回复某条推送」靠它找回来源角色。 */
+  providerMessageId?: string
+  /**
+   * **真正发出去的那段正文**（2026-12-11）：由这一层拼（`formatPushText`），所以只有它知道
+   * 「对方那条消息里到底是什么字」。受理成功时才带；失败不带——没发出去的正文不能当素材。
+   */
+  text?: string
 }
 
 /**
@@ -94,7 +101,12 @@ export type ChannelPushPortDeps = {
  */
 export function formatPushText(content: NotificationDeliveryContent, externalUrl?: string): string {
   const lines: string[] = []
-  for (const line of [content.title, content.body, content.reason]) {
+  // `reasonInternal`：生产者说这句只用于校验与留档（例如自动触发的分析结论不需要告诉读者
+  // 「你正在等」）。按**声明**跳过，不比对句子内容。
+  const parts = content.reasonInternal === true
+    ? [content.title, content.body]
+    : [content.title, content.body, content.reason]
+  for (const line of parts) {
     const trimmed = line.trim()
     if (trimmed.length > 0 && !lines.includes(trimmed)) lines.push(trimmed)
   }
@@ -126,7 +138,11 @@ export function externalActionUrl(actions: readonly NotificationAction[] | undef
  */
 export function mapChannelDeliveryResult(result: ChannelDeliveryResult): ChannelPushResult {
   if (result.status === 'delivered') {
-    return { ok: true, ...(result.attemptId === null ? {} : { messageId: result.attemptId }) }
+    return {
+      ok: true,
+      ...(result.attemptId === null ? {} : { messageId: result.attemptId }),
+      ...(result.providerMessageId === undefined ? {} : { providerMessageId: result.providerMessageId })
+    }
   }
   if (result.status === 'unknown-after-send') return { ok: false, reason: 'unknown-after-send' }
   if (result.status === 'failed') return { ok: false, reason: 'channel-rejected' }
@@ -193,7 +209,10 @@ export function createChannelPushPort(deps: ChannelPushPortDeps) {
           // 原文链接是**最后一块**：手机上它是唯一能点的东西，也是中心那个按钮的同一个地址。
           text
         })
-        return mapChannelDeliveryResult(result)
+        const mapped = mapChannelDeliveryResult(result)
+        // 正文只在这一层拼得出来（含原文链接、去空去重），所以由这里交回给记录：
+        // 「读者引用某条推送」要的是这段话，不是我们提交时那份 `rendered`（降级时两者不同）。
+        return mapped.ok ? { ...mapped, text } : mapped
       } catch {
         // 端口不许把异常抛回提交路径：失败是记录上的证据，不是一条丢掉的记录。
         return { ok: false, reason: 'channel-rejected' }

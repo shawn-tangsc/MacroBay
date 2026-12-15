@@ -19,6 +19,7 @@ import { createJobRunStore } from './jobRunStore'
 import type { JobRunStore } from './jobRunStore'
 import { createIntervalHistoryPorts } from './jobIntervalHistory'
 import { createJobScheduler } from './jobScheduler'
+import { withStartupQuiet, awaitStartupQuietWindow, type EnqueueDefinitionOptions, type EnqueueManualOptions, type StartupQuietGate } from './jobDispatchDeferral'
 
 export type JobRuntime = {
   registerHandler: (handlerId: string, handler: JobHandler) => void
@@ -26,9 +27,9 @@ export type JobRuntime = {
   removeSchedule: (definitionId: string) => void
   /** Definitions currently registered with the runtime scheduler, with their audience. */
   listSchedules: () => readonly ScheduledJobDefinition[]
-  enqueueManual: (definitionId: string) => Promise<JobRunRecord>
+  enqueueManual: (definitionId: string, options?: EnqueueManualOptions) => Promise<JobRunRecord>
   enqueueStartup: (definitionId: string) => Promise<JobRunRecord>
-  enqueueDefinition: (definition: JobDefinition) => Promise<JobRunRecord>
+  enqueueDefinition: (definition: JobDefinition, options?: EnqueueDefinitionOptions) => Promise<JobRunRecord>
   waitForRunTerminal: (runId: string, options?: WaitForRunTerminalOptions) => Promise<JobRunTerminalObservation>
   cancel: (runId: string, reason?: JobCancelReason) => void
   getRun: (runId: string) => JobRunRecord | undefined
@@ -82,6 +83,7 @@ export type JobRuntimeOptions = {
    * 一次通知失败不该让一个定时任务停摆。
    */
   onRunTerminal?: (input: JobRunTerminalHookInput) => void
+  startupGate?: StartupQuietGate
 }
 
 /** 运行时校验：类型能被 `as never` 之类绕开，注册这一步挡得住才是真的挡得住。 */
@@ -106,6 +108,8 @@ export function createJobRuntime(options: JobRuntimeOptions = {}): JobRuntime {
   const scheduler = createJobScheduler({
     enqueue: async (definition) => {
       if (stopped) return
+      // 首帧之前也等（12-13 实测：首帧前 21 秒起了 50 个运行、33 个是逾期补跑）；只有调度器能开这个口子。
+      if (!(await awaitStartupQuietWindow({ gate: options.startupGate, definitionId: definition.id, coalesce: true, includeBeforeFirstFrame: true }))) return
       await dispatch(definition)
     },
     isLocked: (key) => lock.isLocked(key),
@@ -125,7 +129,7 @@ export function createJobRuntime(options: JobRuntimeOptions = {}): JobRuntime {
     }
   }
 
-  return {
+  return withStartupQuiet({
     registerHandler(handlerId, handler) {
       registry.register(handlerId, handler)
     },
@@ -235,7 +239,7 @@ export function createJobRuntime(options: JobRuntimeOptions = {}): JobRuntime {
     markRunningForTest(runId) {
       store.markRunning(runId)
     }
-  }
+  }, options.startupGate)
 
   async function dispatch(definition: JobDefinition): Promise<JobRunRecord> {
     if (stopped) {

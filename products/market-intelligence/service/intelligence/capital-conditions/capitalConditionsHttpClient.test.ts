@@ -120,3 +120,52 @@ describe('capital conditions HTTP client', () => {
   })
 
 })
+
+describe('两层缓存与版本头（2026-12-02）', () => {
+  /**
+   * 源端响应带 `public, max-age=300`。`cache: 'no-store'` 只关 Chromium 本地缓存，
+   * 中间层（CF，`cf-cache-status: HIT`）要请求头 `Cache-Control: no-cache` 才会每次回源验证。
+   * 这条断在**构造出来的请求**上：删掉任一个，它就红。
+   */
+  it('请求同时带 no-store 与 Cache-Control: no-cache，且仍是只读的 GET', async () => {
+    const seen: RequestInit[] = []
+    const platformFetch = vi.fn(async (_input: string, init: RequestInit) => {
+      seen.push(init)
+      return new Response('[]', { status: 200, headers: { 'content-type': 'application/json' } })
+    })
+    const client = createCapitalConditionsHttpClient({ platformFetch })
+    await client.requestStablecoinHistoryPayload()
+
+    expect(seen).toHaveLength(1)
+    expect(seen[0]!.cache).toBe('no-store')
+    expect((seen[0]!.headers as Record<string, string>)['cache-control']).toBe('no-cache')
+    expect((seen[0]!.headers as Record<string, string>).accept).toBe('application/json')
+    expect(seen[0]!.method).toBe('GET')
+    expect(seen[0]!.redirect).toBe('manual')
+  })
+
+  it('把 etag / age / cf-cache-status 带回结果；都没有就整个字段缺席', async () => {
+    const withHeaders = createCapitalConditionsHttpClient({
+      platformFetch: vi.fn(async () => new Response('[]', {
+        status: 200,
+        headers: {
+          'content-type': 'application/json',
+          etag: 'W/"6b0f7803-1510d5"',
+          age: '41',
+          'cf-cache-status': 'HIT'
+        }
+      }))
+    })
+    await expect(withHeaders.requestStablecoinHistoryPayload()).resolves.toMatchObject({
+      state: 'available',
+      responseHeaders: { etag: 'W/"6b0f7803-1510d5"', age: '41', cfCacheStatus: 'HIT' }
+    })
+
+    const withoutHeaders = createCapitalConditionsHttpClient({
+      platformFetch: vi.fn(async () => new Response('[]', { status: 200, headers: { 'content-type': 'application/json' } }))
+    })
+    const plain = await withoutHeaders.requestStablecoinHistoryPayload()
+    expect(plain.state).toBe('available')
+    expect('responseHeaders' in plain).toBe(false)
+  })
+})

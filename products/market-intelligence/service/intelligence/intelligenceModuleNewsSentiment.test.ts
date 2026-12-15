@@ -44,11 +44,8 @@ function assemble(dataDir: string) {
   return createIntelligenceNewsSentiment({
     dataDir,
     pipeline: stores.pipeline,
-    /* 翻译与模型调用在这一层只被惰性使用：本用例钉的是「装配与库的可用性」，不跑它们。 */
-    translationService: {} as never,
-    translationStorage: stores.translationStorage,
+    /* 模型调用在这一层只被惰性使用：本用例钉的是「装配与库的可用性」，不跑它。 */
     structuredModelInvocation: { invoke: async () => ({}) } as never,
-    getAppLanguage: async () => 'zh-CN' as const,
     profileStore: stores.profileStore,
     hooks: { platformFetch: net.fetch, getTimeZone: () => 'UTC' } as never
   })
@@ -63,12 +60,11 @@ describe('intelligenceModule 舆情段', () => {
     expect(typeof created.newsSentimentExposure.rebuildStorage).toBe('function')
     expect(() => created.newsSentimentExposure.rebuildStorage())
       .toThrowError('news-sentiment-storage-unavailable')
-    // 四件服务由同一个 store 组装出来：重建时要把它们一起接回去（`assembleNewsSentiment` 就是那条路）。
+    // 三件服务由同一个 store 组装出来：重建时要把它们一起接回去（`assembleNewsSentiment` 就是那条路）。
     const pieces = created.assembleNewsSentiment(created.newsSentimentStore!)
     expect(typeof pieces.enrichment.enrichItems).toBe('function')
     expect(typeof pieces.scoring.scoreItems).toBe('function')
     expect(pieces.query).toBeTruthy()
-    expect(pieces.bodyTranslation).toBeTruthy()
   })
 
   it('库打不开时：不抛、出口里没有 store/query，但设置仍然读写得了（读不到 ≠ 没有）', async () => {

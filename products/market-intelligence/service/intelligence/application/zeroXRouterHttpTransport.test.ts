@@ -203,3 +203,43 @@ describe('requestZeroXRouterJson rejection diagnostics', () => {
     expect(zeroXRouterHttpTransportPolicy.responseAcceptedMaxBytes).toBe(256 * 1024)
   })
 })
+
+/**
+ * **单条端点自己的响应体预算**（2026-12-07：足迹图单次 1.78MB，256KB 读不下来）。
+ *
+ * 三件事钉住：不传 = 与加参数之前逐字相同（还是 256KB）；传了正整数才放大；非法值回落，
+ * 绝不因为一个调用方写错就静默放宽所有端点的默认预算。
+ */
+describe('requestZeroXRouterJson: opt-in body budget per endpoint', () => {
+  const overDefault = zeroXRouterHttpTransportPolicy.responseAcceptedMaxBytes + 1024
+  const body = ' '.repeat(overDefault)
+
+  const call = async (maximumBodyBytes?: number) => {
+    platformFetch.mockResolvedValueOnce(new Response(body, { headers: { 'content-type': 'application/json' } }))
+    const stages: string[] = []
+    const result = await requestZeroXRouterJson({
+      url: 'https://example.test', apiKey: 'safe-key', accepts: () => true,
+      onRejectionStage: (stage) => stages.push(stage),
+      ...(maximumBodyBytes === undefined ? {} : { maximumBodyBytes })
+    })
+    return { result, stages }
+  }
+
+  it('不传参：仍是 256KB，超一点就拒', async () => {
+    const { result, stages } = await call()
+    expect(result).toEqual({ state: 'failed', failureCode: 'response-unavailable' })
+    // 拒绝发生在**读体**这一步，不是状态码或 mime：这就是预算在起作用。
+    expect(stages).toContain('body-size')
+  })
+
+  it('传了更大的正整数：同一份响应读得下来', async () => {
+    const { result } = await call(2 * 1024 * 1024)
+    // `ZeroXRouterTransportResult` 成功只有 `{state:'succeeded'}`（正文不外泄），所以这里判状态即可。
+    expect(result).toEqual({ state: 'succeeded' })
+  })
+
+  it.each([0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY])('非法值 %s 回落到默认预算，不放大', async (invalid) => {
+    const { result } = await call(invalid)
+    expect(result).toEqual({ state: 'failed', failureCode: 'response-unavailable' })
+  })
+})

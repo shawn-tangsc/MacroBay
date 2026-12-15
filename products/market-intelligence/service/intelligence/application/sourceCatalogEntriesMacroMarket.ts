@@ -82,9 +82,13 @@ const catalogEntries: IntelligenceSourceCatalogEntry[] = [
     dataDomain: 'macro',
     reliabilityTier: 'official',
     eventFamily: 'metric-event',
-    readiness: 'planned',
+    authMode: 'none',
+    // 2026-12-13 实测点亮：数据集在每日报表的 `/v1/accounting/dts/operating_cash_balance`
+    // （旧 `/accounting/od/*` 整条 404），只取 `Treasury General Account (TGA) Closing Balance`
+    // 那一行。官方、免费、无需 key；一天一条收盘，报表不发的那天没有读数。
+    readiness: 'live',
     readinessNote:
-      '保持未启用：配置的 /v1/accounting/od/* 路径实测 404，数据集已迁至 /v1/accounting/dts/*；且原 account_type 过滤条件（Treasury General Account）在真实响应中匹配 0 行，取值字段 close_today_bal 实测为 "null"。需先修数据路径、过滤条件与取值字段，故不随本次点亮。',
+      'Official daily close of the Treasury General Account (Daily Treasury Statement). One observation per report date, in USD; a day the statement does not publish has no reading. Free and keyless.',
     supportedImpactScopes: ['risk-assets', 'crypto-market'],
     adapterConfig: { ...TREASURY_MACRO_ADAPTER_CONFIG }
   }),

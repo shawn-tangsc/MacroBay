@@ -123,7 +123,11 @@ function isNewsSource(value: unknown): boolean {
 function isNewsItem(value: unknown): boolean {
   return isRecord(value) && isText(value.itemId) && isText(value.title) && isText(value.sourceName) &&
     isText(value.publishedAt) && ['bullish', 'bearish', 'neutral', 'mixed'].includes(String(value.polarity)) &&
-    typeof value.strength === 'number' && typeof value.confidence === 'number' && Array.isArray(value.symbols)
+    // `confidence` 自 2026-12-08（`5bf7e9d73`）起**可缺席**：评分链不再问置信，缺席＝不可得、不是 0 分。
+    // 读侧曾经写死成必填，结果当天那期整份文档被判非法、页面与海报一起打不开——写侧改字段，
+    // 所有读侧守卫必须在同一笔里跟。给了就必须是数字：给个字符串仍算坏文档。
+    (value.confidence === undefined || typeof value.confidence === 'number') &&
+    Array.isArray(value.symbols)
 }
 
 function isMacroItem(value: unknown): boolean {

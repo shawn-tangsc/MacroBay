@@ -1,0 +1,181 @@
+/*
+ * 卡片状态灯（`CardStatusLight`）。
+ *
+ * 类名归属：`card-status-light` 这个块只在这里定义，壳层与产品侧都不许单独写它的规则。
+ *
+ * 形态：**一颗发光球**。用户 2026-12-09 的第三份参考（`glow_orb.html`，已按灯的大小 12.27px 调好）
+ * 「给我替换到界面上」。结构照它 1:1：
+ * - 球体两层径向渐变：`ellipse 120% 110% at 34% 26%`（透亮核 → 亮部 → 洗色 → 透明）
+ *   叠在 `circle at 50% 48%`（中间色 → 主体 → 边缘 → deep）上；
+ * - 外圈光晕在 `::before`：`inset: -62%`，0/26/46/62/74% 五段淡出；
+ * - 参考里的 `.spec` / `.spec2` / `.caustic` 是 `display: none`——这一版**没有**镜面高光块、
+ *   小反光点、底部亮斑，球边也不加描边（参考的球本来就没有硬边）。
+ *
+ * 颜色**全部来自灯专用 token**（`--csl-tone-<tone>-{core,hi,wash,mid,body,edge,deep,glow}`，
+ * 深浅两套都在 `platform/ui/tokens/tokens.css`）。深色那套是参考文件的霓虹值，浅色那套是
+ * 同一色相压深的一组。组件里不再从 `--success` 之类的语义色推导，只有这一套来源。
+ *
+ * 呼吸：只动 `::before` 的 opacity / scale，球体不动；灰档幅度减半。
+ * 红档波纹：只有 `tone="bad"` 渲染，扩到约 18px。`prefers-reduced-motion` 不呼吸、不波纹。
+ *
+ * 位置与间距归调用点：这里只给 `inline-flex; flex: none`，组件不自带 margin。
+ */
+.card-status-light {
+  /* 缺档兜底：没写 tone 类时按灰档渲染（与默认 tone 一致）。 */
+  --csl-ice: var(--csl-tone-muted-core);
+  --csl-hi: var(--csl-tone-muted-hi);
+  --csl-wash: var(--csl-tone-muted-wash);
+  --csl-mid: var(--csl-tone-muted-mid);
+  --csl-body: var(--csl-tone-muted-body);
+  --csl-edge: var(--csl-tone-muted-edge);
+  --csl-deep: var(--csl-tone-muted-deep);
+  --csl-glow: var(--csl-tone-muted-glow);
+  /* 呼吸：只改辉光的强弱；灰档幅度减半。 */
+  --csl-breathe-min: 0.5;
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  flex: none;
+  /* 参考就是 12.27px（不是 12）：宽度按参考写，别取整。 */
+  width: 12.27px;
+  height: 12.27px;
+  border-radius: 50%;
+  background:
+    radial-gradient(
+      ellipse 120% 110% at 34% 26%,
+      var(--csl-ice) 0%,
+      var(--csl-hi) 18%,
+      var(--csl-wash) 38%,
+      transparent 64%
+    ),
+    radial-gradient(
+      circle at 50% 48%,
+      var(--csl-mid) 0%,
+      var(--csl-body) 42%,
+      var(--csl-edge) 78%,
+      var(--csl-deep) 100%
+    );
+}
+
+/*
+ * 外圈光晕：参考的 `inset: -62%` + 五段淡出（.66 / .34 / .12 / .03 / 0），
+ * 颜色取这一档的 glow token。呼吸只叠在这一层上：明暗 0.5 ↔ 1、半径最多 ±2%。
+ */
+.card-status-light::before {
+  content: '';
+  position: absolute;
+  inset: -62%;
+  z-index: -1;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--csl-glow) 66%, transparent) 0%,
+    color-mix(in srgb, var(--csl-glow) 34%, transparent) 26%,
+    color-mix(in srgb, var(--csl-glow) 12%, transparent) 46%,
+    color-mix(in srgb, var(--csl-glow) 3%, transparent) 62%,
+    transparent 74%
+  );
+  pointer-events: none;
+  /*
+   * **不再无限呼吸**（用户 12-11 定：空闲时屏幕上不该有还在转的东西）。
+   * 播三次就停在「亮着」的终态：状态是静态事实，明暗起伏不是信息。
+   * 真要让读者注意到「刚变成红」，由调用点触发一次强调，不靠常驻动效。
+   */
+  animation: card-status-light-breathe 3.2s ease-in-out 3 alternate;
+  animation-fill-mode: forwards;
+}
+
+/* 只动 opacity / transform，不动 blur（会掉帧）；球体不参与。 */
+@keyframes card-status-light-breathe {
+  from { opacity: var(--csl-breathe-min); transform: scale(1); }
+  to { opacity: 1; transform: scale(1.02); }
+}
+
+.card-status-light--ok {
+  --csl-ice: var(--csl-tone-ok-core);
+  --csl-hi: var(--csl-tone-ok-hi);
+  --csl-wash: var(--csl-tone-ok-wash);
+  --csl-mid: var(--csl-tone-ok-mid);
+  --csl-body: var(--csl-tone-ok-body);
+  --csl-edge: var(--csl-tone-ok-edge);
+  --csl-deep: var(--csl-tone-ok-deep);
+  --csl-glow: var(--csl-tone-ok-glow);
+}
+
+.card-status-light--warn {
+  --csl-ice: var(--csl-tone-warn-core);
+  --csl-hi: var(--csl-tone-warn-hi);
+  --csl-wash: var(--csl-tone-warn-wash);
+  --csl-mid: var(--csl-tone-warn-mid);
+  --csl-body: var(--csl-tone-warn-body);
+  --csl-edge: var(--csl-tone-warn-edge);
+  --csl-deep: var(--csl-tone-warn-deep);
+  --csl-glow: var(--csl-tone-warn-glow);
+}
+
+.card-status-light--bad {
+  --csl-ice: var(--csl-tone-bad-core);
+  --csl-hi: var(--csl-tone-bad-hi);
+  --csl-wash: var(--csl-tone-bad-wash);
+  --csl-mid: var(--csl-tone-bad-mid);
+  --csl-body: var(--csl-tone-bad-body);
+  --csl-edge: var(--csl-tone-bad-edge);
+  --csl-deep: var(--csl-tone-bad-deep);
+  --csl-glow: var(--csl-tone-bad-glow);
+}
+
+.card-status-light--muted {
+  --csl-ice: var(--csl-tone-muted-core);
+  --csl-hi: var(--csl-tone-muted-hi);
+  --csl-wash: var(--csl-tone-muted-wash);
+  --csl-mid: var(--csl-tone-muted-mid);
+  --csl-body: var(--csl-tone-muted-body);
+  --csl-edge: var(--csl-tone-muted-edge);
+  --csl-deep: var(--csl-tone-muted-deep);
+  --csl-glow: var(--csl-tone-muted-glow);
+  /* 灰档是「未接」，不该比正常档更抢眼：呼吸幅度减半。 */
+  --csl-breathe-min: 0.72;
+}
+
+/*
+ * 读失败的波纹：调用点只在 `tone="bad"` 时渲染这颗节点，所以类名本身不按档位加。
+ * 从球边扩到约 18px（scale 1.5）；与呼吸错 0.4s 相位，不叠成闪烁。
+ */
+.card-status-light__ripple {
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--csl-body);
+  border-radius: 50%;
+  opacity: 0;
+  /* 同上：波纹只播两轮就收（终态 opacity 0），不做常驻脉冲。 */
+  animation: card-status-light-ripple 1.8s ease-out 2;
+  animation-delay: 0.4s;
+  animation-fill-mode: forwards;
+  pointer-events: none;
+}
+
+@keyframes card-status-light-ripple {
+  0% { opacity: 0.8; transform: scale(1); }
+  70% { opacity: 0.22; }
+  100% { opacity: 0; transform: scale(1.5); }
+}
+
+/* 键盘读者拿到那句提示时，焦点要看得见（灯本身不可点，但它是可聚焦的说明入口）。 */
+.card-status-light:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* 动效去掉，信息不丢：那颗灯仍然是「读失败」，只是不再呼吸；静态光保留。 */
+@media (prefers-reduced-motion: reduce) {
+  .card-status-light::before {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+
+  .card-status-light__ripple {
+    animation: none;
+    opacity: 0;
+  }
+}

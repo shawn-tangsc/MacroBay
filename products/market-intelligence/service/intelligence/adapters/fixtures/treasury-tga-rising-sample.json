@@ -1,15 +1,52 @@
 {
-  "data": [
-    {
-      "record_date": "2026-07-02",
-      "account_type": "Treasury General Account",
-      "close_today_bal": "780000"
+    "data": [
+        {
+            "record_date": "2026-12-07",
+            "account_type": "Treasury General Account (TGA) Closing Balance",
+            "open_today_bal": "885747",
+            "close_today_bal": "null"
+        },
+        {
+            "record_date": "2026-12-04",
+            "account_type": "Treasury General Account (TGA) Closing Balance",
+            "open_today_bal": "871712",
+            "close_today_bal": "null"
+        },
+        {
+            "record_date": "2026-12-03",
+            "account_type": "Treasury General Account (TGA) Closing Balance",
+            "open_today_bal": "888126",
+            "close_today_bal": "null"
+        }
+    ],
+    "meta": {
+        "count": 3,
+        "labels": {
+            "record_date": "Record Date",
+            "account_type": "Type of Account",
+            "open_today_bal": "Opening Balance Today",
+            "close_today_bal": "Closing Balance Today"
+        },
+        "dataTypes": {
+            "record_date": "DATE",
+            "account_type": "STRING",
+            "open_today_bal": "CURRENCY0",
+            "close_today_bal": "CURRENCY0"
+        },
+        "dataFormats": {
+            "record_date": "YYYY-MM-DD",
+            "account_type": "String",
+            "open_today_bal": "$1,000,000",
+            "close_today_bal": "$1,000,000"
+        },
+        "total-count": 3,
+        "total-pages": 1
     },
-    {
-      "record_date": "2026-07-01",
-      "account_type": "Treasury General Account",
-      "close_today_bal": "760000"
+    "links": {
+        "self": "&page%5Bnumber%5D=1&page%5Bsize%5D=400",
+        "first": "&page%5Bnumber%5D=1&page%5Bsize%5D=400",
+        "prev": null,
+        "next": null,
+        "last": "&page%5Bnumber%5D=1&page%5Bsize%5D=400"
     }
-  ],
-  "meta": { "count": 2 }
 }

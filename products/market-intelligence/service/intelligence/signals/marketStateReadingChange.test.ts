@@ -131,3 +131,39 @@ describe('createReadingChangeSignalsQuery', () => {
     for (const entry of entries) expect(entry.signal.readiness).toBe('unavailable')
   })
 })
+
+/**
+ * 证据里那两格（2026-12-10）：渲染层要能说成「从 A 变成 B」，而不是「从一种组合换成另一种」。
+ *
+ * 契约限制：`ModuleSignal['values']` 是 `Record<string, number>`，**写不了字符串**，所以证据里存的是
+ * **序号 + 两个数字判据**；读者名仍由渲染层查 `readingScenarioIds` → `productText`（一处定义）。
+ */
+describe('判读变化的证据：渲染层要靠它说出前后剧本', () => {
+  const changeOf = (current: ReadingState, previous: ReadingLanded | null) => {
+    const [signal] = readingChangeSignals(tick(current, previous))
+    return signal!.values
+  }
+
+  it('换成另一种：readingChange=0，前后两个序号都是真剧本，previousLanded=1', () => {
+    const values = changeOf(judged('risk-on'), landed('risk-off'))
+    expect(values.readingChange).toBe(0)
+    expect(values.previousScenarioIndex).toBe(readingScenarioIds.indexOf('risk-off'))
+    expect(values.scenarioIndex).toBe(readingScenarioIds.indexOf('risk-on'))
+    expect(values.previousLanded).toBe(1)
+  })
+
+  it('凑不成组合：readingChange=1，新的那一格是 -1，且能看出之前落地过（previousLanded=1）', () => {
+    const values = changeOf(noMatch, landed('crypto-specific'))
+    expect(values.readingChange).toBe(1)
+    expect(values.scenarioIndex).toBe(-1)
+    expect(values.previousScenarioIndex).toBe(readingScenarioIds.indexOf('crypto-specific'))
+    expect(values.previousLanded).toBe(1)
+  })
+
+  it('从来没落地过：序号同样是 -1，但 previousLanded=0——这一格就是「-1」的两种意思的分界', () => {
+    const values = changeOf(judged('risk-on'), null)
+    expect(values.readingChange).toBe(0)
+    expect(values.previousScenarioIndex).toBe(-1)
+    expect(values.previousLanded).toBe(0)
+  })
+})

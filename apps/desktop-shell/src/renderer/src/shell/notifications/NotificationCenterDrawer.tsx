@@ -389,7 +389,8 @@ function Group(props: {
         {props.items.map((item) => (
           <NotificationRow
             actionable={props.actionable === true}
-            detailable={item.poster !== undefined}
+            // 异常条目必须有下文可看：没有海报也给它详情入口（抽屉内第二层，不新开窗口）。
+            detailable={item.poster !== undefined || item.category === 'failure' || item.category === 'needs-action'}
             item={item}
             key={item.id}
             labels={props.labels}
@@ -403,16 +404,6 @@ function Group(props: {
       </ul>
     </section>
   )
-}
-
-/** 同事件重复合并的窗口：只有 7 天内的重复才带 `×N`，跨窗口不合并（A4）。 */
-export const MERGED_WINDOW_MS = 7 * 24 * 60 * 60 * 1000
-
-export function mergedCountOf(item: NotificationCenterItem, now: number): number | null {
-  if (item.occurrenceCount <= 1) return null
-  const created = Date.parse(item.createdAt)
-  if (!Number.isFinite(created)) return null
-  return now - created <= MERGED_WINDOW_MS ? item.occurrenceCount : null
 }
 
 /** 正文超过这个长度才给「展开」：短句被收起反而多一次点击。 */
@@ -435,7 +426,6 @@ function NotificationRow(props: {
   // 句子在主进程读的那一刻解析好了：这里没有表可查、没有参数要填、也没有兜底可写。
   const text = { title: item.title, body: item.body }
   const unread = item.state === 'unread'
-  const merged = mergedCountOf(item, Date.now())
   const longBody = text.body.length > LONG_BODY_CHARS
 
   return (
@@ -443,9 +433,6 @@ function NotificationRow(props: {
       <div className="notification-center-copy">
         <strong className="notification-center-title" id={rowTitleId(item.id)} title={text.title}>
           {text.title}
-          {merged === null ? null : (
-            <span className="notification-center-merged">{labels.centerMergedCount(String(merged))}</span>
-          )}
         </strong>
         {text.body ? (
           <span className={expanded ? 'notification-center-body' : 'notification-center-body notification-center-body--clamped'}>

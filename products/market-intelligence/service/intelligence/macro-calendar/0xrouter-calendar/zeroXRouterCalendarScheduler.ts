@@ -26,7 +26,17 @@ export const zeroXRouterCalendarSchedulerPolicy = Object.freeze({
    */
   jobRetryPolicy: { maxAttempts: 2, backoff: 'fixed' as const, baseDelayMs: 30_000, maxDelayMs: 30_000 },
   /** Result states that mean the batch produced nothing usable. */
-  unsuccessfulStates: ['unavailable'] as const
+  unsuccessfulStates: ['unavailable'] as const,
+  /**
+   * 首次自动刷新在「渲染层首帧」之后多久才发（2026-12-02，用户报开发启动要几分钟）。
+   *
+   * 为什么不是 0：首帧画上去的那一帧之后，主进程还要移交一次控制权（挂载、IPC 订阅、主题广播）。
+   * 采集一开始就是几十秒的串行请求，抢在这一段之前就会把窗口拖成「点不动」。
+   *
+   * 为什么是 2.5 秒而不是更久：再晚就变成「启动后半天不采」，读者会看到空日历；2.5 秒够首帧
+   * 之后那一轮交接跑完，又远早于 30 分钟的采集周期。**这是延迟，不是不采**：首启动仍完整采一轮。
+   */
+  firstRefreshDelayMs: 2_500
 })
 
 /**
@@ -93,6 +103,13 @@ export function createZeroXRouterCalendarScheduler(deps: Readonly<{
   /** Feeds that currently have a registered job; defaults to all feeds. */
   readEnabledFeeds?: () => readonly string[] | Promise<readonly string[]>
   onRefreshCompleted?: (items: readonly { state: string; storedRows?: number }[]) => void | Promise<void>
+  /**
+   * 渲染层首帧（可等待）。首次自动刷新挂在它后面，避免几十秒的串行采集压住窗口首帧。
+   *
+   * 不注入（窄测试、headless）时视为「已经到首帧」，行为与改动前逐字相同；注入方必须自带
+   * 超时上界，绝不许把启动链卡死。
+   */
+  waitForFirstFrame?: () => Promise<unknown>
 }>): ZeroXRouterCalendarScheduler {
   const policy = zeroXRouterCalendarSchedulerPolicy
   const started = new Set<string>()
@@ -143,7 +160,29 @@ export function createZeroXRouterCalendarScheduler(deps: Readonly<{
       deps.jobRuntime.setSchedule(definition)
       if (started.has(feed.key)) continue
       started.add(feed.key)
-      void deps.jobRuntime.enqueueDefinition({ ...definition, trigger: { kind: 'startup' } }).catch(() => undefined)
+      void deferFirstRefresh(definition)
+    }
+  }
+
+  /**
+   * 首次自动刷新：等首帧 + 短延迟再排。**不 await 它**——它排在启动链之后，不是启动链的一部分。
+   *
+   * 等不到首帧（超时、渲染器失败）照常发：这条链的产出是日历数据，不是窗口；宁可晚一点采，
+   * 也不许因为等不到打点就不采。
+   */
+  async function deferFirstRefresh(definition: ScheduledJobDefinition): Promise<void> {
+    try {
+      await deps.waitForFirstFrame?.()
+    } catch {
+      // 观测失败不阻断采集。
+    }
+    if (disposed) return
+    await sleep(policy.firstRefreshDelayMs)
+    if (disposed) return
+    try {
+      await deps.jobRuntime.enqueueDefinition({ ...definition, trigger: { kind: 'startup' } })
+    } catch {
+      // 采集失败由作业自己的重试与下一次周期收拾；装配期不抛。
     }
   }
 
@@ -162,8 +201,7 @@ export function createZeroXRouterCalendarScheduler(deps: Readonly<{
   return Object.freeze({ initialize, syncSchedule, dispose })
 }
 
-async function readSafe(read: () => { enabled: boolean; hasCredential: boolean } | Promise<{ enabled: boolean; hasCredential: boolean }>): Promise<{ enabled: boolean; hasCredential: boolean } | undefined> {
-  try {
+async function readSafe(read: () => { enabled: boolean; hasCredential: boolean } | Promise<{ enabled: boolean; hasCredential: boolean }>): Promise<{ enabled: boolean; hasCredential: boolean } | undefined> {  try {
     const value = await read()
     return value && typeof value === 'object' ? value : undefined
   } catch {
@@ -192,3 +230,7 @@ function batchFailureDetail(result: { state: string; failureCode?: string; items
 
 /** The three descriptors an automatic tick covers; exported for the acceptance marker. */
 export const zeroXRouterCalendarSchedulerScope: readonly MarketCalendarSource['eventType'][] = ['economic-indicator', 'financial-event', 'central-bank-activity']
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => { setTimeout(resolve, ms) })
+}

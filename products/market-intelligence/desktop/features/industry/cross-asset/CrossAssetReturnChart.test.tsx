@@ -23,6 +23,11 @@ const text = {
   chart: '收益率', assets: { index: '纳斯达克 100', btc: 'BTC', eth: 'ETH' },
   macroAssets: { dxy: '美元 DXY', gold: '黄金 XAU' }, noData: '无数据', forming: '实时未闭合', lineNoComparableData: '本段无数据',
   eventLine: '事件', eventsCollapsed: '已折叠 {count} 条',
+  eventLineSeparator: '、',
+  eventFamily: {
+    'us-employment-situation': '就业形势', 'us-cpi': 'CPI', 'us-pce': 'PCE',
+    'us-gdp': 'GDP', 'us-durable-goods': '耐用品订单', 'us-fomc-decision': '美联储议息'
+  },
   crossingLegend: '相对强弱换人', crossingLatest: '最近一次：{crossing}', crossingName: '{current} 超过 {previous} · {clock}',
   eventLineIdentityUnconfirmed: '同一分钟里官方日历也有一条发布，没能确认是同一条，两边的名字都保留'
 } satisfies Parameters<typeof CrossAssetReturnChart>[0]['text']
@@ -42,7 +47,7 @@ const lineAt = (atMs: number, label: string, kind?: 'expiry'): CrossAssetEventLi
     eventKey: label, title: label, countryCode: kind === 'expiry' ? 'GLB' : 'US',
     eventType: kind === 'expiry' ? 'financial-event' : 'economic-indicator', lifecycleState: 'released', source: 'official'
   }],
-  published: true, label, sources: 1, identityUnconfirmed: false,
+  published: true, label, memberTitles: [label], sources: 1, identityUnconfirmed: false,
   ...(kind === undefined ? {} : { kind })
 })
 
@@ -144,8 +149,8 @@ describe('cross-asset return chart', () => {
   it('draws the calendar events as focusable buttons that open the event', async () => {
     const onSelectEvent = vi.fn()
     const events = [
-      { atMs: Date.parse(points[5]!.at), events: [], label: '发布', published: true, sources: 1, identityUnconfirmed: false },
-      { atMs: Date.parse(points[9]!.at), events: [], label: '休市', published: false, sources: 1, identityUnconfirmed: false }
+      { atMs: Date.parse(points[5]!.at), events: [], label: '发布', memberTitles: ['发布'], published: true, sources: 1, identityUnconfirmed: false },
+      { atMs: Date.parse(points[9]!.at), events: [], label: '休市', memberTitles: ['休市'], published: false, sources: 1, identityUnconfirmed: false }
     ]
     const chart = await mount({ events, onSelectEvent })
     try {
@@ -163,7 +168,7 @@ describe('cross-asset return chart', () => {
   })
 
   it('tells the reader how many events the cap left out', async () => {
-    const events = [{ atMs: Date.parse(points[3]!.at), events: [], label: '发布', published: true, sources: 1, identityUnconfirmed: false }]
+    const events = [{ atMs: Date.parse(points[3]!.at), events: [], label: '发布', memberTitles: ['发布'], published: true, sources: 1, identityUnconfirmed: false }]
     const chart = await mount({ events, eventsCollapsed: 4 })
     try {
       expect(chart.host.querySelector('.mi-cross-asset__event-line-note')?.textContent)

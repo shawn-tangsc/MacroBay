@@ -5,8 +5,12 @@ import {
 } from '../../../contracts/crossAssetObservationContracts'
 import { analyzeCrossAssetHistory, crossAssetAnalyticsPolicy } from './crossAssetAnalytics'
 import { crossAssetMacroCurvePolicy, crossAssetMacroCurves, type CrossAssetMacroCandidate } from './crossAssetMacroCurves'
+import { macroMarketSnapshotPublicPolicy } from '../../../contracts/macro/macroMarketSnapshotContracts'
 import type { ClosedBar, StoredSymbol } from './binanceCrossAssetClient'
 import { crossAssetPolicy } from './crossAssetPolicy'
+import { createUnjudgedReadingLog } from './marketStateUnjudgedLog'
+import { logCrossingDropOnce } from './crossAssetCrossingDropLog'
+import type { CrossAssetLegSessionOf } from './crossAssetLegSession'
 import { resolveCrossAssetReading, type CrossAssetReadingLegValue } from './crossAssetReading'
 import { crossAssetRowMarketState, type CrossAssetMarketState } from './crossAssetIndexSession'
 import {
@@ -14,10 +18,71 @@ import {
   type CrossAssetIndexFeedState, type CrossAssetIndexSource
 } from './crossAssetIndexSource'
 import {
-  latestCrossingsPerKind, relativeStrengthCrossovers,
-  type RelativeStrengthCrossover
+  confirmedRelativeStrengthCrossings, latestCrossingsPerKind,
+  type DroppedRelativeStrengthCrossing, type RelativeStrengthSeriesPoint
 } from '../signals/marketStateRelativeStrength'
 import { sharpMoveLegs, type SharpMoveLeg } from '../signals/marketStateSharpMove'
+
+/**
+ * 一条宏观腿（美元/黄金）怎么落成判读的输入（用户 2026-12-13 拍板 B 案）。
+ *
+ * 三种来源分得开：
+ * - 没有读数 → `missing`（真缺，不是休市）；
+ * - 有读数、场次说关着 → `closed`（用最后收盘参与，并带停在哪一刻）；
+ * - 有读数、场次说开着或没有场次数据 → `available`。
+ *
+ * **只有场次数据能判休市**：拿「这条读数旧了几个小时」去猜，正是把「本该更新却没更新」和
+ * 「本来就没有新成交」混成一个判据的错法。休市也**优先于偏旧**：这一格只出一句话。
+ */
+/**
+ * 这条腿的序列多久没新点就算「真的停了」。
+ *
+ * **必须两头同时成立才叫休市**（Chief 2026-12-13 用真库纠正）：
+ * 1. 场次说闭市（venue 口径）；
+ * 2. 序列自己在采集节律内没有新点。
+ *
+ * 只按场次判会把**在更新**的腿判成休市——`dxy-synthetic` 周末每 15 分钟还在产点（现在就在动），
+ * 而宏观线那张 24/5 场次表描述的是交易所成交。取三个节拍：漏一两拍是抖动，连漏三拍才叫停。
+ */
+export const MACRO_LEG_STALE_AFTER_MS = macroMarketSnapshotPublicPolicy.dollarIndexFreshnessMs * 3
+
+/**
+ * 停盘的**两个条件之一**：场次闭市 **且** 这条序列自己在采集节律内没有新点。
+ *
+ * 只看场次会把周末一直在产点的 `dxy-synthetic` 判成休市（把有数据洗成休市），
+ * 只看「数据旧」又会把真有场次的腿判成停盘。两个都要。
+ */
+export function isMacroLegStopped(input: Readonly<{
+  session: Readonly<{ state: 'open' } | { state: 'closed'; closedAt: string; reopensAt: string } | { state: 'unknown' }> | undefined
+  lastPointAtMs: number | undefined
+  nowMs: number
+}>): boolean {
+  if (input.session?.state !== 'closed') return false
+  if (input.lastPointAtMs === undefined) return true
+  return input.nowMs - input.lastPointAtMs > MACRO_LEG_STALE_AFTER_MS
+}
+
+export function macroLegReadingOf(
+  point: Readonly<{ at?: string; returnPercent: number | null }> | undefined,
+  session: Readonly<{ state: 'open' } | { state: 'closed'; closedAt: string; reopensAt: string } | { state: 'unknown' }> | undefined
+): CrossAssetReadingLegValue {
+  if (!point || point.returnPercent === null) return Object.freeze({ state: 'unavailable', reason: 'missing' })
+  /**
+   * 只有场次**明确说关着**才给 `closed`。`unknown`（查不到）与「没有场次数据」都退回旧行为：
+   * 不许把 unknown 当 open（把休市洗成缺数据），也不许当 closed（把真断供洗成休市）。
+   *
+   * `atMs` 取**那一根收盘自己的时刻**（曲线点上的 `at`）：读者要看到「停在几点」，那是数据的
+   * 事实；场次给的 `closedAt` 只是兜底（曲线点没带时刻时）。
+   */
+  if (session?.state === 'closed') {
+    /**
+     * `atMs` 用**这根收盘自己的时刻**（`point.at`）：读者问的正是「这个收盘值有多旧」。
+     * 只有点没带时刻时才退回场次的收市时刻——不许把窗口末尾当成收盘时刻（那是前向填充的假象）。
+     */
+    return Object.freeze({ state: 'closed', returnPercent: point.returnPercent, atMs: point.at ?? session.closedAt })
+  }
+  return Object.freeze({ state: 'available', returnPercent: point.returnPercent })
+}
 
 type LiveQuote = { state: 'live' | 'stale'; price: string; tradedAtMs: number; receivedAtMs: number } | { state: 'missing' }
 type Live = { state: 'disabled' | 'connecting' | 'live' | 'stale' | 'limited' | 'unavailable'; quotes: Record<CrossAssetId, LiveQuote>; priceDecimals?: Partial<Record<CrossAssetId, number>> }
@@ -82,12 +147,29 @@ export function createCrossAssetSnapshotQuery(deps: {
   live: () => Live
   /** What the licensed index feed last managed to do. Absent means "no feed wired in this process". */
   indexFeed?: () => Readonly<{ state: CrossAssetIndexFeedState }>
+  /**
+   * 产品日志出口：相对强弱换人**等满上限仍确认不了**时记一行。
+   *
+   * 「翻回来」是正常噪声，不记；确认不了那条要留痕——那种情况读者看不到标记、手机也不响，
+   * 事后只能靠这一行回答「那次为什么没报」。
+   */
+  log?: (event: string, fields?: Readonly<Record<string, unknown>>) => void
+  /**
+   * 这一腿的市场此刻开着还是关着（用户 2026-12-13 拍板 B 案）：**注入进来**，场次数据挂在
+   * macro-calendar 的交易日表上。缺席＝没有场次数据，按「不知道」处理——不许拿数据新旧猜休市。
+   */
+  legSessionOf?: CrossAssetLegSessionOf
 }) {
   /**
    * The cache is keyed by what the answer depends on: the store revision, the analysis instant, and
    * the leg that answers the index row. The leg is part of the key because a source that goes from
    * answering to unanswerable moves the row between two instruments without a single bar changing.
    */
+  /**
+   * 判读判不出来时记一行（Chief 2026-12-13）：同一拍桶最多一行、同一原因每 5 个节拍最多一行，
+   * 原因一变立刻记。只记诊断，不参与判读。
+   */
+  const logUnjudgedReading = deps.log === undefined ? undefined : createUnjudgedReadingLog({ log: deps.log })
   const cache = new Map<CrossAssetRange, { revision: number; end: number; indexSource: CrossAssetIndexSource; presence: Presence; result: Analysis }>()
   /**
    * The stored closes over the whole ingested span. Read as contiguous, **non-overlapping** slices,
@@ -283,11 +365,53 @@ export function createCrossAssetSnapshotQuery(deps: {
          */
         const legValue = (asset: 'index' | 'btc'): CrossAssetReadingLegValue => {
           const metric = safeCopy.closedReturns[asset]['24h']
+          // 这三条行情腿不接场次（加密 24/7、纳指代理按它的行状态说），所以这里的 metric 仍是
+          // 两态。三态只出现在宏观两条腿上——见下面的 `macroLegReadingOf`。
           return metric.state === 'available' ? { state: 'available', returnPercent: metric.value } : { state: 'unavailable', reason: metric.reason }
         }
+        /**
+         * 这条腿自己的宏观序列里，最后一个 ≤ `cutoffMs` 的点（不是窗口曲线：窗口会把它挡在外面）。
+         * 前后各多读一天，因为 24h 锚点也在这条序列上。
+         */
+        const lastSeriesPointAtOrBefore = (proxy: 'dxy' | 'gold', cutoffMs: number): Readonly<{ atMs: number; value: number }> | undefined => {
+          if (!deps.macroSeries) return undefined
+          let best: Readonly<{ atMs: number; value: number }> | undefined
+          for (const seriesId of crossAssetMacroCurvePolicy.proxies[proxy]) {
+            for (const point of deps.macroSeries(seriesId, cutoffMs - 2 * 86_400_000, cutoffMs)) {
+              if (point.atMs <= cutoffMs && (best === undefined || point.atMs > best.atMs)) best = point
+            }
+          }
+          return best
+        }
         const macroLeg = (proxy: 'dxy' | 'gold'): CrossAssetReadingLegValue => {
-          const point = safeCopy.macroCurves?.[proxy]?.at(-1)
-          return point && point.returnPercent !== null ? { state: 'available', returnPercent: point.returnPercent } : { state: 'unavailable', reason: 'missing' }
+          const curve = safeCopy.macroCurves?.[proxy]
+          const session = deps.legSessionOf?.(proxy, end)
+          /**
+           * 停盘要两头同时成立：场次闭市 **且** 这条序列自己确实没新点。只看场次会把周末一直在产点的
+           * `dxy-synthetic` 判成休市——那是反向错误（把有数据洗成休市），和把断供洗成休市一样坏。
+           */
+          if (session?.state === 'closed') {
+            const last = lastSeriesPointAtOrBefore(proxy, end)
+            if (isMacroLegStopped({ session, lastPointAtMs: last?.atMs, nowMs: end }) && last !== undefined) {
+              // 真停了：用它自己的 24h 锚点算收益（不读窗口曲线、不前向填充）。
+              const anchor = lastSeriesPointAtOrBefore(proxy, last.atMs - 86_400_000)
+              const returnPercent = anchor === undefined || anchor.value === 0 ? null : ((last.value / anchor.value) - 1) * 100
+              return macroLegReadingOf(
+                returnPercent === null ? undefined : { at: new Date(last.atMs).toISOString(), returnPercent },
+                session
+              )
+            }
+            // 场次闭市但序列仍在产点 → 按可用处理（今天的 dxy 就是这种），不判休市。
+          }
+          /**
+           * 休市时取**最后一个有值的收盘点**，不是曲线的最后一个槽：窗口网格会把停盘之后的时间槽
+           * 全填成 null（周五收盘后一直到此刻），取 `.at(-1)` 拿到的必然是空点——这正是「周末一直
+           * 判不出」的直接原因。开市或场次未知时仍取最后一个点，行为与今天一致。
+           */
+          const point = session?.state === 'closed'
+            ? curve?.filter(entry => entry.returnPercent !== null).at(-1)
+            : curve?.at(-1)
+          return macroLegReadingOf(point, session)
         }
         const asNumber = (metric: (typeof safeCopy.relativeReturns)['btcMinusIndex']): number | null =>
           metric.state === 'available' ? metric.value : null
@@ -303,6 +427,8 @@ export function createCrossAssetSnapshotQuery(deps: {
           // row already carries the 代理 tag, and a sentence that read the proxy silently would not.
           notices: indexSource === 'proxy' ? ['index-proxy'] : []
         })
+        // 判不出来时留一行「为什么」：缺哪条腿 / 停更 / 凑不成组合，带拍桶，走产品日志出口。
+        logUnjudgedReading?.(safeCopy.reading, end)
       }
       /**
        * 相对强弱换人：**只在 24 小时窗口产出**。
@@ -312,7 +438,7 @@ export function createCrossAssetSnapshotQuery(deps: {
        * 全画会在 700px 的图上叠成一片，并且盖住曲线。
        */
       if (input.range === '24h') {
-        const crossings = relativeStrengthCrossingsOf(safeCopy)
+        const crossings = relativeStrengthCrossingsOf(safeCopy, dropped => { logCrossingDropOnce(deps.log, dropped) })
         if (crossings.length > 0) safeCopy.relativeStrengthCrossings = crossings
       }
       return safeCopy
@@ -325,45 +451,39 @@ export function createCrossAssetSnapshotQuery(deps: {
  *
  * 只在两条腿**同一格都有读数**时比：缺一条就不参与排序（不拿前值借位），比不了就不报。记录里**不带**
  * 两条腿的收益——标记的 y 要用渲染层正在画的那组序列算交点，带一份就等于允许标记浮在曲线之外。
+ *
+ * 判据本身在 `confirmedRelativeStrengthCrossings`：最小差值（0.10 个百分点）与两拍确认都在那一处，
+ * **图上的标记与手机上的通知读同一份结果**——这里只负责把快照的曲线摊成序列。
  */
-function relativeStrengthCrossingsOf(snapshot: Snapshot): readonly CrossAssetRelativeStrengthCrossing[] {
+function relativeStrengthCrossingsOf(
+  snapshot: Snapshot,
+  onDropped?: (dropped: DroppedRelativeStrengthCrossing) => void
+): readonly CrossAssetRelativeStrengthCrossing[] {
   // 行 id 是 `index`，不是它的符号名（`crossAssetPolicy.assets.index` 给的是 `USTEC`）：拿后者查会是空的。
   const grid = (snapshot.curves[crossAssetPolicy.index.row] ?? []).map(point => point.at)
   if (grid.length < 2) return Object.freeze([])
-  const points = new Map<string, Map<string, number | null>>()
-  const remember = (leg: string, series: readonly { at: string; returnPercent: number | null }[] | undefined): void => {
-    if (series === undefined) return
-    points.set(leg, new Map(series.map(point => [point.at, point.returnPercent])))
+  const series = new Map<string, Map<string, number | null>>()
+  const remember = (leg: string, curve: readonly { at: string; returnPercent: number | null }[] | undefined): void => {
+    if (curve === undefined) return
+    series.set(leg, new Map(curve.map(point => [point.at, point.returnPercent])))
   }
   for (const asset of Object.keys(crossAssetPolicy.assets) as CrossAssetId[]) remember(asset, snapshot.curves[asset])
   // 美元与黄金来自另一张表（宏曲线），与三条加密腿同一张网格。
   remember('dxy', snapshot.macroCurves?.dxy)
   remember('gold', snapshot.macroCurves?.gold)
 
-  const collected: RelativeStrengthCrossover[] = []
-  for (let index = 1; index < grid.length; index += 1) {
-    const at = grid[index]!
-    const previousAt = grid[index - 1]!
-    const currentReturns: Partial<Record<SharpMoveLeg, number>> = {}
-    const previousReturns: Partial<Record<SharpMoveLeg, number>> = {}
+  const points: RelativeStrengthSeriesPoint[] = grid.map(at => {
+    const returns: Partial<Record<SharpMoveLeg, number>> = {}
     for (const leg of sharpMoveLegs) {
-      const series = points.get(leg)
-      const current = series?.get(at)
-      const previous = series?.get(previousAt)
-      if (typeof current !== 'number' || typeof previous !== 'number') continue
-      currentReturns[leg] = current
-      previousReturns[leg] = previous
+      const value = series.get(leg)?.get(at)
+      if (typeof value === 'number') returns[leg] = value
     }
-    if (Object.keys(currentReturns).length < 2) continue
-    collected.push(...relativeStrengthCrossovers({
-      tickBucketStart: at,
-      previousTickBucketStart: previousAt,
-      stepMs: crossAssetPolicy.intervalMs,
-      currentReturns,
-      previousReturns
-    }))
-  }
-  return Object.freeze(latestCrossingsPerKind(collected).map(crossing => Object.freeze({
+    return Object.freeze({ at, returns: Object.freeze(returns) })
+  })
+
+  const { crossings, dropped } = confirmedRelativeStrengthCrossings({ points, stepMs: crossAssetPolicy.intervalMs })
+  for (const entry of dropped) onDropped?.(entry)
+  return Object.freeze(latestCrossingsPerKind(crossings).map(crossing => Object.freeze({
     a: crossing.a,
     b: crossing.b,
     reason: crossing.reason,

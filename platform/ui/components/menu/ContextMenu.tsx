@@ -1,11 +1,12 @@
 import { Menu } from 'antd'
 import type { MenuProps } from 'antd'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactElement } from 'react'
 import { createPortal } from 'react-dom'
 
 import type { MenuItem } from './menuItem'
 
+import { useOverlayOcclusion } from '../../shell/overlayOcclusion'
 import './contextMenu.css'
 
 /**
@@ -68,6 +69,10 @@ export function ContextMenu(props: ContextMenuProps): ReactElement | null {
   const { open, anchor, items, onSelect, onClose, ariaLabelKey, resolveText, className } = props
   const menuRef = useRef<HTMLDivElement | null>(null)
   const [position, setPosition] = useState<MenuAnchor | null>(anchor)
+
+  // 右键菜单也是压在内容区上的浮层：登记后原生子视图（内嵌 AI 页）让开，菜单才点得到。
+  const occlusionId = useId()
+  useOverlayOcclusion(occlusionId, open && anchor !== null)
 
   // 先按锚点出，再按实际尺寸夹进视口：菜单宽度随文案长短变化，写死一个宽度会在长文案上溢出。
   useLayoutEffect(() => {

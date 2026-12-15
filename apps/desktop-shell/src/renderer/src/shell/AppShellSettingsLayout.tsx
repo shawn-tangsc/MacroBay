@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { Suspense, type ReactNode } from 'react'
 
 import type { AppSettings, AppSettingsPatch, NetworkSettings } from '@platform/settings/schema/appSettings'
 import type { SettingsStartupReadState } from '@platform/settings/store/settingsStore'
@@ -10,13 +10,18 @@ import type { GeneratedProductSettingsEntry } from '@platform/product-registry/t
 import { groupShellSettingsPanels } from './navigation/mergeShellNavigation'
 import { findProductSettingsEntry } from './navigation/mergeShellNavigation'
 import { isBuiltInSettingsPanelId } from './navigation/builtInNavEntries'
-import { AboutSettingsPage } from './settings/about/AboutSettingsPage'
-import { AssistantLibrarySettingsPage } from './settings/assistants/AssistantLibrarySettingsPage'
-import { ChannelSettingsPage } from './settings/channels/ChannelSettingsPage'
-import { NotificationSettingsScreen } from './settings/NotificationSettingsScreen'
-import { StorageCacheSettingsPage } from './settings/storage-cache/StorageCacheSettingsPage'
-import { TaskAutomationSettingsPage } from './settings/task-automation/TaskAutomationSettingsPage'
-import { WebSearchSettingsPage } from './settings/web-search/WebSearchSettingsPage'
+import {
+  LazyAboutSettingsPage,
+  LazyAgentRolesSettingsPage,
+  LazyAssistantLibrarySettingsPage,
+  LazyChannelSettingsPage,
+  LazyLocalMcpSettingsPage,
+  LazyNotificationSettingsScreen,
+  LazyStorageCacheSettingsPage,
+  LazyTaskAutomationSettingsPage,
+  LazyWebSearchSettingsPage,
+  SettingsPaneFallback
+} from './settings/lazySettingsPages'
 import { AppShellPreferencesPane } from './AppShellPreferencesPane'
 import { SettingsReadFailureBanner, SettingsResetDangerZone } from './settings/SettingsFileRecovery'
 import { ProductContributionHost } from './workspace/ProductContributionHost'
@@ -53,6 +58,12 @@ export type AppShellSettingsLayoutProps = {
   proxySelfTestView: ProxySelfTestView | null
   modelService: ReactNode
 }
+
+/**
+ * 设置子屏一律懒加载（只有真进这一屏才需要它）。包装只在**这一处**：加载期间显示 StateView.loading，
+ * 不留空白；首屏骨架与导航仍是静态的。
+ */
+const pane = (node: ReactNode): ReactNode => <Suspense fallback={<SettingsPaneFallback />}>{node}</Suspense>
 
 export function AppShellSettingsLayout(props: AppShellSettingsLayoutProps): React.ReactElement {
   const {
@@ -122,19 +133,25 @@ export function AppShellSettingsLayout(props: AppShellSettingsLayoutProps): Reac
           </ModelServiceLoadSurface>
         ) : null}
         {isBuiltInSettingsPanelId(settingsPanelKey) && settingsPanelKey === 'assistant-library' ? (
-          <AssistantLibrarySettingsPage language={settings.language} onManageAssistants={() => setActiveNavKey('assistants')} />
+          pane(<LazyAssistantLibrarySettingsPage language={settings.language} onManageAssistants={() => setActiveNavKey('assistants')} />)
+        ) : null}
+        {isBuiltInSettingsPanelId(settingsPanelKey) && settingsPanelKey === 'ai-roles' ? (
+          pane(<LazyAgentRolesSettingsPage language={settings.language} />)
         ) : null}
         {isBuiltInSettingsPanelId(settingsPanelKey) && settingsPanelKey === 'web-search' ? (
-          <WebSearchSettingsPage language={settings.language} />
+          pane(<LazyWebSearchSettingsPage language={settings.language} />)
+        ) : null}
+        {isBuiltInSettingsPanelId(settingsPanelKey) && settingsPanelKey === 'local-mcp' ? (
+          pane(<LazyLocalMcpSettingsPage language={settings.language} title={t.settings.localMcp} />)
         ) : null}
         {isBuiltInSettingsPanelId(settingsPanelKey) && settingsPanelKey === 'storage-cache' ? (
-          <StorageCacheSettingsPage language={settings.language} />
+          pane(<LazyStorageCacheSettingsPage language={settings.language} />)
         ) : null}
         {isBuiltInSettingsPanelId(settingsPanelKey) && settingsPanelKey === 'task-automation' ? (
-          <TaskAutomationSettingsPage language={settings.language} focusTaskId={focusEntityId} />
+          pane(<LazyTaskAutomationSettingsPage language={settings.language} focusTaskId={focusEntityId} />)
         ) : null}
         {isBuiltInSettingsPanelId(settingsPanelKey) && settingsPanelKey === 'channels' ? (
-          <ChannelSettingsPage language={settings.language} />
+          pane(<LazyChannelSettingsPage language={settings.language} />)
         ) : null}
         {isBuiltInSettingsPanelId(settingsPanelKey) && settingsPanelKey === 'preferences' ? (
           <AppShellPreferencesPane
@@ -151,9 +168,9 @@ export function AppShellSettingsLayout(props: AppShellSettingsLayoutProps): Reac
           />
         ) : null}
         {isBuiltInSettingsPanelId(settingsPanelKey) && settingsPanelKey === 'notifications' ? (
-          <NotificationSettingsScreen title={t.settings.notifications} notice={noticeText} language={settings.language} />
+          pane(<LazyNotificationSettingsScreen title={t.settings.notifications} notice={noticeText} language={settings.language} />)
         ) : null}
-        {isBuiltInSettingsPanelId(settingsPanelKey) && settingsPanelKey === 'about' ? <AboutSettingsPage settings={settings} onUpdateSettings={updateSettings} productName={appInfoName} /> : null}
+        {isBuiltInSettingsPanelId(settingsPanelKey) && settingsPanelKey === 'about' ? pane(<LazyAboutSettingsPage settings={settings} onUpdateSettings={updateSettings} productName={appInfoName} />) : null}
         {productSettingsEntry ? (
           <ProductContributionHost
             language={settings.language}

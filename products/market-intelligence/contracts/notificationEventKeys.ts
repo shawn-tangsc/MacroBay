@@ -90,7 +90,6 @@ export function notificationEventVariantKey(eventTypeId: string, variant: string
  */
 export const ANALYSIS_NOTIFICATION_EVENT_IDS = Object.freeze({
   manualFailed: 'platform.analysis.manual-failed',
-  quotaExhausted: 'platform.analysis.quota-exhausted',
   repeatedFailure: 'platform.analysis.repeated-failure',
   attemptAbandoned: 'platform.analysis.attempt-abandoned',
   recovered: 'platform.analysis.recovered'
@@ -102,9 +101,12 @@ export const MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS = Object.freeze({
   signalTriggered: 'market-intelligence.signal.triggered',
   macroEventLanded: 'market-intelligence.macro.event-landed',
   calendarEventUpcoming: 'market-intelligence.calendar.event-upcoming',
+  /** 发布解读出稿（用户 2026-12-11）：手机上此前只有发布前播报，解读永远到不了读者。 */
+  calendarInterpretation: 'market-intelligence.calendar.interpretation',
+  /** 网上补到「值」（共识/实际/前值）：用户 2026-12-11 定为要推的。 */
+  calendarValueFilled: 'market-intelligence.calendar.value-filled',
   /** 市场日历（0xRouter 那条腿）一次刷新没成功。手动与自动同一条，读者要的是「这次没刷成」。 */
   calendarRefreshFailed: 'market-intelligence.calendar.refresh-failed',
-  sentimentAlert: 'market-intelligence.sentiment.alert',
   /**
    * 市场状态：一条腿读不到、后来又恢复（判据 `45d7bc9a4`）。
    *
@@ -114,29 +116,28 @@ export const MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS = Object.freeze({
    */
   marketStateLegStatus: 'market-intelligence.market-state.leg-status',
   /**
-   * 市场状态：同起点 24 小时归一收益的相对强弱换人（判据 `38c2d909d`）。
+   * 市场状态：**环境档变了**（用户 2026-12-13 放行；需求稿 183 / 技术方案 184）。
    *
-   * 批 `center` + `channel`（产品经理 2026-11-30 签）：这是市场事实变了（谁在领涨、币内换手），
-   * 与 `signal.triggered` 同类——信息类进手机、不进桌面。判据已限死两种交叉、同拍同对一条、日限 12。
+   * 只在确认拍报：T 拍变化只落 pending 不发，T+1 拍仍是新档才发。事件 id 全仓只有这一个写法
+   * （带 `-d`），批准表按 id 精确匹配——拼成 `regime-change` 就是「声明了但从没批过」。
    */
-  marketStateRelativeStrength: 'market-intelligence.market-state.relative-strength',
+  marketStateRegimeChanged: 'market-intelligence.market-state.regime-changed',
   /**
    * 一条非低重要性的舆情刚入库（R40，用户 2026-11-18）：**只发桌面，不进中心、不进手机**。
-   * 手机那条仍由 `sentiment.alert`（阈值）负责，两条各自只干一件事。
+   * 旧的手机「舆情提醒」已随评分侧推送链整条退役（2026-12-13），舆情只剩这一条到达提醒。
    */
   newsItemArrived: 'market-intelligence.news.item-arrived',
-  /**
-   * 同一件事的第二档（用户 2026-12-01 拍）：强度**恰为 3** 的新闻只写通知中心、不弹桌面。
-   *
-   * 为什么要另开一条事件：`requestedDisruptionLevels` 是**事件静态声明**，不能按每条改。
-   * 11-30 那天强度 3 有 88 条，桌面「每条一弹」把它们全弹了出来，把平台对
-   * `market-intelligence` 的每日额度打满，手机推送跟着被折叠——所以档位必须按强度分流，
-   * 而分流只能靠两条声明不同档位的事件。强度 ≥4 仍走 `newsItemArrived`（桌面），
-   * ≤2 维持 11-18 口径：不发、不进中心。
-   */
-  newsItemArrivedCenterOnly: 'market-intelligence.news.item-arrived-center-only',
   /** N12：信号唤起的那次分析出结论了（只在这一条路径发）。 */
   analysisConclusion: 'market-intelligence.analysis.conclusion',
+  /** 「测试群能力」跑完一句话（用户 2026-12-13）：自测结果推手机。 */
+  /**
+   * 「生成帖子」这条新线的结果（用户 2026-12-13：推送这条要标成测试）。
+   *
+   * 一次生成只推一条；标题不带任何测试标记（2026-12-13 起它是标准流程，不是测试链路）。
+   * 这条线只生成、不真发，所以「生成完成」就是它的推送时刻。失败必推；拒稿属于结论
+   * （`已结论：不继续 · 理由`），不算失败也不重派。不穿免打扰。
+   */
+  postGenerationResult: 'market-intelligence.post-generation.result',
   /**
    * 分析没跑成（2026-11-17 用户「失败了，怎么不报应用内通知出来」）。
    *
@@ -162,3 +163,16 @@ export const MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS = Object.freeze({
   capitalFlowEtfUpdated: 'market-intelligence.capital-flow.etf-updated',
   capitalFlowStablecoinUpdated: 'market-intelligence.capital-flow.stablecoin-updated'
 })
+
+/**
+ * 来源两条报警的**根源—从属**（2026-12-12 报警即状态）：连续失败压「停更」的上送，
+ * 报警列表两条都留。只压手机/桌面，不压记录；根源清掉后从属自动恢复上送。
+ *
+ * `sameVar` 必须与两条事件的去重键模板里的变量同名——身份是 `sourceId`，不是显示名。
+ * 装配期注册一次（重复登记按第一次生效）。
+ */
+export const SOURCE_ALARM_CASCADE_PAIRS = Object.freeze([{
+  rootEventTypeId: MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.sourceConsecutiveFailed,
+  childEventTypeId: MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.sourceStale,
+  sameVar: 'sourceId'
+}] as const)

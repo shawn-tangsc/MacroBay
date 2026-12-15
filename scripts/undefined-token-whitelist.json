@@ -88,5 +88,65 @@
     "injectedBy": "AnalysisEntryBadge.tsx:14",
     "file": "products/market-intelligence/desktop/pages/intelligence/AnalysisEntryBadge.tsx",
     "reason": "一行一个值：取 analysisPosterBadges 表里那枚的 colorToken（十二枚各不相同），把它转成 --mi-badge-color 供 CSS 染描边；静态定义只能写死其中一枚。"
+  },
+  "--mi-clock-flow-gradient": {
+    "injectedBy": "clockCardSvg.ts:85（clockFlowStyleVars()，挂在卡根节点上）",
+    "file": "products/market-intelligence/desktop/pages/intelligence/clockCardSvg.ts",
+    "reason": "流光渐变的色标由 clockCardGeometry 的几何与主题色混合算出，随卡尺寸变；写进 tokens.css 会把流光钉在与几何脱钩的一套值上。"
+  },
+  "--mi-clock-flow-in": {
+    "injectedBy": "clockCardSvg.ts:86（clockFlowStyleVars()，挂在卡根节点上）",
+    "file": "products/market-intelligence/desktop/pages/intelligence/clockCardSvg.ts",
+    "reason": "环带内径的 px 由 clockCardGeometry.flowLine.inner 算出，与圆环半径同源；CSS 里只用 var() 取，不写第二个 px。"
+  },
+  "--mi-clock-flow-out": {
+    "injectedBy": "clockCardSvg.ts:87（clockFlowStyleVars()，挂在卡根节点上）",
+    "file": "products/market-intelligence/desktop/pages/intelligence/clockCardSvg.ts",
+    "reason": "环带外径的 px 由 clockCardGeometry.flowLine.outer 算出，与圆环半径同源；CSS 里只用 var() 取，不写第二个 px。"
+  },
+  "--mi-clock-flow-break-from": {
+    "injectedBy": "clockCardSvg.ts:88（clockFlowStyleVars()，挂在卡根节点上）",
+    "file": "products/market-intelligence/desktop/pages/intelligence/clockCardSvg.ts",
+    "reason": "流光断口起始角由 clockCardGeometry.flowBreakDegrees 给出，与圆心几何同一套常量；静态定义会与几何漂开。"
+  },
+  "--mi-clock-flow-break-to": {
+    "injectedBy": "clockCardSvg.ts:89（clockFlowStyleVars()，挂在卡根节点上）",
+    "file": "products/market-intelligence/desktop/pages/intelligence/clockCardSvg.ts",
+    "reason": "流光断口结束角由 clockCardGeometry.flowBreakDegrees 给出，与圆心几何同一套常量；静态定义会与几何漂开。"
+  },
+  "--mi-clock-glow-in": {
+    "injectedBy": "clockCardSvg.ts:90（clockFlowStyleVars()，挂在卡根节点上）",
+    "file": "products/market-intelligence/desktop/pages/intelligence/clockCardSvg.ts",
+    "reason": "柔光环带内径的 px 由 clockCardGeometry.flowGlow.inner 算出，与圆环半径同源；CSS 里只用 var() 取。"
+  },
+  "--mi-clock-glow-out": {
+    "injectedBy": "clockCardSvg.ts:91（clockFlowStyleVars()，挂在卡根节点上）",
+    "file": "products/market-intelligence/desktop/pages/intelligence/clockCardSvg.ts",
+    "reason": "柔光环带外径的 px 由 clockCardGeometry.flowGlow.outer 算出，与圆环半径同源；CSS 里只用 var() 取。"
+  },
+  "--mi-clock-glow-blur": {
+    "injectedBy": "clockCardSvg.ts:92（clockFlowStyleVars()，挂在卡根节点上）",
+    "file": "products/market-intelligence/desktop/pages/intelligence/clockCardSvg.ts",
+    "reason": "柔光模糊半径由 clockCardGeometry.flowGlow.blur 算出，随卡尺寸变；写进 tokens.css 等于给它一个假固定值。"
+  },
+  "--mi-clock-glow-opacity": {
+    "injectedBy": "clockCardSvg.ts:93（clockFlowStyleVars()，挂在卡根节点上）",
+    "file": "products/market-intelligence/desktop/pages/intelligence/clockCardSvg.ts",
+    "reason": "柔光不透明度由 clockCardGeometry.flowGlow.opacity 算出，与模糊半径同属一套柔光参数；写进 tokens.css 会把两半拆散。"
+  },
+  "--actor-ring": {
+    "injectedBy": "zodiacHallActorColors.ts:52（ringStyleVars()，挂在行/卡根节点上）",
+    "file": "products/market-intelligence/desktop/pages/intelligence/zodiacHall/zodiacHallActorColors.ts",
+    "reason": "环色取自 actorColorOf(actorKey) 的身份色板，一个角色一个值；写进 tokens.css 只能写死其中一只。"
+  },
+  "--actor-ring-alpha": {
+    "injectedBy": "zodiacHallActorColors.ts:53（ringStyleVars()，挂在行/卡根节点上）",
+    "file": "products/market-intelligence/desktop/pages/intelligence/zodiacHall/zodiacHallActorColors.ts",
+    "reason": "未启用角色把环降到 0.45 通透度，由 enabled 开关决定；静态定义无法表达同一角色的两档。"
+  },
+  "--actor-ring-saturate": {
+    "injectedBy": "zodiacHallActorColors.ts:54（ringStyleVars()，挂在行/卡根节点上）",
+    "file": "products/market-intelligence/desktop/pages/intelligence/zodiacHall/zodiacHallActorColors.ts",
+    "reason": "未启用角色把环降饱和到 0.35，由 enabled 开关决定；与 --actor-ring-alpha 成对出现，拆到静态主题会丢掉半档。"
   }
 }

@@ -47,7 +47,14 @@ import { Drawer } from '@platform/ui/components/drawer'
 | `children` | `ReactNode` | 是 | 正文。 |
 | `className` | `string` | 否 | 只做定位，不许用它带宽度或布局。 |
 | `bodyClassName` | `string` | 否 | 正文节点上的挂载点类名，透传 antd 的 `classNames.body`。要在正文上挂 `container-type` 时用它，别挂 `.ant-drawer-body`。**只收类名，不收样式。** |
+| `motion` | `false` | 否 | **关掉开合过渡。** 只收字面量 `false`：不传＝保持现状，既有调用点不受影响。它只改「动」这一维，`mode` / `side` / `size` / `push` / `destroyOnHidden` 一个字不动。 |
 | `resolveText` | `(key: string) => string` | 是 | 调用方的文案解析，只用于 `titleKey`。 |
+
+**为什么要这一档。** 抽屉正文里挂原生子视图（例如 Electron 的 `WebContentsView`）时，那个视图跟不上
+HTML 过渡：要么面板在滑、视图已在终点，要么反过来。而量它的矩形只有在终值位置上才对，「等 N 毫秒」
+是猜的——antd 一改动画时长，猜的又错一次。关掉过渡，两者同时到位。这是**结构上关掉**，不是把时限调短。
+用了这一档的抽屉，**它自己的宿主里也不许再留「稳定两帧 / 等 800ms」那类判据**：两套机制并存，
+以后没人说得清是哪套在起作用。
 
 宽度是组件内的 `min(<档位>px, 94vw)`。没有 `width`、`style`、`styles`、`mask`、`closable`、
 `placement`、`getContainer`——这些正是同一只抽屉长出十二种宽度的来源。

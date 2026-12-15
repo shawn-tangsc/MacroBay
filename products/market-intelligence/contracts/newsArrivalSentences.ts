@@ -1,24 +1,18 @@
 /**
  * 新抓到舆情那条桌面通知的**成品句子**（R40 §6）：文案表里的模板与提交请求里的成品都从这里取，
- * 与 `sentimentAlertSentences` 同一姿态——措辞只写一份，不出现「表里一套、请求里一套」。
+ * 与通知文案表同一姿态——措辞只写一份，不出现「表里一套、请求里一套」。
  *
  * 两行固定：
  * - 标题 `{来源名} · {条目标题}`——一眼看出哪个源、什么事；过长截断，但**源与主体必须都在**；
- * - 正文 `{偏向} · {发布时间}`——偏向取已出的判定（没有判定就不发，所以这里不会出现「判定中」）。
- *
- * 偏向词与卡片列表上那几个小字**逐词相同**（`偏多/偏空/中性/分歧`）：同一档两处写法不同，
- * 读者会以为是两件事（判据在 `newsSentimentTierWords.test.ts`）。
+ * - 正文 `{发布时间}`——只说「什么时候的事」；**方向不外显**（2026-12-12 定：`polarity` 只作
+ *   内部判据，不进任何读者可见的字）。判定没有出来就不发，所以这里也不会出现「判定中」。
  */
 export type NewsArrivalLocale = 'zh-CN' | 'en-US'
-
-/** 与 `NewsPolarity` 同一闭集；本文件不 import 服务层类型，避免契约反向依赖实现。 */
-export type NewsArrivalPolarity = 'bullish' | 'bearish' | 'neutral' | 'mixed'
 
 export type NewsArrivalTemplates = Readonly<{
   title: string
   body: string
   reason: string
-  polarity: Readonly<Record<NewsArrivalPolarity, string>>
   /** 发布时间落不出来时的空位（句子要成句，不留 `{time}` 这种原文）。 */
   timeFallback: string
 }>
@@ -26,16 +20,14 @@ export type NewsArrivalTemplates = Readonly<{
 export const newsArrivalTemplates: Readonly<Record<NewsArrivalLocale, NewsArrivalTemplates>> = Object.freeze({
   'zh-CN': Object.freeze({
     title: '{sourceName} · {headline}',
-    body: '{polarity} · {time}',
-    reason: '这条新闻判出的强度不低，所以提醒你一下。',
-    polarity: Object.freeze({ bullish: '偏多', bearish: '偏空', neutral: '中性', mixed: '分歧' }),
+    body: '{time}',
+    reason: '这条新闻的重要性不低，所以提醒你一下。',
     timeFallback: '时间未知'
   }),
   'en-US': Object.freeze({
     title: '{sourceName} · {headline}',
-    body: '{polarity} · {time}',
-    reason: 'This story was rated at least medium strength, so you are being told about it.',
-    polarity: Object.freeze({ bullish: 'Bullish', bearish: 'Bearish', neutral: 'Neutral', mixed: 'Mixed' }),
+    body: '{time}',
+    reason: 'This story is important enough to be worth telling you about.',
     timeFallback: 'time unknown'
   })
 })
@@ -79,7 +71,6 @@ export function renderNewsArrival(input: {
   headline: string
   /** 来源显示名：**数据**；缺它就不用这个函数（没来源的通知说不清「哪来的」）。 */
   sourceName: string
-  polarity: NewsArrivalPolarity
   publishedAt: string
   /** 读者时区（设置里那个，不是机器时区）。 */
   timeZone: string
@@ -92,7 +83,6 @@ export function renderNewsArrival(input: {
   const vars = {
     sourceName,
     headline,
-    polarity: templates.polarity[input.polarity],
     time
   }
   return {

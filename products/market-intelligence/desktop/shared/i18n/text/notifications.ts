@@ -3,8 +3,8 @@ import type { NotificationCopyTableSet } from '@platform/notifications/contracts
 import { indicatorNames } from '../../../../contracts/indicatorNames'
 import { macroEventNotificationSentences } from '../../../../contracts/macroEventNotificationSentences'
 import { newsArrivalTemplates } from '../../../../contracts/newsArrivalSentences'
-import { sentimentAlertTemplates } from '../../../../contracts/sentimentAlertSentences'
 import { signalNotificationSentences } from '../../../../contracts/signalNotificationSentences'
+import { crossAssetReadingStoryCopy as storyCopy } from '../../../../contracts/crossAssetReadingStoryCopy'
 import {
   ACKNOWLEDGE_ACTION_KEY,
   ANALYSIS_CHECK_MODEL_ACTION_KEY,
@@ -39,13 +39,11 @@ const TITLE = notificationEventTitleKey
 const zh = {
   signal: signalNotificationSentences['zh-CN'],
   macro: macroEventNotificationSentences['zh-CN'],
-  alert: sentimentAlertTemplates['zh-CN'],
   arrival: newsArrivalTemplates['zh-CN']
 }
 const en = {
   signal: signalNotificationSentences['en-US'],
   macro: macroEventNotificationSentences['en-US'],
-  alert: sentimentAlertTemplates['en-US'],
   arrival: newsArrivalTemplates['en-US']
 }
 const BODY = notificationEventBodyKey
@@ -95,14 +93,19 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     // 市场状态两条（产品经理 2026-11-30 签）。腿状态三条正文：`gap` 一刻没交易、`failed` 这次没读上来、
     // `recovered` 读数回来了——原因不同，读者要做的事不同，所以写成分开的变体，不靠参数拼半句。
     [TITLE(IDS.marketStateLegStatus)]: '市场状态 · 一条线的状态变了',
-    [BODY(IDS.marketStateLegStatus, 'legGap')]: '{leg}这一拍没有交易，先不判；其余线照判。',
+    [BODY(IDS.marketStateLegStatus, 'legGap')]: '{leg}这次没有交易，先不判；其余线照判。',
     [BODY(IDS.marketStateLegStatus, 'legFailed')]: '{leg}这次没读上来，先不判；其余线照判。',
-    [BODY(IDS.marketStateLegStatus, 'legRecovered')]: '{leg}的读数回来了，这一拍起重新判。',
+    [BODY(IDS.marketStateLegStatus, 'legRecovered')]: '{leg}的读数回来了，从现在起重新判。',
     [REASON(IDS.marketStateLegStatus)]: '缺读数的那条腿不判，状态变化照实报给你。',
-    [TITLE(IDS.marketStateRelativeStrength)]: '市场状态 · 相对强弱换人',
-    [BODY(IDS.marketStateRelativeStrength, 'leaderChange')]: '{current}超过{previous}，24 小时涨幅第一名换人（{current} {currentReturn}%，{previous} {previousReturn}%）。',
-    [BODY(IDS.marketStateRelativeStrength, 'btcEth')]: '{current}超过{previous}（{current} {currentReturn}%，{previous} {previousReturn}%）。',
-    [REASON(IDS.marketStateRelativeStrength)]: '两条线的 24 小时先后翻转，图上同一位置有标记。',
+    // 盘中环境通知（用户 2026-12-13）：第二行就是新档自己的描述句——与跨资产卡判读读**同一份**
+    // （`crossAssetReadingStoryCopy`），不复制、不另写；标题与理由是平台结构要求的另外两句。
+    [TITLE(IDS.marketStateRegimeChanged)]: '市场状态 · 环境变了',
+    [BODY(IDS.marketStateRegimeChanged, 'risk-off')]: storyCopy['zh-CN']['risk-off'],
+    [BODY(IDS.marketStateRegimeChanged, 'discount-rate')]: storyCopy['zh-CN']['discount-rate'],
+    [BODY(IDS.marketStateRegimeChanged, 'risk-on')]: storyCopy['zh-CN']['risk-on'],
+    [BODY(IDS.marketStateRegimeChanged, 'risk-on-recovery')]: storyCopy['zh-CN']['risk-on-recovery'],
+    [BODY(IDS.marketStateRegimeChanged, 'crypto-specific')]: storyCopy['zh-CN']['crypto-specific'],
+    [REASON(IDS.marketStateRegimeChanged)]: '市场状态变了才发这一条。',
 
     // 与源头拼成品**共用同一份字符串**（`contracts/macroEventNotificationSentences.ts`）；
     // 这几条只服务已落库的旧记录——新记录存的是成品，平台不再读这张表。
@@ -127,13 +130,19 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [notificationEventVariantKey(IDS.calendarRefreshFailed, 'storage-pressure')]: '{source} 这次没刷新成功：本地存储空间受限。已有事件还在，不会丢。',
     [notificationEventVariantKey(IDS.calendarRefreshFailed, 'no-code')]: '{source} 这次没刷新成功。已有事件还在，不会丢。',
     [REASON(IDS.calendarRefreshFailed)]: '市场日历的一次刷新没有完成。',
+    // 补到新值（`calendar.value-filled`，2026-12-13 补）：真正发出去的成品在
+    // `calendarValueFilledJudge.renderCalendarValueFilledNotification` 一处拼（事件名 · 期次 + 各项值与域名）；
+    // 这里的三句是平台按事件 id 解析时的兜底，措辞与那条成品同口径、不写方向词。
+    [TITLE(IDS.calendarValueFilled)]: '🐂 丑牛 · 网上补到值',
+    [BODY(IDS.calendarValueFilled)]: '这条事件补到了新读数，来源写着域名。',
+    [REASON(IDS.calendarValueFilled)]: '你打开了日历事件的网上补值通知。',
+    // 解读出稿（`calendar.interpretation`，2026-12-13 补）：真发出去的成品在
+    // `calendarInterpretationPush.renderCalendarInterpretationNotification` 一处拼（事件名 · 期次 + 全文）；
+    // 这里三句是平台按事件 id 解析时的兜底，与那条成品同口径。
+    [TITLE(IDS.calendarInterpretation)]: '🐂 丑牛 · 发布解读 · {object}',
+    [BODY(IDS.calendarInterpretation)]: '这一期发布的解读出来了，全文在应用里的日历详情。',
+    [REASON(IDS.calendarInterpretation)]: '你打开了日历事件的发布解读。',
 
-    [TITLE(IDS.sentimentAlert)]: zh.alert.title,
-    [notificationEventVariantKey(IDS.sentimentAlert, 'withSource')]: zh.alert.bodyWithSource,
-    [REASON(IDS.sentimentAlert)]: zh.alert.reason,
-    [notificationEventNamedKey(IDS.sentimentAlert, 'strength.high')]: zh.alert.strength.high,
-    [notificationEventNamedKey(IDS.sentimentAlert, 'strength.medium')]: zh.alert.strength.medium,
-    [notificationEventNamedKey(IDS.sentimentAlert, 'strength.low')]: zh.alert.strength.low,
     [TITLE(IDS.macroEventLanded)]: zh.macro.title,
     [notificationEventNamedKey(IDS.macroEventLanded, 'direction.above')]: zh.macro.direction.above,
     [notificationEventNamedKey(IDS.macroEventLanded, 'direction.below')]: zh.macro.direction.below,
@@ -164,17 +173,24 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [REASON(IDS.sourceStale)]: '最后一条新内容出现在这个窗口之前，之后的采集都没有带来新条目。',
 
     [TITLE(IDS.sourceSymbolRefused)]: '{sourceName} 不再提供 {symbols}',
-    [BODY(IDS.sourceSymbolRefused)]: '供应商把这个品种列为「不受支持」，这部分数据会一直是空白；重试不会恢复，换套餐或换源后自动恢复。',
+    [BODY(IDS.sourceSymbolRefused)]: '{sourceName} 把这几个品种列为「不受支持」：{symbols}。这部分数据会一直是空白，重试不会恢复；续费套餐、换品种或换源后自动恢复。',
     [REASON(IDS.sourceSymbolRefused)]: '供应商以「品种不受支持」拒绝请求；这是永久状态，不是这一次没读到。',
 
     [TITLE(IDS.briefingReady)]: '日报已完成',
     [BODY(IDS.briefingReady)]: '{date} {time} {language}这一期已经生成。',
     [REASON(IDS.briefingReady)]: '你订阅了日报完成提醒。',
+    // 「生成帖子」（用户 2026-12-13 定为标准流程，不再是测试链路）：
+    // 标题不带任何测试标记；正文一律由业务线拼好（成功＝「结论：…」+帖子本身，失败＝卡在谁第几棒），
+    // 这一格只原样承接。中性的「结果」二字同时覆盖成功与失败。
+    [TITLE(IDS.postGenerationResult)]: '帖子生成结果 · {title}',
+    [BODY(IDS.postGenerationResult)]: '{body}',
+    [REASON(IDS.postGenerationResult)]: '生成帖子的一次结果。',
 
     // N12：信号唤起的那次分析出结论。正文由源头拼成品（结论一句 + 半句理由），这张表只是旧记录的回退句。
     [TITLE(IDS.analysisConclusion)]: '分析结论',
     [BODY(IDS.analysisConclusion)]: '这次分析的结论已经出来了。',
-    [REASON(IDS.analysisConclusion)]: '你订阅了信号触发的分析结论提醒。',
+    // 2026-12-13 用户：不要告诉读者他订阅了什么。这格只作老记录的回退句，说清「从哪来」就够。
+    [REASON(IDS.analysisConclusion)]: '这条提醒来自你正在等的这次分析。',
     [TITLE(IDS.analysisFailed)]: '分析没能生成',
     // 连接类单独一句：不许写成「解读失败/读不懂」——读者会以为是我们读不懂新闻，实际是没连上。
     [notificationEventVariantKey(IDS.analysisFailed, 'connection')]: '这次没有连上模型服务，所以没有得出解读。检查模型配置或网络后可以重试。',
@@ -185,10 +201,6 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [TITLE(IDS.newsItemArrived)]: zh.arrival.title,
     [BODY(IDS.newsItemArrived)]: zh.arrival.body,
     [REASON(IDS.newsItemArrived)]: zh.arrival.reason,
-    // 强度恰为 3 的那一档（用户 2026-12-01 拍）：只留中心、不弹窗，所以理由句要说清「为什么只有一条记录」。
-    [TITLE(IDS.newsItemArrivedCenterOnly)]: zh.arrival.title,
-    [BODY(IDS.newsItemArrivedCenterOnly)]: zh.arrival.body,
-    [REASON(IDS.newsItemArrivedCenterOnly)]: '这条新闻判到中档：不弹窗，只在这里记一条。',
     // 分析额度那条正文里的线名：句子属于产品自己的分析线，平台文案表里不再寄存（v2.59）。
     'notification.analysis-line.market-intelligence.event': '行情变动分析',
     'notification.analysis-line.market-intelligence.calendar': '日历事件分析',
@@ -243,14 +255,17 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [REASON(IDS.signalTriggered)]: en.signal.reason,
     // Market state, two events (signed 2026-11-30).
     [TITLE(IDS.marketStateLegStatus)]: "Market state · A line's status changed",
-    [BODY(IDS.marketStateLegStatus, 'legGap')]: '{leg} had no trade in this tick, so that line is not judged; the others still are.',
+    [BODY(IDS.marketStateLegStatus, 'legGap')]: '{leg} had no trade this time, so that line is not judged; the others still are.',
     [BODY(IDS.marketStateLegStatus, 'legFailed')]: '{leg} could not be read this time, so that line is not judged; the others still are.',
-    [BODY(IDS.marketStateLegStatus, 'legRecovered')]: '{leg} is readable again and is judged from this tick on.',
+    [BODY(IDS.marketStateLegStatus, 'legRecovered')]: '{leg} is readable again and is judged from now on.',
     [REASON(IDS.marketStateLegStatus)]: 'A line with no reading is not judged; the change itself is reported.',
-    [TITLE(IDS.marketStateRelativeStrength)]: 'Market state · Relative strength flipped',
-    [BODY(IDS.marketStateRelativeStrength, 'leaderChange')]: '{current} overtook {previous} and now leads on the 24-hour return ({current} {currentReturn}%, {previous} {previousReturn}%).',
-    [BODY(IDS.marketStateRelativeStrength, 'btcEth')]: '{current} overtook {previous} ({current} {currentReturn}%, {previous} {previousReturn}%).',
-    [REASON(IDS.marketStateRelativeStrength)]: 'The 24-hour ordering of two lines flipped; the chart marks where.',
+    [TITLE(IDS.marketStateRegimeChanged)]: 'Market state · Environment changed',
+    [BODY(IDS.marketStateRegimeChanged, 'risk-off')]: storyCopy['en-US']['risk-off'],
+    [BODY(IDS.marketStateRegimeChanged, 'discount-rate')]: storyCopy['en-US']['discount-rate'],
+    [BODY(IDS.marketStateRegimeChanged, 'risk-on')]: storyCopy['en-US']['risk-on'],
+    [BODY(IDS.marketStateRegimeChanged, 'risk-on-recovery')]: storyCopy['en-US']['risk-on-recovery'],
+    [BODY(IDS.marketStateRegimeChanged, 'crypto-specific')]: storyCopy['en-US']['crypto-specific'],
+    [REASON(IDS.marketStateRegimeChanged)]: 'Sent only when the market state changes.',
 
     [TITLE(IDS.calendarEventUpcoming)]: 'A calendar event starts soon',
     [BODY(IDS.calendarEventUpcoming)]: 'A reminder at the lead time you set: a calendar event is about to start.',
@@ -266,13 +281,18 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [notificationEventVariantKey(IDS.calendarRefreshFailed, 'storage-pressure')]: '{source} did not refresh this time: local storage is short of space. The events you already have are still there.',
     [notificationEventVariantKey(IDS.calendarRefreshFailed, 'no-code')]: '{source} did not refresh this time. The events you already have are still there.',
     [REASON(IDS.calendarRefreshFailed)]: 'A market-calendar refresh did not finish.',
+    // Value filled from the web (`calendar.value-filled`, added 2026-12-13): the delivered body is assembled in
+    // `calendarValueFilledJudge.renderCalendarValueFilledNotification`; these three sentences are the platform's
+    // fallback by event id, worded the same way and with no direction words.
+    [TITLE(IDS.calendarValueFilled)]: '🐂 Ox · Value filled from web',
+    [BODY(IDS.calendarValueFilled)]: 'This event got a new reading, with its source domain.',
+    [REASON(IDS.calendarValueFilled)]: 'You turned on web value updates for calendar events.',
+    // Release interpretation (`calendar.interpretation`, added 2026-12-13): the delivered body is assembled in
+    // `calendarInterpretationPush.renderCalendarInterpretationNotification`; these three are the platform fallback.
+    [TITLE(IDS.calendarInterpretation)]: '🐂 Ox · Release interpretation · {object}',
+    [BODY(IDS.calendarInterpretation)]: 'This release has an interpretation; the full text is in its calendar details.',
+    [REASON(IDS.calendarInterpretation)]: 'You turned on the release interpretation for calendar events.',
 
-    [TITLE(IDS.sentimentAlert)]: en.alert.title,
-    [notificationEventVariantKey(IDS.sentimentAlert, 'withSource')]: en.alert.bodyWithSource,
-    [REASON(IDS.sentimentAlert)]: en.alert.reason,
-    [notificationEventNamedKey(IDS.sentimentAlert, 'strength.high')]: en.alert.strength.high,
-    [notificationEventNamedKey(IDS.sentimentAlert, 'strength.medium')]: en.alert.strength.medium,
-    [notificationEventNamedKey(IDS.sentimentAlert, 'strength.low')]: en.alert.strength.low,
     [TITLE(IDS.macroEventLanded)]: en.macro.title,
     [notificationEventNamedKey(IDS.macroEventLanded, 'direction.above')]: en.macro.direction.above,
     [notificationEventNamedKey(IDS.macroEventLanded, 'direction.below')]: en.macro.direction.below,
@@ -303,16 +323,21 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [REASON(IDS.sourceStale)]: 'The last new item arrived before this window; collections since then brought nothing new.',
 
     [TITLE(IDS.sourceSymbolRefused)]: '{sourceName} no longer carries {symbols}',
-    [BODY(IDS.sourceSymbolRefused)]: 'The provider lists this instrument as unsupported, so this data stays blank; retrying will not help, but a different plan or source restores it.',
+    [BODY(IDS.sourceSymbolRefused)]: '{sourceName} lists these instruments as unsupported: {symbols}. That data stays blank, and retrying will not restore it; a different plan, instrument, or source will.',
     [REASON(IDS.sourceSymbolRefused)]: 'The provider refused the request as an unsupported instrument — a permanent state, not a one-off read failure.',
 
     [TITLE(IDS.briefingReady)]: 'Daily brief is ready',
     [BODY(IDS.briefingReady)]: 'The {date} {time} {language} edition is ready.',
     [REASON(IDS.briefingReady)]: 'You subscribed to briefing-ready notices.',
+    // The generated-post line only generates and never publishes, so the whole notice is marked as a test.
+    [TITLE(IDS.postGenerationResult)]: 'Post generation result · {title}',
+    [BODY(IDS.postGenerationResult)]: '{body}',
+    [REASON(IDS.postGenerationResult)]: 'One generated-post result.',
 
     [TITLE(IDS.analysisConclusion)]: 'Analysis conclusion',
     [BODY(IDS.analysisConclusion)]: 'The conclusion from this analysis is ready.',
-    [REASON(IDS.analysisConclusion)]: 'You subscribed to signal-triggered analysis conclusions.',
+    // Same rule as above: say where the notice comes from, never what the reader subscribed to.
+    [REASON(IDS.analysisConclusion)]: 'This notice comes from the analysis you were waiting for.',
     [TITLE(IDS.analysisFailed)]: 'Analysis did not run',
     [notificationEventVariantKey(IDS.analysisFailed, 'connection')]: 'The model service could not be reached, so no reading was produced. Check the model settings or your network, then try again.',
     [BODY(IDS.analysisFailed)]: 'This analysis did not finish; the timeline shows the failure and the retry.',
@@ -322,10 +347,6 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [TITLE(IDS.newsItemArrived)]: en.arrival.title,
     [BODY(IDS.newsItemArrived)]: en.arrival.body,
     [REASON(IDS.newsItemArrived)]: en.arrival.reason,
-    // The medium-strength tier (2026-12-01): centre record only, no popup — the reason says what it is.
-    [TITLE(IDS.newsItemArrivedCenterOnly)]: en.arrival.title,
-    [BODY(IDS.newsItemArrivedCenterOnly)]: en.arrival.body,
-    [REASON(IDS.newsItemArrivedCenterOnly)]: 'This story reached the medium tier: recorded here only, no popup.',
     // Line names used inside the analysis-quota sentence: they belong to this product's analysis lines,
     // so the platform copy table no longer carries them (v2.59).
     'notification.analysis-line.market-intelligence.event': 'market-move analysis',

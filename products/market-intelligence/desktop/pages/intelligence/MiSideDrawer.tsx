@@ -33,8 +33,13 @@ const escapeStack: { close: () => void }[] = []
  *   的原话是「别把下面那层盖暗」——下面那层是他自己刚打开的，再压一次暗像换了页；2026-11-27 再次
  *   裁定「保留例外，不加」。所以两档不一样是**口子**，不是待办：谁要「统一」，先改这条裁定。
  */
-export function MiSideDrawer({ title, meta, actions, footer, placement = 'left', closeLabel, onClose, returnFocusTo, escYields = false, layer = 'inline', children }: Readonly<{
+export function MiSideDrawer({ title, meta, headerSlot, actions, footer, placement = 'left', widthPx, closeLabel, onClose, returnFocusTo, escYields = false, layer = 'inline', children }: Readonly<{
   title: string
+  /**
+   * 自定义页头内容（可选）：给了就用它替掉「标题 + meta」那一块，右上角控件与关闭键照旧。
+   * 驾驶舱页头要放头像与大字（2026-12-09），而壳的 title 只收字符串。
+   */
+  headerSlot?: React.ReactNode
   /** Header controls between the title and the close button (a link out, a mode switch). */
   actions?: React.ReactNode
   /** A quiet strip under the body: attribution, counts, the licence line. */
@@ -65,6 +70,11 @@ export function MiSideDrawer({ title, meta, actions, footer, placement = 'left',
    * 只有确实要「叠在另一层上」的调用点才开，别当默认。
    */
   layer?: 'inline' | 'overlay'
+  /**
+   * 这一层自己的宽度（px）。默认沿用壳里的 520——宽窄是**实例**的事，不是壳的事：
+   * 驾驶舱要 800（技术文档第三版 §4.2），其它抽屉不该跟着变宽。
+   */
+  widthPx?: number
   children: React.ReactNode
 }>): React.ReactElement {
   useEffect(() => {
@@ -144,12 +154,23 @@ export function MiSideDrawer({ title, meta, actions, footer, placement = 'left',
   const scrim = layer === 'inline'
     ? <div aria-hidden="true" className="mi-analysis-drawer__scrim" data-mi-side-drawer-scrim onClick={onClose} ref={scrimRef} />
     : null
-  const panel = <aside ref={asideRef} className={`mi-analysis-drawer${layer === 'overlay' ? ' mi-analysis-drawer--overlay' : ''}`} role="complementary" aria-label={title} data-placement={placement}>
-    <header className="mi-analysis-drawer__header">
-      <div>
-        <h2>{title}</h2>
-        {meta ? <div className="mi-analysis-drawer__meta">{meta}</div> : null}
-      </div>
+  const panel = <aside
+    ref={asideRef}
+    className={`mi-analysis-drawer${layer === 'overlay' ? ' mi-analysis-drawer--overlay' : ''}`}
+    role="complementary"
+    aria-label={title}
+    data-placement={placement}
+    {...(widthPx === undefined ? {} : { style: { '--mi-drawer-width': `${widthPx}px` } as React.CSSProperties })}
+  >
+    <header className={`mi-analysis-drawer__header${headerSlot === undefined ? '' : ' mi-analysis-drawer__header--slot'}`}>
+      {headerSlot === undefined
+        ? (
+            <div>
+              <h2>{title}</h2>
+              {meta ? <div className="mi-analysis-drawer__meta">{meta}</div> : null}
+            </div>
+          )
+        : headerSlot}
       {/* The close control is the shared one: 22px, platform key, focus ring — the shell keeps its own
           Escape listener and layout, because this is a non-modal overlay, not a platform drawer. */}
       <div className="mi-analysis-drawer__controls">

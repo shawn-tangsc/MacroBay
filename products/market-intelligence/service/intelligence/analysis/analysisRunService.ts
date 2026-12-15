@@ -57,6 +57,12 @@ export type AnalysisRunEnqueueInput = Readonly<{
   snapshotHash: string
   analysisPhase: AnalysisPhase
   triggerKey: string
+  /**
+   * 这一次是「重跑哪一条」（用户 2026-12-09）：读者点重新生成时，运行行要能指出原运行，
+   * `attempt` 跟着递增。没传就是首跑（null / 1），既有调用一字不变。
+   */
+  retryOfRunId?: string | null
+  attempt?: number
   /** Absent for a run queued before the model could be known; the invocation then follows the platform default. */
   model?: AnalysisRunModelRef | null
   /** Which criterion the trigger-focus rule will use; decided at freeze, stored so passes can be grouped. */
@@ -92,7 +98,7 @@ export function createAnalysisRunService(deps: Readonly<{ repository: Repository
       triggerEventKey: input.triggerEventKey ?? null,
       eventGroupId: input.eventGroupId, snapshotId: input.snapshotId,
       snapshotHash: input.snapshotHash, analysisPhase: input.analysisPhase, triggerKey: input.triggerKey,
-      idempotencyKey: buildAnalysisIdempotencyKey(input), status: 'queued', attempt: 1, retryOfRunId: null,
+      idempotencyKey: buildAnalysisIdempotencyKey(input), status: 'queued', attempt: input.attempt ?? 1, retryOfRunId: input.retryOfRunId ?? null,
       modelProviderId: input.model?.providerId ?? null, modelId: input.model?.modelId ?? null, policyVersion: analysisRunPolicy.version,
       promptVersion: line.promptVersion, skillVersion: line.skillVersion, outputSchemaVersion: line.outputSchemaVersion,
       jobRunId: null, traceId: null, failureCode: null, failureDetailCode: null, validationMode: input.validationMode ?? null, queuedAt, startedAt: null, completedAt: null
@@ -120,28 +126,24 @@ export function createAnalysisRunService(deps: Readonly<{ repository: Repository
       const latest = snapshots.sort((left, right) => right.createdAt.localeCompare(left.createdAt) || right.id.localeCompare(left.id)).at(0)
       if (!latest) continue
       const groupRuns = runs.filter(run => run.eventGroupId === group.id)
-      // R39：新闻解读没有自动触发。快照带触发指针的组里，旧的 **市场** 运行（升级前由自动
-      // 新闻触发排下的）不许再被恢复去跑——重放出来的只会是一次读不到那条新闻的市场分析。
-      // 新闻线的运行（`analysisKind: 'news'`）不受影响，手动解读的历史行照常恢复。
-      const newsTriggeredGroup = Boolean(latest.trigger)
-      const retiredNewsRuns = new Set<string>()
+      // 这里原来有一条 R39 规则：快照带触发指针的组里，`analysisKind !== 'news'` 的运行一到重启
+      // 就被判 `news-trigger-retired`。它的前提是「新闻解读没有自动触发」——2026-12-02 用户恢复了
+      // 自动舆情分析，这条前提变成假的：信号触发的舆情运行本来就是 `analysisKind: 'market'`，
+      // 于是它每次重启都被自己的这条规则退休掉（实测：06:40 那拍排上的 2 条运行，重启后
+      // status=stale / failure_code=news-trigger-retired）。
+      //
+      // 删掉为什么安全：① 快照里现在真的有那条新闻（`triggered-news:<itemId>`），重放不再是
+      // 「读不到新闻的市场分析」；② 「快照不是最新」那一档仍由下面的 restart-expired 兜住；
+      // ③ 已结束的运行不在这个循环的处理范围里（只看 queued/running）。
       for (const run of groupRuns) {
         if (run.status !== 'queued' && run.status !== 'running') continue
-        if (newsTriggeredGroup && run.analysisKind !== 'news') {
-          if (deps.repository.updateRunStatus({ id: run.id, status: 'stale', failureCode: 'news-trigger-retired', failureDetailCode: 'news-trigger-retired', completedAt: deps.now() })) {
-            recordDecision({ eventGroupId: group.id, triggerKey: run.triggerKey, changeHash: run.snapshotHash, decision: 'skipped', reasonCode: 'news-trigger-retired', snapshotHash: latest.snapshotHash, analysisRunId: run.id })
-            stale.push(run.id)
-            retiredNewsRuns.add(run.id)
-          }
-          continue
-        }
         if (run.snapshotId !== latest.id || run.snapshotHash !== latest.snapshotHash) {
           deps.repository.updateRunStatus({ id: run.id, status: 'stale', failureCode: 'restart-expired', failureDetailCode: 'restart-expired', completedAt: deps.now() })
           recordDecision({ eventGroupId: group.id, triggerKey: run.triggerKey, changeHash: run.snapshotHash, decision: 'skipped', reasonCode: 'restart-expired', snapshotHash: latest.snapshotHash, analysisRunId: run.id })
           stale.push(run.id)
         }
       }
-      const activeRuns = groupRuns.filter(run => !retiredNewsRuns.has(run.id) && (run.status === 'queued' || run.status === 'running') && run.snapshotId === latest.id && run.snapshotHash === latest.snapshotHash)
+      const activeRuns = groupRuns.filter(run => (run.status === 'queued' || run.status === 'running') && run.snapshotId === latest.id && run.snapshotHash === latest.snapshotHash)
       const initialAge = Date.parse(deps.now()) - Date.parse(latest.createdAt)
       const withinRestartWindow = Number.isFinite(initialAge) && initialAge <= analysisRunPolicy.restartInitialWindowMs
       // A run pointing at the active snapshot must be either claimed by a job or expired.

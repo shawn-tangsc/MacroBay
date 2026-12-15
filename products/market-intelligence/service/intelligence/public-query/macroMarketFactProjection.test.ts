@@ -131,14 +131,12 @@ describe('projectMacroMarket', () => {
     expect(prices[0]).toMatchObject({ value: 4100.5, observedAt: AS_OF })
   })
 
-  it('refuses a snapshot collected after the analysis boundary instead of trimming it', () => {
-    const { facts, caveats, observation } = project(snapshot([dollarReal(), gold()], '2026-09-25T09:00:00.000Z'))
-
-    expect(facts).toEqual([])
-    // The gap is named on the domain, which is where the matrix carries it; the context's own caveat
-    // set is filled from those domain caveats after every projection has run.
-    expect(observation).toMatchObject({ queryState: 'unavailable', freshness: 'unavailable' })
-    expect(observation.caveats).toContain(MARKET_ANALYSIS_CONTEXT_CAVEATS.queryUnavailable)
+  it('reads by each reading own instant, so a later read instant alone does not hide it', () => {
+    // 快照在 09:00 读，但读数自己的时刻是 08:30（分析边界之内）：这条腿在那一刻已经知道，照用。
+    // 旧口径拿「读取时刻 > 边界」整份拒绝，代价是美元与黄金永远进不了分析（2026-12-07 全库 0 行）。
+    const { facts } = project(snapshot([dollarReal(), gold()], '2026-09-25T09:00:00.000Z'))
+    expect(facts.length).toBeGreaterThan(0)
+    expect(metric(facts, MACRO_MARKET_FACT_METRICS.dollarIndexLevel)).toBeDefined()
   })
 
   it('reports an unwired or empty snapshot as a gap, never as a level', () => {
@@ -157,5 +155,72 @@ describe('projectMacroMarket', () => {
 
     expect(metric(facts, MACRO_MARKET_FACT_METRICS.dollarIndexReturn('15m'))).toBeDefined()
     expect(metric(facts, MACRO_MARKET_FACT_METRICS.dollarIndexReturn('24h'))).toBeUndefined()
+  })
+})
+
+/**
+ * 分析边界（`asOf`）与快照读取时刻（`snapshot.asOf`）不是同一个钟。
+ *
+ * 2026-12-07 现场：`dollar-index-*` 与 `gold-price-usd-oz` 在全库 349 份冻结快照里**一行都没有**。
+ * 根因是这里原先的判据拿 `snapshot.asOf > asOf` 整份拒绝——`snapshot.asOf` 是**读取那一刻**，
+ * 永远晚于分析边界，于是美元与黄金两条腿从来没进过分析，读者看到「共振判不了」。
+ *
+ * 正确语义：**asOf 之前已经知道的读数**——每条腿取 `observedAt <= asOf` 的那一条；比 asOf 新的
+ * 读数一律不用（不许拿未来的数），一条都没有就写缺口。
+ */
+describe('the analysis boundary, not the read instant', () => {
+  it('uses a reading collected before asOf even when the snapshot itself was read later', () => {
+    // 采集点 06:10，分析边界 06:16，快照在 06:20 才读——旧判据会整份拒掉，新判据照用 06:10 那条。
+    const collectedAt = Date.parse('2026-12-07T06:10:00.000Z')
+    const asOf = '2026-12-07T06:16:00.000Z'
+    const { facts } = project(
+      snapshot([dollarReal({ atMs: collectedAt }), gold({ atMs: collectedAt })], '2026-12-07T06:20:00.000Z'),
+      asOf
+    )
+    expect(metric(facts, MACRO_MARKET_FACT_METRICS.dollarIndexLevel)).toBeDefined()
+    expect(metric(facts, MACRO_MARKET_FACT_METRICS.goldPrice)).toBeDefined()
+    // observedAt 仍是那条读数自己的采集时刻，不是读取时刻也不是分析边界。
+    expect(metric(facts, MACRO_MARKET_FACT_METRICS.dollarIndexLevel)!.observedAt).toBe('2026-12-07T06:10:00.000Z')
+  })
+
+  it('never uses a reading newer than the analysis boundary', () => {
+    // 采集点晚于分析边界：这条腿在那一刻还不存在，不许拿未来的数顶。
+    const asOf = '2026-12-07T06:10:00.000Z'
+    const future = Date.parse('2026-12-07T06:20:00.000Z')
+    const { facts } = project(
+      snapshot([dollarReal({ atMs: future }), gold({ atMs: future })], '2026-12-07T06:21:00.000Z'),
+      asOf
+    )
+    expect(metric(facts, MACRO_MARKET_FACT_METRICS.dollarIndexLevel)).toBeUndefined()
+    expect(metric(facts, MACRO_MARKET_FACT_METRICS.goldPrice)).toBeUndefined()
+  })
+
+  it('writes a gap, not a fabricated reading, when asOf precedes every collection', () => {
+    const asOf = '2026-12-07T05:00:00.000Z'
+    const collected = Date.parse('2026-12-07T06:10:00.000Z')
+    const { facts, observation, caveats } = project(
+      snapshot([dollarReal({ atMs: collected })], '2026-12-07T06:20:00.000Z'),
+      asOf
+    )
+    expect(metric(facts, MACRO_MARKET_FACT_METRICS.dollarIndexLevel)).toBeUndefined()
+    // 缺口要写出来（域不可用或空），不能安静地什么都不说。
+    expect(['unavailable', 'empty']).toContain(observation.queryState)
+    expect(caveats.size).toBeGreaterThan(0)
+  })
+
+  it('projects gold window returns, so the weekly call is not left with a price and no move', () => {
+    // 2026-12-14 真机（周档 `mi-ar-3dede523`）：模型写「黄金只给了价位 3686.96，没有变化读数」，
+    // 于是过去三天的环境凑不出来。窗口收益本来就随读数一起算好了，只有这里把它丢了。
+    const { facts } = project(snapshot([dollarReal(), gold()]))
+    expect(metric(facts, MACRO_MARKET_FACT_METRICS.goldReturn('24h'))).toMatchObject({ value: 0.4, unit: 'percent' })
+    expect(metric(facts, MACRO_MARKET_FACT_METRICS.goldReturn('7d'))).toMatchObject({ value: 0.3, unit: 'percent' })
+    // 只给周档要得着的那两档：15m / 1h / 4h 不投影，上下文不为这两档多出事实。
+    expect(metric(facts, MACRO_MARKET_FACT_METRICS.goldReturn('1h'))).toBeUndefined()
+  })
+
+  it('leaves a gold window out rather than writing zero when the series could not answer it', () => {
+    const { facts } = project(snapshot([dollarReal(), gold({ returns: { '24h': 0.4 } })]))
+    expect(metric(facts, MACRO_MARKET_FACT_METRICS.goldReturn('24h'))).toBeDefined()
+    expect(metric(facts, MACRO_MARKET_FACT_METRICS.goldReturn('7d'))).toBeUndefined()
   })
 })

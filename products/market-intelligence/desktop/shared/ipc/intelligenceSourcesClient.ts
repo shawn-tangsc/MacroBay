@@ -1,3 +1,4 @@
+import { PRODUCT_IPC_UNAVAILABLE_CODE } from '@platform/desktop/ipc/productIpcRegistry'
 import type {
   SafeCredentialProviderConnectionResult,
   SafeCredentialSaveResult,
@@ -23,6 +24,8 @@ export type IntelligenceSourcesClientErrorCode =
   | 'bridge-missing'
   | 'request-failed'
   | 'invalid-response'
+  /** 平台运行时不可用（启动中 / 启动失败 / 正在退出）：与「这次请求失败」是两件事，重试时机不同。 */
+  | 'platform-unavailable'
 
 export class IntelligenceSourcesClientError extends Error {
   constructor(
@@ -43,7 +46,25 @@ function invoke<T>(method: string, payload?: unknown): Promise<T> {
     )
   }
 
-  return window.platform.products.invoke(PRODUCT_ID, method, payload).catch((error: unknown) => {
+  return window.platform.products.invoke(PRODUCT_ID, method, payload).then((result) => {
+    /**
+     * 平台在「运行时不可用」时**resolve** 一个 `{ ok: false, error: { code: 'platform-unavailable' } }`
+     * （`platform/desktop/main/productIpcInvoker.ts` 有意 resolve，不让 Electron 打未处理 rejection）。
+     * 它是真值、却不是任何方法的返回值形状：当值用会把「读不到」当成「读到了」——
+     * 白屏就是这么来的（`view.groups is not iterable`）。在唯一的传输口把它还原成失败，
+     * 所有调用方共享同一套「读不到」语义，不必各写一条形状判断。
+     */
+    if (result !== null && typeof result === 'object' && (result as { ok?: unknown }).ok === false) {
+      const code = (result as { error?: { code?: unknown } }).error?.code
+      throw new IntelligenceSourcesClientError(
+        code === PRODUCT_IPC_UNAVAILABLE_CODE ? 'platform-unavailable' : 'invalid-response',
+        `The product runtime answered ${typeof code === 'string' ? code : 'an error'} instead of a value.`
+      )
+    }
+    return result as T
+  }).catch((error: unknown) => {
+    // 已经是本 client 的具名错误就原样抛，别把它二次包成 request-failed。
+    if (error instanceof IntelligenceSourcesClientError) throw error
     throw new IntelligenceSourcesClientError(
       'request-failed',
       error instanceof Error ? error.message : 'Intelligence sources request failed.'

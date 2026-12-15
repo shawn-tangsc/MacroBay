@@ -4,7 +4,9 @@ import { DEFAULT_CALENDAR_REMINDER_SETTINGS } from '../../../contracts/calendarE
 import type { MarketCalendarEvent, MarketCalendarPage } from '../../../contracts/macro/marketCalendarQueryContracts'
 import type { CalendarEventReminderDeps } from './calendarEventReminderJob'
 import { landedFilterReader, registerCalendarEventReminder } from './registerCalendarEventReminder'
-import { selectCalendarReminderCandidates } from './calendarEventReminderScan'
+import { selectCalendarReleaseBroadcasts } from './calendarReleaseBroadcast'
+import type { CalendarBroadcastEvent } from './calendarReleaseBroadcast'
+import type { CalendarReminderEventRead } from './registerCalendarEventReminder'
 
 /** 捕获作业拿到的依赖，用来证明「测试样例与真实提醒读的是同一个函数」。 */
 const captured = vi.hoisted(() => ({ deps: undefined as CalendarEventReminderDeps | undefined }))
@@ -16,6 +18,13 @@ vi.mock('./calendarEventReminderJob', () => ({
   }
 }))
 
+/** 读这一批事件；读不到就当场失败（用例里出现 unavailable 一定是回归）。 */
+function eventsOf(wiring: { readEvents: () => CalendarReminderEventRead }): readonly CalendarBroadcastEvent[] {
+  const read = wiring.readEvents()
+  if (read.state !== 'available') throw new Error(`unexpected ${read.reason}`)
+  return read.events
+}
+
 const NOW = '2026-11-08T00:00:00.000Z'
 
 function marketEvent(patch: Partial<MarketCalendarEvent> = {}): MarketCalendarEvent {
@@ -24,6 +33,7 @@ function marketEvent(patch: Partial<MarketCalendarEvent> = {}): MarketCalendarEv
     observationKey: 'stable-observation',
     title: '非农就业人数',
     countryCode: 'US',
+    countryName: '美国',
     eventType: 'economic-indicator',
     importance: 'high',
     scheduledAt: '2026-11-06T13:30:00.000Z',
@@ -109,7 +119,7 @@ describe('registerCalendarEventReminder wiring', () => {
         : page('2026-12', [marketEvent({ eventKey: 'other-hmac', observationKey: undefined, title: 'CPI', scheduledAt: '2026-12-10T13:30:00.000Z' })])
     })
 
-    expect(wiring.readEvents()).toEqual([
+    expect(eventsOf(wiring)).toMatchObject([
       { eventKey: 'stable-observation', title: '非农就业人数', scheduledAt: '2026-11-06T13:30:00.000Z', importance: 'high', instantKind: 'start' },
       // 没有稳定身份时退回 `eventKey`，与作业里的取法一致。
       { eventKey: 'other-hmac', title: 'CPI', scheduledAt: '2026-12-10T13:30:00.000Z', importance: 'high', instantKind: 'start' }
@@ -121,7 +131,11 @@ describe('registerCalendarEventReminder wiring', () => {
    * §8.5：同一次发布含多个指标（CPI 与核心 CPI）→ **一次发布只响一条**，档取最高。
    * 删掉聚合这条就红（三条变五条、一次 CPI 连响几声）。
    */
-  it('一次发布只给一条：CPI 与核心 CPI 同时刻合成一条，档取高；别的族不并', () => {
+  /**
+   * 用户 2026-12-03 翻案：播报**按对象逐条**，不再「一次发布只给一条」。
+   * 反向判据在下面（把合并写回去 → 这条红）：一场发布 3 个对象就是 3 条。
+   */
+  it('按对象逐条：同一场发布里的 3 个对象各一条，不合并', () => {
     const wiring = wiringWith(() => page('2026-11', [
       marketEvent({ eventNameKey: 'US.CPI.NSA.YOY', eventKey: 'cpi-hmac', observationKey: 'cpi-yoy',
         title: 'CPI 年率', importance: 'high' }),
@@ -130,19 +144,46 @@ describe('registerCalendarEventReminder wiring', () => {
       marketEvent({ eventNameKey: 'US.RETAIL_SALES.SA.MOM', eventKey: 'retail-hmac', observationKey: 'retail-sales',
         title: '零售销售', importance: 'medium' })
     ]))
-    const events = wiring.readEvents()
-    expect(events).toHaveLength(2)
-    expect(events[0]).toMatchObject({ eventKey: 'cpi-yoy', title: 'CPI 年率', importance: 'high' })
-    expect(events[1]).toMatchObject({ eventKey: 'retail-sales', importance: 'medium' })
+    const events = eventsOf(wiring)
+    expect(events).toHaveLength(3)
+    expect(events.map((entry) => entry.eventKey)).toEqual(['cpi-yoy', 'core-cpi-yoy', 'retail-sales'])
   })
 
-  it('treats an unavailable month as no events instead of failing the whole read', () => {
+  it('带档位、国家名与官网页：官网页只来自码表（verified 才有）', () => {
+    const wiring = wiringWith(() => page('2026-11', [
+      marketEvent({ eventNameKey: 'US.CPI.NSA.YOY', eventKey: 'cpi-hmac', observationKey: 'cpi-yoy',
+        title: 'CPI 年率', importance: 'high' })
+    ]))
+    const [event] = eventsOf(wiring)
+    expect(event).toMatchObject({ tier: 1, countryName: '美国' })
+    // 地址来自码表 officialSource，不是播报侧拼的。
+    expect(event!.officialUrl).toMatch(/^https:\/\//u)
+  })
+
+  it('央行活动没有指标码：不带官网页、照样进播报候选；美联储决议按前缀算一级', () => {
+    const wiring = wiringWith(() => page('2026-11', [
+      marketEvent({ eventNameKey: 'US.FOMC.2026-12-09', eventKey: 'fomc-hmac', observationKey: 'fomc-1209',
+        title: 'FOMC 利率决议', importance: 'high' })
+    ]))
+    const [event] = eventsOf(wiring)
+    expect(event).toMatchObject({ eventKey: 'fomc-1209', importance: 'high' })
+    // 2026-12-10 起：利率决议＝一级（按前缀判，不枚举日期），没有指标码也给档。
+    expect(event!.tier).toBe(1)
+    // 没有官网页时这个字段整个不出现——不是空串、也不拿机构主页顶。
+    expect(event).not.toHaveProperty('officialUrl')
+  })
+
+  /**
+   * 2026-12-04 翻案：从前「某个月读不到」被当成空数组吞掉，于是「读不到」在界面上
+   * 变成「接下来 24 小时没有要关注的发布」。现在任一月读不到就是 unavailable。
+   */
+  it('a month that cannot be read makes the whole read unavailable, never empty', () => {
     const wiring = wiringWith((query) =>
       query.month === '2026-11'
         ? page('2026-11', [marketEvent()])
         : { state: 'unavailable', failureCode: 'query-unavailable' }
     )
-    expect(wiring.readEvents()).toHaveLength(1)
+    expect(wiring.readEvents()).toEqual({ state: 'unavailable', reason: 'calendar-unreadable' })
   })
 })
 
@@ -154,13 +195,13 @@ describe('结算时刻不进「开始前提醒」（R46 §8）', () => {
   })]))
 
   it('marks the expiry as a settlement instant, so the scan skips it with its own reason', () => {
-    const events = wiring().readEvents()
-    expect(events).toEqual([{
+    const events = eventsOf(wiring())
+    expect(events).toMatchObject([{
       eventKey: 'hmac-options', title: 'BTC/ETH 期权月度到期', scheduledAt: expiresAt,
       importance: 'high', instantKind: 'settle'
     }])
     // 到期前 20 分钟：普通高重要性事件此时会进候选；结算时刻不进，并记 settlement-instant。
-    const selection = selectCalendarReminderCandidates({ events, settings: { ...DEFAULT_CALENDAR_REMINDER_SETTINGS, enabled: true }, now: '2026-11-27T07:40:00.000Z' })
+    const selection = selectCalendarReleaseBroadcasts({ events, settings: { ...DEFAULT_CALENDAR_REMINDER_SETTINGS, enabled: true }, now: '2026-11-27T07:40:00.000Z' })
     expect(selection.candidates).toEqual([])
     expect(selection.skipped['settlement-instant']).toBe(1)
   })
@@ -182,17 +223,17 @@ describe('settlement instants are not "about to start" (R46 §8)', () => {
 
   it('marks the event as a settlement, and the scan skips it before the importance check', () => {
     const wiring = wiringWith((query) => query.month === '2026-11' ? page('2026-11', [expiry()]) : page('2026-12', []))
-    const [event] = wiring.readEvents()
+    const [event] = eventsOf(wiring)
     expect(event?.instantKind).toBe('settle')
-    const selection = selectCalendarReminderCandidates({
-      events: wiring.readEvents(),
+    const selection = selectCalendarReleaseBroadcasts({
+      events: eventsOf(wiring),
       // 默认只勾 high，而这条的档也是 high：跳过的原因只能是结算时刻，不是「档没勾」。
       settings: { ...DEFAULT_CALENDAR_REMINDER_SETTINGS, enabled: true },
       now: '2026-11-27T07:30:00.000Z'
     })
     expect(selection.candidates).toEqual([])
     expect(selection.skipped['settlement-instant']).toBe(1)
-    expect(selection.skipped['importance-not-selected']).toBeUndefined()
+    expect(selection.skipped['not-broadcastable']).toBeUndefined()
   })
 
   it('still reminds an ordinary event at the same moment', () => {
@@ -201,12 +242,47 @@ describe('settlement instants are not "about to start" (R46 §8)', () => {
       scheduledAt: '2026-11-27T08:00:00.000Z'
     })
     const wiring = wiringWith((query) => query.month === '2026-11' ? page('2026-11', [ordinary]) : page('2026-12', []))
-    const selection = selectCalendarReminderCandidates({
-      events: wiring.readEvents(),
+    // 剩 58 分钟：落在「发布前 1 小时」那一档（30 分钟不是播报点）。
+    const selection = selectCalendarReleaseBroadcasts({
+      events: eventsOf(wiring),
       settings: { ...DEFAULT_CALENDAR_REMINDER_SETTINGS, enabled: true },
-      now: '2026-11-27T07:30:00.000Z'
+      now: '2026-11-27T07:02:00.000Z'
     })
     expect(selection.candidates).toHaveLength(1)
-    expect(wiring.readEvents()[0]?.instantKind).toBe('start')
+    expect(eventsOf(wiring)[0]?.instantKind).toBe('start')
   })
 })
+
+describe('readEvents：分页读完，读不到不当空（2026-12-04 非农那次）', () => {
+  it('今天要发的那一场在第 2 页也读得到（月读一次最多 100 条）', () => {
+    const first = page('2026-12', Array.from({ length: 100 }, (_, index) => marketEvent({
+      eventNameKey: 'US.ISM_MANUFACTURING.SA.LEVEL', eventKey: `e${index}`, observationKey: `o${index}`,
+      title: `填充${index}`, importance: 'medium'
+    })))
+    const second = page('2026-12', [marketEvent({
+      eventNameKey: 'US.NONFARM.SA.CHANGE', eventKey: 'nfp', observationKey: 'nfp-obs',
+      title: '美国 新增就业', importance: 'high'
+    })])
+    const wiring = wiringWith((query) => {
+      if (query.month !== '2026-12') return page(query.month, [])
+      return (query as { cursor?: string }).cursor === undefined
+        ? { ...first, nextCursor: 'page-2' } as never
+        : { ...second, nextCursor: undefined } as never
+    })
+    expect(eventsOf(wiring).some((entry) => entry.eventKey === 'nfp-obs')).toBe(true)
+  })
+
+  it('任意一页读不到 → unavailable（不是「没有」）', () => {
+    const wiring = wiringWith(() => ({ state: 'unavailable', failureCode: 'query-unavailable' }))
+    expect(wiring.readEvents()).toEqual({ state: 'unavailable', reason: 'calendar-unreadable' })
+  })
+})
+
+  it('没有指标码的普通央行活动：仍然不带档位（一级只给利率决议）', () => {
+    const wiring = wiringWith(() => page('2026-11', [
+      marketEvent({ eventNameKey: 'evt.fed-speech', eventKey: 'speech-1', observationKey: 'speech-1',
+        title: '美联储官员讲话', importance: 'high' })
+    ]))
+    const [event] = eventsOf(wiring)
+    expect(event!.tier).toBeUndefined()
+  })

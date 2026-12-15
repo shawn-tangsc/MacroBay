@@ -1,12 +1,13 @@
 import { ChevronRight, CircleSlash, Info } from 'lucide-react'
-import { useState } from 'react'
+import { CardZodiacMark, CardZodiacName } from '../../../pages/intelligence/CardZodiacMark'
+import { useEffect, useState } from 'react'
 
-import { Button } from 'antd'
+import { Button, Switch } from 'antd'
 import { Segmented } from '@platform/ui/components/segmented'
+import { CardStatusLight } from '@platform/ui/components/card-status-light'
 
 import { LoadingState } from '@platform/ui/components/loading'
 import { IconButton } from '@platform/ui/components/icon-button'
-import { Modal } from '@platform/ui/components/modal'
 import { Popover } from '@platform/ui/components/popover'
 import { Tooltip } from '@platform/ui/components/tooltip'
 import { STATE_VIEW_ACTION_KEYS, useStateViewText } from '@platform/ui/components/state'
@@ -25,10 +26,22 @@ import {
   type DashboardSignalChip
 } from '../../../pages/intelligence/dashboardOpenInterestModel'
 
-import { SignalDetail } from '../shared'
 import { useSignalAnalysisSentence } from '../shared/useSignalAnalysisSentence'
 import { PositioningChartBody, PositioningChartSkeleton } from './PositioningChart'
+import { PositioningRatioChart } from './PositioningRatioChart'
+import { useDashboardRatio } from '../../../pages/intelligence/useDashboardRatio'
+import { useDashboardFootprint } from '../../../pages/intelligence/useDashboardFootprint'
+import { useDashboardLiquidationOverlay } from '../../../pages/intelligence/useDashboardLiquidationOverlay'
+import { usePositioningReadings } from './usePositioningReadings'
+import { positioningCardStatusTone } from './positioningCardStatusTone'
+import { PositioningSignalDialog } from './positioningSignalDialog'
+import { positioningLiquidationNote, positioningLiquidationNoteText } from './positioningLiquidationNote'
+import type { FootprintAsset } from '../../../../contracts/footprintDensity'
+import { footprintLiquidationBands } from './positioningFootprintModel'
+import { PositioningFootprintChart } from './PositioningFootprintChart'
 import { Asset } from './positioningAsset'
+// 窗口切换是独立一块：它只读一个值、调一个回调，和卡面排布无关。
+import { WindowTabs } from './positioningWindowTabs'
 import type { PositioningPanelText } from './positioningText'
 import {
   projectPositioningCardState,
@@ -36,13 +49,21 @@ import {
   type PositioningCells,
   type PositioningCellState
 } from '../../../pages/intelligence/dashboardPositioningSourceState'
-import { positioningNoteKeys, resolvePositioningNote } from './positioningNotes'
+import { resolvePositioningNote } from './positioningNotes'
 // 三态怎么画在独立模块里：句式落在结构行上，卡片骨架不动（用户 2026-11-11 定的形态）。
 import { SourceStateLine, type SourceStateLineView } from './positioningSourceState'
 
 import './PositioningPanel.css'
 
 export type PositioningPanelProps = Readonly<{
+  /**
+   * `embedded`：嵌进驾驶舱抽屉时用（2026-12-09 用户定）。
+   *
+   * 抽屉页头已经有「戌狗 · 合约驾驶舱」+ 头像，卡内再出现一次生肖与头像就是同一事实写两遍。
+   * 这一档只藏这两样，标题其余部分（内容名 + 交易所）、观测时间、7/24 小时切换一律保留。
+   * 默认 `page`：页面那版外观与措辞一行不动。
+   */
+  variant?: 'page' | 'embedded'
   funding: DashboardFundingRateHistoryState
   positioning: DashboardPositioningViewState
   window: OpenInterestWindow
@@ -57,6 +78,30 @@ export type PositioningPanelProps = Readonly<{
   onOpenSources?: () => void
   /** 费率那格读不到时的重读入口；不传就退到整卡的 `onReload`。 */
   onReloadFunding?: () => void
+  /**
+   * 多空比这一行画不画（2026-12-07）：未配置 / 关掉 → 整行不渲染、也**不发请求**。
+   * 不传 = 不画（老调用点与既有用例行为不变）。
+   */
+  ratioEnabled?: boolean
+  /** 足迹图那一行画不画（同一套四态与零请求口径）。不传 = 不画。 */
+  footprintEnabled?: boolean
+  /**
+   * 宿主已读好的三份结果（2026-12-08）：卡面、抽屉与页面上这三行**共用同一份**，
+   * 免得同一批数据被读三次。不传就退回本文件自己调 hook——老调用点与既有用例行为不变。
+   */
+  ratioState?: ReturnType<typeof useDashboardRatio>
+  /** 资产选择同样可以由宿主给：宿主读的那一份和图上显示的那一份必须是同一个资产。 */
+  ratioAsset?: FootprintAsset
+  onRatioAssetChange?: (asset: FootprintAsset) => void
+  footprintState?: ReturnType<typeof useDashboardFootprint>
+  /**
+   * 宿主那份清算层读取**连同开关**：开关也是同一个（卡面与抽屉共用一个开合），
+   * 不许两处各存一份状态。`enabled` / `setEnabled` 不传时开关住在卡里。
+   */
+  liquidationState?: ReturnType<typeof useDashboardLiquidationOverlay> & Readonly<{
+    enabled?: boolean
+    setEnabled?: (on: boolean) => void
+  }>
 }>
 
 // A strip above the plot belongs to the liquidation marks: a label drawn over the curves hid the
@@ -73,8 +118,37 @@ function chipLabel(text: PositioningPanelText, chip: Extract<DashboardSignalChip
     .replace('{multiple}', chip.volumeMultiple.toFixed(1))
 }
 
-export function PositioningPanel({ funding, positioning, window, onWindowChange, text, cells, onOpenSources, onReloadFunding }: PositioningPanelProps): React.ReactElement {
+export function PositioningPanel({ funding, positioning, window, onWindowChange, text, cells, onOpenSources, onReloadFunding, ratioEnabled, footprintEnabled, ratioState, footprintState, liquidationState, ratioAsset, onRatioAssetChange, variant = 'page' }: PositioningPanelProps): React.ReactElement {
+  const embedded = variant === 'embedded'
+  // 三份读数与各自的重试冷却在独立 hook 里（`usePositioningReadings`）：谁读、开关归谁、冷却怎么算。
+  const {
+    ratioAsset: readingAsset, setRatioAsset, ratio,
+    footprint, footprintAsset, setFootprintAsset,
+    liquidation, liquidationOn, setLiquidationOn,
+    ratioLimited, footprintLimited,
+    cooling, ratioRetryAt, footprintRetryAt, retryRatio, retryFootprint
+  } = usePositioningReadings({
+    ...(ratioEnabled === undefined ? {} : { ratioEnabled }),
+    ...(footprintEnabled === undefined ? {} : { footprintEnabled }),
+    ...(ratioState === undefined ? {} : { ratioState }),
+    ...(footprintState === undefined ? {} : { footprintState }),
+    ...(liquidationState === undefined ? {} : { liquidationState }),
+    ...(ratioAsset === undefined ? {} : { ratioAsset }),
+    ...(onRatioAssetChange === undefined ? {} : { onRatioAssetChange })
+  })
   const formatTime = useShellTimeFormat()
+  /**
+   * 卡头警告灯的四档（用户 2026-12-09 定，ui-rules §5）：持仓、费率、多空比、足迹四路源，
+   * 全部调不通才红；部分不通/部分未接/旧读数黄；全通且新绿；全部未接灰。
+   * 判据收在 `positioningCardStatusTone` 里（与合约驾驶舱共用 `cardSourceTone`），卡面不各判一套。
+   */
+  const tone = positioningCardStatusTone({
+    positioning,
+    funding,
+    ...(cells === undefined ? {} : { cells }),
+    ratio: ratio.state,
+    footprint: footprint.state
+  })
   const resolveProductKey = useProductTextKey()
   // 口径说明收在一颗 ⓘ 里（界面 2026-11-08）：正文只留读数与证据，元说明不占版面。
   const resolveNote = resolvePositioningNote(useShellLanguage())
@@ -92,39 +166,22 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
   const signal = positioning.state === 'available' ? positioning.signal : undefined
   const chip = signal && signal.state !== 'hidden' ? signal : undefined
   const alertChip = chip?.state === 'alert' ? chip : undefined
-  /**
-   * 强平判定的三种说法，卡面脚注区一行、互斥（产品 2026-11-08）。
-   *
-   * 判据全部来自同一份投影，不另算：牌子 `hidden` = 读到了、判完了、零命中；`unreadable` =
-   * 规则那次没读到；`insufficient` = 读到了但成交量腿不齐。第三种以前只给一枚「数据不齐」的
-   * 状态牌、第二种只给一个 16px 感叹号——两者都说不清「是没命中，还是没读到」。
-   *
-   * 整卡本身不可用时（空 / 读失败 / 加载中）这行不出现：骨架与状态行已经在说同一件事。
-   */
-  // 判据直接读投影里的牌子状态（不从上面那个只为「显示哪些牌子」过滤过的 `chip` 取：
-  // `hidden` 恰恰是被过滤掉的那一种，而「没命中」正是它）。
-  const liquidationNote: 'noHit' | 'unreadable' | 'insufficient' | undefined =
-    positioning.state !== 'available'
-      ? undefined
-      : positioning.signal.state === 'alert'
-        ? undefined
-        : positioning.signal.state === 'unreadable'
-          ? 'unreadable'
-          : positioning.signal.state === 'insufficient'
-            ? 'insufficient'
-            : 'noHit'
+  // 强平判定的三种说法在独立模块里（见 positioningLiquidationNote）：卡面与抽屉读同一份投影，
+  // 两处各算一套就会对同一天给出两个结论。
+  const liquidationNote = positioningLiquidationNote(positioning)
+  const liquidationNoteText = positioningLiquidationNoteText(liquidationNote, text)
   // 这行只在整卡可用时存在，但 JSX 里读不到那个收窄：把重读入口先取出来。
   const reloadPositioning = positioning.state === 'available' ? positioning.onReload : undefined
-  const liquidationNoteText = liquidationNote === 'noHit'
-    ? text.liquidationNoteNoHit
-    : liquidationNote === 'unreadable'
-      ? text.liquidationNoteUnreadable
-      : liquidationNote === 'insufficient'
-        ? text.liquidationNoteInsufficient
-        : undefined
   const header = (extra?: React.ReactNode, showTabs = true) => (
-    <header className="mi-positioning-panel__head">
-      <h2>{text.pairTitle}</h2>
+    <header className="mi-positioning-panel__head" data-card-head>
+      {/* 卡头顺序（ui-rules §5）：徽记 22 → 灯 → 卡名。灯在 DOM 里写在 h2 之后、靠 order 排第 2，
+          读屏念「卡名 → 状态词」；灯不进 h2。抽屉里（embedded）没有徽记，顺序退化成「灯 → 卡名」。 */}
+      {embedded ? null : <CardZodiacMark moduleId="open-interest" glyphOnly />}
+      <h2 {...(embedded ? {} : { 'data-card-title-with-zodiac': '' })}>
+        {embedded ? null : <CardZodiacName moduleId="open-interest" />}
+        <span className="mi-card-zodiac__card-name">{text.pairTitle}</span>
+      </h2>
+      <span data-card-head-light><CardStatusLight tone={tone} /></span>
       {alertChip ? (
         // 说明与点击并存：说明是规则/窗口/「这是推断值」那一句，悬停与聚焦都能读到；气泡在下、
         // 点在牌子上。牌子本身不重建（弹层打开时只让气泡让位），焦点回位才落得回它身上。
@@ -202,15 +259,34 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
           label: text.rateLabel, state: fundingCellState,
           ...(cells?.reasons.funding ? { reason: cells.reasons.funding } : {})
         } as SourceStateLineView]),
-        ...(positioning.state === 'empty' && oiReady ? [{ state: 'empty' as const }] : []),
+        ...(positioning.state === 'empty' && oiReady ? [{ label: text.notional, state: 'empty' as const }] : []),
         ...(positioning.state === 'unavailable' && oiReady
           ? [{
+              label: text.notional,
               state: 'unreadable' as const,
               ...(positioning.cause === 'contract-mismatch' ? { sentence: text.contractMismatch } : {}),
               ...(positioning.cause ? { reason: positioning.cause } : {})
             }]
           : [])
       ]
+
+  /**
+   * 两块各自出图（2026-12-14 用户报「读得费劲」）：已到的那块先画，缺的那块只在自己那一行说
+   * 「在等」或「暂时读不到」——不再因为任一读没回来把半张已经在本地的图一起遮掉。
+   * 数据都来自宿主那一份状态，这里不新发请求、也不缓存上一次。
+   */
+  const oiChart = available && oiReady ? positioning : undefined
+  const fundingChart = fundingReady && (funding.state === 'available' || funding.state === 'partial') ? funding : undefined
+  const oiWaiting = oiReady && positioning.state === 'loading'
+  const fundingWaiting = fundingReady && funding.state === 'loading'
+  const hasChartData = oiChart !== undefined || fundingChart !== undefined
+  // 只在「另一块已经画出来」时补「在等」那一行：两块都没到就是整块在等，两行重复没有意义。
+  const waitingNotes: SourceStateLineView[] = hasChartData
+    ? [
+        ...(oiWaiting ? [{ label: text.notional, state: 'loading' as const }] : []),
+        ...(fundingWaiting ? [{ label: text.rateLabel, state: 'loading' as const }] : [])
+      ]
+    : []
 
   // 用户 2026-11-11 的三条分支：两格都**未启用** → 整块遮罩 + 居中一颗；部分缺 → 骨架 + 标题行一颗；
   // 全都配好 → 没有任何动作。标题行那颗在遮罩那一支不画——遮罩里那颗才是入口，两个入口就是两个。
@@ -237,7 +313,7 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
   return (
     <section className="mi-positioning-panel" data-state={positioning.state} data-funding-state={funding.state} data-window={window}
       data-stale={available && positioning.staleSince ? 'true' : undefined}>
-      {header(
+      {embedded ? null : header(
         <>
           {pointAt
             ? <small className="mi-positioning-panel__asof">{text.observedAt} {formatTime(pointAt)}
@@ -251,50 +327,16 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
             : null}
         </>
       )}
-      {/*
-        弹层里三组，讲的是同一件事的三个层次：这次读数是什么、这张卡在读什么、口径上哪里容易读错。
-        读数原先挂在牌子下面就地展开；牌子现在只开这一个弹层，那些数字跟着进来，否则它们没有第二个家。
-
-        `mi-sample-surface` 挂在弹层根上：弹窗 portal 到 `<body>`，页面根上的门户色板到不了这里，
-        不带它，`--mi-dashboard-*` 会全部解析成空（资金流那张卡的柱子就这样透明过一次）。
-      */}
       {alertChip ? (
-        <Modal open={dialogOpen} width="standard"
-          ariaLabelKey="pages.intelligence.portal.dashboard.positioning.signalDetailsTitle"
+        <PositioningSignalDialog
+          open={dialogOpen}
           onClose={() => setDialogOpen(false)}
-          className="mi-sample-surface mi-positioning-panel__help-modal"
-          destroyOnHidden
-          resolveText={resolveProductKey}>
-          <div className="mi-positioning-panel__help-dialog">
-            {/* 标题行：标题文字在前、ⓘ 紧跟其后，同一行、间距 4px（用户 2026-11-08 的截图：
-                「这个 icon hover 给我放到标题边上不行吗」）。**不许**推到行尾——`space-between`
-                与 `margin-left: auto` 会让图标和它解释的文字脱钩。弹层因此改成无头、标题画在正文第一行。 */}
-            <div className="mi-positioning-panel__dialog-head">
-              <h3 className="mi-positioning-panel__dialog-title">{text.signalDetailsTitle}</h3>
-              <Popover lines={positioningNoteKeys.map(labelKey => ({ labelKey }))} resolveText={resolveNote}
-                trigger={triggerProps => (
-                  <IconButton {...triggerProps}
-                    ariaLabelKey="pages.intelligence.portal.dashboard.positioning.helpDetailsLabel"
-                    icon={Info} resolveText={resolveProductKey} size="sm" variant="plain" />
-                )} />
-            </div>
-            <SignalDetail
-              id="mi-positioning-signal-detail"
-              titleKey="pages.intelligence.portal.dashboard.positioning.signalDetailsTitle"
-              rows={[
-                // 第一行回答「这次分析到哪一步」：读者点开牌子最先想知道的是分析会不会来。
-                ...(analysisSentence ? [{ labelKey: 'pages.intelligence.portal.dashboard.signalAnalysis.label', value: analysisSentence }] : []),
-                // The rule's own words, never its internal id: the reader came to check the reading,
-                // not to learn a code name.
-                { labelKey: 'pages.intelligence.portal.dashboard.positioning.signalDetailsRule', value: text.signalDetailsRuleName },
-                { labelKey: 'pages.intelligence.portal.dashboard.positioning.signalDetailsWindow', value: text.window15m },
-                { labelKey: 'pages.intelligence.portal.dashboard.positioning.signalDetailsDrop', value: formatDashboardChange(alertChip.dropPct) },
-                { labelKey: 'pages.intelligence.portal.dashboard.positioning.signalDetailsVolume', value: `${alertChip.volumeMultiple.toFixed(1)}×` },
-                { labelKey: 'pages.intelligence.portal.dashboard.positioning.signalDetailsObservedAt', value: formatTime(alertChip.observedAt) }
-              ]}
-              noteKey="pages.intelligence.portal.dashboard.positioning.signalDetailsNote" />
-          </div>
-        </Modal>
+          chip={alertChip}
+          {...(analysisSentence ? { analysisSentence } : {})}
+          observedAt={formatTime(alertChip.observedAt)}
+          text={text}
+          resolveProductKey={resolveProductKey}
+          resolveNote={resolveNote} />
       ) : null}
       {allCellsDisabled ? (
         /* 两格都没启用：读者这一屏还没有可以读的数。数据区整块盖共享遮罩，居中一颗「启用数据」；
@@ -324,21 +366,106 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
         </div>
         {/* 右列：显式第 2 列。状态行与骨架都不许把图挪走（Chief 2026-11-11 的布局根因）。 */}
         <div className="mi-positioning-panel__chart-wrap">
-          {sourceNotes.map((note, index) => (
+          {[...sourceNotes, ...waitingNotes].map((note, index) => (
             <SourceStateLine key={`${note.state}-${note.label ?? 'card'}-${index}`} view={note} text={text} resolveText={resolveProductKey} />
           ))}
-          {/* 只有「这一格已启用、正在读」才算等待：被关掉/没配置的格不会自己变出数据，等它就是在骗人。 */}
-          {oiReady && positioning.state === 'loading' || fundingReady && funding.state === 'loading'
-            ? <LoadingState label={text.loading} minHeight={140} />
-            : available && oiReady
-              ? /* 费率那一格不可用时只画持仓线，不画半张柱子图；缺的那格由上面那行说明。
-                   量容器、排牌、那句截断数在图那一块里同源算，拆两处就会各算一套。 */
-                <PositioningChartBody positioning={positioning} funding={fundingReady ? funding : { state: 'unavailable' }}
-                  text={text} fundingNote={fundingReady ? fundingMissingNote : ''} />
+          {/* 到了的那块先画；缺的那块只在自己的行里说在等/读不到。只有两块都没到才整块在等
+              （被关掉/没配置的格不会自己变出数据，等它就是在骗人）。 */}
+          {hasChartData
+            ? /* 量容器、排牌、那句截断数在图那一块里同源算，拆两处就会各算一套。
+                 费率只读到一条腿时仍是 partial，整句由 fundingNote 那一句说。 */
+              <PositioningChartBody {...(oiChart === undefined ? {} : { positioning: oiChart })}
+                {...(fundingChart === undefined ? {} : { funding: fundingChart })}
+                text={text}
+                fundingNote={fundingChart !== undefined && fundingChart.state === 'partial' ? fundingMissingNote : ''} />
+            : oiWaiting || fundingWaiting
+              ? <LoadingState label={text.loading} minHeight={140} />
               : <PositioningChartSkeleton text={text} />}
         </div>
       </div>
       )}
+      {/*
+        多空比这一行（2026-12-07）：固定近 7 天，不跟卡头的 7天/24小时 切换。
+        四态：未配置/关掉 → 整行不渲染且不发请求（`ratioEnabled` 为 false）；
+        其余三态在这里各给一句话，图本身只画 `available`（图不自己长空态）。
+      */}
+      {ratioEnabled === true
+        ? <div className="mi-positioning-panel__ratio-row" data-ratio-state={ratio.state.state}>
+          {ratio.state.state === 'available'
+            ? <PositioningRatioChart result={ratio.state.result} text={text}
+              asset={readingAsset} onAssetChange={setRatioAsset} />
+            : ratio.state.state === 'loading' || ratio.state.state === 'idle'
+              ? /* 与图同高：加载完高度不变，卡片不会跳（界面设计 2026-12-07）。 */
+                <LoadingState label={text.ratioLoading} minHeight={150} />
+              : <p className="mi-positioning-panel__ratio-note">
+                {ratio.state.state === 'empty' ? text.ratioEmpty : ratioLimited ? text.rateLimited : text.ratioUnavailable}
+                {ratio.state.state === 'unavailable'
+                  ? <button type="button" className="mi-positioning-panel__ratio-retry"
+                    disabled={cooling(ratioRetryAt)}
+                    data-retry-cooling={cooling(ratioRetryAt) ? 'true' : 'false'}
+                    onClick={retryRatio}>
+                    {cooling(ratioRetryAt) ? text.retryCooling : text.ratioRetry}
+                  </button>
+                  : null}
+              </p>}
+        </div>
+        : null}
+      {/* 足迹图那一行：与多空比同一套四态；未配置/关掉整行不渲染，且零请求。
+          行头住在这一行而不是图里：资产切换与「清算层」开关在读取失败时也要点得动。 */}
+      {footprintEnabled === true
+        ? <div className="mi-positioning-panel__footprint-row" data-footprint-state={footprint.state.state}>
+          <div className="mi-positioning-footprint__head">
+            <span className="mi-positioning-footprint__title">{text.footprintTitle}</span>
+            <Segmented
+              items={[
+                { value: 'btc', labelKey: 'pages.intelligence.portal.dashboard.positioning.assets.btc' },
+                { value: 'eth', labelKey: 'pages.intelligence.portal.dashboard.positioning.assets.eth' }
+              ]}
+              value={footprintAsset}
+              onChange={(value) => setFootprintAsset(value === 'eth' ? 'eth' : 'btc')}
+              ariaLabelKey="pages.intelligence.portal.dashboard.positioning.footprintAssetGroup"
+              resolveText={resolveProductKey} />
+            <span className="mi-positioning-footprint__window">{text.footprintWindow}</span>
+            <span className="mi-positioning-footprint__howto">{text.footprintHowTo}</span>
+            <span className="mi-positioning-footprint__toggle">
+              <Switch size="small" checked={liquidationOn} aria-label={text.liquidationToggle}
+                onChange={setLiquidationOn} />
+              <span>{text.liquidationToggle}</span>
+              <Popover lines={[{ labelKey: 'pages.intelligence.portal.dashboard.positioning.liquidationNote' }]}
+                resolveText={resolveProductKey}
+                trigger={triggerProps => (
+                  <IconButton {...triggerProps}
+                    ariaLabelKey="pages.intelligence.portal.dashboard.positioning.liquidationNoteLabel"
+                    icon={Info} resolveText={resolveProductKey} size="sm" variant="plain" />
+                )} />
+            </span>
+          </div>
+          {footprint.state.state === 'available'
+            ? <PositioningFootprintChart result={footprint.state.result} asset={footprintAsset} text={text}
+              liquidationBands={liquidation.state.state === 'available'
+                ? footprintLiquidationBands(liquidation.state.result, footprintAsset)
+                : []} />
+            : footprint.state.state === 'loading' || footprint.state.state === 'idle'
+              ? <LoadingState label={text.footprintLoading} minHeight={220} />
+              : <p className="mi-positioning-panel__ratio-note">
+                {footprint.state.state === 'empty' ? text.footprintEmpty : footprintLimited ? text.rateLimited : text.footprintUnavailable}
+                {footprint.state.state === 'unavailable'
+                  ? <button type="button" className="mi-positioning-panel__ratio-retry"
+                    disabled={cooling(footprintRetryAt)}
+                    data-retry-cooling={cooling(footprintRetryAt) ? 'true' : 'false'}
+                    onClick={retryFootprint}>
+                    {cooling(footprintRetryAt) ? text.retryCooling : text.footprintRetry}
+                  </button>
+                  : null}
+              </p>}
+          {/* 清算层自己读不到时给具名的一句：不许画一层空的带，也不许消失得不留话。 */}
+          {liquidationOn && liquidation.state.state === 'unavailable'
+            ? <p className="mi-positioning-panel__ratio-note" data-liquidation-gap="unavailable">{text.liquidationUnavailable}</p>
+            : liquidationOn && liquidation.state.state === 'empty'
+              ? <p className="mi-positioning-panel__ratio-note" data-liquidation-gap="empty">{text.liquidationEmpty}</p>
+              : null}
+        </div>
+        : null}
       {liquidationNoteText ? (
         // 一行，muted，不是警报色：它说的是判定的结论，不是「我们出错了」。
         <p className="mi-positioning-panel__liquidation-note" data-liquidation-note={liquidationNote} role="status">
@@ -354,21 +481,3 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
   )
 }
 
-function WindowTabs({ window, onWindowChange, text }: Readonly<{ window: OpenInterestWindow; onWindowChange: (window: OpenInterestWindow) => void; text: PositioningPanelText }>): React.ReactElement {
-  // One Tab reaches the group; the arrow keys move focus and Enter/Space picks. Both options and
-  // the group's own name are keys, so the sentences never live in this file.
-  const resolveText = useProductTextKey()
-  return (
-    <div className="mi-positioning-panel__tabs">
-      <Segmented
-        value={window}
-        items={[
-          { value: '7d', labelKey: 'pages.intelligence.portal.dashboard.positioning.window7d' },
-          { value: '24h', labelKey: 'pages.intelligence.portal.dashboard.positioning.window24h' }
-        ]}
-        ariaLabelKey="pages.intelligence.portal.dashboard.positioning.windowGroup"
-        resolveText={resolveText}
-        onChange={value => onWindowChange(value as OpenInterestWindow)} />
-    </div>
-  )
-}

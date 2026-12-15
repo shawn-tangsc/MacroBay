@@ -86,7 +86,8 @@ export const traceabilityCatalog: readonly TraceabilityEntry[] = Object.freeze([
       functionRefs: Object.freeze(['crossAssetLegDirection', 'resolveCrossAssetReading'])
     }),
     substitutions: Object.freeze(['index-proxy', 'dxy-synthetic', 'gold-synthetic']),
-    degradations: Object.freeze(['legs-missing', 'stale', 'window-not-judged', 'no-match']),
+    // 与契约 `readingReasons` 同一套词表（架构师 2026-12-13）：漏一个值就是两份词表，对账用例会红。
+    degradations: Object.freeze(['legs-missing', 'legs-closed', 'stale', 'window-not-judged', 'no-match']),
     caveatIds: Object.freeze([])
   }),
   Object.freeze({

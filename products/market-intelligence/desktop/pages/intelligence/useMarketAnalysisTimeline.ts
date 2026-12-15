@@ -2,9 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { analysisTimelineRefreshPolicy, type AnalysisTimelineRefreshPolicy } from './analysisTimelineRefreshPolicy'
 import type { AnalysisWorkspaceBinding } from '../../../contracts/analysisWorkspaceContracts'
+import type { MarketAnalysisBriefingEntry, MarketAnalysisBroadcastAttempt, MarketAnalysisBroadcastEntry } from '../../shared/ipc/marketAnalysisTimelineViews'
+import { mergeHallEntries } from './hallBriefingMerge'
+export { briefingEntryOf, mergeHallEntries } from './hallBriefingMerge'
 import { analysisWorkspacePolicy } from '../../../contracts/analysisWorkspaceContracts'
 import { isAlreadyAvailableError, withReadTimeout } from './marketAnalysisTimelineRead'
 import { createAnalysisRequestRunner, type AnalysisRegenerateResult } from './marketAnalysisRequestRunner'
+import type { AnalysisRunTargetKey } from '../../../contracts/analysisRunTargets'
 
 // Kept importable from here: callers and tests already name this module.
 export { isAlreadyAvailableError } from './marketAnalysisTimelineRead'
@@ -13,7 +17,7 @@ import {
   type MarketAnalysisAttempt,
   type MarketAnalysisRunDetail,
   type MarketAnalysisTimelineDetail,
-  type MarketAnalysisTimelineEntry
+  type MarketAnalysisRequestRefusalView, type MarketAnalysisTimelineEntry
 } from '../../shared/ipc/marketAnalysisTimelineClient'
 import type { MarketAnalysisTimelineReadFailure } from '../../shared/ipc/marketAnalysisTimelineReadFailure'
 import { listFailedRuns } from '../../shared/ipc/marketAnalysisFailedRunClient'
@@ -23,6 +27,7 @@ export type AnalysisSelectionState = 'none' | 'loading' | 'ready' | 'unavailable
 // 两个请求态类型住在请求状态机那一侧；这里再导出，既有调用点不用改 import。
 export type { AnalysisRequestFailure, AnalysisRequestState } from './marketAnalysisRequestState'
 import type { AnalysisRequestFailure as Failure, AnalysisRequestState as RequestState } from './marketAnalysisRequestState'
+import { useAnalysisRequestState } from './useAnalysisRequestState'
 
 /** Text slice the workspace surfaces need; owned by the product i18n registry. */
 export type AnalysisTimelineText = Readonly<{
@@ -55,6 +60,12 @@ type State = Readonly<{
   lastRead?: string
   nextCursor?: string | null
   entries: readonly MarketAnalysisTimelineEntry[]
+  /** 日报那一栏：缺席＝读不到（走错误态）；空数组＝这段确实没有日报。 */
+  briefings?: readonly MarketAnalysisBriefingEntry[]
+  /** 日历播报那一栏：同一条规矩——缺席＝读不到，空数组＝这段确实没有播报。 */
+  broadcasts?: readonly MarketAnalysisBroadcastEntry[]
+  /** 播报的全部尝试（复盘区读它；已发布那一栏永远只读 broadcasts）。 */
+  broadcastAttempts?: readonly MarketAnalysisBroadcastAttempt[]
   selected?: MarketAnalysisTimelineEntry
   detail?: MarketAnalysisRunDetail
   detailLoading?: boolean
@@ -67,6 +78,13 @@ export type FailedRunsState = Readonly<{
   /** 这次读没成（与「确实没有失败」是两件事）。 */
   failed?: boolean
   entries: readonly MarketAnalysisTimelineEntry[]
+  /** 日报那一栏：缺席＝读不到（走错误态）；空数组＝这段确实没有日报。 */
+  briefings?: readonly MarketAnalysisBriefingEntry[]
+  /**
+   * 请求被拒那一栏（用户 2026-12-07）：**不是运行失败**，所以单独一栏、单独角标。
+   * 缺席＝这一版主进程没有这一栏（或读不到），空数组＝确实没有被拒。
+   */
+  refusals?: readonly MarketAnalysisRequestRefusalView[]
   nextCursor?: string | null
 }>
 
@@ -96,7 +114,8 @@ export type UseMarketAnalysisTimelineResult = Readonly<{
   /** 失败页翻下一页；`nextCursor` 为 null 时什么都不做。 */
   loadMoreFailedRuns: () => void
   requestInitialAnalysis: () => Promise<void>
-  requestRefreshAnalysis: () => Promise<void>
+  /** `target`＝「立即分析」下拉里选的那条链路；不传＝盘口（酉鸡），默认行为不变。 */
+  requestRefreshAnalysis: (target?: AnalysisRunTargetKey) => Promise<void>
   /**
    * 按条「AI 解读」：**和「立即分析」共用同一套请求状态**（`loading` → `queued` → 同一个有界
    * 轮询），所以界面上只有一种「正在解析」，不会两个入口各转各的圈。返回业务结果，让调用方按
@@ -137,7 +156,7 @@ export function useMarketAnalysisTimeline(input: Readonly<{
 }>): UseMarketAnalysisTimelineResult {
   const policy = input.policy ?? analysisTimelineRefreshPolicy
   const [state, setState] = useState<State>({ loading: true, entries: [] })
-  const [requestState, setRequestState] = useState<RequestState>('idle')
+  const [requestState, setRequestState] = useAnalysisRequestState(policy.publishedNoteMs)
   const [requestFailure, setRequestFailure] = useState<Failure>()
   const [attempt, setAttempt] = useState<MarketAnalysisAttempt | null>(null)
   const generation = useRef(0)
@@ -256,7 +275,7 @@ export function useMarketAnalysisTimeline(input: Readonly<{
       initialFailures.current = 0
       initialFailureSince.current = undefined
       setState(current => result.state === 'available'
-        ? { loading: false, lastRead: `${trace}->applied`, entries: cursor ? [...current.entries, ...result.page.items] : result.page.items, nextCursor: result.page.nextCursor,
+        ? { loading: false, lastRead: `${trace}->applied`, entries: cursor ? [...current.entries, ...result.page.items] : result.page.items, ...(result.page.briefings === undefined ? {} : { briefings: result.page.briefings }), ...(result.page.broadcasts === undefined ? {} : { broadcasts: result.page.broadcasts }), ...(result.page.broadcastAttempts === undefined ? {} : { broadcastAttempts: result.page.broadcastAttempts }), nextCursor: result.page.nextCursor,
           ...(cursor ? { selected: current.selected, detail: current.detail } : {}) }
         : { ...current, loading: false, failed: true })
       return result.state === 'available' ? { entries: result.page.items, attempt: latest } : undefined
@@ -434,7 +453,10 @@ export function useMarketAnalysisTimeline(input: Readonly<{
           seen.add(key)
           return true
         })
-        return { loading: false, entries: [...existing, ...appended], nextCursor: result.page.nextCursor }
+        return {
+          loading: false, entries: [...existing, ...appended], nextCursor: result.page.nextCursor,
+          ...(result.page.refusals === undefined ? {} : { refusals: cursor === undefined ? result.page.refusals : current.refusals })
+        }
       })
     } finally {
       failedReading.current = false

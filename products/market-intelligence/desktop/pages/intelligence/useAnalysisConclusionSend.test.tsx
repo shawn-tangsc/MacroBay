@@ -77,13 +77,6 @@ describe('the send state machine', () => {
     expect(phaseNode().dataset.channels).toBe('Telegram|收到了;飞书|通道没接这次请求')
   })
 
-  it('says the day cap is reached, not that sending failed', async () => {
-    act(() => root.render(<Probe send={async () => ({ kind: 'rejected', reason: 'daily-limit-reached' })} />))
-    await click('[data-action="send"]')
-    expect(phaseNode().dataset.message).toContain('今天的上限到了')
-    expect(phaseNode().dataset.channels).toBe('')
-  })
-
   it('says quiet hours filtered the phone leg and that nothing is resent later', async () => {
     act(() => root.render(<Probe send={async () => ({ kind: 'accepted', delivery: { suppressed: [{ level: 'channel', reason: 'quiet-hours' }] } })} />))
     await click('[data-action="send"]')

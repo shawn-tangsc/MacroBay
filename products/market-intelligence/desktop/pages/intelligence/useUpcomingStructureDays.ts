@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 import type { MarketCalendarMonthRead } from './readMarketCalendarMonth'
+import { metricConceptOf } from '../../../contracts/metricKeyConcept'
 import { localizedPairFor } from '../../../service/intelligence/macro-calendar/marketCalendarCodeNames'
 import { marketStructureEventKey } from '../../../service/intelligence/macro-calendar/marketStructureWrite'
 import { clockDayGap } from './clockPlaqueLayout'
@@ -78,26 +79,88 @@ export function upcomingStructureDays(input: Readonly<{
 }
 
 /**
+ * **日历源给的「市场预期」**（用户 2026-12-04）：标准行既有盘口那一档，也有数据商/官方行自带的共识。
+ * 卡片中心的「预期」两个都要认：盘口 → 日历源共识，两个都有就都显示，都没有才是「暂无预期」。
+ *
+ * 与结构日**同一次月读**（同一个 `asOf`）：只取「还没到的那些发布」里**每个概念最近的一条**共识，
+ * 已经发布的共识属于「本期共识」，那一条由卡片读数（facts）给，不在这里重复。
+ */
+export type SurveyExpectation = Readonly<{ value: string; at: string }>
+
+export function surveyExpectationsFrom(input: Readonly<{
+  nowIso: string
+  events: readonly Readonly<{ scheduledAt?: string; eventNameKey?: string; measureKeys?: readonly string[]; consensus?: Readonly<{ displayValue: string }> | null }>[]
+}>): Readonly<Record<string, SurveyExpectation>> {
+  const now = Date.parse(input.nowIso)
+  if (!Number.isFinite(now)) return {}
+  const out: Record<string, SurveyExpectation> = {}
+  for (const event of input.events) {
+    const value = event.consensus?.displayValue
+    if (value === undefined || value === '') continue
+    const at = event.scheduledAt
+    if (at === undefined || !(Date.parse(at) >= now)) continue
+    const keys = event.measureKeys ?? (event.eventNameKey === undefined ? [] : [event.eventNameKey])
+    for (const key of keys) {
+      const concept = metricConceptOf(key)
+      const seen = out[concept]
+      // 同一概念多条：留**最近那一条**（下一次发布），别拿更远那一期顶上去。
+      if (seen !== undefined && Date.parse(seen.at) <= Date.parse(at)) continue
+      out[concept] = Object.freeze({ value, at })
+    }
+  }
+  return Object.freeze(out)
+}
+
+/**
  * 读「今天起 30 天」那几个月的日历，挑出结构日。
  *
  * 与 `useCurveReleaseEvents` 同一套纪律：同一个 `asOf` + 窗口只读一次；读失败当没有。
  * 读的月份由窗口端点算，不写死「本月 + 下月」——30 天窗口可能跨到第三个月（1 月底 + 30 天）。
  */
-export function useUpcomingStructureDays(input: Readonly<{
+export type ClockCalendarWindow = Readonly<{
+  days: readonly UpcomingStructureDay[]
+  /** 概念 → 日历源共识（下一次发布）；没有共识的概念不出现。 */
+  survey: Readonly<Record<string, SurveyExpectation>>
+}>
+
+/**
+ * 一次月读给两样东西：近 30 天的结构日 + 下一次发布的日历源共识。
+ *
+ * 同一个盘口月读、同一个 `asOf`、同一批事件——分两次读会出现「结构日按这个快照、共识按另一个」。
+ */
+export function useClockCalendarWindow(input: Readonly<{
   enabled: boolean
   readCalendarMonth?: (month: string, asOf: string) => Promise<MarketCalendarMonthRead | null>
   asOf?: string
+  nowIso?: string
   today: string
   locale: 'zh-CN' | 'en-US'
-}>): readonly UpcomingStructureDay[] {
-  const [days, setDays] = useState<readonly UpcomingStructureDay[]>([])
+}>): ClockCalendarWindow {
+  const [window, setWindow] = useState<ClockCalendarWindow>({ days: [], survey: {} })
   const reader = useRef(input.readCalendarMonth)
   reader.current = input.readCalendarMonth
-  const { enabled, asOf, today, locale } = input
+  const { enabled, asOf, today, locale, nowIso } = input
+  /**
+   * 「现在」只从 ref 里取最新值，**不进依赖**（Chief 2026-12-10 查实的那场 12 次/秒）：
+   * 宿主（`DashboardMacroRow`）每次渲染现算 `nowIso`，而它一变这个 effect 就重跑——
+   * 一次跑读**今天到 +30 天跨的两个月**，于是每一帧都打两条月读 IPC，日志里就是
+   * 2026-12 / 2027-01 交替、8 分钟 6117 条。跨月读只需分钟粒度：依赖降成「哪一分钟」。
+   */
+  const readAsOf = useRef(asOf)
+  readAsOf.current = asOf
+  const readNowIso = useRef(nowIso)
+  readNowIso.current = nowIso
+  const asOfMinute = typeof asOf === 'string' ? asOf.slice(0, 16) : undefined
+  const nowIsoMinute = typeof nowIso === 'string' ? nowIso.slice(0, 16) : undefined
+  /** 上一次落到状态里的内容签名：同一分钟重算出来的同一份结果不再重设状态（省掉一轮子组件重渲染）。 */
+  const signature = useRef('')
   useEffect(() => {
     const read = reader.current
+    const asOf = readAsOf.current
     if (!enabled || read === undefined || asOf === undefined || today.length < 10) {
-      setDays((previous) => (previous.length === 0 ? previous : []))
+      setWindow((previous) => (previous.days.length === 0 && Object.keys(previous.survey).length === 0
+        ? previous : { days: [], survey: {} }))
+      signature.current = ''
       return undefined
     }
     let current = true
@@ -106,12 +169,19 @@ export function useUpcomingStructureDays(input: Readonly<{
       .then((pages) => {
         if (!current) return
         const events = pages.flatMap((page) => page?.events ?? [])
-        setDays(upcomingStructureDays({ today, locale, events: events as never }))
+        const next: ClockCalendarWindow = {
+          days: upcomingStructureDays({ today, locale, events: events as never }),
+          survey: surveyExpectationsFrom({ nowIso: readNowIso.current ?? `${today}T00:00:00.000Z`, events: events as never })
+        }
+        const key = `${next.days.length}|${Object.keys(next.survey).length}|${today}`
+        if (key === signature.current) return
+        signature.current = key
+        setWindow(next)
       })
-      .catch(() => { if (current) setDays([]) })
+      .catch(() => { if (current) { signature.current = ''; setWindow({ days: [], survey: {} }) } })
     return () => { current = false }
-  }, [enabled, asOf, today, locale])
-  return days
+  }, [enabled, asOfMinute, today, locale, nowIsoMinute])
+  return window
 }
 
 /**

@@ -96,9 +96,16 @@ describe('the selected calendar event, as a drawer over the dashboard', () => {
     expect(body.textContent).toContain(text.details.state)
     expect(body.textContent).toContain(text.states.released)
     expect(body.textContent).toContain(text.sources.blsAutomaticSchedule)
-    // The figures the reader came for, in the same rows the calendar page prints them in.
-    expect(body.querySelector('.mi-economic-calendar__values')?.textContent).toContain('0.3%')
-    expect(body.querySelector('.mi-economic-calendar__values')?.textContent).toContain('0.2%')
+    /**
+     * The figures the reader came for, in the same rows the calendar page prints them in.
+     *
+     * 按**行**找，不按那个容器类名找：解读那一块（`CalendarEventInterpretation`）为了跟值行
+     * 同一套排版也用了 `.mi-economic-calendar__values`，而它排在前面——按类名取第一个会拿到解读，
+     * 于是「值在不在」变成「解读在不在」。行上的 `data-market-value` 才是这条数据的身份。
+     */
+    const values = body.querySelector('.mi-economic-calendar__values:not([data-calendar-interpretation-row])')
+    expect(values?.textContent).toContain('0.3%')
+    expect(values?.textContent).toContain('0.2%')
     // Neither side has an expectation here: the row says so, and prints no number and no dash —
     // "we don't know the expectation" must not read as a verdict.
     const consensus = body.querySelector('[data-consensus="missing"]')
@@ -144,11 +151,19 @@ describe('the selected calendar event, as a drawer over the dashboard', () => {
     expect(body?.textContent).toContain('0.8%')
     expect(body?.textContent).toContain(text.market.importance.high)
     expect(body?.textContent).toContain(text.market.source)
-    // The provider's own rows, not the official body's: a provider observation has no release-time
-    // row, no period and no official/previous columns — those belong to the official surface.
+    // The provider's own rows, not the official body's: no period and no official/previous columns —
+    // those belong to the official surface.
     expect(body?.querySelector('[data-market-value="providerActual"]')?.textContent).toContain('0.8%')
-    expect(body?.querySelector('[data-release-time-row]')).toBeNull()
     expect(body?.textContent).not.toContain(text.details.period)
+    /**
+     * 发布时刻这一行**两块正文共用一份**（用户 2026-12-10「这个发布时间要支持修改」）。
+     * 这一块以前没有它，读者点开日期型的会期行只能看到一个静态时刻、没有能改的地方。
+     * 这条事件已经有实际值 → 时刻是历史，给的是只读行（`data-release-time-fixed`），不画铅笔。
+     */
+    const releaseTime = body?.querySelector('[data-release-time-row]')
+    expect(releaseTime).not.toBeNull()
+    expect(releaseTime?.querySelector('[data-release-time-fixed="true"]')).not.toBeNull()
+    expect(releaseTime?.querySelector('button[aria-label]')).toBeNull()
   })
 
   it('still says 未找到 when neither route carries the event', async () => {

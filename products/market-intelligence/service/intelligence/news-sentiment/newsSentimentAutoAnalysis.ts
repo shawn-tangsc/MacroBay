@@ -23,11 +23,20 @@ export type NewsSentimentAutoAnalysisState =
   | 'pending'
   /** 跑成过一次。 */
   | 'published'
+  /**
+   * 账本里**确实没有这条故事的记录**（读口已经查过、查通了）。
+   *
+   * 与「读不到」分开：读口没接线或读失败时整张表是空的，卡片一个字都不说——
+   * 把一次读失败印成「没有触发记录」就是把读不到写成事实（2026-11-27 口径）。
+   */
+  | 'no-record'
 
 export type NewsSentimentAutoAnalysisView = Readonly<{
   state: NewsSentimentAutoAnalysisState
-  /** 只有 `not-triggered` 带它：模块闸自己的码（`sentiment-*`），不另造泛码。 */
+  /** 只有 `not-triggered` 带它：模块闸自己的码（`sentiment-*` / `signal-*`），不另造泛码。 */
   reasonCode?: string
+  /** 只有 `pending` 带它：那条运行此刻的状态（`queued` / `running`），用来把「排上」与「在跑」分开。 */
+  runStatus?: string
 }>
 
 /** 账本行里这条链路只读这四个字段；多要一个字段，调用方就得多查一次库。 */

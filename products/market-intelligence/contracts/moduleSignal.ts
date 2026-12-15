@@ -176,6 +176,18 @@ export type ModuleSignal = Readonly<{
   readiness: SignalReadiness
   /** `module-signal` unless an existing trigger key already owns this event. */
   triggerOwner: string
+  /**
+   * 这条信号**在讲什么**（2026-12-11）：新闻是那条新闻的标题，别的模块可以不给。
+   *
+   * 为什么放在信号上：殿上的工作记录要能读出「在解读哪条新闻」，而账本与工作记录只拿得到信号；
+   * 到写工作记录那一刻已经没有存储读口，标题必须在产生信号时带上，不能事后猜。
+   * 可选：不带的模块行为不变，写工作记录时按「对象未提供」处理。
+   */
+  subjectLabel?: string
+  /**
+   * 一句话概括（≤2 行）：这条新闻讲了什么 + 这条线的判断。同样可选，缺省时工作记录只写标题。
+   */
+  subjectSummary?: string
 }>
 
 /**
@@ -280,6 +292,19 @@ export function signalModuleIdOfTriggerKey(triggerKey: string): ModuleSignalModu
   const [family, moduleId] = triggerKey.split('.')
   if (family !== 'signal' || moduleId === undefined) return undefined
   return moduleSignalPolicy.modules.includes(moduleId as ModuleSignalModuleId) ? moduleId as ModuleSignalModuleId : undefined
+}
+
+/**
+ * 键里的规则段（第三段），装配期形状对了才有值。
+ *
+ * 与 `signalModuleIdOfTriggerKey` 同一处读法、同一份形状判断：两段 kebab、没有第四段。
+ * 读不回来就回答 `undefined`——调用方据此走兜底，不猜。
+ */
+export function signalRuleIdOfTriggerKey(triggerKey: string): string | undefined {
+  const parts = triggerKey.split('.')
+  if (parts.length !== 3 || parts[0] !== 'signal') return undefined
+  const ruleId = parts[2]
+  return ruleId !== undefined && moduleSignalPolicy.ruleIdPattern.test(ruleId) ? ruleId : undefined
 }
 
 /**

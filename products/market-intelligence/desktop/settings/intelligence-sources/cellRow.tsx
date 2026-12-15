@@ -35,6 +35,8 @@ export function cellRow(args: {
   onPresetChange?: (next: string) => void
   /** 节奏由产品内置：第二行只写「内置频率」这个值，不画任何启停/采集控件。 */
   builtinCadence?: boolean
+  /** 按需读的源（`collection: 'none'`）：第二行占位但只写一句「画图时才读取」，不画频率控件。 */
+  onDemand?: boolean
   /** 这个源的调度事实（没有作业就没有这一格）。 */
   cadence?: SourceCadenceReadout
   /** 这一批排期没读到：读数不画，ⓘ 里说明。 */
@@ -125,6 +127,7 @@ export function cellRow(args: {
     {sourceOff
       ? null
       : <BusinessCardFrequencyRow
+        {...(args.onDemand === true ? { onDemand: true } : {})}
         {...(args.builtinCadence === true
           ? { builtinCadence: true, dataRow: { 'data-preset-row': sourceId } }
           : {

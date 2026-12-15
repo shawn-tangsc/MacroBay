@@ -23,14 +23,16 @@ const navigation = read('shell/navigation/builtInNavEntries.ts')
 describe('channel settings boundary', () => {
   it('keeps the panel registered and all channel IO behind the preload bridge', () => {
     expect(navigation).toContain("id: 'channels'")
-    for (const call of [
+    // 频道设置**不许读智能体列表**：助手整块不渲染（2026-12-04 用户定），
+  // 默认在哪由清单与服务端决定；这里再读一次就等于又开了第二个「谁能答」的入口。
+  expect(page).not.toContain('listAgents')
+  for (const call of [
       'window.platform.channels.catalog',
       'window.platform.channels.list',
       'window.platform.channels.create',
       'window.platform.channels.update',
       'window.platform.channels.disable',
-      'window.platform.channels.remove',
-      'window.platform.agents.listAgents'
+      'window.platform.channels.remove'
     ]) {
       expect(page).toContain(call)
     }

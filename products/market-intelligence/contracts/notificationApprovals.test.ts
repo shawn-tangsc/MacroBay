@@ -55,7 +55,7 @@ describe('market-intelligence approvals', () => {
     expect(ready?.requestedDisruptionLevels).toEqual(['channel', 'desktop'])
   })
 
-  it('keeps the phone leg to the seven events the user approved for it', () => {
+  it('keeps the phone leg to the events the user approved for it', () => {
     // N2 日报完成、N3 信号、N5 宏观事件、N11 事件开始前、N10 舆情、分析结论、市场状态换人。
     // N10 只批手机（2026-11-18 撤掉 center），结论批 center + channel——两档的差别是产品决定。
     expect(ids.filter((id) => levelsOf(id).includes('channel'))).toEqual([
@@ -63,11 +63,18 @@ describe('market-intelligence approvals', () => {
       'market-intelligence.signal.triggered',
       'market-intelligence.macro.event-landed',
       'market-intelligence.calendar.event-upcoming',
-      'market-intelligence.sentiment.alert',
+      // 日历解读出稿与补值（2026-12-13 补签时落进批准文件，这张清单当时没同步——本笔按已签值补齐）。
+      'market-intelligence.calendar.interpretation',
+      'market-intelligence.calendar.value-filled',
       'market-intelligence.analysis.conclusion',
+      // 生成帖子（用户 2026-12-13 要求推手机并标明测试）：读者按一次、推一条，去重键 runAt，
+      // 重跑算新的一次；标题带【测试】。
+      'market-intelligence.post-generation.result',
       // 市场状态换人（2026-11-30 产品经理签，`69a7bfc65`）：这是市场事实变了（谁在领涨），与
       // signal 同类；判据限死两种交叉、同拍同对一条、日限 12，噪声有上限。不批桌面、不批提示。
-      'market-intelligence.market-state.relative-strength'
+      // 环境档变了（签署人 2026-12-13 签）：读者做日内交易，档位一变要当场知道——批手机。
+      // 这张清单当时没同步，本笔按已签值补齐。
+      'market-intelligence.market-state.regime-changed'
     ])
   })
 
@@ -82,12 +89,11 @@ describe('market-intelligence approvals', () => {
     expect(ids.filter((id) => !levelsOf(id).includes('toast'))).toEqual([
       'market-intelligence.briefing.ready',
       'market-intelligence.calendar.refresh-failed',
-      'market-intelligence.sentiment.alert',
       // 非低重要性舆情（2026-11-18）：只批桌面。提示是另一种打扰，桌面已经说了一次。
       'market-intelligence.news.item-arrived',
-      // 强度恰为 3 的那一档（用户 2026-12-01 拍）：只批中心——桌面留给 ≥4，提示也不批。
-      'market-intelligence.news.item-arrived-center-only',
       'market-intelligence.analysis.conclusion',
+      // 生成帖子（2026-12-13）：同属「读者按出来的一次结果」，中心 + 手机，不弹提示。
+      'market-intelligence.post-generation.result',
       // 分析没跑成（2026-11-18）：只批中心——不进桌面、不进手机，提示那一格没有获批。
       'market-intelligence.analysis.failed',
       // R42（2026-11-18）：资金面读数变了，只批中心 + 提示弹框；toast 那一格没批。
@@ -98,17 +104,17 @@ describe('market-intelligence approvals', () => {
       'market-intelligence.market-state.leg-status',
       // 市场状态换人（2026-11-30 产品经理签，`69a7bfc65`）：批中心 + 手机。市场事实的通知，
       // 手机已经说了一次，提示那一格没有获批。
-      'market-intelligence.market-state.relative-strength'
+      // 环境档变了（2026-12-13 签署人签）：批中心 + 手机，提示那一格没有获批；本笔按已签值补齐。
+      'market-intelligence.market-state.regime-changed'
     ])
   })
 
   it('never approves a quiet-hours bypass, and keeps center everywhere it was not withdrawn on purpose', () => {
     // 「谁能穿透免打扰」在平台侧是自检那条；产品事件一条都不穿透（多放一条就是替读者多批一次打扰）。
     //
-    // center 不是天然必答项：2026-11-18 用户定「舆情不进中心」（R40 §3），`sentiment.alert` 因此
-    // 只留手机。**例外必须逐条列出来**，不能让这条不变量退化成「想撤就撤」。
+    // center 不是天然必答项：2026-11-18 用户定「舆情不进中心」（R40 §3）。
+    // **例外必须逐条列出来**，不能让这条不变量退化成「想撤就撤」。
     const CENTER_WITHDRAWN = [
-      'market-intelligence.sentiment.alert',
       'market-intelligence.news.item-arrived',
       // 2026-11-18（R42）：用户「失败才进中心」——资金面读数更新只走弹框 + 桌面。
       // 撤 center 的前提是 `occurrence` 去重（平台装配期就按这个判，撤错会直接拒）。
@@ -131,7 +137,10 @@ describe('market-intelligence approvals', () => {
     expect(surfaceGroupMismatches(approvals)).toEqual([])
     expect(ids.filter((id) => approvals[id]!.surfaceGroup === 'calendar-events')).toEqual([
       'market-intelligence.macro.event-landed',
-      'market-intelligence.calendar.event-upcoming'
+      'market-intelligence.calendar.event-upcoming',
+      // 2026-12-13 补签时发现：这两条早就带着组键进了批准文件，清单没跟——本笔按已签值补齐。
+      'market-intelligence.calendar.interpretation',
+      'market-intelligence.calendar.value-filled'
     ])
   })
 

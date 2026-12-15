@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import type { JobRuntime } from '@platform/jobs'
 
 import type { IntelligenceModule } from '../intelligenceModule'
+import { MARKET_ANALYSIS_IPC_METHODS } from '../../../contracts/marketAnalysisIpcContracts'
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 import { app } from 'electron'
 
@@ -18,8 +19,6 @@ import type {
 } from '../application/intelligenceWorkspaceQueries'
 import type { NewsSentimentQuery } from '../schema/newsSentiment'
 import { enqueueIntelligencePipelineJobs } from '../jobs/enqueueIntelligencePipelineJobs'
-import { createNewsPushLedgerStore, newsPushLedgerPolicy } from '../news-sentiment/newsPushLedgerStore'
-import { createNewsPushOutletService } from '../news-sentiment/newsPushOutletService'
 import { INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB, INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB } from '../jobs/intelligenceJobIds'
 import { INTELLIGENCE_IPC_METHODS } from '../../../contracts/intelligenceIpcMethods'
 import type { PushChannelsResolution } from '@platform/notifications/delivery/pushChannelResolution'
@@ -29,6 +28,9 @@ import type { CalendarEventReminderWiring } from '../macro-calendar/registerCale
 import type { IntelligenceNotificationTestWiring } from './notificationTestWiring'
 import { getCellEnabledStore, registerCellEnabledIpc } from './registerCellEnabledIpc'
 import { getCoreIndicatorSourcePrefsStore, registerCoreIndicatorSourcePrefsIpc } from './registerCoreIndicatorSourcePrefsIpc'
+import { registerOxCalendarTaskIpc } from './registerOxCalendarTaskIpc'
+import { runCalendarInterpretationReleaseNow } from '../macro-calendar/interpretation/calendarInterpretationReleaseBridge'
+import type { MacroCalendarScheduleJobRuntime } from '../macro-calendar/macroCalendarScheduleJobRuntime'
 
 const PRODUCT_ID = 'market-intelligence'
 
@@ -53,37 +55,6 @@ export function getIntelligenceService(intelligenceModule: IntelligenceModule) {
   return intelligenceService
 }
 
-let newsPushOutletService: ReturnType<typeof createNewsPushOutletService> | null = null
-
-/**
- * 开关请求的校验：`enabled` 必须是布尔；水位缺省取服务端「现在」，给了就必须是可读的 ISO 时刻。
- * 单独抽出来是因为这里**有判断**（而转发本身没有），能被用例证明。
- */
-export function parseOutletSwitchPayload(payload: unknown): { enabled: boolean; at: string } {
-  const input = (payload ?? {}) as { enabled?: unknown; at?: unknown }
-  if (typeof input.enabled !== 'boolean') throw new Error('enabled must be a boolean.')
-  const at = typeof input.at === 'string' ? input.at : new Date().toISOString()
-  if (Number.isNaN(Date.parse(at))) throw new Error('at must be an ISO instant.')
-  return { enabled: input.enabled, at }
-}
-
-/**
- * 「情报 × 设置 × 通知」第四条开关（舆情提醒）的服务侧入口。
- *
- * 两个通道只做转发：**基线由 `setEnabled` 内部算**，IPC 层不传 itemId、也不碰账本文件；
- * 状态只有 `state()` 一个来源，页面不许缓存。
- */
-function getNewsPushOutletService(module: IntelligenceModule) {
-  if (!newsPushOutletService) {
-    newsPushOutletService = createNewsPushOutletService({
-      ledger: createNewsPushLedgerStore(join(getProductDataDir(), newsPushLedgerPolicy.fileName)),
-      listItems: () =>
-        module.pipeline.listItems().map((item) => ({ itemId: item.itemId, publishedAt: item.publishedAt ?? '' }))
-    })
-  }
-  return newsPushOutletService
-}
-
 export function registerIntelligenceIpc(
   register: ProductIpcRegistrar,
   jobRuntime: JobRuntime,
@@ -98,6 +69,8 @@ export function registerIntelligenceIpc(
     applySchedule: (enabled: boolean) => void
     /** 提醒作业**原样暴露**的那一份事件读取：测试样例必须与真实提醒同源。 */
     readEvents: CalendarEventReminderWiring['readEvents']
+    /** 手动跑一拍播报（用户 2026-12-15 殿上测试按钮）：`job.runOnce` 原样转发。 */
+    runNow: CalendarEventReminderWiring['runNow']
   }>,
   /**
    * 三枚测试按钮要的平台侧接缝：通道解析、提交入口、数据源状态、读者时区。
@@ -110,7 +83,13 @@ export function registerIntelligenceIpc(
    * 点击前的通道可用性：平台唯一那一份派生（`resolvePushChannels`），由装配处注射。
    * 这里只**去掉通道名**再交出去——渲染层拿不到名字，就不会拿它去拼「已发到 X」。
    */
-  readPushChannel?: () => Promise<PushChannelsResolution>
+  readPushChannel?: () => Promise<PushChannelsResolution>,
+  /**
+   * 丑牛四个任务的手动测试按钮（用户 2026-12-15 06:1x）：事前补值 / 事后取数两拍从作业运行时取。
+   * 缺它就只注册播报与解读两颗能跑的实现，不注册会报错的入口。
+   */
+  oxCalendarJobs?: Pick<MacroCalendarScheduleJobRuntime, 'runWebEvidenceNow' | 'runReleaseValueBackfillNow'> &
+    Readonly<{ log?: (level: 'info' | 'warn', event: string, fields: Record<string, unknown>) => void }>
 ): void {
   /* 格级启用：一份存储 + 两个动作（读显式写过的格子 / 写一个格子）。
      之前这里只 import 了 `registerCellEnabledIpc` 却没调用它——渲染层拿到的是「方法不存在」，
@@ -118,6 +97,23 @@ export function registerIntelligenceIpc(
   registerCellEnabledIpc(register, getCellEnabledStore())
   /* 「指标 × 源」第二层配置：与格级开关同一个装配点，两个存储互不相干。 */
   registerCoreIndicatorSourcePrefsIpc(register, getCoreIndicatorSourcePrefsStore())
+
+  /**
+   * 丑牛四个任务的测试按钮：**跑的都是各任务现成的那一拍**（用户 2026-12-15）。
+   * 播报 → `calendarReminder.runNow`；事前补值 → 网上取证那一拍；事后取数 → 值回补扫描；
+   * 解读 → 发布到点那条运行器（与自动出稿同一实例）。
+   */
+  if (calendarReminder && oxCalendarJobs) {
+    registerOxCalendarTaskIpc(register, {
+      broadcast: async () => (await calendarReminder.runNow()).submitted.length,
+      preReleaseBackfill: async () => (await oxCalendarJobs.runWebEvidenceNow()).dispatched,
+      postReleaseValues: async () => (await oxCalendarJobs.runReleaseValueBackfillNow())?.filled ?? 0,
+      interpretation: async () => {
+        const report = await runCalendarInterpretationReleaseNow() as { generated?: unknown } | undefined
+        return typeof report?.generated === 'number' ? report.generated : 0
+      }
+    }, oxCalendarJobs.log)
+  }
 
   if (notificationTest && calendarReminder) {
     // 注册器这一侧的 `read` 只声明成 `unknown`（它给设置页读整份视图）；测试样例要的是**类型化**的
@@ -161,31 +157,6 @@ export function registerIntelligenceIpc(
     })
   }
 
-  register(PRODUCT_ID, INTELLIGENCE_IPC_METHODS.getNewsPushOutletState, async () =>
-    getNewsPushOutletService(intelligenceModule).state()
-  )
-
-  register(PRODUCT_ID, INTELLIGENCE_IPC_METHODS.setNewsPushOutletEnabled, async (payload) => {
-    const { enabled, at } = parseOutletSwitchPayload(payload)
-    return getNewsPushOutletService(intelligenceModule).setEnabled(enabled, at)
-  })
-
-  // 强度门槛（弱/中/强）：读与写都只碰这一份存储。写只收三档之一，非法值原样退回原值，
-  // 页面读回的值说了算——不在这一层替读者「修」成看起来合理的档。
-  // 存储住在评分服务里（判定读的也是它那一份）：没有它就等于舆情不可用，报错而不是给个默认值。
-  const pushThresholdStore = () => {
-    const store = intelligenceModule.newsSentiment.scoring?.pushThreshold
-    if (!store) throw new Error('News sentiment is unavailable.')
-    return store
-  }
-
-  register(PRODUCT_ID, INTELLIGENCE_IPC_METHODS.getNewsPushThreshold, async () => pushThresholdStore().read())
-
-  register(PRODUCT_ID, INTELLIGENCE_IPC_METHODS.saveNewsPushThreshold, async (payload) => {
-    const patch = (payload ?? {}) as { pushThreshold?: unknown }
-    return pushThresholdStore().write({ pushThreshold: patch.pushThreshold })
-  })
-
   register(PRODUCT_ID, INTELLIGENCE_IPC_METHODS.getTimeline, async (payload) => {
     const query = (payload ?? {}) as { filter?: 'active-exposure' | 'watchlist' | 'both' | 'all'; limit?: number }
     return getIntelligenceService(intelligenceModule).getTimeline(query)
@@ -203,6 +174,14 @@ export function registerIntelligenceIpc(
     }
     return intelligenceModule.marketAnalysisRuntime.sendConclusion({ analysisRunId })
   })
+
+  // 宏观抽屉右上角两个动作（Chief 2026-12-07）：解读不要求组 id，推送按 runId 走上面那条发送路。
+  register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.startManualMacroRead, async () =>
+    intelligenceModule.manualMacroReads.start())
+  register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.getManualMacroState, async () =>
+    intelligenceModule.manualMacroReads.state())
+  register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.pushManualMacroConclusion, async () =>
+    intelligenceModule.manualMacroReads.push())
 
   register(PRODUCT_ID, INTELLIGENCE_IPC_METHODS.getMonitoringScope, async () =>
     getIntelligenceService(intelligenceModule).getMonitoringScope()
@@ -242,6 +221,16 @@ export function registerIntelligenceIpc(
     return module.newsSentiment.query.query((payload ?? {}) as NewsSentimentQuery)
   })
 
+  register(PRODUCT_ID, INTELLIGENCE_IPC_METHODS.getNewsSentimentPatrol, async () => {
+    // 这条读口只加不改：模块的装配返回带 readPatrol，但 IntelligenceModule 的公共形状不扩，
+    // 避免动到既有装配接口；缺失时明确报不可用。
+    const module = intelligenceModule as typeof intelligenceModule & {
+      squareHotTopics?: { readPatrol?: () => import('../news-sentiment/newsSentimentPatrolView').NewsSentimentPatrolView }
+    }
+    if (module.squareHotTopics?.readPatrol === undefined) throw new Error('Hot topics patrol is unavailable.')
+    return module.squareHotTopics.readPatrol()
+  })
+
   register(PRODUCT_ID, INTELLIGENCE_IPC_METHODS.getNewsSentimentItem, async (payload) => {
     const input = (payload ?? {}) as { itemId?: string; asOf?: string }
     if (!input.itemId?.trim() || !input.asOf?.trim()) throw new Error('itemId and asOf are required.')
@@ -253,16 +242,6 @@ export function registerIntelligenceIpc(
   register(PRODUCT_ID, INTELLIGENCE_IPC_METHODS.getNewsSentimentSettings, async () =>
     intelligenceModule.newsSentiment.settings.get()
   )
-
-  register(PRODUCT_ID, INTELLIGENCE_IPC_METHODS.translateNewsSentimentBody, async (payload) => {
-    const itemId = typeof (payload as { itemId?: unknown })?.itemId === 'string' ? String((payload as { itemId: string }).itemId) : ''
-    const force = (payload as { force?: unknown })?.force === true
-    if (!itemId) throw new Error('An itemId is required.')
-    const module = intelligenceModule
-    if (!module.newsSentiment.bodyTranslation) throw new Error('Body translation is unavailable.')
-    const result = await module.newsSentiment.bodyTranslation.translate(itemId, { manual: true, force })
-    return result
-  })
 
   register(PRODUCT_ID, INTELLIGENCE_IPC_METHODS.rebuildNewsSentiment, async () => {
     const module = intelligenceModule

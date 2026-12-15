@@ -7,7 +7,7 @@ import type { CrossAssetRange } from '../../../contracts/crossAssetObservationCo
  * The two look alike and are not the same; `crossAssetAnalysisWindows.test.ts` asserts this list
  * matches `predictionVerificationPolicy.supportedPriceHorizons`.
  */
-export type CrossAssetPriceHorizon = '15m' | '2h' | '24h' | '3d'
+export type CrossAssetPriceHorizon = '15m' | '2h' | '8h' | '24h' | '3d'
 
 /**
  * How a cross-asset snapshot is read for one price horizon.
@@ -32,6 +32,9 @@ export const crossAssetAnalysisWindowPolicy = Object.freeze({
   priceReturns: Object.freeze([
     Object.freeze({ horizon: '15m' as CrossAssetPriceHorizon, kind: 'curve' as const, range: '1h' as CrossAssetRange, lookbackPoints: 3 }),
     Object.freeze({ horizon: '2h' as CrossAssetPriceHorizon, kind: 'curve' as const, range: '24h' as CrossAssetRange, lookbackPoints: 24 }),
+    // 用户 2026-12-06 18:4x：盘口话术按「过去 8 小时 / 后面 8 小时」讲，8 小时窗口要真读得出来。
+    // 24 小时曲线是五分钟一根（`curveStride['24h'] = 1`），96 根就是 8 小时，与 2 小时取 24 根同一条判据。
+    Object.freeze({ horizon: '8h' as CrossAssetPriceHorizon, kind: 'curve' as const, range: '24h' as CrossAssetRange, lookbackPoints: 96 }),
     Object.freeze({ horizon: '24h' as CrossAssetPriceHorizon, kind: 'closed-return' as const, range: '24h' as CrossAssetRange }),
     Object.freeze({ horizon: '3d' as CrossAssetPriceHorizon, kind: 'curve' as const, range: '7d' as CrossAssetRange, lookbackPoints: 72 })
   ] as readonly CrossAssetPriceWindow[]),

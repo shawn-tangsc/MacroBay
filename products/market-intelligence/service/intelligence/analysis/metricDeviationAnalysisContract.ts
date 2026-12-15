@@ -13,6 +13,14 @@ export const metricDeviationAnalysisShape = Object.freeze({
   topLevelKeys: ['summary', 'rates', 'riskAssets', 'caveats'] as const,
   requiredKeys: ['summary', 'rates', 'riskAssets'] as const,
   maxCaveats: 3,
+  /**
+   * 偏离那条的容差（用户 2026-12-09）：比的是**数值**，不是字面。
+   *
+   * 事实那格印 `+0.13pp`，模型写「偏离 0.1 个百分点」是同一个数在一位小数上的说法——读者看到的就是
+   * 这个意思。按字面包含判，会把正确的句子当成编造；0.05 覆盖「四舍五入到一位」这一档，
+   * 又不会把 0.2 与 0.13 认成同一个数。
+   */
+  deviationTolerance: 0.05,
   /** 字数上限：频道一屏内。超长按句截断，全文留在应用内记录。 */
   maxLength: Object.freeze({ summary: 160, rates: 200, riskAssets: 200, caveat: 120 })
 })
@@ -51,8 +59,16 @@ export type MetricDeviationFactNumbers = Readonly<{
   previous?: string
 }>
 
+/**
+ * 校验只有两种结局（2026-12-09「Never Gate AI Output Behind A Rule」）：
+ *
+ * - **形状不过** → 失败（没东西可发）；
+ * - **内容对不上**（偏离没写清、某个数找不到出处）→ **照发**，只把对不上的地方记进 `notes`。
+ *
+ * 从前这两类都算失败，模型写「偏离 0.1 个百分点」对 +0.13 就被判编造、整条丢掉——那是拿规则卡正文。
+ */
 export type MetricDeviationValidation =
-  | Readonly<{ ok: true; value: MetricDeviationAnalysis }>
+  | Readonly<{ ok: true; value: MetricDeviationAnalysis; notes?: readonly string[] }>
   | Readonly<{ ok: false; reason: Exclude<MetricDeviationFailureReason, 'model-error' | 'timeout' | 'not-enabled'>; detail: string }>
 
 /**
@@ -86,11 +102,6 @@ function allowedNumbers(fact: MetricDeviationFactNumbers): readonly AllowedNumbe
   return [fact.actual, fact.consensus, fact.deviation, fact.relativeDeviation ?? '']
     .map(parseAllowed)
     .filter((entry): entry is AllowedNumber => entry !== undefined)
-}
-
-/** 统一负号，只用于「原样包含」这类文本比对。 */
-function signedText(raw: string): string {
-  return raw.replace(/−/gu, '-').trim()
 }
 
 function proseSections(analysis: MetricDeviationAnalysis): readonly string[] {
@@ -137,18 +148,33 @@ export function validateMetricDeviationAnalysis(
   }
 
   const analysis: MetricDeviationAnalysis = { summary, rates, riskAssets, ...(caveats === undefined ? {} : { caveats }) }
-  // 负号有两种写法（`−` 与 `-`）：比的是「同一个展示串」，不是同一个码位。
-  if (!signedText(summary).includes(signedText(fact.deviation))) {
-    return { ok: false, reason: 'shape-invalid', detail: 'shape:deviation-not-in-summary' }
+  /**
+   * 「说清偏离多少」的判据是**数值**，不是字面（用户 2026-12-09）。
+   *
+   * 从前要求原样包含展示串（`+0.13pp`），模型写「偏离 0.1 个百分点」就被判编造——那是把口径当成
+   * 了措辞。现在只问一件事：正文里有没有一个数与事实的偏离值相差不超过 `deviationTolerance`。
+   * 负号两种写法（`−` 与 `-`）本来就靠解析抹平，不再需要文本归一。
+   */
+  const notes: string[] = []
+  const deviationValue = parseAllowed(fact.deviation)?.value
+  if (deviationValue === undefined
+    || !numbersIn(summary).some((value) => Math.abs(value - deviationValue) <= metricDeviationAnalysisShape.deviationTolerance)) {
+    // 不拦：只记下「summary 没把偏离写出来」，正文照发。
+    notes.push('deviation-not-stated')
   }
 
   const allowed = allowedNumbers(fact)
   for (const section of proseSections(analysis)) {
     for (const token of numbersIn(section)) {
-      if (!tracedToDisplayed(token, allowed)) {
-        return { ok: false, reason: 'number-untraced', detail: `number-untraced:${token}` }
-      }
+      /**
+       * 偏离是唯一一条允许「按正文小数位取整」的数：事实印 `+0.13pp`，正文写「0.1 个百分点」，
+       * 出处仍然是事实那一个数。其余数字照旧只认「印出来一致」，否则 3.36 与 3.3 会被认成同一个数。
+       */
+      if (tracedToDisplayed(token, allowed)
+        || (deviationValue !== undefined && Math.abs(token - deviationValue) <= metricDeviationAnalysisShape.deviationTolerance)) continue
+      // 找不到出处也不拦：记下来，正文照发（读者看到的是模型原文）。
+      notes.push(`number-untraced:${token}`)
     }
   }
-  return { ok: true, value: analysis }
+  return { ok: true, value: analysis, ...(notes.length === 0 ? {} : { notes }) }
 }

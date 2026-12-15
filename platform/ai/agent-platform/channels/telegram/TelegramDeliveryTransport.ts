@@ -32,7 +32,11 @@ export class TelegramDeliveryTransport implements ChannelDeliveryTransport, Chan
     for (const segment of splitTelegramText(input.text)) {
       // A fence between delivery admission and a later segment must not leak a stale send.
       if (lifetime.signal.aborted || !lifetime.isCurrent()) return { kind: 'failed', code: 'delivery-host-unavailable' }
-      let response = await client.sendMessage(chatId, segment, false, lifetime.signal)
+      // 正文按纯文本发（用户 2026-12-06：手机端不渲染 markdown，不要在投递层改写给模型留自由空间）：
+      // 按 MarkdownV2 发的话，正文里 `(` `.` `!` 这类保留字符会被上游拒一次再 plain 重发，每条发两次。
+      // 注意：markdown **不在这里转**——是否用纯文本由给模型的 prompt 要求（ExternalContentGuard 的频道包装）。
+      // 下面「parse entities → 整条 plain 重发」的兜底保留：别的平台/边界仍可能走到它。
+      let response = await client.sendMessage(chatId, segment, true, lifetime.signal)
       if (lifetime.signal.aborted || !lifetime.isCurrent()) return { kind: 'failed', code: 'delivery-host-unavailable' }
       if (!response.ok && response.parseRejected) {
         if (lifetime.signal.aborted || !lifetime.isCurrent()) return { kind: 'failed', code: 'delivery-host-unavailable' }
@@ -42,10 +46,12 @@ export class TelegramDeliveryTransport implements ChannelDeliveryTransport, Chan
       if (!response.ok) return mapFailure(response.code, response.providerDetail)
       if (typeof response.value.messageId === 'number') lastMessageId = response.value.messageId
     }
-    // 上游 id 只作证据：没有它（个别网关不回 message_id）就不写 detail，别编一个。
+    // 上游 id 是证据，也是「这条到底进没进会话」的唯一凭据：一个都没拿到 → 未确认，不是已送达。
+    if (lastMessageId === null) return { kind: 'unknown-after-send' }
     return {
       kind: 'delivered',
-      ...(lastMessageId === null ? {} : { detail: JSON.stringify({ telegramMessageId: lastMessageId }) })
+      detail: JSON.stringify({ telegramMessageId: lastMessageId }),
+      providerMessageId: String(lastMessageId)
     }
   }
 
@@ -88,9 +94,13 @@ export class TelegramDeliveryTransport implements ChannelDeliveryTransport, Chan
       if (lifetime.signal.aborted || !lifetime.isCurrent()) return { kind: 'failed', code: 'delivery-host-unavailable' }
     }
     if (!response.ok) return mapFailure(response.code, response.providerDetail, response.retryAfterMs)
+    // 受理但没回 message id：我们指不出这条进了哪个会话，只能是「发出去了、未确认」。
+    // 写成 delivered 就是「回执说收到、手上什么都没有」（2026-12-04）那一类错。
+    if (response.value.messageId === null) return { kind: 'unknown-after-send' }
     return {
       kind: 'delivered',
-      ...(response.value.messageId === null ? {} : { detail: JSON.stringify({ telegramMessageId: response.value.messageId }) })
+      detail: JSON.stringify({ telegramMessageId: response.value.messageId }),
+      providerMessageId: String(response.value.messageId)
     }
   }
 

@@ -51,12 +51,6 @@ const ALLOWED: Readonly<Record<string, string>> = {
  * `owner` = 那一屏归属的线；`shared` = 共用的是哪块；`clearWhen` = 什么条件清掉这一条。
  */
 export const SCREEN_BASELINE: Readonly<Record<string, Readonly<{ owner: string; shared: string; clearWhen: string }>>> = {
-  'products/market-intelligence/desktop/pages/intelligence/ProcessingSettingsPanel.tsx':
-    {
-      owner: '舆情线',
-      shared: '翻译偏好用设置页的 `TranslationPreferencesSection` + `useIntelligenceTranslationSettings`',
-      clearWhen: '内容处理屏自己实现翻译偏好（与设置页各自一份）后清掉这一条'
-    }
 }
 
 /** 纯函数：源码 + 文件路径 → 运行期 import 违规（`文件:行 imports '说明符'`）。 */

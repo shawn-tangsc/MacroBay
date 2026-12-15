@@ -19,8 +19,10 @@ import { createProductIpcRegistry } from '@platform/desktop/ipc/productIpcRegist
 import { getBlsApiCompatibilityProbe, registerServices } from './bootstrap'
 import type { ProductBootstrapDependencies } from './bootstrap'
 import { getIntelligenceModule, resetIntelligenceModuleForTests } from './intelligence/intelligenceModule'
+import { getModulePlatformHooks } from './intelligence/intelligenceModuleEnvironment'
 import { marketIntelligenceProductManifest } from '../product.manifest'
 import { MACRO_ECONOMIC_CALENDAR_IPC_METHODS } from '../contracts/macro/economicCalendarQueryContracts'
+import { MARKET_ANALYSIS_IPC_METHODS } from '../contracts/marketAnalysisIpcContracts'
 import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../contracts/intelligencePublicQueryMethods'
 import { DASHBOARD_SOURCE_CONNECTION_IPC_METHOD } from './intelligence/schema/intelligenceSourcesContracts'
 import { marketCalendarPublicPolicy } from '../contracts/macro/marketCalendarQueryContracts'
@@ -108,6 +110,51 @@ describe('market-intelligence product bootstrap', () => {
       expect('generationTimeZone' in periods[0]!).toBe(false)
     } finally {
       // 模块没有 dispose（历史上那行是可选的空调用）；清场用既有的测试重置入口。
+      resetIntelligenceModuleForTests()
+    }
+  })
+
+  /**
+   * **平台的只读检索必须透传进模块 hooks**（2026-12-10 真因）：以前只转了「供应商就绪」这一个判断，
+   * `searchWeb` 一次都没进来，`releaseSearchAccessFromHooks` 永远走「宿主没给口子」，
+   * 丑牛取证每一条都记 `no-means`、一个检索请求都没发（attempt.elapsed_ms 0~1ms）。
+   * 红证：去掉 bootstrap 里那一行 spread → 第一半红（`expect(hooks.searchWeb).toBe(searchWeb)`）。
+   */
+  it('passes the platform searchWeb into the module hooks, and leaves the key out when deps has none', () => {
+    resetTempDir()
+    const searchWeb = vi.fn(async () => ({ results: [] }))
+    bootServices({ register: vi.fn(), jobRuntime: createJobRuntime(), eventBusRuntime: createEventBusRuntime(),
+      registerProductAgentToolHandler: vi.fn(), registerProductCache: vi.fn(), platformFetch: vi.fn(),
+      searchWeb, getTimeZone: () => 'Asia/Shanghai' })
+    try {
+      expect(getModulePlatformHooks()?.searchWeb).toBe(searchWeb)
+    } finally { resetIntelligenceModuleForTests() }
+
+    resetTempDir()
+    bootServices({ register: vi.fn(), jobRuntime: createJobRuntime(), eventBusRuntime: createEventBusRuntime(),
+      registerProductAgentToolHandler: vi.fn(), registerProductCache: vi.fn(), platformFetch: vi.fn(),
+      getTimeZone: () => 'Asia/Shanghai' })
+    try {
+      // 没给就不带这个键（不要写 undefined 键）。
+      expect(getModulePlatformHooks() === undefined || !('searchWeb' in (getModulePlatformHooks()!))).toBe(true)
+    } finally { resetIntelligenceModuleForTests() }
+  })
+
+  it('hands the analysis timeline the calendar broadcast column, so a broadcast can reach the hall', async () => {
+    // 用户 2026-12-04 20:36：手机上两条丑牛播报，殿上一条都没有。渲染与读口形状早已在 HEAD，
+    // 缺的是装配里这一根线——没有它，`broadcasts` 这一栏永远缺席，殿上永远不会有丑牛。
+    // 空数组＝「这段确实没有播报」，所以这里断言的是**这个键存在**，不是有没有内容。
+    resetTempDir()
+    const registry = createProductIpcRegistry()
+    bootServices({ register: registry.register, jobRuntime: createJobRuntime(), eventBusRuntime: createEventBusRuntime(),
+      registerProductAgentToolHandler: vi.fn(), registerProductCache: vi.fn(), platformFetch: vi.fn(),
+      getTimeZone: () => 'Asia/Shanghai' })
+    try {
+      registry.seal()
+      const page = await registry.invoke('market-intelligence', MARKET_ANALYSIS_IPC_METHODS.listTimeline, {}) as Record<string, unknown>
+      expect(page).toHaveProperty('broadcasts')
+      expect(page.broadcasts).toEqual([])
+    } finally {
       resetIntelligenceModuleForTests()
     }
   })
@@ -399,6 +446,8 @@ describe('market-intelligence product bootstrap', () => {
       .filter((method) => method.startsWith('intelligence.macro.economicCalendar.'))
     expect(macroMethods).toEqual([
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.queryMonth,
+      // 手动触发丑牛播报（用户 2026-12-04）：紧跟月查询注册。
+      MACRO_ECONOMIC_CALENDAR_IPC_METHODS.pushUpcomingToPhone,
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.getEventDetail,
       // AI 解读（R36 #34）：读已有那一份、没有才生成一次；两条一起注册、一起封版。
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.readEventInterpretation,
@@ -419,7 +468,12 @@ describe('market-intelligence product bootstrap', () => {
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.runProviderNow,
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.getProviderHealth,
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.getProviderSchedule,
-      MACRO_ECONOMIC_CALENDAR_IPC_METHODS.testProviderConnection
+      MACRO_ECONOMIC_CALENDAR_IPC_METHODS.testProviderConnection,
+      // 丑牛补采三件（用户 2026-12-10）：注册顺序在末尾，manifest 同源。
+      MACRO_ECONOMIC_CALENDAR_IPC_METHODS.requestCalendarBackfill,
+      MACRO_ECONOMIC_CALENDAR_IPC_METHODS.readCalendarBackfillState,
+      MACRO_ECONOMIC_CALENDAR_IPC_METHODS.readCalendarBackfillDayState,
+      MACRO_ECONOMIC_CALENDAR_IPC_METHODS.requestTodayBackfill
     ])
     expect(manifestMacroMethods).toEqual([
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.getEventDetail,
@@ -429,6 +483,13 @@ describe('market-intelligence product bootstrap', () => {
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.importManualBlsIcs,
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.previewManualBlsIcs,
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.queryMonth,
+      // 丑牛补采三件（用户 2026-12-10）：清单里紧跟月查询。
+      MACRO_ECONOMIC_CALENDAR_IPC_METHODS.readCalendarBackfillState,
+      MACRO_ECONOMIC_CALENDAR_IPC_METHODS.readCalendarBackfillDayState,
+      MACRO_ECONOMIC_CALENDAR_IPC_METHODS.requestCalendarBackfill,
+      MACRO_ECONOMIC_CALENDAR_IPC_METHODS.requestTodayBackfill,
+      // 手动触发丑牛播报（用户 2026-12-04）：与注册顺序同源，紧跟月查询。
+      MACRO_ECONOMIC_CALENDAR_IPC_METHODS.pushUpcomingToPhone,
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.readEventInterpretation,
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.requestEventInterpretation,
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.setReleaseTime,

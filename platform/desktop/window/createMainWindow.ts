@@ -194,6 +194,11 @@ export function createSecureWindowSecurity(input: {
  */
 export type MainWindowOptions = {
   systemPrefersDark?: () => boolean
+  /**
+   * 外链出口：窗口里 `target=_blank` 的 http(s) 链接交给它。
+   * 组合根注入守卫（日志 + 去重 + 上限）；不传时退回直接 `shell.openExternal`（测试/独立使用）。
+   */
+  openExternal?: (url: string) => void
 }
 
 /** 缺省深色来源：`nativeTheme.shouldUseDarkColors`（与 `readWorkspaceContextTheme` 的 system 分支同源）。 */
@@ -210,7 +215,7 @@ export async function createMainWindow(options: MainWindowOptions = {}): Promise
   const systemPrefersDark = options.systemPrefersDark ?? defaultSystemPrefersDark
   const security = createSecureWindowSecurity({
     preload: join(__dirname, MAIN_WINDOW_PRELOAD_PATH),
-    openExternal: (url) => void shell.openExternal(url)
+    openExternal: options.openExternal ?? ((url) => void shell.openExternal(url))
   })
 
   const mainWindow = new BrowserWindow({

@@ -71,6 +71,7 @@ export function buildFundingSignFlipNotificationRequest(
 
   return {
     eventTypeId: EVENT_IDS.signalTriggered,
+    // 同 ETF：角色表没有 `funding-rate` 同名键，不传 `sourceAgentId`，不编角色。
     producerId: FUNDING_PRODUCER_ID,
     signalSeverity: signal.severity,
     // 日内键里不带任何时间（契约 v2.43 §7.4），也不带方向：一个结算点只有一种符号。

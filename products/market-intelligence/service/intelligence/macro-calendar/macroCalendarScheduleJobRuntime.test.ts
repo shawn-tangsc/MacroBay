@@ -1,9 +1,20 @@
+import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it, vi } from 'vitest'
 import { createJobRuntime } from '@platform/jobs'
 import { createJobRunSqliteStore } from '@platform/jobs'
 
 import { macroCalendarTransportPolicy } from './macroCalendarPolicy'
 import { createMacroCalendarScheduleJobRuntime, macroCalendarScheduleJobPolicy } from './macroCalendarScheduleJobRuntime'
+import { ensureCalendarStandardTables, upsertCalendarStandardRow } from './marketCalendarStandardTable'
+import { enqueueWebMetadata } from './marketCalendarWebMetadata'
+
+/** 这些用例靠「到点 / 未过期」判断，写死日期会随时间腐烂：用相对现在的时间。 */
+function dayFromNow(days: number): string {
+  return new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10)
+}
+function hourAgo(): string {
+  return new Date(Date.now() - 3_600_000).toISOString()
+}
 
 describe('macroCalendarScheduleJobRuntime', () => {
   it('covers the full one-provider transport window plus its bounded completion observation margin', () => {
@@ -228,6 +239,130 @@ describe('macroCalendarScheduleJobRuntime', () => {
   })
 })
 
+/**
+ * **「没跑」和「跑了没事可做」必须分得开**（2026-12-10 真机：「取证一次都没跑」查了半天，
+ * 其实是采集一直在失败，两条回补 tick 被静默跳过）。这里钉住两件事：
+ * ① 采集失败 → 记一行 `ticks.skipped`（带 reason 与失败条数），且**只在由跑变不跑那一刻**记一次；
+ * ② 心跳那一行不进这条用例（它一小时一次，靠时间，不靠这一拍）。
+ */
+describe('macroCalendarScheduleJobRuntime: 采集失败也不挡丑牛的取证 tick', () => {
+  /**
+   * 2026-12-10「派了等于没派」的真因：两个取证 tick（共识/官网、时间补齐）被值回补那道
+   * `failures.length === 0` 一起挡着。它们是派小弟上网取证，不读采集结果、也不写值的终态，
+   * 采集失败与它们无关。判据：采集失败 + 队列有条目到点 → 这一拍仍派它（`last_attempt_at` 前进），
+   * 而**值回补照旧不跑**（那道门留给 FRED：断网会被写成「来源没给」的终态）。
+   */
+  it('采集失败 + 取证队列到点 → 仍派；值回补仍不跑', async () => {
+    const database = openRuntimeDatabase()
+    const store = { get: async () => undefined, set: async () => undefined }
+    const runtime = createRuntimeWith(database, store, {
+      releaseValues: { database, readActual: async () => undefined }
+    })
+    const context = (id: string) => ({ jobRunId: id, signal: new AbortController().signal,
+      log: async () => undefined })
+    // 采集那一轮（6 小时作业）：采集失败 → 抛错，且**值回补不跑**。
+    await expect(runtime.handlers.get(macroCalendarScheduleJobPolicy.handlerId)!({}, context('r1')))
+      .rejects.toThrow('Macro calendar schedule run failed.')
+    // 取证那一轮（独立 10 分钟作业）：采集成败与它无关，照派。
+    await runtime.handlers.get(macroCalendarScheduleJobPolicy.webEvidenceHandlerId)!({}, context('r1'))
+    const row = database.prepare(`select status, last_attempt_at, last_result from mi_calendar_web_metadata`).get() as
+      { status: string; last_attempt_at: string | null; last_result: string | null }
+    // 派了：认领时写 running + last_attempt_at，结果按 not-found 回到 pending（一小时后再试）。
+    expect(row.last_attempt_at).not.toBeNull()
+    expect(row.status).toBe('pending')
+    expect(row.last_result).toBe('not-found')
+    // 值回补那道门**没被一起拆掉**：采集失败时它一行日志都不该有（跑过就一定会记这一行）。
+    expect(runtime.logged.filter((line) => line.event === 'macro-calendar.release-value-backfill')).toHaveLength(0)
+    expect(runtime.readActual).not.toHaveBeenCalled()
+    runtime.dispose()
+  })
+
+  it('同一拍仍只派一条：两条都到点，也只认领一条', async () => {
+    const database = openRuntimeDatabase()
+    enqueueWebMetadata(database, [{ eventKey: `US|US.MORTGAGE_RATE_15Y|2026-12|${dayFromNow(3)}`,
+      field: 'release-time', metricKey: 'US.MORTGAGE_RATE_15Y', status: 'pending', attempts: 0,
+      nextAttemptAt: hourAgo(), enqueuedAt: hourAgo() }])
+    const runtime = createRuntimeWith(database, { get: async () => undefined, set: async () => undefined }, {})
+    const handler = runtime.handlers.get(macroCalendarScheduleJobPolicy.webEvidenceHandlerId)!
+    await handler({}, { jobRunId: 'r1', signal: new AbortController().signal, log: async () => undefined })
+    expect((database.prepare(`select count(*) n from mi_calendar_web_metadata where last_attempt_at is not null`).get() as
+      { n: number }).n).toBe(1)
+    runtime.dispose()
+  })
+})
+
+describe('macroCalendarScheduleJobRuntime: 取证独立一拍（10 分钟）', () => {
+  it('取证有自己的定义与 10 分钟节拍，采集那一轮不再跑它', async () => {
+    expect(macroCalendarScheduleJobPolicy.webEvidenceIntervalMs).toBe(10 * 60 * 1_000)
+    expect(macroCalendarScheduleJobPolicy.webEvidenceIntervalDefinitionId)
+      .not.toBe(macroCalendarScheduleJobPolicy.intervalDefinitionId)
+  })
+
+  it('初始化时两个定义都排期，关闭时两个都撤', async () => {
+    const runtime = createHarness(['macro-calendar-fed'])
+    await runtime.service.initialize()
+    expect(runtime.setSchedule).toHaveBeenCalledWith(expect.objectContaining({
+      id: macroCalendarScheduleJobPolicy.webEvidenceIntervalDefinitionId,
+      handlerId: macroCalendarScheduleJobPolicy.webEvidenceHandlerId,
+      trigger: { kind: 'interval', intervalMs: 10 * 60 * 1_000, anchor: 'lastComplete' }
+    }))
+    runtime.service.dispose()
+    expect(runtime.removeSchedule).toHaveBeenCalledWith(macroCalendarScheduleJobPolicy.intervalDefinitionId)
+    expect(runtime.removeSchedule).toHaveBeenCalledWith(macroCalendarScheduleJobPolicy.webEvidenceIntervalDefinitionId)
+  })
+})
+
+/**
+ * 采集失败的一轮：health 报 `failed`（→ `failures.length > 0`），这正是真机上那 6 条
+ * `collectSource failed-terminal` 的形状。
+ */
+function createRuntimeWith(
+  database: DatabaseSync,
+  store: { get: () => Promise<undefined>; set: () => Promise<undefined> },
+  extra: Readonly<{ releaseValues?: Readonly<{ database: DatabaseSync
+    readActual: (metricKey: string, periodKey: string) => Promise<string | undefined> }> }>
+) {
+  const handlers = new Map<string, (payload: unknown, context: {
+    jobRunId: string; signal: AbortSignal; log: (line: unknown) => Promise<void> }) => Promise<void>>()
+  const readActual = vi.fn(async (_metricKey: string, _periodKey: string) => undefined)
+  const logged: Array<Record<string, unknown>> = []
+  const runtime = createMacroCalendarScheduleJobRuntime({
+    jobRuntime: {
+      registerHandler: (id: string, handler: never) => handlers.set(id, handler as never),
+      setSchedule: () => undefined, removeSchedule: () => undefined,
+      enqueueStartup: async () => ({ id: 'startup-run' }), enqueueDefinition: async () => ({ id: 'x' }),
+      getRun: () => undefined
+    } as never,
+    profiles: { list: async () => [{ providerId: 'macro-calendar-fed', enabled: true }] } as never,
+    health: { collectAndUpdateHealth: async ({ descriptorId }: { descriptorId: string }) => ({
+      providerId: 'macro-calendar-fed', descriptorId, state: 'updated', healthStatus: 'failed',
+      consecutiveFailures: 1
+    }) } as never,
+    ...(extra.releaseValues === undefined ? {} : {
+      releaseValues: { database: extra.releaseValues.database, readActual } }),
+    webMetadata: { database, store: store as never, askAnalyst: async () => ({ kind: 'not-found' as const }) },
+    log: (level, event, fields) => { logged.push({ level, event, ...(fields ?? {}) }) }
+  })
+  return { runtime, handlers, readActual, logged, dispose: () => runtime.dispose() }
+}
+
+/** 一条今天到点的日期型事件 + 一条到点的取证队列行（`next_attempt_at` 在过去）。 */
+function openRuntimeDatabase(): DatabaseSync {
+  const database = new DatabaseSync(':memory:')
+  ensureCalendarStandardTables(database)
+  upsertCalendarStandardRow(database, {
+    countryCode: 'US', metricKey: 'US.MORTGAGE_RATE_15Y', periodKey: '2026-12', scheduledDate: dayFromNow(3),
+    firstScheduledDate: dayFromNow(3), timePrecision: 'date', status: 'scheduled', valuesJson: '{}',
+    valueState: 'missing', identityKind: 'code', sourceProviderId: 'macro-calendar-narwhal-economic-data',
+    sourceEventId: 'mortgage', parserVersion: 'v1', observedAt: hourAgo(),
+    firstSeenAt: hourAgo(), eventType: 'economic-indicator'
+  })
+  enqueueWebMetadata(database, [{ eventKey: `US|US.MORTGAGE_RATE_15Y|2026-12|${dayFromNow(3)}`,
+    field: 'official-source', metricKey: 'US.MORTGAGE_RATE_15Y', status: 'pending', attempts: 0,
+    nextAttemptAt: hourAgo(), enqueuedAt: hourAgo() }])
+  return database
+}
+
 function createHarness(
   enabledProviderIds: string[],
   healthError?: Error,
@@ -270,3 +405,35 @@ function createHarness(
     handlers, setSchedule, removeSchedule, enqueueStartup, enqueueDefinition, getRun, collectAndUpdateHealth
   }
 }
+
+
+/**
+ * 手动跑一拍（用户 2026-12-15：殿上「立即分析」下拉里丑牛四个任务的测试按钮）。
+ *
+ * 判据只有一条：**跑的是同一实现**。所以这里断言的是「那一拍真的派了那条待办」，
+ * 而不是另造一个「手动版」函数——两边一旦分叉，读者点出来的结果与定时跑出来的就不一样了。
+ */
+describe('手动跑一拍：与定时那一拍同一实现', () => {
+  it('网上取证：跑一拍派出去的就是队列里那条待办（同一实现、同一条日志）', async () => {
+    const database = openRuntimeDatabase()
+    const h = createRuntimeWith(database, { get: async () => undefined, set: async () => undefined }, {})
+    const outcome = await h.runtime.runWebEvidenceNow()
+    expect(outcome.dispatched).toBe(1)
+    expect(h.logged.some(line => line.event === 'macro-calendar.web-metadata.tick')).toBe(true)
+    h.dispose()
+  })
+
+  it('值回补：没接取数口就是 undefined，不伪造成「扫了 0 条」', async () => {
+    const database = openRuntimeDatabase()
+    const h = createRuntimeWith(database, { get: async () => undefined, set: async () => undefined }, {})
+    await expect(h.runtime.runReleaseValueBackfillNow()).resolves.toBeUndefined()
+    h.dispose()
+  })
+
+  it('关掉之后不再造新的一轮（与作业同一个开关）', async () => {
+    const database = openRuntimeDatabase()
+    const h = createRuntimeWith(database, { get: async () => undefined, set: async () => undefined }, {})
+    h.dispose()
+    await expect(h.runtime.runWebEvidenceNow()).resolves.toEqual({ enqueued: 0, expired: 0, dispatched: 0 })
+  })
+})

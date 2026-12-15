@@ -4,6 +4,8 @@ import { readFile } from 'node:fs/promises'
 import type { JobRuntime, ManagedWorkerRuntime } from '@platform/jobs'
 import { createManagedWorkerRuntime } from '@platform/jobs'
 import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@platform/notifications/contracts/notificationSubmitContracts'
+import { registerAlarmCascadePairs } from '@platform/notifications/runtime/notificationAlarmCascade'
+import { SOURCE_ALARM_CASCADE_PAIRS } from '../../contracts/notificationEventKeys'
 import type { DailyBriefingLocale } from '../../contracts/dailyBriefing'
 import { createStructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
 import { firstReboundSingletonHook } from './intelligenceModuleHooks'
@@ -21,13 +23,13 @@ import { createSourceProfileStore } from './application/sourceProfileStore'
 import { createNewsSentimentSettingsStore } from './news-sentiment/newsSentimentSettingsStore'
 import { createNewsSentimentSqliteStore } from './news-sentiment/newsSentimentStore'
 import { createNewsSentimentEnrichmentService } from './news-sentiment/newsSentimentEnrichmentService'
-import { createNewsSentimentScoringService, newsPushLedgerPolicy } from './news-sentiment/newsSentimentScoringService'
+import { createNewsSentimentScoringService } from './news-sentiment/newsSentimentScoringService'
 import { createNewsSentimentQuery } from './news-sentiment/newsSentimentQuery'
-import { createNewsSentimentBodyTranslationService } from './news-sentiment/newsSentimentBodyTranslation'
-import { createBriefingPosterRuntime } from './daily-briefing/briefingPosterRuntime'
+import { createBriefingPosterRuntimeWithWorkLog } from './daily-briefing/briefingPosterRuntime'
 import { createDailyBriefingSource } from './daily-briefing/dailyBriefingSource'
 import { unavailableNewsQuery } from './daily-briefing/dailyBriefingNewsFallback'
 import { createDailyBriefingService, createDailyBriefReadinessFor, type DailyBriefingService } from './daily-briefing/dailyBriefingService'
+import type { readBriefingTimeline } from './daily-briefing/dailyBriefingTimelineProjection'
 import { macroWebReadFromHooks } from './webSearchProductHooks'
 import { briefingNotificationPorts, createBriefingCalendarCommands, type BriefingCalendarRefresh } from './daily-briefing/briefingPorts'
 import { currentBriefMarketBackfill } from './daily-briefing/dailyBriefMarketBackfill'
@@ -41,8 +43,12 @@ import { applyDailyBriefingSchedules } from './jobs/registerDailyBriefingJob'
 import { wireDailyBriefingJobs } from './daily-briefing/dailyBriefingJobs'
 import type { BriefingPeriodsEditor } from './daily-briefing/dailyBriefingPeriodsSource'
 import { createDailyBriefSessionLinkStore } from './daily-briefing/dailyBriefSessionLinks'
-import { createDailyBriefEditorSessionPort, findLatestBriefingSessionId } from './daily-briefing/dailyBriefEditorSessionPort'
-import { createDailyBriefAgentRunner } from './daily-briefing/dailyBriefAgentRunner'
+import { createDailyBriefRunnerForRuntime } from './daily-briefing/dailyBriefRunnerWiring'
+import { DSH_AUTHOR_ZODIAC_KEYS, registerDshAnalysisAuthorForRole } from './analysis/analysisDshAuthors'
+import { createManualMacroReadsFor, type ManualMacroReads } from './jobs/manualMacroRead'
+import { createPolicyPathContextRead } from './policyPathQueryWiring'
+import { randomUUID } from 'node:crypto'
+import { resolveDshRuntimeForRole } from './analysis/analysisDshRuntime'
 import { resolveBriefingRunAllowedTools } from './daily-briefing/dailyBriefAgentAllowedTools'
 import { createDailyBriefBackfillExecutor } from './public-query/dailyBriefBackfill'
 import { createEtfHistoryAsOf } from './public-query/etfHistoryAsOf'
@@ -111,7 +117,6 @@ export type IntelligenceModule = {
     enrichment?: ReturnType<typeof createNewsSentimentEnrichmentService>
     scoring?: ReturnType<typeof createNewsSentimentScoringService>
     query?: ReturnType<typeof createNewsSentimentQuery>
-    bodyTranslation?: ReturnType<typeof createNewsSentimentBodyTranslationService>
     settings: {
       get: () => Promise<NewsSentimentSettingsView>
       save: (patch: Partial<NewsSentimentSettings>) => Promise<NewsSentimentSettingsView>
@@ -126,7 +131,7 @@ export type IntelligenceModule = {
   replayService: ReturnType<typeof createIntelligenceReplayService>
   archiveService: ReturnType<typeof createIntelligenceArchiveService>
   publicQueryService: ReturnType<typeof createMarketIntelligencePublicQueryService>
-  dailyBriefingService: DailyBriefingService
+  dailyBriefingService: DailyBriefingService; dailyBriefingTimelinePorts: Parameters<typeof readBriefingTimeline>[0] | Record<string, never>
   deleteDailyBriefingPeriod: DailyBriefingPeriodDeletion
   /**
    * The reader's period store behind the runtime's list — the same instance, so the settings
@@ -164,6 +169,8 @@ export type IntelligenceModule = {
     requestJsonBody: typeof requestZeroXRouterCalendarJsonBody
   }
   marketAnalysisRuntime: MarketAnalysisRuntime
+  /** 宏观抽屉两个动作的服务层（常驻组、输入前置、按 runId 推送）。 */
+  manualMacroReads: ManualMacroReads
   /** The credentialed macro-market series (synthetic dollar, gold, offshore yuan, stablecoin peg). */
   /**
    * 带凭据的取文通道（key 由模块内部的 profile/credential 存储解析，**永远不出模块**）。
@@ -210,6 +217,8 @@ export function getIntelligenceModule(
   }
   if (!platformHooks) throw new Error('intelligence-module-hooks-required')
   setModulePlatformHooks(platformHooks)
+  // 来源两条报警的根源—从属：装配期登记一次（平台只认自己命名的对，产品事件对由产品注册）。
+  registerAlarmCascadePairs(SOURCE_ALARM_CASCADE_PAIRS)
 
   {
     // 局部入参已在上面的 `if (!platformHooks) throw` 之后收窄；状态里那份给 `shellTimeZone` 等只读口用。
@@ -221,6 +230,7 @@ export function getIntelligenceModule(
       getAppLanguage,
       timeZone: shellTimeZone,
       ...(hooks?.eventBusRuntime === undefined ? {} : { eventBusRuntime: hooks.eventBusRuntime }), ...(hooks?.submitNotification === undefined ? {} : { submitNotification: hooks.submitNotification }),
+      ...(hooks?.clearAlarmByIdentity === undefined ? {} : { clearAlarmByIdentity: hooks.clearAlarmByIdentity }),
       ...(hooks?.log === undefined ? {} : { log: hooks.log })
     })
     /* 名字在这里解构出来：下文近百处引用一个字没改。 */
@@ -269,17 +279,17 @@ export function getIntelligenceModule(
     const newsSentiment = createIntelligenceNewsSentiment({
       dataDir,
       pipeline,
-      translationService,
-      translationStorage,
       structuredModelInvocation,
-      getAppLanguage,
       profileStore,
-      hooks
+      hooks,
+      ...(hooks.readPlatformPage === undefined ? {} : { readPlatformPage: hooks.readPlatformPage }),
+      jobRuntime
     })
     /* 表面读它；重建与作业依赖都在 M5 那个工厂里消费整份。 */
     const { newsSentimentExposure } = newsSentiment
     const runtimes = createIntelligenceRuntimes({
       jobRuntime,
+      ...(hooks.recordDragonHall === undefined ? {} : { recordDragonHall: hooks.recordDragonHall }),
       dataDir,
       timeZone: shellTimeZone,
       getAppLanguage,
@@ -304,6 +314,11 @@ export function getIntelligenceModule(
     })
     /* 名字在这里解构出来：表面与启动链引用一个字没改。 */
     const { archiveService, replayService, publicQueryService, marketAnalysisRuntime, sourcesService, modelNetworkReadiness } = runtimes
+    /* VIX 那条线的只读读取器（用户 2026-12-13）：宏观库日频 series 最近 60 天，卡片自己按窗口裁。 */
+    publicQueryService.setVixRecentReader(() => [...macroMarketStore.series('vix', Date.now() - 60 * 86_400_000, Date.now())].reverse())
+    const manualMacroReads = createManualMacroReadsFor({ runtime: marketAnalysisRuntime, now: () => new Date().toISOString(), idFactory: () => randomUUID(),
+      queryMacroRatesSnapshot: () => publicQueryService.queryMacroRatesSnapshot(),
+      queryPolicyPath: (asOf: string) => publicQueryService.queryPolicyPath({ asOf }) })
     const startup = createIntelligenceStartup({
       jobRuntime,
       dataDir,
@@ -381,17 +396,21 @@ export function getIntelligenceModule(
       ai: dailyBriefingAiSettings,
       language: dailyBriefingLanguageSettings
     })
-    const dailyBriefSessionPort = hooks?.createAgentSession && hooks.sendAgentMessage && hooks.appendAgentSessionMessages && hooks.updateAgentSession && hooks.deleteAgentSessions
-      ? createDailyBriefEditorSessionPort({
-        links: dailyBriefSessionLinks,
-        createSession: hooks.createAgentSession,
-        ...(hooks.findAgentSessionByAutomationRef ? { findAgentSessionByAutomationRef: hooks.findAgentSessionByAutomationRef } : {}),
-        send: hooks.sendAgentMessage,
-        cancelAgentSession: hooks.cancelAgentSession,
+    const dailyBriefAgentRunner = createDailyBriefRunnerForRuntime()
+    // 已切模块：定时盘口由酉鸡写、日历发布与国债/利率路径由辰龙写、重点舆情由申猴写
+    // （2026-12-07 补上；其余模块按顺序逐个登记，不批量切）。
+    // 每个角色各一枚作者、各解各的运行时：登记点里写死一个触发键会让别的角色署错名（2026-12-06）。
+    for (const zodiacKey of DSH_AUTHOR_ZODIAC_KEYS) {
+      registerDshAnalysisAuthorForRole({
+        zodiacKey,
+        timeoutMs: 600_000,
+        resolveRuntime: async (role) => {
+          const runtime = await resolveDshRuntimeForRole(role.agentId)
+          return runtime === undefined ? undefined : { port: runtime.port, botId: runtime.botId }
+        }
       })
-      : undefined
-    const dailyBriefAgentRunner = dailyBriefSessionPort ? createDailyBriefAgentRunner({ port: dailyBriefSessionPort, agentId: 'daily-brief-editor' }) : undefined
-    const { store: dailyBriefingStore, renderPoster: briefingRenderPoster } = createBriefingPosterRuntime({ databasePath: join(dataDir, 'daily-briefings.sqlite'), posterDirectory: join(dataDir, 'briefing-posters'), ...(hooks.captureBriefingPoster === undefined ? {} : { capture: hooks.captureBriefingPoster }) }) // 海报：文件、海报表、取图口、出图生产者一处装好
+    }
+    const { store: dailyBriefingStore, renderPoster: briefingRenderPoster } = createBriefingPosterRuntimeWithWorkLog({ databasePath: join(dataDir, 'daily-briefings.sqlite'), posterDirectory: join(dataDir, 'briefing-posters'), ...(hooks.captureBriefingPoster === undefined ? {} : { capture: hooks.captureBriefingPoster }), workLogWrites: marketAnalysisRuntime.repository.workLogWrites }) // 海报：文件、海报表、取图口、出图生产者一处装好；十二生肖殿 W4 在同一个包装里（跨库事后补）
     const isSourceEnabled = async (sourceId: string): Promise<boolean | undefined> => {
       try {
         return (await profileStore.resolveProfile(sourceId)).enabled
@@ -521,12 +540,7 @@ export function getIntelligenceModule(
       agentAllowedTools: () => resolveBriefingRunAllowedTools({
         getView: () => dailyBriefingAiSettings.getView(),
         ...(hooks?.isWebSearchProviderReady ? { isWebSearchProviderReady: hooks.isWebSearchProviderReady } : {})
-      }),
-      // E9「打开会话」：会话 id 只走这一条查找（身份是期 × 语言），列表只消费它的返回值。
-      sessionIdOf: (input) => findLatestBriefingSessionId({
-        ...(hooks?.findAgentSessionByAutomationRef ? { findAgentSessionByAutomationRef: hooks.findAgentSessionByAutomationRef } : {}),
-        ...(hooks?.log ? { log: hooks.log } : {})
-      }, { agentId: 'daily-brief-editor', editionDate: input.date, periodId: input.periodId, locale: input.locale })
+      })
     })
     // The deterministic pass runs once per module start, after the default sources exist and the
     // source runtime is up: a fresh install would otherwise look as if every source were switched
@@ -562,8 +576,8 @@ export function getIntelligenceModule(
       translationService,
       newsSentiment: newsSentimentExposure,
       sourcesService,
-      publicQueryService,
-      dailyBriefingService, briefingPeriods: briefingPeriodsSource.editor, deleteDailyBriefingPeriod: createDailyBriefingPeriodDeletion({ store: dailyBriefingStore, links: dailyBriefSessionLinks,
+      publicQueryService, dailyBriefingService,
+      briefingPeriods: briefingPeriodsSource.editor, dailyBriefingTimelinePorts: { ...(dailyBriefingStore.listPeriodRuns ? { listPeriodRuns: dailyBriefingStore.listPeriodRuns.bind(dailyBriefingStore) } : {}), ...(dailyBriefingStore.listAttempts ? { listAttempts: dailyBriefingStore.listAttempts.bind(dailyBriefingStore) } : {}), ...(dailyBriefingStore.list ? { list: dailyBriefingStore.list.bind(dailyBriefingStore) } : {}) }, deleteDailyBriefingPeriod: createDailyBriefingPeriodDeletion({ store: dailyBriefingStore, links: dailyBriefSessionLinks,
         ...(hooks?.deleteAgentSessions ? { deleteAgentSessions: hooks.deleteAgentSessions } : {}) }),
       dailyBriefFactEnsure,
       dailyBriefingAiSettings: dailyBriefingSettings,
@@ -583,6 +597,7 @@ export function getIntelligenceModule(
         requestJsonBody: requestZeroXRouterCalendarJsonBody
       },
       marketAnalysisRuntime,
+      manualMacroReads,
       fetchText,
     macroMarket,
       // One reader for the source's own switch and credential, built from the same profile and
@@ -595,21 +610,12 @@ export function getIntelligenceModule(
       macroMarketLive, structuredModelInvocation, dashboardFeedStatus,
       setPolicyPathQuery: (query: PolicyPathQueryService) => {
         briefingPolicyPathQuery = query
-        // The analysis reads through the public query service, not the briefing's direct handle.
-        // The wrapper owns the one thing the direct handle cannot know: whether the reader has the
-        // source switched on. A disabled source answers `disabled`, so the analysis neither leaks
-        // stale odds nor reports a gap the reader chose to hide.
+        // 包装的判据搬在 `policyPathQueryWiring`（源关掉回答 disabled），这里只绑一次。
         publicQueryService.setPolicyPathQuery({
-          read: async ({ asOf }) => {
-            try {
-              const profile = await profileStore.resolveProfile('policy-path-market')
-              if (!profile.enabled) return { state: 'disabled' as const }
-              const reading = query.read({ asOf })
-              return reading ? { state: 'available' as const, reading } : { state: 'unavailable' as const }
-            } catch {
-              return { state: 'unavailable' as const }
-            }
-          }
+          read: createPolicyPathContextRead({
+            query,
+            isSourceEnabled: async () => (await profileStore.resolveProfile('policy-path-market')).enabled
+          })
         })
       },
       bindBriefingCalendarRefresh: briefingCalendar.bind,

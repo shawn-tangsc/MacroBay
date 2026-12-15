@@ -236,12 +236,13 @@ describe('cross-asset Nasdaq 100 row, as rendered', () => {
       expect(page.host.querySelector('[data-index-proxy="true"]')).toBeNull()
       // The last closed bar is still the row's value.
       expect(page.host.querySelector('[data-asset-price="index"]')?.textContent).toBe('25077.00')
-      // 收盘后分析瞬时那一桶没有收盘：窗口**回退到库里最近一根完整的桶**，短窗口照常有数；
-      // 只有回看端真的没有收盘对的 24h/7d 仍是 `—`，并且那句说明与「本次还没落库」不同。
-      for (const window of ['15m', '1h'] as const) {
-        expect(cell(page.host, window).textContent, window).toMatch(/[0-9]/)
+      // 休市后（最后读数比这条腿的节律旧很多）：15m/1h/24h 一律 `—`，不拿旧 K 算出来的涨跌当现状
+      // （用户 2026-12-12）。「最新」格仍保留最后一根收盘价，休市标签照旧。
+      for (const window of ['15m', '1h', '24h'] as const) {
+        expect(cell(page.host, window).textContent, window).toBe(text.windowNoData)
+        expect(cell(page.host, window).getAttribute('data-window-reason'), window).toBe('stale')
       }
-      for (const window of ['24h', '7d'] as const) {
+      for (const window of ['7d'] as const) {
         expect(cell(page.host, window).textContent, window).toBe(text.windowNoData)
         expect(cell(page.host, window).getAttribute('data-window-reason'), window).toBe('missing')
         expect(cell(page.host, window).getAttribute('aria-label'), window).toBe(text.windowNoPair)
@@ -310,7 +311,7 @@ describe('市场状态表的三态粒度（界面设计 2026-11-11）', () => {
   const ALL_ROWS = ['index', 'btc', 'eth', 'dxy', 'gold'] as const
   /** 标题右边那颗「补数据」按钮（同屏只许有一处）。 */
   const titleAction = (host: HTMLElement): HTMLButtonElement | undefined =>
-    [...host.querySelectorAll<HTMLButtonElement>('.mi-cross-asset__quote-heading button')]
+    [...host.querySelectorAll<HTMLButtonElement>('.mi-cross-asset__header button')]
       .find(button => ['启用数据', '再试一次', '去启用', '更新历史'].includes(button.textContent ?? ''))
   const allActions = (host: HTMLElement): string[] =>
     [...host.querySelectorAll('button')]
@@ -385,7 +386,7 @@ describe('标题右边那颗按钮：这一张卡唯一的「补数据」入口�
     })
     try {
       expect(allActions(page.host)).toEqual(['启用数据'])
-      const button = [...page.host.querySelectorAll<HTMLButtonElement>('.mi-cross-asset__quote-heading button')]
+      const button = [...page.host.querySelectorAll<HTMLButtonElement>('.mi-cross-asset__header button')]
         .find(candidate => candidate.textContent === '启用数据')!
       await act(async () => button.click())
       expect(onEnableData).toHaveBeenCalledTimes(1)
@@ -402,7 +403,7 @@ describe('标题右边那颗按钮：这一张卡唯一的「补数据」入口�
     })
     try {
       expect(allActions(page.host)).toEqual(['再试一次'])
-      const button = [...page.host.querySelectorAll<HTMLButtonElement>('.mi-cross-asset__quote-heading button')]
+      const button = [...page.host.querySelectorAll<HTMLButtonElement>('.mi-cross-asset__header button')]
         .find(candidate => candidate.textContent === '再试一次')!
       await act(async () => button.click())
       // 没配好的入口不被误触，走的是 `view.refresh()` 那条。
@@ -483,7 +484,7 @@ describe('图例要回答这一段的数据怎么了（用户 2026-11-16）', ()
       expect(text.lineNoComparableDataReason).not.toMatch(/K 线|要求|绘制|渲染|画/)
       // 原因在图标题那颗 ⓘ 的浮层里（点开才渲染），图例里不再铺解释。
       expect(noData?.textContent).not.toContain(text.lineNoComparableDataReason)
-      const hint = page.host.querySelector<HTMLButtonElement>('.mi-cross-asset__chart-toolbar button[aria-label]')!
+      const hint = page.host.querySelector<HTMLButtonElement>('.mi-cross-asset__header-right button[aria-label]')!
       await act(async () => hint.click())
       expect(document.body.textContent).toContain(text.lineNoComparableDataReason)
     } finally { await page.unmount() }
@@ -513,7 +514,7 @@ describe('图例要回答这一段的数据怎么了（用户 2026-11-16）', ()
         .toEqual(['QQQ', 'BTC', 'ETH'])
       // 黄金这一腿没有曲线，图例里根本没有它，所以也不会被标成「本段无数据」。
       expect(page.host.querySelector('.mi-cross-asset__legend [data-asset="gold"]')).toBeNull()
-      const hint = page.host.querySelector<HTMLButtonElement>('.mi-cross-asset__chart-toolbar button[aria-label]')!
+      const hint = page.host.querySelector<HTMLButtonElement>('.mi-cross-asset__header-right button[aria-label]')!
       await act(async () => hint.click())
       expect(document.body.textContent).toContain(text.lineNoComparableDataReason)
     } finally { await page.unmount() }
@@ -543,7 +544,7 @@ describe('图例要回答这一段的数据怎么了（用户 2026-11-16）', ()
       expect(row.querySelector('[data-asset-return]')).toBeNull()
       expect(row.querySelector('button[aria-label]')).toBeNull()
       // 原因只在 ⓘ 里说一次。
-      const hint = page.host.querySelector<HTMLButtonElement>('.mi-cross-asset__chart-toolbar button[aria-label]')!
+      const hint = page.host.querySelector<HTMLButtonElement>('.mi-cross-asset__header-right button[aria-label]')!
       await act(async () => hint.click())
       expect(document.body.textContent).toContain('供应商当前套餐不提供这个品种，最近一次收盘 2026-07-17 21:55:00 GMT')
       expect(document.body.textContent).not.toContain(text.lineNoComparableDataReason)

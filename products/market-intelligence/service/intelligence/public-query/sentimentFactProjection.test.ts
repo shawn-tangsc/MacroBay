@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 
-import type { OptionSkewCardSection, FearGreedSnapshotResult } from '../../../contracts/intelligenceQueryContracts'
+import type { FearGreedCardSection, OptionSkewCardSection, FearGreedSnapshotResult } from '../../../contracts/intelligenceQueryContracts'
+import { resolveFearGreedSnapshotBucket } from '../../../contracts/intelligenceQueryContracts'
 import { MARKET_ANALYSIS_CONTEXT_CAVEATS } from '../../../contracts/marketAnalysisContracts'
 import type { AgentFact, AnalysisDomain } from '../../../contracts/marketAnalysisContracts'
 import type { MarketAnalysisDomainObservation } from './domainObservationMerge'
@@ -29,18 +30,46 @@ const skew = (overrides: Partial<Extract<OptionSkewCardSection, { state: 'availa
   ...overrides
 })
 
-function project(input: Readonly<{ index?: FearGreedSnapshotResult; optionSkew?: OptionSkewCardSection }>) {
+/**
+ * 指数那一半（含日序列）：`scores` 最新在前，档位由 `resolveFearGreedSnapshotBucket` 算，
+ * 不在这里手写第二份边界——用例只负责造分数。
+ */
+function indexSeries(
+  scores: readonly number[],
+  options: Readonly<{ startDay?: string; percentile?: { value: number; basisDays: number; from: string; to: string } }> = {}
+): FearGreedCardSection {
+  const start = Date.parse(`${options.startDay ?? DAY}T00:00:00.000Z`)
+  const points = scores.map((score, index) => {
+    const day = new Date(start - index * 86_400_000).toISOString().slice(0, 10)
+    return { day, observedAt: dayInstant(day), score, bucket: resolveFearGreedSnapshotBucket(score)! }
+  })
+  return {
+    state: 'available', score: scores[0]!, bucket: resolveFearGreedSnapshotBucket(scores[0]!)!,
+    observedAt: points[0]!.observedAt, latestDay: points[0]!.day, daysAgo: 1, stale: false,
+    seriesStart: points[points.length - 1]!.day, points,
+    ...(options.percentile === undefined ? {} : { percentile: options.percentile })
+  }
+}
+
+function project(input: Readonly<{
+  index?: FearGreedSnapshotResult
+  series?: FearGreedCardSection
+  optionSkew?: OptionSkewCardSection
+}>) {
   const facts: AgentFact[] = []
   const caveats = new Set<string>()
   const observations: Partial<Record<AnalysisDomain, MarketAnalysisDomainObservation>> = {}
-  projectSentiment(input.index, input.optionSkew, undefined, AS_OF, facts, caveats, observations)
+  projectSentiment(input.index, input.series, input.optionSkew, undefined, AS_OF, facts, caveats, observations)
   return { facts, caveats, observations }
 }
 
 it('projects both legs of the sentiment domain, each as its own fact', () => {
-  const { facts, caveats, observations } = project({ index: greed(), optionSkew: skew() })
+  // 序列在窗口内换过档（29、28 是 fear，20 是 extreme-fear）：档内天数是 2，没到窗口边界。
+  const { facts, caveats, observations } = project({ index: greed(), series: indexSeries([29, 28, 20]), optionSkew: skew() })
   expect(facts.map(fact => fact.metric)).toEqual([
-    'fear-greed-index', 'option-skew-risk-reversal-points', 'option-skew-coverage-days', 'option-skew-change-5d-points'
+    'fear-greed-index', 'fear-greed-band', 'fear-greed-previous-band', 'fear-greed-change-points',
+    'fear-greed-band-streak-days',
+    'option-skew-risk-reversal-points', 'option-skew-coverage-days', 'option-skew-change-5d-points'
   ])
   const latest = facts.find(fact => fact.metric === 'option-skew-risk-reversal-points')
   expect(latest).toMatchObject({
@@ -53,7 +82,7 @@ it('projects both legs of the sentiment domain, each as its own fact', () => {
   expect(facts.find(fact => fact.metric === 'option-skew-change-5d-points')?.value).toBe(8)
   // 夹具只有 5 个非空日桶：覆盖率缺口是**这条用例的预期**，不是噪声。
   expect([...caveats]).toEqual([MARKET_ANALYSIS_CONTEXT_CAVEATS.optionSkewCoverageShort])
-  expect(observations.sentiment).toMatchObject({ queryState: 'available', factCount: 4 })
+  expect(observations.sentiment).toMatchObject({ queryState: 'available', factCount: 8 })
 })
 
 /**
@@ -134,3 +163,110 @@ it('reports the domain unavailable only when nothing could be read at all', () =
   expect(facts).toEqual([])
   expect(observations.sentiment).toMatchObject({ queryState: 'unavailable', factCount: 0 })
 })
+
+/**
+ * 指数的「水平与时间结构」（用户 2026-12-07 定的四层读法第 1、2 层）。
+ *
+ * 四个来源：档位由 `resolveFearGreedSnapshotBucket` 给，变化是 `points[0]-points[1]`，
+ * 档内天数是同一档的连续读数，分位复用卡片那条 `computeFearGreedPercentile`。
+ */
+it('names the band, the previous band, the change and the streak instead of leaving the model to divide 24/49/50/74 itself', () => {
+  const { facts } = project({ index: greed({ score: 29 }), series: indexSeries([29, 22, 21, 23, 24]), optionSkew: skew() })
+  expect(facts.find(fact => fact.metric === 'fear-greed-band')).toMatchObject({ value: 'fear', unit: null, domain: 'sentiment', subject: 'market' })
+  // 29 是 fear（≤49），22 是 extreme-fear（≤24）：昨天已经在极恐档了。
+  expect(facts.find(fact => fact.metric === 'fear-greed-previous-band')?.value).toBe('extreme-fear')
+  // 29 − 22 = 7 点，整点，不是按档位算出来的别的数。
+  // 单位是 `points`（带符号）：用 `score` 只在下行时看得见负号。
+  expect(facts.find(fact => fact.metric === 'fear-greed-change-points')).toMatchObject({ value: 7, unit: 'points' })
+  // 今天才从极恐回到恐惧档：换档当天归 1，不是「一进这一档就算第 0 天」。
+  expect(facts.find(fact => fact.metric === 'fear-greed-band-streak-days')?.value).toBe(1)
+})
+
+it('counts the streak back to the day the band changed, and to 1 on a change day', () => {
+  // 今天 29 是 fear、昨天 20 是 extreme-fear：换档当天归 1，不是 2。
+  const changed = factsOf([29, 20, 20])
+  expect(changed.find(fact => fact.metric === 'fear-greed-band')?.value).toBe('fear')
+  expect(changed.find(fact => fact.metric === 'fear-greed-band-streak-days')?.value).toBe(1)
+
+  // 两个读数都在 fear（29、28），再往前 20 换档：档内连续 2 个读数。
+  expect(factsOf([29, 28, 20]).find(fact => fact.metric === 'fear-greed-band-streak-days')?.value).toBe(2)
+
+  // 连续三个读数都在 extreme-fear：第 3 天。
+  expect(factsOf([15, 12, 11]).find(fact => fact.metric === 'fear-greed-band-streak-days')?.value).toBe(3)
+})
+
+it('reads the percentile the card already computed, on the real shape where points only cover the 30-day window', () => {
+  // 产线上的形状就是这一条：`points` 只有 30 天（卡片按窗口过滤过），分位由卡片用**全序列**算好、
+  // 作为 section 的 `percentile` 一起回来。快照照它念，不重算——重算必然因基数不足恒不出。
+  const thirty = Array.from({ length: 30 }, (_, index) => (index === 0 ? 29 : 20 + index))
+  const withPercentile = project({
+    index: greed({ score: 29 }),
+    series: indexSeries(thirty, { percentile: { value: 87, basisDays: 344, from: '2025-12-01', to: DAY } }),
+    optionSkew: skew()
+  }).facts
+  expect(withPercentile.find(fact => fact.metric === 'fear-greed-percentile')).toMatchObject({ value: 87, unit: 'percent' })
+  expect(withPercentile.find(fact => fact.metric === 'fear-greed-percentile-basis-days')?.value).toBe(344)
+})
+
+it('carries no percentile at all when the card could not compute one — and never a zero', () => {
+  // 卡片没给（基数不足）：两条都不出。给 0 会被读成「排在最底部」，那是另一句话。
+  const short = factsOf([29, 22, 21])
+  expect(short.some(fact => fact.metric === 'fear-greed-percentile')).toBe(false)
+  expect(short.some(fact => fact.metric === 'fear-greed-percentile-basis-days')).toBe(false)
+  // 30 天窗口但卡片也没算出来分位：同样一条都不出。
+  const thirty = Array.from({ length: 30 }, (_, index) => 20 + index)
+  const noPercentile = project({ index: greed({ score: 20 }), series: indexSeries(thirty), optionSkew: skew() }).facts
+  expect(noPercentile.some(fact => fact.metric === 'fear-greed-percentile')).toBe(false)
+})
+
+it('says "at least N days" when the streak reaches the edge of the window it can see', () => {
+  // 同档 31 天，但拿到的窗口只有 30 天：说「就是 30 天」是把「拿不到」写成「确实没有」。
+  const capped = project({
+    index: greed({ score: 15 }),
+    series: indexSeries(Array.from({ length: 30 }, () => 15), { startDay: DAY }),
+    optionSkew: skew()
+  })
+  expect(capped.facts.find(fact => fact.metric === 'fear-greed-band-streak-days')?.value).toBe(30)
+  expect(capped.caveats.has(MARKET_ANALYSIS_CONTEXT_CAVEATS.fearGreedBandStreakWindowCapped)).toBe(true)
+
+  // 档在窗口内换过：没到边界，不加这条缺口（正是「刚好第 29 天」与「至少 29 天」的分界）。
+  const notCapped = factsOfCaveats([15, 15, 15, 29])
+  expect(notCapped.facts.find(fact => fact.metric === 'fear-greed-band-streak-days')?.value).toBe(3)
+  expect(notCapped.caveats.has(MARKET_ANALYSIS_CONTEXT_CAVEATS.fearGreedBandStreakWindowCapped)).toBe(false)
+})
+
+it('says the band is missing instead of guessing it when only the score came back', () => {
+  // 序列读不到：分数还在（index 那条照出），档位与变化一条都不许编，缺口必须点名。
+  const { facts, caveats } = project({ index: greed(), optionSkew: skew() })
+  expect(facts.find(fact => fact.metric === 'fear-greed-index')?.value).toBe(29)
+  for (const metric of ['fear-greed-band', 'fear-greed-previous-band', 'fear-greed-change-points', 'fear-greed-band-streak-days']) {
+    expect(facts.some(fact => fact.metric === metric), metric).toBe(false)
+  }
+  expect(caveats.has(MARKET_ANALYSIS_CONTEXT_CAVEATS.fearGreedSeriesUnavailable)).toBe(true)
+})
+
+it('handles a series with only one point: a band today, no change, no percentile', () => {
+  // 只有今天一个读数：档位与「第 1 天」说得出，变化与上一档说不出（不是 0 点），分位基数不够也不出。
+  const facts = factsOf([29])
+  expect(facts.find(fact => fact.metric === 'fear-greed-band')?.value).toBe('fear')
+  expect(facts.find(fact => fact.metric === 'fear-greed-band-streak-days')?.value).toBe(1)
+  expect(facts.some(fact => fact.metric === 'fear-greed-previous-band')).toBe(false)
+  expect(facts.some(fact => fact.metric === 'fear-greed-change-points')).toBe(false)
+  expect(facts.some(fact => fact.metric === 'fear-greed-percentile')).toBe(false)
+})
+
+function factsOfCaveats(scores: readonly number[]): { facts: readonly AgentFact[]; caveats: Set<string> } {
+  return project({
+    index: greed({ score: scores[0]!, bucket: resolveFearGreedSnapshotBucket(scores[0]!)! }),
+    series: indexSeries(scores),
+    optionSkew: skew()
+  })
+}
+
+function factsOf(scores: readonly number[]): readonly AgentFact[] {
+  return project({
+    index: greed({ score: scores[0]!, bucket: resolveFearGreedSnapshotBucket(scores[0]!)! }),
+    series: indexSeries(scores),
+    optionSkew: skew()
+  }).facts
+}

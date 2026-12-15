@@ -44,6 +44,8 @@ export type CreateProviderSqliteStorageOptions = {
 export function createProviderSqliteStorage(options: CreateProviderSqliteStorageOptions): ProviderSqliteStorage {
   const now = options.now ?? (() => new Date())
   let connection: DatabaseSync | null = null
+  /** `pragma data_version` 是每次读配置都要问一次的那条判据：语句准备好复用，别每次现编译。 */
+  let revisionStatement: ReturnType<DatabaseSync['prepare']> | null = null
 
   function ensureOpen(): DatabaseSync {
     if (connection) return connection
@@ -75,7 +77,20 @@ export function createProviderSqliteStorage(options: CreateProviderSqliteStorage
     async readMeta(key: string) {
       return readProviderMeta(ensureOpen(), key)
     },
+    /**
+     * 外部写入的判定（用户 2026-12-11：改了模型不该逼着重启）。
+     *
+     * `pragma data_version` 只在**别的连接**提交后加一，本连接自己的写入不会让它变——正好是
+     * 「库被人从外面改了没有」这条判据，而不是「库变过没有」：常规保存不会因此多读一次。
+     */
+    async revision() {
+      const opened = ensureOpen()
+      revisionStatement ??= opened.prepare('pragma data_version')
+      const row = revisionStatement.get() as { data_version?: number } | undefined
+      return `data_version:${row?.data_version ?? 0}`
+    },
     close() {
+      revisionStatement = null
       connection?.close()
       connection = null
     }

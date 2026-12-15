@@ -57,3 +57,22 @@ export function mergeDomainObservation(
     caveats: Object.freeze([...new Set([...current.caveats, ...incoming.caveats])])
   })
 }
+
+/**
+ * 一次域投影的成败落成观测：抛错就是 `unavailable` + `query-unavailable`。
+ *
+ * 从 `marketAnalysisContextQuery` 抽出来（那份是体积基线、只许变短）：它与 `observation` 是同一件事
+ * 的两半——一个造观测、一个接住投影的异常。
+ */
+export function safeProject(
+  project: () => void,
+  observations: Partial<Record<string, MarketAnalysisDomainObservation>>,
+  domain: string,
+  unavailableCaveat: string
+): void {
+  try {
+    project()
+  } catch {
+    observations[domain] = observation('unavailable', 'unavailable', 0, 0, [unavailableCaveat])
+  }
+}

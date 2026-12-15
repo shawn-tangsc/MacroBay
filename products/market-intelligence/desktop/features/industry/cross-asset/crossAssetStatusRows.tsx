@@ -7,6 +7,8 @@ import type { productText } from '../../../shared/i18n/productText'
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 import { crossAssetRowSources, type CrossAssetRowSourceId } from './crossAssetRowSource'
 import { crossAssetSignedValue } from './crossAssetFormat'
+import { freshWindowMetrics } from './crossAssetWindowStaleness'
+import { crossAssetPolicy } from '../../../../service/intelligence/cross-asset/crossAssetPolicy'
 import { crossAssetTextKeys } from './crossAssetTextKeys'
 import { LoadingState } from '@platform/ui/components/loading'
 import { IconButton } from '@platform/ui/components/icon-button'
@@ -14,8 +16,7 @@ import { Popover as FocusPopover } from '@platform/ui/components/popover'
 import { Info } from 'lucide-react'
 import { TriangleAlert } from 'lucide-react'
 import { fillLabelParams } from '@platform/ui/components/textKeyParams'
-// 「偏旧」的阈值只认仓里那一处定义：另开一个数，两处迟早漂成两种说法（界面设计 2026-11-16）。
-import { dashboardPositioningPresentationPolicy } from '../../../pages/intelligence/dashboardOpenInterestModel'
+import { macroReadingStale } from './crossAssetFreshness'
 
 /**
  * 市场状态表里三行行情（纳指 / BTC / ETH）与它们共用的单元格、空行、末次收盘说明。
@@ -101,6 +102,13 @@ export type Text = typeof productText['zh-CN' | 'en-US']['pages']['intelligence'
 /** 市场状态表里的宏观驱动行：美债 10Y 与实际利率已搬进「国债收益率 · 日频」卡（2026-11-22）。 */
 export type MacroDriverId = 'dxy' | 'gold'
 export type RowMetrics = Readonly<Record<CrossAssetWindow, CrossAssetMetric>>
+/**
+ * 「最新」格：只印实时报价，取不到就是 `—`。
+ *
+ * 曾经试过在报价缺席时回落到最近收盘并标时刻（c25c300f4 → a2fc1e778），**已按用户与 Chief
+ * 2026-12-12 的要求整段撤回**：那一格宽 16%、又继承 `white-space: nowrap`，标注撑出列外压住了
+ * 15 分钟那一列；而一个不带标注的收盘价会被读成实时价，比 `—` 更糟。价格怎么显示另议。
+ */
 export function priceOf(snapshot: CrossAssetSnapshot | undefined, asset: CrossAssetId): string {
   const quote = snapshot?.quotes?.[asset]
   return quote && quote.state !== 'missing' && quote.price ? quote.price : '—'
@@ -115,17 +123,26 @@ export function levelText(reading: MacroMarketSnapshotReading | undefined): stri
   return reading && Number.isFinite(reading.level) ? reading.level.toFixed(2) : '—'
 }
 export function assetMetrics(snapshot: CrossAssetSnapshot | undefined, asset: CrossAssetId): RowMetrics | undefined {
-  return snapshot && crossAssetWindowReturns({ range: snapshot.range, curves: snapshot.curves[asset], closedReturns: snapshot.closedReturns[asset] })
+  if (!snapshot) return undefined
+  const metrics = crossAssetWindowReturns({ range: snapshot.range, curves: snapshot.curves[asset], closedReturns: snapshot.closedReturns[asset] })
+  // 休市/停更时把该腿那几格收成 `—`（用户 2026-12-12）：判据在 freshWindowMetrics 一处。
+  const lastClosedMs = snapshot.lastClosed?.[asset] === null || snapshot.lastClosed?.[asset] === undefined
+    ? undefined
+    : Date.parse((snapshot.lastClosed[asset] as { at: string }).at)
+  const nowMs = Number.isFinite(Date.parse(snapshot.analysisEnd)) ? Date.parse(snapshot.analysisEnd) : undefined
+  return freshWindowMetrics(metrics, Number.isFinite(lastClosedMs) ? lastClosedMs : undefined, nowMs, crossAssetPolicy.intervalMs)
 }
 /** Windows the series could not answer stay `unavailable`, so the cell prints 无数据 rather than 0. */
-export function macroMetrics(reading: MacroMarketSnapshotReading | undefined): RowMetrics | undefined {
+export function macroMetrics(reading: MacroMarketSnapshotReading | undefined, asOfMs?: number): RowMetrics | undefined {
   if (!reading) return undefined
   const metrics = {} as Record<CrossAssetWindow, CrossAssetMetric>
   for (const window of crossAssetWindows) {
     const percent = reading.returns[window]
     metrics[window] = percent === undefined ? { state: 'unavailable', reason: 'missing' } : { state: 'available', value: percent }
   }
-  return Object.freeze(metrics)
+  // 美元/黄金休市后，旧读数算出来的 15m/1h/24h 不再冒充现状（同一条判据）。
+  // 宏观两条腿是 15 分钟一拍：两拍没更新才算停更。
+  return freshWindowMetrics(Object.freeze(metrics), Number.isFinite(reading.atMs) ? reading.atMs : undefined, asOfMs, 900_000)
 }
 export function WindowCells({ id, metrics, text }: { id: string; metrics?: RowMetrics; text: Text }): React.ReactElement {
   const resolveText = useProductTextKey()
@@ -260,8 +277,7 @@ export function MacroStatusRow({ id, reading, text, formatTime, asOfMs }: {
    * 「偏旧」只认仓里那一处阈值（`staleAfterMs`），不另开一个数：两个数早晚会漂成两种说法。
    * 被供应商永久拒绝时换整句——「套餐不提供」是原因，不是另一种新鲜度（界面设计 2026-11-16）。
    */
-  const stale = reading !== undefined && asOfMs !== undefined &&
-    asOfMs - reading.atMs > dashboardPositioningPresentationPolicy.staleAfterMs
+  const stale = macroReadingStale(reading, asOfMs)
   const age = stale && reading !== undefined
     ? fillLabelParams(
         resolveText(crossAssetTextKeys.staleAsOf),
@@ -289,7 +305,7 @@ export function MacroStatusRow({ id, reading, text, formatTime, asOfMs }: {
       {live && live.state !== 'live' ? <LiveBadge state={live.state} tick={live} formatTime={formatTime} text={text} /> : null}
     </th>
     <td data-asset-price={id}>{live ? livePriceText(live.price) : levelText(reading)}</td>
-    <WindowCells id={id} metrics={macroMetrics(reading)} text={text} />
+    <WindowCells id={id} metrics={macroMetrics(reading, asOfMs)} text={text} />
   </tr>
 }
 

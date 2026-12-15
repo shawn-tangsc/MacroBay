@@ -10,7 +10,14 @@ import { setChannelAttachmentBlobStore } from './slots'
 import { configureChannelPosterOutbox, createChannelPosterOutbox } from '../../../storage/channelPosterOutbox'
 import { registerGeneratedImageScheme } from '../generatedImageProtocol'
 import { createAgentPlatformServices } from '../../../ai/agent-platform/services'
+import {
+  listAgentSessionEventEpochs,
+  listAgentSessionEventsByEpoch,
+  listAgentSessionEventsBySeqRange,
+  readAgentSessionEventLedgerSince
+} from '../../../ai/agent-platform/repositories/agentSessionEvents'
 import { createAgentPlatformDatabase } from '../../../ai/agent-platform/db/createAgentPlatformDatabase'
+import { setAskBotUsageDatabase } from './askBotUsageDatabase'
 import { createAssistantPlatformDatabase } from '../../../ai/assistant-platform/db/createAssistantPlatformDatabase'
 import { createAssistantPlatformRepositories } from '../../../ai/assistant-platform/repositories/createAssistantPlatformRepositories'
 import { createChannelSmokeRouter } from '../../../ai/agent-platform/channels/channelSmokeEnable'
@@ -51,6 +58,8 @@ const legacyAgentStorage = createJsonFileStorage<AgentStoreState>(
   createDefaultAgentPersistentState()
 )
 const agentDatabase = createAgentPlatformDatabase(join(userDataPath, 'platform', 'agents.sqlite'))
+// 这个库全仓只打开这一次；`ask_bot` 记账要用它（迁移 0056 的 ai_token_usage）。
+setAskBotUsageDatabase(agentDatabase)
 const assistantDatabase = createAssistantPlatformDatabase(join(userDataPath, 'platform', 'assistants.sqlite'))
 const agentRepositories = createAgentPlatformRepositories(agentDatabase, { bootId: processBootId })
 const assistantRepositories = createAssistantPlatformRepositories(assistantDatabase, { bootId: processBootId })
@@ -233,6 +242,13 @@ const agentServices = createAgentPlatformServices(agentStore, {
     },
     channelDeliveryTargets: {
       hasEnabledTarget: channelDeliveryRepository.hasEnabledTarget.bind(channelDeliveryRepository)
+    },
+    // 过程事件账本只读面：注入的是函数本身，服务那边不知道库是 SQLite。
+    sessionEvents: {
+      listByEpoch: (input) => listAgentSessionEventsByEpoch(agentDatabase, input),
+      listBySeqRange: (input) => listAgentSessionEventsBySeqRange(agentDatabase, input),
+      listEpochs: (input) => listAgentSessionEventEpochs(agentDatabase, input),
+      ledgerSince: () => readAgentSessionEventLedgerSince(agentDatabase)
     },
     taskMutationAudits: {
       listByTask: agentRepositories.taskMutationAudits.listByTask,

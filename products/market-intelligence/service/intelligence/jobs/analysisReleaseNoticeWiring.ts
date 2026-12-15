@@ -1,6 +1,7 @@
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
 import { createAnalysisConclusionNotifier } from '../analysis/analysisConclusionNotifier'
+import { pushDiagnosticToAnalysisLog } from '../analysis/analysisPushDiagnostics'
 import { createManualFailureNotice } from '../analysis/analysisManualFailureNotifier'
 
 import type { AnalysisFailureNoticeDecision } from '../analysis/analysisFailureNotices'
@@ -68,8 +69,16 @@ export function createAnalysisNoticeDeps(input: Readonly<{
   /** N12 结论推送要用：读者时区的日界，以及"这一条是什么时候发生的"。 */
   now?: () => string
   timeZone?: () => string
+  /**
+   * 判读推送的门槛读口（评分侧量级，用户 2026-12-13）：只转手，工厂这里不建库、不缓存。
+   * 装配根注入 `readNewsMagnitudeOf(store, …)` 包出来的那一个。
+   */
+  newsPushMagnitudeOf?: import('../analysis/analysisLineRegistry').AnalysisLinePersistDeps['newsPushMagnitudeOf']
 }>) {
   return {
+    ...(input.newsPushMagnitudeOf === undefined ? {} : { newsPushMagnitudeOf: input.newsPushMagnitudeOf }),
+    // 推送留痕落 app.log（2026-12-08）：没登记产品日志时这一条自己退回 stdout，事实不丢。
+    logPushDiagnostic: pushDiagnosticToAnalysisLog,
     notifyManualFailure: createManualFailureNotice({ submitNotification: input.submitNotification }),
     notifyAnalysisNotice: async ({ decision, occurredAt }: Readonly<{ decision: AnalysisFailureNoticeDecision; occurredAt: string }>) =>
       deliverAnalysisFailureNotice({ decision, occurredAt, ...(input.submitNotification ? { submit: input.submitNotification } : {}) }),
@@ -79,7 +88,12 @@ export function createAnalysisNoticeDeps(input: Readonly<{
           notifyAnalysisConclusion: createAnalysisConclusionNotifier({
             submit: input.submitNotification as Parameters<typeof createAnalysisConclusionNotifier>[0]['submit'],
             now: input.now,
-            timeZone: input.timeZone
+            timeZone: input.timeZone,
+            // 诊断出口接产品日志（2026-12-09）：不接的话 notifier 的跳过与失败只落到 stdout，
+            // app.log 里按 runId 一条都查不到——「没推也没留为什么」就是这么来的。
+            // notifier 的条目可能只有 `firstSentenceLength`（首句过长），它没有 stage：
+            // 统一补一个 `stage: 'notifier'` 再进产品日志，不丢那条事实。
+            log: (entry) => pushDiagnosticToAnalysisLog({ ...entry, stage: entry.stage ?? 'notifier' })
           })
         }
       : {}),  }

@@ -3,6 +3,7 @@ import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
 
+import { analysisPosterNonModuleBadges } from './analysisPosterBadges'
 import { productText } from '../../shared/i18n/productText'
 import { resolveProductTextKey } from '../../shared/i18n/productTextKey'
 import type { DailyBriefingDocument } from '../../../contracts/dailyBriefing'
@@ -321,6 +322,34 @@ describe('the macro section draws events, and says why it is empty without imply
     expect(rendered.textContent).toContain('3.4%')
     expect(rendered.querySelector('.mi-brief-poster__macro-cancelled')).toBeNull()
     expect(rendered.querySelector('.mi-brief-poster__macro-head')).not.toBeNull()
+  })
+})
+
+describe('海报抬头写「观潮·每日简报」，不带来源徽记（用户 2026-12-04 20:08）', () => {
+  it('中英两版的抬头逐字等于海报抬头那一句，既没有 emoji 也没有干支', async () => {
+    const badge = analysisPosterNonModuleBadges.dailyBriefing.emoji
+    const zhText = productText['zh-CN'].pages.intelligence.portal.dashboard.dailyBriefing
+    const zhZodiac = productText['zh-CN'].pages.intelligence.portal.analysisWorkspace.triggerOrigin.zodiac.dailyBriefing
+    const zhTitle = (await renderWith(briefing(), zhText, 'zh-CN')).querySelector('.mi-brief-poster__head h1')?.textContent ?? ''
+    // 中文按用户原样：`·` 两侧不带空格；名字是「每日简报」不是「日报」。
+    expect(zhTitle).toBe('观潮·每日简报')
+    expect(zhTitle).toBe(zhText.posterTitle)
+    expect(zhTitle).not.toContain(badge)
+    expect(zhTitle).not.toContain(zhZodiac)
+
+    const enTitle = (await render(briefing())).querySelector('.mi-brief-poster__head h1')?.textContent ?? ''
+    // 英文用产品英文名，不造拼音音译；分隔符两侧各一空格的既有写法不变。
+    expect(enTitle).toBe('MacroBay · Daily brief')
+    expect(enTitle).toBe(text.posterTitle)
+    expect(enTitle).not.toContain(badge)
+    expect(enTitle).not.toMatch(/Guanchao|Hai|Zhu/i)
+  })
+
+  it('页面标题与入口名不改：海报抬头那句只在海报上', () => {
+    const zhText = productText['zh-CN'].pages.intelligence.portal.dashboard.dailyBriefing
+    expect(zhText.title).toBe('每日简报')
+    expect(zhText.entry).toBe('今日简报')
+    expect(zhText.posterTitle).not.toBe(zhText.title)
   })
 })
 

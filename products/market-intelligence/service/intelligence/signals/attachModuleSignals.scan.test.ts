@@ -69,19 +69,26 @@ describe('the stablecoin leg is wired into the scan', () => {
     const plan = planSignalScan(await target.queryModuleSignals({ asOf: AS_OF }))
     const batch = plan.batches.find(candidate => candidate.moduleId === 'capital')
     expect(batch?.groupType).toBe('capital')
-    expect(batch?.signals.map(entry => entry.signal.ruleId)).toEqual(['stablecoin-daily-jump'])
+    // 2026-12-07 起「数据一到就分析」：同一天既有到货、又有过线，**一个批里两条**，
+    // 由扫描合成一次运行（不是两次）。
+    expect(batch?.signals.map(entry => entry.signal.ruleId)).toEqual(['stablecoin-daily-arrival', 'stablecoin-daily-jump'])
     // 桶是「数据所属的那一天」，不是这一轮扫描的时刻。
-    expect(batch?.signals[0]!.signal.dedupeKey).toBe('capital:stablecoin-daily-jump:market:2026-11-19')
+    expect(batch?.signals[0]!.signal.dedupeKey).toBe('capital:stablecoin-daily-arrival:market:2026-11-19')
+    expect(batch?.signals[1]!.signal.dedupeKey).toBe('capital:stablecoin-daily-jump:market:2026-11-19')
     // 窗口按日历日读回：一条信号一个窗口，不是 7 天套在 1 天规则上。
     expect(batch?.signals[0]!.window).toEqual({ unit: 'calendar-days', amount: 1, upperBoundMs: DAY_MS })
   })
 
-  it('queues no capital batch on a quiet day', async () => {
+  /**
+   * 用户 2026-12-08：「每天一次分析雷打不动，平静日也要跑」。
+   * 平静日只有到货那一条（阈值一条都不成立），扫描仍要排出 `capital` 批。
+   */
+  it('queues a capital batch even on a quiet day: the arrival rule alone is enough', async () => {
     const target = host(snapshot(Array.from({ length: 12 }, () => 300 * G)))
     attachModuleSignals(target)
     const plan = planSignalScan(await target.queryModuleSignals({ asOf: AS_OF }))
-    expect(plan.batches.map(candidate => candidate.moduleId)).not.toContain('capital')
-    // 其他三条腿这轮都读不到：安静与读不到都不该变成「分析一次」。
-    expect(plan.eligible).toBe(0)
+    const batch = plan.batches.find(candidate => candidate.moduleId === 'capital')
+    expect(batch?.signals.map(entry => entry.signal.ruleId)).toEqual(['stablecoin-daily-arrival'])
+    expect(plan.eligible).toBe(1)
   })
 })

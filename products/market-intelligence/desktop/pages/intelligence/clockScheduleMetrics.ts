@@ -80,6 +80,13 @@ export function clockScheduleMetrics(input: Readonly<{
   events: readonly ClockScheduleEvent[]
   facts: readonly ClockCardFact[]
   policy?: ClockPolicyReading
+  /**
+   * **日历源给的市场预期**（概念 → 已格式化的值，用户 2026-12-04）。
+   *
+   * 与盘口那条**并列**、不互相顶：两个都有就都显示，只有一个就显示那一个，都没有才是「暂无预期」。
+   * 它来自同一次月读（与结构日同一份 `asOf`），不是第二遍查询。
+   */
+  surveyExpectations?: Readonly<Record<string, string>>
 }>): readonly ClockScheduleMetric[] {
   const metrics: ClockScheduleMetric[] = []
   for (const metric of clockRingConcepts) {
@@ -125,7 +132,10 @@ export function clockScheduleMetrics(input: Readonly<{
            * **这个候选有没有盘口预期**（用户 2026-11-21）：环上只挂「有盘口预期的」那一个；
            * 数据商问卷值不算——那是另一条链，不能顶上去假装有盘口。
            */
-          ...(fact?.next?.expected?.provenance === 'market-implied' ? { expectedFromMarket: true as const } : {})
+          ...(fact?.next?.expected?.provenance === 'market-implied' ? { expectedFromMarket: true as const } : {}),
+          // 日历源共识：与盘口并列的第二条预期（有才带，没有不给空串）。
+          ...(input.surveyExpectations?.[metric.concept] === undefined
+            ? {} : { surveyExpected: input.surveyExpectations[metric.concept]! })
         }
       }),
       ...(periodDays === undefined || !Number.isFinite(periodDays) || periodDays <= 0 ? {} : { periodDays }),

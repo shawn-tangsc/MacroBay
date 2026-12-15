@@ -1,11 +1,12 @@
 import type { ComposeOption } from 'echarts/core'
-import type { GaugeSeriesOption, LineSeriesOption } from 'echarts/charts'
+import type { LineSeriesOption } from 'echarts/charts'
 import type { GridComponentOption, TooltipComponentOption } from 'echarts/components'
 
 import type { FearGreedSeriesPoint, OptionSkewSeriesPoint } from '../../../../contracts/intelligenceQueryContracts'
 import { CHART_FONT_FAMILY as FONT } from './defensivePremiumChartTheme'
 import type { ChartFonts, ChartPalette } from './defensivePremiumChartTheme'
 import { fitSkewAxis } from './skewAxisFit'
+import type { VolatilityOverlay } from './defensivePremiumVolatility'
 
 // 主题（字号/色板读取）与刻度拟合各自单独一份：这个文件贴着 500 行硬线，公共面仍从这里转出。
 export { CHART_FONTS_FALLBACK, readChartFonts, readChartPalette } from './defensivePremiumChartTheme'
@@ -23,7 +24,7 @@ export type { ChartFonts, ChartPalette, ChartTheme } from './defensivePremiumCha
 
 /** 只组合这三张图用到的系列与组件：按需注册，不整包引 ECharts。 */
 export type ChartOption = ComposeOption<
-  LineSeriesOption | GaugeSeriesOption | GridComponentOption | TooltipComponentOption
+  LineSeriesOption | GridComponentOption | TooltipComponentOption
 >
 
 /**
@@ -41,12 +42,24 @@ const CHART_LINE_MIN_POINTS = 5
 const CHART_LINE_MIN_SKEW_POINTS = 2
 const CHART_WINDOW_DAYS = 30
 
+/**
+ * 两张图的 Y 轴档数，**一处定义**（用户 2026-12-09：同一张卡里两张图像两套尺子）。
+ * 取 4：右图数据在 6.8–24.8，3 档只剩 24.8/14.8/4.8 那种粗刻度；左图 0–100 分 4 档是 0/25/50/75/100。
+ * 两图都读这一个常量，谁也不许再写一份。
+ */
+const CHART_Y_AXIS_SPLIT_NUMBER = 4
+
 
 /** 偏斜：图位 168 里扣掉上面 12、下面 24（日期），中间 132 给曲线。
  *  单位名 2026-11-22 起重排：不再画在图里，改由读数字与行名带出（`10.9 百分点`）。 */
-// 左 32：偏斜格是最右一格、紧挨仪表列，`10.4` 这种四字符标签在 left 8 时会画到框外压到仪表上
-// （ECharts 6 不认 containLabel，只能显式留窝；界面 2026-11-22 要求复核的就是这里）。
-const SKEW_GRID = { left: 32, right: 28, top: 12, bottom: 2, containLabel: true } as const
+// 左 **24** 且 `containLabel: false`（用户 2026-12-09 真机：「走势图左边间距太大」）。
+// `containLabel: true` 时 ECharts 会在 `left` 之外**再让出标签宽度**，「100」到曲线被撑了两遍
+// （真机看着约 60，而 `left` 写的是 24）。关掉之后 `left` 就是「容器左缘 → 绘图区左缘」的确定距离。
+// 左 24 的由来：`100` 三个字按 11px 约 19 宽，留约 5 的呼吸；被裁就加到 28，不回 32。
+// 这是**绘图留白**，不是间距——
+// 它按标签实测宽度定，不是主档值：`100` 三个字符加 8 的间距约 24，再多就是白留的。
+// 底线是「三位数不许被裁」：真机上 100 若贴边或压线，退 26，不回 32。
+const SKEW_GRID = { left: 24, right: 0, top: 12, bottom: 2, containLabel: false } as const
 
 /**
  * 恐惧贪婪的留白：左右下三项维持改造前那套，上 34 → 12（量程 `指数 0–100` 挪到行名后缀，图里不再有那行字）。
@@ -58,9 +71,8 @@ const SKEW_GRID = { left: 32, right: 28, top: 12, bottom: 2, containLabel: true 
  * `containLabel`（会警告并要求改用 outerBounds），所以只能显式留出刻度与日期的落脚处——
  * 三个字符的 `100` 加 8 的间距约 32。左列自己也限宽 176，两头一起保证不越界。
  */
-// 右留白 16（界面 2026-11-24）：这张图右边没有刻度、只剩末位日期居中要约 15，28 那一截是白留的。
-// 右图（偏斜）的 32 不动——`10.4` 这种四字符标签加 8 间距就是 32，再收会裁字。
-const FEAR_GREED_GRID = { left: 32, right: 16, top: 12, bottom: 2, containLabel: true } as const
+// 右 0：右缘要吃到图位边（= 卡边 − 12），呼吸由卡根 padding 负责；见下方 alignMaxLabel 那段。
+const FEAR_GREED_GRID = { left: 24, right: 0, top: 12, bottom: 2, containLabel: false } as const
 
 function axisLabelFormatter(day: string): string {
   // 源日就是 `YYYY-MM-DD`：只印月-日，不换算时区、不带钟点。
@@ -95,8 +107,18 @@ export function fearGreedChartOption(input: {
   points: readonly FearGreedSeriesPoint[]
   palette: ChartPalette
   fonts: ChartFonts
+  /**
+   * 叠线（用户 2026-12-13）：给了就画归一化的两条线、单轴倍数轴；
+   * 不给（VIX 缺 / 读不到）就维持原来那张 0–100 的走势，整块叠线不画。
+   */
+  overlay?: VolatilityOverlay
+  /** 100 参考线的 label（i18n 键解析后的原文；不传就不画这条线）。 */
+  baselineLabel?: string
 }): ChartOption {
   const { palette, fonts } = input
+  if (input.overlay !== undefined) {
+    return volatilityChartOption(input.overlay, palette, fonts, input.baselineLabel)
+  }
   const days = input.points.map(point => point.day)
   const values = input.points.map(point => point.score)
   const drawsLine = values.length >= CHART_LINE_MIN_POINTS
@@ -127,6 +149,7 @@ export function fearGreedChartOption(input: {
     },
     yAxis: {
       type: 'value',
+      splitNumber: CHART_Y_AXIS_SPLIT_NUMBER,
       min: 0,
       max: 100,
       interval: 50,
@@ -156,6 +179,108 @@ export function fearGreedChartOption(input: {
         data: [{ yAxis: 50 }]
       }
     }]
+  }
+}
+
+/**
+ * 叠线：两条曲线都归一化到窗口起点 = 100，**只有一根倍数轴**。
+ *
+ * 轴范围由 `buildVolatilityOverlay` 从数据算（两条序列 min/max 外扩到 20 的整数倍），这里不写常量；
+ * VIX 在周末与假日的空点直接连过（`connectNulls`），不补前一日、不插值。
+ */
+function volatilityChartOption(
+  overlay: VolatilityOverlay, palette: ChartPalette, fonts: ChartFonts, baselineLabel: string | undefined
+): ChartOption {
+  const tooltip = {
+    trigger: 'axis' as const,
+    backgroundColor: palette.surface,
+    borderColor: palette.axis,
+    borderWidth: 1,
+    padding: [8, 10],
+    textStyle: { color: palette.text, fontSize: fonts.body, fontFamily: FONT },
+    extraCssText: 'border-radius: 6px;',
+    formatter: (params: unknown) => {
+      const rows = Array.isArray(params) ? params : [params]
+      const day = rows[0] && typeof rows[0] === 'object' && 'axisValue' in rows[0] ? String((rows[0] as { axisValue: unknown }).axisValue) : ''
+      const lines = rows.flatMap((row) => {
+        if (row === null || typeof row !== 'object' || !('seriesName' in row) || !('value' in row)) return []
+        const value = (row as { value: unknown }).value
+        if (typeof value !== 'number') return []
+        return [`${String((row as { seriesName: unknown }).seriesName)} ${value.toFixed(1)}`]
+      })
+      return `${day}<br/>${lines.join('<br/>')}`
+    }
+  }
+  return {
+    animation: false,
+    aria: { enabled: false },
+    grid: { ...FEAR_GREED_GRID },
+    tooltip,
+    xAxis: {
+      type: 'category',
+      boundaryGap: false,
+      data: [...overlay.days],
+      axisLine: { lineStyle: { color: palette.axis } },
+      axisTick: { show: false },
+      axisLabel: {
+        color: palette.muted, fontSize: fonts.meta, fontFamily: FONT, margin: 6,
+        interval: (index: number) => dayLabelIndexes(overlay.days.length).has(index),
+        formatter: axisLabelFormatter
+      }
+    },
+    yAxis: {
+      type: 'value',
+      splitNumber: CHART_Y_AXIS_SPLIT_NUMBER,
+      min: overlay.axisMin,
+      max: overlay.axisMax,
+      axisLine: { show: false },
+      axisTick: { show: false },
+      axisLabel: { color: palette.muted, fontSize: fonts.meta, fontFamily: FONT, margin: 8 },
+      splitLine: { lineStyle: { color: palette.grid, type: 'dashed' } }
+    },
+    series: [
+      {
+        type: 'line',
+        name: '恐惧与贪婪',
+        data: [...overlay.fearGreed],
+        smooth: 0.22,
+        symbol: 'circle',
+        symbolSize: 4,
+        showSymbol: overlay.fearGreed.length <= CHART_SYMBOL_MAX_POINTS,
+        lineStyle: { width: 1.6, color: palette.line },
+        itemStyle: { color: palette.line, borderColor: palette.surface, borderWidth: 1 },
+        areaStyle: { color: palette.line, opacity: 0.18 },
+        // 100 参考线（用户 2026-12-13）：形状与老图那条 50 中性线完全一样，只是位置在 100、
+        // label 走 i18n。它属于叠线，VIX 缺时整块不画，这条也不许单独留着。
+        // label 锚**左端**（`insideStartTop`）：那句话是「起点 100」，起点就在窗口第一天的左缘。
+        // 原先挂在右端（`insideEndTop`），真机上读起来像标在曲线中段，被当成另一个数的起点
+        // （用户 2026-12-13）；标签位置与那句话的语义必须同端，用例钉死。
+        ...(baselineLabel === undefined ? {} : {
+          markLine: {
+            silent: true,
+            symbol: 'none',
+            lineStyle: { color: palette.axis, type: 'dashed' as const, width: 1 },
+            label: {
+              show: true, position: 'insideStartTop' as const, formatter: baselineLabel,
+              color: palette.muted, fontSize: fonts.meta, fontFamily: FONT
+            },
+            data: [{ yAxis: 100 }]
+          }
+        })
+      },
+      {
+        type: 'line',
+        name: 'VIX',
+        data: [...overlay.vix],
+        smooth: 0.22,
+        symbol: 'circle',
+        symbolSize: 4,
+        showSymbol: overlay.vix.filter(value => value !== null).length <= CHART_SYMBOL_MAX_POINTS,
+        connectNulls: true,
+        lineStyle: { width: 1.6, color: palette.vix },
+        itemStyle: { color: palette.vix, borderColor: palette.surface, borderWidth: 1 }
+      }
+    ]
   }
 }
 
@@ -268,6 +393,13 @@ function lineChartOption(input: {
         // 首尾 + 每 7 天一个，够读又不挤。落在末尾两天内的那个 7 倍序号要丢掉，
         // 否则它和「最后一天」挤在一起、ECharts 会把最后一天藏起来（读者看不到截至那天）。
         interval: (index: number) => dayLabelIndexes(window.days.length).has(index),
+        /* 末点日期靠**左**对齐到自己的刻度（用户 2026-12-09：右图右边空一大块）：
+           默认居中会让最后一天的字向右多出半个标签宽，`right` 就只能留 16/28 去接它——
+           那正是两张图右边对不齐的来源。靠左之后 `right` 收到 **0**——图位容器右缘本身就是
+           「卡边 − 12」（卡根 padding 给的），右侧的呼吸由那 12 负责，图内再留一层就是
+           用户说的「一层一层叠边距」。端点在真机上若偏挤，只许调曲线绘制层的内缩，
+           **不许把 right 加回来**。 */
+        alignMaxLabel: 'right' as const,
         formatter: axisLabelFormatter
       },
       // 竖向网格线一条都不要：日期轴上的竖线只会和曲线抢注意力。
@@ -275,6 +407,7 @@ function lineChartOption(input: {
     },
     yAxis: {
       type: 'value',
+      splitNumber: CHART_Y_AXIS_SPLIT_NUMBER,
       min: input.min,
       max: input.max,
       interval: input.interval,
@@ -322,92 +455,5 @@ function lineChartOption(input: {
         }
       })
     }]
-  }
-}
-
-/** 仪表：五段弧 + 指针 + 圆盘里的分数；**图里没有任何字**（档位词在头栏中轨，用户 2026-11-24）。
- *  画布与两侧走势图同为 168、在 240 列里居中；半径 min(w/2 − 10, h − 22)——240 列下是 110。
- *
- *  圆心按**整块垂直居中**定（界面 2026-11-24）：弧顶到盘底这一块在 168 里上下各留 26，
- *  所以圆心 = 盘心 = 67.3%（y = 113）：弧顶 31、弦 113、盘底 142。
- *  此前那版「可见弧底与轴底差 ≤4」（85.1%、y = 143）与本条互斥，作废——只留一条护栏：
- *  盘底 142 不许低于两侧轴底 168 − 24 = 144。 */
-export function gaugeChartOption(input: {
-  score: number | undefined
-  width: number
-  height: number
-  palette: ChartPalette
-  fonts: ChartFonts
-}): ChartOption {
-  const { palette, fonts } = input
-  const pointer = input.score !== undefined
-  const radius = Math.max(24, Math.min(input.width / 2 - 10, input.height - 22))
-  // 盘心那个圆盘（用户 2026-11-24：中间是个空盘，只有一个 11 和一根半路的指针，像没画完）。
-  // 盘半径取弧半径的 35%（240 列下 110 × 0.35 ≈ 38），底色是卡片面、一条细边让它从背景里立起来；
-  // 分数落在盘心。指针长度做到接近弧内缘（半径减 10，那 10 就是弧的描边宽）。
-  // 界面 2026-11-24 定稿：整块（弧顶→盘底）在 168 里上下各留 26，圆心 = 盘心 = 168 的 67.3%（y = 113）。
-  // 盘是**整圆**、半径 = 弧半径 × 0.35（184 列下 82 → 29），盘心与弧心同点，「11」就落在盘心；
-  // 护栏只有一条：盘底 113 + 29 = 142 不许低于两侧轴底 144。
-  const diskRadius = Math.round(radius * 0.35)
-  const pointerLength = Math.max(24, radius - 10)
-  const centerX = input.width / 2
-  const centerY = 0.673 * input.height
-  return {
-    animation: false,
-    aria: { enabled: false },
-    series: [{
-      type: 'gauge',
-      startAngle: 180,
-      endAngle: 0,
-      min: 0,
-      max: 100,
-      center: ['50%', '67.3%'],
-      radius,
-      axisLine: {
-        lineStyle: {
-          width: 10,
-          color: [
-            [0.2, palette.bands[0]], [0.4, palette.bands[1]], [0.6, palette.bands[2]],
-            [0.8, palette.bands[3]], [1, palette.bands[4]]
-          ]
-        }
-      },
-      pointer: { show: pointer, length: pointerLength, width: 3, itemStyle: { color: palette.text } },
-      // 盘不用 `anchor`：anchor 是整圆、画在指针之上但压在 detail 之下——上一版就是这样把「11」盖没了，
-      // 而且整圆底边出画布 4px 被切。改成下面 `graphic` 里的上半圆 + 数字：两者都画在系列之上，
-      // 圆盘先、数字后，于是指针从盘缘露出来、分数在盘里看得见。
-      anchor: { show: false },
-      axisTick: { show: false },
-      splitLine: { show: false },
-      axisLabel: { show: false },
-      // 分数不再由 `detail` 画（它会被盘盖住），改到 `graphic` 的最上层。
-      detail: { show: false },
-      data: [{ value: input.score ?? 0 }]
-    }],
-    // 盘 + 分数：整圆，圆心与弧心同一点；分数在盘心。两者都画在系列之上（先盘后字），
-    // 所以指针从盘缘露出来、数字不会被盘盖住（`anchor` 那次就是被盖没了）。
-    graphic: pointer ? [
-      {
-        type: 'circle',
-        z: 10,
-        shape: { cx: centerX, cy: centerY, r: diskRadius },
-        style: { fill: palette.surface, stroke: palette.grid, lineWidth: 1 }
-      },
-      {
-        type: 'text',
-        z: 11,
-        x: centerX,
-        y: centerY,
-        style: {
-          text: String(input.score ?? ''),
-          fill: palette.text,
-          fontSize: fonts.metricSm,
-          fontWeight: 650,
-          fontFamily: FONT,
-          align: 'center',
-          verticalAlign: 'middle'
-        }
-      }
-    ] : []
   }
 }

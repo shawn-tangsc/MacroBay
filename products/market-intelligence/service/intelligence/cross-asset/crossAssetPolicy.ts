@@ -49,6 +49,15 @@ export const crossAssetPolicy = Object.freeze({
    * still the five-minute series, so the curve keeps the panel's granularity.
    */
   index: Object.freeze({
+    /**
+     * **这个品种不在当前套餐里**（2026-12-07 实测：HTTP 400 `ERR_0008_SYMBOL_NOT_SUPPORTED`，
+     * 同一个 key 的 XAUUSD 正常）。所以纳指这一行一直由代币化代理 `QQQUSDT` 回答，界面上它的名字就是
+     * 「QQQ」——代理不会冒充真实指数。
+     *
+     * 采集已停（见 `crossAssetIndexJob`）：每 15 分钟一次永久拒绝没有意义，历史 115 条不删。
+     * 换到覆盖 USTEC 的套餐/源之后，把 `collection` 改回 `'scheduled'` 并恢复作业定义即可。
+     */
+    collection: 'unsupported-by-plan' as const,
     sourceId: 'realmarketapi-market', symbol: 'USTEC', timeFrame: 'M5' as const,
     /** Twenty-four hours of five-minute bars: one request covers a whole session plus its gap. */
     candleLimit: 288,
@@ -76,7 +85,13 @@ export const crossAssetPolicy = Object.freeze({
   historyInputFields: Object.freeze(['asset', 'endMs']),
   historyMaxPoints: 2017, historyMaxPages: 3,
   leases: Object.freeze({ ttlMs: 30_000, maxActive: 4, profileCheckMs: 5000 }),
-  reconnect: Object.freeze({ delaysMs: Object.freeze([1000, 2000, 4000, 8000, 16_000, 30_000]), jitterRatio: .2, stableResetMs: 60_000 }),
+  /**
+   * `bannedRetryMs`：被封禁后隔多久再试一次。
+   *
+   * 以前封一次就永久不重连（`if (!banned) scheduleReconnect()`），而启动瞬间代理未就绪时直连币安
+   * 恰好会被判 403/451——一次封禁把整条实时流锁死到下次进程启动，且一条日志都没有（2026-12-14 真机）。
+   */
+  reconnect: Object.freeze({ delaysMs: Object.freeze([1000, 2000, 4000, 8000, 16_000, 30_000]), jitterRatio: .2, stableResetMs: 60_000, bannedRetryMs: 10 * 60_000 }),
   repair: Object.freeze({ missingGraceMs: 90_000, minIntervalMs: 300_000, trailingBars: 12 }),
   interfaceTest: Object.freeze({ deadlineMs: 60_000, streamSampleMs: 15_000, historyLimit: 2, maxListeners: 1 }),
   stream: Object.freeze({

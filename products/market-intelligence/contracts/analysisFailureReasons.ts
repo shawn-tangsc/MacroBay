@@ -19,6 +19,10 @@ export const analysisOutputShapeSections = Object.freeze({
   divergences: Object.freeze(['pairId', 'stance'])
 } as const)
 
+import { MARKET_ANALYSIS_ERROR_CODES } from './marketAnalysisContracts'
+import { analysisFailureDetailCodes } from '../service/intelligence/analysis/analysisFailureDetail'
+import { analysisValidationRules } from '../service/intelligence/analysis/analysisValidationRules'
+
 export type AnalysisOutputShapeSection = keyof typeof analysisOutputShapeSections
 
 /** 一次失败的**可解释形状**；文案不在这里，界面按 `kind` 取句子。 */
@@ -31,6 +35,14 @@ export type AnalysisFailureReason =
   | Readonly<{ kind: 'code'; code: string }>
   /** 旧版本没记下 detail：说「没有记录」，不说「没有原因」。 */
   | Readonly<{ kind: 'not-recorded' }>
+  /**
+   * 盘口五问里某一问没成：`dialogue-<哪一问>:<什么原因>`。
+   *
+   * 2026-12-06 19:2x 真机：这条 detail 原样上屏成「dialogue-previous:timeout」，而粗码说成
+   * 「模型输出格式不符合要求」。两个问题一起改：这里解析成「哪一问 + 什么原因」，
+   * 界面按这两段取人话拼一句。
+   */
+  | Readonly<{ kind: 'dialogue'; question: string; reason: string; /** 命中的那个值（如没核到出处的数字）。 */ value?: string }>
 
 function isShapeSection(value: string): value is AnalysisOutputShapeSection {
   return Object.prototype.hasOwnProperty.call(analysisOutputShapeSections, value)
@@ -45,6 +57,15 @@ function isShapeSection(value: string): value is AnalysisOutputShapeSection {
 export function analysisFailureReasonOf(detail: string | null | undefined): AnalysisFailureReason {
   if (typeof detail !== 'string' || detail.trim().length === 0) return { kind: 'not-recorded' }
   const value = detail.trim()
+  // `dialogue-<哪一问>:<什么原因>[:<命中的值>]`：值里可以再有冒号（正文片段），只按前两个切。
+  const dialogue = /^dialogue-([a-z][a-z-]*):([^:]+)(?::(.*))?$/u.exec(value)
+  if (dialogue !== null) {
+    const hit = dialogue[3]
+    return {
+      kind: 'dialogue', question: dialogue[1]!, reason: dialogue[2]!,
+      ...(hit === undefined || hit.trim() === '' ? {} : { value: hit.trim() })
+    }
+  }
   if (value.startsWith('shape:top-level:')) {
     const details = value.slice('shape:top-level:'.length).split(',').filter(part => part.length > 0)
     const missing = details.filter(part => part.startsWith('missing-')).map(part => part.slice('missing-'.length))
@@ -59,5 +80,18 @@ export function analysisFailureReasonOf(detail: string | null | undefined): Anal
       return { kind: 'shape-section', section, requiredKeys: analysisOutputShapeSections[section] }
     }
   }
-  return { kind: 'code', code: value }
+  // 明细字段只认**已登记的码**：`shape:*` 与规则码。别的值一律不原样上屏——
+  // 2026-12-06 真机：一个 ISO 时刻被写进 detail，界面就把它当句子显示成
+  // 「失败原因：2026-12-06T00:00:00.000Z」。历史行不改写，但显示侧兜住。
+  if (value.startsWith('shape:')) return { kind: 'code', code: value }
+  if ((Object.values(analysisValidationRules) as readonly string[]).includes(value)) return { kind: 'code', code: value }
+  if ((analysisFailureDetailCodes as readonly string[]).includes(value)) return { kind: 'code', code: value }
+  // 有些 detail 直接写的是另一个失败码（如 `trigger-ledger-unreadable`）：它也在文案表里有句子。
+  if ((Object.values(MARKET_ANALYSIS_ERROR_CODES) as readonly string[]).includes(value)) return { kind: 'code', code: value }
+  // 读取侧自己的具名原因（如 `trigger-ledger-unreadable`）：符号词，不是时刻、也不是内部 id。
+  const isSymbolCode = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)+$/u.test(value)
+    && !/^(?:mi|run|session|snapshot|job)-/u.test(value)
+    && !/\d{4}-\d{2}-\d{2}T/u.test(value)
+  if (isSymbolCode && value.includes('-') && !/\d{4}-\d{2}-\d{2}/u.test(value)) return { kind: 'code', code: value }
+  return { kind: 'code', code: 'analysis-missing-evidence' }
 }

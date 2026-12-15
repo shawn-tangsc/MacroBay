@@ -301,3 +301,41 @@ function callArguments(source: string, openingParenIndex: number): string {
   }
   return ''
 }
+
+describe('channels-create agent default', () => {
+  function setupWith(defaultAgentId?: string) {
+    const management = sentinelService('management', MANAGEMENT_METHODS)
+    const inbound = sentinelService('inbound', INBOUND_METHODS)
+    const listeners = new Map<string, (...args: unknown[]) => unknown>()
+    registerChannelIpc(
+      { handle: (channel: string, listener: (...args: unknown[]) => unknown) => listeners.set(channel, listener) } as never,
+      {
+        channelManagementService: management.service as never,
+        channelInboundService: inbound.service as never,
+        ...(defaultAgentId === undefined ? {} : { defaultAgentId })
+      }
+    )
+    return { listeners, management }
+  }
+
+  it('fills the manifest default when the payload carries no agentId', async () => {
+    const { listeners, management } = setupWith('crypto-market-analyst')
+    await listeners.get('platform:channels-create')!(event, { type: 'telegram', name: 'test', actorId: 'settings-user' })
+    expect(management.calls.find((call) => call.method === 'create')?.args[0])
+      .toMatchObject({ agentId: 'crypto-market-analyst', name: 'test' })
+  })
+
+  it('does not invent one when the manifest declares no default — the service reports it', async () => {
+    // 没有默认时「挑一个」比「报缺什么」更坏：读者会以为这是系统替他选的。
+    const { listeners, management } = setupWith()
+    await listeners.get('platform:channels-create')!(event, { type: 'telegram', name: 'test', actorId: 'settings-user' })
+    const payload = management.calls.find((call) => call.method === 'create')?.args[0] as Record<string, unknown>
+    expect(payload.agentId).toBeUndefined()
+  })
+
+  it('keeps an explicit agentId when one is sent (old callers do not change behaviour)', async () => {
+    const { listeners, management } = setupWith('crypto-market-analyst')
+    await listeners.get('platform:channels-create')!(event, { type: 'telegram', name: 'test', agentId: 'other', actorId: 'a' })
+    expect(management.calls.find((call) => call.method === 'create')?.args[0]).toMatchObject({ agentId: 'other' })
+  })
+})

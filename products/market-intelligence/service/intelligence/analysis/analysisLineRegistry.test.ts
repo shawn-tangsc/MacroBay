@@ -10,7 +10,9 @@ import type { NewsInterpretationBody } from '../../../contracts/newsInterpretati
 import { buildAnalysisSnapshotHash } from './analysisHash'
 import { createAnalysisRunService } from './analysisRunService'
 import { lineFor } from './analysisLineRegistry'
+import { toSummaryParagraphs } from './newsValidation'
 import { analysisConclusionPushPolicy } from './analysisConclusionPush'
+import { sourceAgentIdOfRun } from './analysisSourceAgent'
 import { marketAnalysisLine } from './marketAnalysisLine'
 import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
 
@@ -84,7 +86,9 @@ const newsBody: NewsInterpretationBody = {
     contradiction: false, verdict: 'supports'
   },
   outlook: {
-    direction: 'bearish', mechanism: '短期偏空。新闻压低风险偏好，若资金流转正则这个判断作废。',
+    // 传导与作废条件分成两格（2026-12-12）：第四段只印 invalidationText，方向不进正文。
+    direction: 'bearish', mechanism: '新闻压低风险偏好，短期对 BTC 偏空。',
+    invalidationText: '若资金流转正、风险偏好回升，这个看法就不成立。',
     watchFor: [{ refKind: 'fact', ref: 'fact-A' }], invalidation: { refKind: 'fact', factId: 'fact-A' }
   },
   gaps: []
@@ -135,7 +139,49 @@ it('writes the line’s own prompt and skill versions onto the run row', () => {
     const market = claimedRun(repository, 'market', 'mi-ar-market').id
     const news = claimedRun(repository, 'news', 'mi-ar-news').id
     expect(repository.getRun(market)).toMatchObject({ analysisKind: 'market', promptVersion: 'market-analysis-v3', skillVersion: 'market-analysis-v1' })
-    expect(repository.getRun(news)).toMatchObject({ analysisKind: 'news', promptVersion: 'news-analysis-v2', skillVersion: 'news-analysis-v1' })
+    expect(repository.getRun(news)).toMatchObject({ analysisKind: 'news', promptVersion: 'news-analysis-v5', skillVersion: 'news-analysis-v1' })
+  } finally {
+    repository.close()
+  }
+})
+
+it('records the news line’s push outcome, including a named skip when the notifier is not wired', async () => {
+  // 2026-12-09：新闻线原来在 `notifyAnalysisConclusion === undefined` 时**静默 return**，
+  // 于是「没推」在库里、日志里都查不到。现在与市场线同一个码（wiring / notifier-not-wired），
+  // 并且落一行推送结局（同一条表）。
+  const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
+  try {
+    repository.appendEventGroup(group)
+    repository.appendSnapshot(snapshot())
+    const run = claimedRun(repository, 'news')
+    const logPushDiagnostic = vi.fn()
+    await lineFor('news').persist(run, newsBody, {
+      repository, snapshot: snapshot(true), now: later, newsPushMagnitudeOf: () => ({ score: 26, magnitude: 7, systemic: true, sensitivity: 'high' as const }), idFactory: () => 'mi-as-1',
+      appendRunSummary: vi.fn(async () => undefined), logPushDiagnostic
+    })
+    expect(logPushDiagnostic).toHaveBeenCalledWith(expect.objectContaining({
+      marker: 'MI_ANALYSIS_CONCLUSION_PUSH_SKIPPED', runId: run.id, stage: 'wiring', reason: 'notifier-not-wired'
+    }))
+    expect(repository.readPushOutcome(run.id)).toMatchObject({ state: 'skipped', reason: 'notifier-not-wired' })
+  } finally {
+    repository.close()
+  }
+})
+
+it('records a merged news submission as skipped, not pushed', async () => {
+  const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
+  try {
+    repository.appendEventGroup(group)
+    repository.appendSnapshot(snapshot())
+    const run = claimedRun(repository, 'news')
+    // 线的入参约定是 notifier 的**结局**（`{state, reason}`），平台原始 kind 在 notifier 里已被翻译。
+    const notifyAnalysisConclusion = vi.fn(async () => ({ state: 'skipped' as const, reason: 'daily-limit-reached' }))
+    await lineFor('news').persist(run, newsBody, {
+      repository, snapshot: snapshot(true), now: later, newsPushMagnitudeOf: () => ({ score: 26, magnitude: 7, systemic: true, sensitivity: 'high' as const }), idFactory: () => 'mi-as-1',
+      appendRunSummary: vi.fn(async () => undefined), notifyAnalysisConclusion
+    })
+    // 折进旧记录 = 手机上什么都没收到，账上不许写 pushed。
+    expect(repository.readPushOutcome(run.id)).toMatchObject({ state: 'skipped', reason: 'daily-limit-reached' })
   } finally {
     repository.close()
   }
@@ -150,25 +196,25 @@ it('keeps the news line’s record out of the market surfaces', async () => {
     const appendRunSummary = vi.fn(async () => undefined)
     const notifyAnalysisConclusion = vi.fn(async () => undefined)
     await lineFor('news').persist(run, newsBody, {
-      repository, snapshot: snapshot(true), now: later, idFactory: () => 'mi-as-1',
+      repository, snapshot: snapshot(true), now: later, newsPushMagnitudeOf: () => ({ score: 26, magnitude: 7, systemic: true, sensitivity: 'high' as const }), idFactory: () => 'mi-as-1',
       appendRunSummary, notifyAnalysisConclusion
     })
 
     const summary = repository.getSummaryForRun(run.id)
     expect(summary).toMatchObject({ analysisKind: 'news', eventGroupId: group.id, version: 1 })
     expect(repository.getRun(run.id)?.status).toBe('succeeded')
-    // 不写预测、不写时间轴、不挂组当前结论、不写会话摘要。
+    // 不写预测、不挂组当前结论、不写会话摘要——这三件是「市场面」的东西，新闻线仍不碰。
     expect(repository.listPredictions(summary!.id)).toEqual([])
-    expect(repository.listTimeline({ eventGroupId: group.id }).items).toEqual([])
     expect(repository.getEventGroup(group.id)?.currentSummaryId).toBeNull()
     expect(appendRunSummary).not.toHaveBeenCalled()
-    // 读者手动那条（`news.manual`）不推：它既没有达门槛的原因码，也不是信号键。
-    expect(notifyAnalysisConclusion).not.toHaveBeenCalled()
+    // 但时间轴要写（用户 2026-12-07：读者得在十二生肖殿看到申猴干了活），推送也要发。
+    expect(repository.listTimeline({ eventGroupId: group.id }).items).toHaveLength(1)
+    expect(notifyAnalysisConclusion).toHaveBeenCalledTimes(1)
 
     // 同一条新闻的第二次解读：版本按行递增，不撞 (event_group_id, version) 唯一键。
     const second = claimedRun(repository, 'news', 'mi-ar-news-2', 'correction')
     await lineFor('news').persist(second, newsBody, {
-      repository, snapshot: snapshot(true), now: later, idFactory: () => 'mi-as-2',
+      repository, snapshot: snapshot(true), now: later, newsPushMagnitudeOf: () => ({ score: 26, magnitude: 7, systemic: true, sensitivity: 'high' as const }), idFactory: () => 'mi-as-2',
       appendRunSummary, notifyAnalysisConclusion
     })
     expect(repository.getSummaryForRun(second.id)?.version).toBe(2)
@@ -177,8 +223,28 @@ it('keeps the news line’s record out of the market surfaces', async () => {
   }
 })
 
-it('lets the market line write predictions, the timeline, the group pointer and the session summary', async () => {
+/**
+ * 2026-12-11：当天 25 条新闻分析死在 `analysis-storage-failed`，明细码却是「段落是空的」。
+ * 「写库失败」与「没有内容可写」必须分开说：哪一段是空串，失败原因就点名哪一段——
+ * 混成 storage-failed 会把排查引向数据库（那一轮就是这么被带偏的）。
+ */
+it('names the empty news paragraph instead of calling it a storage failure', async () => {
   const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
+  try {
+    repository.appendEventGroup(group)
+    repository.appendSnapshot(snapshot())
+    const run = claimedRun(repository, 'news')
+    await expect(lineFor('news').persist(run, newsBody, {
+      repository, snapshot: snapshot(true), now: later, newsPushMagnitudeOf: () => ({ score: 26, magnitude: 7, systemic: true, sensitivity: 'high' as const }), idFactory: () => 'mi-as-1',
+      paragraphs: { summary: '发生了什么。', change: '   ', causalChain: '看不出方向。' },
+      appendRunSummary: vi.fn(async () => undefined)
+    })).rejects.toThrow('news-no-output:change')
+  } finally {
+    repository.close()
+  }
+})
+
+it('lets the market line write predictions, the timeline, the group pointer and the session summary', async () => {  const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
   try {
     repository.appendEventGroup(group)
     repository.appendSnapshot(snapshot())
@@ -267,20 +333,256 @@ it('pushes a signal-triggered news interpretation through the same notifier', as
       analysisRunId: run.id, createdAt: asOf
     })
     const notifyAnalysisConclusion = vi.fn(async (_notice: Record<string, unknown>) => undefined)
+    // 身份行由校验算出、随结果流下来；这里显式给一句，用来区分「推的是新闻线自己那句」还是
+    // 「另一条线的 summary」。
+    const identityLine = '【中】Jensen Huang to Face Another Classified Congressional Questioning｜Binance Square · 12-07 10:16'
     await lineFor('news').persist(run, newsBody, {
-      repository, snapshot: snapshot(true), now: later, idFactory: () => 'mi-as-news',
-      notifyAnalysisConclusion
+      repository, snapshot: snapshot(true), now: later, newsPushMagnitudeOf: () => ({ score: 26, magnitude: 7, systemic: true, sensitivity: 'high' as const }), idFactory: () => 'mi-as-news',
+      identityLine, notifyAnalysisConclusion
     })
     expect(notifyAnalysisConclusion).toHaveBeenCalledTimes(1)
-    expect(notifyAnalysisConclusion.mock.calls[0]![0]).toMatchObject({
+    const notice = notifyAnalysisConclusion.mock.calls[0]![0] as Record<string, unknown>
+    expect(notice).toMatchObject({
       runId: run.id,
       triggerKey: run.triggerKey,
-      bucket: `signal-high-triggered:${group.id}`,
+      bucket: group.id,
       conclusionDirection: 'bearish'
     })
+    // 推送正文取的是**新闻线自己的**第一段（身份行 + what 三句），不是市场线的 `conclusion.summary`：
+    // 用户 2026-12-07 要「自动也按新闻解读」，读者在手机上看到的形状必须跟着换。
+    const paragraphs = toSummaryParagraphs(newsBody, 'zh-CN')
+    // 身份行与正文之间是稳定分隔（`withNewsIdentityLine` 的 `\n\n`），不是裸拼：
+    // 裸拼会把「12-07 10:16」和「据报道」粘成一句，读者读成一个时间 + 一句话。
+    expect(notice.summary).toBe(`${identityLine}\n\n${paragraphs.summary}`)
+    expect(notice.summary).not.toContain('结论一句。')
+    // 素材 id 在**正文第一行**（用户 2026-12-14）：巳蛇复制转发时第一眼就能拿到。
+    // 取的是判读记录自己的 itemId（快照触发指针），不是别处推出来的、也不是尾号。
+    const itemId = snapshot(true).trigger!.itemId
+    const bodyByLanguage = notice.bodyByLanguage as Record<string, string>
+    // 裸 id，不带「素材 id：」前缀；标题由平台给，正文第一个非空行就是它。
+    expect(bodyByLanguage['zh-CN']!.split('\n')[0]).toBe(itemId)
+    expect(bodyByLanguage['en-US']!.split('\n')[0]).toBe(itemId)
+    // 只出现一次：末尾不再由 reasonSuffix 拼一遍。
+    expect(bodyByLanguage['zh-CN']!.split(itemId)).toHaveLength(2)
+    expect(bodyByLanguage['zh-CN']).not.toContain('素材 id')
+    expect(notice.reasonSuffixByLanguage).toBeUndefined()
   } finally {
     repository.close()
   }
+})
+
+it('时间轴标题写那条新闻，推送带上原文链接（2026-12-07 真机两处都错）', async () => {
+  // 真机：殿里那条的标题是市场线模板「市场分析已生成」，推送正文里没有原文链接——
+  // 读者既看不出这是哪条新闻，也没法点开核对原话。
+  const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
+  try {
+    repository.appendEventGroup(group)
+    const newsTitle = 'Qantas Wins Court Approval for A$105 Million COVID-Era Flight Refund Settlement'
+    const newsUrl = 'https://www.binance.com/en/square/post/396159281387645'
+    const triggered = snapshot(true)
+    const facts = [{ ...triggered.facts[0]!, subjectLabel: newsTitle, sourceUrl: newsUrl }]
+    // 快照哈希是对着事实算的：换了事实必须一起重算，否则仓库当场判 `analysis-snapshot-invalid`。
+    const withNews = {
+      ...triggered, facts,
+      snapshotHash: buildAnalysisSnapshotHash({
+        profileId: 'crypto-market-analysis-v1', asOf, dataCutoff: asOf, facts,
+        missingDomains: [], caveats: [], evidenceRefs
+      })
+    } as typeof triggered
+    repository.appendSnapshot(withNews)
+    // 运行要指着我刚写进去的那份快照（哈希变了，`claimedRun` 默认那份会对不上）。
+    const run = createAnalysisRunService({ repository, now: () => asOf, idFactory: () => 'mi-ar-news-title' }).enqueue({
+      analysisKind: 'news', moduleId: 'news-sentiment', eventGroupId: group.id,
+      snapshotId: withNews.id, snapshotHash: withNews.snapshotHash, analysisPhase: 'initial', triggerKey: 'news.manual'
+    }).run
+    expect(repository.claimRun(run.id, later)).toBe(true)
+    const notifyAnalysisConclusion = vi.fn(async (_notice: Record<string, unknown>) => undefined)
+    await lineFor('news').persist(run, newsBody, {
+      repository, snapshot: withNews, now: later, newsPushMagnitudeOf: () => ({ score: 26, magnitude: 7, systemic: true, sensitivity: 'high' as const }), idFactory: () => 'mi-as-news-title', notifyAnalysisConclusion
+    })
+    const entry = repository.listTimeline({ eventGroupId: group.id }).items[0]!
+    // 行标题＝那条新闻的标题，不再是市场线模板。
+    expect(entry.safeTitle).toBe(newsTitle)
+    expect(entry.safeTitle).not.toBe('市场分析已生成')
+    // 推送正文按五段模板渲：第一行固定文案、第二行真实时刻 + 来源，链接在最后一段。
+    const notice = notifyAnalysisConclusion.mock.calls[0]![0] as { bodyByLanguage?: Record<string, string> }
+    const push = notice.bodyByLanguage?.['zh-CN'] ?? ''
+    expect(push).toContain(newsUrl)
+    expect(push).toContain('原文链接')
+    // 不再是旧拼法（身份行前置那一套）。
+    expect(push).not.toContain('【中】')
+    // 英文那一份不泄漏中文。
+    expect(notice.bodyByLanguage?.['en-US'] ?? '').not.toContain('刚刚收到消息')
+  } finally {
+    repository.close()
+  }
+})
+
+it('快照里没有原文链接时不编一个：标题回落线名，推送不带链接', async () => {
+  // 「取不到」不许画成「有」：没有链接就不传，构造器那边也就不会印空括号。
+  const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
+  try {
+    repository.appendEventGroup(group)
+    repository.appendSnapshot(snapshot())
+    const run = claimedRun(repository, 'news', 'mi-ar-news-nolink')
+    const notifyAnalysisConclusion = vi.fn(async (_notice: Record<string, unknown>) => undefined)
+    await lineFor('news').persist(run, newsBody, {
+      repository, snapshot: snapshot(true), now: later, newsPushMagnitudeOf: () => ({ score: 26, magnitude: 7, systemic: true, sensitivity: 'high' as const }), idFactory: () => 'mi-as-news-nolink', notifyAnalysisConclusion
+    })
+    const entry = repository.listTimeline({ eventGroupId: group.id }).items[0]!
+    // 触发事实没有 subjectLabel 时不给假标题，但也不能留空——空标题会让整行被判不可读。
+    expect(entry.safeTitle).toBe('舆情解读')
+    expect(notifyAnalysisConclusion.mock.calls[0]![0]).not.toHaveProperty('sourceUrl')
+  } finally {
+    repository.close()
+  }
+})
+
+it('推送来源写人话：`binance-square-news` 必须显示成展示名，绝不印内部 id（用户 2026-12-08 截图）', async () => {
+  // 截图上第二行是 `新闻未写明事件发生时间 · binance-square-news`：读者既看不懂那个 id，
+  // 也违反了「内部 slug 不上屏」。来源名从注册表取（与新闻列表同一个出处），查不到就不传。
+  const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
+  try {
+    repository.appendEventGroup(group)
+    const triggered = snapshot(true)
+    const facts = [{ ...triggered.facts[0]!, sourceId: 'binance-square-news', sourceLabel: 'binance-square-news' }]
+    const withSource = {
+      ...triggered, facts,
+      snapshotHash: buildAnalysisSnapshotHash({
+        profileId: 'crypto-market-analysis-v1', asOf, dataCutoff: asOf, facts,
+        missingDomains: [], caveats: [], evidenceRefs
+      })
+    } as typeof triggered
+    repository.appendSnapshot(withSource)
+    const run = createAnalysisRunService({ repository, now: () => asOf, idFactory: () => 'mi-ar-news-src' }).enqueue({
+      analysisKind: 'news', moduleId: 'news-sentiment', eventGroupId: group.id,
+      snapshotId: withSource.id, snapshotHash: withSource.snapshotHash, analysisPhase: 'initial', triggerKey: 'news.manual'
+    }).run
+    expect(repository.claimRun(run.id, later)).toBe(true)
+    const notifyAnalysisConclusion = vi.fn(async (_notice: Record<string, unknown>) => undefined)
+    await lineFor('news').persist(run, newsBody, {
+      repository, snapshot: withSource, now: later, newsPushMagnitudeOf: () => ({ score: 26, magnitude: 7, systemic: true, sensitivity: 'high' as const }), idFactory: () => 'mi-as-news-src',
+      timeZone: 'UTC', proseLanguage: 'zh-CN', notifyAnalysisConclusion
+    })
+    const notice = notifyAnalysisConclusion.mock.calls[0]![0] as { bodyByLanguage?: Record<string, string> }
+    const push = notice.bodyByLanguage?.['zh-CN'] ?? ''
+    // 展示名来自注册表；中文界面读中文短名（2026-12-11 用户截图：推送里不该是英文名）。
+    expect(push).toContain('币安广场')
+    // 内部 id 一个字符都不许上屏。
+    expect(push).not.toContain('binance-square-news')
+  } finally {
+    repository.close()
+  }
+})
+
+it('推送正文就是五段模板：段 1 用事件时间，没写就不说（不印「未写明」）', async () => {
+  // 用户 2026-12-08「没说明时间，就不要具体说了」：正文没写事件时间，段 1 不出现任何字样；
+  // 写了就按事件时间印——**不许拿发布时间顶**（发布时间在原文链接里）。
+  const build = async (body: unknown) => {
+    const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
+    repository.appendEventGroup(group)
+    const triggered = snapshot(true)
+    const facts = [{ ...triggered.facts[0]!, subjectLabel: '某条新闻标题', sourceId: 'binance-square-news' }]
+    const withNews = {
+      ...triggered, facts,
+      snapshotHash: buildAnalysisSnapshotHash({
+        profileId: 'crypto-market-analysis-v1', asOf, dataCutoff: asOf, facts,
+        missingDomains: [], caveats: [], evidenceRefs
+      })
+    } as typeof triggered
+    repository.appendSnapshot(withNews)
+    const run = createAnalysisRunService({ repository, now: () => asOf, idFactory: () => 'mi-ar-news-shape' }).enqueue({
+      analysisKind: 'news', moduleId: 'news-sentiment', eventGroupId: group.id,
+      snapshotId: withNews.id, snapshotHash: withNews.snapshotHash, analysisPhase: 'initial', triggerKey: 'news.manual'
+    }).run
+    expect(repository.claimRun(run.id, later)).toBe(true)
+    const notifyAnalysisConclusion = vi.fn(async (_notice: Record<string, unknown>) => undefined)
+    try {
+      await lineFor('news').persist(run, body, {
+        repository, snapshot: withNews, now: later, newsPushMagnitudeOf: () => ({ score: 26, magnitude: 7, systemic: true, sensitivity: 'high' as const }), idFactory: () => 'mi-as-news-shape',
+        timeZone: 'UTC', proseLanguage: 'zh-CN', notifyAnalysisConclusion
+      })
+      const notice = notifyAnalysisConclusion.mock.calls[0]![0] as { bodyByLanguage?: Record<string, string> }
+      return notice.bodyByLanguage?.['zh-CN'] ?? ''
+    } finally {
+      repository.close()
+    }
+  }
+
+  const withoutEventTime = await build(newsBody)
+  // 没有事件时间：不许出现「未写明」这种话，也不许把发布时刻顶上；那一行只剩来源。
+  expect(withoutEventTime).not.toContain('未写明')
+  expect(withoutEventTime).not.toContain('未提供')
+  // 正文第一个非空行是裸素材 id，其后才是「刚刚收到消息：标题」与来源行（标题本身由平台给）。
+  const shapeLines = withoutEventTime.split('\n')
+  expect(shapeLines[0]).toBe('item-rss:guid:news-1')
+  expect(shapeLines[2]).toBe('刚刚收到消息：某条新闻标题')
+  expect(shapeLines[3]).toBe('币安广场')
+  // 「不发事件时间」管的是段 1 那一行（固定句 + 标题 + 来源）：它不许被发布时刻顶替。
+  // 「出处 · 发布」是 2026-12-14 加的独立一段，那一行本来就该有发布时刻。
+  expect(shapeLines.slice(0, 4).join('\n')).not.toContain('09-25')
+  expect(withoutEventTime).toContain('出处：币安广场 · 发布 2026-09-25 08:30 GMT')
+  // 五段标题按口径顺序出现（段 1 在没有时间时整段不出现）。
+  const order = ['发生了什么', '影响哪个市场', '什么情况下这个看法会变'].map(title => withoutEventTime.indexOf(title))
+  expect(order.every(index => index >= 0)).toBe(true)
+  expect([...order].sort((left, right) => left - right)).toEqual(order)
+
+  const withEventTime = await build({
+    ...newsBody,
+    what: { ...newsBody.what, eventTime: { text: '周五宣布', instant: '2026-09-25T06:00:00.000Z' } }
+  })
+  // 有事件时间：正文首行是裸素材 id，其后才是固定文案 + 事件时刻（原文表述括在后面），
+  // 来源是展示名不是 id。
+  expect(withEventTime.startsWith('item-rss:guid:news-1\n\n刚刚收到消息')).toBe(true)
+  expect(withEventTime).toContain('周五宣布')
+  expect(withEventTime).not.toContain('binance-square-news')
+})
+
+it('两个入口同形同去向：自动与读者点各跑一次，线/提示词/校验/去向逐项相同', async () => {
+  // 用户 2026-12-07 原话「都统一，怎么还有新闻线和按条的区别」。触发入口只决定**谁发起**，
+  // 不许决定产出与去向——这条把两个入口的产物逐项摆在一起比，任一项分叉就红。
+  const outcomes: Record<string, unknown>[] = []
+  for (const [index, triggerKey] of ['signal.news-sentiment.strong-story', 'news.manual'].entries()) {
+    const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
+    try {
+      repository.appendEventGroup(group)
+      repository.appendSnapshot(snapshot())
+      const service = createAnalysisRunService({ repository, now: () => asOf, idFactory: () => `mi-ar-entry-${index}` })
+      const run = service.enqueue({
+        analysisKind: 'news', moduleId: 'news-sentiment', eventGroupId: group.id,
+        snapshotId: snapshot().id, snapshotHash: snapshot().snapshotHash, analysisPhase: 'initial', triggerKey
+      }).run
+      expect(repository.claimRun(run.id, later)).toBe(true)
+      const notifyAnalysisConclusion = vi.fn(async () => undefined)
+      await lineFor('news').persist(run, newsBody, {
+        repository, snapshot: snapshot(true), now: later, newsPushMagnitudeOf: () => ({ score: 26, magnitude: 7, systemic: true, sensitivity: 'high' as const }), idFactory: () => `mi-as-entry-${index}`,
+        identityLine: '【中】某条新闻｜Binance Square · 12-07 11:38', notifyAnalysisConclusion
+      })
+      const summary = repository.getSummaryForRun(run.id)!
+      const entries = repository.listTimeline({ eventGroupId: group.id }).items
+      const persisted = repository.getRun(run.id)!
+      outcomes.push({
+        summaryKind: summary.analysisKind,
+        summaryText: summary.conclusion?.summary,
+        changeText: summary.conclusion?.change,
+        causalChain: summary.conclusion?.causalChain,
+        promptVersion: persisted.promptVersion,
+        skillVersion: persisted.skillVersion,
+        outputSchemaVersion: persisted.outputSchemaVersion,
+        timelineKind: entries[0]?.kind,
+        timelineStatus: entries[0]?.status,
+        timelineCount: entries.length,
+        // 作者也读同一处：两个入口的推送署名必须一样（用户：同一个作者）。
+        author: sourceAgentIdOfRun(persisted) ?? null,
+        pushes: notifyAnalysisConclusion.mock.calls.length
+      })
+    } finally {
+      repository.close()
+    }
+  }
+  expect(outcomes[0]).toEqual(outcomes[1])
+  // 顺带把「去向」写成明文：两条都写时间轴、都推一次。这一行是这次口径的唯一判据。
+  expect(outcomes[0]).toMatchObject({ timelineCount: 1, pushes: 1, summaryKind: 'news' })
 })
 
 /**
@@ -304,6 +606,25 @@ describe('the market line never drops a conclusion push silently', () => {
       expect(logPushDiagnostic).toHaveBeenCalledWith(expect.objectContaining({
         marker: 'MI_ANALYSIS_CONCLUSION_PUSH_SKIPPED', runId: run.id, stage: 'eligibility',
         reason: 'no-reason-code:unknown.key'
+      }))
+    } finally {
+      repository.close()
+    }
+  })
+
+  it('records a named skip when the notification port was never wired', async () => {
+    // 2026-12-08：这一段原来整块跳过、什么都不留，「这次为什么没推」查不到。
+    const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
+    try {
+      repository.appendEventGroup(group)
+      repository.appendSnapshot(snapshot())
+      const run = claimedRun(repository, 'market')
+      const logPushDiagnostic = vi.fn()
+      await marketAnalysisLine.persist(run, output, {
+        repository, snapshot: snapshot(), now: later, idFactory: () => 'mi-as-1', logPushDiagnostic
+      })
+      expect(logPushDiagnostic).toHaveBeenCalledWith(expect.objectContaining({
+        marker: 'MI_ANALYSIS_CONCLUSION_PUSH_SKIPPED', runId: run.id, stage: 'wiring', reason: 'notifier-not-wired'
       }))
     } finally {
       repository.close()

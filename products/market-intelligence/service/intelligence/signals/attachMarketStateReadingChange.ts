@@ -1,7 +1,7 @@
 import type { CrossAssetReading } from '../cross-asset/crossAssetReading'
 import type { ModuleSignalQuery } from './moduleSignalQuery'
 import { sharpMoveTickBucketStart } from './marketStateSharpMove'
-import { createReadingChangeSignalsQuery, type ReadingLanded, type ReadingState } from './marketStateReadingChange'
+import { createReadingChangeSignalsQuery, type ReadingChangeConfirmation, type ReadingLanded, type ReadingState } from './marketStateReadingChange'
 
 /**
  * 判读变化这条腿的挂载：这一拍的判读（面板快照里现成那份）+ 上一个**已落地**判读。
@@ -17,6 +17,11 @@ export type MarketStateReadingChangeMountDeps = Readonly<{
   readReading: (input: Readonly<{ asOf: string }>) => CrossAssetReading | undefined
   /** 上一个已落地判读，来自账本；从未落地过返回 `null`。 */
   readPreviousLanded: () => ReadingLanded | null
+  /**
+   * 确认拍（Chief 2026-12-13）：给了它，变化拍只落 pending、下一拍仍是新档才交信号并当场发轻通知。
+   * 不给＝旧行为（变化拍直接发），测试与未装配的宿主照旧。
+   */
+  confirmation?: ReadingChangeConfirmation
 }>
 
 /** 快照判读 → 规则层三态。`undetermined` 的四种理由里只有 `no-match` 是「读到了」。 */
@@ -33,6 +38,7 @@ export function attachMarketStateReadingChangeSignals(deps: MarketStateReadingCh
       tickBucketStart: sharpMoveTickBucketStart(asOf) ?? asOf,
       current: readingStateOf(deps.readReading({ asOf })),
       previous: deps.readPreviousLanded()
-    })
+    }),
+    ...(deps.confirmation === undefined ? {} : { confirmation: deps.confirmation })
   })
 }

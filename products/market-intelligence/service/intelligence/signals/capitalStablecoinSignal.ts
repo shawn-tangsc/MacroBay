@@ -1,3 +1,4 @@
+import { capitalWorkLogContent } from '../store/capitalWorkLogContent'
 import type { CapitalConditionsSnapshotResult } from '../../../contracts/intelligenceQueryContracts'
 import type { ModuleSignal, SignalCadence, SignalSeverity } from '../../../contracts/moduleSignal'
 import { buildSignalDedupeKey, isModuleSignal, moduleSignalPolicy } from '../../../contracts/moduleSignal'
@@ -10,6 +11,7 @@ import {
   type StablecoinTriggerHit,
   type StablecoinTriggerRuleId
 } from '../analysis/stablecoinTriggerPolicy'
+import { settledSegmentDrift } from '../capital-conditions/settledSegmentDrift'
 import { withRuleWindow, type ModuleSignalProducer } from './moduleSignalQuery'
 
 /**
@@ -30,8 +32,16 @@ import { withRuleWindow, type ModuleSignalProducer } from './moduleSignalQuery'
  * 资金面信号**不上卡片**（今天的口径）：它只走「信号 → 扫描 → 分析」，牌子是 ETF 那条的事。
  */
 
+/**
+ * 资金面的规则 id：三条**阈值**规则（方向/加剧档）＋ 一条**到货**规则。
+ *
+ * 到货规则不在 `stablecoinTriggerPolicy` 里，因为那边只放阈值——到货与阈值无关：
+ * 用户 2026-12-07 定「数据一到就分析，不等过线」，这条规则让「没过线」的日子也有一条信号。
+ */
+export type CapitalSignalRuleId = StablecoinTriggerRuleId | 'stablecoin-daily-arrival'
+
 export type CapitalStablecoinRule = Readonly<{
-  ruleId: StablecoinTriggerRuleId
+  ruleId: CapitalSignalRuleId
   /** 这条规则要几天的读数才算成立（覆盖分母）。 */
   requiredDays: number
   /** 判据的窗口天数，用来给账本读回窗口；与 `requiredDays` 同值，分开写是为了不让两件事共用一个名字。 */
@@ -46,6 +56,15 @@ export const capitalStablecoinSignalPolicy = Object.freeze({
    */
   cadence: Object.freeze({ kind: 'calendar-day' }) satisfies SignalCadence,
   rules: Object.freeze([
+    /**
+     * **到货规则**（用户 2026-12-07 定）：出现新的完整 UTC 日就产出信号，**不看阈值**。
+     *
+     * 为什么必须单独一条：阈值规则若是唯一入口，平盘的日子一条信号都不产，「数据到了但没大事」
+     * 就没有分析。现在入口改成「内容真的变了」，阈值降级成「怎么说」。
+     * 严重度必须用中档：低于中档的信号会被扫描直接滤掉（`planSignalScan` 先滤 low），根本不会排队。
+     * 覆盖数按 1 天写：这条要的是「新的一天到了」这个事实，不是某个窗口成立。
+     */
+    Object.freeze({ ruleId: 'stablecoin-daily-arrival' as CapitalSignalRuleId, requiredDays: 1, windowDays: 1 }),
     Object.freeze({ ruleId: 'stablecoin-daily-jump' as StablecoinTriggerRuleId, requiredDays: 1, windowDays: 1 }),
     Object.freeze({ ruleId: 'stablecoin-flow-7d' as StablecoinTriggerRuleId, requiredDays: 7, windowDays: 7 }),
     /**
@@ -75,7 +94,9 @@ export function capitalRuleWindowDays(ruleId: string): number | undefined {
  */
 export function buildCapitalStablecoinSignals(
   result: CapitalConditionsSnapshotResult,
-  asOf: string
+  asOf: string,
+  /** 上一轮读到的那份序列：只用来记「这一轮到货时顺手改写了哪些天」，不参与判定。 */
+  previousFlows?: readonly StablecoinSeriesRow[]
 ): readonly ModuleSignal[] {
   const rows: readonly StablecoinSeriesRow[] = result.state === 'available' ? result.coreStablecoins.dailyFlows ?? [] : []
   const observedAt = signalInstant(rows, asOf)
@@ -86,15 +107,30 @@ export function buildCapitalStablecoinSignals(
   const hits = result.state === 'available' ? hitsFor(result, rows) : []
 
   const signals: ModuleSignal[] = []
+  /**
+   * 到货信号先出：新的一天的数据到了，就是一条信号——**与过不过线无关**（用户 2026-12-07）。
+   * 一根柱说不出「一天变了多少」，所以 rows ≥ 2 才成立；更短的窗口仍走下面的 `unavailable`。
+   */
+  const arrival = arrivalSignal(result, rows, observedAt, usableDays, previousFlows)
+  if (arrival !== undefined) signals.push(arrival)
   for (const rule of capitalStablecoinSignalPolicy.rules) {
+    // 到货规则已经单独处理过，这里跳过。
+    if (rule.ruleId === 'stablecoin-daily-arrival') continue
     const hit = hits.find((candidate) => candidate.ruleId === rule.ruleId)
     if (hit !== undefined) {
+      const subjectMetric = subjectMetricOf(rule.ruleId)
       const signal = buildSignal({
         rule,
         observedAt,
         severity: stablecoinTriggerPolicy.severity,
         readiness: 'available',
-        values: availableValues(rule, hit)
+        values: availableValues(rule, hit),
+        subjectFacts: subjectMetric === undefined
+          ? undefined
+          : [
+            { metric: 'current-usd', value: hit.readings.currentUsd },
+            { metric: subjectMetric, value: hit.readings.netFlowUsd ?? null }
+          ]
       })
       if (signal) signals.push(signal)
       continue
@@ -135,6 +171,13 @@ export function capitalStablecoinUnavailableSignals(asOf: string): readonly Modu
 export function createCapitalStablecoinSignalQuery(deps: Readonly<{
   readSnapshot: (input: Readonly<{ asOf: string }>) => Promise<CapitalConditionsSnapshotResult>
 }>): ModuleSignalProducer {
+  /**
+   * 上一轮读到的那份序列，只用来算「这一轮到货顺便改写了几天历史」。
+   *
+   * 每轮一读一存，进程重启就没了——那只是少一句「改写了 N 天」，不会让信号变成假的；
+   * 真要跨进程追溯，源头是刷新日志里那行 `drift=…`（`registerIntelligenceJobs`）。
+   */
+  let previousFlows: readonly StablecoinSeriesRow[] | undefined
   return {
     async query(input): Promise<readonly SignalWithWindow[]> {
       // `try` 只包**读**这一步：读炸了是「读不到」，该出三条 `unavailable`；
@@ -148,7 +191,11 @@ export function createCapitalStablecoinSignalQuery(deps: Readonly<{
       }
       const signals = result === undefined
         ? capitalStablecoinUnavailableSignals(input.asOf)
-        : buildCapitalStablecoinSignals(result, input.asOf)
+        : buildCapitalStablecoinSignals(result, input.asOf, previousFlows)
+      if (result !== undefined && result.state === 'available') {
+        const rows = result.coreStablecoins.dailyFlows
+        if (rows !== undefined && rows.length > 0) previousFlows = rows
+      }
       return signals.flatMap((signal) => {
         const days = capitalRuleWindowDays(signal.ruleId)
         return days === undefined ? [] : withRuleWindow([signal], days)
@@ -158,6 +205,54 @@ export function createCapitalStablecoinSignalQuery(deps: Readonly<{
 }
 
 /** 判定只跑一次：三条规则读同一份快照，各判各的。 */
+/**
+ * 「新的完整 UTC 日到了」这一条信号。
+ *
+ * - **桶落在数据日**（`buildSignalDedupeKey` 的 calendar-day 桶）：同一数据日无论刷多少轮、
+ *   修订几次，账本里都对到同一个键，第二次不会新开一次分析。
+ * - **带上这一天的读数**（总量、一日净流与百分比、方向）：到货不是一句空话，模型要看得到数。
+ * - **带上这一轮到货时顺手改写了几天历史**（`settledSegmentDrift` 的两个数）：源端会整段重述，
+ *   读者在卡片上看到的翻值就是它；改写了才写，没改写不写 0——「没改」与「没比较」是两件事。
+ */
+function arrivalSignal(
+  result: CapitalConditionsSnapshotResult,
+  rows: readonly StablecoinSeriesRow[],
+  observedAt: string,
+  usableDays: number,
+  previousFlows: readonly StablecoinSeriesRow[] | undefined
+): ModuleSignal | undefined {
+  if (result.state !== 'available' || rows.length < 2 || usableDays < 1) return undefined
+  const rule = capitalStablecoinSignalPolicy.rules.find((candidate) => candidate.ruleId === 'stablecoin-daily-arrival')
+  if (rule === undefined) return undefined
+  const core = result.coreStablecoins
+  const netFlowUsd = core.change1dUsd
+  const percent = core.change1dPercent
+  const drift = previousFlows === undefined ? undefined : settledSegmentDrift(previousFlows, rows)
+  const values: Record<string, number> = {
+    coveredDays: 1,
+    requiredDays: 1,
+    currentUsd: core.currentUsd,
+    ...(netFlowUsd === undefined ? {} : {
+      netFlowUsd,
+      direction: netFlowUsd > 0 ? 1 : netFlowUsd < 0 ? -1 : 0
+    }),
+    ...(percent === undefined ? {} : { percent }),
+    ...(drift === undefined || drift.changedBeforeDays === 0 ? {} : {
+      revisedDays: drift.changedDays,
+      revisedBeforeDays: drift.changedBeforeDays
+    })
+  }
+  return buildSignal({
+    rule, observedAt, severity: stablecoinTriggerPolicy.severity, readiness: 'available', values,
+    // 摘要要能说「7 日」与松紧：到货这一条手上就有 1 日与 7 日，一起给。
+    subjectFacts: [
+      { metric: 'current-usd', value: core.currentUsd },
+      { metric: 'change-1d-usd', value: netFlowUsd ?? null },
+      { metric: 'change-7d-usd', value: core.change7dUsd ?? null }
+    ]
+  })
+}
+
 function hitsFor(result: Extract<CapitalConditionsSnapshotResult, { state: 'available' }>, rows: readonly StablecoinSeriesRow[]): readonly StablecoinTriggerHit[] {
   const core = result.coreStablecoins
   const fiveDay = fiveDayCumulative(rows)
@@ -221,7 +316,7 @@ function availableValues(rule: CapitalStablecoinRule, hit: StablecoinTriggerHit)
  * （文档 §3.2 R4）。所以这里不给 `usd`：写一个 0 或一个数，都会被念成「有一个美元门槛」。
  */
 function thresholdsFor(
-  ruleId: StablecoinTriggerRuleId,
+  ruleId: CapitalSignalRuleId,
   direction: StablecoinTriggerHit['direction']
 ): Readonly<{ pct: number; usd?: number }> | undefined {
   const { dailyJump, flow7d, directionFlip } = stablecoinTriggerPolicy
@@ -240,12 +335,22 @@ function thresholdsFor(
   return undefined
 }
 
+/** 一条规则讲哪个窗口的读数：对象由它决定（架构师 2026-12-11：对象要跟触发键走）。 */
+function subjectMetricOf(ruleId: CapitalSignalRuleId): string | undefined {
+  if (ruleId === 'stablecoin-daily-arrival' || ruleId === 'stablecoin-daily-jump') return 'change-1d-usd'
+  if (ruleId === 'stablecoin-flow-7d') return 'change-7d-usd'
+  if (ruleId === 'stablecoin-direction-flip') return 'stablecoin-5d-usd'
+  return undefined
+}
+
 function buildSignal(input: Readonly<{
   rule: CapitalStablecoinRule
   observedAt: string
   severity: SignalSeverity
   readiness: 'available' | 'unavailable'
   values: Readonly<Record<string, number>>
+  /** 殿上那一行的「对象 + 摘要」用的读数；没有读数（unavailable）就不带 subject。 */
+  subjectFacts?: readonly Readonly<{ metric: string; value: number | null }>[]
 }>): ModuleSignal | undefined {
   const dedupeKey = buildSignalDedupeKey({
     moduleId: capitalStablecoinSignalPolicy.moduleId,
@@ -256,6 +361,9 @@ function buildSignal(input: Readonly<{
     cadence: capitalStablecoinSignalPolicy.cadence
   })
   if (dedupeKey === undefined) return undefined
+  const subject = input.subjectFacts === undefined
+    ? undefined
+    : capitalWorkLogContent({ triggerKey: `signal.${capitalStablecoinSignalPolicy.moduleId}.${input.rule.ruleId}`, facts: input.subjectFacts })
   const signal = Object.freeze({
     version: moduleSignalPolicy.version,
     moduleId: capitalStablecoinSignalPolicy.moduleId,
@@ -267,7 +375,10 @@ function buildSignal(input: Readonly<{
     values: input.values,
     dedupeKey,
     readiness: input.readiness,
-    triggerOwner: 'module-signal'
+    triggerOwner: 'module-signal',
+    // 殿上那一行（Chief 2026-12-11）：信号在产生时就带上「对象 + 摘要」，
+    // 到写工作记录那一刻已经没有存储读口，事后猜不出来。
+    ...(subject === undefined ? {} : { subjectLabel: subject.titleParams.object, subjectSummary: subject.payload.summary })
   }) satisfies ModuleSignal
   // 出门前过一遍契约检查：拼错一个形状，牌子会空着，而没有任何地方会红。
   return isModuleSignal(signal) ? signal : undefined

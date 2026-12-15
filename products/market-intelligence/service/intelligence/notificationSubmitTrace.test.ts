@@ -4,7 +4,6 @@ import type { NotificationDiagnosticsEntry, NotificationRuntimeSettings } from '
 import { createNotificationEventCatalog } from '@platform/notifications/contracts/notificationEventCatalog'
 import { createNotificationRuntime, type NotificationStorage } from '@platform/notifications/runtime/notificationRuntime'
 
-import { notifyAnalysisQuota } from './analysis/analysisQuotaNotifier'
 import { buildEtfFlowAnomalySignal } from './signals/etfFlowAnomalySignal'
 import { notifyEtfFlowAnomalySignals } from './signals/etfFlowAnomalyNotifier'
 import { notifyManualAnalysisFailure } from './analysis/analysisManualFailureNotifier'
@@ -88,15 +87,6 @@ function outflowSignal(asset: 'btc' | 'eth') {
 }
 
 describe('S37④ the swallow sites return as before and every submission leaves exactly one line', () => {
-  it('quota notice: resolves null, one submit-failed line', async () => {
-    const { runtime, entries } = brokenRuntime()
-    await expect(
-      notifyAnalysisQuota((request) => runtime.submit(request), { used: 48, limit: 48, occurredAt: NOW, scope: { kind: 'line', line: 'event' } })
-    ).resolves.toBeNull()
-    expect(entries.map((entry) => entry.code)).toEqual(['submit-failed'])
-    expect(entries[0]).toMatchObject({ level: 'error', eventTypeId: 'platform.analysis.quota-exhausted' })
-  })
-
   it('manual failure notice: resolves without throwing, one submit-failed line', async () => {
     const { runtime, entries } = brokenRuntime()
     await expect(

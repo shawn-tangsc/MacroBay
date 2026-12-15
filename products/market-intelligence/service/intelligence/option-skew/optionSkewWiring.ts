@@ -5,6 +5,9 @@ import type { JobRuntime } from '@platform/jobs'
 
 import { createDeribitOptionsClient } from './deribitOptionsClient'
 import { createOptionSkewPointStore, readFetchFailureCode, type OptionSkewStoreRead } from './optionSkewPointStore'
+import { createDeribitDvolClient } from './deribitDvolClient'
+import { createDvolPointStore } from './deribitDvolStore'
+import { readDvol, type DvolIndex, type DvolReadResult } from '../volatility/dvolReading'
 import { OPTION_SKEW_COLLECT_JOB_ID } from './optionSkewJobId'
 import { createOptionSkewRuntime, needsStartupCatchUp } from './optionSkewRuntime'
 import { optionsExpirySnapshotPolicy } from '../macro-calendar/options-expiry/optionsExpiryAggregator'
@@ -57,15 +60,26 @@ export function wireOptionSkew(deps: {
      * 没凑出来」，拿它判采集失败会把有数的到期说成「暂时读不到」。
      */
     readLastFetchFailureCode: () => string | undefined
+    /**
+     * DVOL（Chief 2026-12-13）：BTC / ETH 各一条只读读数，形态同 VIX 那条。
+     * 页面上 DVOL 那一格等这个口子有了再画。
+     */
+    readDvol: (index: DvolIndex) => DvolReadResult
     /** 与 `OptionSkewRuntime['probe']` 同一形状（`failureCode` 是字符串码，由卡侧映射成句子）。 */
     probe: () => Promise<Readonly<{ state: 'available' } | { state: 'unavailable'; failureCode: string }>>
   }>) => void
 }): OptionSkewWiring {
   const store = createOptionSkewPointStore({ filePath: join(deps.dataDir, 'option-skew-points.json') })
+  /** DVOL 日点单独一份文件：与偏斜各存各的，一条腿读坏不连累另一份。 */
+  const dvolStore = createDvolPointStore({ filePath: join(deps.dataDir, 'deribit-dvol-points.json') })
   const runtime = createOptionSkewRuntime({
     jobRuntime: deps.jobRuntime,
     store,
     client: createDeribitOptionsClient({ fetch: (url, init) => deps.platformFetch(url, init) }),
+    dvol: {
+      client: createDeribitDvolClient({ fetch: (url, init) => deps.platformFetch(url, init) }),
+      store: dvolStore
+    },
     isEnabled: deps.isEnabled,
     ...(deps.log === undefined ? {} : {
       log: (entry) => deps.log?.(entry.level, 'option-skew.round', { message: entry.message })
@@ -82,12 +96,14 @@ export function wireOptionSkew(deps: {
       }
     })
   })
-  const ready = store.load()
+  // 两份存储各自 load：DVOL 那份读坏了不影响偏斜启动（读取口回 unavailable，不回空序列）。
+  const ready = Promise.all([store.load(), dvolStore.load().catch(() => undefined)])
     .then(async () => {
       deps.onReady({
         readSnapshot: () => store.readSnapshot(),
         readLastFailureCode: () => store.readState().lastFailureCode,
         readLastFetchFailureCode: () => readFetchFailureCode(store.readState()),
+        readDvol: (index) => readDvol({ index, readLatest: (which) => dvolStore.readLatest(which) }),
         probe: () => runtime.probe()
       })
       /* **排期只有一条路径**：`runtime.start()` 末尾自己会 `sync()` 一次（按已存开关排期，
@@ -103,7 +119,7 @@ export function wireOptionSkew(deps: {
         startupCatchUp = false
       }
       if (startupCatchUp && (await deps.isEnabled())) {
-        await deps.jobRuntime.enqueueManual(OPTION_SKEW_COLLECT_JOB_ID).catch(() => undefined)
+        await deps.jobRuntime.enqueueManual(OPTION_SKEW_COLLECT_JOB_ID, { deferDuringStartupQuiet: true }).catch(() => undefined)
       }
     })
     .catch(() => undefined)

@@ -11,7 +11,7 @@ const row = (key: string): SettingDescriptor =>
   settingRegistry.notifications.find((entry) => entry.key === key) as SettingDescriptor
 
 const SWITCH_ROW = row('setting:notifications.calendar.enabled')
-const SELECT_ROW = row('setting:notifications.push-threshold')
+const SELECT_ROW = row('setting:notifications.calendar.landed-filter')
 const MULTI_ROW = row('setting:notifications.calendar.importance')
 const SURFACES_ROW = row('setting:notifications.surfaces')
 const CONDITIONAL_ROW = row('setting:notifications.calendar.lead')
@@ -92,14 +92,14 @@ describe('SettingField', () => {
 
   it('draws a declared segmented select with the platform Segmented', async () => {
     const onChange = vi.fn()
-    const container = await mount(renderField(SELECT_ROW, { value: 'medium', onChange }))
+    const container = await mount(renderField(SELECT_ROW, { value: 'surprise-only', onChange }))
     const group = container.querySelector('.segmented')
     expect(group).not.toBeNull()
     expect(group?.getAttribute('role')).toBe('group')
-    const high = [...(group?.querySelectorAll('button') ?? [])]
-      .find((button) => button.textContent === 'news-push-thresholds:high')
-    await act(async () => { high?.click() })
-    expect(onChange).toHaveBeenCalledWith('high')
+    const other = [...(group?.querySelectorAll('button') ?? [])]
+      .find((button) => button.textContent === 'calendar-landed-filter:also-matched')
+    await act(async () => { other?.click() })
+    expect(onChange).toHaveBeenCalledWith('also-matched')
   })
 
   it('takes multiSelect options from the view when the declaration says so', async () => {

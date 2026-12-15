@@ -24,7 +24,8 @@ export type ItemTriggerSeverity = 'low' | 'medium' | 'high' | 'critical'
 /** 判定新闻是否够格时读的那三个字段；不要求整条记录，规则兜底与模型给出的一样形状。 */
 export type NewsSentimentVerdict = Readonly<{
   polarity: NewsPolarity
-  strength: number
+  /** 2026-12-13 起评分链停写：老行还有，新行缺席。 */
+  strength?: number
   symbols: readonly NewsSentimentSymbol[]
 }>
 
@@ -52,7 +53,8 @@ export function isNewsSeveritySource(sourceId: string): boolean {
 function newsVerdictSeverity(verdict: NewsSentimentVerdict): ItemTriggerSeverity {
   if (verdict.symbols.length === 0) return 'low'
   if (verdict.polarity === 'neutral') return 'medium'
-  if (!(verdict.strength >= analysisItemSeverityPolicy.minimumTriggerStrength)) return 'medium'
+  // strength 停写后缺席：按「强度不足」处理（medium），不拿别的字段换算。
+  if (verdict.strength === undefined || !(verdict.strength >= analysisItemSeverityPolicy.minimumTriggerStrength)) return 'medium'
   return 'high'
 }
 

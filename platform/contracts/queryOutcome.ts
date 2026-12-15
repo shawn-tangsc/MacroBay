@@ -166,7 +166,8 @@ export const STATE_VIEW_ACTION_CHOICES: Record<string, readonly string[]> = {
   'empty.older-than-window': ['ui.state.action.widen-time-window'],
   // 场景不同，出口也不同：整月无事件是「去设置看范围」，确实没有消息就不给动作。
   'empty.nothing-in-window': ['ui.state.action.widen-time-window', 'ui.state.action.open-settings'],
-  'error.unreadable': ['ui.state.action.retry'],
+  // 读文件失败有两种出路：再读一次（可能是瞬时读错）与按清单重写（文件本身坏了）。
+  'error.unreadable': ['ui.state.action.retry', 'ui.state.action.rebuild-roster'],
   'error.unavailable': ['ui.state.action.check-source', 'ui.state.action.retry', 'ui.state.action.refresh'],
   'error.operation-failed': ['ui.state.action.retry'],
   'error.needs-restart': ['ui.state.action.restart-app'],

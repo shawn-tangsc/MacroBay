@@ -10,15 +10,19 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fillLabelParams } from '@platform/ui/components/textKeyParams'
 import { productText } from '../../shared/i18n/productText'
 import { CHART_HEIGHT } from '../../features/industry/market-sentiment/DefensivePremiumCharts'
+import { fearGreedDialGeometry } from '../../features/industry/market-sentiment/fearGreedDialScale'
+import { dialNeedleRotationDeg } from '../../../contracts/cockpitDialScale'
+import { fearGreedDialScale } from '../../features/industry/market-sentiment/fearGreedDialScale'
 import { CHART_PALETTE_FIXTURE } from '../../features/industry/market-sentiment/defensivePremiumChartPalette.fixture'
 import {
-  CHART_FONTS_FALLBACK, fearGreedChartOption, gaugeChartOption, skewChartOption
+  CHART_FONTS_FALLBACK, fearGreedChartOption, skewChartOption
 } from '../../features/industry/market-sentiment/defensivePremiumChartOptions'
 import type { MacroMarketSnapshotView } from '../../../contracts/macro/macroMarketSnapshotContracts'
 import type { MacroEconomicCalendarEventView } from '../../../contracts/macro/economicCalendarQueryContracts'
 import { AgentPortal } from './AgentPortal'
 import { CryptoIntelligenceDashboard as RawCryptoIntelligenceDashboard } from './CryptoIntelligenceDashboard'
 import { dashboardFeedStatusPublicPolicy } from '../../../contracts/macro/dashboardFeedStatusContracts'
+import { resetDashboardCellEnabledCacheForTests } from './dashboardCellEnabled'
 import type { FearGreedSnapshotResult, SentimentOptionsCardResult } from '../../../contracts/intelligenceQueryContracts'
 
 /** 测试里默认「所有源都已启用」：源状态是新的读取前提，不传就等于「读不到」，会把整套断言打乱。 */
@@ -50,6 +54,9 @@ afterEach(async () => {
   await act(async () => root?.unmount())
   root = undefined
   if (typeof document !== 'undefined') document.body.replaceChildren()
+  // 格级启用的会话缓存是模块级的（它要在页面卸载后还活着）：本文件每个用例都喂不同的
+  // cellEnabledIo，不清掉就会读到上一个用例那份，把「格已关」读成「都开着」。
+  resetDashboardCellEnabledCacheForTests()
 })
 
 function classCount(markup: string, className: string): number {
@@ -170,15 +177,20 @@ describe('crypto intelligence dashboard', () => {
     // that needs a look (the fixtures leave every feed without a readable reading).
     const sourceRows = [...markup.matchAll(/mi-crypto-dashboard__source-row/g)].length
     expect(markup).not.toContain('✓ 0 源正常')
-    expect(markup).toContain(text.dashboard.positioning.title)
+    /**
+     * 看板上那两张卡 2026-12-09 已撤下（用户定：内容全在抽屉里，看板只留「戌狗 · 合约驾驶舱」，
+     * 见提交 94d0f1934 与下一条用例）。原来这里断的是旧持仓卡的标题——它与下一条自相矛盾，
+     * 按现行卡面改成「驾驶舱卡在、旧持仓卡不在」。
+     */
+    const host = document.createElement('div')
+    host.innerHTML = markup
+    expect(host.querySelector('.mi-cockpit-card'), '驾驶舱卡是看板上的持仓入口').not.toBeNull()
+    expect(host.querySelector('.mi-positioning-panel'), '旧持仓卡已从看板撤下').toBeNull()
   })
 
-  it('keeps both reading-note cards inside the scope that owns their type tokens', () => {
-    // The reading-note type and cap are custom properties on `.mi-crypto-dashboard`, so they only
-    // resolve inside that subtree. Move a card into a drawer or a dialog and `var()` resolves to
-    // nothing: the size falls back to inherited type and the 320px cap disappears — a silent
-    // layout break no other test would catch. No `var(--x, 11.5px)` fallback, on purpose: that
-    // would put the number back in two places, which is what these tokens removed.
+  it('看板只留驾驶舱卡：持仓/背离两张卡已从看板撤下（组件保留给抽屉复用）', () => {
+    // 用户 2026-12-09 定：那张卡的内容全在抽屉里，看板上只留「戌狗 · 合约驾驶舱」一张。
+    // 组件本身不删（抽屉里在复用），撤的是看板上的展示。
     const markup = renderToStaticMarkup(
       createElement(CryptoIntelligenceDashboard, {
         onConfigureSources: () => undefined,
@@ -191,25 +203,14 @@ describe('crypto intelligence dashboard', () => {
     )
     const host = document.createElement('div')
     host.innerHTML = markup
-    for (const selector of ['.mi-positioning-panel', '.mi-divergence']) {
-      const panel = host.querySelector(selector)
-      expect(panel, `${selector} must render in the dashboard`).not.toBeNull()
-      expect(panel!.closest('.mi-crypto-dashboard'), `${selector} must sit inside .mi-crypto-dashboard`).not.toBeNull()
-    }
-    // And the numbers exist once, in that scope — a second declaration is a second drift point.
-    for (const token of ['--mi-reading-note-size', '--mi-reading-note-line-height', '--mi-reading-note-max-height']) {
-      expect(styles.match(new RegExp(`${token}:`, 'gu')), `${token} is declared once`).toHaveLength(1)
-    }
-    expect(cssBlock(styles, '.mi-crypto-dashboard {')).toContain('--mi-reading-note-size: 11.5px')
+    // 撤下的两张卡
+    expect(host.querySelector('.mi-positioning-panel'), '持仓卡不该再出现在看板').toBeNull()
+    expect(host.querySelector('.mi-divergence'), '背离卡不该再出现在看板').toBeNull()
+    // 驾驶舱卡仍在（它是抽屉入口）
+    expect(host.querySelector('.mi-cockpit-card'), '驾驶舱卡必须还在').not.toBeNull()
+    // 未羊（资金面）卡仍在原位
+    expect(host.querySelector('.mi-crypto-dashboard__capital-positioning-row')).not.toBeNull()
   })
-
-  
-  
-  
-
-
-  
-  
 
   it('paints only a loading state on the frame before the enable map settles', async () => {
     // 用户真机两次白屏都发生在这帧：启用表/源状态还没回来时，组件只许画加载态——
@@ -294,44 +295,50 @@ describe('crypto intelligence dashboard', () => {
     expect(bucketWord.closest('.mi-defensive-premium__chart-slot')).not.toBeNull()
     expect(bucketWord.textContent).toBe(text.dashboard.fearGreed.buckets['extreme-fear'])
     expect(bucketWord.getAttribute('aria-label')).toBe(`22 ${text.dashboard.fearGreed.buckets['extreme-fear']}`)
-    expect(bucketWord.getAttribute('data-gauge-bucket-text')).toBe('extreme-fear')
+    // 档位驱动在仪表根上（2026-12-08：一个属性同时给文字色与指针辉光，不许两个属性各说一件事）。
+    expect(bucketWord.closest('[data-dial-art]')?.getAttribute('data-gauge-bucket-text')).toBe('extreme-fear')
     // 中列图下没有那一行了（用户 2026-11-24）：档位词在 168 图位里、弧上方，卡高由两侧的图下行决定。
     expect(gauge.querySelector('.mi-defensive-premium__col-foot')).toBeNull()
-    expect(gauge.querySelector('[data-chart="gauge"]')?.getAttribute('aria-hidden')).toBe('true')
+    // 换皮后 `[data-chart="gauge"]` 是叠层容器，装饰标在每一张切图上（容器本身不设 aria-hidden）。
+    for (const image of gauge.querySelectorAll('[data-chart="gauge"] img')) {
+      expect(image.getAttribute('aria-hidden')).toBe('true')
+    }
     // 仪表只回答「落在哪一档」：日期在恐惧贪婪格的读数行上。
     expect(gauge.textContent).not.toContain('2026')
     // 「截至 X」不再写（用户 2026-11-22）：横轴末日期就是它，这一格连读数行都不渲染。
     expect(band.querySelector('[data-half="fear-greed"] .mi-defensive-premium__reading')).toBeNull()
     expect(band.textContent).not.toContain(text.dashboard.sentiment.observedAt)
 
-    const rows = container.querySelectorAll('.mi-crypto-dashboard__positioning-row [data-funding-latest]')
-    expect(rows).toHaveLength(2)
-    expect(rows[0]?.textContent).toContain('+0.0123%')
-    expect(rows[0]?.textContent).toContain(text.dashboard.positioning.paymentDirections['long-pays-short'])
-    expect(rows[1]?.textContent).toContain('-0.0031%')
-    expect(rows[1]?.textContent).toContain(text.dashboard.positioning.paymentDirections['short-pays-long'])
+    /**
+     * 资金费率在**驾驶舱卡**上（94d0f1934 起持仓带由驾驶舱卡接管；旧的两行费率列表随旧持仓卡一起下架）。
+     * 新卡面是「一次一个资产」：一个费率格 + BTC/ETH 切换，不再同屏并列两个资产的两行。
+     */
+    const cockpit = container.querySelector('.mi-cockpit-card-slot')!
+    expect(cockpit.getAttribute('data-cockpit-funding-state')).toBe('available')
+    const fundSlot = (): string | null => cockpit.querySelector('#fundVal')?.textContent ?? null
+    expect(fundSlot()).toBe('+0.01234%')
+    // 切到 ETH：同一格换读数，不是另长一行。
+    const ethTab = cockpit.querySelector<SVGGElement>('[aria-label="ETH"]')!
+    await act(async () => { ethTab.onclick?.(new MouseEvent('click') as never) })
+    await flush()
+    // 负号是排印用的 U+2212（与卡面其它读数同一套符号），不是连字符。
+    expect(fundSlot()).toBe('−0.0031%')
+    // 旧持仓卡的两行列表不回来了（那是被替换掉的形状，不是漏画）。
+    expect(container.querySelectorAll('[data-funding-latest]')).toHaveLength(0)
     expect(band.textContent).not.toMatch(/58|conclusion|classification|https?:|sourceUrl|evidence|profile|health|credential|error/i)
   })
 
-  it('gives the gauge a needle only when there is a reading, and always the same five bands', () => {
-    const size = { width: 184, height: CHART_HEIGHT }
-    // 有读数：指针、盘、盘里的分数都在，分数就是那个值（指针方向由 ECharts 按 0–100 算）。
-    // 分数走 `graphic` 的 text（用户 2026-11-24：`detail` 会被盘盖住），所以这里断 graphic 里的那句字。
-    for (const score of [0, 50, 100]) {
-      const option = gaugeChartOption({ score, ...size, palette: CHART_PALETTE_FIXTURE, fonts: CHART_FONTS_FALLBACK })
-      const series = (option.series as Array<{ pointer: { show: boolean }; data: Array<{ value: number }> }>)[0]!
-      expect(series.pointer.show).toBe(true)
-      expect(series.data[0]!.value).toBe(score)
-      const graphic = option.graphic as Array<{ type: string; style?: { text?: string } }>
-      expect(graphic.map(item => item.type)).toEqual(['circle', 'text'])
-      expect(graphic[1]!.style!.text).toBe(String(score))
-    }
-    // 没有读数：指针、盘、分数都收起来，五段弧照旧。
-    const blind = gaugeChartOption({ score: undefined, ...size, palette: CHART_PALETTE_FIXTURE, fonts: CHART_FONTS_FALLBACK })
-    const series = (blind.series as Array<{ pointer: { show: boolean }; axisLine: { lineStyle: { color: unknown[] } } }>)[0]!
-    expect(series.pointer.show).toBe(false)
-    expect(blind.graphic).toEqual([])
-    expect(series.axisLine.lineStyle.color).toHaveLength(5)
+  it('takes the dial angle from one calibrated scale, so the needle and the number share a source', () => {
+    // 2026-12-08 换金属拟物仪表：不再有 ECharts 的 option 可断言，改钉「角度只从标定值来」这条。
+    // 标定值来自切图实测（弧 −19.5°…197.5°，跨度 217°），写在 `fearGreedDialScale` 一处。
+    expect(fearGreedDialScale.minimum).toBe(0)
+    expect(fearGreedDialScale.maximum).toBe(100)
+    expect(fearGreedDialScale.startDeg).toBe(162.5)
+    expect(fearGreedDialScale.sweepDeg).toBe(217)
+    // 6 分落在左侧（用户点名的护栏：不许「6 分指在中间」）。
+    const six = dialNeedleRotationDeg(fearGreedDialScale, 6)
+    expect(six).toBeGreaterThan(252.5)
+    expect(six).toBeLessThan(270)
   })
 
   it('keeps the bucket word on the matching tone in all five bands', async () => {
@@ -340,7 +347,7 @@ describe('crypto intelligence dashboard', () => {
     ] as const) {
       const { band, dispose } = await renderSentimentGauge(score, bucket)
       const reading = band.querySelector('.mi-defensive-premium__chart-slot [data-gauge-reading]')!
-      expect(reading.getAttribute('data-gauge-bucket-text')).toBe(bucket)
+      expect(reading.closest('[data-dial-art]')?.getAttribute('data-gauge-bucket-text')).toBe(bucket)
       expect(reading.textContent).toBe(text.dashboard.fearGreed.buckets[bucket])
       expect(reading.getAttribute('aria-label')).toBe(`${score} ${text.dashboard.fearGreed.buckets[bucket]}`)
       await dispose()
@@ -382,16 +389,26 @@ describe('crypto intelligence dashboard', () => {
     expect(cssBlock(styles, '.mi-defensive-premium__col-foot .mi-defensive-premium__headline-tail {'))
       .toContain('margin-left: 0')
     expect(styles).not.toContain('.mi-defensive-premium__notes {')
-    // 档位词在**弧上方、图位之内**（用户 2026-11-24）：绝对定位、top 6、铺满后居中，不新增行。
-    const bucketRule = cssBlock(styles, '.mi-defensive-premium__gauge-bucket {')
-    expect(bucketRule).toContain('position: absolute')
-    expect(bucketRule).toContain('inset-inline: 0')
-    expect(bucketRule).toContain('top: 6px')
-    expect(bucketRule).not.toContain('bottom:')
-    expect(bucketRule).toContain('text-align: center')
+    // 分数与档位词是**一组**（用户 2026-12-08：档位词挪到数字正下方）。
+    // 位置从「bottom 顶住图位底边」改成「按弧底锚定」：`top` 由几何常量 `readingTop` 给，
+    // CSS 里不再有 top/bottom——所以这里既断定位方式，也断 CSS 不许再写死一个 top。
+    const readingRule = cssBlock(styles, '.mi-defensive-premium__dial-reading {')
+    expect(readingRule).toContain('position: absolute')
+    expect(readingRule).toContain('inset-inline: 0')
+    // 口径 2026-12-09 反转：从「按弧底锚定、不许 bottom」改成「按图位底锚定 = bottom: 0」，
+    // 因为左右两条曲线撑满到图位底，三列内容底要落在同一条线上。
+    expect(readingRule).toContain('bottom: 0')
+    expect(readingRule).not.toMatch(/\btop:\s*\d/) 
+    expect(readingRule).toContain('flex-direction: column')
+    expect(readingRule).toContain('align-items: center')
+    // 弧上方那一处已撤：旧类名留在样式里，下一个人就会把它挂回去。
+    expect(styles).not.toContain('.mi-defensive-premium__gauge-bucket')
+    const bucketRule = cssBlock(styles, '.mi-defensive-premium__dial-bucket {')
     expect(bucketRule).toContain('font-size: var(--font-meta)')
-    expect(bucketRule).toContain('line-height: var(--line-meta)')
     expect(bucketRule).toContain('font-weight: 650')
+    // 数字那一行行高压到 1：默认行高会把下面的词顶出图位。
+    expect(cssBlock(styles, '.mi-defensive-premium__dial-reading .mi-defensive-premium__dial-score {'))
+      .toContain('line-height: 1')
     // 中列图下没有行：那条规则整个消失，否则中列又会多出 22 高、卡高变两档。
     expect(styles).not.toContain('.mi-defensive-premium__col-foot--gauge {')
     expect(styles).not.toContain('.mi-defensive-premium__topbar-mid {')
@@ -416,7 +433,12 @@ describe('crypto intelligence dashboard', () => {
     } as never)))
     await flush()
 
-    expect(container.querySelector('.mi-positioning-panel')?.getAttribute('data-funding-state')).toBe('unavailable')
+    // 失败要**可见地失败**：卡还在，费率格写「未接」，不崩、不转圈（94d0f1934 起费率住在驾驶舱卡上）。
+    const cockpit = container.querySelector('.mi-cockpit-card-slot')!
+    expect(cockpit).not.toBeNull()
+    // 源在、这次读失败 → 「没读到」（与「没配置」「没启用」分开的第三种说法）。
+    expect(cockpit.getAttribute('data-cockpit-funding-state')).toBe('cell-unreadable')
+    expect(cockpit.querySelector('#fundVal')?.textContent).toBe(text.dashboard.cockpit.cellUnreadable)
   })
 
   it.each([
@@ -437,17 +459,37 @@ describe('crypto intelligence dashboard', () => {
     })))
     await flush()
 
-    const card = container.querySelector('.mi-positioning-panel')!
-    expect(card.textContent).toContain(text.dashboard.positioning.pairTitle)
-    // The card no longer blanks when one half is missing: the rate rows print an em dash and the
-    // half that failed is named by its own attribute, so a reader can tell which side is absent.
-    expect(card.getAttribute('data-funding-state')).toBe(state)
+    /**
+     * 费率住在驾驶舱卡上（94d0f1934）：四态各有各的词，**一个数都不编**。
+     *
+     * 卡面一次只画一个资产，所以「单币种空」不再是并排两行的一行写破折号，而是
+     * 「BTC 这一格未接、切到 ETH 才有数」——判断还是同一条：缺的那一腿不许编。
+     */
+    const cockpit = container.querySelector('.mi-cockpit-card-slot')!
+    const fundSlot = (): string | null => cockpit.querySelector('#fundVal')?.textContent ?? null
+    const words = text.dashboard.cockpit
+    /**
+     * 四态在卡面各有各的词（格位先说「这一格能不能用」，再说这份源读到什么）：
+     * 还在读 → 正在读；读到了确实没有 → 这段时间没有；读失败 → 没读到；缺一腿 → 未接。
+     */
+    const expected = {
+      loading: ['loading', words.fundingLoading],
+      empty: ['empty', words.fundingEmpty],
+      unavailable: ['cell-unreadable', words.cellUnreadable],
+      partial: ['partial', words.notConnected]
+    } as const
+    const [attr, word] = expected[state as keyof typeof expected]
+    expect(cockpit.getAttribute('data-cockpit-funding-state')).toBe(attr)
+    expect(fundSlot()).toBe(word)
     if (state === 'partial') {
-      const rows = card.querySelectorAll('[data-funding-latest]')
-      expect(rows[0]?.textContent).toContain('—')
-      expect(rows[1]?.textContent).toContain('+0.0123%')
-    } else expect(card.textContent).toContain('—')
-    expect(card.textContent).not.toMatch(/5\.8|\$42M|\$18M|\$330M|liquidation|open interest|crowded|https?:|sourceUrl|evidence|profile|health|credential|error/i)
+      // partial：BTC 这一腿没有点 → 未接（上面已断言）；切到 ETH → 真读数（不是拿 BTC 的数顶）。
+      const ethTab = cockpit.querySelector<SVGGElement>('[aria-label="ETH"]')!
+      await act(async () => { ethTab.onclick?.(new MouseEvent('click') as never) })
+      await flush()
+      expect(fundSlot()).toBe('+0.01234%')
+    }
+    // 卡面上不许出现编出来的数（旧用例的这条红线照旧）。
+    expect(cockpit.textContent).not.toMatch(/\$42M|\$18M|\$330M|https?:|sourceUrl|credential/i)
   })
 
 
@@ -469,18 +511,24 @@ describe('crypto intelligence dashboard', () => {
     })))
     await flush()
 
-    const card = container.querySelector('.mi-positioning-panel')!
-    expect(card).not.toBeNull()
-    // 两格都没启用：数据区整块盖共享遮罩，居中一颗「启用数据」；标题行那颗不画（两个入口就是两个）。
-    expect(card.querySelector('.state-view')).toBeNull()
-    expect(card.querySelector('[data-chart-skeleton]')).toBeNull()
-    expect(card.querySelector('.mi-source-veil')).not.toBeNull()
-    expect(card.querySelector('[data-positioning-title-action]')).toBeNull()
-    expect(card.textContent).toContain(text.dashboard.positioning.sourceDisabled.replace('{source}', text.dashboard.positioning.sourceName))
-    expect(card.textContent).toContain(text.dashboard.positioning.enableData)
-    // 不是空态；两格都没启用时数据区整块盖遮罩，不画图框（骨架属于「部分缺」那一支）。
-    expect(card.textContent).not.toContain(text.dashboard.positioning.empty)
-    expect(card.querySelector('.mi-positioning-panel__chart')).toBeNull()
+    /**
+     * 两格都关掉：卡**留在屏上**并说「未启用」（94d0f1934 起持仓与费率住在驾驶舱卡上；
+     * 旧的整卡遮罩随旧持仓卡下架，遮罩里那颗「启用数据」也一并归到设置入口）。
+     *
+     * 判据不变：不是空态、也不是「读不到」——读者自己关掉的格，卡面不许说成故障、更不许一直转圈。
+     */
+    const cockpit = container.querySelector('.mi-cockpit-card-slot')!
+    expect(cockpit).not.toBeNull()
+    const words = text.dashboard.cockpit
+    expect(cockpit.getAttribute('data-cockpit-funding-state')).toBe('cell-disabled')
+    expect(cockpit.querySelector('#fundVal')?.textContent).toBe(words.cellDisabled)
+    // 持仓那一格关掉：两张表的读数位写同一个词，副行整行不画（不写空串、不留示例值）。
+    expect(cockpit.querySelector('#rv1')?.textContent).toBe(words.cellDisabled)
+    expect(cockpit.querySelector('#lv1')?.textContent).toBe(words.cellDisabled)
+    // 不是在等：关掉的格不许以「正在读」冒充。
+    expect(cockpit.textContent).not.toContain(words.fundingLoading)
+    // 灯是灰的：读者自己关掉不是故障（红）——`data-tone` 由组件按档位写，不是从别处推的。
+    expect(cockpit.querySelector('[data-tone]')?.getAttribute('data-tone')).toBe('muted')
   })
 
 
@@ -505,13 +553,36 @@ describe('crypto intelligence dashboard', () => {
     const sources = [page, portal, dashboard].join('\n')
     // The injected read-only clients are the only IPC these files may name; every other line
     // still has to stay free of transport, service and network paths.
-    const injectedClientImports = ['../../shared/ipc/cellEnabledClient', '../../shared/ipc/crossAssetObservationClient', '../../shared/ipc/dashboardFeedStatusClient', '../../shared/ipc/intelligenceSentimentOptionsCardClient', '../../shared/ipc/macroMarketSnapshotClient', '../../shared/ipc/macroRatesSnapshotClient', '../../shared/ipc/marketDivergenceClient']
+    /**
+     * 页面**只拿注入回来的客户端类型**，自己不建连：这几个路径都由上一层（`index.tsx`）传值进来，
+     * 页面里出现的只是 `import type`。新注入一个客户端就要登记在这里，否则会被当成「页面自己连网」。
+     */
+    const injectedClientImports = [
+      '../../shared/ipc/cellEnabledClient',
+      '../../shared/ipc/crossAssetObservationClient',
+      '../../shared/ipc/dashboardFeedStatusClient',
+      '../../shared/ipc/intelligenceSentimentOptionsCardClient',
+      // 领先指标读数（`leadReadingsClient`）：同样由上层注入，页面只要类型。
+      '../../shared/ipc/intelligenceMacroSeriesReadingsClient',
+      '../../shared/ipc/macroMarketSnapshotClient',
+      '../../shared/ipc/macroRatesSnapshotClient',
+      '../../shared/ipc/marketDivergenceClient'
+    ]
     const withoutInjectedClients = sources.split('\n')
       .filter(line => !injectedClientImports.some(client => line.includes(client))).join('\n')
 
     expect(withoutInjectedClients).not.toMatch(/(?:shared\/ipc|service\/|\/service|intelligenceSourcesClient|window\.platform)/)
     expect(sources).not.toMatch(/\b(?:fetch|WebSocket|axios|ipcRenderer)\b/)
-    expect(dashboard).not.toMatch(/(?:lightweight-charts|series)/i)
+    /**
+     * 页面不许自己画图、也不许直接拿 series 数据。`IntelligenceMacroSeriesReadingsClient` 是
+     * **注入回来的客户端类型名**（`leadReadingsClient`），含 "Series" 是命名巧合，不是引了图表库——
+     * 先把这枚类型名剔除，再按原判据查「series」这个词。
+     */
+    // 这枚注入客户端（`leadReadingsClient`）的名字里带 "Series" 是命名巧合，不是引了图表库：
+    // 三个文件里都先剔除它，再按原判据查「series」这个词。
+    const withoutInjectedTypeNames = sources.split('IntelligenceMacroSeriesReadingsClient').join('')
+      .split('intelligenceMacroSeriesReadingsClient').join('')
+    expect(withoutInjectedTypeNames).not.toMatch(/(?:lightweight-charts|series)/i)
   })
 
   it('no longer ships the dead macro release strip anywhere in the repository', () => {
@@ -567,12 +638,10 @@ describe('crypto intelligence dashboard', () => {
     // 滚动区自己那一层不变：它才是唯一能滚的东西。
     expect(cssBlock(styles, '.mi-crypto-dashboard__scroll {')).toContain('overflow-y: auto')
 
-    // 56px 占位搬进滚动内容末尾；老位置（布局层 `::after`）不许留。
+    // 窄档底部那 56px 留白是给**旧会话胶囊**的：胶囊 2026-12-06 退休，占位随之删除。
+    // 反过来钉住它别回来——它存在的理由（一颗压住最后一张卡的胶囊）已经没有了。
+    expect(layoutStyles).not.toContain('.mi-crypto-dashboard__scroll::after')
     expect(layoutStyles).not.toContain('.mi-analysis-dashboard-layout[data-compact] .mi-analysis-dashboard-layout__dashboard::after')
-    const spacer = cssBlock(layoutStyles, '.mi-analysis-dashboard-layout[data-compact] .mi-crypto-dashboard__scroll::after {')
-    expect(spacer).toContain('height: 56px')
-    // 占位**没有背景**：有背景就是滚动容器里第二条色带。
-    expect(spacer).not.toContain('background')
   })
 
   it('gives each band one owner: single-column money band, card band, positioning band', () => {
@@ -585,8 +654,10 @@ describe('crypto intelligence dashboard', () => {
     expect(rowRule).not.toContain('overflow-x: hidden')
     expect(scrollRule).toContain('container-type: inline-size')
     expect(dashboardRootRule).not.toContain('container-type')
+    // 2026-12-09 页面层收成一条间距来源（用户第三次追「大大小小、上上下下」）：
+    // 分块的分隔线只留**上边一条**——上下各一条会在 12px 卡间距里显示成「多出来的一层」。
     expect(rowRule).toContain('border-top: 1px solid var(--mi-dashboard-line)')
-    expect(rowRule).toContain('border-bottom: 1px solid var(--mi-dashboard-line)')
+    expect(rowRule).not.toContain('border-bottom')
     // 资金面带只剩资金面自己，一列到底；旧的「情绪 | 资金面」1fr:4fr 与两个分配 token 一起删掉，
     // 断言反过来钉死：谁把它们加回来，这条就红。
     expect(rowRule).toContain('grid-template-columns: minmax(0, 1fr)')
@@ -621,35 +692,39 @@ describe('crypto intelligence dashboard', () => {
   it('uses named compact rhythm inside the real data bands', () => {
     const dashboardRootRule = cssBlock(styles, '.mi-crypto-dashboard {')
     const rowRule = cssBlock(styles, '.mi-crypto-dashboard__capital-positioning-row {')
-    const headerBandRule = cssBlock(styles, '.mi-capital-conditions__header-band {')
+    const headerRule = cssBlock(styles, '.mi-capital-conditions__header {')
     const stableRule = cssBlock(styles, '.mi-capital-conditions__etf-col-asset {')
 
-    expect(dashboardRootRule).toContain('--mi-dashboard-capital-header-row-gap')
-    expect(dashboardRootRule).toContain('--mi-dashboard-capital-header-column-gap')
     expect(dashboardRootRule).toContain('--mi-dashboard-band-zone-inline')
-    expect(rowRule).toContain('padding: var(--mi-dashboard-band-block-padding) 0')
-    expect(headerBandRule).toContain('flex-wrap: wrap')
-    expect(headerBandRule).toContain('gap: var(--mi-dashboard-capital-header-row-gap) var(--mi-dashboard-capital-header-column-gap)')
+    // 竖向 padding 撤掉：卡间距只在页面容器那一条给（`scroll > * + *`），wrapper 自己不再写一遍。
+    expect(rowRule).not.toContain('padding: var(--mi-dashboard-band-block-padding) 0')
+    expect(rowRule).toContain('padding: 0')
+    // 卡头只放身份、一行不换（用户 2026-12-10「都挤在一起了」）；
+    // 内容区左缘 +12 由卡根 padding 给，卡头不再靠与正文同一套列宽对齐。
+    expect(headerRule).toContain('flex-wrap: nowrap')
+    expect(headerRule).toContain('height: 22px')
     expect(stableRule).toContain('width: 26%')
   })
 
   it('puts the stablecoin and fixed-layout ETF tables in the first band', () => {
     const dashboardRootRule = cssBlock(styles, '.mi-crypto-dashboard {')
     const capitalRule = cssBlock(styles, '.mi-capital-conditions {')
-    const headerBandRule = cssBlock(styles, '.mi-capital-conditions__header-band {')
+    const headerRule = cssBlock(styles, '.mi-capital-conditions__header {')
     const stableRule = cssBlock(styles, '.mi-capital-conditions__etf-col-asset {')
     const tableRule = cssBlock(styles, '.mi-capital-conditions__etf-table {')
     const contentRowRule = cssBlock(styles, '.mi-capital-conditions__content-row {')
 
-    expect(capitalRule).toContain('align-content: start')
-    expect(capitalRule).toContain('row-gap: var(--mi-dashboard-capital-content-row-gap)')
+    // 卡内距只在卡根写一次：12 四边 + 卡头→正文 8（用户 2026-12-09 全看板标尺）。
+    expect(capitalRule).toContain('display: flex')
+    expect(capitalRule).toContain('padding: 12px')
+    expect(capitalRule).toContain('gap: 8px')
     expect(contentRowRule).toContain('grid-template-columns: minmax(240px, var(--mi-dashboard-capital-summary-allocation)) minmax(0, var(--mi-dashboard-market-flow-allocation))')
     expect(dashboardRootRule).toContain('--mi-dashboard-capital-summary-allocation: 10fr')
     expect(dashboardRootRule).toContain('--mi-dashboard-market-flow-allocation: 15fr')
     expect(stableRule).toContain('width: 26%')
     expect(tableRule).toContain('table-layout: fixed')
     expect(tableRule).toContain('width: 100%')
-    expect(headerBandRule).toContain('min-width: 0')
+    expect(headerRule).toContain('min-width: 0')
   })
 
   it('keeps the unified three-series flow chart beside and as tall as the summary', () => {
@@ -660,11 +735,13 @@ describe('crypto intelligence dashboard', () => {
 
     expect(dashboardRootRule).toContain('--mi-dashboard-etf-flow')
     expect(etfRule).toContain('align-self: stretch')
-    expect(etfRule).toContain('grid-template-rows: auto auto minmax(var(--mi-dashboard-etf-flow-chart-height), 1fr)')
-    expect(etfRule).toContain('margin-right: var(--mi-dashboard-band-zone-inline)')
+    // 四行对应四个子元素（分区头 / 图例 / 图 / 刻度）：1fr 必须在图那一行；落回刻度行，
+    // 日期会被顶到一行 108 高的顶端、下面留空（2026-12-09 真机）。
+    expect(etfRule).toContain('grid-template-rows: auto auto minmax(var(--mi-dashboard-etf-flow-chart-height), 1fr) auto')
+    // 右缘不再多缩 20：卡根 padding 12 已经给出「卡边 − 12」，图/轴/日表入口落在同一条竖线。
+    expect(etfRule).not.toContain('margin-right')
     expect(barsRule).toContain('min-height: var(--mi-dashboard-etf-flow-chart-height)')
     expect(barsRule).toContain('linear-gradient')
-    expect(stackStyles).toContain('.mi-capital-conditions__etf-flow { margin-right: 0; }')
     expect(stackStyles).toContain('.mi-capital-conditions__content-row')
   })
 
@@ -783,23 +860,30 @@ describe('crypto intelligence dashboard', () => {
     expect([...row.children].map((child) => child.className || child.tagName)).toEqual(['mi-capital-conditions'])
     const cardBand = container.querySelector<HTMLElement>('.mi-crypto-dashboard__defensive-premium-row')!
     expect(cardBand.querySelector('[data-sentiment-gauge]')).not.toBeNull()
-    const positioning = container.querySelector<HTMLElement>('.mi-crypto-dashboard__positioning-row')!
-        // The perpetual card keeps the second band to itself, with the divergence footnote under it.
-    expect([...positioning.children].map((child) => child.className || child.tagName)).toEqual(['mi-positioning-panel', 'mi-divergence'])
-    expect([...capital.children].map((child) => child.className || child.tagName)).toEqual(['mi-capital-conditions__content-row'])
-    expect([...capital.firstElementChild!.children].map((child) => child.className || child.tagName)).toEqual(['mi-capital-conditions__summary', 'mi-capital-conditions__etf-flow'])
-    const headerBandRule = cssBlock(styles, '.mi-capital-conditions__header-band {')
-    expect(headerBandRule).toContain('display: flex')
-    expect(headerBandRule).toContain('flex-wrap: wrap')
-    expect(headerBandRule).toContain('min-width: 0')
+    /**
+     * 持仓那一条带 2026-12-09 起换成「戌狗 · 合约驾驶舱」（`CockpitCardSlot`，提交 94d0f1934）：
+     * 旧的 `positioning-row`（持仓卡 + 背离卡）整条不在看板上，两张卡只留在抽屉里复用。
+     */
+    const cockpit = container.querySelector<HTMLElement>('.mi-cockpit-card-slot')!
+    expect(cockpit, '持仓入口现在是驾驶舱卡').not.toBeNull()
+    expect(cockpit.querySelector('.mi-cockpit-card')).not.toBeNull()
+    expect(container.querySelector('.mi-crypto-dashboard__positioning-row'), '旧持仓带已撤').toBeNull()
+    expect(container.querySelector('.mi-positioning-panel'), '旧持仓卡已从看板撤下').toBeNull()
+    // 卡头是卡体的前一格、横跨整卡；正文仍是「左表 | 右图」两列。
+    expect([...capital.children].map((child) => child.className || child.tagName))
+      .toEqual(['mi-capital-conditions__header', 'mi-capital-conditions__content-row'])
+    const contentRow = capital.querySelector('.mi-capital-conditions__content-row')!
+    expect([...contentRow.children].map((child) => child.className || child.tagName))
+      .toEqual(['mi-capital-conditions__summary', 'mi-capital-conditions__etf-flow'])
+    const headerRule = cssBlock(styles, '.mi-capital-conditions__header {')
+    expect(headerRule).toContain('display: flex')
+    expect(headerRule).toContain('flex-wrap: nowrap')
+    expect(headerRule).toContain('min-width: 0')
   })
 
-  it('draws the gauge as five fear-to-greed bands, and colours the bucket word by band', () => {
-    const option = gaugeChartOption({ score: 22, width: 184, height: CHART_HEIGHT, palette: CHART_PALETTE_FIXTURE, fonts: CHART_FONTS_FALLBACK })
-    const series = (option.series as Array<{ axisLine: { lineStyle: { color: Array<[number, string]> } } }>)[0]!
-    // 五段等宽：0–20 / 20–40 / 40–60 / 60–80 / 80–100，颜色依次从恐到贪。
-    expect(series.axisLine.lineStyle.color.map(([stop]) => stop)).toEqual([0.2, 0.4, 0.6, 0.8, 1])
-    expect(series.axisLine.lineStyle.color.map(([, color]) => color)).toEqual([...CHART_PALETTE_FIXTURE.bands])
+  it('takes the gauge bands from the artwork, and colours the bucket word by band', () => {
+    // 2026-12-08 换金属拟物仪表：红/灰/青三段在切图里，不再由 ECharts 画五段色带。
+    // 所以色带不再有 JS 侧的常量可对账——档位词仍按五档 token 着色，这一半照旧。
     // 色带与档位词都取门户色板上的五个 token：module 里的兜底值必须与样式表一致（改一处就红）。
     const bands = ['extreme-fear', 'fear', 'neutral', 'greed', 'extreme-greed'] as const
     bands.forEach((band, index) => {
@@ -1012,7 +1096,10 @@ function sentimentOptionsClient(result: FearGreedSnapshot = { state: 'empty' as 
   return {
     query: async (input) => ({
       asOf: input.asOf, windowDays: 30, timeZone: input.timeZone,
-      fearGreed: toCardFearGreed(result), optionSkew: { state: 'not-connected' }
+      fearGreed: toCardFearGreed(result), optionSkew: { state: 'not-connected' },
+      vix: { state: 'unavailable', failureCode: 'vix-query-unavailable' },
+      dvol: { state: 'not-connected' },
+      price: { state: 'empty' }
     })
   }
 }
@@ -1106,10 +1193,11 @@ describe('host wiring: cells switched off and sources judged', () => {
         query: async () => ({ state: 'unavailable' as const, cause: 'query' as const })
       }
     })
-    await settle(container, '.mi-cross-asset__quote-heading button')
+    // 2026-12-09：卡头横跨整卡后，「补数据」动作住在最右格（贴卡右缘），不在左列里了。
+    await settle(container, '.mi-cross-asset__heading-actions button')
 
     const card = container.querySelector('.mi-cross-asset')!
-    const titleButton = [...card.querySelectorAll<HTMLButtonElement>('.mi-cross-asset__quote-heading button')]
+    const titleButton = [...card.querySelectorAll<HTMLButtonElement>('.mi-cross-asset__heading-actions button')]
       .find(button => button.textContent === '启用数据')
     expect(titleButton).toBeDefined()
     // 同屏只得这一颗「补数据」动作：表尾与行内都不再有。
@@ -1138,20 +1226,21 @@ describe('host wiring: cells switched off and sources judged', () => {
         { sourceId: 'cryptoetf-etf-flows' as const, enabled: true, hasCredential: true }
       ] }) }
     })
-    await settle(container, '.mi-positioning-panel')
-    const card = container.querySelector('.mi-positioning-panel')!
+    // 卡在、而且**点得出是哪个源**（94d0f1934 起费率住在驾驶舱卡上；「去启用」那一颗归设置入口）。
+    await settle(container, '.mi-cockpit-card-slot')
+    const cockpit = container.querySelector('.mi-cockpit-card-slot')!
+    const words = dashboardText.cockpit
     // 不许再拿「加载中」冒充：那是永远到不了的等待。
-    expect(card.textContent).not.toContain(dashboardText.positioning.loading)
-    // 说清是**哪个源**没启用（不是一句放之四海皆准的「未启用」）。
-    expect(card.textContent).toContain(
-      dashboardText.positioning.sourceDisabled.replace('{source}', dashboardText.positioning.sourceName)
-    )
-    // 两格都归纳到同一个源：整卡走「未启用」那一支，动作**只此一颗**（遮罩里那颗，标题行不再放第二颗）。
-    const enable = [...card.querySelectorAll<HTMLButtonElement>('button')]
-      .filter(button => button.textContent === dashboardText.positioning.enableData)
-    expect(enable).toHaveLength(1)
-    await act(async () => enable[0]!.click())
-    expect(onManageSource).toHaveBeenCalledTimes(1)
+    expect(cockpit.textContent).not.toContain(words.fundingLoading)
+    expect(cockpit.getAttribute('data-cockpit-funding-state')).toBe('source-disabled')
+    // 格位写短词，OBS 行点名那个源（不是一句放之四海皆准的「未启用」）。
+    expect(cockpit.querySelector('#fundVal')?.textContent).toBe(words.cellDisabled)
+    expect(cockpit.querySelector('#obsLine')?.textContent).toBe(words.sourceDisabled.replace('{source}', words.fundingSourceName))
+    // 卡面不再自己放「启用数据」那一颗（源开关归设置）：入口只有卡头那颗开详情的按钮，
+    // 详情里才有源状态与重读入口。
+    expect([...cockpit.querySelectorAll<HTMLButtonElement>('button')].map(button => button.textContent ?? ''))
+      .not.toContain(dashboardText.positioning.enableData)
+    expect(cockpit.querySelector<HTMLButtonElement>(`button[aria-label="${words.openAria}"]`)).not.toBeNull()
   })
 
   /** 格自己关掉：说的是「这一格」，不许与上面那句「源没启用」混成同一句。 */
@@ -1164,15 +1253,17 @@ describe('host wiring: cells switched off and sources judged', () => {
         { sourceId: 'cryptoetf-etf-flows' as const, enabled: true, hasCredential: true }
       ] }) }
     })
-    await settle(container, '.mi-positioning-panel')
-    const card = container.querySelector('.mi-positioning-panel')!
-    // 一格关了：那一格自己说，卡不会整张变成「源没有启用（Binance …）」。
-    // 只关一格：卡片骨架照常，那一格自己的行里带**这一格的名字**（「持仓名义额 …」）；
-    // 整卡不会换成那句「来源没有启用（…）」。两句话共用一句文案是面板的设计，区别在层级：
-    // 一格 → 行；两格 + 源关 → 整卡遮罩（下面那条用例）。
-    expect(card.querySelector('.mi-source-veil')).toBeNull()
-    expect(card.textContent).toContain(dashboardText.positioning.notional)
-    expect(card.textContent).not.toContain(dashboardText.positioning.loading)
+    // 一格关了：那一格自己说，卡不会整张变成「源没有启用」。
+    await settle(container, '.mi-cockpit-card-slot')
+    const cockpit = container.querySelector('.mi-cockpit-card-slot')!
+    const words = dashboardText.cockpit
+    // 关的是**持仓**那一格：两张表写「未启用」……
+    expect(cockpit.querySelector('#rv1')?.textContent).toBe(words.cellDisabled)
+    // ……而费率那一格照旧**去读**（夹具里这份源读到「这段时间没有」）：一格关掉不许把另一格也抹掉。
+    expect(cockpit.getAttribute('data-cockpit-funding-state')).toBe('empty')
+    expect(cockpit.querySelector('#fundVal')?.textContent).toBe(words.fundingEmpty)
+    // 整卡不会被说成「源没启用」——那是另一句话（只在源真的关了时说）。
+    expect(cockpit.querySelector('#obsLine')?.textContent).not.toContain(words.fundingSourceName)
   })
 
   /**
@@ -1193,7 +1284,7 @@ describe('host wiring: cells switched off and sources judged', () => {
     // 但卡片现在这一支只画横杠+一颗「启用数据」，**不打印**这个 label —— 让屏幕说出源名要改资金面的卡
     // （`CapitalConditionsPanel`，资金情绪线），已报 Chief 协调。这里钉宿主这一半：动作在、不加载。
     expect(capitalCard.querySelectorAll('button').length).toBeGreaterThan(0)
-    expect(capitalCard.textContent).not.toContain(dashboardText.capitalConditions.loading)
+    expect(capitalCard.textContent).not.toContain(dashboardText.capitalConditions.waiting)
 
     const cellOff = await renderCells({ 'capital:etf': false }, {
       dashboardFeedStatusClient: { query: async () => ({ state: 'available' as const, sources: [
@@ -1427,11 +1518,13 @@ describe('host wiring: cells switched off and sources judged', () => {
     const gauge = container.querySelector('[data-sentiment-gauge]')!
     // 有数据时没有那一行：状态句只在没读数时出现。
     expect(gauge.querySelector('[data-sentiment-state]')).toBeNull()
-    // 档位词在仪表列的图位里、弧上方（用户 2026-11-24），不在画布上——画布是装饰，一个字都没有。
-    expect(container.querySelector('.mi-defensive-premium__chart-slot [data-gauge-reading]')?.textContent)
+    // 档位词与分数同组、落在数字正下方（用户 2026-12-08）：组在仪表列里，词是组里那一行。
+    expect(container.querySelector('.mi-defensive-premium__chart-slot [data-dial-reading]')).not.toBeNull()
+    expect(gauge.querySelector('[data-dial-reading] [data-dial-score]')?.textContent).toBe('22')
+    expect(gauge.querySelector('[data-dial-reading] [data-gauge-reading]')?.textContent)
       .toBe(dashboardText.fearGreed.buckets['extreme-fear'])
-    expect(gauge.querySelector('[data-chart="gauge"] [data-gauge-reading]')).toBeNull()
-    expect(gauge.querySelector('[data-chart="gauge"]')).not.toBeNull()
+    // 全卡只此一份档位词：同屏两处就是同一句话说两遍。
+    expect(container.querySelectorAll('[data-gauge-reading]')).toHaveLength(1)
   })
 })
 
@@ -1500,13 +1593,17 @@ describe('the defensive premium band', () => {
     const band = container.querySelector('.mi-crypto-dashboard__defensive-premium-row')!
     const crossAsset = container.querySelector('[data-cross-asset-workspace]')!
     const capital = container.querySelector('.mi-crypto-dashboard__capital-positioning-row')!
-    const positioning = container.querySelector('.mi-crypto-dashboard__positioning-row')!
+    /**
+     * 持仓那条带 2026-12-09 起换成驾驶舱卡槽（提交 94d0f1934）：旧 `positioning-row` 已撤，
+     * 「排在资金面之后」这一句改成对驾驶舱卡槽成立。三带仍是同一父节点下的兄弟。
+     */
+    const cockpit = container.querySelector('.mi-cockpit-card-slot')!
 
     // 位置：同起点收益率之后、资金面之前，而且是三带的兄弟节点——不许塞进某一带里当第二列。
     expect(band).not.toBeNull()
     expect(crossAsset.compareDocumentPosition(band) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(band.compareDocumentPosition(capital) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(capital.compareDocumentPosition(positioning) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(capital.compareDocumentPosition(cockpit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(band.parentElement).toBe(capital.parentElement)
 
     // 整行卡：卡本体在带里，内容行是这张卡自己的三列（仪表盘 + 两格），结论独占一行。
@@ -1515,7 +1612,10 @@ describe('the defensive premium band', () => {
     expect(band.querySelectorAll('.mi-defensive-premium__col[data-half]')).toHaveLength(2)
     // 页面上只此一副恐惧贪婪仪表：旧的并排格已经摘掉，不是两处各画一个。
     expect(container.querySelectorAll('[data-sentiment-gauge]')).toHaveLength(1)
-    expect(band.querySelector('.mi-defensive-premium__topbar h2')?.textContent).toBe(dashboardText.defensivePremium.title)
+    // 卡名在 h2 里的那个 span：2026-12-08 起 h2 前面还有一枚生肖徽记（`CardZodiacMark`），
+    // 断言整个 h2 的文本会把「寅虎 · 」也算进去——卡名只认那一截。
+    expect(band.querySelector('.mi-defensive-premium__topbar h2 .mi-card-zodiac__card-name')?.textContent)
+      .toBe(dashboardText.defensivePremium.title)
 
     // 偏斜未接入：右半说「未接入」并给查看来源，不写成读不到。
     const skew = band.querySelector('.mi-defensive-premium__col[data-half="skew"]')!
@@ -1580,7 +1680,7 @@ describe('the defensive premium band', () => {
     // 列宽与图高各只有一处定义（两个变量），三列都用它们。
     const cardRule = cssBlock(styles, '.mi-defensive-premium {')
     expect(cardRule).toContain('--mi-defensive-premium-gauge-width: 184px')
-    expect(cardRule).toContain('--mi-defensive-premium-chart-height: 168px')
+    expect(cardRule).toContain('--mi-defensive-premium-chart-height: 194px')
     expect(cardRule).toContain('--mi-defensive-premium-column-gap: 8px')
     // 标题行的动作与文字按钮同档（24）：图标按钮用 md，换态时不跳 2px。
     expect(band.querySelector('.mi-defensive-premium__refresh')?.className).toContain('icon-button--md')
@@ -1593,13 +1693,67 @@ describe('the defensive premium band', () => {
     }
   })
 
+  it('measures the left gap from grid.left alone — containLabel must stay off', () => {
+    // 用户 2026-12-09 真机：「走势图左边间距太大」。
+    // 根因是 `containLabel: true`：ECharts 会在 `left` 之外**再让出标签宽度**，
+    // 「100」到曲线被撑两遍（真机约 60，而 left 写的是 24）。关掉之后 left 才是确定距离。
+    const left = fearGreedChartOption({ days: ['2026-12-01', '2026-12-02'], points: [], palette: CHART_PALETTE_FIXTURE, fonts: CHART_FONTS_FALLBACK } as never) as { grid?: { left?: number; right?: number; containLabel?: boolean } }
+    const right = skewChartOption({ points: skewPoints(30), palette: CHART_PALETTE_FIXTURE, fonts: CHART_FONTS_FALLBACK }) as { grid?: { left?: number; right?: number; containLabel?: boolean } }
+    // 两张图都必须显式关掉，且 `left` 同值——改一处或另写数字就红。
+    expect(left.grid?.containLabel).toBe(false)
+    expect(right.grid?.containLabel).toBe(false)
+    expect(left.grid?.left).toBe(24)
+    expect(right.grid?.left).toBe(24)
+    // 净绘图宽由 left/right 直接决定（列宽 420）：420 − 24 − 0 = 396，两图相等。
+    expect(420 - (left.grid!.left ?? 0) - (left.grid!.right ?? 0)).toBe(396)
+    expect(420 - (right.grid!.left ?? 0) - (right.grid!.right ?? 0)).toBe(396)
+  })
+
+  it('uses one Y-axis tick count for both charts, and anchors the reading to the box bottom', () => {
+    // 用户 2026-12-09 两处：① 左 100/50/0 三档、右 24.8/18.8/12.8/6.8 四档——同一张卡像两套尺子；
+    // ② 三列内容底不齐。两件的判据都在配置层，能反向跑红：
+    const left = fearGreedChartOption({ days: ['2026-12-01', '2026-12-02'], points: [], palette: CHART_PALETTE_FIXTURE, fonts: CHART_FONTS_FALLBACK } as never) as { yAxis?: { splitNumber?: number } }
+    const right = skewChartOption({ points: skewPoints(30), palette: CHART_PALETTE_FIXTURE, fonts: CHART_FONTS_FALLBACK }) as { yAxis?: { splitNumber?: number } }
+    // ① 两图档数**同源**且都是 4：任一边改动或另写一份数字，这里就红。
+    expect(left.yAxis?.splitNumber).toBe(4)
+    expect(right.yAxis?.splitNumber).toBe(4)
+    // ② 分数组按图位底锚定：CSS 里有 bottom: 0，且组内不再出现内联 top。
+    const reading = cssBlock(styles, '.mi-defensive-premium__dial-reading {')
+    expect(reading).toContain('bottom: 0')
+    expect(reading).not.toMatch(/\btop:\s*\d/)
+  })
+
+  it('takes all three columns’ chart height from one variable — two走势图 must be the same size', () => {
+    // 用户 2026-12-09：左右两张走势图大小、高度必须一样。
+    // 根因是曾经存在两个高度：中列仪表 194、左右 168，三列不等高。
+    // 判据不是「CSS 里有 194」，而是**只有一个高度来源**：
+    const cardRule = cssBlock(styles, '.mi-defensive-premium {')
+    expect(cardRule).toContain('--mi-defensive-premium-chart-height: 194px')
+    // ① 独立高度变量必须不存在（名字都不许留，留了就有人再用）；
+    expect(styles).not.toContain('--mi-defensive-premium-gauge-height:')
+    // ② 列里不许再给仪表单独的行高或槽高：那会让中列脱离共用行。
+    expect(styles).not.toMatch(/\.mi-defensive-premium__col--gauge\s*\{[^}]*grid-template-rows/)
+    expect(styles).not.toMatch(/\.mi-defensive-premium__col--gauge > \.mi-defensive-premium__chart-slot\s*\{[^}]*height/)
+    // ③ 曲线容器、仪表容器、刻度环、背光四处都读同一个变量。
+    expect(cssBlock(styles, '.mi-defensive-premium__chart {')).toContain('height: var(--mi-defensive-premium-chart-height)')
+    expect(cssBlock(styles, '.mi-defensive-premium__chart-slot {')).toContain('height: var(--mi-defensive-premium-chart-height)')
+    expect(cssBlock(styles, '.mi-defensive-premium__dial {')).toContain('height: var(--mi-defensive-premium-chart-height)')
+    // ④ 三列的图位高度来自同一行模板：改那一个变量，三列一起变。
+    expect(cssBlock(styles, '.mi-defensive-premium__col {'))
+      .toContain('grid-template-rows: var(--mi-defensive-premium-chart-height) auto minmax(0, 1fr)')
+    // ⑤ 仪表自己的几何常量必须与那个变量同值，否则 SVG viewBox 与容器会差一档。
+    expect(fearGreedDialGeometry.chartHeight).toBe(194)
+  })
+
   it('sizes every canvas from its own column, never by borrowing another column', async () => {
     // 真机事故（用户 2026-11-22）：真实布局还没量到时仪表按曲线的 416 出了一张图，弧横着压到中列。
     // 判据：没有布局（happy-dom 的 clientWidth = 0）时，每张图用**本列**名义宽兜底——
     // 仪表 184（中列）、两侧走势各 420（1040 下： (1040 − 184 − 16) / 2）；416 不是任何一列的真实宽度。
     const container = await renderBand(skewClient({ kind: 'steeper' }))
     const width = (selector: string) => container.querySelector(selector)?.getAttribute('width')
-    expect(width('[data-sentiment-gauge] svg')).toBe('184')
+    // 仪表换皮后不再有 ECharts 画布：它的宽由切图自己的 `width: 184px` 承担（样式里写死一列宽），
+    // 不再有「按别人的 416 画」那种可能——这里断的是那张弧的显示宽。
+    expect(container.querySelector('.mi-defensive-premium__dial-arc')?.getAttribute('style')).toContain('width: 184px')
     expect(width('[data-half="fear-greed"] [data-chart="fear-greed"] svg')).toBe('420')
     expect(width('[data-half="skew"] [data-chart="skew"] svg')).toBe('420')
     expect(container.querySelectorAll('svg[width="416"]')).toHaveLength(0)
@@ -1636,14 +1790,16 @@ describe('the defensive premium band', () => {
     expect(skewTitleLink.getAttribute('aria-label')).toContain(dashboardText.defensivePremium.skew.name)
     // 头栏只剩四样（用户 2026-11-24）：卡名 + ⓘ + 窗口 + 一颗动作；两个格名不在头栏上。
     const topbar = card.querySelector('.mi-defensive-premium__topbar')!
-    expect(topbar.querySelector('h2')?.textContent).toBe(dashboardText.defensivePremium.title)
+    expect(topbar.querySelector('h2 .mi-card-zodiac__card-name')?.textContent).toBe(dashboardText.defensivePremium.title)
     expect(topbar.querySelectorAll('h3')).toHaveLength(0)
     expect(topbar.textContent).toContain(dashboardText.defensivePremium.window)
-    // 头栏三轨与三列同宽（1fr / 仪表 / 1fr），行高 24 由动作兜住——它不再单独占一行。
+    // 头栏三轨与三列同宽（1fr / 仪表 / 1fr），行高 **22**（用户 2026-12-09 骨架：卡头高 22，
+    // 此前 24 是动作 22 + 2 撑出来的），由动作兜住——它不单独占一行。
     const topbarRule = cssBlock(styles, '.mi-defensive-premium__topbar {')
     expect(topbarRule).toContain('grid-template-columns: minmax(0, 1fr) var(--mi-defensive-premium-gauge-width) minmax(0, 1fr)')
-    expect(topbarRule).toContain('min-height: 24px')
-    expect(cssBlock(styles, '.mi-defensive-premium {')).toContain('row-gap: 0')
+    expect(topbarRule).toContain('min-height: 22px')
+    // 卡头到正文 8（骨架）：此前 row-gap 0，头栏与图贴在一起。
+    expect(cssBlock(styles, '.mi-defensive-premium {')).toContain('row-gap: 8')
     // 曲线高度是一个变量（`--mi-defensive-premium-chart-height`），三列共用，不再按比例算；
     // 间距（6 与 10）算在行高里，不让外边距溢出到行外。
     expect(cssBlock(styles, '.mi-defensive-premium__col {'))
@@ -1921,6 +2077,26 @@ describe('the defensive premium band', () => {
     expect(stacked).toContain('.mi-defensive-premium__col--gauge { width: min(184px, 100%); justify-self: center; }')
   })
 
+  it('puts the status light straight in the header row, with its 6px coming from the card', async () => {
+    // Chief 2026-12-09：不包 span——多一层就是多一个要维护的盒子；间距由卡头的属性选择器给，
+    // 组件自己不带 margin（「灯的间距由卡头给、组件不带 margin」以后每张卡都照这个写）。
+    const container = await renderBand(skewClient({ kind: 'steeper' }))
+    // 只在**这张卡**里数：整页别的卡也有灯（跨资产/资金面），拿 container 数会数到别人的。
+    const card = container.querySelector('.mi-defensive-premium')!
+    const lights = card.querySelectorAll('[data-card-status-light]')
+    // 一颗，且**没有中间包裹层**：它的父节点就是卡头那一行。
+    expect(lights).toHaveLength(1)
+    const light = lights[0]!
+    // 中间**没有我们加的那层 span**：旧包装类在 DOM 里一个都不该有。
+    expect(card.querySelectorAll('.mi-defensive-premium__status-light')).toHaveLength(0)
+    // 灯在卡头那一行里（`closest` 穿过组件的 Tooltip 包装，直接问最近的卡头）。
+    expect(light.closest('.mi-defensive-premium__topbar')).not.toBeNull()
+    // 6px 落在灯根节点自己身上（不是落在某个包装 div 上）。
+    expect(cssBlock(styles, '.mi-defensive-premium__topbar [data-card-status-light] {')).toContain('margin-left: 6px')
+    // 反向：旧的包装类不许再出现在样式里，否则有人照它把 span 加回来。
+    expect(styles).not.toContain('.mi-defensive-premium__status-light')
+  })
+
   it('leaves the fear-greed chart exactly as it was before the skew rework', () => {
     // 用户 2026-11-22：这一半本来就是现成的，不该被偏斜的新规矩带着改。它有自己的网格与横轴，
     // 与偏斜不共用坐标轴配置——这里钉住三条事实，防止下次再被顺手改到。
@@ -1934,18 +2110,23 @@ describe('the defensive premium band', () => {
     // 上留白 34 → 12（2026-11-22 重排：量程挪进行名，图里不再有那行字）；
     // 下留白 24 → 2（界面 2026-11-24 紧凑化）：那 24 里日期只用到一部分，剩下 23 全是空，
     // 把图下名字推得离图 30 多。两张图仍是同一个 bottom，日期行才在同一条线上。
-    // 右留白 28 → 16（界面 2026-11-24）：这张图右边没有刻度，只剩末位日期居中要约 15，28 那一截是白留的。
-    expect(option.grid).toMatchObject({ left: 32, right: 16, top: 12, bottom: 2 })
-    // 两张图的右留白**不再同一套**：偏斜那张左边要留 32 给 `10.4` 这种四字符标签、右边仍是 28。
-    // 同线判据只剩「左 + 下」——日期行对齐靠 bottom，左右两边的刻度需求本来就不同。
+    // **两张图同一套 grid**（用户 2026-12-09：「右图右边空一大块」「以子鼠内容区两边为准」）。
+    // 左 32 留给两图各自的 Y 轴刻度；右 12 —— 此前 16 / 28 两张不同，右图因此比左图多缩 12，
+    // 加上末点日期居中向右溢出半个标签宽，看着就是不贴边。
+    expect(option.grid).toMatchObject({ left: 24, right: 0, top: 12, bottom: 2 })
     const skewGrid = skewChartOption({ points: skewPoints(30), palette: CHART_PALETTE_FIXTURE, fonts: CHART_FONTS_FALLBACK })
       .grid as { left: number; right: number; bottom: number }
-    expect(skewGrid).toMatchObject({ left: 32, right: 28, bottom: 2 })
+    expect(skewGrid).toMatchObject({ left: 24, right: 0, bottom: 2 })
+    // **判据是绘图区等宽**：同列宽下左右两图净宽必须相等，这才是「右缘落在同一条竖线」的可判形式。
     expect(skewGrid.bottom).toBe((option.grid as { bottom: number }).bottom)
     expect(skewGrid.left).toBe((option.grid as { left: number }).left)
-    // 净绘图宽（1040 下每格 420）：左 420 − 32 − 16 = 372、右 420 − 32 − 28 = 360。
-    expect(420 - 32 - (option.grid as { right: number }).right).toBe(372)
-    expect(420 - skewGrid.left - skewGrid.right).toBe(360)
+    expect(skewGrid.right).toBe((option.grid as { right: number }).right)
+    const leftNet = 420 - 24 - (option.grid as { right: number }).right
+    const rightNet = 420 - skewGrid.left - skewGrid.right
+    // 净宽 396 = 420 − 24（刻度窝）− 0：左轴收到 24（用户 2026-12-09「数轴放小一点」），
+    // 右缘仍吃到图位边。
+    expect(leftNet).toBe(396)
+    expect(rightNet).toBe(leftNet)
     // 横轴跟着数据走（不是钉住 30 天的窗口）：5 个读数就只印 5 个刻度，首日就是数据最早那天。
     const axis = (option.xAxis as { data: string[]; axisLabel: { interval: (index: number) => boolean } }).data
     expect(axis).toHaveLength(5)
@@ -2135,22 +2316,22 @@ describe('the defensive premium band', () => {
     expect(actions.map(button => button.textContent)).toEqual([dashboardText.defensivePremium.action.viewSource])
   })
 
-  it('draws the skew chart at every count, with the name under it as the only row below', async () => {
+  // 五档各自一条（原先是 for 循环挤在一条用例里）：整页渲染一次约 1 秒，五档串起来在忙的机器上
+  // 会顶到 5 秒预算——2026-12-09 实测同一提交单跑绿、并发跑红。拆开不是放宽阈值，是让每档各自计时。
+  it.each([1, 2, 3, 6, 30])('draws the skew chart at %i readings, with the name under it as the only row below', async (count) => {
     // 用户 2026-11-24：图下不再有「已有几个、还差几个」那种计数说明；图下只有一行名字。
     // 用户 2026-11-22：1 个读数也要把点画出来，画成空框会让人以为没采到——所以各点数都画图、都不空框。
-    for (const count of [1, 2, 3, 6, 30]) {
-      const container = await renderBand(skewClient({ kind: count < 5 ? 'unknown' : 'steeper', ...(count < 5 ? { reason: 'insufficient' as const } : {}) }, count))
-      const column = container.querySelector('[data-half="skew"]')!
-      expect(column.querySelector('[data-chart="skew"]')).not.toBeNull()
-      expect(column.querySelector('figure')).not.toBeNull()
-      expect(column.querySelector('.mi-defensive-premium__state-box')).toBeNull()
-      // 图下只有名字行那一行（不是「没有某个属性」这种查不出来的事）。
-      expect(column.children).toHaveLength(2)
-      // 图在前、名字行在后（DOM 顺序也照读者看到的样子：名字读的是它上面那张图）。
-      const foot = column.querySelector('.mi-defensive-premium__col-foot')!
-      expect(foot.querySelector('h3')?.textContent).toBe(dashboardText.defensivePremium.skew.name)
-      expect(column.querySelector('figure')!.compareDocumentPosition(foot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    }
+    const container = await renderBand(skewClient({ kind: count < 5 ? 'unknown' : 'steeper', ...(count < 5 ? { reason: 'insufficient' as const } : {}) }, count))
+    const column = container.querySelector('[data-half="skew"]')!
+    expect(column.querySelector('[data-chart="skew"]')).not.toBeNull()
+    expect(column.querySelector('figure')).not.toBeNull()
+    expect(column.querySelector('.mi-defensive-premium__state-box')).toBeNull()
+    // 图下只有名字行那一行（不是「没有某个属性」这种查不出来的事）。
+    expect(column.children).toHaveLength(2)
+    // 图在前、名字行在后（DOM 顺序也照读者看到的样子：名字读的是它上面那张图）。
+    const foot = column.querySelector('.mi-defensive-premium__col-foot')!
+    expect(foot.querySelector('h3')?.textContent).toBe(dashboardText.defensivePremium.skew.name)
+    expect(column.querySelector('figure')!.compareDocumentPosition(foot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it.each([
@@ -2375,9 +2556,13 @@ describe('host wiring: capital cells, one row at a time', () => {
     expect(veil.textContent).toContain(dataText.sourcesNotEnabled)
     expect([...veil.querySelectorAll('button')]).toHaveLength(1)
     expect(veil.querySelector('button')!.textContent).toBe(dashboardText.crossAsset.enableData)
-    // 卡内可聚焦元素恰 1 个（就是遮罩里那颗），标题行没有任何动作。
+    // 卡内可聚焦的**入口**恰 1 个（就是遮罩里那颗），标题行没有任何动作。
+    // 卡头那颗警告灯也带 tabIndex（键盘读者要能听到那行说明），但它不是入口，所以按挂点剔掉。
     const focusable = [...card.querySelectorAll('button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])')]
+      .filter((node) => node.getAttribute('data-card-status-light') === null)
     expect(focusable).toHaveLength(1)
+    // 两格都关：整卡都不可用 → 灰灯，不是红灯。
+    expect(card.querySelector('[data-card-status-light="muted"]')).not.toBeNull()
     expect(card.querySelector('.mi-capital-conditions__title-action')).toBeNull()
     expect(card.querySelector('.state-view')).toBeNull()
     // 门禁只剩在请求上：两格都关时一次都不发。

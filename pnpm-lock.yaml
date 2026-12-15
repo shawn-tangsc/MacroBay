@@ -50,7 +50,7 @@ importers:
     devDependencies:
       '@electron-toolkit/utils':
         specifier: ^3.0.0
-        version: 3.0.0(electron@41.9.2)
+        version: 3.0.0(electron@45.6.1)
       '@types/node':
         specifier: ^24.13.2
         version: 24.13.2
@@ -67,8 +67,8 @@ importers:
         specifier: ^3.11.0
         version: 3.11.0(vite@7.3.6(@types/node@24.13.2)(jiti@2.7.0)(tsx@4.23.0))
       electron:
-        specifier: ^41.9.2
-        version: 41.9.2
+        specifier: ^45.6.1
+        version: 45.6.1
       electron-builder:
         specifier: 26.18.0
         version: 26.18.0(electron-builder-squirrel-windows@26.18.0)
@@ -104,7 +104,7 @@ importers:
     dependencies:
       '@electron-toolkit/utils':
         specifier: ^3.0.0
-        version: 3.0.0(electron@41.9.2)
+        version: 3.0.0(electron@45.6.1)
       antd:
         specifier: ^5.27.0
         version: 5.29.3(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
@@ -134,8 +134,8 @@ importers:
         specifier: ^3.9.0
         version: 3.11.0(vite@7.3.6(@types/node@24.13.2)(jiti@2.7.0)(tsx@4.23.0))
       electron:
-        specifier: ^41.2.1
-        version: 41.9.2
+        specifier: ^45.6.1
+        version: 45.6.1
       electron-vite:
         specifier: ^5.0.0
         version: 5.0.0(@swc/core@1.15.43)(vite@7.3.6(@types/node@24.13.2)(jiti@2.7.0)(tsx@4.23.0))
@@ -1629,8 +1629,8 @@ packages:
     resolution: {integrity: sha512-bO3y10YikuUwUuDUQRM4KfwNkKhnpVO7IPdbsrejwN9/AABJzzTQ4GeHwyzNSrVO+tEH3/Np255a3sVZpZDjvg==}
     engines: {node: '>=8.0.0'}
 
-  electron@41.9.2:
-    resolution: {integrity: sha512-j8a6s8HDIeKMdsU8mLFl13ALuzORPjtoK/d9oKpmg8Qp/iTmKjPO6TRuFpHJzYXyTwG7ytCU/qjMbfhRkHVEfw==}
+  electron@45.6.1:
+    resolution: {integrity: sha512-HgOQLBBGC7adDbgrU/d75XczdR/MFledQootE+nLeXieizOCKaY32LmSb5yzz8MD7R4ILv8FF4ygkl8YmXk8Lw==}
     engines: {node: '>= 22.12.0'}
     hasBin: true
 
@@ -3543,9 +3543,9 @@ snapshots:
 
   '@electron-internal/extract-zip@1.0.4': {}
 
-  '@electron-toolkit/utils@3.0.0(electron@41.9.2)':
+  '@electron-toolkit/utils@3.0.0(electron@45.6.1)':
     dependencies:
-      electron: 41.9.2
+      electron: 45.6.1
 
   '@electron/asar@3.4.1':
     dependencies:
@@ -4816,7 +4816,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  electron@41.9.2:
+  electron@45.6.1:
     dependencies:
       '@electron-internal/extract-zip': 1.0.4
       '@electron/get': 5.0.0

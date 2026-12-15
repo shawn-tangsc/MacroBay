@@ -98,7 +98,7 @@ export function resolveCrossAssetStatusRows(
 ): readonly CrossAssetStatusRow[] {
   const available = new Set(readings.map(reading => reading.seriesId))
   return Object.freeze(crossAssetStatusRows.map(row => {
-    if (!isPlannedMacroRow(row.id)) return row
+    if (!isCrossAssetMacroRow(row.id)) return row
     // 拿到了就是 connected：加载态不许盖掉已经到的读数。
     if (hasReading(row.id, available)) return Object.freeze({ id: row.id, state: 'connected' as const })
     // 没拿到、但那一路还在读 → 加载态；读完了仍然没有 → 原来的「未接入」。
@@ -115,6 +115,12 @@ function hasReading(id: MacroDriverRowId, available: ReadonlySet<string>): boole
   return crossAssetMacroSeriesIds[id].some(seriesId => available.has(seriesId))
 }
 
-function isPlannedMacroRow(id: CrossAssetStatusId): id is MacroDriverRowId {
+/**
+ * 这一行是不是由**宏观快照**供数的那两条腿（美元 / 黄金）。
+ *
+ * 三条行情线走跨资产快照、这两行走宏观快照：卡头的灯按「哪一路读不到」算通不通，
+ * 所以「哪几行是宏观腿」只在这里判一次，卡面与判定函数都读它。
+ */
+export function isCrossAssetMacroRow(id: string): id is MacroDriverRowId {
   return id === 'dxy' || id === 'gold'
 }

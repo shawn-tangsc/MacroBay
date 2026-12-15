@@ -6,6 +6,7 @@ import { IconButton } from '@platform/ui/components/icon-button'
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 import type { WorkspaceTabCommandResult } from '@platform/workspace/contracts'
 import { platformText } from '../../i18n/platformText'
+import { logRejection, rejectionNotice } from './tabRejection'
 
 /**
  * Owner: apps/desktop-shell renderer / workspace 独立**页面窗**的「回停靠」悬浮控件（P2-15）。
@@ -70,7 +71,9 @@ export function PageWindowRedockControl(props: PageWindowRedockControlProps): Re
         ])
         // 拒绝必须可见：绝不静默什么都不发生（原生关闭路径仍在，用户不会被困住）
         if (result.status === 'rejected') {
-          setNotice(labels.tabCommandRejected)
+          // 与标签条读同一张逐码文案表：同一种拒绝在两处必须是同一句话。
+          logRejection({ command: 'redockTab', code: result.errorCode, revision: result.snapshot.layoutRevision, retried: false })
+          setNotice(rejectionNotice(result.errorCode, labels))
           setRedockPhase('idle')
           return
         }

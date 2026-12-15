@@ -85,7 +85,7 @@ Only four weights: **400 / 500 / 600 / 650**. Everything else (620, 680, 700, 75
 |---|---|
 | Allowed steps | **4 / 6 / 8 / 10 / 12 / 16** |
 | List row | height 44 (one line) / 60 (two); **32 for dense streams such as logs and message feeds**, inline padding 12, title to meta 8 |
-| Page outer padding | **24** (page frame only; never inline, never between blocks, and **never a card's inner padding** — a drawer card uses 16) |
+| Page outer padding | **24** (page frame only; never inline, never between blocks, and **never a card's inner padding**; the drawer body card `.config-drawer__card` keeps 16 as **an exception for that surface**, not part of the §5 card skeleton) |
 | New values | a non-step value is a defect; the existing ones merge file by file, no repo-wide rewrite |
 | Two-column rows (field area + trailing control) | field area **`flex: 1; min-width: 0`**, trailing control **`flex: none`** |
 
@@ -131,7 +131,76 @@ Three gates, each with one hole:
 
 So **wrong-colour-for-meaning and non-foreground danger have no gate**; keep both on the review checklist. A hand-written black mask is no longer one of the holes: it is gated at zero hits with no baseline, so a second mask value is a red build rather than a review note.
 
-## 5. Never do
+## 5. Card skeleton
+
+**A card has one skeleton: a single header row plus body blocks.** Inner padding, header, table header and data rows each have exactly one value; a card never picks its own (audit 2026-12-09: four cards on one screen had card names at 14px / 13 / 12 / undefined, inner padding 0 / 14+16 / none / 16, row heights 26 / 44 / 34 — that is why nothing lines up horizontally).
+
+| Part | Value | Constraint |
+|---|---|---|
+| **Inner padding** | **12** on all four sides | Express it once, in `padding`; **never use `margin` to create inner padding** (it pushes the header-to-body gap outside the card box and breaks alignment with the neighbouring card); the **card boundary** comes from the parent: zero row spacing, one 1px line, and 12 on each side of it from the two cards' own padding (content to content 25). A card sets no `margin` and draws no boundary line — see "Card boundary and in-card lines" below |
+| **Header** | one row, height **22** | Fixed order: mark **22** → status light (12.27px glass ball, 14 box) → card name → ⓘ **22** → trailing action. 22 is a row height, not a content height: the mark, the ⓘ and `IconButton sm` are all 22, so one row holds them (a 12.27 ball with 4.87 above and below also fits) |
+| **Card name** | 13 / 1.4 / **650** `--font-card-title` / `--text-strong` | Token only; **6 on each side of the status light** (header `gap: 4` + 2 on each side of the light); ⓘ follows the name at **4** |
+| **Trailing action** | at most **one** per card, `margin-left: auto` | Text action 11 / 1.5 / 400 `--muted`; icon action only `IconButton sm 22` |
+| **Header → body** | **8** | Provided by the card's own `gap: 8` (`display: flex; flex-direction: column`); the header sets no `margin` |
+| **Blocks inside a card** | **12** | 12 between two blocks; rows inside a block add no second layer of margin |
+| **Table header** | 11 / **1.5** / 400 `--muted` | Numeric column headers add `tabular-nums`; **8** between the header and the first row |
+| **Data row** | **32** | Reuse the dense-row step from §3: express it as `min-height: 32` with vertical centring, **do not add top/bottom `padding` to reach it** (12/1.5 is 18; 18 + 4 + 4 is 26, which is not 32); a row carrying two lines (value + meta) uses **44** (the §3 one-line list row) and also adds no vertical padding |
+| **Columns** | name column left-aligned; numeric columns right-aligned | The same column must share **one right edge** across cards: fixed column template / `justify-content`, never spaces or padding; long names truncate inside the name column (`min-width: 0` + ellipsis) and **never push the numeric columns** |
+
+**The status light never goes inside the `h2` (user, 2026-12-09).** The visual order is "mark → light → name", but the **DOM order must be "mark → name (h2) → light"**: the light is written after the h2 and ordered into position 2 with `order`, so a screen reader reads "card name → state word" and never "normal · open interest". How to land it: the header container carries `data-card-head` (it must be flex), the mark carries `data-card-head-mark` (on the `CardZodiacMark` root, so all five cards get it at once), and the light is wrapped in `data-card-head-light`; the three order rules live in `cardZodiacMark.css`. The light **may not** go inside the h2, and adding an `aria-label` to the h2 to paper over it is equally forbidden.
+
+**Light form (final, 2026-12-10, following the user's reference 1:1): a 12.27px glass ball.**
+
+- **12.27px, not rounded**; box 14, which fits the 22px header row. **The 8px and 12px versions are withdrawn and must not be quoted again.**
+- **Two gradient layers** (order matters):
+  1. `radial-gradient(ellipse 120% 110% at 34% 26%, core → hi → wash → transparent 64%)` — the soft upper-left light, **not** a specular highlight block;
+  2. `radial-gradient(circle at 50% 48%, mid → body 42% → edge 78% → deep 100%)` — the ball itself.
+- **Outer glow**: `::before` with `inset: -62%`, five stops `rgba(glow, .66) 0% → .34 26% → .12 46% → .03 62% → 0 74%`. This is the only source of "it glows".
+- **No** specular highlight block, **no** small reflection dot, **no** bottom caustic patch — all three are `display:none` in the reference and **must not be added back**.
+- **No outline.** If it looks "fuzzy at the rim" on screen, add a **0.5px `deep` hard edge** — **never paper over it with a shadow**.
+- **Colours come from dedicated light tokens**: eight stops per tone (core / hi / wash / mid / body / edge / deep / glow). The dark theme takes the reference neon values; the light theme gets its own deepened set. **The component no longer derives them from `--success` / `--caution` / `--danger`** — delete the derivation variables too, leaving one source.
+- **Criteria**: dark body ≥ **4.5:1**; light body and edge ≥ 4.5:1. **Known limitation**: on a light card the translucent core sits near 1:1 — the reference ball itself sits on a dark stage, and the light card is carried by the body and the deepened set. **Do not chase 4.5 with the light core.**
+- **Breathing**: only the `::before` layer, brightness 0.5 ↔ 1 over about 3.2s, **the ring never scales**; it rides on the outer glow and the ball's pixels never move. Under `prefers-reduced-motion: reduce` it does not breathe.
+- **Red ripple**: only for `tone="bad"` (every source of that card unreachable) — the ring grows from the ball edge to about **18px**, looping forever, **phase-shifted 0.4s against the breathing** so the two never read as flicker; green / amber / grey never play it; off under reduced motion. The ripple may only be driven by a real signal, **never decoration or loading**.
+
+**The card's light reports whether its sources are reachable, not how fresh the reading is (user, 2026-12-09).**
+
+| Tone | Meaning | Rule |
+|---|---|---|
+| Red `bad` | **every** data source this card depends on is unreachable | all of them unreachable; one reachable is not red |
+| Amber `warn` | some sources unreachable, or some cells not connected → degraded; **stale data is amber too** (source reachable, numbers old, so the cell cannot be read as current) | at least one unreachable / unconnected / stale, and not all unreachable |
+| Green `ok` | every source reachable and the data is new | all reachable, nothing stale |
+| Grey `muted` | every source for the card is not connected / not enabled | all unconnected or disabled |
+
+Two criteria: (1) each card derives its tone from **its own sources**, and **"this read failed" must not stand in for "the source is unreachable"**; (2) one rule lives in **one pure function**, cards never judge on their own.
+
+| Card | Sources it counts |
+|---|---|
+| Rat · market state | the four quote assets (index, BTC, ETH, DXY, gold) + the macro snapshot |
+| Tiger · fear & greed | fear & greed + options skew |
+| Goat · funding | stablecoins + BTC/ETH ETF |
+| Dog · cockpit | open interest, funding rate, ratio, liquidations |
+| Dog · positioning & funding | open interest, funding, ratio, footprint |
+
+**Known conflicts (audit 2026-12-09, fixes dispatched separately)**: the rat card's `crossAssetStatusLightTone`, the goat card's `capitalCardStatusTone` and the cockpit `CockpitCardSlot` all go red on any single failed source, which does not match "all unreachable"; the tiger card's tiers match; the positioning card has no light yet.
+
+**Only the steps 4 / 6 / 8 / 10 / 12 / 16**; any spacing, padding or row height in a card skeleton that is not one of them is a defect. Row heights are the exception: **22** comes from `IconButton sm` in §1 (22, the same step as the mark), **32 / 44** from the dense-row and list-row steps in §3 — three numbers with a source, none of them new.
+
+**Card boundary and in-card lines (2026-12-09, settled after the architect's review).** Lines are two semantic layers; **never write a rule as "at most N lines per card"** — the positioning card has three blocks, the rat card has a table-header line, the goat card has a `thead` line, so a count rule is violated by a normal card before it starts.
+
+- **Card boundary line**: drawn only by the page container, **1px, full width** (both ends reach the board container's edges). Colour only `--mi-dashboard-line` (the portal palette in `.mi-sample-surface`, one value per theme); **the rat card's alias `--mi-cross-asset-line` is banned here** — in the dark theme it is not the same value as `--mi-dashboard-line`, so one screen would show two line colours (**registered as pending removal**: the alias is `var(--border)` and the rat card's in-card table-header line still uses it; retiring it means editing the rat card's files and deleting the definition, which belongs to that line's next touch of that card — it must not ride along in a rules commit, and nobody may treat it as a legitimate second line colour). Exactly one way to land the boundary: **zero row spacing, the line is the next block's `border-top`, and the 12 on each side comes from the two cards' own padding** (previous card's content → line 12, line → next card's content 12).
+- **A card may not set `border-top` / `border-bottom` / `border-block`, may not set `margin`, and may not draw a short line with `::before`. This is a file-level rule: a line may only be declared inside the container's rule.** The container applying the line to a card root is allowed — the card root is a "block"; conversely, when a card has no row container of its own today (the rat card), `> * + *` puts the line on `.mi-cross-asset` itself, and that does not violate the rule as written. The line above the first card belongs to the container, not to a card.
+- **In-card block line**: not drawn by default; allowed **once, 1px `--mi-dashboard-line`**, only when the three checks below hold, both ends on the content-area verticals (card edge +12 / −12), 12 above and below. The checks are mechanical, not a judgement call about "changing class": ① both sides must be **direct blocks of the card root** (not inside a chart — grid lines and axes inside a chart use the chart tokens); ② one side is a **summary block with no axis and no table header**, the other is a **chart or table with an axis or a header**; ③ both sides have an axis or a header → violation. **Never between charts of the same kind** (the positioning card's main chart / ratio / footprint: zero lines). A table header's bottom edge belongs to the table-header row above, not to this rule. **No line between header and body**: 8 of space plus a 13/650 name already separates them; five cards would otherwise carry ten lines and the line would become background texture.
+- **Cost**: this takes the gap between cards from today's **37–38** (a single-line pair is 12+12+1+12 = 37; a pair with the card's own line doubled up is 12+1+12+1+12 = 38) to **25** (content to content) — the whole page gets one step tighter. The other route, if it must not get tighter, is "no line, pure whitespace"; the two may not be mixed.
+- **Migration order**: each card drops its own line first (each line edits its own files), the container switches its `margin-top: 12` to `border-top` last. **Never the other way** — reversed, a 12px window shows a doubled 2px line.
+
+**Criterion (human review, three checks on one screenshot)**: ① two cards in the same row have **header y within 1px**, and both names start at "card edge + 12"; ② their **first data row y within 1px**; ③ numeric columns **coincide column by column** (no 1px drift). Any of the three failing means the skeleton was not applied — "each card holds different content" is not an explanation.
+
+**A card title is never a button.** The only entry a card carries is the trailing one (icon `IconButton sm 22`; a text action counts as the same one entry); **a clickable card, a clickable row, or a clickable title is not allowed**, and wrapping the title in `role="button"` is banned for the same reason — the title names the block, it is not an action. Known counterexample: the zero-CSS empty `<button>` `.mi-cockpit-card__ratio-entry` in `CockpitCard.tsx`, already handed to that line.
+
+**Existing implementations merge toward this, no page-wide rewrite**: off-by-one-step values (card name 12→13, inner padding 14→12, row height 26/34→32) are fixed card by card; turning a `padding-block` + `margin-block` mix into a single `padding` is a structural change and lands as its own commit.
+
+## 6. Never do
 
 - Hand-write `<button>` instead of `IconButton`.
 - Use a non-tier weight (620 / 680 / 700 / 750).
@@ -143,16 +212,13 @@ So **wrong-colour-for-meaning and non-foreground danger have no gate**; keep bot
 - Put explanatory prose in the body — scope notes, implementation detail, reassurance ("only affects…", "will not affect…").
 - Offer **Retry on an unrecoverable failure** (an official source returning 403, data written by another version) — a retry that must fail is a fake control. Say "unavailable", give the reason, and say nobody knows when it will recover.
 
-## 6. Animation
+## 7. Animation
 
-**Rotation belongs to loading — with exactly one named exception.** By default only `loadingState.css` may rotate (a spinner means "in progress"). The single exception is the clock card's decorative sweep, and it must be **registered by name**, never waved through as a category:
+**Rotation belongs to loading, with no exception.** Only `loadingState.css` may rotate (a spinner means "in progress").
 
-| | |
-|---|---|
-| Exception | `.mi-clock__orbit` in `products/market-intelligence/desktop/pages/intelligence/clockCard.css` (that selector only) |
-| Form | The gradient fan rotates itself: `animation: mi-clock-spin 8s linear infinite`, `@keyframes { to { transform: rotate(360deg) } }`, `transform-origin: 156px 153px` |
-| Why it cannot be confused with loading | While loading, the whole block is replaced by `loadingState`, so the two are never on screen together; and it is not a progress indicator — it is there whether or not anything is happening |
-| Reduced motion | `animation: none`, and the light **must stay visible** (frozen in place). **`display: none` is forbidden** — on 2026-11-15 it was hidden without telling anyone, the user read it as broken, and it cost two hours |
+**The clock card's named exception was withdrawn on 2026-12-09**: its flow light rotated forever at 8s per turn and kept the GPU busy (the user reported the whole page stuttering). It now plays **once and rests at 180deg** (bright end down; resting at 0deg leaves the transparent end down, which reads as broken); under reduced motion the terminal value is written directly as `transform: rotate(180deg)` and the light stays visible. **`display: none` is forbidden** — on 2026-11-15 it was hidden without telling anyone, the user read it as broken, and it cost two hours.
+
+Decorative motion in general: **play once when something changes, then stop, and rest somewhere meaningful**; nothing may keep turning while the screen is idle, and "in progress" is expressed only by the loading state.
 
 **Check:** `loadingStandard` reads the rule as "any `rotate` animation outside this one named exception fails". Add a rotation anywhere else and the guard must fail; delete this exception and the clock card's sweep test must fail.
 

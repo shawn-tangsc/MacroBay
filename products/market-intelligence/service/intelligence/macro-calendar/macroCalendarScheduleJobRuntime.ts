@@ -6,7 +6,15 @@ import { macroCalendarTransportPolicy } from './macroCalendarPolicy'
 import type { MacroCalendarProviderId } from './macroCalendarContracts'
 import type { MacroCalendarProviderProfileStore } from './macroCalendarProviderProfileStore'
 import type { MacroCalendarScheduleHealthService } from './macroCalendarScheduleHealthService'
-import { backfillExpiredReleaseValues } from './marketCalendarReleaseValueBackfill'
+import {
+  createCalendarManualTickRuns, runReleaseValueBackfill,
+  type ReleaseValueBackfillPolicy, type ReleaseValueBackfillReport
+} from './macroCalendarManualTickRuns'
+import { createZodiacHallWriter } from './zodiacHallIndex'
+import { createWorkLogWritePoints } from '../store/workLogWritePoints'
+import { createWorkLogStore } from '../store/workLogStore'
+import { createWebEvidenceTicks, type WebEvidenceRunOutcome } from './macroCalendarWebEvidenceTicks'
+import { auditInterpretationHall } from './marketCalendarInterpretationHallAudit'
 
 type MacroCalendarManualRunResult =
   | { state: 'queued' }
@@ -22,6 +30,20 @@ const macroCalendarManualCompletionBudgetMs =
 export type MacroCalendarScheduleJobRuntime = {
   initialize: () => Promise<void>
   runProviderNow: (providerId: MacroCalendarProviderId) => Promise<MacroCalendarManualRunResult>
+  /**
+   * 手动跑**一拍**网上取证（用户 2026-12-15：殿上「事前补值」那颗测试按钮）。
+   *
+   * 与 10 分钟那一拍**同一个实现**（`webEvidenceTicks.run`）：一次派一条、次数与窗口上限照旧，
+   * 不因为手动就多派。返回值只用于回执（派出去几条）。
+   */
+  runWebEvidenceNow: () => Promise<WebEvidenceRunOutcome>
+  /**
+   * 手动跑**一次**发布后值回补扫描（殿上「事后获取发布值或者结论」那颗）。
+   *
+   * 与采集作业末尾那一跳**同一个实现**（`runReleaseValueBackfill`，同一个次数上限与时间预算）。
+   * 没接取数口（测试/无标准表）→ `undefined`，回执按「没有可派」处理，不伪造成一次空扫。
+   */
+  runReleaseValueBackfillNow: () => Promise<ReleaseValueBackfillReport | undefined>
   dispose: () => void
 }
 
@@ -33,6 +55,14 @@ export const macroCalendarScheduleJobPolicy = {
     'macro-calendar-bea': 'macro-calendar-bea-schedule'
   },
   scheduleIntervalMs: 6 * 60 * 60 * 1_000,
+  /**
+   * **丑牛的网上取证单独一拍**（Chief 2026-12-11）：共识/官网补录与时间补齐原先挂在上面那轮
+   * 6 小时作业里、一拍只派一条，于是「重试时长表」（共识前 12h 每 2h、之后每 1h；时刻每小时）
+   * 根本走不到。取证不读采集结果、也不写值的终态，所以它有自己的定义与节拍。
+   */
+  webEvidenceHandlerId: 'market-intelligence.refreshMacroCalendar.webEvidence',
+  webEvidenceIntervalDefinitionId: 'market-intelligence.refreshMacroCalendar.webEvidence.schedule',
+  webEvidenceIntervalMs: 10 * 60 * 1_000,
   jobDefinitionTimeoutMs: 2 * 60 * 1_000,
   manualCompletionObservationMarginMs: macroCalendarManualCompletionObservationMarginMs,
   manualCompletionBudgetMs: macroCalendarManualCompletionBudgetMs,
@@ -59,44 +89,6 @@ const jobRecordFields = {
   logs: true
 } satisfies Record<keyof JobRunRecord, true>
 
-/**
- * 发布后补值扫描：**同 handler 末尾、失败只 warn、限次数 + 整体时间预算**。
- *
- * 三条都不许松：
- * 1. 作业成败仍由采集那部分决定——这里任何错都只 `warn` 一行，不向外抛；
- * 2. 预算用完时**抛错中止**，不返回 `undefined`——返回 undefined 会被扫描判成
- *    「这一期没值」，把行写成 `missing` 终态，等于用预算耗尽伪造「来源没给」；
- * 3. 次数上限交给扫描自己的 `maximumReads`（20 次），剩下的留给下一轮。
- */
-async function runReleaseValueBackfill(
-  deps: Readonly<{ database: DatabaseSync; readActual: (metricKey: string, periodKey: string) => Promise<string | undefined> }>,
-  signal: AbortSignal,
-  log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
-): Promise<void> {
-  try {
-    if (signal.aborted) {
-      log?.('warn', 'macro-calendar.release-value-backfill-skipped', { reason: 'job-aborted' })
-      return
-    }
-    const deadlineMs = Date.now() + macroCalendarScheduleJobPolicy.releaseValueBackfillBudgetMs
-    const report = await backfillExpiredReleaseValues(deps.database, {
-      today: new Date().toISOString().slice(0, 10),
-      nowMs: Date.now(),
-      maximumReads: macroCalendarScheduleJobPolicy.releaseValueBackfillMaximumReads,
-      readActual: async (metricKey, periodKey) => {
-        if (Date.now() > deadlineMs) throw new Error('backfill-time-budget-exceeded')
-        return deps.readActual(metricKey, periodKey)
-      }
-    })
-    log?.('info', 'macro-calendar.release-value-backfill', { ...report })
-  } catch (error) {
-    // 预算耗尽或来源异常：这一轮没补到的行原样留着，下一轮再来（不写终态）。
-    log?.('warn', 'macro-calendar.release-value-backfill-failed', {
-      message: error instanceof Error ? error.message : 'unknown'
-    })
-  }
-}
-
 export function createMacroCalendarScheduleJobRuntime(deps: {
   jobRuntime: Pick<JobRuntime, 'registerHandler' | 'setSchedule' | 'removeSchedule' | 'enqueueStartup' | 'enqueueDefinition' | 'getRun'>
   profiles: Pick<MacroCalendarProviderProfileStore, 'list'>
@@ -109,10 +101,75 @@ export function createMacroCalendarScheduleJobRuntime(deps: {
     database: DatabaseSync
     readActual: (metricKey: string, periodKey: string) => Promise<string | undefined>
   }>
+  /**
+   * **网上回补的调度口**（用户 2026-12-07；Chief 2026-12-07 交给日历侧）：采集成功后跑一个 tick——
+   * 扫描入队、收尾超期、派一条给分析师。装配处没接分析师时**整个不跑**（不是每次静默失败）。
+   */
+  webBackfill?: Readonly<{
+    database: DatabaseSync
+    askAnalyst: import('./marketCalendarWebBackfillDispatch').WebBackfillAnalyst
+    /** 小弟实体：派前 ensure、跑完 settle（与时间补齐那一侧同一只）。 */
+    members?: import('./oxDivisionMemberStore').OxDivisionMemberStore
+    timeoutMs?: number
+  }> & import('./marketCalendarWebBackfillDispatch').WebBackfillPushDeps
+  /**
+   * **时间补齐的调度口**（用户 2026-12-10 第③句，Chief「先接 B 的作业」）：与值回补同一个 tick 形状，
+   * 只补日期型事件的公布时刻。没接线就整个不跑——不静默失败、也不把每一行记成「查不到」。
+   */
+  /** 殿读的那个库的写点（W7 取证 / 时间补齐的行都写它）。 */
+  workLogWrites?: Pick<import('../store/workLogWritePoints').WorkLogWritePoints, 'webBackfillRecorded'>
+  webMetadata?: Readonly<{
+    database: DatabaseSync
+    store: import('./macroCalendarReleaseTimeOverrideStore').MacroCalendarReleaseTimeOverrideStore
+    askAnalyst: import('./marketCalendarWebMetadataTick').WebMetadataAnalyst
+    /** 小弟实体：**主进程那份**由装配根交进来（同一文件两个缓存会互相盖掉，见 `calendarJobs`）。 */
+    members?: import('./oxDivisionMemberStore').OxDivisionMemberStore
+    timeoutMs?: number
+  }>
+  /**
+   * **「写对了但没人读」自检**（Chief 2026-12-11）：解读表在日历库、殿行在分析库。
+   * 两个句柄都由装配处注入（这里不按路径开库）；缺省＝没接线，跳过。
+   */
+  interpretationAudit?: Readonly<{ calendarDatabase: DatabaseSync; hallDatabase: DatabaseSync }>
   /** 主进程日志出口（`console.warn` 进不了 `app.log`，今晚已经踩过一次）。 */
   log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 }): MacroCalendarScheduleJobRuntime {
   let disposed = false
+  /**
+   * 殿写入器建一次（殿表就在这本日历库里）：补时刻的每一次尝试都要在殿上留一行，重试各一行。
+   * 建在这里而不是每拍 new 一个：`createZodiacHall` 会缓存建表状态，每拍新建等于每拍查一次 schema。
+   */
+  const webMetadataHall = deps.webMetadata === undefined ? undefined : createZodiacHallWriter(deps.webMetadata.database)
+  /**
+   * 殿页面读的是工作日志（`mi_work_log`），与上面那张薄索引不是一张表：两处都要有这一行，
+   * 否则「殿上看得见」只对一半（索引里有、feed 里没有）。
+   */
+  /**
+   * W7/W8 都要写**殿读的那个库**（分析库）。2026-12-11 真机：这里按日历库自建，殿里一行都读不到
+   * （与 W8 同一个错）。装配处把 `marketAnalysisRuntime...workLogWrites` 交进来；没交才退回自建。
+   */
+  const webMetadataWorkLog = deps.workLogWrites ?? (deps.webMetadata === undefined ? undefined
+    : createWorkLogWritePoints({ database: deps.webMetadata.database, workLog: createWorkLogStore(deps.webMetadata.database) }))
+  /**
+   * **小弟实体**（Chief 2026-12-10 最后一处接线）：取证作业派单前 ensure/claim、跑完 settle。
+   * **不在这一层建**：`bootstrap` 已经按同一个文件建了一份给只读 IPC，这里再建一份就是两个缓存
+   * 盖同一个文件（谁后写谁赢），所以由装配处把那一份交进来。队列只管「还缺什么、下次何时」。
+   */
+  const webMetadataMembers = deps.webMetadata?.members
+  /** 两条取证 tick 的空转心跳（每小时一行）：证明「它在跑、只是没活可干」，与「没跑」分开。 */
+  let lastIdleLoggedMs = 0
+  /** 同一条拍子上跑「解读 vs 殿行」自检：每小时至多一次，不新开定时器。 */
+  let lastInterpretationAuditMs = 0
+  /** 取证两拍：独立作业按 10 分钟节拍调用（采集那一轮只管采集与值回补）。 */
+  const webEvidenceTicks = createWebEvidenceTicks({
+    ...(deps.webBackfill === undefined ? {} : { webBackfill: deps.webBackfill }),
+    ...(deps.webMetadata === undefined ? {} : { webMetadata: deps.webMetadata }),
+    ...(webMetadataHall === undefined ? {} : { hall: webMetadataHall }),
+    ...(webMetadataWorkLog === undefined ? {} : { workLog: webMetadataWorkLog }),
+    ...(webMetadataMembers === undefined ? {} : { members: webMetadataMembers }),
+    ...(deps.log === undefined ? {} : { log: deps.log })
+  })
+
   deps.jobRuntime.registerHandler(macroCalendarScheduleJobPolicy.handlerId, async (payload, context) => {
     /**
      * **诊断一行，不改判定**：18 次失败每次只用 88–243ms，而真发一次请求要 321–1476ms——
@@ -143,9 +200,39 @@ export function createMacroCalendarScheduleJobRuntime(deps: {
     // 这时去问 FRED，读失败会被扫描当成「这一期没值」，把行写成 `missing` 终态，
     // 等于用一次断网伪造「来源没给」。留下来给下一轮。
     if (deps.releaseValues && failures.length === 0) {
-      await runReleaseValueBackfill(deps.releaseValues, context.signal, deps.log)
+      await runReleaseValueBackfill(deps.releaseValues, context.signal, releaseValuePolicy, deps.log)
+    }
+    /**
+     * 「解读 ready 条数」与「殿里 interpretation:* 行数」不一致时记一行 `MI_WORK_LOG_MISMATCH`——
+     * 挂在既有的这条拍子上、每小时一次（不新开定时器）；只报告，不改数据、不做门禁。
+     */
+    if (deps.interpretationAudit !== undefined
+      && Date.now() - lastInterpretationAuditMs > 60 * 60 * 1_000) {
+      lastInterpretationAuditMs = Date.now()
+      auditInterpretationHall({
+        calendarDatabase: deps.interpretationAudit.calendarDatabase,
+        hallDatabase: deps.interpretationAudit.hallDatabase,
+        ...(deps.log === undefined ? {} : { log: deps.log })
+      })
     }
     if (failures.length > 0) throw new Error(`${safeJobFailureMessage} ${failures.join(', ')}`)
+  })
+
+  deps.jobRuntime.registerHandler(macroCalendarScheduleJobPolicy.webEvidenceHandlerId,
+    async (_payload, context) => { await webEvidenceTicks.run(context.signal) })
+
+  /** 值回补的预算与次数上限：一处定义，自动那一跳与手动那颗按钮共用同一份。 */
+  const releaseValuePolicy: ReleaseValueBackfillPolicy = {
+    maximumReads: macroCalendarScheduleJobPolicy.releaseValueBackfillMaximumReads,
+    budgetMs: macroCalendarScheduleJobPolicy.releaseValueBackfillBudgetMs
+  }
+  /** 两条手动入口（殿上测试按钮）：跑的是同一拍，只是「谁在什么时候喊」不同。 */
+  const manualTickRuns = createCalendarManualTickRuns({
+    isDisposed: () => disposed,
+    webEvidence: webEvidenceTicks,
+    ...(deps.releaseValues === undefined ? {} : { releaseValues: deps.releaseValues }),
+    policy: releaseValuePolicy,
+    ...(deps.log === undefined ? {} : { log: deps.log })
   })
 
   return {
@@ -159,9 +246,12 @@ export function createMacroCalendarScheduleJobRuntime(deps: {
       }
       if (!descriptors?.length) {
         deps.jobRuntime.removeSchedule(macroCalendarScheduleJobPolicy.intervalDefinitionId)
+        deps.jobRuntime.removeSchedule(macroCalendarScheduleJobPolicy.webEvidenceIntervalDefinitionId)
         return
       }
       deps.jobRuntime.setSchedule(intervalDefinition())
+      // 取证是独立一拍（10 分钟），与采集那一轮无关；关掉日历时两个定义都要撤。
+      deps.jobRuntime.setSchedule(webEvidenceIntervalDefinition())
       try {
         const run = await deps.jobRuntime.enqueueDefinition(startupDefinition())
         if (!validateJobRun(run, { definitionId: macroCalendarScheduleJobPolicy.intervalDefinitionId, triggerKind: 'startup' })) return
@@ -180,9 +270,12 @@ export function createMacroCalendarScheduleJobRuntime(deps: {
         return failed()
       }
     },
+    runWebEvidenceNow: manualTickRuns.runWebEvidenceNow,
+    runReleaseValueBackfillNow: manualTickRuns.runReleaseValueBackfillNow,
     dispose() {
       disposed = true
       deps.jobRuntime.removeSchedule(macroCalendarScheduleJobPolicy.intervalDefinitionId)
+      deps.jobRuntime.removeSchedule(macroCalendarScheduleJobPolicy.webEvidenceIntervalDefinitionId)
     }
   }
 }
@@ -222,6 +315,12 @@ function intervalDefinition() {
   }, {})
 }
 
+function webEvidenceIntervalDefinition() {
+  return definition(macroCalendarScheduleJobPolicy.webEvidenceIntervalDefinitionId, {
+    kind: 'interval', intervalMs: macroCalendarScheduleJobPolicy.webEvidenceIntervalMs, anchor: 'lastComplete'
+  }, {}, macroCalendarScheduleJobPolicy.webEvidenceHandlerId)
+}
+
 function manualDefinition(providerId: MacroCalendarProviderId) {
   return definition(manualDefinitionId(providerId), { kind: 'manual' }, { providerId })
 }
@@ -233,18 +332,20 @@ function manualDefinitionId(providerId: MacroCalendarProviderId): string {
 function definition(
   id: string,
   trigger: { kind: 'startup' } | { kind: 'manual' } | { kind: 'interval'; intervalMs: number; anchor: 'lastComplete' },
-  payload: object
+  payload: object,
+  /** 取证那一拍有自己的 handler 与并发键：两个定义落到同一个 handler 会按 payload 分不清。 */
+  handlerId: string = macroCalendarScheduleJobPolicy.handlerId
 ) {
   return {
     id,
     owner: 'product' as const,
     productId: 'market-intelligence',
-    handlerId: macroCalendarScheduleJobPolicy.handlerId,
+    handlerId,
     title: 'Refresh macro calendar schedules',
     audience: 'user' as const,
     trigger,
     payload,
-    concurrencyKey: macroCalendarScheduleJobPolicy.handlerId,
+    concurrencyKey: handlerId,
     timeoutMs: macroCalendarScheduleJobPolicy.jobDefinitionTimeoutMs,
     retryPolicy: macroCalendarScheduleJobPolicy.jobRetryPolicy
   }

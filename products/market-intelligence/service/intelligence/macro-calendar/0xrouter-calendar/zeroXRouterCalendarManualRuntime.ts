@@ -15,6 +15,7 @@ import type { MacroCalendarSqlite } from '../macroCalendarSqlite'
 import { createMarketCalendarPublicQueryService } from './marketCalendarPublicQueryService'
 import { readStandardProjectionFrom } from './marketCalendarStandardProjection'
 import type { MacroCalendarValueOverrides } from '../macroCalendarValueOverrideStore'
+import { withoutWebBackfillActuals } from '../marketCalendarWebBackfill'
 import { readCalendarValueIdentities } from './marketCalendarValueIdentities'
 import { createMarketCalendarRefreshAttemptStore, latestAttemptFor, readWorstEnabledCollection } from './marketCalendarRefreshAttemptStore'
 import { notifyMacroEventLandings, selectLandedReleases, type LandedReleaseFilter, type MacroEventLandedSubmit } from '../../signals/macroEventLandedNotifier'
@@ -366,7 +367,15 @@ export function createStoredManualCalendar(deps: {
   async function announce(page: ReturnType<typeof query.queryMonth>, asOf: string): Promise<void> {
     if (page.state !== 'available') return
     forgetAnnounced(asOf)
-    const selection = selectLandedReleases(page.events, asOf, new Set(announced.keys()), deps.readLandedFilter?.())
+    /**
+     * **网上回补值不触发偏离通知**（Chief 2026-12-07）：通知只认官方/源值。回补值仍参与界面显示与
+     * 预期差，但把它当官方数据推给读者等于把「网上找的」冒充成「源公布的」。
+     *
+     * 判据读 `valueSources.actual`（三档来源的唯一落点），不按行上有没有回补记录判——记录可能
+     * 留着而实际显示的是官方值（官方后到，读侧让位）。
+     */
+    const officialActualEvents = withoutWebBackfillActuals(page.events)
+    const selection = selectLandedReleases(officialActualEvents, asOf, new Set(announced.keys()), deps.readLandedFilter?.())
     const { notComparable, belowThreshold, missingTitle } = selection.suppressed
     if (notComparable > 0 || belowThreshold > 0 || missingTitle > 0) {
       // 筛掉的也要数得出来：否则「筛得对」和「读漏了」在日志里长得一模一样。

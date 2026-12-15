@@ -24,6 +24,10 @@ const EXPECTED_CHANNELS = [
   'platform:agents-ensure-workspace',
   'platform:agents-list-sessions',
   'platform:agents-list-session-messages',
+  // 过程事件账本只读三面（一段 epoch / seq 区间 / epoch 清单）。
+  'platform:agents-list-session-events',
+  'platform:agents-list-session-events-by-seq-range',
+  'platform:agents-list-session-event-epochs',
   'platform:agents-create-session',
   'platform:agents-update-agent',
   'platform:agents-delete-agent',
@@ -85,7 +89,7 @@ function listenersOf(given: AgentIpcPorts) {
 }
 
 describe('agent ipc surface', () => {
-  it('registers exactly the thirty-seven session/runtime channels, in order', () => {
+  it('registers exactly the forty session/runtime channels, in order', () => {
     const { channels, ipcMain } = record()
     registerAgentIpc(ipcMain as never, ports())
 

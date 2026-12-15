@@ -86,7 +86,8 @@ describe('news sentiment store open failures', () => {
     const filePath = tempStorePath()
     writeFileSync(filePath, 'not a sqlite database', 'utf8')
 
-    expect(() => openNewsSentimentDatabase(filePath)).toThrow('news-sentiment-storage-unavailable')
+    // 损坏是**具名**的一种：界面要说「已备份、需重建」，不能合成「暂时不可用」（重试永远好不了）。
+    expect(() => openNewsSentimentDatabase(filePath)).toThrow('news-sentiment-storage-corrupt')
 
     const copies = corruptCopies(filePath)
     expect(copies).toHaveLength(1)

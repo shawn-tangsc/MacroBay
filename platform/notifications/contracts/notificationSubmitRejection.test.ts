@@ -20,8 +20,8 @@ describe('rejectionTraceLevel', () => {
     }
   })
 
-  it('treats the reader-side suppressions as info, so a real fault never drowns in false alarms', () => {
-    expect(rejectionTraceLevel('daily-limit-reached')).toBe('info')
+  it('treats the reader-side suppression as info, so a real fault never drowns in false alarms', () => {
+    // 条数额度整条退役（2026-12-13），读者侧的正常抑制只剩「刚说过、还在冷却」这一条。
     expect(rejectionTraceLevel('minimum-gap-active')).toBe('info')
   })
 

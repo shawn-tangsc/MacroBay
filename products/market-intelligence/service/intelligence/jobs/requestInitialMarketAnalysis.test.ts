@@ -117,6 +117,59 @@ describe('createInitialMarketAnalysisRequest', () => {
     expect(fixture.jobRuntime.listRuns().map(run => run.status).sort()).toEqual(['completed', 'failed'])
   })
 
+  /**
+   * 2026-12-07 10:0x 真机：下拉选档全部失败，界面一句「原因已记进诊断日志」，而 `app.log` 里
+   * `MI_ANALYSIS_REQUEST_REFUSED` 一条都没有——`console.log` 只落在跑 dev 的终端里，事后查不到。
+   *
+   * 判据：拒绝事实走**注入的产品日志**，而且带原码与读者选的那一档（少一样都定位不到）。
+   */
+  it('writes the run-level code through the product logger, with the chain the reader picked', async () => {
+    const fixture = setup()
+    const log = vi.fn()
+    const request = createInitialMarketAnalysisRequest({
+      repository: fixture.repository, jobRuntime: fixture.jobRuntime, listItems: fixture.listItems,
+      now: fixture.now, hasModel: fixture.hasModel, createGroup: fixture.createGroup, log
+    })
+    fixture.freeze.mockRejectedValueOnce(new Error('analysis-invalid-output-schema'))
+    await expect(request(undefined, undefined, 'refresh', 'manual', { moduleId: 'market-state' }))
+      .rejects.toThrow('analysis-run-rejected')
+    // 选了链路之后走的是**这一族自己的组**（manual|<模块>|<UTC 日>），不再是最近那个组的 id。
+    const written = log.mock.calls.find(call => call[1] === 'MI_ANALYSIS_REQUEST_REFUSED')?.[2] as { eventGroupId: string }
+    expect(log).toHaveBeenCalledWith('warn', 'MI_ANALYSIS_REQUEST_REFUSED', expect.objectContaining({
+      reason: 'run-rejected',
+      errorCode: 'analysis-invalid-output-schema',
+      moduleId: 'market-state',
+      triggerKey: 'manual.refresh'
+    }))
+    const group = fixture.repository.getEventGroup(written.eventGroupId)
+    expect(group?.mergeKey).toBe(`manual|market-state|${asOf.slice(0, 10)}`)
+  })
+
+  it('falls back to stdout only when no product logger is wired', async () => {
+    const fixture = setup()
+    const stdout = vi.spyOn(console, 'log').mockImplementation(() => undefined)
+    fixture.freeze.mockRejectedValueOnce(new Error('analysis-invalid-output-schema'))
+    await expect(fixture.request(undefined, undefined, 'refresh', 'manual')).rejects.toThrow('analysis-run-rejected')
+    const written = stdout.mock.calls.map(call => String(call[0])).join('\n')
+    expect(written).toContain('MI_ANALYSIS_REQUEST_REFUSED')
+    expect(written).toContain('analysis-invalid-output-schema')
+  })
+
+  /**
+   * 反向（Chief 2026-12-07）：把族键改回「最近那个 open 组」→ 这条红。
+   * 造一个「当天只有新闻组」的场景：盘口运行必须**自己新建** `schedule|<slot>|<UTC 日>`，
+   * 不许挂到那条新闻组上（挂上去时间轴就会给盘口行挂「背景新闻」）。
+   */
+  it('never reuses the newest sentiment group for a session-slot run', async () => {
+    const fixture = setup()
+    fixture.repository.appendEventGroup({ ...fixture.group, id: 'mi-eg-news', groupType: 'sentiment', mergeKey: 'sentiment|official|qantas', eventRefs: ['item-original'] })
+    await expect(fixture.request(undefined, undefined, 'refresh', 'session-slot', { slot: 'europe' })).resolves.toMatchObject({ queued: true })
+    const family = fixture.repository.listEventGroups().find(group => group.mergeKey === `schedule|europe|${asOf.slice(0, 10)}`)
+    expect(family, '盘口运行没有自己的组（说明它借用了别的组）').toBeDefined()
+    expect(family!.id).not.toBe('mi-eg-news')
+    expect(family!.groupType).not.toBe('sentiment')
+  })
+
   it('refuses a request before creating a freeze when no model is selected', async () => {
     // 用户 2026-11-20 点「重新生成分析」：入队那一步被拒，界面只说「这次没能排上分析」。
     // 没有可用模型时必须在排冻结之前就回答，而且原因要说得出来。
@@ -202,6 +255,25 @@ describe('createInitialMarketAnalysisRequest', () => {
     ])
   })
 
+  /**
+   * 2026-12-07 真机：点「立即分析」只看到「请求未成功」，日志里却是 `analysis-invalid-output-schema`。
+   * 那是**运行内**失败码：冻结作业把分析跑起来了、运行自己失败。请求级只能给请求级的理由，
+   * 原码进日志（否则前端认不出、只能说一句空话）。
+   */
+  it('folds a run-level failure into a request-level reason instead of leaking the run code', async () => {
+    const fixture = setup()
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
+    try {
+      fixture.freeze.mockRejectedValueOnce(new Error('analysis-invalid-output-schema'))
+      await expect(fixture.request(undefined, undefined, 'refresh', 'manual')).rejects.toThrow('analysis-run-rejected')
+      const lines = log.mock.calls.map(call => String(call[0])).join('\n')
+      expect(lines).toContain('MI_ANALYSIS_REQUEST_REFUSED')
+      expect(lines).toContain('analysis-invalid-output-schema')
+    } finally {
+      log.mockRestore()
+    }
+  })
+
   it('reports an in-flight correction as queued and starts nothing new', async () => {
     const fixture = setup()
     const queuedRunId = fixture.queuedRun()
@@ -210,12 +282,18 @@ describe('createInitialMarketAnalysisRequest', () => {
     expect(fixture.repository.getRun(queuedRunId)?.status).toBe('queued')
   })
 
-  it('keeps the refusal for a data-driven refresh while work is in flight', async () => {
+  /**
+   * 定时盘口现在有自己的组（`schedule|<slot>|<UTC 日>`，用户 2026-12-07）：别的组在跑不再挡住它，
+   * 但同一场开场在飞时仍然拒绝——拒绝的判据是**这一族自己的组**在不在飞。
+   */
+  it('scopes the in-flight refusal to the trigger family, not to whatever group is newest', async () => {
     const fixture = setup()
     fixture.queuedRun()
-    // A session-slot refresh is not a click; a skip there is the trigger budget talking.
-    await expect(fixture.request(undefined, undefined, 'refresh', 'session-slot', 'asia')).rejects.toThrow('analysis-already-available')
-    expect(fixture.jobRuntime.listRuns()).toHaveLength(0)
+    await expect(fixture.request(undefined, undefined, 'refresh', 'session-slot', { slot: 'asia' })).resolves.toMatchObject({ queued: true })
+    const familyGroup = fixture.repository.listEventGroups().find(group => group.mergeKey === `schedule|asia|${asOf.slice(0, 10)}`)
+    expect(familyGroup).toBeDefined()
+    // 别的组里有在飞运行不影响它：拒绝的判据是**这一族自己的组**（同组在飞的拒绝另有既有用例）。
+    expect(fixture.repository.listRuns().some(run => run.eventGroupId === familyGroup!.id)).toBe(false)
   })
 
   it('keeps a manual refresh on a sentiment group on the market line', async () => {
@@ -239,6 +317,21 @@ describe('createInitialMarketAnalysisRequest', () => {
     }))
     // 市场线不带触发指针：那条新闻的原始记录没了，也不该再被它卡住。
     expect((enqueueSpy.mock.calls[0]?.[0] as { payload?: Record<string, unknown> } | undefined)?.payload ?? {}).not.toHaveProperty('triggeredItemId')
+  })
+
+  it('市场入口不选新闻条目：信任度与标签都够，新闻来源仍然不是市场分析的候选', async () => {
+    // 今天挡住广场新闻的只是 `sourceTrust` 恰好不是 high（聚合源）——那是运气，不是判据：
+    // 一个高信任新闻源进了候选，盘口定时就会拿一条新闻去跑市场分析。新闻条目由按条解读那条线
+    // 负责（`requestNewsInterpretation`），市场线一条都不选。
+    const fixture = setup()
+    const newsItem: IntelligenceItem = {
+      ...fixture.items[0]!, itemId: 'item-binance-square-news:394501017809241', sourceId: 'binance-square-news'
+    }
+    fixture.items.push(newsItem)
+    await expect(fixture.request(newsItem.itemId, undefined, 'initial', 'manual')).rejects.toThrow('analysis-not-eligible')
+    // 不建组、不排冻结：这是一次「不是市场分析的候选」，不是「排不上队」。
+    expect(fixture.jobRuntime.listRuns()).toHaveLength(0)
+    expect(fixture.repository.listEventGroups()).toHaveLength(1)
   })
 
   it('still resolves a manual first-analysis request only after its freeze completes', async () => {

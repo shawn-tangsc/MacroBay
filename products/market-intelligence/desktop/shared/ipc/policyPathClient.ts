@@ -44,33 +44,9 @@ function readReading(value: unknown): PolicyPathReading | undefined {
   if (!isObject(value) || typeof value.meetingDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value.meetingDate)) return undefined
   if (typeof value.daysUntilMeeting !== 'number' || typeof value.hasProjectionMaterials !== 'boolean') return undefined
   if (value.staleness !== 'live' && value.staleness !== 'delayed' && value.staleness !== 'stale' && value.staleness !== 'unavailable') return undefined
-  const probability = isObject(value.probability) && typeof value.probability.value === 'number'
-    && typeof value.probability.outcome === 'string'
-    && (POLICY_PATH_OUTCOMES as readonly string[]).includes(value.probability.outcome)
-    ? (() => {
-      // Raw chart fields are dropped before the validated ones are added: passing an unvalidated
-      // series through would draw a spike nobody can explain, and one bad `at` blanks the axis.
-      const {
-        series: _rawSeries, seriesTruncated: _rawTruncated,
-        expectationBp: _rawBp, expectationChange24hBp: _rawChange,
-        ...rest
-      } = value.probability
-      const series = readSeries(_rawSeries)
-      return {
-        ...rest,
-        ...(isCompleteDistribution(rest.distribution)
-          ? { distribution: rest.distribution as Record<string, number> }
-          : {}),
-        ...(isObject(rest.comparison) ? { comparison: readComparison(rest.comparison) } : {}),
-        ...(typeof rest.marketUrl === 'string' && rest.marketUrl.startsWith('https://')
-          ? { marketUrl: rest.marketUrl }
-          : {}),
-        ...(isFiniteNumber(_rawChange) ? { expectationChange24hBp: _rawChange } : {}),
-        ...(series.length ? { series } : {}),
-        ...(_rawTruncated === true ? { seriesTruncated: true as const } : {})
-      }
-    })() as PolicyPathReading['probability']
-    : undefined
+  const probability = readProbability(value.probability)
+  // 下一场的盘口与这一场同形、各自校验：它缺席不是错误，只是源侧还没有那场市场。
+  const followingMeeting = readFollowingMeeting(value.followingMeeting)
   const lastDecision = readLastDecision(value.lastDecision)
   // `medianCurrentYear` is optional: a table whose year column is missing is still a valid SEP, and
   // requiring it here silently dropped the whole path.
@@ -90,7 +66,48 @@ function readReading(value: unknown): PolicyPathReading | undefined {
     ...(lastDecision ? { lastDecision } : {}),
     ...(sep ? { sep } : {}),
     ...(probability ? { probability } : {}),
+    ...(followingMeeting ? { followingMeeting } : {}),
     staleness: value.staleness
+  }
+}
+
+/**
+ * 一份盘口块（这一场或下一场，形状相同）。原始图表字段先丢掉再加回校验过的：
+ * 放未校验的序列过去会画出一根没人能解释的尖刺，而一个坏 `at` 会把整条轴清空。
+ */
+function readProbability(value: unknown): PolicyPathReading['probability'] {
+  if (!isObject(value) || typeof value.value !== 'number' || typeof value.outcome !== 'string') return undefined
+  if (!(POLICY_PATH_OUTCOMES as readonly string[]).includes(value.outcome)) return undefined
+  const {
+    series: _rawSeries, seriesTruncated: _rawTruncated,
+    expectationBp: _rawBp, expectationChange24hBp: _rawChange,
+    ...rest
+  } = value
+  const series = readSeries(_rawSeries)
+  return {
+    ...rest,
+    ...(isCompleteDistribution(rest.distribution)
+      ? { distribution: rest.distribution as Record<string, number> }
+      : {}),
+    ...(isObject(rest.comparison) ? { comparison: readComparison(rest.comparison) } : {}),
+    ...(typeof rest.marketUrl === 'string' && rest.marketUrl.startsWith('https://')
+      ? { marketUrl: rest.marketUrl }
+      : {}),
+    ...(isFiniteNumber(_rawChange) ? { expectationChange24hBp: _rawChange } : {}),
+    ...(series.length ? { series } : {}),
+    ...(_rawTruncated === true ? { seriesTruncated: true as const } : {})
+  } as PolicyPathReading['probability']
+}
+
+/** 当前定价会议之后那一场这一块：日期与盘口都得站得住，缺一个就整块不出（不拿只有日期、没有报价的半块上屏）。 */
+function readFollowingMeeting(value: unknown): PolicyPathReading['followingMeeting'] {
+  if (!isObject(value) || typeof value.meetingDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value.meetingDate)) return undefined
+  const probability = readProbability(value.probability)
+  if (!probability) return undefined
+  return {
+    meetingDate: value.meetingDate,
+    ...(typeof value.meetingAt === 'string' ? { meetingAt: value.meetingAt } : {}),
+    probability
   }
 }
 

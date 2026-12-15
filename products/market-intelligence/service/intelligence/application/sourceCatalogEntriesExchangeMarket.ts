@@ -288,6 +288,25 @@ const catalogEntries: IntelligenceSourceCatalogEntry[] = [
       symbols: ['ETHUSDT', 'BTCUSDT']
     }
   }),
+  /* 合约多空比主源（2026-12-07）：币安公开接口、无密钥、**不计 0xRouter 额度**。
+     与 0xRouter 那条同形：不排采集作业（`collection: 'none'`），按需读、按小时桶落库。
+     备源 `0xrouter-futures-long-short-ratio` 只在它失败时回退，读者选择不变。 */
+  source({
+    sourceId: 'binance-futures-long-short-ratio',
+    displayName: 'Binance futures long/short ratio',
+    sourceGroup: 'exchange-announcement',
+    adapterType: 'rest-api-poller',
+    category: 'exchange-announcement',
+    parserStrategy: 'binance-long-short-ratio-v1',
+    intelligenceLayer: 'asset',
+    dataDomain: 'asset-market',
+    reliabilityTier: 'exchange-api',
+    readiness: 'live',
+    readinessNote: '按需读币安三条公开多空比序列（7 天、1 小时一根）：全市场账户、大户账户、大户持仓。',
+    collectionOwner: 'product',
+    supportsRunNow: false,
+    adapterConfig: { baseUrl: 'https://fapi.binance.com' }
+  }),
   source({
     sourceId: 'binance-futures-positioning',
     displayName: 'Binance Futures Positioning',
@@ -331,6 +350,94 @@ const catalogEntries: IntelligenceSourceCatalogEntry[] = [
     supportsRunNow: false,
     supportedImpactScopes: ['symbol', 'watchlist'],
     adapterConfig: { baseUrl: 'https://www.deribit.com/api/v2/public' }
+  }),
+  /* 合约拥挤度两源（2026-12-07）：只进图、不进六问快照，所以**没有采集作业**——
+     读发生在看板要画的时候，由卡片自己的读取口发一次请求。
+     `supportsRunNow: false` 与 provider 侧 `runNow: 'none'` 必须对上，否则跨表审计报 run-now-disagreement。
+     未配置 0xRouter 时这两行整行不渲染，由 `futuresCrowdingRowState` 判，不在这里。 */
+  source({
+    sourceId: '0xrouter-futures-long-short-ratio',
+    displayName: 'Futures long/short ratio',
+    sourceGroup: 'aggregate-data-provider',
+    adapterType: 'rest-api-poller',
+    category: 'exchange-announcement',
+    parserStrategy: '0xrouter-long-short-ratio-v1',
+    intelligenceLayer: 'asset',
+    dataDomain: 'asset-market',
+    reliabilityTier: 'aggregator',
+    readiness: 'live',
+    readinessNote: '按需读 Binance 单所的多空比三条序列（7 天、1 小时一根）；聚合值不可信，只取单所。',
+    collectionOwner: 'product',
+    supportsRunNow: false,
+    /* 档位与金额都不折美元：量是 base 币，价格是报价币。 */
+    adapterConfig: { baseUrl: 'https://0xrouter.app' }
+  }),
+  /* 驾驶舱读数三组（2026-12-08）：不排作业、按需读；读者侧不新增开关（复用合约拥挤度那格）。 */
+  source({
+    sourceId: '0xrouter-futures-liquidation-flow',
+    displayName: 'Futures liquidation flow',
+    sourceGroup: 'aggregate-data-provider',
+    adapterType: 'rest-api-poller',
+    category: 'exchange-announcement',
+    parserStrategy: '0xrouter-liquidation-flow-v1',
+    intelligenceLayer: 'asset',
+    dataDomain: 'asset-market',
+    reliabilityTier: 'aggregator',
+    readiness: 'live',
+    readinessNote: '按需读多空爆仓额（1 小时桶）、最新爆仓单（最多 100 条）与最大痛点；单所 Binance。',
+    collectionOwner: 'product',
+    supportsRunNow: false,
+    adapterConfig: { baseUrl: 'https://0xrouter.app' }
+  }),
+  source({
+    sourceId: '0xrouter-futures-positioning-flows',
+    displayName: 'Futures positioning flows',
+    sourceGroup: 'aggregate-data-provider',
+    adapterType: 'rest-api-poller',
+    category: 'exchange-announcement',
+    parserStrategy: '0xrouter-positioning-flows-v1',
+    intelligenceLayer: 'asset',
+    dataDomain: 'asset-market',
+    reliabilityTier: 'aggregator',
+    readiness: 'live',
+    readinessNote: '按需读净头寸、CVD、主动买卖额与跨所费率差；单所口径，聚合值不可信。',
+    collectionOwner: 'product',
+    supportsRunNow: false,
+    adapterConfig: { baseUrl: 'https://0xrouter.app' }
+  }),
+  source({
+    sourceId: '0xrouter-hyperliquid-whales',
+    displayName: 'Hyperliquid whale positions',
+    sourceGroup: 'aggregate-data-provider',
+    adapterType: 'rest-api-poller',
+    category: 'exchange-announcement',
+    parserStrategy: '0xrouter-hyperliquid-whales-v1',
+    intelligenceLayer: 'asset',
+    dataDomain: 'asset-market',
+    reliabilityTier: 'aggregator',
+    readiness: 'live',
+    readinessNote: '链上公开样本，仅 Hyperliquid 一家；含开仓价、杠杆、强平价与方向。',
+    collectionOwner: 'product',
+    supportsRunNow: false,
+    adapterConfig: { baseUrl: 'https://0xrouter.app' }
+  }),
+  source({
+    sourceId: '0xrouter-futures-liquidation-map',
+    displayName: 'Futures liquidation map (estimated)',
+    sourceGroup: 'aggregate-data-provider',
+    adapterType: 'rest-api-poller',
+    category: 'exchange-announcement',
+    parserStrategy: '0xrouter-liquidation-map-v1',
+    intelligenceLayer: 'asset',
+    dataDomain: 'asset-market',
+    reliabilityTier: 'aggregator',
+    readiness: 'live',
+    /* 默认关（用户 2026-12-07）：这是**估算参考层**，不是事实层；读者要看得自己去开。 */
+    defaultEnabled: false,
+    readinessNote: '按需读 7 天清算地图里 Binance 那一项；这是模型估算，不是交易所强平数据，图上标「估算」。',
+    collectionOwner: 'product',
+    supportsRunNow: false,
+    adapterConfig: { baseUrl: 'https://0xrouter.app' }
   })
 ]
 

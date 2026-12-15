@@ -21,8 +21,6 @@
   --mi-dashboard-surface-muted: #101416;
   --mi-dashboard-band-block-padding: 20px;
   --mi-dashboard-capital-content-column-gap: 32px;
-  --mi-dashboard-capital-header-row-gap: 8px;
-  --mi-dashboard-capital-header-column-gap: 16px;
   --mi-dashboard-capital-content-row-gap: 14px;
   --mi-dashboard-etf-flow-block-gap: 8px;
   --mi-dashboard-etf-flow-tooltip-width: 176px;
@@ -106,6 +104,12 @@
   padding: var(--mi-dashboard-page-block) var(--mi-dashboard-page-inline);
 }
 
+/* 卡与卡之间**只在这里留一次**（用户 2026-12-09，第三次追「大大小小、上上下下」）。
+   三个分块的 wrapper 原来各写了一遍 margin-top + 上下 padding，卡片自己还有 margin——同一段
+   间距被写三遍，页面上就是「一层一层叠边距」。现在：wrapper 的竖向 margin/padding 全撤，
+   间距只由这一条给；卡片根节点一律 margin: 0。 */
+.mi-crypto-dashboard__scroll > * + * { margin-top: 12px; }
+
 /* 页脚只放一行横条；它不吸顶、不覆盖内容，滚到底时来源状态区整行可见。 */
 
 .mi-crypto-dashboard *,
@@ -153,11 +157,29 @@
 .mi-crypto-dashboard__capital-positioning-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  min-width: 0; margin-top: 16px; padding: var(--mi-dashboard-band-block-padding) 0; border-top: 1px solid var(--mi-dashboard-line); border-bottom: 1px solid var(--mi-dashboard-line); }
+  min-width: 0; padding: 0; border-top: 1px solid var(--mi-dashboard-line);
+  /* 屏外的分块不参与布局与绘制（用户 2026-12-07「滚动都卡」）：滚到附近才算，占位高度按 1280 窗口量，
+     宁可估大不漏白。只跳过绘制，不裁剪内容。 */
+  content-visibility: auto; contain-intrinsic-size: auto 320px; }
 
 /* 恐惧与防跌溢价：整行一条带。宽度跟着看板容器走（1080 视口下是 1040），两半各自 minmax(0,1fr)，
    所以窄到哪里都不会把曲线挤成负宽。 */
-.mi-crypto-dashboard__defensive-premium-row { min-width: 0; margin-top: 16px; padding: var(--mi-dashboard-band-block-padding) 0; border-top: 1px solid var(--mi-dashboard-line); border-bottom: 1px solid var(--mi-dashboard-line); }
+.mi-crypto-dashboard__defensive-premium-row { min-width: 0; padding: 0; border-top: 1px solid var(--mi-dashboard-line); content-visibility: auto; contain-intrinsic-size: auto 320px; }
+
+/*
+ * 屏外的分块不参与布局与绘制（用户 2026-12-07：「这个看板现在滚动都卡」）。
+ *
+ * 这一屏是 7 个分块 + 6 张图**全部首屏挂载、全部常驻绘制**：滚一下，合成器就要把整页重画一遍；
+ * 同一时刻 WindowServer 已经跑到 76%（GPU 已满），每多一层都在帮倒忙。
+ *
+ * `content-visibility: auto` 让浏览器**跳过屏外分块的布局与绘制**，滚到附近才算。
+ * 配 `contain-intrinsic-size` 给一个接近真实的占位高度：不给的话滚动条会随着「算过的块」越来越多
+ * 而变长变短（读者看到的是滚动条在跳）。
+ *
+ * 高度是**占位估计**，不是写死的高度——块真的出现时以内容为准，内容也不会被裁掉
+ * （`content-visibility` 只跳过绘制，不裁剪、不设 overflow）。
+ */
+
 /* 三列并排（用户 2026-11-22）：恐惧贪婪走势 | 仪表 | 偏斜走势——仪表居中、两侧均分。
    三列共用同一套行（图 168 / 名字行 22），所以三张图底边与三个名字各自对齐。
    尺寸收在两个变量里：`--mi-defensive-premium-gauge-width`（中间那列）与 `--mi-defensive-premium-chart-height`，
@@ -169,12 +191,21 @@
   /* 列间距 8（界面 2026-11-24）：12 太松，两块绘图区之间白得厉害。头栏三轨用同一个变量，
      所以头栏的轨间距跟着变——左轨的数值都是按「读得顺」定的，8 仍然够。 */
   --mi-defensive-premium-column-gap: 8px;
-  --mi-defensive-premium-chart-height: 168px;
+  --mi-defensive-premium-chart-height: 194px;
+  /* 图位高度**只有一个来源**（用户 2026-12-09：左右两张走势图必须一样大、对称）。
+     此前中列仪表单独用过另一个高度变量（194）、左右仍是 168，三列不等高，两张走势图一大一小。
+     现在三列共用这一个变量（194），
+     仪表那多出来的空间在弧下方——分数组按弧底定位，不受影响。 */
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--mi-defensive-premium-gauge-width) minmax(0, 1fr);
   column-gap: var(--mi-defensive-premium-column-gap);
   /* 行间 0：头栏与图本来就该贴（用户 2026-11-23）。结论行自己带上距（见 `__verdict` 那条）。 */
-  row-gap: 0;
+  /* 卡内距 12，四边同一档，**只写在卡根**（用户 2026-12-09：卡大大小小、要紧凑）。
+     卡与卡的间距由页面容器一条规则给，**卡自己一律不写 margin**。
+     卡头到正文 8：本卡是**三列网格**（头栏与结论行跨全宽），所以用 `row-gap: 8` 而不是
+     `flex-direction: column + gap`，后者会把三列压成一列。 */
+  padding: 12px;
+  row-gap: 8;
   min-width: 0;
 }
 .mi-defensive-premium > .mi-defensive-premium__topbar,
@@ -193,7 +224,7 @@
   /* 三轨都按行心对齐：卡名 22 高的那颗 ⓘ、档位词 16.5 的行盒、右轨 24 的刷新——
      不对齐的话，档位词会比卡名高出约 4px（探针量到词底 16.5、卡名底 20.09）。 */
   align-items: center;
-  min-height: 24px;
+  min-height: 22px;
   min-width: 0;
 }
 /* 左轨：卡名 ⓘ 窗口（用户 2026-11-24：两个格名都下移到图下，头栏只剩这四样）；右轨：卡级动作。 */
@@ -202,6 +233,11 @@
 .mi-defensive-premium__topbar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; min-width: 0; }
 .mi-defensive-premium__topbar h2 { margin: 0; color: var(--mi-dashboard-text); font-size: var(--font-card-title); line-height: var(--line-card-title); font-weight: 650; }
 /* 窗口左右各 12（8 的轨间距 + 4）：它左边是卡级 ⓘ、右边是格名，8 太紧。 */
+/* 卡头那颗状态灯（Chief 2026-12-09）：卡名 → ⓘ（4）→ 灯（6）→ 右槽。
+   **间距由卡头给、组件不带 margin**；挂点是组件根节点的 `data-card-status-light`
+   （`data-tone` 太泛，别的组件也可能有同名属性）。不包 span——多一层就是多一个要维护的盒子，
+   而且别的卡接的时候会各写各的。 */
+.mi-defensive-premium__topbar [data-card-status-light] { margin-left: 6px; }
 .mi-defensive-premium__window { margin-inline: 4px; color: var(--mi-dashboard-muted); font-size: var(--font-meta); line-height: var(--line-meta); }
 /* 一列 = 三行（用户 2026-11-24）：图 168 / 名字行 auto / 列尾富余 1fr。
    名字行在**图下面**（格名读的是它上面那张图）；第三行是弹性行：三列内容不齐时多出来的高度落在列尾，
@@ -249,19 +285,51 @@
    名称与值都不折行、不截断；方向词与窗口挤的时候折到名称下面一行（`flex-wrap` 只让尾巴折）。 */
 .mi-defensive-premium__headline-tail { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; gap: 6px; margin-left: auto; min-width: 0; color: var(--mi-dashboard-muted); font-size: var(--font-meta); line-height: var(--line-meta); }
 .mi-defensive-premium__headline-value { flex: none; color: var(--mi-dashboard-text); font-size: var(--font-body); font-variant-numeric: tabular-nums; font-weight: 650; line-height: var(--line-body); white-space: nowrap; }
-/* 档位词取五档语义色：图上指针的颜色由 ECharts 的色带表达，文字这一处仍按档位着色。 */
-.mi-defensive-premium [data-gauge-bucket-text='extreme-fear'] { color: var(--mi-dashboard-sentiment-extreme-fear); }
-.mi-defensive-premium [data-gauge-bucket-text='fear'] { color: var(--mi-dashboard-sentiment-fear); }
-.mi-defensive-premium [data-gauge-bucket-text='neutral'] { color: var(--mi-dashboard-sentiment-neutral); }
-.mi-defensive-premium [data-gauge-bucket-text='greed'] { color: var(--mi-dashboard-sentiment-greed); }
-.mi-defensive-premium [data-gauge-bucket-text='extreme-greed'] { color: var(--mi-dashboard-sentiment-extreme-greed); }
+/* 五档驱动**一处**：`data-gauge-bucket-text` 挂在仪表根上（2026-12-08 从档位词挪到根），
+   同时给出「文字色」与「指针辉光」两个变量——两个属性各说一件事就会打架，所以只有一个源。
+   颜色一律读门户的五档 token（`--mi-dashboard-sentiment-*`），**不许新造 hex**。
+   辉光强度按档位分：极恐／极贪最亮，中性几乎不发（模糊收到 2px、透明度压到两成）。 */
+.mi-defensive-premium [data-gauge-bucket-text='extreme-fear'] {
+  color: var(--mi-dashboard-sentiment-extreme-fear);
+  --mi-defensive-premium-dial-needle-glow: drop-shadow(0 0 8px color-mix(in srgb, var(--mi-dashboard-sentiment-extreme-fear) 75%, transparent));
+}
+.mi-defensive-premium [data-gauge-bucket-text='fear'] {
+  color: var(--mi-dashboard-sentiment-fear);
+  --mi-defensive-premium-dial-needle-glow: drop-shadow(0 0 6px color-mix(in srgb, var(--mi-dashboard-sentiment-fear) 65%, transparent));
+}
+/* 中性：几乎不发辉光——灰雾在深底上只会让指针发脏。 */
+.mi-defensive-premium [data-gauge-bucket-text='neutral'] {
+  color: var(--mi-dashboard-sentiment-neutral);
+  --mi-defensive-premium-dial-needle-glow: drop-shadow(0 0 2px color-mix(in srgb, var(--mi-dashboard-sentiment-neutral) 20%, transparent));
+}
+.mi-defensive-premium [data-gauge-bucket-text='greed'] {
+  color: var(--mi-dashboard-sentiment-greed);
+  --mi-defensive-premium-dial-needle-glow: drop-shadow(0 0 6px color-mix(in srgb, var(--mi-dashboard-sentiment-greed) 65%, transparent));
+}
+.mi-defensive-premium [data-gauge-bucket-text='extreme-greed'] {
+  color: var(--mi-dashboard-sentiment-extreme-greed);
+  --mi-defensive-premium-dial-needle-glow: drop-shadow(0 0 8px color-mix(in srgb, var(--mi-dashboard-sentiment-extreme-greed) 75%, transparent));
+}
 /* 档位词（用户 2026-11-24：从图下那一行抬到**弧的上方**）：11/650、五档语义色。
    绝对定位在仪表图位之内，top 6、左右铺满后居中——不新增行，中列到 168 就结束。
    词盒占 6…22.5（行高 16.5），弧顶 31，词底到弧顶 8.5。 */
-.mi-defensive-premium__gauge-bucket {
-  position: absolute; inset-inline: 0; top: 6px; margin: 0;
-  text-align: center; white-space: nowrap;
-  font-size: var(--font-meta); line-height: var(--line-meta); font-weight: 650;
+/* 分数与档位词是一组（用户 2026-12-08）：数字在上、词紧贴其下一行、整体居中，
+   位置用 `bottom` 顶住图位底边——换图位高度时这组跟着走，不写死一个 top。 */
+.mi-defensive-premium__dial-reading {
+  /* 按**图位底**锚定（用户 2026-12-09「三列内容底对齐」）：左右两条曲线撑满到图位底，
+     这一组也从底往上放，三列内容底才在同一条线上。此前从弧底算，差一两个像素。 */
+  position: absolute; inset-inline: 0; bottom: 0;
+  /* 数字与档位词之间留 4（间距主档最小一档）：原来 gap 0，用户 2026-12-08 真机
+     指出「7 和下面的极度恐惧一点间距都没有」，两行贴在一起像一个字。 */
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  white-space: nowrap;
+}
+/* 数字行高压到 1：24 的档位字配上默认行高会把下面的词顶出图位。 */
+.mi-defensive-premium__dial-reading .mi-defensive-premium__dial-score {
+  position: static; font-size: var(--font-metric-sm); line-height: 1; font-weight: 650;
+}
+.mi-defensive-premium__dial-bucket {
+  font-size: var(--font-meta); line-height: 1.2; font-weight: 650;
 }
 /* 卡的行间是 0（头栏要与图贴），所以结论句在别的行里自己带上距：12 是原来那档行间距。
    选择器带 `>` 只为压住上面 `.mi-crypto-dashboard p { margin: 0 }` 那条（它权重更高，
@@ -270,7 +338,10 @@
 .mi-defensive-premium__source-action { justify-self: start; }
 .mi-defensive-premium__direction { margin: 0; color: var(--mi-dashboard-text); font-size: var(--font-meta); line-height: var(--line-meta); }
 /* 图：ECharts 画在 canvas 容器里，外层 figure 定高定宽；读数行与图之间的 10 是列的第三行上距。 */
-.mi-defensive-premium__chart { position: relative; display: block; align-self: end; min-width: 0; margin: 0; height: var(--mi-defensive-premium-chart-height); }
+/* 图容器自带确定尺寸（height 走变量、画布铺满），所以可以用 `contain: layout paint`：
+   重绘与布局被限制在这一块里，滚动时别让整页跟着重排。
+   **不用 `strict`**：它是 `size` + layout + paint，尺寸靠内容算的容器会被算成 0（实测过一次就白屏）。 */
+.mi-defensive-premium__chart { position: relative; display: block; align-self: end; min-width: 0; margin: 0; height: var(--mi-defensive-premium-chart-height); contain: layout paint; }
 .mi-defensive-premium__chart-canvas { width: 100%; height: 100%; }
 /* 仪表那一列的图必须在中列里**显式**居中（Chief 2026-11-24：真机上弧中心比卡片中心偏右 22px，
    探针里 offsetLeft 却是 0）。所以不靠隐式居中：宽取中列 100%，左右外距 auto；
@@ -284,8 +355,87 @@
 .mi-defensive-premium__chart-axis { color: var(--mi-dashboard-muted); font-size: var(--font-meta); line-height: var(--line-meta); }
 /* 仪表那一列的图框：转圈叠在图上，不占行。 */
 .mi-defensive-premium__chart-slot { position: relative; align-self: end; margin: 0; height: var(--mi-defensive-premium-chart-height); }
+/* 中列的图位自己更高一档：这一行由内容决定高度，两侧仍按 168 对齐自己的图。 */
 .mi-defensive-premium__chart-slot > .mi-defensive-premium__chart { margin-top: 0; }
 .mi-defensive-premium__col-wait { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+/* 恐惧贪婪仪表（用户 2026-12-08 换金属拟物）：弧、针、旋钮三张切图叠在同一图位里，
+   针绕自己的根部转（`transform-origin` 取切图实测的轴心 49.8%/88.96%）。
+   分数与档位词一组、落在旋钮下方（用户 2026-12-08 把词从弧上方挪到这里）。
+   **这块不铺底色**：切图自身透明，方块是样式画的（用户真机问过「怎么还有个底色」）；
+   浅色主题只调刻度与辉光的亮度，不许加回底块。 */
+.mi-defensive-premium__dial {
+  position: relative;
+  width: 184px;
+  height: var(--mi-defensive-premium-chart-height);
+  margin-inline: auto;
+  /* 不铺底色：三张切图自身是透明的，硬写一块深底会在浅色主题下露出一块方块
+     （用户 2026-12-08 真机指出「怎么还有个底色」）。深色主题下卡片本身就是深底，
+     金属弧直接落在上面；浅色主题若显脏，另按主题调弧的亮度，不许再加方块。 */
+  background: transparent;
+}
+.mi-defensive-premium__dial-arc,
+.mi-defensive-premium__dial-needle,
+.mi-defensive-premium__dial-knob { position: absolute; display: block; pointer-events: none; user-select: none; }
+.mi-defensive-premium__dial-arc { left: 0; }
+.mi-defensive-premium__dial-needle { transform-origin: 49.8% 88.96%; }
+/* 刻度环与指针辉光的青：取自切图上那支青（亮部中位 #306f71），提亮到能发光的一档。
+   只在这里定义一次——刻度、外圈、辉光都读它，换色只改这一行。 */
+.mi-defensive-premium {
+  --mi-defensive-premium-dial-teal: #3fbfb3;
+}
+/* 扫描背光（用户 2026-12-08 否掉「上面罩一层转盘」那版）：
+   光在刻度**下面**，靠 SVG `<mask>` 开一个 70° 的扇形窗口透出来——未扫到的刻度保持暗，
+   扫到时像从背面打亮。**已改成「读数变化时播一次 900ms、播完停在指针那一格」**（界面设计
+   2026-12-09：常驻无限旋转会让 GPU 一直忙）；软边由外层的 `filter: blur` 做，不做硬切口。
+   颜色读青 token（`color` 给 `currentColor`）。
+   **不再靠 `mix-blend-mode` 提亮**：这次是遮罩决定哪里亮。 */
+.mi-defensive-premium__dial-glow {
+  position: absolute; left: 0; top: 0;
+  width: 184px; height: var(--mi-defensive-premium-chart-height);
+  pointer-events: none;
+  color: var(--mi-defensive-premium-dial-teal);
+}
+/* 软边放在**不动的外层**（界面设计 2026-12-09）：同一个元素上既转又模糊，每帧都要重新栅格化。
+   静止时它只栅格化一次；动的是内层那圈亮区。 */
+.mi-defensive-premium__dial-glow-static {
+  filter: blur(6px);
+}
+/* 扫光层：**读数变了才播一次**（900ms），播完停在指针那一格，不再常驻旋转。
+   停位由组件的静态 `transform` 给出（指针角度），这里只管「从这一格再扫一整圈」。 */
+.mi-defensive-premium__dial-sweep-window {
+  transform-box: view-box;
+  transform-origin: 92.2px 114.2px;
+  animation: mi-defensive-premium-dial-sweep 900ms linear 1;
+}
+@keyframes mi-defensive-premium-dial-sweep { to { transform: rotate(360deg); } }
+/* 系统开了「减弱动效」：不播动画，但**必须留在画面上**且停在指针那一格（停位来自组件，不是 0deg）。 */
+@media (prefers-reduced-motion: reduce) {
+  .mi-defensive-premium__dial-sweep-window { animation: none; }
+}
+.mi-defensive-premium__dial-ticks { position: absolute; left: 0; top: 0; width: 184px; height: var(--mi-defensive-premium-chart-height); pointer-events: none; }
+.mi-defensive-premium__dial-tick { stroke: var(--mi-defensive-premium-dial-teal); stroke-width: 1; }
+/* 次刻度压淡一档，主刻度更长更亮：两级一眼分得开，是这一环的全部意义。 */
+.mi-defensive-premium__dial-tick--minor { opacity: 0.5; }
+.mi-defensive-premium__dial-tick--major {
+  stroke-width: 2.2; opacity: 0.95;
+  filter: drop-shadow(0 0 6px var(--mi-defensive-premium-dial-teal));
+}
+.mi-defensive-premium__dial-tick--inner { opacity: 0.75; stroke-width: 1.2; filter: drop-shadow(0 0 4px var(--mi-defensive-premium-dial-teal)); }
+.mi-defensive-premium__dial-tick-value {
+  fill: var(--mi-dashboard-muted); font-size: var(--font-meta);
+  font-variant-numeric: tabular-nums;
+}
+/* 指针的青色辉光：只让边缘发光，本体仍是切图的银白（染色会把整根褪成青的）。 */
+/* 指针辉光跟档位走（用户 2026-12-08「现在继续恐慌，就应该是红的」）：
+   值由根上的 `data-gauge-bucket-text` 给，指针**本体仍是切图的银白**，只让边缘发光。
+   读不到档位时没有指针，也就没有这里的事。 */
+.mi-defensive-premium__dial-needle {
+  filter: var(--mi-defensive-premium-dial-needle-glow, none);
+}
+.mi-defensive-premium__dial-score {
+  font-variant-numeric: tabular-nums;
+  color: var(--mi-dashboard-text);
+}
 /* 这一格没有数要画时：句子落在图位上，占住与曲线同高的一行，那一列才不会塌成一行字。 */
 .mi-defensive-premium__state-box {
   display: flex; align-items: center; gap: 6px; align-self: end; height: var(--mi-defensive-premium-chart-height);
@@ -295,13 +445,52 @@
 }
 .mi-defensive-premium__state-box[data-state='unreadable'] .lucide-triangle-alert { color: var(--mi-dashboard-negative); }
 .mi-defensive-premium__state-box[data-state='disabled'] .lucide-circle-slash { color: var(--mi-dashboard-muted); }
-.mi-crypto-dashboard__positioning-row { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; margin-top: 16px; padding: var(--mi-dashboard-band-block-padding) 0 8px; border-top: 1px solid var(--mi-dashboard-line); border-bottom: 1px solid var(--mi-dashboard-line); }
-.mi-capital-conditions h2 { margin: 0; color: var(--mi-dashboard-text); font-size: 14px; font-weight: 650; }
-.mi-capital-conditions { display: grid; align-content: start; row-gap: var(--mi-dashboard-capital-content-row-gap); min-width: 0; }
+.mi-crypto-dashboard__positioning-row { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; padding: 0; border-top: 1px solid var(--mi-dashboard-line); content-visibility: auto; contain-intrinsic-size: auto 320px; }
+.mi-capital-conditions h2 {
+  margin: 0; color: var(--mi-dashboard-text);
+  font-size: var(--font-card-title); line-height: var(--line-card-title); font-weight: 650;
+}
+.mi-capital-conditions {
+  /* 卡内距 12、四边同一档（用户 2026-12-09 全看板标尺：卡内左缘 = 卡边 + 12）；
+     卡头→正文 8 由这一条 gap 承担。正文两列在 `__content-row` 自己的 grid 里，
+     所以这里用 flex column 不会把两列压掉（三列网格的是寅虎那张，不是这张）。 */
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 12px; min-width: 0;
+}
 .mi-crypto-dashboard__sentiment { display: grid; align-content: center; row-gap: 2px; container-name: mi-sentiment-positioning; container-type: inline-size; /* 卡宽跟卡片内容区：不由内容宽决定（空态不许缩水）。 */ width: 100%; min-width: 0; padding-left: var(--mi-dashboard-band-zone-inline); padding-right: var(--mi-dashboard-band-zone-inline); }
 .mi-capital-conditions__summary > p { color: var(--mi-dashboard-muted); font-size: 12px; }
-.mi-capital-conditions__header-band { display: flex; flex-wrap: wrap; align-items: baseline; min-width: 0; gap: var(--mi-dashboard-capital-header-row-gap) var(--mi-dashboard-capital-header-column-gap); }
-.mi-capital-conditions__observed-at { color: var(--mi-dashboard-muted); font-size: 10px; }
+/* 卡头只放**卡片身份**（用户 2026-12-10「都挤在一起了」+「那个时间不用了」）：
+   左组 = 徽记 + 灯 + 卡名；右槽 = 一颗动作。观测时间不再显示；`3 日净流…` 徽标与
+   「市场资金流」标题下沉到右列首行（见 `__flow-head`）。
+   直接子元素只有两组；`flex-wrap: nowrap`，空间不够只截卡名，右槽不换行、不重叠。
+   22 是**行高**不是内容高：与子鼠卡 `.mi-cross-asset__header { height: 22px }` 同值。 */
+.mi-capital-conditions__header {
+  display: flex; align-items: center; gap: 8px;
+  flex-wrap: nowrap;
+  height: 22px; min-width: 0;
+}
+/* 左组：徽记 + 灯 + 卡名（灯在徽记与卡名之间，位置由共享 `[data-card-head]` 的 order 给）。
+   卡名先截断（共享类给），右槽不缩。 */
+.mi-capital-conditions__header-lead { display: flex; align-items: center; flex: 1 1 auto; min-width: 0; }
+/* 右槽：只放一颗动作；`margin-left: auto` 只给整个槽。 */
+.mi-capital-conditions__header-slot {
+  display: flex; align-items: center; gap: 8px;
+  margin-left: auto; flex: none; min-width: 0;
+}
+/* 右列第一行：分区标题 + ⓘ + 窗口 + 读数徽标 + 日表入口。它属于右列这份数据，不属于卡的身份。
+   四态共用这一行（标题与 ⓘ 恒在）；窗口 / 徽标 / 日表入口只在有数据时画。 */
+.mi-capital-conditions__flow-head { display: flex; align-items: center; gap: 4px 12px; flex-wrap: wrap; min-width: 0; }
+.mi-capital-conditions__flow-title { display: flex; align-items: center; gap: 4px; flex: 0 1 auto; min-width: 72px; flex-wrap: nowrap; }
+/* 「市场资金流」是分区小标题：11.5 / 1.6 / 600（界面设计 2026-12-09 签字）；四态都只渲染一次。 */
+.mi-capital-conditions__flow-title h3 {
+  flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  margin: 0; color: var(--mi-dashboard-text);
+  font-size: var(--font-section); line-height: var(--line-section); font-weight: 600;
+}
+.mi-capital-conditions__flow-title .icon-button { flex: none; }
+.mi-capital-conditions__flow-title .mi-capital-conditions__chart-window { flex: none; }
+/* 读数徽标跟着分区标题：它讲的是右列这份数据，不挂在卡头。 */
+.mi-capital-conditions__flow-signal { display: flex; align-items: center; gap: 4px; flex: none; position: relative; }
 .mi-capital-conditions__content-row { display: grid; grid-template-columns: minmax(240px, var(--mi-dashboard-capital-summary-allocation)) minmax(0, var(--mi-dashboard-market-flow-allocation)); gap: var(--mi-dashboard-capital-content-column-gap); min-width: 0; align-items: stretch; }
 .mi-capital-conditions__summary { display: grid; align-content: start; gap: var(--mi-dashboard-capital-content-row-gap); min-width: 0; }
 /* A grid item stretches to its column by default, which would give the refresh control the
@@ -332,8 +521,8 @@
 .mi-capital-conditions__etf-col-streak { width: 20%; }
 .mi-capital-conditions__etf-table thead th { padding: 0 0 6px; border-bottom: 1px solid var(--mi-dashboard-line); color: var(--mi-dashboard-muted); font-size: 10px; font-weight: 400; text-align: right; }
 .mi-capital-conditions__etf-table thead th:first-child { text-align: left; }
-.mi-capital-conditions__etf-table tbody th { padding: 8px 0 6px; color: var(--mi-dashboard-text); font-size: 12px; font-weight: 600; text-align: left; white-space: nowrap; }
-.mi-capital-conditions__etf-table tbody td { padding: 8px 0 6px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; text-align: right; white-space: nowrap; }
+.mi-capital-conditions__etf-table tbody th { padding: 4px 0; color: var(--mi-dashboard-text); font-size: 12px; font-weight: 600; text-align: left; white-space: nowrap; }
+.mi-capital-conditions__etf-table tbody td { padding: 4px 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; text-align: right; white-space: nowrap; }
 .mi-capital-conditions__etf-table tbody td.mi-capital-conditions__streak { font-family: inherit; font-size: 10px; }
 
 /* 稳定币表的覆盖**必须写在 `.etf-table` 之后**（界面设计 2026-11-28 定位）：两张表共用
@@ -343,43 +532,22 @@
 .mi-capital-conditions__stable-table tbody th { white-space: normal; line-height: 1.25; }
 .mi-capital-conditions__stable-table thead th,
 .mi-capital-conditions__stable-table tbody th,
-.mi-capital-conditions__stable-table tbody td { padding-top: 7px; padding-bottom: 6px; }
+.mi-capital-conditions__stable-table tbody td { padding-top: 4px; padding-bottom: 4px; }
 .mi-capital-conditions__asset-dot { display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; vertical-align: 1px; }
 .mi-capital-conditions__asset-dot[data-series='btc'] { background: var(--mi-dashboard-etf-btc); }
 .mi-capital-conditions__asset-dot[data-series='eth'] { background: var(--mi-dashboard-etf-eth); }
 .mi-capital-conditions__coverage { margin-left: 4px; color: var(--mi-dashboard-caution); font-size: 9px; }
 .mi-capital-conditions__etf-unavailable { color: var(--mi-dashboard-muted); font-family: inherit; font-size: 12px; text-align: left; }
-.mi-capital-conditions__etf-flow { display: grid; align-self: stretch; align-content: stretch; grid-template-rows: auto auto minmax(var(--mi-dashboard-etf-flow-chart-height), 1fr); gap: var(--mi-dashboard-etf-flow-block-gap); min-width: 0; margin-right: var(--mi-dashboard-band-zone-inline); }
-/* 标题行内的 ⓘ 紧跟标题文字：这一行按规范用 4px（块间距 8px 仍归 `--mi-dashboard-etf-flow-block-gap`，
-   那是这一块与图例/图之间的竖直间距，不是标题行内的间距）。
-
-   窄卡时的优先级：**先坏动作，不拆解释**。标题与 ⓘ 分成一组（组内 nowrap），动作是兄弟且
-   `flex: none`；整行允许换行，于是动作整颗折到下一行仍贴右，而 ⓘ 永远贴着它解释的标题。
-   `margin-left: auto` 只在动作上——那条禁令针对的是把**解释图标**甩出行，不是主动作靠右。 */
-.mi-capital-conditions__etf-flow > header { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-
-.mi-capital-conditions__etf-flow-title {
-  display: flex;
-  flex: 1 1 auto;
-  align-items: center;
-  gap: 4px;
-  /* 约六个汉字（12px × 6）——标题再窄就说明该让动作换行了，而不是继续挤解释。 */
-  min-width: 72px;
-  flex-wrap: nowrap;
+.mi-capital-conditions__etf-flow {
+  display: grid; align-self: stretch; align-content: stretch;
+  /* 四行与四个子元素**一一对应**：分区头 auto / 图例 auto / 图 minmax(108, 1fr) / 刻度 auto。
+     2026-12-09 真机报「图底部那么高」：卡头搬走一个子元素时行模板没跟着改，图从 1fr 行掉到 auto、
+     刻度行继承了 108 的下限和 1fr——日期贴顶、下面空 100 多 px。
+     **加/删右列子元素必须同时重排这几行**，`CapitalConditionsPanel.test.tsx` 里有一条按子元素顺序钉这个映射。 */
+  grid-template-rows: auto auto minmax(var(--mi-dashboard-etf-flow-chart-height), 1fr) auto;
+  gap: var(--mi-dashboard-etf-flow-block-gap); min-width: 0;
+  /* 右缘不再缩：卡根 padding 12 已把它落在「卡边 − 12」，与卡头那颗日表入口同一条竖线。 */
 }
-
-/* 文字负责让位：它截断，图标不动。 */
-.mi-capital-conditions__etf-flow-title h3 {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.mi-capital-conditions__etf-flow-title .icon-button { flex: none; }
-.mi-capital-conditions__etf-flow-title .mi-capital-conditions__chart-window { flex: none; }
-.mi-capital-conditions__etf-flow h3 { margin: 0; color: var(--mi-dashboard-text); font-size: 12px; font-weight: 650; }
 .mi-capital-conditions__chart-window { color: var(--mi-dashboard-muted); font-size: 10px; }
 .mi-capital-conditions__etf-flow > p { color: var(--mi-dashboard-muted); font-size: 12px; }
 .mi-capital-conditions__chart-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; color: var(--mi-dashboard-muted); font-size: 10px; }
@@ -433,10 +601,9 @@
 .mi-capital-conditions__chart-label:focus-visible,
 .mi-capital-conditions__daily-table:focus-visible { outline: 2px solid var(--mi-dashboard-lime); outline-offset: 2px; }
 .mi-capital-conditions__chart-label { position: absolute; height: 14px; padding: 0 3px; border-radius: 3px; background: color-mix(in srgb, var(--mi-dashboard-surface) 86%, transparent); color: var(--mi-dashboard-text); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9px; line-height: 14px; white-space: nowrap; }
-/* The trigger sits at the right end of the title row as a bordered small button: border, hover and
-   focus come from the antd button tokens, so only the geometry and the pushed-right placement are
-   set here. */
-.mi-capital-conditions__daily-button { flex: none; margin-left: auto; min-height: 24px; padding-inline: 10px; white-space: nowrap; }
+/* 卡头锁 22 高：这颗随卡头进右格的入口也收成 22（原 24，会把整行顶高 2px）。
+   它仍是**图表块自己的**带边框入口（用例钉着「不是文字链」），不是卡级 trailing action。 */
+.mi-capital-conditions__daily-button { flex: none; margin-left: auto; min-height: 22px; padding-block: 0; padding-inline: 10px; white-space: nowrap; }
 /* The trigger is a bordered button in both themes. antd's default variant reads its surface and
    border from the window theme, which left a filled block on the light card; these declarations
    come from the portal tokens instead, so the same button shows in either theme. */
@@ -463,9 +630,16 @@
 .mi-capital-conditions__daily-table tbody tr:last-child td { border-bottom: 0; }
 .mi-capital-conditions__daily-table tbody tr:hover { background: var(--surface-soft); }
 .mi-capital-conditions__daily-empty { margin: 0; color: var(--mi-dashboard-muted); font-size: 12px; }
-/* 卡片标题行那一颗是**次按钮**（界面设计 2026-11-12 五档）：24 高（antd small 就是 24）、
-   12 号字、正文色、`--border-strong` 描边。同屏同位置的卡级动作必须同形，所以这里不用 link 文字。 */
-.mi-capital-conditions__title-action.ant-btn { height: 24px; padding: 0 8px; color: var(--text); border-color: var(--border-strong); font-size: var(--font-body); }
+/* 卡头右槽的动作只许两形（界面设计 2026-12-09）：这里是**文本动作** 11 / 1.5 / 400 `--muted`。
+   原来那颗是带边框的 antd `Button size="small"`（24 高 / 12px / 描边），既不是图标动作也不是文本动作。 */
+.mi-capital-conditions__title-action {
+  flex: none; margin: 0; padding: 0; border: 0; background: none;
+  color: var(--mi-dashboard-muted);
+  font: inherit; font-size: var(--font-meta); line-height: var(--line-meta); font-weight: 400;
+  white-space: nowrap; cursor: pointer;
+}
+.mi-capital-conditions__title-action:hover { color: var(--mi-dashboard-text); }
+.mi-capital-conditions__title-action:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
 /*
  * 两条数据带**默认就是并排**，宽度按 fr 分配；断点只负责"真的放不下"时的堆叠。
  *
@@ -512,7 +686,6 @@
 @container (max-width: 899px) {
   .mi-capital-conditions__content-row { grid-template-columns: minmax(0, 1fr); }
   .mi-crypto-dashboard__positioning-row { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-  .mi-capital-conditions__etf-flow { margin-right: 0; }
   .mi-crypto-dashboard__source-region { grid-template-columns: minmax(0, 1fr); }
   .mi-crypto-dashboard__source-region > header { grid-column: auto; }
 }
@@ -799,7 +972,7 @@
    内距只各给一次：左边 12 在这里、y 轴标签那 52 在图里（`ExpectationChart` 的 `L`）；右边给 0，
    图的 `RM` 12 就是卡片内的右留白。左右各重复过一层，图在卡里两头留白，用户 2026-11 报过。 */
 .mk-dash-expectation { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 16px 0 12px 12px; box-sizing: border-box;
-  border: 1px solid var(--border); border-radius: 10px; background: var(--surface); overflow: hidden; }
+  border: 1px solid var(--border); border-radius: 10px; background: transparent; overflow: hidden; }
 .mk-dash-expectation__head { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .mk-dash-expectation__head > h2 { margin: 0; font-size: var(--font-body); font-weight: 600; color: var(--muted-strong); white-space: nowrap; }
 .mk-dash-expectation__value { font-size: var(--font-metric-md); line-height: 1.05; font-weight: 650; font-variant-numeric: tabular-nums; }
@@ -812,3 +985,12 @@
 
 /* 右栏顶部现在装 AI 结论（原来钟表卡在这）：占满整栏、不留居中内距。 */
 [data-dashboard-policy-slot] { display: block; padding-inline: 0; }
+
+/* 浅色主题下这一环会糊成一片：只降亮度与不透明度，**不许加底块**（用户 2026-12-08：
+   他先看到的就是一块方块）。指针辉光同时收一档，别在浅底上发光过曝。 */
+:root[data-theme='light'] .mi-defensive-premium {
+  --mi-defensive-premium-dial-teal: #2c8f86;
+}
+:root[data-theme='light'] .mi-defensive-premium__dial-tick--major,
+:root[data-theme='light'] .mi-defensive-premium__dial-tick--inner { filter: none; opacity: 0.7; }
+:root[data-theme='light'] .mi-defensive-premium__dial-needle { filter: none; }

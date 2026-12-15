@@ -1,3 +1,4 @@
+import { crossAssetEventFamilyOf } from '../../../../contracts/macro/crossAssetEventFamilies'
 import { isRegisteredReleaseKey } from '../../../../contracts/macro/macroCalendarReleaseIdentity'
 
 /**
@@ -37,6 +38,13 @@ export const crossAssetEventLinePolicy = Object.freeze({
 export type CrossAssetEventLineSource = Readonly<{
   eventKey: string
   titleKey: string
+  /**
+   * 这条事件的规范指标码（`US.CPI.NSA.YOY`），透传自日历契约的 `eventNameKey`。
+   *
+   * 名字带认**发布族**只认这个码或已注册发布键，不认措辞：措辞一改（「平均时薪（月率）」多了个全角
+   * 括号）就会换一个身份，族也就散了。没有身份的行（讲话、旧源未登记）不带这一格。
+   */
+  eventNameKey?: string
   /** Already resolved to the reader's language: this module never sees the calendar's own vocabulary. */
   title: string
   countryCode: string | null
@@ -54,6 +62,8 @@ export type CrossAssetEventLineSource = Readonly<{
 export type CrossAssetEventLineEvent = Readonly<{
   eventKey: string
   title: string
+  /** 同 `CrossAssetEventLineSource.eventNameKey`：透传，供读侧再认族时用，不改任何去重。 */
+  eventNameKey?: string
   countryCode: string | null
   eventType: CrossAssetEventLineSource['eventType']
   lifecycleState: CrossAssetEventLineSource['lifecycleState']
@@ -69,8 +79,20 @@ export type CrossAssetEventLine = Readonly<{
   events: readonly CrossAssetEventLineEvent[]
   /** True once any event in this line has been published: drawn solid, otherwise dashed. */
   published: boolean
-  /** What the tooltip reads: the names, and how many there are when there is more than one. */
+  /**
+   * 屏幕上那个名字。
+   *
+   * 同一分钟、同一发布族的 ≥2 条测度只出一个**族名**（用户 2026-12-04），不带条数；其余照旧各自列名。
+   * 族名只活在这一格：`events` 仍是各是各的一条，发布身份一个字都没动。
+   */
   label: string
+  /**
+   * 这一分钟里的**全部**测度名（按标题序）。
+   *
+   * 合并以后那几条在带上没有入口了，读屏名要还能说出「这一刻发布了哪几项」——所以带上不显示条数，
+   * 但这个名单必须留着（产品 §3.2）。
+   */
+  memberTitles: readonly string[]
   /** How many provider reports this line stands for, so a merged event can say it came from both. */
   sources: number
   /**
@@ -116,6 +138,13 @@ export function crossAssetEventLines(input: Readonly<{
   events: readonly CrossAssetEventLineSource[]
   fromMs: number
   toMs: number
+  /**
+   * 发布族 id → 读者语言里的族名。**没有这一格就不合并**：屏幕上的名字只能来自文案表，
+   * 认不出族名时宁可多列一个测度名，也不许把组 id 或英文码露给读者。
+   */
+  familyNames?: Readonly<Record<string, string>>
+  /** 同一条线上多个名字之间的分隔符。由文案给：写死顿号会让英文界面出现「A、B」。 */
+  separator?: string
 }>): CrossAssetEventLinesResult {
   const inWindow = input.events.filter(event =>
     (event.importance === crossAssetEventLinePolicy.importance || event.kind === 'expiry') &&
@@ -148,7 +177,8 @@ export function crossAssetEventLines(input: Readonly<{
       .sort((left, right) => left.event.title.localeCompare(right.event.title))
       .map(({ event }) => Object.freeze({
         eventKey: event.eventKey, title: event.title, countryCode: event.countryCode,
-        eventType: event.eventType, lifecycleState: event.lifecycleState, source: event.source
+        eventType: event.eventType, lifecycleState: event.lifecycleState, source: event.source,
+        ...(event.eventNameKey === undefined ? {} : { eventNameKey: event.eventNameKey })
       }))
     const published = cluster.entries.some(({ event }) => event.lifecycleState === 'released')
     const sources = cluster.entries.reduce((total, entry) => total + entry.sources, 0)
@@ -157,11 +187,40 @@ export function crossAssetEventLines(input: Readonly<{
     const identityUnconfirmed =
       cluster.entries.some(({ event }) => event.source === 'official') &&
       cluster.entries.some(({ event }) => event.source === 'market' && !isRegisteredReleaseKey(event.titleKey))
-    const label = events.length === 1 ? events[0]!.title : `${events.map(item => item.title).join('、')}（${events.length}）`
+    /**
+     * 名字：同一分钟、同一发布族的 ≥2 条 → 只写一个族名；其余（含单测度族）照旧写各自的测度名。
+     *
+     * 三件事一起做了：①同一族只出现一次（按标题序第一次遇到时写）；②不再带条数——用户要的就是
+     * 「都合并了」；③分隔符由文案给，英文界面不会出现顿号。
+     */
+    const familyNames = input.familyNames ?? {}
+    const familyCounts = new Map<string, number>()
+    for (const entry of cluster.entries) {
+      const family = crossAssetEventFamilyOf(entry.event)
+      if (family !== undefined) familyCounts.set(family, (familyCounts.get(family) ?? 0) + 1)
+    }
+    const merged = new Set([...familyCounts.entries()]
+      .filter(([family, count]) => count >= 2 && typeof familyNames[family] === 'string' && familyNames[family]!.length > 0)
+      .map(([family]) => family))
+    const separator = input.separator ?? '、'
+    const labels: string[] = []
+    const emitted = new Set<string>()
+    for (const { event } of [...cluster.entries].sort((left, right) => left.event.title.localeCompare(right.event.title))) {
+      const family = crossAssetEventFamilyOf(event)
+      if (family !== undefined && merged.has(family)) {
+        if (emitted.has(family)) continue
+        emitted.add(family)
+        labels.push(familyNames[family]!)
+        continue
+      }
+      labels.push(event.title)
+    }
+    const label = labels.join(separator)
+    const memberTitles = Object.freeze(events.map(item => item.title))
     // 同一分钟里既有到期又有发布时按发布算：那一分钟的形状是发布解释的，到期只是同刻的规则事件。
     const expiry = cluster.entries.every(({ event }) => event.kind === 'expiry')
     return Object.freeze({
-      atMs: cluster.atMs, events: Object.freeze(events), published, label, sources, identityUnconfirmed,
+      atMs: cluster.atMs, events: Object.freeze(events), published, label, memberTitles, sources, identityUnconfirmed,
       ...(expiry ? { kind: 'expiry' as const } : {})
     })
   })

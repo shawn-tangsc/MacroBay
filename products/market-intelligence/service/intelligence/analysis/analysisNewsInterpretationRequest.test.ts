@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { AnalysisRun, EventGroup } from '../../../contracts/marketAnalysisContracts'
 import { createNewsInterpretationEndpoints } from './analysisNewsInterpretationRequest'
+import { isGateExempt } from './analysisTriggerSourcePolicy'
 import { buildEvidenceFingerprint } from './analysisHash'
 
 /**
@@ -199,10 +200,43 @@ describe('按条解读：再判要不要跑', () => {
   it('refuses with insufficient-facts when the news cannot be cited at all', async () => {
     preparedFingerprint.value = null
     const { request, enqueue } = harness({ runs: [] })
-    await expect(request('item-1')).resolves.toEqual({
+    // `details` 现在还会带具名原因（`detail`）：这条用例只钉「拒绝的档位与原因码」。
+    await expect(request('item-1')).resolves.toMatchObject({
       state: 'insufficient-facts', itemId: 'item-1', details: { reason: 'trigger-evidence-missing' }
     })
     expect(enqueue).not.toHaveBeenCalled()
+  })
+
+  it('carries the freeze reason out instead of swallowing it (2026-12-07)', async () => {
+    // 线上那次：冻结回的是 `analysis-missing-evidence:news-trigger-evidence-missing:verdict-missing`，
+    // 但 `failureFor` 只按前缀映射成一档，`detail` 被丢掉——读者与日志都只剩「引用建不出来」，
+    // 查不出是缺条目、缺判定还是摘录不合格。这一条钉住：上游的具名原因必须跟到读者层。
+    preparedFingerprint.value = 'ev'
+    const missingVerdict = harness({
+      enqueue: async () => ({ state: 'failed' as const, errorCode: 'analysis-missing-evidence:news-trigger-evidence-missing:verdict-missing' })
+    })
+    await expect(missingVerdict.request('item-1')).resolves.toEqual({
+      state: 'insufficient-facts', itemId: 'item-1',
+      details: { reason: 'trigger-evidence-missing', detail: 'verdict-missing' }
+    })
+    const unsafe = harness({
+      enqueue: async () => ({ state: 'failed' as const, errorCode: 'analysis-missing-evidence:news-trigger-evidence-missing:excerpt-unsafe' })
+    })
+    await expect(unsafe.request('item-1')).resolves.toMatchObject({ details: { detail: 'excerpt-unsafe' } })
+  })
+
+  it('queues the news reading under the news-sentiment module, so it is written by the same author as an automatic run (2026-12-07)', async () => {
+    // 用户问「自动和手动一致了吗」：线已经一致，差的是作者。自动靠信号键解出 `news-sentiment`
+    // → 申猴；手动原来不带 moduleId → 路由返回 undefined → 落回平台模型。
+    // 这一条钉住入队参数，路由那半由 `analysisDshRoles` 的用例钉住。
+    preparedFingerprint.value = 'ev'
+    const { request, enqueue } = harness({ runs: [] })
+    await request('item-1')
+    expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({
+      triggerKey: 'news.manual', moduleId: 'news-sentiment'
+    }))
+    // 手动是 gate-exempt：带模块身份不等于变成模块信号，准入仍不占预算。
+    expect(isGateExempt('news.manual')).toBe(true)
   })
 
   it('maps freeze failures into the closed set: group missing vs default', async () => {

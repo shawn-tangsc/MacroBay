@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { JobContext, JobHandler, JobRuntime } from '@platform/jobs'
 import { INTELLIGENCE_CALENDAR_RELEASE_ANALYSIS_JOB } from './intelligenceJobIds'
-import { ANALYSIS_SESSION_SLOTS_JOB, FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB, RUN_MARKET_ANALYSIS_JOB, VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB, RECOVER_MARKET_ANALYSIS_RUNS_JOB, SWEEP_STALLED_ANALYSIS_RUNS_JOB } from './marketAnalysisJobIds'
+import { ANALYSIS_SESSION_SLOTS_JOB, DAILY_MACRO_ANALYSIS_JOB, FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB, RUN_MARKET_ANALYSIS_JOB, VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB, RECOVER_MARKET_ANALYSIS_RUNS_JOB, SWEEP_STALLED_ANALYSIS_RUNS_JOB } from './marketAnalysisJobIds'
 import { marketAnalysisJobPolicy, registerMarketAnalysisJobs } from './registerMarketAnalysisJobs'
 import { marketAnalysisInvocationPolicy } from '../analysis/analysisOrchestrator'
 
@@ -25,15 +25,15 @@ describe('registerMarketAnalysisJobs', () => {
     // it off removes every definition the capability owns.
     expect(schedules).toEqual([])
     jobs.applySchedules(false)
-    expect(removed).toEqual([VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB, ANALYSIS_SESSION_SLOTS_JOB, RECOVER_MARKET_ANALYSIS_RUNS_JOB, SWEEP_STALLED_ANALYSIS_RUNS_JOB, INTELLIGENCE_CALENDAR_RELEASE_ANALYSIS_JOB])
+    expect(removed).toEqual([VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB, ANALYSIS_SESSION_SLOTS_JOB, RECOVER_MARKET_ANALYSIS_RUNS_JOB, SWEEP_STALLED_ANALYSIS_RUNS_JOB, INTELLIGENCE_CALENDAR_RELEASE_ANALYSIS_JOB, DAILY_MACRO_ANALYSIS_JOB])
     jobs.applySchedules(true)
-    expect(schedules).toEqual([VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB, ANALYSIS_SESSION_SLOTS_JOB, RECOVER_MARKET_ANALYSIS_RUNS_JOB, SWEEP_STALLED_ANALYSIS_RUNS_JOB, INTELLIGENCE_CALENDAR_RELEASE_ANALYSIS_JOB])
+    expect(schedules).toEqual([VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB, ANALYSIS_SESSION_SLOTS_JOB, RECOVER_MARKET_ANALYSIS_RUNS_JOB, SWEEP_STALLED_ANALYSIS_RUNS_JOB, INTELLIGENCE_CALENDAR_RELEASE_ANALYSIS_JOB, DAILY_MACRO_ANALYSIS_JOB])
     // Re-applying the same state must not arm the startup instances twice.
     jobs.applySchedules(true)
-    expect(schedules).toHaveLength(5)
+    expect(schedules).toHaveLength(6)
     removed.length = 0
     jobs.applySchedules(false)
-    expect(removed).toEqual([VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB, ANALYSIS_SESSION_SLOTS_JOB, RECOVER_MARKET_ANALYSIS_RUNS_JOB, SWEEP_STALLED_ANALYSIS_RUNS_JOB, INTELLIGENCE_CALENDAR_RELEASE_ANALYSIS_JOB])
+    expect(removed).toEqual([VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB, ANALYSIS_SESSION_SLOTS_JOB, RECOVER_MARKET_ANALYSIS_RUNS_JOB, SWEEP_STALLED_ANALYSIS_RUNS_JOB, INTELLIGENCE_CALENDAR_RELEASE_ANALYSIS_JOB, DAILY_MACRO_ANALYSIS_JOB])
   })
 
   it('keeps the enclosing job budget above every model attempt', () => {
@@ -69,7 +69,7 @@ describe('registerMarketAnalysisJobs', () => {
       attemptLedgerId: 'mi-ledger-1'
     }, context)).rejects.toThrow('analysis-invalid-job-payload')
     expect(abandonSignalAttempt).toHaveBeenCalledWith({
-      attemptLedgerId: 'mi-ledger-1', reasonCode: 'signal-freeze-job-failed', detail: 'analysis-invalid-job-payload'
+      attemptLedgerId: 'mi-ledger-1', reasonCode: 'signal-freeze-job-failed-permanent', detail: 'analysis-invalid-job-payload'
     })
   })
 
@@ -110,7 +110,7 @@ describe('registerMarketAnalysisJobs', () => {
       // 账本行跟着收尾：这次「排上了、没跑成」，不许继续显示「已排队」。
       expect(abandonSignalAttempt).toHaveBeenCalledWith({
         attemptLedgerId: 'mi-ledger-1',
-        reasonCode: 'signal-freeze-job-failed',
+        reasonCode: 'signal-freeze-job-failed-transient',
         detail: marketAnalysisJobPolicy.freezeTimeoutReasonCode
       })
       // 阶段日志：起点一条、失败一条，失败那条能回答「卡在哪一步」。
@@ -150,7 +150,11 @@ describe('registerMarketAnalysisJobs', () => {
     const freeze = vi.fn(async () => ({ eventGroupId: 'mi-eg-1', snapshotId: 'mi-es-1', analysisRunId: 'mi-ar-1', triggerKey: 'manual.initial', analysisPhase: 'initial' as const, asOf: '2026-09-27T00:00:00.000Z' }))
     registerMarketAnalysisJobs(runtime, { freezeSnapshot: freeze, runAnalysis: vi.fn(), verifyPredictions: vi.fn(), recoverRuns: vi.fn(), sweepStalledRuns: vi.fn(), runSessionSlots: vi.fn(async () => undefined) }).applySchedules(true)
     // 一分钟扫描的第一拍要等满一个周期；重启后「到点时应用没开」那几笔必须立刻记账。
-    expect(enqueueManual).toHaveBeenCalledWith(INTELLIGENCE_CALENDAR_RELEASE_ANALYSIS_JOB)
+    // 随日历发布自动触发的分析：要进启动静默窗，所以第二个参数必须带上 defer
+    expect(enqueueManual).toHaveBeenCalledWith(
+      INTELLIGENCE_CALENDAR_RELEASE_ANALYSIS_JOB,
+      { deferDuringStartupQuiet: true }
+    )
     expect([...handlers.keys()]).toEqual(expect.arrayContaining([FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB, RUN_MARKET_ANALYSIS_JOB, VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB, ANALYSIS_SESSION_SLOTS_JOB, RECOVER_MARKET_ANALYSIS_RUNS_JOB]))
     expect(schedules).toEqual(expect.arrayContaining([
       expect.objectContaining({ id: VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB, trigger: { kind: 'interval', intervalMs: 300_000, anchor: 'lastComplete' } }),
@@ -259,6 +263,19 @@ describe('registerMarketAnalysisJobs', () => {
     await handlers.get(FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB)!({ eventGroupId: 'mi-eg-1', triggerKey: 'schedule.asia.open', analysisPhase: 'initial', asOf: '2026-09-27T00:00:00.000Z' }, context)
     await handlers.get(FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB)!({ eventGroupId: 'mi-eg-1', triggerKey: 'manual.initial', analysisPhase: 'initial', asOf: '2026-09-27T00:00:00.000Z' }, context)
     expect(freezeSnapshot).toHaveBeenCalledTimes(3)
+  })
+
+  it('lets the daily macro fallback through — its own slot, its own registration', async () => {
+    // 2026-12-11 真库：每日兜底那一拍在 22:15Z 到点起来了，却在冻结入口连续 9 次
+    // `analysis-trigger-key-unregistered`（12-10T22:18Z…23:54Z），跨过 UTC 日界后又变回
+    // 「今天不该跑」——于是这条兜底上线以来一条运行都没产出过，且失败只落在作业记录里。
+    const handlers = new Map<string, JobHandler>()
+    const runtime = { registerHandler: (id: string, handler: JobHandler) => handlers.set(id, handler) } as unknown as JobRuntime
+    const freezeSnapshot = vi.fn(async () => undefined)
+    registerMarketAnalysisJobs(runtime, { freezeSnapshot, runAnalysis: vi.fn(), verifyPredictions: vi.fn(), recoverRuns: vi.fn(), sweepStalledRuns: vi.fn(), runSessionSlots: vi.fn(async () => undefined) })
+    const context = { jobRunId: 'job-1', signal: new AbortController().signal, log: vi.fn(async () => undefined), progress: vi.fn(async () => undefined) }
+    await handlers.get(FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB)!({ eventGroupId: 'mi-eg-daily-1', triggerKey: 'schedule.macro.daily', analysisPhase: 'initial', asOf: '2026-12-10T22:15:00.000Z' }, context)
+    expect(freezeSnapshot).toHaveBeenCalledTimes(1)
   })
 
 })

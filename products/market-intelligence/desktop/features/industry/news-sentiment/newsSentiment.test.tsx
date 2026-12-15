@@ -6,8 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { NewsSentimentView } from '../../../../service/intelligence/news-sentiment/newsSentimentQuery'
 import type { NewsSentimentSettingsView } from '../../../../service/intelligence/schema/newsSentiment'
 import { productText } from '../../../shared/i18n/productText'
+import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import type { NewsSentimentClient } from '../../../shared/ipc/newsSentimentClient'
-import { NewsSentimentDrawer } from './NewsSentimentDrawer'
+import { NEWS_SENTIMENT_BACKOFF_REASON_CODE, NewsSentimentDrawer } from './NewsSentimentDrawer'
 import { NewsSentimentFeature } from './NewsSentimentFeature'
 import { NewsSentimentCard } from './NewsSentimentCard'
 import { createIconTextResolver, hasIconText } from './newsSentimentIconText'
@@ -39,7 +40,7 @@ const VIEW: NewsSentimentView = {
       itemId: 'item-b', title: 'Binance Will Delist XYZ Perpetual', sourceId: 'binance-announcements',
       sourceName: 'Binance Announcements', publishedAt: '2026-10-24T11:00:00.000Z',
       scoredAt: '2026-10-24T11:05:00.000Z', polarity: 'bearish', strength: 4, confidence: 75,
-      symbols: [], reasonCode: 'news.delisting.v1', evidenceQuote: 'Delist XYZ', engine: 'rules',
+      symbols: [], reasonCode: 'news.delisting.v1', evidenceQuote: 'Delist XYZ', engine: 'model',
       caveats: []
     }
   ],
@@ -60,7 +61,7 @@ function client(overrides: Partial<NewsSentimentClient> = {}): NewsSentimentClie
     saveSettings: vi.fn(async () => SETTINGS),
     rescore: vi.fn(async () => ({ queued: true })),
     rebuild: vi.fn(async () => ({ queued: true })),
-    translateBody: vi.fn(async () => ({ state: 'translated' as const, body: '译文正文', title: '译文标题' })),
+    getPatrol: vi.fn(async () => ({ rounds: [], dailySummaries: [] })),
     ...overrides
   }
 }
@@ -103,6 +104,10 @@ async function mountDrawer(overrides: Partial<Parameters<typeof NewsSentimentDra
       onRefresh={() => undefined}
       onWindowChange={() => undefined}
       open
+      patrol={{ rounds: [], dailySummaries: [] }}
+      patrolFailed={false}
+      patrolLoading={false}
+      onPatrolRetry={() => undefined}
       resolveStateText={(key) => key}
       text={text}
       view={VIEW}
@@ -281,9 +286,13 @@ describe('a read that never answers has a deadline', () => {
     try {
       const query = vi.fn(() => new Promise<NewsSentimentView>(() => {}))
       const container = await mount(
-        <NewsSentimentFeature readDeadlineMs={30} text={text} client={client({ query })} now={() => new Date('2026-10-24T13:00:00.000Z')} />
+        <NewsSentimentFeature readDeadlineMs={30} readRetryDelayMs={10} text={text} client={client({ query })} now={() => new Date('2026-10-24T13:00:00.000Z')} />
       )
       expect(container.querySelector('.state-view--error')).toBeNull()
+      // 超时现在先给一次机会（2026-12-04：慢不等于坏），所以要等**第二次**超时才判失败。
+      await act(async () => { vi.advanceTimersByTime(31) })
+      expect(container.querySelector('.state-view--error')).toBeNull()
+      await act(async () => { vi.advanceTimersByTime(11) })
       await act(async () => { vi.advanceTimersByTime(31) })
       await act(async () => {})
       expect(container.querySelector('.state-view--error')).not.toBeNull()
@@ -295,6 +304,67 @@ describe('a read that never answers has a deadline', () => {
   })
 })
 
+describe('a slow read is retried once before it is called a failure', () => {
+  it('retries a timed-out read instead of failing on the first miss', async () => {
+    // 2026-12-04 12:33 重启后面板读失败，日志里一条原因都没有。启动期主进程在写库时 IPC 会慢，
+    // 慢不该等于坏：超时只额外给一次，第二次有数据就照常显示。
+    vi.useFakeTimers()
+    try {
+      const query = vi.fn()
+        .mockImplementationOnce(() => new Promise<NewsSentimentView>(() => {}))
+        .mockResolvedValueOnce(VIEW)
+      const container = await mount(
+        <NewsSentimentFeature readDeadlineMs={30} readRetryDelayMs={10} text={text} client={client({ query })} now={() => new Date('2026-10-24T13:00:00.000Z')} />
+      )
+      await act(async () => { vi.advanceTimersByTime(31) })
+      await act(async () => { vi.advanceTimersByTime(11) })
+      await act(async () => {})
+      expect(query).toHaveBeenCalledTimes(2)
+      expect(container.querySelector('.state-view--error')).toBeNull()
+      expect(container.querySelectorAll('.mi-news-sentiment__drivers button').length).toBeGreaterThan(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('gives up after the second timeout and offers the retry', async () => {
+    vi.useFakeTimers()
+    try {
+      const query = vi.fn(() => new Promise<NewsSentimentView>(() => {}))
+      const container = await mount(
+        <NewsSentimentFeature readDeadlineMs={30} readRetryDelayMs={10} text={text} client={client({ query })} now={() => new Date('2026-10-24T13:00:00.000Z')} />
+      )
+      await act(async () => { vi.advanceTimersByTime(31) })
+      await act(async () => { vi.advanceTimersByTime(11) })
+      await act(async () => { vi.advanceTimersByTime(31) })
+      await act(async () => {})
+      expect(query).toHaveBeenCalledTimes(2)
+      expect(container.querySelector('.state-view--error')).not.toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('writes why the read failed, in a line that really lands in the app log', async () => {
+    // app.log 只收渲染层 console：主进程那套 console.warn 的 MI_* 标记从来没落盘
+    // （2026-12-04 查证：`grep MI_ app.log` 为 0）。这条钉住「读不到时有具名原因」。
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const query = vi.fn(async () => { throw new Error('boom') })
+      await mount(
+        <NewsSentimentFeature text={text} client={client({ query })} now={() => new Date('2026-10-24T13:00:00.000Z')} />
+      )
+      const lines = warn.mock.calls.map((call) => String(call[0]))
+      const marker = lines.find((line) => line.includes('MI_NEWS_SENTIMENT_READ_FAILED'))
+      expect(marker).toBeTruthy()
+      expect(JSON.parse(marker!)).toMatchObject({ marker: 'MI_NEWS_SENTIMENT_READ_FAILED', reason: 'threw' })
+      expect(JSON.parse(marker!).error).toContain('boom')
+    } finally {
+      warn.mockRestore()
+    }
+  })
+})
+
 describe('the drawer does not answer before its reads do', () => {
   it('shows loading, not "not yet", while the first read is in flight', async () => {
     // 抽屉能从左侧导航打开，所以这条行为仍在；只是不再从卡片的入口进。
@@ -302,6 +372,39 @@ describe('the drawer does not answer before its reads do', () => {
     const list = document.body.querySelector('.mi-news-drawer__list')
     expect(list?.querySelector('.state-view--empty')).toBeNull()
     expect(list?.querySelector('.loading-state')).not.toBeNull()
+  })
+
+  it('shows the Chinese title and keeps the original as a small line', async () => {
+    const view: NewsSentimentView = {
+      ...VIEW,
+      items: [{ ...VIEW.items[0]!, displayTitle: 'SEC 批准现货以太坊 ETF 期权', titleLocale: 'zh-CN' }]
+    }
+    await mountDrawer({ view })
+    expect(document.body.querySelector('.mi-news-drawer__detail h3')?.textContent).toContain('SEC 批准现货以太坊 ETF 期权')
+    const original = document.body.querySelector('.mi-news-drawer__original')
+    expect(original?.textContent).toContain(VIEW.items[0]!.title)
+  })
+
+  it('英文界面回落原文：不显示中文译文，也不出原文小字', async () => {
+    const view: NewsSentimentView = {
+      ...VIEW,
+      items: [{ ...VIEW.items[0]!, displayTitle: '中文标题', titleLocale: 'zh-CN' }]
+    }
+    const container = await mount(
+      <ShellLanguageProvider language="en-US">
+        <NewsSentimentCard
+          failed={false}
+          loading={false}
+          onIncludeNeutralChange={() => undefined}
+          onRefresh={() => undefined}
+          onSelectItem={() => undefined}
+          onWidenWindow={() => undefined}
+          text={text}
+          view={view} />
+      </ShellLanguageProvider>
+    )
+    expect(container.textContent).toContain(VIEW.items[0]!.title)
+    expect(container.textContent).not.toContain('中文标题')
   })
 
   it('does not call the body missing while the detail read is still in flight', async () => {
@@ -442,7 +545,10 @@ describe('card empty states', () => {
 describe('NewsSentimentFeature', () => {
   it('shows the summary and the top drivers', async () => {
     const container = await mount(<NewsSentimentFeature text={text} client={client()} now={() => new Date('2026-10-24T13:00:00.000Z')} />)
-    expect(container.querySelector('[data-news-sentiment-card]')?.textContent).toContain('偏多')
+    // 方向 pill 已删（用户 2026-12-13：方向只作内部标签、不外显）：卡片正文不再出现「偏多 / 偏空」。
+    const cardText = container.querySelector('[data-news-sentiment-card]')?.textContent ?? ''
+    expect(cardText).not.toContain('偏多')
+    expect(cardText).not.toContain('偏空')
     const drivers = [...container.querySelectorAll<HTMLButtonElement>('.mi-news-sentiment__drivers button')]
     expect(drivers).toHaveLength(2)
     expect(container.textContent).toContain('SEC Approves Spot Ethereum ETF Options')
@@ -451,13 +557,28 @@ describe('NewsSentimentFeature', () => {
       text.openItem.replace('{title}', 'SEC Approves Spot Ethereum ETF Options')
     )
     expect(drivers[1]?.getAttribute('aria-label')).toBe(
-      // 这条是规则判定的（`engine: 'rules'`）：可访问名要说全「规则判断，不会推送手机」，
-      // 因为角标放不下这半句，而整行 `aria-label` 覆盖行内文字。
-      text.openItemWithRules.replace('{title}', 'Binance Will Delist XYZ Perpetual')
+      text.openItem.replace('{title}', 'Binance Will Delist XYZ Perpetual')
     )
     for (const driver of drivers) {
       expect(driver.type).toBe('button')
     }
+  })
+
+  it('renders no rules chip even for a historical rules record', async () => {
+    // 规则引擎退役（2026-12-07）：就算喂一条 engine='rules' 的历史视图，界面也不再有「判据 规则」角标。
+    const view: NewsSentimentView = { ...VIEW, items: [{ ...VIEW.items[0]!, engine: 'rules' }] }
+    const container = await mount(
+      <NewsSentimentCard
+        failed={false}
+        loading={false}
+        onIncludeNeutralChange={() => undefined}
+        onRefresh={() => undefined}
+        onSelectItem={() => undefined}
+        onWidenWindow={() => undefined}
+        text={text}
+        view={view} />
+    )
+    expect(container.querySelector('.mi-news-sentiment__rules-chip')).toBeNull()
   })
 
   it('opens the drawer and lists every item', async () => {
@@ -641,21 +762,6 @@ describe('NewsSentimentFeature', () => {
     expect(options.filter((option) => (option as HTMLButtonElement).tabIndex === 0)).toHaveLength(1)
   })
 
-  it('keeps the original/translated toggle on the shared segmented base', async () => {
-    const getItem = vi.fn(async (input: { itemId: string; asOf: string }) => {
-      const item = VIEW.items.find((entry) => entry.itemId === input.itemId)!
-      return { ...item, asOf: input.asOf, bodyExcerpt: `body:${item.itemId}`, translatedBodyExcerpt: '译文正文' }
-    })
-    const container = await mount(<NewsSentimentFeature text={text} client={client({ getItem })} now={() => new Date('2026-10-24T13:00:00.000Z')} />)
-    await openList(container)
-    const toggle = document.body.querySelector('.mi-news-drawer__body-toggle')
-    expect(toggle?.querySelector('[role="group"]')).not.toBeNull()
-    const options = [...(toggle?.querySelectorAll('button[aria-pressed]') ?? [])]
-    expect(options).toHaveLength(2)
-    expect(options.filter((option) => option.getAttribute('aria-pressed') === 'true')).toHaveLength(1)
-    expect(options.filter((option) => (option as HTMLButtonElement).tabIndex === 0)).toHaveLength(1)
-  })
-
   it('re-reads when the reader retries a failed read', async () => {
     // Chief's caution for the upcoming StateView migration: the retry button must really re-read,
     // not merely clear the error. The clock advances so the re-read has a new asOf to key on.
@@ -675,25 +781,6 @@ describe('NewsSentimentFeature', () => {
     expect(container.querySelectorAll('.mi-news-sentiment__drivers button').length).toBeGreaterThan(0)
   })
 
-  it('opens the row menu from the more button and translates that row', async () => {
-    const translateBody = vi.fn(async () => ({ state: 'translated' as const, body: '译文正文', title: '译文标题' }))
-    const container = await mount(<NewsSentimentFeature text={text} client={client({ translateBody })} now={() => new Date('2026-10-24T13:00:00.000Z')} />)
-    await openList(container)
-    const more = [...document.body.querySelectorAll<HTMLButtonElement>('button')]
-      .find((button) => button.getAttribute('aria-label') === text.drawer.moreActions)
-    expect(more).toBeTruthy()
-    await act(async () => { more?.click() })
-    await act(async () => {})
-    const menu = document.body.querySelector('[role="menu"]')
-    expect(menu).toBeTruthy()
-    const item = [...document.body.querySelectorAll<HTMLElement>('.ant-menu-item')]
-      .find((entry) => entry.textContent?.includes(text.drawer.translationStatus.translateOne))
-    expect(item).toBeTruthy()
-    await act(async () => { item?.click() })
-    await act(async () => {})
-    expect(translateBody).toHaveBeenCalledWith('item-a', false)
-  })
-
   it('opens the row menu from the keyboard, not only by right-click', async () => {
     const container = await mount(<NewsSentimentFeature text={text} client={client()} now={() => new Date('2026-10-24T13:00:00.000Z')} />)
     await openList(container)
@@ -702,49 +789,6 @@ describe('NewsSentimentFeature', () => {
     await act(async () => { row?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'F10', shiftKey: true })) })
     await act(async () => {})
     expect(document.body.querySelector('[role="menu"]')).toBeTruthy()
-  })
-
-  it('re-reads the list when the interface language changes', async () => {
-    // Titles and body translations are resolved for the language in force at read time, so a
-    // language switch must re-read; otherwise the list keeps the previous language's strings.
-    const query = vi.fn()
-      .mockResolvedValueOnce(VIEW)
-      .mockResolvedValueOnce({ ...VIEW, items: VIEW.items.map((item) => ({ ...item, displayTitle: `中文：${item.title}` })) })
-    const node = (language: 'zh-CN' | 'en-US') =>
-      <NewsSentimentFeature language={language} text={text} client={client({ query })} now={() => new Date('2026-10-24T13:00:00.000Z')} />
-    const container = await mount(node('en-US'))
-    expect(query).toHaveBeenCalledTimes(1)
-    await act(async () => { root?.render(node('zh-CN')) })
-    // 条件是「中文标题已经在屏上、重读恰好发生一次」，不是数一次渲染拍子：语言切换触发的读取没有定时器。
-    await vi.waitFor(() => {
-      expect(query).toHaveBeenCalledTimes(2)
-      expect(container.textContent).toContain('中文：SEC Approves Spot Ethereum ETF Options')
-    })
-  })
-
-  it('shows a queue progress bar only while a translation batch runs', async () => {
-    const resolvers: Array<(value: unknown) => void> = []
-    const translateBody = vi.fn(() => new Promise((resolve) => { resolvers.push(resolve) }))
-    const container = await mount(
-      <NewsSentimentFeature text={text} client={client({ translateBody: translateBody as never })} now={() => new Date('2026-10-24T13:00:00.000Z')} />
-    )
-    await openList(container)
-    // No batch, no bar.
-    expect(document.body.querySelector('[data-news-sentiment-translation-queue]')).toBeNull()
-
-    const translateAll = [...document.body.querySelectorAll('button')].find((button) => button.textContent?.includes(text.settingsModal.translateAll))
-    expect(translateAll).toBeTruthy()
-    await act(async () => { translateAll?.click() })
-    await act(async () => {})
-    const queue = document.body.querySelector('[data-news-sentiment-translation-queue]')
-    expect(queue).not.toBeNull()
-    expect(queue?.textContent).toContain('正在翻译 0/2')
-    expect(queue?.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('0')
-    expect(queue?.textContent).toContain(text.settingsModal.cancelTranslate)
-
-    await act(async () => { for (const resolve of resolvers.splice(0)) resolve({ state: 'translated', body: '译文', title: '译名' }) })
-    await act(async () => {})
-    expect(document.body.querySelector('[data-news-sentiment-translation-queue]')).toBeNull()
   })
 
   it('never switches sources on by itself: "去启用" only opens the drawer at the sentiment group', async () => {
@@ -944,7 +988,7 @@ it('shows thirty rows first and keeps loading past them on scroll', async () => 
   expect(rows()).toHaveLength(40)
 })
 
-describe('AI 解读入口（只读接口驱动，菜单不被翻译开关绑住）', () => {
+describe('AI 解读入口（只读接口驱动）', () => {
   const READ_METHOD = 'marketAnalysis.readNewsInterpretation'
   const baseRead = {
     itemId: 'item-a',
@@ -996,31 +1040,30 @@ describe('AI 解读入口（只读接口驱动，菜单不被翻译开关绑住�
   const menuLabels = (): string[] =>
     [...document.body.querySelectorAll('.ant-menu-item')].map((node) => node.textContent ?? '')
 
-  it('keeps the menu (and the AI item) when translation is off', async () => {
+  it('offers the AI interpretation item in the row menu', async () => {
     stubRead(baseRead)
-    await mountDrawer({ translationEnabled: false })
+    await mountDrawer()
     await openRowMenu()
     expect(menuLabels()).toContain('查看 AI 解读')
-    expect(menuLabels()).not.toContain('翻译此条')
   })
 
   it('says "AI 解读" when there is no interpretation yet', async () => {
     stubRead({ ...baseRead, state: 'none', evidenceFingerprint: undefined })
-    await mountDrawer({ translationEnabled: false })
+    await mountDrawer()
     await openRowMenu()
     expect(menuLabels()).toContain('AI 解读')
   })
 
   it('says "再次解读" when the evidence fingerprint changed', async () => {
     stubRead({ ...baseRead, currentEvidenceFingerprint: 'fp-2' })
-    await mountDrawer({ translationEnabled: false })
+    await mountDrawer()
     await openRowMenu()
     expect(menuLabels()).toContain('再次解读')
   })
 
   it('greys out the running row without attaching a reason', async () => {
     stubRead({ ...baseRead, state: 'in-flight', evidenceFingerprint: undefined })
-    await mountDrawer({ translationEnabled: false })
+    await mountDrawer()
     await openRowMenu()
     const item = [...document.body.querySelectorAll('.ant-menu-item')].find((node) => node.textContent === 'AI 解读')
     expect(item).toBeDefined()
@@ -1029,7 +1072,7 @@ describe('AI 解读入口（只读接口驱动，菜单不被翻译开关绑住�
 
   it('draws the section from the read result, and nothing for none', async () => {
     stubRead(baseRead)
-    await mountDrawer({ translationEnabled: false })
+    await mountDrawer()
     // 读状态 → 取摘要正文是两跳，都要落地。
     await act(async () => {})
     await act(async () => {})
@@ -1045,14 +1088,14 @@ describe('AI 解读入口（只读接口驱动，菜单不被翻译开关绑住�
 
   it('draws no section when there is nothing to show', async () => {
     stubRead({ ...baseRead, state: 'none', evidenceFingerprint: undefined })
-    await mountDrawer({ translationEnabled: false })
+    await mountDrawer()
     await act(async () => {})
     expect(document.body.querySelector('[data-ai-interpretation]')).toBeNull()
   })
 
   it('shows the pending and the unreadable states honestly', async () => {
     stubRead({ ...baseRead, state: 'in-flight', evidenceFingerprint: undefined })
-    await mountDrawer({ translationEnabled: false })
+    await mountDrawer()
     await act(async () => {})
     expect(document.body.querySelector('[data-ai-interpretation]')?.getAttribute('data-state')).toBe('pending')
   })
@@ -1061,7 +1104,7 @@ describe('AI 解读入口（只读接口驱动，菜单不被翻译开关绑住�
     ;(window as unknown as { platform: unknown }).platform = {
       products: { invoke: vi.fn(async () => { throw new Error('boom') }) }
     }
-    await mountDrawer({ translationEnabled: false })
+    await mountDrawer()
     await act(async () => {})
     const section = document.body.querySelector('[data-ai-interpretation]') as HTMLElement
     expect(section?.getAttribute('data-state')).toBe('failed')
@@ -1111,7 +1154,7 @@ describe('AI 解读：点击触发（写端点）只把结果落到右栏', () =
 
   it('queued keeps the section in its submitting state (not an empty section)', async () => {
     const { invoke } = stub({ read: readNone, request: { state: 'queued', itemId: 'item-a' } })
-    await mountDrawer({ translationEnabled: false })
+    await mountDrawer()
     await openMenu()
     await clickMenuItem('AI 解读')
     expect(invoke.mock.calls.some((call) => call[1] === REQUEST)).toBe(true)
@@ -1123,7 +1166,7 @@ describe('AI 解读：点击触发（写端点）只把结果落到右栏', () =
       read: readNone,
       request: { state: 'failed', itemId: 'item-a', failureCode: 'analysis-initial-request-failed' }
     })
-    await mountDrawer({ translationEnabled: false })
+    await mountDrawer()
     await openMenu()
     await clickMenuItem('AI 解读')
 
@@ -1145,7 +1188,7 @@ describe('AI 解读：点击触发（写端点）只把结果落到右栏', () =
       lastRun: { runId: 'run-9', status: 'invalid-output', failureCode: 'missing-trigger-focus', finishedAt: '2026-11-16T13:28:22.000Z' }
     }
     const { invoke } = stub({ read: lastRunRead })
-    await mountDrawer({ translationEnabled: false })
+    await mountDrawer()
     await act(async () => {})
     await act(async () => {})
 
@@ -1168,7 +1211,7 @@ describe('AI 解读：点击触发（写端点）只把结果落到右栏', () =
       return undefined
     })
     ;(window as unknown as { platform: unknown }).platform = { products: { invoke } }
-    await mountDrawer({ translationEnabled: false })
+    await mountDrawer()
     await act(async () => {})
     const section = document.body.querySelector('[data-ai-interpretation]') as HTMLElement
     const retry = section.querySelector('button.text-action') as HTMLButtonElement
@@ -1187,7 +1230,7 @@ describe('AI 解读：点击触发（写端点）只把结果落到右栏', () =
       return undefined
     })
     ;(window as unknown as { platform: unknown }).platform = { products: { invoke } }
-    await mountDrawer({ translationEnabled: false })
+    await mountDrawer()
     // 右键第二行（默认选中的是第一行）。
     const rows = [...document.body.querySelectorAll<HTMLButtonElement>('.mi-news-drawer__row-open')]
     expect(rows.length).toBeGreaterThan(1)
@@ -1223,7 +1266,7 @@ describe('AI 解读：点击触发（写端点）只把结果落到右栏', () =
     })
     ;(window as unknown as { platform: unknown }).platform = { products: { invoke } }
 
-    await mountDrawer({ translationEnabled: false })
+    await mountDrawer()
     await openMenu()
     await clickMenuItem('AI 解读')
     // 提交中，但不是一个只能等死的壳：有「读取结果」。
@@ -1241,12 +1284,39 @@ describe('AI 解读：点击触发（写端点）只把结果落到右栏', () =
     expect(pending?.textContent).toContain('正文一句话。')
   })
 
+  it('logs the reason and the upstream detail when evidence cannot be built', async () => {
+    // 2026-12-07：渲染层只打 `detail`，而上游的具名原因被吞在服务端，日志里只剩 `detail: null`。
+    // 两个 insufficient 原因必须分得开，上游的 item-missing / verdict-missing / excerpt-* 也要落下来。
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    stub({ read: readNone, request: { state: 'insufficient-facts', itemId: 'item-a', details: { reason: 'trigger-evidence-missing', detail: 'verdict-missing' } } })
+    await mountDrawer()
+    await openMenu()
+    await clickMenuItem('AI 解读')
+    await act(async () => {})
+    const logged = warn.mock.calls.map(call => call.map(String).join(' ')).filter(line => line.includes('MI_NEWS_INTERPRETATION_INSUFFICIENT'))
+    expect(logged).toHaveLength(1)
+    expect(logged[0]).toContain('"reason":"trigger-evidence-missing"')
+    expect(logged[0]).toContain('"detail":"verdict-missing"')
+
+    // 上游没给 detail 时也必须有 reason：`detail: null` 可以出现，`reason` 空着不行。
+    warn.mockClear()
+    stub({ read: readNone, request: { state: 'insufficient-facts', itemId: 'item-a', details: { reason: 'market-facts-below-minimum' } } })
+    await mountDrawer()
+    await openMenu()
+    await clickMenuItem('AI 解读')
+    await act(async () => {})
+    const second = warn.mock.calls.map(call => call.map(String).join(' ')).filter(line => line.includes('MI_NEWS_INTERPRETATION_INSUFFICIENT'))
+    expect(second[0]).toContain('"reason":"market-facts-below-minimum"')
+    expect(second[0]).toContain('"detail":null')
+    warn.mockRestore()
+  })
+
   it('gives up at the wait budget when the run stays in flight, instead of spinning forever', async () => {
     // 现场（2026-11-17）：运行挂死，只读接口一直回 in-flight。界面不许无限等——到上限必须落到失败态。
     vi.useFakeTimers()
     try {
       const { invoke } = stub({ read: { itemId: 'item-a', state: 'in-flight', currentEvidenceFingerprint: 'fp-1' } })
-      await mountDrawer({ translationEnabled: false })
+      await mountDrawer()
       await act(async () => {})
       expect(document.body.querySelector('[data-ai-interpretation]')?.getAttribute('data-state')).toBe('pending')
 
@@ -1283,7 +1353,7 @@ describe('AI 解读：点击触发（写端点）只把结果落到右栏', () =
       })
       ;(window as unknown as { platform: unknown }).platform = { products: { invoke } }
 
-      await mountDrawer({ translationEnabled: false })
+      await mountDrawer()
       await openMenu()
       await clickMenuItem('AI 解读')
       expect(document.body.querySelector('[data-ai-interpretation]')?.getAttribute('data-state')).toBe('pending')
@@ -1317,7 +1387,7 @@ describe('AI 解读：点击触发（写端点）只把结果落到右栏', () =
       })
       ;(window as unknown as { platform: unknown }).platform = { products: { invoke } }
 
-      await mountDrawer({ translationEnabled: false })
+      await mountDrawer()
       await act(async () => {})
       expect(document.body.querySelector('[data-ai-interpretation]')?.getAttribute('data-state')).toBe('pending')
 
@@ -1346,11 +1416,482 @@ describe('AI 解读：点击触发（写端点）只把结果落到右栏', () =
       },
       summary: summaryBody
     })
-    await mountDrawer({ translationEnabled: false })
+    await mountDrawer()
     await openMenu()
     // 读接口说 available 且指纹一致 → 菜单是「查看」，点了不发请求。
     await clickMenuItem('查看 AI 解读')
     expect(invoke.mock.calls.filter((call) => call[1] === REQUEST)).toHaveLength(0)
     expect(document.body.querySelector('[data-ai-interpretation]')?.textContent).toContain('正文一句话。')
+  })
+})
+
+it('retries a startup race instead of reporting a read failure on the first unavailable', async () => {
+  // 应用刚起来时舆情库可能还没打开，读口那一下回 unavailable；一次就报「读取失败」等于把
+  // 「还没就绪」写成故障（用户 2026-12-03：每次刚启动都这样）。重试到上限再判失败。
+  let calls = 0
+  const query = vi.fn(async (): Promise<NewsSentimentView> => {
+    calls += 1
+    return calls === 1
+      ? { state: 'unavailable', asOf: '2026-10-24T13:00:00.000Z', generatedAt: '2026-10-24T13:00:00.000Z', window: 'all', items: [], caveats: [] }
+      : VIEW
+  })
+  const host = await mount(
+    <NewsSentimentFeature
+      readDeadlineMs={2000}
+      readRetryDelayMs={5}
+      text={text}
+      client={client({ query })}
+      now={() => new Date('2026-10-24T13:00:00.000Z')}
+    />
+  )
+  const waitFor = async (predicate: () => boolean): Promise<void> => {
+    const started = Date.now()
+    while (Date.now() - started < 1000) {
+      if (predicate()) return
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)) })
+    }
+    throw new Error('timed out waiting for the retry')
+  }
+  await waitFor(() => query.mock.calls.length > 1)
+  await waitFor(() => host.querySelector('[data-news-sentiment-state="unavailable"]') === null)
+  expect(host.textContent).toContain('SEC Approves Spot Ethereum ETF Options')
+})
+
+describe('置信度缺失时抽屉不画那一格（2026-12-08）', () => {
+  // 注意：`VIEW.items[0]` 自带 confidence 78，缺省键会把它一起带过来——
+  // 「没有置信度」必须显式写 null，否则测的还是旧行。
+  const viewWith = (confidence: number | null) => ({
+    ...VIEW,
+    items: [{ ...VIEW.items[0]!, confidence }]
+  })
+
+  const mountWith = async (view: ReturnType<typeof viewWith>) => {
+    // 不用自定义 getItem：徽章读的是列表行（`view.items`），详情口与这一格无关。
+    await mountDrawer({ view: view as never })
+    await act(async () => {})
+  }
+
+  it('有置信度的旧行照旧显示百分比', async () => {
+    await mountWith(viewWith(78))
+    // 抽屉是 portal，节点在 document.body 里，不在 mount 返回的容器里。
+    expect(document.body.querySelector('.mi-news-drawer__badges')?.textContent).toContain('78%')
+  })
+
+  it('三问链路没有置信度：那一格不渲染，也不拿 0% 顶上', async () => {
+    await mountWith(viewWith(null))
+    const badges = document.body.querySelector('.mi-news-drawer__badges')
+    expect(badges).not.toBeNull()
+    // 缺失 = 没有这一项：不出现百分比、也不留「—」占位。
+    expect(badges!.textContent).not.toContain('%')
+    expect(badges!.textContent).not.toContain('—')
+  })
+})
+
+describe('详情：正文单独成段、默认折叠（用户 2026-12-08 看图误会）', () => {
+  const LONG_BODY = 'Ethereum spot ETFs recorded a total net outflow of $33.5614 million on Dec. 7, extending their outflow streak to 16 days. '.repeat(4)
+  const REASON = '文章显示连续16天净流出。'
+  const withReason = (): NewsSentimentView => ({
+    ...VIEW,
+    items: [{ ...VIEW.items[0]!, reasonText: REASON }]
+  })
+  const bodyClient = (body: string | undefined) => client({
+    getItem: vi.fn(async (input: { asOf: string }) => (
+      body === undefined
+        ? { ...VIEW.items[0]!, asOf: input.asOf }
+        : { ...VIEW.items[0]!, bodyExcerpt: body, asOf: input.asOf }
+    ))
+  })
+
+  /**
+   * 「展开全文」出不出现按**真实溢出**判（界面设计 2026-12-08 复核），无头环境没有布局，
+   * 所以这里把盒子的 scrollHeight/clientHeight 钉住：不钉就是 0/0（不溢出），钉住就是溢出。
+   * 断的是「按溢出判」——把 180 字阈值改回来，下面「260 字但没溢出」那条会红。
+   */
+  const stubBox = (metrics: Readonly<{ scrollHeight: number; clientHeight: number }> | undefined): (() => void) => {
+    const proto = window.HTMLElement.prototype as unknown as Record<string, unknown>
+    const scroll = Object.getOwnPropertyDescriptor(proto, 'scrollHeight')
+    const client = Object.getOwnPropertyDescriptor(proto, 'clientHeight')
+    if (metrics === undefined) {
+      return () => {
+        if (scroll === undefined) delete proto.scrollHeight
+        if (client === undefined) delete proto.clientHeight
+      }
+    }
+    Object.defineProperty(proto, 'scrollHeight', { configurable: true, get: () => metrics.scrollHeight })
+    Object.defineProperty(proto, 'clientHeight', { configurable: true, get: () => metrics.clientHeight })
+    return () => {
+      if (scroll === undefined) delete proto.scrollHeight
+      else Object.defineProperty(proto, 'scrollHeight', scroll)
+      if (client === undefined) delete proto.clientHeight
+      else Object.defineProperty(proto, 'clientHeight', client)
+    }
+  }
+  const toggleIn = (section: Element): HTMLButtonElement | null =>
+    section.querySelector('button')
+
+  it('有正文：出现「原文」段、默认折叠、展开可切回；结论不是这一段', async () => {
+    const restore = stubBox({ scrollHeight: 600, clientHeight: 60 })
+    try {
+      await mountDrawer({ view: withReason(), client: bodyClient(LONG_BODY) })
+      await act(async () => {})
+      const section = document.body.querySelector('[data-news-sentiment-body]')
+      expect(section).not.toBeNull()
+      expect(section!.querySelector('h4')?.textContent).toBe(text.drawer.detail.body)
+      const body = section!.querySelector('.mi-news-drawer__bodytext')
+      expect(body?.textContent).toContain('Ethereum spot ETFs')
+      expect(body?.getAttribute('data-collapsed')).toBe('true')
+      // 理由与正文是两个元素，互不包含（断言结构，不断言样式）。
+      const reason = document.body.querySelector('.mi-news-drawer__reason')
+      expect(reason?.textContent).toContain(REASON)
+      expect(section!.contains(reason!)).toBe(false)
+      expect(body?.textContent).not.toContain(REASON)
+      const toggle = toggleIn(section!)
+      expect(toggle?.textContent).toBe(text.drawer.detail.expandBody)
+      await act(async () => { toggle!.click() })
+      expect(section!.querySelector('.mi-news-drawer__bodytext')?.getAttribute('data-collapsed')).toBe('false')
+      expect(toggleIn(section!)?.textContent).toBe(text.drawer.detail.collapseBody)
+    } finally {
+      restore()
+    }
+  })
+
+  it('没有正文：不出现「原文」段（不留空壳），只留一句依据说明', async () => {
+    await mountDrawer({ view: withReason(), client: bodyClient(undefined) })
+    await act(async () => {})
+    expect(document.body.querySelector('[data-news-sentiment-body]')).toBeNull()
+    expect(document.body.querySelector('.mi-news-drawer__bodytext')?.textContent).toBe(text.drawer.detail.noBody)
+  })
+
+  it('正文 260 字但三行装得下（没溢出）：不给「展开全文」——按字数判会在这里出假按钮', async () => {
+    const restore = stubBox({ scrollHeight: 120, clientHeight: 120 })
+    try {
+      await mountDrawer({ view: withReason(), client: bodyClient('E'.repeat(260)) })
+      await act(async () => {})
+      const section = document.body.querySelector('[data-news-sentiment-body]')!
+      expect(section).not.toBeNull()
+      expect(toggleIn(section)).toBeNull()
+    } finally {
+      restore()
+    }
+  })
+
+  it('短正文但盒子真的溢出：仍然给按钮（按钮的有无只看溢出，不看字数）', async () => {
+    const restore = stubBox({ scrollHeight: 400, clientHeight: 60 })
+    try {
+      await mountDrawer({ view: withReason(), client: bodyClient('中文正文很短。') })
+      await act(async () => {})
+      const section = document.body.querySelector('[data-news-sentiment-body]')!
+      expect(toggleIn(section)?.textContent).toBe(text.drawer.detail.expandBody)
+    } finally {
+      restore()
+    }
+  })
+
+  it('展开状态不持久化：换一条新闻回到折叠', async () => {
+    const restore = stubBox({ scrollHeight: 600, clientHeight: 60 })
+    try {
+      const getItem = vi.fn(async (input: { itemId: string; asOf: string }) => {
+        const item = VIEW.items.find((entry) => entry.itemId === input.itemId)!
+        return { ...item, asOf: input.asOf, bodyExcerpt: LONG_BODY }
+      })
+      const twoRows: NewsSentimentView = {
+        ...VIEW,
+        items: VIEW.items.map((item) => ({ ...item, reasonText: REASON }))
+      }
+      await mountDrawer({ view: twoRows, client: client({ getItem }) })
+      await act(async () => {})
+      const expand = toggleIn(document.body.querySelector('[data-news-sentiment-body]')!) as HTMLButtonElement
+      await act(async () => { expand.click() })
+      expect(document.body.querySelector('.mi-news-drawer__bodytext')?.getAttribute('data-collapsed')).toBe('false')
+      const rows = [...document.body.querySelectorAll<HTMLButtonElement>('.mi-news-drawer__row-open')]
+      expect(rows.length).toBeGreaterThan(1)
+      await act(async () => { rows[1]?.click() })
+      await act(async () => {})
+      expect(document.body.querySelector('.mi-news-drawer__bodytext')?.getAttribute('data-collapsed')).toBe('true')
+    } finally {
+      restore()
+    }
+  })
+
+  it('关掉抽屉再打开同一条：回到折叠（重开不回折叠是界面设计复核的必改项）', async () => {
+    const restore = stubBox({ scrollHeight: 600, clientHeight: 60 })
+    try {
+      const build = (open: boolean) => (
+        <NewsSentimentDrawer
+          client={bodyClient(LONG_BODY)}
+          failed={false}
+          filters={{ direction: 'all', sourceId: 'all', scope: 'market', includeNeutral: true }}
+          focusItemId="item-a"
+          loading={false}
+          onClose={() => undefined}
+          onFilters={() => undefined}
+          onRefresh={() => undefined}
+          onWindowChange={() => undefined}
+          onPatrolRetry={() => undefined}
+          open={open}
+          patrol={{ rounds: [], dailySummaries: [] }}
+          patrolFailed={false}
+          patrolLoading={false}
+          resolveStateText={(key) => key}
+          text={text}
+          view={withReason()}
+          window="24h"
+        />
+      )
+      await mount(build(true))
+      await act(async () => {})
+      const expand = toggleIn(document.body.querySelector('[data-news-sentiment-body]')!) as HTMLButtonElement
+      await act(async () => { expand.click() })
+      expect(document.body.querySelector('.mi-news-drawer__bodytext')?.getAttribute('data-collapsed')).toBe('false')
+      await act(async () => { root?.render(build(false)) })
+      await act(async () => { root?.render(build(true)) })
+      await act(async () => {})
+      expect(document.body.querySelector('.mi-news-drawer__bodytext')?.getAttribute('data-collapsed')).toBe('true')
+    } finally {
+      restore()
+    }
+  })
+})
+
+describe('退避挡下之后：详情给出动作与手动入口', () => {
+  const REQUEST = 'marketAnalysis.requestNewsInterpretation'
+  const backoffView = (autoAnalysis: NewsSentimentView['items'][number]['autoAnalysis']): NewsSentimentView => ({
+    ...VIEW,
+    items: [{ ...VIEW.items[0]!, autoAnalysis }]
+  })
+  const stubInterpretation = (): ReturnType<typeof vi.fn> => {
+    const invoke = vi.fn(async (_product: string, method: string) => {
+      if (method === 'marketAnalysis.readNewsInterpretation') {
+        return { itemId: 'item-a', state: 'none', currentEvidenceFingerprint: 'fp-1' }
+      }
+      if (method === REQUEST) return { state: 'queued', itemId: 'item-a' }
+      return undefined
+    })
+    ;(window as unknown as { platform: unknown }).platform = { products: { invoke } }
+    return invoke
+  }
+
+  it('退避态：一行说明 + 「立即分析」可点，点它走的就是手动那条路', async () => {
+    const invoke = stubInterpretation()
+    await mountDrawer({ view: backoffView({ state: 'not-triggered', reasonCode: NEWS_SENTIMENT_BACKOFF_REASON_CODE }) })
+    await act(async () => {})
+    const row = document.body.querySelector('[data-news-sentiment-backoff]')
+    expect(row?.textContent).toContain(text.drawer.detail.backoffNotice)
+    const action = [...(row?.querySelectorAll('button') ?? [])]
+      .find((node) => node.textContent === text.drawer.detail.analyseNow)
+    expect(action).toBeTruthy()
+    await act(async () => { (action as HTMLButtonElement).click() })
+    await act(async () => {})
+    expect(invoke.mock.calls.some((call) => call[1] === REQUEST)).toBe(true)
+  })
+
+  it('已经有一份可读的解读：这一行不再显示（手动跑成功那次就把它解开）', async () => {
+    const invoke = vi.fn(async (_product: string, method: string) => {
+      if (method === 'marketAnalysis.readNewsInterpretation') {
+        return {
+          itemId: 'item-a', state: 'available', runId: 'run-1', summaryId: 'summary-1',
+          generatedAt: '2026-10-24T12:30:00.000Z', snapshotHash: 'snap-1', dataAsOf: '2026-10-24T12:00:00.000Z',
+          evidenceFingerprint: 'fp-1', currentEvidenceFingerprint: 'fp-1',
+          evidenceScope: { asOf: '2026-10-24T12:00:00.000Z', dataCutoff: '2026-10-24T11:00:00.000Z', factCount: 300, evidenceRefCount: 155, domains: ['market'] }
+        }
+      }
+      if (method === 'marketAnalysis.getSummary') {
+        return { id: 'summary-1', analysisRunId: 'run-1', conclusion: { summary: '正文一句话。', change: '变了。', causalChain: '链。' } }
+      }
+      return undefined
+    })
+    ;(window as unknown as { platform: unknown }).platform = { products: { invoke } }
+    await mountDrawer({ view: backoffView({ state: 'not-triggered', reasonCode: NEWS_SENTIMENT_BACKOFF_REASON_CODE }) })
+    await act(async () => {})
+    await act(async () => {})
+    // 手动解读不写账本，账本里最新那行仍是 backoff；靠「已有解读」把它当作已解开。
+    expect(document.body.querySelector('[data-news-sentiment-backoff]')).toBeNull()
+  })
+
+  it('恢复后（已经有过一次成功）这一行不再出现', async () => {
+    await mountDrawer({ view: backoffView({ state: 'published' }) })
+    await act(async () => {})
+    expect(document.body.querySelector('[data-news-sentiment-backoff]')).toBeNull()
+  })
+
+  it('只是没过强度闸（不是退避）不显示这一行', async () => {
+    await mountDrawer({ view: backoffView({ state: 'not-triggered', reasonCode: 'sentiment-below-strength' }) })
+    await act(async () => {})
+    expect(document.body.querySelector('[data-news-sentiment-backoff]')).toBeNull()
+  })
+})
+
+describe('打分模型暂停（页面 2026-12-11 签字）', () => {
+  const paused = (cause: 'model-off' | 'model-unavailable') => ({ ...VIEW, modelUnavailable: { rounds: 3, cause } })
+  const mountCard = async (view: NewsSentimentView) => mount(<NewsSentimentCard failed={false} loading={false}
+    onIncludeNeutralChange={() => undefined} onRefresh={() => undefined}
+    onSelectItem={() => undefined} onWidenWindow={() => undefined}
+    text={text} view={view} />)
+
+  it('不可用：一行中性说明，不带按钮、不带时刻', async () => {
+    const container = await mountCard(paused('model-unavailable'))
+    const line = container.querySelector('[data-news-sentiment-scoring-paused]')
+    expect(line?.textContent).toBe(text.scoringPaused.unavailable)
+    expect(line?.querySelector('button')).toBeNull()
+    // 不带时刻：读者看了一个具体时间也没事可做。
+    expect(line?.textContent).not.toMatch(/\d/)
+  })
+
+  it('自己关掉的不能读成「暂时不可用」——两句话分开', async () => {
+    const container = await mountCard(paused('model-off'))
+    const line = container.querySelector('[data-news-sentiment-scoring-paused]')
+    expect(line?.textContent).toBe(text.scoringPaused.off)
+    expect(line?.textContent).not.toBe(text.scoringPaused.unavailable)
+  })
+
+  it('恢复后（视图不给这个字段）这一行消失', async () => {
+    const container = await mountCard(VIEW)
+    expect(container.querySelector('[data-news-sentiment-scoring-paused]')).toBeNull()
+  })
+})
+
+describe('受众标签：有就显示、没有不留空位（用户 2026-12-09）', () => {
+  const withAudience = (audienceTag?: string): NewsSentimentView => ({
+    ...VIEW,
+    items: [{ ...VIEW.items[0]!, ...(audienceTag === undefined ? {} : { audienceTag }) }]
+  })
+
+  it('详情：有受众标签 → 一行「谁最关心」+ 原文标签', async () => {
+    await mountDrawer({ view: withAudience('做ETH合约的短线交易者') })
+    await act(async () => {})
+    const row = document.body.querySelector('.mi-news-drawer__audience')
+    expect(row?.textContent).toContain(text.drawer.detail.audience)
+    expect(row?.textContent).toContain('做ETH合约的短线交易者')
+  })
+
+  it('详情：没有标签 → 不画这一行（不留空位）', async () => {
+    await mountDrawer({ view: withAudience() })
+    await act(async () => {})
+    expect(document.body.querySelector('.mi-news-drawer__audience')).toBeNull()
+  })
+
+  it('列表行：不画受众标签——位置只在详情（界面设计 2026-12-09 复核）', async () => {
+    const container = await mount(<NewsSentimentCard failed={false} loading={false}
+      onIncludeNeutralChange={() => undefined} onRefresh={() => undefined}
+      onSelectItem={() => undefined} onWidenWindow={() => undefined}
+      text={text} view={withAudience('做ETH合约的短线交易者')} />)
+    // 标题行是 flex 行，受众是开放长度文本：放进去两边互相压缩，标签折行、标题每行少一半字。
+    // 谁把它加回这一行，这条就红。
+    const line = container.querySelector('.mi-news-sentiment__driver-line')
+    expect(line?.textContent).not.toContain('做ETH合约的短线交易者')
+    expect(container.querySelector('.mi-news-sentiment__audience')).toBeNull()
+  })
+})
+
+describe('热点巡榜与每日综述挂进舆情抽屉', () => {
+  const PATROL = {
+    rounds: [
+      {
+        at: '2026-10-24T12:00:00.000Z',
+        change: { newTopics: ['a'], dropped: [], surges: [] },
+        agentCalled: true,
+        interpretation: '这一轮在争什么：资金流。',
+        postWorthySnapshot: []
+      }
+    ],
+    dailySummaries: [{ slotKey: '2026-10-24T08:00', summary: '今天热点集中在资金流。', createdAt: '2026-10-24T08:00:00.000Z' }]
+  }
+
+  function tabByName(root: ParentNode, label: string): HTMLElement {
+    const tab = [...root.querySelectorAll<HTMLElement>('[role="tab"]')]
+      .find((element) => element.textContent === label)
+    if (tab === undefined) throw new Error(`tab not found: ${label}`)
+    return tab
+  }
+
+  it('默认停舆情：四维筛选在，抽屉能切到热点巡榜', async () => {
+    await mountDrawer({ patrol: PATROL })
+    expect(document.body.querySelector('.mi-news-drawer__filters')).not.toBeNull()
+    await act(async () => { tabByName(document.body, text.hotTopics.tabPatrol).click() })
+    expect(document.body.textContent).toContain('这一轮在争什么：资金流。')
+  })
+
+  it('跨天的轮次带月日：昨天那一轮不会和今天看起来一样', async () => {
+    await mountDrawer({
+      patrol: {
+        rounds: [{
+          at: '2020-01-01T00:00:00.000Z',
+          change: { newTopics: [], dropped: [], surges: [] },
+          agentCalled: true,
+          interpretation: '很久以前那一轮。',
+          postWorthySnapshot: []
+        }],
+        dailySummaries: []
+      }
+    })
+    await act(async () => { tabByName(document.body, text.hotTopics.tabPatrol).click() })
+    const shown = document.body.querySelector('.mi-hot-topics__round-time')?.textContent ?? ''
+    // 平台 formatShellClock 的口径：当天 HH:mm、跨天 MM-DD HH:mm。
+    expect(shown).toMatch(/01-01/)
+  })
+
+  it('切到热点巡榜：四维筛选整行从 DOM 里消失（不是禁用）', async () => {
+    await mountDrawer({ patrol: PATROL })
+    await act(async () => { tabByName(document.body, text.hotTopics.tabPatrol).click() })
+    expect(document.body.querySelector('.mi-news-drawer__filters')).toBeNull()
+  })
+
+  it('切到每日综述：综述正文出现，四维筛选同样不渲染', async () => {
+    await mountDrawer({ patrol: PATROL })
+    await act(async () => { tabByName(document.body, text.hotTopics.tabDaily).click() })
+    expect(document.body.textContent).toContain('今天热点集中在资金流。')
+    expect(document.body.querySelector('.mi-news-drawer__filters')).toBeNull()
+  })
+
+  it('巡榜读失败：新闻列表照常，只有巡榜页签里是错误态', async () => {
+    await mountDrawer({ patrolFailed: true, patrol: undefined })
+    expect(document.body.querySelector('.mi-news-drawer__filters')).not.toBeNull()
+    expect(document.body.querySelectorAll('.mi-news-drawer__row').length).toBeGreaterThan(0)
+    expect(document.body.querySelector('.tabs__panel:not([hidden]) .state-view')).toBeNull()
+    await act(async () => { tabByName(document.body, text.hotTopics.tabPatrol).click() })
+    expect(document.body.querySelector('.tabs__panel:not([hidden]) .state-view')).not.toBeNull()
+  })
+})
+
+describe('NewsSentimentFeature 的巡榜读数', () => {
+  it('抽屉打开时读一次巡榜，切过去能看到那一轮', async () => {
+    const getPatrol = vi.fn(async () => ({
+      rounds: [{
+        at: '2026-10-24T12:00:00.000Z',
+        change: { newTopics: ['a'], dropped: [], surges: [] },
+        agentCalled: true,
+        interpretation: '这一轮在争什么：资金流。',
+        postWorthySnapshot: []
+      }],
+      dailySummaries: []
+    }))
+    const container = await mount(
+      <NewsSentimentFeature client={client({ getPatrol })} now={() => new Date('2026-10-24T13:00:00.000Z')} text={text} />
+    )
+    expect(getPatrol).not.toHaveBeenCalled()
+    await openList(container)
+    expect(getPatrol).toHaveBeenCalledTimes(1)
+    const tab = [...document.body.querySelectorAll<HTMLElement>('[role="tab"]')]
+      .find((element) => element.textContent === text.hotTopics.tabPatrol)
+    expect(tab).toBeDefined()
+    await act(async () => { tab?.click() })
+    expect(document.body.textContent).toContain('这一轮在争什么：资金流。')
+  })
+})
+
+describe('方向 pill 与三档口径已退役（用户 2026-12-13）', () => {
+  it('卡片：不再画方向 pill、正文不出现偏多/偏空', async () => {
+    const container = await mountCard(VIEW)
+    expect(container.querySelector('.mi-news-sentiment__pill')).toBeNull()
+    const textContent = container.textContent ?? ''
+    expect(textContent).not.toContain('偏多')
+    expect(textContent).not.toContain('偏空')
+  })
+
+  it('抽屉：徽标行里没有方向 pill', async () => {
+    await mountDrawer()
+    const badges = document.body.querySelector('.mi-news-drawer__badges')
+    expect(badges?.querySelector('.mi-news-sentiment__pill')).toBeNull()
+    expect(document.body.querySelector('.mi-news-sentiment__pill')).toBeNull()
   })
 })

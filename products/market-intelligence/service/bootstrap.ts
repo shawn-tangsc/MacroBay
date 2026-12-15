@@ -9,11 +9,12 @@ import type { ProductServiceDisposerRegistrar } from '@platform/product-registry
 import type { SecretVault } from '@platform/secrets/secretVaultTypes'
 import { statSync } from 'node:fs'
 import { join } from 'node:path'
-
+import { createEvidenceTaskRecorder } from './intelligence/store/calendarEvidenceTaskRecord'
 import { app } from 'electron'
 import { createPlatformWebSocketFactory } from '@platform/network/platformWebSocket'
 import type { ModelDefaultsSettings, NetworkSettings } from '@platform/settings/schema/appSettings'
 import { createCrossAssetStore, crossAssetStoragePolicy } from './intelligence/cross-asset/crossAssetStore'
+import { setNewsSentimentLogSink } from './intelligence/news-sentiment/newsSentimentScoringLog'
 import { registerMarketRetention } from './intelligence/retention/registerMarketRetention'
 import { createCrossAssetRuntime } from './intelligence/cross-asset/crossAssetRuntime'
 import { createBinanceCrossAssetClient } from './intelligence/cross-asset/binanceCrossAssetClient'
@@ -23,9 +24,16 @@ import { createCrossAssetSnapshotQuery } from './intelligence/cross-asset/crossA
 import { createCrossAssetIndexRuntime } from './intelligence/cross-asset/crossAssetIndexRuntime'
 import { crossAssetPolicy } from './intelligence/cross-asset/crossAssetPolicy'
 import { installBriefMarketBackfill } from './intelligence/daily-briefing/dailyBriefMarketBackfill'
+import { sampleModeRecorderDirectory, sampleModeScenarioDirectory } from './sampleModeDirectories'
+import { createZodiacHallWriter } from './intelligence/macro-calendar/zodiacHallIndex'
+import { createOxDivisionMemberStore } from './intelligence/macro-calendar/oxDivisionMemberStore'
+import { createOxDivisionMemberFileStorage } from './intelligence/macro-calendar/oxDivisionMemberStorage'
+import { recordDragonHallEntry } from './intelligence/analysis/analysisDragonHallEntry'
 import { registerCrossAssetIpc } from './intelligence/cross-asset/registerCrossAssetIpc'
-
 import { currentReaderTimeZone, getIntelligenceModule, getIntelligenceProductDataDir } from './intelligence/intelligenceModule'
+import { webSearchHooksOf } from './intelligence/webSearchHooksOf'
+import { chainSourceToggle } from './wiring/sourceToggleChain'
+import { createBtcDayCloseReader } from './intelligence/public-query/btcDayCloseReader'
 import { registerIntelligenceIpc } from './intelligence/ipc/registerIntelligenceIpc'
 import { createNotificationTestWiring } from './intelligence/ipc/notificationTestWiring'
 import { createEnabledCalendarFeeds, createEnabledZeroXRouterFeeds } from './intelligence/macro-calendar/enabledCalendarFeeds'
@@ -41,6 +49,8 @@ import { wireMacroIndicatorReadings } from './wiring/macroIndicatorReadings'
 import { wireCrossAsset } from './wiring/crossAsset'
 import { registerTranslationRecordsCache } from './wiring/translation'
 import { analysisManualEntryWiring, registerMarketAnalysisIpc } from './intelligence/ipc/marketAnalysisIpc'
+import { readBriefingTimeline } from './intelligence/daily-briefing/dailyBriefingTimelineProjection'
+import { createCalendarBroadcastReader } from './intelligence/analysis/analysisTimelineBroadcast'
 import { registerDailyBriefingIpc } from './intelligence/ipc/registerDailyBriefingIpc'
 import type { ProductAgentPlatformDeps } from '@platform/desktop/main/productAgentPlatformWiring'
 import type { AnalysisSessionDependencies } from './intelligence/analysis/analysisFollowUpSession'
@@ -64,6 +74,7 @@ import { withSyncAudit } from './intelligence/audit/syncAuditRecorder'
 import { createPolicyPathRuntime } from './intelligence/policy-path/policyPathRuntime'
 import { createMacroEconomicCalendarQueryService } from './intelligence/macro-calendar/macroEconomicCalendarQueryService'
 import { createMacroCalendarScheduleJobRuntime } from './intelligence/macro-calendar/macroCalendarScheduleJobRuntime'
+import { createMacroCalendarJobsWiring } from './wiring/calendarJobs'
 import { getPlatformFetch } from '@platform/network/platformFetch'
 
 import { wireOptionSkew } from './intelligence/option-skew/optionSkewWiring'
@@ -84,6 +95,9 @@ import { createUnifiedMacroCalendarProfileStore } from './intelligence/macro-cal
 import { registerMacroEconomicCalendarIpc } from './intelligence/macro-calendar/ipc/registerMacroEconomicCalendarIpc'
 import { createMacroCalendarProviderProfileJsonStorage, createMacroCalendarProviderProfileStore } from './intelligence/macro-calendar/macroCalendarProviderProfileStore'
 import { createMacroCalendarWriteActions } from './intelligence/macro-calendar/macroCalendarWriteActions'
+import { registerAskBotWorkflow } from '@platform/desktop/main/bypassEmbed/bypassEmbedAskBot'
+import { wireAskBotWorkflows } from './intelligence/askbot/wireAskBotWorkflows'
+import { wirePostGenerationStack } from './intelligence/askbot/wirePostGenerationStack'
 import { registerMacroMarketIpc, registerDashboardFeedStatusIpc } from './intelligence/macro-market/ipc/registerMacroMarketIpc'
 import { createMacroMarketSnapshotQuery } from './intelligence/macro-market/macroMarketSnapshotQuery'
 import { registerMacroRatesIpc } from './intelligence/macro-rates/ipc/registerMacroRatesIpc'
@@ -113,7 +127,7 @@ const blsPythonRequestsBridge = createBlsPythonRequestsBridge({})
  * 那个端口只关心 `{ sessions }` 与 `SessionRef`，比契约更窄，窄的那一份各自留在自己的模块里。
  */
 export type ProductBootstrapDependencies = AnalysisSessionDependencies & ProductAgentPlatformDeps & {
-  register: ProductIpcRegistrar
+  channelDispatchDuty?: import('./intelligence/ipc/registerWorkLogIpc').ChannelDispatchDutyPort; register: ProductIpcRegistrar
   jobRuntime: JobRuntime
   eventBusRuntime: EventBusRuntime
   getProviderState?: () => Promise<ProviderState>
@@ -125,6 +139,7 @@ export type ProductBootstrapDependencies = AnalysisSessionDependencies & Product
   registerProductDisposer?: ProductServiceDisposerRegistrar
   secretVault?: SecretVault
   platformFetch?: typeof fetch
+  /** 平台注入的「无头读页面」；产品不自己 new BrowserWindow（广场热门话题采集用）。 */ readPlatformPage?: import('./intelligence/square-hot-topics/squareHotTopicsCollector').PlatformPageRead
   getNetworkSettings?: () => Promise<NetworkSettings>
   log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
   onSettingsCommitted?: (listener: (change: Readonly<{ changedKeys: readonly string[]; next: Readonly<{ timeZone: string }> }>) => void) => () => void
@@ -143,33 +158,12 @@ export function getBlsApiCompatibilityProbe(): BlsApiCompatibilityProbe | undefi
   return blsApiCompatibilityHost.getProbe()
 }
 
-/**
- * 录制目录（仅开发）：`MB_SAMPLE_RECORD=1` 且不是打包运行时才有。
- *
- * 这里对 `app` 做能力判断而不是直接调，因为测试会用一个只实现路径 API 的替身。
- */
-/**
- * 开发期的场景目录：只有从源码运行时才走磁盘，打包后一律用构建期打平的 JSON。
- *
- * 这让「改一份示例 JSON」不再需要重启主进程——重新进入示例即可生效。
- */
-function sampleModeScenarioDirectory(): string | undefined {
-  if (typeof app?.getAppPath !== 'function' || app.isPackaged) return undefined
-  const directory = join(app.getAppPath(), 'products/market-intelligence/demo/scenarios')
-  try {
-    return statSync(directory).isDirectory() ? directory : undefined
-  } catch {
-    return undefined
-  }
-}
-
-function sampleModeRecorderDirectory(): string | undefined {
-  if (process.env.MB_SAMPLE_RECORD !== '1') return undefined
-  if (typeof app?.getAppPath !== 'function' || app.isPackaged) return undefined
-  return join(app.getAppPath(), 'products/market-intelligence/demo/raw')
-}
-
 export function registerServices(deps: ProductBootstrapDependencies): void {
+  // 评分链的结构化日志原来走裸 console，桌面端 `logs/app.log` 只收平台日志口写出的行——
+  // 于是「受众标签一条都没落库」时，日志里连一行都查不到。这个口在这里登记一次。
+  if (deps.log !== undefined) {
+    setNewsSentimentLogSink((level, marker, fields) => deps.log?.(level, marker, fields))
+  }
   blsApiCompatibilityHost.initialize(Object.freeze({ platformFetch: deps.platformFetch }))
   /**
    * 示例模式（设计 155/156）。整份产品只有这一个拦截点：包装注册表，方法集合不变，只换执行。
@@ -192,12 +186,12 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   const sourceEnableListeners = new Map<string, () => void>()
   const platformFetch = deps.platformFetch ?? (() => { throw new Error('market-intelligence-platform-fetch-required') })
   const intelligenceModule = getIntelligenceModule(deps.jobRuntime, {
-    ...(deps.log ? { log: deps.log } : {}),
-    getProviderState: deps.getProviderState,
-    getAppLanguage: deps.getAppLanguage,
+    ...(deps.log ? { log: deps.log } : {}), ...(deps.readPlatformPage === undefined ? {} : { readPlatformPage: deps.readPlatformPage }),
+    getProviderState: deps.getProviderState, getAppLanguage: deps.getAppLanguage,
     getModelDefaults: deps.getModelDefaults, getTimeZone: deps.getTimeZone,
     eventBusRuntime: deps.eventBusRuntime,
     platformFetch,
+    recordDragonHall: (input) => recordDragonHallEntry({ writer: hallWriter, run: input.run as never, summary: input.summary as never }),
     createAgentSession: deps.createAgentSession,
     findAgentSessionByAutomationRef: deps.findAgentSessionByAutomationRef,
     sendAgentMessage: deps.sendAgentMessage,
@@ -206,11 +200,11 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     updateAgentSession: deps.updateAgentSession,
     deleteAgentSessions: deps.deleteAgentSessions,
     updateAgent: deps.updateAgent,
-    isWebSearchProviderReady: deps.isWebSearchProviderReady,
+    ...webSearchHooksOf(deps), // 平台联网三条口（就绪/检索/正文抓取）：deps 没给就不带键。
     // 通知运行时是平台单例，等用的时候再取：装配完成在注册产品服务之后。
     submitNotification: async (request) => getNotificationRuntime().submit(request),
     // 读者点「推送到手机」时走这条：平台只重投那一条已有记录，不新建、不改内容。
-    redeliverPush: (input) => getNotificationRuntime().redeliverPush(input),
+    redeliverPush: (input) => getNotificationRuntime().redeliverPush(input), clearAlarmByIdentity: (input) => getNotificationRuntime().clearAlarmByIdentity(input),
     // The gold price stream needs the proxy-aware platform socket, and the shell can only build that
     // once network settings are readable — so it is handed over as a thunk, never as a raw WebSocket.
     ...(deps.getNetworkSettings
@@ -247,6 +241,11 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     // 采集失败的现场必须进主进程日志：`console.warn` 走 stdout，打包后直接丢。
     ...(deps.log === undefined ? {} : { log: deps.log })
   })
+  // 殿写入（2026-12-09）：日历库句柄只在这里，建好写入口交给模块，分析线只拿函数。
+  const hallWriter = createZodiacHallWriter(macroCalendarBackend.storage.database)
+  // 小弟实体（用户 2026-12-10）：名单落盘在数据目录，主进程一处持有；渲染层只经只读 IPC 看。
+  const oxDivisionMembers = createOxDivisionMemberStore(
+    createOxDivisionMemberFileStorage(join(getIntelligenceProductDataDir(), 'ox-division-members.json')))
   const macroEconomicCalendarQueryService = createMacroEconomicCalendarQueryService({ repository: macroCalendarBackend.repository })
   intelligenceModule.publicQueryService.setMacroEconomicCalendarQuery(macroEconomicCalendarQueryService)
   const policyPathRuntime = createPolicyPathRuntime({
@@ -282,12 +281,14 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     // 这一轮的「采到没采到 / 聚合几行 / 写进去几行」必须进主进程日志，否则又是「跑完了、什么也没说」。
     ...(deps.log === undefined ? {} : { log: deps.log }),
     isEnabled: async () => (await intelligenceModule.sourceProfileStore.resolveProfile('deribit-options')).enabled,
-    onReady: (parts) => { intelligenceModule.publicQueryService.setOptionSkewReader(() => parts.readSnapshot()); intelligenceModule.sourcesService.setOptionSkewProbe(() => parts.probe()); readOptionSkewFetchFailureCode = parts.readLastFetchFailureCode }
+    // DVOL 与偏斜同一组采集、同一份存储：读口在这里一起接上，「未接」与「没有读数」才分得开。
+    // 卡底那句的 BTC 日收盘也在这里接：日界归跨资产 `closeAtUtcDay`，`asOfMs` 每次查询由卡带进来，这里不固化时刻。
+    onReady: (parts) => { intelligenceModule.publicQueryService.setOptionSkewReader(() => parts.readSnapshot()); intelligenceModule.publicQueryService.setDvolReader(parts.readDvol); intelligenceModule.publicQueryService.setBtcDayCloseReader(createBtcDayCloseReader(() => crossAssetStore)); intelligenceModule.sourcesService.setOptionSkewProbe(() => parts.probe()); readOptionSkewFetchFailureCode = parts.readLastFetchFailureCode }
   })
   sourceEnableListeners.set('deribit-options', () => optionSkewWiring.sync({ collectNow: true }))
   const {
     crossAssetConfiguration, crossAssetStore, crossAssetRuntime, crossAssetIndexRuntime, crossAssetQuery
-  } = wireCrossAsset({ register, deps, intelligenceModule, productDataDir: getIntelligenceProductDataDir() })
+  } = wireCrossAsset({ register, deps, intelligenceModule, productDataDir: getIntelligenceProductDataDir(), readerTimeZone: () => currentReaderTimeZone() })
   const blsEmploymentMvpRefresh = createBlsEmploymentMvpRefreshService({
     valuesBridge: blsPythonRequestsBridge,
     evidence: intelligenceModule.macroCalendarEvidenceReady
@@ -313,7 +314,8 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     // 用 enqueueManual 而不是 enqueueDefinition：后者要在这里保留一份作业定义，那是第二个真相源。
     triggerCollection: async () => {
       try {
-        await deps.jobRuntime.enqueueManual('market-intelligence.refreshNarwhalCalendarTick.automatic')
+        // 启动自动补一轮：进启动静默窗。
+        await deps.jobRuntime.enqueueManual('market-intelligence.refreshNarwhalCalendarTick.automatic', { deferDuringStartupQuiet: true })
         return 'triggered' as const
       } catch { return 'failed' as const }
     },
@@ -324,11 +326,9 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   // 写入层端口（用户 2026-11-19）：配置线按懒读方式取，回填/迁移落完立刻生效。
   intelligenceModule.bindCalendarStandardWriteLayer(() => macroCalendarBackend.writeLayer)
   const zeroXRouterSchedule = wireZeroXRouterCalendarSchedule({ jobRuntime: deps.jobRuntime, database: macroCalendarBackend.storage.database, analysisDatabase: intelligenceModule.marketAnalysisRuntime.database, refreshAutomatic: (feeds) => marketCalendar.refreshAutomatic(feeds), readReadiness: intelligenceModule.calendarManualDependencies.readReadiness, readEnabledFeeds: createEnabledZeroXRouterFeeds({ listProfiles: () => intelligenceModule.sourceProfileStore.listProfiles() }), ...(deps.log === undefined ? {} : { log: deps.log }), writeLayer: macroCalendarBackend.writeLayer })
-  // The analysis macro route reads the 0xRouter observations through the same public page
-  // service the calendar page uses, so both routes share one admission and one projection.
-  // Freshness rides on the same binding: the age is computed once, in the calendar runtime.
-  // 日历读侧（标准表月查询 + 新鲜度 + 提醒 + 日报补跑）整段在 wiring/calendarReadings.ts。
-  const { standardCalendarReader, calendarReminder, monthLevelProviders } = wireCalendarReadings({
+  // The analysis macro route reads the 0xRouter observations through the same public page service the calendar page uses, so both routes share one admission and one projection.
+  // 日历读侧（标准表月查询 + 新鲜度 + 提醒 + 日报补跑）整段在 wiring/calendarReadings.ts；新鲜度只算一次。
+  const { standardCalendarReader, calendarReminder, monthLevelProviders, pushUpcomingToPhone, calendarBroadcasts, releaseValueLookup: webBackfillReleaseLookup, webMetadataAnalyst, retryCalendarBroadcast } = wireCalendarReadings({
     database: macroCalendarBackend.storage.database,
     jobRuntime: deps.jobRuntime,
     calendarReminderSettings,
@@ -338,12 +338,9 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     ...(deps.log === undefined ? {} : { log: deps.log }),
     writeLayer: macroCalendarBackend.writeLayer,
     readOptionsExpiryFetchFailure: () => readOptionSkewFetchFailureCode?.(), valueOverrides: macroCalendarBackend.valueOverrides,
-    /* **链式登记**：一个源可能有多条 listener（偏斜的排期 + 日历的开关缓存），
-       直接 `set` 会把先登记那条挤掉——那正是「拨了开关、偏斜作业不动」的来源。 */
-    onSourceToggle: (sourceId, refresh) => {
-      const previous = sourceEnableListeners.get(sourceId)
-      sourceEnableListeners.set(sourceId, () => { previous?.(); void refresh() })
-    }
+    // 读者改过的发布时刻（用户 2026-12-10）：月格/当日列表/播报与本文件的写入口共用同一层覆盖。
+    releaseTimeOverrides: macroCalendarBackend.releaseTimeOverrides,
+    onSourceToggle: chainSourceToggle(sourceEnableListeners),
   })
   const blsScheduleAndLatestValues = createBlsScheduleAndLatestValuesSyncWorkflow({
     schedule: macroCalendarBackend.blsEmploymentSchedule,
@@ -351,12 +348,17 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     refresh: blsEmploymentMvpRefresh,
     now: () => new Date().toISOString()
   })
-  const macroCalendarJobs = createMacroCalendarScheduleJobRuntime({
-    jobRuntime: deps.jobRuntime,
-    profiles: calendarProfiles,
-    health: macroCalendarBackend.health,
-    ...(deps.log === undefined ? {} : { log: deps.log }),
-    releaseValues: { database: macroCalendarBackend.storage.database, readActual: async (metricKey, periodKey) => (await readFredObservationForPeriod(metricKey, periodKey, fredObservations))?.value }
+  const macroCalendarJobs = createMacroCalendarJobsWiring({
+    jobRuntime: deps.jobRuntime, profiles: calendarProfiles, health: macroCalendarBackend.health,
+    ...(deps.log === undefined ? {} : { log: deps.log }), database: macroCalendarBackend.storage.database,
+    readActual: async (metricKey, periodKey) => (await readFredObservationForPeriod(metricKey, periodKey, fredObservations))?.value,
+    releaseValueLookup: webBackfillReleaseLookup,
+    // 时间补齐（用户 2026-12-10 第③句）：同一份检索口取证，写回覆盖层并同步渲染层那份内存视图。
+    webMetadataAnalyst,
+    releaseTimeOverrides: macroCalendarBackend.releaseTimeOverrideStore,
+    releaseTimeOverrideCache: macroCalendarBackend.releaseTimeOverrides,
+    divisionMembers: oxDivisionMembers, hallDatabase: intelligenceModule.marketAnalysisRuntime.database, partSessions: { ...(deps.findAgentSessionByAutomationRef === undefined ? {} : { findAgentSessionByAutomationRef: deps.findAgentSessionByAutomationRef }), ...(deps.createAgentSession === undefined ? {} : { createAgentSession: deps.createAgentSession }), ...(deps.appendAgentSessionMessages === undefined ? {} : { appendAgentSessionMessages: deps.appendAgentSessionMessages }), ...(deps.log === undefined ? {} : { log: (event: string, fields: Record<string, unknown>) => deps.log?.('info', event, fields) }) },
+    valueFilledPush: { invoke: intelligenceModule.structuredModelInvocation.invoke, readModel: () => intelligenceModule.marketAnalysisRuntime.getSettings(), submitNotification: (request) => getNotificationRuntime().submit(request), recentNotifications: async () => (await getNotificationRuntime().list({ productId: 'market-intelligence', limit: 100 })).items }
   })
   const beaOfficialReleaseJobs = macroCalendarBackend.beaOfficialReleaseRefresh ? createBeaOfficialReleaseJobRuntime({ jobRuntime: deps.jobRuntime, profiles: calendarProfiles, refresh: macroCalendarBackend.beaOfficialReleaseRefresh, onLanded: () => releasesLanded() }) : undefined
   const blsScheduleAndValuesScheduler = createBlsScheduleAndValuesScheduler({
@@ -391,7 +393,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     readFredObservationForPeriod,
     fredObservations: () => fredObservations,
     ...(deps.log === undefined ? {} : { log: deps.log }),
-    writeLayer: macroCalendarBackend.writeLayer
+    writeLayer: macroCalendarBackend.writeLayer, reportStartupInventory: macroCalendarBackend.reportStartupWriteRecords
   })
   // Narwhal 日历：装配零件只差三行（构造 / initialize / dispose），细节全在工厂里。
   let narwhalCalendarAssembly: ReturnType<typeof createNarwhalCalendarAssembly> | undefined
@@ -475,7 +477,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   // 装配细节在 `ipc/notificationTestWiring.ts`：这个文件每涨一行都要有人问「为什么必须在这里」。
   registerIntelligenceIpc(register, deps.jobRuntime, intelligenceModule, calendarReminder, createNotificationTestWiring({
     readEnabledCalendarFeeds, readTimeZone: currentReaderTimeZone, getAppLanguage: deps.getAppLanguage
-  }), () => getNotificationRuntime().resolvePushChannels())
+  }), () => getNotificationRuntime().resolvePushChannels(), { ...macroCalendarJobs, ...(deps.log === undefined ? {} : { log: deps.log }) })
   registerIntelligencePublicQueryIpc(register, deps.jobRuntime, intelligenceModule)
   registerIntelligenceSourcesIpc(auditedRegister, deps.jobRuntime, intelligenceModule, { onProfilesChanged: async () => { await zeroXRouterSchedule.syncSchedule(); await narwhalCalendarAssembly.syncSchedule() } })
   registerDashboardSourceConnectionIpc(register, createDashboardSourceConnectionService())
@@ -486,9 +488,8 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     queryMarketCalendarMonth: standardCalendarReader.queryMonth
   }, {
     ...deps,
-    // 时间线的「哪个开盘」也按设置的读者时区换算。
     timeZone: () => currentReaderTimeZone(),
-    requestInitialAnalysis: intelligenceModule.marketAnalysisRuntime.requestInitialAnalysis,
+    requestInitialAnalysis: intelligenceModule.marketAnalysisRuntime.requestInitialAnalysis, readBriefings: (range: Readonly<{ from: string; to: string }>) => readBriefingTimeline(intelligenceModule.dailyBriefingTimelinePorts as never, range), readCalendarBroadcasts: createCalendarBroadcastReader(calendarBroadcasts), retryCalendarBroadcast,
     ...analysisManualEntryWiring(intelligenceModule.marketAnalysisRuntime),
     getAnalysisSettings: intelligenceModule.marketAnalysisRuntime.getSettings,
     updateAnalysisSettings: intelligenceModule.marketAnalysisRuntime.updateSettings
@@ -535,21 +536,19 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   })
   registerMacroEconomicCalendarIpc(auditedRegister, macroCalendarBackend.repository, macroCalendarBackend.manualBlsIcs, macroCalendarProviderSettings, {
     ...macroCalendarBackend,
-    releaseTimeOverrides: macroCalendarBackend.releaseTimeOverrides, releaseTimeOverrideStore: macroCalendarBackend.releaseTimeOverrideStore,
-    valueOverrides: macroCalendarBackend.valueOverrides, valueOverrideStore: macroCalendarBackend.valueOverrideStore
+    calendarBackfill: { database: macroCalendarBackend.storage.database, now: () => new Date(), members: oxDivisionMembers, evidenceTask: createEvidenceTaskRecorder({ database: intelligenceModule.marketAnalysisRuntime.database, workLog: intelligenceModule.marketAnalysisRuntime.repository.workLogStore }), ...(deps.log === undefined ? {} : { log: deps.log }) }
   }, blsEmploymentMvpRefresh, blsScheduleAndLatestValues, macroCalendarBackend.fedFomcRefresh, marketCalendar,
-    { database: macroCalendarBackend.storage.database }, wireMacroCalendarEventInterpretation({ repository: macroCalendarBackend.repository, database: macroCalendarBackend.storage.database, invoke: intelligenceModule.structuredModelInvocation.invoke, jobRuntime: deps.jobRuntime, readLocale: () => deps.getAppLanguage?.() ?? Promise.resolve('zh-CN'), ...(deps.log === undefined ? {} : { log: deps.log }) }), monthLevelProviders, { queryMonth: standardCalendarReader.queryMonth }, deps.log)
+    { database: macroCalendarBackend.storage.database }, wireMacroCalendarEventInterpretation({ repository: macroCalendarBackend.repository, database: macroCalendarBackend.storage.database, invoke: intelligenceModule.structuredModelInvocation.invoke, jobRuntime: deps.jobRuntime, readLocale: () => deps.getAppLanguage?.() ?? Promise.resolve('zh-CN'), readModel: () => intelligenceModule.marketAnalysisRuntime.getSettings(), queryMonth: standardCalendarReader.queryMonth, queryEventByKey: standardCalendarReader.queryEventByKey, ...(deps.log === undefined ? {} : { log: deps.log }), workLogWrites: intelligenceModule.marketAnalysisRuntime.repository.workLogWrites, submitNotification: (request) => getNotificationRuntime().submit(request), partSessions: { ...(deps.findAgentSessionByAutomationRef === undefined ? {} : { findAgentSessionByAutomationRef: deps.findAgentSessionByAutomationRef }), ...(deps.createAgentSession === undefined ? {} : { createAgentSession: deps.createAgentSession }), ...(deps.appendAgentSessionMessages === undefined ? {} : { appendAgentSessionMessages: deps.appendAgentSessionMessages }), ...(deps.log === undefined ? {} : { log: (event: string, fields: Record<string, unknown>) => deps.log?.('info', event, fields) }) } }), monthLevelProviders, { queryMonth: standardCalendarReader.queryMonth }, deps.log, pushUpcomingToPhone)
   // The dashboard's 市场状态 block reads the collected macro series (synthetic dollar, gold) here.
   // Gold's 最新 cell additionally reads the live tick, which is reported beside the stored level and
   // is read by no window: the returns in this snapshot are computed from stored points alone.
   const macroMarketSnapshot = createMacroMarketSnapshotQuery({
     store: intelligenceModule.macroMarket.store, now: Date.now, live: intelligenceModule.macroMarketLive.snapshot
   })
-  registerMacroMarketIpc(register, { snapshot: macroMarketSnapshot.snapshot, readiness: intelligenceModule.macroMarketReadiness })
-  // The 来源状态 strip names each feed separately, so it needs each source's own switch, credential and
-  // last outcome rather than the one line the snapshot carries. Read-only, and it re-parses its own
-  // answer through the public boundary.
-  registerDashboardFeedStatusIpc(register, intelligenceModule.dashboardFeedStatus)
+  // 发帖线一组装配（只读留痕口 / 续单改稿 / 兜底监看），并共用同一个 workLog。
+  wirePostGenerationStack({ workLog: intelligenceModule.marketAnalysisRuntime.repository.workLogStore, jobRuntime: deps.jobRuntime, ...(deps.log === undefined ? {} : { log: deps.log }) })
+  wireAskBotWorkflows({ register: registerAskBotWorkflow, workLog: intelligenceModule.marketAnalysisRuntime.repository.workLogStore, dataDir: getIntelligenceProductDataDir(), log: deps.log, database: intelligenceModule.marketAnalysisRuntime.database, submitNotification: (request) => getNotificationRuntime().submit(request) })
+  registerMacroMarketIpc(register, { snapshot: macroMarketSnapshot.snapshot, readiness: intelligenceModule.macroMarketReadiness }, { feedStatus: intelligenceModule.dashboardFeedStatus, workLog: intelligenceModule.marketAnalysisRuntime.repository.workLogRead, analysisReader: intelligenceModule.marketAnalysisRuntime.repository, macroSeriesStore: intelligenceModule.macroMarket.store, oxDivision: oxDivisionMembers, interpretationCalendarDatabase: macroCalendarBackend.storage.database, channelDispatchDuty: deps.channelDispatchDuty })
   // The same block's rate rows read the daily closes the collector stores: official trading-day
   // closes, so every reading carries its observation date and the `official-daily-close` caveat, and
   // the window each row draws comes from the same points.
@@ -559,7 +558,9 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     // 迁移期兜底：库里还没有这条序列时（刚升级、还没到下一次采集），用 metric 事件的单日读数。
     listMetricEvents: () => intelligenceModule.pipeline.listMetricEvents()
   })
-  registerMacroRatesIpc(register, { snapshot: macroRatesSnapshot.snapshot })
+  // 主进程侧同一条读链 trace：入口与响应前各一行，判「IPC 排队」还是「查询慢」。
+  registerMacroRatesIpc(register, { snapshot: macroRatesSnapshot.snapshot },
+    deps.log === undefined ? {} : { log: deps.log })
   // The daily brief's backfill tool reads those same two stores as of an earlier instant — the stored
   // macro-market points for the dollar and gold, and the stored FRED closes for the two 10-year yields.
   // A projection can only answer from what was already collected; this wiring adds no request.

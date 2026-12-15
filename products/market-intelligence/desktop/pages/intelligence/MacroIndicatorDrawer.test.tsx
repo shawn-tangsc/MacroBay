@@ -1098,7 +1098,7 @@ describe('key-indicator drawer', () => {
     }
   })
 
-  it('keeps the header to a title and one close control — no calendar link', async () => {
+  it('keeps the header to a title, the two approved actions and one close control — no calendar link', async () => {
     host = document.createElement('div')
     document.body.append(host)
     root = createRoot(host)
@@ -1108,8 +1108,12 @@ describe('key-indicator drawer', () => {
     const header = document.body.querySelector('.ant-drawer-header')!
     expect(header.textContent).toContain('关键指标 · 预期变化')
     expect(header.textContent).not.toContain('经济日历')
-    // 页头只剩一个按钮（关闭）；多一个就是又长出了入口。
-    expect(header.querySelectorAll('button')).toHaveLength(1)
+    // 页头只允许「叫辰龙解读」「发到已启用通道」两颗动作（用户 2026-12-07 定）＋ 关闭：
+    // 多出任何第三颗就是又长出了入口。
+    const labels = [...header.querySelectorAll('button')].map(button => button.getAttribute('aria-label'))
+    expect(labels).toHaveLength(3)
+    expect(labels).toContain('叫辰龙解读')
+    expect(labels).toContain('发到已启用通道')
     // Chief 的点名判据：页头里的链接数量必须是 0。
     expect(header.querySelectorAll('a')).toHaveLength(0)
     // `.mk-drawer` 必须真的包住正文——样式选择器写错时这条会红。
@@ -1350,7 +1354,9 @@ describe('the three simplified cards', () => {
 
   /** 倒计时 tag 三档都用强调色：7 天外不是灰，24 小时内才实底反白。 */
   it('colours the countdown tag by how close the release is', async () => {
-    await renderCards(withNextRelease(facts, '2026-12-10T13:30:00.000Z'))
+    // 档位是相对「现在」判的：写死日期会在那天之后自己变红（2026-12-07 就发生过一次）。
+    const far = new Date(Date.now() + 20 * 24 * 60 * 60 * 1_000).toISOString()
+    await renderCards(withNextRelease(facts, far))
     await switchPage(0, 'next')
     const tag = document.body.querySelectorAll('[data-pair]')[0]?.querySelector('.mk-tag')
     expect(tag?.getAttribute('data-tier')).toBe('far')
@@ -1602,10 +1608,28 @@ describe('expectation curve inside the drawer', () => {
     expect(plot.querySelector('rect[fill="url(#mk-g-blue)"]')).toBeNull()
   })
 
-  it('says there is no history instead of printing +0.0bp', async () => {
+  it('says the market just opened instead of printing +0.0bp', async () => {
     const { expectationChange24hBp: _dropped, ...withoutChange } = withSeries.probability!
     await render({ ...withSeries, probability: withoutChange })
-    expect(document.body.querySelector('.mk-sec__d')?.textContent).toBe('无历史可比')
+    // 两点＝这一场盘口刚开市（界面设计 2026-12-10 签字的文案）；不是 +0.0bp，也不再是「无历史可比」。
+    expect(document.body.querySelector('.mk-sec__d')?.textContent).toBe('这一场盘口刚开市，还没有可比的历史')
+  })
+
+  it('says nothing about a comparison when the series already shows the history', async () => {
+    // 三点以上、只是够不到 24 小时：曲线自己就把这段历史画出来了，再写「无历史可比」是自相矛盾。
+    const { expectationChange24hBp: _dropped, ...withoutChange } = withSeries.probability!
+    await render({
+      ...withSeries,
+      probability: {
+        ...withoutChange,
+        series: [
+          { at: '2026-10-30T00:00:00.000Z', values: early },
+          { at: '2026-11-06T12:00:00.000Z', values: early },
+          { at: '2026-11-12T23:00:00.000Z', values: late }
+        ]
+      }
+    })
+    expect(document.body.querySelector('.mk-sec__d')).toBeNull()
   })
 
   it('turns an unreadable read into the error state with one retry action, and draws no curve', async () => {

@@ -1,5 +1,5 @@
 import type { MacroMarketPoint, MacroMarketStore } from '../macro-market/macroMarketStore'
-import { macroMarketRatesSeries } from '../macro-market/macroMarketSeries'
+import { macroMarketDailySeries, macroMarketRatesSeries } from '../macro-market/macroMarketSeries'
 import { readFredObservations } from '../adapters/metricParsers/fredRatesLiquidityParser'
 
 /**
@@ -22,7 +22,12 @@ import { readFredObservations } from '../adapters/metricParsers/fredRatesLiquidi
  */
 export const fredRatesHistorySourceId = 'fred-rates-liquidity'
 
-const seriesByProviderId = new Map<string, string>(Object.entries(macroMarketRatesSeries))
+const seriesByProviderId = new Map<string, string>([
+  ...Object.entries(macroMarketRatesSeries),
+  // 日频非曲线读数（信用利差 / 波动率 / 日元 / 逆回购）走同一条历史路：同样是「一天一个收盘价」，
+  // 另开一条写入路径就会有两套缺值规则。映射表在上游一处定义。
+  ...Object.entries(macroMarketDailySeries)
+])
 
 export function fredRatesHistoryPoints(input: Readonly<{
   payload: unknown

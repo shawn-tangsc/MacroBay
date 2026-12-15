@@ -128,12 +128,18 @@ describe('analysisRunService', () => {
       updateRunStatus, enqueueRun: vi.fn(), appendTriggerLedger: vi.fn()
     }
     const service = createAnalysisRunService({ repository: repository as never, now: () => '2026-09-27T00:20:00.000Z', idFactory: () => 'mi-ar-unused' })
+    // 2026-12-02：这条「新闻触发的组里、非 news 运行一律退休」的规则已删——用户恢复了自动舆情
+    // 分析，那些运行本来就是 `analysisKind: 'market'`，这条规则退休的正是它该跑的。快照里现在
+    // 确有那条新闻，重放不再是「读不到新闻的市场分析」。
     expect(service.recover()).toEqual({
       failed: [],
-      stale: ['mi-ar-legacy-news'],
-      dispatch: [{ analysisRunId: 'mi-ar-news-run', eventGroupId: group.id }]
+      stale: [],
+      dispatch: [
+        { analysisRunId: 'mi-ar-legacy-news', eventGroupId: group.id },
+        { analysisRunId: 'mi-ar-news-run', eventGroupId: group.id }
+      ]
     })
-    expect(updateRunStatus).toHaveBeenCalledWith(expect.objectContaining({ id: 'mi-ar-legacy-news', status: 'stale', failureCode: 'news-trigger-retired' }))
+    expect(updateRunStatus).not.toHaveBeenCalledWith(expect.objectContaining({ failureCode: 'news-trigger-retired' }))
     expect(updateRunStatus).not.toHaveBeenCalledWith(expect.objectContaining({ id: 'mi-ar-news-run' }))
     // 新闻组不补市场运行。
     expect(repository.enqueueRun).not.toHaveBeenCalled()
@@ -163,3 +169,20 @@ function makeSnapshot(id: string, eventGroupId: string, createdAt: string, snaps
 function makeRun(id: string, eventGroupId: string, snapshotId: string, snapshotHash: string): AnalysisRun {
   return { id, schemaVersion: 1, analysisKind: 'market', eventGroupId, snapshotId, snapshotHash, analysisPhase: 'initial', triggerKey: 'macro.actual.first-confirmed', idempotencyKey: id, status: 'queued', attempt: 1, retryOfRunId: null, modelProviderId: null, modelId: null, validationMode: null, policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1', promptVersion: 'market-analysis-v1', skillVersion: 'market-analysis-v1', outputSchemaVersion: 1, jobRunId: null, traceId: null, failureCode: null, failureDetailCode: null, queuedAt: asOf, startedAt: null, completedAt: null }
 }
+
+/**
+ * 重跑身份（用户 2026-12-09）：这一条是「重跑哪一条」而不是普通新跑。
+ * 没传就保持首跑语义（null / 1）——既有调用一字不变。
+ */
+it('writes who this run is a retry of, and which attempt it is, when the caller says so', () => {
+  const enqueueRun = vi.fn((run: Record<string, unknown>) => ({ created: true, run }))
+  const service = createAnalysisRunService({ repository: { enqueueRun } as never, now: () => asOf, idFactory: () => 'mi-ar-2' })
+  service.enqueue({
+    analysisKind: 'market', eventGroupId: 'mi-eg-1', snapshotId: 'mi-es-1', snapshotHash: 'h',
+    analysisPhase: 'correction', triggerKey: 'manual.refresh', retryOfRunId: 'mi-ar-1', attempt: 2
+  })
+  expect(enqueueRun.mock.calls[0]![0]).toMatchObject({ retryOfRunId: 'mi-ar-1', attempt: 2 })
+  // 不传时仍是首跑语义。
+  service.enqueue({ analysisKind: 'market', eventGroupId: 'mi-eg-1', snapshotId: 'mi-es-1', snapshotHash: 'h', analysisPhase: 'initial', triggerKey: 'calendar.refresh' })
+  expect(enqueueRun.mock.calls[1]![0]).toMatchObject({ retryOfRunId: null, attempt: 1 })
+})

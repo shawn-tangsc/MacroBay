@@ -57,6 +57,17 @@ export const analysisValidationRules = Object.freeze({
    */
   directionNotAllowed: 'analysis-direction-not-allowed',
   /**
+   * 读者可见正文里出现了 HTML 标签（用户 2026-12-05：正文里冒出 `<details><summary>` 字样）。
+   *
+   * 折叠是界面的事：渲染层用 `CollapsibleGroup` 按标题生成，调用方（模型也一样）不许写
+   * `<details>`。这条只认标签形状，不读句子——它挡的是「模型在替界面排版」这一件事。
+   */
+  markupInBody: 'analysis-markup-in-body',
+  /** 读者可见正文里出现了原始机器时刻（`12-04T00:00Z`）：时刻该由界面统一格式化。 */
+  rawInstantInBody: 'analysis-raw-instant-in-body',
+  /** 读者可见正文里出现了内部原因码：码该被翻成人话（「这次没拿到」），不该出现在正文。 */
+  internalCodeInBody: 'analysis-internal-code-in-body',
+  /**
    * The snapshot carries key sentiment, but the conclusion cites none of it.
    *
    * The list is appended on purpose: a conclusion that ignores it cannot be said to have weighed

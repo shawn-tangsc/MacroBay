@@ -14,6 +14,7 @@ import { createMacroCalendarReleaseTimeOverrideCache, createMacroCalendarRelease
 import { createMacroCalendarValueOverrideCache, createMacroCalendarValueOverrideJsonStorage, createMacroCalendarValueOverrideStore } from './macroCalendarValueOverrideStore'
 import { createMacroCalendarRepository } from './macroCalendarRepository'
 import { inspectCalendarValueRevisions } from './marketCalendarValueRevisionAudit'
+import { createCalendarValueRevisionInventoryStateStore } from './macroCalendarValueRevisionInventoryState'
 import { auditStandardWriteRecords, calendarStandardWriterVisibility, createCalendarStandardWriteLayer,
   createJsonFileCalendarStandardWriteStorage, migrateLegacyWriteFailures, seedStandardWriteRecords }
   from './calendarStandardWriteLayer'
@@ -52,6 +53,12 @@ export function createMacroCalendarScheduleBackend(input: {
 }) {
   const profiles = input.profiles ?? createMacroCalendarProviderProfileStore(createMacroCalendarProviderProfileJsonStorage(join(input.dataDir, 'macro-calendar-provider-profiles.json')))
   const healthStore = createMacroCalendarProviderHealthStore(createMacroCalendarProviderHealthJsonStorage(join(input.dataDir, 'macro-calendar-provider-health.json')))
+  /**
+   * 值修订表清点的水位（Chief 2026-12-10）：177 万行的整表 count 每次启动两秒多，而它只是一句账。
+   * 记下上次的条数与最近一条时刻，下次只数水位之后的新行。
+   */
+  const revisionInventoryState = createCalendarValueRevisionInventoryStateStore(
+    join(input.dataDir, 'macro-calendar-value-revisions-inventory.json'))
   /**
    * **写入层**（用户 2026-11-19 / 架构师裁决）：写库结果独立成层，与采集健康正交。
    * 成功也建记录——「行存在 ⇒ 一定有写入记录」这条自证守卫的前提。
@@ -126,7 +133,20 @@ export function createMacroCalendarScheduleBackend(input: {
       async collectAndPersistSchedule(run: Parameters<typeof scheduleWorkflow.collectAndPersistSchedule>[0]) {
         const result = await scheduleWorkflow.collectAndPersistSchedule(run)
         if (result.state === 'persisted' && result.descriptorId === 'macro-calendar-fed-schedule' && fedFomcDecisionRefresh) {
-          try { await fedFomcDecisionRefresh.refresh({ detectedAt: run.detectedAt, runId: run.runId }, run.signal) } catch { /* Schedule health is independent of optional FOMC value refresh. */ }
+          try {
+            const outcome = await fedFomcDecisionRefresh.refresh({ detectedAt: run.detectedAt, runId: run.runId }, run.signal)
+            // **「没值」要说出是哪一种**（用户 2026-12-10「利率都发布了，辰龙的分析呢」）：日程采集成功
+            // 不等于决议落了值。这一跳以前整块 catch 吞掉，真库里只剩 `backfilling`，事后分不出是源没给
+            // 还是我们坏了；现在按闭集码记一行，诊断读这一行就够。
+            if (outcome.state === 'unavailable') {
+              input.log?.('warn', 'macro-calendar.fed-fomc-decision.no-value', {
+                reasonCode: outcome.reasonCode, detectedAt: run.detectedAt, runId: run.runId })
+            }
+          } catch (error) {
+            // 日程健康与这条可选值刷新正交：决议取不到不改日程采集的结论，但必须留痕。
+            input.log?.('warn', 'macro-calendar.fed-fomc-decision.refresh-threw', {
+              message: error instanceof Error ? error.message : String(error), runId: run.runId })
+          }
         }
         return result
       }
@@ -136,26 +156,35 @@ export function createMacroCalendarScheduleBackend(input: {
      * 只读事件表拿「每个写入方的行数与最近写入时刻」，**不改事件表任何一行**；
      * 缺记录才补，已有记录（bls 那条真实记录）不覆盖。
      */
-    try {
-      const writerRows = storage.database.prepare(`select source_provider_id as writerId,
-          count(*) as rowCount, max(observed_at) as lastSuccessAt
-        from mi_calendar_events group by source_provider_id`).all() as Array<
-        { writerId: string; rowCount: number; lastSuccessAt: string | null }>
-      const seeded = seedStandardWriteRecords({ writeLayer, rows: writerRows })
-      const audit = auditStandardWriteRecords({ writeLayer, rows: writerRows })
-      if (seeded > 0 || audit.unknownWriterIds.length > 0 || audit.missingRecords.length > 0) {
-        input.log?.('warn', 'macro-calendar.standard-write-records', {
-          seeded, unknownWriterIds: audit.unknownWriterIds, missingRecords: audit.missingRecords
+    const reportStartupWriteRecords = (): void => {
+      try {
+        const writerRows = storage.database.prepare(`select source_provider_id as writerId,
+            count(*) as rowCount, max(observed_at) as lastSuccessAt
+          from mi_calendar_events group by source_provider_id`).all() as Array<
+          { writerId: string; rowCount: number; lastSuccessAt: string | null }>
+        const seeded = seedStandardWriteRecords({ writeLayer, rows: writerRows })
+        const audit = auditStandardWriteRecords({ writeLayer, rows: writerRows })
+        if (seeded > 0 || audit.unknownWriterIds.length > 0 || audit.missingRecords.length > 0) {
+          input.log?.('warn', 'macro-calendar.standard-write-records', {
+            seeded, unknownWriterIds: audit.unknownWriterIds, missingRecords: audit.missingRecords
+          })
+        }
+        /**
+         * **盘点第 7 项**（用户 2026-11-20）：值修订表随每次改值增长，必须可见——
+         * 条数 + 最近一条 `observed_at`。否则半年后没人知道它多大、什么时候开始不写。
+         */
+        const startedAt = Date.now()
+        const previous = revisionInventoryState.read()
+        const revisions = inspectCalendarValueRevisions(storage.database,
+          previous === undefined ? {} : { previous })
+        revisionInventoryState.write({ rows: revisions.rows, latestObservedAt: revisions.latestObservedAt })
+        input.log?.('info', 'macro-calendar.value-revisions-inventory', {
+          rows: revisions.rows, newRows: revisions.newRows, latestObservedAt: revisions.latestObservedAt,
+          mode: revisions.mode, ...(revisions.since === null ? {} : { since: revisions.since }),
+          durationMs: Date.now() - startedAt
         })
-      }
-      /**
-       * **盘点第 7 项**（用户 2026-11-20）：值修订表随每次改值增长，必须可见——
-       * 条数 + 最近一条 `observed_at`。否则半年后没人知道它多大、什么时候开始不写。
-       */
-      const revisions = inspectCalendarValueRevisions(storage.database)
-      input.log?.('info', 'macro-calendar.value-revisions-inventory',
-        { rows: revisions.rows, latestObservedAt: revisions.latestObservedAt })
-    } catch { /* 补种不影响启动：读不到就下次再来，日志由上层采集失败体现。 */ }
+      } catch { /* 补种不影响启动：读不到就下次再来，日志由上层采集失败体现。 */ }
+    }
     const health = createMacroCalendarScheduleHealthService({ workflow, health: healthStore,
       ...(input.log === undefined ? {} : { log: input.log }) })
     const manualBlsIcs = createManualBlsIcsImportService({ evidence, repository, now: () => new Date().toISOString() })
@@ -171,7 +200,9 @@ export function createMacroCalendarScheduleBackend(input: {
       return safeConnection(() => testProvider(providerId))
     }
     let disposed = false
-    return { profiles, healthStore, writeLayer, repository, storage, rawRecords: input.rawRecords, health, manualBlsIcs, fedFomcRefresh, beaOfficialReleaseRefresh, blsEmploymentSchedule, releaseTimeOverrideStore, releaseTimeOverrides, valueOverrideStore, valueOverrides, testProviderConnection, dispose: () => { if (disposed) return; disposed = true; storage.close() } }
+    return { profiles, healthStore, writeLayer, repository, storage, rawRecords: input.rawRecords,
+      /** 启动期「补种 + 值修订盘点」：由 `startCalendarStandardRows` 挂在首帧门之后调（真库 9.6 秒）。 */
+      reportStartupWriteRecords, health, manualBlsIcs, fedFomcRefresh, beaOfficialReleaseRefresh, blsEmploymentSchedule, releaseTimeOverrideStore, releaseTimeOverrides, valueOverrideStore, valueOverrides, testProviderConnection, dispose: () => { if (disposed) return; disposed = true; storage.close() } }
   } catch (error) {
     storage.close()
     throw error

@@ -12,6 +12,7 @@ import { createMacroMarketStore, macroMarketStoragePolicy, type MacroMarketStore
 import { createRealMarketApiDxyRuntime, type RealMarketApiDxyRuntime } from './realMarketApiDxyRuntime'
 import { realMarketApiPolicy } from './realMarketApiPolicy'
 import { isPermanentRefusal, notifySourceRefusal } from './sourceRefusalNotifier'
+import { createSourceRefusalRegistry } from './sourceRefusalRegistry'
 
 type Profile = Readonly<{ credentialRef?: string | null; enabled?: boolean }>
 type Credential = Readonly<{ apiKey?: string }>
@@ -114,7 +115,9 @@ export function createMacroMarketRuntime(deps: Readonly<{
       const symbols = result.failures.filter(failure => isPermanentRefusal(failure.failureCode)).map(failure => failure.symbolCode)
       if (symbols.length === 0) return
       void notifySourceRefusal(deps.submitNotification,
-        { sourceId: realMarketApiPolicy.sourceId, symbols }, new Date((deps.now ?? Date.now)()).toISOString())
+        { sourceId: realMarketApiPolicy.sourceId, symbols }, new Date((deps.now ?? Date.now)()).toISOString(),
+        // 两个运行期共用一份被拒清单：跨资产指数那条腿报的 USTEC 也要进同一条正文。
+        createSourceRefusalRegistry(store))
     }
   })
   registerMacroMarketJob(deps.jobRuntime, run)

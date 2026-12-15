@@ -1,52 +1,65 @@
-import type { StructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
+import { buildNewsSentimentRecord } from './newsSentimentRecordBuilder'
+import { newsScoringMaterialRowsOf } from './newsSentimentMaterialRows'
 import type { ProviderState } from '@platform/ai/providers/modelProviderTypes'
 import type { ModelDefaultsSettings } from '@platform/settings/schema/appSettings'
-
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
+import { triggerNewsSentimentAnalysis } from './newsSentimentAutoAnalysisReader'
+import { bodyGateFor } from './newsSentimentBodyGate'
+import { createModelHealthTracker } from './newsSentimentModelHealth'
+import type { NewsSentimentNotificationPort } from './newsSentimentNotificationPort'
 import {
   NEWS_SENTIMENT_CAVEATS,
-  NEWS_SENTIMENT_PROMPT_VERSION,
   NEWS_SENTIMENT_SOURCE_IDS,
   OKX_SENTIMENT_ANN_TYPES,
   type NewsSentimentJudgment,
   type NewsSentimentRecord
 } from '../schema/newsSentiment'
-import { buildNewsSentimentMessages, parseNewsPolarityModelOutput } from './newsSentimentModel'
-import { scoreNewsWithRules } from './newsSentimentRules'
+import {
+  NEWS_SENTIMENT_FIELD_PROMPT_VERSION,
+  createNewsSentimentItemJudge,
+  type NewsSentimentInvoke,
+  type NewsSentimentInvokeText
+} from './newsSentimentItemJudge'
+import { logNewsSentimentScoring, logNewsSentimentScoringRound } from './newsSentimentScoringLog'
+import { isUsableChineseTitle } from './newsTitleLanguage'
 import { isAdmittedNewsItem } from './newsSentimentAdmission'
-import { storyKeyOf, utcDayBucket, type StoryKeyCandidate } from './newsSentimentStoryKey'
-import { createNewsSentimentAlertOutlet } from './newsSentimentAlertOutlet'
-import type { NewsSentimentAlertDeliverResult } from './newsSentimentAlertOutlet'
-import { buildSentimentAlertRequest } from './newsSentimentAlertRequest'
-import { createNewsPushThresholdStore } from './newsPushThresholdStore'
-import { createNewsPushLedgerStore } from './newsPushLedgerStore'
+import { storyKeyOf } from './newsSentimentStoryKey'
+import { createNewsStoryPeerReader } from './newsStoryPeerReader'
+import { newsBudgetLimits } from '../../../contracts/newsBudgetLimits'
 import { isNewsArrivalWorthNotifying, notifyNewsArrival } from './newsArrivalNotice'
 
-export { newsPushLedgerPolicy } from './newsPushLedgerStore'
-import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../../../contracts/notificationEventKeys'
 import { getIntelligenceSourceDefinition } from '../application/sourceCatalog'
 import type {
-  NotificationSubmitOutcome,
-  NotificationSubmitRequest
 } from '@platform/notifications/contracts/notificationContracts'
 import { resolveNewsSentimentModel } from './newsSentimentSettings'
-import type { NewsSentimentTierThreshold } from '../../../contracts/newsSentimentTiers'
 import type { NewsSentimentSettingsStore } from './newsSentimentSettingsStore'
 import type { NewsSentimentStore } from './newsSentimentStore'
 
-export type NewsSentimentInvoke = StructuredModelInvocationService['invoke']
+export { NEWS_SENTIMENT_FIELD_PROMPT_VERSION } from './newsSentimentItemJudge'
+export type { NewsSentimentInvoke, NewsSentimentInvokeText } from './newsSentimentItemJudge'
 
 export type NewsSentimentScoringResult = Readonly<{
   processed: number
   model: number
+  /** 保留给旧调用方，**恒 0**（规则引擎 2026-12-07 退役，评分只认模型）。 */
   rules: number
   skipped: number
   failed: number
   /**
-   * 这一轮**没有判出来**的条数：模型没给出答案、规则也没命中。它们**不写判定行**（2026-11-18 修：
-   * 没命中不等于判成中性/低），下一轮会被重新捡起。写进运行日志，读者与排查都看得到「有几条没判」。
+   * 这一轮**没有判出来**的条数：模型没给出答案（没有规则兜底）。它们**不写判定行**，
+   * 下一轮会被重新捡起。写进运行日志，读者与排查都看得到「有几条没判」。
    */
   unjudged: number
+  /** 未评分原因计数（`model-unavailable` / `model-invalid-output` / `model-budget-exhausted` / `model-degraded` / `model-off`）。 */
+  unscored: Readonly<Record<string, number>>
+  /** 「升级给申猴」的计数（正文没抓到就直接升级）：它不是评不了，是换有工具的那层去取正文。 */
+  escalated: Readonly<Record<string, number>>
+  /**
+   * 连续多少轮「一条都没评且原因全是模型不可用」，以及这一轮序列的起点。
+   * 单轮只能看到「这一轮没评」；「连续 3 轮」才是偶发与持续的分界（2026-12-11）。
+   */
+  consecutiveUnavailableRounds: number
+  unavailableSince?: string
   /** Model calls spent by this run, retries included — the same allowance the pass is capped by. */
   modelCalls: number
   /**
@@ -57,8 +70,6 @@ export type NewsSentimentScoringResult = Readonly<{
    */
 }>
 
-/** 154 §7.1：单条失败重试 1 次（一次调用 + 一次重试）。 */
-const MAX_ATTEMPTS_PER_ITEM = 2
 /** 154 §7.1：连续 3 条没拿到模型判断，本轮余下条目不再调用模型。 */
 const CONSECUTIVE_FAILURES_BEFORE_FALLBACK = 3
 
@@ -68,77 +79,25 @@ const CONSECUTIVE_FAILURES_BEFORE_FALLBACK = 3
  */
 export function createNewsSentimentScoringService(deps: {
   pipeline: Pick<IntelligencePipeline, 'listItems'>
-  store: Pick<NewsSentimentStore, 'getLatestSentiment' | 'getDocument' | 'upsertSentiment' | 'listLatestSentiment'>
+  store: Pick<NewsSentimentStore, 'getLatestSentiment' | 'getDocument' | 'upsertSentiment' | 'listLatestSentiment' | 'escalations' | 'modelHealth'>
   settingsStore: Pick<NewsSentimentSettingsStore, 'getSettings'>
   getProviderState?: () => Promise<ProviderState>
   getModelDefaults?: () => Promise<ModelDefaultsSettings>
   invoke: NewsSentimentInvoke
+  /** 纯文本调用口：**有它就换四问字段流**，没有就留在旧 JSON 分支（切换当天要能回退）。 */
+  invokeText?: NewsSentimentInvokeText
+  /** 语言唯一来源：通用设置的界面语言（`getAppLanguage()`）。缺省按中文界面。 */
+  getAppLanguage?: () => Promise<'zh-CN' | 'en-US'>
   now: () => string
   maxPerRun?: number
-  /**
-   * 平台的通知提交入口（尺寸一致的两条出口共用它）：阈值推送与「新抓到的舆情」桌面提醒。
-   * 给了它，每条判断落库之后各自过自己的闸；没给就一条都不推（默认关）。
-   *
-   * 它**不影响评分**：通知那边抖一下不该让这一轮评分算失败，所以异常在出口里吞掉。
-   */
-  notificationDelivery?: {
-    ledgerPath: string
-    submit: (request: NotificationSubmitRequest) => Promise<NotificationSubmitOutcome>
-    /** 读者设的强度门槛存在这个文件里（与账本同目录）；缺省「中」。 */
-    thresholdFilePath?: string
-    /** 读者时区（设置里那个）：桌面通知正文里的时刻按它写。 */
-    timeZone?: () => string
-  }
+  /** 平台通知口（阈值推送 + 桌面提醒共用）：见 `newsSentimentNotificationPort`。 */
+  notificationDelivery?: NewsSentimentNotificationPort
+  /** 素材表写入口（用户 2026-12-13）：一次评分把解析结果按字段写行；写失败只记诊断。 */
+  recordNewsMaterials?: (rows: readonly import('../../../contracts/newsMaterialFields').NewsMaterialRow[]) => void
 }) {
-  /**
-   * 判定点。`eventTypeId` 必须出现在 `submit(...)` 的实参里：生产者门禁认的是「提交那一刻的
-   * 实参」，藏在别的函数的载荷里会被记成无法判定，等于给「已经接好了」发假证书。
-   */
-  // 门槛是推送判定的输入，闸门本身是纯函数、不读设置：读在这里做一次，把值传进去。
-  // 没给路径（测试里的轻量装配）就不落盘，判定按缺省「中」——不临时造一个文件出来当存储。
-  const pushThresholdStore = deps.notificationDelivery?.thresholdFilePath
-    ? createNewsPushThresholdStore(deps.notificationDelivery.thresholdFilePath)
-    : undefined
-  const alertOutlet = deps.notificationDelivery
-    ? createNewsSentimentAlertOutlet({
-        ledger: createNewsPushLedgerStore(deps.notificationDelivery.ledgerPath),
-        // 回执：这一段以前把 `submit` 的返回值丢掉，于是「被拒」与「发出去了」在账本上长得一样
-        // （2026-12-01 事故）。现在把平台的原话原样交回去，**状态判定不在这里做**——
-        // 「合并算不算收到」只有一个地方决定（`newsSentimentAlertOutlet` 的 `ledgerWriteOf`）。
-        deliver: async (alert): Promise<NewsSentimentAlertDeliverResult> => {
-          const request = buildSentimentAlertRequest(alert)
-          // 正文三段不齐（缺来源名 / 原文地址）就不提交。这不是「推过了」，是这次发不出去。
-          if (!request) return { kind: 'not-delivered', reasonCode: 'alert-payload-incomplete' }
-          const outcome = await deps.notificationDelivery!.submit({
-            eventTypeId: MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.sentimentAlert,
-            ...request
-          })
-          // 平台的五种去向翻成**回执**——不是「它收了」，而是「通道到底怎么答的」。
-          // 只有通道回执 `sent-accepted` 能算推过；合并 / 折叠 / 让渡都没有投递给读者，
-          // 但平台已处理，重试也没有第二条，所以由出口记成 `failed` 的终态（契约 §账本三态）。
-          switch (outcome.kind) {
-            case 'accepted': {
-              const push = outcome.delivery?.push?.state
-              if (push === 'sent-accepted') return { kind: 'sent' }
-              // 发出去了但没回执：可能已到，重试就是发两遍——交出口记终态。
-              if (push === 'sent-unconfirmed') return { kind: 'unknown' }
-              // 通道失败 / 被免打扰压掉 / 没排上手机档：都没到读者手里，可重试。
-              return { kind: 'not-delivered', reasonCode: push === undefined ? 'submit-push-not-attempted' : 'submit-not-delivered' }
-            }
-            case 'rejected':
-              return { kind: 'not-delivered', reasonCode: `submit-${outcome.reason}` }
-            case 'merged':
-              return { kind: 'merged' }
-            case 'collapsed':
-              return { kind: 'collapsed' }
-            case 'delegated':
-              return { kind: 'delegated' }
-          }
-        },
-        now: deps.now,
-        threshold: () => pushThresholdStore?.read().pushThreshold ?? 'medium'
-      })
-    : undefined
+  /** 连续失败轮数与首次失败时刻：模型健康是评分自己的账，与已退役的推送链无关。 */
+  const modelHealth = createModelHealthTracker()
+
   /**
    * 同一进程内「试过、但没判出来」的条目（模型没给答案、规则也没命中）。
    *
@@ -148,15 +107,6 @@ export function createNewsSentimentScoringService(deps: {
    */
   const attemptedUnjudged = new Set<string>()
   return {
-    /** 页面对「强度门槛」的读写入口：与判定读的是同一份存储。没给路径时没有这一项。 */
-    ...(pushThresholdStore === undefined ? {} : { pushThreshold: pushThresholdStore }),
-    /**
-     * 只读取当前门槛档，与 `threshold:` 那个闭包读**同一个实例**（同一份文件、同一个刷新时机）。
-     * 「通知测试」按钮用它挑样例：门槛一改，样例跟着改。没接存储时回 `'medium'`——与判定缺省一致，
-     * 不另造一个 store。
-     */
-    readPushThreshold: (): NewsSentimentTierThreshold =>
-      pushThresholdStore?.read().pushThreshold ?? 'medium',
     async scoreItems(input: {
       itemIds?: string[]
       limit?: number
@@ -181,19 +131,17 @@ export function createNewsSentimentScoringService(deps: {
 
       const admitted = deps.pipeline.listItems().filter(isAdmittedNewsItem)
       const requestedIds = input.itemIds?.length ? new Set(input.itemIds) : undefined
-      // One number for the whole pass: how many items it may judge is also how many model calls it
-      // may spend, and a retry is spent from the same allowance. A second counter would drift from
-      // this one the day either changes (the lesson of the analysis budget).
-      const runBudget = Math.max(1, input.limit ?? deps.maxPerRun ?? 20)
+      // **没有任何额度**（用户 2026-12-13 第二次明确）：不再有「一轮只评 N 条」的上限。
+      // 只剩「调用方显式点名要评哪些/限制条数」这一种——那是读者的动作，不是配额。
+      const explicitLimit = input.limit ?? deps.maxPerRun
+      const runBudget = explicitLimit === undefined ? Number.POSITIVE_INFINITY : Math.max(1, explicitLimit)
       const candidates = admitted
         .filter((item) => !requestedIds || requestedIds.has(item.itemId))
         // 有没有旧判定在写之前就要知道：**第一次判定**才算「来了条新闻」，后补/重跑都不补发。
         .map((item) => ({ item, earlier: deps.store.getLatestSentiment(item.itemId, deps.now()) }))
         .filter((entry) => !isCurrent(entry.earlier, useModel, modelRef))
         .sort((left, right) => {
-          // 饿死控制（2026-11-18）：一条试过但没判出来的条目如果一直排在最前，模型整轮失败时
-          // 每一轮都只重试同样那 20 条，老条目永远排不到。同一进程内把它们排到候选末尾，
-          // 让轮次继续往前走；进程重启即清空（多试一次，代价可接受）。
+          // 饿死控制：试过没判出来的排到末尾，进程重启即清空（多试一次，代价可接受）。
           const leftStuck = attemptedUnjudged.has(left.item.itemId)
           const rightStuck = attemptedUnjudged.has(right.item.itemId)
           if (leftStuck !== rightStuck) return leftStuck ? 1 : -1
@@ -204,70 +152,27 @@ export function createNewsSentimentScoringService(deps: {
 
       let processed = 0
       let modelCount = 0
-      let rulesCount = 0
       let skipped = 0
       let failed = 0
       let unjudged = 0
       let modelCalls = 0
+      /** 未评分原因计数：`unscored:<原因>` 是这一轮的事实，不是静默跳过。 */
+      const unscored: Record<string, number> = {}
+      /** 「升级给申猴」的计数：与 `unscored` 分开——它不是评不了，是该换有工具的那一层去取正文。 */
+      const escalated: Record<string, number> = {}
+      const countUnscored = (reason: string): void => { unscored[reason] = (unscored[reason] ?? 0) + 1 }
       // 154 §7.1: three judgments in a row without a model answer means this run stops paying for one.
       let consecutiveModelFailures = 0
-
-      /**
-       * One model attempt. `'invalid'` means the model answered but broke the contract; `'failed'`
-       * is the transient kind the caller is allowed to retry once.
-       */
-      const invokeOnce = async (
-        target: { itemId: string; sourceId: string; publishedAt: string; title: string },
-        body: string,
-        providerId: string,
-        modelId: string
-      ): Promise<NewsSentimentJudgment | 'invalid' | 'failed'> => {
-        try {
-          const result = await deps.invoke<NewsSentimentJudgment | null>({
-            taskId: `market-intelligence.news-sentiment:${target.itemId}`,
-            providerId,
-            modelId,
-            messages: buildNewsSentimentMessages({
-              sourceName: target.sourceId,
-              publishedAt: target.publishedAt,
-              title: target.title,
-              body
-            }),
-            parse: (raw) => {
-              const parsed = parseNewsPolarityModelOutput(raw, body)
-              return parsed.ok ? parsed.value : null
-            },
-            timeoutMs: 30_000
-          })
-          if (!result.ok) return 'failed'
-          return result.output ?? 'invalid'
-        } catch {
-          return 'failed'
-        }
-      }
 
       /**
        * 同一个 UTC 日里已经有判断的条目：归并键的「同一天同一簇」要靠它们才成立。
        * 按日缓存，一轮 pass 里同一天的 20 条只读一次库；本轮新落库的条目也追加进来，
        * 否则同一批里两条讲同一件事的新闻会各拿自己的键（漏并）。
        */
-      const dayPeers = new Map<string, StoryKeyCandidate[]>()
-      const readPeers = (publishedAt: string): StoryKeyCandidate[] => {
-        const day = utcDayBucket(publishedAt)
-        if (!day) return []
-        const cached = dayPeers.get(day)
-        if (cached) return cached
-        const peers = deps.store
-          .listLatestSentiment({ from: `${day}T00:00:00.000Z`, to: `${day}T23:59:59.999Z`, limit: 500 })
-          .map((row) => ({
-            itemId: row.itemId,
-            publishedAt: row.publishedAt,
-            entities: row.entities ?? [],
-            ...(row.storyKey ? { storyKey: row.storyKey } : {})
-          }))
-        dayPeers.set(day, peers)
-        return peers
-      }
+      // peers（库 + 本轮）在 `newsStoryPeerReader` 里：这个文件贴着 500 行门禁，且那块职责自洽。
+      const storyPeers = createNewsStoryPeerReader({
+        listLatestSentiment: (input) => deps.store.listLatestSentiment(input)
+      })
 
       /**
        * 桌面提醒的到达判据（R40 §5 的三道门槛，缺一不发）：
@@ -276,6 +181,30 @@ export function createNewsSentimentScoringService(deps: {
        * C 源级首次——`suppressArrivalNotices` 由采集侧按「这个源之前库内 0 条」给出，整轮不发。
        * 另加一条：这条**以前没有任何判定**（后补的判定不补发）。
        */
+      // 语言只在评分这一刻读一次（通用设置），写进记录；显示按记录判。
+      const language: 'zh-CN' | 'en-US' = await (deps.getAppLanguage?.() ?? Promise.resolve('zh-CN' as const))
+      const providerHost = (() => {
+        const state = providerState
+        const provider = state?.providers?.find((entry) => entry.id === model.providerId)
+        if (!provider?.baseUrl) return undefined
+        try { return new URL(provider.baseUrl).host } catch { return undefined }
+      })()
+      const host = providerHost
+
+      const itemJudge = createNewsSentimentItemJudge({
+        invoke: deps.invoke,
+        ...(deps.invokeText === undefined ? {} : { invokeText: deps.invokeText }),
+        language,
+        ...(host === undefined ? {} : { host }),
+        takeCall: () => {
+          // 额度类拒绝已取消：这里只数调用次数做日志，不再挡任何人。
+          if (Number.isFinite(runBudget) && modelCalls >= runBudget) return false
+          modelCalls += 1
+          return true
+        },
+        log: logNewsSentimentScoring
+      })
+
       const arrivalIds = input.itemIds?.length ? new Set(input.itemIds) : undefined
       const arrivalNoticesAllowed = arrivalIds !== undefined && input.rebuild !== true && input.suppressArrivalNotices !== true
 
@@ -284,164 +213,207 @@ export function createNewsSentimentScoringService(deps: {
           failed += 1
           continue
         }
-        const document = deps.store.getDocument(item.itemId)
-        const hasBody = document?.state === 'available' && Boolean(document.bodyText)
-        const body = hasBody ? document!.bodyText! : `${item.title}\n${item.summary ?? ''}`
-        const bodyCaveats = hasBody ? [] : [NEWS_SENTIMENT_CAVEATS.bodyLimited]
-
-        let judgment: NewsSentimentJudgment | undefined
-        let engine: NewsSentimentRecord['engine']
-        let modelRefUsed: string | undefined
-        let promptVersion: string | undefined
-        let ruleId: string | undefined
-        const caveats: string[] = []
-
-        if (useModel && model.providerId && model.modelId) {
-          const providerId = model.providerId
-          const modelId = model.modelId
-          let modelJudgment: NewsSentimentJudgment | null = null
-          let modelError: 'invalid' | 'failed' | 'budget' | 'degraded' = 'failed'
-
-          if (modelCalls >= runBudget) {
-            modelError = 'budget'
-          } else if (consecutiveModelFailures >= CONSECUTIVE_FAILURES_BEFORE_FALLBACK) {
-            modelError = 'degraded'
-          } else {
-            for (
-              let attempt = 0;
-              attempt < MAX_ATTEMPTS_PER_ITEM && modelCalls < runBudget;
-              attempt += 1
-            ) {
-              modelCalls += 1
-              const outcome = await invokeOnce(
-                { itemId: item.itemId, sourceId: item.sourceId, publishedAt: item.publishedAt, title: item.title },
-                body,
-                providerId,
-                modelId
-              )
-              if (typeof outcome === 'object') {
-                modelJudgment = outcome
-                break
-              }
-              modelError = outcome
-              // 154 §7.1 retries a failed call once. An invalid output is an answer, not a transient
-              // fault — it keeps its own caveat instead of buying a second identical prompt.
-              if (outcome === 'invalid') break
-            }
-            // Running out of the pass's allowance is the reason this item got no model answer, even
-            // though the last attempt that fit also failed.
-            if (!modelJudgment && modelCalls >= runBudget) modelError = 'budget'
-          }
-
-          if (modelJudgment) {
-            consecutiveModelFailures = 0
-            judgment = modelJudgment
-            engine = 'model'
-            modelRefUsed = modelRef
-            promptVersion = NEWS_SENTIMENT_PROMPT_VERSION
-          } else {
-            consecutiveModelFailures += 1
-            judgment = scoreNewsWithRules({ title: item.title, summary: item.summary })
-            engine = 'rules'
-            ruleId = judgment?.reasonCode
-            caveats.push(
-              modelError === 'invalid'
-                ? NEWS_SENTIMENT_CAVEATS.modelInvalidOutput
-                : modelError === 'budget'
-                  ? NEWS_SENTIMENT_CAVEATS.modelBudgetExhausted
-                  : modelError === 'degraded'
-                    ? NEWS_SENTIMENT_CAVEATS.modelDegraded
-                    : NEWS_SENTIMENT_CAVEATS.modelUnavailable
-            )
-          }
-        } else {
-          judgment = scoreNewsWithRules({ title: item.title, summary: item.summary })
-          engine = 'rules'
-          ruleId = judgment?.reasonCode
-          if (settings.modelScoringEnabled) caveats.push(NEWS_SENTIMENT_CAVEATS.modelUnavailable)
-        }
-
-        // **规则没命中 = 没有判定**：不写库、不推通知、不产出触发，也不造归并键。这条保持「未判定」，
-        // 下一轮评分会重新捡起它（候选判据是「不是当前判定」，没有行就算不是当前）。
-        if (judgment === undefined) {
+        // 评分**只认模型**（用户 2026-12-07：已经有模型打分了，不需要再加入规则）。
+        // 模型不可用 / 调用失败 / 判不出来 → 这条没有评分：不写任何判定行（不写 rules 行），
+        // 留下具名未评分状态，下一轮再试。界面按「未评分」显示，不推送手机。
+        if (!(useModel && model.providerId && model.modelId)) {
+          countUnscored(settings.modelScoringEnabled ? 'model-off' : 'model-unavailable')
           unjudged += 1
           attemptedUnjudged.add(item.itemId)
           continue
         }
+
+        // 正文闸：可用直接用；不可用就升级给申猴（写一行待升级记录，见 bodyGate 模块）。
+        const gate = bodyGateFor(deps.store, item, deps.store.getDocument(item.itemId), deps.now())
+        if (gate.kind === 'escalate') {
+          escalated[gate.reason] = (escalated[gate.reason] ?? 0) + 1
+          continue
+        }
+        const body = gate.body
+        const bodyCaveats: string[] = []
+
+        let judgment: NewsSentimentJudgment | undefined
+        let modelRefUsed: string | undefined
+        let promptVersion: string | undefined
+        const caveats: string[] = []
+
+        const providerId = model.providerId
+        const modelId = model.modelId
+        let modelJudgment: NewsSentimentJudgment | null = null
+        let scoredLanguageUsed: 'zh-CN' | 'en-US' | undefined, promptUsed: string | undefined
+        let modelError: 'invalid' | 'failed' | 'budget' | 'degraded' = 'failed'
+
+        if (Number.isFinite(runBudget) && modelCalls >= runBudget) {
+          modelError = 'budget'
+        } else if (consecutiveModelFailures >= CONSECUTIVE_FAILURES_BEFORE_FALLBACK) {
+          modelError = 'degraded'
+        } else {
+          const outcome = await itemJudge.judge(
+            { itemId: item.itemId, sourceId: item.sourceId, publishedAt: item.publishedAt, title: item.title },
+            body,
+            providerId,
+            modelId
+          )
+          if (outcome.kind === 'ok') {
+            modelJudgment = outcome.judgment
+            scoredLanguageUsed = outcome.scoredLanguage
+            promptUsed = outcome.promptVersion
+          } else {
+            modelError = outcome.error
+          }
+        }
+
+        if (modelJudgment === null) {
+          consecutiveModelFailures += 1
+          countUnscored(
+            modelError === 'invalid'
+              ? 'model-invalid-output'
+              : modelError === 'budget'
+                ? 'model-budget-exhausted'
+                : modelError === 'degraded'
+                  ? 'model-degraded'
+                  : 'model-unavailable'
+          )
+          unjudged += 1
+          attemptedUnjudged.add(item.itemId)
+          continue
+        }
+        consecutiveModelFailures = 0
+        judgment = modelJudgment
+        modelRefUsed = modelRef
+        promptVersion = promptUsed
         // 判出来了：从「卡住的」集合里移除，下一次不用再让位。
         attemptedUnjudged.delete(item.itemId)
 
         // 归并键只从实体集与 UTC 日桶合成；规则兜底没有实体，因此没有键（没有键就不推）。
         const entities = judgment.entities ?? []
-        const peers = readPeers(item.publishedAt)
+        // 事件类别是闭集（架构师 2026-12-02 审计阻断 1）：规则兜底没有模型输出，按 `other`（不连边）。
+        const eventKind = judgment.eventKind ?? 'other'
+        const peers = [...storyPeers.read(item.publishedAt)]
         const storyKey = storyKeyOf({
           itemId: item.itemId,
           publishedAt: item.publishedAt,
           entities,
+          sourceId: item.sourceId,
+          eventKind,
           peers
         })
-
-        const record: NewsSentimentRecord = {
+        if (storyKey === undefined) {
+          // 拼不出归并键是**事实**，不是静默：写明原因（没有实体 / 时间是坏的），这一条不进事件组、不触发。
+          logNewsSentimentScoring({
+            marker: 'mi.news-sentiment.story-key-missing',
+            itemId: item.itemId,
+            reason: entities.length === 0 ? 'no-entities' : 'invalid-published-at',
+            sourceId: item.sourceId,
+            publishedAt: item.publishedAt
+          })
+        }
+        // 本轮后面的条目要能看见这一条（阻断 3）：先记进内存，写库之后它才在 peers 的库那半。
+        storyPeers.recordScored({
           itemId: item.itemId,
-          sourceId: item.sourceId,
           publishedAt: item.publishedAt,
-          scoredAt: deps.now(),
-          polarity: judgment.polarity,
-          strength: judgment.strength,
-          confidence: judgment.confidence,
-          symbols: judgment.symbols,
-          reasonCode: judgment.reasonCode,
-          ...(judgment.evidenceQuote ? { evidenceQuote: judgment.evidenceQuote } : {}),
-          ...(entities.length > 0 ? { entities } : {}),
+          entities,
+          sourceId: item.sourceId,
+          eventKind,
+          ...(storyKey ? { storyKey } : {})
+        })
+
+        const record = buildNewsSentimentRecord({
+          item: {
+            itemId: item.itemId,
+            sourceId: item.sourceId,
+            publishedAt: item.publishedAt,
+            title: item.title,
+            ...(item.sourceTrust === undefined ? {} : { sourceTrust: item.sourceTrust })
+          },
+          judgment,
+          ...(scoredLanguageUsed === undefined ? {} : { scoredLanguage: scoredLanguageUsed }),
+          entities,
+          eventKind,
           ...(storyKey ? { storyKey } : {}),
-          ...(judgment.why ? { why: judgment.why } : {}),
-          engine,
           ...(modelRefUsed ? { modelRef: modelRefUsed } : {}),
           ...(promptVersion ? { promptVersion } : {}),
-          ...(ruleId ? { ruleId } : {}),
-          caveats: [...new Set([...judgment.caveats, ...bodyCaveats, ...caveats])]
-        }
+          bodyCaveats,
+          caveats,
+          now: deps.now()
+        })
         deps.store.upsertSentiment(record)
-        // 桌面提醒：判定写下来的这一刻判断（不是条目入库那一刻——那时还没有强度）。
+        // 素材行（用户 2026-12-13）：按字段存，深评取素材直接 select，不再解析整段原文。
+        // 写失败只记诊断——素材是附加物，不许影响这条评分结果。
+        if (deps.recordNewsMaterials !== undefined) {
+          try {
+            deps.recordNewsMaterials(newsScoringMaterialRowsOf(record, deps.now()))
+          } catch (error) {
+            console.warn(JSON.stringify({
+              marker: 'mi.news-sentiment.material-write-failed',
+              itemId: record.itemId,
+              reason: error instanceof Error ? error.message : String(error)
+            }))
+          }
+        }
+        // 事件驱动（2026-12-02）：判定落库这一刻就排一次分析，不等 15 分钟扫描。只对**第一次**
+        // 判定排（`earlier === undefined`）——重新打分不是新事件，同一条新闻不该被再分析一遍。
+        if (earlier === undefined) {
+          try {
+            await triggerNewsSentimentAnalysis(record)
+          } catch (error) {
+            // 排不上不许把这一轮评分算失败，但也不许静默：留一条按 itemId 可查的具名诊断。
+            console.warn(JSON.stringify({
+              marker: 'MI_ANALYSIS_NEWS_EVENT_ENQUEUE_FAILED', itemId: record.itemId,
+              error: error instanceof Error ? `${error.name}:${error.message}` : String(error)
+            }))
+          }
+        }
+        // 桌面提醒：判定写下来的这一刻判断（量级已经随判定落库；没有量级就不弹）。
         if (
           arrivalNoticesAllowed
           && earlier === undefined
           && arrivalIds?.has(item.itemId) === true
-          && isNewsArrivalWorthNotifying({ title: item.title, polarity: record.polarity, strength: record.strength })
+          && isNewsArrivalWorthNotifying({ title: item.title, polarity: record.polarity, impactGrade: record.impactGrade })
         ) {
           await notifyNewsArrival(deps.notificationDelivery?.submit, {
             itemId: record.itemId,
             headline: item.title,
             sourceName: getIntelligenceSourceDefinition(item.sourceId)?.displayName ?? item.sourceId,
-            polarity: record.polarity,
             publishedAt: record.publishedAt,
             timeZone: deps.notificationDelivery?.timeZone?.() ?? 'UTC',
             // 新鲜度跟评分自己的时钟走（注入时钟也从这里来），否则测试与 `--mi-clock-z` 都看不见。
             now: deps.now()
-          }, record.strength)
-        }
-        await Promise.resolve(
-          alertOutlet?.onJudged({
-            ...record,
-            headline: item.title,
-            url: item.url,
-            sourceName: getIntelligenceSourceDefinition(item.sourceId)?.displayName ?? item.sourceId
-          })
-        ).catch(() => undefined)
-        if (entities.length > 0 && storyKey) {
-          const day = utcDayBucket(item.publishedAt)
-          if (day) readPeers(item.publishedAt).push({ itemId: item.itemId, publishedAt: item.publishedAt, entities, storyKey })
+          }, record.impactGrade)
         }
         processed += 1
-        if (engine === 'model') modelCount += 1
-        else rulesCount += 1
+        modelCount += 1
       }
 
       const requestedCount = requestedIds ? requestedIds.size : admitted.length
       skipped = Math.max(0, requestedCount - candidates.length)
       // R39：新闻解读只有读者手动触发。评分这一步不再产出分析触发的候选；
       // R40 的到达通知与它的判据（`arrivalIds` / `earlier === undefined`）不受影响。
-      return { processed, model: modelCount, rules: rulesCount, skipped, failed, unjudged, modelCalls }
+      // `rules` 只为旧调用方保留，恒 0（规则引擎已退役）；未评分原因在 `unscored` 里。
+      modelHealth.observe({ scored: modelCount, candidates: candidates.length, unscored, now: deps.now() })
+      const health = modelHealth.snapshot()
+      // 落库：查询侧要读它来出「打分模型暂时不可用」那行，组件里不许再算一遍。
+      deps.store.modelHealth.write({ ...health, now: deps.now() })
+      logNewsSentimentScoringRound({
+        channel: deps.invokeText === undefined ? 'json' : 'field',
+        language,
+        providerId: model.providerId,
+        modelId: model.modelId,
+        host,
+        candidates: candidates.length,
+        scored: modelCount,
+        unjudged,
+        failed,
+        modelCalls,
+        unscored,
+        escalated,
+        // 连续失败轮数与首次失败时刻：判「偶发还是持续」只能靠这两个数。
+        ...health
+      })
+      return {
+        processed, model: modelCount, rules: 0, skipped, failed, unjudged, modelCalls, unscored, escalated,
+        ...health
+      }
     }
   }
 }
@@ -462,6 +434,11 @@ function isCurrent(
   modelRef: string | undefined
 ): boolean {
   if (!latest) return false
-  if (!useModel) return latest.engine === 'rules'
-  return latest.engine === 'model' && latest.modelRef === modelRef
+  // 模型判定是主引擎：模型已经判过时，规则**绝不**再写一行、也不覆盖展示。
+  // 模型这一轮不可用（useModel=false）时，已有模型判定直接算「当前」；只有没有模型判定才轮到规则。
+  if (latest.engine === 'model') {
+    return !useModel ? true : latest.modelRef === modelRef
+  }
+  // 已有的是规则判定：模型这一轮不可用就算当前；模型可用就让它重判一次（规则不参与覆盖）。
+  return !useModel
 }

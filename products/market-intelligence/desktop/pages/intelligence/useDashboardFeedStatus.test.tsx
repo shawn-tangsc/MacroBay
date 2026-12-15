@@ -3,6 +3,8 @@ import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { PageActivationProvider } from '@platform/ui/shell/PageActivationContext'
+
 import { useDashboardFeedStatus } from './useDashboardFeedStatus'
 
 const available = (sourceId: string) => ({ state: 'available' as const, sources: [{ sourceId, enabled: true, hasCredential: true }] })
@@ -73,5 +75,29 @@ describe('source status table: last-good degradation window', () => {
     expect(calls.state!.feedState).toBe('failed')
     expect(calls.state!.feedStale).toBe(false)
     expect(calls.state!.feed).toBeUndefined()
+  })
+})
+
+describe('来源状态条：隐藏页签不轮询', () => {
+  it('stops the 60s read while the workspace tab is hidden and reads once when it returns', async () => {
+    // 60 秒一轮的源状态表在隐藏页签上照读：窗口在前台、页签切走的这种，`document.hidden` 挡不住。
+    vi.useFakeTimers()
+    const query = vi.fn(async () => available('realmarketapi-market') as never)
+    // 读口必须是稳定引用：每次渲染新建一个对象会让 effect 每渲染重跑（这是用例自己的坑）。
+    const feedClient = { query }
+    const host = document.createElement('div')
+    document.body.append(host)
+    root = createRoot(host)
+    function Probe(): null { useDashboardFeedStatus({ client: feedClient }); return null }
+    const tree = (active: boolean): React.ReactElement =>
+      createElement(PageActivationProvider, { active, children: createElement(Probe) })
+    act(() => { root!.render(tree(false)) })
+    act(() => { vi.advanceTimersByTime(90_000) })
+    await flush()
+    expect(query).not.toHaveBeenCalled()
+
+    act(() => { root!.render(tree(true)) })
+    await flush()
+    expect(query).toHaveBeenCalledTimes(1)
   })
 })

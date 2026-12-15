@@ -7,7 +7,7 @@
 
 MacroBay 把那台机器打开给你看。
 
-![看板：数字旁边有白话解释，AI 结论带着成立条件](../assets/screenshots/dashboard-window-en.png)
+![看板：数字旁边有白话解释，AI 结论带着成立条件](../assets/screenshots/dashboard-window-zh.png)
 
 ## 在这里，"看懂"长什么样
 

@@ -1,18 +1,20 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Button, Select } from 'antd'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { Button } from 'antd'
 import { MoreVertical } from 'lucide-react'
 
 import { Drawer } from '@platform/ui/components/drawer'
 import { IconButton } from '@platform/ui/components/icon-button'
-import { Segmented } from '@platform/ui/components/segmented'
 import { ContextMenu, type MenuItem } from '@platform/ui/components/menu'
-import { LoadingSpinner, LoadingState } from '@platform/ui/components/loading'
+import { LoadingState } from '@platform/ui/components/loading'
 import { StateView } from '@platform/ui/components/state'
 import type { StateViewTextKey } from '@platform/ui/components/state/StateView'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
+import { formatShellClock, formatShellDay } from '@platform/ui/time/shellTimeFormat'
+import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import type { NewsSentimentView } from '../../../../service/intelligence/news-sentiment/newsSentimentQuery'
-import { NEWS_SENTIMENT_WINDOWS, type NewsSentimentWindow } from '../../../../service/intelligence/schema/newsSentiment'
+import type { NewsSentimentWindow } from '../../../../service/intelligence/schema/newsSentiment'
+import { usableTranslatedTitle } from '../../../../service/intelligence/news-sentiment/newsTitleLanguage'
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 
 import { productText } from '../../../shared/i18n/productText'
@@ -20,18 +22,34 @@ import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 import type { NewsSentimentClient } from '../../../shared/ipc/newsSentimentClient'
 import type { NewsSentimentText } from './NewsSentimentCard'
 import { createIconTextResolver, hasIconText } from './newsSentimentIconText'
+import { confidenceCellLabel } from './newsSentimentDriverOrder'
+import { NewsSentimentDrawerFilters } from './NewsSentimentDrawerFilters'
 import { NewsSentimentDrawerList } from './NewsSentimentDrawerList'
-import { NewsSentimentStrength } from './NewsSentimentStrength'
 import { newsInterpretationMenuItem } from './newsSentimentInterpretationMenu'
 import { NewsSentimentInterpretation } from './NewsSentimentInterpretation'
 import { useNewsInterpretationView } from './useNewsInterpretationView'
-import { labelText, sentimentIcon } from './newsSentimentPresentation'
 import type { NewsSentimentFilters } from './useNewsSentiment'
 import { filterNewsSentimentRows } from './newsSentimentFilters'
-import { drawerSourceOptions, drawerTranslateMenuItem } from './newsSentimentDrawerModel'
+import { drawerSourceOptions } from './newsSentimentDrawerModel'
 import { useNewsSentimentItemDetail } from './useNewsSentimentItemDetail'
-import { useNewsSentimentTranslationQueue } from './useNewsSentimentTranslationQueue'
-import { withTimeout } from './newsSentimentTimeout'
+import type { NewsSentimentPatrolView } from '../../../../service/intelligence/news-sentiment/newsSentimentPatrolView'
+import { HotTopicsPatrolPanel } from './HotTopicsPatrolPanel'
+import { NewsSentimentDrawerToolbar } from './NewsSentimentDrawerToolbar'
+
+/**
+ * 「展开全文」出不出现，看**真实溢出**，不看字数（界面设计 2026-12-08 复核）：
+ * 右栏在 1440 窗口下 12px 英文一行约 150–160 字，三行能装 450 字；1080 窗口约 315 字；
+ * 中文约 240 字。任何固定字数都会在某一档宽度上出现「点了没变化」的按钮。
+ *
+ * 量的是折叠态那一个盒子：`scrollHeight > clientHeight + 1`。栏宽会变，所以窗口尺寸变化要重算；
+ * 展开后不再重算（否则展开那一下 scrollHeight === clientHeight，按钮会当场消失、收不回去）。
+ */
+export function bodyOverflowsBox(metrics: Readonly<{ scrollHeight: number; clientHeight: number }>): boolean {
+  return metrics.scrollHeight > metrics.clientHeight + 1
+}
+
+/** 退避挡下的原因码（分析触发层自己的码，界面不另造一个）。 */
+export const NEWS_SENTIMENT_BACKOFF_REASON_CODE = 'signal-repeated-failure-backoff'
 
 export function NewsSentimentDrawer(props: {
   open: boolean
@@ -48,32 +66,54 @@ export function NewsSentimentDrawer(props: {
   /** 同卡片：宿主不给去处就不画这颗入口（这一版之后没有本地设置面）。 */
   onOpenSettings?: () => void
   onRefresh: () => void
-  client: Pick<NewsSentimentClient, 'getItem' | 'rescore' | 'rebuild' | 'translateBody'>
-  translationEnabled?: boolean
+  client: Pick<NewsSentimentClient, 'getItem' | 'rescore' | 'rebuild'>
+  /**
+   * 巡榜/综述的只读读数。缺省当作「还没读到」：面板在巡榜页签里显示读中，
+   * 「舆情」视图完全不受它影响（读失败也不许把新闻列表变成错误页）。
+   */
+  patrol?: NewsSentimentPatrolView
+  patrolLoading: boolean
+  patrolFailed: boolean
+  onPatrolRetry: () => void
   onSelectContext?: (item: import('../../../../service/intelligence/news-sentiment/newsSentimentQuery').NewsSentimentItemView) => void
   /** Resolves the platform `ui.state.*` keys StateView prints; supplied by the feature. */
   resolveStateText: (key: StateViewTextKey) => string
 }): React.ReactElement {
   const { text, view } = props
-  const translationEnabled = props.translationEnabled !== false
   const formatTime = useShellTimeFormat()
+  const locale = useShellLanguage()
+  // 综述的「今天三格」认读者时区里的今天；日键只在平台时间层算一次。
+  const shellTimeZone = useShellTimeZone()
+  const todayDayKey = formatShellDay(new Date().toISOString(), shellTimeZone)
+  // 轮次列表跨天时行首带月日：读口取最近若干轮，只印 HH:mm 会分不清是今天还是昨天。
+  const formatRoundTime = (iso: string): string =>
+    formatShellClock(iso, { timeZone: shellTimeZone }) ?? formatTime(iso, 'minute')
   const [selectedId, setSelectedId] = useState<string>()
-  const [bodyView, setBodyView] = useState<'original' | 'translated'>('translated')
   const [contextMenu, setContextMenu] = useState<{ itemId: string; x: number; y: number }>()
+  // 正文默认折叠（用户 2026-12-08 看图误会：一大段英文正文铺在「结论」下面，像理由的一部分）。
+  // 展开状态不持久化：换一条新闻就回到折叠，重开抽屉也一样。
+  const [bodyExpanded, setBodyExpanded] = useState(false)
+  const [bodyOverflows, setBodyOverflows] = useState(false)
+  const bodyTextBoxRef = useRef<HTMLDivElement | null>(null)
+  const bodyTitleId = useId()
   // IconButton takes keys, not sentences; the resolver never falls back to the key itself.
   const resolveIconText = createIconTextResolver(text)
   const openContextMenu = (itemId: string, x: number, y: number): void => {
     setContextMenu({ itemId, x, y })
   }
-  const [actionBusy, setActionBusy] = useState<'rescore' | 'rebuild'>()
-  const [actionNotice, setActionNotice] = useState<string>()
+  // 三视图切换的取值由抽屉持有：切走「舆情」时四维筛选要整行不渲染，这个决定必须和页签同源。
+  const [activeView, setActiveView] = useState<'sentiment' | 'patrol' | 'daily'>('sentiment')
   const resolveProductText = useProductTextKey()
   // The platform drawer keeps its content mounted, so the reset has to happen on close. Without it a
   // reopened drawer shows the article the reader read last time, under a new row's selection.
   const resetTransientState = useCallback(() => {
     setSelectedId(undefined)
-    setBodyView('translated')
     setContextMenu(undefined)
+    // 关抽屉必须把正文收回折叠：重开同一条时 activeId 没变，下面的复位 effect 不会跑，
+    // 否则读者会看到「默认折叠」但实际停在展开（界面设计 2026-12-08 复核）。
+    setBodyExpanded(false)
+    // 重开抽屉停回「舆情」：上一次看的是巡榜，不代表这次打开也想从巡榜开始。
+    setActiveView('sentiment')
   }, [])
   const handleClose = useCallback(() => {
     resetTransientState()
@@ -95,16 +135,8 @@ export function NewsSentimentDrawer(props: {
   const rows = useMemo(() => filterNewsSentimentRows(view, props.filters), [view, props.filters])
   const activeId = selectedId && rows.some((row) => row.itemId === selectedId) ? selectedId : rows[0]?.itemId
   const active = (view?.items ?? []).find((row) => row.itemId === activeId)
-  const {
-    translationStates,
-    translatedBodies,
-    translatedTitles,
-    translatingAll,
-    progress,
-    translateItem,
-    translateAll,
-    cancelTranslation
-  } = useNewsSentimentTranslationQueue({ client: props.client, view, onRefresh: props.onRefresh })
+  // 译文只在语言与本期一致时用；否则回落原文（与日报同一份判据）。
+  const activeTitle = active ? usableTranslatedTitle(active, locale) : undefined
 
   const { detail, detailFailed, detailLoading } = useNewsSentimentItemDetail({
     open: props.open,
@@ -123,6 +155,11 @@ export function NewsSentimentDrawer(props: {
   // 这个入口故意不叫 `submit`：通知生产者门禁把任何 `*.submit(` 都当成「提交通知」的调用点，
   // 而这里排的是一次 AI 解读、不是通知。起个准确的名字，比往 `KNOWN_UNRESOLVED` 里加一行便宜。
   const requestInterpretation = interpretation.submit
+  // 退避（连续失败）挡下的那条：界面要给出「怎么自己解开」，入口就是手动那条路，不新增机制。
+  // 手动解读**不写 trigger ledger**（12-07 口径），所以成功一次之后账本里最新那行仍是 skipped/backoff，
+  // 光读账本会一直显示这行、与它自己那句「手动成功一次即可恢复」自相矛盾；已有可读的解读就当作已解开。
+  const backoffBlocked = active?.autoAnalysis?.state === 'not-triggered'
+    && active.autoAnalysis.reasonCode === NEWS_SENTIMENT_BACKOFF_REASON_CODE
 
   // 点完立刻可见：把那一节滚进可视区（等它挂载出来再滚）。
   useEffect(() => {
@@ -132,30 +169,36 @@ export function NewsSentimentDrawer(props: {
     if (typeof element.scrollIntoView === 'function') element.scrollIntoView({ block: 'nearest' })
   }, [interpretation.submittingItemId])
 
-  const activeTranslationState = activeId ? translationStates[activeId] ?? active?.bodyTranslationState ?? 'missing' : 'missing'
-  const activeTranslatedBody = activeId ? translatedBodies[activeId] ?? detail?.translatedBodyExcerpt : undefined
-  const hasTranslatedBody = Boolean(activeTranslatedBody) || activeTranslationState === 'translated'
-  const displayedBody = bodyView === 'original' ? detail?.bodyExcerpt : activeTranslatedBody ?? detail?.bodyExcerpt
-
   useEffect(() => {
     if (props.open && props.focusItemId) setSelectedId(props.focusItemId)
   }, [props.open, props.focusItemId])
 
   useEffect(() => {
-    setBodyView('translated')
+    setBodyExpanded(false)
+    setBodyOverflows(false)
   }, [activeId])
 
-  // One item, named by whether this row already has a translation. Platform `MenuItem` takes a key,
-  // so the sentence still comes from this feature's text resolver.
-  // 菜单第一项常驻（AI 解读），翻译项自己按开关出现：菜单不再被翻译开关绑住。
+  // 折叠态量一次真实溢出；栏宽变化时重量。展开后不再量，否则按钮会自己消失。
+  useEffect(() => {
+    if (bodyExpanded) return
+    const measure = (): void => {
+      const node = bodyTextBoxRef.current
+      if (node === null) return
+      setBodyOverflows(bodyOverflowsBox({ scrollHeight: node.scrollHeight, clientHeight: node.clientHeight }))
+    }
+    measure()
+    if (typeof ResizeObserver !== 'function') return
+    const observer = new ResizeObserver(measure)
+    const node = bodyTextBoxRef.current
+    if (node !== null) observer.observe(node)
+    return () => { observer.disconnect() }
+  }, [bodyExpanded, detail?.bodyExcerpt, props.open])
+
+  // 行菜单只剩 AI 解读一项（翻译入口 2026-12-06 已删，用户定：读者直接看原文）。
+  // Platform `MenuItem` takes a key, so the sentence still comes from this feature's text resolver.
   const menuItems: MenuItem[] = useMemo(
-    () => [
-      newsInterpretationMenuItem(interpretation.menuView, interpretation.menuLoading),
-      ...(translationEnabled
-        ? drawerTranslateMenuItem({ contextMenuItemId: contextMenu?.itemId, translationStates, rows })
-        : [])
-    ],
-    [contextMenu?.itemId, interpretation.menuLoading, interpretation.menuView, rows, translationEnabled, translationStates]
+    () => [newsInterpretationMenuItem(interpretation.menuView, interpretation.menuLoading)],
+    [interpretation.menuLoading, interpretation.menuView]
   )
 
   const sourceOptions = useMemo(
@@ -174,159 +217,33 @@ export function NewsSentimentDrawer(props: {
       titleKey="pages.intelligence.portal.newsSentiment.drawer.title"
     >
       <div className="mi-news-drawer">
-        {translationEnabled && progress ? (
-          // A running queue shows what it is doing (done/total) and the one control it needs.
-          // When no batch is running the row is not rendered at all: no task, no bar.
-          <div className="mi-news-drawer__queue" data-news-sentiment-translation-queue>
-            <span className="mi-news-drawer__queue-label" role="status">
-              {text.drawer.translationStatus.queue.replace('{done}', String(progress.done)).replace('{total}', String(progress.total))}
-            </span>
-            <span
-              aria-label={text.drawer.translationStatus.translating}
-              aria-valuemax={progress.total}
-              aria-valuemin={0}
-              aria-valuenow={progress.done}
-              className="mi-news-drawer__queue-track"
-              role="progressbar"
-            >
-              <i style={{ width: `${Math.round((progress.done / Math.max(1, progress.total)) * 100)}%` }} />
-            </span>
-            <span aria-hidden="true" className="mi-news-drawer__queue-percent">
-              {Math.round((progress.done / Math.max(1, progress.total)) * 100)}%
-            </span>
-            <Button className="mi-news-drawer__queue-cancel text-action" onClick={cancelTranslation} size="small" type="text">{text.settingsModal.cancelTranslate}</Button>
-          </div>
-        ) : null}
-        <header className="mi-news-drawer__toolbar">
-          <Select
-            aria-label={text.drawer.filters.direction}
-            className="mi-news-drawer__time"
-            onChange={(value: NewsSentimentWindow) => props.onWindowChange(value)}
-            options={[
-              ...NEWS_SENTIMENT_WINDOWS.map((window) => ({ value: window, label: window })),
-              // The widest window is not "all history": the query returns at most 100 rows, and the
-              // label has to say so or the reader believes the list is complete.
-              { value: 'all', label: text.windowAll }
-            ]}
-            popupMatchSelectWidth={false}
-            size="small"
-            value={props.window}
-          />
-          <Button className="mi-news-drawer__action" onClick={props.onRefresh} size="small">{text.refresh}</Button>
-          {props.onOpenSettings === undefined ? null : (
-            <Button className="mi-news-drawer__action" onClick={props.onOpenSettings} size="small">{text.drawer.settings}</Button>
-          )}
-          <Button
-            className="mi-news-drawer__action"
-            disabled={Boolean(actionBusy)}
-            onClick={() => {
-              setActionBusy('rescore')
-              setActionNotice(undefined)
-              void withTimeout(props.client.rescore())
-                .then(() => setActionNotice(text.settingsModal.rescored))
-                .catch(() => setActionNotice(text.settingsModal.rescoreFailed))
-                .finally(() => setActionBusy(undefined))
-            }}
-            size="small"
-          >
-            {actionBusy === 'rescore' ? text.settingsModal.rescoring : text.settingsModal.rescore}
-          </Button>
-          {translationEnabled && !translatingAll ? (
-            <Button
-              className="mi-news-drawer__action"
-              onClick={() => void translateAll(rows)}
-              size="small"
-            >
-              {text.settingsModal.translateAll}
-            </Button>
-          ) : null}
-          <Button
-            className="mi-news-drawer__action"
-            disabled={Boolean(actionBusy)}
-            onClick={() => {
-              setActionBusy('rebuild')
-              setActionNotice(undefined)
-              if (typeof props.client.rebuild !== 'function') {
-                setActionBusy(undefined)
-                setActionNotice(text.settingsModal.rebuildFailed)
-                return
-              }
-              void withTimeout(props.client.rebuild())
-                .then((result) => setActionNotice(
-                  result.quarantinedCopy ? text.settingsModal.rebuiltWithCopy : text.settingsModal.rebuilt
-                ))
-                .catch(() => setActionNotice(text.settingsModal.rebuildFailed))
-                .finally(() => setActionBusy(undefined))
-            }}
-            size="small"
-          >
-            {actionBusy === 'rebuild' ? text.settingsModal.rebuilding : text.settingsModal.rebuild}
-          </Button>
-        </header>
-        {actionNotice ? <p className="mi-news-drawer__notice" role="status">{actionNotice}</p> : null}
-
-        <div className="mi-news-drawer__filters">
-          <label>
-            <span>{text.drawer.filters.direction}</span>
-            <Select
-              aria-label={text.drawer.filters.direction}
-              onChange={(value) => props.onFilters({ direction: value })}
-              options={[
-                { value: 'all', label: text.drawer.filters.all },
-                { value: 'bullish', label: text.labels.bullish },
-                { value: 'bearish', label: text.labels.bearish },
-                { value: 'neutral', label: text.labels.neutral },
-                { value: 'mixed', label: text.labels.mixed }
-              ]}
-              size="small"
-              value={props.filters.direction}
-            />
-          </label>
-          <label>
-            <span>{text.drawer.filters.source}</span>
-            <Select
-              aria-label={text.drawer.filters.source}
-              onChange={(value) => props.onFilters({ sourceId: value })}
-              options={sourceOptions}
-              size="small"
-              value={props.filters.sourceId}
-            />
-          </label>
-          <label>
-            <span>{text.neutralFilter.label}</span>
-            <Select
-              aria-label={text.neutralFilter.label}
-              onChange={(value: 'include' | 'exclude') => props.onFilters({ includeNeutral: value === 'include' })}
-              options={[
-                { value: 'include', label: text.neutralFilter.all },
-                { value: 'exclude', label: text.neutralFilter.exclude }
-              ]}
-              popupMatchSelectWidth={false}
-              size="small"
-              style={{ minWidth: 108 }}
-              value={props.filters.includeNeutral ? 'include' : 'exclude'}
-            />
-          </label>
-          <label>
-            <span>{text.drawer.filters.scope}</span>
-            <Select
-              aria-label={text.drawer.filters.scope}
-              onChange={(value) => props.onFilters({ scope: value })}
-              options={[
-                { value: 'market', label: text.drawer.scope.market },
-                { value: 'BTC', label: text.drawer.scope.BTC },
-                { value: 'ETH', label: text.drawer.scope.ETH }
-              ]}
-              size="small"
-              value={props.filters.scope}
-            />
-          </label>
-          {props.filters.direction !== 'all' || props.filters.sourceId !== 'all' || props.filters.scope !== 'market' ? (
-            <Button className="mi-news-drawer__action" onClick={() => props.onFilters({ direction: 'all', sourceId: 'all', scope: 'market', includeNeutral: true })} size="small">
-              {text.drawer.clearFilters}
-            </Button>
-          ) : null}
-        </div>
+        <NewsSentimentDrawerToolbar
+          client={props.client}
+          onOpenSettings={props.onOpenSettings}
+          onRefresh={props.onRefresh}
+          onWindowChange={props.onWindowChange}
+          text={text}
+          window={props.window}
+        />
+        <HotTopicsPatrolPanel
+          failed={props.patrolFailed}
+          formatRoundTime={formatRoundTime}
+          formatTime={(iso) => formatTime(iso, 'minute')}
+          loading={props.patrolLoading}
+          onChange={setActiveView}
+          onRetry={props.onPatrolRetry}
+          rounds={props.patrol?.rounds ?? []}
+          todayDayKey={todayDayKey}
+          sentiment={<>
+            {/* 四维筛选只对「舆情」视图生效；切走就整行不渲染，而不是禁用一排假控件。 */}
+            {activeView === 'sentiment' ? (
+              <NewsSentimentDrawerFilters
+                filters={props.filters}
+                onFilters={props.onFilters}
+                sourceOptions={sourceOptions}
+                text={text}
+              />
+            ) : null}
 
         <div className="mi-news-drawer__body">
           <NewsSentimentDrawerList
@@ -342,15 +259,13 @@ export function NewsSentimentDrawer(props: {
             resolveStateText={props.resolveStateText}
             rows={rows}
             text={text}
-            translatedTitles={translatedTitles}
-            translationEnabled={translationEnabled}
-            translationStates={translationStates}
           />
           <aside className="mi-news-drawer__detail" aria-label={text.drawer.title}>
             {active ? (
               <>
-                <h3>{translatedTitles[active.itemId] ?? active.displayTitle ?? active.title}</h3>
-                {(translatedTitles[active.itemId] ?? active.displayTitle) ? <p className="mi-news-drawer__original">{active.title}</p> : null}
+                <h3>{activeTitle ?? active.title}</h3>
+                {/* 有中文译文时原文仍要能看到（一行小字，不占正文）：读者要核对原话与引用。 */}
+                {activeTitle ? <p className="mi-news-drawer__original">{active.title}</p> : null}
                 <div className="mi-news-drawer__meta">
                   <span>{active.sourceName}</span>
                   <time>{formatTime(active.publishedAt, 'minute')}</time>
@@ -364,70 +279,89 @@ export function NewsSentimentDrawer(props: {
                   </a>
                 ) : null}
                 <div className="mi-news-drawer__badges">
-                  <span className={`mi-news-sentiment__pill is-${active.polarity}`}>{labelText(text, active.polarity)}</span>
-                  <NewsSentimentStrength strength={active.strength} text={text} />
-                  {/* 判据来源：模型判定写「模型」，规则判定写「规则判断」并在同一行接一句「不会推送手机」。
-                      只写「不推送」不准确——桌面提醒那条路不认 engine，规则判定仍可能弹桌面。 */}
-                  {/* 说明句进 title（正文说明句门禁只放行 ⓘ / aria / title）：屏幕上留「规则判断」这个状态词，
-                      「不会推送手机」那句是解释，悬停才出。用户 2026-11-10 定：正文只留字段名/当前值/控件/动作。 */}
-                  <span
-                    className="mi-news-engine"
-                    title={active.engine === 'rules' ? text.engine.rulesFallbackNote : undefined}>
+                  {/* 判据来源：评分只认模型（规则引擎 2026-12-07 退役），这里恒写「模型」。 */}
+                  <span className="mi-news-engine">
                     <span className="mi-news-engine__label">{text.engine.basis}</span>
-                    <span className="mi-news-engine__value">
-                      {active.engine === 'model' ? text.engine.model : text.engine.rulesBadge}
-                    </span>
+                    <span className="mi-news-engine__value">{text.engine.model}</span>
                   </span>
-                  <span>{text.drawer.detail.confidence} {active.confidence}%</span>
+                  {/* 置信度缺失就不渲染这一格（三问链路不问它）：不画 0%，也不用占位符顶上。 */}
+                  {(() => {
+                    const label = confidenceCellLabel(text.drawer.detail.confidence, active.confidence)
+                    return label === null ? null : <span>{label}</span>
+                  })()}
                   {active.symbols.map((symbol) => <i key={symbol}>{symbol}</i>)}
                 </div>
+                {/* 受众标签（2026-12-09）：模型自己说的「谁最关心」；没有就不画。 */}
+                {active.audienceTag ? (
+                  <p className="mi-news-drawer__audience">
+                    <span>{text.drawer.detail.audience}</span>
+                    {active.audienceTag}
+                  </p>
+                ) : null}
+                {/* 结论（2026-12-08 起；此前叫「判定理由」）：缺就不显示这一行——不问、问不到都不许印占位符。 */}
+                {active.reasonText ? (
+                  <p className="mi-news-drawer__reason">
+                    <span>{text.drawer.detail.reason}</span>
+                    {active.reasonText}
+                  </p>
+                ) : null}
                 {active.evidenceQuote ? (
                   <blockquote>
                     <span>{text.drawer.detail.evidence}</span>
                     {active.evidenceQuote}
                   </blockquote>
                 ) : null}
-                {translationEnabled && activeTranslationState !== 'translated' && activeTranslationState !== 'translating' && detail?.bodyExcerpt ? (
-                  <Button className="mi-news-drawer__translate-body" onClick={() => void translateItem(activeId!)} size="small">
-                    {text.drawer.detail.translateBody}
-                  </Button>
+                {/* 退避不是「没跑」，是「停下了等一个人」：说明 + 一个手动入口（把自动分析解开）。 */}
+                {backoffBlocked && active && interpretation.activeView?.state !== 'available' ? (
+                  <p className="mi-news-drawer__backoff" data-news-sentiment-backoff>
+                    <span>{text.drawer.detail.backoffNotice}</span>
+                    <Button
+                      className="text-action"
+                      disabled={interpretation.submittingItemId === active.itemId}
+                      onClick={() => requestInterpretation(active.itemId)}
+                      size="small"
+                      type="text"
+                    >
+                      {text.drawer.detail.analyseNow}
+                    </Button>
+                  </p>
                 ) : null}
-                {translationEnabled && hasTranslatedBody && activeTranslationState !== 'translating' ? (
-                  <div className="mi-news-drawer__body-toggle">
-                  <Segmented
-                    ariaLabelKey="pages.intelligence.portal.newsSentiment.drawer.detail.body"
-                    items={[
-                      { labelKey: 'pages.intelligence.portal.newsSentiment.drawer.detail.original', value: 'original' },
-                      { labelKey: 'pages.intelligence.portal.newsSentiment.drawer.detail.translated', value: 'translated' }
-                    ]}
-                    onChange={(value) => setBodyView(value === 'original' ? 'original' : 'translated')}
-                    resolveText={resolveProductText}
-                    value={bodyView}
-                  />
-                  </div>
-                ) : null}
-                {/* A div, not a p: the loading state renders a div, and a p cannot contain one. */}
-                <div className="mi-news-drawer__bodytext">
-                  {activeTranslationState === 'translating' || activeTranslationState === 'waiting' ? (
-                    <>
-                      <span className="mi-news-drawer__translating" role="status">
-                        <i aria-hidden="true" />
-                        {text.drawer.detail.translatingBody}
-                      </span>
-                      {detail?.bodyExcerpt ? <><br />{detail.bodyExcerpt}</> : null}
-                    </>
-                  ) : displayedBody ? (
-                    displayedBody
-                  ) : detailLoading ? (
-                    <LoadingState label={text.loading} minHeight={80} />
-                  ) : activeTranslationState === 'failed' ? (
-                    <>{text.drawer.detail.translationFailed}<br />{detail?.bodyExcerpt ?? text.drawer.detail.noBody}</>
-                  ) : detailFailed ? (
-                    text.unavailable
-                  ) : (
-                    detail?.bodyExcerpt ?? text.drawer.detail.noBody
-                  )}
-                </div>
+                {/* 正文单独成段、有标题、默认折叠：与「结论」不是同一件事（用户 2026-12-08）。
+                    没有正文时这一段整个不出现，只留一句「依据标题与摘要判断」。
+                    `aria-labelledby` 指向下面那个 h4，不用 aria-label：同名的两处会让读屏把「原文」念两遍。 */}
+                {detail?.bodyExcerpt ? (
+                  <section
+                    aria-labelledby={bodyTitleId}
+                    className="mi-news-drawer__body-section"
+                    data-news-sentiment-body
+                  >
+                    <h4 className="mi-news-drawer__body-title" id={bodyTitleId}>{text.drawer.detail.body}</h4>
+                    {/* A div, not a p: the loading state renders a div, and a p cannot contain one. */}
+                    <div
+                      className="mi-news-drawer__bodytext"
+                      data-collapsed={bodyExpanded ? 'false' : 'true'}
+                      ref={bodyTextBoxRef}
+                    >
+                      {detail.bodyExcerpt}
+                    </div>
+                    {bodyOverflows || bodyExpanded ? (
+                      <Button
+                        className="text-action"
+                        onClick={() => setBodyExpanded((value) => !value)}
+                        size="small"
+                        type="text"
+                      >
+                        {bodyExpanded ? text.drawer.detail.collapseBody : text.drawer.detail.expandBody}
+                      </Button>
+                    ) : null}
+                  </section>
+                ) : detailLoading ? (
+                  <LoadingState label={text.loading} minHeight={80} />
+                ) : detailFailed ? (
+                  <div className="mi-news-drawer__bodytext">{text.unavailable}</div>
+                ) : (
+                  <div className="mi-news-drawer__bodytext">{text.drawer.detail.noBody}</div>
+                )}
                 <div ref={interpretationSectionRef}>
                 <NewsSentimentInterpretation
                   failure={interpretation.failureFor(activeId)}
@@ -447,6 +381,11 @@ export function NewsSentimentDrawer(props: {
             ) : null}
           </aside>
         </div>
+          </>}
+          summaries={props.patrol?.dailySummaries ?? []}
+          text={text.hotTopics}
+          value={activeView}
+        />
         {/* The row menu is the platform ContextMenu: point anchoring, viewport clamping, Esc and
             outside-click, and the arrow/Home/End keyboard model all come from it. This file only
             says which row and which item. */}
@@ -457,22 +396,17 @@ export function NewsSentimentDrawer(props: {
           onClose={() => setContextMenu(undefined)}
           onSelect={(key) => {
             if (!contextMenu) return
-            if (key === 'interpretation') {
-              // 「查看」只把该条选到右栏，**不发请求**；「AI 解读 / 再次解读」才触发。
-              if (interpretation.menuView?.state === 'available'
-                && interpretation.menuView.evidenceFingerprint !== undefined
-                && interpretation.menuView.evidenceFingerprint === interpretation.menuView.currentEvidenceFingerprint) {
-                setSelectedId(contextMenu.itemId)
-                return
-              }
-              // 读者右键的可能是未选中的一条：先选中它，右栏跟着切过去——否则看起来「没反应」。
+            if (key !== 'interpretation') return
+            // 「查看」只把该条选到右栏，**不发请求**；「AI 解读 / 再次解读」才触发。
+            if (interpretation.menuView?.state === 'available'
+              && interpretation.menuView.evidenceFingerprint !== undefined
+              && interpretation.menuView.evidenceFingerprint === interpretation.menuView.currentEvidenceFingerprint) {
               setSelectedId(contextMenu.itemId)
-              requestInterpretation(contextMenu.itemId)
               return
             }
-            if (key !== 'translate') return
-            const translated = (translationStates[contextMenu.itemId] ?? rows.find((row) => row.itemId === contextMenu.itemId)?.bodyTranslationState) === 'translated'
-            void translateItem(contextMenu.itemId, translated)
+            // 读者右键的可能是未选中的一条：先选中它，右栏跟着切过去——否则看起来「没反应」。
+            setSelectedId(contextMenu.itemId)
+            requestInterpretation(contextMenu.itemId)
           }}
           open={contextMenu !== undefined && menuItems.length > 0}
           resolveText={resolveProductText}

@@ -14,6 +14,7 @@ const catalogEntries: IntelligenceSourceCatalogEntry[] = [
   source({
     sourceId: 'binance-announcements',
     displayName: 'Binance Announcements',
+    displayNameZh: '币安公告',
     sourceGroup: 'exchange-announcement',
     adapterType: 'html-page-poller',
     category: 'exchange-announcement',
@@ -57,6 +58,7 @@ const catalogEntries: IntelligenceSourceCatalogEntry[] = [
   source({
     sourceId: 'binance-square-news',
     displayName: 'Binance Square news',
+    displayNameZh: '币安广场',
     sourceGroup: 'mainstream-news',
     adapterType: 'rest-api-poller',
     category: 'mainstream-news',
@@ -83,6 +85,7 @@ const catalogEntries: IntelligenceSourceCatalogEntry[] = [
   source({
     sourceId: 'okx-latest-announcements',
     displayName: 'OKX Latest Announcements',
+    displayNameZh: 'OKX 公告',
     sourceGroup: 'exchange-announcement',
     adapterType: 'html-page-poller',
     category: 'exchange-announcement',
@@ -127,6 +130,75 @@ const catalogEntries: IntelligenceSourceCatalogEntry[] = [
     defaultScopePolicy: 'watchlist-priority',
     parserStrategy: 'rss-v1',
     adapterConfig: { feedUrl: 'https://www.coindesk.com/arc/outboundfeeds/rss/' }
+  }),
+  source({
+    sourceId: 'thedefiant-rss',
+    displayName: 'The Defiant RSS',
+    sourceGroup: 'mainstream-news',
+    adapterType: 'rss-poller',
+    category: 'mainstream-news',
+    defaultScopePolicy: 'watchlist-priority',
+    parserStrategy: 'rss-v1',
+    // 2026-12-08 复测：`/feed` 301 到 `/api/feed`，最终 200 / 141.6 KB，RSS 2.0，100 条；
+    // 采集写最终地址，少一跳重定向。
+    adapterConfig: { feedUrl: 'https://thedefiant.io/api/feed' }
+  }),
+  source({
+    sourceId: 'cryptobriefing-rss',
+    displayName: 'Crypto Briefing RSS',
+    sourceGroup: 'mainstream-news',
+    adapterType: 'rss-poller',
+    category: 'mainstream-news',
+    defaultScopePolicy: 'watchlist-priority',
+    parserStrategy: 'rss-v1',
+    // 2026-12-08 复测：HTTP 200 / 33.7 KB，RSS 2.0。
+    adapterConfig: { feedUrl: 'https://cryptobriefing.com/feed/' }
+  }),
+  source({
+    sourceId: 'panews-rss',
+    displayName: 'PANews RSS',
+    sourceGroup: 'mainstream-news',
+    adapterType: 'rss-poller',
+    category: 'mainstream-news',
+    defaultScopePolicy: 'watchlist-priority',
+    parserStrategy: 'rss-v1',
+    language: 'zh',
+    // 2026-12-08 复测：`/zh/rss` 是订阅说明页（HTML），真 feed 是带参数的这条：
+    // 200 / 154.8 KB，RSS 2.0，100 条，pubDate + link 齐。
+    adapterConfig: { feedUrl: 'https://www.panewslab.com/rss.xml?lang=zh&type=NEWS' }
+  }),
+  source({
+    sourceId: 'theblock-rss',
+    displayName: 'The Block RSS',
+    sourceGroup: 'mainstream-news',
+    adapterType: 'rss-poller',
+    category: 'mainstream-news',
+    defaultScopePolicy: 'watchlist-priority',
+    parserStrategy: 'rss-v1',
+    // 2026-12-08 复测：HTTP 200 / 33.1 KB，RSS 2.0，19 条，pubDate + link 齐。
+    adapterConfig: { feedUrl: 'https://www.theblock.co/rss.xml' }
+  }),
+  source({
+    sourceId: 'decrypt-rss',
+    displayName: 'Decrypt RSS',
+    sourceGroup: 'mainstream-news',
+    adapterType: 'rss-poller',
+    category: 'mainstream-news',
+    defaultScopePolicy: 'watchlist-priority',
+    parserStrategy: 'rss-v1',
+    // 2026-12-08 复测：HTTP 200 / 41.3 KB，36 条，pubDate + link 齐。
+    adapterConfig: { feedUrl: 'https://decrypt.co/feed' }
+  }),
+  source({
+    sourceId: 'cointelegraph-rss',
+    displayName: 'Cointelegraph RSS',
+    sourceGroup: 'mainstream-news',
+    adapterType: 'rss-poller',
+    category: 'mainstream-news',
+    defaultScopePolicy: 'watchlist-priority',
+    parserStrategy: 'rss-v1',
+    // 2026-12-08 复测：HTTP 200 / 52.8 KB，标准 RSS 2.0（item 带 pubDate 与链接）。
+    adapterConfig: { feedUrl: 'https://cointelegraph.com/rss' }
   }),
   source({
     sourceId: 'ethereum-foundation-blog',

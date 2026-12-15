@@ -248,6 +248,16 @@ button {
   padding: 0;
 }
 
+/* 菜单 / 页签上的头像图标（用户 2026-12-14：「用小道童的头像做菜单icon」）。
+   与 Agent 浮钮同一形态：裁圆 + cover，不拉伸、不留白边。
+   尺寸不在这里写：组件按槽位给 width/height（侧栏 17、页签 14），这里再写一套就是两个真相。 */
+.shell-page-avatar {
+  display: block;
+  flex: none;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
 .nav-item:hover,
 .settings-nav-item:hover,
 .provider-row:hover {
@@ -4057,9 +4067,11 @@ h1 {
   transform: translateY(-50%);
 }
 
+/* 状态点**静止**（用户 2026-12-13：「这种耗能的动画都删掉」；同日开发口径：屏幕闲着不许还在动）。
+   原来这里有一条 1.4s 无限脉冲（opacity + box-shadow）：它不转，但同样是常驻重绘。
+   状态本身一点没少——颜色仍在 `--session-status-color`，状态词仍在 `aria-label` / `title` 上。 */
 .agent-session-status.pending {
   --session-status-color: #d8a21b;
-  animation: agent-session-status-pulse 1.4s ease-in-out infinite;
 }
 
 .agent-session-status.done {
@@ -4072,19 +4084,6 @@ h1 {
 
 .agent-session-status.paused {
   --session-status-color: var(--muted);
-}
-
-@keyframes agent-session-status-pulse {
-  0%,
-  100% {
-    opacity: 0.45;
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--session-status-color) 38%, transparent);
-  }
-
-  50% {
-    opacity: 1;
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--session-status-color) 0%, transparent);
-  }
 }
 
 .agent-session-topline,
@@ -4152,9 +4151,9 @@ h1 {
   --channel-runtime-color: #36b37e;
 }
 
+/* 同上：通道「连接中」也静止，颜色保留。 */
 .agent-session-channel-runtime.connecting {
   --channel-runtime-color: #d8a21b;
-  animation: agent-session-status-pulse 1.4s ease-in-out infinite;
 }
 
 .agent-session-channel-runtime.error {

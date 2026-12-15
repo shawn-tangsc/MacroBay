@@ -1423,8 +1423,8 @@
     "kind": "metric",
     "countryCode": "US",
     "names": {
-      "zhFull": "咨商会消费者信心指数",
-      "zhShort": "咨商会信心",
+      "zhFull": "谘商会消费者信心指数",
+      "zhShort": "谘商会信心",
       "enFull": "Conference Board Consumer Confidence",
       "enShort": "CB Confidence"
     },

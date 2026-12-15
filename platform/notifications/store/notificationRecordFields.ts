@@ -37,6 +37,77 @@ export function normalizeEditionPoster(value: unknown): { contentHash: string } 
   return { contentHash: contentHash.trim() }
 }
 
+/** 产出这条通知的角色 id：非空字符串才留（不让空串变成「有来源」）。 */
+export function normalizeSourceAgentId(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined
+  const trimmed = value.trim()
+  return trimmed.length === 0 ? undefined : trimmed
+}
+
+/**
+ * 归一化里「带了才覆盖」的那一组可选字段（版次 / 海报 / 来源角色）。
+ * 抽出来只为让 `notificationStore` 留在行数上限内——语义与逐条展开完全一样。
+ */
+export function normalizeRecordAdditions(candidate: {
+  edition?: unknown
+  editionPoster?: unknown
+  editionPosterCaption?: unknown
+  editionPosterRow?: unknown
+  sourceAgentId?: unknown
+  sourceItemId?: unknown
+}): Record<string, unknown> {
+  return {
+    ...(normalizeEdition(candidate.edition) === undefined ? {} : { edition: normalizeEdition(candidate.edition) }),
+    ...(normalizeEditionPoster(candidate.editionPoster) === undefined ? {} : { editionPoster: normalizeEditionPoster(candidate.editionPoster) }),
+    ...(normalizePosterCaption(candidate.editionPosterCaption) === undefined ? {} : { editionPosterCaption: normalizePosterCaption(candidate.editionPosterCaption) }),
+    ...(normalizeEditionPosterRow(candidate.editionPosterRow) === undefined ? {} : { editionPosterRow: normalizeEditionPosterRow(candidate.editionPosterRow) }),
+    ...(normalizeSourceAgentId(candidate.sourceAgentId) === undefined ? {} : { sourceAgentId: normalizeSourceAgentId(candidate.sourceAgentId) }),
+    // 源头内容 id 与来源角色同一口径：非空字符串才留，空串不许变成「有 id」。
+    ...(normalizeSourceAgentId(candidate.sourceItemId) === undefined ? {} : { sourceItemId: normalizeSourceAgentId(candidate.sourceItemId) })
+  }
+}
+
+/**
+ * 记录上的时刻：创建/更新（缺省回落到现在）+ 读者的阅读状态（已读/确认/忽略/稍后/过期）。
+ * 从记录归一化里抽出来，只是为了让那个文件保持在行数上限内——语义一点没变。
+ */
+export function normalizeRecordTimes(candidate: {
+  createdAt?: unknown
+  updatedAt?: unknown
+  readAt?: unknown
+  acknowledgedAt?: unknown
+  dismissedAt?: unknown
+  snoozedUntil?: unknown
+  expiresAt?: unknown
+}, nowIso: string): {
+  createdAt: string
+  updatedAt: string
+  readAt?: string
+  acknowledgedAt?: string
+  dismissedAt?: string
+  snoozedUntil?: string
+  expiresAt?: string
+} {
+  const optional = (value: unknown): string | undefined => (value ? String(value) : undefined)
+  return {
+    createdAt: String(candidate.createdAt ?? nowIso),
+    updatedAt: String(candidate.updatedAt ?? candidate.createdAt ?? nowIso),
+    readAt: optional(candidate.readAt),
+    acknowledgedAt: optional(candidate.acknowledgedAt),
+    dismissedAt: optional(candidate.dismissedAt),
+    snoozedUntil: optional(candidate.snoozedUntil),
+    expiresAt: optional(candidate.expiresAt)
+  }
+}
+
+/**
+ * 海报要带的 caption：非空字符串原样保留（不 trim、不截断——改字是产品侧的事）。
+ * 空串按「没有」处理：存一个空字符串会让「这一版带字」这个判断看起来成立。
+ */
+export function normalizePosterCaption(value: unknown): string | undefined {
+  return typeof value === 'string' && value.length > 0 ? value : undefined
+}
+
 /**
  * 推送那一刻的海报表行（#46）。**三种返回值**，不许合并：
  * - `null`：那一刻表里没有行（这一版没有图，不是失败）——这是事实，要保住；

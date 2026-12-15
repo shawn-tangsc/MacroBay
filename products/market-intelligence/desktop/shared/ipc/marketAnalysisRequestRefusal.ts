@@ -8,6 +8,11 @@
 export type AnalysisRequestRefusal =
   | 'not-eligible' | 'not-ready' | 'provider-not-ready' | 'insufficient-evidence' | 'already-available'
   /**
+   * 周档这一周已经跑过（手动与定时共用同一个周档键）：不是失败，也不再排第二次。
+   * 与 `already-available` 分开：那句说的是「已有结论」，这句说的是「本周这一次已经跑过」。
+   */
+  | 'weekly-already-ran'
+  /**
    * 内部校验没过（冻结载荷、快照形状、运行记录、模块归属）：重试通常没用，但读者要知道
    * 「这不是网络或模型的问题」。原「表外码一律 `failed`」会让界面只剩「请稍后重试」。
    */
@@ -19,6 +24,8 @@ export function describeRequestRefusal(error: unknown, path: string): AnalysisRe
   // The main process' refusals are answers, not failures: it says this when a usable analysis
   // already exists, including the run it just completed.
   if (message.includes('analysis-already-available')) return 'already-available'
+  // 周档一周一次：本周已有运行（无论手动还是定时）就不再新增一条预测。
+  if (message.includes('analysis-weekly-already-ran')) return 'weekly-already-ran'
   // The main process answers this before its runtime is wired, which is exactly what a click
   // during a restart hits. Naming it keeps the panel from blaming the model configuration.
   if (message.includes('analysis-initial-request-unavailable')) return 'not-ready'
@@ -34,6 +41,12 @@ export function describeRequestRefusal(error: unknown, path: string): AnalysisRe
     message.includes('analysis-snapshot-invalid') || message.includes('analysis-run-invalid')) {
     console.warn('[mi-analysis-request-refused]', JSON.stringify({ reason: 'internal', message, path }))
     return 'internal-failure'
+  }
+  // 运行内失败码被后端折成请求级的 `analysis-run-rejected`（2026-12-07）：这次跑过了但没成，
+  // 可以再点一次。它不该落进「认不出」那一档，否则日志里只有 unmapped、分不清是哪种。
+  if (message.includes('analysis-run-rejected')) {
+    console.warn('[mi-analysis-request-refused]', JSON.stringify({ reason: 'run-rejected', message, path }))
+    return 'failed'
   }
   // 表外的码也留原始 name/message：不把「为什么」丢在这一层。
   console.warn('[mi-analysis-request-refused]', JSON.stringify({

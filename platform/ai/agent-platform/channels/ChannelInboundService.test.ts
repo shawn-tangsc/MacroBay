@@ -472,7 +472,9 @@ describe('ChannelInboundService', () => {
     const admitted = repository.admitDispatch(claim, new Date('2026-07-18T00:00:01.000Z'))
     if (!admitted) throw new Error('Expected admission.')
     expect(repository.getConversationBinding({ claim, conversationId: admitted.conversationId, now: new Date('2026-07-18T00:00:01.000Z') })).toEqual({
-      agentId: 'agent-1', sessionId: 'agent-1-session-1'
+      agentId: 'agent-1', sessionId: 'agent-1-session-1',
+      // 按聊天派生的稳定键：外接应答源用它做会话键（不能用 channelId）。
+      conversationHash: expect.any(String)
     })
     expect(repository.getConversationBinding({ claim: { ...claim, leaseToken: 'stale' }, conversationId: admitted.conversationId, now: new Date('2026-07-18T00:00:01.000Z') })).toBeNull()
   })

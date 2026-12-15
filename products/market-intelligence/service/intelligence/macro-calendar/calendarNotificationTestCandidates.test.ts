@@ -9,10 +9,11 @@ const event = (eventKey: string, scheduledAt: string, importance: 'high' | 'medi
   ({ eventKey, title: `事件 ${eventKey}`, scheduledAt, importance, instantKind: 'start' as const })
 
 describe('the test button’s upcoming sample', () => {
-  it('uses a candidate inside the reminder lead, with the real remaining minutes', () => {
-    const candidate = calendarUpcomingTestCandidate({ now, settings, source: 'available', events: [event('soon', '2026-11-08T02:30:00.000Z')] })
+  it('uses a candidate inside a broadcast window, with the real remaining minutes', () => {
+    // 58 分钟后发布：落在「发布前 1 小时」那一档（30 分钟不是播报点）。
+    const candidate = calendarUpcomingTestCandidate({ now, settings, source: 'available', events: [event('soon', '2026-11-08T02:58:00.000Z')] })
     expect(candidate).toEqual({ kind: 'reminder', eventKey: 'soon', title: '事件 soon',
-      scheduledAt: '2026-11-08T02:30:00.000Z', importance: 'high', remainingMinutes: 30 })
+      scheduledAt: '2026-11-08T02:58:00.000Z', importance: 'high', remainingMinutes: 58 })
   })
 
   it('falls back to the nearest future event and hands over its real time', () => {
@@ -30,11 +31,12 @@ describe('the test button’s upcoming sample', () => {
       .toEqual({ kind: 'none-upcoming' })
   })
 
-  it('matches what the reminder scan would call a candidate, including the importance filter', () => {
-    const medium: CalendarReminderSettings = { ...settings, importance: ['high'] }
-    const candidate = calendarUpcomingTestCandidate({ now, settings: medium, source: 'available', events: [event('medium', '2026-11-08T02:30:00.000Z', 'medium')] })
-    // 重要性没勾的事件不会出现在提醒里，测试按钮也不该拿它冒充。
-    expect(candidate.kind).toBe('nearest-future')
+  it('低重要性对象也进播报（一小时前一次），测试按钮拿到的就是那条', () => {
+    // 用户 2026-12-03 23:4x：日历里有的都播；低重要性只是不重复四档。
+    const candidate = calendarUpcomingTestCandidate({
+      now, settings, source: 'available', events: [event('medium', '2026-11-08T02:58:00.000Z', 'medium')]
+    })
+    expect(candidate.kind).toBe('reminder')
   })
 })
 

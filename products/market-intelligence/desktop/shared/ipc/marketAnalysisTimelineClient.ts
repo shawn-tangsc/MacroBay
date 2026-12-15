@@ -1,9 +1,10 @@
 import { describeRequestRefusal } from './marketAnalysisRequestRefusal'
 import { marketAnalysisLatestAttemptFields } from './marketAnalysisLatestAttemptFields'
 import { MARKET_ANALYSIS_IPC_METHODS } from '../../../contracts/marketAnalysisIpcContracts'
+import { pageRejectionDetail } from './marketAnalysisTimelinePageRejection'
 import { sanitizeDetail, sanitizePage, sanitizeSettings } from './marketAnalysisTimelineSanitizers'
 import { isCanonicalTime, isExactRecord, isText } from './marketAnalysisSanitizerPrimitives'
-import { listUnavailable, readFailureReason, unavailable } from './marketAnalysisTimelineReadFailure'
+import { listUnavailable, readFailureReason, unavailable, type MarketAnalysisTimelineListUnavailable, type MarketAnalysisTimelineReadFailure } from './marketAnalysisTimelineReadFailure'
 import type { MarketAnalysisAttempt, MarketAnalysisTimelineClient } from './marketAnalysisTimelineViews'
 
 // 「渲染层能认哪些触发原因码」随校验器一起搬进了 `marketAnalysisTimelineSanitizers`；
@@ -16,6 +17,7 @@ export type {
   MarketAnalysisAttempt,
   MarketAnalysisChangeView,
   MarketAnalysisFailedRunDetail,
+  MarketAnalysisRequestRefusalView,
   MarketAnalysisRunDetail,
   MarketAnalysisSettingsPatch,
   MarketAnalysisSettingsSaveResult,
@@ -28,6 +30,18 @@ export type {
 } from './marketAnalysisTimelineViews'
 
 const PRODUCT_ID = 'market-intelligence'
+
+/**
+ * 读失败要留具名诊断（用户 2026-12-07 16:0x：时间轴报「读取失败」，`app.log` 里什么都搜不到）。
+ *
+ * 三类必须分得开：IPC 拒绝（主进程抛）、渲染侧校验器把返回判死（sanitizer）、运行时没起来。
+ * 渲染层的 `console.warn` 会进 `app.log`（与 `[mi-analysis-request-refused]` 同一条路），
+ * 所以这里只留一行结构化事实，界面文案仍走既有四态。
+ */
+function timelineReadFailed(code: string, detail: string): MarketAnalysisTimelineListUnavailable {
+  console.warn(JSON.stringify({ marker: 'MI_TIMELINE_READ_FAILED', code, detail: detail.slice(0, 300) }))
+  return listUnavailable(code as MarketAnalysisTimelineReadFailure)
+}
 
 export const marketAnalysisTimelineClient: MarketAnalysisTimelineClient = {
   async getSettings() {
@@ -54,11 +68,15 @@ export const marketAnalysisTimelineClient: MarketAnalysisTimelineClient = {
   async listTimeline(input = {}) {
     try {
       // 没有 preload 桥就是模块没起来，与「读到了但没内容」是两件事。
-      if (!window.platform?.products?.invoke) return listUnavailable('product-runtime-unavailable')
-      return sanitizePage(await window.platform.products.invoke(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.listTimeline, input)) ?? listUnavailable('read-failed')
+      if (!window.platform?.products?.invoke) return timelineReadFailed('product-runtime-unavailable', 'preload-bridge-missing')
+      const raw = await window.platform.products.invoke(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.listTimeline, input)
+      const page = sanitizePage(raw)
+      // 服务端答了、渲染侧判死：这是**第三种**失败（既不是 IPC 拒绝，也不是没有内容），
+      // 以前它只表现为一句「读取失败」，事后分不清是主进程还是校验器。
+      return page ?? timelineReadFailed('read-failed', `sanitizer-rejected:${pageRejectionDetail(raw)}`)
     } catch (error) {
       // 原因不吞：吞掉就变成一句无原因的「读不到」，界面只能靠猜，最后画成「暂无」。
-      return listUnavailable(readFailureReason(error))
+      return timelineReadFailed(readFailureReason(error), error instanceof Error ? error.message : String(error))
     }
   },
   async getLatestAttempt() {
@@ -72,10 +90,12 @@ export const marketAnalysisTimelineClient: MarketAnalysisTimelineClient = {
       return value as MarketAnalysisAttempt
     } catch { return null }
   },
-  async requestInitialAnalysis(retryRunId, mode = 'initial', eventGroupId) {
+  async requestInitialAnalysis(retryRunId, mode = 'initial', eventGroupId, moduleId) {
     try {
       if (!window.platform?.products?.invoke) return { state: 'unavailable', reason: 'failed' }
-      const payload = eventGroupId ? { eventGroupId } : retryRunId ? { retryRunId } : mode === 'refresh' ? { mode } : {}
+      // 选了链路才带 `moduleId`：不带就还是老载荷（逐字不变），默认项因此不是新形状。
+      const withModule = moduleId === undefined ? {} : { moduleId }
+      const payload = eventGroupId ? { eventGroupId, ...withModule } : retryRunId ? { retryRunId } : mode === 'refresh' ? { mode, ...withModule } : {}
       const result = await window.platform.products.invoke(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.requestInitialAnalysis, payload)
       // 入队的对象有两种：一条条目，或一整组（模块信号与定时盘口建的组没有条目）。两种都认，
       // 但不接受别的形状——第三个键、空串都不算，免得把「服务端改了契约」当成成功。

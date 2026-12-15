@@ -15,7 +15,9 @@ const en = productText['en-US'].pages.intelligence.portal.newsSentiment.autoAnal
  */
 const policyReasons: Record<NewsSentimentSkipReason, true> = {
   'sentiment-rules-engine': true,
-  'sentiment-below-strength': true,
+  'deep-read-declined': true,
+  'sentiment-below-magnitude': true,
+  'sentiment-magnitude-absent': true,
   'sentiment-no-story-key': true,
   'sentiment-stale': true,
   'sentiment-before-enabled': true,
@@ -24,17 +26,41 @@ const policyReasons: Record<NewsSentimentSkipReason, true> = {
 
 describe('newsSentimentAutoAnalysisSentence', () => {
   it('renders label plus reason for a rejection', () => {
-    expect(newsSentimentAutoAnalysisSentence(zh, { state: 'not-triggered', reasonCode: 'sentiment-below-strength' }))
-      .toBe('未触发：重要性不到中档')
-    expect(newsSentimentAutoAnalysisSentence(en, { state: 'not-triggered', reasonCode: 'sentiment-below-strength' }))
-      .toBe('Not triggered: below the medium tier')
+    expect(newsSentimentAutoAnalysisSentence(zh, { state: 'not-triggered', reasonCode: 'sentiment-below-magnitude' }))
+      .toBe('未触发：量级不到进列表的门槛')
+    expect(newsSentimentAutoAnalysisSentence(en, { state: 'not-triggered', reasonCode: 'sentiment-below-magnitude' }))
+      .toBe('Not triggered: below the list threshold')
   })
 
-  it('stays silent for pending and published', () => {
-    // 已排上、跑过了都不解释「为什么没跑」——它们本来就在跑或跑过了。
-    expect(newsSentimentAutoAnalysisSentence(zh, { state: 'pending' })).toBeUndefined()
+  it('names the three states apart: queued / running / already published', () => {
+    // 用户口径（2026-12-08）：已排上队、正在跑、跑过了，三种说法不同；
+    // 跑过了不解释「为什么没跑」——它已经跑过了。
+    expect(newsSentimentAutoAnalysisSentence(zh, { state: 'pending' })).toBe('已排上队')
+    expect(newsSentimentAutoAnalysisSentence(zh, { state: 'pending', runStatus: 'running' })).toBe('正在分析')
+    expect(newsSentimentAutoAnalysisSentence(en, { state: 'pending' })).toBe('queued for analysis')
     expect(newsSentimentAutoAnalysisSentence(zh, { state: 'published' })).toBeUndefined()
     expect(newsSentimentAutoAnalysisSentence(zh, undefined)).toBeUndefined()
+  })
+
+  it('says "no trigger record" only for a story the ledger really has no row for', () => {
+    expect(newsSentimentAutoAnalysisSentence(zh, { state: 'no-record' })).toBe('没有触发记录')
+    expect(newsSentimentAutoAnalysisSentence(en, { state: 'no-record' })).toBe('no trigger record')
+  })
+
+  it('renders the trigger-layer codes the news block used to drop', () => {
+    // 2026-12-08 截图：signal-freeze-job-failed-permanent 被印成「原因没记录」，
+    // 因为新闻块只抄了 sentiment-* 六句。现在原因句只有一份，闸门的码都查得到。
+    const sentence = newsSentimentAutoAnalysisSentence(zh, {
+      state: 'not-triggered', reasonCode: 'signal-freeze-job-failed-permanent'
+    })
+    expect(sentence).toContain('未触发')
+    expect(sentence).not.toContain('原因没记录')
+    expect(sentence).toContain('证据建不出来')
+    // 预算类那几条（`day-budget-exhausted` 一族）已随分析日/时额度整体退役（2026-12-13），
+    // 码与文案都不在了，所以这里不再拿它们当「闸层码查得到」的样本；
+    // 换一条仍在生产的闸层码：冻结失败按临时的那个。
+    expect(newsSentimentAutoAnalysisSentence(zh, { state: 'not-triggered', reasonCode: 'signal-freeze-job-failed-transient' }))
+      .toContain('下一轮会再试')
   })
 
   it('never puts the code on screen', () => {

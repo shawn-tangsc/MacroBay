@@ -1,5 +1,6 @@
 import type { EventGroupType } from '../../../contracts/marketAnalysisContracts'
 import type { SignalWithWindow } from '../../../contracts/moduleSignalEvidence'
+import { moduleSignalEvidencePolicy } from '../../../contracts/moduleSignalEvidence'
 import { moduleSignalPolicy } from '../../../contracts/moduleSignal'
 
 /**
@@ -62,11 +63,27 @@ export function planSignalScan(entries: readonly SignalWithWindow[]): SignalScan
     if (existing) existing.signals.push(entry)
     else byModule.set(signal.moduleId, { groupType, signals: [entry] })
   }
-  const batches = [...byModule.entries()].map(([moduleId, value]) => Object.freeze({
-    moduleId: moduleId as SignalWithWindow['signal']['moduleId'],
-    groupType: value.groupType,
-    signals: Object.freeze([...value.signals])
-  }))
+  // **按证据上限切批**（2026-12-02 事故）：账本一条证据最多记 `maximumMemberKeys` 个成员键，
+  // 一个模块攒到 96 条时整批会被 `signal-evidence-shape-mismatch` 拒收——一条都不跑、账本一行不写。
+  // 切批而不是抬上限：那条上限防的是「一行证据写成一本账」。
+  // 切完每批各自一批运行、一行账本；同一批里的新闻仍是同一件事的成员，不丢任何一条。
+  const maxMembers = moduleSignalEvidencePolicy.maximumMemberKeys
+  const batches = [...byModule.entries()].flatMap(([moduleId, value]) => {
+    // **舆情一条一批**（2026-12-02 用户要「每条新闻都出解读」）：一次运行只讲一件事。
+    // 合批让一次运行同时讲 24 条新闻，正文只能泛泛而谈；而 24 那条上限防的是「一条证据记成
+    // 一本账」，一条新闻一次运行永远碰不到它，所以这里不是放宽上限，是不让它被触发。
+    // 其余模块照旧按 `maximumMemberKeys` 切批。
+    const batchSize = moduleId === 'news-sentiment' ? 1 : maxMembers
+    const chunks: (readonly SignalWithWindow[])[] = []
+    for (let index = 0; index < value.signals.length; index += batchSize) {
+      chunks.push(Object.freeze(value.signals.slice(index, index + batchSize)))
+    }
+    return chunks.map(chunk => Object.freeze({
+      moduleId: moduleId as SignalWithWindow['signal']['moduleId'],
+      groupType: value.groupType,
+      signals: chunk
+    }))
+  })
   return Object.freeze({
     scanned: entries.length,
     eligible: batches.reduce((total, batch) => total + batch.signals.length, 0),

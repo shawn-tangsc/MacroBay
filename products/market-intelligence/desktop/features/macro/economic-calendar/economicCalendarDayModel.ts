@@ -5,6 +5,7 @@ import { getMacroCalendarReleaseValueMapping }
 import { linkedCalendarImportance }
   from '../../../../service/intelligence/macro-calendar/calendarEventImportance'
 import type { MarketCalendarEvent } from '../../../../contracts/macro/marketCalendarQueryContracts'
+import { isSessionOnlyCalendarEvent } from './calendarSessionRow'
 import type { EconomicCalendarEventView } from './economicCalendarModel'
 
 export type CalendarDayCoverage = 'complete' | 'loading' | 'incomplete'
@@ -164,7 +165,11 @@ export function unifiedCalendarDay(date: string, official: readonly EconomicCale
   // **格子里只写一级、二级的名字，最多两条**——判定在 `filterVisibleByTier` 一处实现，其余
   // （未标级的 + 一二级里超出的）全部计入数字。没有例外：事件型（`evt.*`）与源内身份行都没有
   // 分级，所以它们进数字，而不是"没有码就退回旧上限"——那条旧规则会让一整天的名字全摆出来。
-  const tiered = filterVisibleByTier(items.map((item) => ({ metricKey: metricKeyOf(item), item })),
+  const tiered = filterVisibleByTier(items.map((item) => ({
+    metricKey: metricKeyOf(item), item,
+    // 会期行：月格名字位不占行（判据一处，`calendarSessionRow`）。
+    ...(item.source === 'market' && isSessionOnlyCalendarEvent(item.event) ? { sessionOnly: true } : {})
+  })),
     { maximumVisible: tierVisibilityPolicy.maximumVisible })
   const visible = tiered.visible
   const groups = EconomicCalendarUnifiedDayPolicy.eventTypeOrder.map(eventType => ({ eventType,

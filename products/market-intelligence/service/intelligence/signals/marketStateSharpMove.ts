@@ -75,6 +75,13 @@ export type SharpMoveInput = Readonly<{
   previousTickBucketStart: string | null
   indexSource: SharpMoveIndexSource
   legs: Readonly<Partial<Record<SharpMoveLeg, SharpMoveLegInput>>>
+  /**
+   * 上一拍每条腿**是否已经超阈**（2026-12-10 状态机）。
+   *
+   * 缺省＝没有上一拍信息，判据按「见到即新」处理（老装配、回放脚本行为不变）。
+   * 这一份必须**持久**：只放内存，重启后第一拍会把「一直在超阈」误判成新穿出，又报一次。
+   */
+  previousExceeded?: Readonly<Partial<Record<SharpMoveLeg, boolean>>>
 }>
 
 /** 四种结局，各自对应读者要做的一件不同的事。 */
@@ -107,6 +114,13 @@ export type SharpMoveLegResult = Readonly<{
   thresholdPercent?: number
   /** 越界幅度 = |收益| − 生效阈值；没到线时为负。 */
   excessPercent?: number
+  /**
+   * **这一次是不是「刚穿出阈值」**（2026-12-10 状态机，与区间突破同一套语义）。
+   *
+   * `decision === 'passed'` 是「这一拍还在阈值外」的状态；只有「上一拍没超、这一拍超了」
+   * 才值得唤起分析。之后一直超着就不再报，回落到阈值内再超出去才算下一次。
+   */
+  breakout?: boolean
   reason?: SharpMoveReason
 }>
 
@@ -195,12 +209,15 @@ function judgeLeg(leg: SharpMoveLeg, input: SharpMoveInput): SharpMoveLegResult 
   const { binding, relativePercent, absolutePercent } = sharpMoveThresholdPercent(leg)
   const thresholdPercent = binding === 'relative' ? relativePercent : absolutePercent
   const excessPercent = roundPercent(Math.abs(returnPercent) - thresholdPercent)
+  const passed = excessPercent >= 0
   return Object.freeze({
     leg,
-    decision: excessPercent >= 0 ? 'passed' as const : 'quiet' as const,
+    decision: passed ? 'passed' as const : 'quiet' as const,
     returnPercent,
     binding,
     thresholdPercent,
-    excessPercent
+    excessPercent,
+    // 状态机：只有「这一拍超了、上一拍没超」才算新命中；缺上一拍信息时按新命中处理。
+    breakout: passed && input.previousExceeded?.[leg] !== true
   })
 }

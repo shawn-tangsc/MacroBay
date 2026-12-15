@@ -22,14 +22,14 @@ it('accepts a payload from a main process that does not know the field yet', asy
 })
 
 it('accepts the field when it is present', async () => {
-  const page = await readPage({ schemaVersion: 1, items: [entry({ triggerStatus: { triggerKey: 'calendar.refresh', reasonCode: 'interval-active', decidedAt: asOf } })], nextCursor: null })
+  const page = await readPage({ schemaVersion: 1, items: [entry({ triggerStatus: { triggerKey: 'calendar.refresh', reasonCode: 'sentiment-stale', decidedAt: asOf } })], nextCursor: null })
   expect(page.state).toBe('available')
   if (page.state !== 'available') return
-  expect(page.page.items[0]!.triggerStatus).toEqual({ triggerKey: 'calendar.refresh', reasonCode: 'interval-active', decidedAt: asOf })
+  expect(page.page.items[0]!.triggerStatus).toEqual({ triggerKey: 'calendar.refresh', reasonCode: 'sentiment-stale', decidedAt: asOf })
 })
 
 it('still rejects a payload with genuinely unknown keys', async () => {
   expect((await readPage({ schemaVersion: 1, items: [entry({ injected: 'x' })], nextCursor: null })).state).toBe('unavailable')
   expect((await readPage({ schemaVersion: 1, items: [entry({ triggerStatus: 'nope' })], nextCursor: null })).state).toBe('available')
-  expect((await readPage({ schemaVersion: 1, items: [entry({ triggerStatus: { reasonCode: 'interval-active' } })], nextCursor: null })).state).toBe('available')
+  expect((await readPage({ schemaVersion: 1, items: [entry({ triggerStatus: { reasonCode: 'sentiment-stale' } })], nextCursor: null })).state).toBe('available')
 })

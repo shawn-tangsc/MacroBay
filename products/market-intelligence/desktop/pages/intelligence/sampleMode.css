@@ -51,6 +51,23 @@
   --mi-dashboard-etf-btc: #e5ae43;
   --mi-dashboard-etf-eth: #b994ff;
   /*
+   * 多空比三条线（v3 原型定的，用户 2026-12-07 为可读性要求三条必须一眼分开）。
+   * 绿红仍专属涨跌，这三个色相与它们保持距离：1 = 主判据（大户持仓比），2/3 是背景两条。
+   * 浅色在下面的 remap 块里另给一组值——三个都要过 ≥3:1，由 `seriesContrast.test.ts` 守着。
+   */
+  --ratio-1: #edf0ed;
+  --ratio-2: #e5ae43;
+  --ratio-3: #63c9ff;
+  /*
+   * 清算热力图三级（用户 2026-12-08 定：青蓝三级、越深越严重；非零金额按 60% / 88% 分位切档）。
+   * 三级各起独立 token，不在组件 CSS 里写色值：最深档今天与 `--mi-dashboard-etf-funds` 同值是有意的
+   * （它本来就是这套青蓝里最深的一档），但必须独立命名，将来调热力图不会把资金流那条线带走。
+   * 对比度必须单调递增 l1 < l2 < l3，由 `liquidationHeatmapContrast.test.ts` 守着。
+   */
+  --mi-dashboard-liquidation-1: #14303d;
+  --mi-dashboard-liquidation-2: #2f7ba3;
+  --mi-dashboard-liquidation-3: #8fe9ff;
+  /*
    * 页面根必须把宿主给出的确定高度继续往下传。
    *
    * 约束链（见 `workspaceLayout.css`）：`.workspace-page-body (100%)` → `.settings-contribution-host (100%)`
@@ -84,6 +101,21 @@
   /* The chart's BTC series used to borrow `--mi-dashboard-caution`, so it turned brown the moment
      that semantic colour was remapped. It has its own value now: same hue, darker, 3.72:1 on white. */
   --mi-dashboard-etf-btc: #b07a1a;
+  /*
+   * 另外两条 series 之前**没进这块重映射**，于是浅色下仍拿深色值：ETH 紫 2.40:1、资金流蓝
+   * 1.85:1（WCAG 非文本下限 3:1）。同一色相压暗即可，不是换颜色：紫 261°→260°、蓝 201°→202°。
+   * 合成后的对比度由 `seriesContrast.test.ts` 守着（含柱按透明度压过底色以后的值）。
+   */
+  --mi-dashboard-etf-eth: #7d57c7;
+  --mi-dashboard-etf-funds: #1f7fb8;
+  /* 多空比三条线：主判据跟正文色走（浅色下比白线清楚），另两条压暗到 ≥3:1，色相不动。 */
+  --ratio-1: var(--text);
+  --ratio-2: #a2691a;
+  --ratio-3: #1f7fb8;
+  /* 清算热力图三级：浅色下压暗，保证 l1 < l2 < l3 且最浅的一档也看得见（对比度守卫同一份）。 */
+  --mi-dashboard-liquidation-1: #dce9f0;
+  --mi-dashboard-liquidation-2: #6fa8c7;
+  --mi-dashboard-liquidation-3: #1f7fb8;
 }
 
 /* 示例水印是覆盖层，不参与布局。 */

@@ -62,6 +62,18 @@ export function createAgentsNamespace(ipcRenderer: IpcRenderer) {
     listSessions: (query?: unknown) => ipcRenderer.invoke(IpcChannels.agentsListSessions, query),
     listSessionMessages: (sessionId: string, query?: unknown) =>
       ipcRenderer.invoke(IpcChannels.agentsListSessionMessages, sessionId, query),
+    /**
+     * 过程事件账本：只读三面。返回 `{ ok: true, events }` 或 `{ ok: false, reason }`，
+     * 空数组只表示「查过了没有」，读不到用 `ok: false` 区分——调用方不许把两者画成一样。
+     */
+    listSessionEvents: (sessionId: string, query?: { runtimeEpoch?: string }) =>
+      ipcRenderer.invoke(IpcChannels.agentsListSessionEvents, sessionId, query),
+    listSessionEventsBySeqRange: (
+      sessionId: string,
+      query: { runtimeEpoch: string; fromSeq: number; toSeq: number }
+    ) => ipcRenderer.invoke(IpcChannels.agentsListSessionEventsBySeqRange, sessionId, query),
+    listSessionEventEpochs: (sessionId: string) =>
+      ipcRenderer.invoke(IpcChannels.agentsListSessionEventEpochs, sessionId),
     createSession: (input: unknown) => ipcRenderer.invoke(IpcChannels.agentsCreateSession, input),
     updateAgent: (agentId: string, patch: unknown) => ipcRenderer.invoke(IpcChannels.agentsUpdateAgent, agentId, patch),
     deleteAgent: (agentId: string) => ipcRenderer.invoke(IpcChannels.agentsDeleteAgent, agentId),

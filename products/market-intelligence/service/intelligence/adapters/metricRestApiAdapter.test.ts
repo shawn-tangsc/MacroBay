@@ -108,7 +108,8 @@ describe('metricRestApiAdapter.collect', () => {
 
     const records = await metricRestApiAdapter.collect({ config, runId: 'run-fred', fetchText })
 
-    expect(records).toHaveLength(23)
+    // 29 条目标里 DGS20 那一条失败 → 28 条照常入库（2026-12-12 起的日频读数也算目标）。
+    expect(records).toHaveLength(28)
     expect(records.some((record) => record.payloadMetaJson?.includes('DGS20'))).toBe(false)
     // 别的序列照旧在：缺的那一条不是整轮的结论。
     expect(records.some((record) => record.payloadMetaJson?.includes('DGS10'))).toBe(true)
@@ -120,7 +121,7 @@ describe('metricRestApiAdapter.collect', () => {
     const fetchText = vi.fn(async () => { throw new Error('HTTP 503') })
 
     await expect(metricRestApiAdapter.collect({ config, runId: 'run-fred', fetchText }))
-      .rejects.toThrow(/all 24 metric targets failed/)
+      .rejects.toThrow(/all 29 metric targets failed/)
   })
 })
 

@@ -83,16 +83,26 @@ export const PLATFORM_NOTIFICATION_EVENTS: readonly NotificationEventDeclaration
     dedupeKeyTemplate: 'job-repeated:{jobKey}:{date}',
     dedupeUnit: 'occurrence'
   }),
-  // P3 分析额度用尽：同一天只发一次，不随每次被拒重复。
-  declaration('platform.analysis.quota-exhausted', {
-    category: 'needs-action',
-    requiresUserAction: false,
-    requestedDisruptionLevels: ['toast'],
-    dedupeKeyTemplate: 'quota-exhausted:{date}',
-    dedupeUnit: 'occurrence',
-    // 两个闸门各有一个原因码，正文按「哪个闸门拒的」选变体：按线拒绝说线名，全局兜底不带线名
-    // （否则读者一算就不平）。路由表不动：同一条事件、同一档打扰。
-    bodyVariants: ['line', 'global']
+  // P5 AI 模型调用失败（用户 2026-12-11 要「我应该知道的信息」）：同一天同一服务一条、次数累加。
+  // 分类是 anomaly：这类事实必须进中心——读者要看到「今天模型调了 N 次都失败」，而不是手机收一条就没了。
+  declaration('platform.ai.model-call-failed', {
+    category: 'failure',
+    requiresUserAction: true,
+    requestedDisruptionLevels: ['desktop'],
+    // 报警是状态：身份＝对象＋问题类型，不带日期。同一条链路持续失败只更新同一条报警。
+    dedupeKeyTemplate: 'model-call-failed:{service}',
+    dedupeUnit: 'condition',
+    conditionWindowMs: 86_400_000
+  }),
+  // P6 外部接口调用失败（HTTP / 第三方接口）：同一接口一天一条、次数累加。
+  declaration('platform.interface.call-failed', {
+    category: 'failure',
+    requiresUserAction: true,
+    requestedDisruptionLevels: ['desktop'],
+    // 同上：接口＋问题类型即身份。
+    dedupeKeyTemplate: 'interface-failed:{endpoint}',
+    dedupeUnit: 'condition',
+    conditionWindowMs: 86_400_000
   }),
   // P4a 供应商凭据失效：同一供应商 1 小时内合并；恢复是独立事件，不改这条的正文。
   declaration('platform.provider.credential-invalid', {
@@ -109,6 +119,8 @@ export const PLATFORM_NOTIFICATION_EVENTS: readonly NotificationEventDeclaration
     requiresUserAction: false,
     requestedDisruptionLevels: [],
     dedupeKeyTemplate: 'credential-recovered:{providerId}:{day}',
+    // 恢复＝清掉同一供应商的「凭据失效」报警（不新建记录）。
+    clears: { eventTypeId: 'platform.provider.credential-invalid', sameVar: 'providerId' },
     dedupeUnit: 'occurrence'
   }),
   // P6a 通道连续失败、自动暂停推送：绝不发到通道本身（申请档位里没有 channel）。
@@ -126,6 +138,7 @@ export const PLATFORM_NOTIFICATION_EVENTS: readonly NotificationEventDeclaration
     requiresUserAction: false,
     requestedDisruptionLevels: [],
     dedupeKeyTemplate: 'push-resumed:{channelId}:{day}',
+    clears: { eventTypeId: 'platform.channel.push-suspended', sameVar: 'channelId' },
     dedupeUnit: 'occurrence'
   }),
   // P7 桌面通知没弹出来：只说观测到的事实，不猜为什么；不合并，随事件本身。
@@ -133,7 +146,9 @@ export const PLATFORM_NOTIFICATION_EVENTS: readonly NotificationEventDeclaration
     category: 'reminder',
     requiresUserAction: false,
     requestedDisruptionLevels: [],
-    dedupeKeyTemplate: 'desktop-blocked:{recordId}',
+    // 2026-12-11 用户要求：同一天同样的「桌面通知没弹出来」合并成一条带次数，不是一条一条堆。
+    // 对象是「这台机器的桌面投递」，一天内是同一条状态。
+    dedupeKeyTemplate: 'desktop-blocked:{date}',
     dedupeUnit: 'occurrence',
   }),
   // P8 频道连不上（2026-11-04 用户拍板新增，需求 v2.17 §11）：**自动重连失败之后**提交一次，
@@ -152,8 +167,8 @@ export const PLATFORM_NOTIFICATION_EVENTS: readonly NotificationEventDeclaration
   // 正文只放人话（`{reason}` 由生产者按细分码映射、按读者语言取句），细分码只经深链进运行记录：
   // 原始报错里可能带 URL 或密钥片段，一个字都不许进正文。
   //
-  // **故意不写 `dailyLimit`**：读者点了「立即分析」、等了几分钟、结果没成，这时候再用
-  // 「今天通知额度用完了」把他挡掉，比完全不通知更糟——他做了一次动作，等的是一个回执。
+  // **当日条数上限已整条退役**（用户 2026-12-13「不要有任何额度」）：读者点了「立即分析」、
+  // 等了几分钟、结果没成，这种回执永远不该被任何额度挡掉。
   // 所以这条的豁免靠「声明里没写上限」（可选字段，没写就不判），不靠某个特判分支；
   // 谁以后想给它「顺手统一」补一个数，先读上面这句。
   declaration('platform.analysis.manual-failed', {
@@ -172,7 +187,8 @@ export const PLATFORM_NOTIFICATION_EVENTS: readonly NotificationEventDeclaration
     requestedDisruptionLevels: ['toast', 'desktop'],
     dedupeKeyTemplate: 'repeated-failure:{line}:{date}',
     dedupeUnit: 'occurrence',
-    dailyLimit: 2,
+    // **没有任何条数额度**（用户 2026-12-13 两次明确）：重复由去重键（每天一条同线）+
+    // 下面这条时间退避挡，不是配额。
     minimumGapMs: 6 * 60 * 60 * 1_000
   }),
   // P11 被放弃（r23 档 2）：某个发布 / 开盘槽位 / 一条信号当天被判放弃。同类当天合并计数；
@@ -183,8 +199,8 @@ export const PLATFORM_NOTIFICATION_EVENTS: readonly NotificationEventDeclaration
     requestedDisruptionLevels: ['toast', 'desktop'],
     dedupeKeyTemplate: 'abandoned:{kind}:{date}',
     dedupeUnit: 'condition',
-    conditionWindowMs: 86_400_000,
-    dailyLimit: 2
+    conditionWindowMs: 86_400_000
+    // 没有任何条数额度：用户 2026-12-13 撤掉所有按条数挡的上限（同一天合并计数已表达「共 N 次」）。
   }),
   // P12 恢复（r23 档 3）：故障之后连续 2 次成功才发一条。键是那场故障第一次失败那次的运行 id，
   // 上午下午两场各自一条；只用日期会把下午那场折进上午。完成类：不弹桌面。
@@ -193,8 +209,10 @@ export const PLATFORM_NOTIFICATION_EVENTS: readonly NotificationEventDeclaration
     requiresUserAction: false,
     requestedDisruptionLevels: ['toast'],
     dedupeKeyTemplate: 'recovered:{episodeRunId}',
-    dedupeUnit: 'occurrence',
-    dailyLimit: 2
+    // 目标键里的对象变量是 {line}；恢复事件目前不带它，清不到时不会误清（见运行时报备）。
+    clears: { eventTypeId: 'platform.analysis.repeated-failure', sameVar: 'line' },
+    dedupeUnit: 'occurrence'
+    // 没有任何条数额度：恢复是「清掉那条报警」，同一场故障本来就只有一次（用户 2026-12-13）。
   })
 ])
 
@@ -208,16 +226,20 @@ export const PLATFORM_NOTIFICATION_EVENTS: readonly NotificationEventDeclaration
 export const PLATFORM_NOTIFICATION_APPROVALS: Readonly<Record<string, NotificationEventPolicyEntry>> = Object.freeze({
   'platform.job.failed-terminal': { approvedDisruptionLevels: ['center', 'toast', 'desktop'], approvedBypassQuietHours: false },
   'platform.job.repeated-failed': { approvedDisruptionLevels: ['center', 'toast', 'desktop'], approvedBypassQuietHours: false },
-  'platform.analysis.quota-exhausted': { approvedDisruptionLevels: ['center', 'toast', 'desktop'], approvedBypassQuietHours: false },
+  'platform.ai.model-call-failed': { approvedDisruptionLevels: ['center', 'toast', 'desktop'], approvedBypassQuietHours: false },
+  'platform.interface.call-failed': { approvedDisruptionLevels: ['center', 'toast', 'desktop'], approvedBypassQuietHours: false },
   'platform.provider.credential-invalid': { approvedDisruptionLevels: ['center', 'toast', 'desktop'], approvedBypassQuietHours: false },
-  'platform.provider.credential-recovered': { approvedDisruptionLevels: ['center', 'toast', 'desktop'], approvedBypassQuietHours: false },
+  // 恢复是正常结果：不进中心（`category: completed`），只推手机——产品经理 2026-12-11 签字（2391c44）。
+  'platform.provider.credential-recovered': { approvedDisruptionLevels: ['center', 'toast', 'desktop', 'channel'], approvedBypassQuietHours: false },
   'platform.channel.push-suspended': { approvedDisruptionLevels: ['center', 'toast', 'desktop'], approvedBypassQuietHours: false },
-  'platform.channel.push-resumed': { approvedDisruptionLevels: ['center', 'toast', 'desktop'], approvedBypassQuietHours: false },
+  // 恢复是正常结果：不进中心，只推手机——产品经理 2026-12-11 签字（2391c44）。
+  'platform.channel.push-resumed': { approvedDisruptionLevels: ['center', 'toast', 'desktop', 'channel'], approvedBypassQuietHours: false },
   'platform.notification.self-test': { approvedDisruptionLevels: ['center', 'toast', 'desktop', 'channel'], approvedBypassQuietHours: true },
   'platform.desktop.blocked': { approvedDisruptionLevels: ['center', 'toast'], approvedBypassQuietHours: false },
   'platform.channel.connection-lost': { approvedDisruptionLevels: ['center', 'toast', 'desktop'], approvedBypassQuietHours: false },
   'platform.analysis.manual-failed': { approvedDisruptionLevels: ['center', 'desktop'], approvedBypassQuietHours: false },
   'platform.analysis.repeated-failure': { approvedDisruptionLevels: ['center', 'toast', 'desktop'], approvedBypassQuietHours: false },
   'platform.analysis.attempt-abandoned': { approvedDisruptionLevels: ['center', 'toast', 'desktop'], approvedBypassQuietHours: false },
-  'platform.analysis.recovered': { approvedDisruptionLevels: ['center', 'toast'], approvedBypassQuietHours: false }
+  // 恢复是正常结果：不进中心，只推手机——产品经理 2026-12-11 签字（2391c44）。
+  'platform.analysis.recovered': { approvedDisruptionLevels: ['center', 'toast', 'channel'], approvedBypassQuietHours: false }
 })

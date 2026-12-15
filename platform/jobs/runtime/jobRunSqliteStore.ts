@@ -15,6 +15,8 @@ import { createJobRunSqliteRepository, type JobRunSqliteRepository } from './job
 export type JobRunSqliteStore = JobRunStore & {
   /** Folds runs older than `cutoff` into daily counters and removes the details. */
   purgeRunsOlderThan: JobRunSqliteRepository['purgeRunsOlderThan']
+  /** 仍早于 `cutoff` 的行数：清理到预算上限时用来报「还剩多少」。 */
+  countRunsOlderThan: JobRunSqliteRepository['countRunsOlderThan']
   close: () => void
 }
 
@@ -159,6 +161,9 @@ export function createJobRunSqliteStore(path: string): JobRunSqliteStore {
     },
     purgeRunsOlderThan(cutoff, batchLimit) {
       return repository.purgeRunsOlderThan(cutoff, batchLimit)
+    },
+    countRunsOlderThan(cutoff) {
+      return repository.countRunsOlderThan(cutoff)
     },
     listRunAggregates(query) {
       return { state: 'available', rows: repository.listRunAggregates(query) }

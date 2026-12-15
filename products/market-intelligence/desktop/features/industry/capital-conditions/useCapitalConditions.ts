@@ -37,9 +37,19 @@ type Input = {
  */
 export const capitalConditionsReadRetryDelaysMs = [400, 1200] as const
 
+/** 卡片在等的那一态：全仓只此一个对象；重试那一帧借它返回，不每帧造新对象。 */
+const LOADING_STATE: DashboardCapitalConditionsState = Object.freeze({ state: 'loading' })
+
 export function useCapitalConditions({ client, signalClient, now, reloadKey = 0, retryKey = 0, disabled = false, revision = 0 }: Input): DashboardCapitalConditionsState {
-  const [state, setState] = useState<DashboardCapitalConditionsState>({ state: 'loading' })
+  const [state, setState] = useState<DashboardCapitalConditionsState>(LOADING_STATE)
   const [mountInput] = useState(() => ({ client, signalClient, now }))
+  // 一次读的「输入」：重试、刷新、采集修订、开关。它一变就是新一次读。
+  const readKey = `${String(reloadKey)}:${String(retryKey)}:${String(revision)}:${disabled ? '1' : '0'}`
+  const [appliedReadKey, setAppliedReadKey] = useState(readKey)
+  // 新一次读已经开始、但 effect 还没跑：屏上如果还是终态，这一次渲染就按 loading 返回。
+  // 只靠 effect 里 reset 会先提交一帧错误态（effect 在 paint 之后才跑），读者会看到
+  // 「暂时读不到」闪一下——正是 2026-12-14「如果是还在读，那应该 loading 啊」要消掉的东西。
+  const restarting = readKey !== appliedReadKey && (state.state === 'unavailable' || state.state === 'empty')
   // The attempt loop outlives a single render, so it reads the newest state from a ref instead of
   // from the closure it was created in.
   const latest = useRef(state)
@@ -51,6 +61,7 @@ export function useCapitalConditions({ client, signalClient, now, reloadKey = 0,
   useEffect(() => {
     let active = true
     let timer: ReturnType<typeof setTimeout> | undefined
+    setAppliedReadKey(readKey)
     if (disabled) { apply({ state: 'loading' }); return () => { active = false } }
     const asOf = readCanonicalClock(mountInput.now)
     const queryClient = mountInput.client
@@ -66,17 +77,29 @@ export function useCapitalConditions({ client, signalClient, now, reloadKey = 0,
     // different fact from a rule with nothing to say (`[]`), and the chip must not merge them.
     const signals = readSignals(mountInput.signalClient ?? moduleSignalClient, asOf)
 
+    // 新一次读已经开始：屏上如果还是终态（没读到 / 没有数据），先回 loading。
+    // 否则点「再试一次」后错误态会一直挂到结果回来，读者看不出请求已经重新发出
+    // （用户 2026-12-14「如果是还在读，那应该 loading 啊」）。有数据时的重读不走这一支：
+    // 读数留在屏上，失败才标「这是上一次的读数」。
+    if (latest.current.state === 'unavailable' || latest.current.state === 'empty') apply({ state: 'loading' })
+
     const read = (attempt: number): void => {
       // 一次读挂起不 settle 时不许一直转：10 秒后按「这次失败」走下面的分支（原因记 timeout）。
-      void withQueryDeadline(queryClient.querySnapshot({ asOf })).then(async (result) => {
+      void withQueryDeadline(queryClient.querySnapshot({ asOf })).then((result) => {
         const projected = projectDashboardCapitalConditionsSnapshot(result, asOf)
-        const read = await signals
-        const chip = projectEtfFlowAnomalyChip(read)
-        const analysis = etfChipAnalysisOf(read)
         if (!active) return
-        apply(projected.state === 'available'
-          ? { ...projected, etfSignal: chip, ...(analysis ? { etfSignalAnalysis: analysis } : {}) }
-          : projected)
+        // 本地行先落屏（用户 2026-12-14）：信号那一路只补「市场资金流」的规则牌，
+        // 不许把两张表挡在 loading 后面——读口排队时，整卡转圈会把本地已有的行一起遮掉。
+        if (projected.state !== 'available') { apply(projected); return }
+        apply(projected)
+        void signals.then((signalRead) => {
+          if (!active) return
+          // 只有这次快照还在屏上才贴牌：中途被更晚的一次读替换掉，就不许把旧牌贴到新数上。
+          if (latest.current !== projected) return
+          const chip = projectEtfFlowAnomalyChip(signalRead)
+          const analysis = etfChipAnalysisOf(signalRead)
+          apply({ ...projected, etfSignal: chip, ...(analysis ? { etfSignalAnalysis: analysis } : {}) })
+        })
       }).catch((error: unknown) => {
         if (!active) return
         // Readings already on screen outrank a failed refresh: keep them and say they are old.
@@ -103,7 +126,7 @@ export function useCapitalConditions({ client, signalClient, now, reloadKey = 0,
     return () => { active = false; if (timer) clearTimeout(timer) }
   }, [mountInput, reloadKey, retryKey, disabled, revision])
 
-  return state
+  return restarting ? LOADING_STATE : state
 }
 
 async function readSignals(client: SignalClient, asOf: string): Promise<ModuleSignalAnalysisRead> {

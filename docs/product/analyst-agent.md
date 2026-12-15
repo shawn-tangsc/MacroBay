@@ -5,7 +5,7 @@
 The market analyst is a product-owned agent built on the platform's Claude Code runtime. It reads
 market evidence and publishes conditional analysis.
 
-![The dashboard and the analyst agent working on the same evidence](../assets/screenshots/dashboard-window-en.png)
+![The dashboard and the analyst agent working on the same evidence. The screenshot shows the Chinese interface.](../assets/screenshots/dashboard-window-zh.png)
 
 The dashboard on the left and the agent on the right read the same evidence records. 
 ## What makes it different from ordinary chat

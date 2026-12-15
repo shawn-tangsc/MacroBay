@@ -48,7 +48,8 @@ it.each([0, 1, 6, 7, 20])('bounds %i real rows without inventing placeholders', 
 })
 it('带指标码的日子按分级收窄：只露两条名字，其余进数字（恒等式钉住）', async () => {
   const { unifiedCalendarDay } = await model()
-  // 未分级或三级以外的码（PPI）与没有码的行都不露名字，但都计入数字。
+  // 未分级与没有码的行都不露名字，但都计入数字。**PPI 年率 2026-12-07 已升二级**
+  // （Chief 批的 11 条候选之一）：它现在会露名字，所以计入「一二级超出上限」那一档，不再算未分级。
   const events = [
     { ...market(1), eventNameKey: 'US.NONFARM.SA.CHANGE' },
     { ...market(2), eventNameKey: 'US.UNEMPLOYMENT.SA.RATE' },
@@ -59,10 +60,22 @@ it('带指标码的日子按分级收窄：只露两条名字，其余进数字�
   const result = unifiedCalendarDay('2026-09-10', [], events, 'complete')
   expect(result.visible).toHaveLength(2)                       // 上限 2
   expect(result.visible.map(item => item.key)).toEqual(['market:market-1', 'market:market-2'])
-  expect(result.hiddenTiered).toBe(1)                          // 时薪月率（一级）超出上限
-  expect(result.hiddenUntiered).toBe(2)                        // PPI 与无码行
+  expect(result.hiddenTiered).toBe(2)                          // 时薪月率（一级）与 PPI 年率（二级）超出上限
+  expect(result.hiddenUntiered).toBe(1)                        // 无码行
   expect(result.visible.length + result.hiddenTotal).toBe(5)   // 恒等式
 })
+/**
+ * **决议那条仍按真实时刻落在读者时区**（用户 2026-12-09）：19:00Z 在北京是次日 03:00。
+ * 与「会期行按自己的日期、不换算」是一条规则的两半：日期型不换算，有时刻的照常换算。
+ */
+it('决议按真实时刻换算到读者时区；会期行按自己的日期不换算', async () => {
+  const { marketEventCalendarDay } = await import('./economicCalendarDayModel')
+  expect(marketEventCalendarDay({ scheduledAt: '2026-12-09T19:00:00.000Z', timePrecision: 'minute' }, 'Asia/Shanghai'))
+    .toBe('2026-12-10')
+  expect(marketEventCalendarDay({ scheduledAt: '2026-12-09T00:00:00.000Z', timePrecision: 'date' }, 'Asia/Shanghai'))
+    .toBe('2026-12-09')
+})
+
 it('决议类事件按显式清单露名字，讲话与库存这类事件只进数字', async () => {
   const { unifiedCalendarDay } = await model()
   const result = unifiedCalendarDay('2026-09-10', [], [
@@ -78,13 +91,21 @@ it('决议类事件按显式清单露名字，讲话与库存这类事件只进�
   expect(result.hiddenTiered).toBe(1)                          // 失业率（一级）超出上限
   expect(result.visible.length + result.hiddenTotal).toBe(result.items.length)
 })
-it('只有清单里的决议码能露名字：清单外的 evt.* 一律进数字', async () => {
+/**
+ * **利率发布组内三条都按一级呈现**（用户 2026-12-10「级别和一级指标一样」，Chief 定稿）：
+ * 政策声明与新闻发布会没有 `POLICY_RATE` 段，但属于 `us-fomc-decision` 这一场发布——
+ * 分级按**组**判一次，所以两条都占名字位，不再只有声明那条露名字。
+ *
+ * 不在组里的 `evt.*` 仍只进数字（讲话、库存那类），这条同时盯住「组规则没有放宽成所有 evt.*」。
+ */
+it('利率发布组内两条都露名字；不在组里的 evt.* 仍只进数字', async () => {
   const { unifiedCalendarDay } = await model()
   const result = unifiedCalendarDay('2026-09-10', [], [
     { ...market(1), eventNameKey: 'evt.monetary-policy-press-conference' },
-    { ...market(2), eventNameKey: 'evt.monetary-policy-statement' }
+    { ...market(2), eventNameKey: 'evt.monetary-policy-statement' },
+    { ...market(3), eventNameKey: 'evt.central-bank-speech' }
   ], 'complete')
-  expect(result.visible.map(item => item.key)).toEqual(['market:market-2'])
+  expect(result.visible.map(item => item.key)).toEqual(['market:market-1', 'market:market-2'])
   expect(result.hiddenUntiered).toBe(1)
 })
 it('a linked official row borrows the market row\'s metric code, so a graded release keeps its name', async () => {
@@ -114,7 +135,9 @@ it('只给一级、二级露名字：未分级行再多也不进格子，数字�
   const { unifiedCalendarDay } = await model()
   const result = unifiedCalendarDay('2026-09-10', [official(1)], [
     { ...market(1), eventNameKey: 'US.NONFARM.SA.CHANGE' },
-    { ...market(2), eventNameKey: 'US.PPI.NSA.YOY' },
+    // 有意不分级的码（NAHB 房价指数在「有意不纳入」清单里）：它是这一档的代表，不是 PPI——
+    // PPI 年率 2026-12-07 起是二级，会露名字。
+    { ...market(2), eventNameKey: 'US.NAHB_HOUSE_PRICE.NONE.LEVEL' },
     { ...market(3), eventNameKey: 'evt.WHITE_HOUSE.BRIEFING' },
     { ...market(4), eventNameKey: 'UNMAPPED.SOURCE.IDENTITY' }
   ], 'complete')

@@ -64,7 +64,7 @@ pnpm dev
 
 ## 数据与第三方服务
 
-MIT 许可证只覆盖代码，不覆盖行情数据或供应商内容。MacroBay 不转售、不托管、不代理第三方数据；
+AGPL-3.0 许可证只覆盖代码，不覆盖行情数据或供应商内容。MacroBay 不转售、不托管、不代理第三方数据；
 你对供应商的使用受该供应商条款约束。
 
 [数据与第三方服务](./reference/data-disclaimer.zh-CN.md)
@@ -90,12 +90,18 @@ Windows x64 安装器可构建、可发布，未做真机安装验收（缺 Wind
 - [产品概览](./product/overview.zh-CN.md)
 - [分析流程](./product/analysis-workflow.zh-CN.md)
 - [宏观日历](./product/calendar.zh-CN.md)
+- [丑牛的宏观日历](./product/ox-macro-calendar.zh-CN.md)
 - [可追溯性](./product/traceability.zh-CN.md)
 - [数字货币市场解读员](./product/crypto-market-analyst.zh-CN.md)
 - [给靠这个吃饭的人](./product/for-professionals.zh-CN.md)
 - [给还在学这个市场的人](./product/for-newcomers.zh-CN.md)
 - [舆情（新闻情绪）](./product/news-sentiment.zh-CN.md)
 - [分析智能体](./product/analyst-agent.zh-CN.md)
+- [多角色协作](./product/agent-team.zh-CN.md)
+- [多 agent 协作聊天室](./product/multi-agent-chat.zh-CN.md)
+- [在手机上跟 AI 交互](./product/mobile-channel.zh-CN.md)
+- [巳蛇的新闻编辑部](./product/newsroom.zh-CN.md)
+- [戌狗的合约驾驶舱](./product/dog-cockpit.zh-CN.md)
 - [架构](./platform/architecture.zh-CN.md)
 - [路线图](../ROADMAP.zh-CN.md)
 - [Git 工作流](./development/git-workflow.zh-CN.md)
@@ -132,4 +138,4 @@ Windows x64 安装器可构建、可发布，未做真机安装验收（缺 Wind
 
 ## 许可证
 
-[MIT](../LICENSE) © 2026 MacroBay contributors
+[AGPL-3.0](../LICENSE) © 2026 MacroBay contributors

@@ -10,8 +10,10 @@ import type { productText } from '../../shared/i18n/productText'
 import type { AnalysisWorkspaceBinding } from '../../../contracts/analysisWorkspaceContracts'
 import type { MarketAnalysisTimelineEntry } from '../../shared/ipc/marketAnalysisTimelineClient'
 import type { AnalysisSelectionState, UseMarketAnalysisTimelineResult } from './useMarketAnalysisTimeline'
+import { openBypassAgentDrawer } from '../../shared/navigation/productShellNavigation'
 import { useMarketAnalysisTimeline } from './useMarketAnalysisTimeline'
 import { NewsSentimentFeature } from '../../features/industry/news-sentiment'
+import { usableTranslatedTitle } from '../../../service/intelligence/news-sentiment/newsTitleLanguage'
 import { newsSentimentClient } from '../../shared/ipc/newsSentimentClient'
 import type { MarketAnalysisTimelineText } from './MarketAnalysisTimeline'
 import { MarketAnalysisSessionMenu } from './MarketAnalysisSessionMenu'
@@ -19,7 +21,6 @@ import { useProductTextKey } from '../../shared/i18n/productTextKey'
 import { createMarketAnalysisContextRenderers } from './MarketAnalysisContextCard'
 import { marketAnalysisRunSessionText } from './marketAnalysisRunSessionText'
 import { useMarketAnalysisChat } from './useMarketAnalysisChat'
-import { AgentFloatingControl, type AgentFloatingControlText } from './AgentFloatingControl'
 import { analysisWorkspacePolicy } from '../../../contracts/analysisWorkspaceContracts'
 import { MARKET_ANALYSIS_IPC_METHODS } from '../../../contracts/marketAnalysisIpcContracts'
 import type { MacroCalendarEventContextResult } from '../../../service/intelligence/public-query/macroCalendarEventContextQuery'
@@ -40,6 +41,8 @@ type Props = {
   card?: ReactNode
   /** Rendered above the card: the dashboard's policy reading, portalled in by the page. */
   railHeader?: ReactNode
+  /** 宽档右栏的殿（十二生肖殿）：由布局交进来，挂在栏头之下——同一份节点，不再走两次 portal。 */
+  hall?: ReactNode
   /** The calendar event the reader selected, as the line the card itself rendered. */
   selectedContextLabel?: string
   /** Its key and month, needed to read the facts the system holds for it. */
@@ -51,12 +54,12 @@ type Props = {
    * **必须收 focus**：feature 知道自己要的是哪一组，中间层把参数丢掉，读者就会停在第一屏。
    */
   onOpenSettings?: (focus: Readonly<{ business: 'sentiment' }>) => void
-  floatingText: AgentFloatingControlText
+  /** 旧本地会话窗口的标题与按钮文案（窗口本身下一步退休，先留着它的形状）。 */
+  floatingText: Readonly<{ open: string; close: string; title: string; clear: string }>
   /**
    * 布局根上的挂点：会话入口必须**常驻整页**。窄档里这一栏整体隐藏，挂在 aside 里面等于没有入口
    * （用户 2026-11-24 报的「看板里看不见那颗钮」）。不传时退回原地渲染，便于单挂组件。
    */
-  floatingHost?: HTMLDivElement | null
   /** 窄档：入口打开的是底部上滑抽屉，里面的东西是「重点舆情 + 对话」（原型 03 号图）。 */
   compact?: boolean
   /** 另有模态层开着：圆钮不渲染。 */
@@ -91,7 +94,7 @@ const CLOSE_AGENT_KEY = 'pages.intelligence.portal.calendarCard.closeAgent'
  * When no timeline result is injected the column owns one itself, which keeps
  * the embedded workspace usable on its own.
  */
-export function MarketAnalysisAgentWorkspace({ text, language = 'zh-CN', onOpenSettings, timeline: injectedTimeline, selectionState: injectedState, binding: injectedBinding, onBindingChange, card, railHeader, floatingText, floatingHost, compact = false, suppressed = false, onSheetOpenChange, newsHost, sheetOpen, selectedContextLabel, selectedEventKey, selectedEventMonth, onClearSelectedContext }: Props): React.ReactElement {
+export function MarketAnalysisAgentWorkspace({ text, language = 'zh-CN', onOpenSettings, timeline: injectedTimeline, selectionState: injectedState, binding: injectedBinding, onBindingChange, card, railHeader, hall, floatingText, compact = false, suppressed = false, onSheetOpenChange, newsHost, sheetOpen, selectedContextLabel, selectedEventKey, selectedEventMonth, onClearSelectedContext }: Props): React.ReactElement {
   const t = text.analysisWorkspace
   const resolveProductText = useProductTextKey()
   const contextRenderers = useMemo(
@@ -152,7 +155,7 @@ export function MarketAnalysisAgentWorkspace({ text, language = 'zh-CN', onOpenS
     facts: async () => {
       const detail = await newsSentimentClient.getItem({ itemId: selectedNews.itemId, asOf: new Date().toISOString() })
       if (!detail) return `${text.newsSentiment.title}: ${selectedNews.title}`
-      const body = detail.translatedBodyExcerpt ?? detail.bodyExcerpt ?? ''
+      const body = detail.bodyExcerpt ?? ''
       return [
         `${text.newsSentiment.title}: ${selectedNews.title}`,
         `${text.newsSentiment.drawer.filters.source}: ${detail.sourceName} · ${detail.publishedAt}`,
@@ -161,93 +164,16 @@ export function MarketAnalysisAgentWorkspace({ text, language = 'zh-CN', onOpenS
       ].join('\n')
     }
   } : undefined
-  const chatContext = newsContext ?? calendarContext
-  const chat = useMarketAnalysisChat(binding, t.newConversation, chatContext, selectedAnalysisTitle ?? t.contextAnalysis)
-
-  // The conversation lives in the floating control now; the card takes its grid row.
-  // The surface is the agent page's own message list and composer, so the panel and the full
-  // agent page cannot drift apart; the panel only supplies the conversation identity and the
-  // locked context it appends to each question.
-  useEffect(() => {
-    if (!chatOpen || selectionBlocked || chat.sessionId || !chat.agent) return
-    void chat.ensureSession().catch(() => undefined)
-  }, [chatOpen, selectionBlocked, chat.sessionId, chat.agent, chat.ensureSession])
-
-  const chatPanel = <section className="mi-analysis-chat" aria-label={t.chat}>
-        <header>
-          <Bot size={16} aria-hidden="true" />
-          <h2>{t.title}</h2>
-          <small>{chat.agent?.modelName ?? t.loading}</small>
-          <MarketAnalysisSessionMenu
-            sessions={chat.sessions}
-            historyState={chat.historyState}
-            currentSessionId={chat.sessionId}
-            text={{
-              newChat: t.newChatAction,
-              history: t.sessionHistory,
-              delete: t.deleteSession,
-              deleteConfirm: t.deleteSessionConfirm,
-              cancel: t.cancel,
-              untitledSession: t.untitledSession
-            }}
-            onNewConversation={() => void chat.startNewConversation()}
-            onSelectConversation={chat.selectConversation}
-            onDeleteConversation={sessionId => void chat.deleteConversation(sessionId)}
-          />
-        </header>
-        <div className="mi-analysis-chat__binding">
-          {/* No hint here: the row wraps (`overflow-wrap: anywhere`), so the whole title is on
-              screen. A tooltip that repeats visible text only added a hover-only duplicate and a
-              Tab stop with nothing to say. */}
-          {selectedNews
-            ? <span>{t.selectedNews}·{selectedNews.title}</span>
-            : selectedContextLabel
-              ? <span>{t.selectedEvent}·{selectedContextLabel}</span>
-              : selectionBlocked ? <span>{selectionState === 'loading' ? text.analysisTimeline.loading : text.analysisTimeline.unavailable}</span> : binding ? <span>{t.selectedAnalysis}</span> : <span>{t.noSelection}</span>}
-          {selectedNews
-            ? <Button size="small" type="text" onClick={() => setSelectedNews(undefined)}>{t.clearSelection}</Button>
-            : selectedContextLabel && onClearSelectedContext
-              ? <Button size="small" type="text" onClick={onClearSelectedContext}>{t.clearSelection}</Button>
-              : binding || selectionState === 'unavailable' ? <Button size="small" type="text" onClick={() => setBinding(undefined)}>{t.clearSelection}</Button> : null}
-        </div>
-        {chat.sessionId && chat.agent
-          ? <AgentChatSurface
-              agentId={chat.agent.id}
-              sessionId={chat.sessionId}
-              composeText={chat.composeOutgoingText}
-              contextRenderers={contextRenderers}
-              disabled={selectionBlocked}
-              emptyState={<StateView
-                state="empty"
-                reasonCode="not-yet"
-                productReason={{ key: 'pages.intelligence.portal.analysisWorkspace.empty', resolve: resolveProductText }}
-              />}
-            />
-          : chat.failed || selectionState === 'unavailable'
-            ? <p className="mi-analysis-chat__pending" role="status">{chat.failed ? t.failed : text.analysisTimeline.unavailable}</p>
-            : <LoadingState label={selectionState === 'loading' ? text.analysisTimeline.loading : t.loading} fill />}
-      </section>
-
   const newsNode = <NewsSentimentFeature
     {...(onOpenSettings === undefined ? {} : { onOpenSettings })}
-    language={language}
     text={text.newsSentiment}
-    onSelectContext={(item) => { onClearSelectedContext?.(); setSelectedNews({ itemId: item.itemId, title: item.displayTitle ?? item.title }) }}
+    onSelectContext={(item) => { onClearSelectedContext?.(); setSelectedNews({ itemId: item.itemId, title: usableTranslatedTitle(item, language) ?? item.title }) }}
   />
-  // 右栏现在只有一块（日历卡那行已搬走）：没有可拖的两块，`--mi-chat-percent` 与拖拽状态一并撤掉。
-  // 窄档：底部聊天框只装对话（含「选中事件」那一条），舆情另走左抽屉（v3 的三块归属）。
-  const floating = <AgentFloatingControl
-    closeKey={CLOSE_AGENT_KEY}
-    compact={compact}
-    {...(sheetOpen === undefined ? {} : { open: sheetOpen })}
-    onOpenChange={(next) => { setChatOpen(next); onSheetOpenChange?.(next) }}
-    resolveText={resolveProductText}
-    suppressed={suppressed}
-    text={floatingText}>{chatPanel}</AgentFloatingControl>
-  const control = floatingHost === undefined || floatingHost === null ? floating : createPortal(floating, floatingHost)
   return <aside ref={container} className="mi-analysis-agent-workspace" aria-label={t.title}>
     {/* The policy card keeps its own row; the calendar and the news share what is left in half. */}
     {railHeader}
+    {/* 宽档的殿：直接挂在这里（栏头之下、日历/舆情之上），整块吃剩余高度、不透明底。 */}
+    {hall === undefined ? null : <div className="mi-analysis-agent-workspace__hall" data-agent-hall>{hall}</div>}
 
     <div className="mi-analysis-agent-workspace__panes" ref={panes}>
     {/* 日历卡那一行搬走后这里只剩一块：不再有可拖的两块，也不留一条空带。
@@ -258,6 +184,5 @@ export function MarketAnalysisAgentWorkspace({ text, language = 'zh-CN', onOpenS
     </div>
     {/* 窄档：舆情 portal 到左抽屉的挂点上。 */}
     {compact && newsHost ? createPortal(newsNode, newsHost) : null}
-    {control}
   </aside>
 }

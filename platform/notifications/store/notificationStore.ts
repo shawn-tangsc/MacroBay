@@ -1,9 +1,13 @@
 import type { NotificationCopyKey } from '../../i18n/notificationCopy'
+import { normalizePushExtra } from './notificationPushDeliveryFields'
 import {
   normalizeAppliedLevels,
   normalizeEdition,
   normalizeEditionPoster,
-  normalizeEditionPosterRow
+  normalizeEditionPosterRow,
+  normalizePosterCaption,
+  normalizeRecordAdditions,
+  normalizeRecordTimes
 } from './notificationRecordFields'
 import type { NotificationCopyParam, NotificationCopyParamRef } from '../contracts/notificationCopyPort'
 import type { NotificationCopyNumber } from '../contracts/notificationNumberFormat'
@@ -15,6 +19,7 @@ import {
   type NotificationChannel,
   type NotificationContentByLanguage,
   type NotificationDeliveryState,
+  type PushChannelOutcome,
   type NotificationPriority,
   type NotificationPushBackoff,
   type NotificationRecord,
@@ -115,14 +120,7 @@ export function normalizeNotificationRecord(value: unknown): NotificationRecord 
     ...(normalizeAppliedLevels(candidate.appliedLevels) === undefined
       ? {}
       : { appliedLevels: normalizeAppliedLevels(candidate.appliedLevels) }),
-    ...(normalizeEdition(candidate.edition) === undefined
-      ? {}
-      : { edition: normalizeEdition(candidate.edition) }),
-    ...(normalizeEditionPoster(candidate.editionPoster) === undefined
-      ? {}
-      : { editionPoster: normalizeEditionPoster(candidate.editionPoster) }),
-    // 海报行（#46）：`null`＝没有行、缺席＝不知道，判 `undefined` 才不把两者合并。
-    ...(normalizeEditionPosterRow(candidate.editionPosterRow) === undefined ? {} : { editionPosterRow: normalizeEditionPosterRow(candidate.editionPosterRow) }),
+    ...normalizeRecordAdditions(candidate),
     dedupeKey: candidate.dedupeKey ? String(candidate.dedupeKey) : undefined,
     correlationId: candidate.correlationId ? String(candidate.correlationId) : undefined,
     safeMetadata:
@@ -130,17 +128,13 @@ export function normalizeNotificationRecord(value: unknown): NotificationRecord 
         ? (candidate.safeMetadata as Record<string, unknown>)
         : undefined,
     occurrenceCount: typeof candidate.occurrenceCount === 'number' ? Math.max(1, candidate.occurrenceCount) : 1,
+    // 报警恢复时间（2026-12-12）：不抄就会在每次启动的归一化里丢掉「已恢复」。
+    ...(typeof candidate.clearedAt === 'string' ? { clearedAt: candidate.clearedAt } : {}),
     collapsedCount:
       typeof candidate.collapsedCount === 'number' && candidate.collapsedCount > 0
         ? Math.floor(candidate.collapsedCount)
         : undefined,
-    createdAt: String(candidate.createdAt ?? new Date().toISOString()),
-    updatedAt: String(candidate.updatedAt ?? candidate.createdAt ?? new Date().toISOString()),
-    readAt: candidate.readAt ? String(candidate.readAt) : undefined,
-    acknowledgedAt: candidate.acknowledgedAt ? String(candidate.acknowledgedAt) : undefined,
-    dismissedAt: candidate.dismissedAt ? String(candidate.dismissedAt) : undefined,
-    snoozedUntil: candidate.snoozedUntil ? String(candidate.snoozedUntil) : undefined,
-    expiresAt: candidate.expiresAt ? String(candidate.expiresAt) : undefined
+    ...normalizeRecordTimes(candidate, new Date().toISOString())
   }
 }
 
@@ -202,12 +196,13 @@ function normalizeDelivery(value: unknown): NotificationRecord['delivery'] {
     if (typeof at !== 'string' || at.length === 0) continue
     const reason = (raw as Record<string, unknown>).reason
     const messageId = (raw as Record<string, unknown>).messageId
-    delivery[surface] = {
+    const base: NotificationDeliveryState = {
       state,
       at,
       ...(typeof reason === 'string' && reason.length > 0 ? { reason } : {}),
       ...(typeof messageId === 'string' && messageId.length > 0 ? { messageId } : {})
     }
+    delivery[surface] = surface === 'push' ? { ...base, ...normalizePushExtra(raw as Record<string, unknown>) } : base
   }
   return delivery
 }
@@ -279,7 +274,7 @@ function normalizeTextParams(value: unknown): Record<string, NotificationCopyPar
 function normalizeRendered(value: unknown): NotificationContentByLanguage | undefined {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined
   const candidate = value as Record<string, unknown>
-  const pick = (language: 'zh-CN' | 'en-US'): { title: string; body: string; reason: string } | undefined => {
+  const pick = (language: 'zh-CN' | 'en-US'): NotificationContentByLanguage['zh-CN'] => {
     const entry = candidate[language]
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return undefined
     const parts = entry as Record<string, unknown>
@@ -288,7 +283,13 @@ function normalizeRendered(value: unknown): NotificationContentByLanguage | unde
     const reason = typeof parts.reason === 'string' ? parts.reason : undefined
     if (title === undefined || body === undefined || reason === undefined) return undefined
     if (title.trim() === '' || body.trim() === '' || reason.trim() === '') return undefined
-    return { title, body, reason }
+    // 可见性声明要跟着成品一起落库：丢了它，重投那次会把本来不上屏的句子重新印到手机上。
+    return {
+      title,
+      body,
+      reason,
+      ...(parts.reasonKind === 'internal' ? { reasonKind: 'internal' as const } : {})
+    }
   }
   // 单语言是**合法状态**（那一期只有一种语言）：有哪种留哪种，一种都没有才算没读到成品。
   const zh = pick('zh-CN')

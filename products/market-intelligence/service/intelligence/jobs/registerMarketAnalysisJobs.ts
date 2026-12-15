@@ -1,13 +1,13 @@
 import type { JobContext, JobRuntime } from '@platform/jobs'
 import {
-  ANALYSIS_SESSION_SLOTS_JOB,
+  ANALYSIS_SESSION_SLOTS_JOB, DAILY_MACRO_ANALYSIS_JOB,
   FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB, RECOVER_MARKET_ANALYSIS_RUNS_JOB,
   RUN_MARKET_ANALYSIS_JOB, SWEEP_STALLED_ANALYSIS_RUNS_JOB, VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB
 } from './marketAnalysisJobIds'
 import { analysisSlotTickPolicy } from '../analysis/analysisSlotTick'
-import { signalFreezeJobFailedReasonCode } from '../store/marketAnalysisRepository'
-import { isScheduledSlotTriggerKey } from '../analysis/analysisSchedulePolicy'
-import { isSignalTriggerKey } from '../analysis/analysisTriggerSourcePolicy'
+import { freezeFailureReasonCodeOf } from '../analysis/analysisFreezeReasonCodes'
+import { newsBudgetLimits } from '../../../contracts/newsBudgetLimits'
+import { automaticTriggerKeyRules, isGateExempt, isSignalTriggerKey } from '../analysis/analysisTriggerSourcePolicy'
 import { calendarReleaseAnalysisScanDefinition } from '../macro-calendar/marketCalendarReleaseAnalysisScanJob'
 import { INTELLIGENCE_CALENDAR_RELEASE_ANALYSIS_JOB } from './intelligenceJobIds'
 
@@ -56,6 +56,8 @@ type Dependencies = Readonly<{
    */
   abandonSignalAttempt?: (input: Readonly<{ attemptLedgerId: string; reasonCode: string; detail: string }>) => void
   runSessionSlots: (context: JobContext) => Promise<void>
+  /** 每日兜底（用户 2026-12-08）：一天一次，UTC 日桶；不到点或今天跑过就什么都不做。 */
+  runDailyMacro?: () => Promise<unknown>
   /**
    * Stores the job run id on the analysis run it executes.
    *
@@ -68,7 +70,10 @@ type Dependencies = Readonly<{
 
 const canonicalUtc = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u
 
-export function registerMarketAnalysisJobs(jobRuntime: JobRuntime, deps: Dependencies, options: Readonly<{ startRecovery?: boolean; now?: () => string }> = {}): Readonly<{ applySchedules: (enabled: boolean) => void }> {
+export function registerMarketAnalysisJobs(jobRuntime: JobRuntime, deps: Dependencies, options: Readonly<{
+ startRecovery?: boolean; now?: () => string }> = {}): Readonly<{ applySchedules: (enabled: boolean) => void }> {
+  // 测量期明证（用户 2026-12-09）：额度被解除时必须能在日志里看到，否则下一个人会以为这是默认行为。
+  // 句子只有一处实现（`analysisBudgetObservationNotice`），不在这里另拼一段。
   jobRuntime.registerHandler(FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB, async (payload, context) => {
     // `moduleId` 必须在这张白名单里：信号那一批的模块随载荷进来，冻结阶段原样写进运行行
     // （`freezeSnapshot` → `runs.enqueue`），徽记与 `validateRun` 的防分叉断言都读它。
@@ -127,7 +132,8 @@ export function registerMarketAnalysisJobs(jobRuntime: JobRuntime, deps: Depende
       if (ownsAttemptRow && typeof payload.attemptLedgerId === 'string') {
         deps.abandonSignalAttempt?.({
           attemptLedgerId: payload.attemptLedgerId,
-          reasonCode: signalFreezeJobFailedReasonCode,
+          // 临时 vs 确定分两类写（收口 A）：只有临时那类进可重试集合。
+          reasonCode: freezeFailureReasonCodeOf(error),
           detail: error instanceof Error ? error.message : 'analysis-freeze-job-failed'
         })
       }
@@ -175,6 +181,10 @@ export function registerMarketAnalysisJobs(jobRuntime: JobRuntime, deps: Depende
     assertPayload(payload, [])
     await deps.runSessionSlots(context)
   })
+  jobRuntime.registerHandler(DAILY_MACRO_ANALYSIS_JOB, async (payload) => {
+    assertPayload(payload, [])
+    await deps.runDailyMacro?.()
+  })
   const hasScheduler = typeof jobRuntime.setSchedule === 'function'
   console.log(JSON.stringify({ marker: 'MI_ANALYSIS_JOBS_REGISTERING', hasScheduler }))
   if (!hasScheduler) {
@@ -193,6 +203,12 @@ export function registerMarketAnalysisJobs(jobRuntime: JobRuntime, deps: Depende
     handlerId: ANALYSIS_SESSION_SLOTS_JOB, title: 'Serve the market analysis session slots',
     audience: 'user' as const,
     trigger: { kind: 'interval', intervalMs: analysisSlotTickPolicy.intervalMs, anchor: 'lastComplete' }, payload: {}
+  } as const
+  const dailyMacroDefinition = {
+    id: DAILY_MACRO_ANALYSIS_JOB, owner: 'product', productId: marketAnalysisJobPolicy.productId,
+    handlerId: DAILY_MACRO_ANALYSIS_JOB, title: 'Daily macro reading',
+    audience: 'user' as const,
+    trigger: { kind: 'interval', intervalMs: 15 * 60_000, anchor: 'lastComplete' }, payload: {}
   } as const
   const stalledSweepDefinition = {
     id: SWEEP_STALLED_ANALYSIS_RUNS_JOB, owner: 'product', productId: marketAnalysisJobPolicy.productId,
@@ -234,6 +250,7 @@ export function registerMarketAnalysisJobs(jobRuntime: JobRuntime, deps: Depende
         jobRuntime.removeSchedule(RECOVER_MARKET_ANALYSIS_RUNS_JOB)
         jobRuntime.removeSchedule(SWEEP_STALLED_ANALYSIS_RUNS_JOB)
         jobRuntime.removeSchedule(calendarReleaseAnalysisScanDefinition().id as string)
+        jobRuntime.removeSchedule(DAILY_MACRO_ANALYSIS_JOB)
       }
       armed = false
       return
@@ -250,9 +267,13 @@ export function registerMarketAnalysisJobs(jobRuntime: JobRuntime, deps: Depende
     jobRuntime.setSchedule(recoveryDefinition)
     jobRuntime.setSchedule(stalledSweepDefinition)
     jobRuntime.setSchedule(calendarReleaseAnalysisDefinition)
+    jobRuntime.setSchedule(dailyMacroDefinition)
+    // 第一拍要等满一个周期；启动时先问一次，重启后才不会错过当天的 22:15Z。
+    void jobRuntime.enqueueDefinition({ ...dailyMacroDefinition, id: `${DAILY_MACRO_ANALYSIS_JOB}:startup`, trigger: { kind: 'manual' } }).catch(() => undefined)
     // 一分钟 interval 的第一拍要等满一个周期；而重启后「到点时应用没开」那几笔必须立刻记账，
     // 所以启动时先按已登记的那条定义手动跑一次（不注册第二个定义，避免出现两条同名作业）。
-    void jobRuntime.enqueueManual(INTELLIGENCE_CALENDAR_RELEASE_ANALYSIS_JOB).catch(() => undefined)
+    // 随日历发布自动触发的分析：进启动静默窗。
+    void jobRuntime.enqueueManual(INTELLIGENCE_CALENDAR_RELEASE_ANALYSIS_JOB, { deferDuringStartupQuiet: true }).catch(() => undefined)
     if (options.startRecovery !== false) {
       void jobRuntime.enqueueStartup(RECOVER_MARKET_ANALYSIS_RUNS_JOB).catch(() => undefined)
       // 第一轮清点不必等一个完整周期：上一次进程可能就是这样死掉的。
@@ -315,15 +336,16 @@ function assertPayload(value: unknown, requiredStrings: readonly string[], optio
   if (Object.keys(payload).some(key => !allowed.includes(key)) || wrongShape) throw new Error('analysis-invalid-job-payload')
 }
 
-/** 冻结入口认的触发来源。新增一类必须同时改这里，否则跑到冻结就红。 */
+/**
+ * 冻结入口认的触发来源：手动那三条（免闸）＋ `automaticTriggerKeyRules` 那一张表，判据不在这里第二份。
+ *
+ * 这张表同时是推送守卫的枚举源（`analysisSignificanceGate.test.ts` 逐类拿 `sample` 去问闸门：
+ * 自动键必须留下原因码，信号键由键形自证）。所以「能在冻结入口通过」与「推送判定认得它」现在是
+ * 同一件事的两面——每日兜底曾经两边各漏一次（2026-12-10 在入口被拒，2026-12-15 在推送无声）。
+ */
 function assertRegisteredTriggerKey(triggerKey: string): void {
-  if (triggerKey === 'calendar.refresh') return
-  if (triggerKey === 'manual.refresh' || triggerKey === 'manual.initial') return
-  // 舆情保留的那一半：读者按条解读，它只产 2–3 句话的解读，不是自动分析。
-  if (triggerKey === 'news.manual') return
-  if (isScheduledSlotTriggerKey(triggerKey)) return
-  // 模块信号这一笔还在：它自己写尝试行、自己入队。删信号那一笔把这一行也删掉。
-  if (isSignalTriggerKey(triggerKey)) return
+  if (isGateExempt(triggerKey)) return
+  if (automaticTriggerKeyRules.some(rule => rule.matches(triggerKey))) return
   throw new Error('analysis-trigger-key-unregistered')
 }
 

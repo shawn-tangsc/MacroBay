@@ -40,7 +40,9 @@ describe('platform approvals', () => {
     expect(ids.filter((id) => approved[id]!.approvedDisruptionLevels.includes('desktop'))).toEqual([
       'platform.job.failed-terminal',
       'platform.job.repeated-failed',
-      'platform.analysis.quota-exhausted',
+      // 2026-12-11 用户点名要的两条：AI 模型调用失败、外部接口调用失败（顺序与批准表一致）。
+      'platform.ai.model-call-failed',
+      'platform.interface.call-failed',
       'platform.provider.credential-invalid',
       'platform.provider.credential-recovered',
       'platform.channel.push-suspended',
@@ -60,10 +62,15 @@ describe('platform approvals', () => {
     expect(approved['platform.analysis.recovered']!.approvedDisruptionLevels).not.toContain('desktop')
   })
 
-  it('keeps the phone leg to the self-test alone', () => {
-    // 读者亲手点的诊断要能到手机；其余平台事件在这一侧都没有手机档。
+  it('keeps the phone leg to the self-test and the three recovery events', () => {
+    // 读者亲手点的诊断要能到手机；三条**恢复**事件按产品经理 2026-12-11 签字（2391c44）也补了手机档：
+    // 恢复是正常结果，不进中心（`completed`），只推手机——不补就等于「移出中心后哪儿都看不到」。
+    // 这是一张棘轮：以后谁再给平台事件批手机档，必须显式改这里并说明理由。
     expect(ids.filter((id) => approved[id]!.approvedDisruptionLevels.includes('channel'))).toEqual([
-      'platform.notification.self-test'
+      'platform.provider.credential-recovered',
+      'platform.channel.push-resumed',
+      'platform.notification.self-test',
+      'platform.analysis.recovered'
     ])
   })
 

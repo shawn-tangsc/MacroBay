@@ -28,7 +28,7 @@ const catalog = createNotificationEventCatalog({
           bodyKey: 'notification.taskFailed.body',
           reasonKey: 'notification.taskFailed.body',
           requiresUserAction: false,
-    category: 'reminder',
+    category: 'failure',
           requestedDisruptionLevels: ['desktop'],
           dedupeKeyTemplate: 'test:{id}',
           dedupeUnit: 'condition',
@@ -67,20 +67,18 @@ describe('notification runtime retention and breaker', () => {
     for (let index = 0; index < 51; index += 1) await first.submit(request(index))
 
     const afterFirstRun = storage.dump()
+    // 2026-12-11 用户要求：上限触发**不再写空壳聚合行**——只留前 50 条原文与计数。
+    expect(afterFirstRun.records.filter((record: any) => record.collapsedCount !== undefined)).toHaveLength(0)
     const originals = afterFirstRun.records.filter((record: any) => record.collapsedCount === undefined)
-    const aggregate = afterFirstRun.records.find((record: any) => record.collapsedCount !== undefined)
     expect(originals).toHaveLength(50)
-    expect(aggregate.collapsedCount).toBe(1)
     expect(afterFirstRun.dailyCounters['center|platform|2026-11-01']).toBe(51)
-    // 折叠掉的是原文：聚合记录不保留正文键。
-    expect(aggregate.bodyKey).toBeUndefined()
-
-    // 重启：新的运行时读回同一份 JSON，计数仍在，第 52 条继续折叠。
+    // 重启：新的运行时读回同一份 JSON，计数仍在，第 52 条继续丢弃（仍然不产生空壳行）。
     const second = createNotificationRuntime({ diagnostics: () => undefined, storage, catalog, getSettings: async () => settings, clock })
     await second.submit(request(52))
 
     const afterRestart = storage.dump()
-    expect(afterRestart.records.find((record: any) => record.collapsedCount !== undefined).collapsedCount).toBe(2)
+    expect(afterRestart.records.filter((record: any) => record.collapsedCount !== undefined)).toHaveLength(0)
+    expect(afterRestart.records).toHaveLength(50)
     expect(afterRestart.dailyCounters['center|platform|2026-11-01']).toBe(52)
   })
 

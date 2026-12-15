@@ -44,6 +44,26 @@ describe('共用写规则的对齐守卫（全部分析助手）', () => {
     }
   })
 
+  it('never tells the model to lay the page out — no folding, no markup, no raw machine times', () => {
+    // 用户 2026-12-05 真机：正文里出现了 `<details><summary>`。根因是共用写法把「折叠」写给了模型。
+    // 三条判据都不读句子：规则里不许出现「折叠」这个词、不许出现任何 HTML 标签形态；
+    // 六块那一条只说「六个小标题、按这个顺序」；内部码与原始时刻由「不写内部话」那一句管住。
+    const block = renderAnalystSharedWritingBlock()
+    expect(block).not.toContain('折叠')
+    expect(block).not.toMatch(/<\/?[a-zA-Z][^<>]*>/u)
+    const sixBlocks = ANALYST_SHARED_WRITING_RULES.find((rule) => rule.id === 'six-blocks')!
+    expect(sixBlocks.text).toContain('六个小标题按此顺序')
+    expect(sixBlocks.text).not.toContain('<')
+    const noInternalTalk = ANALYST_SHARED_WRITING_RULES.find((rule) => rule.id === 'no-internal-talk')!
+    expect(noInternalTalk.text).toContain('内部原因码')
+    expect(noInternalTalk.text).toContain('原始机器时刻')
+    // skill 里也不许再写「折叠」：模型读得到的地方说错一次，规则就白改了。
+    for (const file of SKILL_FILES) {
+      const skill = readFileSync(file.path, 'utf8')
+      expect(skill, file.dir).not.toContain('折叠')
+    }
+  })
+
   it('keeps the rule ids unique and non-empty', () => {
     const ids = ANALYST_SHARED_WRITING_RULES.map((rule) => rule.id)
     expect(new Set(ids).size).toBe(ids.length)

@@ -43,6 +43,17 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
+/**
+ * 立即分析现在**先开菜单、不跑任何一档**（用户 2026-12-07 11:2x：无论如何都要用户选的）。
+ * 想跑盘口就在菜单里点「酉鸡」——用例统一走这一下，按钮本身的点击只负责开门。
+ */
+async function runSessionOpenChain(button: HTMLButtonElement | undefined): Promise<void> {
+  await act(async () => button?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+  const item = [...document.querySelectorAll<HTMLElement>('[data-context-menu] [role="menuitem"]')]
+    .find(node => (node.textContent ?? '').includes('酉鸡'))
+  await act(async () => item?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+}
+
 describe('MarketAnalysisTimeline', () => {
   // 用户 2026-11-21：那行「消息面 · 新闻标题」被读成「这条新闻触发了分析」。改法是把类型和
   // 标题分开：类型一行、标题一行（「背景新闻：…」），而真正的原因仍是下面那行「最近一次判定」。
@@ -81,9 +92,9 @@ describe('MarketAnalysisTimeline', () => {
     const backgrounds = Array.from(container.querySelectorAll('[data-group-background]'))
     expect(backgrounds.map(node => node.textContent))
       .toEqual([text.groupBackground.replace('{title}', 'Binance 把代币化股票加入抵押品'), text.groupBackground.replace('{title}', 'Binance 把代币化股票加入抵押品')])
-    const types = Array.from(container.querySelectorAll('[data-group-type]'))
-    expect(types.map(node => node.textContent)).toEqual(['消息面', '消息面', '消息面'])
-    for (const type of types) expect(type.textContent).not.toContain('Binance')
+    // 用户 2026-12-06 20:4x：「不需要这句废话了」——组类型那一行整行删掉（数据仍在库里，
+    // 只是不上屏）。所以行上既没有这句标签，也不该残留为它留的空行。
+    expect(container.querySelectorAll('[data-group-type]')).toHaveLength(0)
 
     // 同一分组的两条运行各自显示自己的触发：一条开盘、一条手动。
     const triggers = Array.from(container.querySelectorAll('[data-trigger-status]')).map(node => node.textContent ?? '')
@@ -106,7 +117,7 @@ describe('MarketAnalysisTimeline', () => {
     document.body.append(container)
     root = createRoot(container)
     await act(async () => root?.render(createElement(Timeline, { text })))
-    expect(container.textContent).toContain('模型输出格式不符合要求')
+    expect(container.textContent).toContain('这一版没通过校验')
     expect(container.textContent).toContain('mi-ar-failed')
     // The empty state's persisted failure wears the same banner as a live one.
     expect(container.querySelector('[data-analysis-error]')?.textContent).toContain('mi-ar-failed')
@@ -291,7 +302,7 @@ describe('MarketAnalysisTimeline', () => {
     const refresh = Array.from(container.querySelectorAll('button')).find(button => button.textContent === text.refreshAnalysis)
     expect(refresh).toBeDefined()
     expect(refresh?.querySelector('.loading-spinner')).toBeNull()
-    await act(async () => refresh?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    await runSessionOpenChain(refresh)
     expect(invoke).toHaveBeenCalledWith('market-intelligence', 'marketAnalysis.requestInitialAnalysis', { mode: 'refresh' })
     // The button keeps its label while the run is queued (the label is the action, not a status)
     // and stops accepting clicks until the run settles. The standard ring shows for the whole run,
@@ -314,7 +325,7 @@ describe('MarketAnalysisTimeline', () => {
     await act(async () => root?.render(createElement(Timeline, { text })))
     const refresh = Array.from(container.querySelectorAll('button')).find(button => button.textContent === text.refreshAnalysis)
     expect(refresh).toBeDefined()
-    await act(async () => refresh?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    await runSessionOpenChain(refresh)
     expect(invoke).toHaveBeenCalledWith('market-intelligence', 'marketAnalysis.requestInitialAnalysis', { mode: 'refresh' })
   })
 
@@ -342,7 +353,7 @@ describe('MarketAnalysisTimeline', () => {
     root = createRoot(container)
     await act(async () => root?.render(createElement(Timeline, { text })))
     const refresh = Array.from(container.querySelectorAll('button')).find(button => button.textContent === text.refreshAnalysis)
-    await act(async () => refresh?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    await runSessionOpenChain(refresh)
     expect(container.textContent).toContain('新摘要')
     expect(container.textContent).not.toContain(text.analysisRefreshFailed)
   })
@@ -359,7 +370,7 @@ describe('MarketAnalysisTimeline', () => {
     root = createRoot(container)
     await act(async () => root?.render(createElement(Timeline, { text })))
     const refresh = Array.from(container.querySelectorAll('button')).find(button => button.textContent === text.refreshAnalysis)
-    await act(async () => refresh?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    await runSessionOpenChain(refresh)
     expect(container.textContent).toContain(text.failureReasons['analysis-missing-evidence'])
     // The recorded reason is the banner's second line, under the sentence that names the failure.
     const banner = container.querySelector('[data-analysis-error]')
@@ -395,7 +406,7 @@ describe('MarketAnalysisTimeline', () => {
     root = createRoot(container)
     await act(async () => root?.render(createElement(Timeline, { text })))
     const refresh = Array.from(container.querySelectorAll('button')).find(button => button.textContent === text.refreshAnalysis)
-    await act(async () => refresh?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    await runSessionOpenChain(refresh)
 
     // Still queued, still spinning: the repair is not a failure the reader has to act on.
     const button = Array.from(container.querySelectorAll('button')).find(candidate => candidate.textContent === text.refreshAnalysis)
@@ -417,7 +428,7 @@ describe('MarketAnalysisTimeline', () => {
     root = createRoot(container)
     await act(async () => root?.render(createElement(Timeline, { text })))
     const refresh = Array.from(container.querySelectorAll('button')).find(button => button.textContent === text.refreshAnalysis)
-    await act(async () => refresh?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    await runSessionOpenChain(refresh)
 
     const banner = container.querySelector('[data-analysis-error]')
     expect(banner?.querySelector('strong')?.textContent).toBe(text.analysisRefreshFailed)
@@ -442,12 +453,12 @@ describe('MarketAnalysisTimeline', () => {
     await act(async () => root?.render(createElement(Timeline, { text })))
     const refresh = (): HTMLButtonElement | undefined => Array.from(container.querySelectorAll('button')).find(button => button.textContent === text.refreshAnalysis) as HTMLButtonElement | undefined
 
-    await act(async () => refresh()?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    await runSessionOpenChain(refresh())
     // The rejected run shows its reason.
     expect(container.querySelector('[data-analysis-error] strong')?.textContent).toBe(text.attemptFailed)
     expect(container.querySelector('[data-analysis-error-detail]')?.textContent).toBe(text.failureReasons['analysis-invalid-output-schema'])
 
-    await act(async () => refresh()?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    await runSessionOpenChain(refresh())
     // This click never reached a run, so the old run's reason must not be shown under it.
     expect(container.querySelector('[data-analysis-error] strong')?.textContent).toBe(text.analysisRefreshFailed)
     expect(container.querySelector('[data-analysis-error-detail]')).toBeNull()
@@ -468,7 +479,7 @@ describe('MarketAnalysisTimeline', () => {
     const policy = { ...analysisTimelineRefreshPolicy, maxPollAttempts: 2, pollIntervalMs: 5 }
     await act(async () => root?.render(createElement(Timeline, { text, policy })))
     const refresh = Array.from(container.querySelectorAll('button')).find(button => button.textContent === text.refreshAnalysis)
-    await act(async () => refresh?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    await runSessionOpenChain(refresh)
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 60)) })
 
     expect(container.textContent).toContain(text.analysisStillRunning)
@@ -495,7 +506,7 @@ describe('MarketAnalysisTimeline', () => {
     root = createRoot(container)
     await act(async () => root?.render(createElement(Timeline, { text })))
     const refresh = Array.from(container.querySelectorAll('button')).find(button => button.textContent === text.refreshAnalysis)
-    await act(async () => refresh?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    await runSessionOpenChain(refresh)
 
     // `queued` here was a dead state: no poll was left to clear it, so the button stayed disabled.
     const button = Array.from(container.querySelectorAll('button')).find(candidate => candidate.textContent === text.refreshAnalysis)
@@ -524,7 +535,7 @@ describe('MarketAnalysisTimeline', () => {
     await act(async () => { window.dispatchEvent(new Event('focus')) })
 
     const refresh = Array.from(container.querySelectorAll('button')).find(button => button.textContent === text.refreshAnalysis)
-    await act(async () => refresh?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    await runSessionOpenChain(refresh)
     await act(async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve() })
 
     // Joined to the background read the poll would never see the terminal failure: it reported the
@@ -544,7 +555,7 @@ describe('MarketAnalysisTimeline', () => {
     root = createRoot(container)
     await act(async () => root?.render(createElement(Timeline, { text })))
     const refresh = Array.from(container.querySelectorAll('button')).find(button => button.textContent === text.refreshAnalysis)
-    await act(async () => refresh?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    await runSessionOpenChain(refresh)
     expect(container.textContent).toContain(text.analysisRefreshFailed)
     expect(Array.from(container.querySelectorAll('button')).find(button => button.textContent === text.refreshAnalysis)?.disabled).toBe(false)
   })
@@ -562,7 +573,7 @@ describe('MarketAnalysisTimeline', () => {
     root = createRoot(container)
     await act(async () => root?.render(createElement(Timeline, { text })))
     const refresh = Array.from(container.querySelectorAll('button')).find(button => button.textContent === text.refreshAnalysis)
-    await act(async () => refresh?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    await runSessionOpenChain(refresh)
 
     const banner = container.querySelector('[data-analysis-error]')
     expect(banner?.getAttribute('role')).toBe('alert')
@@ -589,11 +600,11 @@ describe('MarketAnalysisTimeline', () => {
     root = createRoot(container)
     await act(async () => root?.render(createElement(Timeline, { text })))
     const refresh = (): HTMLButtonElement | undefined => Array.from(container.querySelectorAll('button')).find(button => button.textContent === text.refreshAnalysis) as HTMLButtonElement | undefined
-    await act(async () => refresh()?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    await runSessionOpenChain(refresh())
     await act(async () => container.querySelector('[data-analysis-error-dismiss]')?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
     expect(container.querySelector('[data-analysis-error]')).toBeNull()
 
-    await act(async () => refresh()?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    await runSessionOpenChain(refresh())
     expect(container.querySelector('[data-analysis-error]')).not.toBeNull()
   })
 
@@ -820,7 +831,7 @@ it('shows why the newest automatic decision was made, in the reader time zone', 
     if (method === 'marketAnalysis.listTimeline') return { schemaVersion: 1, items: [{
       id: 'mi-tl-1', eventGroupId: 'mi-eg-1', analysisRunId: 'mi-ar-1', kind: 'analysis', status: 'published', occurredAt: asOf,
       summaryRef: 'mi-as-1', safeTitle: '市场分析已生成', safeExcerpt: null, version: 1,
-      triggerStatus: { triggerKey: 'calendar.refresh', reasonCode: 'interval-active', decidedAt: asOf }
+      triggerStatus: { triggerKey: 'calendar.refresh', reasonCode: 'sentiment-stale', decidedAt: asOf }
     }], nextCursor: null }
     if (method === 'marketAnalysis.getLatestAttempt') return { id: 'mi-ar-1', status: 'succeeded', failureCode: null, queuedAt: asOf, evidenceCount: 2 }
     return { itemId: 'item-1', queued: true }
@@ -833,9 +844,9 @@ it('shows why the newest automatic decision was made, in the reader time zone', 
   // The list read is async: flush the IPC promise before querying the DOM.
   await act(async () => { await Promise.resolve(); await Promise.resolve() })
   const status = container.querySelector('[data-trigger-status]')
-  expect(status?.getAttribute('data-trigger-status')).toBe('interval-active')
+  expect(status?.getAttribute('data-trigger-status')).toBe('sentiment-stale')
   expect(status?.textContent).toContain(text.triggerStatus.label)
-  expect(status?.textContent).toContain(text.triggerStatus.reasons['interval-active'])
+  expect(status?.textContent).toContain(text.triggerStatus.reasons['sentiment-stale'])
   await act(async () => localRoot.unmount())
 })
 
@@ -940,6 +951,35 @@ describe('the timeline pages eight nodes at a time', () => {
     await act(async () => viewer.callback([{ isIntersecting: true } as IntersectionObserverEntry], viewer as never))
     expect(rows(container)).toHaveLength(16)
   })
+
+  it('pulls only once per frame even when the sentinel keeps reporting it is visible', async () => {
+    /* 真机 2026-12-10「有分析就卡」：哨兵还在视口里时每次命中都会再拉一页，一帧内连中几次就连翻
+       几页、连着渲染（日志里 `Maximum update depth exceeded`）。闸门在 `useTimelinePull` 里：
+       命中即关、下一帧再开。这条用例断的就是「同一帧里第二次命中不再多拉一页」。 */
+    const viewers: { callback: IntersectionObserverCallback; target?: Element }[] = []
+    class Watching {
+      constructor(callback: IntersectionObserverCallback) { viewers.push({ callback }) }
+      observe(target: Element): void { viewers[viewers.length - 1]!.target = target }
+      disconnect(): void {}
+      unobserve(): void {}
+      takeRecords(): IntersectionObserverEntry[] { return [] }
+    }
+    vi.stubGlobal('IntersectionObserver', Watching)
+    const invoke = vi.fn(async (_product: string, method: string) => method === 'marketAnalysis.listTimeline'
+      ? { schemaVersion: 1, items: Array.from({ length: 40 }, (_, index) => entryAt(index)), nextCursor: null }
+      : { itemId: 'item-1', queued: true })
+    const container = await renderList(invoke)
+
+    expect(rows(container)).toHaveLength(8)
+    const viewer = viewers[viewers.length - 1]!
+    await act(async () => {
+      // 同一帧里连续三次命中：只该拉一页（8 → 16），不是 8 → 32。
+      for (let index = 0; index < 3; index += 1) {
+        viewer.callback([{ isIntersecting: true } as IntersectionObserverEntry], viewer as never)
+      }
+    })
+    expect(rows(container)).toHaveLength(16)
+  })
 })
 
 describe('analysis request refusals', () => {
@@ -981,7 +1021,7 @@ describe('market analysis timeline event captions', () => {
 
     // 新闻那一行不再把类型和标题拼在一起（用户 2026-11-21）：类型单独一行，标题另起一行叫
     // 「背景新闻」——否则读者会把标题读成这次分析的原因。宏观那行照旧用「类型 · 名字」。
-    expect(Array.from(container.querySelectorAll('[data-group-type]')).map(node => node.textContent)).toEqual(['消息面'])
+    expect(container.querySelectorAll('[data-group-type]')).toHaveLength(0)
     expect(Array.from(container.querySelectorAll('[data-group-background]')).map(node => node.textContent))
       .toEqual([text.groupBackground.replace('{title}', 'A Nasdaq-listed company may sell $450 million bitcoin')])
     const captions = Array.from(container.querySelectorAll('.mi-analysis-timeline__group')).map(node => node.textContent)
@@ -1460,6 +1500,29 @@ describe('running 与 failed 同时存在时的顺序与状态', () => {
 
     expect(document.body.textContent).toContain(text.analysisProviderNotReady)
     expect(document.body.textContent).not.toContain(text.analysisRefreshFailed)
+  })
+
+  it('writes the 干支 name in front of the source name on every row', async () => {
+    // 用户 2026-12-02：「已经有了十二生肖的头像，请你加上生肖的名字，比如子鼠解读市场状态」。
+    const entry = {
+      id: 'mi-tl-1', eventGroupId: 'mi-eg-1', analysisRunId: 'mi-ar-1', kind: 'analysis', status: 'published',
+      occurredAt: asOf, summaryRef: 'mi-as-1', safeTitle: '市场分析已生成', safeExcerpt: '偏空。', version: 1,
+      moduleId: 'market-state', triggerKey: 'signal.market-state.range-break-eth', triggerStatus: null
+    }
+    const invoke = vi.fn(async (_product: string, method: string) => {
+      if (method === 'marketAnalysis.listTimeline') return { schemaVersion: 1, items: [entry], nextCursor: null }
+      if (method === 'marketAnalysis.getSettings') return { enabled: true, providerId: 'p', modelId: 'm', updatedAt: asOf }
+      return null
+    })
+    vi.stubGlobal('platform', { products: { invoke } })
+    const container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+    await act(async () => root?.render(createElement(Timeline, { text })))
+    await flushReads()
+    const who = container.querySelector('.mi-analysis-timeline__who')?.textContent ?? ''
+    const workspaceText = productText['zh-CN'].pages.intelligence.portal.analysisWorkspace.triggerOrigin
+    expect(who).toBe(`${workspaceText.zodiac['market-state']}${workspaceText.separator}${workspaceText.category.marketStatus}`)
   })
 
   it('names one open time and one delay, never three times in a row', async () => {

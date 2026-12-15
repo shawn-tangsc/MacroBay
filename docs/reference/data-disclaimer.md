@@ -7,7 +7,7 @@ hosted proxy for third-party content.
 
 ## What the license covers
 
-The repository's MIT license covers the source code. It does **not** grant any right to market data,
+The repository's AGPL-3.0 license covers the source code. It does **not** grant any right to market data,
 news articles, exchange announcements, calendar entries, or other content retrieved from a provider.
 
 Data remains subject to the terms of the service that produced it.

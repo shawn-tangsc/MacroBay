@@ -40,10 +40,23 @@ type ZeroXRouterJsonRequest = Readonly<{
   apiKey: string
   accepts: (body: string) => boolean
   onRejectionStage?: (stage: ZeroXRouterTransportRejectionStage, statusClass?: ZeroXRouterTransportStatusClass) => void
+  /**
+   * 这条端点自己的响应体上限。**不传就是 256KB，与加这个参数之前逐字相同**——
+   * 只有一条已知的大载荷端点会传它（足迹图 7 天约 1.78MB），别处一律不传。
+   * 上限只放大读取预算，不放宽其它任何判据（状态码、content-type、重定向都由同一条路径判）。
+   */
+  maximumBodyBytes?: number
 }>
 
 export function requestZeroXRouterJson(input: ZeroXRouterJsonRequest): Promise<ZeroXRouterTransportResult> {
-  return requestZeroXRouterJsonWithBodyBudget(input, genericZeroXRouterBodyBudget)
+  return requestZeroXRouterJsonWithBodyBudget(input, bodyBudgetFor(input.maximumBodyBytes))
+}
+
+/** 调用方要更大预算时**新建一份**冻结值，不改共享常量——否则一条端点会放宽所有端点。 */
+function bodyBudgetFor(maximumBodyBytes: number | undefined): ZeroXRouterBodyBudget {
+  if (maximumBodyBytes === undefined) return genericZeroXRouterBodyBudget
+  if (!Number.isSafeInteger(maximumBodyBytes) || maximumBodyBytes <= 0) return genericZeroXRouterBodyBudget
+  return Object.freeze({ maximumBodyBytes, trustContentLength: true })
 }
 
 /** Main-process-only bounded body transport. Callers must not expose its body outside product services. */

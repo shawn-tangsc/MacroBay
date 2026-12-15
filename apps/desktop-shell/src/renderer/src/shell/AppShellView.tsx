@@ -12,6 +12,9 @@ import type { GeneratedProductMenuEntry, GeneratedProductSettingsEntry } from '@
 
 import type { PlatformText } from '../i18n/platformText'
 import type { BuiltInPageMounts, createBuiltInPageAdapters } from './workspace/builtInPageAdapters'
+import { BypassEmbedPage } from './bypass/BypassEmbedPage'
+import { ShellPageIcon } from './navigation/ShellPageIcon'
+import { BypassDrawerHost } from './bypass/BypassDrawerHost'
 import type { ShellWorkspacePage } from './navigation/workspacePageRegistry'
 import type { useWorkspaceTabSession } from './workspace/useWorkspaceTabSession'
 import type { useNotificationNavigation } from './notifications/notificationDeeplinkWiring'
@@ -35,9 +38,9 @@ import { WorkspaceTabStrip, type WorkspaceTabDraftGuard } from './workspace/Work
 import { WorkspacePageHost } from './workspace/WorkspacePageHost'
 import { SettingsDraftPrompt } from './settings/SettingsWorkspaceAdapter'
 import { createSettingsDraftOwnerPort, type SettingsDraftOwner } from './settings/SettingsWorkspaceAdapter'
-import { AssistantPage } from './assistants/AssistantPage'
-import { AgentPage } from './agents/AgentPage'
+import { AgentPage, AssistantPage } from './pages/lazyShellPages'
 import { ProductContributionHost } from './workspace/ProductContributionHost'
+import { ShellAgentDock } from './agentDock'
 import { createWorkspacePageContentProvider } from './workspace/workspacePageContentProvider'
 import { findProductMenuEntry } from './navigation/mergeShellNavigation'
 import { isBuiltInNavItemId } from './navigation/builtInNavEntries'
@@ -120,7 +123,6 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
     shellWorkspacePages, settingsDraftOwner, getAntdTheme, renderSettings, onUpdateSettings: updateSettings
   } = props
   const activateNavKey = onActivateNavKey
-  const setActiveNavKey = onActivateNavKey
   // 通知中心那颗「去设置」：只有产品声明了抽屉、且有唯一产品页可落时才存在；否则 null（不渲染）。
   const notificationSettingsEntry = resolveNotificationCenterSettingsEntry(undefined, productMenuEntries)
 
@@ -217,6 +219,7 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
       return (
         <>
           {builtInPages.render(activeNavKey, {
+            bypass: () => <BypassEmbedPage language={settings.language} />,
             assistants: () => (
               <AssistantPage
                 language={settings.language}
@@ -287,6 +290,7 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
         onUpdateSettings={updateSettings}
       />
     ),
+    bypass: () => <BypassEmbedPage language={settings.language} />,
     settings: () => renderSettings()
   }
 
@@ -299,6 +303,7 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
       mounts: {
         assistants: () => pageMountsRef.current?.assistants() ?? null,
         agents: () => pageMountsRef.current?.agents() ?? null,
+        bypass: () => pageMountsRef.current?.bypass() ?? null,
         settings: () => pageMountsRef.current?.settings() ?? null
       }
     }),
@@ -392,6 +397,9 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
       {/* 右上角横幅：挂载点只占一行，文案与语言由组件自己取。 */}
       <NotificationBanner onOpen={() => setNotificationCenterOpen(true)} />
 
+      {/* 承载「AI（直连）」视图的抽屉：开关状态在组件里（听一条事件），不占壳层状态。 */}
+      <BypassDrawerHost language={settings.language} />
+
       <NotificationCenterDrawer
         open={notificationCenterOpen}
         onOpenDeeplink={openNotificationTarget}
@@ -412,7 +420,7 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
         items={inUseRetiredModels}
         onChangeModel={() => {
           setSettingsPanelKey('models')
-          setActiveNavKey('settings')
+          activateNavKey('settings')
         }}
       />
 
@@ -434,7 +442,7 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
                 // 稳定键：外壳的行为用例要能点到「具体哪一页」，而不是靠本地化后的可读文案去找按钮。
                 data-nav-key={item.key}
                 onClick={() => activateNavKey(item.key)}>
-                <Icon size={17} strokeWidth={1.8} />
+                <ShellPageIcon pageId={item.key} icon={Icon} size={17} strokeWidth={1.8} />
                 <span>{item.label}</span>
               </button>
             )
@@ -457,7 +465,7 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
                 // 稳定键：外壳的行为用例要能点到「具体哪一页」，而不是靠本地化后的可读文案去找按钮。
                 data-nav-key={item.key}
                 onClick={() => activateNavKey(item.key)}>
-                <Icon size={17} strokeWidth={1.8} />
+                <ShellPageIcon pageId={item.key} icon={Icon} size={17} strokeWidth={1.8} />
                 <span>{item.label}</span>
               </button>
             )
@@ -480,6 +488,7 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
             timeZone={resolveShellTimeZone(settings.timeZone)}>
             {renderWorkspacePages()}
           </MainWindowPanelArea>
+          <ShellAgentDock label={t.nav.bypass} labelKey="nav.bypass" />
         </div>
       </main>
       </div>

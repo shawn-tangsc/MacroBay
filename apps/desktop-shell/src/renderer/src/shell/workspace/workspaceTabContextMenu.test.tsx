@@ -13,9 +13,9 @@ import { createShellWorkspacePageRegistry } from '../navigation/workspacePageReg
 import {
   WorkspaceTabStrip,
   type WorkspaceTabDraftGuard,
-  type WorkspaceTabPageDescriptor,
   type WorkspaceTabPort
 } from './WorkspaceTabStrip'
+import type { WorkspaceTabPageDescriptor } from './workspaceTabPageDescriptor'
 
 /**
  * Owner: apps/desktop-shell renderer / workspace Tab 右键上下文菜单（P2-15）。
@@ -40,7 +40,7 @@ function shellPages(): readonly WorkspaceTabPageDescriptor[] {
   return createShellWorkspacePageRegistry({
     language,
     productMenuEntries: [],
-    builtInPageLoaders: { assistants: async () => ({}), agents: async () => ({}), settings: async () => ({}) }
+    builtInPageLoaders: { assistants: async () => ({}), agents: async () => ({}), bypass: async () => ({}), settings: async () => ({}) }
   }).list()
 }
 

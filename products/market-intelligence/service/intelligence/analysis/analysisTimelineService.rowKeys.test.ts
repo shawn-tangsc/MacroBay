@@ -84,7 +84,17 @@ describe('analysis timeline row keys', () => {
 
       const union = [...new Set(items.flatMap(item => Object.keys(item)))].sort()
       const expected = [...marketAnalysisTimelineEntryFields.required, ...marketAnalysisTimelineEntryFields.optional].sort()
-      expect(union).toEqual(expected)
+      /**
+       * **投影 ⊆ 键表**是硬方向：服务端多写一个键而键表没登记，`sanitizePage` 会把整页判死，
+       * 界面只剩「读取失败」（2026-12-07 16:0x 的回归就是这个形状：`narrativeSections` /
+       * `narrativeConfidence` 已进投影，键表没跟上）。
+       *
+       * 反方向（键表里的可选键这一批投影没出现）不再要求相等：有些键是**有内容才写**的
+       * （四段正文只在摘要有 `sessionNarrative` 时才出现），本用例的夹具没有摘要，
+       * 拿「这一批没出现」当成「键表多登记」会逼着人删掉正确的键。必选键仍必须都出现。
+       */
+      for (const key of union) expect(expected, `投影里的 ${key} 没登记进键表`).toContain(key)
+      for (const key of marketAnalysisTimelineEntryFields.required) expect(union, `必选键 ${key} 投影里没有`).toContain(key)
       // 每一行本身都必须是键表的子集，且整页校验必须能吃下真投影（漏登记一个键这里就红）。
       for (const item of items) for (const key of Object.keys(item)) expect(expected).toContain(key)
       expect(sanitizePage({ schemaVersion: 1, items, nextCursor: null })).toBeDefined()

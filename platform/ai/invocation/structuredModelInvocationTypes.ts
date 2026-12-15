@@ -38,6 +38,9 @@ export type StructuredModelTaskRequest<TOutput> = {
   abortSignal?: AbortSignal
 }
 
+/** 服务端报的用量：真实 token 数只有这里有来源，估算函数不能替代它。 */
+export type ModelInvocationUsage = Readonly<{ promptTokens?: number; completionTokens?: number }>
+
 export type SafeModelInvocationTrace = {
   taskId: string
   providerId?: string
@@ -64,5 +67,7 @@ export type StructuredModelTaskResult<TOutput> =
       httpStatus?: number
       /** 没收到响应时底层错误的归类；收到响应时不会出现。 */
       transportErrorKind?: TransportErrorKind
+      /** 非 2xx 的响应体前 200 字：排查要看到服务端原话，不只有状态码（2026-12-08）。 */
+      responseBodyPreview?: string
       trace: SafeModelInvocationTrace
     }

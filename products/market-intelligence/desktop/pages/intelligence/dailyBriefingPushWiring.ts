@@ -32,6 +32,10 @@ export type BriefingPushState =
       /** 这一次尝试的形态：带图发的还是只发文字（结果句的形态前缀读它）。 */
       attempt: 'poster' | 'text'
     }>
+  /**
+   * 这一版刚才已经发到这个通道：**完成态，不是失败**。给一句话，不给「重试」（重试也没东西可发）。
+   */
+  | Readonly<{ kind: 'already-sent' }>
   | Readonly<{ kind: 'failed'; reason: BriefingPushFailure }>
   /** 导读超长：整条不发，给两个动作。 */
   | Readonly<{ kind: 'caption-too-long'; chars: number }>
@@ -96,6 +100,10 @@ export function useBriefingPush(input: Readonly<{
           ...(outcome.deliveryReason === undefined ? {} : { deliveryReason: outcome.deliveryReason }),
           ...(outcome.channels === undefined ? {} : { channels: outcome.channels })
         })
+        return
+      }
+      if (outcome.state === 'already-sent') {
+        setState({ kind: 'already-sent' })
         return
       }
       // A failure stays on screen with a reason and a retry.

@@ -1,37 +1,31 @@
 import {
   ChannelDeliveryMaintenance,
   ChannelDeliveryService,
-  ChannelDeliveryTransportRouter,
   ChannelDispatchRunRepository,
   ChannelInboundExecutionCoordinator,
   ChannelInboundExecutionRunner,
   ChannelInboundService,
   ChannelRuntimeSupervisor,
-  DiscordDeliveryTransport,
   DiscordRuntimeMaintenance,
   DiscordRuntimeManager,
-  LarkDeliveryTransport,
   LarkRuntimeMaintenance,
   LarkRuntimeManager,
-  QqDeliveryTransport,
   QqRuntimeMaintenance,
   QqRuntimeManager,
-  SlackDeliveryTransport,
   SlackRuntimeMaintenance,
   SlackRuntimeManager,
-  TelegramDeliveryTransport,
   TelegramRuntimeMaintenance,
   TelegramRuntimeManager,
-  WechatDeliveryTransport,
   WechatRuntimeMaintenance,
   WechatRuntimeManager,
   createChannelInboundContentGuard
 } from '../../../ai/agent-platform/channels'
 import { discordUserAgent } from '../../../ai/agent-platform/channels/discord/discordUserAgent'
 import { resolveActiveProxy } from '../../../network/activeProxyState'
-import { createChannelImageWiring } from './channelImageWiring'
-import { channelAttachmentOnlyTurn } from '../channelAttachmentTurnText'
-import { configurePosterPublish } from '../../../ai/agent-platform/channels/channelPosterPublishRegistry'
+import { assembleChannelImageWiring } from './channelImageAssembly'
+import { channelAttachmentOnlyTurn, channelTextWithAttachmentsTurn } from '../channelAttachmentTurnText'
+import { channelFailureText } from '../channelFailureText'
+import { createChannelReplyContext } from '../channelReplyContextAssembly'
 import { recordRuntimeLifecycle } from '../../../ai/agent-platform/channels/channelRuntimeLifecycle'
 import { recordRuntimeAudit } from '../../../ai/agent-platform/channels/channelRuntimeAuditRetention'
 import { pruneChannelRuntimeAudits } from '../../../ai/agent-platform/channels/channelRuntimeAuditPrune'
@@ -44,7 +38,7 @@ import {
   readChannelConversationSession,
   touchChannelConversation
 } from '../../../ai/agent-platform/channels/channelConversationBindings'
-import { resolveDeliveryTarget } from '../../../ai/agent-platform/channels/channelDeliveryTargetResolution'
+import { createChannelDeliveryRouter, targetKindOf } from './channelDeliveryRouter'
 import { captureTelegramAttachment } from '../../../ai/agent-platform/channels/telegram/telegramAttachmentCapture'
 import { getNotificationRuntime } from '../../../notifications/ipc/registerNotificationIpc'
 import { notifyChannelConnectionLost } from '../../../notifications/producers/channelConnectionLost'
@@ -58,6 +52,11 @@ import type { AgentBroadcasts } from './agentBroadcast'
 import type { createAgentRuntime } from './agentRuntime'
 import type { createPlatformCore } from './platformCore'
 import type { createRepositories } from './repositories'
+import { createChannelAnswerSourceForChannels } from '../bypassEmbed/bypassEmbedChannelAnswerSource'
+import { wireChannelLateReplies } from './channelLateReplyWiring'
+import { createPublishChannelPorts, setPublishChannelPostPorts } from './publishChannelPostTool'
+import { replyLinkLogFields } from './channelInboundLog'
+import { CHANNEL_BOT_NAME } from '../bypassEmbed/bypassEmbedDsBotRoster'
 
 /**
  * 通道与任务作业的构造（6 个 adapter、投递、入站执行、维护作业）。
@@ -160,52 +159,47 @@ export function createChannelsAndJobs(ports: ChannelsAndJobsPorts) {
       broadcastChannelRuntimeSnapshot(channelRuntimeSupervisor.snapshot())
     }
   })
-  const telegramDeliveryTransport = new TelegramDeliveryTransport()
-  const slackDeliveryTransport = new SlackDeliveryTransport()
-  const larkDeliveryTransport = new LarkDeliveryTransport()
-  const qqDeliveryTransport = new QqDeliveryTransport()
-  const discordDeliveryTransport = new DiscordDeliveryTransport()
-  const wechatDeliveryTransport = new WechatDeliveryTransport()
-  // **同一个实例**同时充当文本与图片出口：只有一张路由表（方案 §2），不开第二张。
-  const channelDeliveryRouter = new ChannelDeliveryTransportRouter({
-    typeForChannel: (channelId) => channelManagementRepository.channelType(channelId),
-    // 图片能力还要看目标会话的种类（绑到 QQ 频道的发不了图）；目标解析复用投递层那一份，判不出就不收窄。
-    targetKindForChannel: (channelId) => {
-      const target = resolveDeliveryTarget(channelManagementService, channelId)
-      return target.ok ? target.kind : null
-    },
-    telegram: telegramDeliveryTransport,
-    slack: slackDeliveryTransport,
-    lark: larkDeliveryTransport,
-    qq: qqDeliveryTransport,
-    discord: discordDeliveryTransport,
-    wechat: wechatDeliveryTransport
+  // 一张路由表同时充当文本与图片出口（方案 §2），六个适配器实例留给运行管理器复用同一个。
+  const { router: channelDeliveryRouter, transports } = createChannelDeliveryRouter({
+    channelTypeOf: (channelId) => channelManagementRepository.channelType(channelId),
+    resolveTargetKind: (channelId) => targetKindOf(channelManagementService, channelId)
   })
+  const { telegram: telegramDeliveryTransport, slack: slackDeliveryTransport, lark: larkDeliveryTransport } = transports
+  const { qq: qqDeliveryTransport, discord: discordDeliveryTransport, wechat: wechatDeliveryTransport } = transports
   const channelDeliveryService = new ChannelDeliveryService({
     repository: channelDeliveryRepository,
     cipher: channelCredentialVault.payloadCipher,
     transport: channelDeliveryRouter,
-    imageTransport: channelDeliveryRouter
+    imageTransport: channelDeliveryRouter,
+    // 内容去重跳过要留痕（用户 2026-12-09：同一个问题最多到手机一次）。
+    log: (event, fields) => log('info', event, fields)
   })
-  // 助手聊天里的图消息「发到频道」：投影 + 动作的装配单独一个分片（这个文件贴着 500 行上限）。
-  const channelImageWiring = createChannelImageWiring({
+  // 助手图消息与日报海报的装配在 `channelImageAssembly`（这个文件贴着 500 行上限）。
+  const channelImageWiring = assembleChannelImageWiring({
     channels: channelManagementService,
     router: channelDeliveryRouter,
     delivery: channelDeliveryService,
     readImage: (fileName) => ports.generatedImageStorage.read(fileName),
     getMessage: (messageId) => assistantRepositories.messages.getById(messageId),
-    // 海报的逐通道结果写回同一条通知记录（额度按记录算）：运行时晚于这里构造，调用那一刻才取。
-    recordPosterOutcomes: async (input) => getNotificationRuntime().recordPosterOutcomes(input),
-    readPosterChannels: (recordId) => getNotificationRuntime().readPosterChannels(recordId)
+    // 发布失败的真码只在这里留痕：渲染层那句「被拒」查不出是超长、来源不符还是没有目标。
+    log
   })
   const channelImageSend = channelImageWiring
-  // 同一份校验/投递也负责日报海报（按通道能力选形态，图 + 导读一条）。
-  configurePosterPublish(channelImageWiring.posterPublish)
   // 设置页「发一条测试消息」要走真投递：装在这儿而不是 app.ts（那是只减不增的基线文件）。
   channelManagementService.setDelivery(channelDeliveryService)
   // 运行审计的批量裁剪（0.4.3 B3）：库句柄在这里，保留期任务在别处注册——经槽传过去，
   // 不让 `app.ts` 为它多两行（受保护接缝只能变小）。
   setChannelRuntimeAuditPrune(() => pruneChannelRuntimeAudits(agentDatabase))
+  // 巳蛇自己发帖：投到所有已启用通道（实现在 publishChannelPostTool）。
+  setPublishChannelPostPorts(createPublishChannelPorts({ channels: channelManagementService, delivery: channelDeliveryService, log: (event, fields) => log('info', event, fields) }))
+
+  // 迟到回复：构造投递 + 把 sink 交给旁路的 feed 事件源（细节见 channelLateReplyWiring）。
+  wireChannelLateReplies({
+    database: agentDatabase,
+    deliver: (request) => channelDeliveryService.deliver(request),
+    log: (event, fields) => log('info', event, fields)
+  })
+
   const channelDispatchRuns = new ChannelDispatchRunRepository(agentDatabase)
   const channelInboundExecutionCoordinator = new ChannelInboundExecutionCoordinator({
     inbound: channelInboundRepository,
@@ -214,39 +208,24 @@ export function createChannelsAndJobs(ports: ChannelsAndJobsPorts) {
     // 同一个运行时实例：通道分发前会把这个会话标成「手机通道」，工具审批不进卡片队列。
     runtime: agentRuntimeService,
     runs: channelDispatchRuns,
+    // 频道应答源：走旁路的「祖师爷」（用户 2026-12-06：本地 agent 退役，不再回落）。
+    answerSource: createChannelAnswerSourceForChannels({ botName: CHANNEL_BOT_NAME }),
+    // 入站到投递之间每一处「不走了」都留一行（deferred / 空正文 / 引用查不到），丢了能查。
+    log: (event, fields) => log('info', event, fields ?? {}),
     // 只带图、没有配文：气泡给读者一句「收到」，模型另拿「只有引用、没有画面」的约束。
     attachmentsOnlyTurn: async (attachments) => channelAttachmentOnlyTurn((await settingsStore.get()).language, attachments),
-    failureText: async (kind, reason) => {
-      const language = (await settingsStore.get()).language
-      if (kind === 'run-interrupted') {
-        return language === 'zh-CN' ? '上一条消息处理被中断，请重新发送。' : 'The previous request was interrupted. Please send it again.'
-      }
-      // 真实原因说到手机上：读者不该只看到「处理失败」这种套话。
-      const zh: Record<string, string> = {
-        'dispatch-session-agent-mismatch': '这个对话绑的会话还属上一个助手，下一条消息会自动换过来。',
-        'dispatch-session-missing': '这个对话的会话不在了，下一条消息会重新建一个。',
-        'dispatch-model-missing': '这个助手还没配置可用的模型，先在设置里配好再发。',
-        'dispatch-quota-exhausted': '模型额度用尽了，今天暂时发不出去。',
-        'dispatch-network-unavailable': '模型服务连不上，稍后再试一次。',
-        'dispatch-payload-invalid': '这条消息没能解开，重新发一次试试。',
-        'dispatch-conversation-unbound': '这个对话还没绑定好，重新发一次试试。'
-      }
-      const en: Record<string, string> = {
-        'dispatch-session-agent-mismatch': 'this conversation still uses the session of the previous assistant; the next message switches it.',
-        'dispatch-session-missing': 'the session for this conversation is gone; the next message creates a new one.',
-        'dispatch-model-missing': 'this assistant has no usable model yet; set one up first.',
-        'dispatch-quota-exhausted': 'the model quota is used up, so it cannot answer today.',
-        'dispatch-network-unavailable': 'the model service cannot be reached; try again shortly.',
-        'dispatch-payload-invalid': 'this message could not be decoded; send it again.',
-        'dispatch-conversation-unbound': 'this conversation is not bound yet; send again.'
-      }
-      const table = language === 'zh-CN' ? zh : en
-      // 查不到就**如实说「原因没有记录下来」**：兜底句只承认兜底，不冒充解释。
-      if (reason && table[reason]) return table[reason]
-      return language === 'zh-CN'
-        ? '处理失败：具体原因没有记录下来，请稍后重试。'
-        : 'The request failed and the reason was not recorded. Please try again later.'
-    }
+    // 带配文 + 附件（用户 2026-12-14 真机）：气泡仍是读者原话，模型那一轮追加附件引用行。
+    attachmentsWithTextTurn: async (text, attachments) => channelTextWithAttachmentsTurn((await settingsStore.get()).language, text, attachments),
+    // 手机「回复某条推送」：把来源角色 + 原文作为事实交给默认角色判断（用户 2026-12-06）。
+    // 查不到来源也要给一句、照常作答；路由不动。
+    replyContext: createChannelReplyContext({
+      findSource: async (query) => getNotificationRuntime().readPushSource(query),
+      agentNameOf: async (agentId) => (await agentStore.getState()).agents.find((agent) => agent.id === agentId)?.name,
+      getLanguage: async () => (await settingsStore.get()).language
+    }),
+    // 每次入站一行：是回复吗、解不解析得到来源、查不到属于哪一种（字段在 channelInboundLog）。
+    onReplyTarget: (event) => log('info', 'channel.inbound-reply-link', replyLinkLogFields(event)),
+    failureText: async (kind, reason) => channelFailureText({ kind, reason, language: (await settingsStore.get()).language })
   })
   const channelInboundExecutionRunner = new ChannelInboundExecutionRunner({
     inbound: channelInboundRepository,
@@ -271,7 +250,9 @@ export function createChannelsAndJobs(ports: ChannelsAndJobsPorts) {
     },
     // Untrusted external text is wrapped and narrowly screened before it is encrypted and stored.
     contentGuard: createChannelInboundContentGuard({
-      channelTypeForChannel: (channelId) => channelManagementRepository.channelType(channelId)
+      channelTypeForChannel: (channelId) => channelManagementRepository.channelType(channelId),
+      // 那一句「用纯文本回话」按读者语言选中英；读不到设置就用英文。
+      getLanguage: async () => (await settingsStore.get()).language
     }),
     onInitialClaimAvailable: (dispatchId) => channelInboundExecutionRunner.onInitialClaim(channelInboundService, dispatchId),
     // 「打开这条频道的会话」：会话 id 只在主进程里查、只用一次，渲染层拿不到（见 channelConversationBindings）。
@@ -462,7 +443,8 @@ export function createChannelsAndJobs(ports: ChannelsAndJobsPorts) {
       const state = await agentStore.getState()
       return (state.messagesBySessionId[sessionId] ?? []).map((message) => ({ role: message.role, status: message.status, text: message.searchableText }))
     },
-    getLanguage: async () => (await settingsStore.get()).language
+    getLanguage: async () => (await settingsStore.get()).language,
+    log
   })
   const taskAutomationMaintenance = createTaskAutomationMaintenance({
     attempts: {

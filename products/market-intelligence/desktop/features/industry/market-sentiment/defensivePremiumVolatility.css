@@ -1,0 +1,55 @@
+/* 叠线的图例与限定句（用户 2026-12-13）：整块跨三列，排在走势与结论之间。
+   字号/行高只取 token；色板用两族的语义色（主色 + caution 暖橙），不新增颜色。 */
+.mi-defensive-premium__volatility {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+}
+
+.mi-defensive-premium__volatility-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  min-width: 0;
+}
+
+.mi-defensive-premium__volatility-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.mi-defensive-premium__volatility-legend i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--mi-dashboard-lime);
+}
+
+.mi-defensive-premium__volatility-legend i[data-series='vix'] {
+  background: var(--mi-dashboard-caution);
+}
+
+.mi-defensive-premium__volatility-note {
+  margin: 0;
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+  color: var(--muted);
+}
+
+/* 卡底那句对照：整块跨栏，字号与图例同一档；数字由代码算，这里只管排版。 */
+.mi-defensive-premium__volatility-line {
+  grid-column: 1 / -1;
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+  font-variant-numeric: tabular-nums;
+}

@@ -74,7 +74,7 @@ const nameRows = {
   'US.CHALLENGER_JOB_CUTS.NONE.YOY': { zhFull: '挑战者企业裁员年率', zhShort: '挑战者裁员 年率', enFull: 'Challenger Job Cuts YoY', enShort: 'Challenger Cuts YoY', locked: false },
   'US.CHICAGO_FED_NATIONAL_ACTIVITY.NONE.LEVEL': { zhFull: '芝加哥联储全国活动指数', zhShort: '芝加哥联储活动指数', enFull: 'Chicago Fed National Activity Index', enShort: 'CFNAI', locked: false },
   'US.CHICAGO_PMI.SA.LEVEL': { zhFull: '芝加哥采购经理人指数', zhShort: '芝加哥 PMI', enFull: 'Chicago Business Barometer', enShort: 'Chicago PMI', locked: false },
-  'US.CONFERENCE_BOARD_CONFIDENCE.NONE.LEVEL': { zhFull: '咨商会消费者信心指数', zhShort: '咨商会信心', enFull: 'Conference Board Consumer Confidence', enShort: 'CB Confidence', locked: false },
+  'US.CONFERENCE_BOARD_CONFIDENCE.NONE.LEVEL': { zhFull: '谘商会消费者信心指数', zhShort: '谘商会信心', enFull: 'Conference Board Consumer Confidence', enShort: 'CB Confidence', locked: false },
   'US.CONSTRUCTION_SPENDING.SA.MOM': { zhFull: '营建支出月率', zhShort: '营建支出', enFull: 'Construction Spending, MoM', enShort: 'Construction Spending', code: 'construction-spending', locked: true },
   'US.CONSUMER_CONFIDENCE.EXPECTATIONS.SA.LEVEL': { zhFull: '谘商会消费者预期指数', zhShort: '消费者预期', enFull: 'Conference Board Consumer Expectations', enShort: 'CB Expectations', locked: false },
   'US.CONSUMER_CONFIDENCE.CURRENT.SA.LEVEL': { zhFull: '谘商会消费者现况指数', zhShort: '消费者现况', enFull: 'Conference Board Consumer Present Situation', enShort: 'CB Present Situation', locked: false },

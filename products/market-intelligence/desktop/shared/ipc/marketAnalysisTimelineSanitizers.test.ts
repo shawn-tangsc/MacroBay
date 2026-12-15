@@ -46,7 +46,8 @@ describe('详情白名单认得新增的可选键', () => {
 
     expect(detail).toBeDefined()
     expect(detail!.detail.run.triggerEvidence).toEqual({ ruleId: 'move', values: { observedPct: -0.92, thresholdPct: 0.75 } })
-    expect(detail!.detail.run.dataSources).toEqual([{ sourceId: 'binance-spot', label: 'Binance 现货' }])
+    // 老载荷没有 `registered` 键 → 按「没登记」处理（宁可标出来，也不默认它登记过）。
+    expect(detail!.detail.run.dataSources).toEqual([{ sourceId: 'binance-spot', label: 'Binance 现货', registered: false }])
   })
 
   it('keeps a summary whose catalyst names the calendar event it points at', () => {
@@ -166,5 +167,91 @@ describe('徽记来源栏过白名单', () => {
     expect(blank!.detail.run.moduleId).toBeNull()
     const absent = sanitizeDetail(entry, run, summary, [])
     expect(Object.prototype.hasOwnProperty.call(absent!.detail.run, 'moduleId')).toBe(false)
+  })
+})
+
+describe('时间轴页的可选键与服务端同源（2026-12-04 现场：多一个键整页判非法）', () => {
+  const page = { schemaVersion: 1, items: [], nextCursor: null }
+
+  it('accepts the briefings column the service now sends', () => {
+    const result = sanitizePage({ ...page, briefings: [] })
+    expect(result?.state).toBe('available')
+    // 空数组＝这段确实没有日报；它和「读不到」不是一回事，后者根本没有这个键。
+    expect(result?.page.briefings).toEqual([])
+  })
+
+  it('still refuses a page carrying a key nobody declared', () => {
+    // 这条是反向：服务端哪天再加一个字段而这里没登记，整页就该被判非法——但**必须有人同步**，
+    // 所以下面还有一条「服务端键集 ⊆ 渲染侧键集」的守卫（见 marketAnalysisTimelinePageKeys.test.ts）。
+    expect(sanitizePage({ ...page, somethingNew: 1 })).toBeUndefined()
+  })
+})
+
+/**
+ * 「请求被拒」那一栏（用户 2026-12-07）：整栏要么全认、要么整栏当没带。
+ *
+ * 反向：键集没登记 → 整页判死（上一笔 `narrativeSections` 就是这么把时间轴读没的）。
+ */
+describe('请求被拒那一栏', () => {
+  const page = (refusals: unknown) => ({ schemaVersion: 1, items: [], nextCursor: null, refusals })
+  const row = { id: 'mi-rr-1', occurredAt: '2026-12-07T09:40:00.000Z', triggerKey: 'manual.refresh', moduleId: 'market-state', reason: 'run-rejected', errorCode: 'analysis-run-rejected', sentenceKey: 'request-refusal:analysis-run-rejected' }
+
+  it('accepts a page with the column, and keeps the rows', () => {
+    const result = sanitizePage(page([row]))
+    expect(result?.state).toBe('available')
+    expect(result?.state === 'available' ? result.page.refusals : undefined).toEqual([row])
+  })
+
+  it('rejects the whole column when one row is malformed, instead of showing half', () => {
+    expect(sanitizePage(page([row, { ...row, occurredAt: 'not-a-time' }]))).toBeUndefined()
+    expect(sanitizePage(page([{ ...row, extra: 1 }]))).toBeUndefined()
+  })
+
+  it('treats an absent column as "no column", not as "no refusals"', () => {
+    expect(sanitizePage({ schemaVersion: 1, items: [], nextCursor: null })?.state).toBe('available')
+  })
+})
+
+/**
+ * 播报尝试那一栏（复盘用，Chief 2026-12-09）：与已发布那一栏**分开**的一个键。
+ *
+ * 它承载失败那一条与失败码；一条坏行整栏当「读不到」，但**不许并进** `broadcasts`。
+ */
+describe('播报尝试那一栏', () => {
+  const page = (broadcastAttempts: unknown) => ({ schemaVersion: 1, items: [], nextCursor: null, broadcastAttempts })
+  const row = {
+    id: 'broadcast:1:failed', occurredAt: '2026-12-04T12:32:30.000Z', triggerMode: 'manual',
+    tier: 'manual', scheduledAt: '2026-12-04T13:30:00.000Z', itemCount: 12,
+    items: ['ADP 就业人数', '非农就业人口', '失业率'],
+    summary: '12/04 21:30 发布 · 还有 57 分钟', submitState: 'failed', failureCode: 'channel-rejected'
+  }
+
+  it('accepts the column and keeps the failed attempt with its reason', () => {
+    const result = sanitizePage(page([row]))
+    expect(result?.state).toBe('available')
+    expect(result?.state === 'available' ? result.page.broadcastAttempts : undefined).toEqual([row])
+    // 它没有并进「已发布」那一栏：后者这一页根本没带，页面载荷里也没有这个键。
+    expect(Object.prototype.hasOwnProperty.call(result?.state === 'available' ? result.page : {}, 'broadcasts')).toBe(false)
+  })
+
+  it('keeps the column even when the same read carries published rows', () => {
+    const result = sanitizePage({
+      schemaVersion: 1, items: [], nextCursor: null,
+      broadcasts: [], broadcastAttempts: [{ ...row, submitState: 'delivered', failureCode: null, summary: null }]
+    })
+    expect(result?.state).toBe('available')
+    expect(result?.state === 'available' ? result.page.broadcastAttempts?.length : undefined).toBe(1)
+  })
+
+  it('rejects the whole column when one row is malformed, instead of showing half', () => {
+    expect(sanitizePage(page([row, { ...row, occurredAt: 'not-a-time' }]))).toBeUndefined()
+    expect(sanitizePage(page([{ ...row, submitState: 'unknown' }]))).toBeUndefined()
+    expect(sanitizePage(page([{ ...row, extra: 1 }]))).toBeUndefined()
+  })
+
+  it('treats an absent column as "no column", not as "no attempts"', () => {
+    const result = sanitizePage({ schemaVersion: 1, items: [], nextCursor: null })
+    expect(result?.state).toBe('available')
+    expect(Object.prototype.hasOwnProperty.call(result?.state === 'available' ? result.page : {}, 'broadcastAttempts')).toBe(false)
   })
 })

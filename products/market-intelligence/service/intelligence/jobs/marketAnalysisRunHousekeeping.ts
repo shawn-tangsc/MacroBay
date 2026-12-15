@@ -1,7 +1,7 @@
 import type { JobContext, JobRuntime } from '@platform/jobs'
 
 import type { AnalysisRunModelRef, AnalysisRunService } from '../analysis/analysisRunService'
-import { signalFreezeJobFailedReasonCode } from '../store/marketAnalysisRepository'
+import { freezeFailureReasonCodeOf, signalFreezeFailureCodes } from '../analysis/analysisFreezeReasonCodes'
 import { FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB, RUN_MARKET_ANALYSIS_JOB } from './marketAnalysisJobIds'
 
 /**
@@ -34,6 +34,16 @@ export function createAnalysisRunHousekeeping(deps: Readonly<{
       if (!await deps.isEnabled()) return
       // 模型选择在读之前先取：恢复补排的运行必须带着它，不能留给调用层去猜默认供应商。
       const model = deps.resolveModel ? await deps.resolveModel().catch(() => null) : null
+      // 启动先清陈尸（用户 2026-12-08：一条运行卡在 running 47 分钟，把后续点击全挡住）。
+      // 定时扫是 15 分钟阈值 + 时钟拍；进程重启那一刻不会跑，所以上一进程遗留的 running 只能在这里收。
+      const reapedAtStartup = deps.runs.sweepStalled()
+      if (reapedAtStartup.length > 0) {
+        await context.log({
+          level: 'warn',
+          message: `Reaped ${reapedAtStartup.length} zombie market analysis run(s) at startup.`,
+          metadata: { analysisRunIds: reapedAtStartup }
+        })
+      }
       const recovery = deps.runs.recover({ model })
       // The service can only write rows; this is the only place that can hand a recovered
       // run to the job runtime, and the freeze path is not available to it (recovery
@@ -71,7 +81,7 @@ export function createAnalysisRunHousekeeping(deps: Readonly<{
         await context.log({
           level: 'warn',
           message: `Marked ${abandoned.length} queued signal attempt(s) skipped: their freeze job is gone.`,
-          metadata: { attemptLedgerIds: abandoned, reasonCode: signalFreezeJobFailedReasonCode }
+          metadata: { attemptLedgerIds: abandoned }
         })
       }
       return { stalled }
@@ -102,7 +112,14 @@ function abandonQueuedAttemptsWithoutLiveJob(deps: Readonly<{
     if (typeof attemptLedgerId !== 'string' || attemptLedgerId.length === 0) continue
     const row = deps.ledger.get(attemptLedgerId)
     if (row?.decision !== 'queued') continue
-    deps.ledger.skip(attemptLedgerId, signalFreezeJobFailedReasonCode)
+    // 与冻结作业那一侧同一个分类器（架构师 阻断 3）：作业被取消/超时这类是临时，读不出按永久。
+    // 写旧混因码会让临时失败被永久标记成不可重试——本次要修的问题的第二个入口。
+    const jobRun = run as { failureCode?: unknown; lastError?: unknown; status?: unknown }
+    // 与冻结作业那一侧同一处判定与日志（`freezeFailureReasonCodeOf`）：临时可重试、永久要能复核。
+    const reason = freezeFailureReasonCodeOf(jobRun.failureCode ?? jobRun.lastError ?? jobRun.status)
+    deps.ledger.skip(attemptLedgerId, reason === 'transient'
+      ? signalFreezeFailureCodes.transient
+      : signalFreezeFailureCodes.permanent)
     flipped.push(attemptLedgerId)
   }
   return flipped

@@ -132,6 +132,23 @@ export function mergeCrossSourceCalendarRows(database: DatabaseSync): CrossSourc
       const firstScheduledDate = String(rows[0]!.first_scheduled_date)
       const importance = rows.map((row) => row.importance).find((value) => value !== null) ?? null
       const eventType = rows.map((row) => row.event_type).find((value) => value !== null) ?? null
+      /**
+       * **顺序钉住：先删被并掉的行，再把留下的行改成最早的排期**（2026-12-15 真库）。
+       *
+       * 主键含 `first_scheduled_date`。底行不一定是排期最早那一行：底行优先官方、其次「有值」那行
+       * （真库 7 组是 narwhal 排期更早、0xrouter 有值），于是写回 `first_scheduled_date = rows[0]` 时，
+       * 最早那一行还占着同一个主键 → `UNIQUE constraint failed: mi_calendar_events…`，整组回滚、
+       * 整个启动 try 被带停。反过来做就没有中间态：先腾出主键，再占用它。
+       */
+      for (const row of rows) {
+        if (String(row.first_scheduled_date) === firstScheduledDate) continue
+        repointLedger.run(firstScheduledDate, group.country_code, group.metric_key, group.period_key, String(row.first_scheduled_date))
+      }
+      for (const row of rows) {
+        if (String(row.first_scheduled_date) === String(base.first_scheduled_date)) continue
+        deleteRow.run(group.country_code, group.metric_key, group.period_key, String(row.first_scheduled_date))
+        report.removedRows += 1
+      }
       database.prepare(`update ${table} set values_json = ?, status = ?, value_state = ?, importance = coalesce(importance, ?),
           event_type = coalesce(event_type, ?), release_count = ?, release_dates_json = ?, first_scheduled_date = ?,
           scheduled_date = ?, scheduled_at = ?, time_precision = ?
@@ -142,16 +159,7 @@ export function mergeCrossSourceCalendarRows(database: DatabaseSync): CrossSourc
           firstScheduledDate, base.scheduled_date, base.scheduled_at, base.time_precision,
           group.country_code, group.metric_key, group.period_key, String(base.first_scheduled_date))
       report.releaseCountRows += 1
-      // 台账两家的 id 都留：身份列跟到合并后的首个排期，行上只保留一个 id。
-      for (const row of rows) {
-        if (String(row.first_scheduled_date) === firstScheduledDate) continue
-        repointLedger.run(firstScheduledDate, group.country_code, group.metric_key, group.period_key, String(row.first_scheduled_date))
-      }
-      for (const row of rows) {
-        if (String(row.first_scheduled_date) === String(base.first_scheduled_date)) continue
-        deleteRow.run(group.country_code, group.metric_key, group.period_key, String(row.first_scheduled_date))
-        report.removedRows += 1
-      }
+      // 台账两家的 id 都留：上面改指时已经把它们指到合并后的首个排期，行上只保留一个 id。
       report.mergedGroups += 1
     }
     const after = Number((database.prepare(`select count(*) as n from ${table}`).get() as { n: number }).n)

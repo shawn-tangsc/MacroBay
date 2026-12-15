@@ -8,7 +8,7 @@ import { ClockCard } from './ClockCard'
 import { buildClockCardModel } from './clockCardModel'
 import { clockScheduleMetrics } from './clockScheduleMetrics'
 import { clockCardText } from './clockCardText'
-import { useUpcomingStructureDays } from './useUpcomingStructureDays'
+import { useClockCalendarWindow } from './useUpcomingStructureDays'
 import type { MarketCalendarMonthRead } from './readMarketCalendarMonth'
 
 type DashboardText = typeof productText['zh-CN' | 'en-US']['pages']['intelligence']['portal']['dashboard']
@@ -59,10 +59,11 @@ export function ClockCardSlot({
    * 近 30 天的仓位变化期（用户 2026-11）：**同一份月读口**、与这一格同一个 `nowIso`。
    * 读不到就当这 30 天没有——这些小标是补充信息，不许因为它读不到让整张卡报错。
    */
-  const structure = useUpcomingStructureDays({
+  const { days: structure, survey } = useClockCalendarWindow({
     enabled: readCalendarMonth !== undefined,
     ...(readCalendarMonth === undefined ? {} : { readCalendarMonth }),
     asOf: nowIso,
+    nowIso,
     today,
     locale
   })
@@ -79,6 +80,8 @@ export function ClockCardSlot({
       structure,
       metrics: clockScheduleMetrics({
         today,
+        // **只传显示串**：这一层传对象进去，中心那行就会渲染成 `[object Object]`（2026-12-04 真机）。
+        surveyExpectations: Object.fromEntries(Object.entries(survey).map(([concept, entry]) => [concept, entry.value])),
         events: events.map((event) => ({
           scheduledAt: event.at,
           ...(event.measureKeys === undefined ? {} : { measureKeys: event.measureKeys })

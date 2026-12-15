@@ -1,6 +1,6 @@
-import type { SharpMoveIndexSource } from './marketStateSharpMove'
+import type { SharpMoveIndexSource, SharpMoveLeg } from './marketStateSharpMove'
 import { createMarketStateSharpMoveSignalQuery } from './marketStateSignals'
-import { createMarketStateTickReader } from './marketStateTickReading'
+import { createMarketStateTickReader, type MarketStateTickReaderDeps } from './marketStateTickReading'
 import type { ModuleSignalQuery } from './moduleSignalQuery'
 import type { ClosedBar } from '../cross-asset/binanceCrossAssetClient'
 
@@ -20,6 +20,15 @@ export type MarketStateSignalMountDeps = Readonly<{
   readMacroSeries: (seriesId: string, fromMs: number, toMs: number) => readonly Readonly<{ atMs: number; value: number }>[]
   /** 这一刻纳指走哪条腿：照抄面板快照的结论，不在这里重算一遍选择逻辑。 */
   readIndexSource: (input: Readonly<{ asOf: string }>) => SharpMoveIndexSource
+  /**
+   * 状态机的持久状态：上一拍每条腿是否已超阈（读）+ 这一拍判完写回。
+   * 两个都可不装（老装配、回放）：不装就没有上一拍信息，判据按「见到即新」处理。
+   */
+  readPreviousExceeded?: MarketStateTickReaderDeps['readPreviousExceeded']
+  writeExceeded?: (input: Readonly<{
+    tickBucketStart: string
+    exceeded: Readonly<Partial<Record<SharpMoveLeg, boolean>>>
+  }>) => void | Promise<void>
 }>
 
 export function attachMarketStateSignals(deps: MarketStateSignalMountDeps): ModuleSignalQuery {
@@ -27,7 +36,11 @@ export function attachMarketStateSignals(deps: MarketStateSignalMountDeps): Modu
     readTick: createMarketStateTickReader({
       readStore: query => deps.readClosedBars(query),
       readMacroSeries: (seriesId, fromMs, toMs) => deps.readMacroSeries(seriesId, fromMs, toMs),
-      readIndexSource: deps.readIndexSource
+      readIndexSource: deps.readIndexSource,
+      ...(deps.readPreviousExceeded === undefined ? {} : { readPreviousExceeded: deps.readPreviousExceeded })
+      }),
+    ...(deps.writeExceeded === undefined ? {} : {
+      onEvaluated: ({ tick, exceeded }) => deps.writeExceeded!({ tickBucketStart: tick.tickBucketStart, exceeded })
     })
   })
 }

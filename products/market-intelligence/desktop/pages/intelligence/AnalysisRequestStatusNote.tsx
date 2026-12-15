@@ -8,14 +8,18 @@ import type { AnalysisRequestState } from './marketAnalysisRequestState'
  * 只改这张表，不再往时间轴里塞条件。
  *
  * 两条条件要留意：
- * - `still-running` 与 `already-available` 只在已有记录时出现——列表空着时那是「首次分析」那块的事；
+ * - `still-running` 与 `already-available` **不再**只在有记录时出现：列表空着时点「立即分析」
+ *   同样会走到这两档，静默就是「点了没反应」（用户 2026-12-09，与 11-29 批过的同形）；
  * - `provider-not-ready` 不能挂在「已有记录」上：没有模型时一屏可能一条都没有，否则读者点了没反应。
  */
 export type AnalysisRequestStatusNoteText = Readonly<{
   analysisRefreshAlreadyAvailable: string
+  /** 周档：本周那一次已经跑过（手动与定时共用同一条），不是失败。 */
+  analysisWeeklyAlreadyRan: string
   analysisServiceNotReady: string
   analysisProviderNotReady: string
   analysisInsufficientEvidence: string
+  analysisPublished: string
   analysisStillRunning: string
   /** 冻结排上了但还没结束：这是「在跑」，不是失败。 */
   analysisPreparing: string
@@ -36,8 +40,14 @@ export function AnalysisRequestStatusNote(input: Readonly<{
   const para = (role: 'status' | 'alert', sentence: string): React.ReactElement =>
     <p role={role} className="mi-analysis-timeline__state">{sentence}</p>
   switch (requestState) {
+    case 'published':
+      // 成功要有句子：此前它折成 `idle`、这里返回 null，读者经历的是「转圈消失、什么都没发生」。
+      return para('status', text.analysisPublished)
     case 'already-available':
-      return hasEntries ? para('status', text.analysisRefreshAlreadyAvailable) : null
+      return para('status', text.analysisRefreshAlreadyAvailable)
+    case 'weekly-already-ran':
+      // 周档一周一份：这次点击没有排新的运行，也不该说成没跑成。
+      return para('status', text.analysisWeeklyAlreadyRan)
     case 'not-ready':
       return hasEntries ? para('status', text.analysisServiceNotReady) : null
     case 'provider-not-ready':
@@ -45,7 +55,7 @@ export function AnalysisRequestStatusNote(input: Readonly<{
     case 'insufficient-evidence':
       return para('status', text.analysisInsufficientEvidence)
     case 'still-running':
-      return hasEntries ? para('status', text.analysisStillRunning) : null
+      return para('status', text.analysisStillRunning)
     case 'preparing':
       return para('status', text.analysisPreparing)
     case 'internal-failure':

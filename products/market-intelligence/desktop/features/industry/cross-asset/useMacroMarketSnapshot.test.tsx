@@ -2,6 +2,8 @@
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { PageActivationProvider } from '@platform/ui/shell/PageActivationContext'
 import type { MacroMarketSnapshotView } from '../../../../contracts/macro/macroMarketSnapshotContracts'
 import { hasLiveReading, macroMarketViewPolicy, useMacroMarketSnapshot } from './useMacroMarketSnapshot'
 
@@ -94,5 +96,29 @@ describe('the macro-market snapshot hook', () => {
     await act(async () => root!.render(createElement(Harness)))
     expect(latest).toMatchObject({ state: 'unavailable', snapshot: undefined })
     expect(api.query).not.toHaveBeenCalled()
+  })
+})
+
+describe('宏观快照：隐藏页签不轮询', () => {
+  it('stops the poll while the workspace tab is hidden and catches up when it returns', async () => {
+    // 2026-12-14 22:55：窗口在前台、看板页签被切到 AI 页，5 秒一轮的美元/黄金快照照读。
+    // `document.hidden` 挡不住这种（窗口没藏），要读壳层的页签活动状态。
+    vi.useFakeTimers()
+    const api = client()
+    api.query.mockResolvedValue(fixture() as never)
+    const container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+    function Probe(): null { useMacroMarketSnapshot({ client: api as never }); return null }
+    const tree = (active: boolean): React.ReactElement =>
+      createElement(PageActivationProvider, { active, children: createElement(Probe) })
+    await act(async () => root!.render(tree(false)))
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000) })
+    expect(api.query).not.toHaveBeenCalled()
+
+    await act(async () => root!.render(tree(true)))
+    expect(api.query).toHaveBeenCalledTimes(1)
+    await act(async () => { await vi.advanceTimersByTimeAsync(macroMarketViewPolicy.settledQueryMs) })
+    expect(api.query.mock.calls.length).toBeGreaterThanOrEqual(2)
   })
 })

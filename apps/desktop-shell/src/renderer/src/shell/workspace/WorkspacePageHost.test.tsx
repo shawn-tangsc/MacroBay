@@ -10,6 +10,8 @@ import { builtInWorkspacePages, builtInWorkspacePageModuleIds } from '@platform/
 import { createWorkspacePageRegistry } from '@platform/workspace/registry/workspacePageRegistry'
 import { createWorkspaceTabStore } from '@platform/workspace/runtime/workspaceTabStore'
 
+import { usePageVisibilityPaused } from '@platform/ui/shell/PageActivationContext'
+import { requestBypassEmbedDrawer } from '../bypass/bypassEmbedOwnership'
 import { platformText } from '../../i18n/platformText'
 import { createShellWorkspacePageRegistry } from '../navigation/workspacePageRegistry'
 import { WorkspacePageHost, workspaceTabElementIds } from './WorkspacePageHost'
@@ -25,7 +27,12 @@ import { WorkspacePageHost, workspaceTabElementIds } from './WorkspacePageHost'
 
 
 let root: Root | undefined
-afterEach(async () => { await act(async () => { root?.unmount() }); root = undefined; document.body.replaceChildren() })
+afterEach(async () => {
+  requestBypassEmbedDrawer(false)
+  await act(async () => { root?.unmount() })
+  root = undefined
+  document.body.replaceChildren()
+})
 
 const language = 'en-US' as const
 const labels = platformText[language].workspace
@@ -69,7 +76,7 @@ function fixture() {
       workspace: { supportsDetached: true, allowMultipleInstances: true },
       load: async () => ({})
     }],
-    builtInPageLoaders: { assistants: async () => ({}), agents: async () => ({}), settings: async () => ({}) }
+    builtInPageLoaders: { assistants: async () => ({}), agents: async () => ({}), bypass: async () => ({}), settings: async () => ({}) }
   }).list()
   let request = 0
   const mutate = () => ({
@@ -104,6 +111,12 @@ function PageView(props: {
       <span>{props.pageId}</span>
     </div>
   )
+}
+
+/** 读壳层下发的页签活动状态：隐藏页必须读到「已暂停」，但组件仍在树上。 */
+function ActivationProbe({ id }: { id: string }): React.ReactElement {
+  const paused = usePageVisibilityPaused()
+  return <span data-probe={id} data-paused={paused ? 'true' : 'false'} />
 }
 
 async function renderHost(options: {
@@ -162,6 +175,49 @@ describe('WorkspacePageHost：每个实例一个 tabpanel，切换不重建', ()
     expect(host.panel(b)?.hidden).toBe(true)
     expect(host.panel(a)?.tabIndex).toBe(0)
     expect(host.panel(b)?.tabIndex).toBe(-1)
+  })
+
+  it('pauses even the active tab while the drawer covers the workspace', async () => {
+    const f = fixture()
+    const a = await f.open('assistants')
+    const host = await renderHost({
+      store: f.store,
+      renderPage: (tab) => <ActivationProbe id={tab.workspaceInstanceKey} />
+    })
+    const pausedOf = (key: string): string | null | undefined =>
+      host.panel(key)?.querySelector('[data-probe]')?.getAttribute('data-paused')
+
+    expect(pausedOf(a)).toBe('false')
+    await act(async () => { requestBypassEmbedDrawer(true) })
+    // 抽屉盖住整个工作区：活动页签也读不到「可见」，页面据此停持续工作
+    expect(pausedOf(a)).toBe('true')
+    expect(host.panel(a)?.querySelector('[data-probe]')).not.toBeNull()
+
+    await act(async () => { requestBypassEmbedDrawer(false) })
+    expect(pausedOf(a)).toBe('false')
+  })
+
+  it('tells the hidden tab it is paused, and both stay mounted across a switch', async () => {
+    const f = fixture()
+    const a = await f.open('assistants')
+    const b = await f.open('agents')
+    const host = await renderHost({
+      store: f.store,
+      renderPage: (tab) => <ActivationProbe id={tab.workspaceInstanceKey} />
+    })
+    const pausedOf = (key: string): string | null | undefined =>
+      host.panel(key)?.querySelector('[data-probe]')?.getAttribute('data-paused')
+
+    // b 后开 ⇒ 活动项；a 被隐藏 ⇒ 页面读到的是「已暂停」，但节点还在
+    expect(pausedOf(b)).toBe('false')
+    expect(pausedOf(a)).toBe('true')
+    expect(host.panel(a)?.querySelector('[data-probe]')).not.toBeNull()
+
+    await f.activate(a)
+    await host.refresh()
+    expect(pausedOf(a)).toBe('false')
+    expect(pausedOf(b)).toBe('true')
+    expect(host.panel(b)?.querySelector('[data-probe]')).not.toBeNull()
   })
 
   it('keeps every page mounted across A→B→A so component state and DOM identity survive', async () => {

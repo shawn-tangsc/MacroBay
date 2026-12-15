@@ -25,6 +25,12 @@ export const crossAssetTextKeys = Object.freeze({
   noComparableDataReason: 'pages.intelligence.portal.dashboard.crossAsset.lineNoComparableDataReason',
   /** 读数比阈值旧时挂在行名旁的那句（与 LiveBadge 同槽）。 */
   staleAsOf: 'pages.intelligence.portal.dashboard.crossAsset.staleAsOf',
+  /** 卡头警告灯那句说明：按源状态各说各的，不用平台那句「可能不是最新的，或已降级读取」。 */
+  statusHintAllUnreachable: 'pages.intelligence.portal.dashboard.crossAsset.statusHint.allUnreachable',
+  statusHintAllNotConnected: 'pages.intelligence.portal.dashboard.crossAsset.statusHint.allNotConnected',
+  statusHintPartialUnreadable: 'pages.intelligence.portal.dashboard.crossAsset.statusHint.partialUnreadable',
+  statusHintPartialNotConnected: 'pages.intelligence.portal.dashboard.crossAsset.statusHint.partialNotConnected',
+  statusHintPartialStale: 'pages.intelligence.portal.dashboard.crossAsset.statusHint.partialStale',
   /** 行名旁那颗 ⓘ：这一行的说明句只在浮层里，正文不留。 */
   rowHint: 'pages.intelligence.portal.dashboard.crossAsset.rowHint',
   /** 行名是页面链接时的读屏名（美元 → DXY 页、黄金 → XAUUSD 页）：说出**去哪**。 */

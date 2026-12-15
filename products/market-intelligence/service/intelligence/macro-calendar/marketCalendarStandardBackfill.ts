@@ -10,11 +10,11 @@ import { derivePublishWindows } from './marketCalendarPublishWindow'
 import { calendarNumericJsonFromSourceValues } from './marketCalendarNumericParse'
 import { calendarNumericUnitHintForMetricKey } from './marketCalendarNumericUnits'
 import { periodFromSourceTitle } from './marketCalendarSourcePeriodFromTitle'
-import { describeCalendarWriteError } from './marketCalendarWriteErrorText'
 import { dualWriteMeasureRows } from './marketCalendarStandardDualWrite'
 import type { CalendarStandardWriteLayer, CalendarStandardWriterId } from './calendarStandardWriteLayer'
-import type { MacroCalendarProviderId } from './macroCalendarContracts'
 import { routeStandardRelease } from './marketCalendarStandardRowRouting'
+import { supersededStandardCodeOf } from './marketCalendarSameConceptCodes'
+import { parkSupersededSameConceptObservation } from './marketCalendarSameConceptParking'
 import { calendarStandardTablePolicy, ensureCalendarStandardTables, recordCalendarUnmapped,
   type CalendarUnmappedReason } from './marketCalendarStandardTable'
 
@@ -65,8 +65,17 @@ export type StandardBackfillReport = Readonly<{
    */
   /** 缺国家、已落进未映射表的行（原因 `missing-country`）：它们不进日历，但**不再消失**。 */
   unmappedMissingCountry: number
+  /** 同一概念只留一个码挡下的行（未季调那支停靠进「未入标准表」）：计数必须看得见。 */
+  supersededSameConcept: number
   /** 真正交给写入端的行数；dry-run 时恒为 0（没有写）。 */
   written: number
+  /**
+   * 这一轮**内容没变、因此一笔都没写**的行数（2026-12-14）。
+   *
+   * 与 `written` 相加才是这一轮「对上的行数」：回填第二遍应该 `written=0`——那是收敛，
+   * 不是没干活。两个数分开报，别让「0」被读成失败。
+   */
+  skippedUnchanged: number
   /**
    * **源自报期次与声明规则不一致的次数**（按指标身份计，不丢行、不静默）。
    *
@@ -116,41 +125,9 @@ const isRetiredMetricKey = (metricKey: string): boolean => retiredMetricKeys.inc
 /** 来源 id 的闭集在抽离模块里（`marketCalendarBackfillSourceProfiles`），这里原样转出去。 */
 export type { StandardBackfillProviderId }
 
-/**
- * 写库失败 → 健康记录 + 一行日志（用户 2026-11-19）。**两个写入点都走这一处**：
- * 逐字复制到第二个调用点，迟早出现「一处漏码、一处漏 streak」。
- */
-export function reportWriteFailure(
-  writeLayer: Pick<CalendarStandardWriteLayer, 'recordAttempt'> | undefined,
-  log: ((level: 'warn', event: string, fields?: Record<string, unknown>) => void) | undefined,
-  providerId: string,
-  counts: Readonly<{ failed: number; firstErrorCode?: 'standard-write-failed' | 'value-shape-rejected'
-    firstErrorMessage?: string }>,
-  at: string
-): boolean {
-  /**
-   * **成功也记一笔**（用户 2026-11-19）：写入成功本身就是「这个写入方存在」的证据，
-   * 而且保证将来失败时有地方落——今天 3222/3321 行失败只打日志，根因就是只在失败时找记录。
-   */
-  const writerId = isCalendarHealthProviderId(providerId) ? providerId : undefined
-  if (writerId === undefined) return false
-  const failed = counts.failed > 0 && counts.firstErrorCode !== undefined
-  writeLayer?.recordAttempt({ writerId, at,
-    outcome: failed
-      ? { state: 'failed', failedRows: counts.failed, firstErrorCode: counts.firstErrorCode! }
-      : { state: 'succeeded' } })
-  if (failed) {
-    log?.('warn', 'macro-calendar.standard.write-failed',
-      { providerId, failedRows: counts.failed, firstErrorCode: counts.firstErrorCode,
-        ...(counts.firstErrorMessage === undefined ? {} : { firstErrorMessage: describeCalendarWriteError(counts.firstErrorMessage) }),
-        recorded: writeLayer !== undefined })
-  }
-  return failed
-}
-
-const isCalendarHealthProviderId = (value: string): value is MacroCalendarProviderId =>
-  value === 'macro-calendar-fed' || value === 'macro-calendar-bls'
-  || value === 'macro-calendar-bea' || value === '0xrouter'
+/** 写入层记账在抽离模块里（2026-12-14）：两个写入点共用，这里原样转出去。 */
+import { reportWriteFailure } from './marketCalendarStandardWriteFailureReport'
+export { reportWriteFailure }
 
 /**
  * 旧源重放的三条规矩（Chief 2026-11-14）：来源照实写旧源的 provider id（界面显示「未标来源」，
@@ -185,8 +162,8 @@ export function backfillStandardRowsFromObservations(database: DatabaseSync, inp
   if (exists === undefined) {
     return { observations: 0, releases: 0, indicator: 0, event: 0, source: 0,
       unmapped: { 'bad-identity': 0, 'unknown-measure': 0, 'period-unresolved': 0 }, skipped: 0, skippedExisting: 0,
-      unmappedMissingCountry: 0, written: 0, periodRuleConflicts: 0, periodRuleConflictIdentities: [],
-      numericUnparsed: 0 }
+      unmappedMissingCountry: 0, supersededSameConcept: 0, written: 0, skippedUnchanged: 0,
+      periodRuleConflicts: 0, periodRuleConflictIdentities: [], numericUnparsed: 0 }
   }
   // 同一个发布可能有多条观测（每个 measure 一条，按采集批次重复出现）：按**最新一条**取，
   // 再用发布 id 去重——回填只关心「这次发布最后是什么样」。
@@ -214,6 +191,8 @@ export function backfillStandardRowsFromObservations(database: DatabaseSync, inp
   let skippedExisting = 0
   let unmappedMissingCountry = 0
   let unmappedMissingPeriod = 0
+  /** 同一概念只留一个码：这一轮被挡在标准表外面的未季调观测数（不丢，落未入标准表）。 */
+  let supersededSameConcept = 0
   let numericUnparsed = 0
   let periodRuleConflicts = 0
   const periodRuleConflictIdentities = new Set<string>()
@@ -287,7 +266,8 @@ export function backfillStandardRowsFromObservations(database: DatabaseSync, inp
       continue
     }
     const scheduledDate = String(row.scheduled_date ?? '')
-    const scheduledAt = row.scheduled_at === null ? undefined : String(row.scheduled_at)
+    // 空串不许带进标准表（2026-12-10 缺陷）：没有时刻在上游就是一个值，写入口另有归一。
+    const scheduledAt = typeof row.scheduled_at === 'string' && row.scheduled_at.trim() !== '' ? row.scheduled_at.trim() : undefined
     const sourceName = String(row.display_name ?? '')
     /**
      * **源自报期次优先**（PRD R38 §3.1）：源标题写了 `(Sep)` / `(Q3)` / `11月` 就用它，
@@ -318,6 +298,29 @@ export function backfillStandardRowsFromObservations(database: DatabaseSync, inp
           providerId, sourceKey: String(row.source_event_id), detectedAt: observedAt,
           reason: 'period-unresolved',
           rawJson: JSON.stringify({ metricKey, name: sourceName, scheduledDate })
+        })
+      }
+      continue
+    }
+    /**
+     * **同一概念只留一个码**：未季调那支不进标准表，改停靠进「未入标准表」并带上原始值。
+     * 判据在 `marketCalendarSameConceptCodes`，为什么必须在写入路径上问一次也写在那里。
+     */
+    const supersededBy = metricKey === '' ? undefined : supersededStandardCodeOf(metricKey)
+    if (supersededBy !== undefined) {
+      supersededSameConcept += 1
+      if (write) {
+        parkSupersededSameConceptObservation(database, {
+          providerId, sourceKey: String(row.source_event_id), observedAt,
+          metricKey, supersededBy, name: sourceName, scheduledDate,
+          ...(scheduledAt === undefined ? {} : { scheduledAt }),
+          ...(row.indicator_id === null || String(row.indicator_id).trim() === ''
+            ? {} : { indicatorId: String(row.indicator_id) }),
+          values: {
+            previous: displayOf(row.provider_previous_json),
+            consensus: displayOf(row.consensus_json),
+            actual: displayOf(row.provider_actual_json)
+          }
         })
       }
       continue
@@ -438,16 +441,18 @@ export function backfillStandardRowsFromObservations(database: DatabaseSync, inp
     indicator += 1
   }
   let written = 0
+  let skippedUnchanged = 0
   if (write && standardRows.length > 0) {
     const counts = dualWriteMeasureRows(database, { providerId, parserVersion: 'backfill-from-observations-v1',
       observedAt, rows: standardRows as never })
     written = counts.written
+    skippedUnchanged = counts.skippedUnchanged
     reportWriteFailure(input?.writeLayer, input?.log, providerId, counts, observedAt)
   }
   return { observations: rows.length, releases: latest.size, indicator, event, source,
     unmapped: { 'bad-identity': badIdentity, 'unknown-measure': unmappedNoCurrentKey,
       'period-unresolved': unmappedMissingPeriod },
-    skipped, skippedExisting, unmappedMissingCountry, written,
+    skipped, skippedExisting, unmappedMissingCountry, supersededSameConcept, written, skippedUnchanged,
     periodRuleConflicts, periodRuleConflictIdentities: [...periodRuleConflictIdentities],
     numericUnparsed }
 }

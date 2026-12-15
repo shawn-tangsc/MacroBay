@@ -5,11 +5,14 @@ import { Info, RefreshCw } from 'lucide-react'
 import { fillLabelParams } from '@platform/ui/components/textKeyParams'
 import { LoadingState } from '@platform/ui/components/loading'
 import { Popover as FocusPopover } from '@platform/ui/components/popover'
+import { CardStatusLight, type CardStatusLightTone } from '@platform/ui/components/card-status-light'
 import { IconButton } from '@platform/ui/components/icon-button'
 import { Segmented } from '@platform/ui/components/segmented'
 import { StateView, STATE_VIEW_ACTION_KEYS } from '@platform/ui/components/state'
 import { Tooltip as FocusTooltip } from '@platform/ui/components/tooltip'
 import type { productText } from '../../../shared/i18n/productText'
+import { platformText } from '@renderer/i18n/platformText'
+import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 import type { createCrossAssetObservationClient } from '../../../shared/ipc/crossAssetObservationClient'
 import { crossAssetContractPolicy } from '../../../../contracts/crossAssetObservationContracts'
 import type { CrossAssetId, CrossAssetMetric, CrossAssetSnapshot } from '../../../../contracts/crossAssetObservationContracts'
@@ -37,6 +40,8 @@ import {
   type MacroDriverId, type RowMetrics, type Text
 } from './crossAssetStatusRows'
 import { crossAssetTextKeys, crossAssetWindowLabelKeys } from './crossAssetTextKeys'
+import { crossAssetStatusLightTone, type CrossAssetStatusLightInput } from './crossAssetStatusLightTone'
+import { crossAssetStatusHintOf } from './crossAssetStatusHint'
 import { crossingHintParams } from './crossAssetChartCrossings'
 import { optionsExpiryEventNameKey, type CrossAssetEventLine } from './crossAssetEventLines'
 import { useCrossAssetEventLines } from './useCrossAssetEventLines'
@@ -135,7 +140,13 @@ export function CrossAssetObservationPanel({ client, macroSnapshot, macroState, 
     ...text.eventTitles,
     [optionsExpiryEventNameKey]: text.optionsExpiryLine
   }), [text.eventTitles, text.optionsExpiryLine])
-  const eventLines = useCrossAssetEventLines({ calendar, readCalendarMonth, eventTitles, windowStart: snapshot?.windowStart, windowEnd: snapshot?.analysisEnd, asOf: snapshot?.asOf })
+  const eventLines = useCrossAssetEventLines({
+    calendar, readCalendarMonth, eventTitles,
+    // 发布族名与分隔符都来自文案表：同一分钟同族多测度只出一个名字，英文界面用英文分隔符。
+    familyNames: text.eventFamily,
+    labelSeparator: text.eventLineSeparator,
+    windowStart: snapshot?.windowStart, windowEnd: snapshot?.analysisEnd, asOf: snapshot?.asOf
+  })
   /**
    * The same event read from two months would be one line either way; the first event names the line's
    * month, because a minute cannot belong to two. With no page listening the callback is absent and
@@ -315,13 +326,106 @@ export function CrossAssetObservationPanel({ client, macroSnapshot, macroState, 
         ? { label: resolveProductText('pages.intelligence.portal.data.retry'), run: () => void view.refresh() }
         : undefined
 
+  // 图区在不在：卡头右格（分区标题 + ⓘ）与最右格（窗口 + 刷新）只在图区存在时渲染。
+  const chartEnabled = crossAssetReadingEnabled && !allChartLinesUnusable
+  /**
+   * 传给图表的两个**引用必须稳定**（2026-12-09 Allocation sampling：整图每次重渲染都在重解析、重初始化）。
+   *
+   * `hiddenLines` 与 `text` 原来都是内联新建的数组/对象，每次渲染换身份 → 图表那只 effect 的依赖全变
+   * → 它每次 `echarts.init` 一遍（`SeriesData2._doInit` / `brushSVGPath` 就是这么烧掉的）。
+   * 这里按真实输入记忆住，数据没变身份就不变，effect 不再重跑。
+   */
+  const chartHiddenLines = useMemo(
+    () => chartLinesHiddenBy([
+      ...(hideStatusRows ?? []),
+      ...Object.keys(rowStates ?? {}),
+      ...planRefusedLines.map(entry => entry.line)
+    ]),
+    [hideStatusRows, rowStates, planRefusedLines]
+  )
+  const chartText = useMemo<Parameters<typeof CrossAssetReturnChart>[0]['text'] | undefined>(() => snapshot === undefined ? undefined : {
+    ...text,
+    assets: { ...text.assets, index: indexRowName(snapshot, text) },
+    // 宏观线的名字与左侧「市场状态」行一致：一件工具一个名字，图例与表永远不打架。
+    macroAssets: { dxy: text.assetLabels.dxy, gold: text.assetLabels.gold }
+  }, [text, snapshot])
+  /**
+   * 卡头警告灯的四档（用户 2026-12-09 定，ui-rules §5）：红＝这张卡依赖的源**全部**调不通；
+   * 黄＝部分不通 / 部分格未接 / 旧数据；绿＝全通且新；灰＝整卡都没接 / 没启用。
+   * 判定只在 `crossAssetStatusLightTone` 里做；这里只交事实——跨资产快照挂掉只让三条行情线不通，
+   * 宏观两条腿照常读数就还是黄，不会因为一条路失败把整张卡判红。
+   */
+  const statusLightInput: CrossAssetStatusLightInput = {
+    rows: statusRows,
+    rowStateOf: id => rowStateOf(id as CrossAssetStatusId),
+    snapshot: channelUnavailable || contractMismatch ? 'unreachable' : snapshot === undefined ? 'loading' : 'reading',
+    indexUnavailable: snapshot?.indexSource === 'unavailable',
+    quotesStale: view.stale || sourceStatusStale !== undefined,
+    macroUnreachable: macroState === 'unavailable',
+    macroReadings: readings,
+    macroAsOfMs: snapshotAsOfMs
+  }
+  const statusLightTone: CardStatusLightTone = crossAssetStatusLightTone(statusLightInput)
+  const language = useShellLanguage()
+  /**
+   * 状态灯的读屏状态词。**临时的**：前端组件正在把 `CardStatusLight` 改成内部解析平台词表
+   * （`ui.cardStatus.<tone>`），交到后这里只剩 `<CardStatusLight tone={tone} />` 一行。
+   * 现在按「取不到就空串」兜底：产品测试环境没有完整的平台词表时不许把整页炸掉。
+   */
+  // TODO(前端组件交哈希后删掉)：CardStatusLight 即将内部解析 `ui.cardStatus.<tone>`，
+  // 那时这里只剩 `<CardStatusLight tone={tone} />` 一行，平台词表这层桥接整段消失。
+  // 卡头那句说明由源状态自己说（Chief 2026-12-12）；实时报价不进灯也不进这句，它只影响「最新」那格。
+  const statusHint = crossAssetStatusHintOf(statusLightInput, { tone: statusLightTone, formatTime, resolveText: resolveProductText })
+  const cardStatusWords = (platformText[language] as unknown as {
+    cardStatus?: Partial<Record<CardStatusLightTone, string>>
+  }).cardStatus
+  const resolveCardStatusText = (key: string): string =>
+    cardStatusWords?.[key.replace('ui.cardStatus.', '') as CardStatusLightTone] ?? ''
   return <section className="mi-cross-asset" data-cross-asset-workspace aria-label={text.title}>
+    {/* 卡头**横跨整卡**一行（界面设计 2026-12-09 签字：「两张卡用同一套头结构是对的」）：
+        原来卡名住在左列里，右列「同一起点收益率」是同一高度的第二个标题——一张卡两个同级标题。
+        现在卡名是整卡唯一的 h2，右列那个降为分区小标题 h3。 */}
+    <header className="mi-cross-asset__header">
+      <CrossAssetStatusHeading text={text} resolveProductText={resolveProductText}
+        statusLight={<CardStatusLight tone={statusLightTone} ariaLabelKey={`ui.cardStatus.${statusLightTone}`}
+          resolveText={resolveCardStatusText} {...(statusHint === undefined ? {} : { text: statusHint })} />} />
+      {chartEnabled ? <div className="mi-cross-asset__header-right">
+        <h3>{text.chart}</h3>
+        <FocusPopover
+          lines={historyPopoverLines}
+          resolveText={resolveProductText}
+          trigger={(triggerProps) => (
+            <IconButton
+              ariaLabelKey={crossAssetTextKeys.analysis}
+              expanded={triggerProps.expanded}
+              icon={Info}
+              onBlur={triggerProps.onBlur}
+              onClick={triggerProps.onSelect}
+              onFocus={triggerProps.onFocus}
+              onMouseEnter={triggerProps.onMouseEnter}
+              onMouseLeave={triggerProps.onMouseLeave}
+              onSelect={() => undefined}
+              resolveText={resolveProductText}
+              size="md"
+              variant="plain"
+            />
+          )} />
+      </div> : null}
+      {chartEnabled || titleAction !== undefined ? <div className="mi-cross-asset__header-far">
+        {/* 同屏唯一的那颗「补数据」按钮（来源不可用的行不再有隐藏开关，用户 2026-11-25）。 */}
+        {titleAction === undefined ? null : <span className="mi-cross-asset__heading-actions"><Button size="small" onClick={titleAction.run}>{titleAction.label}</Button></span>}
+        {chartEnabled ? <><Segmented value={view.range} ariaLabelKey={crossAssetTextKeys.rangeLabel} resolveText={resolveProductText}
+          items={crossAssetRanges.map(range => ({ value: range, labelKey: crossAssetWindowLabelKeys[range] }))}
+          onChange={range => view.setRange(range as CrossAssetRange)} />
+        <IconButton ariaLabelKey={crossAssetTextKeys.refresh} icon={RefreshCw} loading={view.refreshing}
+          onSelect={() => void view.refresh()} size="md" tooltipKey={crossAssetTextKeys.refresh}
+          resolveText={(key) => key === crossAssetTextKeys.refresh ? text.refresh : key} /></> : null}
+      </div> : null}
+    </header>
     <div className="mi-cross-asset__body">
       {/* The left slot keeps its historical class name; its content is the cross-asset status block:
           every input the reading depends on, with the ones still missing named rather than faked. */}
       <div className="mi-cross-asset__quote" data-cross-asset-region="status">
-        <CrossAssetStatusHeading text={text} resolveProductText={resolveProductText}
-          {...(titleAction === undefined ? {} : { action: titleAction })} />
         <table className="mi-cross-asset__status-table">
           {/* Explicit widths: with `table-layout: fixed` the header and the figures share one grid. */}
           <colgroup><col className="mi-cross-asset__status-col" /><col className="mi-cross-asset__status-col-latest" /><col className="mi-cross-asset__status-col-window" span={crossAssetWindows.length} /></colgroup>
@@ -342,34 +446,7 @@ export function CrossAssetObservationPanel({ client, macroSnapshot, macroState, 
           <tbody data-status-section="intraday">{visibleRows.map(renderStatusRow)}</tbody>
         </table>
       </div>
-      {crossAssetReadingEnabled && !allChartLinesUnusable ? <div data-cross-asset-region="chart"><div className="mi-cross-asset__chart-toolbar"><div className="mi-cross-asset__chart-actions"><h3>{text.chart}</h3>
-        <FocusPopover
-          lines={historyPopoverLines}
-          resolveText={resolveProductText}
-          trigger={(triggerProps) => (
-            // The same IconButton as the status block's help: two explanations beside two titles
-            // must not be two different-looking triggers.
-            <IconButton
-              ariaLabelKey={crossAssetTextKeys.analysis}
-              expanded={triggerProps.expanded}
-              icon={Info}
-              onBlur={triggerProps.onBlur}
-              onClick={triggerProps.onSelect}
-              onFocus={triggerProps.onFocus}
-              onMouseEnter={triggerProps.onMouseEnter}
-              onMouseLeave={triggerProps.onMouseLeave}
-              onSelect={() => undefined}
-              resolveText={resolveProductText}
-              size="md"
-              variant="plain"
-            />
-          )} /></div>
-        <div className="mi-cross-asset__chart-actions"><Segmented value={view.range} ariaLabelKey={crossAssetTextKeys.rangeLabel} resolveText={resolveProductText}
-            items={crossAssetRanges.map(range => ({ value: range, labelKey: crossAssetWindowLabelKeys[range] }))}
-            onChange={range => view.setRange(range as CrossAssetRange)} />
-          <IconButton ariaLabelKey={crossAssetTextKeys.refresh} icon={RefreshCw} loading={view.refreshing}
-            onSelect={() => void view.refresh()} size="md" tooltipKey={crossAssetTextKeys.refresh}
-            resolveText={(key) => key === crossAssetTextKeys.refresh ? text.refresh : key} /></div></div>
+      {chartEnabled ? <div data-cross-asset-region="chart">
         {/* 整块来源状态那枚药丸已撤掉（读者 2026-11-03）：曲线是已存下来的收盘，实时流断了它照样画，
             而药丸整块写「不可用」，读者只会读成「这张图坏了」。逐资产的读数仍在下一行，那才是读者要的答案。 */}
         {/* 实时报价那条腿没连上/过期：只在需要说明时画一行，句子按腿说、原因进 ⓘ。 */}
@@ -378,16 +455,12 @@ export function CrossAssetObservationPanel({ client, macroSnapshot, macroState, 
             per figure, so a legend reading 「纳斯达克 100」 can never sit above `QQQUSDT`'s curve. */}
         {snapshot && view.stale ? <p data-cross-asset-stale>{text.staleRead}</p> : null}
         {(() => {
-          return snapshot ? <CrossAssetReturnChart curves={snapshot.curves} macroCurves={snapshot.macroCurves} forming={snapshot.forming}
+          // `chartText` 在 snapshot 存在时必定有值（它就是从 snapshot 派生的），所以这里收窄而不是再造一份。
+          return snapshot && chartText !== undefined ? <CrossAssetReturnChart curves={snapshot.curves} macroCurves={snapshot.macroCurves} forming={snapshot.forming}
           crossings={snapshot.relativeStrengthCrossings}
-          hiddenLines={chartLinesHiddenBy([
-            ...(hideStatusRows ?? []), ...Object.keys(rowStates ?? {}), ...planRefusedLines.map(entry => entry.line)
-          ])}
+          hiddenLines={chartHiddenLines}
           events={eventLines.lines} eventsCollapsed={eventLines.collapsed} onSelectEvent={selectEvent}
-          text={{ ...text, assets: { ...text.assets, index: indexRowName(snapshot, text) },
-            // The macro lines carry the very names the 市场状态 rows beside them carry: one instrument,
-            // one name per figure, so the legend and the table can never disagree.
-            macroAssets: { dxy: text.assetLabels.dxy, gold: text.assetLabels.gold } }} />
+          text={chartText} />
           : view.state === 'loading'
             ? <LoadingState label={text.loading} fill />
             // 查询失败是「读不到」，不是「没有」：走统一状态面，码用 unreadable（程序故障，可重试）。

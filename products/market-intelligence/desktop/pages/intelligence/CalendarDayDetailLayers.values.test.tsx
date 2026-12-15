@@ -165,3 +165,51 @@ it('drops the manual value when the refreshed event comes back without one', asy
   expect(row('providerActual').textContent).toContain('3.1%')
   expect(row('providerActual').textContent).not.toContain(text.details.valueEdit.manual)
 })
+
+/**
+ * **读者点的正是这一层**（用户 2026-12-10「这个发布时间要支持修改」）：情报页月历下方那一天里
+ * 点「议息会议」，打开的是 `CalendarDayDetailLayers` 这条详情，不是看板那条入口。
+ *
+ * 日期型会期行在官方读口里没有行，这一块正文以前只有一行静态时刻——没有铅笔、也没有一句
+ * 「官方未公布具体时间」，日期型那个补出来的 00:00Z 还会被印成钟点。
+ * 红证：把 `releaseTimeClient` 那行接线去掉 → 本用例红（`[data-release-time-row]` 为 null）。
+ */
+it('日期型的会期行在这里也能改发布时刻：存的是这条事件自己的键，存完让宿主重读这一天', async () => {
+  const setReleaseTime = vi.fn(async () => ({ state: 'saved' as const,
+    scheduledAt: '2026-12-10T03:00:00.000Z', scheduledDate: '2026-12-10' }))
+  const clearReleaseTime = vi.fn(async () => ({ state: 'cleared' as const }))
+  const changed = vi.fn()
+  // 源只给了会期那一天：标准表里补出来的 00:00Z 不是发布时刻。
+  const session = marketEvent({ eventKey: '00000000-0000-4000-8000-0000000000c9', title: '议息会议',
+    eventType: 'central-bank-activity', eventNameKey: 'US.FOMC.2026-12-09', scheduledAt: '2026-12-09T00:00:00.000Z',
+    timePrecision: 'date', consensus: null, providerPrevious: null, providerActual: null })
+  await mount(<CalendarDayDetailLayers event={session} sources={[]} text={text}
+    onCloseEvent={vi.fn()} onCloseTier={vi.fn()} returnFocusToTier={() => null}
+    releaseTimeClient={{ setReleaseTime, clearReleaseTime } as never} onValueChanged={changed} />)
+
+  const timeRow = document.body.querySelector<HTMLElement>('[data-release-time-row]')!
+  expect(timeRow.getAttribute('data-release-time-row')).toBe('date-only')
+  expect(timeRow.textContent).toContain('2026-12-09')
+  expect(timeRow.textContent).toContain(text.details.scheduledDateOnly)
+  expect(timeRow.textContent).not.toContain('00:00')
+
+  const pencil = timeRow.querySelector<HTMLButtonElement>(`button[aria-label="${text.details.editTime.label}"]`)!
+  expect(pencil).not.toBeNull()
+  await act(async () => { pencil.click() })
+  const input = document.body.querySelector<HTMLInputElement>('.mi-economic-calendar__release-time-picker input')!
+  // **不预填**那个补出来的时刻：日期型从空开始，读者自己给一个。
+  expect(input.value).toBe('')
+  await act(async () => {
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+    setter.call(input, '2026-12-10 03:00')
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await act(async () => { input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })) })
+  const save = document.body.querySelector<HTMLButtonElement>(`button[aria-label="${text.details.editTime.save}"]`)!
+  await act(async () => { save.click() })
+
+  // 写入口与读入口同一个键：就是这条事件自己的 `eventKey`（月读那边按行派生的也是它）。
+  expect(setReleaseTime).toHaveBeenCalledWith({ eventKey: session.eventKey,
+    scheduledAt: '2026-12-10T03:00:00.000Z', scheduledDate: '2026-12-10' })
+  expect(changed).toHaveBeenCalled()
+})

@@ -82,6 +82,17 @@ export type CrossAssetReadingCorrelationInput =
 
 export type CrossAssetReadingLegValue =
   | Readonly<{ state: 'available'; returnPercent: number }>
+  /**
+   * 市场休市、用最后收盘值参与（用户 2026-12-13 拍板 B 案）：它**不是**缺数据。
+   *
+   * 停盘腿的收益照样参与判断（方向由最后收盘算），但档位只许被它「确认」、不许被它「翻」——
+   * 那条规则在 `marketStateRegimeConfirmation.decideRegimeUnderClosedLegs`，一处实现。
+   */
+  /**
+   * 市场休市、用最后收盘值参与（架构师 2026-12-13 签的形状：**带值**、**时刻必填**）。
+   * `available` 的 `atMs` 可选，`closed` 的必填——差异写进解析器，别让人以为可以省。
+   */
+  | Readonly<{ state: 'closed'; returnPercent: number; atMs: string }>
   | Readonly<{ state: 'unavailable'; reason: 'missing' | 'stale' | 'insufficient' | 'zero-variance' }>
 
 export type CrossAssetReadingInput = Readonly<{
@@ -99,6 +110,11 @@ export type CrossAssetReading =
     window: '24h'
     scenario: CrossAssetReadingScenarioId
     legs: readonly Readonly<{ leg: CrossAssetReadingLeg; direction: CrossAssetReadingDirection; returnPercent: number }>[]
+    /**
+     * 这一拍哪几条腿是停盘的、各停在几点（架构师 2026-12-13）：**结构化字段，不是 caveat**——
+     * 停盘腿是可用的既有收盘值，加 caveat 等于让正文自己贬自己。
+     */
+    closedLegs?: readonly Readonly<{ leg: CrossAssetReadingLeg; atMs: string }>[]
     refuted: readonly Readonly<{ scenario: CrossAssetReadingScenarioId; leg: CrossAssetReadingLeg }>[]
     correlation: CrossAssetReadingCorrelation
     relativeReturns: Readonly<{ btcMinusIndex: number | null; ethMinusBtc: number | null }>
@@ -127,7 +143,8 @@ function matches(direction: CrossAssetReadingDirection, expected: Condition['dir
 export function resolveCrossAssetReading(input: CrossAssetReadingInput): CrossAssetReading {
   if (input.window !== crossAssetReadingPolicy.window) return Object.freeze({ state: 'undetermined', reason: 'window-not-judged', refuted: Object.freeze([]) })
   /** 读到的那些腿的三态。缺腿时也要它：「能排除什么」只依赖读到的腿，缺的那条不参与判断。 */
-  const available = crossAssetReadingLegs.filter(leg => input.legs[leg].state === 'available')
+  /** 参与判读的腿：读到的（`available`）与休市但有最后收盘的（`closed`）都算——休市不是缺数据。 */
+  const available = crossAssetReadingLegs.filter(leg => input.legs[leg].state !== 'unavailable')
   const directions = Object.fromEntries(available.map(leg => [
     leg, crossAssetLegDirection(leg, (input.legs[leg] as { returnPercent: number }).returnPercent, input.window)
   ])) as Partial<Record<CrossAssetReadingLeg, CrossAssetReadingDirection>>
@@ -149,7 +166,7 @@ export function resolveCrossAssetReading(input: CrossAssetReadingInput): CrossAs
     const value = input.legs[leg]
     // Missing first, then stale: a leg that never arrived cannot be judged by its age, and the reader is
     // told which leg stopped the reading rather than that "some data" is missing.
-    if (value.state !== 'available') {
+    if (value.state === 'unavailable') {
       const reason = value.reason === 'missing' ? 'legs-missing' : 'stale'
       /**
        * 缺一条腿时**整档判不了**（五个剧本每一个都要求美元），但「能排除的」照旧能排除：违反某个剧本
@@ -160,15 +177,34 @@ export function resolveCrossAssetReading(input: CrossAssetReadingInput): CrossAs
     }
   }
   /** 四条腿都在：判读本身照旧。 */
+  /**
+   * 腿的条目只放「哪条腿、什么方向、多少收益」；**停盘的事实只由 `closedLegs` 表达一次**
+   * （Chief 2026-12-14：同一事实不许在 `legs` 与 `closedLegs` 里各写一遍）。
+   */
   const legReadings = Object.freeze(crossAssetReadingLegs.map(leg => Object.freeze({
     leg, direction: directions[leg]!, returnPercent: (input.legs[leg] as { returnPercent: number }).returnPercent
   })))
+  const closedLegs = Object.freeze(crossAssetReadingLegs
+    .filter(leg => input.legs[leg].state === 'closed')
+    .map(leg => Object.freeze({ leg, atMs: (input.legs[leg] as { atMs: string }).atMs })))
   const selected = crossAssetReadingScenarios.find(scenario => mismatches(scenario).length === 0)
   const refuted = nearMisses(selected?.id)
-  if (!selected) return Object.freeze({ state: 'undetermined', reason: 'no-match', refuted, legs: legReadings })
+  if (!selected) {
+    /**
+     * 判不出来分两种（架构师 2026-12-13）：**手上只有停盘腿的最后收盘**时，这是 `legs-closed`
+     * ——「没有可确认的原档」，不是「这几条腿凑不成任何组合」。其余情况仍是 `no-match`。
+     */
+    const fresh = crossAssetReadingLegs.filter(leg => input.legs[leg].state === 'available')
+    return Object.freeze({
+      state: 'undetermined',
+      reason: fresh.length === 0 && closedLegs.length > 0 ? 'legs-closed' : 'no-match',
+      refuted, legs: legReadings
+    })
+  }
   return Object.freeze({
     state: 'judged', window: crossAssetReadingPolicy.window, scenario: selected.id,
     legs: legReadings,
+    ...(closedLegs.length === 0 ? {} : { closedLegs }),
     refuted,
     relativeReturns: input.relativeReturns,
     // The horizon travels with the number: the correlation is always the 24h/5m one, and the sentence must

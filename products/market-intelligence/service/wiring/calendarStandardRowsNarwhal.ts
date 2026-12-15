@@ -10,9 +10,12 @@ import { ensureCalendarStandardTables, recordCalendarUnmapped } from '../intelli
 import { promoteSourceIdentities } from '../intelligence/macro-calendar/marketCalendarSourcePromotion'
 import { recomputeUnmappedReasons } from '../intelligence/macro-calendar/marketCalendarUnmappedReasonBackfill'
 import type { JobRuntime } from '@platform/jobs'
+import { deferUntilAfterFirstFrame, startupDeferralPolicy } from '@platform/desktop/window/startupDeferral'
+import { waitForRendererFirstFrame } from '@platform/desktop/window/rendererFirstFrame'
 
 import type { MacroCalendarProviderProfileStore } from '../intelligence/macro-calendar/macroCalendarProviderProfileStore'
 import { scheduleLandedReleaseAlignment, syncOfficialStandardRowsAtStartup } from './calendarStandardRows'
+import { requeueWebBackfillAbsences } from '../intelligence/macro-calendar/marketCalendarWebBackfillAbsence'
 import { createLandedReleaseSyncJob, landedReleaseSyncJobPolicy } from './landedReleaseSyncJob'
 
 /**
@@ -108,6 +111,18 @@ export function createNarwhalStandardRowsWriter(
  * `readLatest` 是惰性闭包：真正取值发生在 `after`（模块启动完成信号）兑现之后，那时 FRED
  * fetcher 已建好。两件事都不是微任务，理由见 `calendarStandardRows.ts` 顶部。
  */
+/**
+ * 等首帧的上界（**本处专用**，不改平台那份 20 秒）：2026-12-13 本机实测
+ * `window-created → renderer-loaded` 23.42 s，而 20 s 上界会在首帧之前就放行——启动迁移于是
+ * 20.26 s 起跑、同步 1.86 s，正挡在 renderer-loaded 前面。上界抬到 30 s 留足余量，
+ * 同时保留上界本身（渲染失败也必须继续启动）。
+ *
+ * 为什么不改成「等 renderer-loaded 信号」：那个打点在 `platform/desktop/main/window/mainWindow.ts`
+ * 里只是观测（`markBoot`），既没有等待口也只有主进程内部能触发；把它变成可等待信号是平台改动，
+ * 超出「只动这一个文件」的边界。
+ */
+export const calendarStartupFirstFrameTimeoutMs = 30_000
+
 export function startCalendarStandardRows(input: Readonly<{
   database: DatabaseSync
   /** 分析库连接：发布分析的待跑表住那里，写入口只接收注入（见 `landedReleaseSyncJob`）。 */
@@ -124,23 +139,70 @@ export function startCalendarStandardRows(input: Readonly<{
   jobRuntime: Pick<JobRuntime, 'registerHandler' | 'enqueueDefinition'>
   /** 一次性同步运行前重查开关：读者关掉了这条源就不花这次请求。 */
   profiles: Pick<MacroCalendarProviderProfileStore, 'list'>
+  /**
+   * 启动期「补种 + 值修订盘点」（后端自己的能力）：挪到首帧之后连同迁移一起跑。
+   * 值修订表 `count(*)` 在真库 174 万行上实测 9.6 秒（2026-12-04）。
+   */
+  reportStartupInventory?: () => void
+  /** 用例注入假首帧；生产默认等真实首帧（**30 秒**上界，见 `calendarStartupFirstFrameTimeoutMs`）。 */
+  waitForFirstFrame?: () => Promise<'reached' | 'timeout'>
 }>): () => Promise<void> {
-  syncOfficialStandardRowsAtStartup({
-    database: input.database,
-    listEffectiveMonthAsOf: input.listEffectiveMonthAsOf,
-    after: input.after,
-    readLatest: (metricKey, periodKey) =>
-      input.readFredObservationForPeriod(metricKey, periodKey, input.fredObservations()),
-    ...(input.log === undefined ? {} : { log: input.log }),
-    ...(input.writeLayer === undefined ? {} : { writeLayer: input.writeLayer })
-  })
-  // 启动**不**扫全表回刷（架构师 2026-11-25）；但对「最近一次落地那一族」对齐一次——
-  // 上一场发布留下的修订不然要等到下一场（Chief 2026-11-25 批准，边界见那个函数）。
-  void scheduleLandedReleaseAlignment({
-    database: input.database,
-    after: input.after,
-    readSeries: (metricKey) => readFredSeriesByPeriod(metricKey, input.fredObservations()),
-    providerId: landedReleaseSyncJobPolicy.providerId
+  /**
+   * 启动迁移（写标准行 + 对账 + 回放 + 规范化 + 盘点 + 历史补值调度）。
+   *
+   * **顺序契约不变**：整段原样一起搬，内部那几条先后（历史回放早于启动规范化）没有动；
+   * 只是把「什么时候开始」从「启动链上」改成「首帧之后 2 秒」。一条都不少跑。
+   */
+  const runStartupMigrations = (): void => {
+    const startedAt = Date.now()
+    syncOfficialStandardRowsAtStartup({
+      database: input.database,
+      listEffectiveMonthAsOf: input.listEffectiveMonthAsOf,
+      after: input.after,
+      readLatest: (metricKey, periodKey) =>
+        input.readFredObservationForPeriod(metricKey, periodKey, input.fredObservations()),
+      ...(input.log === undefined ? {} : { log: input.log }),
+      ...(input.writeLayer === undefined ? {} : { writeLayer: input.writeLayer })
+    })
+    /**
+     * **存量治愈**（2026-12-10）：把「没手段」写成 `unavailable` 的那些队列行重开成 `pending`，
+     * 否则 `searchWeb` 修好后它们也不会再被派。幂等：第二次跑改 0 行；次数用满的行一条不动。
+     */
+    try {
+      const requeued = requeueWebBackfillAbsences(input.database, { nowMs: Date.now() })
+      if (requeued.backfill > 0 || requeued.metadata > 0) {
+        input.log?.('info', 'macro-calendar.web-backfill-absence-requeued',
+          { backfill: requeued.backfill, metadata: requeued.metadata })
+      }
+    } catch (error) {
+      input.log?.('warn', 'macro-calendar.web-backfill-absence-requeue-failed',
+        { message: error instanceof Error ? error.message : 'unknown' })
+    }
+    input.log?.('info', 'macro-calendar.startup-migrations-ran', { durationMs: Date.now() - startedAt })
+    input.reportStartupInventory?.()
+    // 启动**不**扫全表回刷（架构师 2026-11-25）；但对「最近一次落地那一族」对齐一次——
+    // 上一场发布留下的修订不然要等到下一场（Chief 2026-11-25 批准，边界见那个函数）。
+    void scheduleLandedReleaseAlignment({
+      database: input.database,
+      after: input.after,
+      readSeries: (metricKey) => readFredSeriesByPeriod(metricKey, input.fredObservations()),
+      providerId: landedReleaseSyncJobPolicy.providerId
+    })
+  }
+  deferUntilAfterFirstFrame({
+    waitForFirstFrame: input.waitForFirstFrame
+      ?? (() => waitForRendererFirstFrame({ timeoutMs: calendarStartupFirstFrameTimeoutMs })),
+    task: runStartupMigrations,
+    onOutcome: (outcome, waitedMs) => {
+      input.log?.('info', 'macro-calendar.startup-migrations-deferred', {
+        outcome, waitedMs, delayMs: startupDeferralPolicy.delayMs
+      })
+    },
+    onError: (error) => {
+      input.log?.('warn', 'macro-calendar.startup-migrations-failed', {
+        message: error instanceof Error ? error.message : String(error)
+      })
+    }
   })
   const landedSync = createLandedReleaseSyncJob({
     jobRuntime: input.jobRuntime,

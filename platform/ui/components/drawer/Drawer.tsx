@@ -1,8 +1,9 @@
 import { Drawer as AntDrawer } from 'antd'
 import { X } from 'lucide-react'
-import { useEffect, type ReactElement, type ReactNode } from 'react'
+import { useEffect, useId, type ReactElement, type ReactNode } from 'react'
 
 import { IconButton } from '../icon-button'
+import { useOverlayOcclusion } from '../../shell/overlayOcclusion'
 import { DRAWER_CLOSE_KEY, useDrawerText } from './drawerText'
 
 import './drawer.css'
@@ -97,6 +98,15 @@ type DrawerBase = {
    */
   mode: DrawerMode
   /**
+   * **关掉开合过渡**（只此一档，且只收字面量 `false`；不传＝保持现状，16 个既有调用点不受影响）。
+   *
+   * 为什么需要：里面挂的是**原生子视图**时，HTML 过渡它跟不上——要么面板在滑、视图已在终点，
+   * 要么反过来；而量坐标必须在终值上。用时限去追动画（「等 350ms」）是猜的：它一改时长就又错。
+   *
+   * 只改「动」这一维：`mode` / `side` / `size` / `push` / `destroyOnHidden` 一个字不动。
+   */
+  motion?: false
+  /**
    * **几何轴**：抽屉贴哪一边。与 `mode` **正交**：两种模式都可以左置，默认右。
    *
    * 它只交给 antd 的 `placement`，不碰遮罩、焦点、容器与 Esc——那四件归 `mode`。
@@ -141,13 +151,20 @@ type DrawerHeaderShape =
 export type DrawerProps = DrawerBase & DrawerHeaderShape
 
 export function Drawer(props: DrawerProps): ReactElement {
-  const { open, onClose, size, footer, children, className, bodyClassName, resolveText, destroyOnHidden, push } = props
+  const { open, onClose, size, footer, children, className, bodyClassName, resolveText, destroyOnHidden, push, motion } = props
   const inline = props.mode === 'inline'
   const headless = props.header === 'none'
   const width = `min(${SIZE_PX[size]}px, ${VIEWPORT_CAP})`
   // 关闭键的读屏名由组件自己的文案表给：调用方的 `resolveText` 可以把未知键解析成空串，
   // 那会让这个按钮没有名字。标题仍由调用方解析，两者不共用一条路径。
   const closeLabel = useDrawerText()()
+
+  /**
+   * 模态抽屉压在内容区上：登记「现在有浮层」，让原生子视图（内嵌 AI 页）让开。
+   * `inline` 不登记——它是流内面板，不盖任何东西（2026-12-14 用户报通知面板被 AI 视图盖住）。
+   */
+  const occlusionId = useId()
+  useOverlayOcclusion(occlusionId, open && !inline)
 
   // 流内面板的 Esc：焦点不在面板里也要能关，所以监听落在 document 上（仅在打开期间）。
   useEffect(() => {
@@ -213,7 +230,8 @@ export function Drawer(props: DrawerProps): ReactElement {
         传了只补正文这一类；头与页脚不开口子，那两个槽各有各的组件规则。
       */
       {...(bodyClassName === undefined ? {} : { classNames: { body: bodyClassName } })}
-      rootClassName={['drawer', `drawer--${size}`, `drawer--${props.mode}`, `drawer--${props.side ?? 'right'}`]
+      rootClassName={['drawer', `drawer--${size}`, `drawer--${props.mode}`, `drawer--${props.side ?? 'right'}`,
+        motion === false ? 'drawer--instant' : '']
         .filter(Boolean)
         .join(' ')}
       className={['drawer__panel', `drawer__panel--${props.contentPadding ?? 'default'}`, className]

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { getIntelligenceSourceDefinition, isDefillamaStablecoinRetiredPath, listIntelligenceSourceDefinitions } from './sourceCatalog'
+import { sourceDisplayNameFor } from './sourceDisplayNames'
 import { macroMarketPolicy } from '../macro-market/macroMarketPolicy'
 import { realMarketApiPolicy } from '../macro-market/realMarketApiPolicy'
 import { zeroXRouterSourcePolicy } from './zeroXRouterSourcePolicy'
@@ -43,6 +44,21 @@ describe('sourceCatalog metadata', () => {
     expect(fred?.adapterConfig.requestMode).toBe('fred-series')
     expect((fred?.adapterConfig.series as Array<{ key: string }>)?.map((row) => row.key)).toContain('US_2Y_YIELD')
     expect((fred?.adapterConfig.series as Array<{ key: string }>)?.map((row) => row.key)).toContain('US_10Y_BREAKEVEN_INFLATION')
+  })
+
+  it('registers the Daily Treasury Statement as the keyless TGA source', () => {
+    const treasury = getIntelligenceSourceDefinition('treasury-fiscal-data')
+    expect(treasury?.visibility).toBe('visible')
+    expect(treasury?.readiness).toBe('live')
+    expect(treasury?.authMode).toBe('none')
+    expect(treasury?.supportsRunNow).toBe(true)
+    expect(treasury?.adapterConfig.requestMode).toBe('treasury-filtered')
+    const endpoints = treasury?.adapterConfig.treasuryEndpoints as Array<{ key: string; path: string; unit?: string; filters: string[] }>
+    expect(endpoints.map((row) => row.key)).toEqual(['US_TGA_BALANCE'])
+    // 旧 `/accounting/od/*` 实测 404；只取收盘行，单位 USD（用户 2026-12-13 定）。
+    expect(endpoints[0]?.path).toBe('v1/accounting/dts/operating_cash_balance')
+    expect(endpoints[0]?.filters).toEqual(['account_type:eq:Treasury General Account (TGA) Closing Balance'])
+    expect(endpoints[0]?.unit).toBe('usd')
   })
 
   it('hides legacy fred from runnable catalog paths', () => {
@@ -141,5 +157,36 @@ describe('sourceCatalog metadata', () => {
       expect(definition?.applicabilityMode).toBeTruthy()
       expect(definition?.focusMarkets.length).toBeGreaterThan(0)
     }
+  })
+})
+
+
+/**
+ * 来源展示名跟语言走（2026-12-11）：中文界面读中文短名，缺就回落英文名，
+ * **绝不回落成内部 id**——读者看到 `binance-square-news` 这种 slug 是不合法的。
+ */
+describe('来源展示名跟随语言', () => {
+  it('中文界面用中文短名，英文界面用英文名', () => {
+    expect(sourceDisplayNameFor('binance-square-news', 'zh-CN')).toBe('币安广场')
+    expect(sourceDisplayNameFor('binance-square-news', 'en-US')).toBe('Binance Square news')
+  })
+
+  it('中英两侧都不能互串：英文界面不许读中文短名', () => {
+    expect(sourceDisplayNameFor('binance-square-news', 'en-US')).toBe('Binance Square news')
+    expect(sourceDisplayNameFor('okx-latest-announcements', 'zh-CN')).toBe('OKX 公告')
+  })
+
+  it('没有中文短名的源回落英文名，不回落成 id', () => {
+    const withoutZh = listIntelligenceSourceDefinitions().find(
+      (source) => (source.displayNameZh ?? '').length === 0 && source.visibility !== 'hidden'
+    )
+    expect(withoutZh).toBeDefined()
+    expect(sourceDisplayNameFor(withoutZh!.sourceId, 'zh-CN')).toBe(withoutZh!.displayName)
+    expect(sourceDisplayNameFor(withoutZh!.sourceId, 'zh-CN')).not.toBe(withoutZh!.sourceId)
+  })
+
+  it('未登记的源、空 id 都返回空（让模板自己不画那一行）', () => {
+    expect(sourceDisplayNameFor(undefined, 'zh-CN')).toBeUndefined()
+    expect(sourceDisplayNameFor('no-such-source', 'zh-CN')).toBeUndefined()
   })
 })

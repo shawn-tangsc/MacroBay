@@ -25,7 +25,7 @@ export type CrossAssetEventLines = Readonly<{
 /** Nothing read yet, or a calendar that failed: no lines, and nothing to collapse. */
 export const emptyCrossAssetEventLines: CrossAssetEventLines = Object.freeze({ lines: [], collapsed: 0, months: {} })
 
-export function useCrossAssetEventLines({ calendar, readCalendarMonth, eventTitles, windowStart, windowEnd, asOf }: Readonly<{
+export function useCrossAssetEventLines({ calendar, readCalendarMonth, eventTitles, familyNames, labelSeparator, windowStart, windowEnd, asOf }: Readonly<{
   /** The official calendar, read by month: the only place this panel learns what was published. */
   calendar: Readonly<{ queryMonth: (input: { month: string; asOf: string }) => Promise<unknown> }>
   /**
@@ -41,6 +41,13 @@ export function useCrossAssetEventLines({ calendar, readCalendarMonth, eventTitl
    * than a name invented here, which would be a second list of event names and would drift.
    */
   eventTitles?: Record<string, string>
+  /**
+   * 发布族 id → 读者语言的族名（同一分钟同族多测度只出一个名字）。缺席就不合并：宁可多列一个测度，
+   * 也不许把组 id 露给读者。
+   */
+  familyNames?: Readonly<Record<string, string>>
+  /** 多个名字之间的分隔符（由文案给：写死顿号会让英文界面出现「A、B」）。 */
+  labelSeparator?: string
   windowStart?: string
   windowEnd?: string
   asOf?: string
@@ -89,6 +96,10 @@ export function useCrossAssetEventLines({ calendar, readCalendarMonth, eventTitl
             events.push({
               eventKey,
               titleKey,
+              // 指标码透传：官方行有 `eventNameKey` 就带，没有就退回 `titleKey`（已注册发布键）。
+              ...(typeof event.eventNameKey === 'string' && event.eventNameKey.length > 0
+                ? { eventNameKey: event.eventNameKey }
+                : {}),
               title: eventTitles?.[titleKey] ?? titleKey,
               countryCode: typeof event.countryCode === 'string' ? event.countryCode : null,
               importance: expiry ? 'unrated' : event.importance === 'high' ? 'high' : event.importance === 'low' ? 'low' : 'medium',
@@ -115,6 +126,8 @@ export function useCrossAssetEventLines({ calendar, readCalendarMonth, eventTitl
         }
         setLines({
           ...crossAssetEventLines({
+            ...(familyNames === undefined ? {} : { familyNames }),
+            ...(labelSeparator === undefined ? {} : { separator: labelSeparator }),
             // 期权到期**到点就算发生**：日历不发布它，所以它的虚实不读发布状态，只按时刻判
             // （用户 2026-11-27：「刚刚经历了期权到期」——那一刻之后还画成「未到」就是把已发生说成未来）。
             events: events.map(event => event.kind !== 'expiry' || !Number.isFinite(asOfMs)

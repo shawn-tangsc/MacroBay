@@ -54,8 +54,26 @@ describe('capital conditions refresh service', () => {
       now: () => '2026-08-18T00:00:00.000Z'
     })
 
-    await expect(service.refresh()).resolves.toEqual({ state: 'updated' })
-    await expect(service.refresh()).resolves.toEqual({ state: 'unchanged' })
+    // 第一轮：写库；末两天跟着交回去（首轮没有上一份，所以没有 drift）。
+    await expect(service.refresh()).resolves.toEqual({
+      state: 'updated',
+      verifiedAt: '2026-08-18T00:00:00.000Z',
+      lastDays: [
+        { tradingDate: '2026-08-16', totalUsd: 104 },
+        { tradingDate: '2026-08-17', totalUsd: 105 }
+      ]
+    })
+    // 第二轮：同样的内容 → `unchanged`，但**验证时刻照样前进**（2026-12-02：01:50 那一轮就是
+    // 「成功了、判成无变化」，日志里必须能看出这一轮读过），并且交回一份逐日相同的漂移事实。
+    await expect(service.refresh()).resolves.toEqual({
+      state: 'unchanged',
+      verifiedAt: '2026-08-18T00:00:00.000Z',
+      lastDays: [
+        { tradingDate: '2026-08-16', totalUsd: 104 },
+        { tradingDate: '2026-08-17', totalUsd: 105 }
+      ],
+      drift: { outcome: 'coherent', comparedDays: 5, changedDays: 0, maxDayDeltaRatio: 0, changedBeforeDays: 0 }
+    })
     // 总供给＝序列最后一个完整日（08-17）的值，源端的 circulating 不再参与。
     expect((await storage.read())?.snapshot?.coreCurrentUsd).toBe(105)
   })
@@ -73,7 +91,7 @@ describe('capital conditions refresh service', () => {
       store: createCapitalConditionsCurrentStateStore({ storage }),
       now: () => '2026-08-18T12:00:00.000Z'
     })
-    await expect(service.refresh()).resolves.toEqual({ state: 'updated' })
+    await expect(service.refresh()).resolves.toMatchObject({ state: 'updated' })
     expect((await storage.read())?.snapshot?.dailyFlows).toEqual([
       { tradingDate: '2026-08-13', netFlowUsd: 1, totalUsd: 101 },
       { tradingDate: '2026-08-14', netFlowUsd: 1, totalUsd: 102 },

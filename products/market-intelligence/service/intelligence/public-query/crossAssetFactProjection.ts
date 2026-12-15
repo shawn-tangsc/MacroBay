@@ -55,14 +55,14 @@ export function projectCrossAsset(
       if (!snapshot) continue
       // 网格对不上就不产出价格事实：点数与时长不再是一回事（见 `curveCadenceMatches`）。
       if (!curveCadenceMatches(snapshot, assetKey(asset))) continue
-      const value = window.kind === 'closed-return'
+      const reading = window.kind === 'closed-return'
         ? closedReturn(snapshot, assetKey(asset))
         : curveReturn(snapshot, assetKey(asset), window.lookbackPoints)
-      if (value === undefined) continue
+      if (reading === undefined) continue
       const comparable = completeCoverage(snapshot, assetKey(asset))
       // The window belongs to the metric name: a fact carries no free-text label, so "价格收益 +0.4%"
       // without one left the model unable to tell 15 minutes from three days — it said so.
-      facts.push(fact('cross-asset', asset, `price-return-${window.horizon}`, value, 'percent', sourceId, snapshot.analysisEnd, asOf,
+      facts.push(fact('cross-asset', asset, `price-return-${window.horizon}`, reading.value, 'percent', sourceId, reading.observedAt, asOf,
         comparable ? 'comparable' : 'not-comparable', `${window.range}-${window.horizon}`))
       if (!comparable) caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.notComparable)
     }
@@ -86,11 +86,33 @@ export function projectCrossAsset(
     if (!curveCadenceMatches(snapshot, 'index')) continue
     const instrument = crossAssetIndexInstrument(snapshot)
     if (!instrument) continue
-    const value = closedReturn(snapshot, 'index')
-    if (value === undefined) continue
+    const reading = closedReturn(snapshot, 'index')
+    if (reading === undefined) continue
     const comparable = completeCoverage(snapshot, 'index')
-    facts.push(fact('cross-asset', instrument.symbol, `price-return-${window.horizon}`, value, 'percent', instrument.sourceId,
-      snapshot.analysisEnd, asOf, comparable ? 'comparable' : 'not-comparable', `${window.range}-${window.horizon}`))
+    facts.push(fact('cross-asset', instrument.symbol, `price-return-${window.horizon}`, reading.value, 'percent', instrument.sourceId,
+      reading.observedAt, asOf, comparable ? 'comparable' : 'not-comparable', `${window.range}-${window.horizon}`))
+    if (!comparable) caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.notComparable)
+    caveats.add(instrument.limitation)
+  }
+  /**
+   * 纳指代理的曲线窗口（2026-12-14 真机 `mi-ar-3dede523`）：周档只拿到「QQQUSDT 24 小时 -0.18%」，
+   * 于是「过去三天」判不出环境。曲线回看只在**代币化代理**上做：它 24/7 连续成交、网格与契约一致，
+   * 72 个点就是 3 天；真实的 USTEC 是场次曲线（十五分钟一根、收盘就断），同样的点数在它身上是
+   * 另一段时间，本函数上方那条判据已经把它挡住。所以：真指数只读已发布的收盘（上面那段），
+   * 代理另外补曲线窗口——两段互不覆盖，24 小时仍只出现一次。
+   */
+  for (const window of crossAssetAnalysisWindowPolicy.priceReturns) {
+    if (window.kind !== 'curve') continue
+    const snapshot = byRange.get(window.range)
+    if (!snapshot || snapshot.indexSource !== 'proxy') continue
+    if (!curveCadenceMatches(snapshot, 'index')) continue
+    const instrument = crossAssetIndexInstrument(snapshot)
+    if (!instrument) continue
+    const reading = curveReturn(snapshot, 'index', window.lookbackPoints)
+    if (reading === undefined) continue
+    const comparable = completeCoverage(snapshot, 'index')
+    facts.push(fact('cross-asset', instrument.symbol, `price-return-${window.horizon}`, reading.value, 'percent', instrument.sourceId,
+      reading.observedAt, asOf, comparable ? 'comparable' : 'not-comparable', `${window.range}-${window.horizon}`))
     if (!comparable) caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.notComparable)
     caveats.add(instrument.limitation)
   }
@@ -102,7 +124,7 @@ export function projectCrossAsset(
     // Exactly the verifier's arithmetic: BTC's window return minus ETH's, so a prediction written
     // against this fact is checkable by the same yardstick.
     const comparable = completeCoverage(relativeSnapshot, 'btc') && completeCoverage(relativeSnapshot, 'eth')
-    facts.push(fact('cross-asset', 'btc-vs-eth', `relative-return-${relative.horizon}`, btc - eth, 'percent', sourceId, relativeSnapshot.analysisEnd, asOf,
+    facts.push(fact('cross-asset', 'btc-vs-eth', `relative-return-${relative.horizon}`, btc.value - eth.value, 'percent', sourceId, btc.observedAt, asOf,
       comparable ? 'comparable' : 'not-comparable', `${relative.range}-${relative.horizon}`))
     if (!comparable) caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.notComparable)
   }
@@ -133,18 +155,43 @@ function crossAssetIndexInstrument(snapshot: CrossAssetSnapshot): Readonly<{ sym
   return undefined
 }
 
-/** The return over `lookbackPoints` bars of the snapshot's own range, or undefined when incomplete. */
-function curveReturn(snapshot: CrossAssetSnapshot, asset: CrossAssetKey, lookbackPoints: number): number | undefined {
+/**
+ * 曲线窗口收益：从**最后一个有值的点**往回数 `lookbackPoints`，不是从网格末点。
+ *
+ * 2026-12-14 真机（`mi-ar-e7f66ac6`，22:55 那份）：分析边界 14:55:16，而采集节拍滞后到 14:56:36
+ * 才写入 14:50 那根（收于 14:55）——于是快照网格末点 14:55 的 `returnPercent` 是 null（那一刻确实
+ * 还没有那根收盘），`curve.at(-1)` 取到空点，15m/2h/8h/3d 与相对强弱**全部**算不出，只剩已存收盘
+ * 收益那条路（它自己会回退到最近一根）。同一次快照里三个标的都只剩 `price-return-24h` 就是它。
+ *
+ * 回退口径与 `closedReturn` 一致（Chief 2026-11-11：数稍微旧一点，不是数没了）：末端取最后有值的
+ * 那一根，起点与它相隔 `lookbackPoints` 个网格点——窗口长度不变，只是整体挪到最后一次收盘。
+ * 事实的观测时刻随之改成那一根的时刻，读者看得出这个数截至哪一根。
+ */
+function curveReturn(
+  snapshot: CrossAssetSnapshot,
+  asset: CrossAssetKey,
+  lookbackPoints: number
+): Readonly<{ value: number; observedAt: string }> | undefined {
   const curve = snapshot.curves[asset]
-  const end = curve?.at(-1)?.returnPercent
-  const start = curve?.at(-(lookbackPoints + 1))?.returnPercent
-  if (typeof end !== 'number' || typeof start !== 'number' || !Number.isFinite(end) || !Number.isFinite(start)) return undefined
-  return end - start
+  if (!curve || curve.length === 0) return undefined
+  let endIndex = -1
+  for (let index = curve.length - 1; index >= 0; index -= 1) {
+    const point = curve[index]?.returnPercent
+    if (typeof point === 'number' && Number.isFinite(point)) { endIndex = index; break }
+  }
+  if (endIndex < lookbackPoints) return undefined
+  const end = curve[endIndex]!
+  const start = curve[endIndex - lookbackPoints]?.returnPercent
+  if (typeof end.returnPercent !== 'number' || !Number.isFinite(end.returnPercent)) return undefined
+  if (typeof start !== 'number' || !Number.isFinite(start)) return undefined
+  return Object.freeze({ value: end.returnPercent - start, observedAt: end.at })
 }
 
-function closedReturn(snapshot: CrossAssetSnapshot, asset: CrossAssetKey): number | undefined {
+function closedReturn(snapshot: CrossAssetSnapshot, asset: CrossAssetKey): Readonly<{ value: number; observedAt: string }> | undefined {
   const metric = snapshot.closedReturns[asset][crossAssetAnalysisWindowPolicy.closedReturnMetric]
-  return metric.state === 'available' && Number.isFinite(metric.value) ? metric.value : undefined
+  return metric.state === 'available' && Number.isFinite(metric.value)
+    ? Object.freeze({ value: metric.value, observedAt: snapshot.analysisEnd })
+    : undefined
 }
 
 /** A number nobody can compare is worse than no number: partial history is not evidence. */

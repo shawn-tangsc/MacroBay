@@ -75,7 +75,13 @@ describe('market intelligence notification copy', () => {
       reasonKey: notificationEventReasonKey('market-intelligence.copy-gate-fixture')
     }
 
+    /**
+     * 门禁扫的是**整张表**：别人还没补的文案缺口不该算进「这条假事件有没有被点名」。
+     * 所以只取属于这条假事件的缺口——既保住「必须点名」，又不会被别人的缺口顶红
+     * （2026-12-13 实测：日历与殿开发三条旧缺口 24 格把它顶红，与这条用例无关）。
+     */
     const gaps = findMissingNotificationEventCopy([...marketIntelligenceProductManifest.notificationEvents, undeclared], lookup)
+      .filter(gap => gap.eventTypeId === undeclared.id)
 
     // 标题 / 正文 / 理由 × 中英两套 = 6 格全空。
     expect(gaps).toHaveLength(6)

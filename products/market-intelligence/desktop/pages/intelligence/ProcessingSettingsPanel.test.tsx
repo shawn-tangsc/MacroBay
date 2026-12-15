@@ -28,7 +28,6 @@ import { ProcessingSettingsPanel } from './ProcessingSettingsPanel'
 
 const copy = productText['zh-CN'].pages.intelligence.portal.dashboard.configDrawer
 const settingsText = productText['zh-CN'].pages.intelligence.portal.newsSentiment.settingsModal
-const labels = productText['zh-CN'].settings.intelligenceSources.translationPreferences
 const dataText = productText['zh-CN'].pages.intelligence.portal.data
 
 const PROVIDERS: SafeModelProvider[] = [
@@ -77,19 +76,6 @@ beforeEach(() => {
   ;(window as unknown as { platform: unknown }).platform = {
     modelProviders: { list: vi.fn(async () => PROVIDERS) }
   }
-  translationState.current = {
-    settings: TRANSLATION_SETTINGS,
-    loading: false,
-    moduleStatus: { pendingCount: 20, failedCount: 7, translatedCount: 427 },
-    modelProviders: PROVIDERS,
-    saving: false,
-    savedThisSession: false,
-    queuing: false,
-    notice: null,
-    errorMessage: null,
-    updateSettings: vi.fn(async () => TRANSLATION_SETTINGS),
-    queueMissing: vi.fn(async () => undefined)
-  }
 })
 
 afterEach(() => {
@@ -101,7 +87,7 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-async function mount(initialSection?: 'translation' | 'sentiment'): Promise<HTMLElement> {
+async function mount(initialSection?: 'sentiment'): Promise<HTMLElement> {
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
@@ -135,7 +121,7 @@ describe('ProcessingSettingsPanel · 一个区块一个圆角容器', () => {
     getSettings.mockResolvedValue(FOLLOW_FAST)
     await mount()
 
-    expect(host!.querySelectorAll('.settings-section')).toHaveLength(2)
+    expect(host!.querySelectorAll('.settings-section')).toHaveLength(1)
     // 抽屉正文本身就是一张卡：区块再用卡形态就是双框 + 双重内距，所以两段都必须 flat。
     for (const section of host!.querySelectorAll('.settings-section')) {
       expect(section.getAttribute('data-variant')).toBe('flat')
@@ -145,50 +131,8 @@ describe('ProcessingSettingsPanel · 一个区块一个圆角容器', () => {
     expect(host!.querySelectorAll('.intelligence-setting-row')).toHaveLength(0)
     // 每一行都落在某个区块容器里，且行本身是抽屉那套无底色的行。
     const rows = [...host!.querySelectorAll('.config-drawer__row')]
-    expect(rows.length).toBeGreaterThanOrEqual(8)
+    expect(rows.length).toBeGreaterThanOrEqual(2)
     for (const candidate of rows) expect(candidate.closest('[data-settings-section-block="true"]')).not.toBeNull()
-  })
-
-  it('翻译偏好：一行一个字段，六个字段之后是统计与动作那一行', async () => {
-    getSettings.mockResolvedValue(FOLLOW_FAST)
-    await mount()
-
-    const translationSection = host!.querySelectorAll('.settings-section')[0] as HTMLElement
-    expect(translationSection.querySelector('.settings-section__title')?.textContent).toBe(labels.title)
-    for (const label of [
-      labels.autoTranslateEnabled,
-      labels.targetLocale,
-      labels.translationModel,
-      labels.translateTitle,
-      labels.translateSummary,
-      labels.translateEvidenceExcerpt
-    ]) expect(translationSection.textContent).toContain(label)
-
-    expect(row('translationStats').textContent).toContain(
-      `${labels.pendingCount} 20${labels.joiner}${labels.failedCount} 7${labels.joiner}${labels.translatedCount} 427`
-    )
-    const action = [...row('translationStats').querySelectorAll('button')]
-      .find((button) => button.textContent === labels.queueMissing)
-    expect(action).not.toBeUndefined()
-    await act(async () => { action?.click() })
-    expect(translationState.current.queueMissing).toHaveBeenCalledWith([])
-  })
-
-  it('统计读不到时是「读不到」+ 原因，不画 0', async () => {
-    getSettings.mockResolvedValue(FOLLOW_FAST)
-    translationState.current = {
-      ...translationState.current,
-      moduleStatus: undefined,
-      errorMessage: labels.loadFailed
-    }
-    await mount()
-
-    const stats = row('translationStats')
-    expect(stats.textContent).toContain('读不到')
-    expect(stats.textContent).not.toContain('0')
-    expect(stats.querySelector('[aria-label], button[aria-label]')).not.toBeNull()
-    // 读失败也是红色提示条（保存/读失败同一档），不是行内自绘的一行小字。
-    expect(host!.querySelector('[data-inline-notice="danger"]')?.textContent).toContain(labels.loadFailed)
   })
 })
 
@@ -206,13 +150,6 @@ describe('ProcessingSettingsPanel · 控制件一律从控件列左缘起', () =
       expect(column).not.toBeNull()
       expect(column!.firstElementChild).toBe(control)
     }
-
-    // 行尾动作允许靠右：它不在控件列里，且是所在行的最后一个元素。
-    const action = [...host!.querySelectorAll('button')]
-      .find((button) => button.textContent === labels.queueMissing)
-    expect(action).not.toBeUndefined()
-    expect(action!.closest('.config-drawer__value')).toBeNull()
-    expect(action!.parentElement?.lastElementChild).toBe(action)
 
     // 行容器上不许再用内联样式把控制件顶开。
     for (const rowElement of host!.querySelectorAll<HTMLElement>('.config-drawer__row')) {
@@ -409,5 +346,22 @@ describe('ProcessingSettingsPanel · focus.processing.section', () => {
     } finally {
       Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
     }
+  })
+})
+
+describe('翻译偏好整块已删（用户 2026-12-12 点头）', () => {
+  it('文案键不存在——防它哪天被加回来', () => {
+    const block = (productText['zh-CN'].settings.intelligenceSources as unknown as Record<string, unknown>).translationPreferences
+    expect(block).toBeUndefined()
+    const english = (productText['en-US'].settings.intelligenceSources as unknown as Record<string, unknown>).translationPreferences
+    expect(english).toBeUndefined()
+  })
+
+  it('页面只剩「判定模型」一块，且整屏没有「翻译」字样', async () => {
+    getSettings.mockResolvedValue(FOLLOW_FAST)
+    await mount()
+    expect(host!.querySelectorAll('.settings-section')).toHaveLength(1)
+    expect(host!.querySelector('.settings-section__title')?.textContent).toBe('判定模型')
+    expect(host!.textContent).not.toContain('翻译')
   })
 })

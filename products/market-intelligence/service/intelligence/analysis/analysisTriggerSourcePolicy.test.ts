@@ -1,8 +1,9 @@
 import { expect, it } from 'vitest'
 import {
   analysisRunLineOf, analysisTriggerSourcePolicy, analysisTriggerSources, isGateEligible, isGateExempt,
-  isSignalTriggerKey, resolveTriggerKey, type AnalysisTriggerSource
+  isSignalTriggerKey, phaseForSignalTriggerKey, resolveTriggerKey, signalModuleOf, type AnalysisTriggerSource
 } from './analysisTriggerSourcePolicy'
+import { signalModuleIdOfTriggerKey } from '../../../contracts/moduleSignal'
 
 it('maps every caller to the trigger key that says who asked', () => {
   expect(resolveTriggerKey('calendar-refresh', 'refresh')).toBe('calendar.refresh')
@@ -76,9 +77,33 @@ it('spends the event line for a signal and leaves the calendar line alone', () =
   }
   expect(analysisRunLineOf('calendar.refresh')).toBe('calendar')
   expect(analysisRunLineOf('schedule.asia.open')).toBe('scheduled')
+  /**
+   * 发布解读回到日历线（2026-12-08 真库：事件线被舆情占满，发布解读被判 day-budget-exhausted）。
+   * 它以前挂在 `macro.actual.first-confirmed`（日历线）上，迁成 signal 键之后被算进了事件线。
+   */
+  for (const key of ['signal.macro-calendar.release-initial', 'signal.macro-calendar.release-review']) {
+    expect(analysisRunLineOf(key)).toBe('calendar')
+  }
+  // 别的模块搬不走别人的额度：只有发布解读这一条模块例外。
+  for (const key of ['signal.fear-greed.fear-greed-index-move', 'signal.ust-rates.curve-shift', 'signal.news-sentiment.strong-story']) {
+    expect(analysisRunLineOf(key)).toBe('event')
+  }
   // The item line's keys no longer exist: an unregistered key keeps the strict default.
   expect(analysisRunLineOf('macro.actual.first-confirmed')).toBe('calendar')
   expect(analysisRunLineOf('future.unknown.key')).toBe('calendar')
+})
+
+it('derives the run phase from the signal rule instead of calling every signal a correction', () => {
+  /* 2026-12-02：库里 15 条日历 run 的 `analysis_phase` 全是 `correction`，于是时间轴那条
+     「复盘」分支从来没命中过，读者只看到原因码。首份与复盘是两个规则，相位必须跟着分开。 */
+  expect(phaseForSignalTriggerKey('signal.macro-calendar.release-initial')).toBe('initial')
+  expect(phaseForSignalTriggerKey('signal.macro-calendar.release-review')).toBe('review')
+  // 其余信号仍是对已有判断的修正：这条口径没变，不能因为日历发布改了就把别的规则也改成首份。
+  expect(phaseForSignalTriggerKey('signal.macro-calendar.move')).toBe('correction')
+  expect(phaseForSignalTriggerKey('signal.open-interest.oi-liquidation-proxy')).toBe('correction')
+  // 不是信号键、或键形不成规则：走同一条兜底，不抛错（调用点已经在别处挡过形状）。
+  expect(phaseForSignalTriggerKey('calendar.refresh')).toBe('correction')
+  expect(phaseForSignalTriggerKey('signal.macro-calendar')).toBe('correction')
 })
 
 it('keeps the policy free of anonymous values', () => {
@@ -99,4 +124,18 @@ it('treats the per-item news reading as its own exempt manual line', () => {
   expect(isGateExempt('news.manual')).toBe(true)
   expect(analysisRunLineOf('news.manual')).toBe('news')
   expect(analysisRunLineOf('calendar.refresh')).toBe('calendar')
+})
+
+/**
+ * 模块 id 只在一处读（Chief 2026-12-06）：`signalModuleOf` 只加形状闸，模块段仍由契约里的
+ * `signalModuleIdOfTriggerKey` 反向读同一份闭集。两份推导一旦漂，模块闸与模块日上限会分错组。
+ */
+it('reads the module segment from the one contract resolver, shape gate aside', () => {
+  for (const key of ['signal.ust-rates.curve-shift', 'signal.ust-rates.policy-path-repricing', 'signal.market-state.sharp-move']) {
+    expect(signalModuleOf(key), key).toBe(signalModuleIdOfTriggerKey(key))
+  }
+  // 不是规则键（形状不对）就没有模块：`signal.ust-rates` 不是一条规则。
+  expect(signalModuleOf('signal.ust-rates')).toBeUndefined()
+  expect(signalModuleOf('signal.ust-rates.curve-shift.extra')).toBeUndefined()
+  expect(signalModuleOf('signal.unknown-module.rule')).toBeUndefined()
 })

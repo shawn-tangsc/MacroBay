@@ -22,7 +22,18 @@ export const MARKET_ANALYSIS_IPC_METHODS = Object.freeze({
   calendarEventContext: 'marketAnalysis.calendarEventContext',
   /** Whether the capability is on, and which model it may call. */
   getSettings: 'marketAnalysis.getSettings',
-  saveSettings: 'marketAnalysis.saveSettings'
+  saveSettings: 'marketAnalysis.saveSettings',
+  /** 宏观抽屉右上角「叫辰龙解读」（Chief 2026-12-07）：不要求 eventGroupId，模块固定在服务侧。 */
+  startManualMacroRead: 'marketAnalysis.startManualMacroRead',
+  /** 这个抽屉的两个动作现在能做什么：忙碌与否、有没有可推送的那一条。只读。 */
+  getManualMacroState: 'marketAnalysis.getManualMacroState',
+  /** 把最近一条宏观手动结论推到已启用通道；没有就用具名原因拒。 */
+  pushManualMacroConclusion: 'marketAnalysis.pushManualMacroConclusion',
+  /**
+   * 殿里复盘区的「再试一次」（用户 2026-12-10）：按 `scheduledAt + triggerMode` 把那一批播报
+   * 再发一次。写口在日历线（与自动播报同一条 submit / recordBroadcast），这里只是一扇显式门。
+   */
+  retryCalendarBroadcast: 'marketAnalysis.retryCalendarBroadcast'
 } as const)
 
 export type MarketAnalysisIpcMethod = (typeof MARKET_ANALYSIS_IPC_METHODS)[keyof typeof MARKET_ANALYSIS_IPC_METHODS]
@@ -102,7 +113,14 @@ export type NewsInterpretationInsufficientReason = (typeof NEWS_INTERPRETATION_I
 export const NEWS_INTERPRETATION_NOT_ELIGIBLE_REASONS = Object.freeze({
   itemNotFound: 'item-not-found',
   sourceNotCovered: 'source-not-covered',
-  itemNotEligible: 'item-not-eligible'
+  itemNotEligible: 'item-not-eligible',
+  /**
+   * 条目在库里、标题却没落库（v5 之前的行）。
+   *
+   * 与 `item-not-found` 是两件事：这条新闻**存在**，只是我们没把它叫什么记下来。身份行
+   * 「…… 收到 来源：标题」少一半读者读不懂，所以宁可明说，也不拼一个空标题蒙过去。
+   */
+  titleNotRecorded: 'news-title-not-recorded'
 } as const)
 
 export type NewsInterpretationNotEligibleReason = (typeof NEWS_INTERPRETATION_NOT_ELIGIBLE_REASONS)[keyof typeof NEWS_INTERPRETATION_NOT_ELIGIBLE_REASONS]
@@ -145,6 +163,8 @@ export type NewsInterpretationReadResult =
     state: 'none'
     /** 此刻会冻结成的证据指纹；算不出来（这条建不出证据引用）时为 null。 */
     currentEvidenceFingerprint: string | null
+    /** 指纹算不出来时的具名原因（`item-not-found`/`no-group`/`fingerprint-timeout`/上游码）。 */
+    currentEvidenceFingerprintReason?: string
     /** 最近一次按条运行失败了才有：界面据此显示失败态并给重试，而不是停在「正在生成」。 */
     lastRun?: NewsInterpretationLastRun
   }>
@@ -153,6 +173,8 @@ export type NewsInterpretationReadResult =
     state: 'in-flight'
     runId: string
     currentEvidenceFingerprint: string | null
+    /** 指纹算不出来时的具名原因（`item-not-found`/`no-group`/`fingerprint-timeout`/上游码）。 */
+    currentEvidenceFingerprintReason?: string
   }>
   | Readonly<{
     itemId: string
@@ -166,6 +188,8 @@ export type NewsInterpretationReadResult =
     evidenceScope: NewsInterpretationEvidenceScope
     evidenceFingerprint: string
     currentEvidenceFingerprint: string | null
+    /** 指纹算不出来时的具名原因（`item-not-found`/`no-group`/`fingerprint-timeout`/上游码）。 */
+    currentEvidenceFingerprintReason?: string
     /** 触发事实在快照里的显示名（标题）。界面按 `subjectLabel ?? subject` 取值。 */
     subjectLabel?: string
   }>
@@ -219,7 +243,14 @@ export type NewsInterpretationRequestResult =
   | Readonly<{
     state: 'insufficient-facts'
     itemId: string
-    details: Readonly<{ reason: NewsInterpretationInsufficientReason; marketFactCount?: number; minimum?: number }>
+    details: Readonly<{
+      reason: NewsInterpretationInsufficientReason
+      /** 具体是哪一步没建出证据（`item-not-found` / `no-group` / `fingerprint-timeout` / 上游 errorCode）。
+       *  读者句子仍用 `reason`；这一项给界面与日志定位，不再只剩「建不出来」。 */
+      detail?: string
+      marketFactCount?: number
+      minimum?: number
+    }>
   }>
   | Readonly<{ state: 'not-eligible'; itemId: string; reason: NewsInterpretationNotEligibleReason }>
   | Readonly<{ state: 'not-ready'; itemId: string; failureCode: NewsInterpretationNotReadyCode }>

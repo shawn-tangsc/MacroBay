@@ -40,6 +40,7 @@
   ".config-drawer__source-badge",
   ".config-drawer__source-dot",
   ".config-drawer__switch",
+  ".fear-greed-detail__band",
   ".filter-chip.ant-btn",
   ".intelligence-catalog-item-status",
   ".intelligence-filter-tabs__chip",
@@ -71,6 +72,7 @@
   ".model-service-type-pill",
   ".model-sync-row-tags small",
   ".notification-bell-badge",
+  ".post-run__send",
   ".provider-row-status",
   ".source-filter-list__clear",
   ".source-filter-list__filter",
@@ -84,5 +86,7 @@
   ".web-search-filter-chip",
   ".web-search-floating-status",
   ".web-search-summary-chip",
+  ".zodiac-hall__dir-word",
+  ".zodiac-hall__na-tag",
   ":root[data-platform=\"win32\"] ::-webkit-scrollbar-thumb"
 ]

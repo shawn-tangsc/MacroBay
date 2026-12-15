@@ -33,6 +33,14 @@ export function metric(value: unknown, correlation = false): boolean {
   // `exact()` 数属性个数，所以字段表要按有没有这个键分别给——写成固定字段就把它变成了必填
   // （2026-11-11 事故：服务真产出的快照被自己拒在 `keys`）。
   const metricFields = value.atMs === undefined ? ['state', 'value', ...extras] : ['state', 'value', 'atMs', ...extras]
+  /**
+   * 第三态 `closed`（架构师 2026-12-13 签）：场次判定的休市，**带值、`atMs` 必填且规范 UTC**。
+   * `available` 的 `atMs` 仍可选；`unavailable` 一个字段都不多。
+   */
+  if (value.state === 'closed') {
+    return exact(value, ['state', 'value', 'atMs', ...extras]) && typeof value.value === 'number' && Number.isFinite(value.value) &&
+      utc(value.atMs) && !correlation
+  }
   return value.state === 'available' ? exact(value, metricFields) && typeof value.value === 'number' && Number.isFinite(value.value) &&
     (value.atMs === undefined || (typeof value.atMs === 'string' && crossAssetContractPolicy.canonicalUtcPattern.test(value.atMs) && Number.isFinite(Date.parse(value.atMs)))) &&
     (!correlation || (Math.abs(value.value) <= 1 && (value.sampleCount as number) >= crossAssetContractPolicy.minimumPairs)) : value.state === 'unavailable' && exact(value, ['state', 'reason', ...extras]) &&
@@ -57,19 +65,37 @@ export function reading(value: unknown, range: string): value is CrossAssetReadi
   const refutations = (items: unknown): boolean => Array.isArray(items) && items.length <= policy.maximumRefuted &&
     items.every(item => record(item) && typeof item.scenario === 'string' && policy.readingScenarios.includes(item.scenario as never) &&
       typeof item.leg === 'string' && policy.readingLegs.includes(item.leg as never))
+  /**
+   * 停盘腿的结构化标注（Chief 2026-12-14：契约加了 `closedLegs`，校验器没跟上 → 整份快照被
+   * `exact()` 拒成不可用，卡片「行情暂不可用」）。形状写死：数组、每项只有 `leg` 与 `atMs`、
+   * 腿名在闭集里、`atMs` 是规范 UTC；同一对腿不许出现两次。
+   */
+  const closedLegs = (items: unknown): boolean => {
+    if (!Array.isArray(items) || items.length === 0 || items.length > policy.readingLegs.length) return false
+    const seen = new Set<string>()
+    return items.every(item => record(item) && exact(item, ['leg', 'atMs']) && typeof item.leg === 'string' &&
+      policy.readingLegs.includes(item.leg as never) && utc(item.atMs) && !seen.has(item.leg) && (seen.add(item.leg), true))
+  }
   if (value.state === 'undetermined') {
-    const allowed = ['state', 'reason', 'refuted', 'leg', 'legs']
+    const allowed = ['state', 'reason', 'refuted', 'leg', 'legs', 'closedLegs']
     const keys = Object.getOwnPropertyNames(value)
     if (keys.some(key => !allowed.includes(key)) || !['state', 'reason', 'refuted'].every(key => keys.includes(key))) return false
     if (typeof value.reason !== 'string' || !policy.readingReasons.includes(value.reason as never)) return false
     if (value.leg !== undefined && (typeof value.leg !== 'string' || !policy.readingLegs.includes(value.leg as never))) return false
     // 四条腿只解释"认不出组合"：缺腿或停更时不存在完整的腿集，那种载荷是伪造或 bug。
     if (value.legs !== undefined && (value.reason !== 'no-match' || !legs(value.legs))) return false
+    if (value.closedLegs !== undefined && !closedLegs(value.closedLegs)) return false
     return refutations(value.refuted)
   }
-  if (value.state !== 'judged' || !exact(value, ['state', 'window', 'scenario', 'legs', 'refuted', 'correlation', 'relativeReturns', 'notices'])) return false
+  /** judged 允许带可选的 `closedLegs`：除了它，字段表必须逐字一致。 */
+  const judgedFields = (input: Record<string, unknown>): boolean => {
+    const base = ['state', 'window', 'scenario', 'legs', 'refuted', 'correlation', 'relativeReturns', 'notices']
+    return input.closedLegs === undefined ? exact(input, base) : exact(input, [...base, 'closedLegs'])
+  }
+  if (value.state !== 'judged' || !judgedFields(value)) return false
   // 判读恒为 24 小时口径：它出现在别的 range 的快照上就是把两个周期混进一句话（设计 142 §3.3/H1）。
   if (value.window !== '24h' || range !== '24h' || typeof value.scenario !== 'string' || !policy.readingScenarios.includes(value.scenario as never)) return false
+  if (value.closedLegs !== undefined && !closedLegs(value.closedLegs)) return false
   if (!legs(value.legs)) return false
   if (!refutations(value.refuted)) return false
   // 自相矛盾的判读不予通过：被判定的剧本不能同时出现在"不像"里，同一条腿也不能重复出现。

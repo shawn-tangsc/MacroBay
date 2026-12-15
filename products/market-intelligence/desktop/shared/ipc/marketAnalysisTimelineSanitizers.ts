@@ -11,6 +11,10 @@ import type { AnalysisConclusion, AnalysisConclusionDirection } from '../../../c
 import { SUMMARY_OPTIONAL_FIELDS, SUMMARY_REQUIRED_FIELDS } from './marketAnalysisSummaryWhitelist'
 import { marketAnalysisRunViewFields } from './marketAnalysisRunViewFields'
 import { marketAnalysisSectionFields } from '../../../contracts/analysisOutputSectionFields'
+import { readSessionExtras } from './marketAnalysisSessionNarrativeRead'
+import { sanitizeSignalBasis } from './marketAnalysisSignalBasisSanitizer'
+import { sanitizeConfidence, sanitizeNarrativeSections } from './marketAnalysisNarrativeSanitizers'
+import { sanitizeDataSources, sanitizeTriggerEvidence } from './marketAnalysisRunDetailSanitizers'
 import { marketAnalysisConclusionFields } from '../../../contracts/analysisOutputSectionFields'
 import { marketAnalysisChangeFactRequiredKeys, marketAnalysisChangeViewFields } from '../../../contracts/marketAnalysisChangeViewFields'
 import {
@@ -19,8 +23,12 @@ import {
 } from './marketAnalysisSanitizerPrimitives'
 import { marketAnalysisPredictionViewFields } from '../../../contracts/marketAnalysisPredictionViewFields'
 import { marketAnalysisTimelineEntryFields } from './marketAnalysisTimelineEntryFields'
+import { marketAnalysisTimelinePageFields } from './marketAnalysisTimelinePageFields'
+import { sanitizeBriefingEntries } from './marketAnalysisBriefingSanitizer'
+import { sanitizeBroadcastAttemptEntries, sanitizeBroadcastEntries } from './marketAnalysisBroadcastSanitizer'
 import { marketAnalysisTimelineLimits, timelineItemsWithinLimit } from '../../../contracts/marketAnalysisTimelineLimits'
 import type {
+  MarketAnalysisBriefingEntry,
   MarketAnalysisChangeView,
   MarketAnalysisSettingsView,
   MarketAnalysisRunDetail,
@@ -50,20 +58,46 @@ const MAX_MODEL_LIST_ITEMS = MARKET_ANALYSIS_CONTRACT_POLICY.maximumCollectionIt
 /** Bound on the change list a run detail may carry, mirroring the frozen record. */
 const MAX_CHANGE_FACTS = 200
 
-export function sanitizeSettings(value: unknown): MarketAnalysisSettingsView | undefined {
-  if (!isExactRecord(value, ['enabled', 'providerId', 'modelId', 'updatedAt'])) return undefined
-  // Empty model halves are a real state (nothing chosen yet), so they are strings, not "text".
-  if (typeof value.enabled !== 'boolean' || typeof value.providerId !== 'string' || typeof value.modelId !== 'string' ||
-    value.providerId.length > MAX_TEXT_LENGTH || value.modelId.length > MAX_TEXT_LENGTH || !isCanonicalTime(value.updatedAt)) return undefined
-  return { enabled: value.enabled, providerId: value.providerId, modelId: value.modelId, updatedAt: value.updatedAt }
+/** 设置那一块的判据搬到 `marketAnalysisSettingsSanitizer`（这份文件贴着行数门禁）；调用点不变。 */
+export { sanitizeSettings } from './marketAnalysisSettingsSanitizer'
+
+/** 时间轴一页。可选键（如 `briefings`）由 `marketAnalysisTimelinePageFields` 一处登记。 */
+/**
+ * 请求被拒那一栏：**整栏要么全认、要么整栏当没带**（一行的形状不对就不能半栏上屏）。
+ * 它不是时间轴条目：没有状态机、没有快照，字段就是这七样。
+ */
+function sanitizeRequestRefusals(value: unknown): NonNullable<MarketAnalysisTimelinePage['refusals']> | undefined {
+  if (!Array.isArray(value) || value.length > 200) return undefined
+  const rows: NonNullable<MarketAnalysisTimelinePage['refusals']>[number][] = []
+  for (const item of value) {
+    if (typeof item !== 'object' || item === null || Array.isArray(item)) return undefined
+    const row = item as Record<string, unknown>
+    if (!isExactRecord(row, ['id', 'occurredAt', 'triggerKey', 'moduleId', 'reason', 'errorCode', 'sentenceKey'])) return undefined
+    if (!isText(row.id) || !isCanonicalTime(row.occurredAt) || !isText(row.triggerKey) || !isText(row.reason) || !isText(row.errorCode) || !isText(row.sentenceKey)) return undefined
+    if (row.moduleId !== null && !isText(row.moduleId)) return undefined
+    rows.push({ id: row.id, occurredAt: row.occurredAt, triggerKey: row.triggerKey, moduleId: row.moduleId as string | null, reason: row.reason, errorCode: row.errorCode, sentenceKey: row.sentenceKey })
+  }
+  return rows
 }
 
 export function sanitizePage(value: unknown): { state: 'available'; page: MarketAnalysisTimelinePage } | undefined {
-  if (!isExactRecord(value, ['schemaVersion', 'items', 'nextCursor']) || value.schemaVersion !== 1 || !Array.isArray(value.items) || !timelineItemsWithinLimit(value.items.length) || (value.nextCursor !== null && !isText(value.nextCursor))) return undefined
+  // 允许的键＝必选三把＋可选 `briefings` / `broadcasts`：多出别的键仍是「这一页不是我们认识的形状」。
+  if (!isExactRecordWithOptionals(value, marketAnalysisTimelinePageFields.required, marketAnalysisTimelinePageFields.optional)) return undefined
+  if (value.schemaVersion !== 1 || !Array.isArray(value.items) || !timelineItemsWithinLimit(value.items.length) || (value.nextCursor !== null && !isText(value.nextCursor))) return undefined
   const items = value.items.map(sanitizeEntry)
   if (items.some((item) => !item)) return undefined
-  return { state: 'available', page: { schemaVersion: 1, items: items as MarketAnalysisTimelineEntry[], nextCursor: value.nextCursor } }
+  const briefings = value.briefings === undefined ? undefined : sanitizeBriefingEntries(value.briefings)
+  if (value.briefings !== undefined && briefings === undefined) return undefined
+  const refusals = value.refusals === undefined ? undefined : sanitizeRequestRefusals(value.refusals)
+  if (value.refusals !== undefined && refusals === undefined) return undefined
+  const broadcasts = value.broadcasts === undefined ? undefined : sanitizeBroadcastEntries(value.broadcasts)
+  if (value.broadcasts !== undefined && broadcasts === undefined) return undefined
+  // 复盘那一栏与已发布那一栏分开校验、分开保留：失败尝试不许混进 `broadcasts`（那等于谎报已发布）。
+  const broadcastAttempts = value.broadcastAttempts === undefined ? undefined : sanitizeBroadcastAttemptEntries(value.broadcastAttempts)
+  if (value.broadcastAttempts !== undefined && broadcastAttempts === undefined) return undefined
+  return { state: 'available', page: { schemaVersion: 1, items: items as MarketAnalysisTimelineEntry[], nextCursor: value.nextCursor, ...(briefings === undefined ? {} : { briefings }), ...(broadcasts === undefined ? {} : { broadcasts }), ...(broadcastAttempts === undefined ? {} : { broadcastAttempts }), ...(refusals === undefined ? {} : { refusals }) } }
 }
+
 
 /**
  * Codes the renderer can translate; a status carrying anything else is treated as absent.
@@ -74,7 +108,7 @@ export function sanitizePage(value: unknown): { state: 'available'; page: Market
  * `manual-request` token was added to the policy and the copy, and every reader-triggered row
  * silently lost its line here.
  */
-export const explainableTriggerReasonCodes: readonly string[] = Object.freeze(['significance-confirmed', 'significance-below-threshold', 'calendar-unavailable', 'provider-surprise-confirmed', 'interval-active', 'hour-budget-exhausted', 'day-budget-exhausted', 'module-day-budget-exhausted', 'global-day-budget-exhausted', 'schedule-reserve-exhausted', 'session-slot-asia', 'session-slot-europe', 'session-slot-us', 'invalid-significance-input', 'manual-request', 'signal-high-triggered', 'signal-medium-triggered', 'market-state-sharp-move', 'market-state-range-break', 'market-state-reading-flip', 'market-state-no-match', 'signal-freeze-unavailable', 'signal-freeze-job-failed', 'signal-window-not-consecutive', 'signal-baseline-insufficient', 'signal-below-baseline', 'sentiment-story-strong', 'sentiment-rules-engine', 'sentiment-below-strength', 'sentiment-no-story-key', 'sentiment-stale', 'sentiment-before-enabled', 'sentiment-invalid-time', 'sentiment-no-judgment'])
+export const explainableTriggerReasonCodes: readonly string[] = Object.freeze(['significance-confirmed', 'significance-below-threshold', 'calendar-unavailable', 'provider-surprise-confirmed', 'session-slot-asia', 'session-slot-europe', 'session-slot-us', 'invalid-significance-input', 'manual-request', 'signal-high-triggered', 'signal-medium-triggered', 'market-state-sharp-move', 'market-state-range-break', 'market-state-reading-flip', 'market-state-no-match', 'market-state-weekly', 'macro-daily-fallback', 'signal-freeze-unavailable', 'signal-batch-oversized', 'signal-freeze-job-failed', 'signal-freeze-job-failed-transient', 'signal-freeze-job-failed-permanent', 'signal-repeated-failure-backoff', 'signal-window-not-consecutive', 'signal-baseline-insufficient', 'signal-below-baseline', 'sentiment-story-strong', 'sentiment-rules-engine', 'sentiment-below-magnitude', 'sentiment-magnitude-absent', 'sentiment-no-story-key', 'sentiment-stale', 'sentiment-before-enabled', 'sentiment-invalid-time', 'deep-read-declined', 'escalated-body-missing', 'sentiment-no-judgment'])
 
 function sanitizeTriggerStatus(value: unknown): MarketAnalysisTriggerStatus | null {
   if (value === null || value === undefined) return null
@@ -88,27 +122,30 @@ function sanitizeTriggerStatus(value: unknown): MarketAnalysisTriggerStatus | nu
   const slotOpenAt = typeof status.slotOpenAt === 'string' && isCanonicalTime(status.slotOpenAt) ? status.slotOpenAt : undefined
   return {
     triggerKey: status.triggerKey, reasonCode: status.reasonCode, decidedAt: status.decidedAt,
-    ...(slotOpenAt ? { slotOpenAt, slotDelayed: status.slotDelayed === true } : {})
+    ...(slotOpenAt ? { slotOpenAt, slotDelayed: status.slotDelayed === true } : {}),
+    ...(sanitizeSignalBasis((status as Record<string, unknown>).signalBasis) === undefined
+      ? {}
+      : { signalBasis: sanitizeSignalBasis((status as Record<string, unknown>).signalBasis) })
   }
 }
 
 function sanitizeEntry(value: unknown): MarketAnalysisTimelineEntry | undefined {
-  // 行的键表只有一份（`marketAnalysisTimelineEntryFields`），与服务侧的行投影配对；谁也不再抄第二份。
-  // `triggerStatus` / `direction` / `runKey` / `failureCode` / `moduleId` / `triggerKey` 都是可选的：
-  // 旧主进程不带它们时只影响那一行，不许把整页判成不可读。
+  // 行的键表只有一份（与服务侧行投影配对）；`triggerStatus` 等都是可选的：旧主进程不带只影响那一行。
   if (!isExactRecordWithOptionals(value, marketAnalysisTimelineEntryFields.required, marketAnalysisTimelineEntryFields.optional) ||
     !isText(value.id) || !isText(value.eventGroupId) || (value.analysisRunId !== null && !isText(value.analysisRunId)) ||
     !['event', 'analysis', 'review', 'prediction-update', 'system'].includes(value.kind as string) ||
     !['published', 'stale', 'superseded', 'running', 'failed'].includes(value.status as string) || !isCanonicalTime(value.occurredAt) ||
     (value.summaryRef !== null && !isText(value.summaryRef)) || !titleIsReadable(value.status as string, value.safeTitle) ||
     (value.safeExcerpt !== null && !isText(value.safeExcerpt)) || typeof value.version !== 'number' || !Number.isSafeInteger(value.version) || value.version < 1) return undefined
-  const optional = value as { groupType?: unknown; groupSubject?: unknown; runKey?: unknown; failureCode?: unknown }
-  // 三态键单独拆出来：脏值当「没带」（不连累整页），`null` 必须原样留住——它不是缺席。
-  const { moduleId: rawModuleId, triggerKey: rawTriggerKey, ...base } = value as Record<string, unknown>
+  const optional = value as { groupType?: unknown; groupSubject?: unknown; runKey?: unknown; failureCode?: unknown; failureDetailCode?: unknown; authorRoleKey?: unknown }
+  const { moduleId: rawModuleId, triggerKey: rawTriggerKey, ...base } = value as Record<string, unknown> // 三态键单独拆：`null` 要原样留住
   const moduleId = rawModuleId === null ? null : isText(rawModuleId) ? rawModuleId as MarketAnalysisTimelineEntry['moduleId'] : undefined
   const triggerKey = isText(rawTriggerKey) ? rawTriggerKey : undefined
   return {
     ...(base as MarketAnalysisTimelineEntry),
+    ...(sanitizeNarrativeSections((value as { narrativeSections?: unknown }).narrativeSections)),
+    ...(sanitizeConfidence((value as { narrativeConfidence?: unknown }).narrativeConfidence)), // 空/脏值当没带
+    ...(sanitizeSignalBasis((value as { triggerBasis?: unknown }).triggerBasis) ?? {}), // 触发依据：脏值当没带
     direction: sanitizeDirectionKey((value as { direction?: unknown }).direction) ?? null,
     triggerStatus: sanitizeTriggerStatus((value as { triggerStatus?: unknown }).triggerStatus),
     // Both are optional against an older main process, and a non-text value is dropped rather than
@@ -120,6 +157,10 @@ function sanitizeEntry(value: unknown): MarketAnalysisTimelineEntry | undefined 
     // 也不把一个来路不明的串印到读者面前；老载荷的形状也因此逐字节不变。
     ...(isText(optional.runKey) ? { runKey: optional.runKey } : {}),
     ...(optional.failureCode === undefined ? {} : { failureCode: isText(optional.failureCode) ? optional.failureCode : null }),
+    // 明细码同理：没带就整字段不出现，带了但不是文本当没带（界面退回按粗码取句）。
+    ...(isText(optional.failureDetailCode) ? { failureDetailCode: optional.failureDetailCode } : {}),
+    // 谁写的：三态与失败码同一套——没带就整字段不出现；null 原样留住；脏值当没带。
+    ...(optional.authorRoleKey === undefined ? {} : { authorRoleKey: isText(optional.authorRoleKey) ? optional.authorRoleKey : null }),
     ...(moduleId === undefined ? {} : { moduleId }),
     ...(triggerKey === undefined ? {} : { triggerKey })
   }
@@ -233,12 +274,15 @@ export function sanitizeSummary(value: unknown): MarketAnalysisTimelineDetail['s
     directions === false || scenarios === false) return undefined
   // `proseLanguage` 只认这两种；旧记录没有它、脏值也不认（不标注），但都不影响详情可用。
   const proseLanguage = value.proseLanguage === 'zh-CN' || value.proseLanguage === 'en-US' ? value.proseLanguage : undefined
+  // 盘口四段与两段动作（2026-12-06）：形状坏就整块不出现（退回六块），不因此把详情判成读不到。
+  const session = readSessionExtras(value as Record<string, unknown>)
   return {
     id: value.id,
     version: value.version,
     ...(eventAssessment ? { eventAssessment } : {}),
     ...(conclusion ? { conclusion } : {}),
     ...(proseLanguage ? { proseLanguage } : {}),
+    ...session,
     knownFacts,
     transmissionHypotheses,
     marketReaction,
@@ -299,34 +343,6 @@ function sanitizeDirectionKey(value: unknown): AnalysisConclusionDirection | und
  * 半份依据比没有依据更坏：读者会以为看见的就是当时判定用的全部数字。
  */
 /** 数据来源行：只留「非空 id + 非空名字」的项；一项都不剩就整段丢掉（界面即整行不渲染）。 */
-function sanitizeDataSources(value: unknown): NonNullable<MarketAnalysisTimelineDetail['run']['dataSources']> | undefined {
-  if (!Array.isArray(value)) return undefined
-  const seen = new Map<string, string>()
-  for (const entry of value) {
-    if (typeof entry !== 'object' || entry === null) continue
-    const record = entry as { sourceId?: unknown; label?: unknown }
-    const sourceId = typeof record.sourceId === 'string' ? record.sourceId.trim() : ''
-    const label = typeof record.label === 'string' ? record.label.trim() : ''
-    if (sourceId.length === 0 || label.length === 0 || seen.has(sourceId)) continue
-    seen.set(sourceId, label)
-  }
-  return seen.size === 0 ? undefined : [...seen].map(([sourceId, label]) => ({ sourceId, label }))
-}
-
-function sanitizeTriggerEvidence(value: unknown): NonNullable<MarketAnalysisTimelineDetail['run']['triggerEvidence']> | undefined {
-  if (typeof value !== 'object' || value === null) return undefined
-  const record = value as { ruleId?: unknown; values?: unknown }
-  const values: Record<string, number> = {}
-  if (typeof record.values === 'object' && record.values !== null) {
-    for (const [key, entry] of Object.entries(record.values as Record<string, unknown>)) {
-      if (typeof entry === 'number' && Number.isFinite(entry)) values[key] = entry
-    }
-  }
-  const ruleId = typeof record.ruleId === 'string' && record.ruleId.length > 0 ? record.ruleId : undefined
-  if (ruleId === undefined && Object.keys(values).length === 0) return undefined
-  return { ...(ruleId === undefined ? {} : { ruleId }), values }
-}
-
 function sanitizeDirections(value: unknown): NonNullable<MarketAnalysisTimelineDetail['summary']['directions']> | undefined | false {
   if (value === undefined || value === null) return undefined
   if (!Array.isArray(value)) return false
@@ -415,14 +431,6 @@ function sanitizePredictions(value: unknown): MarketAnalysisTimelineDetail['pred
 }
 
 /**
- * Exact-record guard that tolerates absent optional fields.
- *
- * Required fields must all be present with own enumerable values, no unknown
- * field may appear, and an optional field may be present (then it is validated by
- * the caller) or absent. This is what lets a newer renderer read a response from
- * an older service without turning the whole DTO into "unavailable".
- */
-/**
  * Validates the structured change view.
  *
  * Returns `undefined` when the field is absent (accepted: the service may be older),
@@ -485,4 +493,3 @@ function sanitizeChangeFact(value: unknown): MarketAnalysisChangeView['facts'][n
     value: (value.value ?? null) as string | number | null
   }
 }
-

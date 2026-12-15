@@ -30,6 +30,30 @@ describe('policy path client sanitizer', () => {
     expect(result.state === 'available' ? result.reading.probability : 'kept').toBeUndefined()
   })
 
+  /**
+   * **第二条曲线要能到界面**（用户 2026-12-10）：服务端给了下一场的盘口，解析这一层要是把它丢了，
+   * 图上永远只有一条线。只有日期没有盘口的半块也不许上屏。
+   */
+  it('passes the following meeting through, and drops a half-filled one', () => {
+    const series = [
+      { at: '2026-11-25T12:00:00.000Z', values: { 'no-change': 0.6, 'hike-25': 0.38, 'hike-50-plus': 0.01, 'cut-25': 0.005, 'cut-50-plus': 0.005 } }
+    ]
+    const kept = sanitize(reading({
+      followingMeeting: {
+        meetingDate: '2027-01-27',
+        meetingAt: '2027-01-27T19:00:00.000Z',
+        probability: { venue: 'polymarket', outcome: 'hike-25', value: 0.38, asOf: '2026-11-25T12:00:00.000Z', series }
+      }
+    }))
+    if (kept.state !== 'available') throw new Error('the reading itself must survive')
+    expect(kept.reading.followingMeeting?.meetingDate).toBe('2027-01-27')
+    expect(kept.reading.followingMeeting?.probability.series).toHaveLength(1)
+
+    const halfFilled = sanitize(reading({ followingMeeting: { meetingDate: '2027-01-27' } }))
+    if (halfFilled.state !== 'available') throw new Error('the reading itself must survive')
+    expect(halfFilled.reading.followingMeeting).toBeUndefined()
+  })
+
   it('keeps the settlement strip and the distribution it was priced from', () => {
     const result = sanitize(reading({
       phase: { kind: 'settlement', minutesSinceDecision: 42 },

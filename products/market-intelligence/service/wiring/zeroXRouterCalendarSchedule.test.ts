@@ -81,8 +81,12 @@ describe('0xrouter 三路日历调度接线', () => {
       'market-intelligence.refreshMarketCalendar.automatic.economic-data',
       'market-intelligence.refreshMarketCalendar.automatic.financial-events'
     ])
-    // 启用即排一次启动运行（读者打开开关不用等下一个 30 分钟）。
-    expect(jobs.enqueued.filter((id) => id.includes('economic-data')).length).toBeGreaterThan(0)
+    /**
+     * 启动那次刷新**不在 `initialize()` 里当场排**：它要等渲染层首帧 + 2.5 秒短延迟
+     * （`zeroXRouterCalendarScheduler.deferFirstRefresh`，2026-12 的启动链改动）。
+     * 这条判据由 `0xrouter-calendar/calendarSchedulerBootRegistration.test.ts` 用假计时器接管
+     * ——它逐拍断言「首帧前一条都不排、首帧后每条各排一次」。这里不再重复一个比它弱的当场断言。
+     */
 
     enabledFeeds = [feeds.economicData]
     await schedule.syncSchedule()

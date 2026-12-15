@@ -47,6 +47,34 @@ describe('rendered-only records survive a round trip (two-shape contract)', () =
   })
 })
 
+describe('rendered copy: the visibility declaration survives storage', () => {
+  it('keeps `reasonKind: internal` through load -> persist -> load', () => {
+    // 丢了它，重投那次会把本来「只用于校验与留档」的那句重新印到手机上（2026-12-14）。
+    const withInternal = {
+      id: 'notification-internal-1',
+      owner: 'product',
+      sourceId: 'market-intelligence.analysis.conclusion',
+      eventTypeId: 'market-intelligence.analysis.conclusion',
+      rendered: {
+        'zh-CN': { title: '标题', body: '正文', reason: '这条提醒来自你正在等的这次分析。', reasonKind: 'internal' },
+        'en-US': { title: 'T', body: 'B', reason: 'R', reasonKind: 'internal' }
+      },
+      channels: ['center'],
+      state: 'unread',
+      delivery: {},
+      createdAt: '2026-12-14T00:00:00.000Z',
+      updatedAt: '2026-12-14T00:00:00.000Z',
+      occurrenceCount: 0,
+      severity: 'info',
+      priority: 'normal'
+    }
+    const once = normalizeNotificationStoreState({ records: [withInternal] })
+    const twice = normalizeNotificationStoreState(JSON.parse(JSON.stringify(once)))
+    expect(twice.records[0]?.rendered?.['zh-CN']?.reasonKind).toBe('internal')
+    expect(twice.records[0]?.rendered?.['en-US']?.reasonKind).toBe('internal')
+  })
+})
+
 describe('归一化：写进去的契约字段必须读得回来', () => {
   /**
    * 真实事故（2026-11-24 架构师核出）：`normalizeNotificationRecord` 逐字段重建记录，`edition`、
@@ -58,6 +86,8 @@ describe('归一化：写进去的契约字段必须读得回来', () => {
   // `Required<NotificationRecord>`：契约加字段时**编译期**就逼着这里补上，夹具不会悄悄落后于契约。
   const FULL: Required<NotificationRecord> = {
     id: 'notification-edition-1',
+    // 2026-12-12 契约新增：报警恢复时间（没有它＝仍在发生）。
+    clearedAt: '2026-11-23T13:00:00.000Z',
     owner: 'product' as const,
     productId: 'market-intelligence',
     sourceId: 'market-intelligence.briefing.ready',
@@ -82,7 +112,11 @@ describe('归一化：写进去的契约字段必须读得回来', () => {
     correlationId: 'corr-1',
     safeMetadata: { note: 'ok' },
     edition: { editionId: '2026-11-23:en-US:period_1', locale: 'en-US' },
+    sourceAgentId: 'news-sentiment-analyst',
+    // 2026-12-14 契约新增：源头内容 id（手机回复这条推送时要拿它取原文）。
+    sourceItemId: 'item-binance-square-news:398483682207362',
     editionPoster: { contentHash: '1cb80bea36d77b1d' },
+    editionPosterCaption: '子鼠 · 行情观察台\n今天三条：美元走弱、黄金站稳、纳指回补缺口',
     editionPosterRow: { status: 'ready' as const, contentHash: '1cb80bea36d77b1d', failureCode: null },
     occurrenceCount: 2,
     collapsedCount: 3,
@@ -110,6 +144,12 @@ describe('归一化：写进去的契约字段必须读得回来', () => {
     expect(normalized.edition).toEqual({ editionId: '2026-11-23:en-US:period_1', locale: 'en-US' })
     expect(normalized.editionPoster).toEqual({ contentHash: '1cb80bea36d77b1d' })
     expect(normalized.appliedLevels).toEqual(['center', 'desktop', 'channel'])
+    // 海报 caption 是那条消息的正文：读不回来，读者看到的就是「一张没有字的图」。
+    expect(normalized.editionPosterCaption).toBe('子鼠 · 行情观察台\n今天三条：美元走弱、黄金站稳、纳指回补缺口')
+    // 回复关联要用的来源角色：写进去必须读得回来（丢了就永远落回默认角色）。
+    expect(normalized.sourceAgentId).toBe('news-sentiment-analyst')
+    // 同一条回复关联要用的素材 id：同样必须读得回来（丢了就只能从正文认形状＝猜）。
+    expect(normalized.sourceItemId).toBe('item-binance-square-news:398483682207362')
   })
 
   it('海报行（#46）的 `null` 与缺席不合并：读回来仍是 null，老记录仍是 undefined', () => {
@@ -306,7 +346,7 @@ describe('notification store', () => {
       eventTypeId: 'market-intelligence.signal.interpreted',
       titleKey: 'notification.test.title',
       titleParams: { taskName: 'second-title' },
-      bodyKey: 'notification.aggregate.title',
+      bodyKey: 'notification.test.body',
       bodyParams: { taskName: 'second-body' },
       severity: 'critical',
       priority: 'urgent',
@@ -319,7 +359,7 @@ describe('notification store', () => {
     expect(merged.titleKey).toBe('notification.taskFailed.title')
     expect(merged.titleParams).toEqual({ taskName: 'first-title' })
     expect(merged.actions.map((action) => action.id)).toEqual(['first-action'])
-    expect(merged.bodyKey).toBe('notification.aggregate.title')
+    expect(merged.bodyKey).toBe('notification.test.body')
     expect(merged.occurrenceCount).toBe(1)
     expect(merged.mergedEventTypes).toEqual([
       'market-intelligence.signal.triggered',
@@ -337,7 +377,100 @@ describe('notification store', () => {
       requestedChannels: ['center'],
       dedupeKey: 'module-signal:OI:rule:BTC:2026-11-02'
     }, '2026-11-02T12:05:00.000Z')
-    expect(withoutBody.bodyKey).toBe('notification.aggregate.title')
+    expect(withoutBody.bodyKey).toBe('notification.test.body')
     expect(withoutBody.bodyParams).toEqual({ taskName: 'second-body' })
+  })
+})
+
+describe('逐通道投递结果必须读得回来（2026-12-11 引用回复找不回来源）', () => {
+  /**
+   * 真实事故：读者在手机上「引用回复」一条推送，模型手里只有「针对这个发帖」五个字。
+   * 查下来不是投递没写，而是**读盘时被归一化丢了**：`normalizeDelivery` 只重建
+   * `state/at/reason/messageId`，`channels[]`（里面才有 `providerMessageId`）每次启动都被抹掉。
+   *
+   * 所以这条按「`delivery.push` 的契约字段整体」判：写进去的每一项读回来都必须在。
+   */
+  const base = {
+    id: 'notification-push-1',
+    owner: 'product' as const,
+    sourceId: 'market-intelligence.analysis.conclusion',
+    eventTypeId: 'market-intelligence.analysis.conclusion',
+    rendered: { 'zh-CN': { title: '标题', body: '正文', reason: '理由' } },
+    channels: ['center', 'channel'],
+    state: 'unread' as const,
+    createdAt: '2026-12-10T21:44:00.000Z',
+    updatedAt: '2026-12-10T21:44:00.000Z',
+    occurrenceCount: 1,
+    severity: 'warning' as const,
+    priority: 'normal' as const
+  }
+
+  it('channels / providerMessageId / renderedText 与三个计数器，一次归一后都还在', () => {
+    const record = normalizeNotificationRecord({
+      ...base,
+      delivery: {
+        push: {
+          state: 'sent-accepted',
+          at: '2026-12-10T21:44:00.500Z',
+          messageId: 'attempt-1',
+          pushCount: 2,
+          highestSeverity: 'high',
+          lastPushedAt: '2026-12-10T21:44:00.500Z',
+          channels: [
+            {
+              channelId: 'channel-a',
+              channelName: 'test',
+              state: 'sent-accepted',
+              at: '2026-12-10T21:44:00.500Z',
+              attemptId: 'attempt-1',
+              providerMessageId: '1156',
+              renderedText: '寅虎 · 情绪交易所\n\n指数 62',
+              sourceAgentId: 'zodiac-tiger'
+            }
+          ]
+        }
+      }
+    })
+
+    const push = record?.delivery.push
+    expect(push?.channels).toHaveLength(1)
+    expect(push?.channels?.[0]).toMatchObject({
+      channelId: 'channel-a',
+      providerMessageId: '1156',
+      renderedText: '寅虎 · 情绪交易所\n\n指数 62',
+      sourceAgentId: 'zodiac-tiger'
+    })
+    expect(push?.pushCount).toBe(2)
+    expect(push?.highestSeverity).toBe('high')
+    expect(push?.lastPushedAt).toBe('2026-12-10T21:44:00.500Z')
+  })
+
+  it('认不出的那一行只丢那一行，其它通道照旧（一条坏行不许牵连整段）', () => {
+    const record = normalizeNotificationRecord({
+      ...base,
+      delivery: {
+        push: {
+          state: 'sent-accepted',
+          at: '2026-12-10T21:44:00.500Z',
+          channels: [
+            { channelId: 'channel-a', state: 'sent-accepted', at: '2026-12-10T21:44:00.500Z' },
+            { channelId: '', state: 'sent-accepted', at: '2026-12-10T21:44:00.500Z' },
+            { channelId: 'channel-c', state: 'not-a-state', at: '2026-12-10T21:44:00.500Z' },
+            { channelId: 'channel-d', state: 'failed', at: 'not-a-time' }
+          ]
+        }
+      }
+    })
+
+    expect(record?.delivery.push?.channels?.map((row) => row.channelId)).toEqual(['channel-a'])
+  })
+
+  it('老记录（没有 channels）仍按原样读回，不补空数组', () => {
+    const record = normalizeNotificationRecord({
+      ...base,
+      delivery: { push: { state: 'sent-accepted', at: '2026-12-05T00:00:00.000Z', messageId: 'a-1' } }
+    })
+    expect(record?.delivery.push?.channels).toBeUndefined()
+    expect(record?.delivery.push?.messageId).toBe('a-1')
   })
 })

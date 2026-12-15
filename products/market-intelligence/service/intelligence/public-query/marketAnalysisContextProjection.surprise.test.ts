@@ -97,5 +97,8 @@ it('adds exactly one surprise fact per released, comparable event, so the macro 
   const { facts } = project(events)
 
   expect(surpriseFacts(facts)).toHaveLength(events.length)
-  expect(facts).toHaveLength(events.length * 7)
+  // 每场 8 条：event-name / lifecycle-state / scheduled-date / importance / actual / consensus /
+  // surprise / （事件带 scheduledAt 时再加一条）。`importance` 是 2026-12-09 补的——
+  // 模型此前完全没有这一档，读者问「盯哪个时点」时只能写缺口。
+  expect(facts).toHaveLength(events.length * 8)
 })

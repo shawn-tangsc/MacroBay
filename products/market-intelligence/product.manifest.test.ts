@@ -112,7 +112,9 @@ describe('market-intelligence product manifest', () => {
     // `windowDays`，走 `registerIntelligencePublicQueryIpc.ts` 的 `querySentimentOptionsCard`，
     // 读已落库的恐惧贪婪点与期权偏斜点、算好分位与方向后返回卡片 section——不写任何 store。
     // 列表顺序跟着页面 import 顺序，`toEqual` 因此能同时钉住「谁进了白名单」和「有没有别人混进来」。
-    const approvedClients = ['../../shared/ipc/intelligenceSentimentOptionsCardClient', '../../shared/ipc/cellEnabledClient', '../../shared/ipc/crossAssetObservationClient', '../../shared/ipc/dashboardFeedStatusClient', '../../shared/ipc/macroMarketSnapshotClient', '../../shared/ipc/macroRatesSnapshotClient', '../../shared/ipc/marketDivergenceClient']
+    // `intelligenceMacroSeriesReadingsClient` 只有一个只读 `query`：按序列键与窗口读 FRED 日频收盘
+    // （信用利差 / 美元供给），读口自带 available / unavailable + 理由码，渲染层不补 0、不插值。
+    const approvedClients = ['../../shared/ipc/intelligenceSentimentOptionsCardClient', '../../shared/ipc/intelligenceMacroSeriesReadingsClient', '../../shared/ipc/cellEnabledClient', '../../shared/ipc/crossAssetObservationClient', '../../shared/ipc/dashboardFeedStatusClient', '../../shared/ipc/macroMarketSnapshotClient', '../../shared/ipc/macroRatesSnapshotClient', '../../shared/ipc/marketDivergenceClient']
 
     expect(page).toContain('AgentPortal')
     const imports = [...page.matchAll(/from\s+['"]([^'"]+)['"]/g)].map(match => match[1])

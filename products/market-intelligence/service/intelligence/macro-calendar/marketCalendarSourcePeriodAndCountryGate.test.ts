@@ -118,4 +118,56 @@ describe('期次按形状归一：按 rowid 两阶段，不按四元组拼串', 
     // 有值的一方不被空值盖掉。
     expect(JSON.parse(rows[0]!.values_json)).toEqual({ actual: '9.9' })
   })
+
+  /**
+   * **旧归档表是 27 列的老形状**（2026-12-15 真库）：归档表一直用
+   * `create table if not exists … as select * from 事件表 where 0` 建，旧迁移留下的那份是 27 列、
+   * 里面还有 2561 行原文；现表 39 列，于是 `insert … select *` 报
+   * 「27 columns but 39 values were supplied」，把整段启动 try 带停。
+   *
+   * 规矩是**不删数据**：形状不一致就把旧表改名留档，另建一张同形的；抄行一律按列名。
+   */
+  it('旧归档表列数与现表不一致：改名留档、另建同形表，原文一行不丢', () => {
+    const database = setup()
+    const insert = (periodKey: string, sourceEventId: string, values: string): void => {
+      database.prepare(`insert into mi_calendar_events
+        (country_code, metric_key, period_key, scheduled_date, first_scheduled_date, time_precision, status,
+         identity_kind, source_label, source_label_en, value_state, values_json, source_provider_id, source_event_id,
+         parser_version, observed_at, first_seen_at, event_type, release_count)
+        values ('US', 'US.CONSUMER_CREDIT.SA.CHANGE', ?, '2026-11-06', '2026-11-06', 'date', 'published',
+          'source', '', 'Changes in consumer credit (billions of dollars)(Sep)', 'present', ?,
+          '0xrouter', ?, 'v1', '2026-11-17T00:00:00.000Z', '2026-11-17T00:00:00.000Z', 'economic-indicator', 1)`)
+        .run(periodKey, values, sourceEventId)
+    }
+    // 旧迁移留下的归档表：少 12 列，里面有一条真数据（形状漂移的样子）。
+    database.exec(`create table mi_calendar_events__period_merge_dropped_v21 (
+      country_code text, metric_key text, period_key text, scheduled_date text, first_scheduled_date text,
+      scheduled_at text, time_precision text, row_kind text, status text, identity_kind text, source_label text,
+      series_id text, importance text, value_state text, values_json text, source_provider_id text,
+      source_event_id text, parser_version text, observed_at text, first_seen_at text, first_published_actual text,
+      first_published_previous text, data_observed_at text, event_type text, release_count integer,
+      release_dates_json text, missing_reason text)`)
+    database.prepare(`insert into mi_calendar_events__period_merge_dropped_v21
+      (country_code, metric_key, period_key) values ('US', 'OLD.ROW', '2020-01')`).run()
+    insert('2026-09', 'ok-1', '{"actual":"9.9"}')
+    insert('2026-11-06T13:30', 'stray-1', '{}')
+
+    const report = normalizeSourcePeriodsByShape(database)
+    expect(report.droppedRows).toBe(1)
+    // 老归档表一行没丢：改名留档，原文还在。
+    const legacy = database.prepare(`select name from sqlite_master
+      where type = 'table' and name like 'mi_calendar_events__period_merge_dropped_v21_legacy%'`).all() as
+      { name: string }[]
+    expect(legacy).toHaveLength(1)
+    expect(database.prepare(`select count(*) as n from "${legacy[0]!.name}" where metric_key = 'OLD.ROW'`).get())
+      .toEqual({ n: 1 })
+    // 新归档表与现表同形，本次被合并进来那一行在里面。
+    const columnCount = (table: string): number =>
+      (database.prepare(`pragma table_info(${table})`).all() as unknown[]).length
+    expect(columnCount('mi_calendar_events__period_merge_dropped_v21'))
+      .toBe(columnCount('mi_calendar_events'))
+    expect(database.prepare(`select count(*) as n from mi_calendar_events__period_merge_dropped_v21`).get())
+      .toEqual({ n: 1 })
+    database.close()
+  })
 })

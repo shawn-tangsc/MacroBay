@@ -5,7 +5,8 @@ import type { AgentFact } from '../../../contracts/marketAnalysisContracts'
 import type { EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
 import { buildAnalysisMessages } from '../analysis/analysisModelPrompt'
 import { isUsEquityTradingDay } from '../macro-calendar/tradingDayCalendar'
-import { analysisRowsPerAsset, projectCapital } from './marketAnalysisContextProjection'
+import { etfFlowPolicy } from '../../../contracts/etfFlows'
+import { analysisEtfCumulativeWindows, analysisRowsPerAsset, projectCapital } from './marketAnalysisContextProjection'
 
 const asOf = '2026-10-30T12:00:00.000Z'
 const at = (hoursAgo: number) => new Date(Date.parse(asOf) - hoursAgo * 3_600_000).toISOString()
@@ -62,6 +63,13 @@ const etfFacts = (facts: readonly AgentFact[], asset: string) =>
   facts.filter(fact => fact.metric === 'etf-net-flow-usd' && fact.subject === asset)
 
 describe('ETF daily flows in the analysis snapshot', () => {
+  it('adds the three-day window for the analysis only — the panel still draws five and twenty', () => {
+    expect([...analysisEtfCumulativeWindows]).toEqual([3, 5, 20])
+    // The panel's list is a separate name on purpose: a panel view change must not silently
+    // rewrite what the model reads, and this fact must not add a third column to the card.
+    expect([...etfFlowPolicy.cumulativeWindows]).toEqual([5, 20])
+  })
+
   it('projects only the newest trading days per asset', () => {
     const { facts } = project(snapshot())
     const btc = etfFacts(facts, 'BTC')
@@ -86,8 +94,9 @@ describe('ETF daily flows in the analysis snapshot', () => {
 
   it('counts what it projected, not how many rows the snapshot carried', () => {
     const { observations } = project(snapshot())
-    // Four stablecoin facts, five days on each of two assets, and one complete window on each.
-    expect(observations.capital?.factCount).toBe(4 + analysisRowsPerAsset * 2 + 2)
+    // Four stablecoin facts, five days on each of two assets, and two complete windows on each
+    // (3-day and 5-day; ten rows cannot fill twenty).
+    expect(observations.capital?.factCount).toBe(4 + analysisRowsPerAsset * 2 + 2 * 2)
   })
 
   it('publishes the complete cumulative windows, because the daily rows no longer carry the long view', () => {
@@ -95,7 +104,8 @@ describe('ETF daily flows in the analysis snapshot', () => {
     const cumulative = (asset: string, days: number) =>
       facts.filter(fact => fact.subject === asset && fact.metric === `etf-net-flow-${days}d-usd`)
 
-    // One to twenty (in millions) summed over five days is 90, over twenty days is 210.
+    // One to twenty (in millions): the last three are 57, five 90, twenty 210.
+    expect(cumulative('BTC', 3).map(fact => fact.value)).toEqual([57_000_000])
     expect(cumulative('BTC', 5).map(fact => fact.value)).toEqual([90_000_000])
     expect(cumulative('BTC', 20).map(fact => fact.value)).toEqual([210_000_000])
     expect(cumulative('ETH', 5)).toHaveLength(1)
@@ -147,8 +157,9 @@ function promptFor(facts: readonly AgentFact[]): string {
 }
 
 describe('the cumulative ETF facts reach the model prompt', () => {
-  it('names both windows in the prompt the model is handed', () => {
+  it('names every window in the prompt the model is handed', () => {
     const prompt = promptFor(project(snapshot(20)).facts)
+    expect(prompt).toContain('ETF 3 日累计净流入')
     expect(prompt).toContain('ETF 5 日累计净流入')
     expect(prompt).toContain('ETF 20 日累计净流入')
   })

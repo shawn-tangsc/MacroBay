@@ -1,6 +1,7 @@
 import { AgentChannelService } from './AgentChannelService'
 import { AgentService } from './AgentService'
 import { AgentSessionMessageService } from './AgentSessionMessageService'
+import { AgentSessionEventService } from './AgentSessionEventService'
 import { AgentSessionService } from './AgentSessionService'
 import { AgentTaskService } from './AgentTaskService'
 import { AgentTaskAutomationQueryService } from './AgentTaskAutomationQueryService'
@@ -39,6 +40,7 @@ export function createAgentPlatformServices(
     agents: new AgentService(store, options.queries),
     sessions: new AgentSessionService(store, options.queries),
     messages: new AgentSessionMessageService(store, options.queries),
+    sessionEvents: new AgentSessionEventService(store, options.queries ?? {}),
     workspaces: new AgentWorkspaceService(store, options.queries),
     channels: new AgentChannelService(store, taskCommands, options.queries),
     tasks: new AgentTaskService(store, taskCommands, options.queries),

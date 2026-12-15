@@ -41,7 +41,7 @@ export const calendarSnapshotEvidencePolicy = Object.freeze({
   // **新增建表迁移必须同步这一行**（2026-11-26 实际事故）：24 落了却没登记，`schema-invalid` 让
   // 这条路径的 30 条用例整片红；症状看着像「别人的红」，其实只要 `migrateMacroCalendarSchema`
   // 多跑一条 DDL 就会这样。改 schema 的人顺手改这里。
-  migrationVersions: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 22, 23, 24, 25, 26, 27, 28], hashPattern: /^[a-f0-9]{64}$/,
+  migrationVersions: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 22, 23, 24, 25, 26, 27, 28, 29], hashPattern: /^[a-f0-9]{64}$/,
   canonicalMarketProvider: '0xrouter', archiveMarketProvider: 'macro-calendar-0xrouter'
 })
 export type SnapshotFailureCode = 'schema-invalid' | 'evidence-invalid' | 'evidence-unresolved' | 'capacity' | 'path-invalid' | 'bundle-invalid' | 'incomplete' | 'io-failure'

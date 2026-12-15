@@ -202,7 +202,8 @@ describe('accessible names', () => {
   it('gives each label a role that can carry a name', () => {
     const markup = renderToStaticMarkup(scopedLang(
       createElement(CapitalConditionsPanel, { text: cardText(), state: state(plainRows) as never, onRefresh: () => undefined })))
-    expect((markup.match(/role="img"/g) ?? [])).toHaveLength(3)
+    // 只数图上的读数标签：卡头那颗警告灯也带 `role="img"`（那是另一条事实，不是图的标签）。
+    expect((markup.match(/data-flow-label="\d+"[^>]*role="img"/g) ?? [])).toHaveLength(3)
     expect(markup).toContain('role="img" aria-label="净流入 4.026 亿美元"')
   })
 
@@ -262,7 +263,7 @@ describe('daily values dialog', () => {
     expect(button.getAttribute('aria-haspopup')).toBe('dialog')
     expect(button.hasAttribute('aria-expanded')).toBe(false)
     expect(button.hasAttribute('aria-controls')).toBe(false)
-    expect(button.closest('header')).not.toBeNull()
+    expect(button.closest('.mi-capital-conditions__flow-head')).not.toBeNull()
     expect(document.querySelector('.mi-capital-conditions__daily-table')).toBeNull()
 
     await act(async () => clickLikeMouse(button))
@@ -323,7 +324,7 @@ describe('daily values dialog', () => {
     expect(button.tagName).toBe('BUTTON')
     expect(button.className).not.toContain('text-action')
     expect(button.getAttribute('aria-haspopup')).toBe('dialog')
-    expect(button.closest('header')).not.toBeNull()
+    expect(button.closest('.mi-capital-conditions__flow-head')).not.toBeNull()
     expect(button.textContent).toBe('查看逐日数据')
   })
 
@@ -368,7 +369,7 @@ describe('the explanation lives in the title info bubble', () => {
 
   it('names the info button for screen readers', () => {
     const container = mount()
-    const info = container.querySelector<HTMLButtonElement>('header button[aria-label]')
+    const info = container.querySelector<HTMLButtonElement>('.mi-capital-conditions__flow-title button[aria-label]')
     expect(info?.getAttribute('aria-label')).toBe(zhText.infoAria)
   })
 })

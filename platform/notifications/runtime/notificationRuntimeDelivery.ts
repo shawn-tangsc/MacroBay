@@ -115,10 +115,6 @@ export function createNotificationDelivery(input: NotificationDeliveryInput) {
         language: resolvedLanguage
       })
     }
-    // 「共 N 次」只在真的合并过时解析：单条记录不出现这句，否则读者会以为还有一条他没看到的。
-    const occurrenceLabel = record.occurrenceCount > 1
-      ? resolve('notification.occurrenceCount', { count: String(record.occurrenceCount) })
-      : null
     return {
       // 整条降级：标题没有可用句子时，正文也不许留半句。
       title: title ?? fallback,
@@ -126,7 +122,6 @@ export function createNotificationDelivery(input: NotificationDeliveryInput) {
       reason: title === null ? '' : (reason ?? ''),
       // 动作**不跟着文案走**：它是一条结构事实（点开去哪），文案缺了也不许把入口一起吞掉。
       actionLabels: resolveActionLabels(record, resolvedLanguage),
-      ...(occurrenceLabel === null ? {} : { occurrenceLabel }),
       ...(record.deeplink === undefined ? {} : { deeplink: record.deeplink })
     }
 
@@ -156,12 +151,43 @@ export function createNotificationDelivery(input: NotificationDeliveryInput) {
         if (present.length === 1) order.push(present[0]!)
       }
       if (!order.includes(language)) order.push(language)
-      const picked = order.map((candidate) => record.rendered?.[candidate]).find((entry) => entry !== undefined)
-
-      const blocked = picked !== undefined && [
-        picked.title, picked.body, picked.reason
-      ].some((text) => looksUnsendable(text))
-      if (picked === undefined || blocked) {
+      const pickedEntry = order
+        .map((candidate) => ({ candidate, entry: record.rendered?.[candidate] }))
+        .find((candidate) => candidate.entry !== undefined)
+      const picked = pickedEntry?.entry
+      /**
+       * **投递层零审查**（Chief 2026-12-07，用户把口径推到底）。这里只**记**，不**拦**：
+       * 未填占位符、整串像键、指向本条的动作句——三者都在组装端 fail-fast 挡住，
+       * 到了这里说明它已经是「内容源决定要发的东西」，投递层替它删内容等于让读者收到一句假话
+       * （「有一条新通知」）。诊断行仍然带上 `blockedBy`，让上游知道自己的文案病在哪。
+       */
+      const suspicionOf = (entry: { title: string; body: string; reason: string }): UnsendableReason | null => {
+        if ([entry.title, entry.body, entry.reason].every((text) => text.trim().length === 0)) return 'empty'
+        for (const text of [entry.title, entry.body, entry.reason]) {
+          const reason = unsendableReason(text)
+          if (reason !== null) return reason
+          if (findActionDirective(text) !== null) return 'action-directive'
+        }
+        return null
+      }
+      const blockedBy = picked === undefined ? null : suspicionOf(picked)
+      // 走手机的那一条：把「发给读者的是哪一份」钉在一行里（含挑中哪一版、可疑在哪）。
+      if (record.appliedLevels?.includes('channel') === true) {
+        input.diagnostics?.({
+          code: 'push-payload',
+          at: input.now(),
+          recordId: record.id,
+          eventTypeId: record.eventTypeId,
+          language,
+          source: picked === undefined ? 'fallback' : 'rendered',
+          ...(pickedEntry === undefined ? {} : { pickedLanguage: pickedEntry.candidate }),
+          ...(blockedBy === null ? {} : { blockedBy }),
+          titlePreview: (picked === undefined ? fallbackTitle : picked.title).slice(0, 40),
+          bodyPreview: (picked === undefined ? '' : picked.body).slice(0, 40)
+        })
+      }
+      // **只有「一份文案都拿不到」才降级**；有成品就照发，哪怕它可疑（诊断行已记）。
+      if (picked === undefined) {
         if (!reportedUnresolved.has(record.id)) {
           reportedUnresolved.add(record.id)
           input.diagnostics?.({
@@ -184,6 +210,8 @@ export function createNotificationDelivery(input: NotificationDeliveryInput) {
         title: picked.title,
         body: picked.body,
         reason: picked.reason,
+        // 生产者声明「这句只用于校验与留档」：照交、照记，只是不上屏。判据是声明，不是内容。
+        ...(picked.reasonKind === 'internal' ? { reasonInternal: true } : {}),
         actionLabels: resolveActionLabels(record, language),
         ...(record.deeplink === undefined ? {} : { deeplink: record.deeplink })
       }
@@ -377,14 +405,38 @@ export type NotificationDeliverySurface = ReturnType<typeof createNotificationDe
  * 这里不判断「该说哪句话」——那是源头的事；只判断这句话里有没有暴露我们的内部形状，
  * 或承诺一个当前表面做不到的动作。命中就整条按不可发处理（兜底句），**绝不替它改词**。
  */
-function looksUnsendable(text: string): boolean {
-  if (text.trim().length === 0) return true
+type UnsendableReason = 'empty' | 'placeholder' | 'key-only' | 'action-directive'
+
+/**
+ * **投递层是管道，不是内容审查**（Chief 2026-12-07 拍定，用户认可）。
+ *
+ * 只拦三类**明确的机器残留**，其余一律原样发出：
+ * 1. `empty`：整段没有任何内容（空串/纯空白）；
+ * 2. `placeholder`：含没填完的骨架 `{taskName}`；
+ * 3. `key-only`：**整串就是一个 i18n 键**——形如 `a.b.c`、无空格、无标点、无中文。
+ *
+ * 曾经有两条更宽的判据，都被这次现场证伪，已删：
+ * - 「出现 `a.b.c` 形态就算裸键，除非文中没有大写拉丁字母」——它本意是放过 URL 与品牌名，
+ *   结果**中文正文里的 `www.singstat.gov.sg` 把整条判死**（2026-12-07 日历播报），读者收到
+ *   「有一条新通知」。判据设计错误，不是内容错了。
+ * - 「指向本条通知的动作词」——手机上那句话是不是空承诺，由内容源负责；投递层替它删内容，
+ *   等于让一句本来能读的话消失。词表判定仍留给需要它的地方（`findActionDirective`），不在这里拦。
+ *
+ * 判成**可疑**时不再改写：原文照发，并在 `push-payload` 那行诊断里留 `blockedBy`。
+ * 只有真的三类残留才走兜底句；「有内容却替换成『有一条新通知』」是明确禁止的。
+ */
+function unsendableReason(text: string): UnsendableReason | null {
+  const trimmed = text.trim()
+  if (trimmed.length === 0) return 'empty'
   // 花括号占位符：`{taskName}` 这种没填完的骨架。
-  if (/\{\s*\w+\s*\}/u.test(text)) return true
-  // 裸键：`notification.event.…` / `ui.state.…` 这类 `a.b.c` 形态（点号分段、全小写）。
-  if (/\b[a-z][a-z0-9]*(?:[.-][a-z0-9]+){2,}\b/u.test(text) && !/\b[A-Z]/.test(text)) return true
-  // 指向本条通知的动作指令：判定只有一处（`findActionDirective`），这里不另立词表。
-  return findActionDirective(text) !== null
+  if (/\{\s*\w+\s*\}/u.test(trimmed)) return 'placeholder'
+  // 整串就是一个键：`notification.event.…`。带空格/标点/中文的句子不在此列（那是有内容的正文）。
+  if (/^[a-z][a-z0-9]*(?:[.-][a-z0-9]+){2,}$/u.test(trimmed)) return 'key-only'
+  return null
+}
+
+function looksUnsendable(text: string): boolean {
+  return unsendableReason(text) !== null
 }
 
 /**

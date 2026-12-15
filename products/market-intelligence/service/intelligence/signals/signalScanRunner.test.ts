@@ -90,4 +90,57 @@ describe('signal scan runner', () => {
       metadata: expect.objectContaining({ moduleId: 'open-interest', signalCount: 1 })
     }))
   })
+
+  it('hands the batch over after it is queued, so the escalation table can be marked', async () => {
+    const onSignalsQueued = vi.fn()
+    const run = createSignalScanRunner({
+      now: () => '2026-11-06T10:30:00.000Z',
+      querySignals: async () => [entry({ moduleId: 'news-sentiment', ruleId: 'body-missing', dedupeKey: 'item:item-1' })],
+      requestAnalysis: vi.fn(async () => ({ state: 'queued' as const, groupId: 'g', attemptLedgerId: 'l', jobRunId: 'j' })),
+      log: vi.fn(async () => undefined),
+      onSignalsQueued
+    })
+
+    await run()
+
+    expect(onSignalsQueued).toHaveBeenCalledTimes(1)
+    expect(onSignalsQueued.mock.calls[0]![0]).toMatchObject({
+      outcome: { state: 'queued' },
+      signals: [expect.objectContaining({ signal: expect.objectContaining({ dedupeKey: 'item:item-1' }) })]
+    })
+  })
+
+  it('does not hand a refused batch over: nothing was queued, so nothing may be marked', async () => {
+    const onSignalsQueued = vi.fn()
+    const run = createSignalScanRunner({
+      now: () => '2026-11-06T10:30:00.000Z',
+      querySignals: async () => [entry({ moduleId: 'news-sentiment', ruleId: 'body-missing', dedupeKey: 'item:item-1' })],
+      requestAnalysis: vi.fn(async () => { throw new Error('job runtime down') }),
+      log: vi.fn(async () => undefined),
+      onSignalsQueued
+    })
+
+    await run()
+
+    expect(onSignalsQueued).not.toHaveBeenCalled()
+  })
+
+  it('survives a throwing hand-off callback without losing the scan', async () => {
+    const log = vi.fn(async () => undefined)
+    const run = createSignalScanRunner({
+      now: () => '2026-11-06T10:30:00.000Z',
+      querySignals: async () => [entry()],
+      requestAnalysis: vi.fn(async () => ({ state: 'queued' as const, groupId: 'g', attemptLedgerId: 'l', jobRunId: 'j' })),
+      log,
+      onSignalsQueued: () => { throw new Error('store exploded') }
+    })
+
+    await run()
+
+    expect(log).toHaveBeenCalledWith(expect.objectContaining({
+      level: 'warn',
+      message: 'Market analysis signal scan: post-queue notification failed',
+      metadata: expect.objectContaining({ error: 'store exploded' })
+    }))
+  })
 })

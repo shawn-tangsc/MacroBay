@@ -9,10 +9,6 @@
  * 而 manifest 是启动早期的纯数据，不能被拖进去。
  */
 export const INTELLIGENCE_IPC_METHODS = Object.freeze({
-  getNewsPushOutletState: 'intelligence.getNewsPushOutletState',
-  setNewsPushOutletEnabled: 'intelligence.setNewsPushOutletEnabled',
-  getNewsPushThreshold: 'intelligence.getNewsPushThreshold',
-  saveNewsPushThreshold: 'intelligence.saveNewsPushThreshold',
   getCalendarReminderSettings: 'intelligence.getCalendarReminderSettings',
   setCalendarReminderSettings: 'intelligence.setCalendarReminderSettings',
   getTimeline: 'intelligence.getTimeline',
@@ -42,9 +38,9 @@ export const INTELLIGENCE_IPC_METHODS = Object.freeze({
   getWorkspaceTimeline: 'intelligence.getWorkspaceTimeline',
   getSentimentAggregates: 'intelligence.getSentimentAggregates',
   getNewsSentiment: 'intelligence.getNewsSentiment',
+  getNewsSentimentPatrol: 'intelligence.getNewsSentimentPatrol',
   getNewsSentimentItem: 'intelligence.getNewsSentimentItem',
   getNewsSentimentSettings: 'intelligence.getNewsSentimentSettings',
-  translateNewsSentimentBody: 'intelligence.translateNewsSentimentBody',
   rebuildNewsSentiment: 'intelligence.rebuildNewsSentiment',
   rescoreNewsSentiment: 'intelligence.rescoreNewsSentiment',
   saveNewsSentimentSettings: 'intelligence.saveNewsSentimentSettings',

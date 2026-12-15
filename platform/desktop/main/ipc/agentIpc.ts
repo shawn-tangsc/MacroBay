@@ -95,6 +95,28 @@ ipcMain.handle(
       (query as Parameters<typeof agentIpcHandlers.listSessionMessages>[1]) ?? {}
     )
 )
+// 过程账本三个只读口。读不到时返回的是具名原因（ok:false + reason），不抛、不折成空数组。
+ipcMain.handle(
+  IpcChannels.agentsListSessionEvents,
+  (_event: IpcMainInvokeEvent, sessionId: string, query?: unknown) =>
+    agentIpcHandlers.listSessionEvents(
+      sessionId,
+      (query as Parameters<typeof agentIpcHandlers.listSessionEvents>[1]) ?? undefined
+    )
+)
+ipcMain.handle(
+  IpcChannels.agentsListSessionEventsBySeqRange,
+  (_event: IpcMainInvokeEvent, sessionId: string, query?: unknown) =>
+    agentIpcHandlers.listSessionEventsBySeqRange(
+      sessionId,
+      (query as Parameters<typeof agentIpcHandlers.listSessionEventsBySeqRange>[1]) ?? undefined
+    )
+)
+ipcMain.handle(
+  IpcChannels.agentsListSessionEventEpochs,
+  (_event: IpcMainInvokeEvent, sessionId: string) =>
+    agentIpcHandlers.listSessionEventEpochs(sessionId)
+)
 ipcMain.handle(IpcChannels.agentsCreateSession, async (_event: IpcMainInvokeEvent, input: unknown) => {
   const previousState = await getState()
   const created = await agentIpcHandlers.createSession(input as Parameters<typeof agentIpcHandlers.createSession>[0])

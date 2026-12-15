@@ -1,5 +1,4 @@
 import type { StructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
-import type { AnalysisIoStore } from '../store/marketAnalysisIoStore'
 import type { StructuredModelTaskResult } from '@platform/ai/invocation/structuredModelInvocationTypes'
 import {
   MARKET_ANALYSIS_ERROR_CODES,
@@ -10,13 +9,14 @@ import {
   type TimelineEntry
 } from '../../../contracts/marketAnalysisContracts'
 import { analysisProfileTexts } from '../../../contracts/analysisProfileTexts'
+import { mapInvocationError, marketAnalysisInvocationPolicy } from './analysisInvocationPolicy'
 import { resolveAnalysisProfileForTrigger } from '../../../contracts/analysisProfiles'
+import { identityRuleForCheck, newsIdentityRejectionOf, newsIdentityRuleOf, settleNewsIdentity, withIdentityInParagraphs, withNewsIdentityLine } from './analysisNewsIdentityRule'
+import { defaultPushDiagnostic } from './analysisPushDiagnostics'
+import { withFearGreedWork } from './analysisFearGreedWork'
 import { resolveAnalysisRunFailureDetail } from './analysisFailureDetail'
 import { ensureAnalysisRunSession } from './analysisRunSessionEnsure'
-import { resolveTriggerFocus, type TriggerFocus } from './analysisTriggerFocus'
 import type { AnalysisManualFailure } from './analysisManualFailureNotifier'
-import { analysisRunLineOf, analysisTriggerSourcePolicy, isGateExempt } from './analysisTriggerSourcePolicy'
-import { analysisRunOutcomesOf, decideAnalysisFailureNotice, type AnalysisFailureNoticeDecision } from './analysisFailureNotices'
 import { analysisUpstreamRetryPolicy, decideUpstreamRetry, waitForRetry } from './analysisUpstreamRetry'
 import { formatUnsafeOutputRedaction } from './analysisOutputValidator'
 import type { AnalysisSessionInput } from './analysisModelPrompt'
@@ -25,189 +25,56 @@ import { sessionBriefForTriggerKey } from './analysisSessionContext'
 import { slotInstantAtOrBefore } from './analysisSlotCoverage'
 import type { SignificanceSignal } from './significanceChangeMatcher'
 import { frozenEvidenceForRun } from './analysisFrozenEvidence'
-import { repairableRejection, repairMessage } from './analysisModelRepair'
+import { repairMessage } from './analysisModelRepair'
 import { resolveAnalysisNewsAnchor } from './analysisNewsAnchor'
+import { resolveModelForRunGate } from './analysisRunModelResolution'
+import { createRunTermination, type AnalysisOrchestratorResult } from './analysisRunTermination'
+import { beginRunActivity, beatRun, endRunActivity } from './analysisActivity'
+import { logRulesNotApplicable, persistRunWithDiagnostics } from './analysisRunDiagnostics'
+import type { AnalysisFailureNoticeDecision } from './analysisFailureNotices'
+import type { AnalysisOrchestratorRepository } from './analysisOrchestratorRepository'
+import { dshAnalysisAuthorFor } from './analysisDshAuthors'
+import { dshAnalysisRoleForTrigger } from '../../../contracts/analysisDshRoles'
+import { buildSessionOpenActionMessages } from './analysisSessionPlanPrompt'
+import { runSessionPlanRound, sessionPlanGap } from './analysisSessionPlanRound'
+import { previousSessionOf } from './analysisPreviousSession'
+import { dialogueFailureCodeOf, dialogueFailureDetailCodeOf, runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from './analysisSessionDialogueExecution'
+import { completeAnalysisCall, completeSessionPlanCall } from './analysisIoCallCompletion'
+import { dialogueRecordOf } from './analysisSessionDialogueRecord'
+import { newsRoundsWiringOf } from './analysisNewsRoundsWiring'
+import { newsRoundsFailureCodeOf, newsRoundsInvocationWithIo } from './analysisNewsRoundsIo'
+import { dialogueTriggerInputsOf } from './analysisDialogueTriggerInputs'
+import { sessionProfileIdForRun, sessionProfileOf } from './analysisSessionProfiles'
+import { analysisContentRules, appendContentNotesToDataGaps } from './analysisContentNotes'
+import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 
-type Repository = Readonly<{
-  getRun: (id: string) => AnalysisRun | undefined
-  /** 每次模型调用一行的原文存档：提示词在调用之前落盘，回答在回来后回填。 */
-  analysisIo?: AnalysisIoStore
-  /** The recent runs, for the failure-notice decision. Absent in narrow test doubles. */
-  listRuns?: () => readonly AnalysisRun[]
-  /** 断流重试的当日额度与占用；缺席时（窄测试替身）就不重试。 */
-  retry?: Readonly<{
-    usedOn: (triggerKey: string, nowIso: string) => string | null
-    claim: (runId: string, nowIso: string) => boolean
-    record: (runId: string, result: 'succeeded' | 'failed' | 'cancelled') => void
-  }>
-  getSnapshot?: (id: string) => EvidenceSnapshot | undefined
-  listSnapshots?: (eventGroupId: string) => readonly EvidenceSnapshot[]
-  getEventGroup: (id: string) => { id: string; currentSummaryId: string | null } | undefined
-  getSummary?: (id: string) => { version: number } | undefined
-  /** 这次运行为什么跑（判定行的原因码）：自动结论推送按它决定要不要进判定。 */
-  triggerReasonOf?: (runId: string) => string | undefined
-  /**
-   * 这次运行对应的账本行（`change_hash` + 原因码）：舆情档要用它取触发那条新闻的锚点。
-   * 没有行回答 `undefined`，**读失败向上抛**——两者在调用方是两种结果。
-   */
-  triggerOf?: (runId: string) => Readonly<{ changeHash: string; reasonCode: string }> | undefined
-  claimRun: (id: string, startedAt: string) => boolean
-  updateRunStatus: (input: { id: string; status: AnalysisRun['status']; completedAt?: string; failureCode?: string; failureDetailCode?: string }) => boolean
-  commitSuccessfulAnalysis: (input: {
-    runId: string; summary: AnalysisSummary; predictions: readonly Prediction[]; timeline?: TimelineEntry; recordGroupPointer?: boolean
-  }) => void
-  /** 新闻线算记录版本用；市场线走组指针。 */
-  latestSummaryVersion?: (eventGroupId: string) => number
-}>
+import type { AnalysisOrchestratorDeps } from './analysisOrchestratorDeps'
 
 type InvocationResult = StructuredModelTaskResult<unknown>
 
-// The market snapshot can contain a bounded historical ETF/funding window. The
-// owner of this policy keeps the model and job budgets aligned with that input
-// size; changing either value requires updating the corresponding regression
-// tests and job policy.
-//
-// The budget has to cover the *whole* answer, not the first token: the call is one non-streamed
-// request that must return the complete structured JSON (see `requestOpenAiCompatibleChatCompletion`).
-// At 120s a reasoning model that spends a minute thinking and then emits the schema had no room to
-// finish, and every such run was published as `analysis-timeout`. Four minutes covers a thinking
-// model on this input size while still ending a genuinely hung connection; a real timeout still
-// surfaces, it just no longer arrives before the model could have answered.
-/**
- * 冷启动时「这次运行该用哪个模型」的解析边界。
- *
- * 运行行入队时本该带着模型（`modelProviderId` / `modelId`），但启动恢复补排的运行是旧行，
- * 没有这两个字段。调用前必须把它们解析出来；解析不到就**不发调用**——退回「第一个可用供应商」
- * 会把读者没选的模型叫起来（本机冷启动就是这样落到 Silicon 的 401 上，界面再把它说成「检查连接」）。
- *
- * 第一次解析为空时等一小会儿再问一次就够了：模型选择读的是本地设置，不存在慢网络，
- * `retryDelayMs` 不是网络兜底，只是覆盖「刚启动、第一次读还没回来」这一个窗口。
- */
-export const analysisModelResolutionPolicy = Object.freeze({
-  attempts: 2,
-  retryDelayMs: 250
-})
+export { analysisModelResolutionPolicy, marketAnalysisInvocationPolicy } from './analysisInvocationPolicy'
 
-export const marketAnalysisInvocationPolicy = Object.freeze({
-  modelTimeoutMs: 240_000,
-  /**
-   * One immediate repair attempt after a contract rejection, inside the same run.
-   *
-   * A reply outside the schema is usually a sampling accident, not a broken prompt: the same
-   * reader pressed the button again and the second answer was published. Re-asking in place keeps
-   * the frozen snapshot and the run row, and the reader never sees a failure they have to act on.
-   * The enclosing job budget (`marketAnalysisJobPolicy.runTimeoutMs`) must cover both attempts.
-   */
-  maxModelAttempts: 2
-})
+export type { AnalysisOrchestratorResult } from './analysisRunTermination'
 
-export type AnalysisOrchestratorResult = Readonly<{
-  status: 'succeeded' | 'failed' | 'invalid-output' | 'cancelled'
-  errorCode?: string
-}>
-
-/**
- * 结论推送留痕的默认出口。
- *
- * 用 console 的 `MI_*` marker 与本文件既有诊断（`MI_ANALYSIS_STORAGE_FAILED` 等）保持同一形态。
- */
-export function defaultPushDiagnostic(entry: Readonly<{ marker: string; runId: string; stage: string; reason?: string; error?: string }>): void {
-  console.log(JSON.stringify(entry))
-}
-
-export function createAnalysisOrchestrator(deps: Readonly<{
-  repository: Repository
-  structuredModelInvocation: Pick<StructuredModelInvocationService, 'invoke'>
-  now: () => string
-  /** 读者时区：本次运行服务的开盘按它换算。 */
-  timeZone: () => string
-  idFactory: () => string
-  /**
-   * 正文语言在**提交时**读取：读者切换语言后，后续运行按新语言写，已发布结论保持原样。
-   * 缺省（headless / 测试）按契约原语言处理。
-   */
-  getLanguage?: () => Promise<import('@platform/settings/schema/appSettings').AppLanguage>
-  /**
-   * 0′ notice for a failure the reader asked for.
-   *
-   * The reader pressed the button and is watching: this attempt always gets an answer. Only the
-   * attempt itself is notified (dedupe key is the run id), and a submission that fails must not
-   * change the run's outcome — the notifier swallows its own errors.
-   */
-  notifyManualFailure?: (input: Omit<AnalysisManualFailure, 'language'>) => Promise<void>
-  /**
-   * The three throttled notices (repeated failure / abandoned / recovered). Optional so the tests and
-   * any caller without the notification runtime keep working; the decision itself lives in
-   * `analysisFailureNotices`, not here.
-   */
-  notifyAnalysisNotice?: (input: Readonly<{ decision: AnalysisFailureNoticeDecision; occurredAt: string }>) => Promise<void>
-  /**
-   * One conversation per run, created once the run is claimed and before the first model call — so a
-   * run that fails still has a conversation the reader can open to find the archived prompt.
-   */
-  ensureRunSession?: (input: Readonly<{ runId: string; queuedAt: string }>) => Promise<string | undefined>
-  /** The summary, appended after the run published. Never the prompt or the model's answer. */
-  appendRunSummary?: (input: Readonly<{ runId: string; summary: string }>) => Promise<void>
-  /**
-   * N12：分析结论推送。**只在信号唤起的那一次**提交（手动、日报那次都不发），且只有一个提交点——
-   * 成功写入记录之后。判定与请求构造在 `analysisConclusionNotifier`，这里只负责"什么时候"。
-   */
-  notifyAnalysisConclusion?: (notice: import('./analysisConclusionNotifier').AnalysisConclusionNotice) => Promise<void>
-  /** 结论推送的留痕出口；缺省写 `MI_ANALYSIS_CONCLUSION_PUSH_*` marker（见 `defaultPushDiagnostic`）。 */
-  logPushDiagnostic?: (entry: Readonly<{ marker: string; runId: string; stage: string; reason?: string; error?: string }>) => void
-  /**
-   * 触发这次运行的信号长什么样（方向与它带的事实）；读不出来就返回空对象——
-   * 没有证据说"反了"，推送只会进中心，不叫醒手机。
-   */
-  /**
-   * 启动窗口的就绪门：启动引导阶段探一次 provider 的 `/models`，启动窗口内排队的运行等这一个
-   * 标记，不各自探测。只有启动引导装配时注入；缺席（headless / 窄测试）就不等待。
-   * **只覆盖启动窗口**，不是网络抖动的通用兜底——门一旦结算（ready / 超时）就不再阻塞。
-   */
-  networkReadiness?: Readonly<{ wait: () => Promise<'ready' | 'not-ready'> }>
-  /**
-   * 运行行没带模型（启动恢复补排的旧行）时，调用前解析出「读者选的那个模型」。
-   *
-   * 只有产品装配时注入：缺席（headless / 窄测试）保留旧行为——按平台默认模型调用，因为没有
-   * 读者可问。注入了就**必须**解析出结果才允许调用；解析不出来落 `analysis-provider-not-ready`，
-   * 不许把读者没选的供应商叫起来。
-   */
-  resolveAnalysisModel?: () => Promise<Readonly<{ providerId: string; modelId: string }> | null>
-  /**
-   * 调用前把打算用的模型写回运行行：失败的那次也要留得下「用的是谁」。
-   * 返回是否真的写入了（并发/已终态时可能不写）。
-   */
-  recordRunModel?: (id: string, model: Readonly<{ providerId: string; modelId: string }>) => boolean
-}>): Readonly<{ run: (input: { analysisRunId: string; signal?: AbortSignal; significanceSignals?: readonly unknown[] }) => Promise<AnalysisOrchestratorResult> }> {
-  /**
-   * The model this run will call, resolved **before** the call: the run row's snapshot first, then
-   * (for runs queued without one) the reader's selection, with one bounded retry.
-   * `null` means "nothing usable": the caller must not invoke.
-   */
-  async function resolveModelForRun(
-    runRecord: AnalysisRun
-  ): Promise<Readonly<{ providerId: string; modelId: string }> | null> {
-    if (runRecord.modelProviderId && runRecord.modelId) {
-      return { providerId: runRecord.modelProviderId, modelId: runRecord.modelId }
-    }
-    if (!deps.resolveAnalysisModel) return null
-    for (let attempt = 1; attempt <= analysisModelResolutionPolicy.attempts; attempt += 1) {
-      try {
-        const resolved = await deps.resolveAnalysisModel()
-        if (resolved?.providerId && resolved.modelId) return resolved
-      } catch {
-        // 读设置失败与「还没选」一样都再问一次；两次都拿不到就判未就绪，不拿默认供应商顶上。
-      }
-      if (attempt < analysisModelResolutionPolicy.attempts) {
-        await new Promise<void>(resolve => setTimeout(resolve, analysisModelResolutionPolicy.retryDelayMs))
-      }
-    }
-    return null
+export function createAnalysisOrchestrator(deps: Readonly<AnalysisOrchestratorDeps>): Readonly<{ run: (input: { analysisRunId: string; signal?: AbortSignal; significanceSignals?: readonly unknown[] }) => Promise<AnalysisOrchestratorResult> }> {
+  // 收尾那三段（取消 / 失败 / 至多一条通知）在 `analysisRunTermination`：它们只碰运行行与通知出口。
+  const { cancel: terminateCancel, fail: terminateFail, announceRunOutcome } = createRunTermination({
+    repository: deps.repository,
+    now: deps.now,
+    ...(deps.notifyManualFailure === undefined ? {} : { notifyManualFailure: deps.notifyManualFailure }),
+    ...(deps.notifyAnalysisNotice === undefined ? {} : { notifyAnalysisNotice: deps.notifyAnalysisNotice })
+  })
+  // 失败/取消也是一次结束：日志行写完之后，活动条里那一条必须跟着消失，不许残留。
+  const cancel = (id: string) => { endRunActivity(id); return terminateCancel(id) }
+  const fail = (id: string, status: 'failed' | 'invalid-output', errorCode: string, failureDetailCode?: string) => {
+    endRunActivity(id)
+    return terminateFail(id, status, errorCode, failureDetailCode)
   }
 
   async function run(input: { analysisRunId: string; signal?: AbortSignal; significanceSignals?: readonly unknown[] }): Promise<AnalysisOrchestratorResult> {
     const runRecord = deps.repository.getRun(input.analysisRunId)
     if (!runRecord || !deps.repository.claimRun(runRecord.id, deps.now())) return { status: 'failed', errorCode: 'analysis-run-not-available' }
+    beginRunActivity(runRecord)
     // 会话在「认领成功、还没调模型」之间建：失败那次也要有会话，否则最需要查原文的那种恰好没有。
     // 建会话失败不影响这次分析——它是记录的附加物，不是分析的前提。
     // 建不出来不许静默（F1 / 架构师条件）：端口缺失、窄查抛错、create 失败都留一条 marker。
@@ -228,19 +95,15 @@ export function createAnalysisOrchestrator(deps: Readonly<{
         return fail(runRecord.id, 'failed', MARKET_ANALYSIS_ERROR_CODES.providerError, 'network-not-ready')
       }
     }
-    // 调用前必须有模型：运行行没带（启动恢复补排的旧行）就从设置里解析一次，解析不到就不发调用。
-    const runModel = await resolveModelForRun(runRecord)
-    if (!runModel) {
-      // 只有注入了解析器（产品装配）才把「解析不出来」当成失败；headless/窄测试没有读者可问，
-      // 继续按平台默认模型调用，这是文档写明的缺省而不是放行。
-      if (deps.resolveAnalysisModel) {
-        return fail(runRecord.id, 'failed', MARKET_ANALYSIS_ERROR_CODES.providerNotReady, 'model-not-selected')
-      }
-    } else if (runRecord.modelProviderId !== runModel.providerId || runRecord.modelId !== runModel.modelId) {
-      deps.recordRunModel?.(runRecord.id, runModel)
-    }
+    // 调用前必须有模型，而且**不许是本地/内网模型**（两个出口在 `resolveModelForRunGate` 一处：
+    // 解析不出来 vs 解析出来但不许用，各写一遍就会长出两套说法）。
+    const gate = await resolveModelForRunGate(deps, runRecord)
+    if (gate.state === 'refused') return fail(runRecord.id, 'failed', gate.code, gate.detail)
+    const runModel = gate.model
+    if (runModel && (runRecord.modelProviderId !== runModel.providerId || runRecord.modelId !== runModel.modelId)) deps.recordRunModel?.(runRecord.id, runModel)
 
     // 冻结证据的构造（快照哈希、可用事实、变更摘要里的数、语言）在 `analysisFrozenEvidence` 一处。
+    beatRun(runRecord.id, 'preparing')
     const frozen = await frozenEvidenceForRun({
       run: runRecord,
       repository: deps.repository,
@@ -271,7 +134,30 @@ export function createAnalysisOrchestrator(deps: Readonly<{
       return fail(runRecord.id, 'failed', MARKET_ANALYSIS_ERROR_CODES.triggerLedgerUnreadable, 'trigger-ledger-unreadable')
     }
     const newsAnchor = anchorResolution.anchor
+    // 舆情档：把「哪条新闻」一起带进提示词与校验（用户 2026-12-02 连问三次的那件事）。
+    // 身份读侧解析（账本 story 键 → itemId → 新闻文档），与详情那行同一份数据，不做第二份。
+    const triggeredNews = newsAnchor?.state === 'anchor'
+      ? deps.readTriggeredNews?.(newsAnchor.itemId)
+      : undefined
 
+    // 盘口走**两轮**：第一轮只写判断，第二轮专门补两段动作（用户 2026-12-06）。第一轮的校验
+    // 因此不要求 sessionPlan，合并后由编排器统一判定。
+    // 盘口档的判据**只有一处**（`analysisDshRoles`）：三条 schedule.* 与「无模块的 manual」
+    // 同属这一档；作者路由与这里读同一个函数，才不会两处漂（2026-12-06 17:52 那条就是这里漏了 manual）。
+    const dshRole = dshAnalysisRoleForTrigger(runRecord.triggerKey, runRecord.moduleId ?? null)
+    const isSessionOpenRun = dshRole?.zodiacKey === 'scheduledOpen'
+    /** 辰龙档（日历发布解读，含美债利率）：同一套多轮问答，问题与四段标题是发布解读那套。 */
+    // 丑牛（`calendarBroadcast`）是 2026-12-10 之后日历发布解读的写作者；`macro-calendar` 是它的旧名，
+    // 两处都认，否则日历发布/美债利率那几档认不出「发布解读」这一支（账本触发证据也就不再注入题面）。
+    const isCalendarEventRun = dshRole?.zodiacKey === 'macro-calendar' || dshRole?.zodiacKey === 'calendarBroadcast'
+    // 按触发键先认档、认不出再按生肖（`sessionProfileIdForRun`，2026-12-10 曲线路径那笔起，
+    // 2026-12-13 周档并入同一处）：曲线/路径触发没有「这场发布」；周档跑在同一只子鼠名下，
+    // 只看生肖会拿到盘中那六个问题（问「这一拍谁在动」）。
+    const sessionProfileId = sessionProfileIdForRun({
+      triggerKey: runRecord.triggerKey,
+      zodiacKey: dshRole?.zodiacKey
+    })
+    const isDialogueRun = sessionProfileId !== undefined
     const lineContext: AnalysisLineContext = {
       timeZone: deps.timeZone(),
       ...(proseLanguage === undefined ? {} : { proseLanguage }),
@@ -280,23 +166,140 @@ export function createAnalysisOrchestrator(deps: Readonly<{
       trigger: {
         ...(runRecord.moduleId === undefined ? {} : { moduleId: runRecord.moduleId }),
         triggerKey: runRecord.triggerKey,
-        ...(runRecord.triggerEventKey === undefined ? {} : { triggerEventKey: runRecord.triggerEventKey })
+        ...(runRecord.triggerEventKey === undefined ? {} : { triggerEventKey: runRecord.triggerEventKey }),
+        // 两段动作不由第一轮负责：盘口走两轮（第二轮）或五问（Q4）；
+        // 其它档根本没有这一段。所以这里恒为 false——写成 `!isSessionOpenRun` 是反的。
+        requireSessionPlan: false
       },
-      ...(newsAnchor === undefined ? {} : { newsAnchor })
+      ...(newsAnchor === undefined ? {} : { newsAnchor }),
+      ...(triggeredNews === undefined ? {} : { triggeredNews })
     }
-    let messages = line.buildMessages({ ...withChange, facts }, (input.significanceSignals ?? []) as readonly SignificanceSignal[], session, lineContext)
+    // 舆情档：那条新闻的身份（代码拼好的一句）与五段顺序进系统规则；其余八档一行不加。
+    const newsRule = newsIdentityRuleOf(withChange.facts ?? [], deps.timeZone(), proseLanguage ?? 'zh-CN')
+    const lineMessages = line.buildMessages({ ...withChange, facts }, (input.significanceSignals ?? []) as readonly SignificanceSignal[], session, {
+      ...lineContext,
+      ...(newsRule === undefined ? {} : { systemRules: [newsRule.rule], changeRule: newsRule.changeRule })
+    })
+    // 誰写这一次：DSH 生肖 bot 时，消息改成「任务 + 冻结核据 + 输出契约」——**不带产品侧人设与导读**
+    // （人设归 bot 的 SKILL.md，用户 2026-12-06）。产品侧作者仍用原来那份完整提示词。
+    const authorInvocation = deps.authorInvocationFor?.(runRecord) ?? dshAnalysisAuthorFor(runRecord)
+    const dshMessages = (authorInvocation as { buildMessages?: (input: unknown) => readonly StructuredModelMessage[] } | undefined)?.buildMessages
+    const role = dshAnalysisRoleForTrigger(runRecord.triggerKey, runRecord.moduleId ?? null)
+    const slot = /^schedule\.(asia|europe|us)\.open$/u.exec(runRecord.triggerKey)?.[1]
+    let messages: StructuredModelMessage[] = dshMessages === undefined
+      ? lineMessages
+      : [...dshMessages({
+        task: {
+          role: role?.zodiacKey ?? 'unknown',
+          ...(slot === undefined ? {} : { slot }),
+          asOf: withChange.asOf,
+          ...(withChange.dataCutoff === undefined ? {} : { dataCutoff: withChange.dataCutoff }),
+          language: proseLanguage ?? 'zh-CN',
+          // 观测时刻的展示串按读者时区（与校验同一个格式化函数）。
+          timeZone: deps.timeZone(),
+          trigger: runRecord.triggerKey
+        },
+        facts: withChange.facts ?? [],
+        evidenceRefs: withChange.evidenceRefs ?? [],
+        ...(newsRule === undefined ? {} : { taskRules: [newsRule.rule] }),
+        ...(isSessionOpenRun && deps.repository.listRuns !== undefined && deps.repository.getSnapshot !== undefined
+          ? (() => {
+            const previous = previousSessionOf(
+              { id: runRecord.id, triggerKey: runRecord.triggerKey, queuedAt: runRecord.queuedAt, moduleId: runRecord.moduleId ?? null },
+              deps.repository.listRuns!(),
+              (id) => { const snap = deps.repository.getSnapshot!(id); return snap === undefined ? undefined : { asOf: snap.asOf, facts: snap.facts.map(f => ({ metric: f.metric, value: f.value, unit: f.unit, observedAt: f.observedAt })) } }
+            )
+            return previous === undefined ? {} : { previousSession: previous }
+          })()
+          : {})
+      })]
     let invocation: InvocationResult | undefined
     let validated: AnalysisLineValidationResult | undefined
+    /** 盘口档走五问（用户 17:3x）：这一轮不再要一份大 JSON。 */
+    let dialogueUsed = false
+    // 新闻线走四轮问答（用户 2026-12-09）：判据在 `newsInterpretationRoundsRun`，这里只接线。
+    // 接线前把作者包一层：每一问先落一行 io、再打一条逐问日志（2026-12-11，见 `analysisNewsRoundsIo`）。
+    // 时效线要「评分阶段判出的事件类」（用户 2026-12-14）：读不到就当未知，走默认 72 小时、不猜类别。
+    const newsTriggerItemId = (withChange as { trigger?: { itemId?: string } }).trigger?.itemId
+    const newsEventKind = newsTriggerItemId === undefined ? undefined : deps.newsEventKindOf?.(newsTriggerItemId)
+    const newsRounds = await newsRoundsWiringOf({ run: runRecord, authorInvocation: newsRoundsInvocationWithIo(authorInvocation, { runId: runRecord.id, ...(deps.repository.analysisIo === undefined ? {} : { io: deps.repository.analysisIo }), model, timeoutMs: marketAnalysisInvocationPolicy.modelTimeoutMs }), snapshot: withChange as never, ...(proseLanguage === undefined ? {} : { proseLanguage }), ...(deps.readingHistory === undefined ? {} : { readingHistory: deps.readingHistory }), ...(newsEventKind === undefined ? {} : { eventKind: newsEventKind }), timeoutMs: marketAnalysisInvocationPolicy.modelTimeoutMs, ...(signal === undefined ? {} : { signal }) })
+    let newsRoundsUsed = false
+    if (newsRounds !== undefined) {
+      if (!newsRounds.ok) return fail(runRecord.id, 'failed', newsRoundsFailureCodeOf(newsRounds.errorCode), newsRounds.detailCode ?? newsRounds.errorCode)
+      validated = { ok: true, value: newsRounds.body as never, paragraphs: newsRounds.paragraphs, redactions: [], notApplicable: [], ...(newsRounds.audienceText === undefined ? {} : { audienceText: newsRounds.audienceText }) }
+      invocation = { ok: true, output: newsRounds.body as never, providerId: 'dsh', modelId: 'news-rounds', trace: { taskId: runRecord.id, durationMs: 0 } }
+      newsRoundsUsed = true
+      dialogueUsed = true // 已有输出：跳过下面那次结构化调用与修复轮（与盘口同一条）。
+    }
+    if (!newsRoundsUsed && deps.sessionDialogue === true && isDialogueRun) {
+      const profile = sessionProfileOf(sessionProfileId)
+      const invoking = authorInvocation ?? deps.structuredModelInvocation
+      // 散文调用：`invoke` 会按 JSON 解析，Q1–Q3 的人话会变成 invalid-json（2026-12-06 真机）。
+      const textInvoker = (invoking as { invokeText?: SessionDialogueExecutionInput['invokeText'] }).invokeText
+      // 五问自己的细节（切片渲染、每问落 io、日志）在 `analysisSessionDialogueExecution`；
+      // 这里只决定「这一档走哪条路」和拿回来的四段怎么落到记录里。
+      // 触发输入（账本证据 / 手动读数对照 / 无）的判据只在 `analysisDialogueTriggerInputs` 一处。
+      const triggerInputs = dialogueTriggerInputsOf(deps.repository, runRecord, isCalendarEventRun, profile.triggerBrief === true)
+      const dialogue = await runSessionOpenDialogueForRun({
+        runId: runRecord.id,
+        asOf: withChange.asOf,
+        facts: (withChange.facts ?? []) as never,
+        evidenceRefs: withChange.evidenceRefs ?? [],
+        language: proseLanguage ?? 'zh-CN',
+        profile, timeZone: deps.timeZone,
+        ...triggerInputs,
+        ...(textInvoker === undefined ? {} : { invokeText: textInvoker }),
+        ...(deps.repository.analysisIo === undefined ? {} : { io: deps.repository.analysisIo }),
+        ...(runModel === undefined || runModel === null ? {} : { model: { providerId: runModel.providerId ?? null, modelId: runModel.modelId ?? null } }),
+        signal,
+        now: deps.now
+      })
+      // 对话路径要先署名再分支：失败也照样是这只 bot 写的，否则失败行永远「没记录是谁写的」。
+      if (dialogue.authorBotId !== undefined) deps.recordRunAuthor?.(runRecord.id, dialogue.authorBotId)
+      if (dialogue.kind !== 'ok') {
+        // 原因码按事实给（超时就是超时），不一律算成「格式不对」；detail 记哪一问、什么原因、哪个数。
+        return fail(runRecord.id, 'failed', dialogueFailureCodeOf(dialogue.reason), dialogueFailureDetailCodeOf(dialogue))
+      }
+      // 映射成记录（结论三段 + 四段人话）在 `analysisSessionDialogueRecord`：两档形状不同，
+      // 编排器只取结果，不在这里判断「哪一段该并进哪一段」。
+      const { value } = dialogueRecordOf({ dialogue, profile: sessionProfileOf(dialogue.profileId), repository: deps.repository, run: runRecord, facts: withChange.facts ?? [], observedAt: withChange.asOf })
+      // 记账不改结果：写一行台账，写不进去只留日志。模型调用数取 IO 记录的真实条数，不填占位。
+      try {
+        deps.onCapitalWorkCompleted?.({
+          runId: runRecord.id,
+          profileId: dialogue.profileId,
+          triggerKey: runRecord.triggerKey,
+          asOf: withChange.asOf,
+          modelCalls: deps.repository.analysisIo?.readByRunId(runRecord.id).length ?? 0,
+          facts: (withChange.facts ?? []) as never,
+          narrative: (value as { sessionNarrative?: { direction?: string; confidence?: string } }).sessionNarrative ?? null
+        })
+      } catch {
+        // 台账是附带品：它的失败不许变成分析的失败。
+      } // 按实际用了哪一档建（14:12 真机：按入参建，结论落成缺口句）
+      const withWork = withFearGreedWork(value, { profileId: sessionProfileOf(dialogue.profileId).id, run: runRecord, repository: deps.repository, sessionNarrative: value.sessionNarrative, asOf: withChange.asOf, facts: withChange.facts ?? [], caveats: withChange.caveats ?? [], questionIds: sessionProfileOf(dialogue.profileId).questions.map(question => question.id), answers: dialogue.answers, gaps: dialogue.gaps, selfReview: dialogue.selfReview }) // 寅虎工作记录：只挂事实，不参与判定
+      validated = { ok: true, value: withWork, redactions: [], notApplicable: [] }
+      invocation = { ok: true, output: value, providerId: 'dsh', modelId: 'dialogue', trace: { taskId: runRecord.id, durationMs: 0 } }
+      dialogueUsed = true
+    }
     // One immediate repair attempt, inside the same run and against the same frozen snapshot.
     // A model that answers outside the contract once is not a failed analysis: the previous
     // product required the reader to press "Analyze now" again (which is exactly what they did,
     // and the second answer was published). Asking again in place costs one call and no re-freeze.
     // 每次调用属于哪一类，显式给出：初次 / 修复 / 传输重试。用一个计数器兼顾三种，重试和修复
     // 就会叠出第四次调用，而额度是按调用算的。
-    let callsSpent = 0
+    let callsSpent = dialogueUsed ? analysisUpstreamRetryPolicy.maximumCallsPerRun : 0
     let nextCallKind: 'initial' | 'repair' | 'transport-retry' = 'initial'
     let retried = false
     let repaired = false
+    /**
+     * 内容对不上时**只问一次**（用户 2026-12-09）。问过仍不合就照发并标注——绝不判失败。
+     * 与 `repaired` 分开记：形状错的重写与内容对不上的回问是两件事，混一个布尔会让第二次形状重写
+     * 直接把内容问题判死。
+     */
+    let contentAsked = false
+    /** 问过之后的那一次重跑：内容判据只记注记。 */
+    let settleContent = false
     while (callsSpent < analysisUpstreamRetryPolicy.maximumCallsPerRun) {
       if (signal.aborted) return cancel(runRecord.id)
       callsSpent += 1
@@ -312,7 +315,9 @@ export function createAnalysisOrchestrator(deps: Readonly<{
         timeoutMs: marketAnalysisInvocationPolicy.modelTimeoutMs
       })
       try {
-        invocation = await deps.structuredModelInvocation.invoke({
+        const invoking = authorInvocation ?? deps.structuredModelInvocation
+        beatRun(runRecord.id, 'analyzing')
+        invocation = await invoking.invoke({
           taskId: runRecord.id,
           messages,
           timeoutMs: marketAnalysisInvocationPolicy.modelTimeoutMs,
@@ -326,15 +331,14 @@ export function createAnalysisOrchestrator(deps: Readonly<{
         if (ioRecord) deps.repository.analysisIo?.complete({ id: ioRecord.id, outputStatus: 'transport-error', failureDetailCode: 'provider-other' })
         return fail(runRecord.id, 'failed', MARKET_ANALYSIS_ERROR_CODES.providerError, 'provider-other')
       }
+      // 谁写的：DSH 作者在 trace 里带 bot 的 session id；产品侧作者没有这一层，留空。
+      if (invocation.trace.providerId === 'dsh' && typeof invocation.trace.modelId === 'string') {
+        deps.recordRunAuthor?.(runRecord.id, invocation.trace.modelId)
+      }
       if (ioRecord) {
-        deps.repository.analysisIo?.complete({
-          id: ioRecord.id,
-          outputStatus: invocation.ok
-            ? 'answered'
-            : invocation.errorCode === 'cancelled' ? 'cancelled'
-              : invocation.errorCode === 'invalid-json' ? 'invalid-json'
-                : 'transport-error',
-          ...(invocation.ok ? { output: invocation.output } : { failureDetailCode: invocation.errorCode })
+        completeAnalysisCall(deps.repository.analysisIo?.complete, {
+          id: ioRecord.id, ok: invocation.ok, callKind,
+          ...(invocation.ok ? { output: invocation.output } : { errorCode: invocation.errorCode })
         })
       }
       // A cancelled invocation never spent its budget: the caller ended it (the window closed, the
@@ -385,13 +389,122 @@ export function createAnalysisOrchestrator(deps: Readonly<{
         messages = [...messages, ...repairMessage({ errorCode: MARKET_ANALYSIS_ERROR_CODES.invalidJson })]
         continue
       }
-      validated = line.validate(JSON.stringify(invocation.output), frozenEvidence, triggerFocus, lineContext)
+      validated = line.validate(JSON.stringify(invocation.output), frozenEvidence, triggerFocus, {
+        ...lineContext,
+        // 身份行只算一次（这里），校验与发布读同一句：冻结证据没有标题/发布时刻，线内推不出来。
+        ...(newsRule === undefined ? {} : { identityLine: newsRule.identityLine }),
+        ...(settleContent ? { settleContent: true } : {})
+      })
+      // 内容对不上：**问一次**，然后用它的改正版本（用户 2026-12-09）。
+      if (!validated.ok && analysisContentRules.has(String(validated.rule ?? '')) && !contentAsked
+        && callsSpent < analysisUpstreamRetryPolicy.maximumCallsPerRun) {
+        contentAsked = true
+        nextCallKind = 'repair'
+        messages = [...messages, ...repairMessage(validated, invocation.output)]
+        continue
+      }
+      // 问过仍不合：照发——同一份输出再校验一次，这次内容判据只记注记、不拦。
+      if (!validated.ok && analysisContentRules.has(String(validated.rule ?? '')) && contentAsked && !settleContent) {
+        settleContent = true
+        validated = line.validate(JSON.stringify(invocation.output), frozenEvidence, triggerFocus, {
+          ...lineContext,
+          ...(newsRule === undefined ? {} : { identityLine: newsRule.identityLine }),
+          settleContent: true
+        })
+      }
       if (validated.ok) break
       if (repaired || callsSpent >= analysisUpstreamRetryPolicy.maximumCallsPerRun || !line.repairableRejections.has(validated.errorCode)) break
       nextCallKind = 'repair'
       messages = [...messages, ...repairMessage(validated, invocation.output)]
     }
     if (!invocation?.ok || !validated) return fail(runRecord.id, 'failed', MARKET_ANALYSIS_ERROR_CODES.providerError, 'provider-other')
+
+    // 舆情档的两条硬判据（只查事实与结构），判据与失败码都在 `newsIdentityRejectionOf` 一处。
+    // 新闻线的身份行与「引用这条新闻」都在它自己的形状里：身份行在 `paragraphs.summary`（校验时
+    // 已前置），新闻证据是 `what.evidenceRefId`（校验第 3 条已要求它等于快照触发指针）。市场线的
+    // `conclusion.summary` / `evidenceRefs` 在新闻输出里不存在，直接读会永远判「身份缺失」。
+    // 身份行由代码前置（2026-12-03/12-07）：新闻线读校验算好的三段，市场线（自动舆情走这条）
+    // 前置到 `conclusion.summary`。两处都必须在建 newsView 与 persist 之前完成。
+    const validatedParagraphs = validated.ok && 'paragraphs' in validated ? validated.paragraphs : undefined
+    const identityLine = validated.ok ? (validated.identityLine ?? newsRule?.identityLine) : undefined
+    if (validated.ok && identityLine !== undefined && validatedParagraphs === undefined) {
+      const value = validated.value as {
+        paragraphs?: { summary?: string }
+        conclusion?: { summary?: string; [key: string]: unknown }
+      }
+      if (value.paragraphs !== undefined) {
+        value.paragraphs = withIdentityInParagraphs(value.paragraphs, identityLine)
+      } else if (value.conclusion !== undefined) {
+        // 市场线：自动舆情走这条线，输出是 `conclusion.summary`、没有 `paragraphs`。
+        // 只前置新闻线那份，自动分析就会被身份判据整批拒掉（2026-12-04 实证）。
+        value.conclusion = {
+          ...value.conclusion,
+          summary: withNewsIdentityLine(value.conclusion.summary ?? '', identityLine)
+        }
+      }
+    }
+    const newsView = validated.ok && identityLine !== undefined
+      ? {
+        conclusion: {
+          summary: validatedParagraphs?.summary
+            ?? (validated.value as { conclusion?: { summary?: string } }).conclusion?.summary
+            ?? ''
+        },
+        // 新闻线写在 `what.evidenceRefId`，市场线写在 `evidenceRefs` 数组。
+        evidenceRefs: Array.isArray((validated.value as { evidenceRefs?: unknown }).evidenceRefs)
+          ? (validated.value as { evidenceRefs: unknown[] }).evidenceRefs.filter(
+            (id): id is string => typeof id === 'string' && id.length > 0
+          )
+          : [(validated.value as { what?: { evidenceRefId?: string } }).what?.evidenceRefId].filter(
+            (id): id is string => typeof id === 'string' && id.length > 0
+          )
+      }
+      : validated.ok ? validated.value : undefined
+    // 判据只认校验侧拼进去的那一句（`validated.identityLine`），不在这里另算一遍。
+    const newsRuleForCheck = identityRuleForCheck(newsRule, validated.ok ? validated.identityLine : undefined)
+    const newsProblem = newsRoundsUsed || newsView === undefined ? undefined : newsIdentityRejectionOf(newsRuleForCheck, newsView)
+    // 内容对不上不判失败（用户 2026-12-09）：拼身份行 + 记一行，两件事都在 `settleNewsIdentity`。
+    if (newsProblem !== undefined && validated.ok) settleNewsIdentity(newsProblem, newsRuleForCheck?.identityLine, validated.value, runRecord.id)
+
+    // **第二轮（盘口专用）**：只问两段动作，不重发整份快照（用户 2026-12-06）。
+    // 语义：没跑起来 → 写缺口、其余照常发布；跑起来但字段缺 → 拒收。实现在 analysisSessionPlanRound。
+    if (validated.ok && isSessionOpenRun && !dialogueUsed) {
+      const first = validated.value as {
+        conclusion?: { summary?: string; direction?: string }
+        directions?: readonly { direction: string; rationale?: string }[]
+      }
+      callsSpent += 1
+      const planMessages = [...buildSessionOpenActionMessages({
+        conclusion: { summary: first.conclusion?.summary ?? '', direction: first.conclusion?.direction ?? 'range' },
+        direction: first.directions?.[0],
+        historyGap: true,
+        language: proseLanguage ?? 'zh-CN'
+      })]
+      const planIo = deps.repository.analysisIo?.begin({
+        analysisRunId: runRecord.id, callIndex: callsSpent, callKind: 'session-plan', prompt: planMessages,
+        modelProviderId: runModel?.providerId ?? null, modelId: runModel?.modelId ?? null,
+        timeoutMs: marketAnalysisInvocationPolicy.modelTimeoutMs
+      })
+      const plan = await runSessionPlanRound({
+        messages: planMessages,
+        invoke: (request) => (authorInvocation ?? deps.structuredModelInvocation).invoke(request as never) as never,
+        taskId: runRecord.id,
+        timeoutMs: marketAnalysisInvocationPolicy.modelTimeoutMs,
+        signal,
+        model,
+        now: Date.now
+      })
+      if (planIo) completeSessionPlanCall(deps.repository.analysisIo?.complete, { id: planIo.id, kind: plan.kind })
+      if (plan.kind === 'rejected') {
+        return fail(runRecord.id, 'invalid-output', MARKET_ANALYSIS_ERROR_CODES.invalidOutputSchema, 'shape:sessionPlan')
+      }
+      ;(validated.value as { sessionPlan?: unknown }).sessionPlan = plan.kind === 'merged' ? plan.sessionPlan : sessionPlanGap
+      console.log(JSON.stringify({
+        marker: 'MI_ANALYSIS_SESSION_PLAN', analysisRunId: runRecord.id,
+        ok: plan.kind === 'merged', ms: plan.ms,
+        ...(plan.kind === 'gap' ? { errorCode: plan.errorCode } : {})
+      }))
+    }
 
     if (!validated.ok) {
       // The coarse code is what the reader sees; the rule (and, for the probability rule, which
@@ -406,42 +519,62 @@ export function createAnalysisOrchestrator(deps: Readonly<{
       }))
       return fail(runRecord.id, 'invalid-output', validated.errorCode, validated.detail ?? validated.rule ?? validated.errorCode)
     }
+    // 内容注记：问过仍对不上的地方照发，读者在「数据缺口」里看到一句事实（拼接不算卡）。
+    // 正文与段落一个字都不动——这条注记只说「有一处没核对到」，不替模型改判。
+    const contentNotes = validated.contentNotes
+    if (contentNotes !== undefined && contentNotes.length > 0) {
+      const value = validated.value as { conclusion?: { dataGaps?: readonly string[] } }
+      if (value.conclusion !== undefined) {
+        validated = {
+          ...validated,
+          value: {
+            ...(validated.value as Record<string, unknown>),
+            conclusion: appendContentNotesToDataGaps(value.conclusion, contentNotes, proseLanguage ?? 'zh-CN')
+          }
+        }
+      }
+      console.log(JSON.stringify({
+        marker: 'MI_ANALYSIS_CONTENT_NOTE',
+        analysisRunId: runRecord.id,
+        rules: contentNotes.map((note) => note.rule)
+      }))
+    }
     // A removed prohibited value is recorded rather than silently dropped: the
     // conclusion stays usable, and the run says what was taken out and where.
     if (validated.redactions.length > 0) console.log(formatUnsafeOutputRedaction(runRecord.id, validated.redactions))
     // 「不适用」也要留痕：规则这次没判（无腿的规则、快照里没有这条腿），静默放过等于把
     // 「没判」画成「判过了」。
-    if (validated.notApplicable !== undefined && validated.notApplicable.length > 0) {
-      console.log(JSON.stringify({
-        marker: 'MI_ANALYSIS_RULE_NOT_APPLICABLE',
-        analysisRunId: runRecord.id,
-        rules: validated.notApplicable
-      }))
-    }
+    logRulesNotApplicable(runRecord.id, validated.notApplicable ?? [])
     if (signal.aborted) return cancel(runRecord.id)
 
-    try {
-      await line.persist(runRecord, validated.value, {
+    beatRun(runRecord.id, 'persisting')
+    const persisted = await persistRunWithDiagnostics(runRecord.id, () => line.persist(runRecord, validated.value, {
+        // 新闻线的三段（含身份行）由校验算好、原样交给 persist：发布侧不再自己拼一次，
+        // 两处各算一份就是 2026-12-07 那次「拼进去的和校验要的不是同一句」。
+        ...(validatedParagraphs === undefined ? {} : { paragraphs: validatedParagraphs }),
         repository: deps.repository,
         snapshot,
-        now: deps.now(),
+        now: deps.now(), timeZone: deps.timeZone(),
         idFactory: deps.idFactory,
         ...(proseLanguage === undefined ? {} : { proseLanguage }),
+        ...(validated.identityLine === undefined ? {} : { identityLine: validated.identityLine }),
         ...(deps.appendRunSummary === undefined ? {} : { appendRunSummary: deps.appendRunSummary }),
+        ...(deps.recordDragonHall === undefined ? {} : { recordDragonHall: deps.recordDragonHall }),
+        ...(deps.recordNewsDeepReview === undefined ? {} : { recordNewsDeepReview: deps.recordNewsDeepReview }),
+        ...(deps.recordNewsMaterials === undefined ? {} : { recordNewsMaterials: deps.recordNewsMaterials }),
         ...(deps.notifyAnalysisConclusion === undefined ? {} : { notifyAnalysisConclusion: deps.notifyAnalysisConclusion }),
+        ...(deps.newsPushMagnitudeOf === undefined ? {} : { newsPushMagnitudeOf: deps.newsPushMagnitudeOf }),
         // 结论推送的具名留痕：缺省落到 console 的 MI_* marker（与本文件其它诊断同一形态）。
         logPushDiagnostic: deps.logPushDiagnostic ?? defaultPushDiagnostic
-      })
-    } catch (error) {
-      // 原因不许吞：从前这里是裸 `catch {`，于是「写库失败」在库里只剩一个笼统码，读者与诊断都
-      // 不知道是唯一键、外键还是别的（2026-11-29：一个版本号撞唯一键，查了两轮才定位）。
-      console.log(JSON.stringify({
-        marker: 'MI_ANALYSIS_STORAGE_FAILED',
-        analysisRunId: runRecord.id,
-        message: error instanceof Error ? error.message : String(error)
-      }))
-      return fail(runRecord.id, 'failed', MARKET_ANALYSIS_ERROR_CODES.storageFailed)
+    }))
+    if (!persisted.ok) {
+      // 真实原因进库：下一步查「为什么存盘失败」不必再靠猜（2026-12-11 那 12 条连异常都没有）。
+      return fail(runRecord.id, 'failed', MARKET_ANALYSIS_ERROR_CODES.storageFailed, persisted.detail)
     }
+    // 日志那一行已经写进去了：推送这一步发生在 persist 里面，所以「通知中」只在这里报一次，
+    // 紧接着按「先写库、再 finish」把它从活动条移除。
+    beatRun(runRecord.id, 'notifying')
+    endRunActivity(runRecord.id)
     if (retried) deps.repository.retry?.record(runRecord.id, 'succeeded')
     // A success may end a failure episode; the decision is made once, from the same rows the notices
     // are judged from, so "recovered" and "still failing" can never both be true.
@@ -449,50 +582,6 @@ export function createAnalysisOrchestrator(deps: Readonly<{
     return { status: 'succeeded' }
   }
 
-  /** One place that turns "this run just ended" into at most one notice. */
-  async function announceRunOutcome(triggerKey: string): Promise<void> {
-    if (!deps.notifyAnalysisNotice || !deps.repository.listRuns) return
-    try {
-      const decision = decideAnalysisFailureNotice({
-        runs: analysisRunOutcomesOf(deps.repository.listRuns()),
-        line: analysisRunLineOf(triggerKey)
-      })
-      if (decision.kind === 'none') return
-      await deps.notifyAnalysisNotice({ decision, occurredAt: deps.now() })
-    } catch {
-      // A notice is an addition to the record; it must never turn a finished run into a failure.
-    }
-  }
-
-  function cancel(id: string): AnalysisOrchestratorResult {
-    deps.repository.updateRunStatus({ id, status: 'cancelled', completedAt: deps.now(), failureCode: MARKET_ANALYSIS_ERROR_CODES.cancelled })
-    return { status: 'cancelled', errorCode: MARKET_ANALYSIS_ERROR_CODES.cancelled }
-  }
-
-  async function fail(id: string, status: 'failed' | 'invalid-output', errorCode: string, failureDetailCode = errorCode): Promise<AnalysisOrchestratorResult> {
-    const completedAt = deps.now()
-    deps.repository.updateRunStatus({ id, status, completedAt, failureCode: errorCode, failureDetailCode })
-    // 0′: the reader asked for this run and is waiting for an answer. Only the manual keys reach
-    // here; automatic failures are throttled by their own levels and must not wake the reader.
-    const run = deps.repository.getRun(id)
-    if (run && isGateExempt(run.triggerKey)) {
-      await deps.notifyManualFailure?.({ runId: id, analysisKind: run.analysisKind, failureCode: errorCode, failureDetailCode, occurredAt: completedAt })
-    } else if (run) {
-      await announceRunOutcome(run.triggerKey)
-    }
-    return { status, errorCode }
-  }
-
   return { run }
 }
 
-function mapInvocationError(errorCode: string): string {
-  if (errorCode === 'model-not-ready' || errorCode === 'provider-disabled' || errorCode === 'missing-api-key') return MARKET_ANALYSIS_ERROR_CODES.providerNotReady
-  if (errorCode === 'timeout') return MARKET_ANALYSIS_ERROR_CODES.timeout
-  // A reply that is not JSON at all is a different defect from a JSON object with the wrong
-  // shape, and the reader can act on the difference ("it was cut off" vs "it invented a field").
-  // Keeping both as `analysis-invalid-output-schema` is what made every rejection read the same.
-  if (errorCode === 'invalid-json') return MARKET_ANALYSIS_ERROR_CODES.invalidJson
-  if (errorCode === 'schema-validation-failed') return MARKET_ANALYSIS_ERROR_CODES.invalidOutputSchema
-  return MARKET_ANALYSIS_ERROR_CODES.providerError
-}

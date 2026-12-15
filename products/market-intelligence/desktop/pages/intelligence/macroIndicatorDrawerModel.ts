@@ -3,12 +3,14 @@ import { calendarDisplayDate } from '../../features/macro/economic-calendar/econ
 import { marketStructureRangeRules } from '../../../service/intelligence/macro-calendar/marketStructureSchedule'
 import { filterVisibleByTier } from '../../../service/intelligence/macro-calendar/marketCalendarTierVisibility'
 import { tierOfMetricKey } from '../../../service/intelligence/macro-calendar/marketCalendarReleaseGroups'
+import { releaseGroupOfEvent } from '../../../service/intelligence/macro-calendar/marketCalendarReleaseGroupAliases'
 
 import { isOptionsExpiryEvent } from './optionsExpiryForDay'
 import { matchedRelevantConcept, POLICY_PATH_EVENT_RELEVANT_SERIES_IDS } from '../../../contracts/policyPath'
 import { readEventMetricKeys } from '../../../contracts/macro/calendarEventMetricKeys'
 import type { MarketCalendarEvent } from '../../../contracts/macro/marketCalendarQueryContracts'
 import type { CalendarDayItem } from '../../features/macro/economic-calendar/economicCalendarDayModel'
+import type { MacroIndicatorDrawerText } from './macroIndicatorDrawerText'
 
 /**
  * 「打开日历抽屉，并落到这一个位置」。
@@ -78,6 +80,8 @@ export type DayGroup = Readonly<{
    * 用 `options-expiry` 而不是 `expiry`：界面设计结论文档 §2.3 写的就是这个词，文档与代码一个字母都不许差。
    */
   key: 'options-expiry' | 'market-structure' | 'tier-1' | 'tier-2' | 'high-events' | 'rest'
+    /** 同一场发布的分项（用户 2026-12-09）：`release:<组 id>`，例如 `release:us-fomc-decision`。 */
+    | `release:${string}`
   title: string
   items: readonly CalendarDayItem[]
   /** 「其余」默认收起：一屏先看到重点。 */
@@ -101,7 +105,12 @@ export function dayGroups(allDay: readonly MarketCalendarEvent[], date: string, 
    * 列表里却列着「期权到期 · 1 条」，读者只会以为其中一句错了。标题反过来只数事件更坏：
    * 那天会变成「0 条」下面挂着一行。
    */
-  expiryDataRows: readonly Readonly<{ tier: string; label: string; at: string }>[] = []
+  expiryDataRows: readonly Readonly<{ tier: string; label: string; at: string }>[] = [],
+  /**
+   * 同一场发布的分项（用户 2026-12-09「关联成利率发布」）：组头文案由调用方给（走 `mkDay` 的键），
+   * 判据在 `releaseGroupOfEvent` 一处——这里只按它分组，名表名与源标题都由适配器算好。
+   */
+  releaseGroupTitle: (group: string, count: number) => string = (_group, count) => String(count)
 ): readonly DayGroup[] {
   // 当天事件**全部列出**（用户 2026-11-14）；同刻同名多条按序号标「第 i/N 条」。
   const totals = new Map<string, number>()
@@ -147,10 +156,25 @@ export function dayGroups(allDay: readonly MarketCalendarEvent[], date: string, 
    * 不按标题猜；半日市与期权到期各有自己的通道，不在这里重复收。
    */
   const structure = sorted.filter(isMarketStructureEvent)
+  /**
+   * **同一场发布的分项归一个组**（用户 2026-12-09）：利率发布这一场在库里是「三个分项」——
+   * 政策声明（合并了源标题身份）、联邦基金利率、发布会（合并了源标题身份）。组头一条、组内各一行，
+   * 每条保留自己的时刻与名字；**组内不足两条不出组头**（一条就是普通行）。
+   * 与期权到期/结构日同一条规则：这些行从其余分组里**全部排除**，不许在两处各数一遍。
+   */
+  const releaseGroups = new Map<string, MarketCalendarEvent[]>()
+  for (const event of sorted) {
+    const group = releaseGroupOfEvent(event)
+    if (group === undefined) continue
+    releaseGroups.set(group, [...(releaseGroups.get(group) ?? []), event])
+  }
+  const releaseMemberKeys = new Set([...releaseGroups.values()]
+    .filter((members) => members.length >= 2).flat().map((event) => event.eventKey))
+  const inReleaseGroup = (event: MarketCalendarEvent): boolean => releaseMemberKeys.has(event.eventKey)
   const first = sorted.filter(event => !isOptionsExpiryEvent(event) && !isMarketStructureEvent(event)
-    && event.eventType === 'economic-indicator' && dayTierOf(event) === '1')
+    && !inReleaseGroup(event) && event.eventType === 'economic-indicator' && dayTierOf(event) === '1')
   const second = sorted.filter(event => !isOptionsExpiryEvent(event) && !isMarketStructureEvent(event)
-    && event.eventType === 'economic-indicator' && dayTierOf(event) === '2')
+    && !inReleaseGroup(event) && event.eventType === 'economic-indicator' && dayTierOf(event) === '2')
   /**
    * **高重要性 = 所有来源标了 `high` 的行，不论类别**（用户 2026-11-19 两次纠正）。
    *
@@ -159,10 +183,10 @@ export function dayGroups(allDay: readonly MarketCalendarEvent[], date: string, 
    * 与一二级重叠时**只出现一次**（优先级：一级 > 二级 > 高重要性 > 其余），所以这里要先排除前两组。
    */
   const highEvents = sorted.filter(event => !isOptionsExpiryEvent(event) && !isMarketStructureEvent(event)
-    && !first.includes(event) && !second.includes(event)
+    && !inReleaseGroup(event) && !first.includes(event) && !second.includes(event)
     && event.importance === 'high')
   const rest = sorted.filter(event => !isOptionsExpiryEvent(event) && !isMarketStructureEvent(event)
-    && !first.includes(event) && !second.includes(event)
+    && !inReleaseGroup(event) && !first.includes(event) && !second.includes(event)
     && !highEvents.includes(event))
   const groups: DayGroup[] = []
   // 到期组排在最上面：读者先看到「今天/这天到期多少」，再看指标。
@@ -189,6 +213,11 @@ export function dayGroups(allDay: readonly MarketCalendarEvent[], date: string, 
     const ordered = [...structure].sort((left, right) =>
       marketStructurePriorityOf(left.eventNameKey) - marketStructurePriorityOf(right.eventNameKey))
     groups.push({ key: 'market-structure', title: structureTitle(structure.length), items: ordered.map(toItem) })
+  }
+  // 同一场发布的分项排在最上面一组（它与期权/结构日同级，不进「一级/其余」）。
+  for (const [group, members] of [...releaseGroups.entries()]) {
+    if (members.length < 2) continue
+    groups.push({ key: `release:${group}`, title: releaseGroupTitle(group, members.length), items: members.map(toItem) })
   }
   if (first.length > 0) groups.push({ key: 'tier-1', title: tierTitle('1', first.length), items: first.map(toItem) })
   if (second.length > 0) groups.push({ key: 'tier-2', title: tierTitle('2', second.length), items: second.map(toItem) })
@@ -275,4 +304,27 @@ export function marketStructureRangesOnDay(
     if (inside) ids.add(rule.id)
   }
   return [...ids]
+}
+
+/**
+ * **抽屉当日的分组**（从 `MacroIndicatorDrawer` 抽出：那个文件到 500 行上限了）。
+ * 组标题全部走 `mkDay` 的文案键；同一场发布的分项组头（用户 2026-12-09）也在这一处接上。
+ */
+export function drawerDayGroups(
+  events: readonly MarketCalendarEvent[],
+  day: string,
+  timeZone: string,
+  text: MacroIndicatorDrawerText,
+  expiryDataRows: readonly Readonly<{ tier: string; label: string; at: string }>[]
+): readonly DayGroup[] {
+  return dayGroups(events, day, timeZone, text.mkDay.sequence,
+    (count) => text.mkDay.restGroup.replace('{count}', String(count)),
+    (tier, count) => text.mkDay.tierGroup.replace('{tier}', text.mkDay.tiers[tier]).replace('{count}', String(count)),
+    (count) => text.mkDay.highEventGroup.replace('{count}', String(count)),
+    (count) => text.mkDay.expiryGroup.replace('{count}', String(count)),
+    (count) => text.mkDay.structureGroup.replace('{count}', String(count)),
+    expiryDataRows,
+    (group, count) => text.mkDay.releaseGroup
+      .replace('{name}', (text.mkDay.releaseGroups as Readonly<Record<string, string>>)[group] ?? group)
+      .replace('{count}', String(count)))
 }

@@ -68,7 +68,9 @@ describe('evaluateSharpMove', () => {
       returnPercent: 0.75,
       binding: 'absolute',
       thresholdPercent: 0.75,
-      excessPercent: 0
+      excessPercent: 0,
+      // 没给上一拍状态时按「见到即新」处理：新命中。
+      breakout: true
     })
   })
 

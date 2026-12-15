@@ -1,3 +1,5 @@
+import { marketStateRuleNamesOf, scenarioNamesOf, triggerLegNamesOf } from './analysisTriggerNoteNames'
+import { readingScenarioIds } from '../../../service/intelligence/signals/marketStateReadingChange'
 import { Button } from 'antd'
 import { localizeAnalysisMagnitudeUnits, type MarketAnalysisReadableLocale, type MarketAnalysisReadableNames } from '../../../contracts/marketAnalysisReadableText'
 import type { MarketAnalysisTimelineDetail } from '../../shared/ipc/marketAnalysisTimelineClient'
@@ -8,17 +10,19 @@ import { Popover } from '@platform/ui/components/popover'
 import { IconButton } from '@platform/ui/components/icon-button'
 import { Info } from 'lucide-react'
 import { CollapsibleGroup } from '@platform/ui/components/collapsible-group'
-import { analysisConclusionLanguageNoteKey, conclusionLanguageNote } from './analysisConclusionLanguageNote'
+import { analysisConclusionDataSourcesKey, analysisConclusionLanguageNoteKey, conclusionLanguageNote } from './analysisConclusionLanguageNote'
 import { useProductTextKey } from '../../shared/i18n/productTextKey'
 import { ANALYSIS_STATUS_KEY, ANALYSIS_STATUS_TONE } from './analysisStatusPresentation'
 import { conclusionReadableNames } from './analysisConclusionVocabulary'
 import { formatChangeEntries, type MarketAnalysisChangeEntry } from './marketAnalysisChangeFormat'
 import { readConclusion } from './analysisConclusionBlocks'
+import { analysisPosterBadgeForRun, type AnalysisPosterBadgeKey } from './analysisPosterBadges'
 import { triggerOriginOf, type TriggerOriginCategory, type TriggerOriginDetail } from '../../../contracts/analysisTriggerOrigin'
 import { triggerBasisOf, type TriggerBasisReading } from './analysisTriggerBasis'
 import { type AnalysisDirectionsText } from './AnalysisDirectionsBlock'
+import { AnalysisConclusionSessionNarrative, composeTriggerNote } from './AnalysisConclusionSessionNarrative'
 import { AnalysisDirectionCards } from './AnalysisDirectionCards'
-import { analysisConclusionDirectionPolicy, type AnalysisConclusionDirection } from './analysisConclusionDirectionPolicy'
+import { analysisConclusionDirectionPolicy, localizedDirectionTerm, type AnalysisConclusionDirection } from './analysisConclusionDirectionPolicy'
 import type { AnalysisFailurePanelText } from './AnalysisFailurePanel'
 
 export type AnalysisDetailText = Readonly<{
@@ -47,6 +51,11 @@ export type AnalysisDetailText = Readonly<{
   noChange: string
   /** Section titles for the labelled parts of the conclusion body. */
   conclusionBlocks: Readonly<Record<string, string>>
+  /**
+   * 结论正文的文案：四段**没有标题**（用户 2026-12-07 定稿），只剩动作两行的前缀与缺口语。
+   * 六套「xxNarrative」标题已整套退场（`analysisConclusionNarrativeTitles` 同笔删除）。
+   */
+  sessionNarrative: Readonly<{ suggested: string; avoid: string; missing: string }>
   /** 合并六类主张的那一块：证据与推导。 */
   evidenceAndReasoning: string
   /** 情景与后续关注：情景、预测与催化剂合在一块。 */
@@ -72,13 +81,24 @@ export type AnalysisDetailText = Readonly<{
     unknown: string
     /** 规则名与读数名的查表（key 是内部 id，不上屏）。 */
     ruleUnnamed: string
+    /** 「数据来源」那颗 ⓘ 的可访问名。 */
+    dataSourcesAria: string
+    /** 一条来源都没记录时浮层里的那句话。 */
+    dataSourcesEmpty: string
+    /** 没登记过的源，跟在它原名后面的就地说明。 */
+    unregisteredSource: string
     basisMissing: string
     thresholdOver: string
+    /** 正文开头那句「刚刚发生了什么」：读数触发才有。 */
+    triggerSentence: string
+    triggerSentenceNoReadings: string
     rule: Readonly<Record<string, string>>
     value: Readonly<Record<string, string>>
     /** 「数据来源：」——与触发来源分两行：一个答「为什么跑」，一个答「用什么算的」。 */
     dataSourcesLabel: string
     category: Readonly<Record<TriggerOriginCategory, string>>
+    /** 干支名：按徽记键取（十二枚一一对应，时间轴/卡片/详情同一张表）。 */
+    zodiac: Readonly<Record<AnalysisPosterBadgeKey, string>>
     detail: Readonly<Record<TriggerOriginDetail, string>>
     /** 复盘那一屏：不写触发来源（与首份同一次触发，两屏会一模一样），写「跟哪一份比」。 */
     review: Readonly<{ label: string; firstPrefix: string }>
@@ -156,6 +176,21 @@ export function AnalysisConclusionDetail({ detail, text, onRegenerate, regenerat
    */
   // 分类只看运行行自己的 `moduleId`：历史行没有它，就是「来源未知」，不按键反推。
   const triggerOrigin = triggerOriginOf({ triggerKey: detail.run.triggerKey, moduleId: detail.run.moduleId ?? null })
+  /** 这一行要写的干支名按**徽记键**取：与时间轴、卡片同一处判据（`analysisPosterBadgeKeyFor`）。 */
+  const runBadge = analysisPosterBadgeForRun({ moduleId: detail.run.moduleId ?? null, triggerKey: detail.run.triggerKey })
+  /**
+   * 盘口四段（用户 2026-12-06 21:3x）：记录里有 `sessionNarrative` 就按四段显示，
+   * 没有的旧记录**照旧显示六块**——历史不回改、不报错。
+   */
+  const sessionNarrative = detail.summary.sessionNarrative
+  /** 方向牌（用户 2026-12-07）：结构化方向 → 读者词；没有方向就整颗不出现。 */
+  const conclusionDirection = detail.summary.conclusion?.direction ?? undefined
+  const directionText = conclusionDirection === undefined ? undefined : localizedDirectionTerm(conclusionDirection, uiLanguage)
+  /**
+   * 四段**没有小标题**（用户 2026-12-07 定稿）：分段只为让眼睛有落点，不为分模块。
+   * 段间空一行、每段直接以完整句子开头；标题整套退场，`analysisConclusionNarrativeTitles` 已删。
+   */
+  const sessionQuiet = sessionNarrative?.quiet === true
   /**
    * 那一行小字：复盘写「本次为复盘 · 首份 …」，首份写触发来源。
    *
@@ -178,6 +213,16 @@ export function AnalysisConclusionDetail({ detail, text, onRegenerate, regenerat
     valueName: (key) => text.triggerOrigin.value[key],
     ruleUnnamed: text.triggerOrigin.ruleUnnamed
   })
+  // 正文开头那句「刚刚发生了什么」：读数触发才有（拼装在 `AnalysisConclusionSessionNarrative`）。
+  const triggerNote = composeTriggerNote(sessionNarrative?.trigger, ({
+    ...(text.triggerOrigin as unknown as Partial<import('./AnalysisConclusionSessionNarrative').TriggerNoteNames>),
+    legNames: triggerLegNamesOf(text.triggerOrigin as unknown as Readonly<Record<string, unknown>>),
+    // 剧本读者名在 `productText.reading.scenarios`（与本页别处的类型收窄无关，按需读那一块）。
+    scenarioNames: scenarioNamesOf(readingScenarioIds,
+      ((text as unknown as { reading?: { scenarios?: Readonly<Record<string, string>> } }).reading?.scenarios) ?? {}),
+    ruleMissing: (text.triggerOrigin as unknown as { ruleMissing?: string }).ruleMissing ?? text.triggerOrigin.ruleUnnamed,
+    triggerWhat: (text.triggerOrigin as unknown as { triggerWhat: import('./AnalysisConclusionSessionNarrative').TriggerNoteNames['triggerWhat'] }).triggerWhat
+  } as unknown) as import('./AnalysisConclusionSessionNarrative').TriggerNoteNames, locale, marketStateRuleNamesOf(locale))
   const basisText = basis === undefined
     ? text.triggerOrigin.basisMissing
     : [
@@ -186,9 +231,10 @@ export function AnalysisConclusionDetail({ detail, text, onRegenerate, regenerat
       // 占位只传纯数字：模板是「超过 {threshold} 阈值」，标签由模板给。
       ...(basis.threshold === undefined ? [] : [text.triggerOrigin.thresholdOver.replace('{threshold}', numberText(basis.threshold))])
     ].join('，')
-  const dataSourceLine = detail.run.dataSources === undefined || detail.run.dataSources.length === 0
-    ? undefined
-    : `${text.triggerOrigin.dataSourcesLabel}${detail.run.dataSources.map((source) => source.label).join(text.triggerOrigin.separator)}`
+  // 数据来源从正文上方搬进「触发来源」那一行行尾的 ⓘ（2026-12-02 Chief 定）：不再铺成一行，
+  // 但它仍是冻结快照里的事实——模型不写、界面不编。`undefined`（历史记录没有这份投影）就整颗不出现，
+  // 不画一个空浮层。
+  const dataSources = detail.run.dataSources
   const phaseLine = detail.run.analysisPhase === 'review'
     ? `${text.triggerOrigin.review.label}${detail.run.initialRunCompletedAt === undefined ? '' : `${text.triggerOrigin.separator}${text.triggerOrigin.review.firstPrefix} ${formatTime(detail.run.initialRunCompletedAt, 'minute')}`}`
     : triggerOrigin === undefined
@@ -196,7 +242,8 @@ export function AnalysisConclusionDetail({ detail, text, onRegenerate, regenerat
       : triggerOrigin.category === 'unknown'
         // 分类认不出时也不能把依据吞掉：读者至少要看得出是哪个规则、什么读数。
         ? `${text.triggerOrigin.unknown}${text.triggerOrigin.separator}${basisText}`
-        : `${text.triggerOrigin.label}${text.triggerOrigin.category[triggerOrigin.category]}${triggerOrigin.detail === undefined ? '' : `${text.triggerOrigin.separator}${text.triggerOrigin.detail[triggerOrigin.detail]}`}${text.triggerOrigin.separator}${basisText}`
+        // 干支名与时间轴、卡片同一枚徽记键（用户 2026-12-02：徽记要有名字，三处同形）。
+        : `${text.triggerOrigin.label}${runBadge === undefined ? '' : `${text.triggerOrigin.zodiac[runBadge.key]}${text.triggerOrigin.separator}`}${text.triggerOrigin.category[triggerOrigin.category]}${triggerOrigin.detail === undefined ? '' : `${text.triggerOrigin.separator}${text.triggerOrigin.detail[triggerOrigin.detail]}`}${text.triggerOrigin.separator}${basisText}`
   const languageNote = conclusionLanguageNote(text, summary.proseLanguage, uiLanguage,
     language => displayLanguageName(language, uiLanguage))
   // Two contract generations: a structured conclusion (current) or the legacy labelled paragraph,
@@ -244,9 +291,26 @@ export function AnalysisConclusionDetail({ detail, text, onRegenerate, regenerat
         role={regenerateNotice.tone === 'error' ? 'alert' : 'status'}>{regenerateNotice.message}</p>}
       {/* 因为什么触发（用户 2026-11-27）：标题行下面、结论句上面，一行小字。它是一句事实、
           不是控件——不折叠、不可点，也不带箭头。老记录没带触发键时整行不出现。 */}
-      {phaseLine === undefined ? null : <p className="mi-analysis-conclusion__trigger">{phaseLine}</p>}
-      {/* 数据来源单独一行：源名取自冻结快照，模型不写、界面不编；没有源就整行不渲染。 */}
-      {dataSourceLine === undefined ? null : <p className="mi-analysis-conclusion__trigger" data-role="data-sources">{dataSourceLine}</p>}
+      {phaseLine === undefined ? null : <p className="mi-analysis-conclusion__trigger" data-role="trigger-origin">
+        {phaseLine}
+        {dataSources === undefined ? null : <Popover
+          content={<div className="mi-analysis-conclusion__data-sources" data-role="data-sources">
+            {dataSources.length === 0
+              ? <p>{text.triggerOrigin.dataSourcesEmpty}</p>
+              : <ul>{dataSources.map((source) => <li key={source.sourceId}>
+                {/* 没登记过的源照原样显示 id，并在后面就地说清——不静默丢，也不假造名字。 */}
+                {source.registered ? source.label : `${source.label}${text.triggerOrigin.unregisteredSource}`}
+              </li>)}</ul>}
+          </div>}
+          trigger={(triggerProps) => <IconButton
+            {...triggerProps}
+            ariaLabelKey={analysisConclusionDataSourcesKey}
+            icon={Info}
+            resolveText={resolveProductText}
+            size="sm"
+            variant="plain" />}
+        />}
+      </p>}
       <div className="mi-analysis-conclusion__body">
         {textBlocks.map((block, index) => <p className="mi-analysis-conclusion__text" key={`text-${index}`}>
           {/* 方向徽标跟着结论那句话走，小号、不抢视觉（用户 2026-11-27）；它不再是标题行里的一颗大药丸。 */}
@@ -259,6 +323,9 @@ export function AnalysisConclusionDetail({ detail, text, onRegenerate, regenerat
       {/* 三档方向：三张卡并排，下面跟着当前那张的理由（用户 2026-11-27）。 */}
       {(detail.summary.directions ?? []).length > 0 ? <AnalysisDirectionCards directions={detail.summary.directions!} text={text.directions} /> : null}
     </section>
+    {/* 盘口档：四段人话，顺序与上屏顺序一致（过去 8 小时 → 后面 8 小时预期 → 原因 → 操作建议）。
+        缺段时**留标题、正文写缺口句**，不留空标题；「建议」「避免」各占一行。 */}
+    {sessionNarrative === undefined ? <>
     {/* 用户 2026-11-27：除结论本身，详情里其余全部默认收起；块标题只写名称与条数，空块不出现。 */}
     <DetailGroup id="premises" title={text.conclusionBlocks.condition ?? ''} count={premiseBlocks.length} text={text} resolveText={resolveProductText}>
       <ul className="mi-analysis-timeline__claims">
@@ -290,6 +357,18 @@ export function AnalysisConclusionDetail({ detail, text, onRegenerate, regenerat
       {detail.predictions.length > 0 ? <section className="mi-analysis-timeline__claims"><h3>{text.prediction}</h3>{detail.predictions.map((prediction) => <div className="mi-analysis-timeline__prediction" key={prediction.id}><div><strong>{prediction.asset} · {localizeAnalysisMagnitudeUnits(prediction.baseCase, locale)}</strong><StatusPill labelKey={ANALYSIS_STATUS_KEY[prediction.status]} resolveText={resolveProductText} tone={ANALYSIS_STATUS_TONE[prediction.status]} /></div><p>{text.conditions}：{prediction.conditions.map(condition => localizeAnalysisMagnitudeUnits(condition, locale)).join('；')}</p><p>{text.invalidation}：{localizeAnalysisMagnitudeUnits(prediction.invalidation, locale)}</p><small>{text.verificationDue}：{formatTime(prediction.verificationDueAt, 'second')}</small></div>)}</section> : null}
       <ClaimSection title={text.catalysts} claims={detail.summary.nextCatalysts} locale={locale} />
     </DetailGroup>
+    </> : <>
+      <AnalysisConclusionSessionNarrative
+        narrative={sessionNarrative}
+        plan={detail.summary.sessionPlan}
+        quiet={sessionQuiet}
+        triggerNote={triggerNote}
+        missingText={text.sessionNarrative.missing}
+        labels={{ suggested: text.sessionNarrative.suggested, avoid: text.sessionNarrative.avoid }}
+        direction={conclusionDirection}
+        {...(directionText === undefined ? {} : { directionText })}
+      />
+    </>}
     <footer className="mi-analysis-timeline__data-cutoff">
       <div>{text.dataCutoffLabel}：<time>{formatTime(detail.run.dataCutoff, 'second')}</time></div>
       {/* 判断 ≠ 操作建议：这行常驻页脚，不进折叠块（用户 2026-11-27：和数据截止并列小字）。 */}

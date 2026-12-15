@@ -66,8 +66,8 @@ it('draws the cross-month structure day as an arrow with a name card', async () 
   expect(host.querySelectorAll('rect.mi-clock__structure-dot')).toHaveLength(0)
   // 箭头路径第一个点就是箭尖（r72）：反算角度 = 8°/天 × 18 天 = 144°。
   const [tipX, tipY] = (arrows[0]!.getAttribute('d') ?? '').slice(1).split(' ').map(Number)
-  const angle = Math.atan2((tipX ?? 0) - clockCardGeometry.svgWidth / 2,
-    clockCardGeometry.svgHeight / 2 - (tipY ?? 0)) * 180 / Math.PI
+  const angle = Math.atan2((tipX ?? 0) - clockCardGeometry.cardWidth / 2,
+    clockCardGeometry.cardHeight / 2 - (tipY ?? 0)) * 180 / Math.PI
   expect((angle + 360) % 360).toBeCloseTo(144, 0)
   // 名字卡在（不是裸标记），而且它是真按钮：移上去/聚焦能打开浮层看当天全部结构日。
   const name = host.querySelector<HTMLButtonElement>('button.mi-clock__structure-name')

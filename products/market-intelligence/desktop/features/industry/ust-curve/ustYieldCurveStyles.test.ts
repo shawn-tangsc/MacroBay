@@ -57,17 +57,21 @@ describe('国债收益率卡的样式边界', () => {
     expect(block('.mi-ust__axis')).toContain('fill: var(--muted);')
   })
 
-  it('draws no second line above the card, but keeps its own 16px of space', () => {
-    // 2026-11-22 那次：面板自己在 `.mi-cross-asset` 上有 `border-block` + `margin-block: 16`，卡再画一条线
-    // 就是两条线相距 16px，所以这里只有间距、没有线。2026-11-27 用户把卡挪到利率路径下面、跨市场观察上面：
-    // 上面那一排没有下边框，间距仍是这一条 `margin-top`；下面的面板自带 16px，不需要这张卡补。
+  it('owns only its inner 12 and the 8 to the body: the space between cards belongs to the page', () => {
+    /**
+     * 2026-12-09 §5 定稿（864… → `894da1075`）：卡间距 12 由页面容器
+     * （`.mi-crypto-dashboard__scroll > * + *`）给，**卡自己不写 margin**——从前这里写 `margin-top: 16px`，
+     * 加上下家自带的上边距，同一条竖线上就叠了两层留白（用户说的「一层一层叠边距」）。
+     * 卡内距 12、卡头→正文 8（由卡体 gap 给），也都在这条用例里钉住。
+     */
     const root = block('.mi-ust')
-    expect(root).toContain('margin-top: 16px;')
-    // 判据必须是「根块里没有 border / padding 这一类属性」，不能只钉 `border-top`：把线写成
-    // `border-block`（正是上面那张面板的写法）就能绕过旧断言——界面设计 2026-11-22 用变异测过这一点。
-    // 根块现在一个 border / padding 都没有（间距只有 margin），收紧不会误伤。
+    // 注释里会提到旧写法（`margin-top: 16px`）：断言只看声明，不看注释。
+    const declarations = root.replace(/\/\*[\s\S]*?\*\//g, '')
+    expect(declarations).not.toMatch(/margin-top:/)
+    expect(root).toContain('padding: 12px;')
+    expect(root).toContain('gap: 8px;')
+    // 线只归下面那张面板；本卡根块不许出现 border（写成 `border-block` 也不许）。
     expect(root).not.toMatch(/\bborder/)
-    expect(root).not.toMatch(/\bpadding/)
   })
 
   it('keeps the tooltip width in one place: the CSS and the placement threshold agree', () => {

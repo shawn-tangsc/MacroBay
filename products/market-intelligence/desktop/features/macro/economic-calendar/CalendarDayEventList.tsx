@@ -18,7 +18,7 @@ import type { EconomicCalendarText } from './economicCalendarText'
  *
  * It is presentational: every value arrives as a prop, and the caller keeps the selection state.
  */
-export function CalendarDayEventList({ label, title, summary, groups, emptyText, listRef, hideGroupHeadings, missingValueLabel, marketSources, text, statusNow, selectedEventKey, selectedMarketKey, onSelect, onSelectTier, sourceTabs, repeatCountLabel, intervalRows = [] }: Readonly<{
+export function CalendarDayEventList({ label, title, summary, groups, emptyText, listRef, hideGroupHeadings, missingValueLabel, marketSources, text, statusNow, selectedEventKey, selectedMarketKey, onSelect, onSelectTier, sourceTabs, repeatCountLabel, intervalRows = [], trailingOf }: Readonly<{
   label: string
   /** The page scrolls this list to the top when the selected day changes; the drawer passes nothing. */
   listRef?: React.RefObject<HTMLElement | null>
@@ -68,6 +68,14 @@ export function CalendarDayEventList({ label, title, summary, groups, emptyText,
    * 「一段日子」不是某一天，只在区间内的日期于列表**顶部**出一行，**不参与「当天 N 条」**。
    */
   intervalRows?: readonly string[]
+  /**
+   * **行尾附加动作**（2026-12-10：缺预期那几条要有「让丑牛查」入口）。
+   *
+   * 它是行容器上的**兄弟节点**，不是塞进行按钮里——行本身是 `<button>`，按钮套按钮是
+   * 两处交互叠在一起（读屏只报外层、键盘顺序乱）。返回 `undefined` 的行保持原样，
+   * 栅格与行高不变（见 `.mi-calendar-day-row-with-action`）。
+   */
+  trailingOf?: (item: CalendarDayItem) => ReactNode
   repeatCountLabel?: string
   marketSources: readonly MarketCalendarSource[]
   text: EconomicCalendarText
@@ -131,12 +139,13 @@ export function CalendarDayEventList({ label, title, summary, groups, emptyText,
           <span className="mi-economic-calendar__tier-name">{item.label}</span>
         </button>}
     </div>
-    : <div role="listitem" key={item.key}>
+    : <div role="listitem" key={item.key} className={trailingOf?.(item) === undefined ? undefined : 'mi-calendar-day-row-with-action'}>
       <CalendarEventRow item={item} marketSources={marketSources} text={text} statusNow={statusNow}
         {...(missingValueLabel === undefined ? {} : { missingValueLabel })}
         {...(repeatCountLabel === undefined ? {} : { repeatCountLabel })}
         selected={item.source === 'market' ? item.event.eventKey === selectedMarketKey : item.event.eventKey === selectedEventKey}
         onSelect={onSelect} />
+      {trailingOf?.(item)}
     </div>
   const standardBody = <>
     <div role="list">{intervalRows.length === 0 ? null : <div className="mi-economic-calendar__interval" data-calendar-interval>

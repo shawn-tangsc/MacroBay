@@ -91,6 +91,61 @@ function build(input: Readonly<{
     values: Object.freeze({ ...input.values }),
     dedupeKey,
     readiness: input.ready ? 'available' as const : 'unavailable' as const,
-    triggerOwner: fundingSignFlipRule.triggerOwner
+    triggerOwner: fundingSignFlipRule.triggerOwner,
+    subjectLabel: subjectLabelOf(input.asset, input.values, input.ready),
+    subjectSummary: subjectSummaryOf(input.asset, input.values, input.ready)
   })
+}
+
+/**
+ * 殿上那一行读什么（Chief 2026-12-11）：币种 + 规则 + 本次费率，**符号必须留着**。
+ *
+ * 读不到就写「没读到」，不写数值、也不写 0：一个 0 会把「没看」冒充成「看到了零」。
+ */
+function subjectLabelOf(asset: 'btc' | 'eth', values: Readonly<Record<string, number>>, ready: boolean): string {
+  const name = asset.toUpperCase()
+  const rate = ready ? finiteOf(values.ratePct) : undefined
+  return rate === undefined ? `${name} 永续 · 费率 · 这次没读到` : `${name} 永续 · 费率反转 ${percentOf(rate)}`
+}
+
+/** 摘要 ≤2 行：先读数（本次 / 前一结算点），再一句持仓含义与下一拍看什么。 */
+function subjectSummaryOf(asset: 'btc' | 'eth', values: Readonly<Record<string, number>>, ready: boolean): string {
+  const name = asset.toUpperCase()
+  const rate = ready ? finiteOf(values.ratePct) : undefined
+  const previous = ready ? finiteOf(values.previousRatePct) : undefined
+  if (rate === undefined) return `这一次没有读到 ${name} 的结算点序列，没有据此判断费率是否翻转。`
+  if (previous === undefined) return `费率 ${percentOf(rate)}/8h，前一结算点没有读到，方向对比这一格缺。\n可去持仓卡与合约驾驶舱核对同一条资金费率。`
+  const turned = rate > 0 ? '由负转正' : '由正转负'
+  const payer = rate > 0 ? '多头付给空头' : '空头付给多头'
+  return [
+    `费率${turned}（${percentOf(previous)} → ${percentOf(rate)}/8h）：${payer}。`,
+    '可在持仓卡与合约驾驶舱核对同一条资金费率。'
+  ].join('\n')
+}
+
+function finiteOf(value: number | undefined): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined
+}
+
+/**
+ * 百分数（产品经理 2026-12-11 定的唯一精度）：≥0.0001 取 4 位有效数字，更小的补到 6 位小数，
+ * 真零才写 0。非零绝不许印成 0——小于 6 位就继续加位数，最后兜到指数写法。
+ */
+function percentOf(value: number): string {
+  if (value === 0) return '0%'
+  const sign = value < 0 ? '-' : '+'
+  return `${sign}${nonzeroText(Math.abs(value))}%`
+}
+
+function nonzeroText(abs: number): string {
+  if (abs >= 0.0001) return trimZeros(String(Number(abs.toPrecision(4))))
+  for (const digits of [6, 9, 12]) {
+    const text = trimZeros(abs.toFixed(digits))
+    if (Number(text) !== 0) return text
+  }
+  return abs.toExponential(2)
+}
+
+function trimZeros(text: string): string {
+  return text.includes('.') ? text.replace(/0+$/, '').replace(/\.$/, '') : text
 }

@@ -322,8 +322,14 @@ describe('cross-asset observation workspace', () => {
       // 腿级说法（用户 2026-11-11）：这句只说实时报价这条腿，不说「这个资产没有数据」。
       expect(host.querySelector('[data-quote-asset="btc"]')?.textContent).toBe(`${text.assets.btc} ${text.quoteLeg.missing}`)
       for (const asset of ['index', 'btc', 'eth']) expect(host.querySelector(`[data-status-row="${asset}"][data-connected="true"]`)).not.toBeNull()
-      expect(host.querySelector('.mi-cross-asset > header, .mi-cross-asset > footer')).toBeNull()
-      const proxyInfo = host.querySelector<HTMLButtonElement>('.mi-cross-asset__quote button[aria-label]')
+      // 2026-12-09 结构改动（界面设计签字）：卡头**横跨整卡**，它就是卡根的直接子元素；
+      // 一张卡只有一个 h2（卡名），右列的「同一起点收益率」是分区小标题 h3。
+      expect(host.querySelectorAll('.mi-cross-asset > header')).toHaveLength(1)
+      expect(host.querySelectorAll('.mi-cross-asset h2')).toHaveLength(1)
+      expect(host.querySelector('.mi-cross-asset > header h2')?.textContent).toContain(text.statusTitle)
+      expect(host.querySelector('.mi-cross-asset > footer')).toBeNull()
+      // 代理说明的 ⓘ 跟着卡名走：卡头横跨整卡后它不在左列里了。
+      const proxyInfo = host.querySelector<HTMLButtonElement>('.mi-cross-asset__header button[aria-label]')
       expect(proxyInfo?.getAttribute('aria-label')).toBe(text.subtitle)
       // 代理说明那颗 ⓘ 不是死按钮（界面设计 2026-11-07）：点一下钉住整段，再点或 Esc 收起。
       // 它原来挂在 Tooltip 上、`onSelect` 是空的——一段远长于提示上限的话，配一颗点了没反应的按钮。
@@ -336,8 +342,10 @@ describe('cross-asset observation workspace', () => {
       // 收起它再继续：下面那颗图表 ⓘ 打开的是另一段说明，两层同时开着会让「读到哪一句」变成运气。
       await act(async () => { proxyInfo?.click() })
       await vi.waitFor(() => { expect(proxyInfo?.getAttribute('aria-expanded')).toBe('false') })
-      const toolbar = host.querySelector('.mi-cross-asset__chart-toolbar')!
-      const refresh = toolbar.querySelector<HTMLButtonElement>(`button[aria-label="${text.refresh}"]`)
+      // 2026-12-09：分区标题、ⓘ、窗口、刷新都上移到卡头，图区那行 toolbar 不再存在。
+      const toolbar = host.querySelector('.mi-cross-asset__header-right')!
+      // 刷新在最右格（窗口组旁边），分区标题与 ⓘ 在右格。
+      const refresh = host.querySelector<HTMLButtonElement>(`.mi-cross-asset__header-far button[aria-label="${text.refresh}"]`)
       expect(refresh).not.toBeNull()
       expect(refresh?.textContent).toBe('')
       const info = toolbar.querySelector<HTMLButtonElement>(`button[aria-label="${text.analysis}"]`)!
@@ -528,6 +536,7 @@ describe('cross-asset observation workspace', () => {
     // 四行分下来每行 80 上下，才是用户截图的形状。
     expect(css).not.toMatch(/\.mi-cross-asset__body \{[^}]*min-height/)
     expect(css).toContain('--mi-cross-asset-chart-height-wide: 116px')
+    // 2026-12-09 用户「内容区太挤」后按 ui-rules §5 抬到 44（列表行单档；40 无出处）。
     expect(css).toMatch(/\.mi-cross-asset__status-table tbody tr \{ height: 44px; \}/)
     // 表不许吃余量（`flex: 1` 会把行拉松）。
     expect(css).toMatch(/\.mi-cross-asset__status-table \{[^}]*flex: none/)
@@ -755,8 +764,58 @@ describe('首次进入的状态顺序', () => {
       const retryLabel = productText['zh-CN'].pages.intelligence.portal.data.retry
       const actions = [...host.querySelectorAll('button')].map(button => button.textContent).filter(label => label === retryLabel)
       expect(actions).toHaveLength(1)
-      expect(host.querySelector('.mi-cross-asset__quote-heading')?.textContent).toContain(retryLabel)
+      expect(host.querySelector('.mi-cross-asset__header')?.textContent).toContain(retryLabel)
       expect(host.querySelector('[data-cross-asset-region="chart"] .state-view--error')).toBeNull()
     } finally { vi.useRealTimers(); await act(async () => root.unmount()); host.remove() }
+  })
+
+  it('keeps the lamp amber when only the cross-asset road is down and the macro legs still answer', async () => {
+    // 版本对不上只说明这一条路不通：美元与黄金照常读数，整张卡不是全不通 → 黄，不是红。
+    const host = document.createElement('div'); document.body.append(host)
+    const root = createRoot(host)
+    const text = productText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
+    const asOf = '2026-09-14T12:00:00.000Z'
+    const macro = {
+      state: 'available', asOf, source: { enabled: true, hasCredential: true }, readings: [
+        { seriesId: 'dxy-synthetic', level: 101.42, atMs: Date.parse(asOf), returns: {}, synthetic: true },
+        { seriesId: 'xau-usd', level: 3412.55, atMs: Date.parse(asOf), returns: {} }
+      ], caveats: []
+    }
+    const client = { acquire: async () => ({ state: 'active', leaseId: 'lamp-lease', expiresAt: Date.now() + 30_000 }), query: async () => ({ state: 'unavailable', cause: 'contract' }), release: vi.fn(async () => ({ state: 'released' })) }
+    try {
+      await act(async () => root.render(createElement(ScopedCrossAssetObservationPanel,
+        { client: client as never, macroSnapshot: macro as never, macroState: 'ready', text })))
+      // 三条行情线不通、两条宏观腿通：部分不通 → 黄。旧判法看到一个契约失败就红。
+      expect(host.querySelector('[data-card-status-light]')?.getAttribute('data-tone')).toBe('warn')
+    } finally { await act(async () => root.unmount()); host.remove() }
+  })
+
+  it('does not turn the lamp green before any source has answered', async () => {
+    // 绿＝所有依赖源都通、数据是新的。首读还在路上、宏观也在等，一个结果都没有：灯不许替这个
+    // 还不存在的结论担保（灰＝还没有可判断的源），更不许先亮红黄。
+    const { client } = deferredClient()
+    const host = document.createElement('div'); document.body.append(host)
+    const root = createRoot(host)
+    try {
+      await act(async () => root.render(createElement(ScopedCrossAssetObservationPanel,
+        { client: client as never, macroState: 'loading', text })))
+      for (let tick = 0; tick < 6; tick += 1) await act(async () => { await Promise.resolve() })
+      const tone = host.querySelector('[data-card-status-light]')?.getAttribute('data-tone')
+      expect(tone).not.toBe('ok')
+      expect(tone).toBe('muted')
+    } finally { await act(async () => root.unmount()); host.remove() }
+  })
+
+  it('turns the same card red only when the macro legs are gone too', async () => {
+    // 同样的跨资产失败，只是宏观这一路也没有有效答复：五行都拿不到数才是红。
+    const host = document.createElement('div'); document.body.append(host)
+    const root = createRoot(host)
+    const text = productText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
+    const client = { acquire: async () => ({ state: 'active', leaseId: 'lamp-lease', expiresAt: Date.now() + 30_000 }), query: async () => ({ state: 'unavailable', cause: 'contract' }), release: vi.fn(async () => ({ state: 'released' })) }
+    try {
+      await act(async () => root.render(createElement(ScopedCrossAssetObservationPanel,
+        { client: client as never, macroState: 'unavailable', text })))
+      expect(host.querySelector('[data-card-status-light]')?.getAttribute('data-tone')).toBe('bad')
+    } finally { await act(async () => root.unmount()); host.remove() }
   })
 })

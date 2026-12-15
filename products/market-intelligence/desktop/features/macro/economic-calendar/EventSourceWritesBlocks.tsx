@@ -1,5 +1,7 @@
 import type { EventSourceWriteRow } from '../../../../service/intelligence/macro-calendar/rendering/marketCalendarEventSourceWritesRead'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
+import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
+import { formatShellDay } from '@platform/ui/time/shellTimeFormat'
 import type { EconomicCalendarText } from './economicCalendarText'
 import './eventSourceWrites.css'
 
@@ -116,12 +118,28 @@ export function otherPeriodRows(rows: readonly SourceWriteRowWithPeriod[]): read
   return periods.filter((entry) => entry.periodKey !== majority)
 }
 
-export function EventSourceWritesBlocks({ rows, text }: Readonly<{
+/**
+ * **日期型事件不出现钟点**（用户 2026-12-09 抓到的假时间）：修订行的时间本来就是**日期**
+ * （`2026-12-09`），以前当成瞬时格式化成 `2026-12-09 08:00:00 GMT+8`——那个 08:00 是
+ * `00:00Z` 硬换算出来的，等于替源编了一个时刻。两条判据：
+ * 1. 传进来的本来就是日期串（`YYYY-MM-DD`）→ 原样写日期；
+ * 2. 事件是日期型（`dateOnly`）→ 即使拿到的是瞬时，也只写它在显示时区里的**日期**。
+ */
+const dateOnlyPattern = /^\d{4}-\d{2}-\d{2}$/
+const DATE_ONLY = dateOnlyPattern
+
+export function EventSourceWritesBlocks({ rows, text, dateOnly = false }: Readonly<{
   rows: readonly SourceWriteRowWithPeriod[]
   text: EconomicCalendarText
+  /** 这条事件是日期型（`time_precision='date'`，源没给时刻）：整块只写日期，不写钟点。 */
+  dateOnly?: boolean
 }>): React.ReactElement | null {
   const formatTime = useShellTimeFormat()
+  // 时区必须**无条件**在渲染顶层取：以前写在 dateOnly 分支调用的内联函数里（还串了一个 `??`），
+  // 事件从「有时刻」切成「日期型」时这个 hook 就不调用了——hook 数随数据变（2026-12-10 扫全仓查出）。
+  const timeZone = useShellTimeZone()
   if (rows.length === 0) return null
+  const formatShellDayOf = (instant: string): string => formatShellDay(instant, timeZone) ?? instant
   const providers = [...new Set(rows.map((row) => row.providerId))]
   const statusText = (status: string): string => {
     const key = STATUS_ALIAS[status] ?? status
@@ -165,8 +183,13 @@ export function EventSourceWritesBlocks({ rows, text }: Readonly<{
           <span className="mi-source-writes__meta">{statusText(block[0]!.status)} · {kind}</span>
         </p>
         <ul className="mi-source-writes__rows">
-          {block.map((row) => <li key={`${row.providerId}:${row.source}:${row.observedAt}`} data-source-write>
-            <span className="mi-source-writes__time">{formatTime(row.observedAt, 'second')}</span>
+          {/* key 要能区分「同一次写入」的两条：同一 provider 在同一 observedAt 上可能既有观测又有修订，
+              原来按 `providerId:source:observedAt` 拼会撞（真机日志里 `0xrouter:observation:2026-12-09T17:43:57Z`
+              每秒两条），React 撞 key 会整块卸载重挂。`kind` 已进 key，再加序号兜住同 kind 同刻的重复。 */}
+          {block.map((row, rowIndex) => <li key={`${row.providerId}:${row.source}:${row.observedAt}:${kind}:${rowIndex}`} data-source-write>
+            <span className="mi-source-writes__time">{DATE_ONLY.test(row.observedAt)
+              ? row.observedAt
+              : dateOnly ? formatShellDayOf(row.observedAt) : formatTime(row.observedAt, 'second')}</span>
             <span data-write-consensus>{text.market.consensus} {value(row.consensus)}</span>
             <span data-write-actual>{text.market.providerActual} {value(row.actual)}</span>
             <span data-write-previous>{text.market.providerPrevious} {value(row.previous)}</span>

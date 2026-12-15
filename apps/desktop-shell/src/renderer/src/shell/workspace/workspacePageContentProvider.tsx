@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { Suspense, useCallback, useEffect, useState, type ReactNode } from 'react'
 
 import type { SafeModelProvider } from '@platform/ai/providers/modelProviderTypes'
 import type { GeneratedProductMenuEntry, GeneratedProductSettingsEntry } from '@platform/product-registry/types'
@@ -6,8 +6,7 @@ import type { AppLanguage, AppSettings, AppSettingsPatch } from '@platform/setti
 import { LoadingState } from '@platform/ui/components/loading'
 import { productMenuEntries, productSettingsEntries } from '@products/generated/shellRegistry'
 import { platformText } from '../../i18n/platformText'
-import { AgentPage } from '../agents/AgentPage'
-import { AssistantPage } from '../assistants/AssistantPage'
+import { AgentPage, AssistantPage } from '../pages/lazyShellPages'
 import { isBuiltInSettingsPanelId } from '../navigation/builtInNavEntries'
 import {
   findProductMenuEntry,
@@ -17,12 +16,18 @@ import {
 import {
   PINNED_MODEL_IDS_STORAGE_KEY, parsePinnedModelIds, serializePinnedModelIds, togglePinnedModelId
 } from '../modelPins'
-import { AssistantLibrarySettingsPage } from '../settings/assistants/AssistantLibrarySettingsPage'
-import { NotificationSettingsScreen } from '../settings/NotificationSettingsScreen'
-import { StorageCacheSettingsPage } from '../settings/storage-cache/StorageCacheSettingsPage'
-import { TaskAutomationSettingsPage } from '../settings/task-automation/TaskAutomationSettingsPage'
-import { ChannelSettingsPage } from '../settings/channels/ChannelSettingsPage'
-import { WebSearchSettingsPage } from '../settings/web-search/WebSearchSettingsPage'
+import { BypassEmbedPage } from '../bypass/BypassEmbedPage'
+import {
+  LazyAgentRolesSettingsPage,
+  LazyAssistantLibrarySettingsPage,
+  LazyChannelSettingsPage,
+  LazyLocalMcpSettingsPage,
+  LazyNotificationSettingsScreen,
+  LazyStorageCacheSettingsPage,
+  LazyTaskAutomationSettingsPage,
+  LazyWebSearchSettingsPage,
+  SettingsPaneFallback
+} from '../settings/lazySettingsPages'
 import { createBuiltInPageAdapters, type BuiltInPageMounts } from './builtInPageAdapters'
 import { ProductContributionHost } from './ProductContributionHost'
 
@@ -229,14 +234,20 @@ function DetachedSettingsBody({ language, settingsPanelEntries }: {
           load={productEntry.load}
         />
       ) : null}
+      {isBuiltInSettingsPanelId(panelKey) && panelKey === 'ai-roles' ? (
+        <Suspense fallback={<SettingsPaneFallback />}><LazyAgentRolesSettingsPage language={language} /></Suspense>
+      ) : null}
       {isBuiltInSettingsPanelId(panelKey) && panelKey === 'assistant-library'
-        ? <AssistantLibrarySettingsPage language={language} onManageAssistants={() => undefined} /> : null}
-      {isBuiltInSettingsPanelId(panelKey) && panelKey === 'web-search' ? <WebSearchSettingsPage language={language} /> : null}
-      {isBuiltInSettingsPanelId(panelKey) && panelKey === 'storage-cache' ? <StorageCacheSettingsPage language={language} /> : null}
-      {isBuiltInSettingsPanelId(panelKey) && panelKey === 'task-automation' ? <TaskAutomationSettingsPage language={language} /> : null}
-      {isBuiltInSettingsPanelId(panelKey) && panelKey === 'channels' ? <ChannelSettingsPage language={language} /> : null}
+        ? <Suspense fallback={<SettingsPaneFallback />}><LazyAssistantLibrarySettingsPage language={language} onManageAssistants={() => undefined} /></Suspense> : null}
+      {isBuiltInSettingsPanelId(panelKey) && panelKey === 'web-search' ? <Suspense fallback={<SettingsPaneFallback />}><LazyWebSearchSettingsPage language={language} /></Suspense> : null}
+      {isBuiltInSettingsPanelId(panelKey) && panelKey === 'local-mcp' ? (
+        <Suspense fallback={<SettingsPaneFallback />}><LazyLocalMcpSettingsPage language={language} title={text.settings.localMcp} /></Suspense>
+      ) : null}
+      {isBuiltInSettingsPanelId(panelKey) && panelKey === 'storage-cache' ? <Suspense fallback={<SettingsPaneFallback />}><LazyStorageCacheSettingsPage language={language} /></Suspense> : null}
+      {isBuiltInSettingsPanelId(panelKey) && panelKey === 'task-automation' ? <Suspense fallback={<SettingsPaneFallback />}><LazyTaskAutomationSettingsPage language={language} /></Suspense> : null}
+      {isBuiltInSettingsPanelId(panelKey) && panelKey === 'channels' ? <Suspense fallback={<SettingsPaneFallback />}><LazyChannelSettingsPage language={language} /></Suspense> : null}
       {isBuiltInSettingsPanelId(panelKey) && panelKey === 'notifications' ? (
-        <NotificationSettingsScreen title={text.settings.notifications} notice={null} language={language} />
+        <Suspense fallback={<SettingsPaneFallback />}><LazyNotificationSettingsScreen title={text.settings.notifications} notice={null} language={language} /></Suspense>
       ) : null}
       {HOST_ONLY_SETTINGS_PANELS.includes(panelKey) ? (
         // 明确边界：正文由主窗 shell 持有，页窗不复制、不伪造；文案复用既有成对 i18n 安全壳键
@@ -270,6 +281,8 @@ export function createWorkspacePageContentProvider(options: {
   const detachedMountsFor = (language: AppLanguage): BuiltInPageMounts => ({
     assistants: () => <DetachedAssistantBody language={language} />,
     agents: () => <DetachedAgentBody language={language} />,
+    // 页窗里没有主窗的视图宿主：这一页会如实显示「打不开 + 原因」，而不是空白。
+    bypass: () => <BypassEmbedPage language={language} />,
     settings: () => <DetachedSettingsBody language={language} settingsPanelEntries={settingsPanelEntries} />
   })
   return Object.freeze({

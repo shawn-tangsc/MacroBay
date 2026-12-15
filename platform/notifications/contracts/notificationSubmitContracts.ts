@@ -77,10 +77,25 @@ export type NotificationSubmitRequest = {
    */
   editionPoster?: { contentHash: string }
   /**
+   * 海报要带的 caption：与手动发布**同一段字**（用户 2026-12-04 定：两条路径发图方式一致）。
+   * 产品侧用同一个构造函数产出；平台原样透传给传输层。
+   */
+  editionPosterCaption?: string
+  /**
    * 推送那一刻海报表里这一版的行（#46）：`null` ＝ 那一刻表里没有行（这一版没有图，不是失败）。
    * **不传才是「不知道」**（不是简报的推送、老调用方）；传 `null` 是在陈述「查过了，没有」。
    */
   editionPosterRow?: EditionPosterRow | null
+  /**
+   * 产出这条通知的角色 id（可选）。手机「回复某条推送」据此把提问交给它；
+   * 不带就不记，绝不从标题/文案反解（标题是展示文案，会改）。
+   */
+  sourceAgentId?: string
+  /**
+   * 这条推送对应的**源头内容 id**（产品侧叫「素材 id」）。平台不解释、不改写，只原样存进记录：
+   * 读者回复这条推送时，下游要拿它把原文取回来（2026-12-14：不再从推送正文里认形状）。
+   */
+  sourceItemId?: string
   dedupeVars: NotificationDedupeVars
   /**
    * 记录上的**展示严重度**（`NotificationSeverity`）。以前提交计划器把它写死成 `info`，
@@ -145,11 +160,18 @@ export type NotificationSubmitOutcome =
       recordId: string
       occurrenceCount: number
       mergedEventTypes: string[]
+      /**
+       * 为什么并进去了——两种完全不同的处境，**不许混成一个词**（2026-12-09）：
+       * - `dedupe-key-matched`：去重键命中同一条（同一件事又发生一次）；
+       * - `minimum-gap-active`：冷却把这条**折进今天最后一条同事件记录**，
+       *   与键无关——不同触发键也会被折进来。读者「收不到新的一条」正是这一支。
+       */
+      mergedBy?: 'dedupe-key-matched' | 'minimum-gap-active'
       /** **只有真发生了严重度升级**才带：那一次确实又推了手机；普通合并不带（旧投递是历史）。 */
       delivery?: NotificationSubmitDelivery
     }
-  | { kind: 'collapsed'; aggregateRecordId: string; collapsedCount: number }
+  /** 当日写入上限：原文丢弃、不落空壳记录；`collapsedCount` 是这次被丢时时该 owner 的当日第几条。 */
+  | { kind: 'collapsed'; collapsedCount: number }
   /** 让渡给了产品：平台不落库、不投递，只记一条 `delegated` 诊断（契约 §14）。 */
   | { kind: 'delegated'; eventTypeId: string; producerId: string; ownerProductId: string }
   | NotificationSubmitRejection
-

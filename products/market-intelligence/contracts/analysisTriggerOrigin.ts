@@ -1,4 +1,4 @@
-import type { ModuleSignalModuleId } from './moduleSignal'
+import { signalRuleIdOfTriggerKey, type ModuleSignalModuleId } from './moduleSignal'
 
 /**
  * 「这次分析是因为什么触发的」——把运行记录里的 `triggerKey` 与 `moduleId` 翻译成读者看得懂的一档分类。
@@ -19,11 +19,21 @@ export type TriggerOriginCategory =
   | 'treasuryYield'
   | 'fearGreed'
   | 'funds'
+  /** 市场资金流（ETF）。与「资金面」分开：两条不同的线，名字不许撞（用户 2026-12-03）。 */
+  | 'marketFlows'
   | 'perpetualPosition'
   | 'ratePath'
   | 'macroRelease'
+  /** 手动跑的宏观解读（用户 2026-12-07）：辰龙手动跑的是整条宏观线，不叫「美债利率」。 */
+  | 'macroReading'
+  /** 每日兜底（用户 2026-12-08）：每天一次，不是信号、没有越线事件。 */
+  | 'macroDaily'
   | 'scheduledOpen'
   | 'readerRerun'
+  /** 那一期日报（架构师 2026-12-04 签）：非模块族，没有运行、没有组。 */
+  | 'dailyBriefing'
+  /** 日历播报（用户 2026-12-04）：手机播报提交成功后记的一行，非模块族，没有运行。 */
+  | 'calendarBroadcast'
   | 'unknown'
 
 /**
@@ -32,7 +42,7 @@ export type TriggerOriginCategory =
  * `unknown` 与 `signal` 的区别是「认不出的键」与「认得出是信号、但模块归属不明」：
  * 后者在历史行上很常见（列落地前没有 `module_id`），必须能分开。
  */
-export type TriggerOriginKind = 'schedule' | 'manual' | 'calendar' | 'signal' | 'unknown'
+export type TriggerOriginKind = 'schedule' | 'manual' | 'calendar' | 'signal' | 'briefing' | 'unknown'
 
 /**
  * 「具体那一条」。只列能翻成人话的：定时盘口是哪一场开盘、读者是怎么让它跑的。
@@ -52,6 +62,12 @@ export type TriggerOrigin = Readonly<{
   detail?: TriggerOriginDetail
 }>
 
+/** 日报行的时间轴键（精确匹配，不猜前缀）：它不是分析运行，没有模块也没有组。 */
+export const DAILY_BRIEFING_ENTRY_TRIGGER_KEY = 'briefing.entry'
+
+/** 日历播报行的时间轴键（精确匹配）：同样不是分析运行，也没有模块。 */
+export const CALENDAR_BROADCAST_ENTRY_TRIGGER_KEY = 'broadcast.entry'
+
 /** 盘口定时的键形：`schedule.<slot>.open`（与服务的 `triggerKeyForSlot` 同一个形状）。 */
 const SCHEDULE_KEY = /^schedule\.(asia|europe|us)\.open$/u
 /** 模块信号的键形：`signal.<moduleId>.<ruleId>`；模块段只用于**确认**这是信号键，分类看 `moduleId`。 */
@@ -69,7 +85,9 @@ const SIGNAL_KEY = /^signal\.[a-z0-9]+(?:-[a-z0-9]+)*\.[a-z0-9]+(?:-[a-z0-9]+)*$
  */
 const MODULE_CATEGORY = Object.freeze({
   'open-interest': 'perpetualPosition',
-  'etf-flows': 'funds',
+  // ETF 是「市场资金流」，资金面（稳定币）是另一条线：两者的显示名曾经都是「资金面」，
+  // 徽记却是卯兔/未羊两枚，读者以为两个生肖干同一件事（2026-12-03 用户报）。
+  'etf-flows': 'marketFlows',
   'macro-calendar': 'macroRelease',
   'news-sentiment': 'keySentiment',
   'ust-rates': 'treasuryYield',
@@ -88,11 +106,26 @@ const SCHEDULE_DETAIL: Readonly<Record<string, TriggerOriginDetail>> = Object.fr
 })
 
 /**
+ * 同一模块内部的**精确规则 id → 分类**（架构师 2026-12-06 裁定，Chief 采纳）。
+ *
+ * 只给登记过的模块用：`ust-rates` 一个模块同时装着曲线与利率路径两条规则，读者要能看出
+ * 这一次是曲线还是路径。口径三条硬条件：规则 id 只经现成的 `signalRuleIdOfTriggerKey` 取
+ * （不新写 split/正则）；表用 `satisfies` 精确匹配两个 ruleId；先模块后规则，**未登记回落模块分类**，
+ * 绝不落 `unknown`——以后新加规则忘登记时，读者看到的是粗略但正确的标签，而不是「来源未知」。
+ */
+export const ustRatesRuleCategories = Object.freeze({
+  'curve-shift': 'treasuryYield',
+  'policy-path-repricing': 'ratePath'
+} as const satisfies Record<'curve-shift' | 'policy-path-repricing', TriggerOriginCategory>)
+
+/**
  * 分类这一次运行的来源。
  *
  * - `triggerKey` 缺失 → `undefined`：老记录没带这个字段，就不显示这一行，也不假装「来源未知」
  *   ——「这条记录没带」和「带了我认不出」是两件事。
- * - 信号键的分类**只看传进来的 `moduleId`**，不从键里解析模块段：解析就是第二条路，会和运行行分叉。
+ * - 信号键的分类**先看传进来的 `moduleId`**，不从键里解析模块段：解析就是第二条路，会和运行行分叉。
+ *   同一模块内部再按**精确规则 id** 细分（架构师 2026-12-06）：规则 id 不在任何列上，唯一来源就是
+ *   `trigger_key`，且只经现成的 `signalRuleIdOfTriggerKey` 取。
  *   历史行 `moduleId` 为 null → `unknown`（列落地前的那批行不开口子、不按键反推）。
  */
 export function triggerOriginOf(input: Readonly<{
@@ -105,17 +138,48 @@ export function triggerOriginOf(input: Readonly<{
   // ① 触发方式：定时盘口、读者自己那一路、日历刷新。
   const schedule = SCHEDULE_KEY.exec(triggerKey)
   if (schedule) return { kind: 'schedule', category: 'scheduledOpen', detail: SCHEDULE_DETAIL[schedule[1]!] }
-  if (triggerKey === 'manual.refresh') return { kind: 'manual', category: 'readerRerun', detail: 'manual-refresh' }
-  if (triggerKey === 'manual.initial') return { kind: 'manual', category: 'readerRerun', detail: 'manual-initial' }
+  /**
+   * 手动入口的落款（用户 2026-12-07 09:5x：「立即分析」加了链路下拉）。
+   *
+   * - **不带模块**（默认酉鸡）＝「定时盘口」：与加下拉之前逐字一致，向后兼容；
+   * - **带了模块**＝读者选的那一档：时间轴显示「🐯 寅虎 · 恐惧贪婪」，**不是**「读者重跑」——
+   *   读者选的是「跑哪条分析链路」，不是「把一条已有结论再生成一遍」；
+   * - 带了模块但认不出（不在闭集里）仍落「读者重跑」：手动入口的事实没变，但推断不出是哪一档，
+   *   不猜一个模块名给他看；
+   * - **模块是 `ust-rates` 例外**：辰龙手动跑的是整条宏观线（曲线、实际利率、路径定价一起看），
+   *   读者点的是「叫辰龙解读」，标题落「宏观解读」而不是「美债利率」；**信号触发那两条不变**，
+   *   它们仍按规则分美债利率 / 利率路径（用户要能分辨这次是曲线还是路径）。
+   */
+  if (triggerKey === 'manual.refresh' || triggerKey === 'manual.initial') {
+    const detail = triggerKey === 'manual.refresh' ? 'manual-refresh' : 'manual-initial'
+    const manualModuleId = input.moduleId ?? null
+    if (manualModuleId === null) return { kind: 'manual', category: 'scheduledOpen', detail }
+    if (manualModuleId === 'ust-rates') return { kind: 'manual', category: 'macroReading', detail }
+    const category = Object.hasOwn(MODULE_CATEGORY, manualModuleId)
+      ? MODULE_CATEGORY[manualModuleId as ModuleSignalModuleId]
+      : 'readerRerun'
+    return { kind: 'manual', category, detail }
+  }
   if (triggerKey === 'news.manual') return { kind: 'manual', category: 'readerRerun', detail: 'manual-news' }
+  // 每日兜底：精确键，一个读者能懂的分类（不是「来源未知」）。
+  if (triggerKey === 'schedule.macro.daily') return { kind: 'schedule', category: 'macroDaily' }
   // 日历刷新不是「读者重跑」：它由数据落地引起，读者没点任何东西。
   if (triggerKey === 'calendar.refresh') return { kind: 'calendar', category: 'macroRelease' }
+  // 日报那一行：**精确键**（不是前缀），它不是分析运行，单独一档。
+  if (triggerKey === DAILY_BRIEFING_ENTRY_TRIGGER_KEY) return { kind: 'briefing', category: 'dailyBriefing' }
+  // 日历播报那一行：也是精确键；它是日历引起的，但那条播报没有运行，单独一档（不并进宏观发布）。
+  if (triggerKey === CALENDAR_BROADCAST_ENTRY_TRIGGER_KEY) return { kind: 'calendar', category: 'calendarBroadcast' }
 
   // ② 信号模块：键段只用来确认「这是信号键」，分类取自运行行的 `moduleId`。
   if (SIGNAL_KEY.test(triggerKey)) {
     const moduleId = input.moduleId ?? null
     if (moduleId === null) return { kind: 'signal', category: 'unknown' }
-    return { kind: 'signal', category: MODULE_CATEGORY[moduleId] ?? 'unknown' }
+    // 先模块后规则：只有登记过的模块才查规则表，别的模块哪怕规则同名也不改标签。
+    const ruleId = signalRuleIdOfTriggerKey(triggerKey)
+    const ruleCategory = moduleId === 'ust-rates' && ruleId !== undefined
+      ? (ustRatesRuleCategories as Readonly<Record<string, TriggerOriginCategory>>)[ruleId]
+      : undefined
+    return { kind: 'signal', category: ruleCategory ?? MODULE_CATEGORY[moduleId] ?? 'unknown' }
   }
 
   // ③ 表外：没有别的键族能可靠判出来源，认不出就是认不出。

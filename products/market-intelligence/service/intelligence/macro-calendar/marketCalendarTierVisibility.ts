@@ -12,7 +12,12 @@ import { tierOfMetricKey } from './marketCalendarReleaseGroups'
  * 事件型行（`evt.*`）与没有码的行（源内身份）都算「未标级」：分级标的是指标码，讲话没有码。
  * 这不是遗漏，是它们本来就不参与分级——所以它们进计数行，而不是被当成「一级」显示。
  */
-export type TierVisibilityInput<T> = Readonly<{ metricKey: string; item: T }>
+export type TierVisibilityInput<T> = Readonly<{
+  metricKey: string
+  item: T
+  /** 会期行（日期型央行活动）：名字位不占行、只进数字（判据在桌面侧 `calendarSessionRow`，这里只读结论）。 */
+  sessionOnly?: boolean
+}>
 
 export type TierVisibilityResult<T> = Readonly<{
   visible: readonly T[]
@@ -80,6 +85,8 @@ export function filterVisibleByTier<T>(input: readonly TierVisibilityInput<T>[],
   let hiddenTiered = 0
   let hiddenUntiered = 0
   for (const entry of input) {
+    // 会期行（用户 2026-12-09）：没有公布时刻，摆在名字位会和有时刻的决议并排误读成「差一天」。
+    if (entry.sessionOnly === true) { hiddenUntiered += 1; continue }
     const tier = tierOfMetricKey(entry.metricKey)
     // 一级、二级指标，以及决议类事件（清单在上面）：其余一律进数字。
     const tiered = tier === 1 || tier === 2 || isDecisionEventMetricKey(entry.metricKey)

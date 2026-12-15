@@ -13,6 +13,8 @@ import type { JobRuntime } from '@platform/jobs'
 import { createEventBusRuntime } from '@platform/message-bus'
 
 import { registerServices } from './bootstrap'
+import { CROSS_ASSET_INDEX_COLLECT_JOB_ID } from './intelligence/cross-asset/crossAssetIndexJob'
+import { crossAssetPolicy } from './intelligence/cross-asset/crossAssetPolicy'
 import { resetIntelligenceModuleForTests } from './intelligence/intelligenceModule'
 
 /**
@@ -65,23 +67,50 @@ function inertJobRuntime(onRegister: (handlerId: string) => void): JobRuntime {
   } as unknown as JobRuntime
 }
 
+/**
+ * 采集档位按联合类型取出来再比：策略对象是 `as const`，字段类型被收窄成字面量
+ * `'unsupported-by-plan'`，直接和 `'scheduled'` 比会被 TS 判成「两类型不相交」。
+ */
+const crossAssetIndexCollection = crossAssetPolicy.index.collection as 'scheduled' | 'unsupported-by-plan'
+
 const EXPECTED_HANDLER_IDS: readonly string[] = [
   'market-intelligence.analysisSessionSlots',
   'market-intelligence.archiveCompaction',
   'market-intelligence.assessChangedItems',
-  // AI 解读的后端补生成（高档「已发布且有实际值」才挑，10 分钟一轮、一轮上限 3）：
-  // 注册在 boot 主 runtime 上，漏登记＝这条作业第一次跑才会炸。
-  'market-intelligence.calendar-event-interpretation',
+  // AI 解读的「补生成」作业已撤（用户 2026-12-15：「我不需要你补生成」）：
+  // 自动解读改由「发布到点」那条链触发（播报那一拍），不再有独立作业——这一格里不该出现它。
   'market-intelligence.calendar-event-reminder',
+  // 下面三条是**HEAD 上已注册**、而这份快照当初漏登记的（2026-12-15 补）：
+  // 快照的价值是「缺/多皆空」，不是「恰好我记得的那几条」。
+  'market-intelligence.marketStateWeekly',
+  'market-intelligence.refreshMacroCalendar.webEvidence',
+  'platform.groupTaskMonitor',
   'market-intelligence.calendar-integrity-audit',
   // 日历发布分析：发布时写待跑行、到点由一分钟扫描入队（2026-11-27 接上）。
   'market-intelligence.calendarReleaseAnalysis',
-  'market-intelligence.collect-cross-asset-index',
+  /**
+   * 纳指真实指数的采集作业**跟着策略开关走**，不手抄 id：今天套餐不含 USTEC
+   * （`collection: 'unsupported-by-plan'`，`cf2474277`），装配就 deliberately 不注册它；
+   * 换到能采 USTEC 的套餐后把 `collection` 改回 `'scheduled'`，作业与这条期望一起回来。
+   *
+   * 读同一处开关而不是删掉这一行：删掉之后，将来恢复采集时没人会想起把期望加回来，
+   * 这条守卫就永久少盯一个 handler。恢复路径的形状另有 `crossAssetIndexRuntime.test.ts` 钉着。
+   */
+  ...(crossAssetIndexCollection === 'scheduled' ? [CROSS_ASSET_INDEX_COLLECT_JOB_ID] : []),
+  // 合约拥挤度落库（2026-12-07）：三个能力各一个每小时定义，读者关掉哪项就摘掉哪个。
+  'market-intelligence.collect-futures-crowding-footprint',
+  'market-intelligence.collect-futures-crowding-liquidation',
+  'market-intelligence.collect-futures-crowding-ratio',
   'market-intelligence.collect-macro-market',
   'market-intelligence.collect-policy-path',
   'market-intelligence.collect-realmarketapi-dxy',
   'market-intelligence.collectSource',
+  // 广场热门话题采集（2026-12-06，`bdb7ae908`）：30 分钟一条，注册在 boot 主 runtime 上。
+  // 那条线提交时漏了这里，快照把它当「多出来的一个 handler」报出来——补登记，不是放宽断言。
+  'market-intelligence.collectSquareHotTopics',
   'market-intelligence.dailyBriefing',
+  // 每日宏观（2026-12-08 用户定）：辰龙每天 22:15Z 一次，UTC 日桶。
+  'market-intelligence.dailyMacroAnalysis',
   'market-intelligence.enrichNewsDocuments',
   'market-intelligence.freezeMarketAnalysisSnapshot',
   'market-intelligence.normalizeRawRecords',
@@ -145,6 +174,8 @@ describe('boot 级 job handler 表面快照', () => {
     const missing = EXPECTED_HANDLER_IDS.filter((id) => !actual.includes(id))
     const extra = actual.filter((id) => !EXPECTED_HANDLER_IDS.includes(id))
     expect({ missing, extra }).toEqual({ missing: [], extra: [] })
-    expect(actual).toEqual([...EXPECTED_HANDLER_IDS])
+    // **集合相等**，不比注册顺序：快照要钉的是「哪些 handler 在」，顺序属于装配实现细节，
+    // 换个注册先后就红会把这条判据变成噪声。
+    expect([...actual].sort()).toEqual([...EXPECTED_HANDLER_IDS].sort())
   })
 })

@@ -21,6 +21,7 @@ export type AgentTooltipKey =
   | 'chatNavbar.openWorkspace'
   | 'chatNavbar.clearMessages'
   | 'chatNavbar.taskCenter'
+  | 'processFlow.open'
   | 'chatNavbar.chatSettings'
   | 'chatNavbar.openInExternalAppMenu'
   | 'chatNavbar.openInExternalApp'

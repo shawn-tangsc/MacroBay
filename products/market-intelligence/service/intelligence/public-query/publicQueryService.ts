@@ -61,7 +61,11 @@ import {
 } from './publicQueryDataBuilders'
 import { queryFearGreedSnapshot } from './fearGreedSnapshotQuery'
 import { querySentimentOptionsCard } from './sentimentOptionsCardQuery'
+import type { DvolIndex, DvolReadResult } from '../volatility/dvolReading'
 import { queryFundingRateHistoryAsync } from './fundingRateHistoryQuery'
+import type { LongShortRatioResult } from '../../../contracts/longShortRatio'
+import type { LiquidationMapReferenceResult } from '../../../contracts/liquidationMapReference'
+import type { FootprintDensityResult } from '../../../contracts/footprintDensity'
 import { queryOpenInterestHistoryAsync } from './openInterestHistoryQuery'
 import { openInterestUnavailable, type OpenInterestHistoryResult } from '../../../contracts/openInterestHistory'
 import { divergenceUnavailable, type MarketDivergenceResult } from '../../../contracts/marketDivergence'
@@ -97,6 +101,7 @@ import type { UsEquityTradingDayClosures } from '../macro-calendar/usEquityTradi
 import type { PolicyPathContextRead } from '../policy-path/policyPathQueryService'
 import type { OptionSkewStoreRead } from '../option-skew/optionSkewPointStore'
 
+
 export type MarketIntelligencePublicQueryService = {
   querySentimentSnapshot: (
     input: MarketIntelligenceTimeBoundQueryInput
@@ -121,6 +126,24 @@ export type MarketIntelligencePublicQueryService = {
   querySentimentOptionsCard: (input: SentimentOptionsCardQueryInput) => Promise<SentimentOptionsCardResult>
   queryFundingRateHistory: (input: FundingRateHistoryQueryInput) => Promise<FundingRateHistoryResult>
   queryOpenInterestHistory: (input: { asOf: string; window: unknown; includeDailyCloses?: boolean }) => Promise<OpenInterestHistoryResult>
+  /** 合约拥挤度三项：只进图，不进六问快照（2026-12-07）。 */
+  queryLongShortRatio: (input: { asOf: string; asset: 'btc' | 'eth' }) => Promise<LongShortRatioResult>
+  /**
+   * 这一台机器有没有配 0xRouter（合约拥挤度三项共用一个凭据）。
+   * 与「读失败」分开：没配时投影只记一个「没配」缺口、一次请求都不发；读失败才是 `unavailable`。
+   */
+  hasFuturesCrowding?: () => boolean
+  /** 驾驶舱读数：一个页面一次读（库优先，缺则现取）。 */
+  queryCockpitReadings?: (input: { asOf: string; asset: 'btc' | 'eth' }) => Promise<unknown>
+  /** 抽屉三块：爆仓历史柱 / 实时爆仓列表 / 巨鲸（全走库，零网络）。 */
+  queryCockpitExtras?: (input: { asOf: string; asset: 'btc' | 'eth' }) => Promise<unknown>
+  /**
+   * **只读库**的合约拥挤度快照（分析侧用）：不现取、不占额度；没过期就返回数据，
+   * 过期或空由调用方记 caveat。返回 undefined 表示这台机器没有这条读口。
+   */
+  queryFuturesCrowdingSnapshot?: (input: { asOf: string }) => Promise<import('../../../contracts/futuresCrowdingFacts').FuturesCrowdingSnapshotData>
+  queryLiquidationMapReference: (input: { asOf: string; asset: 'btc' | 'eth' }) => Promise<LiquidationMapReferenceResult>
+  queryFootprintDensity: (input: { asOf: string; asset: 'btc' | 'eth' }) => Promise<FootprintDensityResult>
   queryMarketDivergence: (input: { asOf: string }) => Promise<MarketDivergenceResult>
   /**
    * The module rules' signals at one instant, for the chips the dashboard reads.
@@ -211,6 +234,16 @@ export type MarketIntelligencePublicQueryService = {
    * collect failure rather than as an empty series.
    */
   setOptionSkewReader: (reader: (() => OptionSkewStoreRead) | undefined) => void
+  /** VIX 的最近 N 行日读数（新的在前）。缺席＝还没接上，卡片读成 unavailable。 */
+  setVixRecentReader: (reader: (() => readonly Readonly<{ atMs: number; value: number }>[]) | undefined) => void
+  /** DVOL 的只读读数（BTC / ETH 各一条，形态同 VIX）。缺席＝还没接上，卡片写「未接」。 */
+  setDvolReader: (reader: ((index: DvolIndex) => DvolReadResult) | undefined) => void
+  /**
+   * 卡底那句的 BTC 日收盘读取器（只读，不进分析快照）。**由市场状态那条线交付
+   * `closesAtUtcDay` 后注入**，本线不再自己取数（第二条口径即缺陷）。
+   * 第二个参数是**这一次查询**的 `asOfMs`：装配处不许固化它。
+   */
+  setBtcDayCloseReader: (reader: ((day: string, asOfMs: number) => Readonly<{ value: number; observedAt: string }> | undefined) | undefined) => void
 }
 
 type MacroEconomicCalendarQuery = {
@@ -237,6 +270,19 @@ export type CreateMarketIntelligencePublicQueryServiceInput = {
   perpetualPositioningStore?: Pick<PerpetualPositioningStore, 'read'>
   macroEconomicCalendarQuery?: Pick<MacroEconomicCalendarQuery, 'queryMonth'>
   marketCalendarQuery?: MarketCalendarBinding
+  /**
+   * 合约拥挤度三项的读取器（2026-12-07）：由装配层用 0xRouter 凭据 + 平台 fetch 建好后注入。
+   * 缺席（没配 0xRouter）时三个查询各自回 `unavailable`——「读不到」与「确实没有」不合并。
+   */
+  futuresCrowdingSnapshot?: (input: { asOf: string }) => Promise<import('../../../contracts/futuresCrowdingFacts').FuturesCrowdingSnapshotData>
+  cockpitReadings?: (input: { asOf: string; asset: 'btc' | 'eth' }) => Promise<unknown>
+  /** 抽屉三块的数据：全部读库，零网络。 */
+  cockpitExtras?: (input: { asOf: string; asset: 'btc' | 'eth' }) => Promise<unknown>
+  futuresCrowding?: Readonly<{
+    ratios: (input: Readonly<{ asOf: string; asset: 'btc' | 'eth' }>) => Promise<LongShortRatioResult>
+    liquidationMap: (input: Readonly<{ asOf: string; asset: 'btc' | 'eth' }>) => Promise<LiquidationMapReferenceResult>
+    footprint: (input: Readonly<{ asOf: string; asset: 'btc' | 'eth' }>) => Promise<FootprintDensityResult>
+  }>
 }
 
 export function createMarketIntelligencePublicQueryService(
@@ -252,6 +298,9 @@ export function createMarketIntelligencePublicQueryService(
   let macroHistoryAsOfQuery: Pick<MacroHistoryAsOfQuery, 'read' | 'readDailyCloses'> | undefined
   let policyPathContextQuery: { read: (input: { asOf: string }) => Promise<PolicyPathContextRead> } | undefined
   let optionSkewReader: (() => OptionSkewStoreRead) | undefined
+  let vixRecentReader: (() => readonly Readonly<{ atMs: number; value: number }>[]) | undefined
+  let dvolReader: ((index: DvolIndex) => DvolReadResult) | undefined
+  let btcDayCloseReader: ((day: string, asOfMs: number) => Readonly<{ value: number; observedAt: string }> | undefined) | undefined
 
   const service = {
     querySentimentSnapshot: (queryInput) =>
@@ -367,7 +416,10 @@ export function createMarketIntelligencePublicQueryService(
     querySentimentOptionsCard: async (queryInput) => querySentimentOptionsCard({
       ...queryInput,
       pipeline: input.pipeline,
-      ...(optionSkewReader === undefined ? {} : { readOptionSkew: optionSkewReader })
+      ...(optionSkewReader === undefined ? {} : { readOptionSkew: optionSkewReader }),
+      ...(vixRecentReader === undefined ? {} : { readVixRecent: vixRecentReader }),
+      ...(dvolReader === undefined ? {} : { readDvol: dvolReader }),
+      ...(btcDayCloseReader === undefined ? {} : { readBtcDayClose: btcDayCloseReader })
     }),
     queryFundingRateHistory: async (queryInput) => input.fundingRateHistoryStore
       ? queryFundingRateHistoryAsync({ ...queryInput, store: input.fundingRateHistoryStore })
@@ -375,6 +427,26 @@ export function createMarketIntelligencePublicQueryService(
     queryOpenInterestHistory: async (queryInput) => input.perpetualPositioningStore
       ? queryOpenInterestHistoryAsync({ ...queryInput, store: input.perpetualPositioningStore })
       : openInterestUnavailable(),
+    /* 合约拥挤度三项：只进图、不进六问快照；没配 0xRouter 时各自回 unavailable。 */
+    hasFuturesCrowding: () => input.futuresCrowding !== undefined,
+    ...(input.futuresCrowdingSnapshot === undefined
+      ? {}
+      : { queryFuturesCrowdingSnapshot: (queryInput: { asOf: string }) => input.futuresCrowdingSnapshot!(queryInput) }),
+    ...(input.cockpitReadings === undefined
+      ? {}
+      : { queryCockpitReadings: (queryInput: { asOf: string; asset: 'btc' | 'eth' }) => input.cockpitReadings!(queryInput) }),
+    ...(input.cockpitExtras === undefined
+      ? {}
+      : { queryCockpitExtras: (queryInput: { asOf: string; asset: 'btc' | 'eth' }) => input.cockpitExtras!(queryInput) }),
+    queryLongShortRatio: async (queryInput) => input.futuresCrowding === undefined
+      ? { state: 'unavailable' as const, failureCode: 'long-short-ratio-query-unavailable' as const }
+      : input.futuresCrowding.ratios(queryInput),
+    queryLiquidationMapReference: async (queryInput) => input.futuresCrowding === undefined
+      ? { state: 'unavailable' as const, failureCode: 'liquidation-map-reference-query-unavailable' as const }
+      : input.futuresCrowding.liquidationMap(queryInput),
+    queryFootprintDensity: async (queryInput) => input.futuresCrowding === undefined
+      ? { state: 'unavailable' as const, failureCode: 'footprint-density-query-unavailable' as const }
+      : input.futuresCrowding.footprint(queryInput),
     queryCapitalConditionsSnapshot: async (queryInput) => input.capitalConditionsQuery?.query(queryInput) ?? ({
       state: 'unavailable', failureCode: 'capital-conditions-query-unavailable'
     }),
@@ -470,6 +542,18 @@ export function createMarketIntelligencePublicQueryService(
     },
     setOptionSkewReader(reader) {
       optionSkewReader = reader
+    },
+    /** VIX 日频读数（宏观市场存储的最近 N 行）。晚绑定：存储在本服务之后才建好。 */
+    setVixRecentReader(reader) {
+      vixRecentReader = reader
+    },
+    /** DVOL 只读读数（Deribit）：偏斜那组采集装配好后晚绑定；界面「未接」与「没有读数」是两句话。 */
+    setDvolReader(reader) {
+      dvolReader = reader
+    },
+    /** 卡底那句用的 BTC 日收盘：等市场状态的共享读取函数注入；不进分析快照。 */
+    setBtcDayCloseReader(reader) {
+      btcDayCloseReader = reader
     }
   } as MarketIntelligencePublicQueryService
 

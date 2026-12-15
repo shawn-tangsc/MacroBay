@@ -1,19 +1,27 @@
 import type { DatabaseSync } from 'node:sqlite'
+import { join } from 'node:path'
 
 import type { JobRuntime } from '@platform/jobs'
 import type { NotificationSubmitRequest } from '@platform/notifications'
 
 import { marketCalendarPublicPolicy } from '../../contracts/macro/marketCalendarQueryContracts'
-import { eventTypeNameByCode, nameByMetricKey, registeredSourceIdentityName }
+import { eventTypeNameByCode, nameByMetricKey, nameForMetricKey, registeredSourceIdentityName }
   from '../intelligence/macro-calendar/marketCalendarCodeNames'
 import { isDecisionEventMetricKey } from '../intelligence/macro-calendar/marketCalendarTierVisibility'
+import { runCalendarInterpretationRelease }
+  from '../intelligence/macro-calendar/interpretation/calendarInterpretationReleaseBridge'
 import { createStandardMonthPageReader } from '../intelligence/macro-calendar/marketCalendarStandardMonthPage'
+import { readReadyInterpretationText } from '../intelligence/macro-calendar/interpretation/calendarEventInterpretationStore'
+import type { WorkLogWritePoints } from '../intelligence/store/workLogWritePoints'
 import { calendarValueKey } from '../intelligence/macro-calendar/macroCalendarManualValues'
+import { webBackfillAlternates } from '../intelligence/macro-calendar/marketCalendarWebBackfill'
+import { officialSourceOverrideFor } from './calendarOfficialSourceOverrides'
 import { getPlatformFetch } from '@platform/network/platformFetch'
 
 import { registerNarwhalHolidaysJob } from '../intelligence/macro-calendar/narwhal-holidays/narwhalHolidaysRuntime'
 import { narwhalCalendarCredentialRef } from '../intelligence/macro-calendar/narwhal-calendar/narwhalCalendarAssembly'
 import { loadUsEquityTradingDayClosures } from '../intelligence/macro-calendar/narwhal-holidays/calendarDayNotesStore'
+import { createOptionExpiryDayListReader } from '../intelligence/macro-calendar/calendarOptionExpiryDayList'
 import { narwhalHolidaysPolicy } from '../intelligence/macro-calendar/narwhal-holidays/narwhalHolidaysPolicy'
 import { createCalendarMonthLevelProviders, type CalendarMonthLevelProviders } from '../intelligence/macro-calendar/macroCalendarMonthLevelProviders'
 import { optionsExpirySnapshotPolicy } from '../intelligence/macro-calendar/options-expiry/optionsExpiryAggregator'
@@ -24,8 +32,12 @@ import { createMarketCalendarBriefingRefresh } from '../intelligence/macro-calen
 import { createCalendarInterpretationGenerator } from '../intelligence/macro-calendar/interpretation/calendarEventInterpretationGenerator'
 import { createMacroCalendarInterpretationService, type MacroCalendarInterpretationService }
   from '../intelligence/macro-calendar/macroCalendarEventInterpretationService'
-import { registerCalendarEventInterpretationBackfill } from '../intelligence/macro-calendar/interpretation/calendarEventInterpretationBackfillJob'
-import { registerCalendarEventReminder } from '../intelligence/macro-calendar/registerCalendarEventReminder'
+import { createDayTypeSourceReader, registerCalendarEventReminder } from '../intelligence/macro-calendar/registerCalendarEventReminder'
+import { createCalendarPushUpcomingService } from '../intelligence/macro-calendar/calendarPushUpcomingService'
+import { calendarBroadcastReadout, type CalendarBroadcastReadout } from '../intelligence/macro-calendar/calendarBroadcastLog'
+import {
+  retryCalendarBroadcastBatch, type CalendarBroadcastRetryResult, type CalendarBroadcastRetryTarget
+} from '../intelligence/macro-calendar/calendarBroadcastRetry'
 import { registerCalendarIntegrityJob } from '../intelligence/macro-calendar/marketCalendarIntegrityJob'
 import { latestCurrentWriteFailure, type CalendarStandardWriteLayer }
   from '../intelligence/macro-calendar/calendarStandardWriteLayer'
@@ -33,6 +45,11 @@ import { latestCurrentWriteFailure, type CalendarStandardWriteLayer }
 import type { CalendarReminderSettingsStore } from '../intelligence/macro-calendar/calendarEventReminderSettingsStore'
 
 import type { IntelligenceModule } from '../intelligence/intelligenceModule'
+import { wireCalendarBroadcastWorkLog } from '../intelligence/macro-calendar/calendarBroadcastWorkLogWiring'
+import { createReleaseValueLookupFromHooks, releaseValueSearchExplainLog } from '../intelligence/release-lookup/releaseValueLookupPort'
+import { wireWebMetadataAnalyst } from './calendarWebMetadata'
+import type { CalendarReleaseValueLookup } from '../intelligence/release-lookup/calendarReleaseValueLookup'
+import { getModulePlatformHooks } from '../intelligence/intelligenceModuleEnvironment'
 
 /**
  * 到期页那份「源状态」只由两件事构成：**开关**，以及**链有没有抓到**（`fetchFailureCode`）。
@@ -88,6 +105,16 @@ export function resolveStandardRowTitle(
   const event = tables.event[row.metricKey]
   if (event !== undefined) return locale === 'en' ? event.enShort : event.zhShort
   /**
+   * **码表另一份：按国家建的那 616 条**（2026-12-06 实查）。
+   *
+   * `nameByMetricKey` 只有手写的 189 个美国码；CN/JP/SG/GB/DE 这些码的名字在
+   * `marketCalendarCountryCodeTable.json` 里（真库 616 条），而这里以前只查手写表，
+   * 于是「中国外汇储备」这类行拿到的是码本身，播报上就成了「未命名指标」。
+   * `nameForMetricKey` 是既有取名入口（先码表、再手写表、最后族名+测度），**不新写一套规则**。
+   */
+  const named = nameForMetricKey(row.metricKey)
+  if (named !== undefined) return locale === 'en' ? named.enShort : named.zhShort
+  /**
    * **第三档：登记过的源内身份**（没有指标码的数组身份行）。
    *
    * 键是**源的稳定指标 id**（`series_id`），不是身份第一段：第一段每次发布都换一个，
@@ -133,11 +160,34 @@ export function wireCalendarReadings(input: Readonly<{
    */
   valueOverrides?: Readonly<{ get: (valueKey: string) =>
     Readonly<{ consensus?: { displayValue: string }; actual?: { displayValue: string }; updatedAt: string }> | undefined }>
+  /**
+   * 读者改过的**发布时刻**（用户 2026-12-10）：键是标准表的行派生 `eventKey`，与写入口同一个键。
+   * 不传＝这条装配没带上覆盖层，读者改过的时间在月格、当日列表与播报里都读不回来。
+   */
+  releaseTimeOverrides?: Readonly<{ get: (eventKey: string) =>
+    Readonly<{ scheduledAt: string; scheduledDate: string }> | undefined }>
+
 }>): Readonly<{
   standardCalendarReader: ReturnType<typeof createStandardMonthPageReader>
   calendarReminder: ReturnType<typeof registerCalendarEventReminder>
   /** 月级字段的两个供应商：渲染口的 IPC 与标准月读共用这一份（`bootstrap` 负责转交）。 */
   monthLevelProviders: CalendarMonthLevelProviders
+  /** 手动触发丑牛播报（用户 2026-12-04）：与自动播报同一份 readEvents。 */
+  pushUpcomingToPhone: ReturnType<typeof createCalendarPushUpcomingService>
+  /**
+   * 播报记录行的**只读**视图（分析线的时间轴读它）：`list` 只给已发布，`listAttempts` 给全部尝试。
+   * 两把口子一起交（`calendarBroadcastReadout`）——只给 `list` 时，失败了的那一场在殿上等于没发生过。写口仍归这条线。
+   */
+  calendarBroadcasts: CalendarBroadcastReadout
+  /**
+   * 复盘区「再试一次」（用户 2026-12-10）：按 `scheduledAt + triggerMode` 把那一批再发一次。
+   * 走的是**自动播报同一条写入口**（同一个 submit / recordBroadcast），不是第二条通道。
+   */
+  retryCalendarBroadcast: (target: CalendarBroadcastRetryTarget) => Promise<CalendarBroadcastRetryResult>
+  /** 日历侧到点用的检索口（Chief 2026-12-07）：`undefined` = 宿主没给 `searchWeb`，记 `no-means`。 */
+  releaseValueLookup: CalendarReleaseValueLookup | undefined
+  /** 时间补齐的取证口（用户 2026-12-10 第③句）：没有检索口时它自己回 `no-means`，装配见 `calendarWebMetadata`。 */
+  webMetadataAnalyst: ReturnType<typeof wireWebMetadataAnalyst>
 }> {
   // **S2：月查询改读标准表**（`mi_calendar_releases` 视图）。对外仍是 `MarketCalendarPage`，
   // 上面的分析与日报因此不用改一行。旧观测那条路径保留给新鲜度与证据观察，读数据不再经过它。
@@ -199,7 +249,28 @@ export function wireCalendarReadings(input: Readonly<{
         const key = calendarValueKey(identity)
         return key === undefined ? undefined : input.valueOverrides!.get(key)
       }
-    })
+    }),
+    // 同一层覆盖、同一处贴上：月格/当日列表/播报读的都是这里出去的这一刻。
+    ...(input.releaseTimeOverrides === undefined ? {} : {
+      readManualReleaseTime: (eventKey: string) => input.releaseTimeOverrides!.get(eventKey)
+    }),
+    /**
+     * **官网页的运行时补录层**（Chief 2026-12-10）：码表 JSON 是构建期文件，运行时不写；
+     * 补录进这个独立文件，读侧按「码表 > 补录 > pending」取。建在这里而不是 bootstrap：
+     * 那个文件顶在体积基线上，只许变小。
+     */
+    readOfficialSourceOverride: officialSourceOverrideFor,
+    /**
+     * 共识的「另一个数」（Chief 2026-12-10 §2.4）：同一格上被拒的那几次抓取并列给读者看。
+     * 读的是值回补那张审计表，键与写入口同一个（`calendarValueKey`）。
+     */
+    readWebConsensusAlternates: (identity: Readonly<{ countryCode: string; metricKey: string; periodKey: string;
+      effective?: string }>) => {
+      const valueKey = calendarValueKey(identity)
+      return valueKey === undefined ? undefined : webBackfillAlternates(input.database, {
+        valueKey, measure: 'consensus', ...(identity.effective === undefined ? {} : { effective: identity.effective })
+      })
+    }
   })
   /**
    * 渲染口那条读口要的一份补充：**观测里没有、标准表里有的到期事件族**（整月、不分页）。
@@ -287,9 +358,83 @@ export function wireCalendarReadings(input: Readonly<{
       .then((registered) => registered ? narwhalHolidaysJob.runtime.run({ backfillNames: true }) : undefined)
       .catch(() => undefined)
   })
+  // W5：播报先落日历库，再补殿上一行（跨库事后补；写日志失败不许影响播报）。
+  // 实时那一跳与启动对账在同一处装配：两处必须落在同一个 `work_key` 上（否则同一批两行）。
+  const { log: broadcastLog, backfill: backfillBroadcastWorkLog } = wireCalendarBroadcastWorkLog({
+    database: input.database,
+    workLogWrites: input.intelligenceModule.marketAnalysisRuntime.repository.workLogWrites
+  })
+  // W5 启动对账：日历库里已经有行、殿上还缺的补一次（幂等；失败不影响日历）。
+  try {
+    backfillBroadcastWorkLog()
+  } catch {
+    // 补记是记录：读不到就下一次启动再补，不阻断日历装配。
+  }
+  /**
+   * 日期类那一路的**唯一一份读口**：期权到期当日列表只在这里建一次。
+   *
+   * 2026-12-06 的教训：手动「未来 24 小时」曾经把装配入参整个交给 `createDayTypeSourceReader`，
+   * 而入参里没有这个读口 → 期权到期恒判「未接线」→ 手动那条在提交前就失败，既没通知记录也没日志。
+   * 现在自动 20:00 与手动共用这一个实例，**不可能只接上一半**。
+   */
+  const optionExpiryDayList = createOptionExpiryDayListReader({
+    database: input.database,
+    now: () => new Date().toISOString()
+  })
+  const dayTypeSources = createDayTypeSourceReader({
+    database: input.database,
+    isHolidaySourceEnabled: () => dayNotesSourceEnabled,
+    readOptionExpiryDayList: optionExpiryDayList
+  })
   // 「日历事件开始前」提醒：接线细节在独立模块里（bootstrap 的体积基线只许变小）。
   const calendarReminder = registerCalendarEventReminder({ jobRuntime: input.jobRuntime, settings: input.calendarReminderSettings,
-    queryMonth: standardCalendarReader.queryMonth, submit: (request) => input.submitNotification(request), timeZone: () => input.timeZone() })
+    queryMonth: standardCalendarReader.queryMonth, submit: (request) => input.submitNotification(request), timeZone: () => input.timeZone(),
+    // 日期类播报三路都接线了：市场结构日 / 休市读既有读口，期权到期读**最近一轮**当日列表
+    // （架构师 2026-12-04 仲裁：max(observed_at)、不分日期桶、行数必须等于 scope_row_count）。
+    database: input.database,
+    isHolidaySourceEnabled: () => dayNotesSourceEnabled,
+    recordBroadcast: (row) => broadcastLog.record(row),
+    /**
+     * 播报里带已出稿的解读（用户 2026-12-11）：按（事件键, 语言）各查一次，缺了那一段就不出现。
+     */
+    interpretationTextOf: (eventKey, language) => readReadyInterpretationText(input.database, { eventKey, locale: language }),
+    // 单档错过补 `skipped` 行之前先问「这一批记过没有」（已发过的档位不再补「错过」）。
+    hasBroadcastRecorded: (idPrefix) => broadcastLog.hasAnyFor(idPrefix),
+    readOptionExpiryDayList: optionExpiryDayList,
+    /**
+     * **发布到点那一刻喊一声解读**（用户 2026-12-15：「第一时间拿到最新发布的解读」）。
+     * 只在这一拍确实有刚到的发布时被调用（判据在作业里），解读侧再按 45 分钟窗与主指标折叠出稿。
+     * 走晚期绑定：解读服务在这之后才装配好，没挂就等于没有这条链。
+     */
+    onReleaseLanded: () => runCalendarInterpretationRelease() })
+  /**
+   * 手动触发丑牛播报（用户 2026-12-04）：与自动播报**同一份 readEvents**，所以「同一场发布」
+   * 两边看到的是同一行、同一份措辞；手动那条只送手机、不占自动播报的键。
+   */
+  const pushUpcomingToPhone = createCalendarPushUpcomingService({
+    readEvents: calendarReminder.readEvents,
+    submit: (request) => input.submitNotification(request),
+    timeZone: () => input.timeZone(),
+    now: () => new Date().toISOString(),
+    // 日期类（期权到期 / 休市 / 结构日）与自动 20:00 那一拍**同一个实例**（见上面的 `dayTypeSources`）。
+    readDayTypeSources: dayTypeSources,
+    recordBroadcast: (row) => broadcastLog.record(row),
+    // 每点一次都留一行（用户 2026-12-06：「原因还不认识」那次群里查不到任何痕迹）。
+    log: (line) => input.log?.('info', 'MI_CALENDAR_MANUAL_PUSH', line)
+  })
+  /**
+   * 复盘区「再试一次」：依赖就是上面作业那两份函数（`readEvents` / `submit` / `recordBroadcast`），
+   * 另加一个全部尝试的读口——没有第二条提交通道。
+   */
+  const retryCalendarBroadcast = (target: CalendarBroadcastRetryTarget): Promise<CalendarBroadcastRetryResult> =>
+    retryCalendarBroadcastBatch({
+      listAttempts: () => broadcastLog.listAttempts(),
+      readEvents: calendarReminder.readEvents,
+      submit: (request) => input.submitNotification(request),
+      recordBroadcast: (row) => broadcastLog.record(row),
+      now: () => new Date().toISOString(),
+      timeZone: () => input.timeZone()
+    }, target)
   // **数据一致性巡检**（用户 2026-11-19 定）：每天跑一次五项扫描，任一不为 0 就报出来。
   // 只读、零网络、不改数据；启动时的那一次盘点在 `syncOfficialStandardRowsAtStartup` 里。
   registerCalendarIntegrityJob(input.jobRuntime, {
@@ -320,7 +465,29 @@ export function wireCalendarReadings(input: Readonly<{
     readLastWrittenAt: readCalendarLastWrittenAt
   }))
 
-  return Object.freeze({ standardCalendarReader, calendarReminder, monthLevelProviders: monthLevelWithVenue })
+  /**
+   * **日历侧到点 → 调检索**这一环的口子（Chief 2026-12-07）：与日报那条 `macroWebReadFromHooks`
+   * 同一个 hooks、同一份联网设置（开关 / 授权 / 供应商就绪）。没有 `searchWeb` 时它返回
+   * `undefined`——日历侧据此记 `no-means`，不把「没有手段」写成「网上没有」。
+   */
+  const releaseValueLookup = createReleaseValueLookupFromHooks({
+    hooks: getModulePlatformHooks(),
+    getSettingsView: () => input.intelligenceModule.dailyBriefingAiSettings.getView(),
+    // 「搜不到」三档解释的日志转发（字段只在 releaseValueSearchExplainLog 一处拼）。
+    ...(input.log === undefined ? {} : { log: releaseValueSearchExplainLog(input.log) })
+  })
+  const webMetadataAnalyst = wireWebMetadataAnalyst(input.intelligenceModule)
+
+  return Object.freeze({
+    standardCalendarReader, calendarReminder, monthLevelProviders: monthLevelWithVenue, pushUpcomingToPhone,
+    // 检索口交给后台作业装配（`createMacroCalendarJobsWiring`）：`undefined` 是「没有手段」，不是「没有内容」。
+    releaseValueLookup,
+    webMetadataAnalyst,
+    // 播报记录行的**只读**视图（分析线的时间轴读它）：`list`（已发布）＋`listAttempts`（全部尝试，复盘用）。
+    // 读失败由调用方按错误态处理（读口会抛），不在这里吞成空数组。
+    calendarBroadcasts: calendarBroadcastReadout(broadcastLog),
+    retryCalendarBroadcast
+  })
 }
 
 /**
@@ -330,31 +497,4 @@ export function wireCalendarReadings(input: Readonly<{
  * 判据与文案都不在这里（`macroCalendarEventInterpretationService` 负责）。
  * **模型实例共用情报模块那一个**：`maxConcurrent` 是每实例的闸，另建一份会让两条线互相看不见。
  */
-export function wireMacroCalendarEventInterpretation(deps: Readonly<{
-  repository: Pick<import('../intelligence/macro-calendar/macroCalendarRepository').MacroCalendarRepository, 'getEffectiveEventAsOf' | 'listEffectiveMonthAsOf'>
-  database: DatabaseSync
-  invoke: Parameters<typeof createCalendarInterpretationGenerator>[0]['invoke']
-  now?: () => string
-  /** 用量计数落一行结构化日志（仓库里没有用量报告设施，报告按这个 marker 聚合）。 */
-  log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
-  /** 高档自动补生成：没有作业运行时就不注册（测试与演示装配可以不排作业）。 */
-  jobRuntime?: Parameters<typeof registerCalendarEventInterpretationBackfill>[0]
-  readLocale?: () => Promise<'zh-CN' | 'en-US'>
-}>): MacroCalendarInterpretationService {
-  const now = deps.now ?? (() => new Date().toISOString())
-  const interpretation = createMacroCalendarInterpretationService({
-    repository: deps.repository, database: deps.database,
-    generator: createCalendarInterpretationGenerator({
-      database: deps.database, now, invoke: deps.invoke,
-      count: (line) => deps.log?.('info', 'MI_CALENDAR_INTERPRETATION_USAGE', { ...line })
-    }),
-    now
-  })
-  // 「实际值落库后自动生成一次」的自动那半：按轮扫已发布的高档行，一轮有上限。
-  if (deps.jobRuntime !== undefined && deps.readLocale !== undefined) {
-    registerCalendarEventInterpretationBackfill(deps.jobRuntime, {
-      repository: deps.repository, interpretation, now, readLocale: deps.readLocale
-    })
-  }
-  return interpretation
-}
+export { wireMacroCalendarEventInterpretation } from './calendarInterpretation'

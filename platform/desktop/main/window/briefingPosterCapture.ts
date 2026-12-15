@@ -1,10 +1,9 @@
-import { BrowserWindow } from 'electron'
-
-import { MAIN_WINDOW_PRELOAD_PATH, SECURE_WINDOW_PREFERENCE_BASELINE } from '../../window/createMainWindow'
+import { MAIN_WINDOW_PRELOAD_PATH } from '../../window/createMainWindow'
 import { captureOffscreenWindow, type OffscreenCaptureOutcome } from './offscreenCaptureWindow'
+import { createHiddenWindow } from './hiddenWindow'
 
 /**
- * 隐藏窗口画海报的**唯一实现**：入口 URL 与 preload 由组合根给，窗口纪律写死在这里。
+ * 隐藏窗口画海报的**唯一实现**：入口 URL 与 preload 由组合根给，窗口纪律写死在 `createHiddenWindow`。
  *
  * 纪律（方案 §12.2）：`show:false`、不节流、新窗口与导航一律拒、用完即 `destroy()`
  * （`captureOffscreenWindow` 的 `finally` 保证，成功失败都拆）。
@@ -29,20 +28,14 @@ export function createBriefingPosterCapture(input: Readonly<{
 }>): BriefingPosterCapture {
   return (request) => captureOffscreenWindow({
     createWindow: () => {
-      const window = new BrowserWindow({
-        show: false,
+      // 隐藏窗口的构造统一走平台工厂：安全基线、拒弹窗/导航、不节流只有一份。
+      const window = createHiddenWindow({
+        preload: input.preload,
         width: INITIAL_WIDTH,
         height: INITIAL_HEIGHT,
         // 窗口不可见：底色只为避免截图出现透明孔洞，海报自己画纸。
-        backgroundColor: '#ffffff',
-        webPreferences: {
-          ...SECURE_WINDOW_PREFERENCE_BASELINE,
-          preload: input.preload,
-          backgroundThrottling: false
-        }
+        backgroundColor: '#ffffff'
       })
-      window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
-      window.webContents.on('will-navigate', (event) => event.preventDefault())
       return {
         loadURL: async (url: string) => { await window.loadURL(url) },
         executeJavaScript: <T>(code: string) => window.webContents.executeJavaScript(code) as Promise<T>,

@@ -91,12 +91,35 @@ describe('cross-asset licensed index feed', () => {
     expect(runtime.state()).toEqual({ state: 'ready' })
   })
 
+  it('registers no job at all while the plan does not carry the index', async () => {
+    // 2026-12-07：套餐不含 USTEC（HTTP 400 ERR_0008），每 15 分钟一次永久拒绝没有意义。
+    expect(crossAssetIndexJobDefinitions()).toEqual([])
+  })
+
   it('polls the fallback every fifteen minutes, not every five, to leave the budget to the dollar', async () => {
-    const [definition] = crossAssetIndexJobDefinitions()
+    // 恢复排期那天的形状仍钉住：一条 15 分钟的 interval + 一条启动 tick。
+    const [definition] = crossAssetIndexJobDefinitions('scheduled')
 
     // The licensed index is the row's fallback, so it does not have to tick: one request a quarter hour
     // is 2,880 a month, against the 8,640 the five-minute real dollar index already spends.
     expect(definition).toMatchObject({ id: 'market-intelligence.collect-cross-asset-index', trigger: { kind: 'interval', intervalMs: 15 * 60_000 } })
+  })
+
+  it('registers and spends nothing while the plan does not carry the index', async () => {
+    // 停采期间：不注册 handler、不排队，一次请求都不发（每 15 分钟一次 400 没有意义）。
+    const registerHandler = vi.fn()
+    const enqueueDefinition = vi.fn(async () => undefined)
+    const fetchImpl = fetchOf(closedSessionPage)
+    createCrossAssetIndexRuntime({
+      jobRuntime: { registerHandler, setSchedule: vi.fn(), enqueueDefinition } as never,
+      store: { append: () => ({ state: 'unchanged' as const, added: 0 }) },
+      resolveProfile: async () => ({ credentialRef: crossAssetPolicy.index.sourceId, enabled: true }),
+      getCredential: async () => ({ apiKey: API_KEY }),
+      fetchImpl, now: () => now
+    })
+    expect(registerHandler).not.toHaveBeenCalled()
+    expect(enqueueDefinition).not.toHaveBeenCalled()
+    expect(fetchImpl).not.toHaveBeenCalled()
   })
 
   it('spends a request on the startup tick and nothing after disposal', async () => {
@@ -104,6 +127,8 @@ describe('cross-asset licensed index feed', () => {
     const enqueueDefinition = vi.fn(async () => undefined)
     const fetchImpl = fetchOf(closedSessionPage)
     const runtime = createCrossAssetIndexRuntime({
+      // 排期恢复那天的行为仍在：这里显式按「已排期」装配。
+      collection: 'scheduled',
       jobRuntime: { registerHandler, setSchedule: vi.fn(), enqueueDefinition } as never,
       store: { append: () => ({ state: 'unchanged' as const, added: 0 }) },
       resolveProfile: async () => ({ credentialRef: crossAssetPolicy.index.sourceId, enabled: true }),

@@ -1,6 +1,5 @@
 import type { AgentChatContextReference } from '@platform/ai/agent-platform/runtime/agentChatRuntime'
 import type { AgentRuntimeToolInvocation } from '@platform/ai/agent-platform/runtime/runtimeTypes'
-import type { DailyBriefEditorSessionPort } from './dailyBriefEditorSessionPort'
 import { dailyBriefSessionCopy, dailyBriefSessionCopyText, dailyBriefSessionTitle } from './dailyBriefEditorSessionNaming'
 import type { DailyBriefSessionState } from './dailyBriefSessionLinks'
 
@@ -22,6 +21,18 @@ import type { DailyBriefSessionState } from './dailyBriefSessionLinks'
  */
 export type DailyBriefTurnStop = 'cancelled' | 'run-interrupted' | 'failed'
 
+/**
+ * DSH 端口的身份（不走产品会话时才有）：以后能按这几个字段直接翻到那一轮，
+ * 不用把整段聊天记录翻一遍。`partIndex` 拿不到就没有，不编号猜。
+ */
+export type DailyBriefDshTrace = Readonly<{
+  botId: string
+  runId: string
+  turn: number
+  mode: 'terminal' | 'queued'
+  replayed: boolean
+}>
+
 export type DailyBriefTurnStopped = Readonly<{
   stopped?: boolean
   stoppedReason?: DailyBriefTurnStop
@@ -36,32 +47,11 @@ export type DailyBriefAgentRunner = Readonly<{
    * `onSession` reports the session as soon as it exists — before the first turn resolves — so a
    * generation that times out mid-turn still knows which runtime session to abandon.
    */
-  start: (input: Readonly<{ date: string; periodId: string; locale: 'zh-CN' | 'en-US'; prompt: string; topic?: string; context?: AgentChatContextReference; displayText?: string; allowedTools?: readonly string[]; signal?: AbortSignal; onSession?: (sessionId: string) => void }>) => Promise<{ sessionId: string; created: boolean; assistantText: string; toolInvocations: readonly AgentRuntimeToolInvocation[] } & DailyBriefTurnStopped>
-  continue: (sessionId: string, text: string, displayText?: string, signal?: AbortSignal) => Promise<{ assistantText: string; toolInvocations: readonly AgentRuntimeToolInvocation[] } & DailyBriefTurnStopped>
+  start: (input: Readonly<{ date: string; periodId: string; locale: 'zh-CN' | 'en-US'; prompt: string; topic?: string; context?: AgentChatContextReference; displayText?: string; allowedTools?: readonly string[]; signal?: AbortSignal; onSession?: (sessionId: string) => void }>) => Promise<{ sessionId: string; created: boolean; assistantText: string; toolInvocations: readonly AgentRuntimeToolInvocation[]; dshTrace?: DailyBriefDshTrace } & DailyBriefTurnStopped>
+  continue: (sessionId: string, text: string, displayText?: string, signal?: AbortSignal) => Promise<{ assistantText: string; toolInvocations: readonly AgentRuntimeToolInvocation[]; dshTrace?: DailyBriefDshTrace } & DailyBriefTurnStopped>
   finish: (sessionId: string, state: DailyBriefSessionState) => Promise<void>
 }>
 
-export function createDailyBriefAgentRunner(deps: Readonly<{
-  port: DailyBriefEditorSessionPort
-  agentId: string
-}>): DailyBriefAgentRunner {
-  return Object.freeze({
-    async start(input) {
-      const title = dailyBriefSessionTitle({ date: input.date, locale: input.locale, ...(input.topic ? { topic: input.topic } : {}) })
-      const session = await deps.port.ensure({ editionDate: input.date, periodId: input.periodId, locale: input.locale, title, agentId: deps.agentId, ...(input.allowedTools ? { allowedTools: input.allowedTools } : {}) })
-      input.onSession?.(session.sessionId)
-      cancelOnAbort(deps.port, input.signal, session.sessionId)
-      const result = await deps.port.send(session.sessionId, { agentId: deps.agentId, sessionId: session.sessionId, text: input.prompt, displayText: input.displayText ?? dailyBriefSessionCopyText(dailyBriefSessionCopy(input.locale).startTask, { date: input.date }) })
-      return { ...session, assistantText: result.assistantMessage.searchableText, toolInvocations: result.toolInvocations ?? [], ...stoppedOf(result) }
-    },
-    async continue(sessionId, text, displayText, signal) {
-      cancelOnAbort(deps.port, signal, sessionId)
-      const result = await deps.port.send(sessionId, { agentId: deps.agentId, sessionId, text, ...(displayText ? { displayText } : {}) })
-      return { assistantText: result.assistantMessage.searchableText, toolInvocations: result.toolInvocations ?? [], ...stoppedOf(result) }
-    },
-    finish: (sessionId, state) => deps.port.state(sessionId, state)
-  })
-}
 
 /**
  * 终态三态分离。`signal` 是**这一次运行自己的**中止信号：它已触发说明是这次运行的截止/取消，
@@ -141,11 +131,3 @@ export function stoppedOutcome(stopped: DailyBriefTurnStopped): DailyBriefTurnOu
  * `paused` turn result, so the caller still receives an answer instead of an error; the turn loop
  * is what refuses to open the next round.
  */
-function cancelOnAbort(port: DailyBriefEditorSessionPort, signal: AbortSignal | undefined, sessionId: string): void {
-  if (!signal) return
-  // A runtime that already stopped answers this with an error or a false result; that is not a
-  // generation failure, and the voided promise must not become an unhandled rejection.
-  const cancel = () => { void port.cancel(sessionId).catch(() => undefined) }
-  if (signal.aborted) { cancel(); return }
-  signal.addEventListener('abort', cancel, { once: true })
-}

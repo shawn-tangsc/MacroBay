@@ -27,12 +27,33 @@ export function BusinessCardFrequencyRow(props: Readonly<{
   builtinCadence?: boolean
   /** 只读一行：核心指标那屏没有档位下拉，只有读数 + 同一颗 ⓘ。 */
   readOnly?: boolean
+  /**
+   * 按需读的源（`collection: 'none'`）：第二行仍然占位，但**不画频率控件**、文案里也不出现
+   * 「频率／采集」这类字眼——它没有采集节奏可设（用户 2026-12-07）。
+   * 占位是必须的：设置页的机械判据要求「每个已启用的格都有第二行」，空掉会让那条守卫红。
+   */
+  onDemand?: boolean
   cadence?: SourceCadenceReadout
   cadenceUnavailable?: boolean
   resolveText: (key: string) => string
   timeZone: string
 }>): React.ReactElement | null {
   const t = props.resolveText
+  if (props.onDemand === true) {
+    /* `data-preset-row` 在这条分支上的意思只是「这一格的第二行」——设置页那条机械判据数的是
+       「每个已启用的格都有第二行」，不数「有没有下拉」。所以这里也带上它，另用
+       `data-preset-on-demand` 说清这一行不是档位控件。
+       正文只留值（「按需读取」），「为什么没有节奏」那句是说明，按界面通则进 ⓘ（用户 2026-11-10）。 */
+    return <div className="business-card__preset" {...props.dataRow} data-preset-row data-preset-on-demand="true">
+      <span className="business-card__preset-label-group">
+        <span className="business-card__preset-value">{t('settings.intelligenceSources.collectionPolicy.onDemandValue')}</span>
+        <SettingsInfo
+          ariaLabelKey="settings.intelligenceSources.collectionPolicy.notConfigurableAria"
+          labelKeys={['settings.intelligenceSources.collectionPolicy.onDemandNote']}
+          resolveText={t} />
+      </span>
+    </div>
+  }
   const builtin = props.builtinCadence === true
   const adjustable = props.preset !== undefined && props.onPresetChange !== undefined
   if (!builtin && !adjustable && props.readOnly !== true) return null

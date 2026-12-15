@@ -24,12 +24,20 @@ const asSignedEvents = () => Object.fromEntries(
 
 describe('signed approvals', () => {
   it('recomputes to the signature stored in the file', () => {
+    /**
+     * 失败信息里**必须带这个文件路径**（2026-12-13）。
+     *
+     * 理由：钩子只在「红的行提到本次提交的文件」时才拦截（归属判据）。这条守卫原来只断言两个哈希相等，
+     * 失败输出里没有任何路径，于是「改了档位没补签」这笔提交被读成「红在别人那里」直接放行——
+     * 实测过：把 `briefing.failed` 的手机档去掉、不补签，钩子仍然 `✓ 预检通过`。
+     * 带上路径，红的行就能被归属到真正要改的那个文件上。
+     */
     expect(signApprovals({
       formatVersion: 1,
       events: asSignedEvents(),
       signedBy: SIGNED_BY,
       signedAt: SIGNED_AT
-    })).toBe(SIGNATURE)
+    }), 'products/market-intelligence/contracts/notificationApprovals.ts：批准值与 SIGNATURE 不一致——改了档位就必须同笔重签（签字人：情报模块产品经理）').toBe(SIGNATURE)
   })
 
   it('goes red when one level changes without re-signing', () => {

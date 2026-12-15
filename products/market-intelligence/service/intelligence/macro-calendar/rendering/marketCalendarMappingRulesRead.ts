@@ -223,6 +223,7 @@ export type OfficialPageState = Readonly<{ kind: 'verified'; agency: string; url
   | Readonly<{ kind: 'pending'; reason: string }>
   | Readonly<{ kind: 'none' }>
 
+/** 带「运行时补录」的那一版在 `officialSourceResolve.ts`（优先级码表 > 补录 > pending）。 */
 export function officialSourceStateFor(metricKey: string | undefined | null): OfficialPageState {
   if (metricKey === undefined || metricKey === null || metricKey === '') return { kind: 'none' }
   // 源内身份（`["214790",79090]`）不是码：它没有登记过官网页，按「没有对应指标码」处理。

@@ -37,11 +37,13 @@ export type EtfPublicSnapshot = Readonly<{
   eth: EtfPublicAssetSnapshot
 }>
 
+export type EtfProjection = EtfPublicSnapshot | { state: 'unavailable' }
+
 export type CapitalConditionsSnapshotResult =
   | {
       state: 'available'
       asOf: string
-      etf: EtfPublicSnapshot | { state: 'unavailable' }
+      etf: EtfProjection
       /**
        * 口径（用户 2026-11-25/26）：全部美元稳定币、完整 UTC 日；`currentUsd` 与三个窗口
        * **全部**由 `dailyFlows` 那条序列在服务端派生。窗口天数不够时对应字段**缺席**
@@ -67,5 +69,10 @@ export type CapitalConditionsSnapshotResult =
       }
       conclusion: 'partial' | 'unavailable'
     }
-  | { state: 'empty'; asOf: string }
-  | { state: 'unavailable'; failureCode: 'capital-conditions-query-unavailable' }
+  /**
+   * 资金面那半没答上时，**ETF 的投影照样跟着回来**：ETF 自己的窗口与稳定币快照是两份数据，
+   * 稳定币读不到不等于 ETF 没有（2026-12-13 那次「六行全缺」就是把这句合并了）。
+   * 只有入参本身被拒（`asOf` 不规范）时它才缺席——那种情况下连问都问不了。
+   */
+  | { state: 'empty'; asOf: string; etf?: EtfProjection }
+  | { state: 'unavailable'; failureCode: 'capital-conditions-query-unavailable'; etf?: EtfProjection }

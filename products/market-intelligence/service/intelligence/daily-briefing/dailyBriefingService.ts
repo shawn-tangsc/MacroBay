@@ -136,7 +136,6 @@ export function createDailyBriefingService(deps: Readonly<{
    * E9：这一版最新一次生成用的会话 id。**查不到或读失败都返回 `null`**——列表据此不显示
    * 「打开会话」，而不是显示一个禁用占位（那等于承诺"本来该有"）。
    */
-  sessionIdOf?: (input: Readonly<{ date: string; periodId: string; locale: DailyBriefingLocale }>) => Promise<string | null>
   noticeSubmit?: DailyBriefingNoticeSubmit; /** 出图（自动推送带图）：缺省＝不出图，行为回到只发正文。 */ renderPoster?: import('./briefingPosterProducer').BriefingPosterProducer['render']
   /** 结构化诊断（appLog）：导读被扣时那条日志走它；缺省时只是不记。 */
   log?: import('./dailyBriefReadinessGate').BriefingDiagnosticLog
@@ -252,9 +251,14 @@ export function createDailyBriefingService(deps: Readonly<{
     const run = createDailyBriefingPeriodRunJournal(deps.store, { date: input.date, periodId: input.periodId, locale: input.locale, now })
     let activeStage: BriefingGenerationStageId | undefined
     let failedStage: BriefingGenerationStageId | undefined
+    /** DSH 这一轮的身份：拿到就并进 attempt 的 trace（`dsh` 键，旧记录没有它照样可读）。 */
+    let dshTrace: Readonly<{ botId: string; runId: string; turn: number; mode: 'terminal' | 'queued'; replayed: boolean }> | undefined
     const fail = async (failureCode: DailyBriefingTodayFailureCode): Promise<DailyBriefingTodayResult> => {
       const generationTrace = recorder.complete('failed')
-      await attempts.settle('failed', generationTrace.finishedAt, { failureCode, trace: generationTrace })
+      await attempts.settle('failed', generationTrace.finishedAt, {
+        failureCode,
+        trace: dshTrace === undefined ? generationTrace : { ...generationTrace, dsh: dshTrace }
+      })
       await run.settle('failed', 0)
       await notifyBriefingFailure(deps.noticeSubmit, { variant: 'not-generated', date: input.date, periodId: input.periodId, locale: input.locale, asOf: input.asOf, timeZone: input.timeZone }, now())
       return { state: 'unavailable', failureCode, generationTrace }
@@ -404,6 +408,14 @@ export function createDailyBriefingService(deps: Readonly<{
           // a link that is still running, so a turn that finished at the deadline keeps its state.
           if (sessionId) await deps.agentRunner.finish(sessionId, 'abandoned').catch(() => undefined)
         }
+        if (turn.dshTrace !== undefined) dshTrace = turn.dshTrace
+        if (turn.state === 'accepted' && turn.dshTrace !== undefined) {
+          // 成功也要能追到哪一轮：把身份并进这份版次的 provenance（publish 据此写 attempts.trace_json）。
+          const trace = turn.document.provenance.generationTrace
+          if (trace !== undefined) {
+            turn = { ...turn, document: { ...turn.document, provenance: { ...turn.document.provenance, generationTrace: { ...trace, dsh: turn.dshTrace } } } }
+          }
+        }
         if (turn.state === 'accepted') {
           document = model?.state === 'agent' ? withEditorialModel(turn.document, model) : turn.document
         } else {
@@ -442,7 +454,6 @@ export function createDailyBriefingService(deps: Readonly<{
       periods: await (deps.readPeriods?.().catch(() => []) ?? Promise.resolve([])),
       // "Generating" is a live fact: the stored run row outlives the process that wrote it.
       progressKeys: () => runs.progress.keys(),
-      ...(deps.sessionIdOf ? { sessionIdOf: deps.sessionIdOf } : {})
     })
     return { state: 'available', result: { editions: listed.editions, dates: listed.dates, today: window.date } }
   }

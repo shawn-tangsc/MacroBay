@@ -1,6 +1,5 @@
-import { createHash } from 'node:crypto'
-
 import type { MarketCalendarEvent } from '../../../contracts/macro/marketCalendarQueryContracts'
+import { calendarEventKeyOfIdentity } from './marketCalendarEventIdentity'
 import type { StandardMonthRow } from './marketCalendarStandardMonthRead'
 import { officialFeedIdOf, sourceFeedIdOf } from './marketCalendarSourceFeedIds'
 import { coverageForValueSources } from './0xrouter-calendar/marketCalendarStandardProjection'
@@ -10,6 +9,8 @@ import { hierarchyForMetricKey } from './marketCalendarZeroXRouterSourceMappings
 import { metricDeclaredWithoutOfficialLeg } from './coreIndicatorValueSources'
 import { normalizeDisplayValueForMetricKey } from './marketCalendarNumericUnits'
 import { isDecisionEventMetricKey } from './marketCalendarTierVisibility'
+import { mergeReleaseGroupAliasRows } from './marketCalendarEventAliasMerge'
+import { mergeWebBackfillValues } from './macroCalendarWebBackfillValues'
 
 /**
  * 标准行 → 日历事件（`MarketCalendarEvent`）。**`queryMonth` 的对外形状因此不变**——
@@ -57,21 +58,14 @@ const eventTypeOf = (row: StandardMonthRow): MarketCalendarEvent['eventType'] =>
  * 同时，这也让本文件不碰任何源名字面量与名表字段（两者都有守卫，一碰就要登记基线）。
  */
 /**
- * `eventKey` 必须匹配契约的 UUID 形状，而且**不能随机**：读者手动改过的时刻、选中态都挂在
- * 这个键上，随机的话每查一次就是一批新键，改过的时间会自己跳回去。
- *
- * 派生输入只用**稳定身份**（国家｜码｜期间｜**首发布日**）——不带 `scheduled_date`：
- * 源改期时那个值会变，键跟着变，改期覆盖全丢。时薪那对因为首发布日不同，天然是两个键。
+ * 身份派生**只留一处**（2026-12-13）：搬到 `marketCalendarEventIdentity`，这里原样转发，
+ * 既有调用方的 import 一行不改。反查（UUID → 标准行）与写入口读同一个派生。
  */
+export { calendarEventKeyOfIdentity }
+export type { CalendarEventIdentity } from './marketCalendarEventIdentity'
+
 export function eventKeyForIdentity(row: StandardMonthRow): string {
-  const digest = createHash('sha256')
-    .update(`${row.countryCode}|${row.metricKey}|${row.periodKey}|${row.firstScheduledDate}`)
-    .digest('hex')
-  const hex = digest.slice(0, 32).split('')
-  hex[12] = '4'                                    // 版本位：形状合规
-  hex[16] = ((Number.parseInt(hex[16]!, 16) & 0x3) | 0x8).toString(16)
-  return `${hex.slice(0, 8).join('')}-${hex.slice(8, 12).join('')}-${hex.slice(12, 16).join('')}-` +
-    `${hex.slice(16, 20).join('')}-${hex.slice(20, 32).join('')}`
+  return calendarEventKeyOfIdentity(row)
 }
 
 export type StandardEventContext = Readonly<{
@@ -89,6 +83,34 @@ export type StandardEventContext = Readonly<{
    */
   readManualValue?: (identity: Readonly<{ countryCode: string; metricKey: string; periodKey: string }>) =>
     Readonly<{ consensus?: { displayValue: string }; actual?: { displayValue: string }; updatedAt?: string }> | undefined
+  /**
+   * **读者自己改过的发布时刻**（用户 2026-12-10「发布时间要支持修改」）。
+   *
+   * 与上面那个数值覆盖同源：写入口把时刻存进覆盖文件，而月格/当日列表/播报都改读标准表之后，
+   * 这条读路一次都没把那层覆盖贴回来——「保存了也没变」就是在这里断的。键用**行派生的
+   * `eventKey`**（`eventKeyForIdentity`，跨改期稳定），与写入口同一个键。
+   */
+  /**
+   * **同一格上另一个数**（Chief 2026-12-10 §2.4）：网上共识先到的那次是显示值，后来又抓到
+   * 不同的数——不覆盖，并列给读者看。键与写入口同一个（`国家|码|期次`），有效值由调用方给。
+   */
+  readWebConsensusAlternates?: (identity: Readonly<{ countryCode: string; metricKey: string; periodKey: string;
+    effective?: string }>) => readonly Readonly<{ value: string; domain?: string; sourceUrl?: string; fetchedAt: string }>[] | undefined
+  /**
+   * **运行时补录的官网页**（Chief 2026-12-10）：码表在构建期，补录单独一层；这里只问一次，
+   * 读侧优先级「码表 > 这条 > pending」由 `officialSourceStateWithOverride` 一处判。
+   */
+  readOfficialSourceOverride?: (metricKey: string) =>
+    Readonly<{ url: string; domain: string; verifiedAt: string }> | undefined
+  readManualReleaseTime?: (eventKey: string) =>
+    Readonly<{ scheduledAt: string; scheduledDate: string
+      /** 谁给的这一刻：手填 / 网上补录（缺省按手填）。 */
+      source?: 'user-edited' | 'web-backfill'; domain?: string }> | undefined
+  /**
+   * **同刻同事的源标题**（用户 2026-12-09）：这一行是「利率发布」组里被合并的源身份，
+   * 主名用名表名、源标题原文进详情（`sourceTitle`），信息一个字不丢。
+   */
+  sourceTitle?: string
 }>
 
 /** `undefined` ↔ 「这条行没有可显示的名字」：调用方按「不显示」处理，不猜。 */
@@ -113,9 +135,19 @@ export function standardRowToMarketEvent(row: StandardMonthRow, context: Standar
    * `61.9%` 时，「预期差不可比」的真因就在这里；归一后两格写法一致，比较判据本身一个字不动。
    * 读不到登记就原样返回——宁可显示「不可比」，也不按值猜着补一个 `%`。
    */
-  const value = (key: string) => (row.values[key] === undefined
-    ? null
-    : { displayValue: normalizeDisplayValueForMetricKey(row.metricKey, row.values[key]!) })
+  /**
+   * **原来给的值 + 网上回补值**：官方有就用官方的，官方没有才用回补（优先级只由
+   * `mergeWebBackfillValues` 判）。回补值显示在**同一个字段**里，标记走 `valueSources` / `webBackfill`。
+   */
+  const merged = mergeWebBackfillValues({
+    official: {
+      actual: row.values.actual === undefined ? null : { displayValue: normalizeDisplayValueForMetricKey(row.metricKey, row.values.actual) },
+      previous: row.values.previous === undefined ? null : { displayValue: normalizeDisplayValueForMetricKey(row.metricKey, row.values.previous) },
+      consensus: row.values.consensus === undefined ? null : { displayValue: normalizeDisplayValueForMetricKey(row.metricKey, row.values.consensus) }
+    },
+    backfill: row.webBackfill ?? {}
+  })
+  const value = (key: 'actual' | 'previous' | 'consensus') => merged.values[key] ?? null
   /**
    * 读者的数**覆盖源值，但标记留在 `valueSources`**：行尾那颗「· 人工」靠它，读者才知道这个数
    * 是自己填的、不是来源公布的。与市场观测投影走同一个覆盖层（`resolveCalendarManualValues` 的
@@ -128,15 +160,38 @@ export function standardRowToMarketEvent(row: StandardMonthRow, context: Standar
     const own = manual?.[key]
     return own === undefined ? fallback : { displayValue: own.displayValue }
   }
-  const manualSources = manual === undefined ? undefined : Object.freeze({
+  /**
+   * 三档来源合并（手填 > 源/回补）：被读者手填盖住的那一侧标 `manual`，其余仍按源那半的标记
+   * （回补值标 `web-backfill`）。**回补的来源只留在真正显示回补值的那一侧**——手填盖掉之后
+   * 那个数已经由读者给了，再挂「网上回补」就是说了假话。
+   */
+  const overrideSides = manual === undefined ? {} : {
     ...(manual.consensus === undefined ? {} : { consensus: 'manual' as const }),
-    ...(manual.actual === undefined ? {} : { actual: 'manual' as const }),
-    ...(manual.updatedAt === undefined ? {} : { updatedAt: manual.updatedAt })
+    ...(manual.actual === undefined ? {} : { actual: 'manual' as const })
+  }
+  const valueSources = Object.freeze({
+    ...merged.sources, ...overrideSides,
+    ...(manual?.updatedAt === undefined ? {} : { updatedAt: manual.updatedAt })
   })
+  const webBackfill = Object.freeze(Object.fromEntries(
+    Object.entries(merged.provenance).filter(([measure]) => !(measure in overrideSides))
+  )) as NonNullable<MarketCalendarEvent['webBackfill']>
+  /**
+   * 冲突并列只对**共识**：盘口/数据商的共识优先，网上共识只有排在最后才轮得到它；
+   * 并列的是「同一格上另一个被拒的数」，与有效值相同的尝试不列（那不是冲突）。
+   */
+  const consensusValue = withManual('consensus', value('consensus'))
+  const alternates = context.readWebConsensusAlternates === undefined || valueSources.consensus !== 'web-backfill'
+    ? undefined
+    : context.readWebConsensusAlternates({ countryCode: row.countryCode, metricKey: row.metricKey,
+      periodKey: row.periodKey, ...(consensusValue?.displayValue === undefined ? {} : { effective: consensusValue.displayValue }) })
+  // 时刻覆盖：**键必须与写入口是同一个**（行派生的 eventKey，不带 scheduled_date，改期后仍找得到）。
+  const eventKey = eventKeyForIdentity(row)
+  const editedTime = context.readManualReleaseTime?.(eventKey)
   return {
     // `eventKey` 由稳定身份派生（UUID 形状、跨查询不变）；`observationKey` 是同一身份的明文串，
     // 下游要「同一次发布」时用它，要「稳定的键」时用 eventKey。
-    eventKey: eventKeyForIdentity(row),
+    eventKey,
     observationKey: row.identityKey,
     title,
     countryCode: row.countryCode,
@@ -157,12 +212,16 @@ export function standardRowToMarketEvent(row: StandardMonthRow, context: Standar
     // 读行里那一列：官方行本来就是 high。行上没有值（源没提供）就先不出这个字段——
     // 契约把 `importance` 改成可缺省之后，读者看到的就是「未提供」；在此之前调用方会看到 undefined。
     ...(row.importance === undefined ? {} : { importance: row.importance }),
-    scheduledAt: row.scheduledAt ?? `${row.scheduledDate}T00:00:00.000Z`,
-    consensus: withManual('consensus', value('consensus')),
+    // **读者改过的时刻压过源给的**（用户 2026-12-10）：日期也跟着改——时刻换了日子却不换，
+    // 读者会在旧那天看到一个新时刻。日期型行被改出具体时刻后精度变 `minute`，
+    // 当日排序与播报排档据此把它当有时刻的事件（原来它会因为 `date` 被跳过）。
+    scheduledAt: editedTime?.scheduledAt ?? row.scheduledAt ?? `${row.scheduledDate}T00:00:00.000Z`,
+    consensus: consensusValue,
+    ...(alternates === undefined || alternates.length === 0 ? {} : { webBackfillAlternates: alternates }),
     providerPrevious: value('previous'),
     providerActual: withManual('actual', value('actual')),
-    ...(manualSources === undefined || Object.getOwnPropertyNames(manualSources).length === 0
-      ? {} : { valueSources: manualSources }),
+    ...(Object.getOwnPropertyNames(valueSources).length === 0 ? {} : { valueSources }),
+    ...(Object.getOwnPropertyNames(webBackfill).length === 0 ? {} : { webBackfill }),
     // **feed id 优先**：它来自写入时定下的真值；认不出时才回退到装配处给的两档旧值。
     // **feed id 优先**；认不出就用 `unspecified`（不退回删掉的旧源，也不藏这条发布）。
     source: sourceFeedIdOf({ sourceProviderId: row.sourceProviderId, eventType: eventTypeOf(row) })
@@ -177,13 +236,24 @@ export function standardRowToMarketEvent(row: StandardMonthRow, context: Standar
      */
     coverage: coverageForValueSources(row.valueSourceProviders,
       officialFeedIdOf(row.sourceProviderId) === undefined ? 'observed-unverified' : 'available'),
-    timePrecision: row.timePrecision, releaseStatus: row.status, rowKind: row.rowKind,
+    // 谁给的这一刻要标出来（用户 2026-12-10）：读者手填与网上补录是两件事，读侧都得看见。
+    ...(editedTime === undefined ? {} : { releaseTimeSource: editedTime.source ?? 'user-edited' as const }),
+    ...(editedTime?.domain === undefined ? {} : { releaseTimeDomain: editedTime.domain }),
+    timePrecision: editedTime === undefined ? row.timePrecision : 'minute' as const,
+    releaseStatus: row.status, rowKind: row.rowKind,
     // **指标层级**（用户 2026-11-17）：只有规范码行才有层级；普通指标没有这一段，详情整行不显示。
     // 名字与词表序由层级表给，这里只负责搬过去——渲染层不拼、不数点号。
     ...(row.identityKind === 'code' && hierarchyForMetricKey(row.metricKey) !== undefined
       ? { hierarchy: hierarchyForMetricKey(row.metricKey)! } : {}),
     // 次数只在 >1 时下发（1 次是常态，挂上去就是噪声）；界面 `=== 1` 或缺省都不显示。
     ...((row.releaseCount ?? 1) > 1 ? { releaseCount: row.releaseCount } : {}),
+    // 被合并进来的源标题：详情里原样显示（用户 2026-12-09「信息不丢」）。
+    ...(context.sourceTitle === undefined ? {} : { sourceTitle: context.sourceTitle }),
+    // 官网页的运行时补录（有才带）：渲染层据此在码表「待核」时显示补录地址。
+    ...(() => {
+      const override = context.readOfficialSourceOverride?.(row.metricKey)
+      return override === undefined ? {} : { officialSourceOverride: override }
+    })(),
     ...((row.releaseDates ?? []).length > 1 ? { releaseDates: row.releaseDates! } : {})
   }
 }
@@ -202,7 +272,15 @@ export function standardRowsToMarketEvents(rows: readonly StandardMonthRow[], co
    * **不是静默消失**：码仍在这次发布的分组里（详情「覆盖指标」逐条列出），登记表里也写明了为什么没有、
    * 怎么解——读者从发布详情仍能查到它，只是不再让它冒充一条可以看的日程。
    */
-  return rows
+  /**
+   * **同刻同事的两个身份合成一行**（用户 2026-12-09）：合并到码行、源标题进详情。
+   * 判据只在 `mergeReleaseGroupAliasRows` 一处；这里只负责把源标题交给适配器。
+   */
+  const merged = mergeReleaseGroupAliasRows(rows)
+  return merged.rows
     .filter((row) => !(row.identityKind === 'code' && metricDeclaredWithoutOfficialLeg(row.metricKey)))
-    .map((row) => standardRowToMarketEvent(row, context))
+    .map((row) => {
+      const sourceTitle = merged.sourceTitleByIdentity.get(row.identityKey)
+      return standardRowToMarketEvent(row, sourceTitle === undefined ? context : { ...context, sourceTitle })
+    })
 }

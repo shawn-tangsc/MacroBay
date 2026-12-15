@@ -141,6 +141,16 @@ describe('analysisNewsSentiment', () => {
     expect(missing.caveats).toContain('news-sentiment-unavailable')
   })
 
+  it('says the window had no new strong stories, which is not the same as an unreadable store', async () => {
+    // 2026-12-07 真机：库读得到、只是这一窗口没有新的强故事，旧版静默——读者分不清「市场安静」
+    // 与「我们的库坏了」。两句必须分开：这句是「确实没有」，`news-sentiment-unavailable` 是「没拿到」。
+    const updated = await appendAnalysisNewsSentiment(context(), { getEvidenceExcerpt: async () => undefined } as never,
+      reader([item({ polarity: 'neutral' })]) as never, { asOf, timeZone: 'UTC', since: '2026-10-29T11:00:00.000Z' })
+    expect(updated.caveats).toContain('news-sentiment-none-in-window')
+    expect(updated.caveats).not.toContain('news-sentiment-unavailable')
+    expect(updated.facts).toHaveLength(0)
+  })
+
   it('adds nothing when the window has only neutral items', async () => {
     const getEvidenceExcerpt = async (input: { itemId: string }) => evidence(input.itemId, '2026-10-29T11:20:00.000Z')
     const updated = await appendAnalysisNewsSentiment(context(), { getEvidenceExcerpt } as never,

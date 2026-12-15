@@ -124,3 +124,27 @@ it('only counts official rows that will actually be drawn as "the official route
   ]
   expect(officialEventKeysInWindow(events, 500, 2_000)).toEqual(['in-window'])
 })
+
+/**
+ * 只有日期的事件不许画在时间轴上（2026-12-10 用户报「核心 CPI 年率落在 11:00」）。
+ *
+ * 真库那两行的形状：BLS 官方只给日期（`scheduled_at = ''`、`time_precision = 'date'`），
+ * 0xrouter 那条才是 13:30Z。上游把「只有日期」表现成 `<日期>T00:00:00.000Z` —— 一个
+ * **有限但错**的时刻，所以「NaN 才拒」的闸拦不住它，它被画在当天零点、又因为没发布而是虚线。
+ */
+describe('只有日期的事件（date-only）', () => {
+  it('不画：它没有时刻，落在时间轴上的任何位置都是编的', () => {
+    const [only] = [sources([event({ scheduledAt: '2026-12-10T00:00:00.000Z', timePrecision: 'date' })])]
+    expect(only).toEqual([])
+  })
+
+  it('同一天另一条有真实时刻的照常画（拒的是「没有时刻」这件事，不是这一天）', () => {
+    const drawn = sources([event({ scheduledAt: '2026-12-10T13:30:00.000Z', timePrecision: 'minute' })])
+    expect(drawn).toHaveLength(1)
+    expect(drawn[0]?.atMs).toBe(Date.parse('2026-12-10T13:30:00.000Z'))
+  })
+
+  it('没带 timePrecision 的老数据仍按时刻处理（不误伤）', () => {
+    expect(sources([event()])).toHaveLength(1)
+  })
+})

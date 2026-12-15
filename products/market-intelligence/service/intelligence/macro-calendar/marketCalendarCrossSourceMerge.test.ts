@@ -80,4 +80,28 @@ describe('跨源同名合并的判据', () => {
     expect(report.mergedGroups).toBe(0)
     expect(database.prepare('select count(*) as n from mi_macro_calendar_migrations where version = 17').get()).toEqual({ n: 0 })
   })
+
+  /**
+   * **底行不一定是排期最早那一行**（2026-12-15 真库，7 组同一形状）：narwhal 给的首次排期更早、
+   * 但没有值；0xrouter 排期更晚、有值 → 底行取「有值那行」，写回 `first_scheduled_date = 最早`
+   * 时最早那行还占着同一个主键 → `UNIQUE constraint failed: mi_calendar_events`，整组回滚、
+   * 整个启动 try 被带停（日志只有一句「官方历史回放失败」）。
+   */
+  it('底行的首排期不是最早那一行的：先腾主键再占用，不撞 UNIQUE', () => {
+    const database = setup()
+    seed(database, { periodKey: '2026-11', providerId: 'narwhal',
+      firstScheduledDate: '2026-11-23', scheduledDate: '2026-11-23' })
+    seed(database, { periodKey: '2026-11', providerId: '0xrouter',
+      firstScheduledDate: '2026-11-27', scheduledDate: '2026-11-27', actual: '53.7' })
+    const report = mergeCrossSourceCalendarRows(database)
+    expect(report.mergedGroups).toBe(1)
+    expect(report.removedRows).toBe(1)
+    const rows = database.prepare('select first_scheduled_date, values_json from mi_calendar_events')
+      .all() as { first_scheduled_date: string; values_json: string }[]
+    expect(rows).toHaveLength(1)
+    // 首次排期取更早的那天（两家都留痕），值取有值那一行。
+    expect(rows[0]!.first_scheduled_date).toBe('2026-11-23')
+    expect(JSON.parse(rows[0]!.values_json)).toMatchObject({ actual: '53.7' })
+    database.close()
+  })
 })

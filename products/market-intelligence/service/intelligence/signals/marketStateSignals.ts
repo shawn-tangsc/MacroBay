@@ -39,6 +39,11 @@ export type MarketStateTickReading = Readonly<{
   indexSource: SharpMoveIndexSource
   legs: Readonly<Partial<Record<SharpMoveLeg, SharpMoveLegInput>>>
   /**
+   * 上一拍每条腿**是否已经超阈**（2026-12-10 状态机）。缺省＝没有上一拍信息，按「见到即新」处理。
+   * 与区间突破同一套语义，但**各用各的持久键**。
+   */
+  previousExceeded?: Readonly<Partial<Record<SharpMoveLeg, boolean>>>
+  /**
    * 这一拍**每条腿读到没有**，缺的两种原因分开（`gap` 那一刻没交易 / `failed` 这次读取失败）。
    *
    * 它就是缺腿恢复判据（`judgeMarketStateLegRecovery`）的输入之一：判据要回答「哪条腿缺、为什么缺、
@@ -101,6 +106,12 @@ export function sharpMoveSignals(reading: MarketStateTickReading): readonly Modu
   const signals: ModuleSignal[] = []
   for (const result of results) {
     if (result.decision === 'quiet' || result.decision === 'window-discontinuous') continue
+    /**
+     * **状态机**（2026-12-10）：只有「刚穿出阈值」才唤起分析。价格一直在阈值外时，
+     * `decision` 仍是 `passed`（牌子照旧画「超阈」这个状态），但 `breakout=false`，不再报。
+     * 回落到阈值内、再从阈值内超出去，才算下一次。
+     */
+    if (result.decision === 'passed' && result.breakout === false) continue
     const passed = result.decision === 'passed'
     const signal = sharpMoveSignal(
       result.leg,
@@ -139,11 +150,25 @@ export function marketStateUnreadableSignals(asOf: string): readonly ModuleSigna
  */
 export function createMarketStateSharpMoveSignalQuery(deps: Readonly<{
   readTick: (input: Readonly<{ asOf: string }>) => Promise<MarketStateTickReading>
+  /**
+   * 这一拍判完后把「每条腿是否已超阈」写回去（2026-12-10 状态机）。
+   * 必须持久；写回失败不吞这一拍——宁可多报一次，也不让状态机失败影响产出。
+   */
+  onEvaluated?: (input: Readonly<{
+    tick: MarketStateTickReading
+    exceeded: Readonly<Partial<Record<SharpMoveLeg, boolean>>>
+  }>) => void | Promise<void>
 }>): ModuleSignalQuery {
   return {
     async query(input) {
       try {
-        return withRuleWindow(sharpMoveSignals(await deps.readTick({ asOf: input.asOf })), 1)
+        const tick = await deps.readTick({ asOf: input.asOf })
+        if (deps.onEvaluated !== undefined) {
+          const exceeded: Partial<Record<SharpMoveLeg, boolean>> = {}
+          for (const result of evaluateSharpMove(tick)) exceeded[result.leg] = result.decision === 'passed'
+          try { await deps.onEvaluated({ tick, exceeded: Object.freeze(exceeded) }) } catch { /* 见上 */ }
+        }
+        return withRuleWindow(sharpMoveSignals(tick), 1)
       } catch {
         // 读抛错不是安静：五条腿都记读不到，读者至少知道该去查数据，而不是以为市场没动。
         return withRuleWindow(marketStateUnreadableSignals(input.asOf), 1)

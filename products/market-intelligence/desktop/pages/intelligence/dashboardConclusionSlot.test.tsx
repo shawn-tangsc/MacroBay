@@ -42,7 +42,7 @@ describe('dashboard conclusion slot', () => {
     expect(source).toContain('onOpenEventInCalendar={(eventKey, month) => onOpenCalendar(month, eventKey)}')
   })
 
-  it('mounts the AI timeline in its dashboard slot (the single card is gone)', async () => {
+  it('leaves the dashboard slot empty and mounts the hall in the right rail (2026-12-11)', async () => {
     const invoke = vi.fn(async (_product: string, method: string) => {
       if (method === 'marketAnalysis.listTimeline') return {
         schemaVersion: 1, nextCursor: null,
@@ -72,31 +72,36 @@ describe('dashboard conclusion slot', () => {
     await act(async () => root?.render(createElement(Surface)))
     await act(async () => {})
 
-    // 右栏顶部现在是 AI 时间轴（用户 2026-12-01），单条结论卡不再常驻。
+    // 2026-12-11（`2be8ecd96`）起：看板顶部槽位**不再挂时间轴**，殿挪进右栏、抽屉与右栏只渲染殿。
+    // 用户 2026-12-11 截图：殿的列表行与旧时间轴条目在同一位置字压字——同一份节点只许挂一处。
     expect(container.querySelector('[data-news-sentiment-card]')).not.toBeNull()
-    expect(document.querySelectorAll('.mi-analysis-timeline__entry').length).toBeGreaterThan(0)
+    expect(document.querySelectorAll('.mi-analysis-timeline__entry').length, '旧时间轴还在渲染').toBe(0)
     // The workspace must not run a second, unused timeline reader when the
     // dashboard layout already owns one.
     expect(invoke.mock.calls.filter(call => call[1] === 'marketAnalysis.listTimeline')).toHaveLength(1)
     const slot = container.querySelector('[data-dashboard-conclusion-slot]')
     expect(slot).not.toBeNull()
-    // 槽位里是时间轴；单条卡整个不在（这条能反向跑红：把卡挂回去就红）。
+    // 槽位在、但是空的：殿不在这里（放回来就是「两套同画」）。
+    expect(slot?.children.length).toBe(0)
+    expect(slot?.querySelector('.mi-analysis-drawer__timeline')).toBeNull()
+    // 单条结论卡整个不在（这条能反向跑红：把卡挂回去就红）。
     expect(container.querySelector('.mi-analysis-conclusion-card')).toBeNull()
-    expect(slot?.querySelector('.mi-analysis-drawer__timeline')).not.toBeNull()
-    expect(slot?.querySelectorAll('.mi-analysis-timeline__entry').length).toBeGreaterThan(0)
-    // 行的方向牌与结论正文都在。
-    expect(container.querySelector('.mi-analysis-timeline__direction')?.textContent).toBe('偏多')
+    // 殿块恰好一个，且在右栏里（`[data-agent-hall]` 有两层含义：外层是栏里的挂点容器、
+    // 内层是殿块自己——CSS 按 `.mi-analysis-drawer__timeline[data-agent-hall]` 取底色，
+    // pad 用例按外层判「一条高度链」，所以这里数的是殿块那一层）。
+    const halls = document.querySelectorAll('.mi-analysis-drawer__timeline[data-agent-hall]')
+    expect(halls).toHaveLength(1)
+    expect(container.querySelector('.mi-analysis-agent-workspace [data-agent-hall]')).not.toBeNull()
     // The macro release strip used to sit above this slot; with it removed the slot follows the
     // dashboard header, which is what keeps the card in the same place on screen.
     const header = container.querySelector('.mi-crypto-dashboard__header')
     expect(header && slot && (header.compareDocumentPosition(slot) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0).toBe(true)
 
-    // 宽档不再有「分析时间轴」那颗旧按钮（时间轴已经常驻）；进失败明细的入口在时间轴块头上。
+    // 宽档不再有「分析时间轴」那颗旧按钮：入口在殿块头上（立即分析 / 生成帖子 / 失败明细 / 设置）。
     expect([...container.querySelectorAll('button')].find((button) => button.textContent === portal.analysisDrawer.open)).toBeUndefined()
-    expect(slot?.querySelector('.mi-analysis-drawer__section-head button')).not.toBeNull()
-
-    // 时间轴常驻，不再有「关掉抽屉就一条行都不剩」这回事：行仍在右栏里。
-    expect(document.querySelectorAll('.mi-analysis-timeline__entry').length).toBeGreaterThan(0)
+    expect(halls[0]?.querySelector('.mi-analysis-drawer__section-head button')).not.toBeNull()
+    // 槽位里没有段头（它跟着殿走，不跟着槽位）。
+    expect(slot?.querySelector('.mi-analysis-drawer__section-head')).toBeNull()
   })
 
   it('renders no single conclusion card anywhere in the wide layout', async () => {

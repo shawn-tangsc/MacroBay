@@ -47,6 +47,8 @@ export function ensureCalendarValueRevisionTable(database: DatabaseSync): void {
     value_before text, value_after text, decision text not null,
     provider_id text not null, source_event_id text not null, parser_version text not null,
     observed_at text not null, incoming_hash text not null, raw_record_id text,
+    -- 最后一次仍然看到这个值的时间（2026-12-09）：同一状态重复采集只推进这一列，不新增行。
+    last_seen_at text,
     primary key(country_code, metric_key, period_key, first_scheduled_date, field, observed_at, provider_id))`)
   /**
    * 冲突互指的两列（Chief 2026-11-21）：**追加可空列、幂等**，与标准表 `source_release_id` 同款。
@@ -60,6 +62,19 @@ export function ensureCalendarValueRevisionTable(database: DatabaseSync): void {
   if (!columns.some((column) => column.name === 'conflict_with_source_event_id')) {
     database.exec(`alter table ${calendarValueRevisionPolicy.table} add column conflict_with_source_event_id text`)
   }
+  /**
+   * **`observed_at` 上的索引**（Chief 2026-12-10）：整表 count 要 4 秒（实测 177 万行），
+   * 而清点改成增量之后只剩两个查询——`max(observed_at)` 和「水位之后有多少行」。
+   * 没有这个索引，这两个查询和 count(*) 一样要全表扫；有了它分别是 0.06ms / 0.05ms。
+   * `create index if not exists` 幂等：老库第一次启动建一次（1.77 万行量级约 2 秒），之后不再建。
+   */
+  database.exec(`create index if not exists mi_calendar_value_revisions_observed_at
+    on ${calendarValueRevisionPolicy.table} (observed_at)`)
+  if (!columns.some((column) => column.name === 'last_seen_at')) {
+    database.exec(`alter table ${calendarValueRevisionPolicy.table} add column last_seen_at text`)
+    // 老行没有这一列：把已观测到的那一刻当「最后看到」，不猜别的时刻。
+    database.exec(`update ${calendarValueRevisionPolicy.table} set last_seen_at = observed_at where last_seen_at is null`)
+  }
 }
 
 /** 本次 incoming values 的 sha256（键排序后序列化）：重放时能一眼认出「同一笔」。 */
@@ -68,19 +83,40 @@ export function hashIncomingValues(values: Readonly<Record<string, string | unde
   return createHash('sha256').update(JSON.stringify(canonical)).digest('hex')
 }
 
-/** 写一行审计；**`write` 且值没变直接返回 false，不碰表**。返回这一行是否真的写进去了（冲突重记不翻倍）。 */
+/**
+ * 写一行审计。返回这一行是否真的**新增**了。
+ *
+ * **「没有变化」不是一次修订**（Chief 2026-12-09）：同一格上一条修订的 `value_after` 与 `decision`
+ * 都没变 → 不插新行，只把那条的 `last_seen_at` 推到这一刻。这张表记的是「值变了」，
+ * 不是「又轮询了一次」——否则每一轮回放都给同一格加一行（真库存量 98.9% 是这么来的）。
+ *
+ * `conflict:cross-source` 不参与去重：冲突是审计事实，每次冲突都要留痕（62 行那类）。
+ */
 export function recordCalendarValueRevision(database: DatabaseSync, input: CalendarValueRevisionInput): boolean {
-  if (input.decision === 'write' && input.valueBefore === input.valueAfter) return false
   ensureCalendarValueRevisionTable(database)
+  if (input.decision !== crossSourceConflictDecision) {
+    const last = database.prepare(`select rowid, value_after, decision from ${calendarValueRevisionPolicy.table}
+      where country_code = ? and metric_key = ? and period_key = ? and field = ? and provider_id = ?
+      order by observed_at desc, rowid desc limit 1`).get(
+      input.countryCode, input.metricKey, input.periodKey, input.field, input.providerId) as
+      { rowid: number; value_after: string | null; decision: string } | undefined
+    if (last !== undefined && last.value_after === (input.valueAfter ?? null) && last.decision === input.decision) {
+      database.prepare(`update ${calendarValueRevisionPolicy.table} set last_seen_at = ? where rowid = ?`)
+        .run(input.observedAt, last.rowid)
+      return false
+    }
+  }
+  // 值没变、但这一格还没有上一条修订可推进：不是一次修订，不留行（老规则，保留）。
+  if (input.decision === 'write' && input.valueBefore === input.valueAfter) return false
   const result = database.prepare(`insert or ignore into ${calendarValueRevisionPolicy.table}
     (country_code, metric_key, period_key, first_scheduled_date, field, value_before, value_after, decision,
      provider_id, source_event_id, parser_version, observed_at, incoming_hash, raw_record_id,
-     conflict_with_provider_id, conflict_with_source_event_id)
-    values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+     conflict_with_provider_id, conflict_with_source_event_id, last_seen_at)
+    values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
     input.countryCode, input.metricKey, input.periodKey, input.firstScheduledDate, input.field,
     input.valueBefore, input.valueAfter, input.decision, input.providerId, input.sourceEventId,
     input.parserVersion, input.observedAt, input.incomingHash, input.rawRecordId ?? null,
-    input.conflictWithProviderId ?? null, input.conflictWithSourceEventId ?? null)
+    input.conflictWithProviderId ?? null, input.conflictWithSourceEventId ?? null, input.observedAt)
   return Number(result.changes) > 0
 }
 
@@ -146,18 +182,68 @@ export function readCalendarValueRevisions(
   }
 }
 
-/** 盘点第 7 项（用户 2026-11-20）：这张表随每次改值增长，**必须可见**——条数 + 最近一条时刻。 */
-export function inspectCalendarValueRevisions(database: DatabaseSync): Readonly<{
-  rows: number; latestObservedAt: string | null
-}> {
+/**
+ * 值修订表清点的结论（Chief 2026-12-10 增量口径）。
+ *
+ * `rows` 恒为**全表条数**（读者看到的那一句「这张表有多大」），`mode` 说明这一次是怎么得到的：
+ * 整表 `count(*)`，还是「上次条数 + 水位之后的新行」。
+ */
+export type CalendarValueRevisionInventory = Readonly<{
+  rows: number
+  latestObservedAt: string | null
+  mode: 'full' | 'incremental'
+  /** 增量时用的水位（不含）；整表数为 `null`。 */
+  since: string | null
+  /** 这一次真正新增的条数（整表数时等于 `rows`）。 */
+  newRows: number
+}>
+
+const canonicalInventoryInstant = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
+
+/**
+ * 盘点第 7 项（用户 2026-11-20）：这张表随每次改值增长，**必须可见**——条数 + 最近一条时刻。
+ *
+ * 177 万行整表 `count(*)` 要两秒多，而它只是启动时的一句账（Chief 2026-12-10）。给了上一次的
+ * 结论（`previous`）就只数**水位之后的新行**，把上次条数加上去；没给、或水位不可信（不是规范
+ * 瞬时、比库里的最新一条还新）就回到整表数——慢一秒，但账一定是真的。
+ */
+export function inspectCalendarValueRevisions(database: DatabaseSync, options: Readonly<{
+  previous?: Readonly<{ rows: number; latestObservedAt: string | null }> | undefined
+}> = {}): CalendarValueRevisionInventory {
   try {
     const exists = database.prepare(`select 1 from sqlite_master where type='table' and name=?`)
       .get(calendarValueRevisionPolicy.table)
-    if (exists === undefined) return { rows: 0, latestObservedAt: null }
-    const row = database.prepare(`select count(*) as n, max(observed_at) as latest
-      from ${calendarValueRevisionPolicy.table}`).get() as { n: number; latest: string | null }
-    return { rows: Number(row.n), latestObservedAt: row.latest }
-  } catch { return { rows: 0, latestObservedAt: null } }
+    if (exists === undefined) return { rows: 0, latestObservedAt: null, mode: 'full', since: null, newRows: 0 }
+    /** 整表 count（慢，4 秒级）：只在**没有水位**时才跑。 */
+    const countAll = (): Readonly<{ rows: number; latestObservedAt: string | null }> => {
+      const row = database.prepare(`select count(*) as n, max(observed_at) as latest
+        from ${calendarValueRevisionPolicy.table}`).get() as { n: number; latest: string | null }
+      return { rows: Number(row.n), latestObservedAt: row.latest }
+    }
+    const previous = options.previous
+    const since = previous?.latestObservedAt ?? null
+    if (previous === undefined || since === null || !canonicalInventoryInstant.test(since)) {
+      const all = countAll()
+      return { rows: all.rows, latestObservedAt: all.latestObservedAt, mode: 'full', since: null, newRows: all.rows }
+    }
+    /**
+     * **增量这一支不许再跑整表 count**（否则省了个寂寞）：先取最新一条（有索引，毫秒级），
+     * 只有它比水位还旧（库被换过/清过）才回到整表数——增量算出来的账会偏小，宁可慢一次。
+     */
+    const latest = (database.prepare(`select max(observed_at) as latest
+      from ${calendarValueRevisionPolicy.table}`).get() as { latest: string | null }).latest
+    if (latest === null || latest < since) {
+      const all = countAll()
+      return { rows: all.rows, latestObservedAt: all.latestObservedAt, mode: 'full', since: null, newRows: all.rows }
+    }
+    const added = database.prepare(`select count(*) as n from ${calendarValueRevisionPolicy.table}
+      where observed_at > ?`).get(since) as { n: number }
+    const newRows = Number(added.n)
+    return { rows: previous.rows + newRows, latestObservedAt: latest, mode: 'incremental', since, newRows }
+  } catch {
+    // 数不出来就是「不知道」：`rows: 0` 会被读成「这张表是空的」，所以抛给调用方由它记一条失败。
+    throw new Error('value-revision-inventory-unavailable')
+  }
 }
 
 /** 一致性守卫：每格最新一条 `write` 的 `value_after` 必须等于当前 `values_json` 该字段。 */

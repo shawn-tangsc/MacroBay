@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { createNewsSentimentSqliteStore } from './newsSentimentStore'
 import { createNewsSentimentQuery } from './newsSentimentQuery'
@@ -55,18 +55,18 @@ function seed() {
     symbols: [],
     reasonCode: 'news.delisting.v1',
     evidenceQuote: 'Binance Will Delist XYZ Perpetual',
-    engine: 'rules',
+    engine: 'model',
+    modelRef: 'p:m',
     ruleId: 'news.delisting.v1',
     caveats: []
   })
   return store
 }
 
-function query(store: ReturnType<typeof seed>, translation?: { resolveDisplayTexts: () => Promise<Record<string, { title?: string; status?: string }>> }) {
+function query(store: ReturnType<typeof seed>) {
   return createNewsSentimentQuery({
     store,
     pipeline: { listItems: () => ITEMS },
-    ...(translation ? { translation } : {}),
     now: () => '2026-10-24T13:00:00.000Z'
   })
 }
@@ -75,7 +75,7 @@ describe('newsSentimentQuery', () => {
   it('aggregates the window and maps engine versions', async () => {
     const view = await query(seed()).query({ asOf: '2026-10-24T13:00:00.000Z', window: '24h' })
     expect(view.state).toBe('available')
-    expect(view.summary).toMatchObject({ itemCount: 2, engineMix: { model: 1, rules: 1 } })
+    expect(view.summary).toMatchObject({ itemCount: 2, engineMix: { model: 2, rules: 0 } })
     // The age badge on a populated card reads the same field the stale empty state does.
     expect(view.latestKnownItemAt).toBe('2026-10-24T12:00:00.000Z')
     expect(view.items.map((item) => item.sourceName)).toEqual(['CoinDesk RSS', 'Binance Announcements'])
@@ -96,11 +96,31 @@ describe('newsSentimentQuery', () => {
     expect(view.items[0]?.itemId).toBe('item-b')
   })
 
-  it('uses the translated title when the existing translation is ready', async () => {
-    const view = await query(seed(), {
-      resolveDisplayTexts: async () => ({ 'item-a': { title: 'SEC 批准以太坊现货 ETF 期权', status: 'translated' } })
-    }).query({ asOf: '2026-10-24T13:00:00.000Z', window: '24h' })
-    expect(view.items.find((item) => item.itemId === 'item-a')?.displayTitle).toBe('SEC 批准以太坊现货 ETF 期权')
+  it('shows the stored Chinese title as displayTitle; without it the view falls back to the original', async () => {
+    const store = seed()
+    store.upsertSentiment({
+      itemId: 'item-a',
+      sourceId: 'coindesk-rss',
+      publishedAt: '2026-10-24T12:00:00.000Z',
+      scoredAt: '2026-10-24T12:06:00.000Z',
+      polarity: 'bullish',
+      strength: 4,
+      confidence: 78,
+      symbols: ['ETH'],
+      reasonCode: 'etf-approval',
+      engine: 'model',
+      modelRef: 'p:m',
+      promptVersion: 'news-polarity-v5',
+      titleZh: 'SEC 批准现货以太坊 ETF 期权',
+      caveats: []
+    })
+    const view = await query(store).query({ asOf: '2026-10-24T13:00:00.000Z', window: '24h' })
+    const withTitle = view.items.find((item) => item.itemId === 'item-a')
+    expect(withTitle).toMatchObject({ displayTitle: 'SEC 批准现货以太坊 ETF 期权', titleLocale: 'zh-CN', title: 'SEC Approves Spot Ethereum ETF Options' })
+    // 没有译文的行不出现 displayTitle（读到的是原文，不是空串）。
+    const withoutTitle = view.items.find((item) => item.itemId === 'item-b')
+    expect(withoutTitle?.displayTitle).toBeUndefined()
+    expect(withoutTitle?.titleLocale).toBeUndefined()
   })
 
   it('returns empty for a window with no items', async () => {
@@ -122,7 +142,7 @@ describe('the widest window is capped at 100 rows', () => {
       store.upsertSentiment({
         itemId: `item-${index}`, sourceId: 'coindesk-rss', publishedAt: at, scoredAt: at,
         polarity: 'neutral', strength: 1, confidence: 50, symbols: [], reasonCode: 'news.no-rule.v1',
-        engine: 'rules', ruleId: 'news.no-rule.v1', caveats: []
+        engine: 'model', modelRef: 'p:m', ruleId: 'news.no-rule.v1', caveats: []
       })
     }
     const view = await createNewsSentimentQuery({
@@ -309,7 +329,7 @@ describe('all-time window', () => {
     const store = seed()
     store.upsertSentiment({
       itemId: 'item-old', sourceId: 'sec-rss', publishedAt: '2026-01-01T00:00:00.000Z', scoredAt: '2026-01-01T00:05:00.000Z',
-      polarity: 'neutral', strength: 1, confidence: 50, symbols: [], reasonCode: 'news.no-rule.v1', engine: 'rules', caveats: []
+      polarity: 'neutral', strength: 1, confidence: 50, symbols: [], reasonCode: 'news.no-rule.v1', engine: 'model', modelRef: 'p:m', caveats: []
     })
     const view = await createNewsSentimentQuery({
       store,
@@ -318,5 +338,123 @@ describe('all-time window', () => {
     }).query({ asOf: '2026-10-24T13:00:00.000Z', window: 'all' })
     expect(view.state).toBe('available')
     expect(view.items.map((item) => item.itemId)).toContain('item-old')
+  })
+})
+
+describe('读取失败必须说清是哪一种（2026-12-02）', () => {
+  it('names a bad input instead of a generic unavailable', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const view = await createNewsSentimentQuery({
+        store: seed(), pipeline: { listItems: () => ITEMS },
+        now: () => '2026-10-24T13:00:00.000Z'
+      }).query({ asOf: 'not-a-time', window: '24h' } as never)
+      expect(view.state).toBe('unavailable')
+      expect(warn.mock.calls.map(call => String(call[0])).join('\n')).toContain('"reason":"query-invalid-input"')
+    } finally { warn.mockRestore() }
+  })
+
+  it('names the thrown error when the read itself fails', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const brokenStore = { listLatestSentiment: () => { throw new Error('storage-unavailable') } } as never
+      const view = await createNewsSentimentQuery({
+        store: brokenStore, pipeline: { listItems: () => ITEMS },
+        now: () => '2026-10-24T13:00:00.000Z'
+      }).query({ asOf: '2026-10-24T13:00:00.000Z', window: '24h' })
+      expect(view.state).toBe('unavailable')
+      const logged = warn.mock.calls.map(call => String(call[0])).join('\n')
+      expect(logged).toContain('"reason":"query-threw"')
+      expect(logged).toContain('storage-unavailable')
+    } finally { warn.mockRestore() }
+  })
+})
+
+describe('newsSentimentQuery 四问链路的记录字段', () => {
+  function storeWith(records: Parameters<ReturnType<typeof createNewsSentimentSqliteStore>['upsertSentiment']>[0][]) {
+    const store = createNewsSentimentSqliteStore(':memory:')
+    for (const record of records) store.upsertSentiment(record)
+    return store
+  }
+
+  it('理由与语言快照进视图；标题语言按记录判，不按当前界面语言', async () => {
+    const store = storeWith([
+      {
+        itemId: 'item-a',
+        sourceId: 'coindesk-rss',
+        publishedAt: '2026-10-24T12:00:00.000Z',
+        scoredAt: '2026-10-24T12:05:00.000Z',
+        polarity: 'bullish',
+        strength: 4,
+        symbols: ['ETH'],
+        reasonCode: 'etf-approval',
+        engine: 'model',
+        modelRef: 'p:m',
+        caveats: [],
+        titleZh: '美国证监会批准现货以太坊 ETF 期权',
+        scoredLanguage: 'zh-CN',
+        reasonText: 'ETF 期权获批扩大机构参与渠道',
+        reasonState: 'done',
+        titleTranslationState: 'done'
+      },
+      {
+        itemId: 'item-b',
+        sourceId: 'binance-announcements',
+        publishedAt: '2026-10-24T11:00:00.000Z',
+        scoredAt: '2026-10-24T11:05:00.000Z',
+        polarity: 'bearish',
+        strength: 4,
+        symbols: [],
+        reasonCode: 'news.delisting.v1',
+        engine: 'model',
+        modelRef: 'p:m',
+        caveats: [],
+        scoredLanguage: 'en-US',
+        reasonText: 'A venue is dropping a perpetual, cutting access for holders.',
+        reasonState: 'done',
+        titleTranslationState: 'not-needed'
+      }
+    ])
+    const view = await query(store).query({ asOf: '2026-10-24T13:00:00.000Z', window: '24h' })
+    const a = view.items.find((item) => item.itemId === 'item-a')!
+    const b = view.items.find((item) => item.itemId === 'item-b')!
+    expect(a.reasonText).toBe('ETF 期权获批扩大机构参与渠道')
+    expect(a.scoredLanguage).toBe('zh-CN')
+    // 中文译文语言＝这条记录评分时的语言，来自 scored_language，不是写死的字面量。
+    expect(a.displayTitle).toBe('美国证监会批准现货以太坊 ETF 期权')
+    expect(a.titleLocale).toBe('zh-CN')
+    // 四问链路不问置信：视图里缺席，不是 0。
+    expect(a.confidence).toBeUndefined()
+    // 英文界面：整问跳过，没有译文、语言快照是 en-US。
+    expect(b.titleTranslationState).toBe('not-needed')
+    expect(b.scoredLanguage).toBe('en-US')
+    expect(b.displayTitle).toBeUndefined()
+    expect(b.confidence).toBeUndefined()
+  })
+
+  it('旧行（有译文、没有语言快照）：titleLocale 回落 zh-CN，不被新语义弄丢', async () => {
+    const store = storeWith([
+      {
+        itemId: 'item-a',
+        sourceId: 'coindesk-rss',
+        publishedAt: '2026-10-24T12:00:00.000Z',
+        scoredAt: '2026-10-24T12:05:00.000Z',
+        polarity: 'bullish',
+        strength: 4,
+        confidence: 70,
+        symbols: ['ETH'],
+        reasonCode: 'etf-approval',
+        engine: 'model',
+        modelRef: 'p:m',
+        caveats: [],
+        titleZh: '旧行译文'
+      }
+    ])
+    const view = await query(store).query({ asOf: '2026-10-24T13:00:00.000Z', window: '24h' })
+    const a = view.items.find((item) => item.itemId === 'item-a')!
+    expect(a.titleLocale).toBe('zh-CN')
+    expect(a.scoredLanguage).toBeUndefined()
+    expect(a.reasonText).toBeUndefined()
+    expect(a.confidence).toBe(70)
   })
 })

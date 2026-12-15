@@ -6,18 +6,19 @@ import { Segmented } from '@platform/ui/components/segmented'
 import { StateView, STATE_VIEW_ACTION_KEYS } from '@platform/ui/components/state'
 import { useStateViewText } from '@platform/ui/components/state/stateViewText'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
+import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 import type { productText } from '../../../shared/i18n/productText'
 import type { NewsSentimentItemView, NewsSentimentView } from '../../../../service/intelligence/news-sentiment/newsSentimentQuery'
 import { NEWS_SENTIMENT_WINDOW_MS } from '../../../../service/intelligence/schema/newsSentiment'
-import { labelText } from './newsSentimentPresentation'
+import { usableTranslatedTitle } from '../../../../service/intelligence/news-sentiment/newsTitleLanguage'
+import { compareSentimentDrivers } from './newsSentimentDriverOrder'
 import { passesNeutralFilter } from './newsSentimentFilters'
 import { resolveNewsSentimentEmptyState } from './newsSentimentEmptyState'
 import { createIconTextResolver, hasIconText } from './newsSentimentIconText'
 import { isNewsSentimentOutOfDate } from './newsSentimentFreshness'
 import { NewsSentimentAvailabilityVeil, type NewsSentimentAvailability } from './NewsSentimentAvailability'
-import { NewsSentimentStrength } from './NewsSentimentStrength'
 import { newsSentimentAutoAnalysisSentence } from './newsSentimentAutoAnalysisCopy'
 
 /** 空卡片的原因 → 三态。`quiet` / `stale` 是「确实没有数据」，不盖遮罩。 */
@@ -81,6 +82,7 @@ export function NewsSentimentCard(props: {
 }): React.ReactElement {
   const { text, view, loading, failed } = props
   const formatTime = useShellTimeFormat()
+  const locale = useShellLanguage()
   const available = view?.state === 'available'
   /**
    * 列表默认露出多少条、每次「滚到底」再放多少条（用户 2026-11-24：默认 30）。
@@ -91,9 +93,7 @@ export function NewsSentimentCard(props: {
   const includeNeutral = props.includeNeutral ?? true
   const filteredItems = (view?.items ?? []).filter((item) => passesNeutralFilter(item, includeNeutral))
   const drivers = available
-    ? [...filteredItems].sort(
-        (a, b) => b.publishedAt.localeCompare(a.publishedAt) || b.strength * b.confidence - a.strength * a.confidence
-      )
+    ? [...filteredItems].sort(compareSentimentDrivers)
     : []
   useEffect(() => { setVisibleCount(NEWS_SENTIMENT_VISIBLE_STEP) }, [view?.asOf, view?.window, view?.items?.length ?? 0, includeNeutral])
   const visibleDrivers = drivers.slice(0, visibleCount)
@@ -224,6 +224,15 @@ export function NewsSentimentCard(props: {
         </div>
       ) : (
         <>
+          {props.view?.modelUnavailable !== undefined && hasRows ? (
+            // 卡片顶上一行：模型暂停时「没有新判定」有个原因（页面 2026-12-11 签字）。
+            // 自己关的与坏了必须两句话；不带按钮（读者没东西可点）、不带时刻（噪声）。
+            <p className="mi-news-sentiment__scoring-paused" data-news-sentiment-scoring-paused role="status">
+              {props.view.modelUnavailable.cause === 'model-off'
+                ? text.scoringPaused.off
+                : text.scoringPaused.unavailable}
+            </p>
+          ) : null}
           {failed && hasRows ? (
             // A refresh that failed keeps what the reader already had; replacing it with an error
             // panel would throw away a reading that is still true, only older.
@@ -250,16 +259,13 @@ export function NewsSentimentCard(props: {
               const autoSentence = newsSentimentAutoAnalysisSentence(text.autoAnalysis, item.autoAnalysis)
               // 可访问名要把这句带上：整行是一个 button，`aria-label` 会覆盖行内文字，
               // 不带就等于对读屏读者隐藏了这条新闻「为什么没分析」的唯一出口。
-              const rowTitle = item.displayTitle ?? item.title
-              // 规则判定（`engine === 'rules'`）先说「不会推送手机」：角标放不下这半句，读屏只能靠这里。
-              // 规则判定的行没有归并键、因此拿不到自动分析句子，两个分支不会同时成立。
-              const openLabel = item.engine === 'rules'
-                ? text.openItemWithRules.replace('{title}', rowTitle)
-                : autoSentence === undefined
-                  ? text.openItem.replace('{title}', rowTitle)
-                  : text.openItemWithAnalysis
-                    .replace('{title}', rowTitle)
-                    .replace('{analysis}', autoSentence)
+              const translatedTitle = usableTranslatedTitle(item, locale)
+              const rowTitle = translatedTitle ?? item.title
+              const openLabel = autoSentence === undefined
+                ? text.openItem.replace('{title}', rowTitle)
+                : text.openItemWithAnalysis
+                  .replace('{title}', rowTitle)
+                  .replace('{analysis}', autoSentence)
               return (
                 // 整行即动作（ui-spec「可点击行」）：保留原生 button 与既有 class，antd `Button` 表达不了
                 // 这种多行富内容（换它要重写高度/内距），所以这里按组件表达不了登记。可访问名说明点开去哪；
@@ -271,24 +277,16 @@ export function NewsSentimentCard(props: {
                   type="button"
                 >
                   <span className="mi-news-sentiment__driver-line">
-                    <span className={`mi-news-sentiment__pill is-${item.polarity}`}>{labelText(text, item.polarity)}</span>
-                    {/* 规则判定的角标放在标题行、紧跟方向药丸（界面设计 2026-12-01 原型）：
-                        ≤360 时被隐藏的是下面那层元信息，放那儿等于窄档没有。
-                        角标本身不可点——它在整行按钮内部，不嵌套第二个可聚焦目标。 */}
-                    {item.engine === 'rules'
-                      ? (
-                        <span aria-label={text.engine.rulesBadgeAria} className="mi-news-sentiment__rules-chip">
-                          {text.engine.rulesBadge}
-                        </span>
-                        )
-                      : null}
-                    <span className="mi-news-sentiment__title">{item.displayTitle ?? item.title}</span>
+                    {/* 「谁最关心」只在详情里画一行（界面设计 2026-12-09 复核）：它是开放长度文本，
+                        放进这一行的 flex 里会和标题互相压缩——标签折成两行、标题每行少一半字。
+                        这一行的三样（药丸、规则角标、标题）都是定长的，别再往这里加可变长的东西。 */}
+                    <span className="mi-news-sentiment__title">{translatedTitle ?? item.title}</span>
                   </span>
                   <small className="mi-news-sentiment__driver-meta">
                     {/* 窄档隐藏只吃这一层（界面设计 2026-11-27）：≤360 时来源/时间/强度让位，
                         但「未触发：原因」必须留着——被拒的新闻在时间轴上本来就没有那一行。 */}
                     <span className="mi-news-sentiment__driver-meta-facts">
-                      {item.sourceName} · {formatTime(item.publishedAt, 'minute')} <NewsSentimentStrength compact strength={item.strength} text={text} />
+                      {item.sourceName} · {formatTime(item.publishedAt, 'minute')}
                     </span>
                     {autoSentence === undefined ? null : <span data-news-sentiment-auto-analysis>{autoSentence}</span>}
                   </small>

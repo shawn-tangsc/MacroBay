@@ -142,9 +142,77 @@ describe('marketAnalysisIpc', () => {
       .rejects.toThrow('analysis-initial-request-unavailable')
   })
 
+  /**
+   * 宏观页「叫辰龙解读」（Chief 2026-12-07）：`manual.refresh` + 模块 `ust-rates` 走同一个入口；
+   * 模块 id 只收白名单，别的值按非法请求拒——猜一个模块会把署名落到别人身上。
+   */
+  it('passes the allowed module id through, and refuses any other value', async () => {
+    const { handlers, sessions, repository } = harness()
+    const groupCorrection = vi.fn(async (eventGroupId: string, triggerKey?: string, moduleId?: string) => ({ eventGroupId, queued: true as const, triggerKey, moduleId }))
+    registerMarketAnalysisIpc((_productId, method, handler) => { handlers.set(method, handler) },
+      repository as never, {}, { ...sessions, requestGroupCorrection: groupCorrection })
+    const call = handlers.get(MARKET_ANALYSIS_IPC_METHODS.requestInitialAnalysis)!
+    await expect(call({ eventGroupId: 'mi-eg-signal', moduleId: 'ust-rates' })).resolves.toMatchObject({ queued: true })
+    expect(groupCorrection).toHaveBeenCalledWith('mi-eg-signal', undefined, 'ust-rates')
+    // 白名单之外的模块 id：拒绝，不猜、不回落成「无模块」（那会把署名落到酉鸡）。
+    await expect(call({ eventGroupId: 'mi-eg-signal', moduleId: 'macro-calendar' })).rejects.toThrow('analysis-invalid-request')
+    await expect(call({ eventGroupId: 'mi-eg-signal', moduleId: 7 })).rejects.toThrow('analysis-invalid-request')
+  })
+
+  /**
+   * 2026-12-07 09:5x：「立即分析」的链路下拉。选了就把模块 id 交给运行排期；不选时**调用形状**
+   * 与加下拉之前逐字相同（四个参数，没有第五个）——默认项不是新行为。
+   */
+  it('forwards the picked chain to the run, and keeps the default call shape', async () => {
+    const { handlers, sessions, repository } = harness()
+    const call = handlers.get(MARKET_ANALYSIS_IPC_METHODS.requestInitialAnalysis)!
+    await expect(call({ mode: 'refresh', moduleId: 'fear-greed' })).resolves.toMatchObject({ queued: true })
+    expect(sessions.requestInitialAnalysis).toHaveBeenLastCalledWith(undefined, undefined, 'refresh', 'manual', { moduleId: 'fear-greed' })
+    await expect(call({ mode: 'refresh' })).resolves.toMatchObject({ queued: true })
+    expect(sessions.requestInitialAnalysis).toHaveBeenLastCalledWith(undefined, undefined, 'refresh', 'manual')
+    // 不能空跑的两档（辰龙要绑一场发布、申猴按新闻条目触发）不在白名单里：拒绝，不猜。
+    await expect(call({ mode: 'refresh', moduleId: 'macro-calendar' })).rejects.toThrow('analysis-invalid-request')
+    await expect(call({ mode: 'refresh', moduleId: 'news-sentiment' })).rejects.toThrow('analysis-invalid-request')
+  })
+
+  /**
+   * 子鼠 · 市场状态（每周）（用户 2026-12-13）：下拉里新增那一项走**周档**那一跳。
+   *
+   * 三条判据：① 不与盘中那条路混（`requestInitialAnalysis` 一次都不许被调，否则就冒充日档）；
+   * ② 本周已有运行时给具名拒绝 `analysis-weekly-already-ran`，界面据此说「本周已经跑过」；
+   * ③ 带着条目或重跑指针来是形状不对，拒绝而不是猜。
+   */
+  it('runs the weekly regime from the manual dropdown instead of falling back to the intraday chain', async () => {
+    const { handlers, sessions, repository } = harness()
+    const weekly = vi.fn(async (): Promise<{ state: 'queued'; eventGroupId: string } | { state: 'not-due' }> => ({ state: 'queued' as const, eventGroupId: 'mi-eg-weekly-1' }))
+    registerMarketAnalysisIpc((_productId, method, handler) => { handlers.set(method, handler) },
+      repository as never, {}, { ...sessions, requestWeeklyRegime: weekly })
+    const call = handlers.get(MARKET_ANALYSIS_IPC_METHODS.requestInitialAnalysis)!
+
+    await expect(call({ mode: 'refresh', moduleId: 'market-state-weekly' })).resolves.toEqual({ eventGroupId: 'mi-eg-weekly-1', queued: true })
+    expect(weekly).toHaveBeenCalledTimes(1)
+    // ① 选了每周就不许再落到盘中：那条入口一次都不该被调到。
+    expect(sessions.requestInitialAnalysis).not.toHaveBeenCalled()
+
+    // ② 本周已跑过：不是失败，也不再排第二次。
+    weekly.mockResolvedValueOnce({ state: 'not-due' as const })
+    await expect(call({ mode: 'refresh', moduleId: 'market-state-weekly' })).rejects.toThrow('analysis-weekly-already-ran')
+
+    // ③ 带着条目/重跑指针来：形状不对，拒绝。
+    await expect(call({ eventGroupId: 'mi-eg-1', moduleId: 'market-state-weekly' })).rejects.toThrow('analysis-invalid-request')
+    await expect(call({ retryRunId: 'mi-ar-1', mode: 'refresh', moduleId: 'market-state-weekly' })).rejects.toThrow('analysis-invalid-request')
+
+    // 装配漏了这条入口：具名拒绝，不让读者点了没反应。
+    const bare = new Map<string, (payload: unknown) => unknown | Promise<unknown>>()
+    registerMarketAnalysisIpc((_productId, method, handler) => { bare.set(method, handler) }, repository as never, {}, sessions)
+    await expect(bare.get(MARKET_ANALYSIS_IPC_METHODS.requestInitialAnalysis)?.({ mode: 'refresh', moduleId: 'market-state-weekly' }))
+      .rejects.toThrow('analysis-initial-request-unavailable')
+  })
+
   it('supports timeline pagination through the product IPC boundary', async () => {
     const { handlers, repository } = harness()
-    const firstPage = handlers.get(MARKET_ANALYSIS_IPC_METHODS.listTimeline)?.({ eventGroupId: 'mi-eg-1', limit: 1 }) as { schemaVersion: number; items: readonly Record<string, unknown>[]; nextCursor: string | null }
+    // 时间轴现在会在这一层 await 日报读口再合并，所以调用方是异步的。
+    const firstPage = await handlers.get(MARKET_ANALYSIS_IPC_METHODS.listTimeline)?.({ eventGroupId: 'mi-eg-1', limit: 1 }) as { schemaVersion: number; items: readonly Record<string, unknown>[]; nextCursor: string | null }
     expect(firstPage).toMatchObject({ schemaVersion: 1, nextCursor: 'opaque-next' })
     // 已发布行 + 一次失败运行补出来的行（那次运行没有时间轴行，读者回看时要能看到它失败了）。
     expect(firstPage.items).toEqual(expect.arrayContaining([

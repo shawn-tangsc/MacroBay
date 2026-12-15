@@ -3,9 +3,10 @@ import { createAnalysisIoStore } from './marketAnalysisIoStore'
 import { migrateAnalysisSchema } from './marketAnalysisMigration'
 import { createAnalysisRetryStore } from './marketAnalysisRetry'
 import { createAnalysisRecordReader } from './analysisRecordReader'
+import { createWorkLogStore } from './workLogStore'
 
 /**
- * 装配：把一份已经打开的库迁到当前版本，再按同一个顺序把仓库主体要用的三个存储建好。
+ * 装配：把一份已经打开的库迁到当前版本，再按同一个顺序把仓库主体要用的四个存储建好。
  *
  * 为什么单独成文件：`marketAnalysisRepository.ts` 贴着 500 行门禁，而「东西怎么接起来」与
  * 「查询怎么写」是两件可以分开读的事——混在一起时，装配那十来行淹没在四百行 SQL 里，谁也不敢动。
@@ -21,11 +22,13 @@ export type MarketAnalysisRepositoryStores = Readonly<{
   analysisIo: ReturnType<typeof createAnalysisIoStore>
   retry: ReturnType<typeof createAnalysisRetryStore>
   records: ReturnType<typeof createAnalysisRecordReader>
+  workLog: ReturnType<typeof createWorkLogStore>
 }>
 
 export function assembleMarketAnalysisStores(
   sqlite: MarketAnalysisSqlite,
-  schemaVersion: number
+  schemaVersion: number,
+  onWorkLogAppended?: (payload: { maxSeq: number }) => void
 ): MarketAnalysisRepositoryStores {
   migrateAnalysisSchema(sqlite.database, schemaVersion)
   // One row per model call, in the analysis database but with its own table and its own cleanup:
@@ -37,5 +40,8 @@ export function assembleMarketAnalysisStores(
   const retry = createAnalysisRetryStore(sqlite.database)
   // R39：全仓唯一的类别过滤入口。读侧在这里按 `analysis_kind` 分线，其它地方不许再写类别谓词。
   const records = createAnalysisRecordReader(sqlite.database)
-  return { analysisIo, retry, records }
+  // 十二生肖殿：新表由它自己建（与未羊明细表同一类），这里只把唯一写者接起来。
+  // S1 只建表与写口；W1–W6 的接线在 S2，读口与实时在 S3。
+  const workLog = createWorkLogStore(sqlite.database, onWorkLogAppended === undefined ? {} : { emitAppended: onWorkLogAppended })
+  return { analysisIo, retry, records, workLog }
 }

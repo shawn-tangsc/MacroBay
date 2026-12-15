@@ -4,6 +4,7 @@ import type { NotificationSubmitDelivery } from '@platform/notifications/contrac
 import type { AnalysisRun, AnalysisSummary } from '../../../contracts/marketAnalysisContracts'
 import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../../../contracts/notificationEventKeys'
 import { buildAnalysisConclusionRequest } from './analysisConclusionPush'
+import { sourceAgentIdOfRun } from './analysisSourceAgent'
 import { triggerOriginOf } from '../../../contracts/analysisTriggerOrigin'
 
 /**
@@ -15,8 +16,8 @@ import { triggerOriginOf } from '../../../contracts/analysisTriggerOrigin'
  * - **不收窄**：读者点名要发，就不套「同向只进中心」；
  * - **不数本进程配额**：那本账是自动推送给自己踩的刹车，读者点一次不算一次自动推送。
  *
- * 但**平台的每日上限照样吃**（事件声明 `dailyLimit: 4`，按 UTC 自然日）：第五条会拿到
- * `rejected / daily-limit-reached`，界面必须说「今天的上限到了」，不是「发送失败」。
+ * 平台侧**已经没有按条数挡的上限**（用户 2026-12-13「不要有任何额度」，事件声明不再写 `dailyLimit`）：
+ * 读者点几次就是几条。`daily-limit-reached` 那个结果码成历史，界面文案留着不删，等确认没人再写上限后再收。
  * 免打扰与通道不可用发生在**提交成功之后**（记录照建、`delivery.push` 缺席或带 reason），
  * 这两档只能靠回执里的记录去判——不是这里能替平台下的结论。
  *
@@ -89,12 +90,16 @@ export function createAnalysisConclusionManualSend(deps: AnalysisConclusionManua
     const cutoff = deps.repository.getSnapshot?.(run.snapshotId)?.asOf ?? summary.createdAt
     const request = {
       eventTypeId: MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.analysisConclusion,
+      // 谁发的：手机回复这条推送要落到那个角色。取不到就不传（平台契约里它可选）。
+      ...(sourceAgentIdOfRun(run) === undefined ? {} : { sourceAgentId: sourceAgentIdOfRun(run) }),
       ...buildAnalysisConclusionRequest({
         summary: conclusion.summary,
         // 手动发送的正文用的是**这条结论自己的方向**（不是「读者重跑」）：标题那种来源名是另一件事。
         direction: conclusion.direction,
         // 标题写**这条结论自己的来源**（定时盘口 / 市场状态…），不是「读者重跑」：读者点的是
         // 「把这份东西发出去」，不是「这条分析因为读者才跑了」。依据是运行行两列，与去重键分开算。
+        // 标题的徽记与干支名按这条运行自己的模块取，与自动那条同形（2026-12-02）。
+        originModuleId: run.moduleId ?? null,
         originCategory: triggerOriginOf({
           triggerKey: run.triggerKey,
           moduleId: (run.moduleId ?? null) as never

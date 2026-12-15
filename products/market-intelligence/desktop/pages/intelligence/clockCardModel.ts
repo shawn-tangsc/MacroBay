@@ -12,14 +12,14 @@
  * - 中央两张面与 ±24 小时窗口 → `clockCenterFace`
  */
 import {
-  POLICY_METRIC_KEY, clockCardGeometry, clockDayGap, clockFutureAngle, clockPastAngle,
+  POLICY_METRIC_KEY, clockCardCenter, clockCardGeometry, clockDayGap, clockFutureAngle, clockPastAngleFor,
   clockPeriodIsUsable, clockRingPoint, normalizeAngle
 } from './clockPlaqueLayout'
 import { marketStructurePriorityOf } from '../../../service/intelligence/macro-calendar/marketStructureWrite'
 import { clockCenterFace, selectCenterWindow, type ClockCenterFace } from './clockCenterFace'
 import {
   clockArrowGeometry, clockArrowPath, clockNameWidth,
-  placeClockNames, type ClockRingArrow, type ClockRingArrowEntry, type ClockRingNote, type ClockRingStructure
+  placeCategoryNames, placeClockNames, type ClockRingArrow, type ClockRingArrowEntry,  type ClockRingNote, type ClockRingStructure
 } from './clockRingArrows'
 import { clockCategoryOf, clockRingCategories, type ClockRingCategory } from './clockRingCategories'
 
@@ -39,6 +39,8 @@ export type ClockScheduleMetric = Readonly<{
     at?: string }>
   /** 下一期发布：只给出日期与预期值；没有预期值（比如盘未开）就不给 `expected`。 */
   nextRelease?: Readonly<{ date: string; at?: string; expected?: string
+    /** 日历源（数据商/官方行）给的市场预期，已格式化；与 `expected` 并列，不互相顶。 */
+    surveyExpected?: string
     /** 预期来自盘口（`market-implied`）：环上只从这类候选里挑一个。 */
     expectedFromMarket?: true }>
   /** 同一指标相邻两次发布的间隔（天）；从日程算，不许写死。 */
@@ -89,11 +91,12 @@ export function buildClockCardModel(input: Readonly<{
   const center = clockCenterFace({ today: input.today, metrics: input.metrics,
     ...(window === undefined ? {} : { window }) })
   const { arrows, notes } = buildRingArrows(input)
+  const structure = structureMarks(input.structure ?? [], arrows)
   return {
     arrows,
     notes,
     ...(center === undefined ? {} : { center }),
-    structure: structureMarks(input.structure ?? [], arrows)
+    structure
   }
 }
 
@@ -142,25 +145,36 @@ function structureMarks(
     const near = entry.daysUntil >= 0 ? futureAngles : pastAngles
     return !near.some((arrowAngle) => Math.abs(angleDifference(angle, arrowAngle)) < clockArrowGeometry.structureArrowClearanceDeg)
   }).slice(0, clockArrowGeometry.structureMaxMarks)
-  // 结构日的名字绕开四类的名字：先占的优先，推不开就不画名字（箭头与清单仍在）。
+  // 结构日的名字绕开四类的名字：先占的优先，推不开就不画名字。
   const occupied = arrows.flatMap((arrow) => arrow.name === undefined ? [] : [arrow.name])
   const placed = placeClockNames(drawn.map((entry) => ({
     key: entry.day, angle: clockStructureAngle(entry.daysUntil), width: clockNameWidth(entry.name)
   })), occupied)
+  /**
+   * **环上任何记号都必须能被叫出名字**（用户 2026-12-04 真机：4 张名字卡、6 个箭头，
+   * 多出来的两个是没有名字的结构日箭头——读者根本不知道那是什么）。
+   *
+   * 所以名字卡画不出来时，**箭头与它一起不画**：整条不上环，只留在 ⓘ「近期仓位变化期」清单里。
+   * 这条同时覆盖两种画不出名字的原因（被四类挤开、名字会压进中心）。
+   */
+  const marks = drawn.flatMap((entry) => {
+    const angle = clockStructureAngle(entry.daysUntil)
+    const placedBox = placed.names[entry.day]
+    // 名字卡不许压进中心那块椭圆（读者看不见它，但压进去就是压住中心那几行字）。
+    const nameBox = placedBox !== undefined && boxOverlapsCentre(placedBox) ? undefined : placedBox
+    if (nameBox === undefined) return []
+    return [Object.freeze({
+      key: entry.day, date: entry.day,
+      // 同一天多条时写「四巫日…」：写成「四巫日 · 指数季度调整」会被名字卡截成半截。
+      name: entry.ordered.length > 1 ? `${entry.name}…` : entry.name,
+      entries: Object.freeze(entry.ordered.map((each) => Object.freeze({ code: each.code, name: each.name }))),
+      zone: entry.daysUntil >= 0 ? 'future' as const : 'past' as const,
+      daysUntil: entry.daysUntil, angle, path: clockArrowPath(angle),
+      nameBox
+    })]
+  })
   return Object.freeze({
-    marks: Object.freeze(drawn.map((entry) => {
-      const angle = clockStructureAngle(entry.daysUntil)
-      const nameBox = placed.names[entry.day]
-      return Object.freeze({
-        key: entry.day, date: entry.day,
-        // 同一天多条时写「四巫日…」：写成「四巫日 · 指数季度调整」会被名字卡截成半截。
-        name: entry.ordered.length > 1 ? `${entry.name}…` : entry.name,
-        entries: Object.freeze(entry.ordered.map((each) => Object.freeze({ code: each.code, name: each.name }))),
-        zone: entry.daysUntil >= 0 ? 'future' as const : 'past' as const,
-        daysUntil: entry.daysUntil, angle, path: clockArrowPath(angle),
-        ...(nameBox === undefined ? {} : { nameBox })
-      })
-    })),
+    marks: Object.freeze(marks),
     notes: Object.freeze(merged.slice(0, 3).map((entry) => Object.freeze({
       // ⓘ 清单里写全名（那里不截断），与名字卡上的省略号形态各管一处。
       day: entry.day, name: entry.ordered.map((each) => each.name).join(' · '), daysUntil: entry.daysUntil
@@ -174,6 +188,28 @@ function structureMarks(
  * 不借用 `clockPastAngle`：那条按「这一类的发布周期」摊 360°，而结构日没有周期——借用就得给
  * 它编一个周期（编出来的数会随类别漂）。8°/天在两边一致，读者看到的是「3 天前」就贴在 12 点左边。
  */
+/**
+ * 名字卡与中心椭圆（`centreEllipseHalfWidth × centreEllipseHalfHeight`）**真的相交**吗。
+ *
+ * 不能用外接盒判：椭圆在斜方向上够不到角落，用盒子判会把左下/右下那些根本碰不到中心的名字卡
+ * 也判掉（30 天那枚就是这样被误杀的）。做法是把椭圆压成单位圆（x 除以半轴、y 除以半轴），
+ * 再算矩形到原点的最近距离——`≤1` 才叫相交。
+ */
+function boxOverlapsCentre(box: Readonly<{ x: number; y: number; width: number }>): boolean {
+  const halfWidth = clockArrowGeometry.centreEllipseHalfWidth
+  const halfHeight = clockArrowGeometry.centreEllipseHalfHeight
+  const cardHalfWidth = box.width / 2
+  const cardHalfHeight = clockArrowGeometry.nameHeight / 2
+  const left = (box.x - cardHalfWidth - clockCardCenter.cardX) / halfWidth
+  const right = (box.x + cardHalfWidth - clockCardCenter.cardX) / halfWidth
+  const top = (box.y - cardHalfHeight - clockCardCenter.cardY) / halfHeight
+  const bottom = (box.y + cardHalfHeight - clockCardCenter.cardY) / halfHeight
+  // 单位圆内，矩形到原点最近的点：每一轴取「0 落在区间内就取 0，否则取最近端点」。
+  const nearestX = left <= 0 && right >= 0 ? 0 : (Math.abs(left) < Math.abs(right) ? left : right)
+  const nearestY = top <= 0 && bottom >= 0 ? 0 : (Math.abs(top) < Math.abs(bottom) ? top : bottom)
+  return Math.hypot(nearestX, nearestY) <= 1
+}
+
 export function clockStructureAngle(daysUntil: number): number {
   return daysUntil >= 0 ? clockFutureAngle(daysUntil) : normalizeAngle(daysUntil * clockFutureAngle(1))
 }
@@ -276,18 +312,21 @@ function buildRingArrows(input: Readonly<{
     anchors.push(anchor)
   }
 
-  // 名字只能容纳「大类名」：宽度按文案表里那一行算（英文 Rate/CPI/Jobs/PCE 也走同一条）。
-  const placed = placeClockNames(anchors.map((anchor) => ({
+  /**
+   * **四类永不让位**（用户 2026-12-05：「非农的箭头呢？不管在不在正负 24 小时内，箭头和面板都要有的呀」）：
+   * 任何时候都必须同时有箭头与名字卡，排不下就按「两档半径 + 角度微调」错开，绝不整条不画。
+   * 摆位仍是四类先用 `placeCategoryNames`（从空集合开始），结构日随后以它们的名字为障碍。
+   */
+  const placed = placeCategoryNames(anchors.map((anchor) => ({
     key: anchor.category,
     angle: anchor.angle,
     width: clockNameWidth(input.categoryNames?.[anchor.category] ?? anchor.category)
   })))
-  for (const category of placed.demoted) notes.push({ category: category as ClockRingCategory, reason: 'name-demoted' })
 
-  const arrows: ClockRingArrow[] = anchors.map((anchor) => {
-    const name = placed.names[anchor.category]
+  const arrows: ClockRingArrow[] = anchors.flatMap((anchor) => {
+    const name = placed[anchor.category]
     const tip = clockRingPoint(anchor.angle, clockArrowGeometry.tipRadius)
-    return {
+    return [{
       category: anchor.category,
       zone: anchor.zone,
       angle: anchor.angle,
@@ -296,9 +335,10 @@ function buildRingArrows(input: Readonly<{
       ...(anchor.daysAgo === undefined ? {} : { daysAgo: anchor.daysAgo }),
       tip,
       path: clockArrowPath(anchor.angle),
+      // 名字卡**必须**存在：这是四类的硬要求（类型上仍可选，结构日那条路径要能不给）。
       ...(name === undefined ? {} : { name }),
       entries: anchor.entries
-    }
+    }]
   })
   return { arrows, notes }
 }
@@ -318,9 +358,10 @@ function pastAnchor(
   if (nearest === undefined) return undefined
   // 不足 3 天：发布当天算第 1 天，3 天整就切走（边界见用例）。
   if (nearest.daysAgo >= clockCardGeometry.pastHoldDays) return undefined
-  // 保留期 P/3：周期读不出来的时候不上过去区（拿坏周期摊 360° 会把箭头摆到随机角度）。
-  if (!clockPeriodIsUsable(nearest.periodDays)) return undefined
-  if (nearest.daysAgo >= nearest.periodDays * clockCardGeometry.pastRetentionRatio) return undefined
+  // 保留期 P/3 只在周期可信时生效：周期读不出来**不再把整类丢掉**（真机 2026-12-05：非农
+  // 刚发布 19 小时，因为没有上期事件与下一期排期，整类从环上消失）。
+  if (clockPeriodIsUsable(nearest.periodDays)
+    && nearest.daysAgo >= nearest.periodDays * clockCardGeometry.pastRetentionRatio) return undefined
   const released = past
     .filter((entry) => entry.date === nearest.date)
     .map<ClockRingArrowEntry>((entry) => ({
@@ -334,7 +375,7 @@ function pastAnchor(
   return {
     category,
     zone: 'past',
-    angle: clockPastAngle(nearest.daysAgo, nearest.periodDays),
+    angle: clockPastAngleFor(nearest.daysAgo, nearest.periodDays),
     date: nearest.date,
     daysAgo: nearest.daysAgo,
     entries: [...released, ...future]

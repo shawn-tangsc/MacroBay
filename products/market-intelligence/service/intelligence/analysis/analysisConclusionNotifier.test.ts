@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
+import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 import { createAnalysisConclusionNotifier } from './analysisConclusionNotifier'
 import { MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS } from '../../../contracts/notificationApprovals'
 
@@ -28,6 +28,47 @@ const notice = (overrides: Partial<Parameters<ReturnType<typeof createAnalysisCo
 const narrowOf = (request: NotificationSubmitRequest) => request.narrowedDisruptionLevels
 
 describe('the analysis conclusion submit', () => {
+  it('does not call a folded submission “pushed”: the cooldown is a named skip', async () => {
+    // 2026-12-09 真机：同类上一条还在冷却里时，平台把这一条**折进今天最后一条同事件记录**，
+    // 不新建、不投递。此前这里无条件记 pushed，于是「手机上没响」在账上写成「推了」。
+    // （条数额度已整体退役 2026-12-13，现在能折进来的只剩时间冷却这一档。）
+    const submit = vi.fn(async (_request: NotificationSubmitRequest): Promise<NotificationSubmitOutcome> => ({
+      kind: 'merged', recordId: 'notification-1', occurrenceCount: 17, mergedEventTypes: ['market-intelligence.analysis.conclusion'],
+      mergedBy: 'minimum-gap-active'
+    }))
+    const log = vi.fn()
+    const send = createAnalysisConclusionNotifier({ submit, now: () => '2026-12-09T14:15:03.438Z', timeZone: () => 'Asia/Shanghai', log })
+    await expect(send(notice())).resolves.toEqual({ state: 'skipped', reason: 'minimum-gap-active' })
+    // 跳过要留痕，且**不许**再写 pushed。
+    expect(log).toHaveBeenCalledWith(expect.objectContaining({
+      marker: 'MI_ANALYSIS_CONCLUSION_PUSH_SKIPPED', runId: 'mi-ar-1', stage: 'platform', reason: 'minimum-gap-active'
+    }))
+    expect(log.mock.calls.map(([entry]) => entry.marker)).not.toContain('MI_ANALYSIS_CONCLUSION_PUSHED')
+  })
+
+  it('reports a dedupe-key merge as skipped too, naming which rule folded it', async () => {
+    const submit = vi.fn(async (_request: NotificationSubmitRequest): Promise<NotificationSubmitOutcome> => ({
+      kind: 'merged', recordId: 'notification-1', occurrenceCount: 2, mergedEventTypes: ['market-intelligence.analysis.conclusion'],
+      mergedBy: 'dedupe-key-matched'
+    }))
+    const send = createAnalysisConclusionNotifier({ submit, now: () => '2026-12-09T14:15:03.438Z', timeZone: () => 'Asia/Shanghai' })
+    await expect(send(notice())).resolves.toEqual({ state: 'skipped', reason: 'dedupe-key-matched' })
+  })
+
+  it('gives each run its own dedupe key: a second run never reuses the first run\'s trigger key or cutoff', async () => {
+    // 2026-12-09 真机：22:14 那条市场状态运行被并进了 10:40 的一条舆情记录（occurrenceCount 17），
+    // 通知层拿到的去重键是「上一个事件的触发键 + 截止时刻」。这条钉住我方：**每次运行现构造**，
+    // 两个 run 的 triggerKey / cutoff 不同 → 两次提交的 dedupeVars 必须不同。
+    const submit = vi.fn(async (_request: NotificationSubmitRequest) => ({ kind: 'accepted' as const, recordId: 'n-1', levels: [], suppressedLevels: [] }))
+    const send = createAnalysisConclusionNotifier({ submit, now: () => '2026-11-08T03:10:00.000Z', timeZone: () => 'Asia/Shanghai' })
+    await send(notice({ runId: 'mi-ar-a', triggerKey: 'signal.news-sentiment.strong-story', cutoff: '2026-12-09T10:40:04.355Z', bucket: 'signal:mi-eg-a' }))
+    await send(notice({ runId: 'mi-ar-b', triggerKey: 'signal.market-state.range-break-btc', cutoff: '2026-12-09T14:14:03.308Z', bucket: 'signal:mi-eg-b' }))
+    const [first, second] = submit.mock.calls.map(([request]) => (request as NotificationSubmitRequest).dedupeVars)
+    expect(first).not.toEqual(second)
+    expect(JSON.stringify(second)).toContain('signal.market-state.range-break-btc')
+    expect(JSON.stringify(second)).toContain('2026-12-09T14:14:03.308Z')
+  })
+
   it('submits once with the trigger key and the cutoff, and no run id in the vars', async () => {
     const submit = vi.fn(async (_request: NotificationSubmitRequest) => ({ kind: 'accepted' as const, recordId: 'n-1', levels: [], suppressedLevels: [] }))
     const send = createAnalysisConclusionNotifier({ submit, now: () => '2026-11-08T03:10:00.000Z', timeZone: () => 'Asia/Shanghai' })
@@ -37,6 +78,19 @@ describe('the analysis conclusion submit', () => {
     expect(request.dedupeVars).toEqual({ builder: 'template', vars: { triggerKey: 'signal.open-interest.oi-liquidation-proxy', cutoff: '2026-11-08T03:00:00.000Z' } })
     expect(JSON.stringify(request.dedupeVars)).not.toContain('mi-ar-1')
     expect(request.eventTypeId).toBe('market-intelligence.analysis.conclusion')
+  })
+
+  it('把这次发的角色带上，手机回复就落到它身上；没有角色时照常发、不编一个', async () => {
+    const submit = vi.fn(async (_request: NotificationSubmitRequest) => ({ kind: 'accepted' as const, recordId: 'n-1', levels: [], suppressedLevels: [] }))
+    const send = createAnalysisConclusionNotifier({ submit, now: () => '2026-11-08T03:10:00.000Z', timeZone: () => 'Asia/Shanghai' })
+    await send(notice({ sourceAgentId: 'zodiac-tiger' }))
+    expect((submit.mock.calls[0]![0] as NotificationSubmitRequest).sourceAgentId).toBe('zodiac-tiger')
+
+    // 缺字段是合法的（平台契约里可选）：照常发出去，请求里也没有这个键。
+    await send(notice())
+    const second = submit.mock.calls[1]![0] as NotificationSubmitRequest
+    expect(Object.prototype.hasOwnProperty.call(second, 'sourceAgentId')).toBe(false)
+    expect(second.eventTypeId).toBe('market-intelligence.analysis.conclusion')
   })
 
   it('does not narrow when the conclusion goes the other way', async () => {
@@ -65,9 +119,10 @@ describe('the analysis conclusion submit', () => {
     const log = vi.fn()
     const send = createAnalysisConclusionNotifier({ submit, now: () => '2026-11-08T03:10:00.000Z', timeZone: () => 'Asia/Shanghai', log })
 
-    // 40 字首句（合规）：不出诊断。
+    // 40 字首句（合规）：只留「推成」那一行，不出「首句过长」的诊断。
     await send(notice({ summary: '抛压来自被动减仓，不是趋势反转，资金面也没有继续恶化。后面的句子不参与首句长度。' }))
-    expect(log).not.toHaveBeenCalled()
+    expect(log).toHaveBeenCalledWith({ marker: 'MI_ANALYSIS_CONCLUSION_PUSHED', runId: expect.any(String), stage: 'submit', reason: 'push' })
+    expect(log.mock.calls.map(([entry]) => entry.marker)).not.toContain('MI_ANALYSIS_FIRST_SENTENCE_LONG')
 
     // 90 字首句：正文照全给，但记一条诊断。
     const longFirst = `${'这一句故意写得很长用来验证诊断会不会真的记下来'.repeat(4)}。`
@@ -75,18 +130,32 @@ describe('the analysis conclusion submit', () => {
     submit.mockClear()
     await send(notice({ runId: 'mi-ar-long', summary: longFirst }))
     expect(log).toHaveBeenCalledWith({ marker: 'MI_ANALYSIS_FIRST_SENTENCE_LONG', runId: 'mi-ar-long', firstSentenceLength: longFirst.length })
-    // 诊断不影响提交：正文照发，方向词仍在句号之后。
+    // 诊断不影响提交：正文照发；方向不再挂在末尾（用户 2026-12-13）。
     const rendered = (submit.mock.calls[0]![0] as NotificationSubmitRequest).rendered!
-    expect(rendered['zh-CN']?.body).toBe(`${longFirst.trim()}\n【偏多】`)
+    expect(rendered['zh-CN']?.body).toBe(longFirst.trim())
 
-    // 撞远界（>800 字）走另一条诊断：那是模型失控，和「写法偏长」必须分得开（签署 A4 第 986 行）。
-    const runaway = `${'这一句故意写得很长用来验证远界会不会被认出来'.repeat(70)}。`
-    expect(runaway.length).toBeGreaterThan(800)
+    // 900 字那条：不再有「撞远界」这个码（代码里已不截断），只留「写法偏长」，
+    // 而且正文照样逐字全给——2026-12-02 用户「AI 返回多少就推多少」。
+    const long = `${'这一句故意写得很长用来验证不再截断'.repeat(70)}。`
+    expect(long.length).toBeGreaterThan(800)
     log.mockClear()
     submit.mockClear()
-    await send(notice({ runId: 'mi-ar-runaway', summary: runaway }))
-    expect(log).toHaveBeenCalledWith({ marker: 'MI_ANALYSIS_FIRST_SENTENCE_RUNAWAY', runId: 'mi-ar-runaway', firstSentenceLength: runaway.length })
-    expect(log).not.toHaveBeenCalledWith(expect.objectContaining({ marker: 'MI_ANALYSIS_FIRST_SENTENCE_LONG' }))
+    await send(notice({ runId: 'mi-ar-long-body', summary: long }))
+    expect(log).toHaveBeenCalledWith({ marker: 'MI_ANALYSIS_FIRST_SENTENCE_LONG', runId: 'mi-ar-long-body', firstSentenceLength: long.length })
+    const body900 = (submit.mock.calls[0]![0] as NotificationSubmitRequest).rendered!['zh-CN']!.body
+    expect(body900.split('\n').join('')).toBe(long)
+    expect(body900).not.toContain('【')
+  })
+
+  it('treats a blank summary as missing content: no push, and a named trace', async () => {
+    // 2026-12-02：代码不截断，所以「空」只能是模型没给正文。这时不许只推一行方向词，
+    // 也不许静默——留一条按 run 可反查的 skip。
+    const submit = vi.fn(async () => ({ delivered: true } as never))
+    const log = vi.fn()
+    const send = createAnalysisConclusionNotifier({ submit, now: () => '2026-11-08T03:10:00.000Z', timeZone: () => 'Asia/Shanghai', log })
+    await send(notice({ runId: 'mi-ar-blank', summary: '   ' }))
+    expect(submit).not.toHaveBeenCalled()
+    expect(log).toHaveBeenCalledWith({ marker: 'MI_ANALYSIS_CONCLUSION_PUSH_SKIPPED', runId: 'mi-ar-blank', stage: 'content', reason: 'empty-summary' })
   })
 
   it('leaves a named trace when the submit throws, instead of swallowing it', async () => {
@@ -94,7 +163,8 @@ describe('the analysis conclusion submit', () => {
     const submit = vi.fn(async () => { throw new Error('submit-boom') })
     const log = vi.fn()
     const send = createAnalysisConclusionNotifier({ submit, now: () => '2026-11-08T03:10:00.000Z', timeZone: () => 'Asia/Shanghai', log })
-    await expect(send(notice())).resolves.toBeUndefined()
+    // 返回值是「这次推送的结局」，由调用方落库（2026-12-09）；失败也照样返回，不抛给发布流程。
+    await expect(send(notice())).resolves.toEqual({ state: 'failed', reason: 'Error:submit-boom' })
     expect(log).toHaveBeenCalledWith(expect.objectContaining({
       marker: 'MI_ANALYSIS_CONCLUSION_PUSH_FAILED', runId: 'mi-ar-1', stage: 'notifier', error: 'Error:submit-boom'
     }))
@@ -112,15 +182,25 @@ describe('the analysis conclusion submit', () => {
     }))
   })
 
+  it('素材 id 走结构化字段（2026-12-14）：带就存、不带就没有这个键', async () => {
+    const submit = vi.fn(async (_request: NotificationSubmitRequest) => ({ kind: 'accepted' as const, recordId: 'n-1', levels: [], suppressedLevels: [] }))
+    const send = createAnalysisConclusionNotifier({ submit, now: () => '2026-11-08T03:10:00.000Z', timeZone: () => 'Asia/Shanghai' })
+    await send(notice({ itemId: 'item-binance-square-news:398483682207362' } as never))
+    expect((submit.mock.calls[0]![0] as NotificationSubmitRequest).sourceItemId).toBe('item-binance-square-news:398483682207362')
+    submit.mockClear()
+    await send(notice({} as never))
+    expect('sourceItemId' in (submit.mock.calls[0]![0] as NotificationSubmitRequest)).toBe(false)
+  })
+
   it('titles the notification with the source that started the run', async () => {
     // 用户 2026-12-01：手机上分不清这条是哪条线叫他看的。标题按运行自己的 `moduleId` 与键取。
     const submit = vi.fn(async (_request: NotificationSubmitRequest) => ({ kind: 'accepted' as const, recordId: 'n-1', levels: [], suppressedLevels: [] }))
     const send = createAnalysisConclusionNotifier({ submit, now: () => '2026-11-08T03:10:00.000Z', timeZone: () => 'Asia/Shanghai' })
     const cases: readonly (readonly [Record<string, unknown>, string, string])[] = [
       // 定时盘口：键就是来源，不需要模块。
-      [{ triggerKey: 'schedule.asia.open', bucket: 'session-slot-asia:mi-eg-1' }, '定时盘口', 'Session open'],
+      [{ triggerKey: 'schedule.asia.open', bucket: 'session-slot-asia:mi-eg-1' }, '🐔 酉鸡 · 开盘钟楼', '🐔 Rooster · Session open'],
       // 模块信号：分类只看运行行的 moduleId。
-      [{ triggerKey: 'signal.market-state.sharp-move', moduleId: 'market-state', bucket: 'market-state-sharp-move:mi-eg-1' }, '市场状态', 'Market state'],
+      [{ triggerKey: 'signal.market-state.sharp-move', moduleId: 'market-state', bucket: 'market-state-sharp-move:mi-eg-1' }, '🐭 子鼠 · 行情观察台', '🐭 Rat · Market state'],
       // 历史行没有 moduleId：认不出就写「来源未知」，不按键反推。
       [{ triggerKey: 'signal.market-state.sharp-move', moduleId: null, bucket: 'market-state-sharp-move:mi-eg-2' }, '来源未知', 'Unknown source']
     ]
@@ -133,7 +213,7 @@ describe('the analysis conclusion submit', () => {
     }
   })
 
-  it('keeps both caps at 30: the 31st of a bucket, and the 31st of the module, go centre-only', async () => {
+  it('keeps the bucket cap; the module cap is gone (user 2026-12-09)', async () => {
     const submit = vi.fn(async (_request: NotificationSubmitRequest) => ({ kind: 'accepted' as const, recordId: 'n-1', levels: [], suppressedLevels: [] }))
     const now = () => '2026-11-08T03:10:00.000Z'
     // 桶上限 30（A6）：同一个桶（原因码 + 事件组）前 30 条都全档提交。
@@ -144,16 +224,16 @@ describe('the analysis conclusion submit', () => {
     await sendBucket(notice({ runId: 'mi-ar-b-31' }))
     expect(narrowOf(submit.mock.calls[30]![0] as NotificationSubmitRequest)).toEqual(['center'])
 
-    // 模块上限 30：换一个通知器、每条换一个桶，第 31 条起只进中心。
+    // **模块额度已撤**（用户 2026-12-09「频道要个毛线额度？？」）：换一个通知器、每条换一个桶，
+    // 第 31 条、第 41 条也照样全档提交——不因为一条线今天推得多就收窄到中心。
     submit.mockClear()
     const sendModule = createAnalysisConclusionNotifier({ submit, now, timeZone: () => 'Asia/Shanghai' })
-    for (let index = 0; index < 30; index += 1) await sendModule(notice({
+    for (let index = 0; index < 41; index += 1) await sendModule(notice({
       runId: `mi-ar-m-${index}`, triggerKey: `signal.open-interest.rule-${index}`, bucket: `signal:mi-eg-${index}`
     }))
-    expect(submit).toHaveBeenCalledTimes(30)
-    expect(narrowOf(submit.mock.calls[29]![0] as NotificationSubmitRequest)).toBeUndefined()
-    await sendModule(notice({ runId: 'mi-ar-m-31', triggerKey: 'signal.open-interest.rule-31', bucket: 'signal:mi-eg-31' }))
-    expect(narrowOf(submit.mock.calls[30]![0] as NotificationSubmitRequest)).toEqual(['center'])
+    expect(submit).toHaveBeenCalledTimes(41)
+    expect(narrowOf(submit.mock.calls[30]![0] as NotificationSubmitRequest)).toBeUndefined()
+    expect(narrowOf(submit.mock.calls[40]![0] as NotificationSubmitRequest)).toBeUndefined()
   })
 
   it('carries one sentence in both languages, ending with the direction and never the evidence count', async () => {
@@ -162,8 +242,8 @@ describe('the analysis conclusion submit', () => {
     await send(notice())
     const rendered = (submit.mock.calls[0]![0] as NotificationSubmitRequest).rendered!
     expect(rendered['zh-CN']?.body).toBe(rendered['en-US']?.body)
-    // 正文只有两样：结论句与方向词。证据条数不再进正文（2026-12-01）。
-    expect(rendered['zh-CN']?.body).toContain('\n【偏多】')
+    // 正文只有结论句；方向不进正文（2026-12-13），证据条数不进正文（2026-12-01）。
+    expect(rendered['zh-CN']?.body).not.toContain('【')
     expect(rendered['zh-CN']?.body).not.toContain('证据')
     // 标题按来源取：这条 notice 没带 moduleId、键是 signal.* → 认不出，标题就是「来源未知」。
     expect(rendered['zh-CN']?.title).toBe('来源未知')
@@ -173,7 +253,8 @@ describe('the analysis conclusion submit', () => {
   it('never lets a failed submission break the run', async () => {
     const submit = vi.fn(async (_request: NotificationSubmitRequest) => { throw new Error('channel down') })
     const send = createAnalysisConclusionNotifier({ submit, now: () => '2026-11-08T03:10:00.000Z', timeZone: () => 'Asia/Shanghai' })
-    await expect(send(notice())).resolves.toBeUndefined()
+    // 返回值是「这次推送的结局」，由调用方落库（2026-12-09）；失败也照样返回，不抛给发布流程。
+    await expect(send(notice())).resolves.toEqual({ state: 'failed', reason: 'Error:channel down' })
   })
 
   it('gives two different events their own phone slot on the same day', async () => {
@@ -189,7 +270,7 @@ describe('the analysis conclusion submit', () => {
     expect(narrowOf(submit.mock.calls[1]![0] as NotificationSubmitRequest)).toBeUndefined()
   })
 
-  it('still merges the same event triggered twice, and keeps the module cap', async () => {
+  it('still merges the same event triggered twice, without any module cap', async () => {
     const submit = vi.fn(async (_request: NotificationSubmitRequest) => ({ kind: 'accepted' as const, recordId: 'n', levels: [], suppressedLevels: [] }))
     const send = createAnalysisConclusionNotifier({ submit, now: () => '2026-11-08T03:10:00.000Z', timeZone: () => 'Asia/Shanghai' })
     const threshold = (bucket: string) => notice({ bucket, triggerKey: 'macro.actual.first-confirmed', conclusionDirection: 'bearish' })
@@ -206,8 +287,59 @@ describe('the analysis conclusion submit', () => {
     for (let index = 6; index < 30; index += 1) await send(threshold(`provider-surprise-confirmed:mi-eg-${index}`))
     expect(submit).toHaveBeenCalledTimes(30)
     expect(narrowOf(submit.mock.calls[29]![0] as NotificationSubmitRequest)).toBeUndefined()
-    // 第 31 条：模块当天满 30 条之后只进中心，但依旧提交。
+    // 第 31 条：模块额度已撤，照旧全档提交（只记一条观测，不拦）。
     await send(threshold('provider-surprise-confirmed:mi-eg-31'))
-    expect(narrowOf(submit.mock.calls[30]![0] as NotificationSubmitRequest)).toEqual(['center'])
+    expect(narrowOf(submit.mock.calls[30]![0] as NotificationSubmitRequest)).toBeUndefined()
+  })
+})
+
+/**
+ * 观测：某条线一天推过 40 条就记一次「你该看一眼」（用户 2026-12-09「只告警不拦截」）。
+ *
+ * 三条判据：**不拦**（40 条全部 accepted，一条不少）、**一天一模块只记一条**、**换模块各记各的**。
+ * 它发生在投递**之后**，所以永远不可能把某条收窄或挡掉——这也正是「撤额度」之后还敢留它的理由。
+ */
+describe('推送量观测：只告警不拦截', () => {
+  const accepted = async (): Promise<NotificationSubmitOutcome> => ({ kind: 'accepted', recordId: 'notification-1' } as NotificationSubmitOutcome)
+
+  it('40 条不同触发全部投出，且每个模块只记一条观测', async () => {
+    const submit = vi.fn(accepted)
+    const send = createAnalysisConclusionNotifier({ submit, now: () => '2026-12-09T14:15:03.438Z', timeZone: () => 'Asia/Shanghai' })
+    const lines: string[] = []
+    const original = console.log
+    console.log = (line: unknown) => { lines.push(String(line)) }
+    try {
+      for (let index = 0; index < 45; index += 1) {
+        await expect(send(notice({ runId: `mi-ar-${index}`, triggerKey: `signal.news-sentiment.rule-${index}`, moduleId: 'news-sentiment' })))
+          .resolves.toEqual({ state: 'pushed' })
+      }
+    } finally { console.log = original }
+    // 一条都没少（撤额度后不挡、不收窄）。
+    expect(submit).toHaveBeenCalledTimes(45)
+    // 同一天同模块只记一条。
+    const anomalies = lines.filter(line => line.includes('mi.push.volume-anomaly') && line.includes('news-sentiment'))
+    expect(anomalies).toHaveLength(1)
+    const parsed = JSON.parse(anomalies[0]!) as Record<string, unknown>
+    expect(parsed).toMatchObject({ moduleId: 'news-sentiment', threshold: 40 })
+    expect(Number(parsed.count)).toBeGreaterThanOrEqual(40)
+  })
+
+  it('别的模块各自计数：未羊走自己的那条，不共用申猴的「已报过」', async () => {
+    const submit = vi.fn(accepted)
+    const send = createAnalysisConclusionNotifier({ submit, now: () => '2026-12-09T14:15:03.438Z', timeZone: () => 'Asia/Shanghai' })
+    const lines: string[] = []
+    const original = console.log
+    console.log = (line: unknown) => { lines.push(String(line)) }
+    try {
+      for (let index = 0; index < 45; index += 1) {
+        await send(notice({ runId: `mi-ar-n-${index}`, triggerKey: `signal.news-sentiment.rule-${index}`, moduleId: 'news-sentiment' }))
+      }
+      for (let index = 0; index < 45; index += 1) {
+        await send(notice({ runId: `mi-ar-c-${index}`, triggerKey: `signal.capital.rule-${index}`, moduleId: 'capital' }))
+      }
+    } finally { console.log = original }
+    const modules = lines.filter(line => line.includes('mi.push.volume-anomaly'))
+      .map(line => (JSON.parse(line) as { moduleId: string }).moduleId)
+    expect(modules.sort()).toEqual(['capital', 'news-sentiment'])
   })
 })

@@ -5,6 +5,7 @@ import type { JobRuntime } from '@platform/jobs'
 import { intelligenceRawRecordStartupRecoveryPolicy } from './intelligenceModuleContracts'
 import { disableMaintenanceOnlyKeylessSources, migrateKeylessSourceDefaults } from './application/keylessSourceDefaultsMigration'
 import { claimExistingBriefingSessions } from './daily-briefing/dailyBriefEditorSessionPort'
+import { notificationAuthorOf } from '../../contracts/notificationAuthorAgent'
 import type { createDailyBriefSessionLinkStore } from './daily-briefing/dailyBriefSessionLinks'
 import type { createIntelligenceSourcesService } from './application/intelligenceSourcesService'
 import type { MarketAnalysisRuntime } from './jobs/registerMarketAnalysisRuntime'
@@ -55,13 +56,19 @@ export function createIntelligenceStartup(input: {
     .then(() => disableMaintenanceOnlyKeylessSources({ markerPath: migrationMarkers, store: profileStore }))
     .catch(() => undefined)
   // 历史日报编辑会话的身份归位：只改身份字段（消息与内容不动），幂等，失败不阻断启动但要留痕。
+  // 历史会话归位到**现在真正持有简报工作的角色**（卯兔），不再是已退役的 `daily-brief-editor`：
+  // 归位到一个不存在的智能体，等于把老会话交给一个没人接的身份。
+  // 取不到角色就整趟跳过（`notificationAuthorOf` 是唯一来源，不硬映射），也不迁移到死 id。
+  const briefingAuthorAgentId = notificationAuthorOf('dailyBriefing')
   const earlierBriefingSessionMigration = ensureDefaultSources
-    .then(() => claimExistingBriefingSessions({
-      links: briefingSessionLinks(),
-      agentId: 'daily-brief-editor',
-      ...(hooks.findAgentSessionByAutomationRef ? { findAgentSessionByAutomationRef: hooks.findAgentSessionByAutomationRef } : {}),
-      ...(hooks.updateAgentSession ? { updateAgentSession: hooks.updateAgentSession } : {})
-    }))
+    .then(() => (briefingAuthorAgentId === undefined
+      ? { updated: 0, skipped: 0, missing: 0 }
+      : claimExistingBriefingSessions({
+        links: briefingSessionLinks(),
+        agentId: briefingAuthorAgentId,
+        ...(hooks.findAgentSessionByAutomationRef ? { findAgentSessionByAutomationRef: hooks.findAgentSessionByAutomationRef } : {}),
+        ...(hooks.updateAgentSession ? { updateAgentSession: hooks.updateAgentSession } : {})
+      })))
     .then((result) => {
       if (result.updated > 0) hooks.log?.('info', 'daily-brief-session-migration', { updated: result.updated, skipped: result.skipped })
     })

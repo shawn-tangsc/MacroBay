@@ -35,6 +35,11 @@ export type AnalystAgentSpec = Readonly<{
   configProfileId: string
   /** 挂在这个助手名下的技能 id（与 `contracts/agentSkills.ts` 的声明一一对应）。 */
   skillIds: readonly string[]
+  /**
+   * 追加到 instructions 末尾的写法段。缺省是分析写法（六块标题那一套）；
+   * 发帖角色传 `renderPublicationWritingBlock()`——它们**不许**套分析报告的骨架。
+   */
+  writingBlock?: string
 }>
 
 const unconfiguredModelName: Record<AppLanguage, string> = {
@@ -74,7 +79,7 @@ export function buildAnalystAgentSeed(
     description: copy.description,
     // 一句指向 skill + 一段共用写规则（唯一一份，来自 `contracts/analystSharedWriting`）。
     // 长文本住 skill 里；共用写法住代码里——两处都不复制。
-    instructions: `${copy.instructions}\n\n${renderAnalystSharedWritingBlock()}`,
+    instructions: `${copy.instructions}\n\n${spec.writingBlock ?? renderAnalystSharedWritingBlock()}`,
     model: model.id,
     modelName: model.name,
     mcps: [],

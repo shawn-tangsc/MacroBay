@@ -86,27 +86,16 @@ export type NotificationEventDeclaration = {
   conditionWindowMs?: number
   requestedBypassQuietHours?: boolean
   /**
-   * 每天最多发几条，按 **UTC 自然日**分桶。缺省＝不限。
-   *
-   * 判在提交计划器**一处**，计数由平台从通知记录本身数（`sameEventToday`），生产者不许自己数：
-   * 再数一遍就是第二套阈值，两边一漂，读到的条数和实际发出去的对不上。
-   * 用 UTC 日而不是读者的「今天」，否则改一下时区就能多拿额度。
-   */
-  dailyLimit?: number
-  /**
-   * 相邻两条之间至少隔多久（毫秒），与 `dailyLimit` 配套，缺省＝不限。
+   * 相邻两条之间至少隔多久（毫秒），缺省＝不限。
    *
    * 「6 小时冷却」这类要求走这里，不写进生产者的判断——同一条规矩只允许有一个执行者。
    */
   minimumGapMs?: number
   /**
-   * **手机这一档**每天最多打扰几个**去重故事**（同日同键只占一格），按 UTC 自然日。
-   *
-   * 与 `dailyLimit` 分开，因为两者管的事不同：那个是「这条事件今天不许再发」（整条拒收），
-   * 这个是「今天已经打扰过读者几次」——超了照写通知中心，只是不再推手机。
-   * 单独一套计数（2026-12-01：中心噪声把手机额度吃光，手机被折叠）。
+   * 恢复事件清哪条报警（2026-12-11 遥信模型）：`{ eventTypeId, sameVar }`，写在声明里，
+   * 是「谁清谁」的唯一出处。装配期校验：目标必须存在，`sameVar` 必须在目标的去重键模板里。
    */
-  channelDailyLimit?: number
+  clears?: { readonly eventTypeId: string; readonly sameVar: string }
   deprecated?: boolean
 }
 
@@ -127,6 +116,14 @@ export type NotificationEventCatalog = {
   has: (id: string) => boolean
   get: (id: string) => NotificationEventCatalogEntry | undefined
   list: () => readonly NotificationEventCatalogEntry[]
+  /**
+   * 这类事件是不是**报警**（＝某条恢复事件 `clears` 的目标）。
+   *
+   * 报警走遥信状态机：进入报一次、恢复清一次，所以**时间窗对报警不成立**——窗口只会把
+   * 一条长期没恢复的报警劈成两条，与「同一对象同一问题只有一条」直接打架（2026-12-12 产品口径）。
+   * 判据从声明里派生，不新增字段：`clears.eventTypeId` 的集合就是报警全集。
+   */
+  isAlarmTarget: (id: string) => boolean
 }
 
 export type NotificationEventDeclarationSource = {
@@ -201,14 +198,6 @@ export function createNotificationEventCatalog(input: {
       }
       // 数与冷却只接受正整数：0 会把「每天 0 条」变成永远静默，负数更没有意义。
       // 校验放在登记时，坏声明不该等到某天有人提交才发现。
-      if (declaration.dailyLimit !== undefined &&
-        (!Number.isSafeInteger(declaration.dailyLimit) || declaration.dailyLimit < 1)) {
-        throw new Error(`notification-event-invalid-daily-limit:${declaration.id}:${String(declaration.dailyLimit)}`)
-      }
-      if (declaration.channelDailyLimit !== undefined &&
-        (!Number.isSafeInteger(declaration.channelDailyLimit) || declaration.channelDailyLimit < 1)) {
-        throw new Error(`notification-event-invalid-channel-daily-limit:${declaration.id}:${String(declaration.channelDailyLimit)}`)
-      }
       if (declaration.minimumGapMs !== undefined &&
         (!Number.isSafeInteger(declaration.minimumGapMs) || declaration.minimumGapMs < 1)) {
         throw new Error(`notification-event-invalid-minimum-gap:${declaration.id}:${String(declaration.minimumGapMs)}`)
@@ -260,10 +249,31 @@ export function createNotificationEventCatalog(input: {
     }
   }
 
+  // `clears` 的装配期校验：目标存在、且 sameVar 真的出现在目标的去重键模板里。
+  // 写错的映射比没有映射更糟——它会让一条恢复事件静默地什么也不清。
+  for (const entry of entries) {
+    if (entry.clears === undefined) continue
+    const target = byId.get(entry.clears.eventTypeId)
+    if (target === undefined) {
+      throw new Error(`notification-event-clears-unknown:${entry.id}:${entry.clears.eventTypeId}`)
+    }
+    const template = target.dedupeKeyTemplate ?? ''
+    if (!template.includes(`{${entry.clears.sameVar}}`)) {
+      throw new Error(`notification-event-clears-var-missing:${entry.id}:${entry.clears.sameVar}`)
+    }
+  }
+
+  // 报警全集＝所有被 `clears` 指向的事件 id。派生而不是另立字段：`clears` 已经是「谁清谁」的
+  // 唯一出处，再写一个 `isAlarm: true` 就是第二个出处，两边迟早漂。
+  const alarmTargetIds = new Set(
+    entries.map((entry) => entry.clears?.eventTypeId).filter((id): id is string => id !== undefined)
+  )
+
   return Object.freeze({
     has: (id: string) => byId.has(id),
     get: (id: string) => byId.get(id),
-    list: () => entries
+    list: () => entries,
+    isAlarmTarget: (id: string) => alarmTargetIds.has(id)
   })
 }
 

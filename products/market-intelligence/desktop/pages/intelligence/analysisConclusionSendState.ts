@@ -100,8 +100,6 @@ export type SendOutcomeState =
   | Readonly<{ state: 'suppressed'; reason: SuppressionReason }>
   /** 平台报了一个这台设备不认识的压下原因：如实说没认出来，别猜成没发也别猜成已发。 */
   | Readonly<{ state: 'suppressed-unknown'; reason: string }>
-  /** 平台每日上限：提交就被拒，不是某一档被压下——读者要做的是等明天。 */
-  | Readonly<{ state: 'daily-limit' }>
   /** 一条可用通道都没有（多条是合法配置，这里只指 0 条）。 */
   | Readonly<{ state: 'push-unavailable' }>
   /** 提交层面的其他拒绝，以及请求根本没到（IPC 抛错）。 */
@@ -109,8 +107,8 @@ export type SendOutcomeState =
 
 export function classifySendReceipt(receipt: SendReceiptView): SendOutcomeState {
   if (receipt.kind === 'rejected') {
-    // 上限是提交被拒（`rejected`），不是某一档被压下：读者下一步是等明天，不是查通道。
-    return receipt.reason === 'daily-limit-reached' ? { state: 'daily-limit' } : { state: 'failed', reason: receipt.reason }
+    // 提交被拒不是「某一档被压下」：如实报失败与原因码，不再有「每日上限」这一支（平台已退役）。
+    return { state: 'failed', reason: receipt.reason }
   }
   const delivery = receipt.delivery
   const suppressed = delivery?.suppressed?.find(entry => entry.level === 'channel' || entry.level === 'push')

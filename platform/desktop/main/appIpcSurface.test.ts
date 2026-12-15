@@ -33,6 +33,8 @@ const repositoriesSource = readSource('composition/repositories.ts')
 const agentRuntimeSource = readSource('composition/agentRuntime.ts')
 // 通道与任务作业的构造已搬到 composition/channelsAndJobs.ts（退出链仍留在 app.ts）。
 const channelsAndJobsSource = readSource('composition/channelsAndJobs.ts')
+// 投递路由表再从 channelsAndJobs 里抽出（0dcc72c55：装配文件回到 500 行以内），断言跟着实现走。
+const channelDeliveryRouterSource = readSource('composition/channelDeliveryRouter.ts')
 // 助手与智能体运行时驱动的构造已搬到 composition/assistantsAndRuntimes.ts（退出链与槽位仍在 app.ts）。
 const assistantsAndRuntimesSource = readSource('composition/assistantsAndRuntimes.ts')
 const assistantIpcSource = readSource('ipc/assistantIpc.ts')
@@ -180,7 +182,8 @@ describe('desktop main IPC surface', () => {
     // 服务本身在 repositories 片里构造；app.ts 只剩实例名（channelManagementService）。
     expect(repositoriesSource).toContain('ChannelManagementService')
     // 25 个渠道 handler 已搬到 ipc/channelIpc.ts：断言看模块，退出链接线仍看 app.ts。
-    expect(appSource).toContain('registerChannelIpc(ipcMain, { channelManagementService, channelInboundService, channelImages: channelImageSend })')
+    // 第三个参数是「新建频道的默认助手」：它来自清单（`resolveDefaultAgentId`），不是一个写死的 id。
+    expect(appSource).toContain('registerChannelIpc(ipcMain, { channelManagementService, channelInboundService, channelImages: channelImageSend, defaultAgentId: resolveDefaultAgentId(productManifests) })')
     expect(channelIpcSource).toContain('IpcChannels.channelsCatalog')
     expect(channelIpcSource).toContain('IpcChannels.channelsCredentialSubmit')
     expect(channelIpcSource).toContain('IpcChannels.channelsPolicyCreate')
@@ -203,7 +206,9 @@ describe('desktop main IPC surface', () => {
     expect(channelsAndJobsSource).toContain('WechatRuntimeManager')
     expect(channelsAndJobsSource).toContain("if (type === 'wechat') return wechatRuntimeManager.start(channelId, generation, token)")
     expect(channelsAndJobsSource).toContain('createPlatformWebSocketFactory')
-    expect(channelsAndJobsSource).toContain('ChannelDeliveryTransportRouter')
+    // 路由表本体在 `channelDeliveryRouter.ts`（0dcc72c55 抽出）；channelsAndJobs 只留一次构造调用。
+    expect(channelDeliveryRouterSource).toContain('ChannelDeliveryTransportRouter')
+    expect(channelsAndJobsSource).toContain('createChannelDeliveryRouter')
     expect(channelsAndJobsSource).toContain("if (type === 'slack') return slackRuntimeManager.start(channelId, generation, token)")
     // 围栏判定已抽到 `channelBootFence.ts`：app.ts 只留一次调用与审计落点，
     // 断言跟着实现搬到新文件，别删——删了就没有守卫看着启动围栏这块了。
@@ -429,6 +434,24 @@ describe('desktop main IPC surface', () => {
     expect(singleInstanceLockSource).toContain('if (productAcceptanceEnabled) return true')
     expect(appSource).toContain('const gotLock = requestRuntimeSingleInstanceLock(productAcceptanceProfile.enabled)')
     expect(appSource).toContain("if (!productAcceptanceProfile.enabled) app.on('second-instance'")
+  })
+
+  it('exposes the process ledger as three read-only channels and no write channel', () => {
+    // 账本只由运行时自己写（recorder 在主进程）。渲染层多出一个写口，就等于让界面能伪造
+    // 「这一步发生过」——这条用精确集合钉住：新增第四个 sessionEvent 通道必须先改这里。
+    const eventChannels = Object.keys(IpcChannels).filter((key) => /sessionEvent/i.test(key))
+    expect(eventChannels.sort()).toEqual([
+      'agentsListSessionEventEpochs',
+      'agentsListSessionEvents',
+      'agentsListSessionEventsBySeqRange'
+    ])
+    expect(agentIpcSource).toContain('IpcChannels.agentsListSessionEvents')
+    expect(agentIpcSource).toContain('IpcChannels.agentsListSessionEventsBySeqRange')
+    expect(agentIpcSource).toContain('IpcChannels.agentsListSessionEventEpochs')
+    // preload 三个方法都在（读不到 ≠ 空：返回值是 { ok, events } / { ok:false, reason }）。
+    expect(preloadSource).toContain('listSessionEvents: (sessionId: string, query?: { runtimeEpoch?: string })')
+    expect(preloadSource).toContain('listSessionEventsBySeqRange: (')
+    expect(preloadSource).toContain('listSessionEventEpochs: (sessionId: string)')
   })
 
   it('keeps assistant IPC handlers registered alongside agent handlers', () => {
@@ -888,6 +911,10 @@ const AGENT_API_KEYS = [
   'cancelTaskRun',
   'listSessions',
   'listSessionMessages',
+  // 过程账本只读三面：形状守卫按 key 逐个核对，少了这里 `MissingAgentKey` 就不再是 never。
+  'listSessionEvents',
+  'listSessionEventsBySeqRange',
+  'listSessionEventEpochs',
   'createSession',
   'updateAgent',
   'deleteAgent',
@@ -964,7 +991,7 @@ describe('preload 分片后的形状', () => {
     expect(assistantsShapeComplete).toBe(true)
     expect(preloadSource).toContain('agents: createAgentsNamespace(ipcRenderer)')
     expect(preloadSource).toContain('assistants: createAssistantsNamespace(ipcRenderer)')
-    expect(AGENT_API_KEYS.length).toBe(58)
+    expect(AGENT_API_KEYS.length).toBe(61)
     expect(ASSISTANT_API_KEYS.length).toBe(29)
   })
 })

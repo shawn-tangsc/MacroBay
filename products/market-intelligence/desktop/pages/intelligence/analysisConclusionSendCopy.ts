@@ -52,7 +52,6 @@ export function describeSendStatus(input: Readonly<{
     case 'suppressed': return { message: SUPPRESSED_SENTENCE[state.reason](text) }
     // 认不出的码：不空着、不猜成没发、更不说成已发送。
     case 'suppressed-unknown': return { message: text.suppressedUnknown }
-    case 'daily-limit': return { message: text.dailyLimit }
     case 'push-unavailable': return { message: text.pushUnavailableNone }
     case 'failed': return { message: text.failed }
   }

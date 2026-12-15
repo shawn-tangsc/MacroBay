@@ -36,23 +36,68 @@
   --mi-cross-asset-accent: var(--mi-dashboard-lime);
   container-name: mi-cross-asset;
   container-type: inline-size;
-  margin-block: var(--mi-cross-asset-gap);
-  border-block: 1px solid var(--mi-cross-asset-line);
-  padding-block: 14px;
+  /* 卡根 margin 一律 0（用户 2026-12-09：不要一层一层叠边距，大屏要紧凑）。
+     卡与卡之间的 12 **应由页面容器一条规则给**；那条规则还没落（另一位同事在同一份
+     `cryptoDashboard.css` 里正按「每张卡自己写 margin-top」的做法改），所以本卡先把
+     自己那份 margin 让出来，不与页面叠加。 */
+  margin: 0;
+  /* 卡头 → 正文 8：由卡体自己的 `gap` 给。**不要给卡头写 margin**——那会把间距算到卡框外，
+     页面上就成了「两层边距叠一起」（用户 2026-12-09 报「内容区一点间距都没了」，缺的就是这一条）。 */
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  /* 卡界由页面容器画（1px 通栏 + 两侧各 12），卡自己不再画：原来这里是 `border-block`
+     上下各 1px，与容器那条叠成两层，下沿还会随卡高浮动（架构师 2026-12-09 核出）。
+     卡内表格自己的行线、表头线属 §5 表头档，仍走 `--mi-cross-asset-line`。 */
+  /* 卡内距 12，四边同一档（原来是 padding-block: 14）。 */
+  padding: 12px;
   color: var(--mi-cross-asset-text);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   box-sizing: border-box;
 }
 .mi-cross-asset h2, .mi-cross-asset h3, .mi-cross-asset p { margin: 0; }
-.mi-cross-asset h2 { font-size: 14px; }
-.mi-cross-asset h3 { font-size: 12px; font-weight: 600; }
+/* 卡名：一张卡只有一个标题元素（`data-card-title-with-zodiac` 只加在它身上），走卡名档 13/1.4/650。
+   原来这里是 h2 14 / h3 12+600 两套，卡名拿错了那套（用户 2026-12-09：骨架要统一）。 */
+.mi-cross-asset [data-card-title-with-zodiac] {
+  font-size: var(--font-card-title);
+  line-height: var(--line-card-title);
+  font-weight: 650;
+}
+/* 卡内的分区小标题（图区、解读行）不是卡名：走 section 档，别跟卡名长一样大。
+   原来写死 12px 不在任何一档上。 */
+.mi-cross-asset h2, .mi-cross-asset h3 { font-size: var(--font-section); line-height: var(--line-section); font-weight: 600; }
 .mi-cross-asset small { color: var(--mi-cross-asset-muted); font-size: 11px; }
 .mi-cross-asset__chart-toolbar { display: flex; align-items: center; justify-content: space-between; gap: var(--mi-cross-asset-gap-small); flex-wrap: wrap; }
 .mi-cross-asset [data-cross-asset-region="chart"] { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .mi-cross-asset__chart { display: flex; flex: 1; flex-direction: column; min-height: 0; }
-/* 标题右角：一个勾 + 那张卡唯一的按钮；`margin-left:auto` 把它们一起推到最右。 */
-.mi-cross-asset__heading-actions { margin-left: auto; display: inline-flex; align-items: center; gap: var(--mi-cross-asset-gap-small); }
+/* 卡头横向一行（界面设计 2026-12-09 签字）：徽记 22 → 卡名 → ⓘ → 右槽。
+   `margin-left:auto` **只给整个右槽**，不给其中某一颗；卡名先截断，右槽永不移动、不换行。 */
+/* 卡头一行，**与正文同一套栅格**（界面设计 2026-12-09 + 用户同日改口）：左格对左列、
+   右格对右列、最右格贴卡边 −12。同一 template、同一个 container query 断点，永远对齐。 */
+.mi-cross-asset__header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  column-gap: 12px;
+  height: 22px;
+  min-width: 0;
+}
+/* §5 的间距：徽记后 6（h2 内部 gap）、卡名右缘到 ⓘ 左缘 4、ⓘ 之后才是空白。 */
+/* 卡头左格两组：〔卡名 + ⓘ〕gap 4，然后警告灯 gap 6（§5：卡名 → ⓘ 4px → 灯 6px）。
+   用两层 gap 表达，不写 margin 魔数。 */
+.mi-cross-asset__header-left { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.mi-cross-asset__header-name { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.mi-cross-asset__header-right { display: flex; align-items: center; gap: 4px; min-width: 0; }
+/* 最右格：窗口 1H/24H/7D + 刷新，贴卡边 −12（卡根 padding 就是 12，这里不再另加）。 */
+.mi-cross-asset__header-far { display: flex; align-items: center; gap: var(--mi-cross-asset-gap-small); margin-left: auto; }
+/* 卡名**只缩不撑**（`flex: 0 1 auto`）：撑满会把紧跟着的 ⓘ 顶到卡的最右边
+   （用户 2026-12-09：「这个 icon 怎么离标题那么远」）。§5：ⓘ 紧跟卡名，只有右角动作才贴卡右边。 */
+.mi-cross-asset__header h2 { display: flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 0; }
+/* 卡名先截断：截断规则由共享类 `.mi-card-zodiac__card-name` 提供（`cardZodiacMark.css`），
+   这里只负责「卡名可伸缩、右槽不动」——本文件本来就有「卡片与卡名都不许裁切」的守卫。 */
+/* 右槽：观测时间（若有）→ 至多一颗徽标 → 一颗动作。整槽推到最右，自己不再伸缩。 */
+.mi-cross-asset__heading-actions { margin-left: auto; flex: none; display: inline-flex; align-items: center; gap: var(--mi-cross-asset-gap-small); white-space: nowrap; }
 .mi-cross-asset__chart-actions, .mi-cross-asset__quote-heading, .mi-cross-asset__status { display: flex; align-items: center; gap: var(--mi-cross-asset-gap-small); flex-wrap: wrap; }
 /*
  * 行的顺序：**行按自己的内边距与行高排，图吃剩下的**（用户 2026-11-23）。
@@ -63,12 +108,30 @@
  * 左栏仍然撑满整行（右边那条分隔线要到底），余量留在表下方。
  * 单元格垂直居中，读数落在行的中线上；窄屏单列时没有并排的列，行为不变。
  */
-.mi-cross-asset__quote { display: flex; flex-direction: column; }
+/* 卡名 → 表格 8（用户 2026-12-09 第二次报「内容区和标题一点间距都没有」）。
+   上一轮把 `gap: 8` 加在卡根上——卡根只有一个 `.mi-cross-asset__body` 子元素，那个 gap 一次都没生效；
+   真正需要间距的是这里：卡名与表格同住左列。 */
+.mi-cross-asset__quote { display: flex; flex-direction: column; gap: 8px; }
 .mi-cross-asset__status-table tbody th, .mi-cross-asset__status-table tbody td { vertical-align: middle; }
-/* 行高走应用列表行那一档（ui-rules 速查：列表行 44 单行 / 60 两行）。
-   不用「自然高」：四五行的表自然高只有 29，旁边那张图的地板都比它高，左栏底下会空出一大块。 */
+/* 左列表头与右列「同一起点收益率」同一条基线（界面设计 2026-12-09 判据：差 ≤ 1px）。
+   做法是让两侧第一个文字行同高、都把字垂直居中：11/1.5 与 11.5/1.6 居中后基线差 < 0.3px。 */
+/* 表头：11 / 1.5 / 400（§5），行高 22，与首行之间 8（2026-12-09 用户：内容区太挤，按 A 抬高）。
+   原来写死 10px/500，与 §5 的 11/400 不一致，同笔改回。 */
+.mi-cross-asset__status-table thead th {
+  height: 22px;
+  padding-block: 0 8px;
+  font-size: var(--font-meta);
+  font-weight: 400;
+  line-height: 1.5;
+  vertical-align: middle;
+}
+.mi-cross-asset__chart-toolbar { min-height: calc(var(--font-meta) * 1.5); align-items: center; }
+/* 数据行 44（§5：一行放两行文字用 44，§3 列表行单档）——2026-12-09 用户报「内容区太挤、放大高度」。
+   不写上下 padding 去凑（§5）：高度由行本身给，单元格垂直居中。
+   40 / 36 在 ui-rules 里都没有出处（行高只有 22 / 32 / 44 三档），所以取 44。 */
 .mi-cross-asset__status-table tbody tr { height: 44px; }
-.mi-cross-asset__body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--mi-cross-asset-gap); }
+/* 卡内**分块之间** 12（规范档），与卡头→正文的 8 是两件事：这里原来跟着 --mi-cross-asset-gap 走 16。 */
+.mi-cross-asset__body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .mi-cross-asset__body > * { min-width: 0; box-sizing: border-box; }
 .mi-cross-asset__quote > strong { display: inline-block; font-size: 24px; margin: 10px 6px 2px 0; }
 .mi-cross-asset__quote p { margin-bottom: 12px; }
@@ -143,7 +206,9 @@
 .mi-cross-asset__plot { position: relative; height: 100%; min-width: 0; }
 /* 绘图区是 ECharts（SVG renderer）：它自己给 svg 定宽高、自己上色，这一层只负责铺满格子。
    上一版手写的 `path { stroke: var(--asset-color) }` 会把 ECharts 的线色整条盖掉，已删。 */
-.mi-cross-asset__plot-canvas { position: absolute; inset: 0; }
+/* 同起点那张图：画布绝对铺满（`inset: 0`）⇒ 尺寸由容器给，不靠内容算，可以用 `contain: layout paint`
+   把重绘限制在绘图区里。不用 `strict`——含 `size`，绝对定位的子元素会被算成 0×0。 */
+.mi-cross-asset__plot-canvas { position: absolute; inset: 0; contain: layout paint; }
 /* 键盘读完那一格的值：ECharts 的浮层不读屏，这行只说给读屏。 */
 /* 视觉隐藏但读屏可读：靠 `clip-path` 裁掉——这条卡上有守卫，不许出现 overflow 那条声明。 */
 .mi-cross-asset__sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; clip-path: inset(50%); white-space: nowrap; border: 0; }
@@ -198,12 +263,15 @@
  * 整块高度 = max(表高, 图那一栏的最小高度)，四行与五行每行都是 44，差值来自行数而不是拉伸。
  * 窄于 800 是单栏：没有并排的图，不写规则。
  */
+/* 断点与正文一致：卡头的左格/右格/最右格和正文的左列/右列/右缘永远在同一条线上。 */
 @container mi-cross-asset (min-width: 800px) {
+  .mi-cross-asset__header { grid-template-columns: var(--mi-cross-asset-quote-medium) minmax(0, 1fr) auto; }
   .mi-cross-asset__body { grid-template-columns: var(--mi-cross-asset-quote-medium) minmax(0, 1fr); }
   /* 这块是地板，不是高度：图随行高长（`flex: 1`），但不许被压到看不见走势。 */
   .mi-cross-asset__chart-frame { min-height: var(--mi-cross-asset-chart-height-wide); }
 }
 @container mi-cross-asset (min-width: 1200px) {
+  .mi-cross-asset__header { grid-template-columns: minmax(0, var(--mi-cross-asset-quote-wide)) minmax(0, 1fr) auto; }
   /* Two columns: the 跨市场观察 aside is temporarily unrendered, so there is no third track. */
   .mi-cross-asset__body { grid-template-columns: minmax(0, var(--mi-cross-asset-quote-wide)) minmax(0, 1fr); }
   .mi-cross-asset__quote { border-right: 1px solid var(--mi-cross-asset-line); padding-right: var(--mi-cross-asset-gap); }
@@ -227,7 +295,7 @@
 .mi-cross-asset__status-table .mi-cross-asset__status-col-latest { width: 16%; }
 .mi-cross-asset__status-table .mi-cross-asset__status-col-window { width: 13.5%; }
 .mi-cross-asset__status-table th, .mi-cross-asset__status-table td { padding: 3px 2px; }
-.mi-cross-asset__status-table thead th { color: var(--muted); font-size: 10px; font-weight: 500; text-align: right; border-bottom: 1px solid var(--mi-cross-asset-line); }
+.mi-cross-asset__status-table thead th { color: var(--muted); text-align: right; border-bottom: 1px solid var(--mi-cross-asset-line); }
 .mi-cross-asset__status-table thead th:first-child { text-align: left; }
 .mi-cross-asset__status-table tbody th { text-align: left; font-weight: 600; font-size: 12px; white-space: normal; overflow-wrap: anywhere; }
 /* 名字与那颗 ⓘ 是**一组**：inline-flex + nowrap，间距归容器（gap），图标 flex:none ——

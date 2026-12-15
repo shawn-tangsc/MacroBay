@@ -52,6 +52,11 @@ export function createChannelImageWiring(deps: {
   readPosterChannels: (recordId: string) => Promise<readonly any[]>
   /** 助手消息仓储的 `messages.getById`；来源校验与 caption 用同一次读。 */
   getMessage: (messageId: string) => unknown
+  /**
+   * 海报发布的结果留痕：渲染层只显示一句「被拒/已发过」，**真码只在这里**。
+   * 不传就是没有日志口（测试与无日志装配），行为不变。
+   */
+  log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 }): ChannelImageWiring {
   const getMessage = (messageId: string): MessageLike | null => (deps.getMessage(messageId) as MessageLike | null) ?? null
   const channelImageSource = createChannelImageSource({
@@ -100,21 +105,62 @@ export function createChannelImageWiring(deps: {
   const posterPublish: PosterPublish = async (input) => {
     const outbox = getChannelPosterOutbox()
     // 暂存区只用来取字节与做来源校验；**这次发什么由调用方的意图决定**（带了海报才调到这里）。
-    if (outbox === null) return { kind: 'refused', code: 'delivery-image-unavailable', detail: 'poster-outbox-unavailable' }
+    if (outbox === null) {
+      deps.log?.('error', 'channel.poster-publish.refused', {
+        recordId: input.recordId, code: 'delivery-image-unavailable', detail: 'poster-outbox-unavailable'
+      })
+      return { kind: 'refused', code: 'delivery-image-unavailable', detail: 'poster-outbox-unavailable' }
+    }
     // 重发只补没到的通道：已经 `sent-accepted` 的一条都不重发（否则读者手机上第二次收到同一张图）。
     const prior = await deps.readPosterChannels(input.recordId)
     const accepted = prior.filter((entry) => entry.state === 'sent-accepted').map((entry) => entry.channelId)
     const sent = await posterSend.publish({ ...input, skipChannelIds: accepted })
-    if (sent.channels.length === 0) {
+    if (sent.outcome === 'refused') {
+      // 真失败：码只能是投递层给的，**不许兜底拼一个**（「零目标」曾经被这样写成「被拒」）。
+      deps.log?.('error', 'channel.poster-publish.refused', {
+        recordId: input.recordId, code: sent.code, ...(sent.detail === undefined ? {} : { detail: sent.detail })
+      })
+      return { kind: 'refused', code: sent.code, ...(sent.detail === undefined ? {} : { detail: sent.detail }) }
+    }
+    // 「这次没有要补的通道」有两种来路，都要写成**已发过**、且都不许刷新时间戳：
+    // - `nothing-to-send`：按已送达通道跳过，一条目标都没剩下；
+    // - 重放：目标都在，但投递层命中了同一个 source 的已送达尝试，一个字节都没发。
+    // 记录不重写：这一次没有产生新的投递事实，改写只会把旧行的时刻刷成「刚刚」——
+    // 2026-12-04 17:37 读者就是这样被误导的（界面说发了，Telegram 里还是 10:10 那张）。
+    const replayed = sent.outcome === 'attempted' && sent.channels.length > 0 &&
+      sent.channels.every((row) => row.replayed === true)
+    if (sent.outcome === 'nothing-to-send' || replayed) {
+      deps.log?.('info', 'channel.poster-publish.already-sent', {
+        recordId: input.recordId,
+        channels: prior.filter((entry) => accepted.includes(entry.channelId)).length,
+        ...(replayed ? { replayed: true } : {})
+      })
+      // 证据优先取记录上的旧行；记录上还没有（重放场景：投递表有终态、通知记录这一格是空的）
+      // 就取投递层还回来的那一行——它带着尝试行的 `completed_at`，也就是**首次**那个时刻。
+      const recordedRows = prior.filter((entry) => accepted.includes(entry.channelId))
+      const evidence = recordedRows.length > 0
+        ? [...recordedRows]
+        : (sent.outcome === 'attempted' ? [...sent.channels] : [])
       return {
-        kind: 'refused',
-        // 整条不发一定有一个原因码：没有码就按「通道侧拒收」——不许返回一个没有原因的拒绝。
-        code: sent.code ?? 'channel-rejected',
-        ...(sent.detail === undefined ? {} : { detail: sent.detail })
+        kind: 'published',
+        nothingToSend: true,
+        // `channels: []` 说的是**这次**：一张都没发。证据行原样带在 `delivery` 里，
+        // 它们是事实（图确实到过），只是不是这一次的——**时刻用它们自己的，不取 now**。
+        delivery: {
+          state: 'sent-accepted',
+          at: evidence[0]?.at ?? new Date().toISOString(),
+          channels: evidence
+        },
+        channels: []
       }
     }
     // 记录上保留已送达的那些行（它们仍是事实），只把这次的结果与它们合并后写回。
-    const merged = [...prior.filter((entry) => accepted.includes(entry.channelId)), ...sent.channels]
+    // 重放过的通道用旧行替换（保留它自己的时刻），否则这一行会被刷成「刚刚」。
+    const priorById = new Map(prior.map((entry) => [entry.channelId, entry]))
+    const merged = [
+      ...prior.filter((entry) => accepted.includes(entry.channelId)),
+      ...sent.channels.map((row) => (row.replayed === true ? (priorById.get(row.channelId) ?? row) : row))
+    ]
     await deps.recordPosterOutcomes({ recordId: input.recordId, channels: merged })
     // 写回之后读出来的就是记录上的那一档：回执与记录同源，不从结果对象反推。
     return { kind: 'published', delivery: { state: sent.state, ...(sent.code === null ? {} : { reason: sent.code }), at: new Date().toISOString(), channels: sent.channels }, channels: sent.channels }

@@ -1,7 +1,7 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { marketCalendarPublicPolicy } from '../../../../contracts/macro/marketCalendarQueryContracts'
-import { registerMacroEconomicCalendarIpc } from './registerMacroEconomicCalendarIpc'
+import { registerMacroEconomicCalendarIpc, resetMonthFallbackGateForTests } from './registerMacroEconomicCalendarIpc'
 
 /**
  * **标准读失败必须回落到旧数据源**（Chief 2026-11-30）：真机那次「暂时读不到」的原因一直没复现出来，
@@ -34,6 +34,8 @@ const capture = (standardMonth: { queryMonth: (payload: unknown) => unknown }) =
   return { run: handler!, logged }
 }
 
+beforeEach(() => { resetMonthFallbackGateForTests() })
+
 describe('月格：标准读失败回落旧源', () => {
   it('falls back to the observation page when the standard read is unavailable', async () => {
     const { run, logged } = capture({ queryMonth: () => ({ state: 'unavailable', failureCode: 'query-unavailable' }) })
@@ -55,5 +57,43 @@ describe('月格：标准读失败回落旧源', () => {
     const { run, logged } = capture({ queryMonth: () => ({ ...observationPage }) })
     expect((await run(query) as { state: string }).state).toBe('available')
     expect(logged).toHaveLength(0)
+  })
+})
+
+/**
+ * **形状失败要点名哪一条，日志一分钟最多一条**（Chief 2026-12-10）。
+ *
+ * 2026-12-09 18:52：8 分钟 6117 条 `month-read-fallback`，全部 `mismatch=shape`——
+ * 既没说哪一条条件没过，又把日志淹了。两条判据分开钉：
+ * - 同一张非法页连续读：**一分钟内只记一条**，被挡的条数写进下一条；
+ * - 记下来的那条带 `shapeFail`，值是闭集里的判据名（这里造「月份对不上 + 形状」的那种页）。
+ */
+describe('月格：形状失败点名与日志闸门', () => {
+  /** 一张被判非法、但月份与语言都对得上的页（这正是真机那一类：mismatch=shape）。 */
+  const brokenPage = (): unknown => ({
+    state: 'available', month: '2026-09', locale: 'zh', asOf: '2026-09-30T00:00:00.000Z',
+    events: [{ title: '' }], sources: []
+  })
+  const brokenQuery = { month: '2026-09', locale: 'zh' as const, asOf: '2026-09-30T00:00:00.000Z' }
+
+  it('一分钟内同一个月只记一条，并点名判据；第二分钟记一条并带被挡条数', async () => {
+    const { run, logged } = capture({ queryMonth: () => brokenPage() })
+    // 第 1 次：记一条，点名 event-shape（第一条事件形状坏了），不带 suppressed。
+    await run(brokenQuery)
+    expect(logged).toHaveLength(1)
+    expect(logged[0]).toMatchObject({ level: 'warn', event: 'macro-calendar.month-read-fallback',
+      fields: { month: '2026-09', reason: 'invalid-page', mismatch: 'shape', shapeFail: 'event-shape' } })
+    expect((logged[0] as { fields: Record<string, unknown> }).fields.suppressed).toBeUndefined()
+
+    // 再读 20 次（真机是 12 次/秒）：日志**一条都不加**。
+    for (let index = 0; index < 20; index += 1) await run(brokenQuery)
+    expect(logged).toHaveLength(1)
+  })
+
+  it('另一个月不受影响：各自的桶', async () => {
+    const { run, logged } = capture({ queryMonth: () => ({ ...(brokenPage() as Record<string, unknown>), month: '2026-08' }) })
+    await run({ month: '2026-08', locale: 'zh' as const, asOf: '2026-08-31T00:00:00.000Z' })
+    await run({ month: '2026-08', locale: 'zh' as const, asOf: '2026-08-31T00:00:00.000Z' })
+    expect(logged).toHaveLength(1)
   })
 })

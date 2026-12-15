@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 
 import type { JobRuntime } from '@platform/jobs'
+import { waitForRendererFirstFrame } from '@platform/desktop/window/rendererFirstFrame'
 
 import type { CalendarStandardWriteLayer } from '../intelligence/macro-calendar/calendarStandardWriteLayer'
 
@@ -60,6 +61,12 @@ export function wireZeroXRouterCalendarSchedule(input: Readonly<{
   writeLayer?: Pick<CalendarStandardWriteLayer, 'recordAttempt'>
   /** 时钟；只用来推「今天」（待跑表按发布日收窄范围）。用例注入，生产不传。 */
   now?: () => Date
+  /**
+   * 渲染层首帧（可等待）。首次自动刷新挂在它后面，不和首帧抢主线程（2026-12-02 启动慢）。
+   *
+   * 不传时行为与改动前逐字相同；生产由 `composition/platformCore` 注入。
+   */
+  waitForFirstFrame?: () => Promise<unknown>
 }>): ZeroXRouterCalendarSchedule {
   /** 上一次**成功**转完时观测表的水位线（进程内；重启后的第一次全量跑一次，用来补停机期间的变化）。 */
   let lastBackfillWatermark: string | undefined
@@ -68,6 +75,8 @@ export function wireZeroXRouterCalendarSchedule(input: Readonly<{
     readReadiness: input.readReadiness,
     readEnabledFeeds: input.readEnabledFeeds,
     refreshAutomatic: (feeds) => input.refreshAutomatic(feeds),
+    // 生产默认等渲染层首帧（20 秒上界）：采集不许和首帧抢主线程。用例可注入假的。
+    waitForFirstFrame: input.waitForFirstFrame ?? (() => waitForRendererFirstFrame({ timeoutMs: 20_000 })),
     onRefreshCompleted: (items) => {
       // 全都不成功就不转：没写进观测表的一批，转了也只会把旧行原样再写一遍。
       if (!items.some((item) => item.state === 'succeeded')) return
@@ -97,6 +106,8 @@ export function wireZeroXRouterCalendarSchedule(input: Readonly<{
       input.log?.('info', 'macro-calendar.zero-xrouter-standard-rows', {
         releases: report.releases, written: report.written,
         skippedExisting: report.skippedExisting, unmappedMissingCountry: report.unmappedMissingCountry,
+        // 同一概念只留一个码：未季调那支不再进标准表，停靠到「未入标准表」（计数必须看得见）。
+        supersededSameConcept: report.supersededSameConcept,
         // 源自报期次与兜底规则不一致的次数：不丢行，但必须看得见（否则标错的源头没人发现）。
         periodRuleConflicts: report.periodRuleConflicts,
         ...(report.periodRuleConflictIdentities.length === 0 ? {}

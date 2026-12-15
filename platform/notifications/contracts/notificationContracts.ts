@@ -101,6 +101,18 @@ export type PushChannelOutcome = {
   state: NotificationDeliveryPathState
   reason?: string
   attemptId?: string
+  /** 上游那条消息的 id（与 attemptId 不是一回事）：回复关联的查找键。 */
+  providerMessageId?: string
+  /** 这条推送是哪个角色产出的（通知提交时带；不带就不写，绝不从标题推）。 */
+  sourceAgentId?: string
+  /**
+   * **真正发出去的那段正文**（2026-12-11）：读者引用一条推送时，把它当素材交回给模型。
+   *
+   * 为什么不是读 `rendered` 现拼：`rendered` 是「这次提交打算说的」，而这里要的是
+   * 「对方那条消息里实际是什么」。两者在降级（纯文本 / 海报 caption）时并不相同。
+   * 只有**通道真的受理**时才有值；失败行不写——没发出去的正文不该被当素材。
+   */
+  renderedText?: string
   at: string
 }
 
@@ -148,13 +160,25 @@ export type NotificationPushBackoff = {
  * 在推送路径上留一处读时拼装——那正是这次换模型要拆掉的东西。
  * **动作标签不进来**：那是按钮文案，由界面按 `labelKey` 出。
  */
+/**
+ * 成品里那一段的可见性（用户 2026-12-14）。
+ *
+ * `reason` 在手机上会被 `formatPushText` 印成末尾一段，而**平台要求它非空**（空串走
+ * `copy-missing` 整条拒收）。有些生产者并不是「想对读者说这句」才写的——它只是为了补足形状
+ * （例如自动触发的分析结论不需要告诉读者「你正在等」）。这时标 `internal`：句子照交、照留档、
+ * 照过校验，**只是不上屏**。
+ *
+ * 判据是**声明**，不是内容或关键词——平台不许读句子猜它该不该印。
+ */
+export type NotificationContentPartKind = 'internal'
+
 export type NotificationContentByLanguage = {
   /**
    * 两种语言**都可缺席**——但至少要有 `edition.locale` 那一份（那一期只有一种语言的例外，
    * 契约 v2.56）。没有 `edition` 的事件（信号、宏观、失败、时区）**两份都要齐**，由提交期判定把关。
    */
-  'zh-CN'?: { title: string; body: string; reason: string }
-  'en-US'?: { title: string; body: string; reason: string }
+  'zh-CN'?: { title: string; body: string; reason: string; reasonKind?: NotificationContentPartKind }
+  'en-US'?: { title: string; body: string; reason: string; reasonKind?: NotificationContentPartKind }
 }
 
 /**
@@ -232,9 +256,27 @@ export type NotificationRecord = {
    * 缺席 = 这一版没有海报（出图失败/超时/旧版次），只发正文。合并时**带了才覆盖**，不带不清空。
    */
   editionPoster?: { contentHash: string }
+  /**
+   * 这张海报要带的 caption（用户 2026-12-04 定：自动推送与手动发布**方式一致**，都带同一段字）。
+   * 由产品侧同一个构造函数产出、提交时原样带上；平台只透传，不改写、不拼接、不截断。
+   * 缺席 = 这一版图不带字（非简报推送 / 老记录）。
+   */
+  editionPosterCaption?: string
   /** 推送那一刻这一版的**海报表行**（#46）：`null`＝那一刻表里没有行（不是失败）；字段缺席＝不知道。 */
   editionPosterRow?: EditionPosterRow | null
+  /**
+   * 这条通知是哪个角色产出的（产品侧提交时带）。用途：手机「回复某条推送」时把提问交给它。
+   * **缺席就是没记**——绝不从标题或文案反解身份。
+   */
+  sourceAgentId?: string
+  /** 源头内容 id（产品侧叫「素材 id」）：平台不解释、不改写，只原样存原样带出，手机回复时靠它取原文。 */
+  sourceItemId?: string
   occurrenceCount: number
+  /**
+   * 报警**恢复**的时间（2026-12-11 遥信模型）：没有这一项＝仍在发生。
+   * 中心读的是「当前仍在发生的报警 + 近期已恢复」，不是消息流水。
+   */
+  clearedAt?: string
   /** 熔断折叠掉的原文条数；只有聚合记录有。原文不落库，但这个事实必须留下。 */
   collapsedCount?: number
   createdAt: string
@@ -275,10 +317,14 @@ export type NotificationRequest = {
   correlationId?: string
   safeMetadata?: Record<string, unknown>
   expiresAt?: string
+  /** 源头内容 id（产品侧叫「素材 id」）：原样存，平台不解释；手机回复这条时带出去取原文。 */
+  sourceItemId?: string
   /** 读者眼前那一版；合并时**带了才覆盖**，没带就保持记录原样（不许清空）。 */
   edition?: { editionId: string; locale: string }
   /** 这一版海报的内容 hash；与 `edition` 同一口径——带了才覆盖，没带不清空（否则手动重投会抹掉海报）。 */
   editionPoster?: { contentHash: string }
+  /** 海报要带的 caption（与手动发布同一段字）：带了才覆盖，没带不清空。 */
+  editionPosterCaption?: string
   /** 这一版海报行的状态（#46）：与 `edition` 同一口径，带了才覆盖；`null` 也是带（＝没有行）。 */
   editionPosterRow?: EditionPosterRow | null
 }

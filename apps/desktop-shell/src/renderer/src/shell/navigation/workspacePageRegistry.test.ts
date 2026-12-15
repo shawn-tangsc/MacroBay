@@ -44,6 +44,7 @@ const productMenuEntries: readonly GeneratedProductMenuEntry[] = [
 const builtInPageLoaders: Record<(typeof builtInWorkspacePages)[number]['pageId'], ShellWorkspacePageLoader> = {
   assistants: async () => ({ module: 'platform.assistants' }),
   agents: async () => ({ module: 'platform.agents' }),
+  bypass: async () => ({ module: 'platform.bypass' }),
   settings: async () => ({ module: 'platform.settings' })
 }
 
@@ -71,7 +72,7 @@ describe('shell workspace page registry（P2-01 loader 投影）', () => {
     const mainKeys = platformRegistry().list().map((summary) => summary.menuKey)
     const shellKeys = shellRegistry().list().map((page) => page.menuKey)
 
-    expect([...navKeys].sort()).toEqual(['/sample-addon/legacy', '/sample-addon/overview', 'agents', 'assistants', 'settings'])
+    expect([...navKeys].sort()).toEqual(['/sample-addon/legacy', '/sample-addon/overview', 'agents', 'assistants', 'bypass', 'settings'])
     expect([...shellKeys].sort()).toEqual([...navKeys].sort())
     expect([...mainKeys].sort()).toEqual([...navKeys].sort())
     // pageId 侧同样逐项相等（避免只对上菜单键而实例身份分叉）
@@ -113,7 +114,11 @@ describe('shell workspace page registry（P2-01 loader 投影）', () => {
     const menuKeys = new Set(shellRegistry().list().map((page) => page.menuKey))
     const settingsPanelIds = createBuiltInSettingsPanels('zh-CN').map((panel) => panel.id)
 
-    expect(settingsPanelIds).toHaveLength(9)
+    // 面板是**二级项**：数一下就够；新增两个面板各有自己的提交——
+    // `ai-roles`（697d53ce8）、`local-mcp`（cb04c3471）。
+    expect(settingsPanelIds).toHaveLength(11)
+    expect(settingsPanelIds).toContain('ai-roles')
+    expect(settingsPanelIds).toContain('local-mcp')
     expect(settingsPanelIds).toContain('channels')
     expect(settingsPanelIds).toContain('about')
     expect(settingsPanelIds.filter((id) => menuKeys.has(id))).toEqual([])

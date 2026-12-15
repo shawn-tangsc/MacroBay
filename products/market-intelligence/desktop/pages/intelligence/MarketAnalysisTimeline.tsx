@@ -1,8 +1,9 @@
+import { triggerLinePlainOf } from './analysisTriggerNoteNames'
 import { Button } from 'antd'
-import { ArrowLeft, ChevronRight, RefreshCw, Settings2 } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Settings2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
-import { LoadingSpinner, LoadingState } from '@platform/ui/components/loading'
+import { LoadingState } from '@platform/ui/components/loading'
 import { StatusPill } from '@platform/ui/components/status-pill'
 import { Tabs } from '@platform/ui/components/tabs'
 import { STATE_VIEW_ACTION_KEYS, StateView } from '@platform/ui/components/state'
@@ -13,7 +14,8 @@ import { formatShellTimeOfDay } from '@platform/ui/time/shellTimeFormat'
 import { withDaySeparators } from './analysisTimelineDays'
 import { useProductTextKey } from '../../shared/i18n/productTextKey'
 import type { MarketAnalysisTimelineEntry } from '../../shared/ipc/marketAnalysisTimelineClient'
-import { analysisTimelinePaging, analysisTimelinePagingPolicy } from './analysisTimelinePaging'
+import { analysisTimelinePaging } from './analysisTimelinePaging'
+import { useTimelinePull } from './useTimelinePull'
 import { groupCaptionFor, timelineSpansGroups } from './analysisTimelineGrouping'
 import { conclusionReadableNames } from './analysisConclusionVocabulary'
 import { conclusionSummaryText, conclusionWithoutDirection, readConclusionDirection } from './analysisConclusionBlocks'
@@ -21,25 +23,39 @@ import { analysisConclusionDirectionPolicy, localizedDirectionTerm } from './ana
 import { oneOffTriggerReasons } from './analysisTriggerStatusPresentation'
 import { analysisRunInFlight } from './analysisRunInFlight'
 import { ANALYSIS_STATUS_KEY, ANALYSIS_STATUS_TONE } from './analysisStatusPresentation'
-import { analysisPosterBadgeForRun } from './analysisPosterBadges'
+import { analysisPosterBadgeForRun, analysisPosterBadgeNameOf } from './analysisPosterBadges'
+import { mergeFailedBriefings, mergeHallEntries } from './hallBriefingMerge'
+import { activateOf, backgroundNewsOf, failureSentenceOf, hallRowExcerptOf, rowOpenLabelOf, runBadgeOf } from './hallBriefingRow'
 import type { AnalysisTimelineText, UseMarketAnalysisTimelineResult } from './useMarketAnalysisTimeline'
 import { useMarketAnalysisSettings, type MarketAnalysisSettingsRefusal } from './useMarketAnalysisSettings'
 import { AnalysisRequestErrorBanner, useDismissibleError } from './AnalysisRequestErrorBanner'
 import { AnalysisRequestStatusNote } from './AnalysisRequestStatusNote'
 import { AnalysisEntryBadge } from './AnalysisEntryBadge'
-import { AnalysisTriggerStatusLine } from './AnalysisTriggerStatusLine'
+import { AnalysisFailuresView } from './AnalysisFailuresView'
+import type { AnalysisRefusalsText } from './AnalysisRefusalsBlock'
+import { AnalysisRunTargetButton, type AnalysisRunTargetText } from './AnalysisRunTargetButton'
+import { AnalysisTriggerStatusLine, type MarketAnalysisTriggerStatusText, type TriggerOriginNames } from './AnalysisTriggerStatusLine'
+import { TimelineRowBody } from './TimelineNarrativeBlocks'
 import { MarketAnalysisSettingsDialog } from './MarketAnalysisSettingsDialog'
-
 
 export type MarketAnalysisTimelineText = AnalysisTimelineText & Readonly<{
   /** The calm status shown when a refresh had nothing to do because an analysis already exists. */
   analysisRefreshAlreadyAvailable: string
+  /** 周档本周已经跑过（手动与定时共用同一条键）：这一句不是失败。 */
+  analysisWeeklyAlreadyRan: string
   workspaceLabel: string
   title: string
   back: string
   empty: string
   /** Optional so partial text objects used outside the full i18n bundle still type-check. */
   readTrace?: string
+  /**
+   * 规则名与读数名（与详情同一组文案键）：时间轴那一行要说「哪条规则 + 哪天 + 什么读数」。
+   * 可选——部分文案对象没有这一组，缺省时只念原因句。
+   */
+  triggerOrigin?: TriggerOriginNames
+  /** 芯片那一行：「方向｜置信度：中」（方向与置信度分开给，模板只有一份）。 */
+  narrativeChipDirectionOnly: string
   /** 列表区不再有可见标题（用户 2026-11-18）；这个键只留作可访问名以外的历史字段。 */
   timeline: string
   /** 两个页签：成功（有正文的行）与失败（没有正文的行）。 */
@@ -49,6 +65,9 @@ export type MarketAnalysisTimelineText = AnalysisTimelineText & Readonly<{
   tabsAria: string
   requestInitialAnalysis: string
   refreshAnalysis: string
+  runTarget: AnalysisRunTargetText
+  /** 失败页那一栏「没跑起来」（请求被拒）：与运行失败角标不同（用户 2026-12-07）。 */
+  requestRefusals: AnalysisRefusalsText
   initialAnalysisQueued: string
   initialAnalysisUnavailable: string
   analysisRefreshFailed: string
@@ -57,6 +76,7 @@ export type MarketAnalysisTimelineText = AnalysisTimelineText & Readonly<{
   /** 冻结链的内部校验没过：重试不会自己好，句子要说清这一点。 */
   analysisInternalFailure: string
   /** The bounded wait ended while the run was still queued/running. */
+  analysisPublished: string
   analysisStillRunning: string
   /** 这次刷新没读出来、旧条目还在：说清屏幕上是上一次的读数。 */
   analysisRefreshStale: string
@@ -89,19 +109,8 @@ export type MarketAnalysisTimelineText = AnalysisTimelineText & Readonly<{
   evidenceCount: string
   analysisRun: string
   loadMore: string
-  triggerStatus: {
-    label: string
-    since: string
-    slotOpen: string
-    slotDelayed: string
-    /** 盘口准时开跑（判定与开盘相差不到 1 分钟）。 */
-    slotOnTime: string
-    /** 晚开跑：`这次晚 {minutes} 分 {seconds} 秒开跑`。 */
-    slotLateBy: string
-    /** 整分钟时省掉秒：`这次晚 {minutes} 分开跑`。 */
-    slotLateByMinutes: string
-    reasons: Record<string, string>
-  }
+  /** 「最近一次判定」那一组（含规则依据）；类型住在组件旁边，这里只引用。 */
+  triggerStatus: MarketAnalysisTriggerStatusText
   /**
    * Names for the event kinds. Optional so a partial text object (a test, an older bundle) still
    * renders: the caption then falls back to the event's own subject.
@@ -115,21 +124,22 @@ type Props = Readonly<{
   text: MarketAnalysisTimelineText
   timeline: UseMarketAnalysisTimelineResult
   /**
-   * 内嵌变体（用户 2026-11-30）：只画「成功」那一列的行与日期条，不画页头、页签与「更多」。
-   *
-   * 主抽屉里要的是一段可滚的时间轴；完整历史（含「失败」页签、设置、立即分析）仍在
-   * `AnalysisTimelineDrawer` 里。两处**同一份数据、同一个 hook**，只是容器不同——不是第二个数据源。
+   * 内嵌变体（用户 2026-11-30）：只画「成功」那一列的行与日期条，不画页头、页签与「更多」
+   * ——主抽屉要的是一段可滚的时间轴，完整历史仍在 `AnalysisTimelineDrawer`。两处**同一份数据、
+   * 同一个 hook**，只是容器不同，不是第二个数据源。
    */
   embedded?: boolean
   /**
-   * 只列失败行（用户 2026-12-01：「失败明细」抽屉）。
-   *
-   * 成功的时间轴在主抽屉里已经有了，这里是同一份数据的第二个视图，**不许重复列成功**；
-   * 也不画页签——成功/失败两页签在这个视图里没有意义。
+   * 只列失败行（用户 2026-12-01「失败明细」抽屉）：成功的时间轴在主抽屉里已经有了，这里是同一份
+   * 数据的第二个视图，**不许重复列成功**，也不画页签。
    */
   failuresOnly?: boolean
   onBack?: () => void
   onSelect?: (entry: MarketAnalysisTimelineEntry) => void
+  onOpenDetail?: (entry: MarketAnalysisTimelineEntry) => void
+  onOpenDailyBriefing?: (edition: Readonly<{ editionDate: string; periodId: string }>) => void
+  /** 日历播报行点开：去日历看那一场（按发布时刻所在的那个月）。 */
+  onOpenCalendar?: (month: string) => void
   /**
    * 由宿主提供「打开 AI 分析设置」的入口。给了它，这一屏就不再自己挂一个设置对话框：
    * 同一个设置面两个草稿，保存的先后会互相覆盖，读者也无从知道自己在改哪一份。
@@ -137,15 +147,13 @@ type Props = Readonly<{
   onOpenSettings?: () => void
 }>
 
-
-
 /**
  * Timeline list surface. It renders only the list and the request controls; the
  * node detail is surfaced by the main-area drawer so the same conclusion is not
  * rendered in two places. Data and selection state come from the shared
  * workspace hook.
  */
-export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpenSettings, embedded = false, failuresOnly = false }: Props): React.ReactElement {
+export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpenDetail, onOpenSettings, onOpenDailyBriefing, onOpenCalendar, embedded = false, failuresOnly = false }: Props): React.ReactElement {
   const { state, attempt, requestState } = timeline
   // `loading` is only the short request leg; the run itself stays `queued` while it works, so the
   // button's own icon must spin for both states instead of freezing next to a disabled label.
@@ -162,11 +170,19 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
   const failedAttempt = attempt && !['queued', 'running', 'succeeded'].includes(attempt.status) ? attempt : undefined
   // Three failures can be on screen, and each is put away on its own: the request the reader just
   // made, the request that could not start, and the persisted attempt behind an empty list.
-  const refreshError = useDismissibleError(requestState === 'failed' && state.entries.length > 0)
-  const initialError = useDismissibleError(requestState === 'failed' && state.entries.length === 0)
-  // `failed` 是「上一次读失败」，不是「一条都没有」（`useMarketAnalysisTimeline` 置真时不清 entries）。
-  // 整块错误面只在真的一条都没有时出现；有内容时那件事由横幅或「上一次的读数」那行说。
+  // 「有东西可看」= 运行行或日报行：日报行不是运行，但有它就不该说「暂无」，也不该把整个列表藏起来。
+  const hallRows = state.entries.length > 0 || (timeline.state.briefings?.length ?? 0) > 0 || (timeline.state.broadcasts?.length ?? 0) > 0
+  const refreshError = useDismissibleError(requestState === 'failed' && hallRows)
+  const initialError = useDismissibleError(requestState === 'failed' && !hallRows)
+  // `failed` 是「上一次读失败」，不是「一条都没有」（`useMarketAnalysisTimeline` 置真时不清 entries）；整块错误面只在真的一条都没有时出现。
   const listUnreadable = state.failed && state.entries.length === 0
+  /**
+   * 「请求被拒」那一行里的「哪一档」：走与时间轴行同一张徽记表（`analysisPosterBadgeNameOf`），
+   * 认不出（没有 moduleId）就写「来源未知」——不编一个模块名。
+   */
+  const moduleNameOfRefusal = (moduleId: string | null): string =>
+    analysisPosterBadgeNameOf(analysisPosterBadgeForRun({ moduleId, triggerKey: undefined }), resolveProductText)
+    ?? resolveProductText('pages.intelligence.portal.analysisWorkspace.triggerOrigin.unknown')
   const attemptError = useDismissibleError(Boolean(failedAttempt) && requestState !== 'loading' && requestState !== 'queued'
     && !state.loading && !state.failed && state.entries.length === 0)
   // While a run is in flight the action is unavailable, so its label stays the request it was:
@@ -195,9 +211,11 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
   const [tab, setTab] = useState<'success' | 'failed'>('success')
   // 成功页 = 有正文的行（已发布 / 过期 / 已替代）＋「正在解析」。时间轴首屏仍会按旧规则补进
   // 最多 20 条 failed 行——那是旧行为，**失败页不再用它们**（否则与新读口重复），所以这里滤掉。
-  const successEntries = state.entries.filter((entry) => entry.status !== 'failed')
+  // 日报那一栏与运行行按时刻混排（薄层在 mergeHallEntries：换单栏只改那一处）。
+  const hallEntries = mergeHallEntries(state.entries, timeline.state.briefings, timeline.state.broadcasts)
+  const successEntries = hallEntries.filter((entry) => entry.status !== 'failed')
   // 失败页 = 「所有失败」，来自按运行分页的独立读口（`listFailedRuns`），与上面那条读各走各的游标。
-  const failedEntries = timeline.failedRuns.entries
+  const failedEntries = mergeFailedBriefings(timeline.failedRuns.entries, timeline.state.briefings)
   // 两个页签各自算「已经翻到几条」：一边翻到 40 条不会把另一边也撑开，切回来也不退回首页。
   const shownSuccess = analysisTimelinePaging(successEntries.length, pagesSuccess)
   const shownFailed = analysisTimelinePaging(failedEntries.length, pagesFailed)
@@ -229,53 +247,40 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
     // 失败明细一挂载就要读失败列（它只有这一页，没有页签可切）。
     if (failedPage) timeline.ensureFailedRuns()
   }, [failedPage])
-  // The pull is a scroll, not a click: the sentinel at the end of the list is watched, and reading
-  // the latest state through a ref keeps one observer alive across the pulls it triggers.
-  const pullTarget = useRef<HTMLDivElement>(null)
-  const revealMoreRef = useRef(revealMore)
-  revealMoreRef.current = revealMore
-  useEffect(() => {
-    const target = pullTarget.current
-    // The button below is the same action for a keyboard: without an observer (or without a sentinel)
-    // nothing is lost, it is simply pressed instead of reached.
-    if (!target || typeof IntersectionObserver !== 'function') return undefined
-    const observer = new IntersectionObserver(entries => {
-      if (entries.some(entry => entry.isIntersecting)) revealMoreRef.current()
-    }, { rootMargin: `0px 0px ${analysisTimelinePagingPolicy.loadAheadPx}px 0px` })
-    observer.observe(target)
-    return () => observer.disconnect()
-  }, [canPull])
+  // 滚动加载：哨兵进入视口就再拉一页。同帧只拉一次的闸门与突发诊断都在 `useTimelinePull` 里
+  // （真机 2026-12-10「有分析就卡」那次的修法），这里只接线。
+  const { pullTarget, requestPull } = useTimelinePull({
+    canPull,
+    loading: timeline.state.loading,
+    revealMore
+  })
 
   /** 一行时间轴节点：两个页签共用这一份，行为与样式一字不改。 */
   const renderEntry = (entry: MarketAnalysisTimelineEntry): React.ReactElement => {
-  const direction = entry.direction ?? readConclusionDirection(entry.safeExcerpt ?? '')
+  const rowExcerpt = hallRowExcerptOf(entry)
+  const direction = rowExcerpt === undefined ? entry.direction ?? readConclusionDirection(entry.safeExcerpt ?? '') : undefined
   /**
    * 新闻分组的标题是**背景**，不是触发（用户 2026-11-21）：类型单独一行，标题另起一行写
    * 「背景新闻：…」。以前两者拼成「消息面 · 标题」，读者会把标题读成这次分析的原因，
    * 而真正的触发在下面那行「最近一次判定」。其它分组类型照旧（`宏观 · CPI` 那种是它的名字）。
    */
   const sentimentGroup = spansGroups && entry.groupType === 'sentiment'
-  const sentimentLabel = sentimentGroup ? groupTypes.sentiment : undefined
-  const backgroundNews = sentimentGroup && entry.groupSubject ? entry.groupSubject : null
+  const backgroundNews = spansGroups ? backgroundNewsOf(entry) : null
   const groupCaption = spansGroups && !sentimentGroup ? groupCaptionFor(entry, groupTypes) : null
-  // 一次运行一行：`runKey` 在「正在解析 → 已发布 / 失败」之间不变，所以 React 复用的是同一行，
-  // 不是删一行加一行。老主进程没有 `runKey` 时按 `analysisRunId ?? id` 退（依赖一次运行产一行）。
+  // 一次运行一行：`runKey` 在「解析中 → 已发布 / 失败」之间不变，React 复用同一行；老的没有就退。
   const rowKey = entry.runKey ?? entry.analysisRunId ?? entry.id
-  // `running` / `failed` 没有摘要、没有 `summaryRef`，点开只会是空白：渲染成**不可点**的行，
-  // 不出 chevron、不触发选中。宁可它只是「能看见」，也不要「点得进去却是空」。
-  // 失败行也点得开（用户 2026-11-30）：失败详情有了具名原因、会话与原始输出，
-  // 点进去才算「能问为什么」。`running` 仍然不可点——它还没有任何记录可看。
+  // `running` 没有摘要、点开只会空白，渲染成不可点；`failed` 有了具名原因与原始输出，点得开。
   const selectable = entry.status !== 'running'
+  const onActivate = activateOf(entry, { onOpenDailyBriefing, onOpenCalendar, timeZone, onSelect, select: () => void timeline.select(entry) })
   // `failed` 行给一句人话原因；未知码不印码，药丸本身已经说了「解析失败」。
-  const failureDetail = entry.status === 'failed' && entry.failureCode ? text.failureReasons[entry.failureCode] : undefined
+  const failureDetail = failureSentenceOf(entry, text, resolveProductText)
   const selected = state.selected?.id === entry.id
   // 徽记：一次运行一枚生肖（用户 2026-11-30 定）。模块只从运行行带出来的 `moduleId` 取，
   // 渲染层不解析触发键；`triggerKey` 只在「没有模块归属」时用来判盘口/重跑两种非模块触发。
   // 两个都没带＝这条记录没带，不贴徽记也不顶「来源未知」——两者是不同的事实。
-  const runBadge = analysisPosterBadgeForRun({ moduleId: entry.moduleId, triggerKey: entry.triggerKey ?? entry.triggerStatus?.triggerKey })
-  const badgeName = runBadge === undefined
-    ? undefined
-    : resolveProductText(`pages.intelligence.portal.analysisWorkspace.triggerOrigin.category.${runBadge.category}`)
+  const runBadge = runBadgeOf(entry)
+  // 徽记右边的名字（干支名 · 来源名）由 `analysisPosterBadgeNameOf` 一处拼：与徽记同一枚键。
+  const badgeName = analysisPosterBadgeNameOf(runBadge, resolveProductText)
   const content = <>
       <AnalysisEntryBadge runBadge={runBadge} />
       <span className="mi-analysis-timeline__body">
@@ -289,25 +294,30 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
       </span>
       {/* Which event this row is about. Two conclusions published seconds apart are two
           different events; without the name they read as one conclusion posted twice. */}
-      {sentimentLabel ? <small className="mi-analysis-timeline__group-type" data-group-type={entry.groupType}>{sentimentLabel}</small> : null}
       {backgroundNews ? <small className="mi-analysis-timeline__group-background" data-group-background={backgroundNews}>{text.groupBackground.replace('{title}', backgroundNews)}</small> : null}
       {groupCaption ? <small className="mi-analysis-timeline__group">{groupCaption}</small> : null}
       {failureDetail ? <small className="mi-analysis-timeline__failure">{failureDetail}</small> : null}
-      {/* The tag and the conclusion share one line, so they live in one flex item: a row is a
-          column flex container, and siblings there would stack whatever their display is. */}
-      {/* 方向词与结论同一行（用户 2026-11-30）：牌子 inline 在句首，正文围着它排，
-          省掉方向牌独占的一行。 */}
-      {direction || entry.safeExcerpt ? <span className="mi-analysis-timeline__headline">
-        {direction ? <span className="mi-analysis-timeline__direction" data-direction={direction}>
-          {localizedDirectionTerm(direction, language)}
-        </span> : null}
-        {entry.safeExcerpt ? <span className="mi-analysis-timeline__conclusion-line">{toReadableConclusionText(conclusionWithoutDirection(entry.safeExcerpt), conclusionReadableNames, language)}</span> : null}
-      </span> : null}
+      {/* 四段各自成块（旧记录一行）；判据见 TimelineRowBody。 */}
+      <TimelineRowBody
+        entry={entry}
+        directionText={direction === undefined ? undefined : localizedDirectionTerm(direction, language)}
+        rowExcerpt={rowExcerpt}
+        excerptFallback={entry.safeExcerpt === null ? undefined : toReadableConclusionText(conclusionWithoutDirection(entry.safeExcerpt), conclusionReadableNames, language)}
+        triggerOrigin={text.triggerOrigin}
+        language={language}
+        chipTemplates={{ directionOnly: text.narrativeChipDirectionOnly }}
+      />
       {entry.triggerStatus ? <AnalysisTriggerStatusLine
         status={entry.triggerStatus}
         text={text.triggerStatus}
         oneOff={oneOffTriggerReasons.has(entry.triggerStatus.reasonCode)}
         formatDecidedAt={(instant) => formatTime(instant, 'second')}
+        {...(text.triggerOrigin === undefined ? {} : {
+          ruleNames: text.triggerOrigin.rule,
+          valueNames: text.triggerOrigin.value,
+          ruleUnnamed: text.triggerOrigin.ruleUnnamed,
+          plain: triggerLinePlainOf(text, language) // 与详情同一个纯函数：2026-12-10 漏改的根因防线
+        })}
       /> : null}
       </span>
       {selectable ? <ChevronRight className="mi-analysis-timeline__chevron" size={14} aria-hidden="true" /> : null}
@@ -316,10 +326,9 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
   // it is registered as a clickable row in the exception list. Selection is announced with
   // `aria-current`, never by background colour alone, and the chevron shows the row is openable.
   return selectable
-    ? <button className={`mi-analysis-timeline__entry${selected ? ' is-selected' : ''}`} key={rowKey} data-entry-status={entry.status} onClick={() => onSelect ? onSelect(entry) : void timeline.select(entry)} type="button" aria-current={selected ? 'true' : undefined}>{content}</button>
+    ? <button className={`mi-analysis-timeline__entry${selected ? ' is-selected' : ''}`} key={rowKey} data-entry-status={entry.status} onClick={onActivate} type="button" aria-current={selected ? 'true' : undefined} aria-label={rowOpenLabelOf(entry, resolveProductText, formatTime(entry.occurredAt))}>{content}</button>
     : <div className="mi-analysis-timeline__entry mi-analysis-timeline__entry--static" key={rowKey} data-entry-status={entry.status}>{content}</div>
   }
-
 
   /** 按显示日分组（规则在 `analysisTimelineDays`，三个视图共用一份）。 */
   const renderDays = (entries: readonly MarketAnalysisTimelineEntry[]): React.ReactElement[] =>
@@ -339,17 +348,15 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
               手动入口现在永远走市场线（`requestInitialMarketAnalysis` 不再分流去新闻解读），
               点它产出的就是市场分析，藏掉反而是把一个已经安全的入口藏起来。 */}
           {state.entries.length > 0 ? <div className="mi-analysis-timeline__reanalyse">
-            <Button aria-busy={analysisInFlight || undefined}
-              disabled={analysisInFlight} onClick={() => void timeline.requestRefreshAnalysis()}
-              icon={analysisInFlight ? <LoadingSpinner size="sm" /> : <RefreshCw aria-hidden="true" size={14} />}>{text.refreshAnalysis}</Button>
+            {/* 点「立即分析」先选跑哪一档（用户 2026-12-07 09:5x）：五条链路，默认酉鸡＝原行为。 */}
+            <AnalysisRunTargetButton inFlight={analysisInFlight} label={text.refreshAnalysis}
+              onRun={target => void timeline.requestRefreshAnalysis(target)} text={text.runTarget} />
           </div> : null}
         </div>
       </header>}
       <div className="mi-analysis-timeline__workspace-wrap">
       <div className="mi-analysis-timeline__workspace" aria-hidden={masked || undefined}>
-        {/* 列表区不再有可见标题（用户 2026-11-18：那一行不要了，内容上移）。可访问名交给 Tabs 那组
-            页签，标题字样因此不再出现在 DOM 里。 */}
-        {/* 列表区不再有可见标题（用户 2026-11-18：那一行不要了，内容上移）；可访问名留在 aside 上。 */}
+        {/* 列表区不再有可见标题（用户 2026-11-18：那一行不要了，内容上移）；可访问名交给 Tabs 那组页签与 aside。 */}
         <aside className="mi-analysis-timeline__list" aria-label={text.timeline} data-embedded={embedded ? 'true' : undefined}>
           {state.loading ? <LoadingState label={text.loading} minHeight={160} /> : null}
           {/* 读失败要能重试：一句「暂不可用」既没出口也不说明「不是没有」，读者只能猜。
@@ -369,7 +376,7 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
           /> : null}
           {state.lastRead && text.readTrace ? <p className="mi-analysis-timeline__state" data-timeline-read={state.lastRead}>{text.readTrace}：{state.lastRead}</p> : null}
           {/* 一行状态说明：哪些档出句子、哪些档只在已有记录时出，全在 AnalysisRequestStatusNote 那张表里。 */}
-          <AnalysisRequestStatusNote hasEntries={state.entries.length > 0} listStale={state.failed === true && state.entries.length > 0 && requestState !== 'failed'} requestState={requestState} text={text} />
+          <AnalysisRequestStatusNote hasEntries={hallRows} listStale={state.failed === true && state.entries.length > 0 && requestState !== 'failed'} requestState={requestState} text={text} />
           {refreshError.visible ? <AnalysisRequestErrorBanner
             // A run that finished without publishing is not a request that failed: the click was
             // accepted, the analysis was rejected. Saying "the request did not go through" for
@@ -382,7 +389,7 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
             onDismiss={refreshError.dismiss}
           /> : null}
           {/* 整份列表一条都没有：保持原来的「首次分析」块，不摆两个空页签再在底下放一次按钮。 */}
-          {!state.loading && !state.failed && state.entries.length === 0 ? <>
+          {!state.loading && !state.failed && !hallRows ? <>
             {/* 整份列表为空时仍用产品那句（页签不出现，也不摆两个空态）。 */}
             <p className="mi-analysis-timeline__state">{text.empty}</p>
             {failedAttempt && attemptError.visible ? <AnalysisRequestErrorBanner
@@ -409,30 +416,26 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
           {/* 两个页签：成功＝有正文的行，失败＝没有正文的行。两块面板都真渲染（Tabs 全部挂载、
               非活动的加 hidden），行渲染共用 `renderEntry`，分页与「加载更多」两边都在。 */}
           {failuresOnly
-            ? (timeline.failedRuns.loading && failedEntries.length === 0
-              ? <LoadingState label={text.loading} minHeight={160} />
-              : timeline.failedRuns.failed === true && failedEntries.length === 0
-                ? <StateView
-                  action={{ labelKey: STATE_VIEW_ACTION_KEYS.retry, onSelect: () => void timeline.ensureFailedRuns() }}
-                  productReason={{
-                    key: 'mi.analysisTimeline.failedRunsUnreadable',
-                    resolve: (key, _params) => key === 'mi.analysisTimeline.failedRunsUnreadable'
-                      ? resolveProductText('pages.intelligence.portal.data.drawerUnavailable')
-                      : ''
-                  }}
-                  reasonCode="unreadable"
-                  size="md"
-                  state="error"
-                />
-                : failedEntries.length === 0
-                  // 没有失败就是一句话（用户 2026-11-30：别用平台空态——图标圈 +「这里还没有内容」
-                  // + 最小高度，把同一件事说两遍还占一大块）。
-                  ? <p className="mi-analysis-timeline__state">{resolveProductText('pages.intelligence.portal.analysisTimeline.noFailedRuns')}</p>
-                  : renderDays(failedEntries.slice(0, shownFailed.visible)))
-            : embedded ? (successEntries.length === 0
-              ? <StateView reasonCode="not-yet" size="md" state="empty" />
+            ? <AnalysisFailuresView
+              emptyKind="sentence"
+              entries={failedEntries}
+              failed={timeline.failedRuns.failed === true}
+              formatTime={(iso) => formatTime(iso, 'minute')}
+              loading={timeline.failedRuns.loading}
+              moduleNameOf={moduleNameOfRefusal}
+              onRetry={() => void timeline.ensureFailedRuns()}
+              refusals={timeline.failedRuns.refusals}
+              renderDays={(entries) => renderDays(entries)}
+              resolveText={resolveProductText}
+              shown={failedEntries.slice(0, shownFailed.visible)}
+              text={{ loading: text.loading, noFailedRuns: resolveProductText('pages.intelligence.portal.analysisTimeline.noFailedRuns'), unreadable: resolveProductText('pages.intelligence.portal.data.drawerUnavailable'), refusals: text.requestRefusals }}
+            />
+            // 四态互斥（用户 2026-12-07 16:0x：同一屏既「读取失败」又「这里还没有内容」）：
+            // 空态由上面那块「一条都没有」负责，这里不再画第二个；读不出时更不许画。
+            : embedded ? (listUnreadable || successEntries.length === 0
+              ? null
               : renderDays(successEntries.slice(0, shownSuccess.visible)))
-            : state.entries.length > 0 ? <Tabs
+            : hallRows ? <Tabs
             items={[
               { value: 'success', labelKey: 'pages.intelligence.portal.analysisTimeline.tabSuccess' },
               { value: 'failed', labelKey: 'pages.intelligence.portal.analysisTimeline.tabFailed' }
@@ -442,29 +445,22 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
             ariaLabelKey="pages.intelligence.portal.analysisTimeline.tabsAria"
             resolveText={resolveProductText}
             panels={{
-              success: successEntries.length === 0
-                ? <StateView reasonCode="not-yet" size="md" state="empty" />
+              success: listUnreadable ? null : successEntries.length === 0 ? <StateView reasonCode="not-yet" size="md" state="empty" />
                 : <>{renderDays(successEntries.slice(0, shownSuccess.visible))}</>,
-              failed: timeline.failedRuns.loading && failedEntries.length === 0
-                ? <LoadingState label={text.loading} minHeight={160} />
-                : timeline.failedRuns.failed === true && failedEntries.length === 0
-                  // 读失败不是「没有失败」：给错误面与重试，别画成空。
-                  ? <StateView
-                    action={{ labelKey: STATE_VIEW_ACTION_KEYS.retry, onSelect: () => timeline.ensureFailedRuns() }}
-                    productReason={{
-                      key: 'mi.analysisTimeline.failedRunsUnreadable',
-                      resolve: (key, _params) => key === 'mi.analysisTimeline.failedRunsUnreadable'
-                        ? resolveProductText('pages.intelligence.portal.data.drawerUnavailable')
-                        : ''
-                    }}
-                    reasonCode="unreadable"
-                    size="md"
-                    state="error"
-                  />
-                  : failedEntries.length === 0
-                    ? <StateView reasonCode="not-yet" size="md" state="empty" />
-                    : <>{renderDays(failedEntries.slice(0, shownFailed.visible))}
-                      {timeline.failedRuns.loading ? <p role="status" className="mi-analysis-timeline__state">{text.loading}</p> : null}</>
+              failed: <AnalysisFailuresView
+                emptyKind="state"
+                entries={failedEntries}
+                failed={timeline.failedRuns.failed === true}
+                formatTime={(iso) => formatTime(iso, 'minute')}
+                loading={timeline.failedRuns.loading}
+                moduleNameOf={moduleNameOfRefusal}
+                onRetry={() => void timeline.ensureFailedRuns()}
+                refusals={timeline.failedRuns.refusals}
+                renderDays={(entries) => renderDays(entries)}
+                resolveText={resolveProductText}
+                shown={failedEntries.slice(0, shownFailed.visible)}
+                text={{ loading: text.loading, noFailedRuns: resolveProductText('pages.intelligence.portal.analysisTimeline.noFailedRuns'), unreadable: resolveProductText('pages.intelligence.portal.data.drawerUnavailable'), refusals: text.requestRefusals }}
+              />
             }}
           /> : null}
           {canPull ? <div className="mi-analysis-timeline__pull" ref={pullTarget}>
@@ -496,5 +492,3 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
     </section>
   )
 }
-
-

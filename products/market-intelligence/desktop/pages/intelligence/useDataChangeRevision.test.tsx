@@ -3,6 +3,7 @@ import { act, createElement, useEffect, useRef } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { PageActivationProvider } from '@platform/ui/shell/PageActivationContext'
 import type { ProductEventSubscribe } from '../../shared/ipc/intelligenceDataChangedClient'
 import { dataChangeFallbackIntervalMs, useDataChangeRevision } from './useDataChangeRevision'
 
@@ -23,7 +24,7 @@ type Harness = {
   rounds: () => number
 }
 
-async function render(panel: 'dashboard' | 'economic-calendar'): Promise<Harness> {
+async function render(panel: 'dashboard' | 'economic-calendar', options: { active?: boolean } = {}): Promise<Harness> {
   vi.useFakeTimers()
   const listeners: Array<(data: unknown) => void> = []
   const subscribe: ProductEventSubscribe = (_productId, _event, listener) => {
@@ -47,7 +48,10 @@ async function render(panel: 'dashboard' | 'economic-calendar'): Promise<Harness
   const host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
-  await act(async () => { root!.render(createElement(Probe)) })
+  const page = options.active === false
+    ? createElement(PageActivationProvider, { active: false, children: createElement(Probe) })
+    : createElement(Probe)
+  await act(async () => { root!.render(page) })
   return { listeners, subscribe, rounds: () => rounds }
 }
 
@@ -97,6 +101,51 @@ describe('useDataChangeRevision', () => {
     act(() => { document.dispatchEvent(new Event('visibilitychange')) })
     await act(async () => { vi.advanceTimersByTime(dataChangeFallbackIntervalMs) })
     expect(harness.rounds()).toBe(2)
+  })
+
+  it('隐藏的页签不因采集写库重读：事件只记账，不 setState', async () => {
+    const harness = await render('dashboard', { active: false })
+
+    deliver(harness, { panels: ['dashboard'], sources: ['alternative-fear-greed'] })
+    deliver(harness, { panels: ['dashboard'], sources: ['alternative-fear-greed'] })
+    expect(harness.rounds()).toBe(0)
+  })
+
+  it('重新可见时补一次：隐藏期间错过几条都只补一轮', async () => {
+    vi.useFakeTimers()
+    const listeners: Array<(data: unknown) => void> = []
+    const subscribe: ProductEventSubscribe = (_productId, _event, listener) => {
+      listeners.push(listener)
+      return () => { listeners.splice(listeners.indexOf(listener), 1) }
+    }
+    let rounds = 0
+    function Probe(): null {
+      const revision = useDataChangeRevision({ panel: 'dashboard', subscribe })
+      const seen = useRef(revision)
+      useEffect(() => {
+        if (seen.current === revision) return
+        seen.current = revision
+        rounds += 1
+      }, [revision])
+      return null
+    }
+    const host = document.createElement('div')
+    document.body.append(host)
+    root = createRoot(host)
+    const renderWith = async (active: boolean): Promise<void> => {
+      await act(async () => {
+        root!.render(createElement(PageActivationProvider, { active, children: createElement(Probe) }))
+      })
+    }
+    await renderWith(false)
+
+    act(() => { listeners.forEach((listener) => listener({ panels: ['dashboard'], sources: ['a'] })) })
+    act(() => { listeners.forEach((listener) => listener({ panels: ['dashboard'], sources: ['b'] })) })
+    expect(rounds).toBe(0)
+
+    // 回到可见：错过两条也只补一轮，不清 state、不连发两次重读。
+    await renderWith(true)
+    expect(rounds).toBe(1)
   })
 
   it('stops listening once the page unmounts', async () => {

@@ -8,8 +8,8 @@ import { PLATFORM_COMMANDS, SETTING_MENUS, SETTING_OPTION_SETS, settingRegistry,
 
 type Registry = Readonly<Record<SettingMenuId, readonly SettingDescriptor[]>>
 
-const PUSH_THRESHOLD = settingRegistry.notifications.find(
-  (row) => row.key === 'setting:notifications.push-threshold'
+const SAMPLE_SELECT = settingRegistry.notifications.find(
+  (row) => row.key === 'setting:notifications.calendar.lead'
 ) as SettingDescriptor
 const CHANNEL_SWITCH = settingRegistry.notifications.find(
   (row) => row.key === 'setting:notifications.channel-event.signal-triggered'
@@ -44,21 +44,21 @@ describe('settings registry self-checks', () => {
     // 静态行重复 → 红。
     expect(validateSettingRegistry({
       ...settingRegistry,
-      notifications: [...settingRegistry.notifications, { ...PUSH_THRESHOLD }]
+      notifications: [...settingRegistry.notifications, { ...SAMPLE_SELECT }]
     })).toContain('duplicate-key')
 
     // 按来源实例化的行：同一模板声明两次 → 红；实例数由视图决定，注册表里只许一条模板。
-    const template: SettingDescriptor = { ...PUSH_THRESHOLD, key: 'setting:sources.enabled@<sourceId>', keyedBy: 'sourceId' }
+    const template: SettingDescriptor = { ...SAMPLE_SELECT, key: 'setting:sources.enabled@<sourceId>', keyedBy: 'sourceId' }
     expect(validateSettingRegistry({ ...settingRegistry, sources: [template, { ...template }] })).toContain('duplicate-key')
     // 一条模板 + 一条静态同名 key 不算撞：两种身份不同。
     expect(validateSettingRegistry({ ...settingRegistry, sources: [template] })).not.toContain('duplicate-key')
   })
 
   it('an empty or non-settings surface is rejected', () => {
-    expect(validateSettingRegistry(withRow({ ...PUSH_THRESHOLD, surfaces: [] }))).toContain('empty-surfaces')
+    expect(validateSettingRegistry(withRow({ ...SAMPLE_SELECT, surfaces: [] }))).toContain('empty-surfaces')
     // A3 变异之一：把 surfaces 改成本版不许的值。
-    expect(validateSettingRegistry(withRow({ ...PUSH_THRESHOLD, surfaces: ['drawer'] }))).toContain('surface-not-settings')
-    expect(validateSettingRegistry(withRow({ ...PUSH_THRESHOLD, surfaces: ['drawer'] }))).not.toContain('unsupported-surface')
+    expect(validateSettingRegistry(withRow({ ...SAMPLE_SELECT, surfaces: ['drawer'] }))).toContain('surface-not-settings')
+    expect(validateSettingRegistry(withRow({ ...SAMPLE_SELECT, surfaces: ['drawer'] }))).not.toContain('unsupported-surface')
   })
 
   it('a platform row may use command writes, but never a value write or a default', () => {
@@ -73,26 +73,26 @@ describe('settings registry self-checks', () => {
   })
 
   it('an unimplemented row may not carry a write path or a default', () => {
-    const issues = validateSettingRegistry(withRow({ ...PUSH_THRESHOLD, availability: 'unimplemented' }))
+    const issues = validateSettingRegistry(withRow({ ...SAMPLE_SELECT, availability: 'unimplemented' }))
     expect(issues).toContain('unimplemented-has-write')
     expect(issues).toContain('unimplemented-has-default')
   })
 
   it('writable product rows need a write, read-only rows forbid one', () => {
     // A3 变异之二：抽掉可写行的写命令。
-    expect(validateSettingRegistry(withRow({ ...PUSH_THRESHOLD, write: undefined })))
+    expect(validateSettingRegistry(withRow({ ...SAMPLE_SELECT, write: undefined })))
       .toContain('writable-requires-write')
-    expect(validateSettingRegistry(withRow({ ...PUSH_THRESHOLD, field: { kind: 'readonly' } })))
+    expect(validateSettingRegistry(withRow({ ...SAMPLE_SELECT, field: { kind: 'readonly' } })))
       .toContain('readonly-forbids-write')
   })
 
   it('a default value must come from the server constants, never a literal', () => {
-    expect(validateSettingRegistry(withRow({ ...PUSH_THRESHOLD, defaultValueFrom: 'not-a-server-default' as never })))
+    expect(validateSettingRegistry(withRow({ ...SAMPLE_SELECT, defaultValueFrom: 'not-a-server-default' as never })))
       .toContain('unknown-default')
 
     // 编译期：类型只接受 SERVER_DEFAULTS 的键，写字面量本身编不过。
     // @ts-expect-error defaultValueFrom only accepts keys of SERVER_DEFAULTS
-    const literalDefault: SettingDescriptor = { ...PUSH_THRESHOLD, defaultValueFrom: 'medium' }
+    const literalDefault: SettingDescriptor = { ...SAMPLE_SELECT, defaultValueFrom: 'medium' }
     expect(literalDefault.defaultValueFrom).toBe('medium')
   })
 
@@ -146,16 +146,10 @@ describe('settings registry self-checks', () => {
     })
   })
 
-  it('declares the two rows product keeps: push outlet and the calendar switch, not channel events', () => {
+  it('declares the product row left: the calendar switch, not channel events', () => {
     const byKey = new Map(settingRegistry.notifications.map((row) => [row.key, row]))
-    // 舆情提醒：挂 sentimentAlert 的 itemKey，但写的是产品推送水位，不是那条事件的批准位。
-    const outlet = byKey.get('setting:notifications.push-outlet') as SettingDescriptor
-    expect(outlet.level).toBe('product')
-    expect(outlet.read.command).toBe('intelligence.getNewsPushOutletState')
-    if (outlet.write?.kind !== 'value') throw new Error('the push outlet row must be a value write')
-    expect(outlet.write.command).toBe('intelligence.setNewsPushOutletEnabled')
-    expect(outlet.write.toPayload(true, {})).toEqual({ enabled: true })
-    expect(outlet.defaultValueFrom).toBeUndefined()
+    // 「舆情提醒」那一行已随旧推送链整条退役（用户 2026-12-13），这里只剩日历这一行。
+    expect(settingRegistry.notifications.some((row) => row.key.startsWith('setting:notifications.push'))).toBe(false)
 
     // 日历事件：产品提醒设置；开关在详情「开始前」里，列表行只有状态徽标。
     const calendar = byKey.get('setting:notifications.calendar.enabled') as SettingDescriptor
@@ -178,7 +172,7 @@ describe('settings registry self-checks', () => {
 
   it('labelText only on keyed rows, and the label comes from the view data', () => {
     // 静态行加 labelText → 红（行名会绕开文案表）。
-    const staticWithLabel = { ...PUSH_THRESHOLD, labelText: () => 'CoinDesk' }
+    const staticWithLabel = { ...SAMPLE_SELECT, labelText: () => 'CoinDesk' }
     expect(validateSettingRegistry(withRow(staticWithLabel))).toContain('label-text-on-static-row')
 
     const enabled = settingRegistry.sources.find((row) => row.key === 'setting:sources.enabled@<sourceId>') as SettingDescriptor
@@ -213,9 +207,9 @@ describe('settings registry self-checks', () => {
   })
 
   it('a template must match its instance dimension', () => {
-    const wrongTemplate = { ...PUSH_THRESHOLD, key: 'setting:sources.foo@<feedId>', keyedBy: 'sourceId' as const }
+    const wrongTemplate = { ...SAMPLE_SELECT, key: 'setting:sources.foo@<feedId>', keyedBy: 'sourceId' as const }
     expect(validateSettingRegistry(withRow(wrongTemplate))).toContain('template-key-mismatch')
-    const feedTemplate = { ...PUSH_THRESHOLD, key: 'setting:calendar-feeds.enabled@<feedId>', keyedBy: 'feedId' as const }
+    const feedTemplate = { ...SAMPLE_SELECT, key: 'setting:calendar-feeds.enabled@<feedId>', keyedBy: 'feedId' as const }
     expect(validateSettingRegistry(withRow(feedTemplate))).not.toContain('template-key-mismatch')
   })
 
@@ -232,7 +226,6 @@ describe('settings registry self-checks', () => {
     // 同一个 `select` 值形状要能说出「用哪个原语」，否则按注册表渲染就会换掉控件外形（A1 要求逐字不变）。
     const byKey = new Map(Object.values(settingRegistry).flat().map((row) => [row.key, row]))
     const segmented = [
-      'setting:notifications.push-threshold',
       'setting:notifications.calendar.lead',
       'setting:notifications.calendar.landed-filter'
     ]
@@ -247,32 +240,32 @@ describe('settings registry self-checks', () => {
   })
 
   it('rejects a presentation on a control that has no choice of primitive', () => {
-    expect(validateSettingRegistry(withRow({ ...PUSH_THRESHOLD, field: { kind: 'switch', presentation: 'segmented' } as never })))
+    expect(validateSettingRegistry(withRow({ ...SAMPLE_SELECT, field: { kind: 'switch', presentation: 'segmented' } as never })))
       .toContain('presentation-on-non-select')
   })
 
   it('lets a row take its options from the view when the page decides them', () => {
     // 形状：`optionsFrom` 可以是 `{ kind: 'view', field }`，注册表只声明去哪儿取、不另留一份列表。
     // 触达面今天仍是静态集合（行与组件要同笔翻），但形状与校验已经就位。
-    const fromView = { ...PUSH_THRESHOLD, field: { kind: 'multiSelect', optionsFrom: { kind: 'view', field: 'available' } } as never }
+    const fromView = { ...SAMPLE_SELECT, field: { kind: 'multiSelect', optionsFrom: { kind: 'view', field: 'available' } } as never }
     expect(validateSettingRegistry(withRow(fromView))).toEqual([])
-    const noField = { ...PUSH_THRESHOLD, field: { kind: 'multiSelect', optionsFrom: { kind: 'view', field: '  ' } } as never }
+    const noField = { ...SAMPLE_SELECT, field: { kind: 'multiSelect', optionsFrom: { kind: 'view', field: '  ' } } as never }
     expect(validateSettingRegistry(withRow(noField))).toContain('view-options-without-field')
   })
 
   it('supports several help lines with their own screen-reader name, without dropping the single form', () => {
     // 形状：一行可以有多条说明（国家范围今天就是两条共用一颗 ⓘ），并可以给那颗 ⓘ 单独的读屏名；
     // 单条 `helpKey` 保留。**行翻不翻由存储缓存那半笔决定**——它的 ⓘ 还没读 `helpKeys`。
-    const multi = { ...PUSH_THRESHOLD, copy: { labelKey: 'a', helpKeys: ['b', 'c'], helpAriaKey: 'd' } }
+    const multi = { ...SAMPLE_SELECT, copy: { labelKey: 'a', helpKeys: ['b', 'c'], helpAriaKey: 'd' } }
     expect(validateSettingRegistry(withRow(multi))).toEqual([])
-    const both = { ...PUSH_THRESHOLD, copy: { labelKey: 'a', helpKey: 'b', helpKeys: ['c'] } }
+    const both = { ...SAMPLE_SELECT, copy: { labelKey: 'a', helpKey: 'b', helpKeys: ['c'] } }
     expect(validateSettingRegistry(withRow(both))).toContain('help-both-forms')
-    const empty = { ...PUSH_THRESHOLD, copy: { labelKey: 'a', helpKeys: [] } }
+    const empty = { ...SAMPLE_SELECT, copy: { labelKey: 'a', helpKeys: [] } }
     expect(validateSettingRegistry(withRow(empty))).toContain('empty-help-keys')
-    const ariaOnly = { ...PUSH_THRESHOLD, copy: { labelKey: 'a', helpAriaKey: 'd' } }
+    const ariaOnly = { ...SAMPLE_SELECT, copy: { labelKey: 'a', helpAriaKey: 'd' } }
     expect(validateSettingRegistry(withRow(ariaOnly))).toContain('help-aria-without-help')
     // 单条形态照旧可用。
-    const single = { ...PUSH_THRESHOLD, copy: { labelKey: 'a', helpKey: 'b' } }
+    const single = { ...SAMPLE_SELECT, copy: { labelKey: 'a', helpKey: 'b' } }
     expect(validateSettingRegistry(withRow(single))).toEqual([])
   })
 
@@ -298,18 +291,6 @@ describe('settings registry self-checks', () => {
     expect(surfaces?.copy?.helpAriaKey).toBe('pages.intelligence.notification.calendar.aboutAria')
   })
 
-  it('keeps the second help line on the push-threshold row, so its ⓘ does not lose the cost sentence', () => {
-    // 页面现状：这一行的 ⓘ 是两条说明（怎么算 + 一天可能几十条），读屏名是专用键 `threshold.aria`。
-    // 只迁成一条会让读者看不到「代价」那句——DOM 变了，DOM 变了就是行为变了。
-    const threshold = Object.values(settingRegistry).flat().find((row) => row.key === 'setting:notifications.push-threshold')
-    expect(threshold?.copy?.helpKeys).toEqual([
-      'pages.intelligence.notification.threshold.info',
-      'pages.intelligence.notification.threshold.cost'
-    ])
-    expect(threshold?.copy?.helpAriaKey).toBe('pages.intelligence.notification.threshold.aria')
-    expect(threshold?.copy?.helpKey).toBeUndefined()
-  })
-
   it('keeps both help lines on the country-codes row, so its ⓘ still says what is not chosen', () => {
     // 页面现状：自选国家那一项的 ⓘ 是两条（只对给出国家的条目生效 + 只有选中的国家会推），
     // 读屏名是专用键 `countries.customInfoAria`。只迁一条就少一句指路。
@@ -319,12 +300,6 @@ describe('settings registry self-checks', () => {
       'pages.intelligence.notification.countries.emptyHint'
     ])
     expect(codes?.copy?.helpAriaKey).toBe('pages.intelligence.notification.countries.customInfoAria')
-  })
-
-  it('keeps the push-threshold options in the order the page shows them', () => {
-    // 页面那颗 `Segmented` 是「高 / 中 / 低」（`03-fields` 同序）。选项顺序不同，DOM 就变了——
-    // 迁移后读者看到的三段会左右颠倒，那是可感知的行为变化，不是重构。
-    expect(SETTING_OPTION_SETS['news-push-thresholds'].map((option) => option.value)).toEqual(['high', 'medium', 'low'])
   })
 
   it('declares 触达面 as one multiSelect row and sends only the changed surface', () => {

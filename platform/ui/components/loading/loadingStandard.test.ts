@@ -10,18 +10,6 @@ import { describe, expect, it } from 'vitest'
 const repoRoot = resolve(import.meta.dirname, '../../../..')
 const sourceRoots = ['apps/desktop-shell/src/renderer/src', 'products', 'platform']
 const standardCss = 'platform/ui/components/loading/loadingState.css'
-/**
- * **具名例外**（用户 2026-11-20）：时钟卡里那扇装饰性流光**整圈自转**，8 秒一圈。
- *
- * 它和加载态的转圈不是一回事：加载态是**整块区域被 `loadingState` 替换**，两者不会同屏；
- * 而这张卡在没有加载时也在转。所以不是「谁都能转」的白名单——下面还逐条校验：
- * 这个文件里 `rotate(360deg)` 只能出现在 `@keyframes mi-clock-spin` 里，
- * 而那条 keyframes 只能被 `.mi-clock__orbit` 使用。别处一加 rotate，这条守卫照样红。
- */
-const decorativeSpinCss = 'products/market-intelligence/desktop/pages/intelligence/clockCard.css'
-const decorativeSpinSelector = '.mi-clock__orbit'
-const decorativeSpinKeyframes = 'mi-clock-spin'
-
 function walk(root: string, extensions: readonly string[]): string[] {
   const found: string[] = []
   for (const entry of readdirSync(root, { withFileTypes: true })) {
@@ -40,35 +28,50 @@ function relative(path: string): string {
   return path.slice(repoRoot.length + 1)
 }
 
+/** 注释里提到 `infinite` 不算动效：判据看的是真声明，不是解释这句话的注释。 */
+function withoutComments(css: string): string {
+  return css.replace(/\/\*[\s\S]*?\*\//gu, '')
+}
+
 const files = sourceRoots.flatMap((root) => walk(resolve(repoRoot, root), ['.ts', '.tsx', '.css']))
 const productionFiles = files.filter((path) => !/\.test\.(ts|tsx)$/.test(path))
 
 describe('the loading standard', () => {
-  it('owns the app’s only rotation animation, except the named decorative spin', () => {
+  it('no stylesheet animates forever except the loading state itself', () => {
+    /**
+     * 2026-12-13（用户：「去掉左右的 css 动画」「这种耗能的动画都删掉」）。
+     *
+     * 上一个用例只挡「rotate(360deg) 与 infinite 同时出现」，于是两个 5px 状态点用
+     * `opacity` + `box-shadow` 的无限脉冲从缝里过去了 —— 它们不转，但同样是「屏幕闲着还在动」。
+     * 现在判据放到最根上：**`infinite` 只许加载态自己写**。等的是「正在读」，那本来就该一直动；
+     * 状态点是「现在是这样」，静止即可，颜色与状态词都不动。
+     *
+     * 另：SMIL 不属于 CSS，另由 `cockpitArtworkMotion.test.ts` 守（资产里出现 `animate*` 即红）。
+     */
+    const offenders = productionFiles
+      .filter((path) => path.endsWith('.css'))
+      .filter((path) => /\binfinite\b/.test(withoutComments(readFileSync(path, 'utf8'))))
+      .map(relative)
+      .filter((path) => path !== standardCss)
+
+    expect(offenders).toEqual([])
+  })
+  it('keeps rotation-for-its-own-sake out: only the loading state may rotate forever', () => {
+    /**
+     * 2026-12-09：**具名例外撤回**（时钟卡的流光原本常驻自转 8s，实测让 GPU 一直忙）。
+     * 现在的判据不是「谁都不许写 rotate(360deg)」——一次性扫光/摆动的关键帧照样用它，
+     * 那是一次过渡，不是「正在加载」的暗示。被禁的是**常驻旋转**：
+     * `rotate(360deg)` 与 `infinite` 同时出现在一份样式表里，只许是加载态自己。
+     */
     const rotating = productionFiles
       .filter((path) => path.endsWith('.css'))
-      .filter((path) => /rotate\(\s*360deg\s*\)/.test(readFileSync(path, 'utf8')))
+      .filter((path) => {
+        const css = readFileSync(path, 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '')
+        return /rotate\(\s*360deg\s*\)/.test(css) && /\binfinite\b/.test(css)
+      })
       .map(relative)
 
-    // 只有两处：加载态自己，和时钟卡那条**具名例外**；多一处即红。
-    expect(rotating.sort()).toEqual([standardCss, decorativeSpinCss].sort())
-  })
-
-  it('keeps the decorative spin confined to its one selector and keyframes', () => {
-    // **先剥注释再数**：注释里提到 `rotate(360deg)` 只是说明文字，不是第二条旋转。
-    const css = readFileSync(resolve(repoRoot, decorativeSpinCss), 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '')
-    // ① `rotate(360deg)` 只能出现在那条 keyframes 里（别处出现就是第二条旋转）。
-    const rotateSites = [...css.matchAll(/rotate\(\s*360deg\s*\)/gu)].length
-    const keyframeBody = new RegExp(`@keyframes ${decorativeSpinKeyframes}\\s*\\{([\\s\\S]*?)\\}\\s*(?:\\n|$)`).exec(css)?.[1] ?? ''
-    expect(keyframeBody).not.toBe('')
-    expect([...keyframeBody.matchAll(/rotate\(\s*360deg\s*\)/gu)].length).toBe(rotateSites)
-    // ② 这条 keyframes 只能被那一个选择器引用。
-    const uses = [...css.matchAll(/animation(?:-name)?\s*:\s*([^;]+);/gu)]
-      .map((match) => match[1]!.trim())
-      .filter((value) => value.includes(decorativeSpinKeyframes))
-    expect(uses.length).toBe(1)
-    const rule = new RegExp(`\\${decorativeSpinSelector}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? ''
-    expect(rule).toContain(`animation: ${decorativeSpinKeyframes}`)
+    expect(rotating.sort()).toEqual([standardCss])
   })
 
   it('is the only spinner glyph — no component keeps a static loader icon', () => {

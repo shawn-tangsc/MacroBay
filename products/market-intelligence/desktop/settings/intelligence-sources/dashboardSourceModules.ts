@@ -30,6 +30,11 @@ export type DashboardCell = Readonly<{
   fact?: MarketFactId
   /** 这一行是主源的备用回落（格名写成「美元（备用）」这种）。 */
   fallback?: boolean
+  /**
+   * 这一格是**画图时才读**的（源 `collection: 'none'`），没有采集节奏可设。
+   * 第二行因此不画频率控件，只写一句「画图时才读取」——频率对按需读的源没有意义（用户 2026-12-07）。
+   */
+  onDemand?: boolean
 }>
 
 export type DashboardSourceModule = Readonly<{
@@ -78,9 +83,9 @@ const CELL_SLUGS: Readonly<Record<string, string>> = {
 function moduleOf(
   id: string,
   labelKey: string,
-  rows: ReadonlyArray<readonly [string, string, boolean?, string?, MarketFactId?]>
+  rows: ReadonlyArray<readonly [string, string, boolean?, string?, MarketFactId?, boolean?]>
 ): DashboardSourceModule {
-  const cells: DashboardCell[] = rows.map(([label, sourceId, fallback, explicitKey, fact]) => ({
+  const cells: DashboardCell[] = rows.map(([label, sourceId, fallback, explicitKey, fact, onDemand]) => ({
     label,
     /* 键的优先级：显式给的最优先（同一格名出现两次时必须显式区分，例如背离卡的两条「资金腿」），
        其次是 `CELL_SLUGS` 的表，最后退回格名本身；没有格名的行（今天已不存在）退回源 id。
@@ -88,7 +93,8 @@ function moduleOf(
     cellKey: explicitKey ?? (label === '' ? sourceId : (CELL_SLUGS[label] ?? label)),
     sourceId,
     ...(fallback === true ? { fallback: true } : {}),
-    ...(fact === undefined ? {} : { fact })
+    ...(fact === undefined ? {} : { fact }),
+    ...(onDemand === true ? { onDemand: true } : {})
   }))
   return { id, labelKey, cells, sourceIds: [...new Set(cells.map((cell) => cell.sourceId))] }
 }
@@ -116,7 +122,14 @@ export const DASHBOARD_SOURCE_MODULES: readonly DashboardSourceModule[] = [
   ]),
   moduleOf('positioning', 'pages.intelligence.portal.dashboard.positioning.title', [
     ['永续持仓名义额', 'binance-futures-positioning'],
-    ['资金费率', 'binance-futures-positioning']
+    ['资金费率', 'binance-futures-positioning'],
+    /* 2026-12-07：新接的 0xRouter 两项（只进图、不进六问快照）。第 6 位 `true` = **按需读**：
+       这两个源是 `collection: 'none'`，画图时才拉，所以第二行不画频率控件，只写一句「画图时才读取」。
+       清算地图**默认关**（估算参考层）——默认值在目录那条源的 `defaultEnabled: false`，不在这张表：
+       这张表只回答「哪一格挂在哪个源」。
+       足迹图（成交密集带）等它登记源项后再加一行；现在不留空行，免得出现一个点了没反应的开关。 */
+    ['多空比', '0xrouter-futures-long-short-ratio', false, undefined, undefined, true],
+    ['清算地图', '0xrouter-futures-liquidation-map', false, undefined, undefined, true]
   ]),
   moduleOf('macro-calendar', 'pages.intelligence.portal.dashboard.macroReleaseDynamics.sourceName', [
     ['Fed 官方日程', 'macro-calendar-fed'],

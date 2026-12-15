@@ -57,24 +57,35 @@ describe('portal palette in the light theme', () => {
     }
   })
 
-  it('gives every chart series a colour, and remaps the one that differs by theme', () => {
-    // Funds and ETH read the same in both themes; BTC changes, so it needs a light value.
+  it('gives every chart series a colour, and a light value for every one that fails on white', () => {
+    // 三条 series 现在**都在浅色块里有自己的值**：BTC 原来就重映射（它借过 caution，会变棕）；
+    // ETH 紫与资金流蓝此前缺席，浅色下仍是深色值（2.40:1 / 1.85:1），补值即不达标。
+    // 精确到「合成后 ≥3:1」的判据不在这里，在 `seriesContrast.test.ts`——这里只管「有没有那一行」。
     // The dialog portals to <body>, so these must live on the palette class the dialog carries —
     // a value on the dashboard page would leave the bars transparent in the dialog.
     for (const series of ['--mi-dashboard-etf-funds', '--mi-dashboard-etf-btc', '--mi-dashboard-etf-eth']) {
       expect(portalCss, `${series} is not defined by the portal palette`).toContain(`${series}:`)
       expect(dashboardCss, `${series} must not be defined by the page scope`).not.toContain(`${series}:`)
+      expect(lightBlock, `${series} has no light-theme value`).toContain(`${series}:`)
     }
-    expect(lightBlock).toContain('--mi-dashboard-etf-btc:')
   })
 
   it('carries no literal colour in the semantic remap', () => {
     // The eight semantic names must resolve to platform tokens. Chart series are allowed their
     // own values: there is no platform token for a chart hue, and the design fixes them.
+    // `--ratio-*` 是同一类（多空比三条线自己的色相，2026-12-07 v3 定），所以一起豁免；
+    // 它们过不过得了浅色对比度由 `seriesContrast.test.ts` 管，不靠这张表兜。
     const declarations = lightBlock
       .replace(/\/\*[\s\S]*?\*\//g, '')
       .split('\n')
       .filter((line) => !line.trim().startsWith('--mi-dashboard-etf-'))
+      .filter((line) => !line.trim().startsWith('--ratio-'))
+      /**
+       * 清算热力图三级（用户 2026-12-08 定：青蓝三级、越深越严重）与 etf-/ratio- 同类：
+       * 它们是**图系列色**，平台没有对应的 hue token；浅色值要保证 l1 < l2 < l3 且最浅一档可见，
+       * 由 `liquidationHeatmapContrast.test.ts` 按对比度守（不是靠这张表兜）。
+       */
+      .filter((line) => !line.trim().startsWith('--mi-dashboard-liquidation-'))
       .join('\n')
     expect(declarations).not.toMatch(/#[0-9a-f]{3,8}\b/i)
   })

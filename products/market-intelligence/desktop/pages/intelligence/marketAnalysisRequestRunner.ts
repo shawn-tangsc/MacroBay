@@ -5,6 +5,7 @@ import type {
 } from '../../shared/ipc/marketAnalysisTimelineClient'
 import type { NewsInterpretationRequestView } from '../../shared/ipc/newsInterpretationClient'
 import type { AnalysisRequestFailure, AnalysisRequestState } from './marketAnalysisRequestState'
+import { analysisRunTargetModuleId, type AnalysisRunTargetKey } from '../../../contracts/analysisRunTargets'
 
 /**
  * 「请求一次分析、等它发布」的状态机：排队、有界轮询、终态判别、把拒绝与「跑了没发布」分开报。
@@ -32,7 +33,8 @@ export type AnalysisRegenerateResult =
 
 export type AnalysisRequestRunner = Readonly<{
   requestInitialAnalysis: () => Promise<void>
-  requestRefreshAnalysis: () => Promise<void>
+  /** `target`＝「立即分析」下拉里选的那条链路；不传＝盘口（酉鸡），默认行为不变。 */
+  requestRefreshAnalysis: (target?: AnalysisRunTargetKey) => Promise<void>
   requestItemAnalysis: (itemId: string) => Promise<NewsInterpretationRequestView>
   regenerateConclusion: (eventGroupId: string) => Promise<AnalysisRegenerateResult>
 }>
@@ -41,12 +43,14 @@ export type AnalysisRequestRunner = Readonly<{
  * 一个拒绝原因 → 界面状态。分开列，不做（原因 ∪ 状态）的隐式映射：
  * 「服务还没起来」与「还没有可用的模型」对读者是两件事，句子不一样。
  */
-function stateForRefusal(reason: 'not-eligible' | 'not-ready' | 'provider-not-ready' | 'insufficient-evidence' | 'internal-failure' | 'failed' | 'already-available'): AnalysisRequestState {
+function stateForRefusal(reason: 'not-eligible' | 'not-ready' | 'provider-not-ready' | 'insufficient-evidence' | 'internal-failure' | 'failed' | 'already-available' | 'weekly-already-ran'): AnalysisRequestState {
   if (reason === 'not-eligible') return 'unavailable'
   if (reason === 'not-ready') return 'not-ready'
   if (reason === 'provider-not-ready') return 'provider-not-ready'
   if (reason === 'insufficient-evidence') return 'insufficient-evidence'
   if (reason === 'already-available') return 'already-available'
+  // 周档本周已跑过：与「已有结论」分开，句子不一样（他那句说的是这一周那一次已经跑过）。
+  if (reason === 'weekly-already-ran') return 'weekly-already-ran'
   // 内部校验没过：不许落成「请稍后重试」——那句话让读者反复点一个不会好的按钮。
   if (reason === 'internal-failure') return 'internal-failure'
   return 'failed'
@@ -74,7 +78,8 @@ export function createAnalysisRequestRunner(deps: Readonly<{
     }
     const published = loaded.entries[0]
     if (published && published.id !== baselineEntryId) {
-      deps.setRequestState('idle')
+      // 成功也必须留一句：折成 `idle` 时提示行不渲染，读者经历的是「转圈消失、什么都没发生」。
+      deps.setRequestState('published')
       return { outcome: 'published' }
     }
     const latest = loaded.attempt
@@ -130,12 +135,13 @@ export function createAnalysisRequestRunner(deps: Readonly<{
    * A refusal (`already-available`, `not-ready`, an IPC error) is reported as `request`; a run
    * that finished without publishing is reported as `run`, so the surface can say which happened.
    */
-  const enqueueRefresh = async (baselineEntryId: string | undefined, eventGroupId?: string): Promise<AnalysisRegenerateResult> => {
+  const enqueueRefresh = async (baselineEntryId: string | undefined, eventGroupId?: string, target?: AnalysisRunTargetKey): Promise<AnalysisRegenerateResult> => {
     deps.setRequestState('loading')
     deps.setRequestFailure(undefined)
     let result: Awaited<ReturnType<MarketAnalysisTimelineClient['requestInitialAnalysis']>>
     try {
-      result = await deps.client.requestInitialAnalysis(undefined, 'refresh', eventGroupId)
+      // 选了哪条链路就带哪一档；不选＝不带模块＝盘口（酉鸡），与加下拉之前逐字一致。
+      result = await deps.client.requestInitialAnalysis(undefined, 'refresh', eventGroupId, target === undefined ? undefined : analysisRunTargetModuleId(target))
     } catch (error) {
       // The service refuses with `analysis-already-available` when a usable analysis already exists —
       // including the run it just finished. That is not a failure to report as "not published".
@@ -177,11 +183,11 @@ export function createAnalysisRequestRunner(deps: Readonly<{
     return result
   }
 
-  const requestRefreshAnalysis = async (): Promise<void> => {
+  const requestRefreshAnalysis = async (target?: AnalysisRunTargetKey): Promise<void> => {
     // The retry after a contract rejection lives in the analysis orchestrator, not here: it must
     // also cover scheduled runs and runs whose panel is closed, and it re-asks against the same
     // frozen snapshot. The poll simply keeps waiting while that second answer is produced.
-    await enqueueRefresh(deps.latestEntryId())
+    await enqueueRefresh(deps.latestEntryId(), undefined, target)
   }
 
   /**

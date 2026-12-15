@@ -21,8 +21,25 @@ export const marketCalendarAnalysisDueStatuses = ['pending', 'queued', 'done', '
 export type MarketCalendarAnalysisDueStatus = typeof marketCalendarAnalysisDueStatuses[number]
 
 /** 跳过理由闭集：只有「窗口过了」与「源关了」两种，其余一律不许写进来。 */
+/**
+ * 额度类拒绝码（2026-12-08 真库：那一场美国贸易账的账本是 `skipped / 额度拒绝`，
+ * 待跑行却停在 `queued`，页面永远显示「排队中」）。
+ *
+ * 这一组**镜像** `analysisBudgetPolicy.reasonCodes` 里的额度码——不 import 那个模块，是为了不让
+ * 日历表反过来依赖分析层（那样一个常量改动会牵出循环）；两份清单对不对得上由用例守。
+ *
+ * 合并窗那一条是「现在太近」，下一拍再来是对的，同样不记成终态（该码已随额度退役）。
+ */
+export const marketCalendarAnalysisBudgetSkipReasons = [] as const
+export type MarketCalendarAnalysisBudgetSkipReason = never
+
 export const marketCalendarAnalysisSkipReasons = ['window-expired', 'source-disabled'] as const
 export type MarketCalendarAnalysisSkipReason = typeof marketCalendarAnalysisSkipReasons[number]
+
+/** 这个理由码是不是「额度类拒绝」：只有这一组记终态，别的跳过理由照旧走原来的判定。 */
+export function isMarketCalendarAnalysisBudgetSkipReason(reason: string): reason is MarketCalendarAnalysisBudgetSkipReason {
+  return (marketCalendarAnalysisBudgetSkipReasons as readonly string[]).includes(reason)
+}
 
 export const marketCalendarAnalysisDuePolicy = Object.freeze({
   /** 首份：发布后多久开跑（+15 分钟）。 */
@@ -45,8 +62,18 @@ const table = 'mi_market_calendar_analysis_due'
 export const marketCalendarAnalysisTriggerBasisKeys = [
   'thresholdPp', 'observedPp', 'thresholdRelativeFraction', 'observedRelativeFraction'
 ] as const
+/**
+ * 触发依据：一组数字（当时用的门槛与读数）+ **是哪个测度**过的线。
+ *
+ * 数字部分保持闭集（`triggerBasisKeys`）；测度是字符串，单独一个键——同一场发布里 COUNT 与 MOM
+ * 的口径完全不同（相对 vs 个百分点），不记是哪一个，事后没人能复核「为什么这场排了」。
+ */
 export type MarketCalendarAnalysisTriggerBasis =
-  Partial<Readonly<Record<typeof marketCalendarAnalysisTriggerBasisKeys[number], number>>>
+  Partial<Readonly<Record<typeof marketCalendarAnalysisTriggerBasisKeys[number], number>>> &
+  Readonly<{ measureMetricKey?: string }>
+
+/** 依据里的测度键（字符串）：不塞进数字闭集，否则「哪一条测度过的线」会被当成未知键拒掉。 */
+const triggerBasisMeasureKey = 'measureMetricKey'
 
 export type MarketCalendarAnalysisDueRow = Readonly<{
   releaseKey: string
@@ -256,8 +283,13 @@ function toRecord(row: Record<string, unknown>): MarketCalendarAnalysisDueRow {
 /** 只接受闭集里的、有限数字；一个字符串进来就是「写了枚举」，当场抛错而不是悄悄丢掉。 */
 function encodeTriggerBasis(basis: MarketCalendarAnalysisTriggerBasis | undefined): string | null {
   if (basis === undefined) return null
-  const entries: Array<[string, number]> = []
+  const entries: Array<[string, string | number]> = []
   for (const [key, value] of Object.entries(basis)) {
+    if (key === triggerBasisMeasureKey) {
+      if (typeof value !== 'string' || value.trim() === '') throw new Error('market-calendar-analysis-trigger-basis:measure-empty')
+      entries.push([key, value])
+      continue
+    }
     if (!marketCalendarAnalysisTriggerBasisKeys.includes(key as never)) {
       throw new Error(`market-calendar-analysis-trigger-basis:unknown-key:${key}`)
     }
@@ -273,9 +305,11 @@ function decodeTriggerBasis(value: unknown): MarketCalendarAnalysisTriggerBasis 
   if (typeof value !== 'string' || value.trim() === '') return undefined
   try {
     const parsed = JSON.parse(value) as Record<string, unknown>
-    const entries = Object.entries(parsed).filter((entry): entry is [string, number] =>
-      marketCalendarAnalysisTriggerBasisKeys.includes(entry[0] as never)
-      && typeof entry[1] === 'number' && Number.isFinite(entry[1]))
+    const entries = Object.entries(parsed).filter((entry): entry is [string, string | number] =>
+      entry[0] === triggerBasisMeasureKey
+        ? typeof entry[1] === 'string' && entry[1].trim() !== ''
+        : marketCalendarAnalysisTriggerBasisKeys.includes(entry[0] as never)
+          && typeof entry[1] === 'number' && Number.isFinite(entry[1]))
     return entries.length === 0 ? undefined : Object.fromEntries(entries)
   } catch { return undefined }
 }

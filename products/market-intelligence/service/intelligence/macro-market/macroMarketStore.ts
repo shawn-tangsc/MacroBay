@@ -57,6 +57,16 @@ export function createMacroMarketStore(filePath: string) {
       .all(seriesId, fromMs, toMs) as { at_ms: number; value: string }[]
     return rows.map(row => ({ atMs: Number(row.at_ms), value: Number(row.value) }))
   }
+  /**
+   * 最近 N 个读数，**新的在前**：日频序列的读者（未羊/寅虎）要的是「最近几天」，不是一个时间窗。
+   * 与 `series()` 分开是因为窗口查询要自己算两端，而「最近 N 条」算错端点就会少一天。
+   */
+  function recent(seriesId: string, limit: number): readonly Readonly<{ atMs: number; value: number; observedAtMs: number }>[] {
+    if (!Number.isSafeInteger(limit) || limit < 1) return []
+    const rows = database.prepare('select at_ms, value, observed_at_ms from macro_market_points where series = ? order by at_ms desc limit ?')
+      .all(seriesId, limit) as { at_ms: number; value: string; observed_at_ms: number }[]
+    return rows.map((row) => ({ atMs: Number(row.at_ms), value: Number(row.value), observedAtMs: Number(row.observed_at_ms) }))
+  }
   function latest(seriesId: string): Readonly<{ atMs: number; value: number }> | undefined {
     const row = database.prepare('select at_ms, value from macro_market_points where series = ? order by at_ms desc limit 1').get(seriesId) as
       { at_ms: number; value: string } | undefined
@@ -139,7 +149,7 @@ export function createMacroMarketStore(filePath: string) {
     return Object.freeze({ thinned, deleted, oldestKeptAtMs: oldest.at_ms ?? null })
   }
 
-  return { append, series, latest, latestAt, earliest, count, note, readNote, retention, close: () => database.close() }
+  return { append, series, recent, latest, latestAt, earliest, count, note, readNote, retention, close: () => database.close() }
 }
 export type MacroMarketStore = ReturnType<typeof createMacroMarketStore>
 

@@ -8,8 +8,12 @@ import { CryptoIntelligenceDashboard } from './CryptoIntelligenceDashboard'
 import { MarketAnalysisDashboardLayout } from './MarketAnalysisDashboardLayout'
 
 /**
- * 「最新 AI 结论」卡上的「开启 AI 分析」：**宿主给了入口就用宿主的**（页面层是打开配置抽屉
- * 「AI 分析」屏），只有单挂组件、没有宿主时才退回本地弹窗。
+ * 「打开 AI 分析设置」这颗入口：**宿主给了入口就用宿主的**（页面层是打开配置抽屉「AI 分析」屏），
+ * 只有单挂组件、没有宿主时才退回本地弹窗。
+ *
+ * 2026-12-15：入口从「最新 AI 结论」卡（`AnalysisDashboardConclusionCard`）挪到**殿块头**的设置钮——
+ * `2be8ecd96` 起抽屉与右栏只渲染殿，结论卡不再渲染（卡上那颗「开启 AI 分析」随之退场）。
+ * 判据本身没变：宿主回调一次、宿主给了入口时本地弹窗**根本不挂载**、没宿主时仍能打开本地弹窗。
  *
  * 用户 2026-11-11 真机：时间轴抽屉点进去是新抽屉，结论卡点进去还是老弹窗——同一屏两个入口只改了
  * 一个（`MarketAnalysisDashboardLayout.tsx:179` 写死了本地弹窗）。
@@ -71,17 +75,19 @@ async function mount(onOpenAnalysisSettings?: () => void): Promise<HTMLElement> 
   return container
 }
 
-function enableButton(container: HTMLElement): HTMLButtonElement | undefined {
+/** 殿块头的设置钮：宽档它是图标钮，名字在 `aria-label` 上。 */
+function settingsButton(container: HTMLElement): HTMLButtonElement | undefined {
+  const label = portal.analysisTimeline.settings
   return [...container.querySelectorAll('button')]
-    .find((button) => button.textContent === portal.analysisTimeline.enableAnalysis)
+    .find((button) => (button.textContent ?? '').trim() === label || button.getAttribute('aria-label') === label)
 }
 
-describe('结论卡「开启 AI 分析」走宿主的入口', () => {
+describe('「打开 AI 分析设置」走宿主的入口', () => {
   it('calls the host callback once and never mounts the local dialog', async () => {
     const onOpen = vi.fn()
     const container = await mount(onOpen)
-    const button = enableButton(container)
-    if (button === undefined) throw new Error(`no button; text=${container.textContent?.slice(0, 400)}`)
+    const button = settingsButton(container)
+    if (button === undefined) throw new Error(`no settings button; text=${container.textContent?.slice(0, 400)}`)
     await act(async () => { button.click() })
     expect(onOpen).toHaveBeenCalledTimes(1)
     // 宿主给了入口 → 本地弹窗**根本不挂载**（不是渲染了但看不见）。
@@ -90,7 +96,7 @@ describe('结论卡「开启 AI 分析」走宿主的入口', () => {
 
   it('still opens the local dialog when no host entry is provided', async () => {
     const container = await mount()
-    const button = enableButton(container)
+    const button = settingsButton(container)
     expect(button).toBeTruthy()
     await act(async () => { button!.click() })
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })

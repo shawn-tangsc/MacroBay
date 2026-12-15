@@ -1,12 +1,26 @@
 import { mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { app, safeStorage } from 'electron'
+import { app, safeStorage, shell } from 'electron'
 import { join } from 'node:path'
 
 import { createElectronSecretVault } from '../../../secrets'
 import { redactText } from '../../../secrets/redaction/redactText'
-import { createAppLog } from '../../../observability/logging/appLog'
+import { createAppLog, type AppLog } from '../../../observability/logging/appLog'
+import { createGuardedOpenExternal } from '../openExternalGuard'
+import { createStartupQuietWindow } from '../../../jobs/runtime/startupQuietWindow'
+import { startWorkResultFallback } from './bypassEmbedWorkFallback'
+import { startMainEventLoopProbe } from '../mainEventLoopLag'
+
+let platformLogRef: AppLog | null = null
+
+/** 取平台日志（由 createPlatformCore 装配时登记）：旁路等切片留具名日志，不各自再开写入器。 */
+export function getPlatformLog(): AppLog {
+  if (platformLogRef === null) throw new Error('platform-log-unavailable')
+  return platformLogRef
+}
 import { registerBootMarkSink } from '../../window/bootMarks'
+import { markRendererFirstFrame, isRendererFirstFrameMessage } from '../../window/rendererFirstFrame'
+import { registerRendererProcessDiagnosticListener } from '../../window/rendererProcessDiagnostics'
 import { createSettingsStore } from '../../../settings/store/settingsStore'
 import { createJsonFileStorage } from '../../../storage/jsonFileStorage'
 import { createDefaultAppSettings } from '../../../settings/schema/appSettings'
@@ -51,8 +65,31 @@ const appLog = createAppLog({
   directory: join(userDataPath, 'logs'),
   redact: (text) => redactText(text).text
 })
+platformLogRef = appLog
+/**
+ * 事件循环迟滞探针（只读诊断）：每 200ms 量一次实际漂移，>50ms 才写一行 `main.event-loop-lag {lagMs}`。
+ * 把「日志空窗 = 有同步长任务」的推断变成可指认的数字；正常零噪音。`MACROBAY_EVENT_LOOP_PROBE=0` 可关。
+ * 入口在装配里起一次（早于首帧，覆盖整段启动），退出时清掉。
+ */
+const stopEventLoopProbe = startMainEventLoopProbe({ log: appLog.log })
+app.once('will-quit', () => { stopEventLoopProbe() })
 // 启动时间线打点（`window/bootMarks.ts`）与其它启动事件同一个日志、同一个时钟。
 registerBootMarkSink((mark, at) => appLog.log('info', 'boot.mark', { mark, at }))
+/**
+ * 启动静默窗（2026-12-09 首页 loading 很久）：首帧之后 10 秒内后台作业不启动。
+ * 首帧之前不关窗——没人等界面，也就没有「后台抢首页 IPC」这回事。
+ */
+const startupQuietWindow = createStartupQuietWindow({
+  onDeferred: (info) => appLog.log('info', 'startup.deferred', info)
+})
+// 首帧从「一行日志」变成「可以等」：渲染层打出 `first-frame` 时唤醒等待者（`waitForRendererFirstFrame`）。
+// 启动早期的长任务（源采集等）挂在它后面，别和首帧抢主线程。判据只看结构化字段。
+registerRendererProcessDiagnosticListener((event) => {
+  if (event.event !== 'console-message') return
+  if (!isRendererFirstFrameMessage(event.message)) return
+  markRendererFirstFrame()
+  startupQuietWindow.arm()
+})
 const settingsStore = createSettingsStore(
   createJsonFileStorage(join(userDataPath, 'platform', 'settings.json'), createDefaultAppSettings()),
   {
@@ -71,7 +108,9 @@ const providerSecretVault = createElectronSecretVault({
 // 代码不再读取、不删除、不改名 —— 原样留在磁盘上作为用户的备份（用户按需自行清理）。
 const providerStore = createProviderStore(
   createProviderSqliteStorage({ path: join(userDataPath, 'platform', 'model-providers.sqlite') }),
-  providerSecretVault
+  providerSecretVault,
+  // 配置变更与内存重读各一行（用户 2026-12-11）：能看出改了哪家、地址是哪个 host，密钥不进日志。
+  { log: (event, fields) => appLog.log('info', event, fields === undefined ? {} : { ...fields }) }
 )
 appLog.log('info', 'app.start', { version: appVersion, platform })
 if (writableTempDirectory.redirected) {
@@ -83,9 +122,25 @@ if (writableTempDirectory.redirected) {
 }
 const rendererProcessLog = createRendererProcessLog(appLog)
 
+/**
+ * 外链的**唯一出口**：每次打开都留一行 `app.open-external`，同一地址 5 秒内只开一次、
+ * 10 分钟最多 3 次（2026-12-09「疯狂跳 Chrome」那次的观测与止血）。
+ */
+const openExternal = createGuardedOpenExternal({
+  log: appLog.log,
+  open: (url) => shell.openExternal(url)
+})
+
+/**
+ * 派活结果兜底（2026-12-10，开关 `MACROBAY_WORK_RESULT_FALLBACK`，**默认 on**，写 `off` 才关）：
+ * 只读打开旁路自己的协调库，找「归档但父活还活着 / 结果行超 30 秒没被读」的单子，
+ * 按名字把结果补投给交办人的**当前**会话。库读不到就跳过本轮，不影响任何别的功能。
+ */
+const stopWorkResultFallback = startWorkResultFallback({ userDataPath, log: (event, fields) => { appLog.log('info', event, fields) } })
+
 /** 主窗持有者：建窗、窗口事件、两个取窗口函数（加载/挂载时机由它自己掌握）。 */
 const mainWindowHost = createMainWindowHost({
-  createWindow: () => createMainWindow(),
+  createWindow: () => createMainWindow({ openExternal: (url) => { void openExternal.open(url, 'main-window') } }),
   loadRenderer: (window) => loadMainWindowRenderer(window),
   logRendererEvent: (event) => rendererProcessLog.write(event),
   getWorkspace: () => getPanelWorkspaceForDisposal()
@@ -95,5 +150,5 @@ const taskIpcScheduleValidationOptions = createTaskIpcScheduleValidationOptions(
   timeZone: () => shellTimeZone.get()
 })
 
-  return { platformDataDirectory, settingsStore, shellTimeZone, providerSecretVault, providerStore, appLog, rendererProcessLog, mainWindowHost, taskIpcScheduleValidationOptions, workspaceTestFixtures, appVersion }
+  return { platformDataDirectory, settingsStore, shellTimeZone, providerSecretVault, providerStore, appLog, rendererProcessLog, openExternal, startupQuietWindow, stopWorkResultFallback, mainWindowHost, taskIpcScheduleValidationOptions, workspaceTestFixtures, appVersion }
 }

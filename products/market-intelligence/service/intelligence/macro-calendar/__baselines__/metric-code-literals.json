@@ -38,7 +38,7 @@
       "why": "标准码表的数据本体（244 行）：键与 code 字段各出现一次，四名里可能带码形串。数据从 .ts 搬进 JSON 后，这里是它唯一的家；2026-11-20 +2：两条退役的 NSA 码 `supersededBy` 原来指向不存在的 `US.CORE_PCE.YOY`/`US.PCE.YOY`，改成真实存在的 active 码 `US.CORE_PCE.SA.YOY`/`US.PCE.SA.YOY`——这两个码是表里已有的字面量，数量涨 2 是因为「指向不存在的码」以前不计入（计数只数表里有的码）"
     },
     "service/intelligence/macro-calendar/marketCalendarCountryCodeTable.json": {
-      "count": 1318,
+      "count": 1316,
       "why": "按国家建出的码空间（642 行）的数据本体：一个码出现 2–3 次（键、code、父子引用）。维护方式是改脚本重跑，不手改这个文件。 2026-11-18：删掉 3 行「其实是事件」的假指标（`FI.CEO`/`NZ.ANDREW_TURNER`/`US.Q3`），计数 −6。 2026-11-19：+4 是四条退役码的 `supersededBy`——退役必须写清「并到哪个码」，那个码逐个出现在这里。"
     },
     "service/intelligence/macro-calendar/marketCalendarCountrySourceMappings-byCountry/au.ts": {
@@ -150,8 +150,8 @@
       "why": "期次推算白名单（只有 3 个初请码允许按发布结构推周次）：写的是码本身，必须在这里；新增要改这份数据并发版过评审。"
     },
     "service/intelligence/macro-calendar/marketCalendarReleaseGroups.ts": {
-      "count": 268,
-      "why": "指标→组/分级/主测度的数据表本身：它就是那张事实表，不是抄件"
+      "count": 278,
+      "why": "指标→组/分级/主测度的数据表本身：它就是那张事实表，不是抄件。278 = 277 + `9bccc8e95` 把 `US.PPI.SA.MOM` 补进二级（与年率同档，用户 2026-12-14 定）——同一个族的一条真实码，不是抄件。"
     },
     "service/intelligence/macro-calendar/marketCalendarZeroXRouterSourceMappings.ts": {
       "count": 139,
@@ -160,6 +160,18 @@
     "service/intelligence/macro-calendar/narwhal-calendar/narwhalSeriesPrimaryMetric.ts": {
       "count": 52,
       "why": "Narwhal 系列 → 主测度码：外部系列名的落地位置"
+    },
+    "contracts/macro/crossAssetEventFamilies.ts": {
+      "count": 38,
+      "why": "跨资产名字带的事件族镜像（显示层）：成员是产品码表那套写法，按族归并同一发布的多个测度。它就是那份显示判断表。"
+    },
+    "service/intelligence/analysis/fixtures/calendar-release-snapshot-2026-12-01.json": {
+      "count": 1,
+      "why": "分析线的日历发布快照夹具（2026-12-01 真库那一期）：夹具必须用真实码，否则测的是假数据。"
+    },
+    "service/intelligence/macro-calendar/marketCalendarSameConceptCodes.ts": {
+      "count": 4,
+      "why": "「同一概念只留一个码」的唯一登记表（用户 / Chief 2026-12-07）：两支未季调身份各一行。码是身份事实，不在这里就得在观测回放入口与一次性迁移脚本里各写一遍（迁移脚本已按它派生）；写明「为什么不合并」比只写一个跳过判据重要"
     }
   }
 }

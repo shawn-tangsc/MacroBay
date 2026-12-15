@@ -18,7 +18,8 @@ import {
 describe('platform notification event declarations', () => {
   it('every platform declaration has an approval of its own', () => {
     const ids = PLATFORM_NOTIFICATION_EVENTS.map((event) => event.id)
-    expect(ids).toHaveLength(14)
+    // 2026-12-15 少一条：额度用尽事件随额度功能整体退役（8b2181361）。
+    expect(ids).toHaveLength(15)
     for (const id of ids) {
       expect(id.startsWith('platform.'), id).toBe(true)
       // 遍历声明去查批准，不数字数：数字对不上时它不再证明任何事（架构师口径）。
@@ -166,17 +167,17 @@ describe('platform notification event declarations', () => {
   })
 
   /**
-   * 每日上限与「每次必回」的豁免（r23 档 0′/1）。
+   * 只剩**时间冷却**这一条抑制（r23 档 0′/1 的当日上限已于 2026-12-13 整条退役）。
    *
-   * 豁免必须靠**声明里没写 `dailyLimit`**拿到，不能靠某个特判分支：特判会在下一次改造里被顺手删掉。
-   * 这里用两条构造声明验证能力本身——真实的三档事件随生产者一起登记，避免「登记了没人发」。
+   * 声明没写 `minimumGapMs` 就什么都不判：这里用两条构造声明验证能力本身——
+   * 真实的三档事件随生产者一起登记，避免「登记了没人发」。
    */
-  it('enforces a declared daily cap and leaves an undeclared one unlimited', () => {
+  it('enforces only a declared time cooldown and leaves an undeclared one unlimited', () => {
     const catalog = createNotificationEventCatalog({
       sources: [{
         productId: 'platform',
         events: [
-          { id: 'platform.capped-probe', titleKey: 'notification.taskFailed.title', reasonKey: 'notification.taskFailed.body', category: 'failure', requiresUserAction: false, requestedDisruptionLevels: [], dedupeUnit: 'occurrence', dedupeKeyTemplate: 'probe:{slot}', dailyLimit: 2, minimumGapMs: 6 * 60 * 60 * 1_000 },
+          { id: 'platform.capped-probe', titleKey: 'notification.taskFailed.title', reasonKey: 'notification.taskFailed.body', category: 'failure', requiresUserAction: false, requestedDisruptionLevels: [], dedupeUnit: 'occurrence', dedupeKeyTemplate: 'probe:{slot}', minimumGapMs: 6 * 60 * 60 * 1_000 },
           { id: 'platform.uncapped-probe', titleKey: 'notification.taskFailed.title', reasonKey: 'notification.taskFailed.body', category: 'failure', requiresUserAction: false, requestedDisruptionLevels: [], dedupeUnit: 'occurrence', dedupeKeyTemplate: 'uncapped:{slot}' }
         ]
       }]
@@ -200,31 +201,26 @@ describe('platform notification event declarations', () => {
         ...(sameEventToday === undefined ? {} : { sameEventToday })
       })
 
-    const third = plan('platform.capped-probe', { slot: 'a' }, { count: 2, lastOccurredAt: null })
-    if (third.kind !== 'rejected') throw new Error('第 3 条应当被当日上限拒')
-    expect(third.outcome.reason).toBe('daily-limit-reached')
-
-    // 冷却：「刚说过」与「说满了」是两个原因，读者该听到的解释不一样。
+    // 冷却：同类上一条刚说过（1 小时前 < 声明的 6 小时），这次要等。
     const gap = plan('platform.capped-probe', { slot: 'a' }, { count: 1, lastOccurredAt: '2026-11-06T11:00:00.000Z' })
     if (gap.kind !== 'rejected') throw new Error('冷却内的提交应当被拒')
     expect(gap.outcome.reason).toBe('minimum-gap-active')
 
-    // 没写上限的事件不判：今天已经发过 5 条，第 6 次仍然要发出去。
+    // 没写冷却的事件不判：今天已经发过 5 条，第 6 次仍然要发出去（也没有任何条数上限）。
     expect(plan('platform.uncapped-probe', { slot: 'b' }, { count: 5, lastOccurredAt: '2026-11-06T11:59:59.000Z' }).kind).toBe('new')
   })
 
   /**
-   * 0′ 的豁免用**真事件**再钉一次（r23 需求验收：当天各档都打满，读者手动点的那次仍要收到）。
+   * 0′ 用**真事件**再钉一次（r23 需求验收：当天各档都打满，读者手动点的那次仍要收到）。
    *
-   * 构造样例只证明「能力是可选字段」，这条证明「那条真的没写上限」——两者缺一，
-   * 明天有人给它「顺手统一」补一个数，前一条照样绿。
+   * 现在它凭空多了一层保护：声明侧**没有任何条数上限**（2026-12-13 退役），
+   * 所以「当天已经发过 5 条」不会也不能再挡第六条。
    */
   it('never caps the manual-failure notice, even after five went out today', () => {
     const catalog = createNotificationEventCatalog({
       sources: [{ productId: 'platform', events: PLATFORM_NOTIFICATION_EVENTS, approval: PLATFORM_NOTIFICATION_APPROVALS }]
     })
     const declaration = PLATFORM_NOTIFICATION_EVENTS.find((event) => event.id === 'platform.analysis.manual-failed')
-    expect(declaration?.dailyLimit).toBeUndefined()
     expect(declaration?.minimumGapMs).toBeUndefined()
 
     const outcome = planNotificationSubmit({

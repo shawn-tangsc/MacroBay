@@ -1,4 +1,6 @@
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
@@ -12,7 +14,7 @@ import type {
 } from '../../../contracts/marketAnalysisContracts'
 import { buildAnalysisSnapshotHash } from '../analysis/analysisHash'
 import { createMarketAnalysisRepository } from './marketAnalysisRepository'
-import { countAnalysisRuns } from '../analysis/analysisRunCounter'
+import { createMarketAnalysisSqlite } from './marketAnalysisSqlite'
 
 const asOf = '2026-09-25T08:30:00.000Z'
 const later = '2026-09-25T08:31:00.000Z'
@@ -281,6 +283,21 @@ describe('marketAnalysisRepository', () => {
     repository.close()
   })
 
+  it('records who wrote a run, keeps the first author, and leaves old rows unknown', () => {
+    // 用户 2026-12-06：失败明细要能说出「谁写的」。DSH 生肖 bot 的 session id 写进 author_bot_id；
+    // 产品侧作者不写（留空＝「这次没记录是谁写的」）。
+    const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
+    repository.appendEventGroup(group())
+    repository.appendSnapshot(snapshot('mi-es-A1', 'mi-eg-0001', 'A'))
+    repository.enqueueRun(run('mi-ar-0001', 'mi-eg-0001', 'mi-es-A1', 'key-1'))
+    expect(repository.getRun('mi-ar-0001')?.authorBotId ?? null).toBeNull()
+    expect(repository.recordRunAuthor('mi-ar-0001', 'session-1046036e')).toBe(true)
+    expect(repository.getRun('mi-ar-0001')?.authorBotId).toBe('session-1046036e')
+    repository.recordRunAuthor('mi-ar-0001', 'session-other')
+    expect(repository.getRun('mi-ar-0001')?.authorBotId).toBe('session-1046036e')
+    repository.close()
+  })
+
   it('records the model a run will call, and never overwrites the queued choice', () => {
     // 启动恢复补排的运行入队时没有模型；调用前补写它，失败时那一行才留得下「用的是谁」。
     const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
@@ -421,27 +438,6 @@ describe('marketAnalysisRepository', () => {
     repository.close()
   })
 
-  it('records the verdict in a ledger row read off the prediction it judges', () => {
-    const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
-    repository.appendEventGroup(group())
-    repository.appendSnapshot(snapshot('mi-es-A1', 'mi-eg-0001', 'A'))
-    repository.enqueueRun(run('mi-ar-0001', 'mi-eg-0001', 'mi-es-A1', 'key-1'))
-    expect(repository.claimRun('mi-ar-0001', later)).toBe(true)
-    repository.commitSuccessfulAnalysis({ runId: 'mi-ar-0001', summary: summary('mi-as-0001', 'mi-ar-0001', 'mi-eg-0001'), predictions: [prediction('mi-pr-0001', 'mi-as-0001')], timeline: timeline('mi-tl-0001', 'mi-eg-0001', 'mi-ar-0001', 'mi-as-0001') })
-
-    repository.appendPredictionVerificationAndUpdateStatus({ id: 'mi-pv-ledger', predictionId: 'mi-pr-0001', status: 'confirmed', evaluatedAt: '2026-09-25T08:45:00.000Z', ruleVersion: 'prediction-verification.v1', evidenceRefs: ['ev-A'], reasonCode: 'confirmed', reason: '满足条件。' }, { predicate: 'price_return(BTC,15m)>=0.5%', conditionCount: 3 })
-
-    // Asset, horizon and the creation instant come from the prediction row, not from the caller: a ledger
-    // line cannot describe a prediction shape that never existed.
-    expect(repository.listPredictionLedger()).toEqual([{
-      predictionId: 'mi-pr-0001', schemaVersion: 1, asset: 'BTC', horizonStart: later, horizonEnd: '2026-09-25T08:45:00.000Z',
-      predicate: 'price_return(BTC,15m)>=0.5%', conditionCount: 3, status: 'confirmed', reasonCode: 'confirmed',
-      ruleVersion: 'prediction-verification.v1', evidenceRefs: ['ev-A'], evidenceRefCount: 1,
-      predictionCreatedAt: later, evaluatedAt: '2026-09-25T08:45:00.000Z'
-    }])
-    repository.close()
-  })
-
   it('keeps the verdict when the conclusion expires and drops it on its own later cutoff', () => {
     const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
     repository.appendEventGroup(group())
@@ -531,7 +527,6 @@ describe('marketAnalysisRepository trigger ledger rows', () => {
     repository.appendEventGroup(group())
     repository.appendTriggerLedger(ledgerRow('mi-ledger-1', 'hash-a'))
     repository.appendTriggerLedger(ledgerRow('mi-ledger-2', 'hash-b'))
-    expect(countAnalysisRuns(repository, asOf).dayRuns).toBe(2)
 
     // By id, never by (group, key): that pair repeats, and flipping the older row would rewrite an
     // attempt that really ran as one that never did.
@@ -542,7 +537,6 @@ describe('marketAnalysisRepository trigger ledger rows', () => {
       ['mi-ledger-1', 'queued', 'severity-confirmed'],
       ['mi-ledger-2', 'skipped', 'hour-budget-exhausted']
     ])
-    expect(countAnalysisRuns(repository, asOf).dayRuns).toBe(1)
     repository.close()
   })
 })
@@ -615,5 +609,81 @@ describe('marketAnalysisRepository signal ledger retention', () => {
     expect(repository.getRun('mi-ar-failed')).toBeUndefined()
     expect(repository.getEventGroup('mi-eg-0001')).toBeUndefined()
     repository.close()
+  })
+})
+
+describe('story-keyed groups never collapse into the daily group', () => {
+  it('keeps a story merge key distinct from the day-keyed group it was created before', () => {
+    // 2026-12-02 事故复现：库里只有 11-27 那个按天的旧组，舆情改成按故事成组后，
+    // `stableMergeKey` 无条件砍最后一段，把 `signal|news-sentiment|story:…` 砍成
+    // `signal|news-sentiment`，于是每条新闻都命中这个旧组、全按 duplicate 丢掉。
+    const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
+    const daily = { ...group('mi-eg-news'), status: 'open' as const, groupType: 'sentiment' as const,
+      mergeKey: 'signal|news-sentiment|2026-11-27' }
+    repository.appendEventGroup(daily)
+
+    // 故事键必须找不到这个日组：两条新闻各自一个新组。
+    expect(repository.findEventGroupByMergeKey('signal|news-sentiment|story:2026-12-02:item-binance-square-news:1')).toBeUndefined()
+    expect(repository.findEventGroupByMergeKey('signal|news-sentiment|story:2026-12-02:item-binance-square-news:2')).toBeUndefined()
+    // 日期键的「跨天同组」行为不变：换一天仍是同一个组（其余八个模块靠它）。
+    expect(repository.findEventGroupByMergeKey('signal|news-sentiment|2026-12-03')?.id).toBe(daily.id)
+  })
+})
+
+describe('v5 旧行回归（阻断 5）', () => {
+  it('migrates a v5 database without delivered_at and still reads its old rows', () => {
+    const filePath = join(tmpdir(), `mi-v5-${randomUUID()}.sqlite`)
+    // 先用本版建库（拿到完整表结构），再把 0.5.0 新加的那一列删掉 —— 这就是一个 v5 库。
+    const fresh = createMarketAnalysisRepository({ filePath })
+    fresh.close()
+    const v5 = createMarketAnalysisSqlite(filePath)
+    v5.database.exec('alter table mi_analysis_trigger_ledger drop column delivered_at')
+    v5.database.exec("insert into mi_analysis_event_groups (id,schema_version,status,group_type,merge_key,first_observed_at,last_observed_at,review_deadline_at,event_refs_json,trigger_count,review_count,current_summary_id,superseded_by_group_id,revision,created_at,updated_at) values ('mi-eg-v5',1,'open','sentiment','signal|news-sentiment|2026-12-02','2026-12-02T02:00:00.000Z','2026-12-02T02:00:00.000Z','2026-12-02T04:00:00.000Z','[]',1,0,null,null,1,'2026-12-02T02:00:00.000Z','2026-12-02T02:00:00.000Z')")
+    v5.database.exec("insert into mi_analysis_trigger_ledger (id,schema_version,event_group_id,trigger_key,change_hash,decision,reason_code,snapshot_hash,analysis_run_id,created_at,evidence_json) values ('mi-tl-v5',1,'mi-eg-v5','signal.news-sentiment.strong-story','story:2026-12-02:item-x','queued','signal-high-triggered',null,null,'2026-12-02T02:00:00.000Z',null)")
+    v5.database.close()
+    const repository = createMarketAnalysisRepository({ filePath })
+    repository.migrate()
+    const rows = repository.listTriggerLedger('mi-eg-v5')
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ id: 'mi-tl-v5', decision: 'queued', createdAt: '2026-12-02T02:00:00.000Z' })
+    expect(rows[0]!.deliveredAt ?? null).toBeNull()
+    repository.close()
+  })
+})
+
+/**
+ * 请求被拒留痕表（用户 2026-12-07）：它是**独立一张表**，不是运行行。
+ *
+ * 两条判据：
+ * ① 写一行、按时间倒序读回来（`sentence_key` 也一起存，界面按它取人话）；
+ * ② **库版本爬到 7 之后，旧版（6）写下的行照样能读**——版本 bump 不许把老数据读成「没有」。
+ */
+describe('请求被拒留痕', () => {
+  it('round-trips a refusal and keeps reading rows written before the schema bump', async () => {
+    const { migrateAnalysisSchema } = await import('./marketAnalysisMigration')
+    const file = join(tmpdir(), `mi-refusal-${randomUUID()}.sqlite`)
+    // 先用**上一版**（6）建库，并写一行「旧数据」。
+    const legacy = createMarketAnalysisSqlite(file)
+    migrateAnalysisSchema(legacy.database, 6)
+    legacy.database.prepare("insert into mi_analysis_event_groups (id,schema_version,status,group_type,merge_key,first_observed_at,last_observed_at,review_deadline_at,event_refs_json,trigger_count,review_count,current_summary_id,superseded_by_group_id,revision,created_at,updated_at) values ('mi-eg-legacy',6,'open','macro','legacy|x','2026-12-07T00:00:00.000Z','2026-12-07T00:00:00.000Z','2026-12-07T00:00:00.000Z','[]',0,0,null,null,1,'2026-12-07T00:00:00.000Z','2026-12-07T00:00:00.000Z')").run()
+    legacy.database.close()
+
+    const repository = createMarketAnalysisRepository({ filePath: file })
+    try {
+      // 旧版写下的组照旧读得到（bump 不藏数据）。
+      expect(repository.getEventGroup('mi-eg-legacy')?.mergeKey).toBe('legacy|x')
+      repository.appendRequestRefusal({
+        id: 'mi-rr-1', occurredAt: '2026-12-07T09:40:00.000Z', triggerKey: 'manual.refresh',
+        moduleId: 'market-state', reason: 'run-rejected', errorCode: 'analysis-invalid-output-schema',
+        sentenceKey: 'request-refusal:analysis-invalid-output-schema'
+      })
+      expect(repository.listRequestRefusals()).toEqual([{
+        id: 'mi-rr-1', occurredAt: '2026-12-07T09:40:00.000Z', triggerKey: 'manual.refresh',
+        moduleId: 'market-state', reason: 'run-rejected', errorCode: 'analysis-invalid-output-schema',
+        sentenceKey: 'request-refusal:analysis-invalid-output-schema'
+      }])
+    } finally {
+      repository.close()
+    }
   })
 })

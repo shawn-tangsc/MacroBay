@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+
+import { ErrorBoundary } from '@platform/ui/components/error-boundary'
 
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 
@@ -7,6 +9,7 @@ import { macroEconomicCalendarClient, marketCalendarClient } from '../../feature
 import { intelligenceSentimentOptionsCardClient } from '../../shared/ipc/intelligenceSentimentOptionsCardClient'
 import { intelligenceFundingRateHistoryClient, intelligenceOpenInterestClient } from '../../features/industry/positioning'
 import { collectCapitalConditionsSources, intelligenceCapitalConditionsClient } from '../../features/industry/capital-conditions'
+import { intelligenceMacroSeriesReadingsClient } from '../../shared/ipc/intelligenceMacroSeriesReadingsClient'
 import { AgentPortal } from './AgentPortal'
 import { useCryptoActivation } from './useCryptoActivation'
 import { marketIntelligenceAgents } from './agentPortalModel'
@@ -46,6 +49,8 @@ const crossAssetClient = createCrossAssetObservationClient()
 const readCalendarCardReaction = createCalendarCardReactionReader(crossAssetClient.query)
 const macroMarketClient = createMacroMarketSnapshotClient()
 const macroRatesClient = createMacroRatesSnapshotClient()
+// 卡底「外部资金条件」的四条日频序列（用户 2026-12-13 方案 C）。
+const leadReadingsClient = intelligenceMacroSeriesReadingsClient
 const dashboardFeedStatusClient = createDashboardFeedStatusClient()
 
 /**
@@ -55,12 +60,30 @@ const dashboardFeedStatusClient = createDashboardFeedStatusClient()
 export default function IntelligencePage(): React.ReactElement {
   return (
     <SampleModeProvider>
-      <IntelligencePageBody />
+      {/*
+        * 一个 hook 抛错不许把整页变白（2026-12-04 真机：`view.groups is not iterable` 让整棵 Body 卸载，
+        * 读者只剩一个加载圈，什么都做不了）。这一层兜住 Body 自身；下面每一块再各自兜一层，
+        * 让「一块坏」只换那一块。
+        */}
+      <ErrorBoundary scope="intelligence-page">
+        <IntelligencePageBody />
+      </ErrorBoundary>
     </SampleModeProvider>
   )
 }
 
 function IntelligencePageBody(): React.ReactElement {
+  /**
+   * 格级启停的读口**必须是一个稳定引用**：`useDashboardCellEnabled` 的 effect 依赖它，而这里原先写的是
+   * 内联对象字面量——每次渲染都是新对象 ⇒ 每次渲染都重跑 effect ⇒ 重读两次 IPC ⇒ 回写 state ⇒ 再渲染。
+   * 一次进入因此要走十几轮，2.8 秒里绝大部分是这个循环（2026-12-07 实测 2840.6ms / 3051ms）。
+   *
+   * 客户端本身就是单例，包一层不改变语义，只是让引用不再随渲染变化。
+   */
+  const cellEnabledIo = useMemo(
+    () => ({ read: () => cellEnabledClient.read(), readSelection: () => cellEnabledClient.readSelection() }),
+    []
+  )
   const language = useShellLanguage()
   const text = productText[language].pages.intelligence.portal
   const sample = useSampleMode()
@@ -127,6 +150,8 @@ function IntelligencePageBody(): React.ReactElement {
    * 多智能体的入口怎么给，再决定是恢复一个入口还是把这一屏下线。别当成无主代码清掉。
    */
   const [activeView, setActiveView] = useState<'portal' | 'dashboard' | 'briefing'>('dashboard')
+  /** 时间轴那一行点进来时要打开的那一期（不指定＝今天那一期）。 */
+  const [briefingInitialEdition, setBriefingInitialEdition] = useState<Readonly<{ editionDate: string; periodId: string }> | undefined>(undefined)
   const sampleAvailable = sample.state.scenarioCount > 0
     && sample.state.unavailableReason !== 'no-scenario'
   const openCryptoPrimary = (): void => {
@@ -176,7 +201,10 @@ function IntelligencePageBody(): React.ReactElement {
    * month of the provider's calendar on every render.
    */
   const readMarketMonth = useCallback(
-    (month: string, asOf: string) => readMonthOnce(marketCalendarClient, { month, locale: language === 'en-US' ? 'en' : 'zh', asOf }),
+    // `options` 只有读者的「重试」会带（`retry: true`）：同一个月的失败在 5 秒窗口内不再重发 IPC，
+    // 但读者按下的重试必须立刻真读（Chief 2026-12-10 止血流）。
+    (month: string, asOf: string, options?: { retry?: boolean }) =>
+      readMonthOnce(marketCalendarClient, { month, locale: language === 'en-US' ? 'en' : 'zh', asOf }, options),
     [language]
   )
   // 图表竖线、曲线标注与抽屉**读同一次月查询**：整页（事件 + 来源状态）一起给，消费方各取所需。
@@ -203,7 +231,9 @@ function IntelligencePageBody(): React.ReactElement {
         />
       ) : null}
       {activeView === 'briefing' ? (
+        <ErrorBoundary scope="intelligence-briefing">
         <DailyBriefingPage
+          {...(briefingInitialEdition === undefined ? {} : { initialEdition: briefingInitialEdition })}
           locale={language}
           text={text.dashboard.dailyBriefing}
           eventTitles={text.analysisWorkspace.readableNames.eventName}
@@ -212,8 +242,11 @@ function IntelligencePageBody(): React.ReactElement {
           onConfigureWebSearch={openWebSearchSettings}
           onOpenSettings={() => openConfigDrawer('briefing')}
         />
+        </ErrorBoundary>
       ) : activeView === 'dashboard' ? (
+        <ErrorBoundary scope="intelligence-dashboard">
         <MarketAnalysisDashboardLayout
+          onOpenDailyBriefing={edition => { setBriefingInitialEdition(edition); setActiveView('briefing') }}
           key={sample.sessionKey}
           onOpenAnalysisSettings={() => openConfigDrawer({ menu: 'analysis' })}
           onOpenSettings={(focus) => openConfigDrawer(sourcesDataRequestFor(focus))}
@@ -241,17 +274,18 @@ function IntelligencePageBody(): React.ReactElement {
         >
         <CryptoIntelligenceDashboard
           /* 格级启停：与抽屉、设置页**同一个单例**（一份存储），页面构造一次往下传。 */
-          cellEnabledIo={{ read: () => cellEnabledClient.read(), readSelection: () => cellEnabledClient.readSelection() }}
+          cellEnabledIo={cellEnabledIo}
           key={sample.sessionKey}
           locale={language}
           briefingEnabled={!sample.state.active}
-          onOpenBriefing={() => setActiveView('briefing')}
+          onOpenBriefing={(edition) => { setBriefingInitialEdition(edition); setActiveView('briefing') }}
           client={macroEconomicCalendarClient}
           sentimentOptionsClient={intelligenceSentimentOptionsCardClient}
           fundingRateClient={intelligenceFundingRateHistoryClient}
           openInterestClient={intelligenceOpenInterestClient}
           divergenceClient={marketDivergenceClient}
           capitalConditionsClient={intelligenceCapitalConditionsClient}
+          leadReadingsClient={leadReadingsClient}
           collectCapitalConditionsSources={collectCapitalConditionsSources}
           crossAssetClient={crossAssetClient}
           macroMarketClient={macroMarketClient}
@@ -277,7 +311,9 @@ function IntelligencePageBody(): React.ReactElement {
           text={text.dashboard}
         />
         </MarketAnalysisDashboardLayout>
+        </ErrorBoundary>
       ) : (
+        <ErrorBoundary scope="intelligence-portal">
         <AgentPortal
           activation={activation}
           agents={marketIntelligenceAgents}
@@ -289,6 +325,7 @@ function IntelligencePageBody(): React.ReactElement {
           sourceCounts={sourceCounts}
           text={text}
         />
+        </ErrorBoundary>
       )}
     </div>
   )

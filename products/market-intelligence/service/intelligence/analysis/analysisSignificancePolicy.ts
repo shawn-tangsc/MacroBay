@@ -39,7 +39,22 @@ export const analysisSignificancePolicy = Object.freeze({
      * 日历读不到、于是先放行一次。与「数据确实变了」的区别就在这里：这条理由说的是
      * 「我们不知道有没有变化」，不是「我们知道变了」。
      */
-    calendarUnavailable: 'calendar-unavailable'
+    calendarUnavailable: 'calendar-unavailable',
+    /**
+     * 周档（技术方案 184 §1.2）：每周一次的环境判断。它**不判显著性**，所以这个码不是在
+     * 「数据变化达门槛」那一刻产生的，而是「这次是周档自己叫的」这件事本身——判据在闸门里，
+     * 登记在 `analysisConclusionPushPolicy.thresholdReasonCodes`（不在那张正向白名单里就永不推送）。
+     */
+    weeklyRegime: 'market-state-weekly',
+    /**
+     * 每日兜底（用户 2026-12-08「宁可每天一条，也不要两天静默」）：22:15Z 那一跳，一天一次。
+     *
+     * 与周档同一个形状：它**不判显著性**（当天有没有变化正是这份分析要回答的），但闸门必须写一行
+     * 带这个码的账本。2026-12-15 用户报「已完成、手机没收到」就是这一行漏了：读不到原因码，判定
+     * 回落到 `signal.<模块>.<规则>` 键形，而 `schedule.macro.daily` 不是那个形状——分析照跑、
+     * 账本正常、手机永远不响且不报错。
+     */
+    dailyMacroFallback: 'macro-daily-fallback'
   })
 })
 
@@ -56,17 +71,9 @@ export type SignificanceDecision = Readonly<{
 export type SignificanceEvaluationInput = Readonly<{
   triggerKey: string
   now: string
-  lastAutoRunAt: string | null
   previousAsOf: string | null
   current: SignificanceBaseline
   previous: ReadonlyMap<PreviousFactKey, string | null> | null
-  hourRuns: number
-  dayRuns: number
-  eventRunsToday: number
-  scheduledRunsToday: number
-  eventRunsThisHour: number
-  calendarRunsToday: number
-  calendarRunsThisHour: number
 }>
 
 export function significanceChangeHash(signals: readonly SignificanceSignal[]): string {
@@ -84,14 +91,7 @@ export function evaluateSignificance(input: SignificanceEvaluationInput): Signif
   // Not a key this gate judges: pass through without deciding or recording, and without a
   // phase — the freeze payload already carries the phase the caller decided.
   if (!isGateEligible(input.triggerKey) && !isScheduledSlotTriggerKey(input.triggerKey)) return decide('queued', null, [])
-  const budget: BudgetDecision = decideBudget({
-    triggerKey: input.triggerKey, now: input.now, lastAutoRunAt: input.lastAutoRunAt,
-    hourRuns: input.hourRuns, dayRuns: input.dayRuns, eventRunsToday: input.eventRunsToday, scheduledRunsToday: input.scheduledRunsToday, eventRunsThisHour: input.eventRunsThisHour, calendarRunsToday: input.calendarRunsToday, calendarRunsThisHour: input.calendarRunsThisHour,
-    // 这条路径只判日历线与时段槽（`signal.*` 在闸门里已单独返回），模块日上限管不到它，
-    // 所以这里给空桶是事实，不是省事。
-    eventRunsTodayByModule: {}
-  })
-  if (budget.decision === 'skipped') return decide('skipped', budget.reasonCode ?? analysisSignificancePolicy.reasonCodes.invalidInput, [], null, significanceChangeHash([]), budget.dailyQuota ?? null)
+  // 额度已整体退役（用户 2026-12-13）：这里不再有日/时额度与合并窗，判据只剩下面这些语义闸。
   const slot = slotForTriggerKey(input.triggerKey)
   if (slot) return decide('queued', sessionSlotReasonCode(slot), [], 'correction', sessionSlotChangeHash(slot, input.now))
   const signals = diffSignificance(input.previous, input.current, input.previousAsOf)

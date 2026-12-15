@@ -82,18 +82,26 @@ export const mapping_US: Readonly<Record<string, Readonly<{ metricKey: string; p
   '4018': { metricKey: 'US.NEW_HOME_SALES_ANNUALIZED.NONE.COUNT', periodRule: 'month' },  // 2 行 · 9月新屋销售总数年化(千户) | 10月新屋销售总数年化(千户)
   '4037': { metricKey: 'US.CONFERENCE_BOARD_LEADING_ECONOMIC.NONE.LEVEL', periodRule: 'month' },  // 3 行 · 8月谘商会领先指标 | 9月谘商会领先指标
   '4240': { metricKey: 'US.FEDERAL_FUNDS_BENCHMARK.NONE.RATE', periodRule: 'month' },  // 2 行 · 联邦基金基准利率 | Federal Funds Benchmark Rate
-  '8657': { metricKey: 'US.RETAIL_SALES.NONE.MOM', periodRule: 'month' },  // 2 行 · 9月零售销售(月率) | 10月零售销售(月率)
+  // 零售销售月率：**映射到标准码**（用户 2026-12-07 拍板）。源给的写法是 `.NONE.MOM`（未季调），
+  // 而日历标准表与分级表用的是 `.SA.MOM`（季调）——两支并存会让同一场发布在页面上出现两个名字，
+  // 其中一支永远没有分级、也没有名字，读者看到的就是一串裸码。
+  '8657': { metricKey: 'US.RETAIL_SALES.SA.MOM', periodRule: 'month' },  // 2 行 · 9月零售销售(月率) | 10月零售销售(月率)
   '8658': { metricKey: 'US.CORE_RETAIL_SALES.NONE.MOM', periodRule: 'month' },  // 2 行 · 9月核心零售销售(月率) | 10月核心零售销售(月率)
   '9277': { metricKey: 'US.NET_LONG_TERM_CAPITAL_INFLOWS.NONE.AMOUNT', periodRule: 'month' },  // 2 行 · 8月长期资本净流入(十亿美元) | 9月长期资本净流入(十亿美元)
   '9279': { metricKey: 'US.NET_FOREIGN_PURCHASES_GOVERNMENT_BONDS.NONE.AMOUNT', periodRule: 'month' },  // 2 行 · 8月外资净买入公债(亿美元) | 9月外资净买入公债(亿美元)
   '9280': { metricKey: 'US.NET_INTERNATIONAL_CAPITAL_INFLOW.NONE.AMOUNT', periodRule: 'month' },  // 2 行 · 8月国际资本净流入(亿美元) | 9月国际资本净流入(亿美元)
   '9283': { metricKey: 'US.NEW_HOUSING_STARTS.NONE.MOM', periodRule: 'month' },  // 2 行 · 9月新屋开工(年化月率) | 10月新屋开工(年化月率)
-  '9291': { metricKey: 'US.NEW_HOME_SALES.NONE.MOM', periodRule: 'month' },  // 2 行 · 9月新屋销售(年化月率) | 10月新屋销售(年化月率)
+  // 源给的是未季调写法（`.NONE.MOM`），但这条序列的数与 `.SA.MOM` **逐期完全一致**（同一个
+  // `source_event_id`）：源只是把测度拼错了，不是另一串数。所以指到标准码，页面不再出现两支身份。
+  '9291': { metricKey: 'US.NEW_HOME_SALES.SA.MOM', periodRule: 'month' },  // 2 行 · 9月新屋销售(年化月率) | 10月新屋销售(年化月率)
   '9299': { metricKey: 'US.NAR_EXISTING_HOME_CONTRACTED_SALES.SA.MOM', periodRule: 'month' },  // 2 行 · 9月NAR季调后成屋签约销售指数(月率) | 10月NAR季调后成屋签约销售指数(月率)
   '9301': { metricKey: 'US.NAR_EXISTING_HOME_SIGNED_SALES.SA.LEVEL', periodRule: 'month' },  // 2 行 · 9月NAR季调后成屋签约销售指数 | 10月NAR季调后成屋签约销售指数
   '9303': { metricKey: 'US.NAR_EXISTING_HOME_SIGNED_SALES.SA.YOY', periodRule: 'month' },  // 2 行 · 9月NAR季调后成屋签约销售指数(年率) | 10月NAR季调后成屋签约销售指数(年率)
   '9304': { metricKey: 'US.CONSUMER_CONFIDENCE.EXPECTATIONS.SA.LEVEL', periodRule: 'current_month' },  // 2 行 · 10月谘商会消费者预期指数 | 11月谘商会消费者预期指数
-  '9305': { metricKey: 'US.CONFERENCE_BOARD_CONSUMER_CONFIDENCE.NONE.LEVEL', periodRule: 'current_month' },  // 2 行 · 10月谘商会消费者信心指数 | 11月谘商会消费者信心指数
+  // 谘商会消费者信心：源给的是 `.CONSUMER_CONFIDENCE` 那个变体，而码表里的标准码是
+  // `US.CONFERENCE_BOARD_CONFIDENCE.NONE.LEVEL`——**同一概念只留一个码**（用户 2026-12-07 拍板，
+  // 与零售销售同一手法：把源 id 指到已有标准码，不为它另开一个身份）。
+  '9305': { metricKey: 'US.CONFERENCE_BOARD_CONFIDENCE.NONE.LEVEL', periodRule: 'current_month' },  // 2 行 · 10月谘商会消费者信心指数 | 11月谘商会消费者信心指数
   '9306': { metricKey: 'US.CONSUMER_CONFIDENCE.CURRENT.SA.LEVEL', periodRule: 'current_month' },  // 2 行 · 10月谘商会消费者现况指数 | 11月谘商会消费者现况指数
   '9308': { metricKey: 'US.CORE_RETAIL_SALES.NONE.AMOUNT', periodRule: 'month' },  // 2 行 · 9月核心零售销售(亿美元) | 10月核心零售销售(亿美元)
   '9309': { metricKey: 'US.ACTUAL_PERSONAL_CONSUMPTION_EXPENDITURE.NONE.MOM', periodRule: 'month' },  // 2 行 · 9月实际个人消费支出(月率) | 10月实际个人消费支出(月率)

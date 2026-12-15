@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { channelAttachmentOnlyTurn } from './channelAttachmentTurnText'
+import { channelAttachmentOnlyTurn, channelTextWithAttachmentsTurn } from './channelAttachmentTurnText'
 
 const image = (overrides: Partial<{ kind: 'image' | 'file'; stableRef: string; name: string | null; mimeType: string; sizeBytes: number | null }> = {}) => ({
   kind: 'image' as const,
@@ -44,9 +44,37 @@ describe('the turn an attachment-only channel message produces', () => {
     const zh = channelAttachmentOnlyTurn('zh-CN', [image()])
     expect(zh.text.startsWith(zh.displayText)).toBe(true)
     expect(zh.text).toContain('qq:file:stable-1')
-    // 要求写在这里（进提示词，不是句式守卫）：只确认收到、说明读不到内容、不许描述或猜测画面。
+    // 要求写在这里（进提示词，不是句式守卫）：用工具按 ref 读；读不了就照实说；不许描述或猜测画面。
     expect(zh.text).toContain('Acknowledge receipt')
-    expect(zh.text).toContain('cannot be read')
+    expect(zh.text).toContain('mcp__macrobay__read_channel_attachment')
     expect(zh.text).toContain('Do not describe or guess')
+  })
+})
+
+/**
+ * 带配文 + 附件（用户 2026-12-14 真机）：读者发「截图 + 一句话」，模型只收到那句话、完全不知道有图。
+ * 口径：气泡里仍是读者那句话（逐字不变），模型那一轮追加附件引用行；没附件时逐字不变。
+ */
+describe('the turn a channel message with text and attachments produces', () => {
+  it('模型那一轮同时含原话与附件引用行（带工具名），气泡仍是原话', () => {
+    const text = '让巳蛇基于目前的戌狗驾驶舱出一个稿子'
+    const turn = channelTextWithAttachmentsTurn('zh-CN', text, [{
+      kind: 'image', stableRef: 'telegram:file:abc', name: 'shot.png', mimeType: 'image/jpeg', sizeBytes: 1, capture: { state: 'stored', fileRef: 'sha256:abc' }
+    }])
+    expect(turn.displayText).toBe(text)
+    expect(turn.text.startsWith(text)).toBe(true)
+    expect(turn.text).toContain('image image/jpeg ref=telegram:file:abc')
+    expect(turn.text).toContain('mcp__macrobay__read_channel_attachment')
+    expect(turn.text).toContain('按 ref 读')
+  })
+
+  it('多张附件逐行列出，同一套 ref 格式', () => {
+    const turn = channelTextWithAttachmentsTurn('en-US', 'look', [
+      { kind: 'image', stableRef: 'telegram:file:a', name: null, mimeType: 'image/png', sizeBytes: 1 },
+      { kind: 'file', stableRef: 'telegram:file:b', name: 'a.pdf', mimeType: 'application/pdf', sizeBytes: 1 }
+    ])
+    expect(turn.text).toContain('ref=telegram:file:a')
+    expect(turn.text).toContain('ref=telegram:file:b')
+    expect(turn.displayText).toBe('look')
   })
 })

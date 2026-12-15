@@ -1,3 +1,6 @@
+import { createSentimentAuxStores } from './newsSentimentAuxStores'
+import { findItemIdByTitleFrom } from './newsSentimentTitleLookup'
+import { deleteBefore } from './newsSentimentDocumentStore'
 import { copyFileSync, existsSync, mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
@@ -5,12 +8,20 @@ import type { DatabaseSync } from 'node:sqlite'
 import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 
 import type {
-  NewsBodyTranslationRecord,
   NewsDocumentRecord,
   NewsSentimentRecord
 } from '../schema/newsSentiment'
-import { NEWS_SENTIMENT_LIMITS, isNewsPolarity, isNewsSymbol } from '../schema/newsSentiment'
-import { toBodyTranslation, toDocument, toSentiment } from './newsSentimentRowMapping'
+import {
+  NEWS_SENTIMENT_LIMITS,
+  NEWS_SENTIMENT_MODEL_FAILURE_CODES,
+  NEWS_SENTIMENT_SCORED_LANGUAGES,
+  isNewsPolarity,
+  isNewsSymbol
+} from '../schema/newsSentiment'
+import { scoringJsonOf, toDocument, toSentiment } from './newsSentimentRowMapping'
+import { dropStrengthNotNull } from './newsSentimentV17Migration'
+import { assertDocument, assertIso, assertSentiment } from './newsSentimentRecordValidation'
+import { CREATE_INDEXES_SQL, CREATE_TABLES_SQL } from './newsSentimentSchemaSql'
 
 export const newsSentimentStoragePolicy = Object.freeze({
   fileName: 'intelligence-news-sentiment.sqlite',
@@ -19,71 +30,34 @@ export const newsSentimentStoragePolicy = Object.freeze({
    *
    * 判断是读者复盘要用的历史（`scored_at <= asOf` 取当天可见的那条），重建不出来——采集能重跑，
    * 但「那天模型怎么判的」重跑不会给出同一份答案。所以：
-   * - **旧版本按列迁移**：v3 补 `entities_json` / `story_key` / `why_text`；最早一版还多一列
+   * - **旧版本按列迁移**：v3 补 `entities_json` / `story_key` / `why_text`；v4 补 `event_kind`
+   *   （闭集事件类别，架构师 2026-12-02 审计阻断 1；旧行 `NULL` 读作 `other`，不重判、不拆散）；
+   *   v5 补 `title` / `source_trust`（按条解读要按条目身份建组、拼身份行，这两项以前只有内存里有；
+   *   旧行 `NULL`＝没记录，不编造）；
+   *   v7 补 `scored_language` / `reason_text` / `reason_state` / `title_translation_state`（四问链路：
+   *   评分那一刻的界面语言快照 + 判定理由 + 各自结局；旧行 `NULL`＝没记录，显示按旧口径回落）；
+   *   同版本补 `confidence_missing`：`confidence` 是 not null 的老列，问不到置信时写 0 并用这一位
+   *   记住「不可得」，读侧交回缺席——不把占位的 0 当成「很不确定」；
+   *   v8 补 `fact_text` / `fact_quotes_json` / `fact_state`（用户 2026-12-09：事实摘取交本机小模型，
+   *   申猴只做判断）；旧行 `NULL`＝没记录，读侧按「没有事实段」处理、下游回退读原文；
+   *   v9 补 `fact_quotes_unverified_json`（引句对不上正文时只记录、不丢输出）与 `audience_tag`
+   *   （「谁最关心」闭集编号，用户 2026-12-09）；v8 的库因为已停在 8，靠这一版补齐。
+   *   v11 补 `deep_read` / `deep_read_reason`（用户 2026-12-10：本地小模型先判「这条值不值得升级给更深一层分析」。
+   *   旧行 `NULL`＝没记录（那时还没有这一问），读侧不把它当成 `no`；
+   *   v10 补 `fact_names_unverified_json`（事实句里在正文找不到原词的名字：只记录、不拦输出）
+   *   与 `audience_raw`（受众那一问的原话；`audience_tag` 只是给读者看的短版，R67 要原文）。
+   *   旧行 `NULL`＝没记录，读侧不拿短版冒充原文、也不把缺这列当成「没有未核名字」。
+   *   最早一版还多一列
    *   `news_document.extraction_version`（not null、无默认），迁移时去掉，否则新写入必失败；
    * - **比当前更新的版本直接拒绝**：列的含义可能已经变了，盲读等于把别人的格式当自己的事实；
    * - **两种情况都不删一行**。推送账本仍独立存放（`intelligence-news-push-ledger.sqlite`），
    *   不随这里的版本走。
    */
-  schemaVersion: 3
+  schemaVersion: 17
 })
-
-/** 表本身与版本无关；列补齐在 `upgradeLegacyShape`，索引要等列补齐之后才能建。 */
-const CREATE_TABLES_SQL = `
-  create table if not exists news_document (
-    item_id text primary key,
-    source_id text not null,
-    url text not null,
-    fetched_at text not null,
-    body_text text,
-    body_chars integer not null,
-    state text not null check (state in ('available','too-short','failed')),
-    failure_code text
-  );
-  create table if not exists news_sentiment (
-    item_id text not null,
-    source_id text not null,
-    published_at text not null,
-    scored_at text not null,
-    polarity text not null check (polarity in ('bullish','bearish','neutral','mixed')),
-    strength integer not null check (strength between 1 and 5),
-    confidence integer not null check (confidence between 0 and 100),
-    symbols_json text not null,
-    reason_code text not null,
-    evidence_quote text,
-    engine text not null check (engine in ('model','rules')),
-    model_ref text,
-    prompt_version text,
-    rule_id text,
-    caveats_json text not null,
-    entities_json text not null default '[]',
-    story_key text,
-    why_text text,
-    primary key (item_id, scored_at)
-  );
-  create table if not exists news_body_translation (
-    item_id text primary key,
-    body_hash text not null,
-    target_locale text not null,
-    state text not null check (state in ('translated','failed')),
-    title_text text,
-    body_text text,
-    provider_id text,
-    model_id text,
-    error_code text,
-    translated_at text not null
-  );
-`
-
-/** 旧版的 `news_sentiment` 没有 `story_key`，所以这一步必须在列补齐之后跑。 */
-const CREATE_INDEXES_SQL = `
-  create index if not exists idx_news_sentiment_published on news_sentiment(published_at);
-  create index if not exists idx_news_sentiment_story on news_sentiment(story_key, published_at);
-`
 
 export type NewsSentimentStore = ReturnType<typeof createNewsSentimentSqliteStore>
 
-const ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
 
 /**
  * 舆情判断与正文的产品自有存储。判断按 `item_id + scored_at` 追加，查询取
@@ -99,6 +73,8 @@ export function createNewsSentimentSqliteStore(filePath: string) {
     // another build's format into our facts. Leave every row for the newer build to read.
     throw new Error(`news-sentiment-storage-version-newer:${storedVersion}`)
   }
+  // 两张附属表（待升级、模型健康）先建：它们的补列在 `upgradeLegacyShape` 里，表得先在。
+  const aux = createSentimentAuxStores(db)
   if (storedVersion < newsSentimentStoragePolicy.schemaVersion) {
     // One transaction: rows stay, only missing columns are added. A failed upgrade rolls the
     // version back together with the DDL, so the next start retries instead of calling the file
@@ -119,23 +95,26 @@ export function createNewsSentimentSqliteStore(filePath: string) {
     db.exec(CREATE_TABLES_SQL)
   }
   db.exec(CREATE_INDEXES_SQL)
-  try { db.exec('alter table news_body_translation add column title_text text') } catch { /* already migrated */ }
 
   return {
+    /** 待升级表（正文缺失 → 升级给申猴）：独立表、独立读写口，见 `newsSentimentEscalationStore`。 */
+    ...aux,
+
     clearAll(): void {
-      db.exec('delete from news_sentiment; delete from news_document; delete from news_body_translation;')
+      // `news_body_translation` 2026-12-06 退役：只停读写，重建也不清它的旧数据。
+      db.exec('delete from news_sentiment; delete from news_document;')
     },
 
     upsertDocument(document: NewsDocumentRecord): void {
       assertDocument(document)
       db.prepare(`
-        insert into news_document (item_id, source_id, url, fetched_at, body_text, body_chars, state, failure_code)
-        values (?, ?, ?, ?, ?, ?, ?, ?)
+        insert into news_document (item_id, source_id, url, fetched_at, body_text, body_chars, state, failure_code, body_source, body_attempts, extract_path)
+        values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         on conflict(item_id) do update set
           source_id=excluded.source_id, url=excluded.url, fetched_at=excluded.fetched_at,
           body_text=excluded.body_text, body_chars=excluded.body_chars,
           state=excluded.state,
-          failure_code=excluded.failure_code
+          failure_code=excluded.failure_code, body_source=excluded.body_source, body_attempts=excluded.body_attempts, extract_path=excluded.extract_path
       `).run(
         document.itemId,
         document.sourceId,
@@ -144,24 +123,11 @@ export function createNewsSentimentSqliteStore(filePath: string) {
         document.bodyText ?? null,
         document.bodyChars,
         document.state,
-        document.failureCode ?? null
+        document.failureCode ?? null,
+        document.bodySource ?? null,
+        document.bodyAttempts ?? null,
+        document.extractPath ?? null
       )
-    },
-
-    getBodyTranslation(itemId: string): NewsBodyTranslationRecord | undefined {
-      const row = db.prepare('select * from news_body_translation where item_id = ?').get(itemId) as Record<string, unknown> | undefined
-      return row ? toBodyTranslation(row) : undefined
-    },
-
-    upsertBodyTranslation(record: NewsBodyTranslationRecord): void {
-      db.prepare(`
-        insert into news_body_translation (item_id, body_hash, target_locale, state, title_text, body_text, provider_id, model_id, error_code, translated_at)
-        values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        on conflict(item_id) do update set
-          body_hash=excluded.body_hash, target_locale=excluded.target_locale, state=excluded.state,
-          title_text=excluded.title_text, body_text=excluded.body_text, provider_id=excluded.provider_id, model_id=excluded.model_id,
-          error_code=excluded.error_code, translated_at=excluded.translated_at
-      `).run(record.itemId, record.bodyHash, record.targetLocale, record.state, record.titleText ?? null, record.bodyText ?? null, record.providerId ?? null, record.modelId ?? null, record.errorCode ?? null, record.translatedAt)
     },
 
     getDocument(itemId: string): NewsDocumentRecord | undefined {
@@ -169,6 +135,18 @@ export function createNewsSentimentSqliteStore(filePath: string) {
         .prepare('select * from news_document where item_id = ?')
         .get(itemId) as Record<string, unknown> | undefined
       return row ? toDocument(row) : undefined
+    },
+
+    /**
+     * 无 id 取素材（2026-12-13 用户与 Chief 定）：按标题+发布时间定位同一条新闻。
+     *
+     * 规则：`title` / `title_zh` **完全相等**，`published_at` 在 `publishedAt ± toleranceMs`
+     * （默认 60 秒）内，只认模型判定行。命中 0 条、或命中多条（同名不同条，分不清是哪一条）
+     * 都返回 `undefined`——**不随便挑一条，也不拿“最近一条”顶替**。
+     */
+    findItemIdByTitle(input: { title: string; publishedAt: string; toleranceMs?: number }): string | undefined {
+      // 判据与封顶都只有一处实现（`newsSentimentTitleLookup`）：新闻读口与发帖链共用。
+      return findItemIdByTitleFrom(db, input)
     },
 
     upsertSentiment(record: NewsSentimentRecord): 'inserted' | 'unchanged' {
@@ -187,16 +165,20 @@ export function createNewsSentimentSqliteStore(filePath: string) {
         insert into news_sentiment (
           item_id, source_id, published_at, scored_at, polarity, strength, confidence,
           symbols_json, reason_code, evidence_quote, engine, model_ref, prompt_version, rule_id, caveats_json,
-          entities_json, story_key, why_text
-        ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          entities_json, story_key, why_text, event_kind, title, source_trust, title_zh,
+          confidence_missing, scored_language, reason_text, reason_state, title_translation_state,
+          fact_text, fact_quotes_json, fact_quotes_unverified_json, fact_names_unverified_json, fact_state,
+          audience_tag, audience_raw, deep_read, deep_read_reason, strength_reason, scoring_json
+        ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
         record.itemId,
         record.sourceId,
         record.publishedAt,
         record.scoredAt,
         record.polarity,
-        record.strength,
-        record.confidence,
+        record.strength ?? null, // strength 停写后落 NULL（列 v17 已可空），不写 0 冒充。
+        // 问不到置信：老列是 not null，写 0 会看起来像「很不确定」，所以另用一位记住「不可得」。
+        record.confidence ?? 0,
         JSON.stringify(record.symbols),
         record.reasonCode,
         record.evidenceQuote ?? null,
@@ -207,7 +189,27 @@ export function createNewsSentimentSqliteStore(filePath: string) {
         JSON.stringify(record.caveats),
         JSON.stringify(record.entities ?? []),
         record.storyKey ?? null,
-        record.why ?? null
+        record.why ?? null,
+        record.eventKind ?? null,
+        record.title ?? null,
+        record.sourceTrust ?? null,
+        record.titleZh ?? null,
+        record.confidence == null ? 1 : 0,
+        record.scoredLanguage ?? null,
+        record.reasonText ?? null,
+        record.reasonState ?? null,
+        record.titleTranslationState ?? null,
+        record.factText ?? null,
+        record.factQuotes === undefined ? null : JSON.stringify(record.factQuotes),
+        record.factQuotesUnverified === undefined ? null : JSON.stringify(record.factQuotesUnverified),
+        record.factNamesUnverified === undefined ? null : JSON.stringify(record.factNamesUnverified),
+        record.factState ?? null,
+        record.audienceTag ?? null,
+        record.audienceRaw ?? null,
+        record.deepRead ?? null,
+        record.deepReadReason ?? null,
+        record.strengthReason ?? null,
+        scoringJsonOf(record)
       )
       return 'inserted'
     },
@@ -216,10 +218,31 @@ export function createNewsSentimentSqliteStore(filePath: string) {
       const row = db
         .prepare(`
           select * from news_sentiment
-          where item_id = ? and scored_at <= ?
+          where item_id = ? and scored_at <= ? and engine = 'model'
           order by scored_at desc limit 1
         `)
         .get(itemId, asOf) as Record<string, unknown> | undefined
+      return row ? toSentiment(row) : undefined
+    },
+
+    /**
+     * 按条目取**最新那条模型判定**，没有上界（殿行用，2026-12-11）。
+     *
+     * 为什么不复用 `getLatestSentiment(itemId, asOf)`：那个口要一个 `asOf`，而殿行是在运行
+     * 结束那一刻写的，手里没有「这条新闻的判定时刻」——让写点自己造一个 `asOf` 就是第二份
+     * 真相（拿发布时刻会读空，拿当前时刻是猜）。这里取 `scored_at` 最新，语义就是「这条新闻
+     * 现在显示的那份判定」，与列表页一致。
+     *
+     * `engine = 'model'`：规则兜底行是历史脏数据，优先级低于模型判定（2026-12-07 事故）。
+     */
+    getNewestSentiment(itemId: string): NewsSentimentRecord | undefined {
+      const row = db
+        .prepare(`
+          select * from news_sentiment
+          where item_id = ? and engine = 'model'
+          order by scored_at desc limit 1
+        `)
+        .get(itemId) as Record<string, unknown> | undefined
       return row ? toSentiment(row) : undefined
     },
 
@@ -247,8 +270,14 @@ export function createNewsSentimentSqliteStore(filePath: string) {
       if (key.length === 0) return undefined
       const row = db
         .prepare(`
-          select * from news_sentiment
-          where story_key = ? and published_at <= ?
+          select * from (
+            select s.*, row_number() over (
+              partition by item_id order by scored_at desc
+            ) as rn
+            from news_sentiment s
+            where story_key = ? and published_at <= ? and s.engine = 'model'
+          )
+          where rn = 1
           order by published_at desc, scored_at desc limit 1
         `)
         .get(key, asOf) as Record<string, unknown> | undefined
@@ -257,17 +286,19 @@ export function createNewsSentimentSqliteStore(filePath: string) {
 
     listLatestSentiment(input: { from: string; to: string; limit?: number }): NewsSentimentRecord[] {
       const limit = Math.max(1, Math.min(input.limit ?? 500, 500))
+      // 同一条历史脏数据可能同时有 model 与 rules 两行：**按优先级取 model**，
+      // 不是「谁后写谁赢」（2026-12-07 规则覆盖模型判定的事故）。
       const rows = db
         .prepare(`
-          select s.* from news_sentiment s
-          join (
-            select item_id, max(scored_at) as scored_at
-            from news_sentiment
-            where scored_at <= ?
-            group by item_id
-          ) latest on latest.item_id = s.item_id and latest.scored_at = s.scored_at
-          where s.published_at >= ? and s.published_at <= ?
-          order by s.published_at desc
+          select * from (
+            select s.*, row_number() over (
+              partition by item_id order by scored_at desc
+            ) as rn
+            from news_sentiment s
+            where s.scored_at <= ? and s.engine = 'model'
+          )
+          where rn = 1 and published_at >= ? and published_at <= ?
+          order by published_at desc
           limit ?
         `)
         .all(input.to, input.from, input.to, limit) as Array<Record<string, unknown>>
@@ -297,43 +328,6 @@ export function createNewsSentimentSqliteStore(filePath: string) {
   }
 }
 
-/**
- * `delete … limit` needs a SQLite build flag this runtime does not guarantee, so the keys are chosen
- * first and removed by primary rowid inside one transaction: a crash mid-pass leaves the rows, not a
- * half-deleted window.
- */
-function deleteBefore(
-  db: DatabaseSync,
-  table: 'news_document' | 'news_sentiment',
-  column: 'fetched_at' | 'scored_at',
-  cutoff: string,
-  limit: number
-): number {
-  if (limit <= 0) return 0
-  const keys = db
-    .prepare(`select rowid as row_id from ${table} where ${column} < ? limit ?`)
-    .all(cutoff, limit) as Array<{ row_id: number }>
-  if (keys.length === 0) return 0
-  const remove = db.prepare(`delete from ${table} where rowid = ?`)
-  db.exec('begin')
-  try {
-    for (const key of keys) remove.run(key.row_id)
-    db.exec('commit')
-  } catch (error) {
-    db.exec('rollback')
-    throw error
-  }
-  return keys.length
-}
-
-/**
- * 打开舆情库。**打不开不是「没有数据」**：原实现在这里删掉库文件再重建，一次文件锁、权限
- * 或损坏就把整库历史静默清空（0.4.2 存储审计 #1）。现在只报错，由上层把舆情降级为不可用。
- *
- * 只有认出「这文件已经不是一个 SQLite 库」时才先留一份 `.corrupt-*` 现场；留档失败同样拒绝
- * 继续——宁可这次打不开，也不拿一个空库顶替读者的历史。重建只走显式入口
- * `rebuildNewsSentiment`，这里绝不自动重建。
- */
 export function openNewsSentimentDatabase(
   filePath: string,
   open: (path: string) => DatabaseSync = openSqliteDatabase
@@ -341,8 +335,11 @@ export function openNewsSentimentDatabase(
   try {
     return open(filePath)
   } catch (error) {
+    // 损坏与「打不开」是两件事：前者现场已备份、要重建；后者重试可能就好。码必须传出去，
+    // 不然界面只能合成一句「暂时不可用」，而版本比当前新那一类重试永远好不了。
     if (filePath !== ':memory:' && isCorruptDatabaseError(error)) {
       quarantineCorruptDatabase(filePath)
+      throw new Error('news-sentiment-storage-corrupt', { cause: error })
     }
     throw new Error('news-sentiment-storage-unavailable', { cause: error })
   }
@@ -377,6 +374,49 @@ function upgradeLegacyShape(db: DatabaseSync): void {
   addColumnIfMissing(db, 'news_sentiment', 'entities_json', "text not null default '[]'")
   addColumnIfMissing(db, 'news_sentiment', 'story_key', 'text')
   addColumnIfMissing(db, 'news_sentiment', 'why_text', 'text')
+  // v4：闭集事件类别。旧行留 `NULL`——读侧当 `other`，只按实体连边，不让一次迁移重判历史。
+  addColumnIfMissing(db, 'news_sentiment', 'event_kind', 'text')
+  // v5：标题与来源信任度。按条解读要按条目身份建组、拼身份行；旧行留 `NULL`＝「没记录」，
+  // 读侧按「读不到」处理，**不编造**一个空标题（那是把没有写成有）。
+  addColumnIfMissing(db, 'news_sentiment', 'title', 'text')
+  addColumnIfMissing(db, 'news_sentiment', 'source_trust', 'text')
+  // v6：评分同一次调用顺带产出的中文标题（2026-12-07）。旧行留 NULL＝「没有译文」，
+  // 读侧回落原文；不回溯重译、不让一次迁移改写历史判定。
+  addColumnIfMissing(db, 'news_sentiment', 'title_zh', 'text')
+  // v7：四问链路的记录列。`confidence_missing` 必须有默认值——老库里这一位的含义是「有置信」。
+  addColumnIfMissing(db, 'news_sentiment', 'confidence_missing', 'integer not null default 0')
+  addColumnIfMissing(db, 'news_sentiment', 'scored_language', 'text')
+  addColumnIfMissing(db, 'news_document', 'body_source', 'text')
+  addColumnIfMissing(db, 'news_document', 'body_attempts', 'integer')
+  addColumnIfMissing(db, 'news_document', 'extract_path', 'text')
+  addColumnIfMissing(db, 'news_sentiment', 'reason_text', 'text')
+  addColumnIfMissing(db, 'news_sentiment', 'reason_state', 'text')
+  addColumnIfMissing(db, 'news_sentiment', 'title_translation_state', 'text')
+  // v8：事实段（抽取，不是判断）。旧行没有这三列＝没有事实段，读侧回退读原文。
+  addColumnIfMissing(db, 'news_sentiment', 'fact_text', 'text')
+  addColumnIfMissing(db, 'news_sentiment', 'fact_quotes_json', 'text')
+  // v9：v8 库里没有这一列（上一版是在 v8 内追加的），这里补上；同版加受众标签。
+  addColumnIfMissing(db, 'news_sentiment', 'fact_quotes_unverified_json', 'text')
+  addColumnIfMissing(db, 'news_sentiment', 'audience_tag', 'text')
+  // v10：事实句里未核的名字 + 受众原话。旧行 NULL＝没记录（不是「核过没问题」）。
+  addColumnIfMissing(db, 'news_sentiment', 'fact_names_unverified_json', 'text')
+  addColumnIfMissing(db, 'news_sentiment', 'audience_raw', 'text')
+  addColumnIfMissing(db, 'news_sentiment', 'fact_state', 'text')
+  // v11：深读闸的结论与一句理由。旧行 NULL＝没记录。
+  // v13：待升级行补发布时间（时新窗要用；旧行 NULL＝不知道，不拿升级时刻冲当）。
+  addColumnIfMissing(db, 'news_sentiment_escalation', 'published_at', 'text')
+  // v14：模型暂停的原因（自己关了 vs 模型不可用）。旧行 NULL＝不知道。
+  addColumnIfMissing(db, 'news_sentiment_model_health', 'cause', 'text')
+  // v15：强度依据（只对要推送的条目问）。旧行 NULL＝没记录。
+  addColumnIfMissing(db, 'news_sentiment', 'strength_reason', 'text')
+  // v16：标签/量级附加信息。**必须与库同步进 HEAD**——跑了又撤会让存储 fail-closed。旧行 NULL＝没记录。
+  addColumnIfMissing(db, 'news_sentiment', 'scoring_json', 'text')
+  // v17：`strength` 改可空（量级改成 GDELT 三字段后这一位不再由评分写）。
+  // SQLite 不能 ALTER 掉 NOT NULL，只能重建表：同事务、按原列序整行搬、不删任何行；
+  // 迁移中途失败就整笔回滚，下一轮重试（幂等：只在仍是 NOT NULL 时做）。
+  dropStrengthNotNull(db)
+  addColumnIfMissing(db, 'news_sentiment', 'deep_read', 'text')
+  addColumnIfMissing(db, 'news_sentiment', 'deep_read_reason', 'text')
   // The earliest shape carried `news_document.extraction_version` as `not null` with no default.
   // Today's writes do not supply it, so the column has to go before the first document insert —
   // otherwise an upgraded file accepts reads and rejects every new body.
@@ -388,44 +428,4 @@ function upgradeLegacyShape(db: DatabaseSync): void {
 function addColumnIfMissing(db: DatabaseSync, table: string, column: string, declaration: string): void {
   if (hasColumn(db, table, column)) return
   db.exec(`alter table ${table} add column ${column} ${declaration}`)
-}
-
-function assertDocument(document: NewsDocumentRecord): void {
-  if (!document.itemId.trim() || !document.sourceId.trim()) throw new Error('invalid-news-document')
-  if (document.state !== 'failed' && !document.url.trim()) throw new Error('invalid-news-document')
-  assertIso(document.fetchedAt)
-  if (!Number.isSafeInteger(document.bodyChars) || document.bodyChars < 0) throw new Error('invalid-news-document')
-  if (!['available', 'too-short', 'failed'].includes(document.state)) throw new Error('invalid-news-document')
-}
-
-function assertSentiment(record: NewsSentimentRecord): void {
-  if (!record.itemId.trim() || !record.sourceId.trim()) throw new Error('invalid-news-sentiment')
-  assertIso(record.publishedAt)
-  assertIso(record.scoredAt)
-  if (!isNewsPolarity(record.polarity)) throw new Error('invalid-news-sentiment')
-  if (!Number.isInteger(record.strength) || record.strength < 1 || record.strength > 5) {
-    throw new Error('invalid-news-sentiment')
-  }
-  if (!Number.isInteger(record.confidence) || record.confidence < 0 || record.confidence > 100) {
-    throw new Error('invalid-news-sentiment')
-  }
-  if (record.symbols.some((symbol) => !isNewsSymbol(symbol))) throw new Error('invalid-news-sentiment')
-  if (record.engine !== 'model' && record.engine !== 'rules') throw new Error('invalid-news-sentiment')
-  for (const entity of record.entities ?? []) {
-    if (!entity.name.trim()) throw new Error('invalid-news-sentiment')
-    if (!['person', 'org', 'bill', 'asset', 'event'].includes(entity.kind)) throw new Error('invalid-news-sentiment')
-  }
-  // 键的形状由 `storyKeyOf` 独占；写进来的东西不符合这个形状，就是有人绕过了合成函数。
-  if (record.storyKey !== undefined && !/^story:\d{4}-\d{2}-\d{2}:.+$/.test(record.storyKey)) {
-    throw new Error('invalid-news-sentiment')
-  }
-  if (record.why !== undefined && (record.why.trim().length === 0 || record.why.length > NEWS_SENTIMENT_LIMITS.whyChars)) {
-    throw new Error('invalid-news-sentiment')
-  }
-}
-
-function assertIso(value: string): void {
-  if (!ISO_RE.test(value) || !Number.isFinite(Date.parse(value)) || new Date(value).toISOString() !== value) {
-    throw new Error('invalid-timestamp')
-  }
 }

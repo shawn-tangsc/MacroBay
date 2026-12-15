@@ -43,17 +43,9 @@ export type NotificationSubmitRejectionReason =
          */
         | 'stale-signal-dedupe-vars'
         /**
-         * 当日同类通知到了声明里的 `dailyLimit`（按 **UTC 自然日**算）。
-         *
-         * 单列一个原因，是为了让「今天为什么没提醒我」答得出话：没有这个码，被压掉的那条
-         * 在记录里什么都不留，读者和排障两边都只能看到「没发生」。
-         */
-        | 'daily-limit-reached'
-        /**
          * 声明了 `minimumGapMs`，同类上一条还在冷却里。
          *
-         * 与 `daily-limit-reached` 分开，是因为两者该给的解释不同：一个是「今天说满了」，
-         * 一个是「刚说过，等一下再说」。
+         * 这是**时间冷却**，不是条数额度：声明没写就什么都不判。
          */
         | 'minimum-gap-active'
         /**
@@ -94,12 +86,12 @@ export type NotificationSubmitRejection = {
 /**
  * 被拒留痕的级别：**按「谁的问题」分档，不按严重程度**（Chief 2026-11-08 定）。
  *
- * 读者侧的正常抑制——今天说满了（`daily-limit-reached`）、刚说过还在冷却（`minimum-gap-active`）——
- * 是系统按读者自己声明的上限在正常工作，记 `info`；把它记成 `error` 会让真故障淹在狼来了里。
+ * 读者侧的正常抑制——刚说过还在冷却（`minimum-gap-active`）——是系统按读者自己声明的时间间隔
+ * 在正常工作，记 `info`；把它记成 `error` 会让真故障淹在狼来了里。
  * 其余全部是**契约被写错**（未知事件、缺动作、成品不全、键或严重度非法……）正常永远不该出现，记 `error`。
  * 缺省朝 `error` 倒：新增一个拒绝码忘了分档时宁可吵一次，也不要静默吞掉。
  */
 export function rejectionTraceLevel(reason: NotificationSubmitRejectionReason): 'info' | 'error' {
-  return reason === 'daily-limit-reached' || reason === 'minimum-gap-active' ? 'info' : 'error'
+  return reason === 'minimum-gap-active' ? 'info' : 'error'
 }
 

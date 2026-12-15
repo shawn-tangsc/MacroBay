@@ -329,8 +329,10 @@ export type BriefingNewsItem = Readonly<{
   sourceName: string
   publishedAt: string
   polarity: BriefingNewsPolarity
-  strength: number
-  confidence: number
+  /** 2026-12-13 起评分链停写 strength：新档缺席；旧档照旧有值，消费方缺席时不据此排除。 */
+  strength?: number
+  /** 置信 0–100；**可缺席**（2026-12-08 四问链路不问置信）：缺席＝不可得，不是 0 分。 */
+  confidence?: number
   symbols: readonly ('BTC' | 'ETH')[]
   why?: string
   /** AI visibility decision; absent means shown for older editions. */

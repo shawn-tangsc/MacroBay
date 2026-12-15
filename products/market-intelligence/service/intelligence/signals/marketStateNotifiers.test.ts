@@ -3,19 +3,21 @@ import { describe, expect, it, vi } from 'vitest'
 import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
 import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS as EVENT_IDS } from '../../../contracts/notificationEventKeys'
+import { marketIntelligenceAgents } from '../../../contracts/productAgents'
 import type { MarketStateLegChange } from './marketStateLegRecovery'
-import type { RelativeStrengthCrossover } from './marketStateRelativeStrength'
 import {
   buildLegStatusRequest,
-  buildRotationRequest,
   legStatusNotifications,
+  MARKET_STATE_NOTIFICATION_AGENT_ID,
   notifyMarketStateLegStatuses,
-  rotationNotifications,
   produceMarketStateNotifications
 } from './marketStateNotifiers'
 
 /**
- * 市场状态两条通知的生产者：**接在判据的产出口，不重算阈值**。
+ * 市场状态通知的生产者：**接在判据的产出口，不重算阈值**。
+ *
+ * 「相对强弱换人」的手机推送已删除（用户 2026-12-13）：那条只保留图上的交叉标记，
+ * 所以这里不再有 rotation 那一组用例——判据与门槛留在 `marketStateRelativeStrength` 自己的用例里。
  *
  * 用例守四件事：
  *
@@ -40,19 +42,6 @@ function change(overrides: Partial<MarketStateLegChange> = {}): MarketStateLegCh
   })
 }
 
-function crossover(overrides: Partial<RelativeStrengthCrossover> = {}): RelativeStrengthCrossover {
-  return Object.freeze({
-    a: 'btc' as const,
-    b: 'gold' as const,
-    previousAhead: 'gold' as const,
-    currentAhead: 'btc' as const,
-    reason: 'leader-change' as const,
-    returns: Object.freeze({ btc: 1.5, gold: 0.9 }),
-    observedAt: BUCKET,
-    dedupeKey: `btc-gold@${BUCKET}`,
-    ...overrides
-  })
-}
 
 describe('leg status notifications', () => {
   it('turns the two kinds of missing leg into their own variants, and recovery into its own', () => {
@@ -96,70 +85,85 @@ describe('leg status notifications', () => {
   })
 })
 
-describe('relative-strength rotation notifications', () => {
-  it('carries the pair, the tick and the two returns the judgment used', () => {
-    const [notification] = rotationNotifications([crossover()])
-    const request = buildRotationRequest(notification!)!
-    expect(request.eventTypeId).toBe(EVENT_IDS.marketStateRelativeStrength)
-    expect(request.dedupeVars).toEqual({
-      builder: 'template',
-      vars: { a: 'BTC', b: 'XAU', bucket: BUCKET }
-    })
-    expect(request.bodyVariant).toBe('leaderChange')
-    expect(request.bodyParams).toEqual({ current: 'BTC', previous: 'XAU', currentReturn: '1.50', previousReturn: '0.90' })
-  })
-
-  it('separates the BTC-ETH rotation from a leader change', () => {
-    const [notification] = rotationNotifications([crossover({
-      a: 'btc', b: 'eth', reason: 'btc-eth', previousAhead: 'eth', currentAhead: 'btc',
-      returns: { btc: 1.0, eth: 0.4 }
-    })])
-    expect(buildRotationRequest(notification!)!.bodyVariant).toBe('btcEth')
-  })
-
-  it('refuses to build a body it cannot state honestly', () => {
-    // 判据没给全两个收益：正文里那两个数就没有出处，不发。
-    const [notification] = rotationNotifications([crossover({ returns: { btc: 1.5 } })])
-    expect(buildRotationRequest(notification!)).toBeUndefined()
-  })
-})
-
 /** 提交口的类型就是契约那个类型：用 `vi.fn` 的泛型钉住，别让用例自己编一个形状。 */
 const submitMock = () => vi.fn<(request: NotificationSubmitRequest) => Promise<NotificationSubmitOutcome>>(
   async () => ({ kind: 'accepted', recordId: 'notification-1', levels: ['center'], suppressedLevels: [] })
 )
 
 describe('produceMarketStateNotifications (产出口那一次 submit)', () => {
-  it('submits every leg change and every rotation from one call', async () => {
+  it('submits the leg changes from one call — and nothing else', async () => {
     const submit = submitMock()
     const outcome = await produceMarketStateNotifications({
       submit,
-      legChanges: [change({ leg: 'btc', kind: 'lost', reason: 'gap' })],
-      crossings: [crossover()]
+      legChanges: [change({ leg: 'btc', kind: 'lost', reason: 'gap' })]
     })
-    expect(outcome).toEqual({ legStatuses: 1, rotations: 1 })
-    // 去重变量是联合类型：只有模板那一支带 `vars`，这里按它取。
-    const keys = submit.mock.calls.map(call => {
-      const vars = call[0].dedupeVars
-      return JSON.stringify('vars' in vars ? vars.vars : {})
-    })
-    expect(keys).toContain(JSON.stringify({ leg: 'BTC', variant: 'legGap', sinceBucket: BUCKET }))
-    expect(keys).toContain(JSON.stringify({ a: 'BTC', b: 'XAU', bucket: BUCKET }))
+    expect(outcome).toEqual({ legStatuses: 1 })
+    // 相对强弱换人不再从这条相位出去（用户 2026-12-13）：提交的只有腿状态那一条。
+    expect(submit).toHaveBeenCalledTimes(1)
+    expect(submit.mock.calls[0]![0].eventTypeId).toBe(EVENT_IDS.marketStateLegStatus)
+    const vars = submit.mock.calls[0]![0].dedupeVars
+    expect(JSON.stringify('vars' in vars ? vars.vars : {})).toBe(JSON.stringify({ leg: 'BTC', variant: 'legGap', sinceBucket: BUCKET }))
   })
 
   it('submits the same batch only once when it is fed twice', async () => {
     const submit = submitMock()
     const seen = new Map<string, number>()
-    const batch = { submit, seen, legChanges: [change()], crossings: [crossover()] }
+    const batch = { submit, seen, legChanges: [change()] }
     await produceMarketStateNotifications(batch)
     await produceMarketStateNotifications(batch)
-    expect(submit).toHaveBeenCalledTimes(2)
+    expect(submit).toHaveBeenCalledTimes(1)
   })
 
   it('says nothing when the judgment produced nothing', async () => {
     const submit = submitMock()
-    await expect(produceMarketStateNotifications({ submit, legChanges: [], crossings: [] }))
-      .resolves.toEqual({ legStatuses: 0, rotations: 0 })
+    await expect(produceMarketStateNotifications({ submit, legChanges: [] }))
+      .resolves.toEqual({ legStatuses: 0 })
     expect(submit).not.toHaveBeenCalled()
+  })
+})
+
+/**
+ * 产出角色（用户 2026-12-06）：手机上回复一条推送再提问，问题要落回发这条推送的角色。
+ *
+ * 三条判据都钉在**提交那一刻的实参**上，不钉常量本身：常量对、请求里没带，等于没做。
+ */
+describe('who produced these notifications', () => {
+  it('carries the market-state role on the push, so a reply lands back on it', async () => {
+    const submit = submitMock()
+    await produceMarketStateNotifications({
+      submit, legChanges: [change({ leg: 'btc', kind: 'lost', reason: 'gap' })]
+    })
+    expect(submit).toHaveBeenCalledTimes(1)
+    const eventIds = submit.mock.calls.map(call => call[0].eventTypeId)
+    expect(eventIds).toEqual([EVENT_IDS.marketStateLegStatus])
+    for (const [request] of submit.mock.calls) {
+      expect(request.sourceAgentId, request.eventTypeId).toBe(MARKET_STATE_NOTIFICATION_AGENT_ID)
+    }
+  })
+
+  it('names a role from the product manifest — not a Chinese title, not the default agent', () => {
+    // 角色键必须能在清单 `agents[]` 里查到：手写一个不存在的 id，平台只会把回复落回默认角色。
+    const registered = marketIntelligenceAgents.map(agent => agent.id)
+    expect(registered).toContain(MARKET_STATE_NOTIFICATION_AGENT_ID)
+    // 中文标题不是身份：键里不许出现空格与汉字（否则就是把显示文案当 id 用）。
+    expect(MARKET_STATE_NOTIFICATION_AGENT_ID).toMatch(/^[a-z0-9][a-z0-9-]*$/u)
+    // 默认角色是数字货币市场解读员；市场状态的通知不能记成它，否则回复会落到另一个角色上。
+    const fallback = marketIntelligenceAgents.find(agent => agent.isDefault === true)?.id
+    expect(fallback).toBeDefined()
+    expect(MARKET_STATE_NOTIFICATION_AGENT_ID).not.toBe(fallback)
+  })
+
+  it('still submits when a caller deliberately leaves the field out — absence is allowed', async () => {
+    // 字段是可选的（通道线 522e95da6）：不传就不记，不许因为缺字段让通知发不出去。
+    const submit = submitMock()
+    const { sourceAgentId: _omitted, ...withoutRole } = buildLegStatusRequest(legStatusNotifications({
+      changes: [change()]
+    })[0]!)
+    void _omitted
+    await notifyMarketStateLegStatuses(submit, [legStatusNotifications({ changes: [change()] })[0]!])
+    expect(submit).toHaveBeenCalledTimes(1)
+    // 同一个提交口喂一条不带角色的请求，照样被接住（这条钉的是「缺字段不失败」）。
+    await submit(withoutRole as NotificationSubmitRequest)
+    expect(submit).toHaveBeenCalledTimes(2)
   })
 })

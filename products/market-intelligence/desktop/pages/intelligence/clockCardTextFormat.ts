@@ -7,3 +7,21 @@
 export function shortMonthDay(date: string): string {
   return date.length >= 10 ? `${date.slice(5, 7)}–${date.slice(8, 10)}` : date
 }
+
+/**
+ * **进卡面的文本一律先过这里**（用户 2026-12-04 真机事故：中心渲染出 `共识 [object Object]`）。
+ *
+ * 值可能是三种形状：已格式化的字符串、`{ displayValue }` 这种契约值、或者别的对象。
+ * 只认前两种；认不出就返回 `undefined`（那一行不画），**绝不 `String(对象)`**——
+ * 把对象打印到界面上是最糟的降级：读者看到的是 `[object Object]`，我们还以为显示了。
+ */
+export function displayText(value: unknown): string | undefined {
+  if (typeof value === 'string') return value === '' ? undefined : value
+  if (typeof value === 'number') return Number.isFinite(value) ? String(value) : undefined
+  if (typeof value === 'object' && value !== null) {
+    const inner = (value as { displayValue?: unknown }).displayValue
+    if (typeof inner === 'string') return inner === '' ? undefined : inner
+    if (typeof inner === 'number') return Number.isFinite(inner) ? String(inner) : undefined
+  }
+  return undefined
+}

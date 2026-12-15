@@ -1,0 +1,715 @@
+/*
+ * 合约驾驶舱抽屉（2026-12-08 阶段 1：壳）。
+ *
+ * 宽度由实例给（`widthPx=800` → `--mi-drawer-width`），壳的默认 520 不动。
+ * 正文在第 3 阶段填：关键数字条 + 三张放大图 + 口径与来源。
+ */
+.mi-cockpit-drawer__body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+  min-height: 0;
+}
+
+/*
+ * **嵌在分析抽屉里时不许再叠加一层 16px**（用户 2026-12-09 真机指着两层 div 发火）：
+ * 外层 `.mi-analysis-drawer__body` 已经给了 16，内层再来一次就成了 32，正文被挤窄一圈。
+ * 只在内层被外层包住时清零；独立打开（不嵌）时仍保留自己的 16，所以下面这条是后代选择器而不是改上面那条。
+ */
+.mi-analysis-drawer__body .mi-cockpit-drawer__body {
+  padding: 0;
+}
+
+/*
+ * 骨架（第 3 阶段）：锚点导航 + 五段 + 底部口径。
+ *
+ * 段标题**不吸顶**（用户 2026-12-09：sticky + 不透明底会横跨一行压在图表上，三只表被盖住）。
+ * 抽屉里不允许任何元素压住图表区域；页头只占固定高度、不浮在内容上。
+ * 这一阶段图体是空槽（第 4 阶段填），槽位有最小高度，避免「点开一片空白」看不出结构。
+ */
+.mi-cockpit-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  /* 左右内边距由抽屉壳的 `.mi-analysis-drawer__body`（16px）提供，这里不再叠加。 */
+  padding: 0;
+}
+
+
+
+
+
+.mi-cockpit-drawer__assets {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.mi-cockpit-drawer__section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.mi-cockpit-drawer__section-head {
+  /* 用户 2026-12-09：段标题不再吸顶——sticky + 不透明底色会横跨一行压在图表上。 */
+  position: static;
+  /*
+   * ⓘ 与标题**同一行**（用户 2026-12-09）：左图标 + 紧接标题，垂直居中。
+   * 以前是 `column`，图标独占一行把标题顶下去，白多出约 20px——段头高度必须等于一行标题高。
+   */
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: calc(var(--line-card-title) + 8px);
+  padding: 4px 0;
+  /* 不吸顶，所以不要不透明底：留着就是一道压在内容上的色带。 */
+  background: none;
+}
+
+/* 图标按行内尺寸，别把行高撑开；点击区仍由 IconButton 自己保证 ≥20×20。 */
+.mi-cockpit-drawer__section-head > button {
+  flex: 0 0 auto;
+  margin: 0;
+}
+
+.mi-cockpit-drawer__section-head h3,
+.mi-cockpit-drawer__source h3 {
+  margin: 0;
+  /* 卡 / 区块标题档（ui-rules §2）：13 / 1.4 / 650。 */
+  font-size: var(--font-card-title);
+  line-height: var(--line-card-title);
+  font-weight: 650;
+  color: var(--text-strong);
+}
+
+.mi-cockpit-drawer__section-head p {
+  margin: 0;
+  /* 阅读注释档（ui-rules §2）：11.5 / 1.6 / 400。 */
+  font-size: var(--font-section);
+  line-height: var(--line-section);
+  color: var(--muted);
+}
+
+/* 五段里「未接」那一行（双轴、多空比、成交密集带、清算层、强平判定都挂它）。
+   以前全仓零规则，走的是 UA 默认外边距；补上以后它和段说明同一档，上下不再多出一截。 */
+.mi-cockpit-drawer__gap {
+  margin: 0;
+  font-size: var(--font-section);
+  line-height: var(--line-section);
+  color: var(--muted);
+}
+
+/*
+ * 图体槽（2026-12-09）：五段都已接上真图，不再画骨架期的虚线占位框——
+ * 内容外面套一圈虚线，读者会以为「这一块还没做」。空态由每段自己那行「未接」说。
+ */
+.mi-cockpit-drawer__slot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.mi-cockpit-drawer__source {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+
+.mi-cockpit-drawer__source p {
+  margin: 0;
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+  color: var(--muted);
+}
+
+/* 第 ① 段：三只表放大（2026-12-09）。中央 Ø150 弧 + 指针，下面三条刻度条。
+   颜色全走卡内既有 token：弧用线色、指针用正文色、缺口与底片跟着表面走，不新造色值。 */
+.mi-cockpit-drawer__dials {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  justify-items: center;
+  padding: 0;
+}
+
+.mi-cockpit-drawer__dial {
+  /* 仪表下沿到标签 8px（用户 2026-12-09：原来约 60px）。 */
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+/* 表体：卡面美术层那一段 SVG 原样注入（坐标保留），这里只负责按容器缩放。
+   不许用 `overflow:hidden` 裁它：针尖与金属环的高光本来就贴着 viewBox 边。 */
+.mi-cockpit-drawer__dial-art {
+  display: grid;
+  place-items: center;
+  max-width: 100%;
+}
+
+.mi-cockpit-drawer__dial-art svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.mi-cockpit-drawer__dial-caption {
+  /* 标签到读数 2px；再往上吸 12px，抵掉画布 230 里那段看不见的下留白（仪表尺寸不动）。 */
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  margin-top: -12px;
+}
+
+.mi-cockpit-drawer__dial-label {
+  color: var(--mi-dashboard-muted);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+}
+
+/* 读数用等宽 + tabular：三只表的数字竖直对齐，扫一眼就能比。 */
+.mi-cockpit-drawer__dial-value {
+  color: var(--mi-dashboard-text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  /* 行标题档（ui-rules §2）：12 / 1.5 / 500 + tabular-nums。 */
+  font-size: var(--font-body);
+  line-height: var(--line-body);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * 三只表**只有表体 + 读数**：表下面不再挂横向刻度条（2026-12-09 真机把它读成骨架期的占位框）。
+ * 量程本来就在表盘自己的刻度里，读数下面只留数值。
+ */
+
+/* 双轴图自己的量宽容器：图按它的实测宽度画（窄档不越出）。 */
+.mi-cockpit-drawer__chart-box {
+  min-width: 0;
+  width: 100%;
+}
+
+/*
+ * 双轴图（2026-12-09）：图体与两条线的颜色。
+ *
+ * 这一组类以前**一条规则都没有**，SVG `path` 默认 `stroke:none`、`fill:black`——
+ * 真机上就是「图区一片空」，只剩右侧两个黑字。颜色只引用门户色板，不新造值。
+ */
+.mi-cockpit-drawer__chart {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.mi-cockpit-drawer__oi-line { stroke: var(--mi-dashboard-etf-btc); }
+.mi-cockpit-drawer__funding-line { stroke: var(--mi-dashboard-etf-eth); }
+.mi-cockpit-drawer__zero { stroke: var(--mi-dashboard-line); }
+
+/* 末端现值：等宽 + tabular，贴在轴内侧右端（`text-anchor:end`），不再伸出 viewBox 被裁。 */
+.mi-cockpit-drawer__axis-value {
+  fill: var(--mi-dashboard-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--font-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 「清算层」开关：关闭态也要看得见轨道（真机上报「只剩一个白点，像没做完」）。 */
+.mi-cockpit-drawer__footprint-toggle .ant-switch {
+  background: color-mix(in srgb, var(--mi-dashboard-line) 75%, transparent);
+}
+.mi-cockpit-drawer__footprint-toggle .ant-switch.ant-switch-checked {
+  background: var(--mi-dashboard-positive);
+}
+
+/*
+ * 第 ⑥–⑧ 段（2026-12-09）：爆仓历史柱、实时爆仓列表、巨鲸持仓。
+ * 颜色只用门户既有 token：多＝positive、空＝negative，不新造色。
+ */
+.mi-cockpit-drawer__extras {
+  display: grid;
+  gap: 8px;
+}
+
+.mi-cockpit-drawer__extras-chart {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.mi-cockpit-drawer__bar-long { fill: var(--mi-dashboard-positive); opacity: .72; }
+.mi-cockpit-drawer__bar-short { fill: var(--mi-dashboard-negative); opacity: .72; }
+
+/*
+ * 柱图的零线与选中态（2026-12-09 用户：没有纵轴、鼠标移上去看不了信息）。
+ * 零线提亮一档，读者才知道上下是两种爆仓；刻度文字走统一的 `chart-tick` 那一档。
+ */
+.mi-cockpit-drawer__extras-chart .mi-cockpit-drawer__zero {
+  stroke: color-mix(in srgb, var(--mi-dashboard-text) 32%, transparent);
+}
+
+/* 选中的那一桶提亮到不透明：浮层说的是它，柱也要认得出是哪根。 */
+.mi-cockpit-drawer__extras-chart [data-bar][data-selected='true'] rect { opacity: 1; }
+
+/* 键盘焦点要看得见（焦点环只贴图区，不撑开版式）。 */
+.mi-cockpit-drawer__chart-focus { position: relative; outline-offset: 4px; }
+.mi-cockpit-drawer__chart-focus:focus-visible { outline: 2px solid var(--mi-dashboard-text); }
+
+/* 悬停浮层：放在选中柱的另一侧，不遮住正在读的那根；不接鼠标事件。 */
+.mi-cockpit-drawer__bar-tip {
+  position: absolute;
+  top: 4px;
+  display: grid;
+  gap: 2px;
+  padding: 6px 8px;
+  border: 1px solid var(--mi-dashboard-line);
+  border-radius: 6px;
+  background: var(--mi-dashboard-surface-muted);
+  color: var(--mi-dashboard-text);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  white-space: nowrap;
+  z-index: 2;
+}
+
+.mi-cockpit-drawer__bar-tip time { color: var(--mi-dashboard-muted); }
+
+/* 读屏版本（浮层是视觉的，读屏听同一句话）。 */
+.mi-cockpit-drawer__sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.mi-cockpit-drawer__extras-caption {
+  margin: 6px 0 0;
+  color: var(--mi-dashboard-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/*
+ * 抽屉里所有图的文字只走这四档（用户 2026-12-09：「字也太小了」）：
+ * - 轴刻度数字（y 金额、x 时刻）：12px、次要色、等宽 tabular；
+ * - 图例：12px；
+ * - 图名：12px、次要色（对 --mi-dashboard-surface 实测 7.12:1，够 4.5:1）；
+ * - 图内数值标注（末端现值、最大单笔等）：13px、等宽。
+ * 一张图一个字号就是这次被点名的毛病，新增图也只许用这四个类。
+ */
+.mi-cockpit-drawer__chart-tick,
+.mi-cockpit-drawer__chart-legend,
+.mi-cockpit-drawer__chart-title {
+  font-size: 12px;
+}
+
+.mi-cockpit-drawer__chart-tick {
+  fill: var(--mi-dashboard-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.mi-cockpit-drawer__chart-legend { color: var(--mi-dashboard-muted); }
+
+.mi-cockpit-drawer__chart-title {
+  fill: var(--mi-dashboard-muted);
+  letter-spacing: .04em;
+}
+
+.mi-cockpit-drawer__chart-value {
+  font-size: 13px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 口径限制写在块头：一行小字，不抢图的注意力，也不许省。 */
+.mi-cockpit-drawer__extras-scope {
+  margin: 0;
+  color: var(--mi-dashboard-muted);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+}
+
+.mi-cockpit-drawer__extras-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+
+.mi-cockpit-drawer__extras-list li {
+  display: grid;
+  grid-template-columns: 32px 1fr 1fr 1fr;
+  gap: 8px;
+  align-items: baseline;
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+.mi-cockpit-drawer__extras-muted { color: var(--mi-dashboard-muted); }
+.mi-cockpit-drawer__extras-list .ck-long { color: var(--mi-dashboard-positive); }
+.mi-cockpit-drawer__extras-list .ck-short { color: var(--mi-dashboard-negative); }
+
+/* 清算热力图（第 ⑨ 段）：三级青蓝，越深越重；色值全部来自门户色板的 liquidation token。 */
+.mi-cockpit-drawer__heatmap {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+/* 热力图的底色与网格（2026-12-10）：空格子只显示这两样，与「有金额」一眼分开。 */
+.mi-cockpit-drawer__heat-bg { fill: var(--mi-dashboard-surface-muted); }
+.mi-cockpit-drawer__heat-grid { fill: none; stroke: var(--mi-dashboard-line); stroke-width: .5; opacity: .6; }
+
+/* 现价线：横贯全图的虚线 + 右侧标签（与其它图同一个实时价）。 */
+.mi-cockpit-drawer__heat-price-line {
+  stroke: var(--mi-dashboard-text);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+  opacity: .85;
+}
+.mi-cockpit-drawer__heat-price-label {
+  fill: var(--mi-dashboard-text);
+  font-size: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+  paint-order: stroke;
+  stroke: var(--mi-dashboard-surface-muted);
+  stroke-width: 3px;
+}
+
+/* 选中的格子描一圈：浮层说的是它，不遮住它。 */
+.mi-cockpit-drawer__heat-pick { fill: none; stroke: var(--mi-dashboard-text); stroke-width: 1.4; }
+
+/* 图例里那句「待清算」前缀与两条说明：与色块同一行，读起来是一句话。 */
+.mi-cockpit-drawer__legend-prefix { color: var(--mi-dashboard-text); }
+.mi-cockpit-drawer__legend-note { color: var(--mi-dashboard-muted); }
+
+.mi-cockpit-drawer__heat-1 { fill: var(--mi-dashboard-liquidation-1); }
+.mi-cockpit-drawer__heat-2 { fill: var(--mi-dashboard-liquidation-2); }
+.mi-cockpit-drawer__heat-3 { fill: var(--mi-dashboard-liquidation-3); }
+
+/*
+ * 页头（2026-12-09，用户给的参考样式）：左侧大圆头像 + 右侧小标 / 大标题 / 两行副信息 / 底部状态。
+ * 头像是卡面同一张生肖图（不另找），直径按标题两行的高度给，外圈一道细描边。
+ */
+.mi-analysis-drawer__header--slot { align-items: flex-start; }
+
+.mi-cockpit-drawer__header {
+  /* 两行页头（2026-12-09）：头像 40 + 上下 12 + 两行文字，总高 ≤72。 */
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  min-width: 0;
+  max-height: 72px;
+}
+
+.mi-cockpit-drawer__avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex: 0 0 auto;
+  border: 1px solid color-mix(in srgb, var(--mi-dashboard-line) 70%, transparent);
+  outline: 1px solid color-mix(in srgb, var(--mi-dashboard-line) 35%, transparent);
+  outline-offset: 2px;
+}
+
+.mi-cockpit-drawer__headlines {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mi-cockpit-drawer__kicker {
+  margin: 0;
+  color: var(--mi-dashboard-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+  letter-spacing: .18em;
+  text-transform: uppercase;
+}
+
+.mi-cockpit-drawer__title {
+  margin: 0;
+  color: var(--mi-dashboard-text);
+  font-size: var(--font-card-title);
+  line-height: var(--line-card-title);
+  font-weight: 650;
+  letter-spacing: .02em;
+}
+
+/* 页头标题 + 那颗汇总灯：同一行、灯在标题右侧 6px，不撑高页头（灯 12px，标题行本来就更高）。 */
+.mi-cockpit-drawer__title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* 段头那颗灯：标题右侧 6px，垂直居中；段头高度不变。 */
+.mi-cockpit-drawer__section-head [data-card-status-light] { margin-left: 6px; }
+
+/*
+ * 屏外段不绘制（2026-12-10 用户「这个驾驶舱怎么那么卡」）：
+ * 整张抽屉比视口高数倍，九段各自是自绘 SVG，滚动时每帧重绘整片。只对**段**加，
+ * 不对整张抽屉加（整抽屉加会把滚动容器一起跳过，回顶会跳）。
+ * `contain-intrinsic-size: auto <高度>` 让浏览器在段没画过时按这个高度预留位置，
+ * 画过一次之后改用实测高度，所以回顶位置一致、滚动条不跳。
+ */
+.mi-cockpit-drawer__section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 320px;
+}
+.mi-cockpit-drawer__section[data-cockpit-section='dials'] { contain-intrinsic-size: auto 300px; }
+.mi-cockpit-drawer__section[data-cockpit-section='map'] { contain-intrinsic-size: auto 380px; }
+.mi-cockpit-drawer__section[data-cockpit-section='heatmap'] { contain-intrinsic-size: auto 360px; }
+.mi-cockpit-drawer__section[data-cockpit-section='liquidations'] { contain-intrinsic-size: auto 260px; }
+.mi-cockpit-drawer__section[data-cockpit-section='orders'] { contain-intrinsic-size: auto 300px; }
+.mi-cockpit-drawer__section[data-cockpit-section='series'] { contain-intrinsic-size: auto 420px; }
+.mi-cockpit-drawer__section[data-cockpit-section='ratios'] { contain-intrinsic-size: auto 320px; }
+.mi-cockpit-drawer__section[data-cockpit-section='footprint'] { contain-intrinsic-size: auto 380px; }
+.mi-cockpit-drawer__section[data-cockpit-section='whales'] { contain-intrinsic-size: auto 420px; }
+
+.mi-cockpit-drawer__meta-line {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  color: var(--mi-dashboard-muted);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+}
+
+/* 页头第二行右端那句强平判定摘要（用户 2026-12-10：全页级的数，放页头比单开一段好）。
+   与左侧「读数 … · N 段」同一行、靠右；不换行、不撑高页头（页头高仍 ≤72px）。 */
+.mi-cockpit-drawer__meta-text { min-width: 0; }
+.mi-cockpit-drawer__meta-verdict {
+  margin-left: auto;
+  color: var(--mi-dashboard-text);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* 底部状态：一颗绿点 + 段数与数据时刻，两个数都由宿主算，不写死。 */
+.mi-cockpit-drawer__status {
+  margin: 4px 0 0;
+  color: var(--mi-dashboard-muted);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+}
+
+.mi-cockpit-drawer__status::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--mi-dashboard-positive);
+  vertical-align: middle;
+}
+
+/*
+ * 清算地图（2026-12-09）：柱按金额三档着色，两条累计曲线各一色，现价虚线。
+ * 之前这几条规则一条都没有——柱是默认黑、路径默认 `stroke:none`，所以「图上没有线、柱子是黑的」。
+ */
+.mi-cockpit-drawer__map { display: block; width: 100%; overflow: visible; }
+.mi-cockpit-drawer__map-bar-1 { fill: var(--mi-dashboard-liquidation-1); }
+.mi-cockpit-drawer__map-bar-2 { fill: var(--mi-dashboard-liquidation-2); }
+.mi-cockpit-drawer__map-bar-3 { fill: var(--mi-dashboard-liquidation-3); }
+/* 极细亮描边：让相邻两根柱分得开，不再连成一片蓝墙（2026-12-09）。 */
+.mi-cockpit-drawer__map-bar-1,
+.mi-cockpit-drawer__map-bar-2,
+.mi-cockpit-drawer__map-bar-3 {
+  stroke: color-mix(in srgb, var(--mi-dashboard-text) 34%, transparent);
+  stroke-width: .35;
+}
+.mi-cockpit-drawer__map-cum-long { stroke: var(--mi-dashboard-positive); }
+.mi-cockpit-drawer__map-cum-short { stroke: var(--mi-dashboard-negative); }
+.mi-cockpit-drawer__map-price-line { stroke: var(--mi-dashboard-text); opacity: .6; }
+.mi-cockpit-drawer__map-price-label,
+.mi-cockpit-drawer__map-zone,
+.mi-cockpit-drawer__heat-axis {
+  fill: var(--mi-dashboard-muted);
+  font-size: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.mi-cockpit-drawer__map-price-label {
+  fill: var(--mi-dashboard-text);
+  font-size: 13px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* 顶部两行最大清算区：放在图外，不压柱子。 */
+.mi-cockpit-drawer__map-zones {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--mi-dashboard-muted);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+}
+
+/* 图例：色块样本 + 文字，一行排开；色块用同一批 token。 */
+.mi-cockpit-drawer__legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  color: var(--mi-dashboard-muted);
+  font-size: 12px;
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+}
+.mi-cockpit-drawer__legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 4px;
+  border-radius: 2px;
+  vertical-align: -1px;
+}
+.mi-cockpit-drawer__legend i[data-swatch='l1'] { background: var(--mi-dashboard-liquidation-1); }
+.mi-cockpit-drawer__legend i[data-swatch='l2'] { background: var(--mi-dashboard-liquidation-2); }
+.mi-cockpit-drawer__legend i[data-swatch='l3'] { background: var(--mi-dashboard-liquidation-3); }
+.mi-cockpit-drawer__legend i[data-swatch='long'] { background: var(--mi-dashboard-positive); }
+.mi-cockpit-drawer__legend i[data-swatch='short'] { background: var(--mi-dashboard-negative); }
+
+/* 清算地图补齐（2026-12-09）：网格、轴标签、现价白底标签、两处最大清算区的圆点色标。 */
+.mi-cockpit-drawer__map-grid { stroke: var(--mi-dashboard-line); opacity: .45; }
+
+.mi-cockpit-drawer__map-axis {
+  fill: var(--mi-dashboard-muted);
+  font-size: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 现价：白底圆角标签，字用底色，压在虚线上不抢眼。 */
+.mi-cockpit-drawer__map-price-tag { fill: var(--mi-dashboard-text); }
+.mi-cockpit-drawer__map-price-tag-text {
+  fill: var(--mi-dashboard-surface);
+  font-size: var(--font-meta);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 600;
+}
+
+.mi-cockpit-drawer__map-zones i,
+.mi-cockpit-drawer__legend i[data-swatch='below'],
+.mi-cockpit-drawer__legend i[data-swatch='above'] {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  vertical-align: middle;
+}
+
+.mi-cockpit-drawer__map-zones i[data-swatch='below'],
+.mi-cockpit-drawer__legend i[data-swatch='below'] { background: var(--mi-dashboard-positive); }
+.mi-cockpit-drawer__map-zones i[data-swatch='above'],
+.mi-cockpit-drawer__legend i[data-swatch='above'] { background: var(--mi-dashboard-negative); }
+
+/*
+ * 爆仓历史柱 + 实时爆仓列表并排（用户 2026-12-09：两块原来上下堆叠）。
+ * 左 55% / 右 45%，两栏顶部对齐；抽屉可用宽 768 时仍并排，右栏按列宽自己精简。
+ */
+.mi-cockpit-drawer__pair {
+  display: grid;
+  grid-template-columns: 55fr 45fr;
+  gap: 16px;
+  align-items: start;
+  min-width: 0;
+}
+
+.mi-cockpit-drawer__pair > .mi-cockpit-drawer__section {
+  min-width: 0;
+}
+
+/* 右栏窄：交易所名（当前全是同一家）不再占一列，避免挤成两行。 */
+.mi-cockpit-drawer__pair [data-cockpit-col='exchange'] {
+  display: none;
+}
+
+/* 成交密集带（60%）与巨鲸持仓（40%）并排：块头同基线，中间 16px，768 宽下仍并排。 */
+.mi-cockpit-drawer__pair[data-cockpit-pair='footprint'] {
+  grid-template-columns: 60fr 40fr;
+}
+
+/* 顶部横幅（用户 2026-12-09）：只在有特别事项时出现，圆角 6、内距 8/12、行高紧凑。 */
+.mi-cockpit-drawer__banners {
+  display: grid;
+  gap: 8px;
+}
+
+.mi-cockpit-drawer__banner {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--mi-dashboard-line);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+}
+
+.mi-cockpit-drawer__banner--bad {
+  border-color: var(--mi-dashboard-negative);
+  color: var(--mi-dashboard-negative);
+}
+
+.mi-cockpit-drawer__banner--warn {
+  border-color: var(--mi-dashboard-liquidation-2);
+  color: var(--mi-dashboard-liquidation-2);
+}
+
+/*
+ * 双轴图的轴标签：这个类原来**一条样式都没有**，SVG 文字默认填黑，深底上等于看不见。
+ * 现在用次要文字色（`--mi-dashboard-muted`，深底下对 #15191d 实测 7.1:1）与 meta 字号。
+ */
+.mi-cockpit-drawer__dual-axis-label {
+  fill: var(--mi-dashboard-muted);
+  font-size: var(--font-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 段头右侧动作（如「清算层」开关）：与标题同一行、右对齐、紧凑一档。 */
+.mi-cockpit-drawer__section-action {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+}
+
+.mi-cockpit-drawer__footprint-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 18px;
+}
+
+.mi-cockpit-drawer__footprint-toggle .ant-switch {
+  min-width: 28px;
+  height: 16px;
+}
+
+/* 双轴图图例的色块：橙＝持仓名义额、紫＝资金费率（与线同色）。 */
+.mi-cockpit-drawer__legend i[data-swatch='oi'] { background: #f5a524; }
+.mi-cockpit-drawer__legend i[data-swatch='funding'] { background: #a78bfa; }

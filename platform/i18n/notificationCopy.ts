@@ -16,9 +16,7 @@ export type NotificationCopyTable = {
   'notification.taskFailed.body': string
   'notification.taskFailed.open': string
   /** 「今天一共发生过 N 次」；只在合并过（次数 > 1）时出现。 */
-  'notification.occurrenceCount': string
   /** 熔断聚合记录的稳定标识；界面按 `collapsedCount` 出文案，不直接显示这句。 */
-  'notification.aggregate.title': string
   /**
    * 解析失败的兜底句：中心列表、条目详情、桌面通知、应用内提示、**手机推送**
    * **五个表面同一句**（情报 PM 验收 v2.49 的口径）。它不是任何事件的文案，
@@ -34,16 +32,18 @@ export type NotificationCopyTable = {
   'notification.event.platform.notification.self-test.title': string
   'notification.event.platform.notification.self-test.body': string
   'notification.event.platform.notification.self-test.reason': string
+  'notification.event.platform.ai.model-call-failed.title': string,
+  'notification.event.platform.ai.model-call-failed.body': string,
+  'notification.event.platform.ai.model-call-failed.reason': string,
+  'notification.event.platform.interface.call-failed.title': string,
+  'notification.event.platform.interface.call-failed.body': string,
+  'notification.event.platform.interface.call-failed.reason': string,
   'notification.event.platform.job.failed-terminal.title': string
   'notification.event.platform.job.failed-terminal.body': string,
   'notification.event.platform.job.failed-terminal.reason': string
   'notification.event.platform.job.repeated-failed.title': string
   'notification.event.platform.job.repeated-failed.body': string,
   'notification.event.platform.job.repeated-failed.reason': string
-  'notification.event.platform.analysis.quota-exhausted.title': string
-  'notification.event.platform.analysis.quota-exhausted.body.line': string,
-  'notification.event.platform.analysis.quota-exhausted.body.global': string,
-  'notification.event.platform.analysis.quota-exhausted.reason': string
   'notification.event.platform.provider.credential-invalid.title': string
   'notification.event.platform.provider.credential-invalid.body': string,
   'notification.event.platform.provider.credential-invalid.reason': string
@@ -130,24 +130,24 @@ export const notificationCopy: Readonly<Record<NotificationCopyLanguage, Notific
     'notification.taskFailed.title': '任务失败：{taskName}',
     'notification.taskFailed.body': '运行过程中出错，这一次没有完成。',
     'notification.taskFailed.open': '打开任务',
-    'notification.occurrenceCount': '共 {count} 次',
-    'notification.aggregate.title': '同类通知较多',
     'notification.fallback.title': '有一条新通知',
     'notification.test.title': '测试通知',
     'notification.test.body': '如果你看到这条，说明通知管道是通的；桌面通知没弹出，多半是系统没有放行。',
     'notification.event.platform.notification.self-test.title': '通知链路自检',
     'notification.event.platform.notification.self-test.body': '这是你点「发送测试通知」触发的自检，不是真实提醒。',
     'notification.event.platform.notification.self-test.reason': '自检消息，仅用于确认手机这条链路通不通。',
+    'notification.event.platform.ai.model-call-failed.title': "AI 模型调用失败：{service?}",
+    'notification.event.platform.ai.model-call-failed.body': '调用没有成功；这一步的产出这次没有生成。',
+    'notification.event.platform.ai.model-call-failed.reason': '模型服务没有返回可用结果，相关分析或生成可能会缺。',
+    'notification.event.platform.interface.call-failed.title': "接口调用失败：{endpoint?}",
+    'notification.event.platform.interface.call-failed.body': '这个外部接口没有成功返回；依赖它的数据这次没有更新。',
+    'notification.event.platform.interface.call-failed.reason': '外部接口不可用，依赖它的数据可能缺一段。',
     'notification.event.platform.job.failed-terminal.title': "任务失败：{taskName?}",
     'notification.event.platform.job.failed-terminal.body': "这一次没有跑完。",
     'notification.event.platform.job.failed-terminal.reason': '这个任务不会再自动重试。',
     'notification.event.platform.job.repeated-failed.title': "任务连续失败",
-    'notification.event.platform.job.repeated-failed.body': "{taskName?}已连续 3 次跑到失败；先看清楚它在哪出错，再决定要不要继续跑。",
+    'notification.event.platform.job.repeated-failed.body': '{taskName?}已经连续多次跑到失败；先看清楚它在哪出错，再决定要不要继续跑。',
     'notification.event.platform.job.repeated-failed.reason': '同一个任务连续三次失败，先看清楚它在哪出错，再决定要不要继续跑。',
-    'notification.event.platform.analysis.quota-exhausted.title': "今天的分析次数用完了",
-    'notification.event.platform.analysis.quota-exhausted.body.line': "{line}今天已用 {used} 次，上限 {limit} 次；之后再发起同类分析会被拒绝，已有的报告不受影响。",
-    'notification.event.platform.analysis.quota-exhausted.body.global': "今天各类自动分析的总次数已经用完",
-    'notification.event.platform.analysis.quota-exhausted.reason': '分析调用到了当天的上限，在那之前发起分析会被拒绝。',
     'notification.event.platform.provider.credential-invalid.title': "{provider} 的密钥失效了",
     'notification.event.platform.provider.credential-invalid.body': "保存的密钥已经不被接受，去设置里重新填一把才能继续调用。",
     'notification.event.platform.provider.credential-invalid.reason': '保存的 Key 已经不被该供应商接受，重新填一把才能继续调用。',
@@ -155,7 +155,7 @@ export const notificationCopy: Readonly<Record<NotificationCopyLanguage, Notific
     'notification.event.platform.provider.credential-recovered.body': "之前被拒的密钥现在能正常调用，不需要再做什么。",
     'notification.event.platform.provider.credential-recovered.reason': '之前被拒的 Key 现在能正常调用，不需要再做什么。',
     'notification.event.platform.channel.push-suspended.title': "已暂停推送到手机",
-    'notification.event.platform.channel.push-suspended.body': "这个通道连续 3 次没发出去，30 分钟内不再尝试；到点后第一次发送成功会自动恢复。",
+    'notification.event.platform.channel.push-suspended.body': '这个通道连续多次没发出去，30 分钟内不再尝试；到点后第一次发送成功会自动恢复。',
     'notification.event.platform.channel.push-suspended.reason': '这个通道现在发不出消息，等它恢复正常后投递会接着走。',
     'notification.event.platform.channel.push-resumed.title': "推送到手机恢复了",
     'notification.event.platform.channel.push-resumed.body': "通道重新能发消息，之后的推送会照常发出。",
@@ -172,7 +172,7 @@ export const notificationCopy: Readonly<Record<NotificationCopyLanguage, Notific
     'notification.event.platform.analysis.manual-failed.reason': '只有你自己点的那次失败才回一条，同一次运行不会重复提醒；原因和重试入口在运行记录里。',
     'notification.event.platform.analysis.manual-failed.open': '打开运行记录',
     'notification.event.platform.analysis.repeated-failure.title': "分析连续失败",
-    'notification.event.platform.analysis.repeated-failure.body': "最近 {sample} 次自动分析里有 {failures} 次没成。每次的原因不一样，看那一次分析自己的失败说明。今天这类提醒最多 2 条，之后同类的情况会并进这一条。",
+    'notification.event.platform.analysis.repeated-failure.body': '自动分析连续多次没成。每次的原因不一样，看那一次分析自己的失败说明；之后同类的情况会并进这一条。',
     'notification.event.platform.analysis.repeated-failure.reason': '最近 10 次自动分析里失败到 6 次才提醒一次；同一条链同一天只留一条，6 小时内不重复。',
     'notification.event.platform.analysis.attempt-abandoned.title': "有分析没有生成",
     'notification.event.platform.analysis.attempt-abandoned.body': "今天有分析没有生成：{kind}。到点还没有结果，之后不再自动重试。",
@@ -200,24 +200,24 @@ export const notificationCopy: Readonly<Record<NotificationCopyLanguage, Notific
     'notification.taskFailed.title': 'Task failed: {taskName}',
     'notification.taskFailed.body': 'It hit an error and did not finish this run.',
     'notification.taskFailed.open': 'Open task',
-    'notification.occurrenceCount': '{count} occurrences',
-    'notification.aggregate.title': 'Many similar notifications',
     'notification.fallback.title': 'A new notification arrived.',
     'notification.test.title': 'Test notification',
     'notification.test.body': 'If you can see this, the pipeline works; if no desktop banner appeared, the system is probably blocking it.',
     'notification.event.platform.notification.self-test.title': 'Notification link check',
     'notification.event.platform.notification.self-test.body': 'This is a self-check you triggered with "Send test notification" — not a real alert.',
     'notification.event.platform.notification.self-test.reason': 'Self-check only: it tells you whether the phone link works.',
+    'notification.event.platform.ai.model-call-failed.title': "AI model call failed: {service?}",
+    'notification.event.platform.ai.model-call-failed.body': 'The call did not succeed; nothing usable was produced this time.',
+    'notification.event.platform.ai.model-call-failed.reason': 'The model service returned nothing usable, so related analysis or generation may be missing.',
+    'notification.event.platform.interface.call-failed.title': "Interface call failed: {endpoint?}",
+    'notification.event.platform.interface.call-failed.body': 'This external interface did not return successfully; the data that depends on it did not update this time.',
+    'notification.event.platform.interface.call-failed.reason': 'The external interface is unavailable, so data that depends on it may be missing.',
     'notification.event.platform.job.failed-terminal.title': "Task failed: {taskName?}",
     'notification.event.platform.job.failed-terminal.body': "This run did not finish.",
     'notification.event.platform.job.failed-terminal.reason': 'This task will not retry on its own.',
     'notification.event.platform.job.repeated-failed.title': "A task keeps failing",
     'notification.event.platform.job.repeated-failed.body': "{taskName?} has failed three runs in a row; see what it is failing on before it runs again.",
     'notification.event.platform.job.repeated-failed.reason': 'The same task has failed three times in a row; see what it is failing on before it runs again.',
-    'notification.event.platform.analysis.quota-exhausted.title': "Today's analysis quota is used up",
-    'notification.event.platform.analysis.quota-exhausted.body.line': "{line}: {used} of {limit} analyses used today; further runs on this line will be refused, and reports you already have are unaffected.",
-    'notification.event.platform.analysis.quota-exhausted.body.global': "today's overall automatic-analysis budget is spent",
-    'notification.event.platform.analysis.quota-exhausted.reason': 'Analysis calls have reached the day\'s limit; further requests are refused until it resets.',
     'notification.event.platform.provider.credential-invalid.title': "The key for {provider} stopped working",
     'notification.event.platform.provider.credential-invalid.body': "The saved key is no longer accepted; enter a new one in settings to keep using the provider.",
     'notification.event.platform.provider.credential-invalid.reason': 'The saved key is no longer accepted; enter a new one to keep calling the provider.',

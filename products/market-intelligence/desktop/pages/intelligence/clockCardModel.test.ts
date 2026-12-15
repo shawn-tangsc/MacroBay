@@ -23,20 +23,25 @@ describe('clock card geometry has one source', () => {
   it('derives both centres from CARD 252×248 and PAD 9', () => {
     expect(clockCardCenter.cardX).toBe(126)
     expect(clockCardCenter.cardY).toBe(124)
-    expect(clockCardCenter.svgX).toBe(117)
-    expect(clockCardCenter.svgY).toBe(115)
-    expect(clockCardGeometry.svgWidth).toBe(234)
-    expect(clockCardGeometry.svgHeight).toBe(230)
-    expect(clockCardGeometry.orbitRadius * 2).toBe(202)
-    expect(clockCardGeometry.scaleRadius * 2).toBe(156)
+    // 自绘层覆盖整卡：SVG 坐标与卡片坐标是同一个圆心（用户 2026-12：不许两个圆心）。
+    expect(clockCardCenter.svgX).toBe(126)
+    expect(clockCardCenter.svgY).toBe(124)
+    expect(clockCardGeometry.cardWidth).toBe(252)
+    expect(clockCardGeometry.cardHeight).toBe(248)
+    // 自绘轨道与刻度环已删（图自带）：几何里只剩底图那四圈与中心块。
+    expect((clockCardGeometry as unknown as Record<string, unknown>).orbitRadius).toBeUndefined()
+    expect((clockCardGeometry as unknown as Record<string, unknown>).scaleRadius).toBeUndefined()
+    expect(clockCardGeometry.rim.arc).toEqual({ inner: 84.3, outer: 99.8 })
+    expect(clockCardGeometry.rim.metal).toEqual({ inner: 114, outer: 122.6 })
   })
 
-  it('puts the prototype’s four points where the scaled ring puts them', () => {
-    const cases: ReadonlyArray<readonly [number, number, number]> = [
-      [176.8, 131.64, 224.84],
-      [218.4, 63.26, 203.15],
-      [288.0, 29.94, 92.79],
-      [337.2, 86.86, 30.89]
+  /** 环上取点以圆心为唯一来源：默认半径 = 图的内孔（82.2）。 */
+  it('puts ring points on the inner-hole radius by default', () => {
+    const cases: readonly [number, number, number][] = [
+      [0, 126, 41.8],
+      [90, 208.2, 124],
+      [180, 126, 206.2],
+      [270, 43.8, 124]
     ]
     for (const [angle, x, y] of cases) {
       const point = clockRingPoint(angle)
@@ -44,6 +49,7 @@ describe('clock card geometry has one source', () => {
       expect(Number(point.y.toFixed(2)), `${angle}° y`).toBe(y)
     }
   })
+
 })
 
 describe('the two halves move at different speeds', () => {
@@ -160,11 +166,12 @@ describe('the ring carries four category arrows', () => {
 
   /** ① 尖端 r101、底边 r91：把底边改回 111（原型那支的箭底）就要红。 */
   it('puts the tip on the orbit and the base inside it', () => {
-    expect(clockArrowGeometry.tipRadius).toBe(72)
-    expect(clockArrowGeometry.baseRadius).toBe(64)
-    // 长 8：最外点 72 离流光带内缘 74.4 还有 2.4px，箭头**任何一点**都不许进 r ≥ 74 的彩色带。
+    // 用户 2026-12-08：弧内侧指向刻度，75.5 → 83.5（尖离弧内缘 84.3 留 0.8）。
+    expect(clockArrowGeometry.tipRadius).toBe(80.5)
+    expect(clockArrowGeometry.baseRadius).toBe(72.5)
     expect(clockArrowGeometry.tipRadius - clockArrowGeometry.baseRadius).toBe(8)
-    expect(clockArrowGeometry.tipRadius).toBeLessThan(74)
+    // 箭头任何一点都不许进图上的弧带（内缘 84.3）。
+    expect(clockArrowGeometry.tipRadius).toBeLessThan(clockCardGeometry.rim.arc.inner)
     // 每个 arrow 的 path 三个点都落在 r91 或 r101 上。
     for (const arrow of build({ today: '2026-11-24', metrics: real }).arrows) {
       for (const [, , x, y] of arrow.path.matchAll(/([ML])(-?[\d.]+) (-?[\d.]+)/gu)) {
@@ -182,7 +189,7 @@ describe('the ring carries four category arrows', () => {
     const names = model.arrows.flatMap((arrow) => arrow.name === undefined ? [] : [{ category: arrow.category, ...arrow.name }])
     expect(names.length).toBeGreaterThanOrEqual(3)
     // 径向中心：链到常量上（环 ++ 间距 + 半个卡高），改 105 就红。
-    expect(clockArrowNameRadius).toBe(92)
+    expect(clockArrowNameRadius).toBe(108)
     for (const name of names) {
       const radius = Math.hypot(name.x - clockCardCenter.cardX, name.y - clockCardCenter.cardY)
       // 贴到卡缘的那几张会被夹一小段；没被夹的中心就在 r92。
@@ -190,7 +197,7 @@ describe('the ring carries four category arrows', () => {
         name.x + name.width / 2 >= clockCardGeometry.cardWidth - 2.5 ||
         name.y - clockArrowGeometry.nameHeight / 2 <= 2.5 ||
         name.y + clockArrowGeometry.nameHeight / 2 >= clockCardGeometry.cardHeight - 2.5
-      if (!clampedToEdge) expect(radius, `${name.category} 的卡中心在 r92`).toBeCloseTo(92, 0)
+      if (!clampedToEdge) expect(radius, `${name.category} 的卡中心在 r108`).toBeCloseTo(108, 0)
     }
     for (let index = 0; index < names.length; index += 1) {
       for (let other = index + 1; other < names.length; other += 1) {
@@ -238,7 +245,7 @@ describe('the ring carries four category arrows', () => {
     }
     for (const arrow of model.arrows) {
       const points = [...arrow.path.matchAll(/[ML](-?[\d.]+) (-?[\d.]+)/gu)]
-        .map(([, x, y]) => ({ x: Number(x) + clockCardGeometry.pad, y: Number(y) + clockCardGeometry.pad }))
+        .map(([, x, y]) => ({ x: Number(x), y: Number(y) }))
       expect(points.length).toBe(3)
       for (const point of points) {
         expect(inside(point.x, point.y), `${arrow.category} 的箭头顶点不许压中央面板`).toBe(false)
@@ -334,16 +341,55 @@ describe('a category stays on the release just published for three days', () => 
   })
 
   it('applies to all four categories, not just PCE', () => {
-    const allFresh: readonly ClockScheduleMetric[] = [
+    /**
+     * 过去窗口只有 3 天（`pastHoldDays`），四类同一天发布时角度会叠在一起、名字只放得下一张——
+     * 所以这里**每类单独建一次**，验「过去区这条规则对四类都生效」。
+     */
+    const rows = [
+      { metricKey: 'US.CORE_PCE.YOY', nameKey: 'corePceYoy', value: '3.26%', next: '2026-12-23', periodDays: 28 },
+      { metricKey: 'US.CPI.NSA.YOY', nameKey: 'cpiYoy', value: '3.7%', next: '2026-12-10', periodDays: 30 },
+      { metricKey: 'US.NONFARM.SA.CHANGE', nameKey: 'nonfarmPayrolls', value: '+88K', next: '2026-12-04', periodDays: 28 },
+      { metricKey: 'US.TARGET_RATE.DECISION', nameKey: 'policyRate', value: '92.9%', next: '2026-12-09', periodDays: 42 }
+    ] as const
+    for (const row of rows) {
+      const model = build({ today: '2026-11-26', metrics: [{
+        metricKey: row.metricKey, nameKey: row.nameKey,
+        lastRelease: { date: '2026-11-25', value: row.value },
+        nextRelease: { date: row.next, expected: '1' }, periodDays: row.periodDays
+      }] })
+      expect(model.arrows.map((arrow) => arrow.zone), row.metricKey).toEqual(['past'])
+      expect(model.arrows[0]?.date, row.metricKey).toBe('2026-11-25')
+      expect(model.arrows[0]?.name, `${row.metricKey} 没有名字卡`).toBeDefined()
+    }
+  })
+
+  /**
+   * 四类同一天发布（角度几乎叠在一起）：**四张名字卡必须都在**（用户 2026-12-05 否决「排不下整条不画」）。
+   * 错开靠两档半径（r92 / r106）+ 角度 ±6° 微调，箭头一支都不许少。
+   */
+  it('keeps all four categories on the ring even when their releases share a day', () => {
+    const sameDay: readonly ClockScheduleMetric[] = [
       { metricKey: 'US.CORE_PCE.YOY', nameKey: 'corePceYoy', lastRelease: { date: '2026-11-25', value: '3.26%' }, nextRelease: { date: '2026-12-23', expected: '3.0%' }, periodDays: 28 },
       { metricKey: 'US.CPI.NSA.YOY', nameKey: 'cpiYoy', lastRelease: { date: '2026-11-25', value: '3.7%' }, nextRelease: { date: '2026-12-10', expected: '3.2%' }, periodDays: 30 },
       { metricKey: 'US.NONFARM.SA.CHANGE', nameKey: 'nonfarmPayrolls', lastRelease: { date: '2026-11-25', value: '+88K' }, nextRelease: { date: '2026-12-04', expected: '+90K' }, periodDays: 28 },
       { metricKey: 'US.TARGET_RATE.DECISION', nameKey: 'policyRate', lastRelease: { date: '2026-11-25', value: '92.9%' }, nextRelease: { date: '2026-12-09', expected: '89.3%' }, periodDays: 42 }
     ]
-    const model = build({ today: '2026-11-26', metrics: allFresh })
-    expect(model.arrows.map((arrow) => arrow.zone)).toEqual(['past', 'past', 'past', 'past'])
-    // 四类都挂在同一天发布的那一期上（角度都贴 12 点，名字靠推开让位）。
-    for (const arrow of model.arrows) expect(arrow.date).toBe('2026-11-25')
+    const model = build({ today: '2026-11-26', metrics: sameDay })
+    expect(model.arrows, '四类一支都不许少').toHaveLength(4)
+    for (const arrow of model.arrows) expect(arrow.name, `${arrow.category} 必须有名字卡`).toBeDefined()
+    // 四张卡两两不重叠（错开之后要真的让开）。
+    const boxes = model.arrows.map((arrow) => arrow.name!)
+    for (let index = 0; index < boxes.length; index += 1) {
+      for (let other = index + 1; other < boxes.length; other += 1) {
+        const left = boxes[index]!
+        const right = boxes[other]!
+        const apartX = Math.abs(left.x - right.x) >= (left.width + right.width) / 2
+        const apartY = Math.abs(left.y - right.y) >= clockArrowGeometry.nameHeight
+        expect(apartX || apartY, '四类名字卡互相压住了').toBe(true)
+      }
+    }
+    // 四类不再有「名字放不下」这条原因。
+    expect(model.notes.filter((note) => note.reason === 'name-demoted')).toEqual([])
   })
 
   it('keeps the P/3 retention: a fast-moving metric leaves the past half earlier', () => {
@@ -445,16 +491,228 @@ describe('positioning change windows ride on the ring like a category arrow', ()
     expect(model.structure.marks[0]?.name).toBe('四巫日')
   })
 
-  it('caps the ring while the list keeps the nearest three', () => {
+  it('caps the ring, draws only the ones that got a name, and keeps the list at three', () => {
     const many = build({ today: '2026-11-24', metrics: [],
       structure: Array.from({ length: 8 }, (_, index) => structureDay(index + 1)) })
-    expect(many.structure.marks).toHaveLength(clockArrowGeometry.structureMaxMarks)
+    // 上限 5 是**候选**上限；真正上环的只有拿到名字卡的那些（画不出名字的整条不上环）。
+    expect(many.structure.marks.length).toBeLessThanOrEqual(clockArrowGeometry.structureMaxMarks)
     expect(clockArrowGeometry.structureMaxMarks).toBe(5)
+    for (const mark of many.structure.marks) expect(mark.nameBox, `${mark.name} 没有名字卡却还画了箭头`).toBeDefined()
     expect(many.structure.notes.map((note) => note.daysUntil)).toEqual([1, 2, 3])
   })
 
   it('has nothing to draw when the caller passes none', () => {
     const model = build({ today: '2026-11-24', metrics: [] })
     expect(model.structure).toEqual({ marks: [], notes: [] })
+  })
+})
+
+/**
+ * 结构日名字卡不许压进中心那块椭圆（用户 2026-12-04 真机：「纳指年…」「四巫…」压在中心右侧）。
+ *
+ * 那条椭圆读者看不见（底色与卡同色、也不裁切），但它就是中心那几行字占的地方；
+ * 判据用**外接盒**：名字卡矩形与 `60×43.9` 那个盒子不许相交。推不开就不画名字（箭头与 ⓘ 仍在）。
+ */
+describe('structure name cards stay out of the centre', () => {
+  const mark = (daysUntil: number, name: string) => ({
+    day: new Date(Date.UTC(2026, 10, 24) + daysUntil * 86_400_000).toISOString().slice(0, 10),
+    name, daysUntil
+  })
+
+  it('never lets a structure name box overlap the centre ellipse', () => {
+    const names = ['四巫日', '纳指年度重排', '指数季度调整']
+    let drawn = 0
+    for (let days = -3; days <= 30; days += 1) {
+      const model = build({ today: '2026-11-24', metrics: [], structure: [mark(days, names[(days + 3) % names.length]!)] })
+      for (const entry of model.structure.marks) {
+        const box = entry.nameBox
+        if (box === undefined) continue
+        drawn += 1
+        // **真椭圆**判据（把椭圆压成单位圆再量矩形到原点的距离）：外接盒会把斜方向角落误判。
+        const nearestX = clampToRect(box.x - box.width / 2, box.x + box.width / 2, clockCardCenter.cardX)
+        const nearestY = clampToRect(box.y - clockArrowGeometry.nameHeight / 2,
+          box.y + clockArrowGeometry.nameHeight / 2, clockCardCenter.cardY)
+        const unitDistance = Math.hypot(
+          (nearestX - clockCardCenter.cardX) / clockArrowGeometry.centreEllipseHalfWidth,
+          (nearestY - clockCardCenter.cardY) / clockArrowGeometry.centreEllipseHalfHeight)
+        expect(unitDistance, `${days} 天后那张「${entry.name}」压进了中心椭圆`).toBeGreaterThan(1)
+      }
+    }
+    // 这条用例同时要证明「不是靠一张都不画混过去」：窗口内大多数天仍然有名字卡。
+    expect(drawn).toBeGreaterThan(20)
+  })
+
+  it('keeps the whole name on the card for short names', () => {
+    const model = build({ today: '2026-11-24', metrics: [], structure: [mark(10, '四巫日')] })
+    expect(model.structure.marks[0]?.name).toBe('四巫日')
+  })
+})
+
+/**
+ * 结构日名字卡与**四类名字卡**不许重叠（用户 2026-12-04：六张卡挤在一起、文字互相压）。
+ *
+ * 摆放时四类卡先占位（`placed` 以它们为初始集合），结构日只能推空位，推不开就不画名字——
+ * 这条用例把「不许重叠」钉成断言，而不是靠读代码相信。
+ */
+describe('structure names never overlap the four category names', () => {
+  const realMetrics: readonly ClockScheduleMetric[] = [
+    { metricKey: 'US.CORE_PCE.YOY', nameKey: 'corePceYoy', nextRelease: { date: '2026-11-25', expected: '3.12%' } },
+    { metricKey: 'US.NONFARM.SA.CHANGE', nameKey: 'nonfarmPayrolls', nextRelease: { date: '2026-12-04', expected: '+88K' } },
+    { metricKey: 'US.TARGET_RATE.DECISION', nameKey: 'policyRate', nextRelease: { date: '2026-12-09', expected: '89.3%' } },
+    { metricKey: 'US.CPI.NSA.YOY', nameKey: 'cpiYoy', nextRelease: { date: '2026-12-10', expected: '3.7%' } }
+  ]
+
+  it('keeps every structure name box clear of the category name boxes', () => {
+    const model = build({ today: '2026-11-24', metrics: realMetrics, structure: [
+      { day: '2026-12-18', name: '四巫日', daysUntil: 24 },
+      { day: '2026-12-25', name: '指数季度调整', daysUntil: 31 },
+      { day: '2026-11-27', name: '黑色星期五', daysUntil: 3 }
+    ] })
+    const categories = model.arrows.flatMap((arrow) => arrow.name === undefined ? [] : [arrow.name])
+    expect(categories.length).toBeGreaterThan(2)
+    const boxes = model.structure.marks.flatMap((mark) => mark.nameBox === undefined ? [] : [mark.nameBox])
+    for (const box of boxes) {
+      for (const other of categories) {
+        const apartX = Math.abs(box.x - other.x) >= (box.width + other.width) / 2
+        const apartY = Math.abs(box.y - other.y) >= clockArrowGeometry.nameHeight
+        expect(apartX || apartY, '结构日名字卡压到了四类名字卡').toBe(true)
+      }
+    }
+  })
+})
+
+/** 区间 [from, to] 里离 `value` 最近的那个点（value 落在区间内就是它自己）。 */
+function clampToRect(from: number, to: number, value: number): number {
+  return Math.min(Math.max(value, from), to)
+}
+
+/**
+ * 环上的不变量（用户 2026-12-04 真机：4 张名字卡、6 个箭头）：**任何记号都必须能被叫出名字**。
+ *
+ * 名字卡画不出来（被四类挤开、或会压进中心）时，箭头也不画——整条不上环，只留在 ⓘ 清单里。
+ * 判据：箭头数 == 名字卡数，四类与结构日一起算。
+ */
+describe('every mark on the ring can be named', () => {
+  const metrics: readonly ClockScheduleMetric[] = [
+    { metricKey: 'US.CORE_PCE.YOY', nameKey: 'corePceYoy', nextRelease: { date: '2026-11-25', expected: '3.12%' } },
+    { metricKey: 'US.NONFARM.SA.CHANGE', nameKey: 'nonfarmPayrolls', nextRelease: { date: '2026-12-04', expected: '+88K' }, periodDays: 28 },
+    { metricKey: 'US.TARGET_RATE.DECISION', nameKey: 'policyRate', nextRelease: { date: '2026-12-09', expected: '89.3%' }, periodDays: 42 },
+    { metricKey: 'US.CPI.NSA.YOY', nameKey: 'cpiYoy', nextRelease: { date: '2026-12-10', expected: '3.7%' }, periodDays: 30 }
+  ]
+
+  it('draws a structure arrow only when its name card was placed', () => {
+    // 10 天后（80°）那一枚：6 个字的卡横过来正好压进中心椭圆右肩 → 整条不许上环。
+    const model = build({ today: '2026-11-24', metrics: [], structure: [
+      { day: '2026-12-04', name: '指数季度调整', daysUntil: 10 }
+    ] })
+    expect(model.structure.marks).toEqual([])
+    // 但它在 ⓘ 清单里仍然有名字与天数（不静默消失）。
+    expect(model.structure.notes).toContainEqual({ day: '2026-12-04', name: '指数季度调整', daysUntil: 10 })
+  })
+
+  it('keeps arrow count equal to name-card count for categories plus structure days', () => {
+    const model = build({ today: '2026-11-24', metrics, structure: [
+      { day: '2026-11-27', name: '黑色星期五', daysUntil: 3 },
+      { day: '2026-12-02', name: '指数季度调整', daysUntil: 8 },
+      { day: '2026-12-18', name: '四巫日', daysUntil: 24 }
+    ] })
+    const categoryArrows = model.arrows.length
+    const categoryNames = model.arrows.filter((arrow) => arrow.name !== undefined).length
+    const structureArrows = model.structure.marks.length
+    const structureNames = model.structure.marks.filter((mark) => mark.nameBox !== undefined).length
+    expect(categoryArrows, '四类箭头都该有名字卡').toBe(categoryNames)
+    expect(structureArrows, '结构日箭头数必须等于名字卡数').toBe(structureNames)
+    expect(structureArrows).toBeLessThanOrEqual(3)
+  })
+})
+
+/**
+ * 四类与结构日争同一处时：**四类先占、结构日让位**（用户 2026-12-04：非农的名字卡被挤掉，
+ * 只剩一个没有名字的箭头）。
+ *
+ * 摆放顺序就是优先级：`placeClockNames` 先摆四类（从空集合开始），结构日再以四类的名字为障碍。
+ */
+describe('four categories keep their names before structure days', () => {
+  it('lets the category keep the spot and drops the structure name instead', () => {
+    // 非农 12-04（10 天后 = 80°）与结构日 10 天后同角度：四类先占，结构日这张卡放不下。
+    const metrics: readonly ClockScheduleMetric[] = [{
+      metricKey: 'US.NONFARM.SA.CHANGE', nameKey: 'nonfarmPayrolls',
+      nextRelease: { date: '2026-12-04', expected: '+88K' }, periodDays: 28
+    }]
+    const model = build({ today: '2026-11-24', metrics,
+      structure: [{ day: '2026-12-04', name: '指数季度调整', daysUntil: 10 }] })
+    const payrolls = model.arrows.find((arrow) => arrow.category === 'payrolls')!
+    expect(payrolls.name, '四类必须先拿到名字卡').toBeDefined()
+    // 结构日让位：同角度那个不许上环（名字画不出来 → 箭头也不画）。
+    expect(model.structure.marks).toEqual([])
+    // ⓘ 清单里仍有它。
+    expect(model.structure.notes.map((note) => note.name)).toContain('指数季度调整')
+  })
+})
+
+/**
+ * 用户 2026-12-05 真机：中心写着「新增就业 15 小时前 · 实际 −6K」，环上却没有非农的箭头与名字卡。
+ * 四类是主数据——**不在 ±24 小时内也要在过去区有箭头与名字卡**，只有超过保留期才切到下一期。
+ */
+describe('a category released yesterday still sits in the past half', () => {
+  const payrolls: readonly ClockScheduleMetric[] = [{
+    metricKey: 'US.NONFARM.SA.CHANGE', nameKey: 'nonfarmPayrolls',
+    lastRelease: { date: '2026-12-04', at: '2026-12-04T13:30:00.000Z', value: '-6K' },
+    nextRelease: { date: '2027-01-08', at: '2027-01-08T13:30:00.000Z', expected: '+90K' },
+    periodDays: 35,
+    actualValue: '-6K'
+  }]
+
+  it('keeps the arrow and its name in the past half, 15 hours after the release', () => {
+    const model = build({ today: '2026-12-05', now: '2026-12-05T04:30:00.000Z', metrics: payrolls })
+    const arrow = model.arrows.find((entry) => entry.category === 'payrolls')!
+    expect(arrow.zone, '15 小时前发布：仍在过去区').toBe('past')
+    expect(arrow.date).toBe('2026-12-04')
+    expect(arrow.daysAgo).toBe(1)
+    expect(arrow.name, '过去区也必须有名字卡').toBeDefined()
+    expect(model.center?.kind).toBe('metric')
+  })
+
+  it('still shows the arrow when the centre window has passed, as long as it is in the past half', () => {
+    // 30 小时后（中心已回到利率路径）：只要还在 3 天保留期里，过去区照样有箭头与名字。
+    const model = build({ today: '2026-12-05', now: '2026-12-05T19:31:00.000Z', metrics: payrolls })
+    const arrow = model.arrows.find((entry) => entry.category === 'payrolls')!
+    expect(arrow.zone).toBe('past')
+    expect(arrow.name).toBeDefined()
+  })
+})
+
+/**
+ * 真机 2026-12-05：中心写着「新增就业 19 小时前 · 实际 −6K」，环上**连箭头都没有**。
+ *
+ * 真因不是「排不下让位」，而是 `periodDays` 算不出来——读窗口里既没有上期事件（11-06）、
+ * 也没有下一期排期（库里 12-04 之后非农一行都没有），旧代码在 `pastAnchor` 里直接返回
+ * `undefined`，整类被丢。判据：周期读不出来时**仍要在过去区画出箭头与名字卡**。
+ */
+describe('a release keeps its past arrow even when its period cannot be read', () => {
+  /** 只有这一期：没有上期、也没有下一期 → `periodDays` 缺失。 */
+  const onlyThisRelease: readonly ClockScheduleMetric[] = [{
+    metricKey: 'US.NONFARM.SA.CHANGE', nameKey: 'nonfarmPayrolls',
+    lastRelease: { date: '2026-12-04', at: '2026-12-04T13:30:00.000Z', value: '-6K' },
+    actualValue: '-6K'
+  }]
+
+  it('still draws the arrow and the name 19 hours after the release', () => {
+    const model = build({ today: '2026-12-05', now: '2026-12-05T08:09:00.000Z', metrics: onlyThisRelease })
+    const arrow = model.arrows.find((entry) => entry.category === 'payrolls')
+    expect(arrow, '周期读不出来也要上环').toBeDefined()
+    expect(arrow!.zone).toBe('past')
+    expect(arrow!.daysAgo).toBe(1)
+    expect(arrow!.name, '名字卡也必须在').toBeDefined()
+    // 周期读不出来时按 8°/天摊（与未来区同一速率：240°/30 天）：1 天 = 8° 逆时针 → 352°。
+    expect(arrow!.angle).toBeCloseTo(352, 5)
+    // 不再记「没有发布」这类把它当没数据的原因。
+    expect(model.notes).not.toContainEqual({ category: 'payrolls', reason: 'no-release' })
+  })
+
+  it('drops it once the three-day past retention has passed', () => {
+    // 满 3 天（daysAgo = 3）切走：既然没有下一期，这一支就不上环——这是「过期」不是「排不下」。
+    const model = build({ today: '2026-12-07', metrics: onlyThisRelease })
+    expect(model.arrows.find((entry) => entry.category === 'payrolls')).toBeUndefined()
   })
 })

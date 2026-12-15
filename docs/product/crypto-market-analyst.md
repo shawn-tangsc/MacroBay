@@ -106,8 +106,8 @@ configured under **Settings → Basic settings**.
    `Proxy self-test: passed (HTTP 200, 0.8s via http://127.0.0.1:7890)`; a failure shows the error code
    and the target host.
 7. **Retry the source.** Open **Settings → Intelligence Sources**, pick the source marked **Proxy
-   required**, and choose **Test connection**; then **Run now**. You can also run each feed from the
-   dashboard's **Configure dashboard sources** drawer.
+   required**, and choose **Test connection**. The source then collects on the frequency you set;
+   this version has no control to trigger a collection by hand.
 
 The setting applies immediately; no restart is needed.
 
@@ -121,7 +121,7 @@ The setting applies immediately; no restart is needed.
 | Authentication error | The proxy requires a username and password | Use a local port without auth, or an address format that carries credentials |
 | Everything fails after changing networks | Corporate network or hotspot blocks the proxy | Move back to a reachable network, or switch to the system proxy |
 
-![Intelligence sources settings](../assets/screenshots/sources-en.png)
+![Intelligence sources settings. The screenshot shows the Chinese interface.](../assets/screenshots/sources.png)
 
 ## 1. Configure the model
 
@@ -170,9 +170,8 @@ Each source is one row, and only these are adjustable:
 - **API Key** — only for sources that need a credential. You can press **Test connection** before saving it.
 - **Private-source note** — for example 0xRouter: a private data source; after registering an account you request an API Key from the developer. That sentence describes the source; it is not a status.
 
-**Two more things sit on the row**:
+**One more thing sits on the row**:
 
-- **Run now** — collect once without waiting for the timer. The button is disabled while it runs, and the result stays on that row: the server's summary on success, the reason on failure.
 - **Source health** — four cells: whether it has a reading today, when it last succeeded, why it is not collecting, and whether it can run right now. All four come from one read, and the dot in the catalog uses the same judgement.
 
 **Not offered in this version**: scope policy, raw archiving, retention mode, and replay after a parser upgrade. The first three only ride along in the stored source profile — nothing reads them while collecting, so a switch would change nothing you could see. **Retention mode is different**: the archive stage reads it to decide how many days of raw records stay hot, so it does change what is kept — it just has no control here, and every source uses the balanced default.
@@ -181,7 +180,7 @@ Each source is one row, and only these are adjustable:
 
 After enabling a source, see whether it delivers:
 
-- **Wait for the first collection** — it collects on the frequency you set; for a reading right now, use **Run now** on that source's row.
+- **Wait for the first collection** — it collects on the frequency you set. There is no way to trigger it by hand in this version, so the row is the place to watch.
 - **Missing credential** — the source is on but the required key is not filled in; the page names what is missing.
 - **Switched off** — configured but not enabled; it collects once you turn it on.
 - **Collection failed** — the page names which kind of failure it is and marks it on the source.
@@ -241,7 +240,7 @@ the cutoff the query used. A later revision is not folded back into the earlier 
 | Symptom | Likely cause | What to do |
 | --- | --- | --- |
 | A panel is empty or says "not configured" | The source is off, or its key is missing | **Settings → Intelligence Sources**: enable it, save the key, run it once |
-| "Awaiting first collection" never clears | Manual preset | Press **Run now** |
+| "Awaiting first collection" never clears | Manual preset | Switch the preset to Balanced or Frequent, then wait for the next scheduled collection |
 | Source health shows failed | Network, proxy, key, or rate limit | Read the last run summary, then retry |
 | A panel warns about the network, or stays empty | The source needs a local proxy | Follow "Setting up the local proxy" above, then retry the source |
 | The agent says no model is selected | No enabled provider with a compatible model | **Settings → Model Service** |

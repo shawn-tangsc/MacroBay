@@ -7,6 +7,7 @@ import type { JobRuntime } from '@platform/jobs'
 import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../../../contracts/intelligencePublicQueryMethods'
 import { MARKET_INTELLIGENCE_QUERY_TYPES } from '../../../contracts/intelligenceQueryContracts'
 import { registerIntelligencePublicQueryIpc } from './registerIntelligencePublicQueryIpc'
+import { setModulePlatformHooks } from '../intelligenceModuleEnvironment'
 import { asMarketDivergenceInput } from './registerIntelligencePublicQueryIpc'
 
 const mockPublicQueryService = {
@@ -66,7 +67,10 @@ const mockPublicQueryService = {
   querySentimentOptionsCard: vi.fn(async (): Promise<unknown> => ({
     asOf: '2026-08-06T12:00:00.000Z', windowDays: 30, timeZone: 'Asia/Shanghai',
     fearGreed: { state: 'empty' },
-    optionSkew: { state: 'not-connected' }
+    optionSkew: { state: 'not-connected' },
+    vix: { state: 'empty' },
+    dvol: { state: 'not-connected' },
+    price: { state: 'unavailable', failureCode: 'btc-price-query-unavailable' }
   })),
   queryCapitalConditionsSnapshot: vi.fn(async (): Promise<unknown> => ({
     state: 'available', asOf: '2026-08-06T12:00:00.000Z', etf: { state: 'unavailable' },
@@ -150,7 +154,10 @@ describe('registerIntelligencePublicQueryIpc', () => {
     })).resolves.toEqual({
       asOf: '2026-08-06T12:00:00.000Z', windowDays: 30, timeZone: 'Asia/Shanghai',
       fearGreed: { state: 'empty' },
-      optionSkew: { state: 'not-connected' }
+      optionSkew: { state: 'not-connected' },
+      vix: { state: 'empty' },
+      dvol: { state: 'not-connected' },
+      price: { state: 'unavailable', failureCode: 'btc-price-query-unavailable' }
     })
   })
 
@@ -166,7 +173,10 @@ describe('registerIntelligencePublicQueryIpc', () => {
         daysAgo: 0, stale: false, seriesStart: '2026-08-06',
         points: [{ day: '2026-08-06', observedAt: '2026-08-06T10:00:00.000Z', score: 22, bucket: 'extreme-fear' }]
       },
-      optionSkew: { state: 'unavailable', failureCode: 'option-skew-query-unavailable' }
+      optionSkew: { state: 'unavailable', failureCode: 'option-skew-query-unavailable' },
+      vix: { state: 'empty' },
+      dvol: { state: 'not-connected' },
+      price: { state: 'unavailable', failureCode: 'btc-price-query-unavailable' }
     }
     registerIntelligencePublicQueryIpc(
       (_productId, method, handler) => handlers.set(method, handler),
@@ -177,6 +187,42 @@ describe('registerIntelligencePublicQueryIpc', () => {
     await expect(handlers.get(INTELLIGENCE_PUBLIC_QUERY_METHODS.querySentimentOptionsCard)?.({
       asOf: '2026-08-06T12:00:00.000Z', timeZone: 'Asia/Shanghai', windowDays: 30
     })).resolves.toEqual(payload)
+  })
+
+  it('carries the two DVOL legs through, and refuses a day that disagrees with its own time', async () => {
+    const handlers = new Map<string, ProductIpcHandler>()
+    const card = {
+      asOf: '2026-08-06T12:00:00.000Z', windowDays: 30, timeZone: 'Asia/Shanghai',
+      fearGreed: { state: 'empty' },
+      optionSkew: { state: 'not-connected' },
+      vix: { state: 'empty' },
+      dvol: {
+        state: 'connected',
+        btc: { state: 'available', index: 'BTC', value: 66.6, observedAt: '2026-08-06T06:32:59.159Z', day: '2026-08-06', unit: 'index', stale: false },
+        eth: { state: 'available', index: 'ETH', value: 71.82, observedAt: '2026-08-06T06:32:59.159Z', day: '2026-08-06', unit: 'index', stale: true }
+      },
+      price: { state: 'empty' }
+    }
+    registerIntelligencePublicQueryIpc(
+      (_productId, method, handler) => handlers.set(method, handler),
+      {} as JobRuntime,
+      { publicQueryService: { ...mockPublicQueryService, querySentimentOptionsCard: vi.fn(async () => card) } } as never
+    )
+    await expect(handlers.get(INTELLIGENCE_PUBLIC_QUERY_METHODS.querySentimentOptionsCard)?.({
+      asOf: '2026-08-06T12:00:00.000Z', timeZone: 'Asia/Shanghai', windowDays: 30
+    })).resolves.toEqual(card)
+
+    // 日标签与采集时刻不同一天 = 形状不对：整卡回退，不在渲染层猜是哪条对。
+    const drifted = { ...card, dvol: { ...card.dvol, eth: { ...card.dvol.eth, day: '2026-08-05' } } }
+    registerIntelligencePublicQueryIpc(
+      (_productId, method, handler) => handlers.set(method, handler),
+      {} as JobRuntime,
+      { publicQueryService: { ...mockPublicQueryService, querySentimentOptionsCard: vi.fn(async () => drifted) } } as never
+    )
+    const resolved = await handlers.get(INTELLIGENCE_PUBLIC_QUERY_METHODS.querySentimentOptionsCard)?.({
+      asOf: '2026-08-06T12:00:00.000Z', timeZone: 'Asia/Shanghai', windowDays: 30
+    }) as Record<string, unknown>
+    expect((resolved.dvol as { state?: string }).state).toBe('not-connected')
   })
 
   it('reconstructs only a valid fixed Fear & Greed snapshot result', async () => {
@@ -306,6 +352,53 @@ describe('registerIntelligencePublicQueryIpc', () => {
       state: 'unavailable', failureCode: 'capital-conditions-query-unavailable'
     })
     expect(mockPublicQueryService.queryCapitalConditionsSnapshot).not.toHaveBeenCalled()
+  })
+
+  it('writes one diagnostic line when the capital read is not available', async () => {
+    // 2026-12-14 真机：整卡「暂时读不到」而库里数据健康，链上没有任何一行说明是哪一层拒的。
+    // 这行诊断只记判定的事实（asOf / 终态 / 原因码），不带读数正文、不带密钥。
+    const log = vi.fn()
+    setModulePlatformHooks({ log } as never)
+    try {
+      const handlers = new Map<string, ProductIpcHandler>()
+      registerIntelligencePublicQueryIpc((_productId, method, handler) => handlers.set(method, handler), {} as JobRuntime, moduleUnderTest)
+      mockPublicQueryService.queryCapitalConditionsSnapshot.mockResolvedValueOnce({
+        state: 'unavailable', failureCode: 'capital-conditions-query-unavailable'
+      })
+
+      await handlers.get(INTELLIGENCE_PUBLIC_QUERY_METHODS.queryCapitalConditionsSnapshot)?.({ asOf: '2026-08-06T12:00:00.000Z' })
+
+      expect(log).toHaveBeenCalledWith('warn', 'MI_CAPITAL_READ_UNAVAILABLE', {
+        asOf: '2026-08-06T12:00:00.000Z', state: 'unavailable', failureCode: 'capital-conditions-query-unavailable'
+      })
+    } finally {
+      setModulePlatformHooks(undefined)
+    }
+  })
+
+  it('keeps an empty result empty even when it carries the ETF projection', async () => {
+    // 服务层从 2026-12-13 起会在 empty/unavailable 上带一个 etf（稳定币没答上时 ETF 照样有）。
+    // 这条 IPC 的输出形状不许跟着变：渲染层客户端与卡片模型各有一份「键必须正好这几个」的白名单，
+    // 多一个键就把 empty 判成「读不到」——2026-12-14 用户看到的整卡读不到就是这个形状。
+    const handlers = new Map<string, ProductIpcHandler>()
+    registerIntelligencePublicQueryIpc((_productId, method, handler) => handlers.set(method, handler), {} as JobRuntime, moduleUnderTest)
+    mockPublicQueryService.queryCapitalConditionsSnapshot.mockResolvedValueOnce({
+      state: 'empty', asOf: '2026-08-06T12:00:00.000Z', etf: { state: 'unavailable' }
+    })
+
+    await expect(handlers.get(INTELLIGENCE_PUBLIC_QUERY_METHODS.queryCapitalConditionsSnapshot)?.({ asOf: '2026-08-06T12:00:00.000Z' }))
+      .resolves.toEqual({ state: 'empty', asOf: '2026-08-06T12:00:00.000Z' })
+  })
+
+  it('drops the ETF projection from an unavailable result instead of widening the wire shape', async () => {
+    const handlers = new Map<string, ProductIpcHandler>()
+    registerIntelligencePublicQueryIpc((_productId, method, handler) => handlers.set(method, handler), {} as JobRuntime, moduleUnderTest)
+    mockPublicQueryService.queryCapitalConditionsSnapshot.mockResolvedValueOnce({
+      state: 'unavailable', failureCode: 'capital-conditions-query-unavailable', etf: { state: 'unavailable' }
+    })
+
+    await expect(handlers.get(INTELLIGENCE_PUBLIC_QUERY_METHODS.queryCapitalConditionsSnapshot)?.({ asOf: '2026-08-06T12:00:00.000Z' }))
+      .resolves.toEqual({ state: 'unavailable', failureCode: 'capital-conditions-query-unavailable' })
   })
 
   it('refuses a service result still carrying the removed background-supply key', async () => {

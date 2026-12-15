@@ -50,6 +50,13 @@ export type RangeBreakLegInput = Readonly<{
 }>
 
 export type RangeBreakTickReading = Readonly<{
+  /**
+   * 上一拍每条腿**是否还在区间外**（`decision === 'passed'`）。
+   *
+   * 状态机靠它区分「刚穿出去」（新突破，要报）与「一直待在外面」（不报）。缺省＝没有上一拍信息，
+   * 此时按「见到即新」处理——老调用方与回放脚本不必改，行为与以前一致。
+   */
+  previousPassed?: Readonly<Partial<Record<SharpMoveLeg, boolean>>>
   tickBucketStart: string
   previousTickBucketStart: string | null
   indexSource: SharpMoveIndexSource
@@ -86,8 +93,16 @@ export type RangeBreakLegResult = Readonly<{
   excessPercent?: number
   /** 这一拍的**带符号**读数：正 = 上破、负 = 下破。分析详情念的是这一个数。 */
   observedPercent?: number
-  /** 生效的缓冲：一个典型波动。 */
+  /** 生效的缓冲：一个典型波动（至少 0.8% 地板）。 */
   bufferPercent?: number
+  /**
+   * **这一次是不是「新突破」**（2026-12-10 状态机）。
+   *
+   * `decision === 'passed'` 说的是「这一拍还在区间外」——它可能已经持续几小时。真正值得唤起分析的
+   * 只有**从区间内穿出去的那一下**：给了上一拍状态时，只有 `!previousPassed` 才算新突破；
+   * 没给（老调用方、回放）就按「见到即新」处理，行为与以前一致。
+   */
+  breakout?: boolean
   reason?: RangeBreakReason
 }>
 
@@ -131,10 +146,30 @@ const RANGE_BREAK_WINDOW_MINUTES = 15
  * 15 分钟 = 1 小时 / 4 拍 → × √(1/4) = ÷ 2。判定单位是闭合 5 分钟 K，只说明我们拿哪根收盘去比，
  * 不代表缓冲要取 5 分钟那一档——缓冲管的是「越过边界还得多走一步」，那一步按读者的一拍算。
  */
+/**
+ * 区间突破的政策表（2026-12-10 用户选「两个都做」）：阈值、站住几拍、唤起去重窗，**只在这里定义一次**。
+ *
+ * 为什么阈值要抬：0.15% 对 BTC 15 分钟几乎等于没动，价格在区间上沿附近抖一下就算「突破」——
+ * 今天三小时响了 11 次（16:39…19:35 UTC），几乎每 15 分钟一次。所以加一条**地板**，
+ * 不再只看「一个典型波动」。
+ */
+export const rangeBreakPolicy = Object.freeze({
+  /** 缓冲地板（%）：越界幅度不到这个数，一律不算突破。 */
+  minimumBufferPercent: 0.8,
+  /** 突破后要**连续几拍**都收在区间外才算命中（只冒一下不算）。 */
+  confirmBuckets: 2,
+  /** 唤起去重窗：同 ruleId + 同资产，这段时间内只唤起一次分析（通知那 2 小时合并窗不动）。 */
+  cooldownMs: 60 * 60 * 1_000,
+  /** 被去重窗挡下时，触发台账里那一行的具名原因。 */
+  cooldownReasonCode: 'market-state-cooldown'
+} as const)
+
 export function rangeBreakBufferPercent(leg: SharpMoveLeg): number {
-  return roundPercent(
+  const typical = roundPercent(
     crossAssetObservationPolicy.flatPercent[leg] * Math.sqrt(RANGE_BREAK_WINDOW_MINUTES / HOUR_MINUTES)
   )
+  // 取「典型波动」与「地板」里更大的那个：地板是这次收住频繁触发的那一条，典型波动仍按契约缩放。
+  return Math.max(typical, rangeBreakPolicy.minimumBufferPercent)
 }
 
 function windowReason(input: RangeBreakTickReading): RangeBreakReason | undefined {
@@ -194,16 +229,19 @@ function judgeLeg(leg: SharpMoveLeg, input: RangeBreakTickReading): RangeBreakLe
   const downExcess = roundPercent(downPercent - bufferPercent)
   const boundary: RangeBreakBoundary = upExcess >= downExcess ? 'upper' : 'lower'
   const excessPercent = Math.max(upExcess, downExcess)
+  const passed = excessPercent >= 0
   return Object.freeze({
     leg,
-    decision: excessPercent >= 0 ? 'passed' as const : 'quiet' as const,
+    decision: passed ? 'passed' as const : 'quiet' as const,
     boundary,
     rangeHigh: range.high,
     rangeLow: range.low,
     excessPercent,
     // 带符号：上破取正、下破取负。判定时算一次，写进证据的就是这一个数。
     observedPercent: boundary === 'upper' ? upPercent : -downPercent,
-    bufferPercent
+    bufferPercent,
+    // 状态机：只有「这一拍在外面、上一拍不在外面」才算新突破；上一拍状态缺省时按新突破处理。
+    breakout: passed && input.previousPassed?.[leg] !== true
   })
 }
 
@@ -238,6 +276,12 @@ export function rangeBreakSignals(
   const signals: ModuleSignal[] = []
   for (const result of results) {
     if (result.decision === 'quiet' || result.decision === 'window-discontinuous') continue
+    /**
+     * **状态机**（2026-12-10）：只有「新突破」才唤起分析。价格一直待在区间外时，
+     * `decision` 每一拍都是 `passed`，但 `breakout` 只有穿出去那一下是 true——
+     * 今天三小时 11 次里有 10 次属于「一直待在外面」，不该再报。
+     */
+    if (result.decision === 'passed' && result.breakout === false) continue
     const passed = result.decision === 'passed'
     const ruleId = rangeBreakRuleIds[result.leg]
     const dedupeKey = buildSignalDedupeKey({
@@ -322,11 +366,28 @@ export function rangeBreakUnavailableSignals(asOf: string): readonly ModuleSigna
  */
 export function createRangeBreakSignalsQuery(deps: Readonly<{
   readTick: (input: Readonly<{ asOf: string }>) => Promise<RangeBreakTickReading>
+  /**
+   * 这一拍判完之后**把每条腿「是否仍在区间外」写回去**（2026-12-10 状态机）。
+   *
+   * 写回必须持久（wiring 落在 `cross_asset_meta`）：只放内存，重启后第一拍会把「一直在外面」
+   * 误判成新突破。写回失败不许影响这一拍的产出——状态机退化一次（多报一次），
+   * 比把这一拍整条吞掉好。
+   */
+  onEvaluated?: (input: Readonly<{
+    tick: RangeBreakTickReading
+    outside: Readonly<Partial<Record<SharpMoveLeg, boolean>>>
+  }>) => void | Promise<void>
 }>): ModuleSignalQuery {
   return {
     async query(input) {
       try {
-        return withRuleWindow(rangeBreakSignals(await deps.readTick({ asOf: input.asOf })), 1)
+        const tick = await deps.readTick({ asOf: input.asOf })
+        if (deps.onEvaluated !== undefined) {
+          const outside: Partial<Record<SharpMoveLeg, boolean>> = {}
+          for (const result of evaluateRangeBreak(tick)) outside[result.leg] = result.decision === 'passed'
+          try { await deps.onEvaluated({ tick, outside: Object.freeze(outside) }) } catch { /* 见上方注释：退化一次，不吞这一拍 */ }
+        }
+        return withRuleWindow(rangeBreakSignals(tick), 1)
       } catch {
         // 读抛错不是安静：五条腿都记读不到，读者至少知道去查数据。
         return withRuleWindow(rangeBreakUnavailableSignals(input.asOf), 1)

@@ -1,5 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { statSync } from 'node:fs'
+
+import { readDshRunUsages } from '@platform/desktop/main/dsh/dshRunUsage'
 import { marketAnalysisTimelineLimits } from '../../../contracts/marketAnalysisTimelineLimits'
 import type {
   AnalysisRun,
@@ -13,10 +15,14 @@ import type {
   TimelineEntry
 } from '../../../contracts/marketAnalysisContracts'
 import { PREDICTION_LEDGER_SHAPE_POLICY } from '../../../contracts/marketAnalysisContracts'
+import { recordRunAuthor as recordRunAuthorIn } from './marketAnalysisRunAuthor'
+import { readAnalysisPushOutcome as readPushOutcomeIn, recordAnalysisPushOutcome as recordPushOutcomeIn } from './marketAnalysisPushRecord'
 import {
   parseSignalEvidence, signalEvidenceJson, type SignalEvidence
 } from '../../../contracts/moduleSignalEvidence'
 import { SignalLedgerError, signalLedgerErrorCodes } from '../../../contracts/signalLedgerErrors'
+import { ledgerClaimPreviousOf } from './signalLedgerPreviousValues'
+import { legsFromPredictionPayload } from './predictionPayloadLegs'
 import { canonicalizeMarketAnalysisJson } from '../analysis/analysisHash'
 import { createMarketAnalysisSqlite, type MarketAnalysisSqlite } from './marketAnalysisSqlite'
 import { assembleMarketAnalysisStores, type MarketAnalysisRepositoryStores } from './marketAnalysisStoreAssembly'
@@ -28,6 +34,9 @@ import { linkRunJobRun as attachRunJobRun, linkTriggerLedgerRun as attachTrigger
 import { latestQueuedReadingScenarioIndex, listLatestSignalLedgerStates } from './marketAnalysisSignalLedger'
 import { runsByIds } from './marketAnalysisRunsByIds'
 import { migrateAnalysisSchema } from './marketAnalysisMigration'
+import { createRequestRefusalStore } from './marketAnalysisRequestRefusalStore'
+import { createSignalLedgerWrites } from './signalLedgerStore'
+import { createWorkLogWritePoints, withWorkLogTransaction } from './workLogWritePoints'
 import type { AnalysisFailedRunPage } from './marketAnalysisFailedRunRepository'
 import { failureEpisodeFor } from './marketAnalysisFailureEpisode'
 import {
@@ -39,7 +48,7 @@ import {
 /** 归档元数据的形状与「怎么校验它」在同一处：行换算模块拥有它，这里只转出去。 */
 export type { MarketAnalysisArchiveMetadata } from './marketAnalysisRepositoryRows'
 
-const MARKET_ANALYSIS_SCHEMA_VERSION = 5
+const MARKET_ANALYSIS_SCHEMA_VERSION = 7
 const DEFAULT_TIMELINE_PAGE_SIZE = marketAnalysisTimelineLimits.pageItems
 const MAX_TIMELINE_PAGE_SIZE = marketAnalysisTimelineLimits.pageItems
 const CURSOR_TTL_MS = 15 * 60 * 1000
@@ -47,7 +56,7 @@ const CURSOR_TTL_MS = 15 * 60 * 1000
 // 两个冻结失败原因码搬到 `analysisFreezeReasonCodes`（体积门禁：本文件已到 500 行上限）。
 // 这里保留同名再导出，调用方一个都不用改。
 import { signalTriggerRetryPolicy } from '../analysis/analysisFreezeReasonCodes'
-export { signalFreezeJobFailedReasonCode, signalTriggerRetryPolicy } from '../analysis/analysisFreezeReasonCodes'
+export { classifyFreezeFailure, classifyFreezeFailureDetailed, signalFreezeFailureCodes, signalFreezeJobFailedReasonCode, signalTriggerRetryPolicy } from '../analysis/analysisFreezeReasonCodes'
 
 export const marketAnalysisStoragePolicy = Object.freeze({
   owner: 'products/market-intelligence/service/intelligence/store',
@@ -60,28 +69,62 @@ export const marketAnalysisStoragePolicy = Object.freeze({
 export type MarketAnalysisTimelinePage = Readonly<{ items: TimelineEntry[]; nextCursor: string | null }>
 export type MarketAnalysisRepository = Readonly<ReturnType<typeof createRepository>>
 type Row = StoredRow
-type RepositoryInput = ({ filePath: string; storage?: never } | { storage: MarketAnalysisSqlite; filePath?: never })
+type RepositoryInput = ({ filePath: string; storage?: never } | { storage: MarketAnalysisSqlite; filePath?: never }) & Readonly<{
+  /** 殿的实时叫醒：写者提交之后发一次 `{ maxSeq }`（由装配根接平台 IPC）。 */
+  onWorkLogAppended?: (payload: { maxSeq: number }) => void
+  /**
+   * 殿行要的「新闻判定」读取口（Chief 2026-12-11）：
+   * runId 在本库、判定在评分库，写点拿不到新闻库，所以由装配处注入；不注入＝殿行只有标题没有结果。
+   */
+  newsJudgementOf?: (itemId: string) => import('../../../contracts/newsWorkLogContent').NewsWorkLogJudgement | undefined
+  /**
+   * 殿行「这一次花了多少」：逐次模型调用的真实用量（Chief 2026-12-12）。
+   * 只有装配处看得见服务端回报；不注入就只落调用次数。**字符数不许当 token 传进来。**
+   */
+  runUsagesOf?: (runId: string) => readonly import('./workLogRunTokens').RunCallUsage[] | undefined
+}>
 
 export function createMarketAnalysisRepository(input: RepositoryInput): MarketAnalysisRepository {
   const owned = !input.storage
   const sqlite = input.storage ?? createMarketAnalysisSqlite(input.filePath!)
+  // 默认从 DSH 会话日志读真实用量；装配处可用 runUsagesOf 覆盖（测试/其它来源）。
+  const runUsagesOf = input.runUsagesOf ?? ((runId: string) => readDshRunUsages(runId))
   try {
     // 装配（迁移 + 三个存储）也在这层 try 里：迁移失败时，自开的库要和其它失败一样被关掉，
     // 否则一次坏库会留下一个句柄，下次重开就成了「文件被占用」。
-    const stores = assembleMarketAnalysisStores(sqlite, MARKET_ANALYSIS_SCHEMA_VERSION)
-    return createRepository(sqlite, owned, stores)
+    const stores = assembleMarketAnalysisStores(sqlite, MARKET_ANALYSIS_SCHEMA_VERSION, input.onWorkLogAppended)
+    return createRepository(sqlite, owned, stores, input.newsJudgementOf, runUsagesOf)
   } catch (error) {
     if (owned) sqlite.close()
     throw error
   }
 }
 
-function createRepository(sqlite: MarketAnalysisSqlite, owned: boolean, stores: MarketAnalysisRepositoryStores) {
+function createRepository(
+  sqlite: MarketAnalysisSqlite,
+  owned: boolean,
+  stores: MarketAnalysisRepositoryStores,
+  newsJudgementOf?: (itemId: string) => import('../../../contracts/newsWorkLogContent').NewsWorkLogJudgement | undefined,
+  runUsagesOf?: (runId: string) => readonly import('./workLogRunTokens').RunCallUsage[] | undefined
+) {
   const { analysisIo, records, retry } = stores
+  // 六个写点共用的推导（谁 / 哪条链 / 第几行）。W1 在 `signalLedgerStore` 里用同一个实例。
+  const workLogPoints = createWorkLogWritePoints({
+    database: sqlite.database,
+    workLog: stores.workLog,
+    ...(newsJudgementOf === undefined ? {} : { newsJudgementOf }),
+    ...(runUsagesOf === undefined ? {} : { runUsagesOf })
+  })
   const cursors = new Map<string, Readonly<{ eventGroupId?: string; occurredAt: string; id: string; expiresAt: number }>>()
 
   return {
     migrate() { migrateAnalysisSchema(sqlite.database, MARKET_ANALYSIS_SCHEMA_VERSION) },
+    /** 十二生肖殿的写点（W4/W5 跨库补记要靠它，见 `intelligenceModule` 与日历装配）。 */
+    workLogWrites: workLogPoints,
+    /** 殿的读口（只读三件）：IPC 只注册 list/detail 两个方法，写不出去。 */
+    workLogRead: stores.workLog,
+    /** 写者本体：产品内部（`ask_bot` 记录落库）用，不进 IPC。 */
+    workLogStore: stores.workLog,
     analysisIo,
     records,
     retry,
@@ -130,7 +173,7 @@ function createRepository(sqlite: MarketAnalysisSqlite, owned: boolean, stores: 
         values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(value.id, value.schemaVersion, value.analysisKind, value.moduleId ?? null, value.triggerEventKey ?? null, value.eventGroupId, value.snapshotId, value.snapshotHash, value.analysisPhase, value.triggerKey, value.idempotencyKey, value.status, value.attempt, value.retryOfRunId, value.modelProviderId, value.modelId, value.policyVersion, value.promptVersion, value.skillVersion, value.outputSchemaVersion, value.jobRunId, value.traceId, value.failureCode, value.failureDetailCode, value.validationMode ?? null, value.queuedAt, value.startedAt, value.completedAt)
       // 返回的就是落库的那一行：写侧把缺席归一成 null，回给调用方的对象不能还是缺席——
       // 否则同一个入队方第一次拿到缺席、重复入队拿到 null，两种「没有模块」在下游成了两个东西。
-      return { created: true, run: { ...value, moduleId: value.moduleId ?? null, triggerEventKey: value.triggerEventKey ?? null } }
+      return { created: true, run: { ...value, moduleId: value.moduleId ?? null, authorBotId: value.authorBotId ?? null, triggerEventKey: value.triggerEventKey ?? null } }
     },
     getRun(id: string) { const row = sqlite.database.prepare('select * from mi_analysis_runs where id = ?').get(id) as Row | undefined; return row ? fromRun(row) : undefined },
     listRuns() { return (sqlite.database.prepare('select * from mi_analysis_runs order by queued_at desc, id desc').all() as Row[]).map(fromRun) },
@@ -141,6 +184,12 @@ function createRepository(sqlite: MarketAnalysisSqlite, owned: boolean, stores: 
     listFailedRuns(input: Readonly<{ cursor?: string | null; limit?: number }>): AnalysisFailedRunPage {
       return records.listFailedRuns({ analysisKind: 'market', ...input })
     },
+    ...createRequestRefusalStore(sqlite.database, MARKET_ANALYSIS_SCHEMA_VERSION, (refusal) => {
+      workLogPoints.refusalRecorded({
+        refusalId: refusal.id, triggerKey: refusal.triggerKey, occurredAt: refusal.occurredAt,
+        errorCode: refusal.errorCode, moduleId: refusal.moduleId ?? null
+      })
+    }),
     getSnapshotArchive(id: string) {
       const row = sqlite.database.prepare('select archive_ref,archive_hash,archive_bytes,archive_schema_version,archive_status from mi_analysis_snapshots where id=?').get(id) as Row | undefined
       return row?.archive_ref ? { archiveRef: String(row.archive_ref), archiveHash: String(row.archive_hash), archiveBytes: Number(row.archive_bytes), archiveSchemaVersion: Number(row.archive_schema_version), archiveStatus: row.archive_status as MarketAnalysisArchiveMetadata['archiveStatus'] } : undefined
@@ -151,21 +200,31 @@ function createRepository(sqlite: MarketAnalysisSqlite, owned: boolean, stores: 
     },
     updateRunStatus(value: Readonly<{ id: string; status: AnalysisRun['status']; completedAt?: string; failureCode?: string; failureDetailCode?: string }>) {
       if (value.status === 'queued' || value.status === 'running' || value.status === 'succeeded') throw new Error('analysis-run-status-transition-invalid')
-      const result = sqlite.database.prepare('update mi_analysis_runs set status=?, completed_at=coalesce(?,completed_at), failure_code=coalesce(?,failure_code), failure_detail_code=coalesce(?,failure_detail_code), notification_episode_run_id=coalesce(notification_episode_run_id,?) where id=? and status not in (\'succeeded\',\'failed\',\'cancelled\',\'invalid-output\',\'stale\',\'superseded\')').run(value.status, value.completedAt ?? null, value.failureCode ?? null, value.failureDetailCode ?? null, failureEpisodeFor(sqlite.database, value.id, value.status), value.id)
-      return Number(result.changes) === 1
+      // W3：失败 / 取消 / 过期 / 输出不合法都落 `failed`，失败码进 detail_ref_json（§5）。
+      // W6 的补记也走这里：`runtime-stopped` / `run-stalled` / `restart-expired` 是启动对账的三种原因码，
+      // 它们的 occurred_at 用运行开始那一刻、detail_ref.reconciled=true。
+      return withWorkLogTransaction(sqlite.database, () => {
+        const result = sqlite.database.prepare('update mi_analysis_runs set status=?, completed_at=coalesce(?,completed_at), failure_code=coalesce(?,failure_code), failure_detail_code=coalesce(?,failure_detail_code), notification_episode_run_id=coalesce(notification_episode_run_id,?) where id=? and status not in (\'succeeded\',\'failed\',\'cancelled\',\'invalid-output\',\'stale\',\'superseded\')').run(value.status, value.completedAt ?? null, value.failureCode ?? null, value.failureDetailCode ?? null, failureEpisodeFor(sqlite.database, value.id, value.status), value.id)
+        // 运行八态 → 日志五态的唯一映射（hall §7.3）：出错才是 failed；
+        // 被取代/过期/取消是「开始过、没产出、但不是出错」＝ abandoned。
+        const logStatus = value.status === 'failed' || value.status === 'invalid-output' ? 'failed' : 'abandoned'
+        if (Number(result.changes) === 1) workLogPoints.runFinished(value.id, logStatus, value.completedAt, value.failureCode, value.failureDetailCode)
+        return Number(result.changes) === 1
+      })
     },
     claimRun(id: string, startedAt: string) {
-      return Number(sqlite.database.prepare("update mi_analysis_runs set status='running', started_at=? where id=? and status='queued'").run(startedAt, id).changes) === 1
+      // W2：运行状态与殿上那一行同一个事务（§5）。
+      return withWorkLogTransaction(sqlite.database, () => {
+        const claimed = Number(sqlite.database.prepare("update mi_analysis_runs set status='running', started_at=? where id=? and status='queued'").run(startedAt, id).changes) === 1
+        if (claimed) workLogPoints.runRunning(id, startedAt)
+        return claimed
+      })
     },
-    /**
-     * 调用前把「这次要用哪个模型」写回运行行。
-     *
-     * 启动恢复补排的旧运行入队时没有模型；失败时那一行同样要是空的，事后就再也说不清是谁被调了。
-     * 只填空缺，不覆盖已有选择：运行行上的模型是入队那一刻的事实。
-     */
+    /** 调用前把「这次要用哪个模型」写回运行行（只填空缺：运行行上的模型是入队那一刻的事实）。 */
     recordRunModel(id: string, model: Readonly<{ providerId: string; modelId: string }>) {
       return Number(sqlite.database.prepare('update mi_analysis_runs set model_provider_id=coalesce(model_provider_id,?), model_id=coalesce(model_id,?) where id=?').run(model.providerId, model.modelId, id).changes) === 1
     },
+    recordRunAuthor: (id: string, botId: string) => recordRunAuthorIn(sqlite.database, id, botId), // 谁写的（实现见 marketAnalysisRunAuthor）
     /**
      * 写入一条成功记录。
      *
@@ -208,6 +267,8 @@ function createRepository(sqlite: MarketAnalysisSqlite, owned: boolean, stores: 
           if (value.summary.version > currentVersion && value.summary.createdAt > currentCreatedAt) database.prepare('update mi_analysis_event_groups set current_summary_id=?, updated_at=?, revision=revision+1 where id=?').run(value.summary.id, value.summary.createdAt, run.eventGroupId)
         }
         database.prepare("update mi_analysis_runs set status='succeeded', completed_at=? where id=?").run(value.summary.createdAt, run.id)
+        // W3：成功那一行与结论同一个事务（§5）。
+        workLogPoints.runSucceeded(run.id, value.summary.createdAt)
         database.exec('commit')
       } catch (error) {
         try { database.exec('rollback') } catch { /* preserve original failure */ }
@@ -296,94 +357,9 @@ function createRepository(sqlite: MarketAnalysisSqlite, owned: boolean, stores: 
       if (!exists(sqlite, 'mi_analysis_predictions', value.predictionId)) throw new Error('analysis-prediction-not-found')
       sqlite.database.prepare(`insert into mi_analysis_prediction_verifications (id,prediction_id,status,evaluated_at,rule_version,evidence_refs_json,reason_code,reason,schema_version) values (?,?,?,?,?,?,?,?,?)`).run(value.id, value.predictionId, value.status, value.evaluatedAt, value.ruleVersion, json(value.evidenceRefs), value.reasonCode, value.reason, 1)
     },
-    appendTriggerLedger(value: Readonly<{ id: string; eventGroupId: string; triggerKey: string; changeHash: string; decision: string; reasonCode: string; snapshotHash: string | null; analysisRunId: string | null; createdAt: string; evidence?: SignalEvidence | null }>) {
-      if (!exists(sqlite, 'mi_analysis_event_groups', value.eventGroupId)) throw new Error('analysis-event-group-not-found')
-      if (value.analysisRunId && !exists(sqlite, 'mi_analysis_runs', value.analysisRunId)) throw new Error('analysis-run-not-found')
-      // The stored shape follows the decision, and a mismatch is refused here rather than written:
-      // a batch stored under `skipped` reads back as null, so the run would show a reason with no
-      // reading while claiming nothing was wrong. The contract owns that check, this is the one write
-      // path that calls it.
-      const evidenceJson = signalEvidenceJson(value.decision, value.evidence ?? null)
-      // `coalesce` on update: the trigger line writes the reading first, then the significance gate
-      // may rewrite the same row's decision. That rewrite carries no evidence, and it must not erase
-      // the reading the reader is going to be shown.
-      sqlite.database.prepare(`insert into mi_analysis_trigger_ledger (id,schema_version,event_group_id,trigger_key,change_hash,decision,reason_code,snapshot_hash,analysis_run_id,created_at,evidence_json) values (?,?,?,?,?,?,?,?,?,?,?) on conflict(event_group_id,trigger_key,change_hash) do update set
-        decision = excluded.decision, reason_code = excluded.reason_code, snapshot_hash = excluded.snapshot_hash, analysis_run_id = excluded.analysis_run_id,
-        evidence_json = coalesce(excluded.evidence_json, mi_analysis_trigger_ledger.evidence_json)`).run(value.id, 1, value.eventGroupId, value.triggerKey, value.changeHash, value.decision, value.reasonCode, value.snapshotHash, value.analysisRunId, value.createdAt, evidenceJson)
-      // The conflict target keeps the first row's id, so a repeated (group, key, change) attempt
-      // must answer with the id that is actually stored — the caller flips that row later.
-      const stored = sqlite.database.prepare('select id from mi_analysis_trigger_ledger where event_group_id=? and trigger_key=? and change_hash=?').get(value.eventGroupId, value.triggerKey, value.changeHash) as Row | undefined
-      return String(stored?.id ?? value.id)
-    },
-    /**
-     * Rewrites one attempt's decision in place. A row the trigger line recorded as allowed can be
-     * refused later; that attempt never spent a model call, so its own row must stop saying it did.
-     * Deliberately by row id: a group and a trigger key repeat, so locating by that pair would
-     * rewrite an older attempt that really did run.
-     */
-    /**
-     * Records one signal attempt, or reports that this exact attempt already has a row.
-     *
-     * The ledger's unique key stops a second *row*, never a second *enqueue*: deciding "may I run
-     * this?" after the write is what let two calls queue two runs against one row. This writes with
-     * `on conflict do nothing`, so a duplicate leaves every column exactly as it was — including
-     * `evidence_json` — and answers with the decision that is already there. The caller's only job
-     * then is to return `duplicate` without touching the queue.
-     *
-     * The calendar line's legitimate re-decision (same content after its coalescing window) does not
-     * come through here: that is `appendTriggerLedger`, whose conflict path rewrites the decision.
-     */
-    appendSignalTrigger(value: Readonly<{
-      id: string; eventGroupId: string; triggerKey: string; changeHash: string
-      reasonCode: string; evidence: SignalEvidence | null; createdAt: string
-    }>): Readonly<{ id: string; created: boolean; previous: Readonly<{ decision: string; reasonCode: string }> | null }> {
-      const evidenceJson = signalEvidenceJson('queued', value.evidence)
-      const inserted = sqlite.database.prepare(`insert into mi_analysis_trigger_ledger (id,schema_version,event_group_id,trigger_key,change_hash,decision,reason_code,snapshot_hash,analysis_run_id,created_at,evidence_json) values (?,?,?,?,?,?,?,?,?,?,?) on conflict(event_group_id,trigger_key,change_hash) do nothing`)
-        .run(value.id, 1, value.eventGroupId, value.triggerKey, value.changeHash, 'queued', value.reasonCode, null, null, value.createdAt, evidenceJson)
-      if (Number(inserted.changes) === 1) return { id: value.id, created: true, previous: null }
-      const row = sqlite.database.prepare('select id,decision,reason_code from mi_analysis_trigger_ledger where event_group_id=? and trigger_key=? and change_hash=?')
-        .get(value.eventGroupId, value.triggerKey, value.changeHash) as Row | undefined
-      // Deleted between the insert and this read: a duplicate cannot be reported for a row that is
-      // gone, so fail closed with no `previous` and let the caller treat it as not claimed.
-      if (!row) return { id: value.id, created: false, previous: null }
-      return { id: String(row.id), created: false, previous: { decision: String(row.decision), reasonCode: String(row.reason_code) } }
-    },
-    /**
-     * Re-opens the one attempt whose enqueue failed, and nothing else.
-     *
-     * The guard lives here, not at the call site: this row may only change when it says the previous
-     * attempt never spent anything (`skipped` + `signal-freeze-unavailable`). A queued row, a refused
-     * row, or a second retry is refused with an error instead of being silently rewritten — which
-     * would be a run that happened in the queue but not in the books.
-     *
-     * The update is a compare-and-swap on that same pair, so two callers racing the retry cannot both
-     * win it, and the evidence must be the queued batch shape: a refused row carries the four-key
-     * reading, and leaving it there under `queued` would read back as null.
-     */
-    rewriteSignalTrigger(rowId: string, value: Readonly<{ decision: 'queued'; reasonCode: string; evidence: SignalEvidence }>): void {
-      if (value.decision !== 'queued') throw new SignalLedgerError(signalLedgerErrorCodes.rewriteRefused)
-      const evidenceJson = signalEvidenceJson('queued', value.evidence)
-      const rewritten = sqlite.database.prepare('update mi_analysis_trigger_ledger set decision=?, reason_code=?, evidence_json=? where id=? and decision=? and reason_code=?')
-        .run('queued', value.reasonCode, evidenceJson, rowId, signalTriggerRetryPolicy.decision, signalTriggerRetryPolicy.reasonCode)
-      if (Number(rewritten.changes) !== 1) throw new SignalLedgerError(signalLedgerErrorCodes.rewriteRefused)
-    },
-    /**
-     * Rewrites one attempt as skipped, restating its reading in the shape that decision reads.
-     *
-     * Both places that rewrite a decision are refusals — the significance gate's budget check and the
-     * freeze request's enqueue failure — and the row they rewrite is the one the trigger line wrote
-     * first, which carries the batch shape `{signalCount, signals}`. Left alone under a `skipped`
-     * decision that reading parses to null, so the reader would see the reason for the commonest
-     * refusal (out of budget) and no reading at all. The batch's most severe signal becomes the
-     * four-key reading; a row that never had one keeps none rather than inventing a number.
-     */
-    updateTriggerLedgerDecision(rowId: string, decision: string, reasonCode: string) {
-      const row = sqlite.database.prepare('select evidence_json from mi_analysis_trigger_ledger where id=?').get(rowId) as Row | undefined
-      if (!row) return
-      const stored = row.evidence_json as string | null
-      const evidenceJson = decision === 'skipped' ? restateAsSkipped(stored) : stored
-      sqlite.database.prepare('update mi_analysis_trigger_ledger set decision=?, reason_code=?, evidence_json=? where id=?').run(decision, reasonCode, evidenceJson, rowId)
-    },
+    // 触发账本的四个写入处搬到 `signalLedgerStore`：那句 SQL 与殿的 W1 必须在一起，
+    // 而本文件贴着 500 行硬线（搬出后账本与日志仍是同一笔事务）。
+    ...createSignalLedgerWrites(sqlite.database, workLogPoints),
     // The two write-backs live in `marketAnalysisRunLinks`: each is one statement, and this file's
     // business is the run row, not the two other rows that must point at it.
     listLatestSignalLedgerStates: (changeHashes: readonly string[]) => listLatestSignalLedgerStates(sqlite, changeHashes),
@@ -419,7 +395,10 @@ function createRepository(sqlite: MarketAnalysisSqlite, owned: boolean, stores: 
       // Evidence stays serialized here on purpose: the caller has the decision, and the contract's
       // `parseSignalEvidence` is the one place that turns it into a shape. Parsing in this projection
       // would mean guessing the shape from the keys, which is the defect the column is shaped to avoid.
-      return (sqlite.database.prepare('select id,event_group_id,trigger_key,change_hash,decision,reason_code,snapshot_hash,analysis_run_id,created_at,evidence_json from mi_analysis_trigger_ledger where event_group_id=? order by created_at asc,id asc').all(eventGroupId) as Row[]).map(row => ({ id: String(row.id), eventGroupId: String(row.event_group_id), triggerKey: String(row.trigger_key), changeHash: String(row.change_hash), decision: String(row.decision), reasonCode: String(row.reason_code), snapshotHash: row.snapshot_hash as string | null, analysisRunId: row.analysis_run_id as string | null, createdAt: String(row.created_at), evidenceJson: row.evidence_json as string | null }))
+      return (sqlite.database.prepare('select id,event_group_id,trigger_key,change_hash,decision,reason_code,snapshot_hash,analysis_run_id,created_at,delivered_at,evidence_json from mi_analysis_trigger_ledger where event_group_id=? order by created_at asc,id asc').all(eventGroupId) as Row[]).map(row => ({ id: String(row.id), eventGroupId: String(row.event_group_id), triggerKey: String(row.trigger_key), changeHash: String(row.change_hash), decision: String(row.decision), reasonCode: String(row.reason_code), snapshotHash: row.snapshot_hash as string | null, analysisRunId: row.analysis_run_id as string | null, createdAt: String(row.created_at),
+        // 交付时刻：三态（列不存在／null＝不知道；有值＝那一刻交付）。额度与合并窗都读它。
+        deliveredAt: row.delivered_at === null || row.delivered_at === undefined ? null : String(row.delivered_at),
+        evidenceJson: row.evidence_json as string | null }))
     },
     inspectStorage() { return { rowCount: Number((sqlite.database.prepare('select count(*) as count from mi_analysis_event_groups').get() as Row).count), databaseBytes: sqlite.filePath === ':memory:' ? 0 : statSync(sqlite.filePath).size } },
     /**
@@ -452,6 +431,13 @@ function createRepository(sqlite: MarketAnalysisSqlite, owned: boolean, stores: 
         on conflict(utc_day,side) do update set count=excluded.count, updated_at=excluded.updated_at`)
         .run(input.utcDay, input.side, input.count, input.updatedAt)
     },
+    /** 一次运行推送到手机的结局（按 runId 一行，只写一次）。 */
+    recordPushOutcome(value: Readonly<{ runId: string; state: 'pushed' | 'skipped' | 'failed'; reason?: string; recordedAt: string }>) {
+      recordPushOutcomeIn(sqlite.database, value)
+    },
+    readPushOutcome(runId: string) {
+      return readPushOutcomeIn(sqlite.database, runId)
+    },
     readNote(key: string): string | undefined {
       const db = sqlite.database
       db.exec('create table if not exists mi_analysis_meta(key text primary key, value text not null)')
@@ -477,14 +463,27 @@ function insertTimeline(database: MarketAnalysisSqlite['database'], value: Timel
  * `mi_analysis_prediction_verifications` until that row's own fourteen days are up.
  */
 function insertLedgerEntry(database: MarketAnalysisSqlite['database'], value: PredictionVerification, condition: PredictionLedgerCondition): void {
-  const row = database.prepare('select asset,horizon_start,horizon_end,created_at from mi_analysis_predictions where id=?').get(value.predictionId) as Row | undefined
+  const row = database.prepare('select asset,horizon_start,horizon_end,created_at,payload_json from mi_analysis_predictions where id=?').get(value.predictionId) as Row | undefined
   if (!row) throw new Error('analysis-prediction-not-found')
-  database.prepare(`insert into mi_analysis_prediction_ledger (prediction_id,schema_version,asset,horizon_start,horizon_end,predicate,condition_count,status,reason_code,rule_version,evidence_refs_json,evidence_ref_count,prediction_created_at,evaluated_at) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-    on conflict(prediction_id) do update set predicate=excluded.predicate, condition_count=excluded.condition_count, status=excluded.status, reason_code=excluded.reason_code, rule_version=excluded.rule_version, evidence_refs_json=excluded.evidence_refs_json, evidence_ref_count=excluded.evidence_ref_count, evaluated_at=excluded.evaluated_at`).run(
+  /**
+   * 判断台账补两列（需求稿 185 / 方案 186 §5）：`legs_json`（哪条腿）与 `error_class`（错因闭集）。
+   * 缺省 `unattributed`：没有证据就不归因，不拿「判据错」当默认。
+   */
+  const errorClass = condition.errorClass ?? 'unattributed'
+  /**
+   * 腿从哪来（Chief 2026-12-13 ③）：核验器拿不到判读记录的腿，所以写预测那一跳把腿写进
+   * prediction payload（`legs: ["btc","dxy"]`）。这里优先用调用方给的，缺席再从 payload 取；
+   * **真为空才 null**，不写 `[]`（`[]` 会被读成「这份判断不依赖任何腿」，那是另一件事）。
+   */
+  const legs = condition.legs ?? legsFromPredictionPayload(row.payload_json)
+  const legsJson = legs === undefined || legs.length === 0 ? null : json(legs)
+  database.prepare(`insert into mi_analysis_prediction_ledger (prediction_id,schema_version,asset,horizon_start,horizon_end,predicate,condition_count,status,reason_code,rule_version,evidence_refs_json,evidence_ref_count,prediction_created_at,evaluated_at,legs_json,error_class) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+    on conflict(prediction_id) do update set predicate=excluded.predicate, condition_count=excluded.condition_count, status=excluded.status, reason_code=excluded.reason_code, rule_version=excluded.rule_version, evidence_refs_json=excluded.evidence_refs_json, evidence_ref_count=excluded.evidence_ref_count, evaluated_at=excluded.evaluated_at, legs_json=excluded.legs_json, error_class=excluded.error_class`).run(
     value.predictionId, 1, String(row.asset), String(row.horizon_start), String(row.horizon_end),
     condition.predicate, condition.conditionCount, value.status, value.reasonCode, value.ruleVersion,
     json(value.evidenceRefs.slice(0, PREDICTION_LEDGER_SHAPE_POLICY.maximumStoredEvidenceRefs)),
-    value.evidenceRefs.length, String(row.created_at), value.evaluatedAt
+    value.evidenceRefs.length, String(row.created_at), value.evaluatedAt,
+    legsJson, errorClass
   )
 }
 function exists(sqlite: MarketAnalysisSqlite, table: string, id: string): boolean { return Boolean(sqlite.database.prepare(`select 1 from ${table} where id=?`).get(id)) }

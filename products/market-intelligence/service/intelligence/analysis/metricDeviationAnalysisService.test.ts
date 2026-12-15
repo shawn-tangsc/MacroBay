@@ -44,9 +44,17 @@ describe('metricDeviationAnalysisService', () => {
     expect(invoke).toHaveBeenCalledTimes(1)
   })
 
-  it('gives exactly one rewrite for a repairable defect, then gives up to fact-only', async () => {
+  it('内容没写偏离：**不重写、不回问**，按原文发布（新口径）', async () => {
     const bad = JSON.stringify({ summary: '核心年率高于预期。', rates: 'r', riskAssets: 'a' })
-    const { service, invoke, store } = setup([bad, bad])
+    const { service, invoke, store } = setup([bad])
+    const result = await service.generate({ fact, metricLabel: '核心 PCE 年率' })
+    expect(invoke).toHaveBeenCalledTimes(1)
+    expect(result.state).toBe('analysed')
+    expect(store.list()).toHaveLength(1)
+  })
+
+  it('形状不过（没东西可发）才重写一次，然后 fact-only', async () => {
+    const { service, invoke, store } = setup(['not json', 'still not json'])
     const result = await service.generate({ fact, metricLabel: '核心 PCE 年率' })
     expect(invoke).toHaveBeenCalledTimes(2)
     expect(result.state).toBe('fact-only')
@@ -54,21 +62,19 @@ describe('metricDeviationAnalysisService', () => {
     expect(store.list()).toHaveLength(1)
   })
 
-  it('recovers on that rewrite when the second output passes', async () => {
-    const bad = JSON.stringify({ summary: '核心年率 3.36%，比预期高 +0.1pp。', rates: 'r', riskAssets: 'a' })
-    const { service, invoke } = setup([bad, good])
+  it('形状修好之后就发布（重写只治形状）', async () => {
+    const { service, invoke } = setup(['not json', good])
     const result = await service.generate({ fact, metricLabel: '核心 PCE 年率' })
     expect(invoke).toHaveBeenCalledTimes(2)
     expect(result.state).toBe('analysed')
   })
 
-  it('does not retry a number defect the model cannot fix in one shot', async () => {
+  it('数字对不上也不重写：正文照发，只留 note（读者看到原文）', async () => {
     const bad = JSON.stringify({ summary: '核心年率 3.3%，比预期高 +0.1pp，前值 2.9%。', rates: 'r', riskAssets: 'a' })
-    const { service, invoke } = setup([bad, bad])
+    const { service, invoke } = setup([bad])
     const result = await service.generate({ fact, metricLabel: '核心 PCE 年率' })
-    expect(result.state).toBe('fact-only')
-    expect(result.row.failureReason).toBe('number-untraced')
-    expect(invoke).toHaveBeenCalledTimes(2)
+    expect(result.state).toBe('analysed')
+    expect(invoke).toHaveBeenCalledTimes(1)
   })
 
   it('never calls the model twice for the same period and direction', async () => {

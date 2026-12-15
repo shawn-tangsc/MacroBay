@@ -46,6 +46,15 @@ export const intelligenceCapabilityCoverage: Readonly<Record<string, CoverageDec
   'marketAnalysis.calendarEventContext': excluded('internal-view'),
   'marketAnalysis.getSettings': excluded('user-private-data'),
   'marketAnalysis.saveSettings': excluded('destructive'),
+  /**
+   * 手动宏观读数那三条（`d0fb7b0ac` 加进 `MARKET_ANALYSIS_IPC_METHODS`，没补分类表）：**路由存在，
+   * 但不对 agent 暴露**。只读那条给自己面板拼状态；另两条各有副作用，与同表的同类同判：
+   * `startManualMacroRead` 触发一次模型运行（同 `requestNewsInterpretation` 的『花一次模型调用』），
+   * `pushManualMacroConclusion` 往已启用通道推东西（同 `pushUpcomingToPhone`），都按 `destructive`。
+   */
+  'marketAnalysis.getManualMacroState': excluded('internal-view'),
+  'marketAnalysis.startManualMacroRead': excluded('destructive'),
+  'marketAnalysis.pushManualMacroConclusion': excluded('destructive'),
 
   // Cross-asset lease control is the write surface; the configuration view stays internal.
   'intelligence.crossAsset.acquire': exposed('configure_cross_asset_interface'),
@@ -105,7 +114,6 @@ export const intelligenceCapabilityCoverage: Readonly<Record<string, CoverageDec
   'intelligence.saveNewsSentimentSettings': excluded('internal-view'),
   'intelligence.rescoreNewsSentiment': excluded('internal-view'),
   'intelligence.rebuildNewsSentiment': excluded('internal-view'),
-  'intelligence.translateNewsSentimentBody': excluded('internal-view'),
   'intelligence.getSourceHealth': exposed('get_source_health'),
   'intelligence.getTimeline': exposed('get_intelligence_timeline'),
   // 读者点按钮发通知：读的是他的结论、发的是他的通道，不对代理人开放。
@@ -134,18 +142,22 @@ export const intelligenceCapabilityCoverage: Readonly<Record<string, CoverageDec
   // The policy row is a dashboard read; the Agent reaches the same facts through the calendar tool.
   'intelligence.macro.policyPath.read': exposed('get_policy_path'),
   // Declared by 2d16872 without its coverage row; the panel reads it, no agent tool exists yet.
-  'intelligence.queryOpenInterestHistory': excluded('internal-view'),
+  'intelligence.queryOpenInterestHistory': exposed('get_open_interest_history'),
+  /**
+   * 合约拥挤度三档（多空比 / 清算地图 / 足迹图，`6b2a84425` 加的 IPC）：**只给看板那三个 hook 拼面板**，
+   * agent 与 AI 分析都不读这三条路由——分析侧读的是 `publicQueryService.queryFuturesCrowdingSnapshot`
+   * （进程内、只读库，避免与界面抢 10 次/60 秒的额度），走 `marketAnalysisContextQuery` 那段投影，
+   * 不进能力表。所以三条按设计 152 §2.2 的 `internal-view` 归类，而不是 `exposed`。
+   */
+  'intelligence.queryLongShortRatio': excluded('internal-view'),
+  'intelligence.queryLiquidationMapReference': excluded('internal-view'),
+  'intelligence.queryFootprintDensity': excluded('internal-view'),
   // The divergence card's own read: the reader sees it on the dashboard; the Agent gets the same
   // judgement as an analysis fact instead of calling the view.
-  'intelligence.queryMarketDivergence': excluded('internal-view'),
+  'intelligence.queryMarketDivergence': exposed('get_market_divergence'),
   // The chips the dashboard draws, with each signal's analysis state; the analysis reads its own
   // facts, not this panel view.
   'intelligence.queryModuleSignalRead': excluded('internal-view'),
-  'intelligence.getNewsPushOutletState': excluded('internal-view'),
-  'intelligence.setNewsPushOutletEnabled': excluded('internal-view'),
-  // 舆情推送的强度门槛：同一条设置页上的读数，agent 没有理由替读者改。
-  'intelligence.getNewsPushThreshold': excluded('internal-view'),
-  'intelligence.saveNewsPushThreshold': excluded('internal-view'),
   // 日历提醒的读写只服务这一屏的设置表单：agent 没有理由替读者改「提前多久」。
   'intelligence.getCalendarReminderSettings': excluded('internal-view'),
   'intelligence.setCalendarReminderSettings': excluded('internal-view'),
@@ -174,9 +186,9 @@ export const intelligenceCapabilityCoverage: Readonly<Record<string, CoverageDec
   'intelligence.dashboardSourceConnection.test': excluded('raw-payload'),
 
   'intelligence.queryImpactTimeline': exposed('query_impact_timeline'),
-  'intelligence.queryFundingRateHistory': excluded('internal-view'),
-  'intelligence.queryCapitalConditionsSnapshot': excluded('internal-view'),
-  'intelligence.queryFearGreedSnapshot': excluded('internal-view'),
+  'intelligence.queryFundingRateHistory': exposed('get_funding_rate_history'),
+  'intelligence.queryCapitalConditionsSnapshot': exposed('get_capital_conditions_snapshot'),
+  'intelligence.queryFearGreedSnapshot': exposed('get_fear_greed_snapshot'),
   'intelligence.dailyBriefing.getToday': excluded('internal-view'),
   'intelligence.dailyBriefing.list': excluded('internal-view'),
   'intelligence.dailyBriefing.get': excluded('internal-view'),
@@ -207,7 +219,10 @@ export const intelligenceCapabilityCoverage: Readonly<Record<string, CoverageDec
    * 所以按 `internal-view` 归类，与 `intelligenceSources.getPageState` 同一口径。
    * 若将来要把它交给 Agent，得先加一条真能力（路由 → 规范读数 → handler），不是改这一行。
    */
-  'intelligence.querySentimentOptionsCard': excluded('internal-view'),
+  'intelligence.querySentimentOptionsCard': exposed('get_sentiment_options_card'),
+  // fde055c22（日历页手动播报）新增的路由，当时没有登记决定。按 fail-closed 收口：
+  // 手动触发会把消息推到手机（写动作），agent 不放行；归属人如判可暴露请另开一笔。
+  'intelligence.macro.economicCalendar.pushUpcomingToPhone': excluded('destructive'),
   'intelligence.retryItemAssessment': exposed('operate_intelligence_source'),
 
   'intelligenceSources.getHealth': exposed('get_source_detail'),
@@ -236,5 +251,37 @@ export const intelligenceCapabilityCoverage: Readonly<Record<string, CoverageDec
   'intelligenceTranslation.getStatus': exposed('get_translation_status'),
   'intelligenceTranslation.queueMissing': exposed('configure_translation'),
   'intelligenceTranslation.retryFailed': exposed('configure_translation'),
-  'intelligenceTranslation.saveSettings': exposed('configure_translation')
+  'intelligenceTranslation.saveSettings': exposed('configure_translation'),
+  /**
+   * 2026-12-13..15 新增的 18 条 IPC 路由（此前没补分类表，覆盖用例红）。
+   * 判法沿用本表既有口径：**拼面板的只读口 = `internal-view`**（能力面通过 public-query/provenance
+   * 适配器回答读者问题，不靠这些路由）；**有副作用的一次性动作 = `destructive`**；
+   * **返回整块 payload / 原始引用 = `raw-payload`**（同 `marketAnalysis.getAnalysisRunIo` 那一档）。
+   * 一条都没有暴露给 agent：能力目录里没有对应 capability，硬塞会指向不存在的 id。
+   */
+  // 频道职责与舆情巡检：面板轮询用，不回答 agent 问题。
+  'intelligence.channelDispatchDuty': excluded('internal-view'),
+  'intelligence.getNewsSentimentPatrol': excluded('internal-view'),
+  // 日历回填：两条只读状态拼面板；两条真的去取源（与 requestEventInterpretation 同档，有副作用）。
+  'intelligence.macro.economicCalendar.readCalendarBackfillDayState': excluded('internal-view'),
+  'intelligence.macro.economicCalendar.readCalendarBackfillState': excluded('internal-view'),
+  'intelligence.macro.economicCalendar.requestCalendarBackfill': excluded('destructive'),
+  'intelligence.macro.economicCalendar.requestTodayBackfill': excluded('destructive'),
+  // 驾驶舱与宏观序列读数：面板取数。
+  'intelligence.queryCockpitExtras': excluded('internal-view'),
+  'intelligence.queryCockpitReadings': excluded('internal-view'),
+  'intelligence.queryMacroSeriesReadings': excluded('internal-view'),
+  // 重发日历播报会往已启用通道再推一次（同 pushManualMacroConclusion 的判法）。
+  'marketAnalysis.retryCalendarBroadcast': excluded('destructive'),
+  // 十二生肖成员表：殿/设置页拼面板用。
+  'oxDivision.members': excluded('internal-view'),
+  // 立刻跑一次丑牛日历任务：触发采集与投递，有副作用。
+  runOxCalendarTaskNow: excluded('destructive'),
+  // 殿里的工作记录：列表与状态拼面板；detail 与 postRunSource 返回整块 payload / 原始引用。
+  'workLog.activity': excluded('internal-view'),
+  'workLog.completeness': excluded('internal-view'),
+  'workLog.detail': excluded('raw-payload'),
+  'workLog.list': excluded('internal-view'),
+  'workLog.postRunSource': excluded('raw-payload'),
+  'workLog.statusSummary': excluded('internal-view')
 }

@@ -16,7 +16,9 @@ import type {
   ProductAgentToolInvokeInput,
   ProductAgentToolInvokeResult
 } from '../../ai/agent-platform/productTools/productAgentToolSchemas'
-import type { WebSearchResponse, WebSearchSearchKeywordsRequest } from '../../ai/web-search/contracts/webSearchContracts'
+import type { AskOtherResult } from './bypassEmbed/askBotCrossAsk'
+import { platformAskBotHandle } from './composition/askBotPlatformTool'
+import type { WebSearchFetchUrlsRequest, WebSearchResponse, WebSearchSearchKeywordsRequest } from '../../ai/web-search/contracts/webSearchContracts'
 import type { WebSearchService } from '../../ai/web-search/runtime/WebSearchService'
 
 /**
@@ -52,11 +54,29 @@ export type ProductAgentPlatformDeps = {
    * 只读、不写设置、不改变既有 IPC 面。
    */
   searchWeb?: (request: WebSearchSearchKeywordsRequest) => Promise<Pick<WebSearchResponse, 'results'>>
+  /**
+   * 只读正文抓取（2026-12-14）：检索摘要里**没有值**时，对前几条候选页再读一次正文。
+   * 与 `searchWeb` 同一条通道、同一份开关与授权；只读，不写设置。
+   */
+  fetchUrls?: (request: WebSearchFetchUrlsRequest) => Promise<Pick<WebSearchResponse, 'results'>>
   invokeProductAgentTool?: (
     state: AgentStoreState,
     input: ProductAgentToolInvokeInput
   ) => Promise<ProductAgentToolInvokeResult>
   invokeProductIpc?: (productId: string, method: string, payload?: unknown) => Promise<unknown>
+  /**
+   * 产品侧「喊另一只角色干一件事」的唯一入口（用户 2026-12-11）：与 `ask_bot` **同一个实例**、
+   * 同一份配额与防环，不新开一套协议。返回形状与工作流里的 `askOther` 一致（`AskOtherResult`），
+   * 产品拿这一格就能直接用，不必再包一层。
+   *
+   * 产品进程调用时**没有频道回合**：入口把它标成根（`root: true`），所以不会因为「此刻有别的
+   * bot 一单在飞」被误判 `chain-too-deep`；也不进任何频道回合，不占频道回合配额。同步窗按
+   * `PRODUCT_ASK_SYNC_WINDOW_MS`（120 秒，长于建群 90 秒闸）等——产品没有频道可收迟到回执。
+   * 目标配额（同一只 60 秒 3 次）照旧——那是实例的闸，产品入口不绕过。
+   *
+   * 拿不到实例（工具还没建）时回 `{ ok:false, code:'ask-bot-unavailable' }`，**不假装成功、不静默空实现**。
+   */
+  askOtherBot?: (goal: { botName: string; goal: string }) => Promise<AskOtherResult>
 }
 
 /** 绑定这段契约需要的东西：只列**被用到的方法**，不把整个服务的接口搬过来。 */
@@ -100,7 +120,21 @@ export function composeProductAgentPlatformDeps(source: ProductAgentPlatformSour
     updateAgent: (agentId, patch) => agentServices.agents.update(agentId, patch),
     isWebSearchProviderReady: source.isAgentWebSearchProviderReady,
     searchWeb: (request) => webSearchService.searchKeywords(request),
+    fetchUrls: (request) => webSearchService.fetchUrls(request),
     invokeProductAgentTool: (state, input) => source.productAgentToolRuntimeService.invokeTool(state, input),
-    invokeProductIpc: (productId, method, payload) => source.productIpcRegistry.invoke(productId, method, payload)
+    invokeProductIpc: (productId, method, payload) => source.productIpcRegistry.invoke(productId, method, payload),
+    askOtherBot: async (goal) => {
+      const handle = platformAskBotHandle()
+      // 工具还没被创建时**不静默**：给具名失败，让产品知道「这台还没起来」，而不是以为发成功了。
+      if (handle === null) return { ok: false, code: 'ask-bot-unavailable' }
+      const outcome = await handle.ask(goal)
+      // 只把实例的终态翻成产品那一面的形状：不加判断、不改失败码（产品按 code 记「群未建·原因」）。
+      // 40 秒窗口内没答完是 `pending`：那一句「已派出」不是答案，不许当正文交给产品去解析。
+      if (outcome.ok && 'pending' in outcome) return { ok: true, text: '', status: 'timeout' }
+      if (outcome.ok) {
+        return { ok: true, text: outcome.text, status: outcome.text.trim() === '' ? 'empty' : 'ok' }
+      }
+      return { ok: false, code: outcome.failure.code }
+    }
   }
 }

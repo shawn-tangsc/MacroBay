@@ -11,6 +11,7 @@ export type AnalysisTimelineRefreshPolicy = Readonly<{
   pollIntervalMs: number
   maxPollAttempts: number
   livePollIntervalMs: number
+  publishedNoteMs: number
   initialRetryAttempts: number
   initialRetryDelayMs: number
   initialRetryMaxDelayMs: number
@@ -36,6 +37,11 @@ export const analysisTimelineRefreshPolicy: AnalysisTimelineRefreshPolicy = Obje
    * (plus a refresh on focus) keeps it live.
    */
   livePollIntervalMs: 60_000,
+  /**
+   * 「已发布」那行字停留多久（毫秒）。取间距主档 8 的秒数：够读完一句，又远短于 60 秒的实时轮询，
+   * 所以它退场时读者已经看过；不退场的话这一行会永远挂在列表上方说「刚刚发布」。
+   */
+  publishedNoteMs: 8_000,
   /**
    * The first page retries on its own. A read can fail transiently while the
    * product is still starting up, and requiring the user to press refresh for

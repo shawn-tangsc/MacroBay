@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest'
 
 import { dualWriteMeasureRows } from './marketCalendarStandardDualWrite'
 import { ensureCalendarStandardTables } from './marketCalendarStandardTable'
-import { calendarValueRevisionMismatches, readCalendarValueRevisions } from './marketCalendarValueRevisionAudit'
+import { calendarValueRevisionMismatches, recordCalendarValueRevision, readCalendarValueRevisions }
+  from './marketCalendarValueRevisionAudit'
 
 /**
  * 来源审计（31 号文档 §3）：谁在什么时候把这一格从 A 改成 B，或者拒绝改。
@@ -58,6 +59,62 @@ describe('来源审计', () => {
   it('没有审计记录的期次是「未记录」，不拿标准表更新时间冒充', () => {
     const database = setup()
     expect(audit(database)).toMatchObject({ state: 'not-recorded', updatedAt: null, revisions: [] })
+  })
+
+  /**
+   * **同一格连采 10 轮只增 1 行**（用户 / Chief 2026-12-09：没有变化的采集不是一次修订）。
+   * 真库形态：同一格每轮回放同一个值，每轮都新增一行。
+   * 红证：去掉「与上一条比」那段 → 10 轮变成 10 行。
+   *
+   * 口径变更（2026-12-10）：以前这里用两条源内身份（中英）轮着写，考的是同一件事；现在
+   * 「同一来源 + 同一(国家,码,期次) + 值一致」在更前一层就被判成 `duplicate` 停靠、根本走不到
+   * 合并路径（`marketCalendarStandardDualWrite.test.ts` ①②③），所以这里用同一个源内身份回放，
+   * 才仍然考得住这张表的去重与 `last_seen_at`。
+   */
+  it('同一格同值连采 10 轮：只增 1 行，最后看到的时间推进到第 10 轮', () => {
+    const database = setup()
+    for (let round = 0; round < 10; round += 1) {
+      dualWriteMeasureRows(database, { providerId: '0xrouter', parserVersion: 'backfill-from-observations-v1',
+        observedAt: `2026-11-19T0${round}:00:00.000Z`,
+        rows: [{ countryCode: 'US', metricKey: key.metricKey, periodKey: key.periodKey,
+          scheduledDate: key.firstScheduledDate, sourceEventId: 'x-en',
+          actual: '1.0', status: 'published' as const }] })
+    }
+    expect(count(database, 'select count(*) n from mi_calendar_value_revisions')).toBe(1)
+    // 同一状态重复看到：不新增行，只把 last_seen_at 推到最后一轮
+    const row = database.prepare(`select observed_at, last_seen_at from mi_calendar_value_revisions`).get() as
+      { observed_at: string; last_seen_at: string }
+    expect(row.observed_at).toBe('2026-11-19T00:00:00.000Z')
+    expect(row.last_seen_at).toBe('2026-11-19T09:00:00.000Z')
+  })
+
+  /**
+   * 值真的变了：照常新增一行（不许把真变化吞掉）。红证：只比 decision 不比 value_after → 1 行。
+   */
+  it('值真的变了照常新增；再回到同一个值又是一行', () => {
+    const database = setup()
+    write(database, '1.0', '0xrouter', '2026-11-19T01:00:00.000Z')
+    write(database, '2.0', '0xrouter', '2026-11-19T02:00:00.000Z')
+    write(database, '1.0', '0xrouter', '2026-11-19T03:00:00.000Z')
+    expect(count(database, 'select count(*) n from mi_calendar_value_revisions')).toBe(3)
+  })
+
+  /**
+   * 冲突是审计事实，**不参与去重**：同一格连续两次同样的冲突也要各留一行。
+   * 红证：把 conflict 也纳进去重 → 只剩 1 行。
+   */
+  it('conflict:cross-source 不去重：同样的冲突连记两次就是两行', () => {
+    const database = setup()
+    const conflict = (observedAt: string) => recordCalendarValueRevision(database, {
+      countryCode: 'US', metricKey: key.metricKey, periodKey: key.periodKey, firstScheduledDate: key.firstScheduledDate,
+      field: 'actual', valueBefore: null, valueAfter: '1.0', decision: 'conflict:cross-source',
+      providerId: '0xrouter', sourceEventId: 'x-conflict', parserVersion: 'v1', observedAt,
+      incomingHash: `hash-${observedAt}`
+    })
+    expect(conflict('2026-11-19T01:00:00.000Z')).toBe(true)
+    expect(conflict('2026-11-19T02:00:00.000Z')).toBe(true)
+    expect(count(database, `select count(*) n from mi_calendar_value_revisions where decision='conflict:cross-source'`))
+      .toBe(2)
   })
 
   it('绕过合并路径直接改值 → 守卫报红（审计与当前值不一致）', () => {

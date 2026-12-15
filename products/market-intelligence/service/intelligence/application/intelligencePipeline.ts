@@ -1,22 +1,7 @@
-import { createRuntimeStateStore, hashPayload } from '@platform/jobs'
+import { createRuntimeStateStore } from '@platform/jobs'
 import type { RuntimeStateRecord } from '@platform/jobs'
 
 import { getIntelligenceAdapter } from '../adapters/adapterRegistry'
-import {
-  binanceArticlesToRawRecords,
-  isBinanceHtmlSource,
-  parseBinanceArticleListResponse
-} from '../adapters/binanceAnnouncementsParser'
-import {
-  githubReleasesToRawRecords,
-  parseGithubReleasesResponse
-} from '../adapters/githubReleasesParser'
-import {
-  isOkxAnnouncementsSource,
-  okxAnnouncementsToRawRecords,
-  parseOkxAnnouncementsResponse
-} from '../adapters/okxAnnouncementsParser'
-import { parseRssFeedToRawRecords } from '../adapters/rssPoller'
 import { normalizeEventType } from './eventTypeNormalizer'
 import {
   isBackfillItem,
@@ -38,7 +23,7 @@ import { describeNormalizeQueue } from './normalizeQueueDiagnostics'
 import { selectNormalizationBatch } from './normalizationBatchSelection'
 import { settleNormalizedRecord } from './normalizeRecordOutcome'
 import { buildPipelineHealthSnapshot } from './pipelineHealth'
-import { mergeNormalizeStreak, normalizeStreakUpdate, preserveNormalizeStreak } from './sourceStaleness'
+import { lastPublishedAtAdvanced, mergeNormalizeStreak, normalizeStreakUpdate, preserveLastPublishedAt, preserveNormalizeStreak } from './sourceStaleness'
 import { resolveRevision } from './revisionResolver'
 import { createSourceProfileStore, createInMemoryProfileStorage } from './sourceProfileStore'
 import { resolveAndValidateRuntimeConfig } from './sourceRuntimeConfig'
@@ -75,6 +60,11 @@ import type { IntelligenceEventPublisher } from './intelligenceEventPublisher'
 import { classifyParsedIntelligence, enrichDraftWithClassification } from './sourceClassifiers/classifyParsedIntelligence'
 import type { ClassifiedSourceEvent } from './sourceClassifiers/sourceClassifierTypes'
 import { notifySourceIssueForSource, type SourceIssueNotifier } from './sourceIssueNotifier'
+import { buildFixtureRawRecords } from './intelligencePipelineFixtureRecords'
+import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../../../contracts/notificationEventKeys'
+
+const SOURCE_STALE_EVENT_ID = MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.sourceStale
+const SOURCE_FAILED_EVENT_ID = MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.sourceConsecutiveFailed
 
 export type { IntelligencePipelineHealth } from './pipelineHealth'
 import type { IntelligencePipelineHealth } from './pipelineHealth'
@@ -137,6 +127,15 @@ export function createIntelligencePipeline(deps?: {
   eventPublisher?: IntelligenceEventPublisher
   /** 来源事件提交（`source.consecutive-failed` / `source.stale`）；不注入就不发通知。 */
   sourceIssueNotifier?: SourceIssueNotifier
+  /**
+   * 报警清位（平台 `clearAlarmByIdentity`）。**只在「真的带来新条目」时**调：
+   * 采集成功不算、请求 200 不算——本轮 `lastPublishedAt` 没有前进就不清。
+   * 不注入时采集链路照常，只是停更报警不会被清（用例与样例模式）。
+   */
+  clearAlarmByIdentity?: (input: Readonly<{
+    eventTypeId: string
+    dedupeVars: Readonly<Record<string, string>>
+  }>) => Promise<unknown>
   /**
    * 一个 metric 载荷刚解析完时，把**采集存下的整窗字节**交给产品自己的历史表。
    *
@@ -297,15 +296,27 @@ export function createIntelligencePipeline(deps?: {
     // 采集成功会整份换掉 checkpoint；归一化连续失败是另一条线的状态，不能因此被清零。
     const previousCheckpoint = runtimeStateStore.get('product', 'market-intelligence', sourceId)
       ?.checkpoint as Record<string, unknown> | undefined
-    runtimeStateStore.recordSuccess(
-      'product',
-      'market-intelligence',
-      sourceId,
+    // `lastPublishedAt` 还要再护一层：这一轮没带来新条目时它不该被换成空值或更旧的值，
+    // 否则「停更」判据会退回 lastSuccessAt（2026-11-07 CoinDesk 的假绿就是这个形状）。
+    const nextCheckpoint = preserveLastPublishedAt(
       preserveNormalizeStreak(checkpoint, previousCheckpoint),
-      summary
+      previousCheckpoint
     )
+    runtimeStateStore.recordSuccess('product', 'market-intelligence', sourceId, nextCheckpoint, summary)
     await recordRuntimeHealthRevision(sourceId)
     await publishEventsAfterPersist({ sourceIds: [sourceId] })
+    /**
+     * 两条报警各自的恢复点（都不新建记录、不推送）：
+     * - **连续失败**：采集成功即不再成立（>3 的连败被这一次成功打断），每次成功都清一次；
+     * - **停更**：只有检查点里的 `lastPublishedAt` 真的前进了才算——采集成功、请求 200、
+     *   去重挡掉的旧条目都不算，那些情况下读者看到的还是几天前的新闻。
+     */
+    if (deps?.clearAlarmByIdentity !== undefined) {
+      await deps.clearAlarmByIdentity({ eventTypeId: SOURCE_FAILED_EVENT_ID, dedupeVars: { sourceId } })
+      if (lastPublishedAtAdvanced(previousCheckpoint, nextCheckpoint)) {
+        await deps.clearAlarmByIdentity({ eventTypeId: SOURCE_STALE_EVENT_ID, dedupeVars: { sourceId } })
+      }
+    }
     await notifySourceIssueForSource({ notifier: deps?.sourceIssueNotifier, sourceId, health: buildHealthSnapshot(sourceId), adapterConfig: getIntelligenceSourceDefinition(sourceId)?.adapterConfig })
   }
 
@@ -1019,126 +1030,4 @@ function collectAggregateHorizons(
 
 function queueJob(jobs: string[], jobId: string): void {
   if (!jobs.includes(jobId)) jobs.push(jobId)
-}
-
-function buildFixtureRawRecords(
-  sourceId: string,
-  runId: string,
-  fixtureText: string,
-  parserVersion: string
-) {
-  if (sourceId === 'coindesk-rss') {
-    return parseRssFeedToRawRecords({ config: { sourceId }, runId, xml: fixtureText })
-  }
-
-  if (
-    sourceId === 'alternative-fear-greed' ||
-    sourceId === 'coingecko-market' ||
-    sourceId === 'defillama-tvl' ||
-    sourceId === 'binance-spot-market' ||
-    sourceId === 'binance-futures-positioning' ||
-    sourceId === 'bls-economic-series' ||
-    sourceId === 'bea-economic-series' ||
-    sourceId === 'treasury-fiscal-data'
-  ) {
-    return [
-      {
-        sourceId,
-        runId,
-        payloadFormat: 'json' as const,
-        payloadRefType: 'inline' as const,
-        payloadBody: fixtureText,
-        payloadHash: hashPayload(fixtureText),
-        sourceDedupeKey: `fixture:${sourceId}:${hashPayload(fixtureText).slice(0, 16)}`,
-        parserVersion: 'metric-rest-api-v1',
-        payloadMetaJson: fixturePayloadMeta(sourceId, fixtureText)
-      }
-    ]
-  }
-
-  if (sourceId === 'fred-rates-liquidity') {
-    return [
-      {
-        sourceId,
-        runId,
-        payloadFormat: 'json' as const,
-        payloadRefType: 'inline' as const,
-        payloadBody: fixtureText,
-        payloadHash: hashPayload(fixtureText),
-        sourceDedupeKey: `fixture:${sourceId}:${hashPayload(fixtureText).slice(0, 16)}`,
-        parserVersion: 'metric-rest-api-v1',
-        payloadMetaJson: JSON.stringify(inferFredFixtureMeta(fixtureText))
-      }
-    ]
-  }
-
-  if (isBinanceHtmlSource(sourceId)) {
-    const articles = parseBinanceArticleListResponse(fixtureText)
-    return binanceArticlesToRawRecords({
-      config: {
-        sourceId,
-        language: 'en',
-        adapterConfig: {}
-      } as never,
-      runId,
-      articles
-    })
-  }
-
-  // Replay stores what the live path would have stored: the same parsers the collectors call turn the
-  // fixture (the real response bytes) into one raw record per announcement / release, so a replayed
-  // OKX or GitHub window is read by exactly the parser that will read the live window.
-  if (isOkxAnnouncementsSource(sourceId)) {
-    return okxAnnouncementsToRawRecords({
-      config: { sourceId, language: 'en', adapterConfig: {} } as never,
-      runId,
-      announcements: parseOkxAnnouncementsResponse(fixtureText)
-    })
-  }
-
-  if (sourceId === 'github-releases') {
-    return githubReleasesToRawRecords({
-      config: { sourceId, language: 'en', adapterConfig: {} } as never,
-      runId,
-      releases: parseGithubReleasesResponse(fixtureText)
-    })
-  }
-
-  return [
-    {
-      sourceId,
-      runId,
-      payloadFormat: 'json' as const,
-      payloadRefType: 'inline' as const,
-      payloadBody: fixtureText,
-      payloadHash: hashPayload(fixtureText),
-      sourceDedupeKey: `fixture:${sourceId}:${hashPayload(fixtureText).slice(0, 16)}`,
-      parserVersion
-    }
-  ]
-}
-
-function fixturePayloadMeta(sourceId: string, fixtureText: string): string | undefined {
-  if (sourceId === 'treasury-fiscal-data') {
-    return JSON.stringify({ metricKey: 'US_TGA_BALANCE' })
-  }
-  if (sourceId === 'bea-economic-series') {
-    const payload = JSON.parse(fixtureText) as { BEAAPI?: { Results?: { Data?: Array<{ TableName?: string }> } } }
-    const table = payload.BEAAPI?.Results?.Data?.[0]?.TableName
-    if (table === 'T10101') return JSON.stringify({ metricKey: 'US_GDP_REAL_QOQ_ANNUALIZED' })
-    return JSON.stringify({ metricKey: 'US_PCE_HEADLINE_YOY' })
-  }
-  return undefined
-}
-
-function inferFredFixtureMeta(fixtureText: string): { seriesId: string; metricKey: string } {
-  const payload = JSON.parse(fixtureText) as { observations?: Array<{ value?: string }> }
-  const latest = Number(payload.observations?.[0]?.value ?? 0)
-  if (latest > 1_000_000) {
-    return { seriesId: 'WALCL', metricKey: 'FED_BALANCE_SHEET' }
-  }
-  if ((payload.observations ?? []).length >= 3 && Number(payload.observations?.[2]?.value) > Number(payload.observations?.[0]?.value)) {
-    return { seriesId: 'DGS10', metricKey: 'US_10Y_YIELD' }
-  }
-  return { seriesId: 'DGS10', metricKey: 'US_10Y_YIELD' }
 }

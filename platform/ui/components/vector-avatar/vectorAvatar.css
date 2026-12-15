@@ -1,0 +1,85 @@
+/*
+ * 矢量头像（VectorAvatar）的样式。
+ *
+ * 类名归属：vector-avatar 这个块只在这里定义，壳层与产品侧都不许单独写它的规则。
+ *
+ * 颜色：可见图形一律 currentColor，由组件行内 color: var(--<ink>) 决定；明暗层只在 SVG 里用
+ * 透明度与混合模式，这里不写第二种色档。
+ *
+ * 动效四档全部 CSS（不用 rAF、不用 GIF）。每档都必须有真实信号能驱动：组件只按 data-motion
+ * 挂上对应动画，判断「什么时候算 fresh / working」是调用方的事。
+ */
+.vector-avatar {
+  display: inline-flex;
+  flex: none;
+  /* 22px 档会落在卡头的文字行里：行内对齐到文字基线附近，不撑高行。 */
+  vertical-align: middle;
+  overflow: visible;
+}
+
+/*
+ * 静止档**不动**（用户 2026-12-13：「耗能动画一律删掉」「空闲时屏幕上不该有还在转的东西」；
+ * 验收判据是静止 10 秒、间隔 1 秒两张图逐像素差为 0）。原来这里是 3s 无限呼吸——
+ * 头像一进卡头就永远在缩放，正是要删的那一类。档位与 data-motion 语义都保留，只是不再有动画。
+ */
+.vector-avatar[data-motion='idle'] { animation: none; }
+
+/* 悬停：上跳 2-3px，600ms 回弹曲线，一次。 */
+.vector-avatar[data-motion='hover'] { animation: vector-avatar-hover 600ms cubic-bezier(0.34, 1.56, 0.64, 1) 1; }
+
+/* 有新东西：两连跳各 300ms、间隔 120ms，并提亮。 */
+.vector-avatar[data-motion='fresh'] { animation: vector-avatar-fresh 720ms cubic-bezier(0.34, 1.56, 0.64, 1) 1; }
+
+/*
+ * 工作档：**播三次就停**（同 `cardStatusLight` 的呼吸：状态用明暗起伏表达一次就够，
+ * 静止后仍有工作态的色档在）。无限跳动同样属于用户要删的常驻动效。
+ */
+.vector-avatar[data-motion='working'] { animation: vector-avatar-working 1.8s ease-in-out 3; }
+
+@keyframes vector-avatar-idle {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.02); }
+}
+
+@keyframes vector-avatar-hover {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+
+@keyframes vector-avatar-fresh {
+  0% { transform: translateY(0); filter: brightness(1); }
+  20% { transform: translateY(-3px); }
+  40% { transform: translateY(0); }
+  60% { transform: translateY(-3px); }
+  75% { transform: translateY(0); filter: brightness(1.18); }
+  100% { transform: translateY(0); filter: brightness(1); }
+}
+
+@keyframes vector-avatar-working {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-1.5px); }
+}
+
+/*
+ * 读者开了「减少动效」：位移与缩放全部归零，只留透明度/亮度的变化——信息不能跟着动效一起删掉。
+ * 四档逐档写，不是一条 animation: none 糊过去：那样连「有新东西」的提亮也没了。
+ */
+@media (prefers-reduced-motion: reduce) {
+  .vector-avatar[data-motion='idle'] { animation: none; opacity: 1; }
+  .vector-avatar[data-motion='hover'] { animation: none; opacity: 0.86; transition: opacity 120ms ease-out; }
+  .vector-avatar[data-motion='fresh'] { animation: vector-avatar-fresh-still 720ms ease-out 1; }
+  .vector-avatar[data-motion='working'] { animation: vector-avatar-working-still 1.8s ease-in-out 3; }
+}
+
+/* fresh 的静止版：只闪亮度，不动位置。 */
+@keyframes vector-avatar-fresh-still {
+  0% { opacity: 1; filter: brightness(1); }
+  35% { opacity: 1; filter: brightness(1.22); }
+  100% { opacity: 1; filter: brightness(1); }
+}
+
+/* working 的静止版：只呼吸透明度，不动位置。 */
+@keyframes vector-avatar-working-still {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.72; }
+}

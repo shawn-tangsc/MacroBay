@@ -23,7 +23,7 @@ export const MARKET_CALENDAR_BRIEFING_CATCH_UP_CEILING_MS = 20_000
 
 /** 只有这两件事需要作业运行时；传整个 `JobRuntime` 会把「等结果」变成一句口头承诺。 */
 export type BriefingCatchUpJobRuntime = Readonly<{
-  enqueueManual: (definitionId: string) => Promise<{ id: string }>
+  enqueueManual: (definitionId: string, options?: { deferDuringStartupQuiet?: boolean }) => Promise<{ id: string }>
   waitForRunTerminal: (runId: string, options?: { timeoutMs?: number }) => Promise<
     | { state: 'terminal'; run: Readonly<{ status: string; lastError?: string }> }
     | { state: 'timeout' }
@@ -64,7 +64,8 @@ export function createMarketCalendarBriefingRefresh(input: Readonly<{
     const runIds: string[] = []
     for (const definitionId of definitions) {
       try {
-        runIds.push((await input.jobRuntime.enqueueManual(definitionId)).id)
+        // 启动补跑：进启动静默窗。
+        runIds.push((await input.jobRuntime.enqueueManual(definitionId, { deferDuringStartupQuiet: true })).id)
       } catch (error) {
         return { state: 'failed' as const, failureCode: shortFailureCode(error, 'enqueue-failed') }
       }

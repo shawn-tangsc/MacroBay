@@ -11,7 +11,7 @@ import type { NewsSentimentTriggerInput } from './newsSentimentTriggerPolicy'
  */
 const newsRecord: NewsSentimentTriggerInput = {
   engine: 'model',
-  strength: 3,
+  impactGrade: { score: 20, magnitude: 8, systemic: true, sensitivity: 'high' },
   storyKey: 'story:2026-11-27:item-rss:guid:614afcd7',
   publishedAt: '2026-11-27T07:30:00.000Z'
 }
@@ -39,8 +39,10 @@ describe('analysisModuleGates', () => {
     // 每一条拒绝都带着策略自己的码，模块闸不另造泛码。
     expect(analysisModuleGates['news-sentiment']({ ...base, newsSentiment: { ...newsRecord, engine: 'rules' } }))
       .toEqual({ decision: 'skipped', reasonCode: 'sentiment-rules-engine' })
-    expect(analysisModuleGates['news-sentiment']({ ...base, newsSentiment: { ...newsRecord, strength: 2 } }))
-      .toEqual({ decision: 'skipped', reasonCode: 'sentiment-below-strength' })
+    expect(analysisModuleGates['news-sentiment']({ ...base, newsSentiment: { ...newsRecord, impactGrade: { score: 2, magnitude: 2, sensitivity: 'high' } } }))
+      .toEqual({ decision: 'skipped', reasonCode: 'sentiment-below-magnitude' })
+    expect(analysisModuleGates['news-sentiment']({ ...base, newsSentiment: { ...newsRecord, impactGrade: undefined } }))
+      .toEqual({ decision: 'skipped', reasonCode: 'sentiment-magnitude-absent' })
     expect(analysisModuleGates['news-sentiment']({ ...base, newsSentiment: { ...newsRecord, storyKey: undefined } }))
       .toEqual({ decision: 'skipped', reasonCode: 'sentiment-no-story-key' })
     expect(analysisModuleGates['news-sentiment']({ ...base, newsEnabledAt: undefined }))

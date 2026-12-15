@@ -147,7 +147,24 @@ export function ensureCalendarStandardTables(database: DatabaseSync): void {
     // 数值列（架构师方案 §4）：只加列、不回填；旧行 NULL 由读侧表达成「数值未记录」。
     ['numeric_json', 'text'],
     // 我们判的档（R44 S1）：只加列、不回填；旧行 NULL＝未分级，下一次采集重写时自然补上。
-    ['importance_grade', "text check(importance_grade in ('high', 'medium', 'low'))"]
+    ['importance_grade', "text check(importance_grade in ('high', 'medium', 'low'))"],
+    /**
+     * **规则日程的四个结构字段**（架构师 2026-12-02）：同族身份、相位、日内时点、日期出处。
+     *
+     * 只加列、不回填：老行留 NULL＝「这条不是规则日程，或写它的时候还没有这四个字段」，
+     * 读侧按「缺字段」处理（不许回退到「待定」，也不许由别的列猜相位）。
+     * 四个都是闭集，`add column` 时带 `check`——写错了当场失败，比读侧猜一遍便宜。
+     */
+    ['family_key', 'text'],
+    ['phase', "text check(phase in ('announcement', 'execution', 'effective', 'single'))"],
+    ['day_timing', "text check(day_timing in ('after-close', 'close', 'open', 'all-day'))"],
+    ['date_basis', "text check(date_basis in ('official', 'rule-derived'))"],
+    /**
+     * **网上回补值**（用户 2026-12-07）：按测度存分析师上网核到的值 + 来源（URL / 抓取时刻 / 片段）。
+     * 单独一列、不进 values_json——那一列是来源给的值，混进去之后没人分得清哪个数是官方口径。
+     * 只加列、不回填：旧行 NULL＝没有回补值。
+     */
+    ['web_backfill_json', 'text']
   ]
   const existingColumns = new Set((database.prepare(`pragma table_info(${eventsTable})`)
     .all() as { name: string }[]).map((column) => column.name))

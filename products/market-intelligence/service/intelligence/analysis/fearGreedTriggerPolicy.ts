@@ -1,15 +1,19 @@
 import type { FearGreedSnapshotBucket } from '../../../contracts/intelligenceQueryContracts'
 
 /**
- * 恐惧与贪婪什么时候叫醒一次分析（用户 2026-11-28 拍板，口径见
- * `docs-private/products/market-intelligence/11-ai-analysis-rules/03-fear-greed.md` §3）。
+ * 恐惧与贪婪什么时候叫醒一次分析。
  *
- * 两条规则、四个阈值，全仓只出现一次：
+ * **两条规则、五个阈值，全仓只出现一次**（指数口径用户 2026-11-28 拍；偏斜口径用户 2026-12-03
+ * 看了 12 天真数据后拍定——12 天里只有一次 |Δ|≥5，正是偏斜 8.7→17.9 那天）：
  *
  * - **指数**：跨档 **且** |Δ| ≥ 5 点；或 |Δ| ≥ 15 点（不看档）。前者是「情绪换了一档」，
  *   后者是「一档之内也动得太猛」——15 点是兜底，不是把 5 点放大三倍的口径。
- * - **偏斜**：|Δ| ≥ 5 个波动点，或 |Δ| ≥ 前一日读数的 20%。百分比那支要分母下限：
- *   前一日读数不到 1 个波动点时，百分比只是零附近的噪声，不判（见 `minimumPercentDenominatorPoints`）。
+ * - **偏斜**：日变化 |Δ| ≥ 5 个百分点，或相对变化 ≥ 20%。百分比那支有分母下限：
+ *   前一日读数不到 1 个点时不判（零附近的百分比只是噪声）。
+ *
+ * **一天最多出一次解读**：两条规则共用本模块那一个触发键（`fear-greed-index-move`），
+ * 命中记录里的 `matchedBy` 说明是哪把尺开的口子。两条同时过线也只返回一条命中——
+ * 分成两个键就会同一天出两份解读，那是本模块明确不要的。
  *
  * 这里**只做判定**：
  *
@@ -17,8 +21,7 @@ import type { FearGreedSnapshotBucket } from '../../../contracts/intelligenceQue
  *   不做日去重（那是桶键的职责）。纯函数里再挂一层日去重就是第二份口径。
  * - 不产 `ModuleSignal`：拼信号是 producer 的事，判定只管判。
  *
- * 阈值为什么是这几个数、为什么不设第二档严重度，写在文档 §3；这里只保留数字本身，
- * 一改这里就必须同步改文档，用例 `fearGreedTriggerPolicy.test.ts` 把这一组数钉死。
+ * 阈值为什么是这几个数写在文档 §3；这里只保留数字本身，一改这里就必须同步改文档。
  */
 
 export type FearGreedTriggerRuleId = 'fear-greed-index-move'
@@ -44,7 +47,7 @@ export type FearGreedTriggerHit = Readonly<{
    * 被哪把尺触发。**进账本，不进读者可见文案**：
    * 「跨档 + 点数」「纯点数兜底」「点数」「相对百分比」是四个不同的事实，事后复核才分得清。
    */
-  matchedBy: 'bucket-and-points' | 'points-floor'
+  matchedBy: 'bucket-and-points' | 'points-floor' | 'skew-points' | 'skew-relative'
   /**
    * 判定那一刻的读数与当时的阈值，**全部从本 policy 现取**。
    *
@@ -69,10 +72,18 @@ export const fearGreedTriggerPolicy = Object.freeze({
     absoluteFloorPoints: 15
   }),
   /**
-   * 偏斜**不进这里**：它不是门（用户 2026-11-28 拍定，r48 AC-14），读数再极端也不叫醒分析。
-   * 它只作 contextual 事实进冻结快照（`sentimentFactProjection.ts`）。翻案三条见 `03-fear-greed.md` §3。
+   * 偏斜**是门**（用户 2026-12-03 翻案）：此前 2026-11-28 定为「偏斜不是门」，只作 contextual 事实；
+   * 用户看到偏斜从 8.7 飙到 17.9 却没触发解读，核对 12 天真数据后同意加这条规则。
+   * 翻案与依据写进 `03-fear-greed.md` §3。
    */
-  skewIsNotAGate: true as const
+  skew: Object.freeze({
+    /** 日变化绝对值到这条线就触发（与指数那支同一个 5，但不看档）。 */
+    absolutePoints: 5,
+    /** 或者相对前一日走阔到这么多。 */
+    relativePercent: 20,
+    /** 百分比那支的分母下限：前一日读数低于它就不按相对变化判（零附近的百分比是噪声）。 */
+    minimumPercentDenominatorPoints: 1
+  })
 })
 
 /** 指数的判定。返回命中记录，或 `undefined`（没到线，安静）。 */
@@ -102,10 +113,43 @@ export function decideFearGreedIndexTrigger(reading: FearGreedIndexReading): Fea
  *
  * 返回 0 或 1 条命中——偏斜不在这里（见 policy 里的 `skewIsNotAGate`）。
  */
+/** 偏斜两天的读数（Deribit 25Δ 30 天，单位：百分点）。 */
+export type FearGreedSkewReading = Readonly<{ points: number; previousPoints: number }>
+
+/** 偏斜的判定：日变化 |Δ| ≥ 5 点，或相对走阔 ≥ 20%（前一日 ≥1 点时才判百分比）。 */
+export function decideFearGreedSkewTrigger(reading: FearGreedSkewReading): FearGreedTriggerHit | undefined {
+  const move = reading.points - reading.previousPoints
+  if (!Number.isFinite(move) || !Number.isFinite(reading.points)) return undefined
+  const magnitude = Math.abs(move)
+  const pointsArm = magnitude >= fearGreedTriggerPolicy.skew.absolutePoints
+  const denominatorOk = Math.abs(reading.previousPoints) >= fearGreedTriggerPolicy.skew.minimumPercentDenominatorPoints
+  const relativePercent = denominatorOk ? (magnitude / Math.abs(reading.previousPoints)) * 100 : Number.NaN
+  const relativeArm = denominatorOk && relativePercent >= fearGreedTriggerPolicy.skew.relativePercent
+  if (!pointsArm && !relativeArm) return undefined
+  return Object.freeze({
+    ruleId: 'fear-greed-index-move' as const,
+    matchedBy: pointsArm ? 'skew-points' as const : 'skew-relative' as const,
+    // 成对写：读数 + 当时用的阈值（与市场状态那条同规矩）。
+    values: Object.freeze({
+      observedRiskReversal: reading.points,
+      thresholdPoints: fearGreedTriggerPolicy.skew.absolutePoints,
+      ...(relativeArm ? { relativePercent, relativePercentThreshold: fearGreedTriggerPolicy.skew.relativePercent } : {})
+    })
+  })
+}
+
+/**
+ * 本模块的唯一入口：**最多返回一条命中**。
+ *
+ * 两条同时过线时取指数那条（它讲的是情绪换档，解释力更强），偏斜那条不再单独出信号——
+ * 一天两条解读是用户明确不要的。
+ */
 export function decideFearGreedTriggers(input: Readonly<{
   index?: FearGreedIndexReading
+  skew?: FearGreedSkewReading
 }>): readonly FearGreedTriggerHit[] {
-  if (input.index === undefined) return Object.freeze([])
-  const hit = decideFearGreedIndexTrigger(input.index)
-  return hit === undefined ? Object.freeze([]) : Object.freeze([hit])
+  const indexHit = input.index === undefined ? undefined : decideFearGreedIndexTrigger(input.index)
+  if (indexHit !== undefined) return Object.freeze([indexHit])
+  const skewHit = input.skew === undefined ? undefined : decideFearGreedSkewTrigger(input.skew)
+  return skewHit === undefined ? Object.freeze([]) : Object.freeze([skewHit])
 }

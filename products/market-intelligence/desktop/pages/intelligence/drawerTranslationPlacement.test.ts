@@ -3,12 +3,11 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 /**
- * 用户看图提的：抽屉「来源与采集」屏里的**翻译偏好是多余的**——它已经收进「内容处理」屏。
+ * 翻译偏好这一块：**三处都不许再有**（用户 2026-12-12 定，`8eba896b9` 整块删除，
+ * 默认用平台的翻译模型）。
  *
- * 三条一起才说明「只摘了抽屉里那一处」，而不是顺手把别处也删了：
- * 1. 抽屉来源屏**不再有**翻译（连 import 与 prop 都没有，不是画出来再隐藏）；
- * 2. 抽屉内容处理屏**仍然有**翻译偏好；
- * 3. 设置页情报源**仍然有**翻译偏好与「翻译当前筛选结果」（那是**按源**的队列，和抽屉里那份全局的不同）。
+ * 旧契约是「只从抽屉来源屏摘掉、内容屏与设置页各保留一份」，所以这三条原来一否两肯定；
+ * 整块删掉之后三条都变成「不许回来」——留着肯定式断言，等于要求一个已经被删掉的功能存在。
  *
  * 这一条是源码级守卫（不做 DOM 断言）：`DashboardSourcesPanel` 的渲染要先挂一整套设置 hook 与 IPC 模拟，
  * 而「摘掉」这件事的判据就是**这一屏不再持有那份数据**——源码里 0 命中比 DOM 更贴近事实。
@@ -24,21 +23,20 @@ describe('the drawer keeps translation in one screen only', () => {
     expect(source).not.toContain('useIntelligenceTranslationSettings')
   })
 
-  it('keeps translation on the drawer content screen', () => {
-    // 内容处理屏现在**自己一份实现**（用户 2026-11-10：一个区块一个圆角容器，不再借设置页那张
-    // 每字段一个框的卡），所以钉的不是那个组件的名字，而是这一屏自己的稳定标记：
-    // 翻译区块、读同一份设置、举报表里那颗「翻译当前筛选结果」。
+  it('leaves no translation preference in the drawer content screen either', () => {
+    // 用户 2026-12-12（`8eba896b9`）：整块删掉，默认用平台的翻译模型。原来这条钉「内容屏保留一份
+    // 自己的实现」；现在反过来钉它**不许回来**（更强的那条在 `ProcessingSettingsPanel.test.tsx`：
+    // 整屏没有「翻译」字样、文案里 `translationPreferences` 必须不存在）。
     const source = read('products/market-intelligence/desktop/pages/intelligence/ProcessingSettingsPanel.tsx')
-    expect(source).toContain('useIntelligenceTranslationSettings')
-    expect(source).toContain('data-processing-section="translation"')
-    expect(source).toContain('labels.queueMissing')
+    expect(source).not.toContain('useIntelligenceTranslationSettings')
+    expect(source).not.toContain('data-processing-section="translation"')
   })
 
-  it('keeps translation on the settings page, where the queue is per source', () => {
+  it('leaves no translation preference on the settings page', () => {
+    // 设置页那一层原来把翻译的数据与队列入口透传下去（`translation=` / `onQueueMissing`）；
+    // 整块删掉之后同样不许再出现。
     const source = read('products/market-intelligence/desktop/settings/intelligence-sources/index.tsx')
-    // 设置页这一层不直接画那块组件（它在 `SourceConfigSurface` → `ProviderDetail` 里），
-    // 它的判据是**仍然把翻译的数据与队列入口传下去**：`translation=` 与 `onQueueMissing`。
-    expect(source).toContain('useIntelligenceTranslationSettings')
-    expect(source).toContain('onQueueMissing')
+    expect(source).not.toContain('useIntelligenceTranslationSettings')
+    expect(source).not.toContain('onQueueMissing')
   })
 })

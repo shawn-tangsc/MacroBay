@@ -5,7 +5,7 @@
 The market-intelligence workflow is designed to keep the question, the evidence, and the resulting
 interpretation together.
 
-![Analysis and agent](../assets/screenshots/dashboard-window-en.png)
+![Analysis and agent. The screenshot shows the Chinese interface.](../assets/screenshots/dashboard-window-zh.png)
 
 ## 1. Choose a market or asset
 

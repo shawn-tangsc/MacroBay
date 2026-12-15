@@ -1,4 +1,4 @@
-import { Input, Select } from 'antd'
+import { Input } from 'antd'
 import { Eye, EyeOff } from 'lucide-react'
 import { useState } from 'react'
 
@@ -9,7 +9,6 @@ import { SettingInfoPopover } from '../SettingInfoPopover'
 
 import type { PlatformText } from '../../../i18n/platformText'
 
-import type { Agent } from './channelSettingsPresentation'
 
 export type ChannelFieldValues = {
   name: string
@@ -49,7 +48,6 @@ export function parseAllowedChatIds(text: string): string[] {
 export function ChannelFields(props: {
   mode: 'create' | 'edit'
   values: ChannelFieldValues
-  agents: readonly Agent[]
   labels: PlatformText['settings']
   policyPresence: ChannelPolicyPresence
   /** 这个平台的凭据字段（来自描述符）：每一项一个输入框，顺序即描述符顺序。 */
@@ -81,14 +79,12 @@ export function ChannelFields(props: {
         placeholder={labels.channelName}
         value={values.name}
       />
-      <Select
-        aria-label={labels.channelAgentId}
-        onChange={(value: string) => props.onChange({ agentId: value })}
-        options={props.agents.map((agent) => ({ value: agent.id, label: agent.name }))}
-        placeholder={labels.channelAgentId}
-        style={{ marginTop: 10, width: '100%' }}
-        value={values.agentId.length === 0 ? undefined : values.agentId}
-      />
+      {/*
+        「助手」这一块**整块不渲染**（用户 2026-12-04 定：暂时不用）。
+        没有下拉、也没有只读那一行——所有频道都是同一个默认 agent（清单里的 isDefault），
+        「谁在答」不再是每一行的事实，而是一个常量；常量不需要每行重复。
+        绑定字段仍在（新建由 IPC 补默认、编辑原样带回），只是界面上不再是一个可选项。
+      */}
 
       {props.credentialFields.map((field) => {
         const label = fieldLabel(field)

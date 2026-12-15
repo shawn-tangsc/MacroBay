@@ -17,6 +17,7 @@ import { notificationSettingsText, type NotificationSettingsText } from './notif
 import { platformText } from '../../i18n/platformText'
 import { createFooterInfoResolver } from './notifications/footerInfoText'
 import { useNotificationSettingsData, type NotificationSettingsClient } from './notifications/useNotificationSettingsData'
+import { QuietHoursSection } from './notifications/QuietHoursSection'
 
 /** ⓘ 的读屏名：只收键（点分、无空白、无中文），句子由这一屏的解析器给出。 */
 const HINT_KEY_TOAST = 'settings.notifications.hint.toast'
@@ -55,6 +56,8 @@ export function NotificationSettingsScreen(props: {
   notice?: string | null
   language: AppLanguage
   client?: NotificationSettingsClient
+  /** 免打扰时段读 `settings.get/update`，与上面两条通知开关不是同一条通道。 */
+  quietHoursClient?: Parameters<typeof QuietHoursSection>[0]['client']
 }): React.ReactElement {
   const text = notificationSettingsText[props.language]
   // 页脚 ⓘ 的三句话来自平台文案表；键表在 `.ts` 里（正文门禁不该把键表当正文用法）。
@@ -164,6 +167,8 @@ export function NotificationSettingsScreen(props: {
               }
             />
           </section>
+
+          <QuietHoursSection client={props.quietHoursClient} language={props.language} />
 
           <section className="notification-group" aria-label={text.testGroup}>
             <h3 className="notification-group-title">{text.testGroup}</h3>

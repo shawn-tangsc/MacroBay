@@ -91,7 +91,8 @@ export const crossAssetContractPolicy = Object.freeze({
   readingDirections: Object.freeze(['up', 'down', 'flat'] as const),
   readingScenarios: Object.freeze(['risk-off', 'discount-rate', 'risk-on', 'risk-on-recovery', 'crypto-specific'] as const),
   readingNotices: Object.freeze(['index-proxy', 'dxy-synthetic', 'gold-synthetic'] as const),
-  readingReasons: Object.freeze(['window-not-judged', 'legs-missing', 'stale', 'no-match'] as const),
+  // 架构师 2026-12-13 签：`legs-closed` 只用于「判不出」——手上只有停盘腿的最后收盘、没有可确认的原档。
+  readingReasons: Object.freeze(['window-not-judged', 'legs-missing', 'legs-closed', 'stale', 'no-match'] as const),
   /**
    * 图上能画的五条线（设计 01 §3 第 5 行）。
    *
@@ -126,7 +127,15 @@ export type CrossAssetInput = Record<string, never> | { leaseId: string } | Cros
 export type CrossAssetId = typeof crossAssetContractPolicy.assets[number]
 export type CrossAssetMacroProxyId = typeof crossAssetContractPolicy.macroProxies[number]
 /** `atMs`：这个窗口实际用的那一根收盘时刻（回退到上一根完整的桶时会早于 `analysisEnd`）。 */
-export type CrossAssetMetric = { state: 'available'; value: number; atMs?: string } | { state: 'unavailable'; reason: 'missing' | 'insufficient' | 'zero-variance' | 'stale' }
+/**
+ * 三态（架构师 2026-12-13 签）：`closed` 是场次判定给出的**事实**（venue 此刻不产生新成交，
+ * 最后收盘值代表当前状态），**带值、`atMs` 必填**；`available` 的 `atMs` 仍可选——差异写进解析器。
+ * 边界靠「谁给的事实」划：`closed` 来自场次，`stale` 是「开市但读数超节律未更新」的推断，闭市期间不判 stale。
+ */
+export type CrossAssetMetric =
+  | { state: 'available'; value: number; atMs?: string }
+  | { state: 'closed'; value: number; atMs: string }
+  | { state: 'unavailable'; reason: 'missing' | 'insufficient' | 'zero-variance' | 'stale' }
 export type CrossAssetQuote = { state: 'missing' } | { state: 'live' | 'stale'; price: string; tradedAtMs: number; receivedAtMs: number }
 export type CrossAssetIndexSourceId = typeof crossAssetContractPolicy.indexSources[number]
 export type CrossAssetMarketStateId = typeof crossAssetContractPolicy.marketStates[number]
@@ -205,6 +214,11 @@ type CrossAssetReadingScenarioId = typeof crossAssetContractPolicy.readingScenar
 type CrossAssetReadingNoticeId = typeof crossAssetContractPolicy.readingNotices[number]
 type CrossAssetReadingReason = typeof crossAssetContractPolicy.readingReasons[number]
 type CrossAssetReadingRefutation = Readonly<{ scenario: CrossAssetReadingScenarioId; leg: CrossAssetReadingLeg }>
+/**
+ * 停盘腿的结构化标注（架构师 2026-12-13 签）：哪条腿停着、停在几点。**事实只在这里表达一次**，
+ * 腿条目里不再重复写 `atMs`。
+ */
+export type CrossAssetReadingClosedLeg = Readonly<{ leg: CrossAssetReadingLeg; atMs: string }>
 export type CrossAssetReading =
   | Readonly<{
     state: 'judged'
@@ -216,6 +230,7 @@ export type CrossAssetReading =
       | Readonly<{ state: 'unavailable'; reason: string }>
     relativeReturns: Readonly<{ btcMinusIndex: number | null; ethMinusBtc: number | null }>
     notices: readonly CrossAssetReadingNoticeId[]
+    closedLegs?: readonly CrossAssetReadingClosedLeg[]
   }>
   | Readonly<{
     state: 'undetermined'
@@ -224,6 +239,7 @@ export type CrossAssetReading =
     /** 只有"认不出组合"时才带四条腿：那是兜底描述的依据。 */
     legs?: readonly Readonly<{ leg: CrossAssetReadingLeg; direction: CrossAssetReadingDirection; returnPercent: number }>[]
     refuted: readonly CrossAssetReadingRefutation[]
+    closedLegs?: readonly CrossAssetReadingClosedLeg[]
   }>
 
 
@@ -303,7 +319,28 @@ export function crossAssetCurveStrideMs(range: CrossAssetRange): number {
 export type CrossAssetRejection = { field?: string }
 
 
+/**
+ * 解析结果按**入参身份**缓存（2026-12-09 Allocation sampling）。
+ *
+ * 采样里 `parseCrossAssetSnapshot` 占 22.7% 里的一大块（232KB/次 Self）：同一份 payload 每次渲染都被
+ * 从头解析一遍，而它来自主进程、在两次刷新之间是**同一个对象引用**。所以按引用缓存：
+ * 引用没变就不重解析；引用变了（新一次查询）自然重算。无效值也缓存（用 `undefined` 作值），
+ * 免得坏 payload 反复走一遍校验。
+ *
+ * 不缓存「按内容相等」：那是把引用比较换成序列化比较，省下的解析时间会以 JSON.stringify 付回去。
+ */
+const parsedSnapshots = new WeakMap<object, CrossAssetSnapshot | undefined>()
+
 export function parseCrossAssetSnapshot(value: unknown, rejection?: CrossAssetRejection): CrossAssetSnapshot | undefined {
+  // 带拒绝汇（诊断路径）不缓存：那一路要的是「这一次为什么被拒」，不是结果。
+  const cacheable = typeof value === 'object' && value !== null && rejection === undefined
+  if (cacheable && parsedSnapshots.has(value as object)) return parsedSnapshots.get(value as object)
+  const parsed = parseCrossAssetSnapshotUncached(value, rejection)
+  if (cacheable) parsedSnapshots.set(value as object, parsed)
+  return parsed
+}
+
+function parseCrossAssetSnapshotUncached(value: unknown, rejection?: CrossAssetRejection): CrossAssetSnapshot | undefined {
   const policy = crossAssetContractPolicy
   /** Records the most specific check that refused the snapshot, then answers the old way. */
   const reject = (field: string): undefined => {

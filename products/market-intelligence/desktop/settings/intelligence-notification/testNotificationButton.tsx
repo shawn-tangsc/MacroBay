@@ -60,6 +60,13 @@ export function TestNotificationButton(props: Readonly<{
     if (timerRef.current !== null) clearTimeout(timerRef.current)
   }, [])
 
+  /**
+   * 连点守卫也必须在**任何早返回之前**：以前放在 `!props.channelReady` 的 return 后面，
+   * 通道从无到有（读者在设置页里刚接通）时 hook 数就变（2026-12-10 扫全仓查出）。
+   * `sendOnce` 是函数声明、已提升，这里拿得到它。
+   */
+  const sendGuard = useSingleFlightSend({ cooldownMs: 10_000, send: sendOnce })
+
   if (!props.channelReady) return null
 
   const sending = phase.kind === 'sending'
@@ -110,12 +117,6 @@ export function TestNotificationButton(props: Readonly<{
       }
     }
   }
-
-  /**
-   * 连点守卫（用户 2026-11-09：连点 4 次收到 4 条自检）：同一次只允许一个在飞，成功后冷却 10 秒，
-   * 失败不冷却。冷却中再点只就地说明，不发。
-   */
-  const sendGuard = useSingleFlightSend({ cooldownMs: 10_000, send: sendOnce })
 
   const onPress = (): void => {
     void sendGuard.run().then((outcome) => {

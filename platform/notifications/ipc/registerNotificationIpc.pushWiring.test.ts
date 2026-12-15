@@ -8,11 +8,20 @@ const electron = vi.hoisted(() => ({ userData: '', windows: [] as unknown[] }))
 vi.mock('electron', () => ({
   app: { getPath: () => electron.userData },
   BrowserWindow: { getAllWindows: () => electron.windows },
-  // 桌面通知在测试里没有系统通道：给一个能被 `new` 的假实现，`show()` 什么都不做。
+  // 桌面通知在测试里没有系统通道：给一个能被 `new` 的假实现。支持通知的平台上，系统接受后会回
+  // `show` 事件（拒绝则回 `failed`）——适配器要等这个回话，所以替身也必须回，否则每次投递都会等到超时。
   Notification: class {
     static isSupported(): boolean { return true }
-    on(): void {}
-    show(): void {}
+    private readonly listeners = new Map<string, Array<(...args: unknown[]) => void>>()
+    on(event: string, listener: (...args: unknown[]) => void): void {
+      this.listeners.set(event, [...(this.listeners.get(event) ?? []), listener])
+    }
+    removeListener(event: string, listener: (...args: unknown[]) => void): void {
+      this.listeners.set(event, (this.listeners.get(event) ?? []).filter((entry) => entry !== listener))
+    }
+    show(): void {
+      for (const listener of [...(this.listeners.get('show') ?? [])]) listener()
+    }
   }
 }))
 
@@ -51,7 +60,7 @@ const catalog = createNotificationEventCatalog({
       reasonKey: 'notification.event.platform.demo-push.reason',
       bodyKey: 'notification.event.platform.demo-push.body',
       requiresUserAction: false,
-      category: 'reminder',
+      category: 'failure',
       requestedDisruptionLevels: ['channel'],
       dedupeKeyTemplate: 'demo:{id}',
       dedupeUnit: 'occurrence'

@@ -1,6 +1,4 @@
 // @vitest-environment happy-dom
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -9,30 +7,28 @@ import { StrictMode } from 'react'
 import { ConfigProvider } from 'antd'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { WINDOW_ANTD_BUTTON_CONFIG } from '@platform/ui/theme/windowAntdTheme'
-import { formatShellInstant } from '@platform/ui/time/shellTimeFormat'
 import { productText } from '../../../shared/i18n/productText'
 import { CalendarEventInterpretation, type CalendarInterpretationClient } from './CalendarEventInterpretation'
 
 /**
- * 解读块的四个状态（R36 #34 第二半，界面设计 2026-11-25 要求补）。
+ * 「AI 解读」= **一行状态 + 一颗行尾图标触发**（用户 2026-12-13 定形态 A）。
  *
- * 这些用例钉的是**成本与形态**，不是措辞：
- * - 先读、只有「没有这一份数据的解读」才请求，且**只请求一次**；
- * - 有正文时标题/正文/生成时刻/依据范围四样都在（空依据只留时刻）；
- * - 失败只给一句原因 + **一个**按钮，**不再自动请求**（自动重试会在后台反复烧调用）；
- *   读失败与生成失败是两件事：前者「暂时读不到这条解读」+「重试」（重读，不花钱），
- *   后者「模型这次没有回答」+「重新生成」；
- * - 这一档不生成（`not-applicable`）或还没生成（`absent` 且请求也没结果）时**整块不渲染**。
+ * 改形态前它只有「打开就自动生成」一条路：没稿时整块不出现，读者看不到「还没生成」、也点不了。
+ * 这组用例钉的是新的手动触发口径（成本与形态，不是措辞）：
+ * - 打开只**读**，一次请求都不发；
+ * - 无稿 → 行出现、状态「未生成」、动作可点；点一下才生成，且只生成一次；
+ * - 失败 → 同一颗按钮重试（不出现第二种按钮形态），状态值是模型侧人话；
+ * - 读失败 → 点它只**重读**（本地、不花钱），不问模型；
+ * - 已出稿 → 行仍在、不再重复正文；这一档本来不该有解读 → 整行不出现。
  */
 const text = productText['zh-CN'].pages.intelligence.portal.calendar
-// 真机里窗口的 ConfigProvider 统一关掉「两个汉字之间插空格」；测试沿用同一份配置，否则两字按钮
-// 的可见文案会读成「重 试」，与产品给的「重试」对不上。
 const scoped = (node: React.ReactElement): React.ReactElement => (
   <ConfigProvider button={WINDOW_ANTD_BUTTON_CONFIG}>
     <ShellTimeZoneProvider timeZone="UTC">{node}</ShellTimeZoneProvider>
   </ConfigProvider>
 )
 const generatedAt = '2026-11-13T14:00:00.000Z'
+const resolveText = (key: string): string => key
 
 type Ready = { state: 'ready'; text: string; generatedAt: string; evidenceScope: readonly string[] }
 type View = Ready | { state: 'not-applicable' } | { state: 'absent' } | { state: 'failed'; failureCode: string }
@@ -53,178 +49,195 @@ afterEach(async () => {
   document.body.replaceChildren()
 })
 
-async function render(fake: CalendarInterpretationClient): Promise<HTMLElement> {
+async function render(fake: CalendarInterpretationClient, strict = false): Promise<HTMLElement> {
   const host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
-  await act(async () => root!.render(scoped(
-    <CalendarEventInterpretation eventKey="US.CPI.RELEASE.2026-M10" text={text} client={fake} />
-  )))
-  // effect 里的 promise 链走完再断言。
+  const element = scoped(<CalendarEventInterpretation eventKey="event-1" text={text} client={fake} resolveText={resolveText} />)
+  await act(async () => root!.render(strict ? <StrictMode>{element}</StrictMode> : element))
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
   return host
 }
 
-it('① 先读；只有 absent 才请求，且只请求一次', async () => {
-  const absent = client({ read: () => ({ state: 'absent' }), request: () => readyView })
-  const host = await render(absent.client)
-  expect(absent.read).toHaveBeenCalledTimes(1)
-  expect(absent.request).toHaveBeenCalledTimes(1)
-  expect(host.querySelector('[data-calendar-interpretation]')).not.toBeNull()
+const statusOf = (host: HTMLElement): string | null =>
+  host.querySelector('[data-calendar-interpretation-row] .mi-calendar-value strong')?.textContent ?? null
+const actionOf = (host: HTMLElement): HTMLButtonElement | null =>
+  host.querySelector<HTMLButtonElement>('[data-calendar-interpretation-row] button')
 
-  document.body.replaceChildren()
-  await act(async () => root?.unmount())
-  root = null
-  const cached = client({ read: () => readyView })
-  await render(cached.client)
-  // 已经有这一份数据的解读：不请求、不花调用。
-  expect(cached.request).not.toHaveBeenCalled()
+it('① 打开只读、不生成；无稿时行出现、写「未生成」、动作可点', async () => {
+  const fake = client({ read: () => ({ state: 'absent' }), request: () => readyView })
+  const host = await render(fake.client)
+  expect(fake.read).toHaveBeenCalledTimes(1)
+  expect(fake.request).not.toHaveBeenCalled()
+  expect(host.querySelector('[data-calendar-interpretation-row]')).not.toBeNull()
+  expect(host.querySelector('[data-calendar-interpretation-row] span')?.textContent).toBe(text.interpretation.title)
+  expect(statusOf(host)).toBe(text.interpretation.status.absent)
+  expect(actionOf(host)?.disabled).toBe(false)
 })
 
-it('② 有正文：标题、正文、生成时刻、依据范围四样都在，meta 走一条模板键', async () => {
+it('② 点一下 → 调一次 requestEventInterpretation（同事件、同 locale），出稿后行写「已出稿」', async () => {
+  const fake = client({ read: () => ({ state: 'absent' }), request: () => readyView })
+  const host = await render(fake.client)
+  await act(async () => { actionOf(host)!.dispatchEvent(new MouseEvent('click', { bubbles: true })); await new Promise((r) => setTimeout(r, 0)) })
+  expect(fake.request).toHaveBeenCalledTimes(1)
+  expect(fake.request).toHaveBeenCalledWith({ eventKey: 'event-1', locale: 'zh-CN' })
+  expect(statusOf(host)).toBe(text.interpretation.status.readyVersion.replace('{version}', '1'))
+  // 已出稿的那颗按钮**不再禁用**（用户 2026-12-13：已生成的也要能再生成一遍）。
+  expect(actionOf(host)?.disabled).toBe(false)
+})
+
+it('③ 失败态：状态值是模型侧人话，同一颗按钮点它重试', async () => {
+  const fake = client({ read: () => ({ state: 'failed', failureCode: 'provider-error' }), request: () => readyView })
+  const host = await render(fake.client)
+  expect(statusOf(host)).toBe(text.interpretation.failure['provider-error'])
+  const buttons = [...host.querySelectorAll('button')]
+  expect(buttons).toHaveLength(1)
+  await act(async () => { buttons[0]!.dispatchEvent(new MouseEvent('click', { bubbles: true })); await new Promise((r) => setTimeout(r, 0)) })
+  expect(fake.request).toHaveBeenCalledTimes(1)
+  expect(statusOf(host)).toBe(text.interpretation.status.readyVersion.replace('{version}', '1'))
+})
+
+it('④ 已出稿：行仍在，正文只渲染一次（不在行里重复）', async () => {
   const host = await render(client({ read: () => readyView }).client)
-  const block = host.querySelector('[data-calendar-interpretation]')
-  expect(block?.querySelector('h3')?.textContent).toBe(text.interpretation.title)
-  expect(block?.querySelector('[data-interpretation-text]')?.textContent).toBe(MODEL_TEXT)
-  const meta = block?.querySelector('[data-interpretation-meta]')?.textContent ?? ''
-  // 模板键只填两个占位；标点在文案表里，不在代码里。
-  expect(meta).toContain('生成于')
-  expect(meta).toContain('依据')
-  expect(meta).toContain('实际值')
-  expect(meta).not.toBe(text.interpretation.meta)
-  // 生成时刻必须真的是这一条的时刻：与 `useShellTimeFormat` 同源（UTC · zh-CN · 分钟）。
-  expect(meta).toContain(formatShellInstant(generatedAt, { timeZone: 'UTC', locale: 'zh-CN', precision: 'minute' }))
-  // 静态参考，不进播报：宿主 aside 是 aria-live="polite"，这一块要自己关掉。
-  expect(block?.getAttribute('aria-live')).toBe('off')
+  expect(host.querySelector('[data-calendar-interpretation-row]')).not.toBeNull()
+  expect(statusOf(host)).toBe(text.interpretation.status.readyVersion.replace('{version}', '1'))
+  expect(host.querySelectorAll('[data-interpretation-text]')).toHaveLength(1)
+  expect(host.querySelector('[data-interpretation-text]')?.textContent).toBe(MODEL_TEXT)
+  // 正文那一块与行是两个节点：行里不许再出现一遍正文。
+  const row = host.querySelector('[data-calendar-interpretation-row]')
+  expect(row?.textContent).not.toContain(MODEL_TEXT)
 })
 
-it('⑤ 依据范围：不认识的项丢掉；三项全认不出写兜底句；空数组只留时刻、不画「依据」', async () => {
-  const oneUnknown = await render(client({ read: () => ({ ...readyView, evidenceScope: ['event', 'something-new'] }) }).client)
-  const meta = oneUnknown.querySelector('[data-interpretation-meta]')?.textContent ?? ''
-  expect(meta).not.toContain('something-new')
-  expect(meta).toContain('这条发布') // 认识的项照常印
-
-  document.body.replaceChildren()
-  await act(async () => root?.unmount())
-  root = null
-  const allUnknown = await render(client({ read: () => ({ ...readyView, evidenceScope: ['a', 'b', 'c'] }) }).client)
-  expect(allUnknown.querySelector('[data-interpretation-meta]')?.textContent).toContain(text.interpretation.basisFallback)
-
-  document.body.replaceChildren()
-  await act(async () => root?.unmount())
-  root = null
-  const noScope = await render(client({ read: () => ({ ...readyView, evidenceScope: [] }) }).client)
-  // 空数组＝「没有依据可说」，不是「读不懂」：不拿兜底句顶上；但**时刻要留**——
-  // 读者靠它判断这段新旧、区分模型文字与固定说明，所以换 metaTime 那一行，不是整行不画。
-  const noScopeMeta = noScope.querySelector('[data-interpretation-meta]')?.textContent ?? ''
-  expect(noScopeMeta).toContain(formatShellInstant(generatedAt, { timeZone: 'UTC', locale: 'zh-CN', precision: 'minute' }))
-  expect(noScopeMeta).not.toContain('依据')
-  expect(noScopeMeta).not.toContain(text.interpretation.basisFallback)
+it('⑤ 这一档不该有解读（not-applicable）：整行不出现', async () => {
+  const host = await render(client({ read: () => ({ state: 'not-applicable' }) }).client)
+  expect(host.querySelector('[data-calendar-interpretation-row]')).toBeNull()
+  expect(host.textContent).toBe('')
 })
 
-it('⑥ 单飞：第一条请求在飞时重开（与 StrictMode 第二次 effect 同一条路径）只请求一次', async () => {
+it('⑥ 读失败：状态值是人话，点它只重读（本地、不花钱），不调模型', async () => {
+  const read = vi.fn()
+    .mockRejectedValueOnce(new Error('ipc read failed'))
+    .mockResolvedValueOnce({ state: 'absent' } as View)
+  const request = vi.fn(async () => readyView)
+  const host = await render({ readEventInterpretation: read, requestEventInterpretation: request } as CalendarInterpretationClient)
+  expect(statusOf(host)).toBe(text.interpretation.failure['read-failed'])
+  await act(async () => { actionOf(host)!.dispatchEvent(new MouseEvent('click', { bubbles: true })); await new Promise((r) => setTimeout(r, 0)) })
+  expect(read).toHaveBeenCalledTimes(2)
+  expect(request).not.toHaveBeenCalled()
+  expect(statusOf(host)).toBe(text.interpretation.status.absent)
+})
+
+it('⑦ StrictMode 双挂载也只读一次，且在飞的生成只发一次模型调用', async () => {
   let release: ((view: View) => void) | undefined
   const read = vi.fn(async () => ({ state: 'absent' as const }))
   const request = vi.fn(() => new Promise<View>((resolve) => { release = resolve }))
-  const client = { readEventInterpretation: read, requestEventInterpretation: request } as CalendarInterpretationClient
-  const host = document.createElement('div')
-  document.body.append(host)
-  root = createRoot(host)
-  const element = scoped(<CalendarEventInterpretation eventKey="US.CPI.RELEASE.2026-M10" text={text} client={client} />)
-  await act(async () => root!.render(<StrictMode>{element}</StrictMode>))
-  // 重开（卸载再挂载）与 StrictMode 的第二次 effect 走的是同一条路径：第二次挂载命中在飞表，
-  // 不会发出第二次模型调用。StrictMode 的双调用是 React dev 构建的行为，与 DOM 实现无关（happy-dom 一样）。
-  await act(async () => root!.unmount())
-  root = createRoot(host)
-  await act(async () => root!.render(<StrictMode>{element}</StrictMode>))
+  const fake = { readEventInterpretation: read, requestEventInterpretation: request } as CalendarInterpretationClient
+  const host = await render(fake, true)
+  // 读是本地 IPC：StrictMode 双跑时读两次无害（也不花钱）；红线是**生成**只发一次。
+  expect(read.mock.calls.length).toBeGreaterThanOrEqual(1)
+  await act(async () => { actionOf(host)!.dispatchEvent(new MouseEvent('click', { bubbles: true })); await act(async () => { await new Promise((r) => setTimeout(r, 0)) }) })
   expect(request).toHaveBeenCalledTimes(1)
-  await act(async () => { release?.(readyView); await new Promise((resolve) => setTimeout(resolve, 0)) })
-  expect(host.querySelector('[data-calendar-interpretation]')).not.toBeNull()
+  await act(async () => { release?.(readyView); await new Promise((r) => setTimeout(r, 0)) })
+  expect(statusOf(host)).toBe(text.interpretation.status.readyVersion.replace('{version}', '1'))
 })
 
-it('③ 生成失败：一句模型侧原因 + 只出「重新生成」，不再自动请求；点它才请求一次', async () => {
-  const fake = client({ read: () => ({ state: 'failed', failureCode: 'some-new-code' }) })
+it('⑧ 已出稿：按钮可点（红证：改回禁用即红），点了调一次 requestEventInterpretation', async () => {
+  const regenerated = { ...readyView, text: '第二版：核心服务同步走软。', generatedAt: '2026-12-13T01:20:00.000Z' }
+  const fake = client({ read: () => readyView, request: () => regenerated })
   const host = await render(fake.client)
-  expect(fake.request).not.toHaveBeenCalled()
-  const failed = host.querySelector('[data-calendar-interpretation-failed]')
-  expect(failed?.textContent).toContain(text.interpretation.unavailable)
-  // 容器与句子各有自己的类：句子紧贴重试键是界面设计驳回过的形态。
-  expect(failed?.classList.contains('mi-calendar-interpretation__failed')).toBe(true)
-  const css = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/features/macro/economic-calendar/economicCalendar.css'), 'utf8')
-  expect(css).toMatch(/\.mi-calendar-interpretation__failed\s*\{[^}]*display:\s*grid[^}]*gap:\s*6px/)
-  // grid 子项默认 stretch，会把 antd 的按钮拉满整行（界面设计量过 420 宽容器 → 按钮 420）。
-  expect(css).toMatch(/\.mi-calendar-interpretation__failed\s*\{[^}]*justify-items:\s*start/)
-  // 失败句替代的是正文那一槽：字号不许掉到 --font-meta。
-  expect(css).toMatch(/\.mi-calendar-interpretation__failure\s*\{[^}]*font-size:\s*var\(--font-body\)[^}]*line-height:\s*var\(--line-body\)/)
-  // 一个档位只出一个按钮：生成失败是「重新生成」，不许和读失败的「重试」并排。
-  const buttons = [...host.querySelectorAll('button')].map((button) => button.textContent)
-  expect(buttons).toEqual([text.interpretation.retry])
-  await act(async () => { [...host.querySelectorAll('button')][0]!.dispatchEvent(new MouseEvent('click', { bubbles: true })); await new Promise((resolve) => setTimeout(resolve, 0)) })
+  expect(statusOf(host)).toBe(text.interpretation.status.readyVersion.replace('{version}', '1'))
+  expect(actionOf(host)?.disabled).toBe(false)
+  await act(async () => { actionOf(host)!.dispatchEvent(new MouseEvent('click', { bubbles: true })); await new Promise((r) => setTimeout(r, 0)) })
   expect(fake.request).toHaveBeenCalledTimes(1)
+  expect(fake.request).toHaveBeenCalledWith({ eventKey: 'event-1', locale: 'zh-CN' })
 })
 
-it('③b 读失败：不说成「模型没回答」，只出「重试」，点了也只是重读、不再问模型', async () => {
-  const read = vi.fn(async (): Promise<View> => { throw new Error('ipc read failed') })
-  const request = vi.fn(async () => readyView)
+it('⑨ 重生成成功：行内版本 +1，生成时间随之变新（能看出这是新的一份）', async () => {
+  const regenerated = { ...readyView, text: '第二版正文', generatedAt: '2026-12-13T01:20:00.000Z' }
+  const fake = client({ read: () => readyView, request: () => regenerated })
+  const host = await render(fake.client)
+  const beforeMeta = host.querySelector('[data-interpretation-meta]')?.textContent ?? ''
+  await act(async () => { actionOf(host)!.dispatchEvent(new MouseEvent('click', { bubbles: true })); await new Promise((r) => setTimeout(r, 0)) })
+  expect(statusOf(host)).toBe(text.interpretation.status.readyVersion.replace('{version}', '2'))
+  const afterMeta = host.querySelector('[data-interpretation-meta]')?.textContent ?? ''
+  expect(afterMeta).not.toBe(beforeMeta)
+  expect(host.querySelector('[data-interpretation-text]')?.textContent).toBe('第二版正文')
+})
+
+it('⑩ 生成中：按钮禁用（这就是「不可点」的原因），出稿后恢复可点', async () => {
+  let release: ((view: View) => void) | undefined
+  const read = vi.fn(async () => readyView as View)
+  const request = vi.fn(() => new Promise<View>((resolve) => { release = resolve }))
   const host = await render({ readEventInterpretation: read, requestEventInterpretation: request } as CalendarInterpretationClient)
-  const failed = host.querySelector('[data-calendar-interpretation-failed]')
-  // 本地读失败：句子是「暂时读不到这条解读」，不是「模型这次没有回答」——我们根本没问过模型。
-  expect(failed?.textContent).toContain(text.interpretation.failure['read-failed'])
-  expect(failed?.textContent).not.toContain(text.interpretation.failure['provider-error'])
-  const buttons = [...host.querySelectorAll('button')].map((button) => button.textContent)
-  expect(buttons).toEqual([text.interpretation.retryRead])
-  expect(request).not.toHaveBeenCalled()
-  // 「重试」= 重读一次，不花钱：再点也只增加读次数，不产生模型调用。
-  await act(async () => { [...host.querySelectorAll('button')][0]!.dispatchEvent(new MouseEvent('click', { bubbles: true })); await new Promise((resolve) => setTimeout(resolve, 0)) })
-  expect(read).toHaveBeenCalledTimes(2)
-  expect(request).not.toHaveBeenCalled()
+  await act(async () => { actionOf(host)!.dispatchEvent(new MouseEvent('click', { bubbles: true })); await new Promise((r) => setTimeout(r, 0)) })
+  expect(statusOf(host)).toBe(text.interpretation.status.generating)
+  expect(actionOf(host)?.disabled).toBe(true)
+  await act(async () => { release?.({ ...readyView, generatedAt: '2026-12-13T01:20:00.000Z' }); await new Promise((r) => setTimeout(r, 0)) })
+  expect(actionOf(host)?.disabled).toBe(false)
 })
 
-it('③c 读失败点「重试」的成本：重读命中已有解读 → 生成 0 次；重读 absent → 生成恰好 1 次', async () => {
-  const clickRetry = async (host: HTMLElement): Promise<void> => {
-    await act(async () => {
-      host.querySelector<HTMLButtonElement>('button')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
-      await new Promise((resolve) => setTimeout(resolve, 0))
-    })
-  }
-
-  // 路径一：重读回来已经有那一份解读 → 一次模型调用都不该有（重试＝重读，不花钱）。
-  const readHit = vi.fn()
-    .mockRejectedValueOnce(new Error('ipc read failed'))
-    .mockResolvedValueOnce(readyView)
-  const requestHit = vi.fn(async () => readyView)
-  const hitHost = await render({ readEventInterpretation: readHit, requestEventInterpretation: requestHit } as CalendarInterpretationClient)
-  expect(hitHost.querySelector('[data-calendar-interpretation-failed]')).not.toBeNull()
-  await clickRetry(hitHost)
-  expect(readHit).toHaveBeenCalledTimes(2)
-  expect(requestHit).not.toHaveBeenCalled()
-  expect(hitHost.querySelector('[data-calendar-interpretation]')).not.toBeNull()
-
-  document.body.replaceChildren()
-  await act(async () => root?.unmount())
-  root = null
-
-  // 路径二：重读成功但确实还没有解读 → 走「重新打开这条事件」同一条生成路径，**恰好一次**。
-  const readAbsent = vi.fn()
-    .mockRejectedValueOnce(new Error('ipc read failed'))
-    .mockResolvedValueOnce({ state: 'absent' } as View)
-  const requestAbsent = vi.fn(async () => readyView)
-  const absentHost = await render({ readEventInterpretation: readAbsent, requestEventInterpretation: requestAbsent } as CalendarInterpretationClient)
-  await clickRetry(absentHost)
-  expect(readAbsent).toHaveBeenCalledTimes(2)
-  expect(requestAbsent).toHaveBeenCalledTimes(1)
-  expect(absentHost.querySelector('[data-calendar-interpretation]')).not.toBeNull()
+it('⑪ 点下去立刻进「生成中」（不等服务返回），按钮禁用', async () => {
+  let release: ((view: View) => void) | undefined
+  const read = vi.fn(async () => ({ state: 'absent' as const }))
+  const request = vi.fn(() => new Promise<View>((resolve) => { release = resolve }))
+  const host = await render({ readEventInterpretation: read, requestEventInterpretation: request } as CalendarInterpretationClient)
+  await act(async () => { actionOf(host)!.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
+  // 服务还没回：状态词已经换了，不是等返回才变。
+  expect(statusOf(host)).toBe(text.interpretation.status.generating)
+  expect(actionOf(host)?.disabled).toBe(true)
+  await act(async () => { release?.(readyView); await new Promise((r) => setTimeout(r, 0)) })
+  expect(statusOf(host)).toBe(text.interpretation.status.readyVersion.replace('{version}', '1'))
 })
 
-it('④ not-applicable 与 absent（请求也没结果）：整块不渲染', async () => {
-  const host = await render(client({ read: () => ({ state: 'not-applicable' }) }).client)
-  expect(host.querySelector('[data-calendar-interpretation]')).toBeNull()
-  expect(host.querySelector('[data-calendar-interpretation-failed]')).toBeNull()
-  expect(host.textContent).toBe('')
+it('⑫ 服务回 absent + 原因码：行内说那句人话，不再是「未生成」', async () => {
+  const fake = client({ read: () => ({ state: 'absent' }), request: () => ({ state: 'absent', failureCode: 'no-actual' }) as View })
+  const host = await render(fake.client)
+  await act(async () => { actionOf(host)!.dispatchEvent(new MouseEvent('click', { bubbles: true })); await new Promise((r) => setTimeout(r, 0)) })
+  expect(statusOf(host)).toBe(text.interpretation.requestFailure['no-actual'])
+  expect(statusOf(host)).not.toBe(text.interpretation.status.absent)
+  // 还能再点（不是死行）：换个原因码再点也照旧说人话。
+  expect(actionOf(host)?.disabled).toBe(false)
+})
 
-  document.body.replaceChildren()
-  await act(async () => root?.unmount())
-  root = null
-  const host2 = await render(client({ read: () => ({ state: 'absent' }) }).client) // request 默认 not-applicable
-  expect(host2.textContent).toBe('')
+it('⑬ 服务回 absent 且没给原因（旧行为）：写「这次没有生成 · 原因未记录」，不装没事', async () => {
+  const fake = client({ read: () => ({ state: 'absent' }), request: () => ({ state: 'absent' }) as View })
+  const host = await render(fake.client)
+  expect(statusOf(host)).toBe(text.interpretation.status.absent)
+  await act(async () => { actionOf(host)!.dispatchEvent(new MouseEvent('click', { bubbles: true })); await new Promise((r) => setTimeout(r, 0)) })
+  expect(statusOf(host)).toBe(text.interpretation.status.absentNoReason)
+})
+
+it('⑭ 请求回带原因码的 absent，之后再被读一次（回无码 absent）→ 行内仍是那句原因', async () => {
+  const read = vi.fn(async () => ({ state: 'absent' as const }))
+  const request = vi.fn(async () => ({ state: 'absent', failureCode: 'event-unresolved' }) as View)
+  const host = document.createElement('div'); document.body.append(host)
+  root = createRoot(host)
+  const element = (clientImpl: CalendarInterpretationClient) => scoped(
+    <CalendarEventInterpretation eventKey="event-1" text={text} client={clientImpl} resolveText={resolveText} />
+  )
+  const first: CalendarInterpretationClient = { readEventInterpretation: read, requestEventInterpretation: request }
+  await act(async () => root!.render(element(first)))
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+  await act(async () => { actionOf(host)!.dispatchEvent(new MouseEvent('click', { bubbles: true })); await new Promise((r) => setTimeout(r, 0)) })
+  expect(statusOf(host)).toBe(text.interpretation.requestFailure['event-unresolved'])
+  // 后续读（无码 absent）不许把它降级：换一个**读函数身份**触发 effect 再跑（真机上是重渲染换了闭包）。
+  const readAgain = vi.fn(async () => ({ state: 'absent' as const }))
+  const second: CalendarInterpretationClient = { readEventInterpretation: readAgain, requestEventInterpretation: request }
+  await act(async () => root!.render(element(second)))
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+  expect(statusOf(host)).toBe(text.interpretation.requestFailure['event-unresolved'])
+  expect(statusOf(host)).not.toBe(text.interpretation.status.absentNoReason)
+})
+
+it('⑮ 未登记的原因码：把码露出来，不统一成「原因未记录」', async () => {
+  const fake = client({ read: () => ({ state: 'absent' }), request: () => ({ state: 'absent', failureCode: 'some-new-code' }) as View })
+  const host = await render(fake.client)
+  await act(async () => { actionOf(host)!.dispatchEvent(new MouseEvent('click', { bubbles: true })); await new Promise((r) => setTimeout(r, 0)) })
+  expect(statusOf(host)).toBe(text.interpretation.status.absentWithCode.replace('{code}', 'some-new-code'))
+})
+
+it('⑯ 打开即读（没点过）→ 仍是「未生成」，不是「这次没有生成」', async () => {
+  const host = await render(client({ read: () => ({ state: 'absent' }) }).client)
+  expect(statusOf(host)).toBe(text.interpretation.status.absent)
+  expect(statusOf(host)).not.toBe(text.interpretation.status.absentNoReason)
 })

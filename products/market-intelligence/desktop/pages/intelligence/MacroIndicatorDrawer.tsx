@@ -14,6 +14,9 @@ import type { MappingRulesText } from './MappingRulesDialog'
 import { calendarCountryLabel } from '../../features/macro/economic-calendar/calendarCountryLabel'
 import type { MarketCalendarEvent } from '../../../contracts/macro/marketCalendarQueryContracts'
 import { CalendarDayEventList } from '../../features/macro/economic-calendar/CalendarDayEventList'
+import { useCalendarDayBackfillEntry } from '../../features/macro/economic-calendar/CalendarDayBackfillEntry'
+import { macroEconomicCalendarClient } from '../../shared/ipc/macroEconomicCalendarClient'
+import { useProductTextKey } from '../../shared/i18n/productTextKey'
 import type { EconomicCalendarText } from '../../features/macro/economic-calendar/economicCalendarText'
 import type { CalendarDayItem } from '../../features/macro/economic-calendar/economicCalendarDayModel'
 import { productText } from '../../shared/i18n/productText'
@@ -25,7 +28,7 @@ import { useUnmappedMonthObservations } from './useUnmappedMonthObservations'
 import { mergeCalendarDaySources } from '../../features/macro/economic-calendar/unmappedCalendarMerge'
 import { PolicyPathCard, PolicyPathUnavailable, type PolicyPathCardText } from './PolicyPathCard'
 import { policyPathMonth } from './policyPathMonth'
-import { useExpectationSeries } from './useExpectationSeries'
+import { comparisonTextOf, expectationChartText, useExpectationSeries } from './useExpectationSeries'
 import type { PolicyPathReading } from '../../../service/intelligence/policy-path/policyPathQueryService'
 import {
   matchedRelevantConcept, POLICY_PATH_EVENT_RELEVANT_SERIES_IDS
@@ -33,6 +36,7 @@ import {
 import type { MacroIndicatorCardFact } from '../../../service/intelligence/macro-calendar/macroIndicatorCardFacts'
 import { tierOfMetricKey } from '../../../service/intelligence/macro-calendar/marketCalendarReleaseGroups'
 import { Drawer } from '@platform/ui/components/drawer'
+import { MacroDrawerActions } from './MacroDrawerActions'
 import { createPortal } from 'react-dom'
 import { holidayMarkersCopy, macroIndicatorDrawerText, type MacroIndicatorDrawerText } from './macroIndicatorDrawerText'
 import { holidayDayStatusCopy } from './holidayDayStatusCopy'
@@ -42,6 +46,7 @@ import { CalendarDayDetailLayers } from './CalendarDayDetailLayers'
 import { DayStatusRows } from './DayStatusRows'
 import { calendarDayStatusSlot } from '../../features/macro/economic-calendar/dayStatusSlot'
 import { resolveProductTextKey } from '../../shared/i18n/productTextKey'
+import { OxDivisionBlock } from './OxDivisionBlock'
 import { formatShellCompactInstant } from '@platform/ui/time/shellTimeFormat'
 import { nextMeasuredSize } from './macroIndicatorDrawerMeasure'
 import { IndicatorCards, type IndicatorCardGroup } from './IndicatorCards'
@@ -163,6 +168,9 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
   const fallbackNow = useMemo(() => new Date().toISOString(), [])
   const nowInstant = now ?? fallbackNow
   const today = calendarDisplayDate(nowInstant, timeZone)
+  // N 与列表行尾那颗查询读同一份（取数、判据、渲染都在 CalendarDayBackfillEntry）。
+  const backfillEntry = useCalendarDayBackfillEntry({ date: today, text: calendarText,
+    resolveText: useProductTextKey(), onOpen: () => { selectDay(today); setDayTab('standard') } })
   // 月份、右列那一天、左缘的详情：都在 `useCalendarDrawerPosition` 里（含入口带定位与关抽屉清场）。
   const { month, releases, selectedDay, dayWasPicked, dayEvents, detailEvent, changeMonth, selectDay, selectEvent, refreshMonth, clear: clearPosition }
     = useCalendarDrawerPosition({
@@ -189,13 +197,7 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
   // 判据在 `optionsExpiryForDay` 一处（日键取事件自己的 UTC 日），这里只拿那一行的话与各档行。
   const expiryCopy = optionsExpiryCopyForDay(dayEvents, releases.optionsExpiry,
     (key) => resolveProductTextKey(locale, key), formatExpiryInstant, selectedDay)
-  const dayGroupsList = useMemo(() => dayGroups(dayEvents, selectedDay, timeZone, text.mkDay.sequence,
-    // 「其余 N 条」：三级、未分级与无分级的事件都在这一组，默认折叠。
-    (count) => text.mkDay.restGroup.replace('{count}', String(count)),
-    (tier, count) => text.mkDay.tierGroup.replace('{tier}', text.mkDay.tiers[tier]).replace('{count}', String(count)),
-    (count) => text.mkDay.highEventGroup.replace('{count}', String(count)),
-    // 期权到期自己一组、排最上面（用户 2026-11-26）：与其它组同格式。
-    (count) => text.mkDay.expiryGroup.replace('{count}', String(count)), (count) => text.mkDay.structureGroup.replace('{count}', String(count)),
+  const dayGroupsList = useMemo(() => drawerDayGroups(dayEvents, selectedDay, timeZone, text,
     // 日/周档位行：那天有几档就几行，只有时刻 + 档位名；月/季是事件行，不在这里重复。
     (expiryCopy?.series ?? []).filter((row) => row.tier !== 'monthly' && row.tier !== 'quarterly')),
   [dayEvents, selectedDay, timeZone, text, expiryCopy])
@@ -232,6 +234,8 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
     + group.items.length, 0), [dayGroupsList])
   /** tab 文案走抽屉自己的那张表（`mkDay.*`），不在这里拼字。 */
   const drawerCopy = (key: string): string => (text.mkDay as unknown as Readonly<Record<string, string>>)[key] ?? key
+
+
   const dayTabItems = useMemo(() => [
     { value: 'standard', labelKey: 'tabStandard', labelParams: { count: String(standardCount) } },
     // 读不到时**不带数字**：数量未知写 0 就是把「读不到」画成「没有」。
@@ -300,14 +304,12 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
   const { plotWidth, plotHeight, attachPlot, attachHero } = useDrawerPlotMeasure()
 
   // 序列与事件标注：与看板首页那张图**同一份**推导（`useExpectationSeries`），不各写一遍。
-  const { points, latestBp, delta, truncatedDays, eventMarks } = useExpectationSeries(policyReading, releaseEvents, text)
+  const series = useExpectationSeries(policyReading, releaseEvents, text)
+  const { points, latestBp, delta, truncatedDays, eventMarks } = series
   const policyMonth = policyReading ? policyPathMonth(policyReading.meetingDate, locale) : ''
-  // 三种变化句各有各的边界：没有基准说「无历史可比」，不是 +0.0bp；差 0 才说持平。
-  const deltaText = delta === undefined
-    ? text.rateNoHistory
-    : Math.abs(delta) < 0.05
-      ? text.rateFlat
-      : (delta > 0 ? text.rateDeltaUp : text.rateDeltaDown).replace('{value}', Math.abs(delta).toFixed(1))
+  // 三种变化句各有各的边界（判据在 `comparisonTextOf` 一处）：有基准按差值说；
+  // 没有基准且点数 < 3 说「刚开市」；有历史只是不够 24 小时就**不说**，别自相矛盾。
+  const deltaText = comparisonTextOf(series, text)
   // 挂到 body：抽屉是 1280 的右侧浮层，如果落在右栏或某个 overflow 容器里，会被祖先裁掉——
   // 表现正是「点了没反应」。portal 让它以视口为参照，和其它浮层同一层。
   // 平台 `Drawer` 的 modal 档：遮罩、锁焦点、点遮罩关闭、Esc、关闭后焦点回位都是它的能力，
@@ -325,7 +327,7 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
     /* 内层（事件详情）打开时会通过 antd 的 context 推开外层抽屉 180px；这一格是**外层自己的**
        推开距离，设成 0 它才不会往左挪——加在详情上是没用的（那只控制详情的子抽屉）。 */
     push={false}
-    titleKey="mk.title"
+    titleKey="mk.title" actions={<MacroDrawerActions locale={locale} />}
     resolveText={(key: string) => drawerKeys[key] ?? ''}
     footer={<><span>{text.dataBy}</span> <a className="mk-foot-a" href="https://narwhalapi.com" target="_blank" rel="noreferrer">Narwhal API</a></>}
     onClose={closeDrawer}
@@ -345,7 +347,7 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
           {latestBp === undefined
             ? <b className="mk-sec__v mk-sec__v--absent">{text.rateUnreadable}</b>
             : <b className="mk-sec__v">{latestBp.toFixed(1)}<i className="mk-sec__u">{text.rateUnit}</i></b>}
-          {latestBp === undefined
+          {latestBp === undefined || deltaText === undefined
             ? null
             : <span className="mk-sec__d" data-flat={delta === undefined || Math.abs(delta) < 0.05 ? 'true' : 'false'}>{deltaText}</span>}
           {truncatedDays === undefined ? null : <span className="mk-sec__note">{text.rateTruncated.replace('{days}', String(truncatedDays))}</span>}
@@ -355,16 +357,11 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
           <div className="mk-plot" ref={attachPlot}>
             {/* 没量到尺寸（`plotWidth/plotHeight` 为 0）就不画图：占位保留，布局不跳，也不会画到格子外。 */}
             {points.length && plotWidth > 0 && plotHeight > 0
-              ? <ExpectationChart points={points} events={eventMarks} height={plotHeight} width={plotWidth}
+              ? <ExpectationChart points={points} {...(series.following ? { following: series.following } : {})}
+                {...(series.currentMeetingDate ? { meetingDates: [series.currentMeetingDate, ...(series.following ? [series.following.meetingDate] : [])] } : {})}
+                events={eventMarks} height={plotHeight} width={plotWidth}
                 latest={delta === undefined ? {} : { changeBp: delta }}
-                text={{
-                  aria: text.chartAria,
-                  outcomes: policyText.shortOutcomes,
-                  expectation: text.panelExpectation,
-                  vsYesterday: text.panelVsYesterday,
-                  flat: text.panelFlat,
-                  noHistory: text.rateNoHistory
-                }} />
+                text={expectationChartText(text, policyText.shortOutcomes, locale)} />
               : points.length
                 // 有数据、只是还没量到格子：什么都不画，容器自己占位。别把它画成「没有数据」。
                 ? null
@@ -403,13 +400,16 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
           onSelectDay={selectDay}
           onMonthChange={changeMonth} onRefresh={releases.reload}
           onOpenCatalog={() => setCatalogOpen(true)} catalogAriaOf={(key) => catalogCopy[key] ?? key}
-          {...(onConfigure === undefined ? {} : { onConfigure })} />
+          {...(onConfigure === undefined ? {} : { onConfigure })} locale={locale} />
       </div>
 
       {/* 右列直接复用日历页的当日事件列表（用户 2026-11-13）：三种状态分开，谁也不冒充另一种。 */}
       <div className="mk-col-r" ref={dayListRef}>
         {/* 块在上：同一份 calendarData 渲染出来的节点，抽屉不复制写法、也不再读一次。 */}
         {calendarBlock === undefined ? null : <div data-drawer-calendar-block>{calendarBlock}</div>}
+        {backfillEntry.row}
+        {/* 「丑牛事业部」：日历卡正下方、同列同宽（用户 2026-12-10，Chief 定宿位）。 */}
+        <OxDivisionBlock locale={locale} backfillText={calendarText} />
         {releases.state === 'unavailable'
           ? <StateView state="error" reasonCode="unreadable"
             action={{ labelKey: STATE_VIEW_ACTION_KEYS.retry, onSelect: releases.reload }} />
@@ -434,6 +434,7 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
                 {...(dayEvents.length === 0 && dayStatus.kind !== 'marker'
                   ? { emptyText: calendarText.unifiedDay.empty } : {})}
                 marketSources={[]}
+                trailingOf={backfillEntry.trailingOf}
                 missingValueLabel={text.mkDay.valueMissing} intervalRows={marketStructureRangesOnDay(selectedDay).map((id) => (text.mkDay.intervalRows as Record<string, string>)[id] ?? id)}
                 repeatCountLabel={text.mkDay.repeatCount}
                 sourceTabs={{
@@ -483,7 +484,7 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
 
 // 纯函数与卡片文案分别搬进两个聚焦模块（这里只留组件本体）；对外仍从本文件转出，
 // 现有调用点与用例一行不用改。
-import { nextReleaseOf, defaultDayFor, dayGroups, dayTierOf, splitDayLayers, marketStructureRangesOnDay, type CalendarDrawerRequest, type DayTier, type DayLayers } from './macroIndicatorDrawerModel'
+import { nextReleaseOf, defaultDayFor, drawerDayGroups, dayTierOf, splitDayLayers, marketStructureRangesOnDay, type CalendarDrawerRequest, type DayTier, type DayLayers } from './macroIndicatorDrawerModel'
 import {
   cardValueClass, cardSourceLabel, previousText, CardWhy, consensusText,
   cardValueText, cardChangeText, cardStateText, formatCardNumber, formatCardPeriod

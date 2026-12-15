@@ -1,29 +1,19 @@
 import type { NotificationRequest, NotificationRecord } from '../contracts/notificationContracts'
 import type { NotificationStoreState } from '../store/notificationStore'
 import { decideDailyCap } from './notificationAggregate'
-import { decideChannelQuota } from './notificationBreaker'
 
 /**
- * 一次提交该不该写、该不该推手机——**两套计数，不共享**（2026-12-01 断供）。
+ * 一次提交该不该写——**手机这一档没有任何按条数的额度**（用户 2026-12-13 两次明确）。
  *
- * 现场：某个产品一天 118 条中心记录，桶是 `owner|UTC 日` 一个 50，
- * 于是第 51 条起全部折叠；而手机那条 `sentiment.alert` 当天只成功 2 条，被中心噪声挤掉。
+ * 剩下的只有**中心桶的防跑飞熔断**：某个 owner 一个 UTC 日写太多了就只记计数、不落原文，
+ * 免得一次跑飞的作业把读者的列表灌满。它是「异常风暴」的硬限，不是内容额度，也不看事件的条数。
  *
- * 判据不是「谁先到」，是**这两个数在回答不同的问题**：
- * - 中心桶回答「读者的列表一天能塞多少条」→ 超了折叠，压噪声；
- * - 手机额度回答「今天已经打扰过读者几次」→ 按去重故事数算，超了不推。
- *
- * 所以会真发手机的记录**不进中心桶**：中心再吵，也挤不掉手机。反过来手机被额度挡住时，
- * 记录照常进中心——读者看得见，只是没被手机打扰。
+ * 手机那一档：批准表说能推就推，重复由声明自己的去重键挡（同一故事只占一个键），没有日上限。
+ * 曾经的「手机按去重故事数十条封顶」整条退役——那枚声明字段已从契约里删掉（2026-12-13）。
  */
 export type SubmitQuotaDecision =
-  | { kind: 'fold'; records: NotificationRecord[]; aggregate: NotificationRecord; counters: NotificationStoreState['dailyCounters'] }
-  | {
-    kind: 'write'
-    counters: NotificationStoreState['dailyCounters']
-    /** 有值＝这次照写中心，但手机不推，原因写进 `delivery.push.reason`。 */
-    pushSuppressionReason?: 'daily-cap'
-  }
+  | { kind: 'fold'; counters: NotificationStoreState['dailyCounters']; used: number }
+  | { kind: 'write'; counters: NotificationStoreState['dailyCounters'] }
 
 export function decideSubmitQuota(input: {
   state: NotificationStoreState
@@ -31,8 +21,6 @@ export function decideSubmitQuota(input: {
   record: NotificationRecord
   ownerId: string
   now: string
-  /** 事件声明上的手机额度（按去重故事数）；缺省＝不限。 */
-  channelDailyLimit?: number
 }): SubmitQuotaDecision {
   const reachesChannel = (input.record.appliedLevels ?? []).includes('channel')
   if (!reachesChannel) {
@@ -44,20 +32,10 @@ export function decideSubmitQuota(input: {
       now: input.now
     })
     return cap.fold
-      ? { kind: 'fold', records: cap.records, aggregate: cap.aggregate, counters: cap.counters }
+      ? { kind: 'fold', counters: cap.counters, used: cap.used }
       : { kind: 'write', counters: cap.counters }
   }
 
-  // 手机这一条：中心桶**不参与**，所以这里一次折都不该发生。
-  const quota = decideChannelQuota({
-    counters: input.state.dailyCounters,
-    ownerId: input.ownerId,
-    eventTypeId: input.record.eventTypeId,
-    dedupeKey: input.record.dedupeKey,
-    now: input.now,
-    ...(input.channelDailyLimit === undefined ? {} : { limit: input.channelDailyLimit })
-  })
-  return quota.allowed
-    ? { kind: 'write', counters: quota.counters }
-    : { kind: 'write', counters: quota.counters, pushSuppressionReason: 'daily-cap' }
+  // 手机这一条：中心桶**不参与**，也没有自己的日上限——照写、照推，重复交给去重键。
+  return { kind: 'write', counters: input.state.dailyCounters }
 }

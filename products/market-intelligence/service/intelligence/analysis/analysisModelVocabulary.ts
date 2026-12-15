@@ -31,6 +31,7 @@ export const analysisModelVocabulary: MarketAnalysisReadableNames = Object.freez
     'change-7d-usd': '7 日变化',
     'change-30d-usd': '30 日变化',
     'etf-net-flow-usd': 'ETF 净流入',
+    'etf-net-flow-3d-usd': 'ETF 3 日累计净流入',
     'etf-net-flow-5d-usd': 'ETF 5 日累计净流入',
     'etf-net-flow-20d-usd': 'ETF 20 日累计净流入',
     'funding-rate-percent': '资金费率',
@@ -42,12 +43,21 @@ export const analysisModelVocabulary: MarketAnalysisReadableNames = Object.freez
     'divergence-flows-price': '背离·现货流出而价格未跌',
     'divergence-narrative-price': '背离·看空消息未计价',
     'fear-greed-index': '恐惧与贪婪指数',
+    // 指数的「水平与时间结构」（用户 2026-12-07 的四层读法）：档位与变化由代码给，
+    // 模型不许拿分数按 24/49/50/74 自己划档，也不许自己算差值。
+    'fear-greed-band': '情绪档位',
+    'fear-greed-previous-band': '上一次发布的情绪档位',
+    'fear-greed-change-points': '与上一次发布相比的点数变化',
+    'fear-greed-band-streak-days': '档内连续读数天数',
+    'fear-greed-percentile': '一年分位',
+    'fear-greed-percentile-basis-days': '一年分位基数天数',
     // 期权偏斜（2026-11-28 进快照）：最新读数与五桶变化，两条腿与指数口径不同、不许相加。
     'option-skew-risk-reversal-points': 'BTC 期权偏斜（25Δ／30 天，波动点）',
     'option-skew-change-5d-points': 'BTC 期权偏斜 5 日变化（波动点）',
     'option-skew-coverage-days': 'BTC 期权偏斜覆盖天数',
     'price-return-15m': '15 分钟价格收益',
     'price-return-2h': '2 小时价格收益',
+    'price-return-8h': '8 小时价格收益',
     'price-return-24h': '24 小时价格收益',
     'price-return-3d': '3 天价格收益',
     'relative-return-2h': '2 小时相对收益（BTC 相对 ETH）',
@@ -57,6 +67,8 @@ export const analysisModelVocabulary: MarketAnalysisReadableNames = Object.freez
     'lifecycle-state': '生命周期',
     'scheduled-date': '计划日期',
     'scheduled-at': '计划时间',
+    // 一直没有词表条目：Q3 缺口点名时会漏成 kebab，模型跟着把英文标识念进正文。
+    importance: '重要性',
     'official-release-date': '官方发布日期',
     actual: '实际值',
     previous: '前值',
@@ -67,6 +79,10 @@ export const analysisModelVocabulary: MarketAnalysisReadableNames = Object.freez
     'dollar-index-level': '美元指数', 'dollar-index-return-15m': '美元指数 15 分钟变化',
     'dollar-index-return-1h': '美元指数 1 小时变化', 'dollar-index-return-4h': '美元指数 4 小时变化',
     'dollar-index-return-24h': '美元指数 24 小时变化', 'gold-price-usd-oz': '黄金价格',
+    // 2026-12-14：这两族原先没有名字，模型拿到的只有裸标识符（周档因此写成「三条腿没有变化读数」）。
+    // 美元 7 天与黄金 24 小时/7 天是周档「过去三天」两侧最近的窗口——宏观那份快照算得出这两档。
+    'dollar-index-return-7d': '美元指数 7 天变化',
+    'gold-return-24h': '黄金 24 小时变化', 'gold-return-7d': '黄金 7 天变化',
     'us-10y-yield': '美债 10 年期收益率', 'us-10y-yield-change-1d': '美债 10 年期 1 日变化',
     'us-10y-real-yield': '美债 10 年期实际利率', 'us-10y-real-yield-change-1d': '美债 10 年期实际利率 1 日变化',
     'us-2y-yield': '美债 2 年期收益率', 'us-2y-yield-change-1d': '美债 2 年期 1 日变化',
@@ -96,6 +112,17 @@ export const analysisModelVocabulary: MarketAnalysisReadableNames = Object.freez
     gdp: 'GDP', fomc: '美联储议息会议'
   }),
   lifecycleState: Object.freeze({ scheduled: '待公布', released: '已公布', cancelled: '已取消' }),
+  /**
+   * 档位是**值**，不是标识符：`extreme-fear` 落进中文结论里没人读得懂。
+   * 五个词与卡片弧下方的档位词同义，边界只有一个来源（`resolveFearGreedSnapshotBucket`）。
+   */
+  fearGreedBand: Object.freeze({
+    'extreme-fear': '极端恐惧',
+    'fear': '恐惧',
+    'neutral': '中性',
+    'greed': '贪婪',
+    'extreme-greed': '极端贪婪'
+  }),
   positioningState: Object.freeze({
     'deleveraging': '去杠杆 · 多头减仓',
     'short-crowded': '空头拥挤',
@@ -112,6 +139,11 @@ export const analysisModelVocabulary: MarketAnalysisReadableNames = Object.freez
     [MARKET_ANALYSIS_CONTEXT_CAVEATS.queryEmpty]: '查询结果为空',
     [MARKET_ANALYSIS_CONTEXT_CAVEATS.evidenceUnavailable]: '证据不可用',
     [MARKET_ANALYSIS_CONTEXT_CAVEATS.notComparable]: '与其他数据不可比',
+    // 合约拥挤度那三条（2026-12-07 架构师签）：没配 / 读失败 / 确实没有，三种必须分开写。
+    'futures-crowding-not-configured': '合约拥挤度这一路没配置',
+    'futures-crowding-unavailable': '合约拥挤度这次没读到',
+    'futures-crowding-empty': '合约拥挤度今天没有档位',
+    'futures-crowding-position-unknown': '合约拥挤度这一档判断不了现价在哪一侧',
     [MARKET_ANALYSIS_CONTEXT_CAVEATS.macroCalendarUnavailable]: '经济日历不可用',
     [MARKET_ANALYSIS_CONTEXT_CAVEATS.macroCalendarEmpty]: '经济日历为空',
     [MARKET_ANALYSIS_CONTEXT_CAVEATS.macroCalendarConsensusUnavailable]: '缺少市场预期值',
@@ -159,6 +191,13 @@ export const analysisModelVocabulary: MarketAnalysisReadableNames = Object.freez
     [MARKET_ANALYSIS_CONTEXT_CAVEATS.policyPathSourceUrlInvalid]: '政策路径来源链接无效',
     [MARKET_ANALYSIS_CONTEXT_CAVEATS.optionSkewUnavailable]: '期权偏斜读数不可用',
     [MARKET_ANALYSIS_CONTEXT_CAVEATS.optionSkewCoverageShort]: '期权偏斜历史不足 30 天',
+    [MARKET_ANALYSIS_CONTEXT_CAVEATS.fearGreedSeriesUnavailable]: '恐惧贪婪日序列读不到，档位与变化无从判断',
+    [MARKET_ANALYSIS_CONTEXT_CAVEATS.fearGreedBandStreakWindowCapped]: '档内天数已到窗口边界，只能确定至少这么多天',
+    // 三条「确实没有 / 没读到」的缺口：名字必须与读者文案**逐字相等**（架构师 2026-12-07）。
+    // 缺名字时 `readableAnalysisName` 会回落到裸码，机器码会直接进模型、再进正文。
+    [MARKET_ANALYSIS_CONTEXT_CAVEATS.newsSentimentNoneInWindow]: '这段时间没有新的强舆情（库读得到）',
+    [MARKET_ANALYSIS_CONTEXT_CAVEATS.crossAssetReadFailed]: '跨资产这几条腿这次没读到',
+    [MARKET_ANALYSIS_CONTEXT_CAVEATS.crossAssetLegsMissing]: '这几条腿这次没读到',
     'odds-are-market-pricing': '预测市场盘口，不是官方预期',
     'projections-from-latest-sep-meeting': 'SEP 属最近一次发布会议'
   }),
@@ -169,13 +208,40 @@ export const analysisModelVocabulary: MarketAnalysisReadableNames = Object.freez
   term: Object.freeze({ consensus: '市场预期值', actual: '实际值', previous: '前值', stablecoins: '稳定币' })
 })
 
+/**
+ * 事实的**值**也有可读名：档位、持仓态、日历生命周期这些字段的值本身是 kebab（`extreme-fear`），
+ * 直接进提示词，模型就会把它抄进正文（2026-12-07 真机：正文写「档位 extreme-fear」）。
+ *
+ * 一张「指标 → 值组」的表，值组就是上面的词表；**找不到就原样返回**（不猜、不拼）。
+ */
+export const analysisFactValueGroupByMetric: Readonly<Record<string, keyof MarketAnalysisReadableNames>> = Object.freeze({
+  'fear-greed-band': 'fearGreedBand',
+  'fear-greed-previous-band': 'fearGreedBand',
+  'positioning-state': 'positioningState',
+  'lifecycle-state': 'lifecycleState'
+})
+
+/** 一条事实的值 → 读者可读词；没有对应的词就 `undefined`（调用方按原值渲染，不编）。 */
+export function readableFactValueName(
+  vocabulary: MarketAnalysisReadableNames,
+  metric: string,
+  value: unknown
+): string | undefined {
+  const group = analysisFactValueGroupByMetric[metric]
+  if (group === undefined || typeof value !== 'string') return undefined
+  const words = vocabulary[group] as Readonly<Record<string, string>> | undefined
+  return words?.[value]
+}
+
 /** Identifiers whose missing name would leave a reader with a machine encoding. */
 export const analysisVocabularyRequiredIds = Object.freeze({
   metric: Object.freeze([
     ...Object.values(MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS),
-    'current-usd', 'change-1d-usd', 'change-7d-usd', 'change-30d-usd', 'etf-net-flow-usd', 'etf-net-flow-5d-usd', 'etf-net-flow-20d-usd',
+    'current-usd', 'change-1d-usd', 'change-7d-usd', 'change-30d-usd', 'etf-net-flow-usd', 'etf-net-flow-3d-usd', 'etf-net-flow-5d-usd', 'etf-net-flow-20d-usd',
     'funding-rate-percent', 'open-interest-notional-usd', 'open-interest-change-24h-pct', 'positioning-state', 'fear-greed-index',
-    'option-skew-risk-reversal-points', 'option-skew-change-5d-points', 'option-skew-coverage-days', 'price-return-15m', 'price-return-2h', 'price-return-24h', 'price-return-3d', 'relative-return-2h',
+    'fear-greed-band', 'fear-greed-previous-band', 'fear-greed-change-points', 'fear-greed-band-streak-days',
+    'fear-greed-percentile', 'fear-greed-percentile-basis-days',
+    'option-skew-risk-reversal-points', 'option-skew-change-5d-points', 'option-skew-coverage-days', 'price-return-15m', 'price-return-2h', 'price-return-8h', 'price-return-24h', 'price-return-3d', 'relative-return-2h',
     // 重点舆情：每条新闻作为一条事实进入快照，模型必须认得它的名字。
     'news-sentiment', 'event-excerpt',
     // The 市场状态 block's dollar/gold row and FRED's daily rate block, which the analysis reads as
@@ -189,5 +255,6 @@ export const analysisVocabularyRequiredIds = Object.freeze({
   ]),
   caveat: Object.freeze(Object.values(MARKET_ANALYSIS_CONTEXT_CAVEATS)),
   domain: Object.freeze(['macro', 'capital', 'sentiment', 'funding', 'cross-asset']),
+  fearGreedBand: Object.freeze(['extreme-fear', 'fear', 'neutral', 'greed', 'extreme-greed']),
   term: Object.freeze(['consensus'])
 })

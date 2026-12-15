@@ -37,6 +37,11 @@ import { IpcChannels } from '../../ipc/channels'
 export type WindowIpcPorts = Readonly<{
   getMainWindow: () => BrowserWindow | null
   resolveInvokingWindow: (event: IpcMainInvokeEvent) => BrowserWindow | null
+  /**
+   * 外链出口：组合根注入守卫（日志 + 去重 + 上限）。不传时退回直接 `shell.openExternal`，
+   * 让这个模块仍能独立使用（与窗口从哪来一样，属于组合根的事）。
+   */
+  openExternal?: (url: string) => Promise<unknown> | void
 }>
 
 export function registerWindowIpc(ipcMain: Pick<IpcMain, 'handle'>, ports: WindowIpcPorts): void {
@@ -140,7 +145,8 @@ export function registerWindowIpc(ipcMain: Pick<IpcMain, 'handle'>, ports: Windo
     if (!isExternalUrl(url)) {
       throw new Error('Only http(s) URLs can be opened externally.')
     }
-    return shell.openExternal(url)
+    const open = ports.openExternal ?? ((target: string) => shell.openExternal(target))
+    return open(url)
   })
   ipcMain.handle(IpcChannels.shellOpenPath, (_event: IpcMainInvokeEvent, path: string) => {
     if (!path.trim()) return ''

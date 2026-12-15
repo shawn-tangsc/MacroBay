@@ -43,22 +43,31 @@ describe('metricDeviationAnalysisContract', () => {
     expect(validateMetricDeviationAnalysis(withoutRisk, fact).ok).toBe(false)
   })
 
-  it('rejects a summary that does not spell out the deviation verbatim', () => {
-    /* 「说清偏离多少」的唯一判据：原样包含事实那格的偏离展示串，不读句子。 */
+  it('accepts the deviation rounded to one decimal: 0.1 against +0.13pp (not a fabrication)', () => {
+    /* 用户 2026-12-09：偏离那条比**数值**，不比字面。手写「偏离 0.1 个百分点」是同一个数。 */
+    const result = validateMetricDeviationAnalysis(
+      analysis({ summary: '核心年率高于预期，偏离 0.1 个百分点，是这一轮里少见的向上偏离。' }),
+      { actual: '3.33%', consensus: '3.20%', deviation: '+0.13pp', relativeDeviation: '+4.1%' }
+    )
+    expect(result.ok).toBe(true)
+  })
+
+  it('summary 没写偏离：**照发**，只记一条 note（内容不拦稿）', () => {
     const result = validateMetricDeviationAnalysis(
       analysis({ summary: '核心年率高于预期，市场需要重新定价。' }),
       fact
     )
-    expect(result).toEqual({ ok: false, reason: 'shape-invalid', detail: 'shape:deviation-not-in-summary' })
+    expect(result.ok).toBe(true)
+    expect(result.ok && result.notes).toContain('deviation-not-stated')
   })
 
-  it('rejects a number the card would print differently', () => {
-    /* 卡片按一位小数印 3.3；正文写 3.36 是另一个数（卡片会印成 3.4）。判据是「印出来一致」，不是容差。 */
+  it('正文写了快照里没有的数：**照发**，只记 note（读者看到的是原文）', () => {
     const result = validateMetricDeviationAnalysis(
       analysis({ summary: '核心年率 3.36%，比预期高 +0.1pp。' }),
       fact
     )
-    expect(result).toEqual({ ok: false, reason: 'number-untraced', detail: 'number-untraced:3.36' })
+    expect(result.ok).toBe(true)
+    expect(result.ok && result.notes).toContain('number-untraced:3.36')
   })
 
   it('accepts a number that the card itself would print identically', () => {
@@ -70,23 +79,28 @@ describe('metricDeviationAnalysisContract', () => {
     expect(validateMetricDeviationAnalysis(
       { summary: '新增就业 317K，比预期高 +27K。', rates: '对利率偏鹰。', riskAssets: '对风险资产偏空。' },
       payroll).ok).toBe(true)
-    expect(validateMetricDeviationAnalysis(
+    // 317.6K 与卡片印的 317K 不是一个数：照发，只记 note——不因为一个字面差异丢掉整段解读。
+    const offByOne = validateMetricDeviationAnalysis(
       { summary: '新增就业 317.6K，比预期高 +27K。', rates: '对利率偏鹰。', riskAssets: '对风险资产偏空。' },
-      payroll)).toEqual({ ok: false, reason: 'number-untraced', detail: 'number-untraced:317.6' })
+      payroll)
+    expect(offByOne.ok).toBe(true)
+    expect(offByOne.ok && offByOne.notes).toContain('number-untraced:317.6')
   })
 
-  it('rejects history, dates and other indicators: only the four facts are traceable', () => {
+  it('日期、期次、前值都在正文里：照发，各记一条 note（哪几个数找不到出处要能查）', () => {
     const period = validateMetricDeviationAnalysis(
       analysis({ summary: '2026 年 10 月核心年率 3.3%，比预期高 +0.1pp。' }),
       fact
     )
-    expect(period).toEqual({ ok: false, reason: 'number-untraced', detail: 'number-untraced:2026' })
+    expect(period.ok).toBe(true)
+    expect(period.ok && period.notes).toEqual(expect.arrayContaining(['number-untraced:2026', 'number-untraced:10']))
 
     const previous = validateMetricDeviationAnalysis(
       analysis({ summary: '核心年率 3.3%，比预期高 +0.1pp，前值 2.9%。' }),
       fact
     )
-    expect(previous).toEqual({ ok: false, reason: 'number-untraced', detail: 'number-untraced:2.9' })
+    expect(previous.ok).toBe(true)
+    expect(previous.ok && previous.notes).toContain('number-untraced:2.9')
   })
 
   it('allows the integer form of a change figure the card prints with a unit', () => {

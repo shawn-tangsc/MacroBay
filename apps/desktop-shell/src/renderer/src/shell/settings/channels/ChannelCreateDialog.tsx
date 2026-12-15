@@ -8,7 +8,6 @@ import type { PlatformText } from '../../../i18n/platformText'
 
 import { ChannelFields, parseAllowedChatIds, type ChannelFieldValues } from './ChannelFields'
 import { credentialPayload } from './credentialFieldsModel'
-import type { Agent } from './channelSettingsPresentation'
 import { clearSensitiveDraft, encryptChannelHandoff } from './secureCredentialHandoff'
 
 const EMPTY: ChannelFieldValues = { name: '', agentId: '', credentials: {}, allowedChatIdsText: '' }
@@ -20,7 +19,6 @@ const EMPTY: ChannelFieldValues = { name: '', agentId: '', credentials: {}, allo
  * 成功后立刻清空草稿。列表里它永远只是星号——这一条是安全口径，不是排版偏好。
  */
 export function ChannelCreateDialog(props: {
-  agents: readonly Agent[]
   labels: PlatformText['settings']
   /** 创建失败/凭据没存上时的就地一句话：页面级那句在遮罩后面，读者看不见。 */
   saveError?: string | null
@@ -30,7 +28,6 @@ export function ChannelCreateDialog(props: {
   credentialFields: readonly string[]
   onCreate: (input: {
     name: string
-    agentId: string
     credentials: Record<string, string>
     allowedChatIds: readonly string[]
   }) => void
@@ -44,7 +41,8 @@ export function ChannelCreateDialog(props: {
 
   const fieldLabel = (field: string): string =>
     (labels.channelCredentialField as Readonly<Record<string, string>>)[field] ?? field
-  const ready = values.name.trim().length > 0 && values.agentId.length > 0
+  // 助手不再是可选项：它由清单里的默认 agent 决定，弹层只要求一个名字。
+  const ready = values.name.trim().length > 0
   const submit = (): void => {
     const { payload, missing } = credentialPayload(props.credentialFields, values.credentials, 'create')
     if (missing.length > 0) {
@@ -58,7 +56,6 @@ export function ChannelCreateDialog(props: {
     setCredentialErrors({})
     props.onCreate({
       name: values.name.trim(),
-      agentId: values.agentId,
       credentials: payload,
       allowedChatIds: parseAllowedChatIds(values.allowedChatIdsText)
     })
@@ -93,7 +90,6 @@ export function ChannelCreateDialog(props: {
         </p>
       ) : null}
       <ChannelFields
-        agents={props.agents}
         credentialErrors={credentialErrors}
         credentialFields={props.credentialFields}
         labels={labels}

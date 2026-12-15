@@ -5,6 +5,9 @@ import { channelCredentialRecovery } from './migrations/channelCredentialRecover
 import { channelDeliveryAuditDetail } from './migrations/channelDeliveryAuditDetail'
 import { channelConversationSessionTitle } from './migrations/channelConversationSessionTitle'
 import { channelDispatchFailureReason } from './migrations/channelDispatchFailureReason'
+import { agentSessionEventLedgerMigrations } from './migrations/agentSessionEventLedger'
+import { agentSessionRuntimeIdentityRemovalMigrations } from './migrations/agentSessionRuntimeIdentityRemoval'
+import { aiTokenUsageMigrations } from './migrations/aiTokenUsage'
 
 import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 
@@ -1561,7 +1564,10 @@ export const migrations: AgentPlatformMigration[] = [
     up: `
       alter table agent_sessions add column origin_state text not null default 'current';
     `
-  }
+  },
+  ...agentSessionEventLedgerMigrations,
+  ...agentSessionRuntimeIdentityRemovalMigrations,
+  ...aiTokenUsageMigrations
 ]
 
 export type AgentPlatformDatabase = {

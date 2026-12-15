@@ -28,6 +28,9 @@ export function redactUnsafeOutput(value: unknown): { value: unknown; redactions
       }
       return next
     }
+    // `-0` 归一成 `0`：它在 JSON 里就是同一个值，落库后读回来也是 `0`；不归一的话发布值会与库里的不一致，
+    // 而把它当「不安全」判掉（旧行为）等于因为一个格式边界值把整条分析作废。
+    if (typeof item === 'number') return item === 0 ? 0 : item
     if (Array.isArray(item)) return item.map((entry, index) => walk(entry, `${path}[${index}]`))
     if (isPlainRecord(item)) {
       const result: Record<string, unknown> = {}
@@ -46,6 +49,8 @@ export function containsUnsafeOutput(value: unknown): boolean {
   if (typeof value === 'string') return marketAnalysisUnsafeOutputPolicy.prohibitedPatterns.some((pattern) => pattern.test(value))
   if (Array.isArray(value)) return value.some(containsUnsafeOutput)
   if (isPlainRecord(value)) return Object.entries(value).some(([key, item]) => containsUnsafeOutput(key) || containsUnsafeOutput(item))
+  // 判据只有契约那一处（`isMarketAnalysisFiniteNumber`）。它接受 `-0`（合法有限数），`-0` 由 walker
+  // 归一成 `0`；只有 JSON 表达不了的数（NaN / ±Infinity）算不安全。
   return typeof value === 'number' && !isMarketAnalysisFiniteNumber(value)
 }
 

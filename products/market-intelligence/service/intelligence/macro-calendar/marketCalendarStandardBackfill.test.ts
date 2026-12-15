@@ -80,6 +80,41 @@ describe('从观测表回填标准表', () => {
       .get() as { c: number }).c).toBe(1)
   })
 
+  /**
+   * **同一概念只留一个码**（用户 / Chief 2026-12-07）：未季调那支不再进标准表。
+   *
+   * 这条用例钉的是**回放会把它写回来**这个真实现象：2026-12-07 18:28 把库里的
+   * `US.PERSONAL_INCOME.NONE.MOM` 停靠后删掉，18:41 重启回放又原样写回两条。所以判据不能只在
+   * 一次性迁移里做，必须在写入路径上做——而观测本身不消失，改由「未入标准表」带着值。
+   *
+   * 红证：把 `marketCalendarSameConceptCodes` 里个人收入那一条删掉 → 本用例红
+   * （行又被写进标准表、`supersededSameConcept` 变 0）。
+   */
+  it('同一概念只留一个码：未季调那支不进标准表，观测停靠进未入标准表并带值', () => {
+    const database = openDatabase()
+    ensureCalendarStandardTables(database)
+    observe(database, { metricKey: 'US.PERSONAL_INCOME.NONE.MOM', periodKey: '2026-10',
+      displayName: 'Personal income (MoM)', scheduledAt: '2026-11-25T13:30:00.000Z', actual: '0.7%' })
+    const report = backfillStandardRowsFromObservations(database)
+    expect(report.supersededSameConcept).toBe(1)
+    expect(report.written).toBe(0)
+    // 不进标准表
+    expect((database.prepare("select count(*) c from mi_calendar_events where metric_key = 'US.PERSONAL_INCOME.NONE.MOM'")
+      .get() as { c: number }).c).toBe(0)
+    // 但进「未入标准表」，并带上未季调那个值与它对应的标准码（读者仍查得到这个数）
+    const parked = database.prepare('select reason, raw_json from mi_calendar_unmapped').all() as { reason: string; raw_json: string }[]
+    expect(parked.map((row) => row.reason)).toEqual(['no-standard-row'])
+    expect(JSON.parse(parked[0]!.raw_json)).toMatchObject({
+      metricKey: 'US.PERSONAL_INCOME.NONE.MOM', supersededBy: 'US.PERSONAL_INCOME.SA.MOM',
+      values: { actual: '0.7%' }
+    })
+    // 幂等：重复回放不新增停靠行、也不再长标准行
+    backfillStandardRowsFromObservations(database)
+    expect((database.prepare('select count(*) c from mi_calendar_unmapped').get() as { c: number }).c).toBe(1)
+    expect((database.prepare("select count(*) c from mi_calendar_events where metric_key = 'US.PERSONAL_INCOME.NONE.MOM'")
+      .get() as { c: number }).c).toBe(0)
+  })
+
   it('源内身份行带上源的稳定指标 id（series_id）：显示名登记表按它查，不按身份第一段', () => {
     const database = openDatabase()
     ensureCalendarStandardTables(database)
@@ -130,7 +165,9 @@ describe('从观测表回填标准表', () => {
     const first = backfillStandardRowsFromObservations(database)
     const afterFirst = standardRows(database)
     const second = backfillStandardRowsFromObservations(database)
-    expect({ ...second, written: 0 }).toEqual({ ...first, written: 0 })
+    // 第二遍：内容没变，一笔都不写（`written` 0、`skippedUnchanged` 2）。其余口径必须与第一遍完全一致。
+    expect({ ...second, written: 0, skippedUnchanged: 0 }).toEqual({ ...first, written: 0, skippedUnchanged: 0 })
+    expect(second.skippedUnchanged).toBe(2)
     expect(afterFirst).toHaveLength(2)
     expect(standardRows(database)).toEqual(afterFirst)
     // 工作清单也要幂等：`unmapped` 主键带 `detected_at`，重放时不许用新时间戳再记一遍。
@@ -316,8 +353,9 @@ describe('旧源重放：只补历史，不覆盖新源', () => {
      */
     expect(report.indicator).toBe(3)
     expect(report.unmapped['period-unresolved']).toBe(1)
-    // 两条 17 日的发布落成同一行（同期 + 同首次排期），18 日那条另一行。
-    expect(database.prepare('select count(*) as c from mi_calendar_events').get()).toEqual({ c: 2 })
+    // 两条 17 日的发布落成同一行（同期 + 同首次排期）；18 日那条与它同码同期、同值——
+    // **2026-12-09 起**按「同码同期只许一行」停靠成 duplicate，不再插第二行。
+    expect(database.prepare('select count(*) as c from mi_calendar_events').get()).toEqual({ c: 1 })
     const unmapped = database.prepare(`select reason from mi_calendar_unmapped where source_key = '["900",2]'`)
       .all() as Array<{ reason: string }>
     expect(unmapped.map((row) => row.reason)).toEqual(['period-unresolved'])
@@ -526,7 +564,9 @@ describe('事件行按事件当天写期次（#85）', () => {
     expect(periods(database)).toEqual([{ metric_key: '["45125",78986]', period_key: '2026-11-23' }])
     const second = backfillStandardRowsFromObservations(database,
       { providerId: '0xrouter', observedAt: '2026-11-24T03:00:00.000Z' })
-    expect(second.written).toBeGreaterThan(0)
+    // 第二遍**内容没变就不写**（2026-12-14）：`written` 归 0 是收敛，行数仍是一行。
+    expect(second.written).toBe(0)
+    expect(second.skippedUnchanged).toBe(1)
     expect(periods(database)).toHaveLength(1)
   })
 

@@ -131,8 +131,10 @@ describe('registerIntelligenceJobs', () => {
       registerHandler(handlerId: string, handler: JobHandler) { handlers.set(handlerId, handler) },
       enqueueDefinition
     } as unknown as JobRuntime
-    const scoreItems = vi.fn(async (_input: Record<string, unknown>) => ({
-      processed: 1, model: 0, rules: 1, skipped: 0, failed: 0, unjudged: 0, modelCalls: 0
+    const scoreItems = vi.fn(async (_input: { itemIds?: string[]; limit?: number; rebuild?: boolean; suppressArrivalNotices?: boolean }) => ({
+      // 健康计数是评分返回形状的一部分（2026-12-11）：mock 补齐，不去改被测类型迁就用例。
+      processed: 1, model: 0, rules: 1, skipped: 0, failed: 0, unjudged: 0, modelCalls: 0,
+      unscored: {}, escalated: {}, consecutiveUnavailableRounds: 0
     }))
     const enrichItems = vi.fn(async (_input: Record<string, unknown>) => ({ processed: 1, available: 1, tooShort: 0, failed: 0, skipped: 0 }))
     registerIntelligenceJobs(jobRuntime, {
@@ -238,6 +240,73 @@ describe('registerIntelligenceJobs', () => {
     expect(pipeline.collectSource).not.toHaveBeenCalled()
   })
 
+  /**
+   * 2026-12-02：卡片与源端对不上，而这条路径**一个字都没记**，只能事后从快照历史倒推
+   * 「01:11 读到的是旧版整文件」。这条断在**调用处**：跑一次采集作业，看它到底往日志里写了什么。
+   * 删掉那一行 log、或把末两天/漂移从消息里拿掉，它就红。
+   */
+  it('records which version the stablecoin refresh read: last two days, state and drift', async () => {
+    const handlers = new Map<string, JobHandler>()
+    const jobRuntime = {
+      registerHandler(handlerId: string, handler: JobHandler) { handlers.set(handlerId, handler) },
+      enqueueDefinition: vi.fn()
+    } as unknown as JobRuntime
+    const log = vi.fn(async () => undefined)
+    const refresh = vi.fn(async () => ({
+      state: 'unchanged' as const,
+      verifiedAt: '2026-12-02T02:00:23.009Z',
+      lastDays: [
+        { tradingDate: '2026-11-30', totalUsd: 280_394_442_448 },
+        { tradingDate: '2026-12-01', totalUsd: 279_764_694_483 }
+      ],
+      drift: { outcome: 'restated' as const, comparedDays: 31, changedDays: 29, maxDayDeltaRatio: 0.002967, changedBeforeDays: 27 }
+    }))
+
+    registerIntelligenceJobs(jobRuntime, { pipeline: createPipelineStub(), capitalConditions: { refresh } })
+    await handlers.get(INTELLIGENCE_COLLECT_SOURCE_JOB)!(
+      { sourceId: 'defillama-stablecoins' },
+      { ...createContext('capital-log-run'), log }
+    )
+
+    const line = log.mock.calls
+      .map((call) => String((call as unknown[])[0] && ((call as unknown[])[0] as { message?: string }).message))
+      .find((message) => message.startsWith('Stablecoin refresh:'))
+    expect(line).toBeDefined()
+    // 末两天逐条在里面：换成旧版整文件时，这两格与源端差着上百到上千个基点，是最快的一眼证据。
+    expect(line).toContain('state=unchanged')
+    expect(line).toContain('wrote=no')
+    expect(line).toContain('verifiedAt=2026-12-02T02:00:23.009Z')
+    expect(line).toContain('lastDays=2026-11-30:280394442448,2026-12-01:279764694483')
+    expect(line).toContain('drift=restated compared=31 changed=29 before=27 maxDayDeltaBps=30')
+    // 不打整段 payload：一行只写决定「哪一版」的几格。
+    expect(line).not.toContain('dailyFlows')
+  })
+
+  it('says "unrecorded" instead of inventing values when the refresh reports none', async () => {
+    const handlers = new Map<string, JobHandler>()
+    const jobRuntime = {
+      registerHandler(handlerId: string, handler: JobHandler) { handlers.set(handlerId, handler) },
+      enqueueDefinition: vi.fn()
+    } as unknown as JobRuntime
+    const log = vi.fn(async () => undefined)
+    const refresh = vi.fn(async () => ({ state: 'unavailable' as const }))
+
+    registerIntelligenceJobs(jobRuntime, { pipeline: createPipelineStub(), capitalConditions: { refresh } })
+    await handlers.get(INTELLIGENCE_COLLECT_SOURCE_JOB)!(
+      { sourceId: 'defillama-stablecoins' },
+      { ...createContext('capital-log-failed'), log }
+    )
+
+    const call = log.mock.calls
+      .map((entry) => (entry as unknown[])[0] as { message?: string; level?: string })
+      .find((entry) => String(entry.message).startsWith('Stablecoin refresh:'))
+    expect(call?.message).toContain('state=unavailable')
+    expect(call?.message).toContain('lastDays=unrecorded')
+    expect(call?.message).toContain('verifiedAt=unrecorded')
+    // 读不到是 warn：这一轮至少要在日志级别上能被筛出来。
+    expect(call?.level).toBe('warn')
+  })
+
   it('routes the enabled 0xRouter ETF collect job only to the current-state refresh', async () => {
     const handlers = new Map<string, JobHandler>()
     const jobRuntime = {
@@ -341,6 +410,40 @@ describe('registerIntelligenceJobs', () => {
 
     // No counts means the row reads as legacy, never as a batch that succeeded zero times.
     expect(result).not.toHaveBeenCalled()
+  })
+  it('评分前补正文不再写死每轮 10 条：不传 limit，这轮候选全做', async () => {
+    // 用户 2026-12-13：新闻线不要任何按条数挡的额度。补 10 条塞回去，这条立刻红。
+    const handlers = new Map<string, JobHandler>()
+    const enrichItems = vi.fn(async () => ({ processed: 200, available: 200, tooShort: 0, failed: 0, skipped: 0 }))
+    const scoreItems = vi.fn(async () => ({
+      processed: 200, model: 0, rules: 0, skipped: 0, failed: 0, unjudged: 0, modelCalls: 0,
+      unscored: {}, escalated: {}, consecutiveUnavailableRounds: 0
+    }))
+    registerIntelligenceJobs({
+      registerHandler(handlerId: string, handler: JobHandler) { handlers.set(handlerId, handler) },
+      enqueueDefinition: vi.fn(async () => ({ id: 'run-1' }))
+    } as unknown as JobRuntime, { pipeline: createPipelineStub(), newsSentiment: { enrichItems, scoreItems } })
+
+    await handlers.get(INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB)!({ itemIds: ['item-1'] }, createContext('score-run'))
+    expect(enrichItems).toHaveBeenCalledWith({ itemIds: ['item-1'] })
+  })
+
+  it('读者重建：补正文一轮全做（不传 limit、不带 itemIds），再把评分重建排下去', async () => {
+    // 服务没有分页，不传 limit 就是一遍全做；原先是写死 500，重建会只补前 500 条。
+    const handlers = new Map<string, JobHandler>()
+    const enqueueDefinition = vi.fn(async () => ({ id: 'run-1' }))
+    const enrichItems = vi.fn(async () => ({ processed: 200, available: 200, tooShort: 0, failed: 0, skipped: 0 }))
+    registerIntelligenceJobs({
+      registerHandler(handlerId: string, handler: JobHandler) { handlers.set(handlerId, handler) },
+      enqueueDefinition
+    } as unknown as JobRuntime, { pipeline: createPipelineStub(), newsSentiment: { enrichItems, scoreItems: vi.fn() } })
+
+    await handlers.get(INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB)!({ rebuild: true }, createContext('rebuild-run'))
+    expect(enrichItems).toHaveBeenCalledWith({})
+    expect(enqueueDefinition).toHaveBeenCalledWith(expect.objectContaining({
+      handlerId: INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB,
+      payload: { rebuild: true }
+    }))
   })
 })
 

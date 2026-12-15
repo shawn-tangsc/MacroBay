@@ -218,9 +218,16 @@ function describeResult(
       const prefixed = state.attempt === 'text' ? `${text.textPrefix}${summary}` : `${text.posterPrefix}${summary}`
       return { tone, summary: prefixed, rows, ...(actionOf(buckets, text)) }
     }
+    case 'already-sent': {
+      // 这一版刚才已经发到这个通道了：完成态。不给「重试」——重试也没有东西可发，
+      // 读者连点三次只会看到三条一样的话（用户 2026-12-04 08:45 的现场）。
+      return { tone: 'info', summary: text.alreadySent, rows: [] }
+    }
     case 'failed': {
-      // 渲不出来可以重试（多半是一次性的）；主进程拒了这次带图发布给「只发文字」。
-      const action: BriefingPushActionKey = state.reason === 'poster-refused' ? 'send-text-only' : 'retry'
+      // 图或导读不合规 → 只发文字（重试同一张图没有意义）；渲不出来、通道拒收、其它 → 重试。
+      const action: BriefingPushActionKey = state.reason === 'poster-refused' || state.reason === 'poster-invalid'
+        ? 'send-text-only'
+        : 'retry'
       return {
         tone: 'danger',
         summary: `${text.failedTitle}：${text.failed[state.reason]}`,

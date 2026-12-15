@@ -8,6 +8,7 @@ import type { NewsSentimentRecord } from '../schema/newsSentiment'
 import type { EnqueueAnalysisRunInput, EnqueueAnalysisRunOutcome } from '../jobs/analysisRunEnqueue'
 import { interpretationAdmission } from './analysisNewsInterpretationAdmission'
 import { interpretationKindForGroup } from './analysisInterpretationKind'
+import { newsSentimentTriggerPolicy } from './newsSentimentTriggerPolicy'
 import { createNewsInterpretationReader } from './analysisNewsInterpretationRead'
 import type { PreparationDependencies } from './analysisSnapshotPreparation'
 
@@ -33,6 +34,12 @@ export type NewsInterpretationEndpointDependencies = PreparationDependencies & R
   hasModel: () => Promise<boolean>
   ensureGroup: (itemId: string) => Promise<EventGroup | undefined>
   enqueue: (input: EnqueueAnalysisRunInput) => Promise<EnqueueAnalysisRunOutcome>
+  /**
+   * 读者手动点解读时，正文缺失就**现场取一次正文**（用户 2026-12-11：正文 0 字直接报
+   * 「引用建不出来」，读者只能干看着）。取到就继续建证据；取不到才按「原文没取到」回。
+   * 没接这个口子的构建保持原行为（不取、直接回 insufficient-facts）。
+   */
+  ensureBody?: (itemId: string) => Promise<Readonly<{ state: 'available' }> | Readonly<{ state: 'failed'; code: string }>>
   now: () => string
 }>
 
@@ -43,7 +50,22 @@ export function createNewsInterpretationEndpoints(deps: NewsInterpretationEndpoi
   const readNewsInterpretation = createNewsInterpretationReader({ ...deps, now: deps.now })
 
   async function requestNewsInterpretation(itemId: string): Promise<NewsInterpretationRequestResult> {
-    const item = deps.pipeline.listItems().find(candidate => candidate.itemId === itemId)
+    // 条目只认持久化读口：界面读库，这条路也必须读库。重启后没被重新采集的新闻，库里在、
+    // 内存里没有——按内存取就是「引用建不出来」（用户 2026-12-02 报的那次）。
+    const lookup = deps.readItem
+      ? deps.readItem.read(itemId)
+      : (() => {
+          const found = deps.pipeline.listItems().find(candidate => candidate.itemId === itemId)
+          if (!found) return { state: 'not-found' as const }
+          return (found.title ?? '').trim().length > 0
+            ? { state: 'found' as const, item: found }
+            : { state: 'title-not-recorded' as const, item: found }
+        })()
+    const item = lookup.state === 'not-found' ? undefined : lookup.item
+    // 标题没落库时**不建组**：身份行与归并键都要用它，空着建组等于给同一条新闻另开一个故事。
+    if (lookup.state === 'title-not-recorded') {
+      return { state: 'not-eligible', itemId, reason: NEWS_INTERPRETATION_NOT_ELIGIBLE_REASONS.titleNotRecorded }
+    }
     // 准入只有一处（`interpretationAdmission`）：抽屉右键、只读菜单、遗留手动刷新共用。
     const admission = interpretationAdmission(item, {
       ...(deps.latestNewsSentiment === undefined ? {} : { latestNewsSentiment: deps.latestNewsSentiment }),
@@ -77,9 +99,25 @@ export function createNewsInterpretationEndpoints(deps: NewsInterpretationEndpoi
         evidenceScope: read.evidenceScope, evidenceFingerprint: read.evidenceFingerprint
       }
     }
-    // 指纹变了是「证据变了，应该重读」；算不出指纹是「这条新闻建不出可引用的证据」。
-    if (read.currentEvidenceFingerprint === null) {
-      return { state: 'insufficient-facts', itemId, details: { reason: NEWS_INTERPRETATION_INSUFFICIENT_REASONS.triggerEvidenceMissing } }
+    // 指纹变了是「证据变了，应该重读」；算不出指纹时，**手动入口先现场取一次正文**再判——
+    // 正文 0 字的老帖（2026-12-01 那条）手动点一次就该能读，不该只回一句「建不出来」。
+    let missingFingerprint = read.currentEvidenceFingerprint === null
+    if (missingFingerprint && deps.ensureBody !== undefined) {
+      const fetched = await deps.ensureBody(itemId).catch(() => ({ state: 'failed' as const, code: 'body-fetch-failed' }))
+      // 取到了：按「证据变了」继续排运行，不再走拒绝分支（冻结那一步会按新正文重建证据）。
+      if (fetched.state === 'available') missingFingerprint = false
+    }
+    if (missingFingerprint) {
+      return {
+        state: 'insufficient-facts', itemId,
+        details: {
+          reason: NEWS_INTERPRETATION_INSUFFICIENT_REASONS.triggerEvidenceMissing,
+          // 具名原因跟到读者这一层：`item-not-found`/`no-group`/`fingerprint-timeout`/`evidence:<码>`。
+          ...(read.currentEvidenceFingerprintReason === undefined
+            ? {}
+            : { detail: read.currentEvidenceFingerprintReason })
+        }
+      }
     }
     // 组里已经有一份分析时，冻结必须以「重跑」而不是「首跑」进入：首跑在冻结边界会被
     // `analysis-already-available` 挡掉，读者会看到「点了没反应」。两条路径都必须带触发指针——
@@ -89,6 +127,11 @@ export function createNewsInterpretationEndpoints(deps: NewsInterpretationEndpoi
     const outcome = await deps.enqueue({
       analysisKind: line,
       eventGroupId: group.id,
+      // 模块身份：作者路由靠它解到申猴（`MODULE_ZODIAC['news-sentiment']`），与自动那条
+      // `signal.news-sentiment.*` 解出的是同一枚。不带它，`dshAnalysisRoleForTrigger` 对
+      // `news.manual` 返回 undefined，运行就落回产品侧平台模型——2026-12-07 用户问「一致了吗」
+      // 的答案就差在这里。模块 id 只取一处（触发策略），不在这里写第二个字面量。
+      moduleId: newsSentimentTriggerPolicy.moduleId,
       // 按条解读只有这一个触发键（R39 §6）：它进 gate-exempt（手动路径），不占自动额度；
       // 首跑/重跑的区别由 phase 表达，不再借用 manual.* 的键。
       triggerKey: 'news.manual',
@@ -105,10 +148,25 @@ export function createNewsInterpretationEndpoints(deps: NewsInterpretationEndpoi
   return { readNewsInterpretation, requestNewsInterpretation }
 }
 
-/** 冻结失败的上游码 → 读者能行动的那几档；表外一律默认码（§9.4）。 */
+/**
+ * 冻结失败的上游码 → 读者能行动的那几档；表外一律默认码（§9.4）。
+ *
+ * **上游的具名原因必须跟出来**：冻结抛的是
+ * `analysis-missing-evidence:news-trigger-evidence-missing:<item-missing|verdict-missing|excerpt-missing|excerpt-unsafe>`，
+ * 只按前缀映射会让四件事共用一句「引用建不出来」，读者与日志都查不出是哪一步
+ * （2026-12-07：`verdict-missing` 被吞成 `detail: null`）。这里只取**上游自己写的那个段**，
+ * 不自造：不认识的后缀原样带出去，界面按事实码显示。
+ */
 function failureFor(itemId: string, errorCode: string): NewsInterpretationRequestResult {
   if (errorCode.includes('news-trigger-evidence-missing') || errorCode.includes('analysis-missing-evidence')) {
-    return { state: 'insufficient-facts', itemId, details: { reason: NEWS_INTERPRETATION_INSUFFICIENT_REASONS.triggerEvidenceMissing } }
+    const detail = errorCode.split(':').at(-1)
+    return {
+      state: 'insufficient-facts', itemId,
+      details: {
+        reason: NEWS_INTERPRETATION_INSUFFICIENT_REASONS.triggerEvidenceMissing,
+        ...(detail === undefined || detail.length === 0 || detail === errorCode ? {} : { detail })
+      }
+    }
   }
   if (errorCode.includes('analysis-insufficient-data')) {
     return { state: 'insufficient-facts', itemId, details: { reason: NEWS_INTERPRETATION_INSUFFICIENT_REASONS.marketFactsBelowMinimum } }

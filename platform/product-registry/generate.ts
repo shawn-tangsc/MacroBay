@@ -278,6 +278,8 @@ import type { SecretVault } from '@platform/secrets/secretVaultTypes'
 ${imports ? `\n${imports}` : ''}
 
 export type ProductServiceDependencies = {
+  /** 值班条只读读口：平台 ChannelDispatchRunRepository（summaryForDay），产品只读。 */
+  channelDispatchDuty?: { summaryForDay(input: { timeZone: string; now?: Date }): { today: number; lastAt: string | null; failed: number } }
   register: ProductIpcRegistrar
   jobRuntime: JobRuntime
   eventBusRuntime: EventBusRuntime
@@ -316,6 +318,8 @@ export type ProductServiceDependencies = {
   isWebSearchProviderReady?: () => Promise<boolean>
   /** 只读搜索入口（产品侧缺值时取一次）；宿主透传平台 WebSearchService，产品不自己发请求。 */
   searchWeb?: (request: import('@platform/ai/web-search').WebSearchSearchKeywordsRequest) => Promise<Pick<import('@platform/ai/web-search').WebSearchResponse, 'results'>>
+  /** 只读正文抓取：摘要没有值时的第二跳，与 searchWeb 同一条通道（2026-12-14）。 */
+  fetchUrls?: (request: import('@platform/ai/web-search').WebSearchFetchUrlsRequest) => Promise<Pick<import('@platform/ai/web-search').WebSearchResponse, 'results'>>
   invokeProductAgentTool?: (
     state: AgentStoreState,
     input: ProductAgentToolInvokeInput
@@ -351,9 +355,32 @@ ${entries}
 `
 }
 
+/**
+ * 每个智能体的 `seedModule` 必须真的有壳文件。
+ *
+ * 2026-12-11 构建红：小弟 id 也是 `zodiac-` 开头，按前缀推目录推成 `zodiac/monkey-fetch`
+ * （壳在 `deputy/`），生成物里就写了一条不存在的 import。这条守卫在生成期就炸，
+ * 不等到打包。
+ */
+function assertSeedModulesExist(products: readonly DiscoveredProduct[]): void {
+  for (const product of products) {
+    for (const agent of product.manifest.agents) {
+      if (agent.seedModule === undefined || agent.seedModule === '') continue
+      const relative = agent.seedModule.replace(/^\.\//u, '')
+      const base = resolve(product.productDir, relative)
+      if (existsSync(`${base}.ts`) || existsSync(join(base, 'index.ts'))) continue
+      const id = (agent as { agentId?: string; id?: string }).agentId ?? (agent as { id?: string }).id ?? '(unknown)'
+      throw new ProductRegistryValidationError(
+        `seedModule 指向的壳文件不存在：${product.productId}/${id} → ${agent.seedModule}（应在 ${base}.ts）`
+      )
+    }
+  }
+}
+
 export async function generateProductRegistry(options: GenerateProductRegistryOptions): Promise<GeneratedProductRegistry> {
   const outputDir = options.outputDir ?? resolve(options.workspaceRoot, 'products/generated')
   const products = await discoverProductManifests(options.workspaceRoot)
+  assertSeedModulesExist(products)
   const registry = buildGeneratedProductRegistry(products)
 
   mkdirSync(outputDir, { recursive: true })

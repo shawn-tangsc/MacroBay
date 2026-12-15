@@ -1,6 +1,7 @@
 import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@platform/notifications/contracts/notificationSubmitContracts'
 
 import type { CrossAssetSnapshot } from '../../../contracts/crossAssetObservationContracts'
+import { parseCrossAssetSnapshot } from '../../../contracts/crossAssetObservationContracts'
 import type { DatabaseSync } from 'node:sqlite'
 import { createMarketStateLegStatusStore } from '../store/marketStateLegStatusStore'
 import { sharpMoveLegs } from './marketStateSharpMove'
@@ -37,9 +38,17 @@ export function createMarketStateNotificationDependencies(input: Readonly<{
       }
       const legStates: Record<string, { state: 'read' } | { state: 'missing'; reason: 'gap' | 'failed' }> = {}
       for (const leg of sharpMoveLegs) {
-        // 币种三腿看最后收盘，美元/黄金看宏观曲线最后一点——都没有就是那一刻没有交易（gap）。
+        /**
+         * 币种三腿看最后收盘；美元/黄金两条宏观腿看**判读自己认下来的停盘腿**（`closedLegs`）或
+         * 曲线最后一点。停盘腿是「有值可读」——它停着，但最后收盘就是可用读数（2026-12-14：
+         * 表里只有 readable / gap / failed 三档，不许为停盘另开第四档）。
+         *
+         * 以前只看 `macroCurves.at(-1)`：周末曲线末段是空槽，于是 gold 一直记 `gap`，诊断说「缺腿」
+         * 而判读其实用得上——卡片与诊断互相打架。
+         */
+        const closedHere = (snapshot.reading?.closedLegs ?? []).some(entry => entry.leg === leg)
         const available = leg === 'dxy' || leg === 'gold'
-          ? (snapshot.macroCurves?.[leg]?.at(-1)?.returnPercent ?? null) !== null
+          ? closedHere || (snapshot.macroCurves?.[leg]?.at(-1)?.returnPercent ?? null) !== null
           : (snapshot.lastClosed?.[leg] ?? null) !== null
         legStates[leg] = available ? { state: 'read' } : { state: 'missing', reason: 'gap' }
       }
@@ -48,31 +57,34 @@ export function createMarketStateNotificationDependencies(input: Readonly<{
     previousLanded: () => store.listLanded(),
     landLegStatus: entry => { store.land(entry) },
     submitNotification: input.submitNotification,
-    readCrossings: async ({ asOf }) => {
-      const snapshot = input.readSnapshot(asOf)
-      // 只在 24h 有这一段；读挂或没接线时这一拍没有交叉可报。
-      if (snapshot === undefined || snapshot === null) return []
-      const wire = snapshot.relativeStrengthCrossings ?? []
-      /**
-       * 记录本身**不带收益**（契约口径：标记的 y 由渲染层用正在画的序列算）。通知正文要念「各涨多少」，
-       * 所以这两个数从**同一份快照的曲线**里按那一刻取出来——交叉怎么判的、谁超过谁，仍是记录里那一条。
-       */
-      const lineAt = (leg: string, atMs: number): number | undefined => {
-        const points = leg === 'dxy' || leg === 'gold'
-          ? snapshot.macroCurves?.[leg as 'dxy' | 'gold']
-          : snapshot.curves[leg as 'index' | 'btc' | 'eth']
-        const point = points?.find(entry => Date.parse(entry.at) === atMs)
-        return point?.returnPercent === null || point?.returnPercent === undefined ? undefined : point.returnPercent
-      }
-      return wire.map(crossing => {
-        const atMs = Date.parse(crossing.observedAt)
-        const returns: Record<string, number> = {}
-        const currentReturn = lineAt(crossing.currentAhead, atMs)
-        const previousReturn = lineAt(crossing.previousAhead, atMs)
-        if (currentReturn !== undefined) returns[crossing.currentAhead] = currentReturn
-        if (previousReturn !== undefined) returns[crossing.previousAhead] = previousReturn
-        return { ...crossing, returns }
-      })
-    }
   }
+}
+
+/**
+ * 装配侧那一层薄皮（2026-12-09 从 `registerMarketAnalysisRuntime` 搬出来）：把「跨资产读口可能还没接上」
+ * 这件事在这里处理完——读口没有就整拍不做；读挂了记 `failed`，不冒充「那一刻没交易」。
+ *
+ * 搬出来的理由只有一个：装配文件贴着体积基线，只许变短；行为一字未改。
+ */
+export function createRuntimeMarketStateNotifications(input: Readonly<{
+  database: DatabaseSync
+  submitNotification?: (request: NotificationSubmitRequest) => Promise<NotificationSubmitOutcome>
+  /** 读口是后挂的（装配顺序），所以传 getter，不传当时的函数。 */
+  getCrossAssetQuery?: () => ((query: { range: '1h' | '24h' | '7d'; asOf: string }) => unknown) | undefined
+}>): MarketStateNotificationDependencies | undefined {
+  if (input.submitNotification === undefined) return undefined
+  return createMarketStateNotificationDependencies({
+    database: input.database,
+    readSnapshot: (asOf) => {
+      const query = input.getCrossAssetQuery?.()
+      if (query === undefined) return undefined
+      try {
+        return parseCrossAssetSnapshot(query({ range: '24h', asOf }))
+      } catch {
+        // 读挂了不等于没接线：前者要按 failed 记，后者整拍不做。
+        return null
+      }
+    },
+    submitNotification: input.submitNotification
+  })
 }

@@ -6,6 +6,8 @@ export type MacroEconomicCalendarImportance = typeof macroEconomicCalendarImport
 
 export const MACRO_ECONOMIC_CALENDAR_IPC_METHODS = {
   queryMonth: 'intelligence.macro.economicCalendar.queryMonth',
+  /** 手动触发丑牛播报：把「接下来 24 小时本来会播的那一批」发一条到手机（与自动播报同源）。 */
+  pushUpcomingToPhone: 'intelligence.macro.economicCalendar.pushUpcomingToPhone',
   getEventDetail: 'intelligence.macro.economicCalendar.getEventDetail',
   previewManualBlsIcs: 'intelligence.macro.economicCalendar.previewManualBlsIcs',
   importManualBlsIcs: 'intelligence.macro.economicCalendar.importManualBlsIcs',
@@ -26,15 +28,97 @@ export const MACRO_ECONOMIC_CALENDAR_IPC_METHODS = {
   /** 读已生成的解读（只读；不触发生成）。 */
   readEventInterpretation: 'intelligence.macro.economicCalendar.readEventInterpretation',
   /** 生成 / 重试一次解读。档门控在服务侧：低档与未分级一律 `not-applicable`，不花模型调用。 */
-  requestEventInterpretation: 'intelligence.macro.economicCalendar.requestEventInterpretation'
+  requestEventInterpretation: 'intelligence.macro.economicCalendar.requestEventInterpretation',
+  /**
+   * 手动触发丑牛补采（用户 2026-12-10）：读者在详情里按一下，**进自动那条队列**、下一拍派出去。
+   * 与自动同一个写入口与同一套校验；这里只是把到点时刻提到「现在」。
+   */
+  requestCalendarBackfill: 'intelligence.macro.economicCalendar.requestCalendarBackfill',
+  /** 读那一行三个查询入口的现状（有没有入口、排队中/已补/没查到）：行尾三态只认它。 */
+  readCalendarBackfillState: 'intelligence.macro.economicCalendar.readCalendarBackfillState',
+  /** 日历页「丑牛事业部」标题行的「补今天缺的」：今天该补的一次性入队，回**实际入队条数**。 */
+  requestTodayBackfill: 'intelligence.macro.economicCalendar.requestTodayBackfill',
+  /** 「今天还有 N 条缺预期」那行的取数口（按天）：N 与点开后的列表共用同一份判据。 */
+  readCalendarBackfillDayState: 'intelligence.macro.economicCalendar.readCalendarBackfillDayState'
 } as const
+
+/**
+ * 手动补采的三项（键与队列一一对应）：发布时刻 / 市场预期 / 官网。
+ * 顺序就是详情里三行的顺序，界面按这个顺序排，不另写一份。
+ */
+export const calendarBackfillItems = ['release-time', 'consensus', 'official-source'] as const
+export type CalendarBackfillItem = typeof calendarBackfillItems[number]
+
+/** 身份三段：与值回补、覆盖层同一套（页面那个每批轮换的 eventKey 存不住一条覆盖）。 */
+export type CalendarBackfillIdentity = Readonly<{ countryCode: string; metricKey: string; periodKey: string }>
+
+/**
+ * 一项的现状。`available` 是**显示判据**（与入队判据同一处给出）：false 就不给那颗图标。
+ * `state` 是行尾那三态：`idle`（还没查过）/ `queued` / `done`（带域名）/ `missed`。
+ */
+export type CalendarBackfillItemState = Readonly<{
+  item: CalendarBackfillItem
+  available: boolean
+  state: 'idle' | 'queued' | 'done' | 'missed'
+  domain?: string
+  /** 已有盘口/数据商值时点预期那颗：结果句要说清「并列显示、不覆盖」。 */
+  consensusKept?: boolean
+  /**
+   * 这一格**已经有值**吗（盘口/数据商/网上共识都算）：只有 `item === 'consensus'` 会带。
+   * 「缺预期」＝`available && consensusPresent === false`——那行的 N 与列表行尾按钮都按这一个
+   * 判据数，不许各判一次。
+   */
+  consensusPresent?: boolean
+}>
+
+/**
+ * **一天里每个事件的补采入口与现状**（2026-12-10「今天还有 N 条缺预期」那行用）：N 与点开后的
+ * 列表必须是**同一批**，所以两边都只认这一个读口——它在主进程里用同一处判据
+ * （`manualBackfillItemsOf`）算，界面不自己再数一遍。
+ */
+export type CalendarBackfillDayInput = Readonly<{ date: string }>
+
+export type CalendarBackfillDayStateResult =
+  | Readonly<{ state: 'available'; events: readonly Readonly<{
+      countryCode: string; metricKey: string; periodKey: string
+      items: readonly CalendarBackfillItemState[] }>[] }>
+  | Readonly<{ state: 'unavailable'; reasonCode: 'read-failed' }>
+
+export type CalendarBackfillStateResult =
+  | Readonly<{ state: 'available'; items: readonly CalendarBackfillItemState[] }>
+  /** 这一条在标准表里找不到行（日期型会期行之外的事件）：没有队列可进，如实说不。 */
+  | Readonly<{ state: 'unavailable'; reasonCode: 'unknown-event' | 'read-failed' }>
+
+export type RequestCalendarBackfillInput = Readonly<{
+  identity: CalendarBackfillIdentity
+  /** 不传＝现在该查的那几项全查（详情顶部「整条让丑牛查一遍」）。 */
+  items?: readonly CalendarBackfillItem[]
+}>
+
+export type RequestCalendarBackfillResult = CalendarBackfillStateResult & Readonly<{ enqueued: number }>
+
+export type RequestTodayBackfillResult =
+  | Readonly<{ state: 'queued'; enqueued: number }>
+  | Readonly<{ state: 'unavailable'; reasonCode: 'read-failed' }>
 
 /** 解读的四种读者可见状态：有正文 / 该档不生成 / 生成过但失败了 / 还没有（这一份数据没生成过）。 */
 export type MacroCalendarInterpretationView =
-  | Readonly<{ state: 'ready'; text: string; generatedAt: string; evidenceScope: readonly string[] }>
-  | Readonly<{ state: 'not-applicable' }>
+  | Readonly<{ state: 'ready'; text: string; generatedAt: string; evidenceScope: readonly string[]
+    /**
+     * **推送给客户的那一份原文**（标题 + 正文，逐字）：抽屉第一块读它，不许自己从正文拼第二份。
+     * 没推成 / 没推过就没有这个键——那一块整块不画（不写「未推送」占位）。
+     */
+    delivered?: Readonly<{ title: string; body: string }>
+    /** 第几版：手动重生成会 +1，界面据此看出「这是新一份」。 */
+    generation?: number }>
+  | Readonly<{ state: 'not-applicable'; failureCode?: 'tier-never' }>
   | Readonly<{ state: 'failed'; failureCode: string }>
-  | Readonly<{ state: 'absent' }>
+  /**
+   * 没生成。**为什么要带 `failureCode`**（Chief 2026-12-13）：用户点「未生成」那颗后界面什么反应都没有，
+   * 因为服务侧每个早退点都只回一个裸 `absent`。现在服务侧按 `event-unresolved` / `no-actual` /
+   * `tier-never` 回具体原因，界面照它说人话；实在没有原因（旧服务）才显示「原因未记录」。
+   */
+  | Readonly<{ state: 'absent'; failureCode?: string }>
 
 export type MacroCalendarInterpretationInput = Readonly<{
   eventKey: string
@@ -211,7 +295,14 @@ export type MacroEconomicCalendarEventView = {
    * expectation (the family's customary release time), never a time the source published — without
    * this field a convention would be indistinguishable from an official schedule.
    */
-  releaseTimeSource: 'official' | 'convention-default' | 'user-edited' | 'date-only'
+  /**
+   * 时刻从哪来：源给的 / 惯例补的 / **读者手填的** / **网上补录的**（我方取证）/ 只有日期。
+   * `web-backfill` 与 `user-edited` 分开（用户 2026-12-10 第②句）：网上补录永不覆盖手填，
+   * 界面上也要分得清哪个是你自己给的。
+   */
+  releaseTimeSource: 'official' | 'convention-default' | 'user-edited' | 'web-backfill' | 'date-only'
+  /** 网上补录的域名（`releaseTimeSource === 'web-backfill'` 时才有）；手填与源值都没有。 */
+  releaseTimeDomain?: string
   /** Our expectation for this family's release instant, even when something else outranked it. */
   conventionScheduledAt?: string
   officialReleaseDate?: string

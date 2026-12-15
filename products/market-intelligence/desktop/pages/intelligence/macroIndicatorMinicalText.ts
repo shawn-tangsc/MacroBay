@@ -22,7 +22,12 @@ export const minicalTextZh = {
    * 「期权季度大到期」；主体、场所与名义规模由当日列表和详情写全。
    */
   minicalExpiryName: { monthly: '期权到期', quarterly: '期权季度大到期' },
-  minicalTools: { prev: '上一个月', next: '下一个月', back: '回到本月', refresh: '刷新市场日历', configure: '配置日历', refreshing: '正在刷新…', refreshed: '已刷新' },
+  minicalTools: { prev: '上一个月', next: '下一个月', back: '回到本月', refresh: '刷新市场日历', configure: '配置日历', refreshing: '正在刷新…', refreshed: '已刷新',
+    // 手动触发丑牛播报（用户 2026-12-04）：按钮不带生肖——徽记在手机那条消息里才有意义。
+    pushUpcoming: '未来 24 小时发到手机', pushUpcomingSending: '正在发到手机…',
+    pushUpcomingSent: '已发到{channel}，收到了。', pushUpcomingEmpty: '接下来 24 小时没有要关注的发布。',
+    pushUpcomingFailed: '没发出去：{reason}。',
+    pushUpcomingCalendarUnreadable: '这次读不到日历，稍后再试。' },
   minicalNoData: '暂无日程数据',
   /** 角标：数的是「格子里没显示出来的条数」，不是「重要条数」——所以是 +N，不是「N 条重要」。 */
   minicalMore: '+{count}',
@@ -35,7 +40,11 @@ export const minicalTextEn = {
   minicalLegend: { done: 'Published', todo: 'Scheduled', today: 'Today', holiday: 'Holiday', bar: 'Tier 1', structure: 'Market structure' },
   minicalMarks: { tierOne: 'Tier 1 release', expiry: 'Major expiry' },
   minicalExpiryName: { monthly: 'Options expiry', quarterly: 'Quarterly options expiry' },
-  minicalTools: { prev: 'Previous month', next: 'Next month', back: 'This month', refresh: 'Refresh market calendar', configure: 'Configure calendar', refreshing: 'Refreshing…', refreshed: 'Refreshed' },
+  minicalTools: { prev: 'Previous month', next: 'Next month', back: 'This month', refresh: 'Refresh market calendar', configure: 'Configure calendar', refreshing: 'Refreshing…', refreshed: 'Refreshed',
+    pushUpcoming: 'Next 24h to phone', pushUpcomingSending: 'Sending to phone…',
+    pushUpcomingSent: 'Sent to {channel}: received.', pushUpcomingEmpty: 'Nothing to watch in the next 24 hours.',
+    pushUpcomingFailed: 'Not sent: {reason}.',
+    pushUpcomingCalendarUnreadable: 'The calendar could not be read this time. Try again later.' },
   minicalNoData: 'No calendar data yet',
   minicalMore: '+{count}',
   minicalMoreAria: '{count} more not shown'

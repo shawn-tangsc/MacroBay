@@ -66,7 +66,10 @@ export async function reportProviderCredentialFlip(
           id: 'open-model-settings',
           labelKey: 'notification.action.open-settings',
           kind: 'open',
-          deeplink: { scope: 'platform', settingsSectionId: 'model-service' }
+          // 面板 id 必须是**真实的**设置面板 id（`builtInNavEntries.ts` 里注册的 `'models'`）。
+            // 这里曾写成 `'model-service'`：它今天还能落对，只是因为解析时没认出合法 id、
+            // 落到了默认面 `models`——一旦默认面变了，这条「去设置」就会悄悄去别处。
+            deeplink: { scope: 'platform', settingsSectionId: 'models' }
         }
       ],
       occurredAt: now

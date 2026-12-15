@@ -25,12 +25,6 @@ vi.mock('../../settings/intelligence-sources/useIntelligenceSourcesSettings', ()
     setDraftDirty: () => undefined
   })
 }))
-vi.mock('../../settings/intelligence-sources/useIntelligenceTranslationSettings', () => ({
-  useIntelligenceTranslationSettings: () => ({
-    settings: {}, loading: '', moduleStatus: '', modelProviders: [], saving: '', savedThisSession: '', queuing: '',
-    notice: '', errorMessage: '', updateSettings: () => undefined, queueMissing: () => undefined
-  })
-}))
 
 const VIEW: SettingsView = {
   groups: [{

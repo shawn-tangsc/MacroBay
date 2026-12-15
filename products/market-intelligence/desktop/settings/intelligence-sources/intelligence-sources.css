@@ -574,21 +574,6 @@
   align-self: stretch;
 }
 
-.intelligence-translation-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  min-height: 16px;
-}
-
-.intelligence-translation-meta small {
-  color: var(--muted);
-}
-
-.intelligence-translation-meta small[data-tone='error'] {
-  color: var(--danger);
-}
-
 .intelligence-readiness-section {
   display: grid;
   gap: 8px;

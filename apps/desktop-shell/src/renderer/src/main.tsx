@@ -1,3 +1,11 @@
+/*
+ * 首屏启动预算的实测表在 docs/development/renderer-startup-budget.md（中英双份）：
+ * entry 1,536 KB / 52 块，其中 970 KB 是 dev 特有的 react-dom 开发版；
+ * 设置子屏、AgentPage、助手页已延后；殿与情报页本来就在产品页动态块里（再切收益为 0）；
+ * 还剩 model-service 181 KB 被 AppShell 顶层 hook 静态引用 —— 切它要改数据流，不是加 lazy。
+ *
+ * 想“顺手切一刀”之前先看那张表，别把同一件事重新量一遍。
+ */
 import React from 'react'
 import { createRoot } from 'react-dom/client'
 import 'antd/dist/reset.css'

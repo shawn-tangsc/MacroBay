@@ -2,7 +2,7 @@
 
 # Status and limitations
 
-MacroBay is at `0.4.6`. This page describes what is usable today and what is intentionally not
+MacroBay is at `0.5.0`. This page describes what is usable today and what is intentionally not
 supported yet.
 
 ## Usable from source
@@ -18,6 +18,12 @@ supported yet.
 - The repository passes `pnpm verify`.
 
 ## Not usable in this release
+
+### The twelve roles
+
+Ten of the twelve roles are available. **Horse (review) and Pig (trading) are not enabled yet**: they appear
+in the hall's status strip, greyed out, and produce no work records and no automatic conclusions. See
+[How the agents work together](../product/agent-team.md) for the role map.
 
 ### Channel integrations
 
@@ -77,7 +83,7 @@ hiding it.
   masked previews.
 - Backups and migration are the user's responsibility. See
   [Privacy and security](../platform/privacy-and-security.md).
-- The MIT license covers the code, not third-party data. See
+- The AGPL-3.0 license covers the code, not third-party data. See
   [Data and third-party services](./data-disclaimer.md).
 - The product is not a hosted service and has no account recovery.
 
@@ -130,7 +136,7 @@ file is never repaired, renamed or overwritten automatically.
 
 ## API and configuration stability
 
-The `0.4.6` release does not promise stable internal APIs, database schemas, or settings shapes.
+The `0.5.0` release does not promise stable internal APIs, database schemas, or settings shapes.
 Back up `userData` before upgrading. Product manifests and platform contracts may change between
 minor releases while the public surface is being stabilized.
 

@@ -94,8 +94,9 @@ describe('the flow window label', () => {
         children: createElement(CapitalConditionsPanel, { text: zh, state: available, onRefresh: () => undefined })
       })
     })))
-    const helpButtons = [...container.querySelectorAll<HTMLButtonElement>('button[aria-label="查看说明"]')]
-    const windowHelp = helpButtons.at(-1)!
+    // 窗口那句的 ⓘ 现在在卡头右格（分区标题旁），表头「总供给」那颗是另一个入口——两处各说各的事。
+    const helpButtons = [...container.querySelectorAll<HTMLButtonElement>('.mi-capital-conditions__flow-title button[aria-label="查看说明"]')]
+    const windowHelp = helpButtons.at(0)!
     expect(windowHelp).not.toBeUndefined()
     await act(async () => windowHelp.click())
     expect(document.body.textContent).toContain(zh.chartWindowHelp)

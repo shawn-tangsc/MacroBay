@@ -44,10 +44,23 @@ import {
   handleListIntelligenceSources,
   handleQueryMacroCalendar,
   handleQueryNewsSentiment,
+  handleGetNewsMaterial,
   handleGetNewsSentimentItem,
   type ReadHandlerDeps
 } from './readHandlers'
+import { handleGetAgentRoster } from './readRosterHandler'
+import { handleGetPriceCandles } from './readPriceCandlesHandler'
+import { createPriceCandlesAccess, type PriceCandlesAccess } from '../market-candles/priceCandlesAccess'
 import { handleGetPolicyPath } from './readPolicyPathHandler'
+import { handleSearchReleaseValue } from './searchReleaseValueHandler'
+import {
+  handleGetCapitalConditionsSnapshot,
+  handleGetFearGreedSnapshot,
+  handleGetFundingRateHistory,
+  handleGetMarketDivergence,
+  handleGetOpenInterestHistory,
+  handleGetSentimentOptionsCard
+} from './readDashboardFactHandlers'
 
 const PRODUCT_ID = 'market-intelligence'
 
@@ -58,11 +71,15 @@ export type IntelligenceAgentToolHandlerDeps = {
   macroCalendarOps: MacroCalendarOps
   crossAssetOps: CrossAssetOps
   policyPath?: { read: (input: { asOf: string }) => unknown | undefined }
+  /** 新闻素材读口（现取现用）：store 由装配根给，handler 不自己开库。 */
+  newsMaterials?: (itemId: string) => import('../store/newsMaterialReadAccess').NewsMaterialReadResult
   /** Test seam; production opens the product-owned audit store lazily on the first write. */
   changeLog?: AgentChangeLog
 }
 
 type HandlerFactoryDeps = {
+  priceCandles: PriceCandlesAccess
+  newsMaterials?: (itemId: string) => import('../store/newsMaterialReadAccess').NewsMaterialReadResult
   jobRuntime: JobRuntime
   intelligenceModule: IntelligenceModule
   getAppLanguage: () => Promise<AppLanguage>
@@ -85,7 +102,10 @@ const handlerFactories: Record<CapabilityId, HandlerFactory> = {
   get_market_analysis_context: adapter('market-intelligence.get-market-analysis-context'),
   get_macro_market_snapshot: adapter('market-intelligence.get-macro-market-snapshot'),
   get_macro_rates_snapshot: adapter('market-intelligence.get-macro-rates-snapshot'),
+  get_square_hot_topics: adapter('market-intelligence.get-square-hot-topics'),
   get_policy_path: read(handleGetPolicyPath),
+  // 人工追问 / 现场核数用：某期缺的那个值去网上核回来（自动回补不经过 agent，另有服务函数直调）。
+  search_release_value: read(handleSearchReleaseValue),
   explain_figure: adapter('market-intelligence.explain-figure'),
   query_sentiment_snapshot: adapter('market-intelligence.query-sentiment-snapshot'),
   query_sentiment_series: adapter('market-intelligence.query-sentiment-series'),
@@ -101,9 +121,19 @@ const handlerFactories: Record<CapabilityId, HandlerFactory> = {
   get_calendar_state: read(handleGetCalendarState),
   query_news_sentiment: read(handleQueryNewsSentiment),
   get_news_sentiment_item: read(handleGetNewsSentimentItem),
+  get_news_material: read(handleGetNewsMaterial),
   get_translation_status: read(handleGetTranslationStatus),
   get_cross_asset_snapshot: read(handleGetCrossAssetSnapshot),
+  // 按需取一段 K 线：行情的唯一出口（其他 Bot 要美股历史只走这里，不各自打第三方）。
+  get_price_candles: read(handleGetPriceCandles),
   get_dashboard_feed_status: read(handleGetDashboardFeedStatus),
+  get_agent_roster: read(handleGetAgentRoster),
+  get_capital_conditions_snapshot: read(handleGetCapitalConditionsSnapshot),
+  get_fear_greed_snapshot: read(handleGetFearGreedSnapshot),
+  get_funding_rate_history: read(handleGetFundingRateHistory),
+  get_open_interest_history: read(handleGetOpenInterestHistory),
+  get_market_divergence: read(handleGetMarketDivergence),
+  get_sentiment_options_card: read(handleGetSentimentOptionsCard),
   get_daily_pulse: read(handleGetDailyPulse),
   get_latest_conclusion: read(handleGetLatestConclusion),
   describe_intelligence_capabilities: read(handleDescribeIntelligenceCapabilities),
@@ -129,6 +159,7 @@ export function registerIntelligenceAgentToolHandlers(
   deps: IntelligenceAgentToolHandlerDeps
 ): void {
   const getAppLanguage = deps.getAppLanguage ?? (async () => 'zh-CN' as const)
+
   const adapterHandlers = new Map<string, ProductAgentToolHandlerRegistration>()
   registerIntelligenceProductTools(
     (registration) => adapterHandlers.set(registration.handlerId, registration),
@@ -153,6 +184,14 @@ export function registerIntelligenceAgentToolHandlers(
     openChangeLog
   }
 
+  // 按需取数：能力口与唯一实现之间只这一处接线；库与凭据在第一次提问时才用（启动不建连接）。
+  const priceCandles = createPriceCandlesAccess({
+    // 注册发生在启动期，不碰 Electron 的 app.getPath，也不碰模块端口；第一次真取数才解析。
+    dataDir: () => getIntelligenceProductDataDir(),
+    profileStore: { resolveProfile: (providerId) => deps.intelligenceModule.sourceProfileStore.resolveProfile(providerId) },
+    credentialStore: { getByRef: (credentialRef) => deps.intelligenceModule.sourceCredentials.getByRef(credentialRef) }
+  })
+
   const registeredHandlerIds = new Set<string>()
   for (const capability of intelligenceAgentCapabilities) {
     assertCapabilityRegistration(capability)
@@ -165,7 +204,7 @@ export function registerIntelligenceAgentToolHandlers(
     }
     const guarded: GuardedHandler = wrapProductToolHandler({
       capability,
-      handle: factory({ jobRuntime: deps.jobRuntime, intelligenceModule: deps.intelligenceModule, getAppLanguage, adapterHandlers, writeDeps, ...(deps.policyPath ? { policyPath: deps.policyPath } : {}) }),
+      handle: factory({ priceCandles, ...(deps.newsMaterials === undefined ? {} : { newsMaterials: deps.newsMaterials }), jobRuntime: deps.jobRuntime, intelligenceModule: deps.intelligenceModule, getAppLanguage, adapterHandlers, writeDeps, ...(deps.policyPath ? { policyPath: deps.policyPath } : {}) }),
       actionRules: intelligenceWriteActionRules[capability.id]
     })
     if (!isGuardedHandler(guarded) || guarded.capabilityId !== capability.id) {
@@ -193,8 +232,10 @@ function adapter(handlerId: string): HandlerFactory {
 function read(handle: (input: unknown, deps: ReadHandlerDeps) => Promise<unknown>): HandlerFactory {
   return (deps) => (input) =>
     handle(input, {
+      priceCandles: deps.priceCandles,
       jobRuntime: deps.jobRuntime,
       intelligenceModule: deps.intelligenceModule,
+      ...(deps.newsMaterials === undefined ? {} : { newsMaterials: deps.newsMaterials }),
       getAppLanguage: deps.getAppLanguage,
       macroCalendarOps: deps.writeDeps.macroCalendarOps,
       crossAssetOps: deps.writeDeps.crossAssetOps,

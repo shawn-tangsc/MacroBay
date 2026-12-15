@@ -102,6 +102,20 @@ export async function queryOpenInterestHistoryAsync(input: Readonly<{
       btc: utcDayCloseSeries(read.btc, (row) => row.observedAt, (row) => row.notionalUsd, openInterestHistoryPolicy.maximumDailySamples),
       eth: utcDayCloseSeries(read.eth, (row) => row.observedAt, (row) => row.notionalUsd, openInterestHistoryPolicy.maximumDailySamples)
     } : undefined
+    // 最新收盘价只为「现价 vs 最密成交带」那一格距离服务：同一批行里本来就有 closePrice，
+    // 不额外发请求；某个资产那一格没有价格就不带它，投影会记「位置判不了」。
+    const latestClose = (rows: readonly PositioningStoredBar[]): number | undefined => {
+      for (let index = rows.length - 1; index >= 0; index -= 1) {
+        const price = rows[index]!.closePrice
+        if (typeof price === 'number' && Number.isFinite(price) && price > 0) return price
+      }
+      return undefined
+    }
+    const btcClose = latestClose(btcWindow)
+    const ethClose = latestClose(ethWindow)
+    const latestClosePrice = btcClose === undefined && ethClose === undefined
+      ? undefined
+      : { ...(btcClose === undefined ? {} : { btc: btcClose }), ...(ethClose === undefined ? {} : { eth: ethClose }) }
     const base = {
       state: 'available' as const,
       asOf: input.asOf,
@@ -110,6 +124,7 @@ export async function queryOpenInterestHistoryAsync(input: Readonly<{
       eth: eth.points,
       ...(dailyCloses ? { dailyCloses } : {}),
       ...(newestReadingAt ? { newestReadingAt } : {}),
+      ...(latestClosePrice ? { latestClosePrice } : {}),
       ...(change ? { change } : {}),
       liquidationHintsState: hintsState
     }

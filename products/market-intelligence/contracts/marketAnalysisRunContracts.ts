@@ -50,6 +50,16 @@ export type AnalysisRun = Readonly<{
    */
   moduleId?: ModuleSignalModuleId | null
   /**
+   * 这次是谁写的：DSH 生肖 bot 的真实 bot id（`session-…`）。三态与 moduleId 同一套：
+   * 字段缺席＝旧行不知道；null＝产品侧作者；有值＝那只 bot。
+   *
+   * **2026-12-07 核实：今天没有任何路径写这一列**（全仓只有读侧与建表默认）。DSH 作者在运行
+   * 入队时还没有会话，拿不到 `session-…`，所以署名改为**按 `moduleId` / 触发键反查生肖**
+   * （`sourceAgentIdOfRun`：先认 bot、没有再退模块）。要补齐得先在入队时拿到会话 id——
+   * 在那之前，「这条是谁写的」看 `moduleId` 与 `authorRoleKey`，不要读这一列。
+   */
+  authorBotId?: string | null
+  /**
    * 这次运行分析的那一场发布（`eventKey`，如 `US.CPI`）。三态与 `moduleId` 同一套：
    * 缺席＝上一版写下的行（确实不知道）、`null`＝新行但没有发布身份、有值＝日历发布触发。
    * 写入时每次都要给（值或 `null`）；只有日历发布路径会带值，别的触发一律 `null`。

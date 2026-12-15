@@ -67,6 +67,13 @@ not unconditional buy or sell instructions.
 Back up the Electron `userData` directory. It contains settings, conversations, local databases, and
 credentials protected by the OS keychain. Treat the backup as sensitive.
 
+## Can I use it commercially? Can I modify it?
+
+Yes. The project is AGPL-3.0. Using, changing, self-hosting and sharing it need no permission and
+no payment. The one thing
+not allowed: running a modified version as a hosted service for others while keeping your changes
+closed. Data is outside this license.
+
 ## How do I report a bug?
 
 Include the OS version, whether you ran from source or a package, the exact UI error, and relevant

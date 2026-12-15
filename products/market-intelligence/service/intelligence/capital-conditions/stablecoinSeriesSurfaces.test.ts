@@ -122,7 +122,8 @@ async function refreshSnapshot(
       requestStablecoinHistoryPayload: async () => ({ state: 'available' as const, payload: historyPayload(rows), acceptedBytes: 1 })
     }
   })
-  await expect(service.refresh()).resolves.toEqual({ state: 'updated' })
+  // 刷新结果现在还带 verifiedAt/末两天/漂移（记账用）；这里只关心「写没写」。
+  await expect(service.refresh()).resolves.toMatchObject({ state: 'updated' })
   const state = await store.read()
   if (!state?.snapshot) throw new Error('expected a stored snapshot')
   return state.snapshot

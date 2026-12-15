@@ -117,10 +117,20 @@ export function orderShellNavItems(items: readonly ShellNavItem[]): ShellNavItem
   return [homeItem!, ...ordered]
 }
 
+/**
+ * 侧栏**不展示**的项（用户 2026-12-06：「智能体」那颗菜单删掉）。
+ *
+ * 这里只改「呈现口径」：页面本身仍在注册表里、`activateNavKey('agents')` 仍然有效——
+ * 设置里的「任务自动化」与频道会话都还会程序化跳到那一页，没有它就会落到空宿主。
+ * 想恢复入口：把这个集合清空即可，别去动注册表。
+ */
+const SIDEBAR_HIDDEN_KEYS: ReadonlySet<string> = new Set(['agents'])
+
 export function splitShellSidebarNavItems(navItems: readonly ShellNavItem[]): ShellSidebarNavLayout {
+  const visible = navItems.filter((item) => !SIDEBAR_HIDDEN_KEYS.has(item.key))
   return {
-    primaryItems: navItems.filter((item) => item.key !== 'settings'),
-    bottomItems: navItems.filter((item) => item.key === 'settings')
+    primaryItems: visible.filter((item) => item.key !== 'settings'),
+    bottomItems: visible.filter((item) => item.key === 'settings')
   }
 }
 

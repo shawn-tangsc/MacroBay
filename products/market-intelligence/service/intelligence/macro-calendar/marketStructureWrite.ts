@@ -172,7 +172,13 @@ export function writeMarketStructureSchedule(
       eventType: marketStructurePolicy.eventType,
       rowKind: marketStructurePolicy.rowKind,
       sourceProviderId: marketStructurePolicy.providerId,
-      sourceEventId: `${marketStructurePolicy.sourceEventIdPrefix}${day.ruleId}:${day.day}`,
+      // 相位进源内 id：同一天同一族可能有多行（执行/生效不撞），但重跑必须认回同一行。
+      sourceEventId: `${marketStructurePolicy.sourceEventIdPrefix}${day.ruleId}:${day.day}:${day.phase}`,
+      /** 同族身份、相位、日内时点、日期出处（架构师 2026-12-02）：四条一起写，缺一条就退回「靠猜」。 */
+      familyKey: day.familyKey,
+      phase: day.phase,
+      dayTiming: day.dayTiming,
+      dateBasis: day.dateBasis,
       parserVersion: day.basis === 'override'
         ? marketStructurePolicy.overrideParserVersion
         : marketStructurePolicy.ruleParserVersion,

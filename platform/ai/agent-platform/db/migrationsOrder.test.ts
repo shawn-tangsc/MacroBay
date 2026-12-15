@@ -80,7 +80,10 @@ const KNOWN_HISTORY: ReadonlySet<string> = new Set([
   "0053_channel_dispatch_failure_reason",
   "0048_agent_session_origin_ref",
   "0049_agent_session_message_owner_boot_id",
-  "0050_agent_session_origin_state"
+  "0050_agent_session_origin_state",
+  "0054_agent_session_event_ledger",
+  "0055_drop_agent_session_runtime_identity",
+  "0056_ai_token_usage"
 ])
 
 /** 历史最大值：老库已经应用到 0053。新迁移编号必须严格大于它。 */

@@ -1,10 +1,13 @@
 import { normalizeMacroRouteMonths, type MacroRoute } from '../public-query/macroRouteQuery'
-import { analysisBudgetPolicy, decideBudget, type DailyQuota } from './analysisBudgetPolicy'
-import { countAnalysisRuns, lastAutoRunAt, type AnalysisRunCounts } from './analysisRunCounter'
+
+/** 观察模式那条日志一个进程只打一次：它回答「现在是不是观察模式、开到哪天」。 */
+let observationAnnounced = false
 import { analysisSignificancePolicy, evaluateSignificance, type SignificanceDecision } from './analysisSignificancePolicy'
 import { moduleGateFor } from './analysisModuleGates'
+import type { NewsSentimentEscalationRow } from './newsSentimentTriggerPolicy'
 import type { NewsSentimentTriggerInput } from './newsSentimentTriggerPolicy'
-import { analysisRunLineOf, isGateEligible } from './analysisTriggerSourcePolicy'
+import { analysisRunLineOf, isGateEligible, isWeeklyRegimeTriggerKey } from './analysisTriggerSourcePolicy'
+import { isDailyMacroTriggerKey } from './analysisSchedulePolicy'
 import { projectPreviousBaseline, type PreviousSignificanceBaseline } from './previousSignificanceBaseline'
 import type { SignificanceBaseline, SignificanceSignal } from './significanceChangeMatcher'
 
@@ -98,8 +101,6 @@ function flattenBaseline(route: MacroRoute): SignificanceBaseline {
 export type SignificanceGateDependencies = Readonly<{
   now: () => string
   queryMacroRoute: (input: Readonly<{ asOf: string; months: readonly string[] }>) => Promise<MacroRoute>
-  countRuns: (now: string, excludedRowId?: string) => AnalysisRunCounts
-  lastAutoRunAt: (eventGroupId: string, now: string) => string | null
   /**
    * 写一条「这次为什么跑/没跑」的账本行，**返回那一行的 id**。
    *
@@ -124,17 +125,6 @@ export type SignificanceGateDependencies = Readonly<{
   readCalendarReadStreak?: (utcDay: string) => Readonly<{ official: number; provider: number }>
   writeCalendarReadStreak?: (input: Readonly<{ utcDay: string; side: 'official' | 'provider'; count: number; updatedAt: string }>) => void
   /**
-   * 当日额度用尽时告诉读者一次（P3）。只在 `day-budget-exhausted` 这一种拒绝上调用：
-   * 小时窗口、合并区间、时段的保留位都不是「今天的次数用完了」。缺省表示未装配通知运行时。
-   */
-  notifyQuotaExhausted?: (input: Readonly<{
-    used: number
-    limit: number
-    occurredAt: string
-    /** 哪个闸门拒的：按线（带线名）还是全局兜底（不带线名）。 */
-    scope: Readonly<{ kind: 'line'; line: 'event' | 'calendar' }> | Readonly<{ kind: 'global' }>
-  }>) => Promise<void>
-  /**
    * 模块闸的两份输入，按组读（只有登记了闸门的模块会用到，见 `analysisModuleGates`）。
    *
    * 缺省表示没装配：新闻那一档会把每一条都判成「还没启用」并记一行 skipped——**可见、可查**，
@@ -142,6 +132,8 @@ export type SignificanceGateDependencies = Readonly<{
    * 必填时漏装配是启动就炸，而这条线今天还没有生产者。
    */
   newsSentimentForAttempt?: (attemptLedgerId: string, asOf: string) => NewsSentimentTriggerInput | 'missing' | undefined
+  /** 正文缺失升级行：按账本行的 `item:<itemId>` 取；只有升级规则会读。 */
+  escalationForAttempt?: (attemptLedgerId: string) => NewsSentimentEscalationRow | undefined
   /** 自动分析启用时刻（冷启动闸的基准）。 */
   newsAnalysisEnabledAt?: () => string | undefined
 }>
@@ -166,14 +158,50 @@ export type SignificanceGateOutcome = Readonly<{
   triggeredEventKeys: ReadonlySet<string>
   route: MacroRoute | null
   usedPreviousAsOf: string | null
-  /** 每日额度拒绝背后的「已用 / 上限」；其它拒绝与放行都是 null。 */
-  dailyQuota: DailyQuota | null
+  /** 额度已退役，这一格恒为 null；保留只为既有返回形状不变。 */
+  dailyQuota: { readonly used: number; readonly limit: number } | null
   /**
    * 闸门这一次自己写的那条账本行 id（盘口 / 日历线）；没有写行（信号尝试自己带行、手动放行）就是 null。
    * 冻结之后由 `freezeSnapshot` 把它链到运行行上，`triggerReasonOf` 才查得到。
    */
   decisionRowId: string | null
 }>
+
+/**
+ * 闸门**不判显著性**、但仍必须写一行带原因码账本的自动触发键。判据只在这里一份。
+ *
+ * 它们不判显著性有各自的理由：周档问的「这一周是什么环境」正是那份分析要出的结论；每日兜底是
+ * 用户定的「宁可每天一条，也不要两天静默」。但两者都**必须留原因码行**：结论推送按原因码认
+ * （`triggerReasonOf` 读的就是 `analysis_run_id` 那一行），读不到就回落到 `signal.<模块>.<规则>`
+ * 的键形，而这两类键都不是那个形状——分析照跑、账本看着正常、**手机永远不响且不报错**。
+ * 2026-12-15 每日兜底就是这么漏的（第三次），所以新加一类自动触发键要加进这张表：加漏了
+ * `analysisSignificanceGate.test.ts` 与 `analysisConclusionPush.test.ts` 各红一条。
+ */
+export const significanceBypassTriggerKeys: readonly Readonly<{
+  /** 诊断名，不是读者文案。 */
+  source: 'weekly-regime' | 'daily-macro'
+  matches: (triggerKey: string) => boolean
+  reasonCode: string
+  /**
+   * 账本归并键：周号在键里，所以一周一行自带区分；每日兜底是同一个精确键、同一个常驻组，
+   * 必须带上 UTC 日，否则账本按 (组, 键, 归并键) 去重会让**所有日子共用一行**（保留第一行的
+   * `created_at`，前一天的运行也就查不回自己的原因码——`sessionSlotChangeHash` 记的是同一个坑）。
+   */
+  changeHash: (input: Readonly<{ triggerKey: string; utcDay: string }>) => string
+}>[] = Object.freeze([
+  Object.freeze({
+    source: 'weekly-regime' as const,
+    matches: isWeeklyRegimeTriggerKey,
+    reasonCode: analysisSignificancePolicy.reasonCodes.weeklyRegime,
+    changeHash: (input: Readonly<{ triggerKey: string; utcDay: string }>) => input.triggerKey
+  }),
+  Object.freeze({
+    source: 'daily-macro' as const,
+    matches: isDailyMacroTriggerKey,
+    reasonCode: analysisSignificancePolicy.reasonCodes.dailyMacroFallback,
+    changeHash: (input: Readonly<{ triggerKey: string; utcDay: string }>) => `${input.triggerKey}:${input.utcDay}`
+  })
+])
 
 export function createAnalysisSignificanceGate(dependencies: SignificanceGateDependencies) {
   const utcDayOf = (now: string): string => now.slice(0, 10)
@@ -196,25 +224,6 @@ export function createAnalysisSignificanceGate(dependencies: SignificanceGateDep
     }
     memoryStreak.official = next.official
     memoryStreak.provider = next.provider
-  }
-  /**
-   * 「今天的次数用完了」只在每日额度这一种拒绝上通知一次；同一天的重复提交由平台按 UTC 日键合并，
-   * 所以这里不必自己数次数（那是去重键的职责，写两处迟早会不一致）。
-   */
-  const notifyQuotaExhausted = async (
-    reasonCode: string | null,
-    quota: DailyQuota | undefined,
-    line: 'event' | 'calendar'
-  ): Promise<void> => {
-    if (quota === undefined) return
-    // 两个日闸门各有一个码：按线拒绝说线名，全局兜底不带线名（否则读者一算就不平）。
-    const scope = reasonCode === analysisBudgetPolicy.reasonCodes.daily
-      ? { kind: 'line' as const, line }
-      : reasonCode === analysisBudgetPolicy.reasonCodes.dailyGlobal
-        ? { kind: 'global' as const }
-        : undefined
-    if (scope === undefined) return
-    await dependencies.notifyQuotaExhausted?.({ used: quota.used, limit: quota.limit, occurredAt: dependencies.now(), scope })
   }
   // 没有持久层时用的兜底：只在进程内有效，生产装配由 repository 提供。
   // 装配漏掉持久层时这里只 warn 一次（不是每 tick）：静默退回内存会让「重启不清零」悄悄失效，
@@ -241,11 +250,15 @@ export function createAnalysisSignificanceGate(dependencies: SignificanceGateDep
         const newsSentiment = input.attemptLedgerId === undefined
           ? undefined
           : dependencies.newsSentimentForAttempt?.(input.attemptLedgerId, input.asOf)
+        const escalation = input.attemptLedgerId === undefined
+          ? undefined
+          : dependencies.escalationForAttempt?.(input.attemptLedgerId)
         const moduleVerdict = moduleGate({
           triggerKey: input.triggerKey,
           asOf: input.asOf,
           eventGroupId: input.eventGroupId,
           ...(newsSentiment === undefined ? {} : { newsSentiment }),
+          ...(escalation === undefined ? {} : { escalation }),
           ...(dependencies.newsAnalysisEnabledAt === undefined ? {} : { newsEnabledAt: dependencies.newsAnalysisEnabledAt() })
         })
         if (moduleVerdict.decision === 'skipped') {
@@ -255,20 +268,28 @@ export function createAnalysisSignificanceGate(dependencies: SignificanceGateDep
           // 界面拿到 null 显示「本次未计入额度」，**不许画成 0/0**——那看起来像配额用完或配置坏了。
           return { decision: 'skipped', reasonCode: moduleVerdict.reasonCode, signals: [], triggeredEventKeys: new Set(), route: null, usedPreviousAsOf: null, dailyQuota: null, decisionRowId: null }
         }
-        const now = dependencies.now()
-        const budget = decideBudget({
-          triggerKey: input.triggerKey, now,
-          lastAutoRunAt: dependencies.lastAutoRunAt(input.eventGroupId, now),
-          ...dependencies.countRuns(now, input.attemptLedgerId)
-        })
-        if (budget.decision === 'skipped' && budget.reasonCode !== null) {
-          // The freeze boundary refuses an item-line payload without its attempt row, so the id is
-          // always present here; without one there is no counted attempt to correct either.
-          if (input.attemptLedgerId !== undefined) dependencies.updateDecision(input.attemptLedgerId, 'skipped', budget.reasonCode)
-          await notifyQuotaExhausted(budget.reasonCode, budget.dailyQuota, 'event')
-          return { decision: 'skipped', reasonCode: budget.reasonCode, signals: [], triggeredEventKeys: new Set(), route: null, usedPreviousAsOf: null, dailyQuota: budget.dailyQuota ?? null, decisionRowId: null }
-        }
+        // 额度已整体退役（用户 2026-12-13）：过了模块闸就排，不再有日/时额度、合并窗与观察窗。
         return { decision: 'queued', reasonCode: null, signals: [], triggeredEventKeys: new Set(), route: null, usedPreviousAsOf: null, dailyQuota: null, decisionRowId: null }
+      }
+      /**
+       * 周档（技术方案 184 §1.2）与每日兜底（用户 2026-12-08）：**不判显著性**——「这一周是什么
+       * 环境」「今天有没有变化」正是那份分析要出的结论，先拿它当门槛就是让模型去证明自己该不该跑；
+       * 也不花额度（一周一次 / 一天一次，不需要预算线）。
+       *
+       * 但必须留一行带原因码的账本，判据与码在 `significanceBypassTriggerKeys` 一份。推送判定按
+       * 原因码认（`triggerReasonOf` 读的就是 `analysis_run_id` 这一行），没有它，这两类运行照跑、
+       * 账本看着正常、**手机永远不响且不报错**——方案把这条列为本批第一风险，这一行就是它的落点。
+       */
+      for (const bypass of significanceBypassTriggerKeys) {
+        if (!bypass.matches(input.triggerKey)) continue
+        const recordedRowId = dependencies.recordDecision({
+          eventGroupId: input.eventGroupId,
+          triggerKey: input.triggerKey,
+          changeHash: bypass.changeHash({ triggerKey: input.triggerKey, utcDay: utcDayOf(dependencies.now()) }),
+          decision: 'queued',
+          reasonCode: bypass.reasonCode
+        }) ?? null
+        return { decision: 'queued', reasonCode: bypass.reasonCode, signals: [], triggeredEventKeys: new Set(), route: null, usedPreviousAsOf: null, dailyQuota: null, decisionRowId: recordedRowId }
       }
       // Not a key this gate judges: hand it back untouched and record nothing.
       if (!isGateEligible(input.triggerKey)) {
@@ -282,11 +303,9 @@ export function createAnalysisSignificanceGate(dependencies: SignificanceGateDep
       const evaluated = evaluateCalendarSignificance({
         triggerKey: input.triggerKey,
         now,
-        lastAutoRunAt: dependencies.lastAutoRunAt(input.eventGroupId, now),
         previousAsOf: previous?.asOf ?? null,
         current: flattenBaseline(route),
         previous: previous?.values ?? null,
-        ...dependencies.countRuns(now)
       }, route, calendarReadStreak(now))
       persistCalendarReadStreak(now, evaluated.streaks)
       const decision = evaluated.decision
@@ -303,7 +322,7 @@ export function createAnalysisSignificanceGate(dependencies: SignificanceGateDep
         }
       }
       // 事件线在上面已单独返回，走到这里的按日历线处理（会话时段不是这条闸门的输入）。
-      await notifyQuotaExhausted(decision.reasonCode, decision.dailyQuota ?? undefined, 'calendar')
+      // 额度已退役：不再有「今天的次数用完了」这种通知。
       return {
         decision: decision.decision, reasonCode: decision.reasonCode, signals: decision.signals,
         triggeredEventKeys: new Set(decision.signals.map(signal => signal.eventKey)),
@@ -313,4 +332,3 @@ export function createAnalysisSignificanceGate(dependencies: SignificanceGateDep
   }
 }
 
-export { countAnalysisRuns, lastAutoRunAt }

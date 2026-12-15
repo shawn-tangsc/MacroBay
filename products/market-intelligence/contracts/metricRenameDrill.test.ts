@@ -86,7 +86,21 @@ const DATA_TABLES = new Set<string>([
    * 走**第 2 种正当形式**：`macroIndicatorBackupExpectation.test.ts` 新增一条精确断言
    * 「登记的正好是这四个码、四个 id」，多一条就红（同一笔）。
    */
-  'service/intelligence/macro-calendar/macroIndicatorBackupExpectationSources.ts'
+  'service/intelligence/macro-calendar/macroIndicatorBackupExpectationSources.ts',
+  /**
+   * **名字带上「哪几条是同一次发布」的族表**（2026-12-15 由架构师在 W138 判定后登记）。
+   *
+   * 它是**显示层的镜像**：服务侧那张发布组表（`marketCalendarReleaseGroups.ts`，166 码 / 57 组）
+   * 是主数据源，而渲染层不能 import 服务模块，所以 `contracts` 里只带**用得到的六个族**。
+   * 这不是「又一处按码建的表」，是「一份真值两处读」——`cross-asset/crossAssetEventFamilies.test.ts`
+   * 逐条把它与服务侧表对齐：成员码必须真属于这一组、主测度必须就是服务侧那一组的主测度、
+   * `legacy` 里的码必须**还不在**服务侧表里、两语文案键必须齐全。任何一边改了另一边没跟上就红。
+   *
+   * 走**第 2 种正当形式**（上一段那段注释说的那种）：有自己独立的逐条对齐用例，不是靠把名字加进
+   * 白名单就完事。将来若这个文件里出现**按码的条件逻辑**（不是声明），那不是再往名单加一行的事，
+   * 那段逻辑要拆出去。
+   */
+  'contracts/macro/crossAssetEventFamilies.ts'
 ])
 
 /**

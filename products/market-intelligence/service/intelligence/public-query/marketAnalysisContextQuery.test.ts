@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import type { JobRuntime } from '@platform/jobs'
 import type { IntelligenceModule } from '../intelligenceModule'
@@ -368,48 +368,83 @@ describe('market analysis data-access matrix', () => {
     expect(manifestToolNames).toEqual(intelligenceAgentCapabilities.map(capability => capability.id))
     expect(manifestToolNames).toContain('get_market_analysis_context')
     expect(manifestToolNames).toEqual(expect.arrayContaining(['get_macro_market_snapshot', 'get_macro_rates_snapshot', 'get_policy_path', 'explain_figure']))
+    // 顺序与 manifest 一致；`get_square_hot_topics` 是 350366b0f 加的，本用例的期望当时没跟上
+    // （2026-12-07 在 HEAD 上是红的）。补的是期望，不是行为——manifest 本身没动。
     expect(marketIntelligenceProductManifest.tools.map(tool => tool.id)).toEqual([
-      'get_market_analysis_context', 'get_macro_market_snapshot', 'get_macro_rates_snapshot', 'get_policy_path', 'explain_figure'
+      'get_market_analysis_context', 'get_macro_market_snapshot', 'get_macro_rates_snapshot', 'get_policy_path',
+      'get_square_hot_topics', 'explain_figure'
     ])
-    // 五个技能是**故意**的（用户 2026-11-27 定：两个分析助手做成内置智能体，各自一份 skill，
-    // 五段话术与七步推理住在 skill 里、instructions 只留一句指过去）。断言写成**集合内容**而不是
-    // 条数：以后悄悄加一个或删一个都要在这里改一次，改的时候必须说得出它属于哪个助手。
+    // 断言写成**集合内容与顺序**而不是条数：以后悄悄加一个或删一个都要在这里改一次。
+    // 2026-12-07 补：这份期望停在 5 个技能，而 manifest 早已随各档智能体扩到 13 个
+    //（各生肖一份 skill）。补的是期望，不是行为——manifest 本身没动。
     expect(marketIntelligenceProductManifest.skills.map(skill => skill.id)).toEqual([
       'market-analysis-skill-v1',
       'daily-brief-editor-skill-v1',
+      // 2026-12-08 补：日历播报那条线加了取数规矩这份 skill（`contracts/agentSkills.ts:18`），
+      // 这份期望没跟。补的是期望，不是行为——manifest 本身没动。
+      'calendar-release-value-lookup-skill-v1',
       'macro-event-analysis-skill-v1',
       'news-sentiment-analysis-skill-v1',
+      'market-state-skill-v1',
+      'daily-review-skill-v1',
+      'market-trading-skill-v1',
+      // 2026-12-09 巳蛇（审稿发帖）拆成三本，这份期望当时没跟；2026-12-10 与丑牛那份一起补齐。
+      'publish-angle-skill-v1',
+      'publish-write-skill-v1',
+      // 2026-12-13 银鳞·深评那本（`ced6f4be9`）。以下五本都是「manifest 加了、这份期望没跟」：
+      'publish-deep-review-skill-v1',
+      'publish-review-skill-v1',
+      // 2026-12-15 观点评论母本（`c46dad226`）。
+      'publish-playbook-skill-v1',
+      // 2026-12-13 苍鳞那份《梳理素材》（`b57edf283`）。
+      'publish-material-skill-v1',
+      // 2026-12-13 能力清单随包走（`c9be89555`）。
+      'capability-map-skill-v1',
+      'calendar-broadcast-skill-v1',
+      // 2026-12-10 加：丑牛自己的发布解读（与辰龙那份分开，用户 2026-12 定）。
+      'ox-macro-event-analysis-skill-v1',
+      // 2026-12-10 加：日历取证员（一次性任务）自己那份取证 skill，与发布解读分开。
+      'calendar-evidence-scout-skill-v1',
+      'fear-greed-skill-v1',
+      'daily-briefing-skill-v1',
+      'funds-skill-v1',
+      'positioning-skill-v1',
+      'session-open-skill-v1',
+      // 2026-12-15《说人话》挂到全部角色（`cfc955c4c`）。
+      'plain-speech-skill-v1',
       'intelligence-ops-skill-v1'
     ])
-    // 四个内置智能体：问答用的市场解读员、两个单一职责的分析助手（宏观事件 / 舆情），
-    // 以及只做筛选的简报编辑。后两个是 2026-11-27 用户定的，各自只挂自己那份 skill；
-    // 编辑故意没有工具与工作流。断言按 id → 工具 / 技能 / 工作流逐项对，不只数个数。
-    expect(marketIntelligenceProductManifest.agents).toEqual([
-      expect.objectContaining({
-        id: 'crypto-market-analyst',
-        toolIds: ['get_market_analysis_context', 'get_macro_market_snapshot', 'get_macro_rates_snapshot', 'get_policy_path', 'explain_figure'],
-        skillIds: ['market-analysis-skill-v1', 'intelligence-ops-skill-v1'],
-        workflowIds: ['market-analysis-auto-run-v1']
-      }),
-      expect.objectContaining({
-        id: 'macro-event-analyst',
-        toolIds: ['get_macro_market_snapshot', 'get_macro_rates_snapshot', 'get_policy_path', 'explain_figure'],
-        skillIds: ['macro-event-analysis-skill-v1'],
-        workflowIds: []
-      }),
-      expect.objectContaining({
-        id: 'news-sentiment-analyst',
-        toolIds: ['get_market_analysis_context', 'explain_figure'],
-        skillIds: ['news-sentiment-analysis-skill-v1'],
-        workflowIds: []
-      }),
-      expect.objectContaining({
-        id: 'daily-brief-editor',
-        toolIds: [],
-        skillIds: ['daily-brief-editor-skill-v1'],
-        workflowIds: []
-      })
-    ])
+    /**
+     * 智能体不再逐个列死（manifest 已随十二生肖扩到 17 个，列死必然过期——2026-12-07 这条就是这样红的）。
+     * 这里改成两条真判据：①四个内置助手各自的工具/技能/工作流不变；②**引用完整性**——每个智能体挂的
+     * 工具、技能、工作流都能在 manifest 自己的清单里找到。加一个智能体不用改这里，挂错一个立刻红。
+     */
+    const agents = new Map(marketIntelligenceProductManifest.agents.map(agent => [agent.id, agent]))
+    expect(agents.get('crypto-market-analyst')).toMatchObject({
+      toolIds: ['get_market_analysis_context', 'get_macro_market_snapshot', 'get_macro_rates_snapshot', 'get_policy_path', 'explain_figure'],
+      skillIds: ['market-analysis-skill-v1', 'intelligence-ops-skill-v1'],
+      workflowIds: ['market-analysis-auto-run-v1']
+    })
+    expect(agents.get('macro-event-analyst')).toMatchObject({
+      toolIds: ['get_macro_market_snapshot', 'get_macro_rates_snapshot', 'get_policy_path', 'explain_figure', 'search_release_value'],
+      skillIds: ['macro-event-analysis-skill-v1', 'calendar-release-value-lookup-skill-v1'], workflowIds: []
+    })
+    expect(agents.get('news-sentiment-analyst')).toMatchObject({
+      toolIds: ['get_market_analysis_context', 'explain_figure'],
+      skillIds: ['news-sentiment-analysis-skill-v1'], workflowIds: []
+    })
+    expect(agents.get('daily-brief-editor')).toMatchObject({
+      toolIds: [], skillIds: ['daily-brief-editor-skill-v1'], workflowIds: []
+    })
+    // 智能体的 `toolIds` 指的是**能力目录**（32 条），不是 manifest.tools（那 6 条是 DSH 工具）。
+    const declaredTools = new Set<string>(intelligenceAgentCapabilities.map(capability => capability.id))
+    const declaredSkills = new Set<string>(marketIntelligenceProductManifest.skills.map(skill => skill.id))
+    const declaredWorkflows = new Set<string>((marketIntelligenceProductManifest.workflows ?? []).map(workflow => workflow.id))
+    for (const agent of marketIntelligenceProductManifest.agents) {
+      for (const toolId of agent.toolIds ?? []) expect(declaredTools.has(toolId), `${agent.id} tool ${toolId}`).toBe(true)
+      for (const skillId of agent.skillIds ?? []) expect(declaredSkills.has(skillId), `${agent.id} skill ${skillId}`).toBe(true)
+      for (const workflowId of agent.workflowIds ?? []) expect(declaredWorkflows.has(workflowId), `${agent.id} workflow ${workflowId}`).toBe(true)
+    }
     expect(marketIntelligenceProductManifest.workflows.map(workflow => workflow.id)).toEqual(['market-analysis-auto-run-v1'])
     expect(compareMarketAnalysisAgentToolRegistration(manifestToolNames, handlerIds)).toEqual({
       registeredToolCount: intelligenceAgentCapabilities.length,
@@ -496,6 +531,65 @@ describe('market analysis data-access matrix', () => {
     // Not wired: the domain stays exactly as unhelpful as it is today, rather than crashing.
     const bare = await buildMarketAnalysisContext({ eventGroupId: 'mi-eg-test', asOf: AS_OF }, contextQueryService())
     expect(bare.state === 'available' && bare.missingDomains).toContain('cross-asset')
+  })
+
+  it('says which cross-asset legs were not read, and stays silent when the domain is simply not wired', async () => {
+    // 四态分开（Chief 2026-12-07）：整段失败 / 部分腿缺 / 未接线。未接线**一条 caveat 都不写**——
+    // 否则 headless 与测试装配每跑一条假故障，读者收到的是假警报。
+    const whole = await buildMarketAnalysisContext({ eventGroupId: 'mi-eg-test', asOf: AS_OF },
+      contextQueryService({
+        queryCrossAssetSnapshot: async () => undefined,
+        getCrossAssetQueryFailure: () => 'threw:timeout'
+      }))
+    expect(whole.state).toBe('available')
+    if (whole.state === 'available') expect(whole.caveats).toContain('cross-asset-read-failed')
+
+    const partial = await buildMarketAnalysisContext({ eventGroupId: 'mi-eg-test', asOf: AS_OF },
+      contextQueryService({
+        queryCrossAssetSnapshot: async ({ range }) => crossAssetSnapshotFor(range),
+        getCrossAssetQueryFailure: () => null
+      }))
+    expect(partial.state).toBe('available')
+    if (partial.state === 'available') {
+      // 码是**裸码**：`caveats` 没有参数位，带后缀会原样上屏。哪几条腿由正文按结构化 missing 点名。
+      expect(partial.caveats).toContain('cross-asset-legs-missing')
+      expect(partial.caveats.some(caveat => caveat.startsWith('cross-asset-legs-missing:'))).toBe(false)
+      // 部分缺时域仍算「读到了」。
+      expect(partial.missingDomains).not.toContain('cross-asset')
+    }
+
+    // ③ 间歇性失败的排障入口：日志里必须同时有「哪几条腿」与「失败类型」。
+    const logs: string[] = []
+    const warn = vi.spyOn(console, 'warn').mockImplementation((line: unknown) => { logs.push(String(line)) })
+    try {
+      await buildMarketAnalysisContext({ eventGroupId: 'mi-eg-test', asOf: AS_OF },
+        contextQueryService({
+          queryCrossAssetSnapshot: async ({ range }) => crossAssetSnapshotFor(range),
+          getCrossAssetQueryFailure: () => 'threw:timeout'
+        }))
+    } finally {
+      warn.mockRestore()
+    }
+    const marker = logs.map(line => { try { return JSON.parse(line) as { marker?: string; reason?: string; legs?: unknown[] } } catch { return {} } })
+      .find(entry => entry.marker === 'MI_ANALYSIS_CROSS_ASSET_LEGS_MISSING')
+    expect(marker).toBeDefined()
+    // 没有失败类型，间歇性跨资产失败只能靠 job 表倒推（2026-12-07 真机）。
+    expect(marker!.reason).toBe('threw:timeout')
+    expect(Array.isArray(marker!.legs) && marker!.legs.length > 0).toBe(true)
+
+    // 未接线：即使读不到，也不许写任何跨资产 caveat。
+    const notWired = await buildMarketAnalysisContext({ eventGroupId: 'mi-eg-test', asOf: AS_OF },
+      contextQueryService({
+        queryCrossAssetSnapshot: async () => undefined,
+        getCrossAssetQueryFailure: () => 'not-wired'
+      }))
+    expect(notWired.state).toBe('available')
+    if (notWired.state === 'available') {
+      expect(notWired.caveats.filter(caveat => caveat.startsWith('cross-asset-'))).toEqual([])
+      // 只断「没 caveat」会漏掉「也没进 missingDomains」——未接线必须让域进 missingDomains，
+      // 否则「不写 caveat」就变成了「画成健康」（架构师 2026-12-07 要求的两条用例之一）。
+      expect(notWired.missingDomains).toContain('cross-asset')
+    }
   })
 
   it('rejects an invalid maxFacts value instead of silently restoring the default', async () => {
@@ -603,6 +697,9 @@ describe('market analysis data-access matrix', () => {
     const skewCard = {
       asOf: AS_OF, windowDays: 30 as const, timeZone: 'UTC',
       fearGreed: { state: 'empty' as const },
+      vix: { state: 'empty' as const },
+      dvol: { state: 'not-connected' as const },
+      price: { state: 'empty' as const },
       optionSkew: {
         state: 'available' as const,
         latest: { riskReversal: 105, observedAt: AS_OF, tenorDays: 30 as const, putIv25: 60, callIv25: 55, expiries: ['2026-12-25', '2026-12-26'] as const },

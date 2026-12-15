@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { createNotificationEventCatalog } from '@platform/notifications/contracts/notificationEventCatalog'
+import { registerAlarmCascadePairs } from '@platform/notifications/runtime/notificationAlarmCascade'
 import { notificationDedupeBuilders } from '@platform/notifications/contracts/notificationDedupeKeys'
 import type { NotificationRuntimeSettings } from '@platform/notifications/contracts/notificationContracts'
 import { PLATFORM_NOTIFICATION_APPROVALS, PLATFORM_NOTIFICATION_EVENTS } from '@platform/notifications/contracts/platformNotificationEvents'
@@ -10,6 +11,7 @@ import { marketIntelligenceProductManifest } from '../../../product.manifest'
 import {
   createSourceIssueNotifier,
   decideSourceIssue,
+  decideSourceIssues,
   NEWS_SILENCE_MS,
   resolveSilenceWindow,
   silenceWindowFor,
@@ -31,7 +33,7 @@ const settings: NotificationRuntimeSettings = {
 }
 
 function createRuntime(
-  extra: { producerOwnership?: Record<string, { productId: string }>; productIds?: readonly string[] } = {}
+  extra: { producerOwnership?: Record<string, { productId: string }>; productIds?: readonly string[]; now?: () => string } = {}
 ) {
   let state: unknown = { records: [], dailyCounters: {}, subscriptions: {}, pushBackoff: {} }
   const storage: NotificationStorage = {
@@ -52,7 +54,7 @@ function createRuntime(
     }),
     diagnostics: (entry) => diagnostics.push(entry.code),
     getSettings: async () => settings,
-    clock: { now: () => new Date(NOW), timeZone: () => 'UTC' },
+    clock: { now: () => new Date(extra.now?.() ?? NOW), timeZone: () => 'UTC' },
     ...(extra.producerOwnership === undefined ? {} : { producerOwnership: extra.producerOwnership }),
     ...(extra.productIds === undefined ? {} : { productIds: extra.productIds })
   })
@@ -155,11 +157,14 @@ describe('source issue decision', () => {
     expect(decideSourceIssue({ sourceId: SOURCE_ID, consecutiveFailures: 0, now: NOW }, 6 * HOUR)).toBeNull()
   })
 
-  it('prefers the concrete failure over “no new data” when both are true', () => {
+  it('reports both when the source is failing and silent: they are two alarms, not one', () => {
     const old = new Date(Date.parse(NOW) - 48 * HOUR).toISOString()
-    expect(decideSourceIssue(snapshot({ consecutiveFailures: 3, lastSuccessAt: old }), 6 * HOUR)).toBe(
-      'consecutive-failed'
-    )
+    expect(decideSourceIssues(snapshot({ consecutiveFailures: 3, lastSuccessAt: old }), 6 * HOUR)).toEqual([
+      'consecutive-failed',
+      'stale'
+    ])
+    // 单条版仍给优先级最高的那条，供只要一个结论的旧调用点。
+    expect(decideSourceIssue(snapshot({ consecutiveFailures: 3, lastSuccessAt: old }), 6 * HOUR)).toBe('consecutive-failed')
   })
 })
 
@@ -184,7 +189,7 @@ describe('source issue submission', () => {
       'market-intelligence.source.stale'
     ])
     for (const request of seen) {
-      expect(request.dedupeVars).toEqual({ builder: 'sourceIssue', sourceId: SOURCE_ID })
+      expect(request.dedupeVars).toEqual({ builder: 'template', vars: { sourceId: SOURCE_ID } })
       expect(request).not.toHaveProperty('dedupeKey')
       expect(request.producerId).toBe('market-intelligence.collectSource')
       expect((request.actions as unknown[]).length).toBeGreaterThan(0)
@@ -257,54 +262,85 @@ describe('source issue submission', () => {
     })
     const notify = createSourceIssueNotifier({ submit: runtime.submit, defaultFreshnessMs: 6 * HOUR, timeZone: () => 'UTC' })
 
-    await expect(notify(snapshot({ consecutiveFailures: 3 }))).resolves.toMatchObject({ kind: 'accepted' })
+    const outcome = await notify(snapshot({ consecutiveFailures: 3 }))
+    expect(outcome).toMatchObject([{ kind: 'accepted' }])
     expect(records()).toHaveLength(1)
 
-    // 同一个 producerId 上的平台事件仍被让渡——这一格由平台不落库来证明。
-    const delegated = await runtime.submit({
+    // 同一个 producerId 上的**平台异常**事件：平台自己落库、不再让渡（2026-12-11：异常是平台
+    // 对读者的承诺，交给产品没有机制保证真的会发）。这一格由「照常 accepted」证明。
+    const platformAnomaly = await runtime.submit({
       eventTypeId: 'platform.job.failed-terminal',
       producerId: 'market-intelligence.collectSource',
-      dedupeVars: { builder: 'template', vars: { definitionId: 'job-1', date: '2026-11-03' } },
-      actions: [],
+      // 键模板是 `job-failed:{jobKey}:{date}`；这条事件要求读者动作，必须带一颗动作。
+      dedupeVars: { builder: 'template', vars: { jobKey: 'job-1', date: '2026-11-03' } },
+      actions: [{ id: 'open-settings', labelKey: 'notification.action.open-settings', kind: 'open' }],
       occurredAt: NOW
     })
-    expect(delegated).toMatchObject({ kind: 'delegated' })
-    expect(records()).toHaveLength(1)
+    expect(platformAnomaly).toMatchObject({ kind: 'accepted' })
+    expect(records()).toHaveLength(2)
   })
 
-  it('N6: failure then stale on one source folds into one centre row inside the 24h window', async () => {
-    const { runtime, records } = createRuntime()
+  it('failing and silent at the same time: two alarms, only the failure is pushed', async () => {
+    registerAlarmCascadePairs([{
+      rootEventTypeId: 'market-intelligence.source.consecutive-failed',
+      childEventTypeId: 'market-intelligence.source.stale',
+      sameVar: 'sourceId'
+    }])
+    let now = NOW
+    const { runtime, records, diagnostics } = createRuntime({ now: () => now })
     const notify = createSourceIssueNotifier({ submit: runtime.submit, defaultFreshnessMs: 6 * HOUR, timeZone: () => 'UTC' })
 
-    const first = await notify(snapshot({ consecutiveFailures: 3 }))
-    const second = await notify(
-      snapshot({
-        consecutiveFailures: 0,
-        lastSuccessAt: new Date(Date.parse(NOW) - 30 * HOUR).toISOString(),
-        now: '2026-11-03T01:00:00.000Z'
-      })
-    )
-    const third = await notify(
-      snapshot({ consecutiveFailures: 4, now: '2026-11-03T02:00:00.000Z' })
-    )
+    const old = new Date(Date.parse(NOW) - 30 * HOUR).toISOString()
+    const outcomes = await notify(snapshot({ consecutiveFailures: 3, lastSuccessAt: old }))
+    expect(outcomes).toMatchObject([{ kind: 'accepted' }, { kind: 'accepted' }])
 
-    expect(first).toMatchObject({ kind: 'accepted' })
-    expect(second).toMatchObject({ kind: 'merged' })
-    expect(third).toMatchObject({ kind: 'merged' })
-    const rows = records()
-    expect(rows).toHaveLength(1)
-    // 跨类型合并只补 mergedEventTypes、不加次数（契约 §16.2）；同类型再提交才累加（§16.2.1）。
-    expect(rows[0]).toMatchObject({
+    // 列表两条：身份＝事件类型 + 键，旧共用键不再合并。
+    const rows = records() as Array<Record<string, unknown>>
+    expect(rows.map((row) => row.eventTypeId).sort()).toEqual([
+      'market-intelligence.source.consecutive-failed',
+      'market-intelligence.source.stale'
+    ])
+    // 推送只有失败那条：从属那条的抑制在平台级联里，诊断留一行原因。
+    expect(diagnostics.filter((code) => code === 'alarm-suppressed')).toHaveLength(1)
+
+    // 失败恢复、源仍不产出：失败那条关闭，停更那条仍开着、不重推。
+    // 清位要越过 60 秒抖动窗（窗内自愈是按「没发生过」删掉，不落 clearedAt）。
+    now = new Date(Date.parse(NOW) + 2 * 60_000).toISOString()
+    await runtime.clearAlarmByIdentity({
       eventTypeId: 'market-intelligence.source.consecutive-failed',
-      occurrenceCount: 2,
-      mergedEventTypes: [
-        'market-intelligence.source.consecutive-failed',
-        'market-intelligence.source.stale'
-      ]
+      dedupeVars: { sourceId: SOURCE_ID }
     })
-    // 键里带 productId 是平台补的（契约 §7.1），产品只给 builder 参数。
-    expect(rows[0].dedupeKey).toBe(
-      `market-intelligence|${notificationDedupeBuilders.sourceIssue({ sourceId: SOURCE_ID })}`
-    )
+    const after = records() as Array<Record<string, unknown>>
+    const byType = (type: string) => after.filter((row) => row.eventTypeId === type)
+    expect(byType('market-intelligence.source.consecutive-failed')[0]?.clearedAt).toBe(now)
+    expect(byType('market-intelligence.source.stale')[0]?.clearedAt).toBeUndefined()
+  })
+
+  it('a sustained silence stays one alarm inside the window, and the new-item path clears it', async () => {
+    let now = NOW
+    const { runtime, records } = createRuntime({ now: () => now })
+    const notify = createSourceIssueNotifier({ submit: runtime.submit, defaultFreshnessMs: 6 * HOUR, timeZone: () => 'UTC' })
+    const old = new Date(Date.parse(NOW) - 30 * 24 * HOUR).toISOString()
+
+    const first = await notify(snapshot({ lastSuccessAt: old, now: NOW }))
+    expect(first).toMatchObject([{ kind: 'accepted' }])
+    // 同一时段内再判一次：仍是同一条报警（合并、不重推）。跨窗口的「还开着」由平台的
+    // active 吸收处理，那一层还没落（见提交说明的已知缺口），这里只钉窗口内。
+    await notify(snapshot({ lastSuccessAt: old, now: new Date(Date.parse(NOW) + 1 * HOUR).toISOString() }))
+    const staleRows = () => (records() as Array<Record<string, unknown>>)
+      .filter((row) => row.eventTypeId === 'market-intelligence.source.stale')
+    expect(staleRows()).toHaveLength(1)
+    expect(staleRows()[0]?.clearedAt).toBeUndefined()
+
+    // 恢复：清位后不再 active。越过 60 秒抖动窗再清（窗内自愈按「没发生过」删掉）。
+    // 「恢复后再停更 = 一条新的」这半边还等平台：`findActiveDuplicate` 目前不跳过 `clearedAt`
+    // 的记录，会并进已清位那条；属平台通知线的在途文件，不在这里并发改（已报）。
+    now = new Date(Date.parse(NOW) + 2 * 60_000).toISOString()
+    await runtime.clearAlarmByIdentity({
+      eventTypeId: 'market-intelligence.source.stale',
+      dedupeVars: { sourceId: SOURCE_ID }
+    })
+    expect(staleRows()[0]?.clearedAt).toBe(now)
+    expect(staleRows().filter((row) => row.clearedAt === undefined)).toHaveLength(0)
   })
 })

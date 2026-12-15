@@ -13,7 +13,7 @@ import {
 } from './workspacePageRegistry'
 
 /**
- * P2-01 focused：一级菜单统一注册（内置三项 + 全部产品菜单页）。
+ * P2-01 focused：一级菜单统一注册（内置四项 + 全部产品菜单页）。
  * 断言只依赖注册本身的语义：集合、能力默认值、文案来源互斥、菜单键规则与拒绝路径。
  */
 
@@ -36,11 +36,11 @@ function registryOf(pages: readonly WorkspacePageRegistration[]) {
 }
 
 describe('workspace page registry（P2-01 一级菜单统一注册）', () => {
-  it('把内置三项注册为顶层页，Settings 子面板不占据顶层', () => {
+  it('把内置四项注册为顶层页，Settings 子面板不占据顶层', () => {
     const registry = registryOf(builtInWorkspacePages)
 
-    expect(registry.list().map((summary) => summary.id)).toEqual(['assistants', 'agents', 'settings'])
-    expect(registry.list().map((summary) => summary.menuKey)).toEqual(['assistants', 'agents', 'settings'])
+    expect(registry.list().map((summary) => summary.id)).toEqual(['assistants', 'agents', 'bypass', 'settings'])
+    expect(registry.list().map((summary) => summary.menuKey)).toEqual(['assistants', 'agents', 'bypass', 'settings'])
     expect(registry.list().every((summary) => summary.kind === 'page')).toBe(true)
     // 技术设计 §3.3：每个一级菜单都 supportsDetached；内置页固定单实例（§3.4）
     expect(registry.list().every((summary) => summary.supportsDetached)).toBe(true)

@@ -99,6 +99,16 @@ export type MarketCalendarEvent = Readonly<{
    */
   timePrecision?: 'minute' | 'date'
   /**
+   * 这个时刻是**读者自己改的**（用户 2026-12-10「发布时间要支持修改」）。
+   *
+   * 只有 `user-edited` 一档：源给的、惯例补的都不写这个字段（缺省＝「时刻来自源」），
+   * 所以它是一个**标记**，不是第四种来源。日期型事件被改出具体时刻后，`timePrecision` 随之为
+   * `minute`——它从「只有日期」变成了「读者给了时刻」，读侧据此参与当日排序与播报排档。
+   */
+  releaseTimeSource?: 'user-edited' | 'web-backfill'
+  /** 网上补录的域名（`releaseTimeSource === 'web-backfill'` 时才有）。 */
+  releaseTimeDomain?: string
+  /**
    * 源给的发布状态：读侧分「已发布 / 排期 / 待补值 / 未提供 / 取消」**只许读它，不按日期推**。
    *
    * **这条联合是唯一定义**（渲染模型、适配器、校验都从它派生）：`scheduled` 只用于「还没到发布日」；
@@ -126,10 +136,44 @@ export type MarketCalendarEvent = Readonly<{
    * （页面的 `eventKey` 是每批轮换的 HMAC，不能拿它存覆盖）。
    */
   valueSources?: Readonly<{
-    actual?: 'source' | 'manual'
-    consensus?: 'source' | 'manual'
+    actual?: 'source' | 'manual' | 'web-backfill'
+    consensus?: 'source' | 'manual' | 'web-backfill'
+    /**
+     * 前值也可以被网上回补（判据按测度分开）：`previous` 只在这一档出现，
+     * 读完就是「这个前值是网上找的」——值仍在 `providerPrevious` 里，不另存一份。
+     */
+    previous?: 'source' | 'manual' | 'web-backfill'
     updatedAt?: string
   }>
+  /**
+   * **网上回补值的来源**（用户 2026-12-07）：分析师上网核到值之后，读者要能看出这个数不是官方口径。
+   *
+   * 只带能核对的三个字段（域名 / 实际网址 / 抓取时刻），不带原文片段——片段是审计材料，
+   * 不进渲染层。值本身就在 `providerActual` / `consensus` / `providerPrevious` 里，**不另存一份**。
+   */
+  /**
+   * **被合并进来的源原文标题**（用户 2026-12-09）：同一场发布的同一个分项，源与名表各给了一个名字；
+   * 列表只出一行、主名用名表名，源标题原样放在这里进详情——信息一个字不丢。
+   */
+  sourceTitle?: string
+  webBackfill?: Readonly<Partial<Record<'actual' | 'previous' | 'consensus',
+    Readonly<{ domain: string; sourceUrl: string; fetchedAt: string }>>>>
+  /**
+   * **运行时补录的官网页**（Chief 2026-12-10，契约 §4）：码表是构建期文件，运行时不写；
+   * 补录单独一层。读侧优先级「码表 > 这条 > pending」，所以这里只带「补录的那一行」。
+   */
+  officialSourceOverride?: Readonly<{ url: string; domain: string; verifiedAt: string }>
+  /**
+   * **同一格上另一个数**（Chief 2026-12-10 §2.4）：网上共识先到的那次是显示值，后来又抓到一个
+   * 不同的数——不覆盖，也不丢，并列出来让读者自己看（最多 3 条，按抓取时间倒序）。
+   * 只有「两源不一致」才有这个键；没有就不出现，不写空数组。
+   */
+  webBackfillAlternates?: readonly Readonly<{
+    value: string
+    domain?: string
+    sourceUrl?: string
+    fetchedAt: string
+  }>[]
 }>
 /**
  * The most recent refresh attempt for one source, whichever path ran it.

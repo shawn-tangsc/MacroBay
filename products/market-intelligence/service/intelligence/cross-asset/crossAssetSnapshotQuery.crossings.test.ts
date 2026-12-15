@@ -35,8 +35,10 @@ function bars(symbol: StoredSymbol, closes: readonly number[]): readonly ClosedB
  * 289 个点（24 小时）里：黄金一直 +5%，BTC 一直平、只在**最后一小时**涨起来——换人只发生一次，
  * 而且落在最后那一小时里。这样「只在 24h 产」这条守卫才抓得住：若 1h 也产，1h 那一窗里同样有这次换人。
  */
-// 最后一小时里 BTC 在 +20% 与 −10% 之间来回（黄金停在 +5%）：两地都会翻，：这样「1H 也产」的写法同样会产出一条记录，「只在 24h 产」那条守卫才抓得住。
-const btcCloses = Array.from({ length: 289 }, (_, index) => index < 278 ? 100 : index % 2 === 0 ? 120 : 90)
+// BTC 整窗平在 0%，直到最后 9 格才涨到 +12%（黄金停在 +5%）：换人只发生一次，
+// 并且**站稳了**——两拍确认才有东西可确认（2026-12-13 起：翻转当拍不算，站稳 15 分钟才成立）。
+// 换人落在最后 9 格，所以 1H 窗口里同样有这次换人：若 1H 也产，「只在 24h 产」那条守卫就抓得住。
+const btcCloses = Array.from({ length: 289 }, (_, index) => index < 280 ? 100 : 112)
 // 黄金开盘几格就从 100 涨到 105 并守住 → 整窗 +5%；BTC 平在 0%，直到最后一小时才越过去。
 const goldValues = Array.from({ length: 289 }, (_, index) => index < 5 ? 100 : 105)
 
@@ -86,6 +88,9 @@ describe('relative strength crossings in the snapshot', () => {
     const [crossing] = crossings!
     expect(crossing).toMatchObject({ a: 'btc', b: 'gold', reason: 'leader-change', currentAhead: 'btc', previousAhead: 'gold' })
     expect(crossing!.dedupeKey).toBe(`btc-gold@${crossing!.observedAt}`)
+    // 事件时刻是**确认拍**，不是翻转那一拍：翻转落在收盘序列第 280 格（读数 `now - 8×5m`），
+    // 确认要晚 15 分钟，也就是再往后 3 格。
+    expect(Date.parse(crossing!.observedAt) - (now - 8 * step)).toBe(3 * step)
     // 拍桶必须是 5 分钟网格上的点：图上的 x 坐标就是它。
     expect(Date.parse(crossing!.observedAt) % step).toBe(0)
     // 主进程产出的东西必须能过渲染层那一份校验。

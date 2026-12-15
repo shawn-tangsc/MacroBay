@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 
+import { getSource } from '../application/providerRegistry'
 import { createAnalysisTimelineService } from './analysisTimelineService'
+import { rendererBriefingEntryOf } from './analysisTimelineBriefing'
 
 describe('analysisTimelineService', () => {
   it('allows follow-up on a historical successful run without replacing it with the current summary', async () => {
@@ -41,6 +43,39 @@ describe('analysisTimelineService', () => {
     const [entry] = service.listTimeline({ eventGroupId: 'mi-eg-1', limit: 50 }).items
     expect(entry?.safeExcerpt).toBe('收益率上行压制风险资产。')
     expect(entry?.direction).toBe('bearish')
+  })
+
+  /**
+   * 盘口档的行正文是四段（用户 18:4x）：过去 8 小时 → 后面 8 小时预期 → 原因 → 操作建议。
+   * 判据是行里出现这四个小标题，且「建议」「避免」各自成行；只给一句总结的旧行不受影响。
+   */
+  /**
+   * 行里只放**正文第一句**（用户 2026-12-07 11:3x）：四段小标题是详情里的分段，
+   * 拼进行里会读成「过去 8 小时 这一拍动的是…」——小标题被当成了正文开头。
+   */
+  it('shows only the first sentence of the body in the row, never the section titles', () => {
+    const service = createAnalysisTimelineService({
+      timeZone: () => 'Asia/Shanghai',
+      repository: {
+        listTimeline: vi.fn(() => ({ items: [{ id: 'mi-tl-9', schemaVersion: 1, eventGroupId: 'mi-eg-1', analysisRunId: 'mi-ar-9', kind: 'analysis', status: 'published', occurredAt: '2026-12-06T10:42:00.000Z', summaryRef: 'mi-as-9', safeTitle: '定时盘口', safeExcerpt: '这一盘别追高。', version: 2 }], nextCursor: null })),
+        getSummary: vi.fn(() => ({
+          proseLanguage: 'zh-CN',
+          conclusion: { direction: 'range', summary: '这一盘别追高。' },
+          sessionNarrative: {
+            previous: 'BTC 过去 8 小时涨 2.79%，强过 ETH。', judgement: '杠杆在加仓，现货没跟。',
+            expectation: '后面 8 小时偏震荡。', plan: '这一盘别追高。'
+          },
+          sessionPlan: { suggested: '等回踩确认再分批', avoid: '在第一根放量里追' }
+        }))
+      } as never
+    })
+
+    const excerpt = service.listTimeline({ eventGroupId: 'mi-eg-1', limit: 50 }).items[0]!.safeExcerpt!
+    // 正文第一句原样，不拼小标题、不带换行。
+    expect(excerpt).toBe('这一盘别追高。')
+    for (const title of ['过去 8 小时', '后面 8 小时预期', '原因', '操作建议']) {
+      expect(excerpt, `行里出现了小标题「${title}」`).not.toContain(title)
+    }
   })
 
   it('restores a complete assessment for a historical node whose stored excerpt was truncated', () => {
@@ -351,5 +386,56 @@ describe('analysisTimelineService group identity', () => {
     expect(service.listTimeline({}).items.map(item => item.groupSubject))
       .toEqual(['A Nasdaq-listed company may sell $450 million bitcoin', 'A Nasdaq-listed company may sell $450 million bitcoin', 'Fed Funds Target Range Upper'])
     expect(getEventGroup).toHaveBeenCalledTimes(2)
+  })
+
+  it('names each data source the way the registry does, never with an internal id', () => {
+    // 用户 2026-12-02：「详情的数据来源不许出现内部 id（如 alternative-fear-greed）」。名字只认
+    // 来源注册表（一处定义），不另造词表；注册表里没有的老 id 原样给出，由界面标「未登记的来源」。
+    const registered = getSource('alternative-fear-greed')
+    expect(registered?.displayName).toBeTruthy()
+    const service = createAnalysisTimelineService({
+      timeZone: () => 'Asia/Shanghai',
+      repository: {
+        getRun: vi.fn(() => ({ id: 'mi-ar-src', eventGroupId: 'mi-eg-1', analysisPhase: 'initial', status: 'succeeded', failureCode: null, queuedAt: '2026-09-28T00:00:00.000Z', startedAt: null, completedAt: null, snapshotId: 'mi-es-src' })),
+        getSnapshot: vi.fn(() => ({ id: 'mi-es-src', eventGroupId: 'mi-eg-1', createdAt: '2026-09-28T00:00:00.000Z', asOf: '2026-09-28T00:00:00.000Z', dataCutoff: '2026-09-28T00:00:00.000Z', snapshotHash: 'h', facts: [], missingDomains: [], caveats: [], change: undefined,
+          evidenceRefs: [
+            { evidenceRefId: 'er-1', sourceId: 'alternative-fear-greed', sourceLabel: 'alternative-fear-greed', occurredAt: '2026-09-28T00:00:00.000Z' },
+            { evidenceRefId: 'er-2', sourceId: 'retired-source-x', sourceLabel: 'retired-source-x', occurredAt: '2026-09-28T00:00:00.000Z' }
+          ] })),
+        listSnapshots: vi.fn(() => []),
+        getSummary: vi.fn(() => ({ id: 'mi-as-src', eventAssessment: 'a' })),
+        getSummaryForRun: vi.fn(() => ({ id: 'mi-as-src' })),
+        listPredictions: vi.fn(() => [])
+      } as never
+    })
+    const sources = service.getAnalysisRun('mi-ar-src').dataSources ?? []
+    expect(sources).toContainEqual({ sourceId: 'alternative-fear-greed', label: registered!.displayName, registered: true })
+    // 未登记的不许静默丢，也不许假造名字：原样给出 id，界面负责说「未登记的来源」。
+    expect(sources).toContainEqual({ sourceId: 'retired-source-x', label: 'retired-source-x', registered: false })
+  })
+})
+
+describe('日报那一行（架构师 2026-12-04 签的契约）', () => {
+  const ready = { periodId: 'default', date: '2026-12-04', status: 'ready' as const, completedAt: '2026-12-04T00:30:00.000Z' }
+
+  it('has no group and no run — the identity is the briefing ref, never a fake group id', () => {
+    const row = rendererBriefingEntryOf(ready)
+    expect(row.eventGroupId).toBeNull()
+    expect(row.analysisRunId).toBeNull()
+    expect(row.briefingRef).toEqual({ editionDate: '2026-12-04', periodId: 'default' })
+    // 造一个 `briefing:<日期>:<期号>` 当组 id 就会被这条钉住。
+    expect(row.eventGroupId).not.toBe('briefing:2026-12-04:default')
+  })
+
+  it('emits one row per edition: regenerating the same edition keeps the same id', () => {
+    // 一期一条：同一天重新生成必须落回同一行（行 id 由日期+期号决定），不新增行。
+    expect(rendererBriefingEntryOf(ready).id).toBe(rendererBriefingEntryOf({ ...ready, completedAt: '2026-12-04T01:00:00.000Z' }).id)
+  })
+
+  it('carries the failure code as a code, so the reader sentence comes from the briefing copy table', () => {
+    const failed = rendererBriefingEntryOf({ periodId: 'default', date: '2026-12-04', status: 'failed', failedReason: 'model-not-ready', completedAt: '2026-12-04T00:30:00.000Z' })
+    expect(failed.status).toBe('failed')
+    expect(failed.failureCode).toBe('model-not-ready')
+    expect(rendererBriefingEntryOf(ready).failureCode).toBeNull()
   })
 })

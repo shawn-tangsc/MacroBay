@@ -200,7 +200,8 @@ describe('daily briefing document data as-of rows', () => {
     expect(row(document, 'dxy')).toMatchObject({ state: 'unavailable', value: null })
     expect(row(document, 'gold')).toMatchObject({ state: 'unavailable', value: null })
     expect(row(document, 'stablecoin')).toMatchObject({ state: 'unavailable', value: null, reason: 'not-collected' })
-    expect(row(document, 'etf-btc')).toMatchObject({ state: 'unavailable', value: null, reason: 'capital-gate' })
+    // ETF 读自己的窗口：资金面缺不是它的理由（2026-12-13 用户：拿不到 ≠ 确实没有）。
+    expect(row(document, 'etf-btc')).toMatchObject({ state: 'unavailable', value: null, reason: 'etf-unavailable' })
   })
 
   it('labels a synthesised dollar as synthetic and still dates it by the cutoff', async () => {

@@ -1,6 +1,7 @@
 import { Button } from 'antd'
 
 import { helpTrigger } from '@platform/ui/components/popover'
+import { LoadingState } from '@platform/ui/components/loading'
 
 import { CircleSlash, TriangleAlert } from 'lucide-react'
 
@@ -82,12 +83,14 @@ export function format(template: string, values: Record<string, string | number>
   return template.replace(/\{(\w+)\}/g, (_match, key: string) => String(values[key] ?? ''))
 }
 
-export function StablecoinTable({ state, text, notice, cellOff }: Readonly<{
+export function StablecoinTable({ state, text, notice, cellOff, waiting = false }: Readonly<{
   state?: AvailableState
   text: CapitalTableText
   notice?: StatusRowNotice
   /** 这一格没启用：表留着，词写在这一行的数据列里（行内状态词，不整表换块）。 */
   cellOff?: DashboardCapitalCellOff
+  /** 这一次读还在路上：表头与行名照旧，数据格留空，只在表里说一句在等（不是失败）。 */
+  waiting?: boolean
 }>): React.ReactElement {
   const dataText = useProductTextKey() as (key: string) => string
   /**
@@ -139,6 +142,17 @@ export function StablecoinTable({ state, text, notice, cellOff }: Readonly<{
       <th scope="col">{text.totalSupply}{helpTrigger({ text: text.totalSupplySourceNote })}</th>
     </tr></thead>
     <tbody>
+      {/* 在等：这一块的行还没回来，只在表里说这一句。不挂动作（唯一的动作在卡头右槽），
+          也不写成「暂时读不到」——那是失败，两种状态不许共用一句话。 */}
+      {waiting && cellOff === undefined
+        ? <tr className="mi-capital-conditions__status-row" data-status-row="waiting">
+            <td colSpan={5}>
+              <div className="mi-capital-conditions__status-inline">
+                <LoadingState layout="inline" size="sm" label={dataText('pages.intelligence.portal.dashboard.capitalConditions.waiting')} />
+              </div>
+            </td>
+          </tr>
+        : null}
       {/* 状态行：表头下面的第一行、跨全部数据列。行名与表头一个字不改。
           句子照实说**是哪一格 / 哪一个源**（`cellOffLabel` 给的素材），别再让读者只看到一根横杠。 */}
       {statusRow === undefined
@@ -216,7 +230,7 @@ export function CellSourceWord({ availability }: Readonly<{ availability: Dashbo
   </span>
 }
 
-export function EtfTable({ reading, text, onRetry, skeleton = false, cellOff }: {
+export function EtfTable({ reading, text, onRetry, skeleton = false, cellOff, waiting = false }: {
   reading?: DashboardEtfReading
   text: CapitalTableText
   onRetry?: () => void
@@ -224,6 +238,8 @@ export function EtfTable({ reading, text, onRetry, skeleton = false, cellOff }: 
   skeleton?: boolean
   /** 这一格没启用：表留着，词写在表里那一行（与读不到同一摆法）。 */
   cellOff?: DashboardCapitalCellOff
+  /** 这一次读还在路上：表头与两支行名照旧，只加一句在等（不是失败）。 */
+  waiting?: boolean
 }): React.ReactElement {
   const unreadable = reading === undefined || reading.state === 'unreadable'
   const span = 2 + etfFlowPolicy.cumulativeWindows.length
@@ -244,6 +260,15 @@ export function EtfTable({ reading, text, onRetry, skeleton = false, cellOff }: 
       <th scope="col">{text.streakColumn}</th>
     </tr></thead>
     <tbody>
+      {waiting && cellOff === undefined
+        ? <tr className="mi-capital-conditions__status-row" data-status-row="waiting">
+            <td colSpan={span}>
+              <div className="mi-capital-conditions__status-inline">
+                <LoadingState layout="inline" size="sm" label={dataText('pages.intelligence.portal.dashboard.capitalConditions.waiting')} />
+              </div>
+            </td>
+          </tr>
+        : null}
       {cellOff === undefined
         ? null
         : <tr className="mi-capital-conditions__status-row" data-status-row="cell-off">
@@ -256,7 +281,7 @@ export function EtfTable({ reading, text, onRetry, skeleton = false, cellOff }: 
             </div>
           </td>
         </tr>}
-      {skeleton
+      {waiting && cellOff === undefined
         ? <>
             <SkeletonEtfRow label={text.btc} series="btc" span={span} />
             <SkeletonEtfRow label={text.eth} series="eth" span={span} />
@@ -267,18 +292,23 @@ export function EtfTable({ reading, text, onRetry, skeleton = false, cellOff }: 
               <DashEtfRow label={text.btc} series="btc" span={span} />
               <DashEtfRow label={text.eth} series="eth" span={span} />
             </>
-          : unreadable
-            // 读不到 = **拿不到**：留空 + 一句行内状态词（不画横杠——那是「确实没有」）。
-            ? <tr data-etf-unavailable="true"><td className="mi-capital-conditions__etf-unavailable" colSpan={span}>
-                <span className="mi-source-state" data-state="unreadable">
-                  <TriangleAlert aria-hidden="true" className="mi-source-state__icon" size={14} />
-                  <span>{dataText('pages.intelligence.portal.data.temporarilyUnavailable')}</span>
-                </span>
-              </td></tr>
-            : <>
-              <EtfRow asset={reading.btc} label={text.btc} missing={reading.missing?.btc} text={text} />
-              <EtfRow asset={reading.eth} label={text.eth} missing={reading.missing?.eth} text={text} />
-            </>}
+          : skeleton
+            ? <>
+                <SkeletonEtfRow label={text.btc} series="btc" span={span} />
+                <SkeletonEtfRow label={text.eth} series="eth" span={span} />
+              </>
+            : unreadable
+              // 读不到 = **拿不到**：留空 + 一句行内状态词（不画横杠——那是「确实没有」）。
+              ? <tr data-etf-unavailable="true"><td className="mi-capital-conditions__etf-unavailable" colSpan={span}>
+                  <span className="mi-source-state" data-state="unreadable">
+                    <TriangleAlert aria-hidden="true" className="mi-source-state__icon" size={14} />
+                    <span>{dataText('pages.intelligence.portal.data.temporarilyUnavailable')}</span>
+                  </span>
+                </td></tr>
+              : <>
+                <EtfRow asset={reading.btc} label={text.btc} missing={reading.missing?.btc} text={text} />
+                <EtfRow asset={reading.eth} label={text.eth} missing={reading.missing?.eth} text={text} />
+              </>}
     </tbody>
   </table>
   {/* 对比列单独说：不可比，且只在有 `laggingDays` 时念出落后几个交易日。 */}

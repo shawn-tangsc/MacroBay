@@ -70,6 +70,18 @@ describe('createGroupCorrectionRequest', () => {
     expect(fixture.repository.getEventGroup(fixture.group.id)).toMatchObject({ eventRefs: [], currentSummaryId: null })
   })
 
+  /** 宏观页「叫辰龙解读」（Chief 2026-12-07）：模块身份随载荷进冻结，署名与来源都按它取。 */
+  it('手动宏观解读：把 ust-rates 这个模块身份带进冻结载荷', async () => {
+    const fixture = setup()
+    await expect(fixture.request(fixture.group.id, 'manual.refresh', 'ust-rates'))
+      .resolves.toEqual({ eventGroupId: fixture.group.id, queued: true })
+    expect(fixture.frozen[0]).toMatchObject({ triggerKey: 'manual.refresh', moduleId: 'ust-rates' })
+    // 不带模块时载荷里也没有这一项（旧行为一字不改）。
+    const plain = setup()
+    await plain.request(plain.group.id)
+    expect(plain.frozen[0]).not.toHaveProperty('moduleId')
+  })
+
   it('组不存在时给具名拒绝，不去猜一个条目', async () => {
     const fixture = setup()
     await expect(fixture.request('mi-eg-missing')).rejects.toThrow('analysis-event-group-not-found')
@@ -95,4 +107,61 @@ describe('createGroupCorrectionRequest', () => {
     // 读者点的是「重出一份」，而那份正在路上：不再排第二条冻结，费用与记录都不翻倍。
     expect(fixture.frozen).toHaveLength(0)
   })
+})
+
+describe('失败之后再跑一次（2026-12-02 用户：失败要能手动再触发）', () => {
+  /** 一条已经失败的舆情运行：串成「事件驱动排上的那条跑挂了」。 */
+  function failedNewsRun(repository: ReturnType<typeof createMarketAnalysisRepository>, group: EventGroup): string {
+    const snapshot = { id: 'mi-es-failed', schemaVersion: 1 as const, eventGroupId: group.id, asOf, dataCutoff: asOf,
+      profileId: 'crypto-market-analysis-v1' as const, facts: [], missingDomains: [], caveats: [], evidenceRefs: [],
+      sourceHealth: [], createdAt: asOf, policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1' as const }
+    const snapshotHash = buildAnalysisSnapshotHash(snapshot)
+    repository.appendSnapshot({ ...snapshot, snapshotHash })
+    const runId = 'mi-ar-failed'
+    createAnalysisRunService({ repository, now: () => asOf, idFactory: () => runId })
+      .enqueue({ analysisKind: 'market', eventGroupId: group.id, snapshotId: snapshot.id, snapshotHash,
+        analysisPhase: 'correction', triggerKey: 'signal.news-sentiment.strong-story', moduleId: 'news-sentiment' })
+    repository.updateRunStatus({ id: runId, status: 'failed', completedAt: asOf,
+      failureCode: 'analysis-missing-evidence', failureDetailCode: 'news-trigger-evidence-missing:excerpt-missing' })
+    return runId
+  }
+
+  it('失败行点「重新分析」真的新排一条运行，旧运行原样保留', async () => {
+    const fixture = setup()
+    const failedRunId = failedNewsRun(fixture.repository, fixture.group)
+    const before = fixture.repository.listRuns().length
+
+    await expect(fixture.request(fixture.group.id)).resolves.toEqual({ eventGroupId: fixture.group.id, queued: true })
+
+    const runs = fixture.repository.listRuns()
+    // 运行行是**冻结那一步**才建的（enqueue 先排冻结作业），所以这里看的是两件事：
+    // ① 旧运行原样还在、不覆盖历史；② 这次点击确实排了一次新的冻结。
+    expect(runs.length).toBe(before)
+    expect(runs.some(run => run.id === failedRunId && run.status === 'failed')).toBe(true)
+    expect(fixture.frozen).toHaveLength(1)
+    // 这次点击排的是读者手动那一次纠正，不是又走一遍新闻信号（去重键那条线不该被占用）。
+    expect(fixture.frozen).toHaveLength(1)
+    expect(fixture.frozen[0]).toMatchObject({ eventGroupId: fixture.group.id, triggerKey: 'manual.refresh', analysisPhase: 'correction' })
+  })
+
+  it('同一条新闻再排队一次不会因为「只分析一次」被拦掉：按组重跑不看故事去重', async () => {
+    // 去重是「自动那条路只跑一次」，读者显式重跑是另一条路；这里钉住它没有被去重挡住。
+    const fixture = setup()
+    failedNewsRun(fixture.repository, fixture.group)
+    await fixture.request(fixture.group.id)
+    await fixture.request(fixture.group.id)
+    expect(fixture.frozen).toHaveLength(2)
+  })
+})
+
+/** 重跑身份（用户 2026-12-09）：调用方点名被重跑的那一条 → 载荷带 retryOfRunId 且 attempt 递增。 */
+it('carries the retry origin and the next attempt when the caller names the run it re-runs', async () => {
+  const fixture = setup()
+  await fixture.request(fixture.group.id, 'manual.refresh', 'ust-rates', 'mi-ar-original')
+  expect(fixture.frozen[0]).toMatchObject({ retryOfRunId: 'mi-ar-original', attempt: 2 })
+  // 不点名就还是普通一次纠正（载荷里没有这两个键，运行行落 null/1）。
+  const plain = setup()
+  await plain.request(plain.group.id)
+  expect(plain.frozen[0]).not.toHaveProperty('retryOfRunId')
+  expect(plain.frozen[0]).not.toHaveProperty('attempt')
 })

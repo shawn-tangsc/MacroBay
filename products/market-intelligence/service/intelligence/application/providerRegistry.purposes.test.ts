@@ -31,7 +31,9 @@ describe('the derived panels match what the registry declared before purposes ex
     ['policy-path-market', ['dashboard']],
     ['fred-rates-liquidity', ['dashboard']],
     ['fred', []],
-    ['treasury-fiscal-data', []],
+    // 2026-12-13 `200bcdbfb` 点亮财政部每日报表（TGA 日频进资金面卡）：readiness 由 planned 转 live、
+    // purposes 加 dashboard。这是有意的可见变化，不是派生漂移。
+    ['treasury-fiscal-data', ['dashboard']],
     ['sec-rss', ['dashboard']],
     ['cftc-rss', []],
     ['binance-announcements', ['dashboard']],
@@ -40,6 +42,7 @@ describe('the derived panels match what the registry declared before purposes ex
     ['binance-square-news', []],
     ['binance-spot-market', []],
     ['binance-futures-positioning', ['dashboard']],
+    ['binance-futures-long-short-ratio', ['dashboard']],
     ['okx-latest-announcements', ['dashboard']],
     ['okx-api-announcements', []],
     ['coingecko-market', []],
@@ -51,6 +54,14 @@ describe('the derived panels match what the registry declared before purposes ex
     // （此前待接入期是 `[]`）。这一条是有意的可见变化，不是派生漂移。
     ['deribit-options', ['dashboard']],
     ['coindesk-rss', ['dashboard']],
+    // 2026-12-08：Cointelegraph 免费 RSS 接进新闻（#111）；purposes 与 CoinDesk 同档。
+    // 2026-12-08：#111 的六个免费 RSS，顺序与 provider 表一致。
+    ['thedefiant-rss', ['dashboard']],
+    ['cryptobriefing-rss', ['dashboard']],
+    ['panews-rss', ['dashboard']],
+    ['theblock-rss', ['dashboard']],
+    ['decrypt-rss', ['dashboard']],
+    ['cointelegraph-rss', ['dashboard']],
     ['ethereum-foundation-blog', []],
     ['cryptopanic', []],
     ['coinmarketcal', []],
@@ -61,6 +72,12 @@ describe('the derived panels match what the registry declared before purposes ex
     ['macro-calendar-0xrouter-financial-events', ['economic-calendar']],
     ['macro-calendar-0xrouter-central-bank-activities', ['economic-calendar']],
     ['0xrouter-aggregate-provider', ['dashboard']],
+    /* 2026-12-07：合约拥挤度两条，只进看板（只进图、不进六问快照），按需读、没有采集作业。 */
+    ['0xrouter-futures-long-short-ratio', ['dashboard']],
+    ['0xrouter-futures-liquidation-map', ['dashboard']],
+    ['0xrouter-futures-liquidation-flow', ['dashboard']],
+    ['0xrouter-futures-positioning-flows', ['dashboard']],
+    ['0xrouter-hyperliquid-whales', ['dashboard']],
     /* Narwhal 三条日历源已进注册表（另一条线），快照按它在 provider 顺序里的位置登记。 */
     ['macro-calendar-narwhal-economic-data', ['dashboard', 'economic-calendar']],
     ['macro-calendar-narwhal-financial-events', ['dashboard', 'economic-calendar']],

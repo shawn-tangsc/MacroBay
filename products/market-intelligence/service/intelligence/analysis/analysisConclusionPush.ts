@@ -3,6 +3,10 @@ import type { NotificationSubmitRequest } from '@platform/notifications/contract
 import type { AnalysisConclusionDirection } from '../../../contracts/marketAnalysisContracts'
 import type { TriggerOriginCategory } from '../../../contracts/analysisTriggerOrigin'
 import { analysisTriggerSourcePolicy } from './analysisTriggerSourcePolicy'
+// 额度判据（含观察期旁路）在 `analysisConclusionPushQuota`：那份文件只做这一件事。
+export { analysisConclusionPushesPhone } from './analysisConclusionPushQuota'
+import { composeNarrativePushBody, composePlanLines, type NarrativePushInput } from './analysisConclusionPushNarrativeBody'
+import { firstClause, firstSentenceEnd } from './analysisConclusionText'
 
 /**
  * AI 分析结论推送（N12）的**判定层**：只回答"这一条要不要推、推给谁、句子写成什么"。
@@ -31,13 +35,6 @@ export const analysisConclusionPushPolicy = Object.freeze({
    */
   dedupeKeyTemplate: 'analysis:{triggerKey}:{cutoff}',
   /**
-   * 同一个桶（原因码 + 事件）每天 1 条；模块每天 30 条；超出只进中心。
-   *
-   * 4 → 30 的依据（2026-12-01）：近 14 天已发布条数 17/9/8/10/15/4/6/10/9/7/3/1/1/16，
-   * 中位 8.5、峰值 17——现值 4 必然压掉真分析。**棘轮**：撞到 30 说明某个模块的闸在跑飞，
-   * 修闸，不许抬限。与 `product.manifest.ts` 那个 `dailyLimit` 同数，改一处另一处就漂。
-   */
-  /**
    * 同一个桶（原因码 + 事件组）每天 30 条——**与 `moduleDailyLimit` 同值**（A6，2026-12-02 签）。
    *
    * 2026-12-02 用户「手机一条自动推送都没收到」的根因就是这里：市场状态那条规则在同一天里
@@ -47,7 +44,21 @@ export const analysisConclusionPushPolicy = Object.freeze({
    *
    * **棘轮**：撞到 30 说明模块闸在跑飞（真发疯），修闸、不许抬限。
    */
+  /** 同一个桶（原因码 + 事件组）每天 30 条——**与 `moduleDailyLimit` 同值**（A6，2026-12-02 签）。
+   *
+   * 2026-12-02 用户「手机一条自动推送都没收到」的根因就是这里：市场状态那条规则在同一天里
+   * 反复触发、**共用同一个事件组**，桶只有一个，`1` 意味着当天第一条之后全都被收窄到中心。
+   * 每一次触发读的是**新快照**，按天并成一条等于把后面几条吞掉。
+   * 真正重复的仍由去重键 `analysis:{triggerKey}:{cutoff}` 挡住——同一触发键 + 同一截止时刻才是同一件事。
+   */
   perBucketDailyLimit: 30,
+  /**
+   * **观测**阈值：某条线一天推过这么多条就记一次「你该看一眼」（用户 2026-12-09 点头「只告警不拦截」）。
+   *
+   * 它与额度是两件事，**别把它当额度加回去**：撤掉的是频道的日额度，这条只负责在投递**之后**
+   * 记一笔（`mi.push.volume-anomaly`），不判断、不挡、不收窄任何一条推送。一天每模块最多记一条。
+   */
+  volumeAnomalyThreshold: 40,
   /**
    * 等提交结果的上限（生产者侧）。
    *
@@ -57,18 +68,6 @@ export const analysisConclusionPushPolicy = Object.freeze({
    * 不许把发布流程挂在通知上。超时**不代表没发**，只代表这次等不到回执。
    */
   notifyTimeoutMs: 15_000,
-  moduleDailyLimit: 30,
-  /**
-   * 正文上限（对**全文**生效）：中文 800 字、英文 1800 字符。
-   *
-   * 2026-12-02 用户「发到手机上的还是不全啊」推翻了「只给第一句」：
-   * **正文＝结论全文，按句末标点断成一行一句，最后一行是方向词**。
-   * 800／1800 只防模型失控（几千字推上手机），正常一条结论（一两百字、三五句）永远碰不到它。
-   *
-   * 沿革一句话：40/90 是「别塞一整段」，300/700 是「整句给全」，但它们都在拿**长度**管
-   * **内容取舍**——而读者要的是内容全、读得清；长度只该用来防跑飞。
-   */
-  maximumBodyLength: Object.freeze({ 'zh-CN': 800, 'en-US': 1800 }) as Readonly<Record<'zh-CN' | 'en-US', number>>,
   /**
    * 成品句子里的标题与理由：这条通知的正文是运行时拼的（结论句），所以标题/理由也随成品一起给。
    * 与通知文案表里那两行**同字**——表里那两行只服务没有成品的老记录，两处一起改。
@@ -82,19 +81,24 @@ export const analysisConclusionPushPolicy = Object.freeze({
   renderedCopy: Object.freeze({
     'zh-CN': {
       titleByCategory: Object.freeze({
-        marketStatus: '市场状态', keySentiment: '重点舆情', treasuryYield: '美债利率', fearGreed: '恐惧贪婪',
-        funds: '资金面', perpetualPosition: '永续持仓', ratePath: '利率路径', macroRelease: '宏观发布',
-        scheduledOpen: '定时盘口', readerRerun: '读者重跑', unknown: '来源未知'
+        marketStatus: '行情观察台', keySentiment: '重点舆情', treasuryYield: '美债利率', fearGreed: '恐惧贪婪',
+        // ETF 与资金面是两条线，标题也不许同名（2026-12-03）。
+        marketFlows: '市场资金流', funds: '资金面', dailyBriefing: '日报', perpetualPosition: '永续持仓', ratePath: '利率路径', macroRelease: '宏观发布', macroReading: '宏观解读', macroDaily: '每日宏观',
+        scheduledOpen: '开盘钟楼', readerRerun: '读者重跑', unknown: '来源未知'
       }) as Readonly<Record<TriggerOriginCategory, string>>,
-      reason: '你订阅了信号触发的分析结论提醒。'
+      separator: ' · ',
+      // 2026-12-13 用户：不要告诉读者他订阅了什么。平台要求成品句子三段齐（reason 空串会被
+      // `copy-missing` 拒收），所以这里只写一句「这条提醒从哪来」；中英与桌面文案表逐字相同，
+      // 由 `analysisConclusionReasonCopy.test.ts` 守着，任一处改了没跟上就红。
+      reason: '这条提醒来自你正在等的这次分析。'
     },
     'en-US': {
       titleByCategory: Object.freeze({
         marketStatus: 'Market state', keySentiment: 'Key sentiment', treasuryYield: 'Treasury yields', fearGreed: 'Fear and greed',
-        funds: 'Fund flows', perpetualPosition: 'Perpetual positions', ratePath: 'Rate path', macroRelease: 'Macro release',
-        scheduledOpen: 'Session open', readerRerun: 'Reader re-run', unknown: 'Unknown source'
+        marketFlows: 'Market flows', funds: 'Fund flows', dailyBriefing: 'Daily brief', perpetualPosition: 'Perpetual positions', ratePath: 'Rate path', macroRelease: 'Macro release', macroReading: 'Macro reading', macroDaily: 'Daily macro', scheduledOpen: 'Session open', readerRerun: 'Reader re-run', unknown: 'Unknown source'
       }) as Readonly<Record<TriggerOriginCategory, string>>,
-      reason: 'You subscribed to signal-triggered analysis conclusions.'
+      separator: ' · ',
+      reason: 'This notice comes from the analysis you were waiting for.'
     }
   }),
   /**
@@ -151,6 +155,17 @@ export const analysisConclusionPushPolicy = Object.freeze({
     'market-state-reading-flip',
     'market-state-no-match',
     /**
+     * 周档（每周一次的环境判断；用户 2026-12-13 放行需求稿 183 与技术方案 184）。
+     *
+     * 它与上面四条同为「达门槛」，区别只在触发来源是 cron 作业而不是信号：判定按**原因码**走，
+     * 所以漏登记的表现和那四条一模一样——分析照跑、账本正常、时间轴也对，**手机永远不响且不报错**
+     * （184 把这一条列为本方案第一风险，这个坑埋过两次）。守卫在 `analysisConclusionPush.test.ts`
+     * 的「周档真的进推送」那一条：删掉这一行，那条立刻红。
+     */
+    'market-state-weekly',
+    /** 每日兜底（2026-12-15 补登）：`schedule.macro.daily` 不判显著性，闸门为它写这个码。漏登记的表现与周档一字不差。 */
+    'macro-daily-fallback',
+    /**
      * 定时盘口三条（2026-12-01 纳入）。**名字是查出来的，不是猜的**：
      * `analysisSignificancePolicy.ts` 的 `sessionSlot{Asia,Europe,Us}` 与账本里写的就是这三个串。
      * 它们以前不在任何一张表里，所以盘口分析照跑、时间轴有帖子、手机永远不响。
@@ -170,6 +185,11 @@ export const analysisConclusionPushPolicy = Object.freeze({
    * 正向白名单，不读这张表。
    */
   excludedReasonCodes: [
+    {
+      code: 'escalated-body-missing',
+      reason: '正文没抓到、先交给深读去取的那一次：它是在补材料，不是这次出现了新结论；'
+        + '取回来的那条若真有量级，会由舆情自己的门槛码（`sentiment-story-strong`）再排一次并推送。'
+    },
     {
       code: 'manual-request',
       reason: '读者刚在界面上点的那一下：屏幕上已经有结果，再推一条手机是自说自话（手动发送另有入口）。'
@@ -232,61 +252,27 @@ export type AnalysisConclusionPushDecision = Readonly<{
   skipped?: 'same-direction' | 'quota-day' | 'quota-module' | 'no-direction'
 }>
 
-/**
- * 截到句末：只在句末标点之后结束。
- *
- * **一个句末标点都落在上限内时不许退回整段**（2026-12-01 的现场：第一句本身就超过 40 字，
- * 旧写法于是把几百字整段推上手机）。按 `intelligence-notification-catalog.md` 的口径：首句优先——
- * 退到**最近的分句边界**（逗号/分号/顿号/冒号）并加省略号；连分句边界都没有时，硬截到上限内再加
- * 省略号。省略号算在上限里，正文不会因此超长。
- */
-export function cutAtSentenceEnd(text: string, limit: number): Readonly<{ text: string; overLimit: boolean }> {
-  const trimmed = text.trim()
-  if (trimmed.length <= limit) return Object.freeze({ text: trimmed, overLimit: false })
-  const ENDS = /[。！？!?]|\.(?=\s|$)/g
-  let last = -1
-  for (const match of trimmed.matchAll(ENDS)) {
-    const end = (match.index ?? 0) + match[0].length
-    if (end > limit) break
-    last = end
-  }
-  if (last > 0) return Object.freeze({ text: trimmed.slice(0, last), overLimit: true })
-  // 首句比上限还长（或整段没有句末标点）：退到最近的分句边界，保留省略号表示被截断。
-  // 边界字符就是这几个：中文 `，；：、` 与英文 `, ; :`——它们都是「句子还没说完」的停顿，
-  // 切在这里读者知道后面还有；切在括号里面（「（本机 08:00，…」）会读成没闭合的半截，所以跳过
-  // **未闭合括号内**的边界。
-  const CLAUSES = /[，,；;、:：]/g
-  let lastClause = -1
-  for (const match of trimmed.matchAll(CLAUSES)) {
-    const end = (match.index ?? 0) + match[0].length
-    if (end > limit - 1) break
-    if (insideUnclosedBracket(trimmed, match.index ?? 0)) continue
-    lastClause = end
-  }
-  const keep = lastClause > 0 ? lastClause : Math.max(1, limit - 1)
-  return Object.freeze({ text: `${trimmed.slice(0, keep)}…`, overLimit: true })
+/** 盘口推送正文的预算（用户 2026-12-06）：整条合计 ≤300 字。**不截断**，超了只记诊断。 */
+export const sessionOpenPushBodyBudget = 300
+
+/** 推送里的百分比个数（盘口档只允许少量作点缀；≥3 视为读数清单）。 */
+export function percentCountOf(text: string): number {
+  return (text.match(/\d+(?:\.\d+)?%/gu) ?? []).length
 }
 
-/** 这个位置是否落在还没闭合的括号里（中文/英文括号与引号都算）。 */
-function insideUnclosedBracket(text: string, index: number): boolean {
-  const pairs: Readonly<Record<string, string>> = { '（': '）', '(': ')', '“': '”', '「': '」', '【': '】' }
-  const stack: string[] = []
-  for (const char of text.slice(0, index)) {
-    if (Object.hasOwn(pairs, char)) stack.push(pairs[char]!)
-    else if (char === '）' || char === ')' || char === '”' || char === '」' || char === '】') {
-      if (stack.at(-1) === char) stack.pop()
-    }
-  }
-  return stack.length > 0
+/** 两段动作的前缀（服务层同字副本，与文案表同字；守卫逐条对齐）。 */
+function sessionPlanCopy(language: AnalysisPushLanguage, key: 'suggested' | 'avoid'): string {
+  const copy = { 'zh-CN': { suggested: '建议：', avoid: '避免：' }, 'en-US': { suggested: 'Do: ', avoid: 'Avoid: ' } } as const
+  return copy[language][key]
 }
 
-/** 正文语言：含中日韩字符按中文算（40 字），否则按英文算（90 字符）。 */
+/** 正文语言：含中日韩字符按中文算，否则按英文算。只用来选方向词与排版。 */
 export function bodyLanguageOf(text: string): AnalysisPushLanguage {
   return /[\u3400-\u9fff]/.test(text) ? 'zh-CN' : 'en-US'
 }
 
 /**
- * 正文：一句结论 + 半句理由 + 末尾的方向词。
+ * 正文：一句结论 + 半句理由 + 末尾的方向词（四段记录则交给 `composeNarrativePushBody`）。
  *
  * 理由只取结论之后的半句——不另写句子，也不把三段正文塞进来。证据条数**不进正文**
  * （2026-12-01 用户的取舍：手机上只有来源、结论与方向有用），方向词由调用方传进来，
@@ -296,25 +282,42 @@ export function buildAnalysisConclusionBody(input: Readonly<{
   summary: string
   reason?: string
   direction: AnalysisConclusionDirection
-}>): Readonly<{ text: string; language: AnalysisPushLanguage; overLimit: boolean }> {
+  /** 盘口的两段动作（为空的那一行连标签一起省略）。 */
+  sessionPlan?: Readonly<{ avoid: string; suggested: string }>
+}> & NarrativePushInput): Readonly<{ text: string; language: AnalysisPushLanguage }> {
   const summary = input.summary.trim()
   const reason = (input.reason ?? '').trim()
   const half = reason.length === 0 ? '' : `，${firstClause(reason)}`
   const language = bodyLanguageOf(summary)
-  const limit = analysisConclusionPushPolicy.maximumBodyLength[language]
-  const combined = `${summary}${half}`
-
-  // 2026-12-02 用户「发到手机上的还是不全啊」：正文给**全文**，不再只给第一句。
-  // 上限（800／1800）只防模型失控，正常一条结论碰不到；撞上才退分句加省略号。
-  const overLimit = combined.length > limit
-  const body = overLimit ? cutAtSentenceEnd(combined, limit).text : combined
+  // 2026-12-02 用户：「AI 返回多少，就推多少，不做代码层面的压缩」。
+  // 正文＝校验通过的那段结论**逐字全文**（连理由那半句）：这里一个字符都不切、不加省略号。
+  // 长度只由提示词约束（写不下是提示词的事，不是推送代码的事）；下面只做**排版**——
+  // 按句末标点断成一行一句，末行放方向词。
+  const body = `${summary}${half}`
   // 一句一行：按句末标点切开（标点留在句尾）；英文方向词不成行、也不加方括号。
   const lines = splitConclusionLines(body)
   const term = directionTerm(input.direction, language)
   // 一句一行对**中英都成立**（产品经理 2026-12-02 A5：排版与语言无关）；
   // 只有方括号按语言分支——中文 `【偏空】`，英文不加括号但**仍独立成行**。
-  const text = [...lines, language === 'zh-CN' ? `【${term}】` : term].join('\n')
-  return Object.freeze({ text, language, overLimit })
+  // 盘口：两段动作跟着结论走，各占一行（读数留在详情，推送只给「做什么/别做什么」）。
+  // 两段动作：空的不印标签（用户 2026-12-08 真机：短版 `sessionPlan` 为空，推送印出两行空壳）。
+  const planLines = composePlanLines(input.sessionPlan, language)
+  const narrativeBody = composeNarrativePushBody({ language, term, narrativeSections: input.narrativeSections, trigger: input.trigger }) // 四段与时间轴同源
+  if (narrativeBody !== undefined) return Object.freeze({ text: narrativeBody, language })
+  // 方向不再进推送正文（用户 2026-12-13：polarity 只作内部标签，不进首行、殿行、推送、内容页）。
+  // 只删这一行，不拿别的元素顶替；`term` 仍给四段那一版用，别的版式一个字不动。
+  const text = [...lines, ...planLines].join('\n')
+  // 盘口档预算诊断：不截断（超长改提示词），只落一条留痕供事后核。
+  if (input.sessionPlan !== undefined) {
+    const length = [...text].length
+    const percents = percentCountOf(text)
+    if (length > sessionOpenPushBodyBudget || percents >= 3) {
+      console.log(JSON.stringify({
+        marker: 'MI_ANALYSIS_PUSH_BODY_LONG', length, budget: sessionOpenPushBodyBudget, percents
+      }))
+    }
+  }
+  return Object.freeze({ text, language })
 }
 
 /**
@@ -338,33 +341,11 @@ export function splitConclusionLines(text: string): readonly string[] {
 }
 
 /**
- * 这次的首句是否撞了**远界**（模型失控信号，签署 A4 第 986 行）。
- *
- * 与「首句 >60 字」是两件事、两个诊断码：>60 是写法偏长（去改提示词），>800/1800 是失控
- * （正文已经被兜底截断，要查模型）。合成一个码，看日志时就分不出该改提示词还是该查故障。
- */
-export function isRunawayFirstSentence(text: string): boolean {
-  const trimmed = text.trim()
-  const language = bodyLanguageOf(trimmed)
-  return trimmed.length > analysisConclusionPushPolicy.maximumBodyLength[language]
-}
-
-/**
  * 首句长度（到第一个句末标点为止；没有句末标点时是整段长度）。给调用方记一条诊断用——
  * 超过 60 字的提示是「模型没遵守写法约束」，不是拒收理由：正文照全给，诊断只用来事后核。
  */
 export function firstSentenceLengthOf(text: string): number {
   return firstSentenceEnd(text.trim()) ?? text.trim().length
-}
-
-/**
- * 正文末尾那一截：中文加【】（`… · 【信号冲突】`），英文不加（`… · Bullish`）。
- *
- * 产品经理 2026-12-01 签署 A3 明写了这条分支；「看起来不统一」不是理由改成两边一样。
- */
-function wrappedDirectionTerm(direction: AnalysisConclusionDirection, language: AnalysisPushLanguage): string {
-  const term = directionTerm(direction, language)
-  return language === 'zh-CN' ? `【${term}】` : term
 }
 
 /** 方向词：按正文语言取那一份；越档的值不许落到「震荡」，一律按「暂不判断」处理。 */
@@ -373,56 +354,78 @@ export function directionTerm(direction: AnalysisConclusionDirection, language: 
   return terms[direction] ?? terms.undecided
 }
 
+/**
+ * 推送标题开头的「徽记＋干支名」：**服务侧一份同字副本**（A7 附录 A 1019–1041）。
+ *
+ * 服务层拿不到渲染层文件，所以照 `renderedCopy` 的现成做法留副本；`analysisPosterBadges.ts`
+ * 与 `productText.triggerOrigin.zodiac` 是另外两份，三条守卫在 `analysisConclusionPush.test.ts`：
+ * 键集相等、emoji 逐枚相等、中文干支逐字相等、英文动物名逐字相等。任一处改而别处没跟上就红。
+ *
+ * 形状：`🐵 申猴 · 重点舆情`；英文只写动物名、不带干支：`🐵 Monkey · Key sentiment`。
+ */
+export const analysisConclusionPushBadges = Object.freeze({
+  'market-state': { emoji: '🐭', zodiac: Object.freeze({ 'zh-CN': '子鼠', 'en-US': 'Rat' }) },
+  'news-sentiment': { emoji: '🐵', zodiac: Object.freeze({ 'zh-CN': '申猴', 'en-US': 'Monkey' }) },
+  // 日历发布解读自 2026-12-10 起归丑牛（用户 2026-12 定）：推送头像跟着作者走，
+  // 署名与「回复这条推送落到谁」必须是同一只。
+  'macro-calendar': { emoji: '🐂', zodiac: Object.freeze({ 'zh-CN': '丑牛', 'en-US': 'Ox' }) },
+  // 并入资金面（未羊，用户 2026-12-05）：手机标题与时间轴同一枚头像。
+  'etf-flows': { emoji: '🐐', zodiac: Object.freeze({ 'zh-CN': '未羊', 'en-US': 'Goat' }) },
+  'open-interest': { emoji: '🐶', zodiac: Object.freeze({ 'zh-CN': '戌狗', 'en-US': 'Dog' }) },
+  capital: { emoji: '🐐', zodiac: Object.freeze({ 'zh-CN': '未羊', 'en-US': 'Goat' }) },
+  // 并入永续持仓（戌狗，用户 2026-12-05）。
+  'funding-rate': { emoji: '🐶', zodiac: Object.freeze({ 'zh-CN': '戌狗', 'en-US': 'Dog' }) },
+  'fear-greed': { emoji: '🐯', zodiac: Object.freeze({ 'zh-CN': '寅虎', 'en-US': 'Tiger' }) },
+  // 美债利率并入宏观发布（辰龙，用户 2026-12-03）；猪空出来给日报。
+  'ust-rates': { emoji: '🐉', zodiac: Object.freeze({ 'zh-CN': '辰龙', 'en-US': 'Dragon' }) },
+  /** 日报不是分析运行，但它也要在时间轴上有一枚徽记；头像是卯兔（用户 2026-12-05：卯时出报）。 */
+  dailyBriefing: { emoji: '🐰', zodiac: Object.freeze({ 'zh-CN': '卯兔', 'en-US': 'Rabbit' }) },
+  // 定时盘口改配酉鸡（用户 2026-12-05：鸡报晓＝报时）；午马空出。
+  scheduledOpen: { emoji: '🐔', zodiac: Object.freeze({ 'zh-CN': '酉鸡', 'en-US': 'Rooster' }) },
+  // 读者重跑不占生肖（用户 2026-12-05）：头像跟被重跑的那条走，这里显式登记为空。
+  readerRerun: { emoji: '', zodiac: Object.freeze({ 'zh-CN': '', 'en-US': '' }) },
+  // 未知来源**不配生肖**（用户 2026-12-03 22:49：「不存在给未知来源专门分配一个生肖的」）；
+  // 丑牛已归日历播报，而播报不进 AI 分析界面、不产生运行 —— 本表不占键，免得留一个挂不上的死键。
+  unknown: { emoji: '', zodiac: Object.freeze({ 'zh-CN': '', 'en-US': '' }) }
+} as const)
+
+export type AnalysisConclusionPushBadgeKey = keyof typeof analysisConclusionPushBadges
+
+/** 非模块三档：与渲染层 `analysisPosterNonModuleKeys` 同一份闭集。 */
+const PUSH_NON_MODULE_KEYS: ReadonlySet<string> = new Set(['scheduledOpen', 'readerRerun', 'unknown'])
+
+/**
+ * 这次运行该用哪一枚徽记：**先模块 id，再非模块分类，都不认就是来源未知**——
+ * 与渲染层 `analysisPosterBadgeKeyFor` 同一条判据（那边改这里没改，守卫会红）。
+ */
+export function analysisConclusionPushBadgeKeyOf(
+  input: Readonly<{ moduleId?: string | null; category: TriggerOriginCategory }>
+): AnalysisConclusionPushBadgeKey {
+  const moduleId = input.moduleId ?? undefined
+  if (moduleId !== undefined && Object.hasOwn(analysisConclusionPushBadges, moduleId)) {
+    return moduleId as AnalysisConclusionPushBadgeKey
+  }
+  if (PUSH_NON_MODULE_KEYS.has(input.category)) return input.category as AnalysisConclusionPushBadgeKey
+  return 'unknown'
+}
+
 /** 一条渲染后的文案：标题按来源分类取，正文照旧。 */
 function renderedCopyFor(
   language: AnalysisPushLanguage,
   category: TriggerOriginCategory,
+  badgeKey: AnalysisConclusionPushBadgeKey,
   body: string
-): Readonly<{ title: string; reason: string; body: string }> {
+): Readonly<{ title: string; reason: string; body: string; reasonKind?: 'internal' }> {
   const copy = analysisConclusionPushPolicy.renderedCopy[language]
-  return { title: copy.titleByCategory[category], reason: copy.reason, body }
+  const badge = analysisConclusionPushBadges[badgeKey]
+  // `🐵 申猴 · 重点舆情`；英文 `🐵 Monkey · Key sentiment`（不带干支，只用动物名）。
+  // 未知来源**不配生肖**（用户 2026-12-03）：没有 emoji/干支时只写来源名，不留「 · 来源未知」前面那截空白。
+  const mark = [badge.emoji, badge.zodiac[language]].filter(part => part.length > 0).join(' ')
+  const title = mark.length === 0 ? copy.titleByCategory[category] : `${mark}${copy.separator}${copy.titleByCategory[category]}`
+  // 用户 2026-12-14：手机末尾那句「你在等的分析」是噪音，素材 id 也不再挂在理由上（已挪到正文首行，
+  // 由产品侧拼装）。平台要求三段齐，所以不置空：固定句照交、标 `internal`，过校验、留档、不上屏。
+  return { title, reason: copy.reason, reasonKind: 'internal' as const, body }
 }
-
-/** 第一个句末标点之后的位置（与 `cutAtSentenceEnd` 的句末定义同一套字符）；没有句末返回 undefined。 */
-function firstSentenceEnd(text: string): number | undefined {
-  const ENDS = /[。！？!?]|\.(?=\s|$)/g
-  const match = ENDS.exec(text)
-  return match === null ? undefined : (match.index ?? 0) + match[0].length
-}
-
-function containsCjk(text: string): boolean {
-  return /[\u3400-\u9fff]/.test(text)
-}
-
-/** 理由只留前半句：第一个逗号/分号/句号之前的那一截；没有标点就整句（会被上面的长度再截）。 */
-function firstClause(text: string): string {
-  const match = /^[^，,；;。.!?！？]*/.exec(text)
-  const clause = (match?.[0] ?? '').trim()
-  return clause.length > 0 ? clause : text
-}
-
-/**
- * 这一条要不要推手机。**达门槛就推**（用户 2026-12-01：每一次发布都要自动推手机）。
- *
- * 2026-12-01 之前这里有第二档「同向只进中心」：信号方向与结论方向相同、且结论没引用信号没带的
- * 事实时，把这次提交收窄到 `center`。后果是市场状态与舆情这两条信号线在方向一致时手机永远不响
- * ——和「每次都推」直接冲突，产品经理 2026-12-01 签字去掉。
- *
- * **配额收窄保留**：同一个桶每天 1 条、模块每天 30 条，用尽时仍然只进中心。那条不是偏好，
- * 是防跑飞的闸：撞到上限说明某个模块的闸在跑飞，修闸、不许抬限。
- */
-export function analysisConclusionPushesPhone(input: Readonly<{
-  sentToday: Readonly<{ byBucket: number; module: number }>
-}>): Readonly<{ phone: boolean; centerOnly: boolean; reason?: 'quota-trigger-key' | 'quota-module' }> {
-  if (input.sentToday.byBucket >= analysisConclusionPushPolicy.perBucketDailyLimit) {
-    return Object.freeze({ phone: false, centerOnly: true, reason: 'quota-trigger-key' })
-  }
-  if (input.sentToday.module >= analysisConclusionPushPolicy.moduleDailyLimit) {
-    return Object.freeze({ phone: false, centerOnly: true, reason: 'quota-module' })
-  }
-  return Object.freeze({ phone: true, centerOnly: false })
-}
-
 /**
  * 一条结论 → 一次提交通知。**自动推送与手动发送共用这一个构造器**。
  *
@@ -442,20 +445,50 @@ export function buildAnalysisConclusionRequest(input: Readonly<{
    * ——「来源未知」是一个诚实的答案，「猜一个」不是。
    */
   originCategory?: TriggerOriginCategory
+  /** 盘口的两段动作：推送正文里各占一行（空的不印标签）。 */
+  sessionPlan?: Readonly<{ avoid: string; suggested: string }>
+  /** 正文四段（与时间轴同源）；给了就用它，不再拼「结论 + 建议/避免」。 */
+  narrativeSections?: readonly string[]
+  /** 读数触发时最前面那句「刚刚触发」的依据。 */
+  trigger?: Readonly<{
+    ruleId: string
+    dataDay?: string
+    readings: readonly Readonly<{ key: string; value: number }>[]
+    revision?: Readonly<{ key: string; previous: number; current: number }>
+    retry?: boolean
+  }>
+  /** 这次运行的模块 id（`AnalysisRun.moduleId`）：标题的徽记与干支名按它取。 */
+  originModuleId?: string | null
   /** 去重键的第一分量：这一跑的触发键（手动发送是 `manual:<事件组>`）。 */
   triggerKey: string
   /** 去重键 `analysis:{triggerKey}:{cutoff}` 的第二个分量；手动发送是 `${截止时刻}:${点击时刻}`。 */
   cutoff: string
   occurredAt: string
   centerOnly: boolean
+  /**
+   * 正文**按语言给好**（舆情解读的五段模板渲的那一份）。给了就原样用，不再走 `summary`。
+   *
+   * 五段模板是唯一实现：这里再拼一次，就是「提示词写一套、推送印一套」那种第二份文案。
+   */
+  bodyByLanguage?: Readonly<Record<'zh-CN' | 'en-US', string>>
 }>): Omit<NotificationSubmitRequest, 'eventTypeId'> {
-  const body = buildAnalysisConclusionBody({ summary: input.summary, direction: input.direction })
+  const body = buildAnalysisConclusionBody({
+    summary: input.summary, direction: input.direction,
+    ...(input.sessionPlan === undefined ? {} : { sessionPlan: input.sessionPlan }),
+    ...(input.narrativeSections === undefined ? {} : { narrativeSections: input.narrativeSections }),
+    ...(input.trigger === undefined ? {} : { trigger: input.trigger })
+  })
+  const bodyIn = (language: 'zh-CN' | 'en-US'): string => input.bodyByLanguage?.[language] ?? body.text
+  const badgeKey = analysisConclusionPushBadgeKeyOf({
+    moduleId: input.originModuleId ?? undefined,
+    category: input.originCategory ?? 'unknown'
+  })
   return {
     dedupeVars: { builder: 'template', vars: { triggerKey: input.triggerKey, cutoff: input.cutoff } },
     ...(input.centerOnly ? { narrowedDisruptionLevels: ['center'] as const } : {}),
     rendered: {
-      'zh-CN': renderedCopyFor('zh-CN', input.originCategory ?? 'unknown', body.text),
-      'en-US': renderedCopyFor('en-US', input.originCategory ?? 'unknown', body.text)
+      'zh-CN': renderedCopyFor('zh-CN', input.originCategory ?? 'unknown', badgeKey, bodyIn('zh-CN')),
+      'en-US': renderedCopyFor('en-US', input.originCategory ?? 'unknown', badgeKey, bodyIn('en-US'))
     },
     actions: [],
     occurredAt: input.occurredAt

@@ -43,7 +43,8 @@ export function createCalendarReleaseAnalysisEnqueue(deps: Readonly<{
       values: {
         dueOffsetMinutes: calendarReleaseAnalysisDueOffsetMinutesByPhase[input.phase],
         // 判定时的门槛（数字）原样带下去：显示「超过 0.2pp」时不许去读今天的常量。
-        ...(input.triggerBasis ?? {})
+        // 信号 `values` 只收数字；测度键是字符串，留在待跑行那一边（账本不承载它）。
+        ...(input.triggerBasis === undefined ? {} : numericBasisOf(input.triggerBasis))
       },
       dedupeKey,
       readiness: 'available',
@@ -53,7 +54,13 @@ export function createCalendarReleaseAnalysisEnqueue(deps: Readonly<{
     // 事件键随请求走：运行行靠它记住「分析的是哪一场」，校验据此要那三条读数。
     const eventKey = eventKeyOfReleaseKey(input.releaseKey)
     return toEnqueueOutcome(await deps.requestAnalysis({
-      signals: withRuleWindow([signal], 1), groupType: 'macro', ...(eventKey === undefined ? {} : { eventKey })
+      signals: withRuleWindow([signal], 1), groupType: 'macro',
+      ...(eventKey === undefined ? {} : { eventKey }),
+      /**
+       * 被额度拒过、还在窗口内的这一行要能再交一次：额度是临时原因，下一拍可能就回来了。
+       * 只把**这一次被拒的那个码**加进允许重试集合——不在这里放宽全局重试策略。
+       */
+      ...(input.refusedReason === undefined ? {} : { retryRefusedReasons: [input.refusedReason] })
     }))
   }
 }
@@ -63,4 +70,13 @@ function toEnqueueOutcome(outcome: SignalAnalysisOutcome): CalendarReleaseAnalys
   if (outcome.state === 'duplicate') return 'duplicate'
   if (outcome.state === 'in-flight') return 'in-flight'
   return 'queued'
+}
+
+/** 只把数字那部分带进信号；`measureMetricKey` 留在待跑行（`values` 的数字闭集不接受字符串）。 */
+function numericBasisOf(basis: Readonly<Record<string, number | string | undefined>>): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const [key, value] of Object.entries(basis)) {
+    if (typeof value === 'number' && Number.isFinite(value)) out[key] = value
+  }
+  return out
 }

@@ -4,6 +4,9 @@ import type { IntelligenceModule } from '../intelligenceModule'
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 
 import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../../../contracts/intelligencePublicQueryMethods'
+import { registerFuturesCrowdingQueryIpc } from './futuresCrowdingQueryIpc'
+import { registerCockpitExtrasQueryIpc, registerCockpitQueryIpc } from './cockpitQueryIpc'
+import { getModulePlatformHooks } from '../intelligenceModuleEnvironment'
 import type {
   EvidenceExcerptQueryInput,
   FundingRateDayCloses,
@@ -18,8 +21,10 @@ import type {
   OptionSkewDirection,
   SentimentOptionsCardQueryInput,
   SentimentOptionsCardResult,
+  VixCardSection,
   MarketIntelligenceTimeBoundQueryInput
 } from '../../../contracts/intelligenceQueryContracts'
+import { DAY_LABEL_PATTERN, isExactDataRecord, sentimentOptionsCardResult, sentimentOptionsCardUnavailable } from './sentimentOptionsCardSanitizer'
 import {
   fearGreedSnapshotPolicy as snapshotPolicy,
   fundingRateHistoryPolicy,
@@ -49,7 +54,7 @@ import {
   type OpenInterestWindow
 } from '../../../contracts/openInterestHistory'
 
-const PRODUCT_ID = 'market-intelligence'
+export const PRODUCT_ID = 'market-intelligence'
 
 function asTimeBoundInput(input: unknown): MarketIntelligenceTimeBoundQueryInput {
   const value = (input ?? {}) as MarketIntelligenceTimeBoundQueryInput
@@ -129,6 +134,14 @@ export function registerIntelligencePublicQueryIpc(
     } catch { return fundingRateHistoryUnavailable() }
   })
 
+  // 驾驶舱读数（2026-12-08）：一个页面一次读；读口由模块装配，未接线时如实回 unavailable。
+  registerCockpitExtrasQueryIpc(register, () => publicQueryService().queryCockpitExtras); registerCockpitQueryIpc(register, () => publicQueryService().queryCockpitReadings,
+    (failure) => getModulePlatformHooks()?.log?.('warn', 'MI_COCKPIT_READ_FAILED', failure))
+  registerFuturesCrowdingQueryIpc(register, publicQueryService, (failure) => {
+    // 落盘日志（app.log）：handler 的失败也要进日志，不能只在终端里。
+    getModulePlatformHooks()?.log?.('warn', 'MI_FUTURES_CROWDING_READ_FAILED', failure)
+  })
+
   register(PRODUCT_ID, INTELLIGENCE_PUBLIC_QUERY_METHODS.queryOpenInterestHistory, async (payload) => {
     try {
       const input = asOpenInterestHistoryInput(payload)
@@ -172,9 +185,22 @@ export function registerIntelligencePublicQueryIpc(
   register(PRODUCT_ID, INTELLIGENCE_PUBLIC_QUERY_METHODS.queryCapitalConditionsSnapshot, async (payload) => {
     try {
       const input = asCapitalConditionsSnapshotInput(payload)
-      if (!input) return capitalConditionsUnavailable()
-      return capitalConditionsResult(await publicQueryService().queryCapitalConditionsSnapshot(input), input)
-    } catch {
+      if (!input) {
+        logCapitalRead({ stage: 'bad-payload' })
+        return capitalConditionsUnavailable()
+      }
+      const result = capitalConditionsResult(await publicQueryService().queryCapitalConditionsSnapshot(input), input)
+      // 读不到时留一行（app.log）：2026-12-14 真机整卡「暂时读不到」而库里数据健康，链条上却没有
+      // 任何一行能说明是哪一层拒的。这行只写 asOf / 终态 / 原因码，不带读数正文、不带密钥。
+      if (result.state !== 'available') {
+        logCapitalRead({
+          asOf: input.asOf, state: result.state,
+          ...('failureCode' in result ? { failureCode: result.failureCode } : {})
+        })
+      }
+      return result
+    } catch (error) {
+      logCapitalRead({ stage: 'threw', reason: error instanceof Error ? error.message : String(error) })
       return capitalConditionsUnavailable()
     }
   })
@@ -251,13 +277,24 @@ function fundingHistoryRows(value: unknown, asOf: string): readonly { observedAt
     ? value.map((row) => ({ observedAt: row.observedAt as string, ratePercent: row.ratePercent as number })) : undefined
 }
 
+/** 资金面读数「没读到」的诊断行：只记判定的事实，不记读数、不记密钥。 */
+function logCapitalRead(fields: Readonly<{ asOf?: string; state?: string; failureCode?: string; stage?: string; reason?: string }>): void {
+  getModulePlatformHooks()?.log?.('warn', 'MI_CAPITAL_READ_UNAVAILABLE', fields)
+}
+
 function asCapitalConditionsSnapshotInput(value: unknown): CapitalConditionsSnapshotQueryInput | undefined {
   return isExactDataRecord(value, ['asOf']) && isCanonicalCapitalConditionsSnapshotTime(value.asOf) ? { asOf: value.asOf } : undefined
 }
 
 function capitalConditionsResult(value: unknown, input: CapitalConditionsSnapshotQueryInput): CapitalConditionsSnapshotResult {
-  if (isExactDataRecord(value, ['state', 'asOf']) && value.state === 'empty' && value.asOf === input.asOf) return { state: 'empty', asOf: input.asOf }
-  if (isExactDataRecord(value, ['state', 'failureCode']) && value.state === 'unavailable' && value.failureCode === capitalConditionsSnapshotPolicy.unavailableFailureCode) return capitalConditionsUnavailable()
+  /**
+   * `empty` / `unavailable` 这两支从 2026-12-13 起可能**多带一个 `etf`**：资金面那半没答上时，
+   * ETF 自己的投影照样回来（服务层要用它给脉搏行状态）。但这条 IPC 的输出形状**不许变**：
+   * 渲染层客户端与卡片模型各自还有一份「键必须正好这几个」的白名单，多一个键就把整张卡判成读不到。
+   * 所以这里认它、然后**按老形状发出去**——投影只走服务层，不上线。
+   */
+  if (isCapitalResultRecord(value, ['state', 'asOf']) && value.state === 'empty' && value.asOf === input.asOf) return { state: 'empty', asOf: input.asOf }
+  if (isCapitalResultRecord(value, ['state', 'failureCode']) && value.state === 'unavailable' && value.failureCode === capitalConditionsSnapshotPolicy.unavailableFailureCode) return capitalConditionsUnavailable()
   if (isCapitalAvailableRecord(value) && value.state === 'available' && value.asOf === input.asOf &&
     (isExactDataRecord(value.etf, ['state']) && value.etf.state === 'unavailable' || isVisibleEtfPublicSnapshot(value.etf, input.asOf)) &&
     isStablecoinCoreRecord(value.coreStablecoins, input.asOf) &&
@@ -279,6 +316,16 @@ function capitalConditionsResult(value: unknown, input: CapitalConditionsSnapsho
     return isWithinCapitalConditionsSnapshotDtoBudget(result) ? result : capitalConditionsUnavailable()
   }
   return capitalConditionsUnavailable()
+}
+
+/** `state` 那两支的记录：基准键必须齐、只允许再多一个可选的 `etf`。 */
+function isCapitalResultRecord(value: unknown, base: readonly string[]): value is Record<string, unknown> {
+  if (!value || typeof value !== 'object') return false
+  const fields = Object.getOwnPropertyNames(value)
+  return fields.length >= base.length && fields.length <= base.length + 1 &&
+    base.every((field) => fields.includes(field)) &&
+    fields.every((field) => base.includes(field) || field === 'etf') &&
+    isExactDataRecord(value, fields)
 }
 
 function isCapitalAvailableRecord(value: unknown): value is Record<string, unknown> {
@@ -309,8 +356,6 @@ function isStablecoinCoreRecord(value: unknown, asOf: string): value is Record<s
   return fields.every((field) => required.includes(field) || optional.includes(field))
 }
 
-const DAY_LABEL_PATTERN = /^\d{4}-\d{2}-\d{2}$/
-
 function asSentimentOptionsCardInput(value: unknown): SentimentOptionsCardQueryInput | undefined {
   if (!isExactDataRecord(value, ['asOf', 'timeZone', 'windowDays'])) return undefined
   if (!isCanonicalFearGreedSnapshotTime(value.asOf)) return undefined
@@ -324,153 +369,6 @@ function asSentimentOptionsCardInput(value: unknown): SentimentOptionsCardQueryI
  * day labels and a section that does not match the requested input all fail closed to two
  * `unavailable` sections. Nothing from the payload is forwarded by reference.
  */
-function sentimentOptionsCardResult(value: unknown, input: SentimentOptionsCardQueryInput): SentimentOptionsCardResult {
-  const fallback = sentimentOptionsCardUnavailable(input)
-  if (!isExactDataRecord(value, ['asOf', 'windowDays', 'timeZone', 'fearGreed', 'optionSkew'])) return fallback
-  if (value.asOf !== input.asOf || value.timeZone !== input.timeZone || value.windowDays !== input.windowDays) return fallback
-  const fearGreed = fearGreedSection(value.fearGreed, input)
-  const optionSkew = optionSkewSection(value.optionSkew, input)
-  if (!fearGreed || !optionSkew) return fallback
-  return { asOf: input.asOf, windowDays: input.windowDays, timeZone: input.timeZone, fearGreed, optionSkew }
-}
-
-function fearGreedSection(value: unknown, input: SentimentOptionsCardQueryInput): FearGreedCardSection | undefined {
-  if (isExactDataRecord(value, ['state', 'failureCode'])) {
-    return value.state === 'unavailable' && value.failureCode === snapshotPolicy.unavailableFailureCode
-      ? { state: 'unavailable', failureCode: snapshotPolicy.unavailableFailureCode }
-      : undefined
-  }
-  if (isExactDataRecord(value, ['state']) && value.state === 'empty') return { state: 'empty' }
-  const required = ['state', 'score', 'bucket', 'observedAt', 'latestDay', 'daysAgo', 'stale', 'seriesStart', 'points']
-  const withPercentile = isExactDataRecord(value, [...required, 'percentile'])
-  if (!withPercentile && !isExactDataRecord(value, required)) return undefined
-  if (value.state !== 'available' || !isFearGreedSnapshotScore(value.score)) return undefined
-  const bucket = resolveFearGreedSnapshotBucket(value.score)
-  if (!bucket || value.bucket !== bucket) return undefined
-  if (!isCanonicalFearGreedSnapshotTime(value.observedAt) || value.observedAt > input.asOf) return undefined
-  if (typeof value.latestDay !== 'string' || !DAY_LABEL_PATTERN.test(value.latestDay)) return undefined
-  if (!Number.isSafeInteger(value.daysAgo) || (value.daysAgo as number) < 0) return undefined
-  if (typeof value.stale !== 'boolean') return undefined
-  if (typeof value.seriesStart !== 'string' || !DAY_LABEL_PATTERN.test(value.seriesStart)) return undefined
-  if (!Array.isArray(value.points)) return undefined
-  const points: Array<{ day: string; observedAt: string; score: number; bucket: typeof bucket }> = []
-  for (const point of value.points) {
-    if (!isExactDataRecord(point, ['day', 'observedAt', 'score', 'bucket'])) return undefined
-    if (typeof point.day !== 'string' || !DAY_LABEL_PATTERN.test(point.day)) return undefined
-    if (!isCanonicalFearGreedSnapshotTime(point.observedAt) || point.observedAt > input.asOf) return undefined
-    if (!isFearGreedSnapshotScore(point.score)) return undefined
-    const pointBucket = resolveFearGreedSnapshotBucket(point.score)
-    if (!pointBucket || point.bucket !== pointBucket) return undefined
-    points.push({ day: point.day, observedAt: point.observedAt, score: point.score, bucket: pointBucket })
-  }
-  let percentile: { value: number; basisDays: number; from: string; to: string } | undefined
-  if (withPercentile) {
-    const candidate = value.percentile
-    if (!isExactDataRecord(candidate, ['value', 'basisDays', 'from', 'to'])) return undefined
-    if (!Number.isSafeInteger(candidate.value) || (candidate.value as number) < 0 || (candidate.value as number) > 100) return undefined
-    if (!Number.isSafeInteger(candidate.basisDays) || (candidate.basisDays as number) < 300) return undefined
-    if (typeof candidate.from !== 'string' || !DAY_LABEL_PATTERN.test(candidate.from)) return undefined
-    if (typeof candidate.to !== 'string' || !DAY_LABEL_PATTERN.test(candidate.to)) return undefined
-    percentile = { value: candidate.value as number, basisDays: candidate.basisDays as number, from: candidate.from, to: candidate.to }
-  }
-  return {
-    state: 'available', score: value.score, bucket, observedAt: value.observedAt,
-    latestDay: value.latestDay, daysAgo: value.daysAgo as number, stale: value.stale,
-    seriesStart: value.seriesStart, points, ...(percentile === undefined ? {} : { percentile })
-  }
-}
-
-function optionSkewSection(value: unknown, input: SentimentOptionsCardQueryInput): OptionSkewCardSection | undefined {
-  if (isExactDataRecord(value, ['state', 'failureCode', 'cause'])) {
-    if (value.state !== 'unavailable') return undefined
-    if (value.failureCode !== 'option-skew-collect-unavailable') return undefined
-    if (value.cause !== 'connection-unavailable' && value.cause !== 'upstream-http-error') return undefined
-    return { state: 'unavailable', failureCode: 'option-skew-collect-unavailable', cause: value.cause }
-  }
-  if (isExactDataRecord(value, ['state', 'failureCode'])) {
-    return value.state === 'unavailable' && value.failureCode === 'option-skew-query-unavailable'
-      ? { state: 'unavailable', failureCode: 'option-skew-query-unavailable' }
-      : undefined
-  }
-  if (isExactDataRecord(value, ['state']) && value.state === 'empty') return { state: 'empty' }
-  // 源还没接入（readiness planned/pending）是第三种「没有读数」，不是坏数据：漏了这一支，
-  // 整卡会被判成回退两段 unavailable，读者看到的是「读取失败」。
-  if (isExactDataRecord(value, ['state']) && value.state === 'not-connected') return { state: 'not-connected' }
-  if (!isExactDataRecord(value, ['state', 'latest', 'direction', 'observedAt', 'latestDay', 'daysAgo', 'stale', 'seriesStart', 'points'])) return undefined
-  if (value.state !== 'available') return undefined
-  if (!isExactDataRecord(value.latest, ['riskReversal', 'observedAt', 'tenorDays', 'putIv25', 'callIv25', 'expiries'])) return undefined
-  const latest = value.latest
-  if (typeof latest.riskReversal !== 'number' || !Number.isFinite(latest.riskReversal)) return undefined
-  if (typeof latest.putIv25 !== 'number' || !Number.isFinite(latest.putIv25)) return undefined
-  if (typeof latest.callIv25 !== 'number' || !Number.isFinite(latest.callIv25)) return undefined
-  if (latest.tenorDays !== 30) return undefined
-  if (!Array.isArray(latest.expiries) || latest.expiries.length !== 2 || !latest.expiries.every((entry) => typeof entry === 'string')) return undefined
-  if (!isCanonicalFearGreedSnapshotTime(latest.observedAt) || latest.observedAt > input.asOf) return undefined
-  const direction = skewDirection(value.direction)
-  if (!direction) return undefined
-  if (!isCanonicalFearGreedSnapshotTime(value.observedAt) || value.observedAt > input.asOf) return undefined
-  if (typeof value.latestDay !== 'string' || !DAY_LABEL_PATTERN.test(value.latestDay)) return undefined
-  if (!Number.isSafeInteger(value.daysAgo) || (value.daysAgo as number) < 0) return undefined
-  if (typeof value.stale !== 'boolean') return undefined
-  if (typeof value.seriesStart !== 'string' || !DAY_LABEL_PATTERN.test(value.seriesStart)) return undefined
-  if (!Array.isArray(value.points)) return undefined
-  const points: Array<{ day: string; observedAt: string; riskReversal: number }> = []
-  for (const point of value.points) {
-    if (!isExactDataRecord(point, ['day', 'observedAt', 'riskReversal'])) return undefined
-    if (typeof point.day !== 'string' || !DAY_LABEL_PATTERN.test(point.day)) return undefined
-    if (!isCanonicalFearGreedSnapshotTime(point.observedAt) || point.observedAt > input.asOf) return undefined
-    if (typeof point.riskReversal !== 'number' || !Number.isFinite(point.riskReversal)) return undefined
-    points.push({ day: point.day, observedAt: point.observedAt, riskReversal: point.riskReversal })
-  }
-  return {
-    state: 'available',
-    latest: {
-      riskReversal: latest.riskReversal, observedAt: latest.observedAt, tenorDays: 30,
-      putIv25: latest.putIv25, callIv25: latest.callIv25, expiries: [latest.expiries[0] as string, latest.expiries[1] as string]
-    },
-    direction, observedAt: value.observedAt, latestDay: value.latestDay, daysAgo: value.daysAgo as number,
-    stale: value.stale, seriesStart: value.seriesStart, points
-  }
-}
-
-function skewDirection(value: unknown): OptionSkewDirection | undefined {
-  if (isExactDataRecord(value, ['kind'])) {
-    return value.kind === 'steeper' || value.kind === 'flatter' || value.kind === 'flat' ? { kind: value.kind } : undefined
-  }
-  if (isExactDataRecord(value, ['kind', 'reason'])) {
-    if (value.kind !== 'unknown') return undefined
-    return value.reason === 'insufficient' || value.reason === 'stale' || value.reason === 'discontinuous'
-      ? { kind: 'unknown', reason: value.reason }
-      : undefined
-  }
-  return undefined
-}
-
-function sentimentOptionsCardUnavailable(input: unknown): SentimentOptionsCardResult {
-  const record = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>
-  const windowDays = record.windowDays === 90 ? 90 : 30
-  return {
-    asOf: typeof record.asOf === 'string' ? record.asOf : '1970-01-01T00:00:00.000Z',
-    windowDays,
-    timeZone: typeof record.timeZone === 'string' ? record.timeZone : 'UTC',
-    fearGreed: { state: 'unavailable', failureCode: snapshotPolicy.unavailableFailureCode },
-    optionSkew: { state: 'unavailable', failureCode: 'option-skew-query-unavailable' }
-  }
-}
-
-function isExactDataRecord(value: unknown, fields: readonly string[]): value is Record<string, unknown> {
-  try {
-    if (!value || typeof value !== 'object' || Array.isArray(value) || Object.getPrototypeOf(value) !== Object.prototype || Object.getOwnPropertySymbols(value).length > 0) return false
-    const names = Object.getOwnPropertyNames(value)
-    return names.length === fields.length && fields.every((field) => {
-      const descriptor = Object.getOwnPropertyDescriptor(value, field)
-      return descriptor?.enumerable === true && 'value' in descriptor
-    })
-  } catch {
-    return false
-  }
-}
-
 function snapshotUnavailable(): Extract<FearGreedSnapshotResult, { state: 'unavailable' }> {
   return { state: 'unavailable', failureCode: snapshotPolicy.unavailableFailureCode }
 }
@@ -486,3 +384,4 @@ function fundingRateHistoryUnavailable(): Extract<FundingRateHistoryResult, { st
 function capitalConditionsUnavailable(): Extract<CapitalConditionsSnapshotResult, { state: 'unavailable' }> {
   return { state: 'unavailable', failureCode: capitalConditionsSnapshotPolicy.unavailableFailureCode }
 }
+

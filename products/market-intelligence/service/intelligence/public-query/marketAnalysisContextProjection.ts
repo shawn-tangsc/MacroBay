@@ -1,7 +1,12 @@
-import { computeEtfCumulativeFlow, etfFlowPolicy } from '../../../contracts/etfFlows'
+import { computeEtfCumulativeFlow } from '../../../contracts/etfFlows'
 import type { MarketDivergenceResult } from '../../../contracts/marketDivergence'
 import type { OpenInterestHistoryResult } from '../../../contracts/openInterestHistory'
 import { resolvePositioningState } from '../../../contracts/openInterestPositioning'
+import { longShortRatioPolicy, type LongShortRatioResult, type LongShortRatioSeriesId } from '../../../contracts/longShortRatio'
+import type { FootprintDensityResult } from '../../../contracts/footprintDensity'
+import {
+  FUTURES_CROWDING_FACT_METRICS, footprintDistancePercent, type FuturesCrowdingSnapshotData
+} from '../../../contracts/futuresCrowdingFacts'
 
 import {
   MARKET_ANALYSIS_CONTRACT_POLICY,
@@ -89,6 +94,18 @@ export function normalizeContextMaxFacts(value: number | undefined): number | un
  */
 export const analysisRowsPerAsset = 5
 
+/**
+ * 分析快照要的累计窗口：3 日看突变（ETF 这条腿的加速度），5 日 / 20 日看趋势。
+ *
+ * **故意不与面板共用** `etfFlowPolicy.cumulativeWindows`（`[5, 20]`）。面板多一格是读者可见变化，
+ * 要走产品与界面点头；模型多一条事实不是。两个数字各取一个名字，理由同 `analysisRowsPerAsset`：
+ * 「面板怎么画」不许悄悄改写「模型读到什么」。
+ *
+ * 三个窗口都走契约层同一条求和（`computeEtfCumulativeFlow`）：尾部必须连续美股交易日，凑不齐就
+ * `complete: false`，这里不发这条事实——短窗顶长窗是另一个数穿了同一个名字。
+ */
+export const analysisEtfCumulativeWindows = Object.freeze([3, 5, 20] as const)
+
 function projectEtfDailyFlows(asset: { asset: 'BTC' | 'ETH'; rows: readonly Readonly<{ tradingDate: string; netFlowUsd: number; observedAt: string }>[] }, sourceId: string, asOf: string, facts: AgentFact[]): number {
   const rows = asset.rows.slice(-analysisRowsPerAsset)
   for (const row of rows) facts.push(fact('capital', asset.asset, 'etf-net-flow-usd', row.netFlowUsd, 'USD', sourceId, row.observedAt, asOf, 'comparable', row.tradingDate))
@@ -104,7 +121,7 @@ function projectEtfDailyFlows(asset: { asset: 'BTC' | 'ETH'; rows: readonly Read
  * the model is not asked to notice that `coveredDays` fell short.
  */
 function projectEtfCumulativeFlows(asset: { asset: 'BTC' | 'ETH'; rows: readonly Readonly<{ tradingDate: string; netFlowUsd: number; observedAt: string }>[] }, sourceId: string, asOf: string, facts: AgentFact[]): number {
-  const windows = computeEtfCumulativeFlow(asset.rows, etfFlowPolicy.cumulativeWindows)
+  const windows = computeEtfCumulativeFlow(asset.rows, analysisEtfCumulativeWindows)
   const newest = asset.rows.at(-1)
   if (!windows || !newest) return 0
   let projected = 0
@@ -172,6 +189,8 @@ export function projectMacroCalendar(
   input: Readonly<{
     official: MacroEconomicCalendarMonthResult | undefined
     provider: MacroCalendarProviderObservationSet | undefined
+    /** 标题按读者语言选（缺省中文：产品默认界面语言）。 */
+    titleLocale?: 'zh-CN' | 'en-US'
   }>,
   asOf: string,
   facts: AgentFact[],
@@ -186,7 +205,10 @@ export function projectMacroCalendar(
   // 官方日历查询缺失不再等于「日历不可用」：标准表把官方与市场写在一起，官方行经同一个月查询
   // 进来。只有两路都没有事件时才报这条缺口，否则每次分析都会挂一条假的「不可用」。
   if (!officialEvents && providerEvents.length === 0) caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.macroCalendarUnavailable)
-  const events: readonly MacroCalendarProviderObservation[] = [...(officialEvents ?? []), ...providerEvents]
+  const events: readonly MacroCalendarProviderObservation[] = dedupeEventLanguages(
+    [...(officialEvents ?? []), ...providerEvents],
+    input.titleLocale ?? 'zh-CN'
+  )
   if (events.length === 0) {
     // 读成功但为空 = 空；一次都没读成 = 不可用。两者不许合并。
     const readable = officialEvents !== undefined || input.provider?.readState === 'available'
@@ -233,6 +255,8 @@ export function projectMacroCalendar(
     add(MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS.scheduledDate, event.scheduledDate, 'date')
     if (event.scheduledAt) add(MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS.scheduledAt, event.scheduledAt, 'UTC')
     if (event.officialReleaseDate) add(MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS.officialReleaseDate, event.officialReleaseDate, 'date')
+    // 重要性档缺席就不写（源没给 ≠ low）：读者要问「盯哪几个时点」全靠它，从前根本没投影这一条。
+    if (event.importance !== undefined) add(MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS.importance, event.importance)
     // 来源即指标名（v2 §5）：读者的数换名字，不并列（判据在 `calendarFactMetricNames` 一处）。
     const names = calendarFactMetricNames(event.valueSources)
     if (event.actual) add(names.actual, event.actual.displayValue, event.actual.unit ?? null)
@@ -321,6 +345,76 @@ function projectPositioning(positioning: OpenInterestHistoryResult | undefined, 
   }
 }
 
+/**
+ * 合约拥挤度进快照（2026-12-07，用户拍板、架构师定条件）：**只进第 1 问、只作上下文**。
+ *
+ * 两条纪律写在这里，代码里不许放宽：
+ * - 每条都按资产各一条（3 个比值 + 4 个最密带数 = 7 条 × 2），`identityFromEventOnly + latest`：
+ *   `observedAt` 不进 factId，否则每小时换 id，change 记录会一直报「旧的删了、新的加了」。
+ * - 最密带的四个数**原子产出**：band 缺就整组不出（share / distance 离开 band 没有意义）；
+ *   现价缺时只不出 distance，其余三条照出，并记「位置判不了」的缺口。
+ */
+export function projectFuturesCrowding(input: Readonly<{
+  /** 这台机器有没有配 0xRouter。没配不是错误，只是没有这项能力。 */
+  configured: boolean
+  /** **只读库**的快照（不现取）：过期就是缺口，不许在分析里临时补一份。 */
+  snapshot?: FuturesCrowdingSnapshotData
+  latestClosePrice?: Readonly<Partial<Record<'btc' | 'eth', number>>>
+}>, asOf: string, facts: AgentFact[], caveats: Set<string>): void {
+  if (!input.configured) {
+    caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.futuresCrowdingNotConfigured)
+    return
+  }
+  const snapshot = input.snapshot
+  if (snapshot === undefined || snapshot.state === 'unavailable') {
+    caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.futuresCrowdingUnavailable)
+    return
+  }
+  let wroteAny = false
+  for (const [asset, subject] of [['btc', 'BTC'], ['eth', 'ETH']] as const) {
+    const latest = snapshot.ratios?.[asset]
+    if (latest !== undefined) {
+      const push = (metric: string, value: number): void => {
+        facts.push(fact('funding', subject, metric, value, null,
+          longShortRatioPolicy.sourceId, latest.observedAt, asOf, 'comparable', 'latest', { identityFromEventOnly: true }))
+        wroteAny = true
+      }
+      push(FUTURES_CROWDING_FACT_METRICS.ratioTopPositions, latest.topPositions)
+      push(FUTURES_CROWDING_FACT_METRICS.ratioTopAccounts, latest.topAccounts)
+      push(FUTURES_CROWDING_FACT_METRICS.ratioAllAccounts, latest.allAccounts)
+    }
+    const densest = snapshot.footprint?.[asset]
+    if (densest !== undefined) {
+      const observedAt = latest?.observedAt ?? asOf
+      const push = (metric: string, value: number, unit: string | null): void => {
+        facts.push(fact('funding', subject, metric, value, unit, footprintSourceId, observedAt, asOf, 'comparable', 'latest', { identityFromEventOnly: true }))
+        wroteAny = true
+      }
+      // 最密带的四个数**原子产出**：band 缺就整组不出。
+      push(FUTURES_CROWDING_FACT_METRICS.footprintDensestLowUsd, densest.lowPrice, 'USD')
+      push(FUTURES_CROWDING_FACT_METRICS.footprintDensestHighUsd, densest.highPrice, 'USD')
+      push(FUTURES_CROWDING_FACT_METRICS.footprintDensestSharePercent, densest.sharePercent, 'percent')
+      const price = input.latestClosePrice?.[asset]
+      if (typeof price === 'number' && Number.isFinite(price) && price > 0) {
+        push(FUTURES_CROWDING_FACT_METRICS.footprintDensestDistancePct,
+          footprintDistancePercent(price, densest.lowPrice, densest.highPrice), 'percent')
+      } else {
+        caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.futuresCrowdingPositionUnknown)
+      }
+    }
+  }
+  if (!wroteAny) caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.futuresCrowdingEmpty)
+}
+
+const footprintSourceId = '0xrouter'
+
+/** 系列 id → metric 名（三条用同一套映射，新增系列时这里会先报类型错）。 */
+function ratioMetricOf(series: LongShortRatioSeriesId): keyof typeof FUTURES_CROWDING_FACT_METRICS {
+  if (series === 'topPositions') return 'ratioTopPositions'
+  if (series === 'topAccounts') return 'ratioTopAccounts'
+  return 'ratioAllAccounts'
+}
+
 const positioningSourceId = 'binance-futures-positioning'
 
 const divergenceAnchorSource: Readonly<Record<string, string>> = {
@@ -353,3 +447,35 @@ export function pushDivergenceFacts(domain: AnalysisDomain, divergence: MarketDi
   }
   return count + (divergence.escalated ? 1 : 0)
 }
+
+/** 标题书写脚本（判断是否同一种语言）与数值键（机器值优先，缺席=null）：都只服务于下面的合并判据。 */
+const titleLocaleOf = (title: string): 'zh-CN' | 'en-US' => /[\u3400-\u9fff]/u.test(title) ? 'zh-CN' : 'en-US'
+
+const machineValueOf = (v: Readonly<{ displayValue: string; numericValue?: number }> | null | undefined): string =>
+  v === null || v === undefined ? 'null' : String(v.numericValue ?? v.displayValue)
+
+/**
+ * 同一场发布的中英两次落库：**同一天 + 同一分钟 + 三个数值全同**才合并（Chief 2026-12-09 拍）。
+ * 数值只要有一项不同就两条都留——同一分钟里真有两场不同发布时，并错比重复更糟；
+ * 不用「同族 + 同一时刻」硬规则，那正是会误并的口子。语言只看标题书写脚本，标题按读者语言选。
+ */
+export function dedupeEventLanguages(
+  events: readonly MacroCalendarProviderObservation[], preferred: 'zh-CN' | 'en-US'
+): readonly MacroCalendarProviderObservation[] {
+  const kept: MacroCalendarProviderObservation[] = []
+  const firstByKey = new Map<string, MacroCalendarProviderObservation>()
+  for (const event of events) {
+    const key = [event.scheduledDate, (event.scheduledAt ?? '').slice(0, 16),
+      machineValueOf(event.actual as never), machineValueOf(event.consensus as never), machineValueOf(event.previous as never)].join('|')
+    const first = firstByKey.get(key)
+    if (first === undefined) { firstByKey.set(key, event); kept.push(event); continue }
+    if (titleLocaleOf(first.titleKey) === titleLocaleOf(event.titleKey)) { kept.push(event); continue }
+    if (titleLocaleOf(event.titleKey) === preferred) {
+      const at = kept.indexOf(first)
+      if (at >= 0) kept.splice(at, 1, event)
+      firstByKey.set(key, event)
+    }
+  }
+  return kept
+}
+

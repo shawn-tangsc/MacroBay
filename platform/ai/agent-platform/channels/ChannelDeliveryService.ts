@@ -1,4 +1,5 @@
 import type { ChannelPayloadCipher } from '../../../secrets/channels/channelCredentialContracts'
+import { createHash } from 'node:crypto'
 import { sanitizeChannelOutput } from './OutputSanitizer'
 import type {
   ChannelDeliveryRequest,
@@ -23,12 +24,46 @@ export class ChannelDeliveryService {
     now?: () => Date
     beforeSendOwnership?: () => Promise<void> | void
     beforeTransport?: () => Promise<void> | void
-  }) {}
+    /** 同一段正文在窗口内第二次到达就跳过（默认 10 分钟）；只对回复类来源生效。 */
+    dedupeWindowMs?: number
+    /** 跳过要留痕：谁被跳、因为什么。 */
+    log?: (event: string, fields?: Record<string, unknown>) => void
+  }) {
+    this.dedupeWindowMs = deps.dedupeWindowMs ?? 10 * 60 * 1000
+  }
+
+  private readonly dedupeWindowMs: number
+  /** 内容指纹 → 最近一次投递时刻。只在内存里：窗口只有 10 分钟，重启丢一次不会造成重复发。 */
+  private readonly seenContent = new Map<string, number>()
 
   async deliver(request: ChannelDeliveryRequest): Promise<ChannelDeliveryResult> {
     const now = this.now()
     if (request.source === 'inbound-reply' && (!request.executionClaim || request.executionClaim.dispatchId !== request.sourceId)) {
       return { status: 'skipped', attemptId: null, errorCode: 'delivery-owner-invalid' }
+    }
+    const output = sanitizeChannelOutput(request.text).text.trim()
+
+    /**
+     * **同一段正文不许在一分钟内到两次**（用户 2026-12-09）：同一个问题可能既有派发的正常回复、
+     * 又有迟到的 bot 输出，也可能两个角色各发一次——只按正文判重，不按「谁发的」判。
+     * 只作用于**回复类**来源（派发回复 / 助手主动发）；通知与任务结果是事件驱动，重复正文可能是两件事。
+     */
+    const dedupeSource = request.dedupeContent !== false
+      && (request.source === 'inbound-reply' || request.source === 'agent-notify')
+    const dedupeKey = output.length === 0 || !dedupeSource ? null : contentFingerprint(request.channelId, request.conversationId, output)
+    if (dedupeKey !== null) {
+      const seenAt = this.seenContent.get(dedupeKey)
+      if (seenAt !== undefined && now.getTime() - seenAt < this.dedupeWindowMs) {
+        // 跳过也要留痕：哪条通道、哪个来源被跳。
+        this.deps.log?.('bypass.channel-dedup-skip', {
+          channelId: request.channelId,
+          reason: 'duplicate-content',
+          source: request.source
+        })
+        return { status: 'skipped', attemptId: null, errorCode: 'delivery-duplicate-content' }
+      }
+      this.seenContent.set(dedupeKey, now.getTime())
+      this.pruneSeenContent(now.getTime())
     }
     const attempt = this.deps.repository.claim({
       channelId: request.channelId, agentId: request.agentId, conversationId: request.conversationId,
@@ -36,15 +71,28 @@ export class ChannelDeliveryService {
     })
     if (!attempt) return { status: 'skipped', attemptId: null, errorCode: 'delivery-not-authorized' }
     if (attempt.status === 'delivered' || attempt.status === 'failed' || attempt.status === 'skipped') {
-      return { status: attempt.status, attemptId: attempt.id, errorCode: null }
+      // 幂等短路：这次一个字节都没发，旧账原样还回去——调用方必须说「已发过」，不许刷成新发送。
+      return {
+        status: attempt.status,
+        attemptId: attempt.id,
+        errorCode: null,
+        replayed: true,
+        ...(attempt.completedAt === null ? {} : { deliveredAt: attempt.completedAt })
+      }
     }
     if (attempt.status === 'unknown-after-send') {
       if (!request.retryUnknown || !this.deps.transport.supportsIdempotency(request.channelId)) {
         return { status: 'skipped', attemptId: attempt.id, errorCode: 'delivery-retry-not-permitted' }
       }
     }
-    const output = sanitizeChannelOutput(request.text).text.trim()
     if (!output) {
+      // 空输出是最容易变成「投了但没人知道为什么没到」的一种：跳过也要留痕。
+      this.deps.log?.('channel.delivery.skipped', {
+        channelId: request.channelId,
+        conversationId: request.conversationId,
+        source: request.source,
+        reason: 'delivery-empty-output'
+      })
       this.deps.repository.finishSkipped(attempt, 'delivery-empty-output', now)
       return { status: 'skipped', attemptId: attempt.id, errorCode: 'delivery-empty-output' }
     }
@@ -83,8 +131,12 @@ export class ChannelDeliveryService {
       const committed = this.deps.repository.finish({
         owner, status, errorCode, detail, retryable: isRetryableDeliveryError(errorCode), executionClaim: request.executionClaim, now: this.now()
       })
+      // 上游那条消息的 id 必须跟着回执走：手机「回复某条推送」靠它找回来源角色；
+      // 只写进审计 detail 是不够的——推送行里拿不到，查找就永远落空。
+      const providerMessageId = 'providerMessageId' in result ? result.providerMessageId : undefined
+      if (dedupeKey !== null && status === 'failed') this.seenContent.delete(dedupeKey)
       return committed
-        ? { status, attemptId: attempt.id, errorCode }
+        ? { status, attemptId: attempt.id, errorCode, ...(providerMessageId === undefined ? {} : { providerMessageId }) }
         : { status: 'unknown-after-send', attemptId: attempt.id, errorCode: 'delivery-lifecycle-fenced' }
     } catch {
       if (owner) {
@@ -119,7 +171,13 @@ export class ChannelDeliveryService {
     if (!attempt) return { status: 'skipped', attemptId: null, errorCode: 'delivery-not-authorized' }
     if (attempt.status === 'delivered' || attempt.status === 'failed' || attempt.status === 'skipped') {
       // 幂等：同一 `<recordId>:image` 已有终态，直接还回去，不会再发第二张。
-      return { status: attempt.status, attemptId: attempt.id, errorCode: null }
+      return {
+        status: attempt.status,
+        attemptId: attempt.id,
+        errorCode: null,
+        replayed: true,
+        ...(attempt.completedAt === null ? {} : { deliveredAt: attempt.completedAt })
+      }
     }
 
     const validation = validateChannelImageDelivery({
@@ -173,8 +231,15 @@ export class ChannelDeliveryService {
       })
       // 上游说的「等多久再试」原样交出去（只有限流会带）：调用点据此内联重发一次，不自己编退避。
       const retryAfterMs = result.kind === 'failed' ? result.retryAfterMs : undefined
+      const providerMessageId = 'providerMessageId' in result ? result.providerMessageId : undefined
       return committed
-        ? { status: result.kind, attemptId: attempt.id, errorCode, ...(retryAfterMs === undefined ? {} : { retryAfterMs }) }
+        ? {
+          status: result.kind,
+          attemptId: attempt.id,
+          errorCode,
+          ...(retryAfterMs === undefined ? {} : { retryAfterMs }),
+          ...(providerMessageId === undefined ? {} : { providerMessageId })
+        }
         : { status: 'unknown-after-send', attemptId: attempt.id, errorCode: 'delivery-lifecycle-fenced' }
     } catch {
       if (owner) {
@@ -225,6 +290,14 @@ export class ChannelDeliveryService {
     return Promise.all(targets.map((target) => this.deliver({ ...input, conversationId: target.conversationId })))
   }
 
+  /** 过期指纹顺手清掉：窗口只有 10 分钟，别让表无限长。 */
+  private pruneSeenContent(nowMs: number): void {
+    if (this.seenContent.size < 512) return
+    for (const [key, at] of this.seenContent) {
+      if (nowMs - at >= this.dedupeWindowMs) this.seenContent.delete(key)
+    }
+  }
+
   /** Sends due retryable attempts from their encrypted payload; inbound replies use the run ledger. */
   async retryDue(limit = 20): Promise<void> {
     const due = this.deps.repository.listDueRetries(this.now(), limit)
@@ -256,4 +329,14 @@ export class ChannelDeliveryService {
 
 function isRetryableDeliveryError(code: string | null): boolean {
   return code === 'delivery-rate-limited' || code === 'delivery-host-unavailable'
+}
+
+/**
+ * 正文指纹：通道 + 会话 + 正文三者一起算。
+ *
+ * 不加「谁发的」——用户要的是「同一段字不要两次到手机」，与产出方无关；
+ * 也不加日期：窗口 10 分钟是有意的，超过窗口再发同一段照发。
+ */
+function contentFingerprint(channelId: string, conversationId: string, text: string): string {
+  return createHash('sha256').update(`${channelId}\u0000${conversationId}\u0000${text}`).digest('hex')
 }

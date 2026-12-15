@@ -45,7 +45,6 @@ export type Conversation = { id: string; kind: string; targetEnabled: boolean }
 export type RuntimeStatus = { channelId: string; generation: number; lifecycle: string; updatedAt: string | null }
 export type Candidate = { id: string; kind: 'direct' | 'group' | 'channel'; displayLabel: string | null; firstSeenAt: string; lastSeenAt: string; hitCount: number; status: 'pending' | 'allowed' | 'ignored' }
 export type Policy = { id: string; subjectType: 'user' | 'conversation'; conversationKind: string | null }
-export type Agent = { id: string; name: string }
 export type Catalog = {
   type: string
   status: 'planned' | 'blocked' | 'supported'
@@ -194,26 +193,6 @@ export function toCatalog(entry: ChannelManagementCatalogEntry): Catalog {
   }
 }
 
-/**
- * `agents.listAgents` 的返回值收窄。这个口子还没被标上类型，所以这里**逐字段验**而不是
- * `as`——`as` 会把「字段没了」变成运行时的 `undefined`，编译期一声不响（那次重复频道的根因）。
- * 读不出代理列表时返回空数组，让「没有可选助手」如实显示，而不是把形状不明的数据画出来。
- */
-export function readAgents(value: unknown): Agent[] {
-  if (typeof value !== 'object' || value === null) return []
-  // 只把 `unknown` 变成可按下标读的桶，再逐个字段验类型：这不是给返回值「宣布形状」，
-  // 恰恰相反——少一个字段就在这一步被丢掉，而不是变成运行时的 undefined。
-  const bucket = value as Record<string, unknown>
-  const agents = bucket.agents
-  if (!Array.isArray(agents)) return []
-  return agents.flatMap((entry) => {
-    if (typeof entry !== 'object' || entry === null) return []
-    const fields = entry as Record<string, unknown>
-    const id = fields.id
-    const name = fields.name
-    return typeof id === 'string' && typeof name === 'string' ? [{ id, name }] : []
-  })
-}
 
 /**
  * 「发送测试消息」的回执 → 行内那一句话。

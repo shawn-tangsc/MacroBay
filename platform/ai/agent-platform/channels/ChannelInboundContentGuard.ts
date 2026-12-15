@@ -9,8 +9,10 @@ import { guardExternalContent } from './ExternalContentGuard'
  */
 export function createChannelInboundContentGuard(deps: {
   channelTypeForChannel: (channelId: string) => string | null
+  /** 读者语言：那一句「用纯文本」按它选中英；读不到就用英文（与包装其余部分一致）。 */
+  getLanguage?: () => Promise<'zh-CN' | 'en-US'>
 }): ChannelContentGuard {
-  return (facts) => {
+  return async (facts) => {
     if (!facts.text) return { text: facts.text ?? null, rejection: null }
 
     const guarded = guardExternalContent(facts.text, {
@@ -19,7 +21,7 @@ export function createChannelInboundContentGuard(deps: {
       userId: facts.providerUserKey,
       userName: facts.providerUserLabel ?? facts.providerUserKey,
       channelType: deps.channelTypeForChannel(facts.channelId) ?? 'external'
-    })
+    }, 'full', { language: await deps.getLanguage?.() ?? 'en-US' })
 
     return {
       text: guarded.guardedText,

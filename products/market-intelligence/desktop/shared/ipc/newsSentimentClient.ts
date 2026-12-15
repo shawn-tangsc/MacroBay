@@ -1,3 +1,4 @@
+import { newsSentimentStorageReasonOfMessage, type NewsSentimentStorageReason } from '../../../contracts/newsSentimentStorage'
 import type {
   NewsSentimentQuery,
   NewsSentimentSettings,
@@ -7,6 +8,7 @@ import type {
   NewsSentimentItemDetail,
   NewsSentimentView
 } from '../../../service/intelligence/news-sentiment/newsSentimentQuery'
+import type { NewsSentimentPatrolView } from '../../../service/intelligence/news-sentiment/newsSentimentPatrolView'
 
 const PRODUCT_ID = 'market-intelligence'
 
@@ -27,14 +29,23 @@ function platformInvoke(method: string, payload?: unknown): Promise<unknown> {
   return products.invoke(PRODUCT_ID, method, payload)
 }
 
+/**
+ * 读不到时**为什么**（用户 2026-12-03「每次刚启动都是读取失败」）。
+ *
+ * 放在渲染层这一侧：三种原因读者要做的事不同，界面按它分三种说法，别合成一句「暂时不可用」。
+ * 服务侧视图一个字不加（那个文件正贴 500 行门禁），原因只在读不到的返回里出现。
+ */
+export type NewsSentimentUnavailableView = NewsSentimentView & { unavailableReason?: NewsSentimentStorageReason }
+
 export type NewsSentimentClient = Readonly<{
-  query: (input: NewsSentimentQuery) => Promise<NewsSentimentView>
+  query: (input: NewsSentimentQuery) => Promise<NewsSentimentUnavailableView>
   getItem: (input: { itemId: string; asOf: string }) => Promise<NewsSentimentItemDetail | undefined>
+  /** 热点巡榜/每日综述（只读）：IPC 只加这一个方法，既有方法形状不动。 */
+  getPatrol: () => Promise<NewsSentimentPatrolView>
   getSettings: () => Promise<NewsSentimentSettingsView>
   saveSettings: (patch: Partial<NewsSentimentSettings>) => Promise<NewsSentimentSettingsView>
   rescore: () => Promise<{ queued: boolean }>
   rebuild: () => Promise<{ queued: boolean; quarantinedCopy?: string }>
-  translateBody: (itemId: string, force?: boolean) => Promise<{ state: 'translated' | 'off' | 'unavailable' | 'failed'; body?: string; title?: string; errorCode?: string }>
 }>
 
 export function createNewsSentimentClient(invoke: Invoke = platformInvoke): NewsSentimentClient {
@@ -48,13 +59,32 @@ export function createNewsSentimentClient(invoke: Invoke = platformInvoke): News
   }
 
   return {
-    query: (input) => call<NewsSentimentView>('intelligence.getNewsSentiment', input),
+    /**
+     * 读不到时**带上原因**（用户 2026-12-03「每次刚启动都读取失败」）：主进程把
+     * `news-sentiment-storage-<reason>` 抛出来，这里按包含匹配认（IPC 会包一层）。
+     * 不再把失败吞成 `undefined`——那让界面只剩一句通用文案，版本比当前新那类重试永远好不了。
+     */
+    query: async (input) => {
+      try {
+        return await call<NewsSentimentUnavailableView>('intelligence.getNewsSentiment', input)
+      } catch (error) {
+        return {
+          state: 'unavailable' as const,
+          asOf: input.asOf,
+          generatedAt: new Date().toISOString(),
+          window: input.window,
+          items: [],
+          caveats: [],
+          unavailableReason: newsSentimentStorageReasonOfMessage(error instanceof Error ? error.message : String(error))
+        }
+      }
+    },
     getItem: (input) => call<NewsSentimentItemDetail | undefined>('intelligence.getNewsSentimentItem', input),
+    getPatrol: () => call<NewsSentimentPatrolView>('intelligence.getNewsSentimentPatrol'),
     getSettings: () => call<NewsSentimentSettingsView>('intelligence.getNewsSentimentSettings'),
     saveSettings: (patch) => call<NewsSentimentSettingsView>('intelligence.saveNewsSentimentSettings', patch),
     rescore: () => call<{ queued: boolean }>('intelligence.rescoreNewsSentiment'),
-    rebuild: () => call<{ queued: boolean; quarantinedCopy?: string }>('intelligence.rebuildNewsSentiment'),
-    translateBody: (itemId, force) => call<{ state: 'translated' | 'off' | 'unavailable' | 'failed'; body?: string; title?: string; errorCode?: string }>('intelligence.translateNewsSentimentBody', { itemId, force })
+    rebuild: () => call<{ queued: boolean; quarantinedCopy?: string }>('intelligence.rebuildNewsSentiment')
   }
 }
 

@@ -102,7 +102,9 @@ export function DailyBriefingShareCard({ document: doc, text: baseText, locale, 
     <header className="mi-brief-poster__head">
       <div>
         <p className="mi-brief-poster__kicker">MI · DAILY BRIEF</p>
-        <h1>{text.title}</h1>
+        {/* 海报抬头写「观潮·每日简报」（用户 2026-12-04 20:08）：带来源名，但不带徽记——emoji 与干支
+            只属于「发到手机上的文字」（16:45 定）。分隔符与空格两种语言各自不同，所以整句在文案表里。 */}
+        <h1>{text.posterTitle}</h1>
         <p className="mi-brief-poster__meta" data-edition-meta="true">
           {/* 用户 2026-11-06：简报里**不显示具体生成时刻**——「本版读取 …」整段撤掉（正文/导出/复制
               三处同源，一起没了）。`readAt` 仍然写在文档里，排查要用，只是不上版面。 */}

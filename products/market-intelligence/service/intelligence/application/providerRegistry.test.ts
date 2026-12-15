@@ -139,8 +139,9 @@ describe('provider registry contract', () => {
   })
 
   it('derives the crypto card group count instead of hardcoding it', () => {
-    // 8 = 原来 7 组 + 2026-11-22 给合并卡右半开的 `options-skew`（最弱一档 `optional`）。
-    expect(countAgentGroups('crypto')).toBe(8)
+    // 9 = 原来 7 组 + 2026-11-22 给合并卡右半开的 `options-skew` + 2026-12-07 给合约拥挤度开的
+    // `futures-crowding`（同样最弱一档 `optional`：只进图、不进六问快照）。
+    expect(countAgentGroups('crypto')).toBe(9)
     expect(countAgentGroups('stocks')).toBe(0)
     expect(countAgentGroups('futures')).toBe(0)
   })
@@ -204,7 +205,14 @@ describe('source projections', () => {
       'macro-calendar-0xrouter-economic-data',
       'macro-calendar-0xrouter-financial-events',
       'macro-calendar-0xrouter-central-bank-activities',
-      '0xrouter-aggregate-provider'
+      '0xrouter-aggregate-provider',
+      // 2026-12-07：合约拥挤度两条，只进图、不进六问快照；按需读，没有采集作业。
+      '0xrouter-futures-long-short-ratio',
+      '0xrouter-futures-liquidation-map',
+      // 2026-12-08：驾驶舱三组读数（爆仓流 / 仓位与量能流 / 链上大户），同样按需读、无作业。
+      '0xrouter-futures-liquidation-flow',
+      '0xrouter-futures-positioning-flows',
+      '0xrouter-hyperliquid-whales'
     ])
     for (const source of router?.sources.slice(0, 3) ?? []) {
       expect(source.purposes).toEqual(['calendar'])
@@ -228,6 +236,12 @@ describe('source projections', () => {
       'okx-api-announcements',
       'coingecko-market',
       'coindesk-rss',
+      'thedefiant-rss',
+      'cryptobriefing-rss',
+      'panews-rss',
+      'theblock-rss',
+      'decrypt-rss',
+      'cointelegraph-rss',
       'policy-path-market',
       'ethereum-foundation-blog',
       'coinbase-status',
@@ -262,7 +276,7 @@ describe('source projections', () => {
       expect(allSources().find((source) => source.sourceId === sourceId)?.requiresProxy, sourceId).toBeUndefined()
     }
     expect(providerRegistry.filter((provider) => provider.sources.some((source) => source.requiresProxy)).map((provider) => provider.providerId))
-      .toEqual(['policy-path', 'binance', 'okx', 'coingecko', 'deribit', 'coindesk', 'ethereum-foundation', '0xrouter', 'coinbase', 'kraken', 'solana'])
+      .toEqual(['policy-path', 'binance', 'okx', 'coingecko', 'deribit', 'coindesk', 'thedefiant', 'cryptobriefing', 'panews', 'theblock', 'decrypt', 'cointelegraph', 'ethereum-foundation', '0xrouter', 'coinbase', 'kraken', 'solana'])
   })
 
   it('names the provider credential source even in a panel that does not list it', () => {
@@ -284,5 +298,18 @@ describe('source projections', () => {
     expect(view.counts.total).toBe(sourceIds(view).length)
     expect(providerRegistry.length).toBeGreaterThan(0)
     expect(panelRegistry.length).toBe(2)
+  })
+
+  it('lists the treasury daily close as an operable macro row in the settings view', () => {
+    /* 用户 2026-12-13 追加：新源必须同时出现在配置页上。这里断的是投影行本身——「宏观」组下看得见、
+       不再是 pending 徽记、带开关可写的能力（单跑 / 测连接），不是只断注册表里有一个 id。 */
+    const macro = settingsView().groups.find((group) => group.category === 'macro')
+    const row = macro?.providers.find((provider) => provider.providerId === 'treasury')
+      ?.sources.find((source) => source.sourceId === 'treasury-fiscal-data')
+    expect(row).toBeTruthy()
+    expect(row?.visibility).toBe('visible')
+    expect(row?.capabilities).toMatchObject({ runNow: 'adapter', testConnection: true })
+    expect(row?.summaryKey).toBe('settings.intelligenceSources.sourceSummary.treasury-fiscal-data')
+    expect(row?.panels).toContain('dashboard')
   })
 })

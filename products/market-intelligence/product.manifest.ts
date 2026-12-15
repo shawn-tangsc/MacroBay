@@ -2,9 +2,12 @@ import type { ProductManifest, ProductSettingsSectionContribution } from '../../
 import type { NotificationEventDeclaration } from '../../platform/notifications/contracts/notificationEventCatalog'
 import { MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS } from './contracts/notificationApprovals'
 import { marketStateNotificationEvents } from './contracts/marketStateNotificationEvents'
+import { marketStateRegimeNotificationEvents } from './contracts/marketStateRegimeNotificationEvents'
 import { newsArrivalNotificationEvents } from './contracts/newsArrivalNotificationEvents'
 import { MARKET_ANALYSIS_IPC_METHODS } from './contracts/marketAnalysisIpcContracts'
 import { INTELLIGENCE_IPC_METHODS } from './contracts/intelligenceIpcMethods'
+import { WORK_LOG_IPC_METHODS } from './contracts/workLogIpcMethods'
+import { OX_DIVISION_IPC_METHODS } from './contracts/oxDivisionIpc'
 import { INTELLIGENCE_EVENT_TOPICS } from './contracts/intelligenceEvents'
 import {
   notificationEventBodyKey,
@@ -20,6 +23,7 @@ import { intelligenceAgentCapabilities } from './service/intelligence/agent-capa
 import { toManifestRegistrations } from './service/intelligence/agent-capabilities/toManifestRegistrations'
 import { marketIntelligenceSkills } from './contracts/agentSkills'
 import { marketIntelligenceAgents } from './contracts/productAgents'
+import { marketIntelligenceServiceRoutes } from './productServiceRoutes'
 
 /**
  * How long the same rule's notifications stay one record: two hours.
@@ -41,7 +45,7 @@ export const moduleSignalNotificationMergeWindowMs = 2 * 60 * 60 * 1_000
 export const marketIntelligenceProductManifest = {
   id: 'market-intelligence',
   name: { 'zh-CN': '情报模块', 'en-US': 'Market Intelligence' },
-  version: '0.4.6',
+  version: '0.5.0',
   description: 'Market intelligence collection, assessment, and workspace.',
   shellContributions: {
     menuPages: [
@@ -79,131 +83,13 @@ export const marketIntelligenceProductManifest = {
   routes: [],
   navigation: [],
   settingsSections: [],
-  serviceRoutes: [
-    // 示例模式的控制面：读状态与开关。数据面不登记新方法——示例数据按既有读取接口回放。
-    { method: 'intelligence.demo.getState' },
-    { method: 'intelligence.demo.setActive' },
-    ...Object.values(MARKET_ANALYSIS_IPC_METHODS).map(method => ({ method })),
-    // 情报这一族与上面同形：方法名只在 contracts/intelligenceIpcMethods.ts 写一次，注册器与基线同源。
-    ...Object.values(INTELLIGENCE_IPC_METHODS).map(method => ({ method })),
-    { method: 'intelligence.crossAsset.acquire' },
-    { method: 'intelligence.crossAsset.renew' },
-    { method: 'intelligence.crossAsset.release' },
-    { method: 'intelligence.crossAsset.refresh' },
-    { method: 'intelligence.crossAsset.getSourceConfiguration' },
-    { method: 'intelligence.crossAsset.testInterface' },
-    { method: 'intelligence.crossAsset.cancelInterfaceTest' },
-    { method: 'intelligence.crossAsset.query' },
-    { method: marketCalendarPublicPolicy.methods.refresh },
-    { method: marketCalendarPublicPolicy.methods.query },
-    // 未映射观测的月读：只读、无副作用，只在日历渲染里用（用户 2026-11-16 定）。
-    { method: marketCalendarPublicPolicy.methods.queryUnmappedMonth },
-    { method: marketCalendarPublicPolicy.methods.queryEventSourceWrites },
-    // 数值修订审计：只读、渲染专用（详情并列行）。
-    { method: marketCalendarPublicPolicy.methods.queryValueRevisions },
-    // 事件清单：只读、渲染专用（核对「每个事件去哪看官方发布」）。
-    { method: marketCalendarPublicPolicy.methods.queryEvents },
-    // 映射规则表：只读、渲染专用。
-    { method: marketCalendarPublicPolicy.methods.queryMappingRules },
-    // 标准码表整表：只读、渲染专用（弹框「码表」页签，244 行一次下发）。
-    { method: marketCalendarPublicPolicy.methods.queryCodeTable },
-    // 事件清单：只读、渲染专用（弹框「事件」页签：一场事件一行，不参与映射）。
-    { method: marketCalendarPublicPolicy.methods.queryEventList },
-    { method: marketCalendarPublicPolicy.methods.getCollectionFreshness },
-    { method: marketCalendarPublicPolicy.methods.refreshNow },
-    { method: macroMarketSnapshotPublicPolicy.method },
-    { method: dashboardFeedStatusPublicPolicy.method },
-    { method: macroRatesSnapshotPublicPolicy.method },
-    // 口径查询（设计 144）：只读，agent 侧按需问"这个数从哪来"。
-    { method: provenanceMethods.explainFigure },
-    { method: 'intelligence.getEvidenceExcerpt' },
-    { method: 'intelligence.getSourceHealth' },
-    { method: 'intelligence.macro.economicCalendar.getEventDetail' },
-    { method: 'intelligence.macro.economicCalendar.getProviderHealth' },
-    { method: 'intelligence.macro.economicCalendar.getProviderPageState' },
-    { method: 'intelligence.macro.economicCalendar.getProviderSchedule' },
-    { method: 'intelligence.macro.economicCalendar.importManualBlsIcs' },
-    { method: 'intelligence.macro.economicCalendar.previewManualBlsIcs' },
-    { method: 'intelligence.macro.economicCalendar.queryMonth' },
-    // AI 解读（R36 #34 第二半）：抽屉里先读、没有才请后端生成一次；两条都是只读写库/带成本的
-    // 显式请求，必须在封版清单里，否则 `seal()` 拒绝启动。
-    { method: 'intelligence.macro.economicCalendar.readEventInterpretation' },
-    { method: 'intelligence.macro.economicCalendar.requestEventInterpretation' },
-    { method: 'intelligence.macro.policyPath.read' },
-    // 三张关键指标卡的读数（只读）：按指标身份取最新一次已发布的值。
-    { method: 'intelligence.macro.indicator.read' },
-    { method: 'intelligence.syncRuns.list' },
-    { method: 'intelligence.syncRuns.aggregates' },
-    // The reader's own release time: every registered product method must be in this sealed
-    // baseline, in the order main registers it.
-    { method: 'intelligence.macro.economicCalendar.setReleaseTime' },
-    { method: 'intelligence.macro.economicCalendar.clearReleaseTime' },
-    // 人工录入（用户 2026-11-28）：读者自己填的市场预期与公布值，写入与清除各一条。
-    { method: 'intelligence.macro.economicCalendar.setManualValue' },
-    { method: 'intelligence.macro.economicCalendar.clearManualValue' },
-    { method: 'intelligence.macro.economicCalendar.refreshBlsEmploymentRelease' },
-    { method: 'intelligence.macro.economicCalendar.refreshFedFomcDecision' },
-    { method: 'intelligence.macro.economicCalendar.syncBlsEmploymentSchedule' },
-    { method: 'intelligence.macro.economicCalendar.runProviderNow' },
-    { method: 'intelligence.macro.economicCalendar.saveProviderProfile' },
-    { method: 'intelligence.macro.economicCalendar.testProviderConnection' },
-    { method: 'intelligence.dashboardSourceConnection.test' },
-    { method: 'intelligence.queryImpactTimeline' },
-    { method: 'intelligence.queryFundingRateHistory' },
-    { method: 'intelligence.queryOpenInterestHistory' },
-    { method: 'intelligence.queryMarketDivergence' },
-    { method: 'intelligence.queryModuleSignalRead' },
-    { method: 'intelligence.queryCapitalConditionsSnapshot' },
-    { method: 'intelligence.queryFearGreedSnapshot' },
-    { method: 'intelligence.querySentimentOptionsCard' },
-    { method: 'intelligence.dailyBriefing.getToday' },
-    { method: 'intelligence.dailyBriefing.list' },
-    { method: 'intelligence.dailyBriefing.get' },
-    { method: 'intelligence.dailyBriefing.listAttempts' },
-    { method: 'intelligence.dailyBriefing.regenerate' },
-    { method: 'intelligence.dailyBriefing.publishToPhone' },
-    { method: 'intelligence.dailyBriefing.getProgress' },
-    { method: 'intelligence.dailyBriefing.getSettings' },
-    { method: 'intelligence.dailyBriefing.saveSettings' },
-    { method: 'intelligence.dailyBriefing.getStorageState' },
-    { method: 'intelligence.dailyBriefing.retryUpgrade' },
-    { method: 'intelligence.dailyBriefing.deletePeriod' },
-    // 期配置自己的四个方法：读、加、改、删。启动自检按这张清单比注册结果，缺一条就拒绝启动——
-    // 这次漏登记的症状是"应用起不来"，而只有用户会撞到，所以顺序也排在一起便于下次核对。
-    { method: 'intelligence.dailyBriefing.listPeriods' },
-    { method: 'intelligence.dailyBriefing.createPeriod' },
-    { method: 'intelligence.dailyBriefing.updatePeriod' },
-    { method: 'intelligence.dailyBriefing.removePeriod' },
-    { method: 'intelligence.queryRelatedEvents' },
-    { method: 'intelligence.querySentimentSeries' },
-    { method: 'intelligence.querySentimentSnapshot' },
-    { method: 'intelligenceSources.getHealth' },
-    { method: 'intelligenceSources.getPageState' },
-    { method: 'intelligenceSources.revealCredential' },
-    { method: 'intelligenceSources.setCalendarEnabled' },
-    { method: 'intelligenceSources.getSettingsView' },
-    { method: 'intelligenceSources.getAgentView' },
-    { method: 'intelligenceSources.getPanelView' },
-    { method: 'intelligenceSources.listDefinitions' },
-    { method: 'intelligenceSources.listProfiles' },
-    { method: 'intelligenceSources.replayWindow' },
-    { method: 'intelligenceSources.runNow' },
-    { method: 'intelligenceSources.saveProfile' },
-    { method: 'intelligenceSources.setEnabled' },
-    { method: 'intelligenceSources.testConnection' },
-    { method: 'intelligenceSources.testCredentials' },
-    { method: 'intelligenceTranslation.getModuleStatus' },
-    { method: 'intelligenceTranslation.getSettings' },
-    { method: 'intelligenceTranslation.getStatus' },
-    { method: 'intelligenceTranslation.queueMissing' },
-    { method: 'intelligenceTranslation.retryFailed' },
-    { method: 'intelligenceTranslation.saveSettings' }
-  ],
+  serviceRoutes: marketIntelligenceServiceRoutes,
   tools: [
     { id: 'get_market_analysis_context', title: '市场分析上下文', description: '读取带时间边界的市场分析事实。', module: './tools/market-analysis-context' },
     { id: 'get_macro_market_snapshot', title: '美元与黄金快照', description: '读取美元指数与黄金的最新水平及窗口变化。', module: './tools/macro-market-snapshot' },
     { id: 'get_macro_rates_snapshot', title: '美债日频利率', description: '读取 FRED 的 10Y/实际利率/2Y/盈亏平衡通胀日频读数。', module: './tools/macro-rates-snapshot' },
     { id: 'get_policy_path', title: 'Fed 利率路径', description: '读取下次 FOMC 会议的区间、市场定价、SEP 中位路径与上次票型。', module: './tools/policy-path' },
+    { id: 'get_square_hot_topics', title: '广场热门话题', description: '读取币安广场热门话题榜单（30 分钟一次，最多滞后一个周期）。', module: './tools/square-hot-topics' },
     { id: 'explain_figure', title: '数字来源与算式', description: '读取某个数的来源、观测时刻与算式（不带参数则列出可查的族）。', module: './tools/provenance-explain' }
   ],
   skills: marketIntelligenceSkills,
@@ -236,7 +122,9 @@ export const marketIntelligenceProductManifest = {
     { id: 'market-intelligence.reindex' },
     { id: 'market-intelligence.refreshMacroCalendar' },
     { id: 'market-intelligence.refreshBeaOfficialReleases' },
-    { id: 'market-intelligence.dailyBriefing' }
+    { id: 'market-intelligence.dailyBriefing' },
+    // 周档（用户 2026-12-13）：cron 0 8 * * 1 + 读者时区；handler 在 `wiring/crossAsset.ts` 注册。
+    { id: 'market-intelligence.marketStateWeekly' }
   ],
   /**
    * 本产品**发布**的话题（`MI-11-R22` A1）：定时任务从这里选订阅目标。
@@ -310,23 +198,8 @@ export const marketIntelligenceProductManifest = {
       conditionWindowMs: moduleSignalNotificationMergeWindowMs,
       requestedBypassQuietHours: false
     }),
-    notificationEvent('market-intelligence.sentiment.alert', {
-      category: 'reminder',
-      // 只有「有来源」一种正文：缺来源名的条目不提交（三段必须齐，空段会被文案门禁拒成 copy-missing）。
-      bodyVariants: ['withSource'],
-      requiresUserAction: false,
-      // 信息类：只进手机（2026-11-18 用户定：舆情不进中心），桌面与提示都不申请。
-      requestedDisruptionLevels: ['channel'],
-      // 同一件事一条：键由 `storyKey` 构成（跨媒体归并键，同簇一个键），重复提交由平台合并计数。
-      dedupeKeyTemplate: 'sentiment-alert:{storyKey}',
-      dedupeUnit: 'occurrence',
-      // 手机额度按去重故事数：一天最多打扰读者 10 个故事（2026-12-01 产品口径），
-      // 超了照写记录、只是不推手机——与中心那 50 条不是同一个桶。
-      channelDailyLimit: 10,
-      requestedBypassQuietHours: false
-    }),
     // 舆情到达提醒的两条声明在 `contracts/newsArrivalNotificationEvents.ts`（体积门禁 500 行）：
-    // 强度 ≥4 走桌面、强度 3 只留中心，分档判据在 `newsArrivalNotice.arrivalDeliveryFor`。
+    // 判定量级过列表门槛才弹桌面；判据只在 `newsArrivalNotice.isNewsArrivalWorthNotifying`。
     ...newsArrivalNotificationEvents,
     notificationEvent('market-intelligence.macro.event-landed', {
       category: 'reminder',
@@ -343,14 +216,38 @@ export const marketIntelligenceProductManifest = {
     }),
     notificationEvent('market-intelligence.calendar.event-upcoming', {
       category: 'reminder',
-      // 一条：事件名 + 时区化时刻 + 重要性 + 距开始 N 分钟（N 取实际剩余，不取配置档位）。
+      // 一条：对象名（＋国家）+ 时区化发布时刻 + 还有多久（实际剩余）。不带关注点、不带预期/前值。
       body: true,
       requiresUserAction: false,
       // 批准表批的是 `center` + `toast` + `channel`；桌面不批，所以这里不申请。
+      // 播报按次收窄到 `channel`（用户 12-03：直接送手机，不进通知中心）。
       requestedDisruptionLevels: ['toast', 'channel'],
-      // 键**不含提前量**：读者把 60 分钟改成 30 分钟，已提醒过的那条键相同→合并不重推，
-      // 还没到窗口的事件键还没被用过→照常发。事件改期会得到新键（时间变了必须再说一次）。
-      dedupeKeyTemplate: 'calendar-upcoming:{eventKey}:{scheduledAt}',
+      // 键**带档位**：发布前 24h/2h/1h/10min 四档各播一次，所以同一对象的四条是四个键；
+      // 同一档重复扫描键相同 → 平台合并，读者只收到一条。事件改期会得到新键（时间变了必须再说一次）。
+      dedupeKeyTemplate: 'calendar-broadcast:{eventKey}:{scheduledAt}:{offsetMinutes}',
+      dedupeUnit: 'occurrence',
+      requestedBypassQuietHours: false
+    }),
+    notificationEvent('market-intelligence.calendar.value-filled', {
+      category: 'reminder',
+      // 一条：事件名 · 期次 + 至多三项（网上共识/实际/前值 + 值 + 域名），超出写「等 N 项」。
+      body: true,
+      requiresUserAction: false,
+      requestedDisruptionLevels: ['toast', 'channel'],
+      // 去重键＝事件键 + 本批各项「测度=值」指纹：同值只推一次，值变了（修订）是新一条。
+      dedupeKeyTemplate: 'calendar-value-filled:{eventKey}:{filled}',
+      dedupeUnit: 'occurrence',
+      requestedBypassQuietHours: false
+    }),
+    notificationEvent('market-intelligence.calendar.interpretation', {
+      category: 'reminder',
+      // 一条：事件名 + 期次 + 解读首段（超长按播报同一上限截断）。没有正文就不发。
+      body: true,
+      requiresUserAction: false,
+      requestedDisruptionLevels: ['toast', 'channel'],
+      // 去重键＝事件键 + dataKey：同一份数据只推一次；重试出新稿是新键（新一条）。
+      // 去重键带**版本**：同一份数据重生成会真推一条新的；同一次生成重复提交仍去重（用户 2026-12-13）。
+      dedupeKeyTemplate: 'calendar-interpretation:{eventKey}:{dataKey}:{generation}',
       dedupeUnit: 'occurrence',
       requestedBypassQuietHours: false
     }),
@@ -359,7 +256,15 @@ export const marketIntelligenceProductManifest = {
       body: true,
       requiresUserAction: true,
       requestedDisruptionLevels: ['desktop'],
-      dedupeKeyBuilder: 'sourceIssue',
+      /**
+       * 报警即状态（用户 2026-12-11 / 产品口径 2026-12-12）：身份＝**事件类型 + 键**，两条来源事件
+       * 各用各的键。旧写法两条共用平台的 `sourceIssue(sourceId)` 构建器，一个键要表达两个问题；
+       * 现在退化成两个模板，从键这一层就不再合并。
+       *
+       * 窗口仍是平台要求的 24 小时（`condition` 必须带正整数窗口）：报警跨窗口还开着时
+       * 由平台的「active 报警吸收同身份提交」处理，产品不重复判——那一层还没落，见提交说明的已知缺口。
+       */
+      dedupeKeyTemplate: 'source-consecutive-failed:{sourceId}',
       dedupeUnit: 'condition',
       conditionWindowMs: 86_400_000,
       requestedBypassQuietHours: false
@@ -369,7 +274,8 @@ export const marketIntelligenceProductManifest = {
       body: true,
       requiresUserAction: true,
       requestedDisruptionLevels: ['desktop'],
-      dedupeKeyBuilder: 'sourceIssue',
+      /** 与 `consecutive-failed` 各自的键；恢复不靠事件、由采集链路在「真的带来新条目」时清位。 */
+      dedupeKeyTemplate: 'source-stale:{sourceId}',
       dedupeUnit: 'condition',
       conditionWindowMs: 86_400_000,
       requestedBypassQuietHours: false
@@ -405,6 +311,18 @@ export const marketIntelligenceProductManifest = {
       dedupeUnit: 'occurrence',
       requestedBypassQuietHours: false
     }),
+    // 「生成帖子」（用户 2026-12-13 定为标准流程）：结果推手机，标题不带测试标记（它不再是测试链路）。
+    // 申请只有手机一档；中心留痕由批准侧给（批准 `center + channel`）。
+    // 去重键带本次时刻：一次生成一条，重跑算新的一次。不穿透免打扰。
+    notificationEvent('market-intelligence.post-generation.result', {
+      category: 'completed',
+      body: true,
+      requiresUserAction: false,
+      requestedDisruptionLevels: ['channel'],
+      dedupeKeyTemplate: 'post-generation:{runAt}',
+      dedupeUnit: 'occurrence',
+      requestedBypassQuietHours: false
+    }),
     // N12：信号唤起的那次分析给出结论。只在这一条路径发，手动与日报都不发。
     // 去重键只用触发键与截止时刻——同一份证据重跑会换 runId，带上它读者会收到两条同样的结论。
     // 手机那一档按次收窄：同向收窄到只进中心，反向或新信息不传、按批准表全档（字段
@@ -420,12 +338,14 @@ export const marketIntelligenceProductManifest = {
       requestedDisruptionLevels: ['channel'],
       dedupeKeyTemplate: 'analysis:{triggerKey}:{cutoff}',
       dedupeUnit: 'occurrence',
-      // 模块每天 30 条——与 `analysisConclusionPushPolicy.moduleDailyLimit` 同数：改一处另一处就漂。
-      // 4 → 30 的依据（2026-12-01）：近 14 天已发布条数中位 8.5、峰值 17，4 会压掉真分析。
-      // **棘轮**：撞到 30 说明某个模块的闸在跑飞，修闸，不许抬限。
-      // **不声明 `minimumGapMs`**：代码里没有这个数，编一个就是第二个没有出处的阈值；
-      // 「同一触发键每天 1 条」由去重键（`triggerKey`+`cutoff`）保证，不靠间隔。
-      dailyLimit: 30,
+      // **不声明 `dailyLimit`：这类结论不限条数**（用户 2026-12-09 原话「频道要个毛线额度？？」）。
+      // 旧口径「模块每天 30、撞到 30 说明闸在跑飞、修闸不许抬限」已被用户推翻，作废。
+      // 现在的口径：**不限条数，只靠同触发去重 + 各模块自己的闸**——防同一件事重复推的是
+      // 下面那个去重键（同一 triggerKey + 同一 cutoff 只发一条），不是日额度。
+      // 平台侧「省略就等同不限」的判据在 `notificationSubmitPlan.ts:188`
+      // （`entry.dailyLimit !== undefined && …`），不是当 0。
+      // **不声明 `minimumGapMs`**：代码里没有这个数，编一个就是第二个没有出处的阈值。
+      // 其余事件（失败通知、市场状态那几条）的额度本轮不动。
       // 不穿免打扰：这条说"结论出来了"，不是必须立刻打断读者的那种事。
       requestedBypassQuietHours: false
     }),
@@ -443,8 +363,8 @@ export const marketIntelligenceProductManifest = {
       requestedDisruptionLevels: [],
       dedupeKeyTemplate: 'analysis-failed:{identity}',
       dedupeUnit: 'occurrence',
-      // 同一 failureCode 最多 4 条；平台的上限单位是「读者日」，与「24 小时」的差别写在提交说明里。
-      dailyLimit: 4,
+      // **不写 `dailyLimit`**（用户 2026-12-13）：同一 failureCode 的频次由去重键
+      // `analysis-failed:{identity}` 里的 30 分钟桶表达，那是去重，不是条数额度。
       requestedBypassQuietHours: false
     }),
     // 市场状态的两条声明在 `contracts/marketStateNotificationEvents.ts`（体积门禁 500 行）。
@@ -459,7 +379,9 @@ export const marketIntelligenceProductManifest = {
       requestedBypassQuietHours: false
     }),
     // R42：资金面读数变了 → 应用内提醒（声明与口径见 `contracts/capitalFlowNotificationEvents.ts`）。
-    ...capitalFlowNotificationEvents
+    ...capitalFlowNotificationEvents,
+    // 盘中环境通知（用户 2026-12-13 放行）：声明在独立文件里，这里只引用——manifest 已贴着体积线。
+    ...marketStateRegimeNotificationEvents
   ],
   /**
    * 让渡给本产品的 producerId（契约 §14）：日报 job 的终态失败由本产品发

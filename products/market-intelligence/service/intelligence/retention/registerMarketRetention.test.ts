@@ -84,3 +84,47 @@ describe('registering the daily retention pass', () => {
     log.mockRestore()
   })
 })
+describe('调用记录的清理：两条窗口 + 一行只有数与时刻的日志（用户 2026-12-13）', () => {
+  it('给清理那站两条截止时刻（判读三十天、其余七天），并留一行不含正文的日志', async () => {
+    const handlers = new Map<string, () => Promise<unknown>>()
+    const given: Array<Record<string, unknown>> = []
+    const logs: string[] = []
+    const barStore = { retention: () => ({ thinned: 0, deleted: 0, oldestKeptAtMs: null }), note: () => undefined }
+    registerMarketRetention({
+      jobRuntime: {
+        registerHandler: (id: string, handler: () => Promise<unknown>) => { handlers.set(id, handler) },
+        setSchedule: () => undefined,
+        enqueueDefinition: async () => ({ id: 'run-1' })
+      } as never,
+      macroStore: barStore,
+      analysisRepository: {
+        retention: () => ({ deleted: 0, ledgerDeleted: 0, triggerLedgerDeleted: 0, oldestKeptAtMs: null }),
+        note: () => undefined,
+        analysisIo: {
+          retention: (input: Record<string, unknown>) => {
+            given.push(input)
+            return { deleted: 3, deletedInterpretation: 2, deletedOther: 1, bytesBefore: 100, bytesAfter: 40, oldestKeptAtMs: null }
+          }
+        }
+      } as never,
+      log: line => logs.push(line)
+    })
+
+    await handlers.get(MARKET_HISTORY_RETENTION_JOB_ID)!()
+
+    expect(given).toHaveLength(1)
+    const interpretation = Date.parse(String(given[0]!.interpretationCutoffIso))
+    const other = Date.parse(String(given[0]!.otherCutoffIso))
+    // 两条窗口相差正好二十三天：判读三十天、其余七天。
+    expect(other - interpretation).toBe(23 * 24 * 3_600_000)
+
+    expect(logs).toHaveLength(1)
+    const line = JSON.parse(logs[0]!) as Record<string, unknown>
+    expect(line).toMatchObject({ marker: 'ANALYSIS_IO_RETENTION', deletedInterpretation: 2, deletedOther: 1, bytesBefore: 100, bytesAfter: 40 })
+    expect(line.interpretationCutoff).toBe(given[0]!.interpretationCutoffIso)
+    expect(line.otherCutoff).toBe(given[0]!.otherCutoffIso)
+    // 日志里不带任何题面/答复内容：这张表存的正是那些东西。
+    expect(logs[0]).not.toContain('prompt')
+    expect(logs[0]).not.toContain('output')
+  })
+})

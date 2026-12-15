@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type {
   CapitalConditionsSnapshotResult,
+  EtfPublicSnapshot,
   FearGreedSnapshotResult,
   FundingRateHistoryResult
 } from './intelligenceQueryContracts'
@@ -23,6 +24,22 @@ const funding = (
   eth: readonly { observedAt: string; ratePercent: number }[] = btc
 ): FundingRateHistoryResult => ({ state: 'available', asOf, btc, eth })
 
+const etfWindow = (tradingDate = '2026-10-26'): EtfPublicSnapshot => ({
+  state: 'available',
+  schemaVersion: 1,
+  sourceId: '0xrouter',
+  windowEnd: tradingDate,
+  verifiedAt: '2026-10-27T09:41:37.673Z',
+  btc: {
+    asset: 'BTC',
+    rows: [{ tradingDate, netFlowUsd: 110_300_000, observedAt: `${tradingDate}T00:00:00.000Z` }]
+  },
+  eth: {
+    asset: 'ETH',
+    rows: [{ tradingDate, netFlowUsd: -88_600_000, observedAt: `${tradingDate}T00:00:00.000Z` }]
+  }
+})
+
 const capital = (overrides: {
   etf?: 'available' | 'unavailable'
   tradingDate?: string
@@ -30,31 +47,7 @@ const capital = (overrides: {
 } = {}): CapitalConditionsSnapshotResult => ({
   state: 'available',
   asOf,
-  etf: overrides.etf === 'unavailable'
-    ? { state: 'unavailable' }
-    : {
-      state: 'available',
-      schemaVersion: 1,
-      sourceId: '0xrouter',
-      windowEnd: overrides.tradingDate ?? '2026-10-26',
-      verifiedAt: '2026-10-27T09:41:37.673Z',
-      btc: {
-        asset: 'BTC',
-        rows: [{
-          tradingDate: overrides.tradingDate ?? '2026-10-26',
-          netFlowUsd: 110_300_000,
-          observedAt: `${overrides.tradingDate ?? '2026-10-26'}T00:00:00.000Z`
-        }]
-      },
-      eth: {
-        asset: 'ETH',
-        rows: [{
-          tradingDate: overrides.tradingDate ?? '2026-10-26',
-          netFlowUsd: -88_600_000,
-          observedAt: `${overrides.tradingDate ?? '2026-10-26'}T00:00:00.000Z`
-        }]
-      }
-    },
+  etf: overrides.etf === 'unavailable' ? { state: 'unavailable' } : etfWindow(overrides.tradingDate),
   coreStablecoins: {
     observedAt: overrides.observedAt ?? '2026-10-27T09:24:59.689Z',
     verifiedAt: '2026-10-27T09:41:37.501Z',
@@ -158,13 +151,28 @@ describe('market pulse rows', () => {
     expect(rows.every((row) => row.value === null && row.change === null)).toBe(true)
   })
 
-  it('carries the capital gate on the ETF rows instead of blaming the ETF source', () => {
+  it('lets the ETF rows answer when only the stablecoin half failed', () => {
+    // 2026-12-13 用户贴的那张「六行全缺」：稳定币那次查询失败，ETF 两行跟着被判成 capital-gate，
+    // 而 ETF 自己的窗口就在库里。两份数据、两个库，一行失败不许把另一行打成没有。
+    const rows = buildMarketPulseRows(input({
+      capital: {
+        state: 'unavailable', failureCode: 'capital-conditions-query-unavailable', etf: etfWindow()
+      }
+    }))
+    expect(rows[3]).toMatchObject({ state: 'unavailable', reason: 'query-failed' })
+    expect(rows[4]).toMatchObject({ state: 'available', value: { number: 110_300_000, format: 'flow-usd' } })
+    expect(rows[5]).toMatchObject({ state: 'available', value: { number: -88_600_000, format: 'flow-usd' } })
+  })
+
+  it('never labels an ETF row as blocked by the capital gate', () => {
+    // 资金面那次查询连 ETF 投影都没走到：ETF 是「这次没读到」，不是「跟着资金面一起没有」。
     const rows = buildMarketPulseRows(input({
       capital: { state: 'unavailable', failureCode: 'capital-conditions-query-unavailable' }
     }))
     expect(rows[3]).toMatchObject({ state: 'unavailable', reason: 'query-failed' })
-    expect(rows[4]).toMatchObject({ state: 'unavailable', reason: 'capital-gate' })
-    expect(rows[5]).toMatchObject({ state: 'unavailable', reason: 'capital-gate' })
+    expect(rows[4]).toMatchObject({ state: 'unavailable', reason: 'query-failed' })
+    expect(rows[5]).toMatchObject({ state: 'unavailable', reason: 'query-failed' })
+    expect(rows.some((row) => row.reason === 'capital-gate')).toBe(false)
   })
 
   it('keeps an unavailable ETF reading distinct from a disabled ETF source', () => {
@@ -193,7 +201,8 @@ describe('market pulse rows', () => {
     expect(rows[0]).toMatchObject({ state: 'unavailable', reason: 'not-collected' })
     expect(rows[1]).toMatchObject({ state: 'unavailable', reason: 'query-failed' })
     expect(rows[3]).toMatchObject({ state: 'unavailable', reason: 'not-collected' })
-    expect(rows[4]).toMatchObject({ state: 'unavailable', reason: 'capital-gate' })
+    // 资金面空态没有 ETF 投影：ETF 是「这次没读到」，不是「没有数据」，也不是 capital-gate。
+    expect(rows[4]).toMatchObject({ state: 'unavailable', reason: 'query-failed' })
   })
 
   it('normalizes negative zero rather than showing it as a value', () => {

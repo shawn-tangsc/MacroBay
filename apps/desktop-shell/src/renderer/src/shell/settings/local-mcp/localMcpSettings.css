@@ -1,0 +1,88 @@
+/*
+ * 设置 → 本机 MCP。只用已定义 token：不新增色值、不写死字号/字重。
+ *
+ * 一行一件事：左边「名字 + ⓘ」，右边「值 + 动作」。行高与边框与通知那屏同一套，
+ * 因为两屏在同一个设置区里相邻出现。
+ */
+.local-mcp-pane {
+  max-width: 960px;
+}
+
+.local-mcp-card {
+  padding: 24px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.local-mcp-group-title {
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: var(--font-section);
+  font-weight: 600;
+}
+
+.local-mcp-rows {
+  display: grid;
+  gap: 2px;
+  margin-bottom: 12px;
+}
+
+.local-mcp-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 56px;
+  padding: 10px 2px;
+  border-bottom: 1px solid var(--border);
+}
+
+.local-mcp-row:last-child {
+  border-bottom: none;
+}
+
+.local-mcp-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+/* 名字与 ⓘ 同一行：窄下去只压文字，图标不换行（换行就是「图标掉到下一行」那个老缺陷）。 */
+.local-mcp-head {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 6px;
+  color: var(--text-primary);
+  font-size: var(--font-body);
+}
+
+.local-mcp-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* 地址与令牌是「要抄走的值」：等宽，便于逐字符核对；不换行，长值横向省略。 */
+.local-mcp-value {
+  overflow: hidden;
+  color: var(--text-primary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--font-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 关着时的地址：能看、能抄，只是弱化——弱化表示「还没在用」，不表示「没有」。 */
+.local-mcp-value[data-muted='true'] {
+  color: var(--muted);
+}
+
+/* 「打开开关后这里显示令牌」那一格：是现状，不是错误，所以用弱化色而不是 danger。 */
+.local-mcp-muted {
+  color: var(--muted);
+  font-size: var(--font-body);
+}
