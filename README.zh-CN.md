@@ -328,6 +328,12 @@ Electron 41 · React 19 · TypeScript 5.8 · pnpm 10。本地 AI 开发笔记可
 （十二生肖角色、角色之间的群任务交接、过程记录）。**特别鸣谢 DeepSeek Harness 与 DS-Bot**——它们的
 地基让上面这些成为可能。
 
+## 还是拿不定主意？
+
+数据看完了、两种说法都站得住，就是下不去手——这套东西我也常遇到。配套的算卦小网页在这儿：
+[qifu.tangscsh.workers.dev](https://qifu.tangscsh.workers.dev/)。祖师爷兼职管起卦；卦不保收益，
+只提供情绪价值。
+
 ## 许可证
 
 [AGPL-3.0](./LICENSE) © 2026 MacroBay contributors

@@ -375,6 +375,12 @@ This release replaces the underlying AI engine with **DeepSeek Harness (DSH)** a
 multi-agent team model (the zodiac roles, group-task hand-offs between them, and the process records).
 **With special thanks to DeepSeek Harness and DS-Bot** — their foundations are what made the above possible.
 
+## Still can't decide?
+
+The numbers are read, both sides hold up, and you still can't pull the trigger — that happens to me with this
+thing too. There is a companion divination page: [qifu.tangscsh.workers.dev](https://qifu.tangscsh.workers.dev/).
+Zushiye casts on the side; it will not improve your returns, only your mood.
+
 ## License
 
 [AGPL-3.0](./LICENSE) © 2026 MacroBay contributors
