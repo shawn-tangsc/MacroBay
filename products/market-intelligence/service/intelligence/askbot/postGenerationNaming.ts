@@ -5,7 +5,7 @@
  * 行为与抽出前一字不差。
  */
 import { allAgentRoles } from '../../../contracts/agentRoles'
-import type { GroupTaskRun, GroupTaskStep } from '@platform/desktop/main/bypassEmbed/bypassEmbedGroupTaskRuntime'
+import type { GroupTaskRun, GroupTaskStep } from '@platform/ai/agent/frameworks/dsh/bypassEmbedGroupTaskRuntime'
 import { plainPhoneText } from './postGenerationNotifier'
 
 /** 群名第三段（对象）上限：约 20 汉字以内，长了压对象。 */

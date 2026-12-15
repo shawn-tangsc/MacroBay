@@ -9,8 +9,8 @@
  */
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { forgetGroupTaskRoomsForTest, setGroupTaskRooms } from '../bypassEmbed/bypassEmbedGroupTaskRooms'
-import type { HostRoomClient } from '../bypassEmbed/bypassEmbedHostRooms'
+import { forgetGroupTaskRoomsForTest, setGroupTaskRooms } from '@platform/ai/agent/frameworks/dsh/bypassEmbedGroupTaskRooms'
+import type { HostRoomClient } from '@platform/ai/agent/frameworks/dsh/bypassEmbedHostRooms'
 import { createAddGroupMembersTool } from './addGroupMembersTool'
 
 const roomsWith = (overrides: Readonly<{

@@ -2,8 +2,8 @@
 import { describe, beforeEach, expect, it } from 'vitest'
 
 import type { McpServerTool } from '../../../mcp/server'
-import { resetPostDispatchDedupeForTest } from '../bypassEmbed/bypassEmbedPostDispatchDedupe'
-import type { PostGenerationProgress } from '../bypassEmbed/bypassEmbedPostGenerationRunner'
+import { resetPostDispatchDedupeForTest } from '@platform/ai/agent/frameworks/dsh/bypassEmbedPostDispatchDedupe'
+import type { PostGenerationProgress } from '@platform/ai/agent/frameworks/dsh/bypassEmbedPostGenerationRunner'
 import { createBypassMcpToolsProvider } from './bypassMcpToolsProvider'
 import { createGeneratePostTool, forgetPostTicketsForTest } from './generatePostTool'
 import { createPostGenerationProgressTool, PROGRESS_DONE, PROGRESS_NOT_FOUND, progressLineOf } from './postGenerationProgressTool'

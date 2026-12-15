@@ -4,7 +4,7 @@
  * 为什么单独一个模块：`stage-bypass-dsh.mjs` 一被 import 就会真装包，「布局对不对」这种判据不能
  * 挂在它身上。这里只回答四个问题，全部能被用例钉住：
  *  1. 安装包里它落在哪（`<resources>/dsh`、`<resources>/node/bin/node`）——必须与
- *     `platform/desktop/main/bypassEmbed/bypassEmbedConfig.ts` 算出来的路径一致；
+ *     `platform/ai/agent/frameworks/dsh/bypassEmbedConfig.ts` 算出来的路径一致；
  *  2. 要取哪一份官方 Node 发行版（文件名、URL、压缩包里那两个成员）；
  *  3. 哈希清单怎么读（缺条目 = 失败，不是「跳过」）；
  *  4. 取到的 Node 是否满足 dsh 自己声明的 engines（`^24.22.3 || >=26.13.1` 这类区间）。

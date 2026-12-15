@@ -5,7 +5,7 @@ import {
   POST_RECORD_NOT_FOUND,
   postRecordLinesOf
 } from './getPostRecordTool'
-import type { PostRecordView } from '../bypassEmbed/bypassEmbedPostGenerationRunner'
+import type { PostRecordView } from '@platform/ai/agent/frameworks/dsh/bypassEmbedPostGenerationRunner'
 
 /**
  * `get_post_record`（用户 2026-12-15：祖师爷要能报出「这一单每步都交了什么 / 审稿怎么说的」）。

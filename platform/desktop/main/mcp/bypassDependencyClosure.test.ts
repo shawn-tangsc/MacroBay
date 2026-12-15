@@ -11,14 +11,14 @@ import { describe, expect, it } from 'vitest'
  *
  * 三个入口（缺一个都会漏）：
  *   platform/desktop/main/mcp/**                     MCP 服务端与工具表
- *   platform/desktop/main/bypassEmbed/**             旁路主进程那一整块
+ *   platform/ai/agent/frameworks/dsh/**             旁路主进程那一整块（2026-12-16 搬入框架层）
  *   platform/desktop/main/composition/bypassEmbed.ts 装配点（它 import main/mcp 与 providers 读侧）
  */
 
 const ROOT = resolve(__dirname, '../../../..')
 const ROOTS = [
   'platform/desktop/main/mcp',
-  'platform/desktop/main/bypassEmbed',
+  'platform/ai/agent/frameworks/dsh',
   'platform/desktop/main/composition/bypassEmbed.ts'
 ]
 
@@ -141,7 +141,7 @@ describe('新 agent 依赖闭包（删本地 agent 之前必须过这一关）',
       'platform/desktop/main/mcp/intelligenceMcpServer.ts',
       'platform/ai/agent-platform/productTools/productAgentToolSchemas.ts',
       'platform/ai/agent-platform/productTools/productAgentToolBootstrapContracts.ts',
-      'platform/desktop/main/bypassEmbed/bypassEmbedCredential.ts'
+      'platform/ai/agent/frameworks/dsh/bypassEmbedCredential.ts'
     ]) {
       expect(closure.files.has(required), `闭包里缺 ${required}`).toBe(true)
     }

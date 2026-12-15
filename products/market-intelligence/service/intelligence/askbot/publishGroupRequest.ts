@@ -11,7 +11,7 @@
  * **只认整行开头**：不扫整段、不做模糊匹配——写在句子里的一律不算，避免把解释当结果。
  */
 
-import type { AskOtherResult } from '@platform/desktop/main/bypassEmbed/askBotCrossAsk'
+import type { AskOtherResult } from '@platform/ai/agent/frameworks/dsh/askBotCrossAsk'
 
 import { agentRoles, writerRoles, type AgentRole } from '../../../contracts/agentRoles'
 import {

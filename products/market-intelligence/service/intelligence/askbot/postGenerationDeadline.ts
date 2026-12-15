@@ -8,7 +8,7 @@
  *
  * 认输走 `settled.giveUp`：运行时照办收口，不自己判断成败。
  */
-import type { GroupTaskRun } from '@platform/desktop/main/bypassEmbed/bypassEmbedGroupTaskRuntime'
+import type { GroupTaskRun } from '@platform/ai/agent/frameworks/dsh/bypassEmbedGroupTaskRuntime'
 
 import { hardCapFailureOf } from './postGenerationFailure'
 

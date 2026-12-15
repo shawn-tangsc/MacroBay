@@ -19,7 +19,7 @@ import {
   type ExistingFinishState,
   type FallbackFinishResult,
   type FallbackFinishRequest
-} from '@platform/desktop/main/bypassEmbed/bypassEmbedPostGenerationFinishReports'
+} from '@platform/ai/agent/frameworks/dsh/bypassEmbedPostGenerationFinishReports'
 
 import { postBodyOfStep } from '../../../contracts/postGenerationPost'
 import { workLogActorOf } from '../../../contracts/workLogActors'

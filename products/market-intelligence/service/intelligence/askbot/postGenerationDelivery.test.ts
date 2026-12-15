@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
-import type { GroupTaskFinish, GroupTaskRun } from '@platform/desktop/main/bypassEmbed/bypassEmbedGroupTaskRuntime'
+import type { GroupTaskFinish, GroupTaskRun } from '@platform/ai/agent/frameworks/dsh/bypassEmbedGroupTaskRuntime'
 import { forgetPostDeliveryOnceForTest, markPostNotified, markPostPublished, wasPostNotifiedOf } from '@platform/desktop/main/bypassEmbed/bypassEmbedPostDeliveryOnce'
 
 import { pushFinishOnce } from './postGenerationDelivery'

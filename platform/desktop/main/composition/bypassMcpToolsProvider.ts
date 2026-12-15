@@ -27,7 +27,7 @@ import { createPublishChannelPostTool } from './publishChannelPostTool'
 import { createPublishRevisionTool } from './publishRevisionTool'
 import { createUpdateWorkStatusTool } from './updateWorkStatusTool'
 import { createReadChannelAttachmentTool } from './readChannelAttachmentTool'
-import { wrapToolWithAnalysisBudget } from '../bypassEmbed/bypassEmbedToolLedger'
+import { wrapToolWithAnalysisBudget } from '@platform/ai/agent/frameworks/dsh/bypassEmbedToolLedger'
 
 export function createBypassMcpToolsProvider(input: {
   log: (event: string, fields?: Record<string, unknown>) => void

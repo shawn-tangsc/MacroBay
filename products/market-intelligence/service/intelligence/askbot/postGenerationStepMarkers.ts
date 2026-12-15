@@ -10,8 +10,8 @@
  *
  * 全集只有这 11 个：【初判】【素材单】【三候选】【选观点】【开工卡】【逻辑大纲】【审卡】【正文】【审正文】【标题】【审标题】
  */
-import { stepNameOf } from '@platform/desktop/main/bypassEmbed/bypassEmbedGroupTaskSteps'
-import type { GroupTaskStepSpec } from '@platform/desktop/main/bypassEmbed/bypassEmbedGroupTaskRuntime'
+import { stepNameOf } from '@platform/ai/agent/frameworks/dsh/bypassEmbedGroupTaskSteps'
+import type { GroupTaskStepSpec } from '@platform/ai/agent/frameworks/dsh/bypassEmbedGroupTaskRuntime'
 
 /** 标记 → 步骤表里的步骤名（`stepNameOf` 取交付说明冒号前那段）。 */
 const MARKER_TO_STEP: Readonly<Record<string, string>> = Object.freeze({

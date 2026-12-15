@@ -4,7 +4,7 @@
  * 判据跟频道入口**共用同一处**（`postFreshness`）：超时效就写一条 refused 记录、返回那句 detail，
  * 调用方据此**不建群、不跑后续棒次、不推稿**。判据不在这里重写——这里只做「查一次、记一笔」。
  */
-import { freshnessOf } from '@platform/desktop/main/bypassEmbed/postFreshness'
+import { freshnessOf } from '@platform/ai/agent/frameworks/dsh/postFreshness'
 
 import type { WorkLogStore } from '../store/workLogStore'
 import type { PostGenerationMaterial } from './postGenerationMaterial'

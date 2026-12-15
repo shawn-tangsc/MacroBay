@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 const begin = vi.fn()
 const end = vi.fn()
-vi.mock('@platform/desktop/main/bypassEmbed/bypassEmbedToolLedger', () => ({
+vi.mock('@platform/ai/agent/frameworks/dsh/bypassEmbedToolLedger', () => ({
   beginAnalysisToolLedger: (input: unknown) => begin(input),
   endAnalysisToolLedger: () => end()
 }))

@@ -11,8 +11,8 @@
  * 频道接的是公网入口，宁可回一句"不处理"，也不让陌生人驱动能跑命令的 bot。
  */
 
-import { createDsBotChat, type DsBotChatResult } from './bypassEmbedDsBotChat'
-import { readBotsForRoster } from './bypassEmbedDsBotRosterInputs'
+import { createDsBotChat, type DsBotChatResult } from '@platform/ai/agent/frameworks/dsh/bypassEmbedDsBotChat'
+import { readBotsForRoster } from '@platform/ai/agent/frameworks/dsh/bypassEmbedDsBotRosterInputs'
 
 export type ChannelAnswerSource = {
   sendToDsBot: (input: {

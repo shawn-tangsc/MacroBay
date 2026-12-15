@@ -7,7 +7,7 @@
  * 2. 超时/没回执时**补问最多两次**「群建好了吗？建好回 `GROUP:<群名>`，没建回 `NONE`」；
  * 3. 补问回 `GROUP:` 当成功，并记 `group-late-receipt`（warn）；回 `NONE` 才算失败。
  */
-import type { AskOtherResult } from '@platform/desktop/main/bypassEmbed/askBotCrossAsk'
+import type { AskOtherResult } from '@platform/ai/agent/frameworks/dsh/askBotCrossAsk'
 
 import { POST_GROUP_CREATE_TIMEOUT_MS } from './postWorkflowTimeouts'
 import { parseGroupNoticeStatus, parseGroupReply } from './publishGroupRequest'

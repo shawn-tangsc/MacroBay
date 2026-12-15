@@ -9,9 +9,9 @@
  */
 import type { McpServerTool } from '../../../mcp/server'
 import { postWorkKeyOfTicket } from './generatePostTool'
-import { fallbackFinishOf, finishStateOf, reportGroupTaskFinished, type FallbackFinishResult, type ReportedFinishStatus } from '../bypassEmbed/bypassEmbedPostGenerationFinishReports'
-import { ordersOfRoom, runningGroupTaskOrders } from '../bypassEmbed/bypassEmbedGroupTaskSubmissions'
-import { groupTaskRooms } from '../bypassEmbed/bypassEmbedGroupTaskRooms'
+import { fallbackFinishOf, finishStateOf, reportGroupTaskFinished, type FallbackFinishResult, type ReportedFinishStatus } from '@platform/ai/agent/frameworks/dsh/bypassEmbedPostGenerationFinishReports'
+import { ordersOfRoom, runningGroupTaskOrders } from '@platform/ai/agent/frameworks/dsh/bypassEmbedGroupTaskSubmissions'
+import { groupTaskRooms } from '@platform/ai/agent/frameworks/dsh/bypassEmbedGroupTaskRooms'
 
 type LogFn = (event: string, fields?: Record<string, unknown>) => void
 

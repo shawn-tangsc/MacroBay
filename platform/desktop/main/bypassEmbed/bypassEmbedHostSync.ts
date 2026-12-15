@@ -7,7 +7,7 @@
 
 import { resolveActiveProxy } from '../../../network/activeProxyState'
 
-import { proxyEnvironment, type BypassProxyDecision } from './bypassEmbedProxy'
+import { proxyEnvironment, type BypassProxyDecision } from '../../../ai/agent/frameworks/dsh/bypassEmbedProxy'
 
 export type HostProxyInput = { decision: BypassProxyDecision; bypassRules: string }
 export type HostCredentialResult =

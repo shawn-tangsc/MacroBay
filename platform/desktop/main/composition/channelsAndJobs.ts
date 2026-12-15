@@ -56,7 +56,7 @@ import { createChannelAnswerSourceForChannels } from '../bypassEmbed/bypassEmbed
 import { wireChannelLateReplies } from './channelLateReplyWiring'
 import { createPublishChannelPorts, setPublishChannelPostPorts } from './publishChannelPostTool'
 import { replyLinkLogFields } from './channelInboundLog'
-import { CHANNEL_BOT_NAME } from '../bypassEmbed/bypassEmbedDsBotRoster'
+import { CHANNEL_BOT_NAME } from '@platform/ai/agent/frameworks/dsh/bypassEmbedDsBotRoster'
 
 /**
  * 通道与任务作业的构造（6 个 adapter、投递、入站执行、维护作业）。

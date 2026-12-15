@@ -8,7 +8,7 @@ import {
   BYPASS_RESOURCES_DIR,
   bundledNodeRelative,
   resolveBypassEmbedConfig
-} from '../../platform/desktop/main/bypassEmbed/bypassEmbedConfig.ts'
+} from '@platform/ai/agent/frameworks/dsh/bypassEmbedConfig'
 
 import { BYPASS_STAGE_DIR, DSH_STAGE_SUBDIR, NODE_STAGE_SUBDIR, dshEntryRelative, stagedNodeBinaryRelative } from './bypass-dsh-layout.mjs'
 

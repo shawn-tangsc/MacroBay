@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { conversationLane } from '@platform/ai/conversation-lane/conversationLane'
-import { resetNewsRunContextForTest } from '@platform/desktop/main/bypassEmbed/bypassEmbedNewsRunContext'
+import { resetNewsRunContextForTest } from '@platform/ai/agent/frameworks/dsh/bypassEmbedNewsRunContext'
 import { resetAnalysisDiagnosticLog } from './analysisDiagnosticLog'
 
 /**

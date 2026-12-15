@@ -26,7 +26,7 @@ import {
   postRevisionDraftOf,
   recordPostRevisionDelivery,
   sendRevisionToChannel
-} from '../bypassEmbed/bypassEmbedPostGenerationRunner'
+} from '@platform/ai/agent/frameworks/dsh/bypassEmbedPostGenerationRunner'
 
 export const PUBLISH_REVISION_NO_ORDER = '给我单号（这一单的 requestKey / workKey）：我不自己找最近一单。'
 export const PUBLISH_REVISION_NOT_FOUND = '查不到这一单的改版：记录里没有过审后的第 N 版。'

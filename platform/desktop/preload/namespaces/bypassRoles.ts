@@ -1,11 +1,11 @@
 import type { IpcRenderer } from 'electron'
 
 import { IpcChannels } from '../../ipc/channels'
-import type { ApplyRosterOutcome } from '../../main/bypassEmbed/bypassEmbedDsBotStartupOnce'
+import type { ApplyRosterOutcome } from '@platform/ai/agent/frameworks/dsh/bypassEmbedDsBotStartupOnce'
 import type {
   BypassRosterRebuildResult,
   BypassRolesSnapshot
-} from '../../main/bypassEmbed/bypassEmbedRosterIpc'
+} from '@platform/ai/agent/frameworks/dsh/bypassEmbedRosterIpc'
 
 /**
  * 花名册（DSH 角色）的 preload 入口：**三条**，只服务设置里的「AI 角色」那一屏。

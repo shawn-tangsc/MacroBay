@@ -4,7 +4,7 @@ import { join } from 'node:path'
 
 import { describe, expect, it, vi } from 'vitest'
 
-import type { BypassEmbedProcess, BypassEmbedState } from './bypassEmbedProcess'
+import type { BypassEmbedProcess, BypassEmbedState } from '@platform/ai/agent/frameworks/dsh/bypassEmbedProcess'
 import { clearLoopbackCookies, createBypassEmbedHost, isUsableBoundsRect, isUsableRect, sanitizeUrlForLog } from './bypassEmbedHost'
 
 /**
@@ -572,7 +572,7 @@ describe('计数器 perf-probe（量完就撤）', () => {
 
 describe('perfProbe 开关：开发期默认开、打包版默认关、env 可强开强关', () => {
   it('三档', async () => {
-    const { perfProbeEnabled } = await import('./bypassEmbedPerfProbe')
+    const { perfProbeEnabled } = await import('@platform/ai/agent/frameworks/dsh/bypassEmbedPerfProbe')
     expect(perfProbeEnabled({}, false)).toBe(true)
     expect(perfProbeEnabled({}, true)).toBe(false)
     expect(perfProbeEnabled({ MACROBAY_BYPASS_PERF_PROBE: '1' }, true)).toBe(true)

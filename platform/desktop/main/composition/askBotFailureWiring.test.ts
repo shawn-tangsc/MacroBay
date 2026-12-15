@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createAskBotFailureReporter, buildFailurePrompt } from './askBotFailureWiring'
-import { askBotFailureText } from '../bypassEmbed/bypassEmbedAskBot'
+import { askBotFailureText } from '@platform/ai/agent/frameworks/dsh/bypassEmbedAskBot'
 import { askBotSinkFromDelivery, deliverAskBotResult, forgetAskBotAsyncState, rememberAskBotOrigin, setAskBotAsyncDeliverySink } from './askBotAsyncDelivery'
 import { beginChannelTurn, endChannelTurn, forgetInFlightChannelTurns } from '../../../ai/agent-platform/channels/currentChannelTurn'
 

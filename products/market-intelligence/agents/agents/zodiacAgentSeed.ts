@@ -2,7 +2,7 @@ import type { AgentStoreSeed } from '@platform/ai/agent-platform/store/agentStor
 import type { SafeModelProvider } from '@platform/ai/providers/modelProviderTypes'
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 
-import { BYPASS_DATA_GUARD } from '@platform/desktop/main/bypassEmbed/bypassEmbedPresets'
+import { BYPASS_DATA_GUARD } from '@platform/ai/agent/frameworks/dsh/bypassEmbedPresets'
 
 import { seededInstructionsHash } from '@platform/ai/agent-platform/store/agentSeedInstructions'
 

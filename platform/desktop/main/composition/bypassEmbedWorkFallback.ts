@@ -1,16 +1,16 @@
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { createDshBotPost } from '../bypassEmbed/bypassEmbedDsBotPost'
-import { readBotsForRoster } from '../bypassEmbed/bypassEmbedDsBotRosterInputs'
-import { readGeneratedBypassRoles } from '../bypassEmbed/bypassEmbedGeneratedRoles'
-import { CHIEF_NAME } from '../bypassEmbed/bypassEmbedDsBotRoster'
+import { createDshBotPost } from '@platform/ai/agent/frameworks/dsh/bypassEmbedDsBotPost'
+import { readBotsForRoster } from '@platform/ai/agent/frameworks/dsh/bypassEmbedDsBotRosterInputs'
+import { readGeneratedBypassRoles } from '@platform/ai/agent/frameworks/dsh/bypassEmbedGeneratedRoles'
+import { CHIEF_NAME } from '@platform/ai/agent/frameworks/dsh/bypassEmbedDsBotRoster'
 import {
   createWorkResultFallback,
   isWorkResultFallbackEnabled,
   WORK_RESULT_FALLBACK_SCAN_MS,
   type WorkFallbackCandidate
-} from '../bypassEmbed/bypassEmbedWorkResultFallback'
+} from '@platform/ai/agent/frameworks/dsh/bypassEmbedWorkResultFallback'
 import { dshProcessAccess, ensureDshReady } from '@platform/ai/agent/frameworks/dsh/dshProcessAccess'
 import { getPlatformFetch } from '../../../network/platformFetch'
 import { openSqliteDatabase } from '../../../storage/sqlite/openSqliteDatabase'

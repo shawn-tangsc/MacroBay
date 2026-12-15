@@ -18,7 +18,7 @@
 
 import type { ChannelDeliverySource } from '../../../ai/agent-platform/channels/ChannelDeliveryContracts'
 import type { InFlightChannelTurn } from '../../../ai/agent-platform/channels/currentChannelTurn'
-import type { createAskBot } from '../bypassEmbed/bypassEmbedAskBot'
+import type { createAskBot } from '@platform/ai/agent/frameworks/dsh/bypassEmbedAskBot'
 import { soleInFlightChannelTurn } from '../../../ai/agent-platform/channels/currentChannelTurn'
 
 /** 待补投的 origin 与「已直投」的记录都按 10 分钟过期（与 ask_bot 的幂等窗同长）。 */

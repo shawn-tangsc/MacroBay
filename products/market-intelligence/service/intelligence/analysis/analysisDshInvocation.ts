@@ -5,7 +5,7 @@ import { conversationLane } from '@platform/ai/conversation-lane/conversationLan
 
 import { buildDshAnalysisTaskMessages } from './analysisDshTaskMessage'
 import type { DshInvocationPort } from '@platform/ai/agent/frameworks/dsh/dshInvocationPort'
-import { claimFreshPartForNewsRun } from '@platform/desktop/main/bypassEmbed/bypassEmbedNewsRunContext'
+import { claimFreshPartForNewsRun } from '@platform/ai/agent/frameworks/dsh/bypassEmbedNewsRunContext'
 import { analysisRunStallPolicy } from './analysisRunStaleness'
 
 /**

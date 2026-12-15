@@ -5,7 +5,7 @@ import {
   recordPostRevisionDelivery,
   setPostRevisionDraftReader,
   setPostRevisionDeliveryRecorder
-} from '@platform/desktop/main/bypassEmbed/bypassEmbedPostGenerationRunner'
+} from '@platform/ai/agent/frameworks/dsh/bypassEmbedPostGenerationRunner'
 
 import { registerPostRecordReader } from './registerPostRecordReader'
 

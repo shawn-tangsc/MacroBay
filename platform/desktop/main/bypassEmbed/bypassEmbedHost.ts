@@ -1,14 +1,14 @@
 import { WebContentsView } from 'electron'
 import type { BrowserWindow } from 'electron'
 
-import { BYPASS_EMBED_BRAND_CSS, BYPASS_EMBED_CALM_CSS } from './bypassEmbedAppearance'
-import { BYPASS_EMBED_MENU_CSS, BYPASS_EMBED_MENU_PROBE_JS, BYPASS_EMBED_PROBE_PREFIX } from './bypassEmbedMenu'
-import { BYPASS_EMBED_TEAM_CSS, BYPASS_EMBED_TEAM_PROBE_JS } from './bypassEmbedTeamShell'
-import { createFocusModeController, type FocusModeController } from './bypassEmbedFocusMode'
-import { BYPASS_EMBED_BUILTIN_DELETE_CSS, BYPASS_EMBED_BUILTIN_DELETE_GUARD_JS } from './bypassEmbedBuiltInBots'
-import { BYPASS_EMBED_PERF_PROBE_JS, BYPASS_EMBED_PERF_PROBE_PREFIX } from './bypassEmbedPerfProbe'
+import { BYPASS_EMBED_BRAND_CSS, BYPASS_EMBED_CALM_CSS } from '@platform/ai/agent/frameworks/dsh/bypassEmbedAppearance'
+import { BYPASS_EMBED_MENU_CSS, BYPASS_EMBED_MENU_PROBE_JS, BYPASS_EMBED_PROBE_PREFIX } from '@platform/ai/agent/frameworks/dsh/bypassEmbedMenu'
+import { BYPASS_EMBED_TEAM_CSS, BYPASS_EMBED_TEAM_PROBE_JS } from '@platform/ai/agent/frameworks/dsh/bypassEmbedTeamShell'
+import { createFocusModeController, type FocusModeController } from '@platform/ai/agent/frameworks/dsh/bypassEmbedFocusMode'
+import { BYPASS_EMBED_BUILTIN_DELETE_CSS, BYPASS_EMBED_BUILTIN_DELETE_GUARD_JS } from '@platform/ai/agent/frameworks/dsh/bypassEmbedBuiltInBots'
+import { BYPASS_EMBED_PERF_PROBE_JS, BYPASS_EMBED_PERF_PROBE_PREFIX } from '@platform/ai/agent/frameworks/dsh/bypassEmbedPerfProbe'
 
-import type { BypassEmbedProcess, BypassEmbedState } from './bypassEmbedProcess'
+import type { BypassEmbedProcess, BypassEmbedState } from '@platform/ai/agent/frameworks/dsh/bypassEmbedProcess'
 
 /**
  * Owner: platform/desktop/main/bypassEmbed。

@@ -11,8 +11,8 @@
  * ```
  */
 import type { McpServerTool } from '../../../mcp/server'
-import { groupTaskRooms } from '../bypassEmbed/bypassEmbedGroupTaskRooms'
-import { resolveMemberIds } from '../bypassEmbed/bypassEmbedGroupTaskMembers'
+import { groupTaskRooms } from '@platform/ai/agent/frameworks/dsh/bypassEmbedGroupTaskRooms'
+import { resolveMemberIds } from '@platform/ai/agent/frameworks/dsh/bypassEmbedGroupTaskMembers'
 
 type LogFn = (event: string, fields?: Record<string, unknown>) => void
 

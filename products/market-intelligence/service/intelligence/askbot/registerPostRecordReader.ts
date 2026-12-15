@@ -15,10 +15,10 @@ import {
   setPostRevisionDeliveryRecorder,
   setPostRevisionDraftReader,
   type PostRecordView
-} from '@platform/desktop/main/bypassEmbed/bypassEmbedPostGenerationRunner'
+} from '@platform/ai/agent/frameworks/dsh/bypassEmbedPostGenerationRunner'
 import { allAgentRoles } from '../../../contracts/agentRoles'
-import { setPostRevisionTargetReader, type PostRevisionTarget } from '@platform/desktop/main/bypassEmbed/bypassEmbedPostGenerationRunner'
-import { setPostLookup, type PostLookupEntry } from '@platform/desktop/main/bypassEmbed/bypassEmbedPostGenerationRunner'
+import { setPostRevisionTargetReader, type PostRevisionTarget } from '@platform/ai/agent/frameworks/dsh/bypassEmbedPostGenerationRunner'
+import { setPostLookup, type PostLookupEntry } from '@platform/ai/agent/frameworks/dsh/bypassEmbedPostGenerationRunner'
 
 import type { WorkLogStore } from '../store/workLogStore'
 import { appendMergedVersion } from './workLogAppendNext'

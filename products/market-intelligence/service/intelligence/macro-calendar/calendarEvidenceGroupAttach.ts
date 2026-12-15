@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 
 import { setWebBackfillGroupName } from './marketCalendarWebBackfill'
 import type { EvidenceTaskRecorder } from '../store/calendarEvidenceTaskRecord'
-import type { AskOtherResult } from '@platform/desktop/main/bypassEmbed/askBotCrossAsk'
+import type { AskOtherResult } from '@platform/ai/agent/frameworks/dsh/askBotCrossAsk'
 import { requestEvidenceGroup, type EvidenceGroupRequest } from './calendarEvidenceGroup'
 import { GROUP_HOST_BOT } from '../askbot/publishGroupRequest'
 

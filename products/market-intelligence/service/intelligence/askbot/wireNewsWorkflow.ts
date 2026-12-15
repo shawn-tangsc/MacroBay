@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 
-import type { AskBotWorkflow } from '@platform/desktop/main/bypassEmbed/bypassEmbedAskBot'
+import type { AskBotWorkflow } from '@platform/ai/agent/frameworks/dsh/bypassEmbedAskBot'
 
 import { createMonkeyNewsWorkStore } from '../monkey-work/monkeyNewsWorkStore'
 import { createNewsWorkflow, parseLabelled } from './newsWorkflow'

@@ -14,14 +14,14 @@
  * 2. **读不到 ≠ 断流**：读群失败返回 null，job 那一轮跳过，不改状态、不催、不收口；
  * 3. 这里**不判内容**：正文只取长度与有没有交付标记，写的是什么不看（零处理原则）。
  */
-import { groupTaskRooms } from '@platform/desktop/main/bypassEmbed/bypassEmbedGroupTaskRooms'
-import type { HostRoomClient } from '@platform/desktop/main/bypassEmbed/bypassEmbedHostRooms'
-import { isRealMessage, textOf } from '@platform/desktop/main/bypassEmbed/bypassEmbedGroupTaskMembers'
+import { groupTaskRooms } from '@platform/ai/agent/frameworks/dsh/bypassEmbedGroupTaskRooms'
+import type { HostRoomClient } from '@platform/ai/agent/frameworks/dsh/bypassEmbedHostRooms'
+import { isRealMessage, textOf } from '@platform/ai/agent/frameworks/dsh/bypassEmbedGroupTaskMembers'
 import type {
   GroupTaskMonitorJobDeps,
   GroupTaskMonitorJobRecord
-} from '@platform/desktop/main/bypassEmbed/bypassEmbedGroupTaskMonitorJob'
-import type { GroupTaskMonitor } from '@platform/desktop/main/bypassEmbed/bypassEmbedGroupTaskMonitor'
+} from '@platform/ai/agent/frameworks/dsh/bypassEmbedGroupTaskMonitorJob'
+import type { GroupTaskMonitor } from '@platform/ai/agent/frameworks/dsh/bypassEmbedGroupTaskMonitor'
 
 import type { WorkLogListItem } from '../store/workLogReader'
 import type { WorkLogStore } from '../store/workLogStore'
