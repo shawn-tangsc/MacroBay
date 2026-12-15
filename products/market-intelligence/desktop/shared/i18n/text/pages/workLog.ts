@@ -276,10 +276,10 @@ export const workLogText = {
         },
         /** ③ 判断／④ 素材／⑦ 审稿（2026-12-14 界面设计定稿规格 §5）。 */
         judgement: {
-          initial: '初判', reader: '申猴判读', can: '能出', cannot: '不能出', aspects: '要看哪些方面',
+          initial: '初判', reader: '申猴解读', can: '能出', cannot: '不能出', aspects: '要看哪些方面',
           style: '体裁', styleDefaulted: '（按默认）', styleDefaultedNote: '初判没定体裁，按默认走',
           form: { opinionComment: '观点评论' },
-          writer: '写手', unavailable: '这份判读没读到', fallback: '评分兜底'
+          writer: '写手', unavailable: '这份解读没读到', fallback: '按评分判断'
         },
         material: {
           title: '素材标题', source: '来源与链接', publishedAt: '发布时间',

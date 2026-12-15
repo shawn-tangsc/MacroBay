@@ -43,7 +43,7 @@ export const moduleSignalReadCopyBase = 'pages.intelligence.portal.dashboard.sig
  * 因为新闻块只抄了 sentiment-* 那六句）。
  */
 const signalTriggerReasonText = {
-  'zh-CN': { 'calendar-unavailable': '日历读不到，先分析一次（本次不含日历事实）', 'significance-confirmed': '数据变化显著，已开始分析', 'significance-below-threshold': '数据无显著变化，本次未分析', 'provider-surprise-confirmed': 'provider 日历的发布显著偏离市场预期（非官方值），已开始分析', 'session-slot-asia': '亚洲盘开盘（08:00）', 'session-slot-europe': '欧洲盘开盘（16:00）', 'session-slot-us': '美洲盘开盘（00:00）', 'invalid-significance-input': '判定输入异常，本次未分析', 'manual-request': '你在界面上手动触发', 'signal-high-triggered': '规则触发，已开始分析', 'signal-medium-triggered': '规则触发，已开始分析', 'market-state-sharp-move': '市场急动，已开始分析', 'market-state-range-break': '价格突破近三日区间，已开始分析', 'market-state-reading-flip': '几条线的走势换成了另一种组合，已开始分析', 'market-state-no-match': '几条线的走势凑不成任何已知组合，已开始分析', 'market-state-weekly': '每周一次的环境判断', 'macro-daily-fallback': '每天一次的环境判断', 'signal-freeze-unavailable': '分析没排上队，这次没有执行', 'signal-batch-oversized': '这次要分析的新闻太多，挤在了一批里没能提交，下一轮会重新分批', 'signal-freeze-job-failed': '分析排上了队，但开始那一刻失败了，这次没有跑成', 'signal-freeze-job-failed-transient': '分析排上了队，但开始那一刻被中断（作业被停或超时），下一轮会再试', 'signal-freeze-job-failed-permanent': '分析排上了队，但开始那一刻失败了（这条新闻的证据建不出来），再试也不会好', 'signal-repeated-failure-backoff': '这条规则连续几次都没跑成，先停下等人工处理；手动跑一次成功即可恢复自动分析', 'signal-window-not-consecutive': '最近三个交易日不连续，这条没分析', 'signal-baseline-insufficient': '常态基线不足 20 个交易日，这条没分析', 'signal-below-baseline': '已判，三日累计未达常态的 2.5 倍', 'sentiment-story-strong': '这条新闻被判为高强度，已开始分析', 'sentiment-rules-engine': '这条是规则兜底的判断，不触发自动分析', 'sentiment-below-magnitude': '量级不到进列表的门槛，不触发自动分析', 'sentiment-magnitude-absent': '这条新闻还没有量级判定，不触发自动分析', 'deep-read-declined': '这条内容不值得深读，没有自动分析', 'sentiment-no-story-key': '这条新闻挑不出实体，无法归并，不单独分析', 'sentiment-stale': '发布超过 3 小时，不再补跑', 'sentiment-before-enabled': '早于自动分析启用的时刻，不补跑', 'sentiment-invalid-time': '发布时间读不出来，本次未分析', 'sentiment-no-judgment': '这条新闻的判定暂时读不到，本次未分析', 'escalated-body-missing': '正文没抓到，已交给深读去取' },
+  'zh-CN': { 'calendar-unavailable': '日历读不到，先分析一次（本次不含日历事实）', 'significance-confirmed': '数据变化显著，已开始分析', 'significance-below-threshold': '数据无显著变化，本次未分析', 'provider-surprise-confirmed': 'provider 日历的发布显著偏离市场预期（非官方值），已开始分析', 'session-slot-asia': '亚洲盘开盘（08:00）', 'session-slot-europe': '欧洲盘开盘（16:00）', 'session-slot-us': '美洲盘开盘（00:00）', 'invalid-significance-input': '判定输入异常，本次未分析', 'manual-request': '你在界面上手动触发', 'signal-high-triggered': '规则触发，已开始分析', 'signal-medium-triggered': '规则触发，已开始分析', 'market-state-sharp-move': '市场急动，已开始分析', 'market-state-range-break': '价格突破近三日区间，已开始分析', 'market-state-reading-flip': '几条线的走势换成了另一种组合，已开始分析', 'market-state-no-match': '几条线的走势凑不成任何已知组合，已开始分析', 'market-state-weekly': '每周一次的环境判断', 'macro-daily-fallback': '每天一次的环境判断', 'signal-freeze-unavailable': '分析没排上队，这次没有执行', 'signal-batch-oversized': '这次要分析的新闻太多，挤在了一批里没能提交，下一轮会重新分批', 'signal-freeze-job-failed': '分析排上了队，但开始那一刻失败了，这次没有跑成', 'signal-freeze-job-failed-transient': '分析排上了队，但开始那一刻被中断（作业被停或超时），下一轮会再试', 'signal-freeze-job-failed-permanent': '分析排上了队，但开始那一刻失败了（这条新闻的证据建不出来），再试也不会好', 'signal-repeated-failure-backoff': '这条规则连续几次都没跑成，先停下等人工处理；手动跑一次成功即可恢复自动分析', 'signal-window-not-consecutive': '最近三个交易日不连续，这条没分析', 'signal-baseline-insufficient': '常态基线不足 20 个交易日，这条没分析', 'signal-below-baseline': '已判，三日累计未达常态的 2.5 倍', 'sentiment-story-strong': '这条新闻被判为高强度，已开始分析', 'sentiment-rules-engine': '这条是规则判断得出的，不触发自动分析', 'sentiment-below-magnitude': '量级不到进列表的门槛，不触发自动分析', 'sentiment-magnitude-absent': '这条新闻还没有量级判定，不触发自动分析', 'deep-read-declined': '这条内容不值得深读，没有自动分析', 'sentiment-no-story-key': '这条新闻挑不出实体，无法归并，不单独分析', 'sentiment-stale': '发布超过 3 小时，不再补跑', 'sentiment-before-enabled': '早于自动分析启用的时刻，不补跑', 'sentiment-invalid-time': '发布时间读不出来，本次未分析', 'sentiment-no-judgment': '这条新闻的判定暂时读不到，本次未分析', 'escalated-body-missing': '正文没抓到，已交给深读去取' },
   'en-US': { 'calendar-unavailable': 'The calendar could not be read; running this analysis without calendar facts', 'significance-confirmed': 'Data changed significantly; analysis started', 'significance-below-threshold': 'No significant change; not analysed', 'provider-surprise-confirmed': 'A provider calendar release landed far from the market expectation (not an official value); analysis started', 'session-slot-asia': 'Asian open (08:00)', 'session-slot-europe': 'European open (16:00)', 'session-slot-us': 'US open (00:00)', 'invalid-significance-input': 'Decision input was invalid; not analysed', 'manual-request': 'You triggered it from the panel', 'signal-high-triggered': 'A rule fired; analysis started', 'signal-medium-triggered': 'A rule fired; analysis started', 'market-state-sharp-move': 'A sharp market move; analysis started', 'market-state-range-break': 'Price broke out of its three-day range; analysis started', 'market-state-reading-flip': 'The lines now add up to a different combination; analysis started', 'market-state-no-match': 'The lines do not add up to any recognized combination; analysis started', 'market-state-weekly': 'Weekly environment check', 'macro-daily-fallback': 'Daily environment check', 'signal-freeze-unavailable': 'The analysis could not be queued; it did not run', 'signal-batch-oversized': 'Too many stories landed in one batch for the submission to carry; they are split again next round', 'signal-freeze-job-failed': 'The analysis was queued but failed the moment it started, so it did not run', 'signal-freeze-job-failed-transient': 'The analysis was queued but was interrupted the moment it started (job stopped or timed out); it is retried next round', 'signal-freeze-job-failed-permanent': 'The analysis was queued but failed the moment it started (no usable evidence for this story); retrying will not help', 'signal-repeated-failure-backoff': 'This rule failed several times in a row, so it is paused; one successful manual run restores automatic analysis', 'signal-window-not-consecutive': 'The last three trading days are not consecutive, so this was not analysed.', 'signal-baseline-insufficient': 'Fewer than 20 trading days of baseline, so this was not analysed.', 'signal-below-baseline': 'Judged: the three-day total is under 2.5× normal.', 'sentiment-story-strong': 'the story is high strength, so analysis started', 'sentiment-rules-engine': 'Judged by the fallback rules; no automatic analysis', 'sentiment-below-magnitude': 'Magnitude below the list threshold; no automatic analysis', 'sentiment-magnitude-absent': 'This story has no magnitude grade yet; no automatic analysis', 'deep-read-declined': 'Not worth a deeper read; no automatic analysis', 'sentiment-no-story-key': 'No entities were found, so it cannot be merged with a story; not analysed on its own', 'sentiment-stale': 'Published more than 3 hours ago; no longer caught up', 'sentiment-before-enabled': 'Published before automatic analysis was switched on; not caught up', 'sentiment-invalid-time': 'The publication time could not be read; not analysed', 'sentiment-no-judgment': 'The judgment for this story could not be read; not analysed', 'escalated-body-missing': 'The full text was missing; handed to the deep read to fetch it' }
 } as const
 
@@ -299,7 +299,7 @@ mi: miText['zh-CN'],
           analysisTimeline: {
             retryAnalysis: '重试分析', attemptFailed: '上次分析未发布',
             postGeneration: '生成帖子', postGenerationRunning: '生成中',
-            failureReasons: { 'analysis-trigger-ledger-unreadable': '这次没读到触发记录（我们这边读取失败），分析没有继续。请重试。', 'analysis-invalid-output-schema': '这一版没通过校验，具体是哪一处已记在详情里；可以点「重新分析」再跑一次。', 'analysis-invalid-json': '模型返回的不是合法 JSON（可能被截断），本次未发布，请重试。', 'analysis-missing-evidence': '这一版的输出和本次冻结的证据对不上（引用了证据里没有的编号，或正文写法不合规），所以没有发布。可以点「重新分析」再跑一次。', failureAuthor: '{who} 这一版：', failureAuthorUnknown: '这次没记录是谁写的：', 'analysis-provider-not-ready': '还没有可用的模型，这次分析没有开始。请确认所选模型可用。', 'analysis-provider-error': '模型服务返回错误，这次分析没有完成，请稍后重试。', 'analysis-timeout': '模型调用超时，请重试。', 'analysis-empty-answer': '模型这次没有给出回答，请重试。', 'analysis-event-stale': '这条新闻讲的事已经过去很久（超过时效），没有判读、也没有推送。', 'analysis-cancelled': '分析被中断（应用关闭或任务取消），请重试。' },
+            failureReasons: { 'analysis-trigger-ledger-unreadable': '这次没读到触发记录（我们这边读取失败），分析没有继续。请重试。', 'analysis-invalid-output-schema': '这一版没通过校验，具体是哪一处已记在详情里；可以点「重新分析」再跑一次。', 'analysis-invalid-json': '模型返回的不是合法 JSON（可能被截断），本次未发布，请重试。', 'analysis-missing-evidence': '这一版的输出和本次冻结的证据对不上（引用了证据里没有的编号，或正文写法不合规），所以没有发布。可以点「重新分析」再跑一次。', failureAuthor: '{who} 这一版：', failureAuthorUnknown: '这次没记录是谁写的：', 'analysis-provider-not-ready': '还没有可用的模型，这次分析没有开始。请确认所选模型可用。', 'analysis-provider-error': '模型服务返回错误，这次分析没有完成，请稍后重试。', 'analysis-timeout': '模型调用超时，请重试。', 'analysis-empty-answer': '模型这次没有给出回答，请重试。', 'analysis-event-stale': '这条新闻讲的事已经过去很久（超过时效），没有解读、也没有推送。', 'analysis-cancelled': '分析被中断（应用关闭或任务取消），请重试。' },
             /**
              * 「立即分析」的链路下拉（用户 2026-12-07 09:5x）：点立即分析先选跑哪一档。
              * 五项＝能**空跑**的五条链路；辰龙（要绑一场具体发布）与申猴（按新闻条目触发）不在里面，
@@ -338,7 +338,7 @@ mi: miText['zh-CN'],
               },
               oxReceipt: {
                 running: '正在跑一拍…',
-                completed: '这一拍派出 {count} 条',
+                completed: '这次派出 {count} 条',
                 skipped: '已有一条在跑，这次没有重复派发',
                 failed: '没跑成（{code}），原因已记日志'
               }
@@ -466,12 +466,12 @@ mi: miText['zh-CN'],
               /* 一行里的可见标点都在模板里：JSX 只传数字，拼句子归文案表。 */
               roundSummary: '{newTopics} {newCount} · {dropped} {droppedCount} · {surges} {surgeCount}',
               changeLine: '{newTopics}：{newCount} · {dropped}：{droppedCount} · {surges}：{surgeCount}',
-              interpretationTitle: '申猴判读',
-              noInterpretation: '这一轮没有判读',
+              interpretationTitle: '申猴解读',
+              noInterpretation: '这一轮没有解读',
               postWorthyTitle: '这一轮标出的值得发帖',
               postWorthyEmpty: '这一轮没有值得发帖的话题',
               postWorthyReason: '理由：{reason}',
-              failurePrefix: '这一轮叫了申猴，但没读出判读结果：',
+              failurePrefix: '这一轮叫了申猴，但没读出解读结果：',
               degradedPrefix: '这一轮没判出来：',
               failureTimeout: '模型服务超时',
               failureBudget: '额度用尽',
@@ -590,7 +590,7 @@ mi: miText['zh-CN'],
               title: '戌狗 · 合约驾驶舱',
               cardName: '合约驾驶舱',
               cardInfoAria: '这张卡怎么看',
-              cardInfo: '三只表与价位尺读的是库里的整点快照；清算相关为估算，非交易所强平数据。口径与来源在详情里。',
+              cardInfo: '三只表与价位尺读的是库里的整点读数；清算相关为估算，非交易所强平数据。口径与来源在详情里。',
               assetGroup: '驾驶舱看哪个资产',
               assetBtc: 'BTC',
               assetEth: 'ETH',
