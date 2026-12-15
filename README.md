@@ -7,7 +7,7 @@
 <h1 align="center">MacroBay</h1>
 
 <p align="center">
-  <strong>Crypto market intelligence with receipts.</strong>
+  <strong>Multi-agent collaboration for multiple investing verticals</strong>
 </p>
 
 <p align="center">
@@ -41,7 +41,7 @@
 
 ---
 
-MacroBay is a **multi-agent intelligence desk built for one vertical: investing**. What you see on the
+MacroBay is a **multi-agent collaboration app for multiple investing verticals**. What you see on the
 desk is not one model answering — it is twenty-two roles dividing the work: twelve market desks (market
 state, calendar, sentiment, briefing, macro, news, review, funds, news sentiment, session opens, positioning,
 intraday), six writers with one voice each, plus Xiaodaotong dispatching inside the app and Zushiye answering
@@ -132,7 +132,7 @@ Built for people whose read has to survive a follow-up question — whether that
 
 ## Why crypto first
 
-Crypto is the hardest place to fake a market read, which makes it the right place to build one.
+We start with crypto and move outward to more investing verticals — crypto is the hardest place to fake a market read, which makes it the right place to build one.
 
 - **The market never closes.** Funding flips at 00:00 UTC, a listing lands at 3am, CPI prints
   mid-session. There is no closing bell that consolidates the story, so the timestamp and the source
