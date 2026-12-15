@@ -25,7 +25,6 @@ import { createIconTextResolver, hasIconText } from './newsSentimentIconText'
 import { confidenceCellLabel } from './newsSentimentDriverOrder'
 import { NewsSentimentDrawerFilters } from './NewsSentimentDrawerFilters'
 import { NewsSentimentDrawerList } from './NewsSentimentDrawerList'
-import { NewsSentimentStrength } from './NewsSentimentStrength'
 import { newsInterpretationMenuItem } from './newsSentimentInterpretationMenu'
 import { NewsSentimentInterpretation } from './NewsSentimentInterpretation'
 import { useNewsInterpretationView } from './useNewsInterpretationView'
@@ -280,7 +279,6 @@ export function NewsSentimentDrawer(props: {
                   </a>
                 ) : null}
                 <div className="mi-news-drawer__badges">
-                  <NewsSentimentStrength strength={active.strength} text={text} />
                   {/* 判据来源：评分只认模型（规则引擎 2026-12-07 退役），这里恒写「模型」。 */}
                   <span className="mi-news-engine">
                     <span className="mi-news-engine__label">{text.engine.basis}</span>

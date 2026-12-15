@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { act } from 'react'
@@ -134,5 +134,20 @@ describe('行尾那句与事实段之间的分隔（界面设计 2026-12-09 复�
       process.cwd(), 'products/market-intelligence/desktop/features/industry/news-sentiment/newsSentiment.css'
     ), 'utf8')
     expect(css).toMatch(/\.mi-news-sentiment__driver-meta-facts\s*\{[^}]*margin-right:\s*6px/)
+  })
+})
+
+describe('强度条已整体退役（用户 2026-12-15）', () => {
+  it('卡片正文不再出现 N/5，也没有强度条组件', async () => {
+    const container = await mountCard(view([{ ...base }]))
+    expect(container.textContent).not.toMatch(/\/5/)
+    expect(container.querySelector('.mi-news-strength')).toBeNull()
+  })
+
+  it('组件文件与样式都不在了（守卫：删干净，不是只不显示）', () => {
+    const base = join(process.cwd(), 'products/market-intelligence/desktop/features/industry/news-sentiment')
+    expect(existsSync(join(base, 'NewsSentimentStrength.tsx'))).toBe(false)
+    const css = readFileSync(join(base, 'newsSentiment.css'), 'utf8')
+    expect(css).not.toContain('.mi-news-strength')
   })
 })

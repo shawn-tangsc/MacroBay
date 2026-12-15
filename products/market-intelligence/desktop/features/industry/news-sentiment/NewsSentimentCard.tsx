@@ -19,7 +19,6 @@ import { resolveNewsSentimentEmptyState } from './newsSentimentEmptyState'
 import { createIconTextResolver, hasIconText } from './newsSentimentIconText'
 import { isNewsSentimentOutOfDate } from './newsSentimentFreshness'
 import { NewsSentimentAvailabilityVeil, type NewsSentimentAvailability } from './NewsSentimentAvailability'
-import { NewsSentimentStrength } from './NewsSentimentStrength'
 import { newsSentimentAutoAnalysisSentence } from './newsSentimentAutoAnalysisCopy'
 
 /** 空卡片的原因 → 三态。`quiet` / `stale` 是「确实没有数据」，不盖遮罩。 */
@@ -287,7 +286,7 @@ export function NewsSentimentCard(props: {
                     {/* 窄档隐藏只吃这一层（界面设计 2026-11-27）：≤360 时来源/时间/强度让位，
                         但「未触发：原因」必须留着——被拒的新闻在时间轴上本来就没有那一行。 */}
                     <span className="mi-news-sentiment__driver-meta-facts">
-                      {item.sourceName} · {formatTime(item.publishedAt, 'minute')} <NewsSentimentStrength compact strength={item.strength} text={text} />
+                      {item.sourceName} · {formatTime(item.publishedAt, 'minute')}
                     </span>
                     {autoSentence === undefined ? null : <span data-news-sentiment-auto-analysis>{autoSentence}</span>}
                   </small>

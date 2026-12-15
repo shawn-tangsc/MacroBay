@@ -6,6 +6,8 @@ import { join } from 'node:path'
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
+import { productText } from '../../../../shared/i18n/productText'
+
 import {
   NewsAnalysisDetailContent,
   type NewsAnalysisDetailData,
@@ -167,6 +169,15 @@ describe('头部只留两行（用户 2026-12-14：这里太挤）', () => {
     expect(hero.children[1]?.className).toContain('zodiac-hall__na-meta-line')
     const css = readFileSync(join(__dirname, 'newsAnalysisDetail.css'), 'utf8')
     expect(css).toMatch(/\.zodiac-hall__na-meta-line \{[^}]*margin: 8px 0 0/)
+  })
+})
+
+describe('区块标题与内容相符（用户 2026-12-15）', () => {
+  it('传导 → 传导机制（中英各一条，走 workLog.hall 老前缀）', () => {
+    const zh = productText['zh-CN'].pages.intelligence.portal.dashboard.workLog.hall.naTransmission
+    const en = productText['en-US'].pages.intelligence.portal.dashboard.workLog.hall.naTransmission
+    expect(zh).toBe('传导机制')
+    expect(en).toBe('Transmission mechanism')
   })
 })
 
