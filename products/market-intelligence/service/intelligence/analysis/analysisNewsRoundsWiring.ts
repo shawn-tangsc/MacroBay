@@ -33,6 +33,8 @@ type LaneRunner = <T>(workKey: string, task: () => Promise<T>) => Promise<T>
 export async function newsRoundsWiringOf(input: Readonly<{
   run: Pick<AnalysisRun, 'id' | 'analysisKind'>
   authorInvocation: unknown
+  /** 编排器已经握住这条会话的车道：这里不再二次排队（同一车道重入会被拒）。 */
+  holdsConversationLane?: boolean
   snapshot: EvidenceSnapshot & { trigger?: Readonly<{ factId?: string }> }
   proseLanguage?: 'zh-CN' | 'en-US'
   timeoutMs: number
@@ -48,7 +50,9 @@ export async function newsRoundsWiringOf(input: Readonly<{
   const invokeText = (input.authorInvocation as { invokeText?: NewsRoundInvokeText } | undefined)?.invokeText
   if (invokeText === undefined) return undefined
   // 生肖作者自带车道；产品侧作者没有会话可串，照旧直接跑。
-  const runInLane = (input.authorInvocation as { runInConversationLane?: LaneRunner } | undefined)?.runInConversationLane
+  const runInLane = input.holdsConversationLane === true
+    ? undefined
+    : (input.authorInvocation as { runInConversationLane?: LaneRunner } | undefined)?.runInConversationLane
   const facts = input.snapshot.facts ?? []
   const triggerFact = facts.find(fact => fact.factId === input.snapshot.trigger?.factId)
   // 发布时刻：事件时间取不到时当上限。证据引用里那条最准（就是这条新闻的发布时刻），

@@ -9,6 +9,7 @@ import { buildAnalysisReferenceMap } from './analysisReferenceHandles'
 import { buildNewsIdentityLine } from './analysisNewsIdentityLine'
 import { newsIdentityRejectionOf } from './analysisNewsIdentityRule'
 import { formatShellInstant } from '@platform/ui/time/shellTimeFormat'
+import { conversationLane } from '@platform/ai/conversation-lane/conversationLane'
 
 const asOf = '2026-09-28T00:00:00.000Z'
 
@@ -20,6 +21,50 @@ describe('analysisOrchestrator', () => {
     const orchestrator = createAnalysisOrchestrator({ repository, structuredModelInvocation: { invoke } as never, now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory() })
     await expect(orchestrator.run({ analysisRunId: 'mi-ar-1' })).resolves.toEqual({ status: 'failed', errorCode: 'analysis-missing-evidence' })
     expect(invoke).not.toHaveBeenCalled()
+  })
+
+  it('同一次会话的第二条要排队：轮到车道之前不认领、不把运行翻成进行中', async () => {
+    let releaseFirst: (() => void) | undefined
+    const firstBlocked = new Promise<void>((resolve) => { releaseFirst = resolve })
+    const claims: string[] = []
+    const repository = createRepository({
+      getRun: (id: string) => ({ ...fixtureRunShape(), id }),
+      claimRun: vi.fn((id: string) => { claims.push(id); return true })
+    })
+    let calls = 0
+    const invoke = vi.fn(async (request: { taskId: string }) => {
+      calls += 1
+      if (calls === 1) await firstBlocked
+      return {
+        ok: true as const,
+        output: validOutput(),
+        providerId: 'provider-1',
+        modelId: 'model-1',
+        trace: { taskId: request.taskId, durationMs: 1 }
+      }
+    })
+    const author = {
+      invoke,
+      runInConversationLane: <T,>(workKey: string, task: () => Promise<T>): Promise<T> =>
+        conversationLane.run({ laneKey: 'session-monkey', workKey, leaseMs: 1_000 }, task).then((result) => result.value)
+    }
+    const orchestrator = createAnalysisOrchestrator({
+      repository,
+      structuredModelInvocation: { invoke } as never,
+      authorInvocationFor: () => author as never,
+      now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory()
+    })
+
+    const first = orchestrator.run({ analysisRunId: 'mi-ar-1' })
+    const second = orchestrator.run({ analysisRunId: 'mi-ar-2' })
+    await new Promise<void>((resolve) => { setTimeout(resolve, 0) })
+    // 第一条已经认领并在问；第二条在车道上等，还没轮到它认领。
+    expect(claims).toEqual(['mi-ar-1'])
+
+    releaseFirst?.()
+    await Promise.all([first, second])
+    expect(claims).toEqual(['mi-ar-1', 'mi-ar-2'])
+    expect(conversationLane.status()).toEqual([])
   })
 
   it('leaves a marker when the run conversation cannot be created', async () => {

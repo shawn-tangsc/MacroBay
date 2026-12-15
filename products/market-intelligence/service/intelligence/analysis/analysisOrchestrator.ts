@@ -49,6 +49,7 @@ import { analysisContentRules, appendContentNotesToDataGaps } from './analysisCo
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 
 import type { AnalysisOrchestratorDeps } from './analysisOrchestratorDeps'
+import { inAuthorConversationLane } from './analysisAuthorConversationLane'
 
 type InvocationResult = StructuredModelTaskResult<unknown>
 
@@ -73,7 +74,13 @@ export function createAnalysisOrchestrator(deps: Readonly<AnalysisOrchestratorDe
 
   async function run(input: { analysisRunId: string; signal?: AbortSignal; significanceSignals?: readonly unknown[] }): Promise<AnalysisOrchestratorResult> {
     const runRecord = deps.repository.getRun(input.analysisRunId)
-    if (!runRecord || !deps.repository.claimRun(runRecord.id, deps.now())) return { status: 'failed', errorCode: 'analysis-run-not-available' }
+    if (!runRecord) return { status: 'failed', errorCode: 'analysis-run-not-available' }
+    const authorInvocation = deps.authorInvocationFor?.(runRecord) ?? dshAnalysisAuthorFor(runRecord)
+    return inAuthorConversationLane(authorInvocation, runRecord.id, (laneHeld) => runClaimed(input, runRecord, authorInvocation, laneHeld))
+  }
+
+  async function runClaimed(input: { analysisRunId: string; signal?: AbortSignal; significanceSignals?: readonly unknown[] }, runRecord: AnalysisRun, authorInvocation: Pick<StructuredModelInvocationService, 'invoke'> | undefined, laneHeld: boolean): Promise<AnalysisOrchestratorResult> {
+    if (!deps.repository.claimRun(runRecord.id, deps.now())) return { status: 'failed', errorCode: 'analysis-run-not-available' }
     beginRunActivity(runRecord)
     // 会话在「认领成功、还没调模型」之间建：失败那次也要有会话，否则最需要查原文的那种恰好没有。
     // 建会话失败不影响这次分析——它是记录的附加物，不是分析的前提。
@@ -95,9 +102,6 @@ export function createAnalysisOrchestrator(deps: Readonly<AnalysisOrchestratorDe
         return fail(runRecord.id, 'failed', MARKET_ANALYSIS_ERROR_CODES.providerError, 'network-not-ready')
       }
     }
-    // 已经切到生肖 bot 的档位由那只 bot 自己调用模型（DSH 侧的凭据/模型），
-    // 产品侧旧作者的模型禁令只约束产品侧作者；生肖 bot 由 DSH 侧自己调用模型。
-    const authorInvocation = deps.authorInvocationFor?.(runRecord) ?? dshAnalysisAuthorFor(runRecord)
     // 产品侧作者：调用前必须有模型，而且**不许是本地/内网模型**（两个出口在 `resolveModelForRunGate` 一处：
     // 解析不出来 vs 解析出来但不许用，各写一遍就会长出两套说法）。
     const gate = authorInvocation === undefined ? await resolveModelForRunGate(deps, runRecord) : undefined
@@ -224,7 +228,7 @@ export function createAnalysisOrchestrator(deps: Readonly<AnalysisOrchestratorDe
     // 时效线要「评分阶段判出的事件类」（用户 2026-12-14）：读不到就当未知，走默认 72 小时、不猜类别。
     const newsTriggerItemId = (withChange as { trigger?: { itemId?: string } }).trigger?.itemId
     const newsEventKind = newsTriggerItemId === undefined ? undefined : deps.newsEventKindOf?.(newsTriggerItemId)
-    const newsRounds = await newsRoundsWiringOf({ run: runRecord, authorInvocation: newsRoundsInvocationWithIo(authorInvocation, { runId: runRecord.id, ...(deps.repository.analysisIo === undefined ? {} : { io: deps.repository.analysisIo }), model, timeoutMs: marketAnalysisInvocationPolicy.modelTimeoutMs }), snapshot: withChange as never, ...(proseLanguage === undefined ? {} : { proseLanguage }), ...(deps.readingHistory === undefined ? {} : { readingHistory: deps.readingHistory }), ...(newsEventKind === undefined ? {} : { eventKind: newsEventKind }), ...(deps.newsBodyOf === undefined ? {} : { readArticleText: deps.newsBodyOf }), timeoutMs: marketAnalysisInvocationPolicy.modelTimeoutMs, ...(signal === undefined ? {} : { signal }) })
+    const newsRounds = await newsRoundsWiringOf({ run: runRecord, holdsConversationLane: laneHeld, authorInvocation: newsRoundsInvocationWithIo(authorInvocation, { runId: runRecord.id, ...(deps.repository.analysisIo === undefined ? {} : { io: deps.repository.analysisIo }), model, timeoutMs: marketAnalysisInvocationPolicy.modelTimeoutMs }), snapshot: withChange as never, ...(proseLanguage === undefined ? {} : { proseLanguage }), ...(deps.readingHistory === undefined ? {} : { readingHistory: deps.readingHistory }), ...(newsEventKind === undefined ? {} : { eventKind: newsEventKind }), ...(deps.newsBodyOf === undefined ? {} : { readArticleText: deps.newsBodyOf }), timeoutMs: marketAnalysisInvocationPolicy.modelTimeoutMs, ...(signal === undefined ? {} : { signal }) })
     let newsRoundsUsed = false
     if (newsRounds !== undefined) {
       if (!newsRounds.ok) return fail(runRecord.id, 'failed', newsRoundsFailureCodeOf(newsRounds.errorCode), newsRounds.detailCode ?? newsRounds.errorCode)
