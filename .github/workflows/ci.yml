@@ -17,7 +17,10 @@ concurrency:
 jobs:
   verify:
     runs-on: macos-latest
-    timeout-minutes: 30
+    # 0.5.1 把测试量与类型检查都做大了：一次完整 verify 实测已超过 30 分钟（run 49655709621
+    # 里 typecheck 6.4 分钟 + typecheck:products 2.6 分钟 + test 19 分钟以上），30 分钟上限
+    # 会在 test 中途把作业取消（2026-12-16）。放到 60 分钟，给机load 波动留余量。
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v4
