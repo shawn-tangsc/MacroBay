@@ -11,12 +11,14 @@ import { BusinessCardFrequencyRow } from './BusinessCardFrequencyRow'
  * 三条判定：
  * - 按需读的格仍然占第二行（设置页的机械判据要求「每个已启用的格都有第二行」），
  *   但**不画档位下拉**、也不出现「频率」这个标签——它没有采集节奏；
- * - 文案里不出现频率字眼（这一条由文案键保证，这里只钉「读的是那一句」）；
+ * - 正文只留值「按需读取」，「为什么没有节奏」那句进 ⓘ（正文说明句门禁要求）；
  * - 普通可调档的行不受影响，仍然画频率标签与下拉。
  */
 const text: Readonly<Record<string, string>> = {
   'settings.intelligenceSources.collectionPolicy.frequency': '频率',
+  'settings.intelligenceSources.collectionPolicy.onDemandValue': '按需读取',
   'settings.intelligenceSources.collectionPolicy.onDemandNote': '画图时才读取，不需要设置采集节奏。',
+  'settings.intelligenceSources.collectionPolicy.notConfigurableAria': '这一行不能修改的说明',
   'settings.intelligenceSources.collectionPolicy.presets.manual': '手动',
   'settings.intelligenceSources.collectionPolicy.presets.balanced': '均衡',
   'settings.intelligenceSources.collectionPolicy.presets.frequent': '高频'
@@ -43,13 +45,16 @@ function render(props: Parameters<typeof BusinessCardFrequencyRow>[0]): void {
 }
 
 describe('设置页的第二行', () => {
-  it('按需读的源：占一行、写一句，不画频率标签也不画下拉', () => {
+  it('按需读的源：占一行、只写值，说明进 ⓘ，不画频率标签也不画下拉', () => {
     render({ onDemand: true, resolveText, timeZone: 'Asia/Shanghai' })
     const row = host.querySelector('[data-preset-row]')!
     expect(row).not.toBeNull()
-    // 说的是「画图时才读取」，不是频率。
-    expect(row.textContent).toContain('画图时才读取')
+    // 正文只留值「按需读取」；「为什么没有节奏」那句是说明，进 ⓘ，不再压在正文里。
+    expect(row.textContent).toContain('按需读取')
+    expect(row.textContent).not.toContain('画图时才读取')
     expect(row.textContent).not.toContain('频率')
+    // 说明还在，只是搬进了那一颗 ⓘ（读者点开才看到）。
+    expect(row.querySelector('button')).not.toBeNull()
     expect(host.querySelector('.ant-select')).toBeNull()
     expect(row.getAttribute('data-preset-on-demand')).toBe('true')
   })

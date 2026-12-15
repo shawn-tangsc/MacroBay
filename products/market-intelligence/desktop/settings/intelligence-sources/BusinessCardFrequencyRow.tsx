@@ -42,9 +42,16 @@ export function BusinessCardFrequencyRow(props: Readonly<{
   if (props.onDemand === true) {
     /* `data-preset-row` 在这条分支上的意思只是「这一格的第二行」——设置页那条机械判据数的是
        「每个已启用的格都有第二行」，不数「有没有下拉」。所以这里也带上它，另用
-       `data-preset-on-demand` 说清这一行不是档位控件。 */
+       `data-preset-on-demand` 说清这一行不是档位控件。
+       正文只留值（「按需读取」），「为什么没有节奏」那句是说明，按界面通则进 ⓘ（用户 2026-11-10）。 */
     return <div className="business-card__preset" {...props.dataRow} data-preset-row data-preset-on-demand="true">
-      <span className="business-card__preset-readout">{t('settings.intelligenceSources.collectionPolicy.onDemandNote')}</span>
+      <span className="business-card__preset-label-group">
+        <span className="business-card__preset-value">{t('settings.intelligenceSources.collectionPolicy.onDemandValue')}</span>
+        <SettingsInfo
+          ariaLabelKey="settings.intelligenceSources.collectionPolicy.notConfigurableAria"
+          labelKeys={['settings.intelligenceSources.collectionPolicy.onDemandNote']}
+          resolveText={t} />
+      </span>
     </div>
   }
   const builtin = props.builtinCadence === true
