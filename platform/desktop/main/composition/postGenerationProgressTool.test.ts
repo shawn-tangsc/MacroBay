@@ -16,6 +16,7 @@ import { createPostGenerationProgressTool, PROGRESS_DONE, PROGRESS_NOT_FOUND, pr
  * ② 只读：查进度不写、不改状态；
  * ③ 三种回执（还在跑 / 已失败 / 已成功），「还在跑」里不许出现失败词；
  * ④ 查不到就如实说查不到，不编。
+ * ⑤ 命中多单（同一句「不止这一单」+ 编号群名，见 `postLookupAmbiguity`），与「查不到」分开。
  */
 type ToolResult = Readonly<{ content: ReadonlyArray<{ type: 'text'; text: string }>; structuredContent?: Record<string, unknown> }>
 const textOf = (result: unknown): string => (result as ToolResult).content[0]!.text
@@ -101,5 +102,32 @@ describe('进度口：只读、三种回执、查不到如实说', () => {
     const names = (listed?.() ?? []).map((entry) => entry.name)
     expect(names).toContain('post_generation_progress')
     expect(names).toContain('generate_post')
+  })
+
+  /**
+   * ⑥「命中了，但不止一单」（2026-12-15 用户：把多单命中的修补加回来）。
+   *
+   * 与 `get_post_record`、`revise_post` 同一份答话（`postLookupAmbiguity`）：编号列群名、
+   * 末句让读者指认、**不许**说成「查不到这一单」（那是「确实没有」，这里是「不止一单」）。
+   */
+  it('⑥ 命中多条 → 回「不止这一单」+ 编号群名，不说查不到、不上屏单号', async () => {
+    const tool = createPostGenerationProgressTool({
+      resolve: () => ({
+        candidates: [
+          { workKey: 'postgen:a@1', groupName: '巳蛇 · 生成帖子 · 某条 04:47:12' },
+          { workKey: 'postgen:b@2', groupName: '巳蛇 · 生成帖子 · 另一条 05:10:00' }
+        ]
+      }),
+      progressOf: () => undefined
+    })
+    const result = await tool.call!({ ticket: '巳蛇 · 生成帖子' })
+    const text = textOf(result)
+    expect(text).toContain('不止这一单')
+    expect(text).toContain('1. 巳蛇 · 生成帖子 · 某条 04:47:12')
+    expect(text).toContain('2. 巳蛇 · 生成帖子 · 另一条 05:10:00')
+    expect(text).toContain('我按你指的查，不猜')
+    expect(text).not.toContain('查不到这一单')
+    expect(text).not.toContain('postgen:')
+    expect((result as ToolResult).structuredContent).toMatchObject({ found: false, state: 'ambiguous' })
   })
 })
