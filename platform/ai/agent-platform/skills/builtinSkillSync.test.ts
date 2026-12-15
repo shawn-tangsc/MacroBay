@@ -129,4 +129,49 @@ describe('built-in skill sync', () => {
     })
     expect(await readFile(join(root, 'Skills', 'skill-creator', 'SKILL.md'), 'utf8')).toBe('# stale but versioned')
   })
+
+  /**
+   * 打包后的 `Resources/skills` 里有一个 `product` 容器目录：它是产品技能（十二生肖等）的容器，
+   * 技能在它下一层，运行时由 `productSkillsRoot` 只读挂载，不走内置技能同步。
+   *
+   * 2026-12-16 的安装包黑屏就是这条：容器目录被当成一本技能拷进 userData，随后
+   * `parseSkillMetadata` 抛 `SKILL.md not found`，reject 冒到引导链上，窗口停在 `about:blank`。
+   * 判据必须是「根下有没有 SKILL.md」，不是「名字是不是 product」——下一个容器目录不叫这个。
+   */
+  it('skips a container directory that has no SKILL.md at its root', async () => {
+    const root = join(tmpdir(), 'ai-desktop-platform-tests', 'builtin-sync', `container-${Date.now()}`)
+    const resourceRoot = join(root, 'resources', 'skills')
+    await createBuiltinSkill(resourceRoot, 'find-skills')
+    await createBuiltinSkill(join(resourceRoot, 'product'), 'zodiac-rat')
+    const service = createSkillService({ paths: paths(root) })
+
+    const next = await syncBuiltinSkillsFromResource({
+      state: createAgentStoreState({ agents: [agent] }),
+      service,
+      resourceSkillsRoot: resourceRoot,
+      appVersion: '1.0.0'
+    })
+
+    expect(next.skills.map((skill) => skill.folderName)).toEqual(['find-skills'])
+    // 容器目录整个不该被拷进 userData：拷了也不会被解析成功，只是留一份垃圾与一次失败。
+    await expect(lstat(join(root, 'Skills', 'product'))).rejects.toMatchObject({ code: 'ENOENT' })
+    expect((await lstat(join(root, 'Skills', 'find-skills'))).isDirectory()).toBe(true)
+  })
+
+  it('does not throw on an empty directory that has no SKILL.md', async () => {
+    const root = join(tmpdir(), 'ai-desktop-platform-tests', 'builtin-sync', `empty-${Date.now()}`)
+    const resourceRoot = join(root, 'resources', 'skills')
+    await createBuiltinSkill(resourceRoot, 'skill-creator')
+    await mkdir(join(resourceRoot, 'empty-container'), { recursive: true })
+    const service = createSkillService({ paths: paths(root) })
+
+    const next = await syncBuiltinSkillsFromResource({
+      state: createAgentStoreState({ agents: [agent] }),
+      service,
+      resourceSkillsRoot: resourceRoot,
+      appVersion: '1.0.0'
+    })
+
+    expect(next.skills.map((skill) => skill.folderName)).toEqual(['skill-creator'])
+  })
 })
