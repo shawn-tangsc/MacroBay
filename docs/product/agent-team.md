@@ -65,7 +65,7 @@ hand the job to a role, then collects what those roles concluded into one answer
 about sixteen — there is no profession behind it, because what it does is dispatch and summary, not a market.
 
 **Zushiye · answering in the channel.** You reach it from your phone; it decides whether to answer or hand the job
-out, and then says what came back. It also handles divination. It is written as an old trader who spent half a
+out, and then says what came back. It also handles divination ([its own page](./zushiye.md)). It is written as an old trader who spent half a
 life on the street and reads people well. If you want to cast one yourself, there is a small companion page:
 [qifu.tangscsh.workers.dev](https://qifu.tangscsh.workers.dev/) — a web game for casting.
 
