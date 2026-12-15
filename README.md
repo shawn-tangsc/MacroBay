@@ -368,7 +368,8 @@ multi-agent team model (the zodiac roles, group-task hand-offs between them, and
 ## Still can't decide?
 
 The numbers are read, both sides hold up, and you still can't pull the trigger — that happens to me with this
-thing too. There is a companion divination page: [qifu.tangscsh.workers.dev](https://qifu.tangscsh.workers.dev/).
+thing too. There is a companion divination page, the Cyber Taoist Temple (赛博道观):
+[qifu.tangscsh.workers.dev](https://qifu.tangscsh.workers.dev/).
 Zushiye casts on the side; it will not improve your returns, only your mood.
 
 ## License
