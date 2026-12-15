@@ -6,7 +6,7 @@
 .agent-roles-pane .agent-roles-intro {
   margin: 0 0 12px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-body);
   line-height: 1.6;
 }
 
@@ -20,13 +20,13 @@
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--surface-soft);
-  font-size: 12px;
+  font-size: var(--font-body);
 }
 
 .agent-roles-notice {
   margin: 0 0 12px;
   color: var(--muted-strong);
-  font-size: 12px;
+  font-size: var(--font-body);
 }
 
 .agent-roles-list {
@@ -43,7 +43,7 @@
   gap: 8px 12px;
   padding: 8px 0;
   border-bottom: 1px solid var(--border);
-  font-size: 12px;
+  font-size: var(--font-body);
 }
 
 .agent-role-name {
@@ -85,7 +85,7 @@
 .agent-roles-group-title {
   margin: 16px 0 4px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--font-meta);
   font-weight: 600;
 }
 
