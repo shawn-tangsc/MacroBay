@@ -14,9 +14,14 @@ import { describe, expect, it } from 'vitest'
  *
  * 守卫方式：钉住这两个文件的 sha256。谁改了这两份文件，这里立刻红——
  * 不是因为永远不会改，而是改之前必须先说服用户，然后连同这个哈希一起改。
+ *
+ * ## 变更记录（每次换哈希都在这里留一行，写清谁批的、为什么）
+ * - 2026-12-15 · Chief 转界面设计签字（通过）· 删掉 `PostRunDetailBody.tsx` 里逐按钮的
+ *   `autoInsertSpace={false}`：应用级 `ConfigProvider button={WINDOW_ANTD_BUTTON_CONFIG}` 已全局关闭它，
+ *   两条真实路径下 0 可见变化（`postRunDetail.css` 未动，哈希不变）。
  */
 const PINNED: Readonly<Record<string, string>> = Object.freeze({
-  'PostRunDetailBody.tsx': '6f4be0a9fc4545b44556e36e43e7522be93c3d4f4f8e0bee091c440428db4aad',
+  'PostRunDetailBody.tsx': '2a54524121bc303f0600f95e96263b86b11e0397f59998131f3b64125a82345a',
   'postRunDetail.css': 'ccee22bf0a2c4ed2a82d35756f41ddc253019da971decc900f7522ca9e5ec121'
 })
 
