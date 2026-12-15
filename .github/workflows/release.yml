@@ -95,6 +95,14 @@ jobs:
       - name: Stage bundled ds-bot
         run: pnpm stage:bypass-dsbot
 
+      # 内嵌 AI（DSH）随包带：与 ds-bot 同一批、同一顺序（先 stage，打包那步才有东西可搬）。
+      # 它要一份**官方 Node**（runner 上是 node 22、观潮 Electron 又会被它的指纹白名单拒），
+      # 脚本自己从 nodejs.org 取并校验 SHA-256，版本钉在 scripts/release/bypass-dsh-layout.mjs。
+      # 默认取本机平台/架构；三个作业都在目标架构的 runner 上跑，所以不用传参数（交叉构建的
+      # dist 脚本才需要 --platform/--arch，见 package.json）。
+      - name: Stage bundled DSH
+        run: pnpm stage:bypass-dsh
+
       - name: Write build info
         env:
           BUILD_PLATFORM: darwin
@@ -109,6 +117,15 @@ jobs:
         run: |
           test -f release/mac*/MacroBay.app/Contents/Resources/bypass-dsh/ds-bot/node_modules/ds-bot/package.json
           du -sh release/mac*/MacroBay.app/Contents/Resources/bypass-dsh/ds-bot
+
+      - name: Assert the packaged app carries dsh and its node
+        run: |
+          set -euo pipefail
+          app=$(ls -d release/mac*/MacroBay.app | head -1)
+          test -f "$app/Contents/Resources/bypass-dsh/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js"
+          test -f "$app/Contents/Resources/bypass-dsh/node/bin/node"
+          "$app/Contents/Resources/bypass-dsh/node/bin/node" -v
+          du -sh "$app/Contents/Resources/bypass-dsh/dsh" "$app/Contents/Resources/bypass-dsh/node"
 
       - name: Verify the disk image
         run: hdiutil verify release/*.dmg
@@ -128,6 +145,7 @@ jobs:
           set -euo pipefail
           file release/mac-arm64/MacroBay.app/Contents/MacOS/MacroBay | grep -q 'arm64'
           node scripts/release/assert-bundled-agent-cli.mjs --app release/mac-arm64/MacroBay.app --arch arm64
+          file release/mac-arm64/MacroBay.app/Contents/Resources/bypass-dsh/node/bin/node | grep -q 'arm64'
 
       - name: Upload disk image
         uses: actions/upload-artifact@v4
@@ -199,6 +217,14 @@ jobs:
       - name: Stage bundled ds-bot
         run: pnpm stage:bypass-dsbot
 
+      # 内嵌 AI（DSH）随包带：与 ds-bot 同一批、同一顺序（先 stage，打包那步才有东西可搬）。
+      # 它要一份**官方 Node**（runner 上是 node 22、观潮 Electron 又会被它的指纹白名单拒），
+      # 脚本自己从 nodejs.org 取并校验 SHA-256，版本钉在 scripts/release/bypass-dsh-layout.mjs。
+      # 默认取本机平台/架构；三个作业都在目标架构的 runner 上跑，所以不用传参数（交叉构建的
+      # dist 脚本才需要 --platform/--arch，见 package.json）。
+      - name: Stage bundled DSH
+        run: pnpm stage:bypass-dsh
+
       - name: Write build info
         env:
           BUILD_PLATFORM: darwin
@@ -214,6 +240,15 @@ jobs:
           test -f release/mac*/MacroBay.app/Contents/Resources/bypass-dsh/ds-bot/node_modules/ds-bot/package.json
           du -sh release/mac*/MacroBay.app/Contents/Resources/bypass-dsh/ds-bot
 
+      - name: Assert the packaged app carries dsh and its node
+        run: |
+          set -euo pipefail
+          app=$(ls -d release/mac*/MacroBay.app | head -1)
+          test -f "$app/Contents/Resources/bypass-dsh/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js"
+          test -f "$app/Contents/Resources/bypass-dsh/node/bin/node"
+          "$app/Contents/Resources/bypass-dsh/node/bin/node" -v
+          du -sh "$app/Contents/Resources/bypass-dsh/dsh" "$app/Contents/Resources/bypass-dsh/node"
+
       - name: Verify the disk image
         run: hdiutil verify release/MacroBay-x64.dmg
 
@@ -226,6 +261,7 @@ jobs:
           test -f release/MacroBay-x64.dmg
           file release/mac/MacroBay.app/Contents/MacOS/MacroBay | grep -q 'x86_64'
           node scripts/release/assert-bundled-agent-cli.mjs --app release/mac/MacroBay.app --arch x64
+          file release/mac/MacroBay.app/Contents/Resources/bypass-dsh/node/bin/node | grep -q 'x86_64'
 
       # `latest-mac.yml` is owned by the arm64 job: uploading it from here would point
       # `releases/latest/download/MacroBay-arm64.dmg` at the x64 build.
@@ -292,6 +328,14 @@ jobs:
       - name: Stage bundled ds-bot
         run: pnpm stage:bypass-dsbot
 
+      # 内嵌 AI（DSH）随包带：与 ds-bot 同一批、同一顺序（先 stage，打包那步才有东西可搬）。
+      # 它要一份**官方 Node**（runner 上是 node 22、观潮 Electron 又会被它的指纹白名单拒），
+      # 脚本自己从 nodejs.org 取并校验 SHA-256，版本钉在 scripts/release/bypass-dsh-layout.mjs。
+      # 默认取本机平台/架构；三个作业都在目标架构的 runner 上跑，所以不用传参数（交叉构建的
+      # dist 脚本才需要 --platform/--arch，见 package.json）。
+      - name: Stage bundled DSH
+        run: pnpm stage:bypass-dsh
+
       - name: Write build info
         env:
           BUILD_PLATFORM: win32
@@ -305,6 +349,14 @@ jobs:
         shell: pwsh
         run: |
           if (-not (Test-Path 'release/win-unpacked/resources/bypass-dsh/ds-bot/node_modules/ds-bot/package.json')) { throw 'packaged app is missing bypass-dsh/ds-bot' }
+
+      - name: Assert the packaged app carries dsh and its node
+        shell: pwsh
+        run: |
+          $resources = 'release/win-unpacked/resources'
+          if (-not (Test-Path "$resources/bypass-dsh/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js")) { throw 'packaged app is missing bypass-dsh/dsh' }
+          if (-not (Test-Path "$resources/bypass-dsh/node/bin/node.exe")) { throw 'packaged app is missing bypass-dsh/node/bin/node.exe' }
+          & "$resources/bypass-dsh/node/bin/node.exe" -v
 
       - name: Assert stable artifact names
         shell: pwsh

@@ -50,16 +50,45 @@ export type BypassEmbedConfig = {
 const DEV_DSH_APP = '/Applications/DeepSeek Harness.app'
 const DEV_DSH_LAUNCHER = join(DEV_DSH_APP, 'Contents/Resources/runtime/cli/bin/dsh')
 
+/**
+ * 安装包里旁路的东西都在这一个目录下（与 ds-bot 的 `bypass-dsh/ds-bot` 同一个根）。
+ *
+ * 为什么不是 `<resources>/dsh`：`electron-builder` 的 extraResources 拷贝会用 app-builder-lib 的
+ * `createFilter`，它会把**来源根目录正下方**的 `node_modules` 整棵丢掉
+ * （`if (relative === "node_modules") return false`，源码在 app-builder-lib/out/util/filter.js）。
+ * 所以 `dsh/node_modules` 必须再深一层：一条 extraResources 搬整个 staging 目录到 `bypass-dsh/`，
+ * dsh 与 node 就在它下面。0.5.0 的 ds-bot 就是这么红的（包里只剩 package.json）。
+ */
+export const BYPASS_RESOURCES_DIR = join('bypass-dsh')
+
+/** 打包后 dsh 的入口（相对 resources）：npm 布局。 */
+export const BUNDLED_DSH_ENTRY_RELATIVE = join(
+  BYPASS_RESOURCES_DIR,
+  'dsh',
+  'node_modules',
+  '@deepseek-ai',
+  'dsh',
+  'lib',
+  'bin.js'
+)
+
+/** 打包后随包 Node 的可执行文件（相对 resources）。Windows 必须带 `.exe`。 */
+export function bundledNodeRelative(platform: NodeJS.Platform): string {
+  return join(BYPASS_RESOURCES_DIR, 'node', 'bin', platform === 'win32' ? 'node.exe' : 'node')
+}
+
 export function resolveBypassEmbedConfig(input: {
   userDataDir: string
   isPackaged: boolean
   resourcesPath: string
+  /** 默认 `process.platform`。打包守卫用例显式传，好让两个目标平台的落点在同一个位置核。 */
+  platform?: NodeJS.Platform
   env?: Readonly<Record<string, string | undefined>>
 }): BypassEmbedConfig {
   const env = input.env ?? process.env
   const root = join(input.userDataDir, 'bypass-embed')
   return {
-    launch: resolveLaunch(input, env),
+    launch: resolveLaunch({ ...input, platform: input.platform ?? process.platform }, env),
     root,
     startTimeoutMs: 30_000,
     workspaceDirectory: join(root, 'workspace')
@@ -67,7 +96,7 @@ export function resolveBypassEmbedConfig(input: {
 }
 
 function resolveLaunch(
-  input: { isPackaged: boolean; resourcesPath: string },
+  input: { isPackaged: boolean; resourcesPath: string; platform: NodeJS.Platform },
   env: Readonly<Record<string, string | undefined>>
 ): BypassEmbedLaunch {
   // 开发期的显式覆盖：只为一件事——把起点指到另一个解包目录做对比试验，不必改代码。
@@ -80,9 +109,13 @@ function resolveLaunch(
   if (input.isPackaged) {
     return {
       label: 'bundled dsh',
-      // 打包后必须带普通 Node（≥24.9），不能用 Electron 当 Node：见文件头。
-      command: join(input.resourcesPath, 'node', 'bin', 'node'),
-      argsPrefix: [join(input.resourcesPath, 'dsh', 'node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js')]
+      // 打包后必须带普通 Node（按 dsh 自己 engines 取，实测 0.3.x 要 `^24.22.3 || >=26.13.1`），
+      // 不能用 Electron 当 Node：见文件头。
+      // Windows 的落点必须是 `node.exe`：spawn 一个没有扩展名的文件找不到它，`existsSync` 同样找不到。
+      // 打包侧（electron-builder.yml 的 extraResources 与 staging 脚本）按同一个名字放，
+      // `scripts/release/bypass-dsh-packaging.test.mjs` 钉住这条对应关系。
+      command: join(input.resourcesPath, bundledNodeRelative(input.platform)),
+      argsPrefix: [join(input.resourcesPath, BUNDLED_DSH_ENTRY_RELATIVE)]
     }
   }
 
