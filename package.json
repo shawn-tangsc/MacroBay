@@ -66,6 +66,7 @@
     "dist:mac:x64": "pnpm stage:bypass-dsbot && pnpm stage:bypass-dsh:darwin-x64 && pnpm build && pnpm build:info darwin x64 && electron-builder --mac dmg --x64",
     "dist:mac:dir:x64": "pnpm stage:bypass-dsbot && pnpm stage:bypass-dsh:darwin-x64 && pnpm build && pnpm build:info darwin x64 && electron-builder --mac dmg --x64 --dir",
     "stage:bypass-dsbot": "node scripts/release/stage-bypass-dsbot.mjs --dest build/bypass-dsh",
+    "dsh:update": "node scripts/release/update-dsh-version.mjs",
     "stage:bypass-dsh": "node scripts/release/stage-bypass-dsh.mjs --dest build/bypass-dsh --prune",
     "stage:bypass-dsh:darwin-arm64": "node scripts/release/stage-bypass-dsh.mjs --dest build/bypass-dsh --prune --platform darwin --arch arm64",
     "stage:bypass-dsh:darwin-x64": "node scripts/release/stage-bypass-dsh.mjs --dest build/bypass-dsh --prune --platform darwin --arch x64",
