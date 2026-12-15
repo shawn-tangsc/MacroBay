@@ -21,6 +21,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # G7 报告的用例对真实发布批 c42ce4938 做 `git show`，默认浅克隆（depth 1）拿不到
+          # 这个历史提交（2026-12-15 PR #48 的 verify 就红在这里）。全量历史没有别的代价。
+          fetch-depth: 0
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v4

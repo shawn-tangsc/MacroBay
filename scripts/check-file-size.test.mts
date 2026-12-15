@@ -25,7 +25,7 @@ afterEach(() => {
 function fixture(files: Record<string, number>, baseline: Record<string, number>): string {
   const root = mkdtempSync(join(tmpdir(), 'file-size-gate-'))
   dirs.push(root)
-  for (const name of ['platform', 'products', 'apps/desktop-shell/src']) {
+  for (const name of ['platform', 'products', 'apps/desktop-shell/src', 'data-capabilities']) {
     mkdirSync(join(root, name), { recursive: true })
   }
   for (const [path, lines] of Object.entries(files)) {
