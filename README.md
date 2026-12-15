@@ -41,34 +41,37 @@
 
 ---
 
-MacroBay is a **multi-agent collaboration app for multiple investing verticals**. What you see on the
-desk is not one model answering — it is twenty-two roles dividing the work: twelve market desks (market
-state, calendar, sentiment, briefing, macro, news, review, funds, news sentiment, session opens, positioning,
-intraday), six writers with one voice each, plus Xiaodaotong dispatching inside the app and Zushiye answering
-in your channel.
+MacroBay is a **multi-agent collaboration app for multiple investing verticals**. It starts with crypto,
+and the same approach carries over to other investing verticals.
 
-Three things share that one screen:
+What you see on the desk is not one model answering — it is twenty-two roles dividing the work: **twelve market
+desks** (market state, calendar, sentiment, briefing, macro, news, review, funds, news sentiment, session opens,
+positioning, intraday — of which Horse · review desk and Pig · trading desk are not enabled yet), **six writers**
+with one voice each, and **four unnamed helpers** called only while a job runs. Two more are not among those
+twenty-two: **Xiaodaotong** dispatches inside the app, and **Zushiye** answers in your channel.
 
-- **The intelligence desk.** It watches the changes that would move a call: the macro calendar and its
-  releases, funding and positioning, stablecoin supply and ETF flows, sentiment and option skew, news.
-  Every number carries its source and cutoff time — **841 economic indicator codes and 524 collected release
-  events are built in**, with prior values and consensus aligned in one table.
-- **The analysis desk.** The analysis on the desk reads the same evidence: a conclusion can be traced back to
-  its source, and it carries its revisions and its cutoff. What cannot be traced is reported as a gap, never
-  filled with a neutral value that reads like data.
-- **The post desk.** The newsroom the Snake runs: pick an angle → set the view → a writer drafts in its own
-  voice → a review card says pass or fail and what to fix → the post goes out to the channels you enabled.
-  The whole chain can be read back in [Multi-agent chat](./docs/product/multi-agent-chat.md) and
+It does three things:
+
+- **The intelligence desk**: it watches the changes that would move a call — the macro calendar and its releases,
+  funding and positioning, stablecoin and ETF flows, sentiment and option skew, news. Every number carries its
+  source and cutoff time; 841 economic indicator codes and 524 collected release events are built in, with prior
+  values and consensus aligned in one table.
+- **The analysis desk**: the analysis reads the same evidence — a conclusion can be traced back to its source,
+  together with its revisions and its cutoff; what cannot be traced is reported as a gap, never filled with a
+  neutral value that reads like data.
+- **The post desk**: the newsroom the Snake runs — pick an angle → set the view → a writer drafts in its own
+  voice → a review card says pass or fail → the post goes to the channels you enabled. The chain can be read back
+  in [Multi-agent chat](./docs/product/multi-agent-chat.md) and
   [How the agents work together](./docs/product/agent-team.md).
 
-**More than a dozen financial data sources are integrated** — exchange announcements, central-bank and
-statistics-office release schedules, FRED and Treasury yields, ETF and stablecoin flows, option skew, news
+On the data side, more than a dozen financial data sources are integrated — exchange announcements, central-bank
+and statistics-office release schedules, FRED and Treasury yields, ETF and stablecoin flows, option skew, news
 RSS, among others; the raw readings land in a store on your own machine first.
 
-**The analysis is computed locally rather than restating someone else's conclusion.** Rate expectations, option
-skew, cross-asset normalisation, funding and positioning structure are all worked out from the raw readings on
-your machine, and only then handed to an AI role to read. What cannot be computed or read is reported as a gap —
-so every number points back to its source record and its cutoff.
+The analysis is computed locally rather than restating someone else's conclusion: rate expectations, option skew,
+cross-asset normalisation, funding and positioning structure are all worked out from the raw readings on your
+machine, and only then handed to an AI role to read. What cannot be computed or read is reported as a gap — so
+every number points back to its source record and its cutoff.
 
 It is not your charting tool: candles, indicators and order tickets stay in the software you already use. It
 does two other things — it watches for the **changes that would move a call**, and it uses AI to say what the
