@@ -265,7 +265,8 @@ export function newsAnalysisDetailOf(
   const materials = itemId === undefined ? undefined : options?.materialsOf?.(itemId)
   const scoringComposition = newsScoringCompositionOf(materials, language)
   const judgement = itemId === undefined ? undefined : options?.judgementOf?.(itemId)
-  const audience = textOf(judgement?.audience)
+  // 本地只做翻译后，受众由申猴第 5 问产出（判读记录/素材表），评分库那条 `audience_tag` 不再是来源。
+  const audience = textOf(judgement?.audience) ?? textOf(interpretation?.audience?.cared) ?? textOf(materials?.text.audience)
 
   // —— 结论：与殿行同一份拼法，但**只留「影响哪些市场」**：受众已有专块，两处各说一遍是重复。
   // 来源顺序与殿行同一个函数：① 这次判读自己写的「影响落在哪」那句 → ② 素材表 market 行 →

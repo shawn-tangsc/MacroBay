@@ -42,7 +42,7 @@ const TITLE = 'Fed holds rates steady as inflation cools'
 const DEFAULT_FACTS = 'facts: 交易所被盗，主流资产承压。\nquotes: AAAAAAAAAAAAAAAAAAAA'
 
 function mockCall(answers: Record<string, string[]>) {
-  const messages: Record<string, FieldQuestionMessage[][]> = { facts: [], direction: [], mainstream: [], impactgrade: [], reason: [], title: [], audience: [] }
+  const messages: Record<string, FieldQuestionMessage[][]> = { facts: [], direction: [], mainstream: [], reason: [], title: [], audience: [] }
   /** 这一轮实际问过哪些字段（用来钉「strength 那一问已经退役」）。 */
   const fields: string[] = []
   // 一问一次（用户 2026-12-09「回问即引导」）：answers[field] 只取第一个值，
@@ -101,7 +101,7 @@ describe('五问字段流（中文界面）', () => {
     expect(result.audienceRaw).toBe('关注量子计算安全的长期持币者')
   })
 
-  it('七问各回一个合规答案：事实/极性/主流/量级/理由/译文/受众，7 次调用', async () => {
+  it('六问各回一个合规答案：事实/极性/主流/理由/译文/受众，6 次调用', async () => {
     const { call } = mockCall({
       direction: ['bearish | BTC,ETF | exploit'],
       strength: ['4'],
@@ -119,18 +119,18 @@ describe('五问字段流（中文界面）', () => {
       titleTranslationState: 'done',
       scoredLanguage: 'zh-CN',
       eventKind: 'exploit',
-      calls: 7
+      calls: 6
     })
     expect(result.entities).toEqual([
       { name: 'BTC', kind: 'asset' },
       { name: 'ETF', kind: 'org' }
     ])
-    expect(result.durations).toHaveLength(7)
+    expect(result.durations).toHaveLength(6)
     expect(result.estimatedInputTokens.facts).toBeGreaterThan(0)
     expect(result.estimatedInputTokens.direction).toBeGreaterThan(0)
     expect(result.estimatedInputTokens.reason).toBeGreaterThan(0)
     expect(result.estimatedInputTokens.title).toBeGreaterThan(0)
-    expect(result.maxTokens).toEqual({ facts: 200, direction: 64, mainstream: 8, impactgrade: 200, reason: 80, title: 100, audience: 24 })
+    expect(result.maxTokens).toEqual({ facts: 200, direction: 64, mainstream: 8, reason: 80, title: 100, audience: 24 })
   })
 
   it('方向带一句解释但只要闭集词唯一就接受；实体空、事件类闭集外归 other', async () => {
@@ -159,7 +159,6 @@ describe('五问字段流（中文界面）', () => {
     expect(messages.direction).toHaveLength(1)
     // 事实 1 + 方向 1：方向没答出来就停在这里，后面的问一次都不问。
     expect(result).toMatchObject({ ok: false, code: 'field-invalid:direction', calls: 2 })
-    expect(messages.impactgrade).toHaveLength(0)
   })
 
   it('主流资产这一问只判有无，答案原样进结果', async () => {
@@ -198,7 +197,7 @@ describe('五问字段流（中文界面）', () => {
       title: ['译文']
     })
     await scoreWithFieldQuestions({ ...base, call })
-    for (const field of ['facts', 'direction', 'mainstream', 'impactgrade', 'reason', 'title', 'audience'] as const) {
+    for (const field of ['facts', 'direction', 'mainstream', 'reason', 'title', 'audience'] as const) {
       const system = messages[field]![0]!.find((message) => message.role === 'system')!.content
       expect(system, field).not.toContain('Reply with ONLY')
       expect(system, field).not.toContain('no other words')
@@ -220,115 +219,8 @@ describe('五问字段流（中文界面）', () => {
     expect(result.ok && 'strengthReason' in result).toBe(false)
   })
 
-describe('GDELT 三字段：问一次、按段解析、缺席不回落', () => {
-  it('三字段齐：magnitude/systemic/sensitivity 原样进结果', async () => {
-    const { call, messages } = mockCall({
-      direction: ['bearish | BTC | exploit'],
-      strength: ['4'],
-      impactgrade: ['S1=3 | 原文写 12 亿美元\nS2=3 | 跨市场\nS3=2 | 改一类业务规则\nS4=2 | 首次\nS5=1 | 24小时内\nsystemic=是\nsensitivity=高'],
-      reason: ['理由'],
-      title: ['译文']
-    })
-    const result = await scoreWithFieldQuestions({ ...base, call })
-    expect(result.ok).toBe(true)
-    if (!result.ok) return
-    // 四项 3/3/2/2 → 26 分；展示档 9。**分数由代码算，模型不报总分。**
-    expect(result.impactGrade).toEqual({
-      // 12+6+4+4+3 = 29 → 1+round(6.69)=8
-      s1: 3, s2: 3, s3: 2, s4: 2, s5: 1, score: 29, magnitude: 8,
-      // 每项依据原样带上（模型怎么写就怎么存），详情页据此说清「为什么是这一项分」。
-      s1Reason: '原文写 12 亿美元',
-      s2Reason: '跨市场',
-      s3Reason: '改一类业务规则',
-      s4Reason: '首次',
-      s5Reason: '24小时内',
-      systemic: true, sensitivity: 'high'
-    })
-    // 只问一次；题面是 6 行键值格式。
-    expect(messages.impactgrade).toHaveLength(1)
-    const system = messages.impactgrade![0]!.find((message) => message.role === 'system')!.content
-    expect(system).toContain('S1=0-3 | 一句依据')
-    // 先判类、再判量级：方向那一问给出 exploit，量级题面就带这一类的参考与真实例子。
-    expect(system).toContain('这一类的量级感')
-    expect(system).toContain('Accretion承认在7月审计降级后误判Hylo漏洞')
-  })
-
-  it('S5 的输入：题面带上发布时间（UTC）；没有发布时间就写 unknown，不编一个时刻', async () => {
-    const withTime = mockCall({
-      direction: ['bearish | BTC | exploit'],
-      impactgrade: ['S1=1 | 百万美元级\nS2=1 | 一个平台\nS3=0 | 一次性\nS4=0 | 日常\nS5=3 | 按发布时间算，2 小时前\nsystemic=否\nsensitivity=中'],
-      reason: ['理由'],
-      title: ['译文']
-    })
-    await scoreWithFieldQuestions({ ...base, publishedAt: '2026-12-15T08:00:00.000Z', call: withTime.call })
-    const sent = withTime.messages.impactgrade![0]!.find((message) => message.role === 'user')!.content
-    expect(sent).toContain('published_at (UTC): 2026-12-15T08:00:00.000Z')
-
-    const noTime = mockCall({
-      direction: ['bearish | BTC | exploit'],
-      impactgrade: ['S1=1 | 百万美元级\nS2=1 | 一个平台\nS3=0 | 一次性\nS4=0 | 日常\nS5=\nsystemic=否\nsensitivity=中'],
-      reason: ['理由'],
-      title: ['译文']
-    })
-    const result = await scoreWithFieldQuestions({ ...base, call: noTime.call })
-    const sentNoTime = noTime.messages.impactgrade![0]!.find((message) => message.role === 'user')!.content
-    expect(sentNoTime).toContain('published_at (UTC): unknown')
-    // S5 留空 → 五项不齐 → 算不出 score/magnitude（不拿 0 顶）。
-    expect(result.ok && result.impactGrade?.score).toBeUndefined()
-    expect(result.ok && result.impactGrade?.magnitude).toBeUndefined()
-  })
-
-  it('量级题面跟着这一条自己的事件类走：换成 capital-flow 就只给锚点、不给例子', async () => {
-    const { call, messages } = mockCall({
-      direction: ['bearish | BTC | capital-flow'],
-      impactgrade: ['S1=2 | 千万美元级\nS2=2 | 一个板块\nS3=1 | 资金流\nS4=1 | 一年几次\nsystemic=否\nsensitivity=高'],
-      reason: ['理由'],
-      title: ['译文']
-    })
-    await scoreWithFieldQuestions({ ...base, call })
-    const system = messages.impactgrade![0]!.find((message) => message.role === 'system')!.content
-    expect(system).toContain('十亿美元级净流')
-    // 这一类真库零行：例子故意留空，题面里不许出现「这一类的真实例子」，也不许编一条。
-    expect(system).not.toContain('这一类的真实例子')
-    expect(system).not.toContain('Accretion')
-  })
-
-  it('某个小项坏只丢那一项：不折算分数，另外几项与两个独立字段照留', async () => {
-    const { call } = mockCall({
-      direction: ['bearish | BTC | exploit'],
-      strength: ['4'],
-      impactgrade: ['S1=3 | 有金额\nS2=坏\nS3=1 | 改平台运营\nS4=0 | 日常\nS5=2 | 8小时\nsystemic=否\nsensitivity=中'],
-      reason: ['理由'],
-      title: ['译文']
-    })
-    const result = await scoreWithFieldQuestions({ ...base, call })
-    expect(result.ok).toBe(true)
-    if (!result.ok) return
-    // 缺一项 → 拼不出 score/magnitude（不拿 0 顶），但已知项与两个独立字段都保留。
-    expect(result.impactGrade).toEqual({
-      s1: 3, s3: 1, s4: 0, s5: 2,
-      s1Reason: '有金额', s3Reason: '改平台运营', s4Reason: '日常', s5Reason: '8小时',
-      systemic: false, sensitivity: 'medium'
-    })
-  })
-
-  it('整段乱答 → 缺席，不回落旧强度、不编默认值', async () => {
-    const { call } = mockCall({
-      direction: ['bearish | BTC | exploit'],
-      strength: ['4'],
-      impactgrade: ['看不出来'],
-      reason: ['理由'],
-      title: ['译文']
-    })
-    const result = await scoreWithFieldQuestions({ ...base, call })
-    expect(result.ok).toBe(true)
-    if (!result.ok) return
-    expect(result.impactGrade).toBeUndefined()
-  })
-})
-
 describe('四问字段流（英文界面，标题问跳过）', () => {
-  it('英文界面只调用 6 次：事实、方向、主流、量级、英文理由、受众；标题标 not-needed、不发起标题问', async () => {
+  it('英文界面只调用 5 次：事实、方向、主流、英文理由、受众；标题标 not-needed、不发起标题问', async () => {
     const { call, messages } = mockCall({
       direction: ['bearish | BTC | exploit'],
       strength: ['4'],
@@ -338,14 +230,14 @@ describe('四问字段流（英文界面，标题问跳过）', () => {
     const result = await scoreWithFieldQuestions({ ...base, language: 'en-US', call })
     expect(result.ok).toBe(true)
     if (!result.ok) return
-    expect(result.calls).toBe(6)
+    expect(result.calls).toBe(5)
     expect(messages.title).toHaveLength(0)
     expect(result.titleZh).toBeUndefined()
     expect(result.titleTranslationState).toBe('not-needed')
     expect(result.reason).toBe('bearish: An exchange was drained and majors are selling off.')
     expect(result.scoredLanguage).toBe('en-US')
     expect(result.estimatedInputTokens.title).toBe(0)
-    expect(result.durations).toHaveLength(6)
+    expect(result.durations).toHaveLength(5)
   })
 
   it('英文界面的理由指令用英文那一份（中英各一份常量，不互相串）', async () => {
@@ -408,8 +300,8 @@ describe('失败语义：理由/标题问不到不许拖垮判定', () => {
     expect(result.reason).toBeUndefined()
     expect(result.reasonState).toBe('failed:model-invalid-output')
     expect(result.titleTranslationState).toBe('done')
-    // 事实 1 + 方向 1 + 主流资产 1 + 量级 1 + 理由 1 + 标题 1 + 受众 1 = 7 次（谁都不追问）。
-    expect(result.calls).toBe(7)
+    // 事实 1 + 方向 1 + 主流资产 1 + 理由 1 + 标题 1 + 受众 1 = 6 次（谁都不追问）。
+    expect(result.calls).toBe(6)
     expect(messages.reason).toHaveLength(1)
   })
 
@@ -465,7 +357,7 @@ describe('失败语义：理由/标题问不到不许拖垮判定', () => {
 })
 
 describe('问法的分寸与预算', () => {
-  it('各问带正文的分寸：事实/方向带正文、主流/量级/理由只带 1500 字、标题只带标题', async () => {
+  it('各问带正文的分寸：事实/方向带正文、主流/理由只带 1500 字、标题只带标题', async () => {
     const { call, messages } = mockCall({
       direction: ['neutral | | other'],
       strength: ['3'],
@@ -476,9 +368,7 @@ describe('问法的分寸与预算', () => {
     const userOf = (field: string, index = 0) => messages[field]![index]!.find((message) => message.role === 'user')!.content
     expect(userOf('direction')).toContain('article:')
     expect(userOf('direction')).toContain(BODY.slice(0, 100))
-    // 主流/量级/理由只带前 1500 字：BODY 第 1500 个字符之后的内容不该出现。
-    expect(userOf('impactgrade')).toContain(BODY.slice(0, 100))
-    expect(userOf('impactgrade')).not.toContain('ZZZ-MARKER')
+    // 主流/理由只带前 1500 字：BODY 第 1500 个字符之后的内容不该出现。
     expect(userOf('reason')).toContain(BODY.slice(0, 100))
     expect(userOf('reason')).not.toContain('ZZZ-MARKER')
     expect(userOf('title')).toBe(TITLE)
@@ -508,15 +398,15 @@ describe('问法的分寸与预算', () => {
     const result = await scoreWithFieldQuestions({ ...huge, call })
     expect(result.ok).toBe(true)
     if (!result.ok) return
-    for (const field of ['facts', 'direction', 'impactgrade', 'reason', 'title'] as const) {
+    for (const field of ['facts', 'direction', 'reason', 'title'] as const) {
       const sent = messages[field]![0]!
       const tokens = sent.reduce((sum, message) => sum + estimatedTokens(message.content), 0)
       expect(tokens).toBeLessThanOrEqual(FIELD_TOKEN_BUDGET.perCall)
     }
     const total = result.estimatedInputTokens.facts + result.estimatedInputTokens.direction
-      + result.estimatedInputTokens.impactgrade + result.estimatedInputTokens.reason + result.estimatedInputTokens.title
+      + result.estimatedInputTokens.reason + result.estimatedInputTokens.title
     expect(total).toBeLessThanOrEqual(FIELD_TOKEN_BUDGET.perItem)
-    expect(result.calls).toBe(7)
+    expect(result.calls).toBe(6)
   })
 })
 
@@ -807,7 +697,7 @@ describe('token 预算：分系数、500 字步长截断、真实用量', () => 
     const result = await scoreWithFieldQuestions({ ...huge, call })
     expect(result.ok).toBe(true)
     if (!result.ok) return
-    for (const field of ['facts', 'direction', 'impactgrade', 'reason', 'title'] as const) {
+    for (const field of ['facts', 'direction', 'reason', 'title'] as const) {
       const sent = messages[field]![0]!
       const tokens = sent.reduce((sum, message) => sum + estimatedTokens(message.content), 0)
       expect(tokens, field).toBeLessThanOrEqual(FIELD_TOKEN_BUDGET.perCall)
@@ -825,7 +715,7 @@ describe('token 预算：分系数、500 字步长截断、真实用量', () => 
     const result = await scoreWithFieldQuestions({ ...base, call })
     expect(result.ok).toBe(true)
     if (!result.ok) return
-    for (const field of ['facts', 'direction', 'impactgrade', 'reason', 'title'] as const) {
+    for (const field of ['facts', 'direction', 'reason', 'title'] as const) {
       expect(result.promptTokens[field], field).toBe(100)
     }
   })

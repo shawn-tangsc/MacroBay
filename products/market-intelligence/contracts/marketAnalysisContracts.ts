@@ -147,7 +147,7 @@ export const MARKET_ANALYSIS_ERROR_CODES = Object.freeze({
   emptyAnswer: 'analysis-empty-answer',
   /** 事件已过时效（用户 2026-12-14 的硬时效线）：不判读、不推手机，只留痕。 */
   eventStale: 'analysis-event-stale',
-  cancelled: 'analysis-cancelled',
+  cancelled: 'analysis-cancelled', newsScoreBelowThreshold: 'analysis-news-score-below-threshold',
   invalidJson: 'analysis-invalid-json',
   invalidOutputSchema: 'analysis-invalid-output-schema',
   missingEvidence: 'analysis-missing-evidence',

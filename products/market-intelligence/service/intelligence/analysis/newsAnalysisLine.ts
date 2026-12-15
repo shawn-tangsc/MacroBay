@@ -163,9 +163,10 @@ export const newsAnalysisLine: AnalysisLine = Object.freeze({
      * 手动按条解读（`news.manual`）**不走这道量级闸**（用户 2026-12-16：手动触发的分析完就推）：
      * 读者自己点名要这一条，量级不够不该把结果吞掉。notifier 自己的去重/日上限/免打扰照旧。
      */
+    // 权重评分（2026-12-16）：新判读用申猴第一问自己打出的量级；旧路径/缺省才回落评分库读口。
     const pushGate = run.triggerKey === 'news.manual'
       ? { push: true as const }
-      : newsPushGateOf(deps.newsPushMagnitudeOf?.({ eventGroupId: run.eventGroupId, itemId }))
+      : newsPushGateOf(body.magnitude ?? deps.newsPushMagnitudeOf?.({ eventGroupId: run.eventGroupId, itemId }))
     if (!pushGate.push) {
       deps.logPushDiagnostic?.({
         marker: 'MI_ANALYSIS_CONCLUSION_PUSH_SKIPPED',

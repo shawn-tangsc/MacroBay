@@ -841,7 +841,7 @@ describe('未挂上的晚绑定不许静默', () => {
 })
 
 describe('newsSentimentScoringService 四问链路（invokeText）', () => {
-  type Answers = { facts?: string[]; direction?: string[]; mainstream?: string[]; strength?: string[]; impactgrade?: string[]; reason?: string[]; title?: string[]; audience?: string[]; strengthreason?: string[] }
+  type Answers = { facts?: string[]; direction?: string[]; mainstream?: string[]; strength?: string[]; reason?: string[]; title?: string[]; audience?: string[]; strengthreason?: string[] }
 
   async function fieldHarness(options: {
     language: 'zh-CN' | 'en-US'
@@ -850,6 +850,7 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
     failCalls?: boolean
     /** 正文不可用（下载失败）：验「直接升级给申猴」那条路。 */
     bodyMissing?: boolean
+    translationOnly?: boolean
   }) {
     const store = createNewsSentimentSqliteStore(':memory:')
     store.upsertDocument(options.bodyMissing === true
@@ -877,9 +878,7 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
     const invokeText = vi.fn(async (request: { taskId: string; messages: readonly { content: string }[] }) => {
       const text = request.messages.map((message) => message.content).join('\n')
       // 受众问的题面（2026-12-09 改成「这群人叫什么」）：按题面里那句独有的话认，不用旧措辞。
-      const field = text.includes('S1 规模')
-        ? 'impactgrade'
-        : text.includes('这群人叫什么')
+      const field = text.includes('这群人叫什么')
         ? 'audience'
         : text.includes('quotes:')
           ? 'facts'
@@ -900,7 +899,6 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
         audience: answers.audience ?? ['做 ETH 合约的短线交易者'],
         direction: answers.direction ?? ['bearish | BTC,ETH | exploit'],
         mainstream: answers.mainstream ?? ['是'],
-        impactgrade: answers.impactgrade ?? ['S1=2 | 千万美元级\nS2=2 | 一个板块\nS3=1 | 停提现\nS4=1 | 一年几次\nS5=2 | 8小时内\nsystemic=否\nsensitivity=中'],
         reason: answers.reason ?? ['交易所被盗，主流资产承压'],
         title: answers.title ?? ['交易所被盗']
       } as const
@@ -924,9 +922,10 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
         assistantModelId: '',
         agentModelId: '',
         fastModelId: `${providerId}:${modelId}`,
-        translationModelId: '',
+        translationModelId: `${providerId}:${modelId}`,
         imageModelId: ''
       }),
+      ...(options.translationOnly === true ? { translationOnly: true } : {}),
       invoke: vi.fn() as unknown as NewsSentimentInvoke,
       invokeText: invokeText as never,
       getAppLanguage,
@@ -939,10 +938,10 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
     const { store, service, invokeText, asked, getAppLanguage } = await fieldHarness({ language: 'zh-CN' })
     const result = await service.scoreItems({})
 
-    // 中文界面 7 次：事实 / 方向 / 主流资产 / 量级 / 结论 / 标题 / 受众（每问只问一次）。
-    expect(result).toMatchObject({ processed: 1, unjudged: 0, modelCalls: 7 })
-    expect(asked).toEqual(['facts', 'direction', 'mainstream', 'impactgrade', 'reason', 'title', 'audience'])
-    expect(invokeText).toHaveBeenCalledTimes(7)
+    // 中文界面 6 次：事实 / 方向 / 主流资产 / 结论 / 标题 / 受众（每问只问一次）。
+    expect(result).toMatchObject({ processed: 1, unjudged: 0, modelCalls: 6 })
+    expect(asked).toEqual(['facts', 'direction', 'mainstream', 'reason', 'title', 'audience'])
+    expect(invokeText).toHaveBeenCalledTimes(6)
     // 语言只读一次（评分那一刻），不在每问里各读一遍。
     expect(getAppLanguage).toHaveBeenCalledTimes(1)
 
@@ -956,8 +955,6 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
       titleTranslationState: 'done',
       scoredLanguage: 'zh-CN',
       promptVersion: NEWS_SENTIMENT_FIELD_PROMPT_VERSION,
-      // S1=2,S2=2,S3=1,S4=1 → 16 分 → 展示档 6（分数由代码算，夹具只给四项）
-      impactGrade: { s1: 2, s2: 2, s3: 1, s4: 1, s5: 2, score: 22, magnitude: 6, systemic: false, sensitivity: 'medium' },
       engine: 'model'
     })
     // 用户 2026-12-08：问不到置信就是 NULL，绝不填 50/0——落库读回是缺席。
@@ -971,6 +968,20 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
     expect(record?.symbols).toEqual(['BTC', 'ETH'])
     // 有实体才有归并键（跨媒体归并靠它）。
     expect(record?.storyKey).toMatch(/^story:\d{4}-\d{2}-\d{2}:/)
+  })
+
+  it('本地只做翻译：只调用标题翻译一次，记录是中性准入、没有本地判定字段', async () => {
+    const { store, service, asked, invokeText } = await fieldHarness({ language: 'zh-CN', translationOnly: true })
+    const result = await service.scoreItems({})
+    expect(result).toMatchObject({ processed: 1, unjudged: 0, modelCalls: 1 })
+    expect(asked).toEqual(['title'])
+    expect(invokeText).toHaveBeenCalledTimes(1)
+    const record = store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')
+    expect(record?.titleZh).toBe('交易所被盗')
+    expect(record?.polarity).toBe('neutral')
+    expect(record?.impactGrade).toBeUndefined()
+    expect(record?.factState).toBeUndefined()
+    expect(record?.audienceTag).toBeUndefined()
   })
 
   it('事实句里出现正文没有的名字：名单落库、句子照写；受众原话也留一份', async () => {
@@ -1000,10 +1011,10 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
     })
     const result = await service.scoreItems({})
 
-    // 英文界面整问跳过标题：事实 / 方向 / 主流资产 / 量级 / 结论 / 受众 = 6 次。
-    expect(result).toMatchObject({ processed: 1, modelCalls: 6 })
-    expect(asked).toEqual(['facts', 'direction', 'mainstream', 'impactgrade', 'reason', 'audience'])
-    expect(invokeText).toHaveBeenCalledTimes(6)
+    // 英文界面整问跳过标题：事实 / 方向 / 主流资产 / 结论 / 受众 = 5 次。
+    expect(result).toMatchObject({ processed: 1, modelCalls: 5 })
+    expect(asked).toEqual(['facts', 'direction', 'mainstream', 'reason', 'audience'])
+    expect(invokeText).toHaveBeenCalledTimes(5)
     const record = store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')
     expect(record?.titleZh).toBeUndefined()
     expect(record?.titleTranslationState).toBe('not-needed')

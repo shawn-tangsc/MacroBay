@@ -41,6 +41,8 @@ export async function newsRoundsWiringOf(input: Readonly<{
   readingHistory?: NewsReadingHistoryLookup
   /** 评分阶段判出的事件类（`event_kind`）：时效线的放宽判断只用它，不再问一次模型。 */
   eventKind?: string
+  /** 本地只做翻译后，申猴要读原文做第一问评分与事实摘取：按 itemId 取正文文本。 */
+  readArticleText?: (itemId: string) => string | undefined
 }>): Promise<NewsRoundsWiring | undefined> {
   if (input.run.analysisKind !== 'news') return undefined
   const invokeText = (input.authorInvocation as { invokeText?: NewsRoundInvokeText } | undefined)?.invokeText
@@ -53,6 +55,8 @@ export async function newsRoundsWiringOf(input: Readonly<{
   // 取不到才退到触发事实的观测时刻——两样都没有就不带，判据那边按「未知」处理。
   const publishedAt = (input.snapshot.evidenceRefs ?? []).find(ref => ref.evidenceRefId === input.snapshot.trigger?.evidenceRefId)?.publishedAt
     ?? (typeof triggerFact?.observedAt === 'string' ? triggerFact.observedAt : undefined)
+  const triggerItemId = input.snapshot.trigger?.itemId
+  const articleText = triggerItemId === undefined ? undefined : input.readArticleText?.(triggerItemId)
   /**
    * 整条多问链是一段不可打断的工作（§H）：**先在车道上排到位置，再开账、再换 part、再问**。
    * 账本与换 part 的登记都是进程级的，排队期间提前 `begin` 会覆盖正在跑的那一单。
@@ -81,6 +85,7 @@ export async function newsRoundsWiringOf(input: Readonly<{
         ...(input.readingHistory === undefined ? {} : { readingHistory: input.readingHistory }),
         ...(input.eventKind === undefined ? {} : { eventKind: input.eventKind }),
         ...(publishedAt === undefined ? {} : { publishedAt }),
+        ...(articleText === undefined ? {} : { articleText }),
         ...(input.signal === undefined ? {} : { signal: input.signal })
       })
     } finally {

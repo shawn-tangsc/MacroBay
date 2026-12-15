@@ -112,6 +112,8 @@ function logNewsRound(fields: Readonly<Record<string, unknown>>): void {
 export function newsRoundsFailureCodeOf(errorCode: string): string {
   // 时效线不是模型故障：过时效的一单要在殿里读成「这条已经不新鲜了」，不是「模型报错」。
   if (errorCode === 'event-stale') return MARKET_ANALYSIS_ERROR_CODES.eventStale
+  // 申猴第一问评分不够：停在第一问，是一个具名的「没继续」，不是模型故障。
+  if (errorCode === 'news-score-below-threshold') return MARKET_ANALYSIS_ERROR_CODES.newsScoreBelowThreshold
   return errorCode === 'news-no-output'
     ? MARKET_ANALYSIS_ERROR_CODES.emptyAnswer
     : MARKET_ANALYSIS_ERROR_CODES.providerError

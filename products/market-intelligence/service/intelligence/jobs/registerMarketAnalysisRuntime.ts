@@ -70,6 +70,7 @@ import { createNewsDeepReviewRecorder } from '../store/newsDeepReviewRecorder'
 import { createNewsDeepReviewStoreOrUndefined } from '../store/newsDeepReviewStore'
 import { createNewsReadingHistoryLookup } from '../analysis/newsReadingHistoryStore'
 import { createNewsMaterialStoreOrUndefined, readNewsMaterialsOf } from '../store/newsMaterialStore'
+import { createMaterialFirstMagnitudeOf } from './analysisNewsPushMagnitudeWiring'
 import { ANALYSIS_SESSION_SLOTS_JOB, RUN_MARKET_ANALYSIS_JOB } from './marketAnalysisJobIds'
 import { createGroupCorrectionRequest, createInitialMarketAnalysisRequest, initialMarketAnalysisRequestPolicy } from './requestInitialMarketAnalysis'
 import { startScheduledDailyMacro } from './manualDailyMacro'
@@ -129,6 +130,8 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
   latestNewsSentimentByStoryKey?: (storyKey: string, asOf: string) => import('../schema/newsSentiment').NewsSentimentRecord | undefined
   /** 按条目取待升级行（升级规则要判时新与冷启动；那条链没有判定行可读）。 */
   escalationByItemId?: (itemId: string) => import('../analysis/newsSentimentTriggerPolicy').NewsSentimentEscalationRow | undefined
+  /** 本地只做翻译后，申猴第一问评分/事实要读原文：按 itemId 取正文文本；缺省只给标题与摘录。 */
+  newsBodyOf?: (itemId: string) => string | undefined
   /** 判读推送门槛读口（评分侧 GDELT 三字段，装配根包 store）；缺省＝不知道→不推并留诊断。 */
   newsPushMagnitudeOf?: import('../analysis/analysisLineRegistry').AnalysisLinePersistDeps['newsPushMagnitudeOf']
   /** 殿行要的「这条新闻判成什么」读口（评分库，装配处注入）；读不到给 undefined，殿行只缺「结果」那半句。 */
@@ -165,6 +168,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
   const analysisSqlite = createMarketAnalysisSqlite(`${input.dataDir}/market-analysis.sqlite`)
   // 素材表（用户 2026-12-13）：判读侧写的行与深评取素材共用这一份；打不开＝不写不转，不拖垮分析。
   const newsMaterials = createNewsMaterialStoreOrUndefined(join(input.dataDir, 'intelligence-news-material.sqlite'))
+  const magnitudeOf = createMaterialFirstMagnitudeOf(newsMaterials, input.magnitudeOf)
   // 殿行「已转深评」读口（Chief 2026-12-12）：选题包库只在这里开一次；打不开＝不知道，不拖垮分析运行时。
   const newsDeepReview = createNewsDeepReviewStoreOrUndefined(join(input.dataDir, 'news-deep-review.sqlite'))
   // 殿行判定读口在评分库；缺省＝不写内容（不报错、不写空话）。
@@ -172,7 +176,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     storage: analysisSqlite, readerTimeZoneOf: timeZone, // 殿行「迟到补跑」与时间轴同判据（Chief 2026-12-15）
     ...(input.newsJudgementOf === undefined ? {} : { newsJudgementOf: input.newsJudgementOf })
   })
-  repository.workLogRead.setDetailReaders?.({ ...(input.newsJudgementOf === undefined ? {} : { newsJudgementOf: input.newsJudgementOf }), ...(input.magnitudeOf === undefined ? {} : { magnitudeOf: input.magnitudeOf }), ...(newsMaterials === undefined ? {} : { materialsOf: (itemId: string) => readNewsMaterialsOf(newsMaterials, itemId) }), isDeepReviewTransferred: (runId: string) => newsDeepReview?.isTransferred(runId) === true })
+  repository.workLogRead.setDetailReaders?.({ ...(input.newsJudgementOf === undefined ? {} : { newsJudgementOf: input.newsJudgementOf }), magnitudeOf, ...(newsMaterials === undefined ? {} : { materialsOf: (itemId: string) => readNewsMaterialsOf(newsMaterials, itemId) }), isDeepReviewTransferred: (runId: string) => newsDeepReview?.isTransferred(runId) === true })
   /**
    * 资金面工作记录（用户 2026-12-09）：与殿同一个库，一行一次工作。
    * 写失败只留日志——台账不改分析结果（`createCapitalWorkWriter` 内部已包 try）。
@@ -215,6 +219,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     ...(input.latestNewsSentimentByStoryKey
       ? { latestNewsSentimentByStoryKey: input.latestNewsSentimentByStoryKey }
       : {}),
+    ...(input.newsBodyOf === undefined ? {} : { newsBodyOf: input.newsBodyOf }),
     timeZone,
     readingHistory: createNewsReadingHistoryLookup({ dataDir: input.dataDir }), ...(input.latestNewsSentiment === undefined ? {} : { newsEventKindOf: (itemId: string) => { try { return input.latestNewsSentiment!(itemId, now())?.eventKind } catch { return undefined } } }), // 上一期读口（运行时建一次、只读懒打开）与时效线要的事件类
     structuredModelInvocation: input.structuredModelInvocation,

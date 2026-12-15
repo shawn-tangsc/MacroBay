@@ -2,7 +2,6 @@ import type { AppLanguage } from '@platform/settings/schema/appSettings'
 
 import { FACTS_SYSTEM } from './newsSentimentFactsExtraction'
 import { DIRECTION_SYSTEM } from './newsSentimentDirectionPrompt'
-import { magnitudeSystemFor } from './newsSentimentMagnitudePrompt'
 import type { NewsSentimentEventKind } from '../schema/newsSentiment'
 
 /**
@@ -13,7 +12,7 @@ import type { NewsSentimentEventKind } from '../schema/newsSentiment'
  * 每问只调用一次（用户 2026-12-09「回问即引导」），所以这里没有任何「第二次更严格」的题面。
  */
 
-export type FieldQuestion = 'facts' | 'direction' | 'mainstream' | 'impactgrade' | 'reason' | 'title' | 'audience'
+export type FieldQuestion = 'facts' | 'direction' | 'mainstream' | 'reason' | 'title' | 'audience'
 
 /** 语言只认通用设置里那个界面语言（`getAppLanguage()`），这里只是它的类型别名，不另立来源。 */
 export type FieldScoringLanguage = AppLanguage
@@ -37,10 +36,8 @@ export const FIELD_TOKEN_BUDGET = Object.freeze({
   directionBodyChars: 6000,
   /** 「是否影响主流资产」只判有无，看开头就够。 */
   mainstreamBodyChars: 1500,
-  /** GDELT 三字段问：只看标题与开头，一行三段短答（与标签问同量级）。 */
-  impactGradeBodyChars: 1500,
   reasonBodyChars: 1500,
-  maxTokens: Object.freeze({ facts: 200, direction: 64, mainstream: 8, impactgrade: 200, reason: 80, title: 100, audience: 24 } as const)
+  maxTokens: Object.freeze({ facts: 200, direction: 64, mainstream: 8, reason: 80, title: 100, audience: 24 } as const)
 })
 
 /**
@@ -169,17 +166,6 @@ function messagesOf(field: FieldQuestion, input: QuestionInput, bodyChars: numbe
     return [
       { role: 'system', content: MAINSTREAM_SYSTEM },
       { role: 'user', content: `source: ${input.sourceName}\ntitle: ${input.title}\n\narticle:\n${input.body.slice(0, bodyChars)}` }
-    ]
-  }
-  if (field === 'impactgrade') {
-    return [
-      // 按类锚点 + 真实例子（2026-12-13）：同一件事在不同类里 7 分的含义不同。
-      // 类缺席或该类没有内容 → 自动退回通用版，不报错、不猜类。
-      { role: 'system', content: magnitudeSystemFor(input.eventKind) },
-      {
-        role: 'user',
-        content: `source: ${input.sourceName}\ntitle: ${input.title}\npublished_at (UTC): ${input.publishedAt ?? 'unknown'}\n\narticle:\n${input.body.slice(0, bodyChars)}`
-      }
     ]
   }
   if (field === 'reason') {

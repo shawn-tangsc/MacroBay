@@ -65,9 +65,13 @@ export function newsRoundQuestions(input: Readonly<{
   bodyMissing?: boolean
   /** 这条新闻自己的链接：正文缺失时先抓它；浏览器/抓取都不许凭空换一个 URL。 */
   newsUrl?: string
+  /** 新闻正文：本地只做翻译后，申猴自己读原文写事实；缺省时退回标题与摘要。 */
+  articleText?: string
 }>): NewsRoundQuestions {
   const factsContext = input.factSummary === undefined
-    ? `这条新闻的标题是：${input.title}`
+    ? (input.articleText === undefined || input.articleText.trim().length === 0
+        ? `这条新闻的标题是：${input.title}`
+        : `这条新闻的标题是：${input.title}\n正文：\n${input.articleText.slice(0, 4000)}`)
     : [
         `已知关于这条新闻的事实：${input.factSummary.facts}`,
         ...(input.factSummary.quotes.length === 0 ? [] : [`原文引句：${input.factSummary.quotes.join(' / ')}`])
@@ -351,4 +355,11 @@ export function splitAnswerSections(answer: string, expected: number): readonly 
   const parts = text.split(/^\s*(?:[1-9１-９]|[一二三四五六七八九])\s*[)）.．、:：]\s*/gmu).slice(1)
   if (parts.length === 0) return [text, ...Array.from({ length: expected - 1 }, () => '')]
   return Array.from({ length: expected }, (_, index) => (parts[index] ?? '').trim())
+}
+
+/** 只取第一句：模型常把一段话写成两三句，影响那一问我们只要一句。 */
+export function firstSentenceOf(answer: string): string {
+  const text = answer.replace(/```[a-zA-Z]*/gu, ' ').replace(/\s+/gu, ' ').trim()
+  const match = /^[^。！？!?]*[。！？!?]?/u.exec(text)
+  return (match?.[0] ?? text).trim()
 }

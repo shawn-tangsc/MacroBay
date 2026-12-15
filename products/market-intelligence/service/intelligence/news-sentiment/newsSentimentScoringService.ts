@@ -1,4 +1,5 @@
 import { buildNewsSentimentRecord } from './newsSentimentRecordBuilder'
+import { admitNewsItemByTranslation } from './newsSentimentTranslationAdmission'
 import { newsScoringMaterialRowsOf } from './newsSentimentMaterialRows'
 import type { ProviderState } from '@platform/ai/providers/modelProviderTypes'
 import type { ModelDefaultsSettings } from '@platform/settings/schema/appSettings'
@@ -21,7 +22,6 @@ import {
   type NewsSentimentInvokeText
 } from './newsSentimentItemJudge'
 import { logNewsSentimentScoring, logNewsSentimentScoringRound } from './newsSentimentScoringLog'
-import { isUsableChineseTitle } from './newsTitleLanguage'
 import { isAdmittedNewsItem } from './newsSentimentAdmission'
 import { storyKeyOf } from './newsSentimentStoryKey'
 import { createNewsStoryPeerReader } from './newsStoryPeerReader'
@@ -94,6 +94,11 @@ export function createNewsSentimentScoringService(deps: {
   notificationDelivery?: NewsSentimentNotificationPort
   /** 素材表写入口（用户 2026-12-13）：一次评分把解析结果按字段写行；写失败只记诊断。 */
   recordNewsMaterials?: (rows: readonly import('../../../contracts/newsMaterialFields').NewsMaterialRow[]) => void
+  /**
+   * 本地只做翻译（2026-12-16）：不再问本地判定模型任何判断问题，只翻译标题并写一条准入记录；
+   * 量级权重评分与其余判读由申猴第一问开始做。
+   */
+  translationOnly?: boolean
 }) {
   /** 连续失败轮数与首次失败时刻：模型健康是评分自己的账，与已退役的推送链无关。 */
   const modelHealth = createModelHealthTracker()
@@ -139,7 +144,7 @@ export function createNewsSentimentScoringService(deps: {
         .filter((item) => !requestedIds || requestedIds.has(item.itemId))
         // 有没有旧判定在写之前就要知道：**第一次判定**才算「来了条新闻」，后补/重跑都不补发。
         .map((item) => ({ item, earlier: deps.store.getLatestSentiment(item.itemId, deps.now()) }))
-        .filter((entry) => !isCurrent(entry.earlier, useModel, modelRef))
+        .filter((entry) => !isCurrent(entry.earlier, deps.translationOnly === true ? false : useModel, modelRef))
         .sort((left, right) => {
           // 饿死控制：试过没判出来的排到末尾，进程重启即清空（多试一次，代价可接受）。
           const leftStuck = attemptedUnjudged.has(left.item.itemId)
@@ -231,6 +236,32 @@ export function createNewsSentimentScoringService(deps: {
         }
         const body = gate.body
         const bodyCaveats: string[] = []
+
+        /* 本地只做翻译（2026-12-16）：不调用判定模型问任何判断问题，只翻译标题，写准入记录并触发申猴。 */
+        if (deps.translationOnly === true) {
+          await admitNewsItemByTranslation({
+            item: { itemId: item.itemId, sourceId: item.sourceId, publishedAt: item.publishedAt as string, title: item.title,
+              ...(item.sourceTrust === undefined ? {} : { sourceTrust: item.sourceTrust }) },
+            body,
+            language,
+            modelDefaults: modelDefaults ?? null,
+            providerState,
+            invokeText: deps.invokeText,
+            takeCall: () => {
+              if (Number.isFinite(runBudget) && modelCalls >= runBudget) return false
+              modelCalls += 1
+              return true
+            },
+            store: deps.store,
+            ...(deps.recordNewsMaterials === undefined ? {} : { recordNewsMaterials: deps.recordNewsMaterials }),
+            shouldTrigger: earlier === undefined,
+            now: deps.now
+          })
+          attemptedUnjudged.delete(item.itemId)
+          processed += 1
+          modelCount += 1
+          continue
+        }
 
         let judgment: NewsSentimentJudgment | undefined
         let modelRefUsed: string | undefined

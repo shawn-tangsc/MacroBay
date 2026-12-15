@@ -1,6 +1,7 @@
 import type { AnalysisLinePersistDeps } from '../analysis/analysisLineRegistry'
-import { readNewsMagnitudeOf, type NewsMagnitudeStore } from '../news-sentiment/newsSentimentMagnitudeReader'
+import { readNewsMagnitudeOf, readNewsMagnitudeOfMaterials, type NewsMagnitudeStore } from '../news-sentiment/newsSentimentMagnitudeReader'
 import type { NewsMagnitude } from '../news-sentiment/newsSentimentMagnitude'
+import { readNewsMaterialsOf, type NewsMaterialStore } from '../store/newsMaterialStore'
 
 /**
  * 判读推送的门槛读口——装配根那一行（用户 2026-12-13）。
@@ -37,5 +38,21 @@ export function createNewsDetailMagnitudeOf(
     const store = storeOf()
     if (store === undefined) return undefined
     return readNewsMagnitudeOf(store, { eventGroupId: '', itemId })
+  }
+}
+
+/** 量级改由申猴第一问打分后（2026-12-16），详情优先读素材表里的解释行，读不到回落旧评分库。 */
+export function createMaterialFirstMagnitudeOf(
+  newsMaterials: NewsMaterialStore | undefined,
+  fallback?: (itemId: string) => NewsMagnitude | undefined
+): (itemId: string) => NewsMagnitude | undefined {
+  return (itemId) => {
+    if (newsMaterials !== undefined) {
+      try {
+        const fromMaterials = readNewsMagnitudeOfMaterials(readNewsMaterialsOf(newsMaterials, itemId))
+        if (fromMaterials !== undefined) return fromMaterials
+      } catch { /* 素材表读不到 → 回落旧读口，不把详情画成「没有评分」 */ }
+    }
+    return fallback?.(itemId)
   }
 }

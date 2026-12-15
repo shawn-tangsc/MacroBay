@@ -2,9 +2,7 @@ import type { NewsSentimentEntity, NewsSentimentEventKind, NewsSentimentJudgment
 import { isUsableChineseTitle } from './newsTitleLanguage'
 import { parseConclusionAnswer, parseDirectionAnswer, entitiesOf } from './newsSentimentDirectionParsers'
 import { parseFactsAnswer } from './newsSentimentFactsExtraction'
-import { parseImpactGradeAnswer } from './newsSentimentImpactGradeQuestion'
 import { correctKnownProperNames } from './newsSentimentProperNames'
-import { synthesizeMagnitudeOf, type NewsMagnitude } from './newsSentimentMagnitude'
 import {
   FIELD_REASON_MAX_CHARS,
   FIELD_TOKEN_BUDGET,
@@ -91,8 +89,6 @@ export type FieldScoringResult =
   | Readonly<{
     ok: true
     polarity: NewsSentimentJudgment['polarity']
-    /** GDELT 三字段（2026-12-13 接进链）：问不到就缺席；坏一段只丢那一段，不回落旧强度。 */
-    impactGrade?: NewsMagnitude
     /**
      * 事实段（只摘录、不判断）：`text` 是中文事实描述，`quotes.verified` 表示这句话在正文里找得到。
      * 没找到的引句照样带着、由下游带注显示——内容判断不许卡输出。
@@ -173,7 +169,7 @@ export async function scoreWithFieldQuestions(input: {
   // 事实问两语都跑；中文界面再跑方向/强度/理由/中文标题 = 5 问，英文界面跳过标题问 = 4 问。
   const asksChineseTitle = input.language === 'zh-CN'
   const durations: number[] = []
-  const estimated: Record<FieldQuestion, number> = { facts: 0, direction: 0, mainstream: 0, impactgrade: 0, reason: 0, title: 0, audience: 0 }
+  const estimated: Record<FieldQuestion, number> = { facts: 0, direction: 0, mainstream: 0, reason: 0, title: 0, audience: 0 }
   const promptTokens: Record<string, number> = {}
   const truncated: Record<string, number> = {}
   // 每次调用记两件事：服务端报的真实 prompt_tokens（有就记）与本问因预算被截掉的正文字数。
@@ -188,18 +184,16 @@ export async function scoreWithFieldQuestions(input: {
   let factsBody: number = FIELD_TOKEN_BUDGET.factsBodyChars
   let directionBody: number = FIELD_TOKEN_BUDGET.directionBodyChars
   let mainstreamBody: number = FIELD_TOKEN_BUDGET.mainstreamBodyChars
-  let impactGradeBody: number = FIELD_TOKEN_BUDGET.impactGradeBodyChars
   let reasonBody: number = FIELD_TOKEN_BUDGET.reasonBodyChars
   let audienceBody: number = FIELD_TOKEN_BUDGET.audienceBodyChars
   let title = input.title
   const total = (): number =>
-    estimated.facts + estimated.direction + estimated.mainstream + estimated.impactgrade
+    estimated.facts + estimated.direction + estimated.mainstream
     + estimated.reason + estimated.title + estimated.audience
   for (let guard = 0; guard < 120; guard += 1) {
     estimated.facts = fitMessages('facts', { ...input, title }, factsBody).estimated
     estimated.direction = fitMessages('direction', { ...input, title }, directionBody).estimated
     estimated.mainstream = fitMessages('mainstream', { ...input, title }, mainstreamBody).estimated
-    estimated.impactgrade = fitMessages('impactgrade', { ...input, title }, impactGradeBody).estimated
     estimated.reason = fitMessages('reason', { ...input, title, directionLine }, reasonBody).estimated
     estimated.title = asksChineseTitle ? fitMessages('title', { ...input, title }, 0).estimated : 0
     estimated.audience = fitMessages('audience', { ...input, title, directionLine }, audienceBody).estimated
@@ -255,47 +249,6 @@ export async function scoreWithFieldQuestions(input: {
     noteCall('mainstream', result, built.truncatedChars)
     durations.push(result.durationMs)
     mainstream = result.ok ? parseMainstreamAnswer(result.text) : undefined
-  }
-
-  // GDELT 三字段（用户 2026-12-12 定口径，2026-12-13 接进链）：一行三段、纯文本、按 `|` 切。
-  // 坏一段只丢那段、不判失败；整段答不出就缺席——**不回落旧强度、不编默认值**。
-  let impactGrade: NewsMagnitude | undefined
-  {
-    calls += 1
-    // 先判类、再判量级：方向那一问（上一问）已经给出事件类，这里按它取本类锚点与例子。
-    const built = fitMessages('impactgrade', {
-      ...input,
-      title,
-      ...(direction.eventKind === undefined ? {} : { eventKind: direction.eventKind }),
-      ...(input.publishedAt === undefined ? {} : { publishedAt: input.publishedAt })
-    }, impactGradeBody)
-    estimated.impactgrade = built.estimated
-    const result = await input.call('impactgrade', built.messages, maxTokens.impactgrade)
-    noteCall('impactgrade', result, built.truncatedChars)
-    durations.push(result.durationMs)
-    if (result.ok) {
-      const parsed = parseImpactGradeAnswer(result.text)
-      // 四项齐才折算总分与 1–10（**唯一算法**在 newsSentimentMagnitude）；缺一项就只存那几项，
-      // score 与 magnitude 都缺席——闸门据此按「不知道」处理，不拿默认 0 顶，也不从 magnitude 反推。
-      const synthesized = synthesizeMagnitudeOf(parsed)
-      const grade: NewsMagnitude = {
-        ...(parsed.s1 === undefined ? {} : { s1: parsed.s1 }),
-        ...(parsed.s2 === undefined ? {} : { s2: parsed.s2 }),
-        ...(parsed.s3 === undefined ? {} : { s3: parsed.s3 }),
-        ...(parsed.s4 === undefined ? {} : { s4: parsed.s4 }),
-        ...(parsed.s5 === undefined ? {} : { s5: parsed.s5 }),
-        ...(synthesized === undefined ? {} : synthesized),
-        // 每项依据原样带上（模型怎么写就怎么存）；没写就不出现这一键。
-        ...(parsed.evidences?.s1 === undefined ? {} : { s1Reason: parsed.evidences.s1 }),
-        ...(parsed.evidences?.s2 === undefined ? {} : { s2Reason: parsed.evidences.s2 }),
-        ...(parsed.evidences?.s3 === undefined ? {} : { s3Reason: parsed.evidences.s3 }),
-        ...(parsed.evidences?.s4 === undefined ? {} : { s4Reason: parsed.evidences.s4 }),
-        ...(parsed.evidences?.s5 === undefined ? {} : { s5Reason: parsed.evidences.s5 }),
-        ...(parsed.systemic === undefined ? {} : { systemic: parsed.systemic }),
-        ...(parsed.sensitivity === undefined ? {} : { sensitivity: parsed.sensitivity })
-      }
-      impactGrade = Object.keys(grade).length === 0 ? undefined : grade
-    }
   }
 
   // 结论是「解释」不是「判定」：**一次**，问不到就把这次记成具名状态，极性/强度照样落库。
@@ -399,7 +352,6 @@ export async function scoreWithFieldQuestions(input: {
   return {
     ok: true,
     polarity: direction.polarity,
-    ...(impactGrade === undefined ? {} : { impactGrade }),
     ...(fact === undefined ? {} : { fact }),
     factState,
     ...(mainstream === undefined ? {} : { mainstream }),

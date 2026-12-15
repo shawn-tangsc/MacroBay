@@ -2,8 +2,11 @@ import type { StructuredModelMessage } from '@platform/ai/invocation/structuredM
 import type { AgentFact, AnalysisConclusionDirection, EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
 import { newsAudienceGroupsEmpty, newsAudienceTextOf, parseNewsAudienceGroups } from '../../../contracts/newsAudience'
 import type { NewsInterpretationBody } from '../../../contracts/newsInterpretationContracts'
+import { eventKindOf } from '../schema/newsSentiment'
 import { isMarketReading } from './analysisNewsReadingPredicate'
-import { meetsDeepReviewScore } from '../news-sentiment/newsSentimentMagnitude'
+import { meetsDeepReviewScore, meetsEnterListScore } from '../news-sentiment/newsSentimentMagnitude'
+import { magnitudeSystemFor } from '../news-sentiment/newsSentimentMagnitudePrompt'
+import { magnitudeOfWeightedScoreAnswer, newsWeightedScoreQuestion } from './newsWeightedScore'
 import { selectNewsPromptFacts, selectNewsRelevantReadings } from './newsPromptSlice'
 import { analysisDiagnosticLog } from './analysisDiagnosticLog'
 import { newsReadingLabelOf } from './newsReadingLabel'
@@ -17,7 +20,7 @@ import { readableAnalysisFactValue } from '../../../contracts/marketAnalysisRead
 import { newsVerificationInstruction } from './newsInterpretationTools'
 import {
   assembleNewsInterpretation, audienceNeedsFollowUp, newsAudienceFollowUpQuestion, newsReadingOptions, newsReadingsProseOf, newsRoundQuestions,
-  parseAudienceAnswer, parseDeepReviewAnswer, parseInvalidationAnswer, parseReadingAnswers
+  parseAudienceAnswer, parseDeepReviewAnswer, parseInvalidationAnswer, parseReadingAnswers, firstSentenceOf
 } from './newsInterpretationRounds'
 
 /**
@@ -74,13 +77,6 @@ function systemMessage(language: 'zh-CN' | 'en-US'): string {
   ].join('\n')
 }
 
-/** 只取第一句：模型常把一段话写成两三句，第 3 问我们只要一句影响。 */
-function firstSentenceOf(answer: string): string {
-  const text = answer.replace(/```[a-zA-Z]*/gu, ' ').replace(/\s+/gu, ' ').trim()
-  const match = /^[^。！？!?]*[。！？!?]?/u.exec(text)
-  return (match?.[0] ?? text).trim()
-}
-
 function userMessage(question: string): StructuredModelMessage {
   return { role: 'user', content: question }
 }
@@ -132,12 +128,6 @@ export async function runNewsInterpretationRounds(input: Readonly<{
   /** 评分那次抽好的事实段（有就用，没有就退回标题）。 */
   factSummary?: Readonly<{ facts: string; quotes: readonly string[] }>
   /**
-   * 量级清单总分 score（0–30，评分侧给，2026-12-15 起阈值单位就是它）。
-   * 只用于「值不值得转深评」的硬门槛：不到系统性档不问。
-   * 缺席＝不知道，照问——不拿缺失当不合格。
-   */
-  impactScore?: number
-  /**
    * 「上一期」的历史库读口（用户 2026-12-14 批，Chief 派）：**运行时创建一次**、随 deps 传进来，
    * 不在这里 new 库（每次分析开一次库既慢又乱）。缺席＝只在当次快照里找同期观测——
    * 那是原来的行为，退回去也不报错。
@@ -147,6 +137,8 @@ export async function runNewsInterpretationRounds(input: Readonly<{
   eventKind?: string
   /** 这条新闻的发布时刻（ISO）：事件时间取不到时拿它当上限。 */
   publishedAt?: string
+  /** 新闻正文（本地只做翻译后，申猴第一问评分与事实摘取要自己读原文）。 */
+  articleText?: string
   timeoutMs?: number
   signal?: AbortSignal
 }>): Promise<NewsRoundOutcome> {
@@ -196,6 +188,7 @@ export async function runNewsInterpretationRounds(input: Readonly<{
     ...(itemId === undefined ? {} : { itemId }),
     ...(bodyMissing ? { bodyMissing: true } : {}),
     ...(input.newsUrl === undefined ? {} : { newsUrl: input.newsUrl }),
+    ...(input.articleText === undefined ? {} : { articleText: input.articleText }),
     ...(input.eventTimeText === undefined ? {} : { eventTimeText: input.eventTimeText })
   })
 
@@ -230,10 +223,13 @@ export async function runNewsInterpretationRounds(input: Readonly<{
    *
    * 清单跟着问题走而不是跟着第一问：模型答的是「这一问」，就把它要核对的东西放在同一条消息里。
    */
-  const ask = async (question: string, index: number, attachment?: string): Promise<string> => {
+  const ask = async (question: string, index: number, attachment?: string, systemExtra?: string): Promise<string> => {
     const body = attachment === undefined ? question : `${attachment}\n\n${question}`
+    const systemContent = systemExtra === undefined
+      ? systemMessage(input.language)
+      : `${systemMessage(input.language)}\n\n${systemExtra}`
     const messages = index === 0
-      ? [{ role: 'system' as const, content: systemMessage(input.language) }, userMessage(body)]
+      ? [{ role: 'system' as const, content: systemContent }, userMessage(body)]
       : [userMessage(body)]
     const answer = await input.invokeText({
       taskId: `${input.runId}:q${index + 1}`,
@@ -259,6 +255,31 @@ export async function runNewsInterpretationRounds(input: Readonly<{
 
   let calls = 0
   try {
+    /**
+     * 第一问：申猴自己给这条新闻打权重分（2026-12-16）。
+     *
+     * 量级此前由本地判定模型打分，质量不可靠；现在由申猴做第一问，分数不够直接停，
+     * 后面几问一次都不花。阈值仍只有 `newsSentimentMagnitude` 一处（进列表门槛）。
+     */
+    const scoringContext = newsWeightedScoreQuestion({
+      title,
+      ...(input.publishedAt === undefined ? {} : { publishedAt: input.publishedAt }),
+      ...(triggerFact?.value === undefined ? {} : { triggerFactValue: String(triggerFact.value) }),
+      ...(input.articleText === undefined ? {} : { articleText: input.articleText }),
+      ...(input.factSummary === undefined ? {} : { factSummary: input.factSummary })
+    })
+    const scoringAnswer = await ask(scoringContext, calls, undefined,
+      magnitudeSystemFor(input.eventKind === undefined ? undefined : eventKindOf(input.eventKind))); calls += 1
+    const magnitude = magnitudeOfWeightedScoreAnswer(scoringAnswer)
+    const score = magnitude?.score
+    if (score === undefined || !meetsEnterListScore(score)) {
+      return {
+        ok: false,
+        errorCode: 'news-score-below-threshold',
+        detailCode: score === undefined ? 'score-missing' : `score=${score}`,
+        calls
+      }
+    }
     const factsAnswer = await ask(questions.facts, calls); calls += 1
     /**
      * 硬时效线（用户 2026-12-14 定）：**第 1 问回来就判**——超时效当场停，后面的问一次都不花。
@@ -307,10 +328,9 @@ export async function runNewsInterpretationRounds(input: Readonly<{
     // 第 7 问（用户 2026-12-13）：经济影响——涉及多少钱 / 影响谁的账本 / 持续多久，一句话。
     // 这一问失败或没答都只让这一块缺席，不影响出稿（内容不判失败）。
     const economicImpactAnswer = await ask(questions.economicImpact, calls); calls += 1
-    // 第 6 问（Chief 2026-12-12）：要不要转深评。答不成是/否就缺席，不编、不默认否。
-    // 硬门槛（Chief 2026-12-13）：量级不到系统性档的**不问**，直接记「否」——判据自己筛，不靠配额。
-    // 量级读不到（还没接上）时按「不知道」处理：照问，不拿缺失当不合格。
-    const deepReviewAsked = input.impactScore === undefined || meetsDeepReviewScore(input.impactScore)
+    // 第 7 问（Chief 2026-12-12）：要不要转深评。答不成是/否就缺席，不编、不默认否。
+    // 硬门槛（Chief 2026-12-13）：量级不到系统性档的**不问**，直接记「否」——用申猴第一问自己的分数。
+    const deepReviewAsked = meetsDeepReviewScore(score)
     const deepReviewAnswer = deepReviewAsked ? await ask(questions.deepReview, calls) : ''
     if (deepReviewAsked) calls += 1
     // 判断段引用了短周期动量只**记内部事件**，不拦稿、不改写（团队原则：内容不判失败）。
@@ -411,7 +431,8 @@ export async function runNewsInterpretationRounds(input: Readonly<{
       // 「空」表示没算，不是「确实没有缺口」；算出「缺哪个域/哪条读数」之后再填。
       gaps: [],
       ...(deepReview === undefined ? {} : { deepReview }),
-      ...(newsAudienceGroupsEmpty(audienceGroups) ? {} : { audience: audienceGroups })
+      ...(newsAudienceGroupsEmpty(audienceGroups) ? {} : { audience: audienceGroups }),
+      magnitude
     }
     return {
       ok: true, paragraphs, body, calls,
@@ -427,6 +448,7 @@ export async function runNewsInterpretationRounds(input: Readonly<{
     }
   }
 }
+
 
 function directionText(direction: AnalysisConclusionDirection): string {
   return { bullish: '偏多', bearish: '偏空', range: '看不出方向', undecided: '看不出方向', mixed: '方向混合' }[direction] ?? '看不出方向'
@@ -462,7 +484,8 @@ export function anchorsOf(sources: readonly string[]): ReadonlySet<string> {
  * 走平台诊断口，`logs/app.log` 才收得到。
  */
 function noteDetachedAnswer(input: Readonly<{ runId: string; index: number; answer: string; anchors: ReadonlySet<string> }>): void {
-  if (input.index < 1) return
+  // 第 1 问是权重评分、第 2 问是事实摘取：都不是「沿用前文读数」的问，从第 3 问起才判切断。
+  if (input.index < 2) return
   const text = input.answer.replace(/\s+/gu, '').toLowerCase()
   if (text.length < 12) return
   if (input.anchors.size === 0) return

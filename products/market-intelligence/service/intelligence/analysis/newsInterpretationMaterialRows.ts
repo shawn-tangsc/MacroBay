@@ -11,7 +11,7 @@ import type { NewsMaterialRow } from '../../../contracts/newsMaterialFields'
  * 做成纯函数，用例能直接断言行形状，不用起库。
  */
 export function newsInterpretationMaterialRowsOf(
-  record: Pick<NewsInterpretationRecord, 'itemId' | 'what' | 'reading' | 'outlook' | 'audience'>,
+  record: Pick<NewsInterpretationRecord, 'itemId' | 'what' | 'reading' | 'outlook' | 'audience' | 'magnitude'>,
   at: string
 ): readonly NewsMaterialRow[] {
   const rows: NewsMaterialRow[] = []
@@ -24,6 +24,10 @@ export function newsInterpretationMaterialRowsOf(
     if (typeof value !== 'boolean') return
     rows.push({ itemId: record.itemId, field, source: 'interpretation', boolValue: value, at })
   }
+  const pushNum = (field: string, value: number | undefined): void => {
+    if (typeof value !== 'number' || !Number.isFinite(value)) return
+    rows.push({ itemId: record.itemId, field, source: 'interpretation', numValue: value, at })
+  }
 
   pushText('interpretation_fact', record.what?.action)
   pushText('market', record.what?.whyRelated)
@@ -35,6 +39,25 @@ export function newsInterpretationMaterialRowsOf(
   pushText('audience', record.audience?.cared)
   pushText('audience_harmed', record.audience?.harmed)
   pushText('audience_benefited', record.audience?.benefited)
+  // 权重评分（2026-12-16）：从申猴第一问来，与旧评分侧同一套字段名；详情页、推送门槛、
+  // 深评取素材都按这套字段读，两份不各起名。
+  const magnitude = record.magnitude
+  if (magnitude !== undefined) {
+    pushNum('magnitude', magnitude.magnitude)
+    pushNum('magnitude_score', magnitude.score)
+    pushNum('magnitude_s1', magnitude.s1)
+    pushNum('magnitude_s2', magnitude.s2)
+    pushNum('magnitude_s3', magnitude.s3)
+    pushNum('magnitude_s4', magnitude.s4)
+    pushNum('magnitude_s5', magnitude.s5)
+    pushText('magnitude_s1_reason', magnitude.s1Reason)
+    pushText('magnitude_s2_reason', magnitude.s2Reason)
+    pushText('magnitude_s3_reason', magnitude.s3Reason)
+    pushText('magnitude_s4_reason', magnitude.s4Reason)
+    pushText('magnitude_s5_reason', magnitude.s5Reason)
+    pushBool('systemic', magnitude.systemic)
+    pushText('sensitivity', magnitude.sensitivity)
+  }
   // 读数核对：只有真的核对过（checks 非空）才写结论与有无矛盾；一条读数都没有时这两项缺席，
   // 不拿「都沾不上」冒充核对结论（那是「没核对」，不是核对后的判断）。
   const checks = record.reading?.checks ?? []

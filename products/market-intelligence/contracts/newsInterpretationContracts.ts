@@ -58,6 +58,27 @@ export type NewsInterpretationDeepReview =
   | Readonly<{ transfer: true; reason?: string }>
   | Readonly<{ transfer: false }>
 
+/**
+ * 权重评分（与 `newsSentimentMagnitude.NewsMagnitude` 同形；契约层不 import 服务层）。
+ * 申猴第一问产出的清单五项、代码折算的 score/magnitude，以及 systemic / sensitivity。
+ */
+export type NewsInterpretationMagnitude = Readonly<{
+  s1?: number
+  s2?: number
+  s3?: number
+  s4?: number
+  s5?: number
+  score?: number
+  magnitude?: number
+  systemic?: boolean
+  sensitivity?: 'high' | 'medium' | 'low'
+  s1Reason?: string
+  s2Reason?: string
+  s3Reason?: string
+  s4Reason?: string
+  s5Reason?: string
+}>
+
 export type NewsInterpretationGap = Readonly<{
   item: NewsInterpretationGapItem
   state: NewsInterpretationGapState
@@ -121,6 +142,11 @@ export type NewsInterpretationRecord = Readonly<{
   /** 要不要转深评：缺席 = 这次没答成是/否（不编、不默认否）。 */
   deepReview?: NewsInterpretationDeepReview
   /**
+   * 申猴第一问给出的权重评分（2026-12-16）：量级不再由本地判定模型打，由申猴先打分。
+   * 只在本轮判读带出；旧记录/其它路径缺席。
+   */
+  magnitude?: NewsInterpretationMagnitude
+  /**
    * 三小项受众（用户 2026-12-14）：谁最关心 / 谁受损 / 谁受益。
    *
    * 从同一问按 `|` 切出来的三段；缺哪项只缺哪项（`无 / 不知道` 记缺席，不写占位）。
@@ -131,7 +157,7 @@ export type NewsInterpretationRecord = Readonly<{
 
 /** 模型产出的结构化正文之外的部分：身份字段由写入侧补。 */
 export type NewsInterpretationBody = Pick<
-  NewsInterpretationRecord, 'analysisKind' | 'schemaVersion' | 'what' | 'reading' | 'outlook' | 'gaps' | 'deepReview' | 'audience'
+  NewsInterpretationRecord, 'analysisKind' | 'schemaVersion' | 'what' | 'reading' | 'outlook' | 'gaps' | 'deepReview' | 'audience' | 'magnitude'
 >
 
 /**

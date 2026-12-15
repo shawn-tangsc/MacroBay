@@ -123,6 +123,19 @@ export function newsSentimentSignalOf(
   if (decideNewsSentimentTrigger({ record, asOf: input.asOf, enabledAt: input.enabledAt }).decision !== 'queued') return undefined
   const dedupeKey = newsSentimentDedupeKey(record)
   if (dedupeKey === undefined) return undefined
+  const values: Record<string, number> = {
+    ...(typeof record.strength === 'number' ? { strength: record.strength } : {}),
+    ...(record.impactGrade?.magnitude === undefined ? {} : { magnitude: record.impactGrade.magnitude })
+  }
+  // 本地只做翻译后，准入记录没有 strength / magnitude；账本证据仍要求至少一个数字读数
+  // （`moduleSignalEvidence.isValues`）。没有可报的读数时写发布距今天数，不让整条信号被拒。
+  if (Object.keys(values).length === 0) {
+    const publishedMs = Date.parse(record.publishedAt)
+    const asOfMs = Date.parse(input.asOf)
+    values.dueOffsetMinutes = Number.isFinite(publishedMs) && Number.isFinite(asOfMs)
+      ? Math.max(0, Math.round((asOfMs - publishedMs) / 60_000))
+      : 0
+  }
   return {
     version: moduleSignalPolicy.version,
     moduleId: newsSentimentTriggerPolicy.moduleId,
@@ -136,10 +149,7 @@ export function newsSentimentSignalOf(
     cadence: { kind: 'intraday', bucketMs: NEWS_SENTIMENT_BUCKET_MS },
     // 证据只收数字（`isValues`）。强度停写后不再保证有值：缺席就不写那个键，不拿 0 顶
     // （0 会被读成「很弱」）。能量到门槛就说明量级有值，所以入队的信号一定带 magnitude。
-    values: {
-      ...(typeof record.strength === 'number' ? { strength: record.strength } : {}),
-      ...(record.impactGrade?.magnitude === undefined ? {} : { magnitude: record.impactGrade.magnitude })
-    },
+    values,
     dedupeKey,
     readiness: 'available',
     triggerOwner: 'module-signal',

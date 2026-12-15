@@ -433,6 +433,7 @@ export function createIntelligenceRuntimes(input: {
     latestNewsSentiment: (itemId, asOf) => newsSentimentExposure.store?.getLatestSentiment(itemId, asOf),
     // 模块闸读的那一份：按账本行的归并键取这条新闻的最新判定（不按组取）。
     latestNewsSentimentByStoryKey: (storyKey, asOf) => newsSentimentExposure.store?.getLatestSentimentByStoryKey(storyKey, asOf),
+    newsBodyOf: (itemId) => newsSentimentExposure.store?.getDocument(itemId)?.bodyText,
     escalationByItemId: itemId => newsSentimentExposure.store?.escalations.get(itemId),
     ...(newsAnalysisBaseline === undefined ? {} : { newsAnalysisBaseline }),
     onSignalsQueued: newsSentimentEscalationHandoff(() => newsSentimentExposure.store, () => new Date().toISOString()),
