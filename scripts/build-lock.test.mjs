@@ -13,6 +13,7 @@ import {
   heldMessage,
   parseLock,
   releaseLock,
+  spawnPlan,
   staleMessage,
   tryAcquire
 } from './build-lock.mts'
@@ -257,5 +258,24 @@ describe('the CLI refuses end to end', () => {
 
     expect(result.status).toBe(0)
     expect(result.stdout).toContain('已跳过构建锁')
+  })
+})
+
+describe('child process plan across platforms', () => {
+  it('uses a shell only on win32, where pnpm is a .cmd, and keeps the arguments as literals', () => {
+    const command = ['pnpm', '--filter', '@macrobay/desktop-shell', 'build']
+
+    expect(spawnPlan(command, 'win32')).toEqual({
+      file: 'pnpm',
+      args: ['--filter', '@macrobay/desktop-shell', 'build'],
+      shell: true
+    })
+    // POSIX unchanged: no shell, same argv.
+    expect(spawnPlan(command, 'darwin')).toEqual({
+      file: 'pnpm',
+      args: ['--filter', '@macrobay/desktop-shell', 'build'],
+      shell: false
+    })
+    expect(spawnPlan(command, 'linux').shell).toBe(false)
   })
 })
