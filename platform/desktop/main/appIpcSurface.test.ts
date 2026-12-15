@@ -22,6 +22,8 @@ const productBootstrapSelectionSource = readSource('productBootstrapSelection.ts
 const singleInstanceLockSource = readSource('runtimeSingleInstanceLock.ts')
 // 启动围栏的判定搬到了独立模块（app.ts 只留一次调用），断言跟着实现走。
 const channelBootFenceSource = readSource('channelBootFence.ts')
+// 通道运行时的启动恢复再抽一层（2026-12-16：挪到挂载之后的后台），断言的落点跟着它走。
+const channelStartupRestoreSource = readSource('boot/channelStartupRestore.ts')
 // 产品可见的智能体会话面（含 `invokeProductIpc` 的接线）已搬到这个模块，断言跟着实现走。
 const productAgentWiringSource = readSource('productAgentPlatformWiring.ts')
 const webIpcSource = readSource('ipc/webIpc.ts')
@@ -216,8 +218,11 @@ describe('desktop main IPC surface', () => {
     expect(channelBootFenceSource).toContain('export async function bootChannelRuntimes(')
     expect(channelBootFenceSource).toContain('input.fenceKeepingIntent(input.channelId, input.now)')
     expect(channelBootFenceSource).toContain('input.disableGeneration(input.channelId, input.generation, input.now)')
-    expect(appSource).toContain('await bootChannelRuntimes({')
-    expect(appSource).toContain("else if (type === 'telegram') telegramOffsetRepository.auditBootstrapFenced(channelId, `telegram-runtime-${suffix}`)")
+    // 启动恢复搬到 boot/channelStartupRestore.ts（挂载之后的后台）：调用点与审计落点的断言跟着实现走。
+    expect(channelStartupRestoreSource).toContain('await bootChannelRuntimes({')
+    expect(channelStartupRestoreSource).toContain(
+      'options.telegramOffsetRepository.auditBootstrapFenced(channelId, `telegram-runtime-${suffix}`)'
+    )
     expect(appSource).not.toContain('agentServices.channels.create')
     expect(appSource).toContain('getDisposeTaskAutomationMaintenance()?.()')
     expect(repositoriesSource).toContain('agent: {\n          taskAutomation: { policyPreset }')
@@ -386,7 +391,7 @@ describe('desktop main IPC surface', () => {
     const proxyApply = 'await applySessionProxySettings((await settingsStore.readStartup()).network, {'
     const productRegistration = 'registerProductServices: taskAutomationSmokeProfile.enabled ? undefined : async () => options.registerProductServices?.({'
     const productSeal = 'productIpcRegistry.seal(expectedProductIpcMethods(productManifests))'
-    const rendererLoad = 'await mainWindowHost.loadAndMount()'
+    const rendererLoad = 'loadWindow: () => mainWindowHost.loadAndMount()'
 
     expect(bootstrapSource).toContain(bootWindow)
     expect(bootstrapSource).toContain(proxyApply)
@@ -414,7 +419,7 @@ describe('desktop main IPC surface', () => {
     // 启动时应用代理设置；历史遗留的坏地址会退回直连，但必须留日志，不许无声。
     const proxyApply = 'await applySessionProxySettings((await settingsStore.readStartup()).network, {'
     const productRegistration = 'registerProductServices: taskAutomationSmokeProfile.enabled ? undefined : async () => options.registerProductServices?.({'
-    const rendererLoad = 'await mainWindowHost.loadAndMount()'
+    const rendererLoad = 'loadWindow: () => mainWindowHost.loadAndMount()'
     const proxyApplyIndex = looseIndexOf(bootstrapSource, proxyApply)
     const productRegistrationIndex = looseIndexOf(bootstrapSource, productRegistration)
 
@@ -552,7 +557,7 @@ describe('desktop main IPC surface', () => {
     const bootWindow = 'await mainWindowHost.createAndWire()'
     const restore = 'await panelWorkspace.start()'
     const productSeal = 'productIpcRegistry.seal(expectedProductIpcMethods(productManifests))'
-    const rendererLoad = 'await mainWindowHost.loadAndMount()'
+    const rendererLoad = 'loadWindow: () => mainWindowHost.loadAndMount()'
 
     expect(appSource).toContain("import { composePanelWorkspace } from './workspace/composePanelWorkspace'")
     expect(bootstrapSource).toContain(compose)

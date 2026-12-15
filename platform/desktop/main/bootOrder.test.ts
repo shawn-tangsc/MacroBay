@@ -12,7 +12,10 @@ import { describe, expect, it } from 'vitest'
  * 其中任务自动化页 mount 后不订阅变化，所以它**不会自己纠正**，比闪一下更糟。
  *
  * 判据（每处一条）：
- * - 通道：`recover` / `bootChannelRuntimes` / `resumeRequested` 都在挂载之前；
+ * - 通道：**库内收尾**（`recover`）在挂载之前；**网络恢复**（起运行时 `bootChannelRuntimes`、
+ *   自检退避 `resumeRequested`）在挂载之后、后台跑。2026-12-16 第二次安装包黑屏的根因就是这两步
+ *   原来 `await` 在挂载之前：窗口停在 `about:blank`，日志里永远没有 `renderer-loaded`；
+ *   状态诚实不靠等待——运行时起停照旧广播事件，界面订阅到就更新；
  * - 任务运行记录：`recoverAfterRestart`（把重启前的 running/queued 收成 cancelled）在挂载之前；
  * - 工具/MCP：三个 `syncFromState` 在挂载之前；
  * - 在用模型巡检：handler 注册与排期同步在挂载之前；
@@ -20,7 +23,8 @@ import { describe, expect, it } from 'vitest'
  */
 
 const source = readFileSync(join(process.cwd(), 'platform/desktop/main/app.ts'), 'utf8')
-const mount = source.indexOf('await mainWindowHost.loadAndMount()')
+/** 挂载点：现在由 `loadWindowThenRestoreInBackground` 的 `loadWindow` 回调触发，形参里不再带 `await`。 */
+const mount = source.indexOf('mainWindowHost.loadAndMount()')
 
 function indexOfOnce(marker: string): number {
   const index = source.indexOf(marker)
@@ -43,10 +47,13 @@ describe('boot order: state the first screen reads is settled before the rendere
     expect(mount).toBeGreaterThan(0)
   })
 
-  it('settles channel runtime before the mount, so the channel page never reads "not running" first', () => {
+  it('settles channel state before the mount, but never makes the window wait for channel network work', () => {
     expectBeforeMount('await channelManagementService.recover()')
-    expectBeforeMount('await bootChannelRuntimes({')
-    expectBeforeMount('await channelManagementService.resumeRequested()')
+    expectBeforeMount('loadWindowThenRestoreInBackground({')
+    // 提运行时与自检退避只能在挂载之后的那个后台回调里发生。
+    expectAfterMount('restoreChannelRuntimesAfterWindow({')
+    expect(source).not.toContain('await bootChannelRuntimes({')
+    expect(source).not.toContain('await channelManagementService.resumeRequested()')
   })
 
   it('settles task run records before the mount, because that page does not refresh by itself', () => {
