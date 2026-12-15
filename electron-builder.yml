@@ -53,6 +53,13 @@ extraResources:
   # 与 release.yml 里的断言路径都不用动。
   - from: build/bypass-dsh
     to: bypass-dsh
+  # 角色头像素材（小道童 / 祖师爷 / 十二生肖）：运行时按 `assets/brand/<file>` 的相对路径读——
+  # 开发期基址是仓库根，打包后基址是 `process.resourcesPath`。整目录只有 636 KB 且全是品牌素材；
+  # 用 filter 只挑那几张，等于再写一份「有哪些头像」的清单，新增一只角色时就会「头像静默退回图形」
+  # ——正是 0.5.1 里那个缺陷的形状。落点与运行时相对路径一字不差，
+  # `scripts/release/brand-avatar-packaging.test.mjs` 钉住。
+  - from: assets/brand
+    to: assets/brand
 
 # No native modules are rebuilt: the app uses Node built-ins only (node:sqlite).
 npmRebuild: false
