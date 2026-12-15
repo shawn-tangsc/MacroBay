@@ -28,11 +28,11 @@ afterEach(async () => {
 
 function stubInvoke(saveOk: boolean): ReturnType<typeof vi.fn> {
   const invoke = vi.fn(async (_product: string, method: string) => {
-    if (method === 'marketAnalysis.getSettings') return { enabled: true, providerId: '', modelId: '', updatedAt: asOf }
+    if (method === 'marketAnalysis.getSettings') return { enabled: true, updatedAt: asOf }
     if (method === 'marketAnalysis.saveSettings') {
       return saveOk
-        ? { enabled: false, providerId: '', modelId: '', updatedAt: asOf }
-        : Promise.reject(new Error('analysis-model-unavailable'))
+        ? { enabled: false, updatedAt: asOf }
+        : Promise.reject(new Error('boom'))
     }
     return undefined
   })
@@ -57,9 +57,9 @@ describe('the drawer analysis screen', () => {
   it('turns dirty on a real edit, clean when it is put back, and clean after a save', async () => {
     stubInvoke(true)
     const { container, state } = await mount()
-    // 画的是一个区块 + 两行；不是卡片体系。
+    // 画的是一个区块 + 一行；不是卡片体系。
     expect(container.querySelectorAll('[data-settings-section-block]')).toHaveLength(1)
-    expect(container.querySelectorAll('.config-drawer__row')).toHaveLength(2)
+    expect(container.querySelectorAll('.config-drawer__row')).toHaveLength(1)
     expect(state().dirty).toBe(false)
 
     const toggle = container.querySelector<HTMLElement>('.config-drawer__row [role="switch"], .config-drawer__row .ant-switch')!
@@ -108,7 +108,7 @@ describe('the drawer analysis screen', () => {
     // 而且交的是失败句，不是「保存中 / 已保存」。
     const failure = state().failure
     expect(failure).toBeDefined()
-    expect(failure).toBe(text.refusalModelUnavailable)
+    expect(failure).toBe(text.refusalFailed)
     expect(failure).not.toContain('保存中')
     expect(failure).not.toContain('已保存')
   })

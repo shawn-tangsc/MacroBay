@@ -46,13 +46,28 @@ describe('冻结取判定：没有账本行的手动路径', () => {
     expect(byStoryKey).toHaveBeenCalledWith('story:2026-12-07:item-1', '2026-12-07T02:33:00.000Z')
     expect(fallback).not.toHaveBeenCalled()
   })
+
+  it('uses the item-level reader for an item-keyed ledger row (news without a story key)', () => {
+    const byStoryKey = vi.fn(() => verdict)
+    const fallback = vi.fn(() => verdict)
+    const deps = latestNewsSentimentForFreeze({
+      attemptLedgerId: 'mi-ledger-2',
+      getRow: () => ({ changeHash: 'item:item-1' }),
+      byStoryKey,
+      fallback,
+      now: () => '2026-12-07T02:33:00.000Z'
+    })
+    expect(deps.latestNewsSentiment?.('item-1', '2026-12-07T02:33:00.000Z')).toBe(verdict)
+    expect(fallback).toHaveBeenCalledWith('item-1', '2026-12-07T02:33:00.000Z')
+    expect(byStoryKey).not.toHaveBeenCalled()
+  })
 })
 
 /**
- * 闸门读的那一份投影（2026-12-11 真库）：`deep_read=yes`、`strength=3` 的记录被写成
- * `sentiment-below-strength`——因为投影只带了四个字段，`deepRead` 被丢掉，闸门只能看强度。
+ * 闸门读的那一份投影：2026-12-16 起不需要 deepRead / 量级，但仍要能按条目级去重键
+ * （`item:<itemId>`）找到没有归并键的新闻判定。
  */
-describe('模块闸的投影：升级判据必须过桥', () => {
+describe('模块闸的投影', () => {
   const row = (record: Partial<NewsSentimentRecord>) => newsSentimentForAttempt({
     attemptLedgerId: 'mi-ledger-1',
     at: '2026-12-11T04:45:00.000Z',
@@ -60,13 +75,31 @@ describe('模块闸的投影：升级判据必须过桥', () => {
     byStoryKey: () => ({ ...verdict, ...record }) as NewsSentimentRecord
   })
 
-  it('carries deepRead through, so the gate can honour "worth a deep read"', () => {
+  it('projects only the identity/time fields the gate uses; retired content gates are not carried', () => {
     const grade = { score: 20, magnitude: 8,systemic: true, sensitivity: 'high' as const }
-    expect(row({ impactGrade: grade, deepRead: 'yes' })).toMatchObject({ impactGrade: grade, deepRead: 'yes' })
+    expect(row({ impactGrade: grade, deepRead: 'yes' })).toMatchObject({
+      engine: 'model',
+      itemId: 'item-1',
+      publishedAt: verdict.publishedAt
+    })
+    expect(row({ impactGrade: grade, deepRead: 'yes' })).not.toHaveProperty('impactGrade')
+    expect(row({ impactGrade: grade, deepRead: 'yes' })).not.toHaveProperty('deepRead')
     // 三档已作废：投影不再带 strength。
     expect(row({ strength: 3 })).not.toHaveProperty('strength')
-    expect(row({ deepRead: 'no' })).toMatchObject({ deepRead: 'no' })
-    // 缺字段时不许凭空造一个值：旧行该怎么回落由策略那层决定。
-    expect(row({})).not.toHaveProperty('deepRead')
+  })
+
+  it('looks up an item-keyed ledger row through the item-level reader', () => {
+    const byItemId = vi.fn(() => ({ ...verdict, itemId: 'item-9' }) as NewsSentimentRecord)
+    const byStoryKey = vi.fn(() => undefined)
+    const projected = newsSentimentForAttempt({
+      attemptLedgerId: 'mi-ledger-2',
+      at: '2026-12-16T04:45:00.000Z',
+      getRow: () => ({ changeHash: 'item:item-9' }),
+      byStoryKey,
+      byItemId
+    })
+    expect(byItemId).toHaveBeenCalledWith('item-9', '2026-12-16T04:45:00.000Z')
+    expect(byStoryKey).not.toHaveBeenCalled()
+    expect(projected).toMatchObject({ itemId: 'item-9', engine: 'model' })
   })
 })

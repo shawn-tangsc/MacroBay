@@ -59,7 +59,6 @@ function harness() {
       let tick = 0
       return () => new Date(Date.parse(now) + (tick += 1) * 1_000).toISOString()
     })(),
-    readModel: async () => ({ providerId: 'p', modelId: 'm' }),
     workLogWrites: createWorkLogWritePoints({ database: hall, workLog: createWorkLogStore(hall) }),
     submitNotification: submit
   })

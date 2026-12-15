@@ -95,11 +95,14 @@ export function createAnalysisOrchestrator(deps: Readonly<AnalysisOrchestratorDe
         return fail(runRecord.id, 'failed', MARKET_ANALYSIS_ERROR_CODES.providerError, 'network-not-ready')
       }
     }
-    // 调用前必须有模型，而且**不许是本地/内网模型**（两个出口在 `resolveModelForRunGate` 一处：
+    // 已经切到生肖 bot 的档位由那只 bot 自己调用模型（DSH 侧的凭据/模型），
+    // 产品侧旧作者的模型禁令只约束产品侧作者；生肖 bot 由 DSH 侧自己调用模型。
+    const authorInvocation = deps.authorInvocationFor?.(runRecord) ?? dshAnalysisAuthorFor(runRecord)
+    // 产品侧作者：调用前必须有模型，而且**不许是本地/内网模型**（两个出口在 `resolveModelForRunGate` 一处：
     // 解析不出来 vs 解析出来但不许用，各写一遍就会长出两套说法）。
-    const gate = await resolveModelForRunGate(deps, runRecord)
-    if (gate.state === 'refused') return fail(runRecord.id, 'failed', gate.code, gate.detail)
-    const runModel = gate.model
+    const gate = authorInvocation === undefined ? await resolveModelForRunGate(deps, runRecord) : undefined
+    if (gate?.state === 'refused') return fail(runRecord.id, 'failed', gate.code, gate.detail)
+    const runModel = gate?.state === 'proceed' ? gate.model : null
     if (runModel && (runRecord.modelProviderId !== runModel.providerId || runRecord.modelId !== runModel.modelId)) deps.recordRunModel?.(runRecord.id, runModel)
 
     // 冻结证据的构造（快照哈希、可用事实、变更摘要里的数、语言）在 `analysisFrozenEvidence` 一处。
@@ -182,7 +185,6 @@ export function createAnalysisOrchestrator(deps: Readonly<AnalysisOrchestratorDe
     })
     // 誰写这一次：DSH 生肖 bot 时，消息改成「任务 + 冻结核据 + 输出契约」——**不带产品侧人设与导读**
     // （人设归 bot 的 SKILL.md，用户 2026-12-06）。产品侧作者仍用原来那份完整提示词。
-    const authorInvocation = deps.authorInvocationFor?.(runRecord) ?? dshAnalysisAuthorFor(runRecord)
     const dshMessages = (authorInvocation as { buildMessages?: (input: unknown) => readonly StructuredModelMessage[] } | undefined)?.buildMessages
     const role = dshAnalysisRoleForTrigger(runRecord.triggerKey, runRecord.moduleId ?? null)
     const slot = /^schedule\.(asia|europe|us)\.open$/u.exec(runRecord.triggerKey)?.[1]
@@ -584,4 +586,3 @@ export function createAnalysisOrchestrator(deps: Readonly<AnalysisOrchestratorDe
 
   return { run }
 }
-

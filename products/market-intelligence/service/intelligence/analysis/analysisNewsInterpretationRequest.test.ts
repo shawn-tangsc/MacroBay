@@ -65,7 +65,6 @@ function harness(overrides: Readonly<{
   runs?: readonly AnalysisRun[]
   summary?: unknown
   enabled?: boolean
-  model?: boolean
   enqueue?: (input: unknown) => Promise<unknown>
 }> = {}) {
   const enqueue = vi.fn(overrides.enqueue ?? (async () => ({ state: 'enqueued' as const, runId: 'mi-ar-2' })))
@@ -84,7 +83,6 @@ function harness(overrides: Readonly<{
     timeZone: () => 'UTC',
     now: () => asOf,
     isEnabled: async () => overrides.enabled ?? true,
-    hasModel: async () => overrides.model ?? true,
     ensureGroup,
     enqueue: enqueue as never
   })
@@ -125,20 +123,17 @@ describe('按条解读：先判能不能跑', () => {
       pipeline: { listItems: () => [item], listRevisions: () => [] } as never,
       repository: { listEventGroups: () => [group], listRuns: () => [], getSnapshot: () => snapshot as never, getSummaryForRun: () => summary as never } as never,
       latestNewsSentiment: () => undefined,
-      timeZone: () => 'UTC', now: () => asOf, isEnabled: async () => true, hasModel: async () => true,
+      timeZone: () => 'UTC', now: () => asOf, isEnabled: async () => true,
       ensureGroup: async () => group, enqueue: enqueue as never
     })
     await expect(endpoints.requestNewsInterpretation('item-1')).resolves.toEqual({ state: 'no-judgment', itemId: 'item-1' })
     expect(enqueue).not.toHaveBeenCalled()
   })
 
-  it('reports not-ready for a disabled capability or an unset model — before queueing', async () => {
+  it('reports not-ready for a disabled capability — before queueing', async () => {
     const disabled = harness({ enabled: false })
     await expect(disabled.request('item-1')).resolves.toEqual({ state: 'not-ready', itemId: 'item-1', failureCode: 'analysis-not-enabled' })
     expect(disabled.enqueue).not.toHaveBeenCalled()
-    const noModel = harness({ model: false })
-    await expect(noModel.request('item-1')).resolves.toEqual({ state: 'not-ready', itemId: 'item-1', failureCode: 'analysis-provider-not-ready' })
-    expect(noModel.enqueue).not.toHaveBeenCalled()
   })
 })
 

@@ -37,7 +37,7 @@ function setup() {
     supersededByGroupId: null, revision: 1, createdAt: asOf, updatedAt: asOf
   }
   repository.appendEventGroup(group)
-  const deps = { repository, jobRuntime, listItems: () => items, now: () => asOf, hasModel: async () => true,
+  const deps = { repository, jobRuntime, listItems: () => items, now: () => asOf,
     createGroup: (itemId: string) => {
       const created = { ...group, id: `mi-eg-${itemId}`, mergeKey: itemId, eventRefs: [itemId] }
       repository.appendEventGroup(created)
@@ -128,7 +128,7 @@ describe('createInitialMarketAnalysisRequest', () => {
     const log = vi.fn()
     const request = createInitialMarketAnalysisRequest({
       repository: fixture.repository, jobRuntime: fixture.jobRuntime, listItems: fixture.listItems,
-      now: fixture.now, hasModel: fixture.hasModel, createGroup: fixture.createGroup, log
+      now: fixture.now, createGroup: fixture.createGroup, log
     })
     fixture.freeze.mockRejectedValueOnce(new Error('analysis-invalid-output-schema'))
     await expect(request(undefined, undefined, 'refresh', 'manual', { moduleId: 'market-state' }))
@@ -168,17 +168,6 @@ describe('createInitialMarketAnalysisRequest', () => {
     expect(family, '盘口运行没有自己的组（说明它借用了别的组）').toBeDefined()
     expect(family!.id).not.toBe('mi-eg-news')
     expect(family!.groupType).not.toBe('sentiment')
-  })
-
-  it('refuses a request before creating a freeze when no model is selected', async () => {
-    // 用户 2026-11-20 点「重新生成分析」：入队那一步被拒，界面只说「这次没能排上分析」。
-    // 没有可用模型时必须在排冻结之前就回答，而且原因要说得出来。
-    const fixture = setup()
-    const request = createInitialMarketAnalysisRequest({ ...fixture, hasModel: async () => false })
-    await expect(request(undefined, undefined, 'initial', 'manual')).rejects.toThrow('analysis-provider-not-ready')
-    // 一次冻结都没排、也没建新组：这是一个「没开始」，不是「排不上」。
-    expect(fixture.jobRuntime.listRuns()).toHaveLength(0)
-    expect(fixture.repository.listEventGroups()).toHaveLength(1)
   })
 
   it('surfaces a missing trigger evidence code instead of the generic queued refusal', async () => {

@@ -95,8 +95,7 @@ export const DRAWER_PREVIEW_SCREENS: readonly PreviewScreen[] = [
     groups: [
       {
         rows: [
-          { key: 'analysisSwitch', labelKey: 'configDrawer.rows.analysisSwitch', control: 'readonly' },
-          { key: 'analysisModel', labelKey: 'configDrawer.rows.analysisModel', control: 'readonly' }
+          { key: 'analysisSwitch', labelKey: 'configDrawer.rows.analysisSwitch', control: 'readonly' }
         ]
       }
     ]

@@ -72,8 +72,8 @@ export function createBypassEmbedProcess(input: {
   /** 状态变化通知：视图宿主据此在「起好之后又崩了」时把视图摘掉，让失败说明露出来。 */
   onStateChange?: (state: BypassEmbedState) => void
   /**
-   * 模型凭据来源。返回 null ⇒ **不起子进程**，直接报 `model-credential-missing`。
-   * 这条顺序是刻意的：先拿不到凭据就不启动，才可能做到「永远不弹出它的登录页」。
+   * 模型凭据来源。拿不到不拦启动：宿主先起来，模型调用缺 Key 由页面自己说明；
+   * 只在日志里留下当时的供应商清单（`bypass.credential`）。
    */
   resolveCredential?: () => Promise<
     | { ok: true; env: Readonly<Record<string, string>> }
@@ -209,7 +209,7 @@ export function createBypassEmbedProcess(input: {
   }
 
   const startOnce = async (): Promise<BypassEmbedState> => {
-    // 先把凭据要到手：拿不到就根本不启动，界面显示我们自己的话。
+    // 凭据拿到就注入 env；拿不到也照常启动——「起没起来」与「有没有模型 Key」是两件事。
     let credentialEnv: Readonly<Record<string, string>> = {}
     if (input.resolveCredential !== undefined) {
       // vault 可能刚好在解锁（几百毫秒级）：给它两三次机会，界面这段时间仍是「正在准备」。
@@ -222,9 +222,9 @@ export function createBypassEmbedProcess(input: {
       }
       if (!resolved.ok) {
         input.onLog?.('bypass.credential', { snapshot: resolved.snapshot })
-        return fail('model-credential-missing')
+      } else {
+        credentialEnv = resolved.env
       }
-      credentialEnv = resolved.env
     }
     const precondition = preconditionFailure(config.launch)
     if (precondition !== null) return fail(precondition)

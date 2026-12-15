@@ -69,7 +69,6 @@ function harness() {
   const service = wireMacroCalendarEventInterpretation({
     repository: { getEffectiveEventAsOf: () => undefined, listEffectiveMonthAsOf: () => [] } as never,
     database: calendar, invoke, resolveDshRuntime, now: () => now, log,
-    readModel: async () => ({ providerId: 'p', modelId: 'm' }),
     workLogWrites: createWorkLogWritePoints({ database: hall, workLog: createWorkLogStore(hall) }),
     submitNotification: submit,
     queryEventByKey: reader.queryEventByKey

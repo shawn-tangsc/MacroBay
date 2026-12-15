@@ -9,7 +9,8 @@ import { queuedSignalEvidence, signalEvidenceJson } from '../../../contracts/mod
  * 前一天按 UTC 日截到 10 条的那两处（`newsSentimentTriggerPolicy.dailyEligibleLimit` 与扫描循环里的
  * `continue`）已经撤掉。这里留的是**反向守卫**：把上限加回去，下面第一条立刻红。
  *
- * 放开的是**量**，不是判据：另四条闸（档位、归并键、时新 3 小时、冷启动）一条不少，逐条钉在后面。
+ * 2026-12-16 起内容判据（本地 deep_read、量级、归并键）全部撤掉：新新闻来一条出一条信号，
+ * 只保留时新 3 小时与冷启动（历史不补跑）。没有归并键的条目退回条目级去重键。
  */
 const at = '2026-12-09T10:00:00.000Z'
 const enabledAt = '2026-12-01T00:00:00.000Z'
@@ -49,24 +50,23 @@ describe('新闻线不设每日次数上限（观察期拦量不拦判据）', (
   })
 
   it('lets all 40 deep_read=yes stories through — no cap, and strength is not consulted', async () => {
-    // 升级闸读本地模型：说得出「值得深读」就不再看强度（这里刻意把强度压到 1）。
     const records = Array.from({ length: 40 }, (_, index) => record(index, { strength: 1, deepRead: 'yes' }))
     expect(await queryWith(records).query({ asOf: at })).toHaveLength(40)
   })
 
-  it('produces nothing for a story the local model declined', async () => {
-    expect(await queryWith([record(1, { deepRead: 'no' })]).query({ asOf: at })).toHaveLength(0)
+  it('still sends the story when the local model declined it — no content gate', async () => {
+    expect(await queryWith([record(1, { deepRead: 'no' })]).query({ asOf: at })).toHaveLength(1)
   })
 
-  it('still applies the list threshold: a below-threshold magnitude produces no signal', async () => {
-    // 判据是 `entersList`（magnitude ≥3）；不断言数字，只断言「不够就一条都不出」。
+  it('no longer applies the magnitude threshold', async () => {
     const signals = await queryWith([record(1, { impactGrade: { score: 2, magnitude: 2 } })]).query({ asOf: at })
-    expect(signals).toHaveLength(0)
+    expect(signals).toHaveLength(1)
   })
 
-  it('still requires a story key: no key means no signal', async () => {
+  it('falls back to the item-level dedupe key when there is no story key', async () => {
     const signals = await queryWith([record(1, { storyKey: undefined })]).query({ asOf: at })
-    expect(signals).toHaveLength(0)
+    expect(signals).toHaveLength(1)
+    expect(signals[0]!.signal.dedupeKey).toBe('item:item-1')
   })
 
   it('still applies the 3-hour freshness window', async () => {

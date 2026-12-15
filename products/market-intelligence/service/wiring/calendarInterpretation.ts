@@ -3,7 +3,6 @@ import type { DatabaseSync } from 'node:sqlite'
 
 import type { MarketCalendarEvent, MarketCalendarPage } from '../../contracts/macro/marketCalendarQueryContracts'
 
-import { isMarketAnalysisModelSet } from '../intelligence/application/marketAnalysisSettings'
 import { createCalendarInterpretationGenerator } from '../intelligence/macro-calendar/interpretation/calendarEventInterpretationGenerator'
 import {
   calendarInterpretationDshTimeoutMs, createCalendarInterpretationDshInvoke, type CalendarInterpretationDshRuntime
@@ -50,8 +49,6 @@ export function wireMacroCalendarEventInterpretation(deps: Readonly<{
    * 免得为了删一行参数去动装配链的五个文件。
    */
   invoke: StructuredModelInvocationService['invoke']
-  /** 同上：旧参数，已不读（模型由丑牛那只 bot 自己的配置决定）。 */
-  readModel?: () => Promise<Readonly<{ providerId?: string; modelId?: string }>>
   now?: () => string
   /** 用量计数落一行结构化日志（仓库里没有用量报告设施，报告按这个 marker 聚合）。 */
   log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
@@ -296,16 +293,6 @@ function effectiveMonthReaderOf(
 }
 
 /**
- * 把「读者配置的分析模型」贴到每一次调用上（**唯一一处**）。
- *
- * 为什么必须显式：平台默认解析取「第一家 enabled 且就绪的供应商」，而「就绪」只按端点通不通判，
- * 鉴权被拒（401）的供应商也算就绪——日历解读就是这么落到一家调不通的供应商上，
- * 而分析线（配置里写着 `deepseek:deepseek-flash`）同一天全部成功。
- *
- * 边界：`readModel` 没接、读失败、或还没选模型 → **回落到平台默认解析**，并留一条
- * `MI_CALENDAR_INTERPRETATION_MODEL_FALLBACK`。回落是例外，必须看得见。
- */
-/**
  * 殿行对象：`事件名 · 2026-11 期`。
  *
  * 事件名取 `entry.title`——它已经是 `readableName` 的产物（注册名表 → 指标名表 → 码兜底），
@@ -332,23 +319,4 @@ export function calendarInterpretationDshRuntime(): Promise<CalendarInterpretati
   const role = dshAnalysisRoleForZodiacKey(zodiacKey)
   if (role === undefined) return Promise.resolve(undefined)
   return resolveDshRuntimeForRole(role.agentId).catch(() => undefined)
-}
-
-export function withAnalysisModel(
-  invoke: StructuredModelInvocationService['invoke'],
-  readModel?: () => Promise<Readonly<{ providerId?: string; modelId?: string }>>,
-  log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
-): StructuredModelInvocationService['invoke'] {
-  return async (request) => {
-    const settings = await readModel?.().catch(() => undefined)
-    // 「有没有选模型」只用一处判据（与分析线同一个 `isMarketAnalysisModelSet`）。
-    const selected = settings?.providerId !== undefined && settings.modelId !== undefined
-      ? { providerId: settings.providerId, modelId: settings.modelId } : undefined
-    if (selected === undefined || !isMarketAnalysisModelSet(selected)) {
-      log?.('warn', 'MI_CALENDAR_INTERPRETATION_MODEL_FALLBACK', { reason: 'analysis-model-unset' })
-      return invoke(request)
-    }
-    // 显式点名：平台不再去猜「第一家就绪的供应商」。
-    return invoke({ ...request, providerId: selected.providerId, modelId: selected.modelId })
-  }
 }

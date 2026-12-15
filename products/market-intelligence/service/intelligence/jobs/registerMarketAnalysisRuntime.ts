@@ -20,7 +20,6 @@ import type { SessionSlotInstant } from '../analysis/analysisSlotCoverage'
 import { resolveTriggerKey, type AnalysisTriggerSource } from '../analysis/analysisTriggerSourcePolicy'
 import { queryMacroRoute } from '../public-query/macroRouteQuery'
 import { createAnalysisRunService } from '../analysis/analysisRunService'
-import { createAnalysisModelWiring } from '../analysis/analysisModelWiring'
 import { createEventGroupService } from '../analysis/eventGroupService'
 import { createAnalysisChangeResolver } from './analysisRuntimeChangeResolver'
 import { createEvidenceSnapshotService } from '../analysis/evidenceSnapshotService'
@@ -52,7 +51,7 @@ import { itemIdOfEscalationDedupeKey } from '../analysis/newsSentimentTriggerPol
 import { createRuntimeSignalScanRunner } from '../signals/signalScanWiring'
 import { createSessionSlotChecks } from './analysisSessionSlotChecks'
 import { resolveTriggerFocus } from '../analysis/analysisTriggerFocus'
-import { isMarketAnalysisEnabled, isMarketAnalysisModelSet, type MarketAnalysisSettings, type MarketAnalysisSettingsPatch } from '../application/marketAnalysisSettings'
+import { isMarketAnalysisEnabled, type MarketAnalysisSettings, type MarketAnalysisSettingsPatch } from '../application/marketAnalysisSettings'
 import { MARKET_ANALYSIS_ERROR_CODES } from '../../../contracts/marketAnalysisContracts'
 import type { AnalysisKind } from '../../../contracts/analysisKinds'
 import type { ModuleSignalModuleId } from '../../../contracts/moduleSignal'
@@ -158,7 +157,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
   // 没有 settingsService 的老行为不变（启用、跟随平台默认模型）；产品侧总是传文件版服务。
   const settingsService = input.settingsService ?? createMarketAnalysisSettingsService({
     store: createMarketAnalysisSettingsStore(
-      createInMemoryMarketAnalysisSettingsStorage({ enabled: true, providerId: '', modelId: '', updatedAt: now() }),
+      createInMemoryMarketAnalysisSettingsStorage({ enabled: true, updatedAt: now() }),
       now
     ),
     now
@@ -184,8 +183,6 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     log: (line) => { console.log(JSON.stringify(line)) },
     previousRunOf: (day) => day === null ? null : (capitalWorkRecords.listByStablecoinDay(day).at(-1)?.runId ?? null)
   })
-  // 缺 settingsService 不是常态：三道门会一起消失，接线模块会留下 MI_ANALYSIS_MODEL_WIRING_MISSING。
-  const modelWiring = createAnalysisModelWiring(input.settingsService, repository.recordRunModel)
   const groups = createEventGroupService({ now, idFactory: () => `mi-eg-${randomUUID()}` })
   // 按 itemId 读持久化完整条目：手动按条解读与冻结都只认它（内存 Map 只是缓存）。
   const readNewsItem = createRuntimeNewsItemReader({ ...input, now })
@@ -232,7 +229,6 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     ...(input.getAppLanguage ? { getLanguage: input.getAppLanguage } : {}),
     ...createAnalysisNoticeDeps({ ...input, now, timeZone }),  // newsPushMagnitudeOf 随 input 一起转手
     ...(input.networkReadiness ? { networkReadiness: input.networkReadiness } : {}),
-    ...(modelWiring ? modelWiring.orchestrator : {}),
     ensureRunSession: runSession.ensureRunSession,
     appendRunSummary: runSession.appendRunSummary
   })
@@ -265,7 +261,8 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
      */
     newsSentimentForAttempt: (attemptLedgerId, at) => newsSentimentForAttempt({
       attemptLedgerId, at, getRow: id => repository.getTriggerLedgerRow(id),
-      byStoryKey: input.latestNewsSentimentByStoryKey
+      byStoryKey: input.latestNewsSentimentByStoryKey,
+      byItemId: input.latestNewsSentiment
     }),
     escalationForAttempt: (attemptLedgerId) => {
       if (input.escalationByItemId === undefined) return undefined
@@ -394,7 +391,6 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
         skip: (id, reasonCode) => repository.updateTriggerLedgerDecision(id, 'skipped', reasonCode)
       },
       // 恢复补排的运行也要带着读者选的模型入队（冷启动竞态的根因就在这里）。
-      ...(modelWiring ? modelWiring.housekeeping : {})
     })
   }, { startRecovery: false })
 
@@ -430,14 +426,14 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     readItem: readNewsItem,
     ...(input.newsSentimentQuery ? { newsSentimentQuery: input.newsSentimentQuery } : {}),
     ...(input.latestNewsSentiment ? { latestNewsSentiment: input.latestNewsSentiment } : {}),
-    timeZone, now, isEnabled, hasModel: async () => isMarketAnalysisModelSet(await settingsService.getSettings()),
+    timeZone, now, isEnabled,
     ensureGroup: createNewsInterpretationGroupEnsurer({ repository, groups, resolveChange }),
     ...(ensureBodyOf(input.newsBodyEnrichment) === undefined ? {} : { ensureBody: ensureBodyOf(input.newsBodyEnrichment)! }), // 正文缺失时先现场取一次
 
     enqueue: createAnalysisRunEnqueuer({ jobRuntime: input.jobRuntime, repository, now })
   })
 
-  const requestInitialAnalysis = createInitialMarketAnalysisRequest({ repository, jobRuntime: input.jobRuntime, listItems: () => input.pipeline.listItems(), now, isEnabled: isEnabled, ...(modelWiring ? modelWiring.request : { hasModel: async () => false }),
+  const requestInitialAnalysis = createInitialMarketAnalysisRequest({ repository, jobRuntime: input.jobRuntime, listItems: () => input.pipeline.listItems(), now, isEnabled: isEnabled,
       createGroup: async itemId => {
         const resolved = await resolveChange({ changeId: itemId })
         // 读者点「立即分析」：认不出域与找不到条目都给同一句口径（「这条内容不满足分析条件」），
@@ -454,7 +450,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
    * 所以「用现在的数据再出一份」只能按组走。与条目入口共用同一张失败码表与同一道开关/模型门。
    */
   const requestGroupCorrection = createGroupCorrectionRequest({ repository, jobRuntime: input.jobRuntime, now, isEnabled,
-      ...(modelWiring ? modelWiring.request : { hasModel: async () => false }) })
+    })
 
   // 最后一跳的接收端：规则线把一条信号交给它，它建组、写账本行、入 freeze。额度在闸门里判，
   // 这里只保证入口认得 `signal.*`（事件线）并把尝试行的 id 带进载荷。
@@ -587,10 +583,6 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     })
     repository.appendSnapshot(snapshot)
     await stage('snapshot', { hasTrigger: prepared.trigger !== undefined })
-    // The run remembers the model it was queued for. Reading the setting here (not inside the
-    // orchestrator) keeps "what was chosen" and "what was called" the same fact.
-    const settings = await settingsService.getSettings()
-    const model = isMarketAnalysisModelSet(settings) ? { providerId: settings.providerId, modelId: settings.modelId } : null
     const result = runs.enqueue({
       // 冻结载荷是跨重启的：R39 之前排上的那次不带类别，而那时所有冻结都归市场线。
       // 现在每个入队点都显式给类别；这里的回退只兜升级瞬间还在队列里的旧载荷。
@@ -600,7 +592,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
       // 只有日历发布路径带事件键（`releaseKey` 的第一段）；其余触发写 null。
       triggerEventKey: value.triggeredEventKey ?? null,
       eventGroupId: value.eventGroupId, snapshotId: snapshot.id, snapshotHash: snapshot.snapshotHash,
-      analysisPhase: value.analysisPhase, triggerKey: value.triggerKey, model,
+      analysisPhase: value.analysisPhase, triggerKey: value.triggerKey,
       // 重跑身份（用户 2026-12-09）：载荷带了就原样落到运行行；没带仍是首跑（null / 1）。
       retryOfRunId: value.retryOfRunId ?? null,
       attempt: value.attempt ?? 1,
@@ -671,4 +663,3 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
   }
 
 }
-

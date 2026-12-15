@@ -133,15 +133,6 @@ export function createInitialMarketAnalysisRequest(deps: {
   now: () => string
   /** The capability's switch. Absent (headless/test wiring) leaves the request ungated. */
   isEnabled?: () => Promise<boolean>
-  /**
-   * 读者选好的模型还在不在。排冻结之前就问：没有模型时排上去也只会失败，
-   * 而失败原因会晚一步才出现，读者看到的是「点了没反应」。
-   *
-   * **必填，没有默认值**：漏传时这道门会整道消失，退回「照常入队然后 401」的旧行为。
-   * 真的没有模型服务时传 `async () => false`（语义是「没有可用模型」，请求落
-   * `analysis-provider-not-ready`），而不是靠可选参数跳过检查。
-   */
-  hasModel: () => Promise<boolean>
 }) {
   const enqueue = createAnalysisRunEnqueuer({ jobRuntime: deps.jobRuntime, repository: deps.repository, now: deps.now })
   return async (
@@ -159,9 +150,6 @@ export function createInitialMarketAnalysisRequest(deps: {
     // Asked before anything is written: a disabled capability must not create a group, a freeze job
     // or a run, so there is nothing left behind for a later run to trip over.
     if (deps.isEnabled && !await deps.isEnabled()) throw new Error('analysis-not-enabled')
-    // 模型没选好就不排冻结：这个码和按条解读端点共用，界面照着说「还没有可用的模型」，
-    // 而不是把「排不上队」当成网络或容量问题（用户 2026-11-20 点重试那次就是这样被吞的）。
-    if (!await deps.hasModel()) throw new Error(MARKET_ANALYSIS_ERROR_CODES.providerNotReady)
     // `source` is required and has no default: a caller that forgets it must not silently
     // inherit the manual exemption from the gate.
     const triggerKey = resolveTriggerKey(source, mode, options?.slot)
@@ -272,13 +260,10 @@ export function createGroupCorrectionRequest(deps: Readonly<{
   log?: AnalysisDiagnosticLog
   /** 能力开关。缺席（headless / 测试装配）表示不设这道门。 */
   isEnabled?: () => Promise<boolean>
-  /** 与条目入口同一条：没有可用模型就不要排冻结，否则读者看到的是排上去之后才出现的失败。 */
-  hasModel: () => Promise<boolean>
 }>): (eventGroupId: string, triggerKey?: string, moduleId?: string, retryOfRunId?: string) => Promise<{ eventGroupId: string; queued: true }> {
   const enqueue = createAnalysisRunEnqueuer({ jobRuntime: deps.jobRuntime, repository: deps.repository, now: deps.now })
   return async (eventGroupId, triggerKey = 'manual.refresh', moduleId, retryOfRunId) => {
     if (deps.isEnabled && !await deps.isEnabled()) throw new Error('analysis-not-enabled')
-    if (!await deps.hasModel()) throw new Error(MARKET_ANALYSIS_ERROR_CODES.providerNotReady)
     if (!deps.repository.getEventGroup(eventGroupId)) throw new Error('analysis-event-group-not-found')
     // 单飞：同一组已有在跑的冻结或运行，就是读者这次点击要等的那一次。报 queued 比再排一条诚实
     // ——读者点的是「重出一份」，而那份正在路上。

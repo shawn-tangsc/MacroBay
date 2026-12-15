@@ -99,6 +99,20 @@ describe('判读推送门槛：量级读口透传到闸门', () => {
     expect(low.notify).not.toHaveBeenCalled()
     expect(low.diagnose).toHaveBeenCalledWith(expect.objectContaining({ reason: 'gate-not-met' }))
   })
+
+  it('手动按条解读不走量级闸：量级低也推（用户 2026-12-16）', async () => {
+    const low = persistWith({ newsPushMagnitudeOf: () => ({ score: 11, magnitude: 4, sensitivity: 'low' }) })
+    await newsAnalysisLine.persist({ id: 'mi-ar-5', eventGroupId: 'mi-eg-5', triggerKey: 'news.manual', moduleId: 'news-sentiment' } as never, body as never, low.deps as never)
+    expect(low.notify).toHaveBeenCalledOnce()
+    expect(low.recordPushOutcome).not.toHaveBeenCalledWith(expect.objectContaining({ state: 'skipped' }))
+  })
+
+  it('手动按条解读即使没有量级读口也推', async () => {
+    const absent = persistWith({})
+    await newsAnalysisLine.persist({ id: 'mi-ar-6', eventGroupId: 'mi-eg-6', triggerKey: 'news.manual', moduleId: 'news-sentiment' } as never, body as never, absent.deps as never)
+    expect(absent.notify).toHaveBeenCalledOnce()
+  })
+
 })
 
 describe('工具预算的策略仍只有一处（顺带守住这一层没被别的常量顶掉）', () => {

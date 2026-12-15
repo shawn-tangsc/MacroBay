@@ -159,6 +159,11 @@ export function createBypassEmbedHost(input: {
    * 它只诊断不修问题，正式版不许留（撤法写在 `bypassEmbedPerfProbe.ts` 头注）。
    */
   perfProbe?: boolean
+  /**
+   * 打开嵌入页前的模型配置闸：false 时只提示去设置模型，不建视图、不加载 DSH 页面。
+   * 宿主进程照常启动（启动与能不能打开这一页是两件事）。
+   */
+  modelReady?: () => Promise<boolean>
 }): BypassEmbedHost {
   const createView = input.createView ?? (() =>
     new WebContentsView({
@@ -374,6 +379,11 @@ export function createBypassEmbedHost(input: {
     return { status: 'ready' }
   }
 
+  const modelBlockedStatus = async (): Promise<BypassEmbedStatus | null> =>
+    input.modelReady !== undefined && !(await input.modelReady())
+      ? { status: 'failed', reason: 'model-credential-missing' }
+      : null
+
   return {
     async attach(rect) {
       lastRect = rect
@@ -381,6 +391,8 @@ export function createBypassEmbedHost(input: {
       let state = await input.process.start()
       if (state.status === 'starting') state = await input.process.start()
       if (state.status !== 'ready') return toBypassEmbedStatus(state)
+      const blocked = await modelBlockedStatus()
+      if (blocked !== null) return blocked
       await ensureView()
       if (lastRect !== null) applyBounds(lastRect)
       return loadWhenReady()
@@ -400,6 +412,8 @@ export function createBypassEmbedHost(input: {
     },
     async retry(rect) {
       lastRect = rect
+      const blocked = await modelBlockedStatus()
+      if (blocked !== null) return blocked
       const state = await input.process.restart()
       if (state.status !== 'ready') return toBypassEmbedStatus(state)
       await ensureView()

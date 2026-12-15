@@ -21,15 +21,12 @@ import { ANALYSIS_SESSION_SLOTS_JOB, DAILY_MACRO_ANALYSIS_JOB, FREEZE_MARKET_ANA
 import { createInMemoryMarketAnalysisSettingsStorage, createMarketAnalysisSettingsStore } from '../application/marketAnalysisSettingsStore'
 import { createMarketAnalysisSettingsService, type MarketAnalysisSettingsService } from '../application/marketAnalysisSettingsService'
 
-/** 产品装配下开关打开就必然选好了模型：运行不许在「没有模型」时发调用。 */
 function createRuntimeSettingsService(enabled = true): MarketAnalysisSettingsService {
   const now = () => '2026-09-28T00:00:00.000Z'
   return createMarketAnalysisSettingsService({
     store: createMarketAnalysisSettingsStore(
       createInMemoryMarketAnalysisSettingsStorage({
         enabled,
-        providerId: enabled ? 'test-provider' : '',
-        modelId: enabled ? 'test-model' : '',
         updatedAt: now()
       }),
       now
@@ -281,30 +278,6 @@ describe('registerMarketAnalysisRuntime prediction observations', () => {
     }
   })
 
-  it('refuses a manual request with provider-not-ready when the model wiring is missing, and says so', async () => {
-    // 三道门（编排器解析 / 补排入队 / 手动请求）靠同一份接线。缺装配时不许静默退回旧行为：
-    // 既要留下标记，也要让请求落「还没有可用的模型」，而不是照常入队然后 401。
-    const directory = await mkdtemp(`${tmpdir()}/mi-analysis-request-no-wiring-`)
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-    const enqueueDefinition = vi.fn(async (definition: { id: string }) => ({ id: definition.id }))
-    try {
-      const jobRuntime = { registerHandler: vi.fn(), enqueueDefinition, listRuns: () => [], waitForRunTerminal: async () => ({ state: 'terminal', run: { status: 'completed' } }) } as never
-      const runtime = registerMarketAnalysisRuntime({
-        jobRuntime,
-        pipeline: { listItems: () => [], listRevisions: () => [] } as never,
-        publicQueryService: {} as never, structuredModelInvocation: { invoke: vi.fn() } as never,
-        dataDir: directory, now: () => '2026-09-28T00:01:00.000Z'
-      })
-      expect(warn.mock.calls.map(args => String(args[0])).join('\n')).toContain('MI_ANALYSIS_MODEL_WIRING_MISSING')
-      await expect(runtime.requestInitialAnalysis(undefined, undefined, 'initial', 'manual')).rejects.toThrow('analysis-provider-not-ready')
-      expect(enqueueDefinition).not.toHaveBeenCalled()
-      runtime.dispose()
-    } finally {
-      warn.mockRestore()
-      await rm(directory, { recursive: true, force: true })
-    }
-  })
-
   it('reuses an existing event group for a stored item instead of inserting a duplicate', async () => {
     const directory = await mkdtemp(`${tmpdir()}/mi-analysis-request-existing-`)
     const classifiedItem = item({
@@ -402,7 +375,7 @@ describe('registerMarketAnalysisRuntime prediction observations', () => {
         .rejects.toThrow('analysis-not-enabled')
       expect(enqueueDefinition).not.toHaveBeenCalled()
 
-      await runtime.updateSettings({ enabled: true, providerId: 'provider-1', modelId: 'model-1' })
+      await runtime.updateSettings({ enabled: true })
       expect(scheduled).toEqual([VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB, ANALYSIS_SESSION_SLOTS_JOB, RECOVER_MARKET_ANALYSIS_RUNS_JOB, SWEEP_STALLED_ANALYSIS_RUNS_JOB, INTELLIGENCE_CALENDAR_RELEASE_ANALYSIS_JOB, DAILY_MACRO_ANALYSIS_JOB])
 
       removed.length = 0
@@ -537,7 +510,7 @@ async function runNewsInterpretation(
   const now = () => asOf
   const settings = createMarketAnalysisSettingsService({
     store: createMarketAnalysisSettingsStore(
-      createInMemoryMarketAnalysisSettingsStorage({ enabled: true, providerId: 'provider-1', modelId: 'model-1', updatedAt: asOf }),
+      createInMemoryMarketAnalysisSettingsStorage({ enabled: true, updatedAt: asOf }),
       () => asOf
     ),
     now: () => asOf

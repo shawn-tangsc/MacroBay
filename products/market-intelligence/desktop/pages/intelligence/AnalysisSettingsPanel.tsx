@@ -1,23 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { Switch } from 'antd'
-import { parseConfiguredModelRef, type ConfiguredModelRef } from '@platform/ai/model-defaults/configuredDefaultModel'
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 import { helpTrigger } from '@platform/ui/components/popover'
 import { SettingsRow } from '@platform/ui/components/settings-row'
 import { SettingsSection } from '@platform/ui/components/settings-section'
-import { platformText } from '@renderer/i18n/platformText'
-import { ModelPicker } from '@renderer/shell/components/ModelPicker/ModelPicker'
-import type { ModelPickerCandidate, ModelPickerConstraints } from '@renderer/shell/components/ModelPicker/modelPickerOptions'
 
 import { productText } from '../../shared/i18n/productText'
 import { useMarketAnalysisSettings, type MarketAnalysisSettingsRefusal } from './useMarketAnalysisSettings'
 
-const ANALYSIS_MODEL_CONSTRAINTS: ModelPickerConstraints = { requireCapabilities: ['chat'] }
+type Draft = Readonly<{ enabled: boolean }>
 
-type Draft = Readonly<{ enabled: boolean; providerId: string; modelId: string }>
-
-const same = (a: Draft, b: Draft): boolean => a.enabled === b.enabled && a.providerId === b.providerId && a.modelId === b.modelId
+const same = (a: Draft, b: Draft): boolean => a.enabled === b.enabled
 
 /** 宿主把屏上报的三样交给抽屉的底部保存栏。 */
 export type AnalysisScreenState = Readonly<{
@@ -28,7 +22,7 @@ export type AnalysisScreenState = Readonly<{
 }>
 
 /**
- * 配置抽屉「AI 分析」那一屏（样板）：**一个区块 + 两行**，保存交给抽屉底部那条统一保存栏。
+ * 配置抽屉「AI 分析」那一屏（样板）：**一个区块 + 一行开关**，保存交给抽屉底部那条统一保存栏。
  *
  * 版式按 `2026-11-10-drawer-four-screens-redesign.md`：区块标题 13/650；行 44；控件**左缘对齐
  * 标签列的右边界**（不是右对齐——右对齐会让每行控件位置各不相同），控件最大宽 320。
@@ -50,11 +44,7 @@ export function AnalysisSettingsPanel({ onState }: Readonly<{
   // 读到的第一份值就是基线；之后的「已存值」只在保存成功时前进。
   useEffect(() => {
     if (settingsState.settings === undefined) return
-    const next = {
-      enabled: settingsState.settings.enabled,
-      providerId: settingsState.settings.providerId,
-      modelId: settingsState.settings.modelId
-    }
+    const next = { enabled: settingsState.settings.enabled }
     setBaseline((current) => current ?? next)
     setDraft((current) => current ?? next)
   }, [settingsState.settings])
@@ -76,9 +66,7 @@ export function AnalysisSettingsPanel({ onState }: Readonly<{
   const state: AnalysisScreenState = {
     dirty, saving, save,
     ...(refusal === undefined ? {} : {
-      failure: refusal === 'model-unconfigured' ? text.refusalModelUnconfigured
-        : refusal === 'model-unavailable' ? text.refusalModelUnavailable
-          : text.refusalFailed
+      failure: text.refusalFailed
     })
   }
   // 上报用 ref 里最新的一份 + 最新的 setter：cleanup 里读到的 state 会过期（那时是上一次渲染的值）。
@@ -89,18 +77,9 @@ export function AnalysisSettingsPanel({ onState }: Readonly<{
     return () => { report({ ...emitted.current, dirty: false }) }
   }, [])
 
-  const candidates: ModelPickerCandidate[] = settingsState.providers
-    .flatMap((provider) => provider.models.map((model) => ({ providerId: provider.id, model })))
-  const followLabel = settingsState.defaultModel === undefined || settingsState.defaultModel === null
-    ? text.modelFollowDefault
-    : `${text.followsDefaultPrefix}${settingsState.defaultModel.providerName} / ${settingsState.defaultModel.modelName}`
-  const followsDefault = settingsState.defaultModel !== undefined && settingsState.defaultModel !== null &&
-    draft?.providerId === settingsState.defaultModel.providerId && draft?.modelId === settingsState.defaultModel.modelId
-
   return <div className="analysis-settings-screen">
     {refusal === undefined ? null : <p className="analysis-settings-screen__notice" role="status">
-      {refusal === 'model-unconfigured' ? text.refusalModelUnconfigured
-        : refusal === 'model-unavailable' ? text.refusalModelUnavailable : text.refusalFailed}
+      {text.refusalFailed}
     </p>}
     <SettingsSection title={text.settingsTitle} variant="flat">
       <SettingsRow
@@ -117,28 +96,6 @@ export function AnalysisSettingsPanel({ onState }: Readonly<{
         <Switch
           checked={draft?.enabled ?? false}
           onChange={(enabled) => setDraft((current) => current === null ? current : { ...current, enabled })}
-        />
-      </SettingsRow>
-      <SettingsRow
-        copyClassName="config-drawer__label"
-        label={<strong>{text.analysisModel}</strong>}
-        rowClassName="config-drawer__row"
-        controlWrapperClassName="config-drawer__control">
-        <ModelPicker
-          allowClear
-          constraints={ANALYSIS_MODEL_CONSTRAINTS}
-          labels={platformText[language].models}
-          models={candidates}
-          onChange={(value: string | null) => {
-            const ref: ConfiguredModelRef | null = parseConfiguredModelRef(value)
-            setDraft((current) => current === null ? current : { ...current, providerId: ref?.providerId ?? '', modelId: ref?.modelId ?? '' })
-          }}
-          onClear={() => setDraft((current) => current === null ? current : { ...current, providerId: '', modelId: '' })}
-          pickerId="drawer-analysis-settings"
-          placeholder={followsDefault ? followLabel : text.modelFollowDefault}
-          placement="bottomRight"
-          providers={settingsState.providers}
-          value={draft?.providerId && draft.modelId && !followsDefault ? `${draft.providerId}:${draft.modelId}` : null}
         />
       </SettingsRow>
     </SettingsSection>

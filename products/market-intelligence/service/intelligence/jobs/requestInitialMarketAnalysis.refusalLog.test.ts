@@ -53,7 +53,6 @@ describe('拒绝事实写进产品日志', () => {
       jobRuntime: failingFreezeRuntime(lastError) as never,
       now: () => asOf,
       isEnabled: async () => true,
-      hasModel: async () => true,
       ...(log === undefined ? {} : { log })
     })
 
@@ -127,7 +126,6 @@ describe('条目入口也走同一条日志', () => {
       createGroup: () => group,
       now: () => asOf,
       isEnabled: async () => true,
-      hasModel: async () => true,
       log
     })
     await expect(request(undefined, undefined, 'refresh', 'manual', { moduleId: 'market-state' }))

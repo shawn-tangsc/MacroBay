@@ -14,8 +14,10 @@
   "scripts": {
     "generate:products": "tsx scripts/generate-product-registry.mts",
     "generate:product-skills-roots": "tsx scripts/generate-product-skills-roots.mts",
-    "predev": "pnpm generate:products && pnpm generate:agent-capabilities && pnpm generate:bypass-roles && pnpm generate:product-skills-roots",
+    "predev": "pnpm generate:products && pnpm generate:agent-capabilities && pnpm generate:bypass-roles && pnpm generate:product-skills-roots && pnpm ensure:bypass-dsbot",
     "dev": "node scripts/run-electron-vite.mjs dev",
+    "prestart": "pnpm ensure:bypass-dsbot",
+    "ensure:bypass-dsbot": "node scripts/ensure-bypass-dsbot.mjs",
     "prebuild": "pnpm generate:products && pnpm generate:agent-capabilities && pnpm generate:analyst-writing && pnpm generate:bypass-roles && pnpm generate:product-skills-roots",
     "generate:analyst-writing": "tsx scripts/generate-analyst-shared-writing.mts",
     "build": "node scripts/check-no-running-app.mjs && node scripts/build-lock.mts -- pnpm --filter @macrobay/desktop-shell build",

@@ -111,20 +111,6 @@ export function registerChannelIpc(
     return channelManagementService.listRuntimeAudits({ id: channelIdOf(value), limit: value.limit, cursor: value.cursor })
   })
   ipcMain.handle(IpcChannels.channelsSendTestMessage, (_event: IpcMainInvokeEvent, input: unknown) => {
-
-  // 图消息「发到频道」：投影与动作成对。没有可用通道时投影为 `null`，渲染层据此**不画**按钮。
-  ipcMain.handle(IpcChannels.channelsImageTarget, () => channelImages?.target() ?? null)
-  ipcMain.handle(IpcChannels.channelsSendMessageImage, (_event: IpcMainInvokeEvent, input: unknown) => {
-    const value = (input ?? {}) as { messageId?: unknown; fileName?: unknown; withoutCaption?: unknown }
-    if (typeof value.messageId !== 'string' || value.messageId.length === 0) throw new Error('channel-input-invalid')
-    if (typeof value.fileName !== 'string' || value.fileName.length === 0) throw new Error('channel-input-invalid')
-    if (!channelImages) return { ok: false, state: 'failed' as const, code: 'delivery-host-unavailable', channels: [] }
-    return channelImages.send({
-      messageId: value.messageId,
-      fileName: value.fileName,
-      ...(value.withoutCaption === true ? { withoutCaption: true } : {})
-    })
-  })
     const value = asChannelInput(input)
     return channelManagementService.sendTestMessage({ id: channelIdOf(value), text: value.text })
   })
@@ -147,6 +133,19 @@ export function registerChannelIpc(
       conversationId: value.conversationId,
       enabled: assertBoolean(value.enabled),
       actorId: value.actorId
+    })
+  })
+  // 图消息「发到频道」：投影与动作成对。没有可用通道时投影为 `null`，渲染层据此**不画**按钮。
+  ipcMain.handle(IpcChannels.channelsImageTarget, () => channelImages?.target() ?? null)
+  ipcMain.handle(IpcChannels.channelsSendMessageImage, (_event: IpcMainInvokeEvent, input: unknown) => {
+    const value = (input ?? {}) as { messageId?: unknown; fileName?: unknown; withoutCaption?: unknown }
+    if (typeof value.messageId !== 'string' || value.messageId.length === 0) throw new Error('channel-input-invalid')
+    if (typeof value.fileName !== 'string' || value.fileName.length === 0) throw new Error('channel-input-invalid')
+    if (!channelImages) return { ok: false, state: 'failed' as const, code: 'delivery-host-unavailable', channels: [] }
+    return channelImages.send({
+      messageId: value.messageId,
+      fileName: value.fileName,
+      ...(value.withoutCaption === true ? { withoutCaption: true } : {})
     })
   })
 
@@ -229,4 +228,3 @@ function isP256PublicJwk(value: unknown): value is JsonWebKey {
   const jwk = value as Record<string, unknown>
   return jwk.kty === 'EC' && jwk.crv === 'P-256' && typeof jwk.x === 'string' && jwk.x.length <= 128 && typeof jwk.y === 'string' && jwk.y.length <= 128
 }
-

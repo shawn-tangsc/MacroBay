@@ -173,7 +173,7 @@ describe('旁路进程：单飞（一次打开只许一个子进程）', () => {
     expect(spawn).toHaveBeenCalledTimes(1)
   })
 
-  it('第一次失败后可以重试：第二次要真的再 spawn', async () => {
+  it('首次拿不到凭据也不拦启动：宿主照常起来，env 里不带 Key', async () => {
     const child = fakeChild()
     const spawn = vi.fn(() => child)
     let attempt = 0
@@ -182,21 +182,19 @@ describe('旁路进程：单飞（一次打开只许一个子进程）', () => {
       spawn: spawn as unknown as BypassEmbedProcessDeps['spawn'],
       resolveCredential: async () => {
         attempt += 1
-        // 第一次 start() 内三次都拿不到 → 判死；之后（用户点重试）就能拿到。
-        // 2026-12-05：只判一次会把「还没就绪」判成「没有」，所以 start 内部会试三次。
+        // start() 内仍会给 vault 三次机会；三次都拿不到只记日志，不阻止启动。
         return attempt <= 3
           ? { ok: false as const, snapshot: { kind: 'key-unreadable', providers: [], attempt } }
           : { ok: true as const, env: { DEEPSEEK_API_KEY: 'sk' } }
       }
     })
-    await expect(process.start()).resolves.toEqual({ status: 'failed', reason: 'model-credential-missing' })
-    expect(spawn).not.toHaveBeenCalled()
-    expect(attempt).toBe(3)
-
-    const retry = process.start()
-    await vi.waitFor(() => expect(spawn).toHaveBeenCalledTimes(1))
+    const pending = process.start()
+    await vi.waitFor(() => expect(spawn).toHaveBeenCalledTimes(1), { timeout: 5000 })
     child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5051/?token=t\\n'))
-    await expect(retry).resolves.toMatchObject({ status: 'ready' })
+    await expect(pending).resolves.toMatchObject({ status: 'ready' })
+    expect(attempt).toBe(3)
+    const env = (spawn.mock.calls[0] as unknown as [string, string[], { env: Record<string, string> }])[2].env
+    expect(env.DEEPSEEK_API_KEY).toBeUndefined()
   })
 
   it('在途时 restart 不会另起一份（等它落定再重启）', async () => {
@@ -328,17 +326,21 @@ describe('旁路进程：起进程前预置它的数据（目录 + 名字）', (
   })
 })
 
-describe('旁路进程：没有模型凭据就根本不启动（绝不先弹它的登录页）', () => {
-  it('resolveCredential 返回 null → failed model-credential-missing，且 spawn 一次都没调', async () => {
-    const spawn = vi.fn()
+describe('旁路进程：没有模型凭据也照常启动', () => {
+  it('resolveCredential 拿不到 → 照常 spawn，env 里没有 DEEPSEEK_API_KEY', async () => {
+    const child = fakeChild()
+    const spawn = vi.fn(() => child)
     const { process } = make({
       root: tempRoot(),
       spawn: spawn as unknown as BypassEmbedProcessDeps['spawn'],
       resolveCredential: async () => ({ ok: false as const, snapshot: { kind: 'no-provider', providers: [] } })
     })
-    const state = await process.start()
-    expect(state).toEqual({ status: 'failed', reason: 'model-credential-missing' })
-    expect(spawn).not.toHaveBeenCalled()
+    const pending = process.start()
+    await vi.waitFor(() => expect(spawn).toHaveBeenCalledTimes(1), { timeout: 5000 })
+    child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5011/?token=t\\n'))
+    await expect(pending).resolves.toMatchObject({ status: 'ready' })
+    const env = (spawn.mock.calls[0] as unknown as [string, string[], { env: Record<string, string> }])[2].env
+    expect(env.DEEPSEEK_API_KEY).toBeUndefined()
   })
 
   it('拿到凭据 → 原样进子进程 env（DEEPSEEK_API_KEY），且不进状态/记录', async () => {
@@ -789,9 +791,11 @@ describe('旁路进程：app 被移动后，第一次启动就自愈', () => {
 })
 
 describe('旁路进程：失败必须留痕（2026-12-05 查不动的那次）', () => {
-  it('拿不到凭据 → 日志里有 bypass.state 且带 reason', async () => {
+  it('拿不到凭据 → 日志里有 bypass.credential，宿主照常启动', async () => {
     const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
     const root = tempRoot()
+    const child = fakeChild()
+    const spawn = vi.fn(() => child)
     const { process } = (() => {
       const config = { ...testConfig(root), startTimeoutMs: 200 }
       return {
@@ -800,13 +804,17 @@ describe('旁路进程：失败必须留痕（2026-12-05 查不动的那次）',
           killGraceMs: 5,
           resolveCredential: async () => ({ ok: false as const, snapshot: { kind: 'no-provider', providers: [] } }),
           onLog: (event, fields) => logs.push({ event, ...(fields === undefined ? {} : { fields }) }),
-          deps: { spawn: (() => fakeChild()) as unknown as BypassEmbedProcessDeps['spawn'], readProcess: () => ({ command: 'x', startedAt: 'y' }), kill: () => {}, now: () => 0 }
+          deps: { spawn: spawn as unknown as BypassEmbedProcessDeps['spawn'], readProcess: () => ({ command: 'x', startedAt: 'y' }), kill: () => {}, now: () => 0 }
         })
       }
     })()
-    const state = await process.start()
-    expect(state).toEqual({ status: 'failed', reason: 'model-credential-missing' })
-    expect(logs.some((entry) => entry.event === 'bypass.state' && entry.fields?.reason === 'model-credential-missing')).toBe(true)
+    const pending = process.start()
+    await vi.waitFor(() => expect(spawn).toHaveBeenCalledTimes(1), { timeout: 5000 })
+    child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5020/?token=t\\n'))
+    const state = await pending
+    expect(state.status).toBe('ready')
+    expect(logs.some((entry) => entry.event === 'bypass.credential')).toBe(true)
+    expect(logs.some((entry) => entry.event === 'bypass.credential' && entry.fields?.snapshot !== undefined)).toBe(true)
   })
 
   it('启动过程抛错 → bypass.start-threw，且返回具名失败（不是把异常丢给渲染层）', async () => {

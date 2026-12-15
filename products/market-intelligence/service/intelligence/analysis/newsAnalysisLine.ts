@@ -157,10 +157,15 @@ export const newsAnalysisLine: AnalysisLine = Object.freeze({
     }
     /**
      * 推送门槛（用户 2026-12-13）：一条新闻最多一条推送，唯一路径是申猴判读。
-     * 判据＝`deservesPush(magnitude, sensitivity)`（阈值只在 NEWS_GATE_THRESHOLDS 一处）。
+     * 自动分析：判据＝`deservesPush(magnitude, sensitivity)`（阈值只在 NEWS_GATE_THRESHOLDS 一处）。
      * 三字段今天还没落进这一条 → **不推 + 一行诊断**；绝不拿已作废的 strength 兜底。
+     *
+     * 手动按条解读（`news.manual`）**不走这道量级闸**（用户 2026-12-16：手动触发的分析完就推）：
+     * 读者自己点名要这一条，量级不够不该把结果吞掉。notifier 自己的去重/日上限/免打扰照旧。
      */
-    const pushGate = newsPushGateOf(deps.newsPushMagnitudeOf?.({ eventGroupId: run.eventGroupId, itemId }))
+    const pushGate = run.triggerKey === 'news.manual'
+      ? { push: true as const }
+      : newsPushGateOf(deps.newsPushMagnitudeOf?.({ eventGroupId: run.eventGroupId, itemId }))
     if (!pushGate.push) {
       deps.logPushDiagnostic?.({
         marker: 'MI_ANALYSIS_CONCLUSION_PUSH_SKIPPED',

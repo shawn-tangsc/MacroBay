@@ -7,7 +7,7 @@ import { newsSentimentEventTriggers } from './newsSentimentEventTriggers'
  * 新闻线的两条事件驱动入口（2026-12-11 真库：待升级行 4 条一条没被处理）。
  *
  * 这里钉的都是「这条链会不会真的排出去」：
- * - 判定那条按 scoredAt 判，`deep_read='yes'` 时即使强度只有 3 也要排；
+ * - 判定那条按 scoredAt 判，2026-12-16 起不再看本地 deep_read（旧的 no 也照样排）；
  * - 待升级那条按行自己的 createdAt 判，入队成功才标 handled；
  * - 能力关着（`disabled`）时一条都不算排过，也不许标 handled。
  */
@@ -54,10 +54,19 @@ describe('newsSentimentEventTriggers', () => {
     expect(requestAnalysis.mock.calls[0]![0]).toMatchObject({ groupType: 'sentiment' })
   })
 
-  it('refuses the same story when the model declined', async () => {
+  it('queues even when the old local deep_read verdict was no', async () => {
     const { triggers, requestAnalysis } = harness()
     await triggers.analysis(record({ deepRead: 'no' }))
-    expect(requestAnalysis).not.toHaveBeenCalled()
+    expect(requestAnalysis).toHaveBeenCalledTimes(1)
+  })
+
+  it('queues a fresh item with no story key, using the item-level dedupe key', async () => {
+    const { triggers, requestAnalysis } = harness()
+    await triggers.analysis(record({ storyKey: undefined }))
+    expect(requestAnalysis).toHaveBeenCalledTimes(1)
+    expect(requestAnalysis.mock.calls[0]![0]).toMatchObject({
+      signals: [{ signal: { dedupeKey: 'item:item-1' } }]
+    })
   })
 
   it('queues a pending escalation row and marks it handled once queued', async () => {

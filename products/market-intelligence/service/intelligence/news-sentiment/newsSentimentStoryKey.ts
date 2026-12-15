@@ -94,8 +94,15 @@ export function storyKeyOf(input: {
  *
  * 格式只有这一处知识；条目 id 自己可能带冒号（`item-rss:guid:…`），所以只切前三段里的第二个分隔符，
  * 其余整段都是条目 id。不像这个键形的回答 `undefined`——调用方据此说「这条没有锚点」。
+ *
+ * 也认条目级去重键 `item:<itemId>`（没有归并键的新闻，2026-12-16）：两类键都指向一条新闻，
+ * 调用方只关心「是哪条」。
  */
 export function itemIdOfStoryKey(storyKey: string): string | undefined {
+  if (storyKey.startsWith('item:')) {
+    const itemId = storyKey.slice('item:'.length)
+    return itemId.length > 0 ? itemId : undefined
+  }
   const prefix = 'story:'
   if (!storyKey.startsWith(prefix)) return undefined
   const rest = storyKey.slice(prefix.length)

@@ -62,7 +62,7 @@ describe('intelligence module calendar evidence composition', () => {
     expect(jobRuntime.listRuns({ handlerId: FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB })).toHaveLength(0)
     expect(jobRuntime.listRuns({ handlerId: RUN_MARKET_ANALYSIS_JOB })).toHaveLength(0)
 
-    await module.marketAnalysisRuntime.updateSettings({ enabled: true, providerId: 'provider-1', modelId: 'model-1' })
+    await module.marketAnalysisRuntime.updateSettings({ enabled: true })
 
     // The full suite runs many job/SQLite workers; the default 1s wait is too tight under load.
     await vi.waitFor(() => {

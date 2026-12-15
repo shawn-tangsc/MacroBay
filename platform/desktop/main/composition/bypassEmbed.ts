@@ -7,6 +7,7 @@ import { nativeTheme, session } from 'electron'
 import { clearLoopbackCookies, createBypassEmbedHost } from '../bypassEmbed/bypassEmbedHost'
 import { createBypassEmbedThemeSync, type BypassEmbedThemeMode } from '../bypassEmbed/bypassEmbedAppearance'
 import { createBypassEmbedProcess } from '../bypassEmbed/bypassEmbedProcess'
+import { createHostSync } from '../bypassEmbed/bypassEmbedHostSync'
 import { createPresetSync, readSharedWritingBlock, startupPresetSync } from '../bypassEmbed/bypassEmbedPresetSync'
 import { ensureAgentPresets } from '../bypassEmbed/bypassEmbedPresets'
 import { startHostAfterPresetSync } from './bypassEmbedStartupStart'
@@ -22,7 +23,6 @@ import {
   createBypassEmbedCredentialSource,
   type BypassEmbedProviderSummary
 } from '../bypassEmbed/bypassEmbedCredential'
-import { resolveActiveProxy } from '../../../network/activeProxyState'
 import { installChannelAnswerSource } from '../bypassEmbed/bypassEmbedChannelAnswerSource'
 import { dsBotPresetEnabled } from '../bypassEmbed/bypassEmbedDsBot'
 import { dsBotBundlePath } from '../bypassEmbed/bypassEmbedDsBotInstall'
@@ -80,6 +80,7 @@ export type BypassEmbedComposition = {
   syncPresets: () => PresetWriteResult
   /** 启动就把宿主拉起来（幂等）：用户不必先点开这一页。 */
   startHost: () => void
+  syncModelCredential: () => void
 }
 
 export function createBypassEmbedComposition(input: {
@@ -134,17 +135,18 @@ export function createBypassEmbedComposition(input: {
   /** 子进程的家目录：建角色与「角色键→bot id」解析读的是同一处。 */
   const dshHome = join(config.root, 'dsh-home')
 
+  const hostSync = createHostSync({
+    getNetworkSettings: () => input.getNetworkSettings(),
+    resolveCredential: () => credential.resolve(),
+    hostStatus: () => process.state().status,
+    restartHost: () => { void process.restart() },
+    onRestart: (kind) => getPlatformLog().log('info', `bypass-embed.${kind}-changed`, { restart: true })
+  })
+
   const process = createBypassEmbedProcess({
     config,
-    resolveCredential: () => credential.resolve(),
-    resolveProxy: async () => {
-      // 问 Chromium：`system` 跟随系统、`custom` 走用户填的那条、`none` 直连——三档同一答案来源。
-      // 目标 URL 取一个「墙外且不在绕过清单里」的代表；绕过清单本身进 NO_PROXY。
-      const decision = await resolveActiveProxy('https://www.deepseek.com')
-      if (decision === null) return null
-      const network = await input.getNetworkSettings()
-  return { decision, bypassRules: network.proxyBypassRules }
-    },
+    resolveCredential: () => hostSync.credentialAtSpawn(),
+    resolveProxy: () => hostSync.proxyAtSpawn(),
     // 技能来源目录：打包后读 resourcesPath/skills/product、开发期读仓库路径；两处都没有记具名 warn，不许静默不挂
     // （2026-12-06：原来只读 cwd，装完一个技能都读不到）。
     ...productSkills,
@@ -328,10 +330,10 @@ export function createBypassEmbedComposition(input: {
       window,
       process,
       log: (event, fields) => getPlatformLog().log('info', `bypass-embed.${event}`, { ...(fields ?? {}) }),
-      // 白屏取证：视图自捕获写 <userData>/bypass-embed/last-view.png（覆盖写，不需要时间戳）
       captureDir: config.root,
       // 计数器：开发期默认开、打包版默认关（12-13 量那块视图空闲 33.6% 是谁在转；撤法在模块头注）
-      perfProbe: perfProbeEnabled(globalThis.process.env, input.isPackaged)
+      perfProbe: perfProbeEnabled(globalThis.process.env, input.isPackaged),
+      modelReady: async () => (await credential.resolve()).ok
     })
     return host
   }
@@ -358,12 +360,14 @@ export function createBypassEmbedComposition(input: {
     // 旧名转发：日报那边已接的是这个，别改调用点。
     resolveDshBriefRuntime: async () => resolveDshRuntime(),
     syncPresets,
+    syncModelCredential: () => { void hostSync.syncCredential() },
     // 名册先写完、再拉子进程（2026-12-14 真机：子进程先起、读到旧名册，新名被判「不在宿主里」）。
     startHost: () => { startHostAfterPresetSync({ syncPresets, ...(input.syncAgentNames === undefined ? {} : { syncNames: input.syncAgentNames }), start: () => { void process.start() }, log: (event, fields) => { getPlatformLog().log('info', `bypass-embed.${event}`, fields ?? {}) } }) },
     register: (ipcMain) => {
       void themeSync.sync()
       input.onSettingsCommitted(() => {
         void themeSync.sync()
+        void hostSync.syncProxy()
       })
       // 群任务运行时的共享 bootstrap（2026-12-13 从自测 runner 抽出：它属于群任务，不属于自测）
       bootstrapGroupTaskRooms({ ensureRunning, fetchImpl: getPlatformFetch() })

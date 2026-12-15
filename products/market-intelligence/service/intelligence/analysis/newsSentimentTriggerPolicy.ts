@@ -1,38 +1,22 @@
-import { entersList } from '../news-sentiment/newsSentimentMagnitude'
-import type { NewsMagnitude } from '../news-sentiment/newsSentimentMagnitude'
-import type { NewsSentimentDeepRead, NewsSentimentRecord } from '../schema/newsSentiment'
+import type { NewsSentimentRecord } from '../schema/newsSentiment'
 
 /**
- * 重点舆情什么时候自动跑一次分析（用户 2026-11-27 定）。
+ * 重点舆情什么时候自动跑一次申猴分析（2026-12-16 起：每一条新新闻都交给申猴）。
  *
- * 这条线在「自动触发收缩」时被整段删掉过，所以现在是**重新接上**，不是修一个坏掉的判断：
- * 没有开关可以打开，判据必须从零写清楚。下面是准入，全过才跑（**没有任何条数上限**）：
+ * 用户 2026-12-16 明确：本地小模型没有「值不值得深读」的判断能力，不要再用它的
+ * `deep_read`（或量级）来筛；**新来的新闻一条就要处理一条**，但**历史新闻不补跑**。
+ * 因此旧的四道内容闸（`deep_read`、量级门槛、正文缺失、归并键存在性）全部撤掉，只保留：
  *
- * 0. **升级闸读本地小模型的判断**（用户 2026-12-09：「让本地模型做大部分判断，过滤什么时候
- *    上升到申猴」）。模型说「不值得深读」就不上来；说「值得」就上来，此时**不再看强度**——
- *    强度衡量的是对市场的冲击，值不值得再花一次申猴是另一件事。模型没答出来（`unanswered`）
- *    或旧行没有这个字段时，回落到下面的量级门槛：「没判」不是「判了不值得」。
- * 1. **回落时的量级门槛**——GDELT 三字段的进列表门槛（`entersList`，即 `magnitude ≥ 3`，
- *    用户 2026-12-13 定）。两道闸各管一件事：这里管「值不值得自动分析」，推送再用
- *    「≥7 且 market_sensitivity=高」收窄。阈值只在 `newsSentimentMagnitude` 一处，这里不写数字；
- *    旧「弱/中/强」三档（`strength`）已作废，**不读它、不移算**。
- * 2. **有归并键**——没有 `storyKey` 说明这条新闻挑不出实体，它既不能与别的条目归并，
- *    也就无法回答「同一件事只判一次」，跑出来的结论没人能对着第二条新闻复核。
- * 3. **时新**——发布 3 小时内（补跑窗口，用户 2026-12-02）。主路是判定落库即排，
- *    这个窗口只管扫描捞漏与补跑；旧闻被重新评估后不该再触发一次分析。
+ * 1. **谁判的**——仍只接受模型判定（`engine === 'model'`）。规则兜底行是历史脏数据，
+ *    不得冒充模型判定触发分析；模型没判出来的条目本来也不会写成记录。
+ * 2. **时新**——发布 3 小时内（补跑窗口，用户 2026-12-02）。主路是判定落库即排，
+ *    这个窗口只管扫描捞漏；打开前积压的旧闻不会补跑。
+ * 3. **冷启动**——不早于自动分析启用的时刻（2026-11-27 定）。这是「历史不要」的那道闸。
+ * 4. **去重键**——优先用归并键（同一件事只跑一次）；挑不出实体的条目退回条目级
+ *    `item:<itemId>`，不再因为没有归并键而丢掉（「来一条就要处理一条」）。
  *
- * 另加一道**冷启动闸**：不早于自动分析启用的时刻。否则打开那一刻，窗口内积压的旧闻会被
- * 整批跑一遍——那是几十次模型调用，而且每一条在当时都已经过期了。
- *
- * 四道闸都是**数据判据**，不是句式：输入是记录里的字段，输出是一个原因码。
- *
- * **「谁判的」这道闸必须留着**（用户 2026-11 定：模型不可用时可退回规则，但规则判定不得触发
- * 推送/分析）。读取侧已经不把历史规则行当当前判定（2026-12-07），但那是**显示**口径，不能
- * 当**准入**判据：2026-12-13 就是把它当成了同一件事，导致一条 `engine: 'rules'` 的判定被放行、
- * 排进分析。判据只有一处——这里；契约侧 `isAlertWorthy` 的 `engine === 'model'` 与它等价。
- *
- * **不设每日条数上限**（用户 2026-12-09：「我都说了要放开，我要观察问题」）：量由内容决定，
- * 不按到达顺序砍。被拒的新闻照常留在列表里，读者可以手动按条解读——那条路不经过这里。
+ * 不设每日条数上限（用户 2026-12-09）。推送仍由 `analysisNewsPushGate` 单独收窄，
+ * 手动按条解读的门槛由 `triggerKey = news.manual` 自己决定。
  */
 
 export const newsSentimentTriggerPolicy = Object.freeze({
@@ -153,12 +137,11 @@ export function decideNewsSentimentEscalation(input: Readonly<{
 export type NewsSentimentSkipReason =
   /** 规则引擎兜底的判定：可退回、可显示，但绝不触发推送/分析（用户 2026-11 定）。 */
   | 'sentiment-rules-engine'
-  /** 本地小模型判过、明确说「不值得深读」（deep_read = no）。 */
+  /** 旧口径（2026-12-16 前）的本地深读闸原因码，只留给历史账本显示，不再产生。 */
   | 'deep-read-declined'
-  /** 量级不到进列表门槛（`magnitude < 3`）：只留给**没有 deep_read** 的行（模型没判出来时）。 */
+  /** 旧口径的量级/归并键原因码：只留给历史账本显示，不再产生。 */
   | 'sentiment-below-magnitude'
   | 'sentiment-magnitude-absent'
-  /** 挑不出实体：没有归并键，同一件事无法只判一次。 */
   | 'sentiment-no-story-key'
   /** 发布超过补跑窗口（3 小时）：旧闻不再触发。 */
   | 'sentiment-stale'
@@ -172,15 +155,11 @@ export type NewsSentimentTriggerDecision =
   | Readonly<{ decision: 'skipped'; reasonCode: NewsSentimentSkipReason }>
 
 /**
- * 判定只要这几个字段：多要一个字段，调用方就得多读一遍库。
- *
- * `deepRead` 是升级闸的判据（用户 2026-12-09：「让本地模型做大部分判断，过滤什么时候上升到申猴」）；
- * 它缺席的行（旧记录、或模型没答出来）走原来的强度判据。
+ * 判定只要这几个字段：谁判的、什么时候发的、有没有归并键（没有就用条目 id 兜底）。
+ * 内容判断（deep_read、量级）不再参与准入（用户 2026-12-16）。
  */
 export type NewsSentimentTriggerInput = Readonly<
-  Pick<NewsSentimentRecord, 'engine' | 'impactGrade' | 'storyKey' | 'publishedAt'> & {
-    deepRead?: NewsSentimentDeepRead
-  }
+  Pick<NewsSentimentRecord, 'engine' | 'storyKey' | 'publishedAt' | 'itemId'>
 >
 
 const CANONICAL_UTC_MILLIS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u
@@ -199,28 +178,8 @@ export function decideNewsSentimentTrigger(input: Readonly<{
 }>): NewsSentimentTriggerDecision {
   const { record, asOf, enabledAt } = input
   // **谁判的**，排在最前面（用户 2026-11 定）：规则兜底可以退回、可以显示，但不得触发推送/分析。
-  // 这道闸删掉过一次（2026-12-07 退役规则引擎时，理由被写成了「读取侧只给模型判定」），代价是
-  // 一条 rules 行静默排进分析——显示口径不是准入判据，两件事必须分开。
   if (record.engine !== 'model') return { decision: 'skipped', reasonCode: 'sentiment-rules-engine' }
-  // 升级闸（用户 2026-12-09）：本地小模型说「不值得深读」就到此为止。
-  // `unanswered` 与缺失（旧行）都算「没判」——没判不是「判了不值得」，回落原来的强度判据，
-  // 不许当成 no 拒掉（否则模型偶尔答不出就静默少分析一条强新闻）。
-  if (record.deepRead === 'no') return { decision: 'skipped', reasonCode: 'deep-read-declined' }
-  const decidedByDeepRead = record.deepRead === 'yes'
-  // 判据只有一个（用户 2026-12-13）：GDELT 三字段的进列表门槛。阈值只在 magnitude 那一处，
-  // 这里不写数字；**不读 strength、不换算**——旧三档已作废，读它就是拿一个要停写的字段当判据。
-  if (!decidedByDeepRead) {
-    const grade: NewsMagnitude | undefined = record.impactGrade
-    if (grade === undefined || grade.magnitude === undefined) {
-      return { decision: 'skipped', reasonCode: 'sentiment-magnitude-absent' }
-    }
-    if (!entersList(grade)) return { decision: 'skipped', reasonCode: 'sentiment-below-magnitude' }
-  }
-  // 只有空白也算没有键：写侧守卫拒绝 `story:` 开头但内容空白的键，这里与 `isAlertWorthy`
-  // 用同一个判据（`trim()`），否则两处对「有没有键」会给出不同答案。
-  if (record.storyKey === undefined || record.storyKey.trim().length === 0) {
-    return { decision: 'skipped', reasonCode: 'sentiment-no-story-key' }
-  }
+  // 用户 2026-12-16：不再让本地小模型判断「值不值得深读」，也不再拿量级/归并键拦新新闻。
   if (!CANONICAL_UTC_MILLIS.test(record.publishedAt) || !CANONICAL_UTC_MILLIS.test(asOf)) {
     return { decision: 'skipped', reasonCode: 'sentiment-invalid-time' }
   }
@@ -236,7 +195,10 @@ export function decideNewsSentimentTrigger(input: Readonly<{
     return { decision: 'skipped', reasonCode: 'sentiment-before-enabled' }
   }
   if (published < Date.parse(enabledAt)) return { decision: 'skipped', reasonCode: 'sentiment-before-enabled' }
-  return { decision: 'queued', triggerKey: newsSentimentTriggerKey, storyKey: record.storyKey, reasonCode: 'sentiment-story-strong' }
+  // 去重键优先归并键；挑不出实体就用条目级键，保证「一条新闻也要处理」。
+  const dedupeKey = newsSentimentDedupeKey(record)
+  if (dedupeKey === undefined) return { decision: 'skipped', reasonCode: 'sentiment-no-story-key' }
+  return { decision: 'queued', triggerKey: newsSentimentTriggerKey, storyKey: dedupeKey, reasonCode: 'sentiment-story-strong' }
 }
 
 /**
@@ -246,17 +208,17 @@ export function decideNewsSentimentTrigger(input: Readonly<{
  * 同一件事——用条目 id 去重，同一件事会被判第二遍、第三遍。
  */
 /**
- * 「值不值得自动分析」的合成判据：**模型判定 + 量级过进列表门槛 + 有归并键**（用户 2026-12-13）。
- *
- * 与 `decideNewsSentimentTrigger` 是同一判据的合成版（后者还按「谁没过」给具体原因码）；
- * 三档（`strength`）已作废，这里不再读它。
+ * 「这条记录能不能自动分析」的合成判据：模型判定 + 有去重键（归并键或条目级兜底）。
+ * 与 `decideNewsSentimentTrigger` 的非时间判据一致；时间窗与冷启动由后者另判。
  */
 export function newsSentimentEligible(record: NewsSentimentTriggerInput): boolean {
   if (record.engine !== 'model') return false
-  if (record.storyKey === undefined || record.storyKey.trim().length === 0) return false
-  return record.impactGrade !== undefined && record.impactGrade.magnitude !== undefined && entersList(record.impactGrade)
+  return newsSentimentDedupeKey(record) !== undefined
 }
 
 export function newsSentimentDedupeKey(record: NewsSentimentTriggerInput): string | undefined {
-  return record.storyKey === undefined || record.storyKey.trim().length === 0 ? undefined : record.storyKey
+  const storyKey = record.storyKey?.trim() ?? ''
+  if (storyKey.length > 0) return storyKey
+  const itemId = (record.itemId ?? '').trim()
+  return itemId.length > 0 ? `item:${itemId}` : undefined
 }

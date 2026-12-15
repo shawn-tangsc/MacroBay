@@ -4,10 +4,10 @@ import { isModuleSignal } from '../../../contracts/moduleSignal'
 import { createNewsSentimentSignalQuery } from './newsSentimentSignals'
 
 /**
- * 舆情这条腿：把「强到值得分析」的新闻说成模块信号（用户 2026-11-27 定）。
+ * 舆情这条腿：把新新闻说成模块信号（2026-12-16 起每条新新闻都交给申猴）。
  *
- * 钉的是四件事：只有过闸的新闻才变成信号、去重键是归并键而不是条目 id、严重度读档位、
- * 以及「读不到」不许变成「市场很安静」（抛出去，由挂载点记成不可用）。
+ * 钉的是：模型判定且未过期的新新闻都出信号、去重键优先归并键（没有则条目 id）、
+ * 严重度仍读量级（只影响推送档）、以及「读不到」不许变成「市场很安静」。
  */
 const asOf = '2026-11-27T08:00:00.000Z'
 const baseline = '2026-11-27T00:00:00.000Z'
@@ -59,18 +59,26 @@ describe('createNewsSentimentSignalQuery', () => {
     expect((await query([record({ impactGrade: { score: 17, magnitude: 6, sensitivity: 'high' } })]).query({ asOf }))[0]!.signal.severity).toBe('medium')
     // 量级够但市场无感：也不到 high。
     expect((await query([record({ impactGrade: { score: 26, magnitude: 7, sensitivity: 'medium' } })]).query({ asOf }))[0]!.signal.severity).toBe('medium')
-    // 量级缺席 → medium（不是 high，也不回落已停写的强度）。
-    expect((await query([record({ impactGrade: undefined })]).query({ asOf }))).toHaveLength(0)
+    // 量级缺席 → 仍然出信号（量级不再是准入门槛），严重度 medium。
+    const missingGrade = await query([record({ impactGrade: undefined })]).query({ asOf })
+    expect(missingGrade).toHaveLength(1)
+    expect(missingGrade[0]!.signal.severity).toBe('medium')
     // 证据行：入队信号带量级数字（强度停写后不再保证有值，靠 magnitude 过形状校验）。
     expect((await query([record({ impactGrade: { score: 26, magnitude: 7, sensitivity: 'high' } })]).query({ asOf }))[0]!.signal.values)
       .toMatchObject({ magnitude: 7 })
   })
 
-  it('emits nothing for the four refusals, and nothing for a story without a key', async () => {
-    // 量级不到列表门槛（≥3）：不排。
-    expect(await query([record({ impactGrade: { score: 2, magnitude: 2 } })]).query({ asOf })).toHaveLength(0)
+  it('不再用量级/归并键筛内容，只保留规则兜底与冷启动两道拒绝', async () => {
+    // 量级低也照样出信号（严重度 medium）。
+    const low = await query([record({ impactGrade: { score: 2, magnitude: 2 } })]).query({ asOf })
+    expect(low).toHaveLength(1)
+    expect(low[0]!.signal.severity).toBe('medium')
+    // 规则兜底不触发分析。
     expect(await query([record({ engine: 'rules' })]).query({ asOf })).toHaveLength(0)
-    expect(await query([record({ storyKey: undefined })]).query({ asOf })).toHaveLength(0)
+    // 没有归并键：用条目级去重键，仍然出信号。
+    const noStoryKey = await query([record({ storyKey: undefined })]).query({ asOf })
+    expect(noStoryKey).toHaveLength(1)
+    expect(noStoryKey[0]!.signal.dedupeKey).toBe('item:item-rss:guid:614afcd7')
     // 冷启动：没有基线就一条都不跑（`undefined` 必须是一次真的「没有值」，不是走默认参数）。
     const noBaseline = createNewsSentimentSignalQuery({ readRecent: () => [record()] as never, readBaseline: () => undefined })
     expect(await noBaseline.query({ asOf })).toHaveLength(0)

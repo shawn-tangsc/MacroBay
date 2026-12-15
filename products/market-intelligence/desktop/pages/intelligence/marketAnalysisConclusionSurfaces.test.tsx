@@ -48,7 +48,7 @@ function stubPlatform(entries: readonly unknown[], summaryValue: unknown = summa
   const invoke = vi.fn(async (_product: string, method: string) => {
     if (method === 'marketAnalysis.getSettings') {
       return settings
-        ? { enabled: settings.enabled, providerId: 'provider-1', modelId: 'model-1', updatedAt: asOf }
+        ? { enabled: settings.enabled, updatedAt: asOf }
         : []
     }
     if (method === 'marketAnalysis.listTimeline') return { schemaVersion: 1, items: entries, nextCursor: null }
