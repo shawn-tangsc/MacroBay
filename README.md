@@ -50,19 +50,33 @@ positioning, intraday — of which Horse · review desk and Pig · trading desk 
 with one voice each, and **four unnamed helpers** called only while a job runs. Two more are not among those
 twenty-two: **Xiaodaotong** dispatches inside the app, and **Zushiye** answers in your channel.
 
-It does three things:
+**The data dashboard is the carrier for all of it**: the rate path, Treasury yields, Rat market state, Tiger
+fear and greed, Goat funds and Dog perp cockpit cards all sit on it; the calendar drawer, sentiment, the briefing
+and the post desk each have their own entry or screen. At least these jobs exist today:
 
-- **The intelligence desk**: it watches the changes that would move a call — the macro calendar and its releases,
-  funding and positioning, stablecoin and ETF flows, sentiment and option skew, news. Every number carries its
-  source and cutoff time; 841 economic indicator codes and 524 collected release events are built in, with prior
-  values and consensus aligned in one table.
-- **The analysis desk**: the analysis reads the same evidence — a conclusion can be traced back to its source,
-  together with its revisions and its cutoff; what cannot be traced is reported as a gap, never filled with a
-  neutral value that reads like data.
-- **The post desk**: the newsroom the Snake runs — pick an angle → set the view → a writer drafts in its own
-  voice → a review card says pass or fail → the post goes to the channels you enabled. The chain can be read back
-  in [Multi-agent chat](./docs/product/multi-agent-chat.md) and
-  [How the agents work together](./docs/product/agent-team.md).
+- **Market state**: relative strength across assets and where things stand, and it says when it cannot judge.
+  (Rat · market desk)
+- **Macro calendar and event broadcast**: the time and time left of each release, and what a miss means once it
+  lands. (Ox · event desk)
+- **Fear and greed, and option skew**: what a shift, an extreme or a skew dislocation means for a position.
+  (Tiger · sentiment desk)
+- **The daily briefing**: one edition a day, the day's readings and published conclusions as a three-minute page.
+  (Rabbit · briefing desk)
+- **Macro release reads and the rate path**: actual against forecast and prior, plus what the market prices for
+  the policy path. (Dragon · macro desk)
+- **News editing and posting**: pick an angle → a writer drafts in its own voice → review → you decide to send.
+  (Snake · news desk)
+- **Review**: the second run on the same release — only what moved and what did not. (Horse · review desk, not
+  enabled yet)
+- **Funds**: stablecoin and ETF net flows — money in or money out. (Goat · funds desk)
+- **News sentiment and hot-topic scanning**: polarity and strength, and what is worth a deep read or a post.
+  (Monkey · intel desk)
+- **Session opens**: one look per open — how the stretch went, what to watch next. (Rooster · open bell)
+- **Perpetual positioning and funding**: is leverage building or unwinding, and who pays. (Dog · positioning desk)
+- **What a position means intraday**: what can be done with it, with no levels. (Pig · trading desk, not enabled yet)
+
+Grouped, these are the intelligence desk, the analysis desk and the post desk — three categories, not "only three
+jobs".
 
 On the data side, more than a dozen financial data sources are integrated — exchange announcements, central-bank
 and statistics-office release schedules, FRED and Treasury yields, ETF and stablecoin flows, option skew, news
@@ -74,7 +88,7 @@ machine, and only then handed to an AI role to read. What cannot be computed or 
 every number points back to its source record and its cutoff.
 
 It is not your charting tool: candles, indicators and order tickets stay in the software you already use. It
-does two other things — it watches for the **changes that would move a call**, and it uses AI to say what the
+does another kind of thing — it watches for the **changes that would move a call**, and it uses AI to say what the
 change means: which reading moved, by how much, what it is tied to, and what would prove the call wrong. Then
 it pushes a notification to the channels you enabled, with the source and the cutoff.
 
