@@ -60,7 +60,8 @@ export { readBotNames, readRosterMap, rosterMapPath, sessionDirBytes, sessionDir
 
 import { runRosterOnce } from './bypassEmbedDsBotRosterRun'
 
-import { BYPASS_DATA_GUARD, BYPASS_PRESETS, CHIEF_DISPATCH_RULES, CHIEF_PERSONA, PERSONA_SCOPE_RULE } from './bypassEmbedPresets'
+import { BYPASS_DATA_GUARD, BYPASS_PRESETS, PERSONA_SCOPE_RULE } from './bypassEmbedPresets'
+import { CHIEF_DISPATCH_RULES, CHIEF_PERSONA } from '@platform/ai/agent/roles/chiefRole'
 import { buildDataCommonSense, buildDataHandbook } from './bypassEmbedDataHandbook'
 import type { ChannelBotSpec } from './bypassEmbedDsBotChannelBot'
 import { BYPASS_MCP_SERVER_NAME } from './bypassEmbedMcp'
@@ -241,7 +242,7 @@ export function buildRosterPlans(input: {
  * 频道专用的「祖师爷」：同一个产品里的另一个角色，**不是**小道童的分身。
  * 频道由它应答；工作目录隔离到空目录（不动用户的代码仓）。
  */
-export { CHANNEL_BOT_NAME, CHIEF_NAME } from './bypassEmbedDsBotNames'
+export { CHANNEL_BOT_NAME, CHIEF_NAME } from '@platform/ai/agent/roles/platformRoleNames'
 export const CHANNEL_BOT_WORK_DIR_SEGMENT = 'channel-workspace'
 export const CHANNEL_BOT_PRESET_ID = 'channel-bot'
 

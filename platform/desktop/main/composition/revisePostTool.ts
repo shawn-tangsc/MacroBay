@@ -21,7 +21,7 @@
  * ```
  */
 import type { McpServerTool } from '../../../mcp/server'
-import { CHIEF_NAME } from '../bypassEmbed/bypassEmbedDsBotNames'
+import { CHIEF_NAME } from '@platform/ai/agent/roles/platformRoleNames'
 import { groupTaskRooms } from '../bypassEmbed/bypassEmbedGroupTaskRooms'
 import { postReviseRunnerOf, postRevisionTargetOf, recordPostRevisionChannel } from '../bypassEmbed/bypassEmbedPostGenerationRunner'
 import { soleInFlightChannelTurn } from '../../../ai/agent-platform/channels/currentChannelTurn'

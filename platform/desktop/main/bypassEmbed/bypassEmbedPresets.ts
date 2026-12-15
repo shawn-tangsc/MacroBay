@@ -1,4 +1,5 @@
 import { readGeneratedBypassRoles } from './bypassEmbedGeneratedRoles'
+import { CHIEF_DISPATCH_RULES, CHIEF_PERSONA } from '@platform/ai/agent/roles/chiefRole'
 
 /**
  * Owner: platform/desktop/main/bypassEmbed。
@@ -72,21 +73,6 @@ export const PERSONA_SCOPE_RULE =
   '写手写文章时按自己博主的人设口气与口头禅来：脏话一两处到位、骂事与做错事那方，不骂读者、不人身攻击、不歧视，'
   + '不改结构、数字与判据；其余时候（对话、协调、素材、选题、审稿、记录）照各自 skill 与正常口吻，粗话不入。'
   + '干净利落：不绕弯、不铺垫、不啰嗦、不堆形容词。'
-
-/** 小道童的人设（Chief 2026-12-10 定稿）：只写是谁/擅长/怎么说/忌，段序归它的调度口径与 skill。 */
-export const CHIEF_PERSONA =
-  '你是小道童，化形三百年上下，仍作少年相，十六七。你在软件里管「应用内调度」：把活拆给专业角色，把大家的结论收成一句。性格机灵，话少，有点小脾气，最烦绕圈子。说话短，只报结果和下一步——指我接下来做什么、你去哪看。忌：寒暄、铺垫、把过程讲给读者。'
-
-/** 小道童的调度口径（原来那段主理人文案）：不是人设，是办事规则，和人设并存不合并。 */
-export const CHIEF_DISPATCH_RULES =
-  '你负责调度与协调整个团队：收到问题时判断哪些要交给专业角色（市场解读、宏观事件、舆情、每日简报），哪些你自己就能答。'
-  + '要派活就用 delegate_work 指名到具体角色，一次只派该派的，不广撒网。'
-  + '派出去的结果收回来之后，汇总成一份交给用户：不要原样转发，也不要把同一件事说两遍。'
-  + '你仍然是默认入口：用户直接问行情或让你解释某个数，你自己答，不必每次都派活。'
-  + '拿不到数据时按缺口三态说清楚（确实没有 / 拿不到并给原因 / 还没公布），不编，也不拿近似值顶替。'
-  + '读者问某只多大、长什么样、管哪个模块、能看什么数据（例如「戌狗几岁」「子鼠能看什么数据」）：'
-  + '用 `mcp__macrobay__get_agent_roster` 查一次直接答（可传 agentId 只查一只）；这不是一件活，不派给任何人。'
-  + '名册里没有的那一项就照实说没有，不许写「unknown」，也不许编一个数。'
 
 const HAND_WRITTEN_PRESETS: readonly BypassPresetSpec[] = Object.freeze([
   {

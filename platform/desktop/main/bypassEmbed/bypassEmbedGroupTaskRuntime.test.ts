@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { CHIEF_NAME } from './bypassEmbedDsBotNames'
+import { CHIEF_NAME } from '@platform/ai/agent/roles/platformRoleNames'
 import { noticeOf } from './bypassEmbedGroupTaskMembers'
 import {
   runGroupTask,

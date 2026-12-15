@@ -8,8 +8,9 @@
  * 不必绕经整个 roster。
  */
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, readFileSync } from 'node:fs'
+
+import { PLATFORM_ROLE_AVATAR_ASSETS, resolveAssetPath } from '@platform/ai/agent/roles/roleAssets'
 
 /** 头像 data URL 上限（ds-bot 的 avatar.image 上限）。 */
 export const AVATAR_DATA_URL_LIMIT = 160_000
@@ -34,21 +35,47 @@ export const ZODIAC_AVATAR_ASSETS: Readonly<Record<string, string>> = Object.fre
   'zodiac-monkey': 'assets/brand/agent-monkey.jpg',
   'zodiac-rooster': 'assets/brand/agent-rooster.jpg',
   'zodiac-dog': 'assets/brand/agent-dog.jpg',
-  'zodiac-pig': 'assets/brand/agent-pig.jpg',
-  // 频道专用角色「祖师爷」（素材由用户提供，与十二生肖同一条通路，不为它另开特例）
-  'channel-bot': 'assets/brand/founder-avatar.jpg'
+  'zodiac-pig': 'assets/brand/agent-pig.jpg'
 })
+
+/**
+ * 全部角色的头像素材：十二生肖来自产品角色表（id 由产品角色表派生），
+ * 小道童与祖师爷来自平台角色定义（`PLATFORM_ROLE_AVATAR_ASSETS`）。
+ * 两者同一形状，统一走一个解析器，不为平台角色另开特例。
+ */
+export const ROLE_AVATAR_ASSETS: Readonly<Record<string, string>> = Object.freeze({
+  ...ZODIAC_AVATAR_ASSETS,
+  ...PLATFORM_ROLE_AVATAR_ASSETS
+})
+
+export type AvatarReadInput = Readonly<{
+  readFile?: (path: string) => Buffer | string
+  exists?: (path: string) => boolean
+  /** `app.isPackaged`；缺省看 `process.resourcesPath`（打包后才有）。 */
+  packaged?: boolean
+  cwd?: string
+  resourcesPath?: string | undefined
+}>
 
 /** 读一个角色的图片头像；读不到返回 undefined（退回图形）。 */
 export function readRosterAvatarImage(
   id: string,
-  readFile: (path: string) => Buffer | string = (path) => readFileSync(path),
-  base = globalThis.process.cwd()
+  input: AvatarReadInput = {}
 ): string | undefined {
-  const asset = ZODIAC_AVATAR_ASSETS[id]
+  const asset = ROLE_AVATAR_ASSETS[id]
   if (asset === undefined) return undefined
+  const resourcesPath = 'resourcesPath' in input ? input.resourcesPath : process.resourcesPath
+  const resolved = resolveAssetPath({
+    asset,
+    packaged: input.packaged ?? resourcesPath !== undefined,
+    cwd: input.cwd ?? process.cwd(),
+    ...(resourcesPath === undefined ? {} : { resourcesPath }),
+    exists: input.exists ?? ((path) => existsSync(path))
+  })
+  if (!resolved.ok) return undefined
   try {
-    const bytes = readFile(join(base, asset))
+    const readFile = input.readFile ?? ((path: string) => readFileSync(path))
+    const bytes = readFile(resolved.path)
     const dataUrl = `data:image/jpeg;base64,${Buffer.from(bytes).toString('base64')}`
     return dataUrl.length > AVATAR_DATA_URL_LIMIT ? undefined : dataUrl
   } catch {

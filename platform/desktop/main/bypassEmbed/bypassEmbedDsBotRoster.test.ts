@@ -14,7 +14,8 @@ import {
   buildRosterPlans,
   ensureDsBotRoster
 } from './bypassEmbedDsBotRoster'
-import { BYPASS_DATA_GUARD, BYPASS_PRESETS, CHIEF_PERSONA, PERSONA_SCOPE_RULE } from './bypassEmbedPresets'
+import { BYPASS_DATA_GUARD, BYPASS_PRESETS, PERSONA_SCOPE_RULE } from './bypassEmbedPresets'
+import { CHIEF_PERSONA } from '@platform/ai/agent/roles/chiefRole'
 import { CHIEF_NAME, buildChannelBotInstructions, buildRosterRunInput } from './bypassEmbedDsBotRosterInputs'
 
 /**

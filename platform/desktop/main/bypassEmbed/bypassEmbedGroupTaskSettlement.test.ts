@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { CHIEF_NAME } from './bypassEmbedDsBotNames'
+import { CHIEF_NAME } from '@platform/ai/agent/roles/platformRoleNames'
 import { stallReportOf, waitingDecisionOf, watchdogActionOf } from './bypassEmbedGroupTaskSettlement'
 
 /**

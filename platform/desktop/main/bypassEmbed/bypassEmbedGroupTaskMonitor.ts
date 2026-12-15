@@ -12,7 +12,7 @@
  *    复读式短句（「收到」「好的」）与状态行（kind 有值）都不算；
  * 3. **不判「在等谁」**：平台不知道下一个该谁动，只判「多久没动静」与「有没有人在写」。
  */
-import { CHIEF_NAME } from './bypassEmbedDsBotNames'
+import { CHIEF_NAME } from '@platform/ai/agent/roles/platformRoleNames'
 
 /** 三态（用户 2026-12-14）：「等下一步」平台判不出来，旧取值已删。 */
 export const groupTaskMonitorStates = ['active', 'stalled', 'settled'] as const

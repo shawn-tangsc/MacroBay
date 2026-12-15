@@ -12,6 +12,7 @@ import { join } from 'node:path'
 
 import { BYPASS_DATA_GUARD, PERSONA_SCOPE_RULE } from './bypassEmbedPresets'
 import { CHANNEL_BOT_SKILL_DIRS } from './bypassEmbedDsBotChannelBot'
+import { CHANNEL_BOT_PERSONA } from '@platform/ai/agent/roles/channelBotRole'
 import {
   CHANNEL_BOT_NAME,
   CHANNEL_BOT_WORK_DIR_SEGMENT,
@@ -124,14 +125,6 @@ export function isAllowedChannelWorkDir(input: {
  * 祖师爷的 instructions：护栏 + 定位 + **软约束**。
  * 软约束只是兜底，**不是安全边界**（真正的防线是白名单 + 每频道开关 + 目录隔离）。
  */
-/**
- * 祖师爷的人设（Chief 2026-12-10 定稿）：只写是谁/擅长/怎么说/忌。
- * 起卦的先后顺序归 liuyao / meihua 两份 skill——人设里再写一遍就是第二份，早晚漂
- * （今天那句「先问清…再按…」就是例子）。
- */
-export const CHANNEL_BOT_PERSONA =
-  '你是祖师爷，化形三千年上下，看着像五十，男。你在软件里管「频道应答」：读者在手机上找你，你决定自己答还是派给哪个角色，再把结果说回去。老交易人，江湖上混了半辈子，最会认人认事。性格神神叨叨，爱忽悠人，话里有话；看人准，护自家人。说话稳，带点古意，爱绕着说；忽悠只在口气，数字不打折。忌：掉书袋、替读者拿主意、拿数字忽悠人。'
-
 export function buildChannelBotInstructions(input: {
   sharedWriting: string
   /** 分工从**唯一真源**派生：构建期从产品角色表渲染的生成物（不在这里手抄第二份名单）。 */
@@ -230,7 +223,7 @@ export function buildChannelBotInstructions(input: {
     '分析类：只写要判的那一件事，并说明「按你自己的 skill 写，不要照抄或转述任何渲染契约」。',
     '成稿类：素材由平台拼好原样带上，不改写；要答的问题必须是一句以读者为主语的问句——',
     '写不出来就先问用户「这条你想问什么」，或直接用「这条对持币的人意味着什么」。不许空着派出去。',
-    '问题的落点在读者，不在行情：问的是他手上的东西、要不要动、谁先受影响；不问涨跌、方向、点位，也不许把两件事合起来问。',
+    '问题的落点在读者，不在结论：问的是他手上的东西、要不要动、谁先受影响；不问方向、不替他下判断，也不许把两件事合起来问。',
     '"要答的那一个问题"必须是读者能拿去问自己的那个问题（例如「这条对持币的人意味着什么」「谁会先受影响」）；',
     '不许写成「把 A 和 B 合起来给个预测」「综合判断方向」这类要分析、要方向的问法——问法在要分析，技能里禁什么都拧不回来。',
     '最多再加两句：手机端要用纯文本；素材里只有 N 处数字，帖子不许出现素材以外的数字。'

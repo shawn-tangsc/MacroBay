@@ -13,7 +13,7 @@
  * ```
  * 边界：平台仍**不得**直接往频道推（C 方案不变）；这里只叫醒，发不发由祖师爷那轮决定。
  */
-import { CHANNEL_BOT_NAME } from '@platform/desktop/main/bypassEmbed/bypassEmbedDsBotNames'
+import { CHANNEL_BOT_NAME } from '@platform/ai/agent/roles/platformRoleNames'
 import { wakeBypassBotByName } from '@platform/desktop/main/bypassEmbed/bypassEmbedWakeBot'
 
 import type { WorkLogStore } from '../store/workLogStore'

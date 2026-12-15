@@ -29,7 +29,7 @@ import {
   uniqueMembers
 } from './bypassEmbedGroupTaskMembers'
 import { finishWithOf, mentionTargetOf, settlementOf, speakingNamesOf, runningDetailOf, taskCardIssueOf, unsettledFailureOf, waitingDecisionOf } from './bypassEmbedGroupTaskSettlement'
-import { CHIEF_NAME } from './bypassEmbedDsBotNames'
+import { CHIEF_NAME } from '@platform/ai/agent/roles/platformRoleNames'
 import { advanceOf, actorQueueOf, stepIndexFor, stepNameOf, stepOfRow, stepSpecsOf } from './bypassEmbedGroupTaskSteps'
 import { replayStepsOf } from './bypassEmbedGroupTaskReplay'
 import {

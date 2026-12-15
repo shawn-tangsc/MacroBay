@@ -7,7 +7,7 @@
  * 真机现场：21:32 手机推「卡在 写手（第 2 棒：没交稿）」判失败，21:33 写手还在按审稿意见改稿，
  * 21:34 稿其实成了——根因就是运行时按「每个成员说过一次」就收口，而这条线是 审→打回→改→再审 的多轮。
  */
-import { CHIEF_NAME } from './bypassEmbedDsBotNames'
+import { CHIEF_NAME } from '@platform/ai/agent/roles/platformRoleNames'
 import type { GroupTaskDeps, GroupTaskFinish, GroupTaskLedger, GroupTaskRecordRevision, GroupTaskRun } from './bypassEmbedGroupTaskRuntime'
 import type { GroupTaskMonitor } from './bypassEmbedGroupTaskMonitor'
 

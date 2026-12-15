@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest'
 
 import { buildRosterPlans } from './bypassEmbedDsBotRoster'
 
-import { CHANNEL_BOT_PERSONA, buildChannelBotInstructions } from './bypassEmbedDsBotRosterInputs'
+import { CHANNEL_BOT_PERSONA } from '@platform/ai/agent/roles/channelBotRole'
+import { buildChannelBotInstructions } from './bypassEmbedDsBotRosterInputs'
 import { BYPASS_DATA_GUARD, PERSONA_SCOPE_RULE } from './bypassEmbedPresets'
 
 /**
@@ -217,9 +218,9 @@ describe('成稿类派活：问法必须是读者能问自己的问题（2026-12
   })
 })
 
-describe('G3：成稿类问题「落点在读者、不在行情」（2026-12-10）', () => {
+describe('G3：成稿类问题「落点在读者、不在结论」（2026-12-10）', () => {
   it('规则段有判据句与一正一反例，且分析类模板未被改称', () => {
-    expect(instructions).toContain('问题的落点在读者，不在行情')
+    expect(instructions).toContain('问题的落点在读者，不在结论')
     expect(instructions).toContain('这条对持币的人意味着什么')
     expect(instructions).toContain('把 A 和 B 合起来给个预测')
     expect(instructions).toContain('分析类')
