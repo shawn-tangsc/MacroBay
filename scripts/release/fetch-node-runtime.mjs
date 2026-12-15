@@ -22,6 +22,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { commandPlan, executableMode } from './platform-command.mjs'
 import {
   NODE_RUNTIME_VERSION,
   expectedDigest,
@@ -56,18 +57,18 @@ export function verifyArchive({ archive, fileName, shasumsText }) {
 }
 
 function download(url, target) {
-  execFileSync(
-    'curl',
-    ['-fsSL', '--retry', '3', '--retry-connrefused', '--max-time', '900', '-o', target, url],
-    { stdio: ['ignore', 'ignore', 'inherit'] }
-  )
+  // Windows 10 1803+ / Server 2019+ 自带 curl.exe（System32），不经 shell（参数里的路径不被 cmd 再解析）。
+  const curl = commandPlan('curl', ['-fsSL', '--retry', '3', '--retry-connrefused', '--max-time', '900', '-o', target, url])
+  execFileSync(curl.command, curl.args, { stdio: ['ignore', 'ignore', 'inherit'], shell: curl.shell })
   if (!existsSync(target) || statSync(target).size === 0) throw new Error(`下载失败（空文件）：${url}`)
 }
 
 /** `tar -xf` 同时认 .tar.gz 与 .zip（macOS/Linux 的 tar 与 Windows 自带的 bsdtar 都是如此）。 */
 function extract(archive, into) {
   try {
-    execFileSync('tar', ['-xf', archive, '-C', into], { stdio: ['ignore', 'ignore', 'inherit'] })
+    // Windows 的 System32/tar.exe（bsdtar）同时认 .zip 与 .tar.gz；macOS 的 bsdtar 同理。
+    const tar = commandPlan('tar', ['-xf', archive, '-C', into])
+    execFileSync(tar.command, tar.args, { stdio: ['ignore', 'ignore', 'inherit'], shell: tar.shell })
   } catch (error) {
     throw new Error(`解压失败（需要 tar 能读 ${archive}）：${String(error)}`)
   }
@@ -111,10 +112,13 @@ export function ensureNodeRuntime({
     mkdirSync(binDir, { recursive: true })
     const binaryTarget = join(binDir, nodeExecutableName(platform))
     copyFileSync(binarySource, binaryTarget)
-    chmodSync(binaryTarget, 0o755)
+    // chmod 只在 POSIX 有意义；Windows 跳过（node.exe 的可执行位由扩展名决定）。
+    const mode = executableMode()
+    if (mode !== null) chmodSync(binaryTarget, mode)
     copyFileSync(licenseSource, join(dest, 'LICENSE'))
     log(`已放好：${binaryTarget}（随包 LICENSE 一并）`)
 
+    // Windows 上 binaryTarget 是 node.exe，execFileSync 可直接执行（不走 shell）。
     const reported = execFileSync(binaryTarget, ['-v'], { encoding: 'utf8' }).trim()
     const parsed = parseNodeVersion(reported)
     if (parsed === null) throw new Error(`随包 Node 报不出可识别的版本：${reported}`)

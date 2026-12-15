@@ -44,6 +44,8 @@ import {
   stagedNodeBinaryRelative
 } from './bypass-dsh-layout.mjs'
 import { ensureNodeRuntime } from './fetch-node-runtime.mjs'
+import { directorySizeBytes, megabytes } from './directory-size.mjs'
+import { commandPlan, executableMode } from './platform-command.mjs'
 
 const args = process.argv.slice(2)
 const readFlag = (name) => {
@@ -90,11 +92,9 @@ if (pruneOnly) {
   step(`--prune-only：跳过安装，直接在 ${dshRoot} 上裁剪`)
 } else {
 step(`安装 @deepseek-ai/dsh@${version} → ${dshRoot}（--install-strategy=nested）`)
-execFileSync(
-  'npm',
-  ['install', `@deepseek-ai/dsh@${version}`, '--prefix', dshRoot, '--install-strategy=nested', '--omit=dev', '--no-audit', '--no-fund'],
-  { stdio: 'inherit' }
-)
+// Windows 上 npm 只有 npm.cmd，execFileSync 不走 PATHEXT，需要 shell 才能解析到它。
+const npm = commandPlan('npm', ['install', `@deepseek-ai/dsh@${version}`, '--prefix', dshRoot, '--install-strategy=nested', '--omit=dev', '--no-audit', '--no-fund'])
+execFileSync(npm.command, npm.args, { stdio: 'inherit', shell: npm.shell })
 }
 
 // ── 2. 当场核结构（这三条对不上就别往下走）──────────────────────────────────────
@@ -126,7 +126,9 @@ if (nodeBin === undefined) {
 } else {
   step(`用 --node-bin 指定的那份：${resolve(nodeBin)}`)
   cpSync(resolve(nodeBin), target)
-  chmodSync(target, 0o755)
+  // chmod 只在 POSIX 有意义；Windows 上 chmod 不理解 0o755（executableMode 返回 null 时跳过）。
+  const mode = executableMode()
+  if (mode !== null) chmodSync(target, mode)
   step(`已放好：${target}`)
 }
 {
@@ -200,15 +202,9 @@ if (prune) {
 }
 
 // ── 4. 报体积与布局（给人看的数字，不做判断）──────────────────────────────────
-const du = (path) => {
-  try {
-    return Number(execFileSync('du', ['-sk', path], { encoding: 'utf8' }).split('\t')[0])
-  } catch {
-    return 0
-  }
-}
+// 不用 `du`（Windows 没有）：两个平台都用同一段 Node 目录求和。
 step(`dsh 版本: ${manifest.version}（engines.node=${manifest.engines?.node ?? '未声明'}）`)
-step(`体积: dsh=${(du(dshRoot) / 1024).toFixed(1)} MB, node=${(du(nodeRoot) / 1024).toFixed(1)} MB`)
+step(`体积: dsh=${megabytes(directorySizeBytes(dshRoot))} MB, node=${megabytes(directorySizeBytes(nodeRoot))} MB`)
 step(`嵌套仍成立: ${existsSync(appBoot) ? 'yes' : 'no'}`)
 step(`安装包内落点: ${dshEntryRelative()} · ${stagedNodeBinaryRelative(platform)}`)
 step('完成（未打包、未签名）')
