@@ -82,6 +82,11 @@ type RepositoryInput = ({ filePath: string; storage?: never } | { storage: Marke
    * 只有装配处看得见服务端回报；不注入就只落调用次数。**字符数不许当 token 传进来。**
    */
   runUsagesOf?: (runId: string) => readonly import('./workLogRunTokens').RunCallUsage[] | undefined
+  /**
+   * 读者时区（Chief 2026-12-15 拍板 #2）：殿行的「迟到补跑」与时间轴那一行同判据。
+   * 装配处不注入＝算不出开盘时刻，那一格不写。
+   */
+  readerTimeZoneOf?: () => string
 }>
 
 export function createMarketAnalysisRepository(input: RepositoryInput): MarketAnalysisRepository {
@@ -93,7 +98,7 @@ export function createMarketAnalysisRepository(input: RepositoryInput): MarketAn
     // 装配（迁移 + 三个存储）也在这层 try 里：迁移失败时，自开的库要和其它失败一样被关掉，
     // 否则一次坏库会留下一个句柄，下次重开就成了「文件被占用」。
     const stores = assembleMarketAnalysisStores(sqlite, MARKET_ANALYSIS_SCHEMA_VERSION, input.onWorkLogAppended)
-    return createRepository(sqlite, owned, stores, input.newsJudgementOf, runUsagesOf)
+    return createRepository(sqlite, owned, stores, input.newsJudgementOf, runUsagesOf, input.readerTimeZoneOf)
   } catch (error) {
     if (owned) sqlite.close()
     throw error
@@ -105,7 +110,8 @@ function createRepository(
   owned: boolean,
   stores: MarketAnalysisRepositoryStores,
   newsJudgementOf?: (itemId: string) => import('../../../contracts/newsWorkLogContent').NewsWorkLogJudgement | undefined,
-  runUsagesOf?: (runId: string) => readonly import('./workLogRunTokens').RunCallUsage[] | undefined
+  runUsagesOf?: (runId: string) => readonly import('./workLogRunTokens').RunCallUsage[] | undefined,
+  readerTimeZoneOf?: () => string
 ) {
   const { analysisIo, records, retry } = stores
   // 六个写点共用的推导（谁 / 哪条链 / 第几行）。W1 在 `signalLedgerStore` 里用同一个实例。
@@ -113,7 +119,8 @@ function createRepository(
     database: sqlite.database,
     workLog: stores.workLog,
     ...(newsJudgementOf === undefined ? {} : { newsJudgementOf }),
-    ...(runUsagesOf === undefined ? {} : { runUsagesOf })
+    ...(runUsagesOf === undefined ? {} : { runUsagesOf }),
+    ...(readerTimeZoneOf === undefined ? {} : { readerTimeZoneOf })
   })
   const cursors = new Map<string, Readonly<{ eventGroupId?: string; occurredAt: string; id: string; expiresAt: number }>>()
 

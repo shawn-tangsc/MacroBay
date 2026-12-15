@@ -137,6 +137,14 @@ export type WorkLogPayloadField = Readonly<{
    */
   labelKeys?: readonly string[]
   /**
+   * 闭集码 → 读者文案键（`{ asia: '…field.rooster.value.asia' }`）。
+   *
+   * 为什么需要它：`payload` 里存的是码，不是句子（零字面量）；抽屉直接 `String(raw)` 会把
+   * `asia`、`true` 这种内部写法印给读者（Chief 2026-12-15）。**布尔值不用逐格声明**——
+   * 读侧统一走 `field.boolean.yes/no`。
+   */
+  valueKeys?: Readonly<Record<string, string>>
+  /**
    * 默认 `false`：只有显式 `true` 且 `labelKeys` 两侧都解析得出的字段才进抽屉。
    * 指针类（`snapshotId`、`recordRef`…）默认不显示，读者拿它们做不了任何事。
    */

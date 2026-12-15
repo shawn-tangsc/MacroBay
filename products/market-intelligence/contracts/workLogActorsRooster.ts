@@ -1,0 +1,47 @@
+import type { WorkLogActorDeclaration } from './workLog'
+
+/**
+ * 酉鸡 · 定时盘口 的记录结构（从 `workLogActors.ts` 抽出来：那份文件到 500 行门禁，
+ * 与卯兔同一个理由）。
+ *
+ * 三格只说「这一场开盘发生了什么」，不复述模型原文：正文在分析文档里，殿行只引 `run` / `snapshot`。
+ * 2026-12-15（Chief 拍板 #2）：`session` 与 `lateCatchUp` 接上了生产者；`focusRef` 仍没有来源，
+ * 保留缺口——登记了却没人写，比删掉更能看出「这一格还没接」。
+ */
+const valueKey = (slot: 'asia' | 'europe' | 'us'): string =>
+  `pages.intelligence.portal.dashboard.workLog.field.rooster.value.${slot}`
+
+export const roosterActorDeclaration: WorkLogActorDeclaration = {
+  actorKey: 'zodiac-rooster',
+  enabled: true,
+  payloadSchemaVersion: 1,
+  payload: {
+    fields: [
+      {
+        name: 'session',
+        records: '这是哪个开盘场次（亚洲 / 欧洲 / 美洲），闭集三选一；读不到就不写行',
+        whenMissing: 'not-applicable',
+        visible: true, labelKeys: ['pages.intelligence.portal.dashboard.workLog.field.rooster.session'],
+        // 库里存 `asia`/`europe`/`us`；不映射的话抽屉会把内部码原样印给读者。
+        valueKeys: { asia: valueKey('asia'), europe: valueKey('europe'), us: valueKey('us') }
+      },
+      {
+        name: 'lateCatchUp',
+        records: '是不是迟到补跑；补跑必须显式标出，否则「准时看了一次」与「晚了补的」分不开',
+        whenMissing: 'not-applicable',
+        visible: true, labelKeys: ['pages.intelligence.portal.dashboard.workLog.field.rooster.lateCatchUp'],
+      },
+      {
+        name: 'focusRef',
+        records: '当日关注点的引用（关注点本身在别的读口，不复制正文）',
+        whenMissing: 'empty',
+        visible: true, labelKeys: ['pages.intelligence.portal.dashboard.workLog.field.rooster.focusRef'],
+      }
+    ]
+  },
+  writePoints: ['W2', 'W3'],
+  eventKinds: ['ai-action'],
+  titleKeys: ['pages.intelligence.portal.dashboard.workLog.title.rooster.aiAction'],
+  detailRef: ['run', 'snapshot'],
+  explicitlyExcluded: '不复述模型原文（行标题只存键与参数）；不追涨跌、不给买卖方向。'
+}

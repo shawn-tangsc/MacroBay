@@ -170,7 +170,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
   const newsDeepReview = createNewsDeepReviewStoreOrUndefined(join(input.dataDir, 'news-deep-review.sqlite'))
   // 殿行判定读口在评分库；缺省＝不写内容（不报错、不写空话）。
   const repository = createMarketAnalysisRepository({
-    storage: analysisSqlite,
+    storage: analysisSqlite, readerTimeZoneOf: timeZone, // 殿行「迟到补跑」与时间轴同判据（Chief 2026-12-15）
     ...(input.newsJudgementOf === undefined ? {} : { newsJudgementOf: input.newsJudgementOf })
   })
   repository.workLogRead.setDetailReaders?.({ ...(input.newsJudgementOf === undefined ? {} : { newsJudgementOf: input.newsJudgementOf }), ...(input.magnitudeOf === undefined ? {} : { magnitudeOf: input.magnitudeOf }), ...(newsMaterials === undefined ? {} : { materialsOf: (itemId: string) => readNewsMaterialsOf(newsMaterials, itemId) }), isDeepReviewTransferred: (runId: string) => newsDeepReview?.isTransferred(runId) === true })

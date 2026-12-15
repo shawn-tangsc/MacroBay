@@ -38,7 +38,13 @@ export const workLogText = {
       snake: { channels: '发往通道', reviewResult: '过审结果' },
       goat: { stablecoinDataDay: '稳定币数据日', etfTradingDay: 'ETF 数据日', gapCount: '缺口条数' },
       monkey: { strengthTier: '强度档', storyKey: '事件键' },
-      rooster: { session: '场次', lateCatchUp: '迟到补跑', focusRef: '当日关注点' },
+      rooster: {
+        session: '场次', lateCatchUp: '迟到补跑', focusRef: '当日关注点',
+        // 库里存码、这里存句子（`valueKeys` 指过来）；抽屉不许把 `asia` 原样印给读者。
+        value: { asia: '亚洲', europe: '欧洲', us: '美洲' }
+      },
+      // 布尔格子的两个词只此一处：写侧存 true/false，读侧按它翻。
+      boolean: { yes: '是', no: '否' },
       dog: { oiWindow: '持仓窗口', fundingWindow: '资金费率窗口', gaps: '缺口' }
     },
     // 详情抽屉里「寅虎 · 情绪交易所 · 情绪研判」的内容区（用户 2026-12-12 批准，按原型 1:1）。
@@ -380,7 +386,11 @@ export const workLogText = {
       snake: { channels: 'Channels', reviewResult: 'Review result' },
       goat: { stablecoinDataDay: 'Stablecoin data day', etfTradingDay: 'ETF trading day', gapCount: 'Gaps' },
       monkey: { strengthTier: 'Strength tier', storyKey: 'Story key' },
-      rooster: { session: 'Session', lateCatchUp: 'Late catch-up', focusRef: 'Focus' },
+      rooster: {
+        session: 'Session', lateCatchUp: 'Late catch-up', focusRef: 'Focus',
+        value: { asia: 'Asia', europe: 'Europe', us: 'Americas' }
+      },
+      boolean: { yes: 'Yes', no: 'No' },
       dog: { oiWindow: 'Open-interest window', fundingWindow: 'Funding window', gaps: 'Gaps' }
     },
     detail: {

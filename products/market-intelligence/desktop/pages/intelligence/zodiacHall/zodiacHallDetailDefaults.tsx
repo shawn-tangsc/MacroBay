@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react'
 import { workLogActors } from '../../../../contracts/workLogActors'
 import { zodiacActorKeys } from '../../../../contracts/workLog'
+import type { WorkLogPayloadField } from '../../../../contracts/workLog'
 import type { WorkLogDetail } from '../../../../service/intelligence/store/workLogReader'
 import { registerZodiacHallDetailDefault } from './zodiacHallDetailRegistry'
 import { NewsAnalysisDetailSlot, newsAnalysisDetailDataOf } from './newsAnalysisDetail/NewsAnalysisDetailSlot'
@@ -15,21 +16,64 @@ import { marketStateDetailContent } from './zodiacHallDetailMarketState'
  */
 type Resolve = (key: string, params?: Record<string, string | number>) => string
 
-/** 抽屉里只给读者看「可见且两语都解析得出」的格子（契约里 `visible` + `labelKeys`）。 */
+/** 布尔格子的两个词（两语都在文案表里，键只此一处）。 */
+const BOOLEAN_VALUE_KEYS = Object.freeze({
+  yes: 'pages.intelligence.portal.dashboard.workLog.field.boolean.yes',
+  no: 'pages.intelligence.portal.dashboard.workLog.field.boolean.no'
+} as const)
+
+type WorkLogPayloadFieldView = WorkLogPayloadField
+
+/**
+ * 这一格的读者文案：布尔走统一的两个词，闭集码走登记表里的 `valueKeys`，
+ * 其余标量原样（数据日、条数这类本身就是读者读法）。
+ *
+ * 结构化值（对象 / 数组）**不给**：默认块只会印成 `[object Object]`，
+ * 那种格子要它自己的渲染器，宁可不画。
+ */
+function fieldValueText(field: WorkLogPayloadFieldView, raw: unknown, resolveText: Resolve): string | undefined {
+  if (typeof raw === 'boolean') return resolveText(BOOLEAN_VALUE_KEYS[raw ? 'yes' : 'no'])
+  if (typeof raw === 'number' && Number.isFinite(raw)) return String(raw)
+  if (typeof raw !== 'string') return undefined
+  const mapped = field.valueKeys?.[raw]
+  if (mapped !== undefined) {
+    // 声明了却解析不出（键写错/漏译）＝这一格没有读者读法：不画，也不退回内部码。
+    const text = resolveText(mapped)
+    return text === '' ? undefined : text
+  }
+  /**
+   * 没声明映射的字符串：**带拉丁字母的一律不印**。
+   *
+   * 这一条挡的是内部码（`asia`、`done`、`weak` 这类 kebab / 拉丁标识），不是措辞：
+   * 判定只看字符形状，不看它是不是某个词。日期（`2026-12-15`）、数字与中文值（已经是读者读法）
+   * 照旧显示。要给某个闭集码上屏，就在登记表里声明 `valueKeys`——那是唯一入口。
+   */
+  return /[A-Za-z]/.test(raw) ? undefined : raw
+}
+
+/**
+ * 抽屉里只给读者看「可见且两语都解析得出」的格子（契约里 `visible` + `labelKeys`）。
+ *
+ * 值从 **`payload`** 取（契约是 `payload.fields`）：`detailRef` 只是指回正文的指针，
+ * 从这里读字段等于把指针当内容（Chief 2026-12-15 查出的读侧缺陷）。
+ */
 export function visibleFieldPairs(detail: WorkLogDetail, resolveText: Resolve): readonly Readonly<{ label: string; value: string }>[] {
   const latest = detail.items.at(-1)
   if (latest === undefined) return []
   const declaration = workLogActors.find((actor) => actor.actorKey === latest.actorKey)
   if (declaration === undefined) return []
-  const payload = latest.detailRef
+  const payload = latest.payload
+  if (payload === undefined) return []
   const pairs: Array<Readonly<{ label: string; value: string }>> = []
   for (const field of declaration.payload.fields) {
     if (field.visible !== true || field.labelKeys === undefined) continue
-    const raw = (payload as Record<string, unknown>)[field.name]
-    if (raw === undefined || raw === null || raw === '') continue
     const labelKey = field.labelKeys[0]
     if (labelKey === undefined) continue
-    pairs.push({ label: resolveText(labelKey), value: String(raw) })
+    const value = fieldValueText(field, payload[field.name], resolveText)
+    if (value === undefined || value === '') continue
+    const label = resolveText(labelKey)
+    if (label === '') continue
+    pairs.push({ label, value })
   }
   return pairs
 }
