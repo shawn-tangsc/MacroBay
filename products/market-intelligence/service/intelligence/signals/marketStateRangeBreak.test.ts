@@ -66,12 +66,12 @@ describe('rangeBreakBufferPercent', () => {
     for (const leg of rangeBreakLegs) expect(rangeBreakBufferPercent(leg)).toBe(0.8)
   })
 
-  it('keeps the derived band as the reason the floor exists, not as a second source', () => {
-    // 地板与典型波动的关系写清：典型波动 < 地板时取地板；地板是常量，不是从别的表里再算一遍。
-    expect(rangeBreakPolicy.confirmBuckets).toBe(2)
-    expect(rangeBreakPolicy.cooldownReasonCode).toBe('market-state-cooldown')
-    expect(rangeBreakPolicy.cooldownMs).toBe(60 * 60 * 1_000)
-  })
+  /**
+   * 「连续 2 拍」与「60 分钟唤起去重」的常量已删（2026-12-15，架构师核出它们没有生产消费者、
+   * Chief 拍板删掉）：原来这里那条用例只断言两个常量等于某个数，挡不住任何行为——正是「假守卫」
+   * 的形状。真正在跑的两件事各有各的用例：状态机去重（`marketStateRangeBreakReader` 那组）与
+   * 时间窗（`signalWakeCooldown.test.ts`），不在这里再断言一份常量。
+   */
 })
 
 describe('rangeBreakCalendarOf', () => {

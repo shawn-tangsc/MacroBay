@@ -147,21 +147,22 @@ const RANGE_BREAK_WINDOW_MINUTES = 15
  * 不代表缓冲要取 5 分钟那一档——缓冲管的是「越过边界还得多走一步」，那一步按读者的一拍算。
  */
 /**
- * 区间突破的政策表（2026-12-10 用户选「两个都做」）：阈值、站住几拍、唤起去重窗，**只在这里定义一次**。
+ * 区间突破的政策表：**只有缓冲地板一条**，只在这里定义一次。
  *
  * 为什么阈值要抬：0.15% 对 BTC 15 分钟几乎等于没动，价格在区间上沿附近抖一下就算「突破」——
- * 今天三小时响了 11 次（16:39…19:35 UTC），几乎每 15 分钟一次。所以加一条**地板**，
+ * 2026-12-10 那天三小时响了 11 次（16:39…19:35 UTC），几乎每 15 分钟一次。所以加一条**地板**，
  * 不再只看「一个典型波动」。
+ *
+ * **「连续 2 拍」与「60 分钟唤起去重」曾经写在这张表里，但从来没被任何生产代码读过**（2026-12-15
+ * 架构师核出、Chief 拍板删除）：真正管「只冒一下不算」的是**状态机**（`cross_asset_meta` 的
+ * `market-state.range-break.outside`，必须回区间内再穿出才算下一次），真正管时间窗的是
+ * `signalWakeCooldownPolicy`（`requestSignalAnalysis.ts`），而 range-break 是状态机唤醒键、
+ * 被明确排除在时间窗外——两套名字相近的实现摆在旁边，已经有人照着把死配置写成了「现行规则」。
+ * 要接上「连续 2 拍」是新增行为，得用户点头；在那之前不放常量。
  */
 export const rangeBreakPolicy = Object.freeze({
   /** 缓冲地板（%）：越界幅度不到这个数，一律不算突破。 */
-  minimumBufferPercent: 0.8,
-  /** 突破后要**连续几拍**都收在区间外才算命中（只冒一下不算）。 */
-  confirmBuckets: 2,
-  /** 唤起去重窗：同 ruleId + 同资产，这段时间内只唤起一次分析（通知那 2 小时合并窗不动）。 */
-  cooldownMs: 60 * 60 * 1_000,
-  /** 被去重窗挡下时，触发台账里那一行的具名原因。 */
-  cooldownReasonCode: 'market-state-cooldown'
+  minimumBufferPercent: 0.8
 } as const)
 
 export function rangeBreakBufferPercent(leg: SharpMoveLeg): number {
