@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { release } from 'node:os'
 import { join, resolve } from 'node:path'
 
+import { builtinSkillResourceRoots } from '@platform/ai/agent/skills/skillRoots'
 import { AgentSessionRuntimeService } from '../../ai/agent-platform/runtime/AgentSessionRuntimeService'
 import { createAgentRuntimeConsoleTraceRecorder } from '../../ai/agent-platform/runtime/AgentRuntimeOpenTelemetryTraceRecorder'
 import { AgentRuntimeCompositionService } from '../../ai/agent-platform/runtime/AgentRuntimeCompositionService'
@@ -833,10 +834,7 @@ async function syncBuiltinSkills(): Promise<void> {
 }
 
 function getBuiltinSkillResourceRoots(): string[] {
-  return [
-    join(app.getAppPath(), 'resources', 'skills'),
-    join(process.resourcesPath, 'skills')
-  ]
+  return builtinSkillResourceRoots({ appPath: app.getAppPath(), resourcesPath: process.resourcesPath })
 }
 
 export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = {}): Promise<void> {

@@ -61,7 +61,7 @@ describe('built-in skill sync', () => {
 
   it('copies bundled skills, writes the install version, and registers them as enabled built-ins', async () => {
     const root = join(tmpdir(), 'ai-desktop-platform-tests', 'builtin-sync', `install-${Date.now()}`)
-    const resourceRoot = join(root, 'resources', 'skills')
+    const resourceRoot = join(root, 'platform', 'ai', 'agent', 'skills')
     const workspace: AgentWorkspaceEntity = {
       id: 'workspace-1',
       name: 'Workspace',
@@ -109,7 +109,7 @@ describe('built-in skill sync', () => {
 
   it('still syncs metadata when files are already on the current app version', async () => {
     const root = join(tmpdir(), 'ai-desktop-platform-tests', 'builtin-sync', `metadata-${Date.now()}`)
-    const resourceRoot = join(root, 'resources', 'skills')
+    const resourceRoot = join(root, 'platform', 'ai', 'agent', 'skills')
     await createBuiltinSkill(resourceRoot)
     await mkdir(join(root, 'Skills', 'skill-creator'), { recursive: true })
     await writeFile(join(root, 'Skills', 'skill-creator', 'SKILL.md'), '# stale but versioned', 'utf8')
@@ -140,7 +140,7 @@ describe('built-in skill sync', () => {
    */
   it('skips a container directory that has no SKILL.md at its root', async () => {
     const root = join(tmpdir(), 'ai-desktop-platform-tests', 'builtin-sync', `container-${Date.now()}`)
-    const resourceRoot = join(root, 'resources', 'skills')
+    const resourceRoot = join(root, 'platform', 'ai', 'agent', 'skills')
     await createBuiltinSkill(resourceRoot, 'find-skills')
     await createBuiltinSkill(join(resourceRoot, 'product'), 'zodiac-rat')
     const service = createSkillService({ paths: paths(root) })
@@ -160,7 +160,7 @@ describe('built-in skill sync', () => {
 
   it('does not throw on an empty directory that has no SKILL.md', async () => {
     const root = join(tmpdir(), 'ai-desktop-platform-tests', 'builtin-sync', `empty-${Date.now()}`)
-    const resourceRoot = join(root, 'resources', 'skills')
+    const resourceRoot = join(root, 'platform', 'ai', 'agent', 'skills')
     await createBuiltinSkill(resourceRoot, 'skill-creator')
     await mkdir(join(resourceRoot, 'empty-container'), { recursive: true })
     const service = createSkillService({ paths: paths(root) })
