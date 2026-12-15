@@ -59,12 +59,6 @@
   white-space: nowrap;
 }
 
-/* 失败落在那一行：整行宽，不挤掉名字与动作。 */
-.agent-role-failure {
-  grid-column: 1 / -1;
-  color: var(--danger);
-}
-
 /* 待应用明细：一行一只角色，说清「是谁、变了什么」；不在下方列表的要标出来。 */
 .agent-roles-pending-list {
   display: grid;

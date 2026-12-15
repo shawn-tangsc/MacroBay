@@ -1,5 +1,4 @@
 {
-  "apps/desktop-shell/src/renderer/src/shell/settings/ai-roles/agentRolesSettings.css :: .agent-role-failure": 1,
   "apps/desktop-shell/src/renderer/src/styles.css :: .agent-chat-trace-failure": 1,
   "apps/desktop-shell/src/renderer/src/styles.css :: .agent-chat-trace-failure__message": 1,
   "apps/desktop-shell/src/renderer/src/styles.css :: .agent-gateway-route__state[data-state='error']": 1,
