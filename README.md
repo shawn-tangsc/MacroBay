@@ -323,12 +323,7 @@ boundary it used.
 
 ## Status
 
-MacroBay is **alpha** (`0.5.0`). macOS is the primary development and build platform; it was actually
-installed and used during 0.4.0, and has not been re-verified by a real install since. Panels still
-need your own provider credentials; anything that cannot be read is reported as a gap. The macOS `.dmg`
-is unsigned; Windows installers build in CI and on Windows 11 x64 hardware, but the installed app is
-not verified there yet, and Linux has no packaging.
-See [Status and limitations](./docs/reference/status-and-limitations.md).
+MacroBay is **alpha** (`0.5.0`). See [Status and limitations](./docs/reference/status-and-limitations.md).
 
 ## Roadmap
 
@@ -384,7 +379,3 @@ multi-agent team model (the zodiac roles, group-task hand-offs between them, and
 ## License
 
 [AGPL-3.0](./LICENSE) © 2026 MacroBay contributors
-
-Use it, change it, run it yourself, share it — no fee, no permission needed. The one thing not
-allowed: taking a modified version, running it as a hosted service for others, and keeping your
-changes closed. Data, your own keys and what is on your machine are outside this license.

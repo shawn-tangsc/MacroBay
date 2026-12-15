@@ -279,10 +279,7 @@ pnpm dev
 
 ## 状态
 
-MacroBay 目前是 **alpha**（`0.5.0`）。macOS 是主要开发和构建平台；0.4.0 有人实际安装使用过，之后
-没有再做真机安装验收。面板仍需你自己的供应商凭据；读不到的数据会如实报成缺口。macOS 安装包可从
-源码构建但未签名，Windows 安装器能在 CI 和 Windows 11 x64 真机上构建，但安装后的运行态尚未验证，
-Linux 尚未配置打包。详见[状态与限制](./docs/reference/status-and-limitations.zh-CN.md)。
+MacroBay 目前是 **alpha**（`0.5.0`）。详见[状态与限制](./docs/reference/status-and-limitations.zh-CN.md)。
 
 ## 路线图
 
@@ -335,6 +332,3 @@ Electron 41 · React 19 · TypeScript 5.8 · pnpm 10。本地 AI 开发笔记可
 ## 许可证
 
 [AGPL-3.0](./LICENSE) © 2026 MacroBay contributors
-
-你可以自己用、改、自己部署、分享给朋友，都不用付费、不用申请。只有一件事不允许：把改过的版本
-做成对外经营的托管服务，却不公开你的改动。数据、你自己的 Key、你本机上的东西都不在这份许可里。
