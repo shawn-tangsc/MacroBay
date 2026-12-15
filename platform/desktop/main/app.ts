@@ -1176,13 +1176,12 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
     deliveryCleanup: () => channelDeliveryMaintenance.runSlice(),
     deliveryRetry: () => channelDeliveryMaintenance.runRetrySlice(),
     inboundRecovery: () => channelInboundExecutionRunner.recoverOnce(),
+    // 启动恢复退避用尽之后继续试：2026-12-15 代理比退避晚 23 秒回来，代价是两小时没有推送。
+    startupResume: () => channelManagementService.resumePending(),
     adapterMaintenance: {
-      telegram: () => telegramRuntimeMaintenance.runOnce(),
-      slack: () => slackRuntimeMaintenance.runOnce(),
-      lark: () => larkRuntimeMaintenance.runOnce(),
-      qq: () => qqRuntimeMaintenance.runOnce(),
-      discord: () => discordRuntimeMaintenance.runOnce(),
-      wechat: () => wechatRuntimeMaintenance.runOnce()
+      telegram: () => telegramRuntimeMaintenance.runOnce(), slack: () => slackRuntimeMaintenance.runOnce(),
+      lark: () => larkRuntimeMaintenance.runOnce(), qq: () => qqRuntimeMaintenance.runOnce(),
+      discord: () => discordRuntimeMaintenance.runOnce(), wechat: () => wechatRuntimeMaintenance.runOnce()
     }
   }
   registerChannelMaintenanceJobHandlers(jobRuntime, channelMaintenanceJobDeps)
