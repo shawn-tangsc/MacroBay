@@ -1,30 +1,15 @@
 import { spawn as nodeSpawn, type ChildProcess } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { applyProxyEnvironment, type BypassProxyDecision } from './bypassEmbedProxy'
-import { ensureAgentPresets } from './bypassEmbedPresets'
-import { ensureMcpClientConfig } from './bypassEmbedMcp'
-import { ensureStartupNoticeAcknowledged } from './bypassEmbedStartupNotice'
-import { ensureDsBotPresets } from './bypassEmbedDsBot'
-import { presentSections, readPatchText } from './bypassPatchWriter'
+import type { BypassProxyDecision } from './bypassEmbedProxy'
 import { resolveChildExit } from './bypassEmbedChildExit'
 import { appendStdoutTail, parseAddressLine } from './bypassEmbedAddressLine'
 import { terminateChild } from './bypassEmbedChildKill'
 import { createProcessRecordStore } from './bypassEmbedProcessRecord'
-import { ensureWorkspaceSeed } from './bypassEmbedWorkspaceSeed'
-import { installDsBotBundle, readPackageVersion } from './bypassEmbedDsBotInstall'
-import { applyDsBotPreSpawn } from './bypassEmbedDsBotPreSpawn'
-import {
-  BYPASS_WORKSPACE_TITLE,
-  ensureDefaultWorkspaceTitle,
-  ensureProfileWorkspaceDirectory
-} from './bypassEmbedWorkspace'
+import { prepareBypassEmbedStart } from './bypassEmbedStartPreparation'
+import { decideStartTimeoutVerdict, lateStartDeadline } from './bypassEmbedStartTimeout'
 import {
   BYPASS_EMBED_APP_ARGS,
-  assertIsolatedHome,
-  bypassEmbedHomes,
-  preconditionFailure,
   type BypassEmbedConfig
 } from './bypassEmbedConfig'
 
@@ -69,6 +54,8 @@ export function createBypassEmbedProcess(input: {
   deps: BypassEmbedProcessDeps
   /** 杀子进程后的强杀等待；测试里可以调小。 */
   killGraceMs?: number
+  /** 子进程意外退出后自动拉起前的等待；测试里可以调小。默认 5 秒（与 `decideChildExit` 一致）。 */
+  autostartDelayMs?: number
   /** 状态变化通知：视图宿主据此在「起好之后又崩了」时把视图摘掉，让失败说明露出来。 */
   onStateChange?: (state: BypassEmbedState) => void
   /**
@@ -136,10 +123,20 @@ export function createBypassEmbedProcess(input: {
 }): BypassEmbedProcess {
   const { config, deps } = input
   const killGraceMs = input.killGraceMs ?? 2_000
+  const autostartDelayMs = input.autostartDelayMs ?? 5_000
   const recordPath = join(config.root, 'process.json')
 
   let state: BypassEmbedState = { status: 'idle' }
   let child: ChildProcess | null = null
+  /**
+   * 正在起（或已就绪）的那一代子进程。**按代号**记账，不按句柄：
+   *
+   * 2026-12-16 真机——超时判定先 `killChild()`（句柄置空），那一代的退出事件随后才到，于是被当成
+   * 「上一代迟到的退出」放过；可它其实是我们自己这一代死了，没有任何人接管。代号只回答一件事：
+   * 这条事件/这段 stdout 属于现在这一代吗。
+   */
+  let attemptSeq = 0
+  let currentAttempt: LiveAttempt | null = null
   /**
    * 「我们自己杀的」按**那个子进程自己**记，不能是一个共享布尔量。
    *
@@ -161,6 +158,15 @@ export function createBypassEmbedProcess(input: {
    */
   let inFlight: Promise<BypassEmbedState> | null = null
   let stdoutTail = ''
+
+  /** 这一代子进程的账：代号、句柄、以及「它落定成什么」的等待。 */
+  type LiveAttempt = {
+    id: number
+    child: ChildProcess
+    /** ready / 死掉 / 判超时时落定；「同一代还在起」的调用方靠它复用，不再另起一份。 */
+    outcome: Promise<BypassEmbedState>
+    resolveOutcome: (state: BypassEmbedState) => void
+  }
 
   const setState = (next: BypassEmbedState): BypassEmbedState => {
     input.onLog?.('bypass.state', {
@@ -186,6 +192,8 @@ export function createBypassEmbedProcess(input: {
   const killChild = (): void => {
     const current = child
     child = null
+    // 主动收掉的那一代到此为止：它迟到的 stdout / 退出事件都只解释它自己。
+    currentAttempt = null
     terminateChild({
       child: current,
       kill: deps.kill,
@@ -209,150 +217,41 @@ export function createBypassEmbedProcess(input: {
   }
 
   const startOnce = async (): Promise<BypassEmbedState> => {
-    // 凭据拿到就注入 env；拿不到也照常启动——「起没起来」与「有没有模型 Key」是两件事。
-    let credentialEnv: Readonly<Record<string, string>> = {}
-    if (input.resolveCredential !== undefined) {
-      // vault 可能刚好在解锁（几百毫秒级）：给它两三次机会，界面这段时间仍是「正在准备」。
-      // 持久失败再判死，并把**当时看到的供应商清单**记进日志（2026-12-05：只记 reason 查不动）。
-      let resolved = await input.resolveCredential()
-      for (const waitMs of [300, 900]) {
-        if (resolved.ok) break
-        await new Promise((resolve) => setTimeout(resolve, waitMs))
-        resolved = await input.resolveCredential()
-      }
-      if (!resolved.ok) {
-        input.onLog?.('bypass.credential', { snapshot: resolved.snapshot })
-      } else {
-        credentialEnv = resolved.env
-      }
-    }
-    const precondition = preconditionFailure(config.launch)
-    if (precondition !== null) return fail(precondition)
-    cleanupStale()
-
-    const homes = bypassEmbedHomes(config.root)
-    try {
-      assertIsolatedHome(config.root, homes)
-    } catch (error) {
-      return fail(error instanceof Error ? error.message : 'bypass-embed-home-invalid')
-    }
-    try {
-      mkdirSync(homes.home, { recursive: true })
-      mkdirSync(homes.dshHome, { recursive: true })
-    } catch (error) {
-      // 目录建不出来（只读盘、路径被占成文件）：给具名失败，别让异常从 start() 里冲出去。
-      return fail(`home-unwritable: ${error instanceof Error ? error.message : String(error)}`)
-    }
-
-    // 先扫孤儿：观潮被强退时子进程会留着（ppid=1），只按记录里的 pid 清会漏。
-    input.sweepOrphans?.()
-    // 代理：它自己会裸连（web_fetch 走它自己的网络栈），必须把观潮这一档如实传下去。
-    let proxyInput: { decision: BypassProxyDecision; bypassRules: string } | null = { decision: { kind: 'direct' }, bypassRules: '' }
-    if (input.resolveProxy !== undefined) {
-      const resolved = await input.resolveProxy()
-      if (resolved === null) return fail('proxy-unresolvable')
-      proxyInput = resolved
-    }
-    // 两件「预置它的数据」，都必须在它没起来之前做（避免和它的写入抢）：
-    //  1) 默认工作区目录 → 它自己的 profile 覆盖层；
-    //  2) 默认工作区标题 → 直接改它的 JSON 存档（幂等，已是目标名就不写）。
-    mkdirSync(config.workspaceDirectory, { recursive: true })
-    const profileResult = ensureProfileWorkspaceDirectory({
-      dshHome: join(config.root, 'dsh-home'),
-      documentsDirectory: config.workspaceDirectory
+    // 起进程之前的全部预置（凭据 / HOME / 代理 / profile / MCP）抽在 `bypassEmbedStartPreparation`：
+    // 这里只管状态机。它返回具名原因时落 failed，不在这里重写一套判据。
+    const prepared = await prepareBypassEmbedStart({
+      config,
+      cleanupStale,
+      ...(input.resolveCredential === undefined ? {} : { resolveCredential: input.resolveCredential }),
+      ...(input.sweepOrphans === undefined ? {} : { sweepOrphans: input.sweepOrphans }),
+      ...(input.resolveProxy === undefined ? {} : { resolveProxy: input.resolveProxy }),
+      ...(input.skillsRoot === undefined ? {} : { skillsRoot: input.skillsRoot }),
+      ...(input.sharedWritingBlock === undefined ? {} : { sharedWritingBlock: input.sharedWritingBlock }),
+      ...(input.startMcp === undefined ? {} : { startMcp: input.startMcp }),
+      ...(input.dsBotEnabled === undefined ? {} : { dsBotEnabled: input.dsBotEnabled }),
+      ...(input.dsBotBundleRoot === undefined ? {} : { dsBotBundleRoot: input.dsBotBundleRoot }),
+      ...(input.onLog === undefined ? {} : { onLog: input.onLog }),
+      ...(input.onMcpLog === undefined ? {} : { onMcpLog: input.onMcpLog }),
+      ...(input.onPresetsFailure === undefined ? {} : { onPresetsFailure: input.onPresetsFailure }),
+      ...(input.onWorkspaceTitleFailure === undefined ? {} : { onWorkspaceTitleFailure: input.onWorkspaceTitleFailure }),
+      ...(input.onStartupNoticeFailure === undefined ? {} : { onStartupNoticeFailure: input.onStartupNoticeFailure }),
+      ...(input.onDsBotFailure === undefined ? {} : { onDsBotFailure: input.onDsBotFailure }),
+      ...(input.onDsBotVersion === undefined ? {} : { onDsBotVersion: input.onDsBotVersion })
     })
-    if (typeof profileResult === 'string' && profileResult.startsWith('failed:')) {
-      return fail(`profile-patch-unwritable: ${profileResult.slice('failed:'.length).trim()}`)
-    }
-    const presetsResult =
-      input.sharedWritingBlock === undefined
-        ? ('skipped: shared-writing-missing' as const)
-        : ensureAgentPresets({
-            dshHome: join(config.root, 'dsh-home'),
-            sharedWritingBlock: input.sharedWritingBlock,
-            ...(input.skillsRoot === undefined ? {} : { skillsRoot: input.skillsRoot })
-          })
-    if (typeof presetsResult === 'string' && presetsResult.startsWith('failed:')) {
-      input.onPresetsFailure?.(presetsResult)
-    }
-    // 首启那一刻「名字对不对」：存档还不存在时先种一份（存在就一个字节不写），
-    // 否则它第一次会建成自动名 default-workspace，只有第二次启动才被下面那步改过来。
-    const seedResult = ensureWorkspaceSeed({
-      dshHome: join(config.root, 'dsh-home'),
-      workspaceDirectory: config.workspaceDirectory,
-      title: BYPASS_WORKSPACE_TITLE
-    })
-    if (typeof seedResult === 'string' && seedResult.startsWith('failed:')) {
-      input.onWorkspaceTitleFailure?.(seedResult)
-    }
-    const titleResult = ensureDefaultWorkspaceTitle({ dshHome: join(config.root, 'dsh-home') })
-    if (typeof titleResult === 'string' && titleResult.startsWith('failed:')) {
-      // 说明里的接口：失败不许静默——日志留具名原因（页面不为一个名字打扰用户）。
-      input.onWorkspaceTitleFailure?.(titleResult)
-    }
-
-    // 它自己的「预览版说明」：把「已看过」预置进覆盖层，首启不弹（机制与边界见 bypassEmbedStartupNotice）。
-    const noticeResult = ensureStartupNoticeAcknowledged({ dshHome: join(config.root, 'dsh-home') })
-    if (typeof noticeResult === 'string' && noticeResult.startsWith('failed:')) {
-      input.onStartupNoticeFailure?.(noticeResult)
-    }
-
-    // 团队形态（ds-bot）：安装包里的那份接进 profile + 写出厂预置（关着时一个字节不写）。
-    applyDsBotPreSpawn({
-      enabled: input.dsBotEnabled === true,
-      dshHome: join(config.root, 'dsh-home'),
-      bundleRoot: input.dsBotBundleRoot,
-      onFailure: input.onDsBotFailure,
-      onVersion: input.onDsBotVersion
-    })
-
-    // MCP：先起服务、再把端点写进它的配置，最后才 spawn——顺序不能反，否则它读配置时端口还没定。
-    // 任何一步失败都只留具名日志：工具没有就没有，页面照常起来。
-    if (input.startMcp !== undefined) {
-      let endpoint: { url: string; token: string } | null = null
-      try {
-        endpoint = await input.startMcp()
-      } catch (error) {
-        input.onMcpLog?.(`mcp-server-failed: ${error instanceof Error ? error.message : String(error)}`)
-      }
-      if (endpoint === null) {
-        input.onMcpLog?.('mcp-server-unavailable')
-      } else {
-        const result = ensureMcpClientConfig({
-          dshHome: join(config.root, 'dsh-home'),
-          url: endpoint.url,
-          token: endpoint.token
-        })
-        if (typeof result === 'string' && result.startsWith('failed:')) {
-          input.onMcpLog?.(`mcp-config-failed: ${result.slice('failed:'.length).trim()}`)
-        } else if (result === 'written') {
-          input.onMcpLog?.(`mcp-config-written port=${new URL(endpoint.url).port}`)
-        }
-      }
-    }
-
-    // 「本该有哪几段」不靠人记：每次启动把实际存在的段记进日志，缺一段当场看得见。
-    input.onLog?.('bypass.patch', {
-      sections: presentSections(readPatchText(join(config.root, 'dsh-home'))).join(',')
-    })
+    if (!prepared.ok) return fail(prepared.reason)
 
     setState({ status: 'starting' })
     stdoutTail = ''
 
     return await new Promise<BypassEmbedState>((resolve) => {
       let settled = false
+      let timer: ReturnType<typeof setTimeout> | null = null
       const settle = (next: BypassEmbedState): void => {
         if (settled) return
         settled = true
-        clearTimeout(timer)
+        if (timer !== null) clearTimeout(timer)
         resolve(next)
       }
-
-      const env: NodeJS.ProcessEnv = { ...process.env, HOME: homes.home, DSH_HOME: homes.dshHome, ...credentialEnv }
-      if (proxyInput !== null) applyProxyEnvironment(env, proxyInput)
-      // 这两个是「父进程是谁」的痕迹：漏进去会让它以为自己在观潮的 Electron 里跑。
-      delete env.ELECTRON_RUN_AS_NODE
-      delete env.NODE_OPTIONS
 
       let spawned: ChildProcess
       try {
@@ -360,7 +259,7 @@ export function createBypassEmbedProcess(input: {
           config.launch.command,
           [...config.launch.argsPrefix, ...BYPASS_EMBED_APP_ARGS],
           {
-            env,
+            env: prepared.env,
             cwd: config.root,
             stdio: ['ignore', 'pipe', 'pipe']
           }
@@ -370,17 +269,62 @@ export function createBypassEmbedProcess(input: {
         return
       }
       child = spawned
-      const startedAt = Date.now()
-
-      const timer = setTimeout(() => settle(fail(`start-timeout: ${config.startTimeoutMs}ms 内没有打印地址`)), config.startTimeoutMs)
+      const startedAt = deps.now()
+      const attemptId = ++attemptSeq
+      let resolveOutcome: (state: BypassEmbedState) => void = () => {}
+      const outcome = new Promise<BypassEmbedState>((done) => { resolveOutcome = done })
+      currentAttempt = { id: attemptId, child: spawned, outcome, resolveOutcome }
+      /** 这一代的等待落定（ready / 死掉 / 判超时）：调用方与「还活着的等待」一起结束。 */
+      const conclude = (next: BypassEmbedState): void => {
+        resolveOutcome(next)
+        settle(next)
+      }
+      /**
+       * 这一代作废：先摘代号，迟到的 stdout 就再也改不了状态。
+       * 顺序不能反——2026-12-16 真机就是「先杀后摘」，那行迟到地址又把状态改回 ready。
+       */
+      const abandonAttempt = (): void => {
+        if (currentAttempt?.id === attemptId) currentAttempt = null
+      }
+      /**
+       * 超时定时器。**迟到的定时器不算证据**：主线程被卡过，子进程可能早就打印了地址，只是
+       * 我们还没读到。用 `deps.now()` 算迟到量 = 现在 − 本该触发的时刻。
+       */
+      const armTimeout = (dueAt: number): void => {
+        timer = setTimeout(() => {
+          const verdict = decideStartTimeoutVerdict({
+            startedAt, dueAt, now: deps.now(), startTimeoutMs: config.startTimeoutMs
+          })
+          if (verdict.kind === 'late') {
+            input.onLog?.('start-timeout-late', { overshootMs: verdict.overshootMs, waitedMs: verdict.waitedMs })
+            // 如实把「还在起」交回调用方；子进程留着继续等地址，地址到了照样 ready。
+            conclude({ status: 'starting' })
+            armTimeout(lateStartDeadline(startedAt, config.startTimeoutMs))
+            return
+          }
+          // 事件循环正常、等满整段还没地址：这一代确实没起来，收掉并自动拉起一次。
+          abandonAttempt()
+          conclude(fail(`start-timeout: ${config.startTimeoutMs}ms 内没有打印地址`))
+          scheduleAutostart()
+        }, Math.max(0, dueAt - deps.now()))
+        timer.unref?.()
+      }
+      armTimeout(startedAt + config.startTimeoutMs)
 
       const consume = (chunk: Buffer): void => {
         stdoutTail = appendStdoutTail(stdoutTail, chunk.toString('utf8'))
         const address = parseAddressLine(stdoutTail)
         if (address === null) return
+        // 被换掉 / 已判超时 / 已收掉的那一代：迟到的地址行只留一条日志。
+        // 不许改状态、不许写进程记录、不许跑 onReady（真机上它把「已就绪」写在一个死端口上）。
+        if (currentAttempt?.id !== attemptId) {
+          input.onLog?.('late-address-ignored', { port: address.port })
+          return
+        }
         const { url, port } = address
         if (port <= 0) {
-          settle(fail('address-unparsable'))
+          abandonAttempt()
+          conclude(fail('address-unparsable'))
           return
         }
         // 记录写在 ready 之后：这时它已经 exec 成最终的 Electron 命令行，残留比对才比得上。
@@ -392,40 +336,44 @@ export function createBypassEmbedProcess(input: {
         } catch (error) {
           input.onLog?.('bypass.on-ready-threw', { message: error instanceof Error ? error.message : String(error) })
         }
-        settle(ready)
+        conclude(ready)
       }
 
       spawned.stdout?.on('data', (chunk: Buffer) => consume(chunk))
       spawned.stderr?.on('data', (chunk: Buffer) => consume(chunk))
-      spawned.on('error', (error: Error) => settle(fail(`spawn-failed: ${error.message}`)))
+      spawned.on('error', (error: Error) => {
+        abandonAttempt()
+        conclude(fail(`spawn-failed: ${error.message}`))
+      })
       spawned.on('exit', (code, signal) => {
         // 已经 ready 之后再退出：视图里那一块变成「不可用 + 原因」，不是白屏。
         const exit = resolveChildExit({
           code,
           signal,
           startedAt,
-          now: Date.now(),
+          now: deps.now(),
           intentional: intentionallyKilled.has(spawned),
-          isCurrent: child === spawned,
+          // 按**代号**判代际，不按句柄：句柄会被 `killChild()` 先置空，那会把「我们这一代死了」
+          // 误读成「上一代迟到的退出」，于是既不改状态、又不排自动拉起（2026-12-16 真机）。
+          isCurrent: currentAttempt?.id === attemptId,
           attempts: autostartAttempts
         })
         input.onLog?.('child exit', exit.logFields)
         if (exit.superseded || exit.decision === null) {
-          // 上一代（被 restart 换掉的）迟到的退出：只落定它自己的 promise，不碰这一代。
-          settle({ status: 'failed', reason: `superseded: ${signal ?? code ?? 'unknown'}` })
+          // 上一代（被 restart / 超时收掉的）迟到的退出：只落定它自己的 promise，不碰这一代。
+          conclude({ status: 'failed', reason: `superseded: ${signal ?? code ?? 'unknown'}` })
           return
         }
-        child = null
+        abandonAttempt()
+        if (child === spawned) child = null
         const decision = exit.decision
         if (decision.action === 'restart') {
-          autostartAttempts += 1
-          input.onLog?.('autostart', { delayMs: decision.delayMs, attempts: autostartAttempts })
-          setTimeout(() => { void beginStart('autostart') }, decision.delayMs).unref?.()
+          scheduleAutostart()
         } else if (decision.action === 'give-up') {
           input.onLog?.('autostart-given-up', { attempts: autostartAttempts })
         }
         const reason = `process-exited: ${signal ?? code ?? 'unknown'}`
-        settle(fail(reason))
+        conclude(fail(reason))
       })
     })
   }
@@ -456,10 +404,56 @@ export function createBypassEmbedProcess(input: {
     return beginStart('restart')
   }
 
+  /**
+   * 一次自动拉起（本次会话最多一次；第二次就交给人）。
+   *
+   * 为什么要有：子进程死掉之后没有任何人再问 `start()`，界面就一直挂着上一次的「已就绪」。
+   * 2026-12-16 真机：状态停在 ready、端口没人听，七个 DSH 调用全 `dsh-transport-error`，直到用户重启。
+   */
+  function scheduleAutostart(delayMs: number = autostartDelayMs): void {
+    if (autostartAttempts >= 1) return
+    autostartAttempts += 1
+    input.onLog?.('autostart', { delayMs, attempts: autostartAttempts })
+    const timer = setTimeout(() => { void beginStart('autostart') }, delayMs)
+    timer.unref?.()
+  }
+
+  /** 句柄还活着 = 这个「ready」不是记忆里的。`exitCode` / `signalCode` 由 Node 在退出后写。 */
+  const liveChild = (): ChildProcess | null => (
+    child !== null && child.exitCode === null && child.signalCode === null ? child : null
+  )
+
+  /**
+   * 同一代还在起：等它有界地落定，**不另起、也不杀**。
+   *
+   * 「上一秒还在起、下一秒被自己杀掉」是 2026-12-16 那条死路的另一半：超时把调用方放回去之后，
+   * 下一次 `start()` 若直接走 `beginStart`，`child !== null` 那道保险会把还在启动的合法子进程收掉。
+   */
+  const waitForCurrentAttempt = (attempt: LiveAttempt): Promise<BypassEmbedState> => {
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const deadline = new Promise<BypassEmbedState>((resolve) => {
+      timer = setTimeout(() => resolve(state), config.startTimeoutMs)
+      timer.unref?.()
+    })
+    return Promise.race([attempt.outcome, deadline]).finally(() => {
+      if (timer !== null) clearTimeout(timer)
+    })
+  }
+
   return {
     state: () => state,
     start: () => {
-      if (state.status === 'ready') return Promise.resolve(state)
+      if (state.status === 'ready') {
+        // 状态说 ready、句柄却已经没了：这是「没人接管的死状态」，不许把过期地址交回去。
+        // 先落一条具名失败（界面/通知看得到真实状态与原因），再立刻补起一份——调用方这次就该
+        // 拿到新进程，而不是一条本来会自愈的失败。
+        if (liveChild() !== null) return Promise.resolve(state)
+        input.onLog?.('runtime-lost', { port: state.port, reason: 'no-live-child' })
+        fail('runtime-lost: no-live-child')
+        return beginStart('autostart')
+      }
+      // 同一代还在起（超时把调用方放回去之后就是这条）：复用它，不另起一份、也不杀它。
+      if (currentAttempt !== null) return waitForCurrentAttempt(currentAttempt)
       return beginStart('start')
     },
     restart: () => {
