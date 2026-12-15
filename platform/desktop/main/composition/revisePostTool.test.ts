@@ -20,6 +20,7 @@ import {
  * ③ 找不到单 → 回「找不到你指的是哪一单」，不发
  * ④ 有单没写手 → 回「没有写手」，不发
  * ⑤ 发送失败 → 如实回原因；成功与失败都不写记录、不推送（那归生成流程）
+ * ⑥ 命中多单 → 回「不止这一单」让读者指认，一条消息都不发（与「找不到」分开）
  */
 const textOf = (result: { content: ReadonlyArray<{ type: string; text?: string }> }): string =>
   result.content.map((part) => part.text ?? '').join('\n')
@@ -122,5 +123,35 @@ describe('revise_post', () => {
     await tool.call!({ feedback: '第二段数字不对' })
     endChannelTurn('d-r1')
     expect(recorded).toEqual([{ workKey: 'postgen:某群@t', conversationKey: 'conv-777' }])
+  })
+
+  /**
+   * ⑥ 命中多条（2026-12-15 用户：把多单命中的修补加回来）。
+   *
+   * 与另外两个查到口的答话同一份（`postLookupAmbiguity`）：先让读者指认是哪一单，
+   * **一条消息都不发、不猜**；说成「找不到你指的是哪一单」是错的（那是确实没有）。
+   */
+  it('⑥ 命中多条 → 回「不止这一单」让读者指认，一条消息都不发', async () => {
+    const posts: string[] = []
+    const tool = createRevisePostTool({
+      resolve: () => ({
+        candidates: [
+          { workKey: 'postgen:a@1', groupName: '巳蛇 · 生成帖子 · 某条 04:47:12' },
+          { workKey: 'postgen:b@2', groupName: '巳蛇 · 生成帖子 · 另一条 05:10:00' }
+        ]
+      }),
+      postToRoom: async ({ text }) => { posts.push(text); return { ok: true } },
+      log: () => undefined
+    })
+    const result = await tool.call!({ feedback: '第二段数字不对' })
+    const text = textOf(result)
+    expect(text).toContain('不止这一单')
+    expect(text).toContain('1. 巳蛇 · 生成帖子 · 某条 04:47:12')
+    expect(text).toContain('我按你指的查，不猜')
+    expect(text).not.toContain('找不到你指的是哪一单')
+    expect(posts).toHaveLength(0)
+    expect(result.isError).toBe(true)
+    expect((result as { structuredContent?: Record<string, unknown> }).structuredContent)
+      .toMatchObject({ found: false, state: 'ambiguous' })
   })
 })

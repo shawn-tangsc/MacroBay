@@ -487,7 +487,7 @@ export const workLogActorPending: Readonly<Partial<Record<ZodiacActorKey, readon
   'zodiac-horse': ['待用户拍板午马职责（§4.4：留复盘还是留收盘对账）；定下来之前不启用、不写行'],
   'zodiac-monkey': ['待交：六源极性与强度的字段名与分档口径'],
   'zodiac-dog': ['待交：窗口天数与「覆盖够不够」的判据'],
-  'zodiac-pig': ['待交：亥猪的持仓含义与动作记录结构；启用前先有记录结构']
+  'zodiac-pig': ['待交：亥猪的量化策略／回测／Polymarket 套利记录结构；启用前先有记录结构']
 })
 
 /**

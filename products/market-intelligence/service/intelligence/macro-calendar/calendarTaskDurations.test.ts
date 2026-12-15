@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   calendarTaskDurations, consensusBackfillDurations, nextConsensusAttemptAt, officialSourceBackfillDurations,
-  releaseInterpretationDurations, releaseTimeBackfillDurations, remainingAttempts, valueBackfillDurations
+  releaseTimeBackfillDurations, remainingAttempts, valueBackfillDurations
 } from './calendarTaskDurations'
 import { webBackfillScope } from './marketCalendarWebBackfill'
 import { webMetadataPolicy } from './marketCalendarWebMetadata'
@@ -58,10 +58,6 @@ describe('时长表：每条的间隔与上限', () => {
   it('官网补齐：每 6 小时、最多 4 次、事件后 24 小时停', () => {
     expect(officialSourceBackfillDurations).toMatchObject({ intervalMs: 6 * hour, maximumAttempts: 4,
       deadlineAfterEventMs: day })
-  })
-
-  it('发布解读：失败 5 分钟后重试、最多 2 次', () => {
-    expect(releaseInterpretationDurations).toMatchObject({ retryAfterFailureMs: 5 * minute, maximumAttempts: 2 })
   })
 
   it('次数判据只有一处：用完就是 0，不会出现负数', () => {

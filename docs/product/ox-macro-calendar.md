@@ -38,6 +38,8 @@ the grid turns the page, jumps **back to this month**, opens **calendar settings
 Two sit at the right of the title bar, one above the calendar:
 
 - **Ask the Dragon to read it**: hands this moment's macro readings to Dragon · macro desk for a written read.
+  (The rates and policy-path line is still the Dragon's; **calendar release interpretations belong to the Ox**,
+  in the event details.)
 - **Send to enabled channels**: sends the key indicators on this screen to the channels you have enabled.
 - **The next 24 hours to my phone**: a schedule reminder only, no interpretation.
 

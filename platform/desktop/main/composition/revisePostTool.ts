@@ -26,6 +26,7 @@ import { groupTaskRooms } from '../bypassEmbed/bypassEmbedGroupTaskRooms'
 import { postReviseRunnerOf, postRevisionTargetOf, recordPostRevisionChannel } from '../bypassEmbed/bypassEmbedPostGenerationRunner'
 import { soleInFlightChannelTurn } from '../../../ai/agent-platform/channels/currentChannelTurn'
 import { lookupPostWorkKey } from './generatePostTool'
+import { ambiguousPostReplyOf, postLookupCandidateViewsOf } from './postLookupAmbiguity'
 
 /** 这一单的「回原群改稿」所需事实（产品侧投影：从 mi_work_log 那条记录的 detailRef 取）。 */
 export type PostRevisionTarget = Readonly<{
@@ -45,6 +46,8 @@ export const REVISE_NO_WRITER = '这一单的记录里没有写手，找不到�
 export type RevisePostToolDeps = Readonly<{
   /** 用例注入：默认按票据查，没给票据就用最近一单。 */
   workKeyOf?: (ticket: string) => string | undefined
+  /** 用例注入：默认走 lookupPostWorkKey（内存票据 → 单号 → 群名匹配）。 */
+  resolve?: (ticket: string) => { workKey?: string; candidates?: readonly { workKey: string; groupName: string }[] }
   /** 用例注入：默认读产品注册的改稿目标投影。 */
   targetOf?: (workKey: string) => PostRevisionTarget | undefined
   /** 用例注入：默认走宿主的群消息口。 */
@@ -67,7 +70,12 @@ export function reviseMessageOf(input: Readonly<{ feedback: string }>): string {
 }
 
 export function createRevisePostTool(deps: RevisePostToolDeps = {}): McpServerTool {
-  const workKeyOf = deps.workKeyOf ?? ((ticket: string): string | undefined => lookupPostWorkKey(ticket).workKey)
+    // 注入了 workKeyOf 的用例沿用旧口；否则走 lookupPostWorkKey（内存票据 → 单号 → 群名）。
+  const resolve = deps.resolve ?? ((ticket: string) => {
+    const fromInjected = deps.workKeyOf?.(ticket)
+    return fromInjected === undefined ? lookupPostWorkKey(ticket) : { workKey: fromInjected }
+  })
+  const workKeyOf = deps.workKeyOf ?? ((ticket: string): string | undefined => resolve(ticket).workKey)
   const targetOf = deps.targetOf ?? ((workKey: string): PostRevisionTarget | undefined => postRevisionTargetOf(workKey))
   const postToRoom = deps.postToRoom ?? (async ({ roomId, text }) => {
     const rooms = groupTaskRooms()
@@ -105,7 +113,16 @@ export function createRevisePostTool(deps: RevisePostToolDeps = {}): McpServerTo
         deps.log?.('post-revise-refused', { reason: 'feedback-missing' })
         return reply('读者没说要改哪儿，先把他的话原样发我。', { state: 'refused', reason: 'feedback-missing' }, true)
       }
-      const workKey = workKeyOf(ticket)
+      const resolution = resolve(ticket)
+      if (resolution.candidates !== undefined && resolution.candidates.length > 0) {
+        deps.log?.('post-revise-ambiguous', { count: resolution.candidates.length })
+        return reply(ambiguousPostReplyOf(resolution.candidates), {
+          found: false,
+          state: 'ambiguous',
+          candidates: postLookupCandidateViewsOf(resolution.candidates)
+        }, true)
+      }
+      const workKey = resolution.workKey
       if (workKey === undefined) {
         deps.log?.('post-revise-not-found', { hasTicket: ticket !== '' })
         return reply(REVISE_NOT_FOUND, { state: 'not-found', found: false }, true)
