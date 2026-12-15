@@ -1,7 +1,7 @@
 /**
  * 「旧口径 → 新规则」对照表（用户 2026-12-11 定，Chief 三条约束）。
  *
- * **它卡的是我们自己的文档不打架，不是卡 AI 输出。** 只在用例里扫三本 SKILL.md 的正文，
+ * **它卡的是我们自己的文档不打架，不是卡 AI 输出。** 只在用例里扫发帖四本 SKILL.md 的正文（write／angle／review／playbook），
  * 不扫设计稿、不扫历史记录、不扫提交说明——设计稿的变更记录必须能引用旧句，扫它一定误伤。
  *
  * 每条必须**四样俱全**，缺一样就是一条看不懂为什么红的守卫（下一个人只会 SKIP_PRE_COMMIT 了事）：
@@ -19,7 +19,7 @@
 
 export type RetiredSkillWording = Readonly<{
   /** 哪份技能正文（目录名，不含 `-skill-vN`）。 */
-  file: 'publish-write' | 'publish-angle' | 'publish-review'
+  file: 'publish-write' | 'publish-angle' | 'publish-review' | 'publish-playbook'
   /** 已被作废的**原句**（整句匹配）。 */
   oldText: string
   /** 作废日期（YYYY-MM-DD）。 */
@@ -114,5 +114,33 @@ export const RETIRED_SKILL_WORDING: readonly RetiredSkillWording[] = Object.free
     retiredAt: '2026-12-11',
     replacedBy: 'R1–R124',
     why: '范围句必须等于当前最大 R 号，旧范围会让人以为后面四条不存在。'
+  },
+  {
+    file: 'publish-write',
+    oldText: '每条帖子**至少一句第一人称的处境句**',
+    retiredAt: '2026-12-15',
+    replacedBy: 'R95／R99（身份用第三人称处境或对读者说「你」）',
+    why: '用户 2026-12-15：「以后这种『我就是xxx的』不能说，很蠢」——硬的「至少一句第一人称」逼模型自己编一个持仓身份。'
+  },
+  {
+    file: 'publish-write',
+    oldText: '我手里那批 2017 年的老地址',
+    retiredAt: '2026-12-15',
+    replacedBy: 'R95（第三人称处境：「做市商手里压着一批…」）',
+    why: '这句第一人称范例正是「我手里压着一批…」的来源，留着就会被照抄成冒充持仓。'
+  },
+  {
+    file: 'publish-write',
+    oldText: '第一人称只有三种写法',
+    retiredAt: '2026-12-15',
+    replacedBy: 'R107（第一人称只剩读者本人给的真实经历，其余用第三人称或「你」）',
+    why: '可核的量与推演句不再挂在第一人称上；旧「三种」会让人以为「我手里压着…」也算合法写法。'
+  },
+  {
+    file: 'publish-playbook',
+    oldText: '身份句：**至少一句第一人称处境**',
+    retiredAt: '2026-12-15',
+    replacedBy: '第 2 节（一句第三人称处境或对读者说的「你」）',
+    why: '与 publish-write R95 同一条硬要求，撤掉时必须两本一起撤，只改一本会留下第二个出处。'
   }
 ])

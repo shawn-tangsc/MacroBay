@@ -266,12 +266,18 @@ describe('十二生肖智能体', () => {
     expect(plainSpeech).toContain('R94')
     expect(write).toContain('`plain-speech`')
     expect(write, 'publish-write 不许留有第二份式表正文').not.toContain('| **式5 套话连接词**')
-    // 用户 2026-12-09：读者要知道「是谁在说话」——身份是一句第一人称处境，不是头衔。
-    expect(write).toContain('第一人称')
-    // 断言到**具体那条**与**例子里那个「我」**：只断「R95」会被小节标题满足，等于假绿。
+    // 用户 2026-12-09 → 2026-12-15 改口：身份仍要读得出来，但**不再要求第一人称**；
+    // 第一人称不许冒充从业者／持仓者（「我手里就压着一批…」「我就是做市的」「我是矿工」）。
+    // 断言到具体那条、具体反例句与审稿判据：只断「R95」会被小节标题满足，等于假绿。
     expect(write).toContain('R95 身份读得出来')
-    expect(write).toContain('我手里那批 2017 年的老地址')
+    expect(write).toContain('不许用第一人称冒充')
+    expect(write).toContain('「我就是做市的」')
     expect(write).toContain('R99 审稿判据')
+    expect(write).toContain('不许再以「全篇找不到第一人称处境句」为由退回')
+    expect(write, 'R95 的第一人称硬要求必须已撤').not.toContain('每条帖子**至少一句第一人称的处境句**')
+    expect(write, '旧的持仓范例不许留着被照抄').not.toContain('我手里那批 2017 年的老地址')
+    // 同一句要求必须也写进发帖角色的 instructions（契约那份），不只住在技能里。
+    expect(renderPublicationWritingBlock()).toContain('不许用「我」冒充从业者或持仓者')
     // 外部写法样本只吸收技法：数字要带参照、动作只能转述（断在正文使用处，不断编号）。
     expect(write).toContain('至少给一个参照')
     expect(write).toContain('只能转述来源角色的动作')
@@ -283,12 +289,13 @@ describe('十二生肖智能体', () => {
     // 用户 2026-12-09：五年后的风险不许写成「这波抛压」——时间尺度不许压缩。
     expect(write).toContain('时间尺度不许压缩')
     expect(write).toContain('五年后的风险不许写成')
-    // 用户 2026-12-09 改口：口语与轻粗口放开但有上限；第一人称只许「可核的量」或「带条件的推演句」。
+    // 用户 2026-12-09 改口：口语与轻粗口放开但有上限；可核的量与带条件的推演照旧，但不挂在第一人称上。
     expect(write).toContain('不再卡「一篇 ≤2 处」')
     expect(write).toContain('推演句')
     expect(write).toContain('必须带推算条件')
-    // 用户 2026-12-11：第一人称从两种写法变三种（多了「读者本人给的真实经历」）。
-    expect(write).toContain('三种写法')
+    // 用户 2026-12-15：第一人称收窄到只剩一种（读者本人给的真实经历），旧的「三种」作废。
+    expect(write).toContain('R107 第一人称只有一种写法')
+    expect(write).not.toContain('第一人称只有三种写法')
     // 用户 2026-12-09：夸张只修饰情绪，不修饰事实；口语化问句必须落在具体对象上。
     expect(write).toContain('夸张只许修饰情绪')
     expect(write).toContain('把夸张词去掉，那句话还是不是事实')
@@ -311,11 +318,11 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('写之前五问')
     expect(write).toContain('交之前五查')
     expect(write).toContain('以这一页的顺序为准')
-    // 用户 2026-12-10：帖子里的「我」是读者中的一员，不是转发它的频道——两个身份不许撞。
-    expect(write).toContain('帖子里的「我」不是频道')
+    // 用户 2026-12-10 → 2026-12-15：帖子里的「我」既不是转发它的频道，也不是编出来的从业者／持仓者。
+    expect(write).toContain('帖子里的「我」既不是频道，也不是编出来的身份')
     // 断 R118 正文里那对反例整句：只断「我起了一卦」会被审稿对照那一行满足（假绿）。
     expect(write).toContain('不写「我起了一卦」「我这边收到一条」')
-    expect(write).toContain('不是转发的频道')
+    expect(write).toContain('也不许冒充从业者／持仓者')
     // 用户 2026-12-10「署名是最没用的」：正文不挂来源标注行；防冒充那一半（不许是频道 bot）仍在。
     expect(write).toContain('正文末尾没有任何署名')
     expect(write).toContain('不许是频道 bot')
@@ -346,6 +353,9 @@ describe('十二生肖智能体', () => {
     const playbookSkill = readFileSync(join(SKILLS_DIR, 'publish-playbook', 'SKILL.md'), 'utf8')
     expect(playbookSkill).toContain('表情是表达情绪的一种形式')
     expect(playbookSkill).not.toContain('表情是情绪的余味')
+    // 2026-12-15：身份那条硬要求在 playbook 里也撤了——两本一起改，否则留下第二个出处。
+    expect(playbookSkill).toContain('不用「我」冒充从业者或持仓者')
+    expect(playbookSkill).not.toContain('身份句：**至少一句第一人称处境**')
     // 用户 2026-12-15 07:28「观点评论文写的时候，适当的加上表情，懂了吗？」：
     // 口径从「可选、0 个也不退」改成「必须适当加」，且不因超过 3 处退回（12-14 那版作废）。
     // 断在动作句上，不断「表情」二字——它在三本里出现太多次，断它必假绿。
@@ -490,7 +500,7 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('钩子后面必须同句带核心事件')
     // 用户 2026-12-11：开头要听得出写的人此刻的心情；先定心情再选钩子，词自然出来。
     expect(write).toContain('能不能听出一个人的情绪')
-    expect(write).toContain('身份句说「我是谁」，开头的心情说')
+    expect(write).toContain('身份句说「这是谁、他在承受什么」，开头的心情说')
     // 2026-12-11：传导从两态扩成三态（有／推演型／无），并补「缺读数先确认没取」与「判不清问辰龙一次」。
     // 断言避开会重复的「推演型」「这一跳是推的」。
     // 2026-12-11 用户：地缘/主权债/能源三类不许以「没直接提到币」拒稿，按推演型写链条。
@@ -608,6 +618,7 @@ describe('十二生肖智能体', () => {
     expect(write).not.toContain('单独立项')
     const angle = readFileSync(join(SKILLS_DIR, 'publish-angle', 'SKILL.md'), 'utf8')
     expect(angle).toContain('四种形状至少占一种')
+    expect(angle).toContain('一句第三人称处境')
     expect(angle).toContain('不硬挑、不降级成事实帖')
     expect(angle).toContain('事实帖不是回避经济价值的出口')
     expect(angle).toContain('空＝这条候选不成立')

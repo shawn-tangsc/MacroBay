@@ -36,7 +36,7 @@ describe('旧口径守卫', () => {
   it('表里每条都四样俱全（缺一样就等于没登记）', () => {
     for (const entry of RETIRED_SKILL_WORDING) {
       const label = `${entry.file} / ${entry.oldText}`
-      expect(entry.file, label).toMatch(/^publish-(write|angle|review)$/)
+      expect(entry.file, label).toMatch(/^publish-(write|angle|review|playbook)$/)
       expect(entry.oldText.trim().length, label).toBeGreaterThan(0)
       expect(entry.retiredAt, label).toMatch(/^\d{4}-\d{2}-\d{2}$/)
       expect(entry.replacedBy.trim().length, label).toBeGreaterThan(0)
