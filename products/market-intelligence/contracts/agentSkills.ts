@@ -47,7 +47,7 @@ export const marketIntelligenceSkills: readonly ProductSkillRegistration[] = [
   {
     id: 'market-trading-skill-v1',
     title: '交易厅',
-    description: '盘中只给持仓含义与动作（不追／减半／分批／等确认），不给点位；动作挂在读数上、带失效条件。',
+    description: '量化交易策略、回测与 Polymarket 套利：把规则写成可检验的策略、扣完成本在历史上验证、算出预测市场的价差与容量；不下单、不承诺收益。',
     module: './agents/skills/market-trading'
   },
   {
