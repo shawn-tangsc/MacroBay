@@ -9,7 +9,7 @@
  * 用法：`node --experimental-strip-types scripts/generate-product-skills-roots.mts`
  * 产物进仓，并有「重新生成与树上逐字相同」的守卫（见 productSkillsRoots.generated.test.ts）。
  */
-import { existsSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const ROOT = process.cwd()
@@ -35,5 +35,11 @@ ${dirs.map((dir) => `  '${dir}'`).join(',\n')}
 ] as const
 `
 
-writeFileSync(OUTPUT, rendered, 'utf8')
-console.log(`productSkillsRoots: ${dirs.length} 个产品技能目录`)
+// 逐字节比较：内容没变就一个字节都不写——否则 verify 的 postflight 会把「跑一次生成器」
+// 判成「有人在验证期间改了树」（countTouchedSince 看 mtime），整轮结论作废。
+if (existsSync(OUTPUT) && readFileSync(OUTPUT, 'utf8') === rendered) {
+  console.log(`productSkillsRoots unchanged (${dirs.length} 个产品技能目录)`)
+} else {
+  writeFileSync(OUTPUT, rendered, 'utf8')
+  console.log(`productSkillsRoots: ${dirs.length} 个产品技能目录`)
+}
