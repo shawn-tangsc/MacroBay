@@ -30,7 +30,7 @@ export type NewsRoundQuestions = Readonly<{
   invalidation: string
   /** 第 4 问：谁会最关心（**开放回答**，用户 2026-12-09 改掉闭集）。 */
   audience: string
-  /** 第 6 问：要不要转深评（是/否 + ≤20 字理由；Chief 2026-12-12）。 */
+  /** 第 6 问：要不要转深评（是/否 + 题面要求 ≤20 字的理由；代码只收原话，不按字数截断）。 */
   deepReview: string
   /** 第 7 问：经济影响（用户 2026-12-13）——涉及多少钱、影响谁的账本、持续多久。 */
   economicImpact: string
@@ -250,7 +250,8 @@ export function parseAudienceAnswer(answer: string): string | undefined {
 /**
  * 第 6 问：要不要转深评（Chief 2026-12-12）。
  *
- * 只认「是 / 否」两个字开头的回答：答是 → 带一句理由（剥引号与前后缀，超 20 字截断）；
+ * 只认「是 / 否」两个字开头的回答：答是 → 带模型原话理由（剥引号与前后缀，**不按字数截断**：
+ * 20 字是题面给模型的行为约束，不是代码闸门——用户 2026-12-02「AI 返回多少就推多少」）；
  * 答否 → **不带理由**；既不是是也不是否（说不清、答别的、回空）→ 返回 `undefined`，
  * 由调用方让它**缺席**——不编理由，也不把没答当成「否」。
  */
@@ -264,7 +265,7 @@ export function parseDeepReviewAnswer(answer: string): Readonly<{ transfer: true
       .replace(/^理由\s*[:：]\s*/u, '')
       .replace(/[\s"'“”‘’「」『』]/gu, '')
       .replace(/[。.]$/u, '')
-    return rest.length === 0 ? { transfer: true } : { transfer: true, reason: rest.slice(0, 20) }
+    return rest.length === 0 ? { transfer: true } : { transfer: true, reason: rest }
   }
   const no = /^(?:转深评\s*[:：]?\s*)?(?:否|no)(?![a-z])/iu.exec(text)
   if (no !== null) return { transfer: false }

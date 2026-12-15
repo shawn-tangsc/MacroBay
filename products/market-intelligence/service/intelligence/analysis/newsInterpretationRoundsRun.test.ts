@@ -273,7 +273,8 @@ describe('受众：答成「……的」就追问一次（用户 2026-12-09）',
 
 /**
  * 第 6 问：要不要转深评（Chief 2026-12-12，深评选题包的硬前置）。
- * 只记申猴自己的判断：是 → 带一句 ≤20 字理由；否 → 不带理由；答不成是/否 → 整格缺席。
+ * 只记申猴自己的判断：是 → 带模型原话理由（≤20 字是题面约束，代码不截断）；
+ * 否 → 不带理由；答不成是/否 → 整格缺席。
  */
 describe('转深评：是 / 否 / 说不清', () => {
   const base = { runId: 'mi-ar-1', snapshot, language: 'zh-CN' as const }
@@ -288,15 +289,18 @@ describe('转深评：是 / 否 / 说不清', () => {
     return { ok: true as const, text }
   })
 
-  it('records 是 with a reason, capped at 20 characters', async () => {
-    const outcome = await runNewsInterpretationRounds({ ...base, invokeText: answersWith('是：关键数字和我们给的读数对不上，值得展开发稿继续追') })
+  it('keeps the model reason whole — 20 characters is a prompt constraint, not a code cut', async () => {
+    // 22:35 真机那条（mi-ar-86eeda5c）的 q7 原话：原来被 slice(0, 20) 切在「这一价」。
+    const modelAnswer = '是。这组数据里，1,733 倍与 26 美元这一价位对不上，需要 OG 查充值'
+    const outcome = await runNewsInterpretationRounds({ ...base, invokeText: answersWith(modelAnswer) })
     expect(outcome.ok).toBe(true)
     if (!outcome.ok) return
     expect(outcome.body.deepReview).toBeDefined()
     expect(outcome.body.deepReview).toMatchObject({ transfer: true })
     const reason = (outcome.body.deepReview as { reason?: string }).reason ?? ''
-    expect(reason.length).toBeGreaterThan(0)
-    expect(reason.length).toBeLessThanOrEqual(20)
+    expect(reason).toBe('这组数据里，1,733倍与26美元这一价位对不上，需要OG查充值')
+    expect(reason.length).toBeGreaterThan(20)
+    expect(reason).toContain('需要OG查充值')
   })
 
   it('records 否 with no reason at all', async () => {
