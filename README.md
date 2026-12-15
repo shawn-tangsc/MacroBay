@@ -50,34 +50,6 @@ positioning, intraday — of which Horse · review desk and Pig · trading desk 
 with one voice each, and **four unnamed helpers** called only while a job runs. Two more are not among those
 twenty-two: **Xiaodaotong** dispatches inside the app, and **Zushiye** answers in your channel.
 
-**The data dashboard is the carrier for all of it**: the rate path, Treasury yields, Rat market state, Tiger
-fear and greed, Goat funds and Dog perp cockpit cards all sit on it; the calendar drawer, sentiment, the briefing
-and the post desk each have their own entry or screen. At least these jobs exist today:
-
-- **Market state**: relative strength across assets and where things stand, and it says when it cannot judge.
-  (Rat · market desk)
-- **Macro calendar and event broadcast**: the time and time left of each release, and what a miss means once it
-  lands. (Ox · event desk)
-- **Fear and greed, and option skew**: what a shift, an extreme or a skew dislocation means for a position.
-  (Tiger · sentiment desk)
-- **The daily briefing**: one edition a day, the day's readings and published conclusions as a three-minute page.
-  (Rabbit · briefing desk)
-- **Macro release reads and the rate path**: actual against forecast and prior, plus what the market prices for
-  the policy path. (Dragon · macro desk)
-- **News editing and posting**: pick an angle → a writer drafts in its own voice → review → you decide to send.
-  (Snake · news desk)
-- **Review**: the second run on the same release — only what moved and what did not. (Horse · review desk, not
-  enabled yet)
-- **Funds**: stablecoin and ETF net flows — money in or money out. (Goat · funds desk)
-- **News sentiment and hot-topic scanning**: polarity and strength, and what is worth a deep read or a post.
-  (Monkey · intel desk)
-- **Session opens**: one look per open — how the stretch went, what to watch next. (Rooster · open bell)
-- **Perpetual positioning and funding**: is leverage building or unwinding, and who pays. (Dog · positioning desk)
-- **What a position means intraday**: what can be done with it, with no levels. (Pig · trading desk, not enabled yet)
-
-Grouped, these are the intelligence desk, the analysis desk and the post desk — three categories, not "only three
-jobs".
-
 On the data side, more than a dozen financial data sources are integrated — exchange announcements, central-bank
 and statistics-office release schedules, FRED and Treasury yields, ETF and stablecoin flows, option skew, news
 RSS, among others; the raw readings land in a store on your own machine first.
@@ -223,14 +195,13 @@ it at 21:00 should produce two different, defensible answers — not one answer 
 
 ## When several agents work together
 
-An answer on the desk is not one model talking. Twenty-two roles share the work: twelve each watch one slice of
-the market (market state, calendar, sentiment, briefing, macro, news, review, funds, news sentiment, session
-opens, positioning, intraday) — two of them are not enabled yet — and six writers appear only inside a single job. Other roles take your message in the channel and decide who should handle it, and a platform
-layer carries the result to your phone.
+**The data dashboard is the carrier for all of it**: the rate path, Treasury yields, Rat market state, Tiger fear
+and greed, Goat funds and Dog perp cockpit cards all sit on it; the calendar drawer, sentiment, the briefing and
+the post desk each have their own entry or screen. Grouped, these are the intelligence desk, the analysis desk and
+the post desk — three categories, not "only three jobs". The post desk has its own page in
+[The Snake's newsroom](./docs/product/newsroom.md).
 
-What each of the twelve holds, what it covers, and what it did in real life are in the table below (the Horse
-and the Pig are not enabled yet — both are reserved for **live quantitative trading** in the future; that
-capability does not exist today):
+What each of the twelve holds, what it covers, and what it did in real life are in the table below:
 
 | Zodiac | Desk | What it covers | Real-world background |
 | --- | --- | --- | --- |
