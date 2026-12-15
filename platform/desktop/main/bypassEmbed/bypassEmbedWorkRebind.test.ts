@@ -11,7 +11,13 @@ import { applyWorkRebind, parseResetMapping, planWorkRebind } from './bypassEmbe
  * 重绑：只用临时夹具库（真库对 bot 是策略禁读的），表与 trigger 照抄 ds-bot coordination-db.js。
  */
 const dirs: string[] = []
+/**
+ * 夹具库必须**先 close 再删目录**（2026-12-15 Windows CI：`EBUSY: resource busy or locked, unlink
+ * coordination.sqlite`）。POSIX 允许删掉仍打开的文件，Windows 不许——所以在这里收口，不靠重试。
+ */
+const databases: DatabaseSync[] = []
 afterEach(() => {
+  for (const database of databases.splice(0)) database.close()
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
@@ -19,6 +25,7 @@ function fixture(): DatabaseSync {
   const dir = mkdtempSync(join(tmpdir(), 'mb-rebind-'))
   dirs.push(dir)
   const database = new DatabaseSync(join(dir, 'coordination.sqlite'))
+  databases.push(database)
   database.exec(`
     create table works (
       work_id text primary key, bot_id text not null, status text not null, session_id text

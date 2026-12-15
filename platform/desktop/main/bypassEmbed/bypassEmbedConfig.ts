@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { join } from 'node:path'
+import { isAbsolute, join, relative, resolve } from 'node:path'
 
 /**
  * Owner: platform/desktop/main/bypassEmbed。权威：`docs-private/iterations/r49-embedded-agent-runtime/09-embed-dsh-web.md` §2.1。
@@ -96,10 +96,16 @@ function resolveLaunch(
  * 写进去等于两套进程共用一个 profile（S0 那次就出现过一次漏设，把 `profiles/headless` 建到了真实家目录）。
  */
 export function assertIsolatedHome(root: string, resolved: { home: string; dshHome: string }): void {
-  const normalizedRoot = root.endsWith('/') ? root.slice(0, -1) : root
   for (const [name, value] of [['HOME', resolved.home], ['DSH_HOME', resolved.dshHome]] as const) {
-    const normalized = value.endsWith('/') ? value.slice(0, -1) : value
-    if (normalized !== normalizedRoot && !normalized.startsWith(`${normalizedRoot}/`)) {
+    /**
+     * 判据：同一个目录，或它的子孙。**必须用 path.relative 而不是字符串前缀比较**
+     * （2026-12-15 Windows CI）：Windows 的 `join()` 产出反斜杠，`startsWith('${root}/')` 永远不成立，
+     * 于是每一次启动都被这条自己人拦下——判据本意没变，只是比较方式不能只认 `/`。
+     * `relative` 按平台的分隔符算；跨盘符时它直接回绝对路径，`isAbsolute` 能识别。
+     */
+    const rel = relative(resolve(root), resolve(value))
+    const inside = rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))
+    if (!inside) {
       throw new Error(`bypass-embed-home-escapes-root: ${name}=${value} 不在 ${root} 下`)
     }
   }

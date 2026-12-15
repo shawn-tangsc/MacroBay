@@ -18,7 +18,10 @@ import {
  * 表结构照抄 ds-bot `src/host/coordination-db.js` 的 works / calls / inbox（只建用到的列）。
  */
 const roots: string[] = []
+/** 夹具库先 close 再删目录：Windows 上打开着的 SQLite 文件删不掉（`EBUSY`，2026-12-15 CI）。 */
+const databases: DatabaseSync[] = []
 afterEach(() => {
+  for (const database of databases.splice(0)) database.close()
   for (const dir of roots.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
@@ -26,6 +29,7 @@ function fixture(): DatabaseSync {
   const dir = mkdtempSync(join(tmpdir(), 'mb-fallback-'))
   roots.push(dir)
   const database = new DatabaseSync(join(dir, 'coordination.sqlite'))
+  databases.push(database)
   database.exec(`
     create table works (
       work_id text primary key, bot_id text not null, kind text not null, logical_address text not null,
@@ -223,6 +227,7 @@ describe('派活结果宿主兜底：注入', () => {
     const dir = mkdtempSync(join(tmpdir(), 'mb-fallback-empty-'))
     roots.push(dir)
     const empty = new DatabaseSync(join(dir, 'empty.sqlite'))
+    databases.push(empty)
     const h = runner({ database: empty })
 
     await expect(h.fallback.scanOnce()).resolves.toMatchObject({ injected: 0 })

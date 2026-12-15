@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync, mkdirSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -45,7 +45,13 @@ describe('把观潮的 MCP 端点交给子进程：声明形状', () => {
   it('文件里带着令牌，所以权限收到只有本用户可读', () => {
     const dshHome = tempHome()
     ensureMcpClientConfig({ dshHome, url: 'http://127.0.0.1:1/mcp', token: 'tok' })
-    expect(statSync(patchPath(dshHome)).mode & 0o777).toBe(0o600)
+    /**
+     * Windows 没有 POSIX mode 位（`writeFileSync({mode})` 与 `chmodSync` 在那边都不改权限），
+     * 这条 mode 比较只在 POSIX 上有意义；生产那两处 0o600 是给 macOS/Linux 的，不因为 Windows 改掉。
+     * Windows 上仍要证明文件写出来了（上面几条用例已按内容断言过，这里再钉一次存在性）。
+     */
+    if (process.platform === 'win32') expect(existsSync(patchPath(dshHome))).toBe(true)
+    else expect(statSync(patchPath(dshHome)).mode & 0o777).toBe(0o600)
   })
 })
 
