@@ -14,7 +14,7 @@
  *
  * 本脚本只负责「摆好文件并核结构」，不打包、不签名、不改 electron-builder 配置。
  * 用法：
- *   node scripts/release/stage-bypass-dsh.mjs --dest <dir> [--version 0.2.3-alpha.3]
+ *   node scripts/release/stage-bypass-dsh.mjs --dest <dir> [--version <精确版本>]
  *     [--platform darwin] [--arch arm64] [--node-bin <path>] [--prune]
  *
  * **默认自己取官方 Node**（`fetch-node-runtime.mjs`：nodejs.org + SHA-256 校验，版本钉在
@@ -34,12 +34,14 @@ import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import {
+  DSH_PINNED_VERSION,
   DSH_STAGE_SUBDIR,
   NODE_STAGE_SUBDIR,
   dshAppBootRelative,
   dshEntryRelative,
   nodeExecutableName,
   parseNodeVersion,
+  resolveDshVersion,
   satisfiesEngine,
   stagedNodeBinaryRelative
 } from './bypass-dsh-layout.mjs'
@@ -54,7 +56,16 @@ const readFlag = (name) => {
 }
 
 const dest = readFlag('dest')
-const version = readFlag('version') ?? 'latest'
+// 版本钉死（`bypass-dsh-layout.mjs` 的 DSH_PINNED_VERSION）：同一个 tag 两次构建必须装同一版。
+// `--version` 只给本地对比试验用，且只接受精确版本——`latest` 会让产物随上游漂。
+const requestedVersion = readFlag('version')
+let version
+try {
+  version = resolveDshVersion(requestedVersion)
+} catch (error) {
+  console.error(`stage-bypass-dsh: ${error instanceof Error ? error.message : String(error)}`)
+  process.exit(1)
+}
 const nodeBin = readFlag('node-bin')
 const platform = readFlag('platform') ?? process.platform
 const arch = readFlag('arch') ?? process.arch
@@ -91,7 +102,11 @@ mkdirSync(dshRoot, { recursive: true })
 if (pruneOnly) {
   step(`--prune-only：跳过安装，直接在 ${dshRoot} 上裁剪`)
 } else {
-step(`安装 @deepseek-ai/dsh@${version} → ${dshRoot}（--install-strategy=nested）`)
+step(
+  requestedVersion === undefined
+    ? `安装 @deepseek-ai/dsh@${version}（钉死版本）→ ${dshRoot}（--install-strategy=nested）`
+    : `安装 @deepseek-ai/dsh@${version}（--version 覆盖钉死版本 ${DSH_PINNED_VERSION}，只用于本地试验）→ ${dshRoot}`
+)
 // Windows 上 npm 只有 npm.cmd，execFileSync 不走 PATHEXT，需要 shell 才能解析到它。
 const npm = commandPlan('npm', ['install', `@deepseek-ai/dsh@${version}`, '--prefix', dshRoot, '--install-strategy=nested', '--omit=dev', '--no-audit', '--no-fund'])
 execFileSync(npm.command, npm.args, { stdio: 'inherit', shell: npm.shell })
@@ -111,6 +126,11 @@ if (failures.length > 0) {
   process.exit(1)
 }
 const manifest = JSON.parse(readFileSync(dshManifestPath, 'utf8'))
+if (manifest.version !== version) {
+  // npm 装错版本（别名、registry 抖动、上游把某个版本重发）时必须停下来，不许打成「看着对」的包。
+  console.error(`stage-bypass-dsh: 装出来的版本不是要的那个（要 ${version}，拿到 ${manifest.version}）：${dshManifestPath}`)
+  process.exit(1)
+}
 const engines = manifest.engines?.node
 if (typeof engines !== 'string') {
   console.error(`stage-bypass-dsh: dsh 的 package.json 没有声明 engines.node，无法判断随包 Node 够不够：${dshManifestPath}`)

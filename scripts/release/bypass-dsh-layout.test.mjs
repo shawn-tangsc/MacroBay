@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  DSH_PINNED_VERSION,
   NODE_RUNTIME_VERSION,
   dshAppBootRelative,
   dshEntryRelative,
@@ -13,6 +14,7 @@ import {
   nodeShasumsUrl,
   parseNodeVersion,
   parseShasums,
+  resolveDshVersion,
   satisfiesEngine,
   stagedNodeBinaryRelative
 } from './bypass-dsh-layout.mjs'
@@ -116,5 +118,22 @@ describe('Node 版本与 dsh engines', () => {
 
   it('认不出的区间写法要抛（宁可红一次，也不猜着放行）', () => {
     expect(() => satisfiesEngine('~24.22.0', parseNodeVersion('24.24.0'))).toThrow(/engines 区间/u)
+  })
+})
+
+describe('随包 dsh 的版本钉死', () => {
+  it('不带参数时就是钉住的那一版，而且是一个精确版本', () => {
+    expect(resolveDshVersion()).toBe(DSH_PINNED_VERSION)
+    expect(DSH_PINNED_VERSION).toMatch(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/u)
+  })
+
+  it('latest / 区间 / 分支一律拒绝：同一个 tag 两次构建必须装同一版', () => {
+    expect(() => resolveDshVersion('latest')).toThrow(/精确版本/u)
+    expect(() => resolveDshVersion('^0.3.0')).toThrow(/精确版本/u)
+    expect(() => resolveDshVersion('main')).toThrow(/精确版本/u)
+  })
+
+  it('显式给一个精确版本仍然可以（本地对比试验用）', () => {
+    expect(resolveDshVersion('0.2.3-alpha.4')).toBe('0.2.3-alpha.4')
   })
 })

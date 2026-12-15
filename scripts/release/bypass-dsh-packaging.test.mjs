@@ -156,3 +156,18 @@ describe('打包把 dsh 与随包 node 带到运行时找的位置', () => {
     }
   })
 })
+
+describe('随包 dsh 装的是哪一版', () => {
+  it('打包脚本不传 --version、也不出现 latest（版本只由钉死的常量决定）', () => {
+    const scripts = Object.entries(PKG.scripts).filter(
+      ([name]) => name.startsWith('stage:bypass-dsh') || name.startsWith('dist:')
+    )
+    expect(scripts.length).toBeGreaterThanOrEqual(9)
+    for (const [name, script] of scripts) {
+      expect(script, `${name} 里出现 latest：发版产物会随上游漂`).not.toMatch(/latest/u)
+      expect(script, `${name} 自己传 --version：版本就不再由钉死的常量决定`).not.toContain('--version')
+    }
+    expect(RELEASE).not.toContain('@deepseek-ai/dsh@latest')
+    expect(RELEASE).not.toMatch(/stage-bypass-dsh[^\n]*--version/u)
+  })
+})

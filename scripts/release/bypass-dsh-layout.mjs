@@ -18,6 +18,29 @@ export const DSH_STAGE_SUBDIR = 'dsh'
 export const NODE_STAGE_SUBDIR = 'node'
 
 /**
+ * 随包 dsh 的版本。**钉死，不用 `latest`**（设计稿 §2.1「版本：钉精确版本，随应用发版，不自动升级」）。
+ * 理由：同一个 tag 两次构建必须装同一版——`latest` 会在上游发新版那天静默换掉安装包内容，
+ * 而产物里看不出来。升级这是一个明确的改动：改这里 + 跑一遍 `pnpm stage:bypass-dsh`。
+ */
+export const DSH_PINNED_VERSION = '0.3.0-rc.2'
+
+const EXACT_VERSION_SHAPE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/u
+
+/**
+ * 决定这次要装哪一版：不给就用钉住的那一版；给了就必须是精确版本。
+ * `latest` / `^0.3.0` / `main` 这类都要抛——它们让「同一 tag 同一版」不再成立。
+ */
+export function resolveDshVersion(requested) {
+  const version = (requested ?? DSH_PINNED_VERSION).trim()
+  if (!EXACT_VERSION_SHAPE.test(version)) {
+    throw new Error(
+      `dsh 版本必须是精确版本（拿到 "${version}"）：latest、区间、分支都会让同一个 tag 两次构建装成两版`
+    )
+  }
+  return version
+}
+
+/**
  * 随包 Node 的版本。**钉死，不跟 `node -v`**：日志里那台机器的 node 是 22，跑不动 dsh；
  * 而 24 的补丁版本一变，打出来的包内容就会变——发版产物必须可复现。
  * 下限不是这里拍的：真正放行的是 dsh 自己 package.json 里的 engines（见 `satisfiesEngine`）。
