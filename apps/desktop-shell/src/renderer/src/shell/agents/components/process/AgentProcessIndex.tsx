@@ -114,14 +114,19 @@ export default function AgentProcessIndex({
                     onClick={() => onToggleFold(key, item.fromSeq, item.toSeq)}>
                     {expanded ? text.collapse : text.expand}
                   </button>
+                  {/* 折起展开是同一片区域的三种状态，同一时刻只有一种成立；每种都把自己那一半画出来，
+                      没有哪一种是把已有内容藏掉。下面三条逐条留痕。 */}
+                  {/* state-ternary: reviewed — 加载态本身就是要说的事实，原文还没来，没有内容被它藏起来 */}
                   {expanded && fold?.status === 'loading' ? (
                     <LoadingState label={text.loading} layout="inline" size="sm" />
                   ) : null}
+                  {/* state-ternary: reviewed — 读失败在这一行就地说明「这一段读不到」，不是把原文换成空白 */}
                   {expanded && fold?.status === 'failed' ? (
                     <span className="agent-process__row-warning">{text.expandFailed}</span>
                   ) : null}
                 </div>
                 {/* 展开后原文必须真的出现：只把按钮换成「收起」而列表不动，就是假展开。 */}
+                {/* state-ternary: reviewed — ready 才画原文，另外两态各自已画了加载与失败，不存在第三种静默 */}
                 {expanded && fold?.status === 'ready' ? (
                   <div className="agent-process__folded-rows">
                     {fold.rows.map((expandedRow) => (
