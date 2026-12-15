@@ -160,9 +160,30 @@ export function dualWriteMeasureRows(
       } else if (legacyUnjudgedBy(database, row)) {
         legacyUnjudged += 1
       }
-      const existing = findCalendarStandardRowBySource(database, {
+      /**
+       * **按发布 id 找行，但只认「同一条」**（Chief 2026-12-15，真缺陷）。
+       *
+       * 一次发布按发布组展开成多行时，兄弟行共用同一个 `sourceEventId`
+       * （`siblingSourceEventId`：发布 id 对整族只有一条，例如 `US.CORE_PCE.2026-10`）。
+       * 只按发布 id 找，第二只兄弟行会认到第一只身上——`targetIdentity` 被改写成它的码，
+       * `stored` 读到它的内容，于是这一行被判定「与已落库那行相同」整行跳过。后果是真库里
+       * **月率那一格永远没有行**（实测批 A `written=6 / skippedUnchanged=2`，缺
+       * `US.CORE_PCE.SA.YOY` 与 `US.CORE_PCE.SA.MOM`），卡片四格凑不齐。
+       *
+       * 发布 id 说的是「同一次发布」，不是「同一行」：码或期次对不上就不是这一行的目标，
+       * 按「库里还没有这一行」处理，由 upsert 建出它自己那一行。
+       *
+       * **一个例外照旧认**：源内身份行（`identity_kind='source'`）按构造就是「一条发布一行」，
+       * 它被映射成标准码时是**原地转正**（`promoteCalendarStandardRowToCode`），不是新建一行——
+       * 那种情况码本来就对不上，必须继续认它。
+       */
+      const bySource = findCalendarStandardRowBySource(database, {
         sourceProviderId: input.providerId, sourceEventId: row.sourceEventId
       })
+      const sameRow = bySource !== undefined
+        && ((bySource.metricKey === row.metricKey && bySource.periodKey === row.periodKey)
+          || bySource.identityKind === 'source')
+      const existing = sameRow ? bySource : undefined
       /**
        * **同一 (国家, 码, 期次) 只许一行**（用户 2026-12-09 拍板，Chief 定「先做数据正确」）。
        *

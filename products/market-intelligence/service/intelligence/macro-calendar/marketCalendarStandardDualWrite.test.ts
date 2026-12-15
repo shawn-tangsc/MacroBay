@@ -512,3 +512,38 @@ describe('内容没变就不写', () => {
     database.close()
   })
 })
+
+/**
+ * **一次发布展开出的兄弟行，各自都要成行**（Chief 2026-12-15 授权修的真缺陷）。
+ *
+ * 现场：一次 PCE 发布（BEA 只发两个年率）按发布组展开成整组码，兄弟行共用一个 `sourceEventId`
+ * （`siblingSourceEventId`：发布 id 对整族只有一条）。写完第一只兄弟行之后，后面几只按「发布 id」
+ * 找行都找到它身上，于是被判成「与已落库那行内容相同」整行跳过——月率那一格于是永远没有行，
+ * 卡片四格凑不齐（实测批 A `written=6 / skippedUnchanged=2`，缺 `US.CORE_PCE.SA.YOY` 与
+ * `US.CORE_PCE.SA.MOM`）。
+ *
+ * 判据：**发布 id 说的是「同一次发布」，不是「同一行」**。按码建的每一条都要落成自己那一行。
+ */
+describe('一次发布展开出的兄弟行各自成行', () => {
+  it('同一发布 id 下的每个测度都落一行，谁都不许被当成「和上一行一样」跳过', () => {
+    const database = new DatabaseSync(':memory:')
+    ensureCalendarStandardTables(database)
+    const base = {
+      countryCode: 'US', periodKey: '2026-10', scheduledDate: '2026-11-25',
+      scheduledAt: '2026-11-25T13:30:00.000Z'
+    }
+    const siblings = ['US.CORE_PCE.NSA.YOY', 'US.CORE_PCE.SA.YOY', 'US.CORE_PCE.SA.MOM']
+    const counts = dualWriteMeasureRows(database, {
+      providerId: 'macro-calendar-bea', parserVersion: 'official-standard-rows-v1',
+      observedAt: '2026-11-25T13:31:00.000Z',
+      rows: siblings.map((metricKey) => ({ ...base, metricKey, sourceEventId: 'US.CORE_PCE.2026-10',
+        identityKind: 'code' as const, status: 'published' as const }))
+    })
+    const stored = database.prepare('select metric_key from mi_calendar_events order by metric_key').all()
+    const rows = (stored as unknown as Array<{ metric_key: string }>).map((row) => row.metric_key)
+    expect(rows).toEqual([...siblings].sort())
+    expect(counts.written).toBe(3)
+    expect(counts.skippedUnchanged).toBe(0)
+    database.close()
+  })
+})
