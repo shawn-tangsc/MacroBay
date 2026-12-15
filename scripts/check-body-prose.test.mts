@@ -91,6 +91,28 @@ describe('keys bound only to floating entries', () => {
     expect(exemptText(source)).toEqual(["'settings.x.freshnessNote'"])
   })
 
+  /**
+   * 只拿它判空（`.length`）不算「在正文里用过」：句子仍然只进浮层，守卫只是决定**画不画这颗 ⓘ**。
+   * 2026-12-15 `ExpectationChart` 实测：`{helpLines.length === 0 ? null : helpTrigger({ lines: helpLines })}`
+   * 被整份判红，而那句话一个像素都没进正文。
+   */
+  it('exempts a hint that is only length-checked outside the floating entry', () => {
+    const source = [
+      "const liveHint = resolveText('pages.x.crossAsset.liveHint')",
+      'return <>{liveHint.length === 0 ? null : <Popover lines={[liveHint]} />}</>'
+    ].join('\n')
+    expect(exemptText(source)).toEqual(["'pages.x.crossAsset.liveHint'"])
+  })
+
+  it('still reports it when the same variable is joined into the body', () => {
+    // 反向：`.join` 会把它拼进树里，那才是正文。
+    const source = [
+      "const liveHint = resolveText('pages.x.crossAsset.liveHint')",
+      'return <><p>{[liveHint].join(" ")}</p><Popover lines={[liveHint]} /></>'
+    ].join('\n')
+    expect(exemptText(source)).toEqual([])
+  })
+
   it('does not exempt a bare key used in body position', () => {
     const source = 'return <p>{labels.x.liveHint}</p>'
     expect(exemptText(source)).toEqual([])

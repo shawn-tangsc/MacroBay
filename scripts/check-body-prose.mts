@@ -296,6 +296,11 @@ export function exemptHintKeySpans(source: string): ReadonlyArray<readonly [numb
       if (uses.length === 0) continue
       const allInSinks = uses.every((at) => {
         if (inSpans(at)) return true
+        // `.length` 这类**不渲染那句话本身**的用法不算正文：`{helpLines.length === 0 ? null : helpTrigger({ lines: helpLines })}`
+        // 是「空就不画 ⓘ」的守卫，句子仍然只进浮层。把它算成正文，等于逼人删掉空守卫或把句子挪出 ⓘ
+        // （2026-12-15 ExpectationChart 实测）。只放行紧跟着 `.length` 的那一种，`.join` / `.map` 这类
+        // 会把它拼进树里的用法照旧算正文。
+        if (/^\.length\b/u.test(source.slice(at + declarator.name.length))) return true
         // **按位置判，不按整行判**：同一行里既可能有 `{liveHint}` 的正文，也可能有 `lines={[liveHint]}`。
         // 用整行 `ALLOWED_CONTEXT` 判断，等于给这一行的每个使用点都发通行证（反向判据当场失效）。
         const prefix = source.slice(starts[lineOfOffset(starts, at)] ?? 0, at)

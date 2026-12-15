@@ -114,7 +114,7 @@ export function AnalysisTriggerStatusLine(input: Readonly<{
   valueNames?: Record<string, string>
   ruleUnnamed?: string
   /**
-   * 「发生了什么」那一套（用户 2026-12-09）：与详情**同一个纯函数** `composeTriggerNote`。
+   * 「发生了什么」那一套（用户 2026-12-09）：与详情**同一个拼句函数**（`AnalysisConclusionSessionNarrative` 里那个）。
    * 给齐这几项就由它拼句子，时间轴与详情不会再各说一套（这次漏改的根因就是两条路各拼一份）。
    */
   plain?: Readonly<{
