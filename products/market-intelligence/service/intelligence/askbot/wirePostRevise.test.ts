@@ -116,6 +116,51 @@ describe('续单读群：账本优先，round 散了也读得到', () => {
     expect(logs.some((entry) => entry.event === 'post-revise-read' && entry.fields?.source === 'rows')).toBe(true)
   })
 
+  it('runner 起来之后别的写者又写了一版：落版要带上那一版，不用启动时的快照（2026-12-15 真机）', async () => {
+    const rows: Array<Record<string, unknown>> = [rowOf()]
+    const appended: Array<Record<string, unknown>> = []
+    const store = {
+      detail: () => ({ items: [...rows].sort((left, right) => Number(left.revision) - Number(right.revision)) }),
+      appendWorkLog: (entry: Record<string, unknown>) => { rows.push(entry); appended.push(entry); return entry }
+    }
+    let polls = 0
+    let wroteForeign = false
+    setGroupTaskRooms(clientOf({
+      seq: 86,
+      rows: () => {
+        polls += 1
+        if (!wroteForeign) {
+          wroteForeign = true
+          /**
+           * 生成工作流还在写：它用自己内存里的 run 快照写了一版（这里用最小形状模拟），
+           * 只带自己的字段，外加刚记下的频道。改前红：这一版在启动快照之后落库，
+           * 改版写回时用旧快照重拼，就会把 `reviseChannel` 与工作流字段一起冲掉。
+           */
+          rows.push({
+            ...rowOf({ revision: 42 }),
+            payload: {
+              post: { title: '工作流标题', body: '工作流正文' },
+              steps: [{ name: '第 7 棒' }],
+              reviseChannel: { conversationKey: 'conv-777' }
+            }
+          })
+        }
+        const out: Array<{ speaker: string; text: string; at: string }> = [
+          { speaker: '墨鳞 · 观点评论', text: `【正文】${DRAFT}`, at: '1797285668014' }
+        ]
+        if (polls >= 2) out.push({ speaker: '巳蛇 · 新闻编辑部', text: REVIEW, at: '1797285676653' })
+        return out
+      }
+    }))
+    wirePostRevise({ workLog: store as never, pollMs: 5, timeoutMs: 4_000 })
+    const outcome = await postReviseRunnerOf()!({ workKey: WORK_KEY, feedback: '加表情' })
+    expect(outcome.ok, JSON.stringify(outcome)).toBe(true)
+    const payload = (appended.at(-1)?.payload ?? {}) as Record<string, unknown>
+    expect(payload.reviseChannel).toEqual({ conversationKey: 'conv-777' })
+    expect(payload.steps).toEqual([{ name: '第 7 棒' }])
+    expect(payload.revise).toMatchObject({ readerFeedback: '加表情' })
+  })
+
   it('只有 room-progress（round 已散）→ 读到空也必须留可诊断的等待日志，不能无声停住', async () => {
     const store = storeOf()
     const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []

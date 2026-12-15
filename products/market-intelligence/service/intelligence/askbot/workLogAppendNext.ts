@@ -14,6 +14,22 @@ import type { WorkLogStore } from '../store/workLogStore'
 
 type AppendLike = Pick<WorkLogStore, 'appendWorkLog'> & Partial<Pick<WorkLogStore, 'detail'>>
 
+/** 库里最新一版的 payload（读不到就是 undefined：调用方按空对象处理，不猜）。 */
+export type LatestPayload = Readonly<Record<string, unknown>> | undefined
+
+/**
+ * 新版 payload 怎么算：**入参是写这一刻库里最新一版的 payload**，返回这一版要写的整份 payload。
+ * 只覆盖自己那几个键，别人写的键（`reviseChannel`／`revise`／`reader`／`delivery` 等）原样保留。
+ */
+export type PayloadMerge = (latest: LatestPayload) => Readonly<Record<string, unknown>> | undefined
+
+type AppendOptions = Readonly<{
+  fallbackRevision?: number
+  log?: (event: string, fields?: Record<string, unknown>) => void
+  /** 写不进去就把原始错误抛回去（兜底收口那一支要原话，不许把它变成一句泛泛的失败）。 */
+  throwOnFailure?: boolean
+}>
+
 export function nextRevisionOf(workLog: Pick<WorkLogStore, 'detail'>, workKey: string, fallback: number): number {
   try {
     const latest = workLog.detail(workKey).items.at(-1)
@@ -32,18 +48,38 @@ export function appendNextVersion(
   entry: WorkLogEntryInput,
   options: Readonly<{ fallbackRevision?: number; log?: (event: string, fields?: Record<string, unknown>) => void }> = {}
 ): number | undefined {
+  return appendMergedVersion(workLog, entry, () => entry.payload, options)
+}
+
+/**
+ * 写下一版，且**payload 以写这一刻库里最新一版为底合并**（2026-12-15 真机：改版记了频道，
+ * 0.8 秒后被仍在跑的生成工作流用自己内存里的 run 快照重拼整份 payload 冲掉，改版发不回去）。
+ *
+ * 与 `appendNextVersion` 是同一条路，只多两件事：
+ * 1. 每次尝试都重读最新一版，把它的 payload 交给 `merge`——重试时拿到的已经含对方刚写的键；
+ * 2. 版本号仍取「最新 +1」，撞车重读重试。
+ */
+export function appendMergedVersion(
+  workLog: AppendLike,
+  entry: WorkLogEntryInput,
+  merge: PayloadMerge,
+  options: AppendOptions = {}
+): number | undefined {
   const detail = workLog.detail
   let revision = options.fallbackRevision ?? entry.revision
   for (let attempt = 1; attempt <= 3; attempt += 1) {
-    const next = detail === undefined ? revision : nextRevisionOf({ detail }, entry.workKey, revision)
+    const latest = latestPayloadOf(detail, entry.workKey)
+    const next = latest === undefined ? revision : Math.max(latest.revision + 1, 1)
+    const payload = merge(latest?.payload) ?? entry.payload
     try {
-      workLog.appendWorkLog({ ...entry, revision: next })
+      workLog.appendWorkLog({ ...entry, revision: next, payload } as WorkLogEntryInput)
       return next
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       // 只有「同一版本已存在」值得重读重试；别的错重试也没用。
       if (!message.includes('UNIQUE constraint failed')) {
         options.log?.('work-log-append-failed', { workKey: entry.workKey, revision: next, message })
+        if (options.throwOnFailure === true) throw error
         return undefined
       }
       options.log?.('work-log-revision-collided', { workKey: entry.workKey, revision: next, attempt })
@@ -51,4 +87,17 @@ export function appendNextVersion(
     }
   }
   return undefined
+}
+
+/** 该 workKey 最新一版（读不到或读失败都返回 undefined——调用方照空对象写，不抛）。 */
+function latestPayloadOf(
+  detail: AppendLike['detail'],
+  workKey: string
+): Readonly<{ revision: number; payload?: Readonly<Record<string, unknown>> }> | undefined {
+  if (detail === undefined) return undefined
+  try {
+    return detail(workKey).items.at(-1)
+  } catch {
+    return undefined
+  }
 }

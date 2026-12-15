@@ -17,6 +17,7 @@ import { CHANNEL_BOT_NAME } from '@platform/desktop/main/bypassEmbed/bypassEmbed
 import { wakeBypassBotByName } from '@platform/desktop/main/bypassEmbed/bypassEmbedWakeBot'
 
 import type { WorkLogStore } from '../store/workLogStore'
+import { appendMergedVersion } from './workLogAppendNext'
 
 type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 
@@ -69,9 +70,11 @@ export function setRevisionWakeState(
 ): void {
   const latest = store.detail(input.workKey).items.at(-1)
   if (latest === undefined) return
-  const payload = (latest.payload ?? {}) as Readonly<Record<string, unknown>>
-  const revise = typeof payload.revise === 'object' && payload.revise !== null ? payload.revise as Record<string, unknown> : {}
-  store.appendWorkLog({
+  /**
+   * 以**写这一刻**库里最新一版为底（2026-12-15：这条记录有多个写者，用开始时的快照重拼会把
+   * `reviseChannel`／工作流字段冲掉）；版本号撞了重读重试。
+   */
+  appendMergedVersion(store, {
     workKey: input.workKey,
     revision: latest.revision + 1,
     actorKey: latest.actorKey,
@@ -81,8 +84,11 @@ export function setRevisionWakeState(
     recordedAt: new Date().toISOString(),
     titleKey: latest.titleKey,
     titleParams: latest.titleParams as never,
-    detailRef: { ...latest.detailRef },
-    payload: {
+    detailRef: { ...latest.detailRef }
+  } as never, (base) => {
+    const payload = base ?? {}
+    const revise = typeof payload.revise === 'object' && payload.revise !== null ? payload.revise as Record<string, unknown> : {}
+    return {
       ...payload,
       revise: {
         ...revise,
@@ -91,7 +97,7 @@ export function setRevisionWakeState(
         ...(reason === undefined ? {} : { wakeReason: reason })
       }
     }
-  } as never)
+  }, { fallbackRevision: latest.revision + 1 })
 }
 
 /** 从记录里取这一版要发的东西（启动补叫醒用）；不是 pending、或没有正文就跳过（不猜、不拼空稿）。 */

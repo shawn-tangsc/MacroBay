@@ -25,7 +25,7 @@ import type { GroupTaskMonitor } from '@platform/desktop/main/bypassEmbed/bypass
 
 import type { WorkLogListItem } from '../store/workLogReader'
 import type { WorkLogStore } from '../store/workLogStore'
-import { appendNextVersion } from './workLogAppendNext'
+import { appendMergedVersion } from './workLogAppendNext'
 
 /** 一次扫描最多看多少条折叠后的记录（超出按最新优先，够覆盖同时在跑的单）。 */
 const SCAN_LIMIT = 100
@@ -173,8 +173,12 @@ export function createGroupTaskMonitorWorkLogPorts(input: Readonly<{
       return
     }
     try {
-      // 版本号以库为准（2026-12-15 真机：监看回写与运行时/workflow 三路各算各的，撞 revision 后一路丢）。
-      const written = appendNextVersion(input.workLog, {
+      /**
+       * 版本号以库为准（2026-12-15 真机：监看回写与运行时/workflow 三路各算各的，撞 revision 后一路丢）；
+       * payload 也以**写这一刻**库里的最新一版为底（扫到的那份 payload 可能是几百毫秒前的，
+       * 用它重拼会把改版写者的 `reviseChannel` 冲掉）。`base` 只在读不到 detail 时兜底。
+       */
+      const written = appendMergedVersion(input.workLog, {
         workKey: recordItem.workKey,
         revision: recordItem.revision + 1,
         actorKey: recordItem.actorKey,
@@ -185,13 +189,12 @@ export function createGroupTaskMonitorWorkLogPorts(input: Readonly<{
         titleKey: recordItem.titleKey,
         // 写回沿用原有标题参数：值域只许标量（与合同的 titleParams 同形），读侧给的就是这种。
         titleParams: recordItem.titleParams as Readonly<Record<string, string | number | boolean | null>>,
-        detailRef: { ...recordItem.detailRef },
-        payload: {
-          ...base,
-          monitor,
-          ...(detail === undefined ? {} : { detail })
-        } as never
-      })
+        detailRef: { ...recordItem.detailRef }
+      }, (latest) => ({
+        ...(latest ?? base),
+        monitor,
+        ...(detail === undefined ? {} : { detail })
+      }), { fallbackRevision: recordItem.revision + 1 })
       if (written === undefined) input.log?.('group-task-monitor-write-skipped-duplicate', { workKey: recordItem.workKey })
     } catch (error) {
       input.log?.('group-task-monitor-write-failed', {
