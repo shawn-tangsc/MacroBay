@@ -66,12 +66,6 @@ export const officialSourceBackfillDurations = Object.freeze({
   deadlineAfterEventMs: day
 })
 
-export const releaseInterpretationDurations = Object.freeze({
-  /** 失败 5 分钟后重试。 */
-  retryAfterFailureMs: 5 * minute,
-  maximumAttempts: 2
-})
-
 /**
  * **还剩几次**（唯一的次数判据）：已尝试次数 ≥ 上限 → 0。`no-means` 不占次数，
  * 所以调用方在「没有可用手段」那条路上根本不推进 `attempts`。
