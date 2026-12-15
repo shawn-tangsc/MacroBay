@@ -46,7 +46,7 @@ and the same approach carries over to other investing verticals.
 
 What you see on the desk is not one model answering — it is twenty-two roles dividing the work: **twelve market
 desks** (market state, calendar, sentiment, briefing, macro, news, review, funds, news sentiment, session opens,
-positioning, quant trading — of which Horse · review desk and Pig · trading desk are not enabled yet), **six writers**
+positioning, intraday — of which Horse · review desk and Pig · trading desk are not enabled yet), **six writers**
 with one voice each, and **four unnamed helpers** called only while a job runs. Two more are not among those
 twenty-two: **Xiaodaotong** dispatches inside the app, and **Zushiye** answers in your channel.
 
@@ -216,7 +216,7 @@ What each of the twelve holds, what it covers, and what it did in real life are 
 | Monkey | Intel desk | Reads the polarity and strength of the news, and picks what is worth a deep read or a post | News sentiment researcher |
 | Rooster | Open bell | Looks once at each open: how the stretch went and what to watch next | Sell-side intraday strategist |
 | Dog | [Positioning desk](./docs/product/dog-cockpit.md) | Reads positioning and funding: is leverage building or unwinding, and who pays | Derivatives positioning analyst |
-| Pig | Trading desk (not enabled yet) | Quant trading strategies, backtesting and Polymarket arbitrage | Quant trader |
+| Pig | Trading desk (not enabled yet) | Explains what a position means and what can be done — no levels | Short-term trader |
 
 The twelve are not written from character sketches: **each one is built around the industry standard of its
 real-world job, and around what that standard says its inputs and outputs should be.** The Rat's cross-asset calls
