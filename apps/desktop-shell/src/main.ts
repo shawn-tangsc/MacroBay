@@ -7,10 +7,18 @@
  */
 import { installStdioBrokenPipeGuard } from '@platform/desktop/main/stdioBrokenPipeGuard'
 import { bootstrapDesktopApp } from '@platform/desktop/main/app'
+import { reportDesktopBootstrapFailureOnStartup } from '@platform/desktop/main/desktopBootstrapFailureWiring'
 import { productManifests } from '@products/generated/productManifests'
 import { productAgentSeedFactories } from '@products/generated/productAgentSeeds'
 import { registerProductServices } from '@products/generated/productServices'
 
 installStdioBrokenPipeGuard()
 
-void bootstrapDesktopApp({ productManifests, productAgentSeedFactories, registerProductServices })
+// 引导链任何一步抛出都要落到「稳定错误码日志 + 启动失败页」。
+// 这里曾经是裸的 `void bootstrapDesktopApp(...)`：0.5.1 的安装包就是被一次没人接住的 rejection 黑屏的
+// （内置技能同步抛 `SKILL.md not found`，窗口停在 about:blank：没有渲染，也没有失败页）。
+void bootstrapDesktopApp({ productManifests, productAgentSeedFactories, registerProductServices }).catch(
+  (error: unknown) => {
+    reportDesktopBootstrapFailureOnStartup(error)
+  }
+)
