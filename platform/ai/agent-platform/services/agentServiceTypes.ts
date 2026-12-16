@@ -10,7 +10,7 @@ import type { AgentWorkspaceEntity } from '../schemas/workspaceSchemas'
 import type { AgentStoreState } from '../store/agentStore'
 import type { CursorPaginationResponse } from '../store/agentStore'
 import type { AgentPersistentWriteOptions } from '../store/agentPersistentStore'
-import type { TaskMutationAuditEntity } from '../runtime/tasks/taskAutomationContracts'
+import type { TaskMutationAuditEntity } from '../schemas/taskSchemas'
 
 export type TaskAutomationMutation<T> = {
   state: AgentStoreState
@@ -101,43 +101,6 @@ export type AgentPlatformQueryAdapters = {
       query?: AgentSessionMessagesListQuery
     ) => CursorPaginationResponse<Pick<AgentSessionMessageEntity, 'id'>>
   }
-  tasks?: {
-    list: (
-      agentId: string,
-      options?: { limit?: number; offset?: number; includeHeartbeat?: boolean }
-    ) => { tasks: import('../schemas/taskSchemas').ScheduledTaskEntity[]; total: number }
-    listLogs: (
-      taskId: string,
-      options?: { limit?: number; offset?: number }
-    ) => { logs: import('../schemas/taskSchemas').TaskRunLogEntity[]; total: number }
-    get?: (taskId: string) => import('../schemas/taskSchemas').ScheduledTaskEntity | null
-    listPage?: (query: {
-      agentId?: string
-      status?: import('../schemas/taskSchemas').ScheduledTaskEntity['status']
-      cursor?: string
-      limit?: number
-    }) => {
-      tasks: import('../schemas/taskSchemas').ScheduledTaskEntity[]
-      total: number
-      nextCursor?: string
-    }
-    upsertLog?: (log: import('../schemas/taskSchemas').TaskRunLogEntity) => void
-  }
-  taskDeliveryAttempts?: {
-    listByRun: (
-      runLogId: string,
-      options?: { limit?: number; offset?: number }
-    ) => { attempts: import('../schemas/taskSchemas').TaskDeliveryAttemptEntity[]; total: number }
-  }
-  channelDeliveryAttempts?: {
-    listTaskAttempts: (input: { agentId: string; runLogId: string; limit: number; offset: number }) => {
-      attempts: Array<{ id: string; channelId: string; status: import('../../../channels/ChannelDeliveryContracts').ChannelDeliveryStatus; errorCode: string | null; createdAt: string; completedAt: string | null }>
-      total: number
-    }
-  }
-  channelDeliveryTargets?: {
-    hasEnabledTarget: (channelId: string, agentId: string) => boolean
-  }
   /**
    * 过程事件账本的读侧（r49 §3.1）：只读、永远带 `sessionId`。
    *
@@ -161,29 +124,11 @@ export type AgentPlatformQueryAdapters = {
     /** 过程记录从什么时候开始（账本版本行的 updated_at）；读不出返回 null。 */
     ledgerSince?: () => string | null
   }
-  taskRunLogs?: {
-    get: (runLogId: string) => import('../schemas/taskSchemas').TaskRunLogEntity | null
-    getOwnerForTask?: (taskId: string) => string | null
-  }
-  taskMutationAudits?: {
-    listByTask: (
-      taskId: string,
-      options?: { limit?: number; offset?: number }
-    ) => { audits: TaskMutationAuditEntity[]; total: number }
-    listByAgent: (
-      agentId: string,
-      options?: { limit?: number; offset?: number }
-    ) => { audits: TaskMutationAuditEntity[]; total: number }
-  }
   channels?: {
     list: (query?: AgentChannelListQuery) => AgentChannelEntity[]
     findBySessionId: (sessionId: string) => AgentChannelEntity | null
-    listByTaskId: (taskId: string) => AgentChannelEntity[]
-    listTaskIdsByChannelId: (channelId: string) => string[]
     upsert?: (channel: AgentChannelEntity) => void
     delete?: (channelId: string) => void
-    /** @deprecated Task subscription writes are command-service only. */
-    replaceSubscriptionsForTask?: (taskId: string, channelIds: readonly string[]) => void
   }
 }
 
@@ -213,4 +158,3 @@ export type SessionEntitySearchItem = {
   updatedAt: string
   target: { sessionId: string; agentId: string | null }
 }
-

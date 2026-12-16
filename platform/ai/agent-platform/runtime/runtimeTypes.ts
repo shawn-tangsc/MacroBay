@@ -1,5 +1,4 @@
 import type { AgentType } from '../schemas/agentSchemas'
-import type { ScheduledTaskEntity } from '../schemas/taskSchemas'
 import type { AgentChatRuntimeRequest, AgentChatRuntimeResult } from './agentChatRuntime'
 import type { AgentRuntimeComposition } from './AgentRuntimeCompositionService'
 import type { PendingToolApproval, ToolApprovalDecision } from './policy'
@@ -216,44 +215,6 @@ export type AgentSessionRuntimeSnapshot = {
   toolApprovals: AgentSessionToolApproval[]
   toolApprovalHistory: AgentSessionToolApprovalDecisionRecord[]
   chunksBySessionId: Record<string, AgentRuntimeSessionChunk[]>
-  updatedAt: string
-}
-
-export type AgentTaskRuntimeStatus = 'idle' | 'due' | 'queued' | 'running' | 'completed' | 'failed' | 'cancelled' | 'paused'
-
-export type AgentTaskRuntimeBlockReason = 'autonomy-disabled' | 'policy-limit' | 'runtime-stopped' | 'queue-full' | 'schedule-invalid'
-
-export type AgentTaskSchedulerRuntimeTask = {
-  taskId: string
-  sourceTaskId: string | null
-  sourceSessionId: string | null
-  agentId: string
-  executionKind: 'scheduled' | 'heartbeat'
-  name: string
-  prompt: string
-  workspace: ScheduledTaskEntity['workspace']
-  trigger: ScheduledTaskEntity['trigger']
-  status: ScheduledTaskEntity['status']
-  timeoutMinutes: number
-  enabled: boolean
-  isRunnable: boolean
-  isDue: boolean
-  exhausted: boolean
-  runtimeStatus: AgentTaskRuntimeStatus
-  runtimeBlockReason?: AgentTaskRuntimeBlockReason | null
-  nextRunAt: string | null
-  lastRunAt: string | null
-  lastRunLogId: string | null
-  failureStreak: number
-  circuitBroken: boolean
-  subscribedChannelIds: string[]
-  activeChannelIds: string[]
-  inactiveChannelIds: string[]
-}
-
-export type AgentTaskSchedulerSnapshot = {
-  tasksById: Record<string, AgentTaskSchedulerRuntimeTask>
-  dueTaskIds: string[]
   updatedAt: string
 }
 

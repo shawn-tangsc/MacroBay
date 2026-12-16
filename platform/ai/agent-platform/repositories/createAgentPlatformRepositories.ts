@@ -24,7 +24,7 @@ import type { ProductAgentToolCallTrace } from '../productTools/productAgentTool
 import type { McpToolsByServerId } from '../tools/agentToolCatalog'
 import { normalizeSessionAllowedTools } from '../tools/sessionAllowedTools'
 import type { CursorPaginationResponse } from '../store/agentStore'
-import type { TaskMutationAuditEntity } from '../runtime/tasks/taskAutomationContracts'
+import type { TaskMutationAuditEntity } from '../schemas/taskSchemas'
 
 
 type PlatformStateCollectionsSnapshot = {

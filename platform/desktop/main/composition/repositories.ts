@@ -44,7 +44,7 @@ export type RepositoriesPorts = Readonly<{
 
 export function createRepositories(ports: RepositoriesPorts) {
   const { userDataPath, core } = ports
-  const { settingsStore, providerStore, workspaceTestFixtures, shellTimeZone } = core
+  const { settingsStore, providerStore, workspaceTestFixtures } = core
 
 const legacyAgentStorage = createJsonFileStorage<AgentStoreState>(
   join(userDataPath, 'platform', 'agents.json'),
@@ -193,19 +193,6 @@ const inUseModelPatrol = createInUseModelPatrolRuntime({
     }
 })
 const agentServices = createAgentPlatformServices(agentStore, {
-  taskAutomation: {
-    getPolicyPreset: async () => (await settingsStore.get()).agent.taskAutomation.policyPreset,
-    setPolicyPreset: async (policyPreset) => {
-      await settingsStore.update({
-        agent: {
-          taskAutomation: { policyPreset }
-        }
-      })
-    },
-    hasEnabledDeliveryTarget: (channelId, agentId) => channelDeliveryRepository.hasEnabledTarget(channelId, agentId),
-    // 任务排期与「下次运行」都跟设置时区走；改时区当场生效，不等重启。
-    timeZone: () => shellTimeZone.get()
-  },
   queries: {
     agents: {
       get: agentRepositories.agents.get,
@@ -220,23 +207,6 @@ const agentServices = createAgentPlatformServices(agentStore, {
     messages: {
       listByCursor: agentRepositories.messages.listByCursor
     },
-    tasks: {
-      get: agentRepositories.tasks.get,
-      list: agentRepositories.tasks.list,
-      listPage: agentRepositories.tasks.listPage,
-      listLogs: agentRepositories.taskRunLogs.list,
-      upsertLog: agentRepositories.taskRunLogs.upsert
-    },
-    taskRunLogs: {
-      get: agentRepositories.taskRunLogs.get,
-      getOwnerForTask: agentRepositories.taskRunLogs.getOwnerForTask
-    },
-    channelDeliveryAttempts: {
-      listTaskAttempts: channelDeliveryRepository.listTaskAttempts.bind(channelDeliveryRepository)
-    },
-    channelDeliveryTargets: {
-      hasEnabledTarget: channelDeliveryRepository.hasEnabledTarget.bind(channelDeliveryRepository)
-    },
     // 过程事件账本只读面：注入的是函数本身，服务那边不知道库是 SQLite。
     sessionEvents: {
       listByEpoch: (input) => listAgentSessionEventsByEpoch(agentDatabase, input),
@@ -244,24 +214,11 @@ const agentServices = createAgentPlatformServices(agentStore, {
       listEpochs: (input) => listAgentSessionEventEpochs(agentDatabase, input),
       ledgerSince: () => readAgentSessionEventLedgerSince(agentDatabase)
     },
-    taskMutationAudits: {
-      listByTask: agentRepositories.taskMutationAudits.listByTask,
-      listByAgent: agentRepositories.taskMutationAudits.listByAgent
-    },
     channels: {
       list: agentRepositories.channels.list,
       findBySessionId: agentRepositories.channels.findBySessionId,
-      listByTaskId: (taskId: string) => {
-        const channelIds = new Set(
-          agentRepositories.channelTaskSubscriptions.listByTaskId(taskId).map((item) => item.channelId)
-        )
-        return agentRepositories.channels.listAll().filter((channel) => channelIds.has(channel.id))
-      },
-      listTaskIdsByChannelId: (channelId: string) =>
-        agentRepositories.channelTaskSubscriptions.listByChannelId(channelId).map((item) => item.taskId),
       upsert: agentRepositories.channels.upsert,
-      delete: agentRepositories.channels.delete,
-      replaceSubscriptionsForTask: agentRepositories.channelTaskSubscriptions.replaceForTask
+      delete: agentRepositories.channels.delete
     }
   }
 })

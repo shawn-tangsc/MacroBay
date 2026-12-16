@@ -10,8 +10,6 @@
   "platform/ai/agent-platform/repositories/createAgentPlatformRepositories.ts": 2480,
   "platform/ai/agent-platform/runtime/AgentSessionRuntimeService.ts": 1031,
   "platform/ai/agent-platform/runtime/agentChatRuntime.ts": 636,
-  "platform/ai/agent-platform/runtime/tasks/AgentTaskDispatchService.ts": 600,
-  "platform/ai/agent-platform/runtime/tasks/TaskAutomationCommandService.ts": 615,
   "platform/ai/agent-platform/skills/skillService.ts": 608,
   "platform/ai/agent-platform/store/agentSqliteStore.ts": 645,
   "platform/ai/agent-platform/store/agentStore.ts": 900,

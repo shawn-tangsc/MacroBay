@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from 'vitest'
 import type { AgentEntity } from '../schemas/agentSchemas'
 import type { AgentChannelEntity } from '../schemas/channelSchemas'
 import type { AgentSessionEntity, AgentSessionMessageEntity } from '../schemas/sessionSchemas'
-import type { ScheduledTaskEntity, TaskRunLogEntity } from '../schemas/taskSchemas'
 import type { AgentWorkspaceEntity } from '../schemas/workspaceSchemas'
 import { createAgentStoreState, type AgentStoreState } from '../store/agentStore'
 import { createAgentPlatformServices, type AgentPlatformStateStore } from './agentServices'
@@ -90,39 +89,6 @@ function channelFixture(): AgentChannelEntity {
     isActive: true,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z'
-  }
-}
-
-function taskFixture(overrides: Partial<ScheduledTaskEntity> = {}): ScheduledTaskEntity {
-  return {
-    id: overrides.id ?? 'task-1',
-    agentId: overrides.agentId ?? agent.id,
-    name: overrides.name ?? 'Task',
-    prompt: overrides.prompt ?? 'Run task',
-    trigger: overrides.trigger ?? { kind: 'interval', ms: 5 * 60_000 },
-    timeoutMinutes: overrides.timeoutMinutes ?? 2,
-    workspace: overrides.workspace ?? { type: 'system' },
-    channelIds: overrides.channelIds ?? [],
-    enabled: overrides.enabled ?? true,
-    status: overrides.status ?? 'active',
-    createdAt: overrides.createdAt ?? '2026-01-01T00:00:00.000Z',
-    updatedAt: overrides.updatedAt ?? '2026-01-01T00:00:00.000Z',
-    ...(overrides.catchUpPolicy !== undefined ? { catchUpPolicy: overrides.catchUpPolicy } : {}),
-    ...(overrides.nextRun !== undefined ? { nextRun: overrides.nextRun } : {}),
-    ...(overrides.lastRun !== undefined ? { lastRun: overrides.lastRun } : {})
-  }
-}
-
-function taskRunLogFixture(overrides: Partial<TaskRunLogEntity> = {}): TaskRunLogEntity {
-  return {
-    id: overrides.id ?? 'task-run-1',
-    scheduleId: overrides.scheduleId ?? 'task-1',
-    startedAt: overrides.startedAt ?? '2026-01-01T00:00:00.000Z',
-    durationMs: overrides.durationMs ?? 10,
-    status: overrides.status ?? 'completed',
-    ...(overrides.sessionId !== undefined ? { sessionId: overrides.sessionId } : {}),
-    ...(overrides.result !== undefined ? { result: overrides.result } : {}),
-    ...(overrides.error !== undefined ? { error: overrides.error } : {})
   }
 }
 
@@ -680,225 +646,6 @@ describe('agent platform services', () => {
     expect(nextState.messagesBySessionId[session.id]).toBeUndefined()
   })
 
-  it('manages channels, task subscriptions, autonomous task checks, and task run logs', async () => {
-    const seededChannel = channelFixture()
-    const state = createAgentStoreState({ agents: [agent], sessions: [session], workspaces: [workspace], channels: [seededChannel] })
-    const services = createAgentPlatformServices(createMemoryStateStore(state))
-
-    const task = await services.tasks.create(agent.id, {
-      name: 'Heartbeat',
-      prompt: 'Check status',
-      trigger: { kind: 'interval', ms: 5 * 60_000 },
-      workspace: { type: 'system' },
-      channelIds: [seededChannel.id]
-    })
-    await services.channels.subscribeToTask(seededChannel.id, task.id)
-    await services.tasks.addRunLog({
-      id: 'run-1',
-      scheduleId: task.id,
-      startedAt: '2026-01-01T00:00:00.000Z',
-      durationMs: 20,
-      status: 'completed',
-      result: 'ok'
-    })
-    const taskList = await services.tasks.list(agent.id)
-    const subscribedChannels = await services.channels.getSubscribedChannels(task.id)
-    const logs = await services.tasks.getLogs(agent.id, task.id)
-
-    expect(taskList.tasks.map((item) => item.id)).toEqual([task.id])
-    expect(subscribedChannels.map((item) => item.id)).toEqual([seededChannel.id])
-    expect(logs.logs.map((item) => item.id)).toEqual(['run-1'])
-
-    await services.channels.delete(seededChannel.id)
-    const afterChannelDelete = await services.state.getState()
-    expect(afterChannelDelete.channelTaskSubscriptions).toEqual([])
-    expect(afterChannelDelete.tasks[0].channelIds).toEqual([])
-  })
-
-  it('hydrates task lists and run logs from query adapters instead of scanning store state', async () => {
-    const state = createAgentStoreState({
-      agents: [agent],
-      sessions: [session],
-      workspaces: [workspace],
-      tasks: [taskFixture({ id: 'task-store-1', name: 'Store task' })],
-      taskRunLogs: [taskRunLogFixture({ id: 'log-store-1', scheduleId: 'task-store-1' })]
-    })
-    const listCalls: Array<{ agentId: string; limit?: number; offset?: number; includeHeartbeat?: boolean }> = []
-    const logCalls: Array<{ taskId: string; limit?: number; offset?: number }> = []
-    const repoTask = taskFixture({
-      id: 'task-repo-1',
-      name: 'Repo task',
-      createdAt: '2026-01-02T00:00:00.000Z',
-      updatedAt: '2026-01-02T00:00:00.000Z'
-    })
-    const repoLog = taskRunLogFixture({
-      id: 'log-repo-1',
-      scheduleId: 'task-repo-1',
-      startedAt: '2026-01-02T00:00:00.000Z',
-      result: 'repo result',
-      error: null,
-      sessionId: null
-    })
-    const services = createAgentPlatformServices(createMemoryStateStore(state), {
-      queries: {
-        tasks: {
-          get(taskId) {
-            return taskId === repoTask.id ? repoTask : null
-          },
-          list(agentId, options) {
-            listCalls.push({ agentId, ...options })
-            return {
-              tasks: [repoTask],
-              total: 1
-            }
-          },
-          listLogs(taskId, options) {
-            logCalls.push({ taskId, ...options })
-            return {
-              logs: [repoLog],
-              total: 1
-            }
-          }
-        }
-      }
-    })
-
-    const taskPage = await services.tasks.list(agent.id, { limit: 1, offset: 2, includeHeartbeat: true })
-    const logPage = await services.tasks.getLogs(agent.id, 'task-repo-1', { limit: 5, offset: 1 })
-
-    expect(taskPage).toEqual({ tasks: [repoTask], total: 1 })
-    expect(logPage).toEqual({ logs: [repoLog], total: 1 })
-    expect(listCalls).toEqual([{ agentId: agent.id, limit: 1, offset: 2, includeHeartbeat: true }])
-    expect(logCalls).toEqual([{ taskId: 'task-repo-1', limit: 5, offset: 1 }])
-  })
-
-  it('writes task run logs through the repository adapter when available', async () => {
-    const state = createAgentStoreState({
-      agents: [agent],
-      sessions: [session],
-      workspaces: [workspace]
-    })
-    const upsertLog = vi.fn()
-    const services = createAgentPlatformServices(createMemoryStateStore(state), {
-      queries: {
-        tasks: {
-          list: () => ({ tasks: [], total: 0 }),
-          listLogs: () => ({ logs: [], total: 0 }),
-          upsertLog
-        }
-      }
-    })
-    const log = taskRunLogFixture({ id: 'log-write-1', scheduleId: 'task-1', result: 'ok', error: null, sessionId: null })
-
-    await services.tasks.addRunLog(log)
-
-    expect(upsertLog).toHaveBeenCalledWith(log)
-    expect((await services.state.getState()).taskRunLogs[0]).toEqual(log)
-  })
-
-  it('marks task mutations as focused task persistence updates', async () => {
-    const optionsSeen: unknown[] = []
-    let state = createAgentStoreState({ agents: [agent], sessions: [session], workspaces: [workspace] })
-    const store: AgentPlatformStateStore = {
-      getState: async () => state,
-      update: async (updater, options) => {
-        optionsSeen.push(options)
-        state = updater(state)
-        return state
-      },
-      replace: async (nextState) => {
-        state = nextState
-        return state
-      }
-    }
-    const services = createAgentPlatformServices(store)
-
-    const task = await services.tasks.create(agent.id, {
-      name: 'Focused Task',
-      prompt: 'Run focused task',
-      trigger: { kind: 'interval', ms: 5 * 60_000 },
-      workspace: { type: 'system' }
-    })
-    await services.tasks.update(agent.id, task.id, { expectedRevision: task.revision ?? 1, patch: { name: 'Focused Task Updated' } })
-    await services.tasks.addRunLog(taskRunLogFixture({ id: 'run-focused', scheduleId: task.id }))
-    await services.tasks.delete(agent.id, task.id, { expectedRevision: 2 })
-
-    expect(optionsSeen).toContainEqual({ taskRowsOnly: true })
-    expect(optionsSeen).toContainEqual({ taskRunLogRowsOnly: true })
-    expect(optionsSeen.filter((options) => JSON.stringify(options) === JSON.stringify({ taskRowsOnly: true }))).toHaveLength(3)
-  })
-
-  it('routes compatibility task mutations through automation commands without stamping the reader timezone', async () => {
-    const services = createAgentPlatformServices(
-      createMemoryStateStore(createAgentStoreState({ agents: [agent], workspaces: [workspace] })),
-      { taskAutomation: { timeZone: () => 'Asia/Shanghai' } }
-    )
-
-    const created = await services.tasks.create(agent.id, {
-      name: 'Daily review',
-      prompt: 'Review {task_name}',
-      trigger: { kind: 'cron', expr: '0 9 * * *' },
-      workspace: { type: 'system' }
-    })
-    const updated = await services.tasks.update(agent.id, created.id, {
-      expectedRevision: created.revision ?? 1,
-      patch: { name: 'Updated review' }
-    })
-
-    // `2135055` 起：保存时**不再**把读者当前时区盖进 `trigger.timezone`。
-    // 空的时区表示「跟随设置」，由规划时按当时的设置解析；写死进任务里的只会是读者自己指定的那个。
-    expect(created.trigger).toEqual({ kind: 'cron', expr: '0 9 * * *' })
-    expect(updated).toMatchObject({ name: 'Updated review', revision: 2 })
-
-    // 显式给了时区就是任务自己的承诺：保存后原样保留，不被读者设置改写。
-    const explicit = await services.tasks.create(agent.id, {
-      name: 'New York review',
-      prompt: 'Review in New York time',
-      trigger: { kind: 'cron', expr: '0 9 * * *', timezone: 'America/New_York' },
-      workspace: { type: 'system' }
-    })
-    expect(explicit.trigger).toEqual({ kind: 'cron', expr: '0 9 * * *', timezone: 'America/New_York' })
-
-    // 校验没有跟着一起丢：显式写了一个不存在的时区，保存时就该失败，而不是等到跑起来。
-    await expect(services.tasks.create(agent.id, {
-      name: 'Bad zone',
-      prompt: 'Review',
-      trigger: { kind: 'cron', expr: '0 9 * * *', timezone: 'Mars/Olympus' },
-      workspace: { type: 'system' }
-    })).rejects.toMatchObject({ code: 'task-timezone-invalid' })
-  })
-
-  it('applies the current platform task automation preset to future create and update commands', async () => {
-    let policyPreset: 'balanced' | 'conservative' = 'balanced'
-    const services = createAgentPlatformServices(
-      createMemoryStateStore(createAgentStoreState({ agents: [agent], workspaces: [workspace] })),
-      { taskAutomation: { getPolicyPreset: async () => policyPreset } }
-    )
-    const created = await services.tasks.create(agent.id, {
-      name: 'Balanced task',
-      prompt: 'Run',
-      trigger: { kind: 'interval', ms: 5 * 60_000 },
-      timeoutMinutes: 31,
-      workspace: { type: 'system' }
-    })
-    policyPreset = 'conservative'
-
-    await expect(services.tasks.update(agent.id, created.id, {
-      expectedRevision: created.revision ?? 1,
-      patch: { name: 'Cannot retain over-limit timeout' }
-    })).rejects.toMatchObject({
-      code: 'task-policy-limit'
-    })
-    await expect(
-      services.tasks.create(agent.id, {
-        name: 'Too frequent',
-        prompt: 'Run',
-        trigger: { kind: 'interval', ms: 5 * 60_000 },
-        workspace: { type: 'system' }
-      })
-    ).rejects.toMatchObject({ code: 'task-policy-limit' })
-  })
-
   it('hydrates channel queries from repository adapters instead of scanning store state', async () => {
     const state = createAgentStoreState({
       agents: [agent],
@@ -915,8 +662,6 @@ describe('agent platform services', () => {
     }
     const listCalls: Array<{ agentId?: string; type?: AgentChannelEntity['type'] }> = []
     const sessionCalls: string[] = []
-    const subscribedTaskCalls: string[] = []
-    const subscribedChannelCalls: string[] = []
     const services = createAgentPlatformServices(createMemoryStateStore(state), {
       queries: {
         channels: {
@@ -927,14 +672,6 @@ describe('agent platform services', () => {
           findBySessionId(sessionId) {
             sessionCalls.push(sessionId)
             return repoChannel
-          },
-          listByTaskId(taskId) {
-            subscribedTaskCalls.push(taskId)
-            return [repoChannel]
-          },
-          listTaskIdsByChannelId(channelId) {
-            subscribedChannelCalls.push(channelId)
-            return ['task-repo-1']
           }
         }
       }
@@ -942,20 +679,15 @@ describe('agent platform services', () => {
 
     await expect(services.channels.list({ agentId: agent.id })).resolves.toEqual([repoChannel])
     await expect(services.channels.findBySessionId('session-1')).resolves.toEqual(repoChannel)
-    await expect(services.channels.getSubscribedChannels('task-repo-1')).resolves.toEqual([repoChannel])
-    await expect(services.channels.getSubscribedTasks('channel-repo-1')).resolves.toEqual(['task-repo-1'])
     expect(listCalls).toEqual([{ agentId: agent.id, type: undefined }])
     expect(sessionCalls).toEqual(['session-1'])
-    expect(subscribedTaskCalls).toEqual(['task-repo-1'])
-    expect(subscribedChannelCalls).toEqual(['channel-repo-1'])
   })
 
   it('rejects legacy Channel mutations even when repository adapters are available', async () => {
     const state = createAgentStoreState({
       agents: [agent],
       sessions: [session],
-      workspaces: [workspace],
-      tasks: [taskFixture({ id: 'task-1', channelIds: [] })]
+      workspaces: [workspace]
     })
     const upsertChannel = vi.fn()
     const deleteChannel = vi.fn()
@@ -964,8 +696,6 @@ describe('agent platform services', () => {
         channels: {
           list: () => [],
           findBySessionId: () => null,
-          listByTaskId: () => [],
-          listTaskIdsByChannelId: () => [],
           upsert: upsertChannel,
           delete: deleteChannel
         }
@@ -984,8 +714,7 @@ describe('agent platform services', () => {
     let state = createAgentStoreState({
       agents: [agent],
       sessions: [session],
-      workspaces: [workspace],
-      tasks: [taskFixture({ id: 'task-1', channelIds: [] })]
+      workspaces: [workspace]
     })
     const store: AgentPlatformStateStore = {
       getState: async () => state,

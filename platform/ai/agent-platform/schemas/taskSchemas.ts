@@ -95,6 +95,34 @@ export type TaskDeliveryAttemptEntity = {
   errorCode?: string | null
 }
 
+export type TaskActor =
+  | { kind: 'user'; source: 'renderer-settings' | 'renderer-agent-drawer' }
+  | { kind: 'agent'; agentId: string; sessionId: string; toolCallId: string }
+  | { kind: 'runtime'; source: 'failure-circuit' | 'policy' | 'shutdown' }
+
+export type TaskMutationAuditEntity = {
+  id: string
+  taskId: string | null
+  agentId: string
+  taskNameSnapshot: string | null
+  action:
+    | 'create'
+    | 'update'
+    | 'pause'
+    | 'resume'
+    | 'delete'
+    | 'run-now'
+    | 'cancel-run'
+    | 'runtime-transition'
+    | 'channel-delete-cleanup'
+  actor: TaskActor
+  requestHash: string
+  resultRevision: number | null
+  createdAt: string
+  outcome: 'accepted' | 'rejected'
+  errorCode: string | null
+}
+
 export type CreateTaskDto = {
   name: string
   prompt: string

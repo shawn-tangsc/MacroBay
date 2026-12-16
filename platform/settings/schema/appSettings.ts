@@ -83,9 +83,6 @@ export type AgentSettings = {
   sessionNamingEnabled: boolean
   sessionNamingPrompt: string
   sessionNamingModelId: string
-  taskAutomation: {
-    policyPreset: 'balanced' | 'conservative'
-  }
 }
 
 /**
@@ -189,8 +186,7 @@ export function createDefaultAppSettings(): AppSettings {
       sessionPanelPosition: 'left',
       sessionNamingEnabled: true,
       sessionNamingPrompt: '',
-      sessionNamingModelId: '',
-      taskAutomation: { policyPreset: 'balanced' }
+      sessionNamingModelId: ''
     },
     assistant: {
       topicNamingEnabled: true,
@@ -380,19 +376,7 @@ export function normalizeAgentSettings(
     sessionNamingModelId:
       typeof candidate.sessionNamingModelId === 'string'
         ? candidate.sessionNamingModelId.trim()
-        : defaults.sessionNamingModelId,
-    taskAutomation: {
-      policyPreset:
-        candidate.taskAutomation &&
-        typeof candidate.taskAutomation === 'object' &&
-        (candidate.taskAutomation as { policyPreset?: unknown }).policyPreset === 'conservative'
-          ? 'conservative'
-          : candidate.taskAutomation &&
-              typeof candidate.taskAutomation === 'object' &&
-              (candidate.taskAutomation as { policyPreset?: unknown }).policyPreset === 'balanced'
-            ? 'balanced'
-            : defaults.taskAutomation.policyPreset
-    }
+        : defaults.sessionNamingModelId
   }
 }
 

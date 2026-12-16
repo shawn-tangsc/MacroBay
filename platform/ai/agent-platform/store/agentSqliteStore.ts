@@ -7,7 +7,7 @@ import type { InstalledSkill } from '../schemas/skillSchemas'
 import type { ScheduledTaskEntity, TaskRunLogEntity } from '../schemas/taskSchemas'
 import type { PlatformDatabase } from '../../../storage/platformDatabase/createPlatformDatabase'
 import { createAgentPlatformRepositories } from '../repositories/createAgentPlatformRepositories'
-import type { TaskMutationAuditEntity } from '../runtime/tasks/taskAutomationContracts'
+import type { TaskMutationAuditEntity } from '../schemas/taskSchemas'
 import type { McpToolsByServerId } from '../tools/agentToolCatalog'
 import type {
   AgentChannelTaskSubscription,
@@ -525,8 +525,7 @@ function writeChannelTaskSubscriptionsOnly(
   repositories: ReturnType<typeof createAgentPlatformRepositories>,
   state: AgentStoreState
 ): void {
-  // Task subscriptions are definition mutations. SQLite accepts them only through
-  // TaskAutomationCommandService so revision and mutation audit remain atomic.
+  // Legacy task subscription writes are no longer supported; only task command mutations used to accept them.
   void repositories
   void state
 }

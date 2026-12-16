@@ -10,7 +10,7 @@ import type { InstalledSkill } from '../schemas/skillSchemas'
 import type { ScheduledTaskEntity, TaskRunLogEntity } from '../schemas/taskSchemas'
 import type { McpToolsByServerId } from '../tools/agentToolCatalog'
 import type { AgentWorkspaceEntity } from '../schemas/workspaceSchemas'
-import type { TaskMutationAuditEntity } from '../runtime/tasks/taskAutomationContracts'
+import type { TaskMutationAuditEntity } from '../schemas/taskSchemas'
 
 const UNCONFIGURED_MODEL_PREFIX = 'unconfigured:'
 const PLATFORM_DEFAULT_AGENT_ID = 'default-assistant'
@@ -27,7 +27,7 @@ export type AgentPersistentWriteOptions = {
   taskRowsOnly?: boolean
   taskRunLogRowsOnly?: boolean
   channelRowsOnly?: boolean
-  /** @deprecated SQLite ignores direct subscription writes; use TaskAutomationCommandService. */
+  /** @deprecated Legacy task subscription flag; SQLite ignores direct subscription writes. */
   channelTaskSubscriptionRowsOnly?: boolean
 }
 
