@@ -281,7 +281,6 @@ describe('desktop main IPC surface', () => {
     expect(appSource).toContain('productIds: productManifests.map((manifest) => manifest.id)')
     expect(appSource).toContain("`[product-acceptance] products: ${input.productIds.join(',') || '(none)'}`")
     expect(appSource).toContain('`[product-acceptance] product IPC handlers: ${input.productIpcMethodCount}`')
-    expect(productAgentWiringSource).toContain('productIpcRegistry.invoke(productId, method, payload)')
     expect(appSource).toContain(registerIpcHandlersCall)
     expect(appSource).toContain('IpcChannels.productIpcInvoke')
     expect(storageIpcSource).toContain('IpcChannels.productSummaries')

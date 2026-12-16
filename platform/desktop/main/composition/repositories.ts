@@ -6,7 +6,6 @@ import { createElectronChannelCredentialVault } from '../../../secrets/channels'
 import { createContentAddressedBlobStore } from '../../../storage/contentAddressedBlobs'
 import { setChannelAttachmentBlobStore } from './slots'
 import { configureChannelPosterOutbox, createChannelPosterOutbox } from '../../../storage/channelPosterOutbox'
-import { createAgentPlatformServices } from '../../../ai/agent-platform/services'
 import {
   listAgentSessionEventEpochs,
   listAgentSessionEventsByEpoch,
@@ -192,37 +191,6 @@ const inUseModelPatrol = createInUseModelPatrolRuntime({
       return testModelProviderConnection(provider, { modelId, fetch: getPlatformFetch() })
     }
 })
-const agentServices = createAgentPlatformServices(agentStore, {
-  queries: {
-    agents: {
-      get: agentRepositories.agents.get,
-      list: agentRepositories.agents.list
-    },
-    workspaces: {
-      list: agentRepositories.workspaces.list,
-      getById: agentRepositories.workspaces.getById,
-      findByPath: agentRepositories.workspaces.findByPath
-    },
-    sessions: agentRepositories.sessions,
-    messages: {
-      listByCursor: agentRepositories.messages.listByCursor
-    },
-    // 过程事件账本只读面：注入的是函数本身，服务那边不知道库是 SQLite。
-    sessionEvents: {
-      listByEpoch: (input) => listAgentSessionEventsByEpoch(agentDatabase, input),
-      listBySeqRange: (input) => listAgentSessionEventsBySeqRange(agentDatabase, input),
-      listEpochs: (input) => listAgentSessionEventEpochs(agentDatabase, input),
-      ledgerSince: () => readAgentSessionEventLedgerSince(agentDatabase)
-    },
-    channels: {
-      list: agentRepositories.channels.list,
-      findBySessionId: agentRepositories.channels.findBySessionId,
-      upsert: agentRepositories.channels.upsert,
-      delete: agentRepositories.channels.delete
-    }
-  }
-})
-
   return {
     legacyAgentStorage,
     agentDatabase,
@@ -245,6 +213,5 @@ const agentServices = createAgentPlatformServices(agentStore, {
     channelManagementService,
     agentStore,
     inUseModelPatrol,
-    agentServices,
   }
 }

@@ -17,7 +17,6 @@ import { createElectronChannelCredentialVault } from '../../secrets/channels'
 import { ClaudeCodeRuntimeDriver } from '../../ai/agent-platform/runtime/drivers/claudeCode'
 import { RuntimeDriverRegistry } from '../../ai/agent-platform/runtime/RuntimeDriverRegistry'
 import { ToolApprovalRegistry } from '../../ai/agent-platform/runtime/policy'
-import { createAgentPlatformServices } from '../../ai/agent-platform/services'
 import { mergeAgentRuntimeSessionState, reconcileStalePendingMessages, type AgentStoreState } from '../../ai/agent-platform/store/agentStore'
 import { processBootId } from './processBootId'
 import { requestRuntimeSingleInstanceLock } from './runtimeSingleInstanceLock'
@@ -277,7 +276,6 @@ const webSearchCredentialStore = createWebSearchCredentialStore(
     channelManagementService,
     agentStore,
     inUseModelPatrol,
-    agentServices,
   } = repositories
 
   const agentRuntime = createAgentRuntime({
