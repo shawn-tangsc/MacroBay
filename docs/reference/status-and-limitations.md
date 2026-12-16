@@ -44,9 +44,10 @@ time. The Fed and BEA calendars and the market-sourced calendar are unaffected.
 ### Packaged installers
 
 `pnpm build` produces Electron bundles under `out/`. A macOS `.dmg` can be built from source with
-`pnpm dist:mac`; it is unsigned and not notarized, so a downloaded copy takes two steps: **right-click
-the app → Open** (a double-click is refused), or run
-`xattr -dr com.apple.quarantine /Applications/MacroBay.app`. The Windows installer is unsigned too:
+`pnpm dist:mac`; it is ad-hoc signed (no Developer ID certificate, not notarized), so a downloaded copy
+takes two steps: **right-click the app → Open** (a double-click is refused), or run
+`xattr -dr com.apple.quarantine /Applications/MacroBay.app`. The ad-hoc seal is what keeps macOS from
+reporting the bundle as damaged instead of simply unidentified. The Windows installer is unsigned too:
 SmartScreen shows *Windows protected your PC* and the user picks **More info → Run anyway**. Both
 prompts return after **every downloaded update**, not just the first install. Windows packaging is
 configured and its installer builds both in CI and on Windows 11 x64 hardware, but no real install has

@@ -64,6 +64,13 @@ extraResources:
 # No native modules are rebuilt: the app uses Node built-ins only (node:sqlite).
 npmRebuild: false
 
+# 打包后、生成 dmg 之前对整个 app 做 ad-hoc 签名（脚本里先签再验）。
+# 没有它，下载来的包只有 Electron 自带的 linker-signed 签名、没有资源封印，quarantine 下
+# macOS 报「已损坏」而不是「无法验证开发者」——2026-12-16 用户实测踩到。
+# 要彻底消除那句提示仍需 Apple Developer 证书 + 公证（见 docs/development/packaging.md）。
+# 钩子必须是 `require()` 能加载的文件，所以是 `.cjs`。
+afterPack: scripts/release/after-pack-adhoc-sign.cjs
+
 mac:
   category: public.app-category.finance
   icon: resources/icon.icns

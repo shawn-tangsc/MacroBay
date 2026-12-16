@@ -37,8 +37,10 @@ MacroBay 当前版本是 `0.5.1`。本文说明现在能用什么，以及目前
 ### 打包安装程序
 
 `pnpm build` 只生成 `out/` 下的 Electron bundle。macOS 的 `.dmg` 可以用 `pnpm dist:mac` 从源码
-构建，但未签名、未公证，从网络下载的副本需要两步放行：**右键点应用 → 打开**（直接双击会被拒），
-或执行 `xattr -dr com.apple.quarantine /Applications/MacroBay.app`。Windows 安装器同样未签名：
+构建；它是**临时（ad-hoc）签名**，没有开发者证书、没有公证，从网络下载的副本需要两步放行：
+**右键点应用 → 打开**（直接双击会被拒），或执行
+`xattr -dr com.apple.quarantine /Applications/MacroBay.app`。那个 ad-hoc 封印的作用正是让 macOS 报
+「无法验证开发者」而不是「已损坏」。Windows 安装器同样未签名：
 SmartScreen 显示「Windows 已保护你的电脑」，用户选择**更多信息 → 仍要运行**。这两个提示在
 **每次下载更新后都会重现**，不只是第一次安装。Windows 的打包已配置，安装器既能由 CI 构建、也能在
 Windows 11 x64 真机上构建产出，但安装后的运行态未做真机安装验收（缺 Windows 环境）；Linux 尚未配置
