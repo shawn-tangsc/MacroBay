@@ -1,4 +1,4 @@
-import type { AgentChannelEntity } from '../ai/agent-platform/schemas/channelSchemas'
+import type { ChannelType } from './channelTypes'
 import type {
   AgentChannelRuntimeCredentialState,
   AgentChannelRuntimeErrorKind,
@@ -10,7 +10,7 @@ export type AgentChannelRuntimeState = 'connected' | 'connecting' | 'error' | 'i
 
 export type AgentChannelRuntimeSnapshotEntry = {
   channelId: string
-  type: AgentChannelEntity['type']
+  type: ChannelType
   agentId: string | null
   sessionId: string | null
   isActive: boolean

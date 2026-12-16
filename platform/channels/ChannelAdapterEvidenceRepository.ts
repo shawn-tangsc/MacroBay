@@ -1,5 +1,5 @@
 import type { PlatformDatabase } from '../storage/platformDatabase/createPlatformDatabase'
-import type { AgentChannelType } from '../ai/agent-platform/schemas/channelSchemas'
+import type { ChannelType } from './channelTypes'
 import { ChannelAdapterAcceptanceRegistry } from './ChannelAdapterAcceptanceRegistry'
 import {
   channelAdapterKeyForType,
@@ -21,7 +21,7 @@ export class ChannelAdapterEvidenceRepository {
        join channel_adapter_acceptance_evidence_versions e
          on e.adapter_type = p.adapter_type and e.adapter_version = p.adapter_version
        where e.revoked_at is null and e.superseded_at is null`
-    ).all() as Array<{ adapter_type: AgentChannelType; adapter_version: string; evidence_json: string; recorded_at: string }>
+    ).all() as Array<{ adapter_type: ChannelType; adapter_version: string; evidence_json: string; recorded_at: string }>
     const supported: Array<{ adapterKey: ChannelAdapterKey; adapterVersion: string; realSmokeAt: string }> = []
     for (const row of rows) {
       try {
@@ -40,7 +40,7 @@ export class ChannelAdapterEvidenceRepository {
   }
 
   /** Runtime authorization projection: only the current, unrevoked evidence may open an adapter. */
-  isSupported(adapterType: AgentChannelType): boolean {
+  isSupported(adapterType: ChannelType): boolean {
     const row = this.database.connection.prepare(
       'select status from channel_adapter_support where adapter_key = ?'
     ).get(channelAdapterKeyForType(adapterType)) as { status: 'supported' | 'blocked' } | undefined
@@ -91,7 +91,7 @@ export class ChannelAdapterEvidenceRepository {
     })
   }
 
-  revokeCurrent(adapterType: AgentChannelType, now = new Date()): void {
+  revokeCurrent(adapterType: ChannelType, now = new Date()): void {
     const adapterKey = channelAdapterKeyForType(adapterType)
     this.database.transact(() => {
       const current = this.database.connection.prepare(
@@ -140,7 +140,7 @@ export class ChannelAdapterEvidenceRepository {
   private backfillLegacyEvidence(): void {
     const legacy = this.database.connection.prepare(
       'select adapter_type, evidence_json, recorded_at, recorded_by from channel_adapter_acceptance_evidence'
-    ).all() as Array<{ adapter_type: AgentChannelType; evidence_json: string; recorded_at: string; recorded_by: string }>
+    ).all() as Array<{ adapter_type: ChannelType; evidence_json: string; recorded_at: string; recorded_by: string }>
     this.database.transact(() => {
       for (const row of legacy) {
         try {

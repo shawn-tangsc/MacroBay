@@ -1,7 +1,7 @@
 import type { PlatformWebSocketConstructor } from '../network/platformWebSocket'
 import type { ProxyMode } from '../settings/schema/appSettings'
 
-import type { AgentChannelType } from '../ai/agent-platform/schemas/channelSchemas'
+import type { ChannelType } from './channelTypes'
 
 export type ChannelConversationKind = 'direct' | 'group' | 'channel'
 
@@ -148,7 +148,7 @@ export type ChannelCapabilities = {
 export type ChannelAdapterSupportStatus = 'supported' | 'planned' | 'experimental' | 'blocked'
 
 export type ChannelAdapterAcceptanceEntry = {
-  adapterType: AgentChannelType
+  adapterType: ChannelType
   adapterVersion: string
   status: ChannelAdapterSupportStatus
   capabilities: ChannelCapabilities

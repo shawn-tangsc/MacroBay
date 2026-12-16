@@ -1,8 +1,6 @@
+import type { ChannelType } from '../../../channels/channelTypes'
 import type { AgentPermissionMode } from './agentSchemas'
 import type { AgentSessionWorkspaceSource } from './workspaceSchemas'
-
-export const agentChannelTypes = ['telegram', 'feishu', 'qq', 'wechat', 'discord', 'slack'] as const
-export type AgentChannelType = (typeof agentChannelTypes)[number]
 
 export const feishuDomains = ['feishu', 'lark'] as const
 export type FeishuDomain = (typeof feishuDomains)[number]
@@ -51,7 +49,7 @@ export type AgentChannelConfig =
   | DiscordAgentChannelConfig
   | SlackAgentChannelConfig
 
-type AgentChannelBase<TType extends AgentChannelType, TConfig extends AgentChannelConfig> = {
+type AgentChannelBase<TType extends ChannelType, TConfig extends AgentChannelConfig> = {
   id: string
   type: TType
   name: string
@@ -96,5 +94,5 @@ export type UpdateAgentChannelDto = {
 
 export type AgentChannelListQuery = {
   agentId?: string
-  type?: AgentChannelType
+  type?: ChannelType
 }

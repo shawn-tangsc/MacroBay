@@ -1,4 +1,4 @@
-import type { AgentChannelType } from '../../ai/agent-platform/schemas/channelSchemas'
+import type { ChannelType } from '../channelTypes'
 import type { ChannelSmokeResult } from '../channelSmokeEnable'
 import { DiscordApiClient } from './DiscordApiClient'
 
@@ -26,7 +26,7 @@ export type DiscordChannelSmokeDeps = {
 
 export function createDiscordChannelSmoke(
   deps: DiscordChannelSmokeDeps
-): (channel: { id: string; type: AgentChannelType }) => Promise<ChannelSmokeResult> {
+): (channel: { id: string; type: ChannelType }) => Promise<ChannelSmokeResult> {
   return async ({ id, type }) => {
     if (type !== 'discord') return { ok: false, code: 'adapter-not-supported' }
     const metadata = deps.credentialMetadata(id)

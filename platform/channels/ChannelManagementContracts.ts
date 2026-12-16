@@ -1,8 +1,8 @@
-import type { AgentChannelType } from '../ai/agent-platform/schemas/channelSchemas'
+import type { ChannelType } from './channelTypes'
 import type { AgentPermissionMode } from '../ai/agent-platform/schemas/agentSchemas'
 
 export type ChannelManagementCatalogEntry = {
-  type: AgentChannelType
+  type: ChannelType
   status: 'planned' | 'blocked' | 'supported'
   reason: 'release-a-pending' | 'adapter-blocked' | 'evidence-complete'
   implemented: boolean

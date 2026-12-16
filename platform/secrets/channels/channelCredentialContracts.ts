@@ -1,4 +1,4 @@
-import type { AgentChannelType } from '../../ai/agent-platform/schemas/channelSchemas'
+import type { ChannelType } from '../../channels/channelTypes'
 
 export type ChannelCredentialRef = string
 export type ChannelCredentialMigrationPurpose = 'provider-credential' | 'legacy-discovery-archive'
@@ -23,7 +23,7 @@ export type ChannelCredentialMutationReceipt = ChannelCredentialMutationIdentity
 
 export type ChannelCredentialPutInput = {
   channelId: string
-  type: AgentChannelType
+  type: ChannelType
   value: Record<string, string>
 }
 
@@ -36,7 +36,7 @@ export type ChannelCredentialMigrationReservation = {
 
 export type ChannelCredentialArchiveMigrationInput = {
   channelId: string
-  type: AgentChannelType
+  type: ChannelType
   candidates: string[]
   expectedFingerprintKeyId?: string
 }
@@ -46,7 +46,7 @@ export type ChannelCredentialArchiveReservedPutInput = Omit<ChannelCredentialArc
 
 export type ChannelCredentialArchiveReservedInspection = Omit<ChannelCredentialMigrationReservation, 'migrationPermit'> & {
   channelId: string
-  type: AgentChannelType
+  type: ChannelType
   migrationPermit: string
 }
 
@@ -54,7 +54,7 @@ export type ChannelCredentialReservedPutInput = ChannelCredentialPutInput & Chan
 
 export type ChannelCredentialReservedInspection = Omit<ChannelCredentialMigrationReservation, 'migrationPermit'> & {
   channelId: string
-  type: AgentChannelType
+  type: ChannelType
   migrationPermit: string
 }
 

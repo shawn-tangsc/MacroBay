@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { agentChannelTypes } from '../ai/agent-platform/schemas/channelSchemas'
+import { channelTypes } from './channelTypes'
 import {
   dispatchChannelInboundDelivery,
   channelInboundDispositionRequiresAcknowledgement,
@@ -60,7 +60,7 @@ describe('ChannelAdapterAcceptanceRegistry', () => {
   it('starts all six adapters below supported until their production evidence is recorded', () => {
     const registry = new ChannelAdapterAcceptanceRegistry()
 
-    expect(registry.list().map((entry) => entry.adapterType)).toEqual([...agentChannelTypes])
+    expect(registry.list().map((entry) => entry.adapterType)).toEqual([...channelTypes])
     expect(registry.getRequired('telegram').status).toBe('planned')
     expect(registry.getRequired('slack').status).toBe('blocked')
     expect(registry.list().every((entry) => registry.canEnable(entry.adapterType) === false)).toBe(true)

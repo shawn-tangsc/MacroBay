@@ -1,4 +1,4 @@
-import type { AgentChannelType } from '../../ai/agent-platform/schemas/channelSchemas'
+import type { ChannelType } from '../channelTypes'
 import type { ChannelSmokeResult } from '../channelSmokeEnable'
 import {
   createLarkLongConnection,
@@ -44,7 +44,7 @@ export type LarkChannelSmokeDeps = {
 
 export function createLarkChannelSmoke(
   deps: LarkChannelSmokeDeps
-): (channel: { id: string; type: AgentChannelType }) => Promise<ChannelSmokeResult> {
+): (channel: { id: string; type: ChannelType }) => Promise<ChannelSmokeResult> {
   return async ({ id, type }) => {
     // 通道类型是存储层的 `feishu`，适配器键是 `lark`：这里只认存储类型。
     if (type !== 'feishu') return { ok: false, code: 'adapter-not-supported' }

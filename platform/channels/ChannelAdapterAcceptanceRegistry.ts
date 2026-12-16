@@ -1,4 +1,4 @@
-import { agentChannelTypes, type AgentChannelType } from '../ai/agent-platform/schemas/channelSchemas'
+import { channelTypes, type ChannelType } from './channelTypes'
 
 import {
   channelOptionalCapabilities,
@@ -20,7 +20,7 @@ const noCapabilities: ChannelCapabilities = {
 }
 
 export function createInitialChannelAdapterAcceptanceEntries(): ChannelAdapterAcceptanceEntry[] {
-  return agentChannelTypes.map((adapterType) => ({
+  return channelTypes.map((adapterType) => ({
     adapterType,
     adapterVersion: 'unverified',
     status: adapterType === 'telegram' ? 'planned' : 'blocked',
@@ -37,7 +37,7 @@ export function createInitialChannelAdapterAcceptanceEntries(): ChannelAdapterAc
 }
 
 export class ChannelAdapterAcceptanceRegistry {
-  private readonly entriesByAdapterType = new Map<AgentChannelType, ChannelAdapterAcceptanceEntry>()
+  private readonly entriesByAdapterType = new Map<ChannelType, ChannelAdapterAcceptanceEntry>()
 
   constructor(entries: readonly ChannelAdapterAcceptanceEntry[] = []) {
     this.reset(entries)
@@ -50,18 +50,18 @@ export class ChannelAdapterAcceptanceRegistry {
   }
 
   list(): ChannelAdapterAcceptanceEntry[] {
-    return agentChannelTypes
+    return channelTypes
       .map((adapterType) => this.entriesByAdapterType.get(adapterType))
       .filter((entry): entry is ChannelAdapterAcceptanceEntry => Boolean(entry))
       .map(cloneEntry)
   }
 
-  get(adapterType: AgentChannelType): ChannelAdapterAcceptanceEntry | null {
+  get(adapterType: ChannelType): ChannelAdapterAcceptanceEntry | null {
     const entry = this.entriesByAdapterType.get(adapterType)
     return entry ? cloneEntry(entry) : null
   }
 
-  getRequired(adapterType: AgentChannelType): ChannelAdapterAcceptanceEntry {
+  getRequired(adapterType: ChannelType): ChannelAdapterAcceptanceEntry {
     const entry = this.get(adapterType)
     if (!entry) {
       throw new Error(`Channel adapter acceptance is not registered for type "${adapterType}".`)
@@ -69,7 +69,7 @@ export class ChannelAdapterAcceptanceRegistry {
     return entry
   }
 
-  canEnable(adapterType: AgentChannelType): boolean {
+  canEnable(adapterType: ChannelType): boolean {
     const entry = this.entriesByAdapterType.get(adapterType)
     return Boolean(entry && entry.status === 'supported' && hasRequiredEvidence(entry))
   }

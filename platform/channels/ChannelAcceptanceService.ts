@@ -1,5 +1,5 @@
 import type { PlatformDatabase } from '../storage/platformDatabase/createPlatformDatabase'
-import type { AgentChannelType } from '../ai/agent-platform/schemas/channelSchemas'
+import type { ChannelType } from './channelTypes'
 import { ChannelAdapterAcceptanceRegistry } from './ChannelAdapterAcceptanceRegistry'
 import { ChannelAdapterEvidenceRepository } from './ChannelAdapterEvidenceRepository'
 import type { ChannelAdapterAcceptanceEntry } from './channelContracts'
@@ -37,11 +37,11 @@ export class ChannelAcceptanceService {
     this.evidence.recordSuccessfulSmoke(input)
   }
 
-  revokeCurrent(adapterType: AgentChannelType, now = new Date()): void {
+  revokeCurrent(adapterType: ChannelType, now = new Date()): void {
     this.evidence.revokeCurrent(adapterType, now)
   }
 
-  isSupported(adapterType: AgentChannelType): boolean {
+  isSupported(adapterType: ChannelType): boolean {
     return this.evidence.isSupported(adapterType)
   }
 

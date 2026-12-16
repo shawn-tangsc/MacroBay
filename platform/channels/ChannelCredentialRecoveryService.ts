@@ -6,7 +6,7 @@ import type {
   ChannelCredentialVault,
   ChannelPayloadCipher
 } from '../secrets/channels/channelCredentialContracts'
-import type { AgentChannelType } from '../ai/agent-platform/schemas/channelSchemas'
+import type { ChannelType } from './channelTypes'
 import {
   ChannelManagementRepository,
   hasValidDeleteKnownRefs,
@@ -246,7 +246,7 @@ export class ChannelCredentialRecoveryService {
    * 3. `get` 取回值 + `prepareMigration` 重算 permit：日志里的 permit 已经不可用（历史行/指纹键变化），
    *    但 ref 是 `f(channelId, 值指纹)`，同一把值必然算出同一个 ref 与一把可用的 permit。
    */
-  private async readOperationCredential(operation: ChannelManagementOperation, type: AgentChannelType): Promise<RecordedCredential> {
+  private async readOperationCredential(operation: ChannelManagementOperation, type: ChannelType): Promise<RecordedCredential> {
     const settled = await this.tryInspectKnown(operation.ref)
     if (settled) return { kind: 'settled', safe: settled }
     const journal = this.journalReservation(operation)
@@ -285,7 +285,7 @@ export class ChannelCredentialRecoveryService {
 
   private async tryInspectReserved(
     channelId: string,
-    type: AgentChannelType,
+    type: ChannelType,
     reservation: ChannelCredentialMigrationReservation
   ): Promise<ChannelCredentialSafeView | null | undefined> {
     try {
@@ -305,7 +305,7 @@ export class ChannelCredentialRecoveryService {
   }
 
   /** 按 ref 取值并重算指纹/许可：ref 是值的确定性函数，同一把值必然算出同一个 ref。 */
-  private async permitForStoredValue(channelId: string, type: AgentChannelType, ref: string): Promise<ChannelCredentialMigrationReservation | null> {
+  private async permitForStoredValue(channelId: string, type: ChannelType, ref: string): Promise<ChannelCredentialMigrationReservation | null> {
     const value = await this.deps.vault.get(ref)
     if (!value) return null
     const reservation = await this.deps.vault.prepareMigration({ channelId, type, value })
@@ -319,7 +319,7 @@ export class ChannelCredentialRecoveryService {
    */
   async retireSupersededReserved(
     channelId: string,
-    type: AgentChannelType,
+    type: ChannelType,
     previous: { ref: string; revision: number }
   ): Promise<void> {
     try {
@@ -473,7 +473,7 @@ export class ChannelCredentialRecoveryService {
     this.deps.repository.completeCredentialCompensations(channelId, this.deps.now())
   }
 
-  channelTypeOf(channelId: string): AgentChannelType {
+  channelTypeOf(channelId: string): ChannelType {
     const type = this.deps.repository.knownChannelType(channelId)
     if (!type) throw new Error('channel-management-recovery-pending')
     return type

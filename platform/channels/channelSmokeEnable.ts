@@ -6,7 +6,7 @@
  * - 自检通过 → 只在这条通道上启用（进程内把该适配器当作已支持，退出即还原，**不写库、不翻目录**）；
  * - 自检失败 → 一行审计记下具体原因，把 `channel-smoke-failed` 与原因码交回界面说人话。
  */
-import type { AgentChannelType } from '../ai/agent-platform/schemas/channelSchemas'
+import type { ChannelType } from './channelTypes'
 import type { ChannelManagementResult, ChannelManagementSafeView } from './ChannelManagementContracts'
 import { releaseChannelAcceptance, retainChannelAcceptance } from './channelAcceptanceOverride'
 
@@ -66,13 +66,13 @@ export const CHANNEL_SMOKE_REASONS = [
 export type ChannelSmokeReason = (typeof CHANNEL_SMOKE_REASONS)[number]
 
 /** 一家适配器的自检。没有实现的那种由路由返回 `adapter-not-supported`，绝不假装通过。 */
-export type ChannelSmoke = (channel: { id: string; type: AgentChannelType }) => Promise<ChannelSmokeResult>
+export type ChannelSmoke = (channel: { id: string; type: ChannelType }) => Promise<ChannelSmokeResult>
 
 /**
  * 按频道类型挑自检。**加出来的第二家曾经是「只接了一条线」的坑**：路由只有 telegram 时，
  * 别家点启用会走到「未支持」，而代码看上去一切正常。所以这里默认是「没实现」，挂上谁由显式表决定。
  */
-export function createChannelSmokeRouter(smokes: Partial<Record<AgentChannelType, ChannelSmoke>>): ChannelSmoke {
+export function createChannelSmokeRouter(smokes: Partial<Record<ChannelType, ChannelSmoke>>): ChannelSmoke {
   return async (channel) => {
     const smoke = smokes[channel.type]
     if (!smoke) return { ok: false, code: 'adapter-not-supported' }
@@ -92,7 +92,7 @@ function normalizeReason(code: string | undefined, adapterType: string): Channel
 }
 
 export type ChannelSmokeEnableDeps = {
-  smoke: (channel: { id: string; type: AgentChannelType }) => Promise<ChannelSmokeResult>
+  smoke: (channel: { id: string; type: ChannelType }) => Promise<ChannelSmokeResult>
   /** 失败时记一行审计（动作沿用 request-enable，原因写进 code，脱敏细节进 summary）。 */
   audit: (code: string, summary?: Record<string, string>) => void
   /** 同一条启用链：调用方负责凭据检查、生命周期 owner 与运行时启动。 */

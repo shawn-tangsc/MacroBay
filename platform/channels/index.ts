@@ -1,5 +1,6 @@
 export * from './channelRuntimeHost'
 export * from './channelContracts'
+export * from './channelTypes'
 export * from './ChannelAdapterAcceptanceRegistry'
 export * from './ChannelAdapterEvidenceRepository'
 export * from './ChannelAcceptanceService'

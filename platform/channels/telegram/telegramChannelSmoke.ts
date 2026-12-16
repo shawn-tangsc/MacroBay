@@ -1,4 +1,4 @@
-import type { AgentChannelType } from '../../ai/agent-platform/schemas/channelSchemas'
+import type { ChannelType } from '../channelTypes'
 import type { ChannelSmokeResult } from '../channelSmokeEnable'
 import { TelegramApiClient } from './TelegramApiClient'
 
@@ -29,7 +29,7 @@ export type TelegramChannelSmokeDeps = {
 
 export function createTelegramChannelSmoke(
   deps: TelegramChannelSmokeDeps
-): (channel: { id: string; type: AgentChannelType }) => Promise<ChannelSmokeResult> {
+): (channel: { id: string; type: ChannelType }) => Promise<ChannelSmokeResult> {
   return async ({ id, type }) => {
     if (type !== 'telegram') return { ok: false, code: 'adapter-not-supported' }
     const metadata = deps.credentialMetadata(id)

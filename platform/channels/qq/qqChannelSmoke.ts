@@ -1,4 +1,4 @@
-import type { AgentChannelType } from '../../ai/agent-platform/schemas/channelSchemas'
+import type { ChannelType } from '../channelTypes'
 import type { ChannelSmokeResult } from '../channelSmokeEnable'
 import { exchangeQqAccessToken, readQqGateway } from './QqAccessToken'
 
@@ -21,7 +21,7 @@ export type QqChannelSmokeDeps = {
 
 export function createQqChannelSmoke(
   deps: QqChannelSmokeDeps
-): (channel: { id: string; type: AgentChannelType }) => Promise<ChannelSmokeResult> {
+): (channel: { id: string; type: ChannelType }) => Promise<ChannelSmokeResult> {
   return async ({ id, type }) => {
     if (type !== 'qq') return { ok: false, code: 'adapter-not-supported' }
     const metadata = deps.credentialMetadata(id)

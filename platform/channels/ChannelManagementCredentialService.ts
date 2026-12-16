@@ -5,7 +5,7 @@ import type {
   ChannelCredentialVault,
   ChannelPayloadCipher
 } from '../secrets/channels/channelCredentialContracts'
-import type { AgentChannelType } from '../ai/agent-platform/schemas/channelSchemas'
+import type { ChannelType } from './channelTypes'
 import { assertDiscordSecret, assertLarkSecret, assertQqSecret, assertSenderId, assertSlackSecret, assertTelegramSecret, type ChannelManagementResult, type SecureHandoffSubmit } from './ChannelManagementContracts'
 import { channelAdapterDescriptor } from './channelAdapterDescriptors'
 import { channelAdapterKeyForType } from './ChannelManagementPredicates'
@@ -111,7 +111,7 @@ export class ChannelManagementCredentialService {
   private async provisionReserved(
     id: string,
     actorId: string,
-    type: AgentChannelType,
+    type: ChannelType,
     secret: Record<string, string>,
     owner: TelegramLifecycleOwner,
     expectedRevision: number | null,
@@ -195,7 +195,7 @@ export class ChannelManagementCredentialService {
     return { ok: true, code: 'configuration-ready', channel: this.deps.repository.query.get(id) ?? undefined }
   }
 
-  private async rotateKnown(id: string, actorId: string, _type: AgentChannelType, secret: Record<string, string>, owner: TelegramLifecycleOwner): Promise<ChannelManagementResult> {
+  private async rotateKnown(id: string, actorId: string, _type: ChannelType, secret: Record<string, string>, owner: TelegramLifecycleOwner): Promise<ChannelManagementResult> {
     if (!this.ownsMutation(id, owner) || this.deps.repository.hasPendingCredentialOperation(id)) {
       return { ok: false, code: 'channel-credential-unavailable' }
     }
@@ -314,7 +314,7 @@ function nonEmptyFields(value: unknown): Record<string, string> {
 }
 
 /** 按适配器键校验**完整**形状；形状不全／多了键一律 `channel-input-invalid`。 */
-function assertSecretShape(type: AgentChannelType, value: unknown): Record<string, string> {
+function assertSecretShape(type: ChannelType, value: unknown): Record<string, string> {
   if (type === 'slack') return assertSlackSecret(value)
   if (type === 'feishu') return assertLarkSecret(value)
   if (type === 'qq') return assertQqSecret(value)
@@ -323,6 +323,6 @@ function assertSecretShape(type: AgentChannelType, value: unknown): Record<strin
 }
 
 /** 这个适配器的凭据字段清单（来自描述符）：判断这次提交是不是「只填了一部分」。 */
-function descriptorFields(type: AgentChannelType): readonly string[] {
+function descriptorFields(type: ChannelType): readonly string[] {
   return channelAdapterDescriptor(channelAdapterKeyForType(type)).credentialFields
 }

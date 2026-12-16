@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 
 import type { PlatformDatabase } from '../storage/platformDatabase/createPlatformDatabase'
-import type { AgentChannelType } from '../ai/agent-platform/schemas/channelSchemas'
+import type { ChannelType } from './channelTypes'
 import type { AgentPermissionMode } from '../ai/agent-platform/schemas/agentSchemas'
 import type { ChannelWorkspaceOverride } from './ChannelManagementContracts'
 import { blockedRuntimeChannelSql, isLarkPublicConfig, isolatedLarkSql, isolatedWechatSql, managedChannelSql, type ChannelAdapterKey } from './ChannelManagementPredicates'
@@ -119,7 +119,7 @@ export class ChannelManagementRepository {
   channelType(id: string): 'telegram' | 'slack' | 'feishu' | 'qq' | 'discord' | 'wechat' | null {
     const row = this.database.connection.prepare(
       `select case when adapter_key = 'lark' then 'feishu' else adapter_key end as type from agent_channels where id = ? and ${MANAGED_CHANNEL_SQL} and lifecycle_state not in ('deleting')`
-    ).get(id) as { type: AgentChannelType } | undefined
+    ).get(id) as { type: ChannelType } | undefined
     return row?.type === 'telegram' || row?.type === 'slack' || row?.type === 'feishu' || row?.type === 'qq' || row?.type === 'discord' || row?.type === 'wechat' ? row.type : null
   }
 
@@ -127,7 +127,7 @@ export class ChannelManagementRepository {
   knownChannelType(id: string): 'telegram' | 'slack' | 'feishu' | 'qq' | 'discord' | 'wechat' | null {
     const row = this.database.connection.prepare(
       `select case when adapter_key = 'lark' then 'feishu' else adapter_key end as type from agent_channels where id = ? and ${MANAGED_CHANNEL_SQL}`
-    ).get(id) as { type: AgentChannelType } | undefined
+    ).get(id) as { type: ChannelType } | undefined
     return row?.type === 'telegram' || row?.type === 'slack' || row?.type === 'feishu' || row?.type === 'qq' || row?.type === 'discord' || row?.type === 'wechat' ? row.type : null
   }
 

@@ -9,7 +9,7 @@
  * 为什么单独一个函数：掩码规则必须只有一份，界面与测试都读它；散在调用点就会出现
  * 「一处头 4 尾 3、一处头 6 尾 4」，用户看到的两个串对不上，反而更怀疑。
  */
-import type { AgentChannelType } from '../ai/agent-platform/schemas/channelSchemas'
+import type { ChannelType } from './channelTypes'
 
 import { channelAdapterDescriptor } from './channelAdapterDescriptors'
 import { channelAdapterKeyForType } from './ChannelManagementPredicates'
@@ -32,7 +32,7 @@ export function maskCredentialValue(value: string): string {
  * 描述符是唯一出处：新增平台只改描述符，掩码、界面、提交三处自动跟上。
  */
 export function credentialFieldsFor(type: string): readonly string[] {
-  const key = channelAdapterKeyForType(type as AgentChannelType)
+  const key = channelAdapterKeyForType(type as ChannelType)
   return channelAdapterDescriptor(key).credentialFields
 }
 

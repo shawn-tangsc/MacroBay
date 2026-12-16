@@ -26,7 +26,7 @@ import { listDeliveryAttemptsFor, listDeliveryAuditsFor } from './channelDeliver
 import { createManagedChannel, updateManagedChannel } from './channelSettingsMutations'
 import { assertManagedChannelType } from './channelSettingsInputs'
 import { clampAuditLimit, readAuditCursor } from './channelRuntimeAuditPage'
-import type { AgentChannelType } from '../ai/agent-platform/schemas/channelSchemas'
+import type { ChannelType } from './channelTypes'
 import { ChannelSecureHandoff } from './ChannelSecureHandoff'
 import { channelAdapterDescriptor } from './channelAdapterDescriptors'
 import { channelAdapterKeyForType } from './ChannelManagementPredicates'
@@ -37,7 +37,7 @@ type ManagementDependencies = {
   vault: ChannelCredentialVault
   cipher: ChannelPayloadCipher
   registry: ChannelAdapterAcceptanceRegistry
-  acceptance?: { isSupported: (adapterType: AgentChannelType) => boolean }
+  acceptance?: { isSupported: (adapterType: ChannelType) => boolean }
   handoff: ChannelSecureHandoff
   /** 出站投递（『发一条测试消息』用）；组合根装上才有，没装则回执 `not-ready`。 */
   delivery?: { deliver(request: import('./ChannelDeliveryContracts').ChannelDeliveryRequest): Promise<import('./ChannelDeliveryContracts').ChannelDeliveryResult> }
@@ -45,7 +45,7 @@ type ManagementDependencies = {
    * 用户点「启用」时的现场自检：用已存凭据真做一次握手与一次接收往返。
    * 平台的七项真机验收照旧决定「对外是否声明支持」，这条只决定「这位用户现在能不能用」。
    */
-  smoke?: (channel: { id: string; type: AgentChannelType }) => Promise<{ ok: true } | { ok: false; code: string }>
+  smoke?: (channel: { id: string; type: ChannelType }) => Promise<{ ok: true } | { ok: false; code: string }>
   runtime?: {
     /**
      * 启动结果可以是布尔（旧实现）或带原因的结果。**启动失败的真实原因必须往上带**：
@@ -90,7 +90,7 @@ export class ChannelManagementService {
     this.resumeScheduler = createChannelResumeScheduler({
       repository: deps.repository,
       now: () => this.now(),
-      canEnableAdapter: (channel) => this.canEnableAdapter(channel.type as AgentChannelType),
+      canEnableAdapter: (channel) => this.canEnableAdapter(channel.type as ChannelType),
       restart: (input) => this.restart(input),
       requestEnable: (input) => this.requestEnable(input),
       disable: (input) => this.disable(input),
@@ -481,7 +481,7 @@ export class ChannelManagementService {
     } catch { return 'channel-credential-unavailable' }
   }
 
-  private canEnableAdapter(adapterType: AgentChannelType): boolean {
+  private canEnableAdapter(adapterType: ChannelType): boolean {
     return this.deps.acceptance?.isSupported(adapterType) ?? this.deps.registry.canEnable(adapterType)
   }
 
