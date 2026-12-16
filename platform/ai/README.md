@@ -17,7 +17,7 @@
 | `providers/` | 模型供应商：预设、协议适配、模型目录与能力、连接检查、图像端点、配置落库 |
 | `web-search/` | 联网搜索与抓网页：供应商抽象（driver）、URL 安全、黑名单、截断、给助手的 `web_search` / `web_fetch` 工具 |
 
-`agent/` 的下级说明在 `docs-private/02-architecture/directory-structure/子目录/platform/ai/`（`agent.md` 等 8 份，索引 `ai/README.md`）。
+`ai/` 的下级说明在 `docs-private/02-architecture/directory-structure/子目录/platform/ai/`（`agent.md` 等 8 份，索引 `ai/README.md`）。
 
 ## 能放 / 不能放
 
