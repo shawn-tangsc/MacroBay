@@ -83,7 +83,7 @@ function mainContext(): unknown {
       mounts: [],
       pendingTransfer: null,
       layoutRevision: 1,
-      pageIds: ['bypass', 'settings'],
+      pageIds: ['home', 'settings'],
       preferences: { language: 'en-US', theme: 'dark' }
     }
   }

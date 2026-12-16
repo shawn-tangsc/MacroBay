@@ -1,0 +1,133 @@
+import { describe, expect, it, vi } from 'vitest'
+
+import { createAgentWindowController, type AgentWindowContentsLike, type AgentWindowLike, type AgentWindowProcessState } from './agentWindowController'
+
+type FakeWindow = AgentWindowLike & {
+  focusCalls: number
+  showCalls: number
+  destroyCalls: number
+  closed: boolean
+  emit: (event: string) => void
+}
+
+function fakeWindow(loadURL: (url: string) => Promise<void>): FakeWindow {
+  const listeners = new Map<string, Array<(...args: never[]) => void>>()
+  const onceListeners = new Map<string, Array<(...args: never[]) => void>>()
+  const win: FakeWindow = {
+    focusCalls: 0,
+    showCalls: 0,
+    destroyCalls: 0,
+    closed: false,
+    webContents: {
+      loadURL,
+      on: () => undefined
+    } as unknown as AgentWindowContentsLike,
+    show: () => { win.showCalls += 1 },
+    focus: () => { win.focusCalls += 1 },
+    restore: () => undefined,
+    isMinimized: () => false,
+    destroy: () => { win.destroyCalls += 1; win.closed = true },
+    isDestroyed: () => win.closed,
+    once: (event, listener) => {
+      onceListeners.set(event, [...(onceListeners.get(event) ?? []), listener])
+      return win
+    },
+    on: (event, listener) => {
+      listeners.set(event, [...(listeners.get(event) ?? []), listener])
+      return win
+    },
+    emit: (event) => {
+      for (const listener of listeners.get(event) ?? []) listener()
+    }
+  }
+  return win
+}
+
+function setup(overrides: {
+  state?: AgentWindowProcessState
+  start?: () => Promise<AgentWindowProcessState>
+  restart?: () => Promise<AgentWindowProcessState>
+  load?: (url: string) => Promise<void>
+  modelReady?: boolean
+} = {}) {
+  const windows: FakeWindow[] = []
+  const createdInputs: Array<Parameters<Parameters<typeof createAgentWindowController>[0]['createWindow']>[0]> = []
+  const loadURL = overrides.load ?? (async () => undefined)
+  let state: AgentWindowProcessState = overrides.state ?? { status: 'ready', url: 'http://127.0.0.1:5000/?token=t', port: 5000 }
+  const startProcess = vi.fn(async () => overrides.start ? await overrides.start() : state)
+  const restartProcess = vi.fn(async () => overrides.restart ? await overrides.restart() : state)
+  const controller = createAgentWindowController({
+    createWindow: (input) => {
+      createdInputs.push(input)
+      const win = fakeWindow(loadURL)
+      windows.push(win)
+      return win
+    },
+    getTitle: () => '小道童一卦',
+    getPartition: () => 'agent-dsh',
+    getProcessState: () => state,
+    startProcess,
+    restartProcess,
+    getModelReady: async () => overrides.modelReady ?? true,
+    log: () => undefined
+  })
+  return { controller, windows, createdInputs, startProcess, restartProcess, setState: (next: AgentWindowProcessState) => { state = next } }
+}
+
+describe('agentWindowController 单实例与生命周期', () => {
+  it('连续 open 五次只建一个窗口；已开再 open 只 focus', async () => {
+    const f = setup()
+    const results = await Promise.all([f.controller.open(), f.controller.open(), f.controller.open(), f.controller.open(), f.controller.open()])
+    expect(results.every((r) => r.status === 'open')).toBe(true)
+    expect(f.windows).toHaveLength(1)
+    await f.controller.open()
+    expect(f.windows).toHaveLength(1)
+    expect(f.windows[0]!.focusCalls).toBeGreaterThanOrEqual(1)
+    expect(f.controller.status().status).toBe('open')
+  })
+
+  it('只放行当前端口的回环同源导航', async () => {
+    const f = setup()
+    await f.controller.open()
+    const allow = f.createdInputs[0]!.isAllowedUrl
+    expect(allow('http://127.0.0.1:5000/team')).toBe(true)
+    expect(allow('http://127.0.0.1:5001/team')).toBe(false)
+    expect(allow('http://localhost:5000/team')).toBe(false)
+    expect(allow('https://example.com/')).toBe(false)
+  })
+
+  it('关窗只销毁 webContents；再 open 才新建，不调用 restart', async () => {
+    const f = setup()
+    await f.controller.open()
+    const first = f.windows[0]!
+    first.emit('closed')
+    expect(f.controller.status().status).toBe('idle')
+    expect(f.restartProcess).not.toHaveBeenCalled()
+    await f.controller.open()
+    expect(f.windows).toHaveLength(2)
+    expect(f.restartProcess).not.toHaveBeenCalled()
+  })
+
+  it('模型凭据未就绪 → 不建窗、返回具名失败', async () => {
+    const f = setup({ modelReady: false })
+    await expect(f.controller.open()).resolves.toMatchObject({ status: 'failed', reason: 'model-credential-missing' })
+    expect(f.windows).toHaveLength(0)
+  })
+
+  it('首次 load 失败 → restart 一次后重试；仍失败才报 failed', async () => {
+    const f = setup({ load: async () => { throw new Error('net down') } })
+    f.restartProcess.mockResolvedValue({ status: 'ready', url: 'http://127.0.0.1:5000/?token=t', port: 5000 })
+    await expect(f.controller.open()).resolves.toMatchObject({ status: 'failed', reason: 'load-failed' })
+    expect(f.restartProcess).toHaveBeenCalledTimes(1)
+  })
+
+  it('retry 会重启进程再开窗；dispose 后拒绝再开', async () => {
+    const f = setup()
+    await f.controller.open()
+    f.windows[0]!.emit('closed')
+    await expect(f.controller.retry()).resolves.toMatchObject({ status: 'open' })
+    expect(f.restartProcess).toHaveBeenCalledTimes(1)
+    f.controller.dispose()
+    await expect(f.controller.open()).resolves.toMatchObject({ status: 'failed', reason: 'app-quitting' })
+  })
+})

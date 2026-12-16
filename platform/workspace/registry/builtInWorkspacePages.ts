@@ -10,9 +10,9 @@ import { WorkspaceRegistrationPolicy } from '../policies'
  *  - 内置页固定单实例、可分离、无绑定（§3.4）。
  */
 
-export type BuiltInWorkspacePageId = 'home' | 'bypass' | 'settings'
+export type BuiltInWorkspacePageId = 'home' | 'settings'
 /** 平台 shell 文案键：必须在 `platformText[language].nav` 下真实存在（shell 侧穷尽映射保证）。 */
-export type BuiltInWorkspacePageTitleKey = 'nav.home' | 'nav.bypass' | 'nav.settings'
+export type BuiltInWorkspacePageTitleKey = 'nav.home' | 'nav.settings'
 
 export type BuiltInWorkspacePage = WorkspacePageRegistration & {
   pageId: BuiltInWorkspacePageId
@@ -44,22 +44,6 @@ export const builtInWorkspacePages: readonly BuiltInWorkspacePage[] = Object.fre
     icon: 'home',
     module: 'platform.home',
     home: true as const,
-    supportsDetached: true as const,
-    allowMultipleInstances: false as const,
-    binding: noBinding
-  }),
-  /**
-   * AI（直连）：嵌 DSH 自己的 web 界面（`docs-private/.../09-embed-dsh-web.md`）。
-   * 它不是「观潮的第四种 AI」，而是一个**旁路入口**——所以模块 id 用 `platform.bypass`，
-   * 不叫 platform.agents，也不进任何 agent 注册表。
-   */
-  Object.freeze({
-    pageId: 'bypass' as const,
-    menuKey: 'bypass' as const,
-    titleKey: 'nav.bypass' as const,
-    // 不能与产品菜单撞图标：情报用的是 radar，所以这一页用 activity。
-    icon: 'activity',
-    module: 'platform.bypass',
     supportsDetached: true as const,
     allowMultipleInstances: false as const,
     binding: noBinding

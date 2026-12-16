@@ -277,9 +277,8 @@ function AppShellContent(props: { onLanguageChange?: (language: AppLanguage) => 
       language: settings.language,
       productMenuEntries,
       builtInPageLoaders: {
-        // 首页/旁路/设置三页的正文都由 AppShellView 的 mounts 直接给，loader 只占位（存在性）。
+        // 首页/设置两页的正文都由 AppShellView 的 mounts 直接给，loader 只占位（存在性）。
         home: () => Promise.resolve(null),
-        bypass: () => Promise.resolve(null),
         settings: () => Promise.resolve(null)
       }
     }).list().map((page: ShellWorkspacePage) => ({

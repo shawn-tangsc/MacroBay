@@ -8,8 +8,6 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ShellAgentDock } from './agentDock'
-import { DSH_DRAWER_EVENT } from './dsh/dshEvents'
-import { requestDshDrawer, resetDshHostOwner } from './dsh/dshOwnership'
 
 /**
  * 壳层这一半的判据：那颗全局浮钮在不在、点下去是不是发那条「开 DSH 抽屉」的事件、
@@ -29,7 +27,9 @@ afterEach(async () => {
 
 beforeEach(() => {
   document.body.replaceChildren()
-  resetDshHostOwner()
+  ;(window as unknown as { platform: Record<string, unknown> }).platform = {
+    agentWindow: { open: vi.fn(async () => ({ status: 'open' })), status: vi.fn(async () => ({ status: 'open' })), retry: vi.fn(async () => ({ status: 'open' })) }
+  }
 })
 
 async function mount(): Promise<HTMLElement> {
@@ -59,55 +59,12 @@ describe('ShellAgentDock：全局浮钮', () => {
     expect(button?.getAttribute('aria-label')).toBe('小道童一卦')
   })
 
-  it('opens the existing DSH drawer when clicked: one app-shell event, open: true', async () => {
-    const received: unknown[] = []
-    const listener = (event: Event): void => {
-      received.push((event as CustomEvent).detail)
-    }
-    window.addEventListener(DSH_DRAWER_EVENT, listener)
+  it('opens the standalone agent window when clicked', async () => {
     await mount()
-
+    const open = (window as unknown as { platform: { agentWindow: { open: ReturnType<typeof vi.fn> } } }).platform.agentWindow.open
     await act(async () => dockButton()?.click())
-
-    expect(received).toEqual([{ open: true }])
-    // 宿主自己不开任何面板：点完屏上仍然只有那颗钮。
+    expect(open).toHaveBeenCalledTimes(1)
     expect(document.querySelector('[role="dialog"]')).toBeNull()
-    window.removeEventListener(DSH_DRAWER_EVENT, listener)
-  })
-
-  /**
-   * 「抽屉开着」这件事读的是**共享的权威状态**（`dshOwnership`），不是这里自己数事件。
-   *
-   * 2026-12-06 真机（窄窗口）钮不见了：自己监听事件时，一条不带 detail 的偶发事件会被当成
-   * 「还开着」，钮就永久藏住。所以三条判据：共享状态开→藏、关→回、偶发事件不许藏。
-   */
-  it('hides while the drawer is really open and comes back however it closed', async () => {
-    await mount()
-    expect(dockButton()).not.toBeNull()
-
-    await act(async () => {
-      requestDshDrawer(true)
-    })
-    // 抽屉整屏占着，再露一颗入口就是第二层。
-    expect(dockButton()).toBeNull()
-
-    // 关闭键 / 遮罩 / Esc / 组件卸载，最后都落到这一处撤销。
-    await act(async () => {
-      requestDshDrawer(false)
-    })
-    expect(dockButton()).not.toBeNull()
-  })
-
-  it('an incidental event without detail must not hide the button for good', async () => {
-    await mount()
-    expect(dockButton()).not.toBeNull()
-
-    await act(async () => {
-      window.dispatchEvent(new CustomEvent(DSH_DRAWER_EVENT))
-      await Promise.resolve()
-    })
-
-    expect(dockButton()).not.toBeNull()
   })
 
   it('is the same control at both tiers: 56 wide, 44 narrow, both draggable and non-scrolling', async () => {

@@ -309,17 +309,12 @@ export const IpcChannels = {
   /** Main → renderer 的定向布局事件（含真实 layoutRevision）。 */
   workspaceEvent: 'platform:workspace-event',
   /**
-   * 旁路（AI 直连页）：把 DSH 自己的 web 界面嵌进主窗的一块矩形。
-   *
-   * 五条只服务这一页，且**不 attach 就不起进程**（「不点它 → 与今天完全一样」的可逆判据）。
+   * 独立 Agent 窗口：主窗全局浮钮的唯一入口（open / status / retry）。
    * 地址与一次性 token 只在主进程内存里，`status` 不回传 url。
    */
-  dshAttach: 'platform:dsh-attach',
-  dshSetBounds: 'platform:dsh-set-bounds',
-  dshDetach: 'platform:dsh-detach',
-  dshRetry: 'platform:dsh-retry',
-  dshStatus: 'platform:dsh-status',
-  dshFocus: 'platform:dsh-focus',
+  agentWindowOpen: 'platform:agent-window-open',
+  agentWindowStatus: 'platform:agent-window-status',
+  agentWindowRetry: 'platform:agent-window-retry',
   /** 殿里「生成帖子」按钮：从新闻库捞一条素材，走群任务运行时让巳蛇那条线出一帖（2026-12-13）。 */
   agentPostGeneration: 'platform:agent-post-generation',
   /** 花名册（智能体角色）：列出现状 / 预览重置代价 / 重置单只 / 应用清单差异。 */

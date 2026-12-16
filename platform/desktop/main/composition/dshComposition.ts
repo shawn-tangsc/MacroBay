@@ -1,10 +1,11 @@
 import { execFileSync, spawn } from 'node:child_process'
-
 import type { BrowserWindow, IpcMain } from 'electron'
-
 import { nativeTheme, session } from 'electron'
 
-import { clearLoopbackCookies, createDshHost } from '../window/embeddedHost'
+import { clearLoopbackCookies, DSH_PARTITION, applyDshPageDecorator } from '@platform/ai/agent/frameworks/dsh/dshPageDecorator'
+import { createAgentWindow } from '../window/agentWindow'
+import { createAgentWindowController, type AgentWindowLike, type AgentWindowProcessState } from '../window/agentWindowController'
+import { registerAgentWindowIpc } from '../window/agentWindowIpc'
 import { createDshThemeSync, type DshThemeMode } from '@platform/ai/agent/frameworks/dsh/dshAppearance'
 import { createDshProcess } from '@platform/ai/agent/frameworks/dsh/dshProcess'
 import { createHostSync } from '@platform/ai/agent/frameworks/dsh/dshHostSync'
@@ -316,26 +317,20 @@ export function createDshComposition(input: {
     // 用户 2026-12-06 拍 A：明知工具限不住（Host 级注册，preset 限不住）也接受——这是决定不是证据；边界是频道准入 + 工作目录隔离。
     restrictedTools: 'accepted-without-restriction'
   })
-
-  let host: ReturnType<typeof createDshHost> | null = null
-  const hostFor = (): ReturnType<typeof createDshHost> | null => {
-    if (host !== null) return host
-    const window = input.getMainWindow()
-    if (window === null) return null
-    // 宿主必须带 log：2026-12-07 白屏排障时 `dsh.load` 一行都没有，
-    // 不是「没加载」，是**这里根本没把 log 接给宿主**——白屏又变成没证据。
-    host = createDshHost({
-      window,
-      process,
-      log: (event, fields) => getPlatformLog().log('info', `dsh.${event}`, { ...(fields ?? {}) }),
-      captureDir: config.root,
-      // 计数器：开发期默认开、打包版默认关（12-13 量那块视图空闲 33.6% 是谁在转；撤法在模块头注）
-      perfProbe: perfProbeEnabled(globalThis.process.env, input.isPackaged),
-      modelReady: async () => (await credential.resolve()).ok
-    })
-    return host
-  }
-
+  const dshLog = (event: string, fields?: Record<string, unknown>): void =>
+    getPlatformLog().log('info', `dsh.${event}`, { ...(fields ?? {}) })
+  const agentWindowController = createAgentWindowController({
+    createWindow: (options) => createAgentWindow(options) as unknown as AgentWindowLike,
+    getTitle: () => CHIEF_NAME, getPartition: () => DSH_PARTITION,
+    getProcessState: () => process.state() as AgentWindowProcessState,
+    startProcess: async () => await process.start() as AgentWindowProcessState,
+    restartProcess: async () => await process.restart() as AgentWindowProcessState,
+    getModelReady: async () => (await credential.resolve()).ok,
+    clearLoopbackCookies: async (contents) => await clearLoopbackCookies(contents as never),
+    decorate: (contents) => applyDshPageDecorator({ contents: contents as never, log: dshLog, captureDir: config.root,
+      perfProbe: perfProbeEnabled(globalThis.process.env, input.isPackaged) }),
+    log: dshLog
+  })
   /**
    * 预置写盘（唯一入口）：启动同步与子进程启动前都走它；文件变了且它正在跑时自动重启一次。
    */
@@ -347,6 +342,7 @@ export function createDshComposition(input: {
     restart: () => { void process.restart() },
     log: (event, fields) => { getPlatformLog().log('info', `dsh.${event}`, fields ?? {}) }
   })
+
   return {
     /**
      * 按角色键取运行时：同一个 `ensureRunning`（不缓存地址）、同一份角色解析。
@@ -369,7 +365,14 @@ export function createDshComposition(input: {
       })
       // 群任务运行时的共享 bootstrap（2026-12-13 从自测 runner 抽出：它属于群任务，不属于自测）
       bootstrapGroupTaskRooms({ ensureRunning, fetchImpl: getPlatformFetch() })
-      registerDshIpc(ipcMain, { getMainWindow: input.getMainWindow, getHost: hostFor })
+      registerDshIpc(ipcMain, { getMainWindow: input.getMainWindow })
+      registerAgentWindowIpc(ipcMain, {
+        controller: agentWindowController,
+        getMainWindow: () => {
+          const window = input.getMainWindow()
+          return window === null ? null : { webContents: window.webContents }
+        }
+      })
       registerDshRosterIpc(ipcMain, createDshRosterIpcApi({
         dshHome,
         root: config.root,
@@ -382,8 +385,7 @@ export function createDshComposition(input: {
       }))
     },
     dispose: () => {
-      host?.dispose()
-      host = null
+      agentWindowController.dispose()
       process.dispose()
     }
   }

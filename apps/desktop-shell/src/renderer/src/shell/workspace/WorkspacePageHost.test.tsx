@@ -11,7 +11,6 @@ import { createWorkspacePageRegistry } from '@platform/workspace/registry/worksp
 import { createWorkspaceTabStore } from '@platform/workspace/runtime/workspaceTabStore'
 
 import { usePageVisibilityPaused } from '@platform/ui/shell/PageActivationContext'
-import { requestDshDrawer } from '../dsh/dshOwnership'
 import { platformText } from '../../i18n/platformText'
 import { createShellWorkspacePageRegistry } from '../navigation/workspacePageRegistry'
 import { WorkspacePageHost, workspaceTabElementIds } from './WorkspacePageHost'
@@ -28,7 +27,6 @@ import { WorkspacePageHost, workspaceTabElementIds } from './WorkspacePageHost'
 
 let root: Root | undefined
 afterEach(async () => {
-  requestDshDrawer(false)
   await act(async () => { root?.unmount() })
   root = undefined
   document.body.replaceChildren()
@@ -65,6 +63,7 @@ function fixture() {
   })
   const pages = createShellWorkspacePageRegistry({
     language,
+    builtInPageLoaders: { home: () => Promise.resolve(null), settings: () => Promise.resolve(null) },
     productMenuEntries: [{
       id: 'sample.alpha',
       productId: 'sample',
@@ -76,7 +75,6 @@ function fixture() {
       workspace: { supportsDetached: true, allowMultipleInstances: true },
       load: async () => ({})
     }],
-    builtInPageLoaders: { home: async () => ({}), bypass: async () => ({}), settings: async () => ({}) }
   }).list()
   let request = 0
   const mutate = () => ({
@@ -153,7 +151,7 @@ async function renderHost(options: {
 describe('WorkspacePageHost：每个实例一个 tabpanel，切换不重建', () => {
   it('renders one labelled tabpanel per open tab and hides the inactive ones in place', async () => {
     const f = fixture()
-    const a = await f.open('bypass')
+    const a = await f.open('home')
     const b = await f.open('settings')
     const host = await renderHost({ store: f.store })
 
@@ -167,7 +165,7 @@ describe('WorkspacePageHost：每个实例一个 tabpanel，切换不重建', ()
     expect(host.panel(a)?.hidden).toBe(true)
     expect(host.panel(b)?.tabIndex).toBe(0)
     expect(host.panel(a)?.tabIndex).toBe(-1)
-    expect(host.panel(a)?.dataset.pageId).toBe('bypass')
+    expect(host.panel(a)?.dataset.pageId).toBe('home')
 
     await f.activate(a)
     await host.refresh()
@@ -177,29 +175,9 @@ describe('WorkspacePageHost：每个实例一个 tabpanel，切换不重建', ()
     expect(host.panel(b)?.tabIndex).toBe(-1)
   })
 
-  it('pauses even the active tab while the drawer covers the workspace', async () => {
-    const f = fixture()
-    const a = await f.open('bypass')
-    const host = await renderHost({
-      store: f.store,
-      renderPage: (tab) => <ActivationProbe id={tab.workspaceInstanceKey} />
-    })
-    const pausedOf = (key: string): string | null | undefined =>
-      host.panel(key)?.querySelector('[data-probe]')?.getAttribute('data-paused')
-
-    expect(pausedOf(a)).toBe('false')
-    await act(async () => { requestDshDrawer(true) })
-    // 抽屉盖住整个工作区：活动页签也读不到「可见」，页面据此停持续工作
-    expect(pausedOf(a)).toBe('true')
-    expect(host.panel(a)?.querySelector('[data-probe]')).not.toBeNull()
-
-    await act(async () => { requestDshDrawer(false) })
-    expect(pausedOf(a)).toBe('false')
-  })
-
   it('tells the hidden tab it is paused, and both stay mounted across a switch', async () => {
     const f = fixture()
-    const a = await f.open('bypass')
+    const a = await f.open('home')
     const b = await f.open('settings')
     const host = await renderHost({
       store: f.store,
@@ -222,7 +200,7 @@ describe('WorkspacePageHost：每个实例一个 tabpanel，切换不重建', ()
 
   it('keeps every page mounted across A→B→A so component state and DOM identity survive', async () => {
     const f = fixture()
-    const a = await f.open('bypass')
+    const a = await f.open('home')
     const b = await f.open('settings')
     const host = await renderHost({ store: f.store })
 
@@ -249,7 +227,7 @@ describe('WorkspacePageHost：每个实例一个 tabpanel，切换不重建', ()
 
   it('unmounts exactly the closed instance and keeps the sibling mounted', async () => {
     const f = fixture()
-    const a = await f.open('bypass')
+    const a = await f.open('home')
     const b = await f.open('settings')
     const host = await renderHost({ store: f.store })
     await f.close(b)

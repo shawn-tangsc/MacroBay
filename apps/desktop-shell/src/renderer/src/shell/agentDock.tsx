@@ -1,16 +1,11 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import type { ReactElement } from 'react'
 
 import chiefAvatarUrl from '@avatars/chief-avatar.jpg?url'
 import { AgentDockHost, AGENT_DOCK_GLOBAL_PRODUCT_ID, registerAgentDockContent } from '@platform/ui/components/agent-dock'
 
-import {
-  isDshDrawerRequested,
-  subscribeDshHostOwner
-} from './dsh/dshOwnership'
 import { createNotificationCenterSource } from './notifications/notificationCenterSource'
-import { DSH_DRAWER_EVENT } from './dsh/dshEvents'
 
 /**
  * Owner: apps/desktop-shell renderer / shell。
@@ -44,18 +39,6 @@ function useNarrowViewport(): boolean {
     return () => query.removeEventListener('change', onChange)
   }, [])
   return narrow
-}
-
-/**
- * 抽屉开着没有：读**共享的那一份权威状态**，不自己数事件。
- *
- * 2026-12-06 真机（窄窗口）：钮不见了。原因是这里自己监听 `app-shell:dsh-drawer`，把
- * 「收到过一条带着不清的 detail」当成「抽屉还开着」——偶发的一条（比如没有 detail 的）就把它
- * 永久藏住。同一件事 `dshOwnership` 已经有一份状态：抽屉在 effect 里
- * `requestDshDrawer(open)` 登记，关闭键 / 遮罩 / Esc / 组件卸载都会撤销。所以订阅它。
- */
-function useDshDrawerOpen(): boolean {
-  return useSyncExternalStore(subscribeDshHostOwner, isDshDrawerRequested)
 }
 
 /**
@@ -113,7 +96,6 @@ export type ShellAgentDockProps = Readonly<{
  */
 export function ShellAgentDock({ label, labelKey }: ShellAgentDockProps): ReactElement {
   const narrow = useNarrowViewport()
-  const drawerOpen = useDshDrawerOpen()
   const activityToken = useNewActivityToken()
 
   useEffect(() => registerAgentDockContent({
@@ -122,9 +104,9 @@ export function ShellAgentDock({ label, labelKey }: ShellAgentDockProps): ReactE
     resolveText: (key) => (key === labelKey ? label : ''),
     // 头像：DSH 里主 Bot「小道童一卦」那一张（仓库里只有一份，不复制）。
     icon: <img alt="" draggable={false} src={chiefAvatarUrl} />,
-    // 点开＝现有那个 DSH 抽屉。抽屉怎么开归壳层，产品不参与。
-    onActivate: () => window.dispatchEvent(new CustomEvent(DSH_DRAWER_EVENT, { detail: { open: true } }))
+    // 点开＝独立 Agent 窗口；已开则控制器只聚焦，不新建。
+    onActivate: () => { void window.platform.agentWindow.open() }
   }), [label, labelKey])
 
-  return <AgentDockHost activeProductId={AGENT_DOCK_GLOBAL_PRODUCT_ID} activityToken={activityToken} compact={narrow} suppressed={drawerOpen} />
+  return <AgentDockHost activeProductId={AGENT_DOCK_GLOBAL_PRODUCT_ID} activityToken={activityToken} compact={narrow} />
 }

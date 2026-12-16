@@ -11,10 +11,8 @@ import type { GeneratedProductMenuEntry, GeneratedProductSettingsEntry } from '@
 
 import type { PlatformText } from '../i18n/platformText'
 import type { BuiltInPageMounts, createBuiltInPageAdapters } from './workspace/builtInPageAdapters'
-import { DshPage } from './dsh/DshPage'
 import { HomeContentMount } from './home/homeContentMount'
 import { ShellPageIcon } from './navigation/ShellPageIcon'
-import { DshDrawerHost } from './dsh/DshDrawerHost'
 import type { ShellWorkspacePage } from './navigation/workspacePageRegistry'
 import type { useWorkspaceTabSession } from './workspace/useWorkspaceTabSession'
 import type { useNotificationNavigation } from './notifications/notificationDeeplinkWiring'
@@ -209,7 +207,6 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
         <>
           {builtInPages.render(activeNavKey, {
             home: () => <HomeContentMount language={settings.language} timeZone={resolveShellTimeZone(settings.timeZone)} />,
-            bypass: () => <DshPage language={settings.language} />,
             settings: () => renderSettings()
           })}
         </>
@@ -238,7 +235,6 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
   const pageMountsRef = useRef<BuiltInPageMounts | null>(null)
   pageMountsRef.current = {
     home: () => <HomeContentMount language={settings.language} timeZone={resolveShellTimeZone(settings.timeZone)} />,
-    bypass: () => <DshPage language={settings.language} />,
     settings: () => renderSettings()
   }
 
@@ -250,7 +246,6 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
     () => createWorkspacePageContentProvider({
       mounts: {
         home: () => pageMountsRef.current?.home() ?? null,
-        bypass: () => pageMountsRef.current?.bypass() ?? null,
         settings: () => pageMountsRef.current?.settings() ?? null
       }
     }),
@@ -343,9 +338,6 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
 
       {/* 右上角横幅：挂载点只占一行，文案与语言由组件自己取。 */}
       <NotificationBanner onOpen={() => setNotificationCenterOpen(true)} />
-
-      {/* 承载「AI（直连）」视图的抽屉：开关状态在组件里（听一条事件），不占壳层状态。 */}
-      <DshDrawerHost language={settings.language} />
 
       <NotificationCenterDrawer
         open={notificationCenterOpen}

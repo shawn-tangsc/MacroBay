@@ -36,8 +36,8 @@ describe('mergeShellNavigation', () => {
 
     const items = mergeShellNavItems('zh-CN', productMenuEntries)
 
-    expect(items.map((item) => item.key)).toEqual(['home', 'bypass', 'settings', '/sample-product/trades'])
-    expect(items.map((item) => item.label)).toEqual(['生肖殿', '小道童一卦', '设置', '交易复盘'])
+    expect(items.map((item) => item.key)).toEqual(['home', 'settings', '/sample-product/trades'])
+    expect(items.map((item) => item.label)).toEqual(['生肖殿', '设置', '交易复盘'])
   })
 
   it('separates settings into the bottom sidebar menu', () => {
@@ -56,7 +56,7 @@ describe('mergeShellNavigation', () => {
 
     const layout = splitShellSidebarNavItems(items)
 
-    expect(layout.primaryItems.map((item) => item.key)).toEqual(['home', 'bypass', '/sample-product/trades'])
+    expect(layout.primaryItems.map((item) => item.key)).toEqual(['home', '/sample-product/trades'])
     expect(layout.bottomItems.map((item) => item.key)).toEqual(['settings'])
   })
 
@@ -150,8 +150,8 @@ describe('mergeShellNavigation', () => {
       }
     ] as const satisfies readonly GeneratedProductMenuEntry[])
 
-    expect(items.map((item) => item.pageId)).toEqual(['home', 'bypass', 'settings', 'sample-product.trades'])
-    expect(items.map((item) => item.menuKey)).toEqual(['home', 'bypass', 'settings', '/sample-product/trades'])
+    expect(items.map((item) => item.pageId)).toEqual(['home', 'settings', 'sample-product.trades'])
+    expect(items.map((item) => item.menuKey)).toEqual(['home', 'settings', '/sample-product/trades'])
     expect(items.every((item) => item.supportsDetached)).toBe(true)
     expect(items.every((item) => item.allowMultipleInstances === false)).toBe(true)
   })
@@ -176,7 +176,7 @@ describe('mergeShellNavigation', () => {
     const extended = items.find((item) => item.key === '/sample-product/portfolio')
     expect(legacy).toMatchObject({ supportsDetached: true, allowMultipleInstances: false })
     expect(extended).toMatchObject({ supportsDetached: true, allowMultipleInstances: true })
-    expect(mergeShellNavItems('zh-CN', []).map((item) => item.menuKey)).toEqual(['home', 'bypass', 'settings'])
+    expect(mergeShellNavItems('zh-CN', []).map((item) => item.menuKey)).toEqual(['home', 'settings'])
   })
 
   it('never promotes settings sub-panels to top-level menu items', () => {
@@ -245,7 +245,7 @@ describe('默认首页排在菜单第一位（规则，不是调 order）', () =
     // 解析取第一个声明者：内置首页在数组前面，产品页的 home 不再改变落点或顺序。
     expect(items.map((item) => item.key)).toEqual([
       'home',
-      'bypass', 'settings',
+      'settings',
       '/sample-product/intelligence',
       '/sample-product/second'
     ])
@@ -259,7 +259,7 @@ describe('默认首页排在菜单第一位（规则，不是调 order）', () =
 
     expect(items.map((item) => item.key)).toEqual([
       'home',
-      'bypass', 'settings',
+      'settings',
       '/sample-product/first',
       '/sample-product/intelligence'
     ])
@@ -267,10 +267,10 @@ describe('默认首页排在菜单第一位（规则，不是调 order）', () =
 
   it('内置页声明 home 也一样排最前（kind 不参与判断）', () => {
     const base = mergeShellNavItems('en-US', [product(10, { localId: 'only' })])
-    const withBuiltInHome = base.map((item) => (item.key === 'bypass' ? { ...item, home: true as const } : item))
+    const withBuiltInHome = base.map((item) => (item.key === 'home' ? { ...item, home: true as const } : item))
 
     expect(orderShellNavItems(withBuiltInHome).map((item) => item.key)).toEqual([
-      'home', 'bypass', 'settings', '/sample-product/only'
+      'home', 'settings', '/sample-product/only'
     ])
   })
 
@@ -300,7 +300,7 @@ describe('菜单排序的稳定性（契约 §4c 硬约束：同 order 保持注
     const entries = [entry(10, 'alpha'), entry(10, 'beta')] as const
     const first = mergeShellNavItems('en-US', entries).map((item) => item.key)
 
-    expect(first).toEqual(['home', 'bypass', 'settings', '/sample-product/alpha', '/sample-product/beta'])
+    expect(first).toEqual(['home', 'settings', '/sample-product/alpha', '/sample-product/beta'])
     // 同一个输入跑多次：结果逐字相同（偶发换位是最难查的一类缺陷，趁现在钉住）。
     for (let run = 0; run < 25; run += 1) {
       expect(mergeShellNavItems('en-US', entries).map((item) => item.key)).toEqual(first)
@@ -314,7 +314,7 @@ describe('菜单排序的稳定性（契约 §4c 硬约束：同 order 保持注
     // 内置首页已经是声明者，产品页的 home 不会再被提前：顺序仍按 order。
     expect(keys).toEqual([
       'home',
-      'bypass', 'settings',
+      'settings',
       '/sample-product/alpha', '/sample-product/beta', '/sample-product/gamma'
     ])
   })
