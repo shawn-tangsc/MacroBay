@@ -18,14 +18,14 @@ import type {
  */
 export function createDshRolesNamespace(ipcRenderer: IpcRenderer) {
   return {
-    list: () => ipcRenderer.invoke(IpcChannels.bypassRolesList) as Promise<DshRolesSnapshot>,
+    list: () => ipcRenderer.invoke(IpcChannels.dshRolesList) as Promise<DshRolesSnapshot>,
     /** 应用清单差异：建缺失 / 退役多余。 */
-    apply: () => ipcRenderer.invoke(IpcChannels.bypassRolesApply) as Promise<ApplyRosterOutcome>,
+    apply: () => ipcRenderer.invoke(IpcChannels.dshRolesApply) as Promise<ApplyRosterOutcome>,
     /**
      * 「角色配置读不出来」时的那条出路（2026-12-11）：用代码里的清单重写配置文件。
      * **不删 bot、不删会话、不改人设**；与 `apply` 的区别是它不执行任何删除。
      */
     rebuildConfig: () =>
-      ipcRenderer.invoke(IpcChannels.bypassRolesRebuildConfig) as Promise<DshRosterRebuildResult>
+      ipcRenderer.invoke(IpcChannels.dshRolesRebuildConfig) as Promise<DshRosterRebuildResult>
   }
 }

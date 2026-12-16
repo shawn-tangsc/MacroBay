@@ -1,5 +1,5 @@
 /**
- * Owner: platform/desktop/main/bypassEmbed。
+ * Owner: platform/desktop/main/dsh。
  *
  * 「启动超时到了，该不该杀掉子进程」的判据（唯一一处，2026-12-16 真机之后抽出来）。
  *

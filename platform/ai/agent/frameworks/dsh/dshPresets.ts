@@ -138,7 +138,7 @@ export function chiefPersona(input: { instructions: string; sharedWritingBlock: 
  * 「preset 的 prompt 装配里有 bot-identity 才 fits」，带 persona 的 preset 会被它拒绝
  * （`roster.js:215-231`）。不挂 bash / 终端 / pwsh，频道入口拿不到执行与写盘。
  *
- * 频道 bot 只要 `agentPreset === 'channel-restricted'`，安全闸才放行（见 bypassEmbedDsBotChat）。
+ * 频道 bot 只要 `agentPreset === 'channel-restricted'`，安全闸才放行（见 dshDsBotChat）。
  */
 export const CHANNEL_RESTRICTED_PRESET_ID = 'channel-restricted'
 

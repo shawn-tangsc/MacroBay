@@ -189,7 +189,7 @@ export function createAskBot(deps: {
     return (hits ?? []).filter((hit) => at - hit < windowMs)
   }
 
-  // 防环：登记挂到那一轮真的结束（见 bypassEmbedAskBotChain 头注）。
+  // 防环：登记挂到那一轮真的结束（见 dshAskBotChain 头注）。
   const chain = createAskBotChain()
 
   async function invokeTarget(botId: string, text: string, requestKey: string, signal?: AbortSignal): Promise<AskBotInvocationResult> {

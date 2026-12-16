@@ -1,5 +1,5 @@
 /**
- * Owner: platform/desktop/main/bypassEmbed。
+ * Owner: platform/desktop/main/dsh。
  *
  * **迟到回复的事件源**（2026-12-09）：频道发起的一次 dispatch 结束后，同一会话后来又产出了
  * 新的 bot 文本（典型：祖师爷先把活派给巳蛇、自己那一轮就结束了，巳蛇几秒后才写完）。

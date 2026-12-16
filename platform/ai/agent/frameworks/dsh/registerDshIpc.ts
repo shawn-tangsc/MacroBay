@@ -45,21 +45,21 @@ export function registerDshIpc(
     return clampRectToWindow(value, { width: content.width, height: content.height })
   }
 
-  ipcMain.handle(IpcChannels.bypassEmbedAttach, async (event, rect: unknown) => {
+  ipcMain.handle(IpcChannels.dshAttach, async (event, rect: unknown) => {
     const host = hostOrThrow(event)
     const window = input.getMainWindow()
     if (window === null) throw new Error('bypass-embed-main-window-only')
     return await host.attach(rectOrThrow(rect, window))
   })
 
-  ipcMain.handle(IpcChannels.bypassEmbedRetry, async (event, rect: unknown) => {
+  ipcMain.handle(IpcChannels.dshRetry, async (event, rect: unknown) => {
     const host = hostOrThrow(event)
     const window = input.getMainWindow()
     if (window === null) throw new Error('bypass-embed-main-window-only')
     return await host.retry(rectOrThrow(rect, window))
   })
 
-  ipcMain.handle(IpcChannels.bypassEmbedSetBounds, (event, rect: unknown) => {
+  ipcMain.handle(IpcChannels.dshSetBounds, (event, rect: unknown) => {
     const host = hostOrThrow(event)
     const window = input.getMainWindow()
     if (window === null) return undefined
@@ -69,15 +69,15 @@ export function registerDshIpc(
     return undefined
   })
 
-  ipcMain.handle(IpcChannels.bypassEmbedDetach, (event) => {
+  ipcMain.handle(IpcChannels.dshDetach, (event) => {
     hostOrThrow(event).detach()
     return undefined
   })
 
-  ipcMain.handle(IpcChannels.bypassEmbedStatus, (event) => hostOrThrow(event).status())
+  ipcMain.handle(IpcChannels.dshStatus, (event) => hostOrThrow(event).status())
 
   // 生成帖子：产品侧注册了 runner 就转发；没注册如实回「未接线」，不假装跑过。
-  ipcMain.handle(IpcChannels.bypassEmbedPostGeneration, async (event) => {
+  ipcMain.handle(IpcChannels.dshPostGeneration, async (event) => {
     hostOrThrow(event)
     const runner = postGenerationRunner()
     if (runner === undefined) return { ok: false, step: 'unavailable', detail: '生成帖子未接线', seconds: 0 }
@@ -85,7 +85,7 @@ export function registerDshIpc(
   })
 
   // 聚焦模式：一条消息一个意思（不折进 setBounds）。幂等由内核保证。
-  ipcMain.handle(IpcChannels.bypassEmbedFocus, async (event, payload: unknown) => {
+  ipcMain.handle(IpcChannels.dshFocus, async (event, payload: unknown) => {
     const host = hostOrThrow(event)
     const focused = (payload as { focused?: unknown } | null)?.focused
     if (typeof focused !== 'boolean') return { status: 'failed: invalid-payload' }

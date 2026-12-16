@@ -9,7 +9,7 @@
  *    → `chain-too-deep`；链非空但这一跳带着自己的频道回合（同时派两只）→ 放行，不误杀。
  *
  * 已知缺口（登记在案）：跨目标的环在「发起方没有任何频道回合」这一特征不成立时（例如两只都在
- * DSH 界面里被点开）可能判不出来；兜底是同目标 60 秒 12 次的配额（一任务一群后由 3 放宽，见 bypassEmbedAskBotLimits）。
+ * DSH 界面里被点开）可能判不出来；兜底是同目标 60 秒 12 次的配额（一任务一群后由 3 放宽，见 dshAskBotLimits）。
  */
 
 export type AskBotChainDecision = 'cycle' | 'chain-too-deep' | null

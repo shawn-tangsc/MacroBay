@@ -12,7 +12,7 @@ import { claimDshHost, resetDshHostOwner } from './dshOwnership'
  * **页签被隐藏时，宿主不做看不见的活**（2026-12-13，主窗渲染进程烧 CPU 那轮的口径）。
  *
  * 判据不是「少调几次」，而是**零调用**：工作区的非活动页签只是 hidden、仍然挂载，
- * 里面的宿主若照旧每 2 秒问一次 `bypassEmbed.status()`，读者在别的页上，这条 IPC 一秒不到就要跑一次，
+ * 里面的宿主若照旧每 2 秒问一次 `dsh.status()`，读者在别的页上，这条 IPC 一秒不到就要跑一次，
  * 视图此刻还是 0×0 —— 问出来的结论没有任何人看得见。
  *
  * 切回可见必须**立刻补问一次**：隐藏期间视图可能已经失败，回来第一时间要能把失败态画出来，
@@ -36,7 +36,7 @@ beforeEach(() => {
   resetDshHostOwner()
   claimDshHost('tab')
   for (const fn of Object.values(bridge)) fn.mockClear()
-  Object.assign(window, { platform: { bypassEmbed: bridge } })
+  Object.assign(window, { platform: { dsh: bridge } })
   // happy-dom 没有 ResizeObserver：这一层不关心矩形，观察器用空壳顶掉。
   vi.stubGlobal('ResizeObserver', class { observe(): void {} disconnect(): void {} })
   vi.useFakeTimers()

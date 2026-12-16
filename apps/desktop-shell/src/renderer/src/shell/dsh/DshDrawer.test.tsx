@@ -48,7 +48,7 @@ beforeEach(() => {
   bridge.attach.mockClear()
   bridge.setBounds.mockClear()
   bridge.focus.mockClear()
-  Object.assign(window, { platform: { bypassEmbed: bridge } })
+  Object.assign(window, { platform: { dsh: bridge } })
   vi.stubGlobal('ResizeObserver', class { observe(): void {} disconnect(): void {} })
   // happy-dom 没有动画：把 rAF 跑成立刻回调，矩形稳定判据才会推进到「停稳」。
   vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {

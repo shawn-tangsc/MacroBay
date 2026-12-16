@@ -44,7 +44,7 @@ export function wireChannelLateReplies(input: {
   log?: (event: string, fields?: Record<string, unknown>) => void
 }): ChannelLateReplyDelivery {
   // 一次性实验（默认关）：写完一单、迟到回复真的投到手机之后，给巳蛇开一段干净会话。
-  // 只记日志、延时执行、失败不影响投递（细节见 bypassEmbedFreshPartExperiment 头注）。
+  // 只记日志、延时执行、失败不影响投递（细节见 dshFreshPartExperiment 头注）。
   const experiment = createFreshPartExperiment({
     enabled: isFreshPartExperimentEnabled(globalThis.process.env),
     botName: readGeneratedDshRoles().find((role) => role.id === FRESH_PART_EXPERIMENT_ROLE_KEY)?.name,

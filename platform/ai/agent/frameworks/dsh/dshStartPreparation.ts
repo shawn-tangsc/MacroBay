@@ -15,13 +15,13 @@ import {
 } from './dshWorkspace'
 import {
   assertIsolatedHome,
-  bypassEmbedHomes,
+  dshHomes,
   preconditionFailure,
   type DshConfig
 } from './dshConfig'
 
 /**
- * Owner: platform/desktop/main/bypassEmbed。
+ * Owner: platform/desktop/main/dsh。
  *
  * 「起子进程之前要做的全部预置」——从 `dshProcess.ts` 抽出来（那个文件已经顶在
  * 500 行门禁上，2026-12-16）。这一层只做**准备**，不碰状态机：任一步失败就返回具名原因，
@@ -85,7 +85,7 @@ export async function prepareDshStart(input: PrepareStartInput): Promise<Prepare
   if (precondition !== null) return { ok: false, reason: precondition }
   input.cleanupStale()
 
-  const homes = bypassEmbedHomes(config.root)
+  const homes = dshHomes(config.root)
   try {
     assertIsolatedHome(config.root, homes)
   } catch (error) {
@@ -146,7 +146,7 @@ export async function prepareDshStart(input: PrepareStartInput): Promise<Prepare
     input.onWorkspaceTitleFailure?.(titleResult)
   }
 
-  // 它自己的「预览版说明」：把「已看过」预置进覆盖层，首启不弹（机制与边界见 bypassEmbedStartupNotice）。
+  // 它自己的「预览版说明」：把「已看过」预置进覆盖层，首启不弹（机制与边界见 dshStartupNotice）。
   const noticeResult = ensureStartupNoticeAcknowledged({ dshHome: join(config.root, 'dsh-home') })
   if (typeof noticeResult === 'string' && noticeResult.startsWith('failed:')) {
     input.onStartupNoticeFailure?.(noticeResult)

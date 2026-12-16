@@ -34,7 +34,7 @@ beforeEach(() => {
   bridge.setBounds.mockClear()
   bridge.detach.mockClear()
   bridge.focus.mockClear()
-  Object.assign(window, { platform: { bypassEmbed: bridge } })
+  Object.assign(window, { platform: { dsh: bridge } })
   // happy-dom 没有 ResizeObserver：这一层只关心「有没有碰视图」，观察器本身用空壳顶掉。
   vi.stubGlobal('ResizeObserver', class { observe(): void {} disconnect(): void {} })
 })

@@ -10,7 +10,7 @@
  * **撤法（写在这里，别靠记）**：
  * 1. 默认就是关的——打包版（`isPackaged`）一律不开；开发期默认开，方便量；
  * 2. 临时关：环境变量 `MACROBAY_BYPASS_PERF_PROBE=0`；
- * 3. 彻底撤：删本文件，并删 `bypassEmbedHost.ts` 里 `perfProbe` 的三处接线
+ * 3. 彻底撤：删本文件，并删 `dshHost.ts` 里 `perfProbe` 的三处接线
  *    （建视图时的 `perf-probe-enabled` 一行、`did-finish-load` 里的 `injectPerfProbe()`、
  *    `console-message` 里转发 `view-console` 的那一段）。
  *

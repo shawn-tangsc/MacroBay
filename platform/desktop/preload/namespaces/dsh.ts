@@ -14,18 +14,18 @@ import type { DshRect, DshStatus } from '../../main/window/embeddedHost'
 export function createDshNamespace(ipcRenderer: IpcRenderer) {
   return {
     attach: (rect: DshRect) =>
-      ipcRenderer.invoke(IpcChannels.bypassEmbedAttach, rect) as Promise<DshStatus>,
+      ipcRenderer.invoke(IpcChannels.dshAttach, rect) as Promise<DshStatus>,
     setBounds: (rect: DshRect) =>
-      ipcRenderer.invoke(IpcChannels.bypassEmbedSetBounds, rect) as Promise<void>,
-    detach: () => ipcRenderer.invoke(IpcChannels.bypassEmbedDetach) as Promise<void>,
+      ipcRenderer.invoke(IpcChannels.dshSetBounds, rect) as Promise<void>,
+    detach: () => ipcRenderer.invoke(IpcChannels.dshDetach) as Promise<void>,
     retry: (rect: DshRect) =>
-      ipcRenderer.invoke(IpcChannels.bypassEmbedRetry, rect) as Promise<DshStatus>,
-    status: () => ipcRenderer.invoke(IpcChannels.bypassEmbedStatus) as Promise<DshStatus>,
+      ipcRenderer.invoke(IpcChannels.dshRetry, rect) as Promise<DshStatus>,
+    status: () => ipcRenderer.invoke(IpcChannels.dshStatus) as Promise<DshStatus>,
     /** 聚焦模式：true 注入（只留会话）、false 撤销。幂等；失败返回具名状态。 */
     focus: (focused: boolean) =>
-      ipcRenderer.invoke(IpcChannels.bypassEmbedFocus, { focused }) as Promise<{ status: string }>,
+      ipcRenderer.invoke(IpcChannels.dshFocus, { focused }) as Promise<{ status: string }>,
     /** 「生成帖子」：从新闻库捞一条素材，走群任务运行时跑完一条新线（不改发帖旧链路）。 */
     postGeneration: () =>
-      ipcRenderer.invoke(IpcChannels.bypassEmbedPostGeneration) as Promise<{ ok: boolean; detail: string; seconds: number }>
+      ipcRenderer.invoke(IpcChannels.dshPostGeneration) as Promise<{ ok: boolean; detail: string; seconds: number }>
   }
 }

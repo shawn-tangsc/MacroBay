@@ -43,20 +43,20 @@ function harness() {
 describe('旁路 IPC：尺寸上报', () => {
   it('0×0 原样交给 host（页面被隐藏 → 收起视图）', () => {
     const { host, invoke } = harness()
-    invoke(IpcChannels.bypassEmbedSetBounds, { x: 0, y: 0, width: 0, height: 0 })
+    invoke(IpcChannels.dshSetBounds, { x: 0, y: 0, width: 0, height: 0 })
     expect(host.setBounds).toHaveBeenCalledWith({ x: 0, y: 0, width: 0, height: 0 })
   })
 
   it('正常尺寸也照传', () => {
     const { host, invoke } = harness()
-    invoke(IpcChannels.bypassEmbedSetBounds, { x: 10, y: 20, width: 900, height: 700 })
+    invoke(IpcChannels.dshSetBounds, { x: 10, y: 20, width: 900, height: 700 })
     expect(host.setBounds).toHaveBeenCalledWith({ x: 10, y: 20, width: 900, height: 700 })
   })
 
   it('负数 / 非数字仍然丢掉（不放宽成「什么都能传」）', () => {
     const { host, invoke } = harness()
-    invoke(IpcChannels.bypassEmbedSetBounds, { x: 0, y: 0, width: -5, height: 10 })
-    invoke(IpcChannels.bypassEmbedSetBounds, { x: 0, y: 0, width: Number.NaN, height: 10 })
+    invoke(IpcChannels.dshSetBounds, { x: 0, y: 0, width: -5, height: 10 })
+    invoke(IpcChannels.dshSetBounds, { x: 0, y: 0, width: Number.NaN, height: 10 })
     expect(host.setBounds).not.toHaveBeenCalled()
   })
 })

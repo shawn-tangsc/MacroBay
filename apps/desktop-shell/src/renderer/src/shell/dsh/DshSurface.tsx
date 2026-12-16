@@ -89,7 +89,7 @@ function logRect(kind: 'attach' | 'hidden' | 'bounds', element: Element | null):
 /** 报「这块现在不可见」：0×0 是合法信号，不是「不报」。 */
 function reportHidden(): void {
   logRect('hidden', null)
-  void window.platform.bypassEmbed.setBounds({ x: 0, y: 0, width: 0, height: 0 })
+  void window.platform.dsh.setBounds({ x: 0, y: 0, width: 0, height: 0 })
 }
 
 export function DshSurface({ language, owner, hosting, className }: DshSurfaceProps): ReactElement {
@@ -141,7 +141,7 @@ export function DshSurface({ language, owner, hosting, className }: DshSurfacePr
     if (!mayReport()) return
     const element = hostRef.current
     if (element === null) return
-    void window.platform.bypassEmbed.setBounds(rectOf(element))
+    void window.platform.dsh.setBounds(rectOf(element))
   }, [mayReport])
 
   useEffect(() => {
@@ -156,7 +156,7 @@ export function DshSurface({ language, owner, hosting, className }: DshSurfacePr
     // 真机数字留痕：整条链的逐层高度 + 这次用的矩形（含 x/y）与当前持有者。
     // x/y 是 2026-12-05「视图跑到右边只露一条」那次补的：只看宽高判断不了坐标错在哪。
     logRect('attach', element)
-    void window.platform.bypassEmbed
+    void window.platform.dsh
       .attach(rectOf(element))
       .then((next) => {
         if (!cancelled) setStatus(next)
@@ -179,7 +179,7 @@ export function DshSurface({ language, owner, hosting, className }: DshSurfacePr
     const timer = window.setInterval(() => {
       // 隐藏页签上不问：没有读者看得见这个结论。
       if (!pageActiveRef.current) return
-      void window.platform.bypassEmbed.status().then((next) => {
+      void window.platform.dsh.status().then((next) => {
         if (!cancelled && next.status === 'failed') setStatus(next)
       })
     }, 2_000)
@@ -214,7 +214,7 @@ export function DshSurface({ language, owner, hosting, className }: DshSurfacePr
     if (element === null) return
     let cancelled = false
     logRect('attach', element)
-    void window.platform.bypassEmbed
+    void window.platform.dsh
       .attach(rectOf(element))
       .then((next) => {
         if (cancelled) return
@@ -247,7 +247,7 @@ export function DshSurface({ language, owner, hosting, className }: DshSurfacePr
     // 浮层关掉：视图在隐藏期间被主进程从窗口摘掉过，先挂回、再按**当前**矩形报一次，
     // 顺序与「切回可见」同一条判据（先报后挂会把 0×0 报上去）。
     logRect('attach', element)
-    void window.platform.bypassEmbed
+    void window.platform.dsh
       .attach(rectOf(element))
       .then(() => { reportBounds() })
       .catch(() => undefined)
@@ -257,7 +257,7 @@ export function DshSurface({ language, owner, hosting, className }: DshSurfacePr
     const element = hostRef.current
     if (element === null) return
     setStatus({ status: 'starting' })
-    void window.platform.bypassEmbed
+    void window.platform.dsh
       .retry(rectOf(element))
       .then((next) => setStatus(next))
       .catch(() => setStatus({ status: 'failed', reason: 'bridge-unavailable' }))

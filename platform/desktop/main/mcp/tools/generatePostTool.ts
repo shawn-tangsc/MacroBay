@@ -8,7 +8,7 @@
  *
  * ```
  * 调它 = 调殿里那颗「生成帖子」按钮的同一条路：
- *   postGenerationRunner()（bypassEmbedPostGenerationRunner.ts，殿按钮同一注册位）
+ *   postGenerationRunner()（dshPostGenerationRunner.ts，殿按钮同一注册位）
  *   → 同一张任务卡、同一条 `postgen:` 记录、同一套推送。
  * 工具里**不许**自己建群、自己拼任务卡、自己写记录——那是这条线业务侧的事。
  * ```

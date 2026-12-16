@@ -46,7 +46,7 @@ export function DshPage({ language }: Readonly<{ language: AppLanguage }>): Reac
   useEffect(() => () => {
     if (getDshHostOwner() !== 'tab') return
     releaseDshHost('tab')
-    void window.platform.bypassEmbed.detach()
+    void window.platform.dsh.detach()
   }, [])
 
   if (owner === 'drawer' || drawerRequested) {

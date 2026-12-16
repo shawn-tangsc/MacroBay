@@ -122,7 +122,7 @@ function installShell(): void {
         addOrUpdateModel: async () => undefined,
         removeModel: async () => undefined
       },
-      bypassEmbed: {
+      dsh: {
         attach: async () => ({ status: 'starting' }),
         detach: async () => undefined,
         setBounds: async () => undefined,

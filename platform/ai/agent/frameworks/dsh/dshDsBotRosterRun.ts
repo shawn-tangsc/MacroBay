@@ -1,5 +1,5 @@
 /**
- * Owner: platform/desktop/main/bypassEmbed。
+ * Owner: platform/desktop/main/dsh。
  *
  * 执行层：握手 → create-bot → 头像 → Chief 四件 → 分组对齐 / 旧名改名 / 空组清理。
  * 判据在各 Roster/Section* 模块；这里只发请求并分类失败。到 400 行就该再拆。

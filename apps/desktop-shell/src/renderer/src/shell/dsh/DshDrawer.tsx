@@ -58,7 +58,7 @@ export function DshDrawer({ language, open, onClose }: DshDrawerProps): ReactEle
   /**
    * **用户 2026-12-05 定：抽屉里给整页 DSH，不做聚焦模式**（不去藏它的侧栏）。
    *
-   * 所以这里**不再调用** `bypassEmbed.focus(...)`；通道与内核仍留在主进程（已验证、将来要
+   * 所以这里**不再调用** `dsh.focus(...)`；通道与内核仍留在主进程（已验证、将来要
    * 「只显示会话」时还能用），只是当前没有调用者。看到这段别以为是漏了——恢复只需在下面
    * 打开/关闭两处各加一次 `focus(true/false)`。
    */
@@ -121,7 +121,7 @@ export function DshDrawer({ language, open, onClose }: DshDrawerProps): ReactEle
 
   const close = useCallback(() => {
     // 视图先藏、面板后收，才不会跟着滑出的面板停在半空（整页形态下没有聚焦样式要撤）。
-    void window.platform.bypassEmbed.setBounds({ x: 0, y: 0, width: 0, height: 0 })
+    void window.platform.dsh.setBounds({ x: 0, y: 0, width: 0, height: 0 })
     setSettled(false)
     onClose()
     // ③ 焦点回那枚浮钮：它是打开这一层的入口，关掉后就该回那儿，不是 body。

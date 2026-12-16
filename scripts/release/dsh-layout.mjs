@@ -49,7 +49,7 @@ export const NODE_RUNTIME_VERSION = '24.24.0'
 
 /**
  * Windows 的可执行文件必须带 `.exe`：`spawn('…/bin/node')` 找不到 `node.exe`，
- * `existsSync('…/bin/node')` 同样找不到。两处（这里与 bypassEmbedConfig）按平台取名字。
+ * `existsSync('…/bin/node')` 同样找不到。两处（这里与 dshConfig）按平台取名字。
  */
 export function nodeExecutableName(platform) {
   return platform === 'win32' ? 'node.exe' : 'node'

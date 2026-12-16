@@ -1,5 +1,5 @@
 /**
- * Owner: platform/desktop/main/bypassEmbed。
+ * Owner: platform/desktop/main/dsh。
  *
  * 接线层：读 bot 存档、读映射表、拼 Chief 的改名/人设，产出一份**完整**的 roster 入参。
  *

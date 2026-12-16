@@ -1,5 +1,5 @@
 /**
- * Owner: platform/desktop/main/bypassEmbed。
+ * Owner: platform/desktop/main/dsh。
  *
  * 装配点：把「对旁路 bot 说一句话」的端口做成频道层可取的一个实例。
  *
@@ -30,7 +30,7 @@ export type ChannelAnswerSourceDeps = {
   fetchImpl: typeof fetch
   dshHome: string
   /**
-   * 工具限制的诚实声明（闭集，见 bypassEmbedDsBotChat）。
+   * 工具限制的诚实声明（闭集，见 dshDsBotChat）。
    * 缺省＝未声明 → 端口拒绝（tools-unrestricted）。
    */
   restrictedTools?: 'enforced' | 'accepted-without-restriction'
@@ -63,7 +63,7 @@ export function installChannelAnswerSource(deps: ChannelAnswerSourceDeps & { aft
     readBots: async () => readBotsForRoster(deps.dshHome),
     fetchImpl: deps.fetchImpl,
     isConversationAllowed: (key) => allowlist(key),
-    // 受限判据：频道 bot 的 preset 必须是那个只读 preset（名字在 bypassEmbedPresets 里定义）。
+    // 受限判据：频道 bot 的 preset 必须是那个只读 preset（名字在 dshPresets 里定义）。
     restrictedPreset: 'channel-restricted',
     ...(deps.restrictedTools === undefined ? {} : { restrictedTools: deps.restrictedTools }),
     ...(deps.log === undefined ? {} : { log: deps.log })

@@ -2,7 +2,7 @@
  * Owner: platform/ai/agent/frameworks/dsh。
  *
  * 起子进程**之前**把 ds-bot 接好：bundle 链接进 profile + 写出厂策略与 Bot 修复。
- * 从 bypassEmbedProcess 抽出来，只为让那个文件守住 500 行上限，行为不变。
+ * 从 dshProcess 抽出来，只为让那个文件守住 500 行上限，行为不变。
  */
 
 import { join } from 'node:path'

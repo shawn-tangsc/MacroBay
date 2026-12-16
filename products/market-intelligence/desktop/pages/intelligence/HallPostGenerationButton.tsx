@@ -15,7 +15,7 @@ type PostGenerationResult = Readonly<{ ok: boolean; detail: string; seconds: num
 type PostGenerationBridge = Readonly<{ postGeneration: () => Promise<PostGenerationResult> }>
 
 const bridgeOf = (): PostGenerationBridge | undefined =>
-  (globalThis as unknown as { platform?: { bypassEmbed?: PostGenerationBridge } }).platform?.bypassEmbed
+  (globalThis as unknown as { platform?: { dsh?: PostGenerationBridge } }).platform?.dsh
 
 export function HallPostGenerationButton(props: Readonly<{ label: string }>): React.ReactElement {
   const [running, setRunning] = useState(false)

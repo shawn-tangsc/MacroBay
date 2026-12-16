@@ -68,7 +68,7 @@ export function registerDshRosterIpc(
   ipcMain: Pick<IpcMain, 'handle'>,
   api: DshRosterIpcApi
 ): void {
-  ipcMain.handle(IpcChannels.bypassRolesList, () => api.list())
-  ipcMain.handle(IpcChannels.bypassRolesApply, async () => await api.apply())
-  ipcMain.handle(IpcChannels.bypassRolesRebuildConfig, async () => await api.rebuildConfig())
+  ipcMain.handle(IpcChannels.dshRolesList, () => api.list())
+  ipcMain.handle(IpcChannels.dshRolesApply, async () => await api.apply())
+  ipcMain.handle(IpcChannels.dshRolesRebuildConfig, async () => await api.rebuildConfig())
 }

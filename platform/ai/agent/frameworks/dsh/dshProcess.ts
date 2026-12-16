@@ -14,7 +14,7 @@ import {
 } from './dshConfig'
 
 /**
- * Owner: platform/desktop/main/bypassEmbed。
+ * Owner: platform/desktop/main/dsh。
  *
  * 「旁路进程」的生命周期只有这一处：懒启动（第一次 attach 才起）、单实例、退出时收、崩了给具名原因。
  * 设计稿 §2.1 的四条硬约束在这里落地：
@@ -108,7 +108,7 @@ export function createDshProcess(input: {
   onStartupNoticeFailure?: (reason: string) => void
   /**
    * 团队形态（ds-bot）出厂预置开关。**默认关**：不开就与今天逐字相同。
-   * 打开后由 `ensureDsBotPresets` 写出厂策略行与花名册（见 bypassEmbedDsBot 的注释）。
+   * 打开后由 `ensureDsBotPresets` 写出厂策略行与花名册（见 dshDsBot 的注释）。
    */
   dsBotEnabled?: boolean
   /** 团队形态预置失败时的唯一出口（具名日志；页面不为它起不来）。 */

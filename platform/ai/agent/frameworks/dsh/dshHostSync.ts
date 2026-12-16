@@ -1,5 +1,5 @@
 /**
- * Owner: platform/desktop/main/bypassEmbed。
+ * Owner: platform/desktop/main/dsh。
  *
  * 嵌入的 DSH 宿主在 spawn 时只继承一次环境（代理 + DEEPSEEK_API_KEY），运行中不会重新读取。
  * 设置提交、供应商保存后，如果有效出口或模型凭据变了，就重启宿主让新的环境生效。

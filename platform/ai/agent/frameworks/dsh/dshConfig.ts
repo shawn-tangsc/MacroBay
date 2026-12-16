@@ -144,7 +144,7 @@ export function assertIsolatedHome(root: string, resolved: { home: string; dshHo
   }
 }
 
-export function bypassEmbedHomes(root: string): { home: string; dshHome: string } {
+export function dshHomes(root: string): { home: string; dshHome: string } {
   return { home: join(root, 'home'), dshHome: join(root, 'dsh-home') }
 }
 

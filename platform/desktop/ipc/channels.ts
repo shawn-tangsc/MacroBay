@@ -314,19 +314,19 @@ export const IpcChannels = {
    * 五条只服务这一页，且**不 attach 就不起进程**（「不点它 → 与今天完全一样」的可逆判据）。
    * 地址与一次性 token 只在主进程内存里，`status` 不回传 url。
    */
-  bypassEmbedAttach: 'platform:bypass-embed-attach',
-  bypassEmbedSetBounds: 'platform:bypass-embed-set-bounds',
-  bypassEmbedDetach: 'platform:bypass-embed-detach',
-  bypassEmbedRetry: 'platform:bypass-embed-retry',
-  bypassEmbedStatus: 'platform:bypass-embed-status',
-  bypassEmbedFocus: 'platform:bypass-embed-focus',
+  dshAttach: 'platform:dsh-attach',
+  dshSetBounds: 'platform:dsh-set-bounds',
+  dshDetach: 'platform:dsh-detach',
+  dshRetry: 'platform:dsh-retry',
+  dshStatus: 'platform:dsh-status',
+  dshFocus: 'platform:dsh-focus',
   /** 殿里「生成帖子」按钮：从新闻库捞一条素材，走群任务运行时让巳蛇那条线出一帖（2026-12-13）。 */
-  bypassEmbedPostGeneration: 'platform:bypass-embed-post-generation',
+  dshPostGeneration: 'platform:dsh-post-generation',
   /** 花名册（DSH 角色）：列出现状 / 预览重置代价 / 重置单只 / 应用清单差异。 */
-  bypassRolesList: 'platform:bypass-roles-list',
-  bypassRolesApply: 'platform:bypass-roles-apply',
+  dshRolesList: 'platform:dsh-roles-list',
+  dshRolesApply: 'platform:dsh-roles-apply',
   /** 用代码里的清单重写角色配置文件：不删 bot、不删会话（2026-12-11 用户要求的出路）。 */
-  bypassRolesRebuildConfig: 'platform:bypass-roles-rebuild-config',
+  dshRolesRebuildConfig: 'platform:dsh-roles-rebuild-config',
   /** 通用 product IPC 分发：payload 为 (productId, method, data?) */
   productIpcInvoke: 'platform:product-ipc-invoke',
   /** 通用 product IPC 事件：payload 为 { productId, event, data } */

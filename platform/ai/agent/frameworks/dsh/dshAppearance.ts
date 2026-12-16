@@ -117,7 +117,7 @@ export const DSH_BRAND_CSS = `
  *   role=progressbar）整条排除；判据是切回可见 300ms 内看得见它在转。
  * - **不靠「让它消失」省电**：不写 display / visibility / animation:none —— 那是让读者以为卡死。
  * - **先当实验**：压完量「可见空闲 60 秒 AI 视图 CPU」。掉不动就说明它贵在轮询/重渲染，
- *   这一段整段撤掉（删本常量 + `bypassEmbedHost` 里那一处拼接），不许叠第二套压法。
+ *   这一段整段撤掉（删本常量 + `dshHost` 里那一处拼接），不许叠第二套压法。
  */
 export const DSH_CALM_CSS = `
 /* 旁路：压掉对方页面的常驻动效（见 platform/ai/agent/frameworks/dsh/dshAppearance.ts） */

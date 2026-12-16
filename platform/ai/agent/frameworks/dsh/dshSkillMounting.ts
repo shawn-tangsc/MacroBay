@@ -1,5 +1,5 @@
 /**
- * Owner: platform/desktop/main/bypassEmbed。
+ * Owner: platform/desktop/main/dsh。
  *
  * 把角色技能真正挂到 Bot 上（2026-12-12 真机：青鳞说「技能不在，直接按 brief 成文」）。
  *

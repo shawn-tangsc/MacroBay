@@ -39,7 +39,7 @@ beforeEach(() => {
   resetOverlayOcclusionForTests()
   claimDshHost('tab')
   for (const fn of Object.values(bridge)) fn.mockClear()
-  Object.assign(window, { platform: { bypassEmbed: bridge } })
+  Object.assign(window, { platform: { dsh: bridge } })
   vi.stubGlobal('ResizeObserver', class { observe(): void {} disconnect(): void {} })
   // happy-dom 没有布局：所有矩形都是 0×0，那样就分不出「隐藏」和「真矩形」。
   // 给一个固定的 160×120，判据才落在「报的是 0 还是这个数」上。

@@ -262,7 +262,7 @@ function installPlatform(options: { upsertError?: Error } = {}) {
       },
       settings: { get: vi.fn(async () => ({ ...createDefaultAppSettings(), language: 'en-US' })) },
       modelProviders: { list, upsert },
-      bypassEmbed: {
+      dsh: {
         attach: vi.fn(async () => ({ status: 'starting' })),
         detach: vi.fn(async () => undefined),
         setBounds: vi.fn(async () => undefined),

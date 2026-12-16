@@ -11,7 +11,7 @@ import { DSH_PERF_PROBE_JS, DSH_PERF_PROBE_PREFIX } from '@platform/ai/agent/fra
 import type { DshProcess, DshState } from '@platform/ai/agent/frameworks/dsh/dshProcess'
 
 /**
- * Owner: platform/desktop/main/bypassEmbed。
+ * Owner: platform/desktop/main/dsh。
  *
  * 把 DSH 自己的 web 界面挂进主窗的一块矩形里。用 `WebContentsView` **不用 iframe**：
  * 它用 `SameSite=Strict` 的 HttpOnly cookie 鉴权，iframe 从观潮的源去嵌 127.0.0.1 属于跨站，
@@ -249,7 +249,7 @@ export function createDshHost(input: {
       if (previous !== null) void contents.removeInsertedCSS(previous).catch(() => undefined)
       void contents.insertCSS(overrideCss, { cssOrigin: 'user' }).then((key) => { brandCssKey = key }).catch(() => undefined)
     }
-    // 结构探针：样式命不中大是不报错的，探针把「菜单结构变了」变成一条日志（见 bypassEmbedMenu 头注）。
+    // 结构探针：样式命不中大是不报错的，探针把「菜单结构变了」变成一条日志（见 dshMenu 头注）。
     const injectProbe = (): void => {
       // 两份探针各管一套壳：旧壳看 signedOutMenu，新壳（ds-bot 团队形态）看 bt-*。
       for (const probe of [DSH_MENU_PROBE_JS, DSH_TEAM_PROBE_JS, DSH_BUILTIN_DELETE_GUARD_JS]) {
@@ -317,7 +317,7 @@ export function createDshHost(input: {
         })
       })
     }
-    // 计数器：只诊断。关着时一条都不注（默认关，见 bypassEmbedPerfProbe 头注的撤法）。
+    // 计数器：只诊断。关着时一条都不注（默认关，见 dshPerfProbe 头注的撤法）。
     const injectPerfProbe = (): void => {
       if (!perfProbe) return
       void view?.webContents.executeJavaScript(DSH_PERF_PROBE_JS).catch(() => undefined)
