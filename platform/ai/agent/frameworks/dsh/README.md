@@ -1,6 +1,7 @@
 # platform/ai/agent/frameworks/dsh/
 
-DSH（含其多 agent 团队形态）这一套框架的**适配层**。当前目录只有边界与骨架，代码随后分批搬入。
+DSH（含其多 agent 团队形态）这一套框架的**适配层**。代码已按能力分批搬入；对外能力声明见
+`dshCapabilities.ts`，产品与壳经 `../../capabilities/` 门面取用，不直接 import 本目录。
 
 三条边界（架构师 2026-12-16 定）：
 
