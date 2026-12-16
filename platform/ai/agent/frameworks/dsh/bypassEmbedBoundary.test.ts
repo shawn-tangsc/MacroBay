@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { clampRectToWindow, isUsableRect, toBypassEmbedStatus } from '@platform/desktop/main/bypassEmbed/bypassEmbedHost.ts'
+import { clampRectToWindow, isUsableRect, toBypassEmbedStatus } from '@platform/desktop/main/window/bypassEmbedHost'
 
 /**
  * 旁路页的三条边界，都能机械判：

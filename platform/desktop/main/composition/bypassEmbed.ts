@@ -4,7 +4,7 @@ import type { BrowserWindow, IpcMain } from 'electron'
 
 import { nativeTheme, session } from 'electron'
 
-import { clearLoopbackCookies, createBypassEmbedHost } from '../bypassEmbed/bypassEmbedHost'
+import { clearLoopbackCookies, createBypassEmbedHost } from '../window/bypassEmbedHost'
 import { createBypassEmbedThemeSync, type BypassEmbedThemeMode } from '@platform/ai/agent/frameworks/dsh/bypassEmbedAppearance'
 import { createBypassEmbedProcess } from '@platform/ai/agent/frameworks/dsh/bypassEmbedProcess'
 import { createHostSync } from '@platform/ai/agent/frameworks/dsh/bypassEmbedHostSync'

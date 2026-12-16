@@ -2,7 +2,7 @@ import type { BrowserWindow, IpcMain } from 'electron'
 
 import { IpcChannels } from '@platform/desktop/ipc/channels.ts'
 import { postGenerationRunner } from './bypassEmbedPostGenerationRunner.ts'
-import { clampRectToWindow, isUsableBoundsRect, isUsableRect, type BypassEmbedHost, type BypassEmbedRect } from '@platform/desktop/main/bypassEmbed/bypassEmbedHost.ts'
+import { clampRectToWindow, isUsableBoundsRect, isUsableRect, type BypassEmbedHost, type BypassEmbedRect } from '@platform/desktop/main/window/bypassEmbedHost'
 
 /**
  * Owner: platform/ai/agent/frameworks/dsh。
