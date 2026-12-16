@@ -18,17 +18,8 @@ import { createWebSearchCredentialStore } from '../../ai/web-search/runtime/WebS
 import { createWebSearchService } from '../../ai/web-search/runtime/WebSearchService'
 import { getPlatformFetch } from '../../network/platformFetch'
 import { installSocketTypeOfServiceGuard } from '../../network/socketTypeOfServiceGuard'
-import { createAgentPlatformRepositories } from '../../ai/agent-platform/repositories/createAgentPlatformRepositories'
-import { createAgentSqliteStoreWithOptions } from '../../ai/agent-platform/store/agentSqliteStore'
-import { createDefaultAgentPersistentState, mergeAgentStoreSeeds } from '../../ai/agent-platform/store/agentPersistentStore'
-import type {
-  SkillInstallFromDirectoryOptions,
-  SkillInstallFromZipOptions,
-  SkillInstallOptions,
-  SkillToggleOptions
-} from '../../ai/agent-platform/schemas/skillSchemas'
+import { mergeAgentStoreSeeds } from '../../ai/agent-platform/store/agentPersistentStore'
 import { syncBuiltinSkillsFromResource } from '../../ai/agent-platform/skills/builtinSkillSync'
-import { createSkillService } from '../../ai/agent-platform/skills/skillService'
 import type { ModelDefinition, ModelProviderInput, ProviderState, SafeModelProvider } from '../../ai/providers/modelProviderTypes'
 import { probeProviderProxyTarget, testModelProviderConnection } from '../../ai/providers/providerConnection'
 import { createInUseModelPatrolRuntime } from '../../ai/providers/inUseModelPatrolRuntime'
@@ -62,14 +53,7 @@ import {
   type BuiltinSeedLanguageVariant
 } from '../../ai/agent-platform/seeds'
 import type { ProductAgentSeedFactory } from '../../ai/agent-platform/seeds/mergeAgentSeeds'
-import type { AgentSessionMessageEntity } from '../../ai/agent-platform/schemas/sessionSchemas'
 import type { ProductAgentToolHandlerRegistration } from '../../ai/product-tools/productAgentToolBootstrapContracts'
-import {
-  ProductAgentToolRuntimeService,
-  buildProductAgentToolPackageEditorView,
-  upsertAgentProductToolPackageBinding
-} from '../../ai/agent-platform/productTools'
-import { createSqliteProductAgentToolTraceRepository } from '../../ai/agent-platform/productTools/createSqliteProductAgentToolTraceRepository'
 import type { AppLanguage, AppSettingsPatch, ModelDefaultsSettings, NetworkSettings } from '../../settings/schema/appSettings'
 import { createDefaultAppSettings, supportedLanguages } from '../../settings/schema/appSettings'
 import { createSettingsStore, type SettingsCommittedListener } from '../../settings/store/settingsStore'
