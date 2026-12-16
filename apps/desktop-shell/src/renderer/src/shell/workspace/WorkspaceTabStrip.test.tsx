@@ -74,7 +74,7 @@ function fixture() {
       workspace: { supportsDetached: true, allowMultipleInstances: true },
       load: async () => ({})
     }],
-    builtInPageLoaders: { bypass: async () => ({}), settings: async () => ({}) }
+    builtInPageLoaders: { home: async () => ({}), bypass: async () => ({}), settings: async () => ({}) }
   }).list()
   let request = 0
   const mutate = () => ({
@@ -451,9 +451,10 @@ describe('WorkspaceTabStrip：菜单动作（关闭其他/右侧/重开/空工�
     expect(ui.openTabs()).toEqual([])
     expect(ui.container.querySelector('[data-workspace-page-host="empty"]')).not.toBeNull()
     expect(ui.container.textContent).toContain(labels.tabEmptyTitle)
-    // 空工作区仍可打开全部注册菜单（内置 3 + 产品 1），不是被隐藏的菜单
+    // 空工作区仍可打开全部注册菜单（内置 4 + 产品 1），不是被隐藏的菜单
     await click(ui.container.querySelector<HTMLElement>('[data-tab-strip-open-page]'))
     expect(menuItems(ui.container).map((node) => node.textContent)).toEqual([
+      text.nav.home,
       text.nav.bypass,
       text.nav.settings,
       'Alpha page'

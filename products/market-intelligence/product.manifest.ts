@@ -54,7 +54,7 @@ export const marketIntelligenceProductManifest = {
         title: { 'zh-CN': '情报', 'en-US': 'Intelligence' },
         icon: 'radar',
         order: 10,
-        home: true,
+        // 首页由壳层内置页声明（用户 2026-12-15：首页进通用层），产品不再抢默认落点。
         module: './desktop/pages/intelligence'
       }
     ],

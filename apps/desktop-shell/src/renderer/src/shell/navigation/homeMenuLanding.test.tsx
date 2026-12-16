@@ -61,12 +61,11 @@ beforeEach(async () => {
   // 能力就绪是每个渲染进程一份的模块状态：每个用例都从干净模块图开始，绝不互相污染。
   vi.resetModules()
   // 重置之后再读生成注册表，保证与下面的 `await import('../AppShell')` 用同一套模块图。
-  const { productMenuEntries } = await import('@products/generated/shellRegistry')
+  const { builtInWorkspacePages } = await import('@platform/workspace/registry/builtInWorkspacePages')
   // 同一套图里取设置工厂：不要用文件顶部静态 import 的那份（见上面的说明）。
   ;({ createDefaultAppSettings: freshDefaultSettings } = await import('@platform/settings/schema/appSettings'))
-  declaredHomeKey = productMenuEntries
-    .map((entry) => entry as { routePath: string; home?: true })
-    .find((entry) => entry.home === true)?.routePath
+  // 首页由**内置页**声明（用户 2026-12-15：首页进通用层）；产品清单不再声明 home。
+  declaredHomeKey = builtInWorkspacePages.find((page) => page.home === true)?.menuKey
 })
 
 afterEach(async () => {
@@ -128,7 +127,7 @@ function mainContext(): unknown {
     status: 'ok',
     context: {
       windowInstanceId: MAIN_WINDOW_ID, hostEpoch: HOST_EPOCH, role: 'main', mounts: [], pendingTransfer: null,
-      layoutRevision: 1, pageIds: ['bypass', 'settings'],
+      layoutRevision: 1, pageIds: ['home', 'bypass', 'settings'],
       preferences: { language: 'en-US', theme: 'dark' }
     }
   }
@@ -165,7 +164,8 @@ function createSurface(input: { initial: TabsSnapshot; rejectCommands?: string }
       }
       // 应用后 Main 回的权威快照：这一页真的被打开（只换高亮的实现给不出这个快照）。
       snapshot = tabSnapshot(
-        { key: 'workspace-tab-landing', pageId: 'landing', menuKey: record.menuKey ?? '' },
+        // 内置页的 pageId 与 menuKey 同值（首页就是 'home'）；产品页才需要两套身份。
+        { key: 'workspace-tab-landing', pageId: record.menuKey ?? 'landing', menuKey: record.menuKey ?? '' },
         snapshot.layoutRevision + 1
       )
       return { status: 'applied', snapshot }
@@ -237,8 +237,9 @@ describe('默认首页接线（口径 A：只在没有历史时生效）', () =>
     }, { timeout: CONDITION_TIMEOUT_MS })
     expect(container?.querySelectorAll('[data-tab-item]').length).toBe(1)
     // 页签有了还不算「真的渲染」：路由到的页面组件必须真的被挂上（桩页面留了这个标记）。
+    // 内置首页的正文根节点（壳层自己的页面，没有任何产品词）。
     await vi.waitFor(() => {
-      expect(container?.querySelector('[data-test-page="stub"]')).not.toBeNull()
+      expect(container?.querySelector('.mbh-root')).not.toBeNull()
     }, { timeout: CONDITION_TIMEOUT_MS })
   })
 

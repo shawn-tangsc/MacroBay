@@ -10,9 +10,9 @@ import { WorkspaceRegistrationPolicy } from '../policies'
  *  - 内置页固定单实例、可分离、无绑定（§3.4）。
  */
 
-export type BuiltInWorkspacePageId = 'bypass' | 'settings'
+export type BuiltInWorkspacePageId = 'home' | 'bypass' | 'settings'
 /** 平台 shell 文案键：必须在 `platformText[language].nav` 下真实存在（shell 侧穷尽映射保证）。 */
-export type BuiltInWorkspacePageTitleKey = 'nav.bypass' | 'nav.settings'
+export type BuiltInWorkspacePageTitleKey = 'nav.home' | 'nav.bypass' | 'nav.settings'
 
 export type BuiltInWorkspacePage = WorkspacePageRegistration & {
   pageId: BuiltInWorkspacePageId
@@ -30,6 +30,24 @@ const noBinding = Object.freeze({
 })
 
 export const builtInWorkspacePages: readonly BuiltInWorkspacePage[] = Object.freeze([
+  /**
+   * 首页（总览）：壳层的**默认落点**（用户 2026-12-15 定「首页进通用层」）。
+   *
+   * 它是内置一级菜单里的默认页，所以由这里声明 `home: true`——产品侧不再声明任何首页；
+   * 产品此刻只贡献静态快照（标题、角色、座位、展示数字），壳只按数据渲染。
+   * 页面正文在 `apps/desktop-shell/.../shell/home/`，不 import 任何产品代码。
+   */
+  Object.freeze({
+    pageId: 'home' as const,
+    menuKey: 'home' as const,
+    titleKey: 'nav.home' as const,
+    icon: 'home',
+    module: 'platform.home',
+    home: true as const,
+    supportsDetached: true as const,
+    allowMultipleInstances: false as const,
+    binding: noBinding
+  }),
   /**
    * AI（直连）：嵌 DSH 自己的 web 界面（`docs-private/.../09-embed-dsh-web.md`）。
    * 它不是「观潮的第四种 AI」，而是一个**旁路入口**——所以模块 id 用 `platform.bypass`，

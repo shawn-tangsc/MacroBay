@@ -24,6 +24,62 @@ export type PlatformText = {
     data: string
     docs: string
     settings: string
+    /** 内置首页（总览页）的菜单名。 */
+    home: string
+  }
+  /**
+   * 内置首页（总览页）的壳层文案：只有「壳自己说的话」。
+   * 页头标题、角色名与身份、座位、用量、工作记录、终端行都来自产品侧静态快照（数据），
+   * 这里不许出现任何角色名/产品词——那是数据，不是壳的文案。
+   */
+  home: {
+    actions: {
+      /** 页头两个动作按钮；静态版语义不可用（disabled），视觉照设计稿。 */
+      analyze: string
+      generate: string
+    }
+    pills: {
+      demo: string
+      live: string
+    }
+    legend: {
+      skill: string
+      file: string
+      eval: string
+      packet: string
+    }
+    panels: {
+      roles: string
+      usage: string
+      /** 「角色与岗位 · 14」里的计数后缀，参数是总数。 */
+      rolesCount: string
+      /** 「共 N 条」里的计数后缀，参数是条数。 */
+      taskCount: string
+    }
+    status: {
+      active: string
+      busy: string
+      done: string
+      offline: string
+    }
+    /** 舞台左上/右上的动态读数；花括号里是参数，代码只填值、不拼句子。 */
+    hud: {
+      scan: string
+      camOrbit: string
+      camSpin: string
+      loop: string
+      tryCount: string
+    }
+    /** 终端行首的动词（设计稿原样大写）；正文仍来自静态快照。 */
+    terminal: {
+      handoff: string
+      recv: string
+      sent: string
+      kept: string
+      channel: string
+    }
+    /** 静态快照缺值时的占位符（不是「没有」，是「这一格还没有值」）。 */
+    placeholder: string
   }
   /** 小道童一卦（旁路页，菜单名见 `nav.bypass`）：加载文案、缺凭据那句、以及被看板抽屉占用时的占位与取回。 */
   bypass: {
@@ -1692,7 +1748,51 @@ export const platformText: Record<AppLanguage, PlatformText> = {
       bypass: '小道童一卦',
       data: '数据',
       docs: '文档',
-      settings: '设置'
+      settings: '设置',
+      home: '首页'
+    },
+    home: {
+      actions: {
+        analyze: '立即分析',
+        generate: '生成帖子'
+      },
+      pills: {
+        demo: '演示动画 · 非线上实时',
+        live: 'ACTIVE · 一直在动'
+      },
+      legend: {
+        skill: 'skill',
+        file: 'file',
+        eval: 'eval',
+        packet: 'packet'
+      },
+      panels: {
+        roles: '角色与岗位',
+        usage: '今日用量',
+        rolesCount: '· {count}',
+        taskCount: '{count} 条'
+      },
+      status: {
+        active: '进行中',
+        busy: '忙碌',
+        done: '已完成',
+        offline: '未启用'
+      },
+      hud: {
+        scan: 'scan · sweep {sweep} · packets {packets} · sats {sats}',
+        camOrbit: 'CAM az {az}° el 18.6° fov 38°',
+        camSpin: 'CAM spin {az}° · slow',
+        loop: 'loop',
+        tryCount: 'TRY #{n}'
+      },
+      terminal: {
+        handoff: 'HAND OFF',
+        recv: 'RECV',
+        sent: 'SENT',
+        kept: 'KEPT',
+        channel: 'CHANNEL'
+      },
+      placeholder: '—'
     },
     bypass: {
       loading: '正在启动它自己的界面…',
@@ -3170,7 +3270,51 @@ export const platformText: Record<AppLanguage, PlatformText> = {
       bypass: 'Xiao Daotong',
       data: 'Data',
       docs: 'Docs',
-      settings: 'Settings'
+      settings: 'Settings',
+      home: 'Home'
+    },
+    home: {
+      actions: {
+        analyze: 'Analyze now',
+        generate: 'Generate post'
+      },
+      pills: {
+        demo: 'Demo animation · not live',
+        live: 'ACTIVE · always moving'
+      },
+      legend: {
+        skill: 'skill',
+        file: 'file',
+        eval: 'eval',
+        packet: 'packet'
+      },
+      panels: {
+        roles: 'Roles & seats',
+        usage: 'Usage today',
+        rolesCount: '· {count}',
+        taskCount: '{count}'
+      },
+      status: {
+        active: 'Running',
+        busy: 'Busy',
+        done: 'Done',
+        offline: 'Disabled'
+      },
+      hud: {
+        scan: 'scan · sweep {sweep} · packets {packets} · sats {sats}',
+        camOrbit: 'CAM az {az}° el 18.6° fov 38°',
+        camSpin: 'CAM spin {az}° · slow',
+        loop: 'loop',
+        tryCount: 'TRY #{n}'
+      },
+      terminal: {
+        handoff: 'HAND OFF',
+        recv: 'RECV',
+        sent: 'SENT',
+        kept: 'KEPT',
+        channel: 'CHANNEL'
+      },
+      placeholder: '—'
     },
     bypass: {
       loading: 'Starting its own interface…',

@@ -148,5 +148,15 @@
     "injectedBy": "zodiacHallActorColors.ts:54（ringStyleVars()，挂在行/卡根节点上）",
     "file": "products/market-intelligence/desktop/pages/intelligence/zodiacHall/zodiacHallActorColors.ts",
     "reason": "未启用角色把环降饱和到 0.35，由 enabled 开关决定；与 --actor-ring-alpha 成对出现，拆到静态主题会丢掉半档。"
+  },
+  "--ps": {
+    "injectedBy": "homeScene.ts layout()",
+    "file": "apps/desktop-shell/src/renderer/src/shell/home/homeScene.ts",
+    "reason": "竖屏大窗的等比放大系数，按舞台实测尺寸算出来后写到 stage 上（设计稿同一个做法）；写成静态值会让 780×1200 以外的窗口按错档缩放。"
+  },
+  "--hovdy": {
+    "injectedBy": "homeScene.ts hoverLabelShift()",
+    "file": "apps/desktop-shell/src/renderer/src/shell/home/homeScene.ts",
+    "reason": "悬停时自己的标签要下移到放大后的头像下方，位移按头像实测高度与舞台底剩余空间逐次算出（设计稿同一个做法）；静态值会在不同窗口高度下压出舞台。"
   }
 }

@@ -125,7 +125,7 @@ describe('P2-05：内容区纵向约束链', () => {
 
   it('CSS 规则命中的 class 必须正是页面内容提供方渲染出来的 class（防止规则变死代码）', async () => {
     const provider = createWorkspacePageContentProvider({
-      mounts: { bypass: () => null, settings: () => null }
+      mounts: { home: () => null, bypass: () => null, settings: () => null }
     })
     const content = provider.render({ pageId: 'bypass', menuKey: 'bypass', language: 'zh-CN', active: true })
     expect(content).not.toBeNull()

@@ -1,0 +1,118 @@
+// @vitest-environment happy-dom
+/**
+ * 首页正文的**行为**判据：名字与状态来自快照、状态词来自文案表、两个动作语义不可用。
+ *
+ * 这些断言各有一个反向可能：
+ *  - 把角色名写死在组件里 → 换一份快照仍然出现旧名字，这条会红；
+ *  - 状态词拼在数据里 → 切到 en-US 不跟着变，这条会红；
+ *  - 动作按钮可点 → `disabled` 断言红。
+ */
+import { act, createElement } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+
+import { platformText } from '../../i18n/platformText'
+import { HomePage } from './HomePage'
+import type { HomeScreenSnapshot } from './homeScreen'
+
+let container: HTMLDivElement | undefined
+let root: Root | undefined
+
+beforeEach(() => {
+  container = document.createElement('div')
+  document.body.append(container)
+  root = createRoot(container)
+})
+
+afterEach(async () => {
+  if (root !== undefined) {
+    const current = root
+    root = undefined
+    await act(async () => {
+      current.unmount()
+    })
+  }
+  container = undefined
+  document.body.replaceChildren()
+})
+
+const SNAPSHOT: HomeScreenSnapshot = {
+  title: '总览',
+  titleAccent: '演示版面',
+  subtitle: 'topology · demo',
+  topologyTemplate: 'topology · hubs {hubs} · edges {edges}',
+  hud: { busLine: 'bus · demo', tagline: 'tagline · demo' },
+  terminalTitle: 'shell · demo',
+  terminalIntro: [{ tone: 'run', text: 'boot · demo' }],
+  duty: { label: '值守 · 演示', facts: ['今日 —', '最近 —', '失败 —'] },
+  usage: { title: '用量', meta: '演示 · 今日' },
+  roles: [
+    { id: 'alpha', kind: 'chief', name: '甲', roleTitle: '调度', status: 'active', accent: '#3dfff0', ordinal: '01' },
+    { id: 'beta', kind: 'member', name: '乙', roleTitle: '观察', status: 'offline', accent: '#8b6bff' }
+  ],
+  tasks: [
+    {
+      id: 't1',
+      day: '2026-12-16',
+      actorName: '甲 · 调度',
+      actorId: 'alpha',
+      job: '派工',
+      time: '09:05',
+      badge: '已完成',
+      title: '示例任务',
+      note: '示例说明'
+    }
+  ],
+  flows: [{ kind: 'dispatch', from: 'alpha', to: 'beta', label: '派工', title: '示例派工' }]
+}
+
+async function render(language: 'zh-CN' | 'en-US'): Promise<string> {
+  await act(async () => {
+    root?.render(createElement(HomePage, { language, screen: SNAPSHOT }))
+  })
+  return container?.textContent ?? ''
+}
+
+describe('HomePage', () => {
+  it('名字、身份、记录都按快照渲染（组件里没有第二份）', async () => {
+    const text = await render('zh-CN')
+    expect(text).toContain('总览')
+    expect(text).toContain('演示版面')
+    expect(text).toContain('甲')
+    expect(text).toContain('观察')
+    expect(text).toContain('甲 · 调度')
+    expect(text).toContain('示例任务')
+    // 角色计数来自快照长度：2 个角色。
+    expect(text).toContain(`${platformText['zh-CN'].home.panels.roles} ${platformText['zh-CN'].home.panels.rolesCount.replace('{count}', '2')}`)
+  })
+
+  it('状态词来自文案表：同一条数据切语言后跟着变（不是数据里写死的）', async () => {
+    const zh = await render('zh-CN')
+    expect(zh).toContain(platformText['zh-CN'].home.status.active)
+    expect(zh).toContain(platformText['zh-CN'].home.status.offline)
+
+    const en = await render('en-US')
+    expect(en).toContain(platformText['en-US'].home.status.active)
+    expect(en).toContain(platformText['en-US'].home.status.offline)
+    expect(en).not.toContain(platformText['zh-CN'].home.status.active)
+  })
+
+  it('两个动作照图保留但语义不可用（disabled，没有假点击）', async () => {
+    await render('zh-CN')
+    const buttons = [...(container?.querySelectorAll<HTMLButtonElement>('button.mbh-btn') ?? [])]
+    expect(buttons).toHaveLength(2)
+    for (const button of buttons) {
+      expect(button.disabled).toBe(true)
+    }
+    expect(buttons.map((button) => button.textContent)).toEqual([
+      platformText['zh-CN'].home.actions.analyze,
+      platformText['zh-CN'].home.actions.generate
+    ])
+  })
+
+  it('演示标记照图保留（它说的是这一屏是演示，不是线上实时）', async () => {
+    await render('zh-CN')
+    expect(container?.querySelector('.mbh-pill.is-demo')?.textContent).toBe(platformText['zh-CN'].home.pills.demo)
+    expect(container?.querySelector('.mbh-pill.is-live')?.textContent).toBe(platformText['zh-CN'].home.pills.live)
+  })
+})

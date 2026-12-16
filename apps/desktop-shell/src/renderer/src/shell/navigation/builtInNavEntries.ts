@@ -34,6 +34,7 @@ export interface BuiltInNavItem {
 function builtInPageLabels(language: AppLanguage): Record<BuiltInWorkspacePageTitleKey, string> {
   const t = platformText[language]
   return {
+    'nav.home': t.nav.home,
     'nav.bypass': t.nav.bypass,
     'nav.settings': t.nav.settings
   }
@@ -55,7 +56,7 @@ export function createBuiltInNavItems(language: AppLanguage): BuiltInNavItem[] {
 }
 
 export function isBuiltInNavItemId(value: string): value is BuiltInNavItemId {
-  return value === 'bypass' || value === 'settings'
+  return value === 'home' || value === 'bypass' || value === 'settings'
 }
 
 export type BuiltInSettingsPanelId =

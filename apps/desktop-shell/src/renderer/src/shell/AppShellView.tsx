@@ -12,6 +12,7 @@ import type { GeneratedProductMenuEntry, GeneratedProductSettingsEntry } from '@
 import type { PlatformText } from '../i18n/platformText'
 import type { BuiltInPageMounts, createBuiltInPageAdapters } from './workspace/builtInPageAdapters'
 import { DshPage } from './dsh/DshPage'
+import { HomePage } from './home/HomePage'
 import { ShellPageIcon } from './navigation/ShellPageIcon'
 import { DshDrawerHost } from './dsh/DshDrawerHost'
 import type { ShellWorkspacePage } from './navigation/workspacePageRegistry'
@@ -207,6 +208,7 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
       return (
         <>
           {builtInPages.render(activeNavKey, {
+            home: () => <HomePage language={settings.language} />,
             bypass: () => <DshPage language={settings.language} />,
             settings: () => renderSettings()
           })}
@@ -235,6 +237,7 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
    */
   const pageMountsRef = useRef<BuiltInPageMounts | null>(null)
   pageMountsRef.current = {
+    home: () => <HomePage language={settings.language} />,
     bypass: () => <DshPage language={settings.language} />,
     settings: () => renderSettings()
   }
@@ -246,6 +249,7 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
   const pageContentProvider = useMemo(
     () => createWorkspacePageContentProvider({
       mounts: {
+        home: () => pageMountsRef.current?.home() ?? null,
         bypass: () => pageMountsRef.current?.bypass() ?? null,
         settings: () => pageMountsRef.current?.settings() ?? null
       }
