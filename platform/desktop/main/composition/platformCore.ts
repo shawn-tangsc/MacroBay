@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { app, safeStorage, shell } from 'electron'
+import { app, safeStorage, screen, shell } from 'electron'
 import { join } from 'node:path'
 
 import { createElectronSecretVault } from '../../../secrets'
@@ -11,9 +11,13 @@ import { createStartupQuietWindow } from '../../../jobs/runtime/startupQuietWind
 import { startWorkResultFallback } from './dshWorkFallback'
 import { migrateLegacyDshUserData } from './dshUserDataMigration'
 import { startMainEventLoopProbe } from '../mainEventLoopLag'
+import type { AgentWindowPlacement } from '../../../settings/schema/appSettings'
+import type { SettingsStore } from '../../../settings/store/settingsStore'
+import type { AgentWindowWorkArea } from '../window/agentWindowState'
 
 let platformLogRef: AppLog | null = null
 let openExternalRef: { open: (url: string, source?: string) => Promise<void> } | null = null
+let settingsStoreRef: SettingsStore | null = null
 
 /** 取平台日志（由 createPlatformCore 装配时登记）：旁路等切片留具名日志，不各自再开写入器。 */
 export function getPlatformLog(): AppLog {
@@ -24,6 +28,35 @@ export function getPlatformLog(): AppLog {
 /** Agent 独立窗口的外链出口：与主窗同一个带闸门的实例（由 createPlatformCore 装配时登记）。 */
 export function openExternalFromAgentWindow(url: string): void {
   void openExternalRef?.open(url, 'agent-window')
+}
+
+/** 读独立 Agent 窗口上次保存的位置尺寸（还没存过返回 null）。 */
+export async function loadAgentWindowPlacement(): Promise<AgentWindowPlacement | null> {
+  if (settingsStoreRef === null) return null
+  const settings = await settingsStoreRef.readStartup()
+  return settings.agentWindow.placement
+}
+
+/** 写独立 Agent 窗口的位置尺寸：失败只记日志，不影响窗口本身。 */
+export function saveAgentWindowPlacement(placement: AgentWindowPlacement): void {
+  if (settingsStoreRef === null) return
+  void settingsStoreRef.update({ agentWindow: { placement } }).catch((error) => {
+    try {
+      getPlatformLog().log('warn', 'agent-window.placement-save-failed', {
+        reason: error instanceof Error ? error.message : String(error)
+      })
+    } catch {
+      /* 日志口不可用也不影响窗口 */
+    }
+  })
+}
+
+/** 当前所有显示器的工作区与主屏工作区（恢复位置时做越界夹取）。 */
+export function readAgentWindowWorkAreas(): { workAreas: AgentWindowWorkArea[]; primary: AgentWindowWorkArea } {
+  return {
+    workAreas: screen.getAllDisplays().map((display) => display.workArea),
+    primary: screen.getPrimaryDisplay().workArea
+  }
 }
 import { registerBootMarkSink } from '../../window/bootMarks'
 import { markRendererFirstFrame, isRendererFirstFrameMessage } from '../../window/rendererFirstFrame'
@@ -120,6 +153,7 @@ const settingsStore = createSettingsStore(
     }
   }
 )
+settingsStoreRef = settingsStore
 /** 主进程唯一的「读者时区」来源；任务排期、免打扰、日报调度、分析展示都从这里取。 */
 const shellTimeZone = createShellTimeZoneProvider({ settings: settingsStore })
 const providerSecretVault = createElectronSecretVault({

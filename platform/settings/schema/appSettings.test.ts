@@ -47,3 +47,31 @@ describe('time zone preference', () => {
     expect(isTimeZoneSetting(fallbackTimeZone)).toBe(true)
   })
 })
+
+describe('agent window placement settings', () => {
+  it('defaults to no saved placement', () => {
+    expect(createDefaultAppSettings().agentWindow).toEqual({ placement: null })
+  })
+
+  it('keeps a valid placement and falls back to null for a broken one', () => {
+    const stored = {
+      ...createDefaultAppSettings(),
+      agentWindow: { placement: { x: 10.4, y: 20.6, width: 1000, height: 700, maximized: true } }
+    }
+    expect(normalizeAppSettings(stored).agentWindow).toEqual({
+      placement: { x: 10, y: 21, width: 1000, height: 700, maximized: true }
+    })
+    for (const broken of [
+      null,
+      {},
+      { placement: 'x' },
+      { placement: { x: 0, y: 0, width: 0, height: 700, maximized: false } },
+      { placement: { x: Infinity, y: 0, width: 1000, height: 700, maximized: false } },
+      { placement: { x: '0', y: 0, width: 1000, height: 700, maximized: false } }
+    ]) {
+      expect(normalizeAppSettings({ ...createDefaultAppSettings(), agentWindow: broken }).agentWindow).toEqual({
+        placement: null
+      })
+    }
+  })
+})

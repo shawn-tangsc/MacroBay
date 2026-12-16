@@ -7,6 +7,14 @@
  * 应用退出才 dispose 窗口，子进程退出归 composition。
  */
 
+import type { AgentWindowPlacement } from '../../../settings/schema/appSettings'
+import {
+  AGENT_WINDOW_SAVE_DEBOUNCE_MS,
+  resolveAgentWindowPlacement,
+  type AgentWindowBounds,
+  type AgentWindowWorkArea
+} from './agentWindowState'
+
 export type AgentWindowProcessState = Readonly<{
   status: 'idle' | 'starting' | 'ready' | 'failed'
   url?: string
@@ -30,6 +38,10 @@ export type AgentWindowLike = Readonly<{
   focus: () => void
   restore?: () => void
   isMinimized?: () => boolean
+  getBounds?: () => AgentWindowBounds
+  getNormalBounds?: () => AgentWindowBounds
+  isMaximized?: () => boolean
+  maximize?: () => void
   destroy: () => void
   isDestroyed: () => boolean
   once: (event: string, listener: (...args: never[]) => void) => unknown
@@ -41,6 +53,8 @@ export type AgentWindowControllerDeps = Readonly<{
     title: string
     partition: string
     isAllowedUrl: (url: string) => boolean
+    bounds?: Partial<AgentWindowBounds> & Pick<AgentWindowBounds, 'width' | 'height'>
+    maximized?: boolean
   }>) => AgentWindowLike
   getTitle: () => string
   getPartition: () => string
@@ -50,6 +64,12 @@ export type AgentWindowControllerDeps = Readonly<{
   getModelReady?: () => Promise<boolean>
   clearLoopbackCookies?: (contents: AgentWindowContentsLike) => Promise<number>
   decorate?: (contents: AgentWindowContentsLike) => void
+  /** 上次关闭时的位置尺寸（读不到按没存过处理）。 */
+  loadPlacement?: () => AgentWindowPlacement | null | Promise<AgentWindowPlacement | null>
+  /** 位置尺寸变化去抖后写回；缺省不记忆。 */
+  savePlacement?: (placement: AgentWindowPlacement) => void
+  /** 当前所有屏的工作区与主屏（来自 electron screen）；缺省时不做越界夹取。 */
+  workAreas?: () => { workAreas: readonly AgentWindowWorkArea[]; primary: AgentWindowWorkArea }
   log?: (event: string, fields?: Record<string, unknown>) => void
 }>
 
@@ -82,6 +102,74 @@ export function createAgentWindowController(deps: AgentWindowControllerDeps): Ag
   let disposing = false
   let lastError: string | null = null
   let allowedPort: number | null = null
+  let placementTimer: ReturnType<typeof setTimeout> | null = null
+  let placementWindow: AgentWindowLike | null = null
+
+  const clearPlacementTimer = (): void => {
+    if (placementTimer !== null) {
+      clearTimeout(placementTimer)
+      placementTimer = null
+    }
+  }
+
+  const samplePlacement = (win: AgentWindowLike): AgentWindowPlacement | null => {
+    try {
+      const maximized = win.isMaximized?.() === true
+      const bounds = (maximized ? win.getNormalBounds?.() : undefined) ?? win.getBounds?.()
+      if (bounds === undefined) return null
+      if (![bounds.x, bounds.y, bounds.width, bounds.height].every(Number.isFinite)) return null
+      if (bounds.width <= 0 || bounds.height <= 0) return null
+      return {
+        x: Math.round(bounds.x),
+        y: Math.round(bounds.y),
+        width: Math.round(bounds.width),
+        height: Math.round(bounds.height),
+        maximized
+      }
+    } catch {
+      return null
+    }
+  }
+
+  const flushPlacement = (): void => {
+    clearPlacementTimer()
+    const win = placementWindow
+    placementWindow = null
+    if (win === null || win.isDestroyed() || deps.savePlacement === undefined) return
+    const placement = samplePlacement(win)
+    if (placement === null) return
+    try {
+      deps.savePlacement(placement)
+    } catch {
+      /* 记位置失败不影响窗口本身 */
+    }
+  }
+
+  const schedulePlacementSave = (win: AgentWindowLike): void => {
+    if (deps.savePlacement === undefined) return
+    placementWindow = win
+    clearPlacementTimer()
+    placementTimer = setTimeout(flushPlacement, AGENT_WINDOW_SAVE_DEBOUNCE_MS)
+  }
+
+  const resolvePlacement = async (): Promise<{ bounds?: AgentWindowBounds; maximized: boolean }> => {
+    let saved: AgentWindowPlacement | null = null
+    try {
+      saved = (await deps.loadPlacement?.()) ?? null
+    } catch {
+      saved = null
+    }
+    const areas = deps.workAreas?.()
+    if (areas !== undefined) {
+      const resolved = resolveAgentWindowPlacement(saved, areas.workAreas, areas.primary)
+      return { bounds: resolved.bounds, maximized: resolved.maximized }
+    }
+    if (saved === null) return { maximized: false }
+    return {
+      bounds: { x: saved.x, y: saved.y, width: saved.width, height: saved.height },
+      maximized: saved.maximized
+    }
+  }
 
   const isAllowedUrl = (url: string): boolean => {
     if (allowedPort === null) return false
@@ -101,7 +189,10 @@ export function createAgentWindowController(deps: AgentWindowControllerDeps): Ag
   const disposeWindow = (): void => {
     const current = window
     window = null
-    if (current !== null && !current.isDestroyed()) current.destroy()
+    if (current !== null && !current.isDestroyed()) {
+      if (placementWindow === current) flushPlacement()
+      current.destroy()
+    }
   }
 
   const loadInto = async (win: AgentWindowLike, state: AgentWindowProcessState): Promise<AgentWindowStatus> => {
@@ -119,17 +210,32 @@ export function createAgentWindowController(deps: AgentWindowControllerDeps): Ag
     allowRestartOnce: boolean
   ): Promise<AgentWindowStatus> => {
     allowedPort = portOf(state) ?? null
+    const placement = await resolvePlacement()
     const win = deps.createWindow({
       title: deps.getTitle(),
       partition: deps.getPartition(),
-      isAllowedUrl
+      isAllowedUrl,
+      ...(placement.bounds === undefined ? {} : { bounds: placement.bounds }),
+      maximized: placement.maximized
     })
     window = win
     win.on('closed', () => {
       if (window === win) window = null
+      if (placementWindow === win) {
+        clearPlacementTimer()
+        placementWindow = null
+      }
+    })
+    win.on('move', () => schedulePlacementSave(win))
+    win.on('moved', () => schedulePlacementSave(win))
+    win.on('resize', () => schedulePlacementSave(win))
+    win.on('resized', () => schedulePlacementSave(win))
+    win.on('close', () => {
+      if (placementWindow === win) flushPlacement()
     })
     win.once('ready-to-show', () => {
       if (window !== win || win.isDestroyed()) return
+      if (placement.maximized) win.maximize?.()
       win.show()
       win.focus()
     })

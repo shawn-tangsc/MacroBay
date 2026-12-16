@@ -1,0 +1,80 @@
+import { describe, expect, it } from 'vitest'
+
+import { resolveAgentWindowPlacement } from './agentWindowState'
+
+const primary = { x: 0, y: 0, width: 1440, height: 900 }
+
+describe('独立 Agent 窗口的位置尺寸恢复', () => {
+  it('没存过：默认尺寸在主屏工作区居中', () => {
+    const resolved = resolveAgentWindowPlacement(null, [primary], primary)
+    expect(resolved).toEqual({
+      bounds: { x: 130, y: 44, width: 1180, height: 812 },
+      maximized: false
+    })
+  })
+
+  it('存过的合法位置原样恢复', () => {
+    const saved = { x: 200, y: 100, width: 1000, height: 700, maximized: false }
+    expect(resolveAgentWindowPlacement(saved, [primary], primary)).toEqual({
+      bounds: { x: 200, y: 100, width: 1000, height: 700 },
+      maximized: false
+    })
+  })
+
+  it('部分越界：尺寸不超过工作区、位置夹回工作区', () => {
+    const saved = { x: 1200, y: 500, width: 1000, height: 700, maximized: false }
+    expect(resolveAgentWindowPlacement(saved, [primary], primary)).toEqual({
+      bounds: { x: 440, y: 200, width: 1000, height: 700 },
+      maximized: false
+    })
+  })
+
+  it('完全越界（旧副屏被拔掉）：放弃原坐标，按原尺寸在主屏居中', () => {
+    const saved = { x: 5000, y: 5000, width: 1000, height: 700, maximized: true }
+    expect(resolveAgentWindowPlacement(saved, [primary], primary)).toEqual({
+      bounds: { x: 220, y: 100, width: 1000, height: 700 },
+      maximized: true
+    })
+  })
+
+  it('多屏：回到保存矩形所在的那块屏，不强行挪回主屏', () => {
+    const secondary = { x: 1440, y: 0, width: 1920, height: 1080 }
+    const saved = { x: 2000, y: 200, width: 1000, height: 700, maximized: false }
+    expect(resolveAgentWindowPlacement(saved, [primary, secondary], primary)).toEqual({
+      bounds: { x: 2000, y: 200, width: 1000, height: 700 },
+      maximized: false
+    })
+  })
+
+  it('保存尺寸小于最小尺寸时回到最小尺寸；大于工作区时夹到工作区', () => {
+    const savedSmall = { x: 100, y: 100, width: 500, height: 400, maximized: false }
+    expect(resolveAgentWindowPlacement(savedSmall, [primary], primary).bounds).toMatchObject({
+      width: 900,
+      height: 600
+    })
+    const savedHuge = { x: 0, y: 0, width: 4000, height: 3000, maximized: false }
+    expect(resolveAgentWindowPlacement(savedHuge, [primary], primary).bounds).toMatchObject({
+      x: 0,
+      y: 0,
+      width: 1440,
+      height: 900
+    })
+  })
+
+  it('工作区比最小尺寸还小：不产生负坐标，尺寸收到工作区', () => {
+    const tiny = { x: 10, y: 20, width: 700, height: 500 }
+    expect(resolveAgentWindowPlacement(null, [tiny], tiny).bounds).toEqual({
+      x: 10,
+      y: 20,
+      width: 700,
+      height: 500
+    })
+    const saved = { x: 9999, y: 9999, width: 1180, height: 812, maximized: false }
+    expect(resolveAgentWindowPlacement(saved, [tiny], tiny).bounds).toEqual({
+      x: 10,
+      y: 20,
+      width: 700,
+      height: 500
+    })
+  })
+})

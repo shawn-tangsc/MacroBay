@@ -6,6 +6,7 @@ import {
   isAppLanguage,
   isTimeZoneSetting,
   isThemeMode,
+  normalizeAgentWindowSettings,
   normalizeAgentSettings,
   normalizeAssistantPlatformSettings,
   normalizeModelDefaultsSettings,
@@ -120,7 +121,11 @@ export function updateAppSettings(
     webSearch:
       patch.webSearch === undefined ? current.webSearch : normalizeWebSearchSettings(patch.webSearch, current.webSearch),
     updates:
-      patch.updates === undefined ? current.updates : normalizeUpdateSettings(patch.updates, current.updates)
+      patch.updates === undefined ? current.updates : normalizeUpdateSettings(patch.updates, current.updates),
+    agentWindow:
+      patch.agentWindow === undefined
+        ? current.agentWindow
+        : normalizeAgentWindowSettings(patch.agentWindow, current.agentWindow)
   }
 }
 

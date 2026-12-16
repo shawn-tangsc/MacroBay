@@ -1,13 +1,19 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { createAgentWindowController, type AgentWindowContentsLike, type AgentWindowLike, type AgentWindowProcessState } from './agentWindowController'
+import type { AgentWindowPlacement } from '../../../settings/schema/appSettings'
+import type { AgentWindowWorkArea } from './agentWindowState'
 
 type FakeWindow = AgentWindowLike & {
   focusCalls: number
   showCalls: number
   destroyCalls: number
+  maximizeCalls: number
   closed: boolean
+  bounds: { x: number; y: number; width: number; height: number }
+  maximized: boolean
   emit: (event: string) => void
+  emitOnce: (event: string) => void
 }
 
 function fakeWindow(loadURL: (url: string) => Promise<void>): FakeWindow {
@@ -17,7 +23,10 @@ function fakeWindow(loadURL: (url: string) => Promise<void>): FakeWindow {
     focusCalls: 0,
     showCalls: 0,
     destroyCalls: 0,
+    maximizeCalls: 0,
     closed: false,
+    bounds: { x: 100, y: 100, width: 1180, height: 812 },
+    maximized: false,
     webContents: {
       loadURL,
       on: () => undefined
@@ -26,6 +35,10 @@ function fakeWindow(loadURL: (url: string) => Promise<void>): FakeWindow {
     focus: () => { win.focusCalls += 1 },
     restore: () => undefined,
     isMinimized: () => false,
+    getBounds: () => win.bounds,
+    getNormalBounds: () => win.bounds,
+    isMaximized: () => win.maximized,
+    maximize: () => { win.maximizeCalls += 1; win.maximized = true },
     destroy: () => { win.destroyCalls += 1; win.closed = true },
     isDestroyed: () => win.closed,
     once: (event, listener) => {
@@ -38,6 +51,9 @@ function fakeWindow(loadURL: (url: string) => Promise<void>): FakeWindow {
     },
     emit: (event) => {
       for (const listener of listeners.get(event) ?? []) listener()
+    },
+    emitOnce: (event) => {
+      for (const listener of onceListeners.get(event) ?? []) listener()
     }
   }
   return win
@@ -49,6 +65,9 @@ function setup(overrides: {
   restart?: () => Promise<AgentWindowProcessState>
   load?: (url: string) => Promise<void>
   modelReady?: boolean
+  loadPlacement?: AgentWindowPlacement | null
+  savePlacement?: (placement: AgentWindowPlacement) => void
+  workAreas?: { workAreas: readonly AgentWindowWorkArea[]; primary: AgentWindowWorkArea }
 } = {}) {
   const windows: FakeWindow[] = []
   const createdInputs: Array<Parameters<Parameters<typeof createAgentWindowController>[0]['createWindow']>[0]> = []
@@ -69,6 +88,9 @@ function setup(overrides: {
     startProcess,
     restartProcess,
     getModelReady: async () => overrides.modelReady ?? true,
+    ...('loadPlacement' in overrides ? { loadPlacement: async () => overrides.loadPlacement ?? null } : {}),
+    ...(overrides.savePlacement === undefined ? {} : { savePlacement: overrides.savePlacement }),
+    ...(overrides.workAreas === undefined ? {} : { workAreas: () => overrides.workAreas! }),
     log: () => undefined
   })
   return { controller, windows, createdInputs, startProcess, restartProcess, setState: (next: AgentWindowProcessState) => { state = next } }
@@ -129,5 +151,49 @@ describe('agentWindowController 单实例与生命周期', () => {
     expect(f.restartProcess).toHaveBeenCalledTimes(1)
     f.controller.dispose()
     await expect(f.controller.open()).resolves.toMatchObject({ status: 'failed', reason: 'app-quitting' })
+  })
+})
+
+describe('agentWindowController 位置尺寸记忆', () => {
+  it('恢复上次位置：越界坐标夹回工作区，最大化在就绪后还原', async () => {
+    const primary = { x: 0, y: 0, width: 1440, height: 900 }
+    const f = setup({
+      loadPlacement: { x: 1200, y: 500, width: 1000, height: 700, maximized: true },
+      workAreas: { workAreas: [primary], primary }
+    })
+    await f.controller.open()
+    expect(f.createdInputs[0]!.bounds).toEqual({ x: 440, y: 200, width: 1000, height: 700 })
+    expect(f.createdInputs[0]!.maximized).toBe(true)
+    f.windows[0]!.emitOnce('ready-to-show')
+    expect(f.windows[0]!.maximizeCalls).toBe(1)
+    expect(f.windows[0]!.showCalls).toBe(1)
+  })
+
+  it('move/resize 去抖 500ms 写回；关窗前没落盘的立即写回（最大化时用普通尺寸）', async () => {
+    vi.useFakeTimers()
+    try {
+      const savePlacement = vi.fn()
+      const f = setup({ savePlacement })
+      await f.controller.open()
+      const win = f.windows[0]!
+      win.bounds = { x: 10, y: 20, width: 1000, height: 700 }
+      win.emit('resize')
+      win.bounds = { x: 30, y: 40, width: 1100, height: 720 }
+      win.emit('move')
+      expect(savePlacement).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(499)
+      expect(savePlacement).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(1)
+      expect(savePlacement).toHaveBeenCalledTimes(1)
+      expect(savePlacement).toHaveBeenCalledWith({ x: 30, y: 40, width: 1100, height: 720, maximized: false })
+
+      win.bounds = { x: 50, y: 60, width: 1000, height: 700 }
+      win.maximized = true
+      win.emit('resize')
+      win.emit('close')
+      expect(savePlacement).toHaveBeenLastCalledWith({ x: 50, y: 60, width: 1000, height: 700, maximized: true })
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

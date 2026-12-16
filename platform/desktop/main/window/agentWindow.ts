@@ -1,6 +1,13 @@
 import { BrowserWindow, nativeTheme } from 'electron'
 
 import { resolveWindowBackgroundColor } from '@platform/ui/theme/windowTheme'
+import {
+  AGENT_WINDOW_DEFAULT_HEIGHT,
+  AGENT_WINDOW_DEFAULT_WIDTH,
+  AGENT_WINDOW_MIN_HEIGHT,
+  AGENT_WINDOW_MIN_WIDTH,
+  type AgentWindowBounds
+} from './agentWindowState'
 
 export type AgentWindowCreateInput = Readonly<{
   title: string
@@ -9,6 +16,10 @@ export type AgentWindowCreateInput = Readonly<{
   isAllowedUrl: (url: string) => boolean
   /** 外链出口（只对 http(s) 生效）：缺省时外链只被拦下，不打开任何东西。 */
   openExternal?: (url: string) => void
+  /** 上次的位置尺寸（缺省用默认尺寸）；x/y 缺省时由系统摆放。 */
+  bounds?: Partial<AgentWindowBounds> & Pick<AgentWindowBounds, 'width' | 'height'>
+  /** 上次关闭时是最大化：窗口就绪后再最大化。 */
+  maximized?: boolean
 }>
 
 export type AgentWindowNavigationContents = Readonly<{
@@ -54,10 +65,12 @@ export function wireAgentWindowNavigation(
 export function createAgentWindow(input: AgentWindowCreateInput): BrowserWindow {
   const window = new BrowserWindow({
     show: false,
-    width: 1180,
-    height: 812,
-    minWidth: 900,
-    minHeight: 600,
+    width: Math.round(input.bounds?.width ?? AGENT_WINDOW_DEFAULT_WIDTH),
+    height: Math.round(input.bounds?.height ?? AGENT_WINDOW_DEFAULT_HEIGHT),
+    ...(input.bounds?.x === undefined ? {} : { x: Math.round(input.bounds.x) }),
+    ...(input.bounds?.y === undefined ? {} : { y: Math.round(input.bounds.y) }),
+    minWidth: AGENT_WINDOW_MIN_WIDTH,
+    minHeight: AGENT_WINDOW_MIN_HEIGHT,
     backgroundColor: resolveWindowBackgroundColor(nativeTheme.shouldUseDarkColors),
     title: input.title,
     autoHideMenuBar: true,

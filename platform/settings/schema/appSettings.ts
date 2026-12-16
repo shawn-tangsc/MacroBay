@@ -124,6 +124,47 @@ export function createDefaultUpdateSettings(): UpdateSettings {
   return { checkEnabled: true }
 }
 
+/**
+ * 独立 Agent 窗口上次关闭时的位置与尺寸（方案 §3.2）。
+ * `placement` 为 `null` 表示还没记过：打开时用默认尺寸并由系统摆放。
+ */
+export type AgentWindowPlacement = {
+  x: number
+  y: number
+  width: number
+  height: number
+  maximized: boolean
+}
+
+export type AgentWindowSettings = {
+  placement: AgentWindowPlacement | null
+}
+
+export function createDefaultAgentWindowSettings(): AgentWindowSettings {
+  return { placement: null }
+}
+
+export function normalizeAgentWindowSettings(
+  value: unknown,
+  defaults: AgentWindowSettings = createDefaultAgentWindowSettings()
+): AgentWindowSettings {
+  if (!value || typeof value !== 'object') return defaults
+  const candidate = value as { placement?: unknown }
+  const placement = candidate.placement
+  if (!placement || typeof placement !== 'object') return { placement: null }
+  const p = placement as Record<string, unknown>
+  const finite = (v: unknown): number | null =>
+    typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : null
+  const x = finite(p.x)
+  const y = finite(p.y)
+  const width = finite(p.width)
+  const height = finite(p.height)
+  if (x === null || y === null || width === null || height === null || width <= 0 || height <= 0) {
+    return { placement: null }
+  }
+  return { placement: { x, y, width, height, maximized: p.maximized === true } }
+}
+
 export type AppSettings = {
   language: AppLanguage
   themeMode: ThemeMode
@@ -147,6 +188,7 @@ export type AppSettings = {
   observability: ObservabilitySettings
   webSearch: PlatformWebSearchSettings
   updates: UpdateSettings
+  agentWindow: AgentWindowSettings
 }
 
 export type AppSettingsPatch = Partial<Record<keyof AppSettings, unknown>>
@@ -211,7 +253,8 @@ export function createDefaultAppSettings(): AppSettings {
     notifications: createDefaultNotificationRuntimeSettings(),
     observability: createDefaultAgentObservabilitySettings(),
     webSearch: createDefaultWebSearchSettings(),
-    updates: createDefaultUpdateSettings()
+    updates: createDefaultUpdateSettings(),
+    agentWindow: createDefaultAgentWindowSettings()
   }
 }
 
@@ -318,7 +361,8 @@ export function normalizeAppSettings(
     notifications: normalizeNotificationSettings(candidate.notifications, defaults.notifications, onUnknownNotificationField),
     observability: normalizeAgentObservabilitySettings(candidate.observability, defaults.observability),
     webSearch: normalizeWebSearchSettings(candidate.webSearch, defaults.webSearch),
-    updates: normalizeUpdateSettings(candidate.updates, defaults.updates)
+    updates: normalizeUpdateSettings(candidate.updates, defaults.updates),
+    agentWindow: normalizeAgentWindowSettings(candidate.agentWindow, defaults.agentWindow)
   }
 }
 
