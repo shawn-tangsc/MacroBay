@@ -14,3 +14,10 @@
 
 - 旧本地 agent 运行时已退役；会话、存储、工具、审批、通道桥由 `platform/channels` 与 DSH 适配层各自负责，本目录不搬它们。
 - 界面与产品身份、产品文案、产品领域规则（产品侧通过 `@platform/ai/agent/...` 引用这里的角色，不复制一份）。
+
+## 换框架
+
+「框架提供方可替换」的边界、门面切法与分期见
+`docs-private/02-architecture/agent-framework-provider-boundary.md`。
+要点：产品与壳只准经 `capabilities/` 取能力（S1 起），不准直接 import `frameworks/*`；
+正式契约仍等第二份实现逼形状。
