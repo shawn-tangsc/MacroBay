@@ -1,4 +1,4 @@
-import type { AgentEntity } from '@platform/ai/agent-platform/schemas/agentSchemas'
+import type { AgentEntity } from '@platform/ai/agent/contracts/agentEntity'
 import { isAgentCompatibleModel } from '@platform/ai/model-compatibility'
 import type { AgentStoreSeed } from '@platform/ai/agent-platform/store/agentStore'
 import type { SafeModelProvider } from '@platform/ai/providers/modelProviderTypes'

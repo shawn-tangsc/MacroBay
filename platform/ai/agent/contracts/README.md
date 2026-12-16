@@ -7,6 +7,7 @@
 （`agentObservabilitySettings.ts`）和内置角色种子的 instructions 指纹契约
 （`agentSeedInstructions.ts`），以及权限档闭集（`agentPermissionMode.ts`）。
 旧运行时的类型与模型 id 标记在 `agentType.ts`。
+旧运行时的实体与管理配置契约在 `agentEntity.ts`。
 角色与框架接入契约仍由第二份实现逼出来，不先造接口形状；出现第二个框架适配器时，
 那里放的是「一个框架要提供什么」（建号、挂技能、发消息、读会话）与观潮侧承诺的语义，
 而不是某一个框架的 API。
