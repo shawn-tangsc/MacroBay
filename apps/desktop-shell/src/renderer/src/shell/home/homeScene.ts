@@ -53,7 +53,8 @@ export function mountHomeScene(
   if (context === null) return Object.freeze({ destroy: () => undefined })
 
   const abort = new AbortController()
-  const nodes = createSceneNodes(nodesLayer, screen.roles.slice(0, 14), text.status)
+  // 座位数由契约校验器卡死（≤ HOME_ROLE_LIMIT，且壳侧钉住它等于槽位表长度），这里不再静默截断。
+  const nodes = createSceneNodes(nodesLayer, screen.roles, text.status)
   const byId = nodes.byId
   const random = (): number => Math.random()
 

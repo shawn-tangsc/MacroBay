@@ -155,8 +155,10 @@ function parseFlow(entry: unknown, where: string, roleIds: ReadonlySet<string>):
   const from = record.from === undefined ? undefined : stringOf(record.from, `${where}.from`)
   const to = record.to === undefined ? undefined : stringOf(record.to, `${where}.to`)
   if (kind === 'external') {
-    if (from !== undefined) fail(`${where}.from`, 'external flow leaves the channel seat; give no source')
-    if (to === undefined) fail(`${where}.to`, 'external flow must name the channel seat')
+    // 对外流程从「对外频道」那一格向外发，两端都不由数据指（设计稿原文只有 kind/from=master 的旧写法，
+    // 引擎按座位性质定位）。写了端点就是错的定位口径，两支都拒。
+    if (from !== undefined) fail(`${where}.from`, 'external flow must not name a source role')
+    if (to !== undefined) fail(`${where}.to`, 'external flow must not name a target role')
   } else {
     if (from === undefined) fail(`${where}.from`, 'must name a source role')
     if (to === undefined) fail(`${where}.to`, 'must name a target role')
@@ -260,8 +262,10 @@ function parseSnapshot(value: unknown): HomeScreenSnapshot {
 export function readHomeScreenSnapshot(value: unknown): HomeScreenSnapshot | null {
   try {
     return parseSnapshot(value)
-  } catch (error) {
-    return error instanceof ReadFailure ? null : null
+  } catch {
+    // 非 ReadFailure 的异常（例如实现里漏了个属性访问）同样按「形状不可用」处理：
+    // 页面对形状的态度只有一种——坏了就不用，绝不让半个快照进渲染。
+    return null
   }
 }
 

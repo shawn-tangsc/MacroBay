@@ -6,6 +6,8 @@
  */
 import { describe, expect, it } from 'vitest'
 
+import { HOME_ROLE_LIMIT } from '@platform/home/contracts'
+
 import {
   applyOwnedLayout,
   layoutHomeNodes,
@@ -32,6 +34,10 @@ function nodes(count = HOME_SLOT_COUNT): HomeNodeLike[] {
 describe('homeLayout', () => {
   it('槽位表正好 14 格（中枢 + 对外频道 + 12 个岗位），不多不少', () => {
     expect(HOME_SLOT_COUNT).toBe(14)
+  })
+
+  it('契约的角色上限等于槽位表长度（改任一侧立刻红，避免第 15 个座位被静默丢掉）', () => {
+    expect(HOME_SLOT_COUNT).toBe(HOME_ROLE_LIMIT)
   })
 
   it('竖屏判定与 CSS 媒体查询同一条（8/7 的比例边界）', () => {

@@ -71,6 +71,18 @@ async function render(): Promise<HTMLElement> {
 }
 
 describe('HomeContentMount', () => {
+  it('加载中 → 加载态（首帧不是空白，也不是空态）', async () => {
+    registry.value = { productId: 'sample-product', load: () => new Promise(() => undefined) }
+    await act(async () => {
+      root?.render(createElement(HomeContentMount, { language: 'zh-CN' }))
+    })
+    // 不等 Promise：这一条看的就是首帧。
+    // 加载态由平台唯一的加载组件渲染（StateView 的 loading 分支不挂 data-state）。
+    expect(container?.querySelector('.loading-state')).not.toBeNull()
+    expect(container?.querySelector('[data-state="empty"]')).toBeNull()
+    expect(container?.querySelector('.mbh-root')).toBeNull()
+  })
+
   it('没有贡献 → 空态（不是一片会动的空舞台，也不是错误）', async () => {
     registry.value = null
     const dom = await render()

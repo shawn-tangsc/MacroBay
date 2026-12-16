@@ -12,7 +12,7 @@
 import type { HomeScreenSnapshot } from '@platform/home/contracts'
 import { readHomeContentModule } from '@platform/home/readHomeContent'
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
-import { StateView } from '@platform/ui/components/state'
+import { STATE_VIEW_ACTION_KEYS, StateView } from '@platform/ui/components/state'
 import { productHomeContent } from '@products/generated/shellRegistry'
 import { useEffect, useState } from 'react'
 
@@ -76,7 +76,7 @@ export function HomeContentMount({
         size="lg"
         details={{ bodyText: state.reason }}
         action={{
-          labelKey: 'ui.state.action.retry',
+          labelKey: STATE_VIEW_ACTION_KEYS.retry,
           onSelect: () => setAttempt((current) => current + 1)
         }}
       />

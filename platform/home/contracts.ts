@@ -86,8 +86,12 @@ export interface HomeTerminalLine {
 
 export interface HomeFlow {
   kind: HomeFlowKind
-  /** 起点角色 id；`external` 只有终点。 */
+  /**
+   * 起点角色 id。`external` 类流程**两端都不填**：它从「对外频道」那一格向外发，
+   * 位置由座位性质（`kind: 'external'`）定，不由数据指——指错了就是第二套定位实现。
+   */
   from?: string
+  /** 终点角色 id。`external` 类流程两端都不填（同上）。 */
   to?: string
   label: LocalizedText
   title: LocalizedText

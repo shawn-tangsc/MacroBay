@@ -29,6 +29,30 @@ describe('首页静态快照', () => {
     ])
   })
 
+  it('进度值与状态区间一致：offline 必须是 0，busy/active/done 各在自己的区间里', () => {
+    // 区间按 Chief 2026-12-17 的口径；done 的下限取 85，因为快照里「申猴 · 已完成」就是 85（截图
+    // shot-landscape-spread.png 的卡条也在这个长度），按 86 会把一个已确认的值判红。
+    // 这条守卫的意义：进度条虽是装饰，但「未启用还有进度」「已完成比忙碌还低」会被读成真实用量。
+    const bands: Record<string, readonly [number, number]> = {
+      offline: [0, 0],
+      busy: [42, 77],
+      active: [72, 94],
+      done: [85, 96]
+    }
+    const result = readHomeContentModule(homeModule)
+    if (!result.ok) throw new Error(result.reason)
+    const offenders = result.value.roles.flatMap((role) => {
+      const percent = role.usagePercent
+      if (percent === undefined) return [`${role.id}: 缺少进度值`]
+      const band = bands[role.status]
+      if (band === undefined) return [`${role.id}: 未知状态 ${role.status}`]
+      return percent < band[0] || percent > band[1]
+        ? [`${role.id}(${role.status})=${percent}% 不在 ${band[0]}–${band[1]}%`]
+        : []
+    })
+    expect(offenders).toEqual([])
+  })
+
   it('进度值是设计稿固定值（没有随机数），未启用的两个是 0', () => {
     const result = readHomeContentModule(homeModule)
     if (!result.ok) throw new Error(result.reason)
@@ -44,7 +68,11 @@ describe('首页静态快照', () => {
     for (const flow of result.value.flows) {
       if (flow.from !== undefined) expect(ids.has(flow.from)).toBe(true)
       if (flow.to !== undefined) expect(ids.has(flow.to)).toBe(true)
-      if (flow.kind === 'external') expect(flow.to).toBe('external')
+      // 对外流程两端都不填：位置由座位性质定（架构师 2026-12-17 复核）。
+      if (flow.kind === 'external') {
+        expect(flow.from).toBeUndefined()
+        expect(flow.to).toBeUndefined()
+      }
     }
     for (const float of result.value.floats ?? []) {
       if (float.follow !== undefined) expect(ids.has(float.follow)).toBe(true)

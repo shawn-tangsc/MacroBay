@@ -38,7 +38,7 @@ function validSnapshot(): Record<string, unknown> {
     ],
     flows: [
       { kind: 'dispatch', from: 'alpha', to: 'gamma', label: text('派工'), title: text('派工'), tone: 'gold' },
-      { kind: 'external', to: 'beta', label: text('外发'), title: text('外发'), tone: 'lime' }
+      { kind: 'external', label: text('外发'), title: text('外发'), tone: 'lime' }
     ],
     floats: [{ text: text('总线'), follow: 'alpha', dx: 0, dy: 95, tone: 'hot' }],
     externalLinks: ['gamma']
@@ -60,7 +60,9 @@ describe('readHomeScreenSnapshot', () => {
     expect(snapshot).not.toBeNull()
     expect(snapshot?.roles.map((role) => role.id)).toEqual(['alpha', 'beta', 'gamma'])
     expect(snapshot?.roles[0]?.usagePercent).toBe(89)
-    expect(snapshot?.flows[1]).toMatchObject({ kind: 'external', to: 'beta' })
+    expect(snapshot?.flows[1]).toMatchObject({ kind: 'external', tone: 'lime' })
+    expect(snapshot?.flows[1]).not.toHaveProperty('from')
+    expect(snapshot?.flows[1]).not.toHaveProperty('to')
     expect(snapshot?.floats?.[0]?.follow).toBe('alpha')
   })
 
@@ -68,6 +70,13 @@ describe('readHomeScreenSnapshot', () => {
     const broken = { ...validSnapshot(), terminalTitley: text('shell') }
     expect(readHomeScreenSnapshot(broken)).toBeNull()
     expect(readHomeContentModule(moduleWith(broken))).toMatchObject({ ok: false })
+  })
+
+  it('四个旧装饰字段整份拒收（删掉的键不许回来）', () => {
+    // 逐条循环而不是塞进一个对象：塞一起时只要有一个键被重新允许，另外三个仍会把它拒掉，用例照样绿。
+    for (const key of ['titleAccent', 'subtitle', 'topologyTemplate', 'hud']) {
+      expect(readHomeScreenSnapshot({ ...validSnapshot(), [key]: text('x') })).toBeNull()
+    }
   })
 
   it('少一侧翻译整份拒绝（切英文不能整页还是中文）', () => {
@@ -109,12 +118,19 @@ describe('readHomeScreenSnapshot', () => {
     ).toBeNull()
   })
 
-  it('对外流程只能有终点（有起点是形状错，不是业务错）', () => {
-    const broken = {
+  it('对外流程两端都不填：填起点或终点都不合法', () => {
+    // 设计稿里这条流程从「对外频道」那一格向外发，位置由座位性质定；写端点等于第二套定位口径。
+    const withSource = {
       ...validSnapshot(),
-      flows: [{ kind: 'external', from: 'alpha', to: 'beta', label: text('x'), title: text('y') }]
+      flows: [{ kind: 'external', from: 'alpha', label: text('x'), title: text('y') }]
     }
-    expect(readHomeScreenSnapshot(broken)).toBeNull()
+    const withTarget = {
+      ...validSnapshot(),
+      flows: [{ kind: 'external', to: 'beta', label: text('x'), title: text('y') }]
+    }
+    expect(readHomeScreenSnapshot(withSource)).toBeNull()
+    expect(readHomeScreenSnapshot(withTarget)).toBeNull()
+    expect(readHomeContentModule(moduleWith(withTarget))).toMatchObject({ ok: false })
   })
 
   it('头像可以缺（退化，不是整页拒绝）', () => {

@@ -21,7 +21,7 @@ const flows: readonly HomeFlow[] = [
     { kind: 'handoff', from: 'goat', to: 'rabbit', label: t('资金净流', 'Net flow'), title: t('稳定币 / ETF', 'Stablecoin / ETF') },
     { kind: 'handoff', from: 'tiger', to: 'snake', label: t('情绪换档', 'Sentiment shift'), title: t('恐贪与偏斜', 'Fear-greed & skew'), toStatus: 'active' },
     { kind: 'handoff', from: 'snake', to: 'external', label: t('成稿外发', 'Publish out'), title: t('对接对外频道', 'Outbound channels'), tone: 'lime' },
-    { kind: 'external', to: 'external', label: t('频道推送', 'Channel push'), title: t('X / 小红书', 'X / RedNote'), tone: 'gold' },
+    { kind: 'external', label: t('频道推送', 'Channel push'), title: t('X / 小红书', 'X / RedNote'), tone: 'gold' },
     { kind: 'handoff', from: 'dog', to: 'rooster', label: t('杠杆状态', 'Leverage'), title: t('费率 · 加减杠杆', 'Fees · leverage') },
     { kind: 'dispatch', from: 'lead', to: 'goat', label: t('派工', 'Assign'), title: t('调配 · 资金账房', 'Assign · funds ledger'), tone: 'mag' },
     { kind: 'dispatch', from: 'lead', to: 'rooster', label: t('派工', 'Assign'), title: t('调配 · 开盘钟楼', 'Assign · market bell') },
