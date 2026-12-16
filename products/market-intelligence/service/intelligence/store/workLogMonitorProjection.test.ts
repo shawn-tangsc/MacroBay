@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 
 import { describe, expect, it } from 'vitest'
 
-import { groupTaskMonitorStates } from '@platform/ai/agent/frameworks/dsh/dshGroupTaskMonitor'
+import { groupTaskMonitorStates } from '@platform/ai/agent/capabilities/groupTask'
 
 import { workLogMonitorStates, type WorkLogMonitorState } from './workLogReader'
 import { createWorkLogStore } from './workLogStore'

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { forgetGroupTaskRoomsForTest, setGroupTaskRooms } from '@platform/ai/agent/frameworks/dsh/dshGroupTaskRooms'
+import { forgetGroupTaskRoomsForTest, setGroupTaskRooms } from '@platform/ai/agent/capabilities/groupTask'
 import type { HostRoomClient } from '@platform/ai/agent/capabilities/rooms'
 import {
   postReviseRunnerOf,

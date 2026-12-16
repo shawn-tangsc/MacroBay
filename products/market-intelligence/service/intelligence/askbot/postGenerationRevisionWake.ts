@@ -14,7 +14,7 @@
  * 边界：平台仍**不得**直接往频道推（C 方案不变）；这里只叫醒，发不发由祖师爷那轮决定。
  */
 import { CHANNEL_BOT_NAME } from '@platform/ai/agent/roles/platformRoleNames'
-import { wakeDshBotByName } from '@platform/ai/agent/frameworks/dsh/dshWakeBot'
+import { wakeDshBotByName } from '@platform/ai/agent/capabilities/askBot'
 
 import type { WorkLogStore } from '../store/workLogStore'
 import { appendMergedVersion } from './workLogAppendNext'

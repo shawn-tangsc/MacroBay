@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { statSync } from 'node:fs'
 
-import { readDshRunUsages } from '@platform/ai/agent/frameworks/dsh/dshRunUsage'
+import { readDshRunUsages } from '@platform/ai/agent/capabilities/runtime'
 import { marketAnalysisTimelineLimits } from '../../../contracts/marketAnalysisTimelineLimits'
 import type {
   AnalysisRun,

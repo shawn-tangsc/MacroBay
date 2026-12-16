@@ -1,5 +1,5 @@
 import { getDshComposition } from '@platform/desktop/main/composition/dshComposition'
-import { resolveDshBriefRuntime } from '@platform/ai/agent/frameworks/dsh/dshProcessAccess'
+import { resolveDshBriefRuntime } from '@platform/ai/agent/capabilities/runtime'
 
 import type { DailyBriefAgentRunner } from './dailyBriefAgentRunner'
 import { createDshBriefRunner } from './dailyBriefDshRunner'

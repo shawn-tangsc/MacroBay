@@ -13,7 +13,7 @@ import {
   endGroupTaskDeliveries,
   forgetGroupTaskSubmissionsForTest,
   groupTaskDeliveriesOf
-} from '@platform/ai/agent/frameworks/dsh/dshGroupTaskSubmissions'
+} from '@platform/ai/agent/capabilities/groupTask'
 import {
   SUBMIT_DELIVERY_ALREADY,
   SUBMIT_DELIVERY_EMPTY,

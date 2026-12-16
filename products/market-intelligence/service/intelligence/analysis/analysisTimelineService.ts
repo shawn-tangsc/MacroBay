@@ -1,4 +1,4 @@
-import { roleKeyOfDshBotId } from '@platform/ai/agent/frameworks/dsh/dshProcessAccess'
+import { roleKeyOfDshBotId } from '@platform/ai/agent/capabilities/runtime'
 import { marketAnalysisTimelineLimits } from '../../../contracts/marketAnalysisTimelineLimits'
 import type { MarketAnalysisChangeViewShape } from '../../../contracts/marketAnalysisChangeViewFields'
 import { signalModuleIdOfTriggerKey, type ModuleSignalModuleId } from '../../../contracts/moduleSignal'

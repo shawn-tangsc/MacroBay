@@ -14,9 +14,9 @@
  * 2. **读不到 ≠ 断流**：读群失败返回 null，job 那一轮跳过，不改状态、不催、不收口；
  * 3. 这里**不判内容**：正文只取长度与有没有交付标记，写的是什么不看（零处理原则）。
  */
-import { groupTaskRooms } from '@platform/ai/agent/frameworks/dsh/dshGroupTaskRooms'
+import { groupTaskRooms } from '@platform/ai/agent/capabilities/groupTask'
 import type { HostRoomClient } from '@platform/ai/agent/capabilities/rooms'
-import { isRealMessage, textOf } from '@platform/ai/agent/frameworks/dsh/dshGroupTaskMembers'
+import { isRealMessage, textOf } from '@platform/ai/agent/capabilities/groupTask'
 import type {
   GroupTaskMonitorJobDeps,
   GroupTaskMonitorJobRecord

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { DSH_AUTHOR_ZODIAC_KEYS, dshAnalysisAuthorFor, registerDshAnalysisAuthor, registerDshAnalysisAuthorForRole, resetDshAnalysisAuthors } from './analysisDshAuthors'
 import { MODULE_ZODIAC, dshAnalysisRoleForTrigger, dshAnalysisRoleForZodiacKey } from '../../../contracts/analysisDshRoles'
-import { beginNewsAnalysisRun, endNewsAnalysisRun, resetNewsRunContextForTest } from '@platform/ai/agent/frameworks/dsh/dshNewsRunContext'
+import { beginNewsAnalysisRun, endNewsAnalysisRun, resetNewsRunContextForTest } from '@platform/ai/agent/capabilities/runtime'
 
 /** 只有登记过的触发键族才换作者；没登记的模块必须回到产品侧，不猜。 */
 describe('分析作者的登记点', () => {

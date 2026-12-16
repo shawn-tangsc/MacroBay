@@ -10,7 +10,7 @@
  *
  * 异步不改变发帖流程：登记晚于群创建几毫秒，10 分钟扫描不看这几毫秒。
  */
-import { resolveHostRoomIdByName } from '@platform/ai/agent/frameworks/dsh/dshHostRoomAccess'
+import { resolveHostRoomIdByName } from '@platform/ai/agent/capabilities/rooms'
 
 export type TaskGroupRegistrationInput = Readonly<{
   name: string

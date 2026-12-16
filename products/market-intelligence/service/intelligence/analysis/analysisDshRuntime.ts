@@ -1,6 +1,6 @@
 import { getDshComposition } from '@platform/desktop/main/composition/dshComposition'
 import type { InvocationPort } from '@platform/ai/agent/capabilities/invocation'
-import { resolveDshBriefRuntime } from '@platform/ai/agent/frameworks/dsh/dshProcessAccess'
+import { resolveDshBriefRuntime } from '@platform/ai/agent/capabilities/runtime'
 
 /**
  * 按角色键取 DSH 运行时（用户 2026-12-06：分析按模块拆到生肖 bot）。
