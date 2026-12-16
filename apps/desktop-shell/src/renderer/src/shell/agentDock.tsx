@@ -54,7 +54,7 @@ function useNarrowViewport(): boolean {
  * 永久藏住。同一件事 `dshOwnership` 已经有一份状态：抽屉在 effect 里
  * `requestDshDrawer(open)` 登记，关闭键 / 遮罩 / Esc / 组件卸载都会撤销。所以订阅它。
  */
-function useBypassDrawerOpen(): boolean {
+function useDshDrawerOpen(): boolean {
   return useSyncExternalStore(subscribeDshHostOwner, isDshDrawerRequested)
 }
 
@@ -113,7 +113,7 @@ export type ShellAgentDockProps = Readonly<{
  */
 export function ShellAgentDock({ label, labelKey }: ShellAgentDockProps): ReactElement {
   const narrow = useNarrowViewport()
-  const drawerOpen = useBypassDrawerOpen()
+  const drawerOpen = useDshDrawerOpen()
   const activityToken = useNewActivityToken()
 
   useEffect(() => registerAgentDockContent({

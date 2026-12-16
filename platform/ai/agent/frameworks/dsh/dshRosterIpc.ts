@@ -64,7 +64,7 @@ export type DshRosterIpcApi = {
   apply: () => Promise<ApplyRosterOutcome>
 }
 
-export function registerBypassRosterIpc(
+export function registerDshRosterIpc(
   ipcMain: Pick<IpcMain, 'handle'>,
   api: DshRosterIpcApi
 ): void {

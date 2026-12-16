@@ -20,12 +20,12 @@ export function DshDrawerHost({ language }: Readonly<{ language: AppLanguage }>)
   const [open, setOpen] = useState(false)
 
   useEffect(() => {
-    const onBypassDrawer = (event: Event): void => {
+    const onDshDrawer = (event: Event): void => {
       const detail = (event as CustomEvent<{ open?: boolean }>).detail
       setOpen(detail?.open !== false)
     }
-    window.addEventListener(DSH_DRAWER_EVENT, onBypassDrawer)
-    return () => window.removeEventListener(DSH_DRAWER_EVENT, onBypassDrawer)
+    window.addEventListener(DSH_DRAWER_EVENT, onDshDrawer)
+    return () => window.removeEventListener(DSH_DRAWER_EVENT, onDshDrawer)
   }, [])
 
   /**

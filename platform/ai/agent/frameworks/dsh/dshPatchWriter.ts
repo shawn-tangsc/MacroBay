@@ -131,7 +131,7 @@ export function assemblePatch(existing: string, sections: DshPatchSections): str
  *
  * 读回校验的判据是「这次要求写的每一段都在文件里」——缺一段就是失败，不许假装写成。
  */
-export function applyBypassPatch(input: {
+export function applyDshPatch(input: {
   dshHome: string
   profile?: string
   sections: DshPatchSections

@@ -16,7 +16,7 @@ import {
   GENERATE_POST_CARD_NAME_NOTE,
   GENERATE_POST_NEEDS_MATERIAL
 } from './generatePostTool'
-import { createBypassMcpToolsProvider } from '../../composition/dshMcpToolsProvider'
+import { createDshMcpToolsProvider } from '../../composition/dshMcpToolsProvider'
 
 /**
  * `generate_post`（2026-12-13 用户：「祖师爷发现读者有出稿意图，就直接调巳蛇这套流程」）。
@@ -251,7 +251,7 @@ describe('generate_post：引用优先 / 缺素材就拒 / 受理即回 / 失败
 
   it('⑧ 注册点：同一台 MCP 服务的工具清单里有 generate_post（与 ask_bot 一起）', async () => {
     let listed: (() => readonly McpServerTool[]) | undefined
-    const provider = createBypassMcpToolsProvider({
+    const provider = createDshMcpToolsProvider({
       log: () => undefined,
       line: () => undefined,
       startServer: async (server) => {

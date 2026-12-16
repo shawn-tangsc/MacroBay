@@ -14,7 +14,7 @@
  * 边界：平台仍**不得**直接往频道推（C 方案不变）；这里只叫醒，发不发由祖师爷那轮决定。
  */
 import { CHANNEL_BOT_NAME } from '@platform/ai/agent/roles/platformRoleNames'
-import { wakeBypassBotByName } from '@platform/ai/agent/frameworks/dsh/dshWakeBot'
+import { wakeDshBotByName } from '@platform/ai/agent/frameworks/dsh/dshWakeBot'
 
 import type { WorkLogStore } from '../store/workLogStore'
 import { appendMergedVersion } from './workLogAppendNext'
@@ -45,9 +45,9 @@ export function revisionWakeKeyOf(input: Readonly<{ workKey: string; version: nu
 /** 叫醒一次（退避重试在 `wakeBypassBotByName` 里，同一个 requestId）。 */
 export async function wakeRevisionOf(
   input: RevisionWakeInput,
-  deps: Readonly<{ wake?: typeof wakeBypassBotByName }> = {}
+  deps: Readonly<{ wake?: typeof wakeDshBotByName }> = {}
 ): Promise<Readonly<{ ok: true }> | Readonly<{ ok: false; code: string }>> {
-  const wake = deps.wake ?? wakeBypassBotByName
+  const wake = deps.wake ?? wakeDshBotByName
   const outcome = await wake({
     botName: CHANNEL_BOT_NAME,
     text: revisionWakeTextOf(input),
@@ -127,7 +127,7 @@ export async function resumePendingRevisionWakes(input: Readonly<{
   store: WakeStore
   log?: LogFn
   limit?: number
-  wake?: typeof wakeBypassBotByName
+  wake?: typeof wakeDshBotByName
 }>): Promise<number> {
   let items: readonly Readonly<{ workKey: string; revision: number; payload?: Readonly<Record<string, unknown>> }>[]
   try {

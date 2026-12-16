@@ -28,13 +28,13 @@ import { CHANNEL_BOT_NAME, CHIEF_NAME, readRosterMap, sessionDirBytes, sessionDi
 import { readBotsForRoster } from '@platform/ai/agent/frameworks/dsh/dshDsBotRosterInputs'
 import { createDshBotPost } from '@platform/ai/agent/frameworks/dsh/dshDsBotPost'
 import { checkStaleWorkAfterChannelTurn, checkStaleWorkOnStartup } from './staleWorkWiring'
-import { readGeneratedBypassRoles } from '@platform/ai/agent/frameworks/dsh/dshGeneratedRoles'
+import { readGeneratedDshRoles } from '@platform/ai/agent/frameworks/dsh/dshGeneratedRoles'
 import { startNewPartOnReady } from '@platform/ai/agent/frameworks/dsh/dshDsBotNewPart'
 import { hideSelfCheckBotOnReady } from '@platform/ai/agent/frameworks/dsh/dshSelfCheckHidden'
-import { createBypassMcpToolsProvider } from './dshMcpToolsProvider'
+import { createDshMcpToolsProvider } from './dshMcpToolsProvider'
 import { runDsBotStartupOnce } from '@platform/ai/agent/frameworks/dsh/dshDsBotStartupOnce'
-import { createBypassRosterIpcApi } from '@platform/ai/agent/frameworks/dsh/dshRosterApi'
-import { registerBypassRosterIpc } from '@platform/ai/agent/frameworks/dsh/dshRosterIpc'
+import { createDshRosterIpcApi } from '@platform/ai/agent/frameworks/dsh/dshRosterApi'
+import { registerDshRosterIpc } from '@platform/ai/agent/frameworks/dsh/dshRosterIpc'
 import { DSH_PRESETS } from '@platform/ai/agent/frameworks/dsh/dshPresets'
 import { createDshPortSelfCheck } from '@platform/ai/agent/frameworks/dsh/dshPortSelfCheck'
 import { runDailySelfCheck } from '@platform/ai/agent/frameworks/dsh/dshSelfCheckBot'
@@ -43,7 +43,7 @@ import type { DshInvocationPort } from '@platform/ai/agent/frameworks/dsh/dshInv
 import { createDshEndpoint, createDshPort, createDshStarter, createLoopbackCookieSweepOnce, createSessionAuthCookieReader, registerDshAccess } from './dshPort'
 import { startIntelligenceMcpServer, stopIntelligenceMcpServer } from '../mcp/intelligenceMcpServer'
 import { resolveProductMcpTools } from '../mcp/productMcpTools'
-import { selectBypassOrphans, type DshProcessSnapshot } from '@platform/ai/agent/frameworks/dsh/dshWorkspace'
+import { selectDshOrphans, type DshProcessSnapshot } from '@platform/ai/agent/frameworks/dsh/dshWorkspace'
 import { startDshHostAfterFirstFrame } from './dshStartupStart'
 import { chiefAvatarOf } from '@platform/ai/agent/frameworks/dsh/dshChiefAvatar'
 import { perfProbeEnabled } from '@platform/ai/agent/frameworks/dsh/dshPerfProbe'
@@ -119,7 +119,7 @@ export function createDshComposition(input: {
   })
 
   // 观潮的平台能力给 chief 用：一台 MCP 服务，清单一处装配；起停跟子进程同生共死（不点这一页就没有服务）。
-  const mcp = createBypassMcpToolsProvider({
+  const mcp = createDshMcpToolsProvider({
     log: (event, fields) => getPlatformLog().log('info', event.startsWith('MI_') ? event : `bypass-embed.${event}`, fields ?? {}),
     line: (line) => { getPlatformLog().log('warn', 'bypass-embed.mcp', { line }) },
     startServer: ({ tools, onEvent }) => startIntelligenceMcpServer({ tools, onEvent }),
@@ -205,7 +205,7 @@ export function createDshComposition(input: {
     },
     sweepOrphans: () => {
       // 判据见 dshWorkspace.isBypassOrphan：命令行 + 打开着我们的目录，两条都要中。
-      for (const pid of selectBypassOrphans(listBypassCandidates(), config.root)) {
+      for (const pid of selectDshOrphans(listDshCandidates(), config.root)) {
         try {
           globalThis.process.kill(pid, 'SIGTERM')
         } catch {
@@ -370,7 +370,7 @@ export function createDshComposition(input: {
       // 群任务运行时的共享 bootstrap（2026-12-13 从自测 runner 抽出：它属于群任务，不属于自测）
       bootstrapGroupTaskRooms({ ensureRunning, fetchImpl: getPlatformFetch() })
       registerDshIpc(ipcMain, { getMainWindow: input.getMainWindow, getHost: hostFor })
-      registerBypassRosterIpc(ipcMain, createBypassRosterIpcApi({
+      registerDshRosterIpc(ipcMain, createDshRosterIpcApi({
         dshHome,
         root: config.root,
         sharedWriting,
@@ -456,7 +456,7 @@ export function getDshComposition(): DshComposition {
 }
 
 /** 用 `ps` + `lsof` 取「命令行像它、且打开着我们根下文件」的候选；取不到就返回空（不误杀）。 */
-function listBypassCandidates(): DshProcessSnapshot[] {
+function listDshCandidates(): DshProcessSnapshot[] {
   let listing: string
   try {
     listing = execFileSync('ps', ['-Ao', 'pid=,command='], { encoding: 'utf8' })

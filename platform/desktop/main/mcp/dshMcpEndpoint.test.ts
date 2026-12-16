@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { McpHttpServerEvent, McpServerTool } from '../../../mcp/server'
 import type { IntelligenceMcpEndpoint } from './intelligenceMcpServer'
 
-import { createBypassMcpProvider } from './dshMcpEndpoint'
+import { createDshMcpProvider } from './dshMcpEndpoint'
 
 const tool: McpServerTool = {
   name: 'get_dashboard_feed_status',
@@ -25,7 +25,7 @@ function make(options: {
     if (options.start !== undefined) return options.start()
     return { url: 'http://127.0.0.1:53001/mcp', token: 'tok-1', port: 53001 }
   })
-  const provider = createBypassMcpProvider({
+  const provider = createDshMcpProvider({
     resolveTools: () => options.tools ?? [tool],
     startServer,
     stopServer,
@@ -97,7 +97,7 @@ describe('旁路的 MCP 服务：三种失败在日志里分得开', () => {
       return { url: 'http://127.0.0.1:53002/mcp', token: 'tok-2', port: 53002 }
     })
     const logs: string[] = []
-    const provider = createBypassMcpProvider({
+    const provider = createDshMcpProvider({
       resolveTools: () => current,
       startServer,
       stopServer: vi.fn(async () => {}),

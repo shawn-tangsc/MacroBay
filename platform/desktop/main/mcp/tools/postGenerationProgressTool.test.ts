@@ -4,7 +4,7 @@ import { describe, beforeEach, expect, it } from 'vitest'
 import type { McpServerTool } from '../../../../mcp/server'
 import { resetPostDispatchDedupeForTest } from '@platform/ai/agent/frameworks/dsh/dshPostDispatchDedupe'
 import type { PostGenerationProgress } from '@platform/ai/agent/frameworks/dsh/dshPostGenerationRunner'
-import { createBypassMcpToolsProvider } from '../../composition/dshMcpToolsProvider'
+import { createDshMcpToolsProvider } from '../../composition/dshMcpToolsProvider'
 import { createGeneratePostTool, forgetPostTicketsForTest } from './generatePostTool'
 import { createPostGenerationProgressTool, PROGRESS_DONE, PROGRESS_NOT_FOUND, progressLineOf } from './postGenerationProgressTool'
 
@@ -92,7 +92,7 @@ describe('进度口：只读、三种回执、查不到如实说', () => {
 
   it('⑤ 注册点：进度口与 generate_post 在同一台服务的工具清单里', async () => {
     let listed: (() => readonly McpServerTool[]) | undefined
-    const provider = createBypassMcpToolsProvider({
+    const provider = createDshMcpToolsProvider({
       log: () => undefined,
       line: () => undefined,
       startServer: async (server) => { listed = server.tools; return { url: 'http://127.0.0.1:1', token: 't', port: 1 } },

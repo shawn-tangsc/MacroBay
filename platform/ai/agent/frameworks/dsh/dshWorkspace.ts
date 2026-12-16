@@ -170,12 +170,12 @@ export type DshProcessSnapshot = {
   openPaths: readonly string[]
 }
 
-export function isBypassOrphan(candidate: DshProcessSnapshot, root: string): boolean {
+export function isDshOrphan(candidate: DshProcessSnapshot, root: string): boolean {
   if (!candidate.command.includes('cli.js') || !candidate.command.includes('--profile web')) return false
   const normalizedRoot = root.endsWith('/') ? root.slice(0, -1) : root
   return candidate.openPaths.some((path) => path === normalizedRoot || path.startsWith(`${normalizedRoot}/`))
 }
 
-export function selectBypassOrphans(candidates: readonly DshProcessSnapshot[], root: string): number[] {
-  return candidates.filter((candidate) => isBypassOrphan(candidate, root)).map((candidate) => candidate.pid)
+export function selectDshOrphans(candidates: readonly DshProcessSnapshot[], root: string): number[] {
+  return candidates.filter((candidate) => isDshOrphan(candidate, root)).map((candidate) => candidate.pid)
 }

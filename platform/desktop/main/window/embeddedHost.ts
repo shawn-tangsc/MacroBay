@@ -306,9 +306,9 @@ export function createDshHost(input: {
     }
     // 431 / 401 各自留一条具名日志：这次白屏就是因为它们在控制台里、日志里什么都没有。
     const session = view.webContents.session
-    const tagged = session as unknown as { __bypassBypassLog?: true; webRequest?: { onCompleted: (filter: { urls: string[] }, cb: (details: { statusCode: number; url: string }) => void) => void } }
-    if (tagged.__bypassBypassLog !== true && tagged.webRequest !== undefined) {
-      tagged.__bypassBypassLog = true
+    const tagged = session as unknown as { __dshLogHooked?: true; webRequest?: { onCompleted: (filter: { urls: string[] }, cb: (details: { statusCode: number; url: string }) => void) => void } }
+    if (tagged.__dshLogHooked !== true && tagged.webRequest !== undefined) {
+      tagged.__dshLogHooked = true
       tagged.webRequest.onCompleted({ urls: ['http://127.0.0.1:*/*', 'http://localhost:*/*'] }, (details) => {
         if (details.statusCode < 400) return
         input.log?.(details.statusCode === 431 ? 'load-http-431' : 'load-http-error', {

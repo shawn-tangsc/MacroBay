@@ -9,7 +9,7 @@
  * 3. **不越界**：每只的「你这块怎么读」只列它自己 `tools` 里的能力；写了取不到的工具，
  *    比不写更糟（守卫在 `dshDataHandbook.test.ts`）。
  */
-import { readGeneratedBypassRoles, readGeneratedReadCapabilities } from './dshGeneratedRoles.ts'
+import { readGeneratedDshRoles, readGeneratedReadCapabilities } from './dshGeneratedRoles.ts'
 import { DSH_MCP_SERVER_NAME } from './dshMcp.ts'
 
 /** 这段话里固定出现的锚句：守卫据此断言「每只 bot 的 instructions 里都有这段」。 */
@@ -31,7 +31,7 @@ export function buildDataHandbook(input?: {
   delegation?: 'named' | 'generic'
 }): string {
   const capabilities = readGeneratedReadCapabilities()
-  const roles = readGeneratedBypassRoles()
+  const roles = readGeneratedDshRoles()
   if (capabilities.length === 0 || roles.length === 0) return ''
   const byId = new Map(capabilities.map((capability) => [capability.id, capability]))
   // 归属：按角色表顺序第一个带着这把工具的角色。同一条数据被几只共用时，列第一个主人的名字即可

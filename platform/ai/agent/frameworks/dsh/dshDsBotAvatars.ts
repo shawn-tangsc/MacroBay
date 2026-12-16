@@ -11,7 +11,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 
 import { PLATFORM_ROLE_AVATAR_ASSETS, resolveAssetPath } from '@platform/ai/agent/roles/roleAssets.ts'
-import { readGeneratedBypassRoles } from './dshGeneratedRoles.ts'
+import { readGeneratedDshRoles } from './dshGeneratedRoles.ts'
 
 /** 头像 data URL 上限（ds-bot 的 avatar.image 上限）。 */
 export const AVATAR_DATA_URL_LIMIT = 160_000
@@ -25,7 +25,7 @@ export const AVATAR_DATA_URL_LIMIT = 160_000
  */
 export const PRODUCT_ROLE_AVATAR_ASSETS: Readonly<Record<string, string>> = Object.freeze(
   Object.fromEntries(
-    readGeneratedBypassRoles().flatMap((role) =>
+    readGeneratedDshRoles().flatMap((role) =>
       role.avatarAsset === undefined ? [] : [[role.id, role.avatarAsset] as const]
     )
   )

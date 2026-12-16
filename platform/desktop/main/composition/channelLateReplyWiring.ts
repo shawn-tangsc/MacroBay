@@ -21,13 +21,13 @@ import { setPostRevisionChannelSender } from '@platform/ai/agent/frameworks/dsh/
 import { askBotSinkFromDelivery, setAskBotAsyncDeliverySink } from './askBotAsyncDelivery'
 import { findChannelDeliveryRecords } from '../../../channels/channelDeliveryRecordLookup'
 import { setChannelDeliveryRecordQuery } from '../mcp/channelDeliveryRecordTools'
-import { readGeneratedBypassRoles } from '@platform/ai/agent/frameworks/dsh/dshGeneratedRoles'
+import { readGeneratedDshRoles } from '@platform/ai/agent/frameworks/dsh/dshGeneratedRoles'
 import {
   createFreshPartExperiment,
   isFreshPartExperimentEnabled,
   FRESH_PART_EXPERIMENT_ROLE_KEY
 } from '@platform/ai/agent/frameworks/dsh/dshFreshPartExperiment'
-import { findBypassBotIdByName, startFreshPartViaBypass } from '@platform/ai/agent/frameworks/dsh/dshFreshPartStart'
+import { findDshBotIdByName, startFreshPartViaDsh } from '@platform/ai/agent/frameworks/dsh/dshFreshPartStart'
 
 type LateReplyDatabase = Parameters<typeof findChannelConversationByKeyHash>[0]
 
@@ -47,9 +47,9 @@ export function wireChannelLateReplies(input: {
   // 只记日志、延时执行、失败不影响投递（细节见 bypassEmbedFreshPartExperiment 头注）。
   const experiment = createFreshPartExperiment({
     enabled: isFreshPartExperimentEnabled(globalThis.process.env),
-    botName: readGeneratedBypassRoles().find((role) => role.id === FRESH_PART_EXPERIMENT_ROLE_KEY)?.name,
-    findBotId: findBypassBotIdByName,
-    startFreshPart: startFreshPartViaBypass,
+    botName: readGeneratedDshRoles().find((role) => role.id === FRESH_PART_EXPERIMENT_ROLE_KEY)?.name,
+    findBotId: findDshBotIdByName,
+    startFreshPart: startFreshPartViaDsh,
     log: (event, fields) => input.log?.(event, fields)
   })
   // 投递记录的只读反查（祖师爷在手机上被问「发出去没有」时唯一能回答的来源）：

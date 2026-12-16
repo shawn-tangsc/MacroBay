@@ -38,7 +38,7 @@ export type DshMcpProviderDeps = {
   handshakeWindowMs?: number
 }
 
-export function createBypassMcpProvider(deps: DshMcpProviderDeps): DshMcpProvider {
+export function createDshMcpProvider(deps: DshMcpProviderDeps): DshMcpProvider {
   const windowMs = deps.handshakeWindowMs ?? 8_000
   let handshakeTimer: NodeJS.Timeout | undefined
   let listed = false

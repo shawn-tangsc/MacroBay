@@ -9,8 +9,8 @@ import {
   DSH_WORKSPACE_TITLE,
   ensureDefaultWorkspaceTitle,
   ensureProfileWorkspaceDirectory,
-  isBypassOrphan,
-  selectBypassOrphans,
+  isDshOrphan,
+  selectDshOrphans,
   workspaceStorePath
 } from './dshWorkspace.ts'
 
@@ -129,23 +129,23 @@ describe('残留进程：两条都命中才算我们的', () => {
   }
 
   it('命令行与打开路径都中 → 是孤儿', () => {
-    expect(isBypassOrphan(base, root)).toBe(true)
+    expect(isDshOrphan(base, root)).toBe(true)
   })
 
   it('只像它、但打开的别处的东西（例如用户自己的 DSH 桌面端）→ 不动', () => {
-    expect(isBypassOrphan({ ...base, openPaths: ['/Users/x/.dsh/storages/workspace.json'] }, root)).toBe(false)
+    expect(isDshOrphan({ ...base, openPaths: ['/Users/x/.dsh/storages/workspace.json'] }, root)).toBe(false)
   })
 
   it('打开着我们的目录，但命令行不是 web profile → 不动', () => {
-    expect(isBypassOrphan({ ...base, command: '/x/cli.js --profile desktop' }, root)).toBe(false)
+    expect(isDshOrphan({ ...base, command: '/x/cli.js --profile desktop' }, root)).toBe(false)
   })
 
   it('根目录前缀相近但不同（…-embed 与 …-embed2）→ 不算命中', () => {
-    expect(isBypassOrphan({ ...base, openPaths: [`${root}2/storages/workspace.json`] }, root)).toBe(false)
+    expect(isDshOrphan({ ...base, openPaths: [`${root}2/storages/workspace.json`] }, root)).toBe(false)
   })
 
   it('select 只返回命中的 pid', () => {
-    const pids = selectBypassOrphans([
+    const pids = selectDshOrphans([
       base,
       { ...base, pid: 2, openPaths: ['/Users/x/.dsh/…'] },
       { ...base, pid: 3, command: '/x/cli.js --profile sdk' }

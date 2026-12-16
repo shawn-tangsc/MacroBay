@@ -50,7 +50,7 @@ export function isRosterReconciling(): boolean {
   return reconciling
 }
 
-export function createBypassRosterIpcApi(input: DshRosterApiInput): DshRosterIpcApi {
+export function createDshRosterIpcApi(input: DshRosterApiInput): DshRosterIpcApi {
   const depsFor = (url: string): DsBotStartupOnceDeps => ({
     url,
     dshHome: input.dshHome,

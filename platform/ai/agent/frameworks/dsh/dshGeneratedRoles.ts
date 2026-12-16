@@ -11,7 +11,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-export type GeneratedBypassRole = Readonly<{
+export type GeneratedDshRole = Readonly<{
   id: string
   name: string
   description: string
@@ -47,7 +47,7 @@ export type GeneratedBypassRole = Readonly<{
 const text = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0
 
 /** 读构建期渲染的那份角色表；读不到或不合法就返回空（调用方据此只留手写的那几条）。 */
-export function readGeneratedBypassRoles(): readonly GeneratedBypassRole[] {
+export function readGeneratedDshRoles(): readonly GeneratedDshRole[] {
   const fromEnv = globalThis.process.env.MACROBAY_BYPASS_EMBED_ROLES
   const raw = fromEnv !== undefined && fromEnv.trim().length > 0
     ? fromEnv
@@ -61,10 +61,10 @@ export function readGeneratedBypassRoles(): readonly GeneratedBypassRole[] {
   }
   const list = (parsed as { roles?: unknown }).roles
   if (!Array.isArray(list)) return []
-  const out: GeneratedBypassRole[] = []
+  const out: GeneratedDshRole[] = []
   const seen = new Set<string>()
   for (const item of list) {
-    const role = item as Partial<Record<keyof GeneratedBypassRole, unknown>>
+    const role = item as Partial<Record<keyof GeneratedDshRole, unknown>>
     if (!text(role.id) || !text(role.name) || !text(role.description) || !text(role.skillDir) || !text(role.persona)) return []
     if (typeof role.order !== 'number' || !Number.isSafeInteger(role.order)) return []
     const dirs = (role as { skillDirs?: unknown }).skillDirs

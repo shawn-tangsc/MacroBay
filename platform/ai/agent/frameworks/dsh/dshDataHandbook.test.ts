@@ -7,7 +7,7 @@ import {
   buildDataHandbook,
   buildRoleReadingLines
 } from './dshDataHandbook.ts'
-import { readGeneratedBypassRoles, readGeneratedReadCapabilities } from './dshGeneratedRoles.ts'
+import { readGeneratedDshRoles, readGeneratedReadCapabilities } from './dshGeneratedRoles.ts'
 import { buildRosterPlans, buildChiefInstructions } from './dshDsBotRoster.ts'
 import { buildChannelBotInstructions } from './dshDsBotRosterInputs.ts'
 
@@ -31,7 +31,7 @@ const toolsIn = (text: string): string[] => [...text.matchAll(TOOL_IN_TEXT)].map
 describe('数据常识（每个 bot 必知）', () => {
   it('生成物在：只读能力与角色表都读得到（读不到就不注入，这里先红）', () => {
     expect(readGeneratedReadCapabilities().length).toBeGreaterThan(30)
-    expect(readGeneratedBypassRoles().length).toBeGreaterThan(0)
+    expect(readGeneratedDshRoles().length).toBeGreaterThan(0)
   })
 
   it('地图里出现的工具名全部存在于只读能力目录', () => {
@@ -44,7 +44,7 @@ describe('数据常识（每个 bot 必知）', () => {
       expect(known.has(tool), tool).toBe(true)
     }
     // 每只自己那段写的工具同样必须存在。
-    for (const role of readGeneratedBypassRoles()) {
+    for (const role of readGeneratedDshRoles()) {
       for (const tool of toolsIn(buildRoleReadingLines(role.tools))) {
         expect(known.has(tool), `${role.name}:${tool}`).toBe(true)
       }

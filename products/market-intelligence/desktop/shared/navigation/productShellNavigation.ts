@@ -23,11 +23,11 @@ export function navigateAppShell(detail: AppShellNavigateDetail): void {
  * 走事件不走 props：产品不许 import 壳层，而那块视图的宿主必须留在壳层（和页签共用同一份
  * 所有权裁决）。同一条事件带 `open: false` 就是关。
  */
-export function openBypassAgentDrawer(): void {
+export function openDshAgentDrawer(): void {
   window.dispatchEvent(new CustomEvent('app-shell:bypass-drawer', { detail: { open: true } }))
 }
 
-export function closeBypassAgentDrawer(): void {
+export function closeDshAgentDrawer(): void {
   window.dispatchEvent(new CustomEvent('app-shell:bypass-drawer', { detail: { open: false } }))
 }
 

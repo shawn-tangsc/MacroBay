@@ -11,7 +11,7 @@
 import { getPlatformFetch } from '@platform/network/platformFetch.ts'
 import { dshProcessAccess, ensureDshReady } from './dshProcessAccess.ts'
 import { createDshBotPost } from './dshDsBotPost.ts'
-import { findBypassBotIdByName } from './dshFreshPartStart.ts'
+import { findDshBotIdByName } from './dshFreshPartStart.ts'
 import { readBotsForRoster } from './dshDsBotRosterInputs.ts'
 
 export type WakeBotOutcome =
@@ -42,7 +42,7 @@ export type WakeBotDeps = Readonly<{
   retryDelaysMs?: readonly number[]
 }>
 
-export async function wakeBypassBotByName(
+export async function wakeDshBotByName(
   input: Readonly<{
     botName: string
     text: string
@@ -55,7 +55,7 @@ export async function wakeBypassBotByName(
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms) }))
   const findBotId = deps.findBotId ?? ((botName: string): string | undefined => {
     const home = dshProcessAccess()?.dshHome
-    return findBypassBotIdByName(botName)
+    return findDshBotIdByName(botName)
       ?? (home === undefined ? undefined : readBotsForRoster(home).find((bot) => bot.name === botName)?.id)
   })
   const readyUrl = deps.readyUrl ?? ensureDshReady

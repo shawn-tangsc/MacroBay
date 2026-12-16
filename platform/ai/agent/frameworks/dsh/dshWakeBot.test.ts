@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { wakeBypassBotByName, type WakeBotDeps } from './dshWakeBot.ts'
+import { wakeDshBotByName, type WakeBotDeps } from './dshWakeBot.ts'
 
 /**
  * 叫醒的退避重试（2026-12-15 真机）：续单改版审过之后叫祖师爷那一下撞上宿主 `bot/unavailable`
@@ -34,7 +34,7 @@ const depsOf = (responses: readonly (Response | null)[], sent: Array<Record<stri
 describe('叫醒某只 bot：暂时性失败按同一个 requestId 重试', () => {
   it('宿主回 bot/unavailable 一次，第二次成功 → 叫醒成功，requestId 一模一样', async () => {
     const sent: Array<Record<string, unknown>> = []
-    const outcome = await wakeBypassBotByName(
+    const outcome = await wakeDshBotByName(
       { botName: '祖师爷', text: '改版已过审：第 41 版', idempotencyKey: 'revision-wake:postgen:x:v41' },
       depsOf([unavailableResponse(), okResponse()], sent)
     )
@@ -46,7 +46,7 @@ describe('叫醒某只 bot：暂时性失败按同一个 requestId 重试', () =
 
   it('一直失败 → 如实回失败码与尝试次数，不假装叫醒', async () => {
     const sent: Array<Record<string, unknown>> = []
-    const outcome = await wakeBypassBotByName(
+    const outcome = await wakeDshBotByName(
       { botName: '祖师爷', text: 't', idempotencyKey: 'k' },
       depsOf([unavailableResponse()], sent)
     )
@@ -56,7 +56,7 @@ describe('叫醒某只 bot：暂时性失败按同一个 requestId 重试', () =
 
   it('bot 找不到不重试（不是暂时性问题）', async () => {
     const sent: Array<Record<string, unknown>> = []
-    const outcome = await wakeBypassBotByName(
+    const outcome = await wakeDshBotByName(
       { botName: '祖师爷', text: 't', idempotencyKey: 'k' },
       { ...depsOf([okResponse()], sent), findBotId: () => undefined }
     )

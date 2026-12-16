@@ -11,7 +11,7 @@ import type { McpServerTool } from '../../../mcp/server'
 import { resolveChannelDeliveryRecordTools } from './channelDeliveryRecordTools'
 import { resolveProductMcpTools, type ProductMcpToolOptions } from './productMcpTools'
 
-export function resolveBypassTools(
+export function resolveDshTools(
   options: ProductMcpToolOptions = {},
   /** 平台自己的动作工具（调用方注入：它需要 DSH 端口与频道投递，不进这一层）。 */
   actions: readonly McpServerTool[] = []

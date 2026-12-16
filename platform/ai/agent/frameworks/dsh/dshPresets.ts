@@ -1,4 +1,4 @@
-import { readGeneratedBypassRoles } from './dshGeneratedRoles.ts'
+import { readGeneratedDshRoles } from './dshGeneratedRoles.ts'
 import { CHIEF_DISPATCH_RULES, CHIEF_PERSONA } from '@platform/ai/agent/roles/chiefRole.ts'
 
 /**
@@ -93,7 +93,7 @@ const HAND_WRITTEN_PRESETS: readonly DshPresetSpec[] = Object.freeze([
 
 /** 十二生肖：来自构建期渲染的那份角色表（与产品那张表同一来源，不在平台手写第二份）。 */
 const GENERATED_PRESETS: readonly DshPresetSpec[] = Object.freeze(
-  readGeneratedBypassRoles().map((role): DshPresetSpec => Object.freeze({
+  readGeneratedDshRoles().map((role): DshPresetSpec => Object.freeze({
     id: role.id,
     name: role.name,
     description: role.description,

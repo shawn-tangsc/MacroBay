@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { createDshBotPost } from '@platform/ai/agent/frameworks/dsh/dshDsBotPost'
 import { readBotsForRoster } from '@platform/ai/agent/frameworks/dsh/dshDsBotRosterInputs'
-import { readGeneratedBypassRoles } from '@platform/ai/agent/frameworks/dsh/dshGeneratedRoles'
+import { readGeneratedDshRoles } from '@platform/ai/agent/frameworks/dsh/dshGeneratedRoles'
 import { CHIEF_NAME } from '@platform/ai/agent/frameworks/dsh/dshDsBotRoster'
 import {
   createWorkResultFallback,
@@ -50,7 +50,7 @@ export function startWorkResultFallback(input: {
   const databasePath = join(root, 'dsh-home', 'bot', 'coordination.sqlite')
   const ledgerPath = join(root, LEDGER_FILE)
   const ledger = readLedger(ledgerPath)
-  const targetName = readGeneratedBypassRoles().find((role) => role.id === TARGET_ROLE_KEY)?.name
+  const targetName = readGeneratedDshRoles().find((role) => role.id === TARGET_ROLE_KEY)?.name
 
   const fallback = createWorkResultFallback({
     enabled: true,

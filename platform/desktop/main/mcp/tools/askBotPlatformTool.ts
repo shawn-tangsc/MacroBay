@@ -27,7 +27,7 @@ import { mapDshInvocationToAskBot } from '@platform/ai/agent/frameworks/dsh/dshA
 import { limitMessageText } from '../../composition/messageLimit'
 import { readBotsForRoster } from '@platform/ai/agent/frameworks/dsh/dshDsBotRosterInputs'
 import { readRosterMap } from '@platform/ai/agent/frameworks/dsh/dshDsBotState'
-import { readGeneratedBypassRoles } from '@platform/ai/agent/frameworks/dsh/dshGeneratedRoles'
+import { readGeneratedDshRoles } from '@platform/ai/agent/frameworks/dsh/dshGeneratedRoles'
 import { CHIEF_NAME } from '@platform/ai/agent/frameworks/dsh/dshDsBotRoster'
 import { ensureDshReady, dshProcessAccess } from '@platform/ai/agent/frameworks/dsh/dshProcessAccess'
 import { inFlightChannelTurnCount } from '../../../../channels/currentChannelTurn'
@@ -150,7 +150,7 @@ export function createAskBotPlatformTool(input: {
      * 这里把「活着的主 Bot」并进目标表：**只加它一个**，不把用户自建的 bot 都放进来。
      */
     roles: () => {
-      const generated = readGeneratedBypassRoles().map((role) => ({ roleId: role.id, name: role.name }))
+      const generated = readGeneratedDshRoles().map((role) => ({ roleId: role.id, name: role.name }))
       const chief = bots().find((bot) => bot.name === CHIEF_NAME)
       return chief === undefined ? generated : [...generated, { roleId: chief.id, name: chief.name }]
     },

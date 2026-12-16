@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { DSH_PRESETS } from './dshPresets.ts'
 import { buildRosterPlans } from './dshDsBotRoster.ts'
-import { readGeneratedBypassRoles } from './dshGeneratedRoles.ts'
+import { readGeneratedDshRoles } from './dshGeneratedRoles.ts'
 
 /**
  * 侧栏颜色（用户 2026-12-11）：不同的小弟/写手要能一眼分开。
@@ -19,7 +19,7 @@ const PALETTE = new Set([
 
 describe('侧栏颜色：一处派生、同组不重复、只在调色板里', () => {
   it('每只预置的颜色来自角色表生成物（缺省才允许没有）', () => {
-    const generated = new Map(readGeneratedBypassRoles().map((role) => [role.id, role.color]))
+    const generated = new Map(readGeneratedDshRoles().map((role) => [role.id, role.color]))
     for (const preset of DSH_PRESETS) {
       const fromTable = generated.get(preset.id)
       if (fromTable === undefined) continue
@@ -29,7 +29,7 @@ describe('侧栏颜色：一处派生、同组不重复、只在调色板里', (
 
   it('写手/小弟的颜色必须等于主人的颜色（用户 2026-12-12 改口径）', () => {
     const byId = new Map(DSH_PRESETS.map((preset) => [preset.id, preset]))
-    const owners = new Map(readGeneratedBypassRoles().map((role) => [role.id, role]))
+    const owners = new Map(readGeneratedDshRoles().map((role) => [role.id, role]))
     for (const preset of DSH_PRESETS) {
       const generated = owners.get(preset.id)
       const ownerId = (generated as { ownerAgentId?: string } | undefined)?.ownerAgentId
@@ -55,7 +55,7 @@ describe('侧栏颜色：一处派生、同组不重复、只在调色板里', (
       if (color === '') continue
       expect(PALETTE.has(color), `${preset.id} 用了调色板外的颜色 ${color}`).toBe(true)
     }
-    for (const role of readGeneratedBypassRoles()) {
+    for (const role of readGeneratedDshRoles()) {
       const color = (role.color ?? '').trim()
       if (color === '') continue
       expect(PALETTE.has(color), `${role.id} 用了调色板外的颜色 ${color}`).toBe(true)

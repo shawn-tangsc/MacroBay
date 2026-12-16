@@ -4,7 +4,7 @@ import { join } from 'node:path'
 
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { createBypassRosterIpcApi, isRosterReconciling, markRosterReconciled } from './dshRosterApi.ts'
+import { createDshRosterIpcApi, isRosterReconciling, markRosterReconciled } from './dshRosterApi.ts'
 
 /**
  * 2026-12-10 用户报的缺陷：设置 › AI 角色只列 12 生肖，祖师爷（channel-bot）与小道童（chief）
@@ -17,7 +17,7 @@ afterEach(() => {
   cleanup = []
 })
 
-function apiWith(bots: Array<{ id: string; name: string }>): ReturnType<typeof createBypassRosterIpcApi> {
+function apiWith(bots: Array<{ id: string; name: string }>): ReturnType<typeof createDshRosterIpcApi> {
   const base = mkdtempSync(join(tmpdir(), 'roster-rows-'))
   const home = join(base, 'dsh-home')
   mkdirSync(join(home, 'bot'), { recursive: true })
@@ -25,7 +25,7 @@ function apiWith(bots: Array<{ id: string; name: string }>): ReturnType<typeof c
   for (const bot of bots) record[bot.id] = { id: bot.id, name: bot.name, instructions: 'x' }
   writeFileSync(join(home, 'bot', 'state.json'), JSON.stringify({ bots: record }))
   cleanup.push(() => rmSync(base, { recursive: true, force: true }))
-  return createBypassRosterIpcApi({
+  return createDshRosterIpcApi({
     dshHome: home,
     root: base,
     sharedWriting: '共用写法',
@@ -48,7 +48,7 @@ describe('重建配置与「还没对账」窗口（2026-12-11）', () => {
     // 半截 JSON：读不出来。重建必须能从这份坏文件里爬出来，写出一份可解析的。
     writeFileSync(join(base, 'dsbot-roster.json'), '{"version":1,"bots":{')
     cleanup.push(() => rmSync(base, { recursive: true, force: true }))
-    const api = createBypassRosterIpcApi({
+    const api = createDshRosterIpcApi({
       dshHome: home, root: base, sharedWriting: '共用写法', chiefAvatar: () => undefined,
         ensureUrl: async () => { throw new Error('重建配置不许联网拉起子进程') }
     })
@@ -74,7 +74,7 @@ describe('重建配置与「还没对账」窗口（2026-12-11）', () => {
       bots: { 'session-channel': { id: 'session-channel', name: '祖师爷', instructions: 'x' } }
     }))
     cleanup.push(() => rmSync(withBots, { recursive: true, force: true }))
-    const apiA = createBypassRosterIpcApi({
+    const apiA = createDshRosterIpcApi({
       dshHome: homeA, root: withBots, sharedWriting: '共用写法', chiefAvatar: () => undefined,
       ensureUrl: async () => null
     })
@@ -83,7 +83,7 @@ describe('重建配置与「还没对账」窗口（2026-12-11）', () => {
     // b 全新目录：没有 bot、也没有文件 → 正常首启，不出错误态（重建按钮在这里没有意义）
     const fresh = mkdtempSync(join(tmpdir(), 'roster-missing-b-'))
     cleanup.push(() => rmSync(fresh, { recursive: true, force: true }))
-    const apiB = createBypassRosterIpcApi({
+    const apiB = createDshRosterIpcApi({
       dshHome: join(fresh, 'dsh-home'), root: fresh, sharedWriting: '共用写法',
       chiefAvatar: () => undefined, ensureUrl: async () => null
     })
@@ -95,7 +95,7 @@ describe('重建配置与「还没对账」窗口（2026-12-11）', () => {
     // 半截 JSON：读不出来
     writeFileSync(join(base, 'dsbot-roster.json'), '{"version":1,"bots":{')
     cleanup.push(() => rmSync(base, { recursive: true, force: true }))
-    const api = createBypassRosterIpcApi({
+    const api = createDshRosterIpcApi({
       dshHome: join(base, 'dsh-home'), root: base, sharedWriting: '共用写法',
       chiefAvatar: () => undefined, ensureUrl: async () => null
     })
