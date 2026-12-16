@@ -189,7 +189,6 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     eventBusRuntime: deps.eventBusRuntime,
     platformFetch,
     recordDragonHall: (input) => recordDragonHallEntry({ writer: hallWriter, run: input.run as never, summary: input.summary as never }),
-    deleteAgentSessions: deps.deleteAgentSessions,
     ...webSearchHooksOf(deps), // 平台联网三条口（就绪/检索/正文抓取）：deps 没给就不带键。
     // 通知运行时是平台单例，等用的时候再取：装配完成在注册产品服务之后。
     submitNotification: async (request) => getNotificationRuntime().submit(request),

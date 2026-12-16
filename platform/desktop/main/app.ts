@@ -913,7 +913,6 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
               ...createProductHiddenWindowDeps({ entryUrl: workspaceDetachedEntryUrl, preload: join(__dirname, MAIN_WINDOW_PRELOAD_PATH), readNetwork: async () => (await settingsStore.readStartup()).network }),
               // 产品能看到的智能体会话面：形状与绑定都在 `productAgentPlatformWiring`，这里只传服务。
               ...composeProductAgentPlatformDeps({
-                agentServices,
                 webSearchService,
                 isAgentWebSearchProviderReady
               }),

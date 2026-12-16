@@ -100,7 +100,6 @@ export type IntelligenceModulePlatformHooks = WebSearchProductHooks & {
   onSourceEnabledChanged?: (sourceId: string) => void | Promise<void>
   /** Reconcile the automatic calendar job registry after a feed switch. */
   onCalendarEnabledChanged?: () => void | Promise<void>
-  deleteAgentSessions?: (sessionIds: string[]) => Promise<unknown>
   /** 平台通知运行时的提交入口（契约 §3.2）；未注入时来源事件不发通知，采集照常。 */
   submitNotification?: (request: NotificationSubmitRequest) => Promise<NotificationSubmitOutcome>
   /**

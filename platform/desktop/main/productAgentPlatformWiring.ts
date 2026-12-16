@@ -1,4 +1,3 @@
-import type { AgentPlatformServices } from '../../ai/agent-platform/services/agentServices'
 import type { AskOtherResult } from '@platform/ai/agent/frameworks/dsh/askBotCrossAsk'
 import { platformAskBotHandle } from './mcp/tools/askBotPlatformTool'
 import type { WebSearchFetchUrlsRequest, WebSearchResponse, WebSearchSearchKeywordsRequest } from '../../ai/web-search/contracts/webSearchContracts'
@@ -18,7 +17,6 @@ import type { WebSearchService } from '../../ai/web-search/runtime/WebSearchServ
  * 抽出来只搬家，一个字段、一个行为都没有变。
  */
 export type ProductAgentPlatformDeps = {
-  deleteAgentSessions?: (sessionIds: string[]) => Promise<unknown>
   isWebSearchProviderReady?: () => Promise<boolean>
   /**
    * 只读搜索入口：产品侧缺实际值时按平台既定开关/授权/代理去搜一次。
@@ -47,7 +45,6 @@ export type ProductAgentPlatformDeps = {
 
 /** 绑定这段契约需要的东西：只列**被用到的方法**，不把整个服务的接口搬过来。 */
 export type ProductAgentPlatformSource = {
-  agentServices: AgentPlatformServices
   webSearchService: WebSearchService
   isAgentWebSearchProviderReady: () => Promise<boolean>
 }
@@ -59,10 +56,9 @@ export type ProductAgentPlatformSource = {
  * 这一层再判一次就会有两处判据。
  */
 export function composeProductAgentPlatformDeps(source: ProductAgentPlatformSource): ProductAgentPlatformDeps {
-  const { agentServices, webSearchService } = source
+  const { webSearchService } = source
 
   return {
-    deleteAgentSessions: (sessionIds) => agentServices.sessions.deleteByIds(sessionIds),
     isWebSearchProviderReady: source.isAgentWebSearchProviderReady,
     searchWeb: (request) => webSearchService.searchKeywords(request),
     fetchUrls: (request) => webSearchService.fetchUrls(request),

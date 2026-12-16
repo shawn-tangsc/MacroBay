@@ -2,13 +2,10 @@ import type { BriefingPeriod } from '../../../contracts/dailyBriefingPeriod'
 import type { JobRuntime } from '@platform/jobs'
 
 import type { DailyBriefingLocale } from '../../../contracts/dailyBriefing'
-import type { DailyBriefSessionLinkStore } from './dailyBriefSessionLinks'
-import type { DailyBriefAttemptCleanup } from './dailyBriefSessionRetention'
 import type { DailyBriefingService } from './dailyBriefingService'
 import { catchUpMissedDailyBriefings } from './dailyBriefingCatchUp'
 import { notifyDailyBriefing, type DailyBriefingNoticeSubmit } from './dailyBriefingNotifier'
 import { localDate } from './dailyBriefingWindow'
-import { registerDailyBriefSessionRetentionJob } from '../jobs/registerDailyBriefSessionRetentionJob'
 import { applyDailyBriefingSchedules, registerDailyBriefingJob } from '../jobs/registerDailyBriefingJob'
 
 /**
@@ -29,10 +26,6 @@ export function wireDailyBriefingJobs(deps: Readonly<{
   periods: Readonly<{ getPeriods: () => Promise<readonly BriefingPeriod[]> }>
   /** 平台的落盘日志（app.log）。补跑是后台事实，必须留一条事后查得到的记录。 */
   log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
-  links: DailyBriefSessionLinkStore
-  deleteAgentSessions?: (sessionIds: string[]) => Promise<unknown>
-  /** The attempt store's tombstone writer; absent in a build that has no attempt table. */
-  markAttemptCleaned?: DailyBriefAttemptCleanup
   /** 通知端口；缺省表示未装配运行时，排期照常、只是不报「时区无效」。 */
   submitNotification?: DailyBriefingNoticeSubmit
 }>): (timeZone: string) => Promise<void> {
@@ -102,19 +95,6 @@ export function wireDailyBriefingJobs(deps: Readonly<{
     getPeriods: () => deps.periods.getPeriods(),
     onPaused
   })
-  if (deps.deleteAgentSessions) {
-    const deleteSessions = deps.deleteAgentSessions
-    registerDailyBriefSessionRetentionJob(deps.jobRuntime, {
-      links: deps.links,
-      deleteSessions: (sessionIds) => deleteSessions(sessionIds),
-      ...(deps.markAttemptCleaned ? { markAttemptCleaned: deps.markAttemptCleaned } : {}),
-      today: () => {
-        const zone = deps.timeZone()
-        return localDate(new Date().toISOString(), zone) ?? new Date().toISOString().slice(0, 10)
-      },
-      timeZone: deps.timeZone
-    })
-  }
   // 启动即看一次：昨天到今天之间错过的，就在这里补。
   catchUp()
   return async (timeZone) => {

@@ -291,7 +291,6 @@ export type ProductServiceDependencies = {
   registerProductAgentToolHandler: (registration: ProductAgentToolHandlerRegistration) => void
   registerProductCache: ProductCacheRegistrar
   registerProductDisposer: ProductServiceDisposerRegistrar
-  deleteAgentSessions?: (sessionIds: string[]) => Promise<unknown>
   isWebSearchProviderReady?: () => Promise<boolean>
   /** 只读搜索入口（产品侧缺值时取一次）；宿主透传平台 WebSearchService，产品不自己发请求。 */
   searchWeb?: (request: import('@platform/ai/web-search').WebSearchSearchKeywordsRequest) => Promise<Pick<import('@platform/ai/web-search').WebSearchResponse, 'results'>>

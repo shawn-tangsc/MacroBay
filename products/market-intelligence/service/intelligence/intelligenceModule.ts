@@ -541,16 +541,14 @@ export function getIntelligenceModule(
         now: () => new Date().toISOString(),
         }))
       .catch(() => undefined)
-    const markAttemptCleaned = dailyBriefingStore.markAttemptCleaned?.bind(dailyBriefingStore)
     const rescheduleBriefingForDisplayTimeZone = wireDailyBriefingJobs({
       jobRuntime,
       service: dailyBriefingService,
       getLocale: getAppLanguage,
       timeZone: shellTimeZone,
       periods: briefingPeriodsSource,
-      links: dailyBriefSessionLinks,
-      ...(markAttemptCleaned ? { markAttemptCleaned: (input) => markAttemptCleaned(input) } : {}), ...(hooks?.log === undefined ? {} : { log: hooks.log }),
-      ...(hooks?.deleteAgentSessions ? { deleteAgentSessions: hooks.deleteAgentSessions } : {}), ...(hooks?.submitNotification ? { submitNotification: hooks.submitNotification } : {})
+      ...(hooks?.log === undefined ? {} : { log: hooks.log }),
+      ...(hooks?.submitNotification ? { submitNotification: hooks.submitNotification } : {})
     })
     getModulePlatformHooks()?.onSettingsCommitted?.((change) => { if (change.changedKeys.includes('timeZone')) void rescheduleBriefingForDisplayTimeZone(change.next.timeZone) })
     intelligenceModule = {
@@ -564,8 +562,7 @@ export function getIntelligenceModule(
       newsSentiment: newsSentimentExposure,
       sourcesService,
       publicQueryService, dailyBriefingService,
-      briefingPeriods: briefingPeriodsSource.editor, dailyBriefingTimelinePorts: { ...(dailyBriefingStore.listPeriodRuns ? { listPeriodRuns: dailyBriefingStore.listPeriodRuns.bind(dailyBriefingStore) } : {}), ...(dailyBriefingStore.listAttempts ? { listAttempts: dailyBriefingStore.listAttempts.bind(dailyBriefingStore) } : {}), ...(dailyBriefingStore.list ? { list: dailyBriefingStore.list.bind(dailyBriefingStore) } : {}) }, deleteDailyBriefingPeriod: createDailyBriefingPeriodDeletion({ store: dailyBriefingStore, links: dailyBriefSessionLinks,
-        ...(hooks?.deleteAgentSessions ? { deleteAgentSessions: hooks.deleteAgentSessions } : {}) }),
+      briefingPeriods: briefingPeriodsSource.editor, dailyBriefingTimelinePorts: { ...(dailyBriefingStore.listPeriodRuns ? { listPeriodRuns: dailyBriefingStore.listPeriodRuns.bind(dailyBriefingStore) } : {}), ...(dailyBriefingStore.listAttempts ? { listAttempts: dailyBriefingStore.listAttempts.bind(dailyBriefingStore) } : {}), ...(dailyBriefingStore.list ? { list: dailyBriefingStore.list.bind(dailyBriefingStore) } : {}) }, deleteDailyBriefingPeriod: createDailyBriefingPeriodDeletion({ store: dailyBriefingStore, links: dailyBriefSessionLinks }),
       dailyBriefFactEnsure,
       dailyBriefingAiSettings: dailyBriefingSettings,
       rawRecordStore,
