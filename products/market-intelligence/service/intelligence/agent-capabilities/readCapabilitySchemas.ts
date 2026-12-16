@@ -329,7 +329,6 @@ export const translationStatusOutputSchema = {
         resolvedTargetLocale: { type: 'string' },
         providerId: { type: 'string' },
         modelId: { type: 'string' },
-        defaultModelId: { type: 'string' },
         translateTitle: { type: 'boolean' },
         translateSummary: { type: 'boolean' },
         translateEvidenceExcerpt: { type: 'boolean' }

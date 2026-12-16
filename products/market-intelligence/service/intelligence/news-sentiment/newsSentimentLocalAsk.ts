@@ -1,6 +1,4 @@
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
-import type { ProviderState } from '@platform/ai/providers/modelProviderTypes'
-import type { ModelDefaultsSettings } from '@platform/settings/schema/appSettings'
 
 import type { NewsSentimentSettings } from '../schema/newsSentiment'
 import { resolveNewsSentimentModel } from './newsSentimentSettings'
@@ -24,8 +22,6 @@ export type NewsSentimentLocalAsk = (messages: readonly StructuredModelMessage[]
 
 export function createNewsSentimentLocalAsk(deps: Readonly<{
   getSettings: () => Promise<NewsSentimentSettings>
-  getProviderState?: () => Promise<ProviderState>
-  getModelDefaults?: () => Promise<ModelDefaultsSettings>
   invokeText?: NewsSentimentLocalTextInvoke
   now?: () => string
 }>): NewsSentimentLocalAsk {
@@ -33,15 +29,7 @@ export function createNewsSentimentLocalAsk(deps: Readonly<{
     const settings = await deps.getSettings()
     if (!settings.modelScoringEnabled) return { ok: false, code: 'model-off' }
     if (deps.invokeText === undefined) return { ok: false, code: 'model-unavailable' }
-    const [providerState, modelDefaults] = await Promise.all([
-      deps.getProviderState?.().catch(() => undefined) ?? Promise.resolve(undefined),
-      deps.getModelDefaults?.().catch(() => undefined) ?? Promise.resolve(undefined)
-    ])
-    const model = resolveNewsSentimentModel({
-      settings,
-      modelDefaults: modelDefaults ?? null,
-      providers: providerState?.providers ?? []
-    })
+    const model = resolveNewsSentimentModel({ settings })
     if (model.providerId === undefined || model.modelId === undefined) {
       return { ok: false, code: 'model-unavailable' }
     }

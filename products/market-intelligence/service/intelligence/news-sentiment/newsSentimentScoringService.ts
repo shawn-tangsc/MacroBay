@@ -2,7 +2,6 @@ import { buildNewsSentimentRecord } from './newsSentimentRecordBuilder'
 import { admitNewsItemByTranslation } from './newsSentimentTranslationAdmission'
 import { newsScoringMaterialRowsOf } from './newsSentimentMaterialRows'
 import type { ProviderState } from '@platform/ai/providers/modelProviderTypes'
-import type { ModelDefaultsSettings } from '@platform/settings/schema/appSettings'
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import { triggerNewsSentimentAnalysis } from './newsSentimentAutoAnalysisReader'
 import { bodyGateFor } from './newsSentimentBodyGate'
@@ -82,7 +81,6 @@ export function createNewsSentimentScoringService(deps: {
   store: Pick<NewsSentimentStore, 'getLatestSentiment' | 'getDocument' | 'upsertSentiment' | 'listLatestSentiment' | 'escalations' | 'modelHealth'>
   settingsStore: Pick<NewsSentimentSettingsStore, 'getSettings'>
   getProviderState?: () => Promise<ProviderState>
-  getModelDefaults?: () => Promise<ModelDefaultsSettings>
   invoke: NewsSentimentInvoke
   /** 纯文本调用口：**有它就换四问字段流**，没有就留在旧 JSON 分支（切换当天要能回退）。 */
   invokeText?: NewsSentimentInvokeText
@@ -121,15 +119,8 @@ export function createNewsSentimentScoringService(deps: {
       suppressArrivalNotices?: boolean
     }): Promise<NewsSentimentScoringResult> {
       const settings = await deps.settingsStore.getSettings()
-      const [providerState, modelDefaults] = await Promise.all([
-        deps.getProviderState?.().catch(() => undefined) ?? Promise.resolve(undefined),
-        deps.getModelDefaults?.().catch(() => undefined) ?? Promise.resolve(undefined)
-      ])
-      const model = resolveNewsSentimentModel({
-        settings,
-        modelDefaults: modelDefaults ?? null,
-        providers: providerState?.providers ?? []
-      })
+      const providerState = await deps.getProviderState?.().catch(() => undefined)
+      const model = resolveNewsSentimentModel({ settings })
       const modelRef =
         model.providerId && model.modelId ? `${model.providerId}:${model.modelId}` : undefined
       const useModel = settings.modelScoringEnabled && Boolean(modelRef)
@@ -221,7 +212,7 @@ export function createNewsSentimentScoringService(deps: {
         // 评分**只认模型**（用户 2026-12-07：已经有模型打分了，不需要再加入规则）。
         // 模型不可用 / 调用失败 / 判不出来 → 这条没有评分：不写任何判定行（不写 rules 行），
         // 留下具名未评分状态，下一轮再试。界面按「未评分」显示，不推送手机。
-        if (!(useModel && model.providerId && model.modelId)) {
+        if (deps.translationOnly !== true && !(useModel && model.providerId && model.modelId)) {
           countUnscored(settings.modelScoringEnabled ? 'model-off' : 'model-unavailable')
           unjudged += 1
           attemptedUnjudged.add(item.itemId)
@@ -244,7 +235,6 @@ export function createNewsSentimentScoringService(deps: {
               ...(item.sourceTrust === undefined ? {} : { sourceTrust: item.sourceTrust }) },
             body,
             language,
-            modelDefaults: modelDefaults ?? null,
             providerState,
             invokeText: deps.invokeText,
             takeCall: () => {
@@ -268,8 +258,8 @@ export function createNewsSentimentScoringService(deps: {
         let promptVersion: string | undefined
         const caveats: string[] = []
 
-        const providerId = model.providerId
-        const modelId = model.modelId
+        const providerId = model.providerId ?? ''
+        const modelId = model.modelId ?? ''
         let modelJudgment: NewsSentimentJudgment | null = null
         let scoredLanguageUsed: 'zh-CN' | 'en-US' | undefined, promptUsed: string | undefined
         let modelError: 'invalid' | 'failed' | 'budget' | 'degraded' = 'failed'

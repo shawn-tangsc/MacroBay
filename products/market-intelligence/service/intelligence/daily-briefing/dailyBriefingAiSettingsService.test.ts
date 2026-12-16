@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import { createDailyBriefingAiSettingsService } from './dailyBriefingAiSettingsService'
 import { createDailyBriefingAiSettingsStore, createInMemoryDailyBriefingAiSettingsStorage } from './dailyBriefingAiSettingsStore'
@@ -8,7 +8,6 @@ const providers = [
   { id: 'p2', enabled: true, baseUrl: 'https://p2', apiKey: 'k', models: [{ id: 'm2', capabilities: { chat: true } }] }
 ]
 const deps = {
-  getModelDefaults: async () => ({ assistantModelId: 'p:m' }) as never,
   getProviderState: async () => ({ providers }) as never
 }
 
@@ -40,11 +39,11 @@ function service() {
 }
 
 describe('daily briefing AI settings service', () => {
-  it('shows the default model and saves a custom one', async () => {
+  it('shows the editorial default and saves a custom model', async () => {
     const api = service()
     expect(await api.getView()).toEqual({
       settings: { editorialEnabled: true, providerId: '', modelId: '', webSearchEnabled: false },
-      resolved: { state: 'agent', providerId: 'p', modelId: 'm', source: 'default' },
+      resolved: { state: 'agent-session' },
       webSearchSupported: false
     })
     expect(await api.save({ providerId: 'p2', modelId: 'm2' })).toMatchObject({
@@ -53,7 +52,7 @@ describe('daily briefing AI settings service', () => {
     })
   })
 
-  it('reports server-side web search support for the agent model, not the editorial default', async () => {
+  it('reports server-side web search support for a callable custom model', async () => {
     const official = {
       id: 'anthropic',
       enabled: true,
@@ -62,18 +61,20 @@ describe('daily briefing AI settings service', () => {
       endpoints: [{ protocol: 'messages', baseUrl: 'https://api.anthropic.com' }],
       models: [{ id: 'claude-sonnet-4-5', capabilities: { chat: true, agentRuntimes: { claudeCode: true } } }]
     }
+    const store = seededStore()
+    await store.save(editorSettings('anthropic', 'claude-sonnet-4-5'))
     const api = createDailyBriefingAiSettingsService({
-      store: createDailyBriefingAiSettingsStore(createInMemoryDailyBriefingAiSettingsStorage(), () => '2026-10-30T01:00:00.000Z'),
-      getModelDefaults: async () => ({ assistantModelId: 'p:m', agentModelId: 'anthropic:claude-sonnet-4-5' }) as never,
-      getProviderState: async () => ({ providers: [...providers, official] }) as never
+      store,
+          getProviderState: async () => ({ providers: [...providers, official] }) as never
     })
 
     expect((await api.getView()).webSearchSupported).toBe(true)
 
+    const thirdPartyStore = seededStore()
+    await thirdPartyStore.save(editorSettings('tokenrhythm', 'model'))
     const thirdParty = createDailyBriefingAiSettingsService({
-      store: createDailyBriefingAiSettingsStore(createInMemoryDailyBriefingAiSettingsStorage(), () => '2026-10-30T01:00:00.000Z'),
-      getModelDefaults: async () => ({ assistantModelId: 'p:m', agentModelId: 'tokenrhythm:model' }) as never,
-      getProviderState: async () => ({ providers: [
+      store: thirdPartyStore,
+          getProviderState: async () => ({ providers: [
         { id: 'tokenrhythm', enabled: true, baseUrl: 'https://tokenrhythm.studio', apiKey: 'k', endpoints: [{ protocol: 'messages', baseUrl: 'https://tokenrhythm.studio' }], models: [{ id: 'model', capabilities: { chat: true, agentRuntimes: { claudeCode: true } } }] }
       ] }) as never
     })
@@ -86,26 +87,21 @@ describe('daily briefing AI settings service', () => {
     await expect(api.save({ providerId: 'p' })).rejects.toThrow('daily-briefing-model-half-bound')
   })
 
-  it('falls back to the platform default agent model when the custom model is unavailable', async () => {
+  it('runs the Rabbit DSH agent session without a platform default model when no custom model is set', async () => {
     const store = seededStore()
-    await store.save(editorSettings('p2', 'm2'))
     const api = createDailyBriefingAiSettingsService({
       store,
-      getModelDefaults: async () => ({ assistantModelId: 'p2:m2', agentModelId: 'p:m' }) as never,
-      getProviderState: async () => ({ providers: [agentProvider('p', 'm'), agentProvider('p2', 'm2', false)] }) as never
+      getProviderState: async () => ({ providers: [agentProvider('p', 'm')] }) as never
     })
 
-    expect(await api.ensureAgentModel()).toEqual({
-      state: 'agent', providerId: 'p', modelId: 'm', source: 'default', fallback: 'custom-unavailable'
-    })
+    expect(await api.ensureAgentModel()).toEqual({ state: 'agent-session' })
   })
 
-  it('reports unavailable instead of calling anything when neither model can be called', async () => {
+  it('does not fall back to a platform default agent model when the custom model is unavailable', async () => {
     const store = seededStore()
     await store.save(editorSettings('p2', 'm2'))
     const api = createDailyBriefingAiSettingsService({
       store,
-      getModelDefaults: async () => ({ assistantModelId: 'p2:m2', agentModelId: 'p:retired' }) as never,
       getProviderState: async () => ({ providers: [agentProvider('p', 'm'), agentProvider('p2', 'm2', false)] }) as never
     })
 
@@ -117,22 +113,10 @@ describe('daily briefing AI settings service', () => {
     await store.save(editorSettings('p2', 'm2'))
     const api = createDailyBriefingAiSettingsService({
       store,
-      getModelDefaults: async () => ({ assistantModelId: 'p:m', agentModelId: 'p:m' }) as never,
-      getProviderState: async () => ({ providers: [agentProvider('p', 'm'), agentProvider('p2', 'm2')] }) as never
+          getProviderState: async () => ({ providers: [agentProvider('p', 'm'), agentProvider('p2', 'm2')] }) as never
     })
 
     expect(await api.ensureAgentModel()).toEqual({ state: 'agent', providerId: 'p2', modelId: 'm2', source: 'custom' })
-  })
-
-  it('follows the platform default agent model when no custom model is set', async () => {
-    const store = seededStore()
-    const api = createDailyBriefingAiSettingsService({
-      store,
-      getModelDefaults: async () => ({ assistantModelId: '', agentModelId: 'p:m' }) as never,
-      getProviderState: async () => ({ providers: [agentProvider('p', 'm')] }) as never
-    })
-
-    expect(await api.ensureAgentModel()).toEqual({ state: 'agent', providerId: 'p', modelId: 'm', source: 'default' })
   })
 
   it('reports disabled when AI editing is off', async () => {
@@ -140,8 +124,7 @@ describe('daily briefing AI settings service', () => {
     await store.save(editorSettings('p2', 'm2', false))
     const api = createDailyBriefingAiSettingsService({
       store,
-      getModelDefaults: async () => ({ assistantModelId: 'p:m', agentModelId: 'p:m' }) as never,
-      getProviderState: async () => ({ providers: [agentProvider('p', 'm'), agentProvider('p2', 'm2')] }) as never
+          getProviderState: async () => ({ providers: [agentProvider('p', 'm'), agentProvider('p2', 'm2')] }) as never
     })
 
     expect(await api.ensureAgentModel()).toEqual({ state: 'disabled' })

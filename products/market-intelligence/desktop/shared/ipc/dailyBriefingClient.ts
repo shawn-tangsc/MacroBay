@@ -112,6 +112,7 @@ export type DailyBriefingSettingsView = Readonly<{
   webSearchSupported: boolean
   resolved:
     | Readonly<{ state: 'disabled' }>
+    | Readonly<{ state: 'agent-session' }>
     | Readonly<{ state: 'agent'; providerId: string; modelId: string; source: 'default' | 'custom'; fallback?: 'custom-unavailable' }>
     | Readonly<{ state: 'unavailable'; reason: 'default-unavailable' }>
 }>
@@ -374,6 +375,7 @@ function isLanguageView(value: unknown): value is DailyBriefingLanguageView {
 function isResolvedModel(value: unknown): value is DailyBriefingSettingsView['resolved'] {
   if (!isRecord(value)) return false
   if (value.state === 'disabled') return true
+  if (value.state === 'agent-session') return true
   if (value.state === 'unavailable') return value.reason === 'default-unavailable'
   return value.state === 'agent' && isText(value.providerId) && isText(value.modelId) &&
     (value.source === 'default' || value.source === 'custom') &&

@@ -272,9 +272,7 @@ export function getIntelligenceModule(
       pipeline,
       jobRuntime,
       structuredModelInvocation,
-      getAppLanguage,
-      getProviderState: hooks?.getProviderState,
-      getModelDefaults: hooks?.getModelDefaults
+      getAppLanguage
     })
     const newsSentiment = createIntelligenceNewsSentiment({
       dataDir,
@@ -343,7 +341,7 @@ export function getIntelligenceModule(
         createDailyBriefingAiSettingsJsonStorage(join(dataDir, 'daily-briefing-settings.json')),
         () => new Date().toISOString()
       ),
-      ...(hooks?.getModelDefaults ? { getModelDefaults: hooks.getModelDefaults } : {}), ...(hooks?.getProviderState ? { getProviderState: hooks.getProviderState } : {})
+      ...(hooks?.getProviderState ? { getProviderState: hooks.getProviderState } : {})
     })
     // Periods are the runtime's schedule (§11.6b): the old settings file is still read by the
     // settings surface, but it no longer decides when an edition runs.

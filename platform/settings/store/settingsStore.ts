@@ -10,7 +10,6 @@ import {
   normalizeAgentSettings,
   normalizeMainWindowSettings,
   normalizeAssistantPlatformSettings,
-  normalizeModelDefaultsSettings,
   normalizeChatSettings,
   normalizeAppSettings,
   normalizeNetworkSettings,
@@ -106,10 +105,6 @@ export function updateAppSettings(
       patch.assistant === undefined
         ? current.assistant
         : normalizeAssistantPlatformSettings(patch.assistant, current.assistant),
-    modelDefaults:
-      patch.modelDefaults === undefined
-        ? current.modelDefaults
-        : normalizeModelDefaultsSettings(patch.modelDefaults, current.modelDefaults),
     chat: patch.chat === undefined ? current.chat : normalizeChatSettings(patch.chat, current.chat),
     notifications:
       patch.notifications === undefined

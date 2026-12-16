@@ -27,7 +27,6 @@ import {ModelServiceProviderPage} from './model-service/ModelServiceProviderPage
 import {ModelServiceLoadSurface} from './model-service/ModelServiceLoadSurface'
 import {useModelServiceProviders} from './model-service/useModelServiceProviders'
 import {InUseModelRetiredBanner} from './model-service/InUseModelRetiredBanner'
-import {ModelServiceDefaultModelsSection} from './model-service/ModelServiceDefaultModelsSection'
 import {useInUseModelPatrol} from './model-service/useInUseModelPatrol'
 import {NotificationBell} from './notifications/NotificationBell'
 import {NotificationCenterDrawer} from './notifications/NotificationCenterDrawer'

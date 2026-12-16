@@ -49,8 +49,7 @@ const VIEW: NewsSentimentView = {
 
 const SETTINGS: NewsSentimentSettingsView = {
   settings: { modelScoringEnabled: true, providerId: '', modelId: '', updatedAt: '2026-10-24T13:00:00.000Z' },
-  resolution: { source: 'platform-fast', defaultModelState: 'ready', providerId: 'p', modelId: 'm' },
-  defaultFastModel: { providerId: 'p', modelId: 'm', name: 'Provider · Fast' }
+  resolution: { source: 'unavailable' }
 }
 
 function client(overrides: Partial<NewsSentimentClient> = {}): NewsSentimentClient {

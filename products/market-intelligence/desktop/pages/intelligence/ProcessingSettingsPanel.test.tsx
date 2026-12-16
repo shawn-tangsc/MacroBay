@@ -56,17 +56,15 @@ const TRANSLATION_SETTINGS = {
 
 const RULE_ONLY: NewsSentimentSettingsView = {
   settings: { modelScoringEnabled: false, providerId: '', modelId: '', updatedAt: '2026-11-10T00:00:00.000Z' },
-  resolution: { source: 'platform-fast', defaultModelState: 'ready', providerId: 'p', modelId: 'fast' },
-  defaultFastModel: { providerId: 'p', modelId: 'fast', name: 'Provider · Fast' }
-}
-const FOLLOW_FAST: NewsSentimentSettingsView = {
-  ...RULE_ONLY,
-  settings: { ...RULE_ONLY.settings, modelScoringEnabled: true }
+  resolution: { source: 'unavailable' }
 }
 const EXPLICIT: NewsSentimentSettingsView = {
-  ...FOLLOW_FAST,
-  settings: { ...FOLLOW_FAST.settings, providerId: 'p', modelId: 'chat' },
-  resolution: { source: 'explicit', defaultModelState: 'ready', providerId: 'p', modelId: 'chat' }
+  settings: { modelScoringEnabled: true, providerId: 'p', modelId: 'chat', updatedAt: '2026-11-10T00:00:00.000Z' },
+  resolution: { source: 'explicit', providerId: 'p', modelId: 'chat' }
+}
+const FOLLOW_FAST: NewsSentimentSettingsView = {
+  settings: { modelScoringEnabled: true, providerId: 'p', modelId: 'fast', updatedAt: '2026-11-10T00:00:00.000Z' },
+  resolution: { source: 'explicit', providerId: 'p', modelId: 'fast' }
 }
 
 let root: Root | undefined
@@ -208,7 +206,7 @@ describe('ProcessingSettingsPanel · 情绪评分（开关一行、模型一行�
     expect(modelRow()).toBeNull()
   })
 
-  it('打开后模型行出下拉：跟随快速模型带名字，其余是各供应商可用的聊天模型', async () => {
+  it('打开后模型行出下拉：列各供应商可用的聊天模型（不再有跟随快速模型选项）', async () => {
     getSettings.mockResolvedValue(FOLLOW_FAST)
     await mount()
 
@@ -218,7 +216,6 @@ describe('ProcessingSettingsPanel · 情绪评分（开关一行、模型一行�
         .dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
     })
     const options = [...document.querySelectorAll('.ant-select-item-option')].map((node) => node.textContent)
-    expect(options).toContain(settingsText.followFast.replace('{name}', 'Provider · Fast'))
     expect(options).toContain('Provider · Chat')
   })
 
@@ -264,7 +261,7 @@ describe('ProcessingSettingsPanel · 情绪评分（开关一行、模型一行�
 
     // 控件回到原值：没写成就不能显示成写成了。
     expect(modelRow()!.querySelector('.ant-select-selection-item')?.textContent)
-      .toBe(settingsText.followFast.replace('{name}', 'Provider · Fast'))
+      .toBe('Provider · Fast')
 
     // 「再试一次」重放的是同一次写。
     saveSettings.mockResolvedValue(EXPLICIT)

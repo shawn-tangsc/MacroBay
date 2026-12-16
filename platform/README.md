@@ -24,7 +24,7 @@
 | `i18n` | 通用国际化机制。 |
 | `observability` | 结构化应用日志：单一写入器、写入器内轮转、写入前脱敏。 |
 | `time` | 服务端决策用的时区读取：配置时区下的分钟数。 |
-| `ai` | 模型供应商、一次模型调用编排、默认模型与模型兼容、联网搜索、产品工具注册表、agent 框架提供方（当前 DSH）。 |
+| `ai` | 模型供应商、一次模型调用编排、配置里模型引用的解析校验、模型兼容、联网搜索、产品工具注册表、agent 框架提供方（当前 DSH）。 |
 | `channels` | 消息通道：渠道适配器、入站/出站、投递与审计。 |
 | `contracts` | 通用平台契约类型（查询结果、结构化文本）。 |
 | `mcp` | MCP 服务端机制（只读、回环）。 |
@@ -68,7 +68,7 @@
 - `workspace/runtime`、`workspace/persistence`：工作区运行时及其存储。
 - `ai/providers`：模型供应商适配器与供应商存储。
 - `ai/invocation`：模型调用编排与结构化输出解析。
-- `ai/model-defaults`：默认模型选择。
+- `ai/model-defaults`：配置里模型引用的解析校验（不再有平台默认模型）。
 - `ai/model-compatibility`：模型兼容判断与供应商运行时检查类型。
 - `ai/product-tools`：产品工具注册表与装配契约。
 - `ai/conversation-lane`：同一会话的 FIFO 串行。

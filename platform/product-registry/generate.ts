@@ -278,7 +278,7 @@ import type { ProductAgentToolHandlerRegistration } from '@platform/ai/product-t
 import type { ProductCacheRegistrar } from '@platform/storage/cache-governance/productCacheRegistrar'
 import { runProductRegistration } from '@platform/product-registry/productRegistrationFailure'
 import type { ProductServiceDisposerRegistrar } from '@platform/product-registry/productServiceDisposerRegistry'
-import type { ModelDefaultsSettings, NetworkSettings } from '@platform/settings/schema/appSettings'
+import type { NetworkSettings } from '@platform/settings/schema/appSettings'
 import type { SecretVault } from '@platform/secrets/secretVaultTypes'
 ${imports ? `\n${imports}` : ''}
 
@@ -290,7 +290,6 @@ export type ProductServiceDependencies = {
   eventBusRuntime: EventBusRuntime
   getProviderState: () => Promise<ProviderState>
   getAppLanguage: () => Promise<'zh-CN' | 'en-US'>
-  getModelDefaults: () => Promise<ModelDefaultsSettings>
   /** The reader's display zone; a product's schedule and day boundary follow the setting. */
   getTimeZone: () => string
   getNetworkSettings: () => Promise<NetworkSettings>

@@ -1,7 +1,5 @@
 import { join } from 'node:path'
 
-import { resolveConfiguredModel } from '@platform/ai/model-defaults/configuredDefaultModel'
-
 import { newsSentimentStorageReasonOfMessage, type NewsSentimentStorageReason } from '../../contracts/newsSentimentStorage'
 import { newsBudgetLimits } from '../../contracts/newsBudgetLimits'
 import { createNewsSentimentSettingsJsonStorage, createNewsSentimentSettingsStore } from './news-sentiment/newsSentimentSettingsStore'
@@ -111,29 +109,7 @@ export function createIntelligenceNewsSentiment(input: {
   const newsSentimentQuery = newsSentimentPieces?.query
   const readNewsSentimentSettings = async (): Promise<NewsSentimentSettingsView> => {
     const settings = await newsSentimentSettingsStore.getSettings()
-    const [providerState, modelDefaults] = await Promise.all([
-      hooks?.getProviderState?.().catch(() => undefined) ?? Promise.resolve(undefined),
-      hooks?.getModelDefaults?.().catch(() => undefined) ?? Promise.resolve(undefined)
-    ])
-    const resolution = resolveNewsSentimentModel({
-      settings,
-      modelDefaults: modelDefaults ?? null,
-      providers: providerState?.providers ?? []
-    })
-    const fastResolution = modelDefaults?.fastModelId
-      ? resolveConfiguredModel({
-          value: modelDefaults.fastModelId,
-          providers: providerState?.providers ?? [],
-          isModelAcceptable: (_provider, model) => model.capabilities.chat === true
-        })
-      : undefined
-    return {
-      settings,
-      resolution,
-      ...(fastResolution?.ok
-        ? { defaultFastModel: { providerId: fastResolution.ref.providerId, modelId: fastResolution.ref.modelId, name: `${fastResolution.providerName} · ${fastResolution.modelName}` } }
-        : {})
-    }
+    return { settings, resolution: resolveNewsSentimentModel({ settings }) }
   }
   const newsSentimentSettings = {
     get: readNewsSentimentSettings,
@@ -167,8 +143,6 @@ export function createIntelligenceNewsSentiment(input: {
   // 「为什么值得看」与三段解读是判断，走申猴。用户 2026-12-09：不许让分类问题占申猴。
   const askLocal = createNewsSentimentLocalAsk({
     getSettings: () => newsSentimentSettingsStore.getSettings(),
-    ...(hooks.getProviderState === undefined ? {} : { getProviderState: hooks.getProviderState }),
-    ...(hooks.getModelDefaults === undefined ? {} : { getModelDefaults: hooks.getModelDefaults }),
     ...(structuredModelInvocation.invokeText === undefined ? {} : {
       invokeText: async (request: Parameters<NewsSentimentLocalTextInvoke>[0]) => {
         const result = await structuredModelInvocation.invokeText!(request)

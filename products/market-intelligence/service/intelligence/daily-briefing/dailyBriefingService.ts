@@ -417,7 +417,7 @@ export function createDailyBriefingService(deps: Readonly<{
           }
         }
         if (turn.state === 'accepted') {
-          document = model?.state === 'agent' ? withEditorialModel(turn.document, model) : turn.document
+          document = model?.state === 'agent' && model.providerId && model.modelId ? withEditorialModel(turn.document, model) : turn.document
         } else {
           // The fact layer is publishable on its own: the reader gets today's numbers and a stated
           // "this edition has no interpretation", which is a different thing from "no brief today".

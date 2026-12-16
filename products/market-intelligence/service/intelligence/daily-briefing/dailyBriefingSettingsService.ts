@@ -34,6 +34,7 @@ export type DailyBriefingSettingsView = Readonly<{
   webSearchSupported: boolean
   resolved:
     | Readonly<{ state: 'disabled' }>
+    | Readonly<{ state: 'agent-session' }>
     | Readonly<{ state: 'agent'; providerId: string; modelId: string; source: 'default' | 'custom'; fallback?: 'custom-unavailable' }>
     | Readonly<{ state: 'unavailable'; reason: 'default-unavailable' }>
 }>

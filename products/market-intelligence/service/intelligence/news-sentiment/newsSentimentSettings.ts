@@ -1,8 +1,4 @@
-import { resolveConfiguredModel, type ResolvableProvider } from '@platform/ai/model-defaults/configuredDefaultModel'
-import type { ModelDefaultsSettings } from '@platform/settings/schema/appSettings'
-
 import type {
-  NewsSentimentDefaultModelState,
   NewsSentimentModelResolution,
   NewsSentimentSettings
 } from '../schema/newsSentiment'
@@ -60,46 +56,14 @@ export function applyNewsSentimentSettingsPatch(
 /**
  * 舆情用哪个模型——唯一解析器。
  *
- * | 产品设置 | 平台快速模型 | 结果 |
- * | --- | --- | --- |
- * | 显式绑定 | 任意 | explicit（即使不可用也保持绑定） |
- * | 空 | 可解析 | platform-fast |
- * | 空 | 未配置 / 失效 | unavailable → 规则兜底 |
+ * 舆情打分现在交给申猴 agent；这里只认读者在产品设置里的显式绑定，未配置时返回 unavailable
+ * （不再回退平台快速模型；本地标题翻译走翻译模型默认值，不依赖这个解析）。
  */
 export function resolveNewsSentimentModel(input: {
   settings: Pick<NewsSentimentSettings, 'providerId' | 'modelId'>
-  modelDefaults?: Pick<ModelDefaultsSettings, 'fastModelId'> | null
-  providers: readonly ResolvableProvider[]
 }): NewsSentimentModelResolution {
-  const explicitProviderId = input.settings.providerId.trim()
-  const explicitModelId = input.settings.modelId.trim()
-  const fastValue = input.modelDefaults?.fastModelId?.trim() ?? ''
-
-  const fastResolution = resolveConfiguredModel({
-    value: fastValue,
-    providers: input.providers,
-    isModelAcceptable: (_provider, model) => model.capabilities.chat === true
-  })
-  const defaultModelState: NewsSentimentDefaultModelState =
-    fastValue.length === 0 ? 'unset' : fastResolution.ok ? 'ready' : 'unavailable'
-
-  if (explicitProviderId && explicitModelId) {
-    return {
-      source: 'explicit',
-      defaultModelState,
-      providerId: explicitProviderId,
-      modelId: explicitModelId
-    }
-  }
-
-  if (fastResolution.ok) {
-    return {
-      source: 'platform-fast',
-      defaultModelState,
-      providerId: fastResolution.ref.providerId,
-      modelId: fastResolution.ref.modelId
-    }
-  }
-
-  return { source: 'unavailable', defaultModelState }
+  const providerId = input.settings.providerId.trim()
+  const modelId = input.settings.modelId.trim()
+  if (providerId && modelId) return { source: 'explicit', providerId, modelId }
+  return { source: 'unavailable' }
 }

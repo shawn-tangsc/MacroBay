@@ -259,15 +259,6 @@ describe('desktop main IPC surface', () => {
     )
   })
 
-  it('passes the model-service defaults through the product service seam', () => {
-    // 默认翻译模型等默认值只读透出：产品不得自己读写 app settings。
-    expect(appSource).toContain('getModelDefaults: async () => (await settingsStore.readStartup()).modelDefaults')
-    expect(appSource.indexOf('getModelDefaults: async () => (await settingsStore.readStartup()).modelDefaults')).toBeGreaterThan(
-      appSource.indexOf('registerProductServices: async () => options.registerProductServices?.({')
-    )
-    expect(generatedProductServicesSource).toContain('getModelDefaults: () => Promise<ModelDefaultsSettings>')
-  })
-
   it('keeps products and product IPC active in product acceptance mode', () => {
     // 判定搬到了 `productBootstrapSelection.ts`，但**必须还被 app.ts 用着**：
     // 只断言模块里有函数会变成永不红的空壳（函数在、没人调）。

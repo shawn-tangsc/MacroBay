@@ -33,13 +33,6 @@ describe('app settings', () => {
         topicNamingPrompt: '',
         topicNamingModelId: ''
       },
-      modelDefaults: {
-        assistantModelId: '',
-        agentModelId: '',
-        fastModelId: '',
-        translationModelId: '',
-        imageModelId: ''
-      },
       chat: {
         messageStyle: 'plain',
         fontSize: 14,
@@ -134,7 +127,6 @@ describe('app settings', () => {
         sessionNamingModelId: 'openai:gpt-4o-mini'
       },
       assistant: createDefaultAppSettings().assistant,
-      modelDefaults: createDefaultAppSettings().modelDefaults,
       chat: {
         messageStyle: 'bubble',
         fontSize: 16,
@@ -281,7 +273,6 @@ describe('app settings', () => {
         sessionNamingModelId: ''
       },
       assistant: createDefaultAppSettings().assistant,
-      modelDefaults: createDefaultAppSettings().modelDefaults,
       chat: {
         messageStyle: 'bubble',
         fontSize: 18,
@@ -311,7 +302,6 @@ describe('app settings', () => {
         sessionNamingModelId: ''
       },
       assistant: createDefaultAppSettings().assistant,
-      modelDefaults: createDefaultAppSettings().modelDefaults,
       chat: {
         messageStyle: 'bubble',
         fontSize: 18,

@@ -46,12 +46,6 @@ export type IntelligenceTranslationRecord = {
 
 export type SafeIntelligenceTranslationSettings = IntelligenceTranslationSettings & {
   resolvedTargetLocale: IntelligenceTranslationTargetLocale
-  /**
-   * 模型服务页「默认模型 → 翻译模型」的只读投影（`providerId:modelId`，空串=未配置）。
-   *
-   * 这是派生值，不写回翻译偏好：`providerId/modelId` 留空表示跟随它，任务执行时实时解析。
-   */
-  defaultModelId: string
 }
 
 export type SafeTranslationStatus = {

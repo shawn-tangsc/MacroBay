@@ -158,7 +158,6 @@ export function createNewsSentimentServices(
     ...(newsMaterialStore === undefined ? {} : { recordNewsMaterials: (rows: readonly import('../../../contracts/newsMaterialFields').NewsMaterialRow[]) => { newsMaterialStore.append(rows) } }),
     settingsStore: newsSentimentSettingsStore,
     ...(hooks?.getProviderState ? { getProviderState: hooks.getProviderState } : {}),
-    ...(hooks?.getModelDefaults ? { getModelDefaults: hooks.getModelDefaults } : {}),
     invoke: structuredModelInvocation.invoke,
     ...(deps.invokeText === undefined ? {} : { invokeText: deps.invokeText }),
     ...(deps.getAppLanguage === undefined ? {} : { getAppLanguage: deps.getAppLanguage }),
@@ -186,15 +185,7 @@ export function createNewsSentimentServices(
     readJudgingState: async () => {
       const settings = await newsSentimentSettingsStore.getSettings()
       if (!settings.modelScoringEnabled) return 'model-off' as const
-      const [providerState, modelDefaults] = await Promise.all([
-        hooks?.getProviderState?.().catch(() => undefined) ?? Promise.resolve(undefined),
-        hooks?.getModelDefaults?.().catch(() => undefined) ?? Promise.resolve(undefined)
-      ])
-      const model = resolveNewsSentimentModel({
-        settings,
-        modelDefaults: modelDefaults ?? null,
-        providers: providerState?.providers ?? []
-      })
+      const model = resolveNewsSentimentModel({ settings })
       return model.providerId && model.modelId ? 'ready' as const : 'model-unavailable' as const
     },
     readSourceReadiness: async (asOf) => {

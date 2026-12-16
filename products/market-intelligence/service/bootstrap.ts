@@ -12,7 +12,7 @@ import { join } from 'node:path'
 import { createEvidenceTaskRecorder } from './intelligence/store/calendarEvidenceTaskRecord'
 import { app } from 'electron'
 import { createPlatformWebSocketFactory } from '@platform/network/platformWebSocket'
-import type { ModelDefaultsSettings, NetworkSettings } from '@platform/settings/schema/appSettings'
+import type { NetworkSettings } from '@platform/settings/schema/appSettings'
 import { createCrossAssetStore, crossAssetStoragePolicy } from './intelligence/cross-asset/crossAssetStore'
 import { setNewsSentimentLogSink } from './intelligence/news-sentiment/newsSentimentScoringLog'
 import { registerMarketRetention } from './intelligence/retention/registerMarketRetention'
@@ -130,7 +130,7 @@ export type ProductBootstrapDependencies = ProductAgentPlatformDeps & {
   getProviderState?: () => Promise<ProviderState>
   getAppLanguage?: () => Promise<'zh-CN' | 'en-US'>
   /** 模型服务页「默认模型」只读投影（翻译偏好跟随其中的默认翻译模型）。 */
-  getModelDefaults?: () => Promise<ModelDefaultsSettings>; /** Reader zone: schedule and day boundary follow it. */ getTimeZone: () => string
+  /** Reader zone: schedule and day boundary follow it. */ getTimeZone: () => string
   registerProductAgentToolHandler: (registration: ProductAgentToolHandlerRegistration) => void
   registerProductCache: ProductCacheRegistrar
   registerProductDisposer?: ProductServiceDisposerRegistrar
@@ -185,7 +185,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   const intelligenceModule = getIntelligenceModule(deps.jobRuntime, {
     ...(deps.log ? { log: deps.log } : {}), ...(deps.readPlatformPage === undefined ? {} : { readPlatformPage: deps.readPlatformPage }),
     getProviderState: deps.getProviderState, getAppLanguage: deps.getAppLanguage,
-    getModelDefaults: deps.getModelDefaults, getTimeZone: deps.getTimeZone,
+    getTimeZone: deps.getTimeZone,
     eventBusRuntime: deps.eventBusRuntime,
     platformFetch,
     recordDragonHall: (input) => recordDragonHallEntry({ writer: hallWriter, run: input.run as never, summary: input.summary as never }),

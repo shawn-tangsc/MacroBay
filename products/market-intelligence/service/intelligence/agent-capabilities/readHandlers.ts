@@ -88,7 +88,6 @@ export async function handleGetTranslationStatus(
       resolvedTargetLocale: settings.resolvedTargetLocale,
       providerId: settings.providerId,
       modelId: settings.modelId,
-      defaultModelId: settings.defaultModelId,
       translateTitle: settings.translateTitle,
       translateSummary: settings.translateSummary,
       translateEvidenceExcerpt: settings.translateEvidenceExcerpt

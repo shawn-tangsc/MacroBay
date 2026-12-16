@@ -211,17 +211,14 @@ export const NEWS_SENTIMENT_LIMITS = Object.freeze({
 export type NewsSentimentSettings = {
   /** 关闭后只用规则，界面必须标「规则判断」。 */
   modelScoringEnabled: boolean
-  /** 空 = 跟随平台「快速模型」。 */
+  /** 空 = 未配置（本地不再用平台默认模型；打分交给申猴 agent）。 */
   providerId: string
   modelId: string
   updatedAt: string
 }
 
-export type NewsSentimentDefaultModelState = 'unset' | 'ready' | 'unavailable'
-
 export type NewsSentimentModelResolution = {
-  source: 'explicit' | 'platform-fast' | 'unavailable'
-  defaultModelState: NewsSentimentDefaultModelState
+  source: 'explicit' | 'unavailable'
   providerId?: string
   modelId?: string
 }
@@ -229,7 +226,6 @@ export type NewsSentimentModelResolution = {
 export type NewsSentimentSettingsView = {
   settings: NewsSentimentSettings
   resolution: NewsSentimentModelResolution
-  defaultFastModel?: { providerId: string; modelId: string; name: string }
 }
 
 /**

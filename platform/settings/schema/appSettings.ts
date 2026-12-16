@@ -101,19 +101,6 @@ export type AgentSettings = {
   sessionNamingModelId: string
 }
 
-/**
- * 模型服务页顶部「默认模型」的 4 个选择。值形如 `providerId:modelId`，空串=未选择。
- * （此前平台只有两个命名模型字段，这 4 项没有存储位；这里新增一个独立分组，避免和命名设置混用。）
- */
-export type ModelDefaultsSettings = {
-  assistantModelId: string
-  /** 智能体默认模型；候选只含能被智能体选中的模型（见 modelServiceDefaultModels）。 */
-  agentModelId: string
-  fastModelId: string
-  translationModelId: string
-  imageModelId: string
-}
-
 export type AssistantPlatformSettings = {
   topicNamingEnabled: boolean
   topicNamingPrompt: string
@@ -157,7 +144,6 @@ export type AppSettings = {
   network: NetworkSettings
   agent: AgentSettings
   assistant: AssistantPlatformSettings
-  modelDefaults: ModelDefaultsSettings
   chat: ChatSettings
   notifications: NotificationSettings
   observability: ObservabilitySettings
@@ -210,13 +196,6 @@ export function createDefaultAppSettings(): AppSettings {
       topicNamingEnabled: true,
       topicNamingPrompt: '',
       topicNamingModelId: ''
-    },
-    modelDefaults: {
-      assistantModelId: '',
-      agentModelId: '',
-      fastModelId: '',
-      translationModelId: '',
-      imageModelId: ''
     },
     chat: {
       messageStyle: 'plain',
@@ -333,7 +312,6 @@ export function normalizeAppSettings(
     network: normalizeNetworkSettings(candidate.network, defaults.network),
     agent: normalizeAgentSettings(candidate.agent, defaults.agent),
     assistant: normalizeAssistantPlatformSettings(candidate.assistant, defaults.assistant),
-    modelDefaults: normalizeModelDefaultsSettings(candidate.modelDefaults, defaults.modelDefaults),
     chat: normalizeChatSettings(candidate.chat, defaults.chat),
     notifications: normalizeNotificationSettings(candidate.notifications, defaults.notifications, onUnknownNotificationField),
     observability: normalizeAgentObservabilitySettings(candidate.observability, defaults.observability),
@@ -357,23 +335,6 @@ export function normalizeUpdateSettings(
   const candidate = value as Partial<Record<keyof UpdateSettings, unknown>>
   return {
     checkEnabled: typeof candidate.checkEnabled === 'boolean' ? candidate.checkEnabled : defaults.checkEnabled
-  }
-}
-
-export function normalizeModelDefaultsSettings(
-  value: unknown,
-  defaults: ModelDefaultsSettings = createDefaultAppSettings().modelDefaults
-): ModelDefaultsSettings {
-  if (!value || typeof value !== 'object') return defaults
-  const candidate = value as Partial<Record<keyof ModelDefaultsSettings, unknown>>
-  const read = (key: keyof ModelDefaultsSettings): string =>
-    typeof candidate[key] === 'string' ? (candidate[key] as string).trim() : defaults[key]
-  return {
-    assistantModelId: read('assistantModelId'),
-    agentModelId: read('agentModelId'),
-    fastModelId: read('fastModelId'),
-    translationModelId: read('translationModelId'),
-    imageModelId: read('imageModelId')
   }
 }
 

@@ -117,7 +117,7 @@ export function ProcessingSettingsPanel({ initialSection }: { initialSection?: P
             aria-label={copy.rows.sentimentModel}
             disabled={sentiment.saving}
             onChange={(next) => void sentiment.selectModel(String(next))}
-            options={sentimentOptions(sentiment, settingsText)}
+            options={sentimentOptions(sentiment)}
             size="small"
             value={sentiment.modelRef} />
         </SettingsRow>
@@ -181,18 +181,14 @@ function Unreadable(props: Readonly<{ reason: string }>): React.ReactElement {
 
 
 function sentimentOptions(
-  state: Extract<SentimentModelState, { state: 'ready' }>,
-  settingsText: Readonly<{ fastUnset: string; followFast: string }>
+  state: Extract<SentimentModelState, { state: 'ready' }>
 ): { value: string; label: string }[] {
   const models = state.providers.flatMap((provider) =>
     provider.models
       .filter((model) => model.capabilities.chat)
       .map((model) => ({ value: `${provider.id}:${model.id}`, label: `${provider.name} · ${model.name}` }))
   )
-  const follow = state.defaultFastName === undefined
-    ? settingsText.fastUnset
-    : settingsText.followFast.replace('{name}', state.defaultFastName)
-  return [{ value: '', label: follow }, ...models]
+  return models
 }
 
 type SentimentModelState =
@@ -201,10 +197,9 @@ type SentimentModelState =
   | Readonly<{
     state: 'ready'
     enabled: boolean
-    /** `providerId:modelId`；空串＝跟随快速模型（与设置里 `providerId/modelId` 留空同一含义）。 */
+    /** `providerId:modelId`；空串＝未配置（打分交给申猴 agent）。 */
     modelRef: string
     providers: readonly SafeModelProvider[]
-    defaultFastName?: string
   }>
 
 type SentimentModelActions = {
@@ -274,14 +269,10 @@ function toSentimentModelState(
   view: NewsSentimentSettingsView,
   providers: readonly SafeModelProvider[]
 ): SentimentModelState {
-  const defaultFastName = view.defaultFastModel?.name
   if (!view.settings.modelScoringEnabled) {
-    return { state: 'ready', enabled: false, modelRef: '', providers, defaultFastName }
+    return { state: 'ready', enabled: false, modelRef: '', providers }
   }
   const { resolution } = view
-  if (resolution.source === 'platform-fast') {
-    return { state: 'ready', enabled: true, modelRef: '', providers, defaultFastName }
-  }
   if (resolution.source === 'explicit') {
     const provider = providers.find((candidate) => candidate.id === resolution.providerId)
     const model = provider?.models.find((candidate) => candidate.id === resolution.modelId)
@@ -291,8 +282,7 @@ function toSentimentModelState(
       state: 'ready',
       enabled: true,
       modelRef: `${resolution.providerId ?? ''}:${resolution.modelId ?? ''}`,
-      providers,
-      defaultFastName
+      providers
     }
   }
   return { state: 'unreadable' }

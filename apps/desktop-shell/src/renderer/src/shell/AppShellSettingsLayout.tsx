@@ -24,7 +24,6 @@ import {
 import { AppShellPreferencesPane } from './AppShellPreferencesPane'
 import { SettingsReadFailureBanner, SettingsResetDangerZone } from './settings/SettingsFileRecovery'
 import { ProductContributionHost } from './workspace/ProductContributionHost'
-import { ModelServiceDefaultModelsSection } from './model-service/ModelServiceDefaultModelsSection'
 import { ModelServiceLoadSurface } from './model-service/ModelServiceLoadSurface'
 import type { SafeModelProvider } from '@platform/ai/providers/modelProviderTypes'
 import type { useModelServiceProviders } from './model-service/useModelServiceProviders'
@@ -117,14 +116,6 @@ export function AppShellSettingsLayout(props: AppShellSettingsLayoutProps): Reac
             state={providersState}
             onRetry={() => void reloadProviders()}>
             <div className="model-service-with-defaults" data-model-service-with-defaults>
-              <ModelServiceDefaultModelsSection
-                labels={t.models}
-                providers={providers}
-                values={settings.modelDefaults}
-                onChange={(field, value) => {
-                  void updateSettings({ modelDefaults: { ...settings.modelDefaults, [field]: value } })
-                }}
-              />
               {modelService}
             </div>
           </ModelServiceLoadSurface>

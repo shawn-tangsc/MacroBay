@@ -75,12 +75,11 @@ const injectedModule = {
       getSettings: async () => ({
         ...fixture.settings,
         resolvedTargetLocale: 'zh-CN',
-        defaultModelId: ''
       }),
       saveSettings: async (patch: Record<string, unknown>) => {
         fixture.saveSettingsCalls.push(patch)
         fixture.settings = { ...fixture.settings, ...patch }
-        return { ...fixture.settings, resolvedTargetLocale: 'zh-CN', defaultModelId: '' }
+        return { ...fixture.settings, resolvedTargetLocale: 'zh-CN' }
       },
       queueMissing: async (input: Record<string, unknown>) => {
         fixture.queueMissingCalls.push(input)

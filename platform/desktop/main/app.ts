@@ -42,7 +42,7 @@ import { createProviderSqliteStorage } from '../../ai/providers/storage/provider
 import { createElectronSecretVault } from '../../secrets'
 import { resolveDefaultAgentId, summarizeProductManifests, type ProductManifest } from '../../product-manifest'
 import type { ProductAgentToolHandlerRegistration } from '../../ai/product-tools/productAgentToolBootstrapContracts'
-import type { AppSettingsPatch, ModelDefaultsSettings, NetworkSettings } from '../../settings/schema/appSettings'
+import type { AppSettingsPatch, NetworkSettings } from '../../settings/schema/appSettings'
 import { createDefaultAppSettings } from '../../settings/schema/appSettings'
 import { createSettingsStore, type SettingsCommittedListener } from '../../settings/store/settingsStore'
 import { applySessionProxySettings } from '../../network/applySessionProxySettings'
@@ -406,8 +406,6 @@ export type DesktopAppBootstrapOptions = {
     eventBusRuntime: ReturnType<typeof getEventBusRuntime>
     getProviderState: () => Promise<ProviderState>
     getAppLanguage: () => Promise<'zh-CN' | 'en-US'>
-    /** 模型服务页「默认模型」投影；产品只读，不能写回设置。 */
-    getModelDefaults: () => Promise<ModelDefaultsSettings>
     getNetworkSettings: () => Promise<NetworkSettings>
     /** 主进程唯一的读者时区来源（产品侧的日报日界、日历月份）。 */
     getTimeZone: () => string
@@ -701,7 +699,6 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
                 const settings = await settingsStore.readStartup()
                 return settings.language
               },
-              getModelDefaults: async () => (await settingsStore.readStartup()).modelDefaults,
               getNetworkSettings: async () => {
                 const settings = await settingsStore.readStartup()
                 return settings.network

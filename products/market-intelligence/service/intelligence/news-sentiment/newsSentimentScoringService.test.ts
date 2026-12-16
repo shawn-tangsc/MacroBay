@@ -43,6 +43,16 @@ function readyProviders(): { state: ProviderState; providerId: string; modelId: 
   return { state, providerId: provider.id, modelId: model.id }
 }
 
+
+function boundSettingsStore(providerId: string, modelId: string) {
+  return createNewsSentimentSettingsStore(createInMemoryNewsSentimentSettingsStorage({
+    modelScoringEnabled: true,
+    providerId,
+    modelId,
+    updatedAt: '2026-10-24T00:00:00.000Z'
+  }))
+}
+
 function modelOutput() {
   return {
     polarity: 'bullish',
@@ -126,17 +136,10 @@ async function harness(options: {
   const service = createNewsSentimentScoringService({
     pipeline: { listItems: () => (options.items ?? [item()]) as never[] },
     store,
-    settingsStore: createNewsSentimentSettingsStore(createInMemoryNewsSentimentSettingsStorage()),
+    settingsStore: options.withModel ? boundSettingsStore(providerId, modelId) : createNewsSentimentSettingsStore(createInMemoryNewsSentimentSettingsStorage()),
     ...(options.withModel
       ? {
           getProviderState: async () => state,
-          getModelDefaults: async () => ({
-            assistantModelId: '',
-            agentModelId: '',
-            fastModelId: `${providerId}:${modelId}`,
-            translationModelId: '',
-            imageModelId: ''
-          })
         }
       : {}),
     invoke,
@@ -361,15 +364,8 @@ describe('newsSentimentScoringService budget, retry and fallback', () => {
     const service = createNewsSentimentScoringService({
       pipeline: { listItems: () => items },
       store,
-      settingsStore: createNewsSentimentSettingsStore(createInMemoryNewsSentimentSettingsStorage()),
+      settingsStore: boundSettingsStore(providerId, modelId),
       getProviderState: async () => state,
-      getModelDefaults: async () => ({
-        assistantModelId: '',
-        agentModelId: '',
-        fastModelId: `${providerId}:${modelId}`,
-        translationModelId: '',
-        imageModelId: ''
-      }),
       invoke,
       now: () => '2026-10-24T13:00:00.000Z'
     })
@@ -457,12 +453,8 @@ describe('unjudged items: no fake low, no starvation, and they come back', () =>
     const service = createNewsSentimentScoringService({
       pipeline: { listItems: () => items } as never,
       store,
-      settingsStore: createNewsSentimentSettingsStore(createInMemoryNewsSentimentSettingsStorage()),
+      settingsStore: boundSettingsStore(readyProviders().providerId, readyProviders().modelId),
       getProviderState: async () => readyProviders().state,
-      getModelDefaults: async () => {
-        const { providerId, modelId } = readyProviders()
-        return { assistantModelId: '', agentModelId: '', fastModelId: `${providerId}:${modelId}`, translationModelId: '', imageModelId: '' }
-      },
       invoke,
       now: () => '2026-10-24T13:00:00.000Z'
     })
@@ -498,9 +490,8 @@ describe('unjudged items: no fake low, no starvation, and they come back', () =>
     const service = createNewsSentimentScoringService({
       pipeline: { listItems: () => [quiet(4)] } as never,
       store,
-      settingsStore: createNewsSentimentSettingsStore(createInMemoryNewsSentimentSettingsStorage()),
+      settingsStore: boundSettingsStore(providerId, modelId),
       getProviderState: async () => state,
-      getModelDefaults: async () => ({ assistantModelId: '', agentModelId: '', fastModelId: `${providerId}:${modelId}`, translationModelId: '', imageModelId: '' }),
       invoke,
       now: () => '2026-10-24T13:00:00.000Z'
     })
@@ -528,9 +519,8 @@ describe('unjudged items: no fake low, no starvation, and they come back', () =>
     const service = createNewsSentimentScoringService({
       pipeline: { listItems: () => items } as never,
       store,
-      settingsStore: createNewsSentimentSettingsStore(createInMemoryNewsSentimentSettingsStorage()),
+      settingsStore: boundSettingsStore(providerId, modelId),
       getProviderState: async () => state,
-      getModelDefaults: async () => ({ assistantModelId: '', agentModelId: '', fastModelId: `${providerId}:${modelId}`, translationModelId: '', imageModelId: '' }),
       invoke,
       now: () => '2026-10-24T13:00:00.000Z'
     })
@@ -916,15 +906,8 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
     const service = createNewsSentimentScoringService({
       pipeline: { listItems: () => (options.items ?? [item()]) as never[] },
       store,
-      settingsStore: createNewsSentimentSettingsStore(createInMemoryNewsSentimentSettingsStorage()),
+      settingsStore: boundSettingsStore(providerId, modelId),
       getProviderState: async () => state,
-      getModelDefaults: async () => ({
-        assistantModelId: '',
-        agentModelId: '',
-        fastModelId: `${providerId}:${modelId}`,
-        translationModelId: `${providerId}:${modelId}`,
-        imageModelId: ''
-      }),
       ...(options.translationOnly === true ? { translationOnly: true } : {}),
       invoke: vi.fn() as unknown as NewsSentimentInvoke,
       invokeText: invokeText as never,
@@ -1164,22 +1147,18 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
     const service = createNewsSentimentScoringService({
       pipeline: { listItems: () => [item()] },
       store,
-      settingsStore: createNewsSentimentSettingsStore(createInMemoryNewsSentimentSettingsStorage()),
+      settingsStore: boundSettingsStore(defaults.providerId, defaults.modelId),
       getProviderState: async () => ready ? defaults.state : createDefaultProviderState(),
-      getModelDefaults: async () => ({
-        assistantModelId: '',
-        agentModelId: '',
-        fastModelId: `${defaults.providerId}:${defaults.modelId}`,
-        translationModelId: '',
-        imageModelId: ''
-      }),
-      invoke: vi.fn(async () => ({
-        ok: true as const,
-        output: modelOutput(),
-        providerId: defaults.providerId,
-        modelId: defaults.modelId,
-        trace: { taskId: 't', durationMs: 1 }
-      })) as unknown as NewsSentimentInvoke,
+      invoke: vi.fn(async () => {
+        if (!ready) throw new Error('provider-unavailable')
+        return {
+          ok: true as const,
+          output: modelOutput(),
+          providerId: defaults.providerId,
+          modelId: defaults.modelId,
+          trace: { taskId: 't', durationMs: 1 }
+        }
+      }) as unknown as NewsSentimentInvoke,
       now: () => '2026-10-24T13:00:00.000Z'
     })
 

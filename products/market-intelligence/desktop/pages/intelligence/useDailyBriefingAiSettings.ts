@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
 
-import { resolveConfiguredModel } from '@platform/ai/model-defaults/configuredDefaultModel'
 import type { SafeModelProvider } from '@platform/ai/providers/modelProviderTypes'
 import type { ModelPickerCandidate } from '@renderer/shell/components/ModelPicker/modelPickerOptions'
 
@@ -87,7 +86,7 @@ export function useDailyBriefingAiSettings(input: Readonly<{
       setLoaded(next)
       setDraft(next)
       setProviders(modelProviders ?? [])
-      setDefaultModel(await readDefaultModel(modelProviders ?? []))
+      setDefaultModel(null)
       setWebSearchSupported(settings.view.webSearchSupported)
       setState('ready')
     })()
@@ -139,24 +138,6 @@ export function useDailyBriefingAiSettings(input: Readonly<{
         setSaving(false)
       }
     }
-  }
-}
-
-async function readDefaultModel(providers: readonly SafeModelProvider[]): Promise<{ providerId: string; modelId: string; providerName: string; modelName: string } | null> {
-  try {
-    const settings = await window.platform?.settings?.get() as { modelDefaults?: { agentModelId?: unknown } } | undefined
-    const value = settings?.modelDefaults?.agentModelId
-    if (typeof value !== 'string' || !value) return null
-    const resolved = resolveConfiguredModel({
-      value,
-      providers,
-      isModelAcceptable: (_provider, model) => model.capabilities.chat === true
-    })
-    return resolved.ok
-      ? { providerId: resolved.ref.providerId, modelId: resolved.ref.modelId, providerName: resolved.providerName, modelName: resolved.modelName }
-      : null
-  } catch {
-    return null
   }
 }
 

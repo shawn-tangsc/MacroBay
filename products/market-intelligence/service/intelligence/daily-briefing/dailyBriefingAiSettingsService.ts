@@ -1,5 +1,4 @@
-import { resolveConfiguredAgentModel } from '@platform/ai/model-defaults/effectiveAgentModel'
-import { parseConfiguredModelRef, resolveConfiguredModel } from '@platform/ai/model-defaults/configuredDefaultModel'
+import { resolveConfiguredModel } from '@platform/ai/model-defaults/configuredDefaultModel'
 import { supportsAnthropicServerWebSearch } from '@platform/ai/providers/providerServerTools'
 import type { ModelProvider } from '@platform/ai/providers/modelProviderTypes'
 
@@ -9,11 +8,7 @@ import {
   type DailyBriefingAiSettings,
   type DailyBriefingAiSettingsPatch
 } from '../schema/dailyBriefingAiSettings'
-import {
-  resolveDailyBriefingEditorialModel,
-  type DailyBriefingEditorialModel,
-  type DailyBriefingModelResolverDeps
-} from './dailyBriefingAiSettings'
+import type { DailyBriefingEditorialModel } from './dailyBriefingAiSettings'
 import type { DailyBriefingAiSettingsStore } from './dailyBriefingAiSettingsStore'
 
 export type DailyBriefingAiSettingsView = Readonly<{
@@ -43,14 +38,12 @@ export type DailyBriefingAiSettingsService = Readonly<{
 export function createDailyBriefingAiSettingsService(deps: Readonly<{
   store: DailyBriefingAiSettingsStore
   now?: () => string
-}> & DailyBriefingModelResolverDeps): DailyBriefingAiSettingsService {
+  getProviderState?: () => Promise<import('@platform/ai/providers/modelProviderTypes').ProviderState>
+}>): DailyBriefingAiSettingsService {
   const now = deps.now ?? (() => new Date().toISOString())
 
   async function view(settings: DailyBriefingAiSettings): Promise<DailyBriefingAiSettingsView> {
-    const [resolved, agentModel] = await Promise.all([
-      resolveDailyBriefingEditorialModel(settings, deps),
-      resolveAgentModel(settings)
-    ])
+    const agentModel = await resolveAgentModel(settings)
     return Object.freeze({
       settings: Object.freeze({
         editorialEnabled: settings.editorialEnabled,
@@ -59,18 +52,15 @@ export function createDailyBriefingAiSettingsService(deps: Readonly<{
         webSearchEnabled: settings.webSearchEnabled,
         ...(settings.webSearchAuthorizedAt ? { webSearchAuthorizedAt: settings.webSearchAuthorizedAt } : {})
       }),
-      resolved,
+      resolved: agentModel.model,
       webSearchSupported: agentModel.webSearchSupported
     })
   }
 
   /**
-   * Resolves what the agent session may call. The view resolver answers for the optional
-   * single-call editorial layer (assistant default); an agent session instead follows the platform
-   * default agent model, the same one `resolveEffectiveAgentModel` gives an unbound agent.
-   *
-   * Web-search support belongs to this agent model: a custom model can differ from the editorial
-   * default, and the editor agent is the only caller that can emit Anthropic server web tools.
+   * 日报 AI 写稿走卯兔的 DSH 会话：平台不再用默认智能体模型校验/记录模型。
+   * 仅当读者在日报设置里显式选了自定义模型时，仍把它解析出来用于记录与网络工具能力判断；
+   * 没选 / 选的自定义模型不可用时，直接走卯兔会话（DSH 决定模型）。
    */
   async function resolveAgentModel(settings: DailyBriefingAiSettings): Promise<{
     model: DailyBriefingEditorialModel
@@ -79,49 +69,28 @@ export function createDailyBriefingAiSettingsService(deps: Readonly<{
     if (!settings.editorialEnabled) {
       return { model: Object.freeze({ state: 'disabled' as const }), webSearchSupported: false }
     }
-    if (!deps.getModelDefaults || !deps.getProviderState) {
-      return { model: Object.freeze({ state: 'unavailable' as const, reason: 'default-unavailable' as const }), webSearchSupported: false }
+    if (!isDailyBriefingModelSet(settings) || deps.getProviderState === undefined) {
+      return { model: Object.freeze({ state: 'agent-session' as const }), webSearchSupported: false }
     }
     try {
-      const [defaults, state] = await Promise.all([deps.getModelDefaults(), deps.getProviderState()])
-      const customSet = isDailyBriefingModelSet(settings)
-      if (customSet) {
-        const custom = resolveConfiguredModel({
-          value: `${settings.providerId}:${settings.modelId}`,
-          providers: state.providers,
-          isModelAcceptable: (_provider, model) => model.capabilities.chat === true
-        })
-        if (custom.ok) {
-          return {
-            model: Object.freeze({
-              state: 'agent' as const,
-              providerId: custom.ref.providerId,
-              modelId: custom.ref.modelId,
-              source: 'custom' as const
-            }),
-            webSearchSupported: providerSupportsWebSearch(state.providers, custom.ref.providerId)
-          }
+      const state = await deps.getProviderState()
+      const custom = resolveConfiguredModel({
+        value: `${settings.providerId}:${settings.modelId}`,
+        providers: state.providers,
+        isModelAcceptable: (_provider, model) => model.capabilities.chat === true
+      })
+      if (custom.ok) {
+        return {
+          model: Object.freeze({
+            state: 'agent' as const,
+            providerId: custom.ref.providerId,
+            modelId: custom.ref.modelId,
+            source: 'custom' as const
+          }),
+          webSearchSupported: providerSupportsWebSearch(state.providers, custom.ref.providerId)
         }
       }
-      const fallback = resolveConfiguredAgentModel({
-        providers: state.providers,
-        configuredDefaultModelId: defaults.agentModelId,
-        agentType: 'claude-code'
-      })
-      const ref = fallback.ok ? parseConfiguredModelRef(fallback.model) : null
-      if (!ref) {
-        return { model: Object.freeze({ state: 'unavailable' as const, reason: 'default-unavailable' as const }), webSearchSupported: false }
-      }
-      return {
-        model: Object.freeze({
-          state: 'agent' as const,
-          providerId: ref.providerId,
-          modelId: ref.modelId,
-          source: 'default' as const,
-          ...(customSet ? { fallback: 'custom-unavailable' as const } : {})
-        }),
-        webSearchSupported: providerSupportsWebSearch(state.providers, ref.providerId)
-      }
+      return { model: Object.freeze({ state: 'unavailable' as const, reason: 'default-unavailable' as const }), webSearchSupported: false }
     } catch {
       return { model: Object.freeze({ state: 'unavailable' as const, reason: 'default-unavailable' as const }), webSearchSupported: false }
     }

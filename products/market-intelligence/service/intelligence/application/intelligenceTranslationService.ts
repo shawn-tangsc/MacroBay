@@ -1,8 +1,6 @@
 import { buildTranslationCompactionPlan } from './intelligenceTranslationCache'
 import type { JobRuntime } from '@platform/jobs'
 import type { StructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
-import type { ProviderState } from '@platform/ai/providers/modelProviderTypes'
-import type { ModelDefaultsSettings } from '@platform/settings/schema/appSettings'
 
 import type { IntelligencePipeline } from './intelligencePipeline'
 import type { IntelligenceTranslationStorage } from '../store/intelligenceTranslationStorage'
@@ -60,31 +58,9 @@ export function createIntelligenceTranslationService(deps: {
   jobRuntime: JobRuntime
   structuredModelInvocation: StructuredModelInvocationService
   getAppLanguage: () => Promise<'zh-CN' | 'en-US'>
-  /** 模型服务页「默认模型」只读投影（未注入 = 不跟随默认，保持旧行为）。 */
-  getModelDefaults?: () => Promise<ModelDefaultsSettings>
-  /** 默认模型可用性判据与翻译请求共用同一份供应商状态。 */
-  getProviderState?: () => Promise<ProviderState>
 }) {
   let lastJobSummary: string | undefined
   let lastJobAt: string | undefined
-
-  async function readModelDefaults(): Promise<Pick<ModelDefaultsSettings, 'translationModelId'> | undefined> {
-    if (!deps.getModelDefaults) return undefined
-    try {
-      return await deps.getModelDefaults()
-    } catch {
-      return undefined
-    }
-  }
-
-  async function readProviders(): Promise<ProviderState['providers']> {
-    if (!deps.getProviderState) return []
-    try {
-      return (await deps.getProviderState()).providers
-    } catch {
-      return []
-    }
-  }
 
   async function readRecords(): Promise<IntelligenceTranslationRecord[]> {
     return deps.storage.readRecords()
@@ -133,16 +109,14 @@ export function createIntelligenceTranslationService(deps: {
     },
 
     async getSettings(): Promise<SafeIntelligenceTranslationSettings> {
-      const [settings, appLanguage, modelDefaults] = await Promise.all([
+      const [settings, appLanguage] = await Promise.all([
         deps.storage.readSettings(),
-        deps.getAppLanguage(),
-        readModelDefaults()
+        deps.getAppLanguage()
       ])
       const resolvedTargetLocale = resolveTargetLocale(settings, appLanguage)
       return {
         ...settings,
-        resolvedTargetLocale,
-        defaultModelId: modelDefaults?.translationModelId?.trim() ?? ''
+        resolvedTargetLocale
       }
     },
 
@@ -326,11 +300,9 @@ export function createIntelligenceTranslationService(deps: {
       /** 失败按原因拆开的条数；没有失败时不出现。 */
       reasons?: Readonly<Record<string, number>>
     }> {
-      const [settings, appLanguage, modelDefaults, providers] = await Promise.all([
+      const [settings, appLanguage] = await Promise.all([
         deps.storage.readSettings(),
-        deps.getAppLanguage(),
-        readModelDefaults(),
-        readProviders()
+        deps.getAppLanguage()
       ])
       // 自动翻译关闭时，pipeline 仍会把 new-item 入队；在这里停住，而不是让每个新条目都调用模型。
       if (!shouldTranslateForReason(settings, input.reason)) {
@@ -338,8 +310,8 @@ export function createIntelligenceTranslationService(deps: {
         const conclusion = translationAutoOffConclusion(input.itemIds?.length ?? 0)
         return { processed: 0, failed: 0, ...(conclusion ?? {}) }
       }
-      // 每次任务开始时解析：显式绑定优先，其次模型服务的默认翻译模型，最后沿用供应商默认聊天模型。
-      const model = resolveTranslationModel({ settings, modelDefaults, providers })
+      // 只认显式绑定；未绑定沿用供应商默认聊天模型（平台不再有默认翻译模型）。
+      const model = resolveTranslationModel({ settings })
       const targetLocale = input.targetLocale ?? resolveTargetLocale(settings, appLanguage)
       let records = await readRecords()
       const candidates = selectTranslationCandidates(deps.pipeline, input, settings, targetLocale, records)
@@ -644,7 +616,7 @@ function resolveRequestedItemIds(
 }
 
 /**
- * IPC patch 只接受用户可写字段：`defaultModelId` 是派生投影，`updatedAt` 由服务写入，
+ * IPC patch 只接受用户可写字段：`updatedAt` 由服务写入，
  * 任何未知键都不能落进翻译设置文件。
  */
 function pickSettingsPatch(

@@ -906,21 +906,9 @@ export type PlatformText = {
     /** 供应商没有名字时的兜底说法：**绝不用 providerId**（契约 v2.41 第三档；id 是我们生成的 `provider-<时间戳>`）。 */
     providerFallback: string
     modelRetiredTag: string
-    /** PLAT-80：模型服务页顶部「默认模型」区块。 */
-    defaultModelAssistant: string
-    defaultModelAssistantHint: string
     /** 供应商详情顶部：模型列表完全不返回协议支持。 */
     protocolNoticeNone: (provider: string) => string
     protocolNoticeDismiss: string
-    defaultModelAgent: string
-    defaultModelAgentHint: string
-    defaultModelFast: string
-    defaultModelFastHint: string
-    defaultModelTranslation: string
-    defaultModelTranslationHint: string
-    /** 默认模型条：第二行（绘画模型）默认收起，用「更多默认模型设置」展开。 */
-    /** 默认模型条底部：说清哪些默认值由平台入口直接用、哪些只供产品功能读取。 */
-    defaultModelsConsumerHint: string
     copyModelId: string
     /** API Key 的复制入口读屏名：掩码态与明文态都在（2026-11-01 拍板「展开后允许复制」）。 */
     copyApiKey: string
@@ -2495,19 +2483,9 @@ export const platformText: Record<AppLanguage, PlatformText> = {
         longcat: '美团 LongCat'
       },
       modelRetiredTag: '下线',
-      defaultModelAssistant: '默认助手模型',
-      defaultModelAssistantHint: '新建对话时使用',
       protocolNoticeNone: (provider) =>
         `${provider} 的模型列表不返回协议支持信息。同步模型后请用「检测模型」逐模型探测，否则智能体可能选不到模型。`,
       protocolNoticeDismiss: '关闭提示',
-      defaultModelAgent: '默认智能体模型',
-      defaultModelAgentHint: '新建智能体时使用',
-      defaultModelFast: '快速模型',
-      defaultModelFastHint: '供产品功能读取（轻量任务），平台自身不调用',
-      defaultModelTranslation: '翻译模型',
-      defaultModelTranslationHint: '供产品功能读取（翻译任务），平台自身不调用',
-      defaultModelsConsumerHint:
-        '助手、智能体、绘画由对应入口直接使用；快速与翻译模型只作为共用默认值被产品功能读取。没有产品用到时，选了也不会有可见效果。',
       copyModelId: '复制',
       copyApiKey: '复制密钥',
       copied: '已复制',
@@ -4007,19 +3985,9 @@ export const platformText: Record<AppLanguage, PlatformText> = {
         longcat: 'Meituan LongCat'
       },
       modelRetiredTag: 'Retired',
-      defaultModelAssistant: 'Default assistant model',
-      defaultModelAssistantHint: 'Used for new conversations',
       protocolNoticeNone: (provider) =>
         `${provider} does not return protocol support in its model list. After syncing, run "Detect models" to probe each model, otherwise agents may not be able to select it.`,
       protocolNoticeDismiss: 'Dismiss',
-      defaultModelAgent: 'Default agent model',
-      defaultModelAgentHint: 'Used for new agents',
-      defaultModelFast: 'Fast model',
-      defaultModelFastHint: 'Read by product features (lightweight tasks); the platform itself does not call it',
-      defaultModelTranslation: 'Translation model',
-      defaultModelTranslationHint: 'Read by product features (translation); the platform itself does not call it',
-      defaultModelsConsumerHint:
-        'Assistant, agent, and image defaults are used directly by their own entry points. The fast and translation defaults are shared values read by product features only, so they have no visible effect until a product uses them.',
       copyModelId: 'Copy',
       copyApiKey: 'Copy key',
       copied: 'Copied',

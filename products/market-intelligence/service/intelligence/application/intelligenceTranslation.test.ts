@@ -4,7 +4,6 @@ import { createJobRuntime } from '@platform/jobs'
 import type { ProviderState } from '@platform/ai/providers/modelProviderTypes'
 import { createDefaultProviderState } from '@platform/ai/providers/providerStore'
 import { createStructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
-import { createDefaultAppSettings, type ModelDefaultsSettings } from '@platform/settings/schema/appSettings'
 
 import { createIntelligencePipeline } from './intelligencePipeline'
 import { createIntelligenceTranslationService } from './intelligenceTranslationService'
@@ -48,7 +47,6 @@ function createService(input?: {
   providerState?: ProviderState
   appLanguage?: 'zh-CN' | 'en-US'
   fetch?: typeof fetch
-  modelDefaults?: ModelDefaultsSettings
 }) {
   const storage = createInMemoryIntelligenceTranslationStorage(input?.appLanguage ?? 'zh-CN')
   const pipeline = createIntelligencePipeline()
@@ -63,9 +61,7 @@ function createService(input?: {
     pipeline,
     jobRuntime,
     structuredModelInvocation,
-    getAppLanguage: async () => input?.appLanguage ?? 'zh-CN',
-    getProviderState: async () => input?.providerState ?? createReadyProviderState(),
-    ...(input?.modelDefaults ? { getModelDefaults: async () => input.modelDefaults! } : {})
+    getAppLanguage: async () => input?.appLanguage ?? 'zh-CN'
   })
   jobRuntime.registerHandler(INTELLIGENCE_TRANSLATE_ITEMS_JOB, async (payload) => {
     await service.translateItems(payload as never)
@@ -287,28 +283,10 @@ describe('intelligenceTranslationService', () => {
     expect(JSON.stringify(body)).not.toContain('x'.repeat(2000))
   })
 
-  it('projects the model-service default translation model into safe settings', async () => {
-    const modelDefaults = {
-      ...createDefaultAppSettings().modelDefaults,
-      translationModelId: 'provider-a:model-b'
-    }
-    const { service } = createService({ modelDefaults })
-
-    const settings = await service.getSettings()
-
-    expect(settings.defaultModelId).toBe('provider-a:model-b')
-    expect(settings.providerId).toBeUndefined()
-    expect(settings.modelId).toBeUndefined()
-  })
-
-  it('uses the configured default translation model when no explicit model is bound', async () => {
+  it('falls back to the provider default when no model is bound', async () => {
     const providerState = createReadyProviderState()
     const provider = providerState.providers[0]!
     const chatModel = provider.models.find((model) => model.capabilities.chat)!
-    const modelDefaults = {
-      ...createDefaultAppSettings().modelDefaults,
-      translationModelId: `${provider.id}:${chatModel.id}`
-    }
     const fetch = vi.fn(async () =>
       new Response(
         JSON.stringify({
@@ -319,7 +297,6 @@ describe('intelligenceTranslationService', () => {
     )
     const { service, pipeline, structuredModelInvocation } = createService({
       providerState,
-      modelDefaults,
       fetch
     })
     const invoke = vi.spyOn(structuredModelInvocation, 'invoke')
@@ -329,19 +306,15 @@ describe('intelligenceTranslationService', () => {
     await service.translateItems({ itemIds: ['item-1'], reason: 'manual-selection' })
 
     expect(invoke).toHaveBeenCalledWith(
-      expect.objectContaining({ providerId: provider.id, modelId: chatModel.id })
+      expect.objectContaining({ providerId: undefined, modelId: undefined })
     )
   })
 
-  it('keeps an explicit translation model ahead of the model-service default', async () => {
+  it('keeps an explicit translation model when bound', async () => {
     const providerState = createReadyProviderState()
     const provider = providerState.providers[0]!
     const chatModel = provider.models.find((model) => model.capabilities.chat)!
-    const modelDefaults = {
-      ...createDefaultAppSettings().modelDefaults,
-      translationModelId: `${provider.id}:${chatModel.id}`
-    }
-    const { service, pipeline, structuredModelInvocation } = createService({ providerState, modelDefaults })
+    const { service, pipeline, structuredModelInvocation } = createService({ providerState })
     const invoke = vi.spyOn(structuredModelInvocation, 'invoke')
     await service.saveSettings({ providerId: 'other-provider', modelId: 'other-model' })
     pipeline.listItems = () => [sampleItem()]
@@ -354,11 +327,7 @@ describe('intelligenceTranslationService', () => {
     )
   })
 
-  it('falls back to the existing provider default when the configured default is unavailable', async () => {
-    const modelDefaults = {
-      ...createDefaultAppSettings().modelDefaults,
-      translationModelId: 'missing:model'
-    }
+  it('falls back to the existing provider default when no model is bound', async () => {
     const fetch = vi.fn(async () =>
       new Response(
         JSON.stringify({
@@ -367,7 +336,7 @@ describe('intelligenceTranslationService', () => {
         { status: 200, headers: { 'content-type': 'application/json' } }
       )
     )
-    const { service, pipeline, structuredModelInvocation } = createService({ modelDefaults, fetch })
+    const { service, pipeline, structuredModelInvocation } = createService({ fetch })
     const invoke = vi.spyOn(structuredModelInvocation, 'invoke')
     pipeline.listItems = () => [sampleItem()]
     pipeline.listRevisions = () => []
@@ -377,15 +346,6 @@ describe('intelligenceTranslationService', () => {
     const request = invoke.mock.calls[0]?.[0] as { providerId?: string; modelId?: string } | undefined
     expect(request?.providerId).toBeUndefined()
     expect(request?.modelId).toBeUndefined()
-  })
-
-  it('does not persist derived default model fields through the settings patch', async () => {
-    const { service, storage } = createService()
-
-    await service.saveSettings({ defaultModelId: 'injected:model' } as never)
-
-    const stored = await storage.readSettings()
-    expect('defaultModelId' in stored).toBe(false)
   })
 
   it('reports how the batch concluded, not just how many items it touched', async () => {

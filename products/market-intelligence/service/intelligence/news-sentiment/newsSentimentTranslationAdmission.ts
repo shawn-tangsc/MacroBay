@@ -1,4 +1,3 @@
-import type { ModelDefaultsSettings } from '@platform/settings/schema/appSettings'
 import type { ProviderState } from '@platform/ai/providers/modelProviderTypes'
 
 import type { NewsSentimentJudgment, NewsSentimentRecord } from '../schema/newsSentiment'
@@ -22,7 +21,6 @@ export async function admitNewsItemByTranslation(input: Readonly<{
   item: Readonly<{ itemId: string; sourceId: string; publishedAt: string; title: string; sourceTrust?: string }>
   body: string
   language: 'zh-CN' | 'en-US'
-  modelDefaults: ModelDefaultsSettings | null
   providerState: ProviderState | undefined
   invokeText: NewsSentimentInvokeText | undefined
   takeCall: () => boolean
@@ -31,26 +29,22 @@ export async function admitNewsItemByTranslation(input: Readonly<{
   shouldTrigger: boolean
   now: () => string
 }>): Promise<NewsSentimentRecord> {
-  const translation = resolveTranslationModel({
-    settings: {},
-    modelDefaults: input.modelDefaults,
-    providers: input.providerState?.providers ?? []
-  })
+  const translation = resolveTranslationModel({ settings: {} })
   const translationProvider = translation.providerId
   const translationModelId = translation.modelId
   let titleZh: string | undefined
   let titleTranslationState: NewsSentimentJudgment['titleTranslationState']
   if (input.language === 'en-US') {
     titleTranslationState = 'not-needed'
-  } else if (translationProvider !== undefined && translationModelId !== undefined && input.invokeText !== undefined) {
+  } else if (input.invokeText !== undefined) {
     if (!input.takeCall()) {
       titleTranslationState = 'failed:model-budget-exhausted'
     } else {
       const built = fitMessages('title', { title: input.item.title, body: input.body, sourceName: input.item.sourceId, language: input.language }, 0)
       const result = await input.invokeText({
         taskId: `market-intelligence.news-admission:${input.item.itemId}:title`,
-        providerId: translationProvider,
-        modelId: translationModelId,
+        ...(translationProvider === undefined ? {} : { providerId: translationProvider }),
+        ...(translationModelId === undefined ? {} : { modelId: translationModelId }),
         messages: [...built.messages],
         timeoutMs: 30_000
       })

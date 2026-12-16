@@ -15,7 +15,6 @@ import type { JobRuntime } from '@platform/jobs'
 import type { EventBusRuntime } from '@platform/message-bus'
 import type { PlatformWebSocketConstructor } from '@platform/network/platformWebSocket'
 import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
-import type { ModelDefaultsSettings } from '@platform/settings/schema/appSettings'
 
 import type { CapitalConditionsPlatformFetch } from './capital-conditions/capitalConditionsHttpClient'
 import { INTELLIGENCE_NORMALIZE_RAW_RECORDS_JOB } from './jobs/intelligenceJobIds'
@@ -82,7 +81,6 @@ export type IntelligenceModulePlatformHooks = WebSearchProductHooks & {
   /** 平台落盘日志（app.log）：补跑等后台事实走它，console 只在终端里。 */ log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
   getAppLanguage?: () => Promise<'zh-CN' | 'en-US'>
   /** 模型服务页「默认模型」只读投影；翻译偏好跟随其中的默认翻译模型。 */
-  getModelDefaults?: () => Promise<ModelDefaultsSettings>
   eventBusRuntime?: EventBusRuntime
   /** Required: the first call must inject it, and every consumer reads this one. */
   platformFetch: CapitalConditionsPlatformFetch

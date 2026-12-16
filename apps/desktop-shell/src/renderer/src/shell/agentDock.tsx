@@ -110,7 +110,9 @@ export function ShellAgentDock({ label, labelKey, statusLabels }: ShellAgentDock
     let alive = true
     const sync = (): void => {
       if (pending.current) return
-      void window.platform.agentWindow.status()
+      const agentWindow = window.platform?.agentWindow
+      if (agentWindow === undefined) return
+      void agentWindow.status()
         .then((result) => {
           if (!alive || pending.current) return
           setPhase(result.status)
@@ -154,13 +156,15 @@ export function ShellAgentDock({ label, labelKey, statusLabels }: ShellAgentDock
     // 点开＝独立 Agent 窗口；已开则控制器只聚焦，不新建；失败则重试。
     onActivate: () => {
       if (pending.current) return
+      const agentWindow = window.platform?.agentWindow
+      if (agentWindow === undefined) return
       if (phase === 'open') {
-        void window.platform.agentWindow.open()
+        void agentWindow.open()
           .then((result) => setPhase(result.status))
           .catch(() => setPhase('failed'))
         return
       }
-      const call = phase === 'failed' ? window.platform.agentWindow.retry() : window.platform.agentWindow.open()
+      const call = phase === 'failed' ? agentWindow.retry() : agentWindow.open()
       pending.current = true
       setPhase('starting')
       void call

@@ -146,10 +146,6 @@ const channelManagementService = new ChannelManagementService({
 const inUseModelPatrol = createInUseModelPatrolRuntime({
     listProviders: async () => (await providerStore.getState()).providers,
     loadAgentModelIds: async () => listChannelAgentModelIds(agentDatabase),
-    configuredDefaultModelIds: async () =>
-      Object.values((await settingsStore.get()).modelDefaults).filter(
-        (value) => typeof value === 'string' && value.trim().length > 0
-      ),
     testConnection: async (providerId, modelId) => {
       const provider = await providerStore.resolveRuntimeProvider(providerId)
       if (!provider) return null
