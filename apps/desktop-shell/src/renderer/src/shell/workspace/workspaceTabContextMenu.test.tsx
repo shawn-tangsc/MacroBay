@@ -40,7 +40,7 @@ function shellPages(): readonly WorkspaceTabPageDescriptor[] {
   return createShellWorkspacePageRegistry({
     language,
     productMenuEntries: [],
-    builtInPageLoaders: { assistants: async () => ({}), agents: async () => ({}), bypass: async () => ({}), settings: async () => ({}) }
+    builtInPageLoaders: { agents: async () => ({}), bypass: async () => ({}), settings: async () => ({}) }
   }).list()
 }
 

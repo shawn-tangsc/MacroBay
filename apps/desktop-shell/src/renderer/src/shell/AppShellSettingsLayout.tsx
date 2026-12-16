@@ -13,7 +13,6 @@ import { isBuiltInSettingsPanelId } from './navigation/builtInNavEntries'
 import {
   LazyAboutSettingsPage,
   LazyAgentRolesSettingsPage,
-  LazyAssistantLibrarySettingsPage,
   LazyChannelSettingsPage,
   LazyLocalMcpSettingsPage,
   LazyNotificationSettingsScreen,
@@ -51,7 +50,6 @@ export type AppShellSettingsLayoutProps = {
   onUpdateNetworkSettings: (patch: Partial<NetworkSettings>) => Promise<void>
   onDraftSettingsChange: React.Dispatch<React.SetStateAction<AppSettings>>
   onRunProxySelfTest: () => Promise<void>
-  onManageAssistants: () => void
   focusEntityId: string | null
   appInfoName: string
   proxySelfTest: { running: boolean; result: ProxySelfTestResult | null }
@@ -71,12 +69,11 @@ export function AppShellSettingsLayout(props: AppShellSettingsLayoutProps): Reac
     noticeText, resolveText: preferencesText, settingsPanelKey, onSelectPanel, navGroups: settingsNavGroups,
     productSettingsEntries, providersState, providers, onReloadProviders: reloadProviders,
     onUpdateSettings: updateSettings, onUpdateNetworkSettings: updateNetworkSettings,
-    onDraftSettingsChange: setSettings, onRunProxySelfTest: runProxySelfTest, onManageAssistants,
+    onDraftSettingsChange: setSettings, onRunProxySelfTest: runProxySelfTest,
     focusEntityId, appInfoName, proxySelfTest, proxySelfTestView, modelService
   } = props
   const productSettingsEntry = findProductSettingsEntry(settingsPanelKey, productSettingsEntries)
   const setSettingsPanelKey = onSelectPanel
-  const setActiveNavKey = (_key: string): void => onManageAssistants()
 
   return (
     <div className="settings-layout-shell">
@@ -131,9 +128,6 @@ export function AppShellSettingsLayout(props: AppShellSettingsLayoutProps): Reac
               {modelService}
             </div>
           </ModelServiceLoadSurface>
-        ) : null}
-        {isBuiltInSettingsPanelId(settingsPanelKey) && settingsPanelKey === 'assistant-library' ? (
-          pane(<LazyAssistantLibrarySettingsPage language={settings.language} onManageAssistants={() => setActiveNavKey('assistants')} />)
         ) : null}
         {isBuiltInSettingsPanelId(settingsPanelKey) && settingsPanelKey === 'ai-roles' ? (
           pane(<LazyAgentRolesSettingsPage language={settings.language} />)

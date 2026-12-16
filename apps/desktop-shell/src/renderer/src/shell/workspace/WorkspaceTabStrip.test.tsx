@@ -74,7 +74,7 @@ function fixture() {
       workspace: { supportsDetached: true, allowMultipleInstances: true },
       load: async () => ({})
     }],
-    builtInPageLoaders: { assistants: async () => ({}), agents: async () => ({}), bypass: async () => ({}), settings: async () => ({}) }
+    builtInPageLoaders: { agents: async () => ({}), bypass: async () => ({}), settings: async () => ({}) }
   }).list()
   let request = 0
   const mutate = () => ({
@@ -242,7 +242,7 @@ async function focus(element: Element | null | undefined) {
 describe('WorkspaceTabStrip：语义、状态与切换保留', () => {
   it('exposes tablist/tab semantics that point at the hosted tabpanels', async () => {
     const ui = await renderStrip()
-    await ui.open(text.nav.assistants)
+    await ui.open(text.nav.bypass)
     await ui.open(text.nav.agents)
     const [first, second] = ui.openTabKeys()
     expect(ui.container.querySelector('[role="tablist"]')?.getAttribute('aria-label')).toBe(labels.tabStrip)
@@ -260,7 +260,7 @@ describe('WorkspaceTabStrip：语义、状态与切换保留', () => {
 
   it('keeps page state when switching tabs through the strip (no remount, no lost draft)', async () => {
     const ui = await renderStrip()
-    await ui.open(text.nav.assistants)
+    await ui.open(text.nav.bypass)
     await ui.open(text.nav.agents)
     const [assistants, agents] = ui.openTabKeys()
     const input = ui.panelEl(assistants!)!.querySelector<HTMLInputElement>('input')!
@@ -278,7 +278,7 @@ describe('WorkspaceTabStrip：语义、状态与切换保留', () => {
 
   it('stops the strip from acting twice on a repeated activation of the same tab', async () => {
     const ui = await renderStrip()
-    await ui.open(text.nav.assistants)
+    await ui.open(text.nav.bypass)
     const [only] = ui.openTabKeys()
     await click(ui.tabEl(only))
     await click(ui.tabEl(only))
@@ -306,7 +306,7 @@ describe('WorkspaceTabStrip：语义、状态与切换保留', () => {
 describe('WorkspaceTabStrip：键盘与 IME', () => {
   it('moves focus with arrows, Home/End and activates with Enter', async () => {
     const ui = await renderStrip()
-    await ui.open(text.nav.assistants)
+    await ui.open(text.nav.bypass)
     await ui.open(text.nav.agents)
     await ui.open(text.nav.settings)
     const [first, second, third] = ui.openTabKeys()
@@ -329,7 +329,7 @@ describe('WorkspaceTabStrip：键盘与 IME', () => {
 
   it('ignores shortcuts while an IME composition is in flight', async () => {
     const ui = await renderStrip()
-    await ui.open(text.nav.assistants)
+    await ui.open(text.nav.bypass)
     await ui.open(text.nav.agents)
     const [first, second] = ui.openTabKeys()
     ui.log.length = 0
@@ -345,7 +345,7 @@ describe('WorkspaceTabStrip：键盘与 IME', () => {
 
   it('does not hijack shortcuts typed inside page content', async () => {
     const ui = await renderStrip()
-    await ui.open(text.nav.assistants)
+    await ui.open(text.nav.bypass)
     const [only] = ui.openTabKeys()
     const input = ui.panelEl(only!)!.querySelector<HTMLInputElement>('input')!
     ui.log.length = 0
@@ -357,7 +357,7 @@ describe('WorkspaceTabStrip：键盘与 IME', () => {
 
   it('closes with Delete or Ctrl+W and reopens with Ctrl+Shift+T in place', async () => {
     const ui = await renderStrip()
-    await ui.open(text.nav.assistants)
+    await ui.open(text.nav.bypass)
     await ui.open(text.nav.agents)
     const [first, second] = ui.openTabKeys()
     await keydown(ui.tabEl(second!), { key: 'Delete' })
@@ -378,7 +378,7 @@ describe('WorkspaceTabStrip：键盘与 IME', () => {
 
   it('reorders with Alt+Shift+Arrow and keeps the logical order in the authority', async () => {
     const ui = await renderStrip()
-    await ui.open(text.nav.assistants)
+    await ui.open(text.nav.bypass)
     await ui.open(text.nav.agents)
     const [first, second] = ui.openTabKeys()
     await keydown(ui.tabEl(first!), { key: 'ArrowRight', altKey: true, shiftKey: true })
@@ -395,7 +395,7 @@ describe('WorkspaceTabStrip：键盘与 IME', () => {
 describe('WorkspaceTabStrip：菜单动作（关闭其他/右侧/重开/空工作区）', () => {
   it('closes every other tab and keeps only the chosen one active', async () => {
     const ui = await renderStrip()
-    await ui.open(text.nav.assistants)
+    await ui.open(text.nav.bypass)
     await ui.open(text.nav.agents)
     await ui.open(text.nav.settings)
     const [first] = ui.openTabKeys()
@@ -410,7 +410,7 @@ describe('WorkspaceTabStrip：菜单动作（关闭其他/右侧/重开/空工�
 
   it('closes only the tabs to the right of the chosen tab', async () => {
     const ui = await renderStrip()
-    await ui.open(text.nav.assistants)
+    await ui.open(text.nav.bypass)
     await ui.open(text.nav.agents)
     await ui.open(text.nav.settings)
     const [first, second] = ui.openTabKeys()
@@ -423,7 +423,7 @@ describe('WorkspaceTabStrip：菜单动作（关闭其他/右侧/重开/空工�
 
   it('disables the reopen entry when the closed history is empty and reopens the same instance after a close', async () => {
     const ui = await renderStrip()
-    await ui.open(text.nav.assistants)
+    await ui.open(text.nav.bypass)
     const [only] = ui.openTabKeys()
     await ui.openActions()
     const reopen = menuItems(ui.container).find((node) => node.textContent === labels.tabReopen)
@@ -444,17 +444,16 @@ describe('WorkspaceTabStrip：菜单动作（关闭其他/右侧/重开/空工�
 
   it('keeps the workspace usable after the last tab closes (empty state + open menu)', async () => {
     const ui = await renderStrip()
-    await ui.open(text.nav.assistants)
+    await ui.open(text.nav.bypass)
     const [only] = ui.openTabKeys()
     await click(ui.tabEl(only))
     await ui.chooseAction(labels.tabClose)
     expect(ui.openTabs()).toEqual([])
     expect(ui.container.querySelector('[data-workspace-page-host="empty"]')).not.toBeNull()
     expect(ui.container.textContent).toContain(labels.tabEmptyTitle)
-    // 空工作区仍可打开全部注册菜单（内置 4 + 产品 1），不是被隐藏的菜单
+    // 空工作区仍可打开全部注册菜单（内置 3 + 产品 1），不是被隐藏的菜单
     await click(ui.container.querySelector<HTMLElement>('[data-tab-strip-open-page]'))
     expect(menuItems(ui.container).map((node) => node.textContent)).toEqual([
-      text.nav.assistants,
       text.nav.agents,
       text.nav.bypass,
       text.nav.settings,
@@ -482,7 +481,7 @@ describe('WorkspaceTabStrip：菜单动作（关闭其他/右侧/重开/空工�
   it('reports an authority rejection with paired i18n text instead of a raw error code', async () => {
     let stale = false
     const ui = await renderStrip({ stale: () => stale })
-    await ui.open(text.nav.assistants)
+    await ui.open(text.nav.bypass)
     await ui.open(text.nav.agents)
     const [first] = ui.openTabKeys()
     stale = true
@@ -497,7 +496,7 @@ describe('WorkspaceTabStrip：菜单动作（关闭其他/右侧/重开/空工�
   it('reports a failed command transport with an i18n notice', async () => {
     let fail = false
     const ui = await renderStrip({ failNext: () => fail })
-    await ui.open(text.nav.assistants)
+    await ui.open(text.nav.bypass)
     fail = true
     await ui.chooseAction(labels.tabClose)
     expect(ui.container.textContent).toContain(labels.tabCommandFailed)
@@ -555,7 +554,7 @@ describe('WorkspaceTabStrip：草稿保护（三态 + 批量原子）', () => {
     const second = liveOwner('safe')
     const owners = new Map<string, WorkspaceDraftOwnerPort>()
     const ui = await renderStrip({ guard: fakeGuard(owners) })
-    await ui.open(text.nav.assistants)
+    await ui.open(text.nav.bypass)
     await ui.open(text.nav.agents)
     await ui.open(text.nav.settings)
     const [a, b] = ui.openTabKeys()
@@ -577,7 +576,7 @@ describe('WorkspaceTabStrip：草稿保护（三态 + 批量原子）', () => {
     const second = liveOwner('safe')
     const owners = new Map<string, WorkspaceDraftOwnerPort>()
     const ui = await renderStrip({ guard: fakeGuard(owners) })
-    await ui.open(text.nav.assistants)
+    await ui.open(text.nav.bypass)
     await ui.open(text.nav.agents)
     await ui.open(text.nav.settings)
     const [a, b, c] = ui.openTabKeys()

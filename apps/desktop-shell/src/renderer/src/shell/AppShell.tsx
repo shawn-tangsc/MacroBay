@@ -38,7 +38,7 @@ import { markRendererBoot } from './bootMarks'
 import { startMemorySampling } from './memorySampling'
 import {AppShellSettingsLayout} from './AppShellSettingsLayout'
 import {useProxySelfTest} from './useProxySelfTest'
-import {AppShellView, type AppInfo, type AssistantOpenRequest, type ProductSummary} from './AppShellView'
+import {AppShellView, type AppInfo, type ProductSummary} from './AppShellView'
 import {ModelServiceSection} from './model-service/ModelServiceSection'
 import {useModelServiceActions} from './model-service/useModelServiceActions'
 import {useModelServiceDrafts} from './model-service/useModelServiceDrafts'
@@ -81,7 +81,6 @@ import {ModelServiceModelDrawer} from './model-service/ModelServiceModelDrawer'
 import {PINNED_MODEL_IDS_STORAGE_KEY, serializePinnedModelIds} from './modelPins'
 import {NotificationSettingsScreen} from './settings/NotificationSettingsScreen'
 import {AboutSettingsPage} from './settings/about/AboutSettingsPage'
-import {AssistantLibrarySettingsPage} from './settings/assistants/AssistantLibrarySettingsPage'
 import {StorageCacheSettingsPage} from './settings/storage-cache/StorageCacheSettingsPage'
 import {TaskAutomationSettingsPage} from './settings/task-automation/TaskAutomationSettingsPage'
 import {ChannelSettingsPage} from './settings/channels/ChannelSettingsPage'
@@ -98,7 +97,6 @@ type ProviderDraft = {
 type AppShellNavigateDetail = {
   navKey?: string
   settingsPanelKey?: string
-  assistant?: AssistantOpenRequest
   /**
    * 「请产品的设置抽屉打开某一屏」（架构师 2026-11-11 签）：走同一条 `app-shell:navigate`，
    * 不新增事件名。壳层**忽略**这个字段——它是给产品页读的，产品按自己的 `productId` 过滤。
@@ -163,7 +161,7 @@ export function AppShell(): React.ReactElement {
  * 首次落点（口径 A）：**只在没有可恢复的活动页**（首次打开 / 布局被重置）时被问到。
  * 有历史时下面 `.tabs.*` 的快照会接管（高亮跟随权威活动项），这个初始值压根不参与。
  *
- * 三层来源，逐层降级：菜单声明的 `home` → 菜单 `order` 第一项 → 常量 `'assistants'`。
+ * 三层来源，逐层降级：菜单声明的 `home` → 菜单 `order` 第一项 → 常量 `'agents'`。
  * 那个常量现在的**唯一触发条件**是「菜单里一页都没有」（解析器返回 `null`）；正常构建里内置页总在，
  * 所以它只是装配残缺时的最后兜底，不是「默认页」。判据见 `navigation/homeMenuKey.test.ts`。
  */
@@ -190,12 +188,12 @@ async function readSettingsRecovery(
   }
 }
 
-const LANDING_NAV_KEY_FALLBACK = 'assistants'
+const LANDING_NAV_KEY_FALLBACK = 'agents'
 
 /** 主窗 shell 内容：语言变化时回传给 AppShell，供面板窗 error-shell/准备期壳兜底使用（P1-06h / N2）。 */
 function AppShellContent(props: { onLanguageChange?: (language: AppLanguage) => void } = {}): React.ReactElement {
   // 默认首页的输入不依赖语言（只用菜单键、order、home 声明），所以放在 state 外面算一次即可：
-  // 它必须在这一行就有值，否则首帧会先画 `'assistants'` 再跳走——那就是「打开时闪一下别页」。
+  // 它必须在这一行就有值，否则首帧会先画 `'agents'` 再跳走——那就是「打开时闪一下别页」。
   const landingNavKey = useMemo(
     () => resolveHomeMenuKey(builtInWorkspacePages, productMenuEntries.map(toProductHomeMenuCandidate))
       ?? LANDING_NAV_KEY_FALLBACK,
@@ -223,7 +221,6 @@ function AppShellContent(props: { onLanguageChange?: (language: AppLanguage) => 
    */
   const [settingsRecovery, setSettingsRecovery] = useState<SettingsStartupReadState>({ unreadable: false, copyPath: null })
   const [settingsReadRetrying, setSettingsReadRetrying] = useState(false)
-  const [assistantOpenRequest, setAssistantOpenRequest] = useState<AssistantOpenRequest | null>(null)
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null)
   const [products, setProducts] = useState<ProductSummary[]>([])
   // 供应商列表、选中项与它的读数生命周期收在 hook 里：外壳只拿「现在能不能画」和「重读一次」。
@@ -281,7 +278,6 @@ function AppShellContent(props: { onLanguageChange?: (language: AppLanguage) => 
       language: settings.language,
       productMenuEntries,
       builtInPageLoaders: {
-        assistants: () => Promise.resolve(null),
         agents: () => Promise.resolve(null),
         // 旁路页的正文由 AppShellView 的 mounts 直接给（主进程视图盖在它上面），loader 只占位。
         bypass: () => Promise.resolve(null),
@@ -409,7 +405,6 @@ function AppShellContent(props: { onLanguageChange?: (language: AppLanguage) => 
       if (detail?.settingsPanelKey) {
         setSettingsPanelKey(resolveAvailableSettingsPanelKey(detail.settingsPanelKey, productSettingsEntries))
       }
-      if (detail?.assistant) setAssistantOpenRequest(detail.assistant)
       scheduleNavFocusHandoff()
     }
 
@@ -513,7 +508,6 @@ function AppShellContent(props: { onLanguageChange?: (language: AppLanguage) => 
         onUpdateNetworkSettings={updateNetworkSettings}
         onDraftSettingsChange={setSettings}
         onRunProxySelfTest={runProxySelfTest}
-        onManageAssistants={() => setActiveNavKey('assistants')}
         focusEntityId={focusEntityId}
         appInfoName={appInfo?.name ?? ''}
         proxySelfTest={proxySelfTest}
@@ -560,7 +554,6 @@ function AppShellContent(props: { onLanguageChange?: (language: AppLanguage) => 
       providers={providers}
       providersState={providersState}
       pinnedModelIds={pinnedModelIds}
-      assistantOpenRequest={assistantOpenRequest}
       focusEntityId={focusEntityId}
       productMenuEntries={productMenuEntries}
       tabClientRef={tabClientRef}

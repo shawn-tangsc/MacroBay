@@ -76,7 +76,7 @@ function fixture() {
       workspace: { supportsDetached: true, allowMultipleInstances: true },
       load: async () => ({})
     }],
-    builtInPageLoaders: { assistants: async () => ({}), agents: async () => ({}), bypass: async () => ({}), settings: async () => ({}) }
+    builtInPageLoaders: { agents: async () => ({}), bypass: async () => ({}), settings: async () => ({}) }
   }).list()
   let request = 0
   const mutate = () => ({
@@ -153,7 +153,7 @@ async function renderHost(options: {
 describe('WorkspacePageHost：每个实例一个 tabpanel，切换不重建', () => {
   it('renders one labelled tabpanel per open tab and hides the inactive ones in place', async () => {
     const f = fixture()
-    const a = await f.open('assistants')
+    const a = await f.open('bypass')
     const b = await f.open('agents')
     const host = await renderHost({ store: f.store })
 
@@ -167,7 +167,7 @@ describe('WorkspacePageHost：每个实例一个 tabpanel，切换不重建', ()
     expect(host.panel(a)?.hidden).toBe(true)
     expect(host.panel(b)?.tabIndex).toBe(0)
     expect(host.panel(a)?.tabIndex).toBe(-1)
-    expect(host.panel(a)?.dataset.pageId).toBe('assistants')
+    expect(host.panel(a)?.dataset.pageId).toBe('bypass')
 
     await f.activate(a)
     await host.refresh()
@@ -179,7 +179,7 @@ describe('WorkspacePageHost：每个实例一个 tabpanel，切换不重建', ()
 
   it('pauses even the active tab while the drawer covers the workspace', async () => {
     const f = fixture()
-    const a = await f.open('assistants')
+    const a = await f.open('bypass')
     const host = await renderHost({
       store: f.store,
       renderPage: (tab) => <ActivationProbe id={tab.workspaceInstanceKey} />
@@ -199,7 +199,7 @@ describe('WorkspacePageHost：每个实例一个 tabpanel，切换不重建', ()
 
   it('tells the hidden tab it is paused, and both stay mounted across a switch', async () => {
     const f = fixture()
-    const a = await f.open('assistants')
+    const a = await f.open('bypass')
     const b = await f.open('agents')
     const host = await renderHost({
       store: f.store,
@@ -222,7 +222,7 @@ describe('WorkspacePageHost：每个实例一个 tabpanel，切换不重建', ()
 
   it('keeps every page mounted across A→B→A so component state and DOM identity survive', async () => {
     const f = fixture()
-    const a = await f.open('assistants')
+    const a = await f.open('bypass')
     const b = await f.open('agents')
     const host = await renderHost({ store: f.store })
 
@@ -249,7 +249,7 @@ describe('WorkspacePageHost：每个实例一个 tabpanel，切换不重建', ()
 
   it('unmounts exactly the closed instance and keeps the sibling mounted', async () => {
     const f = fixture()
-    const a = await f.open('assistants')
+    const a = await f.open('bypass')
     const b = await f.open('agents')
     const host = await renderHost({ store: f.store })
     await f.close(b)

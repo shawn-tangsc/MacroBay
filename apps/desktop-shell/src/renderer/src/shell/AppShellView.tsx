@@ -38,7 +38,7 @@ import { WorkspaceTabStrip, type WorkspaceTabDraftGuard } from './workspace/Work
 import { WorkspacePageHost } from './workspace/WorkspacePageHost'
 import { SettingsDraftPrompt } from './settings/SettingsWorkspaceAdapter'
 import { createSettingsDraftOwnerPort, type SettingsDraftOwner } from './settings/SettingsWorkspaceAdapter'
-import { AgentPage, AssistantPage } from './pages/lazyShellPages'
+import { AgentPage } from './pages/lazyShellPages'
 import { ProductContributionHost } from './workspace/ProductContributionHost'
 import { ShellAgentDock } from './agentDock'
 import { createWorkspacePageContentProvider } from './workspace/workspacePageContentProvider'
@@ -78,11 +78,6 @@ export type ProductSummary = {
   workflowCount: number
 }
 
-export type AssistantOpenRequest = {
-  assistantId: string
-  topicId: string
-}
-
 export type InUseRetiredModel = { providerId: string; modelId: string; modelName: string }
 
 export type AppShellViewProps = {
@@ -102,7 +97,6 @@ export type AppShellViewProps = {
   providers: SafeModelProvider[]
   providersState: ReturnType<typeof useModelServiceProviders>['state']
   pinnedModelIds: string[]
-  assistantOpenRequest: AssistantOpenRequest | null
   focusEntityId: string | null
   productMenuEntries: readonly GeneratedProductMenuEntry[]
   tabClientRef: ReturnType<typeof useWorkspaceTabSession>['clientRef']
@@ -119,7 +113,7 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
     t, settings, appInfo, products, activeNavKey, sidebarNavLayout, onActivateNavKey,
     notificationCenterOpen, setNotificationCenterOpen, onOpenNotificationTarget: openNotificationTarget,
     inUseRetiredModels, setSettingsPanelKey, builtInPages, providers, providersState, pinnedModelIds,
-    assistantOpenRequest, focusEntityId, productMenuEntries, tabClientRef, workspaceTabState,
+    focusEntityId, productMenuEntries, tabClientRef, workspaceTabState,
     shellWorkspacePages, settingsDraftOwner, getAntdTheme, renderSettings, onUpdateSettings: updateSettings
   } = props
   const activateNavKey = onActivateNavKey
@@ -220,16 +214,6 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
         <>
           {builtInPages.render(activeNavKey, {
             bypass: () => <BypassEmbedPage language={settings.language} />,
-            assistants: () => (
-              <AssistantPage
-                language={settings.language}
-                providers={providers}
-                chatSettings={settings.chat}
-                pinnedModelIds={pinnedModelIds}
-                defaultAssistantModelId={settings.modelDefaults.assistantModelId}
-                openRequest={assistantOpenRequest}
-              />
-            ),
             agents: () => (
               <AgentPage
                 language={settings.language}
@@ -269,16 +253,6 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
    */
   const pageMountsRef = useRef<BuiltInPageMounts | null>(null)
   pageMountsRef.current = {
-    assistants: () => (
-      <AssistantPage
-        language={settings.language}
-        providers={providers}
-        chatSettings={settings.chat}
-        pinnedModelIds={pinnedModelIds}
-        defaultAssistantModelId={settings.modelDefaults.assistantModelId}
-        openRequest={assistantOpenRequest}
-      />
-    ),
     agents: () => (
       <AgentPage
         language={settings.language}
@@ -301,7 +275,6 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
   const pageContentProvider = useMemo(
     () => createWorkspacePageContentProvider({
       mounts: {
-        assistants: () => pageMountsRef.current?.assistants() ?? null,
         agents: () => pageMountsRef.current?.agents() ?? null,
         bypass: () => pageMountsRef.current?.bypass() ?? null,
         settings: () => pageMountsRef.current?.settings() ?? null

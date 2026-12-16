@@ -102,7 +102,7 @@ describe('resolveNotificationNavigation', () => {
 
   it('ignores page ids and product ids until something produces them', () => {
     // 这两支今天没有生产者：留着会把读者送去一个走不通的地方，验收当假指路退回。
-    expect(resolveNotificationNavigation({ pageId: 'assistants' }, products)).toBeNull()
+    expect(resolveNotificationNavigation({ pageId: 'unknown-page' }, products)).toBeNull()
     expect(resolveNotificationNavigation({ productId: 'market-intelligence' }, products)).toBeNull()
   })
 

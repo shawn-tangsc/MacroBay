@@ -15,10 +15,6 @@ export const LazyAboutSettingsPage = lazy(async () => ({
   default: (await import('./about/AboutSettingsPage')).AboutSettingsPage
 }))
 
-export const LazyAssistantLibrarySettingsPage = lazy(async () => ({
-  default: (await import('./assistants/AssistantLibrarySettingsPage')).AssistantLibrarySettingsPage
-}))
-
 export const LazyAgentRolesSettingsPage = lazy(async () => ({
   default: (await import('./ai-roles/AgentRolesSettingsPage')).AgentRolesSettingsPage
 }))

@@ -94,7 +94,7 @@ function fixture(options: { count?: (store: ReturnType<typeof createWorkspaceTab
       workspace: { supportsDetached: true, allowMultipleInstances: true },
       load: async () => ({})
     }],
-    builtInPageLoaders: { assistants: async () => ({}), agents: async () => ({}), bypass: async () => ({}), settings: async () => ({}) }
+    builtInPageLoaders: { agents: async () => ({}), bypass: async () => ({}), settings: async () => ({}) }
   }).list()
 
   const log: string[] = []
@@ -236,7 +236,7 @@ describe('P2-13：Tab 菜单「重开最近关闭」的可用性由 Main 权威�
   it('刚关闭过一个 Tab 后入口可用，且点击恰好触发一次 reopenLastClosed', async () => {
     const ui = await renderAvailability()
     expect(ui.container.querySelector('[data-tab-strip-pending]')).toBeNull()
-    await ui.openPage(text.nav.assistants)
+    await ui.openPage(text.nav.bypass)
     expect(ui.openTabKeys()).toHaveLength(1)
     expect(ui.f.store.recentlyClosed()).toHaveLength(0)
 
@@ -255,7 +255,7 @@ describe('P2-13：Tab 菜单「重开最近关闭」的可用性由 Main 权威�
 
   it('刚关闭过一个 Tab 后，点击该入口必须恰好触发一次 reopenLastClosed', async () => {
     const ui = await renderAvailability()
-    await ui.openPage(text.nav.assistants)
+    await ui.openPage(text.nav.bypass)
     await ui.chooseAction(labels.tabClose)
     expect(ui.f.store.recentlyClosed()).toHaveLength(1)
 
@@ -280,7 +280,7 @@ describe('P2-13：Tab 菜单「重开最近关闭」的可用性由 Main 权威�
   it('受控投影畸形（负数/非整数/非数字）按「无」处理：入口保持禁用且绝不发命令', async () => {
     for (const count of [() => -1, () => 1.5, () => 'two', () => null]) {
       const ui = await renderAvailability({ count })
-      await ui.openPage(text.nav.assistants)
+      await ui.openPage(text.nav.bypass)
       await ui.chooseAction(labels.tabClose)
       expect(ui.f.store.recentlyClosed()).toHaveLength(1)
       const reopen = await ui.reopenItem()

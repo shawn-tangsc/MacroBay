@@ -68,7 +68,6 @@ describe('主窗口设置：本机 MCP 面板的派发', () => {
           onUpdateNetworkSettings: async () => undefined,
           onDraftSettingsChange: () => undefined,
           onRunProxySelfTest: async () => undefined,
-          onManageAssistants: () => undefined,
           focusEntityId: null,
           appInfoName: 'MacroBay',
           proxySelfTest: { running: false, result: null },

@@ -34,7 +34,6 @@ export interface BuiltInNavItem {
 function builtInPageLabels(language: AppLanguage): Record<BuiltInWorkspacePageTitleKey, string> {
   const t = platformText[language]
   return {
-    'nav.assistants': t.nav.assistants,
     'nav.agents': t.nav.agents,
     'nav.bypass': t.nav.bypass,
     'nav.settings': t.nav.settings
@@ -57,12 +56,11 @@ export function createBuiltInNavItems(language: AppLanguage): BuiltInNavItem[] {
 }
 
 export function isBuiltInNavItemId(value: string): value is BuiltInNavItemId {
-  return value === 'assistants' || value === 'agents' || value === 'bypass' || value === 'settings'
+  return value === 'agents' || value === 'bypass' || value === 'settings'
 }
 
 export type BuiltInSettingsPanelId =
   | 'models'
-  | 'assistant-library'
   | 'ai-roles'
   | 'web-search'
   | 'local-mcp'
@@ -90,7 +88,6 @@ export function createBuiltInSettingsPanels(language: AppLanguage): BuiltInSetti
   const t = platformText[language]
   return [
     { id: 'models', label: t.settings.modelService, icon: KeyRound, group: 'models' },
-    { id: 'assistant-library', label: t.settings.assistantLibrary, icon: Bot, group: 'models' },
     { id: 'ai-roles', label: t.settings.aiRoles, icon: Bot, group: 'models' },
     { id: 'web-search', label: t.settings.webSearch, icon: Globe2, group: 'system' },
     { id: 'local-mcp', label: t.settings.localMcp, icon: Server, group: 'system' },
@@ -107,7 +104,6 @@ export function createBuiltInSettingsPanels(language: AppLanguage): BuiltInSetti
 export function isBuiltInSettingsPanelId(value: string): value is BuiltInSettingsPanelId {
   return (
     value === 'models' ||
-    value === 'assistant-library' ||
     value === 'ai-roles' ||
     value === 'web-search' ||
     value === 'local-mcp' ||
