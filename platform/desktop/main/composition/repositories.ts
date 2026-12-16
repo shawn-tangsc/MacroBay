@@ -26,7 +26,6 @@ import { testModelProviderConnection } from '../../../ai/providers/providerConne
 import { createInUseModelPatrolRuntime } from '../../../ai/providers/inUseModelPatrolRuntime'
 import { createJsonFileStorage } from '../../../storage/jsonFileStorage'
 import { createJobRunSqliteStore } from '../../../jobs'
-import { createWorkspaceTestFixtureAgentSeed } from '../workspaceTestFixtures'
 
 import type { createPlatformCore } from './platformCore'
 
@@ -156,10 +155,7 @@ const channelManagementService = new ChannelManagementService({
 })
 const agentStore = createAgentSqliteStoreWithOptions(
   agentDatabase,
-  workspaceTestFixtures.enabled
-    /* PLAT-33：只在 seam 命中时换上受控 agent/session 种子（受控流源桩需要归属）。 */
-    ? createWorkspaceTestFixtureAgentSeed('2026-10-06T00:00:00.000Z')
-    : createDefaultAgentPersistentState(),
+  createDefaultAgentPersistentState(),
   {
     legacyStateLoader: () => legacyAgentStorage.read()
   }
