@@ -38,7 +38,6 @@ import { AssistantTemplateRegistry } from '../../ai/assistant-platform/library/A
 import { AssistantLibraryService } from '../../ai/assistant-platform/library/AssistantLibraryService'
 import { platformAssistantTemplates } from '../../ai/assistant-platform/library/platformAssistantTemplates'
 import { createAssistantTemplateRegistrationsFromManifests } from '../../ai/assistant-platform/library/assistantTemplateManifestAdapter'
-import { AssistantTopicNamingService } from '../../ai/assistant-platform/naming/AssistantTopicNamingService'
 import {
   buildDefaultAssistantLocalizationPatch,
   createDefaultAssistantSeed
@@ -565,16 +564,13 @@ const assistantsAndRuntimes = createAssistantsAndRuntimes({
   agentModelCompatibilityControl,
   agentTaskSchedulerRuntimeService,
   agentBroadcasts,
-  getMainWindow,
   syncSkillsRuntimeFromState,
   syncProductToolsRuntimeFromState,
   workspaceTestFixtures,
   taskAutomationSmokeProfile
 })
 const {
-  assistantChatRuntime,
   assistantTemplateRegistry,
-  ensureDefaultAssistantSeed,
   isAgentWebSearchProviderReady
 } = assistantsAndRuntimes
 function invalidateAgentModelCompatibilityCache(providerId?: string): void {
@@ -705,7 +701,6 @@ function registerIpcHandlers(
   // 设置与存储两片：端口与状态读法在 composition/settingsAndStorage.ts。
   composeSettingsIpc(ipcMain, {
     settings: settingsStore,
-    ensureDefaultAssistantSeed,
     refreshBuiltinSeedCopy,
     refreshTimeZone: () => shellTimeZone.refresh(),
     getWorkspaceForNotify: () => getPanelWorkspaceForDisposal()
@@ -1069,8 +1064,6 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
     panelWorkspace.registerMainWindow({ webContentsId: workspaceMainWindow.webContents.id })
   }
 
-  await ensureDefaultAssistantSeed()
-  assistantChatRuntime.reconcileStalePending()
   await syncBuiltinSkills()
   const providers = await providerStore.list()
   // 启动期：设置文件读不到就用默认值起来（`readStartup`），绝不让引导因此落到启动失败页。

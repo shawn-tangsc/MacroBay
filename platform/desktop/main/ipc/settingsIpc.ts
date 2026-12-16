@@ -25,8 +25,7 @@ export type SettingsIpcPorts = Readonly<{
     /** 读者显式「重置设置」：唯一会在读不到之后写盘的地方。 */
     resetAfterUnreadable: () => Promise<AppSettings>
   }>
-  /** 保存成功后的副作用：内置助手种子与多语言文案。 */
-  ensureDefaultAssistantSeed: () => Promise<void>
+  /** 保存成功后的副作用：内置多语言文案。 */
   refreshBuiltinSeedCopy: (language: AppLanguage) => Promise<void>
   /** 设置里的时区改动要立刻影响后续排期/日界，不必等重启。 */
   refreshShellTimeZone: () => Promise<unknown>
@@ -44,7 +43,6 @@ export function registerSettingsIpc(
    * 内置种子、文案重建、时区刷新、会话代理、偏好通知。
    */
   async function applyCommittedSideEffects(next: AppSettings): Promise<void> {
-    await ports.ensureDefaultAssistantSeed()
     // 内置 Agent/会话文案按 id 重新解析到新语言；用户改过的字段不动，也不写任何迁移标记。
     await ports.refreshBuiltinSeedCopy(next.language)
     await ports.refreshShellTimeZone()

@@ -1,28 +1,17 @@
-import type { BrowserWindow } from 'electron'
-
 import { processBootId } from '../processBootId'
 
 import { ClaudeCodeRuntimeDriver } from '../../../ai/agent-platform/runtime/drivers/claudeCode'
 import type { AgentTaskSchedulerRuntimeService } from '../../../ai/agent-platform/runtime/tasks'
 import { mergeAgentRuntimeSessionState, type AgentStoreState } from '../../../ai/agent-platform/store/agentStore'
 import { buildAgentSkillsRuntimeCatalog } from '../../../ai/agent-platform/skills/skillRuntimeInspector'
-import { createAssistantChatRuntimeService } from '../../../ai/assistant-platform/runtime/AssistantChatRuntimeService'
 import { AssistantTemplateRegistry } from '../../../ai/assistant-platform/library/AssistantTemplateRegistry'
-import { getNotificationRuntime } from '../../../notifications/ipc/registerNotificationIpc'
 import { platformAssistantTemplates } from '../../../ai/assistant-platform/library/platformAssistantTemplates'
-import { AssistantTopicNamingService } from '../../../ai/assistant-platform/naming/AssistantTopicNamingService'
-import {
-  buildDefaultAssistantLocalizationPatch,
-  createDefaultAssistantSeed
-} from '../../../ai/assistant-platform/seeds/defaultAssistantSeed'
 import type { createWebSearchService } from '../../../ai/web-search/runtime/WebSearchService'
-import { getPlatformFetch } from '../../../network/platformFetch'
 import type { createAgentModelCompatibilityControl } from '../agentModelCompatibility/createAgentModelCompatibilityControl'
 import type { createAgentModelRuntimeProbeService } from '../agentModelCompatibility/AgentModelRuntimeProbeService'
 import type { createAgentRuntimeProbeSnapshotStore } from '../agentModelCompatibility/AgentRuntimeProbeSnapshotStore'
 import type { createProviderRuntimeCheckService } from '../agentModelCompatibility/ProviderRuntimeCheckService'
 import type { createAgentModelGatewayService } from '../agentModelGateway/AgentModelGatewayService'
-import { createAssistantStreamSink } from '../assistantStreamBroadcast'
 import { createTaskAutomationSmokeDriver } from '../taskAutomationSmokeFixture'
 import type { configureTaskAutomationSmokeProfile } from '../taskAutomationSmokeProfile'
 import { createWorkspaceTestStreamDriver, installWorkspaceTestFixtureHandle, type resolveWorkspaceTestFixtures } from '../workspaceTestFixtures'
@@ -73,7 +62,6 @@ export type AssistantsAndRuntimesPorts = Readonly<{
   agentModelCompatibilityControl: ReturnType<typeof createAgentModelCompatibilityControl>
   agentTaskSchedulerRuntimeService: InstanceType<typeof AgentTaskSchedulerRuntimeService>
   agentBroadcasts: AgentBroadcasts
-  getMainWindow: () => BrowserWindow | null
   syncSkillsRuntimeFromState: (state: AgentStoreState) => void
   syncProductToolsRuntimeFromState: (state: AgentStoreState) => void
   workspaceTestFixtures: ReturnType<typeof resolveWorkspaceTestFixtures>
@@ -81,15 +69,13 @@ export type AssistantsAndRuntimesPorts = Readonly<{
 }>
 
 export type AssistantsAndRuntimes = Readonly<{
-  assistantChatRuntime: ReturnType<typeof createAssistantChatRuntimeService>
   assistantTemplateRegistry: AssistantTemplateRegistry
-  ensureDefaultAssistantSeed: () => Promise<void>
   isAgentWebSearchProviderReady: () => Promise<boolean>
 }>
 
 export function createAssistantsAndRuntimes(ports: AssistantsAndRuntimesPorts): AssistantsAndRuntimes {
-  const { settingsStore, providerStore, appLog } = ports.core
-  const { agentStore, assistantRepositories, agentServices } = ports.repositories
+  const { providerStore } = ports.core
+  const { agentStore, agentServices } = ports.repositories
   const {
     skillsRuntimeService,
     agentSystemWorkspacesRoot,
@@ -110,7 +96,6 @@ export function createAssistantsAndRuntimes(ports: AssistantsAndRuntimesPorts): 
     agentModelCompatibilityControl,
     agentTaskSchedulerRuntimeService,
     agentBroadcasts,
-    getMainWindow,
     syncSkillsRuntimeFromState,
     syncProductToolsRuntimeFromState,
     workspaceTestFixtures,
@@ -226,44 +211,6 @@ export function createAssistantsAndRuntimes(ports: AssistantsAndRuntimesPorts): 
   } else {
     runtimeDriverRegistry.register('claude-code', claudeCodeRuntimeDriver)
   }
-  const assistantTopicNamingService = new AssistantTopicNamingService({
-    isEnabled: async () => (await settingsStore.get()).assistant.topicNamingEnabled,
-    getLanguage: async () => (await settingsStore.get()).language,
-    getNamingPrompt: async () => (await settingsStore.get()).assistant.topicNamingPrompt,
-    getNamingModelId: async () => (await settingsStore.get()).assistant.topicNamingModelId,
-    getProviderState: providerStore.getState,
-    fetch: getPlatformFetch(),
-    renameTopic: async (topicId, name) => {
-      assistantRepositories.topics.update(topicId, { name, isNameManuallyEdited: false })
-    }
-  })
-
-  const assistantChatRuntime = createAssistantChatRuntimeService({
-    ownerBootId: processBootId,
-    // 凭据判定信号：进程级依赖，**只在这里注入一次**（AI 运行时不许 import 通知包）。
-    // 请求路径上不携带；翻转去重交给 `reportProviderCredential` 自己的 changed。
-    // 名字在组合根取：通知那边只有 id，且**不许印 id**。取不到名字就不发（返回 undefined 即可），
-    // 这一层不编「未知」，也不建第二份 id→名字的映射。
-    onProviderCredentialSignal: async (input) => {
-      const providerName = (await providerStore.getState()).providers.find(
-        (provider) => provider.id === input.providerId
-      )?.name
-      await getNotificationRuntime().reportProviderCredential({ ...input, providerName })
-    },
-    repos: assistantRepositories,
-    getProviderState: providerStore.getState,
-    fetch: getPlatformFetch(),
-    webSearchService,
-    topicNaming: assistantTopicNamingService,
-    getTopicNamingModelId: async () => (await settingsStore.get()).assistant.topicNamingModelId,
-    getDefaultAssistantModelId: async () => (await settingsStore.get()).modelDefaults.assistantModelId,
-    logContextPlan: (summary) =>
-      appLog.log('info', 'assistant.context-plan', { ...summary }),
-    // 流式广播的装配只有这一行：通道名与窗口都在 assistantStreamBroadcast 里，
-    // 这里不再出现任何一个 assistantsStream* 的名字。
-    // 传 thunk 而不是引用：主窗可在运行中被销毁重建，发送那一刻取窗口才是对的。
-    events: createAssistantStreamSink({ getMainWindow: () => getMainWindow() })
-  })
   const assistantTemplateRegistry = new AssistantTemplateRegistry()
   assistantTemplateRegistry.registerMany(platformAssistantTemplates)
 
@@ -280,25 +227,8 @@ export function createAssistantsAndRuntimes(ports: AssistantsAndRuntimesPorts): 
     return nextState
   }
 
-  async function ensureDefaultAssistantSeed(): Promise<void> {
-    const language = (await settingsStore.get()).language
-    const seed = createDefaultAssistantSeed({ language })
-    const existing = assistantRepositories.assistants.getById(seed.id)
-    if (!existing) {
-      assistantRepositories.assistants.create(seed)
-      return
-    }
-
-    const localizationPatch = buildDefaultAssistantLocalizationPatch(existing, language)
-    if (localizationPatch) {
-      assistantRepositories.assistants.update(existing.id, localizationPatch)
-    }
-  }
-
   return {
-    assistantChatRuntime,
     assistantTemplateRegistry,
-    ensureDefaultAssistantSeed,
     isAgentWebSearchProviderReady
   }
 }

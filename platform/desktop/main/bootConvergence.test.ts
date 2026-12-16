@@ -21,11 +21,4 @@ describe('startup convergence runs once, at boot', () => {
     expect(callIndex).toBeGreaterThan(bootIndex)
   })
 
-  it('runs the assistant sweep once too, at boot', () => {
-    const occurrences = appSource.match(/assistantChatRuntime\.reconcileStalePending\(/gu) ?? []
-    expect(occurrences).toHaveLength(1)
-    expect(appSource.indexOf('assistantChatRuntime.reconcileStalePending('))
-      .toBeGreaterThan(appSource.indexOf('export async function bootstrapDesktopApp'))
-  })
-
 })
