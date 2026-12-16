@@ -122,6 +122,8 @@ These files:
 - Do not create hand-maintained product registry entry files such as `products/index.ts`.
 - Do not directly import `products/<product-id>/...` from `apps/desktop-shell`.
 - Do not directly import `products/<product-id>/...` from `platform`.
+- Do not directly import `@platform/ai/agent/frameworks/*` from a product module: depend on the
+  framework-neutral agent capabilities (see `platform/ai/agent/README.md`).
 - Do not hand-write global routes or global contribution IDs inside product manifests.
 
 ## Installed Products

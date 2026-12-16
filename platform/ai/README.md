@@ -9,6 +9,9 @@
 - `model-defaults`（2）：默认模型（对话/快速/翻译/嵌入）的唯一解析入口。
 - `web-search`（38）：搜索与抓取的供应商抽象（driver）、URL 安全、黑名单、截断。
 - `conversation-lane`（2）：同一会话的工作串行（§H）——按会话键的 FIFO 互斥，不调度、不持久化、不管业务语义。
+- `agent`：通用角色、角色素材与已接入 agent 框架的适配。框架实现只在 `agent/frameworks/<id>/`；
+  产品与壳不得直接 import `agent/frameworks/*`，只能经框架无关能力层取用。边界见
+  `platform/ai/agent/README.md` 与 `docs-private/02-architecture/agent-framework-provider-boundary.md`。
 
 `api` 是**预留**：`server.py` 占位、`routes/` 空目录。仓库里没有本地 HTTP API 服务。
 
