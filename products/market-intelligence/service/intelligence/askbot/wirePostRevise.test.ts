@@ -5,7 +5,7 @@ import type { HostRoomClient } from '@platform/ai/agent/capabilities/rooms'
 import {
   postReviseRunnerOf,
   setPostReviseRunner
-} from '@platform/ai/agent/frameworks/dsh/dshPostGenerationRunner'
+} from '@platform/ai/agent/capabilities/postGeneration'
 
 import { wirePostRevise } from './wirePostRevise'
 

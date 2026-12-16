@@ -6,7 +6,7 @@
  * 写手固定一只（2026-12-14：观点评论由墨鳞写），开场里直接写它的名字。
  */
 import { CHIEF_NAME } from '@platform/ai/agent/roles/platformRoleNames'
-import { eventTimeOf } from '@platform/ai/agent/frameworks/dsh/postFreshness'
+import { eventTimeOf } from '@platform/ai/agent/capabilities/postGeneration'
 import type { PostGenerationJudgement } from './postGenerationJudgement'
 import type { PostGenerationMaterial } from './postGenerationMaterial'
 

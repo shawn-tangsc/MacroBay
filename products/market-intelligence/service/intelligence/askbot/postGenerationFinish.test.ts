@@ -10,7 +10,7 @@ import {
   forgetReportedFinishesForTest,
   reportGroupTaskFinished,
   reportedFinishOf
-} from '@platform/ai/agent/frameworks/dsh/dshPostGenerationFinishReports'
+} from '@platform/ai/agent/capabilities/postGeneration'
 import { finishOf } from './postGenerationFinish'
 
 const run = (workKey: string, steps: GroupTaskRun['steps'] = []) => ({

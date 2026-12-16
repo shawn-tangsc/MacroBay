@@ -19,7 +19,7 @@ import {
   type ExistingFinishState,
   type FallbackFinishResult,
   type FallbackFinishRequest
-} from '@platform/ai/agent/frameworks/dsh/dshPostGenerationFinishReports'
+} from '@platform/ai/agent/capabilities/postGeneration'
 
 import { postBodyOfStep } from '../../../contracts/postGenerationPost'
 import { workLogActorOf } from '../../../contracts/workLogActors'

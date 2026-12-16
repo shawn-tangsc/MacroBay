@@ -1,5 +1,5 @@
 import type { AskBotWorkflow } from '@platform/ai/agent/capabilities/askBot'
-import { setPostGenerationProgressReader, setPostGenerationRunner } from '@platform/ai/agent/frameworks/dsh/dshPostGenerationRunner'
+import { setPostGenerationProgressReader, setPostGenerationRunner } from '@platform/ai/agent/capabilities/postGeneration'
 
 import type { WorkLogStore } from '../store/workLogStore'
 import { createPostGenerationRunner } from './postGenerationWorkflow'

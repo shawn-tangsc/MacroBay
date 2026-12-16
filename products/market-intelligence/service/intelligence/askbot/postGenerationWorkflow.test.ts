@@ -14,7 +14,7 @@ import {
   postRevisionDraftOf,
   recordPostRevisionChannel,
   recordPostRevisionDelivery
-} from '@platform/ai/agent/frameworks/dsh/dshPostGenerationRunner'
+} from '@platform/ai/agent/capabilities/postGeneration'
 
 import { workLogPolicy } from '../../../contracts/workLog'
 import { createWorkLogStore } from '../store/workLogStore'

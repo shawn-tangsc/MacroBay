@@ -14,7 +14,7 @@ import type { HostRoomClient } from '@platform/ai/agent/capabilities/rooms'
 import {
   setPostReviseRunner,
   type PostReviseRunner
-} from '@platform/ai/agent/frameworks/dsh/dshPostGenerationRunner'
+} from '@platform/ai/agent/capabilities/postGeneration'
 
 import { allAgentRoles } from '../../../contracts/agentRoles'
 import type { WorkLogStore } from '../store/workLogStore'

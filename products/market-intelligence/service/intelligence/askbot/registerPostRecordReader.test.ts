@@ -5,7 +5,7 @@ import {
   recordPostRevisionDelivery,
   setPostRevisionDraftReader,
   setPostRevisionDeliveryRecorder
-} from '@platform/ai/agent/frameworks/dsh/dshPostGenerationRunner'
+} from '@platform/ai/agent/capabilities/postGeneration'
 
 import { registerPostRecordReader } from './registerPostRecordReader'
 

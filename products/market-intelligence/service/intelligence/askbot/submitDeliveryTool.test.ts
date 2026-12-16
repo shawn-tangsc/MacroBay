@@ -21,7 +21,7 @@ import {
   SUBMIT_DELIVERY_UNKNOWN_ORDER,
   createSubmitDeliveryTool
 } from '@platform/desktop/main/mcp/tools/submitDeliveryTool'
-import { setFinishStateProbe } from '@platform/ai/agent/frameworks/dsh/dshPostGenerationFinishReports'
+import { setFinishStateProbe } from '@platform/ai/agent/capabilities/postGeneration'
 import { wireSubmitDeliveryPorts } from './submitDeliveryPorts'
 
 const specs: readonly GroupTaskStepSpec[] = [
