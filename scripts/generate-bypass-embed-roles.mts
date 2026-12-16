@@ -8,6 +8,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { allAgentRoles } from '../products/market-intelligence/contracts/agentRoles'
+import { agentAvatarAssets } from '../products/market-intelligence/contracts/agentAvatarAssets'
 import { intelligenceAgentCapabilities } from '../products/market-intelligence/service/intelligence/agent-capabilities/capabilityCatalog'
 import { zodiacPresetPersona } from '../products/market-intelligence/agents/agents/zodiacAgentSeed'
 
@@ -29,6 +30,8 @@ const roles = allAgentRoles.map((role) => ({
   sectionName: sectionNameOf(role),
   description: role.description,
   order: Number(role.order),
+  // 头像素材归产品角色包：产品契约里写明路径，平台按生成物读，不在平台手抄一份生肖头像表。
+  ...(agentAvatarAssets[role.agentId] === undefined ? {} : { avatarAsset: agentAvatarAssets[role.agentId] }),
   // 主目录保留旧字段（旁路按它认「审稿发帖」那一只）；多本技能另给一个数组。
   skillDir: role.skillIds[0]!.replace(/-skill-v\d+$/u, ''),
   skillDirs: role.skillIds.map((id) => id.replace(/-skill-v\d+$/u, '')),

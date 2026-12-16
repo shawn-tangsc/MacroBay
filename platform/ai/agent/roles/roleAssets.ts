@@ -7,9 +7,9 @@
  * 路径有两种基址，相对路径必须一模一样：
  * - 开发期：仓库根（`cwd`）；
  * - 打包后：`process.resourcesPath`（`electron-builder.yml` 的 `extraResources`
- *   把 `assets/brand` 整目录拷到 `<resources>/assets/brand`）。
+ *   把 `assets/avatars` 整目录拷到 `<resources>/assets/avatars`）。
  *
- * 0.5.1 的缺陷就是只按 `cwd` 读：装好的包里没有 `contents/Resources/assets/brand`，
+ * 0.5.1 的缺陷就是只按 `cwd` 读：装好的包里没有 `contents/Resources/assets/avatars`，
  * 头像静默退回图形，界面上看不出来。这里按环境给候选、**第一个真的存在**的才算；
  * 两处都不存在就返回 `ok:false` 与试过的路径，让调用方留一条具名日志——不是静默。
  */
@@ -30,7 +30,7 @@ export type RoleAvatarPath =
   | Readonly<{ ok: false; tried: readonly string[] }>
 
 /**
- * 解析一个静态素材文件（相对路径，如 `assets/brand/<file>`）在两个基址下的位置。
+ * 解析一个静态素材文件（相对路径，如 `assets/avatars/<file>`）在两个基址下的位置。
  *
  * 候选按环境排序：打包后先 `resourcesPath`（开发期那条在用户机器上根本不存在，
  * 先看它只是白等一次 stat）；开发期先仓库根。只有文件真的存在才算命中。

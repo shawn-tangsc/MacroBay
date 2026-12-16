@@ -38,6 +38,8 @@ export type GeneratedBypassRole = Readonly<{
   previousNames?: readonly string[]
   /** 这一档允许用的只读工具（产品能力目录里的 id；MCP 那一侧只映射只读，写工具根本不会出现）。 */
   tools: readonly string[]
+  /** 角色头像素材（产品角色包提供的相对路径）；没有图片头像的角色缺省。 */
+  avatarAsset?: string
   /** 侧栏颜色（平台调色板里的名字）；缺省由建 bot 那侧回落 `violet`。 */
   color?: string
 }>
@@ -70,12 +72,15 @@ export function readGeneratedBypassRoles(): readonly GeneratedBypassRole[] {
     if (seen.has(role.id)) return []
     const tools = (role as { tools?: unknown }).tools
     if (!Array.isArray(tools) || !tools.every(text)) return []
+    const avatarAsset = (role as { avatarAsset?: unknown }).avatarAsset
+    if (avatarAsset !== undefined && !text(avatarAsset)) return []
     seen.add(role.id)
     out.push(Object.freeze({
       id: role.id, name: role.name, description: role.description,
       order: role.order, skillDir: role.skillDir,
       skillDirs: Object.freeze(Array.isArray(dirs) && dirs.length > 0 ? [...dirs as string[]] : [role.skillDir]),
       persona: role.persona,
+      ...(avatarAsset === undefined ? {} : { avatarAsset }),
       ...(typeof (role as { sectionName?: unknown }).sectionName === 'string'
         ? { sectionName: (role as { sectionName: string }).sectionName }
         : {}),

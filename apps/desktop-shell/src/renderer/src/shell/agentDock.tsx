@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 import type { ReactElement } from 'react'
 
-import chiefAvatarUrl from '@brand/chief-avatar.jpg?url'
+import chiefAvatarUrl from '@avatars/chief-avatar.jpg?url'
 import { AgentDockHost, AGENT_DOCK_GLOBAL_PRODUCT_ID, registerAgentDockContent } from '@platform/ui/components/agent-dock'
 
 import {

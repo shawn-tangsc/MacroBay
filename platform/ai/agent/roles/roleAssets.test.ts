@@ -18,7 +18,7 @@ const REPO = process.cwd()
  * 这组用例钉三件事：
  * 1. 两只平台角色的 id / 显示名字面量与头像字段不变（设置页按 id+名字认人）；
  * 2. 头像路径按 dev（仓库根）与 packaged（`process.resourcesPath`）两种基址解析，
- *    且落点与 `electron-builder.yml` 的 `assets/brand → assets/brand` 一字不差；
+ *    且落点与 `electron-builder.yml` 的 `assets/avatars → assets/avatars` 一字不差；
  * 3. 未知角色不猜路径，两处都不存在时给出试过的路径而不是静默。
  */
 describe('平台角色定义：头像是一条数据字段', () => {
@@ -39,8 +39,8 @@ describe('平台角色定义：头像是一条数据字段', () => {
 
   it('头像表从角色定义派生，不手写第二份', () => {
     expect(PLATFORM_ROLE_AVATAR_ASSETS).toEqual({
-      chief: 'assets/brand/chief-avatar.jpg',
-      'channel-bot': 'assets/brand/founder-avatar.jpg'
+      chief: 'assets/avatars/chief-avatar.jpg',
+      'channel-bot': 'assets/avatars/founder-avatar.jpg'
     })
     for (const role of Object.values(PLATFORM_ROLES)) {
       expect(PLATFORM_ROLE_AVATAR_ASSETS[role.id]).toBe(role.avatarAsset)
@@ -59,11 +59,11 @@ describe('头像路径按两种基址解析', () => {
       packaged: false,
       cwd: '/repo',
       resourcesPath: '/installed/Resources',
-      exists: existsOnly(['/repo/assets/brand/chief-avatar.jpg'])
+      exists: existsOnly(['/repo/assets/avatars/chief-avatar.jpg'])
     })
     expect(resolved).toEqual({
       ok: true,
-      path: '/repo/assets/brand/chief-avatar.jpg',
+      path: '/repo/assets/avatars/chief-avatar.jpg',
       source: 'development'
     })
   })
@@ -74,11 +74,11 @@ describe('头像路径按两种基址解析', () => {
       packaged: true,
       cwd: '/anywhere',
       resourcesPath: '/installed/Resources',
-      exists: existsOnly(['/installed/Resources/assets/brand/founder-avatar.jpg'])
+      exists: existsOnly(['/installed/Resources/assets/avatars/founder-avatar.jpg'])
     })
     expect(resolved).toEqual({
       ok: true,
-      path: '/installed/Resources/assets/brand/founder-avatar.jpg',
+      path: '/installed/Resources/assets/avatars/founder-avatar.jpg',
       source: 'packaged'
     })
   })
@@ -89,10 +89,10 @@ describe('头像路径按两种基址解析', () => {
       packaged: true,
       cwd: '/repo',
       resourcesPath: '/installed/Resources',
-      exists: existsOnly(['/repo/assets/brand/chief-avatar.jpg'])
+      exists: existsOnly(['/repo/assets/avatars/chief-avatar.jpg'])
     })
     expect(resolved.ok).toBe(true)
-    expect(resolved).toMatchObject({ source: 'development', path: '/repo/assets/brand/chief-avatar.jpg' })
+    expect(resolved).toMatchObject({ source: 'development', path: '/repo/assets/avatars/chief-avatar.jpg' })
   })
 
   it('两处都不存在：返回试过的路径，不静默、不猜目录', () => {
@@ -105,8 +105,8 @@ describe('头像路径按两种基址解析', () => {
     })
     expect(missing.ok).toBe(false)
     expect(missing.ok ? [] : missing.tried).toEqual([
-      '/installed/Resources/assets/brand/chief-avatar.jpg',
-      '/repo/assets/brand/chief-avatar.jpg'
+      '/installed/Resources/assets/avatars/chief-avatar.jpg',
+      '/repo/assets/avatars/chief-avatar.jpg'
     ])
   })
 
@@ -121,14 +121,14 @@ describe('头像路径按两种基址解析', () => {
 
   it('产品侧角色素材（十二生肖）走同一个解析器，不带第二种拼法', () => {
     const resolved = resolveAssetPath({
-      asset: 'assets/brand/agent-rat.jpg',
+      asset: 'products/market-intelligence/desktop/pages/intelligence/assets/agent-rat.jpg',
       packaged: false,
       cwd: '/repo',
-      exists: existsOnly(['/repo/assets/brand/agent-rat.jpg'])
+      exists: existsOnly(['/repo/products/market-intelligence/desktop/pages/intelligence/assets/agent-rat.jpg'])
     })
     expect(resolved).toEqual({
       ok: true,
-      path: '/repo/assets/brand/agent-rat.jpg',
+      path: '/repo/products/market-intelligence/desktop/pages/intelligence/assets/agent-rat.jpg',
       source: 'development'
     })
   })

@@ -3,8 +3,8 @@ import { useState } from 'react'
 import type { ReactElement } from 'react'
 import type { LucideIcon } from 'lucide-react'
 
-import avatar1x from '@brand/chief-avatar-nav-1x.jpg?url'
-import avatar2x from '@brand/chief-avatar-nav-2x.jpg?url'
+import avatar1x from '@avatars/chief-avatar-nav-1x.jpg?url'
+import avatar2x from '@avatars/chief-avatar-nav-2x.jpg?url'
 
 /**
  * 菜单与页签上「这一页用谁的图」——**一处定义**，两处读（用户 2026-12-14：

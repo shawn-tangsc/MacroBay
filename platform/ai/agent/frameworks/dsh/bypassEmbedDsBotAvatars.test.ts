@@ -15,12 +15,12 @@ import {
 describe('读角色头像：两种基址都命中', () => {
   const existsOnly = (present: readonly string[]) => (path: string): boolean => present.includes(path)
 
-  it('开发期基址：仓库根 + assets/brand/<file>', () => {
+  it('开发期基址：仓库根 + assets/avatars/<file>', () => {
     const dataUrl = readRosterAvatarImage('chief', {
       packaged: false,
       cwd: '/repo',
       resourcesPath: '/installed/Resources',
-      exists: existsOnly(['/repo/assets/brand/chief-avatar.jpg']),
+      exists: existsOnly(['/repo/assets/avatars/chief-avatar.jpg']),
       readFile: () => Buffer.from('dev-avatar')
     })
     expect(dataUrl).toBe(`data:image/jpeg;base64,${Buffer.from('dev-avatar').toString('base64')}`)
@@ -31,15 +31,17 @@ describe('读角色头像：两种基址都命中', () => {
       packaged: true,
       cwd: '/anywhere',
       resourcesPath: '/installed/Resources',
-      exists: existsOnly(['/installed/Resources/assets/brand/founder-avatar.jpg']),
+      exists: existsOnly(['/installed/Resources/assets/avatars/founder-avatar.jpg']),
       readFile: () => Buffer.from('packaged-avatar')
     })
     expect(dataUrl).toBe(`data:image/jpeg;base64,${Buffer.from('packaged-avatar').toString('base64')}`)
   })
 
-  it('十二生肖与平台角色走同一张表：每个 id 都指向一份素材', () => {
+  it('产品角色与平台角色走同一张表：每个 id 都指向一份素材', () => {
     for (const id of ['zodiac-rat', 'zodiac-pig', 'chief', 'channel-bot']) {
-      expect(ROLE_AVATAR_ASSETS[id], `${id} 没有头像素材`).toMatch(/^assets\/brand\/.+\.jpg$/u)
+      expect(ROLE_AVATAR_ASSETS[id], `${id} 没有头像素材`).toMatch(
+        /^(?:assets\/avatars|products\/market-intelligence\/desktop\/pages\/intelligence\/assets)\/.+\.jpg$/u
+      )
     }
     // 十二只都在（少一只就是某只静默退回图形）。
     expect(Object.keys(ROLE_AVATAR_ASSETS).filter((id) => id.startsWith('zodiac-'))).toHaveLength(12)
