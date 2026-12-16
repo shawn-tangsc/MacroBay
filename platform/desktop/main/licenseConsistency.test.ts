@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
  * 许可证一致性守卫（用户 2026-12-06 拍板：0.5.0 起 AGPL-3.0）。
  *
  * **只查根 `LICENSE` 与 `package.json` 是否一致**，禁止写成「全仓不许出现 MIT」——
- * `build/bypass-dsh/**` 是随包第三方（Apache-2.0 等），那些许可声明必须原样保留；
+ * `build/dsh/**` 是随包第三方（Apache-2.0 等），那些许可声明必须原样保留；
  * 把全仓扫一遍会把第三方声明判红。
  */
 const root = join(__dirname, '..', '..', '..')

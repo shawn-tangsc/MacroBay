@@ -106,6 +106,6 @@ export function startupPresetSync(input: Readonly<{
     ensure: () => (sharedWriting === undefined
       ? 'skipped: shared-writing-missing'
       : ensureAgentPresets({ dshHome: join(config.root, 'dsh-home'), sharedWritingBlock: sharedWriting, ...(skillsRoot === undefined ? {} : { skillsRoot }) })),
-    log: (event, fields) => { getPlatformLog().log('info', `bypass-embed.${event}`, fields ?? {}) }
+    log: (event, fields) => { getPlatformLog().log('info', `dsh.${event}`, fields ?? {}) }
   })
 }

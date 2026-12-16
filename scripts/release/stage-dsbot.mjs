@@ -12,7 +12,7 @@
  *  3. **只 stage、不打包、不改 electron-builder 配置**（配置在 electron-builder.yml，一处）。
  *
  * 用法：
- *   node scripts/release/stage-dsbot.mjs --dest build/bypass-dsh [--version 0.4.9]
+ *   node scripts/release/stage-dsbot.mjs --dest build/dsh [--version 0.4.9]
  *
  * 退出码：0 成功；1 结构不符（点名缺哪一条）。
  */

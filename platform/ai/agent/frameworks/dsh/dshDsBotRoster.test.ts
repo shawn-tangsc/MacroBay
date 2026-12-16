@@ -844,7 +844,7 @@ describe('祖师爷：被拒时必须有服务端原文，不许静默', () => {
       sessionExists: () => true,
       log: (event, fields) => events.push({ event, fields })
     })
-    const failed = events.find((entry) => entry.event === 'bypass.roster.channel-bot-failed')
+    const failed = events.find((entry) => entry.event === 'dsh.roster.channel-bot-failed')
     expect(failed).toBeDefined()
     expect(JSON.stringify(failed?.fields)).toContain('There is no folder at /x')
     expect(outcome.partialFailures?.some((entry) => entry.id === 'channel-bot')).toBe(true)
@@ -917,13 +917,13 @@ describe('祖师爷权限：注册即「仅可查看」（2026-12-06）', () => 
   it('b 已是 read-only → 不再发 permission 请求（幂等）', async () => {
     const { bodies, events } = await run([{ id: 'session-founder', name: '祖师爷', instructions: '有', permission: 'read-only' }])
     expect(bodies.some((body) => body.payload.permission !== undefined)).toBe(false)
-    expect(events.some((entry) => entry.event === 'bypass.roster.channel-bot-permission-skipping')).toBe(true)
+    expect(events.some((entry) => entry.event === 'dsh.roster.channel-bot-permission-skipping')).toBe(true)
   })
 
   it('c 是 workspace-write → 发一次改成 read-only，日志带 from/to', async () => {
     const { bodies, events } = await run([{ id: 'session-founder', name: '祖师爷', instructions: '有', permission: 'workspace-write' }])
     expect(bodies.some((body) => body.payload.permission === 'read-only')).toBe(true)
-    expect(events.find((entry) => entry.event === 'bypass.roster.channel-bot-permission')?.fields).toMatchObject({
+    expect(events.find((entry) => entry.event === 'dsh.roster.channel-bot-permission')?.fields).toMatchObject({
       from: 'workspace-write', to: 'read-only'
     })
   })
@@ -948,7 +948,7 @@ describe('祖师爷权限：注册即「仅可查看」（2026-12-06）', () => 
       sessionExists: () => true,
       log: (event, fields) => refusedEvents.push({ event, fields })
     })
-    const failed = refusedEvents.find((entry) => entry.event === 'bypass.roster.channel-bot-permission-failed')
+    const failed = refusedEvents.find((entry) => entry.event === 'dsh.roster.channel-bot-permission-failed')
     expect(failed).toBeDefined()
     expect(JSON.stringify(failed?.fields)).toContain('unknown permission read-only')
     expect(events.length).toBeGreaterThanOrEqual(0)
@@ -1038,7 +1038,7 @@ describe('祖师爷 instructions 刷新（2026-12-09：已存在的 bot 拿不�
     const { bodies, events } = await run('旧规则文本')
     const updated = bodies.find((body) => body.endpoint === 'update-bot' && body.payload.instructions !== undefined)
     expect(updated?.payload).toMatchObject({ id: 'session-founder', instructions: '新规则文本' })
-    expect(events.some((entry) => entry.event === 'bypass.roster.instructions-updated')).toBe(true)
+    expect(events.some((entry) => entry.event === 'dsh.roster.instructions-updated')).toBe(true)
   })
 
   it('b 文本相同 → 一条 instructions 请求都不发', async () => {
@@ -1052,7 +1052,7 @@ describe('祖师爷 instructions 刷新（2026-12-09：已存在的 bot 拿不�
         ? new Response(JSON.stringify({ ok: false, error: { message: 'instructions too long' } }), { status: 200 })
         : new Response(JSON.stringify({ ok: true, value: {} }), { status: 200 })
     )
-    const failed = events.find((entry) => entry.event === 'bypass.roster.channel-bot-failed')
+    const failed = events.find((entry) => entry.event === 'dsh.roster.channel-bot-failed')
     expect(JSON.stringify(failed?.fields)).toContain('instructions too long')
   })
 })

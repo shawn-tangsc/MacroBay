@@ -34,7 +34,7 @@
  * ## 失效表现
  *
  * 它升级改了类名或项数 → 意见反馈/登录重新出现，其它功能不受影响。同时
- * `BYPASS_EMBED_MENU_PROBE_JS` 会打一条 `[bypass-embed] menu-structure-unexpected`，
+ * `BYPASS_EMBED_MENU_PROBE_JS` 会打一条 `[dsh] menu-structure-unexpected`，
  * 不靠人回头去数。
  */
 
@@ -42,7 +42,7 @@
 export const DSH_MENU_EXPECTED_ITEMS = 3
 
 /** 我们在它页面控制台里的日志前缀：宿主只转发带这个前缀的，别的噪音不进我们的日志。 */
-export const DSH_PROBE_PREFIX = '[bypass-embed]'
+export const DSH_PROBE_PREFIX = '[dsh]'
 
 /**
  * 菜单项的隐藏规则。

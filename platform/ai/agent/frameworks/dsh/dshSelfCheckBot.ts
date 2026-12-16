@@ -151,12 +151,12 @@ export async function runDailySelfCheck(input: {
   now?: () => number
 }): Promise<void> {
   if (!shouldRunSelfCheckToday({ root: input.root, ...(input.now === undefined ? {} : { now: input.now }) })) {
-    input.log('info', 'bypass-embed.selfcheck-skipped', { reason: 'already-today' })
+    input.log('info', 'dsh.selfcheck-skipped', { reason: 'already-today' })
     return
   }
   const state = await input.startProcess()
   if (state.status !== 'ready' || state.url === undefined) {
-    input.log('warn', 'bypass-embed.selfcheck-skipped', { reason: `process-${state.status}` })
+    input.log('warn', 'dsh.selfcheck-skipped', { reason: `process-${state.status}` })
     return
   }
   const origin = new URL(state.url).origin
@@ -170,10 +170,10 @@ export async function runDailySelfCheck(input: {
     })
   const ensured = await ensureSelfCheckBot({ dshHome: input.dshHome, post })
   if (!ensured.ok) {
-    input.log('warn', 'bypass-embed.selfcheck-skipped', { reason: `selfcheck-bot: ${ensured.detail}` })
+    input.log('warn', 'dsh.selfcheck-skipped', { reason: `selfcheck-bot: ${ensured.detail}` })
     return
   }
-  if (ensured.created) input.log('info', 'bypass-embed.selfcheck-bot-created', { botId: ensured.botId })
+  if (ensured.created) input.log('info', 'dsh.selfcheck-bot-created', { botId: ensured.botId })
   const startedAt = input.now?.() ?? Date.now()
   const invoked = await input.createPort().invoke({
     botId: ensured.botId,

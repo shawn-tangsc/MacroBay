@@ -35,7 +35,7 @@
  * ## 失效表现
  *
  * 它改类名或改菜单结构 → 删除入口重新出现，不会静默变坏；同时会有
- * `[bypass-embed] builtin-delete-*` 的日志。
+ * `[dsh] builtin-delete-*` 的日志。
  */
 
 import { DSH_PROBE_PREFIX } from './dshMenu.ts'

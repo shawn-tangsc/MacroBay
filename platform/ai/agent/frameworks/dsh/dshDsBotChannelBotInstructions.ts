@@ -39,7 +39,7 @@ export async function refreshChannelBotInstructions(input: {
 
   const fail = (detail: string): ChannelBotInstructionsResult => {
     input.addPartial?.({ id: 'channel-bot', kind: 'create-failed', detail: `instructions: ${detail}` })
-    input.log?.('bypass.roster.channel-bot-failed', { stage: 'instructions', message: detail })
+    input.log?.('dsh.roster.channel-bot-failed', { stage: 'instructions', message: detail })
     return { kind: 'failed', detail }
   }
 
@@ -55,6 +55,6 @@ export async function refreshChannelBotInstructions(input: {
     return fail(typeof body.error?.message === 'string' ? body.error.message : 'update-bot(instructions) refused')
   }
   // 与十二生肖的 instructions-updated 同一事件名：一次 grep 就能看全。
-  input.log?.('bypass.roster.instructions-updated', { id: 'channel-bot', botId: input.botId })
+  input.log?.('dsh.roster.instructions-updated', { id: 'channel-bot', botId: input.botId })
   return { kind: 'updated' }
 }

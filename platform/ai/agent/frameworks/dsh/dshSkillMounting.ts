@@ -197,14 +197,14 @@ export async function mountRosterSkills(input: {
     library: readCapabilityLibrary(input.dshHome),
     ...(input.rosterMap === undefined ? {} : { rosterMap: input.rosterMap })
   })
-  for (const miss of planned.missing) input.log?.('bypass.skills.file-missing', { name: miss.name, path: miss.path })
+  for (const miss of planned.missing) input.log?.('dsh.skills.file-missing', { name: miss.name, path: miss.path })
   if (planned.work.save.length === 0 && planned.work.attach.length === 0) return true
   const mounted = await mountSkills({ work: planned.work, post: input.post, log: input.log })
   if (mounted.failure !== undefined) {
     input.outcome.failure = { kind: mounted.failure.kind, detail: mounted.failure.detail }
     return false
   }
-  input.log?.('bypass.skills.mounted', { saved: mounted.saved.length, attached: mounted.attached.length })
+  input.log?.('dsh.skills.mounted', { saved: mounted.saved.length, attached: mounted.attached.length })
   return true
 }
 
@@ -274,7 +274,7 @@ export async function mountSkills(input: {
       return { saved, attached, failure: { kind: 'capability-save-refused', detail: `${skill.name}: ${message}` } }
     }
     saved.push(skill.name)
-    input.log?.('bypass.skills.saved', { name: skill.name, chars: skill.content.length })
+    input.log?.('dsh.skills.saved', { name: skill.name, chars: skill.content.length })
   }
   for (const item of input.work.attach) {
     const response = await input.post('bot-capability', { botId: item.botId, name: item.name, attached: true })
@@ -291,7 +291,7 @@ export async function mountSkills(input: {
       return { saved, attached, failure: { kind: 'capability-attach-refused', detail: `${item.name} → ${item.botId}: ${message}` } }
     }
     attached.push({ botId: item.botId, name: item.name })
-    input.log?.('bypass.skills.attached', { botId: item.botId, name: item.name })
+    input.log?.('dsh.skills.attached', { botId: item.botId, name: item.name })
   }
   return { saved, attached }
 }

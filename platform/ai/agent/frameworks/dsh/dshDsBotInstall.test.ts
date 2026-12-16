@@ -133,7 +133,7 @@ describe('ds-bot 就地引用：用户自己装过一份时不覆盖，只报版
 describe('ds-bot 就地引用：路径与版本工具', () => {
   it('打包后的落点就是 extraResources 里那条', () => {
     // 期望值也走 join：Windows 上 `dsBotBundlePath` 给的是反斜杠（2026-12-15 CI 红），写死 `/` 只在 POSIX 成立。
-    expect(dsBotBundlePath('/res')).toBe(join('/res', 'bypass-dsh', 'ds-bot', 'node_modules', 'ds-bot'))
+    expect(dsBotBundlePath('/res')).toBe(join('/res', 'dsh', 'ds-bot', 'node_modules', 'ds-bot'))
   })
 
   it('读不到版本返回 null（不抛）', () => {

@@ -55,7 +55,7 @@ export class ChannelDeliveryService {
       const seenAt = this.seenContent.get(dedupeKey)
       if (seenAt !== undefined && now.getTime() - seenAt < this.dedupeWindowMs) {
         // 跳过也要留痕：哪条通道、哪个来源被跳。
-        this.deps.log?.('bypass.channel-dedup-skip', {
+        this.deps.log?.('dsh.channel-dedup-skip', {
           channelId: request.channelId,
           reason: 'duplicate-content',
           source: request.source

@@ -69,8 +69,8 @@ function seed(database: DatabaseSync, input: { workStatus?: string; callStatus?:
 describe('日志里的重置映射', () => {
   it('只认 session-reset，且必须有 from/to', () => {
     const lines = [
-      JSON.stringify({ event: 'bypass-embed.bypass-embed.session-reset', from: 'a', to: 'b', id: 'zodiac-dog' }),
-      JSON.stringify({ event: 'bypass-embed.bypass-embed.session-reset-done', from: 'x', to: 'y' }),
+      JSON.stringify({ event: 'dsh.dsh.session-reset', from: 'a', to: 'b', id: 'zodiac-dog' }),
+      JSON.stringify({ event: 'dsh.dsh.session-reset-done', from: 'x', to: 'y' }),
       'not json',
       JSON.stringify({ event: 'app.start', from: 'p', to: 'q' })
     ]

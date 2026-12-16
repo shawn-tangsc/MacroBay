@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url'
 import { DSH_DSBOT_VERSION } from './release/dsbot-version.mjs'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const stageDest = join(repoRoot, 'build', 'bypass-dsh')
+const stageDest = join(repoRoot, 'build', 'dsh')
 const manifestPath = join(stageDest, 'ds-bot', 'node_modules', 'ds-bot', 'package.json')
 
 let installedVersion = null

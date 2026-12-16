@@ -59,7 +59,7 @@ describe('迟到回复：只认频道发起的会话', () => {
     await watcher.onFeedEvent(botItem(11, '写好了'))
     // 隐私级：这条正文属于其中一个聊天，投错就撤不回来。
     expect(deliver).not.toHaveBeenCalled()
-    const ambiguous = logs.find((entry) => entry.event === 'bypass.channel-late-reply-ambiguous')
+    const ambiguous = logs.find((entry) => entry.event === 'dsh.channel-late-reply-ambiguous')
     expect(ambiguous?.fields).toMatchObject({ sessionId: 'session-rabbit', count: 2, turnId: 'seq:11' })
   })
 
@@ -70,7 +70,7 @@ describe('迟到回复：只认频道发起的会话', () => {
     await watcher.onFeedEvent(botItem(12, '写好了'))
     expect(deliver).not.toHaveBeenCalled()
     expect(logs).toEqual([
-      { event: 'bypass.channel-late-reply-skipped', fields: { reason: 'no-session', turnId: 'seq:12' } }
+      { event: 'dsh.channel-late-reply-skipped', fields: { reason: 'no-session', turnId: 'seq:12' } }
     ])
   })
 
@@ -82,7 +82,7 @@ describe('迟到回复：只认频道发起的会话', () => {
     })
     noteChannelConversation({ sessionId: 'session-rabbit', conversationKey: 'hash-1' })
     await expect(watcher.onFeedEvent(botItem(9, '内容'))).resolves.toBeUndefined()
-    expect(logs[0]?.event).toBe('bypass.channel-late-reply-failed')
+    expect(logs[0]?.event).toBe('dsh.channel-late-reply-failed')
     expect(JSON.stringify(logs[0]?.fields)).toContain('delivery exploded')
   })
 })
@@ -164,7 +164,7 @@ describe('角色重置后旧会话不再投到手机（2026-12-10）', () => {
     forgetChannelConversationsForSession('session-rabbit')
     await watcher.onFeedEvent({ type: 'message', data: { sessionId: 'session-rabbit', item: { kind: 'bot', seq: 30, text: '旧副本收尾' } } })
     expect(deliver).not.toHaveBeenCalled()
-    expect(logs[0]).toMatchObject({ event: 'bypass.channel-late-reply-skipped', fields: { reason: 'no-session' } })
+    expect(logs[0]).toMatchObject({ event: 'dsh.channel-late-reply-skipped', fields: { reason: 'no-session' } })
   })
 
   it('清一只不影响另一只（同一进程里其它角色的登记照旧）', async () => {

@@ -12,7 +12,7 @@
  * `fetch` 默认不认。压缩包与清单都从 nodejs.org 取，清单里的哈希是这道门唯一的判据。
  *
  * 用法（直接跑只为核对，不会写进仓库）：
- *   node scripts/release/fetch-node-runtime.mjs --dest build/bypass-dsh/node [--version 24.24.0] [--platform darwin] [--arch arm64]
+ *   node scripts/release/fetch-node-runtime.mjs --dest build/dsh/node [--version 24.24.0] [--platform darwin] [--arch arm64]
  * 退出码：0 成功；1 下载/校验/解压/版本任一步不通过（点名是哪一步）。
  */
 import { execFileSync } from 'node:child_process'

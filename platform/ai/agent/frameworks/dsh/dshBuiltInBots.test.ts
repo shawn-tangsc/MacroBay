@@ -109,7 +109,7 @@ describe('设置页：读名字再决定，认不出就放', () => {
     settingsPage('子鼠 · 行情观察台')
     runGuard()
     expect(deleteRow().style.display).toBe('none')
-    expect(warn.mock.calls.map((call) => String(call[0]))).toContain('[bypass-embed] builtin-delete page-builtin=yes')
+    expect(warn.mock.calls.map((call) => String(call[0]))).toContain('[dsh] builtin-delete page-builtin=yes')
     warn.mockRestore()
   })
 
@@ -118,7 +118,7 @@ describe('设置页：读名字再决定，认不出就放', () => {
     settingsPage('我的研究助手')
     runGuard()
     expect(deleteRow().style.display).not.toBe('none')
-    expect(warn.mock.calls.map((call) => String(call[0]))).toContain('[bypass-embed] builtin-delete page-builtin=no')
+    expect(warn.mock.calls.map((call) => String(call[0]))).toContain('[dsh] builtin-delete page-builtin=no')
     warn.mockRestore()
   })
 
@@ -141,7 +141,7 @@ describe('设置页：读名字再决定，认不出就放', () => {
   })
 
   it('探针带前缀与幂等标记（宿主只转发带前缀的那条）', () => {
-    expect(DSH_BUILTIN_DELETE_GUARD_JS).toContain('[bypass-embed]')
+    expect(DSH_BUILTIN_DELETE_GUARD_JS).toContain('[dsh]')
     expect(DSH_BUILTIN_DELETE_GUARD_JS).toContain('__bypassBuiltInGuard')
     expect(buildBuiltInDeleteGuardJs()).toContain(JSON.stringify(BUILT_IN_BOT_NAMES))
     expect(buildBuiltInDeleteGuardJs()).toContain(JSON.stringify(BUILTIN_DELETE_SELECTORS))

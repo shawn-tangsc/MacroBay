@@ -83,16 +83,16 @@ export function createFreshPartExperiment(input: {
         const botId = await input.findBotId(botName)
         if (botId === undefined || botId === '') {
           // 名字对不上（改过名、还没建出来）：只记一条，不动任何人。
-          input.log('bypass-embed.fresh-part', { botName, ok: false, code: 'bot-not-found' })
+          input.log('dsh.fresh-part', { botName, ok: false, code: 'bot-not-found' })
           return
         }
         const outcome = await input.startFreshPart(botId)
-        input.log('bypass-embed.fresh-part', outcome.ok
+        input.log('dsh.fresh-part', outcome.ok
           ? { botName, ok: true, sessionId: outcome.sessionId }
           : { botName, ok: false, code: outcome.code, ...(outcome.detail === undefined ? {} : { detail: outcome.detail }) })
       } catch (error) {
         // 实验绝不许把异常带回投递路径（这里是延时任务，本来也已经和投递分开了）。
-        input.log('bypass-embed.fresh-part', {
+        input.log('dsh.fresh-part', {
           botName,
           ok: false,
           code: 'fresh-part-threw',

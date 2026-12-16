@@ -9,7 +9,7 @@
  * 一旦漏对齐就是「包是新的、profile 里还是旧的」，而界面上看不出来。
  *
  * 就地引用：`<profile>/node_modules/ds-bot` 是指向
- * `<resources>/bypass-dsh/ds-bot/node_modules/ds-bot` 的**符号链接**。版本只有一处
+ * `<resources>/dsh/ds-bot/node_modules/ds-bot` 的**符号链接**。版本只有一处
  * （安装包里那个 package.json），所以「包新 profile 旧」在物理上不会发生；判据也就变成一条：
  * **链接解析到的那个 package.json 的 version 必须等于包内要求的版本**。
  *
@@ -39,7 +39,7 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, symlinkSy
 import { join } from 'node:path'
 
 /** 安装包里 ds-bot 的落点（相对 resources）。 */
-export const DS_BOT_BUNDLE_RELATIVE = join('bypass-dsh', 'ds-bot', 'node_modules', 'ds-bot')
+export const DS_BOT_BUNDLE_RELATIVE = join('dsh', 'ds-bot', 'node_modules', 'ds-bot')
 
 export function dsBotBundlePath(resourcesPath: string): string {
   return join(resourcesPath, DS_BOT_BUNDLE_RELATIVE)

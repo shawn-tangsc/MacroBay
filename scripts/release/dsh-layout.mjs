@@ -3,7 +3,7 @@
  *
  * 为什么单独一个模块：`stage-dsh.mjs` 一被 import 就会真装包，「布局对不对」这种判据不能
  * 挂在它身上。这里只回答四个问题，全部能被用例钉住：
- *  1. 安装包里它落在哪（`<resources>/dsh`、`<resources>/node/bin/node`）——必须与
+ *  1. 安装包里它落在哪（`<resources>/dsh/dsh`、`<resources>/dsh/node/bin/node`）——必须与
  *     `platform/ai/agent/frameworks/dsh/dshConfig.ts` 算出来的路径一致；
  *  2. 要取哪一份官方 Node 发行版（文件名、URL、压缩包里那两个成员）；
  *  3. 哈希清单怎么读（缺条目 = 失败，不是「跳过」）；
@@ -13,7 +13,7 @@
  */
 
 /** staging 根，相对仓库根。`electron-builder.yml` 的 `from:` 与 dist 脚本的 `--dest` 都指它。 */
-export const DSH_STAGE_DIR = 'build/bypass-dsh'
+export const DSH_STAGE_DIR = 'build/dsh'
 export const DSH_STAGE_SUBDIR = 'dsh'
 export const NODE_STAGE_SUBDIR = 'node'
 

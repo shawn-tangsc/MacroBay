@@ -66,12 +66,12 @@
     "check:test-budget": "tsx scripts/check-test-budget.mts",
     "dist:mac:x64": "pnpm stage:dsbot && pnpm stage:dsh:darwin-x64 && pnpm build && pnpm build:info darwin x64 && electron-builder --mac dmg --x64",
     "dist:mac:dir:x64": "pnpm stage:dsbot && pnpm stage:dsh:darwin-x64 && pnpm build && pnpm build:info darwin x64 && electron-builder --mac dmg --x64 --dir",
-    "stage:dsbot": "node scripts/release/stage-dsbot.mjs --dest build/bypass-dsh",
+    "stage:dsbot": "node scripts/release/stage-dsbot.mjs --dest build/dsh",
     "dsh:update": "node scripts/release/update-dsh-version.mjs",
-    "stage:dsh": "node scripts/release/stage-dsh.mjs --dest build/bypass-dsh --prune",
-    "stage:dsh:darwin-arm64": "node scripts/release/stage-dsh.mjs --dest build/bypass-dsh --prune --platform darwin --arch arm64",
-    "stage:dsh:darwin-x64": "node scripts/release/stage-dsh.mjs --dest build/bypass-dsh --prune --platform darwin --arch x64",
-    "stage:dsh:win32-x64": "node scripts/release/stage-dsh.mjs --dest build/bypass-dsh --prune --platform win32 --arch x64",
+    "stage:dsh": "node scripts/release/stage-dsh.mjs --dest build/dsh --prune",
+    "stage:dsh:darwin-arm64": "node scripts/release/stage-dsh.mjs --dest build/dsh --prune --platform darwin --arch arm64",
+    "stage:dsh:darwin-x64": "node scripts/release/stage-dsh.mjs --dest build/dsh --prune --platform darwin --arch x64",
+    "stage:dsh:win32-x64": "node scripts/release/stage-dsh.mjs --dest build/dsh --prune --platform win32 --arch x64",
     "generate:dsh-roles": "tsx scripts/generate-dsh-roles.mts"
   },
   "workspaces": [

@@ -261,7 +261,7 @@ export function createDsBotChat(deps: DsBotChatDeps): {
         restrictedOk = true
         if (!softFenceLogged) {
           softFenceLogged = true
-          deps.log?.('bypass-embed.channel-bridge.tools-soft-fence', {
+          deps.log?.('dsh.channel-bridge.tools-soft-fence', {
             note: '用户 2026-12-06 拍 A：工具限不住（Host 级注册），这一层不是安全边界'
           })
         }
@@ -406,7 +406,7 @@ export function createDsBotChat(deps: DsBotChatDeps): {
           if (pendingText !== '') {
             // 到点了这一轮还没结算：把已经写出来的交出去（并留下这一条），比整轮丢掉强；
             // 但如实记成「未结算」，别让下一处以为是干净的收尾。
-            deps.log?.('bypass.channel-bridge.chat-deadline-unsettled', {
+            deps.log?.('dsh.channel-bridge.chat-deadline-unsettled', {
               polls, baselineSeq, lastSeq, ms: now() - startAt, chars: pendingText.length
             })
             noteChannelConversation({ sessionId: bot.id, conversationKey })
@@ -414,7 +414,7 @@ export function createDsBotChat(deps: DsBotChatDeps): {
             return { ok: true, text: pendingText }
           }
           // 失败也要留下「这段时间里页面变了没」：条数、末条 seq、轮询次数。
-          deps.log?.('bypass.channel-bridge.chat-timeout', {
+          deps.log?.('dsh.channel-bridge.chat-timeout', {
             polls, baselineCount, baselineSeq, lastCount, lastSeq, ms: now() - startAt
           })
           return { ok: false, kind: 'timeout', detail: `${now() - startAt}ms` }
@@ -445,7 +445,7 @@ function ensureFeedStarted(deps: DsBotChatDeps): void {
         const headers: Record<string, string> = cookie === null ? {} : { cookie }
         if (lastEventId !== null) headers['last-event-id'] = lastEventId
         const response = await deps.fetchImpl(`${origin}/api/bot/feed${feedResumeQuery(lastEventId)}`, { headers })
-        deps.log?.('bypass.channel-late-reply-feed', { phase: 'connected', lastId: lastEventId ?? '' })
+        deps.log?.('dsh.channel-late-reply-feed', { phase: 'connected', lastId: lastEventId ?? '' })
         if (response.body === null) throw new Error('feed-no-body')
         const reader = response.body.getReader()
         const decoder = new TextDecoder()
@@ -461,16 +461,16 @@ function ensureFeedStarted(deps: DsBotChatDeps): void {
           const parsed = parseSseChunk(buffer)
           buffer = parsed.rest
           if (parsed.events.length > 0) {
-            deps.log?.('bypass.channel-late-reply-feed', { phase: 'frames', count: parsed.events.length, lastId: lastEventId ?? '' })
+            deps.log?.('dsh.channel-late-reply-feed', { phase: 'frames', count: parsed.events.length, lastId: lastEventId ?? '' })
           }
           for (const event of parsed.events) {
             if (event.id !== undefined) lastEventId = event.id
             await lateReplyWatcher.onFeedEvent(event)
           }
         }
-        deps.log?.('bypass.channel-late-reply-feed', { phase: 'rotated', lastId: lastEventId ?? '' })
+        deps.log?.('dsh.channel-late-reply-feed', { phase: 'rotated', lastId: lastEventId ?? '' })
       } catch (error) {
-        deps.log?.('bypass.channel-late-reply-feed', {
+        deps.log?.('dsh.channel-late-reply-feed', {
           phase: 'failed',
           reason: error instanceof Error ? error.message : String(error),
           lastId: lastEventId ?? ''

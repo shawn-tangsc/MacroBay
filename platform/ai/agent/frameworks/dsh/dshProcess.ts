@@ -60,7 +60,7 @@ export function createDshProcess(input: {
   onStateChange?: (state: DshState) => void
   /**
    * 模型凭据来源。拿不到不拦启动：宿主先起来，模型调用缺 Key 由页面自己说明；
-   * 只在日志里留下当时的供应商清单（`bypass.credential`）。
+   * 只在日志里留下当时的供应商清单（`dsh.credential`）。
    */
   resolveCredential?: () => Promise<
     | { ok: true; env: Readonly<Record<string, string>> }
@@ -114,7 +114,7 @@ export function createDshProcess(input: {
   /** 团队形态预置失败时的唯一出口（具名日志；页面不为它起不来）。 */
   onDsBotFailure?: (reason: string) => void
   /**
-   * 安装包里那份 ds-bot 的包目录（打包后是 `<resources>/bypass-dsh/ds-bot/node_modules/ds-bot`，
+   * 安装包里那份 ds-bot 的包目录（打包后是 `<resources>/dsh/ds-bot/node_modules/ds-bot`，
    * 开发期通常不存在）。只在开关打开时用；不存在就具名失败，不写任何东西。
    */
   dsBotBundleRoot?: string
@@ -169,7 +169,7 @@ export function createDshProcess(input: {
   }
 
   const setState = (next: DshState): DshState => {
-    input.onLog?.('bypass.state', {
+    input.onLog?.('dsh.state', {
       status: next.status,
       ...(next.status === 'failed' ? { reason: next.reason } : {}),
       ...(next.status === 'ready' ? { port: next.port } : {})
@@ -334,7 +334,7 @@ export function createDshProcess(input: {
         try {
           input.onReady?.({ url, port })
         } catch (error) {
-          input.onLog?.('bypass.on-ready-threw', { message: error instanceof Error ? error.message : String(error) })
+          input.onLog?.('dsh.on-ready-threw', { message: error instanceof Error ? error.message : String(error) })
         }
         conclude(ready)
       }
@@ -388,7 +388,7 @@ export function createDshProcess(input: {
     inFlight = startOnce().catch((error: unknown) => {
       const message = error instanceof Error ? error.message : String(error)
       const stack = error instanceof Error ? (error.stack ?? '').split('\n').slice(1, 5).join(' | ') : ''
-      input.onLog?.('bypass.start-threw', { message, stack })
+      input.onLog?.('dsh.start-threw', { message, stack })
       return fail('start-threw')
     }).finally(() => {
       // 失败也要清掉：否则一次失败就把重试路径永久堵死。

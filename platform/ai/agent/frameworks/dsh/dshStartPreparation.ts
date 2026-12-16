@@ -76,7 +76,7 @@ export async function prepareDshStart(input: PrepareStartInput): Promise<Prepare
       resolved = await input.resolveCredential()
     }
     if (!resolved.ok) {
-      input.onLog?.('bypass.credential', { snapshot: resolved.snapshot })
+      input.onLog?.('dsh.credential', { snapshot: resolved.snapshot })
     } else {
       credentialEnv = resolved.env
     }
@@ -89,7 +89,7 @@ export async function prepareDshStart(input: PrepareStartInput): Promise<Prepare
   try {
     assertIsolatedHome(config.root, homes)
   } catch (error) {
-    return { ok: false, reason: error instanceof Error ? error.message : 'bypass-embed-home-invalid' }
+    return { ok: false, reason: error instanceof Error ? error.message : 'dsh-home-invalid' }
   }
   try {
     mkdirSync(homes.home, { recursive: true })
@@ -187,7 +187,7 @@ export async function prepareDshStart(input: PrepareStartInput): Promise<Prepare
   }
 
   // 「本该有哪几段」不靠人记：每次启动把实际存在的段记进日志，缺一段当场看得见。
-  input.onLog?.('bypass.patch', {
+  input.onLog?.('dsh.patch', {
     sections: presentSections(readPatchText(join(config.root, 'dsh-home'))).join(',')
   })
 

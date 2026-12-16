@@ -16,4 +16,4 @@ export const DSH_DRAWER_EVENT = 'app-shell:dsh-drawer'
  * 但它不能 import 主进程那份常量（渲染层不引 platform/desktop/main）。一致性由用例钉住：
  * `dshLogPrefix.test.ts` 读两边源码比对。
  */
-export const DSH_LOG_PREFIX = '[bypass-embed]'
+export const DSH_LOG_PREFIX = '[dsh]'

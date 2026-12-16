@@ -33,14 +33,14 @@ export function registerDshIpc(
 ): void {
   const hostOrThrow = (event: { sender: Electron.WebContents }): DshHost => {
     const window = input.getMainWindow()
-    if (window === null || event.sender !== window.webContents) throw new Error('bypass-embed-main-window-only')
+    if (window === null || event.sender !== window.webContents) throw new Error('dsh-main-window-only')
     const host = input.getHost()
-    if (host === null) throw new Error('bypass-embed-unavailable')
+    if (host === null) throw new Error('dsh-unavailable')
     return host
   }
 
   const rectOrThrow = (value: unknown, window: BrowserWindow): DshRect => {
-    if (!isUsableRect(value)) throw new Error('bypass-embed-rect-invalid')
+    if (!isUsableRect(value)) throw new Error('dsh-rect-invalid')
     const content = window.getContentBounds()
     return clampRectToWindow(value, { width: content.width, height: content.height })
   }
@@ -48,14 +48,14 @@ export function registerDshIpc(
   ipcMain.handle(IpcChannels.dshAttach, async (event, rect: unknown) => {
     const host = hostOrThrow(event)
     const window = input.getMainWindow()
-    if (window === null) throw new Error('bypass-embed-main-window-only')
+    if (window === null) throw new Error('dsh-main-window-only')
     return await host.attach(rectOrThrow(rect, window))
   })
 
   ipcMain.handle(IpcChannels.dshRetry, async (event, rect: unknown) => {
     const host = hostOrThrow(event)
     const window = input.getMainWindow()
-    if (window === null) throw new Error('bypass-embed-main-window-only')
+    if (window === null) throw new Error('dsh-main-window-only')
     return await host.retry(rectOrThrow(rect, window))
   })
 

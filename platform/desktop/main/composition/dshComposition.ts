@@ -73,7 +73,7 @@ export type DshComposition = {
   resolveDshBriefRuntime: () => Promise<{ port: DshInvocationPort; botId: string } | undefined>
   /**
    * 预置写盘 + 需要时重启：启动同步与启动子进程前共用这一处。
-   * 文件变了且它正在跑 → 自动重启子进程（`[bypass-embed] preset-updated → restart`），不要求用户手动重启两遍。
+   * 文件变了且它正在跑 → 自动重启子进程（`[dsh] preset-updated → restart`），不要求用户手动重启两遍。
    */
   syncPresets: () => PresetWriteResult
   /** 启动就把宿主拉起来（幂等）：用户不必先点开这一页。 */
@@ -120,8 +120,8 @@ export function createDshComposition(input: {
 
   // 观潮的平台能力给 chief 用：一台 MCP 服务，清单一处装配；起停跟子进程同生共死（不点这一页就没有服务）。
   const mcp = createDshMcpToolsProvider({
-    log: (event, fields) => getPlatformLog().log('info', event.startsWith('MI_') ? event : `bypass-embed.${event}`, fields ?? {}),
-    line: (line) => { getPlatformLog().log('warn', 'bypass-embed.mcp', { line }) },
+    log: (event, fields) => getPlatformLog().log('info', event.startsWith('MI_') ? event : `dsh.${event}`, fields ?? {}),
+    line: (line) => { getPlatformLog().log('warn', 'dsh.mcp', { line }) },
     startServer: ({ tools, onEvent }) => startIntelligenceMcpServer({ tools, onEvent }),
     stopServer: () => stopIntelligenceMcpServer()
   })
@@ -138,7 +138,7 @@ export function createDshComposition(input: {
     resolveCredential: () => credential.resolve(),
     hostStatus: () => process.state().status,
     restartHost: () => { void process.restart() },
-    onRestart: (kind) => getPlatformLog().log('info', `bypass-embed.${kind}-changed`, { restart: true })
+    onRestart: (kind) => getPlatformLog().log('info', `dsh.${kind}-changed`, { restart: true })
   })
 
   const process = createDshProcess({
@@ -151,15 +151,15 @@ export function createDshComposition(input: {
     // 共用写法由构建期脚本从产品唯一来源渲染成文件；文件不在就返回 undefined，预置整块不写并留具名日志。
     sharedWritingBlock: sharedWriting,
     onPresetsFailure: (reason) => {
-      getPlatformLog().log('warn', 'bypass-embed.presets', { reason })
+      getPlatformLog().log('warn', 'dsh.presets', { reason })
     },
     startMcp: () => mcp.start(),
     stopMcp: () => mcp.stop(),
     onLog: (event, fields) => {
-      getPlatformLog().log('warn', `bypass-embed.${event}`, fields ?? {})
+      getPlatformLog().log('warn', `dsh.${event}`, fields ?? {})
     },
     onMcpLog: (line) => {
-      getPlatformLog().log('warn', 'bypass-embed.mcp', { line })
+      getPlatformLog().log('warn', 'dsh.mcp', { line })
     },
     // 子进程 ready 之后的维护：**先清产品 bot 的会话，再建角色**（顺序与「每进程一次」见那个文件头）。
     onReady: ({ url }) => {
@@ -176,32 +176,32 @@ export function createDshComposition(input: {
         // 快照比对用：MCP 工具名集合。
         toolCatalog: resolveProductMcpTools().map((tool) => tool.name),
         ...(chiefAvatarOf() === undefined ? {} : { chiefAvatar: chiefAvatarOf() }),
-        log: (event, fields) => getPlatformLog().log('info', `bypass-embed.${event}`, fields ?? {}),
-        warn: (event, fields) => getPlatformLog().log('warn', `bypass-embed.${event}`, fields ?? {})
+        log: (event, fields) => getPlatformLog().log('info', `dsh.${event}`, fields ?? {}),
+        warn: (event, fields) => getPlatformLog().log('warn', `dsh.${event}`, fields ?? {})
       })
       // ready 也顺手点火一次（自检模块有 once 闸，重复触发只跑一次）。
       triggerSelfCheck()
-      checkStaleWorkOnStartup((event, fields) => getPlatformLog().log('info', `bypass-embed.${event}`, fields ?? {}))
+      checkStaleWorkOnStartup((event, fields) => getPlatformLog().log('info', `dsh.${event}`, fields ?? {}))
       // 「自检·系统」默认藏在侧栏外（用户 2026-12-13）；已经藏着就一条请求都不发。
-      void hideSelfCheckBotOnReady({ url, dshHome, fetchImpl: getPlatformFetch(), log: (event, fields) => getPlatformLog().log('info', `bypass-embed.${event}`, fields ?? {}) })
+      void hideSelfCheckBotOnReady({ url, dshHome, fetchImpl: getPlatformFetch(), log: (event, fields) => getPlatformLog().log('info', `dsh.${event}`, fields ?? {}) })
       // 启动换段：每次应用启动切一次（用户 2026-12-13 定）；ready 会重复触发，闸在模块里。
-      startNewPartOnReady({ url, dshHome, fetchImpl: getPlatformFetch(), log: (event, fields) => getPlatformLog().log('info', `bypass-embed.${event}`, fields ?? {}) })
+      startNewPartOnReady({ url, dshHome, fetchImpl: getPlatformFetch(), log: (event, fields) => getPlatformLog().log('info', `dsh.${event}`, fields ?? {}) })
       // 能力项那条路已撤：ask_bot 并进产品那台 MCP 服务；这里只留一行说明工具落点。
-      getPlatformLog().log('info', 'bypass-embed.ask-bot-in-macrobay-mcp', { tool: 'ask_bot' })
+      getPlatformLog().log('info', 'dsh.ask-bot-in-macrobay-mcp', { tool: 'ask_bot' })
     },
     onStartupNoticeFailure: (reason) => {
-      getPlatformLog().log('warn', 'bypass-embed.welcome-notice', { reason })
+      getPlatformLog().log('warn', 'dsh.welcome-notice', { reason })
     },
     dsBotEnabled: dsBotPresetEnabled(globalThis.process.env),
     // 安装包落点在 Resources 下；开发期用仓库里 stage 出来的同一份（结构一致，只是根不同）。
     dsBotBundleRoot: input.isPackaged
       ? dsBotBundlePath(input.resourcesPath)
-      : join(globalThis.process.cwd(), 'build', 'bypass-dsh', 'ds-bot', 'node_modules', 'ds-bot'),
+      : join(globalThis.process.cwd(), 'build', 'dsh', 'ds-bot', 'node_modules', 'ds-bot'),
     onDsBotVersion: (version) => {
-      getPlatformLog().log('info', 'bypass-embed.ds-bot.bundle', { version })
+      getPlatformLog().log('info', 'dsh.ds-bot.bundle', { version })
     },
     onDsBotFailure: (reason) => {
-      getPlatformLog().log('warn', 'bypass-embed.ds-bot', { reason })
+      getPlatformLog().log('warn', 'dsh.ds-bot', { reason })
     },
     sweepOrphans: () => {
       // 判据见 dshWorkspace.isBypassOrphan：命令行 + 打开着我们的目录，两条都要中。
@@ -248,7 +248,7 @@ export function createDshComposition(input: {
   const ensureRunning = createDshEnsureRunning({
     start: startProcess,
     onUnavailable: (reason) => {
-      getPlatformLog().log('warn', 'bypass-embed.dsh-unavailable', { reason })
+      getPlatformLog().log('warn', 'dsh.dsh-unavailable', { reason })
     }
   })
 
@@ -302,7 +302,7 @@ export function createDshComposition(input: {
   // 安全闸默认关闭：受限工具集未实现（DSH 侧按会话给工具集未落），isRestrictedToolsEnforced 恒 false → 端口以 tools-unrestricted 拒绝。
   // 等适配器层落地受限工具集后，把这一行换成它的判断即可，其余不用动。
   installChannelAnswerSource({
-    afterTurn: () => checkStaleWorkAfterChannelTurn((event, fields) => getPlatformLog().log('info', `bypass-embed.${event}`, fields ?? {})),
+    afterTurn: () => checkStaleWorkAfterChannelTurn((event, fields) => getPlatformLog().log('info', `dsh.${event}`, fields ?? {})),
     ensureChild: async () => {
       // 与日报共用同一个「按需拉起」：起过的直接复用，不在这里另起一份状态机。
       const outcome = await ensureRunning()
@@ -322,12 +322,12 @@ export function createDshComposition(input: {
     if (host !== null) return host
     const window = input.getMainWindow()
     if (window === null) return null
-    // 宿主必须带 log：2026-12-07 白屏排障时 `bypass-embed.load` 一行都没有，
+    // 宿主必须带 log：2026-12-07 白屏排障时 `dsh.load` 一行都没有，
     // 不是「没加载」，是**这里根本没把 log 接给宿主**——白屏又变成没证据。
     host = createDshHost({
       window,
       process,
-      log: (event, fields) => getPlatformLog().log('info', `bypass-embed.${event}`, { ...(fields ?? {}) }),
+      log: (event, fields) => getPlatformLog().log('info', `dsh.${event}`, { ...(fields ?? {}) }),
       captureDir: config.root,
       // 计数器：开发期默认开、打包版默认关（12-13 量那块视图空闲 33.6% 是谁在转；撤法在模块头注）
       perfProbe: perfProbeEnabled(globalThis.process.env, input.isPackaged),
@@ -345,7 +345,7 @@ export function createDshComposition(input: {
       : ensureAgentPresets({ dshHome, sharedWritingBlock: sharedWriting, ...(productSkills.skillsRoot === undefined ? {} : { skillsRoot: productSkills.skillsRoot }) })),
     isRunning: () => ['ready', 'starting'].includes(process.state().status),
     restart: () => { void process.restart() },
-    log: (event, fields) => { getPlatformLog().log('info', `bypass-embed.${event}`, fields ?? {}) }
+    log: (event, fields) => { getPlatformLog().log('info', `dsh.${event}`, fields ?? {}) }
   })
   return {
     /**
@@ -360,7 +360,7 @@ export function createDshComposition(input: {
     syncPresets,
     syncModelCredential: () => { void hostSync.syncCredential() },
     // 名册先写完、再拉子进程（2026-12-14 真机：子进程先起、读到旧名册，新名被判「不在宿主里」）。
-    startHost: () => { startHostAfterPresetSync({ syncPresets, ...(input.syncAgentNames === undefined ? {} : { syncNames: input.syncAgentNames }), start: () => { void process.start() }, log: (event, fields) => { getPlatformLog().log('info', `bypass-embed.${event}`, fields ?? {}) } }) },
+    startHost: () => { startHostAfterPresetSync({ syncPresets, ...(input.syncAgentNames === undefined ? {} : { syncNames: input.syncAgentNames }), start: () => { void process.start() }, log: (event, fields) => { getPlatformLog().log('info', `dsh.${event}`, fields ?? {}) } }) },
     register: (ipcMain) => {
       void themeSync.sync()
       input.onSettingsCommitted(() => {
@@ -434,7 +434,7 @@ export function configureDshComposition(deps: DshCompositionDeps): void {
   startDshHostAfterFirstFrame({
     start: () => { getDshComposition().startHost() },
     getMainWindow: deps.getMainWindow,
-    log: (event, fields) => { getPlatformLog().log(event === 'start-deferred-failed' ? 'warn' : 'info', `bypass-embed.${event}`, fields ?? {}) }
+    log: (event, fields) => { getPlatformLog().log(event === 'start-deferred-failed' ? 'warn' : 'info', `dsh.${event}`, fields ?? {}) }
   })
 }
 
@@ -450,7 +450,7 @@ export function syncDshPresetsOnStartup(): void {
 
 export function getDshComposition(): DshComposition {
   if (compositionInstance !== null) return compositionInstance
-  if (compositionDeps === null) throw new Error('bypass-embed-composition-not-configured')
+  if (compositionDeps === null) throw new Error('dsh-composition-not-configured')
   compositionInstance = createDshComposition(compositionDeps)
   return compositionInstance
 }
@@ -483,7 +483,7 @@ function listDshCandidates(): DshProcessSnapshot[] {
 
 /**
  * 角色键 → 真实 bot id（`session-…`）。**每次现读**，不用启动时那份快照：
- * 自检与建角色是并发跑起来的，映射表的补齐（`bypass.roster.map-healed`）可能还没写回。
+ * 自检与建角色是并发跑起来的，映射表的补齐（`dsh.roster.map-healed`）可能还没写回。
  *
  * 两级：先查 roster map（按 id 认人，改名不影响）；查不到再按 preset 的名片名在现有 bot 里找
  * ——覆盖「映射还没写回 / 用户手改过名字」的早期状态。都找不到就返回 `undefined`，

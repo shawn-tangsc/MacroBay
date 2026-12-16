@@ -51,15 +51,16 @@ const DEV_DSH_APP = '/Applications/DeepSeek Harness.app'
 const DEV_DSH_LAUNCHER = join(DEV_DSH_APP, 'Contents/Resources/runtime/cli/bin/dsh')
 
 /**
- * 安装包里旁路的东西都在这一个目录下（与 ds-bot 的 `bypass-dsh/ds-bot` 同一个根）。
+ * 安装包里 DSH 运行时都在这一个容器目录下（`<resources>/dsh/dsh`、`<resources>/dsh/node`，
+ * 与 ds-bot 的 `dsh/ds-bot` 同一个根）。
  *
- * 为什么不是 `<resources>/dsh`：`electron-builder` 的 extraResources 拷贝会用 app-builder-lib 的
+ * 容器里必须再套一层 `dsh/`：`electron-builder` 的 extraResources 拷贝会用 app-builder-lib 的
  * `createFilter`，它会把**来源根目录正下方**的 `node_modules` 整棵丢掉
  * （`if (relative === "node_modules") return false`，源码在 app-builder-lib/out/util/filter.js）。
- * 所以 `dsh/node_modules` 必须再深一层：一条 extraResources 搬整个 staging 目录到 `bypass-dsh/`，
+ * 所以 `node_modules` 必须放在 `dsh/` 下一层：一条 extraResources 搬整个 staging 目录到 `dsh/`，
  * dsh 与 node 就在它下面。0.5.0 的 ds-bot 就是这么红的（包里只剩 package.json）。
  */
-export const DSH_RESOURCES_DIR = join('bypass-dsh')
+export const DSH_RESOURCES_DIR = join('dsh')
 
 /** 打包后 dsh 的入口（相对 resources）：npm 布局。 */
 export const BUNDLED_DSH_ENTRY_RELATIVE = join(
@@ -139,7 +140,7 @@ export function assertIsolatedHome(root: string, resolved: { home: string; dshHo
     const rel = relative(resolve(root), resolve(value))
     const inside = rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))
     if (!inside) {
-      throw new Error(`bypass-embed-home-escapes-root: ${name}=${value} 不在 ${root} 下`)
+      throw new Error(`dsh-home-escapes-root: ${name}=${value} 不在 ${root} 下`)
     }
   }
 }

@@ -49,7 +49,7 @@
  *
  * 它改结构或改类名 → 品牌回到它自己的「DS Bot」、菜单里「Sign in to DeepSeek」重新出现、
  * 空态那行开场语消失。三处都是**看得见**的；同时 `buildTeamProbeJs()` 会打一条
- * `[bypass-embed] team-shell-*` 日志，不靠人回头去数。
+ * `[dsh] team-shell-*` 日志，不靠人回头去数。
  *
  * 品牌块本身在它那边是不可点的（`cursor:default`、没有 onClick），我们也不加任何 hover/按下态。
  */

@@ -38,13 +38,13 @@ export async function setupChannelBot(input: {
       input.addCreated({ id: 'channel-bot', botId: result.botId })
       createdThisRun = true
       createdBotId = result.botId
-      log?.('bypass.roster.channel-bot', { botId: result.botId, workDir: channelBot.workDir })
+      log?.('dsh.roster.channel-bot', { botId: result.botId, workDir: channelBot.workDir })
     } else if (result.kind === 'workdir-failed') {
       input.addPartial({ id: 'channel-bot', kind: 'workdir-create-failed', detail: result.detail })
-      log?.('bypass.roster.channel-bot-failed', { stage: 'workdir', workDir: channelBot.workDir, message: result.detail })
+      log?.('dsh.roster.channel-bot-failed', { stage: 'workdir', workDir: channelBot.workDir, message: result.detail })
     } else {
       input.addPartial({ id: 'channel-bot', kind: 'create-failed', detail: `${result.stage}: ${result.detail}` })
-      log?.('bypass.roster.channel-bot-failed', { stage: result.stage, message: result.detail })
+      log?.('dsh.roster.channel-bot-failed', { stage: result.stage, message: result.detail })
     }
   }
 
@@ -55,12 +55,12 @@ export async function setupChannelBot(input: {
   // 2.7 权限档
   const permission = await applyChannelBotPermission({ botId, current: known?.permission, post: input.post })
   if (permission.kind === 'changed') {
-    log?.('bypass.roster.channel-bot-permission', { botId, from: permission.from ?? '(default)', to: CHANNEL_BOT_PERMISSION })
+    log?.('dsh.roster.channel-bot-permission', { botId, from: permission.from ?? '(default)', to: CHANNEL_BOT_PERMISSION })
   } else if (permission.kind === 'already') {
-    log?.('bypass.roster.channel-bot-permission-skipping', { botId })
+    log?.('dsh.roster.channel-bot-permission-skipping', { botId })
   } else {
     input.addPartial({ id: 'channel-bot', kind: 'create-failed', detail: `permission: ${permission.detail}` })
-    log?.('bypass.roster.channel-bot-permission-failed', { botId, message: permission.detail })
+    log?.('dsh.roster.channel-bot-permission-failed', { botId, message: permission.detail })
   }
 
   // 2.75 instructions 刷新
@@ -72,7 +72,7 @@ export async function setupChannelBot(input: {
     ...(log === undefined ? {} : { log }),
     addPartial: (entry) => input.addPartial(entry)
   })
-  if (instructions.kind === 'skipped') log?.('bypass.roster.channel-bot-instructions-skipping', { botId })
+  if (instructions.kind === 'skipped') log?.('dsh.roster.channel-bot-instructions-skipping', { botId })
   if (instructions.kind === 'auth-rejected') return { authRejected: instructions.detail }
   return {}
 }

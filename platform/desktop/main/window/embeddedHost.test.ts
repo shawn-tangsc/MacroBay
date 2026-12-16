@@ -194,7 +194,7 @@ describe('覆盖注入的接线', () => {
 
     const forward = view.handlers.get('console-message')?.[0]
     expect(forward).toBeDefined()
-    forward!({ message: '[bypass-embed] menu-structure-unexpected items=4 expected=3' } as never)
+    forward!({ message: '[dsh] menu-structure-unexpected items=4 expected=3' } as never)
     forward!({ message: 'it’s own warning' } as never)
 
     expect(warn).toHaveBeenCalledTimes(1)
@@ -209,7 +209,7 @@ describe('白屏可观测性与加载判据（2026-12-07）', () => {
     expect(sanitizeUrlForLog('')).toBe('')
   })
 
-  it('首次 attach 会真的 loadURL，并落一条 bypass-embed.load（非 skipped）', async () => {
+  it('首次 attach 会真的 loadURL，并落一条 dsh.load（非 skipped）', async () => {
     const window = fakeWindow()
     const view = fakeView()
     const events: Array<{ event: string; fields?: Record<string, unknown> }> = []
@@ -221,7 +221,7 @@ describe('白屏可观测性与加载判据（2026-12-07）', () => {
     })
     await host.attach({ x: 0, y: 0, width: 900, height: 700 })
     expect(view.webContents.loadURL).toHaveBeenCalledOnce()
-    const load = events.filter((entry) => entry.event === 'bypass-embed.load')
+    const load = events.filter((entry) => entry.event === 'dsh.load')
     expect(load[0]?.fields).toMatchObject({ skipped: false, url: 'http://127.0.0.1:5000/' })
   })
 
@@ -238,7 +238,7 @@ describe('白屏可观测性与加载判据（2026-12-07）', () => {
     await host.attach({ x: 0, y: 0, width: 900, height: 700 })
     await host.attach({ x: 0, y: 0, width: 900, height: 700 })
     expect(view.webContents.loadURL).toHaveBeenCalledOnce()
-    const last = events.filter((entry) => entry.event === 'bypass-embed.load').at(-1)
+    const last = events.filter((entry) => entry.event === 'dsh.load').at(-1)
     expect(last?.fields).toMatchObject({ skipped: true })
   })
 
@@ -258,7 +258,7 @@ describe('白屏可观测性与加载判据（2026-12-07）', () => {
     }
     fire('did-fail-load', -3, 'ERR_ABORTED', 'http://127.0.0.1:5000/?token=abc')
     fire('render-process-gone', { reason: 'crashed', exitCode: 133 })
-    const failed = events.filter((entry) => entry.event === 'bypass-embed.load-failed')
+    const failed = events.filter((entry) => entry.event === 'dsh.load-failed')
     expect(failed).toHaveLength(2)
     expect(failed[0]?.fields).toMatchObject({ event: 'did-fail-load', errorCode: -3 })
     expect(JSON.stringify(failed[0]?.fields)).not.toContain('token=abc')
@@ -398,7 +398,7 @@ describe('白屏真因：cookie 叠加到 431（2026-12-07）', () => {
 
   /**
    * 装配层守卫（棘轮）：拉起 DSH 之前必须先清一次持久会话的票，且**只清一次**。
-   * 行为证据在真机那一行 `bypass-embed.dsh-cookie-sweep {removed}`；这里只防「接线被删掉」。
+   * 行为证据在真机那一行 `dsh.dsh-cookie-sweep {removed}`；这里只防「接线被删掉」。
    */
   it('the DSH start path sweeps the persistent session once before starting', () => {
     const assembly = readFileSync(join(__dirname, '../composition/dshComposition.ts'), 'utf8')

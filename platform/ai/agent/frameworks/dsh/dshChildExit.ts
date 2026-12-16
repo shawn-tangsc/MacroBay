@@ -16,7 +16,7 @@ export type ChildExitFacts = Readonly<{
   intentional: boolean
 }>
 
-/** 退出日志的字段（调用方负责拼成一行 `bypass-embed.child exit …`）。 */
+/** 退出日志的字段（调用方负责拼成一行 `dsh.child exit …`）。 */
 export function childExitLogFields(facts: ChildExitFacts): Record<string, unknown> {
   return {
     code: facts.code,

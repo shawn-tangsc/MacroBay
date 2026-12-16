@@ -13,7 +13,7 @@
  * ① 只认「由频道发起的会话」：sessionId → conversationKey 的映射只由端口在成功应答时登记；
  *    在 DSH 界面里自己跑的会话没有登记 ⇒ 不回调（绝不猜一个聊天发过去）。
  * ② 一个会话服务**多个聊天**时（同一只 bot 只有一个会话），分不清这条正文属于谁 ⇒
- *    一条都不投，落 `bypass.channel-late-reply-ambiguous`。投错的那个聊天会看到不属于
+ *    一条都不投，落 `dsh.channel-late-reply-ambiguous`。投错的那个聊天会看到不属于
  *    它的正文，而消息发出去撤不回来；跳过的代价是晚一点回，错投的代价是泄露。
  * ③ 同一 turn 只回调一次：turnId 用条目里的 `seq`（真返回里稳定的那个），本地先记一份；
  *    渠道侧还有投递层去重兜底。
@@ -114,13 +114,13 @@ export function createLateReplyWatcher(deps: {
       // ① 不是频道发起的会话（典型：进程重启后表是空的）→ 一条都不发。
       // **不静默**：否则「重启后收不到」在事后和「根本没发生过」分不开。
       if (conversations === undefined) {
-        deps.log?.('bypass.channel-late-reply-skipped', { reason: 'no-session', turnId })
+        deps.log?.('dsh.channel-late-reply-skipped', { reason: 'no-session', turnId })
         return
       }
       // ② 这个会话服务过多个聊天 → 分不清正文属于谁。**宁可一条都不投**：
       // 投错的那个聊天会看到不属于它的内容，而消息发出去撤不回来。
       if (conversations.size !== 1) {
-        deps.log?.('bypass.channel-late-reply-ambiguous', {
+        deps.log?.('dsh.channel-late-reply-ambiguous', {
           sessionId: parsed.sessionId,
           count: conversations.size,
           turnId
@@ -135,7 +135,7 @@ export function createLateReplyWatcher(deps: {
         await deps.deliver({ conversationKey, text: parsed.text, turnId })
       } catch (error) {
         // ④ 回调抛错只留日志，不影响主流程。
-        deps.log?.('bypass.channel-late-reply-failed', {
+        deps.log?.('dsh.channel-late-reply-failed', {
           turnId,
           reason: error instanceof Error ? error.message : String(error)
         })

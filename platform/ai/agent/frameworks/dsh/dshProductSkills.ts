@@ -26,12 +26,12 @@ export function productSkillsRootOf(
   if (resolved.ok) {
     // 用户 2026-12-06：启动时打一行日志，列出本机实际可用的 skill 数量与 id，少一份即异常。
     const ids = listSkillIds(resolved.root)
-    getPlatformLog().log('info', 'bypass-embed.product-skills', {
+    getPlatformLog().log('info', 'dsh.product-skills', {
       source: resolved.source, count: ids.length, ids
     })
     return { skillsRoot: resolved.root }
   }
-  getPlatformLog().log('warn', 'bypass-embed.product-skills-missing', { tried: resolved.tried })
+  getPlatformLog().log('warn', 'dsh.product-skills-missing', { tried: resolved.tried })
   return { skillsRoot: undefined }
 }
 

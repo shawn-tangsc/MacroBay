@@ -78,7 +78,7 @@ describe('换 part 实验（默认关）', () => {
     expect(h.startFreshPart).toHaveBeenCalledTimes(1)
     expect(h.startFreshPart).toHaveBeenCalledWith('session-snake')
     expect(h.logs).toEqual([
-      { event: 'bypass-embed.fresh-part', fields: { botName: '巳蛇 · 新闻编辑部', ok: true, sessionId: 'session-fresh-1' } }
+      { event: 'dsh.fresh-part', fields: { botName: '巳蛇 · 新闻编辑部', ok: true, sessionId: 'session-fresh-1' } }
     ])
   })
 

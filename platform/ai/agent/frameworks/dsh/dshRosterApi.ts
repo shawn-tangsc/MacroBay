@@ -61,8 +61,8 @@ export function createDshRosterIpcApi(input: DshRosterApiInput): DshRosterIpcApi
     sessionExists: (botId) => sessionDirExists(input.dshHome, botId),
     sessionBytes: (botId) => sessionDirBytes(input.dshHome, botId),
     ...(input.chiefAvatar() === undefined ? {} : { chiefAvatar: input.chiefAvatar() }),
-    log: (event, fields) => getPlatformLog().log('info', `bypass-embed.${event}`, fields ?? {}),
-    warn: (event, fields) => getPlatformLog().log('warn', `bypass-embed.${event}`, fields ?? {})
+    log: (event, fields) => getPlatformLog().log('info', `dsh.${event}`, fields ?? {}),
+    warn: (event, fields) => getPlatformLog().log('warn', `dsh.${event}`, fields ?? {})
   })
 
   /**
@@ -156,7 +156,7 @@ export function createDshRosterIpcApi(input: DshRosterApiInput): DshRosterIpcApi
         // 日志绝不能成为这条出路失败的原因（未装配平台日志时 getPlatformLog 会抛）。
         log: (event, fields) => {
           try {
-            getPlatformLog().log('info', `bypass-embed.${event}`, fields ?? {})
+            getPlatformLog().log('info', `dsh.${event}`, fields ?? {})
           } catch {
             // 没有日志出口就不记，行为不变。
           }

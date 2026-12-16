@@ -271,7 +271,7 @@ describe('旁路进程：代际（2026-12-09 真机「一次打开两个进程�
     // 新一代仍在起：状态没被判死，也没有排第二次拉起（这是真机上「多起一份」的直接原因）
     expect(process.state().status).toBe('starting')
     expect(logs.some((entry) => entry.event === 'autostart')).toBe(false)
-    expect(logs.some((entry) => entry.event === 'bypass.state' && entry.fields?.status === 'failed')).toBe(false)
+    expect(logs.some((entry) => entry.event === 'dsh.state' && entry.fields?.status === 'failed')).toBe(false)
     // 旧一代的退出只解释它自己：记成「我们自己杀的 + 上一代」，不再是「自己崩了」
     const exitLog = logs.find((entry) => entry.event === 'child exit')
     expect(exitLog?.fields).toMatchObject({ code: 0, signal: null, intentional: true, superseded: true })
@@ -308,7 +308,7 @@ describe('旁路进程：启动超时只判「这一代」，运行时死掉要�
     // 唯一判据：不许杀、不许判死——子进程还活着，只是我们刚才读不到它。
     expect(kills).toEqual([])
     expect(process.state()).toEqual({ status: 'starting' })
-    expect(logs.some((entry) => entry.event === 'bypass.state' && entry.fields?.status === 'failed')).toBe(false)
+    expect(logs.some((entry) => entry.event === 'dsh.state' && entry.fields?.status === 'failed')).toBe(false)
     // 它其实只是慢：地址随后从管道里出来（真机 21:04:53.124 那一行）。
     clock = 240_010
     child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:64393/?token=t\n'))
@@ -929,7 +929,7 @@ describe('旁路进程：app 被移动后，第一次启动就自愈', () => {
 })
 
 describe('旁路进程：失败必须留痕（2026-12-05 查不动的那次）', () => {
-  it('拿不到凭据 → 日志里有 bypass.credential，宿主照常启动', async () => {
+  it('拿不到凭据 → 日志里有 dsh.credential，宿主照常启动', async () => {
     const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
     const root = tempRoot()
     const child = fakeChild()
@@ -952,11 +952,11 @@ describe('旁路进程：失败必须留痕（2026-12-05 查不动的那次）',
     child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5020/?token=t\\n'))
     const state = await pending
     expect(state.status).toBe('ready')
-    expect(logs.some((entry) => entry.event === 'bypass.credential')).toBe(true)
-    expect(logs.some((entry) => entry.event === 'bypass.credential' && entry.fields?.snapshot !== undefined)).toBe(true)
+    expect(logs.some((entry) => entry.event === 'dsh.credential')).toBe(true)
+    expect(logs.some((entry) => entry.event === 'dsh.credential' && entry.fields?.snapshot !== undefined)).toBe(true)
   })
 
-  it('启动过程抛错 → bypass.start-threw，且返回具名失败（不是把异常丢给渲染层）', async () => {
+  it('启动过程抛错 → dsh.start-threw，且返回具名失败（不是把异常丢给渲染层）', async () => {
     const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
     const root = tempRoot()
     const config = { ...testConfig(root), startTimeoutMs: 200 }
@@ -969,7 +969,7 @@ describe('旁路进程：失败必须留痕（2026-12-05 查不动的那次）',
     })
     const state = await process.start()
     expect(state).toEqual({ status: 'failed', reason: 'start-threw' })
-    expect(logs.some((entry) => entry.event === 'bypass.start-threw' && String(entry.fields?.message).includes('vault-unreadable'))).toBe(true)
+    expect(logs.some((entry) => entry.event === 'dsh.start-threw' && String(entry.fields?.message).includes('vault-unreadable'))).toBe(true)
   })
 
   it('每次启动把覆盖层里实际有哪几段记进日志', async () => {
@@ -988,7 +988,7 @@ describe('旁路进程：失败必须留痕（2026-12-05 查不动的那次）',
     await tick()
     child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5092/?token=t\n'))
     await pending
-    const patchLog = logs.find((entry) => entry.event === 'bypass.patch')
+    const patchLog = logs.find((entry) => entry.event === 'dsh.patch')
     expect(String(patchLog?.fields?.sections)).toContain('presets')
     expect(String(patchLog?.fields?.sections)).toContain('notice')
   })

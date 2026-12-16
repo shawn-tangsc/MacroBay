@@ -73,7 +73,7 @@ function packagedRelative(platform) {
 }
 
 describe('打包把 dsh 与随包 node 带到运行时找的位置', () => {
-  it('运行时在打包形态下要的两个路径，就是 staging 脚本放的那两个（多一层 bypass-dsh）', () => {
+  it('运行时在打包形态下要的两个路径，就是 staging 脚本放的那两个（多一层 dsh）', () => {
     expect(packagedRelative('darwin')).toEqual({
       node: slash(join(DSH_RESOURCES_DIR, 'node', 'bin', 'node')),
       dsh: slash(join(DSH_RESOURCES_DIR, 'dsh', 'node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js'))
@@ -87,7 +87,7 @@ describe('打包把 dsh 与随包 node 带到运行时找的位置', () => {
     expect(packagedRelative('win32').dsh).toBe(slash(BUNDLED_DSH_ENTRY_RELATIVE))
   })
 
-  it('electron-builder.yml 一条 extraResources 把整个 staging 目录搬到 <resources>/bypass-dsh', () => {
+  it('electron-builder.yml 一条 extraResources 把整个 staging 目录搬到 <resources>/dsh', () => {
     const entries = extraResources()
     const to = entries.get(DSH_STAGE_DIR)
     expect(to, `electron-builder.yml 没有把 ${DSH_STAGE_DIR} 打进包`).toBeDefined()
@@ -100,7 +100,7 @@ describe('打包把 dsh 与随包 node 带到运行时找的位置', () => {
   it('来源根必须是 staging 根，不能逐个 `dsh/`、`node/` 搬——那会把 node_modules 整棵丢掉', () => {
     // app-builder-lib/out/util/filter.js 的 `relative === "node_modules"` 会把来源根正下方的
     // node_modules 过滤掉；0.5.0 的 ds-bot 就红在这里（包里只剩 package.json）。
-    // 所以：再来一条 `from: build/bypass-dsh/dsh` 就等于「dsh 没有 node_modules」。
+    // 所以：再来一条 `from: build/dsh/dsh` 就等于「dsh 没有 node_modules」。
     const entries = extraResources()
     for (const subdir of [DSH_STAGE_SUBDIR, NODE_STAGE_SUBDIR]) {
       expect(
@@ -140,9 +140,9 @@ describe('打包把 dsh 与随包 node 带到运行时找的位置', () => {
 
   it('release.yml 三个打包作业都 stage dsh，并在打包后点名断言它在包里', () => {
     const expectations = [
-      ['macos', 'bypass-dsh/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js', 'bypass-dsh/node/bin/node'],
-      ['macos-x64', 'bypass-dsh/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js', 'bypass-dsh/node/bin/node'],
-      ['windows', 'bypass-dsh/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js', 'bypass-dsh/node/bin/node.exe']
+      ['macos', 'dsh/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js', 'dsh/node/bin/node'],
+      ['macos-x64', 'dsh/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js', 'dsh/node/bin/node'],
+      ['windows', 'dsh/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js', 'dsh/node/bin/node.exe']
     ]
     for (const [job, dshPath, nodePath] of expectations) {
       const block = jobBlock(job)

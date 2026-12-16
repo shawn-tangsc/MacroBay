@@ -67,7 +67,7 @@ describe('ChannelDeliveryService', () => {
     expect(second).toMatchObject({ status: 'skipped', errorCode: 'delivery-duplicate-content' })
     expect(transport.send).toHaveBeenCalledTimes(1)
     // d) 跳过要有具名日志，且看得出是哪个来源被跳。
-    expect(log).toHaveBeenCalledWith('bypass.channel-dedup-skip', expect.objectContaining({
+    expect(log).toHaveBeenCalledWith('dsh.channel-dedup-skip', expect.objectContaining({
       channelId: 'channel-a', reason: 'duplicate-content', source: 'agent-notify'
     }))
   })

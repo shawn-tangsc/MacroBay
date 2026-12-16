@@ -76,7 +76,7 @@ export function createFocusModeController(input: {
       cssKey = null
       const host = input.host()
       if (host === null) {
-        input.log?.('bypass-embed.focus-revoke-failed', { reason: 'web-contents-unavailable' })
+        input.log?.('dsh.focus-revoke-failed', { reason: 'web-contents-unavailable' })
         return 'failed: web-contents-unavailable'
       }
       try {
@@ -85,7 +85,7 @@ export function createFocusModeController(input: {
       } catch (error) {
         const reason = error instanceof Error ? error.message : String(error)
         // 页签那边会一直少一栏，必须留痕（不许静默）。
-        input.log?.('bypass-embed.focus-revoke-failed', { reason })
+        input.log?.('dsh.focus-revoke-failed', { reason })
         return `failed: revoke ${reason}`
       }
     },

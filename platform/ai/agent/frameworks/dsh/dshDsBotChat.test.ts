@@ -449,6 +449,6 @@ describe('一轮的边界：第一段文字不是最终答复（2026-12-13 真�
       }) as unknown as typeof fetch
     })
     await expect(chat.sendToDsBot({ conversationKey: 'tg:1', text: 'hi' })).resolves.toEqual({ ok: true, text: '收到，这条我来办。' })
-    expect(logs).toContain('bypass.channel-bridge.chat-deadline-unsettled')
+    expect(logs).toContain('dsh.channel-bridge.chat-deadline-unsettled')
   })
 })

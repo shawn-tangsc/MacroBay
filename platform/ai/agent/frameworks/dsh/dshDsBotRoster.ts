@@ -393,7 +393,7 @@ export async function ensureDsBotRoster(deps: RosterDeps): Promise<RosterOutcome
   // **单飞**：onReady 会被并发触发两次（2026-12-05 真机：同一角色同一秒「已存在」+「建好了」）。
   // 第二次直接返回，不做任何请求——两路并发还会互相覆盖 state.json。
   if (rosterRunning) {
-    deps.log?.('bypass.roster.single-flight', { note: '已有一轮在跑，本次跳过' })
+    deps.log?.('dsh.roster.single-flight', { note: '已有一轮在跑，本次跳过' })
     return { created: [], skipped: ['single-flight'] }
   }
   rosterRunning = true

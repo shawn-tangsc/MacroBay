@@ -41,7 +41,7 @@ export async function applyDeputyRenames(input: Readonly<{
     if (response === null) return false
     if (!classify(input.outcome, response, 'update-bot')) return false
     input.outcome.created.push({ id: `${rename.plan.id}:rename`, botId: rename.botId })
-    input.log?.('bypass.roster.renamed', {
+    input.log?.('dsh.roster.renamed', {
       id: rename.plan.id, botId: rename.botId, from: rename.from, to: rename.plan.name
     })
   }
@@ -59,11 +59,11 @@ export async function applySectionAlignment(input: Readonly<{
     if (response === null) return false
     if (!classify(input.outcome, response, 'update-bot')) return false
     input.outcome.created.push({ id: `${stale.id}:section`, botId: stale.botId })
-    input.log?.('bypass.roster.section-aligned', { id: stale.id, section: stale.section })
+    input.log?.('dsh.roster.section-aligned', { id: stale.id, section: stale.section })
     // 用户 2026-12-11：不许有「 · 小弟」专用组。搬走之后空组可能残留——平台没有删组入口，
     // 先记一行证据（不偷偷留着不报）；能删再加。
     if (stale.from !== undefined && stale.from.endsWith(' · 小弟')) {
-      input.log?.('bypass.roster.deputy-group-empty', { id: stale.id, emptySection: stale.from, to: stale.section })
+      input.log?.('dsh.roster.deputy-group-empty', { id: stale.id, emptySection: stale.from, to: stale.section })
     }
   }
   return true
@@ -82,7 +82,7 @@ export async function applyEmptySectionRemoval(input: Readonly<{
     if (response === null) return false
     if (!classify(input.outcome, response, 'section-delete')) return false
     input.outcome.created.push({ id: `section:${section.id}`, botId: section.id })
-    input.log?.('bypass.roster.empty-section-removed', { name: section.name, id: section.id })
+    input.log?.('dsh.roster.empty-section-removed', { name: section.name, id: section.id })
   }
   return true
 }
@@ -111,7 +111,7 @@ export async function applyColorAlignment(input: Readonly<{
     if (response === null) return false
     if (!classify(input.outcome, response, 'update-bot')) return false
     input.outcome.created.push({ id: `${stale.id}:color`, botId: stale.botId })
-    input.log?.('bypass.roster.color-updated', { id: stale.id, color: stale.color })
+    input.log?.('dsh.roster.color-updated', { id: stale.id, color: stale.color })
   }
   return true
 }

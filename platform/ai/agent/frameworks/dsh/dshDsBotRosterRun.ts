@@ -32,7 +32,7 @@ function recordAvatarConclusion(
   decision: { action: 'update' | 'skip' | 'none'; reason?: string }
 ): void {
   outcome.avatarConclusions = [...(outcome.avatarConclusions ?? []), { id, action: decision.action, reason: decision.reason }]
-  log?.(`bypass.roster.avatar-${decision.action}`, { id, ...(decision.reason === undefined ? {} : { reason: decision.reason }) })
+  log?.(`dsh.roster.avatar-${decision.action}`, { id, ...(decision.reason === undefined ? {} : { reason: decision.reason }) })
 }
 
 /**
@@ -41,7 +41,7 @@ function recordAvatarConclusion(
 export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
   const outcome: RosterOutcome = { created: [], skipped: [] }
   // **按 bot id 认人，不按显示名**：用户改了名也不该再建一个。
-  deps.log?.('bypass.roster.inputs', {
+  deps.log?.('dsh.roster.inputs', {
     existingNames: [...deps.existingNames],
     existingBots: (deps.existingBots ?? []).map((bot) => `${bot.name}:${bot.id}`),
     mapKeys: Object.keys(deps.rosterMap ?? {})
@@ -68,7 +68,7 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
   // 但 bot 实体早在 state.json 里——那三条是 map 逻辑之前建的，按名字跳过就再也不会补）。
   if (Object.keys(map).length !== mapBefore) {
     deps.onRosterMap?.({ ...map })
-    deps.log?.('bypass.roster.map-healed', { added: Object.keys(map).length - mapBefore })
+    deps.log?.('dsh.roster.map-healed', { added: Object.keys(map).length - mapBefore })
   }
   // 旧名认领改名（判据在 `dshDsBotDeputyRename`；这里只应用结果）。
   const renames = deputyRenameTargets({ pending: [...pending], existing })
@@ -78,7 +78,7 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
     deps.onRosterMap?.({ ...map })
     liveBots.push({ id: rename.botId, name: rename.plan.name })
     for (const duplicate of rename.duplicates) {
-      deps.log?.('bypass.roster.rename-ambiguous', {
+      deps.log?.('dsh.roster.rename-ambiguous', {
         id: rename.plan.id, kept: rename.botId, ignored: duplicate.id, ignoredName: duplicate.name
       })
     }
@@ -87,7 +87,7 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
   if (deps.existingBots === undefined) {
     // 接线漏传时 Chief 会被整段跳过（改名/人设/头像/清预设都不生效）。2026-12-05 真机就是这样，
     // 三条角色都建出来了、Chief 四件事一件没做——静默跳过是最难查的一种。
-    deps.log?.('bypass.roster.missing-existing-bots', { note: 'chief 的四件事都会被跳过' })
+    deps.log?.('dsh.roster.missing-existing-bots', { note: 'chief 的四件事都会被跳过' })
   }
   /**
    * **已有 Bot 的 instructions 过期就同步**（用户 2026-12-05：能力会随版本升级，老安装要对齐）。
@@ -166,12 +166,12 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
   ].filter((action): action is string => action !== null)
 
   if (pendingActions.length === 0 && !skillMountNeeded({ plans: skillPlansWithChannel(deps.plans, channelBot), bots: liveBots, pendingPlans: pending, skillsRoot: deps.skillsRoot, dshHome: deps.dshHome, rosterMap: map })) {
-    deps.log?.('bypass.roster.noop', { reason: 'no-pending-actions' })
+    deps.log?.('dsh.roster.noop', { reason: 'no-pending-actions' })
     // 权限档已是对的也要留一条「跳过」——否则「注册即仅可查看」在日志里看不出是否生效。
     if (channelBot !== undefined) {
       const known = existing.find((bot) => bot.name === channelBot.name) as { id: string; permission?: string } | undefined
       if (known !== undefined && known.permission === CHANNEL_BOT_PERMISSION) {
-        deps.log?.('bypass.roster.channel-bot-permission-skipping', { botId: known.id })
+        deps.log?.('dsh.roster.channel-bot-permission-skipping', { botId: known.id })
       }
     }
     if (deps.chiefInstructions !== undefined && chief !== undefined) outcome.skipped.push('chief: instructions-present')
@@ -243,7 +243,7 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
       return outcome
     }
     outcome.created.push({ id: `${stale.id}:instructions`, botId: stale.botId })
-    deps.log?.('bypass.roster.instructions-updated', { id: stale.id })
+    deps.log?.('dsh.roster.instructions-updated', { id: stale.id })
   }
 
   // 1.55) 对齐侧栏颜色（只改 color；老 bot 也生效）。
@@ -287,7 +287,7 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
     if (body.ok !== true) {
       const message = typeof body.error?.message === 'string' ? body.error.message : 'create-bot refused'
       outcome.partialFailures = [...(outcome.partialFailures ?? []), { id: plan.id, kind: 'create-failed', detail: message }]
-      deps.log?.('bypass.roster.partial-failure', { id: plan.id, detail: message })
+      deps.log?.('dsh.roster.partial-failure', { id: plan.id, detail: message })
       // 「已存在」= 它其实在，只是我们开跑时那份名单里没有：重读一次再判头像，
       // 别把它当成不存在（否则就是 2026-12-05 那九个生肖静默不补的原因之一）。
       if (deps.rereadBots !== undefined) {
@@ -303,14 +303,14 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
     if (botId === '' || !deps.sessionExists(botId)) {
       const detail = `bot ${botId === '' ? '(no id)' : botId} has no session directory`
       outcome.partialFailures = [...(outcome.partialFailures ?? []), { id: plan.id, kind: 'session-missing', detail }]
-      deps.log?.('bypass.roster.partial-failure', { id: plan.id, kind: 'session-missing' })
+      deps.log?.('dsh.roster.partial-failure', { id: plan.id, kind: 'session-missing' })
       continue
     }
     outcome.created.push({ id: plan.id, botId })
     liveBots.push({ id: botId, name: plan.name, avatarShape: plan.shape, ...(plan.avatarImage === undefined ? {} : { avatarImage: plan.avatarImage }) })
     map[plan.id] = botId
     deps.onRosterMap?.({ ...map })
-    deps.log?.('bypass.roster.created', { id: plan.id, botId })
+    deps.log?.('dsh.roster.created', { id: plan.id, botId })
   }
 
   // 技能挂载放建角色之后（新建的才拿得到 id）；只补缺、失败即停手。
@@ -319,7 +319,7 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
   if (deps.mode === 'create-only') {
     // 启动路径到此为止：只补了缺的角色，别的一律不动（用户 2026-12-10）。
     outcome.skipped.push('create-only: 已存在的角色不读不写')
-    deps.log?.('bypass.roster.created-missing', { created: outcome.created.length })
+    deps.log?.('dsh.roster.created-missing', { created: outcome.created.length })
     return outcome
   }
 
@@ -356,7 +356,7 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
     }
     outcome.created.push({ id: `${plan.id}:avatar`, botId: bot.id })
     recordAvatarConclusion(outcome, deps.log, plan.id, { action: 'update' })
-    deps.log?.('bypass.roster.avatar-image', { id: plan.id })
+    deps.log?.('dsh.roster.avatar-image', { id: plan.id })
   }
 
   // 2.6/2.7/2.75) 祖师爷：建（缺失时）→ 权限档 → instructions 刷新（细节见 ChannelBotSetup）。
@@ -406,7 +406,7 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
       return outcome
     }
     outcome.created.push({ id: 'chief:instructions', botId: 'chief' })
-    deps.log?.('bypass.roster.chief-instructions', {})
+    deps.log?.('dsh.roster.chief-instructions', {})
   }
 
   // 4) Chief 的头像：同样走 update-bot，不直写存档。三条边界写在用例里。
@@ -439,7 +439,7 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
         return outcome
       }
       outcome.created.push({ id: 'chief:avatar', botId: 'chief' })
-      deps.log?.('bypass.roster.chief-avatar', {})
+      deps.log?.('dsh.roster.chief-avatar', {})
     }
   }
 
@@ -467,7 +467,7 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
         return outcome
       }
       outcome.created.push({ id: 'chief:rename', botId: chief.id })
-      deps.log?.('bypass.roster.chief-renamed', { to: deps.chiefRename.to })
+      deps.log?.('dsh.roster.chief-renamed', { to: deps.chiefRename.to })
     }
   }
 
@@ -493,7 +493,7 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
       return outcome
     }
     outcome.created.push({ id: 'chief:preset-cleared', botId: chief.id })
-    deps.log?.('bypass.roster.preset-cleared', {})
+    deps.log?.('dsh.roster.preset-cleared', {})
   }
 
   return outcome

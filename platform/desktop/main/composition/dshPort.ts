@@ -7,9 +7,9 @@
  * 「起 DSH + 拿地址」仍由调用方给的 `resolveEndpoint` 负责（它自己走 `dshProcess.start()`，
  * 幂等）。抽出来的另一个好处是这两条诊断只有一处写：
  *
- * - `bypass-embed.dsh-send`：每次发送前一行（发到哪个 bot / 会话、冷启动等了多久、成没成、失败码）。
+ * - `dsh.dsh-send`：每次发送前一行（发到哪个 bot / 会话、冷启动等了多久、成没成、失败码）。
  *   用户 2026-12-08 05:2x：消息没送进去时，日志里连「发没发出去」都查不出来。
- * - `bypass-embed.dsh-fresh-part`：开新 part 的结果（成功 / 忙 / 失败都不静默）。
+ * - `dsh.dsh-fresh-part`：开新 part 的结果（成功 / 忙 / 失败都不静默）。
  *
  * `endpoint` 只留 origin：token 在 query 里，**不进日志**。
  */
@@ -75,11 +75,11 @@ export function createDshPort(input: Readonly<{
       resolveEndpoint: input.resolveEndpoint,
       fetchImpl: input.fetchImpl,
       ...(input.readAuthCookie === undefined ? {} : { readAuthCookie: input.readAuthCookie }),
-      onSend: (event) => input.log('bypass-embed.dsh-send', event),
+      onSend: (event) => input.log('dsh.dsh-send', event),
       // 首次 401 → 重建凭据 → 重试：这三步要能在 app.log 里看见（用户 2026-12-08）。
-      onAuthRetry: (fields) => input.log('bypass-embed.dsh-auth-retry', { ...fields })
+      onAuthRetry: (fields) => input.log('dsh.dsh-auth-retry', { ...fields })
     }),
-    onFreshPart: (event) => input.log('bypass-embed.dsh-fresh-part', event)
+    onFreshPart: (event) => input.log('dsh.dsh-fresh-part', event)
   })
 }
 
@@ -101,7 +101,7 @@ export function createLoopbackCookieSweepOnce(input: Readonly<{
   let swept: Promise<void> | undefined
   return () => {
     swept ??= input.clear()
-      .then((removed) => { input.log('bypass-embed.dsh-cookie-sweep', { removed }) })
+      .then((removed) => { input.log('dsh.dsh-cookie-sweep', { removed }) })
       .catch(() => undefined)
     return swept
   }

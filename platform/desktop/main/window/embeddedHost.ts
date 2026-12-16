@@ -258,7 +258,7 @@ export function createDshHost(input: {
     }
     // 只转发带我们前缀的那条：它自己页面的其它 warning 不进观潮日志。
     view.webContents.on('console-message', (details) => {
-      // 计数器那行走具名日志（`bypass-embed.view-console`），不和结构探针的告警混在一起。
+      // 计数器那行走具名日志（`dsh.view-console`），不和结构探针的告警混在一起。
       if (details.message.startsWith(DSH_PERF_PROBE_PREFIX)) {
         if (perfProbe) input.log?.('view-console', { message: details.message.slice(0, 200) })
         return
@@ -329,7 +329,7 @@ export function createDshHost(input: {
     const contents = view.webContents
     contents.on('did-fail-load', ((...args: unknown[]) => {
       const [errorCode, errorDescription, validatedURL] = args as [number?, string?, string?]
-      input.log?.('bypass-embed.load-failed', {
+      input.log?.('dsh.load-failed', {
         event: 'did-fail-load',
         errorCode: errorCode ?? null,
         description: errorDescription ?? '',
@@ -338,7 +338,7 @@ export function createDshHost(input: {
     }) as never)
     contents.on('render-process-gone', ((...args: unknown[]) => {
       const [details] = args as [{ reason?: string; exitCode?: number }?]
-      input.log?.('bypass-embed.load-failed', {
+      input.log?.('dsh.load-failed', {
         event: 'render-process-gone',
         reason: details?.reason ?? 'unknown',
         exitCode: details?.exitCode ?? null
@@ -346,7 +346,7 @@ export function createDshHost(input: {
     }) as never)
     contents.on('certificate-error', ((...args: unknown[]) => {
       const [url, error] = args as [string?, string?]
-      input.log?.('bypass-embed.load-failed', { event: 'certificate-error', error: error ?? '', url: sanitizeUrlForLog(url ?? '') })
+      input.log?.('dsh.load-failed', { event: 'certificate-error', error: error ?? '', url: sanitizeUrlForLog(url ?? '') })
     }) as never)
     view.webContents.on('did-navigate-in-page', injectBrand)
     input.window.contentView.addChildView(view)
@@ -362,7 +362,7 @@ export function createDshHost(input: {
       return toDshStatus(state)
     }
     const needsLoad = view !== null && (loadedView !== view || loadedUrl !== state.url)
-    input.log?.('bypass-embed.load', { url: sanitizeUrlForLog(state.url), skipped: !needsLoad })
+    input.log?.('dsh.load', { url: sanitizeUrlForLog(state.url), skipped: !needsLoad })
     if (needsLoad && view !== null) {
       loadedView = view
       loadedUrl = state.url
@@ -430,7 +430,7 @@ export function createDshHost(input: {
       const status = focused ? await controller.enable() : await controller.disable()
       if (status.startsWith('failed:')) {
         // 撤销失败必须留痕：否则页签那边会一直少一栏。
-        input.log?.('bypass-embed.focus-failed', { focused, status })
+        input.log?.('dsh.focus-failed', { focused, status })
       }
       return { status }
     },

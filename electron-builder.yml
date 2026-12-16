@@ -46,18 +46,18 @@ extraResources:
   # platform/desktop/packaging/buildInfo.ts）。build/ 由 `pnpm build:info` 在打包前生成。
   - from: build/build-info.json
     to: build-info.json
-  # 团队形态（ds-bot）：由 `node scripts/release/stage-dsbot.mjs --dest build/bypass-dsh`
+  # 团队形态（ds-bot）：由 `node scripts/release/stage-dsbot.mjs --dest build/dsh`
   # 预先 stage 到 build/ 下（含 LICENSE，Apache-2.0 必须随分发保留）。开关关着时运行期不接管，
   # 但文件随包走——「产品内置」要求包里先有它。
   #
-  # 来源是 `build/bypass-dsh`（整目录），不是 `build/bypass-dsh/ds-bot`：app-builder-lib 的
+  # 来源是 `build/dsh`（整目录），不是 `build/dsh/ds-bot`：app-builder-lib 的
   # createFilter 会把**来源根目录正下方**的 `node_modules` 整棵过滤掉（`relative === "node_modules"`），
-  # 所以写 `from: build/bypass-dsh/ds-bot` 时 `ds-bot/node_modules` 会被丢掉，包里只剩 package.json
+  # 所以写 `from: build/dsh/ds-bot` 时 `ds-bot/node_modules` 会被丢掉，包里只剩 package.json
   # （0.5.0 的 macOS 作业就红在这里）。改成上一层后 `ds-bot/node_modules` 是嵌套路径，不会被过滤，
-  # 产物落点仍是 `bypass-dsh/ds-bot`，`platform/ai/agent/frameworks/dsh/dshDsBotInstall.ts`
+  # 产物落点仍是 `dsh/ds-bot`，`platform/ai/agent/frameworks/dsh/dshDsBotInstall.ts`
   # 与 release.yml 里的断言路径都不用动。
-  - from: build/bypass-dsh
-    to: bypass-dsh
+  - from: build/dsh
+    to: dsh
   # 通用层角色头像（小道童 / 祖师爷）：运行时按 `assets/avatars/<file>` 的相对路径读——
   # 开发期基址是仓库根，打包后基址是 `process.resourcesPath`。整目录拷，落点与运行时
   # 相对路径一字不差，`scripts/release/avatar-packaging.test.mjs` 钉住。

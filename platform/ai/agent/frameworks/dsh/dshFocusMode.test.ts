@@ -62,7 +62,7 @@ describe('聚焦模式：打开注入一次、关闭撤销一次', () => {
     const result = await mode.disable()
     expect(result.startsWith('failed: ')).toBe(true)
     expect(mode.isEnabled()).toBe(false)
-    expect(logs[0]?.event).toBe('bypass-embed.focus-revoke-failed')
+    expect(logs[0]?.event).toBe('dsh.focus-revoke-failed')
   })
 
   it('视图不在（host 返回 null）→ 打开失败具名，不假装成功', async () => {

@@ -95,8 +95,8 @@ pnpm dist:mac:dir:x64  # 仅限 Intel 机器：只产出 release/mac/MacroBay.ap
 - 根 `package.json` 的生产依赖（不含 devDependencies、测试和文档）；
 - `resources/skills` 通过 `extraResources` 复制到 `Contents/Resources/skills`，打包态主进程正是
   从这里读取内置技能；
-- `build/bypass-dsh` 在打包前由 `pnpm stage:dsbot` 与 `pnpm stage:dsh` 摆好，通过
-  **一条** `extraResources` **整目录**复制到 `Contents/Resources/bypass-dsh/`：团队形态（`ds-bot`）、
+- `build/dsh` 在打包前由 `pnpm stage:dsbot` 与 `pnpm stage:dsh` 摆好，通过
+  **一条** `extraResources` **整目录**复制到 `Contents/Resources/dsh/`：团队形态（`ds-bot`）、
   内嵌的 DeepSeek Harness（`dsh`，钉在 `0.3.0-rc.2`）与它使用的 Node（`node`，钉在 `v24.24.0`，
   从 nodejs.org 取并校验 SHA-256）。整目录这一条不是风格：app-builder-lib 会把**来源根目录正下方**的
   `node_modules` 整棵丢掉，拆成逐目录的条目就会打出一份没有依赖的运行时；`release.yml` 在打包后同时

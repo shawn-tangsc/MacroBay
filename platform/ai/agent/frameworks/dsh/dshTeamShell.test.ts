@@ -177,7 +177,7 @@ describe('新壳：探针只报真问题', () => {
   })
 
   it('探针带着我们的日志前缀与幂等标记（宿主只转发带前缀的那条）', () => {
-    expect(DSH_TEAM_PROBE_JS).toContain('[bypass-embed]')
+    expect(DSH_TEAM_PROBE_JS).toContain('[dsh]')
     expect(DSH_TEAM_PROBE_JS).toContain('__bypassTeamProbe')
     expect(buildTeamProbeJs()).toContain(JSON.stringify(TEAM_SHELL_SELECTORS))
   })
@@ -200,7 +200,7 @@ describe('新壳：命不中要能看见（真跑探针）', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     mountTeamShell()
     runProbe(css(true))
-    expect(warnings(warn)).toContain('[bypass-embed] team-shell-brand-not-applied')
+    expect(warnings(warn)).toContain('[dsh] team-shell-brand-not-applied')
     warn.mockRestore()
   })
 
@@ -211,7 +211,7 @@ describe('新壳：命不中要能看见（真跑探针）', () => {
       '.bt-account-menu > [role="menuitem"]:last-child { display: none !important; }',
       ''
     ))
-    expect(warnings(warn)).toContain('[bypass-embed] team-shell-account-last-item-visible')
+    expect(warnings(warn)).toContain('[dsh] team-shell-account-last-item-visible')
     warn.mockRestore()
   })
 })

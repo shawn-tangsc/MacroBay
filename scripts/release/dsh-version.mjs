@@ -86,7 +86,7 @@ export function nextSteps({ version, platform = 'darwin', arch = 'arm64' }) {
     'pnpm build',
     `pnpm build:info ${platform} ${arch} --require-clean`,
     `ELECTRON_MIRROR=<镜像> pnpm exec electron-builder --mac dmg --${arch}   # 或直接用 pnpm dist:mac`,
-    '装到干净机器上核：Resources/bypass-dsh/dsh/.../package.json 的 version 与 Resources/bypass-dsh/node/bin/node -v'
+    '装到干净机器上核：Resources/dsh/dsh/.../package.json 的 version 与 Resources/dsh/node/bin/node -v'
   ]
 }
 

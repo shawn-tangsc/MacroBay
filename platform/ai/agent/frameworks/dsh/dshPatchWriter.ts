@@ -17,7 +17,7 @@
  *  - 写完**读回校验**：请求写的每一段都必须真的在文件里，缺一段就返回具名失败（不许假装成功）。
  *
  * 覆盖它的界面/配置的地方照规矩写清：这是往它的覆盖层里插行；它升级后若改了 patch 语法，
- * 失效表现是「观潮的预置没生效」，而每次启动的 `bypass-embed.patch` 日志会指出缺的是哪一段。
+ * 失效表现是「观潮的预置没生效」，而每次启动的 `dsh.patch` 日志会指出缺的是哪一段。
  */
 
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'

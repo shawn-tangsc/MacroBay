@@ -205,7 +205,7 @@ export function createGroupReader(deps: GroupReaderDeps): GroupReader {
     async readTail({ ref, limit }) {
       const channel = await openChannel(deps)
       if (!channel.ok) {
-        deps.log?.('bypass-embed.group-read.failed', { kind: channel.kind, detail: channel.detail })
+        deps.log?.('dsh.group-read.failed', { kind: channel.kind, detail: channel.detail })
         return channel
       }
 
@@ -216,17 +216,17 @@ export function createGroupReader(deps: GroupReaderDeps): GroupReader {
       } else {
         const state = await channel.channel.call('state', {}, 'shape-changed')
         if (!state.ok) {
-          deps.log?.('bypass-embed.group-read.failed', { step: 'state', kind: state.kind, detail: state.detail })
+          deps.log?.('dsh.group-read.failed', { step: 'state', kind: state.kind, detail: state.detail })
           return state
         }
         const rooms = readRooms(state.value)
         if (!rooms.ok) {
-          deps.log?.('bypass-embed.group-read.failed', { step: 'state', kind: rooms.kind, detail: rooms.detail })
+          deps.log?.('dsh.group-read.failed', { step: 'state', kind: rooms.kind, detail: rooms.detail })
           return rooms
         }
         const picked = pickRoom(rooms.rooms, ref)
         if (!picked.ok) {
-          deps.log?.('bypass-embed.group-read.failed', { step: 'pick', kind: picked.kind, detail: picked.detail })
+          deps.log?.('dsh.group-read.failed', { step: 'pick', kind: picked.kind, detail: picked.detail })
           return picked
         }
         room = picked.room
@@ -234,7 +234,7 @@ export function createGroupReader(deps: GroupReaderDeps): GroupReader {
 
       const page = await channel.channel.call('room-chat', { roomId: room.id }, 'room-not-found')
       if (!page.ok) {
-        deps.log?.('bypass-embed.group-read.failed', { step: 'room-chat', kind: page.kind, detail: page.detail })
+        deps.log?.('dsh.group-read.failed', { step: 'room-chat', kind: page.kind, detail: page.detail })
         return page
       }
       if (page.value === null || typeof page.value !== 'object') return failure('shape-changed', 'room-chat: value is not an object')
