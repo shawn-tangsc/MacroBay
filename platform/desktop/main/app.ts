@@ -915,7 +915,6 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
               ...composeProductAgentPlatformDeps({
                 agentStore,
                 agentServices,
-                agentRuntimeService,
                 webSearchService,
                 productAgentToolRuntimeService,
                 productIpcRegistry,

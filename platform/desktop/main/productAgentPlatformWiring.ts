@@ -2,16 +2,6 @@ import type { AgentPlatformServices } from '../../ai/agent-platform/services/age
 import type { AgentStoreState } from '../../ai/agent-platform/store/agentStore'
 import type { AgentEntity, UpdateAgentDto } from '../../ai/agent-platform/schemas/agentSchemas'
 import type {
-  AgentChatRuntimeRequest,
-  AgentChatRuntimeResult
-} from '../../ai/agent-platform/runtime/agentChatRuntime'
-import type {
-  AgentSessionEntity,
-  AgentSessionMessageEntity,
-  CreateAgentSessionDto,
-  CreateAgentSessionMessagesDto
-} from '../../ai/agent-platform/schemas/sessionSchemas'
-import type {
   ProductAgentToolInvokeInput,
   ProductAgentToolInvokeResult
 } from '../../ai/product-tools/productAgentToolSchemas'
@@ -21,7 +11,7 @@ import type { WebSearchFetchUrlsRequest, WebSearchResponse, WebSearchSearchKeywo
 import type { WebSearchService } from '../../ai/web-search/runtime/WebSearchService'
 
 /**
- * 产品能看到的**智能体会话面**：读状态、建/改/删会话、发消息、按幂等键取一条会话，
+ * 产品能看到的**智能体会话面**：读状态、删会话、更新智能体，
  * 以及「缺值时按平台既定开关替产品搜一次」和「调产品自己的工具与 IPC」。
  *
  * 从 `app.ts` 抽出来有两个原因：
@@ -35,15 +25,6 @@ import type { WebSearchService } from '../../ai/web-search/runtime/WebSearchServ
  */
 export type ProductAgentPlatformDeps = {
   getAgentState?: () => Promise<AgentStoreState>
-  /**
-   * 自动会话的幂等窄查：按「智能体 + 幂等键（这一次运行）」取一条会话，只读。
-   * 产品侧唯一的按身份找会话的入口——不另开「按描述查」的口子；可选，没接时产品侧退回自己的兜底。
-   */
-  findAgentSessionByAutomationRef?: (agentId: string, originRef: string) => Promise<AgentSessionEntity | null>
-  createAgentSession?: (input: CreateAgentSessionDto) => Promise<AgentSessionEntity>
-  sendAgentMessage?: (request: AgentChatRuntimeRequest) => Promise<AgentChatRuntimeResult>
-  cancelAgentSession?: (sessionId: string) => Promise<void> | void
-  appendAgentSessionMessages?: (input: CreateAgentSessionMessagesDto) => Promise<AgentSessionMessageEntity[]>
   deleteAgentSessions?: (sessionIds: string[]) => Promise<unknown>
   updateAgent?: (agentId: string, patch: UpdateAgentDto) => Promise<AgentEntity>
   isWebSearchProviderReady?: () => Promise<boolean>
@@ -81,10 +62,6 @@ export type ProductAgentPlatformDeps = {
 export type ProductAgentPlatformSource = {
   agentStore: { getState: () => Promise<AgentStoreState> }
   agentServices: AgentPlatformServices
-  agentRuntimeService: {
-    sendMessage: (request: AgentChatRuntimeRequest) => Promise<AgentChatRuntimeResult>
-    cancelSession: (sessionId: string, options: { kind: 'runtime-stop'; message: string }) => void
-  }
   webSearchService: WebSearchService
   productAgentToolRuntimeService: {
     invokeTool: (state: AgentStoreState, input: ProductAgentToolInvokeInput) => Promise<ProductAgentToolInvokeResult>
@@ -97,22 +74,13 @@ export type ProductAgentPlatformSource = {
  * 把上面那些服务绑成产品可调的那一面。
  *
  * 每个闭包都只做一次转发，不在这里加判断、加默认值或改参数：产品的可用与否由服务本身决定，
- * 这一层再判一次就会有两处判据。唯一带常量的一处是取消会话的停止原因，那是运行时要求的枚举。
+ * 这一层再判一次就会有两处判据。
  */
 export function composeProductAgentPlatformDeps(source: ProductAgentPlatformSource): ProductAgentPlatformDeps {
-  const { agentStore, agentServices, agentRuntimeService, webSearchService } = source
+  const { agentStore, agentServices, webSearchService } = source
 
   return {
     getAgentState: () => agentStore.getState(),
-    // 自动会话的幂等窄查：只读一条，不扫全量列表（产品侧靠它把「同一次运行一条会话」做成 O(1)）。
-    findAgentSessionByAutomationRef: (agentId, originRef) =>
-      agentServices.sessions.findByAutomationRef(agentId, originRef),
-    createAgentSession: (input) => agentServices.sessions.create(input),
-    sendAgentMessage: (request) => agentRuntimeService.sendMessage(request),
-    cancelAgentSession: (sessionId) => {
-      agentRuntimeService.cancelSession(sessionId, { kind: 'runtime-stop', message: 'daily-brief-deadline' })
-    },
-    appendAgentSessionMessages: (input) => agentServices.messages.saveMessages(input),
     deleteAgentSessions: (sessionIds) => agentServices.sessions.deleteByIds(sessionIds),
     updateAgent: (agentId, patch) => agentServices.agents.update(agentId, patch),
     isWebSearchProviderReady: source.isAgentWebSearchProviderReady,
