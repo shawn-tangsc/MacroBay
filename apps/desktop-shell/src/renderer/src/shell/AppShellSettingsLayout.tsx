@@ -17,7 +17,6 @@ import {
   LazyLocalMcpSettingsPage,
   LazyNotificationSettingsScreen,
   LazyStorageCacheSettingsPage,
-  LazyTaskAutomationSettingsPage,
   LazyWebSearchSettingsPage,
   SettingsPaneFallback
 } from './settings/lazySettingsPages'
@@ -140,9 +139,6 @@ export function AppShellSettingsLayout(props: AppShellSettingsLayoutProps): Reac
         ) : null}
         {isBuiltInSettingsPanelId(settingsPanelKey) && settingsPanelKey === 'storage-cache' ? (
           pane(<LazyStorageCacheSettingsPage language={settings.language} />)
-        ) : null}
-        {isBuiltInSettingsPanelId(settingsPanelKey) && settingsPanelKey === 'task-automation' ? (
-          pane(<LazyTaskAutomationSettingsPage language={settings.language} focusTaskId={focusEntityId} />)
         ) : null}
         {isBuiltInSettingsPanelId(settingsPanelKey) && settingsPanelKey === 'channels' ? (
           pane(<LazyChannelSettingsPage language={settings.language} />)

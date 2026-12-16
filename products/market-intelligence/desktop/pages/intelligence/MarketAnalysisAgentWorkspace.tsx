@@ -1,9 +1,8 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import type { ReactNode } from 'react'
 import { Button } from 'antd'
 import { Bot } from 'lucide-react'
-import { AgentChatSurface } from '@renderer/shell/agents/AgentChatSurface'
 import { LoadingState } from '@platform/ui/components/loading'
 import { StateView } from '@platform/ui/components/state'
 import type { productText } from '../../shared/i18n/productText'
@@ -16,11 +15,7 @@ import { NewsSentimentFeature } from '../../features/industry/news-sentiment'
 import { usableTranslatedTitle } from '../../../service/intelligence/news-sentiment/newsTitleLanguage'
 import { newsSentimentClient } from '../../shared/ipc/newsSentimentClient'
 import type { MarketAnalysisTimelineText } from './MarketAnalysisTimeline'
-import { MarketAnalysisSessionMenu } from './MarketAnalysisSessionMenu'
 import { useProductTextKey } from '../../shared/i18n/productTextKey'
-import { createMarketAnalysisContextRenderers } from './MarketAnalysisContextCard'
-import { marketAnalysisRunSessionText } from './marketAnalysisRunSessionText'
-import { useMarketAnalysisChat } from './useMarketAnalysisChat'
 import { analysisWorkspacePolicy } from '../../../contracts/analysisWorkspaceContracts'
 import { MARKET_ANALYSIS_IPC_METHODS } from '../../../contracts/marketAnalysisIpcContracts'
 import type { MacroCalendarEventContextResult } from '../../../service/intelligence/public-query/macroCalendarEventContextQuery'
@@ -97,15 +92,6 @@ const CLOSE_AGENT_KEY = 'pages.intelligence.portal.calendarCard.closeAgent'
 export function MarketAnalysisAgentWorkspace({ text, language = 'zh-CN', onOpenSettings, timeline: injectedTimeline, selectionState: injectedState, binding: injectedBinding, onBindingChange, card, railHeader, hall, floatingText, compact = false, suppressed = false, onSheetOpenChange, newsHost, sheetOpen, selectedContextLabel, selectedEventKey, selectedEventMonth, onClearSelectedContext }: Props): React.ReactElement {
   const t = text.analysisWorkspace
   const resolveProductText = useProductTextKey()
-  const contextRenderers = useMemo(
-    () => createMarketAnalysisContextRenderers({
-      analysis: t.contextAnalysis,
-      event: t.selectedEvent,
-      runSession: marketAnalysisRunSessionText[language],
-      failureReasons: text.analysisTimeline.failureReasons
-    }),
-    [t.contextAnalysis, t.selectedEvent, language, text.analysisTimeline.failureReasons]
-  )
   const [ownBinding, setOwnBinding] = useState<AnalysisWorkspaceBinding>()
   const [ownSelectionState, setOwnSelectionState] = useState<AnalysisSelectionState>('none')
   const ownTimeline = useMarketAnalysisTimeline({

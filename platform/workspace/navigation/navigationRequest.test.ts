@@ -15,26 +15,12 @@ function listener(): ReturnType<typeof vi.fn> {
 }
 
 describe('navigateTo', () => {
-  it('sends a built-in page as a nav key', () => {
-    const spy = listener()
-    navigateTo({ page: 'agents' })
-    expect((spy.mock.calls[0]![0] as CustomEvent).detail).toEqual({ navKey: 'agents' })
-  })
-
   it('sends a settings destination with the panel key the registry knows', () => {
     const spy = listener()
     navigateTo({ page: 'settings', panel: 'market-intelligence.intelligence-sources' })
     expect((spy.mock.calls[0]![0] as CustomEvent).detail).toEqual({
       navKey: 'settings',
       settingsPanelKey: 'market-intelligence.intelligence-sources'
-    })
-  })
-
-  it('carries the assistant target when the caller knows which topic to open', () => {
-    const spy = listener()
-    expect((spy.mock.calls[0]![0] as CustomEvent).detail).toEqual({
-      navKey: 'assistants',
-      assistant: { assistantId: 'assistant-1', topicId: 'topic-9' }
     })
   })
 

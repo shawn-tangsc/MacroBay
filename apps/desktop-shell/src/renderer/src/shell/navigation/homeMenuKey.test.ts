@@ -10,9 +10,8 @@ import { describe, expect, it } from 'vitest'
 
 import { resolveHomeMenuKey, toProductHomeMenuCandidate, type HomeMenuCandidate } from './homeMenuKey'
 
-/** 内置三页：没有 `order`、没有 `home` —— 与 `builtInWorkspacePages` 今天的形状一致。 */
+/** 内置页：没有 `order`、没有 `home` —— 与 `builtInWorkspacePages` 今天的形状一致。 */
 const builtIns: readonly HomeMenuCandidate[] = [
-  { menuKey: 'agents' },
   { menuKey: 'bypass' },
   { menuKey: 'settings' }
 ]
@@ -54,9 +53,9 @@ describe('默认首页解析（口径 A 的落点）', () => {
     const resolved = resolveHomeMenuKey([], [])
 
     expect(resolved).toBeNull()
-    // 壳层那一句落点：`resolveHomeMenuKey(...) ?? 'agents'`。
+    // 壳层那一句落点：`resolveHomeMenuKey(...) ?? 'bypass'`。
     // 这里把映射本身也钉住，否则「null 之后落到哪」没有任何用例。
-    expect(resolved ?? 'agents').toBe('agents')
+    expect(resolved ?? 'bypass').toBe('bypass')
   })
 
   it('声明 home 的产品不在当前构建里 ⇒ 它的 home 随之消失，退回 order 第一项（守卫 §6-②）', () => {
@@ -68,11 +67,10 @@ describe('默认首页解析（口径 A 的落点）', () => {
 
   it('内置页声明 home 也生效（同一个字段对两类菜单项一视同仁）', () => {
     const withBuiltInHome: readonly HomeMenuCandidate[] = [
-      { menuKey: 'agents', home: true },
-      { menuKey: 'bypass' }
+      { menuKey: 'bypass', home: true }
     ]
 
-    expect(resolveHomeMenuKey(withBuiltInHome, [homeCandidate])).toBe('agents')
+    expect(resolveHomeMenuKey(withBuiltInHome, [homeCandidate])).toBe('bypass')
   })
 
   it('两处声明是错误状态（守卫另有红用例），解析器仍要给出确定答案而不是随机或 null', () => {

@@ -31,10 +31,6 @@ export const LazyStorageCacheSettingsPage = lazy(async () => ({
   default: (await import('./storage-cache/StorageCacheSettingsPage')).StorageCacheSettingsPage
 }))
 
-export const LazyTaskAutomationSettingsPage = lazy(async () => ({
-  default: (await import('./task-automation/TaskAutomationSettingsPage')).TaskAutomationSettingsPage
-}))
-
 export const LazyWebSearchSettingsPage = lazy(async () => ({
   default: (await import('./web-search/WebSearchSettingsPage')).WebSearchSettingsPage
 }))

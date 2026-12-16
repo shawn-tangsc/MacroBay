@@ -76,7 +76,7 @@ function fixture() {
       workspace: { supportsDetached: true, allowMultipleInstances: true },
       load: async () => ({})
     }],
-    builtInPageLoaders: { agents: async () => ({}), bypass: async () => ({}), settings: async () => ({}) }
+    builtInPageLoaders: { bypass: async () => ({}), settings: async () => ({}) }
   }).list()
   let request = 0
   const mutate = () => ({
@@ -154,7 +154,7 @@ describe('WorkspacePageHost：每个实例一个 tabpanel，切换不重建', ()
   it('renders one labelled tabpanel per open tab and hides the inactive ones in place', async () => {
     const f = fixture()
     const a = await f.open('bypass')
-    const b = await f.open('agents')
+    const b = await f.open('settings')
     const host = await renderHost({ store: f.store })
 
     const panels = Array.from(host.container.querySelectorAll<HTMLElement>('[role="tabpanel"]'))
@@ -200,7 +200,7 @@ describe('WorkspacePageHost：每个实例一个 tabpanel，切换不重建', ()
   it('tells the hidden tab it is paused, and both stay mounted across a switch', async () => {
     const f = fixture()
     const a = await f.open('bypass')
-    const b = await f.open('agents')
+    const b = await f.open('settings')
     const host = await renderHost({
       store: f.store,
       renderPage: (tab) => <ActivationProbe id={tab.workspaceInstanceKey} />
@@ -223,7 +223,7 @@ describe('WorkspacePageHost：每个实例一个 tabpanel，切换不重建', ()
   it('keeps every page mounted across A→B→A so component state and DOM identity survive', async () => {
     const f = fixture()
     const a = await f.open('bypass')
-    const b = await f.open('agents')
+    const b = await f.open('settings')
     const host = await renderHost({ store: f.store })
 
     const inputA = host.panel(a)!.querySelector<HTMLInputElement>('input')!
@@ -250,7 +250,7 @@ describe('WorkspacePageHost：每个实例一个 tabpanel，切换不重建', ()
   it('unmounts exactly the closed instance and keeps the sibling mounted', async () => {
     const f = fixture()
     const a = await f.open('bypass')
-    const b = await f.open('agents')
+    const b = await f.open('settings')
     const host = await renderHost({ store: f.store })
     await f.close(b)
     await host.refresh()

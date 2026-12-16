@@ -1,7 +1,7 @@
 import type { SafeModelProvider } from '@platform/ai/providers/modelProviderTypes'
 import type { ModelDefaultsSettings } from '@platform/settings/schema/appSettings'
 
-import { buildAgentModelOptions, flattenAgentModelOptions } from '../agents/agentModelOptions'
+import { buildAgentModelOptions, flattenAgentModelOptions } from './agentModelOptions'
 import type { ModelPickerCandidate, ModelPickerConstraints } from '../components/ModelPicker/modelPickerOptions'
 
 /**

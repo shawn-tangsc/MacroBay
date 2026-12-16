@@ -82,7 +82,6 @@ import {PINNED_MODEL_IDS_STORAGE_KEY, serializePinnedModelIds} from './modelPins
 import {NotificationSettingsScreen} from './settings/NotificationSettingsScreen'
 import {AboutSettingsPage} from './settings/about/AboutSettingsPage'
 import {StorageCacheSettingsPage} from './settings/storage-cache/StorageCacheSettingsPage'
-import {TaskAutomationSettingsPage} from './settings/task-automation/TaskAutomationSettingsPage'
 import {ChannelSettingsPage} from './settings/channels/ChannelSettingsPage'
 import {WebSearchSettingsPage} from './settings/web-search/WebSearchSettingsPage'
 import {VisualIdentityAvatar} from './VisualIdentityAvatar'
@@ -161,7 +160,7 @@ export function AppShell(): React.ReactElement {
  * 首次落点（口径 A）：**只在没有可恢复的活动页**（首次打开 / 布局被重置）时被问到。
  * 有历史时下面 `.tabs.*` 的快照会接管（高亮跟随权威活动项），这个初始值压根不参与。
  *
- * 三层来源，逐层降级：菜单声明的 `home` → 菜单 `order` 第一项 → 常量 `'agents'`。
+ * 三层来源，逐层降级：菜单声明的 `home` → 菜单 `order` 第一项 → 常量 `'bypass'`。
  * 那个常量现在的**唯一触发条件**是「菜单里一页都没有」（解析器返回 `null`）；正常构建里内置页总在，
  * 所以它只是装配残缺时的最后兜底，不是「默认页」。判据见 `navigation/homeMenuKey.test.ts`。
  */
@@ -188,12 +187,12 @@ async function readSettingsRecovery(
   }
 }
 
-const LANDING_NAV_KEY_FALLBACK = 'agents'
+const LANDING_NAV_KEY_FALLBACK = 'bypass'
 
 /** 主窗 shell 内容：语言变化时回传给 AppShell，供面板窗 error-shell/准备期壳兜底使用（P1-06h / N2）。 */
 function AppShellContent(props: { onLanguageChange?: (language: AppLanguage) => void } = {}): React.ReactElement {
   // 默认首页的输入不依赖语言（只用菜单键、order、home 声明），所以放在 state 外面算一次即可：
-  // 它必须在这一行就有值，否则首帧会先画 `'agents'` 再跳走——那就是「打开时闪一下别页」。
+  // 它必须在这一行就有值，否则首帧会先画 `'bypass'` 再跳走——那就是「打开时闪一下别页」。
   const landingNavKey = useMemo(
     () => resolveHomeMenuKey(builtInWorkspacePages, productMenuEntries.map(toProductHomeMenuCandidate))
       ?? LANDING_NAV_KEY_FALLBACK,
@@ -278,7 +277,6 @@ function AppShellContent(props: { onLanguageChange?: (language: AppLanguage) => 
       language: settings.language,
       productMenuEntries,
       builtInPageLoaders: {
-        agents: () => Promise.resolve(null),
         // 旁路页的正文由 AppShellView 的 mounts 直接给（主进程视图盖在它上面），loader 只占位。
         bypass: () => Promise.resolve(null),
         settings: () => Promise.resolve(null)
@@ -551,9 +549,6 @@ function AppShellContent(props: { onLanguageChange?: (language: AppLanguage) => 
       inUseRetiredModels={inUseRetiredModels}
       setSettingsPanelKey={setSettingsPanelKey}
       builtInPages={builtInPages}
-      providers={providers}
-      providersState={providersState}
-      pinnedModelIds={pinnedModelIds}
       focusEntityId={focusEntityId}
       productMenuEntries={productMenuEntries}
       tabClientRef={tabClientRef}
@@ -562,7 +557,6 @@ function AppShellContent(props: { onLanguageChange?: (language: AppLanguage) => 
       settingsDraftOwner={settingsDraftOwner}
       getAntdTheme={getAntdTheme}
       renderSettings={renderSettings}
-      onUpdateSettings={updateSettings}
     />
   )
 }

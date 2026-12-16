@@ -5,7 +5,7 @@ import {
   type BuiltInWorkspacePageTitleKey
 } from '@platform/workspace/registry/builtInWorkspacePages'
 import type { LucideIcon } from 'lucide-react'
-import { Bell, Bot, Database, Globe2, Info, KeyRound, Languages, ListChecks, MessagesSquare, Server } from 'lucide-react'
+import { Bell, Bot, Database, Globe2, Info, KeyRound, Languages, MessagesSquare, Server } from 'lucide-react'
 
 import { platformText } from '../../i18n/platformText'
 import { resolveShellIcon } from './shellIconRegistry'
@@ -34,7 +34,6 @@ export interface BuiltInNavItem {
 function builtInPageLabels(language: AppLanguage): Record<BuiltInWorkspacePageTitleKey, string> {
   const t = platformText[language]
   return {
-    'nav.agents': t.nav.agents,
     'nav.bypass': t.nav.bypass,
     'nav.settings': t.nav.settings
   }
@@ -56,7 +55,7 @@ export function createBuiltInNavItems(language: AppLanguage): BuiltInNavItem[] {
 }
 
 export function isBuiltInNavItemId(value: string): value is BuiltInNavItemId {
-  return value === 'agents' || value === 'bypass' || value === 'settings'
+  return value === 'bypass' || value === 'settings'
 }
 
 export type BuiltInSettingsPanelId =
@@ -67,7 +66,6 @@ export type BuiltInSettingsPanelId =
   | 'storage-cache'
   | 'preferences'
   | 'notifications'
-  | 'task-automation'
   | 'channels'
   | 'about'
 
@@ -92,7 +90,6 @@ export function createBuiltInSettingsPanels(language: AppLanguage): BuiltInSetti
     { id: 'web-search', label: t.settings.webSearch, icon: Globe2, group: 'system' },
     { id: 'local-mcp', label: t.settings.localMcp, icon: Server, group: 'system' },
     { id: 'storage-cache', label: t.settings.storageAndCache, icon: Database, group: 'system' },
-    { id: 'task-automation', label: t.settings.taskAutomation, icon: ListChecks, group: 'system' },
     { id: 'preferences', label: t.settings.basicSettings, icon: Languages, group: 'other' },
     { id: 'notifications', label: t.settings.notifications, icon: Bell, group: 'notify' },
     { id: 'channels', label: t.settings.channels, icon: MessagesSquare, group: 'notify' },
@@ -108,7 +105,6 @@ export function isBuiltInSettingsPanelId(value: string): value is BuiltInSetting
     value === 'web-search' ||
     value === 'local-mcp' ||
     value === 'storage-cache' ||
-    value === 'task-automation' ||
     value === 'preferences' ||
     value === 'notifications' ||
     value === 'channels' ||

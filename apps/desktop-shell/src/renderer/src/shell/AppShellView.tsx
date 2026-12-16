@@ -7,7 +7,6 @@ import { Activity } from 'lucide-react'
 
 import type { LocalizedText } from '@platform/product-manifest'
 import type { WorkspaceTabState } from '@platform/workspace/contracts'
-import type { SafeModelProvider } from '@platform/ai/providers/modelProviderTypes'
 import type { GeneratedProductMenuEntry, GeneratedProductSettingsEntry } from '@platform/product-registry/types'
 
 import type { PlatformText } from '../i18n/platformText'
@@ -38,7 +37,6 @@ import { WorkspaceTabStrip, type WorkspaceTabDraftGuard } from './workspace/Work
 import { WorkspacePageHost } from './workspace/WorkspacePageHost'
 import { SettingsDraftPrompt } from './settings/SettingsWorkspaceAdapter'
 import { createSettingsDraftOwnerPort, type SettingsDraftOwner } from './settings/SettingsWorkspaceAdapter'
-import { AgentPage } from './pages/lazyShellPages'
 import { ProductContributionHost } from './workspace/ProductContributionHost'
 import { ShellAgentDock } from './agentDock'
 import { createWorkspacePageContentProvider } from './workspace/workspacePageContentProvider'
@@ -94,9 +92,6 @@ export type AppShellViewProps = {
   inUseRetiredModels: React.ComponentProps<typeof InUseModelRetiredBanner>['items']
   setSettingsPanelKey: (panelKey: string) => void
   builtInPages: ReturnType<typeof createBuiltInPageAdapters>
-  providers: SafeModelProvider[]
-  providersState: ReturnType<typeof useModelServiceProviders>['state']
-  pinnedModelIds: string[]
   focusEntityId: string | null
   productMenuEntries: readonly GeneratedProductMenuEntry[]
   tabClientRef: ReturnType<typeof useWorkspaceTabSession>['clientRef']
@@ -105,16 +100,15 @@ export type AppShellViewProps = {
   settingsDraftOwner: SettingsDraftOwner
   getAntdTheme: () => ThemeConfig
   renderSettings: () => ReactNode
-  onUpdateSettings: (patch: import('@platform/settings/schema/appSettings').AppSettingsPatch) => Promise<void>
 }
 
 export function AppShellView(props: AppShellViewProps): React.ReactElement {
   const {
     t, settings, appInfo, products, activeNavKey, sidebarNavLayout, onActivateNavKey,
     notificationCenterOpen, setNotificationCenterOpen, onOpenNotificationTarget: openNotificationTarget,
-    inUseRetiredModels, setSettingsPanelKey, builtInPages, providers, providersState, pinnedModelIds,
+    inUseRetiredModels, setSettingsPanelKey, builtInPages,
     focusEntityId, productMenuEntries, tabClientRef, workspaceTabState,
-    shellWorkspacePages, settingsDraftOwner, getAntdTheme, renderSettings, onUpdateSettings: updateSettings
+    shellWorkspacePages, settingsDraftOwner, getAntdTheme, renderSettings
   } = props
   const activateNavKey = onActivateNavKey
   // 通知中心那颗「去设置」：只有产品声明了抽屉、且有唯一产品页可落时才存在；否则 null（不渲染）。
@@ -214,18 +208,6 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
         <>
           {builtInPages.render(activeNavKey, {
             bypass: () => <BypassEmbedPage language={settings.language} />,
-            agents: () => (
-              <AgentPage
-                language={settings.language}
-                agentSettings={settings.agent}
-                chatSettings={settings.chat}
-                providers={providers}
-                pinnedModelIds={pinnedModelIds}
-                defaultAgentModelId={settings.modelDefaults.agentModelId}
-                loadingModelService={providersState.status === 'loading'}
-                onUpdateSettings={updateSettings}
-              />
-            ),
             settings: () => renderSettings()
           })}
         </>
@@ -253,17 +235,6 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
    */
   const pageMountsRef = useRef<BuiltInPageMounts | null>(null)
   pageMountsRef.current = {
-    agents: () => (
-      <AgentPage
-        language={settings.language}
-        agentSettings={settings.agent}
-        chatSettings={settings.chat}
-        providers={providers}
-        pinnedModelIds={pinnedModelIds}
-        defaultAgentModelId={settings.modelDefaults.agentModelId}
-        onUpdateSettings={updateSettings}
-      />
-    ),
     bypass: () => <BypassEmbedPage language={settings.language} />,
     settings: () => renderSettings()
   }
@@ -275,7 +246,6 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
   const pageContentProvider = useMemo(
     () => createWorkspacePageContentProvider({
       mounts: {
-        agents: () => pageMountsRef.current?.agents() ?? null,
         bypass: () => pageMountsRef.current?.bypass() ?? null,
         settings: () => pageMountsRef.current?.settings() ?? null
       }

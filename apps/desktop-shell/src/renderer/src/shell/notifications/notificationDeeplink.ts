@@ -44,8 +44,8 @@ export type NotificationNavigationTarget = Readonly<{
 /**
  * 实体类型到设置分区：**只放真有生产者的那几条**。
  *
- * 任务失败的通知发的是 `entityType: 'job-definition'` + `entityId`（`taskFailureNotifier.ts:44`），
- * 所以它必须落到任务自动化面板并定位到那一行；只落面板不定位，读者还得自己在一张表里找。
+ * 任务自动化面板已随旧运行时拆掉，目前没有平台实体类型有可落的面板；
+ * 保留这张空表，产品面板的落点仍由产品自己给。
  *
  * **只登记平台自己的面板**：平台认识的面板在这里；产品面板的落点由产品自己给（通知数据里的
  * 目的地，或产品声明 `entityType → destination`），壳层不写产品面板 id——写一个就多一处
@@ -54,9 +54,7 @@ export type NotificationNavigationTarget = Readonly<{
  * 分析失败（`entityType: 'analysis-run'`）因此**没有平台面板落点**：在产品给出目的地之前，
  * 这条通知只有记录、没有跳转（功能关闭 = 不渲染、不导航），而不是先落到一个错的面板。
  */
-const ENTITY_SETTINGS_PANEL: Readonly<Record<string, string>> = {
-  'job-definition': 'task-automation'
-}
+const ENTITY_SETTINGS_PANEL: Readonly<Record<string, string>> = {}
 
 /**
  * 产品页的 navKey **不是** manifest 里的 pageId，而是注册表里的 `routePath`

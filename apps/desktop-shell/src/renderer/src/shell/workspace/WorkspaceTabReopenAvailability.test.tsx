@@ -94,7 +94,7 @@ function fixture(options: { count?: (store: ReturnType<typeof createWorkspaceTab
       workspace: { supportsDetached: true, allowMultipleInstances: true },
       load: async () => ({})
     }],
-    builtInPageLoaders: { agents: async () => ({}), bypass: async () => ({}), settings: async () => ({}) }
+    builtInPageLoaders: { bypass: async () => ({}), settings: async () => ({}) }
   }).list()
 
   const log: string[] = []

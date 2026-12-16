@@ -1,6 +1,5 @@
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 
-import { agentText } from '../shell/agents/agentText'
 import { platformText } from './platformText'
 
 /**
@@ -39,7 +38,6 @@ export type ShellTextTable = Readonly<{
 
 export const SHELL_TEXT_TABLES: readonly ShellTextTable[] = [
   { id: 'platformText', module: './platformText', exportName: 'platformText', tables: platformText },
-  { id: 'agentText', module: '../shell/agents/agentText', exportName: 'agentText', tables: agentText },
   {
     id: 'platformText.models',
     module: './platformText',

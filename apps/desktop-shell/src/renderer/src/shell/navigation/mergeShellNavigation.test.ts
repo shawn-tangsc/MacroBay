@@ -36,8 +36,8 @@ describe('mergeShellNavigation', () => {
 
     const items = mergeShellNavItems('zh-CN', productMenuEntries)
 
-    expect(items.map((item) => item.key)).toEqual(['agents', 'bypass', 'settings', '/sample-product/trades'])
-    expect(items.map((item) => item.label)).toEqual(['智能体', '小道童一卦', '设置', '交易复盘'])
+    expect(items.map((item) => item.key)).toEqual(['bypass', 'settings', '/sample-product/trades'])
+    expect(items.map((item) => item.label)).toEqual(['小道童一卦', '设置', '交易复盘'])
   })
 
   it('separates settings into the bottom sidebar menu', () => {
@@ -57,27 +57,6 @@ describe('mergeShellNavigation', () => {
     const layout = splitShellSidebarNavItems(items)
 
     expect(layout.primaryItems.map((item) => item.key)).toEqual(['bypass', '/sample-product/trades'])
-    expect(layout.bottomItems.map((item) => item.key)).toEqual(['settings'])
-  })
-
-  /**
-   * 用户 2026-12-06：侧栏那颗「智能体」删掉。**只删菜单，不删页面**——
-   * 设置里的「任务自动化」与频道会话都还会程序化跳到 `agents`，那一页必须仍然可达。
-   *
-   * 所以判据是成对的：导航项里**还在**（页面可路由），侧栏里**不在**（没有那颗菜单）。
-   * 只断一边的话，「把页面一起删了」和「菜单还在」都会绿。
-   */
-  it('hides the agents entry from the sidebar while keeping the page reachable', () => {
-    const navItems = mergeShellNavItems('zh-CN', [])
-    const layout = splitShellSidebarNavItems(navItems)
-
-    // 页面还在：程序化导航（settings 里的「任务自动化」、频道会话）仍然有目的地。
-    expect(navItems.map((item) => item.key)).toContain('agents')
-    // 菜单没了：侧栏上下两段都不出现它。
-    expect(layout.primaryItems.map((item) => item.key)).not.toContain('agents')
-    expect(layout.bottomItems.map((item) => item.key)).not.toContain('agents')
-    // 其余内置页一个不少（不是「顺手把别的也滤了」）。
-    expect(layout.primaryItems.map((item) => item.key)).toEqual(['bypass'])
     expect(layout.bottomItems.map((item) => item.key)).toEqual(['settings'])
   })
 
@@ -161,12 +140,6 @@ describe('mergeShellNavigation', () => {
     expect(createBuiltInSettingsPanels('en-US').find((candidate) => candidate.id === 'local-mcp')?.label).toBe('Local MCP')
   })
 
-  it('keeps task automation as a built-in platform settings panel', () => {
-    const panels = createBuiltInSettingsPanels('en-US')
-
-    expect(panels.find((panel) => panel.id === 'task-automation')?.label).toBe('Task Automation')
-  })
-
   // P2-01：可见一级菜单必须同时携带 workspace 页身份与可分离能力，供统一注册（内置三项 + 全部产品菜单）使用。
   it('carries the workspace page identity and detach capability of every top-level menu item', () => {
     const items = mergeShellNavItems('zh-CN', [
@@ -177,8 +150,8 @@ describe('mergeShellNavigation', () => {
       }
     ] as const satisfies readonly GeneratedProductMenuEntry[])
 
-    expect(items.map((item) => item.pageId)).toEqual(['agents', 'bypass', 'settings', 'sample-product.trades'])
-    expect(items.map((item) => item.menuKey)).toEqual(['agents', 'bypass', 'settings', '/sample-product/trades'])
+    expect(items.map((item) => item.pageId)).toEqual(['bypass', 'settings', 'sample-product.trades'])
+    expect(items.map((item) => item.menuKey)).toEqual(['bypass', 'settings', '/sample-product/trades'])
     expect(items.every((item) => item.supportsDetached)).toBe(true)
     expect(items.every((item) => item.allowMultipleInstances === false)).toBe(true)
   })
@@ -203,7 +176,7 @@ describe('mergeShellNavigation', () => {
     const extended = items.find((item) => item.key === '/sample-product/portfolio')
     expect(legacy).toMatchObject({ supportsDetached: true, allowMultipleInstances: false })
     expect(extended).toMatchObject({ supportsDetached: true, allowMultipleInstances: true })
-    expect(mergeShellNavItems('zh-CN', []).map((item) => item.menuKey)).toEqual(['agents', 'bypass', 'settings'])
+    expect(mergeShellNavItems('zh-CN', []).map((item) => item.menuKey)).toEqual(['bypass', 'settings'])
   })
 
   it('never promotes settings sub-panels to top-level menu items', () => {
@@ -271,7 +244,7 @@ describe('默认首页排在菜单第一位（规则，不是调 order）', () =
 
     expect(items.map((item) => item.key)).toEqual([
       '/sample-product/intelligence',
-      'agents', 'bypass', 'settings',
+      'bypass', 'settings',
       '/sample-product/second'
     ])
   })
@@ -285,7 +258,7 @@ describe('默认首页排在菜单第一位（规则，不是调 order）', () =
 
     expect(items.map((item) => item.key)).toEqual([
       '/sample-product/intelligence',
-      'agents', 'bypass', 'settings',
+      'bypass', 'settings',
       '/sample-product/first'
     ])
 
@@ -296,7 +269,7 @@ describe('默认首页排在菜单第一位（规则，不是调 order）', () =
 
     // 零个 home：内置页在前，产品页仍按 order —— 与今天的形状逐字一致。
     expect(withoutHome.map((item) => item.key)).toEqual([
-      'agents', 'bypass', 'settings',
+      'bypass', 'settings',
       '/sample-product/first',
       '/sample-product/intelligence'
     ])
@@ -304,10 +277,10 @@ describe('默认首页排在菜单第一位（规则，不是调 order）', () =
 
   it('内置页声明 home 也一样排最前（kind 不参与判断）', () => {
     const base = mergeShellNavItems('en-US', [product(10, { localId: 'only' })])
-    const withBuiltInHome = base.map((item) => (item.key === 'agents' ? { ...item, home: true as const } : item))
+    const withBuiltInHome = base.map((item) => (item.key === 'bypass' ? { ...item, home: true as const } : item))
 
     expect(orderShellNavItems(withBuiltInHome).map((item) => item.key)).toEqual([
-      'agents', 'bypass', 'settings', '/sample-product/only'
+      'bypass', 'settings', '/sample-product/only'
     ])
   })
 
@@ -337,7 +310,7 @@ describe('菜单排序的稳定性（契约 §4c 硬约束：同 order 保持注
     const entries = [entry(10, 'alpha'), entry(10, 'beta')] as const
     const first = mergeShellNavItems('en-US', entries).map((item) => item.key)
 
-    expect(first).toEqual(['agents', 'bypass', 'settings', '/sample-product/alpha', '/sample-product/beta'])
+    expect(first).toEqual(['bypass', 'settings', '/sample-product/alpha', '/sample-product/beta'])
     // 同一个输入跑多次：结果逐字相同（偶发换位是最难查的一类缺陷，趁现在钉住）。
     for (let run = 0; run < 25; run += 1) {
       expect(mergeShellNavItems('en-US', entries).map((item) => item.key)).toEqual(first)
@@ -350,7 +323,7 @@ describe('菜单排序的稳定性（契约 §4c 硬约束：同 order 保持注
 
     expect(keys).toEqual([
       '/sample-product/gamma',
-      'agents', 'bypass', 'settings',
+      'bypass', 'settings',
       '/sample-product/alpha', '/sample-product/beta'
     ])
   })

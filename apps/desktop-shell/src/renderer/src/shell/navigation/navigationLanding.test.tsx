@@ -11,7 +11,6 @@ import { createDefaultAppSettings, type AppSettings } from '@platform/settings/s
 
 import { AppShell } from '../AppShell'
 import { resolveLocalizedTitle } from './shellIconRegistry'
-import { openConversation } from './openConversation'
 import { findProductSettingsPanelByIntent, openProductSettingsPanelByIntent } from './openProductSettingsPanel'
 
 /**
@@ -124,6 +123,13 @@ function installShell(): void {
         addOrUpdateModel: async () => undefined,
         removeModel: async () => undefined
       },
+      bypassEmbed: {
+        attach: async () => ({ status: 'starting' }),
+        detach: async () => undefined,
+        setBounds: async () => undefined,
+        status: async () => ({ status: 'starting' }),
+        retry: async () => ({ status: 'starting' })
+      },
       assistants: {
         list: async () => [],
         listTopics: async () => ({ topics: [] }),
@@ -212,17 +218,4 @@ describe('R87 landing', () => {
     expect(main!.contains(document.activeElement)).toBe(true)
   })
 
-  it('openConversation switches the shell to the conversation page', async () => {
-    installShell()
-    const host = await renderShell()
-
-    await act(async () => {
-      openConversation()
-    })
-    await settle()
-
-    // 离开设置页 ⇒ 设置导航不再渲染，页面正文换成对话页。
-    expect(host.querySelector('.settings-nav-item.active')).toBeNull()
-    expect(host.querySelector('.settings-layout')).toBeNull()
-  })
 })

@@ -128,7 +128,7 @@ function mainContext(): unknown {
     status: 'ok',
     context: {
       windowInstanceId: MAIN_WINDOW_ID, hostEpoch: HOST_EPOCH, role: 'main', mounts: [], pendingTransfer: null,
-      layoutRevision: 1, pageIds: ['agents', 'bypass', 'settings'],
+      layoutRevision: 1, pageIds: ['bypass', 'settings'],
       preferences: { language: 'en-US', theme: 'dark' }
     }
   }
@@ -223,7 +223,7 @@ async function renderShell(surface: ReturnType<typeof createSurface>): Promise<v
 describe('默认首页接线（口径 A：只在没有历史时生效）', () => {
   it('生成物里确实有一处 home 声明（没有的话下面两条都会失去意义）', () => {
     expect(declaredHomeKey).toBeDefined()
-    expect(declaredHomeKey).not.toBe('agents')
+    expect(declaredHomeKey).not.toBe('bypass')
   })
 
   it('自动落点开出的那一页必须**真的渲染出来**（不是只「调用过 openTab」）', { timeout: APP_SHELL_CASE_TIMEOUT_MS }, async () => {
@@ -249,7 +249,7 @@ describe('默认首页接线（口径 A：只在没有历史时生效）', () =>
     await vi.waitFor(() => { expect(surface.openTabRequests.length).toBe(1) }, { timeout: CONDITION_TIMEOUT_MS })
     // 判据是**菜单键**：等于注册里声明首页的那一页，而不是壳层那个兜底常量。
     expect(surface.openTabRequests[0]).toEqual({ menuKey: declaredHomeKey })
-    expect(surface.openTabRequests[0]?.menuKey).not.toBe('agents')
+    expect(surface.openTabRequests[0]?.menuKey).not.toBe('bypass')
   })
 
   it('有历史（快照里有活动页）⇒ 一次 openTab 都不发，接着上次看', { timeout: APP_SHELL_CASE_TIMEOUT_MS }, async () => {
