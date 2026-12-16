@@ -34,8 +34,8 @@ export type DailyBriefingAiSettingsService = Readonly<{
    * The model the editor agent must run now, resolved against the same single settings choice.
    *
    * A custom model that stopped being callable resolves to the platform default agent model — the
-   * model an unbound agent would use — and is written onto the agent so the next session cannot
-   * open on the stale, uncallable choice. `disabled` / `unavailable` mean "keep the fact layer".
+   * model an unbound agent would use — so the next session cannot open on the stale, uncallable
+   * choice. `disabled` / `unavailable` mean "keep the fact layer".
    */
   ensureAgentModel: () => Promise<DailyBriefingEditorialModel>
 }>
@@ -43,9 +43,6 @@ export type DailyBriefingAiSettingsService = Readonly<{
 export function createDailyBriefingAiSettingsService(deps: Readonly<{
   store: DailyBriefingAiSettingsStore
   now?: () => string
-  onModelSaved?: (settings: DailyBriefingAiSettings) => Promise<void> | void
-  /** Writes the resolved model onto the editor agent; settings stay the only model choice. */
-  applyAgentModel?: (modelId: string) => Promise<void> | void
 }> & DailyBriefingModelResolverDeps): DailyBriefingAiSettingsService {
   const now = deps.now ?? (() => new Date().toISOString())
 
@@ -132,16 +129,7 @@ export function createDailyBriefingAiSettingsService(deps: Readonly<{
 
   async function ensureAgentModel(): Promise<DailyBriefingEditorialModel> {
     const settings = await deps.store.getSettings()
-    const resolved = (await resolveAgentModel(settings)).model
-    if (resolved.state !== 'agent' || !deps.applyAgentModel) return resolved
-    try {
-      await deps.applyAgentModel(`${resolved.providerId}:${resolved.modelId}`)
-      return resolved
-    } catch {
-      // The session could still open on the stale model that just failed readiness; the fact layer
-      // is safer than silently calling it.
-      return Object.freeze({ state: 'unavailable' as const, reason: 'default-unavailable' as const })
-    }
+    return (await resolveAgentModel(settings)).model
   }
 
   return {
@@ -152,7 +140,6 @@ export function createDailyBriefingAiSettingsService(deps: Readonly<{
       const current = await deps.store.getSettings()
       const next = applyDailyBriefingAiSettingsPatch(current, patch, now())
       const saved = await deps.store.save(next)
-      await deps.onModelSaved?.(saved)
       return view(saved)
     },
     ensureAgentModel

@@ -1,5 +1,4 @@
 import type { AgentPlatformServices } from '../../ai/agent-platform/services/agentServices'
-import type { AgentEntity, UpdateAgentDto } from '../../ai/agent-platform/schemas/agentSchemas'
 import type { AskOtherResult } from '@platform/ai/agent/frameworks/dsh/askBotCrossAsk'
 import { platformAskBotHandle } from './mcp/tools/askBotPlatformTool'
 import type { WebSearchFetchUrlsRequest, WebSearchResponse, WebSearchSearchKeywordsRequest } from '../../ai/web-search/contracts/webSearchContracts'
@@ -20,7 +19,6 @@ import type { WebSearchService } from '../../ai/web-search/runtime/WebSearchServ
  */
 export type ProductAgentPlatformDeps = {
   deleteAgentSessions?: (sessionIds: string[]) => Promise<unknown>
-  updateAgent?: (agentId: string, patch: UpdateAgentDto) => Promise<AgentEntity>
   isWebSearchProviderReady?: () => Promise<boolean>
   /**
    * 只读搜索入口：产品侧缺实际值时按平台既定开关/授权/代理去搜一次。
@@ -65,7 +63,6 @@ export function composeProductAgentPlatformDeps(source: ProductAgentPlatformSour
 
   return {
     deleteAgentSessions: (sessionIds) => agentServices.sessions.deleteByIds(sessionIds),
-    updateAgent: (agentId, patch) => agentServices.agents.update(agentId, patch),
     isWebSearchProviderReady: source.isAgentWebSearchProviderReady,
     searchWeb: (request) => webSearchService.searchKeywords(request),
     fetchUrls: (request) => webSearchService.fetchUrls(request),

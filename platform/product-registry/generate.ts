@@ -261,7 +261,6 @@ import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegist
 import type { JobRuntime } from '@platform/jobs'
 import type { EventBusRuntime } from '@platform/message-bus'
 import type { ProviderState } from '@platform/ai/providers/modelProviderTypes'
-import type { AgentEntity, UpdateAgentDto } from '@platform/ai/agent-platform/schemas/agentSchemas'
 import type { ProductAgentToolHandlerRegistration } from '@platform/ai/product-tools/productAgentToolBootstrapContracts'
 import type { ProductCacheRegistrar } from '@platform/storage/cache-governance/productCacheRegistrar'
 import { runProductRegistration } from '@platform/product-registry/productRegistrationFailure'
@@ -293,7 +292,6 @@ export type ProductServiceDependencies = {
   registerProductCache: ProductCacheRegistrar
   registerProductDisposer: ProductServiceDisposerRegistrar
   deleteAgentSessions?: (sessionIds: string[]) => Promise<unknown>
-  updateAgent?: (agentId: string, patch: UpdateAgentDto) => Promise<AgentEntity>
   isWebSearchProviderReady?: () => Promise<boolean>
   /** 只读搜索入口（产品侧缺值时取一次）；宿主透传平台 WebSearchService，产品不自己发请求。 */
   searchWeb?: (request: import('@platform/ai/web-search').WebSearchSearchKeywordsRequest) => Promise<Pick<import('@platform/ai/web-search').WebSearchResponse, 'results'>>

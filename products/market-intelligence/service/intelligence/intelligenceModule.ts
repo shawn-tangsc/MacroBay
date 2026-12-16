@@ -338,23 +338,12 @@ export function getIntelligenceModule(
         await translationStorage.writeSettings(createDefaultTranslationSettings(await getAppLanguage()))
       }
     })().catch(() => undefined)
-    // The daily brief settings own the editor agent's model: saving and a generation-time
-    // re-resolution both write the same choice through this one update.
-    const applyDailyBriefAgentModel = async (model: string): Promise<void> => {
-      await hooks?.updateAgent?.('daily-brief-editor', { model })
-    }
     const dailyBriefingAiSettings = createDailyBriefingAiSettingsService({
       store: createDailyBriefingAiSettingsStore(
         createDailyBriefingAiSettingsJsonStorage(join(dataDir, 'daily-briefing-settings.json')),
         () => new Date().toISOString()
       ),
-      ...(hooks?.getModelDefaults ? { getModelDefaults: hooks.getModelDefaults } : {}), ...(hooks?.getProviderState ? { getProviderState: hooks.getProviderState } : {}),
-      onModelSaved: async (settings) => {
-        if (!hooks?.updateAgent) return
-        const model = settings.providerId && settings.modelId ? `${settings.providerId}:${settings.modelId}` : 'unconfigured:default-chat-model'
-        await applyDailyBriefAgentModel(model)
-      },
-      applyAgentModel: applyDailyBriefAgentModel
+      ...(hooks?.getModelDefaults ? { getModelDefaults: hooks.getModelDefaults } : {}), ...(hooks?.getProviderState ? { getProviderState: hooks.getProviderState } : {})
     })
     // Periods are the runtime's schedule (§11.6b): the old settings file is still read by the
     // settings surface, but it no longer decides when an edition runs.

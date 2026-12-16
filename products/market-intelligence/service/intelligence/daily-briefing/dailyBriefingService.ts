@@ -356,8 +356,8 @@ export function createDailyBriefingService(deps: Readonly<{
     if (deps.agentRunner && editorialEnabled) {
       // The editor runs as an agent session, so the model must be resolved before the session
       // opens: a stored custom choice that stopped being callable would otherwise fail the whole
-      // turn after the request was already sent. `ensureAgentModel` also moves the agent onto the
-      // resolved model, so settings stay the single model choice.
+      // turn after the request was already sent. `ensureAgentModel` resolves the model before the
+      // session opens, so settings stay the single model choice.
       const model = deps.agentModel
         ? await deps.agentModel().catch(() => Object.freeze({ state: 'unavailable' as const, reason: 'default-unavailable' as const }))
         : undefined
