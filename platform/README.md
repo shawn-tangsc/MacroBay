@@ -68,7 +68,6 @@
 - `workspace/runtime`、`workspace/persistence`：工作区运行时及其存储。
 - `ai/providers`：模型供应商适配器与供应商存储。
 - `ai/invocation`：模型调用编排与结构化输出解析。
-- `ai/model-defaults`：配置里模型引用的解析校验（不再有平台默认模型）。
 - `ai/model-compatibility`：模型兼容判断与供应商运行时检查类型。
 - `ai/product-tools`：产品工具注册表与装配契约。
 - `ai/conversation-lane`：同一会话的 FIFO 串行。

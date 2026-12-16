@@ -1,12 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
-
-import type { SafeModelProvider } from '@platform/ai/providers/modelProviderTypes'
-import type { ModelPickerCandidate } from '@renderer/shell/components/ModelPicker/modelPickerOptions'
+import { useEffect, useState } from 'react'
 
 import type { DailyBriefingClient } from '../../shared/ipc/dailyBriefingClient'
 
 /**
- * 日报「AI 编辑」那一段的**读写**：读者可改的三样（使用 AI 编辑 / 允许补查 / 模型）与它们的状态。
+ * 日报「AI 编辑」那一段的**读写**：读者可改的两样（使用 AI 编辑 / 允许补查）与它们的状态。
  *
  * 从屏幕组件里拆出来，是因为抽屉屏只借这段数据、不再渲染旧组件；脏判据也由它一处给出：
  * `dirty = 草稿 ≠ 已存值`，保存成功把基线前进，读失败没有草稿（不脏）。
@@ -14,8 +11,6 @@ import type { DailyBriefingClient } from '../../shared/ipc/dailyBriefingClient'
 
 type AiDraft = Readonly<{
   editorialEnabled: boolean
-  providerId: string
-  modelId: string
   webSearchEnabled: boolean
   webSearchAuthorizedAt?: string
 }>
@@ -29,21 +24,12 @@ export type DailyBriefingAiSettingsState = Readonly<{
   /** True when the reader has edited something that a save would write. */
   dirty: boolean
   update: (patch: Partial<AiDraft>) => void
-  providers: readonly SafeModelProvider[]
-  candidates: readonly ModelPickerCandidate[]
-  defaultModel: Readonly<{ providerId: string; modelId: string; providerName: string; modelName: string }> | null
   webSearchSupported: boolean
   webSearchBlocked: boolean
   clearWebSearchBlocked: () => void
 }>
 
-/**
- * Reads and writes the brief's editorial preference: on/off, WebSearch, and the model.
- *
- * Platform-global values (model service, web search provider) are **not** editable here and this
- * block offers no jump to them — the settings drawer keeps one link row for those, so the drawer
- * never grows a second copy of a global setting.
- */
+/** Reads and writes the brief's editorial preference: on/off and WebSearch. */
 export function useDailyBriefingAiSettings(input: Readonly<{
   client: Pick<DailyBriefingClient, 'getSettings' | 'saveSettings'>
   /** The host defers reading until its surface opens; default is to read immediately. */
@@ -54,8 +40,6 @@ export function useDailyBriefingAiSettings(input: Readonly<{
   const [draft, setDraft] = useState<AiDraft | null>(null)
   // What was read, kept to answer "did the reader change anything".
   const [loaded, setLoaded] = useState<AiDraft | null>(null)
-  const [providers, setProviders] = useState<readonly SafeModelProvider[]>([])
-  const [defaultModel, setDefaultModel] = useState<Readonly<{ providerId: string; modelId: string; providerName: string; modelName: string }> | null>(null)
   const [webSearchSupported, setWebSearchSupported] = useState(false)
   const [webSearchBlocked, setWebSearchBlocked] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
@@ -67,10 +51,7 @@ export function useDailyBriefingAiSettings(input: Readonly<{
     setDraft(null)
     setWebSearchBlocked(false)
     void (async () => {
-      const providersPromise = window.platform?.modelProviders?.list
-        ? window.platform.modelProviders.list().catch(() => [] as SafeModelProvider[])
-        : Promise.resolve([] as SafeModelProvider[])
-      const [settings, modelProviders] = await Promise.all([input.client.getSettings().catch(() => undefined), providersPromise])
+      const settings = await input.client.getSettings().catch(() => undefined)
       if (!active) return
       if (!settings || settings.state !== 'available') {
         setState('load-failed')
@@ -78,33 +59,21 @@ export function useDailyBriefingAiSettings(input: Readonly<{
       }
       const next = {
         editorialEnabled: settings.view.settings.editorialEnabled,
-        providerId: settings.view.settings.providerId,
-        modelId: settings.view.settings.modelId,
         webSearchEnabled: settings.view.settings.webSearchEnabled,
         ...(settings.view.settings.webSearchAuthorizedAt ? { webSearchAuthorizedAt: settings.view.settings.webSearchAuthorizedAt } : {})
       }
       setLoaded(next)
       setDraft(next)
-      setProviders(modelProviders ?? [])
-      setDefaultModel(null)
       setWebSearchSupported(settings.view.webSearchSupported)
       setState('ready')
     })()
     return () => { active = false }
   }, [input.client, reloadKey, input.enabled])
 
-  const candidates = useMemo<ModelPickerCandidate[]>(
-    () => providers.flatMap((provider) => provider.models.map((model) => ({ providerId: provider.id, model }))),
-    [providers]
-  )
-
   return {
     state,
     saving,
     draft,
-    providers,
-    candidates,
-    defaultModel,
     webSearchSupported,
     webSearchBlocked,
     clearWebSearchBlocked() { setWebSearchBlocked(false) },
@@ -152,4 +121,3 @@ async function webSearchReady(): Promise<boolean> {
     return Boolean(search?.enabled && (search.id === 'fetch' || search.hasApiKey) && fetch?.enabled)
   } catch { return false }
 }
-

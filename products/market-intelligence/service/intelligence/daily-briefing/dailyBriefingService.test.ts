@@ -166,6 +166,26 @@ function acceptingAgentRunner(starts: number[] = []) {
   }
 }
 
+/** A runner whose first turn is stopped by the model side with a named failure code. */
+function modelFailureRunner(code: string, starts: number[] = []) {
+  return {
+    async start() {
+      starts.push(1)
+      return {
+        sessionId: 's1',
+        created: true,
+        assistantText: '',
+        toolInvocations: [],
+        stopped: true as const,
+        stoppedReason: 'failed' as const,
+        failureCode: code
+      }
+    },
+    async continue() { return { assistantText: '', toolInvocations: [] } },
+    async finish() {}
+  }
+}
+
 const newsCandidate = (index: number): NewsSentimentItemView => ({
   itemId: `n${index}`,
   title: `Headline ${index}`,
@@ -461,13 +481,12 @@ describe('daily briefing service', () => {
     }
   })
 
-  it('runs the agent on the platform default and records the fallback when the custom model is unavailable', async () => {
+  it('records the Rabbit DSH session as the editorial model', async () => {
     const store = memoryStore()
     const starts: number[] = []
     const service = createDailyBriefingService({
       source: fakeSource(), store, now: () => asOf,
-      agentRunner: acceptingAgentRunner(starts),
-      agentModel: async () => ({ state: 'agent', providerId: 'p', modelId: 'm', source: 'default', fallback: 'custom-unavailable' })
+      agentRunner: acceptingAgentRunner(starts)
     })
     const result = await service.getToday({ locale: 'zh-CN', timeZone: 'Asia/Shanghai' })
 
@@ -478,43 +497,22 @@ describe('daily briefing service', () => {
       expect(result.document.lede.source).toBe('agent')
       expect(result.document.provenance.editorialMeta).toEqual({
         promptVersion: 'daily-briefing.agent.v2',
-        model: 'p:m',
-        source: 'default',
-        fallback: 'custom-unavailable'
+        model: 'agent-session',
+        source: 'default'
       })
     }
   })
 
-  it('keeps the accepted custom model unchanged in the provenance', async () => {
-    const store = memoryStore()
-    const service = createDailyBriefingService({
-      source: fakeSource(), store, now: () => asOf,
-      agentRunner: acceptingAgentRunner(),
-      agentModel: async () => ({ state: 'agent', providerId: 'p2', modelId: 'm2', source: 'custom' })
-    })
-    const result = await service.getToday({ locale: 'zh-CN', timeZone: 'Asia/Shanghai' })
-
-    expect(result.state).toBe('available')
-    if (result.state === 'available') {
-      expect(result.document.provenance.editorialMeta).toEqual({
-        promptVersion: 'daily-briefing.agent.v2',
-        model: 'p2:m2',
-        source: 'custom'
-      })
-    }
-  })
-
-  it('publishes the data with the reason when no model can be called', async () => {
+  it('publishes the data with the reason when the model side reports the model is unavailable', async () => {
     const store = memoryStore()
     const starts: number[] = []
     const service = createDailyBriefingService({
       source: fakeSource(), store, now: () => asOf,
-      agentRunner: acceptingAgentRunner(starts),
-      agentModel: async () => ({ state: 'unavailable', reason: 'default-unavailable' })
+      agentRunner: modelFailureRunner('model-unavailable', starts)
     })
     const result = await service.getToday({ locale: 'zh-CN', timeZone: 'Asia/Shanghai' })
 
-    expect(starts).toHaveLength(0)
+    expect(starts).toHaveLength(1)
     // r17 情形一（2026-11-09 翻 11-06 的"干脆不出"）：没配模型的读者也要拿到这一天——
     // 数据照发，provenance 写下原因，页面据此说「本期只有数据，没有 AI 写的解读」。
     expect(store.rows.size).toBe(1)
@@ -529,8 +527,7 @@ describe('daily briefing service', () => {
     const store = createDailyBriefingSqliteStore(':memory:')
     const service = createDailyBriefingService({
       source: fakeSource(), store, now: () => asOf,
-      agentRunner: acceptingAgentRunner(),
-      agentModel: async () => ({ state: 'unavailable', reason: 'default-unavailable' })
+      agentRunner: modelFailureRunner('model-unavailable')
     })
     const result = await service.getToday({ locale: 'zh-CN', timeZone: 'Asia/Shanghai' })
 
@@ -547,8 +544,7 @@ describe('daily briefing service', () => {
     const notices: Array<Record<string, unknown>> = []
     const service = createDailyBriefingService({
       source: fakeSource(), store: memoryStore(), now: () => asOf,
-      agentRunner: acceptingAgentRunner(),
-      agentModel: async () => ({ state: 'unavailable', reason: 'default-unavailable' }),
+      agentRunner: modelFailureRunner('model-unavailable'),
       noticeSubmit: async (request) => {
         notices.push(request as unknown as Record<string, unknown>)
         return { kind: 'accepted', recordId: 'r1', levels: ['center'], suppressedLevels: [] }
@@ -559,23 +555,6 @@ describe('daily briefing service', () => {
     expect(result.state).toBe('available')
     expect(notices).toHaveLength(1)
     expect(notices[0]).toMatchObject({ eventTypeId: 'market-intelligence.briefing.ready', deliver: false })
-  })
-
-  it('fails closed without starting a session when model readiness cannot be resolved', async () => {
-    const store = memoryStore()
-    const starts: number[] = []
-    const service = createDailyBriefingService({
-      source: fakeSource(), store, now: () => asOf,
-      agentRunner: acceptingAgentRunner(starts),
-      agentModel: async () => { throw new Error('provider state unavailable') }
-    })
-    const result = await service.getToday({ locale: 'zh-CN', timeZone: 'Asia/Shanghai' })
-
-    expect(starts).toHaveLength(0)
-    // 解析不出模型可用性也是模型类原因：照发数据，原因写进 provenance（不记成功）。
-    expect(store.rows.size).toBe(1)
-    expect(result.state).toBe('available')
-    if (result.state === 'available') expect(result.document.provenance.editorialFailure).toBe('model-unavailable')
   })
 
   it('regenerates the same day, overwrites the row and applies the agent editorial', async () => {
@@ -1165,7 +1144,6 @@ describe('briefing notices', () => {
         async continue() { return { assistantText: '', toolInvocations: [] } },
         async finish() { return undefined }
       },
-      agentModel: async () => ({ state: 'agent', providerId: 'p', modelId: 'm', source: 'default' }),
       noticeSubmit: async (request) => {
         notices.push(request as unknown as Record<string, unknown>)
         return { kind: 'accepted', recordId: 'r1', levels: ['center', 'desktop'], suppressedLevels: [] }

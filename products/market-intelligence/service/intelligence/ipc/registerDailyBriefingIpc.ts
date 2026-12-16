@@ -137,16 +137,14 @@ function readDeleteQuery(payload: unknown): Readonly<{ date: string; periodId: s
 function readPatch(payload: unknown): DailyBriefingSettingsPatch {
   if (!isRecord(payload)) throw new Error('daily-briefing-invalid-request')
   const keys = Object.keys(payload)
-  if (keys.some((key) => !['editorialEnabled', 'providerId', 'modelId', 'webSearchEnabled', 'webSearchAuthorizedAt', 'generation', 'language'].includes(key))) throw new Error('daily-briefing-invalid-request')
+  if (keys.some((key) => !['editorialEnabled', 'webSearchEnabled', 'webSearchAuthorizedAt', 'generation', 'language'].includes(key))) throw new Error('daily-briefing-invalid-request')
   if (payload.editorialEnabled !== undefined && typeof payload.editorialEnabled !== 'boolean') throw new Error('daily-briefing-invalid-request')
-  for (const key of ['providerId', 'modelId', 'webSearchAuthorizedAt'] as const) {
+  for (const key of ['webSearchAuthorizedAt'] as const) {
     const value = payload[key]
     if (value !== undefined && (typeof value !== 'string' || value.length > 256)) throw new Error('daily-briefing-invalid-request')
   }
   return {
     ...(typeof payload.editorialEnabled === 'boolean' ? { editorialEnabled: payload.editorialEnabled } : {}),
-    ...(typeof payload.providerId === 'string' ? { providerId: payload.providerId } : {}),
-    ...(typeof payload.modelId === 'string' ? { modelId: payload.modelId } : {}),
     ...(typeof payload.webSearchEnabled === 'boolean' ? { webSearchEnabled: payload.webSearchEnabled } : {}),
     ...(typeof payload.webSearchAuthorizedAt === 'string' ? { webSearchAuthorizedAt: payload.webSearchAuthorizedAt } : {}),
     ...(payload.generation !== undefined ? { generation: readGenerationPatch(payload.generation) } : {}),

@@ -254,20 +254,6 @@ describe('daily briefing generation trace', () => {
     expect(attempts.get('2026-10-30:zh-CN')?.state).toBe('failed')
   })
 
-  it('records an unavailable model as a selection failure', async () => {
-    const store = memoryStore()
-    const service = createDailyBriefingService({
-      source: source(), store, now: () => asOf, agentRunner: runner(),
-      agentModel: async () => ({ state: 'unavailable', reason: 'default-unavailable' })
-    })
-
-    const result = await service.getToday({ locale: 'zh-CN', timeZone: 'Asia/Shanghai' })
-    const trace = traceOf(result)
-
-    expect(trace.state).toBe('failed')
-    expect(stage(trace, 'selection')).toMatchObject({ state: 'failed', failureCode: 'model-unavailable' })
-    expect(stage(trace, 'writing')?.state).toBe('skipped')
-  })
 })
 
 /**

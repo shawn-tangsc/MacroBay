@@ -4,8 +4,7 @@ import type { DailyBriefingAiSettingsView } from './dailyBriefingAiSettingsServi
 import { createDailyBriefingSettingsService } from './dailyBriefingSettingsService'
 
 const AI_VIEW: DailyBriefingAiSettingsView = {
-  settings: { editorialEnabled: true, providerId: '', modelId: '', webSearchEnabled: false },
-  resolved: { state: 'agent', providerId: 'p', modelId: 'm', source: 'default' },
+  settings: { editorialEnabled: true, webSearchEnabled: false },
   webSearchSupported: true
 }
 
@@ -28,10 +27,9 @@ describe('daily briefing settings service', () => {
 
     expect(view.settings.editorialEnabled).toBe(true)
     expect(view.language.plan.writeCount).toBe(1)
-    expect(view.resolved).toEqual({ state: 'agent', providerId: 'p', modelId: 'm', source: 'default' })
     // The period list is not part of this surface any more: it has its own store and IPC methods,
     // and a second copy here could only disagree with the schedule.
-    expect(Object.keys(view).sort()).toEqual(['language', 'resolved', 'settings', 'webSearchSupported'])
+    expect(Object.keys(view).sort()).toEqual(['language', 'settings', 'webSearchSupported'])
   })
 
   it('saves one block without rewriting the other', async () => {

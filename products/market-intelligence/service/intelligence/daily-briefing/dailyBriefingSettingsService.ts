@@ -6,7 +6,7 @@ import type { EditionLanguageSettingsService, EditionLanguageSettingsView } from
 /**
  * 日报的 **AI 编辑与语言设置**（早期口径把它连同期列表一起叫「旧设置」；期列表已搬走，这里只剩这组）：
  *
- * - `settings` 是 AI 编辑偏好（模型、WebSearch、编辑开关）；
+ * - `settings` 是 AI 编辑偏好（WebSearch、编辑开关）；模型固定走卯兔的 DSH 会话，不在这里选；
  * - `language` 是那一个全局语言偏好，以及由它推出来的语言计划。
  *
  * 期列表（每一期什么时候跑、回看多久）**不在这里**：它有自己的一份存储和自己的 IPC 方法，
@@ -23,8 +23,6 @@ export type DailyBriefingSettingsPatch = DailyBriefingAiSettingsPatch & Readonly
 export type DailyBriefingSettingsView = Readonly<{
   settings: Readonly<{
     editorialEnabled: boolean
-    providerId: string
-    modelId: string
     webSearchEnabled: boolean
     webSearchAuthorizedAt?: string
   }>
@@ -32,11 +30,6 @@ export type DailyBriefingSettingsView = Readonly<{
   language: EditionLanguageSettingsView
   /** 日报 agent 实际模型能否使用 Anthropic server-side WebSearch/WebFetch。 */
   webSearchSupported: boolean
-  resolved:
-    | Readonly<{ state: 'disabled' }>
-    | Readonly<{ state: 'agent-session' }>
-    | Readonly<{ state: 'agent'; providerId: string; modelId: string; source: 'default' | 'custom'; fallback?: 'custom-unavailable' }>
-    | Readonly<{ state: 'unavailable'; reason: 'default-unavailable' }>
 }>
 
 export type DailyBriefingSettingsService = Readonly<{
@@ -44,7 +37,7 @@ export type DailyBriefingSettingsService = Readonly<{
   save: (patch: DailyBriefingSettingsPatch) => Promise<DailyBriefingSettingsView>
 }>
 
-const AI_PATCH_KEYS = ['editorialEnabled', 'providerId', 'modelId', 'webSearchEnabled', 'webSearchAuthorizedAt'] as const
+const AI_PATCH_KEYS = ['editorialEnabled', 'webSearchEnabled', 'webSearchAuthorizedAt'] as const
 
 export function createDailyBriefingSettingsService(deps: Readonly<{
   ai: Pick<DailyBriefingAiSettingsService, 'getView' | 'save'>
@@ -55,7 +48,6 @@ export function createDailyBriefingSettingsService(deps: Readonly<{
     return Object.freeze({
       settings: ai.settings,
       language,
-      resolved: ai.resolved,
       webSearchSupported: ai.webSearchSupported
     })
   }

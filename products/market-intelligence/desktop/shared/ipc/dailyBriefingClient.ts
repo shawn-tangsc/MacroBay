@@ -105,22 +105,15 @@ export type DailyBriefingLanguageView = Readonly<{
 
 export type DailyBriefingSettingsView = Readonly<{
   /** The AI editorial preference. */
-  settings: Readonly<{ editorialEnabled: boolean; providerId: string; modelId: string; webSearchEnabled: boolean; webSearchAuthorizedAt?: string }>
+  settings: Readonly<{ editorialEnabled: boolean; webSearchEnabled: boolean; webSearchAuthorizedAt?: string }>
   /** The one global language preference and the plan derived from it (primary, extras, write count). */
   language: DailyBriefingLanguageView
   /** Whether the editor agent's model can take Anthropic server-side WebSearch/WebFetch. */
   webSearchSupported: boolean
-  resolved:
-    | Readonly<{ state: 'disabled' }>
-    | Readonly<{ state: 'agent-session' }>
-    | Readonly<{ state: 'agent'; providerId: string; modelId: string; source: 'default' | 'custom'; fallback?: 'custom-unavailable' }>
-    | Readonly<{ state: 'unavailable'; reason: 'default-unavailable' }>
 }>
 
 export type DailyBriefingSettingsPatch = Readonly<{
   editorialEnabled?: boolean
-  providerId?: string
-  modelId?: string
   webSearchEnabled?: boolean
   webSearchAuthorizedAt?: string
   language?: Readonly<{ additional?: readonly DailyBriefingLocale[] }>
@@ -338,8 +331,7 @@ async function readSettings(read: () => Promise<unknown>): Promise<DailyBriefing
   try {
     const value = await read()
     if (!isRecord(value) || !isRecord(value.settings) || !isAiSettings(value.settings) ||
-      !isLanguageView(value.language) || typeof value.webSearchSupported !== 'boolean' ||
-      !isResolvedModel(value.resolved)) {
+      !isLanguageView(value.language) || typeof value.webSearchSupported !== 'boolean') {
       return { state: 'unavailable', failureCode: 'daily-briefing-settings-invalid' }
     }
     return {
@@ -347,8 +339,7 @@ async function readSettings(read: () => Promise<unknown>): Promise<DailyBriefing
       view: {
         settings: value.settings,
         language: value.language,
-        webSearchSupported: value.webSearchSupported,
-        resolved: value.resolved
+        webSearchSupported: value.webSearchSupported
       }
     }
   } catch {
@@ -356,9 +347,9 @@ async function readSettings(read: () => Promise<unknown>): Promise<DailyBriefing
   }
 }
 
-function isAiSettings(value: Record<string, unknown>): value is { editorialEnabled: boolean; providerId: string; modelId: string; webSearchEnabled: boolean; webSearchAuthorizedAt?: string } {
-  return isExact(value, ['editorialEnabled', 'providerId', 'modelId', 'webSearchEnabled'], ['webSearchAuthorizedAt']) &&
-    typeof value.editorialEnabled === 'boolean' && typeof value.providerId === 'string' && typeof value.modelId === 'string' && typeof value.webSearchEnabled === 'boolean' && (value.webSearchAuthorizedAt === undefined || typeof value.webSearchAuthorizedAt === 'string')
+function isAiSettings(value: Record<string, unknown>): value is { editorialEnabled: boolean; webSearchEnabled: boolean; webSearchAuthorizedAt?: string } {
+  return isExact(value, ['editorialEnabled', 'webSearchEnabled'], ['webSearchAuthorizedAt']) &&
+    typeof value.editorialEnabled === 'boolean' && typeof value.webSearchEnabled === 'boolean' && (value.webSearchAuthorizedAt === undefined || typeof value.webSearchAuthorizedAt === 'string')
 }
 
 function isLanguageView(value: unknown): value is DailyBriefingLanguageView {
@@ -370,16 +361,6 @@ function isLanguageView(value: unknown): value is DailyBriefingLanguageView {
   if (!isRecord(plan.primary) || !isText(plan.primary.requested) || !isDailyBriefingLocale(plan.primary.used)) return false
   if (plan.primary.fallbackReason !== undefined && plan.primary.fallbackReason !== 'ui-language-unsupported') return false
   return typeof plan.writeCount === 'number' && Number.isSafeInteger(plan.writeCount) && plan.writeCount === plan.locales.length
-}
-
-function isResolvedModel(value: unknown): value is DailyBriefingSettingsView['resolved'] {
-  if (!isRecord(value)) return false
-  if (value.state === 'disabled') return true
-  if (value.state === 'agent-session') return true
-  if (value.state === 'unavailable') return value.reason === 'default-unavailable'
-  return value.state === 'agent' && isText(value.providerId) && isText(value.modelId) &&
-    (value.source === 'default' || value.source === 'custom') &&
-    (value.fallback === undefined || value.fallback === 'custom-unavailable')
 }
 
 function parseAttempt(value: unknown): DailyBriefingAttemptRecord | undefined {

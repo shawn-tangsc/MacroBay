@@ -23,7 +23,7 @@ import {
 import { buildDailyBriefingDocument } from './dailyBriefingDocument'
 import { createPublishToPhone, type BriefingPublishOutcome, type BriefingRedeliver } from './dailyBriefingPublishToPhone'
 import { createBriefingProgressReader, progressLookup } from './dailyBriefingProgressReader'
-import { isCurrent, markEditorialFailure, withEditorialModel } from './dailyBriefingEditorialState'
+import { isCurrent, markEditorialFailure } from './dailyBriefingEditorialState'
 import type { DailyBriefingFactPacket } from './dailyBriefingFactPacket'
 import type { DailyBriefAgentRunner } from './dailyBriefAgentRunner'
 import { runDailyBriefAgentTurn, type DailyBriefTurnStageEvent, type DailyBriefBackfillExecutor } from './dailyBriefAgentTurn'
@@ -51,7 +51,6 @@ import { createDailyBriefingRegenerate, type DailyBriefingRegenerateInput } from
 import { briefingEditionSlotPeriodId, type BriefingAttemptRunStore, type BriefingEditionSlotStore } from './dailyBriefingEditionSlot'
 import { briefingSnapshot, type DailyBriefingFactSnapshot } from './dailyBriefingFactSnapshot'
 import { createDailyBriefingPeriodRunJournal } from './dailyBriefingPeriodRunJournal'
-import type { DailyBriefingEditorialModel } from './dailyBriefingAiSettings'
 import type { DailyBriefingDeleteAuditWriter } from './dailyBriefingPeriodDeletion'
 import type { DailyBriefingGenerationSettings } from './dailyBriefingGenerationSettings'
 import { briefingWindow, localDate, type DailyBriefingWindow, type DailyBriefingZoneSource } from './dailyBriefingWindow'
@@ -109,12 +108,6 @@ export function createDailyBriefingService(deps: Readonly<{
   source: DailyBriefingSource
   store: DailyBriefingStore
   agentRunner?: DailyBriefAgentRunner
-  /**
-   * The model the editor session may call, resolved at generation time. When it reports `disabled`
-   * or `unavailable` the agent turn is not started: a session on a stale model would fail (or
-   * worse, be retried as if it were a normal editorial failure).
-   */
-  agentModel?: () => Promise<DailyBriefingEditorialModel>
   agentAllowedTools?: () => Promise<readonly string[] | undefined>
   backfillFactory?: (cutoff: string) => DailyBriefBackfillExecutor
   /**
@@ -354,84 +347,68 @@ export function createDailyBriefingService(deps: Readonly<{
     document = restrictEditionRows(document, periodFacts.rowIds)
     const editorialEnabled = deps.editorialEnabled ? await deps.editorialEnabled().catch(() => false) : true
     if (deps.agentRunner && editorialEnabled) {
-      // The editor runs as an agent session, so the model must be resolved before the session
-      // opens: a stored custom choice that stopped being callable would otherwise fail the whole
-      // turn after the request was already sent. `ensureAgentModel` resolves the model before the
-      // session opens, so settings stay the single model choice.
-      const model = deps.agentModel
-        ? await deps.agentModel().catch(() => Object.freeze({ state: 'unavailable' as const, reason: 'default-unavailable' as const }))
-        : undefined
-      if (model?.state === 'unavailable') {
-        recorder.begin('selection')
-        recorder.end('selection', 'failed', { failureCode: 'model-unavailable', failureDetail: model.reason })
-        failedStage = 'selection'
-        document = markEditorialFailure(document, 'model-unavailable', model.reason)
-      } else if (model?.state === 'disabled') {
-        document = markEditorialFailure(document, 'editorial-disabled')
+      let turn: Awaited<ReturnType<typeof runDailyBriefAgentTurn>>
+      const controller = new AbortController()
+      let sessionId: string | undefined
+      try {
+        turn = await withDeadline(runDailyBriefAgentTurn({
+          runner: deps.agentRunner,
+          document,
+          periodFacts,
+          locale: input.locale,
+          priorConclusions: packet.priorConclusions ?? [],
+          ...(deps.agentAllowedTools ? { allowedTools: await deps.agentAllowedTools() } : {}),
+          ...(deps.backfillFactory ? { backfill: deps.backfillFactory(document.edition.windowEnd) } : {}),
+          signal: controller.signal,
+          onSession: (id) => { sessionId = id },
+          onStage
+        }), DAILY_BRIEF_GENERATION_BUDGET_MS, () => controller.abort())
+      } catch (error) {
+        const failureCode = turnFailureCode(error)
+        const detail = error instanceof Error && error.message ? error.message : undefined
+        if (activeStage) {
+          recorder.end(activeStage, 'failed', { failureCode, ...(detail ? { failureDetail: detail } : {}) })
+          failedStage = activeStage
+          activeStage = undefined
+        } else if (!failedStage) {
+          recorder.begin('writing')
+          recorder.end('writing', 'failed', { failureCode, ...(detail ? { failureDetail: detail } : {}) })
+          failedStage = 'writing'
+        }
+        turn = {
+          state: 'failed',
+          failureCode,
+          ...(detail ? { failureDetail: detail } : {}),
+          sessionId: sessionId ?? 'unknown',
+          toolInvocations: []
+        }
+        // The answer is no longer awaited, but the runtime session must stop. The port only abandons
+        // a link that is still running, so a turn that finished at the deadline keeps its state.
+        if (sessionId) await deps.agentRunner.finish(sessionId, 'abandoned').catch(() => undefined)
+      }
+      if (turn.dshTrace !== undefined) dshTrace = turn.dshTrace
+      if (turn.state === 'accepted' && turn.dshTrace !== undefined) {
+        // 成功也要能追到哪一轮：把身份并进这份版次的 provenance（publish 据此写 attempts.trace_json）。
+        const trace = turn.document.provenance.generationTrace
+        if (trace !== undefined) {
+          turn = { ...turn, document: { ...turn.document, provenance: { ...turn.document.provenance, generationTrace: { ...trace, dsh: turn.dshTrace } } } }
+        }
+      }
+      if (turn.state === 'accepted') {
+        document = turn.document
       } else {
-        let turn: Awaited<ReturnType<typeof runDailyBriefAgentTurn>>
-        const controller = new AbortController()
-        let sessionId: string | undefined
-        try {
-          turn = await withDeadline(runDailyBriefAgentTurn({
-            runner: deps.agentRunner,
-            document,
-            periodFacts,
-            locale: input.locale,
-            priorConclusions: packet.priorConclusions ?? [],
-            ...(deps.agentAllowedTools ? { allowedTools: await deps.agentAllowedTools() } : {}),
-            ...(deps.backfillFactory ? { backfill: deps.backfillFactory(document.edition.windowEnd) } : {}),
-            signal: controller.signal,
-            onSession: (id) => { sessionId = id },
-            onStage
-          }), DAILY_BRIEF_GENERATION_BUDGET_MS, () => controller.abort())
-        } catch (error) {
-          const failureCode = turnFailureCode(error)
-          const detail = error instanceof Error && error.message ? error.message : undefined
-          if (activeStage) {
-            recorder.end(activeStage, 'failed', { failureCode, ...(detail ? { failureDetail: detail } : {}) })
-            failedStage = activeStage
-            activeStage = undefined
-          } else if (!failedStage) {
-            recorder.begin('writing')
-            recorder.end('writing', 'failed', { failureCode, ...(detail ? { failureDetail: detail } : {}) })
-            failedStage = 'writing'
-          }
-          turn = {
-            state: 'failed',
-            failureCode,
-            ...(detail ? { failureDetail: detail } : {}),
-            sessionId: sessionId ?? 'unknown',
-            toolInvocations: []
-          }
-          // The answer is no longer awaited, but the runtime session must stop. The port only abandons
-          // a link that is still running, so a turn that finished at the deadline keeps its state.
-          if (sessionId) await deps.agentRunner.finish(sessionId, 'abandoned').catch(() => undefined)
+        // The fact layer is publishable on its own: the reader gets today's numbers and a stated
+        // "this edition has no interpretation", which is a different thing from "no brief today".
+        // The one thing that must not happen is a silent success, so the provenance records the code.
+        if (!failedStage) {
+          recorder.begin('writing')
+          recorder.end('writing', 'failed', {
+            failureCode: turn.failureCode,
+            ...(turn.failureDetail ? { failureDetail: turn.failureDetail } : {})
+          })
+          failedStage = 'writing'
         }
-        if (turn.dshTrace !== undefined) dshTrace = turn.dshTrace
-        if (turn.state === 'accepted' && turn.dshTrace !== undefined) {
-          // 成功也要能追到哪一轮：把身份并进这份版次的 provenance（publish 据此写 attempts.trace_json）。
-          const trace = turn.document.provenance.generationTrace
-          if (trace !== undefined) {
-            turn = { ...turn, document: { ...turn.document, provenance: { ...turn.document.provenance, generationTrace: { ...trace, dsh: turn.dshTrace } } } }
-          }
-        }
-        if (turn.state === 'accepted') {
-          document = model?.state === 'agent' && model.providerId && model.modelId ? withEditorialModel(turn.document, model) : turn.document
-        } else {
-          // The fact layer is publishable on its own: the reader gets today's numbers and a stated
-          // "this edition has no interpretation", which is a different thing from "no brief today".
-          // The one thing that must not happen is a silent success, so the provenance records the code.
-          if (!failedStage) {
-            recorder.begin('writing')
-            recorder.end('writing', 'failed', {
-              failureCode: turn.failureCode,
-              ...(turn.failureDetail ? { failureDetail: turn.failureDetail } : {})
-            })
-            failedStage = 'writing'
-          }
-          document = markEditorialFailure(document, turn.failureCode, turn.failureDetail, turn.sessionId)
-        }
+        document = markEditorialFailure(document, turn.failureCode, turn.failureDetail, turn.sessionId)
       }
     } else if (!editorialEnabled) {
       // AI off is the fact-layer edition too: published, with the reason in the provenance.

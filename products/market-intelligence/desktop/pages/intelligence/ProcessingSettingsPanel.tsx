@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 
-import { resolveConfiguredModel } from '@platform/ai/model-defaults/configuredDefaultModel'
 import type { SafeModelProvider } from '@platform/ai/providers/modelProviderTypes'
 import { IconButton } from '@platform/ui/components/icon-button'
 import { InlineNotice } from '@platform/ui/components/inline-notice'

@@ -6,12 +6,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ConfirmProvider, useConfirm } from '@platform/ui/components/confirm'
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 
-import { openModelSettings, openWebSearchSettings } from '../../shared/navigation/productShellNavigation'
+import { openWebSearchSettings } from '../../shared/navigation/productShellNavigation'
 import { ConfigSettingsDrawer } from '../../settings/config-drawer/ConfigSettingsDrawer'
 import { DailyBriefingSettingsPanel, type BriefingSection, type BriefingScreenState } from './DailyBriefingSettingsPanel'
 
 vi.mock('../../shared/navigation/productShellNavigation', () => ({
-  openModelSettings: vi.fn(),
   openWebSearchSettings: vi.fn()
 }))
 
@@ -40,13 +39,12 @@ type BridgeOptions = Readonly<{
 }>
 
 const aiView = {
-  settings: { editorialEnabled: true, providerId: '', modelId: '', webSearchEnabled: false },
+  settings: { editorialEnabled: true, webSearchEnabled: false },
   language: {
     settings: { primary: 'follow-ui', additional: [] },
     plan: { locales: ['zh-CN'], primary: { requested: 'zh-CN', used: 'zh-CN' }, writeCount: 1 }
   },
-  webSearchSupported: true,
-  resolved: { state: 'disabled' }
+  webSearchSupported: true
 }
 
 function stubBridge(options: BridgeOptions = {}): void {
@@ -87,8 +85,6 @@ function stubBridge(options: BridgeOptions = {}): void {
         })))
   vi.stubGlobal('platform', {
     products: { invoke },
-    modelProviders: { list: vi.fn(async () => []) },
-    settings: { get: vi.fn(async () => ({ modelDefaults: { agentModelId: '' } })) },
     ...(listSchedules === undefined ? {} : { jobs: { listSchedules } })
   })
 }
@@ -236,17 +232,9 @@ describe('the briefing settings screen’s two sections', () => {
 
   it('puts each platform jump at the end of the row it explains, and nowhere else', async () => {
     const { host } = await mount({ webSearchSupported: false })
-    expect(host.querySelectorAll('[data-global-link]')).toHaveLength(2)
+    expect(host.querySelectorAll('[data-global-link]')).toHaveLength(1)
     const jump = (link: string): HTMLElement | null | undefined =>
       host.querySelector<HTMLElement>(`[data-global-link="${link}"]`)
-
-    // 模型服务 → 「模型」那一行，行尾最右
-    const modelJump = jump('model-service')
-    const modelRow = modelJump?.closest<HTMLElement>('.config-drawer__row')
-    expect(modelRow?.querySelector('.config-drawer__label')?.textContent).toContain('模型')
-    // 控件列撑满行内剩余宽度，跳转是这一列的最后一项（行尾最右）。
-    expect(modelRow?.querySelector('.config-drawer__control')?.lastElementChild).toBe(modelJump)
-    expect(modelJump?.textContent).toBe('去模型服务')
 
     // 搜索供应商 → 「补查方式」那一行，行尾最右
     const searchJump = jump('web-search')
@@ -264,13 +252,6 @@ describe('the briefing settings screen’s two sections', () => {
     const trigger = (fragment: string): HTMLButtonElement | undefined =>
       [...host.querySelectorAll<HTMLButtonElement>('button[aria-label]')]
         .find((button) => (button.getAttribute('aria-label') ?? '').includes(fragment))
-
-    // 模型那一行的 ⓘ 说明「模型在平台设置里改」。
-    const modelInfo = trigger('模型服务属于平台设置')
-    expect(modelInfo).not.toBeUndefined()
-    await act(async () => modelInfo!.click())
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
-    expect(visiblePopoverText()).toContain('模型服务属于平台设置')
 
     // 补查方式那一行的 ⓘ 说明「搜索供应商在平台设置里改」。
     const providerInfo = trigger('网页搜索供应商属于平台设置')
@@ -375,9 +356,7 @@ describe('the period list’s criteria, moved from the retired block', () => {
       return undefined
     })
     vi.stubGlobal('platform', {
-      products: { invoke },
-      modelProviders: { list: vi.fn(async () => []) },
-      settings: { get: vi.fn(async () => ({ modelDefaults: { agentModelId: '' } })) }
+      products: { invoke }
     })
     return { invoke, calls }
   }

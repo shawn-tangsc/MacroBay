@@ -340,8 +340,7 @@ export function getIntelligenceModule(
       store: createDailyBriefingAiSettingsStore(
         createDailyBriefingAiSettingsJsonStorage(join(dataDir, 'daily-briefing-settings.json')),
         () => new Date().toISOString()
-      ),
-      ...(hooks?.getProviderState ? { getProviderState: hooks.getProviderState } : {})
+      )
     })
     // Periods are the runtime's schedule (§11.6b): the old settings file is still read by the
     // settings surface, but it no longer decides when an edition runs.
@@ -514,7 +513,6 @@ export function getIntelligenceModule(
       store: dailyBriefingStore,
       ...briefingNotificationPorts(hooks), ...(briefingRenderPoster === undefined ? {} : { renderPoster: briefingRenderPoster }),
       ...(dailyBriefAgentRunner ? { agentRunner: dailyBriefAgentRunner } : {}),
-      agentModel: () => dailyBriefingAiSettings.ensureAgentModel(),
       editorialEnabled: async () => (await dailyBriefingAiSettings.getView()).settings.editorialEnabled,
       readiness: createDailyBriefReadinessFor(publicQueryService, hooks?.log ? { log: hooks.log } : {}),
       marketBackfill: currentBriefMarketBackfill,

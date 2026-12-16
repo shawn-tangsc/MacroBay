@@ -2,16 +2,12 @@ import { copyFile, readFile } from 'node:fs/promises'
 
 import { writeJsonFileAtomically } from '@platform/storage/jsonFileStorage'
 
-import {
-  hasHalfBoundDailyBriefingModel,
-  normalizeDailyBriefingAiSettings,
-  type DailyBriefingAiSettings
-} from '../schema/dailyBriefingAiSettings'
+import { normalizeDailyBriefingAiSettings, type DailyBriefingAiSettings } from '../schema/dailyBriefingAiSettings'
 
 /**
  * What the file said. `absent` and `unreadable` are different facts: the reader who never
  * configured anything may start from defaults and save, while a file we could not read must not
- * be replaced by defaults (that silently erases the model binding and the editorial switch).
+ * be replaced by defaults (that silently erases the reader's preferences).
  */
 export type DailyBriefingAiSettingsRead =
   | Readonly<{ state: 'absent' }>
@@ -95,11 +91,10 @@ export function createDailyBriefingAiSettingsStore(
       return normalizeDailyBriefingAiSettings(read.state === 'available' ? read.settings : undefined, now())
     },
     async save(settings) {
-      // 读失败就拒绝这一次保存：拿默认值写回去等于把读者的模型绑定与写作档位整份抹掉。
+      // 读失败就拒绝这一次保存：拿默认值写回去等于把读者的设置整份抹掉。
       const read = await storage.read()
       if (read.state === 'unreadable') throw new Error('daily-briefing-ai-settings-unreadable')
       const normalized = normalizeDailyBriefingAiSettings(settings, now())
-      if (hasHalfBoundDailyBriefingModel(normalized)) throw new Error('daily-briefing-model-half-bound')
       await storage.write(normalized)
       return normalized
     }

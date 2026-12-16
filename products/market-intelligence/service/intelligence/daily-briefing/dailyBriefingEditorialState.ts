@@ -12,30 +12,6 @@ import {
  * 先读另一半。
  */
 
-/**
- * The model the agent session actually ran. `editorialMeta` is what a reader (and the history
- * rail) can audit, so it names the concrete `providerId:modelId` rather than "agent-session", and
- * carries the fallback reason when the stored custom choice was not callable.
- */
-export function withEditorialModel(
-  document: DailyBriefingDocument,
-  model: Readonly<{ providerId: string; modelId: string; source: 'default' | 'custom'; fallback?: 'custom-unavailable' }>
-): DailyBriefingDocument {
-  const meta = document.provenance.editorialMeta
-  return Object.freeze({
-    ...document,
-    provenance: Object.freeze({
-      ...document.provenance,
-      editorialMeta: Object.freeze({
-        promptVersion: meta?.promptVersion ?? 'daily-briefing.agent.v2',
-        model: `${model.providerId}:${model.modelId}`,
-        source: model.source,
-        ...(model.fallback ? { fallback: model.fallback } : {})
-      })
-    })
-  })
-}
-
 export function markEditorialFailure(
   document: DailyBriefingDocument,
   failureCode: string,

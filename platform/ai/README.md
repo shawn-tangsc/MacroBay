@@ -13,18 +13,17 @@
 | `conversation-lane/` | 同一会话的工作串行（车道）：以会话键为车道、一次完整工作为占用单位做 FIFO 互斥，避免同一 DSH 会话里两件工作的问答交错；跨会话互不阻塞。纯内存态，不调度、不持久化、不含业务语义 |
 | `invocation/` | 一次模型调用的编排：选模型、组请求、解析结构化输出、请求预算 |
 | `model-compatibility/` | 模型兼容判断与供应商运行时检查类型 |
-| `model-defaults/` | 配置里 `providerId:modelId` 引用的解析校验（平台已不再有默认助手/智能体/快速/翻译/绘画模型槽位）：校验供应商启用/就绪、模型存在、调用方给的兼容判据，失败给具名原因；只服务产品里显式选定的模型 |
 | `product-tools/` | 产品工具注册表与装配契约：注册、校验 schema/哈希/运行时名称 |
 | `providers/` | 模型供应商：预设、协议适配、模型目录与能力、连接检查、图像端点、配置落库 |
 | `web-search/` | 联网搜索与抓网页：供应商抽象（driver）、URL 安全、黑名单、截断、给助手的 `web_search` / `web_fetch` 工具 |
 
-`agent/` 的下级说明在 `docs-private/02-architecture/directory-structure/子目录/platform/ai/`（`agent.md` 等 9 份，索引 `ai/README.md`）。
+`agent/` 的下级说明在 `docs-private/02-architecture/directory-structure/子目录/platform/ai/`（`agent.md` 等 8 份，索引 `ai/README.md`）。
 
 ## 能放 / 不能放
 
 | 能放 | 不能放 |
 | --- | --- |
-| 模型供应商适配与预设、一次调用编排、默认模型解析、会话串行、兼容判断、联网搜索、产品工具注册表 | 具体产品的提示词、角色、技能、工具（在 `products/<product-id>`） |
+| 模型供应商适配与预设、一次调用编排、会话串行、兼容判断、联网搜索、产品工具注册表 | 具体产品的提示词、角色、技能、工具（在 `products/<product-id>`） |
 | 平台通用角色（小道童、祖师爷及 skill）与框架提供方（每个框架一个目录） | 产品身份、界面文案、领域规则 |
 | 框架无关能力门面（产品与壳只经它取用） | 旧本地 agent / 侧边助手运行时（已退役删除） |
 

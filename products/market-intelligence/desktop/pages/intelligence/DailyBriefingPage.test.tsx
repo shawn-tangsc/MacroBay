@@ -17,10 +17,9 @@ const englishText = productText['en-US'].pages.intelligence.portal.dashboard.dai
 
 /** Both settings blocks read the same view; the drawer is what shows them side by side. */
 const settingsView: DailyBriefingSettingsView = {
-  settings: { editorialEnabled: true, providerId: '', modelId: '', webSearchEnabled: true },
+  settings: { editorialEnabled: true, webSearchEnabled: true },
   language: { settings: { primary: 'follow-ui', additional: [] }, plan: { locales: ['zh-CN'], primary: { requested: 'zh-CN', used: 'zh-CN' }, writeCount: 1 } },
-  webSearchSupported: false,
-  resolved: { state: 'agent', providerId: 'p', modelId: 'm', source: 'default' }
+  webSearchSupported: false
 }
 
 const briefingDocument = (date = '2026-10-30', lede = 'CPI 超预期 · Ripple 获批'): DailyBriefingDocument => ({
@@ -2612,10 +2611,9 @@ describe('language fallback on the brief page', () => {
   const fallbackSentence = text.settings.periods.languageUnsupported.replace('{language}', 'ja-JP')
 
   const fallbackView = {
-    settings: { editorialEnabled: true, providerId: '', modelId: '', webSearchEnabled: false },
+    settings: { editorialEnabled: true, webSearchEnabled: false },
       language: { settings: { primary: 'follow-ui', additional: [] }, plan: { locales: ['en-US'], primary: { requested: 'ja-JP', used: 'en-US', fallbackReason: 'ui-language-unsupported' }, writeCount: 1 } },
-    webSearchSupported: false,
-    resolved: { state: 'agent', providerId: 'p', modelId: 'm', source: 'default' }
+    webSearchSupported: false
   }
 
   it('shows the reason as a visible status line, not behind a help trigger or a hidden container', async () => {

@@ -2,7 +2,6 @@ import { Button, Switch } from 'antd'
 import { CircleHelp, RefreshCw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
-import { parseConfiguredModelRef, type ConfiguredModelRef } from '@platform/ai/model-defaults/configuredDefaultModel'
 import type { JobScheduleView } from '@platform/jobs'
 import { useConfirm } from '@platform/ui/components/confirm'
 import { IconButton } from '@platform/ui/components/icon-button'
@@ -12,16 +11,13 @@ import { Popover } from '@platform/ui/components/popover'
 import { SettingsRow } from '@platform/ui/components/settings-row'
 import { SettingsSection } from '@platform/ui/components/settings-section'
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
-import { platformText } from '@renderer/i18n/platformText'
-import { ModelPicker } from '@renderer/shell/components/ModelPicker/ModelPicker'
-import type { ModelPickerCandidate, ModelPickerConstraints } from '@renderer/shell/components/ModelPicker/modelPickerOptions'
 
 import type { BriefingPeriod, BriefingPeriodDraft } from '../../../contracts/dailyBriefingPeriod'
 import { dailyBriefingClient } from '../../shared/ipc/dailyBriefingClient'
 import { dailyBriefingPeriodClient } from '../../shared/ipc/dailyBriefingPeriodClient'
 import { productText } from '../../shared/i18n/productText'
 import { useProductTextKey } from '../../shared/i18n/productTextKey'
-import { openModelSettings, openWebSearchSettings } from '../../shared/navigation/productShellNavigation'
+import { openWebSearchSettings } from '../../shared/navigation/productShellNavigation'
 import { BriefingPeriodDialog } from './BriefingPeriodDialog'
 import { BriefingPeriodList } from './BriefingPeriodList'
 import './briefingSettingsScreen.css'
@@ -30,7 +26,6 @@ import { useDailyBriefingAiSettings } from './useDailyBriefingAiSettings'
 /** 一期一条排期：定义 id = 产品基 id + 期 id；按 productId 与前缀两重认。 */
 const BRIEFING_JOB_PREFIX = 'market-intelligence.dailyBriefing.'
 const BRIEFING_PRODUCT_ID = 'market-intelligence'
-const AI_MODEL_CONSTRAINTS: ModelPickerConstraints = { requireCapabilities: ['chat'] }
 
 const EDIT_KEY = 'pages.intelligence.portal.dashboard.dailyBriefing.settings.periods.editRow'
 const DELETE_KEY = 'pages.intelligence.portal.dashboard.dailyBriefing.settings.periods.deleteRow'
@@ -45,7 +40,6 @@ const WEB_SEARCH_BOTH_KEY = 'pages.intelligence.portal.dashboard.dailyBriefing.a
 const EMPTY_HINT_KEY = 'pages.intelligence.portal.dashboard.dailyBriefing.settings.periods.emptyHint'
 const GENERATION_NOTE_KEY = 'pages.intelligence.portal.dashboard.dailyBriefing.generationSettings.note'
 const GENERATION_NOTE_LABEL_KEY = 'pages.intelligence.portal.dashboard.dailyBriefing.generationSettings.noteLabel'
-const MODEL_SERVICE_NOTE_KEY = 'pages.intelligence.portal.dashboard.dailyBriefing.aiSettings.modelServiceNote'
 
 /** 宿主把屏上报的四样交给抽屉的底部保存栏（壳不读数据、不知道保存的是什么）。 */
 export type BriefingScreenState = Readonly<{
@@ -71,10 +65,10 @@ type ScheduleRead =
  * `platform.jobs.listSchedules()` 的投影按期比对，不从启用开关推断、不拿「有期」当代理。
  */
 /**
- * 屏内定位（`focus.briefing.section`）。四个值都能落地：前两个是区块，后两个是 AI 区块里的
- * 那两行（模型、联网搜索）——入口说「去改模型」时该落到那一行，不是落到区块顶。
+ * 屏内定位（`focus.briefing.section`）。三个值都能落地：前两个是区块，最后一个是 AI 区块里
+ * 「补查方式」那一行——入口说「去改联网搜索」时该落到那一行，不是落到区块顶。
  */
-export type BriefingSection = 'generation' | 'ai' | 'model' | 'webSearch'
+export type BriefingSection = 'generation' | 'ai' | 'webSearch'
 
 export function DailyBriefingSettingsPanel({ onState, initialSection }: Readonly<{
   /** 把「有没有改动 / 保存中 / 失败句 / 保存动作」报给抽屉壳。 */
@@ -213,12 +207,6 @@ export function DailyBriefingSettingsPanel({ onState, initialSection }: Readonly
   const scheduleValue = scheduleUnknown
     ? copy.autoUnknown
     : schedule.registered ? copy.autoRegistered : copy.autoNotRegistered
-
-  const modelCandidates: ModelPickerCandidate[] = [...ai.candidates]
-  const followsDefault = ai.defaultModel !== null && ai.draft?.providerId === ai.defaultModel.providerId && ai.draft?.modelId === ai.defaultModel.modelId
-  const followLabel = ai.defaultModel === null
-    ? text.aiSettings.followDefault
-    : `${text.aiSettings.followDefault} · ${ai.defaultModel.providerName} / ${ai.defaultModel.modelName}`
 
   /*
     定位：锚点就在这一屏自己画的节点上（区块或区块里的那一行），所以定位也放在这一层。
@@ -412,52 +400,6 @@ export function DailyBriefingSettingsPanel({ onState, initialSection }: Readonly
                 </button>
               </SettingsRow>}
 
-              {ai.draft.editorialEnabled ? <SettingsRow
-                copyClassName="config-drawer__label"
-                headClassName="config-drawer__label-head"
-                controlWrapperClassName="config-drawer__control briefing-settings-row__control"
-                label={<>
-                  <strong>{text.aiSettings.model}</strong>
-                  {/* 这一项属于平台设置：说明进 ⓘ，跳转贴在同一行的行尾。 */}
-                  <Popover
-                    labelKey={MODEL_SERVICE_NOTE_KEY}
-                    resolveText={resolveText}
-                    trigger={(triggerProps) => <IconButton
-                      {...triggerProps}
-                      ariaLabelKey={MODEL_SERVICE_NOTE_KEY}
-                      icon={CircleHelp}
-                      resolveText={resolveText}
-                      size="sm"
-                      variant="plain"
-                    />}
-                  />
-                </>}
-                rowAttributes={{ 'data-briefing-section': 'model' }}
-                rowClassName="config-drawer__row">
-                <ModelPicker
-                  allowClear
-                  constraints={AI_MODEL_CONSTRAINTS}
-                  labels={platformText[language].models}
-                  models={modelCandidates}
-                  onChange={(value: string | null) => {
-                    const ref: ConfiguredModelRef | null = parseConfiguredModelRef(value)
-                    ai.update({ providerId: ref?.providerId ?? '', modelId: ref?.modelId ?? '' })
-                  }}
-                  onClear={() => ai.update({ providerId: '', modelId: '' })}
-                  pickerId="drawer-briefing-settings"
-                  placeholder={followsDefault ? followLabel : text.aiSettings.followDefault}
-                  placement="bottomRight"
-                  providers={[...ai.providers]}
-                  value={ai.draft.providerId && ai.draft.modelId && !followsDefault ? `${ai.draft.providerId}:${ai.draft.modelId}` : null}
-                />
-                <button
-                  className="config-drawer__row-action briefing-settings-jump"
-                  data-global-link="model-service"
-                  onClick={openModelSettings}
-                  type="button">
-                  {text.aiSettings.goModelService}
-                </button>
-              </SettingsRow> : null}
             </>}
     </SettingsSection>
     </div>

@@ -17,8 +17,6 @@ async function directory(): Promise<string> {
 
 const settings = Object.freeze({
   editorialEnabled: true,
-  providerId: 'provider-1',
-  modelId: 'model-1',
   webSearchEnabled: false,
   updatedAt: NOW
 })
@@ -52,7 +50,7 @@ it('still saves when the file was never written', async () => {
   const saved = await store.save(settings)
 
   expect(saved).toEqual(settings)
-  expect(JSON.parse(await readFile(file, 'utf8'))).toMatchObject({ providerId: 'provider-1', modelId: 'model-1' })
+  expect(JSON.parse(await readFile(file, 'utf8'))).toMatchObject({ editorialEnabled: true, webSearchEnabled: false })
 })
 
 it('fails closed when the corrupt copy itself cannot be kept', async () => {

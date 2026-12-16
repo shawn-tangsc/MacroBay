@@ -657,8 +657,6 @@ export type PlatformText = {
     webSearchFailed: string
     openSource: string
     newAssistantName: (count: number) => string
-    /** 助手没绑定模型时，选择器显示的「跟随默认：<模型>」。 */
-    followDefaultModel: (model: string) => string
     clearMentionedModels: string
     mentionedModelSelection: (count: number) => string
     inputbarTools: Record<
@@ -2243,7 +2241,6 @@ export const platformText: Record<AppLanguage, PlatformText> = {
       webSearchFailed: '搜索失败',
       openSource: '打开来源',
       newAssistantName: (count) => `助手 ${count}`,
-      followDefaultModel: (model) => `跟随默认：${model}`,
       clearMentionedModels: '清除选择',
       mentionedModelSelection: (count) => `已选择 ${count} 个模型`,
       inputbarTools: {
@@ -3742,7 +3739,6 @@ export const platformText: Record<AppLanguage, PlatformText> = {
       webSearchFailed: 'Search failed',
       openSource: 'Open source',
       newAssistantName: (count) => `Assistant ${count}`,
-      followDefaultModel: (model) => `Following default: ${model}`,
       clearMentionedModels: 'Clear selection',
       mentionedModelSelection: (count) => `${count} model${count === 1 ? '' : 's'} selected`,
       inputbarTools: {

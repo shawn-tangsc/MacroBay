@@ -98,22 +98,19 @@ describe('daily briefing client', () => {
     expect((await dailyBriefingClient.getToday({ locale: 'zh-CN', timeZone: 'UTC' })).state).toBe('unavailable')
   })
 
-  it('reads and saves the settings view without trusting a malformed resolved state', async () => {
+  it('reads and saves the settings view and rejects a malformed AI block', async () => {
     stubInvoke((method, payload) => {
       if (method === 'intelligence.dailyBriefing.getSettings') {
         return {
-          settings: { editorialEnabled: true, providerId: '', modelId: '', webSearchEnabled: false },
-          generation: { periods: [{ id: 'default', generationTime: '08:00', generationTimeZone: null, generationTimeZoneInvalid: null, windowHours: 24, cronExpression: '0 8 * * *' }] },
+          settings: { editorialEnabled: true, webSearchEnabled: false },
           language: { settings: { primary: 'follow-ui', additional: [] }, plan: { locales: ['zh-CN'], primary: { requested: 'zh-CN', used: 'zh-CN' }, writeCount: 1 } },
-          webSearchSupported: false,
-          resolved: { state: 'agent', providerId: 'p', modelId: 'm', source: 'default' }
+          webSearchSupported: false
         }
       }
       return {
-        settings: { editorialEnabled: false, providerId: '', modelId: '', webSearchEnabled: false },
+        settings: { editorialEnabled: false, webSearchEnabled: false },
         language: { settings: { primary: 'follow-ui', additional: ['en-US'] }, plan: { locales: ['zh-CN', 'en-US'], primary: { requested: 'zh-CN', used: 'zh-CN' }, writeCount: 2 } },
         webSearchSupported: true,
-        resolved: { state: 'disabled' },
         patch: payload
       }
     })
@@ -126,21 +123,25 @@ describe('daily briefing client', () => {
     const saved = await dailyBriefingClient.saveSettings({ webSearchEnabled: false })
     expect(saved.state).toBe('available')
     if (saved.state === 'available') {
-      expect(saved.view.resolved).toEqual({ state: 'disabled' })
+      expect(saved.view.settings.editorialEnabled).toBe(false)
       expect(saved.view.language.plan.writeCount).toBe(2)
     }
 
-    stubInvoke(() => ({ settings: { editorialEnabled: true, providerId: '', modelId: '', webSearchEnabled: false }, resolved: { state: 'agent' } }))
+    // 旧版本写下的 providerId/modelId 不再是 AI 块的一部分：多出来的键整块拒收。
+    stubInvoke(() => ({
+      settings: { editorialEnabled: true, providerId: '', modelId: '', webSearchEnabled: false },
+      language: { settings: { primary: 'follow-ui', additional: [] }, plan: { locales: ['zh-CN'], primary: { requested: 'zh-CN', used: 'zh-CN' }, writeCount: 1 } },
+      webSearchSupported: false
+    }))
     expect(await dailyBriefingClient.getSettings()).toEqual({
       state: 'unavailable', failureCode: 'daily-briefing-settings-invalid'
     })
   })
 
-  it('requires the generation block to be well formed', async () => {
+  it('requires the settings block to be well formed', async () => {
     stubInvoke(() => ({
-      settings: { editorialEnabled: true, providerId: '', modelId: '', webSearchEnabled: false },
-      generation: { generationTime: '08:00', windowHours: '24' },
-      resolved: { state: 'disabled' }
+      settings: { editorialEnabled: true, webSearchEnabled: false },
+      language: { generationTime: '08:00', windowHours: '24' }
     }))
     expect(await dailyBriefingClient.getSettings()).toEqual({
       state: 'unavailable', failureCode: 'daily-briefing-settings-invalid'
