@@ -9,6 +9,8 @@
 
 import type { AgentWindowPlacement } from '../../../settings/schema/appSettings'
 import {
+  AGENT_WINDOW_MIN_HEIGHT,
+  AGENT_WINDOW_MIN_WIDTH,
   AGENT_WINDOW_SAVE_DEBOUNCE_MS,
   resolveAgentWindowPlacement,
   type AgentWindowBounds,
@@ -54,7 +56,8 @@ export type AgentWindowControllerDeps = Readonly<{
     partition: string
     isAllowedUrl: (url: string) => boolean
     bounds?: Partial<AgentWindowBounds> & Pick<AgentWindowBounds, 'width' | 'height'>
-    maximized?: boolean
+    minWidth: number
+    minHeight: number
   }>) => AgentWindowLike
   getTitle: () => string
   getPartition: () => string
@@ -152,7 +155,12 @@ export function createAgentWindowController(deps: AgentWindowControllerDeps): Ag
     placementTimer = setTimeout(flushPlacement, AGENT_WINDOW_SAVE_DEBOUNCE_MS)
   }
 
-  const resolvePlacement = async (): Promise<{ bounds?: AgentWindowBounds; maximized: boolean }> => {
+  const resolvePlacement = async (): Promise<{
+    bounds?: AgentWindowBounds
+    maximized: boolean
+    minWidth: number
+    minHeight: number
+  }> => {
     let saved: AgentWindowPlacement | null = null
     try {
       saved = (await deps.loadPlacement?.()) ?? null
@@ -162,12 +170,21 @@ export function createAgentWindowController(deps: AgentWindowControllerDeps): Ag
     const areas = deps.workAreas?.()
     if (areas !== undefined) {
       const resolved = resolveAgentWindowPlacement(saved, areas.workAreas, areas.primary)
-      return { bounds: resolved.bounds, maximized: resolved.maximized }
+      return {
+        bounds: resolved.bounds,
+        maximized: resolved.maximized,
+        minWidth: resolved.minWidth,
+        minHeight: resolved.minHeight
+      }
     }
-    if (saved === null) return { maximized: false }
+    if (saved === null) {
+      return { maximized: false, minWidth: AGENT_WINDOW_MIN_WIDTH, minHeight: AGENT_WINDOW_MIN_HEIGHT }
+    }
     return {
       bounds: { x: saved.x, y: saved.y, width: saved.width, height: saved.height },
-      maximized: saved.maximized
+      maximized: saved.maximized,
+      minWidth: AGENT_WINDOW_MIN_WIDTH,
+      minHeight: AGENT_WINDOW_MIN_HEIGHT
     }
   }
 
@@ -190,6 +207,7 @@ export function createAgentWindowController(deps: AgentWindowControllerDeps): Ag
     const current = window
     window = null
     if (current !== null && !current.isDestroyed()) {
+      // 注：写盘是 fire-and-forget；关窗后立刻退出应用可能丢失最后一次位置（已知限制，不阻塞退出）。
       if (placementWindow === current) flushPlacement()
       current.destroy()
     }
@@ -215,8 +233,9 @@ export function createAgentWindowController(deps: AgentWindowControllerDeps): Ag
       title: deps.getTitle(),
       partition: deps.getPartition(),
       isAllowedUrl,
-      ...(placement.bounds === undefined ? {} : { bounds: placement.bounds }),
-      maximized: placement.maximized
+      minWidth: placement.minWidth,
+      minHeight: placement.minHeight,
+      ...(placement.bounds === undefined ? {} : { bounds: placement.bounds })
     })
     window = win
     win.on('closed', () => {

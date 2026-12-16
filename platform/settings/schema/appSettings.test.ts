@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   createDefaultAppSettings,
+  normalizeAgentWindowSettings,
   fallbackTimeZone,
   isTimeZoneSetting,
   normalizeAppSettings,
@@ -73,5 +74,22 @@ describe('agent window placement settings', () => {
         placement: null
       })
     }
+  })
+
+  it('keeps other fields of the same settings group when placement is normalized', () => {
+    const current = {
+      placement: null,
+      futureField: { keep: true }
+    } as unknown as Parameters<typeof normalizeAgentWindowSettings>[1]
+    expect(
+      normalizeAgentWindowSettings(
+        { placement: { x: 1, y: 2, width: 1000, height: 700, maximized: false } },
+        current
+      )
+    ).toMatchObject({ futureField: { keep: true } })
+    expect(normalizeAgentWindowSettings({ placement: 'broken' }, current)).toMatchObject({
+      futureField: { keep: true },
+      placement: null
+    })
   })
 })

@@ -163,10 +163,20 @@ describe('agentWindowController 位置尺寸记忆', () => {
     })
     await f.controller.open()
     expect(f.createdInputs[0]!.bounds).toEqual({ x: 440, y: 200, width: 1000, height: 700 })
-    expect(f.createdInputs[0]!.maximized).toBe(true)
+    expect(f.createdInputs[0]!.minWidth).toBe(900)
+    expect(f.createdInputs[0]!.minHeight).toBe(600)
     f.windows[0]!.emitOnce('ready-to-show')
     expect(f.windows[0]!.maximizeCalls).toBe(1)
     expect(f.windows[0]!.showCalls).toBe(1)
+  })
+
+  it('小屏工作区：工厂最小尺寸与夹取结论用同一份（700×500 工作区不受 900 最小宽卡住）', async () => {
+    const tiny = { x: 0, y: 0, width: 700, height: 500 }
+    const f = setup({ workAreas: { workAreas: [tiny], primary: tiny } })
+    await f.controller.open()
+    expect(f.createdInputs[0]!.bounds).toEqual({ x: 0, y: 0, width: 700, height: 500 })
+    expect(f.createdInputs[0]!.minWidth).toBe(700)
+    expect(f.createdInputs[0]!.minHeight).toBe(500)
   })
 
   it('move/resize 去抖 500ms 写回；关窗前没落盘的立即写回（最大化时用普通尺寸）', async () => {

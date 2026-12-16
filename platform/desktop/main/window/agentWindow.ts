@@ -18,8 +18,9 @@ export type AgentWindowCreateInput = Readonly<{
   openExternal?: (url: string) => void
   /** 上次的位置尺寸（缺省用默认尺寸）；x/y 缺省时由系统摆放。 */
   bounds?: Partial<AgentWindowBounds> & Pick<AgentWindowBounds, 'width' | 'height'>
-  /** 上次关闭时是最大化：窗口就绪后再最大化。 */
-  maximized?: boolean
+  /** 最小尺寸（缺省 900×600）：小屏时控制器按该屏工作区收紧，工厂与夹取用同一份数字。 */
+  minWidth?: number
+  minHeight?: number
 }>
 
 export type AgentWindowNavigationContents = Readonly<{
@@ -69,8 +70,8 @@ export function createAgentWindow(input: AgentWindowCreateInput): BrowserWindow 
     height: Math.round(input.bounds?.height ?? AGENT_WINDOW_DEFAULT_HEIGHT),
     ...(input.bounds?.x === undefined ? {} : { x: Math.round(input.bounds.x) }),
     ...(input.bounds?.y === undefined ? {} : { y: Math.round(input.bounds.y) }),
-    minWidth: AGENT_WINDOW_MIN_WIDTH,
-    minHeight: AGENT_WINDOW_MIN_HEIGHT,
+    minWidth: input.minWidth ?? AGENT_WINDOW_MIN_WIDTH,
+    minHeight: input.minHeight ?? AGENT_WINDOW_MIN_HEIGHT,
     backgroundColor: resolveWindowBackgroundColor(nativeTheme.shouldUseDarkColors),
     title: input.title,
     autoHideMenuBar: true,

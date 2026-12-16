@@ -151,7 +151,8 @@ export function normalizeAgentWindowSettings(
   if (!value || typeof value !== 'object') return defaults
   const candidate = value as { placement?: unknown }
   const placement = candidate.placement
-  if (!placement || typeof placement !== 'object') return { placement: null }
+  // 始终以 defaults 回填其余字段：新增第二个字段后，一次位置保存不能把新字段抹回默认值。
+  if (!placement || typeof placement !== 'object') return { ...defaults, placement: null }
   const p = placement as Record<string, unknown>
   const finite = (v: unknown): number | null =>
     typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : null
@@ -160,9 +161,9 @@ export function normalizeAgentWindowSettings(
   const width = finite(p.width)
   const height = finite(p.height)
   if (x === null || y === null || width === null || height === null || width <= 0 || height <= 0) {
-    return { placement: null }
+    return { ...defaults, placement: null }
   }
-  return { placement: { x, y, width, height, maximized: p.maximized === true } }
+  return { ...defaults, placement: { x, y, width, height, maximized: p.maximized === true } }
 }
 
 export type AppSettings = {

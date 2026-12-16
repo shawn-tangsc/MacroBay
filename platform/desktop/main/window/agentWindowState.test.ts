@@ -9,7 +9,9 @@ describe('独立 Agent 窗口的位置尺寸恢复', () => {
     const resolved = resolveAgentWindowPlacement(null, [primary], primary)
     expect(resolved).toEqual({
       bounds: { x: 130, y: 44, width: 1180, height: 812 },
-      maximized: false
+      maximized: false,
+      minWidth: 900,
+      minHeight: 600
     })
   })
 
@@ -17,7 +19,9 @@ describe('独立 Agent 窗口的位置尺寸恢复', () => {
     const saved = { x: 200, y: 100, width: 1000, height: 700, maximized: false }
     expect(resolveAgentWindowPlacement(saved, [primary], primary)).toEqual({
       bounds: { x: 200, y: 100, width: 1000, height: 700 },
-      maximized: false
+      maximized: false,
+      minWidth: 900,
+      minHeight: 600
     })
   })
 
@@ -25,7 +29,9 @@ describe('独立 Agent 窗口的位置尺寸恢复', () => {
     const saved = { x: 1200, y: 500, width: 1000, height: 700, maximized: false }
     expect(resolveAgentWindowPlacement(saved, [primary], primary)).toEqual({
       bounds: { x: 440, y: 200, width: 1000, height: 700 },
-      maximized: false
+      maximized: false,
+      minWidth: 900,
+      minHeight: 600
     })
   })
 
@@ -33,7 +39,9 @@ describe('独立 Agent 窗口的位置尺寸恢复', () => {
     const saved = { x: 5000, y: 5000, width: 1000, height: 700, maximized: true }
     expect(resolveAgentWindowPlacement(saved, [primary], primary)).toEqual({
       bounds: { x: 220, y: 100, width: 1000, height: 700 },
-      maximized: true
+      maximized: true,
+      minWidth: 900,
+      minHeight: 600
     })
   })
 
@@ -42,7 +50,20 @@ describe('独立 Agent 窗口的位置尺寸恢复', () => {
     const saved = { x: 2000, y: 200, width: 1000, height: 700, maximized: false }
     expect(resolveAgentWindowPlacement(saved, [primary, secondary], primary)).toEqual({
       bounds: { x: 2000, y: 200, width: 1000, height: 700 },
-      maximized: false
+      maximized: false,
+      minWidth: 900,
+      minHeight: 600
+    })
+  })
+
+  it('副屏在主屏左侧（负坐标）时仍按那块屏的坐标夹取', () => {
+    const left = { x: -1920, y: 0, width: 1920, height: 1080 }
+    const saved = { x: -2200, y: 200, width: 1000, height: 700, maximized: false }
+    expect(resolveAgentWindowPlacement(saved, [primary, left], primary)).toEqual({
+      bounds: { x: -1920, y: 200, width: 1000, height: 700 },
+      maximized: false,
+      minWidth: 900,
+      minHeight: 600
     })
   })
 
@@ -63,18 +84,12 @@ describe('独立 Agent 窗口的位置尺寸恢复', () => {
 
   it('工作区比最小尺寸还小：不产生负坐标，尺寸收到工作区', () => {
     const tiny = { x: 10, y: 20, width: 700, height: 500 }
-    expect(resolveAgentWindowPlacement(null, [tiny], tiny).bounds).toEqual({
-      x: 10,
-      y: 20,
-      width: 700,
-      height: 500
-    })
+    const resolvedTiny = resolveAgentWindowPlacement(null, [tiny], tiny)
+    expect(resolvedTiny.bounds).toEqual({ x: 10, y: 20, width: 700, height: 500 })
+    expect({ minWidth: resolvedTiny.minWidth, minHeight: resolvedTiny.minHeight }).toEqual({ minWidth: 700, minHeight: 500 })
     const saved = { x: 9999, y: 9999, width: 1180, height: 812, maximized: false }
-    expect(resolveAgentWindowPlacement(saved, [tiny], tiny).bounds).toEqual({
-      x: 10,
-      y: 20,
-      width: 700,
-      height: 500
-    })
+    const resolvedSaved = resolveAgentWindowPlacement(saved, [tiny], tiny)
+    expect(resolvedSaved.bounds).toEqual({ x: 10, y: 20, width: 700, height: 500 })
+    expect({ minWidth: resolvedSaved.minWidth, minHeight: resolvedSaved.minHeight }).toEqual({ minWidth: 700, minHeight: 500 })
   })
 })

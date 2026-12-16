@@ -12,15 +12,24 @@ export type AgentWindowWorkArea = Readonly<{ x: number; y: number; width: number
 export type ResolvedAgentWindowPlacement = Readonly<{
   bounds: AgentWindowBounds
   maximized: boolean
+  /** 该屏允许的最小尺寸（小于默认最小尺寸时收到工作区，工厂的 minWidth/minHeight 必须用同一份）。 */
+  minWidth: number
+  minHeight: number
 }>
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max)
 }
 
+function minSizeOf(area: AgentWindowWorkArea): { minWidth: number; minHeight: number } {
+  return {
+    minWidth: Math.min(AGENT_WINDOW_MIN_WIDTH, Math.round(area.width)),
+    minHeight: Math.min(AGENT_WINDOW_MIN_HEIGHT, Math.round(area.height))
+  }
+}
+
 function fitSize(width: number, height: number, area: AgentWindowWorkArea): { width: number; height: number } {
-  const minWidth = Math.min(AGENT_WINDOW_MIN_WIDTH, Math.round(area.width))
-  const minHeight = Math.min(AGENT_WINDOW_MIN_HEIGHT, Math.round(area.height))
+  const { minWidth, minHeight } = minSizeOf(area)
   return {
     width: clamp(Math.round(width), minWidth, Math.max(minWidth, Math.round(area.width))),
     height: clamp(Math.round(height), minHeight, Math.max(minHeight, Math.round(area.height)))
@@ -56,7 +65,7 @@ export function resolveAgentWindowPlacement(
 ): ResolvedAgentWindowPlacement {
   if (saved === null) {
     const size = fitSize(AGENT_WINDOW_DEFAULT_WIDTH, AGENT_WINDOW_DEFAULT_HEIGHT, primary)
-    return { bounds: centered(primary, size.width, size.height), maximized: false }
+    return { bounds: centered(primary, size.width, size.height), maximized: false, ...minSizeOf(primary) }
   }
   const savedRect = { x: saved.x, y: saved.y, width: saved.width, height: saved.height }
   let target: AgentWindowWorkArea | null = null
@@ -70,7 +79,7 @@ export function resolveAgentWindowPlacement(
   }
   if (target === null) {
     const size = fitSize(saved.width, saved.height, primary)
-    return { bounds: centered(primary, size.width, size.height), maximized: saved.maximized }
+    return { bounds: centered(primary, size.width, size.height), maximized: saved.maximized, ...minSizeOf(primary) }
   }
   const size = fitSize(saved.width, saved.height, target)
   return {
@@ -80,6 +89,7 @@ export function resolveAgentWindowPlacement(
       width: size.width,
       height: size.height
     },
-    maximized: saved.maximized
+    maximized: saved.maximized,
+    ...minSizeOf(target)
   }
 }

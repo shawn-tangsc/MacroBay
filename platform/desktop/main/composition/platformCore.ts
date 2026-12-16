@@ -37,7 +37,10 @@ export async function loadAgentWindowPlacement(): Promise<AgentWindowPlacement |
   return settings.agentWindow.placement
 }
 
-/** 写独立 Agent 窗口的位置尺寸：失败只记日志，不影响窗口本身。 */
+/**
+ * 写独立 Agent 窗口的位置尺寸：失败只记日志，不影响窗口本身。
+ * 故意不调 notifyCommitted：位置不是设置语义变化，不该触发主题/代理等宿主同步。
+ */
 export function saveAgentWindowPlacement(placement: AgentWindowPlacement): void {
   if (settingsStoreRef === null) return
   void settingsStoreRef.update({ agentWindow: { placement } }).catch((error) => {
