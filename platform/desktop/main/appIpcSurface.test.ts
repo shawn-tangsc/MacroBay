@@ -76,8 +76,7 @@ const registerIpcHandlersCall = [
   '    productManifests,',
   '    productIpcRegistry,',
   '    jobRunQueryService,',
-  '    jobScheduleQueryService,',
-  '    refreshBuiltinSeedCopy',
+  '    jobScheduleQueryService',
   '  )'
 ].join('\n')
 

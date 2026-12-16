@@ -18,7 +18,7 @@ import { createWebSearchService } from '../../ai/web-search/runtime/WebSearchSer
 import { getPlatformFetch } from '../../network/platformFetch'
 import { installSocketTypeOfServiceGuard } from '../../network/socketTypeOfServiceGuard'
 import { mergeAgentStoreSeeds } from '../../ai/agent-platform/store/agentPersistentStore'
-import type { ModelDefinition, ModelProviderInput, ProviderState, SafeModelProvider } from '../../ai/providers/modelProviderTypes'
+import type { ModelDefinition, ModelProviderInput, ProviderState } from '../../ai/providers/modelProviderTypes'
 import { probeProviderProxyTarget, testModelProviderConnection } from '../../ai/providers/providerConnection'
 import { createInUseModelPatrolRuntime } from '../../ai/providers/inUseModelPatrolRuntime'
 import {
@@ -45,15 +45,12 @@ import { createProviderSqliteStorage } from '../../ai/providers/storage/provider
 import { createElectronSecretVault } from '../../secrets'
 import { resolveDefaultAgentId, summarizeProductManifests, type ProductManifest } from '../../product-manifest'
 import {
-  createPlatformAgentSeed,
-  localizeBuiltinSeedCopy,
-  mergeAgentSeeds, syncDesiredProductAgentNames,
-  type BuiltinSeedLanguageVariant
+  mergeAgentSeeds, syncDesiredProductAgentNames
 } from '../../ai/agent-platform/seeds'
 import type { ProductAgentSeedFactory } from '../../ai/agent-platform/seeds/mergeAgentSeeds'
 import type { ProductAgentToolHandlerRegistration } from '../../ai/product-tools/productAgentToolBootstrapContracts'
-import type { AppLanguage, AppSettingsPatch, ModelDefaultsSettings, NetworkSettings } from '../../settings/schema/appSettings'
-import { createDefaultAppSettings, supportedLanguages } from '../../settings/schema/appSettings'
+import type { AppSettingsPatch, ModelDefaultsSettings, NetworkSettings } from '../../settings/schema/appSettings'
+import { createDefaultAppSettings } from '../../settings/schema/appSettings'
 import { createSettingsStore, type SettingsCommittedListener } from '../../settings/store/settingsStore'
 import { applySessionProxySettings } from '../../network/applySessionProxySettings'
 import { assertProxySettingsPatchAccepted } from '../../network/proxySettingsGuard'
@@ -466,8 +463,7 @@ function registerIpcHandlers(
   productManifests: readonly ProductManifest[],
   productIpcRegistry: ReturnType<typeof createProductIpcRegistry>,
   jobRunQueryService: ReturnType<typeof createJobRunQueryService>,
-  jobScheduleQueryService: ReturnType<typeof createJobScheduleQueryService>,
-  refreshBuiltinSeedCopy: (language: AppLanguage) => Promise<void>
+  jobScheduleQueryService: ReturnType<typeof createJobScheduleQueryService>
 ): void {
   /**
    * PLAT-27：外部应用枚举/启动的唯一实现（平台已有，此前无人接线）。枚举来源是 OS 的协议处理器查询
@@ -494,11 +490,10 @@ function registerIpcHandlers(
     summarizeProducts: () => summarizeProductManifests(productManifests)
   })
 
-  // 设置读写两个 handler 搬到 ipc/settingsIpc.ts：端口按「设置存储 / 助手种子 / 时区 / 工作区通知」四个域给。
+  // 设置读写两个 handler 搬到 ipc/settingsIpc.ts：端口按「设置存储 / 时区 / 工作区通知」三个域给。
   // 设置与存储两片：端口与状态读法在 composition/settingsAndStorage.ts。
   composeSettingsIpc(ipcMain, {
     settings: settingsStore,
-    refreshBuiltinSeedCopy,
     refreshTimeZone: () => shellTimeZone.refresh(),
     getWorkspaceForNotify: () => getPanelWorkspaceForDisposal()
   })
@@ -603,32 +598,12 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
   const builtinSeedFactories = (options.productAgentSeedFactories ?? []).filter((factory) =>
     productManifests.some((manifest) => manifest.id === factory.productId)
   )
-  const buildBuiltinSeedVariants = (providers: SafeModelProvider[]): BuiltinSeedLanguageVariant[] =>
-    supportedLanguages.map((language) => ({
-      language,
-      seed: mergeAgentSeeds(
-        createPlatformAgentSeed(providers, { locale: language }),
-        ...builtinSeedFactories.map((factory) => factory.create(providers, { language }))
-      )
-    }))
-  const refreshBuiltinSeedCopy = async (language: AppLanguage): Promise<void> => {
-    const providers = await providerStore.list()
-    const currentState = await agentStore.getState()
-    const localizedState = localizeBuiltinSeedCopy(
-      currentState,
-      language,
-      buildBuiltinSeedVariants(providers)
-    )
-    if (localizedState === currentState) return
-    await replaceAgentState(localizedState)
-  }
   // 通知运行时的端口：jobRuntime 已就绪，平台 handlerId 视为已登记。
   registerIpcHandlers(
     productManifests,
     productIpcRegistry,
     jobRunQueryService,
-    jobScheduleQueryService,
-    refreshBuiltinSeedCopy
+    jobScheduleQueryService
   )
   registerPlatformRetentionJobs({
     jobRuntime,
@@ -819,7 +794,7 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
   // 已死批次的 pending，不会误收正在跑的回合（那时本进程还没派发过运行）。
   await replaceAgentState(
     reconcileStalePendingMessages(
-      localizeBuiltinSeedCopy(seededState, language, buildBuiltinSeedVariants(providers)),
+      seededState,
       { ownerBootId: processBootId }
     )
   )

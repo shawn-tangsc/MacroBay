@@ -54,7 +54,6 @@ function settingsPorts(overrides: Partial<SettingsCompositionPorts> = {}) {
   }
   const base: SettingsCompositionPorts = {
     settings,
-    refreshBuiltinSeedCopy: vi.fn(async () => undefined),
     refreshTimeZone: vi.fn(async () => 'UTC'),
     getWorkspaceForNotify: vi.fn(() => host)
   }
