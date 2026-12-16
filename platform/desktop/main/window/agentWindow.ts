@@ -54,6 +54,29 @@ export function wireAgentWindowNavigation(
   })
 }
 
+export type AgentWindowTitleContents = Readonly<{
+  on: (
+    event: 'page-title-updated',
+    listener: (event: { preventDefault: () => void }, title: string) => void
+  ) => unknown
+}>
+
+/**
+ * 窗口标题固定在平台给的标题上：DSH 页面自己的 HTML `<title>` 是 「DS Bot」，页面加载后会触发
+ * `page-title-updated` 覆盖 `BrowserWindow({ title })`（主仓其他窗口同样踩过）。阻止默认行为并
+ * 强制回我们的标题——标题由平台按当前语言决定，不由 DSH 页面决定。
+ */
+export function pinAgentWindowTitle(
+  contents: AgentWindowTitleContents,
+  title: string,
+  setTitle: (title: string) => void
+): void {
+  contents.on('page-title-updated', (event) => {
+    event.preventDefault()
+    setTitle(title)
+  })
+}
+
 /**
  * Agent 独立窗口的**唯一构造点**（方案 §3.1 安全四条）。
  *
@@ -88,6 +111,12 @@ export function createAgentWindow(input: AgentWindowCreateInput): BrowserWindow 
   })
   try {
     window.setMenuBarVisibility(false)
+    window.setTitle(input.title)
+    pinAgentWindowTitle(
+      window.webContents as unknown as AgentWindowTitleContents,
+      input.title,
+      (value) => window.setTitle(value)
+    )
     wireAgentWindowNavigation(window.webContents as unknown as AgentWindowNavigationContents, {
       isAllowedUrl: input.isAllowedUrl,
       ...(input.openExternal === undefined ? {} : { openExternal: input.openExternal })

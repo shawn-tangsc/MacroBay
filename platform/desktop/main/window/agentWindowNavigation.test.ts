@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { wireAgentWindowNavigation, type AgentWindowNavigationContents } from './agentWindow'
+import { pinAgentWindowTitle, wireAgentWindowNavigation, type AgentWindowNavigationContents, type AgentWindowTitleContents } from './agentWindow'
 
 const ALLOWED = 'http://127.0.0.1:4310/chat'
 
@@ -78,5 +78,22 @@ describe('独立 Agent 窗口的导航与外链策略', () => {
 
     expect(f.navigate('https://example.com')).toHaveBeenCalledTimes(1)
     expect(f.open('https://example.com')).toEqual({ action: 'deny' })
+  })
+})
+
+describe('独立 Agent 窗口标题收口', () => {
+  it('DSH 页面改标题时阻止默认行为并强制回平台标题', () => {
+    const listeners: Array<(event: { preventDefault: () => void }, title: string) => void> = []
+    const contents: AgentWindowTitleContents = {
+      on: (_event, next) => { listeners.push(next) }
+    }
+    const setTitle = vi.fn()
+    pinAgentWindowTitle(contents, '小道童一卦', setTitle)
+
+    const preventDefault = vi.fn()
+    listeners[0]!({ preventDefault }, 'DS Bot')
+
+    expect(preventDefault).toHaveBeenCalledTimes(1)
+    expect(setTitle).toHaveBeenCalledWith('小道童一卦')
   })
 })
