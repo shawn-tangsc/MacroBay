@@ -9,8 +9,7 @@ import type {
   AgentSessionEntity,
   AgentSessionMessageEntity,
   CreateAgentSessionDto,
-  CreateAgentSessionMessagesDto,
-  UpdateAgentSessionDto
+  CreateAgentSessionMessagesDto
 } from '../../ai/agent-platform/schemas/sessionSchemas'
 import type {
   ProductAgentToolInvokeInput,
@@ -45,7 +44,6 @@ export type ProductAgentPlatformDeps = {
   sendAgentMessage?: (request: AgentChatRuntimeRequest) => Promise<AgentChatRuntimeResult>
   cancelAgentSession?: (sessionId: string) => Promise<void> | void
   appendAgentSessionMessages?: (input: CreateAgentSessionMessagesDto) => Promise<AgentSessionMessageEntity[]>
-  updateAgentSession?: (sessionId: string, patch: UpdateAgentSessionDto) => Promise<AgentSessionEntity>
   deleteAgentSessions?: (sessionIds: string[]) => Promise<unknown>
   updateAgent?: (agentId: string, patch: UpdateAgentDto) => Promise<AgentEntity>
   isWebSearchProviderReady?: () => Promise<boolean>
@@ -115,7 +113,6 @@ export function composeProductAgentPlatformDeps(source: ProductAgentPlatformSour
       agentRuntimeService.cancelSession(sessionId, { kind: 'runtime-stop', message: 'daily-brief-deadline' })
     },
     appendAgentSessionMessages: (input) => agentServices.messages.saveMessages(input),
-    updateAgentSession: (sessionId, patch) => agentServices.sessions.update(sessionId, patch),
     deleteAgentSessions: (sessionIds) => agentServices.sessions.deleteByIds(sessionIds),
     updateAgent: (agentId, patch) => agentServices.agents.update(agentId, patch),
     isWebSearchProviderReady: source.isAgentWebSearchProviderReady,

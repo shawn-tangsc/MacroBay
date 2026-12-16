@@ -7,7 +7,7 @@ import type { DailyBriefAgentRunner } from './dailyBriefAgentRunner'
 /**
  * 日报生成走 DSH 卯兔会话（用户 2026-12-05：换调用点，不加开关，回退靠 revert 那一笔）。
  *
- * **为什么不实现 `DailyBriefEditorSessionPort`**：那个口的 `send` 返回 `AgentChatRuntimeResult`，
+ * **为什么不实现旧的日报编辑会话端口**：那个口的 `send` 返回 `AgentChatRuntimeResult`，
  * 里面要 `AgentStoreState` 与两个 `AgentSessionMessageEntity`——那是**产品侧 agent store 的形状**。
  * 为了让类型过而去伪造 store 记录，会把「日报会话不进读者列表」「按 runId 幂等」两条一起搞坏。
  * 所以换的是**上一层**：`DailyBriefAgentRunner` 只要 `assistantText + toolInvocations`，

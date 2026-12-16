@@ -8,7 +8,7 @@ import { briefingHistorySummaries } from './dailyBriefingHistory'
  * E9：会话身份是**期 × 语言**。历史列表给每一行问会话时，必须用**这一行自己的语言**，
  * 不能拿主语言去问——拿错了，英文版那一行的「打开会话」会指向中文会话，而界面上看不出来。
  *
- * 这一条只守「问谁」；「取最新正式身份」在 `dailyBriefEditorSessionPort.test.ts` 里守。
+ * 这一条只守「问谁」。
  */
 
 const edition = (locale: DailyBriefingLocale): DailyBriefingStoredEdition => ({

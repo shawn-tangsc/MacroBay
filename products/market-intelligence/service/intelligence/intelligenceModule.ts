@@ -325,8 +325,6 @@ export function getIntelligenceModule(
       profileStore,
       sourcesService,
       marketAnalysisRuntime, modelNetworkReadiness,
-      /* 惰性读：链接存储的构造在下面日报那段，晚于这里。 */
-      briefingSessionLinks: () => dailyBriefSessionLinks,
       hooks
     })
     const { startupReady } = startup

@@ -197,7 +197,6 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     sendAgentMessage: deps.sendAgentMessage,
     cancelAgentSession: deps.cancelAgentSession,
     appendAgentSessionMessages: deps.appendAgentSessionMessages,
-    updateAgentSession: deps.updateAgentSession,
     deleteAgentSessions: deps.deleteAgentSessions,
     updateAgent: deps.updateAgent,
     ...webSearchHooksOf(deps), // 平台联网三条口（就绪/检索/正文抓取）：deps 没给就不带键。
