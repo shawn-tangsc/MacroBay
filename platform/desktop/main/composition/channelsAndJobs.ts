@@ -93,7 +93,6 @@ export type ChannelsAndJobsPorts = Readonly<{
   repositories: Pick<
     ReturnType<typeof createRepositories>,
     | 'agentDatabase'
-    | 'agentRepositories'
     | 'agentStore'
     | 'channelInboundRepository'
     | 'channelDeliveryRepository'
@@ -120,7 +119,6 @@ export function createChannelsAndJobs(ports: ChannelsAndJobsPorts) {
   const log = ports.log ?? appLog.log
   const {
     agentDatabase,
-    agentRepositories,
     agentStore,
     channelInboundRepository,
     channelDeliveryRepository,

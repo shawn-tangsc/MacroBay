@@ -126,7 +126,6 @@ import { createCacheGovernanceIpcHandlers } from './cacheGovernanceIpcHandlers'
 import { createWebSearchIpcHandlers } from './webSearchIpcHandlers'
 import { createAgentStateCoordinator, type ReplaceAgentStateOptions } from './agentStateCoordinator'
 import { registerJobIpcHandlers } from './jobIpcHandlers'
-import { persistSkillRowChanges } from './skillRowPersistence'
 import { composeProductAgentPlatformDeps, type ProductAgentPlatformDeps } from './productAgentPlatformWiring'
 import { configureProductAcceptanceProfile, resolveProductAcceptanceProfileOptIn } from './productAcceptanceProfile'
 import {
@@ -221,7 +220,6 @@ const webSearchCredentialStore = createWebSearchCredentialStore(
   const {
     legacyAgentStorage,
     agentDatabase,
-    agentRepositories,
     channelInboundRepository,
     channelDeliveryRepository,
     channelManagementRepository,
@@ -312,7 +310,6 @@ const channelsAndJobs = createChannelsAndJobs({
   agentBroadcasts,
   repositories: {
     agentDatabase,
-    agentRepositories,
     agentStore,
     channelInboundRepository,
     channelDeliveryRepository,
@@ -436,29 +433,6 @@ async function replaceAgentState(state: AgentStoreState, options?: ReplaceAgentS
   return agentStateCoordinator.replaceState(state, options)
 }
 
-async function replaceAgentStateAfterSkillMutation(
-  previousState: AgentStoreState,
-  nextState: AgentStoreState
-): Promise<AgentStoreState> {
-  return replaceAgentState(nextState, {
-    persist: { skipSkillRowMirror: true },
-    beforePersist: (coordinatorPreviousState, coordinatorNextState) => {
-      persistSkillRowChanges({
-        previousState: coordinatorPreviousState,
-        nextState: coordinatorNextState,
-        repositories: agentRepositories
-      })
-    },
-    previousState
-  })
-}
-
-async function syncAgentStateAfterMutation(previousState: AgentStoreState): Promise<AgentStoreState> {
-  if (!agentStateCoordinator) {
-    throw new Error('Agent state coordinator is not available.')
-  }
-  return agentStateCoordinator.syncAfterMutation(previousState)
-}
 
 export type DesktopAppBootstrapOptions = {
   productManifests?: readonly ProductManifest[]
