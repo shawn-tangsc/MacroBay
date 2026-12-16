@@ -45,6 +45,11 @@ export type AgentDockContent = Readonly<{
    */
   labelKey: string
   resolveText: (key: string) => string
+  /**
+   * 打开目标的运行状态（注册方给事实，宿主只按它换形态）：未开 / 启动中 / 已开 / 失败。
+   * 缺省视为未开；哪些态显示什么、点下去做什么由注册方在 labelKey/onActivate 里给。
+   */
+  status?: 'idle' | 'starting' | 'open' | 'failed'
 }>
 
 const entries = new Map<string, AgentDockContent>()

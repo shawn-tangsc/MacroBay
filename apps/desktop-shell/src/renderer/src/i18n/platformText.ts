@@ -9,6 +9,7 @@ import type {
 import type { ChannelFailureCode } from '@platform/channels/ChannelManagementContracts'
 import type { ChannelManagementAuditCopyKey } from '@platform/channels/channelManagementAuditActions'
 import { notificationCopy } from '@platform/i18n/notificationCopy'
+import { CHIEF_NAME, CHIEF_NAME_EN } from '@platform/ai/agent/roles/platformRoleNames'
 
 export type PlatformText = {
   brand: {
@@ -71,6 +72,15 @@ export type PlatformText = {
     }
     /** 静态快照缺值时的占位符（不是「没有」，是「这一格还没有值」）。 */
     placeholder: string
+  }
+  /** 全局 Agent 浮钮的四态文案：可见形态由组件画，这里只给读屏名。 */
+  agentDock: {
+    status: {
+      starting: string
+      open: string
+      failed: string
+      retry: string
+    }
   }
   /** 小道童一卦（旁路页，菜单名见 `nav.bypass`）：加载文案、缺凭据那句、以及被看板抽屉占用时的占位与取回。 */
   bypass: {
@@ -1736,7 +1746,7 @@ export const platformText: Record<AppLanguage, PlatformText> = {
       chat: '聊天',
       assistants: '助手',
       agents: '智能体',
-      bypass: '小道童一卦',
+      bypass: CHIEF_NAME,
       data: '数据',
       docs: '文档',
       settings: '设置',
@@ -1776,6 +1786,14 @@ export const platformText: Record<AppLanguage, PlatformText> = {
         channel: 'CHANNEL'
       },
       placeholder: '—'
+    },
+    agentDock: {
+      status: {
+        starting: '小道童正在启动',
+        open: '小道童已打开',
+        failed: '小道童启动失败，点按重试',
+        retry: '重试打开小道童'
+      }
     },
     bypass: {
       loading: '正在启动它自己的界面…',
@@ -3250,7 +3268,7 @@ export const platformText: Record<AppLanguage, PlatformText> = {
       agents: 'Agents',
       // 用户 2026-12-14：「菜单名字给我改了，叫小道童一卦」。英文没有指定，给一个能用的名字，
       // 不把「AI (Direct)」留在界面上（那一页已经不是「直连 AI」的语义了）。
-      bypass: 'Xiao Daotong',
+      bypass: CHIEF_NAME_EN,
       data: 'Data',
       docs: 'Docs',
       settings: 'Settings',
@@ -3290,6 +3308,14 @@ export const platformText: Record<AppLanguage, PlatformText> = {
         channel: 'CHANNEL'
       },
       placeholder: '—'
+    },
+    agentDock: {
+      status: {
+        starting: 'Xiao Daotong is starting',
+        open: 'Xiao Daotong is open',
+        failed: 'Xiao Daotong failed to start. Press to retry',
+        retry: 'Retry opening Xiao Daotong'
+      }
     },
     bypass: {
       loading: 'Starting its own interface…',

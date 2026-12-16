@@ -6,6 +6,7 @@ import chiefAvatarUrl from '@avatars/chief-avatar.jpg?url'
 import { AgentDockHost, AGENT_DOCK_GLOBAL_PRODUCT_ID, registerAgentDockContent } from '@platform/ui/components/agent-dock'
 
 import { createNotificationCenterSource } from './notifications/notificationCenterSource'
+import type { PlatformText } from '../i18n/platformText'
 
 /**
  * Owner: apps/desktop-shell renderer / shell。
@@ -82,11 +83,15 @@ function useNewActivityToken(): number {
 }
 
 export type ShellAgentDockProps = Readonly<{
-  /** 这颗钮的读屏名（句子由壳层文案表给，组件只收键与解析器）。 */
+  /** 未开态的读屏名（句子由壳层文案表给，组件只收键与解析器）。 */
   label: string
-  /** 文案键，与 `label` 配套：注册口收的是键，不是句子。 */
+  /** 未开态的文案键，与 `label` 配套：注册口收的是键，不是句子。 */
   labelKey: string
+  /** 启动中 / 已开 / 失败三态的读屏文案（来自 platformText.agentDock.status）。 */
+  statusLabels: PlatformText['agentDock']['status']
 }>
+
+type AgentDockPhase = 'idle' | 'starting' | 'open' | 'failed'
 
 /**
  * 壳层自己注册、自己渲染的那颗全局浮钮。
@@ -94,19 +99,79 @@ export type ShellAgentDockProps = Readonly<{
  * 注册发生在**装配时**（语言变了就重注册一次，键的解析跟着走），不是某页挂载时——
  * 换页不该让它闪一下或者卸载。
  */
-export function ShellAgentDock({ label, labelKey }: ShellAgentDockProps): ReactElement {
+export function ShellAgentDock({ label, labelKey, statusLabels }: ShellAgentDockProps): ReactElement {
   const narrow = useNarrowViewport()
   const activityToken = useNewActivityToken()
+  const [phase, setPhase] = useState<AgentDockPhase>('idle')
+  /** 本组件发起的打开/重试还没回来：这期间显示启动中，并且不重复触发。 */
+  const pending = useRef(false)
+
+  useEffect(() => {
+    let alive = true
+    const sync = (): void => {
+      if (pending.current) return
+      void window.platform.agentWindow.status()
+        .then((result) => {
+          if (!alive || pending.current) return
+          setPhase(result.status)
+        })
+        // 读不到状态就保持当前态：不把「读不到」当成「没开」。
+        .catch(() => undefined)
+    }
+    sync()
+    // 独立窗口被关掉时主窗重新获得焦点：借这次 focus 把状态同步回未开。
+    window.addEventListener('focus', sync)
+    return () => {
+      alive = false
+      window.removeEventListener('focus', sync)
+    }
+  }, [])
+
+  const stateKey = phase === 'starting'
+    ? 'agentDock.status.starting'
+    : phase === 'open'
+      ? 'agentDock.status.open'
+      : phase === 'failed'
+        ? 'agentDock.status.failed'
+        : labelKey
+  const stateText = phase === 'starting'
+    ? statusLabels.starting
+    : phase === 'open'
+      ? statusLabels.open
+      : phase === 'failed'
+        ? statusLabels.failed
+        : label
 
   useEffect(() => registerAgentDockContent({
     productId: AGENT_DOCK_GLOBAL_PRODUCT_ID,
-    labelKey,
-    resolveText: (key) => (key === labelKey ? label : ''),
+    labelKey: stateKey,
+    resolveText: (key) => (key === stateKey ? stateText : ''),
+    status: phase,
     // 头像：DSH 里主 Bot「小道童一卦」那一张（仓库里只有一份，不复制）。
     icon: <img alt="" draggable={false} src={chiefAvatarUrl} />,
-    // 点开＝独立 Agent 窗口；已开则控制器只聚焦，不新建。
-    onActivate: () => { void window.platform.agentWindow.open() }
-  }), [label, labelKey])
+    // 点开＝独立 Agent 窗口；已开则控制器只聚焦，不新建；失败则重试。
+    onActivate: () => {
+      if (pending.current) return
+      if (phase === 'open') {
+        void window.platform.agentWindow.open()
+          .then((result) => setPhase(result.status))
+          .catch(() => setPhase('failed'))
+        return
+      }
+      const call = phase === 'failed' ? window.platform.agentWindow.retry() : window.platform.agentWindow.open()
+      pending.current = true
+      setPhase('starting')
+      void call
+        .then((result) => {
+          pending.current = false
+          setPhase(result.status)
+        })
+        .catch(() => {
+          pending.current = false
+          setPhase('failed')
+        })
+    }
+  }), [stateKey, stateText, phase])
 
   return <AgentDockHost activeProductId={AGENT_DOCK_GLOBAL_PRODUCT_ID} activityToken={activityToken} compact={narrow} />
 }

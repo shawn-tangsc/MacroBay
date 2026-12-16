@@ -59,7 +59,7 @@ export type AgentWindowControllerDeps = Readonly<{
     minWidth: number
     minHeight: number
   }>) => AgentWindowLike
-  getTitle: () => string
+  getTitle: () => string | Promise<string>
   getPartition: () => string
   getProcessState: () => AgentWindowProcessState
   startProcess: () => Promise<AgentWindowProcessState>
@@ -229,8 +229,9 @@ export function createAgentWindowController(deps: AgentWindowControllerDeps): Ag
   ): Promise<AgentWindowStatus> => {
     allowedPort = portOf(state) ?? null
     const placement = await resolvePlacement()
+    const title = await deps.getTitle()
     const win = deps.createWindow({
-      title: deps.getTitle(),
+      title,
       partition: deps.getPartition(),
       isAllowedUrl,
       minWidth: placement.minWidth,

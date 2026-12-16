@@ -28,7 +28,7 @@ afterEach(async () => {
 beforeEach(() => {
   document.body.replaceChildren()
   ;(window as unknown as { platform: Record<string, unknown> }).platform = {
-    agentWindow: { open: vi.fn(async () => ({ status: 'open' })), status: vi.fn(async () => ({ status: 'open' })), retry: vi.fn(async () => ({ status: 'open' })) }
+    agentWindow: { open: vi.fn(async () => ({ status: 'open' })), status: vi.fn(async () => ({ status: 'idle' })), retry: vi.fn(async () => ({ status: 'open' })) }
   }
 })
 
@@ -37,9 +37,22 @@ async function mount(): Promise<HTMLElement> {
   document.body.append(host)
   root = createRoot(host)
   act(() => {
-    root!.render(<ShellAgentDock label="小道童一卦" labelKey="nav.bypass" />)
+    root!.render(
+      <ShellAgentDock
+        label="小道童一卦"
+        labelKey="nav.bypass"
+        statusLabels={{
+          starting: '小道童正在启动',
+          open: '小道童已打开',
+          failed: '小道童启动失败，点按重试',
+          retry: '重试打开小道童'
+        }}
+      />
+    )
   })
   await act(async () => {
+    await Promise.resolve()
+    await Promise.resolve()
     await Promise.resolve()
   })
   return host
@@ -173,5 +186,66 @@ describe('ShellAgentDock：未读 0 → >0 的边沿', () => {
     await notify(0)
     await notify(1)
     expect(dockButton()?.hasAttribute('data-pulse')).toBe(true)
+  })
+})
+
+describe('ShellAgentDock：浮钮四态', () => {
+  type AgentWindowApi = {
+    open: ReturnType<typeof vi.fn>
+    status: ReturnType<typeof vi.fn>
+    retry: ReturnType<typeof vi.fn>
+  }
+
+  function api(): AgentWindowApi {
+    return (window as unknown as { platform: { agentWindow: AgentWindowApi } }).platform.agentWindow
+  }
+
+  it('启动中：显示忙碌指示与读屏名，并在打开请求未回来时不重复触发', async () => {
+    let resolveOpen: (value: { status: 'open' }) => void = () => undefined
+    api().open.mockImplementation(() => new Promise((resolve) => { resolveOpen = resolve }))
+    await mount()
+
+    await act(async () => dockButton()?.click())
+    expect(api().open).toHaveBeenCalledTimes(1)
+    const button = dockButton()
+    expect(button?.getAttribute('data-state')).toBe('starting')
+    expect(button?.getAttribute('aria-busy')).toBe('true')
+    expect(button?.getAttribute('aria-label')).toBe('小道童正在启动')
+    expect(button?.querySelector('.loading-spinner')).not.toBeNull()
+
+    await act(async () => dockButton()?.click())
+    expect(api().open).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      resolveOpen({ status: 'open' })
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(dockButton()?.getAttribute('data-state')).toBe('open')
+    expect(dockButton()?.getAttribute('aria-label')).toBe('小道童已打开')
+  })
+
+  it('未开态由 status 同步回来；已开态有可见区分', async () => {
+    api().status.mockResolvedValue({ status: 'open' })
+    await mount()
+    expect(dockButton()?.getAttribute('data-state')).toBe('open')
+    expect(dockButton()?.getAttribute('aria-label')).toBe('小道童已打开')
+  })
+
+  it('失败态：读屏名说可重试，点击走 retry 而不是 open', async () => {
+    api().status.mockResolvedValue({ status: 'failed' })
+    api().retry.mockResolvedValue({ status: 'open' })
+    await mount()
+
+    expect(dockButton()?.getAttribute('data-state')).toBe('failed')
+    expect(dockButton()?.getAttribute('aria-label')).toBe('小道童启动失败，点按重试')
+    await act(async () => dockButton()?.click())
+    expect(api().retry).toHaveBeenCalledTimes(1)
+    expect(api().open).not.toHaveBeenCalled()
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(dockButton()?.getAttribute('data-state')).toBe('open')
   })
 })

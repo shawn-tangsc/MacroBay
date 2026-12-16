@@ -11,7 +11,7 @@ import { createStartupQuietWindow } from '../../../jobs/runtime/startupQuietWind
 import { startWorkResultFallback } from './dshWorkFallback'
 import { migrateLegacyDshUserData } from './dshUserDataMigration'
 import { startMainEventLoopProbe } from '../mainEventLoopLag'
-import type { AgentWindowPlacement } from '../../../settings/schema/appSettings'
+import type { AgentWindowPlacement, AppLanguage } from '../../../settings/schema/appSettings'
 import type { SettingsStore } from '../../../settings/store/settingsStore'
 import type { AgentWindowWorkArea } from '../window/agentWindowState'
 
@@ -28,6 +28,12 @@ export function getPlatformLog(): AppLog {
 /** Agent 独立窗口的外链出口：与主窗同一个带闸门的实例（由 createPlatformCore 装配时登记）。 */
 export function openExternalFromAgentWindow(url: string): void {
   void openExternalRef?.open(url, 'agent-window')
+}
+
+/** 读者当前界面语言（从设置读；读不到回落中文）。 */
+export async function currentPlatformLanguage(): Promise<AppLanguage> {
+  if (settingsStoreRef === null) return 'zh-CN'
+  return (await settingsStoreRef.readStartup()).language
 }
 
 /** 读独立 Agent 窗口上次保存的位置尺寸（还没存过返回 null）。 */

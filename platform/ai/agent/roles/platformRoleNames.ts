@@ -10,4 +10,6 @@
  * 改了那两只就从界面上消失（用户 2026-12-10 才说过「以为这两只不存在」）。
  */
 export const CHIEF_NAME = '小道童一卦'
+/** 英文界面下窗口标题与菜单名的同一个词（platformText.nav.bypass 英文值引用它）。 */
+export const CHIEF_NAME_EN = 'Xiao Daotong'
 export const CHANNEL_BOT_NAME = '祖师爷'

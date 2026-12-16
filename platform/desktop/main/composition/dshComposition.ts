@@ -14,7 +14,7 @@ import { ensureAgentPresets } from '@platform/ai/agent/frameworks/dsh/dshPresets
 import { startHostAfterPresetSync } from './dshStartupStart'
 import type { PresetWriteResult } from '@platform/ai/agent/frameworks/dsh/dshPresets'
 import { resolveDshConfig } from '@platform/ai/agent/frameworks/dsh/dshConfig'
-import { getPlatformLog, openExternalFromAgentWindow, loadAgentWindowPlacement, saveAgentWindowPlacement, readAgentWindowWorkAreas } from './platformCore'
+import { getPlatformLog, openExternalFromAgentWindow, loadAgentWindowPlacement, saveAgentWindowPlacement, readAgentWindowWorkAreas, currentPlatformLanguage } from './platformCore'
 import { productSkillsRootOf } from '@platform/ai/agent/frameworks/dsh/dshProductSkills'
 import { getPlatformFetch } from '../../../network/platformFetch'
 import { dshProcessAccess } from '@platform/ai/agent/frameworks/dsh/dshProcessAccess'
@@ -25,7 +25,7 @@ import { resolveActiveProxy } from '../../../network/activeProxyState'
 import { installChannelAnswerSource } from '@platform/ai/agent/capabilities/answerSource'
 import { dsBotPresetEnabled } from '@platform/ai/agent/frameworks/dsh/dshDsBot'
 import { dsBotBundlePath } from '@platform/ai/agent/frameworks/dsh/dshDsBotInstall'
-import { CHANNEL_BOT_NAME, CHIEF_NAME, readRosterMap, sessionDirBytes, sessionDirExists } from '@platform/ai/agent/frameworks/dsh/dshDsBotRoster'
+import { CHANNEL_BOT_NAME, CHIEF_NAME, CHIEF_NAME_EN, readRosterMap, sessionDirBytes, sessionDirExists } from '@platform/ai/agent/frameworks/dsh/dshDsBotRoster'
 import { readBotsForRoster } from '@platform/ai/agent/frameworks/dsh/dshDsBotRosterInputs'
 import { createDshBotPost } from '@platform/ai/agent/frameworks/dsh/dshDsBotPost'
 import { checkStaleWorkAfterChannelTurn, checkStaleWorkOnStartup } from './staleWorkWiring'
@@ -321,7 +321,7 @@ export function createDshComposition(input: {
     getPlatformLog().log('info', `dsh.${event}`, { ...(fields ?? {}) })
   const agentWindowController = createAgentWindowController({
     createWindow: (options) => createAgentWindow({ ...options, openExternal: openExternalFromAgentWindow }) as unknown as AgentWindowLike,
-    getTitle: () => CHIEF_NAME, getPartition: () => DSH_PARTITION,
+    getTitle: async () => (await currentPlatformLanguage()) === 'en-US' ? CHIEF_NAME_EN : CHIEF_NAME, getPartition: () => DSH_PARTITION,
     getProcessState: () => process.state() as AgentWindowProcessState,
     startProcess: async () => await process.start() as AgentWindowProcessState,
     restartProcess: async () => await process.restart() as AgentWindowProcessState,
