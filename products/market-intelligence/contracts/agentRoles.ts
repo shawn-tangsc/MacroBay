@@ -2,9 +2,8 @@
  * 十二生肖智能体的**唯一真源**（用户 2026-12-05：要注册 12 个智能体，做成通用方式）。
  *
  * 一行一枚生肖：谁的徽记、叫什么、读哪份 skill、给哪些只读工具、排第几。
- * `contracts/productAgents.ts` 由这张表 `map` 出登记，`agents/agents/zodiac/<key>.ts` 只是
- * 一行壳（产品注册表要求每个智能体各有一个 `seedModule`），instructions 由
- * `agents/agents/zodiacAgentSeed.ts` 生成——**12 个都不手抄**。
+ * `contracts/productAgents.ts` 由这张表 `map` 出登记；旁路名册由构建脚本按这张表渲染，
+ * 人设由 `agents/agents/zodiacAgentSeed.ts` 生成——**12 个都不手抄**。
  *
  * 三条硬约束（守卫 `zodiacAgents.test.ts` 逐条钉）：
  * 1. **12 行、生肖不重复**；`agentId` 与 `order` 不重复。
@@ -478,8 +477,8 @@ export const allAgentRoles: readonly AgentRole[] = Object.freeze([...agentRoles,
 export const agentRoleKeys: readonly string[] = Object.freeze(agentRoles.map((role) => role.zodiacKey))
 
 /**
- * 按 agentId 取那一行。取不到就抛——seedModule 写错一个字母时启动立刻失败，
- * 好过悄悄少一个智能体。
+ * 按 agentId 取那一行。取不到就抛——角色表里查不到这个 id 时立刻失败，
+ * 好过悄悄少一个角色。
  */
 export function agentRoleOf(agentId: string): AgentRole {
   // 2026-12-11 启动崩：只查 agentRoles（12 生肖）会漏掉 writerRoles——

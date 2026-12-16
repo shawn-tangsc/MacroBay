@@ -31,8 +31,7 @@ describe('日历取证员（一次性、零上下文）', () => {
     expect(registration!.skillIds).toEqual([SCOUT_SKILL_ID])
     expect(registration!.skillIds).not.toContain('ox-macro-event-analysis-skill-v1')
 
-    // 一次性任务：不随启动建常驻 bot；技能真的注册过，文件也在。
-    expect(registration!.seedOnStartup).toBe(false)
+    // 技能真的注册过，文件也在。
     expect(marketIntelligenceSkills.map((skill) => skill.id)).toContain(SCOUT_SKILL_ID)
     expect(existsSync(join(SKILLS_DIR, 'calendar-evidence-scout', 'SKILL.md'))).toBe(true)
 

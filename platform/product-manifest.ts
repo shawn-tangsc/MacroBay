@@ -134,9 +134,6 @@ export interface ProductAgentRegistration {
    * 与装配期校验都会因此判不出（返回 `undefined`，不是挑第一个）。
    */
   isDefault?: boolean
-  seedModule?: string
-  /** Explicit opt-in: preview/demo seed modules must never run during desktop startup. */
-  seedOnStartup?: boolean
   skillIds?: readonly string[]
   toolIds?: readonly string[]
   workflowIds?: readonly string[]

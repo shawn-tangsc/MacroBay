@@ -23,7 +23,6 @@ import { mergeAgentStoreSeeds } from '@platform/ai/agent-platform/store/agentPer
 import { seededInstructionsHash } from '@platform/ai/agent/contracts/agentSeedInstructions'
 
 import { buildZodiacAgentSeed, legacyZodiacPersonaPrefixes } from './zodiacAgentSeed'
-import { createProductAgentSeed as createOxSeed } from './zodiac/ox'
 
 /**
  * 十二生肖智能体（用户 2026-12-05：注册 12 个，做成通用方式）。
@@ -194,8 +193,6 @@ describe('十二生肖智能体', () => {
       expect(registered, role.agentId).toBeDefined()
       expect(registered!.skillIds).toEqual([...role.skillIds])
       expect(registered!.toolIds).toEqual([...role.toolIds])
-      expect(registered!.seedModule).toBe(`./agents/agents/zodiac/${role.agentId.replace(/^zodiac-/u, '')}`)
-      expect(registered!.seedOnStartup).toBe(true)
     }
     // 反过来：除既有四条之外，注册表里每条都必须是表里的一行（手写第二份即红）。
     const tableIds = new Set(allAgentRoles.map((role) => role.agentId))
@@ -783,38 +780,15 @@ describe('十二生肖智能体', () => {
     })
   })
 
-  it('每个角色的 seedModule 文件都存在（路径是字符串，tsc 抓不到缺文件）', () => {
-    // productAgents 里是 `./agents/agents/<zodiac|writer>/<key>` 这种字符串路径；
-    // 少一个壳文件 tsc 全绿、启动时才炸。这里按同一规则还原路径并核对实体。
-    const agentsDir = import.meta.dirname // 本文件就在 agents/agents 下，壳也在这里的子目录
-    for (const role of allAgentRoles) {
-      // 三种目录：生肖 zodiac/、写手 writer/、小弟 deputy/（2026-12-11 加）。
-      // 小弟用**完整 agentId** 当文件名：`zodiac-monkey-fetch` 也是 zodiac- 开头，不能按前缀剥。
-      const dir = role.groupKind === 'deputy'
-        ? 'deputy'
-        : role.agentId.startsWith('zodiac-')
-          ? 'zodiac'
-          : 'writer'
-      const key = dir === 'deputy'
-        ? role.agentId
-        : role.agentId.replace(/^zodiac-/u, '').replace(/^publish-writer-/u, '').replace(/^publish-material-/u, '')
-      expect(existsSync(join(agentsDir, dir, `${key}.ts`)), `${role.agentId} 缺壳文件 ${dir}/${key}.ts`).toBe(true)
-    }
-  })
-
   it('写手 id 只在 WRITER_ID_BY_STYLE 与角色表里出现，别处写死即红（Q0.5 解析必须读那张表）', () => {
     // 一处定义：技能、工作流、记录都不许各写一份 style→id。
     const roots = ['products/market-intelligence', 'platform/desktop/main']
     const allowedSuffixes = [
       '/products/market-intelligence/contracts/agentRoles.ts',
-      '/agents/agents/zodiacAgents.test.ts',
-      // 每个写手一个薄壳文件，壳里必须点名自己那一行（与十二生肖同形）。
-      '/agents/agents/writer/'
+      '/agents/agents/zodiacAgents.test.ts'
     ]
     const root = join(import.meta.dirname, '..', '..', '..', '..')
-    // 壳文件是「目录下任意文件」，用 includes；其余是两个精确文件，用 endsWith。
-    const isAllowed = (path: string): boolean =>
-      path.includes('/agents/agents/writer/') || allowedSuffixes.some((suffix) => path.endsWith(suffix))
+    const isAllowed = (path: string): boolean => allowedSuffixes.some((suffix) => path.endsWith(suffix))
     const hits: string[] = []
     const walk = (dir: string): void => {
       for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -957,10 +931,7 @@ describe('十二生肖智能体', () => {
     expect(role.skillIds).toContain(oxSkillId)
     expect(role.skillIds).not.toContain(dragonSkillId)
 
-    const seed = createOxSeed([], { language: 'zh-CN' })
-    const mounted = seed.agentSkills!.map((skill) => skill.skillId).sort()
-    expect(mounted).toEqual(['calendar-broadcast-skill-v1', oxSkillId, 'plain-speech-skill-v1'].sort())
-    expect(seed.agents![0]!.instructions).toContain('ox-macro-event-analysis')
+    expect([...role.skillIds].sort()).toEqual(['calendar-broadcast-skill-v1', oxSkillId, 'plain-speech-skill-v1'].sort())
 
     // 文本独立：不是复制粘贴的同一份，也不引用辰龙那份 skill 的 id。
     const oxText = readFileSync(join(SKILLS_DIR, 'ox-macro-event-analysis', 'SKILL.md'), 'utf8')
@@ -971,6 +942,7 @@ describe('十二生肖智能体', () => {
 
     // 旁路分析入口（DSH preset）也挂它：skillDirs 来自角色表，不能是另一只的。
     const preset = BYPASS_PRESETS.find((entry) => entry.id === 'zodiac-ox')!
+    expect(preset.personaPrefix).toContain('ox-macro-event-analysis')
     // 末位是共用说话规则（用户 2026-12-14：说人话一本、所有 AI 都读）；主技能仍排 `[0]`。
     expect(preset.skillDirs ?? [preset.skillDir]).toEqual(['calendar-broadcast', 'ox-macro-event-analysis', 'plain-speech'])
   })
