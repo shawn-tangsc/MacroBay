@@ -35,7 +35,6 @@ import { registerCalendarReleaseAnalysisScanFromRuntime } from '../macro-calenda
 import { createCalendarReleaseAnalysisEnqueue } from '../macro-calendar/marketCalendarReleaseAnalysisEnqueue'
 import { calendarReleaseRunOutcome } from '../macro-calendar/calendarReleaseRunOutcome'
 import { createMarketAnalysisSqlite } from '../store/marketAnalysisSqlite'
-import { createRunSessionBinding, type RunSessionPort } from './analysisRunSessionPort'
 import { latestNewsSentimentForFreeze, newsSentimentForAttempt } from '../analysis/analysisAttemptVerdict'
 import { prepareMarketAnalysisSnapshot } from '../analysis/analysisSnapshotPreparation'
 import { createRuntimeNewsItemReader } from '../store/pipelineSnapshotNewsItemReader'
@@ -104,7 +103,6 @@ export type MarketAnalysisRuntime = Readonly<{
   requestNewsInterpretation: (itemId: string) => Promise<NewsInterpretationRequestResult>
   setCrossAssetQuery: (query: ((input: { range: '1h' | '24h' | '7d'; asOf: string }) => unknown) | undefined) => void
   /** Mounted by the bootstrap: the session ports are injected there, not built here. */
-  setRunSessionPort: (port: RunSessionPort | undefined) => void
   dispose: () => void
 }>
 
@@ -200,7 +198,6 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
   })
   const snapshots = createEvidenceSnapshotService({ now, idFactory: () => `mi-es-${randomUUID()}` })
   const runs = createAnalysisRunService({ repository, now, idFactory: () => `mi-ar-${randomUUID()}` })
-  const runSession = createRunSessionBinding()
   // 深评选题包（Chief 2026-12-12）：判读落库后，申猴判「转深评」就把素材打成包交给巳蛇线。
   const recordNewsDeepReview = createNewsDeepReviewRecorder({
     filePath: join(input.dataDir, 'news-deep-review.sqlite'),
@@ -234,8 +231,6 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     ...(input.getAppLanguage ? { getLanguage: input.getAppLanguage } : {}),
     ...createAnalysisNoticeDeps({ ...input, now, timeZone }),  // newsPushMagnitudeOf 随 input 一起转手
     ...(input.networkReadiness ? { networkReadiness: input.networkReadiness } : {}),
-    ensureRunSession: runSession.ensureRunSession,
-    appendRunSummary: runSession.appendRunSummary
   })
   const predictionVerification = createPredictionVerificationService({
     repository,
@@ -517,7 +512,6 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     requestInitialAnalysis,
     requestGroupCorrection,
     requestSignalAnalysis,
-    setRunSessionPort: runSession.setPort,
     setCrossAssetQuery(query) {
       crossAssetQuery = query
     },

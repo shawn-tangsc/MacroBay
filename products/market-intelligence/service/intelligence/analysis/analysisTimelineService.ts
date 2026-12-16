@@ -3,7 +3,6 @@ import { marketAnalysisTimelineLimits } from '../../../contracts/marketAnalysisT
 import type { MarketAnalysisChangeViewShape } from '../../../contracts/marketAnalysisChangeViewFields'
 import { signalModuleIdOfTriggerKey, type ModuleSignalModuleId } from '../../../contracts/moduleSignal'
 import type { AnalysisRun, AnalysisSummary, Prediction, TimelineEntry } from '../../../contracts/marketAnalysisContracts'
-import { analysisWorkspacePolicy, type AnalysisFollowUpInput } from '../../../contracts/analysisWorkspaceContracts'
 import { parseSignalEvidence } from '../../../contracts/moduleSignalEvidence'
 import { projectTriggerStatus, type TriggerStatus, type TriggerStatusRow } from './triggerStatusProjection'
 import type { AnalysisTriggerNewsResolution } from './analysisTriggerNews'
@@ -119,7 +118,6 @@ export function createAnalysisTimelineService(deps: Readonly<{
   repository: Repository
   /** 读者时区：时间线的「哪个开盘」按它换算。 */
   timeZone: () => string
-  createFollowUpSession?: (input: AnalysisFollowUpInput) => Promise<string>
   /**
    * 舆情档「这条解读对应哪条新闻」（用户 2026-12-02）。身份在账本里，缺的只是投影；
    * 不传时（headless/测试装配）这一项不出现——「没装配」与「认不出」分开。
@@ -131,7 +129,6 @@ export function createAnalysisTimelineService(deps: Readonly<{
   getAnalysisRun: (id: string) => Readonly<Pick<AnalysisRun, 'id' | 'eventGroupId' | 'analysisPhase' | 'status' | 'failureCode' | 'queuedAt' | 'startedAt' | 'completedAt' | 'triggerKey' | 'moduleId'> & { asOf: string; dataCutoff: string; evidenceCount: number; change: RendererChangeView | null; initialRunCompletedAt?: string; failureDetailCode?: string; triggerNews?: AnalysisTriggerNewsResolution; dataSources?: readonly Readonly<{ sourceId: string; label: string; registered: boolean }>[] }>
   getSummary: (id: string) => Readonly<AnalysisSummary>
   listPredictions: (summaryId: string) => readonly PredictionView[]
-  startFollowUp: (input: { eventGroupId: string; analysisRunId: string; existingSessionId?: string }) => Promise<{ agentId: string; sessionId: string; eventGroupId: string; analysisRunId: string }>
 }> {
   function listTimeline(input: { eventGroupId?: string; cursor?: string | null; limit?: number }): RendererTimelinePage {
     const page = deps.repository.listTimeline(input)
@@ -255,18 +252,7 @@ export function createAnalysisTimelineService(deps: Readonly<{
     return deps.repository.listPredictions(summaryId).map(predictionView)
   }
 
-  async function startFollowUp(input: { eventGroupId: string; analysisRunId: string; existingSessionId?: string }) {
-    const group = deps.repository.getEventGroup(input.eventGroupId)
-    const run = deps.repository.getRun(input.analysisRunId)
-    if (!group || !run || run.eventGroupId !== group.id || run.status !== 'succeeded') throw new Error('analysis-event-group-not-found')
-    const summary = deps.repository.getSummaryForRun(run.id)
-    if (!summary || summary.analysisRunId !== run.id || summary.eventGroupId !== group.id) throw new Error('analysis-not-available')
-    const sessionId = await deps.createFollowUpSession?.({ ...input, agentId: analysisWorkspacePolicy.agentId })
-    if (!sessionId) throw new Error('analysis-follow-up-unavailable')
-    return { agentId: 'crypto-market-analyst', sessionId, eventGroupId: group.id, analysisRunId: run.id }
-  }
-
-  return { listTimeline, getTimelineEntry, getAnalysisRun, getSummary, listPredictions, startFollowUp }
+  return { listTimeline, getTimelineEntry, getAnalysisRun, getSummary, listPredictions }
 }
 
 /**
@@ -493,4 +479,3 @@ function changeViewFor(run: AnalysisRun, repository: Repository): RendererChange
     evidenceRefsRemoved: change.evidenceRefsRemoved.length
   }
 }
-

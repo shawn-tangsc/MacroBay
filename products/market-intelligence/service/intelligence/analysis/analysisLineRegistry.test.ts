@@ -157,7 +157,7 @@ it('records the news line’s push outcome, including a named skip when the noti
     const logPushDiagnostic = vi.fn()
     await lineFor('news').persist(run, newsBody, {
       repository, snapshot: snapshot(true), now: later, newsPushMagnitudeOf: () => ({ score: 26, magnitude: 7, systemic: true, sensitivity: 'high' as const }), idFactory: () => 'mi-as-1',
-      appendRunSummary: vi.fn(async () => undefined), logPushDiagnostic
+      logPushDiagnostic
     })
     expect(logPushDiagnostic).toHaveBeenCalledWith(expect.objectContaining({
       marker: 'MI_ANALYSIS_CONCLUSION_PUSH_SKIPPED', runId: run.id, stage: 'wiring', reason: 'notifier-not-wired'
@@ -178,7 +178,7 @@ it('records a merged news submission as skipped, not pushed', async () => {
     const notifyAnalysisConclusion = vi.fn(async () => ({ state: 'skipped' as const, reason: 'daily-limit-reached' }))
     await lineFor('news').persist(run, newsBody, {
       repository, snapshot: snapshot(true), now: later, newsPushMagnitudeOf: () => ({ score: 26, magnitude: 7, systemic: true, sensitivity: 'high' as const }), idFactory: () => 'mi-as-1',
-      appendRunSummary: vi.fn(async () => undefined), notifyAnalysisConclusion
+      notifyAnalysisConclusion
     })
     // 折进旧记录 = 手机上什么都没收到，账上不许写 pushed。
     expect(repository.readPushOutcome(run.id)).toMatchObject({ state: 'skipped', reason: 'daily-limit-reached' })
@@ -193,20 +193,18 @@ it('keeps the news line’s record out of the market surfaces', async () => {
     repository.appendEventGroup(group)
     repository.appendSnapshot(snapshot())
     const run = claimedRun(repository, 'news')
-    const appendRunSummary = vi.fn(async () => undefined)
     const notifyAnalysisConclusion = vi.fn(async () => undefined)
     await lineFor('news').persist(run, newsBody, {
       repository, snapshot: snapshot(true), now: later, newsPushMagnitudeOf: () => ({ score: 26, magnitude: 7, systemic: true, sensitivity: 'high' as const }), idFactory: () => 'mi-as-1',
-      appendRunSummary, notifyAnalysisConclusion
+      notifyAnalysisConclusion
     })
 
     const summary = repository.getSummaryForRun(run.id)
     expect(summary).toMatchObject({ analysisKind: 'news', eventGroupId: group.id, version: 1 })
     expect(repository.getRun(run.id)?.status).toBe('succeeded')
-    // 不写预测、不挂组当前结论、不写会话摘要——这三件是「市场面」的东西，新闻线仍不碰。
+    // 不写预测、不挂组当前结论——这两件是「市场面」的东西，新闻线仍不碰。
     expect(repository.listPredictions(summary!.id)).toEqual([])
     expect(repository.getEventGroup(group.id)?.currentSummaryId).toBeNull()
-    expect(appendRunSummary).not.toHaveBeenCalled()
     // 但时间轴要写（用户 2026-12-07：读者得在十二生肖殿看到申猴干了活），推送也要发。
     expect(repository.listTimeline({ eventGroupId: group.id }).items).toHaveLength(1)
     expect(notifyAnalysisConclusion).toHaveBeenCalledTimes(1)
@@ -215,7 +213,7 @@ it('keeps the news line’s record out of the market surfaces', async () => {
     const second = claimedRun(repository, 'news', 'mi-ar-news-2', 'correction')
     await lineFor('news').persist(second, newsBody, {
       repository, snapshot: snapshot(true), now: later, newsPushMagnitudeOf: () => ({ score: 26, magnitude: 7, systemic: true, sensitivity: 'high' as const }), idFactory: () => 'mi-as-2',
-      appendRunSummary, notifyAnalysisConclusion
+      notifyAnalysisConclusion
     })
     expect(repository.getSummaryForRun(second.id)?.version).toBe(2)
   } finally {
@@ -236,28 +234,25 @@ it('names the empty news paragraph instead of calling it a storage failure', asy
     const run = claimedRun(repository, 'news')
     await expect(lineFor('news').persist(run, newsBody, {
       repository, snapshot: snapshot(true), now: later, newsPushMagnitudeOf: () => ({ score: 26, magnitude: 7, systemic: true, sensitivity: 'high' as const }), idFactory: () => 'mi-as-1',
-      paragraphs: { summary: '发生了什么。', change: '   ', causalChain: '看不出方向。' },
-      appendRunSummary: vi.fn(async () => undefined)
+      paragraphs: { summary: '发生了什么。', change: '   ', causalChain: '看不出方向。' }
     })).rejects.toThrow('news-no-output:change')
   } finally {
     repository.close()
   }
 })
 
-it('lets the market line write predictions, the timeline, the group pointer and the session summary', async () => {  const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
+it('lets the market line write predictions, the timeline and the group pointer', async () => {  const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
   try {
     repository.appendEventGroup(group)
     repository.appendSnapshot(snapshot())
     const run = claimedRun(repository, 'market')
-    const appendRunSummary = vi.fn(async () => undefined)
-    await marketAnalysisLine.persist(run, output, { repository, snapshot: snapshot(), now: later, idFactory: () => 'mi-as-1', appendRunSummary })
+    await marketAnalysisLine.persist(run, output, { repository, snapshot: snapshot(), now: later, idFactory: () => 'mi-as-1' })
 
     const summary = repository.getSummaryForRun(run.id)!
     expect(summary).toMatchObject({ analysisKind: 'market', version: 1 })
     expect(repository.listPredictions(summary.id)).toHaveLength(1)
     expect(repository.listTimeline({ eventGroupId: group.id }).items).toHaveLength(1)
     expect(repository.getEventGroup(group.id)?.currentSummaryId).toBe(summary.id)
-    expect(appendRunSummary).toHaveBeenCalledWith({ runId: run.id, summary: '结论一句。' })
   } finally {
     repository.close()
   }

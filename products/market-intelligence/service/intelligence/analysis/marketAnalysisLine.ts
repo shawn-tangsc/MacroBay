@@ -79,9 +79,6 @@ export const marketAnalysisLine: AnalysisLine = Object.freeze({
     // 殿里那条指针在结论落库之后写：写失败只记日志，不影响这条结论。
     deps.recordDragonHall?.({ run, summary })
     
-    // 摘要写进会话；原文仍在 mi_analysis_io，按 run id 读出，不复制到这来。失败不阻断发布，
-    // 留痕在 helper 里（读者打开只剩卡片时，事后只有那条 marker 能查得到）。
-    await deps.appendRunSummary?.({ runId: run.id, summary: summary.conclusion?.summary ?? summary.eventAssessment ?? '' })
     // N12：**达到门槛**的那次、写入记录之后，提交一次结论推送。判据是原因码，不是触发键——
     // 键记的是阶段，消息面达门槛的运行也长着宏观的样子（`analysisConclusionPushEligible` 一处判）。
     //

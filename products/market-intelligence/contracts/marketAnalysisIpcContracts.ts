@@ -6,11 +6,8 @@ export const MARKET_ANALYSIS_IPC_METHODS = Object.freeze({
   getAnalysisRun: 'marketAnalysis.getAnalysisRun',
   /** 这次运行留下的一次次模型调用（只给回答、已脱敏、已限长）。只读。 */
   getAnalysisRunIo: 'marketAnalysis.getAnalysisRunIo',
-  /** 这次运行对应哪条会话（按 runId 幂等键查）；没有就明确回 null。只读。 */
-  getAnalysisRunSession: 'marketAnalysis.getAnalysisRunSession',
   getSummary: 'marketAnalysis.getSummary',
   listPredictions: 'marketAnalysis.listPredictions',
-  startFollowUp: 'marketAnalysis.startFollowUp',
   getWorkspaceBinding: 'marketAnalysis.getWorkspaceBinding',
   requestInitialAnalysis: 'marketAnalysis.requestInitialAnalysis',
   /** 按单条新闻发起一次解读（R37）。与旧命令共用服务层核心，但 IPC 语义独立。 */

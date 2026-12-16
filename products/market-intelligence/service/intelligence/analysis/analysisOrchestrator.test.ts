@@ -67,33 +67,6 @@ describe('analysisOrchestrator', () => {
     expect(conversationLane.status()).toEqual([])
   })
 
-  it('leaves a marker when the run conversation cannot be created', async () => {
-    // 架构师 F1 条件之一：建会话那个 catch 以前是空的。窄查抛错（同 ref 命中两条按设计会抛）
-    // 或 create 失败时，这次运行一条会话都没有，日志里也得有这一条。
-    const marker = vi.spyOn(console, 'log').mockImplementation(() => undefined)
-    try {
-      const orchestrator = createAnalysisOrchestrator({
-        repository: createRepository(),
-        structuredModelInvocation: { invoke: vi.fn(async () => ({ ok: true as const, output: { ...validOutput(), sessionPlan: { avoid: '别追', suggested: '等确认' } }, providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 1 } })) } as never,
-        now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory(),
-        ensureRunSession: vi.fn(async () => { throw new Error('duplicate origin ref: daily-brief:x:default:zh-CN') })
-      })
-
-      await orchestrator.run({ analysisRunId: 'mi-ar-1' })
-
-      const printed = marker.mock.calls.map(([line]) => String(line)).find((line) => line.includes('MI_ANALYSIS_RUN_SESSION_APPEND_FAILED'))
-      expect(printed).toBeDefined()
-      expect(JSON.parse(printed!)).toMatchObject({
-        marker: 'MI_ANALYSIS_RUN_SESSION_APPEND_FAILED',
-        stage: 'ensure',
-        runId: 'mi-ar-1',
-        reason: 'duplicate origin ref: daily-brief:x:default:zh-CN'
-      })
-    } finally {
-      marker.mockRestore()
-    }
-  })
-
   it('supplies the exact output structure and only evidence-backed facts to the model', async () => {
     const invoke = vi.fn(async (request: { messages: readonly { role: string; content: string }[] }) => {
       const system = request.messages.find(message => message.role === 'system')!.content
@@ -1709,7 +1682,6 @@ describe('news line through the orchestrator (R39 C)', () => {
       gaps: []
     }
     const commitSuccessfulAnalysis = vi.fn()
-    const appendRunSummary = vi.fn(async () => undefined)
     const notifyAnalysisConclusion = vi.fn(async () => undefined)
     const newsRun = {
       ...fixtureRunShape(),
@@ -1725,7 +1697,7 @@ describe('news line through the orchestrator (R39 C)', () => {
         invoke: vi.fn(async () => ({ ok: true as const, output, providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } }))
       } as never,
       now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory(),
-      appendRunSummary, notifyAnalysisConclusion
+      notifyAnalysisConclusion
     })
 
     await expect(orchestrator.run({ analysisRunId: 'mi-ar-1' })).resolves.toEqual({ status: 'succeeded' })
@@ -1738,10 +1710,9 @@ describe('news line through the orchestrator (R39 C)', () => {
     expect(conclusion.causalChain).toContain('短期偏空')
     // 结构化记录整块存着，供校验/审计。
     expect(summary.newsInterpretation).toMatchObject({ analysisKind: 'news', schemaVersion: 1, itemId: 'item-1' })
-    // 市场面那三件仍不写（预测、组指针、会话摘要）。时间轴要写（读者点出来的那条也要进十二生肖殿）。
+    // 市场面那两件仍不写（预测、组指针）。时间轴要写（读者点出来的那条也要进十二生肖殿）。
     expect(committed).toMatchObject({ predictions: [], recordGroupPointer: false })
     expect(committed.timeline).toBeDefined()
-    expect(appendRunSummary).not.toHaveBeenCalled()
     // 手动按条解读不走自动推送的量级闸（用户 2026-12-16）：分析完成就推，
     // 即使没有 `newsPushMagnitudeOf` 读口；notifier 自己的去重/日上限/免打扰照旧。
     expect(notifyAnalysisConclusion).toHaveBeenCalledTimes(1)

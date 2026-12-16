@@ -264,11 +264,6 @@ describe('marketAnalysisIpc', () => {
     console.log(JSON.stringify({ marker: 'MI_ANALYSIS_ACCEPTANCE', package: 'MI-A06', event: 'timeline-ipc', status: 'pass', details: { pageItems: 1, nextCursor: false, summaryVersion: 1, predictionStatus: 'pending', followUpSessionCreated: false } }))
   })
 
-  it('validates the follow-up binding before reporting that the Agent is not yet enabled', async () => {
-    const { handlers } = harness()
-    await expect(handlers.get(MARKET_ANALYSIS_IPC_METHODS.startFollowUp)?.({ eventGroupId: 'mi-eg-1', analysisRunId: 'mi-ar-1' })).rejects.toThrow('analysis-follow-up-unavailable')
-    expect(() => handlers.get(MARKET_ANALYSIS_IPC_METHODS.startFollowUp)?.({ eventGroupId: 'mi-eg-1', analysisRunId: 'mi-ar-1', extra: true })).toThrow('analysis-invalid-request')
-  })
 })
 
 describe('顶层「立即分析」在没有合格情报时退回按组重跑', () => {

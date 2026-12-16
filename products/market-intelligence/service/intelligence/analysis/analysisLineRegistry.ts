@@ -98,7 +98,6 @@ export type AnalysisLinePersistDeps = Readonly<{
    * 给了就**不再自己拼**：发布侧重算一次就是「拼进去的和校验要的不是同一句」（2026-12-07）。
    */
   paragraphs?: import('../../../contracts/newsInterpretationContracts').NewsInterpretationParagraphs
-  appendRunSummary?: (input: Readonly<{ runId: string; summary: string }>) => Promise<void>
   /**
    * 周档写预测台账要读「此刻是哪一档」：判读状态机给的闭集 id（`risk-off` 这类），**不是正文**。
    *

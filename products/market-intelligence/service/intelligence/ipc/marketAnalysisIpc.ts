@@ -10,8 +10,6 @@ import { macroCalendarEventContextReaders, type MacroCalendarEventContextQuerySo
 import { macroCalendarEventContextFromReads } from '../public-query/macroCalendarEventContextAdapter'
 import { isMarketAnalysisCalendarEventContextInput, isMarketAnalysisSettingsPatchInput, type MarketAnalysisCalendarEventContextInput } from '../../../contracts/marketAnalysisIpcContracts'
 import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
-import { createAnalysisFollowUpSession, type AnalysisSessionDependencies } from '../analysis/analysisFollowUpSession'
-import { analysisRunSessionPolicy } from '../analysis/analysisRunSession'
 import { readAnalysisRunRawOutput } from '../analysis/analysisRunRawOutput'
 import { MARKET_ANALYSIS_ERROR_CODES, type AnalysisRun, type EventGroup } from '../../../contracts/marketAnalysisContracts'
 
@@ -40,9 +38,7 @@ function retryTargetOf(payload: unknown): Readonly<{ scheduledAt: string; trigge
 export function registerMarketAnalysisIpc(register: ProductIpcRegistrar, repository: MarketAnalysisRepository,
   /** The two calendar month queries, so a selected event's context can be read on demand. */
   calendar: MacroCalendarEventContextQuerySources = {},
-  sessions: AnalysisSessionDependencies & {
-    /** 按 (agentId, runId) 窄查这条运行的会话（与建会话同一个幂等键）；只读。 */
-    findAgentSessionByAutomationRef?: (agentId: string, originRef: string) => Promise<{ id: string } | null>
+  sessions: {
     /**
      * 排一次分析。`options.moduleId` 是读者从「立即分析」下拉里选的链路（Chief 2026-12-07）；
      * 不带就是盘口（酉鸡），与加下拉之前逐字一致。
@@ -97,8 +93,7 @@ export function registerMarketAnalysisIpc(register: ProductIpcRegistrar, reposit
   const failedRuns = createAnalysisFailedRunReader(repository)
   const service = createAnalysisTimelineService({
     repository,
-    timeZone: sessions.timeZone ?? (() => 'UTC'),
-    createFollowUpSession: createAnalysisFollowUpSession(sessions)
+    timeZone: sessions.timeZone ?? (() => 'UTC')
   })
   // 时间轴 = 分析行（`items`）＋日报行（`briefings`）。日报行不在分析库里：走日报线的只读投影。
   // **入参校验与分页仍在同步段里抛**（坏输入不该变成一个 rejected promise——那会让调用方把
@@ -131,16 +126,10 @@ export function registerMarketAnalysisIpc(register: ProductIpcRegistrar, reposit
   register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.listFailedRuns, (payload) => failedRuns.list(asFailedRunsInput(payload)))
   register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.getTimelineEntry, (payload) => service.getTimelineEntry(requiredId(payload, 'id')))
   register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.getAnalysisRun, (payload) => service.getAnalysisRun(requiredId(payload, 'id')))
-  // 失败详情两条只读读口（用户 2026-11-30）：读者要回答「为什么失败」，除具名原因外还要能打开那次会话、
-  // 看模型回了什么。两条都只读、都按 runId；没有留存不是错误，回空视图而不是抛错。
+  // 失败详情的只读读口（用户 2026-11-30）：读者要回答「为什么失败」，要能看模型回了什么。
+  // 只读、按 runId；没有留存不是错误，回空视图而不是抛错。
   register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.getAnalysisRunIo, (payload) =>
     readAnalysisRunRawOutput(repository.analysisIo?.readByRunId(requiredId(payload, 'id')) ?? []))
-  register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.getAnalysisRunSession, async (payload) => {
-    const runId = requiredId(payload, 'id')
-    if (!sessions.findAgentSessionByAutomationRef) return { sessionId: null }
-    const found = await sessions.findAgentSessionByAutomationRef(analysisRunSessionPolicy.agentId, runId)
-    return { sessionId: found?.id ?? null }
-  })
   register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.getSummary, (payload) => service.getSummary(requiredId(payload, 'id')))
   register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.listPredictions, (payload) => service.listPredictions(requiredId(payload, 'summaryId')))
   register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.getWorkspaceBinding, (payload) => {
@@ -151,7 +140,6 @@ export function registerMarketAnalysisIpc(register: ProductIpcRegistrar, reposit
     if (!summary) throw new Error('analysis-not-available')
     return { agentId: 'crypto-market-analyst', eventGroupId, analysisRunId: summary.analysisRunId, summaryId: summary.id }
   })
-  register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.startFollowUp, (payload) => service.startFollowUp(asFollowUpInput(payload)))
   register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.calendarEventContext, (payload) =>
     macroCalendarEventContextFromReads(macroCalendarEventContextReaders(calendar), asCalendarEventContextInput(payload)))
   register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.getLatestAttempt, () => {
@@ -286,19 +274,6 @@ function asCalendarEventContextInput(payload: unknown): MarketAnalysisCalendarEv
   // Same throw style as the other guards in this file.
   if (!isMarketAnalysisCalendarEventContextInput(payload)) throw new Error('analysis-invalid-request')
   return payload
-}
-
-function asFollowUpInput(payload: unknown): { eventGroupId: string; analysisRunId: string; existingSessionId?: string } {
-  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Error('analysis-invalid-request')
-  const value = payload as Record<string, unknown>
-  if (Object.keys(value).some(key => !['eventGroupId', 'analysisRunId', 'existingSessionId'].includes(key))) throw new Error('analysis-invalid-request')
-  if (typeof value.eventGroupId !== 'string' || !value.eventGroupId || typeof value.analysisRunId !== 'string' || !value.analysisRunId) throw new Error('analysis-invalid-request')
-  if (value.existingSessionId !== undefined && (typeof value.existingSessionId !== 'string' || !value.existingSessionId)) throw new Error('analysis-invalid-request')
-  return {
-    eventGroupId: value.eventGroupId,
-    analysisRunId: value.analysisRunId,
-    ...(typeof value.existingSessionId === 'string' ? { existingSessionId: value.existingSessionId } : {})
-  }
 }
 
 /**

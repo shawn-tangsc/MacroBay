@@ -23,7 +23,6 @@ import { identityRuleForCheck, newsIdentityRejectionOf, newsIdentityRuleOf, with
 import { defaultPushDiagnostic } from './analysisPushDiagnostics'
 import { withFearGreedWork } from './analysisFearGreedWork'
 import { resolveAnalysisRunFailureDetail } from './analysisFailureDetail'
-import { ensureAnalysisRunSession } from './analysisRunSessionEnsure'
 import type { AnalysisManualFailure } from './analysisManualFailureNotifier'
 import { analysisUpstreamRetryPolicy, decideUpstreamRetry, waitForRetry } from './analysisUpstreamRetry'
 import { formatUnsafeOutputRedaction } from './analysisOutputValidator'
@@ -84,13 +83,6 @@ export type AnalysisOrchestratorDeps = Readonly<{
    * `analysisFailureNotices`, not here.
    */
   notifyAnalysisNotice?: (input: Readonly<{ decision: AnalysisFailureNoticeDecision; occurredAt: string }>) => Promise<void>
-  /**
-   * One conversation per run, created once the run is claimed and before the first model call — so a
-   * run that fails still has a conversation the reader can open to find the archived prompt.
-   */
-  ensureRunSession?: (input: Readonly<{ runId: string; queuedAt: string }>) => Promise<string | undefined>
-  /** The summary, appended after the run published. Never the prompt or the model's answer. */
-  appendRunSummary?: (input: Readonly<{ runId: string; summary: string }>) => Promise<void>
   /** 辰龙那档：结论落库之后往殿里写一条指针（`recordDragonHallEntry` 已兜住写失败）。 */
   recordDragonHall?: (input: Readonly<{ run: Readonly<{ id: string; eventGroupId: string; triggerKey: string; triggerEventKey?: string | null; retryOfRunId?: string | null; attempt?: number; queuedAt: string }>; summary: Readonly<{ id: string }> }>) => void
   /** 新闻线：判读落库之后的深评选题包转出（舆情·清理 那一侧）；缺省＝不转。 */

@@ -68,7 +68,6 @@ describe('AnalysisDetailDrawer 的失败详情', () => {
   it('reads a failed run through the real client and names the reason', async () => {
     const invoke = vi.fn(async (_product: string, method: string) => {
       if (method === 'marketAnalysis.getAnalysisRun') return failedRun
-      if (method === 'marketAnalysis.getAnalysisRunSession') return { sessionId: 'session-1' }
       if (method === 'marketAnalysis.getAnalysisRunIo') return { calls: [] }
       return undefined
     })

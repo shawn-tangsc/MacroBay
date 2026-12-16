@@ -5,16 +5,6 @@ import { createAnalysisTimelineService } from './analysisTimelineService'
 import { rendererBriefingEntryOf } from './analysisTimelineBriefing'
 
 describe('analysisTimelineService', () => {
-  it('allows follow-up on a historical successful run without replacing it with the current summary', async () => {
-    const service = createAnalysisTimelineService({
-    repository: {
-      getEventGroup: () => ({ id: 'mi-eg-1', currentSummaryId: 'mi-as-new' }),
-      getRun: () => ({ id: 'mi-ar-old', eventGroupId: 'mi-eg-1', status: 'succeeded' }),
-      getSummaryForRun: () => ({ id: 'mi-as-old', analysisRunId: 'mi-ar-old', eventGroupId: 'mi-eg-1' }),
-      getSummary: () => ({ id: 'mi-as-new', analysisRunId: 'mi-ar-new', eventGroupId: 'mi-eg-1' })
-    } as never, timeZone: () => 'Asia/Shanghai', createFollowUpSession: async () => 's-1' })
-    await expect(service.startFollowUp({ eventGroupId: 'mi-eg-1', analysisRunId: 'mi-ar-old' })).resolves.toMatchObject({ analysisRunId: 'mi-ar-old', sessionId: 's-1' })
-  })
   it('returns renderer-safe paged timeline data with an opaque cursor', () => {
     const fullAssessment = `${'宏观数据已发布，资本流向与价格反应需要结合后续证据判断。'.repeat(12)}结论仍需观察。`
     const service = createAnalysisTimelineService({
@@ -250,27 +240,6 @@ describe('analysisTimelineService', () => {
     })
   })
 
-  it('creates one follow-up session only after validating the same event group and run', async () => {
-    const createSession = vi.fn(async (input: { existingSessionId?: string }) => {
-      if (input.existingSessionId && input.existingSessionId !== 'session-1') throw new Error('analysis-follow-up-unavailable')
-      return 'session-1'
-    })
-    const service = createAnalysisTimelineService({
-     timeZone: () => 'Asia/Shanghai',
-      repository: {
-        getEventGroup: vi.fn((id: string) => id === 'mi-eg-1' ? ({ id: 'mi-eg-1', currentSummaryId: 'mi-as-1' }) : undefined),
-        getRun: vi.fn(() => ({ id: 'mi-ar-1', eventGroupId: 'mi-eg-1', status: 'succeeded' })),
-        getSummaryForRun: vi.fn(() => ({ id: 'mi-as-1', analysisRunId: 'mi-ar-1', eventGroupId: 'mi-eg-1' })),
-        getSummary: vi.fn(() => ({ id: 'mi-as-1', analysisRunId: 'mi-ar-1', eventGroupId: 'mi-eg-1' }))
-      } as never,
-      createFollowUpSession: createSession
-    })
-
-    await expect(service.startFollowUp({ eventGroupId: 'mi-eg-1', analysisRunId: 'mi-ar-1' })).resolves.toEqual({ agentId: 'crypto-market-analyst', sessionId: 'session-1', eventGroupId: 'mi-eg-1', analysisRunId: 'mi-ar-1' })
-    expect(createSession).toHaveBeenCalledOnce()
-    await expect(service.startFollowUp({ eventGroupId: 'mi-eg-other', analysisRunId: 'mi-ar-1' })).rejects.toThrow('analysis-event-group-not-found')
-    await expect(service.startFollowUp({ eventGroupId: 'mi-eg-1', analysisRunId: 'mi-ar-1', existingSessionId: 'foreign-session' })).rejects.toThrow('analysis-follow-up-unavailable')
-  })
 })
 
 function timelineEntry(runId = 'mi-ar-1') {

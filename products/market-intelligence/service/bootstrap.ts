@@ -53,8 +53,6 @@ import { readBriefingTimeline } from './intelligence/daily-briefing/dailyBriefin
 import { createCalendarBroadcastReader } from './intelligence/analysis/analysisTimelineBroadcast'
 import { registerDailyBriefingIpc } from './intelligence/ipc/registerDailyBriefingIpc'
 import type { ProductAgentPlatformDeps } from '@platform/desktop/main/productAgentPlatformWiring'
-import type { AnalysisSessionDependencies } from './intelligence/analysis/analysisFollowUpSession'
-import { createRunSessionPortFromDeps } from './intelligence/jobs/analysisRunSessionWiring'
 import { mountSignalAnalysisReader } from './intelligence/signals/mountSignalAnalysisReader'
 import { registerIntelligenceAgentToolHandlers } from './intelligence/agent-capabilities/handlerRegistry'
 import type {
@@ -123,10 +121,9 @@ const blsPythonRequestsBridge = createBlsPythonRequestsBridge({})
  * 产品启动依赖 = 宿主注入面 + 产品自己的会话端口 + **平台的智能体会话契约**。
  *
  * 第三项过去是这里自己抄的一份（字段相同、名字不同），两次因为两边漂移而红；
- * 现在形状只有一个出处：`ProductAgentPlatformDeps`。与 `AnalysisSessionDependencies` 的交集是有意的——
- * 那个端口只关心 `{ sessions }` 与 `SessionRef`，比契约更窄，窄的那一份各自留在自己的模块里。
+ * 现在形状只有一个出处：`ProductAgentPlatformDeps`。
  */
-export type ProductBootstrapDependencies = AnalysisSessionDependencies & ProductAgentPlatformDeps & {
+export type ProductBootstrapDependencies = ProductAgentPlatformDeps & {
   channelDispatchDuty?: import('./intelligence/ipc/registerWorkLogIpc').ChannelDispatchDutyPort; register: ProductIpcRegistrar
   jobRuntime: JobRuntime
   eventBusRuntime: EventBusRuntime
@@ -493,11 +490,6 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     getAnalysisSettings: intelligenceModule.marketAnalysisRuntime.getSettings,
     updateAnalysisSettings: intelligenceModule.marketAnalysisRuntime.updateSettings
   })
-  // 自动分析会话：构造留在装配模块，这里只交依赖与时钟（固定智能体下按 runId 幂等）。
-  intelligenceModule.marketAnalysisRuntime.setRunSessionPort(createRunSessionPortFromDeps(deps, {
-    timeZone: () => currentReaderTimeZone(),
-    log: deps.log
-  }))
   // 「这条信号分析过没有」的读口：装配层这里挂一次，卡片才有状态可显示。漏挂不会报错，只会
   // 让每张卡都显示「这次没查到」，所以这一处有专门的用例断言它真的被调用。
   mountSignalAnalysisReader({

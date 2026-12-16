@@ -15,7 +15,6 @@ import { identityRuleForCheck, newsIdentityRejectionOf, newsIdentityRuleOf, sett
 import { defaultPushDiagnostic } from './analysisPushDiagnostics'
 import { withFearGreedWork } from './analysisFearGreedWork'
 import { resolveAnalysisRunFailureDetail } from './analysisFailureDetail'
-import { ensureAnalysisRunSession } from './analysisRunSessionEnsure'
 import type { AnalysisManualFailure } from './analysisManualFailureNotifier'
 import { analysisUpstreamRetryPolicy, decideUpstreamRetry, waitForRetry } from './analysisUpstreamRetry'
 import { formatUnsafeOutputRedaction } from './analysisOutputValidator'
@@ -82,14 +81,6 @@ export function createAnalysisOrchestrator(deps: Readonly<AnalysisOrchestratorDe
   async function runClaimed(input: { analysisRunId: string; signal?: AbortSignal; significanceSignals?: readonly unknown[] }, runRecord: AnalysisRun, authorInvocation: Pick<StructuredModelInvocationService, 'invoke'> | undefined, laneHeld: boolean): Promise<AnalysisOrchestratorResult> {
     if (!deps.repository.claimRun(runRecord.id, deps.now())) return { status: 'failed', errorCode: 'analysis-run-not-available' }
     beginRunActivity(runRecord)
-    // 会话在「认领成功、还没调模型」之间建：失败那次也要有会话，否则最需要查原文的那种恰好没有。
-    // 建会话失败不影响这次分析——它是记录的附加物，不是分析的前提。
-    // 建不出来不许静默（F1 / 架构师条件）：端口缺失、窄查抛错、create 失败都留一条 marker。
-    await ensureAnalysisRunSession({
-      runId: runRecord.id,
-      queuedAt: runRecord.queuedAt,
-      ...(deps.ensureRunSession ? { ensure: deps.ensureRunSession } : {})
-    })
     if (input.signal?.aborted) return cancel(runRecord.id)
     const signal = input.signal ?? new AbortController().signal
     // 启动引导探到网络通之前排队的运行在这里等。门已结算时立即返回，所以这段只覆盖启动窗口：
@@ -564,7 +555,6 @@ export function createAnalysisOrchestrator(deps: Readonly<AnalysisOrchestratorDe
         idFactory: deps.idFactory,
         ...(proseLanguage === undefined ? {} : { proseLanguage }),
         ...(validated.identityLine === undefined ? {} : { identityLine: validated.identityLine }),
-        ...(deps.appendRunSummary === undefined ? {} : { appendRunSummary: deps.appendRunSummary }),
         ...(deps.recordDragonHall === undefined ? {} : { recordDragonHall: deps.recordDragonHall }),
         ...(deps.recordNewsDeepReview === undefined ? {} : { recordNewsDeepReview: deps.recordNewsDeepReview }),
         ...(deps.recordNewsMaterials === undefined ? {} : { recordNewsMaterials: deps.recordNewsMaterials }),

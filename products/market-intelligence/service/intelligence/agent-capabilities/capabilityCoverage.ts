@@ -31,11 +31,9 @@ export const intelligenceCapabilityCoverage: Readonly<Record<string, CoverageDec
   'marketAnalysis.getTimelineEntry': excluded('internal-view'),
   'marketAnalysis.getAnalysisRun': excluded('user-private-data'),
   // 失败详情里的三个入口（2026-12-01）：会话是读者的私有对话、原始输出是模型的未经过滤载荷。
-  'marketAnalysis.getAnalysisRunSession': excluded('user-private-data'),
   'marketAnalysis.getAnalysisRunIo': excluded('raw-payload'),
   'marketAnalysis.getSummary': excluded('internal-view'),
   'marketAnalysis.listPredictions': excluded('internal-view'),
-  'marketAnalysis.startFollowUp': excluded('destructive'),
   'marketAnalysis.getWorkspaceBinding': excluded('internal-view'),
   'marketAnalysis.requestInitialAnalysis': excluded('destructive'),
   // 按条解读的只读口只给新闻抽屉渲染（菜单状态、失败态），不回答 agent 问题。
