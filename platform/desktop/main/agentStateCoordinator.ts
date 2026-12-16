@@ -10,7 +10,6 @@ type AgentStateCoordinatorDependencies = {
   syncSkillsRuntimeFromState: (state: AgentStoreState) => void
   syncProductToolsRuntimeFromState?: (state: AgentStoreState) => void
   syncChannelsFromState: (state: AgentStoreState) => Promise<unknown> | void
-  syncTaskSchedulerFromState: (state: AgentStoreState) => void
   emitStateChanged: (state: AgentStoreState) => void
 }
 
@@ -38,7 +37,6 @@ export function createAgentStateCoordinator(deps: AgentStateCoordinatorDependenc
     deps.syncSkillsRuntimeFromState(nextState)
     deps.syncProductToolsRuntimeFromState?.(nextState)
     void deps.syncChannelsFromState(nextState)
-    deps.syncTaskSchedulerFromState(nextState)
     deps.emitStateChanged(nextState)
     return nextState
   }

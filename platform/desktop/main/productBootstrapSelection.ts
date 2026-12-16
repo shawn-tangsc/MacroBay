@@ -8,10 +8,8 @@ import type { ProductIpcMethod } from '../ipc/productIpcRegistry'
  * 不读文件、不注册、不碰 electron。抽出来之后两处判据能单独测。
  */
 export function resolveBootstrapProductManifests(
-  productManifests: readonly ProductManifest[],
-  taskSmokeEnabled: boolean
+  productManifests: readonly ProductManifest[]
 ): readonly ProductManifest[] {
-  if (taskSmokeEnabled) return []
   return productManifests
 }
 

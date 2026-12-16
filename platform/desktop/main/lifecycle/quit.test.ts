@@ -125,7 +125,6 @@ describe('runtime disposer order', () => {
         async () => { steps.push('adapter-6') }
       ],
       fenceChannels: () => steps.push('fence'),
-      stopTaskScheduler: () => steps.push('scheduler-stop'),
       stopJobs: () => steps.push('jobs-stop'),
       disposeProductServices: async () => { steps.push('product-disposers') },
       disposeAgentRuntimes: [async () => { steps.push('agent-runtime') }],
@@ -150,7 +149,6 @@ describe('runtime disposer order', () => {
       'adapter-5',
       'adapter-6',
       'fence',
-      'scheduler-stop',
       'jobs-stop',
       'product-disposers',
       'agent-runtime',
@@ -168,7 +166,6 @@ describe('runtime disposer order', () => {
       disposeMaintenanceTimers: [],
       disposeAdapters: [],
       fenceChannels: () => undefined,
-      stopTaskScheduler: () => undefined,
       stopJobs: () => undefined,
       disposeProductServices: async () => undefined,
       disposeAgentRuntimes: [],

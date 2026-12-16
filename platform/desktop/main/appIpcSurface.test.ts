@@ -116,13 +116,6 @@ describe('desktop main IPC surface', () => {
     expect(appSource).toContain('createElectronChannelCredentialVault')
     expect(modelIpcSource).toContain('IpcChannels.modelProvidersRunRuntimeChecks')
     expect(modelIpcSource).toContain('IpcChannels.modelProvidersGetRuntimeCheckReport')
-    expect(repositoriesSource).toContain('getPolicyPreset: async () => (await settingsStore.get()).agent.taskAutomation.policyPreset')
-    expect(agentRuntimeSource).toContain('taskManagementRuntime: taskManagementToolRuntimeService')
-    expect(assistantsAndRuntimesSource).toContain('taskManagementToolBridge: {')
-    expect(assistantsAndRuntimesSource).toContain('getTaskRunController: () => getAgentTaskRunController()')
-    expect(appSource).toContain('await getAgentTaskExecutionCoordinatorOrNull()?.recoverAfterRestart()')
-    expect(appSource).toContain('taskAutomationMaintenance.recoverAfterRestart()')
-    expect(appSource).toContain('scheduleTaskAutomationMaintenance(taskAutomationMaintenance)')
     // Channel maintenance no longer owns timers: it is registered as platform jobs and removed by
     // the disposer those registrations return. The guard follows the registration, not the old
     // method name — deleting the whole block must still turn it red.
@@ -181,32 +174,20 @@ describe('desktop main IPC surface', () => {
       'options.telegramOffsetRepository.auditBootstrapFenced(channelId, `telegram-runtime-${suffix}`)'
     )
     expect(appSource).not.toContain('agentServices.channels.create')
-    expect(appSource).toContain('getDisposeTaskAutomationMaintenance()?.()')
-    expect(repositoriesSource).toContain('agent: {\n          taskAutomation: { policyPreset }')
-    expect(appSource).not.toContain('...settings.agent,\n          taskAutomation: { policyPreset }')
   })
 
-  it('keeps the task smoke fixture launch-only before normal persistence composition', () => {
-    const smokeImport = "import { configureTaskAutomationSmokeProfile } from './taskAutomationSmokeProfile'"
-    const smokeSetup = 'const taskAutomationSmokeProfile = configureTaskAutomationSmokeProfile({'
-    expect(appSource).toContain(smokeImport)
-    expect(appSource).toContain(smokeSetup)
+  it('keeps test fixtures launch-only before normal persistence composition', () => {
     expect(appSource).toContain('const productAcceptanceRequested = resolveProductAcceptanceProfileOptIn({')
-    expect(appSource).toContain('environment: productAcceptanceRequested ? {} : process.env')
-    expect(appSource.indexOf(smokeSetup)).toBeGreaterThan(-1)
     // 设置存储随构造根搬到 platformCore：时机由「接缝先执行、再调用 createPlatformCore」保证。
     expect(appSource.indexOf('app.setPath(\'userData\''))
       .toBeLessThan(appSource.indexOf('createPlatformCore({'))
-    expect(repositoriesSource).toContain('createTaskAutomationSmokeSeed(')
-    expect(assistantsAndRuntimesSource).toContain('createTaskAutomationSmokeDriver(')
     expect(assistantsAndRuntimesSource).toContain('mergeAndReplaceAgentSessionState(state, sessionId)')
     // 构造点搬进 channelsAndJobs 片：adapter 与 supervisor 都在那里，退出链仍在 app.ts。
     expect(channelsAndJobsSource).toContain('new ChannelRuntimeSupervisor({')
     expect(appSource).not.toContain('channelRuntimeService')
-    expect(assistantsAndRuntimesSource).toContain('if (taskAutomationSmokeProfile.enabled)')
-    expect(appSource).toContain('resolveBootstrapProductManifests(options.productManifests ?? [], taskAutomationSmokeProfile.enabled)')
+    expect(appSource).toContain('resolveBootstrapProductManifests(options.productManifests ?? [])')
     expect(collapseWhitespace(appSource)).toContain(
-      collapseWhitespace('registerProductServices: taskAutomationSmokeProfile.enabled ? undefined : async () => options.registerProductServices?.({')
+      collapseWhitespace('registerProductServices: async () => options.registerProductServices?.({')
     )
     expect(webIpcSource).toContain('IpcChannels.webSearchFetchUrls')
     expect(storageIpcSource).toContain('IpcChannels.storageListCaches')
@@ -219,9 +200,6 @@ describe('desktop main IPC surface', () => {
     expect(appSource).toContain(acceptanceImport)
     expect(appSource).toContain('resolveProductAcceptanceProfileOptIn')
     expect(appSource).toContain(acceptanceSetup)
-    expect(appSource.indexOf('const productAcceptanceRequested = resolveProductAcceptanceProfileOptIn({')).toBeLessThan(
-      appSource.indexOf('const taskAutomationSmokeProfile = configureTaskAutomationSmokeProfile({')
-    )
     expect(appSource.indexOf('const productAcceptanceRequested = resolveProductAcceptanceProfileOptIn({')).toBeLessThan(
       appSource.indexOf(acceptanceSetup)
     )
@@ -278,7 +256,7 @@ describe('desktop main IPC surface', () => {
   it('passes the existing generic provider vault through the product service seam', () => {
     expect(appSource).toContain('secretVault: providerSecretVault')
     expect(appSource.indexOf('secretVault: providerSecretVault')).toBeGreaterThan(
-      appSource.indexOf('registerProductServices: taskAutomationSmokeProfile.enabled ? undefined : async () => options.registerProductServices?.({')
+      appSource.indexOf('registerProductServices: async () => options.registerProductServices?.({')
     )
   })
 
@@ -286,7 +264,7 @@ describe('desktop main IPC surface', () => {
     // 默认翻译模型等默认值只读透出：产品不得自己读写 app settings。
     expect(appSource).toContain('getModelDefaults: async () => (await settingsStore.readStartup()).modelDefaults')
     expect(appSource.indexOf('getModelDefaults: async () => (await settingsStore.readStartup()).modelDefaults')).toBeGreaterThan(
-      appSource.indexOf('registerProductServices: taskAutomationSmokeProfile.enabled ? undefined : async () => options.registerProductServices?.({')
+      appSource.indexOf('registerProductServices: async () => options.registerProductServices?.({')
     )
     expect(generatedProductServicesSource).toContain('getModelDefaults: () => Promise<ModelDefaultsSettings>')
   })
@@ -296,8 +274,7 @@ describe('desktop main IPC surface', () => {
     // 只断言模块里有函数会变成永不红的空壳（函数在、没人调）。
     expect(productBootstrapSelectionSource).toContain('function resolveBootstrapProductManifests(')
     expect(productBootstrapSelectionSource).toContain('productManifests: readonly ProductManifest[]')
-    expect(productBootstrapSelectionSource).toContain('taskSmokeEnabled: boolean')
-    expect(productBootstrapSelectionSource).toContain('if (taskSmokeEnabled) return []')
+    expect(productBootstrapSelectionSource).not.toContain('taskSmokeEnabled')
     expect(appSource).toContain('resolveBootstrapProductManifests(')
     expect(appSource).not.toContain('productAcceptanceProfile.enabled ? []')
     expect(appSource).toContain('reportProductAcceptanceRegistration({')
@@ -332,7 +309,7 @@ describe('desktop main IPC surface', () => {
     const bootWindow = 'await mainWindowHost.createAndWire()'
     // 启动时应用代理设置；历史遗留的坏地址会退回直连，但必须留日志，不许无声。
     const proxyApply = 'await applySessionProxySettings((await settingsStore.readStartup()).network, {'
-    const productRegistration = 'registerProductServices: taskAutomationSmokeProfile.enabled ? undefined : async () => options.registerProductServices?.({'
+    const productRegistration = 'registerProductServices: async () => options.registerProductServices?.({'
     const productSeal = 'productIpcRegistry.seal(expectedProductIpcMethods(productManifests))'
     const rendererLoad = 'loadWindow: () => mainWindowHost.loadAndMount()'
 
@@ -351,7 +328,7 @@ describe('desktop main IPC surface', () => {
   it('recovers stale persistent job runs before product startup can enqueue current-process work', () => {
     const bootstrapSource = collapseWhitespace(appSource.slice(appSource.indexOf('export async function bootstrapDesktopApp(')))
     const staleRecovery = 'jobRuntime.recover()'
-    const productRegistration = 'registerProductServices: taskAutomationSmokeProfile.enabled ? undefined : async () => options.registerProductServices?.({'
+    const productRegistration = 'registerProductServices: async () => options.registerProductServices?.({'
 
     expect(bootstrapSource).toContain(staleRecovery)
     expect(looseIndexOf(bootstrapSource, staleRecovery)).toBeLessThan(looseIndexOf(bootstrapSource, productRegistration))
@@ -361,7 +338,7 @@ describe('desktop main IPC surface', () => {
     const bootstrapSource = collapseWhitespace(appSource.slice(appSource.indexOf('export async function bootstrapDesktopApp(')))
     // 启动时应用代理设置；历史遗留的坏地址会退回直连，但必须留日志，不许无声。
     const proxyApply = 'await applySessionProxySettings((await settingsStore.readStartup()).network, {'
-    const productRegistration = 'registerProductServices: taskAutomationSmokeProfile.enabled ? undefined : async () => options.registerProductServices?.({'
+    const productRegistration = 'registerProductServices: async () => options.registerProductServices?.({'
     const rendererLoad = 'loadWindow: () => mainWindowHost.loadAndMount()'
     const proxyApplyIndex = looseIndexOf(bootstrapSource, proxyApply)
     const productRegistrationIndex = looseIndexOf(bootstrapSource, productRegistration)

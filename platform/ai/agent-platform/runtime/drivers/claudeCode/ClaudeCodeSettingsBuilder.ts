@@ -183,9 +183,5 @@ function buildRuntimeMcpApprovalByName(composition: AgentRuntimeComposition): Re
     approvals[runtimeName] = tool.approval
   }
 
-  for (const toolName of composition.taskManagement?.toolNames ?? []) {
-    approvals[toolName] = 'auto'
-  }
-
   return approvals
 }

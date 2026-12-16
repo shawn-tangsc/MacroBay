@@ -195,25 +195,6 @@ describe('Claude Code settings builder', () => {
     expect(settings.disallowedTools).toEqual(['Bash', 'mcp__filesystem__writeFile'])
   })
 
-  it('projects task tools into the source-neutral runtime MCP approval map', () => {
-    const settings = buildClaudeCodeSettingsFromComposition({
-      ...baseComposition,
-      taskManagement: {
-        agentId: 'agent-1',
-        toolNames: ['scheduled_task_list', 'scheduled_task_create'],
-        tools: []
-      }
-    })
-
-    expect(settings.runtimeMcpToolNames).toEqual(['scheduled_task_list', 'scheduled_task_create'])
-    expect(settings.runtimeMcpApprovalByName).toEqual({
-      scheduled_task_list: 'auto',
-      scheduled_task_create: 'auto'
-    })
-    expect(settings.runtimeMcpToolNames).not.toContain('scheduled_task_run_now')
-    expect(settings.runtimeMcpToolNames).not.toContain('scheduled_task_cancel_run')
-  })
-
   it('keeps product tool approvals in the same source-neutral map', () => {
     const settings = buildClaudeCodeSettingsFromComposition({
       ...baseComposition,

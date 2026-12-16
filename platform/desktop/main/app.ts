@@ -1,6 +1,5 @@
 import { app, BrowserWindow, ipcMain, Menu, nativeTheme, protocol, safeStorage, session, shell, type IpcMainInvokeEvent, type Tray } from 'electron'
 import { mkdirSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
 import { release } from 'node:os'
 import { join, resolve } from 'node:path'
 
@@ -10,7 +9,6 @@ import { createAgentRuntimeConsoleTraceRecorder } from '../../ai/agent-platform/
 import { AgentRuntimeCompositionService } from '../../ai/agent-platform/runtime/AgentRuntimeCompositionService'
 import { resolveEffectiveAgentModel } from '../../ai/agent-platform/runtime/effectiveAgentModel'
 import { APP_ACCEPTANCE_NAME, APP_BUNDLE_ID, APP_INTERNAL_NAME } from '../appIdentity'
-import { TaskManagementToolRuntimeService } from '../../ai/agent-platform/runtime/tasks'
 import {
   registerChannelMaintenanceJobHandlers,
   scheduleChannelMaintenanceJobs
@@ -92,7 +90,6 @@ import { applySessionProxySettings } from '../../network/applySessionProxySettin
 import { assertProxySettingsPatchAccepted } from '../../network/proxySettingsGuard'
 import { DIRECT_PROBE_ENDPOINTS, isLoopbackProxyEndpoint, isProxyEndpointReachable, parseResolvedProxy, probeDirectEgress } from '../../network/proxySelfTest'
 import { createShellTimeZoneProvider } from './shellTimeZone'
-import { createTaskIpcScheduleValidationOptions } from './taskScheduleValidationOptions'
 import { createJsonFileStorage } from '../../storage/jsonFileStorage'
 import { listQuarantineCopies } from '../../storage/quarantine/quarantineCopies'
 import { composeUpdateCheck } from './composition/updateCheck'
@@ -157,16 +154,11 @@ import { validateLaunchExternalAppRequest } from './externalApps/externalAppLaun
 import { createCacheGovernanceIpcHandlers } from './cacheGovernanceIpcHandlers'
 import { createWebSearchIpcHandlers } from './webSearchIpcHandlers'
 import { createAgentStateCoordinator, type ReplaceAgentStateOptions } from './agentStateCoordinator'
-import { createAgentTaskJobBridge } from './agentTaskJobBridge'
-import { createAgentTaskRunController } from './agentTaskRunController'
 import { registerJobIpcHandlers } from './jobIpcHandlers'
 import { createSkillRuntimeCapabilityResolver, createSkillRuntimeToolsResolver } from './skillRuntimeCapabilities'
 import { createSkillRuntimeToolHost } from './skillRuntimeToolHost'
 import { persistSkillRowChanges } from './skillRowPersistence'
-import { scheduleTaskAutomationMaintenance } from './taskAutomationMaintenance'
 import { composeProductAgentPlatformDeps, type ProductAgentPlatformDeps } from './productAgentPlatformWiring'
-import { composeAgentTaskRuntime } from './taskAutomationWiring'
-import { configureTaskAutomationSmokeProfile } from './taskAutomationSmokeProfile'
 import { configureProductAcceptanceProfile, resolveProductAcceptanceProfileOptIn } from './productAcceptanceProfile'
 import {
   appendWorkspaceTestFixtureManifests,
@@ -175,10 +167,6 @@ import {
   installWorkspaceTestFixtureHandle,
   resolveWorkspaceTestFixtures
 } from './workspaceTestFixtures'
-import {
-  createTaskAutomationSmokeDriver,
-  createTaskAutomationSmokeSeed
-} from './taskAutomationSmokeFixture'
 import {
   createClaudeAgentSdkRuntime,
   createClaudeSdkPreferredExecutor,
@@ -195,7 +183,7 @@ import { CacheRegistry } from '../../storage/cache-governance/CacheRegistry'
 import { registerPlatformCacheProviders } from '../../storage/cache-governance/platformCacheProviders'
 import { createProductCacheRegistrar } from '../../storage/cache-governance/productCacheRegistrar'
 import { createProductServiceDisposerRegistry } from '../../product-registry/productServiceDisposerRegistry'
-import { getAgentTaskExecutionCoordinator, getAgentTaskExecutionCoordinatorOrNull, getAgentTaskRunController, getDisposeChannelMaintenanceJobs, getDisposeJobRunRetention, getDisposeTaskAutomationMaintenance, getInstalledProductManifestIds, getJobRuntimeForDisposal, getPanelWorkspaceForDisposal, getProductIpcRegistryForDisposal, setAgentTaskExecutionCoordinator, setAgentTaskRunController, setDisposeChannelMaintenanceJobs, setDisposeJobRunRetention, setDisposeTaskAutomationMaintenance, setInstalledProductManifestIds, setJobRuntimeForDisposal, setPanelWorkspaceForDisposal, setProductIpcRegistryForDisposal } from './composition/slots'
+import { getDisposeChannelMaintenanceJobs, getDisposeJobRunRetention, getInstalledProductManifestIds, getJobRuntimeForDisposal, getPanelWorkspaceForDisposal, getProductIpcRegistryForDisposal, setDisposeChannelMaintenanceJobs, setDisposeJobRunRetention, setInstalledProductManifestIds, setJobRuntimeForDisposal, setPanelWorkspaceForDisposal, setProductIpcRegistryForDisposal } from './composition/slots'
 import { bindReplaceAgentState } from './composition/agentStateBridge'
 import { createPlatformCore } from './composition/platformCore'
 import { createRepositories } from './composition/repositories'
@@ -208,7 +196,6 @@ bindReplaceAgentState(replaceAgentState)
 
 
 let tray: Tray | null = null
-let agentTaskJobBridge: ReturnType<typeof createAgentTaskJobBridge> | null = null
 let agentStateCoordinator: ReturnType<typeof createAgentStateCoordinator> | null = null
 // `app.getPath('userData')` below is derived from the application name. Set the stable name
 // before the first path read so development runs do not fall back to a shared Chromium profile.
@@ -228,10 +215,6 @@ if (process.platform === 'win32') app.setAppUserModelId(APP_BUNDLE_ID)
 const productAcceptanceRequested = resolveProductAcceptanceProfileOptIn({
   environment: process.env,
   argv: process.argv
-})
-const taskAutomationSmokeProfile = configureTaskAutomationSmokeProfile({
-  environment: productAcceptanceRequested ? {} : process.env,
-  app
 })
 const productAcceptanceProfile = configureProductAcceptanceProfile({
   environment: process.env,
@@ -261,24 +244,17 @@ const {
   providerStore,
   appLog,
   rendererProcessLog,
-  mainWindowHost,
-  taskIpcScheduleValidationOptions
+  mainWindowHost
 } = platformCore
 // 出网守卫：模块加载期安装，早于 `app.whenReady()`，也早于任何 Node/undici 出网。
 // 启动顺序、来路与「只兜一个系统调用」的边界见 platform/network/socketTypeOfServiceGuard.ts。
 installSocketTypeOfServiceGuard({ log: appLog.log })
-async function refreshTaskStateAfterCommit(): Promise<void> {
-  const state = await agentServices.state.getState()
-  agentTaskSchedulerRuntimeService.syncFromState(state)
-  agentBroadcasts.stateChanged(state)
-}
 const webSearchCredentialStore = createWebSearchCredentialStore(
   createJsonFileStorage(join(app.getPath('userData'), 'platform', 'web-search-credentials.json'), { providers: {} })
 )
   const repositories = createRepositories({
     userDataPath: app.getPath('userData'),
-    core: platformCore,
-    taskAutomationSmokeProfile
+    core: platformCore
   })
   const {
     legacyAgentStorage,
@@ -310,12 +286,9 @@ const webSearchCredentialStore = createWebSearchCredentialStore(
     core: platformCore,
     repositories,
     hooks: {
-      getAgentTaskExecutionCoordinator, getAgentTaskExecutionCoordinatorOrNull, setAgentTaskExecutionCoordinator,
-      getAgentTaskRunController, setAgentTaskRunController,
       getJobRuntimeForDisposal, setJobRuntimeForDisposal,
       getPanelWorkspaceForDisposal, setPanelWorkspaceForDisposal,
       getProductIpcRegistryForDisposal, setProductIpcRegistryForDisposal,
-      getDisposeTaskAutomationMaintenance, setDisposeTaskAutomationMaintenance,
       getDisposeJobRunRetention, setDisposeJobRunRetention,
       getDisposeChannelMaintenanceJobs, setDisposeChannelMaintenanceJobs,
       getInstalledProductManifestIds, setInstalledProductManifestIds
@@ -334,7 +307,6 @@ const webSearchCredentialStore = createWebSearchCredentialStore(
     productAgentToolRegistry,
     productAgentToolRuntimeService,
     skillsRuntimeService,
-    taskManagementToolRuntimeService,
     agentRuntimeCompositionService,
     agentRuntimeService,
   registerProductAgentToolHandler,
@@ -351,10 +323,6 @@ const runtimeDisposer = createRuntimeDisposer({
     reportPanelWorkspaceFlush({ report: await workspace.flushLayout() })
   },
   disposeMaintenanceTimers: [
-    () => {
-      getDisposeTaskAutomationMaintenance()?.()
-      setDisposeTaskAutomationMaintenance(null)
-    },
     () => {
       getDisposeJobRunRetention()?.()
       setDisposeJobRunRetention(null)
@@ -376,7 +344,6 @@ const runtimeDisposer = createRuntimeDisposer({
     async () => { getBypassEmbedComposition().dispose(); await (await import('./mcp/localMcpStartup')).disposeLocalMcp() },
   ],
   fenceChannels: () => channelManagementRepository.fenceAllForQuit(new Date().toISOString()),
-  stopTaskScheduler: () => agentTaskSchedulerRuntimeService.stop(),
   stopJobs: () => getJobRuntimeForDisposal()?.stopAll(),
   disposeProductServices: () => productServiceDisposerRegistry.disposeAll(),
   disposeAgentRuntimes: [() => agentRuntimeService.dispose()],
@@ -406,7 +373,6 @@ const channelsAndJobs = createChannelsAndJobs({
   repositories: {
     agentDatabase,
     agentRepositories,
-    agentServices,
     agentStore,
     channelInboundRepository,
     channelDeliveryRepository,
@@ -427,8 +393,7 @@ const {
   channelInboundService,
   channelInboundExecutionRunner,
   channelDeliveryMaintenance,
-  deliverTaskResultToChannels, channelDeliveryService, channelCapability,
-  taskAutomationMaintenance,
+  channelDeliveryService, channelCapability,
   telegramRuntimeManager,
   slackRuntimeManager,
   larkRuntimeManager,
@@ -442,22 +407,6 @@ const {
   discordRuntimeMaintenance,
   wechatRuntimeMaintenance
 } = channelsAndJobs
-const {
-  dispatchService: agentTaskDispatchService,
-  schedulerRuntimeService: agentTaskSchedulerRuntimeService
-} = composeAgentTaskRuntime({
-  services: agentServices,
-  runtime: agentRuntimeService,
-  timeZone: () => shellTimeZone.get(),
-  getJobBridge: () => agentTaskJobBridge,
-  readHeartbeat: readHeartbeatFileFromWorkspace,
-  deliverTaskResult: deliverTaskResultToChannels.deliver,
-  getAgentState: () => agentStore.getState(),
-  publishStateChanged: (state) => agentBroadcasts.stateChanged(state),
-  getExecutionCoordinator: getAgentTaskExecutionCoordinatorOrNull,
-  setExecutionCoordinator: setAgentTaskExecutionCoordinator,
-  startupAt: new Date().toISOString()
-})
 agentStateCoordinator = createAgentStateCoordinator({
   getState: () => agentStore.getState(),
   replaceState: (state) => agentStore.replace(state),
@@ -466,7 +415,6 @@ agentStateCoordinator = createAgentStateCoordinator({
   syncSkillsRuntimeFromState,
   syncProductToolsRuntimeFromState: syncProductToolsRuntimeFromState,
   syncChannelsFromState: () => undefined,
-  syncTaskSchedulerFromState: (state) => agentTaskSchedulerRuntimeService.syncFromState(state),
   emitStateChanged: (state) => {
     agentBroadcasts.stateChanged(state)
   }
@@ -534,12 +482,10 @@ const assistantsAndRuntimes = createAssistantsAndRuntimes({
   providerRuntimeCheckService,
   webSearchService,
   agentModelCompatibilityControl,
-  agentTaskSchedulerRuntimeService,
   agentBroadcasts,
   syncSkillsRuntimeFromState,
   syncProductToolsRuntimeFromState,
-  workspaceTestFixtures,
-  taskAutomationSmokeProfile
+  workspaceTestFixtures
 })
 const {
   isAgentWebSearchProviderReady
@@ -715,26 +661,6 @@ function registerIpcHandlers(
   )
 }
 
-async function readHeartbeatFileFromWorkspace(workspacePath: string): Promise<string | null> {
-  const heartbeatPath = resolve(workspacePath, 'heartbeat.md')
-  const normalizedWorkspacePath = resolve(workspacePath)
-  if (!heartbeatPath.startsWith(`${normalizedWorkspacePath}/`) && heartbeatPath !== normalizedWorkspacePath) {
-    return null
-  }
-
-  try {
-    const content = await readFile(heartbeatPath, 'utf8')
-    const trimmed = content.trim()
-    return trimmed ? trimmed : null
-  } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code
-    if (code === 'ENOENT') {
-      return null
-    }
-    throw error
-  }
-}
-
 async function createAndLoadMainWindow(): Promise<void> {
   await mainWindowHost.createAndLoad()
 }
@@ -760,7 +686,7 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
   // PLAT-33：既有解析入口**逐字不动**（未命中 seam 时恒为原数组身份 ⇒ 生产零影响）；受控 fixture 清单
   // 只在 seam 命中时经纯函数追加（零长度短路 ⇒ 不复制数组）。
   const productManifests = appendWorkspaceTestFixtureManifests(
-    resolveBootstrapProductManifests(options.productManifests ?? [], taskAutomationSmokeProfile.enabled),
+    resolveBootstrapProductManifests(options.productManifests ?? []),
     workspaceTestFixtures.productManifests
   )
   setInstalledProductManifestIds(productManifests.map((manifest) => manifest.id))
@@ -804,11 +730,6 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
   jobRuntime.recover()
   const jobRunQueryService = createJobRunQueryService({ runtime: jobRuntime })
   const jobScheduleQueryService = createJobScheduleQueryService({ runtime: jobRuntime })
-  agentTaskJobBridge = createAgentTaskJobBridge({ jobRuntime })
-  setAgentTaskRunController(createAgentTaskRunController({
-    jobs: jobRunQueryService,
-    jobRuntime
-  }))
   /**
    * 内置 Agent / 会话文案的语言解析入口。
    *
@@ -966,7 +887,7 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
   })
 
   const productBootstrap = await runProductBootstrap({
-      registerProductServices: taskAutomationSmokeProfile.enabled ? undefined : async () => options.registerProductServices?.({
+      registerProductServices: async () => options.registerProductServices?.({
               channelDispatchDuty: new (await import('@platform/channels')).ChannelDispatchRunRepository(agentDatabase), register: productIpcRegistry.register,
               jobRuntime,
               eventBusRuntime: getEventBusRuntime(),
@@ -1046,8 +967,6 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
     )
   )
 
-  markBootStep('restore-task-records', 'start')
-  await getAgentTaskExecutionCoordinatorOrNull()?.recoverAfterRestart()
   // 通道的**库内**收尾留在这里（首屏读到的通道状态必须是收尾之后的）；起运行时与网络自检在挂载之后。
   markBootStep('channels.recover', 'start')
   await channelManagementService.recover()
@@ -1058,10 +977,8 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
       return providers.some((provider) => provider.enabled && Boolean(provider.apiKeyRef))
     }
   })
-  taskAutomationMaintenance.recoverAfterRestart()
   markBootStep('restore-tools-mcp-scheduler', 'start')
   syncProductToolsRuntimeFromState(await agentStore.getState())
-  agentTaskSchedulerRuntimeService.syncFromState(await agentStore.getState())
   // 界面先上：通道的网络恢复（起运行时 + 自检退避）挪到挂载之后，理由见 `boot/desktopBootSequence.ts`。
   await loadWindowThenRestoreInBackground({
     log: appLog,
@@ -1074,7 +991,6 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
       resumeRequested: () => channelManagementService.resumeRequested()
     })
   })
-  setDisposeTaskAutomationMaintenance(scheduleTaskAutomationMaintenance(taskAutomationMaintenance))
   setDisposeJobRunRetention(scheduleJobRunRetention(jobRunStore, { log: appLog.log }))
   const channelMaintenanceJobDeps = {
     deliveryCleanup: () => channelDeliveryMaintenance.runSlice(),
@@ -1090,7 +1006,6 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
   }
   registerChannelMaintenanceJobHandlers(jobRuntime, channelMaintenanceJobDeps)
   setDisposeChannelMaintenanceJobs(scheduleChannelMaintenanceJobs(jobRuntime, channelMaintenanceJobDeps))
-  agentTaskSchedulerRuntimeService.start()
   agentRuntimeService.subscribe((snapshot) => {
     agentBroadcasts.runtimeStateChanged(snapshot)
   })

@@ -32,7 +32,7 @@ import {
 
 /**
  * 受控 agent/session/workspace 种子。agent `type` 必须落在既有 `AgentType` 联合（= `claude-code`）上，
- * 因为流源桩是**替换既有 claude-code 驱动注册**（与 `createTaskAutomationSmokeDriver` 同一注册点），
+ * 因为流源桩是**替换既有 claude-code 驱动注册**（与旧的测试驱动桩同一注册点），
  * 而不是新增一个 AgentType（那会牵动 schema、UI 与产品侧校验）。
  */
 export function createWorkspaceTestFixtureAgentSeed(createdAt: string): AgentStoreSeed {

@@ -12,10 +12,6 @@ import type { ProductAgentToolsRuntimeSnapshot } from '../productTools/productAg
 import type { ProductAgentToolRuntimeService } from '../productTools/ProductAgentToolRuntimeService'
 import { buildProductAgentToolSourceId } from '../productTools/ProductAgentToolRegistry'
 import type { AgentSkillsRuntimeSnapshot } from '../skills/skillRuntimeSchemas'
-import {
-  TaskManagementToolRuntimeService,
-  type TaskManagementToolsRuntimeSnapshot
-} from './tasks/TaskManagementToolRuntimeService'
 import { DEFAULT_SYSTEM_WORKSPACE_PATH, type AgentWorkspaceType } from '../schemas/workspaceSchemas'
 import type { McpRuntimeSnapshot, McpServerEntity } from '../schemas/mcpServerSchemas'
 import type { EffectiveAgentModel } from './effectiveAgentModel'
@@ -52,7 +48,6 @@ export type AgentRuntimeComposition = {
   }
   skills: AgentSkillsRuntimeSnapshot
   productTools?: ProductAgentToolsRuntimeSnapshot
-  taskManagement?: TaskManagementToolsRuntimeSnapshot
 }
 
 type AgentRuntimeCompositionInput = {
@@ -65,7 +60,6 @@ type AgentRuntimeCompositionServiceDependencies = {
   toolRegistry: ToolRegistry
   skillsRuntime: Pick<SkillsRuntimeService, 'getAgentRuntime'>
   productToolsRuntime?: Pick<ProductAgentToolRuntimeService, 'getAgentRuntime'>
-  taskManagementRuntime?: Pick<TaskManagementToolRuntimeService, 'getAgentRuntime'>
   /**
    * 智能体没有显式绑定模型时使用的模型（默认智能体模型）。
    * 由 `effectiveAgentModel` 实现；缺省 = 保持 `agent.model` 原值（老行为）。
@@ -102,7 +96,6 @@ export class AgentRuntimeCompositionService {
     const enabledMcpServerIds = agent.mcps ?? []
     const skills = this.deps.skillsRuntime.getAgentRuntime(input.state, agent.id)
     const productTools = this.deps.productToolsRuntime?.getAgentRuntime(input.state, agent.id) ?? emptyProductToolsSnapshot(agent.id)
-    const taskManagement = (this.deps.taskManagementRuntime ?? defaultTaskManagementRuntime).getAgentRuntime(input.state, agent.id)
     const registryTools = this.deps.toolRegistry.listBySources(
       buildRuntimeToolSourceIds(agent.id, enabledMcpServerIds, skills, productTools)
     )
@@ -143,13 +136,10 @@ export class AgentRuntimeCompositionService {
           }))
       },
       skills,
-      ...(productTools.toolIds.length > 0 || productTools.packages.length > 0 ? { productTools } : {}),
-      ...(taskManagement.toolNames.length > 0 ? { taskManagement } : {})
+      ...(productTools.toolIds.length > 0 || productTools.packages.length > 0 ? { productTools } : {})
     }
   }
 }
-
-const defaultTaskManagementRuntime = new TaskManagementToolRuntimeService()
 
 function resolveRuntimeWorkspacePath(
   workspace: AgentStoreState['sessions'][number]['workspace'] | undefined

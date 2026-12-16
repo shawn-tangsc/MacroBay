@@ -62,7 +62,6 @@ function createCoordinator(
   let state = initialState
   const syncSkillsRuntimeFromState = vi.fn()
   const syncChannelsFromState = vi.fn()
-  const syncTaskSchedulerFromState = vi.fn()
   const emitStateChanged = vi.fn()
   const coordinator = createAgentStateCoordinator({
     getState: async () => state,
@@ -74,7 +73,6 @@ function createCoordinator(
     reconcileWorkspaceSkills: service.reconcileWorkspaceSkills.bind(service),
     syncSkillsRuntimeFromState,
     syncChannelsFromState,
-    syncTaskSchedulerFromState,
     emitStateChanged
   })
 
@@ -86,7 +84,6 @@ function createCoordinator(
     },
     syncSkillsRuntimeFromState,
     syncChannelsFromState,
-    syncTaskSchedulerFromState,
     emitStateChanged
   }
 }
@@ -144,7 +141,6 @@ describe('agent state coordinator', () => {
     expect((await lstat(join(workspace.path, '.claude', 'skills', 'builtin-code-reader'))).isSymbolicLink()).toBe(true)
     expect(harness.syncSkillsRuntimeFromState).toHaveBeenCalledWith(result)
     expect(harness.syncChannelsFromState).toHaveBeenCalledWith(result)
-    expect(harness.syncTaskSchedulerFromState).toHaveBeenCalledWith(result)
     expect(harness.emitStateChanged).toHaveBeenCalledWith(result)
   })
 

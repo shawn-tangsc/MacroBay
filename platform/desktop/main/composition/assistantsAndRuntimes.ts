@@ -1,7 +1,6 @@
 import { processBootId } from '../processBootId'
 
 import { ClaudeCodeRuntimeDriver } from '../../../ai/agent-platform/runtime/drivers/claudeCode'
-import type { AgentTaskSchedulerRuntimeService } from '../../../ai/agent-platform/runtime/tasks'
 import { mergeAgentRuntimeSessionState, type AgentStoreState } from '../../../ai/agent-platform/store/agentStore'
 import { buildAgentSkillsRuntimeCatalog } from '../../../ai/agent-platform/skills/skillRuntimeInspector'
 import type { createWebSearchService } from '../../../ai/web-search/runtime/WebSearchService'
@@ -10,8 +9,6 @@ import type { createAgentModelRuntimeProbeService } from '../agentModelCompatibi
 import type { createAgentRuntimeProbeSnapshotStore } from '../agentModelCompatibility/AgentRuntimeProbeSnapshotStore'
 import type { createProviderRuntimeCheckService } from '../agentModelCompatibility/ProviderRuntimeCheckService'
 import type { createAgentModelGatewayService } from '../agentModelGateway/AgentModelGatewayService'
-import { createTaskAutomationSmokeDriver } from '../taskAutomationSmokeFixture'
-import type { configureTaskAutomationSmokeProfile } from '../taskAutomationSmokeProfile'
 import { createWorkspaceTestStreamDriver, installWorkspaceTestFixtureHandle, type resolveWorkspaceTestFixtures } from '../workspaceTestFixtures'
 import {
   createClaudeAgentSdkRuntime,
@@ -25,7 +22,6 @@ import type { createAgentRuntime } from './agentRuntime'
 import type { createChannelsAndJobs } from './channelsAndJobs'
 import type { createPlatformCore } from './platformCore'
 import type { createRepositories } from './repositories'
-import { getAgentTaskRunController } from './slots'
 
 /**
  * 助手与智能体运行时驱动的构造（web search bridge、claude 运行时、agent handler、助手服务/handler）。
@@ -42,8 +38,7 @@ import { getAgentTaskRunController } from './slots'
  * | `agentBroadcasts` | 每次状态替换后 | 发送那一刻现取主窗，持有旧引用会发进死窗 |
  * | `agentModelCompatibilityControl` | handler 组装时 | 兼容性控制只有一个实例，两处各建会各判一套 |
  * | `webSearchService` | 每次出网资格判断/搜索时 | 设置可变，快照会读到旧开关 |
- * | `agentTaskSchedulerRuntimeService` | 会话状态替换后同步 | 调度器只有一个，切片不另起 |
- * | `workspaceTestFixtures` / `taskAutomationSmokeProfile` | 构造期选驱动 | 这是测试/烟测的接缝开关，只在注册驱动时读一次 |
+ * | `workspaceTestFixtures` | 构造期选驱动 | 这是测试/烟测的接缝开关，只在注册驱动时读一次 |
  *
  * 一条**不许在这里判断**的事：会话文本怎么合并由 `mergeAgentRuntimeSessionState`（存储层）判，
  * 这里只负责在替换后按顺序同步技能、产品工具、MCP、调度与广播——顺序乱了会漏一次同步。
@@ -58,12 +53,10 @@ export type AssistantsAndRuntimesPorts = Readonly<{
   providerRuntimeCheckService: ReturnType<typeof createProviderRuntimeCheckService>
   webSearchService: ReturnType<typeof createWebSearchService>
   agentModelCompatibilityControl: ReturnType<typeof createAgentModelCompatibilityControl>
-  agentTaskSchedulerRuntimeService: InstanceType<typeof AgentTaskSchedulerRuntimeService>
   agentBroadcasts: AgentBroadcasts
   syncSkillsRuntimeFromState: (state: AgentStoreState) => void
   syncProductToolsRuntimeFromState: (state: AgentStoreState) => void
   workspaceTestFixtures: ReturnType<typeof resolveWorkspaceTestFixtures>
-  taskAutomationSmokeProfile: ReturnType<typeof configureTaskAutomationSmokeProfile>
 }>
 
 export type AssistantsAndRuntimes = Readonly<{
@@ -72,30 +65,26 @@ export type AssistantsAndRuntimes = Readonly<{
 
 export function createAssistantsAndRuntimes(ports: AssistantsAndRuntimesPorts): AssistantsAndRuntimes {
   const { providerStore } = ports.core
-  const { agentStore, agentServices } = ports.repositories
+  const { agentStore } = ports.repositories
   const {
     skillsRuntimeService,
     agentSystemWorkspacesRoot,
     runtimeDriverRegistry,
     productAgentToolRegistry,
     productAgentToolRuntimeService,
-    taskManagementToolRuntimeService,
     agentRuntimeService,
     agentRuntimeCompositionService
   } = ports.agentRuntime
-  const { channelRuntimeSupervisor, deliverTaskResultToChannels } = ports.channelsAndJobs
   const {
     agentModelGatewayService,
     agentRuntimeProbeSnapshotStore,
     providerRuntimeCheckService,
     webSearchService,
     agentModelCompatibilityControl,
-    agentTaskSchedulerRuntimeService,
     agentBroadcasts,
     syncSkillsRuntimeFromState,
     syncProductToolsRuntimeFromState,
-    workspaceTestFixtures,
-    taskAutomationSmokeProfile
+    workspaceTestFixtures
   } = ports
 
   const claudeCodeRuntimeDependencies = createClaudeCodeRuntimeDriverDependencies({
@@ -147,12 +136,6 @@ export function createAssistantsAndRuntimes(ports: AssistantsAndRuntimesPorts): 
     skillToolBridge: {
       runtime: skillsRuntimeService,
       getAgentState: () => agentStore.getState()
-    },
-    taskManagementToolBridge: {
-      runtime: taskManagementToolRuntimeService,
-      commands: agentServices.taskCommands,
-      getAgentState: () => agentStore.getState(),
-      getTaskRunController: () => getAgentTaskRunController()
     }
   })
   const claudeCodeRuntimeDriver = new ClaudeCodeRuntimeDriver({
@@ -193,17 +176,6 @@ export function createAssistantsAndRuntimes(ports: AssistantsAndRuntimesPorts): 
     })
     runtimeDriverRegistry.register('claude-code', streamStub.driver)
     installWorkspaceTestFixtureHandle({ target: globalThis as unknown as Record<string, unknown>, fixtures: workspaceTestFixtures, streamStub: streamStub.stats })
-  } else if (taskAutomationSmokeProfile.enabled) {
-    runtimeDriverRegistry.register(
-      'claude-code',
-      createTaskAutomationSmokeDriver({
-        getState: () => agentStore.getState(),
-        saveState: async (state, sessionId) => {
-          await mergeAndReplaceAgentSessionState(state, sessionId)
-        },
-        taskTools: taskManagementToolRuntimeService
-      })
-    )
   } else {
     runtimeDriverRegistry.register('claude-code', claudeCodeRuntimeDriver)
   }
@@ -215,7 +187,6 @@ export function createAssistantsAndRuntimes(ports: AssistantsAndRuntimesPorts): 
     const nextState = await agentStore.update((current) => mergeAgentRuntimeSessionState(current, runtimeSnapshot, sessionId))
     syncSkillsRuntimeFromState(nextState)
     syncProductToolsRuntimeFromState(nextState)
-    agentTaskSchedulerRuntimeService.syncFromState(nextState)
     agentBroadcasts.stateChanged(nextState)
     return nextState
   }

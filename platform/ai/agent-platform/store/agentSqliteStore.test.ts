@@ -18,7 +18,6 @@ import { TaskAutomationCommandService } from '../runtime/tasks/TaskAutomationCom
 import { createAgentPlatformServices } from '../services'
 import { AgentTaskDispatchService } from '../runtime/tasks/AgentTaskDispatchService'
 import { AgentTaskExecutionCoordinator } from '../runtime/tasks/AgentTaskExecutionCoordinator'
-import { createTaskAutomationMaintenance } from '../../../desktop/main/taskAutomationMaintenance'
 
 const createdAt = '2026-01-01T00:00:00.000Z'
 

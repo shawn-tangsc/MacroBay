@@ -34,10 +34,6 @@ import { buildProductAgentToolSdkMcpServers } from './buildProductAgentToolSdkMc
 import { buildPlatformWebSearchSdkMcpServer, type PlatformWebSearchBridge } from './buildPlatformWebSearchSdkMcpServer'
 import { platformWebSearchSessionToolName } from '../../ai/agent-platform/tools/platformWebTools'
 import {
-  buildTaskManagementSdkMcpServer,
-  type TaskManagementSdkModule
-} from './buildTaskManagementSdkMcpServer'
-import {
   buildSkillToolSdkMcpServers,
   type SkillToolSdkModule
 } from './buildSkillToolSdkMcpServers'
@@ -298,18 +294,6 @@ export type ClaudeAgentSdkExecutorDependencies = PendingTurnOwnership & {
   }
   /** Platform web search for sessions whose provider cannot carry Anthropic server tools. */
   platformWebSearchBridge?: PlatformWebSearchBridge
-  taskManagementToolBridge?: {
-    runtime: Pick<import('../../ai/agent-platform/runtime/tasks/TaskManagementToolRuntimeService').TaskManagementToolRuntimeService, 'invoke'>
-    commands: Pick<import('../../ai/agent-platform/runtime/tasks/TaskAutomationCommandService').TaskAutomationCommandService, 'prepareCancelRun' | 'recordCancelRunOutcome'>
-    getAgentState: () => Promise<AgentStoreState>
-    getTaskRunController: () => {
-      cancelTaskRun: (input: string | {
-        runLogId: string
-        actor: Extract<import('../../ai/agent-platform/runtime/tasks/taskAutomationContracts').TaskActor, { kind: 'agent' }>
-      }) => Promise<{ cancelled: boolean }>
-    } | null
-    loadSdkHelpers?: () => Promise<TaskManagementSdkModule | null>
-  }
 }
 
 type ClaudeSdkPreferredExecutorDependencies = ClaudeAgentSdkExecutorDependencies & {
@@ -947,26 +931,6 @@ async function createSdkQueryRequestAsync(
           ...(deps.skillToolBridge.loadSdkHelpers ? { loadSdkHelpers: deps.skillToolBridge.loadSdkHelpers } : {})
         })
       : {}
-  const taskManagementMcpServer =
-    deps.taskManagementToolBridge && input.composition.taskManagement
-      ? await buildTaskManagementSdkMcpServer({
-          composition: input.composition,
-          agentId: input.composition.agentId,
-          sessionId: input.request.sessionId,
-          getAgentState: deps.taskManagementToolBridge.getAgentState,
-          runtime: deps.taskManagementToolBridge.runtime,
-          commands: deps.taskManagementToolBridge.commands,
-          getTaskRunController: deps.taskManagementToolBridge.getTaskRunController,
-          emitChunk: input.emitChunk,
-          signal: input.signal,
-          ...(deps.taskManagementToolBridge.loadSdkHelpers
-            ? { loadSdkHelpers: deps.taskManagementToolBridge.loadSdkHelpers }
-            : {})
-        })
-      : null
-  const executor = taskManagementMcpServer
-    ? createTaskManagementBridgeExecutor(input.executor, taskManagementMcpServer.toolNames)
-    : input.executor
   const webSearchMcpServer =
     deps.platformWebSearchBridge &&
     (input.composition.sessionAllowedTools ?? []).includes(platformWebSearchSessionToolName)
@@ -984,66 +948,12 @@ async function createSdkQueryRequestAsync(
 
   return {
     prompt: buildRuntimePromptText(input.request.text, mentionedModels),
-    options: createSdkOptionsFromExecutionParts({ ...input, executor }, {
+    options: createSdkOptionsFromExecutionParts(input, {
       ...productToolMcpServers,
       ...skillToolMcpServers,
-      ...(taskManagementMcpServer ? { [taskManagementMcpServer.name]: taskManagementMcpServer.server } : {}),
       ...(webSearchMcpServer ? { [webSearchMcpServer.name]: webSearchMcpServer.server } : {})
     }),
     warmQueryReuseSignature: buildWarmQueryRuntimePolicySignature(input)
-  }
-}
-
-function createTaskManagementBridgeExecutor(
-  executor: ClaudeCodeRuntimeExecutionInput['executor'],
-  toolNames: readonly string[]
-): ClaudeCodeRuntimeExecutionInput['executor'] {
-  const additionalToolNames = toolNames.filter(
-    (toolName) => toolName === 'scheduled_task_cancel_run' || toolName === 'scheduled_task_run_now'
-  )
-  if (additionalToolNames.length === 0) return executor
-
-  const additionalToolSet = new Set<string>(additionalToolNames)
-  const toolPolicy = executor.metadata.toolPolicy
-  const runtimeMcpToolNames = [...new Set([...(executor.metadata.runtimeMcpToolNames ?? []), ...additionalToolNames])]
-  const runtimeMcpApprovalByName = {
-    ...(toolPolicy.runtimeMcpApprovalByName ?? {}),
-    ...Object.fromEntries(additionalToolNames.map((toolName) => [toolName, 'auto' as const]))
-  }
-
-  return {
-    ...executor,
-    sdkOptions: {
-      ...executor.sdkOptions,
-      allowedTools: [...new Set([...executor.sdkOptions.allowedTools, ...additionalToolNames])]
-    },
-    metadata: {
-      ...executor.metadata,
-      runtimeMcpToolNames,
-      toolPolicy: {
-        ...toolPolicy,
-        runtimeMcpToolNames,
-        runtimeMcpApprovalByName,
-        canUseTool: (toolName) =>
-          additionalToolSet.has(toolName)
-            ? { kind: 'allow', toolName }
-            : toolPolicy.canUseTool(toolName),
-        preToolUse: (input) =>
-          additionalToolSet.has(input.toolName)
-            ? { kind: 'allow', toolName: input.toolName }
-            : toolPolicy.preToolUse(input)
-      }
-    },
-    toolHooks: {
-      canUseTool: async (toolName) =>
-        additionalToolSet.has(toolName)
-          ? { behavior: 'allow' }
-          : executor.toolHooks.canUseTool(toolName),
-      preToolUse: async (input) =>
-        additionalToolSet.has(input.toolName)
-          ? { behavior: 'allow' }
-          : executor.toolHooks.preToolUse(input)
-    }
   }
 }
 

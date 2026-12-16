@@ -17,13 +17,12 @@ export type RuntimeDisposerPorts<WorkspaceReport = unknown> = Readonly<{
   markProductIpcClosed: () => void
   /** 有界落盘待写布局；绝不在这一步抛。 */
   flushPanelWorkspaceLayout: () => Promise<void>
-  /** 维护定时器（实测 3 个：任务自动化 / 运行记录保留 / 渠道维护）。 */
+  /** 维护定时器（运行记录保留 / 渠道维护）。 */
   disposeMaintenanceTimers: ReadonlyArray<() => void>
   /** 6 个渠道 adapter 的 dispose，按传入顺序逐个 await。 */
   disposeAdapters: ReadonlyArray<() => Promise<unknown>>
   /** adapter 全部停下之后才 fence。 */
   fenceChannels: () => void
-  stopTaskScheduler: () => void
   stopJobs: () => void
   disposeProductServices: () => Promise<void>
   /** agent runtime / MCP 两个运行时的 dispose（并发，结果不阻断退出）。 */
@@ -55,7 +54,6 @@ export function createRuntimeDisposer<WorkspaceReport = unknown>(
     for (const stop of ports.disposeMaintenanceTimers) stop()
     for (const stopAdapter of ports.disposeAdapters) await stopAdapter()
     ports.fenceChannels()
-    ports.stopTaskScheduler()
     ports.stopJobs()
     await ports.disposeProductServices()
     await Promise.allSettled(ports.disposeAgentRuntimes.map((stop) => stop()))

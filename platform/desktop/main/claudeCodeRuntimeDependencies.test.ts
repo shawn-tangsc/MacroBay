@@ -15,7 +15,6 @@ import type { ClaudeCodeQueryOptions } from '../../ai/agent-platform/runtime/dri
 import type { ClaudeCodeRuntimeExecutionInput } from '../../ai/agent-platform/runtime/drivers/claudeCode/ClaudeCodeRuntimeDriver'
 import type { ToolApproval } from '../../ai/agent-platform/schemas/toolSchemas'
 import { SkillsRuntimeService } from '../../ai/agent-platform/skills/SkillsRuntimeService'
-import type { TaskManagementToolRuntimeService } from '../../ai/agent-platform/runtime/tasks/TaskManagementToolRuntimeService'
 import {
   createClaudeAgentSdkExecutor,
   createClaudeAgentSdkRuntime,
@@ -2208,70 +2207,6 @@ describe('claude code runtime dependency helpers', () => {
         allowedTools: ['skill__code-reader__read-docs']
       })
     })
-  })
-
-  it('composes Task 7 host-backed cancellation into the Claude SDK MCP and auto policy', async () => {
-    const query = vi.fn(() => createAsyncIterable([{ type: 'result', result: 'Done.' }]))
-    const loadSdkHelpers = vi.fn(async () => ({
-      tool: vi.fn((name: string, description: string, schema: unknown, handler: (args: Record<string, unknown>) => Promise<unknown>) => ({ name, description, schema, handler })),
-      createSdkMcpServer: vi.fn((input: { name: string; tools: unknown[] }) => ({ server: input.name, tools: input.tools }))
-    }))
-    let state = createAgentStateForSdkExecutor()
-    state.agents[0] = { ...state.agents[0]!, configuration: { permission_mode: 'bypassPermissions' } }
-    const invoke = vi.fn(async () => ({ tasks: [], total: 0, channels: [] }))
-    const prepareCancelRun = vi.fn()
-    const recordCancelRunOutcome = vi.fn()
-    const cancelTaskRun = vi.fn(async () => ({ cancelled: true }))
-    const input = createExecutionInput()
-    input.composition = {
-      ...input.composition,
-      taskManagement: {
-        agentId: 'agent-1',
-        toolNames: ['scheduled_task_list'],
-        tools: [{
-          name: 'scheduled_task_list',
-          description: 'List tasks',
-          approval: 'auto',
-          mutating: false,
-          inputSchema: { type: 'object' }
-        }]
-      }
-    }
-    input.query = withProductToolPolicy(input.query, 'scheduled_task_list', 'auto')
-    input.executor = createClaudeCodeExecutorDescriptor({
-      query: input.query,
-      toolHooks: input.toolHooks,
-      signal: input.signal
-    })
-    const executeTurn = createClaudeAgentSdkExecutor({
-      loadClaudeSdkModule: async () => ({ ok: true, module: { query } }),
-      getProviderState: async () => createProviderStateForSdkExecutor(),
-      getAgentState: async () => state,
-      saveAgentState: async (next, options) => {
-        state = options?.mergeSessionId ? mergeSessionMessagesState(state, next, options.mergeSessionId) : next
-      },
-      taskManagementToolBridge: {
-        runtime: { invoke } as Pick<TaskManagementToolRuntimeService, 'invoke'>,
-        commands: { prepareCancelRun, recordCancelRunOutcome },
-        getAgentState: async () => state,
-        getTaskRunController: () => ({ cancelTaskRun }),
-        loadSdkHelpers
-      }
-    })
-
-    await executeTurn(input)
-
-    expect(query).toHaveBeenCalledWith(expect.objectContaining({
-      options: expect.objectContaining({
-        allowedTools: expect.arrayContaining(['scheduled_task_list', 'scheduled_task_cancel_run']),
-        mcpServers: expect.objectContaining({
-          'agent-task-management': expect.objectContaining({ server: 'agent-task-management' })
-        })
-      })
-    }))
-    expect(loadSdkHelpers).toHaveBeenCalledOnce()
-    await expect(input.executor.toolHooks.canUseTool('scheduled_task_cancel_run')).resolves.toEqual({ behavior: 'allow' })
-    expect(input.executor.metadata.runtimeMcpToolNames).not.toContain('scheduled_task_cancel_run')
   })
 
   it('recreates the WarmQuery handle when the skill context changes under the same resume token', async () => {

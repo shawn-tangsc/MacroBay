@@ -337,34 +337,6 @@ describe('agent runtime composition service', () => {
     expect(composition.workspacePath).toBe(DEFAULT_SYSTEM_WORKSPACE_PATH)
   })
 
-  it('projects task-management tools only for autonomous Agents', async () => {
-    const autonomousAgent: AgentEntity = {
-      ...agent,
-      configuration: { ...agent.configuration, permission_mode: 'bypassPermissions' }
-    }
-    const normalComposition = new AgentRuntimeCompositionService({
-      toolRegistry: new ToolRegistry(),
-      skillsRuntime: new SkillsRuntimeService()
-    })
-    const autonomousComposition = await normalComposition.compose({
-      state: createAgentStoreState({ agents: [autonomousAgent], sessions: [session], workspaces: [workspace] }),
-      agentId: autonomousAgent.id,
-      sessionId: session.id
-    })
-    const normal = await normalComposition.compose({
-      state: createAgentStoreState({ agents: [agent], sessions: [session], workspaces: [workspace] }),
-      agentId: agent.id,
-      sessionId: session.id
-    })
-
-    expect(autonomousComposition.taskManagement?.toolNames).toEqual(
-      expect.arrayContaining(['scheduled_task_create', 'scheduled_task_update'])
-    )
-    expect(autonomousComposition.taskManagement?.toolNames).not.toContain('scheduled_task_run_now')
-    expect(autonomousComposition.taskManagement?.toolNames).not.toContain('scheduled_task_cancel_run')
-    expect(normal.taskManagement).toBeUndefined()
-  })
-
   it('throws a clear error when the target agent or session is missing', async () => {
     const compositionService = new AgentRuntimeCompositionService({
       toolRegistry: new ToolRegistry(),

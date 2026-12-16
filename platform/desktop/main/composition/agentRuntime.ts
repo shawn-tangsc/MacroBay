@@ -6,7 +6,6 @@ import { appendAgentSessionEvents } from '../../../ai/agent-platform/repositorie
 import { createAgentRuntimeConsoleTraceRecorder } from '../../../ai/agent-platform/runtime/AgentRuntimeOpenTelemetryTraceRecorder'
 import { AgentRuntimeCompositionService } from '../../../ai/agent-platform/runtime/AgentRuntimeCompositionService'
 import { resolveEffectiveAgentModel } from '../../../ai/agent-platform/runtime/effectiveAgentModel'
-import { TaskManagementToolRuntimeService } from '../../../ai/agent-platform/runtime/tasks'
 import { RuntimeDriverRegistry } from '../../../ai/agent-platform/runtime/RuntimeDriverRegistry'
 import { ToolApprovalRegistry } from '../../../ai/agent-platform/runtime/policy'
 import { createSkillSearchService } from '../../../ai/agent-platform/skills/skillSearchService'
@@ -24,7 +23,7 @@ import { createSkillRuntimeToolHost } from '../skillRuntimeToolHost'
 import { replaceAgentStateForConstruction } from './agentStateBridge'
 import type { createPlatformCore } from './platformCore'
 import type { createRepositories } from './repositories'
-import { getAgentTaskExecutionCoordinator, setAgentTaskExecutionCoordinator, getAgentTaskRunController, setAgentTaskRunController, getJobRuntimeForDisposal, setJobRuntimeForDisposal, getPanelWorkspaceForDisposal, setPanelWorkspaceForDisposal, getProductIpcRegistryForDisposal, setProductIpcRegistryForDisposal, getDisposeTaskAutomationMaintenance, setDisposeTaskAutomationMaintenance, getDisposeJobRunRetention, setDisposeJobRunRetention, getDisposeChannelMaintenanceJobs, setDisposeChannelMaintenanceJobs, getInstalledProductManifestIds, setInstalledProductManifestIds, getAgentTaskExecutionCoordinatorOrNull } from './slots'
+import { getJobRuntimeForDisposal, setJobRuntimeForDisposal, getPanelWorkspaceForDisposal, setPanelWorkspaceForDisposal, getProductIpcRegistryForDisposal, setProductIpcRegistryForDisposal, getDisposeJobRunRetention, setDisposeJobRunRetention, getDisposeChannelMaintenanceJobs, setDisposeChannelMaintenanceJobs, getInstalledProductManifestIds, setInstalledProductManifestIds } from './slots'
 
 export type AgentRuntimePorts = Readonly<{
   userDataPath: string
@@ -32,19 +31,12 @@ export type AgentRuntimePorts = Readonly<{
   core: ReturnType<typeof createPlatformCore>
   repositories: ReturnType<typeof createRepositories>
   hooks: {
-    getAgentTaskExecutionCoordinator: typeof getAgentTaskExecutionCoordinator
-    getAgentTaskExecutionCoordinatorOrNull: typeof getAgentTaskExecutionCoordinatorOrNull
-    setAgentTaskExecutionCoordinator: typeof setAgentTaskExecutionCoordinator
-    getAgentTaskRunController: typeof getAgentTaskRunController
-    setAgentTaskRunController: typeof setAgentTaskRunController
     getJobRuntimeForDisposal: typeof getJobRuntimeForDisposal
     setJobRuntimeForDisposal: typeof setJobRuntimeForDisposal
     getPanelWorkspaceForDisposal: typeof getPanelWorkspaceForDisposal
     setPanelWorkspaceForDisposal: typeof setPanelWorkspaceForDisposal
     getProductIpcRegistryForDisposal: typeof getProductIpcRegistryForDisposal
     setProductIpcRegistryForDisposal: typeof setProductIpcRegistryForDisposal
-    getDisposeTaskAutomationMaintenance: typeof getDisposeTaskAutomationMaintenance
-    setDisposeTaskAutomationMaintenance: typeof setDisposeTaskAutomationMaintenance
     getDisposeJobRunRetention: typeof getDisposeJobRunRetention
     setDisposeJobRunRetention: typeof setDisposeJobRunRetention
     getDisposeChannelMaintenanceJobs: typeof getDisposeChannelMaintenanceJobs
@@ -60,29 +52,22 @@ export let platformRuntimesDisposed = false
 export function createAgentRuntime(ports: AgentRuntimePorts) {
   const { userDataPath, tempPath, core, repositories } = ports
   const {
-    settingsStore, shellTimeZone, providerStore, providerSecretVault, appLog, rendererProcessLog, mainWindowHost, taskIpcScheduleValidationOptions, platformDataDirectory, workspaceTestFixtures
+    settingsStore, providerStore, providerSecretVault, appLog, rendererProcessLog, mainWindowHost, platformDataDirectory, workspaceTestFixtures
   } = core
   const {
     agentDatabase, agentRepositories,
     channelInboundRepository, channelDeliveryRepository, channelManagementRepository, channelAdapterRegistry, channelAcceptance,
     telegramOffsetRepository, slackRuntimeRepository, larkRuntimeRepository, qqRuntimeRepository, discordRuntimeRepository,
     wechatEnrollmentRepository, wechatRuntimeRepository, jobRunStore, channelCredentialVault, channelManagementService,
-    agentStore, inUseModelPatrol, agentServices
+    agentStore, inUseModelPatrol
   } = repositories
   const {
-    getAgentTaskExecutionCoordinator,
-    getAgentTaskExecutionCoordinatorOrNull,
-    setAgentTaskExecutionCoordinator,
-    getAgentTaskRunController,
-    setAgentTaskRunController,
     getJobRuntimeForDisposal,
     setJobRuntimeForDisposal,
     getPanelWorkspaceForDisposal,
     setPanelWorkspaceForDisposal,
     getProductIpcRegistryForDisposal,
     setProductIpcRegistryForDisposal,
-    getDisposeTaskAutomationMaintenance,
-    setDisposeTaskAutomationMaintenance,
     getDisposeJobRunRetention,
     setDisposeJobRunRetention,
     getDisposeChannelMaintenanceJobs,
@@ -134,17 +119,10 @@ const skillsRuntimeService = new SkillsRuntimeService({
     resolveCapabilities: skillRuntimeCapabilityResolver
   })
 })
-const taskManagementToolRuntimeService = new TaskManagementToolRuntimeService({
-  store: agentStore,
-  commands: agentServices.taskCommands,
-  runTask: (input) => getAgentTaskExecutionCoordinator().enqueueManualRun(input)
-    .then((runLog) => ({ taskId: input.taskId, runLogId: runLog.id }))
-})
 const agentRuntimeCompositionService = new AgentRuntimeCompositionService({
   toolRegistry,
   skillsRuntime: skillsRuntimeService,
   productToolsRuntime: productAgentToolRuntimeService,
-  taskManagementRuntime: taskManagementToolRuntimeService,
   resolveEffectiveModel: (agent) =>
     resolveEffectiveAgentModel({
       agent,
@@ -226,7 +204,6 @@ async function flushPanelWorkspaceLayoutForExit(): Promise<void> {
     productAgentToolRegistry,
     productAgentToolRuntimeService,
     skillsRuntimeService,
-    taskManagementToolRuntimeService,
     agentRuntimeCompositionService,
     agentRuntimeService,
   }

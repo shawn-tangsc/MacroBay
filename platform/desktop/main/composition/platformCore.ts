@@ -28,7 +28,6 @@ import { createRendererProcessLog } from '../../window/rendererProcessLog'
 import { createShellTimeZoneProvider } from '../shellTimeZone'
 import { createProviderStore } from '../../../ai/providers/providerStore'
 import { createProviderSqliteStorage } from '../../../ai/providers/storage/providerSqliteStorage'
-import { createTaskIpcScheduleValidationOptions } from '../taskScheduleValidationOptions'
 import { createMainWindowHost } from '../window/mainWindow'
 import { createMainWindow, loadMainWindowRenderer } from '../../window/createMainWindow'
 import { ensureWritableTempDirectory } from '../ensureWritableTempDirectory'
@@ -146,9 +145,5 @@ const mainWindowHost = createMainWindowHost({
   getWorkspace: () => getPanelWorkspaceForDisposal()
 })
 
-const taskIpcScheduleValidationOptions = createTaskIpcScheduleValidationOptions({
-  timeZone: () => shellTimeZone.get()
-})
-
-  return { platformDataDirectory, settingsStore, shellTimeZone, providerSecretVault, providerStore, appLog, rendererProcessLog, openExternal, startupQuietWindow, stopWorkResultFallback, mainWindowHost, taskIpcScheduleValidationOptions, workspaceTestFixtures, appVersion }
+  return { platformDataDirectory, settingsStore, shellTimeZone, providerSecretVault, providerStore, appLog, rendererProcessLog, openExternal, startupQuietWindow, stopWorkResultFallback, mainWindowHost, workspaceTestFixtures, appVersion }
 }

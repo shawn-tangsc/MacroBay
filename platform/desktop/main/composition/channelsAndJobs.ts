@@ -42,8 +42,6 @@ import { notifyChannelConnectionLost } from '../../../notifications/producers/ch
 import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '../../../notifications/contracts/notificationContracts'
 import { getPlatformFetch } from '../../../network/platformFetch'
 import { createPlatformWebSocketFactory } from '../../../network/platformWebSocket'
-import { createTaskAutomationMaintenance } from '../taskAutomationMaintenance'
-import { createTaskChannelDelivery } from '../taskChannelDelivery'
 
 import type { AgentBroadcasts } from './agentBroadcast'
 import type { createAgentRuntime } from './agentRuntime'
@@ -70,7 +68,7 @@ import { CHANNEL_BOT_NAME } from '@platform/ai/agent/frameworks/dsh/bypassEmbedD
  * | `settingsStore` | 每次投递失败取文案、每次读网络设置 | 切语言/改代理立刻生效，快照会读到上一版 |
  * | `agentBroadcasts` | 每次广播运行时快照前 | 主窗可被销毁重建，由它按发送那一刻现取 |
  * | `getPlatformFetch` | 每个 adapter 出网时 | 代理设置可变，取一次会绕过之后改的代理 |
- * | `agentServices` / `agentStore` | 建立会话、读会话消息时 | 与智能体线共用同一份存储，不另开实例 |
+ * | `agentStore` | 读会话消息时 | 与智能体线共用同一份存储，不另开实例 |
  * | `agentDatabase` | 构造派发运行时仓库时 | 与智能体共用同一个 SQLite 句柄 |
  *
  * 一条**不许在这里判断**的事：哪个 adapter 能启用由 `channelAdapterRegistry`（构造根）判，
@@ -99,7 +97,6 @@ export type ChannelsAndJobsPorts = Readonly<{
     ReturnType<typeof createRepositories>,
     | 'agentDatabase'
     | 'agentRepositories'
-    | 'agentServices'
     | 'agentStore'
     | 'channelInboundRepository'
     | 'channelDeliveryRepository'
@@ -127,7 +124,6 @@ export function createChannelsAndJobs(ports: ChannelsAndJobsPorts) {
   const {
     agentDatabase,
     agentRepositories,
-    agentServices,
     agentStore,
     channelInboundRepository,
     channelDeliveryRepository,
@@ -401,29 +397,6 @@ export function createChannelsAndJobs(ports: ChannelsAndJobsPorts) {
     repository: channelDeliveryRepository,
     retryDue: () => channelDeliveryService.retryDue()
   })
-  const deliverTaskResultToChannels = createTaskChannelDelivery({
-    delivery: channelDeliveryService,
-    repository: channelDeliveryRepository,
-    patchDeliverySummary: async (runLogId, deliverySummary) => {
-      await agentServices.tasks.patchRunLog(runLogId, { deliverySummary })
-    },
-    runs: agentRepositories.taskRunLogs,
-    readSessionMessages: async (sessionId: string) => {
-      const state = await agentStore.getState()
-      return (state.messagesBySessionId[sessionId] ?? []).map((message) => ({ role: message.role, status: message.status, text: message.searchableText }))
-    },
-    getLanguage: async () => (await settingsStore.get()).language,
-    log
-  })
-  const taskAutomationMaintenance = createTaskAutomationMaintenance({
-    attempts: {
-      markPendingUnknown: () => 0,
-      deleteOlderThan: () => 0
-    },
-    runs: agentRepositories.taskRunLogs,
-    audits: agentRepositories.taskMutationAudits,
-    checkpoints: agentRepositories.taskAutomationMaintenance
-  })
   return {
     channelRuntimeSupervisor,
     channelInboundService,
@@ -431,8 +404,6 @@ export function createChannelsAndJobs(ports: ChannelsAndJobsPorts) {
     channelDeliveryService,
     channelCapability: channelImageWiring.capability,
     channelDeliveryMaintenance,
-    deliverTaskResultToChannels,
-    taskAutomationMaintenance,
     telegramRuntimeManager,
     slackRuntimeManager,
     larkRuntimeManager,

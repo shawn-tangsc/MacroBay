@@ -34,19 +34,16 @@ import { createInUseModelPatrolRuntime } from '../../../ai/providers/inUseModelP
 import { createJsonFileStorage } from '../../../storage/jsonFileStorage'
 import { createJobRunSqliteStore } from '../../../jobs'
 import { createWorkspaceTestFixtureAgentSeed } from '../workspaceTestFixtures'
-import { createTaskAutomationSmokeSeed } from '../taskAutomationSmokeFixture'
 
 import type { createPlatformCore } from './platformCore'
 
 export type RepositoriesPorts = Readonly<{
   userDataPath: string
   core: ReturnType<typeof createPlatformCore>
-  /** 受保护区里的验收画像开关：构造期要读，按「没有时机语义的可变输入」从端口进。 */
-  taskAutomationSmokeProfile: { enabled: boolean }
 }>
 
 export function createRepositories(ports: RepositoriesPorts) {
-  const { userDataPath, core, taskAutomationSmokeProfile } = ports
+  const { userDataPath, core } = ports
   const { settingsStore, providerStore, workspaceTestFixtures, shellTimeZone } = core
 
 const legacyAgentStorage = createJsonFileStorage<AgentStoreState>(
@@ -166,12 +163,10 @@ const channelManagementService = new ChannelManagementService({
 })
 const agentStore = createAgentSqliteStoreWithOptions(
   agentDatabase,
-  taskAutomationSmokeProfile.enabled
-    ? createTaskAutomationSmokeSeed('2026-07-17T00:00:00.000Z')
-    : workspaceTestFixtures.enabled
-      /* PLAT-33：只在 seam 命中时换上受控 agent/session 种子（受控流源桩需要归属）。 */
-      ? createWorkspaceTestFixtureAgentSeed('2026-10-06T00:00:00.000Z')
-      : createDefaultAgentPersistentState(),
+  workspaceTestFixtures.enabled
+    /* PLAT-33：只在 seam 命中时换上受控 agent/session 种子（受控流源桩需要归属）。 */
+    ? createWorkspaceTestFixtureAgentSeed('2026-10-06T00:00:00.000Z')
+    : createDefaultAgentPersistentState(),
   {
     legacyStateLoader: () => legacyAgentStorage.read()
   }

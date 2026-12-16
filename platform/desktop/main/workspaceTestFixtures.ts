@@ -43,7 +43,7 @@ import {
  *    的推导逐字一致、面板 `pageIds` 与 `toProductPanelRegistration` 的前缀推导一致、`serviceRoutes: []`
  *    ⇒ **不新增任何产品 IPC 方法**），经既有 `bootstrapDesktopApp({ productManifests })` 组合点进入 compose；
  *  · 受控 **流源驱动桩**：实现既有 `AgentRuntimeDriver` 契约，经既有 `RuntimeDriverRegistry.register` 注册点
- *    进入（与 `createTaskAutomationSmokeDriver` 同一姿态），**不写任何假 provider、不发任何网络请求**。
+ *    进入（与旧的测试驱动桩同一姿态），**不写任何假 provider、不发任何网络请求**。
  */
 
 export const WORKSPACE_TEST_FIXTURES_ENV = 'DSH_WORKSPACE_TEST_FIXTURES'
