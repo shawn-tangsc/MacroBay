@@ -6,12 +6,16 @@
 export type { AskOtherResult } from '../frameworks/dsh/askBotCrossAsk'
 export type { AskBotWorkflow, AskBotWorkflowContext } from '../frameworks/dsh/dshAskBot'
 export {
+  createAskBot,
+  createAskBotTool,
   getAskBotWorkflow,
   listAskBotWorkflowNames,
   registerAskBotWorkflow,
   resetAskBotWorkflowsForTest,
   setAskBotWorkflowLog
 } from '../frameworks/dsh/dshAskBot'
+export { ASK_BOT_INNER_TIMEOUT_MS } from '../frameworks/dsh/dshAskBotLimits'
+export { mapDshInvocationToAskBot } from '../frameworks/dsh/dshAskBotInvoke'
 export {
   ASK_BOT_DEFAULT_QUESTION,
   ASK_BOT_MATERIAL_BLOCK_HEADER,

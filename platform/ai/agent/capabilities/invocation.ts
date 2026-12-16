@@ -11,3 +11,5 @@ export type {
   DshInvocationResult as InvocationResult
 } from '../frameworks/dsh/dshInvocationPort'
 export type { DshInvocationOutcome as InvocationOutcome } from '../frameworks/dsh/dshInvocationOutcome'
+export { createDshHttpTransport } from '../frameworks/dsh/dshHttpTransport'
+export { createDshInvocationPort } from '../frameworks/dsh/dshInvocationPort'

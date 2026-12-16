@@ -16,8 +16,8 @@ import {
   setFinishStateProbe,
   type ExistingFinishState,
   type FallbackFinishRequest
-} from '@platform/ai/agent/frameworks/dsh/dshPostGenerationFinishReports'
-import { forgetGroupTaskRoomsForTest, setGroupTaskRooms } from '@platform/ai/agent/frameworks/dsh/dshGroupTaskRooms'
+} from '@platform/ai/agent/capabilities/postGeneration'
+import { forgetGroupTaskRoomsForTest, setGroupTaskRooms } from '@platform/ai/agent/capabilities/groupTask'
 import {
   REPORT_FINISHED_ALREADY,
   REPORT_FINISHED_FALLBACK_DONE,

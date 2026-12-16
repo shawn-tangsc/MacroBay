@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { setPostRevisionChannelRecorder } from '@platform/ai/agent/frameworks/dsh/dshPostGenerationRunner'
+import { setPostRevisionChannelRecorder } from '@platform/ai/agent/capabilities/postGeneration'
 import { beginChannelTurn, endChannelTurn, forgetInFlightChannelTurns } from '../../../../channels/currentChannelTurn'
 
 import {

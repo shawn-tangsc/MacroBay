@@ -11,8 +11,8 @@
  * ```
  */
 import type { McpServerTool } from '../../../../mcp/server'
-import { groupTaskRooms } from '@platform/ai/agent/frameworks/dsh/dshGroupTaskRooms'
-import { resolveMemberIds } from '@platform/ai/agent/frameworks/dsh/dshGroupTaskMembers'
+import { groupTaskRooms } from '@platform/ai/agent/capabilities/groupTask'
+import { resolveMemberIds } from '@platform/ai/agent/capabilities/groupTask'
 
 type LogFn = (event: string, fields?: Record<string, unknown>) => void
 

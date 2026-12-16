@@ -4,6 +4,8 @@
  * 今天委托当前提供方（`frameworks/dsh`）；只做转发，不新增能力。
  */
 export {
+  dshProcessAccess,
+  ensureDshReady,
   resolveDshBriefRuntime,
   roleKeyOfDshBotId,
   setDshProcessAccess

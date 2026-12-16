@@ -24,8 +24,12 @@ export {
   beginGroupTaskDeliveries,
   endGroupTaskDeliveries,
   forgetGroupTaskSubmissionsForTest,
-  groupTaskDeliveriesOf
+  groupTaskDeliveriesOf,
+  ordersOfRoom,
+  runningGroupTaskOrders,
+  submitGroupTaskDelivery
 } from '../frameworks/dsh/dshGroupTaskSubmissions'
+export type { SubmitDeliveryResult } from '../frameworks/dsh/dshGroupTaskSubmissions'
 export {
   forgetGroupTaskRoomsForTest,
   setGroupTaskRooms
@@ -34,8 +38,10 @@ export const groupTaskRooms: typeof dshGroupTaskRooms = () => {
   requireAgentCapability('groupTask')
   return dshGroupTaskRooms()
 }
-export { isRealMessage, textOf } from '../frameworks/dsh/dshGroupTaskMembers'
+export { isRealMessage, resolveMemberIds, textOf } from '../frameworks/dsh/dshGroupTaskMembers'
 export { stepNameOf } from '../frameworks/dsh/dshGroupTaskSteps'
+export { createGroupReader } from '../frameworks/dsh/dshGroupRead'
+export type { GroupReader, GroupReaderDeps } from '../frameworks/dsh/dshGroupRead'
 
 export type { GroupTaskMonitor } from '../frameworks/dsh/dshGroupTaskMonitor'
 export { groupTaskMonitorStates } from '../frameworks/dsh/dshGroupTaskMonitor'

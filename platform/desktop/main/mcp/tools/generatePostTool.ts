@@ -32,8 +32,8 @@
  */
 
 import type { McpServerTool } from '../../../../mcp/server'
-import { FRESH_HOURS_POLICY_OR_EARNINGS, freshnessOf } from '@platform/ai/agent/frameworks/dsh/postFreshness'
-import { getPostLookup } from '@platform/ai/agent/frameworks/dsh/dshPostGenerationRunner'
+import { FRESH_HOURS_POLICY_OR_EARNINGS, freshnessOf } from '@platform/ai/agent/capabilities/postGeneration'
+import { getPostLookup } from '@platform/ai/agent/capabilities/postGeneration'
 
 /** 时效驳回那句（用户 2026-12-14）：读者看到的是「不能：事件已过时效（日期 距今 N 天）」。 */
 export const GENERATE_POST_STALE = (date: string, days: number): string => `不能：事件已过时效（${date} 距今 ${String(days)} 天）`
@@ -46,7 +46,7 @@ import {
   postGenerationRunner,
   type PostGenerationRequest,
   type PostGenerationRunner
-} from '@platform/ai/agent/frameworks/dsh/dshPostGenerationRunner'
+} from '@platform/ai/agent/capabilities/postGeneration'
 import { askBotOriginFor, deliverAskBotResult, rememberAskBotOrigin } from '../../composition/askBotAsyncDelivery'
 
 type LogFn = (event: string, fields?: Record<string, unknown>) => void

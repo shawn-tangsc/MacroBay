@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 
 import type { McpServerTool } from '../../../../mcp/server'
 import { markPostPublished, postSenderHeadOf, wasPostNotifiedOf } from '@platform/channels/channelPostDeliveryOnce'
-import { runningGroupTaskOrders } from '@platform/ai/agent/frameworks/dsh/dshGroupTaskSubmissions'
+import { runningGroupTaskOrders } from '@platform/ai/agent/capabilities/groupTask'
 
 /**
  * 巳蛇自己发帖：平台 MCP 工具 `publish_channel_post`（2026-12-12「谁写谁发、谁发谁记账」）。

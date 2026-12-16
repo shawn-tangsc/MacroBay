@@ -10,4 +10,7 @@ export {
   chiefPersona,
   ensureAgentPresets
 } from '../frameworks/dsh/dshPresets'
-export { ENABLED_ROSTER_IDS, buildRosterPlans } from '../frameworks/dsh/dshDsBotRoster'
+export { CHIEF_NAME, ENABLED_ROSTER_IDS, buildRosterPlans } from '../frameworks/dsh/dshDsBotRoster'
+export { readBotsForRoster } from '../frameworks/dsh/dshDsBotRosterInputs'
+export { readRosterMap } from '../frameworks/dsh/dshDsBotState'
+export { readGeneratedDshRoles } from '../frameworks/dsh/dshGeneratedRoles'

@@ -19,6 +19,8 @@ export type {
 export {
   postGenerationProgressOf,
   postGenerationRunner,
+  getPostLookup,
+  forgetPostLookupForTest,
   postRecordOf,
   postRevisionDraftOf,
   postRevisionTargetOf,
@@ -34,7 +36,8 @@ export {
   setPostRevisionDeliveryRecorder,
   setPostRevisionDraftReader,
   setPostRevisionTargetReader,
-  setPostReviseRunner
+  setPostReviseRunner,
+  sendRevisionToChannel
 } from '../frameworks/dsh/dshPostGenerationRunner'
 
 export type {
@@ -56,4 +59,5 @@ export {
 } from '../frameworks/dsh/dshPostGenerationFinishReports'
 
 export type { FreshnessVerdict } from '../frameworks/dsh/postFreshness'
-export { eventTimeOf, freshnessOf, isPolicyOrEarnings } from '../frameworks/dsh/postFreshness'
+export { FRESH_HOURS_POLICY_OR_EARNINGS, eventTimeOf, freshnessOf, isPolicyOrEarnings } from '../frameworks/dsh/postFreshness'
+export { resetPostDispatchDedupeForTest } from '../frameworks/dsh/dshPostDispatchDedupe'
