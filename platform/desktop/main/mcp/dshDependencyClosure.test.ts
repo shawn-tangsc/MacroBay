@@ -12,14 +12,14 @@ import { describe, expect, it } from 'vitest'
  * 三个入口（缺一个都会漏）：
  *   platform/desktop/main/mcp/**                     MCP 服务端与工具表
  *   platform/ai/agent/frameworks/dsh/**             旁路主进程那一整块（2026-12-16 搬入框架层）
- *   platform/desktop/main/composition/bypassEmbed.ts 装配点（它 import main/mcp 与 providers 读侧）
+ *   platform/desktop/main/composition/dshComposition.ts 装配点（它 import main/mcp 与 providers 读侧）
  */
 
 const ROOT = resolve(__dirname, '../../../..')
 const ROOTS = [
   'platform/desktop/main/mcp',
   'platform/ai/agent/frameworks/dsh',
-  'platform/desktop/main/composition/bypassEmbed.ts'
+  'platform/desktop/main/composition/dshComposition.ts'
 ]
 
 const IMPORT_PATTERNS = [
@@ -149,7 +149,7 @@ describe('新 agent 依赖闭包（删本地 agent 之前必须过这一关）',
 
   it('删闭包内的文件会被拒，并指出是谁 import 了它', () => {
     // 只钉「拒了」+「点名了导入方」：具体点名哪个文件随接线搬家而变（2026-12-10 把旁路 MCP
-    // 装配从 bypassEmbed.ts 抽到 bypassMcpToolsProvider.ts 之后，第一条命中就换了）。
+    // 装配从 dshComposition.ts 抽到 dshMcpToolsProvider.ts 之后，第一条命中就换了）。
     // 钉死某个文件名会让这条守卫变成「文件放哪儿」的断言，而不是「删不得」的断言。
     expect(() => assertDeletable(['platform/ai/product-tools/productAgentToolSchemas.ts']))
       .toThrowError(/不许删：被新 agent 依赖[\s\S]*←\s*platform\/.*\.ts:/u)

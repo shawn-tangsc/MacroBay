@@ -1,4 +1,4 @@
-import { getDshComposition } from '@platform/desktop/main/composition/bypassEmbed'
+import { getDshComposition } from '@platform/desktop/main/composition/dshComposition'
 import type { DshInvocationPort } from '@platform/ai/agent/frameworks/dsh/dshInvocationPort'
 import { resolveDshBriefRuntime } from '@platform/ai/agent/frameworks/dsh/dshProcessAccess'
 

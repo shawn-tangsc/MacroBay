@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { startWorkResultFallback, WORK_RESULT_FALLBACK_ENV } from './bypassEmbedWorkFallback'
+import { startWorkResultFallback, WORK_RESULT_FALLBACK_ENV } from './dshWorkFallback'
 
 /**
  * 判据（2026-12-10 真机）：兜底默认打开；关着的时候**也要留一行**。

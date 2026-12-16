@@ -1,4 +1,4 @@
-import { getDshComposition } from '@platform/desktop/main/composition/bypassEmbed'
+import { getDshComposition } from '@platform/desktop/main/composition/dshComposition'
 import { resolveDshBriefRuntime } from '@platform/ai/agent/frameworks/dsh/dshProcessAccess'
 
 import type { DailyBriefAgentRunner } from './dailyBriefAgentRunner'

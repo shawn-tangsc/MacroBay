@@ -16,7 +16,7 @@ import { describe, expect, it } from 'vitest'
  */
 
 const read = (relative: string): string => readFileSync(join(process.cwd(), relative), 'utf8')
-const compositionSource = read('platform/desktop/main/composition/bypassEmbed.ts')
+const compositionSource = read('platform/desktop/main/composition/dshComposition.ts')
 const startupSource = read('platform/ai/agent/frameworks/dsh/dshDsBotStartupOnce.ts')
 
 /** 取出 `ensureDsBotRoster({ ... })` 那次调用的实参文本（到第一个 `})` 为止，够断言用）。 */

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { McpHttpServerEvent, McpServerTool } from '../../../mcp/server'
 import type { IntelligenceMcpEndpoint } from './intelligenceMcpServer'
 
-import { createBypassMcpProvider } from './bypassMcpEndpoint'
+import { createBypassMcpProvider } from './dshMcpEndpoint'
 
 const tool: McpServerTool = {
   name: 'get_dashboard_feed_status',

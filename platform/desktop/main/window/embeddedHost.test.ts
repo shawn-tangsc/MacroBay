@@ -291,7 +291,7 @@ describe('白屏真根因：宿主没有 log + starting 被当失败（2026-12-0
   })
 
   it('装配层必须把 log 传给宿主（否则 load / load-failed 一行都打不出来）', () => {
-    const source = readFileSync(join(__dirname, '..', 'composition', 'bypassEmbed.ts'), 'utf8')
+    const source = readFileSync(join(__dirname, '..', 'composition', 'dshComposition.ts'), 'utf8')
     expect(source).toContain('createDshHost({')
     expect(source).toMatch(/createDshHost\(\{[\s\S]{0,400}?log:/)
   })
@@ -401,8 +401,8 @@ describe('白屏真因：cookie 叠加到 431（2026-12-07）', () => {
    * 行为证据在真机那一行 `bypass-embed.dsh-cookie-sweep {removed}`；这里只防「接线被删掉」。
    */
   it('the DSH start path sweeps the persistent session once before starting', () => {
-    const assembly = readFileSync(join(__dirname, '../composition/bypassEmbed.ts'), 'utf8')
-    const port = readFileSync(join(__dirname, '../composition/bypassEmbedDshPort.ts'), 'utf8')
+    const assembly = readFileSync(join(__dirname, '../composition/dshComposition.ts'), 'utf8')
+    const port = readFileSync(join(__dirname, '../composition/dshPort.ts'), 'utf8')
     // 拉起进程走的是「先清一次、再 start」那个入口，清的是**持久**会话（不是内嵌视图的内存分区）。
     expect(assembly).toContain('createDshStarter(')
     expect(assembly).toContain('clearLoopbackCookies({ session: session.defaultSession })')

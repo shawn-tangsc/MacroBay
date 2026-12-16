@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const composedRuntime = vi.fn()
 const composedInstance: { current: unknown } = { current: undefined }
 
-vi.mock('@platform/desktop/main/composition/bypassEmbed', () => ({
+vi.mock('@platform/desktop/main/composition/dshComposition', () => ({
   getDshComposition: () => composedInstance.current
 }))
 

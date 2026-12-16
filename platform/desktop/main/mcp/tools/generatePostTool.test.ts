@@ -16,7 +16,7 @@ import {
   GENERATE_POST_CARD_NAME_NOTE,
   GENERATE_POST_NEEDS_MATERIAL
 } from './generatePostTool'
-import { createBypassMcpToolsProvider } from '../../composition/bypassMcpToolsProvider'
+import { createBypassMcpToolsProvider } from '../../composition/dshMcpToolsProvider'
 
 /**
  * `generate_post`（2026-12-13 用户：「祖师爷发现读者有出稿意图，就直接调巳蛇这套流程」）。

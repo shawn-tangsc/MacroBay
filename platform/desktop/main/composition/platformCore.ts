@@ -8,7 +8,7 @@ import { redactText } from '../../../secrets/redaction/redactText'
 import { createAppLog, type AppLog } from '../../../observability/logging/appLog'
 import { createGuardedOpenExternal } from '../openExternalGuard'
 import { createStartupQuietWindow } from '../../../jobs/runtime/startupQuietWindow'
-import { startWorkResultFallback } from './bypassEmbedWorkFallback'
+import { startWorkResultFallback } from './dshWorkFallback'
 import { startMainEventLoopProbe } from '../mainEventLoopLag'
 
 let platformLogRef: AppLog | null = null

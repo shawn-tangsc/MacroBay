@@ -10,7 +10,7 @@ import { createDshProcess } from '@platform/ai/agent/frameworks/dsh/dshProcess'
 import { createHostSync } from '@platform/ai/agent/frameworks/dsh/dshHostSync'
 import { createPresetSync, readSharedWritingBlock, startupPresetSync } from '@platform/ai/agent/frameworks/dsh/dshPresetSync'
 import { ensureAgentPresets } from '@platform/ai/agent/frameworks/dsh/dshPresets'
-import { startHostAfterPresetSync } from './bypassEmbedStartupStart'
+import { startHostAfterPresetSync } from './dshStartupStart'
 import type { PresetWriteResult } from '@platform/ai/agent/frameworks/dsh/dshPresets'
 import { resolveDshConfig } from '@platform/ai/agent/frameworks/dsh/dshConfig'
 import { getPlatformLog } from './platformCore'
@@ -31,7 +31,7 @@ import { checkStaleWorkAfterChannelTurn, checkStaleWorkOnStartup } from './stale
 import { readGeneratedBypassRoles } from '@platform/ai/agent/frameworks/dsh/dshGeneratedRoles'
 import { startNewPartOnReady } from '@platform/ai/agent/frameworks/dsh/dshDsBotNewPart'
 import { hideSelfCheckBotOnReady } from '@platform/ai/agent/frameworks/dsh/dshSelfCheckHidden'
-import { createBypassMcpToolsProvider } from './bypassMcpToolsProvider'
+import { createBypassMcpToolsProvider } from './dshMcpToolsProvider'
 import { runDsBotStartupOnce } from '@platform/ai/agent/frameworks/dsh/dshDsBotStartupOnce'
 import { createBypassRosterIpcApi } from '@platform/ai/agent/frameworks/dsh/dshRosterApi'
 import { registerBypassRosterIpc } from '@platform/ai/agent/frameworks/dsh/dshRosterIpc'
@@ -40,11 +40,11 @@ import { createDshPortSelfCheck } from '@platform/ai/agent/frameworks/dsh/dshPor
 import { runDailySelfCheck } from '@platform/ai/agent/frameworks/dsh/dshSelfCheckBot'
 import { createDshEnsureRunning, type DshEnsureOutcome, type DshProcessState } from '@platform/ai/agent/frameworks/dsh/dshEnsureRunning'
 import type { DshInvocationPort } from '@platform/ai/agent/frameworks/dsh/dshInvocationPort'
-import { createDshEndpoint, createDshPort, createDshStarter, createLoopbackCookieSweepOnce, createSessionAuthCookieReader, registerDshAccess } from './bypassEmbedDshPort'
+import { createDshEndpoint, createDshPort, createDshStarter, createLoopbackCookieSweepOnce, createSessionAuthCookieReader, registerDshAccess } from './dshPort'
 import { startIntelligenceMcpServer, stopIntelligenceMcpServer } from '../mcp/intelligenceMcpServer'
 import { resolveProductMcpTools } from '../mcp/productMcpTools'
 import { selectBypassOrphans, type DshProcessSnapshot } from '@platform/ai/agent/frameworks/dsh/dshWorkspace'
-import { startDshHostAfterFirstFrame } from './bypassEmbedStartupStart'
+import { startDshHostAfterFirstFrame } from './dshStartupStart'
 import { chiefAvatarOf } from '@platform/ai/agent/frameworks/dsh/dshChiefAvatar'
 import { perfProbeEnabled } from '@platform/ai/agent/frameworks/dsh/dshPerfProbe'
 import { join } from 'node:path'
@@ -233,7 +233,7 @@ export function createDshComposition(input: {
     }
   })
 
-  // 拉起前清一次回环旧票（实现与理由见 `bypassEmbedDshPort`）：16 KB 的旧票会让服务端回 431。
+  // 拉起前清一次回环旧票（实现与理由见 `dshPort`）：16 KB 的旧票会让服务端回 431。
   const startProcess = createDshStarter({
     start: () => process.start(),
     sweep: createLoopbackCookieSweepOnce({
@@ -267,7 +267,7 @@ export function createDshComposition(input: {
   // 把「起 DSH + 拿地址」登记到平台访问口：日报与分析作者都从这里取，谁也不用 import 这个文件。
   registerDshAccess({ start: startProcess, dshHome, fetchImpl: getPlatformFetch() })
 
-  // 接线在 `bypassEmbedDshPort` 一处（含两条诊断：发送前一行、开新 part 一行）。
+  // 接线在 `dshPort` 一处（含两条诊断：发送前一行、开新 part 一行）。
   const dshPort = (): DshInvocationPort => createDshPort({
     resolveEndpoint: ensureDshRunning,
     fetchImpl: getPlatformFetch(),
@@ -295,7 +295,7 @@ export function createDshComposition(input: {
     }).catch(() => undefined)
   }
 
-  // 取地址（三态）+ 首次 ready 点火：实现搬进 bypassEmbedDshPort，这里只接两个口。
+  // 取地址（三态）+ 首次 ready 点火：实现搬进 dshPort，这里只接两个口。
   const ensureDshRunning = createDshEndpoint({ ensureProcess: ensureRunning, onFirstReady: triggerSelfCheck })
 
       // 频道 → 旁路 bot 的应答端口：ensureChild 复用同一个 process.start()（单飞）。

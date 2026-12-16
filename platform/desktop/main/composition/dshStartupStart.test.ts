@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest'
 
-import { STARTUP_HOST_FIRST_FRAME_TIMEOUT_MS, STARTUP_HOST_STAGGER_MS, startDshHostAfterFirstFrame, startHostAfterPresetSync } from './bypassEmbedStartupStart'
+import { STARTUP_HOST_FIRST_FRAME_TIMEOUT_MS, STARTUP_HOST_STAGGER_MS, startDshHostAfterFirstFrame, startHostAfterPresetSync } from './dshStartupStart'
 
 function deferred(): { promise: Promise<'reached'>; resolve: () => void } {
   let resolve!: () => void

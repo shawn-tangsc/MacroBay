@@ -5,7 +5,7 @@ import {
   resolveChannelDeliveryRecordTools,
   setChannelDeliveryRecordQuery
 } from './channelDeliveryRecordTools'
-import { resolveBypassTools } from './bypassToolCatalog'
+import { resolveBypassTools } from './dshToolCatalog'
 import { setProductMcpToolSource } from './productMcpTools'
 
 /**

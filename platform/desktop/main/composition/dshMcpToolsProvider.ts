@@ -1,10 +1,10 @@
 /**
  * Owner: platform/desktop/main/composition。
  *
- * 旁路**工具服务**的装配（2026-12-10 从 `bypassEmbed.ts` 抽出来）：一台 MCP 服务，
+ * 旁路**工具服务**的装配（2026-12-10 从 `dshComposition.ts` 抽出来）：一台 MCP 服务，
  * 清单 = 产品只读工具 + 平台只读能力（投递记录）+ 平台动作工具（`ask_bot`）。
  *
- * 为什么抽：`bypassEmbed.ts` 已到 500 行门禁；这里是「起一台服务、给一份清单」的纯装配，
+ * 为什么抽：`dshComposition.ts` 已到 500 行门禁；这里是「起一台服务、给一份清单」的纯装配，
  * 与子进程状态机无关。抽的是职责，不是行数。
  *
  * 为什么 `ask_bot` 在这份清单里：用户 2026-12-10 拍板并入同一台——能力项那条路在祖师爷身上
@@ -13,8 +13,8 @@
 
 import type { IntelligenceMcpEndpoint } from '../mcp/intelligenceMcpServer'
 import type { McpHttpServerEvent, McpServerTool } from '../../../mcp/server'
-import { createBypassMcpProvider, type DshMcpProvider } from '../mcp/bypassMcpEndpoint'
-import { resolveBypassTools } from '../mcp/bypassToolCatalog'
+import { createBypassMcpProvider, type DshMcpProvider } from '../mcp/dshMcpEndpoint'
+import { resolveBypassTools } from '../mcp/dshToolCatalog'
 import { createAskBotPlatformTool } from '../mcp/tools/askBotPlatformTool'
 import { createGeneratePostTool } from '../mcp/tools/generatePostTool'
 import { createPostGenerationProgressTool } from '../mcp/tools/postGenerationProgressTool'

@@ -19,7 +19,7 @@ import { rebuildRosterConfig } from './dshDsBotRosterRebuild.ts'
 /**
  * 花名册角色（设置 › AI 角色）的读/写实现：**只在这里拼 deps**，composition 只交输入。
  *
- * 为什么单独成文件：`composition/bypassEmbed.ts` 已在 500 行门槛上，把这一整块塞进去就过不去；
+ * 为什么单独成文件：`composition/dshComposition.ts` 已在 500 行门槛上，把这一整块塞进去就过不去；
  * 按职责拆出来，它也确实是另一件事——「角色清单怎么被管理」，与「旁路怎么装配」无关。
  *
  * 界面只拿 roleId 与显示名，botId 不出这一层。

@@ -6,7 +6,7 @@ import { getPlatformLog } from '@platform/desktop/main/composition/platformCore.
 import { resolveProductSkillsRoot } from '@platform/product-registry/productSkillsRoot.ts'
 
 /**
- * 产品技能目录的解析与清单日志（从 `composition/bypassEmbed.ts` 抽出来，2026-12-09）。
+ * 产品技能目录的解析与清单日志（从 `composition/dshComposition.ts` 抽出来，2026-12-09）。
  *
  * 抽出的理由只有一个：装配那个文件已经到 500 行硬线，而「预置写盘前移到启动」要往里加东西——
  * 先把它自己的这段搬走，再加，而不是抬基线。

@@ -1,7 +1,7 @@
 import type { IpcMain } from 'electron'
 
 import { registerModelIpc, type ModelIpcPorts } from '../ipc/modelIpc'
-import { getDshComposition } from './bypassEmbed'
+import { getDshComposition } from './dshComposition'
 
 /**
  * 模型服务 IPC 的装配。
