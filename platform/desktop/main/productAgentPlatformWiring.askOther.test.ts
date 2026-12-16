@@ -4,7 +4,7 @@ import { ASK_BOT_TARGET_LIMIT, createAskBot } from '@platform/ai/agent/framework
 import type { AskBotInvocationResult } from '@platform/ai/agent/frameworks/dsh/bypassEmbedAskBot'
 import {
   PRODUCT_ASK_SYNC_WINDOW_MS, platformAskBotOf, resetPlatformAskBotForTest, setPlatformAskBotForTest
-} from './composition/askBotPlatformTool'
+} from './mcp/tools/askBotPlatformTool'
 import { composeProductAgentPlatformDeps } from './productAgentPlatformWiring'
 
 /**

@@ -54,7 +54,7 @@ import type { createPlatformCore } from './platformCore'
 import type { createRepositories } from './repositories'
 import { createChannelAnswerSourceForChannels } from '@platform/channels/channelAnswerSource'
 import { wireChannelLateReplies } from './channelLateReplyWiring'
-import { createPublishChannelPorts, setPublishChannelPostPorts } from './publishChannelPostTool'
+import { createPublishChannelPorts, setPublishChannelPostPorts } from '../mcp/tools/publishChannelPostTool'
 import { replyLinkLogFields } from './channelInboundLog'
 import { CHANNEL_BOT_NAME } from '@platform/ai/agent/frameworks/dsh/bypassEmbedDsBotRoster'
 

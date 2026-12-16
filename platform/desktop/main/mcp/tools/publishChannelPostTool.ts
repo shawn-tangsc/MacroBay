@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 
-import type { McpServerTool } from '../../../mcp/server'
+import type { McpServerTool } from '../../../../mcp/server'
 import { markPostPublished, postSenderHeadOf, wasPostNotifiedOf } from '@platform/channels/channelPostDeliveryOnce'
 import { runningGroupTaskOrders } from '@platform/ai/agent/frameworks/dsh/bypassEmbedGroupTaskSubmissions'
 

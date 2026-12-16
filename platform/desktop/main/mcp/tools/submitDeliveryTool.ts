@@ -20,7 +20,7 @@
  * ```
  * 「谁交的」取该步应交付的人：MCP 工具没有调用者身份（与发布工具同一个限制），不编第三方。
  */
-import type { McpServerTool } from '../../../mcp/server'
+import type { McpServerTool } from '../../../../mcp/server'
 import {
   ordersOfRoom,
   runningGroupTaskOrders,

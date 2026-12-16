@@ -4,7 +4,7 @@
  * 为什么在这边：平台不许 import 产品代码（`productBoundary` 守卫），而「哪一步叫什么、字段怎么归一」
  * 全是产品判据；平台那把工具只留通道与错误码，语义由这里注册一次。
  */
-import { setSubmitDeliveryPorts } from '@platform/desktop/main/composition/submitDeliveryTool'
+import { setSubmitDeliveryPorts } from '@platform/desktop/main/mcp/tools/submitDeliveryTool'
 
 import { normalizeDeliveryFields, parsedDeliveryFieldsOf } from '../../../contracts/postGenerationDeliveryFields'
 import { shortOrderId } from '../../../contracts/shortOrderId'

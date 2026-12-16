@@ -20,13 +20,13 @@
  * ④ 不动老路径：generate_post、生成流程、看门狗、殿上显示、推送规则一行不改；本模块只新增。
  * ```
  */
-import type { McpServerTool } from '../../../mcp/server'
+import type { McpServerTool } from '../../../../mcp/server'
 import { CHIEF_NAME } from '@platform/ai/agent/roles/platformRoleNames'
 import { groupTaskRooms } from '@platform/ai/agent/frameworks/dsh/bypassEmbedGroupTaskRooms'
 import { postReviseRunnerOf, postRevisionTargetOf, recordPostRevisionChannel } from '@platform/ai/agent/frameworks/dsh/bypassEmbedPostGenerationRunner'
-import { soleInFlightChannelTurn } from '../../../channels/currentChannelTurn'
+import { soleInFlightChannelTurn } from '../../../../channels/currentChannelTurn'
 import { lookupPostWorkKey } from './generatePostTool'
-import { ambiguousPostReplyOf, postLookupCandidateViewsOf } from './postLookupAmbiguity'
+import { ambiguousPostReplyOf, postLookupCandidateViewsOf } from '../../composition/postLookupAmbiguity'
 
 /** 这一单的「回原群改稿」所需事实（产品侧投影：从 mi_work_log 那条记录的 detailRef 取）。 */
 export type PostRevisionTarget = Readonly<{

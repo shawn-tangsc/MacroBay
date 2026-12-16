@@ -210,7 +210,7 @@ describe('2026-12-15 06:01 真机：审稿两行写法（【审正文】/结论�
 
 describe('端到端（2026-12-15 05:16 真机复现）：写手交回 → 巳蛇单行「结论：过 理由：…」→ 祖师爷发一条改版', () => {
   it('整条走通：第 N+1 版进同一记录 → 唤醒祖师爷一次（带全文与工具名）→ publish_revision 只投一条', async () => {
-    const { createPublishRevisionTool, revisionTextOf } = await import('@platform/desktop/main/composition/publishRevisionTool')
+    const { createPublishRevisionTool, revisionTextOf } = await import('@platform/desktop/main/mcp/tools/publishRevisionTool')
     const { revisionWakeTextOf } = await import('./postGenerationRevisionWake')
     // 真机形状：墨鳞按【正文】交回整版改后稿；巳蛇把结论与理由写成**一行**。
     const draft = '今早 8:30 前还不动，9 点一到，这三只美股 ETF 永续的空头就要被硬生生扣一笔没有上限的钱！😤 保证金撑不撑得到那一刻，看的是 8:30 前有没有动手。'

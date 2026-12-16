@@ -6,7 +6,7 @@
  *
  * 都走平台自己的 ask 句柄（`platformAskBotHandle`），不需要新工具。
  */
-import { platformAskBotHandle } from './askBotPlatformTool'
+import { platformAskBotHandle } from '../mcp/tools/askBotPlatformTool'
 import { runStaleWorkCheck } from './staleWorkTrigger'
 
 type Log = (event: string, fields?: Record<string, unknown>) => void

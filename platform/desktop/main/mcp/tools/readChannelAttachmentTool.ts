@@ -20,12 +20,12 @@
  * 4. **只读、带上限、不落原文**：大小上限跟 store 策略同源（2MB），读次数有每分钟上限；
  *    日志只记状态与字节数，绝不记图片内容/base64。
  */
-import type { McpServerTool, McpToolCallResult } from '../../../mcp/server'
-import { contentAddressedBlobPolicy } from '../../../storage/contentAddressedBlobs'
-import { inboundAttachmentRefOf } from '../../../channels/channelAttachmentRefs'
-import type { InboundAttachmentRead } from '../../../channels/channelAttachmentCapture'
-import { READ_CHANNEL_ATTACHMENT_TOOL_NAME } from '../channelAttachmentTurnText'
-import { getChannelAttachmentBlobStore } from './slots'
+import type { McpServerTool, McpToolCallResult } from '../../../../mcp/server'
+import { contentAddressedBlobPolicy } from '../../../../storage/contentAddressedBlobs'
+import { inboundAttachmentRefOf } from '../../../../channels/channelAttachmentRefs'
+import type { InboundAttachmentRead } from '../../../../channels/channelAttachmentCapture'
+import { READ_CHANNEL_ATTACHMENT_TOOL_NAME } from '../../channelAttachmentTurnText'
+import { getChannelAttachmentBlobStore } from '../../composition/slots'
 
 export { READ_CHANNEL_ATTACHMENT_TOOL_NAME }
 
@@ -57,7 +57,7 @@ function failureOf(text: string, reasonCode: string): McpToolCallResult {
 async function readFromStore(fileRef: string): Promise<ChannelAttachmentReadOutcome> {
   try {
     const store = getChannelAttachmentBlobStore()
-    const { readInboundAttachment } = await import('../../../channels/channelAttachmentCapture')
+    const { readInboundAttachment } = await import('../../../../channels/channelAttachmentCapture')
     const read: InboundAttachmentRead = await readInboundAttachment(store, fileRef)
     if (read.state === 'bytes') return { ok: true, bytes: read.bytes, mime: read.mime }
     return { ok: false, reasonCode: read.state === 'unreadable' ? read.reasonCode : 'file-missing' }

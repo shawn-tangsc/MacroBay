@@ -16,10 +16,10 @@
  * 与 `post_generation_progress` 的分工：那个只回答「还在跑 / 失败 / 成了」；
  * 这个回答「这一单的每一版、每一步交了什么、审稿怎么说、手机送到没送」。
  */
-import type { McpServerTool } from '../../../mcp/server'
+import type { McpServerTool } from '../../../../mcp/server'
 import { postRecordOf, type PostRecordView } from '@platform/ai/agent/frameworks/dsh/bypassEmbedPostGenerationRunner'
 import { lookupPostWorkKey } from './generatePostTool'
-import { ambiguousPostReplyOf, postLookupCandidateViewsOf } from './postLookupAmbiguity'
+import { ambiguousPostReplyOf, postLookupCandidateViewsOf } from '../../composition/postLookupAmbiguity'
 
 export const POST_RECORD_NOT_FOUND = '查不到这一单（可能还没开跑，或记录已经清掉了）。'
 

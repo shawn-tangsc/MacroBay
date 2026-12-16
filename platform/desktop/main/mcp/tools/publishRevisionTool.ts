@@ -21,7 +21,7 @@
  * ③ 不重复：同一版 sourceId 带版本号，投递层幂等；记录里 delivery=sent 的直接回已发过。
  * ④ 不新开：只写这一条记录，不新开单/群；普通生成那条路一行不改。
  */
-import type { McpServerTool } from '../../../mcp/server'
+import type { McpServerTool } from '../../../../mcp/server'
 import {
   postRevisionDraftOf,
   recordPostRevisionDelivery,

@@ -1,11 +1,11 @@
 // @vitest-environment node
 import { describe, beforeEach, expect, it } from 'vitest'
 
-import type { McpServerTool } from '../../../mcp/server'
-import type { ChannelTurnMaterial } from '../../../channels/currentChannelTurn'
+import type { McpServerTool } from '../../../../mcp/server'
+import type { ChannelTurnMaterial } from '../../../../channels/currentChannelTurn'
 import { resetPostDispatchDedupeForTest } from '@platform/ai/agent/frameworks/dsh/bypassEmbedPostDispatchDedupe'
-import { beginChannelTurn, endChannelTurn, forgetInFlightChannelTurns } from '../../../channels/currentChannelTurn'
-import { forgetAskBotOrigin, rememberAskBotOrigin } from './askBotAsyncDelivery'
+import { beginChannelTurn, endChannelTurn, forgetInFlightChannelTurns } from '../../../../channels/currentChannelTurn'
+import { forgetAskBotOrigin, rememberAskBotOrigin } from '../../composition/askBotAsyncDelivery'
 import { forgetPostLookupForTest, setPostLookup } from '@platform/ai/agent/frameworks/dsh/bypassEmbedPostGenerationRunner'
 import {
   createGeneratePostTool,
@@ -16,7 +16,7 @@ import {
   GENERATE_POST_CARD_NAME_NOTE,
   GENERATE_POST_NEEDS_MATERIAL
 } from './generatePostTool'
-import { createBypassMcpToolsProvider } from './bypassMcpToolsProvider'
+import { createBypassMcpToolsProvider } from '../../composition/bypassMcpToolsProvider'
 
 /**
  * `generate_post`（2026-12-13 用户：「祖师爷发现读者有出稿意图，就直接调巳蛇这套流程」）。

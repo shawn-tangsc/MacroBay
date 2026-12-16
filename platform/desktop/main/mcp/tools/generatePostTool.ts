@@ -31,7 +31,7 @@
  * 签好后在同一个缺素材分支里接一行推送即可。
  */
 
-import type { McpServerTool } from '../../../mcp/server'
+import type { McpServerTool } from '../../../../mcp/server'
 import { FRESH_HOURS_POLICY_OR_EARNINGS, freshnessOf } from '@platform/ai/agent/frameworks/dsh/postFreshness'
 import { getPostLookup } from '@platform/ai/agent/frameworks/dsh/bypassEmbedPostGenerationRunner'
 
@@ -40,14 +40,14 @@ export const GENERATE_POST_STALE = (date: string, days: number): string => `不�
 /** 事件时间认不出时写进记录与开场的那句（不阻断，但标注「时效未判」）。 */
 export const GENERATE_POST_EVENT_TIME_UNKNOWN = '时效未判：事件时间没取到'
 
-import { currentChannelTurnMaterial, isChannelTurnInFlight, type ChannelTurnMaterial } from '../../../channels/currentChannelTurn'
-import { looksLikeCardName, materialItemIdOf, materialNewsTitleOf } from '../../../channels/channelMaterialText'
+import { currentChannelTurnMaterial, isChannelTurnInFlight, type ChannelTurnMaterial } from '../../../../channels/currentChannelTurn'
+import { looksLikeCardName, materialItemIdOf, materialNewsTitleOf } from '../../../../channels/channelMaterialText'
 import {
   postGenerationRunner,
   type PostGenerationRequest,
   type PostGenerationRunner
 } from '@platform/ai/agent/frameworks/dsh/bypassEmbedPostGenerationRunner'
-import { askBotOriginFor, deliverAskBotResult, rememberAskBotOrigin } from './askBotAsyncDelivery'
+import { askBotOriginFor, deliverAskBotResult, rememberAskBotOrigin } from '../../composition/askBotAsyncDelivery'
 
 type LogFn = (event: string, fields?: Record<string, unknown>) => void
 

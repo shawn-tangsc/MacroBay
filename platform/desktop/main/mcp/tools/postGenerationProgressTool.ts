@@ -13,13 +13,13 @@
  *    已失败说「失败了，卡在 X」那段；已成功说稿已推、不重复贴。
  * ```
  */
-import type { McpServerTool } from '../../../mcp/server'
+import type { McpServerTool } from '../../../../mcp/server'
 import {
   postGenerationProgressOf,
   type PostGenerationProgress
 } from '@platform/ai/agent/frameworks/dsh/bypassEmbedPostGenerationRunner'
 import { lookupPostWorkKey } from './generatePostTool'
-import { ambiguousPostReplyOf, postLookupCandidateViewsOf } from './postLookupAmbiguity'
+import { ambiguousPostReplyOf, postLookupCandidateViewsOf } from '../../composition/postLookupAmbiguity'
 
 export const PROGRESS_NOT_FOUND = '查不到这一单（可能还没开跑，或记录已经清掉了）。'
 export const PROGRESS_DONE = '已完成：稿已经推给读者了，不重复贴。'

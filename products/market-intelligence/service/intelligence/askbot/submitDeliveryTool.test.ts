@@ -20,7 +20,7 @@ import {
   SUBMIT_DELIVERY_STEP_NOT_EXPECTED,
   SUBMIT_DELIVERY_UNKNOWN_ORDER,
   createSubmitDeliveryTool
-} from '@platform/desktop/main/composition/submitDeliveryTool'
+} from '@platform/desktop/main/mcp/tools/submitDeliveryTool'
 import { setFinishStateProbe } from '@platform/ai/agent/frameworks/dsh/bypassEmbedPostGenerationFinishReports'
 import { wireSubmitDeliveryPorts } from './submitDeliveryPorts'
 

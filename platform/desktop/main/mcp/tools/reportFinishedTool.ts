@@ -7,7 +7,7 @@
  * 现在：巳蛇调这个工具＝「本单结束」；运行时收到就停轮询、写终态、按内容推一条。
  * 没上报时业务还有「稿齐自动收口」兜底（来源记 auto）。
  */
-import type { McpServerTool } from '../../../mcp/server'
+import type { McpServerTool } from '../../../../mcp/server'
 import { postWorkKeyOfTicket } from './generatePostTool'
 import { fallbackFinishOf, finishStateOf, reportGroupTaskFinished, type FallbackFinishResult, type ReportedFinishStatus } from '@platform/ai/agent/frameworks/dsh/bypassEmbedPostGenerationFinishReports'
 import { ordersOfRoom, runningGroupTaskOrders } from '@platform/ai/agent/frameworks/dsh/bypassEmbedGroupTaskSubmissions'

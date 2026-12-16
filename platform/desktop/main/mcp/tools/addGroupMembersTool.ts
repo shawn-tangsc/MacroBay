@@ -10,7 +10,7 @@
  * ② 名字 → 宿主 bot id 的解析走既有那一处（resolveMemberIds），产品 agentId 不上送。
  * ```
  */
-import type { McpServerTool } from '../../../mcp/server'
+import type { McpServerTool } from '../../../../mcp/server'
 import { groupTaskRooms } from '@platform/ai/agent/frameworks/dsh/bypassEmbedGroupTaskRooms'
 import { resolveMemberIds } from '@platform/ai/agent/frameworks/dsh/bypassEmbedGroupTaskMembers'
 
