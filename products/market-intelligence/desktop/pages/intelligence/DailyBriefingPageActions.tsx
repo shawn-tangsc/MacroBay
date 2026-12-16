@@ -10,7 +10,6 @@ import { BriefingManualRunDialog, type BriefingManualRunDraft, type BriefingManu
 import type { BriefingManualRunOutcome } from './useBriefingManualRun'
 import { BriefingPushToPhoneButton } from './BriefingPushToPhoneButton'
 import { BriefingPushResultStrip } from './BriefingPushResultStrip'
-import { openBriefingSessionWithShell } from './openBriefingSession'
 import type { BriefingPushText } from './dailyBriefingPushText'
 import type { BriefingPushToPhone } from './useBriefingPushToPhone'
 import { DailyBriefingGeneratingStatus } from './DailyBriefingGeneratingStates'

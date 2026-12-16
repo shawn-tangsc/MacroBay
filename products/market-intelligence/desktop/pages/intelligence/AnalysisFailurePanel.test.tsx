@@ -7,10 +7,9 @@ import type { MarketAnalysisTimelineDetail } from '../../shared/ipc/marketAnalys
 import { AnalysisFailurePanel, analysisFailureReasonSentence, type AnalysisFailurePanelText } from './AnalysisFailurePanel'
 
 /**
- * 失败详情里读者要的三件事（用户 2026-11-30）：
+ * 失败详情里读者要的两件事（用户 2026-11-30）：
  * 1. **具名原因**——按 detail 分档：段落级、顶层键级、规则码、没有记录，四种说法各不相同；
- * 2. **打开这次会话**——点下去调的是宿主给的那一个回调（与成功行同一个），不自己写跳转；
- * 3. **看模型原始输出**——默认收起，展开才读；读出来的内容已经脱敏。
+ * 2. **看模型原始输出**——默认收起，展开才读；读出来的内容已经脱敏。
  */
 const text: AnalysisFailurePanelText = {
   title: '失败原因',
@@ -33,7 +32,6 @@ const text: AnalysisFailurePanelText = {
       'invalid-json': '的回答读不出来（既不是 JSON 也不像人话）'
     }
   },
-  sessionEntry: { open: '打开这次会话', aria: '打开这次分析的会话', notOpened: '这次没有打开这条会话', loading: '正在确认会话…' },
   rawOutput: {
     title: '模型原始输出',
     loading: '正在读取…',
@@ -63,9 +61,7 @@ async function render(run: Partial<Omit<typeof runBase, 'status'>> & {
   status?: MarketAnalysisTimelineDetail['run']['status']
   failureDetailCode?: string
 }, overrides: {
-  loadSession?: () => Promise<{ state: 'available'; sessionId: string } | { state: 'none' }>
   loadRawOutput?: () => Promise<import('../../shared/ipc/marketAnalysisFailureClient').AnalysisRunRawOutputRead>
-  onOpenSession?: (sessionId: string) => void
 } = {}): Promise<HTMLElement> {
   const container = document.createElement('div')
   document.body.append(container)
@@ -73,9 +69,7 @@ async function render(run: Partial<Omit<typeof runBase, 'status'>> & {
   await act(async () => root?.render(createElement(AnalysisFailurePanel, {
     run: { ...runBase, ...run },
     text,
-    loadSession: overrides.loadSession ?? (async () => ({ state: 'available' as const, sessionId: 'session-1' })),
     loadRawOutput: overrides.loadRawOutput ?? (async () => ({ state: 'available' as const, calls: [] })),
-    ...(overrides.onOpenSession === undefined ? {} : { onOpenSession: overrides.onOpenSession })
   })))
   await flush()
   return container
@@ -113,20 +107,6 @@ describe('AnalysisFailurePanel', () => {
     const container = await render({})
     expect(container.textContent).toContain('这次没有记录失败原因（旧版本运行）')
     expect(container.textContent).not.toContain('失败原因：')
-  })
-
-  it('opens the same session callback the success row uses', async () => {
-    const openSession = vi.fn()
-    const container = await render({}, { onOpenSession: openSession })
-    const button = [...container.querySelectorAll('button')].find(node => node.textContent?.includes('打开这次会话'))
-    expect(button).toBeDefined()
-    await act(async () => button?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
-    expect(openSession).toHaveBeenCalledWith('session-1')
-  })
-
-  it('says so when the session cannot be found, instead of hiding the line', async () => {
-    const container = await render({}, { loadSession: async () => ({ state: 'none' as const }) })
-    expect(container.textContent).toContain('这次没有打开这条会话')
   })
 
   it('keeps the raw output collapsed until the reader asks for it, then shows it redacted', async () => {

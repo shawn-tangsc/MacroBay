@@ -75,26 +75,6 @@ describe('AnalysisDetailDrawer 的失败详情', () => {
     const container = await renderDrawer(failedEntry, invoke)
     expect(container.textContent).toContain('事实引用')
     expect(container.textContent).toContain('factId')
-    expect(container.textContent).toContain('打开这次会话')
     expect(container.textContent).toContain('模型原始输出')
-  })
-
-  it('gives the published row the same session entry', async () => {
-    const summary = {
-      id: 'mi-as-ok', schemaVersion: 1, analysisKind: 'market', analysisRunId: 'mi-ar-ok', eventGroupId: 'mi-eg-1', version: 1,
-      conclusion: { direction: 'bearish', summary: '偏空。', change: '净流出。', causalChain: '流出 → 承压。', conditions: [], macro: null, evidenceStrength: null, dataGaps: [] },
-      knownFacts: [], transmissionHypotheses: [], marketReaction: [], supportingEvidence: [], counterEvidence: [],
-      scenarios: [], directions: [], nextCatalysts: [], dataCaveats: [], evidenceRefs: [], createdAt: at
-    }
-    const invoke = vi.fn(async (_product: string, method: string) => {
-      if (method === 'marketAnalysis.getAnalysisRun') return { ...failedRun, id: 'mi-ar-ok', status: 'succeeded', failureCode: null, failureDetailCode: undefined }
-      if (method === 'marketAnalysis.getSummary') return summary
-      if (method === 'marketAnalysis.listPredictions') return []
-      if (method === 'marketAnalysis.getAnalysisRunSession') return { sessionId: 'session-1' }
-      return undefined
-    })
-    const container = await renderDrawer(publishedEntry, invoke)
-    expect(container.textContent).toContain('打开这次会话')
-    expect(container.textContent).not.toContain('这次为什么失败')
   })
 })

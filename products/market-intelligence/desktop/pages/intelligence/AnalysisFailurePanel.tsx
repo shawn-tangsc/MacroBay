@@ -6,20 +6,16 @@ import { useProductTextKey } from '../../shared/i18n/productTextKey'
 
 import { analysisFailureReasonOf } from '../../../contracts/analysisFailureReasons'
 import type { MarketAnalysisTimelineDetail } from '../../shared/ipc/marketAnalysisTimelineClient'
-import type {
-  AnalysisRunRawOutputRead, AnalysisRunSessionRead
-} from '../../shared/ipc/marketAnalysisFailureClient'
-import { AnalysisRunSessionEntry, type AnalysisRunSessionEntryText } from './AnalysisRunSessionEntry'
+import type { AnalysisRunRawOutputRead } from '../../shared/ipc/marketAnalysisFailureClient'
 
 /**
- * 失败详情（用户 2026-11-30）：读者点开一条失败行，要能回答三件事——
- * 为什么失败（具名原因）、这次问了什么答了什么（打开会话）、模型到底回了什么（原始输出）。
+ * 失败详情（用户 2026-11-30）：读者点开一条失败行，要能回答两件事——
+ * 为什么失败（具名原因）、模型到底回了什么（原始输出）。
  *
  * 三条边界：
  * 1. **原因是分档的**，不是一个泛码：段落级写错说清是哪一块、要求哪些键；顶层键写错列出缺了哪些；
  *    规则码原样给；旧版本没有记录就说「没有记录」——不留空白行。
  * 2. **原始输出默认收起**，展开才读：那是模型全文，打开抽屉就加载等于每次点失败行都读一遍大文本。
- * 3. **会话入口与成功行同一个回调**：不在这里另写跳转，能不能打开只认那一处。
  */
 export type AnalysisFailurePanelText = Readonly<{
   title: string
@@ -42,7 +38,6 @@ export type AnalysisFailurePanelText = Readonly<{
     questions: Readonly<Record<string, string>>
     reasons: Readonly<Record<string, string>>
   }>
-  sessionEntry: AnalysisRunSessionEntryText
   rawOutput: Readonly<{
     title: string
     loading: string
@@ -93,9 +88,7 @@ export function analysisFailureReasonSentence(text: AnalysisFailurePanelText, fa
 export function AnalysisFailurePanel(props: Readonly<{
   run: MarketAnalysisTimelineDetail['run']
   text: AnalysisFailurePanelText
-  loadSession: () => Promise<AnalysisRunSessionRead>
   loadRawOutput: () => Promise<AnalysisRunRawOutputRead>
-  onOpenSession?: (sessionId: string) => void
 }>): React.ReactElement {
   const { text } = props
   // 折叠组要一个真解析器：传零参桩会吃掉键（守卫 `textResolverGuard`），标题走 `titleText`、
@@ -111,12 +104,6 @@ export function AnalysisFailurePanel(props: Readonly<{
   const reason = analysisFailureReasonSentence(text, props.run.failureDetailCode)
   return <section className="mi-analysis-failure" aria-label={text.title}>
     <p className="mi-analysis-failure__reason" data-failure-detail={props.run.failureDetailCode ?? ''}>{reason}</p>
-    <AnalysisRunSessionEntry
-      loadSession={props.loadSession}
-      runId={props.run.id}
-      text={text.sessionEntry}
-      {...(props.onOpenSession === undefined ? {} : { onOpenSession: props.onOpenSession })}
-    />
     <CollapsibleGroup
       onOpenChange={open => { if (open) requestRaw() }}
       resolveText={resolveProductText}
