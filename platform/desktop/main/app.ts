@@ -9,15 +9,12 @@ import {
   scheduleChannelMaintenanceJobs
 } from '../../channels'
 import { createElectronChannelCredentialVault } from '../../secrets/channels'
-import { reconcileStalePendingMessages, type AgentStoreState } from '../../ai/agent-platform/store/agentStore'
-import { processBootId } from './processBootId'
 import { requestRuntimeSingleInstanceLock } from './runtimeSingleInstanceLock'
 import { createPlatformDatabase } from '../../storage/platformDatabase/createPlatformDatabase'
 import { createWebSearchCredentialStore } from '../../ai/web-search/runtime/WebSearchCredentialStore'
 import { createWebSearchService } from '../../ai/web-search/runtime/WebSearchService'
 import { getPlatformFetch } from '../../network/platformFetch'
 import { installSocketTypeOfServiceGuard } from '../../network/socketTypeOfServiceGuard'
-import { mergeAgentStoreSeeds } from '../../ai/agent-platform/store/agentPersistentStore'
 import type { ModelDefinition, ModelProviderInput, ProviderState } from '../../ai/providers/modelProviderTypes'
 import { probeProviderProxyTarget, testModelProviderConnection } from '../../ai/providers/providerConnection'
 import { createInUseModelPatrolRuntime } from '../../ai/providers/inUseModelPatrolRuntime'
@@ -44,10 +41,6 @@ import { createProviderStore } from '../../ai/providers/providerStore'
 import { createProviderSqliteStorage } from '../../ai/providers/storage/providerSqliteStorage'
 import { createElectronSecretVault } from '../../secrets'
 import { resolveDefaultAgentId, summarizeProductManifests, type ProductManifest } from '../../product-manifest'
-import {
-  mergeAgentSeeds, syncDesiredProductAgentNames
-} from '../../ai/agent-platform/seeds'
-import type { ProductAgentSeedFactory } from '../../ai/agent-platform/seeds/mergeAgentSeeds'
 import type { ProductAgentToolHandlerRegistration } from '../../ai/product-tools/productAgentToolBootstrapContracts'
 import type { AppSettingsPatch, ModelDefaultsSettings, NetworkSettings } from '../../settings/schema/appSettings'
 import { createDefaultAppSettings } from '../../settings/schema/appSettings'
@@ -119,7 +112,7 @@ import { ExternalAppsService } from './externalApps/ExternalAppsService'
 import { validateLaunchExternalAppRequest } from './externalApps/externalAppLauncher'
 import { createCacheGovernanceIpcHandlers } from './cacheGovernanceIpcHandlers'
 import { createWebSearchIpcHandlers } from './webSearchIpcHandlers'
-import { createAgentStateCoordinator, type ReplaceAgentStateOptions } from './agentStateCoordinator'
+import { ensureChannelAgentEntities, syncChannelAgentNames } from './channelAgentDirectory'
 import { registerJobIpcHandlers } from './jobIpcHandlers'
 import { composeProductAgentPlatformDeps, type ProductAgentPlatformDeps } from './productAgentPlatformWiring'
 import { configureProductAcceptanceProfile, resolveProductAcceptanceProfileOptIn } from './productAcceptanceProfile'
@@ -149,7 +142,6 @@ import { createAssistantsAndRuntimes } from './composition/assistantsAndRuntimes
 
 
 let tray: Tray | null = null
-let agentStateCoordinator: ReturnType<typeof createAgentStateCoordinator> | null = null
 // `app.getPath('userData')` below is derived from the application name. Set the stable name
 // before the first path read so development runs do not fall back to a shared Chromium profile.
 // The acceptance profile may override both the name and the userData path afterwards.
@@ -226,7 +218,6 @@ const webSearchCredentialStore = createWebSearchCredentialStore(
     jobRunStore,
     channelCredentialVault,
     channelManagementService,
-    agentStore,
     inUseModelPatrol,
   } = repositories
 
@@ -297,7 +288,6 @@ const channelsAndJobs = createChannelsAndJobs({
   agentBroadcasts,
   repositories: {
     agentDatabase,
-    agentStore,
     channelInboundRepository,
     channelDeliveryRepository,
     channelManagementRepository,
@@ -331,14 +321,6 @@ const {
   discordRuntimeMaintenance,
   wechatRuntimeMaintenance
 } = channelsAndJobs
-agentStateCoordinator = createAgentStateCoordinator({
-  getState: () => agentStore.getState(),
-  replaceState: (state) => agentStore.replace(state),
-  syncChannelsFromState: () => undefined,
-  emitStateChanged: (state) => {
-    agentBroadcasts.stateChanged(state)
-  }
-})
 const agentModelGatewayService = createAgentModelGatewayService({
   fetch: getPlatformFetch(),
   getUpstreamApiKey: async (providerId) => {
@@ -411,17 +393,9 @@ function invalidateAgentModelCompatibilityCache(providerId?: string): void {
 const resolveInvokingWindow = (event: IpcMainInvokeEvent): BrowserWindow | null =>
   mainWindowHost.resolveInvokingWindow(event)
 
-async function replaceAgentState(state: AgentStoreState, options?: ReplaceAgentStateOptions): Promise<AgentStoreState> {
-  if (!agentStateCoordinator) {
-    throw new Error('Agent state coordinator is not available.')
-  }
-  return agentStateCoordinator.replaceState(state, options)
-}
-
 
 export type DesktopAppBootstrapOptions = {
   productManifests?: readonly ProductManifest[]
-  productAgentSeedFactories?: readonly ProductAgentSeedFactory[]
   /**
    * 由 generated/productServices 模块注入。
    * 各产品在 service/bootstrap 中注册 IPC 与 job handlers，platform 不包含产品域逻辑。
@@ -514,7 +488,7 @@ function registerIpcHandlers(
   registerWebIpc(ipcMain, { webSearch: webSearchIpcHandlers })
 
   registerNotificationIpcHandlers()
-  configureBypassEmbedComposition({ getMainWindow, userDataDir: app.getPath('userData'), isPackaged: app.isPackaged, resourcesPath: process.resourcesPath, getProviderState: providerStore.getState, revealApiKey: (providerId) => providerStore.revealApiKey(providerId), getThemeMode: async () => (await settingsStore.readStartup()).themeMode, onSettingsCommitted: settingsStore.onCommitted, getNetworkSettings: async () => (await settingsStore.readStartup()).network, getTimeZone: () => shellTimeZone.get(), syncAgentNames: async () => { await syncDesiredProductAgentNames({ desired: productManifests.flatMap((manifest) => manifest.agents.map((agent) => ({ id: agent.id, name: agent.title }))), getState: () => agentStore.getState(), replaceState: (state) => replaceAgentState(state), log: (event, fields) => appLog.log('info', event, fields) }) } })
+  configureBypassEmbedComposition({ getMainWindow, userDataDir: app.getPath('userData'), isPackaged: app.isPackaged, resourcesPath: process.resourcesPath, getProviderState: providerStore.getState, revealApiKey: (providerId) => providerStore.revealApiKey(providerId), getThemeMode: async () => (await settingsStore.readStartup()).themeMode, onSettingsCommitted: settingsStore.onCommitted, getNetworkSettings: async () => (await settingsStore.readStartup()).network, getTimeZone: () => shellTimeZone.get(), syncAgentNames: async () => { syncChannelAgentNames({ database: agentDatabase, desired: productManifests.flatMap((manifest) => manifest.agents.map((agent) => ({ id: agent.id, name: agent.title }))), log: (event, fields) => appLog.log('info', event, fields) }) } })
   getBypassEmbedComposition().register(ipcMain); void import('./mcp/localMcpStartup').then((m) => m.startLocalMcp(ipcMain, app.getPath('userData')))
   registerEventBusIpcHandlers()
   registerJobIpcHandlers(ipcMain, jobRunQueryService, jobScheduleQueryService)
@@ -591,9 +565,6 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
    * 字段仍等于任一语言原版（或为空）时换成当前语言，用户改过的字段保持原样 ⇒ 切语言不需要
    * 任何一次性迁移，切回去也能自动对齐。
    */
-  const builtinSeedFactories = (options.productAgentSeedFactories ?? []).filter((factory) =>
-    productManifests.some((manifest) => manifest.id === factory.productId)
-  )
   // 通知运行时的端口：jobRuntime 已就绪，平台 handlerId 视为已登记。
   registerIpcHandlers(
     productManifests,
@@ -778,22 +749,7 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
     panelWorkspace.registerMainWindow({ webContentsId: workspaceMainWindow.webContents.id })
   }
 
-  const providers = await providerStore.list()
-  // 启动期：设置文件读不到就用默认值起来（`readStartup`），绝不让引导因此落到启动失败页。
-  const language = (await settingsStore.readStartup()).language
-  const productSeed = mergeAgentSeeds(
-    ...builtinSeedFactories.map((factory) => factory.create(providers, { language }))
-  )
-  const seededState = mergeAgentStoreSeeds(await agentStore.getState(), productSeed)
-  // 崩溃收尾只在这里跑、只跑一次（boot 阶段）。假设是**近似成立**的：它跑在 renderer 开始读会话之前，
-  // 而不是「主窗创建之前」——主窗在更早的装配里已经建好。代价最多是渲染层短暂看到一条属于上一个
-  // 已死批次的 pending，不会误收正在跑的回合（那时本进程还没派发过运行）。
-  await replaceAgentState(
-    reconcileStalePendingMessages(
-      seededState,
-      { ownerBootId: processBootId }
-    )
-  )
+  ensureChannelAgentEntities(agentDatabase, productManifests)
 
   // 通道的**库内**收尾留在这里（首屏读到的通道状态必须是收尾之后的）；起运行时与网络自检在挂载之后。
   markBootStep('channels.recover', 'start')

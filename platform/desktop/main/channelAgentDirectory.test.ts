@@ -1,0 +1,62 @@
+import { describe, expect, it, vi } from 'vitest'
+
+import { createPlatformDatabase } from '../../storage/platformDatabase/createPlatformDatabase'
+import type { ProductManifest } from '../../product-manifest'
+import {
+  ensureChannelAgentEntities,
+  listChannelAgentModelIds,
+  readChannelAgentName,
+  syncChannelAgentNames
+} from './channelAgentDirectory'
+
+const manifest = {
+  id: 'market-intelligence',
+  agents: [
+    { id: 'zodiac-rat', title: '子鼠 · 行情观察台', description: '行情观察' },
+    { id: 'publish-writer-molin', title: '墨鳞 · 观点评论' }
+  ]
+} as unknown as ProductManifest
+
+describe('channel agent directory', () => {
+  it('inserts missing product agents without touching an existing row', () => {
+    const database = createPlatformDatabase(':memory:')
+    database.connection.prepare(
+      "insert into agent_entities (id, type, name, mcps_json, disabled_tools_json, order_key, created_at, updated_at) values ('zodiac-rat', 'custom', '已存在的名字', '[]', '[]', '0000', '2026-01-01', '2026-01-01')"
+    ).run()
+
+    ensureChannelAgentEntities(database, [manifest])
+
+    expect(readChannelAgentName(database, 'zodiac-rat')).toBe('已存在的名字')
+    expect(readChannelAgentName(database, 'publish-writer-molin')).toBe('墨鳞 · 观点评论')
+    database.connection.close()
+  })
+
+  it('syncs only product agent names and is idempotent', () => {
+    const database = createPlatformDatabase(':memory:')
+    ensureChannelAgentEntities(database, [manifest])
+    const log = vi.fn()
+
+    expect(syncChannelAgentNames({
+      database,
+      desired: [{ id: 'zodiac-rat', name: '子鼠 · 新名' }, { id: 'not-installed', name: 'x' }],
+      log
+    })).toBe(true)
+    expect(readChannelAgentName(database, 'zodiac-rat')).toBe('子鼠 · 新名')
+    expect(log).toHaveBeenCalledWith('product-agent-names-synced', { agents: 2 })
+    expect(syncChannelAgentNames({
+      database,
+      desired: [{ id: 'zodiac-rat', name: '子鼠 · 新名' }]
+    })).toBe(false)
+    database.connection.close()
+  })
+
+  it('reads the model ids stored on legacy rows for the model patrol', () => {
+    const database = createPlatformDatabase(':memory:')
+    database.connection.prepare(
+      "insert into agent_entities (id, type, name, model, model_name, plan_model, small_model, mcps_json, disabled_tools_json, order_key, created_at, updated_at) values ('legacy', 'custom', 'Legacy', 'provider:a', 'A', 'provider:b', null, '[]', '[]', '0000', '2026-01-01', '2026-01-01')"
+    ).run()
+
+    expect(listChannelAgentModelIds(database)).toEqual(['provider:a', 'provider:b'])
+    database.connection.close()
+  })
+})

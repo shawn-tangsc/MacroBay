@@ -1,6 +1,5 @@
 import { app, protocol, safeStorage, session } from 'electron'
 import { join } from 'node:path'
-import type { AgentStoreState } from '../../../ai/agent-platform/store/agentStore'
 import { ChannelInboundRepository, ChannelDeliveryRepository, ChannelAdapterAcceptanceRegistry, ChannelAcceptanceService, ChannelManagementRepository, ChannelManagementService, ChannelSecureHandoff, TelegramOffsetRepository, SlackRuntimeRepository, LarkRuntimeRepository, QqRuntimeRepository, DiscordRuntimeRepository, WechatEnrollmentRepository, WechatRuntimeRepository } from '../../../channels'
 import { createElectronChannelCredentialVault } from '../../../secrets/channels'
 import { createContentAddressedBlobStore } from '../../../storage/contentAddressedBlobs'
@@ -18,12 +17,10 @@ import { createSlackChannelSmoke } from '../../../channels/slack/slackChannelSmo
 import { createTelegramChannelSmoke } from '../../../channels/telegram/telegramChannelSmoke'
 import { describeActiveProxy, resolveActiveProxy } from '../../../network/activeProxyState'
 import { getPlatformFetch } from '../../../network/platformFetch'
-import { createAgentSqliteStoreWithOptions } from '../../../ai/agent-platform/store/agentSqliteStore'
-import { createDefaultAgentPersistentState } from '../../../ai/agent-platform/store/agentPersistentStore'
 import { testModelProviderConnection } from '../../../ai/providers/providerConnection'
 import { createInUseModelPatrolRuntime } from '../../../ai/providers/inUseModelPatrolRuntime'
-import { createJsonFileStorage } from '../../../storage/jsonFileStorage'
 import { createJobRunSqliteStore } from '../../../jobs'
+import { listChannelAgentModelIds } from '../channelAgentDirectory'
 
 import type { createPlatformCore } from './platformCore'
 
@@ -34,12 +31,8 @@ export type RepositoriesPorts = Readonly<{
 
 export function createRepositories(ports: RepositoriesPorts) {
   const { userDataPath, core } = ports
-  const { settingsStore, providerStore, workspaceTestFixtures } = core
+  const { settingsStore, providerStore } = core
 
-const legacyAgentStorage = createJsonFileStorage<AgentStoreState>(
-  join(userDataPath, 'platform', 'agents.json'),
-  createDefaultAgentPersistentState()
-)
 const agentDatabase = createPlatformDatabase(join(userDataPath, 'platform', 'agents.sqlite'))
 // 这个库全仓只打开这一次；`ask_bot` 记账要用它（迁移 0056 的 ai_token_usage）。
 setAskBotUsageDatabase(agentDatabase)
@@ -150,24 +143,9 @@ const channelManagementService = new ChannelManagementService({
     proxyProbe: () => describeActiveProxy('https://api.telegram.org')
   }
 })
-const agentStore = createAgentSqliteStoreWithOptions(
-  agentDatabase,
-  createDefaultAgentPersistentState(),
-  {
-    legacyStateLoader: () => legacyAgentStorage.read()
-  }
-)
-
 const inUseModelPatrol = createInUseModelPatrolRuntime({
     listProviders: async () => (await providerStore.getState()).providers,
-    loadAgentModelIds: async () => {
-      const state = await agentStore.getState()
-      return state.agents.flatMap((agent) =>
-        [agent.model, agent.planModel, agent.smallModel].filter(
-          (id): id is string => typeof id === 'string' && id.length > 0
-        )
-      )
-    },
+    loadAgentModelIds: async () => listChannelAgentModelIds(agentDatabase),
     configuredDefaultModelIds: async () =>
       Object.values((await settingsStore.get()).modelDefaults).filter(
         (value) => typeof value === 'string' && value.trim().length > 0
@@ -196,7 +174,6 @@ const inUseModelPatrol = createInUseModelPatrolRuntime({
     jobRunStore,
     channelCredentialVault,
     channelManagementService,
-    agentStore,
     inUseModelPatrol,
   }
 }

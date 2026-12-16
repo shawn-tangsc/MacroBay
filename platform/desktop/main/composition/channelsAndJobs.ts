@@ -26,6 +26,7 @@ import { assembleChannelImageWiring } from './channelImageAssembly'
 import { channelAttachmentOnlyTurn, channelTextWithAttachmentsTurn } from '../channelAttachmentTurnText'
 import { channelFailureText } from '../channelFailureText'
 import { createChannelReplyContext } from '../channelReplyContextAssembly'
+import { readChannelAgentName } from '../channelAgentDirectory'
 import { recordRuntimeLifecycle } from '../../../channels/channelRuntimeLifecycle'
 import { recordRuntimeAudit } from '../../../channels/channelRuntimeAuditRetention'
 import { pruneChannelRuntimeAudits } from '../../../channels/channelRuntimeAuditPrune'
@@ -67,8 +68,7 @@ import { CHANNEL_BOT_NAME } from '@platform/ai/agent/frameworks/dsh/bypassEmbedD
  * | `settingsStore` | 每次投递失败取文案、每次读网络设置 | 切语言/改代理立刻生效，快照会读到上一版 |
  * | `agentBroadcasts` | 每次广播运行时快照前 | 主窗可被销毁重建，由它按发送那一刻现取 |
  * | `getPlatformFetch` | 每个 adapter 出网时 | 代理设置可变，取一次会绕过之后改的代理 |
- * | `agentStore` | 读会话消息时 | 与智能体线共用同一份存储，不另开实例 |
- * | `agentDatabase` | 构造派发运行时仓库时 | 与智能体共用同一个 SQLite 句柄 |
+ * | `agentDatabase` | 构造派发运行时仓库、读旧 agent 名字时 | 与通道共用同一个 SQLite 句柄 |
  *
  * 一条**不许在这里判断**的事：哪个 adapter 能启用由 `channelAdapterRegistry`（构造根）判，
  * 这里只在启动恢复时按库里的 active 行起停，不自己拍证据。
@@ -93,7 +93,6 @@ export type ChannelsAndJobsPorts = Readonly<{
   repositories: Pick<
     ReturnType<typeof createRepositories>,
     | 'agentDatabase'
-    | 'agentStore'
     | 'channelInboundRepository'
     | 'channelDeliveryRepository'
     | 'channelManagementRepository'
@@ -119,7 +118,6 @@ export function createChannelsAndJobs(ports: ChannelsAndJobsPorts) {
   const log = ports.log ?? appLog.log
   const {
     agentDatabase,
-    agentStore,
     channelInboundRepository,
     channelDeliveryRepository,
     channelManagementRepository,
@@ -200,7 +198,7 @@ export function createChannelsAndJobs(ports: ChannelsAndJobsPorts) {
     // 查不到来源也要给一句、照常作答；路由不动。
     replyContext: createChannelReplyContext({
       findSource: async (query) => getNotificationRuntime().readPushSource(query),
-      agentNameOf: async (agentId) => (await agentStore.getState()).agents.find((agent) => agent.id === agentId)?.name,
+      agentNameOf: async (agentId) => readChannelAgentName(agentDatabase, agentId),
       getLanguage: async () => (await settingsStore.get()).language
     }),
     // 每次入站一行：是回复吗、解不解析得到来源、查不到属于哪一种（字段在 channelInboundLog）。

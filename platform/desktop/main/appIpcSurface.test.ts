@@ -81,9 +81,8 @@ const registerIpcHandlersCall = [
 ].join('\n')
 
 describe('desktop main IPC surface', () => {
-  it('accepts product agent seed factories without importing products into the platform', () => {
+  it('bootstraps without importing products into the platform', () => {
     expect(appSource).not.toMatch(/from ['"][^'"]*products\//)
-    expect(appSource).toContain('options.productAgentSeedFactories')
   })
   it('keeps the read-only delivery-target projection wired on both halves of the seam', () => {
     // 两半都要判：只有 handler 没有 preload 方法，渲染层拿不到；只有 preload 没有 handler，
