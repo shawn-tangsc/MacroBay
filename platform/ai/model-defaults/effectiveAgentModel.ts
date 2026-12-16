@@ -1,10 +1,10 @@
-import { isAgentCompatibleModel } from '../../model-compatibility/agentModelCompatibility'
-import type { AgentEntity, AgentType, UniqueModelId } from '../schemas/agentSchemas'
-import type { ProviderStateAccessor } from '../../providers/modelProviderTypes'
+import { isAgentCompatibleModel } from '../model-compatibility/agentModelCompatibility'
+import type { AgentEntity, AgentType, UniqueModelId } from '../agent-platform/schemas/agentSchemas'
+import type { ProviderStateAccessor } from '../providers/modelProviderTypes'
 import {
   resolveConfiguredModel,
   type ResolvableProvider
-} from '../../model-defaults/configuredDefaultModel'
+} from './configuredDefaultModel'
 
 /**
  * 智能体的「实际使用模型」= 显式绑定的模型，否则模型服务里的「默认智能体模型」。

@@ -1,4 +1,4 @@
-import { resolveConfiguredAgentModel } from '@platform/ai/agent-platform/runtime/effectiveAgentModel'
+import { resolveConfiguredAgentModel } from '@platform/ai/model-defaults/effectiveAgentModel'
 import { parseConfiguredModelRef, resolveConfiguredModel } from '@platform/ai/model-defaults/configuredDefaultModel'
 import { supportsAnthropicServerWebSearch } from '@platform/ai/providers/providerServerTools'
 import type { ModelProvider } from '@platform/ai/providers/modelProviderTypes'

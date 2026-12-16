@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import type { ModelDefinition, ModelProvider } from '../../providers/modelProviderTypes'
-import type { AgentEntity } from '../schemas/agentSchemas'
+import type { ModelDefinition, ModelProvider } from '../providers/modelProviderTypes'
+import type { AgentEntity } from '../agent-platform/schemas/agentSchemas'
 import { resolveEffectiveAgentModel } from './effectiveAgentModel'
 
 function agent(overrides: Partial<AgentEntity> & { id?: string } = {}): AgentEntity {

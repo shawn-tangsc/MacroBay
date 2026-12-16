@@ -14,7 +14,7 @@ import { buildProductAgentToolSourceId } from '../../product-tools/ProductAgentT
 import type { AgentSkillsRuntimeSnapshot } from '../skills/skillRuntimeSchemas'
 import { DEFAULT_SYSTEM_WORKSPACE_PATH, type AgentWorkspaceType } from '../schemas/workspaceSchemas'
 import type { McpRuntimeSnapshot, McpServerEntity } from '../schemas/mcpServerSchemas'
-import type { EffectiveAgentModel } from './effectiveAgentModel'
+import type { EffectiveAgentModel } from '../../model-defaults/effectiveAgentModel'
 import { normalizeSessionAllowedTools } from '../tools/sessionAllowedTools'
 
 export type AgentRuntimeComposition = {

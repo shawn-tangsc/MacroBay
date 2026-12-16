@@ -35,7 +35,7 @@ import {
 } from './agentTurnPersistence'
 import { createRuntimeTextDataFromDescriptor, createRuntimeTextDescriptor, runtimeStatusText } from './runtimeText'
 import { resolveRuntimeMentionedModels, type AgentRuntimeMentionedModelInput } from './agentMentionedModels'
-import { resolveEffectiveAgentModel } from './effectiveAgentModel'
+import { resolveEffectiveAgentModel } from '../../model-defaults/effectiveAgentModel'
 import type { AgentRuntimeStopReason } from './runtimeTypes'
 
 function parseChunk(raw: string): ChatCompletionStreamChunk | null {
