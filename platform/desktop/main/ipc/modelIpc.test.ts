@@ -14,7 +14,6 @@ const EXPECTED_CHANNELS = [
   'platform:model-providers-remove-model',
   'platform:model-providers-set-default-chat-model',
   'platform:model-providers-test-connection',
-  'platform:model-providers-generate-image',
   'platform:model-providers-detect-models',
   'platform:model-providers-cancel-model-detection',
   'platform:model-providers-run-runtime-checks',
@@ -69,8 +68,6 @@ function ports(overrides: Record<string, unknown> = {}) {
       runChecks: vi.fn(async () => ({ ok: true })),
       getReport: vi.fn(async () => ({ ok: true }))
     } as never,
-    assistantImageMessages: {} as never,
-    generatedImageStorage: {} as never,
     setAgentModelGatewayEnabled: vi.fn(async () => ({ enabled: true, state: 'disabled' })),
     ...overrides
   } as unknown as ModelIpcPorts
@@ -87,7 +84,7 @@ function listenersOf(given: ModelIpcPorts) {
 }
 
 describe('model ipc surface', () => {
-  it('registers exactly the twenty model channels, in order', () => {
+  it('registers exactly the nineteen model channels, in order', () => {
     const { channels, ipcMain } = record()
     registerModelIpc(ipcMain as never, ports().ports)
 

@@ -305,7 +305,6 @@ describe('desktop preload platform api', () => {
       'applyModelSync',
       'cancelModelDetection',
       'detectModels',
-      'generateImage',
       // 全局只读快照：巡检结论是全局的，渲染层不能自己探（界面层不承担外部请求与调度）。
       'getInUseRetired',
       'getRuntimeCheckReport',
@@ -329,64 +328,6 @@ describe('desktop preload platform api', () => {
     expect(invoke).toHaveBeenCalledWith(IpcChannels.modelProvidersRevealApiKey, 'openai')
   })
 
-  it('exposes image generation and editing on the same invoke with reference payloads', async () => {
-    const settled = {
-      ok: true,
-      messageId: 'message-1',
-      imageCount: 1,
-      images: [{ kind: 'image', mime: 'image/png', fileName: '0123456789abcdef.png', byteLength: 128 }]
-    }
-    invoke.mockResolvedValueOnce(settled).mockResolvedValueOnce(settled)
-
-    await import('./index')
-    const api = exposeInMainWorld.mock.calls[0]?.[1] as {
-      modelProviders: {
-        generateImage: (input: {
-          providerId: string
-          modelId: string
-          prompt: string
-          topicId: string
-          size?: string
-          count?: number
-          operation?: 'generate' | 'edit'
-          sourceImage?: { fileName: string } | { mime: string; bytes: Uint8Array }
-        }) => Promise<unknown>
-      }
-    }
-
-    const request = {
-      providerId: 'acme',
-      modelId: 'acme-image',
-      prompt: 'a red fox',
-      size: '512x512',
-      count: 2,
-      topicId: 'topic-1'
-    }
-    await expect(api.modelProviders.generateImage(request)).resolves.toEqual(settled)
-    expect(invoke).toHaveBeenCalledWith(IpcChannels.modelProvidersGenerateImage, 'acme', {
-      modelId: 'acme-image',
-      prompt: 'a red fox',
-      topicId: 'topic-1',
-      size: '512x512',
-      count: 2
-    })
-
-    // 编辑复用同一通道：只多一个 operation + 原图引用（文件名或字节），不新增 IPC 通道。
-    await api.modelProviders.generateImage({
-      ...request,
-      operation: 'edit',
-      sourceImage: { fileName: '0123456789abcdef.png' }
-    })
-    expect(invoke).toHaveBeenLastCalledWith(IpcChannels.modelProvidersGenerateImage, 'acme', {
-      modelId: 'acme-image',
-      prompt: 'a red fox',
-      topicId: 'topic-1',
-      size: '512x512',
-      count: 2,
-      operation: 'edit',
-      sourceImage: { fileName: '0123456789abcdef.png' }
-    })
-  })
 
   it('exposes the model gateway enable toggle on the model providers namespace', async () => {
     invoke.mockResolvedValueOnce({ enabled: true, state: 'stopped' })

@@ -66,11 +66,11 @@ export function createAgentRuntime(ports: AgentRuntimePorts) {
     settingsStore, shellTimeZone, providerStore, providerSecretVault, appLog, rendererProcessLog, mainWindowHost, taskIpcScheduleValidationOptions, platformDataDirectory, workspaceTestFixtures
   } = core
   const {
-    agentDatabase, assistantDatabase, agentRepositories, assistantRepositories, generatedImageStorage, assistantImageMessages,
+    agentDatabase, agentRepositories,
     channelInboundRepository, channelDeliveryRepository, channelManagementRepository, channelAdapterRegistry, channelAcceptance,
     telegramOffsetRepository, slackRuntimeRepository, larkRuntimeRepository, qqRuntimeRepository, discordRuntimeRepository,
     wechatEnrollmentRepository, wechatRuntimeRepository, jobRunStore, channelCredentialVault, channelManagementService,
-    agentStore, inUseModelPatrol, agentServices, generatedImagesDirectory
+    agentStore, inUseModelPatrol, agentServices
   } = repositories
   const {
     getAgentTaskExecutionCoordinator,

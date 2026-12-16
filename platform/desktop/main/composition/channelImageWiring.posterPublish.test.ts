@@ -59,13 +59,11 @@ function harness(options: {
         return (options.deliveryResult ?? []) as never
       }
     },
-    readImage: async () => null,
     recordPosterOutcomes: async (input) => {
       recorded.push(input)
       return { ok: true }
     },
     readPosterChannels: async () => (options.prior ?? []) as never,
-    getMessage: () => null,
     log: (level, event, fields) => logs.push({ level, event, ...(fields === undefined ? {} : { fields }) })
   })
   return { wiring, recorded, logs, reads, delivered }

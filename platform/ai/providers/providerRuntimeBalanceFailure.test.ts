@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 
-import { AssistantInvocationFailureError } from '../assistant-platform/runtime/assistantInvocationFailureEvidence'
 import { ChatProtocolFailureError, readChatProviderFailure } from '../chat/chatProtocolFailure'
 import { ProviderRuntimeFailurePolicy } from './modelProviderTypes'
 import { resolveProviderRuntimeFailureCode } from './modelLifecycleFailure'
@@ -66,16 +65,6 @@ describe('运行期余额失败码', () => {
     const response = new Response(JSON.stringify({ error: { message: 'insufficient_quota, please recharge' } }), { status: 429 })
     const failure = await readChatProviderFailure(response)
     expect(failure.upstreamCode).toBeUndefined()
-  })
-
-  it('carries the code through the assistant failure evidence too', () => {
-    const error = new AssistantInvocationFailureError('provider-request-failed', {
-      phase: 'response',
-      summary: 'billing hard limit reached',
-      httpStatus: 429,
-      upstreamCode: 'billing_hard_limit_reached'
-    })
-    expect(resolveProviderRuntimeFailureCode(error)).toBe(BALANCE_CODE)
   })
 
   it('leaves the model lifecycle codes untouched', () => {

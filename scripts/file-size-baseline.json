@@ -15,8 +15,6 @@
   "platform/ai/agent-platform/skills/skillService.ts": 608,
   "platform/ai/agent-platform/store/agentSqliteStore.ts": 645,
   "platform/ai/agent-platform/store/agentStore.ts": 900,
-  "platform/ai/assistant-platform/repositories/messageRepository.ts": 532,
-  "platform/ai/assistant-platform/runtime/AssistantChatRuntimeService.ts": 614,
   "platform/ai/providers/providerStore.ts": 1341,
   "platform/desktop/main/app.ts": 1243,
   "platform/ai/agent/frameworks/dsh/bypassEmbedGroupTaskRuntime.ts": 653,

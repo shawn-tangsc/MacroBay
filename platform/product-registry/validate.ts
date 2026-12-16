@@ -3,12 +3,10 @@ import { isAbsolute, relative, resolve } from 'node:path'
 
 import type {
   ProductManifest,
-  ProductAssistantTemplateRegistration,
   ProductMenuPageContribution,
   ProductSettingsSectionContribution,
   ProductShellContributions
 } from '../product-manifest'
-import { isAssistantTemplateGroupId } from '../ai/assistant-platform/library/assistantTemplateSchemas'
 import { isReservedShellRoutePath, RESERVED_SHELL_ROUTE_PATHS } from './reservedRoutes'
 import { isShellIconId } from './shellIconIds'
 import { createPanelRegistry, toProductPanelRegistration } from '../workspace/registry/panelRegistry'
@@ -126,33 +124,6 @@ function collectUniqueLocalIds(contributions: readonly { id: string }[], label: 
       throw new ProductRegistryValidationError(`Duplicate ${label} id within product: ${contribution.id}`)
     }
     seen.add(contribution.id)
-  }
-}
-
-function validateProductAssistantTemplate(contribution: ProductAssistantTemplateRegistration): void {
-  assertKebabCaseId(contribution.id, `assistant template id "${contribution.id}"`)
-  assertLocalizedText(contribution.name, `assistant template "${contribution.id}" name`)
-  assertLocalizedText(contribution.prompt, `assistant template "${contribution.id}" prompt`)
-  if (!Number.isInteger(contribution.version) || contribution.version <= 0) {
-    throw new ProductRegistryValidationError(
-      `assistant template "${contribution.id}" version must be a positive integer`
-    )
-  }
-  for (const group of contribution.groups ?? []) {
-    if (!isAssistantTemplateGroupId(group)) {
-      throw new ProductRegistryValidationError(
-        `Unknown assistant template group "${String(group)}" for "${contribution.id}"`
-      )
-    }
-  }
-  if (
-    contribution.installPolicy !== undefined &&
-    contribution.installPolicy !== 'library-only' &&
-    contribution.installPolicy !== 'auto-install'
-  ) {
-    throw new ProductRegistryValidationError(
-      `Invalid assistant template install policy for "${contribution.id}": ${String(contribution.installPolicy)}`
-    )
   }
 }
 
@@ -285,7 +256,6 @@ export function validateDiscoveredProductManifest(
     panelRegistry.register(registrations[index])
   }
   panelRegistry.seal()
-  collectUniqueLocalIds(manifest.assistantTemplates ?? [], 'assistant template')
   const serviceMethods = new Set<string>()
   for (const route of manifest.serviceRoutes) {
     const method = route.method.trim()
@@ -311,7 +281,4 @@ export function validateDiscoveredProductManifest(
     resolveContributionModulePath(productDir, contribution.module)
   }
 
-  for (const contribution of manifest.assistantTemplates ?? []) {
-    validateProductAssistantTemplate(contribution)
-  }
 }

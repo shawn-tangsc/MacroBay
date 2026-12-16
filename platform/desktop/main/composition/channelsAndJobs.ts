@@ -95,12 +95,10 @@ export type ChannelsAndJobsPorts = Readonly<{
   /** 日志口（缺省是主进程唯一写入器）。同样是「留个口子好测」，不为别的。 */
   log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
   /** 生成图落盘（主进程唯一读入口用）；由 app.ts 注入同一实例。 */
-  generatedImageStorage: { read: (fileName: string) => Promise<{ bytes: Uint8Array; mime: string } | null> }
   repositories: Pick<
     ReturnType<typeof createRepositories>,
     | 'agentDatabase'
     | 'agentRepositories'
-    | 'assistantRepositories'
     | 'agentServices'
     | 'agentStore'
     | 'channelInboundRepository'
@@ -129,7 +127,6 @@ export function createChannelsAndJobs(ports: ChannelsAndJobsPorts) {
   const {
     agentDatabase,
     agentRepositories,
-    assistantRepositories,
     agentServices,
     agentStore,
     channelInboundRepository,
@@ -171,17 +168,14 @@ export function createChannelsAndJobs(ports: ChannelsAndJobsPorts) {
     // 内容去重跳过要留痕（用户 2026-12-09：同一个问题最多到手机一次）。
     log: (event, fields) => log('info', event, fields)
   })
-  // 助手图消息与日报海报的装配在 `channelImageAssembly`（这个文件贴着 500 行上限）。
+  // 日报海报与图片能力的装配在 `channelImageAssembly`（这个文件贴着 500 行上限）。
   const channelImageWiring = assembleChannelImageWiring({
     channels: channelManagementService,
     router: channelDeliveryRouter,
     delivery: channelDeliveryService,
-    readImage: (fileName) => ports.generatedImageStorage.read(fileName),
-    getMessage: (messageId) => assistantRepositories.messages.getById(messageId),
     // 发布失败的真码只在这里留痕：渲染层那句「被拒」查不出是超长、来源不符还是没有目标。
     log
   })
-  const channelImageSend = channelImageWiring
   // 设置页「发一条测试消息」要走真投递：装在这儿而不是 app.ts（那是只减不增的基线文件）。
   channelManagementService.setDelivery(channelDeliveryService)
   // 运行审计的批量裁剪（0.4.3 B3）：库句柄在这里，保留期任务在别处注册——经槽传过去，
@@ -435,8 +429,7 @@ export function createChannelsAndJobs(ports: ChannelsAndJobsPorts) {
     channelInboundService,
     channelInboundExecutionRunner,
     channelDeliveryService,
-    channelImageSend,
-    channelCapability: channelImageSend.capability,
+    channelCapability: channelImageWiring.capability,
     channelDeliveryMaintenance,
     deliverTaskResultToChannels,
     taskAutomationMaintenance,

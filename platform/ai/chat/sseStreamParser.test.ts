@@ -47,7 +47,6 @@ describe('shared SSE parser', () => {
 describe('one implementation, three readers', () => {
   it('no reader keeps a private copy of the frame splitter', () => {
     const readers = [
-      'platform/ai/assistant-platform/runtime/assistantOpenAiStreamClient.ts',
       'platform/ai/agent-platform/runtime/agentChatRuntime.ts',
       'platform/ai/chat/responsesStreamReader.ts'
     ]

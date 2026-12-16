@@ -3,12 +3,9 @@ import { join } from 'node:path'
 import type { AgentStoreState } from '../../../ai/agent-platform/store/agentStore'
 import { ChannelInboundRepository, ChannelDeliveryRepository, ChannelAdapterAcceptanceRegistry, ChannelAcceptanceService, ChannelManagementRepository, ChannelManagementService, ChannelSecureHandoff, TelegramOffsetRepository, SlackRuntimeRepository, LarkRuntimeRepository, QqRuntimeRepository, DiscordRuntimeRepository, WechatEnrollmentRepository, WechatRuntimeRepository } from '../../../channels'
 import { createElectronChannelCredentialVault } from '../../../secrets/channels'
-import { createAssistantImageMessageService } from '../../../ai/assistant-platform/images/assistantImageMessageService'
-import { createGeneratedImageStorage } from '../../../storage/generatedImageStorage'
 import { createContentAddressedBlobStore } from '../../../storage/contentAddressedBlobs'
 import { setChannelAttachmentBlobStore } from './slots'
 import { configureChannelPosterOutbox, createChannelPosterOutbox } from '../../../storage/channelPosterOutbox'
-import { registerGeneratedImageScheme } from '../generatedImageProtocol'
 import { createAgentPlatformServices } from '../../../ai/agent-platform/services'
 import {
   listAgentSessionEventEpochs,
@@ -18,8 +15,6 @@ import {
 } from '../../../ai/agent-platform/repositories/agentSessionEvents'
 import { createPlatformDatabase } from '../../../storage/platformDatabase/createPlatformDatabase'
 import { setAskBotUsageDatabase } from './askBotUsageDatabase'
-import { createAssistantPlatformDatabase } from '../../../ai/assistant-platform/db/createAssistantPlatformDatabase'
-import { createAssistantPlatformRepositories } from '../../../ai/assistant-platform/repositories/createAssistantPlatformRepositories'
 import { createChannelSmokeRouter } from '../../../channels/channelSmokeEnable'
 import { isChannelRuntimeFailureMirrorCode, mirrorRuntimeFailure } from '../../../channels/channelRuntimeFailureMirror'
 import { createDiscordChannelSmoke } from '../../../channels/discord/discordChannelSmoke'
@@ -61,15 +56,7 @@ const legacyAgentStorage = createJsonFileStorage<AgentStoreState>(
 const agentDatabase = createPlatformDatabase(join(userDataPath, 'platform', 'agents.sqlite'))
 // 这个库全仓只打开这一次；`ask_bot` 记账要用它（迁移 0056 的 ai_token_usage）。
 setAskBotUsageDatabase(agentDatabase)
-const assistantDatabase = createAssistantPlatformDatabase(join(userDataPath, 'platform', 'assistants.sqlite'))
 const agentRepositories = createAgentPlatformRepositories(agentDatabase, { bootId: processBootId })
-const assistantRepositories = createAssistantPlatformRepositories(assistantDatabase, { bootId: processBootId })
-/**
- * T1/T2：生成图片落 `userData/generated-images/`（文件名 = 内容 hash），消息只存引用；
- * 渲染层通过 `app-image://generated-images/<hash>.<ext>` 读图（协议见 generatedImageProtocol.ts）。
- */
-const generatedImagesDirectory = join(userDataPath, 'generated-images')
-const generatedImageStorage = createGeneratedImageStorage({ directory: generatedImagesDirectory })
 /**
  * 日报海报的暂存区（`userData/channel-outbox/`）：与生成图**分目录**——来源不同，不能靠目录混用。
  * 这里建一次并登记到进程内单例，产品侧的 `publishToPhone` 取同一个实例（两处各建就会有两套记录）。
@@ -87,10 +74,6 @@ const channelPosterOutbox = createChannelPosterOutbox({
   now: () => new Date().toISOString()
 })
 configureChannelPosterOutbox(channelPosterOutbox)
-const assistantImageMessages = createAssistantImageMessageService({
-  repositories: assistantRepositories,
-  storage: generatedImageStorage
-})
 // 特权 scheme 必须在 app ready 之前注册（window 创建后只做 protocol.handle）。
 const channelInboundRepository = new ChannelInboundRepository(agentDatabase)
 const channelDeliveryRepository = new ChannelDeliveryRepository(agentDatabase)
@@ -291,13 +274,8 @@ const agentServices = createAgentPlatformServices(agentStore, {
   return {
     legacyAgentStorage,
     agentDatabase,
-    assistantDatabase,
     agentRepositories,
-    assistantRepositories,
-    generatedImagesDirectory,
-    generatedImageStorage,
     channelPosterOutbox,
-    assistantImageMessages,
     channelInboundRepository,
     channelDeliveryRepository,
     channelManagementRepository,

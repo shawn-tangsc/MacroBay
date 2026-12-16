@@ -89,8 +89,6 @@ export const IpcChannels = {
    */
   channelsSendTestMessage: 'platform:channels-send-test-message',
   /** 助手聊天里的图消息「发到频道」：投影（有没有可用通道）+ 一条发送动作。 */
-  channelsImageTarget: 'platform:channels-image-target',
-  channelsSendMessageImage: 'platform:channels-send-message-image',
   channelsListPolicies: 'platform:channels-list-policies',
   channelsDeletePolicy: 'platform:channels-delete-policy',
   channelsListConversations: 'platform:channels-list-conversations',
@@ -134,7 +132,6 @@ export const IpcChannels = {
    * PLAT-63 第二阶段 B：图像生成（仅当供应商配置了 `imageEndpoints.generation`）。
    * 主进程校验参数、解析 Key 并发请求；返回 base64（≤2MB/张），绝不写日志。
    */
-  modelProvidersGenerateImage: 'platform:model-providers-generate-image',
   modelProvidersRevealCustomHeaders: 'platform:model-providers-reveal-custom-headers',
   /** 模型服务连接检查里「开启网关」那一步；沿用原 agents 通道的语义，只是不再挂在旧智能体命名空间上。 */
   modelProvidersSetModelGatewayEnabled: 'platform:model-providers-set-model-gateway-enabled',

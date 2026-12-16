@@ -4,8 +4,6 @@ import { ClaudeCodeRuntimeDriver } from '../../../ai/agent-platform/runtime/driv
 import type { AgentTaskSchedulerRuntimeService } from '../../../ai/agent-platform/runtime/tasks'
 import { mergeAgentRuntimeSessionState, type AgentStoreState } from '../../../ai/agent-platform/store/agentStore'
 import { buildAgentSkillsRuntimeCatalog } from '../../../ai/agent-platform/skills/skillRuntimeInspector'
-import { AssistantTemplateRegistry } from '../../../ai/assistant-platform/library/AssistantTemplateRegistry'
-import { platformAssistantTemplates } from '../../../ai/assistant-platform/library/platformAssistantTemplates'
 import type { createWebSearchService } from '../../../ai/web-search/runtime/WebSearchService'
 import type { createAgentModelCompatibilityControl } from '../agentModelCompatibility/createAgentModelCompatibilityControl'
 import type { createAgentModelRuntimeProbeService } from '../agentModelCompatibility/AgentModelRuntimeProbeService'
@@ -69,7 +67,6 @@ export type AssistantsAndRuntimesPorts = Readonly<{
 }>
 
 export type AssistantsAndRuntimes = Readonly<{
-  assistantTemplateRegistry: AssistantTemplateRegistry
   isAgentWebSearchProviderReady: () => Promise<boolean>
 }>
 
@@ -211,8 +208,6 @@ export function createAssistantsAndRuntimes(ports: AssistantsAndRuntimesPorts): 
   } else {
     runtimeDriverRegistry.register('claude-code', claudeCodeRuntimeDriver)
   }
-  const assistantTemplateRegistry = new AssistantTemplateRegistry()
-  assistantTemplateRegistry.registerMany(platformAssistantTemplates)
 
   async function mergeAndReplaceAgentSessionState(
     runtimeSnapshot: AgentStoreState,
@@ -228,7 +223,6 @@ export function createAssistantsAndRuntimes(ports: AssistantsAndRuntimesPorts): 
   }
 
   return {
-    assistantTemplateRegistry,
     isAgentWebSearchProviderReady
   }
 }

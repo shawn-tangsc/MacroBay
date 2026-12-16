@@ -142,7 +142,7 @@ describe('desktop main IPC surface', () => {
     expect(repositoriesSource).toContain('ChannelManagementService')
     // 25 个渠道 handler 已搬到 ipc/channelIpc.ts：断言看模块，退出链接线仍看 app.ts。
     // 第三个参数是「新建频道的默认助手」：它来自清单（`resolveDefaultAgentId`），不是一个写死的 id。
-    expect(appSource).toContain('registerChannelIpc(ipcMain, { channelManagementService, channelInboundService, channelImages: channelImageSend, defaultAgentId: resolveDefaultAgentId(productManifests) })')
+    expect(appSource).toContain('registerChannelIpc(ipcMain, { channelManagementService, channelInboundService, defaultAgentId: resolveDefaultAgentId(productManifests) })')
     expect(channelIpcSource).toContain('IpcChannels.channelsCatalog')
     expect(channelIpcSource).toContain('IpcChannels.channelsCredentialSubmit')
     expect(channelIpcSource).toContain('IpcChannels.channelsPolicyCreate')
@@ -232,7 +232,6 @@ describe('desktop main IPC surface', () => {
     // 仓储与数据库随构造根搬到 repositories：时机由「接缝 → 唯一调用点」保证。
     expect(appSource.indexOf(acceptanceSetup)).toBeLessThan(appSource.indexOf('createRepositories({'))
     expect(repositoriesSource).toContain('const agentDatabase = createPlatformDatabase(')
-    expect(repositoriesSource).toContain('const assistantDatabase = createAssistantPlatformDatabase(')
     expect(repositoriesSource).toContain('const jobRunStore = createJobRunSqliteStore(')
     expect(repositoriesSource).toContain('const channelCredentialVault = createElectronChannelCredentialVault(')
   })
@@ -539,7 +538,6 @@ describe('desktop main IPC surface', () => {
       'platform:model-providers-detect-models',
       'platform:model-providers-detection-done',
       'platform:model-providers-detection-progress',
-      'platform:model-providers-generate-image',
       'platform:model-providers-get-in-use-retired',
       'platform:model-providers-get-runtime-check-report',
       'platform:model-providers-list',
@@ -558,73 +556,6 @@ describe('desktop main IPC surface', () => {
     ])
     // 既有受保护面逐字未变（agent / assistant / product）
     expect(appSource).toContain('IpcChannels.productIpcInvoke')
-  })
-
-  it('wires exactly one image generation/edit channel behind strict validation and message persistence', () => {
-    expect(IpcChannels.modelProvidersGenerateImage).toBe('platform:model-providers-generate-image')
-    const block = mainRegistrationBlock(modelIpcSource, 'modelProvidersGenerateImage')
-
-    // 先校验参数（provider/model/prompt/count/size 白名单 + 编辑原图 ≤4MB/mime 白名单），再解析 provider 并出站。
-    expect(block).toContain("typeof providerId !== 'string'")
-    expect(block).toContain('validateImageGenerationInput(')
-    expect(block).toContain('validateImageEditInput(')
-    expect(block).toContain('resolveImageEditSource(')
-    expect(block).toContain('resolveRuntimeProvider(providerId)')
-    expect(block).toContain('generateProviderImages(')
-    expect(block).toContain('editProviderImages(')
-    expect(block).toContain('imageEndpoints?.generation')
-    expect(block).toContain('imageEndpoints?.edit')
-    expect(block).toContain('getPlatformFetch()')
-    // 编辑复用同一通道：operation 是 additive 参数，不存在第二条图像通道。
-    expect(block).toContain("request.operation === 'edit'")
-    expect(modelIpcSource).not.toContain('modelProvidersEditImage')
-    expect(appSource).not.toContain('ipcMain.handle(IpcChannels.modelProvidersGenerateImageV2')
-    expect(block.indexOf('validateImageGenerationInput(')).toBeLessThan(
-      block.indexOf('resolveRuntimeProvider(providerId)')
-    )
-    expect(block.indexOf('resolveRuntimeProvider(providerId)')).toBeLessThan(
-      block.indexOf('generateProviderImages(')
-    )
-    // T2：生成前先落 pending 消息，完成时用同一 id settle（不新增一条消息）。
-    expect(block).toContain('assistantImageMessages.prepare(')
-    expect(block).toContain('assistantImageMessages.settle(')
-    expect(block.indexOf('assistantImageMessages.prepare(')).toBeLessThan(block.indexOf('generateProviderImages('))
-    // IPC 只返回结构化结果，不抛裸错误；不写日志、不回显 base64。
-    expect(block).not.toContain('throw new Error')
-    expect(block).not.toMatch(/console\./)
-    expect(block).not.toContain('base64')
-    expect(preloadMethodBlock(preloadSource, 'generateImage')).toContain(
-      'IpcChannels.modelProvidersGenerateImage'
-    )
-    expect(preloadMethodBlock(preloadSource, 'generateImage')).toContain('topicId: input.topicId')
-  })
-
-  it('serves generated images through a single read-only app-image protocol instead of a new IPC channel', () => {
-    // T1：图片用自定义协议读盘（不在渲染层拼路径、不新增 IPC 通道）。
-    expect(appSource).toContain('registerGeneratedImageScheme()')
-    expect(appSource).toContain('registerGeneratedImageProtocol(generatedImagesDirectory)')
-    expect(repositoriesSource).toContain('createGeneratedImageStorage({ directory: generatedImagesDirectory })')
-    // scheme 必须在 app ready 之前注册，handle 必须在 ready 之后。
-    expect(appSource.indexOf('registerGeneratedImageScheme()')).toBeLessThan(
-      appSource.indexOf('await app.whenReady()')
-    )
-    expect(appSource.indexOf('await app.whenReady()')).toBeLessThan(
-      appSource.indexOf('registerGeneratedImageProtocol(generatedImagesDirectory)')
-    )
-    // 读图仍然只有协议一条路（下面两条断言盯的是既有事实）；新增的两条是**动作与投影**，
-    // 不传字节、不传路径：`imageTarget` 只回通道名与能力，`sendMessageImage` 只回成败与原因码。
-    expect(Object.keys(IpcChannels).filter((name) => /image/i.test(name))).toEqual([
-      'appSaveClipboardImage',
-      'channelsImageTarget',
-      'channelsSendMessageImage',
-      'modelProvidersGenerateImage'
-    ])
-    expect(preloadSource).not.toContain('readGeneratedImage')
-    expect(channelIpcSource).toContain('IpcChannels.channelsSendMessageImage')
-    expect(channelIpcSource).not.toContain('readFile')
-    // Clipboard pixels are an attachment write path, not a generated-image read path.
-    expect(windowIpcSource).toContain('IpcChannels.appSaveClipboardImage')
-    expect(windowIpcSource).toContain("app.getPath('temp')")
   })
 
   it('runs the comparison probe only inside the on-demand self-test', () => {

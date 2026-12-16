@@ -38,12 +38,6 @@ const MANAGEMENT_CHANNELS = [
   'platform:channels-set-target'
 ]
 
-/** 图消息「发到频道」：投影与动作（此前被错误嵌在 send-test-message 处理函数里，二次调用会重复注册）。 */
-const IMAGE_CHANNELS = [
-  'platform:channels-image-target',
-  'platform:channels-send-message-image'
-]
-
 /** 3 个入站通道：接在管理面之后。 */
 const INBOUND_CHANNELS = [
   'platform:channels-list-candidates',
@@ -51,7 +45,7 @@ const INBOUND_CHANNELS = [
   'platform:channels-ignore-candidate'
 ]
 
-const EXPECTED_CHANNELS = [...MANAGEMENT_CHANNELS, ...IMAGE_CHANNELS, ...INBOUND_CHANNELS]
+const EXPECTED_CHANNELS = [...MANAGEMENT_CHANNELS, ...INBOUND_CHANNELS]
 
 function record(): { channels: string[]; ipcMain: { handle: (channel: string, listener: unknown) => void } } {
   const channels: string[] = []

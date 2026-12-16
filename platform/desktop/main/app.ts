@@ -16,10 +16,6 @@ import {
   scheduleChannelMaintenanceJobs
 } from '../../channels'
 import { createElectronChannelCredentialVault } from '../../secrets/channels'
-import { createAssistantImageMessageService } from '../../ai/assistant-platform/images/assistantImageMessageService'
-import { createGeneratedImageStorage } from '../../storage/generatedImageStorage'
-import { registerGeneratedImageProtocol, registerGeneratedImageScheme } from './generatedImageProtocol'
-import { resolveImageEditSource } from './providerImageSource'
 import { ClaudeCodeRuntimeDriver } from '../../ai/agent-platform/runtime/drivers/claudeCode'
 import { RuntimeDriverRegistry } from '../../ai/agent-platform/runtime/RuntimeDriverRegistry'
 import { ToolApprovalRegistry } from '../../ai/agent-platform/runtime/policy'
@@ -29,19 +25,8 @@ import { mergeAgentRuntimeSessionState, reconcileStalePendingMessages, type Agen
 import { processBootId } from './processBootId'
 import { requestRuntimeSingleInstanceLock } from './runtimeSingleInstanceLock'
 import { createPlatformDatabase } from '../../storage/platformDatabase/createPlatformDatabase'
-import { createAssistantPlatformDatabase } from '../../ai/assistant-platform/db/createAssistantPlatformDatabase'
-import { createAssistantPlatformRepositories } from '../../ai/assistant-platform/repositories/createAssistantPlatformRepositories'
-import { createAssistantChatRuntimeService } from '../../ai/assistant-platform/runtime/AssistantChatRuntimeService'
 import { createWebSearchCredentialStore } from '../../ai/web-search/runtime/WebSearchCredentialStore'
 import { createWebSearchService } from '../../ai/web-search/runtime/WebSearchService'
-import { AssistantTemplateRegistry } from '../../ai/assistant-platform/library/AssistantTemplateRegistry'
-import { AssistantLibraryService } from '../../ai/assistant-platform/library/AssistantLibraryService'
-import { platformAssistantTemplates } from '../../ai/assistant-platform/library/platformAssistantTemplates'
-import { createAssistantTemplateRegistrationsFromManifests } from '../../ai/assistant-platform/library/assistantTemplateManifestAdapter'
-import {
-  buildDefaultAssistantLocalizationPatch,
-  createDefaultAssistantSeed
-} from '../../ai/assistant-platform/seeds/defaultAssistantSeed'
 import { getPlatformFetch } from '../../network/platformFetch'
 import { installSocketTypeOfServiceGuard } from '../../network/socketTypeOfServiceGuard'
 import { createAgentPlatformRepositories } from '../../ai/agent-platform/repositories/createAgentPlatformRepositories'
@@ -73,7 +58,6 @@ import {
   validateImageEditInput,
   type ImageEditSourceMime
 } from '../../ai/providers/providerImageEdit'
-import type { StoredGeneratedImage } from '../../storage/generatedImageStorage'
 import { createModelProviderDetectionService } from './modelProviderDetectionService'
 import type { ModelDetectionMode } from '../../ai/providers/modelDetection/types'
 import {
@@ -293,7 +277,6 @@ async function refreshTaskStateAfterCommit(): Promise<void> {
 const webSearchCredentialStore = createWebSearchCredentialStore(
   createJsonFileStorage(join(app.getPath('userData'), 'platform', 'web-search-credentials.json'), { providers: {} })
 )
-  registerGeneratedImageScheme()
   const repositories = createRepositories({
     userDataPath: app.getPath('userData'),
     core: platformCore,
@@ -302,12 +285,7 @@ const webSearchCredentialStore = createWebSearchCredentialStore(
   const {
     legacyAgentStorage,
     agentDatabase,
-    assistantDatabase,
     agentRepositories,
-    assistantRepositories,
-    generatedImagesDirectory,
-    generatedImageStorage,
-    assistantImageMessages,
     channelInboundRepository,
     channelDeliveryRepository,
     channelManagementRepository,
@@ -428,11 +406,9 @@ const channelsAndJobs = createChannelsAndJobs({
   core: platformCore,
   agentBroadcasts,
   agentRuntimeService,
-  generatedImageStorage,
   repositories: {
     agentDatabase,
     agentRepositories,
-    assistantRepositories,
     agentServices,
     agentStore,
     channelInboundRepository,
@@ -454,7 +430,7 @@ const {
   channelInboundService,
   channelInboundExecutionRunner,
   channelDeliveryMaintenance,
-  deliverTaskResultToChannels, channelDeliveryService, channelImageSend, channelCapability,
+  deliverTaskResultToChannels, channelDeliveryService, channelCapability,
   taskAutomationMaintenance,
   telegramRuntimeManager,
   slackRuntimeManager,
@@ -570,7 +546,6 @@ const assistantsAndRuntimes = createAssistantsAndRuntimes({
   taskAutomationSmokeProfile
 })
 const {
-  assistantTemplateRegistry,
   isAgentWebSearchProviderReady
 } = assistantsAndRuntimes
 function invalidateAgentModelCompatibilityCache(providerId?: string): void {
@@ -707,7 +682,7 @@ function registerIpcHandlers(
   })
   // 渠道管理 / 入站两个服务共 25 个 handler 搬到 ipc/channelIpc.ts；
   // 退出链（dispose 五步、维护定时器、adapter dispose、fenceAllForQuit）仍留在本文件。
-  registerChannelIpc(ipcMain, { channelManagementService, channelInboundService, channelImages: channelImageSend, defaultAgentId: resolveDefaultAgentId(productManifests) })
+  registerChannelIpc(ipcMain, { channelManagementService, channelInboundService, defaultAgentId: resolveDefaultAgentId(productManifests) })
 
   // 模型服务 19 个 handler（含检测事件推送）在 ipc/modelIpc.ts；端口与其状态读法在 composition/model.ts。
   composeModelIpc(ipcMain, {
@@ -719,8 +694,6 @@ function registerIpcHandlers(
     syncInUseModelPatrolScheduleFromState,
     inUseModelPatrol,
     providerRuntimeCheckService,
-    assistantImageMessages,
-    generatedImageStorage,
     setAgentModelGatewayEnabled: (enabled) => agentModelCompatibilityControl.setModelGatewayEnabled(enabled)
   })
 
@@ -795,9 +768,6 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
     workspaceTestFixtures.productManifests
   )
   setInstalledProductManifestIds(productManifests.map((manifest) => manifest.id))
-  assistantTemplateRegistry.clear()
-  assistantTemplateRegistry.registerMany(platformAssistantTemplates)
-  assistantTemplateRegistry.registerMany(createAssistantTemplateRegistrationsFromManifests(productManifests))
   productAgentToolRuntimeService.loadManifestRegistrations(productManifests)
   const gotLock = requestRuntimeSingleInstanceLock(productAcceptanceProfile.enabled)
   if (!gotLock) {
@@ -882,7 +852,6 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
   )
   registerPlatformRetentionJobs({
     jobRuntime,
-    assistantDatabase,
     cacheAudit: { pruneAudit: () => cacheGovernanceService.pruneAudit() },
     // 用 thunk 交给保留期组：事件总线是懒构造单例，注册时不该把它实例化。
     eventBus: { pruneRetained: () => getEventBusRuntime().pruneRetained() },
@@ -913,7 +882,6 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
   // 提供者默认拿运行时系统时区；显式设置的时区要在任何消费者构造之前解析一次。
   await shellTimeZone.refresh()
   // T1：`app-image://` 只读协议只在这里 handle 一次；scheme 已在模块加载时注册为特权 scheme。
-  registerGeneratedImageProtocol(generatedImagesDirectory)
 
   /**
    * PLAT-26（D5 根因）：**先注册受控通道、再建窗**。`createMainWindow()` 只加载 about:blank，但 preload 已挂，

@@ -153,21 +153,6 @@ const api = {
     listRuntimeAudits: (input: ChannelIdPayload & { limit?: number; cursor?: unknown }) => ipcRenderer.invoke(IpcChannels.channelsListRuntimeAudits, input) as Promise<ChannelRuntimeAuditPage>,
     /** 真发一条测试消息：`{ channelId, text }` → `{ state: 'accepted' | 'unconfirmed' | 'failed', … }`。 */
     sendTestMessage: (input: ChannelIdPayload & { text: string }) => ipcRenderer.invoke(IpcChannels.channelsSendTestMessage, input) as Promise<ChannelTestMessageReceipt>,
-    /**
-     * 助手聊天里「发这张图到频道」：投影与动作。
-     * 投影为 `null` = 没有**可发图**的通道（渲染层据此不画按钮，不自己判）；
-     * 否则回列表，每条带 `supportsImage`——多通道方案 §4b 定稿 A：发到所有可发图的通道。
-     */
-    imageTarget: () => ipcRenderer.invoke(IpcChannels.channelsImageTarget) as Promise<{
-      channels: readonly { channelId: string; channelName: string; supportsImage: boolean }[]
-    } | null>,
-    sendMessageImage: (input: { messageId: string; fileName: string; withoutCaption?: boolean }) => ipcRenderer.invoke(IpcChannels.channelsSendMessageImage, input) as Promise<{
-      ok: boolean
-      state: 'queued' | 'sent-accepted' | 'sent-unconfirmed' | 'failed'
-      code: string | null
-      channels: readonly { channelId: string; channelName?: string; state: 'queued' | 'sent-accepted' | 'sent-unconfirmed' | 'failed'; code?: string }[]
-      detail?: string
-    }>,
     listPolicies: (input: ChannelIdPayload & { limit?: number }) => ipcRenderer.invoke(IpcChannels.channelsListPolicies, input) as Promise<readonly ChannelPolicySafeView[]>,
     deletePolicy: (input: ChannelActionPayload & { policyId: string }) => ipcRenderer.invoke(IpcChannels.channelsDeletePolicy, input),
     listConversations: (input: ChannelIdPayload & { limit?: number }) => ipcRenderer.invoke(IpcChannels.channelsListConversations, input) as Promise<readonly ChannelConversationSafeView[]>,
@@ -206,31 +191,6 @@ const api = {
       ipcRenderer.invoke(IpcChannels.modelProvidersGetRuntimeCheckReport, providerId, modelId, runtimeId),
     previewModelSync: (providerId: string) => ipcRenderer.invoke(IpcChannels.modelProvidersPreviewModelSync, providerId),
     applyModelSync: (providerId: string, plan: unknown) => ipcRenderer.invoke(IpcChannels.modelProvidersApplyModelSync, providerId, plan),
-    /**
-     * T1–T3：图像生成 / 编辑（同一条通道；`operation:'edit'` 是 additive 参数）。
-     * 渲染层只给 prompt/size/count/topicId 与原图引用，Key 由主进程解析；
-     * 返回 `{ok:true,messageId,images:[{kind,mime,fileName,byteLength,width?,height?}]}`（引用，不是 base64）。
-     */
-    generateImage: (input: {
-      providerId: string
-      modelId: string
-      prompt: string
-      topicId: string
-      size?: string
-      count?: number
-      operation?: 'generate' | 'edit'
-      /** 会话图片只传文件名；上传图片传字节（主进程落盘后再出站）。 */
-      sourceImage?: { fileName: string } | { mime: string; bytes: Uint8Array }
-    }) =>
-      ipcRenderer.invoke(IpcChannels.modelProvidersGenerateImage, input.providerId, {
-        modelId: input.modelId,
-        prompt: input.prompt,
-        topicId: input.topicId,
-        size: input.size,
-        count: input.count,
-        ...(input.operation === 'edit' ? { operation: 'edit' } : {}),
-        ...(input.sourceImage === undefined ? {} : { sourceImage: input.sourceImage })
-      }),
     /**
      * PLAT-82：开始一次「检测模型」（联通性 / 协议支持，可多选）。
      * 进度经 `onModelDetectionProgress` 逐模型推送，结束经 `onModelDetectionDone`；

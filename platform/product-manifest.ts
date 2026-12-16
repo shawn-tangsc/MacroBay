@@ -189,45 +189,6 @@ export interface ProductWorkflowRegistration {
   agentIds?: readonly string[]
 }
 
-export type ProductAssistantTemplateGroupId =
-  | 'featured'
-  | 'career'
-  | 'business'
-  | 'tools'
-  | 'language'
-  | 'office'
-  | 'general'
-  | 'writing'
-  | 'programming'
-  | 'emotional'
-  | 'education'
-  | 'creative'
-  | 'academic'
-  | 'design'
-  | 'art'
-  | 'entertainment'
-  | 'life'
-  | 'medical'
-  | 'game'
-  | 'translation'
-
-export type ProductAssistantTemplateRegistration = {
-  id: string
-  name: LocalizedText
-  description?: LocalizedText
-  icon?: string
-  prompt: LocalizedText
-  groups?: readonly ProductAssistantTemplateGroupId[]
-  tags?: readonly LocalizedText[]
-  defaultModelId?: string | null
-  settings?: Record<string, unknown>
-  mcpServerIds?: readonly string[]
-  contextSourceIds?: readonly string[]
-  knowledgeBaseRefs?: readonly unknown[]
-  installPolicy?: 'library-only' | 'auto-install'
-  version: number
-}
-
 export interface ProductEventConsumerRegistration {
   id: string
   topics: readonly string[]
@@ -305,7 +266,6 @@ export interface ProductManifest {
    */
   notificationProducerPlatformDelivers?: readonly string[]
   productAgentTools?: readonly ProductAgentToolRegistration[]
-  assistantTemplates?: readonly ProductAssistantTemplateRegistration[]
   /**
    * 该产品**声明**的工具审批字段文案（契约见 `ProductApprovalFieldLabelTable`）。
    *

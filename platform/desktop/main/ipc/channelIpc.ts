@@ -25,18 +25,6 @@ export type ChannelIpcPorts = Readonly<{
    * **默认值只此一份**：设置页不再让人选，也不自己抄一个 id —— 它只发「新建」，是谁由这里定。
    */
   defaultAgentId?: string
-  /** 助手聊天里的图消息：一个只读投影 + 一条发送动作（主进程侧装配见 channelImageSend.ts）。 */
-  channelImages?: {
-    /** 投影：`null` = 没有可发图的通道；否则每条 `runtime-ready` 通道一行，带 `supportsImage`。 */
-    target: () => { channels: readonly { channelId: string; channelName: string; supportsImage: boolean }[] } | null
-    send: (input: { messageId: string; fileName: string; withoutCaption?: boolean }) => Promise<{
-      ok: boolean
-      state: 'queued' | 'sent-accepted' | 'sent-unconfirmed' | 'failed'
-      code: string | null
-      channels: readonly { channelId: string; channelName?: string; state: 'queued' | 'sent-accepted' | 'sent-unconfirmed' | 'failed'; code?: string }[]
-      detail?: string
-    }>
-  }
 }>
 
 export function registerChannelIpc(
@@ -44,7 +32,6 @@ export function registerChannelIpc(
   ports: ChannelIpcPorts
 ): void {
   const { channelManagementService, channelInboundService } = ports
-  const channelImages = ports.channelImages
 
   ipcMain.handle(IpcChannels.channelsCatalog, () => channelManagementService.catalog())
   ipcMain.handle(IpcChannels.channelsList, () => channelManagementService.listWithCredentialPreviews())
@@ -135,20 +122,6 @@ export function registerChannelIpc(
       actorId: value.actorId
     })
   })
-  // 图消息「发到频道」：投影与动作成对。没有可用通道时投影为 `null`，渲染层据此**不画**按钮。
-  ipcMain.handle(IpcChannels.channelsImageTarget, () => channelImages?.target() ?? null)
-  ipcMain.handle(IpcChannels.channelsSendMessageImage, (_event: IpcMainInvokeEvent, input: unknown) => {
-    const value = (input ?? {}) as { messageId?: unknown; fileName?: unknown; withoutCaption?: unknown }
-    if (typeof value.messageId !== 'string' || value.messageId.length === 0) throw new Error('channel-input-invalid')
-    if (typeof value.fileName !== 'string' || value.fileName.length === 0) throw new Error('channel-input-invalid')
-    if (!channelImages) return { ok: false, state: 'failed' as const, code: 'delivery-host-unavailable', channels: [] }
-    return channelImages.send({
-      messageId: value.messageId,
-      fileName: value.fileName,
-      ...(value.withoutCaption === true ? { withoutCaption: true } : {})
-    })
-  })
-
   ipcMain.handle(IpcChannels.channelsListCandidates, (_event: IpcMainInvokeEvent, input: unknown) => {
     const value = asChannelInput(input)
     return channelInboundService.listCandidates(channelIdOf(value), typeof value.limit === 'number' ? value.limit : 100)
