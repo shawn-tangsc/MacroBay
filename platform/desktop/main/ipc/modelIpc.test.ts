@@ -6,6 +6,7 @@ const { registerModelIpc } = await import('./modelIpc')
 
 const EXPECTED_CHANNELS = [
   'platform:model-providers-list',
+  'platform:model-providers-set-model-gateway-enabled',
   'platform:model-providers-upsert',
   'platform:model-providers-remove',
   'platform:model-providers-set-enabled',
@@ -70,6 +71,7 @@ function ports(overrides: Record<string, unknown> = {}) {
     } as never,
     assistantImageMessages: {} as never,
     generatedImageStorage: {} as never,
+    setAgentModelGatewayEnabled: vi.fn(async () => ({ enabled: true, state: 'disabled' })),
     ...overrides
   } as unknown as ModelIpcPorts
   return { providerStore, ports: base }
@@ -85,7 +87,7 @@ function listenersOf(given: ModelIpcPorts) {
 }
 
 describe('model ipc surface', () => {
-  it('registers exactly the nineteen model channels, in order', () => {
+  it('registers exactly the twenty model channels, in order', () => {
     const { channels, ipcMain } = record()
     registerModelIpc(ipcMain as never, ports().ports)
 

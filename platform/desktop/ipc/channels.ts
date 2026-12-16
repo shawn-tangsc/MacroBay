@@ -137,6 +137,8 @@ export const IpcChannels = {
    */
   modelProvidersGenerateImage: 'platform:model-providers-generate-image',
   modelProvidersRevealCustomHeaders: 'platform:model-providers-reveal-custom-headers',
+  /** 模型服务连接检查里「开启网关」那一步；沿用原 agents 通道的语义，只是不再挂在旧智能体命名空间上。 */
+  modelProvidersSetModelGatewayEnabled: 'platform:model-providers-set-model-gateway-enabled',
   agentsGetState: 'platform:agents-get-state',
   agentsGetRuntimeSnapshot: 'platform:agents-get-runtime-snapshot',
   agentsGetChannelRuntimeSnapshot: 'platform:agents-get-channel-runtime-snapshot',

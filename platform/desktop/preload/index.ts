@@ -5,7 +5,6 @@ import { createBypassEmbedNamespace } from './namespaces/bypassEmbed'
 import { createBypassRolesNamespace } from './namespaces/bypassRoles'
 import { createLocalMcpNamespace } from './namespaces/localMcp'
 import { createNotificationsNamespace } from './namespaces/notifications'
-import { createAgentsNamespace, createAssistantsNamespace } from './agentNamespaces'
 import type {
   ChannelCandidateSafeView,
   ChannelConversationSafeView,
@@ -264,10 +263,11 @@ const api = {
       ipcRenderer.invoke(IpcChannels.modelProvidersSetCustomHeaders, providerId, headers),
     /** 显式读取自定义头明文；交互侧负责 30s/失焦/卸载清除。 */
     revealCustomHeaders: (providerId: string) =>
-      ipcRenderer.invoke(IpcChannels.modelProvidersRevealCustomHeaders, providerId)
+      ipcRenderer.invoke(IpcChannels.modelProvidersRevealCustomHeaders, providerId),
+    /** 模型服务连接检查里「开启网关」那一步（原 `agents.setModelGatewayEnabled`）。 */
+    setModelGatewayEnabled: (enabled: boolean) =>
+      ipcRenderer.invoke(IpcChannels.modelProvidersSetModelGatewayEnabled, enabled)
   },
-  agents: createAgentsNamespace(ipcRenderer),
-  assistants: createAssistantsNamespace(ipcRenderer),
   webSearch: {
     listProviders: () => ipcRenderer.invoke(IpcChannels.webSearchListProviders),
     getSettings: () => ipcRenderer.invoke(IpcChannels.webSearchGetSettings),

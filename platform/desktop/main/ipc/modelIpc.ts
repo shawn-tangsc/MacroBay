@@ -11,6 +11,7 @@ import {
   type ModelSyncApplyOutcome
 } from '../../../ai/providers/providerModelSync'
 import type { ModelDefinition, ModelProviderInput } from '../../../ai/providers/modelProviderTypes'
+import type { AgentModelGatewaySnapshot } from '../agentModelGateway/agentModelGatewayTypes'
 import { isEndpointProbeKind, probeProviderEndpoint } from '../../../ai/providers/providerEndpointProbe'
 import { testModelProviderConnection, probeProviderProxyTarget } from '../../../ai/providers/providerConnection'
 import {
@@ -48,6 +49,8 @@ export type ModelIpcPorts = Readonly<{
   generatedImageStorage: ReturnType<typeof createGeneratedImageStorage>
   /** 上游凭据可能变了（保存/启用/删除供应商后调用）；嵌入宿主据此决定是否重启。 */
   onModelCredentialChanged?: () => void
+  /** 模型服务连接检查里「开启网关」与后续探测共用同一个控制对象。 */
+  setAgentModelGatewayEnabled: (enabled: boolean) => Promise<AgentModelGatewaySnapshot>
 }>
 
 export function registerModelIpc(
@@ -65,10 +68,15 @@ export function registerModelIpc(
     providerRuntimeCheckService,
     assistantImageMessages,
     generatedImageStorage,
-    onModelCredentialChanged
+    onModelCredentialChanged,
+    setAgentModelGatewayEnabled
   } = ports
 
 ipcMain.handle(IpcChannels.modelProvidersList, () => providerStore.list())
+ipcMain.handle(
+  IpcChannels.modelProvidersSetModelGatewayEnabled,
+  (_event: IpcMainInvokeEvent, enabled: boolean) => setAgentModelGatewayEnabled(enabled)
+)
 ipcMain.handle(IpcChannels.modelProvidersUpsert, async (_event: IpcMainInvokeEvent, provider: ModelProviderInput) => {
   const result = await providerStore.upsert(provider)
   invalidateAgentModelCompatibilityCache(provider.id)

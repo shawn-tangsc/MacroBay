@@ -142,7 +142,7 @@ export function useModelServiceProviderActions(params: ModelServiceProviderActio
 
   async function enableModelGatewayAndRecheck(): Promise<void> {
     try {
-      await window.platform.agents.setModelGatewayEnabled(true)
+      await window.platform.modelProviders.setModelGatewayEnabled(true)
     } catch (error) {
       setConnectionStatus(() => (current: PlatformText) => sanitizeIpcErrorMessage(error) ?? current.status.failed)
       return

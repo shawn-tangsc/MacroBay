@@ -55,14 +55,14 @@ const collapseWhitespace = (text: string): string => text.replace(/\s+/gu, ' ')
 const looseIndexOf = (source: string, needle: string): number =>
   collapseWhitespace(source).indexOf(collapseWhitespace(needle))
 /**
- * preload 已按命名空间分片：`index.ts` 只留装配，`agentNamespaces.ts` 装 Agent/Assistant 两个受保护面。
+ * preload 已按命名空间分片：`index.ts` 只留装配，通知命名空间单独一片。
+ * 旧 `agentNamespaces.ts`（Agent/Assistant 两个受保护面）已随旧页面一起退役。
  *
  * 这些断言必须读**合并文本**：读单文件的话，搬一次文件就会被判成「接缝丢了接线」，
  * 而删掉断言让它绿才是真的丢证据。分片列表就是这条接缝的清单，新增分片要加在这里。
  */
 const PRELOAD_SHARDS = [
   '../preload/index.ts',
-  '../preload/agentNamespaces.ts',
   '../preload/namespaces/notifications.ts'
 ] as const
 const preloadSource = PRELOAD_SHARDS.map(readSource).join('\n')
@@ -453,10 +453,6 @@ describe('desktop main IPC surface', () => {
     expect(agentIpcSource).toContain('IpcChannels.agentsListSessionEvents')
     expect(agentIpcSource).toContain('IpcChannels.agentsListSessionEventsBySeqRange')
     expect(agentIpcSource).toContain('IpcChannels.agentsListSessionEventEpochs')
-    // preload 三个方法都在（读不到 ≠ 空：返回值是 { ok, events } / { ok:false, reason }）。
-    expect(preloadSource).toContain('listSessionEvents: (sessionId: string, query?: { runtimeEpoch?: string })')
-    expect(preloadSource).toContain('listSessionEventsBySeqRange: (')
-    expect(preloadSource).toContain('listSessionEventEpochs: (sessionId: string)')
   })
 
   it('keeps assistant IPC handlers registered alongside agent handlers', () => {
@@ -605,7 +601,7 @@ describe('desktop main IPC surface', () => {
     expect(appSource).toContain('registerAgentTaskIpcHandlers(ipcMain, agentIpcHandlers, {')
   })
 
-  it('composes task IPC in app.ts and keeps every helper/preload boundary enveloped', () => {
+  it('composes task IPC in app.ts and keeps every helper boundary enveloped', () => {
     const mutationWrapperSource = taskIpcHelperSource.slice(
       taskIpcHelperSource.indexOf('const mutation ='),
       taskIpcHelperSource.indexOf('ipcMain.handle(')
@@ -619,21 +615,15 @@ describe('desktop main IPC surface', () => {
       const mainBlock = mainRegistrationBlock(taskIpcHelperSource, channel)
       expect(mainBlock).toContain('serializeTaskIpc')
       expect(appSource).not.toContain(`ipcMain.handle(IpcChannels.${channel}`)
-      const preloadBlock = preloadMethodBlock(preloadSource, method)
-      expect(preloadBlock).toContain(`IpcChannels.${channel}`)
-      expect(preloadBlock).toContain('unwrapTaskIpc')
     }
 
     for (const [channel, method] of mutationTaskIpcMethods) {
       expect(mainRegistrationBlock(taskIpcHelperSource, channel)).toContain('mutation(() =>')
       expect(appSource).not.toContain(`ipcMain.handle(IpcChannels.${channel}`)
-      const preloadBlock = preloadMethodBlock(preloadSource, method)
-      expect(preloadBlock).toContain(`IpcChannels.${channel}`)
-      expect(preloadBlock).toContain('unwrapTaskIpc')
     }
     expect(mainRegistrationBlock(taskIpcHelperSource, 'agentsRetryTaskDelivery')).toContain('mutation(() =>')
     expect(appSource).not.toContain('ipcMain.handle(IpcChannels.agentsRetryTaskDelivery')
-    expect(preloadMethodBlock(preloadSource, 'retryTaskDelivery')).toContain('unwrapTaskIpc')
+    expect(preloadSource).not.toContain('unwrapTaskIpc')
   })
 
   it('adds exactly one model provider reveal channel and keeps the rest of the namespace', () => {
@@ -663,6 +653,7 @@ describe('desktop main IPC surface', () => {
       'platform:model-providers-set-custom-headers',
       'platform:model-providers-set-default-chat-model',
       'platform:model-providers-set-enabled',
+      'platform:model-providers-set-model-gateway-enabled',
       'platform:model-providers-test-connection',
       'platform:model-providers-upsert'
     ])
@@ -876,128 +867,6 @@ describe('notification delete-read surface', () => {
     expect(readSource('../preload/namespaces/notifications.ts')).toContain(
       'deleteRead: () => ipcRenderer.invoke(IpcChannels.notificationsDeleteRead)'
     )
-  })
-})
-
-/**
- * 拆分 preload 不许改形状：`agents` / `assistants` 两个命名空间的成员集合逐字锁死。
- *
- * 两向都查：`satisfies` 保证「列出的名字都真的存在」，`Exclude<keyof …, 列出的>` 保证「没有漏掉任何一个」。
- * 谁把方法搬丢、或改了名字，这里编译期就红——比逐个断言 `IpcChannels.*` 更早一步。
- *
- * 为什么不用手写返回类型标注去「保住」形状：那会把命名空间整体退化成 `any`，
- * 正好抵消「跨进程返回值必须有类型」这条（今晚 8 条重复频道就是这么来的）。
- */
-const AGENT_API_KEYS = [
-  'getState',
-  'getRuntimeSnapshot',
-  'getChannelRuntimeSnapshot',
-  'restartChannelRuntime',
-  'listToolApprovals',
-  'resolveToolApproval',
-  'listAgents',
-  // 频道设置页「选择文件夹…」：路径 → 工作区编号（没有就先登记一条）。
-  'ensureWorkspace',
-  'createAgent',
-  'listTasks',
-  'getTaskLogs',
-  'previewTaskSchedule',
-  'listTaskPage',
-  'getTaskDeliveryAttempts',
-  'retryTaskDelivery',
-  'listTaskMutationAudits',
-  'getTaskAutomationPolicy',
-  'updateTaskAutomationPolicy',
-  'getTaskDeliveryReadiness',
-  'createTask',
-  'updateTask',
-  'deleteTask',
-  'runTask',
-  'cancelTaskRun',
-  'listSessions',
-  'listSessionMessages',
-  // 过程账本只读三面：形状守卫按 key 逐个核对，少了这里 `MissingAgentKey` 就不再是 never。
-  'listSessionEvents',
-  'listSessionEventsBySeqRange',
-  'listSessionEventEpochs',
-  'createSession',
-  'updateAgent',
-  'deleteAgent',
-  'reorderAgents',
-  'selectAgent',
-  'updateSession',
-  'deleteSessions',
-  'reorderSessions',
-  'setSessionAgent',
-  'setSessionWorkspace',
-  'setSessionWorkspaceByPath',
-  'switchSessionPinState',
-  'selectSession',
-  'clearSessionMessages',
-  'deleteSessionMessage',
-  'replaceState',
-  'sendMessage',
-  'cancelMessage',
-  'cancelSession',
-  'refreshMcpTools',
-  'getRuntimeCompatibility',
-  'probeRuntimeCompatibility',
-  'getModelGatewayStatus',
-  'startModelGateway',
-  'stopModelGateway',
-  'setModelGatewayEnabled',
-  'executeRuntimeCommand',
-  'productTools',
-  'skills',
-  'onStateChanged',
-  'onRuntimeStateChanged',
-  'onChannelRuntimeStateChanged'
-] as const satisfies readonly (keyof PlatformApi['agents'])[]
-const ASSISTANT_API_KEYS = [
-  'list',
-  'get',
-  'create',
-  'update',
-  'delete',
-  'reorder',
-  'listTopics',
-  'createTopic',
-  'updateTopic',
-  'deleteTopic',
-  'pinTopic',
-  'unpinTopic',
-  'listTopicMessages',
-  'setActiveNode',
-  'renameTopic',
-  'createMessageSibling',
-  'editAndResendUserMessage',
-  'clearTopicMessages',
-  'searchTopicMessages',
-  'deleteMessage',
-  'streamOpen',
-  'streamAttach',
-  'streamAbort',
-  'streamGetStatus',
-  'library',
-  'onStreamChunk',
-  'onStreamDone',
-  'onStreamError',
-  'onStreamStatusChanged'
-] as const satisfies readonly (keyof PlatformApi['assistants'])[]
-
-type MissingAgentKey = Exclude<keyof PlatformApi['agents'], (typeof AGENT_API_KEYS)[number]>
-type MissingAssistantKey = Exclude<keyof PlatformApi['assistants'], (typeof ASSISTANT_API_KEYS)[number]>
-const agentsShapeComplete: MissingAgentKey extends never ? true : never = true
-const assistantsShapeComplete: MissingAssistantKey extends never ? true : never = true
-
-describe('preload 分片后的形状', () => {
-  it('keeps every agents and assistants member, and the shard that carries them', () => {
-    expect(agentsShapeComplete).toBe(true)
-    expect(assistantsShapeComplete).toBe(true)
-    expect(preloadSource).toContain('agents: createAgentsNamespace(ipcRenderer)')
-    expect(preloadSource).toContain('assistants: createAssistantsNamespace(ipcRenderer)')
-    expect(AGENT_API_KEYS.length).toBe(61)
-    expect(ASSISTANT_API_KEYS.length).toBe(29)
   })
 })
 

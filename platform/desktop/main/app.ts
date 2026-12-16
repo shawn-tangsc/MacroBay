@@ -734,7 +734,8 @@ function registerIpcHandlers(
     inUseModelPatrol,
     providerRuntimeCheckService,
     assistantImageMessages,
-    generatedImageStorage
+    generatedImageStorage,
+    setAgentModelGatewayEnabled: (enabled) => agentModelCompatibilityControl.setModelGatewayEnabled(enabled)
   })
 
   // Web Search 8 个 handler 搬到 ipc/webIpc.ts；缓存 5 个已在 storageIpc 那一处接线。
