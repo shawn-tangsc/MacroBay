@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { forgetPostDeliveryOnceForTest, markPostNotified, setPostSenderHeadProvider } from '../bypassEmbed/bypassEmbedPostDeliveryOnce'
+import { forgetPostDeliveryOnceForTest, markPostNotified, setPostSenderHeadProvider } from '@platform/channels/channelPostDeliveryOnce'
 
 import {
   createPublishChannelPorts, createPublishChannelPostTool, registerShortOrderAlias,

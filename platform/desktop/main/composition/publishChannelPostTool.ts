@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 
 import type { McpServerTool } from '../../../mcp/server'
-import { markPostPublished, postSenderHeadOf, wasPostNotifiedOf } from '../bypassEmbed/bypassEmbedPostDeliveryOnce'
+import { markPostPublished, postSenderHeadOf, wasPostNotifiedOf } from '@platform/channels/channelPostDeliveryOnce'
 import { runningGroupTaskOrders } from '@platform/ai/agent/frameworks/dsh/bypassEmbedGroupTaskSubmissions'
 
 /**
@@ -132,7 +132,7 @@ export function createPublishChannelPostTool(): McpServerTool {
       if (current === null) return fail('not-configured')
       /**
        * 同一单只投一次（2026-12-14 真机）：结束通知已经往频道推过这一单，就不再发第二条。
-       * 判据只按单号（登记在 `bypassEmbedPostDeliveryOnce`），不看正文内容。
+       * 判据只按单号（登记在 `channelPostDeliveryOnce`），不看正文内容。
        */
       if (wasPostNotifiedOf(requestKey)) {
         return { content: [{ type: 'text' as const, text: JSON.stringify({ ok: true, status: 'sent', skipped: 'already-notified' }) }] }

@@ -11,7 +11,7 @@ import {
 } from '@platform/ui/shell/overlayOcclusion'
 import { platformText } from '../../i18n/platformText'
 
-import type { BypassEmbedRect, BypassEmbedStatus } from '@platform/desktop/main/window/bypassEmbedHost'
+import type { BypassEmbedRect, BypassEmbedStatus } from '@platform/desktop/main/window/embeddedHost'
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 
 import { getBypassEmbedHostOwner, type BypassEmbedHostOwner } from './bypassEmbedOwnership'

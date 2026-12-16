@@ -11,7 +11,7 @@ import {
   lateReplyOf,
   noteChannelConversation,
   parseSseChunk
-} from './bypassEmbedDsBotLateReply'
+} from './channelLateReplySource'
 
 /**
  * 迟到回复事件源的判据（2026-12-09）：

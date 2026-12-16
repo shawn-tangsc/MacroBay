@@ -1,7 +1,7 @@
 import type { IpcRenderer } from 'electron'
 
 import { IpcChannels } from '../../ipc/channels'
-import type { BypassEmbedRect, BypassEmbedStatus } from '../../main/window/bypassEmbedHost'
+import type { BypassEmbedRect, BypassEmbedStatus } from '../../main/window/embeddedHost'
 
 /**
  * 旁路（AI 直连页）的 preload 入口：**六条**，全部只服务这一页。

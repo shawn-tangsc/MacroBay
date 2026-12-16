@@ -4,7 +4,7 @@ import type { BrowserWindow, IpcMain } from 'electron'
 
 import { nativeTheme, session } from 'electron'
 
-import { clearLoopbackCookies, createBypassEmbedHost } from '../window/bypassEmbedHost'
+import { clearLoopbackCookies, createBypassEmbedHost } from '../window/embeddedHost'
 import { createBypassEmbedThemeSync, type BypassEmbedThemeMode } from '@platform/ai/agent/frameworks/dsh/bypassEmbedAppearance'
 import { createBypassEmbedProcess } from '@platform/ai/agent/frameworks/dsh/bypassEmbedProcess'
 import { createHostSync } from '@platform/ai/agent/frameworks/dsh/bypassEmbedHostSync'
@@ -21,7 +21,7 @@ import { registerBypassEmbedIpc } from '@platform/ai/agent/frameworks/dsh/regist
 import { bootstrapGroupTaskRooms } from '@platform/ai/agent/frameworks/dsh/bypassEmbedHostRoomBootstrap'
 import { createBypassEmbedCredentialSource, type BypassEmbedProviderSummary } from '@platform/ai/agent/frameworks/dsh/bypassEmbedCredential'
 import { resolveActiveProxy } from '../../../network/activeProxyState'
-import { installChannelAnswerSource } from '../bypassEmbed/bypassEmbedChannelAnswerSource'
+import { installChannelAnswerSource } from '@platform/channels/channelAnswerSource'
 import { dsBotPresetEnabled } from '@platform/ai/agent/frameworks/dsh/bypassEmbedDsBot'
 import { dsBotBundlePath } from '@platform/ai/agent/frameworks/dsh/bypassEmbedDsBotInstall'
 import { CHANNEL_BOT_NAME, CHIEF_NAME, readRosterMap, sessionDirBytes, sessionDirExists } from '@platform/ai/agent/frameworks/dsh/bypassEmbedDsBotRoster'

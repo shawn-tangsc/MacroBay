@@ -4,7 +4,7 @@ import {
   admitChannelConversation,
   createChannelAnswerSourceForChannels,
   type ChannelAnswerSource
-} from './bypassEmbedChannelAnswerSource'
+} from './channelAnswerSource'
 
 /** 频道装配：plan 必须指向祖师爷、且未准入不许退回本地（由端口回 not-allowed）。 */
 

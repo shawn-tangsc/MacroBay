@@ -39,7 +39,7 @@ import {
   feedResumeQuery,
   noteChannelConversation,
   parseSseChunk
-} from '@platform/desktop/main/bypassEmbed/bypassEmbedDsBotLateReply.ts'
+} from '@platform/channels/channelLateReplySource'
 
 export type DsBotChatFailureKind =
   | 'child-not-running'

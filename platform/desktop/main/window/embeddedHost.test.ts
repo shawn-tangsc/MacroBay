@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { BypassEmbedProcess, BypassEmbedState } from '@platform/ai/agent/frameworks/dsh/bypassEmbedProcess'
-import { clearLoopbackCookies, createBypassEmbedHost, isUsableBoundsRect, isUsableRect, sanitizeUrlForLog } from './bypassEmbedHost'
+import { clearLoopbackCookies, createBypassEmbedHost, isUsableBoundsRect, isUsableRect, sanitizeUrlForLog } from './embeddedHost'
 
 /**
  * 「切走要收起、切回要挂上」的机械判据（2026-12-04 真机 bug）。
@@ -340,7 +340,7 @@ describe('白屏取证（2026-12-07：只取证不改逻辑）', () => {
 
 describe('白屏真因：cookie 叠加到 431（2026-12-07）', () => {
   it('b 视图必须用独立内存分区（不是 default session，也不带 persist:）', () => {
-    const source = readFileSync(join(__dirname, 'bypassEmbedHost.ts'), 'utf8')
+    const source = readFileSync(join(__dirname, 'embeddedHost.ts'), 'utf8')
     expect(source).toContain("partition: BYPASS_EMBED_PARTITION")
     expect(source).toContain("BYPASS_EMBED_PARTITION = 'bypass-embed'")
     expect(source).not.toContain("partition: 'persist:")

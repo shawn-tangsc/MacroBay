@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { IpcChannels } from '@platform/desktop/ipc/channels.ts'
 import { registerBypassEmbedIpc } from './registerBypassEmbedIpc.ts'
-import type { BypassEmbedHost } from '@platform/desktop/main/window/bypassEmbedHost'
+import type { BypassEmbedHost } from '@platform/desktop/main/window/embeddedHost'
 
 /**
  * 「页面被隐藏」这件事必须能从渲染层传到主进程。

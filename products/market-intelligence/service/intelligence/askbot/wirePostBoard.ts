@@ -6,7 +6,7 @@ import { createPublishBoardStore, type PublishBoardStore } from '../store/publis
 import type { WorkLogStore } from '../store/workLogStore'
 import { createPostRunSourceReader, setPostRunSourceReader } from './postRunSource'
 import { setPublishChannelPostRecordHook } from '@platform/desktop/main/composition/publishChannelPostTool'
-import { setPostSenderHeadProvider } from '@platform/desktop/main/bypassEmbed/bypassEmbedPostDeliveryOnce'
+import { setPostSenderHeadProvider } from '@platform/channels/channelPostDeliveryOnce'
 import { postGenerationSenderHeadOf } from './postGenerationNotifier'
 import { setUpdateWorkStatusPort } from '@platform/desktop/main/composition/updateWorkStatusTool'
 import { setStaleWorkReader } from '@platform/desktop/main/composition/staleWorkTrigger'

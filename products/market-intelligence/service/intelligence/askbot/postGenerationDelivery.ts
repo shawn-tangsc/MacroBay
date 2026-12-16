@@ -7,7 +7,7 @@
  * 运行时不做任何业务判断，也不拼任何文案。
  */
 import type { GroupTaskFinish, GroupTaskRun } from '@platform/ai/agent/frameworks/dsh/bypassEmbedGroupTaskRuntime'
-import { markPostNotified, wasPostPublishedOf } from '@platform/desktop/main/bypassEmbed/bypassEmbedPostDeliveryOnce'
+import { markPostNotified, wasPostPublishedOf } from '@platform/channels/channelPostDeliveryOnce'
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationSubmitContracts'
 
 import type { PostGenerationMaterial } from './postGenerationMaterial'
