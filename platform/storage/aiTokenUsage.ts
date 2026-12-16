@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import type { PlatformDatabase } from '../../../storage/platformDatabase/createPlatformDatabase'
+import type { PlatformDatabase } from './platformDatabase/createPlatformDatabase'
 
 /**
  * `ai_token_usage` 的唯一写口与读口（殿稿 §14.2/§14.3；Chief 2026-12-10 点头）。

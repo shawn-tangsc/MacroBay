@@ -6,7 +6,7 @@
  */
 
 import type { PlatformDatabase } from '../../../storage/platformDatabase/createPlatformDatabase'
-import { recordAiTokenUsage, type AiTokenUsageInput } from '../../../ai/agent-platform/repositories/aiTokenUsage'
+import { recordAiTokenUsage, type AiTokenUsageInput } from '../../../storage/aiTokenUsage'
 
 /** `preset/model` 或 `provider:model` → provider / model 两段；分不出来就都记 unknown，不猜。 */
 function splitBotModel(model: string | undefined): { providerId: string; modelId: string } {
@@ -81,4 +81,3 @@ export function recordAskBotUsage(input: {
     })
   }
 }
-

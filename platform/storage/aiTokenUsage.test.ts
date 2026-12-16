@@ -4,7 +4,7 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { createPlatformDatabase } from '../../../storage/platformDatabase/createPlatformDatabase'
+import { createPlatformDatabase } from './platformDatabase/createPlatformDatabase'
 import {
   AiTokenUsageRejected,
   aiTokenUsageTableExists,
