@@ -79,7 +79,6 @@ export type PlatformText = {
       starting: string
       open: string
       failed: string
-      retry: string
     }
   }
   /** 小道童一卦（旁路页，菜单名见 `nav.bypass`）：加载文案、缺凭据那句、以及被看板抽屉占用时的占位与取回。 */
@@ -1791,8 +1790,7 @@ export const platformText: Record<AppLanguage, PlatformText> = {
       status: {
         starting: '小道童正在启动',
         open: '小道童已打开',
-        failed: '小道童启动失败，点按重试',
-        retry: '重试打开小道童'
+        failed: '小道童启动失败，点按重试'
       }
     },
     bypass: {
@@ -3313,8 +3311,7 @@ export const platformText: Record<AppLanguage, PlatformText> = {
       status: {
         starting: 'Xiao Daotong is starting',
         open: 'Xiao Daotong is open',
-        failed: 'Xiao Daotong failed to start. Press to retry',
-        retry: 'Retry opening Xiao Daotong'
+        failed: 'Xiao Daotong failed to start. Press to retry'
       }
     },
     bypass: {

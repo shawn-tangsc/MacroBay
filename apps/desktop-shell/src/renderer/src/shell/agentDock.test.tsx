@@ -44,8 +44,7 @@ async function mount(): Promise<HTMLElement> {
         statusLabels={{
           starting: '小道童正在启动',
           open: '小道童已打开',
-          failed: '小道童启动失败，点按重试',
-          retry: '重试打开小道童'
+          failed: '小道童启动失败，点按重试'
         }}
       />
     )

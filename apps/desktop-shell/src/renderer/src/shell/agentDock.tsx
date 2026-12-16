@@ -120,6 +120,8 @@ export function ShellAgentDock({ label, labelKey, statusLabels }: ShellAgentDock
     }
     sync()
     // 独立窗口被关掉时主窗重新获得焦点：借这次 focus 把状态同步回未开。
+    // 已知限制：preload 只有问答式 status，没有变更订阅；若窗口在后台崩溃且主窗一直有焦点，
+    // 浮钮会停在「已开」，直到下一次主窗聚焦或点击后由返回状态纠正。
     window.addEventListener('focus', sync)
     return () => {
       alive = false
