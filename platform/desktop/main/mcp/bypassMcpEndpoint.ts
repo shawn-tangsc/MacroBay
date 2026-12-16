@@ -18,13 +18,13 @@ import type { IntelligenceMcpEndpoint } from './intelligenceMcpServer'
  *    不是我们猜它连上了。
  */
 
-export type BypassMcpProvider = {
+export type DshMcpProvider = {
   /** 起服务并给出端点；返回 null ⇒ 不写配置、照常起子进程（chief 没有工具）。 */
   start: () => Promise<{ url: string; token: string } | null>
   stop: () => Promise<void>
 }
 
-export type BypassMcpProviderDeps = {
+export type DshMcpProviderDeps = {
   resolveTools: () => readonly McpServerTool[]
   startServer: (input: {
     /** 传函数：每次 tools/list 现取，产品后注册的工具也能看见（2026-12-10 真机 tools=1）。 */
@@ -38,7 +38,7 @@ export type BypassMcpProviderDeps = {
   handshakeWindowMs?: number
 }
 
-export function createBypassMcpProvider(deps: BypassMcpProviderDeps): BypassMcpProvider {
+export function createBypassMcpProvider(deps: DshMcpProviderDeps): DshMcpProvider {
   const windowMs = deps.handshakeWindowMs ?? 8_000
   let handshakeTimer: NodeJS.Timeout | undefined
   let listed = false

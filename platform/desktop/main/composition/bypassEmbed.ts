@@ -35,7 +35,7 @@ import { createBypassMcpToolsProvider } from './bypassMcpToolsProvider'
 import { runDsBotStartupOnce } from '@platform/ai/agent/frameworks/dsh/dshDsBotStartupOnce'
 import { createBypassRosterIpcApi } from '@platform/ai/agent/frameworks/dsh/dshRosterApi'
 import { registerBypassRosterIpc } from '@platform/ai/agent/frameworks/dsh/dshRosterIpc'
-import { BYPASS_PRESETS } from '@platform/ai/agent/frameworks/dsh/dshPresets'
+import { DSH_PRESETS } from '@platform/ai/agent/frameworks/dsh/dshPresets'
 import { createDshPortSelfCheck } from '@platform/ai/agent/frameworks/dsh/dshPortSelfCheck'
 import { runDailySelfCheck } from '@platform/ai/agent/frameworks/dsh/dshSelfCheckBot'
 import { createDshEnsureRunning, type DshEnsureOutcome, type DshProcessState } from '@platform/ai/agent/frameworks/dsh/dshEnsureRunning'
@@ -43,7 +43,7 @@ import type { DshInvocationPort } from '@platform/ai/agent/frameworks/dsh/dshInv
 import { createDshEndpoint, createDshPort, createDshStarter, createLoopbackCookieSweepOnce, createSessionAuthCookieReader, registerDshAccess } from './bypassEmbedDshPort'
 import { startIntelligenceMcpServer, stopIntelligenceMcpServer } from '../mcp/intelligenceMcpServer'
 import { resolveProductMcpTools } from '../mcp/productMcpTools'
-import { selectBypassOrphans, type BypassProcessSnapshot } from '@platform/ai/agent/frameworks/dsh/dshWorkspace'
+import { selectBypassOrphans, type DshProcessSnapshot } from '@platform/ai/agent/frameworks/dsh/dshWorkspace'
 import { startDshHostAfterFirstFrame } from './bypassEmbedStartupStart'
 import { chiefAvatarOf } from '@platform/ai/agent/frameworks/dsh/dshChiefAvatar'
 import { perfProbeEnabled } from '@platform/ai/agent/frameworks/dsh/dshPerfProbe'
@@ -456,7 +456,7 @@ export function getDshComposition(): DshComposition {
 }
 
 /** 用 `ps` + `lsof` 取「命令行像它、且打开着我们根下文件」的候选；取不到就返回空（不误杀）。 */
-function listBypassCandidates(): BypassProcessSnapshot[] {
+function listBypassCandidates(): DshProcessSnapshot[] {
   let listing: string
   try {
     listing = execFileSync('ps', ['-Ao', 'pid=,command='], { encoding: 'utf8' })
@@ -492,7 +492,7 @@ function listBypassCandidates(): BypassProcessSnapshot[] {
 function resolveDshBotId(input: { root: string; dshHome: string; roleKey: string }): string | undefined {
   const mapped = readRosterMap(input.root)[input.roleKey]
   if (mapped !== undefined && mapped.length > 0) return mapped
-  const name = BYPASS_PRESETS.find((preset) => preset.id === input.roleKey)?.name
+  const name = DSH_PRESETS.find((preset) => preset.id === input.roleKey)?.name
   if (name === undefined) return undefined
   return readBotsForRoster(input.dshHome).find((bot) => bot.name === name)?.id
 }

@@ -29,7 +29,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 const ROOT = process.cwd()
-const BYPASS_DIR = join(ROOT, 'apps/desktop-shell/src/renderer/src/shell/bypass')
+const DSH_DIR = join(ROOT, 'apps/desktop-shell/src/renderer/src/shell/bypass')
 const DEFAULT_CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 
 const args = process.argv.slice(2)
@@ -37,7 +37,7 @@ const chromeFlag = args.indexOf('--chrome')
 const chrome = chromeFlag >= 0 ? args[chromeFlag + 1] : DEFAULT_CHROME
 
 /** 一份样式表的真实内容：脚本量的是仓库里那份，不是抄一份。 */
-const css = (file) => readFileSync(join(BYPASS_DIR, file), 'utf8')
+const css = (file) => readFileSync(join(DSH_DIR, file), 'utf8')
 
 const STYLES_CSS = readFileSync(join(ROOT, 'apps/desktop-shell/src/renderer/src/styles.css'), 'utf8')
 const WORKSHEET_CSS = readFileSync(join(ROOT, 'apps/desktop-shell/src/renderer/src/shell/workspace/workspaceLayout.css'), 'utf8')

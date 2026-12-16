@@ -5,7 +5,7 @@ import type { ReactElement } from 'react'
 import { Button } from 'antd'
 import { platformText } from '../../i18n/platformText'
 import { DshSurface } from './BypassEmbedSurface'
-import { BYPASS_DRAWER_EVENT } from './bypassEmbedEvents'
+import { DSH_DRAWER_EVENT } from './bypassEmbedEvents'
 import {
   claimDshHost, getDshHostOwner, isDshDrawerRequested, releaseDshHost,
   subscribeDshHostOwner
@@ -55,7 +55,7 @@ export function DshPage({ language }: Readonly<{ language: AppLanguage }>): Reac
         <p className="bypass-embed-page__note">{platformText[language].bypass.inDrawer}</p>
         <Button
           onClick={() => {
-            window.dispatchEvent(new CustomEvent(BYPASS_DRAWER_EVENT, { detail: { open: false } }))
+            window.dispatchEvent(new CustomEvent(DSH_DRAWER_EVENT, { detail: { open: false } }))
           }}
         >
           {platformText[language].bypass.takeBack}

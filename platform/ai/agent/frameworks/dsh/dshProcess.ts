@@ -1,7 +1,7 @@
 import { spawn as nodeSpawn, type ChildProcess } from 'node:child_process'
 import { join } from 'node:path'
 
-import type { BypassProxyDecision } from './dshProxy'
+import type { DshProxyDecision } from './dshProxy'
 import { resolveChildExit } from './dshChildExit'
 import { appendStdoutTail, parseAddressLine } from './dshAddressLine'
 import { terminateChild } from './dshChildKill'
@@ -83,7 +83,7 @@ export function createDshProcess(input: {
    * 观潮当前生效的代理决策（唯一来源：`resolveActiveProxy`，它问 Chromium）。
    * 返回 null（解析不出来）⇒ **不启动**：裸连会把「代理没配」伪装成「网站坏了」。
    */
-  resolveProxy?: () => Promise<{ decision: BypassProxyDecision; bypassRules: string } | null>
+  resolveProxy?: () => Promise<{ decision: DshProxyDecision; bypassRules: string } | null>
   /**
    * 起子进程前把观潮的 MCP 端点准备好（懒启动：装配点此时才真正起服务、取工具清单）。
    * 返回 null（没有工具、或服务起不来）⇒ **不写配置、照常起子进程**：chief 没有工具，

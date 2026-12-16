@@ -13,7 +13,7 @@ import type { PlatformText } from '../i18n/platformText'
 import type { BuiltInPageMounts, createBuiltInPageAdapters } from './workspace/builtInPageAdapters'
 import { DshPage } from './bypass/BypassEmbedPage'
 import { ShellPageIcon } from './navigation/ShellPageIcon'
-import { BypassDrawerHost } from './bypass/BypassDrawerHost'
+import { DshDrawerHost } from './bypass/BypassDrawerHost'
 import type { ShellWorkspacePage } from './navigation/workspacePageRegistry'
 import type { useWorkspaceTabSession } from './workspace/useWorkspaceTabSession'
 import type { useNotificationNavigation } from './notifications/notificationDeeplinkWiring'
@@ -341,7 +341,7 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
       <NotificationBanner onOpen={() => setNotificationCenterOpen(true)} />
 
       {/* 承载「AI（直连）」视图的抽屉：开关状态在组件里（听一条事件），不占壳层状态。 */}
-      <BypassDrawerHost language={settings.language} />
+      <DshDrawerHost language={settings.language} />
 
       <NotificationCenterDrawer
         open={notificationCenterOpen}

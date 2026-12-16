@@ -8,7 +8,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { BYPASS_DS_BOT_MODEL } from './dshDsBot'
+import { DSH_DS_BOT_MODEL } from './dshDsBot'
 
 import {
   AVATAR_DATA_URL_LIMIT,

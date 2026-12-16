@@ -1,4 +1,4 @@
-import { BYPASS_PRESETS } from './dshPresets.ts'
+import { DSH_PRESETS } from './dshPresets.ts'
 import { EventEmitter } from 'node:events'
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { preconditionFailure, resolveDshConfig } from './dshConfig.ts'
-import { BYPASS_WORKSPACE_TITLE } from './dshWorkspace.ts'
+import { DSH_WORKSPACE_TITLE } from './dshWorkspace.ts'
 import { createDshProcess, type DshProcessDeps } from './dshProcess.ts'
 
 /**
@@ -146,7 +146,7 @@ describe('旁路进程：起之前写入内置智能体', () => {
     expect(patch).toContain('default: chief')
     // 预置条数跟着名单走（不写死）：每个预置一条，外加频道那条受限 preset。
     // 2026-12-11：名单已含 12 生肖 + 4 写手 + 4 小弟 + chief，条数会随小弟增减而变。
-    expect((patch.match(/dsh-agent-preset'/g) ?? []).length).toBe(BYPASS_PRESETS.length + 1)
+    expect((patch.match(/dsh-agent-preset'/g) ?? []).length).toBe(DSH_PRESETS.length + 1)
     // 注入值原样烘进去（不是手抄的固定文本）
     expect(patch).toContain(marker)
   })
@@ -437,7 +437,7 @@ describe('旁路进程：起进程前预置它的数据（目录 + 名字）', (
     await pending
 
     const after = JSON.parse(readFileSync(storePath, 'utf8')) as { tables: { workspaces: Record<string, { title: string }> } }
-    expect(after.tables.workspaces['w1']?.title).toBe(BYPASS_WORKSPACE_TITLE)
+    expect(after.tables.workspaces['w1']?.title).toBe(DSH_WORKSPACE_TITLE)
     // 备份先落盘
     expect(existsSync(`${storePath}.before-rename.bak`)).toBe(true)
   })
@@ -890,7 +890,7 @@ describe('旁路进程：首启就把工作区名字种好', () => {
     }
     const rows = Object.values(store.tables.workspaces)
     expect(rows).toHaveLength(1)
-    expect(rows[0]!.title).toBe(BYPASS_WORKSPACE_TITLE)
+    expect(rows[0]!.title).toBe(DSH_WORKSPACE_TITLE)
   })
 })
 

@@ -8,7 +8,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ShellAgentDock } from './agentDock'
-import { BYPASS_DRAWER_EVENT } from './bypass/bypassEmbedEvents'
+import { DSH_DRAWER_EVENT } from './bypass/bypassEmbedEvents'
 import { requestDshDrawer, resetDshHostOwner } from './bypass/bypassEmbedOwnership'
 
 /**
@@ -64,7 +64,7 @@ describe('ShellAgentDock：全局浮钮', () => {
     const listener = (event: Event): void => {
       received.push((event as CustomEvent).detail)
     }
-    window.addEventListener(BYPASS_DRAWER_EVENT, listener)
+    window.addEventListener(DSH_DRAWER_EVENT, listener)
     await mount()
 
     await act(async () => dockButton()?.click())
@@ -72,7 +72,7 @@ describe('ShellAgentDock：全局浮钮', () => {
     expect(received).toEqual([{ open: true }])
     // 宿主自己不开任何面板：点完屏上仍然只有那颗钮。
     expect(document.querySelector('[role="dialog"]')).toBeNull()
-    window.removeEventListener(BYPASS_DRAWER_EVENT, listener)
+    window.removeEventListener(DSH_DRAWER_EVENT, listener)
   })
 
   /**
@@ -103,7 +103,7 @@ describe('ShellAgentDock：全局浮钮', () => {
     expect(dockButton()).not.toBeNull()
 
     await act(async () => {
-      window.dispatchEvent(new CustomEvent(BYPASS_DRAWER_EVENT))
+      window.dispatchEvent(new CustomEvent(DSH_DRAWER_EVENT))
       await Promise.resolve()
     })
 

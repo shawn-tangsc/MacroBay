@@ -10,12 +10,12 @@
  *    比不写更糟（守卫在 `dshDataHandbook.test.ts`）。
  */
 import { readGeneratedBypassRoles, readGeneratedReadCapabilities } from './dshGeneratedRoles.ts'
-import { BYPASS_MCP_SERVER_NAME } from './dshMcp.ts'
+import { DSH_MCP_SERVER_NAME } from './dshMcp.ts'
 
 /** 这段话里固定出现的锚句：守卫据此断言「每只 bot 的 instructions 里都有这段」。 */
 export const DATA_HANDBOOK_MARKER = '数据常识（这台应用里有什么数据、谁最清楚、怎么取）'
 
-const qualified = (tool: string): string => `mcp__${BYPASS_MCP_SERVER_NAME}__${tool}`
+const qualified = (tool: string): string => `mcp__${DSH_MCP_SERVER_NAME}__${tool}`
 
 /**
  * 通用段：数据块按「谁最清楚」分组 + 三条怎么取 / 取不到怎么说。

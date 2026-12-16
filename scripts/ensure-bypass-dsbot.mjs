@@ -10,7 +10,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { BYPASS_DSBOT_VERSION } from './release/bypassDsBotVersion.mjs'
+import { DSH_DSBOT_VERSION } from './release/bypassDsBotVersion.mjs'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const stageDest = join(repoRoot, 'build', 'bypass-dsh')
@@ -25,17 +25,17 @@ if (existsSync(manifestPath)) {
   }
 }
 
-if (installedVersion === BYPASS_DSBOT_VERSION) {
+if (installedVersion === DSH_DSBOT_VERSION) {
   console.log(`bypass-dsbot: ds-bot@${installedVersion} 已就绪，跳过安装`)
   process.exit(0)
 }
 
 const reason = installedVersion === null
   ? '缺少 ds-bot 包'
-  : `当前是 ${installedVersion}，需要 ${BYPASS_DSBOT_VERSION}`
-console.log(`bypass-dsbot: ${reason}，自动安装 ds-bot@${BYPASS_DSBOT_VERSION}…`)
+  : `当前是 ${installedVersion}，需要 ${DSH_DSBOT_VERSION}`
+console.log(`bypass-dsbot: ${reason}，自动安装 ds-bot@${DSH_DSBOT_VERSION}…`)
 execFileSync(
   process.execPath,
-  [join(repoRoot, 'scripts', 'release', 'stage-bypass-dsbot.mjs'), '--dest', stageDest, '--version', BYPASS_DSBOT_VERSION],
+  [join(repoRoot, 'scripts', 'release', 'stage-bypass-dsbot.mjs'), '--dest', stageDest, '--version', DSH_DSBOT_VERSION],
   { cwd: repoRoot, stdio: 'inherit' }
 )

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { ReactElement } from 'react'
 
 import { DshDrawer } from './BypassEmbedDrawer'
-import { BYPASS_DRAWER_EVENT } from './bypassEmbedEvents'
+import { DSH_DRAWER_EVENT } from './bypassEmbedEvents'
 
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 
@@ -16,7 +16,7 @@ import type { AppLanguage } from '@platform/settings/schema/appSettings'
  * 为什么单开一个组件、而不是把状态写进 `AppShellView`：那会把壳层入口文件继续撑大（它有体积门禁），
  * 而「谁在听这条事件、抽屉怎么开合」本来就是一块独立职责，放在一起只是因为它先被写在那儿。
  */
-export function BypassDrawerHost({ language }: Readonly<{ language: AppLanguage }>): ReactElement {
+export function DshDrawerHost({ language }: Readonly<{ language: AppLanguage }>): ReactElement {
   const [open, setOpen] = useState(false)
 
   useEffect(() => {
@@ -24,8 +24,8 @@ export function BypassDrawerHost({ language }: Readonly<{ language: AppLanguage 
       const detail = (event as CustomEvent<{ open?: boolean }>).detail
       setOpen(detail?.open !== false)
     }
-    window.addEventListener(BYPASS_DRAWER_EVENT, onBypassDrawer)
-    return () => window.removeEventListener(BYPASS_DRAWER_EVENT, onBypassDrawer)
+    window.addEventListener(DSH_DRAWER_EVENT, onBypassDrawer)
+    return () => window.removeEventListener(DSH_DRAWER_EVENT, onBypassDrawer)
   }, [])
 
   /**
@@ -37,7 +37,7 @@ export function BypassDrawerHost({ language }: Readonly<{ language: AppLanguage 
    */
   const close = useCallback(() => {
     setOpen(false)
-    window.dispatchEvent(new CustomEvent(BYPASS_DRAWER_EVENT, { detail: { open: false } }))
+    window.dispatchEvent(new CustomEvent(DSH_DRAWER_EVENT, { detail: { open: false } }))
   }, [])
 
   return <DshDrawer language={language} open={open} onClose={close} />

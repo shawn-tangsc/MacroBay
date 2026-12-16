@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { platformText } from '../../i18n/platformText'
 import { DshPage } from './BypassEmbedPage'
-import { BYPASS_DRAWER_EVENT } from './bypassEmbedEvents'
+import { DSH_DRAWER_EVENT } from './bypassEmbedEvents'
 import {
   claimDshHost, releaseDshHost, requestDshDrawer, resetDshHostOwner
 } from './bypassEmbedOwnership'
@@ -83,13 +83,13 @@ describe('页签：抽屉拿着时让位', () => {
     const listener = (event: Event): void => {
       dispatched.push((event as CustomEvent<{ open?: boolean }>).detail)
     }
-    window.addEventListener(BYPASS_DRAWER_EVENT, listener)
+    window.addEventListener(DSH_DRAWER_EVENT, listener)
     const button = container.querySelector('button')
     expect(button).not.toBeNull()
     await act(async () => {
       button?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     })
-    window.removeEventListener(BYPASS_DRAWER_EVENT, listener)
+    window.removeEventListener(DSH_DRAWER_EVENT, listener)
     expect(dispatched).toEqual([{ open: false }])
     expect(bridge.attach).not.toHaveBeenCalled()
   })

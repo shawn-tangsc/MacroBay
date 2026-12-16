@@ -5,12 +5,12 @@ import { describe, expect, it } from 'vitest'
 
 import {
   BUNDLED_DSH_ENTRY_RELATIVE,
-  BYPASS_RESOURCES_DIR,
+  DSH_RESOURCES_DIR,
   bundledNodeRelative,
   resolveDshConfig
 } from '@platform/ai/agent/frameworks/dsh/dshConfig'
 
-import { BYPASS_STAGE_DIR, DSH_STAGE_SUBDIR, NODE_STAGE_SUBDIR, dshEntryRelative, stagedNodeBinaryRelative } from './bypass-dsh-layout.mjs'
+import { DSH_STAGE_DIR, DSH_STAGE_SUBDIR, NODE_STAGE_SUBDIR, dshEntryRelative, stagedNodeBinaryRelative } from './bypass-dsh-layout.mjs'
 
 /**
  * 内嵌 DSH 真的进了安装包——0.5.0 的缺口就长在这里，而且长得最隐蔽：
@@ -75,8 +75,8 @@ function packagedRelative(platform) {
 describe('打包把 dsh 与随包 node 带到运行时找的位置', () => {
   it('运行时在打包形态下要的两个路径，就是 staging 脚本放的那两个（多一层 bypass-dsh）', () => {
     expect(packagedRelative('darwin')).toEqual({
-      node: slash(join(BYPASS_RESOURCES_DIR, 'node', 'bin', 'node')),
-      dsh: slash(join(BYPASS_RESOURCES_DIR, 'dsh', 'node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js'))
+      node: slash(join(DSH_RESOURCES_DIR, 'node', 'bin', 'node')),
+      dsh: slash(join(DSH_RESOURCES_DIR, 'dsh', 'node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js'))
     })
     // staging 脚本那侧只多 staging 根这一层；`dsh`/`node` 两个子目录名一致。
     expect(packagedRelative('darwin').dsh.endsWith(dshEntryRelative())).toBe(true)
@@ -89,10 +89,10 @@ describe('打包把 dsh 与随包 node 带到运行时找的位置', () => {
 
   it('electron-builder.yml 一条 extraResources 把整个 staging 目录搬到 <resources>/bypass-dsh', () => {
     const entries = extraResources()
-    const to = entries.get(BYPASS_STAGE_DIR)
-    expect(to, `electron-builder.yml 没有把 ${BYPASS_STAGE_DIR} 打进包`).toBeDefined()
+    const to = entries.get(DSH_STAGE_DIR)
+    expect(to, `electron-builder.yml 没有把 ${DSH_STAGE_DIR} 打进包`).toBeDefined()
     // `to:` 必须正好是运行时那个路径的第一段（多一层目录就找不到）。
-    expect(slash(BYPASS_RESOURCES_DIR)).toBe(to)
+    expect(slash(DSH_RESOURCES_DIR)).toBe(to)
     expect(packagedRelative('darwin').node.split('/')[0]).toBe(to)
     expect(packagedRelative('darwin').dsh.split('/')[0]).toBe(to)
   })
@@ -104,8 +104,8 @@ describe('打包把 dsh 与随包 node 带到运行时找的位置', () => {
     const entries = extraResources()
     for (const subdir of [DSH_STAGE_SUBDIR, NODE_STAGE_SUBDIR]) {
       expect(
-        entries.has(`${BYPASS_STAGE_DIR}/${subdir}`),
-        `不要单独搬 ${BYPASS_STAGE_DIR}/${subdir}：来源根正下方的 node_modules 会被 electron-builder 过滤掉`
+        entries.has(`${DSH_STAGE_DIR}/${subdir}`),
+        `不要单独搬 ${DSH_STAGE_DIR}/${subdir}：来源根正下方的 node_modules 会被 electron-builder 过滤掉`
       ).toBe(false)
     }
   })

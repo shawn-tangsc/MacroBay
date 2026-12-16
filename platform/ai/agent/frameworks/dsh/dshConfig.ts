@@ -59,11 +59,11 @@ const DEV_DSH_LAUNCHER = join(DEV_DSH_APP, 'Contents/Resources/runtime/cli/bin/d
  * 所以 `dsh/node_modules` 必须再深一层：一条 extraResources 搬整个 staging 目录到 `bypass-dsh/`，
  * dsh 与 node 就在它下面。0.5.0 的 ds-bot 就是这么红的（包里只剩 package.json）。
  */
-export const BYPASS_RESOURCES_DIR = join('bypass-dsh')
+export const DSH_RESOURCES_DIR = join('bypass-dsh')
 
 /** 打包后 dsh 的入口（相对 resources）：npm 布局。 */
 export const BUNDLED_DSH_ENTRY_RELATIVE = join(
-  BYPASS_RESOURCES_DIR,
+  DSH_RESOURCES_DIR,
   'dsh',
   'node_modules',
   '@deepseek-ai',
@@ -74,7 +74,7 @@ export const BUNDLED_DSH_ENTRY_RELATIVE = join(
 
 /** 打包后随包 Node 的可执行文件（相对 resources）。Windows 必须带 `.exe`。 */
 export function bundledNodeRelative(platform: NodeJS.Platform): string {
-  return join(BYPASS_RESOURCES_DIR, 'node', 'bin', platform === 'win32' ? 'node.exe' : 'node')
+  return join(DSH_RESOURCES_DIR, 'node', 'bin', platform === 'win32' ? 'node.exe' : 'node')
 }
 
 export function resolveDshConfig(input: {

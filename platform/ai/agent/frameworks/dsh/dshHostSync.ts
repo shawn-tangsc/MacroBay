@@ -7,9 +7,9 @@
 
 import { resolveActiveProxy } from '../../../../network/activeProxyState'
 
-import { proxyEnvironment, type BypassProxyDecision } from './dshProxy'
+import { proxyEnvironment, type DshProxyDecision } from './dshProxy'
 
-export type HostProxyInput = { decision: BypassProxyDecision; bypassRules: string }
+export type HostProxyInput = { decision: DshProxyDecision; bypassRules: string }
 export type HostCredentialResult =
   | { ok: true; env: Readonly<Record<string, string>> }
   | { ok: false; snapshot: unknown }

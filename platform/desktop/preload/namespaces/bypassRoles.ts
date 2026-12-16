@@ -3,8 +3,8 @@ import type { IpcRenderer } from 'electron'
 import { IpcChannels } from '../../ipc/channels'
 import type { ApplyRosterOutcome } from '@platform/ai/agent/frameworks/dsh/dshDsBotStartupOnce'
 import type {
-  BypassRosterRebuildResult,
-  BypassRolesSnapshot
+  DshRosterRebuildResult,
+  DshRolesSnapshot
 } from '@platform/ai/agent/frameworks/dsh/dshRosterIpc'
 
 /**
@@ -18,7 +18,7 @@ import type {
  */
 export function createBypassRolesNamespace(ipcRenderer: IpcRenderer) {
   return {
-    list: () => ipcRenderer.invoke(IpcChannels.bypassRolesList) as Promise<BypassRolesSnapshot>,
+    list: () => ipcRenderer.invoke(IpcChannels.bypassRolesList) as Promise<DshRolesSnapshot>,
     /** 应用清单差异：建缺失 / 退役多余。 */
     apply: () => ipcRenderer.invoke(IpcChannels.bypassRolesApply) as Promise<ApplyRosterOutcome>,
     /**
@@ -26,6 +26,6 @@ export function createBypassRolesNamespace(ipcRenderer: IpcRenderer) {
      * **不删 bot、不删会话、不改人设**；与 `apply` 的区别是它不执行任何删除。
      */
     rebuildConfig: () =>
-      ipcRenderer.invoke(IpcChannels.bypassRolesRebuildConfig) as Promise<BypassRosterRebuildResult>
+      ipcRenderer.invoke(IpcChannels.bypassRolesRebuildConfig) as Promise<DshRosterRebuildResult>
   }
 }

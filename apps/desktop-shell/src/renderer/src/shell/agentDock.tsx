@@ -10,7 +10,7 @@ import {
   subscribeDshHostOwner
 } from './bypass/bypassEmbedOwnership'
 import { createNotificationCenterSource } from './notifications/notificationCenterSource'
-import { BYPASS_DRAWER_EVENT } from './bypass/bypassEmbedEvents'
+import { DSH_DRAWER_EVENT } from './bypass/bypassEmbedEvents'
 
 /**
  * Owner: apps/desktop-shell renderer / shell。
@@ -123,7 +123,7 @@ export function ShellAgentDock({ label, labelKey }: ShellAgentDockProps): ReactE
     // 头像：DSH 里主 Bot「小道童一卦」那一张（仓库里只有一份，不复制）。
     icon: <img alt="" draggable={false} src={chiefAvatarUrl} />,
     // 点开＝现有那个 DSH 抽屉。抽屉怎么开归壳层，产品不参与。
-    onActivate: () => window.dispatchEvent(new CustomEvent(BYPASS_DRAWER_EVENT, { detail: { open: true } }))
+    onActivate: () => window.dispatchEvent(new CustomEvent(DSH_DRAWER_EVENT, { detail: { open: true } }))
   }), [label, labelKey])
 
   return <AgentDockHost activeProductId={AGENT_DOCK_GLOBAL_PRODUCT_ID} activityToken={activityToken} compact={narrow} suppressed={drawerOpen} />

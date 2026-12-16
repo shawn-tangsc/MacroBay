@@ -31,7 +31,7 @@ export const PROXY_ENV_NAMES = Object.freeze([
 /** 回环永远直连：它自己的代理策略包也把这一组写死（`::1` 与 `[::1]` 都要，undici 的匹配器区别对待）。 */
 export const LOOPBACK_NO_PROXY = Object.freeze(['localhost', '127.0.0.1', '::1', '[::1]'])
 
-export type BypassProxyDecision = { kind: 'direct' } | { kind: 'proxy'; url: string }
+export type DshProxyDecision = { kind: 'direct' } | { kind: 'proxy'; url: string }
 
 /** `no_proxy` 的值：回环 + 用户在设置里写的绕过规则（去空、去重、保持顺序）。 */
 export function mergeNoProxy(bypassRules: string): string {
@@ -58,7 +58,7 @@ export function mergeNoProxy(bypassRules: string): string {
  * （`applyProxyEnvironment` 做的就是这件事）。
  */
 export function proxyEnvironment(input: {
-  decision: BypassProxyDecision
+  decision: DshProxyDecision
   bypassRules: string
 }): Readonly<Record<string, string>> {
   if (input.decision.kind === 'direct') return {}
@@ -79,7 +79,7 @@ export function proxyEnvironment(input: {
 /** 就地改环境：先清掉全部代理变量，再按决策写。返回同一个对象便于断言。 */
 export function applyProxyEnvironment<T extends Record<string, string | undefined>>(
   env: T,
-  input: { decision: BypassProxyDecision; bypassRules: string }
+  input: { decision: DshProxyDecision; bypassRules: string }
 ): T {
   for (const name of PROXY_ENV_NAMES) delete env[name]
   Object.assign(env, proxyEnvironment(input))

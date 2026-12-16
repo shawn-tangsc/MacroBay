@@ -28,9 +28,9 @@ export const MCP_CLIENT_BLOCK_BEGIN = '# ── 观潮平台能力（MCP；由�
 export const MCP_CLIENT_BLOCK_END = '# ── 观潮平台能力结束 ──'
 
 /** 它的工具名会变成 `mcp__<serverName>__<tool>`；这个名字同时出现在日志里，要能一眼认出来。 */
-export const BYPASS_MCP_SERVER_NAME = 'macrobay'
+export const DSH_MCP_SERVER_NAME = 'macrobay'
 /** patch 行的 id：只用于覆盖层里的定位，不与它自带的条目重名。 */
-export const BYPASS_MCP_CLIENT_ID = 'mcp-macrobay-platform'
+export const DSH_MCP_CLIENT_ID = 'mcp-macrobay-platform'
 
 const yamlString = (value: string): string => JSON.stringify(value)
 
@@ -38,10 +38,10 @@ export function buildMcpClientBlock(input: { url: string; token: string }): stri
   return [
     MCP_CLIENT_BLOCK_BEGIN,
     '- insert:',
-    `    - id: ${BYPASS_MCP_CLIENT_ID}`,
+    `    - id: ${DSH_MCP_CLIENT_ID}`,
     `      name: '@deepseek-ai/dsh-mcp-client'`,
     '      config:',
-    `        serverName: ${BYPASS_MCP_SERVER_NAME}`,
+    `        serverName: ${DSH_MCP_SERVER_NAME}`,
     '        transport: streamable-http',
     `        url: ${yamlString(input.url)}`,
     '        headers:',

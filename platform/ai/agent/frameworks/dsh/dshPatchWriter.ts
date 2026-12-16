@@ -76,7 +76,7 @@ function stripWorkspaceRows(text: string): string {
   return kept.join('\n')
 }
 
-export type BypassPatchSections = {
+export type DshPatchSections = {
   /** 要写的工作区目录段（`workspace-controller.documentsDirectory`）；不传就保留原样。 */
   workspaceDirectory?: string
   /** 各标记段的完整文本（含标记）；不传就保留原样。 */
@@ -89,7 +89,7 @@ export type BypassPatchSections = {
 }
 
 /** 纯函数：给定现有文本与要写的段，算出下一份文本。便于用例覆盖各种顺序。 */
-export function assemblePatch(existing: string, sections: BypassPatchSections): string {
+export function assemblePatch(existing: string, sections: DshPatchSections): string {
   let text = existing
   // 先摘掉要重写的标记段；没要求重写的段原样不动（别人的、用户手写的内容也就不会被碰）。
   const order: Array<[PatchSectionKey, string | undefined]> = [
@@ -134,7 +134,7 @@ export function assemblePatch(existing: string, sections: BypassPatchSections): 
 export function applyBypassPatch(input: {
   dshHome: string
   profile?: string
-  sections: BypassPatchSections
+  sections: DshPatchSections
 }): PatchWriteResult {
   const profile = input.profile ?? 'web'
   const file = join(input.dshHome, 'profiles', profile, 'cordis.patch.yml')

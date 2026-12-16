@@ -3,8 +3,8 @@ import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { BypassDrawerHost } from './BypassDrawerHost'
-import { BYPASS_DRAWER_EVENT } from './bypassEmbedEvents'
+import { DshDrawerHost } from './BypassDrawerHost'
+import { DSH_DRAWER_EVENT } from './bypassEmbedEvents'
 
 /**
  * 这条信号有两个读者：宿主自己（开关抽屉）与全局浮钮（决定让不让开）。
@@ -42,7 +42,7 @@ async function mount(): Promise<void> {
   document.body.append(host)
   root = createRoot(host)
   await act(async () => {
-    root!.render(createElement(BypassDrawerHost, { language: 'zh-CN' }))
+    root!.render(createElement(DshDrawerHost, { language: 'zh-CN' }))
   })
 }
 
@@ -52,11 +52,11 @@ describe('BypassDrawerHost：关闭也要回到同一条信号上', () => {
     const listener = (event: Event): void => {
       received.push((event as CustomEvent).detail)
     }
-    window.addEventListener(BYPASS_DRAWER_EVENT, listener)
+    window.addEventListener(DSH_DRAWER_EVENT, listener)
     await mount()
 
     await act(async () => {
-      window.dispatchEvent(new CustomEvent(BYPASS_DRAWER_EVENT, { detail: { open: true } }))
+      window.dispatchEvent(new CustomEvent(DSH_DRAWER_EVENT, { detail: { open: true } }))
     })
     expect(document.querySelector('[data-mock-drawer]')).not.toBeNull()
 
@@ -68,6 +68,6 @@ describe('BypassDrawerHost：关闭也要回到同一条信号上', () => {
     expect(document.querySelector('[data-mock-drawer]')).toBeNull()
     // 关键：不是只改本地状态——读者拿到的是一条 {open:false}。
     expect(received).toEqual([{ open: true }, { open: false }])
-    window.removeEventListener(BYPASS_DRAWER_EVENT, listener)
+    window.removeEventListener(DSH_DRAWER_EVENT, listener)
   })
 })

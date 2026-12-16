@@ -13,7 +13,7 @@
  */
 
 /** staging 根，相对仓库根。`electron-builder.yml` 的 `from:` 与 dist 脚本的 `--dest` 都指它。 */
-export const BYPASS_STAGE_DIR = 'build/bypass-dsh'
+export const DSH_STAGE_DIR = 'build/bypass-dsh'
 export const DSH_STAGE_SUBDIR = 'dsh'
 export const NODE_STAGE_SUBDIR = 'node'
 

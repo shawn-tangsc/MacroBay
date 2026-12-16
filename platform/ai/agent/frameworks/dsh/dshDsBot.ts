@@ -58,7 +58,7 @@ export const DS_BOT_PACKAGE = 'ds-bot'
  * `provider: deepseek-official / model: deepseek-flash`，而我们用 DEEPSEEK_API_KEY 注入的正是
  * 这个官方 provider（credentials-local README：a DEEPSEEK_API_KEY alone serves both without a sign-in）。
  */
-export const BYPASS_DS_BOT_MODEL = 'deepseek-official/deepseek-flash'
+export const DSH_DS_BOT_MODEL = 'deepseek-official/deepseek-flash'
 
 export function buildPolicyRow(): string[] {
   return [
@@ -78,7 +78,7 @@ export function buildPolicyBlock(): string {
 }
 
 /** 出厂花名册（名字/角色/配色/头像/人设）。**只用于修复已有 Bot，不用来新建。** */
-export type BypassDsBotMember = {
+export type DshDsBotMember = {
   name: string
   role: string
   color: string
@@ -89,7 +89,7 @@ export type BypassDsBotMember = {
   agentPreset: string
 }
 
-export const BYPASS_DS_BOT_ROSTER: readonly BypassDsBotMember[] = Object.freeze([
+export const DSH_DS_BOT_ROSTER: readonly DshDsBotMember[] = Object.freeze([
   { name: 'Chief', role: '市场解读主理人', color: 'deepseek', shape: 'whale', main: true, agentPreset: 'chief' },
   { name: '宏观事件分析师', role: '宏观事件', color: 'violet', shape: 'kitty', agentPreset: 'macro-event-analyst' },
   { name: '舆情分析师', role: '舆情', color: 'orange', shape: 'octopus', agentPreset: 'news-sentiment-analyst' },
@@ -98,11 +98,11 @@ export const BYPASS_DS_BOT_ROSTER: readonly BypassDsBotMember[] = Object.freeze(
 
 /** 生成一份 Bot 记录（测试与将来的「走它自己的创建路径」共用同一形状）。 */
 export function buildBotsPreset(input: {
-  roster?: readonly BypassDsBotMember[]
+  roster?: readonly DshDsBotMember[]
   now?: () => number
   newId?: () => string
 } = {}): { bots: Record<string, Record<string, unknown>>; mainBotIds: string[] } {
-  const roster = input.roster ?? BYPASS_DS_BOT_ROSTER
+  const roster = input.roster ?? DSH_DS_BOT_ROSTER
   const now = input.now ?? (() => Date.now())
   const newId = input.newId ?? (() => `session-${randomBytes(16).toString('hex')}`)
   const bots: Record<string, Record<string, unknown>> = {}
@@ -115,7 +115,7 @@ export function buildBotsPreset(input: {
       role: member.role,
       color: member.color,
       avatar: member.image !== undefined ? { image: member.image } : { shape: member.shape ?? 'squircle' },
-      model: BYPASS_DS_BOT_MODEL,
+      model: DSH_DS_BOT_MODEL,
       agentPreset: member.agentPreset,
       instructions: '',
       createdAt: now(),
@@ -142,7 +142,7 @@ export function ensureDsBotPresets(input: {
   dshHome: string
   enabled: boolean
   profile?: string
-  roster?: readonly BypassDsBotMember[]
+  roster?: readonly DshDsBotMember[]
 }): DsBotPresetResult {
   const profile = input.profile ?? 'web'
   const patchFile = join(input.dshHome, 'profiles', profile, 'cordis.patch.yml')
@@ -209,7 +209,7 @@ export function ensureDsBotPresets(input: {
  * 2. 给活下来的 Bot 补 `model` / `agentPreset`（用户自己选过的模型不动）；
  * 3. 没有改动就不写。
  */
-function ensureBotsState(dshHome: string, roster?: readonly BypassDsBotMember[]): DsBotPresetResult {
+function ensureBotsState(dshHome: string, roster?: readonly DshDsBotMember[]): DsBotPresetResult {
   const stateFile = join(dshHome, 'bot', 'state.json')
   if (!existsSync(stateFile)) return 'skipped: no-state'
   let parsed: { bots?: Record<string, Record<string, unknown>>; mainBotIds?: string[] }
@@ -233,12 +233,12 @@ function ensureBotsState(dshHome: string, roster?: readonly BypassDsBotMember[])
     parsed.mainBotIds = (parsed.mainBotIds ?? []).filter((id: string) => !dropped.includes(id))
   }
 
-  const members = roster ?? BYPASS_DS_BOT_ROSTER
+  const members = roster ?? DSH_DS_BOT_ROSTER
   for (const [id, bot] of Object.entries(bots)) {
     const member = members.find((candidate) => candidate.name === bot.name)
     if (member === undefined) continue
     if (bot.model === undefined || bot.model === null || bot.model === '') {
-      bot.model = BYPASS_DS_BOT_MODEL
+      bot.model = DSH_DS_BOT_MODEL
       changed = true
     }
     if (bot.agentPreset === undefined || bot.agentPreset === null || bot.agentPreset === '') {

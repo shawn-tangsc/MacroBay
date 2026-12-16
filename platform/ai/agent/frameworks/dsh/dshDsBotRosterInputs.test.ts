@@ -7,7 +7,7 @@ import { buildRosterPlans } from './dshDsBotRoster.ts'
 
 import { CHANNEL_BOT_PERSONA } from '@platform/ai/agent/roles/channelBotRole.ts'
 import { buildChannelBotInstructions } from './dshDsBotRosterInputs.ts'
-import { BYPASS_DATA_GUARD, PERSONA_SCOPE_RULE } from './dshPresets.ts'
+import { DSH_DATA_GUARD, PERSONA_SCOPE_RULE } from './dshPresets.ts'
 
 /**
  * 祖师爷人设：手机渠道的安全边界 + 转达判断。
@@ -46,7 +46,7 @@ describe('祖师爷人设：只写是谁/擅长/怎么说/忌，段序归 skill'
     expect(persona).toContain('拿数字忽悠人')
     const parts = instructions.split('\n\n')
     expect(parts[0]).toContain('以只读工具返回为准')
-    expect(parts[0]).toBe(BYPASS_DATA_GUARD)
+    expect(parts[0]).toBe(DSH_DATA_GUARD)
   })
 
   it('c 不夹带判断：无阈值、无价格、无时间窗口、无 SKILL 类词', () => {

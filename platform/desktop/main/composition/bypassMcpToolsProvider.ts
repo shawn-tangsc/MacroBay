@@ -13,7 +13,7 @@
 
 import type { IntelligenceMcpEndpoint } from '../mcp/intelligenceMcpServer'
 import type { McpHttpServerEvent, McpServerTool } from '../../../mcp/server'
-import { createBypassMcpProvider, type BypassMcpProvider } from '../mcp/bypassMcpEndpoint'
+import { createBypassMcpProvider, type DshMcpProvider } from '../mcp/bypassMcpEndpoint'
 import { resolveBypassTools } from '../mcp/bypassToolCatalog'
 import { createAskBotPlatformTool } from '../mcp/tools/askBotPlatformTool'
 import { createGeneratePostTool } from '../mcp/tools/generatePostTool'
@@ -35,7 +35,7 @@ export function createBypassMcpToolsProvider(input: {
   line: (line: string) => void
   startServer: (server: { tools: () => readonly McpServerTool[]; onEvent: (event: McpHttpServerEvent) => void }) => Promise<IntelligenceMcpEndpoint>
   stopServer: () => Promise<void>
-}): BypassMcpProvider {
+}): DshMcpProvider {
   /** `ask_bot` 只建一次：它要 DSH 端口与频道投递，第一次列工具时才建。 */
   let askBotToolCache: McpServerTool | null = null
   /** 巳蛇自己发帖：同一台服务；权限在工具里按单次凭据判。 */

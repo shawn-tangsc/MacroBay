@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { applyProxyEnvironment, type BypassProxyDecision } from './dshProxy'
+import { applyProxyEnvironment, type DshProxyDecision } from './dshProxy'
 import { ensureAgentPresets } from './dshPresets'
 import { ensureMcpClientConfig } from './dshMcp'
 import { ensureStartupNoticeAcknowledged } from './dshStartupNotice'
@@ -9,7 +9,7 @@ import { presentSections, readPatchText } from './dshPatchWriter'
 import { ensureWorkspaceSeed } from './dshWorkspaceSeed'
 import { applyDsBotPreSpawn } from './dshDsBotPreSpawn'
 import {
-  BYPASS_WORKSPACE_TITLE,
+  DSH_WORKSPACE_TITLE,
   ensureDefaultWorkspaceTitle,
   ensureProfileWorkspaceDirectory
 } from './dshWorkspace'
@@ -41,7 +41,7 @@ export type PrepareStartInput = Readonly<{
     | { ok: false; snapshot: unknown }
   >
   sweepOrphans?: () => void
-  resolveProxy?: () => Promise<{ decision: BypassProxyDecision; bypassRules: string } | null>
+  resolveProxy?: () => Promise<{ decision: DshProxyDecision; bypassRules: string } | null>
   skillsRoot?: string | undefined
   sharedWritingBlock?: string | undefined
   startMcp?: () => Promise<{ url: string; token: string } | null>
@@ -102,7 +102,7 @@ export async function prepareDshStart(input: PrepareStartInput): Promise<Prepare
   // 先扫孤儿：观潮被强退时子进程会留着（ppid=1），只按记录里的 pid 清会漏。
   input.sweepOrphans?.()
   // 代理：它自己会裸连（web_fetch 走它自己的网络栈），必须把观潮这一档如实传下去。
-  let proxyInput: { decision: BypassProxyDecision; bypassRules: string } | null = { decision: { kind: 'direct' }, bypassRules: '' }
+  let proxyInput: { decision: DshProxyDecision; bypassRules: string } | null = { decision: { kind: 'direct' }, bypassRules: '' }
   if (input.resolveProxy !== undefined) {
     const resolved = await input.resolveProxy()
     if (resolved === null) return { ok: false, reason: 'proxy-unresolvable' }
@@ -135,7 +135,7 @@ export async function prepareDshStart(input: PrepareStartInput): Promise<Prepare
   const seedResult = ensureWorkspaceSeed({
     dshHome: join(config.root, 'dsh-home'),
     workspaceDirectory: config.workspaceDirectory,
-    title: BYPASS_WORKSPACE_TITLE
+    title: DSH_WORKSPACE_TITLE
   })
   if (typeof seedResult === 'string' && seedResult.startsWith('failed:')) {
     input.onWorkspaceTitleFailure?.(seedResult)

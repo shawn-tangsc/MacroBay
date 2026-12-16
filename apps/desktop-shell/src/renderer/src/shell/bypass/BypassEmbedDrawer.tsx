@@ -37,13 +37,13 @@ import './bypassEmbedDrawer.css'
  */
 
 /** 平台 Drawer 的标题键：文案与左侧菜单同名（里面那一页自己会写角色名，同一屏不重复）。 */
-export const BYPASS_DRAWER_TITLE_KEY = 'nav.bypass'
+export const DSH_DRAWER_TITLE_KEY = 'nav.bypass'
 
 /**
  * 面板打开后等**一帧**再挂视图：这一帧只是让浏览器完成这次布局（面板已是终值尺寸/位置，
  * 没有过渡要等）。到此为止——不再有「稳定两帧」「800ms 兜底」这类给动画留的判据。
  */
-export const BYPASS_DRAWER_LAYOUT_FRAMES = 1
+export const DSH_DRAWER_LAYOUT_FRAMES = 1
 
 export type DshDrawerProps = {
   language: AppLanguage
@@ -83,7 +83,7 @@ export function DshDrawer({ language, open, onClose }: DshDrawerProps): ReactEle
       return
     }
     let frame = 0
-    let framesLeft = BYPASS_DRAWER_LAYOUT_FRAMES
+    let framesLeft = DSH_DRAWER_LAYOUT_FRAMES
     const tick = (): void => {
       framesLeft -= 1
       if (framesLeft > 0) {
@@ -149,8 +149,8 @@ export function DshDrawer({ language, open, onClose }: DshDrawerProps): ReactEle
       size="full"
       open={open}
       onClose={close}
-      resolveText={(key) => (key === BYPASS_DRAWER_TITLE_KEY ? platformText[language].nav.bypass : '')}
-      titleKey={BYPASS_DRAWER_TITLE_KEY}
+      resolveText={(key) => (key === DSH_DRAWER_TITLE_KEY ? platformText[language].nav.bypass : '')}
+      titleKey={DSH_DRAWER_TITLE_KEY}
     >
       <div className="bypass-embed-drawer__fill" ref={fillRef}>
         <DshSurface className="bypass-embed-drawer__surface" hosting={hosting} language={language} owner="drawer" />

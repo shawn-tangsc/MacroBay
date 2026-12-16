@@ -13,7 +13,7 @@ import type { ApplyRosterOutcome } from './dshDsBotStartupOnce.ts'
  *  - 界面拿不到 botId：列出来的行只有 roleId / 显示名 / 会话大小，写请求也只按 roleId 走；
  *  - 失败一律回具名结果，不抛裸错：读者要看到「哪一行、为什么」，不是整屏空白。
  */
-export type BypassRoleRow = {
+export type DshRoleRow = {
   roleId: string
   name: string
   /** 历史会话大小；`undefined` = 拿不到（界面写「未知」，不许写 0）。 */
@@ -31,7 +31,7 @@ export type BypassRoleRow = {
  * 待应用的一条（2026-12-10 用户：不要只说「1 项」，要说清**是谁、变了什么**）。
  * `listed: false` = 它不在下面那 12 行里（祖师爷 / 小道童），界面要标一句「不在下方列表」。
  */
-export type BypassPendingItem = {
+export type DshPendingItem = {
   roleId: string
   name: string
   /** 变了什么；同一角色多项会合并成一条。 */
@@ -39,10 +39,10 @@ export type BypassPendingItem = {
   listed: boolean
 }
 
-export type BypassRolesSnapshot = {
-  rows: readonly BypassRoleRow[]
+export type DshRolesSnapshot = {
+  rows: readonly DshRoleRow[]
   /** 待应用明细；空数组 = 无需「应用」（界面整块不出现，不摆「0 项」）。 */
-  pending: readonly BypassPendingItem[]
+  pending: readonly DshPendingItem[]
   /** 兼容旧界面：条数 == pending.length，新界面请用 pending 本身。 */
   pendingCount: number
   /**
@@ -53,20 +53,20 @@ export type BypassRolesSnapshot = {
   failure?: { kind: string; detail: string }
 }
 
-export type BypassRosterRebuildResult =
+export type DshRosterRebuildResult =
   | { ok: true; roles: number; unknownRoles: number }
   | { ok: false; failure: { kind: string; detail: string } }
 
-export type BypassRosterIpcApi = {
-  list: () => BypassRolesSnapshot
+export type DshRosterIpcApi = {
+  list: () => DshRolesSnapshot
   /** 用代码里的清单重写配置文件：不删 bot、不删会话、不改人设（见 channels 注释）。 */
-  rebuildConfig: () => Promise<BypassRosterRebuildResult>
+  rebuildConfig: () => Promise<DshRosterRebuildResult>
   apply: () => Promise<ApplyRosterOutcome>
 }
 
 export function registerBypassRosterIpc(
   ipcMain: Pick<IpcMain, 'handle'>,
-  api: BypassRosterIpcApi
+  api: DshRosterIpcApi
 ): void {
   ipcMain.handle(IpcChannels.bypassRolesList, () => api.list())
   ipcMain.handle(IpcChannels.bypassRolesApply, async () => await api.apply())

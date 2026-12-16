@@ -24,7 +24,7 @@ import { tmpdir } from 'node:os'
 
 import { directorySizeBytes, megabytes } from './directory-size.mjs'
 import { commandPlan } from './platform-command.mjs'
-import { BYPASS_DSBOT_VERSION } from './bypassDsBotVersion.mjs'
+import { DSH_DSBOT_VERSION } from './bypassDsBotVersion.mjs'
 
 const args = process.argv.slice(2)
 const readFlag = (name) => {
@@ -33,7 +33,7 @@ const readFlag = (name) => {
 }
 
 const dest = readFlag('dest')
-const version = readFlag('version') ?? BYPASS_DSBOT_VERSION
+const version = readFlag('version') ?? DSH_DSBOT_VERSION
 if (dest === undefined) {
   console.error('stage-bypass-dsbot: 缺 --dest <dir>')
   process.exit(1)

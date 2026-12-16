@@ -39,7 +39,7 @@
  */
 
 import { DSH_PROBE_PREFIX } from './dshMenu.ts'
-import { BYPASS_PRESETS } from './dshPresets.ts'
+import { DSH_PRESETS } from './dshPresets.ts'
 import { CHIEF_NAME, CHANNEL_BOT_NAME } from './dshDsBotRoster.ts'
 
 /** ds-bot 自己建的主 Bot 的默认名（`ds-bot/index.js`：`mainName: config.mainName ?? 'Chief'`）。 */
@@ -58,7 +58,7 @@ const DS_BOT_MAIN_BOT_NAME = 'Chief'
 export const BUILT_IN_BOT_NAMES: readonly string[] = [
   // 平台侧单独创建的常驻角色不在 `BYPASS_PRESETS` 里，必须补进来：
   // 祖师爷（频道那只）2026-12-11 真机就漏了，菜单里「删除」是红的可点。
-  ...new Set([DS_BOT_MAIN_BOT_NAME, CHIEF_NAME, CHANNEL_BOT_NAME, ...BYPASS_PRESETS.map((preset) => preset.name)])
+  ...new Set([DS_BOT_MAIN_BOT_NAME, CHIEF_NAME, CHANNEL_BOT_NAME, ...DSH_PRESETS.map((preset) => preset.name)])
 ]
 
 /** 名字是否内置：**精确匹配**，不做前缀/模糊——「舆情分析师2」是用户自己建的，不许误伤。 */
@@ -83,7 +83,7 @@ export function menuBelongsToBuiltInBot(ariaLabel: string | null): boolean {
  * 唯一来源：预置里 12 只生肖自己的模块名（section ?? name）。不按「像不像某个 bot」猜。
  */
 export const BUILTIN_GROUP_NAMES: readonly string[] = [
-  ...new Set(BYPASS_PRESETS
+  ...new Set(DSH_PRESETS
     .filter((preset) => preset.id.startsWith('zodiac-') && (preset.groupKind ?? 'owner') !== 'deputy' && preset.seedOnStartup !== false)
     .map((preset) => preset.section ?? preset.name))
 ]

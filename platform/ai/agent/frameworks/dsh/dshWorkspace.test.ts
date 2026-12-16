@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import {
-  BYPASS_WORKSPACE_TITLE,
+  DSH_WORKSPACE_TITLE,
   ensureDefaultWorkspaceTitle,
   ensureProfileWorkspaceDirectory,
   isBypassOrphan,
@@ -47,13 +47,13 @@ describe('默认工作区标题：改成 macrobay-workspace', () => {
     const storePath = seedDefaultWorkspace(home)
     expect(ensureDefaultWorkspaceTitle({ dshHome: home })).toBe('renamed')
     const read = JSON.parse(readFileSync(storePath, 'utf8')) as { tables: { workspaces: Record<string, { title: string }> } }
-    expect(read.tables.workspaces['w1']?.title).toBe(BYPASS_WORKSPACE_TITLE)
+    expect(read.tables.workspaces['w1']?.title).toBe(DSH_WORKSPACE_TITLE)
     expect(existsSync(`${storePath}.before-rename.bak`)).toBe(true)
   })
 
   it('幂等：已经是目标名时返回 already，且文件一个字节都不变', () => {
     const home = tempHome()
-    const storePath = seedDefaultWorkspace(home, BYPASS_WORKSPACE_TITLE)
+    const storePath = seedDefaultWorkspace(home, DSH_WORKSPACE_TITLE)
     const before = readFileSync(storePath, 'utf8')
     expect(ensureDefaultWorkspaceTitle({ dshHome: home })).toBe('already')
     expect(readFileSync(storePath, 'utf8')).toBe(before)

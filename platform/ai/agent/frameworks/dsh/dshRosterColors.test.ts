@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { BYPASS_PRESETS } from './dshPresets.ts'
+import { DSH_PRESETS } from './dshPresets.ts'
 import { buildRosterPlans } from './dshDsBotRoster.ts'
 import { readGeneratedBypassRoles } from './dshGeneratedRoles.ts'
 
@@ -20,7 +20,7 @@ const PALETTE = new Set([
 describe('侧栏颜色：一处派生、同组不重复、只在调色板里', () => {
   it('每只预置的颜色来自角色表生成物（缺省才允许没有）', () => {
     const generated = new Map(readGeneratedBypassRoles().map((role) => [role.id, role.color]))
-    for (const preset of BYPASS_PRESETS) {
+    for (const preset of DSH_PRESETS) {
       const fromTable = generated.get(preset.id)
       if (fromTable === undefined) continue
       expect(preset.color, `${preset.id} 的颜色不是从角色表来的`).toBe(fromTable)
@@ -28,9 +28,9 @@ describe('侧栏颜色：一处派生、同组不重复、只在调色板里', (
   })
 
   it('写手/小弟的颜色必须等于主人的颜色（用户 2026-12-12 改口径）', () => {
-    const byId = new Map(BYPASS_PRESETS.map((preset) => [preset.id, preset]))
+    const byId = new Map(DSH_PRESETS.map((preset) => [preset.id, preset]))
     const owners = new Map(readGeneratedBypassRoles().map((role) => [role.id, role]))
-    for (const preset of BYPASS_PRESETS) {
+    for (const preset of DSH_PRESETS) {
       const generated = owners.get(preset.id)
       const ownerId = (generated as { ownerAgentId?: string } | undefined)?.ownerAgentId
       if (ownerId === undefined) continue
@@ -41,7 +41,7 @@ describe('侧栏颜色：一处派生、同组不重复、只在调色板里', (
   })
 
   it('12 生肖之间颜色两两不同（写手/小弟跟主人，同色是要的）', () => {
-    const zodiacColors = BYPASS_PRESETS
+    const zodiacColors = DSH_PRESETS
       .filter((preset) => /^zodiac-(rat|ox|tiger|rabbit|dragon|snake|horse|goat|monkey|rooster|dog|pig)$/u.test(preset.id))
       .map((preset) => (preset.color ?? '').trim())
       .filter((color) => color !== '')
@@ -50,7 +50,7 @@ describe('侧栏颜色：一处派生、同组不重复、只在调色板里', (
   })
 
   it('所有用到的颜色都在平台调色板里', () => {
-    for (const preset of BYPASS_PRESETS) {
+    for (const preset of DSH_PRESETS) {
       const color = (preset.color ?? '').trim()
       if (color === '') continue
       expect(PALETTE.has(color), `${preset.id} 用了调色板外的颜色 ${color}`).toBe(true)
@@ -68,7 +68,7 @@ describe('侧栏颜色：一处派生、同组不重复、只在调色板里', (
     expect(colors.length).toBeGreaterThan(0)
     expect(new Set(colors).size).toBeGreaterThan(1)
     for (const plan of plans) {
-      const preset = BYPASS_PRESETS.find((candidate) => candidate.id === plan.id)
+      const preset = DSH_PRESETS.find((candidate) => candidate.id === plan.id)
       if (preset?.color === undefined) continue
       expect(plan.color, plan.id).toBe(preset.color)
     }

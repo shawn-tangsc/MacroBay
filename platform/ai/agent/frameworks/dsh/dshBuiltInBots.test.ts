@@ -6,7 +6,7 @@ import {
   DSH_BUILTIN_DELETE_GUARD_JS, buildBuiltInDeleteGuardJs, isBuiltInBotName,
   menuBelongsToBuiltInBot, shouldHideMenuDangerItem
 } from './dshBuiltInBots.ts'
-import { BYPASS_PRESETS } from './dshPresets.ts'
+import { DSH_PRESETS } from './dshPresets.ts'
 
 /**
  * 「内置角色不许删」的判据（2026-12-05）。
@@ -150,7 +150,7 @@ describe('设置页：读名字再决定，认不出就放', () => {
 
 describe('守卫不许假绿', () => {
   it('名单必须覆盖全部预置角色 + 主 Bot 默认名（少一条 = 少保护一条，静默）', () => {
-    for (const preset of BYPASS_PRESETS) expect(BUILT_IN_BOT_NAMES).toContain(preset.name)
+    for (const preset of DSH_PRESETS) expect(BUILT_IN_BOT_NAMES).toContain(preset.name)
     expect(BUILT_IN_BOT_NAMES).toContain('Chief')
   })
 

@@ -7,8 +7,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { renderAnalystSharedWritingBlock } from '../contracts/analystSharedWriting'
 import { buildRosterPlans } from '@platform/ai/agent/frameworks/dsh/dshDsBotRoster'
 import {
-  BYPASS_DATA_GUARD,
-  BYPASS_PRESETS,
+  DSH_DATA_GUARD,
+  DSH_PRESETS,
   buildPresetBlock,
   chiefPersona,
   ensureAgentPresets

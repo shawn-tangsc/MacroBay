@@ -14,7 +14,7 @@ import {
   buildRosterPlans,
   ensureDsBotRoster
 } from './dshDsBotRoster.ts'
-import { BYPASS_DATA_GUARD, BYPASS_PRESETS, PERSONA_SCOPE_RULE } from './dshPresets.ts'
+import { DSH_DATA_GUARD, DSH_PRESETS, PERSONA_SCOPE_RULE } from './dshPresets.ts'
 import { CHIEF_PERSONA } from '@platform/ai/agent/roles/chiefRole.ts'
 import { CHIEF_NAME, buildChannelBotInstructions, buildRosterRunInput } from './dshDsBotRosterInputs.ts'
 
@@ -70,7 +70,7 @@ describe('角色清单：三条内置角色已退役，只剩十二个生肖', (
     expect(plans.map((plan) => plan.id)).toEqual(ENABLED_ROSTER_IDS)
     for (const plan of plans) {
       expect(plan.model).toBe('deepseek-official/deepseek-flash')
-      expect(plan.instructions).toContain(BYPASS_DATA_GUARD)
+      expect(plan.instructions).toContain(DSH_DATA_GUARD)
       expect(plan.instructions).toContain('共用写法段落')
     }
   })
@@ -139,7 +139,7 @@ describe('角色清单：三条内置角色已退役，只剩十二个生肖', (
   it('生肖人设里不出现任何派活禁令（用户 2026-12-10：以后任何角色都可能派活）', () => {
     // **全量常驻预置**：小弟（seedOnStartup: false）不建常驻 bot，不在计划里；
     // 其余（含未启用的两只）全测，否则「11 只都干净」这句是假的。
-    const allIds = BYPASS_PRESETS.filter((preset) => preset.seedOnStartup !== false).map((preset) => preset.id)
+    const allIds = DSH_PRESETS.filter((preset) => preset.seedOnStartup !== false).map((preset) => preset.id)
     const plans = buildRosterPlans({ sharedWriting: '共用写法段落', ids: allIds })
     expect(plans.map((plan) => plan.id)).toEqual([...allIds])
     for (const plan of plans) {
@@ -161,10 +161,10 @@ describe('角色清单：三条内置角色已退役，只剩十二个生肖', (
 
   it('人设文本 = 护栏 + 角色 instructions + 共用写法（三段都来自已有来源）', () => {
     const text = buildRosterInstructions({ persona: '角色人设原文', sharedWriting: '共用写法段落' })
-    expect(text.startsWith(BYPASS_DATA_GUARD)).toBe(true)
+    expect(text.startsWith(DSH_DATA_GUARD)).toBe(true)
     expect(text).toContain('角色人设原文')
     expect(text).toContain('共用写法段落')
-    expect(plans[0]!.instructions).toContain(BYPASS_DATA_GUARD)
+    expect(plans[0]!.instructions).toContain(DSH_DATA_GUARD)
     expect(plans[0]!.instructions).toContain('共用写法段落')
   })
 })
@@ -185,7 +185,7 @@ describe('建角色：成功路径', () => {
       if (body.endpoint === 'update-bot') return new Response(JSON.stringify({ ok: true, value: {} }), { status: 200 })
       expect(body.endpoint).toBe('create-bot')
       expect(plans.map((plan) => plan.name)).toContain(body.payload.name)
-      expect(body.payload.instructions ?? '').toContain(BYPASS_DATA_GUARD)
+      expect(body.payload.instructions ?? '').toContain(DSH_DATA_GUARD)
       // 用户 2026-12-11：每个模块一个侧栏分组；主人用自己的模块名，写手/小弟用**主人的**模块名。
       expect(body.payload.section).toBe(plans.find((plan) => plan.name === body.payload.name)?.section)
       const plan = plans.find((candidate) => candidate.name === body.payload.name)
@@ -424,7 +424,7 @@ describe('Chief 的人设：走它自己的更新路由，不直写存档', () =
     expect(bodies).toHaveLength(1)
     expect(bodies[0]!.endpoint).toBe('update-bot')
     expect(bodies[0]!.id).toBe('session-chief')
-    expect(String(bodies[0]!.instructions)).toContain(BYPASS_DATA_GUARD)
+    expect(String(bodies[0]!.instructions)).toContain(DSH_DATA_GUARD)
   })
 
   it('instructions 非空 → 跳过并记 skipped: instructions-present（不覆盖用户改过的）', async () => {
@@ -983,7 +983,7 @@ describe('每个生肖的 instructions：本职自己发、其它交回祖师爷
   it('生肖的 instructions 由四段拼成（护栏 + 定位/署名 + 工具 + 共用写法）', () => {
     const plan = buildRosterPlans({ sharedWriting: '共用写法' }).find((entry) => entry.id === 'zodiac-rat')!
     const parts = plan.instructions.split('\n\n')
-    expect(parts[0]).toContain(BYPASS_DATA_GUARD)
+    expect(parts[0]).toContain(DSH_DATA_GUARD)
     expect(parts).toContain('共用写法')
     expect(plan.instructions).toContain('mcp__')
   })

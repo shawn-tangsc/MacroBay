@@ -5,8 +5,8 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import {
-  BYPASS_MCP_CLIENT_ID,
-  BYPASS_MCP_SERVER_NAME,
+  DSH_MCP_CLIENT_ID,
+  DSH_MCP_SERVER_NAME,
   MCP_CLIENT_BLOCK_BEGIN,
   ensureMcpClientConfig,
   scrubToken
@@ -32,9 +32,9 @@ describe('把观潮的 MCP 端点交给子进程：声明形状', () => {
     const text = readFileSync(patchPath(dshHome), 'utf8')
     expect(text).toContain(MCP_CLIENT_BLOCK_BEGIN)
     expect(text).toContain('- insert:')
-    expect(text).toContain(`- id: ${BYPASS_MCP_CLIENT_ID}`)
+    expect(text).toContain(`- id: ${DSH_MCP_CLIENT_ID}`)
     expect(text).toContain("name: '@deepseek-ai/dsh-mcp-client'")
-    expect(text).toContain(`serverName: ${BYPASS_MCP_SERVER_NAME}`)
+    expect(text).toContain(`serverName: ${DSH_MCP_SERVER_NAME}`)
     expect(text).toContain('transport: streamable-http')
     expect(text).toContain('url: "http://127.0.0.1:53195/mcp"')
     expect(text).toContain('Authorization: "Bearer abc123"')

@@ -5,8 +5,8 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import {
-  BYPASS_DATA_GUARD,
-  BYPASS_PRESETS,
+  DSH_DATA_GUARD,
+  DSH_PRESETS,
   PRESET_BLOCK_BEGIN,
   PRESET_BLOCK_END,
   buildPresetBlock,
@@ -40,7 +40,7 @@ describe('预置声明的形状', () => {
   it('预置只剩 chief + 十二生肖（2026-12-10 三条内置角色退役）', () => {
     // 手写只剩 chief；十二生肖 + 巳蛇的四个写手来自角色表。**按集合断言，不按条数**——
     // 条数会随写手增减而变（2026-12-11：4 个写手进来时 12/13 这两条就红了），集合才是契约。
-    expect(new Set(BYPASS_PRESETS.map((preset) => preset.id))).toEqual(new Set([
+    expect(new Set(DSH_PRESETS.map((preset) => preset.id))).toEqual(new Set([
       'chief',
       'zodiac-rat', 'zodiac-ox', 'zodiac-tiger', 'zodiac-rabbit', 'zodiac-dragon', 'zodiac-snake',
       'zodiac-horse', 'zodiac-goat', 'zodiac-monkey', 'zodiac-rooster', 'zodiac-dog', 'zodiac-pig',
@@ -49,23 +49,23 @@ describe('预置声明的形状', () => {
       'ox-division-fetcher', 'ox-division-checker', 'zodiac-monkey-fetch', 'zodiac-monkey-digest'
     ]))
     for (const retired of ['macro-event-analyst', 'news-sentiment-analyst', 'daily-brief-editor']) {
-      expect(BYPASS_PRESETS.some((preset) => preset.id === retired)).toBe(false)
+      expect(DSH_PRESETS.some((preset) => preset.id === retired)).toBe(false)
     }
-    for (const preset of BYPASS_PRESETS) expect(preset.id).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/)
+    for (const preset of DSH_PRESETS) expect(preset.id).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/)
     // 用户定：市场解读就是 chief 本人，不能再有第二条同身份
-    expect(BYPASS_PRESETS.some((preset) => preset.id === 'crypto-market-analyst')).toBe(false)
-    expect(BYPASS_PRESETS.find((preset) => preset.id === 'chief')?.name).toBe('市场解读')
+    expect(DSH_PRESETS.some((preset) => preset.id === 'crypto-market-analyst')).toBe(false)
+    expect(DSH_PRESETS.find((preset) => preset.id === 'chief')?.name).toBe('市场解读')
   })
 
   it('分组名：生肖 = 自己的模块名；写手/小弟 = 主人的模块名（2026-12-11）', () => {
     // 小弟 id 也是 zodiac- 开头，这里必须按 groupKind 排除，否则「12 只」会数成 14。
-    const zodiac = BYPASS_PRESETS.filter((preset) => preset.id.startsWith('zodiac-') && preset.groupKind !== 'deputy')
+    const zodiac = DSH_PRESETS.filter((preset) => preset.id.startsWith('zodiac-') && preset.groupKind !== 'deputy')
     expect(zodiac).toHaveLength(12)
     for (const preset of zodiac) {
       expect(preset.section, `${preset.id} 没有分组名`).toBe(preset.name)
     }
     // 四个写手落在主人「巳蛇 · 新闻编辑部」组里，不是各自成一个顶层组（用户 2026-12-11 截图）。
-    const writers = BYPASS_PRESETS.filter((preset) => preset.id.startsWith('publish-writer-'))
+    const writers = DSH_PRESETS.filter((preset) => preset.id.startsWith('publish-writer-'))
     expect(writers.length).toBeGreaterThan(0)
     for (const preset of writers) {
       expect(preset.section, `${preset.id} 该归主人组`).toBe('巳蛇 · 新闻编辑部')
@@ -84,29 +84,29 @@ describe('预置声明的形状', () => {
       ['zodiac-monkey-digest', '申猴 · 情报黑市']
     ]
     for (const [id, section] of expected) {
-      const preset = BYPASS_PRESETS.find((candidate) => candidate.id === id)
+      const preset = DSH_PRESETS.find((candidate) => candidate.id === id)
       expect(preset, `${id} 没进预置`).toBeDefined()
       expect(preset!.section, `${id} 分组`).toBe(section)
       // 常驻：侧栏能看见（2026-12-11 改口，不再「现建现用」）。
       expect(preset!.seedOnStartup, `${id} 应常驻`).toBe(true)
       // 相等断言：小弟的组 = 主人那只的组（不是「以主人开头」）。
-      const owner = BYPASS_PRESETS.find((candidate) => candidate.id === (id.startsWith('ox-') ? 'zodiac-ox' : 'zodiac-monkey'))
+      const owner = DSH_PRESETS.find((candidate) => candidate.id === (id.startsWith('ox-') ? 'zodiac-ox' : 'zodiac-monkey'))
       expect(preset!.section).toBe(owner!.section)
     }
     // 生成物里不许出现任何「 · 小弟」结尾的组；组数 === 12 个模块组。
-    expect(BYPASS_PRESETS.filter((preset) => (preset.section ?? '').endsWith(' · 小弟'))).toEqual([])
-    const modules = new Set(BYPASS_PRESETS.filter((preset) => preset.seedOnStartup !== undefined || preset.id.startsWith('zodiac-'))
+    expect(DSH_PRESETS.filter((preset) => (preset.section ?? '').endsWith(' · 小弟'))).toEqual([])
+    const modules = new Set(DSH_PRESETS.filter((preset) => preset.seedOnStartup !== undefined || preset.id.startsWith('zodiac-'))
       .map((preset) => preset.section).filter((section): section is string => section !== undefined))
     expect(modules.size).toBe(12)
   })
 
   it('chief 的 prefix = 护栏 + 主理人职责段 + 共用写法（每一条都逐条包含）', () => {
-    const claim = BYPASS_PRESETS.find((preset) => preset.id === 'chief')
+    const claim = DSH_PRESETS.find((preset) => preset.id === 'chief')
     const persona = chiefPersona({
       instructions: claim?.personaPrefix ?? '',
       sharedWritingBlock: SHARED
     })
-    expect(persona.startsWith(BYPASS_DATA_GUARD)).toBe(true)
+    expect(persona.startsWith(DSH_DATA_GUARD)).toBe(true)
     // 2026-12-10：人设与调度口径分两段落地（Chief 定稿）——人设只说是什么样的人，
     // 派活/汇总/默认入口这些办事规则留在调度段，别混进人设。
     expect(persona).toContain('你是小道童，化形三百年上下')
@@ -127,12 +127,12 @@ describe('预置声明的形状', () => {
     for (const dir of ['macro-event-analysis', 'news-sentiment-analysis', 'daily-brief-editor']) {
       expect(readFileSync(join(repoSkills, dir, 'SKILL.md'), 'utf8').length).toBeGreaterThan(0)
     }
-    expect(BYPASS_PRESETS.some((preset) => ['macro-event-analyst', 'news-sentiment-analyst', 'daily-brief-editor'].includes(preset.id))).toBe(false)
+    expect(DSH_PRESETS.some((preset) => ['macro-event-analyst', 'news-sentiment-analyst', 'daily-brief-editor'].includes(preset.id))).toBe(false)
   })
 
   it('技能指向真实存在的 SKILL.md 目录（每一本都要查，不是只看第一本）', () => {
     const skillsRoot = join(process.cwd(), 'products', 'market-intelligence', 'agents', 'skills')
-    for (const preset of BYPASS_PRESETS) {
+    for (const preset of DSH_PRESETS) {
       const dirs = preset.skillDirs ?? (preset.skillDir === undefined ? [] : [preset.skillDir])
       for (const dirName of dirs) {
         const dir = join(skillsRoot, dirName)
@@ -146,11 +146,11 @@ describe('预置声明的形状', () => {
     expect(withSkills).toContain(PRESET_BLOCK_BEGIN)
     expect(withSkills).toContain(PRESET_BLOCK_END)
     // 角色预置 N 条 + 1 条频道只读 preset
-    expect((withSkills.match(/name: '@deepseek-ai\/dsh-agent-preset'/g) ?? []).length).toBe(BYPASS_PRESETS.length + 1)
+    expect((withSkills.match(/name: '@deepseek-ai\/dsh-agent-preset'/g) ?? []).length).toBe(DSH_PRESETS.length + 1)
     // persona 只挂在角色上；频道那条**故意不挂**（挂了 ds-bot 判 fits=false）
-    expect((withSkills.match(/name: '@deepseek-ai\/dsh-persona'/g) ?? []).length).toBe(BYPASS_PRESETS.length)
+    expect((withSkills.match(/name: '@deepseek-ai\/dsh-persona'/g) ?? []).length).toBe(DSH_PRESETS.length)
     // 技能只挂角色
-    expect((withSkills.match(/dsh-skill-filesystem/g) ?? []).length).toBe(BYPASS_PRESETS.length)
+    expect((withSkills.match(/dsh-skill-filesystem/g) ?? []).length).toBe(DSH_PRESETS.length)
     expect(buildPresetBlock({ sharedWritingBlock: SHARED })).not.toContain('dsh-skill-filesystem')
   })
 })

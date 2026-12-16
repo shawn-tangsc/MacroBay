@@ -26,7 +26,7 @@ import { CHIEF_DISPATCH_RULES, CHIEF_PERSONA } from '@platform/ai/agent/roles/ch
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-export type BypassPresetSpec = {
+export type DshPresetSpec = {
   id: string
   name: string
   description: string
@@ -74,7 +74,7 @@ export const PERSONA_SCOPE_RULE =
   + '不改结构、数字与判据；其余时候（对话、协调、素材、选题、审稿、记录）照各自 skill 与正常口吻，粗话不入。'
   + '干净利落：不绕弯、不铺垫、不啰嗦、不堆形容词。'
 
-const HAND_WRITTEN_PRESETS: readonly BypassPresetSpec[] = Object.freeze([
+const HAND_WRITTEN_PRESETS: readonly DshPresetSpec[] = Object.freeze([
   {
     // 用户定（2026-12-04）：chief 就是「市场解读」这个角色本身，不是另立一个泛泛的主理人。
     // persona 由临时护栏 + `CHIEF_PERSONA` / `CHIEF_DISPATCH_RULES` 拼成；
@@ -92,8 +92,8 @@ const HAND_WRITTEN_PRESETS: readonly BypassPresetSpec[] = Object.freeze([
 ])
 
 /** 十二生肖：来自构建期渲染的那份角色表（与产品那张表同一来源，不在平台手写第二份）。 */
-const GENERATED_PRESETS: readonly BypassPresetSpec[] = Object.freeze(
-  readGeneratedBypassRoles().map((role): BypassPresetSpec => Object.freeze({
+const GENERATED_PRESETS: readonly DshPresetSpec[] = Object.freeze(
+  readGeneratedBypassRoles().map((role): DshPresetSpec => Object.freeze({
     id: role.id,
     name: role.name,
     description: role.description,
@@ -113,7 +113,7 @@ const GENERATED_PRESETS: readonly BypassPresetSpec[] = Object.freeze(
 )
 
 /** 预置全集：手写四条（含 chief，用户要求保留）＋ 十二生肖（生成）。 */
-export const BYPASS_PRESETS: readonly BypassPresetSpec[] = Object.freeze([
+export const DSH_PRESETS: readonly DshPresetSpec[] = Object.freeze([
   ...HAND_WRITTEN_PRESETS,
   ...GENERATED_PRESETS
 ])
@@ -124,12 +124,12 @@ export const BYPASS_PRESETS: readonly BypassPresetSpec[] = Object.freeze([
  * （用户 12-10 在群里当面指出整屏都是「拿不到」）。
  * 现在只说事实：读到什么以工具返回为准，读不到才叫读不到，不许编、不许拿近似值顶替。
  */
-export const BYPASS_DATA_GUARD =
+export const DSH_DATA_GUARD =
   '平台的数据与来源状态以只读工具返回为准：读到什么就说什么，读不到就说读不到并说明原因，不许编，也不用近似值顶替。'
 
 /** chief 的 persona = 护栏 + 市场解读 instructions 原文 + 共用写法（注入）。 */
 export function chiefPersona(input: { instructions: string; sharedWritingBlock: string }): string {
-  return [BYPASS_DATA_GUARD, input.instructions, input.sharedWritingBlock].filter((part) => part.length > 0).join('\n\n')
+  return [DSH_DATA_GUARD, input.instructions, input.sharedWritingBlock].filter((part) => part.length > 0).join('\n\n')
 }
 
 /**
@@ -167,7 +167,7 @@ export function buildPresetBlock(input: {
   sharedWritingBlock: string
 }): string {
   const lines: string[] = [PRESET_BLOCK_BEGIN, '- insert:']
-  for (const preset of BYPASS_PRESETS) {
+  for (const preset of DSH_PRESETS) {
     lines.push(`    - id: preset-${preset.id}`)
     lines.push(`      name: '@deepseek-ai/dsh-agent-preset'`)
     lines.push('      config:')

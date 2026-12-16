@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { platformText } from '../../i18n/platformText'
-import { DshDrawer, BYPASS_DRAWER_LAYOUT_FRAMES, BYPASS_DRAWER_TITLE_KEY } from './BypassEmbedDrawer'
+import { DshDrawer, DSH_DRAWER_LAYOUT_FRAMES, DSH_DRAWER_TITLE_KEY } from './BypassEmbedDrawer'
 import { resetDshHostOwner } from './bypassEmbedOwnership'
 
 /**
@@ -95,8 +95,8 @@ describe('抽屉形状', () => {
   it('标题就是左侧菜单那一句（里面那页自己会写角色名，不重复）', async () => {
     await mount(true)
     const props = pushed.props.at(-1)!
-    expect(props.titleKey).toBe(BYPASS_DRAWER_TITLE_KEY)
-    expect((props.resolveText as (key: string) => string)(BYPASS_DRAWER_TITLE_KEY))
+    expect(props.titleKey).toBe(DSH_DRAWER_TITLE_KEY)
+    expect((props.resolveText as (key: string) => string)(DSH_DRAWER_TITLE_KEY))
       .toBe(platformText['zh-CN'].nav.bypass)
   })
 })
@@ -104,7 +104,7 @@ describe('抽屉形状', () => {
 describe('抽屉时序', () => {
   it('打开后等一帧布局就 attach（这一档没有过渡，不需要稳定帧/时限）', async () => {
     await mount(true)
-    expect(BYPASS_DRAWER_LAYOUT_FRAMES).toBe(1)
+    expect(DSH_DRAWER_LAYOUT_FRAMES).toBe(1)
     expect(bridge.attach).toHaveBeenCalledTimes(1)
   })
 

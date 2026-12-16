@@ -8,7 +8,7 @@ import {
   listRosterRoles,
   type DsBotStartupOnceDeps
 } from './dshDsBotStartupOnce.ts'
-import type { BypassPendingItem, BypassRosterIpcApi, BypassRosterRebuildResult } from './dshRosterIpc.ts'
+import type { DshPendingItem, DshRosterIpcApi, DshRosterRebuildResult } from './dshRosterIpc.ts'
 import type { RosterPendingItem } from './dshDsBotRosterInspect.ts'
 import { readBotsForRoster } from './dshDsBotRosterInputs.ts'
 import { CHANNEL_BOT_NAME, CHIEF_NAME } from './dshDsBotRoster.ts'
@@ -24,7 +24,7 @@ import { rebuildRosterConfig } from './dshDsBotRosterRebuild.ts'
  *
  * 界面只拿 roleId 与显示名，botId 不出这一层。
  */
-export type BypassRosterApiInput = {
+export type DshRosterApiInput = {
   dshHome: string
   root: string
   /** 共用写法块；缺它时预置拼不出来，写操作必须给具名失败而不是照做。 */
@@ -50,7 +50,7 @@ export function isRosterReconciling(): boolean {
   return reconciling
 }
 
-export function createBypassRosterIpcApi(input: BypassRosterApiInput): BypassRosterIpcApi {
+export function createBypassRosterIpcApi(input: DshRosterApiInput): DshRosterIpcApi {
   const depsFor = (url: string): DsBotStartupOnceDeps => ({
     url,
     dshHome: input.dshHome,
@@ -140,7 +140,7 @@ export function createBypassRosterIpcApi(input: BypassRosterApiInput): BypassRos
      * 「重建角色配置」：唯一实现是 `rebuildRosterConfig`（原子写 temp+rename、幂等、零删除）。
      * 这里只做两件事：按代码清单与当前 bot 组参数、把结果映射成界面要的形状。
      */
-    rebuildConfig: async (): Promise<BypassRosterRebuildResult> => {
+    rebuildConfig: async (): Promise<DshRosterRebuildResult> => {
       const bots = readBotsForRoster(input.dshHome)
       // 清单 = 12 生肖 + 两只平台角色（祖师爷 / 小道童）：它们同属这份映射，重建时必须一起回填，
       // 否则重建一次会把平台角色的映射弄丢，下一次派活就「找不到角色」。
@@ -196,7 +196,7 @@ function strictRosterFileRead(root: string): 'ok' | 'missing' | string {
 }
 
 /** 检查项的 kind → 界面那一格说的话（'channel-bot' 就是祖师爷的人设/权限变了）。 */
-function changesOf(kind: RosterPendingItem['kind']): BypassPendingItem['changes'][number][] {
+function changesOf(kind: RosterPendingItem['kind']): DshPendingItem['changes'][number][] {
   switch (kind) {
     case 'instructions':
     case 'channel-bot':
@@ -218,9 +218,9 @@ function changesOf(kind: RosterPendingItem['kind']): BypassPendingItem['changes'
 export function pendingItems(
   items: readonly RosterPendingItem[],
   listedRoleIds: readonly string[]
-): BypassPendingItem[] {
+): DshPendingItem[] {
   const listed = new Set(listedRoleIds)
-  const merged = new Map<string, { name: string; changes: Set<BypassPendingItem['changes'][number]> }>()
+  const merged = new Map<string, { name: string; changes: Set<DshPendingItem['changes'][number]> }>()
   for (const item of items) {
     const entry = merged.get(item.roleId) ?? { name: item.name, changes: new Set() }
     for (const change of changesOf(item.kind)) entry.changes.add(change)

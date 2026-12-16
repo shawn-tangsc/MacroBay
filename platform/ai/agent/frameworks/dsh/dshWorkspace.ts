@@ -32,7 +32,7 @@ import { dirname, join } from 'node:path'
  * 工作区默认名。用户 2026-12-04 定死：`macrobay-workspace`（就用产品自己的名字，不再问）。
  * **全仓只有这一个常量**——以后改名只改这一处。
  */
-export const BYPASS_WORKSPACE_TITLE = 'macrobay-workspace'
+export const DSH_WORKSPACE_TITLE = 'macrobay-workspace'
 
 /** 它的自动标题。只有等于这个值时界面才显示「默认工作区」。 */
 export const DEFAULT_WORKSPACE_TITLE = 'default-workspace'
@@ -63,7 +63,7 @@ export function ensureDefaultWorkspaceTitle(input: {
   now?: () => Date
   title?: string
 }): WorkspaceTitleResult {
-  const title = input.title ?? BYPASS_WORKSPACE_TITLE
+  const title = input.title ?? DSH_WORKSPACE_TITLE
   const storePath = workspaceStorePath(input.dshHome)
   if (!existsSync(storePath)) return 'no-store'
 
@@ -163,19 +163,19 @@ export function ensureProfileWorkspaceDirectory(input: {
  * 所以再加一条更稳的判据：**命令行是 `--profile web`，且它打开着我们私有根下的文件**。
  * 两条同时成立才是我们的进程；别的窗口/用户自己开的 DSH 不会被误杀。
  */
-export type BypassProcessSnapshot = {
+export type DshProcessSnapshot = {
   pid: number
   command: string
   /** 它当前打开着的文件路径（`lsof` 的 n 行）。 */
   openPaths: readonly string[]
 }
 
-export function isBypassOrphan(candidate: BypassProcessSnapshot, root: string): boolean {
+export function isBypassOrphan(candidate: DshProcessSnapshot, root: string): boolean {
   if (!candidate.command.includes('cli.js') || !candidate.command.includes('--profile web')) return false
   const normalizedRoot = root.endsWith('/') ? root.slice(0, -1) : root
   return candidate.openPaths.some((path) => path === normalizedRoot || path.startsWith(`${normalizedRoot}/`))
 }
 
-export function selectBypassOrphans(candidates: readonly BypassProcessSnapshot[], root: string): number[] {
+export function selectBypassOrphans(candidates: readonly DshProcessSnapshot[], root: string): number[] {
   return candidates.filter((candidate) => isBypassOrphan(candidate, root)).map((candidate) => candidate.pid)
 }

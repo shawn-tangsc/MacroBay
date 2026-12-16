@@ -10,7 +10,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { BYPASS_DATA_GUARD, PERSONA_SCOPE_RULE } from './dshPresets'
+import { DSH_DATA_GUARD, PERSONA_SCOPE_RULE } from './dshPresets'
 import { CHANNEL_BOT_SKILL_DIRS } from './dshDsBotChannelBot'
 import { CHANNEL_BOT_PERSONA } from '@platform/ai/agent/roles/channelBotRole'
 import {
@@ -130,7 +130,7 @@ export function buildChannelBotInstructions(input: {
   /** 分工从**唯一真源**派生：构建期从产品角色表渲染的生成物（不在这里手抄第二份名单）。 */
   roles?: readonly { id: string; name: string; description: string; skillDir?: string; skillDirs?: readonly string[] }[]
 }): string {
-  const guard = BYPASS_DATA_GUARD
+  const guard = DSH_DATA_GUARD
   const line = [
     CHANNEL_BOT_PERSONA,
     // 语气只管对话：产出按各自的 skill 走（用户 2026-12-10 定）。

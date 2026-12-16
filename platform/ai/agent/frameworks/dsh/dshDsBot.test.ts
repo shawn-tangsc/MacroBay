@@ -5,8 +5,8 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import {
-  BYPASS_DS_BOT_MODEL,
-  BYPASS_DS_BOT_ROSTER,
+  DSH_DS_BOT_MODEL,
+  DSH_DS_BOT_ROSTER,
   DS_BOT_POLICY_BLOCK_BEGIN,
   DS_BOT_PRESET_ENV,
   buildBotsPreset,
@@ -120,7 +120,7 @@ describe('ds-bot Bot 存档：只修复、不伪造', () => {
 
     expect(ensureDsBotPresets({ dshHome, enabled: true })).toBe('written')
     const after = JSON.parse(readFileSync(statePath(dshHome), 'utf8')) as { bots: Record<string, Record<string, unknown>> }
-    expect(after.bots['session-real1']!.model).toBe(BYPASS_DS_BOT_MODEL)
+    expect(after.bots['session-real1']!.model).toBe(DSH_DS_BOT_MODEL)
     expect(after.bots['session-real1']!.agentPreset).toBe('chief')
     expect(after.bots['session-real1']!.instructions).toBe('我自己写的')
     expect(after.bots['session-real2']!.model).toBe('deepseek-official/deepseek-pro')
@@ -146,9 +146,9 @@ describe('ds-bot 花名册构建（将来走它自己的创建路径时用）', 
 
   it('每个 Bot 都带 model 与 agentPreset（会话要模型才开得起来）', () => {
     const bots = Object.values(preset.bots)
-    expect(bots).toHaveLength(BYPASS_DS_BOT_ROSTER.length)
+    expect(bots).toHaveLength(DSH_DS_BOT_ROSTER.length)
     for (const bot of bots) {
-      expect(bot.model).toBe(BYPASS_DS_BOT_MODEL)
+      expect(bot.model).toBe(DSH_DS_BOT_MODEL)
       expect(typeof bot.agentPreset).toBe('string')
     }
     expect(preset.mainBotIds).toEqual(['session-fixed-0'])

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { BYPASS_PRESETS } from './dshPresets.ts'
+import { DSH_PRESETS } from './dshPresets.ts'
 import {
   DATA_HANDBOOK_MARKER,
   buildDataCommonSense,
@@ -64,7 +64,7 @@ describe('数据常识（每个 bot 必知）', () => {
 
   it('每只「你这块怎么读」的工具名是它自己 tools 的子集，不越界', () => {
     const plans = new Map(buildRosterPlans({ sharedWriting: '' }).map((plan) => [plan.id, plan.instructions]))
-    for (const preset of BYPASS_PRESETS) {
+    for (const preset of DSH_PRESETS) {
       const instructions = plans.get(preset.id)
       if (instructions === undefined) continue
       // 「你这块怎么读」那段里出现的工具，必须是这只自己的工具（写工具、别人的工具都不许写）。
@@ -78,7 +78,7 @@ describe('数据常识（每个 bot 必知）', () => {
 
   it('六只手上有关键数据的，各自那段都不空、且带必填参数与返回字段', () => {
     for (const agentId of SIX_KEY_DATA_AGENTS) {
-      const preset = BYPASS_PRESETS.find((candidate) => candidate.id === agentId)
+      const preset = DSH_PRESETS.find((candidate) => candidate.id === agentId)
       expect(preset, agentId).toBeDefined()
       const section = buildRoleReadingLines(preset!.tools ?? [])
       expect(section.length, agentId).toBeGreaterThan(20)

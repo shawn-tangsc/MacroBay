@@ -60,12 +60,12 @@ export { readBotNames, readRosterMap, rosterMapPath, sessionDirBytes, sessionDir
 
 import { runRosterOnce } from './dshDsBotRosterRun.ts'
 
-import { BYPASS_DATA_GUARD, BYPASS_PRESETS, PERSONA_SCOPE_RULE } from './dshPresets.ts'
+import { DSH_DATA_GUARD, DSH_PRESETS, PERSONA_SCOPE_RULE } from './dshPresets.ts'
 import { CHIEF_DISPATCH_RULES, CHIEF_PERSONA } from '@platform/ai/agent/roles/chiefRole.ts'
 import { buildDataCommonSense, buildDataHandbook } from './dshDataHandbook.ts'
 import type { ChannelBotSpec } from './dshDsBotChannelBot.ts'
-import { BYPASS_MCP_SERVER_NAME } from './dshMcp.ts'
-import { BYPASS_DS_BOT_MODEL } from './dshDsBot.ts'
+import { DSH_MCP_SERVER_NAME } from './dshMcp.ts'
+import { DSH_DS_BOT_MODEL } from './dshDsBot.ts'
 
 /**
  * 名单 = 手写的三条（用户 2026-12-05 要求保留）＋ 十二生肖（跟着 `BYPASS_PRESETS` 里的生成部分走，
@@ -77,7 +77,7 @@ export const HAND_WRITTEN_ROSTER_IDS: readonly string[] = [
 ]
 
 /** 十二个生肖全部启用（用户 2026-12-05 追问「怎么只有三个」）；名单由预置派生，不再手写、不在这里筛。 */
-export const ENABLED_ZODIAC_IDS: readonly string[] = BYPASS_PRESETS
+export const ENABLED_ZODIAC_IDS: readonly string[] = DSH_PRESETS
   .filter((preset) => preset.id.startsWith('zodiac-') && preset.groupKind !== 'deputy')
   .map((preset) => preset.id)
 
@@ -88,7 +88,7 @@ export const ENABLED_ZODIAC_IDS: readonly string[] = BYPASS_PRESETS
  * 写手 id 一律 `publish-writer-`，梳理素材的苍鳞是 `publish-material-`（2026-12-13）——
  * 名单仍由预置派生，不在这里手写第二份。
  */
-export const ENABLED_WRITER_IDS: readonly string[] = BYPASS_PRESETS
+export const ENABLED_WRITER_IDS: readonly string[] = DSH_PRESETS
   .map((preset) => preset.id)
   .filter((id) => id.startsWith('publish-writer-') || id.startsWith('publish-material-'))
 
@@ -97,7 +97,7 @@ export const ENABLED_WRITER_IDS: readonly string[] = BYPASS_PRESETS
  * 用户 2026-12-11：小弟要能在侧栏看见 → 常驻，进名单、随启动建。
  * 名单仍由预置派生，不在这里手写第二份。
  */
-export const ENABLED_DEPUTY_IDS: readonly string[] = BYPASS_PRESETS
+export const ENABLED_DEPUTY_IDS: readonly string[] = DSH_PRESETS
   .map((preset) => preset.id)
   .filter((id) => id.startsWith('ox-division-') || id.startsWith('zodiac-monkey-'))
 
@@ -175,7 +175,7 @@ export function buildRosterInstructions(input: {
   const tools = input.tools ?? []
   // 名字要写成模型**真能点到的那个**：MCP 客户端把工具挂在 `mcp__<server>__<tool>` 下，
   // 只写业务 id（`get_daily_pulse`）模型得自己猜前缀——2026-12-05 真机就是「有工具也不用」。
-  const qualified = (tool: string) => `mcp__${BYPASS_MCP_SERVER_NAME}__${tool}`
+  const qualified = (tool: string) => `mcp__${DSH_MCP_SERVER_NAME}__${tool}`
   const builtin = input.builtinTools ?? []
   const builtinParagraph = builtin.length === 0
     ? ''
@@ -183,13 +183,13 @@ export function buildRosterInstructions(input: {
   const toolParagraph = tools.length === 0
     ? ''
     : [
-      `你可以用这些只读工具取数（数据只从这里来，名字带 \`mcp__${BYPASS_MCP_SERVER_NAME}__\` 前缀）：${tools.map((tool) => `\`${qualified(tool)}\``).join('、')}。`,
+      `你可以用这些只读工具取数（数据只从这里来，名字带 \`mcp__${DSH_MCP_SERVER_NAME}__\` 前缀）：${tools.map((tool) => `\`${qualified(tool)}\``).join('、')}。`,
       '护栏那句话限制的是「界面上显示的数值」；**你自己用工具读到的读数就是这次的事实**，引用时带时点。',
       '工具报错或某一项读不到，就写「拿不到」并说清是哪一项、换哪个工具也不行；不许编，也不许拿旧值顶。'
     ].join('\n')
   // 生肖人设里**不写**派活工具的禁令与用法（用户 2026-12-10：以后任何角色都可能派活，
   // 「辰龙发现宏观好、申猴发现新闻好都可以 ask_bot」）。等真要用时再给那几只写，不提前铺。
-  return [BYPASS_DATA_GUARD, `${input.persona}${input.division ?? ''}`, GROUP_RELAY_RULE, toolParagraph, builtinParagraph, input.dataCommonSense ?? '', input.sharedWriting]
+  return [DSH_DATA_GUARD, `${input.persona}${input.division ?? ''}`, GROUP_RELAY_RULE, toolParagraph, builtinParagraph, input.dataCommonSense ?? '', input.sharedWriting]
     .map((part) => part.trim())
     .filter((part) => part.length > 0)
     .join('\n\n')
@@ -203,7 +203,7 @@ export function buildRosterPlans(input: {
   const ids = input.ids ?? ENABLED_ROSTER_IDS
   const plans: DsBotRosterPlan[] = []
   for (const id of ids) {
-    const preset = BYPASS_PRESETS.find((candidate) => candidate.id === id)
+    const preset = DSH_PRESETS.find((candidate) => candidate.id === id)
     if (preset === undefined) continue
     // 小弟（seedOnStartup: false）不建常驻 bot：派单时按 id 现建现用（用户 2026-12-11）。
     if (preset.seedOnStartup === false) continue
@@ -215,7 +215,7 @@ export function buildRosterPlans(input: {
       color: preset.color ?? 'violet',
       shape: 'kitty',
       ...((image) => (image === undefined ? {} : { avatarImage: image }))(readRosterAvatarImage(id)),
-      model: BYPASS_DS_BOT_MODEL,
+      model: DSH_DS_BOT_MODEL,
       ...(preset.section === undefined ? {} : { section: preset.section }),
       ...(preset.previousNames === undefined ? {} : { previousNames: preset.previousNames }),
       // 技能挂载走共享能力（2026-12-12 真机：花名册 Bot 不用 preset，技能文件从没进过它的会话）。
@@ -267,12 +267,12 @@ export function buildDelegationRule(): string {
 }
 
 export function buildChiefInstructions(_input: { sharedWriting: string }): string {
-  const preset = BYPASS_PRESETS.find((candidate) => candidate.id === CHIEF_PRESET_ID)
+  const preset = DSH_PRESETS.find((candidate) => candidate.id === CHIEF_PRESET_ID)
   if (preset === undefined) return ''
   // **不带分析渲染契约**（用户 2026-12-09：「同样的，还有其他人也是」）：
   // 它只解释已有读数与结论，派活也只给素材/意图/交付物约束。
   return [
-    BYPASS_DATA_GUARD,
+    DSH_DATA_GUARD,
     CHIEF_PERSONA,
     PERSONA_SCOPE_RULE,
     CHIEF_DISPATCH_RULES,

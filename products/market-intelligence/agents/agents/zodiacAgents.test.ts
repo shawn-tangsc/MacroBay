@@ -13,7 +13,7 @@ import { marketIntelligenceAgents } from '../../contracts/productAgents'
 import { marketIntelligenceSkills } from '../../contracts/agentSkills'
 import { analysisPosterModuleBadges, analysisPosterNonModuleBadges } from '../../desktop/pages/intelligence/analysisPosterBadges'
 import { intelligenceAgentCapabilities } from '../../service/intelligence/agent-capabilities/capabilityCatalog'
-import { BYPASS_PRESETS } from '@platform/ai/agent/frameworks/dsh/dshPresets'
+import { DSH_PRESETS } from '@platform/ai/agent/frameworks/dsh/dshPresets'
 import { buildRosterPlans, ENABLED_ROSTER_IDS } from '@platform/ai/agent/frameworks/dsh/dshDsBotRoster'
 
 /**
@@ -173,7 +173,7 @@ describe('十二生肖智能体', () => {
 
   it('发帖角色的旁路 persona 带同一份发帖写法，其余角色不带', () => {
     for (const role of agentRoles) {
-      const preset = BYPASS_PRESETS.find((entry) => entry.id === role.agentId)!
+      const preset = DSH_PRESETS.find((entry) => entry.id === role.agentId)!
       const persona = preset.personaPrefix
       const publication = role.skillIds.includes('publish-write-skill-v1')
       if (publication) {
@@ -191,7 +191,7 @@ describe('十二生肖智能体', () => {
   })
 
   it('发帖 persona 带「先判传导」；审稿 skill 把无传导写方向判为论证不成立', () => {
-    const snake = BYPASS_PRESETS.find((entry) => entry.id === 'zodiac-snake')!
+    const snake = DSH_PRESETS.find((entry) => entry.id === 'zodiac-snake')!
     // 无传导时禁写方向/动作/失效条件——这条必须进 DS Bot 读的那份 persona。
     expect(snake.personaPrefix).toContain('先判传导')
     expect(snake.personaPrefix).toContain('无传导的帖子不写方向')
@@ -778,7 +778,7 @@ describe('十二生肖智能体', () => {
     // 平台不手写第二份。缺一条生肖、或 name/order/skill 与表不一致，这条就红。
     expect(ENABLED_ROSTER_IDS.filter((id) => id.startsWith('zodiac-') && !id.includes('monkey-fetch') && !id.includes('monkey-digest'))).toHaveLength(12)
     for (const role of allAgentRoles) {
-      const preset = BYPASS_PRESETS.find((entry) => entry.id === role.agentId)
+      const preset = DSH_PRESETS.find((entry) => entry.id === role.agentId)
       expect(preset, `${role.agentId} 不在旁路预置里`).toBeDefined()
       expect(preset!.name).toBe(role.title)
       expect(preset!.order).toBe(Number(role.order))
@@ -844,7 +844,7 @@ describe('十二生肖智能体', () => {
     expect(oxText).not.toContain('固定七步')
 
     // 旁路分析入口（DSH preset）也挂它：skillDirs 来自角色表，不能是另一只的。
-    const preset = BYPASS_PRESETS.find((entry) => entry.id === 'zodiac-ox')!
+    const preset = DSH_PRESETS.find((entry) => entry.id === 'zodiac-ox')!
     expect(preset.personaPrefix).toContain('ox-macro-event-analysis')
     // 末位是共用说话规则（用户 2026-12-14：说人话一本、所有 AI 都读）；主技能仍排 `[0]`。
     expect(preset.skillDirs ?? [preset.skillDir]).toEqual(['calendar-broadcast', 'ox-macro-event-analysis', 'plain-speech'])

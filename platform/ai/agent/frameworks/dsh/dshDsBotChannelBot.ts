@@ -14,7 +14,7 @@
 
 import { mkdirSync } from 'node:fs'
 
-import { BYPASS_DS_BOT_MODEL } from './dshDsBot.ts'
+import { DSH_DS_BOT_MODEL } from './dshDsBot.ts'
 
 /**
  * 祖师爷要挂的技能目录（产品技能目录下的目录名，也就是共享能力名）。
@@ -56,7 +56,7 @@ export async function createChannelBot(input: {
     role: input.spec.role,
     color: input.spec.color,
     avatar: input.spec.avatarImage === undefined ? { shape: input.spec.shape } : { image: input.spec.avatarImage },
-    model: BYPASS_DS_BOT_MODEL,
+    model: DSH_DS_BOT_MODEL,
     workDir: input.spec.workDir,
     instructions: input.spec.instructions
   })
