@@ -10,6 +10,9 @@
  * 改了那两只就从界面上消失（用户 2026-12-10 才说过「以为这两只不存在」）。
  */
 export const CHIEF_NAME = '小道童一卦'
-/** 英文界面下窗口标题与菜单名的同一个词（platformText.nav.bypass 英文值引用它）。 */
+/** 英文界面下角色名的同一个词（platformText.nav.bypass 英文值引用它）。 */
 export const CHIEF_NAME_EN = 'Xiao Daotong'
+/** 独立 Agent 窗口的标题（用户 2026-12-17 定）：中文带「观潮」前缀，与角色名区分。 */
+export const CHIEF_WINDOW_TITLE = '观潮·小道童一卦'
+export const CHIEF_WINDOW_TITLE_EN = 'Guanchao · Xiao Daotong'
 export const CHANNEL_BOT_NAME = '祖师爷'
