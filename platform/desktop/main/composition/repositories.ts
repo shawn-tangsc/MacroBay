@@ -6,12 +6,6 @@ import { createElectronChannelCredentialVault } from '../../../secrets/channels'
 import { createContentAddressedBlobStore } from '../../../storage/contentAddressedBlobs'
 import { setChannelAttachmentBlobStore } from './slots'
 import { configureChannelPosterOutbox, createChannelPosterOutbox } from '../../../storage/channelPosterOutbox'
-import {
-  listAgentSessionEventEpochs,
-  listAgentSessionEventsByEpoch,
-  listAgentSessionEventsBySeqRange,
-  readAgentSessionEventLedgerSince
-} from '../../../ai/agent-platform/repositories/agentSessionEvents'
 import { createPlatformDatabase } from '../../../storage/platformDatabase/createPlatformDatabase'
 import { setAskBotUsageDatabase } from './askBotUsageDatabase'
 import { createChannelSmokeRouter } from '../../../channels/channelSmokeEnable'
