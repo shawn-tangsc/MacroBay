@@ -31,8 +31,9 @@ function HomeRoleCard({ role, statusLabel }: Readonly<{ role: ResolvedHomeRole; 
       <span className="mbh-st" data-status={role.status}>
         {statusLabel}
       </span>
+      {/* 进度条是纯装饰：无标签、无读数，读屏不播（用户 2026-12-17 采纳界面设计口径）。 */}
       {role.usagePercent === undefined ? null : (
-        <div className="mbh-bar">
+        <div className="mbh-bar" aria-hidden="true">
           <i style={{ width: `${Math.max(0, Math.min(100, role.usagePercent))}%` }} />
         </div>
       )}
