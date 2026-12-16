@@ -19,10 +19,6 @@ import { act, createElement, useMemo } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import type { AgentEntity } from '@platform/ai/agent-platform/schemas/agentSchemas'
-import type { AgentSessionEntity } from '@platform/ai/agent-platform/schemas/sessionSchemas'
-import type { AgentWorkspaceEntity } from '@platform/ai/agent-platform/schemas/workspaceSchemas'
-import { createAgentStoreState } from '@platform/ai/agent-platform/store/agentStore'
 import { createDefaultAppSettings, type AppLanguage } from '@platform/settings/schema/appSettings'
 import { ConfirmProvider } from '@platform/ui/components/confirm'
 import type { GeneratedProductMenuEntry } from '@platform/product-registry/types'
@@ -35,8 +31,6 @@ import { createWorkspacePageContentProvider, readDetachedPagePlatform } from './
 
 const PAGE_WINDOW_ID = 'window-page-1'
 const TAB_KEY = 'workspace-page-1'
-const CREATED_AT = '2026-01-01T00:00:00.000Z'
-
 /**
  * PLAT-12：本 describe 的用例渲染**真实页面正文 / 真实页窗宿主**（动态 import + 真实 store），只有平台面是受控的。
  * 实测（单跑 3 次 / 干净并集）：单用例最重 0.15–0.34s；历史 flaky 记录（P2-11/P2-12）为 ② 在并集里
@@ -58,13 +52,6 @@ afterEach(() => {
   window.localStorage.clear()
 })
 
-function agent(id: string, name: string): AgentEntity {
-  return {
-    id, type: 'claude-code', name, model: `provider:${id}`, modelName: id,
-    createdAt: CREATED_AT, updatedAt: CREATED_AT, orderKey: id, configuration: {}
-  }
-}
-
 type Harness = ReturnType<typeof createDetachedPageHarness>
 
 function createDetachedPageHarness(options: {
@@ -80,7 +67,6 @@ function createDetachedPageHarness(options: {
     releasedWorkspaceListeners: 0,
     settings: createDefaultAppSettings()
   }
-  const agentStateListeners = new Set<(next: unknown) => void>()
   const workspaceEventListeners = new Set<(event: unknown) => void>()
 
   const settingsApi = {
@@ -113,16 +99,15 @@ function createDetachedPageHarness(options: {
       selectFiles: async () => []
     },
     agents: {
-      getState: async () => agentState('Research Agent', 'Research session'),
+      getState: async () => ({ agents: [], sessions: [], messagesBySessionId: {} }),
       replaceState: async () => undefined,
       getRuntimeSnapshot: async () => ({
         sessions: {}, toolApprovals: [], toolApprovalHistory: [], chunksBySessionId: {}, updatedAt: ''
       }),
       getChannelRuntimeSnapshot: async () => ({ channels: [] }),
       getModelGatewayStatus: async () => null,
-      onStateChanged: (listener: (next: unknown) => void) => {
+      onStateChanged: () => {
         state.agentStateSubscribers += 1
-        agentStateListeners.add(listener)
         return () => { state.agentStateSubscribers -= 1 }
       },
       onRuntimeStateChanged: () => {
@@ -176,35 +161,10 @@ function createDetachedPageHarness(options: {
   return {
     state,
     tab,
-    /** 受控增量：Main 推送新的 agent 状态（真实 `agents.onStateChanged` 通道）。 */
-    pushAgentState: (next: unknown) => { for (const listener of [...agentStateListeners]) listener(next) },
     /** 受控增量：workspace 定向事件（真实 `platform:workspace-event` 通道）。 */
     pushWorkspaceEvent: (event: unknown) => { for (const listener of [...workspaceEventListeners]) listener(event) },
     productEntries: options.productEntries
   }
-}
-
-const workspace: AgentWorkspaceEntity = {
-  id: 'workspace-1', name: 'Workspace', path: '/Users/demo/project', type: 'user',
-  orderKey: 'workspace-1', createdAt: CREATED_AT, updatedAt: CREATED_AT
-}
-
-function session(id: string, agentId: string, name: string): AgentSessionEntity {
-  return {
-    id, agentId, name, workspaceId: workspace.id, workspace, orderKey: id,
-    createdAt: CREATED_AT, updatedAt: CREATED_AT
-  }
-}
-
-/** 受控增量载荷：真实 `AgentStoreState`（含一个会话，因此正文 DOM 里会出现会话名）。 */
-function agentState(name: string, sessionName: string) {
-  return createAgentStoreState({
-    agents: [agent('agent-1', name)],
-    sessions: [session('session-1', 'agent-1', sessionName)],
-    workspaces: [workspace],
-    activeAgentId: 'agent-1',
-    activeSessionId: 'session-1'
-  })
 }
 
 async function renderPageWindow(harness: Harness): Promise<HTMLDivElement> {

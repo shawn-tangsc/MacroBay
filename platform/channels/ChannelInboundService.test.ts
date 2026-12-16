@@ -7,7 +7,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createPlatformDatabase, type PlatformDatabase } from '../storage/platformDatabase/createPlatformDatabase'
 import type { ChannelPayloadCipher } from '../secrets/channels/channelCredentialContracts'
-import { createAgentSqliteStore } from '../ai/agent-platform/store/agentSqliteStore'
 import type { ChannelContentGuard, ChannelInboundFacts } from './ChannelInboundContracts'
 import { createChannelInboundContentGuard } from './ChannelInboundContentGuard'
 import { autoBindDeliveryTarget } from './channelAutoTargetBinding'
@@ -868,17 +867,20 @@ describe('ChannelInboundService', () => {
     expect(database.connection.prepare("select count(*) as count from channel_inbound_work_items where id in ('processing-retained', 'unknown-retained')").get()).toEqual({ count: 2 })
   })
 
-  it('keeps encrypted inbound tables out of AgentStore state and has no safe view reader', async () => {
+  it('keeps encrypted inbound tables out of plain rows and defines no safe view reader', async () => {
     const { service, database } = createHarness()
     await allow(service, 'channel-a', 'user-a')
     await receive(service, 'channel-a', { text: 'provider body must stay encrypted' })
     database.connection.prepare("update agent_channels set lifecycle_state = 'disabled' where id = 'channel-a'").run()
 
-    const state = await createAgentSqliteStore(database).getState()
-    expect(JSON.stringify(state)).not.toContain('provider body must stay encrypted')
-    expect(JSON.stringify(state)).not.toContain('conversation-a')
-    expect(state).not.toHaveProperty('channelReceipts')
-    expect(state).not.toHaveProperty('channelInboundWorkItems')
+    const channelViews = database.connection.prepare(
+      "select name from sqlite_master where type = 'view' and name like 'channel%'"
+    ).all()
+    expect(channelViews).toEqual([])
+    for (const table of ['channel_inbound_candidates', 'channel_receipts', 'channel_inbound_work_items']) {
+      const rows = JSON.stringify(database.connection.prepare(`select * from ${table}`).all())
+      expect(rows, table).not.toContain('provider body must stay encrypted')
+    }
   })
 })
 

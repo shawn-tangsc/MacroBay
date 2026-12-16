@@ -6,7 +6,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { productSettingsEntries } from '@products/generated/shellRegistry'
 
-import { createDefaultAgentPersistentState } from '@platform/ai/agent-platform/store/agentPersistentStore'
 import { createDefaultAppSettings, type AppSettings } from '@platform/settings/schema/appSettings'
 
 import { AppShell } from '../AppShell'
@@ -142,7 +141,7 @@ function installShell(): void {
       },
       // 对话页挂载期会读这些受控能力：缺一个，真 `AgentPage` 就在 effect 里抛错（按真实 preload 形状补齐）。
       agents: {
-        getState: async () => createDefaultAgentPersistentState(),
+        getState: async () => ({ agents: [], sessions: [], messagesBySessionId: {} }),
         replaceState: async () => undefined,
         getRuntimeSnapshot: async () => ({
           sessions: {}, toolApprovals: [], toolApprovalHistory: [], chunksBySessionId: {}, updatedAt: ''

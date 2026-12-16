@@ -54,7 +54,7 @@ docs/                 public documentation
 | Change | Location |
 | --- | --- |
 | Model provider behavior | `platform/ai/providers` |
-| Agent runtime | `platform/ai/agent-platform` |
+| Agent runtime | `platform/ai/agent/frameworks/dsh` |
 | Shell navigation or generic UI | `apps/desktop-shell/src/renderer/src/shell` |
 | Market-intelligence behavior | `products/market-intelligence` |
 | Public documentation | `docs/` |

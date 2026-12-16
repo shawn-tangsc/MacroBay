@@ -54,7 +54,7 @@ docs/                 公开文档
 | 改动 | 位置 |
 | --- | --- |
 | 模型供应商行为 | `platform/ai/providers` |
-| 智能体运行时 | `platform/ai/agent-platform` |
+| 智能体运行时 | `platform/ai/agent/frameworks/dsh` |
 | shell 导航或通用 UI | `apps/desktop-shell/src/renderer/src/shell` |
 | 市场情报行为 | `products/market-intelligence` |
 | 公开文档 | `docs/` |

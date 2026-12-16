@@ -26,7 +26,6 @@
     "apps/desktop-shell/src/renderer/src/shell/workspace/workspacePageContentProvider.tsx",
     "apps/desktop-shell/src/renderer/src/shell/workspace/workspaceWindowTopBar.tsx",
     "platform/ai/product-tools/ProductAgentToolRegistry.test.ts",
-    "platform/ai/agent-platform/repositories/agentPlatformSqlite.test.ts",
     "platform/desktop/main/bootFailurePage.test.ts",
     "platform/desktop/main/bootFailureWindow.test.ts",
     "platform/desktop/main/failurePresentation.test.ts",
