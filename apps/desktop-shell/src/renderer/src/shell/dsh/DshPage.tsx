@@ -51,7 +51,7 @@ export function DshPage({ language }: Readonly<{ language: AppLanguage }>): Reac
 
   if (owner === 'drawer' || drawerRequested) {
     return (
-      <div className="dsh-page dsh-page--elsewhere" data-bypass-embed="elsewhere">
+      <div className="dsh-page dsh-page--elsewhere" data-dsh-surface="elsewhere">
         <p className="dsh-page__note">{platformText[language].bypass.inDrawer}</p>
         <Button
           onClick={() => {
@@ -65,7 +65,7 @@ export function DshPage({ language }: Readonly<{ language: AppLanguage }>): Reac
   }
 
   return (
-    <div className="dsh-page" data-bypass-embed="page">
+    <div className="dsh-page" data-dsh-surface="page">
       <DshSurface className="dsh-page__surface" hosting={owner === 'tab'} language={language} owner="tab" />
     </div>
   )

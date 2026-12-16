@@ -10,7 +10,7 @@ import type { AppLanguage } from '@platform/settings/schema/appSettings'
 /**
  * Owner: apps/desktop-shell renderer / shell/dsh。
  *
- * 抽屉的**开关状态**归这里：它听一条 `app-shell:bypass-drawer` 事件（产品侧发、壳层收），
+ * 抽屉的**开关状态**归这里：它听一条 `app-shell:dsh-drawer` 事件（产品侧发、壳层收），
  * 把 `<DshDrawer>` 挂到壳层上。
  *
  * 为什么单开一个组件、而不是把状态写进 `AppShellView`：那会把壳层入口文件继续撑大（它有体积门禁），
@@ -29,7 +29,7 @@ export function DshDrawerHost({ language }: Readonly<{ language: AppLanguage }>)
   }, [])
 
   /**
-   * 关闭**必须也发一次事件**：`app-shell:bypass-drawer` 这条信号现在有两个消费方——这个宿主
+   * 关闭**必须也发一次事件**：`app-shell:dsh-drawer` 这条信号现在有两个消费方——这个宿主
    * 与全局浮钮（浮钮靠它决定让不让开）。只在本地 `setOpen(false)`，浮钮就永远停在「抽屉还开着」，
    * 关一次之后那颗钮再也不回来（2026-12-06 真机）。一处信号、两个读者，别让第二个去猜。
    *

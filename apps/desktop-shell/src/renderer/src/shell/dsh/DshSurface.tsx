@@ -265,7 +265,7 @@ export function DshSurface({ language, owner, hosting, className }: DshSurfacePr
 
   const failed = status.status === 'failed'
   return (
-    <div className={className} data-bypass-embed="host" ref={hostRef}>
+    <div className={className} data-dsh-surface="host" ref={hostRef}>
       {failed ? (
         <div className="dsh-surface__status">
           <StateView

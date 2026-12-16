@@ -7,7 +7,7 @@
  * 必须留在壳层（它和页签共用同一份所有权裁决）。同一条事件带 `open: false` 就是关——
  * 与 `app-shell:navigate` 同一套路，不新增第二条通道。
  */
-export const DSH_DRAWER_EVENT = 'app-shell:bypass-drawer'
+export const DSH_DRAWER_EVENT = 'app-shell:dsh-drawer'
 
 /**
  * 渲染层往页面控制台写诊断日志时用的前缀。

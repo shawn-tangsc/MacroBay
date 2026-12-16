@@ -24,11 +24,11 @@ export function navigateAppShell(detail: AppShellNavigateDetail): void {
  * 所有权裁决）。同一条事件带 `open: false` 就是关。
  */
 export function openDshAgentDrawer(): void {
-  window.dispatchEvent(new CustomEvent('app-shell:bypass-drawer', { detail: { open: true } }))
+  window.dispatchEvent(new CustomEvent('app-shell:dsh-drawer', { detail: { open: true } }))
 }
 
 export function closeDshAgentDrawer(): void {
-  window.dispatchEvent(new CustomEvent('app-shell:bypass-drawer', { detail: { open: false } }))
+  window.dispatchEvent(new CustomEvent('app-shell:dsh-drawer', { detail: { open: false } }))
 }
 
 /**

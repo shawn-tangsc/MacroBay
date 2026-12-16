@@ -69,7 +69,7 @@ describe('页签：抽屉拿着时让位', () => {
   it('显示占位、绝不 attach，也给一个取回出口', async () => {
     claimDshHost('drawer', { preempt: true })
     const container = await mount()
-    const elsewhere = container.querySelector('[data-bypass-embed="elsewhere"]')
+    const elsewhere = container.querySelector('[data-dsh-surface="elsewhere"]')
     expect(elsewhere).not.toBeNull()
     expect(container.textContent).toContain(platformText['zh-CN'].bypass.inDrawer)
     expect(bridge.attach).not.toHaveBeenCalled()
@@ -146,8 +146,8 @@ describe('抽屉开着期间：页签一次 setBounds 都不发', () => {
     await act(async () => {
       requestDshDrawer(true)
     })
-    expect(document.querySelector('[data-bypass-embed="elsewhere"]')).not.toBeNull()
-    expect(document.querySelector('[data-bypass-embed="host"]')).toBeNull()
+    expect(document.querySelector('[data-dsh-surface="elsewhere"]')).not.toBeNull()
+    expect(document.querySelector('[data-dsh-surface="host"]')).toBeNull()
   })
 
   it('抽屉持有期间，页签重渲染也不发 attach/setBounds（含 0×0）', async () => {
