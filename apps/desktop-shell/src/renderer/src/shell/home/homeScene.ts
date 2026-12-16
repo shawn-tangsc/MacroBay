@@ -11,9 +11,8 @@
  *  - 本文件：编排（布局、每帧、任务包流程、终端、悬停、清理）。
  */
 import {
-  applyOwnedLayout,
-  fitSpinBounds,
   homeLayoutModeOf,
+  layoutHomeNodes,
   ROT_PERIOD_SECONDS,
   spinPositions,
   type HomeLayoutMode
@@ -144,10 +143,9 @@ export function mountHomeScene(
       stage.classList.remove('is-pscale')
     }
 
-    const applied = applyOwnedLayout({ nodes: nodes.states, width, height, mode, measure: nodes.measure })
+    const applied = layoutHomeNodes({ nodes: nodes.states, width, height, mode, measure: nodes.measure })
     rotCX = applied.rotCX
     rotCY = applied.rotCY
-    fitSpinBounds({ nodes: nodes.states, width, height, rotCX, rotCY, measure: nodes.measure })
     applySpinFrame((performance.now() - startedAt) / 1000)
     if (graph !== null) {
       graph.width = width

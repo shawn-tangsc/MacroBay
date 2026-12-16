@@ -1,7 +1,7 @@
 /**
  * 首页 constellation 的布局数学：槽位表、竖屏放大系数、旋转边界与自旋位置。
  *
- * 全部照设计稿 `app.js` 的 `applyOwnedLayout` / `fitSpinBounds` / `applySpin` 转写：
+ * 全部照设计稿 `app.js` 的 `applyOwnedLayout` / `applySpin` 转写：
  *  - **槽位表按顺序**给（中枢、对外频道、其后各岗位），壳不认角色键的字面含义；
  *  - 测量来自真实 DOM（头像边长、标签宽高），因此尺寸行为与设计稿一致；
  *  - 这里只算坐标，不碰 React 状态。
@@ -141,43 +141,20 @@ export function applyOwnedLayout(input: {
 }
 
 /**
- * 把整圈再缩一次，保证转到任何角度、节点带着标签都在舞台内（设计稿 `fitSpinBounds`）。
+ * 引擎实际使用的布局入口：**只**按槽位放置（竖屏的自我缩放由 `applyOwnedLayout` 的 grow 负责）。
+ *
+ * 2026-12-17 修的那条缺陷：这里曾经在套完槽位之后再调一次 `fitSpinBounds`，它按最紧的上下边距
+ * 把整张星座等比缩小（1600×420 下约 0.17），14 个节点缩成中心一团。原型里那次 fit 跑在旧坐标上、
+ * 随后被 `applyOwnedLayout` 覆盖，等于从未生效——所以照原型的**生效结果**，这里不再缩。
  */
-export function fitSpinBounds(input: {
+export function layoutHomeNodes(input: {
   nodes: readonly HomeNodeLike[]
   width: number
   height: number
-  rotCX: number
-  rotCY: number
+  mode: HomeLayoutMode
   measure: (node: HomeNodeLike) => HomeNodeMetrics
-}): void {
-  const { nodes, width, height, rotCX, rotCY, measure } = input
-  const mSide = 8
-  const mTop = 6
-  const mBot = 8
-  let worst = 0
-  for (const node of nodes) {
-    const metrics = measure(node)
-    const radius = metrics.imgSize / 2 + 6
-    const halfX = Math.max(radius + 6, metrics.labelWidth / 2 + 2)
-    const down = radius + 6 + metrics.labelHeight + 4
-    const up = radius + 10
-    const centerX = node.bx ?? node.x
-    const centerY = node.by ?? node.y
-    const distance = Math.hypot(centerX - rotCX, centerY - rotCY)
-    const availTop = rotCY - mTop - up
-    const availBottom = height - rotCY - mBot - down
-    const availSide = Math.min(rotCX, width - rotCX) - mSide - halfX
-    const avail = Math.min(availTop, availBottom, availSide)
-    if (avail > 0) worst = Math.max(worst, distance / avail)
-  }
-  if (worst > 0 && Math.abs(worst - 1) > 0.005) {
-    const shrink = 1 / worst
-    for (const node of nodes) {
-      node.bx = rotCX + ((node.bx ?? node.x) - rotCX) * shrink
-      node.by = rotCY + ((node.by ?? node.y) - rotCY) * shrink
-    }
-  }
+}): OwnedLayoutResult {
+  return applyOwnedLayout(input)
 }
 
 /**

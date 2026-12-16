@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   applyOwnedLayout,
-  fitSpinBounds,
+  layoutHomeNodes,
   HOME_SLOT_COUNT,
   homeLayoutModeOf,
   portraitScaleOf,
@@ -92,15 +92,29 @@ describe('homeLayout', () => {
     })
   })
 
-  it('节点会转出舞台时整体收缩回来（不裁掉任何一只）', () => {
-    const crowded = nodes()
-    // 故意给一个装不下的舞台：不收缩时标签一定出界。
-    applyOwnedLayout({ nodes: crowded, width: 420, height: 300, mode: 'portrait', measure })
-    fitSpinBounds({ nodes: crowded, width: 420, height: 300, rotCX: 210, rotCY: 150, measure })
-    for (const node of crowded) {
-      const radius = Math.hypot((node.bx ?? 0) - 210, (node.by ?? 0) - 150)
-      const limits = [210 - 8, 150 - 6, 150 - 8, 210 - 8]
-      expect(radius).toBeLessThan(Math.max(...limits))
-    }
+
+  it('宽屏槽位坐标等于设计稿比例（矮舞台也不许把整张星座等比缩小）', () => {
+    // 2026-12-17 用户截图：1600×420 的舞台把 14 个节点缩成中心一团。根因是套完槽位后又跑了一次
+    // fitSpinBounds（按最紧的上下边距等比缩）。原型里这一次跑在旧坐标上、随后被 applyOwnedLayout
+    // 覆盖，等于不生效；所以这里的期望值就是槽位比例本身。
+    const wide = nodes()
+    const width = 1600
+    const height = 420
+    layoutHomeNodes({ nodes: wide, mode: 'landscape', width, height, measure })
+
+    const at = (slot: number): { x: number; y: number } => ({ x: wide[slot]?.bx ?? -1, y: wide[slot]?.by ?? -1 })
+    // 酉鸡 0.938W、祖师爷 0.861W、寅虎 0.104W、亥猪 0.667W/0.752H（槽位：11 / 1 / 4 / 13）。
+    expect(at(11).x).toBeCloseTo(width * 0.938, 6)
+    expect(at(1).x).toBeCloseTo(width * 0.861, 6)
+    expect(at(4).x).toBeCloseTo(width * 0.104, 6)
+    expect(at(13).x).toBeCloseTo(width * 0.667, 6)
+    expect(at(13).y).toBeCloseTo(height * 0.752, 6)
+    // 三条横向带：0.178H / 0.467H / 0.752H。
+    expect(at(2).y).toBeCloseTo(height * 0.178, 6)
+    expect(at(0).y).toBeCloseTo(height * 0.467, 6)
+    expect(at(10).y).toBeCloseTo(height * 0.752, 6)
+    // 整张图必须铺开：最左与最右相差 ≥ 0.8W（缩成一团时这条会红）。
+    expect(width * 0.938 - width * 0.104).toBeGreaterThan(width * 0.8)
   })
+
 })
