@@ -128,7 +128,7 @@ export function createDefaultUpdateSettings(): UpdateSettings {
  * 独立 Agent 窗口上次关闭时的位置与尺寸（方案 §3.2）。
  * `placement` 为 `null` 表示还没记过：打开时用默认尺寸并由系统摆放。
  */
-export type AgentWindowPlacement = {
+export type WindowPlacement = {
   x: number
   y: number
   width: number
@@ -137,11 +137,26 @@ export type AgentWindowPlacement = {
 }
 
 export type AgentWindowSettings = {
-  placement: AgentWindowPlacement | null
+  placement: WindowPlacement | null
 }
 
 export function createDefaultAgentWindowSettings(): AgentWindowSettings {
   return { placement: null }
+}
+
+function normalizeWindowPlacement(value: unknown): WindowPlacement | null {
+  if (!value || typeof value !== 'object') return null
+  const p = value as Record<string, unknown>
+  const finite = (v: unknown): number | null =>
+    typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : null
+  const x = finite(p.x)
+  const y = finite(p.y)
+  const width = finite(p.width)
+  const height = finite(p.height)
+  if (x === null || y === null || width === null || height === null || width <= 0 || height <= 0) {
+    return null
+  }
+  return { x, y, width, height, maximized: p.maximized === true }
 }
 
 export function normalizeAgentWindowSettings(
@@ -150,20 +165,26 @@ export function normalizeAgentWindowSettings(
 ): AgentWindowSettings {
   if (!value || typeof value !== 'object') return defaults
   const candidate = value as { placement?: unknown }
-  const placement = candidate.placement
   // 始终以 defaults 回填其余字段：新增第二个字段后，一次位置保存不能把新字段抹回默认值。
-  if (!placement || typeof placement !== 'object') return { ...defaults, placement: null }
-  const p = placement as Record<string, unknown>
-  const finite = (v: unknown): number | null =>
-    typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : null
-  const x = finite(p.x)
-  const y = finite(p.y)
-  const width = finite(p.width)
-  const height = finite(p.height)
-  if (x === null || y === null || width === null || height === null || width <= 0 || height <= 0) {
-    return { ...defaults, placement: null }
-  }
-  return { ...defaults, placement: { x, y, width, height, maximized: p.maximized === true } }
+  return { ...defaults, placement: normalizeWindowPlacement(candidate.placement) }
+}
+
+/** 主窗上次关闭时的位置与尺寸（与独立 Agent 窗口同一套形状与夹取逻辑）。 */
+export type MainWindowSettings = {
+  placement: WindowPlacement | null
+}
+
+export function createDefaultMainWindowSettings(): MainWindowSettings {
+  return { placement: null }
+}
+
+export function normalizeMainWindowSettings(
+  value: unknown,
+  defaults: MainWindowSettings = createDefaultMainWindowSettings()
+): MainWindowSettings {
+  if (!value || typeof value !== 'object') return defaults
+  const candidate = value as { placement?: unknown }
+  return { ...defaults, placement: normalizeWindowPlacement(candidate.placement) }
 }
 
 export type AppSettings = {
@@ -190,6 +211,7 @@ export type AppSettings = {
   webSearch: PlatformWebSearchSettings
   updates: UpdateSettings
   agentWindow: AgentWindowSettings
+  mainWindow: MainWindowSettings
 }
 
 export type AppSettingsPatch = Partial<Record<keyof AppSettings, unknown>>
@@ -255,7 +277,8 @@ export function createDefaultAppSettings(): AppSettings {
     observability: createDefaultAgentObservabilitySettings(),
     webSearch: createDefaultWebSearchSettings(),
     updates: createDefaultUpdateSettings(),
-    agentWindow: createDefaultAgentWindowSettings()
+    agentWindow: createDefaultAgentWindowSettings(),
+    mainWindow: createDefaultMainWindowSettings()
   }
 }
 
@@ -363,7 +386,8 @@ export function normalizeAppSettings(
     observability: normalizeAgentObservabilitySettings(candidate.observability, defaults.observability),
     webSearch: normalizeWebSearchSettings(candidate.webSearch, defaults.webSearch),
     updates: normalizeUpdateSettings(candidate.updates, defaults.updates),
-    agentWindow: normalizeAgentWindowSettings(candidate.agentWindow, defaults.agentWindow)
+    agentWindow: normalizeAgentWindowSettings(candidate.agentWindow, defaults.agentWindow),
+    mainWindow: normalizeMainWindowSettings(candidate.mainWindow, defaults.mainWindow)
   }
 }
 

@@ -199,6 +199,13 @@ export type MainWindowOptions = {
    * 组合根注入守卫（日志 + 去重 + 上限）；不传时退回直接 `shell.openExternal`（测试/独立使用）。
    */
   openExternal?: (url: string) => void
+  /** 上次关闭时的位置尺寸（缺省 1280×820 居中由系统摆放）。 */
+  bounds?: Readonly<{ x?: number; y?: number; width: number; height: number }>
+  /** 该屏允许的最小尺寸（缺省 960×600）。 */
+  minWidth?: number
+  minHeight?: number
+  /** 上次关闭时是最大化：显示前还原。 */
+  maximized?: boolean
 }
 
 /** 缺省深色来源：`nativeTheme.shouldUseDarkColors`（与 `readWorkspaceContextTheme` 的 system 分支同源）。 */
@@ -219,10 +226,12 @@ export async function createMainWindow(options: MainWindowOptions = {}): Promise
   })
 
   const mainWindow = new BrowserWindow({
-    width: 1280,
-    height: 820,
-    minWidth: DEFAULT_MIN_WINDOW_WIDTH,
-    minHeight: DEFAULT_MIN_WINDOW_HEIGHT,
+    width: Math.round(options.bounds?.width ?? 1280),
+    height: Math.round(options.bounds?.height ?? 820),
+    minWidth: options.minWidth ?? DEFAULT_MIN_WINDOW_WIDTH,
+    minHeight: options.minHeight ?? DEFAULT_MIN_WINDOW_HEIGHT,
+    ...(options.bounds?.x === undefined ? {} : { x: Math.round(options.bounds.x) }),
+    ...(options.bounds?.y === undefined ? {} : { y: Math.round(options.bounds.y) }),
     show: false,
     title: APP_DISPLAY_NAME,
     autoHideMenuBar: true,
@@ -239,6 +248,7 @@ export async function createMainWindow(options: MainWindowOptions = {}): Promise
   markBoot('window-created')
 
   await mainWindow.loadURL('about:blank')
+  if (options.maximized === true) mainWindow.maximize()
   mainWindow.show()
   markBoot('window-shown')
 

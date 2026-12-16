@@ -52,7 +52,8 @@ describe('app settings', () => {
       observability: createDefaultAppSettings().observability,
       webSearch: createDefaultAppSettings().webSearch,
       updates: createDefaultAppSettings().updates,
-      agentWindow: createDefaultAppSettings().agentWindow
+      agentWindow: createDefaultAppSettings().agentWindow,
+      mainWindow: createDefaultAppSettings().mainWindow
     })
   })
 
@@ -146,7 +147,8 @@ describe('app settings', () => {
       observability: createDefaultAppSettings().observability,
       webSearch: createDefaultAppSettings().webSearch,
       updates: createDefaultAppSettings().updates,
-      agentWindow: createDefaultAppSettings().agentWindow
+      agentWindow: createDefaultAppSettings().agentWindow,
+      mainWindow: createDefaultAppSettings().mainWindow
     })
 
     expect(
@@ -292,7 +294,8 @@ describe('app settings', () => {
       observability: createDefaultAppSettings().observability,
       webSearch: createDefaultAppSettings().webSearch,
       updates: createDefaultAppSettings().updates,
-      agentWindow: createDefaultAppSettings().agentWindow
+      agentWindow: createDefaultAppSettings().agentWindow,
+      mainWindow: createDefaultAppSettings().mainWindow
     })
 
     await expect(store.update({ themeMode: 'light' })).resolves.toEqual({
@@ -321,7 +324,8 @@ describe('app settings', () => {
       observability: createDefaultAppSettings().observability,
       webSearch: createDefaultAppSettings().webSearch,
       updates: createDefaultAppSettings().updates,
-      agentWindow: createDefaultAppSettings().agentWindow
+      agentWindow: createDefaultAppSettings().agentWindow,
+      mainWindow: createDefaultAppSettings().mainWindow
     })
     // 落盘只写「这次真正改的顶层字段」：旧文件里没被点到的字段保持原文，连类型不认识的
     // 字段一起留着。读时归一（上面那些 `get()` 的期望）只发生在内存里。

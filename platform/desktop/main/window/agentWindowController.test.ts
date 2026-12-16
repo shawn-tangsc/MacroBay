@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { createAgentWindowController, type AgentWindowContentsLike, type AgentWindowLike, type AgentWindowProcessState } from './agentWindowController'
-import type { AgentWindowPlacement } from '../../../settings/schema/appSettings'
+import type { WindowPlacement } from '../../../settings/schema/appSettings'
 import type { AgentWindowWorkArea } from './agentWindowState'
 
 type FakeWindow = AgentWindowLike & {
@@ -65,8 +65,8 @@ function setup(overrides: {
   restart?: () => Promise<AgentWindowProcessState>
   load?: (url: string) => Promise<void>
   modelReady?: boolean
-  loadPlacement?: AgentWindowPlacement | null
-  savePlacement?: (placement: AgentWindowPlacement) => void
+  loadPlacement?: WindowPlacement | null
+  savePlacement?: (placement: WindowPlacement) => void
   workAreas?: { workAreas: readonly AgentWindowWorkArea[]; primary: AgentWindowWorkArea }
 } = {}) {
   const windows: FakeWindow[] = []

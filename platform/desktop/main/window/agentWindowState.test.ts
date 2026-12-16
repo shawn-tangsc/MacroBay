@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { resolveAgentWindowPlacement } from './agentWindowState'
+import { MAIN_WINDOW_PROFILE, resolveAgentWindowPlacement, resolveWindowPlacement } from './agentWindowState'
 
 const primary = { x: 0, y: 0, width: 1440, height: 900 }
 
@@ -91,5 +91,26 @@ describe('独立 Agent 窗口的位置尺寸恢复', () => {
     const resolvedSaved = resolveAgentWindowPlacement(saved, [tiny], tiny)
     expect(resolvedSaved.bounds).toEqual({ x: 10, y: 20, width: 700, height: 500 })
     expect({ minWidth: resolvedSaved.minWidth, minHeight: resolvedSaved.minHeight }).toEqual({ minWidth: 700, minHeight: 500 })
+  })
+})
+
+describe('主窗位置尺寸恢复（与独立窗口共用同一套夹取逻辑）', () => {
+  it('默认 1280×820 在主屏居中；最小尺寸 960×600', () => {
+    expect(resolveWindowPlacement(null, [primary], primary, MAIN_WINDOW_PROFILE)).toEqual({
+      bounds: { x: 80, y: 40, width: 1280, height: 820 },
+      maximized: false,
+      minWidth: 960,
+      minHeight: 600
+    })
+  })
+
+  it('主窗越界后夹回工作区并保留最大化状态', () => {
+    const saved = { x: 1300, y: 800, width: 1400, height: 900, maximized: true }
+    expect(resolveWindowPlacement(saved, [primary], primary, MAIN_WINDOW_PROFILE)).toEqual({
+      bounds: { x: 40, y: 0, width: 1400, height: 900 },
+      maximized: true,
+      minWidth: 960,
+      minHeight: 600
+    })
   })
 })

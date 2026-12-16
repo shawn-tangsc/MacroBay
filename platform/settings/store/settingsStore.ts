@@ -8,6 +8,7 @@ import {
   isThemeMode,
   normalizeAgentWindowSettings,
   normalizeAgentSettings,
+  normalizeMainWindowSettings,
   normalizeAssistantPlatformSettings,
   normalizeModelDefaultsSettings,
   normalizeChatSettings,
@@ -125,7 +126,11 @@ export function updateAppSettings(
     agentWindow:
       patch.agentWindow === undefined
         ? current.agentWindow
-        : normalizeAgentWindowSettings(patch.agentWindow, current.agentWindow)
+        : normalizeAgentWindowSettings(patch.agentWindow, current.agentWindow),
+    mainWindow:
+      patch.mainWindow === undefined
+        ? current.mainWindow
+        : normalizeMainWindowSettings(patch.mainWindow, current.mainWindow)
   }
 }
 

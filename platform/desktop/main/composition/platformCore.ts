@@ -11,9 +11,9 @@ import { createStartupQuietWindow } from '../../../jobs/runtime/startupQuietWind
 import { startWorkResultFallback } from './dshWorkFallback'
 import { migrateLegacyDshUserData } from './dshUserDataMigration'
 import { startMainEventLoopProbe } from '../mainEventLoopLag'
-import type { AgentWindowPlacement, AppLanguage } from '../../../settings/schema/appSettings'
+import type { WindowPlacement, AppLanguage } from '../../../settings/schema/appSettings'
 import type { SettingsStore } from '../../../settings/store/settingsStore'
-import type { AgentWindowWorkArea } from '../window/agentWindowState'
+import { MAIN_WINDOW_PROFILE, resolveWindowPlacement, type AgentWindowWorkArea } from '../window/agentWindowState'
 
 let platformLogRef: AppLog | null = null
 let openExternalRef: { open: (url: string, source?: string) => Promise<void> } | null = null
@@ -37,17 +37,24 @@ export async function currentPlatformLanguage(): Promise<AppLanguage> {
 }
 
 /** 读独立 Agent 窗口上次保存的位置尺寸（还没存过返回 null）。 */
-export async function loadAgentWindowPlacement(): Promise<AgentWindowPlacement | null> {
+export async function loadAgentWindowPlacement(): Promise<WindowPlacement | null> {
   if (settingsStoreRef === null) return null
   const settings = await settingsStoreRef.readStartup()
   return settings.agentWindow.placement
+}
+
+/** 读主窗上次保存的位置尺寸（还没存过返回 null）。 */
+export async function loadMainWindowPlacement(): Promise<WindowPlacement | null> {
+  if (settingsStoreRef === null) return null
+  const settings = await settingsStoreRef.readStartup()
+  return settings.mainWindow.placement
 }
 
 /**
  * 写独立 Agent 窗口的位置尺寸：失败只记日志，不影响窗口本身。
  * 故意不调 notifyCommitted：位置不是设置语义变化，不该触发主题/代理等宿主同步。
  */
-export function saveAgentWindowPlacement(placement: AgentWindowPlacement): void {
+export function saveAgentWindowPlacement(placement: WindowPlacement): void {
   if (settingsStoreRef === null) return
   void settingsStoreRef.update({ agentWindow: { placement } }).catch((error) => {
     try {
@@ -60,8 +67,22 @@ export function saveAgentWindowPlacement(placement: AgentWindowPlacement): void 
   })
 }
 
+/** 写主窗的位置尺寸：与独立窗口同一口径（失败只记日志、故意不 notify）。 */
+export function saveMainWindowPlacement(placement: WindowPlacement): void {
+  if (settingsStoreRef === null) return
+  void settingsStoreRef.update({ mainWindow: { placement } }).catch((error) => {
+    try {
+      getPlatformLog().log('warn', 'main-window.placement-save-failed', {
+        reason: error instanceof Error ? error.message : String(error)
+      })
+    } catch {
+      /* 日志口不可用也不影响窗口 */
+    }
+  })
+}
+
 /** 当前所有显示器的工作区与主屏工作区（恢复位置时做越界夹取）。 */
-export function readAgentWindowWorkAreas(): { workAreas: AgentWindowWorkArea[]; primary: AgentWindowWorkArea } {
+export function readWindowWorkAreas(): { workAreas: AgentWindowWorkArea[]; primary: AgentWindowWorkArea } {
   return {
     workAreas: screen.getAllDisplays().map((display) => display.workArea),
     primary: screen.getPrimaryDisplay().workArea
@@ -206,7 +227,19 @@ const stopWorkResultFallback = startWorkResultFallback({ userDataPath, log: (eve
 
 /** 主窗持有者：建窗、窗口事件、两个取窗口函数（加载/挂载时机由它自己掌握）。 */
 const mainWindowHost = createMainWindowHost({
-  createWindow: () => createMainWindow({ openExternal: (url) => { void openExternal.open(url, 'main-window') } }),
+  createWindow: async () => {
+    const saved = await loadMainWindowPlacement()
+    const areas = readWindowWorkAreas()
+    const placement = resolveWindowPlacement(saved, areas.workAreas, areas.primary, MAIN_WINDOW_PROFILE)
+    return await createMainWindow({
+      openExternal: (url) => { void openExternal.open(url, 'main-window') },
+      bounds: placement.bounds,
+      minWidth: placement.minWidth,
+      minHeight: placement.minHeight,
+      maximized: placement.maximized
+    })
+  },
+  savePlacement: saveMainWindowPlacement,
   loadRenderer: (window) => loadMainWindowRenderer(window),
   logRendererEvent: (event) => rendererProcessLog.write(event),
   getWorkspace: () => getPanelWorkspaceForDisposal()

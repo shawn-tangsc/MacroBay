@@ -7,7 +7,7 @@
  * 应用退出才 dispose 窗口，子进程退出归 composition。
  */
 
-import type { AgentWindowPlacement } from '../../../settings/schema/appSettings'
+import type { WindowPlacement } from '../../../settings/schema/appSettings'
 import {
   AGENT_WINDOW_MIN_HEIGHT,
   AGENT_WINDOW_MIN_WIDTH,
@@ -68,9 +68,9 @@ export type AgentWindowControllerDeps = Readonly<{
   clearLoopbackCookies?: (contents: AgentWindowContentsLike) => Promise<number>
   decorate?: (contents: AgentWindowContentsLike) => void
   /** 上次关闭时的位置尺寸（读不到按没存过处理）。 */
-  loadPlacement?: () => AgentWindowPlacement | null | Promise<AgentWindowPlacement | null>
+  loadPlacement?: () => WindowPlacement | null | Promise<WindowPlacement | null>
   /** 位置尺寸变化去抖后写回；缺省不记忆。 */
-  savePlacement?: (placement: AgentWindowPlacement) => void
+  savePlacement?: (placement: WindowPlacement) => void
   /** 当前所有屏的工作区与主屏（来自 electron screen）；缺省时不做越界夹取。 */
   workAreas?: () => { workAreas: readonly AgentWindowWorkArea[]; primary: AgentWindowWorkArea }
   log?: (event: string, fields?: Record<string, unknown>) => void
@@ -115,7 +115,7 @@ export function createAgentWindowController(deps: AgentWindowControllerDeps): Ag
     }
   }
 
-  const samplePlacement = (win: AgentWindowLike): AgentWindowPlacement | null => {
+  const samplePlacement = (win: AgentWindowLike): WindowPlacement | null => {
     try {
       const maximized = win.isMaximized?.() === true
       const bounds = (maximized ? win.getNormalBounds?.() : undefined) ?? win.getBounds?.()
@@ -161,7 +161,7 @@ export function createAgentWindowController(deps: AgentWindowControllerDeps): Ag
     minWidth: number
     minHeight: number
   }> => {
-    let saved: AgentWindowPlacement | null = null
+    let saved: WindowPlacement | null = null
     try {
       saved = (await deps.loadPlacement?.()) ?? null
     } catch {

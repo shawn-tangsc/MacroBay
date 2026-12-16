@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   createDefaultAppSettings,
   normalizeAgentWindowSettings,
+  normalizeMainWindowSettings,
   fallbackTimeZone,
   isTimeZoneSetting,
   normalizeAppSettings,
@@ -89,6 +90,18 @@ describe('agent window placement settings', () => {
     ).toMatchObject({ futureField: { keep: true } })
     expect(normalizeAgentWindowSettings({ placement: 'broken' }, current)).toMatchObject({
       futureField: { keep: true },
+      placement: null
+    })
+  })
+})
+
+describe('main window placement settings', () => {
+  it('defaults to no saved placement and keeps a valid one', () => {
+    expect(createDefaultAppSettings().mainWindow).toEqual({ placement: null })
+    expect(
+      normalizeMainWindowSettings({ placement: { x: 1.2, y: 2.8, width: 1280, height: 820, maximized: false } })
+    ).toEqual({ placement: { x: 1, y: 3, width: 1280, height: 820, maximized: false } })
+    expect(normalizeMainWindowSettings({ placement: { x: 0, y: 0, width: -1, height: 820 } })).toEqual({
       placement: null
     })
   })
