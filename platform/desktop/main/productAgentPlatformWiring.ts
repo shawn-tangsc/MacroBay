@@ -1,10 +1,5 @@
 import type { AgentPlatformServices } from '../../ai/agent-platform/services/agentServices'
-import type { AgentStoreState } from '../../ai/agent-platform/store/agentStore'
 import type { AgentEntity, UpdateAgentDto } from '../../ai/agent-platform/schemas/agentSchemas'
-import type {
-  ProductAgentToolInvokeInput,
-  ProductAgentToolInvokeResult
-} from '../../ai/product-tools/productAgentToolSchemas'
 import type { AskOtherResult } from '@platform/ai/agent/frameworks/dsh/askBotCrossAsk'
 import { platformAskBotHandle } from './mcp/tools/askBotPlatformTool'
 import type { WebSearchFetchUrlsRequest, WebSearchResponse, WebSearchSearchKeywordsRequest } from '../../ai/web-search/contracts/webSearchContracts'
@@ -24,7 +19,6 @@ import type { WebSearchService } from '../../ai/web-search/runtime/WebSearchServ
  * 抽出来只搬家，一个字段、一个行为都没有变。
  */
 export type ProductAgentPlatformDeps = {
-  getAgentState?: () => Promise<AgentStoreState>
   deleteAgentSessions?: (sessionIds: string[]) => Promise<unknown>
   updateAgent?: (agentId: string, patch: UpdateAgentDto) => Promise<AgentEntity>
   isWebSearchProviderReady?: () => Promise<boolean>
@@ -38,11 +32,6 @@ export type ProductAgentPlatformDeps = {
    * 与 `searchWeb` 同一条通道、同一份开关与授权；只读，不写设置。
    */
   fetchUrls?: (request: WebSearchFetchUrlsRequest) => Promise<Pick<WebSearchResponse, 'results'>>
-  invokeProductAgentTool?: (
-    state: AgentStoreState,
-    input: ProductAgentToolInvokeInput
-  ) => Promise<ProductAgentToolInvokeResult>
-  invokeProductIpc?: (productId: string, method: string, payload?: unknown) => Promise<unknown>
   /**
    * 产品侧「喊另一只角色干一件事」的唯一入口（用户 2026-12-11）：与 `ask_bot` **同一个实例**、
    * 同一份配额与防环，不新开一套协议。返回形状与工作流里的 `askOther` 一致（`AskOtherResult`），
@@ -60,13 +49,8 @@ export type ProductAgentPlatformDeps = {
 
 /** 绑定这段契约需要的东西：只列**被用到的方法**，不把整个服务的接口搬过来。 */
 export type ProductAgentPlatformSource = {
-  agentStore: { getState: () => Promise<AgentStoreState> }
   agentServices: AgentPlatformServices
   webSearchService: WebSearchService
-  productAgentToolRuntimeService: {
-    invokeTool: (state: AgentStoreState, input: ProductAgentToolInvokeInput) => Promise<ProductAgentToolInvokeResult>
-  }
-  productIpcRegistry: { invoke: (productId: string, method: string, payload?: unknown) => Promise<unknown> }
   isAgentWebSearchProviderReady: () => Promise<boolean>
 }
 
@@ -77,17 +61,14 @@ export type ProductAgentPlatformSource = {
  * 这一层再判一次就会有两处判据。
  */
 export function composeProductAgentPlatformDeps(source: ProductAgentPlatformSource): ProductAgentPlatformDeps {
-  const { agentStore, agentServices, webSearchService } = source
+  const { agentServices, webSearchService } = source
 
   return {
-    getAgentState: () => agentStore.getState(),
     deleteAgentSessions: (sessionIds) => agentServices.sessions.deleteByIds(sessionIds),
     updateAgent: (agentId, patch) => agentServices.agents.update(agentId, patch),
     isWebSearchProviderReady: source.isAgentWebSearchProviderReady,
     searchWeb: (request) => webSearchService.searchKeywords(request),
     fetchUrls: (request) => webSearchService.fetchUrls(request),
-    invokeProductAgentTool: (state, input) => source.productAgentToolRuntimeService.invokeTool(state, input),
-    invokeProductIpc: (productId, method, payload) => source.productIpcRegistry.invoke(productId, method, payload),
     askOtherBot: async (goal) => {
       const handle = platformAskBotHandle()
       // 工具还没被创建时**不静默**：给具名失败，让产品知道「这台还没起来」，而不是以为发成功了。

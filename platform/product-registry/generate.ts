@@ -261,12 +261,7 @@ import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegist
 import type { JobRuntime } from '@platform/jobs'
 import type { EventBusRuntime } from '@platform/message-bus'
 import type { ProviderState } from '@platform/ai/providers/modelProviderTypes'
-import type { AgentStoreState } from '@platform/ai/agent-platform/store/agentStore'
 import type { AgentEntity, UpdateAgentDto } from '@platform/ai/agent-platform/schemas/agentSchemas'
-import type {
-  ProductAgentToolInvokeInput,
-  ProductAgentToolInvokeResult
-} from '@platform/ai/product-tools/productAgentToolSchemas'
 import type { ProductAgentToolHandlerRegistration } from '@platform/ai/product-tools/productAgentToolBootstrapContracts'
 import type { ProductCacheRegistrar } from '@platform/storage/cache-governance/productCacheRegistrar'
 import { runProductRegistration } from '@platform/product-registry/productRegistrationFailure'
@@ -297,7 +292,6 @@ export type ProductServiceDependencies = {
   registerProductAgentToolHandler: (registration: ProductAgentToolHandlerRegistration) => void
   registerProductCache: ProductCacheRegistrar
   registerProductDisposer: ProductServiceDisposerRegistrar
-  getAgentState?: () => Promise<AgentStoreState>
   deleteAgentSessions?: (sessionIds: string[]) => Promise<unknown>
   updateAgent?: (agentId: string, patch: UpdateAgentDto) => Promise<AgentEntity>
   isWebSearchProviderReady?: () => Promise<boolean>
@@ -305,11 +299,6 @@ export type ProductServiceDependencies = {
   searchWeb?: (request: import('@platform/ai/web-search').WebSearchSearchKeywordsRequest) => Promise<Pick<import('@platform/ai/web-search').WebSearchResponse, 'results'>>
   /** 只读正文抓取：摘要没有值时的第二跳，与 searchWeb 同一条通道（2026-12-14）。 */
   fetchUrls?: (request: import('@platform/ai/web-search').WebSearchFetchUrlsRequest) => Promise<Pick<import('@platform/ai/web-search').WebSearchResponse, 'results'>>
-  invokeProductAgentTool?: (
-    state: AgentStoreState,
-    input: ProductAgentToolInvokeInput
-  ) => Promise<ProductAgentToolInvokeResult>
-  invokeProductIpc?: (productId: string, method: string, payload?: unknown) => Promise<unknown>
 }
 
 export async function registerProductServices(deps: ProductServiceDependencies): Promise<void> {
