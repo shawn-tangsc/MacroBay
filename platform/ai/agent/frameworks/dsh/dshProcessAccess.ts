@@ -24,7 +24,7 @@ import { createDshInvocationPort, type DshInvocationPort } from './dshInvocation
 export type DshProcessAccess = Readonly<{
   /** 幂等：ready 直接返回、起中返回同一个 promise。 */
   start: () => Promise<DshProcessState>
-  /** `bypass-embed/dsh-home`；用来按名字在 `bot/state.json` 里兜底解析 bot。 */
+  /** `<userData>/agents/dsh/dsh-home`；用来按名字在 `bot/state.json` 里兜底解析 bot。 */
   dshHome?: string
   fetchImpl: typeof fetch
 }>
@@ -62,7 +62,7 @@ export async function ensureDshReady(): Promise<string | undefined> {
 /**
  * 角色键 → 真实 bot id。ds-bot 里 **bot id 就是会话 id**（`session-...`），角色键不是 id。
  *
- * 先查 `bypass-embed/dsbot-roster.json` 的映射，查不到再按名片名在 `dsh-home/bot/state.json` 里找。
+ * 先查 `agents/dsh/dsbot-roster.json` 的映射，查不到再按名片名在 `dsh-home/bot/state.json` 里找。
  * 两处都没有就返回 undefined，调用方落 `dsh-bot-id-unresolved`（不许拿角色键当 id 发请求）。
  */
 /**

@@ -102,7 +102,7 @@ export function readBotsForRoster(dshHome: string): Array<{
  * 2026-12-05：接线漏传 existingBots，Chief 的改名/人设/头像/清预设全部静默跳过。
  */
 /**
- * 频道工作目录的位置守卫：必须在 `<userData>/bypass-embed`（root）之下，
+ * 频道工作目录的位置守卫：必须在 `<userData>/agents/dsh`（root）之下，
  * 且**不许**落在 dsh-home 或用户主目录里——ds-bot 的 folders.js 会拒绝「在数据根里」的目录，
  * 写错位置同样会静默失败（2026-12-05 就是这种失败方式）。
  */

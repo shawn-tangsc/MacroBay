@@ -9,6 +9,7 @@ import { createAppLog, type AppLog } from '../../../observability/logging/appLog
 import { createGuardedOpenExternal } from '../openExternalGuard'
 import { createStartupQuietWindow } from '../../../jobs/runtime/startupQuietWindow'
 import { startWorkResultFallback } from './dshWorkFallback'
+import { migrateLegacyDshUserData } from './dshUserDataMigration'
 import { startMainEventLoopProbe } from '../mainEventLoopLag'
 
 let platformLogRef: AppLog | null = null
@@ -65,6 +66,22 @@ const appLog = createAppLog({
   redact: (text) => redactText(text).text
 })
 platformLogRef = appLog
+// N2：DSH 用户数据目录迁移必须早于任何读取 DSH 根的装配（下面 startWorkResultFallback 默认开启）。
+// 失败只记具名错误、不抛：旧目录原样保留，回退版本即可继续用；新目录不会被半截数据占住。
+const dshUserDataMigration = migrateLegacyDshUserData({ userDataPath })
+if (dshUserDataMigration.status === 'migrated') {
+  appLog.log('info', 'dsh.data-dir-migrated', {
+    from: dshUserDataMigration.from,
+    to: dshUserDataMigration.to,
+    keptOld: true
+  })
+} else if (dshUserDataMigration.status === 'failed') {
+  appLog.log('error', 'dsh.data-dir-migration-failed', {
+    from: dshUserDataMigration.from,
+    to: dshUserDataMigration.to,
+    reason: dshUserDataMigration.reason
+  })
+}
 /**
  * 事件循环迟滞探针（只读诊断）：每 200ms 量一次实际漂移，>50ms 才写一行 `main.event-loop-lag {lagMs}`。
  * 把「日志空窗 = 有同步长任务」的推断变成可指认的数字；正常零噪音。`MACROBAY_EVENT_LOOP_PROBE=0` 可关。

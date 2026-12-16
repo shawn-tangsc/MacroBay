@@ -87,7 +87,7 @@ export function resolveDshConfig(input: {
   env?: Readonly<Record<string, string | undefined>>
 }): DshConfig {
   const env = input.env ?? process.env
-  const root = join(input.userDataDir, 'bypass-embed')
+  const root = join(input.userDataDir, 'agents', 'dsh')
   return {
     launch: resolveLaunch({ ...input, platform: input.platform ?? process.platform }, env),
     root,

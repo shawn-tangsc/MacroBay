@@ -121,7 +121,7 @@ describe('目录：写进它自己的 profile 覆盖层', () => {
  * 命令行是 `cli.js … --profile web`，且它打开着我们私有根下的文件。
  */
 describe('残留进程：两条都命中才算我们的', () => {
-  const root = '/Users/x/Library/Application Support/MacroBay/bypass-embed'
+  const root = '/Users/x/Library/Application Support/MacroBay/agents/dsh'
   const base = {
     pid: 1,
     command: '/Applications/DSH/MacOS/DSH --expose-internals /x/cli.js --profile web --host 127.0.0.1 --port 0',

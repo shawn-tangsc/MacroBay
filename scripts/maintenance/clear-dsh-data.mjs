@@ -9,7 +9,7 @@
  * 三条纪律（Chief 2026-12-04）：
  *   1. **它没在跑才动**：先扫进程，有任何进程打开着这个目录就拒绝执行（`--force` 也不行，
  *      要清就先退出观潮 / 关掉那一页）。
- *   2. **不直接删**：整份 `bypass-embed` 改名成 `bypass-embed.bak-<时间戳>` 放着，随时能改回来。
+ *   2. **不直接删**：整份 `agents/dsh` 改名成 `agents/dsh.bak-<时间戳>` 放着，随时能改回来。
  *   3. **不动 `~/.dsh`**：那是用户自己的桌面端数据，和旁路无关。
  *
  * 用法：
@@ -23,7 +23,7 @@ import { join } from 'node:path'
 const YES = process.argv.includes('--yes')
 const userData = process.env.MACROBAY_USER_DATA
   ?? join(process.env.HOME ?? '', 'Library', 'Application Support', 'MacroBay')
-const root = join(userData, 'bypass-embed')
+const root = join(userData, 'agents', 'dsh')
 
 const step = (line) => console.log(`clear-dsh-data: ${line}`)
 
@@ -81,4 +81,4 @@ if (!YES) {
 renameSync(root, backup)
 step('已改名备份（没有删除任何东西）')
 step(`恢复办法：mv "${backup}" "${root}"`)
-step('下次启动它会在 <userData>/bypass-embed/workspace/ 下重建工作区，名字由预置逻辑写成 macrobay-workspace。')
+step('下次启动它会在 <userData>/agents/dsh/workspace/ 下重建工作区，名字由预置逻辑写成 macrobay-workspace。')

@@ -46,7 +46,7 @@ export function startWorkResultFallback(input: {
     return () => undefined
   }
 
-  const root = join(input.userDataPath, 'bypass-embed')
+  const root = join(input.userDataPath, 'agents', 'dsh')
   const databasePath = join(root, 'dsh-home', 'bot', 'coordination.sqlite')
   const ledgerPath = join(root, LEDGER_FILE)
   const ledger = readLedger(ledgerPath)

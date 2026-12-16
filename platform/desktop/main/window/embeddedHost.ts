@@ -113,7 +113,7 @@ export function sanitizeUrlForLog(url: string): string {
 }
 
 /** 内嵌视图的会话分区名（内存态；不带 `persist:` 前缀）。 */
-export const DSH_PARTITION = 'bypass-embed'
+export const DSH_PARTITION = 'agent-dsh'
 
 /**
  * 只清回环地址那批 cookie：它们是**我们自己每次启动新发**的会话票据，删掉不影响任何站点登录态。
@@ -151,7 +151,7 @@ export function createDshHost(input: {
   createView?: () => WebContentsView
   /**
    * 取证目录（白屏排查用）：给了就把视图自捕获的 PNG 写到 `<dir>/last-view.png`（覆盖写）。
-   * 生产传 `<userData>/bypass-embed`。不传就不截图。
+   * 生产传 `<userData>/agents/dsh`。不传就不截图。
    */
   captureDir?: string
   /**

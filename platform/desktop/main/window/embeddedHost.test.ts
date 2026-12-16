@@ -342,7 +342,7 @@ describe('白屏真因：cookie 叠加到 431（2026-12-07）', () => {
   it('b 视图必须用独立内存分区（不是 default session，也不带 persist:）', () => {
     const source = readFileSync(join(__dirname, 'embeddedHost.ts'), 'utf8')
     expect(source).toContain("partition: DSH_PARTITION")
-    expect(source).toContain("DSH_PARTITION = 'bypass-embed'")
+    expect(source).toContain("DSH_PARTITION = 'agent-dsh'")
     expect(source).not.toContain("partition: 'persist:")
   })
 
