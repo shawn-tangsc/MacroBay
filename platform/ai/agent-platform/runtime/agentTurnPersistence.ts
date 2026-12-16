@@ -14,12 +14,25 @@ export { pendingOwnerFields } from '../schemas/pendingTurnOwnership'
 export type { PendingTurnOwnership } from '../schemas/pendingTurnOwnership'
 import { buildAgentSessionAutoTitle, shouldAutoRenameAgentSession } from './agentSessionAutoTitle'
 import type { AgentChatContextReference, AgentChatRuntimeResult } from './agentChatRuntime'
-import type { AgentSessionNamingResult } from './naming'
 import { createRuntimeTextDataFromDescriptor, runtimeStatusText } from './runtimeText'
 
 type AgentTurnPersistenceIo = {
   getAgentState: () => Promise<AgentStoreState>
   saveAgentState: (state: AgentStoreState, options?: { mergeSessionId?: string }) => Promise<void>
+}
+
+export type AgentSessionNamingResult = {
+  renamed: boolean
+  title?: string
+  reason?:
+    | 'disabled'
+    | 'manual-name'
+    | 'missing-model'
+    | 'empty-title'
+    | 'locked'
+    | 'already-named'
+    | 'unchanged'
+    | 'error'
 }
 
 export type AgentSessionAiNamingHook = (input: {
