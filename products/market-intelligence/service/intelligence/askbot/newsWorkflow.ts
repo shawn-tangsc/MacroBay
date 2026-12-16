@@ -1,4 +1,4 @@
-import type { AskBotWorkflow, AskBotWorkflowContext } from '@platform/ai/agent/frameworks/dsh/dshAskBot'
+import type { AskBotWorkflow, AskBotWorkflowContext } from '@platform/ai/agent/capabilities/askBot'
 
 /**
  * 一条新闻的「四跳」工作流（Chief 2026-12-11 定）。

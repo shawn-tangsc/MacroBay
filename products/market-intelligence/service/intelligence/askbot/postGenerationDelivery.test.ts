@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
-import type { GroupTaskFinish, GroupTaskRun } from '@platform/ai/agent/frameworks/dsh/dshGroupTaskRuntime'
+import type { GroupTaskFinish, GroupTaskRun } from '@platform/ai/agent/capabilities/groupTask'
 import { forgetPostDeliveryOnceForTest, markPostNotified, markPostPublished, wasPostNotifiedOf } from '@platform/channels/channelPostDeliveryOnce'
 
 import { pushFinishOnce } from './postGenerationDelivery'

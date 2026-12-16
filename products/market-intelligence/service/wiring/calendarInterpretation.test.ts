@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { DatabaseSync } from 'node:sqlite'
 
-import type { DshInvocationPort } from '@platform/ai/agent/frameworks/dsh/dshInvocationPort'
+import type { InvocationPort } from '@platform/ai/agent/capabilities/invocation'
 
 import { wireMacroCalendarEventInterpretation } from './calendarInterpretation'
 import { createCalendarInterpretationIoStore } from '../intelligence/macro-calendar/interpretation/calendarInterpretationIoStore'
@@ -29,7 +29,7 @@ describe('日历解读：调用点换成 DSH 丑牛', () => {
     migrateMacroCalendarSchema(db as never, (sql) => db.exec(sql))
     const io = createCalendarInterpretationIoStore(db as never)
     const sent: Array<Record<string, unknown>> = []
-    const port: DshInvocationPort = {
+    const port: InvocationPort = {
       invoke: async (input) => {
         sent.push(input as unknown as Record<string, unknown>)
         return {

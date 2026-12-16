@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { DshFreshPartOutcome } from '@platform/ai/agent/frameworks/dsh/dshInvocationPort'
+import type { FreshPartOutcome } from '@platform/ai/agent/capabilities/invocation'
 import { resetAnalysisDiagnosticLog, setAnalysisDiagnosticLog } from './analysisDiagnosticLog'
 import { createDshAnalysisInvocation } from './analysisDshInvocation'
 import {
@@ -17,7 +17,7 @@ import {
  * 链中途、或另一条链在跑，一律不换。
  */
 
-type StartResult = DshFreshPartOutcome
+type StartResult = FreshPartOutcome
 
 function harness(input: {
   start?: () => Promise<StartResult>

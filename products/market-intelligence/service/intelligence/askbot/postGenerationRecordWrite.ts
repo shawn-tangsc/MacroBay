@@ -9,7 +9,7 @@
  * 最新一版、保留别人的键、更新自己的那部分，版本号取最新 +1 并在撞号时重读重试。
  * 业务字段怎么算仍归调用方（这里不判内容、不改原文）。
  */
-import type { GroupTaskRun } from '@platform/ai/agent/frameworks/dsh/dshGroupTaskRuntime'
+import type { GroupTaskRun } from '@platform/ai/agent/capabilities/groupTask'
 
 import type { WorkLogStore } from '../store/workLogStore'
 import { appendMergedVersion } from './workLogAppendNext'

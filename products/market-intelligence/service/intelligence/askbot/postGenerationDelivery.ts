@@ -6,7 +6,7 @@
  * 2. `pushFinishOnce`：按业务给的内容推一次，结果交回业务写 delivery 版本（失败不改写业务结论）。
  * 运行时不做任何业务判断，也不拼任何文案。
  */
-import type { GroupTaskFinish, GroupTaskRun } from '@platform/ai/agent/frameworks/dsh/dshGroupTaskRuntime'
+import type { GroupTaskFinish, GroupTaskRun } from '@platform/ai/agent/capabilities/groupTask'
 import { markPostNotified, wasPostPublishedOf } from '@platform/channels/channelPostDeliveryOnce'
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationSubmitContracts'
 

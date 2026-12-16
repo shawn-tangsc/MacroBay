@@ -29,7 +29,7 @@ import {
   type GroupTaskStep,
   type GroupTaskWorkflow
 } from '@platform/ai/agent/frameworks/dsh/dshGroupTaskRuntime'
-import type { PostGenerationRunner } from '@platform/ai/agent/frameworks/dsh/dshPostGenerationRunner'
+import type { PostGenerationRunner } from '@platform/ai/agent/capabilities/postGeneration'
 
 import { WRITER_ID_BY_STYLE, allAgentRoles } from '../../../contracts/agentRoles'
 import { workLogActorOf } from '../../../contracts/workLogActors'

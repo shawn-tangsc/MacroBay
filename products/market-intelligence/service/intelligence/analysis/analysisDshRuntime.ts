@@ -1,5 +1,5 @@
 import { getDshComposition } from '@platform/desktop/main/composition/dshComposition'
-import type { DshInvocationPort } from '@platform/ai/agent/frameworks/dsh/dshInvocationPort'
+import type { InvocationPort } from '@platform/ai/agent/capabilities/invocation'
 import { resolveDshBriefRuntime } from '@platform/ai/agent/frameworks/dsh/dshProcessAccess'
 
 /**
@@ -8,7 +8,7 @@ import { resolveDshBriefRuntime } from '@platform/ai/agent/frameworks/dsh/dshPro
  * 与日报同一条取法：**先问旁路装配**（它拿着 `dshProcess` 的地址、按需拉起、角色解析），
  * 拿不到再退回平台自己的访问口。两条都没有 → undefined，调用方落具名失败，**不退回本地 agent**。
  */
-export async function resolveDshRuntimeForRole(roleKey: string): Promise<Readonly<{ port: DshInvocationPort; botId: string }> | undefined> {
+export async function resolveDshRuntimeForRole(roleKey: string): Promise<Readonly<{ port: InvocationPort; botId: string }> | undefined> {
   const composed = getDshComposition()?.resolveDshRuntime
   if (composed !== undefined) return (await composed(roleKey).catch(() => undefined)) as never
   return (await resolveDshBriefRuntime({ botRoleKey: roleKey }).catch(() => undefined)) as never

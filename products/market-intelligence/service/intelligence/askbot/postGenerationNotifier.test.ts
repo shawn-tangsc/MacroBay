@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import type { GroupTaskRun } from '@platform/ai/agent/frameworks/dsh/dshGroupTaskRuntime'
+import type { GroupTaskRun } from '@platform/ai/agent/capabilities/groupTask'
 
 import { channelPlainTextOf, POST_GENERATION_EVENT_TYPE_ID, postBodyOfStep, postGenerationNotificationOf, postGenerationNotificationOfRevision, plainPhoneText } from './postGenerationNotifier'
 

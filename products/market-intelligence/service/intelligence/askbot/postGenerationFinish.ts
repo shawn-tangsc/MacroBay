@@ -8,7 +8,7 @@
  * ```
  * 两种情况都留一行 `post-generation-reported-finished`，核对时能分清是谁判的。
  */
-import type { GroupTaskFinish, GroupTaskRun } from '@platform/ai/agent/frameworks/dsh/dshGroupTaskRuntime'
+import type { GroupTaskFinish, GroupTaskRun } from '@platform/ai/agent/capabilities/groupTask'
 import { reportedFinishOf } from '@platform/ai/agent/frameworks/dsh/dshPostGenerationFinishReports'
 
 import { businessFinishOf } from './postGenerationDelivery'

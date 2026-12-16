@@ -4,7 +4,7 @@ import type { StructuredModelTaskRequest, StructuredModelTaskResult, SafeModelIn
 import { conversationLane } from '@platform/ai/conversation-lane/conversationLane'
 
 import { buildDshAnalysisTaskMessages } from './analysisDshTaskMessage'
-import type { DshInvocationPort } from '@platform/ai/agent/frameworks/dsh/dshInvocationPort'
+import type { InvocationPort } from '@platform/ai/agent/capabilities/invocation'
 import { claimFreshPartForNewsRun } from '@platform/ai/agent/frameworks/dsh/dshNewsRunContext'
 import { analysisRunStallPolicy } from './analysisRunStaleness'
 
@@ -54,7 +54,7 @@ export type DshAnalysisInvocation = Readonly<{
   runInConversationLane: <T>(workKey: string, task: () => Promise<T>) => Promise<T>
 }>
 
-export type DshAnalysisRuntime = Readonly<{ port: DshInvocationPort; botId: string }>
+export type DshAnalysisRuntime = Readonly<{ port: InvocationPort; botId: string }>
 
 const PROVIDER_ID = 'dsh'
 

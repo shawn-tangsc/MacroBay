@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { DshInvocationOutcome } from '@platform/ai/agent/frameworks/dsh/dshInvocationOutcome'
+import type { InvocationOutcome } from '@platform/ai/agent/capabilities/invocation'
 import { createDshBriefRunner } from './dailyBriefDshRunner'
 
 /**
  * 日报生成走 DSH 卯兔（runner 层换实现，下游六块校验/存库/推送一行不改）。
  * 事实包整段作为首条消息发出；失败具名；trace 交回去写 attempts。
  */
-const invokeWith = (outcome: DshInvocationOutcome, toolCalls: readonly Readonly<{ name: string; callId: string | null }>[] = []) =>
+const invokeWith = (outcome: InvocationOutcome, toolCalls: readonly Readonly<{ name: string; callId: string | null }>[] = []) =>
   vi.fn(async () => ({ outcome, runId: 'session-1046036e', replayed: false, mode: 'queued' as const, fieldNames: ['output', 'runId', 'status'], toolCalls }))
 
 describe('DSH 日报 runner', () => {
@@ -45,7 +45,7 @@ describe('DSH 日报 runner', () => {
       [{ state: 'unavailable', code: 'dsh-unavailable' }, 'dsh-unavailable']
     ] as const
     for (const [outcome, code] of cases) {
-      const runner = createDshBriefRunner({ port: { invoke: invokeWith(outcome as DshInvocationOutcome), startFreshPart: async () => ({ state: 'not-started' as const, code: 'dsh-new-part-unsupported' as const }) }, botId: 'session-1', timeoutMs: 1_000 })
+      const runner = createDshBriefRunner({ port: { invoke: invokeWith(outcome as InvocationOutcome), startFreshPart: async () => ({ state: 'not-started' as const, code: 'dsh-new-part-unsupported' as const }) }, botId: 'session-1', timeoutMs: 1_000 })
       const result = await runner.start({ date: '2026-12-05', periodId: 'default', locale: 'zh-CN', prompt: 'p' })
       expect(result, code).toMatchObject({ stopped: true, stoppedReason: 'failed', failureCode: code, assistantText: '' })
     }

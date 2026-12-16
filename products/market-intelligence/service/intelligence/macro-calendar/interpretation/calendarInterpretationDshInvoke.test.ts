@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 
 import { describe, expect, it, vi } from 'vitest'
 
-import type { DshInvocationPort, DshInvocationResult } from '@platform/ai/agent/frameworks/dsh/dshInvocationPort'
+import type { InvocationPort, InvocationResult } from '@platform/ai/agent/capabilities/invocation'
 
 import {
   calendarInterpretationDshFailureCodes, createCalendarInterpretationDshInvoke, idempotencyKeyOf
@@ -21,16 +21,16 @@ function ioStore(): ReturnType<typeof createCalendarInterpretationIoStore> {
   return createCalendarInterpretationIoStore(new DatabaseSync(':memory:') as never)
 }
 
-function portReturning(result: DshInvocationResult): { port: DshInvocationPort; calls: Array<Record<string, unknown>> } {
+function portReturning(result: InvocationResult): { port: InvocationPort; calls: Array<Record<string, unknown>> } {
   const calls: Array<Record<string, unknown>> = []
-  const port: DshInvocationPort = {
+  const port: InvocationPort = {
     invoke: async (input) => { calls.push(input as unknown as Record<string, unknown>); return result },
     startFreshPart: async () => ({ state: 'not-started', code: 'dsh-new-part-unsupported' } as const)
   }
   return { port, calls }
 }
 
-const completed = (text: string): DshInvocationResult => ({
+const completed = (text: string): InvocationResult => ({
   outcome: { state: 'completed', runId: 'run-1', text },
   runId: 'run-1', mode: 'terminal', fieldNames: ['output'], replayed: false
 })
@@ -69,7 +69,7 @@ describe('解读调用点：DSH 丑牛', () => {
 
   it('成功：回执行先有题面（inflight）再回填 answered，按口径不留原文', async () => {
     const io = ioStore()
-    const port: DshInvocationPort = {
+    const port: InvocationPort = {
       invoke: async () => {
         // 调用进行中：题面已经在库里，状态仍是 inflight——「先落题面」不是事后补写的。
         const [row] = io.readByEventKey({ eventKey: identity.eventKey })
@@ -92,7 +92,7 @@ describe('解读调用点：DSH 丑牛', () => {
 
   it('端口抛错 → dsh-invoke-failed，回执行留 failed 且题面原文可读', async () => {
     const io = ioStore()
-    const port: DshInvocationPort = {
+    const port: InvocationPort = {
       invoke: async () => { throw new Error('socket closed') },
       startFreshPart: async () => ({ state: 'not-started', code: 'dsh-new-part-unsupported' } as const)
     }

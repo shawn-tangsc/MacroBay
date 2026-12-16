@@ -1,6 +1,6 @@
 import type { AgentRuntimeToolInvocation } from '@platform/ai/agent/contracts/toolInvocation'
-import type { DshInvocationOutcome } from '@platform/ai/agent/frameworks/dsh/dshInvocationOutcome'
-import type { DshInvocationPort } from '@platform/ai/agent/frameworks/dsh/dshInvocationPort'
+import type { InvocationOutcome } from '@platform/ai/agent/capabilities/invocation'
+import type { InvocationPort } from '@platform/ai/agent/capabilities/invocation'
 
 import type { DailyBriefAgentRunner } from './dailyBriefAgentRunner'
 
@@ -33,14 +33,14 @@ export type DshBriefTrace = Readonly<{
 
 export type DshBriefRunnerDeps = Readonly<{
   /** 固定端口（测试/已接线时）。真正装配用下面的 `resolveRuntime`。 */
-  port?: DshInvocationPort
+  port?: InvocationPort
   /** 卯兔的**真实 bot/session id**（角色键不是 id；解析不到就别发请求）。 */
   botId?: string
   /**
    * 每次用之前拿 `{port, botId}`：装配点从这里取 DSH 端口（内部应按需拉起 DSH）。
    * 拿不到就是 `dsh-unavailable`——**不静默退回旧链路**（旧代码保留，回退靠 revert）。
    */
-  resolveRuntime?: () => Promise<Readonly<{ port: DshInvocationPort; botId: string }> | undefined>
+  resolveRuntime?: () => Promise<Readonly<{ port: InvocationPort; botId: string }> | undefined>
   /** 业务给的总超时（日报 300–600s），端口不设默认。 */
   timeoutMs: number
   /** 落 trace：`daily_briefing_attempts.trace_json` 由调用方写（这里只交数据）。 */
@@ -48,7 +48,7 @@ export type DshBriefRunnerDeps = Readonly<{
 }>
 
 /** 端口四态 → runner 的三态（失败原因一律具名，不吞）。 */
-function stoppedOf(outcome: DshInvocationOutcome): Readonly<{ stopped?: true; stoppedReason?: 'failed'; failureCode?: string; failureDetail?: string }> {
+function stoppedOf(outcome: InvocationOutcome): Readonly<{ stopped?: true; stoppedReason?: 'failed'; failureCode?: string; failureDetail?: string }> {
   if (outcome.state === 'completed') return {}
   if (outcome.state === 'running' || outcome.state === 'waiting-human') {
     // 端口不该把「还在跑」交回来；真交回来就是超时那一档，照失败处理并说清是哪一档。
@@ -69,7 +69,7 @@ export function createDshBriefRunner(deps: DshBriefRunnerDeps): DailyBriefAgentR
   const keyFor = (input: Readonly<{ editionDate: string; periodId: string; locale: string }>, index: number): string =>
     `briefing:${input.editionDate}:${input.periodId}:${input.locale}:${index}`
 
-  const runtimeOf = async (): Promise<Readonly<{ port: DshInvocationPort; botId: string }> | undefined> => {
+  const runtimeOf = async (): Promise<Readonly<{ port: InvocationPort; botId: string }> | undefined> => {
     if (deps.resolveRuntime !== undefined) return Promise.resolve(deps.resolveRuntime()).catch(() => undefined)
     return deps.port !== undefined && deps.botId !== undefined ? { port: deps.port, botId: deps.botId } : undefined
   }

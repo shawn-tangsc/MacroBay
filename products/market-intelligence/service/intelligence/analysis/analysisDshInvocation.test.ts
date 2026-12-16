@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { DshInvocationOutcome } from '@platform/ai/agent/frameworks/dsh/dshInvocationOutcome'
+import type { InvocationOutcome } from '@platform/ai/agent/capabilities/invocation'
 import { createDshAnalysisInvocation, dshPromptOf } from './analysisDshInvocation'
 
 /**
  * 生肖 bot 当分析作者：复用平台结构化调用契约，只换「谁产出这段 JSON」。
  * 今天只认定时盘口（酉鸡），其余模块还走产品侧；这一层不管路由，只管一次调用的形状。
  */
-const runtimeOf = (outcome: DshInvocationOutcome) => ({
+const runtimeOf = (outcome: InvocationOutcome) => ({
   port: {
     /**
      * 这一段只管「一次调用的形状」（提示词、JSON、失败码），不测分片：分片那三条在

@@ -7,11 +7,12 @@ import { describe, expect, it } from 'vitest'
 /**
  * 产品与共享层不许直接 import agent 框架实现（2026-12-17 用户同意，方案 §3.2 / §6 S0）。
  *
- * 判据：`products/**`、`platform/**`（`platform/ai/agent/frameworks/**` 自身除外）、
+ * 判据：`products/**`、`platform/**`（`platform/ai/agent/frameworks/**` 自身与
+ * `platform/ai/agent/capabilities/**` 门面除外）、
  * `apps/desktop-shell/src/**`、`packages/**`、`services/**`、`data-capabilities/**`
  * 内的源码，不许有 import / export-from / require / 动态 import 解析到
  * `platform/ai/agent/frameworks/**`。类型 import 也算：S1a 就是先把纯类型改走
- * 门面，框架实现只允许框架自己的目录与装配点（提供方注册点）知道。
+ * 门面，框架实现只允许框架自己的目录、`capabilities/**` 门面与装配点（提供方注册点）知道。
  *
  * `BASELINE`（`frameworkImportBaseline.json`）是迁移前就存在的旧直引，按
  * 「文件 -> 说明符」精确钉住：**只许变短**。同一个文件里再加一条别的框架依赖照样红；
@@ -23,6 +24,8 @@ import { describe, expect, it } from 'vitest'
  */
 const ROOT = process.cwd()
 const FRAMEWORK_ROOT = resolve(ROOT, 'platform/ai/agent/frameworks')
+/** 框架无关能力门面：唯一允许内部委托到当前提供方实现的平台层目录（§3.1）。 */
+const CAPABILITIES_ROOT = resolve(ROOT, 'platform/ai/agent/capabilities')
 const SCAN_ROOTS = [
   'products',
   'platform',
@@ -59,7 +62,7 @@ function screenshot(dir: string, out: string[] = []): string[] {
     const absolute = join(dir, name)
     const stat = statSync(absolute)
     if (stat.isDirectory()) {
-      if (absolute === FRAMEWORK_ROOT) continue
+      if (absolute === FRAMEWORK_ROOT || absolute === CAPABILITIES_ROOT) continue
       screenshot(absolute, out)
     } else if (SOURCE_FILE.test(name) && !name.endsWith('.d.ts')) {
       out.push(absolute)

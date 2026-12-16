@@ -6,8 +6,8 @@ import {
   createGroupTaskMonitorWorkLogPorts,
   type GroupTaskMonitorWorkLogPorts
 } from './groupTaskMonitorWorkLogPorts'
-import type { GroupTaskMonitorJobRecord } from '@platform/ai/agent/frameworks/dsh/dshGroupTaskMonitorJob'
-import type { HostRoomClient, HostRoomProgressEntry } from '@platform/ai/agent/frameworks/dsh/dshHostRooms'
+import type { GroupTaskMonitorJobRecord } from '@platform/ai/agent/capabilities/groupTask'
+import type { HostRoomClient, HostRoomProgressEntry } from '@platform/ai/agent/capabilities/rooms'
 
 /**
  * 常驻监看接真库（用户 2026-12-14）：job 的集合不能是空的。

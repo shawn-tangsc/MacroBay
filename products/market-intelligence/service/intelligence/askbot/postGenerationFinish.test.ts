@@ -5,7 +5,7 @@
  */
 import { afterEach, describe, expect, it } from 'vitest'
 
-import type { GroupTaskRun } from '@platform/ai/agent/frameworks/dsh/dshGroupTaskRuntime'
+import type { GroupTaskRun } from '@platform/ai/agent/capabilities/groupTask'
 import {
   forgetReportedFinishesForTest,
   reportGroupTaskFinished,

@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 
-import type { AskBotWorkflow } from '@platform/ai/agent/frameworks/dsh/dshAskBot'
+import type { AskBotWorkflow } from '@platform/ai/agent/capabilities/askBot'
 
 import { createMonkeyNewsWorkStore } from '../monkey-work/monkeyNewsWorkStore'
 import { createNewsWorkflow, parseLabelled } from './newsWorkflow'

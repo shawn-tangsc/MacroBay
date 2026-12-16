@@ -1,4 +1,4 @@
-import type { AskOtherResult } from '@platform/ai/agent/frameworks/dsh/askBotCrossAsk'
+import type { AskOtherResult } from '@platform/ai/agent/capabilities/askBot'
 
 import { agentRoles, deputyRoles } from '../../../contracts/agentRoles'
 import {

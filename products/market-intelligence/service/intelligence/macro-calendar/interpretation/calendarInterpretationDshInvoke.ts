@@ -1,5 +1,5 @@
-import type { DshInvocationOutcome } from '@platform/ai/agent/frameworks/dsh/dshInvocationOutcome'
-import type { DshInvocationPort } from '@platform/ai/agent/frameworks/dsh/dshInvocationPort'
+import type { InvocationOutcome } from '@platform/ai/agent/capabilities/invocation'
+import type { InvocationPort } from '@platform/ai/agent/capabilities/invocation'
 import type { StructuredModelInvocationErrorCode } from '@platform/ai/invocation/structuredModelInvocationTypes'
 
 import type {
@@ -42,7 +42,7 @@ export const calendarInterpretationDshFailureCodes = Object.freeze({
   outputUnparsable: 'dsh-output-unparsable'
 })
 
-export type CalendarInterpretationDshRuntime = Readonly<{ port: DshInvocationPort; botId: string }>
+export type CalendarInterpretationDshRuntime = Readonly<{ port: InvocationPort; botId: string }>
 
 export function createCalendarInterpretationDshInvoke(deps: Readonly<{
   /** 每次现取（DSH 按需拉起）：拿不到就具名失败，不缓存失败结论。 */
@@ -157,7 +157,7 @@ export function idempotencyKeyOf(identity: CalendarInterpretationCallIdentity): 
 }
 
 /** 端口四态 → 读者面失败档 + 给排查的具名明细。表外的码一律 `provider-error`，不猜。 */
-export function failureOf(outcome: DshInvocationOutcome): Readonly<{
+export function failureOf(outcome: InvocationOutcome): Readonly<{
   errorCode: StructuredModelInvocationErrorCode; detailCode: string
 }> {
   switch (outcome.state) {

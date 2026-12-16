@@ -15,13 +15,13 @@
  * 3. 这里**不判内容**：正文只取长度与有没有交付标记，写的是什么不看（零处理原则）。
  */
 import { groupTaskRooms } from '@platform/ai/agent/frameworks/dsh/dshGroupTaskRooms'
-import type { HostRoomClient } from '@platform/ai/agent/frameworks/dsh/dshHostRooms'
+import type { HostRoomClient } from '@platform/ai/agent/capabilities/rooms'
 import { isRealMessage, textOf } from '@platform/ai/agent/frameworks/dsh/dshGroupTaskMembers'
 import type {
   GroupTaskMonitorJobDeps,
   GroupTaskMonitorJobRecord
-} from '@platform/ai/agent/frameworks/dsh/dshGroupTaskMonitorJob'
-import type { GroupTaskMonitor } from '@platform/ai/agent/frameworks/dsh/dshGroupTaskMonitor'
+} from '@platform/ai/agent/capabilities/groupTask'
+import type { GroupTaskMonitor } from '@platform/ai/agent/capabilities/groupTask'
 
 import type { WorkLogListItem } from '../store/workLogReader'
 import type { WorkLogStore } from '../store/workLogStore'
