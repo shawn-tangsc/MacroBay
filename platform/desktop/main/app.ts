@@ -139,7 +139,6 @@ import { registerPlatformCacheProviders } from '../../storage/cache-governance/p
 import { createProductCacheRegistrar } from '../../storage/cache-governance/productCacheRegistrar'
 import { createProductServiceDisposerRegistry } from '../../product-registry/productServiceDisposerRegistry'
 import { getDisposeChannelMaintenanceJobs, getDisposeJobRunRetention, getInstalledProductManifestIds, getJobRuntimeForDisposal, getPanelWorkspaceForDisposal, getProductIpcRegistryForDisposal, setDisposeChannelMaintenanceJobs, setDisposeJobRunRetention, setInstalledProductManifestIds, setJobRuntimeForDisposal, setPanelWorkspaceForDisposal, setProductIpcRegistryForDisposal } from './composition/slots'
-import { bindReplaceAgentState } from './composition/agentStateBridge'
 import { createPlatformCore } from './composition/platformCore'
 import { createRepositories } from './composition/repositories'
 import { createAgentRuntime, platformRuntimesDisposed } from './composition/agentRuntime'
@@ -147,8 +146,6 @@ import { registerProductAgentToolManifestMetadata } from '../../ai/product-tools
 import { createChannelsAndJobs } from './composition/channelsAndJobs'
 import { createAssistantsAndRuntimes } from './composition/assistantsAndRuntimes'
 
-// 构造期之前绑定：切片构造时拿到的是转发函数，未绑定即调用会抛 replace-agent-state-before-bind。
-bindReplaceAgentState(replaceAgentState)
 
 
 let tray: Tray | null = null
