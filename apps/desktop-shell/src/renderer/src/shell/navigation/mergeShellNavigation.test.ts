@@ -242,10 +242,11 @@ describe('默认首页排在菜单第一位（规则，不是调 order）', () =
       product(20, { localId: 'second' })
     ])
 
-    // 撤掉默认落点期间：内置页不声明 home，产品页的声明照旧排最前（C 笔恢复内置首页后改回）。
+    // 解析取第一个声明者：内置首页在数组前面，产品页的 home 不再改变落点或顺序。
     expect(items.map((item) => item.key)).toEqual([
+      'home',
+      'bypass', 'settings',
       '/sample-product/intelligence',
-      'home', 'bypass', 'settings',
       '/sample-product/second'
     ])
   })
@@ -268,9 +269,8 @@ describe('默认首页排在菜单第一位（规则，不是调 order）', () =
     const base = mergeShellNavItems('en-US', [product(10, { localId: 'only' })])
     const withBuiltInHome = base.map((item) => (item.key === 'bypass' ? { ...item, home: true as const } : item))
 
-    // 撤掉默认落点期间 `home` 不声明：声明的是旁路页，它排最前。
     expect(orderShellNavItems(withBuiltInHome).map((item) => item.key)).toEqual([
-      'bypass', 'home', 'settings', '/sample-product/only'
+      'home', 'bypass', 'settings', '/sample-product/only'
     ])
   })
 
@@ -311,11 +311,11 @@ describe('菜单排序的稳定性（契约 §4c 硬约束：同 order 保持注
     const entries = [entry(10, 'alpha'), entry(10, 'beta'), entry(20, 'gamma', true)] as const
     const keys = mergeShellNavItems('en-US', entries).map((item) => item.key)
 
-    // 撤掉默认落点期间：声明 home 的产品页排最前，其余按 order（C 笔恢复内置首页后改回）。
+    // 内置首页已经是声明者，产品页的 home 不会再被提前：顺序仍按 order。
     expect(keys).toEqual([
-      '/sample-product/gamma',
-      'home', 'bypass', 'settings',
-      '/sample-product/alpha', '/sample-product/beta'
+      'home',
+      'bypass', 'settings',
+      '/sample-product/alpha', '/sample-product/beta', '/sample-product/gamma'
     ])
   })
 })

@@ -220,8 +220,7 @@ async function renderShell(surface: ReturnType<typeof createSurface>): Promise<v
   await settle()
 }
 
-// 2026-12-17：首页快照未接，默认落点先撤回（Chief 口径），本组用例等 C 笔恢复 `home: true` 时一并取消 skip。
-describe.skip('默认首页接线（口径 A：只在没有历史时生效）', () => {
+describe('默认首页接线（口径 A：只在没有历史时生效）', () => {
   it('生成物里确实有一处 home 声明（没有的话下面两条都会失去意义）', () => {
     expect(declaredHomeKey).toBeDefined()
     expect(declaredHomeKey).not.toBe('bypass')

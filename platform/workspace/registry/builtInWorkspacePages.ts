@@ -43,8 +43,7 @@ export const builtInWorkspacePages: readonly BuiltInWorkspacePage[] = Object.fre
     titleKey: 'nav.home' as const,
     icon: 'home',
     module: 'platform.home',
-    // 快照接上之前先不抢默认落点（Chief 2026-12-17）：C 笔恢复。
-    // home: true as const,
+    home: true as const,
     supportsDetached: true as const,
     allowMultipleInstances: false as const,
     binding: noBinding
