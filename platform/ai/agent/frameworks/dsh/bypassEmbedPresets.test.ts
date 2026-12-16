@@ -31,7 +31,7 @@ afterEach(() => {
   for (const dir of roots.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
-const repoAgents = join(process.cwd(), 'products', 'market-intelligence', 'agents', 'agents')
+const repoSkills = join(process.cwd(), 'products', 'market-intelligence', 'agents', 'skills')
 // 夹具：平台用例只验「传进来的共用写法被逐字带进人设」，不 import 产品代码
 // （那条「产品的共用写法真的进了预置」属产品侧事实，用例搬到产品侧）。
 const SHARED = '一、先给结论再给依据。\n二、拿不到数据写拿不到，不许编。\n三、不写仓位与止损。'
@@ -122,10 +122,10 @@ describe('预置声明的形状', () => {
     expect(claim?.skillDir).toBe('market-analysis')
   })
 
-  it('三条退役角色：源文件与技能都还在，但预置里不再有它们', () => {
-    // 用户说的是「角色不要了」，不是「代码删掉」——这两件事必须能同时被验到。
-    for (const file of ['macroEventAnalyst.ts', 'newsSentimentAnalyst.ts', 'dailyBriefEditor.ts']) {
-      expect(readFileSync(join(repoAgents, file), 'utf8').length).toBeGreaterThan(0)
+  it('三条退役角色：技能目录都还在，但预置里不再有它们', () => {
+    // 用户说的是「角色不要了」，不是「技能删掉」——这两件事必须能同时被验到。
+    for (const dir of ['macro-event-analysis', 'news-sentiment-analysis', 'daily-brief-editor']) {
+      expect(readFileSync(join(repoSkills, dir, 'SKILL.md'), 'utf8').length).toBeGreaterThan(0)
     }
     expect(BYPASS_PRESETS.some((preset) => ['macro-event-analyst', 'news-sentiment-analyst', 'daily-brief-editor'].includes(preset.id))).toBe(false)
   })

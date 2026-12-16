@@ -3,7 +3,7 @@
  *
  * 一行一枚生肖：谁的徽记、叫什么、读哪份 skill、给哪些只读工具、排第几。
  * `contracts/productAgents.ts` 由这张表 `map` 出登记；旁路名册由构建脚本按这张表渲染，
- * 人设由 `agents/agents/zodiacAgentSeed.ts` 生成——**12 个都不手抄**。
+ * 人设由 `agents/agents/zodiacPresetPersona.ts` 生成——**12 个都不手抄**。
  *
  * 三条硬约束（守卫 `zodiacAgents.test.ts` 逐条钉）：
  * 1. **12 行、生肖不重复**；`agentId` 与 `order` 不重复。

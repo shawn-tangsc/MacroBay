@@ -10,7 +10,7 @@ import { join } from 'node:path'
 import { allAgentRoles } from '../products/market-intelligence/contracts/agentRoles'
 import { agentAvatarAssets } from '../products/market-intelligence/contracts/agentAvatarAssets'
 import { intelligenceAgentCapabilities } from '../products/market-intelligence/service/intelligence/agent-capabilities/capabilityCatalog'
-import { zodiacPresetPersona } from '../products/market-intelligence/agents/agents/zodiacAgentSeed'
+import { zodiacPresetPersona } from '../products/market-intelligence/agents/agents/zodiacPresetPersona'
 
 // 侧栏分组名：小弟/写手取**主人**的模块名（用户 2026-12-11），主人自己就是自己的 title。
 // 只在这里派生一次，平台侧不再按名字猜。

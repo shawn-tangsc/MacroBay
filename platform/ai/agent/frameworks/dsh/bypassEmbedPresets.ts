@@ -77,8 +77,8 @@ export const PERSONA_SCOPE_RULE =
 const HAND_WRITTEN_PRESETS: readonly BypassPresetSpec[] = Object.freeze([
   {
     // 用户定（2026-12-04）：chief 就是「市场解读」这个角色本身，不是另立一个泛泛的主理人。
-    // persona 由三段拼成：临时护栏（最前） + 仓里 cryptoMarketAnalyst 的 instructions 原文
-    // + `renderAnalystSharedWritingBlock()` 的渲染结果（**注入，不手抄**；抄一份就会两边悄悄不一致）。
+    // persona 由临时护栏 + `CHIEF_PERSONA` / `CHIEF_DISPATCH_RULES` 拼成；
+    // 共用写法由调用方按 `renderAnalystSharedWritingBlock()` 的渲染结果注入，不在这里手抄。
     id: 'chief',
     name: '市场解读',
     description: '基于可追溯市场证据生成条件式分析。',
