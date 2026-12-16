@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
@@ -180,10 +180,7 @@ describe('product registry generator', () => {
       expect(productServicesSource).toContain(
         "import { runProductRegistration } from '@platform/product-registry/productRegistrationFailure'"
       )
-      const seedSource = readFileSync(join(outputDir, 'productAgentSeeds.ts'), 'utf8')
-      expect(seedSource).toContain("import type { ProductAgentSeedFactory } from '@platform/ai/agent-platform/seeds/mergeAgentSeeds'")
-      expect(seedSource).toContain('../market-intelligence/agents/agents/cryptoMarketAnalyst')
-      expect(seedSource).toContain('productAgentSeedFactories')
+      expect(existsSync(join(outputDir, 'productAgentSeeds.ts'))).toBe(false)
       expect(productServicesSource).not.toContain('function renderProductAgentSeedsFile')
     } finally {
       rmSync(outputDir, { recursive: true, force: true })
