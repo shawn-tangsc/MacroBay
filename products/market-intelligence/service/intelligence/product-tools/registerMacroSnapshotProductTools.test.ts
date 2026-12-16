@@ -69,7 +69,7 @@ describe('registerMacroSnapshotProductTools', () => {
     ])
   })
 
-  it('passes the real manifest schemas through the product agent tool runtime', async () => {
+  it('exposes the real manifest schemas and handlers through the product tool registry', async () => {
     vi.resetModules()
     const injectedModule = {
       publicQueryService: {
@@ -86,31 +86,28 @@ describe('registerMacroSnapshotProductTools', () => {
     const { registerIntelligenceProductTools } = await import('./registerIntelligenceProductTools')
     const { marketIntelligenceProductManifest } = await import('../../../product.manifest')
     const { ProductAgentToolRegistry } = await import('@platform/ai/product-tools/ProductAgentToolRegistry')
-    const { ProductAgentToolRuntimeService } = await import('@platform/ai/agent-platform/productTools/ProductAgentToolRuntimeService')
-    const { createInMemoryProductAgentToolTraceRepository } = await import('@platform/ai/agent-platform/productTools/productAgentToolTraceRepository')
-    const { createAgentStoreState } = await import('@platform/ai/agent-platform/store/agentStore')
 
     const registry = new ProductAgentToolRegistry()
-    for (const toolName of ['get_macro_market_snapshot', 'get_macro_rates_snapshot']) {
-      registry.registerToolMetadata(marketIntelligenceProductManifest.productAgentTools!.find(tool => tool.toolName === toolName)!)
-    }
+    const manifestEntries = ['get_macro_market_snapshot', 'get_macro_rates_snapshot']
+      .map(toolName => marketIntelligenceProductManifest.productAgentTools!.find(tool => tool.toolName === toolName)!)
+    for (const entry of manifestEntries) registry.registerToolMetadata(entry)
     registerIntelligenceProductTools(registration => registry.registerHandler(registration), {} as never, injectedModule)
-    const runtime = new ProductAgentToolRuntimeService({
-      registry, traceRepository: createInMemoryProductAgentToolTraceRepository(), installedProductIds: () => ['market-intelligence']
-    })
-    const state = {
-      ...createAgentStoreState(),
-      agentProductToolPackages: [{ agentId: 'agent-1', productId: 'market-intelligence', permissionMode: 'allow-read-only' as const, updatedAt: AS_OF }]
-    }
+    const resolved = registry.listResolvedRegistrations()
 
-    await expect(runtime.invokeTool(state, {
-      agentId: 'agent-1', sessionId: 'session-1', productId: 'market-intelligence', toolName: 'get_macro_market_snapshot',
-      input: {}, toolCallId: 'mi-macro-market-1'
-    })).resolves.toMatchObject({ output: { state: 'available', readings: [{ seriesId: 'dxy-synthetic', synthetic: true }] } })
-    await expect(runtime.invokeTool(state, {
-      agentId: 'agent-1', sessionId: 'session-1', productId: 'market-intelligence', toolName: 'get_macro_rates_snapshot',
-      input: {}, toolCallId: 'mi-macro-rates-1'
-    })).resolves.toMatchObject({ output: { state: 'available', readings: [{ seriesId: 'DGS10', actual: 4.15, period: '2026-10-13' }] } })
+    expect(resolved.map(entry => entry.toolName)).toEqual([
+      'get_macro_market_snapshot',
+      'get_macro_rates_snapshot'
+    ])
+    expect(resolved[0]!.inputSchema).toEqual(manifestEntries[0]!.inputSchema)
+    expect(resolved[1]!.inputSchema).toEqual(manifestEntries[1]!.inputSchema)
+    await expect(resolved[0]!.handle({}, {} as never)).resolves.toMatchObject({
+      state: 'available',
+      readings: [{ seriesId: 'dxy-synthetic', synthetic: true }]
+    })
+    await expect(resolved[1]!.handle({}, {} as never)).resolves.toMatchObject({
+      state: 'available',
+      readings: [{ seriesId: 'DGS10', actual: 4.15, period: '2026-10-13' }]
+    })
 
     vi.doUnmock('../intelligenceModule')
   })

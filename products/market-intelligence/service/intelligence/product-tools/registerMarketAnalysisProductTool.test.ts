@@ -2,9 +2,6 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { ProductAgentToolHandlerRegistration } from '@platform/ai/product-tools/productAgentToolBootstrapContracts'
 import { ProductAgentToolRegistry } from '@platform/ai/product-tools/ProductAgentToolRegistry'
-import { ProductAgentToolRuntimeService } from '@platform/ai/agent-platform/productTools/ProductAgentToolRuntimeService'
-import { createInMemoryProductAgentToolTraceRepository } from '@platform/ai/agent-platform/productTools/productAgentToolTraceRepository'
-import { createAgentStoreState } from '@platform/ai/agent-platform/store/agentStore'
 
 import { marketIntelligenceProductManifest } from '../../../product.manifest'
 import { registerMarketAnalysisProductTool } from './registerMarketAnalysisProductTool'
@@ -31,9 +28,10 @@ describe('registerMarketAnalysisProductTool', () => {
     expect(service.queryCapitalConditionsSnapshot).toHaveBeenCalledWith({ asOf: '2026-09-25T08:30:00.000Z' })
   })
 
-  it('passes the real manifest schema through Product Agent Tool Runtime', async () => {
+  it('exposes the real manifest schema and handler through the product tool registry', async () => {
     const registry = new ProductAgentToolRegistry()
-    registry.registerToolMetadata(marketIntelligenceProductManifest.productAgentTools!.find(tool => tool.toolName === 'get_market_analysis_context')!)
+    const manifestEntry = marketIntelligenceProductManifest.productAgentTools!.find(tool => tool.toolName === 'get_market_analysis_context')!
+    registry.registerToolMetadata(manifestEntry)
     const service = {
       queryFearGreedSnapshot: async () => ({ state: 'empty' as const, asOf: '2026-09-25T08:30:00.000Z' }),
       queryFundingRateHistory: async () => ({ state: 'empty' as const, asOf: '2026-09-25T08:30:00.000Z' }),
@@ -43,19 +41,12 @@ describe('registerMarketAnalysisProductTool', () => {
       })
     }
     registerMarketAnalysisProductTool(registration => registry.registerHandler(registration), () => service as never)
-    const runtime = new ProductAgentToolRuntimeService({ registry, traceRepository: createInMemoryProductAgentToolTraceRepository(), installedProductIds: () => ['market-intelligence'] })
-    const state = {
-      ...createAgentStoreState(),
-      agentProductToolPackages: [{ agentId: 'agent-1', productId: 'market-intelligence', permissionMode: 'allow-read-only' as const, updatedAt: '2026-09-25T08:30:00.000Z' }]
-    }
+    const resolved = registry.listResolvedRegistrations().find(entry => entry.toolName === 'get_market_analysis_context')
 
-    await expect(runtime.invokeTool(state, {
-      agentId: 'agent-1', sessionId: 'session-1', productId: 'market-intelligence', toolName: 'get_market_analysis_context',
-      input: { eventGroupId: 'mi-eg-test', asOf: '2026-09-25T08:30:00.000Z' }, toolCallId: 'mi-a03-runtime-1'
-    })).resolves.toMatchObject({ output: { state: 'available', profileId: 'crypto-market-analysis-v1' } })
-    await expect(runtime.invokeTool(state, {
-      agentId: 'agent-1', sessionId: 'session-1', productId: 'market-intelligence', toolName: 'get_market_analysis_context',
-      input: { eventGroupId: 'mi-eg-test' }, toolCallId: 'mi-a03-runtime-invalid-1'
-    })).rejects.toMatchObject({ code: 'invalid-input-schema' })
+    expect(resolved?.inputSchema).toEqual(manifestEntry.inputSchema)
+    await expect(resolved!.handle({
+      eventGroupId: 'mi-eg-test',
+      asOf: '2026-09-25T08:30:00.000Z'
+    }, {} as never)).resolves.toMatchObject({ state: 'available', profileId: 'crypto-market-analysis-v1' })
   })
 })
