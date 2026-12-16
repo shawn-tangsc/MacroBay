@@ -6,17 +6,17 @@
 
 ## 目录一览
 
-| 目录 | 定义 | 文件数 |
-| --- | --- | ---: |
-| `agent/` | 平台通用角色（小道童、祖师爷及 skill）、框架无关能力门面（`capabilities/`）、agent 框架提供方（`frameworks/<id>/`，当前 DSH）、统一契约占位（`contracts/`，只有 README）、框架 import 守卫与基线 | 220 |
-| `api/` | 预留的 Python 服务端占位（`server.py` + 空 `routes/`）；仓库里没有本地 HTTP API 服务 | 2 |
-| `conversation-lane/` | 同一会话的工作串行（按会话键的 FIFO 互斥），不调度、不持久化、不管业务语义 | 2 |
-| `invocation/` | 一次模型调用的编排：选模型、组请求、解析结构化输出、请求预算 | 8 |
-| `model-compatibility/` | 模型兼容判断与供应商运行时检查类型 | 8 |
-| `model-defaults/` | 默认模型（对话 / 快速 / 翻译 / 嵌入）的唯一解析入口 | 4 |
-| `product-tools/` | 产品工具注册表与装配契约：注册、校验 schema/哈希/运行时名称 | 11 |
-| `providers/` | 模型供应商：预设、协议适配、模型目录与能力、连接检查、图像端点、配置落库 | 119 |
-| `web-search/` | 联网搜索与抓网页：供应商抽象（driver）、URL 安全、黑名单、截断、给助手的 `web_search` / `web_fetch` 工具 | 35 |
+| 目录 | 定义 |
+| --- | --- |
+| `agent/` | 平台通用角色（小道童、祖师爷及 skill）、框架无关能力门面（`capabilities/`）、agent 框架提供方（`frameworks/<id>/`，当前 DSH）、统一契约占位（`contracts/`，只有 README）、框架 import 守卫与基线 |
+| `api/` | 预留的 Python 服务端占位（`server.py` + 空 `routes/`）；仓库里没有本地 HTTP API 服务 |
+| `conversation-lane/` | 同一会话的工作串行（按会话键的 FIFO 互斥），不调度、不持久化、不管业务语义 |
+| `invocation/` | 一次模型调用的编排：选模型、组请求、解析结构化输出、请求预算 |
+| `model-compatibility/` | 模型兼容判断与供应商运行时检查类型 |
+| `model-defaults/` | 默认模型（对话 / 快速 / 翻译 / 嵌入）的唯一解析入口 |
+| `product-tools/` | 产品工具注册表与装配契约：注册、校验 schema/哈希/运行时名称 |
+| `providers/` | 模型供应商：预设、协议适配、模型目录与能力、连接检查、图像端点、配置落库 |
+| `web-search/` | 联网搜索与抓网页：供应商抽象（driver）、URL 安全、黑名单、截断、给助手的 `web_search` / `web_fetch` 工具 |
 
 `agent/` 的下级说明在 `docs-private/02-architecture/directory-structure/子目录/platform/ai/`（`agent.md` 等 9 份，索引 `ai/README.md`）。
 
