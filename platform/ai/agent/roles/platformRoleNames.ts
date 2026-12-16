@@ -14,5 +14,5 @@ export const CHIEF_NAME = '小道童一卦'
 export const CHIEF_NAME_EN = 'Xiao Daotong'
 /** 独立 Agent 窗口的标题（用户 2026-12-17 定）：中文带「观潮」前缀，与角色名区分。 */
 export const CHIEF_WINDOW_TITLE = '观潮·小道童一卦'
-export const CHIEF_WINDOW_TITLE_EN = 'Guanchao · Xiao Daotong'
+export const CHIEF_WINDOW_TITLE_EN = 'MacroBay · Xiao Daotong'
 export const CHANNEL_BOT_NAME = '祖师爷'
