@@ -1,9 +1,11 @@
 /**
- * 首页 constellation 的布局数学：槽位表、竖屏放大系数、旋转边界与自旋位置。
+ * 首页 constellation 的布局数学：环绕槽位、放大系数与自旋位置。
  *
- * 全部照设计稿 `app.js` 的 `applyOwnedLayout` / `applySpin` 转写：
+ * 全部照设计稿 `app.js` 的 `applyOwnedLayout` / `applySpin` 转写（2026-12-17 版）：
  *  - **槽位表按顺序**给（中枢、对外频道、其后各岗位），壳不认角色键的字面含义；
- *  - 测量来自真实 DOM（头像边长、标签宽高），因此尺寸行为与设计稿一致；
+ *  - 横竖两档用**同一套**环绕槽位（围绕中枢），按舞台宽高整体缩放，整盘 96s 慢转、节点保持直立；
+ *  - 测量来自真实 DOM（头像边长、标签宽高），因此尺寸行为与设计稿一致——英文标签更长，`grow` 会随之变小，
+ *    所以每次布局/换语言/改窗口都必须重新量，不许写常量；
  *  - 这里只算坐标，不碰 React 状态。
  */
 
@@ -24,8 +26,11 @@ export type HomeNodeLike = {
 
 export type HomeNodeMetrics = Readonly<{ imgSize: number; labelHeight: number; labelWidth: number }>
 
-/** 竖屏槽位（设计稿 PORTRAIT_POS，顺序：中枢、对外频道、12 个岗位）。 */
-const PORTRAIT_POS: readonly (readonly [number, number])[] = Object.freeze([
+/**
+ * 环绕槽位（设计稿 `PORTRAIT_POS`，顺序：中枢、对外频道、12 个岗位）。
+ * 横屏也用这张表：不再是三排铺开，而是同一圈星座整体缩放。
+ */
+const RING_POS: readonly (readonly [number, number])[] = Object.freeze([
   [0, 0],
   [142, -2],
   [160, 165],
@@ -42,25 +47,7 @@ const PORTRAIT_POS: readonly (readonly [number, number])[] = Object.freeze([
   [202, -117]
 ])
 
-/** 横屏槽位（设计稿 LAND_POS，按同一槽位顺序换算成比例）。 */
-const LANDSCAPE_POS: readonly (readonly [number, number])[] = Object.freeze([
-  [0.573, 0.467],
-  [0.861, 0.178],
-  [0.292, 0.178],
-  [0.479, 0.178],
-  [0.104, 0.178],
-  [0.385, 0.467],
-  [0.667, 0.178],
-  [0.76, 0.467],
-  [0.292, 0.752],
-  [0.104, 0.752],
-  [0.479, 0.752],
-  [0.938, 0.467],
-  [0.198, 0.467],
-  [0.667, 0.752]
-])
-
-export const HOME_SLOT_COUNT = PORTRAIT_POS.length
+export const HOME_SLOT_COUNT = RING_POS.length
 
 /** 视口宽高判定竖屏（设计稿：`innerHeight >= innerWidth * 8 / 7`，与 CSS 媒体查询同一条）。 */
 export function homeLayoutModeOf(viewportWidth: number, viewportHeight: number): HomeLayoutMode {
@@ -81,7 +68,7 @@ export type OwnedLayoutResult = Readonly<{
 }>
 
 /**
- * 把节点放到槽位并算出旋转中心。
+ * 把节点放到环绕槽位并算出旋转中心。
  *
  * `measure` 在调用时读取真实尺寸（调用方负责先应用 `--ps`/`is-pscale`，与设计稿同序）。
  */
@@ -93,55 +80,37 @@ export function applyOwnedLayout(input: {
   measure: (node: HomeNodeLike) => HomeNodeMetrics
 }): OwnedLayoutResult {
   const { nodes, width, height, mode, measure } = input
-  let rotCX = width / 2
-  let rotCY = height / 2
-  let portraitScale = 1
-
-  if (mode === 'portrait') {
-    portraitScale = portraitScaleOf(width, height)
-    let top = 0
-    let bottom = 0
-    let side = 0
-    for (const node of nodes) {
-      const pos = PORTRAIT_POS[node.slot]
-      if (pos === undefined) continue
-      const metrics = measure(node)
-      const radius = metrics.imgSize / 2 + 6
-      const distance = Math.hypot(pos[0], pos[1])
-      top = Math.max(top, distance + radius + 12)
-      bottom = Math.max(bottom, distance + radius + 6 + metrics.labelHeight + 8)
-      side = Math.max(side, distance + Math.max(radius + 10, metrics.labelWidth / 2 + 16))
-    }
-    // 放大填充（高窗）或缩小到刚好放下（矮窗）——设计稿同一个式子。
-    const grow = Math.min((height - 8) / Math.max(top + bottom, 1), (width - 8) / Math.max(2 * side, 1))
-    rotCX = width / 2
-    rotCY = (height + top * grow - bottom * grow) / 2
-    for (const node of nodes) {
-      const pos = PORTRAIT_POS[node.slot]
-      if (pos === undefined) continue
-      node.bx = rotCX + pos[0] * grow
-      node.by = rotCY + pos[1] * grow
-      node.x = node.bx
-      node.y = node.by
-    }
-  } else {
-    rotCX = width / 2
-    rotCY = height / 2
-    for (const node of nodes) {
-      const pos = LANDSCAPE_POS[node.slot]
-      if (pos === undefined) continue
-      node.bx = pos[0] * width
-      node.by = pos[1] * height
-      node.x = node.bx
-      node.y = node.by
-    }
+  let top = 0
+  let bottom = 0
+  let side = 0
+  for (const node of nodes) {
+    const pos = RING_POS[node.slot]
+    if (pos === undefined) continue
+    const metrics = measure(node)
+    const radius = metrics.imgSize / 2 + 6
+    const distance = Math.hypot(pos[0], pos[1])
+    top = Math.max(top, distance + radius + 12)
+    bottom = Math.max(bottom, distance + radius + 6 + metrics.labelHeight + 8)
+    side = Math.max(side, distance + Math.max(radius + 10, metrics.labelWidth / 2 + 16))
   }
-
+  // 放大填充（大窗）或缩小到刚好放下（矮窗）——同一个式子，横竖都适用。
+  const grow = Math.min((height - 8) / Math.max(top + bottom, 1), (width - 8) / Math.max(2 * side, 1))
+  const rotCX = width / 2
+  const rotCY = (height + top * grow - bottom * grow) / 2
+  for (const node of nodes) {
+    const pos = RING_POS[node.slot]
+    if (pos === undefined) continue
+    node.bx = rotCX + pos[0] * grow
+    node.by = rotCY + pos[1] * grow
+    node.x = node.bx
+    node.y = node.by
+  }
+  const portraitScale = mode === 'portrait' ? portraitScaleOf(width, height) : 1
   return Object.freeze({ mode, rotCX, rotCY, portraitScale })
 }
 
 /**
- * 引擎实际使用的布局入口：**只**按槽位放置（竖屏的自我缩放由 `applyOwnedLayout` 的 grow 负责）。
+ * 引擎实际使用的布局入口：**只**按环绕槽位放置（竖屏的自我缩放由 `applyOwnedLayout` 的 grow 负责）。
  *
  * 2026-12-17 修的那条缺陷：这里曾经在套完槽位之后再调一次 `fitSpinBounds`，它按最紧的上下边距
  * 把整张星座等比缩小（1600×420 下约 0.17），14 个节点缩成中心一团。原型里那次 fit 跑在旧坐标上、
@@ -158,7 +127,7 @@ export function layoutHomeNodes(input: {
 }
 
 /**
- * 按时间算这一帧的节点位置（横屏是小范围漂移，竖屏是整圈慢转）。
+ * 按时间算这一帧的节点位置：横竖两档都是整盘慢转、节点保持直立。
  * 返回自旋角（浮层定位要用）。
  */
 export function spinPositions(input: {
@@ -168,21 +137,16 @@ export function spinPositions(input: {
   rotCX: number
   rotCY: number
 }): number {
-  const { nodes, seconds, mode, rotCX, rotCY } = input
+  const { nodes, seconds, rotCX, rotCY } = input
   const angle = (seconds / ROT_PERIOD_SECONDS) * Math.PI * 2
   const cos = Math.cos(angle)
   const sin = Math.sin(angle)
+  // 2026-12-17 版把横屏的「小范围漂移」删掉了：两档统一整盘慢转。
   for (const node of nodes) {
-    if (mode === 'landscape') {
-      const phase = node.slot * 2.399
-      node.x = (node.bx ?? node.x) + 10 * Math.cos(angle + phase)
-      node.y = (node.by ?? node.y) + 6 * Math.sin(angle + phase)
-    } else {
-      const dx = (node.bx ?? node.x) - rotCX
-      const dy = (node.by ?? node.y) - rotCY
-      node.x = rotCX + dx * cos - dy * sin
-      node.y = rotCY + dx * sin + dy * cos
-    }
+    const dx = (node.bx ?? node.x) - rotCX
+    const dy = (node.by ?? node.y) - rotCY
+    node.x = rotCX + dx * cos - dy * sin
+    node.y = rotCY + dx * sin + dy * cos
   }
   return angle
 }

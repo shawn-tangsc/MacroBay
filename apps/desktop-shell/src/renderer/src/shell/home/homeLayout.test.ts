@@ -48,6 +48,16 @@ describe('homeLayout', () => {
     expect(homeLayoutModeOf(700, 799)).toBe('landscape')
   })
 
+  it('缩放 k 随标签实测尺寸变化（英文更长 ⇒ 星座更小），不是常量', () => {
+    const spreadOf = (labelWidth: number): number => {
+      const laid = nodes()
+      applyOwnedLayout({ nodes: laid, mode: 'landscape', width: 700, height: 900, measure: () => ({ imgSize: 78, labelHeight: 34, labelWidth }) })
+      return Math.abs((laid[11]?.bx ?? 0) - (laid[8]?.bx ?? 0))
+    }
+    // 换语言后标签变宽，k 必须跟着变小（设计要求：每次布局/换语言/改窗口都重新量）。
+    expect(spreadOf(140)).toBeLessThan(spreadOf(60))
+  })
+
   it('放大系数以 780×579 为 1，只会放大不会缩小', () => {
     expect(portraitScaleOf(780, 579)).toBe(1)
     expect(portraitScaleOf(390, 289)).toBe(1)
@@ -55,19 +65,20 @@ describe('homeLayout', () => {
     expect(portraitScaleOf(1170, 869)).toBeCloseTo(1.5, 5)
   })
 
-  it('竖屏把中枢放在旋转中心，横屏按比例铺开且不出舞台', () => {
-    const portraitNodes = nodes()
-    const portrait = applyOwnedLayout({ nodes: portraitNodes, width: 780, height: 1200, mode: 'portrait', measure })
-    expect(portraitNodes[0]?.bx).toBeCloseTo(portrait.rotCX, 6)
-    expect(portraitNodes[0]?.by).toBeCloseTo(portrait.rotCY, 6)
-
-    const landscapeNodes = nodes()
-    applyOwnedLayout({ nodes: landscapeNodes, width: 1440, height: 900, mode: 'landscape', measure })
-    for (const node of landscapeNodes) {
-      expect(node.bx).toBeGreaterThanOrEqual(0)
-      expect(node.bx).toBeLessThanOrEqual(1440)
-      expect(node.by).toBeGreaterThanOrEqual(0)
-      expect(node.by).toBeLessThanOrEqual(900)
+  it('横竖两档都是环绕星座：中枢在旋转中心，其余按同一圈槽位缩放', () => {
+    for (const [mode, width, height] of [
+      ['portrait', 780, 1200],
+      ['landscape', 1440, 900]
+    ] as const) {
+      const laid = nodes()
+      const applied = applyOwnedLayout({ nodes: laid, width, height, mode, measure })
+      // 中枢在旋转中心（槽位 [0,0]）。
+      expect(laid[0]?.bx).toBeCloseTo(applied.rotCX, 6)
+      expect(laid[0]?.by).toBeCloseTo(applied.rotCY, 6)
+      // 酉鸡槽位是 [55,-200]：偏移比例与槽位一致，说明两档用的是同一张环绕表。
+      const dx = (laid[11]?.bx ?? 0) - applied.rotCX
+      const dy = (laid[11]?.by ?? 0) - applied.rotCY
+      expect(dy / dx).toBeCloseTo(-200 / 55, 6)
     }
   })
 
@@ -87,40 +98,42 @@ describe('homeLayout', () => {
     })
   })
 
-  it('横屏是小范围漂移：偏离基准点不超过 10px/6px', () => {
-    const drifted = nodes()
-    applyOwnedLayout({ nodes: drifted, width: 1440, height: 900, mode: 'landscape', measure })
-    const base = drifted.map((node) => ({ x: node.bx ?? 0, y: node.by ?? 0 }))
-    spinPositions({ nodes: drifted, seconds: 13, mode: 'landscape', rotCX: 720, rotCY: 450 })
-    drifted.forEach((node, index) => {
-      expect(Math.abs(node.x - base[index]!.x)).toBeLessThanOrEqual(10.000001)
-      expect(Math.abs(node.y - base[index]!.y)).toBeLessThanOrEqual(6.000001)
+  it('横屏也整盘慢转：四分之一圈后绕中心转 90°（不再是小范围漂移）', () => {
+    const spun = nodes()
+    const applied = applyOwnedLayout({ nodes: spun, width: 1440, height: 900, mode: 'landscape', measure })
+    const before = spun.map((node) => ({ x: node.bx ?? 0, y: node.by ?? 0 }))
+    spinPositions({ nodes: spun, seconds: ROT_PERIOD_SECONDS / 4, mode: 'landscape', rotCX: applied.rotCX, rotCY: applied.rotCY })
+    spun.forEach((node, index) => {
+      const dx = before[index]!.x - applied.rotCX
+      const dy = before[index]!.y - applied.rotCY
+      expect(node.x).toBeCloseTo(applied.rotCX - dy, 6)
+      expect(node.y).toBeCloseTo(applied.rotCY + dx, 6)
     })
   })
 
 
-  it('宽屏槽位坐标等于设计稿比例（矮舞台也不许把整张星座等比缩小）', () => {
-    // 2026-12-17 用户截图：1600×420 的舞台把 14 个节点缩成中心一团。根因是套完槽位后又跑了一次
-    // fitSpinBounds（按最紧的上下边距等比缩）。原型里这一次跑在旧坐标上、随后被 applyOwnedLayout
-    // 覆盖，等于不生效；所以这里的期望值就是槽位比例本身。
+  it('宽屏矮舞台按 k 缩放铺满：中枢居中、最外圈节点仍在舞台内', () => {
+    // 2026-12-17 新版设计：横屏不再按三排比例铺开，而是同一圈星座按 k=min((H-8)/(top+bot),(W-8)/(2·side)) 缩放。
     const wide = nodes()
     const width = 1600
     const height = 420
-    layoutHomeNodes({ nodes: wide, mode: 'landscape', width, height, measure })
-
-    const at = (slot: number): { x: number; y: number } => ({ x: wide[slot]?.bx ?? -1, y: wide[slot]?.by ?? -1 })
-    // 酉鸡 0.938W、祖师爷 0.861W、寅虎 0.104W、亥猪 0.667W/0.752H（槽位：11 / 1 / 4 / 13）。
-    expect(at(11).x).toBeCloseTo(width * 0.938, 6)
-    expect(at(1).x).toBeCloseTo(width * 0.861, 6)
-    expect(at(4).x).toBeCloseTo(width * 0.104, 6)
-    expect(at(13).x).toBeCloseTo(width * 0.667, 6)
-    expect(at(13).y).toBeCloseTo(height * 0.752, 6)
-    // 三条横向带：0.178H / 0.467H / 0.752H。
-    expect(at(2).y).toBeCloseTo(height * 0.178, 6)
-    expect(at(0).y).toBeCloseTo(height * 0.467, 6)
-    expect(at(10).y).toBeCloseTo(height * 0.752, 6)
-    // 整张图必须铺开：最左与最右相差 ≥ 0.8W（缩成一团时这条会红）。
-    expect(width * 0.938 - width * 0.104).toBeGreaterThan(width * 0.8)
+    const applied = layoutHomeNodes({ nodes: wide, mode: 'landscape', width, height, measure })
+    expect(wide[0]?.bx).toBeCloseTo(width / 2, 6)
+    for (const node of wide) {
+      expect(node.bx).toBeGreaterThan(0)
+      expect(node.bx).toBeLessThan(width)
+      expect(node.by).toBeGreaterThan(0)
+      expect(node.by).toBeLessThan(height)
+    }
+    // 矮舞台的 k 由高度决定（设计稿同一个式子）：这一档本来就是一圈紧凑星座，不再要求铺满宽度。
+    const xs = wide.map((node) => node.bx ?? 0)
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(0)
+    // 缩放随舞台变化：更大的舞台 → 更大的 grow（用同一槽位两点间距离比较）。
+    const bigger = nodes()
+    layoutHomeNodes({ nodes: bigger, mode: 'landscape', width: 1600, height: 900, measure })
+    const spread = (list: typeof wide): number => Math.abs((list[11]?.bx ?? 0) - (list[8]?.bx ?? 0))
+    expect(spread(bigger)).toBeGreaterThan(spread(wide))
+    void applied
   })
 
 })

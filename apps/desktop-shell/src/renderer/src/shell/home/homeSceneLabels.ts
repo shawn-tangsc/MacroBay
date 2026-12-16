@@ -4,7 +4,6 @@
  * 照设计稿 `placeLabels` / `placeFloatsSafe` 转写：候选位置按半径逐圈试，评分里「出舞台」最重、
  * 「压到别人」次之；找不到干净位置就隐藏（宁可不显示，也不挡住别人的名字）。
  */
-import type { HomeLayoutMode } from './homeLayout'
 import type { SceneNode } from './homeSceneNodes'
 import type { SceneGraph } from './homeScenePaint'
 
@@ -25,9 +24,8 @@ export function placeSceneLabels(input: {
   rotCX: number
   rotCY: number
   spinAngle: number
-  mode: HomeLayoutMode
 }): void {
-  const { stage, nodes, floats, graph, rotCX, rotCY, spinAngle, mode } = input
+  const { stage, nodes, floats, graph, rotCX, rotCY, spinAngle } = input
   const stageRect = stage.getBoundingClientRect()
   const hit = (a: DOMRect, b: DOMRect, pad = 2): boolean =>
     !(a.right + pad <= b.left || b.right + pad <= a.left || a.bottom + pad <= b.top || b.bottom + pad <= a.top)
@@ -52,10 +50,8 @@ export function placeSceneLabels(input: {
     let ax = anchor?.x ?? graph.chief.x
     let ay = anchor?.y ?? graph.chief.y
     if (float.dx !== undefined || float.dy !== undefined) {
-      if (mode === 'landscape') {
-        ax = (anchor?.x ?? graph.chief.x) + (float.dx ?? 0)
-        ay = (anchor?.y ?? graph.chief.y) + (float.dy ?? 0)
-      } else if (anchor !== undefined) {
+      // 偏移跟着星座一起转（2026-12-17 设计：横屏也整盘转，固定坐标的浮层随星座走）。
+      if (anchor !== undefined) {
         const dx = (anchor.bx ?? anchor.x) + (float.dx ?? 0) - rotCX
         const dy = (anchor.by ?? anchor.y) + (float.dy ?? 0) - rotCY
         ax = rotCX + dx * cos - dy * sin

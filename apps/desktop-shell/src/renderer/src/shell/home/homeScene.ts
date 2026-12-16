@@ -95,7 +95,7 @@ export function mountHomeScene(
     if (graph !== null) {
       syncGraphPositions(graph, nodes.states)
       syncGraphBlobs(graph, rotCX, rotCY, spinAngle)
-      placeSceneLabels({ stage, nodes: nodes.states, floats, graph, rotCX, rotCY, spinAngle, mode })
+      placeSceneLabels({ stage, nodes: nodes.states, floats, graph, rotCX, rotCY, spinAngle })
     }
   }
 
