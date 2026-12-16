@@ -44,14 +44,9 @@ function parseChunk(raw: string): ChatCompletionStreamChunk | null {
 
 export type AgentChatRuntimeMentionedModelInput = AgentRuntimeMentionedModelInput
 
-/** Display-only context card for a user message; the raw reference stays in `text`. */
-export type AgentChatContextReference = {
-  kind: string
-  label: string
-  detail?: string
-  /** Product-owned identity for renderers/actions; never displayed raw. */
-  payload?: Record<string, unknown>
-}
+import type { AgentChatContextReference } from '../../agent/contracts/chatContext'
+
+export type { AgentChatContextReference } from '../../agent/contracts/chatContext'
 
 export type AgentChatRuntimeRequest = {
   agentId: string
