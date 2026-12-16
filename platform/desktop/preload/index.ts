@@ -2,7 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron'
 
 import { IpcChannels } from '../ipc/channels'
 import { createDshNamespace } from './namespaces/dsh'
-import { createDshRolesNamespace } from './namespaces/dshRoles'
+import { createAgentRolesNamespace } from './namespaces/agentRoles'
 import { createLocalMcpNamespace } from './namespaces/localMcp'
 import { createNotificationsNamespace } from './namespaces/notifications'
 import type {
@@ -270,7 +270,7 @@ const api = {
   /** 旁路（AI 直连页）：五条，只服务那一页；不 attach 就不起进程。 */
   dsh: createDshNamespace(ipcRenderer),
   /** 花名册角色（设置 › AI 角色）：四条，只服务那一屏。 */
-  dshRoles: createDshRolesNamespace(ipcRenderer),
+  agentRoles: createAgentRolesNamespace(ipcRenderer),
   localMcp: createLocalMcpNamespace(ipcRenderer),
   jobs: {
     getRun: (runId: string) => ipcRenderer.invoke(IpcChannels.jobsGetRun, runId),

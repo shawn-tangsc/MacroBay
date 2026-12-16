@@ -77,7 +77,7 @@ export function registerDshIpc(
   ipcMain.handle(IpcChannels.dshStatus, (event) => hostOrThrow(event).status())
 
   // 生成帖子：产品侧注册了 runner 就转发；没注册如实回「未接线」，不假装跑过。
-  ipcMain.handle(IpcChannels.dshPostGeneration, async (event) => {
+  ipcMain.handle(IpcChannels.agentPostGeneration, async (event) => {
     hostOrThrow(event)
     const runner = postGenerationRunner()
     if (runner === undefined) return { ok: false, step: 'unavailable', detail: '生成帖子未接线', seconds: 0 }

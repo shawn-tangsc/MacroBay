@@ -321,12 +321,12 @@ export const IpcChannels = {
   dshStatus: 'platform:dsh-status',
   dshFocus: 'platform:dsh-focus',
   /** 殿里「生成帖子」按钮：从新闻库捞一条素材，走群任务运行时让巳蛇那条线出一帖（2026-12-13）。 */
-  dshPostGeneration: 'platform:dsh-post-generation',
-  /** 花名册（DSH 角色）：列出现状 / 预览重置代价 / 重置单只 / 应用清单差异。 */
-  dshRolesList: 'platform:dsh-roles-list',
-  dshRolesApply: 'platform:dsh-roles-apply',
+  agentPostGeneration: 'platform:agent-post-generation',
+  /** 花名册（智能体角色）：列出现状 / 预览重置代价 / 重置单只 / 应用清单差异。 */
+  agentRolesList: 'platform:agent-roles-list',
+  agentRolesApply: 'platform:agent-roles-apply',
   /** 用代码里的清单重写角色配置文件：不删 bot、不删会话（2026-12-11 用户要求的出路）。 */
-  dshRolesRebuildConfig: 'platform:dsh-roles-rebuild-config',
+  agentRolesRebuildConfig: 'platform:agent-roles-rebuild-config',
   /** 通用 product IPC 分发：payload 为 (productId, method, data?) */
   productIpcInvoke: 'platform:product-ipc-invoke',
   /** 通用 product IPC 事件：payload 为 { productId, event, data } */

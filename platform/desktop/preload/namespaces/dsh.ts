@@ -26,6 +26,6 @@ export function createDshNamespace(ipcRenderer: IpcRenderer) {
       ipcRenderer.invoke(IpcChannels.dshFocus, { focused }) as Promise<{ status: string }>,
     /** 「生成帖子」：从新闻库捞一条素材，走群任务运行时跑完一条新线（不改发帖旧链路）。 */
     postGeneration: () =>
-      ipcRenderer.invoke(IpcChannels.dshPostGeneration) as Promise<{ ok: boolean; detail: string; seconds: number }>
+      ipcRenderer.invoke(IpcChannels.agentPostGeneration) as Promise<{ ok: boolean; detail: string; seconds: number }>
   }
 }

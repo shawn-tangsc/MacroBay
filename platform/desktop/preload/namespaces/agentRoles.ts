@@ -16,16 +16,16 @@ import type {
  * 刻意不回传 botId 到界面：名单里只出现 roleId 与显示名，写请求按 roleId 走——
  * 界面拿不到 botId，也就不可能把它拼进任何文案。
  */
-export function createDshRolesNamespace(ipcRenderer: IpcRenderer) {
+export function createAgentRolesNamespace(ipcRenderer: IpcRenderer) {
   return {
-    list: () => ipcRenderer.invoke(IpcChannels.dshRolesList) as Promise<DshRolesSnapshot>,
+    list: () => ipcRenderer.invoke(IpcChannels.agentRolesList) as Promise<DshRolesSnapshot>,
     /** 应用清单差异：建缺失 / 退役多余。 */
-    apply: () => ipcRenderer.invoke(IpcChannels.dshRolesApply) as Promise<ApplyRosterOutcome>,
+    apply: () => ipcRenderer.invoke(IpcChannels.agentRolesApply) as Promise<ApplyRosterOutcome>,
     /**
      * 「角色配置读不出来」时的那条出路（2026-12-11）：用代码里的清单重写配置文件。
      * **不删 bot、不删会话、不改人设**；与 `apply` 的区别是它不执行任何删除。
      */
     rebuildConfig: () =>
-      ipcRenderer.invoke(IpcChannels.dshRolesRebuildConfig) as Promise<DshRosterRebuildResult>
+      ipcRenderer.invoke(IpcChannels.agentRolesRebuildConfig) as Promise<DshRosterRebuildResult>
   }
 }

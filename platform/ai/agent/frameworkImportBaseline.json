@@ -186,7 +186,7 @@
     "platform/desktop/main/window/embeddedHost.ts -> @platform/ai/agent/frameworks/dsh/dshPerfProbe",
     "platform/desktop/main/window/embeddedHost.ts -> @platform/ai/agent/frameworks/dsh/dshProcess",
     "platform/desktop/main/window/embeddedHost.ts -> @platform/ai/agent/frameworks/dsh/dshTeamShell",
-    "platform/desktop/preload/namespaces/dshRoles.ts -> @platform/ai/agent/frameworks/dsh/dshDsBotStartupOnce",
-    "platform/desktop/preload/namespaces/dshRoles.ts -> @platform/ai/agent/frameworks/dsh/dshRosterIpc"
+    "platform/desktop/preload/namespaces/agentRoles.ts -> @platform/ai/agent/frameworks/dsh/dshDsBotStartupOnce",
+    "platform/desktop/preload/namespaces/agentRoles.ts -> @platform/ai/agent/frameworks/dsh/dshRosterIpc"
   ]
 }
