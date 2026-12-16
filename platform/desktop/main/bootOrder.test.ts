@@ -61,9 +61,8 @@ describe('boot order: state the first screen reads is settled before the rendere
     expectBeforeMount('taskAutomationMaintenance.recoverAfterRestart()')
   })
 
-  it('settles the tool and MCP runtime state before the mount', () => {
+  it('settles the tool and task runtime state before the mount', () => {
     expectBeforeMount('syncProductToolsRuntimeFromState(await agentStore.getState())')
-    expectBeforeMount('mcpRuntimeService.syncFromState(await agentStore.getState())')
     expectBeforeMount('agentTaskSchedulerRuntimeService.syncFromState(await agentStore.getState())')
   })
 

@@ -7,7 +7,6 @@ import type { AgentSessionEntity } from '../schemas/sessionSchemas'
 import { DEFAULT_SYSTEM_WORKSPACE_PATH, type AgentWorkspaceEntity } from '../schemas/workspaceSchemas'
 import { createAgentStoreState } from '../store/agentStore'
 import { ToolRegistry } from '../tools/registry'
-import { McpRuntimeService } from '../mcp/McpRuntimeService'
 import { SkillsRuntimeService } from '../skills/SkillsRuntimeService'
 import { AgentRuntimeCompositionService } from './AgentRuntimeCompositionService'
 
@@ -82,7 +81,6 @@ const skill: InstalledSkill = {
 describe('agent runtime composition service', () => {
   it('carries the normalized session allowlist into the composition', async () => {
     const toolRegistry = new ToolRegistry()
-    const mcpRuntime = new McpRuntimeService({ toolRegistry })
     const skillsRuntime = new SkillsRuntimeService({ getSkillTools: () => [] })
     const state = createAgentStoreState({
       agents: [agent],
@@ -92,7 +90,6 @@ describe('agent runtime composition service', () => {
 
     const composition = await new AgentRuntimeCompositionService({
       toolRegistry,
-      mcpRuntime,
       skillsRuntime
     }).compose({ state, agentId: 'agent-1', sessionId: 'session-1' })
 
@@ -101,7 +98,6 @@ describe('agent runtime composition service', () => {
 
   it('leaves the session allowlist undefined when the session has none', async () => {
     const toolRegistry = new ToolRegistry()
-    const mcpRuntime = new McpRuntimeService({ toolRegistry })
     const skillsRuntime = new SkillsRuntimeService({ getSkillTools: () => [] })
     const state = createAgentStoreState({
       agents: [agent],
@@ -111,7 +107,6 @@ describe('agent runtime composition service', () => {
 
     const composition = await new AgentRuntimeCompositionService({
       toolRegistry,
-      mcpRuntime,
       skillsRuntime
     }).compose({ state, agentId: 'agent-1', sessionId: 'session-1' })
 
@@ -120,7 +115,6 @@ describe('agent runtime composition service', () => {
 
   it('carries the agent session-allowlist switch and defaults it to false', async () => {
     const toolRegistry = new ToolRegistry()
-    const mcpRuntime = new McpRuntimeService({ toolRegistry })
     const skillsRuntime = new SkillsRuntimeService({ getSkillTools: () => [] })
 
     const strictState = createAgentStoreState({
@@ -130,12 +124,12 @@ describe('agent runtime composition service', () => {
     })
     const legacyState = createAgentStoreState({ agents: [agent], sessions: [session], workspaces: [workspace] })
 
-    const strict = await new AgentRuntimeCompositionService({ toolRegistry, mcpRuntime, skillsRuntime }).compose({
+    const strict = await new AgentRuntimeCompositionService({ toolRegistry, skillsRuntime }).compose({
       state: strictState,
       agentId: 'agent-1',
       sessionId: 'session-1'
     })
-    const legacy = await new AgentRuntimeCompositionService({ toolRegistry, mcpRuntime, skillsRuntime }).compose({
+    const legacy = await new AgentRuntimeCompositionService({ toolRegistry, skillsRuntime }).compose({
       state: legacyState,
       agentId: 'agent-1',
       sessionId: 'session-1'
@@ -147,7 +141,6 @@ describe('agent runtime composition service', () => {
 
   it('builds a driver-ready runtime snapshot from agent/session/store state', async () => {
     const toolRegistry = new ToolRegistry()
-    const mcpRuntime = new McpRuntimeService({ toolRegistry })
     const skillsRuntime = new SkillsRuntimeService({
       getSkillTools: () => ['Read', 'Grep']
     })
@@ -165,12 +158,10 @@ describe('agent runtime composition service', () => {
       skills: [skill],
       agentSkills: [{ agentId: 'agent-1', skillId: 'skill-1', isEnabled: true }]
     })
-    mcpRuntime.syncFromState(state)
     skillsRuntime.syncAgentTools(state, 'agent-1')
 
     const composition = await new AgentRuntimeCompositionService({
       toolRegistry,
-      mcpRuntime,
       skillsRuntime
     }).compose({
       state,
@@ -192,14 +183,7 @@ describe('agent runtime composition service', () => {
         FOO: 'bar'
       },
       mcp: {
-        sources: [
-          {
-            serverId: 'mcp-files',
-            sourceId: 'mcp:mcp-files',
-            toolCount: 2,
-            isActive: true
-          }
-        ],
+        sources: [],
         servers: [
           {
             id: 'mcp-files',
@@ -272,7 +256,6 @@ describe('agent runtime composition service', () => {
       }
     ])
 
-    const mcpRuntime = new McpRuntimeService({ toolRegistry })
     const skillsRuntime = new SkillsRuntimeService({
       getSkillTools: (installedSkill) => (installedSkill.id === 'skill-1' ? ['Grep'] : ['Edit Code'])
     })
@@ -308,13 +291,11 @@ describe('agent runtime composition service', () => {
         { agentId: 'agent-2', skillId: 'skill-2', isEnabled: true }
       ]
     })
-    mcpRuntime.syncFromState(state)
     skillsRuntime.syncAgentTools(state, 'agent-1')
     skillsRuntime.syncAgentTools(state, 'agent-2')
 
     const composition = await new AgentRuntimeCompositionService({
       toolRegistry,
-      mcpRuntime,
       skillsRuntime
     }).compose({
       state,
@@ -341,7 +322,6 @@ describe('agent runtime composition service', () => {
     }
     const composition = await new AgentRuntimeCompositionService({
       toolRegistry: new ToolRegistry(),
-      mcpRuntime: new McpRuntimeService({ toolRegistry: new ToolRegistry() }),
       skillsRuntime: new SkillsRuntimeService()
     }).compose({
       state: createAgentStoreState({
@@ -357,49 +337,6 @@ describe('agent runtime composition service', () => {
     expect(composition.workspacePath).toBe(DEFAULT_SYSTEM_WORKSPACE_PATH)
   })
 
-  it('only exposes MCP runtime sources that are enabled for the current agent', async () => {
-    const toolRegistry = new ToolRegistry()
-    const mcpRuntime = new McpRuntimeService({ toolRegistry })
-    const skillsRuntime = new SkillsRuntimeService()
-    const otherServer: McpServerEntity = {
-      ...mcpServer,
-      id: 'mcp-git',
-      name: 'Git'
-    }
-    const state = createAgentStoreState({
-      agents: [agent],
-      sessions: [session],
-      workspaces: [workspace],
-      mcpServers: [mcpServer, otherServer],
-      mcpToolsByServerId: {
-        'mcp-files': [{ id: 'read_file', name: 'read_file' }],
-        'mcp-git': [{ id: 'git_status', name: 'git_status' }]
-      }
-    })
-    mcpRuntime.syncFromState(state)
-
-    const composition = await new AgentRuntimeCompositionService({
-      toolRegistry,
-      mcpRuntime,
-      skillsRuntime
-    }).compose({
-      state,
-      agentId: 'agent-1',
-      sessionId: 'session-1'
-    })
-
-    expect(composition.mcp.servers.map((server) => server.id)).toEqual(['mcp-files'])
-    expect(composition.mcp.sources).toEqual([
-      {
-        serverId: 'mcp-files',
-        sourceId: 'mcp:mcp-files',
-        toolCount: 1,
-        isActive: true,
-        runtimeState: 'connecting'
-      }
-    ])
-  })
-
   it('projects task-management tools only for autonomous Agents', async () => {
     const autonomousAgent: AgentEntity = {
       ...agent,
@@ -407,7 +344,6 @@ describe('agent runtime composition service', () => {
     }
     const normalComposition = new AgentRuntimeCompositionService({
       toolRegistry: new ToolRegistry(),
-      mcpRuntime: new McpRuntimeService({ toolRegistry: new ToolRegistry() }),
       skillsRuntime: new SkillsRuntimeService()
     })
     const autonomousComposition = await normalComposition.compose({
@@ -432,7 +368,6 @@ describe('agent runtime composition service', () => {
   it('throws a clear error when the target agent or session is missing', async () => {
     const compositionService = new AgentRuntimeCompositionService({
       toolRegistry: new ToolRegistry(),
-      mcpRuntime: new McpRuntimeService({ toolRegistry: new ToolRegistry() }),
       skillsRuntime: new SkillsRuntimeService()
     })
     const state = createAgentStoreState()
@@ -454,7 +389,6 @@ describe('agent runtime composition service', () => {
     }
     const compositionService = new AgentRuntimeCompositionService({
       toolRegistry: new ToolRegistry(),
-      mcpRuntime: new McpRuntimeService({ toolRegistry: new ToolRegistry() }),
       skillsRuntime: new SkillsRuntimeService()
     })
     const state = createAgentStoreState({
@@ -475,7 +409,6 @@ describe('agent runtime composition service', () => {
   it('uses the resolved effective model when the agent has no explicit model', async () => {
     const compositionService = new AgentRuntimeCompositionService({
       toolRegistry: new ToolRegistry(),
-      mcpRuntime: new McpRuntimeService({ toolRegistry: new ToolRegistry() }),
       skillsRuntime: new SkillsRuntimeService(),
       resolveEffectiveModel: async () => ({
         model: 'anthropic:claude-sonnet',
@@ -501,7 +434,6 @@ describe('agent runtime composition service', () => {
   it('keeps the agent model when no effective-model resolver is wired', async () => {
     const compositionService = new AgentRuntimeCompositionService({
       toolRegistry: new ToolRegistry(),
-      mcpRuntime: new McpRuntimeService({ toolRegistry: new ToolRegistry() }),
       skillsRuntime: new SkillsRuntimeService()
     })
 

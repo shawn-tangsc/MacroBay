@@ -1,4 +1,4 @@
-import type { McpRuntimeSourceSnapshot } from '../../../mcp/McpRuntimeService'
+import type { McpRuntimeSourceSnapshot } from '../../../schemas/mcpServerSchemas'
 import type { McpServerEntity } from '../../../schemas/mcpServerSchemas'
 
 export type ClaudeCodeMcpServerConfig =

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { McpRuntimeSourceSnapshot } from '../../../mcp/McpRuntimeService'
+import type { McpRuntimeSourceSnapshot } from '../../../schemas/mcpServerSchemas'
 import type { McpServerEntity } from '../../../schemas/mcpServerSchemas'
 import { buildClaudeCodeMcpServerConfigs } from './ClaudeCodeMcpServerConfig'
 

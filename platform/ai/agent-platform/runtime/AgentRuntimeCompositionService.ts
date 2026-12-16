@@ -4,7 +4,6 @@ import type { AgentStoreState } from '../store/agentStore'
 import { buildAgentToolCatalog } from '../tools/agentToolCatalog'
 import { ToolRegistry } from '../tools/registry'
 import type { Tool } from '../schemas/toolSchemas'
-import type { McpRuntimeService, McpRuntimeSnapshot } from '../mcp/McpRuntimeService'
 import {
   buildSkillRuntimeSourceId,
   type SkillsRuntimeService
@@ -18,7 +17,7 @@ import {
   type TaskManagementToolsRuntimeSnapshot
 } from './tasks/TaskManagementToolRuntimeService'
 import { DEFAULT_SYSTEM_WORKSPACE_PATH, type AgentWorkspaceType } from '../schemas/workspaceSchemas'
-import type { McpServerEntity } from '../schemas/mcpServerSchemas'
+import type { McpRuntimeSnapshot, McpServerEntity } from '../schemas/mcpServerSchemas'
 import type { EffectiveAgentModel } from './effectiveAgentModel'
 import { normalizeSessionAllowedTools } from '../tools/sessionAllowedTools'
 
@@ -64,7 +63,6 @@ type AgentRuntimeCompositionInput = {
 
 type AgentRuntimeCompositionServiceDependencies = {
   toolRegistry: ToolRegistry
-  mcpRuntime: Pick<McpRuntimeService, 'getSnapshotForServerIds'>
   skillsRuntime: Pick<SkillsRuntimeService, 'getAgentRuntime'>
   productToolsRuntime?: Pick<ProductAgentToolRuntimeService, 'getAgentRuntime'>
   taskManagementRuntime?: Pick<TaskManagementToolRuntimeService, 'getAgentRuntime'>
@@ -129,7 +127,7 @@ export class AgentRuntimeCompositionService {
         disabled: toolCatalog.disabled
       },
       mcp: {
-        ...this.deps.mcpRuntime.getSnapshotForServerIds(enabledMcpServerIds),
+        sources: [],
         servers: input.state.mcpServers
           .filter((server) => enabledMcpServerIds.includes(server.id))
           .map((server) => ({

@@ -35,6 +35,29 @@ export type McpRuntimeStatus = {
   lastCheckedAt: number
 }
 
+/** 旧本地运行时的 MCP 客户端快照形状；客户端服务已退役，运行时组合仍以空 sources 携带。 */
+export type McpRuntimeSourceSnapshot = {
+  serverId: string
+  sourceId: string
+  toolCount: number
+  isActive: boolean
+  runtimeState: McpRuntimeState
+  runtimeMessage?: string
+  runtimeErrorKind?: McpRuntimeErrorKind
+  runtimeRetryable?: boolean
+  runtimeLifecycleState?: McpRuntimeLifecycleState
+  reconnectAttempt?: number
+  maxReconnectAttempts?: number
+  reconnectExhausted?: boolean
+  reconnectDelayMs?: number
+  nextReconnectAt?: number
+  lastCheckedAt?: number
+}
+
+export type McpRuntimeSnapshot = {
+  sources: McpRuntimeSourceSnapshot[]
+}
+
 export type McpConfigSample = {
   command: string
   args: string[]

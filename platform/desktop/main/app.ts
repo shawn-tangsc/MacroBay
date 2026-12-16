@@ -20,7 +20,6 @@ import { ClaudeCodeRuntimeDriver } from '../../ai/agent-platform/runtime/drivers
 import { RuntimeDriverRegistry } from '../../ai/agent-platform/runtime/RuntimeDriverRegistry'
 import { ToolApprovalRegistry } from '../../ai/agent-platform/runtime/policy'
 import { createAgentPlatformServices } from '../../ai/agent-platform/services'
-import { McpRuntimeService } from '../../ai/agent-platform/mcp'
 import { mergeAgentRuntimeSessionState, reconcileStalePendingMessages, type AgentStoreState } from '../../ai/agent-platform/store/agentStore'
 import { processBootId } from './processBootId'
 import { requestRuntimeSingleInstanceLock } from './runtimeSingleInstanceLock'
@@ -161,7 +160,6 @@ import { createAgentStateCoordinator, type ReplaceAgentStateOptions } from './ag
 import { createAgentTaskJobBridge } from './agentTaskJobBridge'
 import { createAgentTaskRunController } from './agentTaskRunController'
 import { registerJobIpcHandlers } from './jobIpcHandlers'
-import { createMcpRuntimeServerHostFactory } from './mcpRuntimeServerHostFactory'
 import { createSkillRuntimeCapabilityResolver, createSkillRuntimeToolsResolver } from './skillRuntimeCapabilities'
 import { createSkillRuntimeToolHost } from './skillRuntimeToolHost'
 import { persistSkillRowChanges } from './skillRowPersistence'
@@ -335,7 +333,6 @@ const webSearchCredentialStore = createWebSearchCredentialStore(
     toolRegistry,
     productAgentToolRegistry,
     productAgentToolRuntimeService,
-    mcpRuntimeService,
     skillsRuntimeService,
     taskManagementToolRuntimeService,
     agentRuntimeCompositionService,
@@ -382,7 +379,7 @@ const runtimeDisposer = createRuntimeDisposer({
   stopTaskScheduler: () => agentTaskSchedulerRuntimeService.stop(),
   stopJobs: () => getJobRuntimeForDisposal()?.stopAll(),
   disposeProductServices: () => productServiceDisposerRegistry.disposeAll(),
-  disposeAgentRuntimes: [() => agentRuntimeService.dispose(), () => mcpRuntimeService.dispose()],
+  disposeAgentRuntimes: [() => agentRuntimeService.dispose()],
   disposeWorkspace: async () => getPanelWorkspaceForDisposal()?.dispose(),
   reportWorkspaceDispose: (report) => reportPanelWorkspaceDispose({ report }),
   closeJobRunStore: () => jobRunStore.close(),
@@ -468,7 +465,6 @@ agentStateCoordinator = createAgentStateCoordinator({
   reconcileWorkspaceSkills: skillService.reconcileWorkspaceSkills.bind(skillService),
   syncSkillsRuntimeFromState,
   syncProductToolsRuntimeFromState: syncProductToolsRuntimeFromState,
-  syncMcpRuntimeFromState: (state) => mcpRuntimeService.syncFromState(state),
   syncChannelsFromState: () => undefined,
   syncTaskSchedulerFromState: (state) => agentTaskSchedulerRuntimeService.syncFromState(state),
   emitStateChanged: (state) => {
@@ -1065,7 +1061,6 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
   taskAutomationMaintenance.recoverAfterRestart()
   markBootStep('restore-tools-mcp-scheduler', 'start')
   syncProductToolsRuntimeFromState(await agentStore.getState())
-  mcpRuntimeService.syncFromState(await agentStore.getState())
   agentTaskSchedulerRuntimeService.syncFromState(await agentStore.getState())
   // 界面先上：通道的网络恢复（起运行时 + 自检退避）挪到挂载之后，理由见 `boot/desktopBootSequence.ts`。
   await loadWindowThenRestoreInBackground({

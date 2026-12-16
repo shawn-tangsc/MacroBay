@@ -1,5 +1,5 @@
 import type { AgentEffort, AgentPermissionMode } from '../../../schemas/agentSchemas'
-import type { McpRuntimeSourceSnapshot } from '../../../mcp/McpRuntimeService'
+import type { McpRuntimeSourceSnapshot } from '../../../schemas/mcpServerSchemas'
 import { cloneAgentSkillRuntimeEntry, type AgentSkillRuntimeEntry } from '../../../skills/skillRuntimeSchemas'
 import type { ClaudeCodeMcpServerConfig } from './ClaudeCodeMcpServerConfig'
 import type { ClaudeCodeCompositionSettings } from './ClaudeCodeSettingsBuilder'

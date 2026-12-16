@@ -1,6 +1,6 @@
 import type { AgentPermissionMode } from '../../../schemas/agentSchemas'
 import type { ToolApproval } from '../../../schemas/toolSchemas'
-import type { McpRuntimeSourceSnapshot } from '../../../mcp/McpRuntimeService'
+import type { McpRuntimeSourceSnapshot } from '../../../schemas/mcpServerSchemas'
 import type { ClaudeCodeCompositionSettings } from './ClaudeCodeSettingsBuilder'
 
 export type ClaudeCodeToolApprovalDecision =

@@ -9,7 +9,6 @@ import { resolveEffectiveAgentModel } from '../../../ai/agent-platform/runtime/e
 import { TaskManagementToolRuntimeService } from '../../../ai/agent-platform/runtime/tasks'
 import { RuntimeDriverRegistry } from '../../../ai/agent-platform/runtime/RuntimeDriverRegistry'
 import { ToolApprovalRegistry } from '../../../ai/agent-platform/runtime/policy'
-import { McpRuntimeService } from '../../../ai/agent-platform/mcp'
 import { createSkillSearchService } from '../../../ai/agent-platform/skills/skillSearchService'
 import { createSkillService } from '../../../ai/agent-platform/skills/skillService'
 import { SkillsRuntimeService } from '../../../ai/agent-platform/skills/SkillsRuntimeService'
@@ -20,8 +19,6 @@ import { ProductAgentToolRegistry, ProductAgentToolRuntimeService } from '../../
 import { createSqliteProductAgentToolTraceRepository } from '../../../ai/agent-platform/productTools/createSqliteProductAgentToolTraceRepository'
 import { setProductMcpToolSource } from '../mcp/productMcpTools'
 import { reportPanelWorkspaceFlush } from '../workspace/panelWorkspaceStartupReport'
-import { refreshAgentMcpTools } from '../agentMcpRefresh'
-import { createMcpRuntimeServerHostFactory } from '../mcpRuntimeServerHostFactory'
 import { createSkillRuntimeCapabilityResolver, createSkillRuntimeToolsResolver } from '../skillRuntimeCapabilities'
 import { createSkillRuntimeToolHost } from '../skillRuntimeToolHost'
 import { replaceAgentStateForConstruction } from './agentStateBridge'
@@ -128,24 +125,6 @@ function registerProductAgentToolHandler(registration: ProductAgentToolHandlerRe
 // 旁路的 MCP 暴露：工具清单从这张产品工具表长出来（产品加一个只读能力，那边自动多一个工具）。
 // 这里只给取数函数，不在装配期取——旁路是懒启动的，取数发生在用户真的点开那一页时。
 setProductMcpToolSource(() => productAgentToolRegistry.listResolvedRegistrations())
-const mcpRuntimeService = new McpRuntimeService({
-  toolRegistry,
-  createServerHost: createMcpRuntimeServerHostFactory({}),
-  onServerToolsChanged: async (serverId) => {
-    try {
-      await refreshAgentMcpTools(
-        {
-          getState: () => agentStore.getState(),
-          refreshServerTools: mcpRuntimeService.refreshServerTools.bind(mcpRuntimeService),
-          replaceAgentState: replaceAgentStateForConstruction
-        },
-        serverId
-      )
-    } catch {
-      // Keep the last written runtime status/tool catalog; renderer refresh affordances can retry explicitly.
-    }
-  }
-})
 const skillsRuntimeService = new SkillsRuntimeService({
   toolRegistry,
   getSkillTools: skillRuntimeToolsResolver,
@@ -163,7 +142,6 @@ const taskManagementToolRuntimeService = new TaskManagementToolRuntimeService({
 })
 const agentRuntimeCompositionService = new AgentRuntimeCompositionService({
   toolRegistry,
-  mcpRuntime: mcpRuntimeService,
   skillsRuntime: skillsRuntimeService,
   productToolsRuntime: productAgentToolRuntimeService,
   taskManagementRuntime: taskManagementToolRuntimeService,
@@ -247,7 +225,6 @@ async function flushPanelWorkspaceLayoutForExit(): Promise<void> {
     toolRegistry,
     productAgentToolRegistry,
     productAgentToolRuntimeService,
-    mcpRuntimeService,
     skillsRuntimeService,
     taskManagementToolRuntimeService,
     agentRuntimeCompositionService,

@@ -80,7 +80,6 @@ export function createAssistantsAndRuntimes(ports: AssistantsAndRuntimesPorts): 
     productAgentToolRegistry,
     productAgentToolRuntimeService,
     taskManagementToolRuntimeService,
-    mcpRuntimeService,
     agentRuntimeService,
     agentRuntimeCompositionService
   } = ports.agentRuntime
@@ -216,7 +215,6 @@ export function createAssistantsAndRuntimes(ports: AssistantsAndRuntimesPorts): 
     const nextState = await agentStore.update((current) => mergeAgentRuntimeSessionState(current, runtimeSnapshot, sessionId))
     syncSkillsRuntimeFromState(nextState)
     syncProductToolsRuntimeFromState(nextState)
-    mcpRuntimeService.syncFromState(nextState)
     agentTaskSchedulerRuntimeService.syncFromState(nextState)
     agentBroadcasts.stateChanged(nextState)
     return nextState

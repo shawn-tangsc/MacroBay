@@ -9,7 +9,6 @@ type AgentStateCoordinatorDependencies = {
   reconcileWorkspaceSkills: SkillService['reconcileWorkspaceSkills']
   syncSkillsRuntimeFromState: (state: AgentStoreState) => void
   syncProductToolsRuntimeFromState?: (state: AgentStoreState) => void
-  syncMcpRuntimeFromState: (state: AgentStoreState) => void
   syncChannelsFromState: (state: AgentStoreState) => Promise<unknown> | void
   syncTaskSchedulerFromState: (state: AgentStoreState) => void
   emitStateChanged: (state: AgentStoreState) => void
@@ -38,7 +37,6 @@ export function createAgentStateCoordinator(deps: AgentStateCoordinatorDependenc
     const nextState = await deps.replaceState(withBuiltinDefaults, options.persist)
     deps.syncSkillsRuntimeFromState(nextState)
     deps.syncProductToolsRuntimeFromState?.(nextState)
-    deps.syncMcpRuntimeFromState(nextState)
     void deps.syncChannelsFromState(nextState)
     deps.syncTaskSchedulerFromState(nextState)
     deps.emitStateChanged(nextState)

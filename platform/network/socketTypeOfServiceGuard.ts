@@ -18,8 +18,7 @@ import type { AppLogLevel } from '../observability/logging/appLog'
  * 来路：这不是一次观潮自身崩溃的修复。用户看到的那个原生错误框来自另一个进程；观潮主进程
  * 的模型、渠道、更新、技能等出网都走 Electron `net.fetch`（Chromium 栈），不经过 undici。
  * 会走 Node 全局 fetch 的只有一类：`@modelcontextprotocol/sdk` 的远端 MCP（sse /
- * streamableHttp）传输在调用方不注入 `fetch` 时回落到全局 fetch（本仓的
- * `mcpRuntimeServerHostFactory` 正是这样构造的），Claude 运行时的 HTTP 则在子进程里。
+ * streamableHttp）传输在调用方不注入 `fetch` 时回落到全局 fetch，Claude 运行时的 HTTP 则在子进程里。
  * 同类调用在我们依赖里可能出现，所以提前兜住——这是防御，不是已发生的故障。
  *
  * 安装时机：必须在 `app.ts` 的模块加载期完成（早于 `app.whenReady()`）。导入阶段不发起
