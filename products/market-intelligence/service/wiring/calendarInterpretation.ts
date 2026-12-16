@@ -65,8 +65,6 @@ export function wireMacroCalendarEventInterpretation(deps: Readonly<{
    * 不传＝按本库建（只有测试/演示装配会这样）。
    */
   workLogWrites?: Pick<WorkLogWritePoints, 'interpretationRecorded'>
-  /** 一次任务一份独立上下文（§3.6）的端口：没接就不开 part（旁路，解读照常）。 */
-  partSessions?: import('../intelligence/macro-calendar/calendarEvidencePartSession').EvidencePartPorts
   /** 解读出稿推手机；不传＝这一路不推（测试与演示装配）。 */
   submitNotification?: (request: NotificationSubmitRequest) => Promise<Readonly<{ kind?: string }>>
   /** 高档自动补生成：没有作业运行时就不注册（测试与演示装配可以不排作业）。 */
@@ -110,8 +108,6 @@ export function wireMacroCalendarEventInterpretation(deps: Readonly<{
     // 诊断日志（`MI_CALENDAR_INTERPRETATION_REQUEST_SKIPPED`）走装配注入的日志口。
     ...(deps.log === undefined ? {} : { log: (level: 'info' | 'warn' | 'error', event: string,
       fields: Record<string, unknown>) => deps.log?.(level, event, fields) }),
-    // 一次任务一份独立上下文（§3.6）：手动解读真跑模型时开一条，跑完留一条结束消息。
-    ...(deps.partSessions === undefined ? {} : { partSessions: deps.partSessions }),
     /**
      * **读者点按钮那条路的反查**（2026-12-13）：只有事件键时，按标准表取出这一期的有效事件，
      * 再用与补生成同一处的事实拼法。取不到就返回 undefined，服务侧会如实报 `event-unresolved`

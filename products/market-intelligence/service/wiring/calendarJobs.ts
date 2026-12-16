@@ -8,7 +8,6 @@ import { createMacroCalendarScheduleJobRuntime, type MacroCalendarScheduleJobRun
 import { createWorkLogStore } from '../intelligence/store/workLogStore'
 import { createWorkLogWritePoints } from '../intelligence/store/workLogWritePoints'
 import { createEvidenceTaskRecorder } from '../intelligence/store/calendarEvidenceTaskRecord'
-import type { EvidencePartPorts } from '../intelligence/macro-calendar/calendarEvidencePartSession'
 import { createWebBackfillAnalystFromLookup }
   from '../intelligence/macro-calendar/marketCalendarWebBackfillLookup'
 import { createCalendarValueFilledJudge } from '../intelligence/macro-calendar/calendarValueFilledJudge'
@@ -61,8 +60,6 @@ export type MacroCalendarJobsWiringInput = Readonly<{
    * 日历库句柄由本文件已有的 `database` 提供。
    */
   hallDatabase?: DatabaseSync
-  /** 一次任务一份独立上下文（§3.6）的端口：没接就不开 part（旁路，任务照跑）。 */
-  partSessions?: EvidencePartPorts
   /**
    * **补到值之后「该不该推给读者」的接线**（用户 2026-12-11：由丑牛自己判断）。
    *
@@ -150,7 +147,6 @@ export function createMacroCalendarJobsWiring(input: MacroCalendarJobsWiringInpu
         evidenceTask: createEvidenceTaskRecorder({ database: input.hallDatabase,
           workLog: createWorkLogStore(input.hallDatabase) })
       }),
-      ...(input.partSessions === undefined ? {} : { evidencePart: input.partSessions })
     } }),
     releaseValues: { database: input.database, readActual: input.readActual },
     webBackfill: { database: input.database, askAnalyst,

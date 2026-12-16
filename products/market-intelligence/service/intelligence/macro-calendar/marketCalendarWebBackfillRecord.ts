@@ -1,5 +1,3 @@
-import type { EvidencePartPorts } from './calendarEvidencePartSession'
-import { appendEvidencePartEnd } from './calendarEvidencePartSession'
 import type { EvidenceTaskRecorder } from '../store/calendarEvidenceTaskRecord'
 import type { WorkLogWritePoints } from '../store/workLogWritePoints'
 import { oxDivisionTaskKeyOf } from './marketCalendarWebMetadataTick'
@@ -16,7 +14,7 @@ import type { WebBackfillTickOutcome } from './marketCalendarWebBackfillDispatch
  * 三件都是旁路：写不进去只记日志，已经落库的值不回滚。
  */
 export type WebBackfillWorkLog = Pick<WorkLogWritePoints, 'webBackfillRecorded'>
-  & Readonly<{ evidenceTask?: EvidenceTaskRecorder; evidencePart?: EvidencePartPorts }>
+  & Readonly<{ evidenceTask?: EvidenceTaskRecorder }>
 
 export async function recordDispatchedAttempt(input: Readonly<{
   workLog: WebBackfillWorkLog
@@ -44,16 +42,7 @@ export async function recordDispatchedAttempt(input: Readonly<{
     workLog.evidenceTask?.({
       requestKey, status: finalStatus, step: 'final', occurredAt, objectKey: dispatched.valueKey,
       ...(dispatched.expired === true ? { reasonCode: 'expired' } : {}),
-      // 终态行带 sessionId：殿里按它点回这一次的上下文。
-      ...(dispatched.sessionId === undefined ? {} : { sessionId: dispatched.sessionId })
     })
   }
 
-  if (dispatched.sessionId !== undefined && workLog.evidencePart !== undefined
-    && (dispatched.result === 'found' || dispatched.result === 'rejected')) {
-    await appendEvidencePartEnd(workLog.evidencePart, {
-      sessionId: dispatched.sessionId, requestKey,
-      succeeded: dispatched.result === 'found', workLogKey
-    })
-  }
 }

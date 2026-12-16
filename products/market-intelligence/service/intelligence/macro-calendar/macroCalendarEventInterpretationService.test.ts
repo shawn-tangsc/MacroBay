@@ -351,113 +351,34 @@ describe('重生成：同一函数、同一条 onReady 链', () => {
 })
 
 /**
- * **点了没反应要能查、要能说原因、要留一条上下文**（用户 2026-12-13）：
- * 早退点带原因码 + 一行具名日志；真跑模型的那一次开一条 part，跑完留一条结束消息；
- * 只读（不在点击那一路）不开 part。
+ * **点了没反应要能查、要能说原因**（用户 2026-12-13）：
+ * 早退点带原因码 + 一行具名日志；只读入口不写记录。
  */
-describe('request 诊断：原因码、日志、part', () => {
-  const partPorts = () => {
-    const created: string[] = []
-    const appended: Array<{ sessionId: string; messages: Array<{ data: { parts: Array<{ text?: string }> } }> }> = []
-    return {
-      created, appended,
-      ports: {
-        findAgentSessionByAutomationRef: async () => null,
-        createAgentSession: async (input: { originRef?: string }) => {
-          created.push(input.originRef ?? ''); return { id: 'session-1', agentId: 'zodiac-ox' }
-        },
-        appendAgentSessionMessages: async (input: { sessionId: string; messages: Array<{ data: { parts: Array<{ text?: string }> } }> }) => {
-          appended.push(input); return {}
-        }
-      }
-    }
-  }
-
-  it('① 事件解析不出 → failureCode=event-unresolved，并记一行具名日志；不开 part', async () => {
+describe('request 诊断：原因码与日志', () => {
+  it('① 事件解析不出 → failureCode=event-unresolved，并记一行具名日志', async () => {
     const log = vi.fn()
-    const part = partPorts()
     const service = createMacroCalendarInterpretationService({
       repository: { getEffectiveEventAsOf: () => undefined, listEffectiveMonthAsOf: [] } as never,
       database: undefined as never, now: () => now,
-      generator: { generate: vi.fn() } as never, log, partSessions: part.ports as never
+      generator: { generate: vi.fn() } as never, log
     })
     expect(await service.request({ eventKey: 'US.NOT.A.THING.RELEASE.2026-M11', locale: 'zh-CN' }))
       .toEqual({ state: 'absent', failureCode: 'event-unresolved' })
     expect(log).toHaveBeenCalledWith('warn', 'MI_CALENDAR_INTERPRETATION_REQUEST_SKIPPED',
       expect.objectContaining({ eventKey: 'US.NOT.A.THING.RELEASE.2026-M11', locale: 'zh-CN',
         reason: 'event-unresolved' }))
-    expect(part.created, '没跑模型就不开 part').toHaveLength(0)
   })
 
-  it('② 可解析且真跑模型 → 开一条 part（manual-interpretation:<eventKey>@…）并留一条结束消息', async () => {
-    const part = partPorts()
-    const service = createMacroCalendarInterpretationService({
-      repository: { getEffectiveEventAsOf: () => revision(), listEffectiveMonthAsOf: [] } as never,
-      database: undefined as never, now: () => now,
-      generator: { generate: vi.fn(async () => ({ state: 'ready' as const, text: '新稿', generatedAt: now,
-        snapshotHash: 'h', evidenceScope: ['event'], cached: false })) } as never,
-      partSessions: part.ports as never
-    })
-    const view = await service.request({ eventKey: 'US.CPI.RELEASE.2026-M10', locale: 'zh-CN' })
-    expect(view.state).toBe('ready')
-    expect(part.created).toHaveLength(1)
-    expect(part.created[0]).toBe(`manual-interpretation:US.CPI.RELEASE.2026-M10@${now}`)
-    // 2026-12-15：会话里至少两句——开工一句 + 结束一句（以前只有「本任务结束」，点开等于空的）。
-    expect(part.appended).toHaveLength(2)
-    const [start, end] = part.appended.map((entry) => entry.messages[0]!.data.parts[0]!.text ?? '')
-    expect(start).toContain('开始生成')
-    expect(start).toContain('读数')
-    expect(end).toContain('本任务结束')
-    expect(end).toContain('成功')
-    expect(end).toContain('正文：新稿')
-    expect(end).toContain('interpretation:US.CPI.RELEASE.2026-M10')
-  })
-
-  it('自动档（非手动）也开 part 且带正文：用户看的正是自动出的那批', async () => {
-    const part = partPorts()
-    const service = createMacroCalendarInterpretationService({
-      repository: { getEffectiveEventAsOf: () => revision(), listEffectiveMonthAsOf: [] } as never,
-      database: undefined as never, now: () => now,
-      generator: { generate: vi.fn(async () => ({ state: 'ready' as const, text: '自动出的这一篇',
-        generatedAt: now, snapshotHash: 'h', evidenceScope: ['event'], cached: false })) } as never,
-      partSessions: part.ports as never
-    })
-    await service.backfill({ eventKey: 'US.CPI.RELEASE.2026-M10', locale: 'zh-CN' })
-    expect(part.created).toHaveLength(1)
-    expect(part.created[0]).toMatch(/^auto-interpretation:/u)
-    expect(part.appended).toHaveLength(2)
-    expect(part.appended[1]!.messages[0]!.data.parts[0]!.text).toContain('正文：自动出的这一篇')
-  })
-
-  it('模型失败 → 会话里是**人话原因**，不是内部码，且说可以重试', async () => {
-    const part = partPorts()
-    const service = createMacroCalendarInterpretationService({
-      repository: { getEffectiveEventAsOf: () => revision(), listEffectiveMonthAsOf: [] } as never,
-      database: undefined as never, now: () => now,
-      generator: { generate: vi.fn(async () => ({ state: 'failed' as const, failureCode: 'timeout' })) } as never,
-      partSessions: part.ports as never
-    })
-    await service.request({ eventKey: 'US.CPI.RELEASE.2026-M10', locale: 'zh-CN' })
-    const texts = part.appended.map((entry) => entry.messages[0]!.data.parts[0]!.text ?? '')
-    const end = texts.at(-1)!
-    expect(end).toContain('失败')
-    expect(end).toContain('模型超时没有回答')
-    expect(end).toContain('可以重试')
-    expect(end, '不许把内部码写进给读者看的会话').not.toContain('timeout')
-  })
-
-  it('③ 只读（不在点击那一路）→ 不开 part；行不存在时带 row-absent', async () => {
-    const part = partPorts()
+  it('③ 只读（不在点击那一路）；行不存在时带 row-absent', async () => {
     const database = new DatabaseSync(':memory:')
     migrateMacroCalendarSchema(database as never, (sql) => database.exec(sql))
     const service = createMacroCalendarInterpretationService({
       repository: { getEffectiveEventAsOf: () => revision(), listEffectiveMonthAsOf: [] } as never,
       database, now: () => now,
-      generator: { generate: vi.fn() } as never, partSessions: part.ports as never
+      generator: { generate: vi.fn() } as never
     })
     expect(service.read({ eventKey: 'US.CPI.RELEASE.2026-M10', locale: 'zh-CN' }))
       .toMatchObject({ state: 'absent', failureCode: 'row-absent' })
-    expect(part.created).toHaveLength(0)
     database.close()
   })
 })

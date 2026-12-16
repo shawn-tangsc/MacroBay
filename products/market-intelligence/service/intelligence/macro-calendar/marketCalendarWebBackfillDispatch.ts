@@ -17,7 +17,6 @@ import { oxDivisionTaskKeyOf } from './marketCalendarWebMetadataTick'
 import { calendarEvidenceGroupPolicy } from './calendarEvidenceGroup'
 import { attachEvidenceGroups, type ManualEvidenceGroupPort } from './calendarEvidenceGroupAttach'
 import type { EvidenceTaskRecorder } from '../store/calendarEvidenceTaskRecord'
-import { ensureEvidencePart, type EvidencePartPorts } from './calendarEvidencePartSession'
 import { recordDispatchedAttempt } from './marketCalendarWebBackfillRecord'
 
 /**
@@ -93,8 +92,6 @@ export type WebBackfillTickOutcome = Readonly<{
     value?: string
     /** 进入「不再重试」那一档（任务链据此收终态）；补到值时的来源域名（摘要写「值已写入，来自 <域名>」）。 */
     expired?: boolean; domain?: string
-    /** 这一次尝试开的独立上下文（没开成就是没有这个键）：终态行靠它点回会话。 */
-    sessionId?: string
   }>
 }>
 
@@ -220,7 +217,7 @@ export async function runWebBackfillTick(
   input: Readonly<{ now: () => Date; askAnalyst: WebBackfillAnalyst; timeoutMs?: number
     /** 殿读的那个库的写点；给了就一次尝试写一行（与时间补齐同一口径）。 */
     workLog?: Pick<import('../store/workLogWritePoints').WorkLogWritePoints, 'webBackfillRecorded'>
-      & Readonly<{ evidenceTask?: EvidenceTaskRecorder; evidencePart?: EvidencePartPorts }>
+      & Readonly<{ evidenceTask?: EvidenceTaskRecorder }>
     /** 小弟实体：派前 `ensureTask`（读者手动派的那几条入队时已建好，这里复用它）、跑完 `settle`。 */
     members?: import('./oxDivisionMemberStore').OxDivisionMemberStore
     /** 建群口（旁路）。自动拍默认不建群：开关在 calendarEvidenceGroupPolicy 一处。 */
@@ -289,13 +286,10 @@ async function dispatchOne(
         if (created?.state === 'created') groupName = created.groupName
       }
     }
-    // 派单当场开的上下文由 `dispatchRow` 写进这个盒子（它知道 claim 成没成），取件处一次带上。
-    const part: { sessionId?: string } = {}
-    const outcome = await dispatchRow(database, row, nowMs, input, part, closedRef)
+    const outcome = await dispatchRow(database, row, nowMs, input, closedRef)
     if (outcome !== undefined && first === undefined) {
       first = Object.freeze({ ...outcome,
-        ...(groupName === undefined ? {} : { groupName }),
-        ...(part.sessionId === undefined ? {} : { sessionId: part.sessionId }) })
+        ...(groupName === undefined ? {} : { groupName }) })
     }
   }
   return Object.freeze({ ...(first === undefined ? {} : { first }), closed: closedRef.count })
@@ -309,8 +303,7 @@ async function dispatchRow(
     members?: import('./oxDivisionMemberStore').OxDivisionMemberStore
     requestGroup?: ManualEvidenceGroupPort
     log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void }>
-    & WebBackfillPushDeps & Readonly<{ workLog?: Readonly<{ evidencePart?: EvidencePartPorts }> }>,
-  part: { sessionId?: string },
+    & WebBackfillPushDeps,
   closedRef: { count: number }
 ): Promise<NonNullable<WebBackfillTickOutcome['dispatched']> | undefined> {
   /**
@@ -343,17 +336,6 @@ async function dispatchRow(
     input.log?.('info', 'macro-calendar.web-backfill.value-present-closed',
       { valueKey: row.valueKey, measure: row.measure, stage: 'claimed' })
     return undefined
-  }
-  /**
-   * **只在真派出去这一刻开上下文**（架构师 2026-12-12，规范 §3.6）：claim 成功才算真派出去；
-   * not-due / 过期 / 被硬闸挡下的行根本走不到这里，所以不会开出空房。
-   * 身份是 `requestKey@dispatchedAt`：重试换了时刻就是新 part，同一尝试重放命中同一条。
-   */
-  if (input.workLog?.evidencePart !== undefined) {
-    const dispatchedAt = new Date(nowMs).toISOString()
-    const sessionId = await ensureEvidencePart(input.workLog.evidencePart,
-      { requestKey: taskKey, dispatchedAt })
-    if (sessionId !== undefined) part.sessionId = sessionId
   }
   const identity = identityOf(row.valueKey)
   const startedAt = Date.now()
