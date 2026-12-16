@@ -5,7 +5,7 @@ import {
   type BuiltInWorkspacePageTitleKey
 } from '@platform/workspace/registry/builtInWorkspacePages'
 import type { LucideIcon } from 'lucide-react'
-import { Bell, Bot, Database, Globe2, Info, KeyRound, Languages, MessagesSquare, Server } from 'lucide-react'
+import { Bell, Bot, Database, Globe2, Info, KeyRound, Languages, ListChecks, MessagesSquare, Server } from 'lucide-react'
 
 import { platformText } from '../../i18n/platformText'
 import { resolveShellIcon } from './shellIconRegistry'
@@ -64,6 +64,7 @@ export type BuiltInSettingsPanelId =
   | 'web-search'
   | 'local-mcp'
   | 'storage-cache'
+  | 'scheduled-jobs'
   | 'preferences'
   | 'notifications'
   | 'channels'
@@ -90,6 +91,7 @@ export function createBuiltInSettingsPanels(language: AppLanguage): BuiltInSetti
     { id: 'web-search', label: t.settings.webSearch, icon: Globe2, group: 'system' },
     { id: 'local-mcp', label: t.settings.localMcp, icon: Server, group: 'system' },
     { id: 'storage-cache', label: t.settings.storageAndCache, icon: Database, group: 'system' },
+    { id: 'scheduled-jobs', label: t.settings.taskAutomation, icon: ListChecks, group: 'system' },
     { id: 'preferences', label: t.settings.basicSettings, icon: Languages, group: 'other' },
     { id: 'notifications', label: t.settings.notifications, icon: Bell, group: 'notify' },
     { id: 'channels', label: t.settings.channels, icon: MessagesSquare, group: 'notify' },
@@ -99,12 +101,13 @@ export function createBuiltInSettingsPanels(language: AppLanguage): BuiltInSetti
 }
 
 export function isBuiltInSettingsPanelId(value: string): value is BuiltInSettingsPanelId {
-  return (
-    value === 'models' ||
-    value === 'ai-roles' ||
-    value === 'web-search' ||
-    value === 'local-mcp' ||
-    value === 'storage-cache' ||
+    return (
+      value === 'models' ||
+      value === 'ai-roles' ||
+      value === 'web-search' ||
+      value === 'local-mcp' ||
+      value === 'storage-cache' ||
+      value === 'scheduled-jobs' ||
     value === 'preferences' ||
     value === 'notifications' ||
     value === 'channels' ||

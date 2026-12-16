@@ -114,9 +114,10 @@ describe('shell workspace page registry（P2-01 loader 投影）', () => {
 
     // 面板是**二级项**：数一下就够；新增两个面板各有自己的提交——
     // `ai-roles`（697d53ce8）、`local-mcp`（cb04c3471）。
-    expect(settingsPanelIds).toHaveLength(9)
+    expect(settingsPanelIds).toHaveLength(10)
     expect(settingsPanelIds).toContain('ai-roles')
     expect(settingsPanelIds).toContain('local-mcp')
+    expect(settingsPanelIds).toContain('scheduled-jobs')
     expect(settingsPanelIds).toContain('channels')
     expect(settingsPanelIds).toContain('about')
     expect(settingsPanelIds.filter((id) => menuKeys.has(id))).toEqual([])

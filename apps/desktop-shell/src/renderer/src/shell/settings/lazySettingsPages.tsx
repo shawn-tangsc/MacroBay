@@ -39,6 +39,10 @@ export const LazyLocalMcpSettingsPage = lazy(async () => ({
   default: (await import('./local-mcp/LocalMcpSettingsPage')).LocalMcpSettingsPage
 }))
 
+export const LazyScheduledJobsSettingsPage = lazy(async () => ({
+  default: (await import('./scheduled-jobs/ScheduledJobsSettingsPage')).ScheduledJobsSettingsPage
+}))
+
 /** 懒加载块下载期间的样子：与其它等待一致（StateView.loading），不许留空白。 */
 export function SettingsPaneFallback(): React.ReactElement {
   return <StateView state="loading" />

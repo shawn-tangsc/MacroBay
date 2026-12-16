@@ -1771,7 +1771,7 @@ export const platformText: Record<AppLanguage, PlatformText> = {
       aiRoles: 'AI 角色',
       webSearch: '网页搜索',
       storageAndCache: '存储与缓存',
-      taskAutomation: '任务自动化',
+      taskAutomation: '定时作业',
       localMcp: '本机 MCP',
       basicSettings: '基础设置',
       settingsFileUnreadable: '设置文件读不到，已按默认设置启动。',
@@ -1991,7 +1991,7 @@ export const platformText: Record<AppLanguage, PlatformText> = {
       })
     },
     taskAutomation: {
-      title: '任务自动化', subtitle: '平台任务、投递健康与变更审计。', refresh: '刷新', retry: '重试', emptyValue: '—',
+      title: '定时作业', subtitle: '平台与产品注册的定时作业只读列表。', refresh: '刷新', retry: '重试', emptyValue: '—',
       deliveryHealth: '投递健康', healthUpdated: (time) => `最近更新 ${time}`,
       healthEmpty: '任务开始运行后，这里会显示成功、失败与跳过计数。',
       scheduledTaskDelivery: '我的定时任务投递',
@@ -3249,7 +3249,7 @@ export const platformText: Record<AppLanguage, PlatformText> = {
       aiRoles: 'AI Roles',
       webSearch: 'Web Search',
       storageAndCache: 'Storage and Cache',
-      taskAutomation: 'Task Automation',
+      taskAutomation: 'Scheduled jobs',
       localMcp: 'Local MCP',
       basicSettings: 'Basic Settings',
       settingsFileUnreadable: 'Your settings file could not be read, so the app started with default settings.',
@@ -3458,7 +3458,7 @@ export const platformText: Record<AppLanguage, PlatformText> = {
       })
     },
     taskAutomation: {
-      title: 'Task Automation', subtitle: 'Platform jobs, delivery health, and mutation audits.', refresh: 'Refresh', retry: 'Retry', emptyValue: '—',
+      title: 'Scheduled jobs', subtitle: 'Read-only list of platform and product jobs.', refresh: 'Refresh', retry: 'Retry', emptyValue: '—',
       deliveryHealth: 'Delivery health', healthUpdated: (time) => `Updated ${time}`,
       healthEmpty: 'Success, failure and skipped counts appear here once a task runs.',
       scheduledTaskDelivery: 'Scheduled task delivery',

@@ -21,6 +21,7 @@ import {
   LazyChannelSettingsPage,
   LazyLocalMcpSettingsPage,
   LazyNotificationSettingsScreen,
+  LazyScheduledJobsSettingsPage,
   LazyStorageCacheSettingsPage,
   LazyWebSearchSettingsPage,
   SettingsPaneFallback
@@ -206,6 +207,7 @@ function DetachedSettingsBody({ language, settingsPanelEntries }: {
         <Suspense fallback={<SettingsPaneFallback />}><LazyLocalMcpSettingsPage language={language} title={text.settings.localMcp} /></Suspense>
       ) : null}
       {isBuiltInSettingsPanelId(panelKey) && panelKey === 'storage-cache' ? <Suspense fallback={<SettingsPaneFallback />}><LazyStorageCacheSettingsPage language={language} /></Suspense> : null}
+      {isBuiltInSettingsPanelId(panelKey) && panelKey === 'scheduled-jobs' ? <Suspense fallback={<SettingsPaneFallback />}><LazyScheduledJobsSettingsPage language={language} /></Suspense> : null}
       {isBuiltInSettingsPanelId(panelKey) && panelKey === 'channels' ? <Suspense fallback={<SettingsPaneFallback />}><LazyChannelSettingsPage language={language} /></Suspense> : null}
       {isBuiltInSettingsPanelId(panelKey) && panelKey === 'notifications' ? (
         <Suspense fallback={<SettingsPaneFallback />}><LazyNotificationSettingsScreen title={text.settings.notifications} notice={null} language={language} /></Suspense>

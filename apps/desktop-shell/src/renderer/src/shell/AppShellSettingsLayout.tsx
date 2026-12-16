@@ -16,6 +16,7 @@ import {
   LazyChannelSettingsPage,
   LazyLocalMcpSettingsPage,
   LazyNotificationSettingsScreen,
+  LazyScheduledJobsSettingsPage,
   LazyStorageCacheSettingsPage,
   LazyWebSearchSettingsPage,
   SettingsPaneFallback
@@ -139,6 +140,9 @@ export function AppShellSettingsLayout(props: AppShellSettingsLayoutProps): Reac
         ) : null}
         {isBuiltInSettingsPanelId(settingsPanelKey) && settingsPanelKey === 'storage-cache' ? (
           pane(<LazyStorageCacheSettingsPage language={settings.language} />)
+        ) : null}
+        {isBuiltInSettingsPanelId(settingsPanelKey) && settingsPanelKey === 'scheduled-jobs' ? (
+          pane(<LazyScheduledJobsSettingsPage language={settings.language} />)
         ) : null}
         {isBuiltInSettingsPanelId(settingsPanelKey) && settingsPanelKey === 'channels' ? (
           pane(<LazyChannelSettingsPage language={settings.language} />)
