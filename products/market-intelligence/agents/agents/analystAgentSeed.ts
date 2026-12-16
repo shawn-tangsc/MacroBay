@@ -1,5 +1,5 @@
 import type { AgentEntity } from '@platform/ai/agent-platform/schemas/agentSchemas'
-import { isAgentCompatibleModel } from '@platform/ai/agent-platform/agents/agentModelCompatibility'
+import { isAgentCompatibleModel } from '@platform/ai/model-compatibility'
 import type { AgentStoreSeed } from '@platform/ai/agent-platform/store/agentStore'
 import type { SafeModelProvider } from '@platform/ai/providers/modelProviderTypes'
 import type { AppLanguage } from '@platform/settings/schema/appSettings'

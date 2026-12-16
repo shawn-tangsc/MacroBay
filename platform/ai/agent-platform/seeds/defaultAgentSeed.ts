@@ -1,5 +1,5 @@
 import type { SafeModelProvider } from '../../providers/modelProviderTypes'
-import { isAgentCompatibleModel } from '../agents/agentModelCompatibility'
+import { isAgentCompatibleModel } from '../../model-compatibility/agentModelCompatibility'
 import type { AgentEntity } from '../schemas/agentSchemas'
 import type { McpServerEntity } from '../schemas/mcpServerSchemas'
 import type { AgentSessionEntity, AgentSessionMessageEntity } from '../schemas/sessionSchemas'

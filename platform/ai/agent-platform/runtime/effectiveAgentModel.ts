@@ -1,4 +1,4 @@
-import { isAgentCompatibleModel } from '../agents/agentModelCompatibility'
+import { isAgentCompatibleModel } from '../../model-compatibility/agentModelCompatibility'
 import type { AgentEntity, AgentType, UniqueModelId } from '../schemas/agentSchemas'
 import type { ProviderStateAccessor } from '../../providers/modelProviderTypes'
 import {

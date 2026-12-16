@@ -3,7 +3,7 @@ import { resolveProviderDisplayName } from './providerDisplayName'
 import {
   isAgentCompatibleModel as isAgentRuntimeCompatibleModel,
   resolveAgentModelCompatibility
-} from '@platform/ai/agent-platform/agents/agentModelCompatibility'
+} from '@platform/ai/model-compatibility'
 import type {
   AgentRuntimeCompatibilityResult,
   AgentRuntimeCompatibilityStatus

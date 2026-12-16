@@ -1,5 +1,5 @@
-import type { AgentType } from '../schemas/agentSchemas'
-import type { ModelDefinition, ModelProvider, SafeModelProvider } from '../../providers/modelProviderTypes'
+import type { AgentType } from '../agent-platform/schemas/agentSchemas'
+import type { ModelDefinition, ModelProvider, SafeModelProvider } from '../providers/modelProviderTypes'
 import {
   isAgentRuntimeProviderCompatible,
   isClaudeCodeAnthropicEndpointProvider,
@@ -7,8 +7,8 @@ import {
   hasClaudeCodeRuntimeCapability,
   hasOpenAiAgentsRuntimeCapability,
   resolveAgentRuntimeCompatibility
-} from '../../model-compatibility'
-import type { AgentRuntimeId, AgentRuntimeProbeSnapshot } from '../../model-compatibility/agentRuntimeCompatibilityTypes'
+} from './AgentRuntimeCompatibilityService'
+import type { AgentRuntimeId, AgentRuntimeProbeSnapshot } from './agentRuntimeCompatibilityTypes'
 
 export type AgentModelCompatibilityOptions = {
   requireReadyProvider?: boolean
