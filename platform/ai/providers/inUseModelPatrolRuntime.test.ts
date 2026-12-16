@@ -21,7 +21,6 @@ describe('in-use model patrol runtime', () => {
         provider('deepseek', ['chat-x', 'chat-y'])
       ],
       loadAgentModelIds: async () => ['deepseek:chat-y'],
-      configuredDefaultModelIds: async () => ['silicon:chat-a'],
       testConnection
     })
 

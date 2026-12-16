@@ -28,21 +28,6 @@ function provider(id: string, overrides: Record<string, unknown> = {}) {
 }
 
 describe('PLAT-75 in-use model patrol targets', () => {
-  it('patrols the configured default models first so user choices are never squeezed out', () => {
-    const targets = collectInUseModelTargets({
-      providers: [
-        provider('silicon', { defaultChatModelId: 'chat-a' }),
-        provider('deepseek', { defaultChatModelId: 'chat-b' }),
-        provider('openai', { defaultChatModelId: 'chat-a' })
-      ],
-      configuredDefaultModelIds: ['openai:chat-b'],
-      agentModelIds: ['silicon:chat-b']
-    })
-
-    expect(targets[0]).toEqual({ providerId: 'openai', modelId: 'chat-b', modelName: 'Chat B', source: 'configured' })
-    expect(targets).toHaveLength(3)
-  })
-
   it('collects default chat models plus agent-bound models, deduped and capped', () => {
     const targets = collectInUseModelTargets({
       providers: [
@@ -71,24 +56,6 @@ describe('PLAT-75 in-use model patrol targets', () => {
       ],
       agentModelIds: ['unknown:chat-a', 'disabled:chat-a', 'not-a-unique-id']
     })).toEqual([])
-  })
-
-  it('counts a saved image default as an in-use model (C10 keeps the field and its value)', () => {
-    // 绘画模型控件已按 C10 撤掉，但字段与读者已设的值保留：`configuredDefaultModelIds`
-    // 读的是 modelDefaults 的**全部**值（repositories.ts），所以它仍要参与在用巡检。
-    const targets = collectInUseModelTargets({
-      providers: [{
-        id: 'silicon',
-        enabled: true,
-        apiKeyRef: 'provider:silicon',
-        models: [{ id: 'flux-image', name: 'FLUX Image' }]
-      }],
-      configuredDefaultModelIds: ['silicon:flux-image']
-    })
-
-    expect(targets).toEqual([
-      { providerId: 'silicon', modelId: 'flux-image', modelName: 'FLUX Image', source: 'configured' }
-    ])
   })
 
   it('splits unique model ids on the first colon only', () => {

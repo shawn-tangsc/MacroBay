@@ -9,7 +9,7 @@ import type { ProviderConnectionFailureCode } from './providerFailureMapping'
  *
  * 纯函数、无 I/O、不写日志：探测本身由调用方用平台 fetch 执行，这里只负责选目标与判定。
  */
-export type InUseModelSource = 'default' | 'agent' | 'configured'
+export type InUseModelSource = 'default' | 'agent'
 
 export type InUseModelTarget = {
   providerId: string
@@ -163,8 +163,6 @@ export function splitUniqueModelId(value: string): { providerId: string; modelId
 export function collectInUseModelTargets(input: {
   providers: readonly ProviderShape[]
   agentModelIds?: readonly string[]
-  /** 模型服务页「默认模型」（助手 / 智能体…）：用户显式选过，必须一起巡检。 */
-  configuredDefaultModelIds?: readonly string[]
   limit?: number
 }): InUseModelTarget[] {
   const limit = input.limit ?? 3
@@ -183,13 +181,6 @@ export function collectInUseModelTargets(input: {
     targets.push({ providerId, modelId, modelName: model.name?.trim() || model.id, source })
   }
 
-  // 用户显式选择的默认模型排最前：被挤掉的应该是"供应商自带默认"，不是用户的选择。
-  for (const uniqueModelId of input.configuredDefaultModelIds ?? []) {
-    if (targets.length >= limit) break
-    const parsed = splitUniqueModelId(uniqueModelId)
-    if (!parsed) continue
-    push(parsed.providerId, parsed.modelId, 'configured')
-  }
   for (const provider of input.providers) {
     if (targets.length >= limit) break
     if (!provider.enabled || !provider.apiKeyRef || !provider.defaultChatModelId) continue

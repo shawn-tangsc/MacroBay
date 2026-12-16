@@ -27,7 +27,6 @@ export type InUseModelPatrolRuntimeDeps = {
     models: ReadonlyArray<{ id: string; name?: string }>
   }[]>
   loadAgentModelIds: () => Promise<readonly string[]>
-  configuredDefaultModelIds?: () => Promise<readonly string[]>
   testConnection: (
     providerId: string,
     modelId: string
@@ -49,12 +48,10 @@ export function createInUseModelPatrolRuntime(deps: InUseModelPatrolRuntimeDeps)
     running = true
     try {
       const agentModelIds = await deps.loadAgentModelIds().catch(() => [])
-      const configuredDefaultModelIds = await deps.configuredDefaultModelIds?.().catch(() => []) ?? []
       const providers = await deps.listProviders()
       const targets = collectInUseModelTargets({
         providers,
-        agentModelIds,
-        configuredDefaultModelIds
+        agentModelIds
       })
       if (targets.length === 0) return state.retired
 
