@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   AGENT_MODEL_REQUEST_TIMEOUT_HEADER,
   DEFAULT_AGENT_TURN_TIMEOUT_MS
-} from '../../agentModelRequestBudget'
+} from '../../../../invocation/agentModelRequestBudget'
 import type { ProviderState } from '../../../../providers/modelProviderTypes'
 import { createClaudeCodeProviderEnvironment } from './ClaudeCodeProviderEnvironment'
 

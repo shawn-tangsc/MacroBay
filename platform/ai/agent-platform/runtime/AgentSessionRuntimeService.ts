@@ -35,7 +35,7 @@ import {
 } from './agentSessionRuntimeChunks'
 import { isRuntimeAbortError, throwRuntimeAbort } from './runtimeAbort'
 import { readPersistedSessionRuntimeState } from './sessionRuntimePersistence'
-import { DEFAULT_AGENT_TURN_TIMEOUT_MS } from './agentModelRequestBudget'
+import { DEFAULT_AGENT_TURN_TIMEOUT_MS } from '../../invocation/agentModelRequestBudget'
 import { createAgentSessionTurnId, type AgentSessionEventRecorder } from './agentSessionEventRecorder'
 import {
   recordApprovalDenials,

@@ -5,7 +5,7 @@ import {
   AGENT_MODEL_GATEWAY_FALLBACK_TIMEOUT_MS,
   AGENT_MODEL_REQUEST_TIMEOUT_HEADER,
   parseAgentModelRequestTimeoutHeader
-} from '../../../ai/agent-platform/runtime/agentModelRequestBudget'
+} from '../../../ai/invocation/agentModelRequestBudget'
 import type { AgentModelGatewayProviderConfig } from './agentModelGatewayTypes'
 import type { AgentModelGatewayProviderAdapter } from './AgentModelGatewayProviderAdapter'
 

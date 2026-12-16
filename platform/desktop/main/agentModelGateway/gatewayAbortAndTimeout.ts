@@ -1,4 +1,4 @@
-import { AGENT_MODEL_GATEWAY_FALLBACK_TIMEOUT_MS } from '../../../ai/agent-platform/runtime/agentModelRequestBudget'
+import { AGENT_MODEL_GATEWAY_FALLBACK_TIMEOUT_MS } from '../../../ai/invocation/agentModelRequestBudget'
 
 export type GatewayAbortTimeoutOptions = {
   timeoutMs?: number

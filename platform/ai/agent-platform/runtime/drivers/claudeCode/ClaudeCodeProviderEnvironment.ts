@@ -16,7 +16,7 @@ import type {
 import {
   DEFAULT_AGENT_TURN_TIMEOUT_MS,
   formatAgentModelRequestTimeoutHeader
-} from '../../agentModelRequestBudget'
+} from '../../../../invocation/agentModelRequestBudget'
 
 export type ClaudeCodeProviderEnvironmentMetadata = {
   providerId: string
