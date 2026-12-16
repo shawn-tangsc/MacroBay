@@ -1,4 +1,4 @@
-import type { ProductAgentToolCallTrace } from './productAgentToolSchemas'
+import type { ProductAgentToolCallTrace } from '../../product-tools/productAgentToolSchemas'
 
 export type ProductAgentToolTracePageQuery = {
   agentSessionId?: string

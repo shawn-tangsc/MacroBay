@@ -1,7 +1,7 @@
 import type { JobRuntime } from '@platform/jobs'
 
 import type { IntelligenceModule } from '../intelligenceModule'
-import type { ProductAgentToolHandlerRegistration } from '@platform/ai/agent-platform/productTools/productAgentToolBootstrapContracts'
+import type { ProductAgentToolHandlerRegistration } from '@platform/ai/product-tools/productAgentToolBootstrapContracts'
 
 import { isProvenanceExplainQuery, parseProvenanceExplanation, type ProvenanceExplanation } from '../../../contracts/provenanceContracts'
 import { provenanceExplainTool } from '../../../tools/provenance-explain'

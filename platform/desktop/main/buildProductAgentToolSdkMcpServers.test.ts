@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { AgentRuntimeComposition } from '../../ai/agent-platform/runtime/AgentRuntimeCompositionService'
-import { ProductAgentToolRegistry } from '../../ai/agent-platform/productTools/ProductAgentToolRegistry'
+import { ProductAgentToolRegistry } from '../../ai/product-tools/ProductAgentToolRegistry'
 import { ProductAgentToolRuntimeService } from '../../ai/agent-platform/productTools/ProductAgentToolRuntimeService'
 import { createAgentStoreState } from '../../ai/agent-platform/store/agentStore'
 import { buildProductAgentToolSdkMcpServers } from './buildProductAgentToolSdkMcpServers'

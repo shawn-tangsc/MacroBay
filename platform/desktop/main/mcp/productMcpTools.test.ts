@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
-import type { ProductAgentToolResolvedRegistration } from '../../../ai/agent-platform/productTools/productAgentToolSchemas'
+import type { ProductAgentToolResolvedRegistration } from '../../../ai/product-tools/productAgentToolSchemas'
 
 import { resolveProductMcpTools, setProductMcpToolSource } from './productMcpTools'
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { ProductAgentToolApprovalMode } from '../../../product-manifest'
-import type { ProductAgentToolPackagePermissionMode } from './productAgentToolSchemas'
+import type { ProductAgentToolPackagePermissionMode } from '../../product-tools/productAgentToolSchemas'
 import { mapProductToolApproval } from './productAgentToolViewModel'
 
 const approvalModes: readonly ProductAgentToolApprovalMode[] = ['never', 'on-sensitive', 'always']

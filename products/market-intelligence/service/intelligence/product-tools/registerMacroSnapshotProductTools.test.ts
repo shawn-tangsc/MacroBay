@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { ProductAgentToolHandlerContext, ProductAgentToolHandlerRegistration } from '@platform/ai/agent-platform/productTools/productAgentToolBootstrapContracts'
+import type { ProductAgentToolHandlerContext, ProductAgentToolHandlerRegistration } from '@platform/ai/product-tools/productAgentToolBootstrapContracts'
 
 import { registerMacroSnapshotProductTools } from './registerMacroSnapshotProductTools'
 
@@ -85,7 +85,7 @@ describe('registerMacroSnapshotProductTools', () => {
     } as never
     const { registerIntelligenceProductTools } = await import('./registerIntelligenceProductTools')
     const { marketIntelligenceProductManifest } = await import('../../../product.manifest')
-    const { ProductAgentToolRegistry } = await import('@platform/ai/agent-platform/productTools/ProductAgentToolRegistry')
+    const { ProductAgentToolRegistry } = await import('@platform/ai/product-tools/ProductAgentToolRegistry')
     const { ProductAgentToolRuntimeService } = await import('@platform/ai/agent-platform/productTools/ProductAgentToolRuntimeService')
     const { createInMemoryProductAgentToolTraceRepository } = await import('@platform/ai/agent-platform/productTools/productAgentToolTraceRepository')
     const { createAgentStoreState } = await import('@platform/ai/agent-platform/store/agentStore')

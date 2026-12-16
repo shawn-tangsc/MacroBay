@@ -1,4 +1,4 @@
-import type { ProductAgentToolRegistration } from '../../../product-manifest'
+import type { ProductAgentToolRegistration } from '../../product-manifest'
 import type { ProductAgentToolHandlerRegistration } from './productAgentToolBootstrapContracts'
 import type {
   ProductAgentToolDescriptor,

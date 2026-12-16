@@ -1,4 +1,4 @@
-import type { ProductAgentToolHandlerContext } from '@platform/ai/agent-platform/productTools/productAgentToolBootstrapContracts'
+import type { ProductAgentToolHandlerContext } from '@platform/ai/product-tools/productAgentToolBootstrapContracts'
 import type { LocalizedText } from '@platform/product-manifest'
 
 export type CapabilityDomain =

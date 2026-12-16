@@ -1,4 +1,4 @@
-import type { ProductAgentToolHandlerRegistration } from '@platform/ai/agent-platform/productTools/productAgentToolBootstrapContracts'
+import type { ProductAgentToolHandlerRegistration } from '@platform/ai/product-tools/productAgentToolBootstrapContracts'
 
 import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
 import { buildMarketAnalysisContext } from '../public-query/marketAnalysisContextQuery'

@@ -7,7 +7,7 @@ import type { AppLanguage } from '@platform/settings/schema/appSettings'
 import type {
   ProductAgentToolHandler,
   ProductAgentToolHandlerRegistration
-} from '@platform/ai/agent-platform/productTools/productAgentToolBootstrapContracts'
+} from '@platform/ai/product-tools/productAgentToolBootstrapContracts'
 
 import { intelligenceAgentCapabilities, type CapabilityId } from './capabilityCatalog'
 import type {

@@ -25,7 +25,7 @@
     "apps/desktop-shell/src/renderer/src/shell/workspace/workspacePageContentProvider.test.tsx",
     "apps/desktop-shell/src/renderer/src/shell/workspace/workspacePageContentProvider.tsx",
     "apps/desktop-shell/src/renderer/src/shell/workspace/workspaceWindowTopBar.tsx",
-    "platform/ai/agent-platform/productTools/ProductAgentToolRegistry.test.ts",
+    "platform/ai/product-tools/ProductAgentToolRegistry.test.ts",
     "platform/ai/agent-platform/productTools/ProductAgentToolRuntimeService.test.ts",
     "platform/ai/agent-platform/productTools/createSqliteProductAgentToolTraceRepository.test.ts",
     "platform/ai/agent-platform/productTools/productAgentToolExecutionBridge.test.ts",

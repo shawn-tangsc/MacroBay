@@ -1,4 +1,4 @@
-import type { ProductAgentToolErrorCode } from './productAgentToolErrors'
+import type { ProductAgentToolErrorCode } from '../../product-tools/productAgentToolErrors'
 
 export type TemporalBoundaryValidationResult =
   | { ok: true; asOf: string }

@@ -1,8 +1,8 @@
-export { ProductAgentToolRegistry, buildProductAgentToolId, buildProductAgentToolSourceId } from './ProductAgentToolRegistry'
+export { ProductAgentToolRegistry, buildProductAgentToolId, buildProductAgentToolSourceId } from '../../product-tools/ProductAgentToolRegistry'
 export { ProductAgentToolRuntimeService, upsertAgentProductToolPackageBinding } from './ProductAgentToolRuntimeService'
-export { canonicalJsonHash } from './productAgentToolHash'
+export { canonicalJsonHash } from '../../product-tools/productAgentToolHash'
 export { validateTemporalBoundary } from './productAgentToolTemporalBoundary'
-export { ProductAgentToolError, isProductAgentToolError } from './productAgentToolErrors'
+export { ProductAgentToolError, isProductAgentToolError } from '../../product-tools/productAgentToolErrors'
 export {
   buildProductAgentToolPackageEditorView,
   mapProductToolApproval,
@@ -21,5 +21,5 @@ export type {
   ProductAgentToolPackageDescriptor,
   ProductAgentToolPackagePermissionMode,
   ProductAgentToolsRuntimeSnapshot
-} from './productAgentToolSchemas'
-export type { ProductAgentToolHandlerRegistration } from './productAgentToolBootstrapContracts'
+} from '../../product-tools/productAgentToolSchemas'
+export type { ProductAgentToolHandlerRegistration } from '../../product-tools/productAgentToolBootstrapContracts'

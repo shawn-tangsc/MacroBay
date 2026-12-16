@@ -1,6 +1,6 @@
 import type { McpServerTool, McpToolCallResult } from '../../../mcp/server'
-import type { ProductAgentToolHandlerContext } from '../../../ai/agent-platform/productTools/productAgentToolBootstrapContracts'
-import type { ProductAgentToolResolvedRegistration } from '../../../ai/agent-platform/productTools/productAgentToolSchemas'
+import type { ProductAgentToolHandlerContext } from '../../../ai/product-tools/productAgentToolBootstrapContracts'
+import type { ProductAgentToolResolvedRegistration } from '../../../ai/product-tools/productAgentToolSchemas'
 
 /**
  * Owner: platform/desktop/main/mcp。

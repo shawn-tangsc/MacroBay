@@ -1,9 +1,9 @@
 import type { AgentRuntimeSessionChunk } from '../runtime/runtimeTypes'
 import type { AgentStoreState } from '../store/agentStore'
 import type { ProductAgentToolRuntimeService } from './ProductAgentToolRuntimeService'
-import { ProductAgentToolError } from './productAgentToolErrors'
-import { resolveProductToolRuntimeName } from './productAgentToolRuntimeNames'
-import type { ProductAgentToolsRuntimeSnapshot } from './productAgentToolSchemas'
+import { ProductAgentToolError } from '../../product-tools/productAgentToolErrors'
+import { resolveProductToolRuntimeName } from '../../product-tools/productAgentToolRuntimeNames'
+import type { ProductAgentToolsRuntimeSnapshot } from '../../product-tools/productAgentToolSchemas'
 
 export type ProductAgentToolExecutionBridgeInput = {
   getState: () => Promise<AgentStoreState>

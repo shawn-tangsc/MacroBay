@@ -7,10 +7,10 @@ import {
 import {
   buildProductAgentToolMcpServerKey,
   buildProductAgentToolRuntimeName
-} from '../../ai/agent-platform/productTools/productAgentToolRuntimeNames'
+} from '../../ai/product-tools/productAgentToolRuntimeNames'
 import type { AgentRuntimeSessionChunk } from '../../ai/agent-platform/runtime/runtimeTypes'
 import type { AgentStoreState } from '../../ai/agent-platform/store/agentStore'
-import type { ProductAgentToolRegistry } from '../../ai/agent-platform/productTools/ProductAgentToolRegistry'
+import type { ProductAgentToolRegistry } from '../../ai/product-tools/ProductAgentToolRegistry'
 import { jsonSchemaToZod } from '../../ai/agent-platform/tools/jsonSchemaToZod'
 
 type ProductAgentToolSdkModule = {

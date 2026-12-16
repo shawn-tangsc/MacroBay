@@ -2,27 +2,27 @@ import type { ProductManifest, ProductAgentToolApprovalMode } from '../../../pro
 import type { Tool } from '../schemas/toolSchemas'
 import type { AgentStoreState } from '../store/agentStore'
 import { ToolRegistry } from '../tools/registry'
-import { canonicalJsonHash } from './productAgentToolHash'
+import { canonicalJsonHash } from '../../product-tools/productAgentToolHash'
 import {
   buildProductAgentToolId,
   buildProductAgentToolSourceId,
   ProductAgentToolRegistry
-} from './ProductAgentToolRegistry'
-import { ProductAgentToolError } from './productAgentToolErrors'
-import { buildProductAgentToolRuntimeName } from './productAgentToolRuntimeNames'
+} from '../../product-tools/ProductAgentToolRegistry'
+import { ProductAgentToolError } from '../../product-tools/productAgentToolErrors'
+import { buildProductAgentToolRuntimeName } from '../../product-tools/productAgentToolRuntimeNames'
 import type {
   AgentProductToolPackageBinding,
   ProductAgentToolCallTrace,
   ProductAgentToolInvokeInput,
   ProductAgentToolInvokeResult,
   ProductAgentToolsRuntimeSnapshot
-} from './productAgentToolSchemas'
-import type { ProductAgentToolLogEntry } from './productAgentToolBootstrapContracts'
+} from '../../product-tools/productAgentToolSchemas'
+import type { ProductAgentToolLogEntry } from '../../product-tools/productAgentToolBootstrapContracts'
 import { mapProductToolApproval, resolvePackagePermissionMode } from './productAgentToolViewModel'
 import { validateTemporalBoundary } from './productAgentToolTemporalBoundary'
 import { validateProductAgentToolJsonSchema } from './productAgentToolSchemaValidation'
 import type { ProductAgentToolTraceRepository } from './productAgentToolTraceRepository'
-import type { ProductAgentToolErrorCode } from './productAgentToolErrors'
+import type { ProductAgentToolErrorCode } from '../../product-tools/productAgentToolErrors'
 
 const defaultTimeoutMs = 30_000
 const defaultMaxOutputBytes = 256 * 1024
@@ -393,7 +393,7 @@ export class ProductAgentToolRuntimeService {
 function toRuntimeTool(
   agentId: string,
   productId: string,
-  permissionMode: import('./productAgentToolSchemas').ProductAgentToolPackagePermissionMode,
+  permissionMode: import('../../product-tools/productAgentToolSchemas').ProductAgentToolPackagePermissionMode,
   tool: {
     toolName: string
     description: string
@@ -461,7 +461,7 @@ function mergeAbortSignals(primary: AbortSignal | undefined, secondary: AbortSig
   return controller.signal
 }
 
-function resolveInvokeErrorCode(error: unknown, signal: AbortSignal): import('./productAgentToolErrors').ProductAgentToolErrorCode {
+function resolveInvokeErrorCode(error: unknown, signal: AbortSignal): import('../../product-tools/productAgentToolErrors').ProductAgentToolErrorCode {
   if (error instanceof ProductAgentToolError) return error.code
   if (signal.aborted) {
     const reason = signal.reason

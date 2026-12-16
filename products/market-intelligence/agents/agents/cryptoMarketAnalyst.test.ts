@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { AgentProductToolPackageBinding } from '@platform/ai/agent-platform/productTools/productAgentToolSchemas'
+import type { AgentProductToolPackageBinding } from '@platform/ai/product-tools/productAgentToolSchemas'
 
 import { createCryptoMarketAnalystAgentSeed } from './cryptoMarketAnalyst'
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { JobRuntime } from '@platform/jobs'
-import type { ProductAgentToolHandlerRegistration } from '@platform/ai/agent-platform/productTools/productAgentToolBootstrapContracts'
+import type { ProductAgentToolHandlerRegistration } from '@platform/ai/product-tools/productAgentToolBootstrapContracts'
 
 import { intelligenceAgentCapabilities } from './capabilityCatalog'
 import { ProductToolGuardError, type ToolCallContext } from './capabilityTypes'

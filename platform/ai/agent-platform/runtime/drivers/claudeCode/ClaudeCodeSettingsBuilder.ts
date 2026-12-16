@@ -8,7 +8,7 @@ import {
   buildClaudeCodeMcpServerConfigs,
   type ClaudeCodeMcpServerConfig
 } from './ClaudeCodeMcpServerConfig'
-import { buildProductAgentToolRuntimeName } from '../../../productTools/productAgentToolRuntimeNames'
+import { buildProductAgentToolRuntimeName } from '../../../../product-tools/productAgentToolRuntimeNames'
 import type { ToolApproval } from '../../../schemas/toolSchemas'
 import { normalizeSessionAllowedTools, isSessionBarePreApprovedToolName } from '../../../tools/sessionAllowedTools'
 import {

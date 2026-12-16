@@ -5,7 +5,7 @@ import type {
   ProductAgentToolDescriptor,
   ProductAgentToolPackageDescriptor,
   ProductAgentToolPackagePermissionMode
-} from './productAgentToolSchemas'
+} from '../../product-tools/productAgentToolSchemas'
 
 export type ProductAgentToolPackageEditorView = {
   productId: string

@@ -1,4 +1,4 @@
-import { canonicalJsonHash } from '@platform/ai/agent-platform/productTools/productAgentToolHash'
+import { canonicalJsonHash } from '@platform/ai/product-tools/productAgentToolHash'
 
 import type { IntelligenceImpact } from '../schema/intelligenceImpact'
 import type { IntelligenceItem, SafeRawRecordSummary } from '../schema/intelligenceRecord'

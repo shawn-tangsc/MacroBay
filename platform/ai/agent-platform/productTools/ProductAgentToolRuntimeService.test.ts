@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { createInMemoryProductAgentToolTraceRepository } from './productAgentToolTraceRepository'
-import { ProductAgentToolRegistry } from './ProductAgentToolRegistry'
+import { ProductAgentToolRegistry } from '../../product-tools/ProductAgentToolRegistry'
 import { ProductAgentToolRuntimeService } from './ProductAgentToolRuntimeService'
 import { createAgentStoreState } from '../store/agentStore'
 

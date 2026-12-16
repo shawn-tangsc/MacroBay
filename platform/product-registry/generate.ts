@@ -268,8 +268,8 @@ import type { AgentChatRuntimeRequest, AgentChatRuntimeResult } from '@platform/
 import type {
   ProductAgentToolInvokeInput,
   ProductAgentToolInvokeResult
-} from '@platform/ai/agent-platform/productTools/productAgentToolSchemas'
-import type { ProductAgentToolHandlerRegistration } from '@platform/ai/agent-platform/productTools/productAgentToolBootstrapContracts'
+} from '@platform/ai/product-tools/productAgentToolSchemas'
+import type { ProductAgentToolHandlerRegistration } from '@platform/ai/product-tools/productAgentToolBootstrapContracts'
 import type { ProductCacheRegistrar } from '@platform/storage/cache-governance/productCacheRegistrar'
 import { runProductRegistration } from '@platform/product-registry/productRegistrationFailure'
 import type { ProductServiceDisposerRegistrar } from '@platform/product-registry/productServiceDisposerRegistry'

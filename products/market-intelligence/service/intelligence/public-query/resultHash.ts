@@ -1,4 +1,4 @@
-import { canonicalJsonHash } from '@platform/ai/agent-platform/productTools/productAgentToolHash'
+import { canonicalJsonHash } from '@platform/ai/product-tools/productAgentToolHash'
 
 import type { MarketIntelligenceQueryResult } from './queryContracts'
 

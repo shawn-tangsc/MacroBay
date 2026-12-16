@@ -75,9 +75,9 @@ import {
 } from '../../ai/agent-platform/seeds'
 import type { ProductAgentSeedFactory } from '../../ai/agent-platform/seeds/mergeAgentSeeds'
 import type { AgentSessionMessageEntity } from '../../ai/agent-platform/schemas/sessionSchemas'
-import type { ProductAgentToolHandlerRegistration } from '../../ai/agent-platform/productTools/productAgentToolBootstrapContracts'
+import type { ProductAgentToolHandlerRegistration } from '../../ai/product-tools/productAgentToolBootstrapContracts'
+import { ProductAgentToolRegistry } from '../../ai/product-tools'
 import {
-  ProductAgentToolRegistry,
   ProductAgentToolRuntimeService,
   buildProductAgentToolPackageEditorView,
   upsertAgentProductToolPackageBinding

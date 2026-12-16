@@ -8,9 +8,9 @@ import {
   buildSkillRuntimeSourceId,
   type SkillsRuntimeService
 } from '../skills/SkillsRuntimeService'
-import type { ProductAgentToolsRuntimeSnapshot } from '../productTools/productAgentToolSchemas'
+import type { ProductAgentToolsRuntimeSnapshot } from '../../product-tools/productAgentToolSchemas'
 import type { ProductAgentToolRuntimeService } from '../productTools/ProductAgentToolRuntimeService'
-import { buildProductAgentToolSourceId } from '../productTools/ProductAgentToolRegistry'
+import { buildProductAgentToolSourceId } from '../../product-tools/ProductAgentToolRegistry'
 import type { AgentSkillsRuntimeSnapshot } from '../skills/skillRuntimeSchemas'
 import { DEFAULT_SYSTEM_WORKSPACE_PATH, type AgentWorkspaceType } from '../schemas/workspaceSchemas'
 import type { McpRuntimeSnapshot, McpServerEntity } from '../schemas/mcpServerSchemas'

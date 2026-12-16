@@ -1,6 +1,6 @@
 import type { AgentChannelTaskSubscription, AgentSkillBinding, AgentStoreSeed, AgentStoreState } from './agentStore'
 import { createAgentStoreState } from './agentStore'
-import type { AgentProductToolPackageBinding } from '../productTools/productAgentToolSchemas'
+import type { AgentProductToolPackageBinding } from '../../product-tools/productAgentToolSchemas'
 import { seededInstructionsHash, type SeedConfigurationKeys } from './agentSeedInstructions'
 import type { AgentEntity } from '../schemas/agentSchemas'
 import type { AgentChannelEntity } from '../schemas/channelSchemas'

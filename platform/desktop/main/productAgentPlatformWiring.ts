@@ -15,7 +15,7 @@ import type {
 import type {
   ProductAgentToolInvokeInput,
   ProductAgentToolInvokeResult
-} from '../../ai/agent-platform/productTools/productAgentToolSchemas'
+} from '../../ai/product-tools/productAgentToolSchemas'
 import type { AskOtherResult } from '@platform/ai/agent/frameworks/dsh/askBotCrossAsk'
 import { platformAskBotHandle } from './mcp/tools/askBotPlatformTool'
 import type { WebSearchFetchUrlsRequest, WebSearchResponse, WebSearchSearchKeywordsRequest } from '../../ai/web-search/contracts/webSearchContracts'

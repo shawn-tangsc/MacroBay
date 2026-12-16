@@ -283,7 +283,7 @@ export type ClaudeAgentSdkExecutorDependencies = PendingTurnOwnership & {
    */
   warmQueryAuditSink?: WarmQueryConsumptionSink
   productAgentToolBridge?: {
-    registry: import('../../ai/agent-platform/productTools/ProductAgentToolRegistry').ProductAgentToolRegistry
+    registry: import('../../ai/product-tools/ProductAgentToolRegistry').ProductAgentToolRegistry
     runtime: import('../../ai/agent-platform/productTools/ProductAgentToolRuntimeService').ProductAgentToolRuntimeService
     getAgentState: () => Promise<AgentStoreState>
   }

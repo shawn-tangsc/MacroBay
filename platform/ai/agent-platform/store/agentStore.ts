@@ -48,7 +48,7 @@ import {
   createOrderKey,
   createFirstOrderKey
 } from './agentSessionListingCursor'
-import type { AgentProductToolPackageBinding } from '../productTools/productAgentToolSchemas'
+import type { AgentProductToolPackageBinding } from '../../product-tools/productAgentToolSchemas'
 
 export type { AgentProductToolPackageBinding }
 

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { ProductAgentToolHandlerRegistration } from '@platform/ai/agent-platform/productTools/productAgentToolBootstrapContracts'
-import { ProductAgentToolRegistry } from '@platform/ai/agent-platform/productTools/ProductAgentToolRegistry'
+import type { ProductAgentToolHandlerRegistration } from '@platform/ai/product-tools/productAgentToolBootstrapContracts'
+import { ProductAgentToolRegistry } from '@platform/ai/product-tools/ProductAgentToolRegistry'
 import { ProductAgentToolRuntimeService } from '@platform/ai/agent-platform/productTools/ProductAgentToolRuntimeService'
 import { createInMemoryProductAgentToolTraceRepository } from '@platform/ai/agent-platform/productTools/productAgentToolTraceRepository'
 import { createAgentStoreState } from '@platform/ai/agent-platform/store/agentStore'

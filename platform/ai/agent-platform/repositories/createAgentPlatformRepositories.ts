@@ -20,7 +20,7 @@ import type {
   AgentSessionPin,
   AgentSkillBinding
 } from '../store/agentStore'
-import type { ProductAgentToolCallTrace } from '../productTools/productAgentToolSchemas'
+import type { ProductAgentToolCallTrace } from '../../product-tools/productAgentToolSchemas'
 import type { McpToolsByServerId } from '../tools/agentToolCatalog'
 import { normalizeSessionAllowedTools } from '../tools/sessionAllowedTools'
 import type { CursorPaginationResponse } from '../store/agentStore'

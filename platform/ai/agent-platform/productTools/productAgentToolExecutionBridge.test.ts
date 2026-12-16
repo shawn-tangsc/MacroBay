@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { invokeProductAgentToolThroughBridge, createProductToolCallId } from './productAgentToolExecutionBridge'
 import { ProductAgentToolRuntimeService } from './ProductAgentToolRuntimeService'
-import { ProductAgentToolRegistry } from './ProductAgentToolRegistry'
+import { ProductAgentToolRegistry } from '../../product-tools/ProductAgentToolRegistry'
 import { createAgentStoreState } from '../store/agentStore'
 
 describe('invokeProductAgentToolThroughBridge', () => {
