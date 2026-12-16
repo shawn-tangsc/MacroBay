@@ -149,7 +149,10 @@ export function frameworkImportEdges(): Array<{ key: string; line: number }> {
       continue
     }
     for (const file of files) {
-      for (const edge of importEdgesOf(file, readFileSync(file, 'utf8'))) {
+      const source = readFileSync(file, 'utf8')
+      // 快筛：指向 frameworks 的说明符一定含这个词；跳过它就不用为无关文件建 AST。
+      if (!source.includes('frameworks')) continue
+      for (const edge of importEdgesOf(file, source)) {
         if (!pointsIntoFrameworks(edge)) continue
         found.push({ key: `${edge.file} -> ${edge.specifier}`, line: edge.line })
       }

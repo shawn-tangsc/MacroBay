@@ -11,7 +11,7 @@
 import { AGENT_CAPABILITY_IDS, type AgentCapabilityId, type FrameworkCapabilities } from '../capabilities/capabilities'
 import { DSH_CAPABILITIES } from './dsh/dshCapabilities'
 
-export type AgentFrameworkProviderId = 'dsh'
+export type AgentFrameworkProviderId = string
 
 export type AgentFrameworkProvider = Readonly<{
   id: AgentFrameworkProviderId
@@ -46,12 +46,15 @@ export class AgentFrameworkProviderNotFoundError extends Error {
  * 按设置里选中的 id 找提供方；没选过（undefined/空白）用默认 dsh。
  * 显式传了不存在的 id → 具名错误，不静默换一家。
  */
-export function resolveAgentFrameworkProvider(configuredId?: string): AgentFrameworkProvider {
+export function resolveAgentFrameworkProvider(
+  configuredId?: string,
+  providers: readonly AgentFrameworkProvider[] = AGENT_FRAMEWORK_PROVIDERS
+): AgentFrameworkProvider {
   const requested = configuredId === undefined ? '' : configuredId.trim()
   const wanted = requested === '' ? DEFAULT_AGENT_FRAMEWORK_PROVIDER_ID : requested
-  const found = AGENT_FRAMEWORK_PROVIDERS.find((provider) => provider.id === wanted)
+  const found = providers.find((provider) => provider.id === wanted)
   if (found === undefined) {
-    throw new AgentFrameworkProviderNotFoundError(wanted, AGENT_FRAMEWORK_PROVIDERS.map((provider) => provider.id))
+    throw new AgentFrameworkProviderNotFoundError(wanted, providers.map((provider) => provider.id))
   }
   return found
 }

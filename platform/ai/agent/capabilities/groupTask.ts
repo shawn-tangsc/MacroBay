@@ -3,6 +3,10 @@
  *
  * 今天委托当前提供方（`frameworks/dsh`）；只做转发，不新增能力。
  */
+import { requireAgentCapability } from './capabilityErrors'
+import { runGroupTask as dshRunGroupTask } from '../frameworks/dsh/dshGroupTaskRuntime'
+import { groupTaskRooms as dshGroupTaskRooms } from '../frameworks/dsh/dshGroupTaskRooms'
+
 export type {
   GroupTaskFinish,
   GroupTaskLedger,
@@ -11,7 +15,10 @@ export type {
   GroupTaskStepSpec,
   GroupTaskWorkflow
 } from '../frameworks/dsh/dshGroupTaskRuntime'
-export { runGroupTask } from '../frameworks/dsh/dshGroupTaskRuntime'
+export const runGroupTask: typeof dshRunGroupTask = async (...args) => {
+  requireAgentCapability('groupTask')
+  return await dshRunGroupTask(...args)
+}
 
 export {
   beginGroupTaskDeliveries,
@@ -21,9 +28,12 @@ export {
 } from '../frameworks/dsh/dshGroupTaskSubmissions'
 export {
   forgetGroupTaskRoomsForTest,
-  groupTaskRooms,
   setGroupTaskRooms
 } from '../frameworks/dsh/dshGroupTaskRooms'
+export const groupTaskRooms: typeof dshGroupTaskRooms = () => {
+  requireAgentCapability('groupTask')
+  return dshGroupTaskRooms()
+}
 export { isRealMessage, textOf } from '../frameworks/dsh/dshGroupTaskMembers'
 export { stepNameOf } from '../frameworks/dsh/dshGroupTaskSteps'
 
