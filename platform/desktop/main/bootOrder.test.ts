@@ -56,10 +56,6 @@ describe('boot order: state the first screen reads is settled before the rendere
     expect(source).not.toContain('await channelManagementService.resumeRequested()')
   })
 
-  it('settles the tool runtime state before the mount', () => {
-    expectBeforeMount('syncProductToolsRuntimeFromState(await agentStore.getState())')
-  })
-
   it('registers and schedules the in-use model patrol before the mount', () => {
     expectBeforeMount('registerInUseModelPatrolHandler(jobRuntime, { patrol: inUseModelPatrol })')
     expectBeforeMount('await syncInUseModelPatrolSchedule(jobRuntime, {')
@@ -72,7 +68,6 @@ describe('boot order: state the first screen reads is settled before the rendere
     // 而真正要守的是它还在 loadAndMount 之后。
     expectAfterMount('setDisposeJobRunRetention(scheduleJobRunRetention(jobRunStore')
     expectAfterMount('setDisposeChannelMaintenanceJobs(scheduleChannelMaintenanceJobs(jobRuntime, channelMaintenanceJobDeps))')
-    expectAfterMount('agentRuntimeService.subscribe((snapshot) => {')
     expectAfterMount('buildAppMenu(getMainWindow')
   })
 })

@@ -181,7 +181,8 @@ describe('desktop main IPC surface', () => {
     // 设置存储随构造根搬到 platformCore：时机由「接缝先执行、再调用 createPlatformCore」保证。
     expect(appSource.indexOf('app.setPath(\'userData\''))
       .toBeLessThan(appSource.indexOf('createPlatformCore({'))
-    expect(assistantsAndRuntimesSource).toContain('mergeAndReplaceAgentSessionState(state, sessionId)')
+    // 旧 agent 运行时已退出启动链，测试流源驱动桩不再注入主进程。
+    expect(assistantsAndRuntimesSource).not.toContain('mergeAndReplaceAgentSessionState')
     // 构造点搬进 channelsAndJobs 片：adapter 与 supervisor 都在那里，退出链仍在 app.ts。
     expect(channelsAndJobsSource).toContain('new ChannelRuntimeSupervisor({')
     expect(appSource).not.toContain('channelRuntimeService')

@@ -4,20 +4,13 @@ import { release } from 'node:os'
 import { join, resolve } from 'node:path'
 
 import { builtinSkillResourceRoots } from '@platform/ai/agent/skills/skillRoots'
-import { AgentSessionRuntimeService } from '../../ai/agent-platform/runtime/AgentSessionRuntimeService'
-import { createAgentRuntimeConsoleTraceRecorder } from '../../ai/agent-platform/runtime/AgentRuntimeOpenTelemetryTraceRecorder'
-import { AgentRuntimeCompositionService } from '../../ai/agent-platform/runtime/AgentRuntimeCompositionService'
-import { resolveEffectiveAgentModel } from '../../ai/agent-platform/runtime/effectiveAgentModel'
 import { APP_ACCEPTANCE_NAME, APP_BUNDLE_ID, APP_INTERNAL_NAME } from '../appIdentity'
 import {
   registerChannelMaintenanceJobHandlers,
   scheduleChannelMaintenanceJobs
 } from '../../channels'
 import { createElectronChannelCredentialVault } from '../../secrets/channels'
-import { ClaudeCodeRuntimeDriver } from '../../ai/agent-platform/runtime/drivers/claudeCode'
-import { RuntimeDriverRegistry } from '../../ai/agent-platform/runtime/RuntimeDriverRegistry'
-import { ToolApprovalRegistry } from '../../ai/agent-platform/runtime/policy'
-import { mergeAgentRuntimeSessionState, reconcileStalePendingMessages, type AgentStoreState } from '../../ai/agent-platform/store/agentStore'
+import { reconcileStalePendingMessages, type AgentStoreState } from '../../ai/agent-platform/store/agentStore'
 import { processBootId } from './processBootId'
 import { requestRuntimeSingleInstanceLock } from './runtimeSingleInstanceLock'
 import { createPlatformDatabase } from '../../storage/platformDatabase/createPlatformDatabase'
@@ -35,11 +28,7 @@ import type {
   SkillToggleOptions
 } from '../../ai/agent-platform/schemas/skillSchemas'
 import { syncBuiltinSkillsFromResource } from '../../ai/agent-platform/skills/builtinSkillSync'
-import { createSkillSearchService } from '../../ai/agent-platform/skills/skillSearchService'
 import { createSkillService } from '../../ai/agent-platform/skills/skillService'
-import { SkillsRuntimeService } from '../../ai/agent-platform/skills/SkillsRuntimeService'
-import { buildAgentSkillsRuntimeCatalog } from '../../ai/agent-platform/skills/skillRuntimeInspector'
-import { ToolRegistry } from '../../ai/agent-platform/tools'
 import type { ModelDefinition, ModelProviderInput, ProviderState, SafeModelProvider } from '../../ai/providers/modelProviderTypes'
 import { probeProviderProxyTarget, testModelProviderConnection } from '../../ai/providers/providerConnection'
 import { createInUseModelPatrolRuntime } from '../../ai/providers/inUseModelPatrolRuntime'
@@ -75,7 +64,6 @@ import {
 import type { ProductAgentSeedFactory } from '../../ai/agent-platform/seeds/mergeAgentSeeds'
 import type { AgentSessionMessageEntity } from '../../ai/agent-platform/schemas/sessionSchemas'
 import type { ProductAgentToolHandlerRegistration } from '../../ai/product-tools/productAgentToolBootstrapContracts'
-import { ProductAgentToolRegistry } from '../../ai/product-tools'
 import {
   ProductAgentToolRuntimeService,
   buildProductAgentToolPackageEditorView,
@@ -154,23 +142,13 @@ import { createCacheGovernanceIpcHandlers } from './cacheGovernanceIpcHandlers'
 import { createWebSearchIpcHandlers } from './webSearchIpcHandlers'
 import { createAgentStateCoordinator, type ReplaceAgentStateOptions } from './agentStateCoordinator'
 import { registerJobIpcHandlers } from './jobIpcHandlers'
-import { createSkillRuntimeCapabilityResolver, createSkillRuntimeToolsResolver } from './skillRuntimeCapabilities'
-import { createSkillRuntimeToolHost } from './skillRuntimeToolHost'
 import { persistSkillRowChanges } from './skillRowPersistence'
 import { composeProductAgentPlatformDeps, type ProductAgentPlatformDeps } from './productAgentPlatformWiring'
 import { configureProductAcceptanceProfile, resolveProductAcceptanceProfileOptIn } from './productAcceptanceProfile'
 import {
   appendWorkspaceTestFixtureManifests,
-  createWorkspaceTestFixtureAgentSeed,
-  createWorkspaceTestStreamDriver,
-  installWorkspaceTestFixtureHandle,
   resolveWorkspaceTestFixtures
 } from './workspaceTestFixtures'
-import {
-  createClaudeAgentSdkRuntime,
-  createClaudeSdkPreferredExecutor,
-  createClaudeCodeRuntimeDriverDependencies
-} from './claudeCodeRuntimeDependencies'
 import { createAgentModelRuntimeProbeService } from './agentModelCompatibility/AgentModelRuntimeProbeService'
 import { createAgentRuntimeProbeSnapshotStore } from './agentModelCompatibility/AgentRuntimeProbeSnapshotStore'
 import { createProviderRuntimeCheckService } from './agentModelCompatibility/ProviderRuntimeCheckService'
@@ -283,33 +261,13 @@ const webSearchCredentialStore = createWebSearchCredentialStore(
     userDataPath: app.getPath('userData'),
     tempPath: app.getPath('temp'),
     core: platformCore,
-    repositories,
-    hooks: {
-      getJobRuntimeForDisposal, setJobRuntimeForDisposal,
-      getPanelWorkspaceForDisposal, setPanelWorkspaceForDisposal,
-      getProductIpcRegistryForDisposal, setProductIpcRegistryForDisposal,
-      getDisposeJobRunRetention, setDisposeJobRunRetention,
-      getDisposeChannelMaintenanceJobs, setDisposeChannelMaintenanceJobs,
-      getInstalledProductManifestIds, setInstalledProductManifestIds
-    }
+    repositories
   })
   const {
-    skillsRoot,
-    skillRuntimeCapabilityResolver,
-    skillRuntimeToolsResolver,
     skillService,
-    skillSearchService,
-    agentSystemWorkspacesRoot,
-    runtimeDriverRegistry,
-    toolApprovalRegistry,
-    toolRegistry,
     productAgentToolRegistry,
-    productAgentToolRuntimeService,
-    skillsRuntimeService,
-    agentRuntimeCompositionService,
-    agentRuntimeService,
-  registerProductAgentToolHandler,
-  syncInUseModelPatrolScheduleFromState
+    registerProductAgentToolHandler,
+    syncInUseModelPatrolScheduleFromState
   } = agentRuntime
 
 /** 退出清理的唯一实现（顺序由 lifecycle/quit.ts 决定）；这里只提供端口。 */
@@ -345,7 +303,7 @@ const runtimeDisposer = createRuntimeDisposer({
   fenceChannels: () => channelManagementRepository.fenceAllForQuit(new Date().toISOString()),
   stopJobs: () => getJobRuntimeForDisposal()?.stopAll(),
   disposeProductServices: () => productServiceDisposerRegistry.disposeAll(),
-  disposeAgentRuntimes: [() => agentRuntimeService.dispose()],
+  disposeAgentRuntimes: [],
   disposeWorkspace: async () => getPanelWorkspaceForDisposal()?.dispose(),
   reportWorkspaceDispose: (report) => reportPanelWorkspaceDispose({ report }),
   closeJobRunStore: () => jobRunStore.close(),
@@ -368,7 +326,6 @@ const agentBroadcasts = createAgentBroadcasts({ getMainWindow: () => getMainWind
 const channelsAndJobs = createChannelsAndJobs({
   core: platformCore,
   agentBroadcasts,
-  agentRuntimeService,
   repositories: {
     agentDatabase,
     agentRepositories,
@@ -411,8 +368,6 @@ agentStateCoordinator = createAgentStateCoordinator({
   replaceState: (state) => agentStore.replace(state),
   enableBuiltinSkillsForNewAgents: skillService.enableBuiltinSkillsForNewAgents.bind(skillService),
   reconcileWorkspaceSkills: skillService.reconcileWorkspaceSkills.bind(skillService),
-  syncSkillsRuntimeFromState,
-  syncProductToolsRuntimeFromState: syncProductToolsRuntimeFromState,
   syncChannelsFromState: () => undefined,
   emitStateChanged: (state) => {
     agentBroadcasts.stateChanged(state)
@@ -472,19 +427,7 @@ const agentModelCompatibilityControl = createAgentModelCompatibilityControl({
   snapshotStore: agentRuntimeProbeSnapshotStore
 })
 const assistantsAndRuntimes = createAssistantsAndRuntimes({
-  core: platformCore,
-  repositories,
-  agentRuntime,
-  channelsAndJobs,
-  agentModelGatewayService,
-  agentRuntimeProbeSnapshotStore,
-  providerRuntimeCheckService,
-  webSearchService,
-  agentModelCompatibilityControl,
-  agentBroadcasts,
-  syncSkillsRuntimeFromState,
-  syncProductToolsRuntimeFromState,
-  workspaceTestFixtures
+  webSearchService
 })
 const {
   isAgentWebSearchProviderReady
@@ -524,18 +467,6 @@ async function replaceAgentStateAfterSkillMutation(
     },
     previousState
   })
-}
-
-function syncSkillsRuntimeFromState(state: AgentStoreState): void {
-  for (const agent of state.agents) {
-    skillsRuntimeService.syncAgentTools(state, agent.id)
-  }
-}
-
-function syncProductToolsRuntimeFromState(state: AgentStoreState): void {
-  for (const agent of state.agents) {
-    productAgentToolRuntimeService.syncAgentTools(state, agent.id)
-  }
 }
 
 async function syncAgentStateAfterMutation(previousState: AgentStoreState): Promise<AgentStoreState> {
@@ -971,8 +902,6 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
       return providers.some((provider) => provider.enabled && Boolean(provider.apiKeyRef))
     }
   })
-  markBootStep('restore-tools-mcp-scheduler', 'start')
-  syncProductToolsRuntimeFromState(await agentStore.getState())
   // 界面先上：通道的网络恢复（起运行时 + 自检退避）挪到挂载之后，理由见 `boot/desktopBootSequence.ts`。
   await loadWindowThenRestoreInBackground({
     log: appLog,
@@ -1000,9 +929,6 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
   }
   registerChannelMaintenanceJobHandlers(jobRuntime, channelMaintenanceJobDeps)
   setDisposeChannelMaintenanceJobs(scheduleChannelMaintenanceJobs(jobRuntime, channelMaintenanceJobDeps))
-  agentRuntimeService.subscribe((snapshot) => {
-    agentBroadcasts.runtimeStateChanged(snapshot)
-  })
   buildAppMenu(getMainWindow, (url) => { void platformCore.openExternal.open(url, 'menu') })
 
   // 自动检查：主界面出来之后才排，一次性、延迟 15 秒；闸门与静默都在服务里。

@@ -44,7 +44,6 @@ import { getPlatformFetch } from '../../../network/platformFetch'
 import { createPlatformWebSocketFactory } from '../../../network/platformWebSocket'
 
 import type { AgentBroadcasts } from './agentBroadcast'
-import type { createAgentRuntime } from './agentRuntime'
 import type { createPlatformCore } from './platformCore'
 import type { createRepositories } from './repositories'
 import { createChannelAnswerSourceForChannels } from '@platform/channels/channelAnswerSource'
@@ -83,8 +82,6 @@ export type ChannelsAndJobsPorts = Readonly<{
   core: ReturnType<typeof createPlatformCore>
   /** 三条状态广播的唯一出口；发送那一刻才去取主窗。 */
   agentBroadcasts: AgentBroadcasts
-  /** 入站消息要推进的那台运行时；与智能体线共用同一实例，不另建。 */
-  agentRuntimeService: ReturnType<typeof createAgentRuntime>['agentRuntimeService']
   /**
    * 通知提交口（P8「频道连不上」用）。缺省就是主进程那个通知运行时——**调用时才解析**，
    * 因为它晚于这里构造。留成可选口只为一个理由：单独测这一片时能换成假的。
@@ -114,7 +111,7 @@ export type ChannelsAndJobsPorts = Readonly<{
 }>
 
 export function createChannelsAndJobs(ports: ChannelsAndJobsPorts) {
-  const { core, agentBroadcasts, agentRuntimeService } = ports
+  const { core, agentBroadcasts } = ports
   const { settingsStore, appLog } = core
   // P8 的两根线在这里收口：`app.ts` 是受保护接缝，不该因为多一条事件就长长——频道自己的装配
   // 留在频道自己的组合分片里，`app.ts` 只留一次调用。

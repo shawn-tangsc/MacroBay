@@ -7,8 +7,6 @@ type AgentStateCoordinatorDependencies = {
   replaceState: (state: AgentStoreState, options?: AgentPersistentWriteOptions) => Promise<AgentStoreState>
   enableBuiltinSkillsForNewAgents: SkillService['enableBuiltinSkillsForNewAgents']
   reconcileWorkspaceSkills: SkillService['reconcileWorkspaceSkills']
-  syncSkillsRuntimeFromState: (state: AgentStoreState) => void
-  syncProductToolsRuntimeFromState?: (state: AgentStoreState) => void
   syncChannelsFromState: (state: AgentStoreState) => Promise<unknown> | void
   emitStateChanged: (state: AgentStoreState) => void
 }
@@ -34,8 +32,6 @@ export function createAgentStateCoordinator(deps: AgentStateCoordinatorDependenc
 
     await options.beforePersist?.(previousState, withBuiltinDefaults)
     const nextState = await deps.replaceState(withBuiltinDefaults, options.persist)
-    deps.syncSkillsRuntimeFromState(nextState)
-    deps.syncProductToolsRuntimeFromState?.(nextState)
     void deps.syncChannelsFromState(nextState)
     deps.emitStateChanged(nextState)
     return nextState
