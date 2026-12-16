@@ -1,6 +1,6 @@
-export const agentTypes = ['claude-code'] as const
-export type AgentType = (typeof agentTypes)[number]
+import type { AgentType, UniqueModelId } from '../../agent/contracts/agentType'
 
+export { agentTypes, type AgentType, type UniqueModelId } from '../../agent/contracts/agentType'
 import {
   DEFAULT_PERMISSION_MODE,
   agentPermissionModes,
@@ -26,8 +26,6 @@ export type AgentSchedulerType = (typeof agentSchedulerTypes)[number]
 export const DEFAULT_MAX_TURNS = 100
 export const DEFAULT_HEARTBEAT_ENABLED = true
 export const DEFAULT_HEARTBEAT_INTERVAL = 30
-
-export type UniqueModelId = string
 
 export type AgentConfiguration = {
   avatar?: string

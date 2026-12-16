@@ -1,5 +1,6 @@
 import { isAgentCompatibleModel } from '../model-compatibility/agentModelCompatibility'
-import type { AgentEntity, AgentType, UniqueModelId } from '../agent-platform/schemas/agentSchemas'
+import type { AgentEntity } from '../agent-platform/schemas/agentSchemas'
+import type { AgentType, UniqueModelId } from '../agent/contracts/agentType'
 import type { ProviderStateAccessor } from '../providers/modelProviderTypes'
 import {
   resolveConfiguredModel,

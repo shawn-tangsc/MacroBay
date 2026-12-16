@@ -1,4 +1,4 @@
-import type { AgentType } from '../agent-platform/schemas/agentSchemas'
+import type { AgentType } from '../agent/contracts/agentType'
 import type { ModelDefinition, ModelProvider, SafeModelProvider } from '../providers/modelProviderTypes'
 import {
   isAgentRuntimeProviderCompatible,

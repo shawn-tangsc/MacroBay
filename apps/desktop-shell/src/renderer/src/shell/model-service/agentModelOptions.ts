@@ -1,4 +1,4 @@
-import type { AgentType } from '@platform/ai/agent-platform/schemas/agentSchemas'
+import type { AgentType } from '@platform/ai/agent/contracts/agentType'
 import { resolveProviderDisplayName } from './providerDisplayName'
 import {
   isAgentCompatibleModel as isAgentRuntimeCompatibleModel,

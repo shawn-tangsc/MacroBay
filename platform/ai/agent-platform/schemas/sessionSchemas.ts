@@ -1,4 +1,4 @@
-import type { UniqueModelId } from './agentSchemas'
+import type { UniqueModelId } from '../../agent/contracts/agentType'
 import type { AgentSessionWorkspaceSource, AgentWorkspaceEntity } from './workspaceSchemas'
 
 export const messageRoles = ['user', 'assistant', 'system'] as const
