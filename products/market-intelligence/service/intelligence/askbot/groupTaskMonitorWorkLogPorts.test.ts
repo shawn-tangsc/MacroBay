@@ -6,8 +6,8 @@ import {
   createGroupTaskMonitorWorkLogPorts,
   type GroupTaskMonitorWorkLogPorts
 } from './groupTaskMonitorWorkLogPorts'
-import type { GroupTaskMonitorJobRecord } from '@platform/ai/agent/frameworks/dsh/bypassEmbedGroupTaskMonitorJob'
-import type { HostRoomClient, HostRoomProgressEntry } from '@platform/ai/agent/frameworks/dsh/bypassEmbedHostRooms'
+import type { GroupTaskMonitorJobRecord } from '@platform/ai/agent/frameworks/dsh/dshGroupTaskMonitorJob'
+import type { HostRoomClient, HostRoomProgressEntry } from '@platform/ai/agent/frameworks/dsh/dshHostRooms'
 
 /**
  * 常驻监看接真库（用户 2026-12-14）：job 的集合不能是空的。
@@ -181,7 +181,7 @@ describe('写回：只动 payload.monitor，业务字段原样保留', () => {
 
 describe('端到端：真库 + 真群形状，扫一轮就升级', () => {
   const sweepOf = async (input: Readonly<{ workLog: ReturnType<typeof createWorkLogStore>; rows: readonly Record<string, unknown>[]; now: number; posts: string[] }>) => {
-    const { sweepGroupTaskMonitor } = await import('@platform/ai/agent/frameworks/dsh/bypassEmbedGroupTaskMonitorJob')
+    const { sweepGroupTaskMonitor } = await import('@platform/ai/agent/frameworks/dsh/dshGroupTaskMonitorJob')
     const rooms: HostRoomClient = {
       ...roomsOf(input.rows),
       postMessage: async ({ text }) => { input.posts.push(text); return { ok: true, value: null } }

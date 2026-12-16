@@ -22,7 +22,7 @@ const read = (path: string): string => readFileSync(join(process.cwd(), path), '
 
 describe('诊断日志前缀：两边必须同一个值', () => {
   it('渲染层常量 == 主进程的转发前缀', () => {
-    const main = read('platform/ai/agent/frameworks/dsh/bypassEmbedMenu.ts')
+    const main = read('platform/ai/agent/frameworks/dsh/dshMenu.ts')
     const declared = /export const BYPASS_EMBED_PROBE_PREFIX = '([^']+)'/u.exec(main)?.[1]
     expect(declared).toBe(BYPASS_EMBED_LOG_PREFIX)
   })

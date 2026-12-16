@@ -8,7 +8,7 @@
  * 这个 job 从库里扫「还在跑」的记录，跨进程重开照样盯得住。
  */
 import type { JobRuntime } from '@platform/jobs'
-import { registerGroupTaskMonitorJob } from '@platform/ai/agent/frameworks/dsh/bypassEmbedGroupTaskMonitorJob'
+import { registerGroupTaskMonitorJob } from '@platform/ai/agent/frameworks/dsh/dshGroupTaskMonitorJob'
 
 import { createGroupTaskMonitorWorkLogPorts } from './groupTaskMonitorWorkLogPorts'
 import type { WorkLogStore } from '../store/workLogStore'

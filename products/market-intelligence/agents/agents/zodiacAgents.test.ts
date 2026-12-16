@@ -13,8 +13,8 @@ import { marketIntelligenceAgents } from '../../contracts/productAgents'
 import { marketIntelligenceSkills } from '../../contracts/agentSkills'
 import { analysisPosterModuleBadges, analysisPosterNonModuleBadges } from '../../desktop/pages/intelligence/analysisPosterBadges'
 import { intelligenceAgentCapabilities } from '../../service/intelligence/agent-capabilities/capabilityCatalog'
-import { BYPASS_PRESETS } from '@platform/ai/agent/frameworks/dsh/bypassEmbedPresets'
-import { buildRosterPlans, ENABLED_ROSTER_IDS } from '@platform/ai/agent/frameworks/dsh/bypassEmbedDsBotRoster'
+import { BYPASS_PRESETS } from '@platform/ai/agent/frameworks/dsh/dshPresets'
+import { buildRosterPlans, ENABLED_ROSTER_IDS } from '@platform/ai/agent/frameworks/dsh/dshDsBotRoster'
 
 /**
  * 十二生肖智能体（用户 2026-12-05：注册 12 个，做成通用方式）。

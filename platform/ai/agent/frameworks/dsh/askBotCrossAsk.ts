@@ -1,14 +1,14 @@
 /**
  * `ask_bot` 的**跨 bot 问话**（2026-12-11）：工作流把某几段派给写手时用它。
  *
- * 为什么单独成模块：`bypassEmbedAskBot.ts` 正卡在 500 行上限，而这两件都是**纯函数装配**
+ * 为什么单独成模块：`dshAskBot.ts` 正卡在 500 行上限，而这两件都是**纯函数装配**
  * （拿「怎么问」和「怎么递归」两个回调，不碰注册表、不碰配额），抽出来最好读也最好测。
  *
  * 两条硬约束：
  * 1. **超时/失败与空回答分开**——旧 `ask` 把失败吞成空串，日志里分不清「写手没回」和「交了空」；
  * 2. **只许一层**——被叫起来的那个 bot 再想叫别人，直接回 `nested-ask-bot`，防 ask_bot 套 ask_bot 递归。
  */
-import type { AskBotInvocationResult, AskBotOutcome } from './bypassEmbedAskBot.ts'
+import type { AskBotInvocationResult, AskBotOutcome } from './dshAskBot.ts'
 
 /** 一次问话的终态：超时/失败与空回答分开（旧 ask 把失败吞成空串）。 */
 export type AskBotAskStatus = 'ok' | 'empty' | 'timeout' | 'failed'

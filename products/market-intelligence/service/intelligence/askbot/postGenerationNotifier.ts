@@ -13,7 +13,7 @@
  */
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationSubmitContracts'
 
-import type { GroupTaskRun } from '@platform/ai/agent/frameworks/dsh/bypassEmbedGroupTaskRuntime'
+import type { GroupTaskRun } from '@platform/ai/agent/frameworks/dsh/dshGroupTaskRuntime'
 
 import { allAgentRoles } from '../../../contracts/agentRoles'
 import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../../../contracts/notificationEventKeys'

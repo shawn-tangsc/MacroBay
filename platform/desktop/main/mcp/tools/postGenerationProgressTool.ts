@@ -17,7 +17,7 @@ import type { McpServerTool } from '../../../../mcp/server'
 import {
   postGenerationProgressOf,
   type PostGenerationProgress
-} from '@platform/ai/agent/frameworks/dsh/bypassEmbedPostGenerationRunner'
+} from '@platform/ai/agent/frameworks/dsh/dshPostGenerationRunner'
 import { lookupPostWorkKey } from './generatePostTool'
 import { ambiguousPostReplyOf, postLookupCandidateViewsOf } from '../../composition/postLookupAmbiguity'
 

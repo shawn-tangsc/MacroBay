@@ -20,7 +20,7 @@ export function postGenerationDeliverableListOf(
 
 import type { DatabaseSync } from 'node:sqlite'
 
-import { groupTaskRooms } from '@platform/ai/agent/frameworks/dsh/bypassEmbedGroupTaskRooms'
+import { groupTaskRooms } from '@platform/ai/agent/frameworks/dsh/dshGroupTaskRooms'
 import {
   runGroupTask,
   type GroupTaskFinish,
@@ -28,8 +28,8 @@ import {
   type GroupTaskRun,
   type GroupTaskStep,
   type GroupTaskWorkflow
-} from '@platform/ai/agent/frameworks/dsh/bypassEmbedGroupTaskRuntime'
-import type { PostGenerationRunner } from '@platform/ai/agent/frameworks/dsh/bypassEmbedPostGenerationRunner'
+} from '@platform/ai/agent/frameworks/dsh/dshGroupTaskRuntime'
+import type { PostGenerationRunner } from '@platform/ai/agent/frameworks/dsh/dshPostGenerationRunner'
 
 import { WRITER_ID_BY_STYLE, allAgentRoles } from '../../../contracts/agentRoles'
 import { workLogActorOf } from '../../../contracts/workLogActors'

@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { forgetGroupTaskRoomsForTest, setGroupTaskRooms } from '@platform/ai/agent/frameworks/dsh/bypassEmbedGroupTaskRooms'
-import type { HostRoomClient } from '@platform/ai/agent/frameworks/dsh/bypassEmbedHostRooms'
+import { forgetGroupTaskRoomsForTest, setGroupTaskRooms } from '@platform/ai/agent/frameworks/dsh/dshGroupTaskRooms'
+import type { HostRoomClient } from '@platform/ai/agent/frameworks/dsh/dshHostRooms'
 import {
   postReviseRunnerOf,
   setPostReviseRunner
-} from '@platform/ai/agent/frameworks/dsh/bypassEmbedPostGenerationRunner'
+} from '@platform/ai/agent/frameworks/dsh/dshPostGenerationRunner'
 
 import { wirePostRevise } from './wirePostRevise'
 

@@ -15,10 +15,10 @@ import {
   setPostRevisionDeliveryRecorder,
   setPostRevisionDraftReader,
   type PostRecordView
-} from '@platform/ai/agent/frameworks/dsh/bypassEmbedPostGenerationRunner'
+} from '@platform/ai/agent/frameworks/dsh/dshPostGenerationRunner'
 import { allAgentRoles } from '../../../contracts/agentRoles'
-import { setPostRevisionTargetReader, type PostRevisionTarget } from '@platform/ai/agent/frameworks/dsh/bypassEmbedPostGenerationRunner'
-import { setPostLookup, type PostLookupEntry } from '@platform/ai/agent/frameworks/dsh/bypassEmbedPostGenerationRunner'
+import { setPostRevisionTargetReader, type PostRevisionTarget } from '@platform/ai/agent/frameworks/dsh/dshPostGenerationRunner'
+import { setPostLookup, type PostLookupEntry } from '@platform/ai/agent/frameworks/dsh/dshPostGenerationRunner'
 
 import type { WorkLogStore } from '../store/workLogStore'
 import { appendMergedVersion } from './workLogAppendNext'

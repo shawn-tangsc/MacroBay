@@ -9,12 +9,12 @@
  * ```
  * 边界：不新建群、不新起一单、不碰普通生成那条路；读不到群就继续等，超时如实回，不写假版本。
  */
-import { groupTaskRooms } from '@platform/ai/agent/frameworks/dsh/bypassEmbedGroupTaskRooms'
-import type { HostRoomClient } from '@platform/ai/agent/frameworks/dsh/bypassEmbedHostRooms'
+import { groupTaskRooms } from '@platform/ai/agent/frameworks/dsh/dshGroupTaskRooms'
+import type { HostRoomClient } from '@platform/ai/agent/frameworks/dsh/dshHostRooms'
 import {
   setPostReviseRunner,
   type PostReviseRunner
-} from '@platform/ai/agent/frameworks/dsh/bypassEmbedPostGenerationRunner'
+} from '@platform/ai/agent/frameworks/dsh/dshPostGenerationRunner'
 
 import { allAgentRoles } from '../../../contracts/agentRoles'
 import type { WorkLogStore } from '../store/workLogStore'

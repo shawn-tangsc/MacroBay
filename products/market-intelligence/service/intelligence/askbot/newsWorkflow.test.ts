@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { AskBotWorkflowContext } from '@platform/ai/agent/frameworks/dsh/bypassEmbedAskBot'
+import type { AskBotWorkflowContext } from '@platform/ai/agent/frameworks/dsh/dshAskBot'
 
 import {
   NEWS_DIGEST_BOT,

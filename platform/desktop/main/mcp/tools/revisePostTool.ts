@@ -22,8 +22,8 @@
  */
 import type { McpServerTool } from '../../../../mcp/server'
 import { CHIEF_NAME } from '@platform/ai/agent/roles/platformRoleNames'
-import { groupTaskRooms } from '@platform/ai/agent/frameworks/dsh/bypassEmbedGroupTaskRooms'
-import { postReviseRunnerOf, postRevisionTargetOf, recordPostRevisionChannel } from '@platform/ai/agent/frameworks/dsh/bypassEmbedPostGenerationRunner'
+import { groupTaskRooms } from '@platform/ai/agent/frameworks/dsh/dshGroupTaskRooms'
+import { postReviseRunnerOf, postRevisionTargetOf, recordPostRevisionChannel } from '@platform/ai/agent/frameworks/dsh/dshPostGenerationRunner'
 import { soleInFlightChannelTurn } from '../../../../channels/currentChannelTurn'
 import { lookupPostWorkKey } from './generatePostTool'
 import { ambiguousPostReplyOf, postLookupCandidateViewsOf } from '../../composition/postLookupAmbiguity'
@@ -53,7 +53,7 @@ export type RevisePostToolDeps = Readonly<{
   /** 用例注入：默认走宿主的群消息口。 */
   postToRoom?: (input: Readonly<{ roomId: string; text: string }>) => Promise<Readonly<{ ok: boolean; reason?: string }>>
   /** 用例注入：默认取平台注册的续单运行时。 */
-  reviseRunner?: import('@platform/ai/agent/frameworks/dsh/bypassEmbedPostGenerationRunner').PostReviseRunner
+  reviseRunner?: import('@platform/ai/agent/frameworks/dsh/dshPostGenerationRunner').PostReviseRunner
   log?: (event: string, fields?: Record<string, unknown>) => void
 }>
 

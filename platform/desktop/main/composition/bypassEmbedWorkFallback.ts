@@ -1,16 +1,16 @@
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { createDshBotPost } from '@platform/ai/agent/frameworks/dsh/bypassEmbedDsBotPost'
-import { readBotsForRoster } from '@platform/ai/agent/frameworks/dsh/bypassEmbedDsBotRosterInputs'
-import { readGeneratedBypassRoles } from '@platform/ai/agent/frameworks/dsh/bypassEmbedGeneratedRoles'
-import { CHIEF_NAME } from '@platform/ai/agent/frameworks/dsh/bypassEmbedDsBotRoster'
+import { createDshBotPost } from '@platform/ai/agent/frameworks/dsh/dshDsBotPost'
+import { readBotsForRoster } from '@platform/ai/agent/frameworks/dsh/dshDsBotRosterInputs'
+import { readGeneratedBypassRoles } from '@platform/ai/agent/frameworks/dsh/dshGeneratedRoles'
+import { CHIEF_NAME } from '@platform/ai/agent/frameworks/dsh/dshDsBotRoster'
 import {
   createWorkResultFallback,
   isWorkResultFallbackEnabled,
   WORK_RESULT_FALLBACK_SCAN_MS,
   type WorkFallbackCandidate
-} from '@platform/ai/agent/frameworks/dsh/bypassEmbedWorkResultFallback'
+} from '@platform/ai/agent/frameworks/dsh/dshWorkResultFallback'
 import { dshProcessAccess, ensureDshReady } from '@platform/ai/agent/frameworks/dsh/dshProcessAccess'
 import { getPlatformFetch } from '../../../network/platformFetch'
 import { openSqliteDatabase } from '../../../storage/sqlite/openSqliteDatabase'
@@ -18,7 +18,7 @@ import { openSqliteDatabase } from '../../../storage/sqlite/openSqliteDatabase'
 /**
  * 派活结果兜底的**装配**（2026-12-10）：开关、检测库、注入端口、幂等账本、巡检节奏。
  *
- * 判据与边界都在 `bypassEmbedWorkResultFallback`（检测/注入/幂等）里；这里只做三件事：
+ * 判据与边界都在 `dshWorkResultFallback`（检测/注入/幂等）里；这里只做三件事：
  *  1. 从旁路配置算出 `coordination.sqlite` 路径，**只读**打开（库读不到就跳过本轮，不影响别的功能）；
  *  2. 把「交办人是谁」按**名字**解析成当前 bot id（不用 work 里存的旧会话 id）；
  *  3. 每 5 秒扫一次（Chief 定的巡检节奏），账本落盘所以重启也不会重复注入。

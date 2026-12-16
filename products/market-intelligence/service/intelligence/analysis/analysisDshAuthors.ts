@@ -3,7 +3,7 @@ import type { StructuredModelInvocationService } from '@platform/ai/invocation/s
 import { dshAnalysisRoleForTrigger, dshAnalysisRoleForZodiacKey, type DshAnalysisRole } from '../../../contracts/analysisDshRoles'
 import { createDshAnalysisInvocation } from './analysisDshInvocation'
 import { analysisDshAllowedToolsFor } from './analysisDshAllowedTools'
-import { newsFreshPartEnabled } from '@platform/ai/agent/frameworks/dsh/bypassEmbedFreshPartExperiment'
+import { newsFreshPartEnabled } from '@platform/ai/agent/frameworks/dsh/dshFreshPartExperiment'
 import type { DshAnalysisRuntime } from './analysisDshInvocation'
 
 /**

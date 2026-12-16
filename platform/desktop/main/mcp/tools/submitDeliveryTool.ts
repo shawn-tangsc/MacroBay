@@ -26,9 +26,9 @@ import {
   runningGroupTaskOrders,
   submitGroupTaskDelivery,
   type SubmitDeliveryResult
-} from '@platform/ai/agent/frameworks/dsh/bypassEmbedGroupTaskSubmissions'
+} from '@platform/ai/agent/frameworks/dsh/dshGroupTaskSubmissions'
 import { postWorkKeyOfTicket } from './generatePostTool'
-import { finishStateOf } from '@platform/ai/agent/frameworks/dsh/bypassEmbedPostGenerationFinishReports'
+import { finishStateOf } from '@platform/ai/agent/frameworks/dsh/dshPostGenerationFinishReports'
 
 /**
  * 产品侧注册的「步骤语义」（判据不在平台里复制一份）：

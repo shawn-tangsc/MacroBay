@@ -5,12 +5,12 @@
  */
 import { afterEach, describe, expect, it } from 'vitest'
 
-import type { GroupTaskRun } from '@platform/ai/agent/frameworks/dsh/bypassEmbedGroupTaskRuntime'
+import type { GroupTaskRun } from '@platform/ai/agent/frameworks/dsh/dshGroupTaskRuntime'
 import {
   forgetReportedFinishesForTest,
   reportGroupTaskFinished,
   reportedFinishOf
-} from '@platform/ai/agent/frameworks/dsh/bypassEmbedPostGenerationFinishReports'
+} from '@platform/ai/agent/frameworks/dsh/dshPostGenerationFinishReports'
 import { finishOf } from './postGenerationFinish'
 
 const run = (workKey: string, steps: GroupTaskRun['steps'] = []) => ({

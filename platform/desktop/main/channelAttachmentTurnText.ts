@@ -1,5 +1,5 @@
 import type { ChannelInboundPayload } from '../../channels/ChannelInboundContracts'
-import { BYPASS_MCP_SERVER_NAME } from '@platform/ai/agent/frameworks/dsh/bypassEmbedMcp'
+import { BYPASS_MCP_SERVER_NAME } from '@platform/ai/agent/frameworks/dsh/dshMcp'
 
 /** 读频道附件的工具名（裸名 + 模型真正看到的前缀名）。 */
 export const READ_CHANNEL_ATTACHMENT_TOOL_NAME = 'read_channel_attachment'

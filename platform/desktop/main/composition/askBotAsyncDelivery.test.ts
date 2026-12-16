@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createChannelLateReplyDelivery } from '../../../channels/channelLateReply'
-import { createAskBot, registerAskBotWorkflow, resetAskBotWorkflowsForTest } from '@platform/ai/agent/frameworks/dsh/bypassEmbedAskBot'
+import { createAskBot, registerAskBotWorkflow, resetAskBotWorkflowsForTest } from '@platform/ai/agent/frameworks/dsh/dshAskBot'
 import {
   asAskBotDeliveryPart,
   askBotSinkFromDelivery,

@@ -141,7 +141,7 @@ export function createDshHttpTransport(input: Readonly<{
   /** 固定 url（旧形态，测试用）。真正接线用下面的 `resolveEndpoint`。 */
   url?: string
   /**
-   * **按需拿地址**：每次真要用 DSH 之前调它（调用方内部应接 `bypassEmbedProcess.start()`，
+   * **按需拿地址**：每次真要用 DSH 之前调它（调用方内部应接 `dshProcess.start()`，
    * 那是幂等的：ready 直接返回、起中返回同一个 promise）。三态见 `DshEnsureOutcome`：
    * 拿不到地址就具名失败（`dsh-unavailable` / `dsh-not-ready`），**不静默退回旧链路**。
    *

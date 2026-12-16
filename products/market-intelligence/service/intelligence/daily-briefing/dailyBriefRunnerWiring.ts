@@ -18,7 +18,7 @@ export function createDailyBriefRunnerForRuntime(): DailyBriefAgentRunner {
 }
 
 /**
- * 优先用旁路装配已经备好的运行时（它拿着 `bypassEmbedProcess` 的地址与角色解析）；
+ * 优先用旁路装配已经备好的运行时（它拿着 `dshProcess` 的地址与角色解析）；
  * 装配还没起（或那一版没给）时退回平台自己的访问口。两条都拿不到 → `dsh-unavailable`。
  */
 async function resolveBriefRuntime(): Promise<Readonly<{ port: never; botId: string }> | undefined> {

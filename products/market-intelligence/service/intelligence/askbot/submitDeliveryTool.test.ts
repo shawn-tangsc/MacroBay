@@ -7,13 +7,13 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 
 import { shortOrderId } from '../../../contracts/shortOrderId'
-import type { GroupTaskStepSpec } from '@platform/ai/agent/frameworks/dsh/bypassEmbedGroupTaskRuntime'
+import type { GroupTaskStepSpec } from '@platform/ai/agent/frameworks/dsh/dshGroupTaskRuntime'
 import {
   beginGroupTaskDeliveries,
   endGroupTaskDeliveries,
   forgetGroupTaskSubmissionsForTest,
   groupTaskDeliveriesOf
-} from '@platform/ai/agent/frameworks/dsh/bypassEmbedGroupTaskSubmissions'
+} from '@platform/ai/agent/frameworks/dsh/dshGroupTaskSubmissions'
 import {
   SUBMIT_DELIVERY_ALREADY,
   SUBMIT_DELIVERY_EMPTY,
@@ -21,7 +21,7 @@ import {
   SUBMIT_DELIVERY_UNKNOWN_ORDER,
   createSubmitDeliveryTool
 } from '@platform/desktop/main/mcp/tools/submitDeliveryTool'
-import { setFinishStateProbe } from '@platform/ai/agent/frameworks/dsh/bypassEmbedPostGenerationFinishReports'
+import { setFinishStateProbe } from '@platform/ai/agent/frameworks/dsh/dshPostGenerationFinishReports'
 import { wireSubmitDeliveryPorts } from './submitDeliveryPorts'
 
 const specs: readonly GroupTaskStepSpec[] = [

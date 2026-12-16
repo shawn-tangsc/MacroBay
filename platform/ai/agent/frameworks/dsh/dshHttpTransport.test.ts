@@ -117,7 +117,7 @@ describe('DSH host 桥传输层', () => {
 
   it('starts DSH on demand: no fixed url, the endpoint is resolved on each use', async () => {
     // 用户 2026-12-05：不该要求每次启动应用都去点开「AI（直连）」。地址改为按需解析，
-    // 调用方接到 `bypassEmbedProcess.start()`（幂等：ready 直接返回）。
+    // 调用方接到 `dshProcess.start()`（幂等：ready 直接返回）。
     let ready = false
     const resolveUrl = vi.fn(async () => (ready
       ? { state: 'ready' as const, url: URL_WITH_TOKEN }

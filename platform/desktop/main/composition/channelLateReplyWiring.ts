@@ -16,18 +16,18 @@ import {
   findChannelConversationByKeyHash,
   hasActiveDispatchForConversation
 } from '../../../channels/channelLateReplyLookup'
-import { setLateReplySink } from '@platform/ai/agent/frameworks/dsh/bypassEmbedDsBotChat'
-import { setPostRevisionChannelSender } from '@platform/ai/agent/frameworks/dsh/bypassEmbedPostGenerationRunner'
+import { setLateReplySink } from '@platform/ai/agent/frameworks/dsh/dshDsBotChat'
+import { setPostRevisionChannelSender } from '@platform/ai/agent/frameworks/dsh/dshPostGenerationRunner'
 import { askBotSinkFromDelivery, setAskBotAsyncDeliverySink } from './askBotAsyncDelivery'
 import { findChannelDeliveryRecords } from '../../../channels/channelDeliveryRecordLookup'
 import { setChannelDeliveryRecordQuery } from '../mcp/channelDeliveryRecordTools'
-import { readGeneratedBypassRoles } from '@platform/ai/agent/frameworks/dsh/bypassEmbedGeneratedRoles'
+import { readGeneratedBypassRoles } from '@platform/ai/agent/frameworks/dsh/dshGeneratedRoles'
 import {
   createFreshPartExperiment,
   isFreshPartExperimentEnabled,
   FRESH_PART_EXPERIMENT_ROLE_KEY
-} from '@platform/ai/agent/frameworks/dsh/bypassEmbedFreshPartExperiment'
-import { findBypassBotIdByName, startFreshPartViaBypass } from '@platform/ai/agent/frameworks/dsh/bypassEmbedFreshPartStart'
+} from '@platform/ai/agent/frameworks/dsh/dshFreshPartExperiment'
+import { findBypassBotIdByName, startFreshPartViaBypass } from '@platform/ai/agent/frameworks/dsh/dshFreshPartStart'
 
 type LateReplyDatabase = Parameters<typeof findChannelConversationByKeyHash>[0]
 

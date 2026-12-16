@@ -4,7 +4,7 @@ import {
   ASK_BOT_MATERIAL_TRUNCATED,
   ASK_BOT_QUESTION_BLOCK_HEADER,
   ASK_BOT_READER_BLOCK_HEADER
-} from '@platform/ai/agent/frameworks/dsh/bypassEmbedAskBotMaterial'
+} from '@platform/ai/agent/frameworks/dsh/dshAskBotMaterial'
 
 import { newsInterpretationTemplateText } from '../../../contracts/newsInterpretationTemplateText'
 

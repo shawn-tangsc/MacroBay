@@ -1,5 +1,5 @@
-import type { AskBotWorkflow } from '@platform/ai/agent/frameworks/dsh/bypassEmbedAskBot'
-import { setPostGenerationProgressReader, setPostGenerationRunner } from '@platform/ai/agent/frameworks/dsh/bypassEmbedPostGenerationRunner'
+import type { AskBotWorkflow } from '@platform/ai/agent/frameworks/dsh/dshAskBot'
+import { setPostGenerationProgressReader, setPostGenerationRunner } from '@platform/ai/agent/frameworks/dsh/dshPostGenerationRunner'
 
 import type { WorkLogStore } from '../store/workLogStore'
 import { createPostGenerationRunner } from './postGenerationWorkflow'

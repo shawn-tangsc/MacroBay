@@ -7,7 +7,7 @@
  * 而日报生成要走 DSH 端口——用户不点那一屏，端口就拿不到地址，日报永远 `dsh-unavailable`。
  * 这把「打开一个页面」变成了业务前提，不可接受。
  *
- * 这里给端口一个地址解析口：**每次真要用 DSH 之前**问一次，内部走 `bypassEmbedProcess.start()`。
+ * 这里给端口一个地址解析口：**每次真要用 DSH 之前**问一次，内部走 `dshProcess.start()`。
  * 幂等性由 `start()` 自己保证（ready 直接返回、起中返回同一个 promise），所以这里**不缓存**——
  * 缓存会把「进程崩了之后重启」这条也一起缓存掉。
  *
@@ -52,7 +52,7 @@ export const dshReadyPolicy = Object.freeze({ readyTimeoutMs: 20_000, pollMs: 25
 /**
  * 把 `process.start()` 包成端口要的地址解析口。
  *
- * `start` 必须是幂等入口（`bypassEmbedProcess.start()` 就是）——这里每次调用都会问它一次，
+ * `start` 必须是幂等入口（`dshProcess.start()` 就是）——这里每次调用都会问它一次，
  * 不会重复拉进程；也不要在这里缓存 url：进程重启后 url（端口）会变。
  */
 export function createDshEnsureRunning(deps: Readonly<{

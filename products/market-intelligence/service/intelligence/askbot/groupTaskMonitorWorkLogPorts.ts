@@ -2,7 +2,7 @@
  * 常驻监看接真库的那一段（用户 2026-12-14）：把 `@platform/jobs` 的 job 接到 `mi_work_log` 与宿主房间上。
  *
  * 为什么放在产品侧：`mi_work_log` 是这条线自己的表，平台不认识它；平台只提供 job 运行时与房间客户端。
- * 这里只做四件搬运，不做判断（判断在 `bypassEmbedGroupTaskMonitor` 那个纯函数里）：
+ * 这里只做四件搬运，不做判断（判断在 `dshGroupTaskMonitor` 那个纯函数里）：
  * ```
  * listRunning  从库里取「还在跑」的那一版（按 work_key 折叠，只认 running）
  * readRoom     读宿主 room-progress，取真消息（结构+时刻）与谁在写
@@ -14,14 +14,14 @@
  * 2. **读不到 ≠ 断流**：读群失败返回 null，job 那一轮跳过，不改状态、不催、不收口；
  * 3. 这里**不判内容**：正文只取长度与有没有交付标记，写的是什么不看（零处理原则）。
  */
-import { groupTaskRooms } from '@platform/ai/agent/frameworks/dsh/bypassEmbedGroupTaskRooms'
-import type { HostRoomClient } from '@platform/ai/agent/frameworks/dsh/bypassEmbedHostRooms'
-import { isRealMessage, textOf } from '@platform/ai/agent/frameworks/dsh/bypassEmbedGroupTaskMembers'
+import { groupTaskRooms } from '@platform/ai/agent/frameworks/dsh/dshGroupTaskRooms'
+import type { HostRoomClient } from '@platform/ai/agent/frameworks/dsh/dshHostRooms'
+import { isRealMessage, textOf } from '@platform/ai/agent/frameworks/dsh/dshGroupTaskMembers'
 import type {
   GroupTaskMonitorJobDeps,
   GroupTaskMonitorJobRecord
-} from '@platform/ai/agent/frameworks/dsh/bypassEmbedGroupTaskMonitorJob'
-import type { GroupTaskMonitor } from '@platform/ai/agent/frameworks/dsh/bypassEmbedGroupTaskMonitor'
+} from '@platform/ai/agent/frameworks/dsh/dshGroupTaskMonitorJob'
+import type { GroupTaskMonitor } from '@platform/ai/agent/frameworks/dsh/dshGroupTaskMonitor'
 
 import type { WorkLogListItem } from '../store/workLogReader'
 import type { WorkLogStore } from '../store/workLogStore'

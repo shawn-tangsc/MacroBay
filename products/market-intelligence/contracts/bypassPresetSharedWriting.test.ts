@@ -5,14 +5,14 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { renderAnalystSharedWritingBlock } from '../contracts/analystSharedWriting'
-import { buildRosterPlans } from '@platform/ai/agent/frameworks/dsh/bypassEmbedDsBotRoster'
+import { buildRosterPlans } from '@platform/ai/agent/frameworks/dsh/dshDsBotRoster'
 import {
   BYPASS_DATA_GUARD,
   BYPASS_PRESETS,
   buildPresetBlock,
   chiefPersona,
   ensureAgentPresets
-} from '@platform/ai/agent/frameworks/dsh/bypassEmbedPresets'
+} from '@platform/ai/agent/frameworks/dsh/dshPresets'
 
 /**
  * 产品侧事实，搬到这里（产品 import 平台是允许方向；平台 import 产品不允许）。

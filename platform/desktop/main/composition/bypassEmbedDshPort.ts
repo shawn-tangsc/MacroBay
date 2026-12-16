@@ -4,7 +4,7 @@
  * 旁路装配里的 **DSH 端口工厂**：传输（host 桥）+ 调用端口 + 两条诊断出口，一处造、一处接线。
  *
  * 从 `composition/bypassEmbed.ts` 抽出来（那份文件贴着体积门禁）：这里只有接线，没有进程状态机——
- * 「起 DSH + 拿地址」仍由调用方给的 `resolveEndpoint` 负责（它自己走 `bypassEmbedProcess.start()`，
+ * 「起 DSH + 拿地址」仍由调用方给的 `resolveEndpoint` 负责（它自己走 `dshProcess.start()`，
  * 幂等）。抽出来的另一个好处是这两条诊断只有一处写：
  *
  * - `bypass-embed.dsh-send`：每次发送前一行（发到哪个 bot / 会话、冷启动等了多久、成没成、失败码）。

@@ -4,7 +4,7 @@
  * 「让 DSH 干一件事并等它干完」的端口（架构师 2026-12-05 契约 `docs-private/0bf15be`）。
  *
  * 一次调用拿到四态闭集（`completed | failed | timeout | waiting-human`），调用方不需要自己轮询、
- * 也不需要知道 DSH 的字段。地址与 token 只在这一层用（来自 `bypassEmbedProcess.state()`），
+ * 也不需要知道 DSH 的字段。地址与 token 只在这一层用（来自 `dshProcess.state()`），
  * **不写日志、不写库、不交给渲染层**；本文件里任何日志都不带 url/token。
  *
  * 今晚实现的是**轮询 run 视图**这条降级路径（契约允许：SSE 断线后就是降级查 run 视图）。

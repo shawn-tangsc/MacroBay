@@ -7,7 +7,7 @@ import {
   beginNewsAnalysisRun,
   endNewsAnalysisRun,
   resetNewsRunContextForTest
-} from '@platform/ai/agent/frameworks/dsh/bypassEmbedNewsRunContext'
+} from '@platform/ai/agent/frameworks/dsh/dshNewsRunContext'
 
 /**
  * 新闻分析：换 part 只发生在**上一单整条链结束之后、下一单第一问之前**。

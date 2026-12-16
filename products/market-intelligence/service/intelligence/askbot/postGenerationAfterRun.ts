@@ -10,7 +10,7 @@
  * 终态的**结论来自收口那一刻**（`finalAfterRunOf`），这一版只补 delivery，不改结论
  * （2026-12-14 真机：上报 succeeded 被重算成 failed）。
  */
-import type { GroupTaskRun } from '@platform/ai/agent/frameworks/dsh/bypassEmbedGroupTaskRuntime'
+import type { GroupTaskRun } from '@platform/ai/agent/frameworks/dsh/dshGroupTaskRuntime'
 
 import { postGenerationNotificationOf } from './postGenerationNotifier'
 import type { PostGenerationMaterial } from './postGenerationMaterial'

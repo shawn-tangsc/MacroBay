@@ -1,14 +1,14 @@
 import { WebContentsView } from 'electron'
 import type { BrowserWindow } from 'electron'
 
-import { BYPASS_EMBED_BRAND_CSS, BYPASS_EMBED_CALM_CSS } from '@platform/ai/agent/frameworks/dsh/bypassEmbedAppearance'
-import { BYPASS_EMBED_MENU_CSS, BYPASS_EMBED_MENU_PROBE_JS, BYPASS_EMBED_PROBE_PREFIX } from '@platform/ai/agent/frameworks/dsh/bypassEmbedMenu'
-import { BYPASS_EMBED_TEAM_CSS, BYPASS_EMBED_TEAM_PROBE_JS } from '@platform/ai/agent/frameworks/dsh/bypassEmbedTeamShell'
-import { createFocusModeController, type FocusModeController } from '@platform/ai/agent/frameworks/dsh/bypassEmbedFocusMode'
-import { BYPASS_EMBED_BUILTIN_DELETE_CSS, BYPASS_EMBED_BUILTIN_DELETE_GUARD_JS } from '@platform/ai/agent/frameworks/dsh/bypassEmbedBuiltInBots'
-import { BYPASS_EMBED_PERF_PROBE_JS, BYPASS_EMBED_PERF_PROBE_PREFIX } from '@platform/ai/agent/frameworks/dsh/bypassEmbedPerfProbe'
+import { BYPASS_EMBED_BRAND_CSS, BYPASS_EMBED_CALM_CSS } from '@platform/ai/agent/frameworks/dsh/dshAppearance'
+import { BYPASS_EMBED_MENU_CSS, BYPASS_EMBED_MENU_PROBE_JS, BYPASS_EMBED_PROBE_PREFIX } from '@platform/ai/agent/frameworks/dsh/dshMenu'
+import { BYPASS_EMBED_TEAM_CSS, BYPASS_EMBED_TEAM_PROBE_JS } from '@platform/ai/agent/frameworks/dsh/dshTeamShell'
+import { createFocusModeController, type FocusModeController } from '@platform/ai/agent/frameworks/dsh/dshFocusMode'
+import { BYPASS_EMBED_BUILTIN_DELETE_CSS, BYPASS_EMBED_BUILTIN_DELETE_GUARD_JS } from '@platform/ai/agent/frameworks/dsh/dshBuiltInBots'
+import { BYPASS_EMBED_PERF_PROBE_JS, BYPASS_EMBED_PERF_PROBE_PREFIX } from '@platform/ai/agent/frameworks/dsh/dshPerfProbe'
 
-import type { BypassEmbedProcess, BypassEmbedState } from '@platform/ai/agent/frameworks/dsh/bypassEmbedProcess'
+import type { BypassEmbedProcess, BypassEmbedState } from '@platform/ai/agent/frameworks/dsh/dshProcess'
 
 /**
  * Owner: platform/desktop/main/bypassEmbed。
@@ -156,7 +156,7 @@ export function createBypassEmbedHost(input: {
   captureDir?: string
   /**
    * 计数器（`[perf-probe]` 每 5 秒一行）。**默认关**，只有开发期或显式开关打开——
-   * 它只诊断不修问题，正式版不许留（撤法写在 `bypassEmbedPerfProbe.ts` 头注）。
+   * 它只诊断不修问题，正式版不许留（撤法写在 `dshPerfProbe.ts` 头注）。
    */
   perfProbe?: boolean
   /**

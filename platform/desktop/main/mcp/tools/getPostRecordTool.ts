@@ -17,7 +17,7 @@
  * 这个回答「这一单的每一版、每一步交了什么、审稿怎么说、手机送到没送」。
  */
 import type { McpServerTool } from '../../../../mcp/server'
-import { postRecordOf, type PostRecordView } from '@platform/ai/agent/frameworks/dsh/bypassEmbedPostGenerationRunner'
+import { postRecordOf, type PostRecordView } from '@platform/ai/agent/frameworks/dsh/dshPostGenerationRunner'
 import { lookupPostWorkKey } from './generatePostTool'
 import { ambiguousPostReplyOf, postLookupCandidateViewsOf } from '../../composition/postLookupAmbiguity'
 

@@ -3,10 +3,10 @@ import { describe, beforeEach, expect, it } from 'vitest'
 
 import type { McpServerTool } from '../../../../mcp/server'
 import type { ChannelTurnMaterial } from '../../../../channels/currentChannelTurn'
-import { resetPostDispatchDedupeForTest } from '@platform/ai/agent/frameworks/dsh/bypassEmbedPostDispatchDedupe'
+import { resetPostDispatchDedupeForTest } from '@platform/ai/agent/frameworks/dsh/dshPostDispatchDedupe'
 import { beginChannelTurn, endChannelTurn, forgetInFlightChannelTurns } from '../../../../channels/currentChannelTurn'
 import { forgetAskBotOrigin, rememberAskBotOrigin } from '../../composition/askBotAsyncDelivery'
-import { forgetPostLookupForTest, setPostLookup } from '@platform/ai/agent/frameworks/dsh/bypassEmbedPostGenerationRunner'
+import { forgetPostLookupForTest, setPostLookup } from '@platform/ai/agent/frameworks/dsh/dshPostGenerationRunner'
 import {
   createGeneratePostTool,
   forgetPostTicketsForTest,
