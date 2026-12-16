@@ -8,7 +8,6 @@ import type { AppLanguage } from '@platform/settings/schema/appSettings'
 
 import { platformText } from '../../i18n/platformText'
 import type { HomeSceneText } from './homeScene'
-import type { ResolvedHomeScreen } from './homeScreenText'
 
 /** 把 `{name}` 占位的模板填成一句话；缺参数时保留占位（宁可见到花括号，也不静默丢字段）。 */
 export function fillTemplate(template: string, params: Readonly<Record<string, string | number>>): string {
@@ -31,24 +30,11 @@ export function createHomeClock(language: AppLanguage, timeZone: string | undefi
   return () => formatter.format(new Date())
 }
 
-export function createHomeSceneText(
-  language: AppLanguage,
-  screen: ResolvedHomeScreen,
-  timeZone: string | undefined
-): HomeSceneText {
+export function createHomeSceneText(language: AppLanguage, timeZone: string | undefined): HomeSceneText {
   const text = platformText[language].home
-  const topologyTemplate = screen.topologyTemplate
   return Object.freeze({
     status: text.status,
     terminal: text.terminal,
-    hud: {
-      scan: (params) => fillTemplate(text.hud.scan, params),
-      camOrbit: (azimuth) => fillTemplate(text.hud.camOrbit, { az: azimuth }),
-      camSpin: (azimuth) => fillTemplate(text.hud.camSpin, { az: azimuth }),
-      loop: text.hud.loop,
-      tryCount: (attempt) => fillTemplate(text.hud.tryCount, { n: attempt }),
-      topology: (params) => (topologyTemplate === undefined ? (screen.subtitle ?? '') : fillTemplate(topologyTemplate, params))
-    },
     now: createHomeClock(language, timeZone)
   })
 }

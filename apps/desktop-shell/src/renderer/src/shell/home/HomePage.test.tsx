@@ -38,10 +38,6 @@ afterEach(async () => {
 
 const SNAPSHOT: ResolvedHomeScreen = {
   title: '总览',
-  titleAccent: '演示版面',
-  subtitle: 'topology · demo',
-  topologyTemplate: 'topology · hubs {hubs} · edges {edges}',
-  hud: { busLine: 'bus · demo', tagline: 'tagline · demo' },
   terminalTitle: 'shell · demo',
   terminalIntro: [{ tone: 'run', text: 'boot · demo' }],
   duty: { label: '值守 · 演示', facts: ['今日 —', '最近 —', '失败 —'] },
@@ -77,7 +73,6 @@ describe('HomePage', () => {
   it('名字、身份、记录都按快照渲染（组件里没有第二份）', async () => {
     const text = await render('zh-CN')
     expect(text).toContain('总览')
-    expect(text).toContain('演示版面')
     expect(text).toContain('甲')
     expect(text).toContain('观察')
     expect(text).toContain('甲 · 调度')
@@ -114,5 +109,14 @@ describe('HomePage', () => {
     await render('zh-CN')
     expect(container?.querySelector('.mbh-pill.is-demo')).toBeNull()
     expect(container?.querySelector('.mbh-pill.is-live')?.textContent).toBe(platformText['zh-CN'].home.pills.live)
+  })
+
+  it('页头不再有强调字、拓扑读数行与两处 HUD（用户 2026-12-17 要求删掉装饰信息）', async () => {
+    await render('zh-CN')
+    expect(container?.querySelector('.mbh-brand h1 em')).toBeNull()
+    expect(container?.querySelector('.mbh-sub')).toBeNull()
+    expect(container?.querySelector('.mbh-hud')).toBeNull()
+    // 标题本身保留。
+    expect(container?.querySelector('.mbh-brand h1')?.textContent).toBe('总览')
   })
 })

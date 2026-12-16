@@ -89,18 +89,6 @@
   letter-spacing: 0.04em;
   text-shadow: 0 0 16px rgba(140, 100, 255, 0.5);
 }
-.mbh-brand h1 em {
-  font-style: normal;
-  color: var(--cyan);
-  font-size: var(--mbh-fs-11);
-  margin-left: 8px;
-}
-.mbh-brand .mbh-sub {
-  font-size: var(--mbh-fs-10);
-  color: var(--muted);
-  margin-top: 2px;
-  font-family: var(--mono);
-}
 .mbh-actions {
   display: flex;
   gap: 7px;
@@ -157,26 +145,6 @@
   inset: 0;
   width: 100%;
   height: 100%;
-}
-.mbh-hud {
-  position: absolute;
-  z-index: 8;
-  font-family: var(--mono);
-  font-size: var(--mbh-fs-10);
-  color: rgba(170, 180, 230, 0.72);
-  pointer-events: none;
-}
-.mbh-hud.is-tl {
-  left: 12px;
-  top: 8px;
-}
-.mbh-hud.is-tr {
-  right: 12px;
-  top: 8px;
-  text-align: right;
-}
-.mbh-hud .mbh-a {
-  color: var(--cyan);
 }
 .mbh-legend {
   position: absolute;
@@ -1044,9 +1012,6 @@
   .mbh-footer {
     grid-template-columns: minmax(0, 1.45fr) minmax(200px, 0.9fr);
     grid-template-rows: none;
-  }
-  .mbh-hud {
-    font-size: var(--mbh-fs-9);
   }
   .mbh-card {
     min-height: 0;

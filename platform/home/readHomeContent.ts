@@ -25,7 +25,6 @@ import {
   type HomeFlowKind,
   type HomeFlowTone,
   type HomeFloatTone,
-  type HomeHudCopy,
   type HomeRole,
   type HomeRoleKind,
   type HomeRoleStatus,
@@ -202,14 +201,6 @@ function parseDuty(value: unknown, roleIds: ReadonlySet<string>): HomeDutyStrip 
   })
 }
 
-function parseHud(value: unknown): HomeHudCopy {
-  const record = objectOf(value, 'hud', ['busLine', 'tagline'])
-  return Object.freeze({
-    busLine: textOf(record.busLine, 'hud.busLine'),
-    tagline: textOf(record.tagline, 'hud.tagline')
-  })
-}
-
 function parseUsage(value: unknown): HomeUsageCopy {
   const record = objectOf(value, 'usage', ['title', 'meta'])
   return Object.freeze({
@@ -220,8 +211,8 @@ function parseUsage(value: unknown): HomeUsageCopy {
 
 function parseSnapshot(value: unknown): HomeScreenSnapshot {
   const record = objectOf(value, 'homeContent', [
-    'title', 'titleAccent', 'subtitle', 'topologyTemplate', 'hud', 'terminalTitle', 'terminalIntro',
-    'duty', 'usage', 'roles', 'tasks', 'flows', 'floats', 'externalLinks'
+    'title', 'terminalTitle', 'terminalIntro', 'duty', 'usage', 'roles', 'tasks', 'flows', 'floats',
+    'externalLinks'
   ])
 
   const roles = arrayOf(record.roles, 'roles').map((entry, index) => parseRole(entry, `roles[${index}]`))
@@ -243,12 +234,6 @@ function parseSnapshot(value: unknown): HomeScreenSnapshot {
 
   return Object.freeze({
     title: textOf(record.title, 'title'),
-    ...(record.titleAccent === undefined ? {} : { titleAccent: textOf(record.titleAccent, 'titleAccent') }),
-    ...(record.subtitle === undefined ? {} : { subtitle: textOf(record.subtitle, 'subtitle') }),
-    ...(record.topologyTemplate === undefined
-      ? {}
-      : { topologyTemplate: textOf(record.topologyTemplate, 'topologyTemplate') }),
-    hud: parseHud(record.hud),
     terminalTitle: textOf(record.terminalTitle, 'terminalTitle'),
     terminalIntro: Object.freeze(
       arrayOf(record.terminalIntro, 'terminalIntro').map((entry, index) => parseTerminalLine(entry, `terminalIntro[${index}]`))

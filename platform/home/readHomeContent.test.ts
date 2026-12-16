@@ -13,8 +13,6 @@ const text = (value: string) => ({ 'zh-CN': value, 'en-US': value })
 function validSnapshot(): Record<string, unknown> {
   return {
     title: text('总览'),
-    titleAccent: text('演示'),
-    hud: { busLine: text('bus'), tagline: text('tagline') },
     terminalTitle: text('shell'),
     terminalIntro: [{ tone: 'run', text: text('boot') }],
     duty: { actorId: 'beta', label: text('值守'), facts: [text('今日 —')] },
@@ -67,7 +65,7 @@ describe('readHomeScreenSnapshot', () => {
   })
 
   it('拼错的字段名整份拒绝（不许静默变成空）', () => {
-    const broken = { ...validSnapshot(), hud: { busLine: text('bus'), taglinee: text('tagline') } }
+    const broken = { ...validSnapshot(), terminalTitley: text('shell') }
     expect(readHomeScreenSnapshot(broken)).toBeNull()
     expect(readHomeContentModule(moduleWith(broken))).toMatchObject({ ok: false })
   })

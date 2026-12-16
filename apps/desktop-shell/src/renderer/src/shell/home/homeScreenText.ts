@@ -49,10 +49,6 @@ export type ResolvedHomeTerminalLine = Omit<HomeTerminalLine, 'text'> & { text: 
 
 export type ResolvedHomeScreen = {
   title: string
-  titleAccent?: string
-  subtitle?: string
-  topologyTemplate?: string
-  hud: { busLine: string; tagline: string }
   terminalTitle: string
   terminalIntro: readonly ResolvedHomeTerminalLine[]
   duty: ResolvedHomeDuty
@@ -113,10 +109,6 @@ export function resolveHomeScreen(screen: HomeScreenSnapshot, language: AppLangu
   }))
   return Object.freeze({
     title: text(screen.title),
-    ...(screen.titleAccent === undefined ? {} : { titleAccent: text(screen.titleAccent) }),
-    ...(screen.subtitle === undefined ? {} : { subtitle: text(screen.subtitle) }),
-    ...(screen.topologyTemplate === undefined ? {} : { topologyTemplate: text(screen.topologyTemplate) }),
-    hud: { busLine: text(screen.hud.busLine), tagline: text(screen.hud.tagline) },
     terminalTitle: text(screen.terminalTitle),
     terminalIntro: screen.terminalIntro.map<ResolvedHomeTerminalLine>((line) => ({ tone: line.tone, text: text(line.text) })),
     duty: {

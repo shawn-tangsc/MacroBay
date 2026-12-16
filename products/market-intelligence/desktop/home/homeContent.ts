@@ -38,16 +38,6 @@ const floats: readonly HomeFloat[] = [
 
 export const homeContent: HomeScreenSnapshot = {
   title: t('十二生肖殿', 'Twelve Zodiac Hall'),
-  titleAccent: t('NEON 协作首页', 'NEON workspace'),
-  subtitle: t('topology://macrobay · dense bus · demo', 'topology://macrobay · dense bus · demo'),
-  topologyTemplate: t(
-    'topology://macrobay/zodiac-bus · hubs {hubs} · edges {edges} · sats {sats} · packets {packets} · 流转 {flow}',
-    'topology://macrobay/zodiac-bus · hubs {hubs} · edges {edges} · sats {sats} · packets {packets} · flows {flow}'
-  ),
-  hud: {
-    busLine: t('bus 观潮 / Macrobay', 'bus MacroBay'),
-    tagline: t('小道童调配 · 祖师爷外发 · 十二生肖接力', 'chief dispatches · founder publishes · twelve seats relay')
-  },
   terminalTitle: t('zsh · ~/zodiac-bus · live', 'zsh · ~/zodiac-bus · live'),
   terminalIntro: [
     { tone: 'run', text: t('zodiac-bus · 密集网络首页 · 持续运转', 'zodiac-bus · dense bus home · always running') },

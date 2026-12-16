@@ -25,7 +25,6 @@ const text = (value: string) => ({ 'zh-CN': value, 'en-US': value })
 
 const VALID = {
   title: text('总览'),
-  hud: { busLine: text('bus'), tagline: text('tagline') },
   terminalTitle: text('shell'),
   terminalIntro: [{ tone: 'run', text: text('boot') }],
   duty: { actorId: 'lead', label: text('值守'), facts: [text('今日 —')] },

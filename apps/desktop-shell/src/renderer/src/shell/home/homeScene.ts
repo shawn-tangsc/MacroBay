@@ -13,7 +13,6 @@
 import {
   homeLayoutModeOf,
   layoutHomeNodes,
-  ROT_PERIOD_SECONDS,
   spinPositions,
   type HomeLayoutMode
 } from './homeLayout'
@@ -26,14 +25,6 @@ import type { ResolvedHomeFlow, ResolvedHomeScreen, ResolvedRoleStatus } from '.
 export type HomeSceneText = Readonly<{
   status: Record<ResolvedRoleStatus, string>
   terminal: Readonly<{ handoff: string; recv: string; sent: string; kept: string; channel: string }>
-  hud: Readonly<{
-    scan: (params: Readonly<{ sweep: string; packets: number; sats: number }>) => string
-    camOrbit: (azimuth: string) => string
-    camSpin: (azimuth: string) => string
-    loop: string
-    tryCount: (attempt: number) => string
-    topology: (params: Readonly<{ hubs: number; edges: number; sats: number; packets: number; flow: number }>) => string
-  }>
   /** 读者可见的当前时刻（设置时区由调用方决定）。 */
   now: () => string
 }>
@@ -46,11 +37,6 @@ export type HomeSceneEnvironment = Readonly<{
   floats: HTMLElement
   packets: HTMLElement
   terminal: HTMLElement
-  subtitle: HTMLElement
-  hudScan: HTMLElement
-  hudCam: HTMLElement
-  hudClock: HTMLElement
-  hudLoop: HTMLElement
 }>
 
 export type HomeSceneHandle = Readonly<{ destroy: () => void }>
@@ -77,8 +63,6 @@ export function mountHomeScene(
   let spinAngle = 0
   let width = 0
   let height = 0
-  let flowCount = 0
-  let attempt = 0
   let destroyed = false
   let startedAt = performance.now()
   let graph: SceneGraph | null = null
@@ -94,16 +78,6 @@ export function mountHomeScene(
     floatsLayer.appendChild(element)
     return { follow: definition.follow, dx: definition.dx, dy: definition.dy, element }
   })
-
-  const refreshTopology = (): void => {
-    environment.subtitle.textContent = text.hud.topology({
-      hubs: nodes.states.length,
-      edges: graph?.edges.length ?? 0,
-      sats: graph?.satellites.length ?? 0,
-      packets: graph?.particles.length ?? 0,
-      flow: flowCount
-    })
-  }
 
   /** 每帧：节点自旋 → 图与浮层跟上 → 写坐标。 */
   const applySpinFrame = (seconds: number): void => {
@@ -151,7 +125,6 @@ export function mountHomeScene(
       graph.width = width
       graph.height = height
     }
-    refreshTopology()
   }
 
   // ---- 终端 ----
@@ -294,8 +267,6 @@ export function mountHomeScene(
   }
 
   const animateFlow = async (flow: ResolvedHomeFlow): Promise<void> => {
-    attempt += 1
-    environment.hudLoop.textContent = text.hud.tryCount(attempt)
     if (graph === null) return
 
     if (flow.kind === 'external') {
@@ -309,8 +280,6 @@ export function mountHomeScene(
       packet.remove()
       setSceneNodeStatus(master, 'busy', text.status.busy)
       logLine({ tone: 'ok', text: `${text.terminal.sent} ${flow.title}` })
-      flowCount += 1
-      refreshTopology()
       return
     }
 
@@ -366,8 +335,6 @@ export function mountHomeScene(
       setSceneNodeStatus(to, next, text.status[next])
       logLine({ tone: 'ok', text: `${text.terminal.recv} ${to.role.name}` })
     }
-    flowCount += 1
-    refreshTopology()
   }
 
   // ---- 主循环 ----
@@ -396,15 +363,6 @@ export function mountHomeScene(
     avoidPacketLabels()
     if (random() < 0.28) spawnAmbientPacket()
     if (random() < 0.18) spawnAmbientPacket()
-    environment.hudClock.textContent = text.now()
-    environment.hudScan.textContent = text.hud.scan({
-      sweep: Math.sin(seconds).toFixed(2),
-      packets: graph.particles.length,
-      sats: graph.satellites.length
-    })
-    const azimuth = (((seconds / ROT_PERIOD_SECONDS) * 360) % 360).toFixed(1)
-    environment.hudCam.textContent = text.hud.camSpin(azimuth)
-    if (Math.floor(now) % 900 < 20) refreshTopology()
     frameHandle = requestAnimationFrame(tick)
   }
 

@@ -61,14 +61,6 @@ export type PlatformText = {
       done: string
       offline: string
     }
-    /** 舞台左上/右上的动态读数；花括号里是参数，代码只填值、不拼句子。 */
-    hud: {
-      scan: string
-      camOrbit: string
-      camSpin: string
-      loop: string
-      tryCount: string
-    }
     /** 终端行首的动词（设计稿原样大写）；正文仍来自静态快照。 */
     terminal: {
       handoff: string
@@ -1776,13 +1768,6 @@ export const platformText: Record<AppLanguage, PlatformText> = {
         done: '已完成',
         offline: '未启用'
       },
-      hud: {
-        scan: 'scan · sweep {sweep} · packets {packets} · sats {sats}',
-        camOrbit: 'CAM az {az}° el 18.6° fov 38°',
-        camSpin: 'CAM spin {az}° · slow',
-        loop: 'loop',
-        tryCount: 'TRY #{n}'
-      },
       terminal: {
         handoff: 'HAND OFF',
         recv: 'RECV',
@@ -3296,13 +3281,6 @@ export const platformText: Record<AppLanguage, PlatformText> = {
         busy: 'Busy',
         done: 'Done',
         offline: 'Disabled'
-      },
-      hud: {
-        scan: 'scan · sweep {sweep} · packets {packets} · sats {sats}',
-        camOrbit: 'CAM az {az}° el 18.6° fov 38°',
-        camSpin: 'CAM spin {az}° · slow',
-        loop: 'loop',
-        tryCount: 'TRY #{n}'
       },
       terminal: {
         handoff: 'HAND OFF',

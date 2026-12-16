@@ -76,11 +76,6 @@ export function HomePage({ language, timeZone, screen }: HomePageProps): React.R
   const floatsRef = useRef<HTMLDivElement | null>(null)
   const packetsRef = useRef<HTMLDivElement | null>(null)
   const terminalRef = useRef<HTMLDivElement | null>(null)
-  const subtitleRef = useRef<HTMLDivElement | null>(null)
-  const hudScanRef = useRef<HTMLDivElement | null>(null)
-  const hudCamRef = useRef<HTMLDivElement | null>(null)
-  const hudClockRef = useRef<HTMLDivElement | null>(null)
-  const hudLoopRef = useRef<HTMLSpanElement | null>(null)
 
   const avatarById = useMemo(() => {
     const map = new Map<string, string>()
@@ -108,11 +103,6 @@ export function HomePage({ language, timeZone, screen }: HomePageProps): React.R
     const floats = floatsRef.current
     const packets = packetsRef.current
     const terminal = terminalRef.current
-    const subtitle = subtitleRef.current
-    const hudScan = hudScanRef.current
-    const hudCam = hudCamRef.current
-    const hudClock = hudClockRef.current
-    const hudLoop = hudLoopRef.current
     if (
       root === null ||
       stage === null ||
@@ -120,19 +110,14 @@ export function HomePage({ language, timeZone, screen }: HomePageProps): React.R
       nodes === null ||
       floats === null ||
       packets === null ||
-      terminal === null ||
-      subtitle === null ||
-      hudScan === null ||
-      hudCam === null ||
-      hudClock === null ||
-      hudLoop === null
+      terminal === null
     ) {
       return undefined
     }
     const scene = mountHomeScene(
-      { root, stage, canvas, nodes, floats, packets, terminal, subtitle, hudScan, hudCam, hudClock, hudLoop },
+      { root, stage, canvas, nodes, floats, packets, terminal },
       screen,
-      createHomeSceneText(language, screen, timeZone)
+      createHomeSceneText(language, timeZone)
     )
     return () => scene.destroy()
   }, [language, screen, timeZone])
@@ -142,13 +127,7 @@ export function HomePage({ language, timeZone, screen }: HomePageProps): React.R
       <div className="mbh-app">
         <header className="mbh-header">
           <div className="mbh-brand">
-            <h1>
-              {screen.title}
-              {screen.titleAccent === undefined ? null : <em>{screen.titleAccent}</em>}
-            </h1>
-            <div className="mbh-sub" ref={subtitleRef}>
-              {screen.subtitle ?? ''}
-            </div>
+            <h1>{screen.title}</h1>
           </div>
           <div className="mbh-actions">
             <div className="mbh-pill is-live">{copy.pills.live}</div>
@@ -163,18 +142,6 @@ export function HomePage({ language, timeZone, screen }: HomePageProps): React.R
         </header>
 
         <div className="mbh-stage" ref={stageRef}>
-          <div className="mbh-hud is-tl">
-            <div>{screen.hud.busLine}</div>
-            <div ref={hudScanRef} />
-            <div>{screen.hud.tagline}</div>
-          </div>
-          <div className="mbh-hud is-tr">
-            <div ref={hudCamRef} />
-            <div ref={hudClockRef} />
-            <div>
-              {copy.hud.loop} <span className="mbh-a" ref={hudLoopRef} />
-            </div>
-          </div>
           <canvas className="mbh-canvas" ref={canvasRef} />
           <div ref={floatsRef} />
           <div ref={nodesRef} />

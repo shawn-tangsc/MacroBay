@@ -110,23 +110,19 @@ export interface HomeFloat {
   tone?: HomeFloatTone
 }
 
-export interface HomeHudCopy {
-  busLine: LocalizedText
-  tagline: LocalizedText
-}
-
 export interface HomeUsageCopy {
   title: LocalizedText
   meta: LocalizedText
 }
 
 export interface HomeScreenSnapshot {
+  /**
+   * 页面标题（唯一保留的页头文字）。
+   *
+   * 2026-12-17 用户要求删掉页头装饰：标题旁的强调字、拓扑读数行、舞台左上/右上两处 HUD 都不再有字段——
+   * 「不再显示」写进形状，比留一个没人读的可选字段可靠。
+   */
   title: LocalizedText
-  titleAccent?: LocalizedText
-  subtitle?: LocalizedText
-  /** 拓扑读数模板，参数 `{hubs} {edges} {sats} {packets} {flow}`。 */
-  topologyTemplate?: LocalizedText
-  hud: HomeHudCopy
   terminalTitle: LocalizedText
   terminalIntro: readonly HomeTerminalLine[]
   duty: HomeDutyStrip
