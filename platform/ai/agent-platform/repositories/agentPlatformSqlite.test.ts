@@ -11,7 +11,7 @@ import type { AgentSessionEntity, AgentSessionMessageEntity } from '../schemas/s
 import type { InstalledSkill } from '../schemas/skillSchemas'
 import type { ScheduledTaskEntity, TaskRunLogEntity } from '../schemas/taskSchemas'
 import type { AgentWorkspaceEntity } from '../schemas/workspaceSchemas'
-import type { McpToolsByServerId } from '../tools/agentToolCatalog'
+import type { McpToolsByServerId } from '../schemas/toolSchemas'
 import { createPlatformDatabase } from '../../../storage/platformDatabase/createPlatformDatabase'
 import { createAgentPlatformRepositories } from './createAgentPlatformRepositories'
 

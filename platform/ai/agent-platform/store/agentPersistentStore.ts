@@ -8,7 +8,7 @@ import { mcpRuntimeStates, type McpRuntimeStatus, type McpServerEntity } from '.
 import type { AgentSessionEntity, AgentSessionMessageEntity } from '../schemas/sessionSchemas'
 import type { InstalledSkill } from '../schemas/skillSchemas'
 import type { ScheduledTaskEntity, TaskRunLogEntity } from '../schemas/taskSchemas'
-import type { McpToolsByServerId } from '../tools/agentToolCatalog'
+import type { McpToolsByServerId } from '../schemas/toolSchemas'
 import type { AgentWorkspaceEntity } from '../schemas/workspaceSchemas'
 import type { TaskMutationAuditEntity } from '../schemas/taskSchemas'
 

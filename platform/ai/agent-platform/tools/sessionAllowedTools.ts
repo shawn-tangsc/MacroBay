@@ -1,7 +1,23 @@
-import { claudeCodeBuiltinTools } from './builtinClaudeTools'
 import { isPlatformWebSearchSessionToolName } from '../../web-search/platformWebTools'
 
-const builtinToolNames: ReadonlySet<string> = new Set(claudeCodeBuiltinTools.map((tool) => tool.id))
+/** 旧运行时会话白名单认识的 builtin 全集（只用于归一化历史会话记录）。 */
+export const claudeCodeBuiltinToolNames = [
+  'Bash',
+  'Edit',
+  'Glob',
+  'Grep',
+  'MultiEdit',
+  'NotebookEdit',
+  'NotebookRead',
+  'Read',
+  'Task',
+  'TodoWrite',
+  'WebFetch',
+  'WebSearch',
+  'Write'
+] as const
+
+const builtinToolNames: ReadonlySet<string> = new Set(claudeCodeBuiltinToolNames)
 
 /**
  * 会话白名单只接受 **只读** builtin：读取文件、检索文件、访问网络都不会改动工作区。
@@ -34,9 +50,14 @@ export const sessionBlockedBuiltinTools = [
 
 const readOnlyToolNames: ReadonlySet<string> = new Set(sessionReadOnlyBuiltinTools)
 const blockedToolNames: ReadonlySet<string> = new Set(sessionBlockedBuiltinTools)
-const autoApprovedBuiltinNames: ReadonlySet<string> = new Set(
-  claudeCodeBuiltinTools.filter((tool) => tool.approval === 'auto').map((tool) => tool.id)
-)
+const autoApprovedBuiltinNames: ReadonlySet<string> = new Set([
+  'Glob',
+  'Grep',
+  'NotebookRead',
+  'Read',
+  'Task',
+  'TodoWrite'
+])
 
 /**
  * 允许以 bare name 直接写进 SDK `allowedTools` 的 builtin。

@@ -8,7 +8,7 @@ import type { ScheduledTaskEntity, TaskRunLogEntity } from '../schemas/taskSchem
 import type { PlatformDatabase } from '../../../storage/platformDatabase/createPlatformDatabase'
 import { createAgentPlatformRepositories } from '../repositories/createAgentPlatformRepositories'
 import type { TaskMutationAuditEntity } from '../schemas/taskSchemas'
-import type { McpToolsByServerId } from '../tools/agentToolCatalog'
+import type { McpToolsByServerId } from '../schemas/toolSchemas'
 import type {
   AgentChannelTaskSubscription,
   AgentProductToolPackageBinding,

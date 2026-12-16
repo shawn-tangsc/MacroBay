@@ -26,3 +26,5 @@ export type McpTool = {
   description?: string
   inputSchema?: McpToolInputSchema
 }
+
+export type McpToolsByServerId = Record<string, McpTool[]>

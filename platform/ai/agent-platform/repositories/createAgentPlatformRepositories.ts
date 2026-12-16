@@ -21,7 +21,7 @@ import type {
   AgentSkillBinding
 } from '../store/agentStore'
 import type { ProductAgentToolCallTrace } from '../../product-tools/productAgentToolSchemas'
-import type { McpToolsByServerId } from '../tools/agentToolCatalog'
+import type { McpToolsByServerId } from '../schemas/toolSchemas'
 import { normalizeSessionAllowedTools } from '../tools/sessionAllowedTools'
 import type { CursorPaginationResponse } from '../store/agentStore'
 import type { TaskMutationAuditEntity } from '../schemas/taskSchemas'

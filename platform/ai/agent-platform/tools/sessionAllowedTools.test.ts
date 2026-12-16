@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { claudeCodeBuiltinTools } from './builtinClaudeTools'
 import {
+  claudeCodeBuiltinToolNames,
   isBuiltinToolName,
   isSessionAllowableToolName,
   isSessionBarePreApprovedToolName,
@@ -122,8 +122,8 @@ describe('SDK bare pre-approval surface', () => {
 
 describe('claudeCodeBuiltinTools coverage', () => {
   it('accounts for every built-in tool as either read-only or explicitly blocked', () => {    const classified = new Set<string>([...sessionReadOnlyBuiltinTools, ...sessionBlockedBuiltinTools])
-    for (const tool of claudeCodeBuiltinTools) {
-      expect(classified.has(tool.id)).toBe(true)
+    for (const toolName of claudeCodeBuiltinToolNames) {
+      expect(classified.has(toolName)).toBe(true)
     }
   })
 })
