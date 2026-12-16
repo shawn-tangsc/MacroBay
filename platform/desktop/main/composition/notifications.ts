@@ -15,7 +15,7 @@ import { configureFailureReporter } from '@platform/notifications/producers/fail
 import type { PosterChannelCapability } from '@platform/notifications/runtime/notificationPosterEvidence'
 import { createChannelPushPort, type ChannelPushPortDeps } from '@platform/notifications/delivery/channelPushPort'
 import { createChannelPosterPushPort, type ChannelPosterPushPortDeps } from '@platform/notifications/delivery/channelPosterPushPort'
-import { getChannelPosterPushSource } from '@platform/ai/agent-platform/channels/channelPosterPushRegistry'
+import { getChannelPosterPushSource } from '@platform/channels/channelPosterPushRegistry'
 import { resolvePushChannels, type PushChannelsResolution } from '@platform/notifications/delivery/pushChannelResolution'
 import { createNotificationProducerOwnership } from '@platform/notifications/contracts/notificationProducerOwnership'
 import type { DeliveryHooks } from '@platform/notifications/runtime/notificationRouting'

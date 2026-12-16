@@ -1,4 +1,4 @@
-import type { ChannelInboundPayload } from '../../ai/agent-platform/channels/ChannelInboundContracts'
+import type { ChannelInboundPayload } from '../../channels/ChannelInboundContracts'
 import { BYPASS_MCP_SERVER_NAME } from '@platform/ai/agent/frameworks/dsh/bypassEmbedMcp'
 
 /** 读频道附件的工具名（裸名 + 模型真正看到的前缀名）。 */

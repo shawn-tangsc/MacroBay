@@ -1,6 +1,6 @@
 import type { AgentChannelType } from '../../ai/agent-platform/schemas/channelSchemas'
-import { channelAdapterDescriptor } from '../../ai/agent-platform/channels/channelAdapterDescriptors'
-import { channelAdapterKeyForType } from '../../ai/agent-platform/channels/ChannelManagementPredicates'
+import { channelAdapterDescriptor } from '../../channels/channelAdapterDescriptors'
+import { channelAdapterKeyForType } from '../../channels/ChannelManagementPredicates'
 
 /**
  * 启动时「这条频道要不要围栏」的判断。

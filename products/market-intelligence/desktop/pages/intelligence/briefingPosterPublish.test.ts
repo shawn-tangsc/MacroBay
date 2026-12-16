@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest'
 
-import { MAX_CHANNEL_IMAGE_CAPTION_CHARS } from '@platform/ai/agent-platform/channels/channelImageDelivery'
+import { MAX_CHANNEL_IMAGE_CAPTION_CHARS } from '@platform/channels/channelImageDelivery'
 import { MAX_CHANNEL_POSTER_BYTES } from '@platform/storage/channelPosterOutbox'
 
 import {

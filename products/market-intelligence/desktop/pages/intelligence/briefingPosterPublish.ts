@@ -1,6 +1,6 @@
 import { toPng } from 'html-to-image'
 
-import { MAX_CHANNEL_IMAGE_CAPTION_CHARS } from '@platform/ai/agent-platform/channels/channelImageDelivery'
+import { MAX_CHANNEL_IMAGE_CAPTION_CHARS } from '@platform/channels/channelImageDelivery'
 
 import { BRIEFING_PAPER_WIDTH, posterExportBackground } from './dailyBriefingExport'
 

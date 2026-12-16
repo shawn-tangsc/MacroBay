@@ -1,7 +1,7 @@
 import { Button, Switch } from 'antd'
 import { FileText, MessageSquare, Pencil, RotateCw, Trash2 } from 'lucide-react'
 
-import { shouldShowAutoDisabledHint } from '@platform/ai/agent-platform/channels/autoDisabledHint'
+import { shouldShowAutoDisabledHint } from '@platform/channels/autoDisabledHint'
 import { IconButton } from '@platform/ui/components/icon-button'
 import { InlineNotice } from '@platform/ui/components/inline-notice'
 import type { PlatformText } from '../../../i18n/platformText'

@@ -14,7 +14,7 @@ import { TaskManagementToolRuntimeService } from '../../ai/agent-platform/runtim
 import {
   registerChannelMaintenanceJobHandlers,
   scheduleChannelMaintenanceJobs
-} from '../../ai/agent-platform/channels'
+} from '../../channels'
 import { createElectronChannelCredentialVault } from '../../secrets/channels'
 import { createAssistantImageMessageService } from '../../ai/assistant-platform/images/assistantImageMessageService'
 import { createGeneratedImageStorage } from '../../storage/generatedImageStorage'
@@ -115,11 +115,11 @@ import { createJsonFileStorage } from '../../storage/jsonFileStorage'
 import { listQuarantineCopies } from '../../storage/quarantine/quarantineCopies'
 import { composeUpdateCheck } from './composition/updateCheck'
 import { IpcChannels } from '../ipc/channels'
-import { assertBoolean } from '../../ai/agent-platform/channels/ChannelManagementContracts'
+import { assertBoolean } from '../../channels/ChannelManagementContracts'
 import { markBootStep } from '../window/bootMarks'
 import { loadWindowThenRestoreInBackground } from './boot/desktopBootSequence'
 import { restoreChannelRuntimesAfterWindow } from './boot/channelStartupRestore'
-import { retainChannelAcceptance } from '../../ai/agent-platform/channels/channelAcceptanceOverride'
+import { retainChannelAcceptance } from '../../channels/channelAcceptanceOverride'
 import type { AgentChannelType } from '../../ai/agent-platform/schemas/channelSchemas'
 import { createProductIpcRegistry, type ProductIpcMethod } from '../ipc/productIpcRegistry'
 import { createProductIpcInvoker } from './productIpcInvoker'
@@ -650,7 +650,7 @@ export type DesktopAppBootstrapOptions = {
    * 各产品在 service/bootstrap 中注册 IPC 与 job handlers，platform 不包含产品域逻辑。
    */
   registerProductServices?: (deps: {
-    channelDispatchDuty?: import('@platform/ai/agent-platform/channels').ChannelDispatchRunRepository; register: ReturnType<typeof createProductIpcRegistry>['register']
+    channelDispatchDuty?: import('@platform/channels').ChannelDispatchRunRepository; register: ReturnType<typeof createProductIpcRegistry>['register']
     jobRuntime: JobRuntime
     eventBusRuntime: ReturnType<typeof getEventBusRuntime>
     getProviderState: () => Promise<ProviderState>
@@ -1053,7 +1053,7 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
 
   const productBootstrap = await runProductBootstrap({
       registerProductServices: taskAutomationSmokeProfile.enabled ? undefined : async () => options.registerProductServices?.({
-              channelDispatchDuty: new (await import('@platform/ai/agent-platform/channels')).ChannelDispatchRunRepository(agentDatabase), register: productIpcRegistry.register,
+              channelDispatchDuty: new (await import('@platform/channels')).ChannelDispatchRunRepository(agentDatabase), register: productIpcRegistry.register,
               jobRuntime,
               eventBusRuntime: getEventBusRuntime(),
               getProviderState: providerStore.getState,

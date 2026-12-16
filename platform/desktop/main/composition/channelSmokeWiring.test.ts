@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-import { channelAdapterDescriptor } from '../../../ai/agent-platform/channels/channelAdapterDescriptors'
-import { channelAdapterKeys, type ChannelAdapterKey } from '../../../ai/agent-platform/channels/ChannelManagementPredicates'
+import { channelAdapterDescriptor } from '../../../channels/channelAdapterDescriptors'
+import { channelAdapterKeys, type ChannelAdapterKey } from '../../../channels/ChannelManagementPredicates'
 
 /**
  * 启用自检的**装配守卫**：每个已实现的适配器都必须在组合根的 `createChannelSmokeRouter({...})` 里

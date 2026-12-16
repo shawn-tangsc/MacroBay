@@ -21,7 +21,7 @@ import type {
   ChannelRuntimeSafeView,
   ChannelTestMessageReceipt,
   SecureHandoffBegin
-} from '../../ai/agent-platform/channels'
+} from '../../channels'
 import type { ModelDetectionMode, ModelDetectionResult } from '../../ai/providers/modelDetection/types'
 
 type ProductEventPayload = {

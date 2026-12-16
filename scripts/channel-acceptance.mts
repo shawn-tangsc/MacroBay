@@ -10,9 +10,9 @@ import { pathToFileURL } from 'node:url'
 
 import { createAgentPlatformDatabase } from '../platform/ai/agent-platform/db/createAgentPlatformDatabase'
 import type { AgentChannelType } from '../platform/ai/agent-platform/schemas/channelSchemas'
-import { ChannelAcceptanceService } from '../platform/ai/agent-platform/channels/ChannelAcceptanceService'
-import { channelAdapterKeys, type ChannelAdapterKey } from '../platform/ai/agent-platform/channels/ChannelManagementPredicates'
-import type { ChannelAdapterAcceptanceEntry } from '../platform/ai/agent-platform/channels/channelContracts'
+import { ChannelAcceptanceService } from '../platform/channels/ChannelAcceptanceService'
+import { channelAdapterKeys, type ChannelAdapterKey } from '../platform/channels/ChannelManagementPredicates'
+import type { ChannelAdapterAcceptanceEntry } from '../platform/channels/channelContracts'
 
 type CliMode = 'record' | 'revoke' | 'status'
 

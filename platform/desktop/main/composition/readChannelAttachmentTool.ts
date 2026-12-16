@@ -22,8 +22,8 @@
  */
 import type { McpServerTool, McpToolCallResult } from '../../../mcp/server'
 import { contentAddressedBlobPolicy } from '../../../storage/contentAddressedBlobs'
-import { inboundAttachmentRefOf } from '../../../ai/agent-platform/channels/channelAttachmentRefs'
-import type { InboundAttachmentRead } from '../../../ai/agent-platform/channels/channelAttachmentCapture'
+import { inboundAttachmentRefOf } from '../../../channels/channelAttachmentRefs'
+import type { InboundAttachmentRead } from '../../../channels/channelAttachmentCapture'
 import { READ_CHANNEL_ATTACHMENT_TOOL_NAME } from '../channelAttachmentTurnText'
 import { getChannelAttachmentBlobStore } from './slots'
 
@@ -57,7 +57,7 @@ function failureOf(text: string, reasonCode: string): McpToolCallResult {
 async function readFromStore(fileRef: string): Promise<ChannelAttachmentReadOutcome> {
   try {
     const store = getChannelAttachmentBlobStore()
-    const { readInboundAttachment } = await import('../../../ai/agent-platform/channels/channelAttachmentCapture')
+    const { readInboundAttachment } = await import('../../../channels/channelAttachmentCapture')
     const read: InboundAttachmentRead = await readInboundAttachment(store, fileRef)
     if (read.state === 'bytes') return { ok: true, bytes: read.bytes, mime: read.mime }
     return { ok: false, reasonCode: read.state === 'unreadable' ? read.reasonCode : 'file-missing' }

@@ -1,5 +1,5 @@
-import { sniffImageMime } from '../../ai/agent-platform/channels/channelImageDelivery'
-import type { BriefingPosterReadOutcome } from '../../ai/agent-platform/channels/briefingPosterReadRegistry'
+import { sniffImageMime } from '../../channels/channelImageDelivery'
+import type { BriefingPosterReadOutcome } from '../../channels/briefingPosterReadRegistry'
 
 /**
  * 出站图片的**读盘入口**（主进程唯一一处）。

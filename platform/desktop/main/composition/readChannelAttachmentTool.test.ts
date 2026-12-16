@@ -4,7 +4,7 @@ import { contentAddressedBlobPolicy } from '../../../storage/contentAddressedBlo
 import {
   forgetInboundAttachmentRefsForTest,
   rememberInboundAttachmentRefs
-} from '../../../ai/agent-platform/channels/channelAttachmentRefs'
+} from '../../../channels/channelAttachmentRefs'
 import {
   READ_CHANNEL_ATTACHMENT_TOOL_NAME,
   createReadChannelAttachmentTool

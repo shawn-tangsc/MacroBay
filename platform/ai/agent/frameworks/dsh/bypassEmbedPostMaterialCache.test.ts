@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import type { ChannelTurnMaterial } from '@platform/ai/agent-platform/channels/currentChannelTurn.ts'
+import type { ChannelTurnMaterial } from '@platform/channels/currentChannelTurn.ts'
 
 import { askBotPostGoalOrFailure, ASK_BOT_MATERIAL_BLOCK_HEADER } from './bypassEmbedAskBotMaterial.ts'
 import {

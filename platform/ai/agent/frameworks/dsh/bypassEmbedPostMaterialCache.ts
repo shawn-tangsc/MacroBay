@@ -17,7 +17,7 @@
  *
  * 不判断内容、不改写素材：这里只做「记住 / 取回 / 过期」。
  */
-import type { ChannelTurnMaterial } from '@platform/ai/agent-platform/channels/currentChannelTurn.ts'
+import type { ChannelTurnMaterial } from '@platform/channels/currentChannelTurn.ts'
 
 /** 会话内沿用窗口：10 分钟。常量只在这里，测试与文案都用它。 */
 export const POST_MATERIAL_CACHE_TTL_MS = 10 * 60 * 1000

@@ -27,10 +27,10 @@ import { request } from 'node:https'
 import { ProxyAgent } from 'proxy-agent'
 import WebSocket from 'ws'
 
-import { DiscordApiClient } from '../platform/ai/agent-platform/channels/discord/DiscordApiClient'
-import { parseDiscordGatewayFrame } from '../platform/ai/agent-platform/channels/discord/DiscordGatewayProtocol'
-import { DiscordGatewaySession } from '../platform/ai/agent-platform/channels/discord/DiscordGatewaySession'
-import { DISCORD_DEFAULT_INTENTS } from '../platform/ai/agent-platform/channels/discord/DiscordRuntimeManager'
+import { DiscordApiClient } from '../platform/channels/discord/DiscordApiClient'
+import { parseDiscordGatewayFrame } from '../platform/channels/discord/DiscordGatewayProtocol'
+import { DiscordGatewaySession } from '../platform/channels/discord/DiscordGatewaySession'
+import { DISCORD_DEFAULT_INTENTS } from '../platform/channels/discord/DiscordRuntimeManager'
 
 type ApiRead<T> = { ok: true; value: T } | { ok: false; code: string }
 type Args = { mode: 'probe' | 'send'; channelId?: string; text?: string; proxy?: string }

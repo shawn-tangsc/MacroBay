@@ -8,7 +8,7 @@ import {
   guardExternalContent,
   sanitizeInvisibleChars,
   type ExternalContentMetadata
-} from '../../../channels/ExternalContentGuard'
+} from '../../../../../channels/ExternalContentGuard'
 
 /**
  * Guards tool results that come from **externally configured MCP servers** before the model reads

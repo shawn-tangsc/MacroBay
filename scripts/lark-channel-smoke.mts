@@ -41,11 +41,11 @@ import { request } from 'node:https'
 
 import { ProxyAgent } from 'proxy-agent'
 
-import { larkApiBase, larkOrigin } from '../platform/ai/agent-platform/channels/lark/LarkContracts'
+import { larkApiBase, larkOrigin } from '../platform/channels/lark/LarkContracts'
 import {
   createLarkLongConnection,
   type LarkProxyDecision
-} from '../platform/ai/agent-platform/channels/lark/LarkLongConnectionClient'
+} from '../platform/channels/lark/LarkLongConnectionClient'
 
 type Args = { mode: 'probe' | 'send'; chatId?: string; text?: string; proxy?: string; base?: string }
 

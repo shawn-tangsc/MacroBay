@@ -3,7 +3,7 @@ import {
   channelImageSourceId,
   type ChannelDeliveryResult,
   type ChannelImageDeliveryRequest
-} from '../../ai/agent-platform/channels/ChannelDeliveryContracts'
+} from '../../channels/ChannelDeliveryContracts'
 import type { NotificationDeliveryPathState } from '../../notifications/contracts/notificationContracts'
 import { aggregatePushDelivery } from '../../notifications/delivery/aggregatePushDelivery'
 import type { ChannelImageSource } from './channelImageSource'

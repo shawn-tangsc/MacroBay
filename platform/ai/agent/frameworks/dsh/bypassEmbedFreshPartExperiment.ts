@@ -1,4 +1,4 @@
-import type { ChannelLateReplyOutcome } from '@platform/ai/agent-platform/channels/channelLateReply.ts'
+import type { ChannelLateReplyOutcome } from '@platform/channels/channelLateReply.ts'
 
 /**
  * 一次性实验（2026-12-10 用户点头）：**写完一单后给那只 bot 开一段干净会话**。

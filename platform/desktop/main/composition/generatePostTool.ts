@@ -40,8 +40,8 @@ export const GENERATE_POST_STALE = (date: string, days: number): string => `不�
 /** 事件时间认不出时写进记录与开场的那句（不阻断，但标注「时效未判」）。 */
 export const GENERATE_POST_EVENT_TIME_UNKNOWN = '时效未判：事件时间没取到'
 
-import { currentChannelTurnMaterial, isChannelTurnInFlight, type ChannelTurnMaterial } from '../../../ai/agent-platform/channels/currentChannelTurn'
-import { looksLikeCardName, materialItemIdOf, materialNewsTitleOf } from '../../../ai/agent-platform/channels/channelMaterialText'
+import { currentChannelTurnMaterial, isChannelTurnInFlight, type ChannelTurnMaterial } from '../../../channels/currentChannelTurn'
+import { looksLikeCardName, materialItemIdOf, materialNewsTitleOf } from '../../../channels/channelMaterialText'
 import {
   postGenerationRunner,
   type PostGenerationRequest,

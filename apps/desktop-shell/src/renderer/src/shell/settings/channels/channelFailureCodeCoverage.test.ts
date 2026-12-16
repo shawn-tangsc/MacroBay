@@ -5,10 +5,10 @@ import { describe, expect, it } from 'vitest'
 import { DELIVERY_NOT_SHOWN_CODES } from './channelLogs'
 import { platformText } from '../../../i18n/platformText'
 import { CHANNEL_FAILURE_REASON_CODES } from './channelSettingsPresentation'
-import { CHANNEL_SUCCESS_CODES } from '@platform/ai/agent-platform/channels/ChannelManagementContracts'
+import { CHANNEL_SUCCESS_CODES } from '@platform/channels/ChannelManagementContracts'
 
 const root = resolve(__dirname, '../../../../../..')
-const channelServiceDir = resolve(root, '../../platform/ai/agent-platform/channels')
+const channelServiceDir = resolve(root, '../../platform/channels')
 
 /**
  * 「码表必须覆盖代码里所有会返回的值」——用户已经因为漏一个码，连着看到三次

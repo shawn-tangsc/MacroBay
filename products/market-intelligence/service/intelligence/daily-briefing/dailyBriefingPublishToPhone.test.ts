@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
   configurePosterPublish,
   type PosterPublishOutcome
-} from '@platform/ai/agent-platform/channels/channelPosterPublishRegistry'
+} from '@platform/channels/channelPosterPublishRegistry'
 
 import { createNotificationEventCatalog } from '@platform/notifications/contracts/notificationEventCatalog'
 import type { NotificationDeliveryContent } from '@platform/notifications/runtime/notificationRouting'

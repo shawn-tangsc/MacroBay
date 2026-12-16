@@ -1,8 +1,8 @@
 import type {
   ChannelManagementCatalogEntry,
   ChannelManagementSafeView
-} from '@platform/ai/agent-platform/channels/ChannelManagementContracts'
-import type { ChannelTestMessageReceipt } from '@platform/ai/agent-platform/channels/channelTestMessage'
+} from '@platform/channels/ChannelManagementContracts'
+import type { ChannelTestMessageReceipt } from '@platform/channels/channelTestMessage'
 import type { StatusPillTone } from '@platform/ui/components/status-pill'
 
 import { platformText } from '../../../i18n/platformText'
@@ -106,7 +106,7 @@ export function credentialStatusLabel(
  */
 
 /** 失败码的闭集来自平台侧（`CHANNEL_FAILURE_CODES`）：平台新增一个码，这张文案表少一个就编译不过。 */
-export { CHANNEL_FAILURE_CODES as CHANNEL_FAILURE_REASON_CODES } from '@platform/ai/agent-platform/channels/ChannelManagementContracts'
+export { CHANNEL_FAILURE_CODES as CHANNEL_FAILURE_REASON_CODES } from '@platform/channels/ChannelManagementContracts'
 
 type FailureLabels = Pick<
   typeof platformText['en-US']['settings'],

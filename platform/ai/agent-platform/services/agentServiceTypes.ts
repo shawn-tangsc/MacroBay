@@ -131,7 +131,7 @@ export type AgentPlatformQueryAdapters = {
   }
   channelDeliveryAttempts?: {
     listTaskAttempts: (input: { agentId: string; runLogId: string; limit: number; offset: number }) => {
-      attempts: Array<{ id: string; channelId: string; status: import('../channels/ChannelDeliveryContracts').ChannelDeliveryStatus; errorCode: string | null; createdAt: string; completedAt: string | null }>
+      attempts: Array<{ id: string; channelId: string; status: import('../../../channels/ChannelDeliveryContracts').ChannelDeliveryStatus; errorCode: string | null; createdAt: string; completedAt: string | null }>
       total: number
     }
   }

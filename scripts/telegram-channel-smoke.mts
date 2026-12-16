@@ -30,7 +30,7 @@ import { request } from 'node:https'
 
 import { ProxyAgent } from 'proxy-agent'
 
-import { TelegramApiClient } from '../platform/ai/agent-platform/channels/telegram/TelegramApiClient'
+import { TelegramApiClient } from '../platform/channels/telegram/TelegramApiClient'
 
 type Args = { mode: 'probe' | 'send'; chatId?: string; text?: string; proxy?: string }
 

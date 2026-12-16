@@ -8,7 +8,7 @@
  * 运行时装配仍在 `bypassEmbedAskBot`，这里不 import 任何带副作用的模块。
  */
 
-import type { ChannelDeliverySource } from '@platform/ai/agent-platform/channels/ChannelDeliveryContracts.ts'
+import type { ChannelDeliverySource } from '@platform/channels/ChannelDeliveryContracts.ts'
 import type { AskOtherGoal, AskOtherResult, AskOnceWithStatus } from './askBotCrossAsk.ts'
 import type { GroupReader } from './bypassEmbedGroupRead.ts'
 

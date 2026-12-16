@@ -1,5 +1,5 @@
 import { Button } from 'antd'
-import type { ChannelManagementResult } from '@platform/ai/agent-platform/channels/ChannelManagementContracts'
+import type { ChannelManagementResult } from '@platform/channels/ChannelManagementContracts'
 import { Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 

@@ -1,13 +1,13 @@
-import type { ChannelDeliverySkipReason } from '@platform/ai/agent-platform/channels/ChannelDeliveryContracts'
+import type { ChannelDeliverySkipReason } from '@platform/channels/ChannelDeliveryContracts'
 import type { ProviderCategoryId } from '@platform/ai/providers/providerPresets'
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 import type {
   ChannelRuntimeAuditCopyKey,
   ChannelRuntimeLifecycleCopyKey,
   ChannelTelegramFailureCopyKey
-} from '@platform/ai/agent-platform/channels/channelRuntimeAuditDescriptors'
-import type { ChannelFailureCode } from '@platform/ai/agent-platform/channels/ChannelManagementContracts'
-import type { ChannelManagementAuditCopyKey } from '@platform/ai/agent-platform/channels/channelManagementAuditActions'
+} from '@platform/channels/channelRuntimeAuditDescriptors'
+import type { ChannelFailureCode } from '@platform/channels/ChannelManagementContracts'
+import type { ChannelManagementAuditCopyKey } from '@platform/channels/channelManagementAuditActions'
 import { notificationCopy } from '@platform/i18n/notificationCopy'
 
 export type PlatformText = {

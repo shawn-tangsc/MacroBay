@@ -4,8 +4,8 @@ import {
   type ChannelDeliveryRequest,
   type ChannelDeliveryResult,
   type ChannelImageDeliveryRequest
-} from '../../ai/agent-platform/channels/ChannelDeliveryContracts'
-import { MAX_CHANNEL_IMAGE_CAPTION_CHARS } from '../../ai/agent-platform/channels/channelImageDelivery'
+} from '../../channels/ChannelDeliveryContracts'
+import { MAX_CHANNEL_IMAGE_CAPTION_CHARS } from '../../channels/channelImageDelivery'
 import type { NotificationDeliveryPathState, PushChannelOutcome } from '../../notifications/contracts/notificationContracts'
 import { aggregatePushDelivery } from '../../notifications/delivery/aggregatePushDelivery'
 import type { ReadPosterOutcome } from '../../storage/channelPosterOutbox'

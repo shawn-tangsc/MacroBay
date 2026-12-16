@@ -6,8 +6,8 @@ import {
   SlackDeliveryTransport,
   TelegramDeliveryTransport,
   WechatDeliveryTransport
-} from '../../../ai/agent-platform/channels'
-import { resolveDeliveryTarget } from '../../../ai/agent-platform/channels/channelDeliveryTargetResolution'
+} from '../../../channels'
+import { resolveDeliveryTarget } from '../../../channels/channelDeliveryTargetResolution'
 
 /**
  * 通道投递的**一张路由表**（通道方案 §2）：文本与图片共用同一个实例，不开第二张。

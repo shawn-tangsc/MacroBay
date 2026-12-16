@@ -1,4 +1,4 @@
-import { guardExternalContent, type ExternalContentMetadata } from '../../agent-platform/channels/ExternalContentGuard'
+import { guardExternalContent, type ExternalContentMetadata } from '../../../channels/ExternalContentGuard'
 import type { AssistantWebSearchModelSource } from './assistantWebSearchTools'
 
 export type WebSourceProvenance = {

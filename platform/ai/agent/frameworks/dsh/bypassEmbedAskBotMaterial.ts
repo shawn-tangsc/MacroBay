@@ -1,4 +1,4 @@
-import type { ChannelTurnMaterial } from '@platform/ai/agent-platform/channels/currentChannelTurn.ts'
+import type { ChannelTurnMaterial } from '@platform/channels/currentChannelTurn.ts'
 import { beginPostDispatch } from './bypassEmbedPostDispatchDedupe.ts'
 import { postMaterialReuseNote, recallPostMaterial, rememberPostMaterial } from './bypassEmbedPostMaterialCache.ts'
 import { safeTruncate } from './bypassEmbedSafeTruncate.ts'

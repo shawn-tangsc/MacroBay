@@ -19,27 +19,27 @@ import {
   WechatRuntimeMaintenance,
   WechatRuntimeManager,
   createChannelInboundContentGuard
-} from '../../../ai/agent-platform/channels'
-import { discordUserAgent } from '../../../ai/agent-platform/channels/discord/discordUserAgent'
+} from '../../../channels'
+import { discordUserAgent } from '../../../channels/discord/discordUserAgent'
 import { resolveActiveProxy } from '../../../network/activeProxyState'
 import { assembleChannelImageWiring } from './channelImageAssembly'
 import { channelAttachmentOnlyTurn, channelTextWithAttachmentsTurn } from '../channelAttachmentTurnText'
 import { channelFailureText } from '../channelFailureText'
 import { createChannelReplyContext } from '../channelReplyContextAssembly'
-import { recordRuntimeLifecycle } from '../../../ai/agent-platform/channels/channelRuntimeLifecycle'
-import { recordRuntimeAudit } from '../../../ai/agent-platform/channels/channelRuntimeAuditRetention'
-import { pruneChannelRuntimeAudits } from '../../../ai/agent-platform/channels/channelRuntimeAuditPrune'
+import { recordRuntimeLifecycle } from '../../../channels/channelRuntimeLifecycle'
+import { recordRuntimeAudit } from '../../../channels/channelRuntimeAuditRetention'
+import { pruneChannelRuntimeAudits } from '../../../channels/channelRuntimeAuditPrune'
 import { getChannelAttachmentBlobStore, setChannelRuntimeAuditPrune } from './slots'
-import { isChannelRuntimeFailureMirrorCode, mirrorRuntimeFailure } from '../../../ai/agent-platform/channels/channelRuntimeFailureMirror'
-import { channelConversationTitle } from '../../../ai/agent-platform/channels/channelConversationName'
-import { channelAdapterDescriptor } from '../../../ai/agent-platform/channels/channelAdapterDescriptors'
-import { autoBindDeliveryTarget } from '../../../ai/agent-platform/channels/channelAutoTargetBinding'
+import { isChannelRuntimeFailureMirrorCode, mirrorRuntimeFailure } from '../../../channels/channelRuntimeFailureMirror'
+import { channelConversationTitle } from '../../../channels/channelConversationName'
+import { channelAdapterDescriptor } from '../../../channels/channelAdapterDescriptors'
+import { autoBindDeliveryTarget } from '../../../channels/channelAutoTargetBinding'
 import {
   readChannelConversationSession,
   touchChannelConversation
-} from '../../../ai/agent-platform/channels/channelConversationBindings'
+} from '../../../channels/channelConversationBindings'
 import { createChannelDeliveryRouter, targetKindOf } from './channelDeliveryRouter'
-import { captureTelegramAttachment } from '../../../ai/agent-platform/channels/telegram/telegramAttachmentCapture'
+import { captureTelegramAttachment } from '../../../channels/telegram/telegramAttachmentCapture'
 import { getNotificationRuntime } from '../../../notifications/ipc/registerNotificationIpc'
 import { notifyChannelConnectionLost } from '../../../notifications/producers/channelConnectionLost'
 import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '../../../notifications/contracts/notificationContracts'

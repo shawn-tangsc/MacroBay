@@ -1,11 +1,11 @@
-import type { ChannelDeliveryRequest, ChannelDeliveryResult, ChannelImageDeliveryRequest } from '../../../ai/agent-platform/channels/ChannelDeliveryContracts'
+import type { ChannelDeliveryRequest, ChannelDeliveryResult, ChannelImageDeliveryRequest } from '../../../channels/ChannelDeliveryContracts'
 import { createChannelImageSend, type ChannelImageSendResult } from '../channelImageSend'
 import { createChannelImageSource } from '../channelImageSource'
 import { createChannelPosterSend } from '../channelPosterSend'
 import { getChannelPosterOutbox } from '../../../storage/channelPosterOutbox'
-import type { PosterPublish } from '../../../ai/agent-platform/channels/channelPosterPublishRegistry'
-import { getBriefingPosterRead } from '../../../ai/agent-platform/channels/briefingPosterReadRegistry'
-import { configureChannelPosterPushSource } from '../../../ai/agent-platform/channels/channelPosterPushRegistry'
+import type { PosterPublish } from '../../../channels/channelPosterPublishRegistry'
+import { getBriefingPosterRead } from '../../../channels/briefingPosterReadRegistry'
+import { configureChannelPosterPushSource } from '../../../channels/channelPosterPushRegistry'
 
 /**
  * 「把助手聊天里的图消息发到频道」的装配分片（多通道方案 §4b 定稿 A）。

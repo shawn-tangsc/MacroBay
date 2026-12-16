@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 
 import { describe, expect, it } from 'vitest'
 
-import { channelAdapterMaintenanceTypes } from '../ai/agent-platform/channels/channelMaintenanceJobs'
+import { channelAdapterMaintenanceTypes } from './channelMaintenanceJobs'
 import { CHANNEL_DISPLAY_NAME, CHANNEL_TYPE_BY_ADAPTER_KEY } from './channelDisplayNames'
 
 /**

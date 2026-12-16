@@ -1,4 +1,4 @@
-import { configureBriefingPosterRead } from '@platform/ai/agent-platform/channels/briefingPosterReadRegistry'
+import { configureBriefingPosterRead } from '@platform/channels/briefingPosterReadRegistry'
 
 import type { DailyBriefingStore } from './dailyBriefingService'
 import type { DailyBriefingStore as _Store, DailyBriefingStoredEdition } from './dailyBriefingServiceContracts'

@@ -3,7 +3,7 @@ import type {
   AgentChannelRuntimeCredentialState,
   AgentChannelRuntimeLifecycleState,
   AgentChannelRuntimeSessionState
-} from '@platform/ai/agent-platform/channels/channelRuntimeHost'
+} from '@platform/channels/channelRuntimeHost'
 import type { MessageStatus } from '@platform/ai/agent-platform/schemas/sessionSchemas'
 import type { ToolApproval } from '@platform/ai/agent-platform/schemas/toolSchemas'
 import type { ConfiguredModelUnavailableReason } from '@platform/ai/model-defaults/configuredDefaultModel'

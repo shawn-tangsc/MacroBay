@@ -41,7 +41,7 @@ import { resolveAskBotTarget, type AskBotTargetResolution } from './bypassEmbedA
 import { createAskBotChain, isNestedHop, traceAskBotCaller, traceAskBotDeliver, traceAskBotRemapped, traceAskBotResolved, traceAskBotUnresolved, traceAskBotDispatchRefused } from './bypassEmbedAskBotChain.ts'
 import { askBotPostGoalOrFailure } from './bypassEmbedAskBotMaterial.ts'
 import { guardAskBotGoal } from './bypassEmbedAskBotPreflight.ts'
-import { currentChannelTurnMaterial, soleInFlightChannelTurn, type ChannelTurnMaterial } from '@platform/ai/agent-platform/channels/currentChannelTurn.ts'
+import { currentChannelTurnMaterial, soleInFlightChannelTurn, type ChannelTurnMaterial } from '@platform/channels/currentChannelTurn.ts'
 import type { GroupReader } from './bypassEmbedGroupRead.ts'
 import type { AskBotDeliverySourceType, AskBotWorkflowContext } from './bypassEmbedAskBotContext.ts'
 

@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { ChannelInboundRepository } from '../../ai/agent-platform/channels/ChannelInboundRepository'
-import { ChannelInboundService } from '../../ai/agent-platform/channels/ChannelInboundService'
-import { setChannelAcceptanceOverride } from '../../ai/agent-platform/channels/channelAcceptanceOverride'
+import { ChannelInboundRepository } from '../../channels/ChannelInboundRepository'
+import { ChannelInboundService } from '../../channels/ChannelInboundService'
+import { setChannelAcceptanceOverride } from '../../channels/channelAcceptanceOverride'
 import { createAgentPlatformDatabase } from '../../ai/agent-platform/db/createAgentPlatformDatabase'
 import { bootChannelRuntimes } from './channelBootFence'
 

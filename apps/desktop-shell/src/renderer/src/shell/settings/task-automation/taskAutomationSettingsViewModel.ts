@@ -7,7 +7,7 @@ import type { TaskMutationAuditEntity } from '@platform/ai/agent-platform/runtim
 import {
   isChannelDeliverySkipReason,
   type ChannelDeliverySkipReason
-} from '@platform/ai/agent-platform/channels/ChannelDeliveryContracts'
+} from '@platform/channels/ChannelDeliveryContracts'
 
 export type TaskAutomationStatusFilter = 'all' | ScheduledTaskEntity['status']
 

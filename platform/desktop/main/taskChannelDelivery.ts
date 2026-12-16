@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 
-import { ChannelDeliveryRepository, ChannelDeliveryService } from '../../ai/agent-platform/channels'
-import { taskResultSourceId } from '../../ai/agent-platform/channels/taskResultSourceId'
+import { ChannelDeliveryRepository, ChannelDeliveryService } from '../../channels'
+import { taskResultSourceId } from '../../channels/taskResultSourceId'
 import type { AppLanguage } from '../../settings/schema/appSettings'
 
 type TaskChannelDeliveryInput = {

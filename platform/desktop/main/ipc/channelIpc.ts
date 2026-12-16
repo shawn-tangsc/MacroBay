@@ -3,8 +3,8 @@ import type { IpcMain, IpcMainInvokeEvent } from 'electron'
 import type {
   ChannelInboundService,
   ChannelManagementService
-} from '../../../ai/agent-platform/channels'
-import { assertBoolean } from '../../../ai/agent-platform/channels/ChannelManagementContracts'
+} from '../../../channels'
+import { assertBoolean } from '../../../channels/ChannelManagementContracts'
 import { IpcChannels } from '../../ipc/channels'
 
 /**

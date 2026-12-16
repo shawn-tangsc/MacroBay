@@ -30,7 +30,7 @@ import { readRosterMap } from '@platform/ai/agent/frameworks/dsh/bypassEmbedDsBo
 import { readGeneratedBypassRoles } from '@platform/ai/agent/frameworks/dsh/bypassEmbedGeneratedRoles'
 import { CHIEF_NAME } from '@platform/ai/agent/frameworks/dsh/bypassEmbedDsBotRoster'
 import { ensureDshReady, dshProcessAccess } from '@platform/ai/agent/frameworks/dsh/dshProcessAccess'
-import { inFlightChannelTurnCount } from '../../../ai/agent-platform/channels/currentChannelTurn'
+import { inFlightChannelTurnCount } from '../../../channels/currentChannelTurn'
 import { createDshHttpTransport } from '@platform/ai/agent/frameworks/dsh/dshHttpTransport'
 import { createDshInvocationPort } from '@platform/ai/agent/frameworks/dsh/dshInvocationPort'
 import { getPlatformFetch } from '../../../network/platformFetch'

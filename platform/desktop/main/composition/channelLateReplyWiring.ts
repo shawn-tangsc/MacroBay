@@ -7,19 +7,19 @@
  * **投递本身仍只走 `ChannelDeliveryService.deliver()`**（唯一出口，内容去重也在那一层）。
  */
 
-import type { ChannelDeliveryResult } from '../../../ai/agent-platform/channels'
+import type { ChannelDeliveryResult } from '../../../channels'
 import {
   createChannelLateReplyDelivery,
   type ChannelLateReplyDelivery
-} from '../../../ai/agent-platform/channels/channelLateReply'
+} from '../../../channels/channelLateReply'
 import {
   findChannelConversationByKeyHash,
   hasActiveDispatchForConversation
-} from '../../../ai/agent-platform/channels/channelLateReplyLookup'
+} from '../../../channels/channelLateReplyLookup'
 import { setLateReplySink } from '@platform/ai/agent/frameworks/dsh/bypassEmbedDsBotChat'
 import { setPostRevisionChannelSender } from '@platform/ai/agent/frameworks/dsh/bypassEmbedPostGenerationRunner'
 import { askBotSinkFromDelivery, setAskBotAsyncDeliverySink } from './askBotAsyncDelivery'
-import { findChannelDeliveryRecords } from '../../../ai/agent-platform/channels/channelDeliveryRecordLookup'
+import { findChannelDeliveryRecords } from '../../../channels/channelDeliveryRecordLookup'
 import { setChannelDeliveryRecordQuery } from '../mcp/channelDeliveryRecordTools'
 import { readGeneratedBypassRoles } from '@platform/ai/agent/frameworks/dsh/bypassEmbedGeneratedRoles'
 import {

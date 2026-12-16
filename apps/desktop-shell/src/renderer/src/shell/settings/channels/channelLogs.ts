@@ -1,9 +1,9 @@
-import { describeChannelManagementAudit } from '@platform/ai/agent-platform/channels/channelManagementAuditActions'
+import { describeChannelManagementAudit } from '@platform/channels/channelManagementAuditActions'
 import {
   describeChannelRuntimeAudit,
   describeChannelRuntimeLifecycle,
   describeChannelTelegramFailure
-} from '@platform/ai/agent-platform/channels/channelRuntimeAuditDescriptors'
+} from '@platform/channels/channelRuntimeAuditDescriptors'
 import type { PlatformText } from '../../../i18n/platformText'
 
 import { channelFailureReason } from './channelSettingsPresentation'

@@ -2,7 +2,7 @@ const REDACTED = '[REDACTED]'
 
 /**
  * 全平台唯一的凭据模式表：频道外发（`sanitizeChannelOutput`）与日志落盘（`app.log`）都读这一份。
- * 迁移自 `platform/ai/agent-platform/channels/OutputSanitizer.ts`，模式、顺序、flags 原样保留；
+ * 迁移自 `platform/channels/OutputSanitizer.ts`，模式、顺序、flags 原样保留；
  * 要加模式只在这里加，任何调用方都不许自带「补充模式」。
  */
 const SECRET_PATTERNS: Array<{ name: string; re: RegExp }> = [

@@ -3,7 +3,7 @@ import {
   guardExternalContent,
   sanitizeInvisibleChars,
   type ExternalContentMetadata
-} from '../channels/ExternalContentGuard'
+} from '../../../channels/ExternalContentGuard'
 import type { McpRuntimeToolInvokeResult } from './mcpRuntimeHost'
 
 const MAX_SCAN_DEPTH = 6

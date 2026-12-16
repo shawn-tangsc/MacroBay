@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { ChannelInboundExecutionCoordinator } from '../../ai/agent-platform/channels/ChannelInboundExecutionCoordinator'
+import { ChannelInboundExecutionCoordinator } from '../../channels/ChannelInboundExecutionCoordinator'
 import { createChannelReplyContext } from './channelReplyContextAssembly'
 
 /**
@@ -141,7 +141,7 @@ describe('channel reply context assembly', () => {
 
 describe('被引用正文要在「问答案之前」落到在飞记录（2026-12-11）', () => {
   it('解析到推送记录 → ask_bot 在被调用那一刻能读到 { text, sourceAgentId, sentAt, lookup }', async () => {
-    const { currentChannelTurnMaterial, forgetInFlightChannelTurns } = await import('../../ai/agent-platform/channels/currentChannelTurn')
+    const { currentChannelTurnMaterial, forgetInFlightChannelTurns } = await import('../../channels/currentChannelTurn')
     forgetInFlightChannelTurns()
     const replyContext = createChannelReplyContext({
       findSource: async () => ({

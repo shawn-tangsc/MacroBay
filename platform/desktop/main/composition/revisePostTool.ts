@@ -24,7 +24,7 @@ import type { McpServerTool } from '../../../mcp/server'
 import { CHIEF_NAME } from '@platform/ai/agent/roles/platformRoleNames'
 import { groupTaskRooms } from '@platform/ai/agent/frameworks/dsh/bypassEmbedGroupTaskRooms'
 import { postReviseRunnerOf, postRevisionTargetOf, recordPostRevisionChannel } from '@platform/ai/agent/frameworks/dsh/bypassEmbedPostGenerationRunner'
-import { soleInFlightChannelTurn } from '../../../ai/agent-platform/channels/currentChannelTurn'
+import { soleInFlightChannelTurn } from '../../../channels/currentChannelTurn'
 import { lookupPostWorkKey } from './generatePostTool'
 import { ambiguousPostReplyOf, postLookupCandidateViewsOf } from './postLookupAmbiguity'
 

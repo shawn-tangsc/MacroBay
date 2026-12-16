@@ -9,7 +9,7 @@ import { registerCacheAuditRetentionJob } from '../../storage/cache-governance/c
 import type { CacheAuditRetentionTarget } from '../../storage/cache-governance/cacheAuditRetentionJob'
 import { registerEventBusRetentionJob } from '../../message-bus/runtime/eventBusRetentionJob'
 import type { EventBusRetentionTarget } from '../../message-bus/runtime/eventBusRetentionJob'
-import { registerChannelRuntimeAuditRetentionJob } from '../../ai/agent-platform/channels/channelRuntimeAuditRetentionJob'
+import { registerChannelRuntimeAuditRetentionJob } from '../../channels/channelRuntimeAuditRetentionJob'
 import { getChannelRuntimeAuditPrune } from './composition/slots'
 
 export type PlatformRetentionInput = Readonly<{

@@ -1,7 +1,7 @@
 import type { NotificationDeliveryState } from '@platform/notifications/contracts/notificationContracts'
 import type { DailyBriefingStore } from './dailyBriefingService'
 import type { RedeliverReasonCode } from '@platform/notifications/runtime/notificationRedeliver'
-import { getPosterPublish } from '@platform/ai/agent-platform/channels/channelPosterPublishRegistry'
+import { getPosterPublish } from '@platform/channels/channelPosterPublishRegistry'
 import type { DailyBriefingDocument, DailyBriefingLocale } from '../../../contracts/dailyBriefing'
 import type { DailyBriefingNoticeSubmit } from './dailyBriefingNotifier'
 import { briefingTimeLabel, notifyDailyBriefing } from './dailyBriefingNotifier'

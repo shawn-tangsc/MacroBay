@@ -5,9 +5,9 @@
  * 自己决定。六种适配器的 `start` 映射与原来 `app.ts` 里那串三元完全一致——**未知类型落到 telegram**，
  * 这条也照搬，不在搬家的同时改行为。
  */
-import type { ChannelManagementRepository } from '../../../ai/agent-platform/channels/ChannelManagementRepository'
-import type { SlackRuntimeRepository } from '../../../ai/agent-platform/channels/slack/SlackRuntimeRepository'
-import type { TelegramOffsetRepository } from '../../../ai/agent-platform/channels/telegram/TelegramOffsetRepository'
+import type { ChannelManagementRepository } from '../../../channels/ChannelManagementRepository'
+import type { SlackRuntimeRepository } from '../../../channels/slack/SlackRuntimeRepository'
+import type { TelegramOffsetRepository } from '../../../channels/telegram/TelegramOffsetRepository'
 import type { AgentChannelType } from '../../../ai/agent-platform/schemas/channelSchemas'
 import { markBootStep } from '../../window/bootMarks'
 import { bootChannelRuntimes } from '../channelBootFence'
