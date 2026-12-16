@@ -15,7 +15,7 @@ import {
   normalizeNotificationSettings,
   normalizeUpdateSettings
 } from '../schema/appSettings'
-import { normalizeAgentObservabilitySettings } from '../../ai/agent-platform/runtime/agentObservabilitySettings'
+import { normalizeAgentObservabilitySettings } from '../../ai/agent/contracts/agentObservabilitySettings'
 import { normalizeWebSearchSettings } from '../../ai/web-search/contracts/webSearchSettings'
 
 export type SettingsStorage = {

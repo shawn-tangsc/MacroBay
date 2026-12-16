@@ -6,7 +6,7 @@ import {
   createDefaultAgentObservabilitySettings,
   normalizeAgentObservabilitySettings,
   type AgentObservabilitySettings
-} from '../../ai/agent-platform/runtime/agentObservabilitySettings'
+} from '../../ai/agent/contracts/agentObservabilitySettings'
 import {
   createDefaultWebSearchSettings,
   normalizeWebSearchSettings,

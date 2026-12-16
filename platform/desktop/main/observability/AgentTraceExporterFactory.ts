@@ -2,7 +2,7 @@ import { gzipSync } from 'node:zlib'
 
 import { ConsoleSpanExporter, type ReadableSpan, type SpanExporter } from '@opentelemetry/sdk-trace-base'
 
-import type { AgentObservabilitySettings } from '../../../ai/agent-platform/runtime/agentObservabilitySettings'
+import type { AgentObservabilitySettings } from '../../../ai/agent/contracts/agentObservabilitySettings'
 import { createAgentRuntimeOpenTelemetryTraceRecorder } from '../../../ai/agent-platform/runtime/AgentRuntimeOpenTelemetryTraceRecorder'
 import { AgentOtlpBridgeService } from './AgentOtlpBridgeService'
 

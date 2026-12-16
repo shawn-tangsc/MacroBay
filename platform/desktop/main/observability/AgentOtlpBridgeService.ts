@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { gunzipSync } from 'node:zlib'
 
-import type { AgentObservabilitySettings } from '../../../ai/agent-platform/runtime/agentObservabilitySettings'
+import type { AgentObservabilitySettings } from '../../../ai/agent/contracts/agentObservabilitySettings'
 import {
   AgentOtlpPayloadAdapter,
   type AgentOtlpLogSummary,
