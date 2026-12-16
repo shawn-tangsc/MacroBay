@@ -17,7 +17,7 @@ import { BYPASS_DRAWER_EVENT } from './bypassEmbedEvents'
 const pushed = vi.hoisted(() => ({ props: [] as Array<Record<string, unknown>> }))
 
 vi.mock('./BypassEmbedDrawer', () => ({
-  BypassEmbedDrawer: (props: Record<string, unknown>) => {
+  DshDrawer: (props: Record<string, unknown>) => {
     pushed.props.push(props)
     return props.open === true
       ? createElement('div', { 'data-mock-drawer': '' }, createElement('button', {

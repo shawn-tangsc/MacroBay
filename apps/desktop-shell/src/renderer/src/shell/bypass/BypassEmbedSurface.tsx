@@ -11,11 +11,11 @@ import {
 } from '@platform/ui/shell/overlayOcclusion'
 import { platformText } from '../../i18n/platformText'
 
-import type { BypassEmbedRect, BypassEmbedStatus } from '@platform/desktop/main/window/embeddedHost'
+import type { DshRect, DshStatus } from '@platform/desktop/main/window/embeddedHost'
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 
-import { getBypassEmbedHostOwner, type BypassEmbedHostOwner } from './bypassEmbedOwnership'
-import { BYPASS_EMBED_LOG_PREFIX } from './bypassEmbedEvents'
+import { getDshHostOwner, type DshHostOwner } from './bypassEmbedOwnership'
+import { DSH_LOG_PREFIX } from './bypassEmbedEvents'
 
 import './bypassEmbedSurface.css'
 
@@ -34,7 +34,7 @@ import './bypassEmbedSurface.css'
  *   销毁交给页面卸载。
  */
 
-export type BypassEmbedSurfaceProps = {
+export type DshSurfaceProps = {
   language: AppLanguage
   /**
    * 我是谁：只有**当前持有者**才允许报矩形（2026-12-05 抽屉一直转圈的那次）。
@@ -42,13 +42,13 @@ export type BypassEmbedSurfaceProps = {
    * 名字是 `owner` 不是 ARIA 那类属性（2026-12-15）：它是**持有者身份**（tab／drawer），
    * 从来不是 ARIA 角色——旧名会被手写页签扫描器当成 ARIA，也容易让下一个人以为这里该填 tabpanel。
    */
-  owner: BypassEmbedHostOwner
+  owner: DshHostOwner
   /** 现在是否由本宿主持有视图（所有权由 `bypassEmbedOwnership` 裁决，这里只执行）。 */
   hosting: boolean
   className?: string
 }
 
-function rectOf(element: HTMLElement): BypassEmbedRect {
+function rectOf(element: HTMLElement): DshRect {
   const rect = element.getBoundingClientRect()
   return { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
 }
@@ -83,7 +83,7 @@ function logRect(kind: 'attach' | 'hidden' | 'bounds', element: Element | null):
   const rect = box === null
     ? 'x=0 y=0 0x0'
     : `x=${Math.round(box.x)} y=${Math.round(box.y)} ${Math.round(box.width)}x${Math.round(box.height)}`
-  console.warn(`${BYPASS_EMBED_LOG_PREFIX} rect ${kind} ${rect} owner=${String(getBypassEmbedHostOwner())} chain ${describeLayoutChain(element)}`)
+  console.warn(`${DSH_LOG_PREFIX} rect ${kind} ${rect} owner=${String(getDshHostOwner())} chain ${describeLayoutChain(element)}`)
 }
 
 /** 报「这块现在不可见」：0×0 是合法信号，不是「不报」。 */
@@ -92,9 +92,9 @@ function reportHidden(): void {
   void window.platform.bypassEmbed.setBounds({ x: 0, y: 0, width: 0, height: 0 })
 }
 
-export function BypassEmbedSurface({ language, owner, hosting, className }: BypassEmbedSurfaceProps): ReactElement {
+export function DshSurface({ language, owner, hosting, className }: DshSurfaceProps): ReactElement {
   const hostRef = useRef<HTMLDivElement | null>(null)
-  const [status, setStatus] = useState<BypassEmbedStatus>({ status: 'starting' })
+  const [status, setStatus] = useState<DshStatus>({ status: 'starting' })
 
   /**
    * **只有当前持有者能报矩形，包括 0×0。**
@@ -103,7 +103,7 @@ export function BypassEmbedSurface({ language, owner, hosting, className }: Bypa
    * 一次 0×0 —— 主进程照做 `setVisible(false)`，把抽屉刚挂上的视图藏了，用户看到一直转圈。
    * 所以判据不是「我是不是这个组件」，而是「这一刻持有者是不是我」：被抢占的一方**一律不发**。
    */
-  const mayReport = useCallback(() => getBypassEmbedHostOwner() === owner, [owner])
+  const mayReport = useCallback(() => getDshHostOwner() === owner, [owner])
 
   /**
    * **页签被隐藏时，宿主不做看不见的活**（2026-12-13：主窗渲染进程烧 CPU 那轮的同一条口径）。

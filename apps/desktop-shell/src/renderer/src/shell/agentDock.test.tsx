@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ShellAgentDock } from './agentDock'
 import { BYPASS_DRAWER_EVENT } from './bypass/bypassEmbedEvents'
-import { requestBypassEmbedDrawer, resetBypassEmbedHostOwner } from './bypass/bypassEmbedOwnership'
+import { requestDshDrawer, resetDshHostOwner } from './bypass/bypassEmbedOwnership'
 
 /**
  * 壳层这一半的判据：那颗全局浮钮在不在、点下去是不是发那条「开 DSH 抽屉」的事件、
@@ -29,7 +29,7 @@ afterEach(async () => {
 
 beforeEach(() => {
   document.body.replaceChildren()
-  resetBypassEmbedHostOwner()
+  resetDshHostOwner()
 })
 
 async function mount(): Promise<HTMLElement> {
@@ -86,14 +86,14 @@ describe('ShellAgentDock：全局浮钮', () => {
     expect(dockButton()).not.toBeNull()
 
     await act(async () => {
-      requestBypassEmbedDrawer(true)
+      requestDshDrawer(true)
     })
     // 抽屉整屏占着，再露一颗入口就是第二层。
     expect(dockButton()).toBeNull()
 
     // 关闭键 / 遮罩 / Esc / 组件卸载，最后都落到这一处撤销。
     await act(async () => {
-      requestBypassEmbedDrawer(false)
+      requestDshDrawer(false)
     })
     expect(dockButton()).not.toBeNull()
   })

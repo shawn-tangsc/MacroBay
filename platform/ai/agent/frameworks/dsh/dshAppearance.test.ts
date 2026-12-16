@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import {
-  BYPASS_EMBED_BRAND_CSS,
-  BYPASS_EMBED_CALM_CSS,
-  BYPASS_EMBED_BRAND_NAME,
-  createBypassEmbedThemeSync,
+  DSH_BRAND_CSS,
+  DSH_CALM_CSS,
+  DSH_BRAND_NAME,
+  createDshThemeSync,
   nativeThemeSourceFor
 } from './dshAppearance.ts'
 import { BRAND_MARK_DATA_URL } from './brandMark.ts'
@@ -26,13 +26,13 @@ describe('主题：观潮 themeMode → nativeTheme.themeSource', () => {
 
   it('同步时把解析后的值交给 nativeTheme', async () => {
     const setThemeSource = vi.fn()
-    await createBypassEmbedThemeSync({ getThemeMode: async () => 'light', setThemeSource }).sync()
+    await createDshThemeSync({ getThemeMode: async () => 'light', setThemeSource }).sync()
     expect(setThemeSource).toHaveBeenCalledWith('light')
   })
 
   it('读设置失败 → 一次都不设（保持它自己的默认，不闪一下别的色）', async () => {
     const setThemeSource = vi.fn()
-    await createBypassEmbedThemeSync({
+    await createDshThemeSync({
       getThemeMode: async () => {
         throw new Error('settings-unreadable')
       },
@@ -54,13 +54,13 @@ describe('主题：观潮 themeMode → nativeTheme.themeSource', () => {
  */
 describe('品牌：左上角品牌块', () => {
   it('藏掉它自己的标记与名字', () => {
-    expect(BYPASS_EMBED_BRAND_CSS).toContain('[class*="brandMark"], [class*="brandName"] { display: none !important; }')
+    expect(DSH_BRAND_CSS).toContain('[class*="brandMark"], [class*="brandName"] { display: none !important; }')
   })
 
   it('补上我们的波形标记，走遮罩以便跟着那一行的文字色', () => {
-    const block = BYPASS_EMBED_BRAND_CSS.slice(
-      BYPASS_EMBED_BRAND_CSS.indexOf('[class*="brandIdentity"]::before'),
-      BYPASS_EMBED_BRAND_CSS.indexOf('[class*="brandIdentity"]::after')
+    const block = DSH_BRAND_CSS.slice(
+      DSH_BRAND_CSS.indexOf('[class*="brandIdentity"]::before'),
+      DSH_BRAND_CSS.indexOf('[class*="brandIdentity"]::after')
     )
     expect(block).toContain(`url("${BRAND_MARK_DATA_URL}")`)
     expect(block).toContain('mask:')
@@ -69,36 +69,36 @@ describe('品牌：左上角品牌块', () => {
   })
 
   it('名字取自共享常量，不在样式串里另写一份', () => {
-    expect(BYPASS_EMBED_BRAND_CSS).toContain(`content: "${BYPASS_EMBED_BRAND_NAME}"`)
-    expect(BYPASS_EMBED_BRAND_NAME).toBe('观潮')
+    expect(DSH_BRAND_CSS).toContain(`content: "${DSH_BRAND_NAME}"`)
+    expect(DSH_BRAND_NAME).toBe('观潮')
   })
 
   it('窄档只留标记：收起时把文字整段隐藏，不截字', () => {
-    expect(BYPASS_EMBED_BRAND_CSS)
+    expect(DSH_BRAND_CSS)
       .toContain('[data-sidebar-collapsed="true"] [class*="brandIdentity"]::after { display: none; }')
   })
 })
 
 describe('品牌：空态欢迎块', () => {
   it('藏掉它的鲸鱼（子节点全隐，位置还在）', () => {
-    expect(BYPASS_EMBED_BRAND_CSS).toContain('[class*="fishHitbox"] > * { display: none !important; }')
+    expect(DSH_BRAND_CSS).toContain('[class*="fishHitbox"] > * { display: none !important; }')
   })
 
   it('标题按位置藏、字补在 titleGroup::before 上', () => {
-    expect(BYPASS_EMBED_BRAND_CSS).toContain('[class*="titleGroup"] > span:first-child { display: none !important; }')
-    expect(BYPASS_EMBED_BRAND_CSS).toContain('[class*="titleGroup"]::before { content: "观潮"; }')
+    expect(DSH_BRAND_CSS).toContain('[class*="titleGroup"] > span:first-child { display: none !important; }')
+    expect(DSH_BRAND_CSS).toContain('[class*="titleGroup"]::before { content: "观潮"; }')
   })
 
   it('「预览版」小标藏掉', () => {
-    expect(BYPASS_EMBED_BRAND_CSS).toContain('[class*="previewBadge"] { display: none !important; }')
+    expect(DSH_BRAND_CSS).toContain('[class*="previewBadge"] { display: none !important; }')
   })
 
   it('两处共用同一个名字：只有两处带字的 content 声明，且都取自常量', () => {
     // 只数带字的 `content:`：标记那条是 `content: ""`（空盒子挂遮罩），注释里提到「观潮」也不算文案。
-    const declared = (BYPASS_EMBED_BRAND_CSS.match(/content: "[^"]+"/gu) ?? [])
+    const declared = (DSH_BRAND_CSS.match(/content: "[^"]+"/gu) ?? [])
     expect(declared).toEqual([
-      `content: "${BYPASS_EMBED_BRAND_NAME}"`,
-      `content: "${BYPASS_EMBED_BRAND_NAME}"`
+      `content: "${DSH_BRAND_NAME}"`,
+      `content: "${DSH_BRAND_NAME}"`
     ])
   })
 })
@@ -112,21 +112,21 @@ describe('品牌：空态欢迎块', () => {
  */
 describe('压空转：CALM_CSS', () => {
   it('把常驻动效压成一次、长动画与长转场压短', () => {
-    expect(BYPASS_EMBED_CALM_CSS).toContain('animation-iteration-count: 1')
-    expect(BYPASS_EMBED_CALM_CSS).toMatch(/animation-duration:\s*[\d.]+s/)
-    expect(BYPASS_EMBED_CALM_CSS).toMatch(/transition-duration:\s*[\d.]+s/)
+    expect(DSH_CALM_CSS).toContain('animation-iteration-count: 1')
+    expect(DSH_CALM_CSS).toMatch(/animation-duration:\s*[\d.]+s/)
+    expect(DSH_CALM_CSS).toMatch(/transition-duration:\s*[\d.]+s/)
   })
 
   it('不压加载指示：带加载语义的元素被 :not 排除在压缩之外', () => {
     for (const marker of ['spin', 'load', 'progress', 'shimmer', 'aria-busy', 'progressbar']) {
-      expect(BYPASS_EMBED_CALM_CSS).toContain(marker)
+      expect(DSH_CALM_CSS).toContain(marker)
     }
-    expect(BYPASS_EMBED_CALM_CSS).toContain(':not(')
+    expect(DSH_CALM_CSS).toContain(':not(')
   })
 
   it('不是靠「让它消失」省电：不写 display:none / visibility:hidden / animation:none', () => {
-    expect(BYPASS_EMBED_CALM_CSS).not.toContain('display: none')
-    expect(BYPASS_EMBED_CALM_CSS).not.toContain('visibility: hidden')
-    expect(BYPASS_EMBED_CALM_CSS).not.toContain('animation: none')
+    expect(DSH_CALM_CSS).not.toContain('display: none')
+    expect(DSH_CALM_CSS).not.toContain('visibility: hidden')
+    expect(DSH_CALM_CSS).not.toContain('animation: none')
   })
 })

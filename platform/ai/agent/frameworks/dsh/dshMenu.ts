@@ -39,10 +39,10 @@
  */
 
 /** 菜单项数：设置 / 意见反馈 / 登录（登录后第三项是退出登录）。多一项少一项都不动手。 */
-export const BYPASS_EMBED_MENU_EXPECTED_ITEMS = 3
+export const DSH_MENU_EXPECTED_ITEMS = 3
 
 /** 我们在它页面控制台里的日志前缀：宿主只转发带这个前缀的，别的噪音不进我们的日志。 */
-export const BYPASS_EMBED_PROBE_PREFIX = '[bypass-embed]'
+export const DSH_PROBE_PREFIX = '[bypass-embed]'
 
 /**
  * 菜单项的隐藏规则。
@@ -51,10 +51,10 @@ export const BYPASS_EMBED_PROBE_PREFIX = '[bypass-embed]'
  * - `:has(> … :nth-child(3):last-child)` 是前置条件：三项且第三项收尾才动手；
  * - 只碰第 2、3 项，第 1 项「设置」在任何分支里都不出现（用例钉住这一点）。
  */
-export const BYPASS_EMBED_MENU_CSS = `
+export const DSH_MENU_CSS = `
 /* 旁路：账号菜单里藏掉「意见反馈」「登录」（见 platform/ai/agent/frameworks/dsh/dshMenu.ts） */
-[class*="signedOutMenu"] [class*="viewport"]:has(> [class*="itemWrap"]:nth-child(${BYPASS_EMBED_MENU_EXPECTED_ITEMS}):last-child) > [class*="itemWrap"]:nth-child(2),
-[class*="signedOutMenu"] [class*="viewport"]:has(> [class*="itemWrap"]:nth-child(${BYPASS_EMBED_MENU_EXPECTED_ITEMS}):last-child) > [class*="itemWrap"]:nth-child(3) {
+[class*="signedOutMenu"] [class*="viewport"]:has(> [class*="itemWrap"]:nth-child(${DSH_MENU_EXPECTED_ITEMS}):last-child) > [class*="itemWrap"]:nth-child(2),
+[class*="signedOutMenu"] [class*="viewport"]:has(> [class*="itemWrap"]:nth-child(${DSH_MENU_EXPECTED_ITEMS}):last-child) > [class*="itemWrap"]:nth-child(3) {
   display: none !important;
 }
 `
@@ -68,11 +68,11 @@ export const BYPASS_EMBED_MENU_CSS = `
  * 只观察 `[role="menu"]` 的挂载（菜单是 portal，关掉就卸载），不做轮询；同一个节点只查一次。
  * `window.__bypassMenuProbe` 是幂等标记：`did-finish-load` 之外的重复注入不会再挂第二个观察者。
  */
-export function buildMenuProbeJs(expectedItems: number = BYPASS_EMBED_MENU_EXPECTED_ITEMS): string {
+export function buildMenuProbeJs(expectedItems: number = DSH_MENU_EXPECTED_ITEMS): string {
   return `(() => {
   if (window.__bypassMenuProbe === true) return;
   window.__bypassMenuProbe = true;
-  const prefix = ${JSON.stringify(BYPASS_EMBED_PROBE_PREFIX)};
+  const prefix = ${JSON.stringify(DSH_PROBE_PREFIX)};
   const expected = ${expectedItems};
   const seen = new WeakSet();
   const inspect = (menu) => {
@@ -105,4 +105,4 @@ export function buildMenuProbeJs(expectedItems: number = BYPASS_EMBED_MENU_EXPEC
 }
 
 /** 宿主直接执行的那份探针（默认项数）。 */
-export const BYPASS_EMBED_MENU_PROBE_JS = buildMenuProbeJs()
+export const DSH_MENU_PROBE_JS = buildMenuProbeJs()

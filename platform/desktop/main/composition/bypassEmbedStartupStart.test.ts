@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest'
 
-import { STARTUP_HOST_FIRST_FRAME_TIMEOUT_MS, STARTUP_HOST_STAGGER_MS, startBypassEmbedHostAfterFirstFrame, startHostAfterPresetSync } from './bypassEmbedStartupStart'
+import { STARTUP_HOST_FIRST_FRAME_TIMEOUT_MS, STARTUP_HOST_STAGGER_MS, startDshHostAfterFirstFrame, startHostAfterPresetSync } from './bypassEmbedStartupStart'
 
 function deferred(): { promise: Promise<'reached'>; resolve: () => void } {
   let resolve!: () => void
@@ -19,7 +19,7 @@ describe('启动拉起宿主：等首帧再起（2026-12-13：子进程 15.47 �
     const firstFrame = deferred()
     let starts = 0
     const scheduled: number[] = []
-    startBypassEmbedHostAfterFirstFrame({
+    startDshHostAfterFirstFrame({
       start: () => { starts += 1 },
       getMainWindow: () => ({}),
       log: () => undefined,
@@ -39,7 +39,7 @@ describe('启动拉起宿主：等首帧再起（2026-12-13：子进程 15.47 �
     let starts = 0
     const scheduled: number[] = []
     const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
-    startBypassEmbedHostAfterFirstFrame({
+    startDshHostAfterFirstFrame({
       start: () => { starts += 1 },
       getMainWindow: () => ({}),
       log: (event, fields) => { logs.push({ event, ...(fields === undefined ? {} : { fields }) }) },
@@ -66,7 +66,7 @@ describe('启动拉起宿主：等首帧再起（2026-12-13：子进程 15.47 �
     expect(STARTUP_HOST_FIRST_FRAME_TIMEOUT_MS).toBeGreaterThan(0)
     // 76 秒那种启动在门这边就表现为「等不到」：那就立刻起，不再往后推。
     let starts = 0
-    startBypassEmbedHostAfterFirstFrame({
+    startDshHostAfterFirstFrame({
       start: () => { starts += 1 },
       getMainWindow: () => ({}),
       log: () => undefined,
@@ -80,7 +80,7 @@ describe('启动拉起宿主：等首帧再起（2026-12-13：子进程 15.47 �
   it('退出期窗口已经没了就不在退出链路上新起子进程', async () => {
     let starts = 0
     const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
-    startBypassEmbedHostAfterFirstFrame({
+    startDshHostAfterFirstFrame({
       start: () => { starts += 1 },
       getMainWindow: () => null,
       log: (event, fields) => { logs.push({ event, ...(fields === undefined ? {} : { fields }) }) },

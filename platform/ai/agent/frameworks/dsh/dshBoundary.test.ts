@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { clampRectToWindow, isUsableRect, toBypassEmbedStatus } from '@platform/desktop/main/window/embeddedHost'
+import { clampRectToWindow, isUsableRect, toDshStatus } from '@platform/desktop/main/window/embeddedHost'
 
 /**
  * 旁路页的三条边界，都能机械判：
@@ -36,13 +36,13 @@ describe('旁路矩形', () => {
 
 describe('回给渲染层的状态不带 url', () => {
   it('ready 时只剩 status —— token 留在主进程内存里', () => {
-    const status = toBypassEmbedStatus({ status: 'ready', url: 'http://127.0.0.1:5000/?token=secret', port: 5000 })
+    const status = toDshStatus({ status: 'ready', url: 'http://127.0.0.1:5000/?token=secret', port: 5000 })
     expect(status).toEqual({ status: 'ready' })
     expect(JSON.stringify(status)).not.toContain('token')
   })
 
   it('failed 时带原因，便于界面显示「不可用 + 原因」', () => {
-    expect(toBypassEmbedStatus({ status: 'failed', reason: 'start-timeout: 30000ms 内没有打印地址' }))
+    expect(toDshStatus({ status: 'failed', reason: 'start-timeout: 30000ms 内没有打印地址' }))
       .toEqual({ status: 'failed', reason: 'start-timeout: 30000ms 内没有打印地址' })
   })
 })

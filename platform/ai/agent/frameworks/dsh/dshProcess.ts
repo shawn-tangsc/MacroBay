@@ -6,11 +6,11 @@ import { resolveChildExit } from './dshChildExit'
 import { appendStdoutTail, parseAddressLine } from './dshAddressLine'
 import { terminateChild } from './dshChildKill'
 import { createProcessRecordStore } from './dshProcessRecord'
-import { prepareBypassEmbedStart } from './dshStartPreparation'
+import { prepareDshStart } from './dshStartPreparation'
 import { decideStartTimeoutVerdict, lateStartDeadline } from './dshStartTimeout'
 import {
-  BYPASS_EMBED_APP_ARGS,
-  type BypassEmbedConfig
+  DSH_APP_ARGS,
+  type DshConfig
 } from './dshConfig'
 
 /**
@@ -24,13 +24,13 @@ import {
  *  - 退出时杀子进程；下次启动按「pid + 启动时间 + 命令」三者全同才清理残留（三者缺一就不是我们的进程）。
  */
 
-export type BypassEmbedState =
+export type DshState =
   | { status: 'idle' }
   | { status: 'starting' }
   | { status: 'ready'; url: string; port: number }
   | { status: 'failed'; reason: string }
 
-export type BypassEmbedProcessDeps = {
+export type DshProcessDeps = {
   /** 测试注入；生产就是 `child_process.spawn`。 */
   spawn: typeof nodeSpawn
   /** 读一个 pid 的「命令 + 启动时刻」；进程不在时返回 null。 */
@@ -39,25 +39,25 @@ export type BypassEmbedProcessDeps = {
   now: () => number
 }
 
-export type BypassEmbedProcess = {
-  state: () => BypassEmbedState
+export type DshProcess = {
+  state: () => DshState
   /** 幂等：已 ready 直接返回；正在起就等同一个 promise；失败后要 retry 得显式 `restart()`。 */
-  start: () => Promise<BypassEmbedState>
-  restart: () => Promise<BypassEmbedState>
+  start: () => Promise<DshState>
+  restart: () => Promise<DshState>
   stop: () => Promise<void>
   /** 退出路径用：不等日志、不写记录，尽力杀掉。 */
   dispose: () => void
 }
 
-export function createBypassEmbedProcess(input: {
-  config: BypassEmbedConfig
-  deps: BypassEmbedProcessDeps
+export function createDshProcess(input: {
+  config: DshConfig
+  deps: DshProcessDeps
   /** 杀子进程后的强杀等待；测试里可以调小。 */
   killGraceMs?: number
   /** 子进程意外退出后自动拉起前的等待；测试里可以调小。默认 5 秒（与 `decideChildExit` 一致）。 */
   autostartDelayMs?: number
   /** 状态变化通知：视图宿主据此在「起好之后又崩了」时把视图摘掉，让失败说明露出来。 */
-  onStateChange?: (state: BypassEmbedState) => void
+  onStateChange?: (state: DshState) => void
   /**
    * 模型凭据来源。拿不到不拦启动：宿主先起来，模型调用缺 Key 由页面自己说明；
    * 只在日志里留下当时的供应商清单（`bypass.credential`）。
@@ -120,13 +120,13 @@ export function createBypassEmbedProcess(input: {
   dsBotBundleRoot?: string
   /** 包内 ds-bot 的版本（用于日志与「包新 profile 旧」的对账）。 */
   onDsBotVersion?: (version: string) => void
-}): BypassEmbedProcess {
+}): DshProcess {
   const { config, deps } = input
   const killGraceMs = input.killGraceMs ?? 2_000
   const autostartDelayMs = input.autostartDelayMs ?? 5_000
   const recordPath = join(config.root, 'process.json')
 
-  let state: BypassEmbedState = { status: 'idle' }
+  let state: DshState = { status: 'idle' }
   let child: ChildProcess | null = null
   /**
    * 正在起（或已就绪）的那一代子进程。**按代号**记账，不按句柄：
@@ -156,7 +156,7 @@ export function createBypassEmbedProcess(input: {
    * 各起一份。dev 下 React StrictMode 把挂载跑两遍，正好发出两次 attach —— 两份就都起来了。
    * 现在按 promise 本身判：并发的第二个调用直接复用第一个。
    */
-  let inFlight: Promise<BypassEmbedState> | null = null
+  let inFlight: Promise<DshState> | null = null
   let stdoutTail = ''
 
   /** 这一代子进程的账：代号、句柄、以及「它落定成什么」的等待。 */
@@ -164,11 +164,11 @@ export function createBypassEmbedProcess(input: {
     id: number
     child: ChildProcess
     /** ready / 死掉 / 判超时时落定；「同一代还在起」的调用方靠它复用，不再另起一份。 */
-    outcome: Promise<BypassEmbedState>
-    resolveOutcome: (state: BypassEmbedState) => void
+    outcome: Promise<DshState>
+    resolveOutcome: (state: DshState) => void
   }
 
-  const setState = (next: BypassEmbedState): BypassEmbedState => {
+  const setState = (next: DshState): DshState => {
     input.onLog?.('bypass.state', {
       status: next.status,
       ...(next.status === 'failed' ? { reason: next.reason } : {}),
@@ -202,7 +202,7 @@ export function createBypassEmbedProcess(input: {
     })
   }
 
-  const fail = (reason: string): BypassEmbedState => {
+  const fail = (reason: string): DshState => {
     killChild()
     removeRecordQuietly()
     return setState({ status: 'failed', reason })
@@ -216,10 +216,10 @@ export function createBypassEmbedProcess(input: {
     })
   }
 
-  const startOnce = async (): Promise<BypassEmbedState> => {
+  const startOnce = async (): Promise<DshState> => {
     // 起进程之前的全部预置（凭据 / HOME / 代理 / profile / MCP）抽在 `dshStartPreparation`：
     // 这里只管状态机。它返回具名原因时落 failed，不在这里重写一套判据。
-    const prepared = await prepareBypassEmbedStart({
+    const prepared = await prepareDshStart({
       config,
       cleanupStale,
       ...(input.resolveCredential === undefined ? {} : { resolveCredential: input.resolveCredential }),
@@ -243,10 +243,10 @@ export function createBypassEmbedProcess(input: {
     setState({ status: 'starting' })
     stdoutTail = ''
 
-    return await new Promise<BypassEmbedState>((resolve) => {
+    return await new Promise<DshState>((resolve) => {
       let settled = false
       let timer: ReturnType<typeof setTimeout> | null = null
-      const settle = (next: BypassEmbedState): void => {
+      const settle = (next: DshState): void => {
         if (settled) return
         settled = true
         if (timer !== null) clearTimeout(timer)
@@ -257,7 +257,7 @@ export function createBypassEmbedProcess(input: {
       try {
         spawned = deps.spawn(
           config.launch.command,
-          [...config.launch.argsPrefix, ...BYPASS_EMBED_APP_ARGS],
+          [...config.launch.argsPrefix, ...DSH_APP_ARGS],
           {
             env: prepared.env,
             cwd: config.root,
@@ -271,11 +271,11 @@ export function createBypassEmbedProcess(input: {
       child = spawned
       const startedAt = deps.now()
       const attemptId = ++attemptSeq
-      let resolveOutcome: (state: BypassEmbedState) => void = () => {}
-      const outcome = new Promise<BypassEmbedState>((done) => { resolveOutcome = done })
+      let resolveOutcome: (state: DshState) => void = () => {}
+      const outcome = new Promise<DshState>((done) => { resolveOutcome = done })
       currentAttempt = { id: attemptId, child: spawned, outcome, resolveOutcome }
       /** 这一代的等待落定（ready / 死掉 / 判超时）：调用方与「还活着的等待」一起结束。 */
-      const conclude = (next: BypassEmbedState): void => {
+      const conclude = (next: DshState): void => {
         resolveOutcome(next)
         settle(next)
       }
@@ -379,7 +379,7 @@ export function createBypassEmbedProcess(input: {
   }
 
   /** `via` 点名这次从哪条路来：2026-12-09 双起排查时只有 `starting`，看不出是页面、重试还是自动拉起。 */
-  const beginStart = (via: 'start' | 'restart' | 'autostart'): Promise<BypassEmbedState> => {
+  const beginStart = (via: 'start' | 'restart' | 'autostart'): Promise<DshState> => {
     if (inFlight !== null) return inFlight
     input.onLog?.('start-requested', { via })
     // 结构性保险：任何路径都不允许「旧的还活着又起一个新的」——那正是真机上
@@ -397,7 +397,7 @@ export function createBypassEmbedProcess(input: {
     return inFlight
   }
 
-  const restartOnce = (): Promise<BypassEmbedState> => {
+  const restartOnce = (): Promise<DshState> => {
     killChild()
     removeRecordQuietly()
     state = { status: 'idle' }
@@ -429,9 +429,9 @@ export function createBypassEmbedProcess(input: {
    * 「上一秒还在起、下一秒被自己杀掉」是 2026-12-16 那条死路的另一半：超时把调用方放回去之后，
    * 下一次 `start()` 若直接走 `beginStart`，`child !== null` 那道保险会把还在启动的合法子进程收掉。
    */
-  const waitForCurrentAttempt = (attempt: LiveAttempt): Promise<BypassEmbedState> => {
+  const waitForCurrentAttempt = (attempt: LiveAttempt): Promise<DshState> => {
     let timer: ReturnType<typeof setTimeout> | null = null
-    const deadline = new Promise<BypassEmbedState>((resolve) => {
+    const deadline = new Promise<DshState>((resolve) => {
       timer = setTimeout(() => resolve(state), config.startTimeoutMs)
       timer.unref?.()
     })

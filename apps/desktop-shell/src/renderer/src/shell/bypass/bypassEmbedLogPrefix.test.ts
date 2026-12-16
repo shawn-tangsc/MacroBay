@@ -4,7 +4,7 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { BYPASS_EMBED_LOG_PREFIX } from './bypassEmbedEvents'
+import { DSH_LOG_PREFIX } from './bypassEmbedEvents'
 import { describeLayoutChain } from './BypassEmbedSurface'
 
 /**
@@ -23,8 +23,8 @@ const read = (path: string): string => readFileSync(join(process.cwd(), path), '
 describe('诊断日志前缀：两边必须同一个值', () => {
   it('渲染层常量 == 主进程的转发前缀', () => {
     const main = read('platform/ai/agent/frameworks/dsh/dshMenu.ts')
-    const declared = /export const BYPASS_EMBED_PROBE_PREFIX = '([^']+)'/u.exec(main)?.[1]
-    expect(declared).toBe(BYPASS_EMBED_LOG_PREFIX)
+    const declared = /export const DSH_PROBE_PREFIX = '([^']+)'/u.exec(main)?.[1]
+    expect(declared).toBe(DSH_LOG_PREFIX)
   })
 })
 

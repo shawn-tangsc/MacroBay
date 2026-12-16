@@ -32,7 +32,7 @@
  */
 
 /** 聚焦模式样式：只藏侧栏；会话区在它自己的 flex 里会撑满，不额外设宽度。 */
-export const BYPASS_EMBED_FOCUS_CSS = `
+export const DSH_FOCUS_CSS = `
 .bt-side { display: none !important; }
 `.trim()
 
@@ -62,7 +62,7 @@ export function createFocusModeController(input: {
       const host = input.host()
       if (host === null) return 'failed: web-contents-unavailable'
       try {
-        cssKey = await host.insertCSS(BYPASS_EMBED_FOCUS_CSS)
+        cssKey = await host.insertCSS(DSH_FOCUS_CSS)
         return 'enabled'
       } catch (error) {
         cssKey = null

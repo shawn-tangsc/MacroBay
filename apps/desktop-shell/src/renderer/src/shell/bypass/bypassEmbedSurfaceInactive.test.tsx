@@ -5,8 +5,8 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { PageActivationProvider } from '@platform/ui/shell/PageActivationContext'
-import { BypassEmbedSurface } from './BypassEmbedSurface'
-import { claimBypassEmbedHost, resetBypassEmbedHostOwner } from './bypassEmbedOwnership'
+import { DshSurface } from './BypassEmbedSurface'
+import { claimDshHost, resetDshHostOwner } from './bypassEmbedOwnership'
 
 /**
  * **页签被隐藏时，宿主不做看不见的活**（2026-12-13，主窗渲染进程烧 CPU 那轮的口径）。
@@ -33,8 +33,8 @@ const bridge = {
 }
 
 beforeEach(() => {
-  resetBypassEmbedHostOwner()
-  claimBypassEmbedHost('tab')
+  resetDshHostOwner()
+  claimDshHost('tab')
   for (const fn of Object.values(bridge)) fn.mockClear()
   Object.assign(window, { platform: { bypassEmbed: bridge } })
   // happy-dom 没有 ResizeObserver：这一层不关心矩形，观察器用空壳顶掉。
@@ -57,7 +57,7 @@ afterEach(async () => {
 function renderSurface(active: boolean): React.ReactElement {
   return createElement(PageActivationProvider, {
     active,
-        children: createElement(BypassEmbedSurface, { language: 'zh-CN', owner: 'tab', hosting: true })
+        children: createElement(DshSurface, { language: 'zh-CN', owner: 'tab', hosting: true })
   })
 }
 

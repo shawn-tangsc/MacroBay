@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { IpcChannels } from '@platform/desktop/ipc/channels.ts'
-import { registerBypassEmbedIpc } from './registerDshIpc.ts'
-import type { BypassEmbedHost } from '@platform/desktop/main/window/embeddedHost'
+import { registerDshIpc } from './registerDshIpc.ts'
+import type { DshHost } from '@platform/desktop/main/window/embeddedHost'
 
 /**
  * 「页面被隐藏」这件事必须能从渲染层传到主进程。
@@ -20,10 +20,10 @@ function harness() {
     status: vi.fn(() => ({ status: 'ready' as const })),
     focus: vi.fn(async () => ({ status: 'enabled' as const })),
     dispose: vi.fn()
-  } satisfies BypassEmbedHost
+  } satisfies DshHost
   const handlers = new Map<string, (...args: unknown[]) => unknown>()
   const window = { getContentBounds: () => ({ x: 0, y: 0, width: 1200, height: 800 }), webContents: {} }
-  registerBypassEmbedIpc(
+  registerDshIpc(
     {
       handle: (channel: string, handler: (...args: unknown[]) => unknown) => {
         handlers.set(channel, handler)

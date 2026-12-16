@@ -4,8 +4,8 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { platformText } from '../../i18n/platformText'
-import { BypassEmbedDrawer, BYPASS_DRAWER_LAYOUT_FRAMES, BYPASS_DRAWER_TITLE_KEY } from './BypassEmbedDrawer'
-import { resetBypassEmbedHostOwner } from './bypassEmbedOwnership'
+import { DshDrawer, BYPASS_DRAWER_LAYOUT_FRAMES, BYPASS_DRAWER_TITLE_KEY } from './BypassEmbedDrawer'
+import { resetDshHostOwner } from './bypassEmbedOwnership'
 
 /**
  * 看板抽屉承载「AI（直连）」视图（2026-12-05）。
@@ -43,7 +43,7 @@ let clockStep = 400
 let clock = 0
 
 beforeEach(() => {
-  resetBypassEmbedHostOwner()
+  resetDshHostOwner()
   pushed.props.length = 0
   bridge.attach.mockClear()
   bridge.setBounds.mockClear()
@@ -76,7 +76,7 @@ async function mount(open: boolean, onClose: () => void = () => undefined): Prom
   document.body.append(container)
   root = createRoot(container)
   await act(async () => {
-    root?.render(createElement(BypassEmbedDrawer, { language: 'zh-CN', open, onClose }))
+    root?.render(createElement(DshDrawer, { language: 'zh-CN', open, onClose }))
   })
 }
 

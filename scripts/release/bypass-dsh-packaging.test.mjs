@@ -7,7 +7,7 @@ import {
   BUNDLED_DSH_ENTRY_RELATIVE,
   BYPASS_RESOURCES_DIR,
   bundledNodeRelative,
-  resolveBypassEmbedConfig
+  resolveDshConfig
 } from '@platform/ai/agent/frameworks/dsh/dshConfig'
 
 import { BYPASS_STAGE_DIR, DSH_STAGE_SUBDIR, NODE_STAGE_SUBDIR, dshEntryRelative, stagedNodeBinaryRelative } from './bypass-dsh-layout.mjs'
@@ -59,7 +59,7 @@ function jobBlock(name) {
 
 /** 打包后 `<resources>` 下的相对路径——**由运行时代码算出来**，不是这里另写一份。 */
 function packagedRelative(platform) {
-  const config = resolveBypassEmbedConfig({
+  const config = resolveDshConfig({
     userDataDir: '/tmp/bypass-packaging-check',
     isPackaged: true,
     resourcesPath: '/RES',

@@ -75,7 +75,7 @@ import { runProductBootstrap } from './productBootstrap'
 import { showBootFailurePage } from './bootFailureWindow'
 import { registerProductIpcEventSender } from '../ipc/productIpcEventBridge'
 import { createJobRunQueryService, createJobRunSqliteStore, createJobRuntime, createJobScheduleQueryService, scheduleJobRunRetention, type JobRuntime } from '../../jobs'
-import { configureBypassEmbedComposition, getBypassEmbedComposition } from './composition/bypassEmbed'
+import { configureDshComposition, getDshComposition } from './composition/bypassEmbed'
 import { registerNotificationIpcHandlers } from '../../notifications/ipc/notificationIpcHandlers'
 import { configureNotificationRuntime, getNotificationRuntime } from '../../notifications/ipc/registerNotificationIpc'
 import { createTaskFailureNotifier } from './taskFailureNotifications'
@@ -258,7 +258,7 @@ const runtimeDisposer = createRuntimeDisposer({
     () => discordRuntimeManager.dispose(),
     () => wechatRuntimeManager.dispose(),
     // 旁路子进程：退出必须收掉，否则应用关了它还占着一个端口。
-    async () => { getBypassEmbedComposition().dispose(); await (await import('./mcp/localMcpStartup')).disposeLocalMcp() },
+    async () => { getDshComposition().dispose(); await (await import('./mcp/localMcpStartup')).disposeLocalMcp() },
   ],
   fenceChannels: () => channelManagementRepository.fenceAllForQuit(new Date().toISOString()),
   stopJobs: () => getJobRuntimeForDisposal()?.stopAll(),
@@ -488,8 +488,8 @@ function registerIpcHandlers(
   registerWebIpc(ipcMain, { webSearch: webSearchIpcHandlers })
 
   registerNotificationIpcHandlers()
-  configureBypassEmbedComposition({ getMainWindow, userDataDir: app.getPath('userData'), isPackaged: app.isPackaged, resourcesPath: process.resourcesPath, getProviderState: providerStore.getState, revealApiKey: (providerId) => providerStore.revealApiKey(providerId), getThemeMode: async () => (await settingsStore.readStartup()).themeMode, onSettingsCommitted: settingsStore.onCommitted, getNetworkSettings: async () => (await settingsStore.readStartup()).network, getTimeZone: () => shellTimeZone.get(), syncAgentNames: async () => { syncChannelAgentNames({ database: agentDatabase, desired: productManifests.flatMap((manifest) => manifest.agents.map((agent) => ({ id: agent.id, name: agent.title }))), log: (event, fields) => appLog.log('info', event, fields) }) } })
-  getBypassEmbedComposition().register(ipcMain); void import('./mcp/localMcpStartup').then((m) => m.startLocalMcp(ipcMain, app.getPath('userData')))
+  configureDshComposition({ getMainWindow, userDataDir: app.getPath('userData'), isPackaged: app.isPackaged, resourcesPath: process.resourcesPath, getProviderState: providerStore.getState, revealApiKey: (providerId) => providerStore.revealApiKey(providerId), getThemeMode: async () => (await settingsStore.readStartup()).themeMode, onSettingsCommitted: settingsStore.onCommitted, getNetworkSettings: async () => (await settingsStore.readStartup()).network, getTimeZone: () => shellTimeZone.get(), syncAgentNames: async () => { syncChannelAgentNames({ database: agentDatabase, desired: productManifests.flatMap((manifest) => manifest.agents.map((agent) => ({ id: agent.id, name: agent.title }))), log: (event, fields) => appLog.log('info', event, fields) }) } })
+  getDshComposition().register(ipcMain); void import('./mcp/localMcpStartup').then((m) => m.startLocalMcp(ipcMain, app.getPath('userData')))
   registerEventBusIpcHandlers()
   registerJobIpcHandlers(ipcMain, jobRunQueryService, jobScheduleQueryService)
 

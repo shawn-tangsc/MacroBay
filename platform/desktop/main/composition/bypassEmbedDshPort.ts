@@ -45,7 +45,7 @@ export function createSessionAuthCookieReader(
   }
 }
 
-export function createBypassEmbedDshEndpoint(input: Readonly<{
+export function createDshEndpoint(input: Readonly<{
   ensureProcess: () => Promise<DshEnsureOutcome>
   onFirstReady: () => void
 }>): () => Promise<DshEnsureOutcome> {
@@ -56,7 +56,7 @@ export function createBypassEmbedDshEndpoint(input: Readonly<{
   }
 }
 
-export function createBypassEmbedDshPort(input: Readonly<{
+export function createDshPort(input: Readonly<{
   /** 取地址的三态：`not-ready` 与 `unavailable` 在传输层分开处理，不许压成一个布尔。 */
   resolveEndpoint: () => Promise<DshEnsureOutcome>
   fetchImpl: typeof fetch
@@ -119,7 +119,7 @@ export function createDshStarter(input: Readonly<{
 }
 
 /** 登记平台访问口：日报、分析作者、自检都从这里取「现在能不能用 DSH」，不 import 装配文件。 */
-export function registerBypassEmbedDshAccess(input: Readonly<{
+export function registerDshAccess(input: Readonly<{
   start: () => Promise<DshProcessState>
   dshHome: string
   fetchImpl: typeof fetch

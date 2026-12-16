@@ -38,7 +38,7 @@
  * `[bypass-embed] builtin-delete-*` 的日志。
  */
 
-import { BYPASS_EMBED_PROBE_PREFIX } from './dshMenu.ts'
+import { DSH_PROBE_PREFIX } from './dshMenu.ts'
 import { BYPASS_PRESETS } from './dshPresets.ts'
 import { CHIEF_NAME, CHANNEL_BOT_NAME } from './dshDsBotRoster.ts'
 
@@ -134,7 +134,7 @@ export const BUILTIN_DELETE_SELECTORS = {
  * `.bt-danger`，而分组菜单的 aria-label 与角色菜单同形、分组名又恰好等于角色名，
  * 于是「解散分组」被一起藏掉。CSS 读不到文本，判不了「删除」与「解散分组」。
  */
-export const BYPASS_EMBED_BUILTIN_DELETE_CSS = ''
+export const DSH_BUILTIN_DELETE_CSS = ''
 
 /**
  * ② 设置页那一路：读 `.bt-bs-name` 的文本，命中名单才藏删除行。
@@ -149,7 +149,7 @@ export function buildBuiltInDeleteGuardJs(): string {
   return `(() => {
   if (window.__bypassBuiltInGuard === true) return;
   window.__bypassBuiltInGuard = true;
-  const prefix = ${JSON.stringify(BYPASS_EMBED_PROBE_PREFIX)};
+  const prefix = ${JSON.stringify(DSH_PROBE_PREFIX)};
   const names = ${JSON.stringify(BUILT_IN_BOT_NAMES)};
   const groups = ${JSON.stringify(BUILTIN_GROUP_NAMES)};
   const selectors = ${JSON.stringify(BUILTIN_DELETE_SELECTORS)};
@@ -213,4 +213,4 @@ export function buildBuiltInDeleteGuardJs(): string {
 }
 
 /** 宿主直接执行的那份。 */
-export const BYPASS_EMBED_BUILTIN_DELETE_GUARD_JS = buildBuiltInDeleteGuardJs()
+export const DSH_BUILTIN_DELETE_GUARD_JS = buildBuiltInDeleteGuardJs()

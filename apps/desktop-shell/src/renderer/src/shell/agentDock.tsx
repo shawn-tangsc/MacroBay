@@ -6,8 +6,8 @@ import chiefAvatarUrl from '@avatars/chief-avatar.jpg?url'
 import { AgentDockHost, AGENT_DOCK_GLOBAL_PRODUCT_ID, registerAgentDockContent } from '@platform/ui/components/agent-dock'
 
 import {
-  isBypassEmbedDrawerRequested,
-  subscribeBypassEmbedHostOwner
+  isDshDrawerRequested,
+  subscribeDshHostOwner
 } from './bypass/bypassEmbedOwnership'
 import { createNotificationCenterSource } from './notifications/notificationCenterSource'
 import { BYPASS_DRAWER_EVENT } from './bypass/bypassEmbedEvents'
@@ -55,7 +55,7 @@ function useNarrowViewport(): boolean {
  * `requestBypassEmbedDrawer(open)` 登记，关闭键 / 遮罩 / Esc / 组件卸载都会撤销。所以订阅它。
  */
 function useBypassDrawerOpen(): boolean {
-  return useSyncExternalStore(subscribeBypassEmbedHostOwner, isBypassEmbedDrawerRequested)
+  return useSyncExternalStore(subscribeDshHostOwner, isDshDrawerRequested)
 }
 
 /**

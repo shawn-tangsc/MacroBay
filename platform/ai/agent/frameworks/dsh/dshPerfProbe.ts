@@ -18,7 +18,7 @@
  */
 
 /** 页面侧打的每一行都以它开头；主进程按前缀识别，不看自然语言。 */
-export const BYPASS_EMBED_PERF_PROBE_PREFIX = '[perf-probe]'
+export const DSH_PERF_PROBE_PREFIX = '[perf-probe]'
 
 /**
  * 开关三档：env=0 强关、env=1 强开（打包版排障时用）、否则开发期开、打包版关。
@@ -49,7 +49,7 @@ export function perfProbeEnabled(
  *   才会每帧重绘（本仓那次 SMIL 事故就是这么烧起来的）；
  * - `dom`：节点数（长会话会一直涨）。
  */
-export const BYPASS_EMBED_PERF_PROBE_JS = `(() => {
+export const DSH_PERF_PROBE_JS = `(() => {
   if (window.__macrobayPerfProbe === true) return
   window.__macrobayPerfProbe = true
   const state = { frames: 0, pageRaf: 0, timer: 0, mut: 0, long: 0, ltMax: 0 }
@@ -102,7 +102,7 @@ export const BYPASS_EMBED_PERF_PROBE_JS = `(() => {
           if (animName === '-' && entry.animationName !== undefined) animName = entry.animationName
         }
       } catch (error) {}
-      const report = ${JSON.stringify(BYPASS_EMBED_PERF_PROBE_PREFIX)}
+      const report = ${JSON.stringify(DSH_PERF_PROBE_PREFIX)}
         + ' frames=' + state.frames
         + ' pageRaf=' + state.pageRaf
         + ' timer=' + state.timer

@@ -21,27 +21,27 @@
  * 不写日志、不落盘、不进任何返回值；失败时把当时看到的供应商清单交回去（不含 key 与 preview）。
  */
 
-export type BypassEmbedProviderSummary = {
+export type DshProviderSummary = {
   id: string
   enabled: boolean
   apiKeyAvailability?: 'unverified' | 'available' | 'unavailable' | undefined
 }
 
 /** 失败时交给调用方记日志的现场（不含任何密钥材料）。 */
-export type BypassEmbedCredentialSnapshot = {
+export type DshCredentialSnapshot = {
   kind: 'no-provider' | 'disabled' | 'key-unreadable' | 'state-error'
   providers: Array<{ id: string; enabled: boolean; availability: string }>
   /** vault 读失败时的原始信息（可能含路径/原因，但不含密钥材料）。 */
   detail?: string
 }
 
-export type BypassEmbedCredentialResult =
+export type DshCredentialResult =
   | { ok: true; env: Readonly<Record<string, string>> }
-  | { ok: false; snapshot: BypassEmbedCredentialSnapshot }
+  | { ok: false; snapshot: DshCredentialSnapshot }
 
-export type BypassEmbedCredentialSource = {
+export type DshCredentialSource = {
   /** 解析要注入的环境变量；失败给出**现场**（调用方据此留具名日志）。 */
-  resolve: () => Promise<BypassEmbedCredentialResult>
+  resolve: () => Promise<DshCredentialResult>
 }
 
 /** DSH 认的那一个变量名（模型与联网搜索共用同一把 key）。 */
@@ -54,20 +54,20 @@ export function isDeepSeekProviderId(providerId: string): boolean {
   return providerId === DEEPSEEK_PROVIDER_ID
 }
 
-const toSnapshotProviders = (providers: readonly BypassEmbedProviderSummary[]) =>
+const toSnapshotProviders = (providers: readonly DshProviderSummary[]) =>
   providers.map((provider) => ({
     id: provider.id,
     enabled: provider.enabled,
     availability: provider.apiKeyAvailability ?? 'absent'
   }))
 
-export function createBypassEmbedCredentialSource(input: {
-  getProviderState: () => Promise<{ providers: readonly BypassEmbedProviderSummary[] }>
+export function createDshCredentialSource(input: {
+  getProviderState: () => Promise<{ providers: readonly DshProviderSummary[] }>
   revealApiKey: (providerId: string) => Promise<string | null>
-}): BypassEmbedCredentialSource {
+}): DshCredentialSource {
   return {
     async resolve() {
-      let providers: readonly BypassEmbedProviderSummary[]
+      let providers: readonly DshProviderSummary[]
       try {
         providers = (await input.getProviderState()).providers
       } catch (error) {

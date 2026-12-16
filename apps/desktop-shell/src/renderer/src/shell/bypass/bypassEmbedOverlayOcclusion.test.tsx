@@ -5,8 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { PageActivationProvider } from '@platform/ui/shell/PageActivationContext'
 import { registerOverlayOcclusion, resetOverlayOcclusionForTests } from '@platform/ui/shell/overlayOcclusion'
-import { BypassEmbedSurface } from './BypassEmbedSurface'
-import { claimBypassEmbedHost, resetBypassEmbedHostOwner } from './bypassEmbedOwnership'
+import { DshSurface } from './BypassEmbedSurface'
+import { claimDshHost, resetDshHostOwner } from './bypassEmbedOwnership'
 
 /**
  * **浮层压在 AI 页上时，原生视图必须让开**（2026-12-14 用户真机：通知面板只露顶上一条，
@@ -35,9 +35,9 @@ const bridge = {
 const isZero = (rect: Rect): boolean => rect.width === 0 && rect.height === 0
 
 beforeEach(() => {
-  resetBypassEmbedHostOwner()
+  resetDshHostOwner()
   resetOverlayOcclusionForTests()
-  claimBypassEmbedHost('tab')
+  claimDshHost('tab')
   for (const fn of Object.values(bridge)) fn.mockClear()
   Object.assign(window, { platform: { bypassEmbed: bridge } })
   vi.stubGlobal('ResizeObserver', class { observe(): void {} disconnect(): void {} })
@@ -67,7 +67,7 @@ async function mountAndReport(): Promise<void> {
     root?.render(
       createElement(PageActivationProvider, {
         active: true,
-        children: createElement(BypassEmbedSurface, { language: 'zh-CN', owner: 'tab', hosting: true })
+        children: createElement(DshSurface, { language: 'zh-CN', owner: 'tab', hosting: true })
       })
     )
   })

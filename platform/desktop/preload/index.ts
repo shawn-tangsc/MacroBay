@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 
 import { IpcChannels } from '../ipc/channels'
-import { createBypassEmbedNamespace } from './namespaces/bypassEmbed'
+import { createDshNamespace } from './namespaces/bypassEmbed'
 import { createBypassRolesNamespace } from './namespaces/bypassRoles'
 import { createLocalMcpNamespace } from './namespaces/localMcp'
 import { createNotificationsNamespace } from './namespaces/notifications'
@@ -268,7 +268,7 @@ const api = {
   },
   notifications: createNotificationsNamespace(ipcRenderer),
   /** 旁路（AI 直连页）：五条，只服务那一页；不 attach 就不起进程。 */
-  bypassEmbed: createBypassEmbedNamespace(ipcRenderer),
+  bypassEmbed: createDshNamespace(ipcRenderer),
   /** 花名册角色（设置 › AI 角色）：四条，只服务那一屏。 */
   bypassRoles: createBypassRolesNamespace(ipcRenderer),
   localMcp: createLocalMcpNamespace(ipcRenderer),

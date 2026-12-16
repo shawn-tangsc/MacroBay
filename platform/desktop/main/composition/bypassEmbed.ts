@@ -4,22 +4,22 @@ import type { BrowserWindow, IpcMain } from 'electron'
 
 import { nativeTheme, session } from 'electron'
 
-import { clearLoopbackCookies, createBypassEmbedHost } from '../window/embeddedHost'
-import { createBypassEmbedThemeSync, type BypassEmbedThemeMode } from '@platform/ai/agent/frameworks/dsh/dshAppearance'
-import { createBypassEmbedProcess } from '@platform/ai/agent/frameworks/dsh/dshProcess'
+import { clearLoopbackCookies, createDshHost } from '../window/embeddedHost'
+import { createDshThemeSync, type DshThemeMode } from '@platform/ai/agent/frameworks/dsh/dshAppearance'
+import { createDshProcess } from '@platform/ai/agent/frameworks/dsh/dshProcess'
 import { createHostSync } from '@platform/ai/agent/frameworks/dsh/dshHostSync'
 import { createPresetSync, readSharedWritingBlock, startupPresetSync } from '@platform/ai/agent/frameworks/dsh/dshPresetSync'
 import { ensureAgentPresets } from '@platform/ai/agent/frameworks/dsh/dshPresets'
 import { startHostAfterPresetSync } from './bypassEmbedStartupStart'
 import type { PresetWriteResult } from '@platform/ai/agent/frameworks/dsh/dshPresets'
-import { resolveBypassEmbedConfig } from '@platform/ai/agent/frameworks/dsh/dshConfig'
+import { resolveDshConfig } from '@platform/ai/agent/frameworks/dsh/dshConfig'
 import { getPlatformLog } from './platformCore'
 import { productSkillsRootOf } from '@platform/ai/agent/frameworks/dsh/dshProductSkills'
 import { getPlatformFetch } from '../../../network/platformFetch'
 import { dshProcessAccess } from '@platform/ai/agent/frameworks/dsh/dshProcessAccess'
-import { registerBypassEmbedIpc } from '@platform/ai/agent/frameworks/dsh/registerDshIpc'
+import { registerDshIpc } from '@platform/ai/agent/frameworks/dsh/registerDshIpc'
 import { bootstrapGroupTaskRooms } from '@platform/ai/agent/frameworks/dsh/dshHostRoomBootstrap'
-import { createBypassEmbedCredentialSource, type BypassEmbedProviderSummary } from '@platform/ai/agent/frameworks/dsh/dshCredential'
+import { createDshCredentialSource, type DshProviderSummary } from '@platform/ai/agent/frameworks/dsh/dshCredential'
 import { resolveActiveProxy } from '../../../network/activeProxyState'
 import { installChannelAnswerSource } from '@platform/channels/channelAnswerSource'
 import { dsBotPresetEnabled } from '@platform/ai/agent/frameworks/dsh/dshDsBot'
@@ -40,11 +40,11 @@ import { createDshPortSelfCheck } from '@platform/ai/agent/frameworks/dsh/dshPor
 import { runDailySelfCheck } from '@platform/ai/agent/frameworks/dsh/dshSelfCheckBot'
 import { createDshEnsureRunning, type DshEnsureOutcome, type DshProcessState } from '@platform/ai/agent/frameworks/dsh/dshEnsureRunning'
 import type { DshInvocationPort } from '@platform/ai/agent/frameworks/dsh/dshInvocationPort'
-import { createBypassEmbedDshEndpoint, createBypassEmbedDshPort, createDshStarter, createLoopbackCookieSweepOnce, createSessionAuthCookieReader, registerBypassEmbedDshAccess } from './bypassEmbedDshPort'
+import { createDshEndpoint, createDshPort, createDshStarter, createLoopbackCookieSweepOnce, createSessionAuthCookieReader, registerDshAccess } from './bypassEmbedDshPort'
 import { startIntelligenceMcpServer, stopIntelligenceMcpServer } from '../mcp/intelligenceMcpServer'
 import { resolveProductMcpTools } from '../mcp/productMcpTools'
 import { selectBypassOrphans, type BypassProcessSnapshot } from '@platform/ai/agent/frameworks/dsh/dshWorkspace'
-import { startBypassEmbedHostAfterFirstFrame } from './bypassEmbedStartupStart'
+import { startDshHostAfterFirstFrame } from './bypassEmbedStartupStart'
 import { chiefAvatarOf } from '@platform/ai/agent/frameworks/dsh/dshChiefAvatar'
 import { perfProbeEnabled } from '@platform/ai/agent/frameworks/dsh/dshPerfProbe'
 import { join } from 'node:path'
@@ -59,7 +59,7 @@ import { join } from 'node:path'
  * 那些都发生在用户第一次点菜单、渲染层调 `attach` 之后。
  */
 
-export type BypassEmbedComposition = {
+export type DshComposition = {
   register: (ipcMain: Pick<IpcMain, 'handle' | 'on'>) => void
   /** 退出路径：摘视图、杀子进程。不写日志、不落盘。 */
   dispose: () => void
@@ -81,39 +81,39 @@ export type BypassEmbedComposition = {
   syncModelCredential: () => void
 }
 
-export function createBypassEmbedComposition(input: {
+export function createDshComposition(input: {
   getMainWindow: () => BrowserWindow | null
   userDataDir: string
   isPackaged: boolean
   resourcesPath: string
   env?: Readonly<Record<string, string | undefined>>
   /** 观潮自己的模型设置：旁路的 key 只从这里取（不读别处、不落盘）。 */
-  getProviderState: () => Promise<{ providers: readonly BypassEmbedProviderSummary[] }>
+  getProviderState: () => Promise<{ providers: readonly DshProviderSummary[] }>
   revealApiKey: (providerId: string) => Promise<string | null>
   /** 观潮当前的 themeMode：旁路页靠把 `prefers-color-scheme` 对齐它来跟随深浅色。 */
-  getThemeMode: () => Promise<BypassEmbedThemeMode>
+  getThemeMode: () => Promise<DshThemeMode>
   /** 设置提交后的回调：用户在观潮里切深浅色要**实时**传到旁路那一层。 */
   onSettingsCommitted: (listener: () => void) => void
   /** 观潮的网络设置（代理三档与绕过规则）：只读，传给子进程当环境变量。 */
   getNetworkSettings: () => Promise<{ proxyBypassRules: string }>
   /** 起子进程**之前**按角色表对齐 bot 名册（2026-12-14：改名没同步，宿主按旧名判成员）；异步也要等。 */
   syncAgentNames?: () => Promise<void>
-}): BypassEmbedComposition {
-  const config = resolveBypassEmbedConfig({
+}): DshComposition {
+  const config = resolveDshConfig({
     userDataDir: input.userDataDir,
     isPackaged: input.isPackaged,
     resourcesPath: input.resourcesPath,
     ...((input as { env?: Readonly<Record<string, string | undefined>> }).env === undefined ? {} : { env: (input as { env?: Readonly<Record<string, string | undefined>> }).env })
   })
 
-  const themeSync = createBypassEmbedThemeSync({
+  const themeSync = createDshThemeSync({
     getThemeMode: () => input.getThemeMode(),
     setThemeSource: (source) => {
       nativeTheme.themeSource = source
     }
   })
 
-  const credential = createBypassEmbedCredentialSource({
+  const credential = createDshCredentialSource({
     getProviderState: input.getProviderState,
     revealApiKey: input.revealApiKey
   })
@@ -141,7 +141,7 @@ export function createBypassEmbedComposition(input: {
     onRestart: (kind) => getPlatformLog().log('info', `bypass-embed.${kind}-changed`, { restart: true })
   })
 
-  const process = createBypassEmbedProcess({
+  const process = createDshProcess({
     config,
     resolveCredential: () => hostSync.credentialAtSpawn(),
     resolveProxy: () => hostSync.proxyAtSpawn(),
@@ -265,10 +265,10 @@ export function createBypassEmbedComposition(input: {
   }
 
   // 把「起 DSH + 拿地址」登记到平台访问口：日报与分析作者都从这里取，谁也不用 import 这个文件。
-  registerBypassEmbedDshAccess({ start: startProcess, dshHome, fetchImpl: getPlatformFetch() })
+  registerDshAccess({ start: startProcess, dshHome, fetchImpl: getPlatformFetch() })
 
   // 接线在 `bypassEmbedDshPort` 一处（含两条诊断：发送前一行、开新 part 一行）。
-  const dshPort = (): DshInvocationPort => createBypassEmbedDshPort({
+  const dshPort = (): DshInvocationPort => createDshPort({
     resolveEndpoint: ensureDshRunning,
     fetchImpl: getPlatformFetch(),
     readAuthCookie: createSessionAuthCookieReader(session.defaultSession),
@@ -296,7 +296,7 @@ export function createBypassEmbedComposition(input: {
   }
 
   // 取地址（三态）+ 首次 ready 点火：实现搬进 bypassEmbedDshPort，这里只接两个口。
-  const ensureDshRunning = createBypassEmbedDshEndpoint({ ensureProcess: ensureRunning, onFirstReady: triggerSelfCheck })
+  const ensureDshRunning = createDshEndpoint({ ensureProcess: ensureRunning, onFirstReady: triggerSelfCheck })
 
       // 频道 → 旁路 bot 的应答端口：ensureChild 复用同一个 process.start()（单飞）。
   // 安全闸默认关闭：受限工具集未实现（DSH 侧按会话给工具集未落），isRestrictedToolsEnforced 恒 false → 端口以 tools-unrestricted 拒绝。
@@ -317,14 +317,14 @@ export function createBypassEmbedComposition(input: {
     restrictedTools: 'accepted-without-restriction'
   })
 
-  let host: ReturnType<typeof createBypassEmbedHost> | null = null
-  const hostFor = (): ReturnType<typeof createBypassEmbedHost> | null => {
+  let host: ReturnType<typeof createDshHost> | null = null
+  const hostFor = (): ReturnType<typeof createDshHost> | null => {
     if (host !== null) return host
     const window = input.getMainWindow()
     if (window === null) return null
     // 宿主必须带 log：2026-12-07 白屏排障时 `bypass-embed.load` 一行都没有，
     // 不是「没加载」，是**这里根本没把 log 接给宿主**——白屏又变成没证据。
-    host = createBypassEmbedHost({
+    host = createDshHost({
       window,
       process,
       log: (event, fields) => getPlatformLog().log('info', `bypass-embed.${event}`, { ...(fields ?? {}) }),
@@ -369,7 +369,7 @@ export function createBypassEmbedComposition(input: {
       })
       // 群任务运行时的共享 bootstrap（2026-12-13 从自测 runner 抽出：它属于群任务，不属于自测）
       bootstrapGroupTaskRooms({ ensureRunning, fetchImpl: getPlatformFetch() })
-      registerBypassEmbedIpc(ipcMain, { getMainWindow: input.getMainWindow, getHost: hostFor })
+      registerDshIpc(ipcMain, { getMainWindow: input.getMainWindow, getHost: hostFor })
       registerBypassRosterIpc(ipcMain, createBypassRosterIpcApi({
         dshHome,
         root: config.root,
@@ -398,14 +398,14 @@ function execFileSyncText(file: string, args: readonly string[]): string | null 
   }
 }
 
-type BypassEmbedCompositionDeps = {
+type DshCompositionDeps = {
   getMainWindow: () => BrowserWindow | null
   userDataDir: string
   isPackaged: boolean
   resourcesPath: string
-  getProviderState: () => Promise<{ providers: readonly BypassEmbedProviderSummary[] }>
+  getProviderState: () => Promise<{ providers: readonly DshProviderSummary[] }>
   revealApiKey: (providerId: string) => Promise<string | null>
-  getThemeMode: () => Promise<BypassEmbedThemeMode>
+  getThemeMode: () => Promise<DshThemeMode>
   onSettingsCommitted: (listener: () => void) => void
   getNetworkSettings: () => Promise<{ proxyBypassRules: string }>
   /** 读者设置时区（改名标签用它，与界面同一口径）。 */
@@ -414,8 +414,8 @@ type BypassEmbedCompositionDeps = {
   syncAgentNames?: () => Promise<void>
 }
 
-let compositionInstance: BypassEmbedComposition | null = null
-let compositionDeps: BypassEmbedCompositionDeps | null = null
+let compositionInstance: DshComposition | null = null
+let compositionDeps: DshCompositionDeps | null = null
 
 /**
  * 单例的装配口：`app.ts` 只调一次 configure，之后 register / dispose 都从这里取。
@@ -424,15 +424,15 @@ let compositionDeps: BypassEmbedCompositionDeps | null = null
  * 调用方在 app ready 之后传进来；而 `app.ts` 又受体积门禁约束，装配细节不该堆在入口文件里。
  */
 
-export function configureBypassEmbedComposition(deps: BypassEmbedCompositionDeps): void {
+export function configureDshComposition(deps: DshCompositionDeps): void {
   compositionDeps = deps
   // 启动即写（幂等）：用户不打开嵌入页也要更新人设与技能目录（用户 2026-12-09）。
-  syncBypassEmbedPresetsOnStartup()
+  syncDshPresetsOnStartup()
   // 启动即拉起宿主（幂等）：子进程掉了不该等用户来点。**但不抢首帧**：2026-12-13 量测里
   // 「起子进程 → MCP 握手完成」15.47 秒整段压在 window-created→renderer-loaded(29.56s) 中间，
   // 而首帧之前没有任何东西需要它。等首帧 + 2 秒再起，超时也照起（细节与判据见那个文件）。
-  startBypassEmbedHostAfterFirstFrame({
-    start: () => { getBypassEmbedComposition().startHost() },
+  startDshHostAfterFirstFrame({
+    start: () => { getDshComposition().startHost() },
     getMainWindow: deps.getMainWindow,
     log: (event, fields) => { getPlatformLog().log(event === 'start-deferred-failed' ? 'warn' : 'info', `bypass-embed.${event}`, fields ?? {}) }
   })
@@ -442,16 +442,16 @@ export function configureBypassEmbedComposition(deps: BypassEmbedCompositionDeps
  * 应用启动就写一次预置，**不等用户打开嵌入页**。没在跑只写盘；已经跑着就交给
  * composition 的 `syncPresets()` 判断要不要重启（判定都住在 presetSync 模块里）。
  */
-export function syncBypassEmbedPresetsOnStartup(): void {
+export function syncDshPresetsOnStartup(): void {
   if (compositionDeps === null) return
   if (compositionInstance !== null) { compositionInstance.syncPresets(); return }
   startupPresetSync(compositionDeps)
 }
 
-export function getBypassEmbedComposition(): BypassEmbedComposition {
+export function getDshComposition(): DshComposition {
   if (compositionInstance !== null) return compositionInstance
   if (compositionDeps === null) throw new Error('bypass-embed-composition-not-configured')
-  compositionInstance = createBypassEmbedComposition(compositionDeps)
+  compositionInstance = createDshComposition(compositionDeps)
   return compositionInstance
 }
 

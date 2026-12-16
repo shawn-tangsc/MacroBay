@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 
 import type { ReactElement } from 'react'
 
-import { BypassEmbedDrawer } from './BypassEmbedDrawer'
+import { DshDrawer } from './BypassEmbedDrawer'
 import { BYPASS_DRAWER_EVENT } from './bypassEmbedEvents'
 
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
@@ -40,5 +40,5 @@ export function BypassDrawerHost({ language }: Readonly<{ language: AppLanguage 
     window.dispatchEvent(new CustomEvent(BYPASS_DRAWER_EVENT, { detail: { open: false } }))
   }, [])
 
-  return <BypassEmbedDrawer language={language} open={open} onClose={close} />
+  return <DshDrawer language={language} open={open} onClose={close} />
 }

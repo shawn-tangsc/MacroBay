@@ -2,8 +2,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
-  BUILT_IN_BOT_NAMES, BUILTIN_DELETE_SELECTORS, BUILTIN_GROUP_NAMES, BYPASS_EMBED_BUILTIN_DELETE_CSS,
-  BYPASS_EMBED_BUILTIN_DELETE_GUARD_JS, buildBuiltInDeleteGuardJs, isBuiltInBotName,
+  BUILT_IN_BOT_NAMES, BUILTIN_DELETE_SELECTORS, BUILTIN_GROUP_NAMES, DSH_BUILTIN_DELETE_CSS,
+  DSH_BUILTIN_DELETE_GUARD_JS, buildBuiltInDeleteGuardJs, isBuiltInBotName,
   menuBelongsToBuiltInBot, shouldHideMenuDangerItem
 } from './dshBuiltInBots.ts'
 import { BYPASS_PRESETS } from './dshPresets.ts'
@@ -21,7 +21,7 @@ import { BYPASS_PRESETS } from './dshPresets.ts'
 function runGuard(): void {
   document.head.innerHTML = ''
   delete (window as unknown as { [key: string]: unknown }).__bypassBuiltInGuard
-  new Function(BYPASS_EMBED_BUILTIN_DELETE_GUARD_JS)()
+  new Function(DSH_BUILTIN_DELETE_GUARD_JS)()
 }
 
 const settingsPage = (name: string): void => {
@@ -98,8 +98,8 @@ describe('右键菜单：按菜单项文本判，角色删除与分组解散分�
 
   it('认不出动作 → 不藏（fail-open）；CSS 不再按 aria-label 前缀藏', () => {
     expect(item('子鼠 · 行情观察台 的操作', '置顶')).toBe(false)
-    expect(BYPASS_EMBED_BUILTIN_DELETE_CSS).toBe('')
-    expect(BYPASS_EMBED_BUILTIN_DELETE_GUARD_JS).toContain('isDissolve')
+    expect(DSH_BUILTIN_DELETE_CSS).toBe('')
+    expect(DSH_BUILTIN_DELETE_GUARD_JS).toContain('isDissolve')
   })
 })
 
@@ -141,8 +141,8 @@ describe('设置页：读名字再决定，认不出就放', () => {
   })
 
   it('探针带前缀与幂等标记（宿主只转发带前缀的那条）', () => {
-    expect(BYPASS_EMBED_BUILTIN_DELETE_GUARD_JS).toContain('[bypass-embed]')
-    expect(BYPASS_EMBED_BUILTIN_DELETE_GUARD_JS).toContain('__bypassBuiltInGuard')
+    expect(DSH_BUILTIN_DELETE_GUARD_JS).toContain('[bypass-embed]')
+    expect(DSH_BUILTIN_DELETE_GUARD_JS).toContain('__bypassBuiltInGuard')
     expect(buildBuiltInDeleteGuardJs()).toContain(JSON.stringify(BUILT_IN_BOT_NAMES))
     expect(buildBuiltInDeleteGuardJs()).toContain(JSON.stringify(BUILTIN_DELETE_SELECTORS))
   })
@@ -160,7 +160,7 @@ describe('守卫不许假绿', () => {
 
   /** 这条防「兜底兜过头」：真有一条规则不分名字地藏 bt-danger，用户 bot 就删不掉了。 */
   it('CSS 里不许出现不带名字的宽泛规则', () => {
-    const lines = BYPASS_EMBED_BUILTIN_DELETE_CSS.split('\n').filter((line) => line.trim() !== '')
+    const lines = DSH_BUILTIN_DELETE_CSS.split('\n').filter((line) => line.trim() !== '')
     for (const line of lines) expect(line).toContain('[aria-label^=')
   })
 

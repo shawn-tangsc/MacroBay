@@ -1,4 +1,4 @@
-import { getBypassEmbedComposition } from '@platform/desktop/main/composition/bypassEmbed'
+import { getDshComposition } from '@platform/desktop/main/composition/bypassEmbed'
 import type { DshInvocationPort } from '@platform/ai/agent/frameworks/dsh/dshInvocationPort'
 import { resolveDshBriefRuntime } from '@platform/ai/agent/frameworks/dsh/dshProcessAccess'
 
@@ -9,7 +9,7 @@ import { resolveDshBriefRuntime } from '@platform/ai/agent/frameworks/dsh/dshPro
  * 拿不到再退回平台自己的访问口。两条都没有 → undefined，调用方落具名失败，**不退回本地 agent**。
  */
 export async function resolveDshRuntimeForRole(roleKey: string): Promise<Readonly<{ port: DshInvocationPort; botId: string }> | undefined> {
-  const composed = getBypassEmbedComposition()?.resolveDshRuntime
+  const composed = getDshComposition()?.resolveDshRuntime
   if (composed !== undefined) return (await composed(roleKey).catch(() => undefined)) as never
   return (await resolveDshBriefRuntime({ botRoleKey: roleKey }).catch(() => undefined)) as never
 }

@@ -1,14 +1,14 @@
 import { WebContentsView } from 'electron'
 import type { BrowserWindow } from 'electron'
 
-import { BYPASS_EMBED_BRAND_CSS, BYPASS_EMBED_CALM_CSS } from '@platform/ai/agent/frameworks/dsh/dshAppearance'
-import { BYPASS_EMBED_MENU_CSS, BYPASS_EMBED_MENU_PROBE_JS, BYPASS_EMBED_PROBE_PREFIX } from '@platform/ai/agent/frameworks/dsh/dshMenu'
-import { BYPASS_EMBED_TEAM_CSS, BYPASS_EMBED_TEAM_PROBE_JS } from '@platform/ai/agent/frameworks/dsh/dshTeamShell'
+import { DSH_BRAND_CSS, DSH_CALM_CSS } from '@platform/ai/agent/frameworks/dsh/dshAppearance'
+import { DSH_MENU_CSS, DSH_MENU_PROBE_JS, DSH_PROBE_PREFIX } from '@platform/ai/agent/frameworks/dsh/dshMenu'
+import { DSH_TEAM_CSS, DSH_TEAM_PROBE_JS } from '@platform/ai/agent/frameworks/dsh/dshTeamShell'
 import { createFocusModeController, type FocusModeController } from '@platform/ai/agent/frameworks/dsh/dshFocusMode'
-import { BYPASS_EMBED_BUILTIN_DELETE_CSS, BYPASS_EMBED_BUILTIN_DELETE_GUARD_JS } from '@platform/ai/agent/frameworks/dsh/dshBuiltInBots'
-import { BYPASS_EMBED_PERF_PROBE_JS, BYPASS_EMBED_PERF_PROBE_PREFIX } from '@platform/ai/agent/frameworks/dsh/dshPerfProbe'
+import { DSH_BUILTIN_DELETE_CSS, DSH_BUILTIN_DELETE_GUARD_JS } from '@platform/ai/agent/frameworks/dsh/dshBuiltInBots'
+import { DSH_PERF_PROBE_JS, DSH_PERF_PROBE_PREFIX } from '@platform/ai/agent/frameworks/dsh/dshPerfProbe'
 
-import type { BypassEmbedProcess, BypassEmbedState } from '@platform/ai/agent/frameworks/dsh/dshProcess'
+import type { DshProcess, DshState } from '@platform/ai/agent/frameworks/dsh/dshProcess'
 
 /**
  * Owner: platform/desktop/main/bypassEmbed。
@@ -21,29 +21,29 @@ import type { BypassEmbedProcess, BypassEmbedState } from '@platform/ai/agent/fr
  * （它那边可能还有会话在跑），收进程只在应用退出时。
  */
 
-export type BypassEmbedRect = { x: number; y: number; width: number; height: number }
+export type DshRect = { x: number; y: number; width: number; height: number }
 
 /** 给渲染层的状态：**不带 url**（url 里有一次性 token，只留在主进程内存里）。 */
-export type BypassEmbedStatus = { status: 'idle' | 'starting' | 'ready' | 'failed'; reason?: string }
+export type DshStatus = { status: 'idle' | 'starting' | 'ready' | 'failed'; reason?: string }
 
-export type BypassEmbedHost = {
+export type DshHost = {
   /** 聚焦模式：抽屉里只留会话；页签要完整界面时撤销。幂等。 */
   focus: (focused: boolean) => Promise<{ status: string }>
-  attach: (rect: BypassEmbedRect) => Promise<BypassEmbedStatus>
-  setBounds: (rect: BypassEmbedRect) => void
+  attach: (rect: DshRect) => Promise<DshStatus>
+  setBounds: (rect: DshRect) => void
   detach: () => void
-  retry: (rect: BypassEmbedRect) => Promise<BypassEmbedStatus>
-  status: () => BypassEmbedStatus
+  retry: (rect: DshRect) => Promise<DshStatus>
+  status: () => DshStatus
   dispose: () => void
 }
 
-export function toBypassEmbedStatus(state: BypassEmbedState): BypassEmbedStatus {
+export function toDshStatus(state: DshState): DshStatus {
   if (state.status === 'failed') return { status: 'failed', reason: state.reason }
   return { status: state.status }
 }
 
 /** 只接受有限数、且宽高为正；坏矩形直接丢弃而不是把 view 摆到负坐标。 */
-export function isUsableRect(rect: unknown): rect is BypassEmbedRect {
+export function isUsableRect(rect: unknown): rect is DshRect {
   if (typeof rect !== 'object' || rect === null) return false
   const candidate = rect as Record<string, unknown>
   const values = [candidate.x, candidate.y, candidate.width, candidate.height]
@@ -58,7 +58,7 @@ export function isUsableRect(rect: unknown): rect is BypassEmbedRect {
  * 的唯一信号。如果这里也按「宽高必须为正」判，主进程就永远收不到「收起视图」这件事，
  * 原生子视图会一直浮在最上面盖住别的页（2026-12-04 用户真机撞到的那个 bug）。
  */
-export function isUsableBoundsRect(rect: unknown): rect is BypassEmbedRect {
+export function isUsableBoundsRect(rect: unknown): rect is DshRect {
   if (typeof rect !== 'object' || rect === null) return false
   const candidate = rect as Record<string, unknown>
   const values = [candidate.x, candidate.y, candidate.width, candidate.height]
@@ -67,7 +67,7 @@ export function isUsableBoundsRect(rect: unknown): rect is BypassEmbedRect {
 }
 
 /** 视口是留给我们自己的：它超出的部分不该被画到页头或侧栏上。 */
-export function clampRectToWindow(rect: BypassEmbedRect, bounds: { width: number; height: number }): BypassEmbedRect {
+export function clampRectToWindow(rect: DshRect, bounds: { width: number; height: number }): DshRect {
   const x = Math.max(0, Math.min(rect.x, bounds.width))
   const y = Math.max(0, Math.min(rect.y, bounds.height))
   return {
@@ -113,7 +113,7 @@ export function sanitizeUrlForLog(url: string): string {
 }
 
 /** 内嵌视图的会话分区名（内存态；不带 `persist:` 前缀）。 */
-export const BYPASS_EMBED_PARTITION = 'bypass-embed'
+export const DSH_PARTITION = 'bypass-embed'
 
 /**
  * 只清回环地址那批 cookie：它们是**我们自己每次启动新发**的会话票据，删掉不影响任何站点登录态。
@@ -142,9 +142,9 @@ export async function clearLoopbackCookies(contents: { session: {
   return removed
 }
 
-export function createBypassEmbedHost(input: {
+export function createDshHost(input: {
   window: BrowserWindow
-  process: BypassEmbedProcess
+  process: DshProcess
   /** 具名日志出口（聚焦模式撤销失败要留痕）。 */
   log?: (event: string, fields?: Record<string, unknown>) => void
   /** 测试注入；生产用 `new WebContentsView(...)`。 */
@@ -164,7 +164,7 @@ export function createBypassEmbedHost(input: {
    * 宿主进程照常启动（启动与能不能打开这一页是两件事）。
    */
   modelReady?: () => Promise<boolean>
-}): BypassEmbedHost {
+}): DshHost {
   const createView = input.createView ?? (() =>
     new WebContentsView({
       webPreferences: {
@@ -173,7 +173,7 @@ export function createBypassEmbedHost(input: {
         // 每次重启都往 127.0.0.1 叠一枚会话 cookie，攒到 71 枚后 Cookie 头超 16KB，
         // DSH 直接回 431 (Request Header Fields Too Large)，视图里就是纯白。
         // 不带 `persist:` 前缀 = 内存态，应用退出即消失。
-        partition: BYPASS_EMBED_PARTITION,
+        partition: DSH_PARTITION,
         // 它是独立产品，不该拿到我们的 preload，也不需要 Node。
         sandbox: true,
         contextIsolation: true,
@@ -189,13 +189,13 @@ export function createBypassEmbedHost(input: {
    * 前者再来一个真矩形就该挂回去；后者迟到的 setBounds 不许把视图又挂回一个已经离开的页面。
    */
   let hiddenByBounds = false
-  let lastRect: BypassEmbedRect | null = null
+  let lastRect: DshRect | null = null
   const perfProbe = input.perfProbe === true
   // 记「**哪个视图**加载过哪个地址」：只比 url 不比视图，视图被重建后就会跳过 loadURL 得到白视图。
   let loadedView: unknown = null
   let loadedUrl: string | null = null
 
-  const applyBounds = (rect: BypassEmbedRect): void => {
+  const applyBounds = (rect: DshRect): void => {
     if (view === null) return
     const content = input.window.getContentBounds()
     const clamped = clampRectToWindow(rect, { width: content.width, height: content.height })
@@ -239,7 +239,7 @@ export function createBypassEmbedHost(input: {
     // 覆盖它的两处界面：品牌（左上角 + 空态）与账号菜单里那两行。失效表现见各自模块头注。
     // 只 insertCSS、不改 DOM：它重渲染也不会把我们的字卷走。
     // 同一份 CSS 只保留一张表：SPA 内导航会反复触发，重注前先摘掉上一次的。
-    const overrideCss = `${BYPASS_EMBED_BRAND_CSS}\n${BYPASS_EMBED_MENU_CSS}\n${BYPASS_EMBED_TEAM_CSS}\n${BYPASS_EMBED_BUILTIN_DELETE_CSS}\n${BYPASS_EMBED_CALM_CSS}`
+    const overrideCss = `${DSH_BRAND_CSS}\n${DSH_MENU_CSS}\n${DSH_TEAM_CSS}\n${DSH_BUILTIN_DELETE_CSS}\n${DSH_CALM_CSS}`
     let brandCssKey: string | null = null
     const injectBrand = (): void => {
       const contents = view?.webContents
@@ -252,18 +252,18 @@ export function createBypassEmbedHost(input: {
     // 结构探针：样式命不中大是不报错的，探针把「菜单结构变了」变成一条日志（见 bypassEmbedMenu 头注）。
     const injectProbe = (): void => {
       // 两份探针各管一套壳：旧壳看 signedOutMenu，新壳（ds-bot 团队形态）看 bt-*。
-      for (const probe of [BYPASS_EMBED_MENU_PROBE_JS, BYPASS_EMBED_TEAM_PROBE_JS, BYPASS_EMBED_BUILTIN_DELETE_GUARD_JS]) {
+      for (const probe of [DSH_MENU_PROBE_JS, DSH_TEAM_PROBE_JS, DSH_BUILTIN_DELETE_GUARD_JS]) {
         void view?.webContents.executeJavaScript(probe).catch(() => undefined)
       }
     }
     // 只转发带我们前缀的那条：它自己页面的其它 warning 不进观潮日志。
     view.webContents.on('console-message', (details) => {
       // 计数器那行走具名日志（`bypass-embed.view-console`），不和结构探针的告警混在一起。
-      if (details.message.startsWith(BYPASS_EMBED_PERF_PROBE_PREFIX)) {
+      if (details.message.startsWith(DSH_PERF_PROBE_PREFIX)) {
         if (perfProbe) input.log?.('view-console', { message: details.message.slice(0, 200) })
         return
       }
-      if (details.message.startsWith(BYPASS_EMBED_PROBE_PREFIX)) console.warn(details.message)
+      if (details.message.startsWith(DSH_PROBE_PREFIX)) console.warn(details.message)
     })
     // ── 白屏取证（2026-12-07）─────────────────────────────────────────────
     // 加载成功但页面白时，日志必须能当场分清是「DOM 空（客户端没起来）」还是
@@ -320,7 +320,7 @@ export function createBypassEmbedHost(input: {
     // 计数器：只诊断。关着时一条都不注（默认关，见 bypassEmbedPerfProbe 头注的撤法）。
     const injectPerfProbe = (): void => {
       if (!perfProbe) return
-      void view?.webContents.executeJavaScript(BYPASS_EMBED_PERF_PROBE_JS).catch(() => undefined)
+      void view?.webContents.executeJavaScript(DSH_PERF_PROBE_JS).catch(() => undefined)
     }
     view.webContents.on('dom-ready', () => { forensics('dom-ready') })
     view.webContents.on('did-finish-load', () => { injectBrand(); injectProbe(); injectPerfProbe(); forensics('did-finish-load') })
@@ -353,13 +353,13 @@ export function createBypassEmbedHost(input: {
     attached = true
   }
 
-  const loadWhenReady = async (): Promise<BypassEmbedStatus> => {
+  const loadWhenReady = async (): Promise<DshStatus> => {
     // **'starting' 不是失败**：子进程正在起时 start() 单飞会让这次调用等同一个 promise；
     // 但万一某条路径拿到了 starting（历史实现里出现过），这里再等一次，绝不把「还没好」当「不来」。
     let state = await input.process.start()
     if (state.status === 'starting') state = await input.process.start()
     if (state.status !== 'ready') {
-      return toBypassEmbedStatus(state)
+      return toDshStatus(state)
     }
     const needsLoad = view !== null && (loadedView !== view || loadedUrl !== state.url)
     input.log?.('bypass-embed.load', { url: sanitizeUrlForLog(state.url), skipped: !needsLoad })
@@ -379,7 +379,7 @@ export function createBypassEmbedHost(input: {
     return { status: 'ready' }
   }
 
-  const modelBlockedStatus = async (): Promise<BypassEmbedStatus | null> =>
+  const modelBlockedStatus = async (): Promise<DshStatus | null> =>
     input.modelReady !== undefined && !(await input.modelReady())
       ? { status: 'failed', reason: 'model-credential-missing' }
       : null
@@ -390,7 +390,7 @@ export function createBypassEmbedHost(input: {
       input.log?.('attach', { x: rect.x, y: rect.y, width: rect.width, height: rect.height })
       let state = await input.process.start()
       if (state.status === 'starting') state = await input.process.start()
-      if (state.status !== 'ready') return toBypassEmbedStatus(state)
+      if (state.status !== 'ready') return toDshStatus(state)
       const blocked = await modelBlockedStatus()
       if (blocked !== null) return blocked
       await ensureView()
@@ -415,7 +415,7 @@ export function createBypassEmbedHost(input: {
       const blocked = await modelBlockedStatus()
       if (blocked !== null) return blocked
       const state = await input.process.restart()
-      if (state.status !== 'ready') return toBypassEmbedStatus(state)
+      if (state.status !== 'ready') return toDshStatus(state)
       await ensureView()
       if (lastRect !== null) applyBounds(lastRect)
       loadedView = null
@@ -438,7 +438,7 @@ export function createBypassEmbedHost(input: {
       // 'idle' 的意思只有一个：**还没有视图**。隐藏摘掉视图不等于没建过——
       // 那时子进程仍 ready、会话仍在，报 idle 会让界面以为这页从没接过。
       if (view === null) return { status: 'idle' }
-      return toBypassEmbedStatus(input.process.state())
+      return toDshStatus(input.process.state())
     },
     dispose() {
       hiddenByBounds = false

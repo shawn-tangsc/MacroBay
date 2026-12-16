@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   DEEPSEEK_API_KEY_ENV,
-  createBypassEmbedCredentialSource
+  createDshCredentialSource
 } from './dshCredential.ts'
 
 /**
@@ -20,7 +20,7 @@ const provider = (over: Partial<{ id: string; enabled: boolean; apiKeyAvailabili
 
 describe('旁路凭据：可用判定不能依赖「已经被用过一次」', () => {
   it('unverified（启动装载后的正常状态）→ 直接读 vault，可用', async () => {
-    const source = createBypassEmbedCredentialSource({
+    const source = createDshCredentialSource({
       getProviderState: async () => ({ providers: [provider()] }),
       revealApiKey: async () => 'key-material'
     })
@@ -28,7 +28,7 @@ describe('旁路凭据：可用判定不能依赖「已经被用过一次」', (
   })
 
   it('available（运行期读过一次之后）→ 同样可用', async () => {
-    const source = createBypassEmbedCredentialSource({
+    const source = createDshCredentialSource({
       getProviderState: async () => ({ providers: [provider({ apiKeyAvailability: 'available' })] }),
       revealApiKey: async () => 'key-material'
     })
@@ -36,7 +36,7 @@ describe('旁路凭据：可用判定不能依赖「已经被用过一次」', (
   })
 
   it('unavailable 只是上一次读取失败的缓存 → 这次仍去读，读到就算可用', async () => {
-    const source = createBypassEmbedCredentialSource({
+    const source = createDshCredentialSource({
       getProviderState: async () => ({ providers: [provider({ apiKeyAvailability: 'unavailable' })] }),
       revealApiKey: async () => 'key-material'
     })
@@ -46,7 +46,7 @@ describe('旁路凭据：可用判定不能依赖「已经被用过一次」', (
 
 describe('旁路凭据：失败要带现场（不含密钥材料）', () => {
   it('没配 DeepSeek → no-provider，快照里有别的供应商的启用与可用状态', async () => {
-    const source = createBypassEmbedCredentialSource({
+    const source = createDshCredentialSource({
       getProviderState: async () => ({
         providers: [{ id: 'other-gateway', enabled: true, apiKeyAvailability: 'available' }]
       }),
@@ -61,7 +61,7 @@ describe('旁路凭据：失败要带现场（不含密钥材料）', () => {
   })
 
   it('配了但没启用 → disabled', async () => {
-    const source = createBypassEmbedCredentialSource({
+    const source = createDshCredentialSource({
       getProviderState: async () => ({ providers: [provider({ enabled: false })] }),
       revealApiKey: async () => 'key-material'
     })
@@ -72,7 +72,7 @@ describe('旁路凭据：失败要带现场（不含密钥材料）', () => {
   })
 
   it('vault 读失败 → key-unreadable + 原始信息（不吞）', async () => {
-    const source = createBypassEmbedCredentialSource({
+    const source = createDshCredentialSource({
       getProviderState: async () => ({ providers: [provider()] }),
       revealApiKey: async () => {
         throw new Error('vault-locked')
@@ -87,7 +87,7 @@ describe('旁路凭据：失败要带现场（不含密钥材料）', () => {
   })
 
   it('读到空串 → key-unreadable', async () => {
-    const source = createBypassEmbedCredentialSource({
+    const source = createDshCredentialSource({
       getProviderState: async () => ({ providers: [provider()] }),
       revealApiKey: async () => '   '
     })
@@ -98,7 +98,7 @@ describe('旁路凭据：失败要带现场（不含密钥材料）', () => {
   })
 
   it('状态读取本身抛错 → state-error + 原因', async () => {
-    const source = createBypassEmbedCredentialSource({
+    const source = createDshCredentialSource({
       getProviderState: async () => {
         throw new Error('store-not-ready')
       },

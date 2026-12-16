@@ -11,7 +11,7 @@ import type { GeneratedProductMenuEntry, GeneratedProductSettingsEntry } from '@
 
 import type { PlatformText } from '../i18n/platformText'
 import type { BuiltInPageMounts, createBuiltInPageAdapters } from './workspace/builtInPageAdapters'
-import { BypassEmbedPage } from './bypass/BypassEmbedPage'
+import { DshPage } from './bypass/BypassEmbedPage'
 import { ShellPageIcon } from './navigation/ShellPageIcon'
 import { BypassDrawerHost } from './bypass/BypassDrawerHost'
 import type { ShellWorkspacePage } from './navigation/workspacePageRegistry'
@@ -207,7 +207,7 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
       return (
         <>
           {builtInPages.render(activeNavKey, {
-            bypass: () => <BypassEmbedPage language={settings.language} />,
+            bypass: () => <DshPage language={settings.language} />,
             settings: () => renderSettings()
           })}
         </>
@@ -235,7 +235,7 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
    */
   const pageMountsRef = useRef<BuiltInPageMounts | null>(null)
   pageMountsRef.current = {
-    bypass: () => <BypassEmbedPage language={settings.language} />,
+    bypass: () => <DshPage language={settings.language} />,
     settings: () => renderSettings()
   }
 

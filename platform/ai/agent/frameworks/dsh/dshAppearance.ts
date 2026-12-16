@@ -34,14 +34,14 @@
 
 import { BRAND_MARK_DATA_URL } from './brandMark.ts'
 
-export type BypassEmbedThemeMode = 'light' | 'dark' | 'system'
+export type DshThemeMode = 'light' | 'dark' | 'system'
 
 /**
  * 品牌名：左上角品牌块与空态欢迎块**共用这一处**。
  *
  * 两处写的是同一个名字，改一处两处一起变；各写一遍迟早会不一致，而那种不一致没人会报错。
  */
-export const BYPASS_EMBED_BRAND_NAME = '观潮'
+export const DSH_BRAND_NAME = '观潮'
 
 /**
  * 波形标记的两条声明（尺寸由调用处给）。
@@ -60,7 +60,7 @@ function brandMarkMask(size: number): string {
 }
 
 /** 观潮的 `themeMode` → `nativeTheme.themeSource`。三个值一一对应，`system` 原样传。 */
-export function nativeThemeSourceFor(mode: BypassEmbedThemeMode): BypassEmbedThemeMode {
+export function nativeThemeSourceFor(mode: DshThemeMode): DshThemeMode {
   return mode === 'light' || mode === 'dark' ? mode : 'system'
 }
 
@@ -71,7 +71,7 @@ export function nativeThemeSourceFor(mode: BypassEmbedThemeMode): BypassEmbedThe
  * 颜色走 `currentColor`、字号沿用它们各自那一行的版式基准，避免在别人的页面上再引一套 token。
  * 两处都用 `::before`/`::after`，**不往它的 DOM 里插节点**：它重渲染时不会把我们的字卷走。
  */
-export const BYPASS_EMBED_BRAND_CSS = `
+export const DSH_BRAND_CSS = `
 /* 旁路：观潮的品牌覆盖（见 platform/ai/agent/frameworks/dsh/dshAppearance.ts） */
 
 /* ── 左上角品牌块 ─────────────────────────────────────────── */
@@ -81,7 +81,7 @@ export const BYPASS_EMBED_BRAND_CSS = `
   ${brandMarkMask(18)}
 }
 [class*="brandIdentity"]::after {
-  content: "${BYPASS_EMBED_BRAND_NAME}";
+  content: "${DSH_BRAND_NAME}";
   /* 18/600/24 是它自己 .brandName 的版式基准：改这里就等于把那一行撑高或压扁。 */
   font-size: 18px;
   font-weight: 600;
@@ -101,7 +101,7 @@ export const BYPASS_EMBED_BRAND_CSS = `
 /* 首个 <span> 是它那句标题（没有类名，只能按位置藏）；字补在 titleGroup::before 上，
    字号继承 .headline 的 26px，这里不写死。 */
 [class*="titleGroup"] > span:first-child { display: none !important; }
-[class*="titleGroup"]::before { content: "${BYPASS_EMBED_BRAND_NAME}"; }
+[class*="titleGroup"]::before { content: "${DSH_BRAND_NAME}"; }
 /* 「预览版」是它自己的版本状态，不该露给我们的用户。 */
 [class*="previewBadge"] { display: none !important; }
 `
@@ -119,7 +119,7 @@ export const BYPASS_EMBED_BRAND_CSS = `
  * - **先当实验**：压完量「可见空闲 60 秒 AI 视图 CPU」。掉不动就说明它贵在轮询/重渲染，
  *   这一段整段撤掉（删本常量 + `bypassEmbedHost` 里那一处拼接），不许叠第二套压法。
  */
-export const BYPASS_EMBED_CALM_CSS = `
+export const DSH_CALM_CSS = `
 /* 旁路：压掉对方页面的常驻动效（见 platform/ai/agent/frameworks/dsh/dshAppearance.ts） */
 *:not([class*="spin" i]):not([class*="load" i]):not([class*="progress" i]):not([class*="shimmer" i]):not([aria-busy="true"]):not([role="progressbar"]) {
   animation-duration: 0.6s !important;
@@ -131,13 +131,13 @@ export const BYPASS_EMBED_CALM_CSS = `
 `
 
 /** 主题同步：把观潮的 themeMode 落到 `nativeTheme.themeSource`（幂等，重复调用无副作用）。 */
-export function createBypassEmbedThemeSync(input: {
-  getThemeMode: () => Promise<BypassEmbedThemeMode>
-  setThemeSource: (source: BypassEmbedThemeMode) => void
+export function createDshThemeSync(input: {
+  getThemeMode: () => Promise<DshThemeMode>
+  setThemeSource: (source: DshThemeMode) => void
 }): { sync: () => Promise<void> } {
   return {
     async sync() {
-      let mode: BypassEmbedThemeMode
+      let mode: DshThemeMode
       try {
         mode = await input.getThemeMode()
       } catch {

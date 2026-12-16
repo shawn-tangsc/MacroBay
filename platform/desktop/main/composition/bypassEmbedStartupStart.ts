@@ -80,7 +80,7 @@ export function startHostAfterPresetSync(input: Readonly<{
  * 那道门是「晚一点跑，一秒不少」，超时之后照样再等 2 秒；这道门是「等不到就别等」，
  * 超时立刻起，不再叠那 2 秒——否则上界变成 4+2=6 秒，又回到「等满上界」的老毛病。
  */
-export function startBypassEmbedHostAfterFirstFrame(input: StartupHostStartInput): void {
+export function startDshHostAfterFirstFrame(input: StartupHostStartInput): void {
   const schedule = input.schedule ?? ((delayMs: number, run: () => void) => {
     const timer = setTimeout(run, delayMs)
     timer.unref?.()

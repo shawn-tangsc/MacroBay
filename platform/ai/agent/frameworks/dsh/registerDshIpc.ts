@@ -2,7 +2,7 @@ import type { BrowserWindow, IpcMain } from 'electron'
 
 import { IpcChannels } from '@platform/desktop/ipc/channels.ts'
 import { postGenerationRunner } from './dshPostGenerationRunner.ts'
-import { clampRectToWindow, isUsableBoundsRect, isUsableRect, type BypassEmbedHost, type BypassEmbedRect } from '@platform/desktop/main/window/embeddedHost'
+import { clampRectToWindow, isUsableBoundsRect, isUsableRect, type DshHost, type DshRect } from '@platform/desktop/main/window/embeddedHost'
 
 /**
  * Owner: platform/ai/agent/frameworks/dsh。
@@ -15,23 +15,23 @@ import { clampRectToWindow, isUsableBoundsRect, isUsableRect, type BypassEmbedHo
  *  - 矩形一律夹到窗口内容区，负坐标/超宽不会把视图画到页头或侧栏上。
  */
 
-export type BypassEmbedIpcHandlers = {
-  attach: (rect: BypassEmbedRect) => Promise<unknown>
-  setBounds: (rect: BypassEmbedRect) => void
+export type DshIpcHandlers = {
+  attach: (rect: DshRect) => Promise<unknown>
+  setBounds: (rect: DshRect) => void
   detach: () => void
-  retry: (rect: BypassEmbedRect) => Promise<unknown>
+  retry: (rect: DshRect) => Promise<unknown>
   status: () => unknown
 }
 
-export function registerBypassEmbedIpc(
+export function registerDshIpc(
   ipcMain: Pick<IpcMain, 'handle' | 'on'>,
   input: {
     getMainWindow: () => BrowserWindow | null
     /** 拿到 host 才算「这个窗口有旁路」；为 null 时所有调用都拒绝，而不是假装成功。 */
-    getHost: () => BypassEmbedHost | null
+    getHost: () => DshHost | null
   }
 ): void {
-  const hostOrThrow = (event: { sender: Electron.WebContents }): BypassEmbedHost => {
+  const hostOrThrow = (event: { sender: Electron.WebContents }): DshHost => {
     const window = input.getMainWindow()
     if (window === null || event.sender !== window.webContents) throw new Error('bypass-embed-main-window-only')
     const host = input.getHost()
@@ -39,7 +39,7 @@ export function registerBypassEmbedIpc(
     return host
   }
 
-  const rectOrThrow = (value: unknown, window: BrowserWindow): BypassEmbedRect => {
+  const rectOrThrow = (value: unknown, window: BrowserWindow): DshRect => {
     if (!isUsableRect(value)) throw new Error('bypass-embed-rect-invalid')
     const content = window.getContentBounds()
     return clampRectToWindow(value, { width: content.width, height: content.height })

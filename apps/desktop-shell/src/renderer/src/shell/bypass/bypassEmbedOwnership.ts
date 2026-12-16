@@ -22,9 +22,9 @@
  * - 释放只释放自己的，不替别人清理（否则关页签会把抽屉的视图一起摘掉）。
  */
 
-export type BypassEmbedHostOwner = 'tab' | 'drawer'
+export type DshHostOwner = 'tab' | 'drawer'
 
-let current: BypassEmbedHostOwner | null = null
+let current: DshHostOwner | null = null
 /**
  * 抽屉「要开」这件事本身，先于它抢到持有权登记。
  *
@@ -40,24 +40,24 @@ function notify(): void {
 }
 
 /** 抽屉是不是正开着（比持有权早登记、比它晚撤销）。 */
-export function isBypassEmbedDrawerRequested(): boolean {
+export function isDshDrawerRequested(): boolean {
   return drawerRequested
 }
 
 /** 抽屉开/关的第一件事：开时先登记，关时最后撤销。 */
-export function requestBypassEmbedDrawer(active: boolean): void {
+export function requestDshDrawer(active: boolean): void {
   if (drawerRequested === active) return
   drawerRequested = active
   notify()
 }
 
 /** 现在谁持有；`null` ＝ 没人持有。 */
-export function getBypassEmbedHostOwner(): BypassEmbedHostOwner | null {
+export function getDshHostOwner(): DshHostOwner | null {
   return current
 }
 
 /** 订阅持有者变化（`useSyncExternalStore` 用）。 */
-export function subscribeBypassEmbedHostOwner(listener: () => void): () => void {
+export function subscribeDshHostOwner(listener: () => void): () => void {
   listeners.add(listener)
   return () => {
     listeners.delete(listener)
@@ -69,8 +69,8 @@ export function subscribeBypassEmbedHostOwner(listener: () => void): () => void 
  *
  * @returns 是否拿到（false ＝ 抽屉正拿着，页签这次不许动）
  */
-export function claimBypassEmbedHost(
-  owner: BypassEmbedHostOwner,
+export function claimDshHost(
+  owner: DshHostOwner,
   options?: { readonly preempt?: boolean }
 ): boolean {
   // 抽屉开着的时候，页签**连认领都不许**：否则它一挂 Surface 就会发矩形（0×0 也算），
@@ -84,14 +84,14 @@ export function claimBypassEmbedHost(
 }
 
 /** 只释放自己那一份；别人拿着时什么都不做。 */
-export function releaseBypassEmbedHost(owner: BypassEmbedHostOwner): void {
+export function releaseDshHost(owner: DshHostOwner): void {
   if (current !== owner) return
   current = null
   notify()
 }
 
 /** 用例之间清空（模块级单例，不然一个用例能污染下一个）。 */
-export function resetBypassEmbedHostOwner(): void {
+export function resetDshHostOwner(): void {
   current = null
   drawerRequested = false
   listeners.clear()

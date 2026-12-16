@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { BYPASS_EMBED_FOCUS_CSS, createFocusModeController } from './dshFocusMode.ts'
+import { DSH_FOCUS_CSS, createFocusModeController } from './dshFocusMode.ts'
 
 /** 聚焦模式：藏侧栏那份 CSS 的注入/撤销，判据是「开一次、关一次、幂等、失败留痕」。 */
 
@@ -24,8 +24,8 @@ function fakeHost() {
 
 describe('聚焦模式：只藏侧栏，且只用稳定类名', () => {
   it('样式只针对 .bt-side，不含样式表哈希选择器', () => {
-    expect(BYPASS_EMBED_FOCUS_CSS).toContain('.bt-side')
-    expect(BYPASS_EMBED_FOCUS_CSS).not.toMatch(/\[class\*=/)
+    expect(DSH_FOCUS_CSS).toContain('.bt-side')
+    expect(DSH_FOCUS_CSS).not.toMatch(/\[class\*=/)
   })
 })
 

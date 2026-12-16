@@ -6,9 +6,9 @@ import { join } from 'node:path'
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { preconditionFailure, resolveBypassEmbedConfig } from './dshConfig.ts'
+import { preconditionFailure, resolveDshConfig } from './dshConfig.ts'
 import { BYPASS_WORKSPACE_TITLE } from './dshWorkspace.ts'
-import { createBypassEmbedProcess, type BypassEmbedProcessDeps } from './dshProcess.ts'
+import { createDshProcess, type DshProcessDeps } from './dshProcess.ts'
 
 /**
  * 旁路进程的四条硬约束（设计稿 §2.1）：懒启动、地址只从 stdout 解析、HOME 隔离、残留三重匹配才清理。
@@ -40,8 +40,8 @@ function fakeChild(pid = 4242): FakeChild {
  * 这些用例本来就用假 spawn、不真起进程；env 覆盖只是让 `preconditionFailure` 直接放行，
  * 生产那条「缺启动器就拦住」的判据一个字没动（下面有一条用例专门钉它）。
  */
-function testConfig(root: string): ReturnType<typeof resolveBypassEmbedConfig> {
-  return resolveBypassEmbedConfig({
+function testConfig(root: string): ReturnType<typeof resolveDshConfig> {
+  return resolveDshConfig({
     userDataDir: root,
     isPackaged: false,
     resourcesPath: '/nonexistent',
@@ -68,10 +68,10 @@ afterEach(() => {
   for (const dir of roots.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
-function make(input: { root: string; spawn: BypassEmbedProcessDeps['spawn']; readProcess?: BypassEmbedProcessDeps['readProcess']; kill?: BypassEmbedProcessDeps['kill']; now?: () => number; timeoutMs?: number; autostartDelayMs?: number; onLog?: (event: string, fields?: Record<string, unknown>) => void; onReady?: (info: { url: string; port: number }) => void; resolveCredential?: () => Promise<{ ok: true; env: Readonly<Record<string, string>> } | { ok: false; snapshot: unknown }>; sweepOrphans?: () => void; resolveProxy?: () => Promise<{ decision: { kind: 'direct' } | { kind: 'proxy'; url: string }; bypassRules: string } | null>; sharedWritingBlock?: string; presetsFailure?: (reason: string) => void }) {
+function make(input: { root: string; spawn: DshProcessDeps['spawn']; readProcess?: DshProcessDeps['readProcess']; kill?: DshProcessDeps['kill']; now?: () => number; timeoutMs?: number; autostartDelayMs?: number; onLog?: (event: string, fields?: Record<string, unknown>) => void; onReady?: (info: { url: string; port: number }) => void; resolveCredential?: () => Promise<{ ok: true; env: Readonly<Record<string, string>> } | { ok: false; snapshot: unknown }>; sweepOrphans?: () => void; resolveProxy?: () => Promise<{ decision: { kind: 'direct' } | { kind: 'proxy'; url: string }; bypassRules: string } | null>; sharedWritingBlock?: string; presetsFailure?: (reason: string) => void }) {
   const config = { ...testConfig(input.root), startTimeoutMs: input.timeoutMs ?? 200 }
   const kills: Array<{ pid: number; signal: string }> = []
-  const process = createBypassEmbedProcess({
+  const process = createDshProcess({
     config,
     killGraceMs: 5,
     ...(input.autostartDelayMs === undefined ? {} : { autostartDelayMs: input.autostartDelayMs }),
@@ -99,7 +99,7 @@ describe('旁路进程：把观潮的代理如实传下去', () => {
     const spawn = vi.fn(() => child)
     const { process } = make({
       root,
-      spawn: spawn as unknown as BypassEmbedProcessDeps['spawn'],
+      spawn: spawn as unknown as DshProcessDeps['spawn'],
       resolveProxy: async () => ({ decision: { kind: 'proxy', url: 'http://127.0.0.1:7888' }, bypassRules: '*.internal' })
     })
     const pending = process.start()
@@ -118,7 +118,7 @@ describe('旁路进程：把观潮的代理如实传下去', () => {
     const spawn = vi.fn()
     const { process } = make({
       root: tempRoot(),
-      spawn: spawn as unknown as BypassEmbedProcessDeps['spawn'],
+      spawn: spawn as unknown as DshProcessDeps['spawn'],
       resolveProxy: async () => null
     })
     const state = await process.start()
@@ -134,7 +134,7 @@ describe('旁路进程：起之前写入内置智能体', () => {
     const marker = '共用写规则-MARKER-被原样烘进 patch'
     const { process, config } = make({
       root,
-      spawn: (() => child) as unknown as BypassEmbedProcessDeps['spawn'],
+      spawn: (() => child) as unknown as DshProcessDeps['spawn'],
       sharedWritingBlock: marker
     })
     const pending = process.start()
@@ -159,7 +159,7 @@ describe('旁路进程：拿不到共用写法就不写预置', () => {
     const failure = vi.fn()
     const { process, config } = make({
       root,
-      spawn: (() => child) as unknown as BypassEmbedProcessDeps['spawn'],
+      spawn: (() => child) as unknown as DshProcessDeps['spawn'],
       presetsFailure: failure
     })
     const pending = process.start()
@@ -176,7 +176,7 @@ describe('旁路进程：单飞（一次打开只许一个子进程）', () => {
   it('两个并发 start 只 spawn 一次（dev StrictMode 双挂载就是这个形状）', async () => {
     const child = fakeChild()
     const spawn = vi.fn(() => child)
-    const { process } = make({ root: tempRoot(), spawn: spawn as unknown as BypassEmbedProcessDeps['spawn'] })
+    const { process } = make({ root: tempRoot(), spawn: spawn as unknown as DshProcessDeps['spawn'] })
     // 关键：**不 await 第一个**就发第二个——这正是真机里的形状（两次 attach 前后脚到）。
     const first = process.start()
     await tick()
@@ -195,7 +195,7 @@ describe('旁路进程：单飞（一次打开只许一个子进程）', () => {
     let attempt = 0
     const { process } = make({
       root: tempRoot(),
-      spawn: spawn as unknown as BypassEmbedProcessDeps['spawn'],
+      spawn: spawn as unknown as DshProcessDeps['spawn'],
       resolveCredential: async () => {
         attempt += 1
         // start() 内仍会给 vault 三次机会；三次都拿不到只记日志，不阻止启动。
@@ -217,7 +217,7 @@ describe('旁路进程：单飞（一次打开只许一个子进程）', () => {
   it('在途时 restart 不会另起一份（等它落定再重启）', async () => {
     const first = fakeChild(7001)
     const spawn = vi.fn(() => first)
-    const { process } = make({ root: tempRoot(), spawn: spawn as unknown as BypassEmbedProcessDeps['spawn'] })
+    const { process } = make({ root: tempRoot(), spawn: spawn as unknown as DshProcessDeps['spawn'] })
     const started = process.start()
     await tick()
     const restarted = process.restart()
@@ -239,7 +239,7 @@ describe('旁路进程：代际（2026-12-09 真机「一次打开两个进程�
     const spawned: FakeChild[] = []
     const kills: Array<{ pid: number; signal: string }> = []
     const config = { ...testConfig(root), startTimeoutMs: 500 }
-    const process = createBypassEmbedProcess({
+    const process = createDshProcess({
       config,
       killGraceMs: 5,
       onLog: (event, fields) => logs.push({ event, ...(fields === undefined ? {} : { fields }) }),
@@ -248,7 +248,7 @@ describe('旁路进程：代际（2026-12-09 真机「一次打开两个进程�
           const child = spawned.length === 0 ? first : second
           spawned.push(child)
           return child
-        }) as unknown as BypassEmbedProcessDeps['spawn'],
+        }) as unknown as DshProcessDeps['spawn'],
         readProcess: () => ({ command: 'x', startedAt: 'y' }),
         kill: (pid, signal) => { kills.push({ pid, signal }) },
         now: () => 0
@@ -294,7 +294,7 @@ describe('旁路进程：启动超时只判「这一代」，运行时死掉要�
     let clock = 0
     const { process } = make({
       root: tempRoot(),
-      spawn: (() => child) as unknown as BypassEmbedProcessDeps['spawn'],
+      spawn: (() => child) as unknown as DshProcessDeps['spawn'],
       kill: (pid, signal) => { kills.push({ pid, signal }) },
       now: () => clock,
       timeoutMs: 30,
@@ -321,7 +321,7 @@ describe('旁路进程：启动超时只判「这一代」，运行时死掉要�
     const onReady = vi.fn()
     const { process, kills } = make({
       root: tempRoot(),
-      spawn: (() => child) as unknown as BypassEmbedProcessDeps['spawn'],
+      spawn: (() => child) as unknown as DshProcessDeps['spawn'],
       timeoutMs: 30,
       onReady
     })
@@ -340,7 +340,7 @@ describe('旁路进程：启动超时只判「这一代」，运行时死掉要�
     const spawn = vi.fn(() => queue.shift()!)
     const { process } = make({
       root: tempRoot(),
-      spawn: spawn as unknown as BypassEmbedProcessDeps['spawn'],
+      spawn: spawn as unknown as DshProcessDeps['spawn'],
       timeoutMs: 500,
       autostartDelayMs: 20
     })
@@ -362,7 +362,7 @@ describe('旁路进程：启动超时只判「这一代」，运行时死掉要�
     const spawn = vi.fn(() => queue.shift()!)
     const { process } = make({
       root: tempRoot(),
-      spawn: spawn as unknown as BypassEmbedProcessDeps['spawn'],
+      spawn: spawn as unknown as DshProcessDeps['spawn'],
       timeoutMs: 500
     })
     const started = process.start()
@@ -386,7 +386,7 @@ describe('旁路进程：起之前先扫孤儿', () => {
     const sweepOrphans = vi.fn()
     const { process } = make({
       root,
-      spawn: (() => child) as unknown as BypassEmbedProcessDeps['spawn'],
+      spawn: (() => child) as unknown as DshProcessDeps['spawn'],
       sweepOrphans
     })
     const pending = process.start()
@@ -402,7 +402,7 @@ describe('旁路进程：起进程前预置它的数据（目录 + 名字）', (
     const root = tempRoot()
     const child = fakeChild()
     const spawn = vi.fn(() => child)
-    const { process, config } = make({ root, spawn: spawn as unknown as BypassEmbedProcessDeps['spawn'] })
+    const { process, config } = make({ root, spawn: spawn as unknown as DshProcessDeps['spawn'] })
     const pending = process.start()
     await tick()
     child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5020/?token=t\\n'))
@@ -430,7 +430,7 @@ describe('旁路进程：起进程前预置它的数据（目录 + 名字）', (
     }), 'utf8')
 
     const child = fakeChild()
-    const { process } = make({ root, spawn: (() => child) as unknown as BypassEmbedProcessDeps['spawn'] })
+    const { process } = make({ root, spawn: (() => child) as unknown as DshProcessDeps['spawn'] })
     const pending = process.start()
     await tick()
     child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5021/?token=t\\n'))
@@ -449,7 +449,7 @@ describe('旁路进程：没有模型凭据也照常启动', () => {
     const spawn = vi.fn(() => child)
     const { process } = make({
       root: tempRoot(),
-      spawn: spawn as unknown as BypassEmbedProcessDeps['spawn'],
+      spawn: spawn as unknown as DshProcessDeps['spawn'],
       resolveCredential: async () => ({ ok: false as const, snapshot: { kind: 'no-provider', providers: [] } })
     })
     const pending = process.start()
@@ -467,7 +467,7 @@ describe('旁路进程：没有模型凭据也照常启动', () => {
     const root = tempRoot()
     const { process, config } = make({
       root,
-      spawn: spawn as unknown as BypassEmbedProcessDeps['spawn'],
+      spawn: spawn as unknown as DshProcessDeps['spawn'],
       resolveCredential: async () => ({ ok: true as const, env: { DEEPSEEK_API_KEY: 'sk-injected-into-env' } })
     })
     const pending = process.start()
@@ -490,13 +490,13 @@ describe('旁路进程：没有模型凭据也照常启动', () => {
 describe('旁路进程：懒启动与地址解析', () => {
   it('造出来不 spawn —— 不点这个菜单就不该有进程', () => {
     const spawn = vi.fn()
-    make({ root: tempRoot(), spawn: spawn as unknown as BypassEmbedProcessDeps['spawn'] })
+    make({ root: tempRoot(), spawn: spawn as unknown as DshProcessDeps['spawn'] })
     expect(spawn).not.toHaveBeenCalled()
   })
 
   it('地址与端口只从 stdout 解析，state 里带 url', async () => {
     const child = fakeChild()
-    const { process } = make({ root: tempRoot(), spawn: (() => child) as unknown as BypassEmbedProcessDeps['spawn'] })
+    const { process } = make({ root: tempRoot(), spawn: (() => child) as unknown as DshProcessDeps['spawn'] })
     const pending = process.start()
     await tick()
     child.stdout.emit('data', Buffer.from('booting…\ndsh web: http://127.0.0.1:51234/?token=one-shot-token\n'))
@@ -508,7 +508,7 @@ describe('旁路进程：懒启动与地址解析', () => {
     const child = fakeChild(777)
     const { process, config } = make({
       root,
-      spawn: (() => child) as unknown as BypassEmbedProcessDeps['spawn'],
+      spawn: (() => child) as unknown as DshProcessDeps['spawn'],
       readProcess: (pid) => ({ command: 'launcher-dsh', startedAt: `lstart-${pid}` })
     })
     const pending = process.start()
@@ -529,7 +529,7 @@ describe('旁路进程：懒启动与地址解析', () => {
     const child = fakeChild(888)
     const { process, config } = make({
       root,
-      spawn: (() => child) as unknown as BypassEmbedProcessDeps['spawn'],
+      spawn: (() => child) as unknown as DshProcessDeps['spawn'],
       readProcess: () => ({ command: execForm, startedAt: 'Thu Dec 4 16:00:00 2026' })
     })
     const pending = process.start()
@@ -546,7 +546,7 @@ describe('旁路进程：懒启动与地址解析', () => {
 
   it('超时没打印地址 → failed，原因是具名的', async () => {
     const child = fakeChild()
-    const { process } = make({ root: tempRoot(), spawn: (() => child) as unknown as BypassEmbedProcessDeps['spawn'], timeoutMs: 30 })
+    const { process } = make({ root: tempRoot(), spawn: (() => child) as unknown as DshProcessDeps['spawn'], timeoutMs: 30 })
     await expect(process.start()).resolves.toMatchObject({ status: 'failed' })
     const state = process.state()
     expect(state.status === 'failed' ? state.reason : '').toContain('start-timeout')
@@ -554,7 +554,7 @@ describe('旁路进程：懒启动与地址解析', () => {
 
   it('还没打印地址就退出 → failed process-exited，不是一直 starting', async () => {
     const child = fakeChild()
-    const { process } = make({ root: tempRoot(), spawn: (() => child) as unknown as BypassEmbedProcessDeps['spawn'] })
+    const { process } = make({ root: tempRoot(), spawn: (() => child) as unknown as DshProcessDeps['spawn'] })
     const pending = process.start()
     await tick()
     child.emit('exit', 1, null)
@@ -566,7 +566,7 @@ describe('旁路进程：懒启动与地址解析', () => {
   it('HOME / DSH_HOME 落在旁路根下，并且真的建出来', async () => {
     const root = tempRoot()
     const child = fakeChild()
-    const { process, config } = make({ root, spawn: (() => child) as unknown as BypassEmbedProcessDeps['spawn'] })
+    const { process, config } = make({ root, spawn: (() => child) as unknown as DshProcessDeps['spawn'] })
     const pending = process.start()
     await tick()
     child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5002/?token=t\n'))
@@ -578,7 +578,7 @@ describe('旁路进程：懒启动与地址解析', () => {
   it('启动命令里没有写死端口（--port 0 交给系统分配）', async () => {
     const child = fakeChild()
     const spawn = vi.fn(() => child)
-    const { process } = make({ root: tempRoot(), spawn: spawn as unknown as BypassEmbedProcessDeps['spawn'] })
+    const { process } = make({ root: tempRoot(), spawn: spawn as unknown as DshProcessDeps['spawn'] })
     const pending = process.start()
     await tick()
     child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5003/?token=t\n'))
@@ -605,7 +605,7 @@ describe('旁路进程：残留清理只在三者全同时动手', () => {
     const child = fakeChild()
     const { process, kills } = make({
       root,
-      spawn: (() => child) as unknown as BypassEmbedProcessDeps['spawn'],
+      spawn: (() => child) as unknown as DshProcessDeps['spawn'],
       readProcess: () => ({ command: '/Applications/DeepSeek Harness.app/Contents/MacOS/DeepSeek Harness --expose-internals …/cli.js --profile web', startedAt: 'Thu Dec 4 10:00:00 2026' })
     })
     const pending = process.start()
@@ -623,7 +623,7 @@ describe('旁路进程：残留清理只在三者全同时动手', () => {
     const child = fakeChild()
     const { process, kills } = make({
       root,
-      spawn: (() => child) as unknown as BypassEmbedProcessDeps['spawn'],
+      spawn: (() => child) as unknown as DshProcessDeps['spawn'],
       readProcess: () => ({ command: '/Applications/DeepSeek Harness.app/Contents/MacOS/DeepSeek Harness --expose-internals …/cli.js --profile web', startedAt: 'Fri Dec 5 09:00:00 2026' })
     })
     const pending = process.start()
@@ -641,7 +641,7 @@ describe('旁路进程：残留清理只在三者全同时动手', () => {
     const child = fakeChild()
     const { process, kills } = make({
       root,
-      spawn: (() => child) as unknown as BypassEmbedProcessDeps['spawn'],
+      spawn: (() => child) as unknown as DshProcessDeps['spawn'],
       readProcess: () => null
     })
     const pending = process.start()
@@ -663,7 +663,7 @@ describe('旁路进程：把观潮的 MCP 端点交给它（失败不许拖死�
     const order: string[] = []
     const { process, config } = makeWithMcp({
       root,
-      spawn: spawn as unknown as BypassEmbedProcessDeps['spawn'],
+      spawn: spawn as unknown as DshProcessDeps['spawn'],
       startMcp: async () => {
         order.push('start-mcp')
         return { url: 'http://127.0.0.1:53195/mcp', token: 'tok-abc' }
@@ -692,7 +692,7 @@ describe('旁路进程：把观潮的 MCP 端点交给它（失败不许拖死�
     const logs: string[] = []
     const { process, config } = makeWithMcp({
       root,
-      spawn: spawn as unknown as BypassEmbedProcessDeps['spawn'],
+      spawn: spawn as unknown as DshProcessDeps['spawn'],
       startMcp: async () => null,
       onMcpLog: (line) => logs.push(line)
     })
@@ -714,7 +714,7 @@ describe('旁路进程：把观潮的 MCP 端点交给它（失败不许拖死�
     const logs: string[] = []
     const { process } = makeWithMcp({
       root: tempRoot(),
-      spawn: spawn as unknown as BypassEmbedProcessDeps['spawn'],
+      spawn: spawn as unknown as DshProcessDeps['spawn'],
       startMcp: async () => { throw new Error('EADDRINUSE') },
       onMcpLog: (line) => logs.push(line)
     })
@@ -733,7 +733,7 @@ describe('旁路进程：把观潮的 MCP 端点交给它（失败不许拖死�
     // 端点不合格（空令牌）：写配置这一步会具名失败，子进程照常起。
     const { process } = makeWithMcp({
       root: tempRoot(),
-      spawn: spawn as unknown as BypassEmbedProcessDeps['spawn'],
+      spawn: spawn as unknown as DshProcessDeps['spawn'],
       startMcp: async () => ({ url: 'http://127.0.0.1:53195/mcp', token: ' ' }),
       onMcpLog: (line) => logs.push(line)
     })
@@ -751,7 +751,7 @@ describe('旁路进程：把观潮的 MCP 端点交给它（失败不许拖死�
     const stopMcp = vi.fn(async () => {})
     const { process } = makeWithMcp({
       root: tempRoot(),
-      spawn: spawn as unknown as BypassEmbedProcessDeps['spawn'],
+      spawn: spawn as unknown as DshProcessDeps['spawn'],
       startMcp: async () => ({ url: 'http://127.0.0.1:53195/mcp', token: 'tok' }),
       stopMcp
     })
@@ -767,13 +767,13 @@ describe('旁路进程：把观潮的 MCP 端点交给它（失败不许拖死�
 
 function makeWithMcp(input: {
   root: string
-  spawn: BypassEmbedProcessDeps['spawn']
+  spawn: DshProcessDeps['spawn']
   startMcp?: () => Promise<{ url: string; token: string } | null>
   stopMcp?: () => Promise<void>
   onMcpLog?: (line: string) => void
 }) {
   const config = { ...testConfig(input.root), startTimeoutMs: 500 }
-  const process = createBypassEmbedProcess({
+  const process = createDshProcess({
     config,
     killGraceMs: 5,
     ...(input.startMcp === undefined ? {} : { startMcp: input.startMcp }),
@@ -795,7 +795,7 @@ describe('旁路进程：起之前预置「首启说明已看过」', () => {
     const child = fakeChild()
     const { process, config } = make({
       root,
-      spawn: (() => child) as unknown as BypassEmbedProcessDeps['spawn']
+      spawn: (() => child) as unknown as DshProcessDeps['spawn']
     })
     const pending = process.start()
     await tick()
@@ -815,7 +815,7 @@ describe('旁路进程：团队形态（ds-bot）默认关闭', () => {
     const child = fakeChild()
     const { process, config } = make({
       root,
-      spawn: (() => child) as unknown as BypassEmbedProcessDeps['spawn']
+      spawn: (() => child) as unknown as DshProcessDeps['spawn']
     })
     const pending = process.start()
     await tick()
@@ -832,7 +832,7 @@ describe('旁路进程：团队形态（ds-bot）默认关闭', () => {
     const child = fakeChild()
     const { process, config } = makeWithDsBot({
       root,
-      spawn: (() => child) as unknown as BypassEmbedProcessDeps['spawn'],
+      spawn: (() => child) as unknown as DshProcessDeps['spawn'],
       dsBotEnabled: true
     })
     const pending = process.start()
@@ -849,7 +849,7 @@ describe('旁路进程：团队形态（ds-bot）默认关闭', () => {
 
 function makeWithDsBot(input: {
   root: string
-  spawn: BypassEmbedProcessDeps['spawn']
+  spawn: DshProcessDeps['spawn']
   dsBotEnabled: boolean
   dsBotBundleRoot?: string
   onDsBotFailure?: (reason: string) => void
@@ -857,7 +857,7 @@ function makeWithDsBot(input: {
   const config = { ...testConfig(input.root), startTimeoutMs: 500 }
   return {
     config,
-    process: createBypassEmbedProcess({
+    process: createDshProcess({
       config,
       killGraceMs: 5,
       dsBotEnabled: input.dsBotEnabled,
@@ -879,7 +879,7 @@ describe('旁路进程：首启就把工作区名字种好', () => {
     const child = fakeChild()
     const { process, config } = make({
       root,
-      spawn: (() => child) as unknown as BypassEmbedProcessDeps['spawn']
+      spawn: (() => child) as unknown as DshProcessDeps['spawn']
     })
     const pending = process.start()
     await tick()
@@ -914,7 +914,7 @@ describe('旁路进程：app 被移动后，第一次启动就自愈', () => {
     const child = fakeChild()
     const { process } = makeWithDsBot({
       root,
-      spawn: (() => child) as unknown as BypassEmbedProcessDeps['spawn'],
+      spawn: (() => child) as unknown as DshProcessDeps['spawn'],
       dsBotEnabled: true,
       dsBotBundleRoot: bundle
     })
@@ -937,12 +937,12 @@ describe('旁路进程：失败必须留痕（2026-12-05 查不动的那次）',
     const { process } = (() => {
       const config = { ...testConfig(root), startTimeoutMs: 200 }
       return {
-        process: createBypassEmbedProcess({
+        process: createDshProcess({
           config,
           killGraceMs: 5,
           resolveCredential: async () => ({ ok: false as const, snapshot: { kind: 'no-provider', providers: [] } }),
           onLog: (event, fields) => logs.push({ event, ...(fields === undefined ? {} : { fields }) }),
-          deps: { spawn: spawn as unknown as BypassEmbedProcessDeps['spawn'], readProcess: () => ({ command: 'x', startedAt: 'y' }), kill: () => {}, now: () => 0 }
+          deps: { spawn: spawn as unknown as DshProcessDeps['spawn'], readProcess: () => ({ command: 'x', startedAt: 'y' }), kill: () => {}, now: () => 0 }
         })
       }
     })()
@@ -960,12 +960,12 @@ describe('旁路进程：失败必须留痕（2026-12-05 查不动的那次）',
     const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
     const root = tempRoot()
     const config = { ...testConfig(root), startTimeoutMs: 200 }
-    const process = createBypassEmbedProcess({
+    const process = createDshProcess({
       config,
       killGraceMs: 5,
       resolveCredential: async () => { throw new Error('vault-unreadable') },
       onLog: (event, fields) => logs.push({ event, ...(fields === undefined ? {} : { fields }) }),
-      deps: { spawn: (() => fakeChild()) as unknown as BypassEmbedProcessDeps['spawn'], readProcess: () => ({ command: 'x', startedAt: 'y' }), kill: () => {}, now: () => 0 }
+      deps: { spawn: (() => fakeChild()) as unknown as DshProcessDeps['spawn'], readProcess: () => ({ command: 'x', startedAt: 'y' }), kill: () => {}, now: () => 0 }
     })
     const state = await process.start()
     expect(state).toEqual({ status: 'failed', reason: 'start-threw' })
@@ -977,12 +977,12 @@ describe('旁路进程：失败必须留痕（2026-12-05 查不动的那次）',
     const root = tempRoot()
     const child = fakeChild()
     const config = { ...testConfig(root), startTimeoutMs: 500 }
-    const process = createBypassEmbedProcess({
+    const process = createDshProcess({
       config,
       killGraceMs: 5,
       sharedWritingBlock: '共用写法',
       onLog: (event, fields) => logs.push({ event, ...(fields === undefined ? {} : { fields }) }),
-      deps: { spawn: (() => child) as unknown as BypassEmbedProcessDeps['spawn'], readProcess: () => ({ command: 'x', startedAt: 'y' }), kill: () => {}, now: () => 0 }
+      deps: { spawn: (() => child) as unknown as DshProcessDeps['spawn'], readProcess: () => ({ command: 'x', startedAt: 'y' }), kill: () => {}, now: () => 0 }
     })
     const pending = process.start()
     await tick()

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  BYPASS_EMBED_MENU_CSS, BYPASS_EMBED_MENU_EXPECTED_ITEMS, BYPASS_EMBED_MENU_PROBE_JS,
-  BYPASS_EMBED_PROBE_PREFIX, buildMenuProbeJs
+  DSH_MENU_CSS, DSH_MENU_EXPECTED_ITEMS, DSH_MENU_PROBE_JS,
+  DSH_PROBE_PREFIX, buildMenuProbeJs
 } from './dshMenu.ts'
 
 /**
@@ -16,25 +16,25 @@ import {
  */
 describe('账号菜单：藏「意见反馈」「登录」', () => {
   it('同时藏第 2 项与第 3 项', () => {
-    expect(BYPASS_EMBED_MENU_CSS).toContain('> [class*="itemWrap"]:nth-child(2)')
-    expect(BYPASS_EMBED_MENU_CSS).toContain('> [class*="itemWrap"]:nth-child(3)')
+    expect(DSH_MENU_CSS).toContain('> [class*="itemWrap"]:nth-child(2)')
+    expect(DSH_MENU_CSS).toContain('> [class*="itemWrap"]:nth-child(3)')
   })
 
   it('第 1 项「设置」永远不碰（整份规则里不许出现 nth-child(1)）', () => {
-    expect(BYPASS_EMBED_MENU_CSS).not.toContain('nth-child(1)')
+    expect(DSH_MENU_CSS).not.toContain('nth-child(1)')
   })
 
   it('带前置条件：菜单恰好三项、且第三项收尾才生效', () => {
-    const guard = `:has(> [class*="itemWrap"]:nth-child(${BYPASS_EMBED_MENU_EXPECTED_ITEMS}):last-child)`
-    expect(BYPASS_EMBED_MENU_CSS).toContain(guard)
+    const guard = `:has(> [class*="itemWrap"]:nth-child(${DSH_MENU_EXPECTED_ITEMS}):last-child)`
+    expect(DSH_MENU_CSS).toContain(guard)
     // 两条规则都要带它：只带一条的话，另一条会在结构变了之后照样生效。
-    expect(BYPASS_EMBED_MENU_CSS.split(guard).length - 1).toBe(2)
+    expect(DSH_MENU_CSS.split(guard).length - 1).toBe(2)
   })
 
   it('作用域只在账号菜单，不用会波及别处的宽泛选择器', () => {
-    expect(BYPASS_EMBED_MENU_CSS).toContain('[class*="signedOutMenu"]')
+    expect(DSH_MENU_CSS).toContain('[class*="signedOutMenu"]')
     // 每个选择器都必须从账号菜单下起手。
-    const selectors = BYPASS_EMBED_MENU_CSS.split('\n')
+    const selectors = DSH_MENU_CSS.split('\n')
       .map((line) => line.trim())
       .filter((line) => line.endsWith(',') || line.includes('{'))
       .filter((line) => line.includes('itemWrap'))
@@ -49,16 +49,16 @@ describe('账号菜单：藏「意见反馈」「登录」', () => {
  */
 describe('账号菜单：结构探针', () => {
   it('项数取自常量，不写死在别处', () => {
-    expect(BYPASS_EMBED_MENU_PROBE_JS).toContain(`const expected = ${BYPASS_EMBED_MENU_EXPECTED_ITEMS};`)
+    expect(DSH_MENU_PROBE_JS).toContain(`const expected = ${DSH_MENU_EXPECTED_ITEMS};`)
   })
 
   it('日志带我们的前缀，宿主才认得出该转发哪一条', () => {
-    expect(BYPASS_EMBED_MENU_PROBE_JS).toContain('menu-structure-unexpected')
-    expect(BYPASS_EMBED_MENU_PROBE_JS).toContain(JSON.stringify(BYPASS_EMBED_PROBE_PREFIX))
+    expect(DSH_MENU_PROBE_JS).toContain('menu-structure-unexpected')
+    expect(DSH_MENU_PROBE_JS).toContain(JSON.stringify(DSH_PROBE_PREFIX))
   })
 
   it('幂等：重复注入不会再挂第二个观察者', () => {
-    expect(BYPASS_EMBED_MENU_PROBE_JS).toContain('__bypassMenuProbe')
+    expect(DSH_MENU_PROBE_JS).toContain('__bypassMenuProbe')
   })
 
   it('项数可注入（换个期望值时探针跟着变）', () => {

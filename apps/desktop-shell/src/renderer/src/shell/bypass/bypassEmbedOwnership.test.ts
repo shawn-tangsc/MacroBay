@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import {
-  claimBypassEmbedHost, getBypassEmbedHostOwner, releaseBypassEmbedHost,
-  resetBypassEmbedHostOwner, subscribeBypassEmbedHostOwner
+  claimDshHost, getDshHostOwner, releaseDshHost,
+  resetDshHostOwner, subscribeDshHostOwner
 } from './bypassEmbedOwnership'
 
 /**
@@ -13,42 +13,42 @@ import {
  */
 
 beforeEach(() => {
-  resetBypassEmbedHostOwner()
+  resetDshHostOwner()
 })
 
 describe('视图持有权', () => {
   it('没人持有时，页签能拿到', () => {
-    expect(claimBypassEmbedHost('tab')).toBe(true)
-    expect(getBypassEmbedHostOwner()).toBe('tab')
+    expect(claimDshHost('tab')).toBe(true)
+    expect(getDshHostOwner()).toBe('tab')
   })
 
   it('页签拿着时，抽屉能抢占（抽屉是盖住整窗的浮层）', () => {
-    claimBypassEmbedHost('tab')
-    expect(claimBypassEmbedHost('drawer', { preempt: true })).toBe(true)
-    expect(getBypassEmbedHostOwner()).toBe('drawer')
+    claimDshHost('tab')
+    expect(claimDshHost('drawer', { preempt: true })).toBe(true)
+    expect(getDshHostOwner()).toBe('drawer')
   })
 
   it('抽屉拿着时，页签不许抢（抢了会把抽屉的视图挤走，而挤走不报错）', () => {
-    claimBypassEmbedHost('drawer', { preempt: true })
-    expect(claimBypassEmbedHost('tab')).toBe(false)
-    expect(getBypassEmbedHostOwner()).toBe('drawer')
+    claimDshHost('drawer', { preempt: true })
+    expect(claimDshHost('tab')).toBe(false)
+    expect(getDshHostOwner()).toBe('drawer')
   })
 
   it('只释放自己那一份：页签释放不了抽屉的持有', () => {
-    claimBypassEmbedHost('drawer', { preempt: true })
-    releaseBypassEmbedHost('tab')
-    expect(getBypassEmbedHostOwner()).toBe('drawer')
-    releaseBypassEmbedHost('drawer')
-    expect(getBypassEmbedHostOwner()).toBe(null)
+    claimDshHost('drawer', { preempt: true })
+    releaseDshHost('tab')
+    expect(getDshHostOwner()).toBe('drawer')
+    releaseDshHost('drawer')
+    expect(getDshHostOwner()).toBe(null)
   })
 
   it('认领与释放都会通知订阅者（两边要同步占位与接回）', () => {
     const seen: Array<string | null> = []
-    const off = subscribeBypassEmbedHostOwner(() => seen.push(getBypassEmbedHostOwner()))
-    claimBypassEmbedHost('tab')
-    releaseBypassEmbedHost('tab')
+    const off = subscribeDshHostOwner(() => seen.push(getDshHostOwner()))
+    claimDshHost('tab')
+    releaseDshHost('tab')
     off()
-    claimBypassEmbedHost('drawer', { preempt: true })
+    claimDshHost('drawer', { preempt: true })
     expect(seen).toEqual(['tab', null])
   })
 })

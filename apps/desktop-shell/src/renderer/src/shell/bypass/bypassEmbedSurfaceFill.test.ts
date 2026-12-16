@@ -24,7 +24,7 @@ const read = (file: string): string => readFileSync(join(ROOT, file), 'utf8')
 
 /** 两处调用都在自己文件里，形如 `<BypassEmbedSurface className="…" …>`。 */
 function surfaceClassNames(source: string): string[] {
-  return [...source.matchAll(/<BypassEmbedSurface[\s\S]{0,200}?className="([^"]+)"/gu)]
+  return [...source.matchAll(/<DshSurface[\s\S]{0,200}?className="([^"]+)"/gu)]
     .map((match) => match[1] ?? '')
     .filter((name) => name !== '')
 }

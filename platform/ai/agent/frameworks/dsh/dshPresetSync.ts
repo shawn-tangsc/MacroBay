@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import type { PresetWriteResult } from './dshPresets.ts'
-import { resolveBypassEmbedConfig } from './dshConfig.ts'
+import { resolveDshConfig } from './dshConfig.ts'
 import { productSkillsRootOf } from './dshProductSkills.ts'
 import { ensureAgentPresets } from './dshPresets.ts'
 import { getPlatformLog } from '@platform/desktop/main/composition/platformCore.ts'
@@ -94,7 +94,7 @@ export function startupPresetSync(input: Readonly<{
   resourcesPath: string
   env?: Readonly<Record<string, string | undefined>>
 }>): PresetWriteResult {
-  const config = resolveBypassEmbedConfig({
+  const config = resolveDshConfig({
     userDataDir: input.userDataDir,
     isPackaged: input.isPackaged,
     resourcesPath: input.resourcesPath,

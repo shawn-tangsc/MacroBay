@@ -1,7 +1,7 @@
 import type { IpcMain } from 'electron'
 
 import { registerModelIpc, type ModelIpcPorts } from '../ipc/modelIpc'
-import { getBypassEmbedComposition } from './bypassEmbed'
+import { getDshComposition } from './bypassEmbed'
 
 /**
  * 模型服务 IPC 的装配。
@@ -48,6 +48,6 @@ export function composeModelIpc(ipcMain: Pick<IpcMain, 'handle'>, ports: ModelIp
     providerRuntimeCheckService: ports.providerRuntimeCheckService,
     setAgentModelGatewayEnabled: ports.setAgentModelGatewayEnabled,
     // 嵌入宿主的 DEEPSEEK_API_KEY 是 spawn 时注入的 env；Key/启用状态变了要重启它才会重读。
-    onModelCredentialChanged: () => { getBypassEmbedComposition().syncModelCredential() }
+    onModelCredentialChanged: () => { getDshComposition().syncModelCredential() }
   })
 }

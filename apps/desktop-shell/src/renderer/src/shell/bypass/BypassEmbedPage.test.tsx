@@ -4,10 +4,10 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { platformText } from '../../i18n/platformText'
-import { BypassEmbedPage } from './BypassEmbedPage'
+import { DshPage } from './BypassEmbedPage'
 import { BYPASS_DRAWER_EVENT } from './bypassEmbedEvents'
 import {
-  claimBypassEmbedHost, releaseBypassEmbedHost, requestBypassEmbedDrawer, resetBypassEmbedHostOwner
+  claimDshHost, releaseDshHost, requestDshDrawer, resetDshHostOwner
 } from './bypassEmbedOwnership'
 
 /**
@@ -29,7 +29,7 @@ const bridge = {
 }
 
 beforeEach(() => {
-  resetBypassEmbedHostOwner()
+  resetDshHostOwner()
   bridge.attach.mockClear()
   bridge.setBounds.mockClear()
   bridge.detach.mockClear()
@@ -50,7 +50,7 @@ async function mount(): Promise<HTMLElement> {
   const container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
-  await act(async () => root?.render(createElement(BypassEmbedPage, { language: 'zh-CN' })))
+  await act(async () => root?.render(createElement(DshPage, { language: 'zh-CN' })))
   return container
 }
 
@@ -67,7 +67,7 @@ describe('页签：没人拿着时接回来', () => {
 
 describe('页签：抽屉拿着时让位', () => {
   it('显示占位、绝不 attach，也给一个取回出口', async () => {
-    claimBypassEmbedHost('drawer', { preempt: true })
+    claimDshHost('drawer', { preempt: true })
     const container = await mount()
     const elsewhere = container.querySelector('[data-bypass-embed="elsewhere"]')
     expect(elsewhere).not.toBeNull()
@@ -77,7 +77,7 @@ describe('页签：抽屉拿着时让位', () => {
   })
 
   it('点「取回到这里」发关闭事件（不自己去抢视图）', async () => {
-    claimBypassEmbedHost('drawer', { preempt: true })
+    claimDshHost('drawer', { preempt: true })
     const container = await mount()
     const dispatched: Array<{ open?: boolean }> = []
     const listener = (event: Event): void => {
@@ -111,18 +111,18 @@ describe('页签被抽屉抢占：不许再发矩形', () => {
     // 抢占前它一直在报（ResizeObserver/scroll 那些），这里只关心抢占之后。
     bridge.setBounds.mockClear()
     await act(async () => {
-      claimBypassEmbedHost('drawer', { preempt: true })
+      claimDshHost('drawer', { preempt: true })
     })
     expect(bridge.setBounds).not.toHaveBeenCalled()
   })
 
   it('抽屉交还之后页签重新接回来并重新报矩形', async () => {
     await mount()
-    claimBypassEmbedHost('drawer', { preempt: true })
+    claimDshHost('drawer', { preempt: true })
     await act(async () => {})
     bridge.setBounds.mockClear()
     await act(async () => {
-      releaseBypassEmbedHost('drawer')
+      releaseDshHost('drawer')
     })
     // 认领 → 重渲染 → effect 重新 attach 是两跳，等它落定。
     await act(async () => {})
@@ -144,7 +144,7 @@ describe('抽屉开着期间：页签一次 setBounds 都不发', () => {
     await mount()
     expect(bridge.attach).toHaveBeenCalledTimes(1)
     await act(async () => {
-      requestBypassEmbedDrawer(true)
+      requestDshDrawer(true)
     })
     expect(document.querySelector('[data-bypass-embed="elsewhere"]')).not.toBeNull()
     expect(document.querySelector('[data-bypass-embed="host"]')).toBeNull()
@@ -153,17 +153,17 @@ describe('抽屉开着期间：页签一次 setBounds 都不发', () => {
   it('抽屉持有期间，页签重渲染也不发 attach/setBounds（含 0×0）', async () => {
     await mount()
     await act(async () => {
-      requestBypassEmbedDrawer(true)
+      requestDshDrawer(true)
     })
     await act(async () => {
-      claimBypassEmbedHost('drawer', { preempt: true })
+      claimDshHost('drawer', { preempt: true })
     })
     await act(async () => {})
     // 从这里开始是「抽屉持有期间」：清掉计时，再触发一次页签重渲染（claim 会通知订阅者）。
     bridge.attach.mockClear()
     bridge.setBounds.mockClear()
     await act(async () => {
-      claimBypassEmbedHost('drawer', { preempt: true })
+      claimDshHost('drawer', { preempt: true })
     })
     await act(async () => {})
     expect(bridge.attach).not.toHaveBeenCalled()
@@ -172,11 +172,11 @@ describe('抽屉开着期间：页签一次 setBounds 都不发', () => {
 
   it('抽屉关掉之后页签接回来（重新 attach）', async () => {
     await mount()
-    await act(async () => { requestBypassEmbedDrawer(true) })
-    await act(async () => { claimBypassEmbedHost('drawer', { preempt: true }) })
+    await act(async () => { requestDshDrawer(true) })
+    await act(async () => { claimDshHost('drawer', { preempt: true }) })
     bridge.attach.mockClear()
-    await act(async () => { releaseBypassEmbedHost('drawer') })
-    await act(async () => { requestBypassEmbedDrawer(false) })
+    await act(async () => { releaseDshHost('drawer') })
+    await act(async () => { requestDshDrawer(false) })
     await act(async () => {})
     expect(bridge.attach.mock.calls.length).toBeGreaterThan(0)
   })

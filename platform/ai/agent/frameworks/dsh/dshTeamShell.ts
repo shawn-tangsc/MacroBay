@@ -54,8 +54,8 @@
  * 品牌块本身在它那边是不可点的（`cursor:default`、没有 onClick），我们也不加任何 hover/按下态。
  */
 
-import { BYPASS_EMBED_BRAND_NAME } from './dshAppearance.ts'
-import { BYPASS_EMBED_PROBE_PREFIX } from './dshMenu.ts'
+import { DSH_BRAND_NAME } from './dshAppearance.ts'
+import { DSH_PROBE_PREFIX } from './dshMenu.ts'
 
 /**
  * 空态开场语（界面设计定稿，一句，照抄）。
@@ -125,7 +125,7 @@ export function inspectTeamShell(input: {
  *
  * 品牌名与开场语都取自本模块/`dshAppearance` 的常量，不另写一份。
  */
-export const BYPASS_EMBED_TEAM_CSS = `
+export const DSH_TEAM_CSS = `
 /* 旁路：新壳（ds-bot 团队形态）的品牌、账号菜单与空态（见 platform/ai/agent/frameworks/dsh/dshTeamShell.ts） */
 
 /* 左上角品牌块：藏掉它那个「DS Bot」span，换成「观潮」。
@@ -133,7 +133,7 @@ export const BYPASS_EMBED_TEAM_CSS = `
  * .bt-brand 的 margin-right:auto 不动，余量由它吸收；不额外加 margin。 */
 ${TEAM_SHELL_SELECTORS.brand} > span { display: none !important; }
 ${TEAM_SHELL_SELECTORS.brand}::after {
-  content: "${BYPASS_EMBED_BRAND_NAME}";
+  content: "${DSH_BRAND_NAME}";
   /* 14 而不是继承它的 15：被我们藏掉的那颗「DS Bot」看起来就是 14，继承会大 1px——那是可见变化。 */
   font-size: 14px;
   white-space: nowrap;
@@ -171,7 +171,7 @@ export function buildTeamProbeJs(): string {
   return `(() => {
   if (window.__bypassTeamProbe === true) return;
   window.__bypassTeamProbe = true;
-  const prefix = ${JSON.stringify(BYPASS_EMBED_PROBE_PREFIX)};
+  const prefix = ${JSON.stringify(DSH_PROBE_PREFIX)};
   const selectors = ${JSON.stringify(TEAM_SHELL_SELECTORS)};
   const inspect = ${inspectTeamShell.toString()};
   const hidden = (node) => node !== null && getComputedStyle(node).display === 'none';
@@ -219,4 +219,4 @@ export function buildTeamProbeJs(): string {
 }
 
 /** 宿主直接执行的那份探针。 */
-export const BYPASS_EMBED_TEAM_PROBE_JS = buildTeamProbeJs()
+export const DSH_TEAM_PROBE_JS = buildTeamProbeJs()

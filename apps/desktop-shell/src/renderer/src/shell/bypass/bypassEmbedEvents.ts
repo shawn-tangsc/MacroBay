@@ -16,4 +16,4 @@ export const BYPASS_DRAWER_EVENT = 'app-shell:bypass-drawer'
  * 但它不能 import 主进程那份常量（渲染层不引 platform/desktop/main）。一致性由用例钉住：
  * `bypassEmbedLogPrefix.test.ts` 读两边源码比对。
  */
-export const BYPASS_EMBED_LOG_PREFIX = '[bypass-embed]'
+export const DSH_LOG_PREFIX = '[bypass-embed]'

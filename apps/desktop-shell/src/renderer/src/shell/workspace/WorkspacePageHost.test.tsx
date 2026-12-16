@@ -11,7 +11,7 @@ import { createWorkspacePageRegistry } from '@platform/workspace/registry/worksp
 import { createWorkspaceTabStore } from '@platform/workspace/runtime/workspaceTabStore'
 
 import { usePageVisibilityPaused } from '@platform/ui/shell/PageActivationContext'
-import { requestBypassEmbedDrawer } from '../bypass/bypassEmbedOwnership'
+import { requestDshDrawer } from '../bypass/bypassEmbedOwnership'
 import { platformText } from '../../i18n/platformText'
 import { createShellWorkspacePageRegistry } from '../navigation/workspacePageRegistry'
 import { WorkspacePageHost, workspaceTabElementIds } from './WorkspacePageHost'
@@ -28,7 +28,7 @@ import { WorkspacePageHost, workspaceTabElementIds } from './WorkspacePageHost'
 
 let root: Root | undefined
 afterEach(async () => {
-  requestBypassEmbedDrawer(false)
+  requestDshDrawer(false)
   await act(async () => { root?.unmount() })
   root = undefined
   document.body.replaceChildren()
@@ -188,12 +188,12 @@ describe('WorkspacePageHost：每个实例一个 tabpanel，切换不重建', ()
       host.panel(key)?.querySelector('[data-probe]')?.getAttribute('data-paused')
 
     expect(pausedOf(a)).toBe('false')
-    await act(async () => { requestBypassEmbedDrawer(true) })
+    await act(async () => { requestDshDrawer(true) })
     // 抽屉盖住整个工作区：活动页签也读不到「可见」，页面据此停持续工作
     expect(pausedOf(a)).toBe('true')
     expect(host.panel(a)?.querySelector('[data-probe]')).not.toBeNull()
 
-    await act(async () => { requestBypassEmbedDrawer(false) })
+    await act(async () => { requestDshDrawer(false) })
     expect(pausedOf(a)).toBe('false')
   })
 

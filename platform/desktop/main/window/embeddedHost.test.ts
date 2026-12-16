@@ -4,8 +4,8 @@ import { join } from 'node:path'
 
 import { describe, expect, it, vi } from 'vitest'
 
-import type { BypassEmbedProcess, BypassEmbedState } from '@platform/ai/agent/frameworks/dsh/dshProcess'
-import { clearLoopbackCookies, createBypassEmbedHost, isUsableBoundsRect, isUsableRect, sanitizeUrlForLog } from './embeddedHost'
+import type { DshProcess, DshState } from '@platform/ai/agent/frameworks/dsh/dshProcess'
+import { clearLoopbackCookies, createDshHost, isUsableBoundsRect, isUsableRect, sanitizeUrlForLog } from './embeddedHost'
 
 /**
  * 「切走要收起、切回要挂上」的机械判据（2026-12-04 真机 bug）。
@@ -71,8 +71,8 @@ function fakeView() {
   }
 }
 
-function readyProcess(): BypassEmbedProcess {
-  const state: BypassEmbedState = { status: 'ready', url: 'http://127.0.0.1:5000/?token=t', port: 5000 }
+function readyProcess(): DshProcess {
+  const state: DshState = { status: 'ready', url: 'http://127.0.0.1:5000/?token=t', port: 5000 }
   return {
     state: () => state,
     start: async () => state,
@@ -92,7 +92,7 @@ describe('视图随可见性收起与挂回', () => {
   it('拿到 0×0 → setVisible(false)（不是挪到屏幕外）', async () => {
     const window = fakeWindow()
     const view = fakeView()
-    const host = createBypassEmbedHost({
+    const host = createDshHost({
       window: window as never,
       process: readyProcess(),
       createView: () => view as never
@@ -107,7 +107,7 @@ describe('视图随可见性收起与挂回', () => {
   it('切回来按新矩形重排（不沿用旧边界），视图没被销毁', async () => {
     const window = fakeWindow()
     const view = fakeView()
-    const host = createBypassEmbedHost({
+    const host = createDshHost({
       window: window as never,
       process: readyProcess(),
       createView: () => view as never
@@ -127,7 +127,7 @@ describe('视图随可见性收起与挂回', () => {
   it('尺寸超过窗口内容区时夹住（不会画到页头/侧栏上）', async () => {
     const window = fakeWindow(800, 600)
     const view = fakeView()
-    const host = createBypassEmbedHost({
+    const host = createDshHost({
       window: window as never,
       process: readyProcess(),
       createView: () => view as never
@@ -139,7 +139,7 @@ describe('视图随可见性收起与挂回', () => {
   it('detach 才从窗口摘掉（离开页面时）', async () => {
     const window = fakeWindow()
     const view = fakeView()
-    const host = createBypassEmbedHost({
+    const host = createDshHost({
       window: window as never,
       process: readyProcess(),
       createView: () => view as never
@@ -160,7 +160,7 @@ describe('覆盖注入的接线', () => {
   it('did-finish-load 时同时注入品牌与菜单两份样式，并跑一次结构探针', async () => {
     const window = fakeWindow()
     const view = fakeView()
-    const host = createBypassEmbedHost({ window: window as never, process: readyProcess(), createView: () => view as never })
+    const host = createDshHost({ window: window as never, process: readyProcess(), createView: () => view as never })
     await host.attach({ x: 0, y: 0, width: 100, height: 100 })
 
     for (const handler of view.handlers.get('did-finish-load') ?? []) handler()
@@ -189,7 +189,7 @@ describe('覆盖注入的接线', () => {
     const window = fakeWindow()
     const view = fakeView()
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-    const host = createBypassEmbedHost({ window: window as never, process: readyProcess(), createView: () => view as never })
+    const host = createDshHost({ window: window as never, process: readyProcess(), createView: () => view as never })
     await host.attach({ x: 0, y: 0, width: 100, height: 100 })
 
     const forward = view.handlers.get('console-message')?.[0]
@@ -213,7 +213,7 @@ describe('白屏可观测性与加载判据（2026-12-07）', () => {
     const window = fakeWindow()
     const view = fakeView()
     const events: Array<{ event: string; fields?: Record<string, unknown> }> = []
-    const host = createBypassEmbedHost({
+    const host = createDshHost({
       window: window as never,
       process: readyProcess(),
       createView: () => view as never,
@@ -229,7 +229,7 @@ describe('白屏可观测性与加载判据（2026-12-07）', () => {
     const window = fakeWindow()
     const view = fakeView()
     const events: Array<{ event: string; fields?: Record<string, unknown> }> = []
-    const host = createBypassEmbedHost({
+    const host = createDshHost({
       window: window as never,
       process: readyProcess(),
       createView: () => view as never,
@@ -246,7 +246,7 @@ describe('白屏可观测性与加载判据（2026-12-07）', () => {
     const window = fakeWindow()
     const view = fakeView()
     const events: Array<{ event: string; fields?: Record<string, unknown> }> = []
-    const host = createBypassEmbedHost({
+    const host = createDshHost({
       window: window as never,
       process: readyProcess(),
       createView: () => view as never,
@@ -270,10 +270,10 @@ describe('白屏真根因：宿主没有 log + starting 被当失败（2026-12-0
   it('start() 先返回 starting、再返回 ready → 仍然会建视图并 loadURL（不被当失败）', async () => {
     const window = fakeWindow()
     const view = fakeView()
-    const starting: BypassEmbedState = { status: 'starting' }
-    const ready: BypassEmbedState = { status: 'ready', url: 'http://127.0.0.1:5000/?token=t', port: 5000 }
+    const starting: DshState = { status: 'starting' }
+    const ready: DshState = { status: 'ready', url: 'http://127.0.0.1:5000/?token=t', port: 5000 }
     let calls = 0
-    const process: BypassEmbedProcess = {
+    const process: DshProcess = {
       state: () => ready,
       start: async () => {
         calls += 1
@@ -283,7 +283,7 @@ describe('白屏真根因：宿主没有 log + starting 被当失败（2026-12-0
       stop: async () => undefined,
       dispose: () => undefined
     }
-    const host = createBypassEmbedHost({ window: window as never, process, createView: () => view as never })
+    const host = createDshHost({ window: window as never, process, createView: () => view as never })
     const status = await host.attach({ x: 0, y: 0, width: 900, height: 700 })
     expect(status).toEqual({ status: 'ready' })
     expect(view.webContents.loadURL).toHaveBeenCalledOnce()
@@ -292,8 +292,8 @@ describe('白屏真根因：宿主没有 log + starting 被当失败（2026-12-0
 
   it('装配层必须把 log 传给宿主（否则 load / load-failed 一行都打不出来）', () => {
     const source = readFileSync(join(__dirname, '..', 'composition', 'bypassEmbed.ts'), 'utf8')
-    expect(source).toContain('createBypassEmbedHost({')
-    expect(source).toMatch(/createBypassEmbedHost\(\{[\s\S]{0,400}?log:/)
+    expect(source).toContain('createDshHost({')
+    expect(source).toMatch(/createDshHost\(\{[\s\S]{0,400}?log:/)
   })
 })
 
@@ -302,7 +302,7 @@ describe('白屏取证（2026-12-07：只取证不改逻辑）', () => {
     const window = fakeWindow()
     const view = fakeView()
     const events: Array<{ event: string; fields?: Record<string, unknown> }> = []
-    const host = createBypassEmbedHost({
+    const host = createDshHost({
       window: window as never,
       process: readyProcess(),
       createView: () => view as never,
@@ -324,7 +324,7 @@ describe('白屏取证（2026-12-07：只取证不改逻辑）', () => {
     const window = fakeWindow()
     const view = fakeView()
     const dir = mkdtempSync(join(tmpdir(), 'mb-capture-'))
-    const host = createBypassEmbedHost({
+    const host = createDshHost({
       window: window as never,
       process: readyProcess(),
       createView: () => view as never,
@@ -341,15 +341,15 @@ describe('白屏取证（2026-12-07：只取证不改逻辑）', () => {
 describe('白屏真因：cookie 叠加到 431（2026-12-07）', () => {
   it('b 视图必须用独立内存分区（不是 default session，也不带 persist:）', () => {
     const source = readFileSync(join(__dirname, 'embeddedHost.ts'), 'utf8')
-    expect(source).toContain("partition: BYPASS_EMBED_PARTITION")
-    expect(source).toContain("BYPASS_EMBED_PARTITION = 'bypass-embed'")
+    expect(source).toContain("partition: DSH_PARTITION")
+    expect(source).toContain("DSH_PARTITION = 'bypass-embed'")
     expect(source).not.toContain("partition: 'persist:")
   })
 
   it('a 每次 loadURL 之前都清一次回环 cookie（重启多少次都只有本次那一枚）', async () => {
     const window = fakeWindow()
     const view = fakeView()
-    const host = createBypassEmbedHost({
+    const host = createDshHost({
       window: window as never,
       process: readyProcess(),
       createView: () => view as never
@@ -415,7 +415,7 @@ describe('白屏真因：cookie 叠加到 431（2026-12-07）', () => {
     const window = fakeWindow()
     const view = fakeView()
     const events: Array<{ event: string; fields?: Record<string, unknown> }> = []
-    const host = createBypassEmbedHost({
+    const host = createDshHost({
       window: window as never,
       process: readyProcess(),
       createView: () => view as never,
@@ -441,7 +441,7 @@ describe('不可见就真停：隐藏即从 window 摘掉视图（2026-12-13 L1�
     const window = fakeWindow()
     const view = fakeView()
     const events: Array<{ event: string; fields?: Record<string, unknown> }> = []
-    const host = createBypassEmbedHost({
+    const host = createDshHost({
       window: window as never,
       process: readyProcess(),
       createView: () => view as never,
@@ -463,7 +463,7 @@ describe('不可见就真停：隐藏即从 window 摘掉视图（2026-12-13 L1�
   it('切回可见 → 只重新挂一次，bounds 等于传入矩形（不能先报 bounds 后挂）', async () => {
     const window = fakeWindow()
     const view = fakeView()
-    const host = createBypassEmbedHost({
+    const host = createDshHost({
       window: window as never,
       process: readyProcess(),
       createView: () => view as never
@@ -486,7 +486,7 @@ describe('不可见就真停：隐藏即从 window 摘掉视图（2026-12-13 L1�
   it('离开页面（detach）之后，迟到的 setBounds 不会把视图又挂回去', async () => {
     const window = fakeWindow()
     const view = fakeView()
-    const host = createBypassEmbedHost({
+    const host = createDshHost({
       window: window as never,
       process: readyProcess(),
       createView: () => view as never
@@ -501,7 +501,7 @@ describe('不可见就真停：隐藏即从 window 摘掉视图（2026-12-13 L1�
   it('建视图时打开后台节流（双保险：摘掉之外再让 Chromium 自己降频）', async () => {
     const window = fakeWindow()
     const view = fakeView()
-    const host = createBypassEmbedHost({
+    const host = createDshHost({
       window: window as never,
       process: readyProcess(),
       createView: () => view as never
@@ -523,7 +523,7 @@ describe('计数器 perf-probe（量完就撤）', () => {
     const window = fakeWindow()
     const view = fakeView()
     const events: Array<{ event: string; fields?: Record<string, unknown> }> = []
-    const host = createBypassEmbedHost({
+    const host = createDshHost({
       window: window as never,
       process: readyProcess(),
       createView: () => view as never,
@@ -553,7 +553,7 @@ describe('计数器 perf-probe（量完就撤）', () => {
     const window = fakeWindow()
     const view = fakeView()
     const events: Array<{ event: string; fields?: Record<string, unknown> }> = []
-    const host = createBypassEmbedHost({
+    const host = createDshHost({
       window: window as never,
       process: readyProcess(),
       createView: () => view as never,
@@ -585,7 +585,7 @@ describe('没配模型时不允许打开嵌入页', () => {
     const window = fakeWindow()
     const view = fakeView()
     const createView = vi.fn(() => view as never)
-    const host = createBypassEmbedHost({
+    const host = createDshHost({
       window: window as never,
       process: readyProcess(),
       createView,
@@ -608,7 +608,7 @@ describe('没配模型时不允许打开嵌入页', () => {
     const window = fakeWindow()
     const view = fakeView()
     const createView = vi.fn(() => view as never)
-    const host = createBypassEmbedHost({
+    const host = createDshHost({
       window: window as never,
       process: readyProcess(),
       createView,

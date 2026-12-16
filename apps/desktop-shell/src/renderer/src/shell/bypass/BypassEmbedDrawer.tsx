@@ -4,8 +4,8 @@ import type { ReactElement } from 'react'
 
 import { Drawer } from '@platform/ui/components/drawer'
 import { platformText } from '../../i18n/platformText'
-import { BypassEmbedSurface } from './BypassEmbedSurface'
-import { claimBypassEmbedHost, releaseBypassEmbedHost, requestBypassEmbedDrawer } from './bypassEmbedOwnership'
+import { DshSurface } from './BypassEmbedSurface'
+import { claimDshHost, releaseDshHost, requestDshDrawer } from './bypassEmbedOwnership'
 
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 
@@ -45,13 +45,13 @@ export const BYPASS_DRAWER_TITLE_KEY = 'nav.bypass'
  */
 export const BYPASS_DRAWER_LAYOUT_FRAMES = 1
 
-export type BypassEmbedDrawerProps = {
+export type DshDrawerProps = {
   language: AppLanguage
   open: boolean
   onClose: () => void
 }
 
-export function BypassEmbedDrawer({ language, open, onClose }: BypassEmbedDrawerProps): ReactElement {
+export function DshDrawer({ language, open, onClose }: DshDrawerProps): ReactElement {
   const fillRef = useRef<HTMLDivElement | null>(null)
   const [settled, setSettled] = useState(false)
   const [hosting, setHosting] = useState(false)
@@ -69,10 +69,10 @@ export function BypassEmbedDrawer({ language, open, onClose }: BypassEmbedDrawer
    * （2026-12-05 真机：页签每 4 秒报一次 0×0，把抽屉的视图反复藏掉）。
    */
   useEffect(() => {
-    requestBypassEmbedDrawer(open)
+    requestDshDrawer(open)
     return () => {
       // 关到底才撤销：关闭动画期间页签也不许回来抢。
-      requestBypassEmbedDrawer(false)
+      requestDshDrawer(false)
     }
   }, [open])
 
@@ -99,11 +99,11 @@ export function BypassEmbedDrawer({ language, open, onClose }: BypassEmbedDrawer
   // 拿到视图的持有权（抽屉优先，可以抢占页签）；交还时只释放自己那一份。
   useEffect(() => {
     if (!settled) return
-    claimBypassEmbedHost('drawer', { preempt: true })
+    claimDshHost('drawer', { preempt: true })
     setHosting(true)
     return () => {
       setHosting(false)
-      releaseBypassEmbedHost('drawer')
+      releaseDshHost('drawer')
     }
   }, [settled])
 
@@ -153,7 +153,7 @@ export function BypassEmbedDrawer({ language, open, onClose }: BypassEmbedDrawer
       titleKey={BYPASS_DRAWER_TITLE_KEY}
     >
       <div className="bypass-embed-drawer__fill" ref={fillRef}>
-        <BypassEmbedSurface className="bypass-embed-drawer__surface" hosting={hosting} language={language} owner="drawer" />
+        <DshSurface className="bypass-embed-drawer__surface" hosting={hosting} language={language} owner="drawer" />
       </div>
     </Drawer>
   )

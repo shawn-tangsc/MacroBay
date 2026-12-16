@@ -4,7 +4,7 @@ const composedRuntime = vi.fn()
 const composedInstance: { current: unknown } = { current: undefined }
 
 vi.mock('@platform/desktop/main/composition/bypassEmbed', () => ({
-  getBypassEmbedComposition: () => composedInstance.current
+  getDshComposition: () => composedInstance.current
 }))
 
 const accessorRuntime = vi.fn()

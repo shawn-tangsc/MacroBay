@@ -14,7 +14,7 @@ import { isAbsolute, join, relative, resolve } from 'node:path'
  *    注意**不能用观潮自己的 Electron**：实测被指纹白名单拒绝（只认 43.0.0/44.0.0/44.7.0/45.0.0-alpha.6）。
  */
 
-export type BypassEmbedLaunch = {
+export type DshLaunch = {
   /** 一个便于报错时点名的标签，不是可执行文件路径。 */
   label: string
   command: string
@@ -23,7 +23,7 @@ export type BypassEmbedLaunch = {
 }
 
 /** 走它自己的启动器时，参数就是这一串；`--port 0` 由系统分配，绝不写死端口。 */
-export const BYPASS_EMBED_APP_ARGS = Object.freeze([
+export const DSH_APP_ARGS = Object.freeze([
   '--profile',
   'web',
   '--host',
@@ -33,8 +33,8 @@ export const BYPASS_EMBED_APP_ARGS = Object.freeze([
   '--no-open'
 ])
 
-export type BypassEmbedConfig = {
-  launch: BypassEmbedLaunch
+export type DshConfig = {
+  launch: DshLaunch
   /** 旁路的私有根：HOME / DSH_HOME 都必须在它下面（启动前断言，绝不碰 ~/.dsh）。 */
   root: string
   /** 起进程到打印地址的上限。DSH web 冷启动要几秒，但超过这个数就是坏了。 */
@@ -77,14 +77,14 @@ export function bundledNodeRelative(platform: NodeJS.Platform): string {
   return join(BYPASS_RESOURCES_DIR, 'node', 'bin', platform === 'win32' ? 'node.exe' : 'node')
 }
 
-export function resolveBypassEmbedConfig(input: {
+export function resolveDshConfig(input: {
   userDataDir: string
   isPackaged: boolean
   resourcesPath: string
   /** 默认 `process.platform`。打包守卫用例显式传，好让两个目标平台的落点在同一个位置核。 */
   platform?: NodeJS.Platform
   env?: Readonly<Record<string, string | undefined>>
-}): BypassEmbedConfig {
+}): DshConfig {
   const env = input.env ?? process.env
   const root = join(input.userDataDir, 'bypass-embed')
   return {
@@ -98,7 +98,7 @@ export function resolveBypassEmbedConfig(input: {
 function resolveLaunch(
   input: { isPackaged: boolean; resourcesPath: string; platform: NodeJS.Platform },
   env: Readonly<Record<string, string | undefined>>
-): BypassEmbedLaunch {
+): DshLaunch {
   // 开发期的显式覆盖：只为一件事——把起点指到另一个解包目录做对比试验，不必改代码。
   const override = env.MACROBAY_BYPASS_EMBED_COMMAND
   if (override !== undefined && override.length > 0) {
@@ -149,7 +149,7 @@ export function bypassEmbedHomes(root: string): { home: string; dshHome: string 
 }
 
 /** 打包后那条路径必须先存在；缺了就是打包漏了东西，宁可起不来并说清原因，也不要一个 ENOENT。 */
-export function preconditionFailure(launch: BypassEmbedLaunch): string | null {
+export function preconditionFailure(launch: DshLaunch): string | null {
   if (launch.label === 'env override') return null
   return existsSync(launch.command) ? null : `launch-missing: ${launch.command}`
 }

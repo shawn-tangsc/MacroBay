@@ -4,10 +4,10 @@ import { join } from 'node:path'
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { BYPASS_EMBED_BRAND_NAME } from './dshAppearance.ts'
-import { BYPASS_EMBED_MENU_CSS } from './dshMenu.ts'
+import { DSH_BRAND_NAME } from './dshAppearance.ts'
+import { DSH_MENU_CSS } from './dshMenu.ts'
 import {
-  BYPASS_EMBED_TEAM_CSS, BYPASS_EMBED_TEAM_PROBE_JS, buildTeamProbeJs, inspectTeamShell,
+  DSH_TEAM_CSS, DSH_TEAM_PROBE_JS, buildTeamProbeJs, inspectTeamShell,
   TEAM_HOME_LINE, TEAM_SHELL_SELECTORS
 } from './dshTeamShell.ts'
 
@@ -25,8 +25,8 @@ import {
  */
 
 const css = (wrongBrand = false): string => wrongBrand
-  ? BYPASS_EMBED_TEAM_CSS.replaceAll(TEAM_SHELL_SELECTORS.brand, '.bt-side-top .bt-brandx')
-  : BYPASS_EMBED_TEAM_CSS
+  ? DSH_TEAM_CSS.replaceAll(TEAM_SHELL_SELECTORS.brand, '.bt-side-top .bt-brandx')
+  : DSH_TEAM_CSS
 
 /** 造一份新壳的 DOM：团队侧栏 + 品牌 + 账号菜单（未登录，最后一项是「Sign in to DeepSeek」）。 */
 function mountTeamShell(): void {
@@ -49,7 +49,7 @@ function mountTeamShell(): void {
 function runProbe(text: string): void {
   document.head.insertAdjacentHTML('beforeend', `<style>${text}</style>`)
   delete (window as unknown as { [key: string]: unknown }).__bypassTeamProbe
-  new Function(BYPASS_EMBED_TEAM_PROBE_JS)()
+  new Function(DSH_TEAM_PROBE_JS)()
 }
 
 const warnings = (spy: { mock: { calls: unknown[][] } }): string[] =>
@@ -70,9 +70,9 @@ beforeEach(() => {
 
 describe('新壳：品牌块只写字、不挂标记', () => {
   it('藏掉「DS Bot」那个 span，用 ::after 写名字', () => {
-    expect(BYPASS_EMBED_TEAM_CSS).toContain(`${TEAM_SHELL_SELECTORS.brand} > span { display: none !important; }`)
-    expect(BYPASS_EMBED_TEAM_CSS).toContain(`${TEAM_SHELL_SELECTORS.brand}::after`)
-    expect(BYPASS_EMBED_TEAM_CSS).toContain(`content: "${BYPASS_EMBED_BRAND_NAME}"`)
+    expect(DSH_TEAM_CSS).toContain(`${TEAM_SHELL_SELECTORS.brand} > span { display: none !important; }`)
+    expect(DSH_TEAM_CSS).toContain(`${TEAM_SHELL_SELECTORS.brand}::after`)
+    expect(DSH_TEAM_CSS).toContain(`content: "${DSH_BRAND_NAME}"`)
   })
 
   /**
@@ -80,9 +80,9 @@ describe('新壳：品牌块只写字、不挂标记', () => {
    * 这条同时挡两种回退：又把标记加回来、或者用 mask 偷偷画。
    */
   it('品牌块里不许有 ::before 标记、也不许用 mask 画（最窄宽度会挤掉操作按钮）', () => {
-    const brandBlock = rules(BYPASS_EMBED_TEAM_CSS).slice(
-      rules(BYPASS_EMBED_TEAM_CSS).indexOf(TEAM_SHELL_SELECTORS.brand),
-      rules(BYPASS_EMBED_TEAM_CSS).indexOf(TEAM_SHELL_SELECTORS.accountMenu)
+    const brandBlock = rules(DSH_TEAM_CSS).slice(
+      rules(DSH_TEAM_CSS).indexOf(TEAM_SHELL_SELECTORS.brand),
+      rules(DSH_TEAM_CSS).indexOf(TEAM_SHELL_SELECTORS.accountMenu)
     )
     expect(brandBlock).not.toContain('::before')
     expect(brandBlock).not.toContain('mask')
@@ -90,33 +90,33 @@ describe('新壳：品牌块只写字、不挂标记', () => {
   })
 
   it('字号写死 14（与它被藏掉的那颗字一致，继承会大 1px）', () => {
-    const after = BYPASS_EMBED_TEAM_CSS.slice(
-      BYPASS_EMBED_TEAM_CSS.indexOf(`${TEAM_SHELL_SELECTORS.brand}::after`),
-      BYPASS_EMBED_TEAM_CSS.indexOf(`${TEAM_SHELL_SELECTORS.accountMenu}`)
+    const after = DSH_TEAM_CSS.slice(
+      DSH_TEAM_CSS.indexOf(`${TEAM_SHELL_SELECTORS.brand}::after`),
+      DSH_TEAM_CSS.indexOf(`${TEAM_SHELL_SELECTORS.accountMenu}`)
     )
     expect(after).toContain('font-size: 14px')
     expect(after).not.toContain('font-size: 15px')
   })
 
   it('不动 .bt-brand 的 margin（余量由它自己的 margin-right:auto 吸收）', () => {
-    expect(BYPASS_EMBED_TEAM_CSS).not.toMatch(/\.bt-brand[^{]*\{[^}]*margin/)
+    expect(DSH_TEAM_CSS).not.toMatch(/\.bt-brand[^{]*\{[^}]*margin/)
   })
 
   it('rail 档不补品牌（rail 里没有品牌位，桌面端也没有）', () => {
-    expect(BYPASS_EMBED_TEAM_CSS).not.toContain('bt-rail-top')
+    expect(DSH_TEAM_CSS).not.toContain('bt-rail-top')
   })
 })
 
 describe('新壳：空态一行开场语', () => {
   it('挂在 hero 的 _scrollBody::before 上（它已是 justify-content:flex-end，天然在输入框正上方）', () => {
-    expect(BYPASS_EMBED_TEAM_CSS).toContain(`${TEAM_SHELL_SELECTORS.heroScrollBody}::before`)
+    expect(DSH_TEAM_CSS).toContain(`${TEAM_SHELL_SELECTORS.heroScrollBody}::before`)
     expect(TEAM_SHELL_SELECTORS.heroScrollBody).toBe('[data-content-phase="hero"] [class*="_scrollBody"]')
   })
 
   it('文案与样式按定稿：14px / 次级文字色 / 居中 / 距输入框 16', () => {
-    const block = BYPASS_EMBED_TEAM_CSS.slice(
-      BYPASS_EMBED_TEAM_CSS.indexOf(`${TEAM_SHELL_SELECTORS.heroScrollBody}::before`),
-      BYPASS_EMBED_TEAM_CSS.length
+    const block = DSH_TEAM_CSS.slice(
+      DSH_TEAM_CSS.indexOf(`${TEAM_SHELL_SELECTORS.heroScrollBody}::before`),
+      DSH_TEAM_CSS.length
     )
     expect(block).toContain(`content: "${TEAM_HOME_LINE}"`)
     expect(block).toContain('font-size: 14px')
@@ -126,8 +126,8 @@ describe('新壳：空态一行开场语', () => {
   })
 
   it('不写成 StateView 那种空态块（那会把「空」说成「出错」）', () => {
-    expect(rules(BYPASS_EMBED_TEAM_CSS)).not.toContain('StateView')
-    expect(rules(BYPASS_EMBED_TEAM_CSS)).not.toContain('role="alert"')
+    expect(rules(DSH_TEAM_CSS)).not.toContain('StateView')
+    expect(rules(DSH_TEAM_CSS)).not.toContain('role="alert"')
   })
 
   /**
@@ -135,9 +135,9 @@ describe('新壳：空态一行开场语', () => {
    * 品牌名 + 空态那一句。再加第三条，就说明我们在替它画界面了。
    */
   it('带字的 content 只有两条：品牌名 + 空态那一句', () => {
-    const declared = (BYPASS_EMBED_TEAM_CSS.match(/content: "[^"]+"/gu) ?? [])
+    const declared = (DSH_TEAM_CSS.match(/content: "[^"]+"/gu) ?? [])
       .map((declaration) => declaration.slice('content: "'.length, -1))
-    expect(declared).toEqual([BYPASS_EMBED_BRAND_NAME, TEAM_HOME_LINE])
+    expect(declared).toEqual([DSH_BRAND_NAME, TEAM_HOME_LINE])
   })
 })
 
@@ -177,8 +177,8 @@ describe('新壳：探针只报真问题', () => {
   })
 
   it('探针带着我们的日志前缀与幂等标记（宿主只转发带前缀的那条）', () => {
-    expect(BYPASS_EMBED_TEAM_PROBE_JS).toContain('[bypass-embed]')
-    expect(BYPASS_EMBED_TEAM_PROBE_JS).toContain('__bypassTeamProbe')
+    expect(DSH_TEAM_PROBE_JS).toContain('[bypass-embed]')
+    expect(DSH_TEAM_PROBE_JS).toContain('__bypassTeamProbe')
     expect(buildTeamProbeJs()).toContain(JSON.stringify(TEAM_SHELL_SELECTORS))
   })
 })
@@ -207,7 +207,7 @@ describe('新壳：命不中要能看见（真跑探针）', () => {
   it('账号菜单那条规则被拿掉 → 报 team-shell-account-last-item-visible', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     mountTeamShell()
-    runProbe(BYPASS_EMBED_TEAM_CSS.replace(
+    runProbe(DSH_TEAM_CSS.replace(
       '.bt-account-menu > [role="menuitem"]:last-child { display: none !important; }',
       ''
     ))
@@ -229,6 +229,6 @@ describe('旧壳规则一行都不许删', () => {
     expect(menu).toContain('[class*="signedOutMenu"]')
     // 新壳的选择器不许混进旧壳的模块：两套并存、各管各的类名。
     expect(menu).not.toContain('.bt-account-menu')
-    expect(BYPASS_EMBED_MENU_CSS).not.toContain('.bt-account-menu')
+    expect(DSH_MENU_CSS).not.toContain('.bt-account-menu')
   })
 })

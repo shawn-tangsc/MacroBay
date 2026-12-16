@@ -4,11 +4,11 @@ import type { ReactElement } from 'react'
 
 import { Button } from 'antd'
 import { platformText } from '../../i18n/platformText'
-import { BypassEmbedSurface } from './BypassEmbedSurface'
+import { DshSurface } from './BypassEmbedSurface'
 import { BYPASS_DRAWER_EVENT } from './bypassEmbedEvents'
 import {
-  claimBypassEmbedHost, getBypassEmbedHostOwner, isBypassEmbedDrawerRequested, releaseBypassEmbedHost,
-  subscribeBypassEmbedHostOwner
+  claimDshHost, getDshHostOwner, isDshDrawerRequested, releaseDshHost,
+  subscribeDshHostOwner
 } from './bypassEmbedOwnership'
 
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
@@ -30,22 +30,22 @@ import './bypassEmbedPage.css'
  * 失败时这一块显示「不可用 + 原因 + 重试」（在 `BypassEmbedSurface` 里），其它页面照常——绝不整窗白屏。
  */
 
-export function BypassEmbedPage({ language }: Readonly<{ language: AppLanguage }>): ReactElement {
-  const owner = useSyncExternalStore(subscribeBypassEmbedHostOwner, getBypassEmbedHostOwner, getBypassEmbedHostOwner)
+export function DshPage({ language }: Readonly<{ language: AppLanguage }>): ReactElement {
+  const owner = useSyncExternalStore(subscribeDshHostOwner, getDshHostOwner, getDshHostOwner)
   const drawerRequested = useSyncExternalStore(
-    subscribeBypassEmbedHostOwner, isBypassEmbedDrawerRequested, isBypassEmbedDrawerRequested
+    subscribeDshHostOwner, isDshDrawerRequested, isDshDrawerRequested
   )
 
   // 抽屉一开着（还没抢到持有权的那几帧也算），页签就不认领、不挂 Surface——
   // 它一旦挂上就会发矩形（含 0×0），把抽屉的视图藏掉。
   useEffect(() => {
-    if (owner === null && !drawerRequested) claimBypassEmbedHost('tab')
+    if (owner === null && !drawerRequested) claimDshHost('tab')
   }, [owner, drawerRequested])
 
   // 卸载才交还。先看是不是自己拿着——抽屉拿着时去 detach，会把抽屉的视图一起摘掉。
   useEffect(() => () => {
-    if (getBypassEmbedHostOwner() !== 'tab') return
-    releaseBypassEmbedHost('tab')
+    if (getDshHostOwner() !== 'tab') return
+    releaseDshHost('tab')
     void window.platform.bypassEmbed.detach()
   }, [])
 
@@ -66,7 +66,7 @@ export function BypassEmbedPage({ language }: Readonly<{ language: AppLanguage }
 
   return (
     <div className="bypass-embed-page" data-bypass-embed="page">
-      <BypassEmbedSurface className="bypass-embed-page__surface" hosting={owner === 'tab'} language={language} owner="tab" />
+      <DshSurface className="bypass-embed-page__surface" hosting={owner === 'tab'} language={language} owner="tab" />
     </div>
   )
 }

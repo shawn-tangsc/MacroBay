@@ -1,4 +1,4 @@
-import { getBypassEmbedComposition } from '@platform/desktop/main/composition/bypassEmbed'
+import { getDshComposition } from '@platform/desktop/main/composition/bypassEmbed'
 import { resolveDshBriefRuntime } from '@platform/ai/agent/frameworks/dsh/dshProcessAccess'
 
 import type { DailyBriefAgentRunner } from './dailyBriefAgentRunner'
@@ -22,7 +22,7 @@ export function createDailyBriefRunnerForRuntime(): DailyBriefAgentRunner {
  * 装配还没起（或那一版没给）时退回平台自己的访问口。两条都拿不到 → `dsh-unavailable`。
  */
 async function resolveBriefRuntime(): Promise<Readonly<{ port: never; botId: string }> | undefined> {
-  const composed = getBypassEmbedComposition()?.resolveDshBriefRuntime
+  const composed = getDshComposition()?.resolveDshBriefRuntime
   if (composed !== undefined) return (await composed().catch(() => undefined)) as never
   return (await resolveDshBriefRuntime({ botRoleKey: 'zodiac-rabbit' })) as never
 }

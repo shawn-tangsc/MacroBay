@@ -5,8 +5,8 @@ import { PageActivationProvider } from '@platform/ui/shell/PageActivationContext
 import type { WorkspaceTabSnapshot, WorkspaceTabState } from '@platform/workspace/contracts'
 import { platformText } from '../../i18n/platformText'
 import {
-  isBypassEmbedDrawerRequested,
-  subscribeBypassEmbedHostOwner
+  isDshDrawerRequested,
+  subscribeDshHostOwner
 } from '../bypass/bypassEmbedOwnership'
 
 /**
@@ -44,9 +44,9 @@ export function workspaceTabElementIds(workspaceInstanceKey: string): { tabId: s
  */
 function useDrawerCoversWorkspace(): boolean {
   return useSyncExternalStore(
-    subscribeBypassEmbedHostOwner,
-    isBypassEmbedDrawerRequested,
-    isBypassEmbedDrawerRequested
+    subscribeDshHostOwner,
+    isDshDrawerRequested,
+    isDshDrawerRequested
   )
 }
 

@@ -17,7 +17,7 @@ import {
   assertIsolatedHome,
   bypassEmbedHomes,
   preconditionFailure,
-  type BypassEmbedConfig
+  type DshConfig
 } from './dshConfig'
 
 /**
@@ -33,7 +33,7 @@ import {
  *  → 7) MCP 先起服务再写它的配置（配置里的端口必须是现成的）。
  */
 export type PrepareStartInput = Readonly<{
-  config: BypassEmbedConfig
+  config: DshConfig
   /** 清掉上一次留下的进程记录（pid + 启动时刻 + 命令三者全同才动）。 */
   cleanupStale: () => void
   resolveCredential?: () => Promise<
@@ -62,7 +62,7 @@ export type PrepareStartResult =
   /** 具名原因；调用方据此落 `failed`。 */
   | Readonly<{ ok: false; reason: string }>
 
-export async function prepareBypassEmbedStart(input: PrepareStartInput): Promise<PrepareStartResult> {
+export async function prepareDshStart(input: PrepareStartInput): Promise<PrepareStartResult> {
   const { config } = input
   // 凭据拿到就注入 env；拿不到也照常启动——「起没起来」与「有没有模型 Key」是两件事。
   let credentialEnv: Readonly<Record<string, string>> = {}
