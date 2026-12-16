@@ -63,7 +63,7 @@ export type DshPresetSpec = {
  * 这三本的 skill 目录与产品侧的代码都保留：用户说的是「角色不要了」，不是「技能删掉」。
  *
  * 十二生肖**不在这里手写第二份**：它们由构建期脚本从产品的 `contracts/agentRoles.ts` 渲染成
- * `build/bypass-embed-roles.json`，下面把它接在手写这一条之后。
+ * `build/dsh-roles.json`，下面把它接在手写这一条之后。
  */
 /**
  * 语气只管对话，产出按各自的 skill（用户 2026-12-10 定）：

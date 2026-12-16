@@ -17,7 +17,7 @@ import { readGeneratedDshRoles } from './dshGeneratedRoles.ts'
 export const AVATAR_DATA_URL_LIMIT = 160_000
 
 /**
- * 产品角色的头像素材：来自产品角色表的生成物 `build/bypass-embed-roles.json` ——
+ * 产品角色的头像素材：来自产品角色表的生成物 `build/dsh-roles.json` ——
  * **不在平台手抄第二份名单或路径**。读不到就为空，角色退回图形头像，不阻塞建角色。
  *
  * 素材由产品角色包提供：512×512 JPEG（约 45–50 KB），base64 后仍远低于 160 000 上限，

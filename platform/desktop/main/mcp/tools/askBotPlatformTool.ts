@@ -145,7 +145,7 @@ export function createAskBotPlatformTool(input: {
     /**
      * 可派目标 = 生成的角色表 ＋ **主 Bot**（2026-12-11 用户：要一帖一群，得让巳蛇喊得动小道童）。
      *
-     * 主 Bot 是 DSH 自建的（`CHIEF_NAME`），不在 `bypass-embed-roles.json` 里，所以原来
+     * 主 Bot 是 DSH 自建的（`CHIEF_NAME`），不在 `dsh-roles.json` 里，所以原来
      * `resolveAskBotTarget` 按角色名找不到它、直接回 `bot-not-found`——通道在、目标解析不过。
      * 这里把「活着的主 Bot」并进目标表：**只加它一个**，不把用户自建的 bot 都放进来。
      */

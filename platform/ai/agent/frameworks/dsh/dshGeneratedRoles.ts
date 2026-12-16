@@ -3,7 +3,7 @@
  *
  * 旁路侧的十二生肖角色**不在平台里手写第二份**：构建期脚本
  * `scripts/generate-dsh-roles.mts` 从产品的 `contracts/agentRoles.ts`（唯一真源）
- * 渲染出 `build/bypass-embed-roles.json`，这里只读文件。
+ * 渲染出 `build/dsh-roles.json`，这里只读文件。
  *
  * 理由与共用写法那条完全相同：平台不许 import 产品代码（分层规矩），而这份数据必须与产品
  * 那张表逐字一致——两份手抄的名单迟早会漂，且不会有任何用例报错。
@@ -48,10 +48,10 @@ const text = (value: unknown): value is string => typeof value === 'string' && v
 
 /** 读构建期渲染的那份角色表；读不到或不合法就返回空（调用方据此只留手写的那几条）。 */
 export function readGeneratedDshRoles(): readonly GeneratedDshRole[] {
-  const fromEnv = globalThis.process.env.MACROBAY_BYPASS_EMBED_ROLES
+  const fromEnv = globalThis.process.env.MACROBAY_DSH_ROLES
   const raw = fromEnv !== undefined && fromEnv.trim().length > 0
     ? fromEnv
-    : readFileOrUndefined(join(globalThis.process.cwd(), 'build', 'bypass-embed-roles.json'))
+    : readFileOrUndefined(join(globalThis.process.cwd(), 'build', 'dsh-roles.json'))
   if (raw === undefined) return []
   let parsed: unknown
   try {
@@ -123,10 +123,10 @@ export type GeneratedReadCapability = Readonly<{
 }>
 
 export function readGeneratedReadCapabilities(): readonly GeneratedReadCapability[] {
-  const fromEnv = globalThis.process.env.MACROBAY_BYPASS_EMBED_ROLES
+  const fromEnv = globalThis.process.env.MACROBAY_DSH_ROLES
   const raw = fromEnv !== undefined && fromEnv.trim().length > 0
     ? fromEnv
-    : readFileOrUndefined(join(globalThis.process.cwd(), 'build', 'bypass-embed-roles.json'))
+    : readFileOrUndefined(join(globalThis.process.cwd(), 'build', 'dsh-roles.json'))
   if (raw === undefined) return []
   let parsed: unknown
   try {

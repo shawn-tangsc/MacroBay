@@ -44,8 +44,8 @@ describe('产品技能进包', () => {
       const body = readFileSync(join(SKILLS_DIR, id, 'SKILL.md'), 'utf8').trim()
       expect(body.length, `${id}/SKILL.md 是空的`).toBeGreaterThan(0)
     }
-    // `build/bypass-embed-roles.json` 里每个 skillDir 都必须在同一份目录里找得到。
-    const roles = JSON.parse(readFileSync(join(REPO, 'build', 'bypass-embed-roles.json'), 'utf8')) as {
+    // `build/dsh-roles.json` 里每个 skillDir 都必须在同一份目录里找得到。
+    const roles = JSON.parse(readFileSync(join(REPO, 'build', 'dsh-roles.json'), 'utf8')) as {
       roles?: readonly { skillDir?: string }[]
       bots?: readonly { skillDir?: string }[]
     }

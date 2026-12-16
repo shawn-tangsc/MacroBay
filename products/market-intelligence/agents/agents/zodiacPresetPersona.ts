@@ -8,7 +8,7 @@ import { zodiacPersonaText } from './zodiacPersonas'
  * 旁路（嵌入端）十二生肖角色的人设渲染。
  *
  * 构建期脚本 `scripts/generate-dsh-roles.mts` 从 `contracts/agentRoles.ts`
- * （唯一真源）渲染出 `build/bypass-embed-roles.json`；平台只读生成物，不在平台手写第二份。
+ * （唯一真源）渲染出 `build/dsh-roles.json`；平台只读生成物，不在平台手写第二份。
  *
  * 发帖角色在这里把同一份发帖写法整段带上；其余角色的人设只给一句话 + 指向自己那几份
  * SKILL.md，判断规矩留在 skill 里。

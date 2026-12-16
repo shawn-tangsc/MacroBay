@@ -7,7 +7,7 @@ import { intelligenceAgentCapabilities } from './capabilityCatalog'
 
 /**
  * 旁路生成物与源的一致性（Chief 2026-12-11 第四条守卫）：
- * 「数据常识」写进每个 bot 的 instructions，它的事实来自 `build/bypass-embed-roles.json`，
+ * 「数据常识」写进每个 bot 的 instructions，它的事实来自 `build/dsh-roles.json`，
  * 而那份文件是**生成**的。手改生成物不改源，这里就红——否则模型读到的是一份没人维护的清单。
  *
  * 生成入口：`pnpm generate:dsh-roles`（pretest / prebuild / predev 都会跑）。
@@ -25,7 +25,7 @@ const requiredKeys = (schema: unknown): string[] => {
 
 describe('旁路生成物（数据常识的事实来源）', () => {
   it('与能力目录逐条一致：手改生成物而不改源即红', () => {
-    const file = join(process.cwd(), 'build', 'bypass-embed-roles.json')
+    const file = join(process.cwd(), 'build', 'dsh-roles.json')
     const raw = readFileSync(file, 'utf8')
     const generated = (JSON.parse(raw) as { capabilities?: GeneratedCapability[] }).capabilities
     expect(generated, '生成物里没有 capabilities：先跑 pnpm generate:dsh-roles').toBeDefined()

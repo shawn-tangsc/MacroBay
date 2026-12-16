@@ -72,6 +72,6 @@ const capabilities = intelligenceAgentCapabilities
 
 const outDir = join(process.cwd(), 'build')
 mkdirSync(outDir, { recursive: true })
-const target = join(outDir, 'bypass-embed-roles.json')
+const target = join(outDir, 'dsh-roles.json')
 writeFileSync(target, `${JSON.stringify({ roles, capabilities }, null, 2)}\n`, 'utf8')
 console.log(`generate-dsh-roles: ${target} (${roles.length} 个角色, ${capabilities.length} 条只读能力)`)
