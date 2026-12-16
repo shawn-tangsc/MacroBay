@@ -1,24 +1,24 @@
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { applyProxyEnvironment, type BypassProxyDecision } from '../../../ai/agent/frameworks/dsh/bypassEmbedProxy'
-import { ensureAgentPresets } from '../../../ai/agent/frameworks/dsh/bypassEmbedPresets'
-import { ensureMcpClientConfig } from '../../../ai/agent/frameworks/dsh/bypassEmbedMcp'
-import { ensureStartupNoticeAcknowledged } from '../../../ai/agent/frameworks/dsh/bypassEmbedStartupNotice'
-import { presentSections, readPatchText } from '../../../ai/agent/frameworks/dsh/bypassPatchWriter'
-import { ensureWorkspaceSeed } from '../../../ai/agent/frameworks/dsh/bypassEmbedWorkspaceSeed'
-import { applyDsBotPreSpawn } from '../../../ai/agent/frameworks/dsh/bypassEmbedDsBotPreSpawn'
+import { applyProxyEnvironment, type BypassProxyDecision } from './bypassEmbedProxy'
+import { ensureAgentPresets } from './bypassEmbedPresets'
+import { ensureMcpClientConfig } from './bypassEmbedMcp'
+import { ensureStartupNoticeAcknowledged } from './bypassEmbedStartupNotice'
+import { presentSections, readPatchText } from './bypassPatchWriter'
+import { ensureWorkspaceSeed } from './bypassEmbedWorkspaceSeed'
+import { applyDsBotPreSpawn } from './bypassEmbedDsBotPreSpawn'
 import {
   BYPASS_WORKSPACE_TITLE,
   ensureDefaultWorkspaceTitle,
   ensureProfileWorkspaceDirectory
-} from '../../../ai/agent/frameworks/dsh/bypassEmbedWorkspace'
+} from './bypassEmbedWorkspace'
 import {
   assertIsolatedHome,
   bypassEmbedHomes,
   preconditionFailure,
   type BypassEmbedConfig
-} from '../../../ai/agent/frameworks/dsh/bypassEmbedConfig'
+} from './bypassEmbedConfig'
 
 /**
  * Owner: platform/desktop/main/bypassEmbed。

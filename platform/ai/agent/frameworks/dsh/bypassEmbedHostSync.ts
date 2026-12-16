@@ -5,9 +5,9 @@
  * 设置提交、供应商保存后，如果有效出口或模型凭据变了，就重启宿主让新的环境生效。
  */
 
-import { resolveActiveProxy } from '../../../network/activeProxyState'
+import { resolveActiveProxy } from '../../../../network/activeProxyState'
 
-import { proxyEnvironment, type BypassProxyDecision } from '../../../ai/agent/frameworks/dsh/bypassEmbedProxy'
+import { proxyEnvironment, type BypassProxyDecision } from './bypassEmbedProxy'
 
 export type HostProxyInput = { decision: BypassProxyDecision; bypassRules: string }
 export type HostCredentialResult =

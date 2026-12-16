@@ -6,8 +6,8 @@ import { resolveChildExit } from './bypassEmbedChildExit'
 import { appendStdoutTail, parseAddressLine } from './bypassEmbedAddressLine'
 import { terminateChild } from './bypassEmbedChildKill'
 import { createProcessRecordStore } from './bypassEmbedProcessRecord'
-import { prepareBypassEmbedStart } from '../../../../desktop/main/bypassEmbed/bypassEmbedStartPreparation'
-import { decideStartTimeoutVerdict, lateStartDeadline } from '../../../../desktop/main/bypassEmbed/bypassEmbedStartTimeout'
+import { prepareBypassEmbedStart } from './bypassEmbedStartPreparation'
+import { decideStartTimeoutVerdict, lateStartDeadline } from './bypassEmbedStartTimeout'
 import {
   BYPASS_EMBED_APP_ARGS,
   type BypassEmbedConfig

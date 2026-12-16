@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const resolveActiveProxyMock = vi.hoisted(() => vi.fn())
-vi.mock('../../../network/activeProxyState', () => ({ resolveActiveProxy: resolveActiveProxyMock }))
+vi.mock('../../../../network/activeProxyState', () => ({ resolveActiveProxy: resolveActiveProxyMock }))
 
 import { createHostSync, type HostCredentialResult } from './bypassEmbedHostSync'
 
