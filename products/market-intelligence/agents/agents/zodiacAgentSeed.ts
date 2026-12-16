@@ -4,7 +4,7 @@ import type { AppLanguage } from '@platform/settings/schema/appSettings'
 
 import { BYPASS_DATA_GUARD } from '@platform/ai/agent/frameworks/dsh/bypassEmbedPresets'
 
-import { seededInstructionsHash } from '@platform/ai/agent-platform/store/agentSeedInstructions'
+import { seededInstructionsHash } from '@platform/ai/agent/contracts/agentSeedInstructions'
 
 import { AGENT_ROLE_SEED_VERSION, agentRoleTableDigest, type AgentRole } from '../../contracts/agentRoles'
 import { TONE_SCOPE_RULE, zodiacPersonaText } from './zodiacPersonas'

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { AgentEntity } from '../schemas/agentSchemas'
-import { seededInstructionsHash } from './agentSeedInstructions'
+import { seededInstructionsHash } from '../../agent/contracts/agentSeedInstructions'
 import type { AgentStoreSeed, AgentStoreState } from './agentStore'
 import {
   createAgentPersistentStore,

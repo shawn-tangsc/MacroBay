@@ -20,7 +20,7 @@ import { BYPASS_PRESETS } from '@platform/ai/agent/frameworks/dsh/bypassEmbedPre
 import { buildRosterPlans, ENABLED_ROSTER_IDS } from '@platform/ai/agent/frameworks/dsh/bypassEmbedDsBotRoster'
 import { createAgentStoreState } from '@platform/ai/agent-platform/store/agentStore'
 import { mergeAgentStoreSeeds } from '@platform/ai/agent-platform/store/agentPersistentStore'
-import { seededInstructionsHash } from '@platform/ai/agent-platform/store/agentSeedInstructions'
+import { seededInstructionsHash } from '@platform/ai/agent/contracts/agentSeedInstructions'
 
 import { buildZodiacAgentSeed, legacyZodiacPersonaPrefixes } from './zodiacAgentSeed'
 import { createProductAgentSeed as createOxSeed } from './zodiac/ox'
