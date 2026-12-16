@@ -10,7 +10,12 @@ export {
   chiefPersona,
   ensureAgentPresets
 } from '../frameworks/dsh/dshPresets'
-export { CHIEF_NAME, ENABLED_ROSTER_IDS, buildRosterPlans } from '../frameworks/dsh/dshDsBotRoster'
+export { CHANNEL_BOT_NAME, CHIEF_NAME, ENABLED_ROSTER_IDS, buildRosterPlans, sessionDirBytes, sessionDirExists } from '../frameworks/dsh/dshDsBotRoster'
 export { readBotsForRoster } from '../frameworks/dsh/dshDsBotRosterInputs'
 export { readRosterMap } from '../frameworks/dsh/dshDsBotState'
 export { readGeneratedDshRoles } from '../frameworks/dsh/dshGeneratedRoles'
+export type { ApplyRosterOutcome } from '../frameworks/dsh/dshDsBotStartupOnce'
+export type {
+  DshRosterRebuildResult as RosterRebuildResult,
+  DshRolesSnapshot as RosterSnapshot
+} from '../frameworks/dsh/dshRosterIpc'

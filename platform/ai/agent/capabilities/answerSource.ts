@@ -20,6 +20,7 @@ export {
   getChannelAnswerSource,
   setChannelConversationAllowlist
 } from '../frameworks/dsh/dshChannelAnswerSource'
+export { setLateReplySink } from '../frameworks/dsh/dshDsBotChat'
 
 export const installChannelAnswerSource: typeof dshInstallChannelAnswerSource = (deps) => {
   requireAgentCapability('answerSource')

@@ -4,8 +4,10 @@
  * 今天委托当前提供方（`frameworks/dsh`）；只做转发，不新增能力。
  */
 export type { AskOtherResult } from '../frameworks/dsh/askBotCrossAsk'
-export type { AskBotWorkflow, AskBotWorkflowContext } from '../frameworks/dsh/dshAskBot'
+export type { AskBotInvocationResult, AskBotWorkflow, AskBotWorkflowContext } from '../frameworks/dsh/dshAskBot'
 export {
+  ASK_BOT_TARGET_LIMIT,
+  askBotFailureText,
   createAskBot,
   createAskBotTool,
   getAskBotWorkflow,

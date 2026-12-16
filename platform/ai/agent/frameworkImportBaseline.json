@@ -1,16 +1,6 @@
 {
   "note": "存量直引 frameworks/* 的精确基线：文件 -> 说明符，只许变短（S1a/S1b 迁移时逐条删除）。",
   "entries": [
-    "platform/desktop/main/channelAttachmentTurnText.ts -> @platform/ai/agent/frameworks/dsh/dshMcp",
-    "platform/desktop/main/composition/askBotAsyncDelivery.test.ts -> @platform/ai/agent/frameworks/dsh/dshAskBot",
-    "platform/desktop/main/composition/askBotAsyncDelivery.ts -> @platform/ai/agent/frameworks/dsh/dshAskBot",
-    "platform/desktop/main/composition/askBotFailureWiring.test.ts -> @platform/ai/agent/frameworks/dsh/dshAskBot",
-    "platform/desktop/main/composition/channelLateReplyWiring.ts -> @platform/ai/agent/frameworks/dsh/dshDsBotChat",
-    "platform/desktop/main/composition/channelLateReplyWiring.ts -> @platform/ai/agent/frameworks/dsh/dshFreshPartExperiment",
-    "platform/desktop/main/composition/channelLateReplyWiring.ts -> @platform/ai/agent/frameworks/dsh/dshFreshPartStart",
-    "platform/desktop/main/composition/channelLateReplyWiring.ts -> @platform/ai/agent/frameworks/dsh/dshGeneratedRoles",
-    "platform/desktop/main/composition/channelLateReplyWiring.ts -> @platform/ai/agent/frameworks/dsh/dshPostGenerationRunner",
-    "platform/desktop/main/composition/channelsAndJobs.ts -> @platform/ai/agent/frameworks/dsh/dshDsBotRoster",
     "platform/desktop/main/composition/dshComposition.ts -> @platform/ai/agent/frameworks/dsh/dshAppearance",
     "platform/desktop/main/composition/dshComposition.ts -> @platform/ai/agent/frameworks/dsh/dshChiefAvatar",
     "platform/desktop/main/composition/dshComposition.ts -> @platform/ai/agent/frameworks/dsh/dshConfig",
@@ -40,7 +30,6 @@
     "platform/desktop/main/composition/dshComposition.ts -> @platform/ai/agent/frameworks/dsh/dshSelfCheckHidden",
     "platform/desktop/main/composition/dshComposition.ts -> @platform/ai/agent/frameworks/dsh/dshWorkspace",
     "platform/desktop/main/composition/dshComposition.ts -> @platform/ai/agent/frameworks/dsh/registerDshIpc",
-    "platform/desktop/main/composition/dshMcpToolsProvider.ts -> @platform/ai/agent/frameworks/dsh/dshToolLedger",
     "platform/desktop/main/composition/dshPort.ts -> @platform/ai/agent/frameworks/dsh/dshEnsureRunning",
     "platform/desktop/main/composition/dshPort.ts -> @platform/ai/agent/frameworks/dsh/dshHttpTransport",
     "platform/desktop/main/composition/dshPort.ts -> @platform/ai/agent/frameworks/dsh/dshInvocationPort",
@@ -51,8 +40,6 @@
     "platform/desktop/main/composition/dshWorkFallback.ts -> @platform/ai/agent/frameworks/dsh/dshGeneratedRoles",
     "platform/desktop/main/composition/dshWorkFallback.ts -> @platform/ai/agent/frameworks/dsh/dshProcessAccess",
     "platform/desktop/main/composition/dshWorkFallback.ts -> @platform/ai/agent/frameworks/dsh/dshWorkResultFallback",
-    "platform/desktop/main/productAgentPlatformWiring.askOther.test.ts -> @platform/ai/agent/frameworks/dsh/dshAskBot",
-    "platform/desktop/main/productAgentPlatformWiring.ts -> @platform/ai/agent/frameworks/dsh/askBotCrossAsk",
     "platform/desktop/main/window/embeddedHost.test.ts -> @platform/ai/agent/frameworks/dsh/dshPerfProbe",
     "platform/desktop/main/window/embeddedHost.test.ts -> @platform/ai/agent/frameworks/dsh/dshProcess",
     "platform/desktop/main/window/embeddedHost.ts -> @platform/ai/agent/frameworks/dsh/dshAppearance",
@@ -61,8 +48,6 @@
     "platform/desktop/main/window/embeddedHost.ts -> @platform/ai/agent/frameworks/dsh/dshMenu",
     "platform/desktop/main/window/embeddedHost.ts -> @platform/ai/agent/frameworks/dsh/dshPerfProbe",
     "platform/desktop/main/window/embeddedHost.ts -> @platform/ai/agent/frameworks/dsh/dshProcess",
-    "platform/desktop/main/window/embeddedHost.ts -> @platform/ai/agent/frameworks/dsh/dshTeamShell",
-    "platform/desktop/preload/namespaces/agentRoles.ts -> @platform/ai/agent/frameworks/dsh/dshDsBotStartupOnce",
-    "platform/desktop/preload/namespaces/agentRoles.ts -> @platform/ai/agent/frameworks/dsh/dshRosterIpc"
+    "platform/desktop/main/window/embeddedHost.ts -> @platform/ai/agent/frameworks/dsh/dshTeamShell"
   ]
 }

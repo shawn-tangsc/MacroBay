@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { ASK_BOT_TARGET_LIMIT, createAskBot } from '@platform/ai/agent/frameworks/dsh/dshAskBot'
-import type { AskBotInvocationResult } from '@platform/ai/agent/frameworks/dsh/dshAskBot'
+import { ASK_BOT_TARGET_LIMIT, createAskBot } from '@platform/ai/agent/capabilities/askBot'
+import type { AskBotInvocationResult } from '@platform/ai/agent/capabilities/askBot'
 import {
   PRODUCT_ASK_SYNC_WINDOW_MS, platformAskBotOf, resetPlatformAskBotForTest, setPlatformAskBotForTest
 } from './mcp/tools/askBotPlatformTool'

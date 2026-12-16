@@ -13,6 +13,12 @@ export {
 export { readDshRunUsages } from '../frameworks/dsh/dshRunUsage'
 export { newsFreshPartEnabled } from '../frameworks/dsh/dshFreshPartExperiment'
 export {
+  FRESH_PART_EXPERIMENT_ROLE_KEY,
+  createFreshPartExperiment,
+  isFreshPartExperimentEnabled
+} from '../frameworks/dsh/dshFreshPartExperiment'
+export { findDshBotIdByName, startFreshPartViaDsh } from '../frameworks/dsh/dshFreshPartStart'
+export {
   beginNewsAnalysisRun,
   claimFreshPartForNewsRun,
   endNewsAnalysisRun,
@@ -22,3 +28,5 @@ export {
   beginAnalysisToolLedger,
   endAnalysisToolLedger
 } from '../frameworks/dsh/dshToolLedger'
+export { wrapToolWithAnalysisBudget } from '../frameworks/dsh/dshToolLedger'
+export { DSH_MCP_SERVER_NAME } from '../frameworks/dsh/dshMcp'

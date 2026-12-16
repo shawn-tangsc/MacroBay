@@ -1,4 +1,4 @@
-import type { AskOtherResult } from '@platform/ai/agent/frameworks/dsh/askBotCrossAsk'
+import type { AskOtherResult } from '@platform/ai/agent/capabilities/askBot'
 import { platformAskBotHandle } from './mcp/tools/askBotPlatformTool'
 import type { WebSearchFetchUrlsRequest, WebSearchResponse, WebSearchSearchKeywordsRequest } from '../../ai/web-search/contracts/webSearchContracts'
 import type { WebSearchService } from '../../ai/web-search/runtime/WebSearchService'

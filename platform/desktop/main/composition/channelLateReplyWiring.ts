@@ -16,18 +16,18 @@ import {
   findChannelConversationByKeyHash,
   hasActiveDispatchForConversation
 } from '../../../channels/channelLateReplyLookup'
-import { setLateReplySink } from '@platform/ai/agent/frameworks/dsh/dshDsBotChat'
-import { setPostRevisionChannelSender } from '@platform/ai/agent/frameworks/dsh/dshPostGenerationRunner'
+import { setLateReplySink } from '@platform/ai/agent/capabilities/answerSource'
+import { setPostRevisionChannelSender } from '@platform/ai/agent/capabilities/postGeneration'
 import { askBotSinkFromDelivery, setAskBotAsyncDeliverySink } from './askBotAsyncDelivery'
 import { findChannelDeliveryRecords } from '../../../channels/channelDeliveryRecordLookup'
 import { setChannelDeliveryRecordQuery } from '../mcp/channelDeliveryRecordTools'
-import { readGeneratedDshRoles } from '@platform/ai/agent/frameworks/dsh/dshGeneratedRoles'
+import { readGeneratedDshRoles } from '@platform/ai/agent/capabilities/roster'
 import {
   createFreshPartExperiment,
   isFreshPartExperimentEnabled,
   FRESH_PART_EXPERIMENT_ROLE_KEY
-} from '@platform/ai/agent/frameworks/dsh/dshFreshPartExperiment'
-import { findDshBotIdByName, startFreshPartViaDsh } from '@platform/ai/agent/frameworks/dsh/dshFreshPartStart'
+} from '@platform/ai/agent/capabilities/runtime'
+import { findDshBotIdByName, startFreshPartViaDsh } from '@platform/ai/agent/capabilities/runtime'
 
 type LateReplyDatabase = Parameters<typeof findChannelConversationByKeyHash>[0]
 

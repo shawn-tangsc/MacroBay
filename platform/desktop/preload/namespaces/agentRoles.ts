@@ -1,11 +1,7 @@
 import type { IpcRenderer } from 'electron'
 
 import { IpcChannels } from '../../ipc/channels'
-import type { ApplyRosterOutcome } from '@platform/ai/agent/frameworks/dsh/dshDsBotStartupOnce'
-import type {
-  DshRosterRebuildResult,
-  DshRolesSnapshot
-} from '@platform/ai/agent/frameworks/dsh/dshRosterIpc'
+import type { ApplyRosterOutcome, RosterRebuildResult, RosterSnapshot } from '@platform/ai/agent/capabilities/roster'
 
 /**
  * 花名册（DSH 角色）的 preload 入口：**三条**，只服务设置里的「AI 角色」那一屏。
@@ -18,7 +14,7 @@ import type {
  */
 export function createAgentRolesNamespace(ipcRenderer: IpcRenderer) {
   return {
-    list: () => ipcRenderer.invoke(IpcChannels.agentRolesList) as Promise<DshRolesSnapshot>,
+    list: () => ipcRenderer.invoke(IpcChannels.agentRolesList) as Promise<RosterSnapshot>,
     /** 应用清单差异：建缺失 / 退役多余。 */
     apply: () => ipcRenderer.invoke(IpcChannels.agentRolesApply) as Promise<ApplyRosterOutcome>,
     /**
@@ -26,6 +22,6 @@ export function createAgentRolesNamespace(ipcRenderer: IpcRenderer) {
      * **不删 bot、不删会话、不改人设**；与 `apply` 的区别是它不执行任何删除。
      */
     rebuildConfig: () =>
-      ipcRenderer.invoke(IpcChannels.agentRolesRebuildConfig) as Promise<DshRosterRebuildResult>
+      ipcRenderer.invoke(IpcChannels.agentRolesRebuildConfig) as Promise<RosterRebuildResult>
   }
 }

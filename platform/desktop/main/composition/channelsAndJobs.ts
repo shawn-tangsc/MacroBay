@@ -51,7 +51,7 @@ import { createChannelAnswerSourceForChannels } from '@platform/ai/agent/capabil
 import { wireChannelLateReplies } from './channelLateReplyWiring'
 import { createPublishChannelPorts, setPublishChannelPostPorts } from '../mcp/tools/publishChannelPostTool'
 import { replyLinkLogFields } from './channelInboundLog'
-import { CHANNEL_BOT_NAME } from '@platform/ai/agent/frameworks/dsh/dshDsBotRoster'
+import { CHANNEL_BOT_NAME } from '@platform/ai/agent/capabilities/roster'
 
 /**
  * 通道与任务作业的构造（6 个 adapter、投递、入站执行、维护作业）。

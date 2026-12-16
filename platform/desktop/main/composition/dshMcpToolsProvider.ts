@@ -27,7 +27,7 @@ import { createPublishChannelPostTool } from '../mcp/tools/publishChannelPostToo
 import { createPublishRevisionTool } from '../mcp/tools/publishRevisionTool'
 import { createUpdateWorkStatusTool } from '../mcp/tools/updateWorkStatusTool'
 import { createReadChannelAttachmentTool } from '../mcp/tools/readChannelAttachmentTool'
-import { wrapToolWithAnalysisBudget } from '@platform/ai/agent/frameworks/dsh/dshToolLedger'
+import { wrapToolWithAnalysisBudget } from '@platform/ai/agent/capabilities/runtime'
 
 export function createDshMcpToolsProvider(input: {
   log: (event: string, fields?: Record<string, unknown>) => void

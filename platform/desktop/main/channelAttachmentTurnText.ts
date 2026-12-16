@@ -1,5 +1,5 @@
 import type { ChannelInboundPayload } from '../../channels/ChannelInboundContracts'
-import { DSH_MCP_SERVER_NAME } from '@platform/ai/agent/frameworks/dsh/dshMcp'
+import { DSH_MCP_SERVER_NAME } from '@platform/ai/agent/capabilities/runtime'
 
 /** 读频道附件的工具名（裸名 + 模型真正看到的前缀名）。 */
 export const READ_CHANNEL_ATTACHMENT_TOOL_NAME = 'read_channel_attachment'
