@@ -37,7 +37,7 @@ describe('mergeShellNavigation', () => {
     const items = mergeShellNavItems('zh-CN', productMenuEntries)
 
     expect(items.map((item) => item.key)).toEqual(['home', 'bypass', 'settings', '/sample-product/trades'])
-    expect(items.map((item) => item.label)).toEqual(['首页', '小道童一卦', '设置', '交易复盘'])
+    expect(items.map((item) => item.label)).toEqual(['生肖殿', '小道童一卦', '设置', '交易复盘'])
   })
 
   it('separates settings into the bottom sidebar menu', () => {

@@ -1740,7 +1740,7 @@ export const platformText: Record<AppLanguage, PlatformText> = {
       data: '数据',
       docs: '文档',
       settings: '设置',
-      home: '首页'
+      home: '生肖殿'
     },
     home: {
       actions: {
@@ -3254,7 +3254,7 @@ export const platformText: Record<AppLanguage, PlatformText> = {
       data: 'Data',
       docs: 'Docs',
       settings: 'Settings',
-      home: 'Home'
+      home: 'Zodiac Hall'
     },
     home: {
       actions: {

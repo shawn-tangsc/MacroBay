@@ -37,7 +37,8 @@ const floats: readonly HomeFloat[] = [
   ]
 
 export const homeContent: HomeScreenSnapshot = {
-  title: t('十二生肖殿', 'Twelve Zodiac Hall'),
+  // 用户 2026-12-17 定：首页名字就叫「生肖殿」。
+  title: t('生肖殿', 'Zodiac Hall'),
   terminalTitle: t('zsh · ~/zodiac-bus · live', 'zsh · ~/zodiac-bus · live'),
   terminalIntro: [
     { tone: 'run', text: t('zodiac-bus · 密集网络首页 · 持续运转', 'zodiac-bus · dense bus home · always running') },
