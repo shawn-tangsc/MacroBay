@@ -104,5 +104,8 @@ describe('main window placement settings', () => {
     expect(normalizeMainWindowSettings({ placement: { x: 0, y: 0, width: -1, height: 820 } })).toEqual({
       placement: null
     })
+    expect(
+      normalizeMainWindowSettings({ placement: { x: 0, y: 0, width: 1280, height: 820, maximized: true, displayId: 7 } })
+    ).toEqual({ placement: { x: 0, y: 0, width: 1280, height: 820, maximized: true, displayId: 7 } })
   })
 })

@@ -68,6 +68,7 @@ function setup(overrides: {
   loadPlacement?: WindowPlacement | null
   savePlacement?: (placement: WindowPlacement) => void
   workAreas?: { workAreas: readonly AgentWindowWorkArea[]; primary: AgentWindowWorkArea }
+  displayIdFor?: (bounds: { x: number; y: number; width: number; height: number }) => number | undefined
 } = {}) {
   const windows: FakeWindow[] = []
   const createdInputs: Array<Parameters<Parameters<typeof createAgentWindowController>[0]['createWindow']>[0]> = []
@@ -91,6 +92,7 @@ function setup(overrides: {
     ...('loadPlacement' in overrides ? { loadPlacement: async () => overrides.loadPlacement ?? null } : {}),
     ...(overrides.savePlacement === undefined ? {} : { savePlacement: overrides.savePlacement }),
     ...(overrides.workAreas === undefined ? {} : { workAreas: () => overrides.workAreas! }),
+    ...(overrides.displayIdFor === undefined ? {} : { displayIdFor: overrides.displayIdFor }),
     log: () => undefined
   })
   return { controller, windows, createdInputs, startProcess, restartProcess, setState: (next: AgentWindowProcessState) => { state = next } }
@@ -177,6 +179,26 @@ describe('agentWindowController 位置尺寸记忆', () => {
     expect(f.createdInputs[0]!.bounds).toEqual({ x: 0, y: 0, width: 700, height: 500 })
     expect(f.createdInputs[0]!.minWidth).toBe(700)
     expect(f.createdInputs[0]!.minHeight).toBe(500)
+  })
+
+  it('保存时带窗口实际所在屏 id；恢复时优先按屏 id 选屏（最大化旧坐标在别的屏也能回到原屏）', async () => {
+    const primaryArea = { id: 1, x: 0, y: 0, width: 1728, height: 1024 }
+    const leftPortrait = { id: 2, x: -1080, y: -1080, width: 1080, height: 1920 }
+    const savePlacement = vi.fn()
+    const f = setup({
+      savePlacement,
+      loadPlacement: { x: 200, y: 38, width: 1080, height: 1024, maximized: true, displayId: 2 },
+      workAreas: { workAreas: [primaryArea, leftPortrait], primary: primaryArea },
+      displayIdFor: () => 2
+    })
+    await f.controller.open()
+    expect(f.createdInputs[0]!.bounds).toEqual({ x: -1080, y: -184, width: 1080, height: 1024 })
+
+    const win = f.windows[0]!
+    win.bounds = { x: -1080, y: -1055, width: 1080, height: 1895 }
+    win.maximized = true
+    win.emit('close')
+    expect(savePlacement).toHaveBeenCalledWith(expect.objectContaining({ maximized: true, displayId: 2 }))
   })
 
   it('move/resize 去抖 500ms 写回；关窗前没落盘的立即写回（最大化时用普通尺寸）', async () => {

@@ -56,6 +56,29 @@ describe('独立 Agent 窗口的位置尺寸恢复', () => {
     })
   })
 
+  it('保存了 displayId 时按那块屏恢复，即使最大化前的普通坐标落在别的屏', () => {
+    const primaryArea = { id: 1, x: 0, y: 0, width: 1728, height: 1024 }
+    const leftPortrait = { id: 2, x: -1080, y: -1080, width: 1080, height: 1920 }
+    const saved = { x: 200, y: 38, width: 1080, height: 1024, maximized: true, displayId: 2 }
+    expect(resolveAgentWindowPlacement(saved, [primaryArea, leftPortrait], primaryArea)).toEqual({
+      bounds: { x: -1080, y: -184, width: 1080, height: 1024 },
+      maximized: true,
+      minWidth: 900,
+      minHeight: 600
+    })
+  })
+
+  it('保存的 displayId 已不存在（屏被拔掉）时退回按坐标重叠选屏', () => {
+    const primaryArea = { id: 1, x: 0, y: 0, width: 1728, height: 1024 }
+    const saved = { x: 200, y: 38, width: 1080, height: 1024, maximized: false, displayId: 99 }
+    expect(resolveAgentWindowPlacement(saved, [primaryArea], primaryArea).bounds).toEqual({
+      x: 200,
+      y: 0,
+      width: 1080,
+      height: 1024
+    })
+  })
+
   it('副屏在主屏左侧（负坐标）时仍按那块屏的坐标夹取', () => {
     const left = { x: -1920, y: 0, width: 1920, height: 1080 }
     const saved = { x: -2200, y: 200, width: 1000, height: 700, maximized: false }

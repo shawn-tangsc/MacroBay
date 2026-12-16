@@ -14,7 +14,7 @@ import { ensureAgentPresets } from '@platform/ai/agent/frameworks/dsh/dshPresets
 import { startHostAfterPresetSync } from './dshStartupStart'
 import type { PresetWriteResult } from '@platform/ai/agent/frameworks/dsh/dshPresets'
 import { resolveDshConfig } from '@platform/ai/agent/frameworks/dsh/dshConfig'
-import { getPlatformLog, openExternalFromAgentWindow, loadAgentWindowPlacement, saveAgentWindowPlacement, readWindowWorkAreas, currentPlatformLanguage } from './platformCore'
+import { getPlatformLog, openExternalFromAgentWindow, loadAgentWindowPlacement, saveAgentWindowPlacement, readWindowWorkAreas, currentPlatformLanguage, displayIdForBounds } from './platformCore'
 import { productSkillsRootOf } from '@platform/ai/agent/frameworks/dsh/dshProductSkills'
 import { getPlatformFetch } from '../../../network/platformFetch'
 import { dshProcessAccess } from '@platform/ai/agent/frameworks/dsh/dshProcessAccess'
@@ -328,7 +328,7 @@ export function createDshComposition(input: {
     getModelReady: async () => (await credential.resolve()).ok,
     clearLoopbackCookies: async (contents) => await clearLoopbackCookies(contents as never),
     decorate: (contents) => applyDshPageDecorator({ contents: contents as never, log: dshLog, captureDir: config.root, perfProbe: perfProbeEnabled(globalThis.process.env, input.isPackaged) }),
-    loadPlacement: loadAgentWindowPlacement, savePlacement: saveAgentWindowPlacement, workAreas: readWindowWorkAreas,
+    loadPlacement: loadAgentWindowPlacement, savePlacement: saveAgentWindowPlacement, workAreas: readWindowWorkAreas, displayIdFor: displayIdForBounds,
     log: dshLog
   })
   /**

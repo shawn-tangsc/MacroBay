@@ -73,6 +73,8 @@ export type AgentWindowControllerDeps = Readonly<{
   savePlacement?: (placement: WindowPlacement) => void
   /** 当前所有屏的工作区与主屏（来自 electron screen）；缺省时不做越界夹取。 */
   workAreas?: () => { workAreas: readonly AgentWindowWorkArea[]; primary: AgentWindowWorkArea }
+  /** 当前实际 bounds 落在哪块屏（用于保存 displayId）；缺省不存 displayId。 */
+  displayIdFor?: (bounds: AgentWindowBounds) => number | undefined
   log?: (event: string, fields?: Record<string, unknown>) => void
 }>
 
@@ -118,16 +120,20 @@ export function createAgentWindowController(deps: AgentWindowControllerDeps): Ag
   const samplePlacement = (win: AgentWindowLike): WindowPlacement | null => {
     try {
       const maximized = win.isMaximized?.() === true
-      const bounds = (maximized ? win.getNormalBounds?.() : undefined) ?? win.getBounds?.()
+      const current = win.getBounds?.()
+      const bounds = (maximized ? win.getNormalBounds?.() : undefined) ?? current
       if (bounds === undefined) return null
       if (![bounds.x, bounds.y, bounds.width, bounds.height].every(Number.isFinite)) return null
       if (bounds.width <= 0 || bounds.height <= 0) return null
+      // 屏 id 取窗口此刻真实所在的位置（current），不是 getNormalBounds 可能落在旧屏的坐标。
+      const displayId = deps.displayIdFor?.(current ?? bounds)
       return {
         x: Math.round(bounds.x),
         y: Math.round(bounds.y),
         width: Math.round(bounds.width),
         height: Math.round(bounds.height),
-        maximized
+        maximized,
+        ...(displayId === undefined ? {} : { displayId })
       }
     } catch {
       return null
@@ -251,7 +257,9 @@ export function createAgentWindowController(deps: AgentWindowControllerDeps): Ag
     win.on('resize', () => schedulePlacementSave(win))
     win.on('resized', () => schedulePlacementSave(win))
     win.on('close', () => {
-      if (placementWindow === win) flushPlacement()
+      // 即使没收到过 move/resize（例如只最大化后直接关窗），关窗前也按当前实际位置写回一次。
+      placementWindow = win
+      flushPlacement()
     })
     win.once('ready-to-show', () => {
       if (window !== win || win.isDestroyed()) return

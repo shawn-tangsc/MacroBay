@@ -12,7 +12,7 @@ export const MAIN_WINDOW_MIN_WIDTH = 960
 export const MAIN_WINDOW_MIN_HEIGHT = 600
 
 export type AgentWindowBounds = Readonly<{ x: number; y: number; width: number; height: number }>
-export type AgentWindowWorkArea = Readonly<{ x: number; y: number; width: number; height: number }>
+export type AgentWindowWorkArea = Readonly<{ id?: number; x: number; y: number; width: number; height: number }>
 
 export type WindowPlacementProfile = Readonly<{
   defaultWidth: number
@@ -87,12 +87,17 @@ export function resolveWindowPlacement(
   }
   const savedRect = { x: saved.x, y: saved.y, width: saved.width, height: saved.height }
   let target: AgentWindowWorkArea | null = null
-  let best = 0
-  for (const area of workAreas) {
-    const overlap = overlapArea(savedRect, area)
-    if (overlap > best) {
-      best = overlap
-      target = area
+  if (saved.displayId !== undefined) {
+    target = workAreas.find((area) => area.id === saved.displayId) ?? null
+  }
+  if (target === null) {
+    let best = 0
+    for (const area of workAreas) {
+      const overlap = overlapArea(savedRect, area)
+      if (overlap > best) {
+        best = overlap
+        target = area
+      }
     }
   }
   if (target === null) {

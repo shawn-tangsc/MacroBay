@@ -141,7 +141,8 @@ describe('main window host 的位置记忆', () => {
         loadRenderer: async () => undefined,
         logRendererEvent: () => undefined,
         getWorkspace: () => null,
-        savePlacement
+        savePlacement,
+        displayIdFor: () => 2
       })
       await host.createAndWire()
 
@@ -151,13 +152,13 @@ describe('main window host 的位置记忆', () => {
       vi.advanceTimersByTime(499)
       expect(savePlacement).not.toHaveBeenCalled()
       vi.advanceTimersByTime(1)
-      expect(savePlacement).toHaveBeenCalledWith({ x: 30, y: 40, width: 1200, height: 800, maximized: false })
+      expect(savePlacement).toHaveBeenCalledWith({ x: 30, y: 40, width: 1200, height: 800, maximized: false, displayId: 2 })
 
       window.bounds = { x: 50, y: 60, width: 1280, height: 820 }
       window.max = true
       for (const listener of window.listeners.get('resize') ?? []) listener()
       for (const listener of window.listeners.get('close') ?? []) listener()
-      expect(savePlacement).toHaveBeenLastCalledWith({ x: 50, y: 60, width: 1280, height: 820, maximized: true })
+      expect(savePlacement).toHaveBeenLastCalledWith({ x: 50, y: 60, width: 1280, height: 820, maximized: true, displayId: 2 })
     } finally {
       vi.useRealTimers()
     }

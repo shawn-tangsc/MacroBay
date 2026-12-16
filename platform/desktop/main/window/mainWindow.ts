@@ -31,6 +31,8 @@ export type MainWindowHostPorts = Readonly<{
   onClosed?: () => void
   /** 位置尺寸变化去抖后写回（主窗与独立窗口同一口径）；缺省不记忆。 */
   savePlacement?: (placement: WindowPlacement) => void
+  /** 当前实际 bounds 落在哪块屏（用于保存 displayId）。 */
+  displayIdFor?: (bounds: { x: number; y: number; width: number; height: number }) => number | undefined
 }>
 
 export type MainWindowHost = Readonly<{
@@ -72,15 +74,18 @@ export function createMainWindowHost(ports: MainWindowHostPorts): MainWindowHost
     const samplePlacement = (): WindowPlacement | null => {
       try {
         const maximized = window.isMaximized()
-        const bounds = (maximized ? window.getNormalBounds() : undefined) ?? window.getBounds()
+        const current = window.getBounds()
+        const bounds = (maximized ? window.getNormalBounds() : undefined) ?? current
         if (![bounds.x, bounds.y, bounds.width, bounds.height].every(Number.isFinite)) return null
         if (bounds.width <= 0 || bounds.height <= 0) return null
+        const displayId = ports.displayIdFor?.(current)
         return {
           x: Math.round(bounds.x),
           y: Math.round(bounds.y),
           width: Math.round(bounds.width),
           height: Math.round(bounds.height),
-          maximized
+          maximized,
+          ...(displayId === undefined ? {} : { displayId })
         }
       } catch {
         return null

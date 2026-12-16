@@ -13,7 +13,7 @@ import { migrateLegacyDshUserData } from './dshUserDataMigration'
 import { startMainEventLoopProbe } from '../mainEventLoopLag'
 import type { WindowPlacement, AppLanguage } from '../../../settings/schema/appSettings'
 import type { SettingsStore } from '../../../settings/store/settingsStore'
-import { MAIN_WINDOW_PROFILE, resolveWindowPlacement, type AgentWindowWorkArea } from '../window/agentWindowState'
+import { MAIN_WINDOW_PROFILE, resolveWindowPlacement, type AgentWindowBounds, type AgentWindowWorkArea } from '../window/agentWindowState'
 
 let platformLogRef: AppLog | null = null
 let openExternalRef: { open: (url: string, source?: string) => Promise<void> } | null = null
@@ -84,8 +84,17 @@ export function saveMainWindowPlacement(placement: WindowPlacement): void {
 /** 当前所有显示器的工作区与主屏工作区（恢复位置时做越界夹取）。 */
 export function readWindowWorkAreas(): { workAreas: AgentWindowWorkArea[]; primary: AgentWindowWorkArea } {
   return {
-    workAreas: screen.getAllDisplays().map((display) => display.workArea),
+    workAreas: screen.getAllDisplays().map((display) => ({ id: display.id, ...display.workArea })),
     primary: screen.getPrimaryDisplay().workArea
+  }
+}
+
+/** 一个矩形此刻实际落在哪块显示屏（保存 displayId 用；取不到返回 undefined）。 */
+export function displayIdForBounds(bounds: AgentWindowBounds): number | undefined {
+  try {
+    return screen.getDisplayMatching(bounds).id
+  } catch {
+    return undefined
   }
 }
 import { registerBootMarkSink } from '../../window/bootMarks'
@@ -240,6 +249,7 @@ const mainWindowHost = createMainWindowHost({
     })
   },
   savePlacement: saveMainWindowPlacement,
+  displayIdFor: displayIdForBounds,
   loadRenderer: (window) => loadMainWindowRenderer(window),
   logRendererEvent: (event) => rendererProcessLog.write(event),
   getWorkspace: () => getPanelWorkspaceForDisposal()
