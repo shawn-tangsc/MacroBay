@@ -295,10 +295,4 @@ export type AgentRuntimeControl = Pick<AgentRuntimeDriver, 'sendMessage' | 'canc
   emitChunk?: (chunk: AgentRuntimeSessionChunk) => void
 }
 
-export type AgentRuntimeToolInvocation = {
-  toolCallId: string
-  toolName: string
-  input?: unknown
-  output?: unknown
-  errorText?: string
-}
+export type { AgentRuntimeToolInvocation } from '../../agent/contracts/toolInvocation'

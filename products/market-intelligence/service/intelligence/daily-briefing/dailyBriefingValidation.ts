@@ -8,7 +8,7 @@ import type {
   DailyBriefingDocument,
   FactImportance
 } from '../../../contracts/dailyBriefing'
-import type { AgentRuntimeToolInvocation } from '@platform/ai/agent-platform/runtime/runtimeTypes'
+import type { AgentRuntimeToolInvocation } from '@platform/ai/agent/contracts/toolInvocation'
 import {
   checkDailyBriefWebEvidence,
   createWebSearchBudget,

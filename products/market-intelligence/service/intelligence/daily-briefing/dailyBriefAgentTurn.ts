@@ -25,8 +25,8 @@ import {
 } from '../public-query/dailyBriefBackfill'
 
 export type DailyBriefAgentTurnResult =
-  | Readonly<{ state: 'accepted'; document: DailyBriefingDocument; sessionId: string; toolInvocations: readonly import('@platform/ai/agent-platform/runtime/runtimeTypes').AgentRuntimeToolInvocation[]; dshTrace?: DailyBriefDshTrace }>
-  | Readonly<{ state: 'failed'; failureCode: string; failureDetail?: string; sessionId: string; toolInvocations: readonly import('@platform/ai/agent-platform/runtime/runtimeTypes').AgentRuntimeToolInvocation[]; dshTrace?: DailyBriefDshTrace }>
+  | Readonly<{ state: 'accepted'; document: DailyBriefingDocument; sessionId: string; toolInvocations: readonly import('@platform/ai/agent/contracts/toolInvocation').AgentRuntimeToolInvocation[]; dshTrace?: DailyBriefDshTrace }>
+  | Readonly<{ state: 'failed'; failureCode: string; failureDetail?: string; sessionId: string; toolInvocations: readonly import('@platform/ai/agent/contracts/toolInvocation').AgentRuntimeToolInvocation[]; dshTrace?: DailyBriefDshTrace }>
 
 /**
  * One gap the frozen edition can state but could not fill: a row that is missing, stale or disabled.
@@ -128,7 +128,7 @@ export async function runDailyBriefAgentTurn(input: DailyBriefAgentTurnInput): P
   let dshTrace: DailyBriefDshTrace | undefined
   const started = await input.runner.start({ date: document.edition.date, periodId: document.edition.periodId ?? DEFAULT_PERIOD_ID, locale: input.locale, prompt: selectionPrompt, displayText: `${summary.detail}\n\n${copy.firstTask}`, context: summary, ...(input.allowedTools ? { allowedTools: input.allowedTools } : {}), ...(input.signal ? { signal: input.signal } : {}), ...(input.onSession ? { onSession: input.onSession } : {}) })
   dshTrace = started.dshTrace
-  const toolInvocations: import('@platform/ai/agent-platform/runtime/runtimeTypes').AgentRuntimeToolInvocation[] = [...started.toolInvocations]
+  const toolInvocations: import('@platform/ai/agent/contracts/toolInvocation').AgentRuntimeToolInvocation[] = [...started.toolInvocations]
   /**
    * 模型/网关自己报错（`status: 'error'`，例如 402 余额不足）时，`assistantText` 是空的——
    * 空文本走到 `JSON.parse` 必然失败，会被说成「选择格式不合法」，再白追一次纠正轮（那一次也是

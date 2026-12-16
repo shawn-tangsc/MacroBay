@@ -1,5 +1,5 @@
 import type { AgentChatContextReference } from '@platform/ai/agent-platform/runtime/agentChatRuntime'
-import type { AgentRuntimeToolInvocation } from '@platform/ai/agent-platform/runtime/runtimeTypes'
+import type { AgentRuntimeToolInvocation } from '@platform/ai/agent/contracts/toolInvocation'
 import { dailyBriefSessionCopy, dailyBriefSessionCopyText, dailyBriefSessionTitle } from './dailyBriefEditorSessionNaming'
 import type { DailyBriefSessionState } from './dailyBriefSessionLinks'
 

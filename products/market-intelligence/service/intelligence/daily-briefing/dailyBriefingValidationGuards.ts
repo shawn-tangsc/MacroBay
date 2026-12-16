@@ -1,4 +1,4 @@
-import type { AgentRuntimeToolInvocation } from '@platform/ai/agent-platform/runtime/runtimeTypes'
+import type { AgentRuntimeToolInvocation } from '@platform/ai/agent/contracts/toolInvocation'
 
 /**
  * Small shape/reasoning guards shared by the editorial validator. Kept together so the validator

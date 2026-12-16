@@ -1,4 +1,4 @@
-import type { AgentRuntimeToolInvocation } from '@platform/ai/agent-platform/runtime/runtimeTypes'
+import type { AgentRuntimeToolInvocation } from '@platform/ai/agent/contracts/toolInvocation'
 import type { DshInvocationOutcome } from '@platform/ai/agent/frameworks/dsh/dshInvocationOutcome'
 import type { DshInvocationPort } from '@platform/ai/agent/frameworks/dsh/dshInvocationPort'
 

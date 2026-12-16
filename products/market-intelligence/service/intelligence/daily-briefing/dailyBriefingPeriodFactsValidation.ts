@@ -1,4 +1,4 @@
-import type { AgentRuntimeToolInvocation } from '@platform/ai/agent-platform/runtime/runtimeTypes'
+import type { AgentRuntimeToolInvocation } from '@platform/ai/agent/contracts/toolInvocation'
 
 import type { BriefingPriorConclusion, DailyBriefingDocument, DailyBriefingLocale } from '../../../contracts/dailyBriefing'
 import { periodFactsFailure, type DailyBriefingPeriodFacts } from './dailyBriefingEditionSet'
