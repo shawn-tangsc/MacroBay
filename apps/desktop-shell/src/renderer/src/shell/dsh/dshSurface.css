@@ -7,7 +7,7 @@
  * 加载/出错那块没有任何规则——不居中、不铺满，看起来像"没在加载"。组件的样式放回组件自己
  * 的文件，两个宿主谁都不会漏。
  */
-.bypass-embed-surface__status {
+.dsh-surface__status {
   display: grid;
   place-items: center;
   width: 100%;

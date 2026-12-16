@@ -33,9 +33,9 @@ describe('布局链诊断：逐层往上读', () => {
     const outer = document.createElement('div')
     outer.className = 'workspace-page-body'
     const page = document.createElement('div')
-    page.className = 'bypass-embed-page'
+    page.className = 'dsh-page'
     const surface = document.createElement('div')
-    surface.className = 'bypass-embed-page__surface'
+    surface.className = 'dsh-page__surface'
     page.append(surface)
     outer.append(page)
     document.body.append(outer)
@@ -43,11 +43,11 @@ describe('布局链诊断：逐层往上读', () => {
     const chain = describeLayoutChain(surface, 3)
     const levels = chain.split(' < ')
     expect(levels).toHaveLength(3)
-    expect(levels[0]).toContain('bypass-embed-page__surface=')
-    expect(levels[1]).toContain('bypass-embed-page=')
+    expect(levels[0]).toContain('dsh-page__surface=')
+    expect(levels[1]).toContain('dsh-page=')
     expect(levels[2]).toContain('workspace-page-body=')
     // 浅挖会把外层（真正决定高度的那一层）漏掉——这正是上次量错的形态。
-    expect(levels[2]).not.toContain('bypass-embed-page=')
+    expect(levels[2]).not.toContain('dsh-page=')
 
     outer.remove()
   })

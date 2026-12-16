@@ -87,7 +87,7 @@ describe('抽屉形状', () => {
     expect(props.size).toBe('full')
     expect(props.mode).toBe('modal')
     expect(props.contentPadding).toBe('flush')
-    expect(props.bodyClassName).toBe('bypass-embed-drawer__body')
+    expect(props.bodyClassName).toBe('dsh-drawer__body')
     // footer 会正好落在视图边缘上，最容易被盖——不许给。
     expect(props.footer).toBeUndefined()
   })

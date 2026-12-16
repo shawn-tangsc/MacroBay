@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 /**
  * 「被量元素必须有尺寸」的机械守卫（2026-12-05 真机：页签塌成一条）。
  *
- * 根因是一条 CSS 丢了：重构把「被量元素」从 `.bypass-embed-page` 换成传进
+ * 根因是一条 CSS 丢了：重构把「被量元素」从 `.dsh-page` 换成传进
  * `DshSurface` 的 className，而页签那个类当时没有任何规则 —— 高度退回 auto，
  * 报给主进程的矩形只有一条，原生视图就摆在那一条里，下面全黑。
  *
@@ -37,8 +37,8 @@ function ruleFor(css: string, className: string): string | undefined {
 describe('解析器自己不许空转', () => {
   it('已知有尺寸规则的类必须解析得出来（否则「扫不到」会冒充通过）', () => {
     const pageCss = read('dshPage.css')
-    expect(ruleFor(pageCss, 'bypass-embed-page')).toContain('height: 100%')
-    expect(ruleFor(read('dshDrawer.css'), 'bypass-embed-drawer__fill')).toContain('inset: 0')
+    expect(ruleFor(pageCss, 'dsh-page')).toContain('height: 100%')
+    expect(ruleFor(read('dshDrawer.css'), 'dsh-drawer__fill')).toContain('inset: 0')
   })
 
   it('两处调用都真的传了 className（扫描不能是空的）', () => {
@@ -100,7 +100,7 @@ describe('组件的样式跟着组件走', () => {
   })
 
   it('状态块规则在组件样式表里，而不是藏在某一个宿主的样式表里', () => {
-    expect(ruleFor(read('dshSurface.css'), 'bypass-embed-surface__status')).toContain('height: 100%')
-    expect(read('dshDrawer.css')).not.toContain('.bypass-embed-surface__status')
+    expect(ruleFor(read('dshSurface.css'), 'dsh-surface__status')).toContain('height: 100%')
+    expect(read('dshDrawer.css')).not.toContain('.dsh-surface__status')
   })
 })

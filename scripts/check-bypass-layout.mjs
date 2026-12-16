@@ -14,7 +14,7 @@
  *
  * 判据（任一不满足即非零退出）：
  *   ① 页签：被量元素高度 == 内容区高度（塌陷时它只有内容高）
- *   ② 对照：把 `.bypass-embed-page__surface` 规则去掉后，高度必须明显变小（证明这次量的是那条规则）
+ *   ② 对照：把 `.dsh-page__surface` 规则去掉后，高度必须明显变小（证明这次量的是那条规则）
  *   ③ 抽屉：被量元素高度 == 抽屉正文高度（两边一致）
  *
  * 2026-12-05 首次实测（1400 宽、内容区 780 高）：
@@ -52,7 +52,7 @@ const DRAWER_HEADER = 56
 
 /** 把页签那条「被量元素」规则整条去掉——这是"塌了"的样子，必须比正常版明显小。 */
 function withoutSurfaceRule(text) {
-  const start = text.indexOf('.bypass-embed-page__surface {')
+  const start = text.indexOf('.dsh-page__surface {')
   if (start < 0) return text
   const end = text.indexOf('}', start) + 1
   return text.slice(0, start) + text.slice(end)
@@ -77,9 +77,9 @@ function pageHtml(pageCss, surfaceCss = SURFACE_CSS) {
 <style>${pageCss}</style><style>${surfaceCss}</style>
 <style>html,body{margin:0;padding:0;height:${CONTENT_HEIGHT}px;background:#111}</style>
 </head><body>
-<div id="host" class="bypass-embed-page">
-  <div id="target" class="bypass-embed-page__surface">
-    <div class="bypass-embed-surface__status">正在启动它自己的界面…</div>
+<div id="host" class="dsh-page">
+  <div id="target" class="dsh-page__surface">
+    <div class="dsh-surface__status">正在启动它自己的界面…</div>
   </div>
 </div>
 ${REPORT_SCRIPT}
@@ -96,10 +96,10 @@ function drawerHtml() {
 </head><body>
 <div id="drawer">
   <header id="drawer-header">AI（直连）</header>
-  <div id="host" class="bypass-embed-drawer__body" style="flex:1;min-height:0">
-    <div class="bypass-embed-drawer__fill">
-      <div id="target" class="bypass-embed-drawer__surface">
-        <div class="bypass-embed-surface__status">正在启动它自己的界面…</div>
+  <div id="host" class="dsh-drawer__body" style="flex:1;min-height:0">
+    <div class="dsh-drawer__fill">
+      <div id="target" class="dsh-drawer__surface">
+        <div class="dsh-surface__status">正在启动它自己的界面…</div>
       </div>
     </div>
   </div>
@@ -149,9 +149,9 @@ function stackedStripHtml() {
         <div class="workspace-page-host" id="host">
           <section class="workspace-page-host-panel" data-active="true">
             <div class="workspace-page-body" data-page-body="bypass">
-              <div class="bypass-embed-page" id="page">
-                <div id="target" class="bypass-embed-page__surface">
-                  <div class="bypass-embed-surface__status">正在启动它自己的界面…</div>
+              <div class="dsh-page" id="page">
+                <div id="target" class="dsh-page__surface">
+                  <div class="dsh-surface__status">正在启动它自己的界面…</div>
                 </div>
               </div>
             </div>
@@ -197,9 +197,9 @@ html,body{margin:0;padding:0;height:${CONTENT_HEIGHT}px;background:#111}
         <div class="workspace-page-host" id="host">
           <section class="workspace-page-host-panel" data-active="true">
             <div class="workspace-page-body" data-page-body="bypass" id="pageBody">
-              <div class="bypass-embed-page" id="page">
-                <div id="target" class="bypass-embed-page__surface">
-                  <div class="bypass-embed-surface__status">正在启动它自己的界面…</div>
+              <div class="dsh-page" id="page">
+                <div id="target" class="dsh-page__surface">
+                  <div class="dsh-surface__status">正在启动它自己的界面…</div>
                 </div>
               </div>
             </div>
@@ -229,7 +229,7 @@ function main() {
     const normal = measure(pageHtml(PAGE_CSS), dir, 'page')
     const collapsed = measure(pageHtml(withoutSurfaceRule(PAGE_CSS)), dir, 'page-collapsed')
     // 真机 2026-12-05 的真实形态：**整份页面样式没有被加载**（import 被删掉了），
-    // 于是 .bypass-embed-page 没有任何规则，高度＝内容高。这才是那次 120px 的成因。
+    // 于是 .dsh-page 没有任何规则，高度＝内容高。这才是那次 120px 的成因。
     const unstyled = measure(pageHtml('', SURFACE_CSS), dir, 'page-unstyled')
     const drawer = measure(drawerHtml(), dir, 'drawer')
 

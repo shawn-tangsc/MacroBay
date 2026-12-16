@@ -267,7 +267,7 @@ export function DshSurface({ language, owner, hosting, className }: DshSurfacePr
   return (
     <div className={className} data-bypass-embed="host" ref={hostRef}>
       {failed ? (
-        <div className="bypass-embed-surface__status">
+        <div className="dsh-surface__status">
           <StateView
             state="error"
             reasonCode="operation-failed"
@@ -286,7 +286,7 @@ export function DshSurface({ language, owner, hosting, className }: DshSurfacePr
           />
         </div>
       ) : (
-        <div className="bypass-embed-surface__status">
+        <div className="dsh-surface__status">
           <LoadingState label={platformText[language].bypass.loading} fill />
         </div>
       )}

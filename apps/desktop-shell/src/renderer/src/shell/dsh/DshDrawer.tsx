@@ -139,8 +139,8 @@ export function DshDrawer({ language, open, onClose }: DshDrawerProps): ReactEle
 
   return (
     <Drawer
-      className="bypass-embed-drawer"
-      bodyClassName="bypass-embed-drawer__body"
+      className="dsh-drawer"
+      bodyClassName="dsh-drawer__body"
       contentPadding="flush"
       // 里面是一整页，窄档会换成它自己的另一种排版（它自己的断点 684）——所以给宽的那一档。
       mode="modal"
@@ -152,8 +152,8 @@ export function DshDrawer({ language, open, onClose }: DshDrawerProps): ReactEle
       resolveText={(key) => (key === DSH_DRAWER_TITLE_KEY ? platformText[language].nav.bypass : '')}
       titleKey={DSH_DRAWER_TITLE_KEY}
     >
-      <div className="bypass-embed-drawer__fill" ref={fillRef}>
-        <DshSurface className="bypass-embed-drawer__surface" hosting={hosting} language={language} owner="drawer" />
+      <div className="dsh-drawer__fill" ref={fillRef}>
+        <DshSurface className="dsh-drawer__surface" hosting={hosting} language={language} owner="drawer" />
       </div>
     </Drawer>
   )

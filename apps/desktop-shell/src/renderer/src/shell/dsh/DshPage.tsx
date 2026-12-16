@@ -51,8 +51,8 @@ export function DshPage({ language }: Readonly<{ language: AppLanguage }>): Reac
 
   if (owner === 'drawer' || drawerRequested) {
     return (
-      <div className="bypass-embed-page bypass-embed-page--elsewhere" data-bypass-embed="elsewhere">
-        <p className="bypass-embed-page__note">{platformText[language].bypass.inDrawer}</p>
+      <div className="dsh-page dsh-page--elsewhere" data-bypass-embed="elsewhere">
+        <p className="dsh-page__note">{platformText[language].bypass.inDrawer}</p>
         <Button
           onClick={() => {
             window.dispatchEvent(new CustomEvent(DSH_DRAWER_EVENT, { detail: { open: false } }))
@@ -65,8 +65,8 @@ export function DshPage({ language }: Readonly<{ language: AppLanguage }>): Reac
   }
 
   return (
-    <div className="bypass-embed-page" data-bypass-embed="page">
-      <DshSurface className="bypass-embed-page__surface" hosting={owner === 'tab'} language={language} owner="tab" />
+    <div className="dsh-page" data-bypass-embed="page">
+      <DshSurface className="dsh-page__surface" hosting={owner === 'tab'} language={language} owner="tab" />
     </div>
   )
 }
