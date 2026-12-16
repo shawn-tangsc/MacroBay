@@ -110,9 +110,9 @@ describe('HomePage', () => {
     ])
   })
 
-  it('演示标记照图保留（它说的是这一屏是演示，不是线上实时）', async () => {
+  it('头部只剩 ACTIVE 一枚药丸（用户 2026-12-17 要求去掉「演示动画 · 非线上实时」）', async () => {
     await render('zh-CN')
-    expect(container?.querySelector('.mbh-pill.is-demo')?.textContent).toBe(platformText['zh-CN'].home.pills.demo)
+    expect(container?.querySelector('.mbh-pill.is-demo')).toBeNull()
     expect(container?.querySelector('.mbh-pill.is-live')?.textContent).toBe(platformText['zh-CN'].home.pills.live)
   })
 })

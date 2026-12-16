@@ -151,7 +151,6 @@ export function HomePage({ language, timeZone, screen }: HomePageProps): React.R
             </div>
           </div>
           <div className="mbh-actions">
-            <div className="mbh-pill is-demo">{copy.pills.demo}</div>
             <div className="mbh-pill is-live">{copy.pills.live}</div>
             {/* 照图保留；静态版没有动作，语义上不可用（读屏读「不可用」），不做假点击。 */}
             <button type="button" className="mbh-btn" disabled>

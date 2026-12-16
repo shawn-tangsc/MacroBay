@@ -39,7 +39,6 @@ export type PlatformText = {
       generate: string
     }
     pills: {
-      demo: string
       live: string
     }
     legend: {
@@ -1757,7 +1756,6 @@ export const platformText: Record<AppLanguage, PlatformText> = {
         generate: '生成帖子'
       },
       pills: {
-        demo: '演示动画 · 非线上实时',
         live: 'ACTIVE · 一直在动'
       },
       legend: {
@@ -3279,7 +3277,6 @@ export const platformText: Record<AppLanguage, PlatformText> = {
         generate: 'Generate post'
       },
       pills: {
-        demo: 'Demo animation · not live',
         live: 'ACTIVE · always moving'
       },
       legend: {
