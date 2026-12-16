@@ -70,6 +70,20 @@ interface PreparedProductWindowEntry extends Omit<GeneratedProductWindowEntry, '
   modulePath: string
 }
 
+/**
+ * 首页静态内容入口（生成期唯一）：`load` 是产品内那个常量模块的 loader。
+ *
+ * 没有产品声明时生成物是 `null`（不是空数组）：「没有贡献」是一个确定事实，不是「零条记录」。
+ */
+export interface GeneratedProductHomeContentEntry {
+  productId: string
+  load: () => Promise<unknown>
+}
+
+interface PreparedProductHomeContentEntry extends Omit<GeneratedProductHomeContentEntry, 'load'> {
+  modulePath: string
+}
+
 interface PreparedProductMenuEntry extends Omit<GeneratedProductMenuEntry, 'load'> {
   modulePath: string
 }
@@ -80,6 +94,8 @@ interface PreparedProductSettingsEntry extends Omit<GeneratedProductSettingsEntr
 
 export interface GeneratedProductRegistry {
   productIds: readonly string[]
+  /** 首页静态内容：至多一个产品声明；没有就是 `null`。 */
+  homeContent: PreparedProductHomeContentEntry | null
   menuEntries: readonly PreparedProductMenuEntry[]
   settingsEntries: readonly PreparedProductSettingsEntry[]
   panelEntries: readonly PreparedProductPanelEntry[]

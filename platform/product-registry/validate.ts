@@ -281,4 +281,9 @@ export function validateDiscoveredProductManifest(
     resolveContributionModulePath(productDir, contribution.module)
   }
 
+  // 首页静态内容：模块必须真实存在（跨产品「至多一处」在生成期汇总时判，单个产品看不到别人）。
+  if (shellContributions.homeContent !== undefined) {
+    resolveContributionModulePath(productDir, shellContributions.homeContent.module)
+  }
+
 }

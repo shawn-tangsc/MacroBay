@@ -1,10 +1,11 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
 import { buildGeneratedProductRegistry, discoverProductManifests, generateProductRegistry } from './generate'
+import { renderShellRegistryFile } from './renderArtifacts'
 import type { ProductManifest } from '../product-manifest'
 import { ProductRegistryValidationError, validateDiscoveredProductManifest } from './validate'
 
@@ -185,5 +186,98 @@ describe('product registry generator', () => {
     } finally {
       rmSync(outputDir, { recursive: true, force: true })
     }
+  })
+})
+
+describe('home content contribution', () => {
+  const baseManifest = {
+    id: 'sample-product',
+    name: { 'zh-CN': '示例产品', 'en-US': 'Sample Product' },
+    version: '0.0.1',
+    shellContributions: { menuPages: [], settingsSections: [] },
+    routes: [],
+    navigation: [],
+    settingsSections: [],
+    serviceRoutes: [],
+    tools: [],
+    skills: [],
+    agents: [],
+    workflows: [],
+    policies: [],
+    evaluations: [],
+    jobHandlers: [],
+    migrations: []
+  } as unknown as ProductManifest
+
+  function discovered(productId: string, homeContent: { module: string } | undefined, productDir?: string) {
+    return {
+      productId,
+      productDir: productDir ?? resolve(process.cwd(), 'products', productId),
+      manifestPath: resolve(process.cwd(), 'products', productId, 'product.manifest.ts'),
+      exportName: 'sampleProductManifest',
+      manifest: {
+        ...baseManifest,
+        id: productId,
+        shellContributions: { menuPages: [], settingsSections: [], ...(homeContent === undefined ? {} : { homeContent }) }
+      } as ProductManifest
+    }
+  }
+
+  it('没有声明时生成物是 null（不是空数组）', () => {
+    const registry = buildGeneratedProductRegistry([discovered('market-intelligence', undefined)])
+    expect(registry.homeContent).toBeNull()
+  })
+
+  it('一个产品声明时生成物只带 productId 与模块路径', () => {
+    const registry = buildGeneratedProductRegistry([
+      discovered('market-intelligence', { module: './desktop/pages/intelligence' })
+    ])
+    expect(registry.homeContent).toEqual({
+      productId: 'market-intelligence',
+      modulePath: './desktop/pages/intelligence'
+    })
+    // 生成物里不许出现产品词/说明，只有身份与入口。
+    expect(Object.keys(registry.homeContent ?? {})).toEqual(['productId', 'modulePath'])
+  })
+
+  it('两个产品都声明时生成期直接报错（不是运行时取第一个）', () => {
+    const root = mkdtempSync(join(tmpdir(), 'home-content-'))
+    try {
+      // 两个真实存在的产品目录，各自有一个能解析到的内容模块：校验能过，只剩「至多一处」这条要红。
+      for (const id of ['alpha', 'beta']) {
+        mkdirSync(join(root, id, 'desktop', 'home'), { recursive: true })
+        writeFileSync(join(root, id, 'desktop', 'home', 'homeContent.ts'), 'export const homeContent = {}\n')
+      }
+      const alphaDir = join(root, 'alpha')
+      const betaDir = join(root, 'beta')
+      expect(() =>
+        buildGeneratedProductRegistry([
+          discovered('alpha', { module: './desktop/home/homeContent' }, alphaDir),
+          discovered('beta', { module: './desktop/home/homeContent' }, betaDir)
+        ])
+      ).toThrow(/home content declared by more than one product/u)
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  it('声明的模块不存在时校验期就报错', () => {
+    const manifest = discovered('market-intelligence', { module: './desktop/home/doesNotExist' }).manifest
+    expect(() =>
+      validateDiscoveredProductManifest(
+        'market-intelligence',
+        resolve(process.cwd(), 'products/market-intelligence'),
+        manifest,
+        new Set(),
+        new Set(),
+        new Set()
+      )
+    ).toThrow(ProductRegistryValidationError)
+  })
+
+  it('渲染出的注册表在无声明时是 null，不是 []', () => {
+    const registry = buildGeneratedProductRegistry([discovered('market-intelligence', undefined)])
+    const source = renderShellRegistryFile([], registry)
+    expect(source).toContain('export const productHomeContent: GeneratedProductHomeContentEntry | null = null')
   })
 })
