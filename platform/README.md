@@ -69,8 +69,7 @@ directory that is not listed here makes the table wrong the moment it lands.
 - `ai/chat`: reusable chat runtime.
 - `ai/model-defaults`: default model selection.
 - `ai/invocation`: model invocation contracts.
-- `ai/assistant-platform`: assistant library and runtime.
-- `ai/agent-platform`: agent runtime, repositories, channels, tools, skills, MCP, schemas, seeds.
+- `ai/agent-platform`: legacy local agent runtime (being retired; pages and channel/assistant wiring already removed).
 - `ai/web-search`: web search providers and routing.
 
 ## Routing And Navigation
