@@ -1,12 +1,9 @@
-import type { SkillService } from '../../ai/agent-platform/skills/skillService'
 import type { AgentStoreState } from '../../ai/agent-platform/store/agentStore'
 import type { AgentPersistentWriteOptions } from '../../ai/agent-platform/store/agentPersistentStore'
 
 type AgentStateCoordinatorDependencies = {
   getState: () => Promise<AgentStoreState>
   replaceState: (state: AgentStoreState, options?: AgentPersistentWriteOptions) => Promise<AgentStoreState>
-  enableBuiltinSkillsForNewAgents: SkillService['enableBuiltinSkillsForNewAgents']
-  reconcileWorkspaceSkills: SkillService['reconcileWorkspaceSkills']
   syncChannelsFromState: (state: AgentStoreState) => Promise<unknown> | void
   emitStateChanged: (state: AgentStoreState) => void
 }
@@ -23,15 +20,8 @@ export function createAgentStateCoordinator(deps: AgentStateCoordinatorDependenc
     options: ReplaceAgentStateOptions = {}
   ): Promise<AgentStoreState> {
     const previousState = options.previousState ?? (await deps.getState())
-    const withBuiltinDefaults = await deps.enableBuiltinSkillsForNewAgents(state)
-    const workspacePaths = collectSessionWorkspacePaths(previousState, withBuiltinDefaults)
-
-    for (const workspacePath of workspacePaths) {
-      await deps.reconcileWorkspaceSkills(withBuiltinDefaults, workspacePath)
-    }
-
-    await options.beforePersist?.(previousState, withBuiltinDefaults)
-    const nextState = await deps.replaceState(withBuiltinDefaults, options.persist)
+    await options.beforePersist?.(previousState, state)
+    const nextState = await deps.replaceState(state, options.persist)
     void deps.syncChannelsFromState(nextState)
     deps.emitStateChanged(nextState)
     return nextState
@@ -45,15 +35,4 @@ export function createAgentStateCoordinator(deps: AgentStateCoordinatorDependenc
     replaceState,
     syncAfterMutation
   }
-}
-
-function collectSessionWorkspacePaths(...states: AgentStoreState[]): string[] {
-  const paths = new Set<string>()
-  for (const state of states) {
-    for (const session of state.sessions) {
-      const workspacePath = session.workspace.path
-      if (workspacePath) paths.add(workspacePath)
-    }
-  }
-  return [...paths]
 }

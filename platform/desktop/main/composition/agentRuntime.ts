@@ -1,42 +1,24 @@
-import { join } from 'node:path'
-import { createSkillService } from '../../../ai/agent-platform/skills/skillService'
 import { syncInUseModelPatrolSchedule } from '../../../ai/providers/registerInUseModelPatrolJob'
 import { ProductAgentToolHandlerRegistration } from '../../../ai/product-tools/productAgentToolBootstrapContracts'
 import { ProductAgentToolRegistry } from '../../../ai/product-tools'
 import { setProductMcpToolSource } from '../mcp/productMcpTools'
 import type { createPlatformCore } from './platformCore'
-import type { createRepositories } from './repositories'
 import { getJobRuntimeForDisposal } from './slots'
 
 export type AgentRuntimePorts = Readonly<{
-  userDataPath: string
-  tempPath: string
   core: ReturnType<typeof createPlatformCore>
-  repositories: ReturnType<typeof createRepositories>
 }>
 
 /** 退出清理已开始的标记。历史遗留：当前没有任何赋值点，读取恒为 false（见台账）。 */
 export let platformRuntimesDisposed = false
 
 /**
- * 旧 agent 运行时已退出启动链：这里只保留 DSH 与产品工具仍在用的注册表、
- * 处理器登记口、内建技能服务与模型巡检的调度钩子，不再构造会话运行时或驱动。
+ * 旧 agent 运行时已退出启动链：这里只保留 DSH 仍在用的产品工具注册表、
+ * 处理器登记口与模型巡检的调度钩子，不再构造会话运行时、驱动或内建技能服务。
  */
 export function createAgentRuntime(ports: AgentRuntimePorts) {
-  const { userDataPath, tempPath, core, repositories } = ports
+  const { core } = ports
   const { providerStore } = core
-  const { agentRepositories } = repositories
-
-  const skillsRoot = join(userDataPath, 'platform', 'agents', 'Skills')
-  const skillService = createSkillService({
-    paths: {
-      skillsRoot,
-      installTempRoot: join(tempPath, 'ai-desktop-platform', 'skill-install')
-    },
-    queries: {
-      list: agentRepositories.skills.list
-    }
-  })
   const productAgentToolRegistry = new ProductAgentToolRegistry()
   function registerProductAgentToolHandler(registration: ProductAgentToolHandlerRegistration): void {
     productAgentToolRegistry.registerHandler(registration)
@@ -60,7 +42,6 @@ export function createAgentRuntime(ports: AgentRuntimePorts) {
   return {
     registerProductAgentToolHandler,
     syncInUseModelPatrolScheduleFromState,
-    skillService,
     productAgentToolRegistry
   }
 }

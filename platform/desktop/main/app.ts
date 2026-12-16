@@ -3,7 +3,6 @@ import { mkdirSync } from 'node:fs'
 import { release } from 'node:os'
 import { join, resolve } from 'node:path'
 
-import { builtinSkillResourceRoots } from '@platform/ai/agent/skills/skillRoots'
 import { APP_ACCEPTANCE_NAME, APP_BUNDLE_ID, APP_INTERNAL_NAME } from '../appIdentity'
 import {
   registerChannelMaintenanceJobHandlers,
@@ -19,7 +18,6 @@ import { createWebSearchService } from '../../ai/web-search/runtime/WebSearchSer
 import { getPlatformFetch } from '../../network/platformFetch'
 import { installSocketTypeOfServiceGuard } from '../../network/socketTypeOfServiceGuard'
 import { mergeAgentStoreSeeds } from '../../ai/agent-platform/store/agentPersistentStore'
-import { syncBuiltinSkillsFromResource } from '../../ai/agent-platform/skills/builtinSkillSync'
 import type { ModelDefinition, ModelProviderInput, ProviderState, SafeModelProvider } from '../../ai/providers/modelProviderTypes'
 import { probeProviderProxyTarget, testModelProviderConnection } from '../../ai/providers/providerConnection'
 import { createInUseModelPatrolRuntime } from '../../ai/providers/inUseModelPatrolRuntime'
@@ -240,13 +238,9 @@ const webSearchCredentialStore = createWebSearchCredentialStore(
   } = repositories
 
   const agentRuntime = createAgentRuntime({
-    userDataPath: app.getPath('userData'),
-    tempPath: app.getPath('temp'),
-    core: platformCore,
-    repositories
+    core: platformCore
   })
   const {
-    skillService,
     productAgentToolRegistry,
     registerProductAgentToolHandler,
     syncInUseModelPatrolScheduleFromState
@@ -347,8 +341,6 @@ const {
 agentStateCoordinator = createAgentStateCoordinator({
   getState: () => agentStore.getState(),
   replaceState: (state) => agentStore.replace(state),
-  enableBuiltinSkillsForNewAgents: skillService.enableBuiltinSkillsForNewAgents.bind(skillService),
-  reconcileWorkspaceSkills: skillService.reconcileWorkspaceSkills.bind(skillService),
   syncChannelsFromState: () => undefined,
   emitStateChanged: (state) => {
     agentBroadcasts.stateChanged(state)
@@ -551,23 +543,6 @@ function registerIpcHandlers(
 
 async function createAndLoadMainWindow(): Promise<void> {
   await mainWindowHost.createAndLoad()
-}
-
-async function syncBuiltinSkills(): Promise<void> {
-  let nextState = await agentStore.getState()
-  for (const resourceSkillsRoot of getBuiltinSkillResourceRoots()) {
-    nextState = await syncBuiltinSkillsFromResource({
-      state: nextState,
-      service: skillService,
-      resourceSkillsRoot,
-      appVersion: app.getVersion()
-    })
-  }
-  await agentStore.replace(nextState)
-}
-
-function getBuiltinSkillResourceRoots(): string[] {
-  return builtinSkillResourceRoots({ appPath: app.getAppPath(), resourcesPath: process.resourcesPath })
 }
 
 export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = {}): Promise<void> {
@@ -832,7 +807,6 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
     panelWorkspace.registerMainWindow({ webContentsId: workspaceMainWindow.webContents.id })
   }
 
-  await syncBuiltinSkills()
   const providers = await providerStore.list()
   // 启动期：设置文件读不到就用默认值起来（`readStartup`），绝不让引导因此落到启动失败页。
   const language = (await settingsStore.readStartup()).language
