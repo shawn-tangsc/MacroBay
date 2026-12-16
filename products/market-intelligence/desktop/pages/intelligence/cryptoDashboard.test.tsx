@@ -1924,23 +1924,23 @@ describe('the defensive premium band', () => {
     }
   })
 
-  it('says the count nowhere, and the reason once in the verdict', async () => {
+  it.each([1, 2, 6, 30])('says the count nowhere, and the reason once in the verdict (%i readings)', async (count) => {
     // 用户 2026-11-24：「从 2026-11-22 开始记录 · 还差 27 个读数」是废话，删掉；1–2 个读数那句
     // 「还在攒：已有 N 个读数，还差 M 个」是同一形状，一起删。原因只在结论里说一次。
-    for (const count of [1, 2, 6, 30]) {
-      const container = await renderBand(skewClient({ kind: 'unknown', reason: 'insufficient' }, count))
-      const band = container.querySelector('.mi-crypto-dashboard__defensive-premium-row')!
-      // 图下只有一行：偏斜那一列就两个孩子（图 + 名字行）。重新加回任何说明行都会让这条红——
-      // 只断言某个 `data-*` 属性不存在是不够的，那属性源码里已经没有人发。
-      expect(band.querySelector('[data-half="skew"]')!.children).toHaveLength(2)
-      expect(band.textContent).not.toContain('还差')
-      expect(band.textContent).not.toContain('开始记录')
-      // 原因只说一次（用户 2026-12-01）：读数不够时结论行出现，但同一句话在卡上只印一遍。
-      expect(band.querySelectorAll('[data-verdict]')).toHaveLength(1)
-      const reason = dashboardText.defensivePremium.verdict.insufficient
-      expect(band.querySelector('[data-verdict]')?.textContent).toBe(reason)
-      expect(band.textContent?.split(reason)).toHaveLength(2)
-    }
+    // 四个读数档各自一条（2026-12-16 main CI #209 两次在这里 5 秒默认预算超时）：整页渲染一次
+    // 约 1 秒，四档挤在一条里在忙的机器上必顶预算——拆开不是放宽阈值，是让每档各自计时。
+    const container = await renderBand(skewClient({ kind: 'unknown', reason: 'insufficient' }, count))
+    const band = container.querySelector('.mi-crypto-dashboard__defensive-premium-row')!
+    // 图下只有一行：偏斜那一列就两个孩子（图 + 名字行）。重新加回任何说明行都会让这条红——
+    // 只断言某个 `data-*` 属性不存在是不够的，那属性源码里已经没有人发。
+    expect(band.querySelector('[data-half="skew"]')!.children).toHaveLength(2)
+    expect(band.textContent).not.toContain('还差')
+    expect(band.textContent).not.toContain('开始记录')
+    // 原因只说一次（用户 2026-12-01）：读数不够时结论行出现，但同一句话在卡上只印一遍。
+    expect(band.querySelectorAll('[data-verdict]')).toHaveLength(1)
+    const reason = dashboardText.defensivePremium.verdict.insufficient
+    expect(band.querySelector('[data-verdict]')?.textContent).toBe(reason)
+    expect(band.textContent?.split(reason)).toHaveLength(2)
   })
 
   it('says the skew half is empty in its own words, not the fear-greed sentence', async () => {
@@ -2293,7 +2293,7 @@ describe('the defensive premium band', () => {
     }
   })
 
-  it('names the direction with the 5-day window, and leaves one action in the header when not connected', async () => {
+  it('names the direction with the 5-day window', async () => {
     const container = await renderBand(skewClient({ kind: 'steeper' }))
     const band = container.querySelector('.mi-crypto-dashboard__defensive-premium-row')!
     const direction = band.querySelector('[data-skew-direction="steeper"]')!
@@ -2301,16 +2301,19 @@ describe('the defensive premium band', () => {
     // 方向已知就不再出「不知道方向」那类句子，也不涂警示色。
     expect(band.querySelector('[data-skew-direction="insufficient"]')).toBeNull()
     expect(direction.classList.contains('mi-defensive-premium__direction--unknown')).toBe(false)
+  })
 
+  it.each([6, 30])('keeps the name as the only row under the skew chart (%i readings)', async (count) => {
     // 说明行整行删掉（用户 2026-11-24）：6 个读数与满窗都只有图下那一行名字，没有第二行。
-    for (const count of [6, 30]) {
-      const band = (await renderBand(skewClient({ kind: 'steeper' }, count))).querySelector('.mi-defensive-premium')!
-      // 两列有图下行、中列没有（用户 2026-11-24 把档位词抬到弧上方）。
-      expect(band.querySelectorAll('.mi-defensive-premium__col-foot')).toHaveLength(2)
-      expect(band.querySelector('.mi-defensive-premium__col--gauge .mi-defensive-premium__col-foot')).toBeNull()
-      expect(band.querySelector('[data-half="skew"]')!.children).toHaveLength(2)
-    }
+    // 两档各自一条：一条里渲染两次，在忙的 runner 上会顶到 5 秒默认预算（同 2026-12-16 #209）。
+    const band = (await renderBand(skewClient({ kind: 'steeper' }, count))).querySelector('.mi-defensive-premium')!
+    // 两列有图下行、中列没有（用户 2026-11-24 把档位词抬到弧上方）。
+    expect(band.querySelectorAll('.mi-defensive-premium__col-foot')).toHaveLength(2)
+    expect(band.querySelector('.mi-defensive-premium__col--gauge .mi-defensive-premium__col-foot')).toBeNull()
+    expect(band.querySelector('[data-half="skew"]')!.children).toHaveLength(2)
+  })
 
+  it('leaves one action in the header when not connected', async () => {
     const notConnected = await renderBand()
     const actions = [...notConnected.querySelectorAll('.mi-defensive-premium__topbar-actions > button')]
     expect(actions.map(button => button.textContent)).toEqual([dashboardText.defensivePremium.action.viewSource])
@@ -2353,7 +2356,7 @@ describe('the defensive premium band', () => {
     }
   })
 
-  it('marks a stale reading with a pill and the day it stops at', async () => {
+  it('marks a stale reading with a pill and the day it stops at', { timeout: 20_000 }, async () => {
     const client = { query: async (input: { asOf: string; timeZone: string }) => ({
       asOf: input.asOf, windowDays: 30 as const, timeZone: input.timeZone,
       fearGreed: { state: 'available' as const, score: 22, bucket: 'fear' as const, observedAt: '2026-08-01T00:00:00.000Z', latestDay: '2026-08-01', daysAgo: 4, stale: true, seriesStart: '2025-08-05', points: fgPoints(30) },
@@ -2647,7 +2650,7 @@ describe('host wiring: each capital cell focuses its own cell', () => {
  * 旧页面对应的那条断言（跳 `activeView === 'calendar'`）已删，不是静默丢，是被这条接管。
  */
 describe('the calendar entry opens the drawer, not a page', () => {
-  it('opens the drawer and shows the release calendar once the page asks for it', async () => {
+  it('opens the drawer and shows the release calendar once the page asks for it', { timeout: 20_000 }, async () => {
     const container = document.createElement('div')
     document.body.append(container)
     const drawerRoot = createRoot(container)
