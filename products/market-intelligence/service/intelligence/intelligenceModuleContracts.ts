@@ -10,8 +10,6 @@
  */
 import { statSync } from 'node:fs'
 
-import type { AgentChatRuntimeRequest, AgentChatRuntimeResult } from '@platform/ai/agent-platform/runtime/agentChatRuntime'
-import type { AgentSessionEntity, AgentSessionMessageEntity, CreateAgentSessionDto, CreateAgentSessionMessagesDto } from '@platform/ai/agent-platform/schemas/sessionSchemas'
 import type { ProviderState } from '@platform/ai/providers/modelProviderTypes'
 import type { JobRuntime } from '@platform/jobs'
 import type { EventBusRuntime } from '@platform/message-bus'
@@ -102,12 +100,6 @@ export type IntelligenceModulePlatformHooks = WebSearchProductHooks & {
   onSourceEnabledChanged?: (sourceId: string) => void | Promise<void>
   /** Reconcile the automatic calendar job registry after a feed switch. */
   onCalendarEnabledChanged?: () => void | Promise<void>
-  createAgentSession?: (input: CreateAgentSessionDto) => Promise<AgentSessionEntity>
-  /** 自动会话的幂等窄查（按 agentId + originRef）：同一期只复用一条会话。 */
-  findAgentSessionByAutomationRef?: (agentId: string, originRef: string) => Promise<AgentSessionEntity | null>
-  sendAgentMessage?: (request: AgentChatRuntimeRequest) => Promise<AgentChatRuntimeResult>
-  cancelAgentSession?: (sessionId: string) => Promise<void> | void
-  appendAgentSessionMessages?: (input: CreateAgentSessionMessagesDto) => Promise<AgentSessionMessageEntity[]>
   deleteAgentSessions?: (sessionIds: string[]) => Promise<unknown>
   updateAgent?: (agentId: string, patch: import('@platform/ai/agent-platform/schemas/agentSchemas').UpdateAgentDto) => Promise<unknown>
   /** 平台通知运行时的提交入口（契约 §3.2）；未注入时来源事件不发通知，采集照常。 */

@@ -189,11 +189,6 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     eventBusRuntime: deps.eventBusRuntime,
     platformFetch,
     recordDragonHall: (input) => recordDragonHallEntry({ writer: hallWriter, run: input.run as never, summary: input.summary as never }),
-    createAgentSession: deps.createAgentSession,
-    findAgentSessionByAutomationRef: deps.findAgentSessionByAutomationRef,
-    sendAgentMessage: deps.sendAgentMessage,
-    cancelAgentSession: deps.cancelAgentSession,
-    appendAgentSessionMessages: deps.appendAgentSessionMessages,
     deleteAgentSessions: deps.deleteAgentSessions,
     updateAgent: deps.updateAgent,
     ...webSearchHooksOf(deps), // 平台联网三条口（就绪/检索/正文抓取）：deps 没给就不带键。
