@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import {
   claimDshHost, getDshHostOwner, releaseDshHost,
   resetDshHostOwner, subscribeDshHostOwner
-} from './bypassEmbedOwnership'
+} from './dshOwnership'
 
 /**
  * 「同一份视图同一时刻只挂一处」的裁决（2026-12-05）。

@@ -4,15 +4,15 @@ import type { ReactElement } from 'react'
 
 import { Drawer } from '@platform/ui/components/drawer'
 import { platformText } from '../../i18n/platformText'
-import { DshSurface } from './BypassEmbedSurface'
-import { claimDshHost, releaseDshHost, requestDshDrawer } from './bypassEmbedOwnership'
+import { DshSurface } from './DshSurface'
+import { claimDshHost, releaseDshHost, requestDshDrawer } from './dshOwnership'
 
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 
-import './bypassEmbedDrawer.css'
+import './dshDrawer.css'
 
 /**
- * Owner: apps/desktop-shell renderer / shell/bypass。
+ * Owner: apps/desktop-shell renderer / shell/dsh。
  *
  * 看板上那颗智能体浮钮点开的东西：**一个右滑抽屉，里面承载「AI（直连）」那份原生视图**。
  * 不切页签、不离开看板（用户 2026-12-05 定）。

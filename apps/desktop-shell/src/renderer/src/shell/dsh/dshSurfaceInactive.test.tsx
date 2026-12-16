@@ -5,8 +5,8 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { PageActivationProvider } from '@platform/ui/shell/PageActivationContext'
-import { DshSurface } from './BypassEmbedSurface'
-import { claimDshHost, resetDshHostOwner } from './bypassEmbedOwnership'
+import { DshSurface } from './DshSurface'
+import { claimDshHost, resetDshHostOwner } from './dshOwnership'
 
 /**
  * **页签被隐藏时，宿主不做看不见的活**（2026-12-13，主窗渲染进程烧 CPU 那轮的口径）。

@@ -1,5 +1,5 @@
 /**
- * Owner: apps/desktop-shell renderer / shell/bypass。
+ * Owner: apps/desktop-shell renderer / shell/dsh。
  *
  * 「打开/关闭承载 AI（直连）视图的抽屉」这一条事件名：产品侧发、壳层收。
  *
@@ -14,6 +14,6 @@ export const DSH_DRAWER_EVENT = 'app-shell:bypass-drawer'
  *
  * 主进程只转发**带这个前缀**的行（`bypassEmbedHost` 的 `console-message` 过滤），所以两边必须同一个值；
  * 但它不能 import 主进程那份常量（渲染层不引 platform/desktop/main）。一致性由用例钉住：
- * `bypassEmbedLogPrefix.test.ts` 读两边源码比对。
+ * `dshLogPrefix.test.ts` 读两边源码比对。
  */
 export const DSH_LOG_PREFIX = '[bypass-embed]'

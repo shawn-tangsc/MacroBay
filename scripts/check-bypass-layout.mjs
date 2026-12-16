@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Owner: apps/desktop-shell renderer / shell/bypass（量测脚本，不进 CI）。
+ * Owner: apps/desktop-shell renderer / shell/dsh（量测脚本，不进 CI）。
  *
  * 为什么要有它：2026-12-05 页签塌成一条（视图只占 180px），而**用例全绿**——因为用例从不量尺寸。
  * 修完 CSS 之后，光靠"断言 CSS 文本里有 height:100%"也不够：那只证明规则写着，不证明它算出来是满的。
@@ -29,7 +29,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 const ROOT = process.cwd()
-const DSH_DIR = join(ROOT, 'apps/desktop-shell/src/renderer/src/shell/bypass')
+const DSH_DIR = join(ROOT, 'apps/desktop-shell/src/renderer/src/shell/dsh')
 const DEFAULT_CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 
 const args = process.argv.slice(2)
@@ -41,9 +41,9 @@ const css = (file) => readFileSync(join(DSH_DIR, file), 'utf8')
 
 const STYLES_CSS = readFileSync(join(ROOT, 'apps/desktop-shell/src/renderer/src/styles.css'), 'utf8')
 const WORKSHEET_CSS = readFileSync(join(ROOT, 'apps/desktop-shell/src/renderer/src/shell/workspace/workspaceLayout.css'), 'utf8')
-const PAGE_CSS = css('bypassEmbedPage.css')
-const DRAWER_CSS = css('bypassEmbedDrawer.css')
-const SURFACE_CSS = css('bypassEmbedSurface.css')
+const PAGE_CSS = css('dshPage.css')
+const DRAWER_CSS = css('dshDrawer.css')
+const SURFACE_CSS = css('dshSurface.css')
 
 /** 内容区高度：给一个确定值，量出来的数才能互相比较。 */
 const CONTENT_HEIGHT = 780
@@ -136,7 +136,7 @@ function measure(html, dir, name) {
 function stackedStripHtml() {
   return `<!doctype html><html><head><meta charset="utf-8">
 <style>${STYLES_CSS}</style><style>${WORKSHEET_CSS}</style>
-<style>${css('bypassEmbedPage.css')}</style><style>${SURFACE_CSS}</style>
+<style>${css('dshPage.css')}</style><style>${SURFACE_CSS}</style>
 <style>html,body{margin:0;padding:0;height:${CONTENT_HEIGHT}px;background:#111}</style>
 </head><body>
 <div class="app-shell">
@@ -182,7 +182,7 @@ function stackedStripHtml() {
 function autoParentHtml() {
   return `<!doctype html><html><head><meta charset="utf-8">
 <style>${STYLES_CSS}</style><style>${WORKSHEET_CSS}</style>
-<style>${css('bypassEmbedPage.css')}</style><style>${SURFACE_CSS}</style>
+<style>${css('dshPage.css')}</style><style>${SURFACE_CSS}</style>
 <style>
 html,body{margin:0;padding:0;height:${CONTENT_HEIGHT}px;background:#111}
 /* 真机：父级被拉伸、但 computed height 是 auto */

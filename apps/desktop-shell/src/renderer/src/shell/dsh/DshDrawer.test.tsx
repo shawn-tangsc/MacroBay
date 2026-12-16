@@ -4,8 +4,8 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { platformText } from '../../i18n/platformText'
-import { DshDrawer, DSH_DRAWER_LAYOUT_FRAMES, DSH_DRAWER_TITLE_KEY } from './BypassEmbedDrawer'
-import { resetDshHostOwner } from './bypassEmbedOwnership'
+import { DshDrawer, DSH_DRAWER_LAYOUT_FRAMES, DSH_DRAWER_TITLE_KEY } from './DshDrawer'
+import { resetDshHostOwner } from './dshOwnership'
 
 /**
  * 看板抽屉承载「AI（直连）」视图（2026-12-05）。

@@ -5,8 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { PageActivationProvider } from '@platform/ui/shell/PageActivationContext'
 import { registerOverlayOcclusion, resetOverlayOcclusionForTests } from '@platform/ui/shell/overlayOcclusion'
-import { DshSurface } from './BypassEmbedSurface'
-import { claimDshHost, resetDshHostOwner } from './bypassEmbedOwnership'
+import { DshSurface } from './DshSurface'
+import { claimDshHost, resetDshHostOwner } from './dshOwnership'
 
 /**
  * **浮层压在 AI 页上时，原生视图必须让开**（2026-12-14 用户真机：通知面板只露顶上一条，

@@ -1,5 +1,5 @@
 /**
- * Owner: apps/desktop-shell renderer / shell/bypass。
+ * Owner: apps/desktop-shell renderer / shell/dsh。
  *
  * 「那一块原生视图现在归谁」——页签（`tab`）还是看板抽屉（`drawer`）。
  *

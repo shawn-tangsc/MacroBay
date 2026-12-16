@@ -15,7 +15,7 @@ import {
 import {
   PINNED_MODEL_IDS_STORAGE_KEY, parsePinnedModelIds, serializePinnedModelIds, togglePinnedModelId
 } from '../modelPins'
-import { DshPage } from '../bypass/BypassEmbedPage'
+import { DshPage } from '../dsh/DshPage'
 import {
   LazyAgentRolesSettingsPage,
   LazyChannelSettingsPage,

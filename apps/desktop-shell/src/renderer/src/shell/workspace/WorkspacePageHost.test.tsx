@@ -11,7 +11,7 @@ import { createWorkspacePageRegistry } from '@platform/workspace/registry/worksp
 import { createWorkspaceTabStore } from '@platform/workspace/runtime/workspaceTabStore'
 
 import { usePageVisibilityPaused } from '@platform/ui/shell/PageActivationContext'
-import { requestDshDrawer } from '../bypass/bypassEmbedOwnership'
+import { requestDshDrawer } from '../dsh/dshOwnership'
 import { platformText } from '../../i18n/platformText'
 import { createShellWorkspacePageRegistry } from '../navigation/workspacePageRegistry'
 import { WorkspacePageHost, workspaceTabElementIds } from './WorkspacePageHost'

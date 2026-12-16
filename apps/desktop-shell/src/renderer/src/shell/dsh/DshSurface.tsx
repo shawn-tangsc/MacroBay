@@ -14,13 +14,13 @@ import { platformText } from '../../i18n/platformText'
 import type { DshRect, DshStatus } from '@platform/desktop/main/window/embeddedHost'
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 
-import { getDshHostOwner, type DshHostOwner } from './bypassEmbedOwnership'
-import { DSH_LOG_PREFIX } from './bypassEmbedEvents'
+import { getDshHostOwner, type DshHostOwner } from './dshOwnership'
+import { DSH_LOG_PREFIX } from './dshEvents'
 
-import './bypassEmbedSurface.css'
+import './dshSurface.css'
 
 /**
- * Owner: apps/desktop-shell renderer / shell/bypass。
+ * Owner: apps/desktop-shell renderer / shell/dsh。
  *
  * 「AI（直连）」那一块视图的**宿主矩形 + 状态**：页签与看板抽屉共用这一份。
  *
@@ -43,7 +43,7 @@ export type DshSurfaceProps = {
    * 从来不是 ARIA 角色——旧名会被手写页签扫描器当成 ARIA，也容易让下一个人以为这里该填 tabpanel。
    */
   owner: DshHostOwner
-  /** 现在是否由本宿主持有视图（所有权由 `bypassEmbedOwnership` 裁决，这里只执行）。 */
+  /** 现在是否由本宿主持有视图（所有权由 `dshOwnership` 裁决，这里只执行）。 */
   hosting: boolean
   className?: string
 }
@@ -204,7 +204,7 @@ export function DshSurface({ language, owner, hosting, className }: DshSurfacePr
    * 所以顺序是判据：`attach(rect)` 落定之后才 `reportBounds()`，中途取消（又切走/卸载）就不报。
    *
    * 只管**翻转**：`wasVisible` 记上一次，渲染重跑不重复挂；隐藏期间一次都不问状态
-   * （判据见 `bypassEmbedSurfaceInactive.test.tsx`）。
+   * （判据见 `dshSurfaceInactive.test.tsx`）。
    */
   useEffect(() => {
     const becameVisible = pageActive && !wasVisible.current

@@ -2,16 +2,16 @@ import { useCallback, useEffect, useState } from 'react'
 
 import type { ReactElement } from 'react'
 
-import { DshDrawer } from './BypassEmbedDrawer'
-import { DSH_DRAWER_EVENT } from './bypassEmbedEvents'
+import { DshDrawer } from './DshDrawer'
+import { DSH_DRAWER_EVENT } from './dshEvents'
 
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 
 /**
- * Owner: apps/desktop-shell renderer / shell/bypass。
+ * Owner: apps/desktop-shell renderer / shell/dsh。
  *
  * 抽屉的**开关状态**归这里：它听一条 `app-shell:bypass-drawer` 事件（产品侧发、壳层收），
- * 把 `<BypassEmbedDrawer>` 挂到壳层上。
+ * 把 `<DshDrawer>` 挂到壳层上。
  *
  * 为什么单开一个组件、而不是把状态写进 `AppShellView`：那会把壳层入口文件继续撑大（它有体积门禁），
  * 而「谁在听这条事件、抽屉怎么开合」本来就是一块独立职责，放在一起只是因为它先被写在那儿。

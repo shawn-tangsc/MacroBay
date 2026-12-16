@@ -3,8 +3,8 @@ import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { DshDrawerHost } from './BypassDrawerHost'
-import { DSH_DRAWER_EVENT } from './bypassEmbedEvents'
+import { DshDrawerHost } from './DshDrawerHost'
+import { DSH_DRAWER_EVENT } from './dshEvents'
 
 /**
  * 这条信号有两个读者：宿主自己（开关抽屉）与全局浮钮（决定让不让开）。
@@ -16,7 +16,7 @@ import { DSH_DRAWER_EVENT } from './bypassEmbedEvents'
 
 const pushed = vi.hoisted(() => ({ props: [] as Array<Record<string, unknown>> }))
 
-vi.mock('./BypassEmbedDrawer', () => ({
+vi.mock('./DshDrawer', () => ({
   DshDrawer: (props: Record<string, unknown>) => {
     pushed.props.push(props)
     return props.open === true
@@ -46,7 +46,7 @@ async function mount(): Promise<void> {
   })
 }
 
-describe('BypassDrawerHost：关闭也要回到同一条信号上', () => {
+describe('DshDrawerHost：关闭也要回到同一条信号上', () => {
   it('opens on the event, and closing emits open:false so every reader sees the same fact', async () => {
     const received: unknown[] = []
     const listener = (event: Event): void => {

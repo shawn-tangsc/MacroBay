@@ -4,19 +4,19 @@ import type { ReactElement } from 'react'
 
 import { Button } from 'antd'
 import { platformText } from '../../i18n/platformText'
-import { DshSurface } from './BypassEmbedSurface'
-import { DSH_DRAWER_EVENT } from './bypassEmbedEvents'
+import { DshSurface } from './DshSurface'
+import { DSH_DRAWER_EVENT } from './dshEvents'
 import {
   claimDshHost, getDshHostOwner, isDshDrawerRequested, releaseDshHost,
   subscribeDshHostOwner
-} from './bypassEmbedOwnership'
+} from './dshOwnership'
 
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 
-import './bypassEmbedPage.css'
+import './dshPage.css'
 
 /**
- * Owner: apps/desktop-shell renderer / shell/bypass。
+ * Owner: apps/desktop-shell renderer / shell/dsh。
  *
  * 「AI（直连）」页的壳：**什么都不画**，只做三件事——把这块矩形报给主进程、跟着窗口变化更新、
  * 离开页面时摘掉视图。真正的界面是 DSH 自己的 web 页面，由主进程用 `WebContentsView` 挂上去。
@@ -24,10 +24,10 @@ import './bypassEmbedPage.css'
  * 可逆：本组件只在**被渲染时**才调 `attach`；不点这个菜单就没有这一页，也就没有进程与视图。
  *
  * 与看板抽屉的关系（2026-12-05）：同一份视图同一时刻只能挂在一块矩形里，所以谁能用由
- * `bypassEmbedOwnership` 裁决——抽屉优先。抽屉拿着时这一页显示占位，并给一个「取回到页签」
+ * `dshOwnership` 裁决——抽屉优先。抽屉拿着时这一页显示占位，并给一个「取回到页签」
  * 的出口；抽屉关掉后自动接回来。
  *
- * 失败时这一块显示「不可用 + 原因 + 重试」（在 `BypassEmbedSurface` 里），其它页面照常——绝不整窗白屏。
+ * 失败时这一块显示「不可用 + 原因 + 重试」（在 `DshSurface` 里），其它页面照常——绝不整窗白屏。
  */
 
 export function DshPage({ language }: Readonly<{ language: AppLanguage }>): ReactElement {

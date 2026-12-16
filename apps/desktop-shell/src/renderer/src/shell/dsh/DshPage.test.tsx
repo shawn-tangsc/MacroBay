@@ -4,11 +4,11 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { platformText } from '../../i18n/platformText'
-import { DshPage } from './BypassEmbedPage'
-import { DSH_DRAWER_EVENT } from './bypassEmbedEvents'
+import { DshPage } from './DshPage'
+import { DSH_DRAWER_EVENT } from './dshEvents'
 import {
   claimDshHost, releaseDshHost, requestDshDrawer, resetDshHostOwner
-} from './bypassEmbedOwnership'
+} from './dshOwnership'
 
 /**
  * 「页签与抽屉同一时刻只有一处显示」（2026-12-05）。

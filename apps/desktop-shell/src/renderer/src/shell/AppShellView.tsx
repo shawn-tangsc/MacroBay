@@ -11,9 +11,9 @@ import type { GeneratedProductMenuEntry, GeneratedProductSettingsEntry } from '@
 
 import type { PlatformText } from '../i18n/platformText'
 import type { BuiltInPageMounts, createBuiltInPageAdapters } from './workspace/builtInPageAdapters'
-import { DshPage } from './bypass/BypassEmbedPage'
+import { DshPage } from './dsh/DshPage'
 import { ShellPageIcon } from './navigation/ShellPageIcon'
-import { DshDrawerHost } from './bypass/BypassDrawerHost'
+import { DshDrawerHost } from './dsh/DshDrawerHost'
 import type { ShellWorkspacePage } from './navigation/workspacePageRegistry'
 import type { useWorkspaceTabSession } from './workspace/useWorkspaceTabSession'
 import type { useNotificationNavigation } from './notifications/notificationDeeplinkWiring'

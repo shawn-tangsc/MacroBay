@@ -8,9 +8,9 @@ import { AgentDockHost, AGENT_DOCK_GLOBAL_PRODUCT_ID, registerAgentDockContent }
 import {
   isDshDrawerRequested,
   subscribeDshHostOwner
-} from './bypass/bypassEmbedOwnership'
+} from './dsh/dshOwnership'
 import { createNotificationCenterSource } from './notifications/notificationCenterSource'
-import { DSH_DRAWER_EVENT } from './bypass/bypassEmbedEvents'
+import { DSH_DRAWER_EVENT } from './dsh/dshEvents'
 
 /**
  * Owner: apps/desktop-shell renderer / shell。
@@ -23,7 +23,7 @@ import { DSH_DRAWER_EVENT } from './bypass/bypassEmbedEvents'
  *
  * - **每一页都在**：注册用的是整壳层那一份（`AGENT_DOCK_GLOBAL_PRODUCT_ID`），与当前页属于谁无关，
  *   设置页也在。不做「哪些页面不出现」的例外。
- * - **点开 = 现有那个 DSH 抽屉**：只发一条 `app-shell:bypass-drawer` 事件（`BypassDrawerHost` 在听），
+ * - **点开 = 现有那个 DSH 抽屉**：只发一条 `app-shell:bypass-drawer` 事件（`DshDrawerHost` 在听），
  *   不新开任何面板、不改抽屉本身。
  * - **抽屉开着时让开**：那颗钮点开的东西已经整屏占着了，再露出一颗入口就是第二层。
  *   判定读的是同一条事件的 `open` 值，与监听方同源。
@@ -51,8 +51,8 @@ function useNarrowViewport(): boolean {
  *
  * 2026-12-06 真机（窄窗口）：钮不见了。原因是这里自己监听 `app-shell:bypass-drawer`，把
  * 「收到过一条带着不清的 detail」当成「抽屉还开着」——偶发的一条（比如没有 detail 的）就把它
- * 永久藏住。同一件事 `bypassEmbedOwnership` 已经有一份状态：抽屉在 effect 里
- * `requestBypassEmbedDrawer(open)` 登记，关闭键 / 遮罩 / Esc / 组件卸载都会撤销。所以订阅它。
+ * 永久藏住。同一件事 `dshOwnership` 已经有一份状态：抽屉在 effect 里
+ * `requestDshDrawer(open)` 登记，关闭键 / 遮罩 / Esc / 组件卸载都会撤销。所以订阅它。
  */
 function useBypassDrawerOpen(): boolean {
   return useSyncExternalStore(subscribeDshHostOwner, isDshDrawerRequested)

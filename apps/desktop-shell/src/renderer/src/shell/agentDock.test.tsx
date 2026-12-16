@@ -8,8 +8,8 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ShellAgentDock } from './agentDock'
-import { DSH_DRAWER_EVENT } from './bypass/bypassEmbedEvents'
-import { requestDshDrawer, resetDshHostOwner } from './bypass/bypassEmbedOwnership'
+import { DSH_DRAWER_EVENT } from './dsh/dshEvents'
+import { requestDshDrawer, resetDshHostOwner } from './dsh/dshOwnership'
 
 /**
  * 壳层这一半的判据：那颗全局浮钮在不在、点下去是不是发那条「开 DSH 抽屉」的事件、
@@ -55,7 +55,7 @@ describe('ShellAgentDock：全局浮钮', () => {
 
     const button = dockButton()
     expect(button).not.toBeNull()
-    // `BypassEmbedDrawer` 关闭时按这个属性回焦，缺了就是静默把焦点丢回 body。
+    // `DshDrawer` 关闭时按这个属性回焦，缺了就是静默把焦点丢回 body。
     expect(button?.getAttribute('aria-label')).toBe('小道童一卦')
   })
 
@@ -76,7 +76,7 @@ describe('ShellAgentDock：全局浮钮', () => {
   })
 
   /**
-   * 「抽屉开着」这件事读的是**共享的权威状态**（`bypassEmbedOwnership`），不是这里自己数事件。
+   * 「抽屉开着」这件事读的是**共享的权威状态**（`dshOwnership`），不是这里自己数事件。
    *
    * 2026-12-06 真机（窄窗口）钮不见了：自己监听事件时，一条不带 detail 的偶发事件会被当成
    * 「还开着」，钮就永久藏住。所以三条判据：共享状态开→藏、关→回、偶发事件不许藏。

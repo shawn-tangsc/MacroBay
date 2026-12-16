@@ -1,9 +1,9 @@
 /*
- * Owner: apps/desktop-shell renderer / shell/bypass。
+ * Owner: apps/desktop-shell renderer / shell/dsh。
  *
  * 这一页本身**不画内容**：它的正文由主进程用 `WebContentsView` 盖在这块矩形上，所以这里只负责
  * 「占满可用区域、可被量到」。加载与失败两种状态才用本地的占位（`.bypass-embed-surface__status`，
- * 与抽屉共用，在 `bypassEmbedDrawer.css` 里）。
+ * 与抽屉共用，在 `dshDrawer.css` 里）。
  */
 /*
  * 2026-12-05 真机「页签塌成 120」的真正根因：**这一页的样式表没有被 import**（重构时那一行丢了），
@@ -26,7 +26,7 @@
  *
  * 这条丢了会怎样（2026-12-05 真机）：高度退回 auto（≈状态块的内容高）→ 报上去的矩形只有一条
  * → 原生视图就摆在那一条里，下面整块是黑的。用例抓不到，因为用例从不量尺寸。
- * 守卫：`bypassEmbedSurfaceFill.test.ts` 读这两处调用与 CSS，两边都必须有显式高度。
+ * 守卫：`dshSurfaceFill.test.ts` 读这两处调用与 CSS，两边都必须有显式高度。
  */
 .bypass-embed-page__surface {
   position: relative;

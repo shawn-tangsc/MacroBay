@@ -187,7 +187,7 @@ export function AgentDockHost({ activeProductId, compact = false, suppressed = f
       /* 规格：只在「有新东西」时浮一次，`animationend` 立刻清掉（留尾态即红）。 */
       data-pulse={pulsing ? '' : undefined}
       onAnimationEnd={() => setPulsing(false)}
-      /* 外壳的嵌入页关掉时按这个属性回焦（`BypassEmbedDrawer`），用例也拿它当锚点。
+      /* 外壳的嵌入页关掉时按这个属性回焦（`DshDrawer`），用例也拿它当锚点。
          它归平台组件输出，产品不再自己带——所以只要渲染了停靠位，它就一定在。 */
       data-agent-floating-button=""
       onClick={() => {

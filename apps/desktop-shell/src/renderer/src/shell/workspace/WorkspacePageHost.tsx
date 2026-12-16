@@ -7,7 +7,7 @@ import { platformText } from '../../i18n/platformText'
 import {
   isDshDrawerRequested,
   subscribeDshHostOwner
-} from '../bypass/bypassEmbedOwnership'
+} from '../dsh/dshOwnership'
 
 /**
  * Owner: apps/desktop-shell renderer / workspace 页面宿主（P2-02）。

@@ -4,8 +4,8 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { DSH_LOG_PREFIX } from './bypassEmbedEvents'
-import { describeLayoutChain } from './BypassEmbedSurface'
+import { DSH_LOG_PREFIX } from './dshEvents'
+import { describeLayoutChain } from './DshSurface'
 
 /**
  * 诊断链的两条判据（2026-12-05 页签塌成一条之后补的）。
