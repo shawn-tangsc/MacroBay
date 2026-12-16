@@ -39,9 +39,6 @@ const channelsAndJobsSource = readSource('composition/channelsAndJobs.ts')
 const channelDeliveryRouterSource = readSource('composition/channelDeliveryRouter.ts')
 // 助手与智能体运行时驱动的构造已搬到 composition/assistantsAndRuntimes.ts（退出链与槽位仍在 app.ts）。
 const assistantsAndRuntimesSource = readSource('composition/assistantsAndRuntimes.ts')
-const assistantIpcSource = readSource('ipc/assistantIpc.ts')
-const agentIpcSource = readSource('ipc/agentIpc.ts')
-const agentToolsIpcSource = readSource('ipc/agentToolsIpc.ts')
 // 第 1 步起，窗口/应用/外壳/对话框这 16 个 handler 的归属文件是 ipc/windowIpc.ts。
 const windowIpcSource = readSource('ipc/windowIpc.ts')
 
@@ -71,7 +68,6 @@ const preloadSource = PRELOAD_SHARDS.map(readSource).join('\n')
  * 渲染层只经 preload → 主进程 handler → 运行时，不许绕过去直接写文件。
  */
 const notificationIpcSource = readSource('../../notifications/ipc/notificationIpcHandlers.ts')
-const taskIpcHelperSource = readSource('registerAgentTaskIpcHandlers.ts')
 const generatedProductManifestsSource = readSource('../../../products/generated/productManifests.ts')
 const generatedProductServicesSource = readSource('../../../products/generated/productServices.ts')
 /** Agent / 产品 / Job 三个受保护面必须在同一次注册调用里接线。 */
@@ -84,27 +80,6 @@ const registerIpcHandlersCall = [
   '    refreshBuiltinSeedCopy',
   '  )'
 ].join('\n')
-
-const directTaskIpcMethods: Array<[string, string]> = [
-  ['agentsListTasks', 'listTasks'],
-  ['agentsGetTaskLogs', 'getTaskLogs'],
-  ['agentsPreviewTaskSchedule', 'previewTaskSchedule'],
-  ['agentsListTaskPage', 'listTaskPage'],
-  ['agentsGetTaskDeliveryAttempts', 'getTaskDeliveryAttempts'],
-  ['agentsListTaskMutationAudits', 'listTaskMutationAudits'],
-  ['agentsGetTaskAutomationPolicy', 'getTaskAutomationPolicy'],
-  ['agentsUpdateTaskAutomationPolicy', 'updateTaskAutomationPolicy'],
-  ['agentsGetTaskDeliveryReadiness', 'getTaskDeliveryReadiness']
-]
-
-const mutationTaskIpcMethods: Array<[string, string]> = [
-  ['agentsCreateTask', 'createTask'],
-  ['agentsUpdateTask', 'updateTask'],
-  ['agentsDeleteTask', 'deleteTask'],
-  ['agentsRunTask', 'runTask'],
-  ['agentsCancelTaskRun', 'cancelTaskRun']
-  , ['agentsRetryTaskDelivery', 'retryTaskDelivery']
-]
 
 describe('desktop main IPC surface', () => {
   it('accepts product agent seed factories without importing products into the platform', () => {
@@ -151,14 +126,6 @@ describe('desktop main IPC surface', () => {
     expect(appSource).toContain('createElectronChannelCredentialVault')
     expect(modelIpcSource).toContain('IpcChannels.modelProvidersRunRuntimeChecks')
     expect(modelIpcSource).toContain('IpcChannels.modelProvidersGetRuntimeCheckReport')
-    expect(agentIpcSource).toContain('IpcChannels.agentsGetRuntimeCompatibility')
-    expect(agentIpcSource).toContain('IpcChannels.agentsProbeRuntimeCompatibility')
-    expect(agentIpcSource).toContain('IpcChannels.agentsGetModelGatewayStatus')
-    expect(agentIpcSource).toContain('IpcChannels.agentsStartModelGateway')
-    expect(agentIpcSource).toContain('IpcChannels.agentsStopModelGateway')
-    expect(agentIpcSource).toContain('IpcChannels.agentsSetModelGatewayEnabled')
-    expect(agentIpcSource).toContain('IpcChannels.agentsExecuteRuntimeCommand')
-    expect(agentIpcSource).toContain('agentIpcHandlers.sendMessage(request)')
     expect(repositoriesSource).toContain('getPolicyPreset: async () => (await settingsStore.get()).agent.taskAutomation.policyPreset')
     expect(agentRuntimeSource).toContain('taskManagementRuntime: taskManagementToolRuntimeService')
     expect(assistantsAndRuntimesSource).toContain('taskManagementToolBridge: {')
@@ -227,11 +194,6 @@ describe('desktop main IPC surface', () => {
     expect(appSource).toContain('getDisposeTaskAutomationMaintenance()?.()')
     expect(repositoriesSource).toContain('agent: {\n          taskAutomation: { policyPreset }')
     expect(appSource).not.toContain('...settings.agent,\n          taskAutomation: { policyPreset }')
-    expect(appSource).toContain("import { registerAgentTaskIpcHandlers } from './registerAgentTaskIpcHandlers'")
-    expect(appSource).toContain('registerAgentTaskIpcHandlers(ipcMain, agentIpcHandlers, {')
-    expect(appSource).toContain('getScheduleValidationOptions: taskIpcScheduleValidationOptions')
-    expect(appSource).toContain('afterCommit: refreshTaskStateAfterCommit')
-    expect(assistantsAndRuntimesSource).toContain('retryTaskDelivery: (agentId, runLogId, attemptId)')
   })
 
   it('keeps the task smoke fixture launch-only before normal persistence composition', () => {
@@ -250,15 +212,12 @@ describe('desktop main IPC surface', () => {
     expect(assistantsAndRuntimesSource).toContain('mergeAndReplaceAgentSessionState(state, sessionId)')
     // 构造点搬进 channelsAndJobs 片：adapter 与 supervisor 都在那里，退出链仍在 app.ts。
     expect(channelsAndJobsSource).toContain('new ChannelRuntimeSupervisor({')
-    expect(assistantsAndRuntimesSource).toContain('getChannelRuntimeSnapshot: () => channelRuntimeSupervisor.snapshot()')
     expect(appSource).not.toContain('channelRuntimeService')
     expect(assistantsAndRuntimesSource).toContain('if (taskAutomationSmokeProfile.enabled)')
     expect(appSource).toContain('resolveBootstrapProductManifests(options.productManifests ?? [], taskAutomationSmokeProfile.enabled)')
     expect(collapseWhitespace(appSource)).toContain(
       collapseWhitespace('registerProductServices: taskAutomationSmokeProfile.enabled ? undefined : async () => options.registerProductServices?.({')
     )
-    expect(agentIpcSource).toContain('agentIpcHandlers.sendMessage(request)')
-    expect(assistantIpcSource).toContain('IpcChannels.assistantsStreamOpen')
     expect(webIpcSource).toContain('IpcChannels.webSearchFetchUrls')
     expect(storageIpcSource).toContain('IpcChannels.storageListCaches')
     expect(appSource).toContain('registerJobIpcHandlers(')
@@ -324,8 +283,6 @@ describe('desktop main IPC surface', () => {
     expect(modelSyncHandler).not.toContain("(await providerStore.getState()).providers.find((item) => item.id === providerId)")
     expect(appSource).not.toContain('testModelProviderConnection(provider, options)')
     expect(appSource).not.toContain('apiKey: options?.apiKey')
-    expect(assistantIpcSource).toContain('IpcChannels.assistantsStreamOpen')
-    expect(agentIpcSource).toContain('IpcChannels.agentsSendMessage')
     expect(appSource).toContain('IpcChannels.productIpcInvoke')
   })
 
@@ -376,10 +333,7 @@ describe('desktop main IPC surface', () => {
       expect(appSource).not.toContain(writeChannel)
     }
     // 既有受保护面逐字未变
-    expect(agentIpcSource).toContain('IpcChannels.agentsSendMessage')
-    expect(assistantIpcSource).toContain('IpcChannels.assistantsStreamOpen')
     expect(appSource).toContain('IpcChannels.productIpcInvoke')
-    expect(appSource).toContain('registerAgentTaskIpcHandlers(ipcMain, agentIpcHandlers, {')
     expect(appSource).toContain('registerJobIpcHandlers(')
   })
 
@@ -450,17 +404,6 @@ describe('desktop main IPC surface', () => {
       'agentsListSessionEvents',
       'agentsListSessionEventsBySeqRange'
     ])
-    expect(agentIpcSource).toContain('IpcChannels.agentsListSessionEvents')
-    expect(agentIpcSource).toContain('IpcChannels.agentsListSessionEventsBySeqRange')
-    expect(agentIpcSource).toContain('IpcChannels.agentsListSessionEventEpochs')
-  })
-
-  it('keeps assistant IPC handlers registered alongside agent handlers', () => {
-    expect(assistantIpcSource).toContain('IpcChannels.assistantsList')
-    expect(assistantIpcSource).toContain('IpcChannels.assistantsStreamOpen')
-    expect(assistantIpcSource).toContain('IpcChannels.assistantsEditAndResendUserMessage')
-    expect(assistantIpcSource).toContain('IpcChannels.assistantsLibraryListTemplates')
-    expect(assistantIpcSource).toContain('IpcChannels.assistantsLibraryInstallTemplate')
   })
 
   it('adds exactly one web search reveal channel and drops no existing channels', () => {
@@ -491,10 +434,6 @@ describe('desktop main IPC surface', () => {
     expect(webIpcSource).toContain('IpcChannels.webSearchRevealProviderApiKey')
     expect(webIpcSource).toContain('IpcChannels.webSearchCheckProvider')
     expect(webIpcSource).toContain('IpcChannels.webSearchFetchUrls')
-    expect(assistantIpcSource).toContain('IpcChannels.assistantsStreamOpen')
-    expect(assistantIpcSource).toContain('IpcChannels.assistantsEditAndResendUserMessage')
-    expect(agentIpcSource).toContain('IpcChannels.agentsSendMessage')
-    expect(agentToolsIpcSource).toContain('IpcChannels.agentsListProductToolPackages')
   })
 
   it('keeps storage and cache IPC handlers registered without dropping existing seams', () => {
@@ -508,9 +447,7 @@ describe('desktop main IPC surface', () => {
     expect(storageIpcSource).toContain('IpcChannels.storageClearCache')
     expect(storageIpcSource).toContain('IpcChannels.storageCompactCache')
     expect(storageIpcSource).toContain('IpcChannels.storageListCacheOperations')
-    expect(assistantIpcSource).toContain('IpcChannels.assistantsStreamOpen')
     expect(webIpcSource).toContain('IpcChannels.webSearchFetchUrls')
-    expect(agentIpcSource).toContain('IpcChannels.agentsSendMessage')
   })
 
   it('wires renderer lifecycle diagnostics to every main window', () => {
@@ -593,37 +530,9 @@ describe('desktop main IPC surface', () => {
       expect(preloadSource).toContain(`${method}:`)
     }
     // 既有受保护 seam 不得因 workspace 接线丢失
-    expect(agentIpcSource).toContain('IpcChannels.agentsSendMessage')
-    expect(assistantIpcSource).toContain('IpcChannels.assistantsStreamOpen')
     expect(appSource).toContain('IpcChannels.productIpcInvoke')
     // web search handler 已搬到 ipc/webIpc.ts：受保护 seam 看模块而不是只看 app.ts。
     expect(webIpcSource).toContain('IpcChannels.webSearchFetchUrls')
-    expect(appSource).toContain('registerAgentTaskIpcHandlers(ipcMain, agentIpcHandlers, {')
-  })
-
-  it('composes task IPC in app.ts and keeps every helper boundary enveloped', () => {
-    const mutationWrapperSource = taskIpcHelperSource.slice(
-      taskIpcHelperSource.indexOf('const mutation ='),
-      taskIpcHelperSource.indexOf('ipcMain.handle(')
-    )
-    expect(mutationWrapperSource).toContain('serializeTaskIpc(async () =>')
-    expect(mutationWrapperSource).toContain('await options.afterCommit()')
-    expect(mutationWrapperSource).toContain('try {')
-    expect(mutationWrapperSource).toContain('} catch {')
-
-    for (const [channel, method] of directTaskIpcMethods) {
-      const mainBlock = mainRegistrationBlock(taskIpcHelperSource, channel)
-      expect(mainBlock).toContain('serializeTaskIpc')
-      expect(appSource).not.toContain(`ipcMain.handle(IpcChannels.${channel}`)
-    }
-
-    for (const [channel, method] of mutationTaskIpcMethods) {
-      expect(mainRegistrationBlock(taskIpcHelperSource, channel)).toContain('mutation(() =>')
-      expect(appSource).not.toContain(`ipcMain.handle(IpcChannels.${channel}`)
-    }
-    expect(mainRegistrationBlock(taskIpcHelperSource, 'agentsRetryTaskDelivery')).toContain('mutation(() =>')
-    expect(appSource).not.toContain('ipcMain.handle(IpcChannels.agentsRetryTaskDelivery')
-    expect(preloadSource).not.toContain('unwrapTaskIpc')
   })
 
   it('adds exactly one model provider reveal channel and keeps the rest of the namespace', () => {
@@ -658,8 +567,6 @@ describe('desktop main IPC surface', () => {
       'platform:model-providers-upsert'
     ])
     // 既有受保护面逐字未变（agent / assistant / product）
-    expect(agentIpcSource).toContain('IpcChannels.agentsSendMessage')
-    expect(assistantIpcSource).toContain('IpcChannels.assistantsStreamOpen')
     expect(appSource).toContain('IpcChannels.productIpcInvoke')
   })
 

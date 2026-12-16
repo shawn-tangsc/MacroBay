@@ -126,16 +126,12 @@ import { createProductIpcInvoker } from './productIpcInvoker'
 import { registerWindowIpc } from './ipc/windowIpc'
 import { registerWebIpc } from './ipc/webIpc'
 import { registerChannelIpc } from './ipc/channelIpc'
-import { registerAssistantIpc } from './ipc/assistantIpc'
 import { createMainWindowHost } from './window/mainWindow'
 import { createQuitOrchestrator, createRuntimeDisposer } from './lifecycle/quit'
 import { registerPlatformRetentionJobs } from './platformRetentionJobs'
 import { composeNotificationRuntimeForApp } from './composition/notifications'
 import { composeModelIpc } from './composition/model'
-import { composeAgentToolsIpc } from './composition/agentTools'
-import { composeAgentIpc } from './composition/agent'
 import { composeSettingsIpc, composeStorageIpc } from './composition/settingsAndStorage'
-import { createAssistantStreamSink } from './assistantStreamBroadcast'
 import { createAgentBroadcasts } from './composition/agentBroadcast'
 import { runProductBootstrap } from './productBootstrap'
 import { showBootFailurePage } from './bootFailureWindow'
@@ -174,11 +170,8 @@ import { screen } from 'electron'
 import { pathToFileURL } from 'node:url'
 import { safeSendToMainWindow, wireRendererSendGuard } from '../window/safeRendererSend'
 import { wireWindowChromeState } from '../window/windowChrome'
-import { createAgentIpcHandlers } from './agentIpcHandlers'
 import { ExternalAppsService } from './externalApps/ExternalAppsService'
 import { validateLaunchExternalAppRequest } from './externalApps/externalAppLauncher'
-import { registerAgentTaskIpcHandlers } from './registerAgentTaskIpcHandlers'
-import { createAssistantIpcHandlers } from './assistantIpcHandlers'
 import { createCacheGovernanceIpcHandlers } from './cacheGovernanceIpcHandlers'
 import { createWebSearchIpcHandlers } from './webSearchIpcHandlers'
 import { createAgentStateCoordinator, type ReplaceAgentStateOptions } from './agentStateCoordinator'
@@ -579,8 +572,6 @@ const assistantsAndRuntimes = createAssistantsAndRuntimes({
   taskAutomationSmokeProfile
 })
 const {
-  agentIpcHandlers,
-  assistantIpcHandlers,
   assistantChatRuntime,
   assistantTemplateRegistry,
   ensureDefaultAssistantSeed,
@@ -740,43 +731,6 @@ function registerIpcHandlers(
 
   // Web Search 8 个 handler 搬到 ipc/webIpc.ts；缓存 5 个已在 storageIpc 那一处接线。
   registerWebIpc(ipcMain, { webSearch: webSearchIpcHandlers })
-
-  // 智能体会话/运行时 36 个 handler 搬到 ipc/agentIpc.ts。
-  // 智能体会话/运行时 36 个 handler；广播通道与目标窗口都在 composition/agent.ts 里定。
-  composeAgentIpc(ipcMain, {
-    agentIpcHandlers,
-    getState: () => agentStore.getState(),
-    syncAfterMutation: (previousState) => syncAgentStateAfterMutation(previousState),
-    replaceState: (state) => replaceAgentState(state),
-    cancelMessage: (runId) => agentRuntimeService.cancelMessage(runId),
-    getMainWindow
-  })
-  // 任务排程的 15 个 handler 仍由它自己的注册函数负责。
-  registerAgentTaskIpcHandlers(ipcMain, agentIpcHandlers, {
-    getScheduleValidationOptions: taskIpcScheduleValidationOptions,
-    afterCommit: refreshTaskStateAfterCommit
-  })
-
-  // 智能体工具那一半 16 个 handler 搬到 ipc/agentToolsIpc.ts。
-  // 智能体工具那一半 16 个 handler；MCP 刷新的「读→刷→写回」链在 composition/agentTools.ts 里拼。
-  composeAgentToolsIpc(ipcMain, {
-    agentIpcHandlers,
-    getState: () => agentStore.getState(),
-    skillService,
-    skillSearchService,
-    mcpRefreshDependencies: {
-      getState: () => agentStore.getState(),
-      refreshServerTools: mcpRuntimeService.refreshServerTools.bind(mcpRuntimeService),
-      replaceAgentState
-    },
-    replaceAgentStateAfterSkillMutation
-  })
-
-  // 助手域 29 个 handler 搬到 ipc/assistantIpc.ts；流事件广播仍在上面那个构造里。
-  registerAssistantIpc(ipcMain, {
-    assistantIpcHandlers,
-    getLanguage: async () => (await settingsStore.get()).language
-  })
 
   registerNotificationIpcHandlers()
   configureBypassEmbedComposition({ getMainWindow, userDataDir: app.getPath('userData'), isPackaged: app.isPackaged, resourcesPath: process.resourcesPath, getProviderState: providerStore.getState, revealApiKey: (providerId) => providerStore.revealApiKey(providerId), getThemeMode: async () => (await settingsStore.readStartup()).themeMode, onSettingsCommitted: settingsStore.onCommitted, getNetworkSettings: async () => (await settingsStore.readStartup()).network, getTimeZone: () => shellTimeZone.get(), syncAgentNames: async () => { await syncDesiredProductAgentNames({ desired: productManifests.flatMap((manifest) => manifest.agents.map((agent) => ({ id: agent.id, name: agent.title }))), getState: () => agentStore.getState(), replaceState: (state) => replaceAgentState(state), log: (event, fields) => appLog.log('info', event, fields) }) } })

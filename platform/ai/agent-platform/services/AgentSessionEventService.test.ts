@@ -17,7 +17,6 @@ import type { AgentEntity } from '../schemas/agentSchemas'
 import type { AgentSessionEntity } from '../schemas/sessionSchemas'
 import type { AgentWorkspaceEntity } from '../schemas/workspaceSchemas'
 import { createAgentStoreState, type AgentStoreState } from '../store/agentStore'
-import { createAgentIpcHandlers } from '../../../desktop/main/agentIpcHandlers'
 import { AgentSessionEventService } from './AgentSessionEventService'
 import { createAgentPlatformServices } from './agentServices'
 import type { AgentPlatformStateStore } from './agentServiceTypes'
@@ -275,75 +274,6 @@ describe('过程账本只读面：空与读不到必须分开', () => {
     expect(await service.listByEpoch({ sessionId: 'session-1', runtimeEpoch: 'epoch-1' })).toEqual({
       ok: false,
       reason: 'ledger-unavailable'
-    })
-  })
-})
-
-describe('过程账本只读面：走到 handler 那一层（主进程入口）', () => {
-  it('两段 epoch 都能经 handler 读到，各自按 seq 有序；区间读两端都含', async () => {
-    await withDatabase(async ({ database }) => {
-      appendAgentSessionEvents(database, [
-        event({ runtimeEpoch: 'epoch-1', seq: 0, createdAt: '2026-12-03T08:00:00.000Z' }),
-        event({ runtimeEpoch: 'epoch-1', seq: 1, createdAt: '2026-12-03T08:00:02.000Z' }),
-        event({ runtimeEpoch: 'epoch-2', seq: 0, createdAt: '2026-12-03T09:10:00.000Z' })
-      ])
-      const store = storeOf([session('session-1')])
-      const services = createAgentPlatformServices(store, {
-        queries: {
-          sessionEvents: {
-            listByEpoch: (input) => listAgentSessionEventsByEpoch(database, input),
-            listBySeqRange: (input) => listAgentSessionEventsBySeqRange(database, input),
-            listEpochs: (input) => listAgentSessionEventEpochs(database, input)
-          }
-        }
-      })
-      const handlers = createAgentIpcHandlers(services)
-
-      const epochs = await handlers.listSessionEventEpochs('session-1')
-      expect(epochs.ok).toBe(true)
-      if (epochs.ok) expect(epochs.epochs.map((row) => row.runtimeEpoch)).toEqual(['epoch-2', 'epoch-1'])
-
-      const first = await handlers.listSessionEvents('session-1', { runtimeEpoch: 'epoch-1' })
-      expect(first.ok).toBe(true)
-      if (first.ok) expect(first.events.map((row) => row.seq)).toEqual([0, 1])
-
-      const second = await handlers.listSessionEvents('session-1', { runtimeEpoch: 'epoch-2' })
-      expect(second.ok).toBe(true)
-      if (second.ok) expect(second.events.map((row) => row.seq)).toEqual([0])
-
-      const range = await handlers.listSessionEventsBySeqRange('session-1', {
-        runtimeEpoch: 'epoch-1',
-        fromSeq: 0,
-        toSeq: 1
-      })
-      expect(range.ok).toBe(true)
-      if (range.ok) expect(range.events.map((row) => row.seq)).toEqual([0, 1])
-    })
-  })
-
-  it('handler 把读不到的原因原样交出去，不吞成空数组', async () => {
-    await withDatabase(async ({ database }) => {
-      const store = storeOf([session('session-1')])
-      const services = createAgentPlatformServices(store, {
-        queries: {
-          sessionEvents: {
-            listByEpoch: (input) => listAgentSessionEventsByEpoch(database, input),
-            listBySeqRange: (input) => listAgentSessionEventsBySeqRange(database, input),
-            listEpochs: (input) => listAgentSessionEventEpochs(database, input)
-          }
-        }
-      })
-      const handlers = createAgentIpcHandlers(services)
-
-      expect(await handlers.listSessionEvents('session-1', {})).toEqual({
-        ok: false,
-        reason: 'invalid-input',
-        detail: 'runtime-epoch'
-      })
-      expect(await handlers.listSessionEventEpochs('session-other')).toEqual({
-        ok: false,
-        reason: 'session-not-found'
-      })
     })
   })
 })

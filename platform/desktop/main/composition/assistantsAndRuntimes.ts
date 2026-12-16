@@ -6,14 +6,9 @@ import { ClaudeCodeRuntimeDriver } from '../../../ai/agent-platform/runtime/driv
 import type { AgentTaskSchedulerRuntimeService } from '../../../ai/agent-platform/runtime/tasks'
 import { mergeAgentRuntimeSessionState, type AgentStoreState } from '../../../ai/agent-platform/store/agentStore'
 import { buildAgentSkillsRuntimeCatalog } from '../../../ai/agent-platform/skills/skillRuntimeInspector'
-import {
-  buildProductAgentToolPackageEditorView,
-  upsertAgentProductToolPackageBinding
-} from '../../../ai/agent-platform/productTools'
 import { createAssistantChatRuntimeService } from '../../../ai/assistant-platform/runtime/AssistantChatRuntimeService'
 import { AssistantTemplateRegistry } from '../../../ai/assistant-platform/library/AssistantTemplateRegistry'
 import { getNotificationRuntime } from '../../../notifications/ipc/registerNotificationIpc'
-import { AssistantLibraryService } from '../../../ai/assistant-platform/library/AssistantLibraryService'
 import { platformAssistantTemplates } from '../../../ai/assistant-platform/library/platformAssistantTemplates'
 import { AssistantTopicNamingService } from '../../../ai/assistant-platform/naming/AssistantTopicNamingService'
 import {
@@ -27,8 +22,6 @@ import type { createAgentModelRuntimeProbeService } from '../agentModelCompatibi
 import type { createAgentRuntimeProbeSnapshotStore } from '../agentModelCompatibility/AgentRuntimeProbeSnapshotStore'
 import type { createProviderRuntimeCheckService } from '../agentModelCompatibility/ProviderRuntimeCheckService'
 import type { createAgentModelGatewayService } from '../agentModelGateway/AgentModelGatewayService'
-import { createAgentIpcHandlers } from '../agentIpcHandlers'
-import { createAssistantIpcHandlers } from '../assistantIpcHandlers'
 import { createAssistantStreamSink } from '../assistantStreamBroadcast'
 import { createTaskAutomationSmokeDriver } from '../taskAutomationSmokeFixture'
 import type { configureTaskAutomationSmokeProfile } from '../taskAutomationSmokeProfile'
@@ -45,7 +38,7 @@ import type { createAgentRuntime } from './agentRuntime'
 import type { createChannelsAndJobs } from './channelsAndJobs'
 import type { createPlatformCore } from './platformCore'
 import type { createRepositories } from './repositories'
-import { getAgentTaskExecutionCoordinator, getAgentTaskRunController, getInstalledProductManifestIds } from './slots'
+import { getAgentTaskRunController } from './slots'
 
 /**
  * 助手与智能体运行时驱动的构造（web search bridge、claude 运行时、agent handler、助手服务/handler）。
@@ -88,8 +81,6 @@ export type AssistantsAndRuntimesPorts = Readonly<{
 }>
 
 export type AssistantsAndRuntimes = Readonly<{
-  agentIpcHandlers: ReturnType<typeof createAgentIpcHandlers>
-  assistantIpcHandlers: ReturnType<typeof createAssistantIpcHandlers>
   assistantChatRuntime: ReturnType<typeof createAssistantChatRuntimeService>
   assistantTemplateRegistry: AssistantTemplateRegistry
   ensureDefaultAssistantSeed: () => Promise<void>
@@ -98,7 +89,7 @@ export type AssistantsAndRuntimes = Readonly<{
 
 export function createAssistantsAndRuntimes(ports: AssistantsAndRuntimesPorts): AssistantsAndRuntimes {
   const { settingsStore, providerStore, appLog } = ports.core
-  const { agentStore, agentRepositories, assistantRepositories, agentServices } = ports.repositories
+  const { agentStore, assistantRepositories, agentServices } = ports.repositories
   const {
     skillsRuntimeService,
     agentSystemWorkspacesRoot,
@@ -235,85 +226,6 @@ export function createAssistantsAndRuntimes(ports: AssistantsAndRuntimesPorts): 
   } else {
     runtimeDriverRegistry.register('claude-code', claudeCodeRuntimeDriver)
   }
-  const agentIpcHandlers = createAgentIpcHandlers(
-    agentServices,
-    agentRuntimeService,
-    {
-      runTask: (agentId: string, taskId: string, expectedRevision: number) =>
-        getAgentTaskExecutionCoordinator().enqueueManualRun({
-          agentId,
-          taskId,
-          expectedRevision,
-          actor: { kind: 'user', source: 'renderer-agent-drawer' }
-        })
-          .then((runLog) => ({ taskId, runLogId: runLog.id }))
-    },
-    {
-      cancelTaskRun: (runLogId: string) => {
-        const controller = getAgentTaskRunController()
-        if (!controller) {
-          throw new Error('Agent task run controller is not available.')
-        }
-        return controller.cancelTaskRun(runLogId)
-      }
-    },
-    {
-      getSkillRuntime: async (agentId: string) =>
-        buildAgentSkillsRuntimeCatalog(skillsRuntimeService.getAgentRuntime(await agentStore.getState(), agentId))
-    },
-    {
-      listProductToolPackages: async (agentId: string) => {
-        const state = await agentStore.getState()
-        return productAgentToolRegistry.listPackages(getInstalledProductManifestIds()).map((pkg) =>
-          buildProductAgentToolPackageEditorView({
-            package: pkg,
-            binding: (state.agentProductToolPackages ?? []).find(
-              (item) => item.agentId === agentId && item.productId === pkg.productId
-            ),
-            installedProductIds: getInstalledProductManifestIds()
-          })
-        )
-      },
-      updateProductToolPackageBinding: async (
-        agentId: string,
-        productId: string,
-        permissionMode: 'allow-read-only' | 'prompt' | 'disabled'
-      ) => {
-        const nextState = await agentStore.update((state) => ({
-          ...state,
-          agentProductToolPackages: upsertAgentProductToolPackageBinding(state.agentProductToolPackages ?? [], {
-            agentId,
-            productId,
-            permissionMode,
-            updatedAt: new Date().toISOString()
-          })
-        }))
-        syncProductToolsRuntimeFromState(nextState)
-        agentBroadcasts.stateChanged(nextState)
-        return nextState
-      },
-      listProductToolCallTracePage: async (query: {
-        agentSessionId?: string
-        productId?: string
-        consumerProductId?: string
-        cursor?: string
-        limit?: number
-      }) => agentRepositories.productToolTraces.listPage(query),
-      getProductToolCallTrace: async (toolCallId: string) => agentRepositories.productToolTraces.get(toolCallId)
-    },
-    {
-      getChannelRuntimeSnapshot: () => channelRuntimeSupervisor.snapshot(),
-      restartChannelRuntime: (channelId) => channelRuntimeSupervisor.restart(channelId)
-    },
-    agentModelCompatibilityControl,
-    {
-      compose: (input) => agentRuntimeCompositionService.compose(input)
-    },
-    {
-      retryTaskDelivery: (agentId, runLogId, attemptId) => deliverTaskResultToChannels.retry(agentId, runLogId, attemptId)
-    }
-  )
-
   const assistantTopicNamingService = new AssistantTopicNamingService({
     isEnabled: async () => (await settingsStore.get()).assistant.topicNamingEnabled,
     getLanguage: async () => (await settingsStore.get()).language,
@@ -354,15 +266,6 @@ export function createAssistantsAndRuntimes(ports: AssistantsAndRuntimesPorts): 
   })
   const assistantTemplateRegistry = new AssistantTemplateRegistry()
   assistantTemplateRegistry.registerMany(platformAssistantTemplates)
-  const assistantLibraryService = new AssistantLibraryService({
-    registry: assistantTemplateRegistry,
-    repos: assistantRepositories
-  })
-  const assistantIpcHandlers = createAssistantIpcHandlers(
-    assistantRepositories,
-    assistantChatRuntime,
-    assistantLibraryService
-  )
 
   async function mergeAndReplaceAgentSessionState(
     runtimeSnapshot: AgentStoreState,
@@ -393,8 +296,6 @@ export function createAssistantsAndRuntimes(ports: AssistantsAndRuntimesPorts): 
   }
 
   return {
-    agentIpcHandlers,
-    assistantIpcHandlers,
     assistantChatRuntime,
     assistantTemplateRegistry,
     ensureDefaultAssistantSeed,
