@@ -1,15 +1,15 @@
 import {
   agentTypeToRuntimeId,
   resolveAgentRuntimeCompatibility
-} from '../../../ai/agent-platform/runtime/compatibility'
+} from '../../../ai/model-compatibility'
 import type {
   AgentRuntimeCompatibilityResult,
   AgentRuntimeId
-} from '../../../ai/agent-platform/runtime/compatibility/agentRuntimeCompatibilityTypes'
+} from '../../../ai/model-compatibility/agentRuntimeCompatibilityTypes'
 import {
   isProviderRuntimeCheckReportStale,
   isProviderRuntimeCheckReportStaleForGateway
-} from '../../../ai/agent-platform/runtime/compatibility/providerRuntimeCheckTypes'
+} from '../../../ai/model-compatibility/providerRuntimeCheckTypes'
 import type { ProviderStateAccessor } from '../../../ai/providers/modelProviderTypes'
 import type { AgentModelGatewayService } from '../agentModelGateway/AgentModelGatewayService'
 import type { AgentModelGatewaySnapshot } from '../agentModelGateway/agentModelGatewayTypes'

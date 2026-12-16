@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { ProviderRuntimeCheckReport } from '@platform/ai/agent-platform/runtime/compatibility/providerRuntimeCheckTypes'
+import type { ProviderRuntimeCheckReport } from '@platform/ai/model-compatibility/providerRuntimeCheckTypes'
 
 import { platformText } from '../i18n/platformText'
 

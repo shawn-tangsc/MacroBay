@@ -1,6 +1,6 @@
-import type { ModelDefinition, ModelProvider, SafeModelProvider } from '../../../providers/modelProviderTypes'
-import { resolveProviderChatBase } from '../../../providers/providerChatEndpoints'
-import { isProviderConnectionReady } from '../../../providers/providerStore'
+import type { ModelDefinition, ModelProvider, SafeModelProvider } from '../providers/modelProviderTypes'
+import { resolveProviderChatBase } from '../providers/providerChatEndpoints'
+import { isProviderConnectionReady } from '../providers/providerStore'
 import type {
   AgentRuntimeCompatibilityResult,
   AgentRuntimeCompatibilityStatus,

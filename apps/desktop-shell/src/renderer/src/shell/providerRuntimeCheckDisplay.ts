@@ -2,7 +2,7 @@ import type {
   ProviderRuntimeCheckLaneResult,
   ProviderRuntimeCheckReport,
   ProviderRuntimeCheckStatus
-} from '@platform/ai/agent-platform/runtime/compatibility/providerRuntimeCheckTypes'
+} from '@platform/ai/model-compatibility/providerRuntimeCheckTypes'
 
 import {
   formatProviderRuntimeCheckReason,

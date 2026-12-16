@@ -1,12 +1,12 @@
 import type {
   AgentRuntimeCompatibilityResult,
   AgentRuntimeId
-} from '../../../ai/agent-platform/runtime/compatibility/agentRuntimeCompatibilityTypes'
+} from '../../../ai/model-compatibility/agentRuntimeCompatibilityTypes'
 import type {
   ProviderRuntimeCheckLaneResult,
   ProviderRuntimeCheckReport,
   ProviderRuntimeCheckStatus
-} from '../../../ai/agent-platform/runtime/compatibility/providerRuntimeCheckTypes'
+} from '../../../ai/model-compatibility/providerRuntimeCheckTypes'
 import type {
   ProviderConnectionFailureCode,
   ProviderConnectionResult

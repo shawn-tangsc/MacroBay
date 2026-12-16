@@ -7,12 +7,12 @@ import {
   isClaudeCodeAnthropicEndpointProvider,
   isClaudeCodeNativeDirectProvider,
   resolveAgentRuntimeCompatibility
-} from '../../compatibility'
+} from '../../../../model-compatibility'
 import type {
   AgentRuntimeCompatibilityResult,
   AgentRuntimeProbeSnapshot,
   AgentRuntimeRoute
-} from '../../compatibility/agentRuntimeCompatibilityTypes'
+} from '../../../../model-compatibility/agentRuntimeCompatibilityTypes'
 import {
   DEFAULT_AGENT_TURN_TIMEOUT_MS,
   formatAgentModelRequestTimeoutHeader

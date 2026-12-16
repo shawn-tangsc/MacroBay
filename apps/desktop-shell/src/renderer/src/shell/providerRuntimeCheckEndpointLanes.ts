@@ -1,4 +1,4 @@
-import type { ProviderRuntimeCheckEndpointLane } from '@platform/ai/agent-platform/runtime/compatibility/providerRuntimeCheckTypes'
+import type { ProviderRuntimeCheckEndpointLane } from '@platform/ai/model-compatibility/providerRuntimeCheckTypes'
 
 import { describeEndpointProbe } from './model-service/endpointTestDisplay'
 import type {

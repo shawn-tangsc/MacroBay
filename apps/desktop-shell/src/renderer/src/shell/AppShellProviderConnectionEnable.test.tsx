@@ -4,7 +4,7 @@ import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import type { ProviderRuntimeCheckReport } from '@platform/ai/agent-platform/runtime/compatibility/providerRuntimeCheckTypes'
+import type { ProviderRuntimeCheckReport } from '@platform/ai/model-compatibility/providerRuntimeCheckTypes'
 import type { ModelProviderInput, SafeModelProvider } from '@platform/ai/providers/modelProviderTypes'
 import { createDefaultAppSettings } from '@platform/settings/schema/appSettings'
 

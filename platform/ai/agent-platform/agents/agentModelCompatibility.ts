@@ -7,8 +7,8 @@ import {
   hasClaudeCodeRuntimeCapability,
   hasOpenAiAgentsRuntimeCapability,
   resolveAgentRuntimeCompatibility
-} from '../runtime/compatibility'
-import type { AgentRuntimeId, AgentRuntimeProbeSnapshot } from '../runtime/compatibility/agentRuntimeCompatibilityTypes'
+} from '../../model-compatibility'
+import type { AgentRuntimeId, AgentRuntimeProbeSnapshot } from '../../model-compatibility/agentRuntimeCompatibilityTypes'
 
 export type AgentModelCompatibilityOptions = {
   requireReadyProvider?: boolean

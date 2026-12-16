@@ -69,8 +69,8 @@ import {
   isProviderRuntimeCheckReportStale,
   isProviderRuntimeCheckReportStaleForGateway,
   type ProviderRuntimeCheckReport
-} from '../../ai/agent-platform/runtime/compatibility/providerRuntimeCheckTypes'
-import type { AgentRuntimeProbeSnapshot } from '../../ai/agent-platform/runtime/compatibility/agentRuntimeCompatibilityTypes'
+} from '../../ai/model-compatibility/providerRuntimeCheckTypes'
+import type { AgentRuntimeProbeSnapshot } from '../../ai/model-compatibility/agentRuntimeCompatibilityTypes'
 import type { AgentSessionMessageEntity, MessageData, MessageStats } from '../../ai/agent-platform/schemas/sessionSchemas'
 import type { AgentModelGatewayService } from './agentModelGateway/AgentModelGatewayService'
 import type { AgentRuntimeProbeSnapshotStore } from './agentModelCompatibility/AgentRuntimeProbeSnapshotStore'

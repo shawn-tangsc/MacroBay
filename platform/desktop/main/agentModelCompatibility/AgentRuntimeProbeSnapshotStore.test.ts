@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { createIdleLaneResult } from '../../../ai/agent-platform/runtime/compatibility/providerRuntimeCheckTypes'
+import { createIdleLaneResult } from '../../../ai/model-compatibility/providerRuntimeCheckTypes'
 import { createAgentRuntimeProbeSnapshotStore } from './AgentRuntimeProbeSnapshotStore'
 
 describe('AgentRuntimeProbeSnapshotStore', () => {

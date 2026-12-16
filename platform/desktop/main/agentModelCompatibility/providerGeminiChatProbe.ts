@@ -1,5 +1,5 @@
 import type { ModelProvider } from '../../../ai/providers/modelProviderTypes'
-import type { ProviderRuntimeCheckLaneResult } from '../../../ai/agent-platform/runtime/compatibility/providerRuntimeCheckTypes'
+import type { ProviderRuntimeCheckLaneResult } from '../../../ai/model-compatibility/providerRuntimeCheckTypes'
 import { classifyHttpFailure } from '../../../ai/providers/providerConnection'
 import { resolveProviderChatBase } from '../../../ai/providers/providerChatEndpoints'
 import { probeProviderEndpoint } from '../../../ai/providers/providerEndpointProbe'

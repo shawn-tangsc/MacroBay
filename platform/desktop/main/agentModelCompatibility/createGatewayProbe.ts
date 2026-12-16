@@ -1,5 +1,5 @@
 import { buildMessagesUrl } from '../../../ai/providers/providerEndpoints'
-import type { AgentRuntimeProbeSnapshot } from '../../../ai/agent-platform/runtime/compatibility/agentRuntimeCompatibilityTypes'
+import type { AgentRuntimeProbeSnapshot } from '../../../ai/model-compatibility/agentRuntimeCompatibilityTypes'
 import type { AgentModelGatewaySnapshot } from '../agentModelGateway/agentModelGatewayTypes'
 import { classifyGatewayHttpStatus, classifyGatewayTransportError } from '../agentModelGateway/gatewayErrorClassifier'
 import { buildAgentModelProbeSignature } from './agentModelProbeSignature'

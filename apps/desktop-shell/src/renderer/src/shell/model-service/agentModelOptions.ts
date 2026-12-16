@@ -7,13 +7,13 @@ import {
 import type {
   AgentRuntimeCompatibilityResult,
   AgentRuntimeCompatibilityStatus
-} from '@platform/ai/agent-platform/runtime/compatibility/agentRuntimeCompatibilityTypes'
+} from '@platform/ai/model-compatibility/agentRuntimeCompatibilityTypes'
 import {
   hasClaudeCodeRuntimeCapability,
   hasDeclaredClaudeCodeSupport,
   hasOpenAiAgentsRuntimeCapability,
   isChatModel
-} from '@platform/ai/agent-platform/runtime/compatibility'
+} from '@platform/ai/model-compatibility'
 import type { ModelDefinition, SafeModelProvider } from '@platform/ai/providers/modelProviderTypes'
 
 /** PLAT-70：三态 —— 已验证可用 / 未验证（可选但需标注） / 明确不可用（置灰 + 原因）。 */

@@ -1,6 +1,6 @@
-import type { ProviderConnectionFailureCode } from '../../../providers/providerConnection'
-import { endpointProbeVerdicts } from '../../../providers/providerEndpointProbe'
-import type { EndpointProbeVerdict } from '../../../providers/providerEndpointProbe'
+import type { ProviderConnectionFailureCode } from '../providers/providerConnection'
+import { endpointProbeVerdicts } from '../providers/providerEndpointProbe'
+import type { EndpointProbeVerdict } from '../providers/providerEndpointProbe'
 
 import type {
   AgentRuntimeCompatibilityResult,

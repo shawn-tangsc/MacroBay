@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { ModelDefinition, SafeModelProvider } from '../../../providers/modelProviderTypes'
+import type { ModelDefinition, SafeModelProvider } from '../providers/modelProviderTypes'
 import {
   hasClaudeCodeRuntimeCapability,
   hasDeclaredClaudeCodeSupport,
