@@ -1,7 +1,7 @@
 import type { PlatformDatabase } from '../storage/platformDatabase/createPlatformDatabase'
 import { credentialFieldsFor } from './channelCredentialPreview'
 import { managedChannelSql } from './ChannelManagementPredicates'
-import type { AgentPermissionMode } from '../ai/agent-platform/schemas/agentSchemas'
+import type { AgentPermissionMode } from '../ai/agent/contracts/agentPermissionMode'
 import type {
   ChannelConversationSafeView,
   ChannelWorkspaceOverride,

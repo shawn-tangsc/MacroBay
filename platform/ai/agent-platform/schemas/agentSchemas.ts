@@ -1,15 +1,28 @@
 export const agentTypes = ['claude-code'] as const
 export type AgentType = (typeof agentTypes)[number]
 
-export const agentPermissionModes = ['default', 'acceptEdits', 'bypassPermissions', 'plan'] as const
+import {
+  DEFAULT_PERMISSION_MODE,
+  agentPermissionModes,
+  isAgentPermissionMode,
+  normalizePermissionMode,
+  type AgentPermissionMode
+} from '../../agent/contracts/agentPermissionMode'
+
+export {
+  DEFAULT_PERMISSION_MODE,
+  agentPermissionModes,
+  isAgentPermissionMode,
+  normalizePermissionMode,
+  type AgentPermissionMode
+} from '../../agent/contracts/agentPermissionMode'
+
 export const agentEffortLevels = ['off', 'low', 'high', 'max'] as const
 export type AgentEffort = (typeof agentEffortLevels)[number]
-export type AgentPermissionMode = (typeof agentPermissionModes)[number]
 
 export const agentSchedulerTypes = ['cron', 'interval', 'one-time'] as const
 export type AgentSchedulerType = (typeof agentSchedulerTypes)[number]
 
-export const DEFAULT_PERMISSION_MODE = 'default' satisfies AgentPermissionMode
 export const DEFAULT_MAX_TURNS = 100
 export const DEFAULT_HEARTBEAT_ENABLED = true
 export const DEFAULT_HEARTBEAT_INTERVAL = 30
@@ -97,20 +110,12 @@ const booleanKeys = new Set<keyof AgentConfiguration>([
   'requireSessionToolAllowlist'
 ])
 
-export function isAgentPermissionMode(value: unknown): value is AgentPermissionMode {
-  return typeof value === 'string' && (agentPermissionModes as readonly string[]).includes(value)
-}
-
 export function isAgentEffort(value: unknown): value is AgentEffort {
   return typeof value === 'string' && (agentEffortLevels as readonly string[]).includes(value)
 }
 
 export function normalizeAgentEffort(value: unknown): AgentEffort | null {
   return isAgentEffort(value) ? value : null
-}
-
-export function normalizePermissionMode(mode: string | undefined | null): AgentPermissionMode {
-  return isAgentPermissionMode(mode) ? mode : DEFAULT_PERMISSION_MODE
 }
 
 export function isSoulModeEnabled(configuration: AgentConfiguration | undefined | null): boolean {

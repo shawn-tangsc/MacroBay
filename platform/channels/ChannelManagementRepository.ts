@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 
 import type { PlatformDatabase } from '../storage/platformDatabase/createPlatformDatabase'
 import type { ChannelType } from './channelTypes'
-import type { AgentPermissionMode } from '../ai/agent-platform/schemas/agentSchemas'
+import type { AgentPermissionMode } from '../ai/agent/contracts/agentPermissionMode'
 import type { ChannelWorkspaceOverride } from './ChannelManagementContracts'
 import { blockedRuntimeChannelSql, isLarkPublicConfig, isolatedLarkSql, isolatedWechatSql, managedChannelSql, type ChannelAdapterKey } from './ChannelManagementPredicates'
 import { channelAdapterDescriptor } from './channelAdapterDescriptors'
@@ -1194,4 +1194,3 @@ export class ChannelManagementRepository {
 
 
 }
-

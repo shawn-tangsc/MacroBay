@@ -1,5 +1,5 @@
 import type { ChannelType } from './channelTypes'
-import type { AgentPermissionMode } from '../ai/agent-platform/schemas/agentSchemas'
+import type { AgentPermissionMode } from '../ai/agent/contracts/agentPermissionMode'
 
 export type ChannelManagementCatalogEntry = {
   type: ChannelType

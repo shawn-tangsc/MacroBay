@@ -1,5 +1,5 @@
 import type { ChannelType } from '../../../channels/channelTypes'
-import type { AgentPermissionMode } from './agentSchemas'
+import type { AgentPermissionMode } from '../../agent/contracts/agentPermissionMode'
 import type { AgentSessionWorkspaceSource } from './workspaceSchemas'
 
 export const feishuDomains = ['feishu', 'lark'] as const
