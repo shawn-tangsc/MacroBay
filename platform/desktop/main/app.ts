@@ -187,6 +187,7 @@ import { bindReplaceAgentState } from './composition/agentStateBridge'
 import { createPlatformCore } from './composition/platformCore'
 import { createRepositories } from './composition/repositories'
 import { createAgentRuntime, platformRuntimesDisposed } from './composition/agentRuntime'
+import { registerProductAgentToolManifestMetadata } from '../../ai/product-tools/productAgentToolManifestRegistration'
 import { createChannelsAndJobs } from './composition/channelsAndJobs'
 import { createAssistantsAndRuntimes } from './composition/assistantsAndRuntimes'
 
@@ -688,7 +689,7 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
     workspaceTestFixtures.productManifests
   )
   setInstalledProductManifestIds(productManifests.map((manifest) => manifest.id))
-  productAgentToolRuntimeService.loadManifestRegistrations(productManifests)
+  registerProductAgentToolManifestMetadata(productAgentToolRegistry, productManifests)
   const gotLock = requestRuntimeSingleInstanceLock(productAcceptanceProfile.enabled)
   if (!gotLock) {
     app.quit()

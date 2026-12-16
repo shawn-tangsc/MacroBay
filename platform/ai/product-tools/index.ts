@@ -1,4 +1,5 @@
 export { ProductAgentToolRegistry, buildProductAgentToolId, buildProductAgentToolSourceId } from './ProductAgentToolRegistry'
+export { registerProductAgentToolManifestMetadata } from './productAgentToolManifestRegistration'
 export { canonicalJsonHash } from './productAgentToolHash'
 export { ProductAgentToolError, isProductAgentToolError } from './productAgentToolErrors'
 export { buildProductAgentToolRuntimeName, resolveProductToolRuntimeName } from './productAgentToolRuntimeNames'
