@@ -1,8 +1,49 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { ChannelInboundExecutionCoordinator } from './ChannelInboundExecutionCoordinator'
-import { isChannelSession, resetChannelSessions } from '../ai/agent-platform/runtime/channelToolApproval'
+import { ChannelInboundExecutionCoordinator as RealChannelInboundExecutionCoordinator } from './ChannelInboundExecutionCoordinator'
 import { beginChannelTurn, currentChannelTurnMaterial, endChannelTurn, forgetInFlightChannelTurns, inFlightChannelTurnCount, soleInFlightChannelTurn } from './currentChannelTurn'
+
+/**
+ * 通道现在只从 DSH 应答源拿答案。这组老用例原本通过 `runtime.sendMessage` 驱动协调器，
+ * 测试里用一层适配把旧运行时 mock 包成应答源，生产代码不再保留本地 agent 兜底。
+ */
+class ChannelInboundExecutionCoordinator extends RealChannelInboundExecutionCoordinator {
+  constructor(deps: Omit<ConstructorParameters<typeof RealChannelInboundExecutionCoordinator>[0], 'answerSource'> & {
+    answerSource?: ConstructorParameters<typeof RealChannelInboundExecutionCoordinator>[0]['answerSource']
+    runtime?: unknown
+  }) {
+    const { runtime, ...rest } = deps
+    super({
+      ...rest,
+      answerSource: deps.answerSource ?? answerSourceFromRuntime(runtime as {
+        sendMessage: (request: { agentId: string; sessionId: string; text: string; displayText?: string; runId: string }) => Promise<unknown>
+      })
+    })
+  }
+}
+
+function answerSourceFromRuntime(runtime: {
+  sendMessage: (request: { agentId: string; sessionId: string; text: string; displayText?: string; runId: string }) => Promise<unknown>
+}) {
+  return {
+    plan: () => ({ conversationKey: 'hash-a', execAllowed: false }),
+    answer: async ({ text, displayText, requestId }: { text: string; displayText?: string; requestId: string }) => {
+      try {
+        const result = await runtime.sendMessage({
+          agentId: 'agent-a', sessionId: 'session-a', text,
+          ...(displayText === undefined ? {} : { displayText }), runId: requestId
+        }) as { assistantMessage?: { data?: { parts?: Array<{ type?: string; text?: string }> } } }
+        const parts = result?.assistantMessage?.data?.parts ?? []
+        const answer = parts.flatMap((part) =>
+          part?.type === 'text' && typeof part.text === 'string' ? [part.text] : []
+        ).join('\n')
+        return { ok: true as const, text: answer }
+      } catch (error) {
+        return { ok: false as const, kind: 'send-failed' as const, detail: error instanceof Error ? error.message : String(error) }
+      }
+    }
+  }
+}
 
 describe('ChannelInboundExecutionCoordinator', () => {
   const claim = { workItemId: 'work-a', receiptId: 'receipt-a', channelId: 'channel-a', dispatchId: 'dispatch-a', generation: 1, leaseToken: 'lease-a', leaseExpiresAt: '2026-07-19T01:00:00.000Z' }
@@ -34,39 +75,6 @@ describe('ChannelInboundExecutionCoordinator', () => {
     expect(delivery.deliverStreamFinal).toHaveBeenCalledWith(expect.objectContaining({ text: '处理失败，请稍后重试。' }), ['处理失败，请稍后重试。'])
   })
 
-  it('marks the session as a phone channel before the very first turn after a restart', async () => {
-    // 重启场景：进程内的「手机通道」标记是空的，靠的是**每次分发前重新标记**。
-    resetChannelSessions()
-    const seen: boolean[] = []
-    const inbound = {
-      admitDispatch: vi.fn(() => ({ ...claim, conversationId: 'conversation-a', ciphertext: new TextEncoder().encode('{"text":"hi"}'), keyRef: 'ref', keyRevision: 1 })),
-      getConversationBinding: vi.fn(() => ({ agentId: 'agent-a', sessionId: 'session-restarted', conversationHash: 'hash-a' })),
-      finalizeDispatch: vi.fn(() => true),
-      renewDispatchLease: vi.fn((value) => value),
-      dispatchConversationId: vi.fn(() => 'conversation-a')
-    }
-    const runs = { get: vi.fn(() => null), start: vi.fn(() => true), complete: vi.fn(), markResult: vi.fn() }
-    const coordinator = new ChannelInboundExecutionCoordinator({
-      inbound: inbound as never,
-      delivery: { deliverStreamFinal: vi.fn(async () => ({ status: 'delivered' })) } as never,
-      cipher: {
-        decrypt: async (input: { ciphertext: Uint8Array }) => input.ciphertext,
-        encrypt: async () => ({ ciphertext: new Uint8Array([1]), keyRef: 'ref', keyRevision: 1 })
-      } as never,
-      runtime: {
-        sendMessage: vi.fn(async () => {
-          // 分发那一刻必须已经标记：否则这一轮的审批又会进「等界面」队列。
-          seen.push(isChannelSession('session-restarted'))
-          return { assistantMessage: { data: { parts: [{ type: 'text', text: 'ok' }] } }, state: {} }
-        })
-      } as never,
-      runs: runs as never
-    })
-
-    await expect(coordinator.execute(claim)).resolves.toBe('completed')
-    expect(seen).toEqual([true])
-    resetChannelSessions()
-  })
 
   it('records the real failure reason and names it to the reader', async () => {
     const runs = { get: vi.fn(() => null), fail: vi.fn(), start: vi.fn(() => true) }
@@ -91,11 +99,11 @@ describe('ChannelInboundExecutionCoordinator', () => {
 
     // 原因进台账（闭集码 + 脱敏说明），不再是只有 status。
     expect(runs.fail).toHaveBeenCalledWith('dispatch-a', 'failed', expect.any(Date), {
-      code: 'dispatch-session-agent-mismatch',
+      code: 'dispatch-dsbot-send-failed',
       detail: 'Session "s" does not belong to agent "agent-a".'
     })
     // 回给读者的话按原因给，不是套话。
-    expect(failureText).toHaveBeenCalledWith('run-failed', 'dispatch-session-agent-mismatch')
+    expect(failureText).toHaveBeenCalledWith('run-failed', 'dispatch-dsbot-send-failed')
     expect(delivery.deliverStreamFinal).toHaveBeenCalledWith(
       expect.objectContaining({ text: '这个对话绑的会话还属上一个助手，下一条消息会自动换过来。' }),
       ['这个对话绑的会话还属上一个助手，下一条消息会自动换过来。']
@@ -489,7 +497,7 @@ describe('ChannelInboundExecutionCoordinator · 外接应答源（旁路 DSH）'
   beforeEach(() => forgetInFlightChannelTurns())
   const claim = { workItemId: 'work-a', receiptId: 'receipt-a', channelId: 'channel-a', dispatchId: 'dispatch-a', generation: 1, leaseToken: 'lease-a', leaseExpiresAt: '2026-07-19T01:00:00.000Z' }
 
-  function setup(answer: (input: { conversationKey: string; text: string; requestId: string; botName?: string; execAllowed: boolean }) => Promise<unknown>, handles = true, extra: { replyContext?: (...args: never[]) => Promise<unknown>; payloadText?: string } = {}) {
+  function setup(answer: (input: { conversationKey: string; text: string; requestId: string; botName?: string; execAllowed: boolean }) => Promise<unknown>, extra: { replyContext?: (...args: never[]) => Promise<unknown>; payloadText?: string } = {}) {
     const runtime = { sendMessage: vi.fn(async () => ({ assistantMessage: { data: { parts: [{ type: 'text', text: '本地回答' }] } } })) }
     const delivery = { deliverStreamFinal: vi.fn(async () => ({ status: 'delivered' })) }
     const runs = { get: vi.fn(() => null), start: vi.fn(() => true), complete: vi.fn(), fail: vi.fn(), markResult: vi.fn() }
@@ -513,7 +521,7 @@ describe('ChannelInboundExecutionCoordinator · 外接应答源（旁路 DSH）'
       failureText,
       ...(extra.replyContext === undefined ? {} : { replyContext: extra.replyContext as never }),
       answerSource: {
-        plan: ({ conversationHash }) => handles ? { conversationKey: conversationHash, botName: '寅虎', execAllowed: false } : null,
+        plan: ({ conversationHash }) => ({ conversationKey: conversationHash, botName: '寅虎', execAllowed: false }),
         answer: answer as never
       }
     })
@@ -558,13 +566,6 @@ describe('ChannelInboundExecutionCoordinator · 外接应答源（旁路 DSH）'
     })
     await expect(coordinator.execute(claim)).resolves.toBe('completed')
     expect(seen).toEqual([true])
-  })
-
-  it('leaves the local path untouched when the source does not handle this channel', async () => {
-    const { coordinator, runtime, delivery } = setup(async () => ({ ok: true, text: '不该被用' }), false)
-    await expect(coordinator.execute(claim)).resolves.toBe('completed')
-    expect(runtime.sendMessage).toHaveBeenCalledOnce()
-    expect(delivery.deliverStreamFinal).toHaveBeenCalledWith(expect.objectContaining({ text: '本地回答' }), ['本地回答'])
   })
 
   it('keeps the five failure kinds apart: distinct reason codes, and each reaches the reader', async () => {
@@ -626,7 +627,7 @@ describe('ChannelInboundExecutionCoordinator · 外接应答源（旁路 DSH）'
       // ② 同一轮里再调工具（ask_bot）：handler 在被调用那一刻读素材。
       seen.push(currentChannelTurnMaterial())
       return { ok: true, text: '收到，这条我来办。\n\n正文：这条对关心它的人意味着什么。' }
-    }, true, {
+    }, {
       payloadText: '{"text":"给我出个帖子","replyToProviderMessageId":"1493"}',
       replyContext: async () => ({ kind: 'resolved', text: '[回复上下文] 申猴 · 情报黑市 …', lookup: 'push-record', hasQuotedText: true, material })
     })

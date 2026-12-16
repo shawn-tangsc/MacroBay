@@ -34,10 +34,7 @@ import { isChannelRuntimeFailureMirrorCode, mirrorRuntimeFailure } from '../../.
 import { channelConversationTitle } from '../../../channels/channelConversationName'
 import { channelAdapterDescriptor } from '../../../channels/channelAdapterDescriptors'
 import { autoBindDeliveryTarget } from '../../../channels/channelAutoTargetBinding'
-import {
-  readChannelConversationSession,
-  touchChannelConversation
-} from '../../../channels/channelConversationBindings'
+import { touchChannelConversation } from '../../../channels/channelConversationBindings'
 import { createChannelDeliveryRouter, targetKindOf } from './channelDeliveryRouter'
 import { captureTelegramAttachment } from '../../../channels/telegram/telegramAttachmentCapture'
 import { getNotificationRuntime } from '../../../notifications/ipc/registerNotificationIpc'
@@ -205,8 +202,6 @@ export function createChannelsAndJobs(ports: ChannelsAndJobsPorts) {
     inbound: channelInboundRepository,
     delivery: channelDeliveryService,
     cipher: channelCredentialVault.payloadCipher,
-    // 同一个运行时实例：通道分发前会把这个会话标成「手机通道」，工具审批不进卡片队列。
-    runtime: agentRuntimeService,
     runs: channelDispatchRuns,
     // 频道应答源：走旁路的「祖师爷」（用户 2026-12-06：本地 agent 退役，不再回落）。
     answerSource: createChannelAnswerSourceForChannels({ botName: CHANNEL_BOT_NAME }),
@@ -235,19 +230,6 @@ export function createChannelsAndJobs(ports: ChannelsAndJobsPorts) {
   channelInboundService = new ChannelInboundService({
     repository: channelInboundRepository,
     encryption: { cipher: channelCredentialVault.payloadCipher },
-    sessions: {
-      // 会话名要能认出「来自哪个平台、哪个人」：平台名只从目录表取，拼接处不写字面量。
-      createForConversation: async (input) => {
-        // 名字由入站服务通过 `conversationTitle` 算好并落库；这里只负责用它创建会话。
-        const name = input.title
-        return (await agentServices.sessions.create({ agentId: input.agentId, name, workspace: { type: 'system' } })).id
-      },
-      discardUnbound: async (sessionId) => { await agentServices.sessions.delete(sessionId) },
-      exists: async (sessionId) => Boolean(await agentServices.sessions.get(sessionId)),
-      // 读者改过频道的助手后，旧会话属于上一个助手：这种绑定要按「未绑定」重建，
-      // 否则运行时会在第一毫秒抛「会话不属于这个助手」，用户只看到一句「处理失败」。
-      belongsToAgent: async (sessionId, agentId) => (await agentServices.sessions.get(sessionId))?.agentId === agentId
-    },
     // Untrusted external text is wrapped and narrowly screened before it is encrypted and stored.
     contentGuard: createChannelInboundContentGuard({
       channelTypeForChannel: (channelId) => channelManagementRepository.channelType(channelId),
@@ -255,13 +237,6 @@ export function createChannelsAndJobs(ports: ChannelsAndJobsPorts) {
       getLanguage: async () => (await settingsStore.get()).language
     }),
     onInitialClaimAvailable: (dispatchId) => channelInboundExecutionRunner.onInitialClaim(channelInboundService, dispatchId),
-    // 「打开这条频道的会话」：会话 id 只在主进程里查、只用一次，渲染层拿不到（见 channelConversationBindings）。
-    conversationSessionId: ({ channelId, conversationId }) =>
-      readChannelConversationSession(agentDatabase, { channelId, conversationId }),
-    // 「按会话选中」只有一个入口：`AgentSessionService.select`（IPC handler 也调它）。
-    selectSession: async (sessionId) => {
-      await agentServices.sessions.select(sessionId)
-    },
     // 会话名的拼装：平台名只从目录表取，语言跟界面走；算出来的名字会落到会话行上。
     conversationTitle: async (suggestion) => {
       const language = (await settingsStore.get()).language

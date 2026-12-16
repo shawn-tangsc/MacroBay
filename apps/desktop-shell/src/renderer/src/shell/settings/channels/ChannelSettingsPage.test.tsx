@@ -48,7 +48,6 @@ function installPlatform(overrides: Record<string, unknown> = {}): Record<string
     // 行内「查看会话」只问一件事：这条频道有没有绑定过会话。默认没有——出现按钮的用例自己覆盖。
     listConversations: vi.fn(async () => []),
     // 「打开这条对话的会话」由主进程自己查会话 id、自己选中，渲染层只发频道 id + 对话 id。
-    openConversation: vi.fn(async () => ({ ok: true })),
     rotateCredential: vi.fn(async () => ({ ok: true, code: 'configuration-ready' })),
     ...overrides
   }

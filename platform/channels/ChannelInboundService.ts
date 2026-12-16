@@ -9,17 +9,14 @@ import {
   type ChannelSessionSuggestion,
   type ChannelInboundEncryption,
   type ChannelExecutionClaim,
-  type ChannelConversationOpenResult,
   type ChannelInboundRequest,
-  type ChannelInboundResult,
-  type ChannelSessionFactory
+  type ChannelInboundResult
 } from './ChannelInboundContracts'
 import { ChannelInboundRepository, type ChannelInboundAuditCode, type ChannelConversationRecord } from './ChannelInboundRepository'
 
 export type ChannelInboundServiceDependencies = {
   repository: ChannelInboundRepository
   encryption: ChannelInboundEncryption
-  sessions: ChannelSessionFactory
   // Required on purpose: an optional boundary hook means the default behaviour is "no boundary".
   contentGuard: ChannelContentGuard
   now?: () => Date
@@ -32,13 +29,6 @@ export type ChannelInboundServiceDependencies = {
    * 界面上没有绑定入口，所以这一步不能指望读者动手。
    */
   bindAutoTarget?: (input: { channelId: string; conversationId: string }) => void
-  /** 读这条对话绑着的 Agent 会话 id（主进程内用，绝不回给渲染层）。 */
-  conversationSessionId?: (input: { channelId: string; conversationId: string }) => string | null
-  /**
-   * 让会话侧把这一条设为当前会话。缺省时「打开会话」返回 `session-selection-unavailable`，
-   * 不假装成功——按钮点了没反应比给一句原因更糟。
-   */
-  selectSession?: (sessionId: string) => Promise<void>
   /**
    * 每次入站刷新这条对话的「最近活跃」时间。与 `bindAutoTarget` 同一个注入形状：
    * SQL 那一层不在这里，服务只报「这条对话刚有消息」。
@@ -63,21 +53,6 @@ export class ChannelInboundService {
 
   constructor(deps: ChannelInboundServiceDependencies) {
     this.deps = deps
-  }
-
-  /**
-   * 「打开这条频道的会话」：入参只有**频道 id + 对话 id**，会话 id 由主进程自己查、自己用。
-   *
-   * 为什么不把会话 id 交给渲染层：`ChannelManagementQueryRepository` 写着「session IDs never leave
-   * this repository」，会话 DTO 上还有守卫用例钉着。读者要的是「点一下到那条会话」，
-   * 不是「界面拿到一个内部 id」——所以选中动作在这里代做，返回一个只有成败与原因的结果。
-   */
-  async openConversation(input: { channelId: string; conversationId: string }): Promise<ChannelConversationOpenResult> {
-    const sessionId = this.deps.conversationSessionId?.(input)
-    if (!sessionId) return { ok: false, code: 'conversation-session-missing' }
-    if (!this.deps.selectSession) return { ok: false, code: 'session-selection-unavailable' }
-    await this.deps.selectSession(sessionId)
-    return { ok: true }
   }
 
   async receive(request: ChannelInboundRequest): Promise<ChannelInboundResult> {
@@ -265,8 +240,6 @@ export class ChannelInboundService {
     if (!agentId || !operationId) {
       throw new Error('Channel lifecycle is not active.')
     }
-    let sessionId: string | null = null
-    let bound = false
     try {
       const suggestion: ChannelSessionSuggestion = {
         channelId: input.channelId,
@@ -275,18 +248,16 @@ export class ChannelInboundService {
         disambiguate: this.deps.repository.countConversations(input.channelId) > 0
       }
       const title = (await this.deps.conversationTitle?.(suggestion)) ?? ''
-      sessionId = await this.deps.sessions.createForConversation({ ...suggestion, title })
-      if (!sessionId.trim() || !this.deps.repository.replaceConversationSession(
+      // 渠道对话的绑定标识由渠道自己生成；DSH 认的是由渠道 + 外部对话 id 派生的
+      // `conversationKey`，这里不再到旧智能体运行时里建一条会话。
+      const sessionId = randomUUID()
+      if (!this.deps.repository.replaceConversationSession(
         input.channelId, keyHash, sessionId, input.generation, agentId, title || undefined, this.now()
       )) {
         throw new Error('Channel conversation session replacement failed.')
       }
-      bound = true
       return sessionId
     } finally {
-      if (sessionId && !bound) {
-        await this.deps.sessions.discardUnbound(sessionId)
-      }
       this.deps.repository.releaseConversationOperation(input.channelId, keyHash, operationId)
     }
   }
@@ -382,8 +353,6 @@ export class ChannelInboundService {
       input.channelId, input.keyHash, input.generation, input.agentId, this.now()
     )
     if (!operationId) throw new Error('Channel conversation operation is already active.')
-    let sessionId: string | null = null
-    let bound = false
     try {
       const suggestion: ChannelSessionSuggestion = {
         channelId: input.channelId,
@@ -392,18 +361,16 @@ export class ChannelInboundService {
         disambiguate: this.deps.repository.countConversations(input.channelId) > 0
       }
       const title = (await this.deps.conversationTitle?.(suggestion)) ?? ''
-      sessionId = await this.deps.sessions.createForConversation({ ...suggestion, title })
-      if (!sessionId.trim() || !this.deps.repository.replaceConversationSession(
-        input.channelId, input.keyHash, sessionId, input.generation, input.agentId, title || undefined, this.now()
+      const bindingId = randomUUID()
+      if (!this.deps.repository.replaceConversationSession(
+        input.channelId, input.keyHash, bindingId, input.generation, input.agentId, title || undefined, this.now()
       )) {
         throw new Error('Channel conversation session rebind failed.')
       }
-      bound = true
       const record = this.deps.repository.getConversation(input.channelId, input.keyHash)
       if (!record) throw new Error('Channel conversation disappeared during session rebind.')
       return record
     } finally {
-      if (sessionId && !bound) await this.deps.sessions.discardUnbound(sessionId)
       this.deps.repository.releaseConversationOperation(input.channelId, input.keyHash, operationId)
     }
   }
@@ -411,17 +378,6 @@ export class ChannelInboundService {
   private async resolveConversation(request: ChannelInboundRequest, agentId: string, hash: string, encrypted: { ciphertext: Uint8Array; keyRef: string; keyRevision: number }): Promise<{ record: ChannelConversationRecord; created: boolean }> {
     const existing = this.deps.repository.getConversation(request.channelId, hash)
     if (existing) {
-      if (existing.sessionId && this.deps.sessions.exists) {
-        const alive = await this.deps.sessions.exists(existing.sessionId)
-        if (!alive) return { record: { ...existing, sessionId: null }, created: false }
-      }
-      // 读者换了这条频道绑的助手：旧会话属于上一个助手，继续用它只会在运行时第一毫秒报错。
-      if (existing.sessionId && this.deps.sessions.belongsToAgent &&
-        !(await this.deps.sessions.belongsToAgent(existing.sessionId, agentId))) {
-        // 旧会话属于上一个助手：不删（读者要能翻历史），下次来消息时按未绑定重建并记一行。
-        this.deps.repository.recordConversationSwitched(request.channelId, request.generation, this.now())
-        return { record: { ...existing, sessionId: null }, created: false }
-      }
       return { record: existing, created: false }
     }
     const resolutionKey = `${request.channelId}:${hash}`
@@ -441,7 +397,7 @@ export class ChannelInboundService {
     if (!operationId) {
       throw new Error('Channel conversation operation is already active.')
     }
-    let sessionId: string | null = null
+    let bindingId: string | null = null
     let bound = false
     try {
       const suggestion: ChannelSessionSuggestion = {
@@ -452,11 +408,11 @@ export class ChannelInboundService {
         disambiguate: this.deps.repository.countConversations(request.channelId) > 0
       }
       const title = (await this.deps.conversationTitle?.(suggestion)) ?? ''
-      sessionId = await this.deps.sessions.createForConversation({ ...suggestion, title })
-      if (!sessionId.trim()) throw new Error('Channel session factory returned no session.')
+      // 绑定标识由渠道自己生成；旧智能体运行时不再参与渠道对话的创建。
+      bindingId = randomUUID()
       const created = this.deps.repository.createConversation({
         id: randomUUID(), channelId: request.channelId, keyCiphertext: encrypted.ciphertext, keyRef: encrypted.keyRef,
-        keyRevision: encrypted.keyRevision, keyHash: hash, kind: request.conversationKind, sessionId,
+        keyRevision: encrypted.keyRevision, keyHash: hash, kind: request.conversationKind, sessionId: bindingId,
         sessionTitle: title || null
       }, request.generation, agentId, this.now())
       if (!created) {
@@ -468,9 +424,8 @@ export class ChannelInboundService {
       bound = true
       return created
     } finally {
-      if (sessionId && !bound) {
-        this.deps.repository.deleteUnboundConversation(request.channelId, hash, sessionId)
-        await this.deps.sessions.discardUnbound(sessionId)
+      if (bindingId && !bound) {
+        this.deps.repository.deleteUnboundConversation(request.channelId, hash, bindingId)
       }
       this.deps.repository.releaseConversationOperation(request.channelId, hash, operationId)
     }
@@ -484,9 +439,7 @@ export class ChannelInboundService {
     if (!conversation?.created) return
     const sessionId = conversation.record.sessionId
     if (!sessionId) return
-    if (this.deps.repository.deleteUnboundConversation(channelId, keyHash, sessionId)) {
-      await this.deps.sessions.discardUnbound(sessionId)
-    }
+    this.deps.repository.deleteUnboundConversation(channelId, keyHash, sessionId)
   }
 
   private now(): Date { return this.deps.now?.() ?? new Date() }

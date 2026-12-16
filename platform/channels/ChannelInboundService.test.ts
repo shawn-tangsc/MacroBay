@@ -11,7 +11,7 @@ import { createAgentSqliteStore } from '../ai/agent-platform/store/agentSqliteSt
 import type { ChannelContentGuard, ChannelInboundFacts } from './ChannelInboundContracts'
 import { createChannelInboundContentGuard } from './ChannelInboundContentGuard'
 import { autoBindDeliveryTarget } from './channelAutoTargetBinding'
-import { readChannelConversationSession, touchChannelConversation } from './channelConversationBindings'
+import { touchChannelConversation } from './channelConversationBindings'
 import { ChannelInboundRepository } from './ChannelInboundRepository'
 import { ChannelInboundService } from './ChannelInboundService'
 import { seedChannelAdapterSupport } from './channelTestSupport'
@@ -57,37 +57,6 @@ describe('ChannelInboundService', () => {
     await receive(service, 'channel-a', { providerEventKey: 'title-2', providerUserLabel: '别人' })
     expect(database.connection.prepare('select session_title from channel_conversations').get()).toEqual(first)
   })
-
-  it('opens the exact bound session for a conversation, and never hands the session id back', async () => {
-    const { service, database, selectedSessionIds } = createHarness()
-    await allow(service, 'channel-a', 'user-a')
-    await receive(service, 'channel-a', { providerEventKey: 'open-1' })
-    const row = database.connection.prepare('select id, agent_session_id from channel_conversations').get() as
-      { id: string; agent_session_id: string }
-
-    const opened = await service.openConversation({ channelId: 'channel-a', conversationId: row.id })
-    // 成功时**不带**会话 id：那个值不出主进程。
-    expect(opened).toEqual({ ok: true })
-    // 选中的是这条对话绑着的**那一条**，不是「这个助手的第一个会话」。
-    expect(selectedSessionIds).toEqual([row.agent_session_id])
-  })
-
-  it('names why it cannot open a conversation instead of pretending it did', async () => {
-    const missing = createHarness()
-    await expect(missing.service.openConversation({ channelId: 'channel-a', conversationId: 'missing' }))
-      .resolves.toEqual({ ok: false, code: 'conversation-session-missing' })
-
-    const { service, database, selectedSessionIds } = createHarness()
-    await allow(service, 'channel-a', 'user-a')
-    await receive(service, 'channel-a', { providerEventKey: 'open-2' })
-    const row = database.connection.prepare('select id from channel_conversations').get() as { id: string }
-    // 会话侧没有选中能力时必须报原因：假装成功会让界面跳到一个其实没换过去的页面。
-    ;(service as unknown as { deps: { selectSession?: unknown } }).deps.selectSession = undefined
-    await expect(service.openConversation({ channelId: 'channel-a', conversationId: row.id }))
-      .resolves.toEqual({ ok: false, code: 'session-selection-unavailable' })
-    expect(selectedSessionIds).toEqual([])
-  })
-
   it('refreshes the conversation updated_at on every inbound, without adding a second row', async () => {
     const { service, database } = createHarness()
     await allow(service, 'channel-a', 'user-a')
@@ -164,12 +133,6 @@ describe('ChannelInboundService', () => {
     const rebuilt = new ChannelInboundService({
       repository,
       encryption: { cipher },
-      sessions: {
-        // 重启后 Agent 会话还在：exists 必须回答「在」，否则会被当成未绑定并重建一条。
-        createForConversation: async () => 'must-not-be-used',
-        discardUnbound: async () => {},
-        exists: async () => true
-      },
       contentGuard: passthroughGuard,
       now: () => new Date('2026-07-18T00:00:00.000Z')
     })
@@ -178,39 +141,7 @@ describe('ChannelInboundService', () => {
     expect(database.connection.prepare('select agent_session_id from channel_conversations').get()).toEqual(before)
   })
 
-  it('rebinds a conversation when the reader switched the channel to another assistant', async () => {
-    const { service, database } = createHarness()
-    await allow(service, 'channel-a', 'user-a')
-    await receive(service, 'channel-a', { providerEventKey: 'before-agent-switch' })
-    const before = database.connection.prepare('select agent_session_id from channel_conversations').get() as { agent_session_id: string }
-
-    // 读者在界面里把频道换给另一个助手：旧会话属于上一个助手，继续用它会在运行时第一毫秒抛错。
-    const discarded: string[] = []
-    ;(service as unknown as {
-      deps: { sessions: { belongsToAgent?: (sessionId: string, agentId: string) => Promise<boolean>; discardUnbound: (sessionId: string) => Promise<void> } }
-    }).deps.sessions.belongsToAgent = async () => false
-    ;(service as unknown as { deps: { sessions: { discardUnbound: (sessionId: string) => Promise<void> } } })
-      .deps.sessions.discardUnbound = async (sessionId: string) => { discarded.push(sessionId) }
-    expect((await receive(service, 'channel-a', { providerEventKey: 'after-agent-switch' })).disposition).toBe('acknowledged')
-
-    const after = database.connection.prepare('select agent_session_id from channel_conversations').get() as { agent_session_id: string }
-    expect(after.agent_session_id).toBeTruthy()
-    expect(after.agent_session_id).not.toBe(before.agent_session_id)
-    // 旧会话**不许删**：读者要能翻历史（换的是绑定，不是历史）。
-    expect(discarded).not.toContain(before.agent_session_id)
-    // 切换要留痕：日志/审计里能查到这一个对话换过会话。
-    expect(database.connection.prepare(
-      "select count(*) as count from channel_runtime_audits where code = 'channel-conversation-switched'"
-    ).get()).toEqual({ count: 1 })
-
-    // 同一个助手重复改（A→A）：会话仍然属于它，**不许重建**。
-    ;(service as unknown as { deps: { sessions: { belongsToAgent?: (sessionId: string, agentId: string) => Promise<boolean> } } })
-      .deps.sessions.belongsToAgent = async () => true
-    await receive(service, 'channel-a', { providerEventKey: 'same-agent-again' })
-    expect(database.connection.prepare('select agent_session_id from channel_conversations').get()).toEqual(after)
-  })
-
-  it('rebinds a conversation to a fresh session after its agent session is deleted', async () => {
+  it('fills a missing conversation binding id after a legacy row lost it', async () => {
     const { service, database } = createHarness()
     await allow(service, 'channel-a', 'user-a')
     expect((await receive(service, 'channel-a', {})).disposition).toBe('acknowledged')
@@ -472,7 +403,7 @@ describe('ChannelInboundService', () => {
     const admitted = repository.admitDispatch(claim, new Date('2026-07-18T00:00:01.000Z'))
     if (!admitted) throw new Error('Expected admission.')
     expect(repository.getConversationBinding({ claim, conversationId: admitted.conversationId, now: new Date('2026-07-18T00:00:01.000Z') })).toEqual({
-      agentId: 'agent-1', sessionId: 'agent-1-session-1',
+      agentId: 'agent-1', sessionId: expect.any(String),
       // 按聊天派生的稳定键：外接应答源用它做会话键（不能用 channelId）。
       conversationHash: expect.any(String)
     })
@@ -791,49 +722,32 @@ describe('ChannelInboundService', () => {
     expect(replacement).not.toBe(original)
   })
 
-  it('compensates a stale /new session and serializes competing replacements', async () => {
+  it('releases the /new reservation when the channel is fenced mid-replacement', async () => {
     const { service, database, repository } = createHarness()
     await allow(service, 'channel-a', 'user-a')
     await receive(service, 'channel-a')
-    const discarded: string[] = []
-    let resolveSession: ((value: string) => void) | null = null
-    let sessionCreationStarted: (() => void) | null = null
-    const sessionCreation = new Promise<void>((resolve) => { sessionCreationStarted = resolve })
-    ;(service as unknown as { deps: { sessions: { createForConversation: () => Promise<string>; discardUnbound: (sessionId: string) => Promise<void> } } }).deps.sessions = {
-      createForConversation: () => new Promise((resolve) => {
-        resolveSession = resolve
-        sessionCreationStarted?.()
-      }),
-      discardUnbound: async (sessionId) => { discarded.push(sessionId) }
-    }
+    ;(service as unknown as { deps: { conversationTitle?: (input: unknown) => Promise<string> } }).deps.conversationTitle =
+      async () => {
+        repository.fence('channel-a')
+        return 'Telegram · 对话'
+      }
     const replacing = service.startNewConversation({ channelId: 'channel-a', generation: 1, providerConversationKey: 'conversation-a' })
-    await sessionCreation
-    repository.fence('channel-a')
-    resolveSession!('orphan-session')
 
     await expect(replacing).rejects.toThrow('Channel conversation session replacement failed.')
-    expect(discarded).toEqual(['orphan-session'])
-    expect(database.connection.prepare("select agent_session_id from channel_conversations where channel_id = 'channel-a'").get()).not.toEqual({ agent_session_id: 'orphan-session' })
+    expect(database.connection.prepare("select count(*) as count from channel_conversation_session_operations").get()).toEqual({ count: 0 })
   })
 
   it('uses one reservation across service instances for a rapid same-conversation restart', async () => {
     const { service, database, repository, cipher } = createHarness()
     await allow(service, 'channel-a', 'user-a')
     await receive(service, 'channel-a')
-    const created: string[] = []
-    const sessions = {
-      createForConversation: async () => { const id = `session-race-${created.length + 1}`; created.push(id); return id },
-      discardUnbound: async () => {}
-    }
-    const secondService = new ChannelInboundService({ repository, encryption: { cipher }, sessions, contentGuard: passthroughGuard })
-    ;(service as unknown as { deps: { sessions: typeof sessions } }).deps.sessions = sessions
+    const secondService = new ChannelInboundService({ repository, encryption: { cipher }, contentGuard: passthroughGuard })
     const [first, second] = await Promise.allSettled([
       service.startNewConversation({ channelId: 'channel-a', generation: 1, providerConversationKey: 'conversation-a' }),
       secondService.startNewConversation({ channelId: 'channel-a', generation: 1, providerConversationKey: 'conversation-a' })
     ])
 
     expect([first.status, second.status].filter((state) => state === 'fulfilled')).toHaveLength(1)
-    expect(created).toHaveLength(1)
     expect(database.connection.prepare("select count(*) as count from channel_conversation_session_operations").get()).toEqual({ count: 0 })
   })
 
@@ -848,12 +762,10 @@ describe('ChannelInboundService', () => {
     expect(database.connection.prepare("select count(*) as count from channel_inbound_work_items where status = 'processing'").get()).toEqual({ count: 10000 })
   })
 
-  it('does not create a conversation or Agent session for a new key when active work is saturated', async () => {
+  it('does not create a conversation for a new key when active work is saturated', async () => {
     const { service, database } = createHarness()
     await allow(service, 'channel-a', 'user-a')
     seedActiveWork(database, 10_000)
-    const createSession = vi.fn(async () => 'must-not-be-created')
-    ;(service as unknown as { deps: { sessions: { createForConversation: typeof createSession } } }).deps.sessions.createForConversation = createSession
     const acknowledge = vi.fn(async () => {})
     const before = database.connection.prepare('select count(*) as count from channel_conversations').get() as { count: number }
 
@@ -861,34 +773,27 @@ describe('ChannelInboundService', () => {
       ...baseFacts({ providerEventKey: 'capacity-new-event', providerConversationKey: 'capacity-new-conversation' }), acknowledge
     })).toEqual({ disposition: 'retry' })
     expect(acknowledge).not.toHaveBeenCalled()
-    expect(createSession).not.toHaveBeenCalled()
     expect(database.connection.prepare('select count(*) as count from channel_conversations').get()).toEqual(before)
     expect(database.connection.prepare("select count(*) as count from channel_receipts where provider_event_key_hash = 'hash:Y2FwYWNpdHktbmV3LWV2ZW50'").get()).toEqual({ count: 0 })
     expect(database.connection.prepare("select count(*) as count from channel_inbound_work_items where conversation_id = 'capacity-new-conversation'").get()).toEqual({ count: 0 })
   })
 
-  it('compensates a newly created conversation and session when the final admission check loses a race', async () => {
+  it('compensates a newly created conversation when the final admission check loses a race', async () => {
     const { service, database, repository } = createHarness()
     await allow(service, 'channel-a', 'user-a')
-    const discarded: string[] = []
-    let sessionCreated = false
-    ;(service as unknown as { deps: { sessions: { createForConversation: () => Promise<string>; discardUnbound: (sessionId: string) => Promise<void> } } }).deps.sessions = {
-      createForConversation: async () => {
-        sessionCreated = true
-        seedActiveWork(database, 10_000)
-        return 'race-session'
-      },
-      discardUnbound: async (sessionId) => { discarded.push(sessionId) }
-    }
+    const originalCreate = repository.createConversation.bind(repository)
+    vi.spyOn(repository, 'createConversation').mockImplementation((...args) => {
+      const created = originalCreate(...args)
+      if (created?.created) seedActiveWork(database, 10_000)
+      return created
+    })
     const acknowledge = vi.fn(async () => {})
 
     expect(await service.receive({
       ...baseFacts({ providerEventKey: 'race-capacity-event', providerConversationKey: 'race-capacity-conversation' }), acknowledge
     })).toEqual({ disposition: 'retry' })
-    expect(sessionCreated).toBe(true)
-    expect(discarded).toEqual(['race-session'])
     expect(acknowledge).not.toHaveBeenCalled()
-    expect(database.connection.prepare("select count(*) as count from channel_conversations where agent_session_id = 'race-session'").get()).toEqual({ count: 0 })
+    expect(database.connection.prepare("select count(*) as count from channel_conversations").get()).toEqual({ count: 0 })
     expect(database.connection.prepare("select count(*) as count from channel_inbound_admission_reservations").get()).toEqual({ count: 0 })
     expect(repository.cleanupChannel('channel-a')).toEqual({ receipts: 0, workItems: 0 })
   })
@@ -1052,32 +957,24 @@ function createHarness(
 ): {
   database: PlatformDatabase; repository: ChannelInboundRepository; service: ChannelInboundService
   cipher: ChannelPayloadCipher & { encrypt: ReturnType<typeof vi.fn> }
-  /** 「打开会话」选中了哪一条：会话 id 只在主进程里出现，用例在这里核对。 */
-  selectedSessionIds: string[]
 } {
   if (seed) seedRuntimeReadyChannel(database, 'channel-a')
   if (seed) seedRuntimeReadyChannel(database, 'channel-b')
   const cipher = createCipher()
   const repository = new ChannelInboundRepository(database)
   if (seed) { repository.start('channel-a'); repository.start('channel-b') }
-  let sequence = 0
-  const selectedSessionIds: string[] = []
   return {
     database,
     repository,
     cipher,
-    selectedSessionIds,
     service: new ChannelInboundService({
       repository,
       encryption: { cipher },
-      sessions: { createForConversation: async ({ agentId }) => `${agentId}-session-${++sequence}`, discardUnbound: async () => {} },
       contentGuard,
       // 与组合根同一形状的注入：SQL 那一层不在服务里。
       touchConversation: ({ channelId, conversationId, now }) => {
         touchChannelConversation(database, { channelId, conversationId, now })
       },
-      conversationSessionId: ({ channelId, conversationId }) => readChannelConversationSession(database, { channelId, conversationId }),
-      selectSession: async (sessionId) => { selectedSessionIds.push(sessionId) },
       now: () => new Date('2026-07-18T00:00:00.000Z')
     })
   }

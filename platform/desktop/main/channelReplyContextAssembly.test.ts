@@ -12,6 +12,13 @@ const claim = { workItemId: 'work-a', receiptId: 'receipt-a', channelId: 'channe
 
 function coordinatorWith(replyContext: (input: { channelId: string; replyToProviderMessageId: string; replyToFromBot?: boolean }) => Promise<{ kind: 'resolved' | 'unresolved'; text: string; lookup: 'push-record' | 'not-recorded' | 'missing' }>, payload: string) {
   const runtime = { sendMessage: vi.fn(async (_request: { text: string }) => ({ assistantMessage: { data: { parts: [{ type: 'text', text: 'ok' }] } } })) }
+  const answerSource = {
+    plan: () => ({ conversationKey: 'hash-a', execAllowed: false }),
+    answer: async ({ text, requestId }: { text: string; requestId: string }) => {
+      await runtime.sendMessage({ text })
+      return { ok: true as const, text: 'ok' }
+    }
+  }
   const onReplyTarget = vi.fn()
   const inbound = {
     admitDispatch: vi.fn(() => ({ ...claim, conversationId: 'conversation-a', ciphertext: new TextEncoder().encode(payload), keyRef: 'ref', keyRevision: 1 })),
@@ -24,7 +31,7 @@ function coordinatorWith(replyContext: (input: { channelId: string; replyToProvi
     inbound: inbound as never,
     delivery: { deliverStreamFinal: vi.fn(async () => ({ status: 'delivered' })) } as never,
     cipher: { decrypt: async (input: { ciphertext: Uint8Array }) => input.ciphertext } as never,
-    runtime: runtime as never,
+    answerSource: answerSource as never,
     replyContext,
     onReplyTarget
   })
@@ -155,7 +162,6 @@ describe('被引用正文要在「问答案之前」落到在飞记录（2026-12
       getLanguage: async () => 'zh-CN'
     })
     let seen: unknown = null
-    const runtime = { sendMessage: vi.fn() }
     const coordinator = new ChannelInboundExecutionCoordinator({
       inbound: {
         admitDispatch: vi.fn(() => ({ ...claim, conversationId: 'conversation-a', ciphertext: new TextEncoder().encode(payloadWithReply), keyRef: 'ref', keyRevision: 1 })),
@@ -166,7 +172,6 @@ describe('被引用正文要在「问答案之前」落到在飞记录（2026-12
       } as never,
       delivery: { deliverStreamFinal: vi.fn(async () => ({ status: 'delivered' })) } as never,
       cipher: { decrypt: async (input: { ciphertext: Uint8Array }) => input.ciphertext } as never,
-      runtime: runtime as never,
       replyContext,
       onReplyTarget: () => undefined,
       answerSource: {

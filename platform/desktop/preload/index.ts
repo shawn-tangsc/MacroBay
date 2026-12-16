@@ -172,7 +172,6 @@ const api = {
     deletePolicy: (input: ChannelActionPayload & { policyId: string }) => ipcRenderer.invoke(IpcChannels.channelsDeletePolicy, input),
     listConversations: (input: ChannelIdPayload & { limit?: number }) => ipcRenderer.invoke(IpcChannels.channelsListConversations, input) as Promise<readonly ChannelConversationSafeView[]>,
     // 只有频道 id + 对话 id；主进程用完会话 id 就丢，回的是成败与原因。
-    openConversation: (input: ChannelIdPayload & { conversationId: string }) => ipcRenderer.invoke(IpcChannels.channelsOpenConversation, input) as Promise<{ ok: true } | { ok: false; code: string }>,
     setTarget: (input: ChannelActionPayload & { conversationId: string; enabled: boolean }) => ipcRenderer.invoke(IpcChannels.channelsSetTarget, input),
     listCandidates: (input: ChannelIdPayload & { limit?: number }) => ipcRenderer.invoke(IpcChannels.channelsListCandidates, input) as Promise<readonly ChannelCandidateSafeView[]>,
     allowCandidate: (input: ChannelActionPayload & { candidateId: string; enableTarget: boolean }) => ipcRenderer.invoke(IpcChannels.channelsAllowCandidate, input),

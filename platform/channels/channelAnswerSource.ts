@@ -48,12 +48,6 @@ export function admitChannelConversation(conversationKey: string): void {
   admitted.add(conversationKey)
 }
 
-/**
- * 过渡期应急开关：本地 agent 退役前保留「一次性退回本地」的唯一用途。
- * 上线后删除本常量与 plan 里那一支（**不进界面、不进设置**）。
- */
-export const CHANNEL_BRIDGE_KILL_SWITCH = false
-
 /** 频道线设置「哪些会话可以用旁路」；不设置就是全部拒绝。 */
 export function setChannelConversationAllowlist(next: (conversationKey: string) => boolean): void {
   allowlist = next
@@ -116,7 +110,7 @@ export function createChannelAnswerSourceForChannels(input: {
     conversationKey: string
     botName: string
     execAllowed: boolean
-  } | null
+  }
   answer: (payload: {
     channelId: string
     conversationKey: string
@@ -130,7 +124,6 @@ export function createChannelAnswerSourceForChannels(input: {
     // 用户 2026-12-06 改口径：**平台不再按 agentId 硬路由**。默认角色（祖师爷）照常应答，
     // 「要不要转给某个角色」由它自己判断（规则写在它的人设里，见 buildChannelBotInstructions）。
     plan: ({ conversationHash }) => {
-      if (CHANNEL_BRIDGE_KILL_SWITCH) return null
       admitChannelConversation(conversationHash)
       return { conversationKey: conversationHash, botName: input.botName, execAllowed: true }
     },

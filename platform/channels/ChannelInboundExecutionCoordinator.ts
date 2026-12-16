@@ -1,12 +1,9 @@
 import type { ChannelPayloadCipher } from '../secrets/channels/channelCredentialContracts'
-import type { AgentChatRuntimeResult } from '../ai/agent-platform/runtime/agentChatRuntime'
-import { getAgentTextParts } from '../ai/agent-platform/schemas/messageDataHelpers'
 import type { ChannelExecutionClaim, ChannelInboundPayload } from './ChannelInboundContracts'
 import { ChannelInboundRepository } from './ChannelInboundRepository'
 import type { ChannelInboundService } from './ChannelInboundService'
 import { ChannelDeliveryService } from './ChannelDeliveryService'
 import type { ChannelDispatchRunRepository } from './ChannelDispatchRunRepository'
-import { markChannelSession } from '../ai/agent-platform/runtime/channelToolApproval'
 import { attachChannelTurnMaterial, beginChannelTurn, endChannelTurn, type ChannelTurnMaterial } from './currentChannelTurn'
 import { rememberInboundAttachmentRefs } from './channelAttachmentRefs'
 
@@ -100,18 +97,18 @@ export type ChannelAnswerPlan = Readonly<{
 
 export type ChannelAnswerSource = {
   /**
-   * 这一轮交给它吗？返回 `null` = 走本地 agent。
-   *
    * 判据需要 `conversationHash`（按聊天派生的稳定键）：会话键**只用它**，
    * 不用 channelId——否则同频道的私聊与群聊会共用一条 bot 会话。
    */
-  plan: (input: { channelId: string; agentId: string; conversationHash: string }) => ChannelAnswerPlan | null
+  plan: (input: { channelId: string; agentId: string; conversationHash: string }) => ChannelAnswerPlan
   answer: (input: {
     channelId: string
     conversationKey: string
     botName?: string
     execAllowed: boolean
     text: string
+    /** 读者气泡上的文字（只在带附件等场景由协调器算出）；应答源可忽略。 */
+    displayText?: string
     /** 幂等键（= dispatchId）：同一条入站重投递不会变成两次提问。 */
     requestId: string
   }) => Promise<ChannelAnswerOutcome>
@@ -136,9 +133,8 @@ export class ChannelInboundExecutionCoordinator {
     inbound: ChannelInboundRepository
     delivery: ChannelDeliveryService
     cipher: ChannelPayloadCipher
-    runtime: { sendMessage: (request: { agentId: string; sessionId: string; text: string; displayText?: string; runId: string }) => Promise<AgentChatRuntimeResult> }
-    /** 外接应答源（旁路 DSH）：命中时这一轮不问本地 agent。缺省＝行为与今天完全一样。 */
-    answerSource?: ChannelAnswerSource
+    /** 外接应答源（旁路 DSH）：频道这一轮的答案只从这里来。 */
+    answerSource: ChannelAnswerSource
     /**
      * 手机「回复某条推送」：把「他在回哪一条、原文是什么」作为事实加进这一轮模型输入。
      * **不换路由**——怎么处理由默认角色判断（用户 2026-12-06）。返回 null = 没有可加的上下文。
@@ -257,8 +253,6 @@ export class ChannelInboundExecutionCoordinator {
       const payload = await this.decrypt(admitted)
       // 附件引用登记：读图工具按 ref 来找 capture/fileRef（字节在内容寻址 store 里，这里只存引用）。
       rememberInboundAttachmentRefs(payload.attachments ?? [])
-      // 手机通道没有确认卡：分发前标记这个会话，工具审批直接收口，不排队等界面。
-      markChannelSession(binding.sessionId)
       const turn = await this.turnInput(payload)
       // 「他在回哪条推送」只作为事实进模型输入，不决定谁答、也不决定答不答。
       const replyTo = payload.replyToProviderMessageId
@@ -286,35 +280,34 @@ export class ChannelInboundExecutionCoordinator {
       }
       const modelText = replyBlock === undefined ? turn.text : `${turn.text}\n\n${replyBlock}`
 
-      // 外接应答源优先：命中时这一轮不问本地 agent，答案由旁路的 bot 给。
+      // 只有这一条答案来源：不问本地 agent，答案由旁路的 bot 给。
       // **其余语义不动**：仍然落同一条 run、走同一条 `inbound-reply` 投递、共用重试与去重。
-      const plan = this.deps.answerSource?.plan({
+      const plan = this.deps.answerSource.plan({
         channelId: owner.channelId,
         agentId: binding.agentId,
         conversationHash: binding.conversationHash
-      }) ?? null
-      let external: ChannelAnswerOutcome | undefined
-      if (plan !== null) {
-        // 在飞登记：`ask_bot` 这类「在一轮里再派一件」的工具要在被调用那一刻拿到 origin
-        // （哪条频道会话），否则结果晚了只能按 sessionId 反查，多聊天时必然歧义。
-        beginChannelTurn({ dispatchId: owner.dispatchId, conversationKey: plan.conversationKey, sessionId: binding.sessionId, now: this.now().getTime() })
-        // 素材必须在**问答案之前**落到在飞记录上（`ask_bot` 是在那一轮里被调用的，读的就是这份登记）；
-        // 顺序不能反：先 begin 再 attach，反了会因「没有这一条在飞记录」被静默丢掉。
-        if (replyMaterial !== undefined) attachChannelTurnMaterial(owner.dispatchId, replyMaterial)
-        try {
-          external = await this.deps.answerSource!.answer({
-            channelId: owner.channelId,
-            conversationKey: plan.conversationKey,
-            ...(plan.botName === undefined ? {} : { botName: plan.botName }),
-            execAllowed: plan.execAllowed,
-            text: modelText,
-            requestId: owner.dispatchId
-          })
-        } finally {
-          endChannelTurn(owner.dispatchId)
-        }
+      })
+      // 在飞登记：`ask_bot` 这类「在一轮里再派一件」的工具要在被调用那一刻拿到 origin
+      // （哪条频道会话），否则结果晚了只能按 sessionId 反查，多聊天时必然歧义。
+      beginChannelTurn({ dispatchId: owner.dispatchId, conversationKey: plan.conversationKey, sessionId: binding.sessionId, now: this.now().getTime() })
+      // 素材必须在**问答案之前**落到在飞记录上（`ask_bot` 是在那一轮里被调用的，读的就是这份登记）；
+      // 顺序不能反：先 begin 再 attach，反了会因「没有这一条在飞记录」被静默丢掉。
+      if (replyMaterial !== undefined) attachChannelTurnMaterial(owner.dispatchId, replyMaterial)
+      let external: ChannelAnswerOutcome
+      try {
+        external = await this.deps.answerSource.answer({
+          channelId: owner.channelId,
+          conversationKey: plan.conversationKey,
+          ...(plan.botName === undefined ? {} : { botName: plan.botName }),
+          execAllowed: plan.execAllowed,
+          text: modelText,
+          ...(turn.displayText === undefined ? {} : { displayText: turn.displayText }),
+          requestId: owner.dispatchId
+        })
+      } finally {
+        endChannelTurn(owner.dispatchId)
       }
-      if (external !== undefined && !external.ok) {
+      if (!external.ok) {
         const reason = DS_BOT_FAILURE_REASON[external.kind]
         this.deps.runs?.fail(owner.dispatchId, 'failed', this.now(), {
           code: reason,
@@ -324,15 +317,7 @@ export class ChannelInboundExecutionCoordinator {
         return this.finalize(owner, 'failed')
       }
 
-      const answerText = external !== undefined && external.ok
-        ? external.text
-        : getAgentTextParts((await this.deps.runtime.sendMessage({
-          agentId: binding.agentId,
-          sessionId: binding.sessionId,
-          text: modelText,
-          ...(turn.displayText === undefined ? {} : { displayText: turn.displayText }),
-          runId: owner.dispatchId
-        })).assistantMessage.data).join('\n')
+      const answerText = external.text
       if (this.deps.runs) {
         const encrypted = await this.deps.cipher.encrypt(owner.channelId, new TextEncoder().encode(answerText))
         this.deps.runs.complete({
@@ -346,7 +331,7 @@ export class ChannelInboundExecutionCoordinator {
         })
       }
       if (renewalFailed) return 'deferred'
-      if (external !== undefined && external.ok && answerText.trim() === '') {
+      if (answerText.trim() === '') {
         // 外部应答源成功但一个字的正文都没有：这是「读者什么都收不到」最常见的一种，
         // 而且投递层会按空输出跳过（不报错）。在这里点名，别让它只剩一行 skipped。
         this.deps.log?.('channel.inbound-empty-answer', {
