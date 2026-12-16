@@ -10,10 +10,10 @@
 | --- | --- |
 | `agent/` | 平台通用角色（小道童、祖师爷及 skill）、框架无关能力门面（`capabilities/`）、agent 框架提供方（`frameworks/<id>/`，当前 DSH）、统一契约占位（`contracts/`，只有 README）、框架 import 守卫与基线 |
 | `api/` | 预留的 Python 服务端占位（`server.py` + 空 `routes/`）；仓库里没有本地 HTTP API 服务 |
-| `conversation-lane/` | 同一会话的工作串行（按会话键的 FIFO 互斥），不调度、不持久化、不管业务语义 |
+| `conversation-lane/` | 同一会话的工作串行（车道）：以会话键为车道、一次完整工作为占用单位做 FIFO 互斥，避免同一 DSH 会话里两件工作的问答交错；跨会话互不阻塞。纯内存态，不调度、不持久化、不含业务语义 |
 | `invocation/` | 一次模型调用的编排：选模型、组请求、解析结构化输出、请求预算 |
 | `model-compatibility/` | 模型兼容判断与供应商运行时检查类型 |
-| `model-defaults/` | 默认模型（对话 / 快速 / 翻译 / 嵌入）的唯一解析入口 |
+| `model-defaults/` | 默认模型（对话 / 快速 / 翻译 / 嵌入）的唯一解析入口：把设置里的 `providerId:modelId` 解析成「现在真的能用来发请求」的模型（校验供应商启用/就绪、模型存在、兼容判据，失败给具名原因）；智能体实际使用模型 = 显式绑定优先，否则取默认智能体模型；不可用返回空，不静默换模型 |
 | `product-tools/` | 产品工具注册表与装配契约：注册、校验 schema/哈希/运行时名称 |
 | `providers/` | 模型供应商：预设、协议适配、模型目录与能力、连接检查、图像端点、配置落库 |
 | `web-search/` | 联网搜索与抓网页：供应商抽象（driver）、URL 安全、黑名单、截断、给助手的 `web_search` / `web_fetch` 工具 |
