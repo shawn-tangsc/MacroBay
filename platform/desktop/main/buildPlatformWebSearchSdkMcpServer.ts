@@ -3,7 +3,7 @@ import {
   guardPlatformWebSearchResults,
   platformWebSearchServerKey,
   platformWebSearchSessionToolName
-} from '../../ai/agent-platform/tools/platformWebTools'
+} from '../../ai/web-search/platformWebTools'
 import { jsonSchemaToZod } from '../../ai/agent-platform/tools/jsonSchemaToZod'
 
 type PlatformWebSearchSdkModule = {

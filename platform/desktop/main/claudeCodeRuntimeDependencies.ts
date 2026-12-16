@@ -32,7 +32,7 @@ import {
 } from '../../ai/agent-platform/runtime/drivers/claudeCode'
 import { buildProductAgentToolSdkMcpServers } from './buildProductAgentToolSdkMcpServers'
 import { buildPlatformWebSearchSdkMcpServer, type PlatformWebSearchBridge } from './buildPlatformWebSearchSdkMcpServer'
-import { platformWebSearchSessionToolName } from '../../ai/agent-platform/tools/platformWebTools'
+import { platformWebSearchSessionToolName } from '../../ai/web-search/platformWebTools'
 import {
   buildSkillToolSdkMcpServers,
   type SkillToolSdkModule

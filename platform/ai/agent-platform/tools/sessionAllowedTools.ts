@@ -1,5 +1,5 @@
 import { claudeCodeBuiltinTools } from './builtinClaudeTools'
-import { isPlatformWebSearchSessionToolName } from './platformWebTools'
+import { isPlatformWebSearchSessionToolName } from '../../web-search/platformWebTools'
 
 const builtinToolNames: ReadonlySet<string> = new Set(claudeCodeBuiltinTools.map((tool) => tool.id))
 

@@ -1,4 +1,4 @@
-import { platformWebSearchSessionToolName } from '@platform/ai/agent-platform/tools/platformWebTools'
+import { platformWebSearchSessionToolName } from '@platform/ai/web-search/platformWebTools'
 import { assistantWebSearchToolNames } from '@platform/ai/web-search/assistant/assistantWebSearchTools'
 import { agentRoles } from '../../../contracts/agentRoles'
 import { newsVerificationToolNames } from './newsInterpretationTools'

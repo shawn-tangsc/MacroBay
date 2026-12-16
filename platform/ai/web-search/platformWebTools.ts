@@ -1,7 +1,7 @@
 import {
   guardExternalContent,
   type ExternalContentMetadata
-} from '../../../channels/ExternalContentGuard'
+} from '../../channels/ExternalContentGuard'
 
 /**
  * Platform-owned, read-only web search tool for agent sessions.

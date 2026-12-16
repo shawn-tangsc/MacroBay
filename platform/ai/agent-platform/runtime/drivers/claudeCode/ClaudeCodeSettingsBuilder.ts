@@ -18,7 +18,7 @@ import {
 import {
   isPlatformWebSearchSessionToolName,
   platformWebSearchRuntimeName
-} from '../../../tools/platformWebTools'
+} from '../../../../web-search/platformWebTools'
 
 export type ClaudeCodeCompositionSettings = {
   cwd: string | null

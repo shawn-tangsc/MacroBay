@@ -1,4 +1,4 @@
-import { platformWebSearchSessionToolName } from '@platform/ai/agent-platform/tools/platformWebTools'
+import { platformWebSearchSessionToolName } from '@platform/ai/web-search/platformWebTools'
 
 /**
  * Which web tools one daily-brief editor session may auto-approve.
