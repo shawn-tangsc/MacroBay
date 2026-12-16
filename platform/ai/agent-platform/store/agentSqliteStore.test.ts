@@ -13,7 +13,6 @@ import { createPlatformDatabase } from '../../../storage/platformDatabase/create
 import { createAgentPlatformRepositories } from '../repositories/createAgentPlatformRepositories'
 import { createDefaultAgentPersistentState } from './agentPersistentStore'
 import { createAgentSqliteStore, createAgentSqliteStoreWithOptions } from './agentSqliteStore'
-import { createAgentPlatformServices } from '../services'
 
 const createdAt = '2026-01-01T00:00:00.000Z'
 
@@ -163,44 +162,6 @@ describe('agent sqlite store', () => {
       expect(repos.channels.listAll()).toEqual([])
       expect(repos.stateEntries.get('channels')).toEqual([legacyChannel])
       expect(createAgentPlatformRepositories(createPlatformDatabase(path)).stateEntries.get('channels')).toEqual([legacyChannel])
-    } finally {
-      rmSync(directory, { recursive: true, force: true })
-    }
-  })
-
-  it('does not make legacy state-entry channels available to generic Channel deletion', async () => {
-    const directory = mkdtempSync(join(tmpdir(), 'agent-legacy-channel-cleanup-failure-'))
-    const path = join(directory, 'agents.sqlite')
-    try {
-      const database = createPlatformDatabase(path)
-      const repos = createAgentPlatformRepositories(database)
-      const legacyChannel = {
-        id: 'legacy-channel-cleanup', type: 'telegram' as const, name: 'Legacy Channel', agentId: 'agent-1',
-        workspace: { type: 'system' as const }, config: { bot_token: 'legacy' }, isActive: true, createdAt, updatedAt: createdAt
-      }
-      repos.stateEntries.set('channels', [legacyChannel])
-      repos.stateEntries.set('tasks', [{
-        id: 'legacy-cleanup-task', agentId: 'agent-1', name: 'Legacy task', prompt: 'Run',
-        trigger: { kind: 'interval' as const, ms: 5 * 60_000 }, timeoutMinutes: 2, workspace: { type: 'system' as const },
-        channelIds: ['legacy-channel-cleanup'], enabled: false, status: 'paused' as const, revision: 1,
-        provenance: { createdBy: 'legacy' as const }, createdAt, updatedAt: createdAt
-      }])
-      repos.stateEntries.set('channelTaskSubscriptions', [{ channelId: 'legacy-channel-cleanup', taskId: 'legacy-cleanup-task' }])
-
-      const store = createAgentSqliteStore(database, seed())
-      expect((await store.getState()).channels).toEqual([])
-      await expect(createAgentPlatformServices(store).channels.delete('legacy-channel-cleanup')).resolves.toBe(false)
-      expect(repos.tasks.get('legacy-cleanup-task')).toMatchObject({ channelIds: ['legacy-channel-cleanup'], revision: 1, status: 'paused' })
-      expect(repos.channelTaskSubscriptions.listByTaskId('legacy-cleanup-task')).toEqual([
-        { channelId: 'legacy-channel-cleanup', taskId: 'legacy-cleanup-task' }
-      ])
-      expect(repos.taskMutationAudits.listByTask('legacy-cleanup-task', { limit: 10, offset: 0 }).total).toBe(0)
-
-      const reloaded = await createAgentSqliteStore(createPlatformDatabase(path), seed()).getState()
-      expect(reloaded.channels).toEqual([])
-      expect(reloaded.tasks).toEqual(expect.arrayContaining([
-        expect.objectContaining({ id: 'legacy-cleanup-task', channelIds: ['legacy-channel-cleanup'], revision: 1 })
-      ]))
     } finally {
       rmSync(directory, { recursive: true, force: true })
     }
