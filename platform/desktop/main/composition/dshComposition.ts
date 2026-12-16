@@ -21,7 +21,7 @@ import { registerDshIpc } from '@platform/ai/agent/frameworks/dsh/registerDshIpc
 import { bootstrapGroupTaskRooms } from '@platform/ai/agent/frameworks/dsh/dshHostRoomBootstrap'
 import { createDshCredentialSource, type DshProviderSummary } from '@platform/ai/agent/frameworks/dsh/dshCredential'
 import { resolveActiveProxy } from '../../../network/activeProxyState'
-import { installChannelAnswerSource } from '@platform/channels/channelAnswerSource'
+import { installChannelAnswerSource } from '@platform/ai/agent/capabilities/answerSource'
 import { dsBotPresetEnabled } from '@platform/ai/agent/frameworks/dsh/dshDsBot'
 import { dsBotBundlePath } from '@platform/ai/agent/frameworks/dsh/dshDsBotInstall'
 import { CHANNEL_BOT_NAME, CHIEF_NAME, readRosterMap, sessionDirBytes, sessionDirExists } from '@platform/ai/agent/frameworks/dsh/dshDsBotRoster'

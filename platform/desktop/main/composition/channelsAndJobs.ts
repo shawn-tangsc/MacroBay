@@ -47,7 +47,7 @@ import { createPlatformWebSocketFactory } from '../../../network/platformWebSock
 import type { AgentBroadcasts } from './agentBroadcast'
 import type { createPlatformCore } from './platformCore'
 import type { createRepositories } from './repositories'
-import { createChannelAnswerSourceForChannels } from '@platform/channels/channelAnswerSource'
+import { createChannelAnswerSourceForChannels } from '@platform/ai/agent/capabilities/answerSource'
 import { wireChannelLateReplies } from './channelLateReplyWiring'
 import { createPublishChannelPorts, setPublishChannelPostPorts } from '../mcp/tools/publishChannelPostTool'
 import { replyLinkLogFields } from './channelInboundLog'

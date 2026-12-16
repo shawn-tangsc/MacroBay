@@ -1,8 +1,6 @@
 {
   "note": "存量直引 frameworks/* 的精确基线：文件 -> 说明符，只许变短（S1a/S1b 迁移时逐条删除）。",
   "entries": [
-    "platform/channels/channelAnswerSource.ts -> @platform/ai/agent/frameworks/dsh/dshDsBotChat",
-    "platform/channels/channelAnswerSource.ts -> @platform/ai/agent/frameworks/dsh/dshDsBotRosterInputs",
     "platform/desktop/main/channelAttachmentTurnText.ts -> @platform/ai/agent/frameworks/dsh/dshMcp",
     "platform/desktop/main/composition/askBotAsyncDelivery.test.ts -> @platform/ai/agent/frameworks/dsh/dshAskBot",
     "platform/desktop/main/composition/askBotAsyncDelivery.ts -> @platform/ai/agent/frameworks/dsh/dshAskBot",
