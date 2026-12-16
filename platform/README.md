@@ -10,21 +10,27 @@ product-specific business concepts. Products register themselves through the gen
 
 | Area | Contents |
 | --- | --- |
-| `desktop` | Electron host: main-process bootstrap, preload bridge, typed IPC, windows, native menu, tray. |
+| `desktop` | Electron host: main-process bootstrap, preload bridge, typed IPC, windows, native menu, tray, composition wiring. |
 | `ui` | Product-neutral design system and reusable UI primitives. |
 | `settings` | Generic settings schema and persistence adapters. |
-| `storage` | Database access, cache governance, and file-backed persistence primitives. |
+| `storage` | Database access, cache governance, migrations, quarantine, repositories and file-backed persistence primitives. |
 | `jobs` | Background job framework: runtime, handler registry, transport, archive, contracts. |
 | `secrets` | Secret vault, encrypted blob storage, and channel credential storage. |
 | `message-bus` | Cross-module message bus: contracts, runtime, store, IPC bridge, module-boundary guard. |
 | `network` | Proxy-aware outbound HTTP and WebSocket adapters. |
 | `notifications` | Notification contracts, runtime, store, desktop surface, IPC. |
-| `product-registry` | Product discovery, manifest types, registry code generation, reserved routes, shell icon ids. |
+| `product-registry` | Product discovery, manifest types, registry code generation, boundary guards, reserved routes, shell icon ids. |
 | `workspace` | Workspace contracts and policies, panel/page registry, runtime, persistence. |
-| `files` | Attachment handling: reading a text file preview with a size cap and a binary guard. |
+| `files` | Attachment handling and export primitives. |
+| `home` | Home (Zodiac Hall) static snapshot contract and validator only — no page or data. |
+| `i18n` | Generic internationalization helpers. |
 | `observability` | Structured application log: one writer, in-writer rotation, redaction before write. |
 | `time` | Time zone reading for server-side decisions: minutes-of-day in the configured zone. |
-| `ai` | Model providers, chat runtime, agent platform, assistant platform, web search. |
+| `ai` | Model providers, model invocation, model defaults and compatibility, web search, product tool registry, and agent framework providers (currently DSH). |
+| `channels` | Messaging channels: channel adapters, inbound/outbound, delivery and audit. |
+| `contracts` | Generic platform contract types (query outcome, structured text). |
+| `mcp` | MCP server mechanism (read-only, loopback). |
+| `updates` | Application update checks: contracts, IPC, runtime. |
 
 Every area above has code behind it. `files` and `observability` were declared placeholders earlier and
 are now implemented; if a directory ever holds only a placeholder again, this table must say so rather
@@ -36,6 +42,7 @@ directory that is not listed here makes the table wrong the moment it lands.
 ## Directory Notes
 
 - `desktop/main`: Electron main-process bootstrap and per-capability IPC handler modules.
+- `desktop/main/composition`: main-process assembly wiring (including AI/agent composition points); framework implementations stay under `ai/agent/frameworks/`.
 - `desktop/preload`: secure preload bridge.
 - `desktop/ipc`: typed IPC channels, product IPC registry, task IPC envelope.
 - `desktop/window`: window creation and lifecycle.
@@ -47,6 +54,7 @@ directory that is not listed here makes the table wrong the moment it lands.
 - `settings/schema`: settings schemas.
 - `settings/store`: settings persistence adapters.
 - `storage/cache-governance`: cache ownership rules and boundary guard.
+- `storage/platformDatabase`: platform shared database factory, migrations and migration runner.
 - `jobs/runtime`: job runner and scheduler.
 - `jobs/registry`: job handler registration.
 - `jobs/contracts`: job and run contracts.
@@ -65,9 +73,17 @@ directory that is not listed here makes the table wrong the moment it lands.
   complementary by role, not three alternative implementations.
 - `workspace/runtime`, `workspace/persistence`: workspace runtime and its storage.
 - `ai/providers`: model provider adapters and provider store.
+- `ai/invocation`: model invocation orchestration and structured output parsing.
 - `ai/model-defaults`: default model selection.
-- `ai/invocation`: model invocation contracts.
+- `ai/model-compatibility`: model compatibility and provider runtime check types.
+- `ai/product-tools`: product tool registry and bootstrap contracts.
+- `ai/conversation-lane`: per-conversation FIFO serialization.
 - `ai/web-search`: web search providers and routing.
+- `ai/agent/roles`: platform-neutral fixed roles (Xiao Daotong, Zushiye) and their skills.
+- `ai/agent/frameworks/<id>`: one directory per agent framework provider (currently `dsh`).
+- `ai/agent/capabilities`: framework-neutral capability facade (the only import surface for products and shell).
+- `ai/agent/contracts`: formal cross-framework contract — README only until a second real framework arrives.
+- `channels/<provider>`: one directory per channel adapter (`discord`, `lark`, `qq`, `slack`, `telegram`, `wechat`).
 
 ## Routing And Navigation
 
