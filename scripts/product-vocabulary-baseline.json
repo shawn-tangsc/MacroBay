@@ -30,8 +30,6 @@
     "platform/ai/agent-platform/productTools/createSqliteProductAgentToolTraceRepository.test.ts",
     "platform/ai/agent-platform/productTools/productAgentToolExecutionBridge.test.ts",
     "platform/ai/agent-platform/repositories/agentPlatformSqlite.test.ts",
-    "platform/ai/agent-platform/runtime/drivers/claudeCode/ClaudeCodeSettingsBuilder.test.ts",
-    "platform/ai/agent-platform/runtime/drivers/claudeCode/ClaudeCodeToolPolicy.test.ts",
     "platform/desktop/main/bootFailurePage.test.ts",
     "platform/desktop/main/bootFailureWindow.test.ts",
     "platform/desktop/main/failurePresentation.test.ts",
