@@ -12,7 +12,7 @@
  *  3. **只 stage、不打包、不改 electron-builder 配置**（配置在 electron-builder.yml，一处）。
  *
  * 用法：
- *   node scripts/release/stage-bypass-dsbot.mjs --dest build/bypass-dsh [--version 0.4.9]
+ *   node scripts/release/stage-dsbot.mjs --dest build/bypass-dsh [--version 0.4.9]
  *
  * 退出码：0 成功；1 结构不符（点名缺哪一条）。
  */
@@ -24,7 +24,7 @@ import { tmpdir } from 'node:os'
 
 import { directorySizeBytes, megabytes } from './directory-size.mjs'
 import { commandPlan } from './platform-command.mjs'
-import { DSH_DSBOT_VERSION } from './bypassDsBotVersion.mjs'
+import { DSH_DSBOT_VERSION } from './dsbot-version.mjs'
 
 const args = process.argv.slice(2)
 const readFlag = (name) => {
@@ -35,7 +35,7 @@ const readFlag = (name) => {
 const dest = readFlag('dest')
 const version = readFlag('version') ?? DSH_DSBOT_VERSION
 if (dest === undefined) {
-  console.error('stage-bypass-dsbot: 缺 --dest <dir>')
+  console.error('stage-dsbot: 缺 --dest <dir>')
   process.exit(1)
 }
 
@@ -45,13 +45,13 @@ const repoRoot = resolve(fileURLToPath(new URL('../..', import.meta.url)))
 const insideRepo = root === repoRoot || root.startsWith(`${repoRoot}/`)
 const insideIgnoredBuild = root.startsWith(`${join(repoRoot, 'build')}/`)
 if (insideRepo && !insideIgnoredBuild) {
-  console.error(`stage-bypass-dsbot: 拒绝写到仓库内的 ${root}`)
-  console.error(`stage-bypass-dsbot: 只能写到仓库外（例如 /tmp/...），或仓库内已忽略的 ${join(repoRoot, 'build')}/ 下。`)
+  console.error(`stage-dsbot: 拒绝写到仓库内的 ${root}`)
+  console.error(`stage-dsbot: 只能写到仓库外（例如 /tmp/...），或仓库内已忽略的 ${join(repoRoot, 'build')}/ 下。`)
   process.exit(1)
 }
 
 const bundleRoot = join(root, 'ds-bot')
-const step = (label) => console.log(`stage-bypass-dsbot: ${label}`)
+const step = (label) => console.log(`stage-dsbot: ${label}`)
 
 rmSync(bundleRoot, { recursive: true, force: true })
 mkdirSync(bundleRoot, { recursive: true })
@@ -90,7 +90,7 @@ if (!existsSync(nestedDep)) failures.push(`依赖被扁平化了（应存在嵌�
 // 许可：Apache-2.0 要随分发保留。
 if (!existsSync(join(packageDir, 'LICENSE'))) failures.push(`缺 LICENSE: ${join(packageDir, 'LICENSE')}`)
 if (failures.length > 0) {
-  for (const failure of failures) console.error(`stage-bypass-dsbot: ${failure}`)
+  for (const failure of failures) console.error(`stage-dsbot: ${failure}`)
   process.exit(1)
 }
 

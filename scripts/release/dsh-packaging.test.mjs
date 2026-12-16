@@ -10,11 +10,11 @@ import {
   resolveDshConfig
 } from '@platform/ai/agent/frameworks/dsh/dshConfig'
 
-import { DSH_STAGE_DIR, DSH_STAGE_SUBDIR, NODE_STAGE_SUBDIR, dshEntryRelative, stagedNodeBinaryRelative } from './bypass-dsh-layout.mjs'
+import { DSH_STAGE_DIR, DSH_STAGE_SUBDIR, NODE_STAGE_SUBDIR, dshEntryRelative, stagedNodeBinaryRelative } from './dsh-layout.mjs'
 
 /**
  * 内嵌 DSH 真的进了安装包——0.5.0 的缺口就长在这里，而且长得最隐蔽：
- * `scripts/release/stage-bypass-dsh.mjs` 写了、设计稿也写了「打包后从包里的 dsh 起」，
+ * `scripts/release/stage-dsh.mjs` 写了、设计稿也写了「打包后从包里的 dsh 起」，
  * 但 **electron-builder.yml 没搬它、dist 脚本与 release.yml 也没调它**。
  * 文件存在、代码正确、安装包里没有——用户装完点日报，拿到的是 `launch-missing`。
  *
@@ -113,10 +113,10 @@ describe('打包把 dsh 与随包 node 带到运行时找的位置', () => {
   it('dist 打包脚本都先 stage dsh 再调 electron-builder', () => {
     const distScripts = Object.entries(PKG.scripts).filter(([name]) => name.startsWith('dist:'))
     expect(distScripts.length).toBeGreaterThanOrEqual(6)
-    expect(PKG.scripts['stage:bypass-dsh'], 'package.json 缺 stage:bypass-dsh').toContain('stage-bypass-dsh.mjs')
+    expect(PKG.scripts['stage:dsh'], 'package.json 缺 stage:dsh').toContain('stage-dsh.mjs')
     for (const [name, script] of distScripts) {
-      expect(script, `${name} 没有 stage dsh`).toContain('pnpm stage:bypass-dsh')
-      expect(script.indexOf('pnpm stage:bypass-dsh'), `${name} 在 electron-builder 之后才 stage`).toBeLessThan(
+      expect(script, `${name} 没有 stage dsh`).toContain('pnpm stage:dsh')
+      expect(script.indexOf('pnpm stage:dsh'), `${name} 在 electron-builder 之后才 stage`).toBeLessThan(
         script.indexOf('electron-builder')
       )
     }
@@ -125,12 +125,12 @@ describe('打包把 dsh 与随包 node 带到运行时找的位置', () => {
   it('每个 dist 脚本 stage 的 node 与产物同架构（arm64 包里不许塞 x64 的 node）', () => {
     // 交叉构建（arm64 Mac 上打 x64 包）最容易错在这：流程全绿，装到用户机器上 node 起不来。
     const expectations = [
-      ['dist:mac', 'pnpm stage:bypass-dsh:darwin-arm64'],
-      ['dist:mac:dir', 'pnpm stage:bypass-dsh:darwin-arm64'],
-      ['dist:mac:x64', 'pnpm stage:bypass-dsh:darwin-x64'],
-      ['dist:mac:dir:x64', 'pnpm stage:bypass-dsh:darwin-x64'],
-      ['dist:win', 'pnpm stage:bypass-dsh:win32-x64'],
-      ['dist:win:dir', 'pnpm stage:bypass-dsh:win32-x64']
+      ['dist:mac', 'pnpm stage:dsh:darwin-arm64'],
+      ['dist:mac:dir', 'pnpm stage:dsh:darwin-arm64'],
+      ['dist:mac:x64', 'pnpm stage:dsh:darwin-x64'],
+      ['dist:mac:dir:x64', 'pnpm stage:dsh:darwin-x64'],
+      ['dist:win', 'pnpm stage:dsh:win32-x64'],
+      ['dist:win:dir', 'pnpm stage:dsh:win32-x64']
     ]
     for (const [name, expected] of expectations) {
       expect(PKG.scripts[name], `${name} 不存在`).toBeDefined()
@@ -146,9 +146,9 @@ describe('打包把 dsh 与随包 node 带到运行时找的位置', () => {
     ]
     for (const [job, dshPath, nodePath] of expectations) {
       const block = jobBlock(job)
-      expect(block, `${job} 没有调用 pnpm stage:bypass-dsh`).toContain('pnpm stage:bypass-dsh')
+      expect(block, `${job} 没有调用 pnpm stage:dsh`).toContain('pnpm stage:dsh')
       // 比的是「Package …」那一步，不是字符串 electron-builder：上面注释里也出现过它。
-      expect(block.indexOf('pnpm stage:bypass-dsh'), `${job} 在打包之后才 stage`).toBeLessThan(
+      expect(block.indexOf('pnpm stage:dsh'), `${job} 在打包之后才 stage`).toBeLessThan(
         block.indexOf('name: Package ')
       )
       expect(block, `${job} 打包后没有断言 ${dshPath} 在包里`).toContain(dshPath)
@@ -160,7 +160,7 @@ describe('打包把 dsh 与随包 node 带到运行时找的位置', () => {
 describe('随包 dsh 装的是哪一版', () => {
   it('打包脚本不传 --version、也不出现 latest（版本只由钉死的常量决定）', () => {
     const scripts = Object.entries(PKG.scripts).filter(
-      ([name]) => name.startsWith('stage:bypass-dsh') || name.startsWith('dist:')
+      ([name]) => name.startsWith('stage:dsh') || name.startsWith('dist:')
     )
     expect(scripts.length).toBeGreaterThanOrEqual(9)
     for (const [name, script] of scripts) {
@@ -168,6 +168,6 @@ describe('随包 dsh 装的是哪一版', () => {
       expect(script, `${name} 自己传 --version：版本就不再由钉死的常量决定`).not.toContain('--version')
     }
     expect(RELEASE).not.toContain('@deepseek-ai/dsh@latest')
-    expect(RELEASE).not.toMatch(/stage-bypass-dsh[^\n]*--version/u)
+    expect(RELEASE).not.toMatch(/stage-dsh[^\n]*--version/u)
   })
 })

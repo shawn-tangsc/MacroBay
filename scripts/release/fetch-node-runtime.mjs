@@ -6,7 +6,7 @@
  *  - 开发机/runner 上是 node 22，而 dsh 的 engines 是 `^24.22.3 || >=26.13.1`（2026-12-15 实测）；
  *  - 观潮自己的 Electron 里的 node 被它的指纹白名单拒掉（09 文档 §2.0 ①）。
  * 所以随包带的是「官方 Node 的 bin/node」，由发版脚本按目标平台/架构取，版本钉在
- * `bypass-dsh-layout.mjs` 的 `NODE_RUNTIME_VERSION`，每个平台打出来的包只差架构。
+ * `dsh-layout.mjs` 的 `NODE_RUNTIME_VERSION`，每个平台打出来的包只差架构。
  *
  * 用 `curl` 下载而不是 Node 的 fetch：curl 认 `HTTPS_PROXY`/`https_proxy`（CI 与内网都是这么出去的），
  * `fetch` 默认不认。压缩包与清单都从 nodejs.org 取，清单里的哈希是这道门唯一的判据。
@@ -34,7 +34,7 @@ import {
   nodeShasumsUrl,
   parseNodeVersion,
   satisfiesEngine
-} from './bypass-dsh-layout.mjs'
+} from './dsh-layout.mjs'
 
 /** 文件的 SHA-256（小写十六进制）。 */
 export function digestFile(path) {

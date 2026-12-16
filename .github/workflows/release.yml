@@ -93,15 +93,15 @@ jobs:
       # 团队形态（ds-bot）随包带：先 stage 到 build/，electron-builder 的 extraResources 再带进产物。
       # 它自己的依赖必须嵌套（与 DSH 同一条理由），脚本里当场核结构、许可与体积。
       - name: Stage bundled ds-bot
-        run: pnpm stage:bypass-dsbot
+        run: pnpm stage:dsbot
 
       # 内嵌 AI（DSH）随包带：与 ds-bot 同一批、同一顺序（先 stage，打包那步才有东西可搬）。
       # 它要一份**官方 Node**（runner 上是 node 22、观潮 Electron 又会被它的指纹白名单拒），
-      # 脚本自己从 nodejs.org 取并校验 SHA-256，版本钉在 scripts/release/bypass-dsh-layout.mjs。
+      # 脚本自己从 nodejs.org 取并校验 SHA-256，版本钉在 scripts/release/dsh-layout.mjs。
       # 默认取本机平台/架构；三个作业都在目标架构的 runner 上跑，所以不用传参数（交叉构建的
       # dist 脚本才需要 --platform/--arch，见 package.json）。
       - name: Stage bundled DSH
-        run: pnpm stage:bypass-dsh
+        run: pnpm stage:dsh
 
       - name: Write build info
         env:
@@ -222,15 +222,15 @@ jobs:
       # 团队形态（ds-bot）随包带：先 stage 到 build/，electron-builder 的 extraResources 再带进产物。
       # 它自己的依赖必须嵌套（与 DSH 同一条理由），脚本里当场核结构、许可与体积。
       - name: Stage bundled ds-bot
-        run: pnpm stage:bypass-dsbot
+        run: pnpm stage:dsbot
 
       # 内嵌 AI（DSH）随包带：与 ds-bot 同一批、同一顺序（先 stage，打包那步才有东西可搬）。
       # 它要一份**官方 Node**（runner 上是 node 22、观潮 Electron 又会被它的指纹白名单拒），
-      # 脚本自己从 nodejs.org 取并校验 SHA-256，版本钉在 scripts/release/bypass-dsh-layout.mjs。
+      # 脚本自己从 nodejs.org 取并校验 SHA-256，版本钉在 scripts/release/dsh-layout.mjs。
       # 默认取本机平台/架构；三个作业都在目标架构的 runner 上跑，所以不用传参数（交叉构建的
       # dist 脚本才需要 --platform/--arch，见 package.json）。
       - name: Stage bundled DSH
-        run: pnpm stage:bypass-dsh
+        run: pnpm stage:dsh
 
       - name: Write build info
         env:
@@ -337,15 +337,15 @@ jobs:
       # 团队形态（ds-bot）随包带：先 stage 到 build/，electron-builder 的 extraResources 再带进产物。
       # 它自己的依赖必须嵌套（与 DSH 同一条理由），脚本里当场核结构、许可与体积。
       - name: Stage bundled ds-bot
-        run: pnpm stage:bypass-dsbot
+        run: pnpm stage:dsbot
 
       # 内嵌 AI（DSH）随包带：与 ds-bot 同一批、同一顺序（先 stage，打包那步才有东西可搬）。
       # 它要一份**官方 Node**（runner 上是 node 22、观潮 Electron 又会被它的指纹白名单拒），
-      # 脚本自己从 nodejs.org 取并校验 SHA-256，版本钉在 scripts/release/bypass-dsh-layout.mjs。
+      # 脚本自己从 nodejs.org 取并校验 SHA-256，版本钉在 scripts/release/dsh-layout.mjs。
       # 默认取本机平台/架构；三个作业都在目标架构的 runner 上跑，所以不用传参数（交叉构建的
       # dist 脚本才需要 --platform/--arch，见 package.json）。
       - name: Stage bundled DSH
-        run: pnpm stage:bypass-dsh
+        run: pnpm stage:dsh
 
       - name: Write build info
         env:

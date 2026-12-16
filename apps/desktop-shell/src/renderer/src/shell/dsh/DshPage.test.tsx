@@ -127,7 +127,7 @@ describe('页签被抽屉抢占：不许再发矩形', () => {
     // 认领 → 重渲染 → effect 重新 attach 是两跳，等它落定。
     await act(async () => {})
     // 接回来必须**重新 attach**：被抢占时视图可能已被 setVisible(false)，只报 bounds 接不回来。
-    // （矩形是多少这里断不了——happy-dom 没有布局；真数字由 scripts/check-bypass-layout.mjs 量。）
+    // （矩形是多少这里断不了——happy-dom 没有布局；真数字由 scripts/check-dsh-layout.mjs 量。）
     expect(bridge.attach.mock.calls.length).toBeGreaterThanOrEqual(2)
   })
 })

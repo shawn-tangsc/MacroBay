@@ -10,7 +10,7 @@ import { intelligenceAgentCapabilities } from './capabilityCatalog'
  * 「数据常识」写进每个 bot 的 instructions，它的事实来自 `build/bypass-embed-roles.json`，
  * 而那份文件是**生成**的。手改生成物不改源，这里就红——否则模型读到的是一份没人维护的清单。
  *
- * 生成入口：`pnpm generate:bypass-roles`（pretest / prebuild / predev 都会跑）。
+ * 生成入口：`pnpm generate:dsh-roles`（pretest / prebuild / predev 都会跑）。
  */
 type GeneratedCapability = { id: string; title: Record<string, string>; required: string[]; outputs: string[] }
 
@@ -28,7 +28,7 @@ describe('旁路生成物（数据常识的事实来源）', () => {
     const file = join(process.cwd(), 'build', 'bypass-embed-roles.json')
     const raw = readFileSync(file, 'utf8')
     const generated = (JSON.parse(raw) as { capabilities?: GeneratedCapability[] }).capabilities
-    expect(generated, '生成物里没有 capabilities：先跑 pnpm generate:bypass-roles').toBeDefined()
+    expect(generated, '生成物里没有 capabilities：先跑 pnpm generate:dsh-roles').toBeDefined()
     const expected = intelligenceAgentCapabilities
       .filter((capability) => capability.kind === 'read')
       .map((capability) => ({

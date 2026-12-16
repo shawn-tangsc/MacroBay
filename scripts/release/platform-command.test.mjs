@@ -78,7 +78,7 @@ describe('the Windows release chain uses the tested plans', () => {
   const read = (name) => readFileSync(join(process.cwd(), 'scripts/release', name), 'utf8')
 
   it('ds-bot staging calls npm through commandPlan and never shells out to du', () => {
-    const source = read('stage-bypass-dsbot.mjs')
+    const source = read('stage-dsbot.mjs')
     expect(source).toContain("commandPlan('npm'")
     expect(source).not.toContain("execFileSync('du'")
     expect(source).not.toContain("execFileSync('npm'")
@@ -87,7 +87,7 @@ describe('the Windows release chain uses the tested plans', () => {
   })
 
   it('dsh staging calls npm through commandPlan and sizes directories without du', () => {
-    const source = read('stage-bypass-dsh.mjs')
+    const source = read('stage-dsh.mjs')
     expect(source).toContain("commandPlan('npm'")
     expect(source).not.toContain("execFileSync('du'")
     expect(source).not.toContain('duKb')

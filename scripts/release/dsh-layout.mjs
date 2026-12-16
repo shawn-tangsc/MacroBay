@@ -1,7 +1,7 @@
 /**
  * Owner: scripts/release。旁路（内嵌 DSH）打进安装包后的布局与取 Node 的判据——**纯函数，无副作用**。
  *
- * 为什么单独一个模块：`stage-bypass-dsh.mjs` 一被 import 就会真装包，「布局对不对」这种判据不能
+ * 为什么单独一个模块：`stage-dsh.mjs` 一被 import 就会真装包，「布局对不对」这种判据不能
  * 挂在它身上。这里只回答四个问题，全部能被用例钉住：
  *  1. 安装包里它落在哪（`<resources>/dsh`、`<resources>/node/bin/node`）——必须与
  *     `platform/ai/agent/frameworks/dsh/dshConfig.ts` 算出来的路径一致；
@@ -20,7 +20,7 @@ export const NODE_STAGE_SUBDIR = 'node'
 /**
  * 随包 dsh 的版本。**钉死，不用 `latest`**（设计稿 §2.1「版本：钉精确版本，随应用发版，不自动升级」）。
  * 理由：同一个 tag 两次构建必须装同一版——`latest` 会在上游发新版那天静默换掉安装包内容，
- * 而产物里看不出来。升级这是一个明确的改动：改这里 + 跑一遍 `pnpm stage:bypass-dsh`。
+ * 而产物里看不出来。升级这是一个明确的改动：改这里 + 跑一遍 `pnpm stage:dsh`。
  */
 export const DSH_PINNED_VERSION = '0.3.0-rc.2'
 

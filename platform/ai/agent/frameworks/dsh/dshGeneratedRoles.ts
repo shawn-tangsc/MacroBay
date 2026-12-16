@@ -2,7 +2,7 @@
  * Owner: platform/ai/agent/frameworks/dsh。
  *
  * 旁路侧的十二生肖角色**不在平台里手写第二份**：构建期脚本
- * `scripts/generate-bypass-embed-roles.mts` 从产品的 `contracts/agentRoles.ts`（唯一真源）
+ * `scripts/generate-dsh-roles.mts` 从产品的 `contracts/agentRoles.ts`（唯一真源）
  * 渲染出 `build/bypass-embed-roles.json`，这里只读文件。
  *
  * 理由与共用写法那条完全相同：平台不许 import 产品代码（分层规矩），而这份数据必须与产品

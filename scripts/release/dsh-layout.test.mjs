@@ -17,7 +17,7 @@ import {
   resolveDshVersion,
   satisfiesEngine,
   stagedNodeBinaryRelative
-} from './bypass-dsh-layout.mjs'
+} from './dsh-layout.mjs'
 
 /**
  * 旁路布局与取 Node 的判据。每条都对得上一次真实事故：

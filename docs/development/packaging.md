@@ -106,7 +106,7 @@ current. The output directory is `release/`, which is ignored by git.
 - production dependencies of the root `package.json` (no dev dependencies, no tests, no docs);
 - `resources/skills` copied to `Contents/Resources/skills` through `extraResources`, which is where
   the main process reads built-in skills from a packaged app;
-- `build/bypass-dsh` staged before packaging (`pnpm stage:bypass-dsbot` and `pnpm stage:bypass-dsh`)
+- `build/bypass-dsh` staged before packaging (`pnpm stage:dsbot` and `pnpm stage:dsh`)
   and copied **as one directory** through `extraResources` to `Contents/Resources/bypass-dsh/`. It
   carries the team runtime (`ds-bot`), the embedded DeepSeek Harness (`dsh`, pinned to `0.3.0-rc.2`)
   and the Node it runs on (`node`, pinned to `v24.24.0`, fetched from nodejs.org with its SHA-256

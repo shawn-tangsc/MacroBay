@@ -2,7 +2,7 @@
  * 产品角色包的头像素材：角色 id → 图片路径（仓库根 / 打包后 resources 根下的相对路径）。
  *
  * 头像属产品身份，和角色表一起归产品层；平台不手抄生肖头像表，由构建期
- * `scripts/generate-bypass-embed-roles.mts` 把这份映射写进 `build/bypass-embed-roles.json`，
+ * `scripts/generate-dsh-roles.mts` 把这份映射写进 `build/bypass-embed-roles.json`，
  * 平台只读生成物。写手、小弟没有图片头像，不在此表（建 bot 时退回图形头像）。
  */
 export const agentAvatarAssets: Readonly<Record<string, string>> = Object.freeze({

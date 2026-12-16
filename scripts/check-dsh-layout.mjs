@@ -9,8 +9,8 @@
  * 换入仓库里**真实的三个样式表**，量出被量元素的高度，并给一份"把规则注掉"的对照。
  *
  * 用法：
- *   node scripts/check-bypass-layout.mjs
- *   node scripts/check-bypass-layout.mjs --chrome "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+ *   node scripts/check-dsh-layout.mjs
+ *   node scripts/check-dsh-layout.mjs --chrome "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
  *
  * 判据（任一不满足即非零退出）：
  *   ① 页签：被量元素高度 == 内容区高度（塌陷时它只有内容高）

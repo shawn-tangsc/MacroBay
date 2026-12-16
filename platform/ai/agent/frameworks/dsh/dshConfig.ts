@@ -113,7 +113,7 @@ function resolveLaunch(
       // 不能用 Electron 当 Node：见文件头。
       // Windows 的落点必须是 `node.exe`：spawn 一个没有扩展名的文件找不到它，`existsSync` 同样找不到。
       // 打包侧（electron-builder.yml 的 extraResources 与 staging 脚本）按同一个名字放，
-      // `scripts/release/bypass-dsh-packaging.test.mjs` 钉住这条对应关系。
+      // `scripts/release/dsh-packaging.test.mjs` 钉住这条对应关系。
       command: join(input.resourcesPath, bundledNodeRelative(input.platform)),
       argsPrefix: [join(input.resourcesPath, BUNDLED_DSH_ENTRY_RELATIVE)]
     }

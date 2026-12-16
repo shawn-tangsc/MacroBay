@@ -13,8 +13,8 @@
  *   3. **不动 `~/.dsh`**：那是用户自己的桌面端数据，和旁路无关。
  *
  * 用法：
- *   node scripts/maintenance/clear-bypass-data.mjs            # 只预演（默认）
- *   node scripts/maintenance/clear-bypass-data.mjs --yes      # 真的改名备份
+ *   node scripts/maintenance/clear-dsh-data.mjs            # 只预演（默认）
+ *   node scripts/maintenance/clear-dsh-data.mjs --yes      # 真的改名备份
  */
 import { execFileSync } from 'node:child_process'
 import { existsSync, renameSync } from 'node:fs'
@@ -25,7 +25,7 @@ const userData = process.env.MACROBAY_USER_DATA
   ?? join(process.env.HOME ?? '', 'Library', 'Application Support', 'MacroBay')
 const root = join(userData, 'bypass-embed')
 
-const step = (line) => console.log(`clear-bypass-data: ${line}`)
+const step = (line) => console.log(`clear-dsh-data: ${line}`)
 
 /** 找出「命令行里有 --profile web 且打开着 root 下文件」的进程。 */
 function processesUsingRoot(target) {

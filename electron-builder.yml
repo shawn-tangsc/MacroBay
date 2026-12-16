@@ -46,7 +46,7 @@ extraResources:
   # platform/desktop/packaging/buildInfo.ts）。build/ 由 `pnpm build:info` 在打包前生成。
   - from: build/build-info.json
     to: build-info.json
-  # 团队形态（ds-bot）：由 `node scripts/release/stage-bypass-dsbot.mjs --dest build/bypass-dsh`
+  # 团队形态（ds-bot）：由 `node scripts/release/stage-dsbot.mjs --dest build/bypass-dsh`
   # 预先 stage 到 build/ 下（含 LICENSE，Apache-2.0 必须随分发保留）。开关关着时运行期不接管，
   # 但文件随包走——「产品内置」要求包里先有它。
   #

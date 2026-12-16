@@ -10,8 +10,8 @@
  *  1. 校验 `--to` 是精确版本（`latest` / 区间 / 分支一律拒绝）；
  *  2. 读目标版本声明的 `engines.node`（`npm view`，或 `--engines`），核随包 Node 还够不够——
  *     不够就**明确让人升 `NODE_RUNTIME_VERSION`**，不放宽判据、不静默通过；
- *  3. 改写 `bypass-dsh-layout.mjs` 里唯一那行 `DSH_PINNED_VERSION`；
- *  4. 跑钉住它的两条用例（`bypass-dsh-layout.test.mjs`、`bypass-dsh-packaging.test.mjs`），
+ *  3. 改写 `dsh-layout.mjs` 里唯一那行 `DSH_PINNED_VERSION`；
+ *  4. 跑钉住它的两条用例（`dsh-layout.test.mjs`、`dsh-packaging.test.mjs`），
  *     **红了就把文件恢复原样**再退 1（共享检出里不许留下半改的树）。
  *
  * 不自动 stage/打包：那一步要下载（dsh 约 2 GB、Node 约 53 MB），让人自己决定什么时候跑。
@@ -33,7 +33,7 @@ import {
 } from './dsh-version.mjs'
 
 const repoRoot = resolve(fileURLToPath(new URL('../..', import.meta.url)))
-const layoutPath = join(repoRoot, 'scripts/release/bypass-dsh-layout.mjs')
+const layoutPath = join(repoRoot, 'scripts/release/dsh-layout.mjs')
 
 const step = (label) => console.log(`dsh:update: ${label}`)
 
@@ -102,7 +102,7 @@ if (current === options.to) {
   step(`已改写 ${layoutPath}`)
 }
 
-const testFiles = ['scripts/release/bypass-dsh-layout.test.mjs', 'scripts/release/bypass-dsh-packaging.test.mjs']
+const testFiles = ['scripts/release/dsh-layout.test.mjs', 'scripts/release/dsh-packaging.test.mjs']
 step(`跑钉住版本的用例：${testFiles.join(' ')}`)
 try {
   const vitest = commandPlan('pnpm', ['exec', 'vitest', 'run', ...testFiles])

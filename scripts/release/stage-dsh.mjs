@@ -14,11 +14,11 @@
  *
  * 本脚本只负责「摆好文件并核结构」，不打包、不签名、不改 electron-builder 配置。
  * 用法：
- *   node scripts/release/stage-bypass-dsh.mjs --dest <dir> [--version <精确版本>]
+ *   node scripts/release/stage-dsh.mjs --dest <dir> [--version <精确版本>]
  *     [--platform darwin] [--arch arm64] [--node-bin <path>] [--prune]
  *
  * **默认自己取官方 Node**（`fetch-node-runtime.mjs`：nodejs.org + SHA-256 校验，版本钉在
- * `bypass-dsh-layout.mjs`）。`--node-bin` 只留给离线/自建镜像：传进来的那份也必须过 engines。
+ * `dsh-layout.mjs`）。`--node-bin` 只留给离线/自建镜像：传进来的那份也必须过 engines。
  * `--platform/--arch` 是**目标产物**的平台/架构，不是本机的：在 arm64 Mac 上打 x64 包时必须显式传，
  * 否则随包 Node 是 arm64，装到 Intel 机器上起不来。
  *
@@ -44,7 +44,7 @@ import {
   resolveDshVersion,
   satisfiesEngine,
   stagedNodeBinaryRelative
-} from './bypass-dsh-layout.mjs'
+} from './dsh-layout.mjs'
 import { ensureNodeRuntime } from './fetch-node-runtime.mjs'
 import { directorySizeBytes, megabytes } from './directory-size.mjs'
 import { commandPlan, executableMode } from './platform-command.mjs'
@@ -56,14 +56,14 @@ const readFlag = (name) => {
 }
 
 const dest = readFlag('dest')
-// 版本钉死（`bypass-dsh-layout.mjs` 的 DSH_PINNED_VERSION）：同一个 tag 两次构建必须装同一版。
+// 版本钉死（`dsh-layout.mjs` 的 DSH_PINNED_VERSION）：同一个 tag 两次构建必须装同一版。
 // `--version` 只给本地对比试验用，且只接受精确版本——`latest` 会让产物随上游漂。
 const requestedVersion = readFlag('version')
 let version
 try {
   version = resolveDshVersion(requestedVersion)
 } catch (error) {
-  console.error(`stage-bypass-dsh: ${error instanceof Error ? error.message : String(error)}`)
+  console.error(`stage-dsh: ${error instanceof Error ? error.message : String(error)}`)
   process.exit(1)
 }
 const nodeBin = readFlag('node-bin')
@@ -73,7 +73,7 @@ const prune = args.includes('--prune') || args.includes('--prune-only')
 const pruneOnly = args.includes('--prune-only')
 
 if (dest === undefined) {
-  console.error('stage-bypass-dsh: 缺 --dest <dir>')
+  console.error('stage-dsh: 缺 --dest <dir>')
   process.exit(1)
 }
 
@@ -86,15 +86,15 @@ const repoRoot = resolve(fileURLToPath(new URL('../..', import.meta.url)))
 const insideRepo = root === repoRoot || root.startsWith(`${repoRoot}/`)
 const insideIgnoredBuild = root.startsWith(`${join(repoRoot, 'build')}/`)
 if (insideRepo && !insideIgnoredBuild) {
-  console.error(`stage-bypass-dsh: 拒绝写到仓库内的 ${root}`)
-  console.error(`stage-bypass-dsh: 只能写到仓库外（例如 /tmp/...），或仓库内已忽略的 ${join(repoRoot, 'build')}/ 下。`)
-  console.error('stage-bypass-dsh: 理由：这类载荷是可重建产物，放在仓库根下会把共享检出弄脏（2.2 GB 那次事故）。')
+  console.error(`stage-dsh: 拒绝写到仓库内的 ${root}`)
+  console.error(`stage-dsh: 只能写到仓库外（例如 /tmp/...），或仓库内已忽略的 ${join(repoRoot, 'build')}/ 下。`)
+  console.error('stage-dsh: 理由：这类载荷是可重建产物，放在仓库根下会把共享检出弄脏（2.2 GB 那次事故）。')
   process.exit(1)
 }
 const dshRoot = join(root, DSH_STAGE_SUBDIR)
 const nodeRoot = join(root, NODE_STAGE_SUBDIR)
 
-const step = (label) => console.log(`stage-bypass-dsh: ${label}`)
+const step = (label) => console.log(`stage-dsh: ${label}`)
 
 // ── 1. 装 dsh（嵌套布局）───────────────────────────────────────────────────────
 if (!pruneOnly) rmSync(dshRoot, { recursive: true, force: true })
@@ -122,18 +122,18 @@ if (!existsSync(entry)) failures.push(`缺入口: ${entry}`)
 if (!existsSync(appBoot)) failures.push(`依赖被扁平化了（应存在嵌套路径）: ${appBoot}`)
 if (!existsSync(dshLicense)) failures.push(`缺 LICENSE（不许分发一份没有许可的 dsh）: ${dshLicense}`)
 if (failures.length > 0) {
-  for (const failure of failures) console.error(`stage-bypass-dsh: ${failure}`)
+  for (const failure of failures) console.error(`stage-dsh: ${failure}`)
   process.exit(1)
 }
 const manifest = JSON.parse(readFileSync(dshManifestPath, 'utf8'))
 if (manifest.version !== version) {
   // npm 装错版本（别名、registry 抖动、上游把某个版本重发）时必须停下来，不许打成「看着对」的包。
-  console.error(`stage-bypass-dsh: 装出来的版本不是要的那个（要 ${version}，拿到 ${manifest.version}）：${dshManifestPath}`)
+  console.error(`stage-dsh: 装出来的版本不是要的那个（要 ${version}，拿到 ${manifest.version}）：${dshManifestPath}`)
   process.exit(1)
 }
 const engines = manifest.engines?.node
 if (typeof engines !== 'string') {
-  console.error(`stage-bypass-dsh: dsh 的 package.json 没有声明 engines.node，无法判断随包 Node 够不够：${dshManifestPath}`)
+  console.error(`stage-dsh: dsh 的 package.json 没有声明 engines.node，无法判断随包 Node 够不够：${dshManifestPath}`)
   process.exit(1)
 }
 
@@ -156,7 +156,7 @@ if (nodeBin === undefined) {
   const reported = execFileSync(target, ['-v'], { encoding: 'utf8' }).trim()
   const parsed = parseNodeVersion(reported)
   if (parsed === null || !satisfiesEngine(engines, parsed)) {
-    console.error(`stage-bypass-dsh: 随包 Node 不满足 dsh 的 engines（engines=${engines}，拿到 ${reported}）`)
+    console.error(`stage-dsh: 随包 Node 不满足 dsh 的 engines（engines=${engines}，拿到 ${reported}）`)
     process.exit(1)
   }
   step(`随包 Node 可用：${reported}（满足 engines ${engines}）`)
