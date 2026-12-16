@@ -1024,3 +1024,18 @@
     font-size: var(--mbh-fs-10);
   }
 }
+
+/* 系统「减少动态」：脉冲、闪烁与标签位移全部停掉。
+   页面本身在 96s 自旋，没有暂停入口，所以这一档由系统设置接管（JS 同时只画一帧静态星座）。 */
+@media (prefers-reduced-motion: reduce) {
+  .mbh-pill.is-live:before {
+    animation: none;
+  }
+  .mbh-node .mbh-halo {
+    animation: none;
+  }
+  .mbh-node .mbh-orb,
+  .mbh-node .mbh-lbl {
+    transition: none;
+  }
+}

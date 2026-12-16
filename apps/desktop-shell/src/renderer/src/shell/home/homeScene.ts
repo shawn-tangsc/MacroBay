@@ -49,8 +49,9 @@ export function mountHomeScene(
   text: HomeSceneText
 ): HomeSceneHandle {
   const { root, stage, canvas, nodes: nodesLayer, floats: floatsLayer, packets: packetsLayer, terminal } = environment
+  // 取不到 2D 上下文（无头环境/禁用 canvas）也要把节点、标签、终端画出来：这页的内容不是 canvas，
+  // 只是光效。所以不在这里早退，只把「画光效」这一步跳过。
   const context = canvas.getContext('2d')
-  if (context === null) return Object.freeze({ destroy: () => undefined })
 
   const abort = new AbortController()
   // 座位数由契约校验器卡死（≤ HOME_ROLE_LIMIT，且壳侧钉住它等于槽位表长度），这里不再静默截断。
@@ -68,6 +69,13 @@ export function mountHomeScene(
   let startedAt = performance.now()
   let graph: SceneGraph | null = null
   let frameHandle = 0
+  /**
+   * 系统「减少动态」：命中时只画一帧静态星座（头像/名字/状态/连线都在），不自旋、不飘粒子、不发任务包。
+   * 全页 96s 自旋 + 脉冲没有暂停入口，这一档必须由系统设置接管；设置中途变化也要能切换。
+   */
+  const motionQuery = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null
+  let reducedMotion = motionQuery?.matches ?? false
+  let flowLoopToken = 0
 
   const floats: SceneFloat[] = (screen.floats ?? []).map((definition) => {
     const element = document.createElement('div')
@@ -101,7 +109,7 @@ export function mountHomeScene(
     canvas.height = Math.round(height * ratio)
     canvas.style.width = `${width}px`
     canvas.style.height = `${height}px`
-    context.setTransform(ratio, 0, 0, ratio, 0, 0)
+    context?.setTransform(ratio, 0, 0, ratio, 0, 0)
 
     mode = homeLayoutModeOf(window.innerWidth, window.innerHeight)
     if (mode === 'portrait') {
@@ -339,6 +347,49 @@ export function mountHomeScene(
   }
 
   // ---- 主循环 ----
+  /** 只画一帧：节点按 0 秒摆在槽位上，连线/头像/名字/状态都在，但没有自旋与粒子。 */
+  const renderStillFrame = (): void => {
+    applySpinFrame(0)
+    if (context !== null && graph !== null) paintScene(context, graph, 0)
+    avoidPacketLabels()
+  }
+
+  const stopMotion = (): void => {
+    if (frameHandle !== 0) cancelAnimationFrame(frameHandle)
+    frameHandle = 0
+    // 让正在跑的流程循环在下一个 await 之后退出（不取消已经画出来的那一帧）。
+    flowLoopToken += 1
+    if (graph !== null) graph.particles = []
+    packetsLayer.replaceChildren()
+  }
+
+  const runFlows = async (): Promise<void> => {
+    const token = ++flowLoopToken
+    let index = 0
+    while (!destroyed && !reducedMotion && token === flowLoopToken && screen.flows.length > 0) {
+      await animateFlow(screen.flows[index % screen.flows.length] as ResolvedHomeFlow)
+      index += 1
+      await sleep(400 + random() * 480)
+    }
+  }
+
+  const startMotion = (): void => {
+    if (destroyed || reducedMotion) return
+    if (frameHandle === 0) frameHandle = requestAnimationFrame(tick)
+    void runFlows()
+  }
+
+  const onMotionPreferenceChange = (): void => {
+    reducedMotion = motionQuery?.matches ?? false
+    if (reducedMotion) {
+      stopMotion()
+      renderStillFrame()
+      return
+    }
+    startMotion()
+  }
+  motionQuery?.addEventListener('change', onMotionPreferenceChange)
+
   const spawnAmbientPacket = (): void => {
     if (graph === null) return
     if (graph.particles.length > 70 || graph.edges.length === 0) return
@@ -356,10 +407,10 @@ export function mountHomeScene(
   }
 
   const tick = (now: number): void => {
-    if (destroyed || graph === null) return
+    if (destroyed || reducedMotion || graph === null) return
     const seconds = (now - startedAt) / 1000
     applySpinFrame(seconds)
-    paintScene(context, graph, seconds)
+    if (context !== null) paintScene(context, graph, seconds)
     advanceParticles(graph)
     avoidPacketLabels()
     if (random() < 0.28) spawnAmbientPacket()
@@ -409,6 +460,8 @@ export function mountHomeScene(
     { signal: abort.signal }
   )
   window.addEventListener('resize', layout, { signal: abort.signal })
+  // 系统设置中途变化也要跟着切（不能只读一次初始值）。
+  motionQuery?.addEventListener('change', onMotionPreferenceChange)
 
   layout()
   graph = buildSceneGraph({ nodes: nodes.states, width, height, screen, random })
@@ -416,21 +469,15 @@ export function mountHomeScene(
   graph.height = height
   seedTerminal()
   startedAt = performance.now()
-  frameHandle = requestAnimationFrame(tick)
+  if (reducedMotion) renderStillFrame()
+  else startMotion()
 
-  void (async () => {
-    let index = 0
-    while (!destroyed && screen.flows.length > 0) {
-      await animateFlow(screen.flows[index % screen.flows.length] as ResolvedHomeFlow)
-      index += 1
-      await sleep(400 + random() * 480)
-    }
-  })()
 
   return Object.freeze({
     destroy: () => {
       destroyed = true
-      cancelAnimationFrame(frameHandle)
+      stopMotion()
+      motionQuery?.removeEventListener('change', onMotionPreferenceChange)
       abort.abort()
       nodesLayer.replaceChildren()
       floatsLayer.replaceChildren()
