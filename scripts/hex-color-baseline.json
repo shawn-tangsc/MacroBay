@@ -18,7 +18,6 @@
   "apps/desktop-shell/src/renderer/src/styles.css :: .config-helper-row button": 1,
   "apps/desktop-shell/src/renderer/src/styles.css :: .window-control[data-window-control='close']:active": 1,
   "apps/desktop-shell/src/renderer/src/styles.css :: .window-control[data-window-control='close']:hover": 1,
-  "platform/ui/agent-chat/agentChat.css :: :root[data-theme='light'] .agent-chat-bubble[data-role='user']": 1,
   "products/market-intelligence/desktop/pages/intelligence/cryptoDashboard.css :: .mi-crypto-dashboard h1": 1,
   "products/market-intelligence/desktop/pages/intelligence/dailyBriefing.css :: .mi-daily-briefing__rail-line small": 1,
   "products/market-intelligence/desktop/pages/intelligence/dailyBriefing.css :: .mi-daily-briefing__rail-day-count": 1,

@@ -44,7 +44,6 @@ directory that is not listed here makes the table wrong the moment it lands.
 - `ui/components`: product-neutral UI primitives (`loading` is the shared waiting standard).
 - `ui/theme`: shared theme setup.
 - `ui/icons`, `ui/images`, `ui/markdown`, `ui/time`, `ui/window`, `ui/shell`: shared renderer building blocks.
-- `ui/agent-chat`: reusable chat surface.
 - `settings/schema`: settings schemas.
 - `settings/store`: settings persistence adapters.
 - `storage/cache-governance`: cache ownership rules and boundary guard.
