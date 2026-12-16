@@ -7,7 +7,7 @@
  * 从那一刻起就只靠人看。判据落在**使用处**：扫这个目录的每一条 import 与每一行字面量。
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { basename, join, relative } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
@@ -30,6 +30,12 @@ const FORBIDDEN_WORDS = [
 
 /** 运行期能力：静态页不许发请求、读 IPC、碰存储。 */
 const FORBIDDEN_RUNTIME = ['window.platform', 'ipcRenderer', 'fetch(', 'XMLHttpRequest', 'localStorage', 'sessionStorage']
+
+/**
+ * 唯一允许读生成物的文件：内容容器。它的职责就是「把产品静态快照取回来交给页面」，
+ * 而读取通道只能是生成注册表（`@products/generated/*`）这一道接缝。
+ */
+const GENERATED_REGISTRY_IMPORTER = 'homeContentMount.tsx'
 
 /** 这些文件是测试自己：断言里的词是「被判的东西」，不是用法点。 */
 function isTestFile(name: string): boolean {
@@ -60,17 +66,24 @@ describe('首页壳层边界', () => {
     expect(FILES.length).toBeGreaterThanOrEqual(6)
   })
 
-  it('零 products import：不许直接引产品代码，也不许引生成物里的产品数据', () => {
+  it('只有内容容器能读生成物，其余文件零 products import', () => {
     const offenders: string[] = []
+    const allowed: string[] = []
     for (const file of FILES) {
       for (const match of file.text.matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/gu)) {
         const specifier = match[1] ?? ''
-        if (specifier.includes('products/') || specifier.startsWith('@products')) {
-          offenders.push(`${rel(file.full)} → ${specifier}`)
+        if (!specifier.includes('products/') && !specifier.startsWith('@products')) continue
+        const entry = `${rel(file.full)} → ${specifier}`
+        if (basename(file.full) === GENERATED_REGISTRY_IMPORTER && specifier === '@products/generated/shellRegistry') {
+          allowed.push(entry)
+          continue
         }
+        offenders.push(entry)
       }
     }
     expect(offenders).toEqual([])
+    // 允许的那一处必须真的存在：否则这条豁免会变成「谁都不许 import」的假绿。
+    expect(allowed).toEqual([`${rel(join(HOME_DIR, GENERATED_REGISTRY_IMPORTER))} → @products/generated/shellRegistry`])
   })
 
   it('头像不从 docs/ 取（不许运行期依赖文档目录）', () => {

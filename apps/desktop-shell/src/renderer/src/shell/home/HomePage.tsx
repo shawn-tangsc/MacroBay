@@ -10,7 +10,7 @@ import type { AppLanguage } from '@platform/settings/schema/appSettings'
 import { useEffect, useMemo, useRef } from 'react'
 
 import { platformText } from '../../i18n/platformText'
-import { EMPTY_HOME_SCREEN, type HomeRole, type HomeScreenSnapshot, type HomeTask } from './homeScreen'
+import type { ResolvedHomeRole, ResolvedHomeScreen, ResolvedHomeTask } from './homeScreenText'
 import { mountHomeScene } from './homeScene'
 import { createHomeSceneText, fillTemplate } from './homeText'
 import './home.css'
@@ -19,11 +19,11 @@ export type HomePageProps = Readonly<{
   language: AppLanguage
   /** 读者的设置时区（终端时刻与「今天」都跟它走）；缺省用系统时区。 */
   timeZone?: string
-  /** 产品侧静态快照；没有时页面只画骨架，不编任何名字或数字。 */
-  screen?: HomeScreenSnapshot
+  /** 产品侧静态快照（已按语言投影）；没有快照不是这一页的事——那由容器给空态/错误态。 */
+  screen: ResolvedHomeScreen
 }>
 
-function HomeRoleCard({ role, statusLabel }: Readonly<{ role: HomeRole; statusLabel: string }>): React.ReactElement {
+function HomeRoleCard({ role, statusLabel }: Readonly<{ role: ResolvedHomeRole; statusLabel: string }>): React.ReactElement {
   return (
     <div className="mbh-card" style={{ ['--accent' as string]: role.accent }}>
       <div className="mbh-cn">{role.name}</div>
@@ -43,7 +43,7 @@ function HomeRoleCard({ role, statusLabel }: Readonly<{ role: HomeRole; statusLa
 function HomeTaskItem({
   task,
   avatarUrl
-}: Readonly<{ task: HomeTask; avatarUrl: string | undefined }>): React.ReactElement {
+}: Readonly<{ task: ResolvedHomeTask; avatarUrl: string | undefined }>): React.ReactElement {
   const failed = task.tone === 'fail'
   return (
     <div className="mbh-task">
@@ -67,7 +67,7 @@ function HomeTaskItem({
   )
 }
 
-export function HomePage({ language, timeZone, screen = EMPTY_HOME_SCREEN }: HomePageProps): React.ReactElement {
+export function HomePage({ language, timeZone, screen }: HomePageProps): React.ReactElement {
   const copy = platformText[language].home
   const rootRef = useRef<HTMLDivElement | null>(null)
   const stageRef = useRef<HTMLDivElement | null>(null)
@@ -91,7 +91,7 @@ export function HomePage({ language, timeZone, screen = EMPTY_HOME_SCREEN }: Hom
   }, [screen.roles])
 
   const taskGroups = useMemo(() => {
-    const groups: { day: string; items: HomeTask[] }[] = []
+    const groups: { day: string; items: ResolvedHomeTask[] }[] = []
     for (const task of screen.tasks) {
       const existing = groups.find((group) => group.day === task.day)
       if (existing === undefined) groups.push({ day: task.day, items: [task] })

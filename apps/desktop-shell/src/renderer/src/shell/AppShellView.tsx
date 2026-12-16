@@ -12,7 +12,7 @@ import type { GeneratedProductMenuEntry, GeneratedProductSettingsEntry } from '@
 import type { PlatformText } from '../i18n/platformText'
 import type { BuiltInPageMounts, createBuiltInPageAdapters } from './workspace/builtInPageAdapters'
 import { DshPage } from './dsh/DshPage'
-import { HomePage } from './home/HomePage'
+import { HomeContentMount } from './home/homeContentMount'
 import { ShellPageIcon } from './navigation/ShellPageIcon'
 import { DshDrawerHost } from './dsh/DshDrawerHost'
 import type { ShellWorkspacePage } from './navigation/workspacePageRegistry'
@@ -208,7 +208,7 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
       return (
         <>
           {builtInPages.render(activeNavKey, {
-            home: () => <HomePage language={settings.language} />,
+            home: () => <HomeContentMount language={settings.language} timeZone={resolveShellTimeZone(settings.timeZone)} />,
             bypass: () => <DshPage language={settings.language} />,
             settings: () => renderSettings()
           })}
@@ -237,7 +237,7 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
    */
   const pageMountsRef = useRef<BuiltInPageMounts | null>(null)
   pageMountsRef.current = {
-    home: () => <HomePage language={settings.language} />,
+    home: () => <HomeContentMount language={settings.language} timeZone={resolveShellTimeZone(settings.timeZone)} />,
     bypass: () => <DshPage language={settings.language} />,
     settings: () => renderSettings()
   }

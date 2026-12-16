@@ -16,7 +16,7 @@ import {
   PINNED_MODEL_IDS_STORAGE_KEY, parsePinnedModelIds, serializePinnedModelIds, togglePinnedModelId
 } from '../modelPins'
 import { DshPage } from '../dsh/DshPage'
-import { HomePage } from '../home/HomePage'
+import { HomeContentMount } from '../home/homeContentMount'
 import {
   LazyAgentRolesSettingsPage,
   LazyChannelSettingsPage,
@@ -244,7 +244,7 @@ export function createWorkspacePageContentProvider(options: {
    */
   const detachedMountsFor = (language: AppLanguage): BuiltInPageMounts => ({
     // 首页是纯前端页面，页窗里照常渲染（它自己不读任何宿主能力）。
-    home: () => <HomePage language={language} />,
+    home: () => <HomeContentMount language={language} />,
     // 页窗里没有主窗的视图宿主：这一页会如实显示「打不开 + 原因」，而不是空白。
     bypass: () => <DshPage language={language} />,
     settings: () => <DetachedSettingsBody language={language} settingsPanelEntries={settingsPanelEntries} />

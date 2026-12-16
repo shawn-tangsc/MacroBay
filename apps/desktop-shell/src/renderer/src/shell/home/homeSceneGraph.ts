@@ -7,25 +7,25 @@
 import type { SceneGraph, ScenePoint } from './homeScenePaint'
 import { ambientColorAt } from './homeScenePaint'
 import type { SceneNode } from './homeSceneNodes'
-import type { HomeScreenSnapshot } from './homeScreen'
+import type { ResolvedHomeScreen } from './homeScreenText'
 
 export type GraphInput = Readonly<{
   nodes: readonly SceneNode[]
   width: number
   height: number
-  screen: HomeScreenSnapshot
+  screen: ResolvedHomeScreen
   random: () => number
 }>
 
-const pointOf = (nodes: readonly SceneNode[], kind: 'chief' | 'master', width: number, height: number): ScenePoint => {
+const pointOf = (nodes: readonly SceneNode[], kind: 'lead' | 'external', width: number, height: number): ScenePoint => {
   const node = nodes.find((entry) => entry.kind === kind)
   return { x: node?.x ?? width / 2, y: node?.y ?? height / 2 }
 }
 
 export function buildSceneGraph(input: GraphInput): SceneGraph {
   const { nodes, width, height, screen, random } = input
-  const chief = pointOf(nodes, 'chief', width, height)
-  const master = pointOf(nodes, 'master', width, height)
+  const chief = pointOf(nodes, 'lead', width, height)
+  const master = pointOf(nodes, 'external', width, height)
   const byId = (id: string | undefined): SceneNode | undefined =>
     id === undefined ? undefined : nodes.find((node) => node.role.id === id)
 
@@ -51,12 +51,12 @@ export function buildSceneGraph(input: GraphInput): SceneGraph {
 
   // 卫星：中枢 34 枚、对外频道 26 枚、每个在岗岗位 14 枚（设计稿同一组数）。
   for (const hub of nodes.filter((node) => node.role.status !== 'offline')) {
-    const count = hub.kind === 'chief' ? 34 : hub.kind === 'master' ? 26 : 14
+    const count = hub.kind === 'lead' ? 34 : hub.kind === 'external' ? 26 : 14
     for (let index = 0; index < count; index += 1) {
       graph.satellites.push({
         hub: hub.role.id,
         angle: (index / count) * Math.PI * 2 + random() * 0.3,
-        radius: (hub.kind === 'chief' ? 48 : 36) + (index % 5) * 12 + random() * 10,
+        radius: (hub.kind === 'lead' ? 48 : 36) + (index % 5) * 12 + random() * 10,
         kind: index % 3,
         phase: random() * 6,
         color: hub.role.accent
@@ -90,7 +90,7 @@ export function buildSceneGraph(input: GraphInput): SceneGraph {
     })
   }
 
-  const chiefNode = nodes.find((node) => node.kind === 'chief')
+  const chiefNode = nodes.find((node) => node.kind === 'lead')
   for (const node of nodes) {
     if (node.kind !== 'member' || node.role.status === 'offline') continue
     graph.edges.push({
@@ -106,7 +106,7 @@ export function buildSceneGraph(input: GraphInput): SceneGraph {
     })
   }
 
-  const masterNode = nodes.find((node) => node.kind === 'master')
+  const masterNode = nodes.find((node) => node.kind === 'external')
   if (chiefNode !== undefined && masterNode !== undefined) {
     graph.edges.push({
       aId: chiefNode.role.id,
@@ -120,7 +120,7 @@ export function buildSceneGraph(input: GraphInput): SceneGraph {
       soft: true,
       color: '#ffd36b'
     })
-    for (const linkId of screen.masterLinks ?? []) {
+    for (const linkId of screen.externalLinks ?? []) {
       const linked = byId(linkId)
       if (linked === undefined) continue
       graph.edges.push({
@@ -180,8 +180,8 @@ export function buildSceneGraph(input: GraphInput): SceneGraph {
 
 /** 每帧把图的端点跟到节点当前坐标（节点在自旋，图不许落后一帧）。 */
 export function syncGraphPositions(graph: SceneGraph, nodes: readonly SceneNode[]): void {
-  const chiefNode = nodes.find((node) => node.kind === 'chief')
-  const masterNode = nodes.find((node) => node.kind === 'master')
+  const chiefNode = nodes.find((node) => node.kind === 'lead')
+  const masterNode = nodes.find((node) => node.kind === 'external')
   if (chiefNode !== undefined) {
     graph.chief.x = chiefNode.x
     graph.chief.y = chiefNode.y

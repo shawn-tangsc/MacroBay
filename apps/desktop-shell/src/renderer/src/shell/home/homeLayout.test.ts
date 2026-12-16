@@ -23,7 +23,7 @@ const measure = (): typeof METRICS => METRICS
 function nodes(count = HOME_SLOT_COUNT): HomeNodeLike[] {
   return Array.from({ length: count }, (_, slot) => ({
     slot,
-    kind: slot === 0 ? ('chief' as const) : slot === 1 ? ('master' as const) : ('member' as const),
+    kind: slot === 0 ? ('lead' as const) : slot === 1 ? ('external' as const) : ('member' as const),
     x: 0,
     y: 0
   }))

@@ -5,7 +5,7 @@
  * 引擎只改位置与 `data-status`，不重写文字内容。
  */
 import type { HomeNodeLike, HomeNodeMetrics } from './homeLayout'
-import type { HomeRole, HomeRoleStatus } from './homeScreen'
+import type { ResolvedHomeRole as HomeRole, ResolvedRoleStatus as HomeRoleStatus } from './homeScreenText'
 
 export type SceneNode = HomeNodeLike & { role: HomeRole; element: HTMLElement; tag: HTMLElement }
 

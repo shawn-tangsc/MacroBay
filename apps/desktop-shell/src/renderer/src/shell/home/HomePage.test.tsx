@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { platformText } from '../../i18n/platformText'
 import { HomePage } from './HomePage'
-import type { HomeScreenSnapshot } from './homeScreen'
+import type { ResolvedHomeScreen } from './homeScreenText'
 
 let container: HTMLDivElement | undefined
 let root: Root | undefined
@@ -36,7 +36,7 @@ afterEach(async () => {
   document.body.replaceChildren()
 })
 
-const SNAPSHOT: HomeScreenSnapshot = {
+const SNAPSHOT: ResolvedHomeScreen = {
   title: '总览',
   titleAccent: '演示版面',
   subtitle: 'topology · demo',
@@ -47,7 +47,7 @@ const SNAPSHOT: HomeScreenSnapshot = {
   duty: { label: '值守 · 演示', facts: ['今日 —', '最近 —', '失败 —'] },
   usage: { title: '用量', meta: '演示 · 今日' },
   roles: [
-    { id: 'alpha', kind: 'chief', name: '甲', roleTitle: '调度', status: 'active', accent: '#3dfff0', ordinal: '01' },
+    { id: 'alpha', kind: 'lead', name: '甲', roleTitle: '调度', status: 'active', accent: '#3dfff0', ordinal: '01' },
     { id: 'beta', kind: 'member', name: '乙', roleTitle: '观察', status: 'offline', accent: '#8b6bff' }
   ],
   tasks: [

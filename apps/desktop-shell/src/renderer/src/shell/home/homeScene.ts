@@ -22,10 +22,10 @@ import { advanceParticles, paintScene, particleColorFor, type SceneGraph } from 
 import { buildSceneGraph, syncGraphBlobs, syncGraphPositions } from './homeSceneGraph'
 import { placeSceneLabels, type SceneFloat } from './homeSceneLabels'
 import { applySceneNodePositions, createSceneNodes, setSceneNodeStatus } from './homeSceneNodes'
-import type { HomeFlow, HomeRoleStatus, HomeScreenSnapshot } from './homeScreen'
+import type { ResolvedHomeFlow, ResolvedHomeScreen, ResolvedRoleStatus } from './homeScreenText'
 
 export type HomeSceneText = Readonly<{
-  status: Record<HomeRoleStatus, string>
+  status: Record<ResolvedRoleStatus, string>
   terminal: Readonly<{ handoff: string; recv: string; sent: string; kept: string; channel: string }>
   hud: Readonly<{
     scan: (params: Readonly<{ sweep: string; packets: number; sats: number }>) => string
@@ -60,7 +60,7 @@ const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout
 
 export function mountHomeScene(
   environment: HomeSceneEnvironment,
-  screen: HomeScreenSnapshot,
+  screen: ResolvedHomeScreen,
   text: HomeSceneText
 ): HomeSceneHandle {
   const { root, stage, canvas, nodes: nodesLayer, floats: floatsLayer, packets: packetsLayer, terminal } = environment
@@ -274,7 +274,7 @@ export function mountHomeScene(
       requestAnimationFrame(frame)
     })
 
-  const spawnPacket = (flow: HomeFlow): HTMLElement => {
+  const spawnPacket = (flow: ResolvedHomeFlow): HTMLElement => {
     const packet = document.createElement('div')
     packet.className =
       flow.tone === 'gold'
@@ -295,13 +295,13 @@ export function mountHomeScene(
     return packet
   }
 
-  const animateFlow = async (flow: HomeFlow): Promise<void> => {
+  const animateFlow = async (flow: ResolvedHomeFlow): Promise<void> => {
     attempt += 1
     environment.hudLoop.textContent = text.hud.tryCount(attempt)
     if (graph === null) return
 
     if (flow.kind === 'external') {
-      const master = nodes.states.find((node) => node.kind === 'master')
+      const master = nodes.states.find((node) => node.kind === 'external')
       if (master === undefined) return
       setSceneNodeStatus(master, 'active', text.status.active)
       logLine({ tone: 'gold', text: `${text.terminal.channel} ${flow.title}` })
@@ -319,7 +319,7 @@ export function mountHomeScene(
     const from = byId(flow.from)
     const to = byId(flow.to)
     if (from === undefined || to === undefined) return
-    const toIsMaster = to.kind === 'master'
+    const toIsMaster = to.kind === 'external'
     if (!toIsMaster && to.role.status === 'offline') return
     if (from.kind === 'member' && from.role.status === 'offline') return
 
@@ -355,7 +355,7 @@ export function mountHomeScene(
     packet.remove()
     graph.edges = graph.edges.filter((edge) => edge.temp !== true)
 
-    if (from.kind === 'chief') setSceneNodeStatus(from, 'active', text.status.active)
+    if (from.kind === 'lead') setSceneNodeStatus(from, 'active', text.status.active)
     else setSceneNodeStatus(from, 'done', text.status.done)
     if (toIsMaster) {
       setSceneNodeStatus(to, 'active', text.status.active)
@@ -364,7 +364,7 @@ export function mountHomeScene(
       setSceneNodeStatus(to, 'done', text.status.done)
       logLine({ tone: 'ok', text: `${text.terminal.kept} ${to.role.name} · ${flow.title}` })
     } else {
-      const next: HomeRoleStatus = flow.toStatus ?? 'busy'
+      const next: ResolvedRoleStatus = flow.toStatus ?? 'busy'
       setSceneNodeStatus(to, next, text.status[next])
       logLine({ tone: 'ok', text: `${text.terminal.recv} ${to.role.name}` })
     }
@@ -464,7 +464,7 @@ export function mountHomeScene(
   void (async () => {
     let index = 0
     while (!destroyed && screen.flows.length > 0) {
-      await animateFlow(screen.flows[index % screen.flows.length] as HomeFlow)
+      await animateFlow(screen.flows[index % screen.flows.length] as ResolvedHomeFlow)
       index += 1
       await sleep(400 + random() * 480)
     }

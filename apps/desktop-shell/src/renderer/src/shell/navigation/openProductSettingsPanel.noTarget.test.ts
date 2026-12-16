@@ -15,7 +15,9 @@ vi.mock('@products/generated/shellRegistry', () => ({
   productMenuEntries: [],
   productSettingsEntries: [],
   // 本文件不读抽屉声明；保留完整导出的形状，免得模块以后新增消费者时这条 mock 先炸。
-  productSettingsDrawers: []
+  productSettingsDrawers: [],
+  // 首页内容容器读它；没有贡献就是 null（形状要跟真模块对齐，缺一个键整个壳挂载就炸）。
+  productHomeContent: null,
 }))
 
 const { findProductSettingsPanelByIntent, openProductSettingsPanelByIntent } = await import('./openProductSettingsPanel')

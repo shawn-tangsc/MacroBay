@@ -15,7 +15,7 @@ export type HomeLayoutMode = 'portrait' | 'landscape'
 export type HomeNodeLike = {
   /** 槽位下标（= 快照里的顺序）。 */
   slot: number
-  kind: 'chief' | 'master' | 'member'
+  kind: 'lead' | 'external' | 'member'
   x: number
   y: number
   bx?: number

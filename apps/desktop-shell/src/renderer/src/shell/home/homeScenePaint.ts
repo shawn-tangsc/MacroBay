@@ -172,9 +172,9 @@ export function paintScene(ctx: CanvasRenderingContext2D, graph: SceneGraph, sec
       x = (satellite.fx ?? 0) * width + Math.sin(seconds * 0.3 + satellite.phase) * 18
       y = (satellite.fy ?? 0) * height + Math.cos(seconds * 0.25 + satellite.phase) * 14
     } else {
-      const hub = satellite.hub === 'chief' ? graph.chief : satellite.hub === 'master' ? graph.master : null
+      const hub = satellite.hub === 'lead' ? graph.chief : satellite.hub === 'external' ? graph.master : null
       if (hub === null) continue
-      const angle = satellite.angle + seconds * (satellite.hub === 'chief' ? 0.25 : 0.15) + Math.sin(seconds + satellite.phase) * 0.04
+      const angle = satellite.angle + seconds * (satellite.hub === 'lead' ? 0.25 : 0.15) + Math.sin(seconds + satellite.phase) * 0.04
       x = hub.x + Math.cos(angle) * satellite.radius
       y = hub.y + Math.sin(angle) * satellite.radius
       ctx.beginPath()

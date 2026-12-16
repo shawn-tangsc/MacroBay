@@ -8,7 +8,7 @@ import type { AppLanguage } from '@platform/settings/schema/appSettings'
 
 import { platformText } from '../../i18n/platformText'
 import type { HomeSceneText } from './homeScene'
-import type { HomeScreenSnapshot } from './homeScreen'
+import type { ResolvedHomeScreen } from './homeScreenText'
 
 /** 把 `{name}` 占位的模板填成一句话；缺参数时保留占位（宁可见到花括号，也不静默丢字段）。 */
 export function fillTemplate(template: string, params: Readonly<Record<string, string | number>>): string {
@@ -33,7 +33,7 @@ export function createHomeClock(language: AppLanguage, timeZone: string | undefi
 
 export function createHomeSceneText(
   language: AppLanguage,
-  screen: HomeScreenSnapshot,
+  screen: ResolvedHomeScreen,
   timeZone: string | undefined
 ): HomeSceneText {
   const text = platformText[language].home
