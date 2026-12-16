@@ -213,7 +213,6 @@ const webSearchCredentialStore = createWebSearchCredentialStore(
     core: platformCore
   })
   const {
-    legacyAgentStorage,
     agentDatabase,
     channelInboundRepository,
     channelDeliveryRepository,

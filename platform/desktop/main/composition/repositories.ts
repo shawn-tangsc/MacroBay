@@ -18,9 +18,7 @@ import { createSlackChannelSmoke } from '../../../channels/slack/slackChannelSmo
 import { createTelegramChannelSmoke } from '../../../channels/telegram/telegramChannelSmoke'
 import { describeActiveProxy, resolveActiveProxy } from '../../../network/activeProxyState'
 import { getPlatformFetch } from '../../../network/platformFetch'
-import { createAgentPlatformRepositories } from '../../../ai/agent-platform/repositories/createAgentPlatformRepositories'
 import { createAgentSqliteStoreWithOptions } from '../../../ai/agent-platform/store/agentSqliteStore'
-import { processBootId } from '../processBootId'
 import { createDefaultAgentPersistentState } from '../../../ai/agent-platform/store/agentPersistentStore'
 import { testModelProviderConnection } from '../../../ai/providers/providerConnection'
 import { createInUseModelPatrolRuntime } from '../../../ai/providers/inUseModelPatrolRuntime'
@@ -45,7 +43,6 @@ const legacyAgentStorage = createJsonFileStorage<AgentStoreState>(
 const agentDatabase = createPlatformDatabase(join(userDataPath, 'platform', 'agents.sqlite'))
 // 这个库全仓只打开这一次；`ask_bot` 记账要用它（迁移 0056 的 ai_token_usage）。
 setAskBotUsageDatabase(agentDatabase)
-const agentRepositories = createAgentPlatformRepositories(agentDatabase, { bootId: processBootId })
 /**
  * 日报海报的暂存区（`userData/channel-outbox/`）：与生成图**分目录**——来源不同，不能靠目录混用。
  * 这里建一次并登记到进程内单例，产品侧的 `publishToPhone` 取同一个实例（两处各建就会有两套记录）。
@@ -182,9 +179,7 @@ const inUseModelPatrol = createInUseModelPatrolRuntime({
     }
 })
   return {
-    legacyAgentStorage,
     agentDatabase,
-    agentRepositories,
     channelPosterOutbox,
     channelInboundRepository,
     channelDeliveryRepository,
