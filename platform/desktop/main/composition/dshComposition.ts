@@ -14,7 +14,7 @@ import { ensureAgentPresets } from '@platform/ai/agent/frameworks/dsh/dshPresets
 import { startHostAfterPresetSync } from './dshStartupStart'
 import type { PresetWriteResult } from '@platform/ai/agent/frameworks/dsh/dshPresets'
 import { resolveDshConfig } from '@platform/ai/agent/frameworks/dsh/dshConfig'
-import { getPlatformLog } from './platformCore'
+import { getPlatformLog, openExternalFromAgentWindow } from './platformCore'
 import { productSkillsRootOf } from '@platform/ai/agent/frameworks/dsh/dshProductSkills'
 import { getPlatformFetch } from '../../../network/platformFetch'
 import { dshProcessAccess } from '@platform/ai/agent/frameworks/dsh/dshProcessAccess'
@@ -320,7 +320,7 @@ export function createDshComposition(input: {
   const dshLog = (event: string, fields?: Record<string, unknown>): void =>
     getPlatformLog().log('info', `dsh.${event}`, { ...(fields ?? {}) })
   const agentWindowController = createAgentWindowController({
-    createWindow: (options) => createAgentWindow(options) as unknown as AgentWindowLike,
+    createWindow: (options) => createAgentWindow({ ...options, openExternal: openExternalFromAgentWindow }) as unknown as AgentWindowLike,
     getTitle: () => CHIEF_NAME, getPartition: () => DSH_PARTITION,
     getProcessState: () => process.state() as AgentWindowProcessState,
     startProcess: async () => await process.start() as AgentWindowProcessState,

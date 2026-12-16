@@ -13,11 +13,17 @@ import { migrateLegacyDshUserData } from './dshUserDataMigration'
 import { startMainEventLoopProbe } from '../mainEventLoopLag'
 
 let platformLogRef: AppLog | null = null
+let openExternalRef: { open: (url: string, source?: string) => Promise<void> } | null = null
 
 /** 取平台日志（由 createPlatformCore 装配时登记）：旁路等切片留具名日志，不各自再开写入器。 */
 export function getPlatformLog(): AppLog {
   if (platformLogRef === null) throw new Error('platform-log-unavailable')
   return platformLogRef
+}
+
+/** Agent 独立窗口的外链出口：与主窗同一个带闸门的实例（由 createPlatformCore 装配时登记）。 */
+export function openExternalFromAgentWindow(url: string): void {
+  void openExternalRef?.open(url, 'agent-window')
 }
 import { registerBootMarkSink } from '../../window/bootMarks'
 import { markRendererFirstFrame, isRendererFirstFrameMessage } from '../../window/rendererFirstFrame'
@@ -146,6 +152,7 @@ const openExternal = createGuardedOpenExternal({
   log: appLog.log,
   open: (url) => shell.openExternal(url)
 })
+openExternalRef = openExternal
 
 /**
  * 派活结果兜底（2026-12-10，开关 `MACROBAY_WORK_RESULT_FALLBACK`，**默认 on**，写 `off` 才关）：

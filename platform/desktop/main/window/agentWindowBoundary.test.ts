@@ -24,8 +24,7 @@ describe('独立 Agent 窗口的边界守卫', () => {
     expect(source).toContain('sandbox: true')
     expect(source).toContain('nodeIntegration: false')
     expect(source).toContain('contextIsolation: true')
-    expect(source).toContain("setWindowOpenHandler(() => ({ action: 'deny' }))")
-    expect(source).toContain("webContents.on('will-navigate'")
+    expect(source).toContain('wireAgentWindowNavigation(window.webContents')
     expect(source).not.toContain('persist:')
   })
 

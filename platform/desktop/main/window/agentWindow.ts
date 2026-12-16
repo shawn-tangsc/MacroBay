@@ -7,13 +7,47 @@ export type AgentWindowCreateInput = Readonly<{
   partition: string
   /** 导航白名单：只放行当前 DSH 回环同源（端口由输入决定）。 */
   isAllowedUrl: (url: string) => boolean
+  /** 外链出口（只对 http(s) 生效）：缺省时外链只被拦下，不打开任何东西。 */
+  openExternal?: (url: string) => void
 }>
+
+export type AgentWindowNavigationContents = Readonly<{
+  setWindowOpenHandler: (handler: (details: { url: string }) => { action: 'deny' }) => void
+  on: (event: 'will-navigate', listener: (event: { preventDefault: () => void }, url: string) => void) => unknown
+}>
+
+/**
+ * 独立窗口的导航与外链策略（从浏览器里拆出来，用例能无 Electron 跑）：
+ * - `window.open` 一律 deny，指向非白名单的 http(s) 交给外链出口（系统浏览器），不新开窗；
+ * - `will-navigate` 只放行回环同源，其余 preventDefault 并同样交给外链出口；
+ * - 非 http(s)（file:/javascript: 等）一律只拦不打开。
+ */
+export function wireAgentWindowNavigation(
+  contents: AgentWindowNavigationContents,
+  input: Readonly<{ isAllowedUrl: (url: string) => boolean; openExternal?: (url: string) => void }>
+): void {
+  const openExternal = (url: string): void => {
+    if (input.openExternal === undefined) return
+    if (!/^https?:\/\//i.test(url)) return
+    input.openExternal(url)
+  }
+  contents.setWindowOpenHandler((details) => {
+    if (!input.isAllowedUrl(details.url)) openExternal(details.url)
+    return { action: 'deny' }
+  })
+  contents.on('will-navigate', (event, url) => {
+    if (input.isAllowedUrl(url)) return
+    event.preventDefault()
+    openExternal(url)
+  })
+}
 
 /**
  * Agent 独立窗口的**唯一构造点**（方案 §3.1 安全四条）。
  *
  * - 不给 preload、不开 Node、sandbox + contextIsolation；
- * - 外链 window.open 一律拒；will-navigate 只放行回环同源，其余一律 preventDefault；
+ * - 外链 window.open 一律拒、will-navigate 只放行回环同源；被拦的 http(s) 改交系统浏览器，
+ *   不新开窗、也不让窗口跳走（`wireAgentWindowNavigation`）；
  * - 展示时机由控制器掌握（show:false，ready-to-show 后再 show，避免白闪）。
  * 全仓只准这里 new BrowserWindow 承载 agent 框架界面（独立窗口批的守卫会扫）。
  */
@@ -40,9 +74,9 @@ export function createAgentWindow(input: AgentWindowCreateInput): BrowserWindow 
   })
   try {
     window.setMenuBarVisibility(false)
-    window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
-    window.webContents.on('will-navigate', (event, url) => {
-      if (!input.isAllowedUrl(url)) event.preventDefault()
+    wireAgentWindowNavigation(window.webContents as unknown as AgentWindowNavigationContents, {
+      isAllowedUrl: input.isAllowedUrl,
+      ...(input.openExternal === undefined ? {} : { openExternal: input.openExternal })
     })
   } catch (error) {
     if (!window.isDestroyed()) window.destroy()
