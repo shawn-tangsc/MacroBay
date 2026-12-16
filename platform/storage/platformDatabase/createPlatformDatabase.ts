@@ -11,14 +11,14 @@ import { aiTokenUsageMigrations } from './migrations/aiTokenUsage'
 
 import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 
-import { applyMigrations, runInTransaction } from './agentPlatformMigrationRunner'
+import { applyMigrations, runInTransaction } from './platformMigrationRunner'
 
-export type AgentPlatformMigration = {
+export type PlatformMigration = {
   id: string
   up: string | ((connection: DatabaseSync) => void)
 }
 
-export const migrations: AgentPlatformMigration[] = [
+export const migrations: PlatformMigration[] = [
   {
     id: '0001_agent_platform_core',
     up: `
@@ -1570,12 +1570,12 @@ export const migrations: AgentPlatformMigration[] = [
   ...aiTokenUsageMigrations
 ]
 
-export type AgentPlatformDatabase = {
+export type PlatformDatabase = {
   connection: DatabaseSync
   transact: <T>(callback: () => T) => T
 }
 
-export function createAgentPlatformDatabase(path: string): AgentPlatformDatabase {
+export function createPlatformDatabase(path: string): PlatformDatabase {
   const connection = openSqliteDatabase(path)
   let transactionDepth = 0
   connection.exec('pragma foreign_keys = on;')

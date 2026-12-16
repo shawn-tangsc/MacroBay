@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { createAgentPlatformDatabase } from '../ai/agent-platform/db/createAgentPlatformDatabase'
+import { createPlatformDatabase } from '../storage/platformDatabase/createPlatformDatabase'
 import { ChannelDeliveryMaintenance } from './ChannelDeliveryMaintenance'
 import { ChannelDeliveryRepository } from './ChannelDeliveryRepository'
 
 describe('ChannelDeliveryMaintenance', () => {
   it('runs one bounded SQLite cleanup slice and deletes an attempt past the retention window', () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     database.connection.exec(`
       insert into channel_delivery_attempts (id, channel_id, agent_id, conversation_id, source_type, source_hash, idempotency_key, status, created_at, updated_at, completed_at)
       values ('old', 'channel-a', 'agent-a', 'conversation-a', 'task-result', 'hash', 'opaque', 'delivered', '2026-01-01', '2026-01-01', '2026-01-01');

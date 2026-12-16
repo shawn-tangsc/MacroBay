@@ -5,7 +5,7 @@ import type { McpRuntimeStatus, McpServerEntity } from '../schemas/mcpServerSche
 import type { AgentSessionMessageEntity } from '../schemas/sessionSchemas'
 import type { InstalledSkill } from '../schemas/skillSchemas'
 import type { ScheduledTaskEntity, TaskRunLogEntity } from '../schemas/taskSchemas'
-import type { AgentPlatformDatabase } from '../db/createAgentPlatformDatabase'
+import type { PlatformDatabase } from '../../../storage/platformDatabase/createPlatformDatabase'
 import { createAgentPlatformRepositories } from '../repositories/createAgentPlatformRepositories'
 import type { TaskMutationAuditEntity } from '../runtime/tasks/taskAutomationContracts'
 import type { McpToolsByServerId } from '../tools/agentToolCatalog'
@@ -29,12 +29,12 @@ type ActiveSelection = {
   activeSessionId: string | null
 }
 
-export function createAgentSqliteStore(database: AgentPlatformDatabase, seed: AgentStoreSeed = {}): AgentPersistentStore {
+export function createAgentSqliteStore(database: PlatformDatabase, seed: AgentStoreSeed = {}): AgentPersistentStore {
   return createAgentSqliteStoreWithOptions(database, seed, {})
 }
 
 export function createAgentSqliteStoreWithOptions(
-  database: AgentPlatformDatabase,
+  database: PlatformDatabase,
   seed: AgentStoreSeed = {},
   options: {
     legacyStateLoader?: () => Promise<unknown>
@@ -313,7 +313,7 @@ export function createAgentSqliteStoreWithOptions(
 }
 
 function migrateLegacyTaskChannelState(
-  database: AgentPlatformDatabase,
+  database: PlatformDatabase,
   repositories: ReturnType<typeof createAgentPlatformRepositories>
 ): void {
   const legacyTasks = repositories.stateEntries.get<ScheduledTaskEntity[]>('tasks')
@@ -624,7 +624,7 @@ function hasAnyPersistedData(state: AgentStoreState): boolean {
   )
 }
 
-function hasPersistedStorage(database: AgentPlatformDatabase): boolean {
+function hasPersistedStorage(database: PlatformDatabase): boolean {
   for (const table of ['agent_entities', 'agent_sessions', 'agent_workspaces', 'agent_channels']) {
     if (database.connection.prepare(`select 1 from ${table} limit 1`).get()) return true
   }
@@ -632,7 +632,7 @@ function hasPersistedStorage(database: AgentPlatformDatabase): boolean {
   return Boolean(database.connection.prepare("select 1 from agent_platform_state_entries where key <> 'agent_session_event_ledger' limit 1").get())
 }
 
-function hasPendingChannelFallbackScrub(database: AgentPlatformDatabase): boolean {
+function hasPendingChannelFallbackScrub(database: PlatformDatabase): boolean {
   const row = database.connection.prepare(
     "select value_json from agent_platform_state_entries where key = 'channel-fallback-scrub'"
   ).get() as { value_json?: string } | undefined

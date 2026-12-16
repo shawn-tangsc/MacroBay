@@ -5,7 +5,7 @@ import { DatabaseSync } from 'node:sqlite'
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { createAgentPlatformDatabase, type AgentPlatformDatabase } from '../ai/agent-platform/db/createAgentPlatformDatabase'
+import { createPlatformDatabase, type PlatformDatabase } from '../storage/platformDatabase/createPlatformDatabase'
 import type { ChannelPayloadCipher } from '../secrets/channels/channelCredentialContracts'
 import { createAgentSqliteStore } from '../ai/agent-platform/store/agentSqliteStore'
 import type { ChannelContentGuard, ChannelInboundFacts } from './ChannelInboundContracts'
@@ -567,14 +567,14 @@ describe('ChannelInboundService', () => {
     const directory = await mkdtemp(join(tmpdir(), 'channel-inbound-'))
     directories.push(directory)
     const path = join(directory, 'agent.sqlite')
-    const first = createHarness(createAgentPlatformDatabase(path))
+    const first = createHarness(createPlatformDatabase(path))
     await allow(first.service, 'channel-a', 'user-a')
     const result = await receive(first.service, 'channel-a')
     const dispatch = result.dispatchId!
     first.database.connection.prepare("update channel_inbound_work_items set lease_expires_at = '2000-01-01T00:00:00.000Z'").run()
     first.database.connection.close()
 
-    const reopened = createHarness(createAgentPlatformDatabase(path), false)
+    const reopened = createHarness(createPlatformDatabase(path), false)
     expect(reopened.repository.start('channel-a')).toBe(2)
     const reclaimed = reopened.repository.reclaimExpired(new Date('2026-07-18T00:00:00.000Z'))
     expect(reclaimed).toEqual([expect.objectContaining({ dispatchId: dispatch, generation: 2, leaseToken: expect.any(String) })])
@@ -592,7 +592,7 @@ describe('ChannelInboundService', () => {
     const directory = await mkdtemp(join(tmpdir(), 'channel-inbound-fence-'))
     directories.push(directory)
     const path = join(directory, 'agent.sqlite')
-    const first = createHarness(createAgentPlatformDatabase(path))
+    const first = createHarness(createPlatformDatabase(path))
     await allow(first.service, 'channel-a', 'user-a')
     await receive(first.service, 'channel-a', { providerEventKey: 'recovery-fence' })
     first.database.connection.prepare("update channel_inbound_work_items set lease_expires_at = '2000-01-01T00:00:00.000Z'").run()
@@ -602,7 +602,7 @@ describe('ChannelInboundService', () => {
     expect(claim).toEqual(expect.objectContaining({ generation: 1, leaseToken: expect.any(String) }))
     expect(JSON.stringify(claim)).not.toContain('ciphertext')
 
-    const second = createAgentPlatformDatabase(path)
+    const second = createPlatformDatabase(path)
     new ChannelInboundRepository(second).fence('channel-a', 'inactive')
     second.connection.close()
 
@@ -677,7 +677,7 @@ describe('ChannelInboundService', () => {
     const directory = await mkdtemp(join(tmpdir(), 'channel-inbound-admission-restart-'))
     directories.push(directory)
     const path = join(directory, 'agent.sqlite')
-    const first = createHarness(createAgentPlatformDatabase(path))
+    const first = createHarness(createPlatformDatabase(path))
     await allow(first.service, 'channel-a', 'user-a')
     const received = await receive(first.service, 'channel-a', { providerEventKey: 'admitted-restart' })
     first.database.connection.prepare("update channel_inbound_work_items set lease_expires_at = '2000-01-01T00:00:00.000Z'").run()
@@ -688,7 +688,7 @@ describe('ChannelInboundService', () => {
     )
     first.database.connection.close()
 
-    const reopened = createHarness(createAgentPlatformDatabase(path), false)
+    const reopened = createHarness(createPlatformDatabase(path), false)
     expect(reopened.repository.start('channel-a')).toBe(2)
     const [recoveredClaim] = reopened.repository.reclaimExpired(new Date('2026-07-18T00:00:02.000Z'))
     if (!recoveredClaim) throw new Error('Expected admitted work to be recoverable.')
@@ -704,7 +704,7 @@ describe('ChannelInboundService', () => {
     const directory = await mkdtemp(join(tmpdir(), 'channel-inbound-generation-adoption-'))
     directories.push(directory)
     const path = join(directory, 'agent.sqlite')
-    const first = createHarness(createAgentPlatformDatabase(path))
+    const first = createHarness(createPlatformDatabase(path))
     await allow(first.service, 'channel-a', 'user-a')
     const received = await receive(first.service, 'channel-a', { providerEventKey: 'generation-adoption' })
     first.database.connection.prepare("update channel_inbound_work_items set lease_expires_at = '2000-01-01T00:00:00.000Z'").run()
@@ -712,7 +712,7 @@ describe('ChannelInboundService', () => {
     if (!generationOneClaim) throw new Error('Expected generation one claim.')
     first.database.connection.close()
 
-    const restarted = createHarness(createAgentPlatformDatabase(path), false)
+    const restarted = createHarness(createPlatformDatabase(path), false)
     expect(restarted.repository.start('channel-a')).toBe(2)
     const [generationTwoClaim] = restarted.repository.reclaimExpired(new Date('2026-07-18T00:00:02.000Z'))
     if (!generationTwoClaim) throw new Error('Expected adopted generation two claim.')
@@ -760,7 +760,7 @@ describe('ChannelInboundService', () => {
   })
 
   it('does not reclaim a candidate fenced after selection but before its lease CAS', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     seedRuntimeReadyChannel(database, 'channel-a')
     const repository = new ChannelInboundRepository(database, { beforeReclaimLease: () => repository.fence('channel-a') })
     repository.start('channel-a')
@@ -900,7 +900,7 @@ describe('ChannelInboundService', () => {
     const directory = await mkdtemp(join(tmpdir(), 'channel-inbound-busy-'))
     directories.push(directory)
     const path = join(directory, 'agent.sqlite')
-    const harness = createHarness(createAgentPlatformDatabase(path))
+    const harness = createHarness(createPlatformDatabase(path))
     await allow(harness.service, 'channel-a', 'user-a')
     const lock = new DatabaseSync(path)
     lock.exec('begin exclusive')
@@ -1046,11 +1046,11 @@ describe('inbound content guard wiring', () => {
 })
 
 function createHarness(
-  database = createAgentPlatformDatabase(':memory:'),
+  database = createPlatformDatabase(':memory:'),
   seed = true,
   contentGuard: ChannelContentGuard = passthroughGuard
 ): {
-  database: AgentPlatformDatabase; repository: ChannelInboundRepository; service: ChannelInboundService
+  database: PlatformDatabase; repository: ChannelInboundRepository; service: ChannelInboundService
   cipher: ChannelPayloadCipher & { encrypt: ReturnType<typeof vi.fn> }
   /** 「打开会话」选中了哪一条：会话 id 只在主进程里出现，用例在这里核对。 */
   selectedSessionIds: string[]
@@ -1096,7 +1096,7 @@ function createCipher(): ChannelPayloadCipher & { encrypt: ReturnType<typeof vi.
   }
 }
 
-function seedRuntimeReadyChannel(database: AgentPlatformDatabase, id: string): void {
+function seedRuntimeReadyChannel(database: PlatformDatabase, id: string): void {
   database.connection.prepare(
     `insert or ignore into agent_entities(id,type, name, mcps_json, disabled_tools_json, order_key, created_at, updated_at
     ) values ('agent-1', 'general', 'Agent', '[]', '[]', '0', '2026-07-18T00:00:00.000Z', '2026-07-18T00:00:00.000Z')`
@@ -1108,7 +1108,7 @@ function seedRuntimeReadyChannel(database: AgentPlatformDatabase, id: string): v
   seedChannelAdapterSupport(database, ['telegram'])
 }
 
-function seedActiveWork(database: AgentPlatformDatabase, count: number): void {
+function seedActiveWork(database: PlatformDatabase, count: number): void {
   database.connection.exec(`
     with digits(d) as (values (0),(1),(2),(3),(4),(5),(6),(7),(8),(9)),
     n(x) as (select a.d + b.d * 10 + c.d * 100 + d.d * 1000 + e.d * 10000 + 1 from digits a cross join digits b cross join digits c cross join digits d cross join digits e)

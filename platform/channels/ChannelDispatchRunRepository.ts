@@ -1,4 +1,4 @@
-import type { AgentPlatformDatabase } from '../ai/agent-platform/db/createAgentPlatformDatabase'
+import type { PlatformDatabase } from '../storage/platformDatabase/createPlatformDatabase'
 
 export type ChannelDispatchRunStatus = 'started' | 'completed' | 'failed' | 'interrupted'
 
@@ -28,7 +28,7 @@ export type ChannelDispatchResult = {
  * Agent again for a started dispatch.
  */
 export class ChannelDispatchRunRepository {
-  constructor(private readonly database: AgentPlatformDatabase) {}
+  constructor(private readonly database: PlatformDatabase) {}
 
   start(input: {
     dispatchId: string

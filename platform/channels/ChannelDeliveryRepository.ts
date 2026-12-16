@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
 
-import type { AgentPlatformDatabase } from '../ai/agent-platform/db/createAgentPlatformDatabase'
+import type { PlatformDatabase } from '../storage/platformDatabase/createPlatformDatabase'
 import { supportedChannelSql } from './ChannelManagementPredicates'
 import type { ChannelDeliveryAttemptView, ChannelDeliverySource, ChannelDeliverySkipReason, ChannelDeliveryStatus, ChannelDeliveryAuditView } from './ChannelDeliveryContracts'
 import type { ChannelExecutionClaim } from './ChannelInboundContracts'
@@ -32,7 +32,7 @@ export type ChannelDeliverySendOwner = {
 }
 
 export class ChannelDeliveryRepository {
-  constructor(private readonly database: AgentPlatformDatabase) {}
+  constructor(private readonly database: PlatformDatabase) {}
 
   /**
    * 幂等的记忆就是投递记录本身，保留 30 天；超过 30 天同一条消息可能重发一次。

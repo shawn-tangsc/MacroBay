@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
-import type { AgentPlatformDatabase } from '../ai/agent-platform/db/createAgentPlatformDatabase'
+import type { PlatformDatabase } from '../storage/platformDatabase/createPlatformDatabase'
 
 /**
  * 入站消息到达时，把「跟我说话的那个对话」自动记成投递目标。
@@ -15,7 +15,7 @@ import type { AgentPlatformDatabase } from '../ai/agent-platform/db/createAgentP
  *   否则读者会看到一条目标凭空出现，查不出是谁加的。
  */
 export function autoBindDeliveryTarget(
-  database: AgentPlatformDatabase,
+  database: PlatformDatabase,
   input: { channelId: string; conversationId: string; now?: Date }
 ): boolean {
   const now = (input.now ?? new Date()).toISOString()

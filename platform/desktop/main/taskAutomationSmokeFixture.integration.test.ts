@@ -5,12 +5,12 @@ import { AgentTaskExecutionCoordinator } from '../../ai/agent-platform/runtime/t
 import { TaskManagementToolRuntimeService } from '../../ai/agent-platform/runtime/tasks/TaskManagementToolRuntimeService'
 import { createAgentPlatformServices } from '../../ai/agent-platform/services'
 import { createAgentSqliteStore } from '../../ai/agent-platform/store/agentSqliteStore'
-import { createAgentPlatformDatabase } from '../../ai/agent-platform/db/createAgentPlatformDatabase'
+import { createPlatformDatabase } from '../../storage/platformDatabase/createPlatformDatabase'
 import { TASK_AUTOMATION_SMOKE_AGENT_ID, TASK_AUTOMATION_SMOKE_CREATE_PROMPT, createTaskAutomationSmokeDriver, createTaskAutomationSmokeSeed } from './taskAutomationSmokeFixture'
 
 describe('task automation smoke fixture integration', () => {
   it('keeps task execution intact when the task has no channel delivery target', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     const store = createAgentSqliteStore(database, createTaskAutomationSmokeSeed('2026-07-17T00:00:00.000Z'))
     const services = createAgentPlatformServices(store)
     let coordinator: AgentTaskExecutionCoordinator

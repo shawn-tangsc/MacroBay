@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { createAgentPlatformDatabase } from '../ai/agent-platform/db/createAgentPlatformDatabase'
+import { createPlatformDatabase } from '../storage/platformDatabase/createPlatformDatabase'
 import { ChannelInboundRepository } from './ChannelInboundRepository'
 import { TelegramDeliveryTransport } from './telegram/TelegramDeliveryTransport'
 import { TelegramOffsetRepository } from './telegram/TelegramOffsetRepository'
@@ -30,7 +30,7 @@ const CHANNEL_ID = 'e3087f1f-1122-4b46-95f9-cc77129c1fc5'
 const AGENT_ID = 'daily-brief-editor'
 
 function harness(options: { smokeOk?: boolean; smokeMissing?: boolean } = {}) {
-  const database = createAgentPlatformDatabase(':memory:')
+  const database = createPlatformDatabase(':memory:')
   // 七项真机证据一项都没有：适配器保持 blocked，只有进程内的自检放行能让它开起来。
   seedChannelAdapterSupport(database, [])
   database.connection.exec(`insert into agent_entities(id,type,name,mcps_json,disabled_tools_json,order_key,created_at,updated_at)
@@ -143,7 +143,7 @@ describe('enabling a channel that has no seven-item evidence', () => {
   it('starts the real Telegram runtime on the user-shaped row (configured / disabled / epoch 13, no evidence)', async () => {
     // 用户的真实状态：凭据可用、频道停用、没有七项证据；点一次开关必须真的起来，
     // 而不是在「当前代际是否活跃」那一步被判否（那里曾经也被算死在模块加载时）。
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     seedChannelAdapterSupport(database, [])
     database.connection.exec(`insert into agent_entities(id,type,name,mcps_json,disabled_tools_json,order_key,created_at,updated_at)
       values('${AGENT_ID}','custom','每日简报编辑','[]','[]','a','2026-11-04','2026-11-04')`)
@@ -210,7 +210,7 @@ describe('enabling a channel that has no seven-item evidence', () => {
 
   it('carries the runtime failure reason to the interface instead of a generic sentence', async () => {
     // 服务层的契约：运行时给什么原因，界面就拿到什么原因（以前这里被硬编码成「网络连不通」）。
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     seedChannelAdapterSupport(database, [])
     database.connection.exec(`insert into agent_entities(id,type,name,mcps_json,disabled_tools_json,order_key,created_at,updated_at)
       values('${AGENT_ID}','custom','每日简报编辑','[]','[]','a','2026-11-04','2026-11-04')`)

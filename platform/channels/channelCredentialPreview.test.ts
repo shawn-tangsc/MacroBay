@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { createAgentPlatformDatabase } from '../ai/agent-platform/db/createAgentPlatformDatabase'
+import { createPlatformDatabase } from '../storage/platformDatabase/createPlatformDatabase'
 import { ChannelManagementRepository } from './ChannelManagementRepository'
 import { ChannelManagementService } from './ChannelManagementService'
 import { ChannelAdapterAcceptanceRegistry } from './ChannelAdapterAcceptanceRegistry'
@@ -23,7 +23,7 @@ describe('credential head/tail mask', () => {
   })
 
   it('does not put the full token or its interior into the JSON the renderer receives', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     database.connection.exec(`insert into agent_entities(id,type,name,mcps_json,disabled_tools_json,order_key,created_at,updated_at)
       values('agent-a','custom','Agent','[]','[]','a','2026-11-04','2026-11-04')`)
     const repository = new ChannelManagementRepository(database)
@@ -50,7 +50,7 @@ describe('credential head/tail mask', () => {
   })
 
   it('falls back to the fixed mask for a short stored token', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     database.connection.exec(`insert into agent_entities(id,type,name,mcps_json,disabled_tools_json,order_key,created_at,updated_at)
       values('agent-a','custom','Agent','[]','[]','a','2026-11-04','2026-11-04')`)
     const repository = new ChannelManagementRepository(database)

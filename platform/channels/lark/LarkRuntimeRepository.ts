@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
-import type { AgentPlatformDatabase } from '../../ai/agent-platform/db/createAgentPlatformDatabase'
+import type { PlatformDatabase } from '../../storage/platformDatabase/createPlatformDatabase'
 import { larkChannelSql, supportedChannelSql } from '../ChannelManagementPredicates'
 
 const LARK_CHANNEL_C_SQL = larkChannelSql('c')
@@ -10,7 +10,7 @@ const RUNTIME_CHANNEL_C_SQL = (): string => supportedChannelSql('c')
 
 /** Lark runtime persistence is code-only metadata; events and provider identifiers remain encrypted C03 payload. */
 export class LarkRuntimeRepository {
-  constructor(private readonly database: AgentPlatformDatabase) {}
+  constructor(private readonly database: PlatformDatabase) {}
 
   commitIfCurrent(channelId: string, generation: number, eventHash: string, now = new Date()): boolean {
     if (!eventHash || eventHash.length > 512) return false

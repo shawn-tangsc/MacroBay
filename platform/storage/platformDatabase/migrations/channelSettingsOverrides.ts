@@ -1,11 +1,11 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import type { AgentPlatformMigration } from '../createAgentPlatformDatabase'
+import type { PlatformMigration } from '../createPlatformDatabase'
 
 /**
  * 频道级三项覆盖（工作目录 / 允许的会话 ID / 权限模式）的两条迁移。
  *
- * 为什么独立成文件：`createAgentPlatformDatabase.ts` 命中「只减不增」的体积基线，
+ * 为什么独立成文件：`createPlatformDatabase.ts` 命中「只减不增」的体积基线，
  * 每加一条迁移都会把它顶出上限。迁移本身是声明式数据，搬出来不影响执行顺序——
  * 这里导出的数组由主文件追加在末尾，编号排序与原来一致。
  *
@@ -13,7 +13,7 @@ import type { AgentPlatformMigration } from '../createAgentPlatformDatabase'
  * 现在的列名 active_chat_ids_json。**0048 一个字都不改**：改历史迁移会让已经执行过它的库
  * 永远对不上，只能靠新迁移补齐。
  */
-export const channelSettingsOverrides: AgentPlatformMigration[] = [
+export const channelSettingsOverrides: PlatformMigration[] = [
   {
     id: '0048_channel_settings_overrides',
     up: `

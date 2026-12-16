@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { migrations } from './createAgentPlatformDatabase'
+import { migrations } from './createPlatformDatabase'
 
 /**
  * 迁移顺序的守卫：「id 唯一 + **新加的**迁移编号必须大于高水位（当前 53）」。

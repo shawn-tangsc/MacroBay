@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { ChannelCredentialArchiveReservedInspection, ChannelCredentialMigrationReservation, ChannelCredentialSafeView, ChannelCredentialVault, ChannelPayloadCipher } from '../secrets/channels/channelCredentialContracts'
-import { createAgentPlatformDatabase } from '../ai/agent-platform/db/createAgentPlatformDatabase'
+import { createPlatformDatabase } from '../storage/platformDatabase/createPlatformDatabase'
 import { ChannelAdapterAcceptanceRegistry } from './ChannelAdapterAcceptanceRegistry'
 import { seedChannelAdapterSupport } from './channelTestSupport'
 import { assertLarkSecret, assertSlackSecret } from './ChannelManagementContracts'
@@ -1045,7 +1045,7 @@ async function encryptHandoff(
 }
 
 function harness(options: { failDelete?: boolean; failArchiveDelete?: boolean; failPutReserved?: boolean; failRotate?: boolean; failDestroy?: boolean } = {}) {
-  const database = createAgentPlatformDatabase(':memory:')
+  const database = createPlatformDatabase(':memory:')
   seedChannelAdapterSupport(database, ['telegram'])
   database.connection.exec(`insert into agent_entities(id,type,name,mcps_json,disabled_tools_json,order_key,created_at,updated_at) values('agent-a','general','Agent','[]','[]','0','2026-01-01','2026-01-01')`)
   const vault = new FakeVault(options.failDelete ?? false, options.failArchiveDelete ?? false, options.failPutReserved ?? false, options.failRotate ?? false)
@@ -1170,7 +1170,7 @@ const c03Tables = [
   'channel_delivery_audits', 'channel_runtime_audits', 'channel_conversations', 'channel_runtime_generations'
 ]
 
-function seedC03Rows(database: ReturnType<typeof createAgentPlatformDatabase>, channelId: string): void {
+function seedC03Rows(database: ReturnType<typeof createPlatformDatabase>, channelId: string): void {
   database.connection.exec(`
     insert into agent_channel_task_subscriptions(channel_id,task_id) values('${channelId}','task-${channelId}');
     insert into channel_runtime_generations(channel_id,generation,lifecycle_state,updated_at) values('${channelId}',1,'inactive','2026-01-01');
@@ -1185,7 +1185,7 @@ function seedC03Rows(database: ReturnType<typeof createAgentPlatformDatabase>, c
   `)
 }
 
-function seedLegacyMigrationRows(database: ReturnType<typeof createAgentPlatformDatabase>, channelId: string): void {
+function seedLegacyMigrationRows(database: ReturnType<typeof createPlatformDatabase>, channelId: string): void {
   database.connection.exec(`
     insert into channel_credential_migrations(id,channel_id,purpose,source_fingerprint,fingerprint_key_id,credential_ref,migration_permit,state,attempt_count,created_at,updated_at)
       values('legacy-provider-${channelId}','${channelId}','provider-credential','provider-fingerprint','provider-key','channel-migration:${channelId}:provider-fingerprint','provider-permit','completed',0,'2026-01-01','2026-01-01');

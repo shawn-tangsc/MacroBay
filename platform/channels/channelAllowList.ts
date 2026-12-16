@@ -9,11 +9,11 @@
  * - 列表为空但有显式策略行 → **沿用旧判定**，老数据行为不变；
  * - 两者都没有 → **允许所有**（旧行为是默认拒绝，这次反转是有意的）。
  */
-import type { AgentPlatformDatabase } from '../ai/agent-platform/db/createAgentPlatformDatabase'
+import type { PlatformDatabase } from '../storage/platformDatabase/createPlatformDatabase'
 import type { ChannelConversationKind } from './channelContracts'
 
 /** 坏 JSON 或坏形状一律当空：方向是「放行」，不是把读者静默拦死。 */
-export function readChannelAllowList(database: AgentPlatformDatabase, channelId: string): string[] {
+export function readChannelAllowList(database: PlatformDatabase, channelId: string): string[] {
   const row = database.connection.prepare('select active_chat_ids_json from agent_channels where id = ?').get(channelId) as { active_chat_ids_json: string | null } | undefined
   if (!row || row.active_chat_ids_json === null) return []
   try {
@@ -24,12 +24,12 @@ export function readChannelAllowList(database: AgentPlatformDatabase, channelId:
   }
 }
 
-export function channelHasAnyAllowPolicy(database: AgentPlatformDatabase, channelId: string): boolean {
+export function channelHasAnyAllowPolicy(database: PlatformDatabase, channelId: string): boolean {
   return Boolean(database.connection.prepare('select 1 from channel_allow_policies where channel_id = ? limit 1').get(channelId))
 }
 
 export function isAllowedByPolicy(
-  database: AgentPlatformDatabase,
+  database: PlatformDatabase,
   channelId: string,
   userHash: string,
   conversationHash: string,

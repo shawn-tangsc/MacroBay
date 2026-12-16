@@ -4,8 +4,8 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { createAgentPlatformDatabase, type AgentPlatformDatabase } from '../db/createAgentPlatformDatabase'
-import { AGENT_SESSION_EVENTS_VERSION_KEY } from '../db/migrations/agentSessionEventLedger'
+import { createPlatformDatabase, type PlatformDatabase } from '../../../storage/platformDatabase/createPlatformDatabase'
+import { AGENT_SESSION_EVENTS_VERSION_KEY } from '../../../storage/platformDatabase/migrations/agentSessionEventLedger'
 import {
   AGENT_SESSION_EVENTS_SCHEMA_VERSION,
   AgentSessionEventRejectedError,
@@ -18,12 +18,12 @@ import {
 
 const NOW = '2026-12-02T10:00:00.000Z'
 
-function withDatabase(run: (context: { path: string; database: AgentPlatformDatabase }) => void): void {
+function withDatabase(run: (context: { path: string; database: PlatformDatabase }) => void): void {
   const dir = mkdtempSync(join(tmpdir(), 'agent-session-events-'))
   const path = join(dir, 'agents.sqlite')
-  let database: AgentPlatformDatabase | undefined
+  let database: PlatformDatabase | undefined
   try {
-    database = createAgentPlatformDatabase(path)
+    database = createPlatformDatabase(path)
     run({ path, database })
   } finally {
     // 用例里可能已经自己关过连接（模拟重启），关两次要当无事发生。
@@ -36,7 +36,7 @@ function withDatabase(run: (context: { path: string; database: AgentPlatformData
   }
 }
 
-function seedSession(database: AgentPlatformDatabase, sessionId = 'session-1'): void {
+function seedSession(database: PlatformDatabase, sessionId = 'session-1'): void {
   database.connection
     .prepare(
       `insert into agent_workspaces (id, name, path, type, order_key, created_at, updated_at)
@@ -77,7 +77,7 @@ describe('过程事件账本：写入 → 重启 → 读回', () => {
       ])
       database.connection.close()
 
-      const reopened = createAgentPlatformDatabase(path)
+      const reopened = createPlatformDatabase(path)
       try {
         const rows = listAgentSessionEventsByEpoch(reopened, {
           sessionId: 'session-1',
@@ -153,7 +153,7 @@ describe('过程事件账本：旧库升级', () => {
       database.connection.prepare('delete from agent_platform_state_entries where key = ?').run(AGENT_SESSION_EVENTS_VERSION_KEY)
       database.connection.close()
 
-      const upgraded = createAgentPlatformDatabase(path)
+      const upgraded = createPlatformDatabase(path)
       try {
         const tables = upgraded.connection
           .prepare("select name from sqlite_master where type = 'table' and name = 'agent_session_events'")

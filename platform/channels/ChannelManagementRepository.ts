@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
-import type { AgentPlatformDatabase } from '../ai/agent-platform/db/createAgentPlatformDatabase'
+import type { PlatformDatabase } from '../storage/platformDatabase/createPlatformDatabase'
 import type { AgentChannelType } from '../ai/agent-platform/schemas/channelSchemas'
 import type { AgentPermissionMode } from '../ai/agent-platform/schemas/agentSchemas'
 import type { ChannelWorkspaceOverride } from './ChannelManagementContracts'
@@ -74,7 +74,7 @@ export function hasValidDeleteKnownRefs(operation: Pick<ChannelManagementOperati
 export class ChannelManagementRepository {
   readonly query: ChannelManagementQueryRepository
 
-  constructor(private readonly database: AgentPlatformDatabase) {
+  constructor(private readonly database: PlatformDatabase) {
     this.query = new ChannelManagementQueryRepository(database)
   }
 

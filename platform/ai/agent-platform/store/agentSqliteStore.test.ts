@@ -10,7 +10,7 @@ import type { McpRuntimeStatus, McpServerEntity } from '../schemas/mcpServerSche
 import type { InstalledSkill } from '../schemas/skillSchemas'
 import type { ScheduledTaskEntity, TaskRunLogEntity } from '../schemas/taskSchemas'
 import type { McpToolsByServerId } from '../tools/agentToolCatalog'
-import { createAgentPlatformDatabase } from '../db/createAgentPlatformDatabase'
+import { createPlatformDatabase } from '../../../storage/platformDatabase/createPlatformDatabase'
 import { createAgentPlatformRepositories } from '../repositories/createAgentPlatformRepositories'
 import { createDefaultAgentPersistentState } from './agentPersistentStore'
 import { createAgentSqliteStore, createAgentSqliteStoreWithOptions } from './agentSqliteStore'
@@ -123,7 +123,7 @@ describe('agent sqlite store', () => {
       taskNameSnapshot: 'Occupied', startedAt: createdAt, durationMs: 0, status: 'running'
     }))
     try {
-      const database = createAgentPlatformDatabase(path)
+      const database = createPlatformDatabase(path)
       const store = createAgentSqliteStore(database, {
         ...seed(),
         agents: [
@@ -143,7 +143,7 @@ describe('agent sqlite store', () => {
       ])
       database.connection.close()
 
-      const reopened = createAgentPlatformDatabase(path)
+      const reopened = createPlatformDatabase(path)
       expect(createAgentPlatformRepositories(reopened).taskRunLogs.list(dueTask.id).logs).toEqual([
         expect.objectContaining({ scheduleId: dueTask.id, status: 'queued' })
       ])
@@ -162,7 +162,7 @@ describe('agent sqlite store', () => {
       enabled: true, status: 'active', revision: 1, createdAt: '2026-07-16T10:00:00.000Z', updatedAt: '2026-07-16T10:00:00.000Z'
     }
     try {
-      const database = createAgentPlatformDatabase(path)
+      const database = createPlatformDatabase(path)
       const store = createAgentSqliteStore(database, {
         ...seed(),
         agents: [{ ...seed().agents![0]!, configuration: { permission_mode: 'bypassPermissions' } }],
@@ -187,7 +187,7 @@ describe('agent sqlite store', () => {
       await services.tasks.patchRunLog('queued-run', { status: 'completed', resultPreview: 'Done' })
       database.connection.close()
 
-      const reopened = createAgentPlatformDatabase(path)
+      const reopened = createPlatformDatabase(path)
       const reopenedStore = createAgentSqliteStore(reopened, seed())
       const reopenedServices = createAgentPlatformServices(reopenedStore)
       await new AgentTaskExecutionCoordinator({ services: reopenedServices, dispatchQueuedRun: vi.fn() }).recoverAfterRestart()
@@ -207,7 +207,7 @@ describe('agent sqlite store', () => {
       enabled: true, status: 'active', revision: 1, createdAt: '2026-07-16T10:00:00.000Z', updatedAt: '2026-07-16T10:00:00.000Z'
     }
     try {
-      const database = createAgentPlatformDatabase(path)
+      const database = createPlatformDatabase(path)
       const store = createAgentSqliteStore(database, {
         ...seed(),
         agents: [{ ...seed().agents![0]!, configuration: { permission_mode: 'bypassPermissions' } }],
@@ -245,7 +245,7 @@ describe('agent sqlite store', () => {
       })
       database.connection.close()
 
-      const reopened = createAgentPlatformDatabase(path)
+      const reopened = createPlatformDatabase(path)
       expect(createAgentPlatformRepositories(reopened).taskRunLogs.get('race-queued-run')).toMatchObject({
         status: 'cancelled', terminalReason: 'policy-blocked'
       })
@@ -264,7 +264,7 @@ describe('agent sqlite store', () => {
       enabled: false, status: 'paused', revision: 1, createdAt: '2026-07-16T10:00:00.000Z', updatedAt: '2026-07-16T10:00:00.000Z'
     }
     try {
-      const database = createAgentPlatformDatabase(path)
+      const database = createPlatformDatabase(path)
       const store = createAgentSqliteStore(database, {
         ...seed(),
         agents: [{ ...seed().agents![0]!, configuration: { permission_mode: 'bypassPermissions' } }],
@@ -303,7 +303,7 @@ describe('agent sqlite store', () => {
       })
       database.connection.close()
 
-      const reopened = createAgentPlatformDatabase(path)
+      const reopened = createPlatformDatabase(path)
       expect(createAgentPlatformRepositories(reopened).taskRunLogs.get('resume-queued-run')).toMatchObject({ status: 'running' })
       reopened.connection.close()
     } finally {
@@ -315,7 +315,7 @@ describe('agent sqlite store', () => {
     const directory = mkdtempSync(join(tmpdir(), 'agent-task-restart-recovery-'))
     const path = join(directory, 'agents.sqlite')
     try {
-      const database = createAgentPlatformDatabase(path)
+      const database = createPlatformDatabase(path)
       const store = createAgentSqliteStore(database, seed())
       await store.update((state) => ({
         ...state,
@@ -340,7 +340,7 @@ describe('agent sqlite store', () => {
       await coordinator.recoverAfterRestart()
       database.connection.close()
 
-      const reopened = createAgentPlatformDatabase(path)
+      const reopened = createPlatformDatabase(path)
       const runs = createAgentPlatformRepositories(reopened).taskRunLogs.list(task.id).logs
       expect(runs).toEqual(expect.arrayContaining([
         expect.objectContaining({ id: 'queued-restart', status: 'cancelled', terminalReason: 'runtime-restarted' }),
@@ -357,7 +357,7 @@ describe('agent sqlite store', () => {
     const directory = mkdtempSync(join(tmpdir(), 'agent-task-cancel-audit-'))
     const path = join(directory, 'agents.sqlite')
     try {
-      const database = createAgentPlatformDatabase(path)
+      const database = createPlatformDatabase(path)
       const store = createAgentSqliteStore(database, seed())
       await store.getState()
       await store.update((state) => ({
@@ -397,7 +397,7 @@ describe('agent sqlite store', () => {
       })
 
       database.connection.close()
-      const reopened = createAgentPlatformDatabase(path)
+      const reopened = createPlatformDatabase(path)
       const reopenedAudits = createAgentPlatformRepositories(reopened).taskMutationAudits
         .listByTask(task.id, { limit: 20, offset: 0 }).audits
         .filter((audit) => audit.action === 'cancel-run')
@@ -418,7 +418,7 @@ describe('agent sqlite store', () => {
     const directory = mkdtempSync(join(tmpdir(), 'agent-task-admission-'))
     const path = join(directory, 'agents.sqlite')
     try {
-      const database = createAgentPlatformDatabase(path)
+      const database = createPlatformDatabase(path)
       const store = createAgentSqliteStore(database, seed())
       await store.getState()
       await store.update((state) => ({
@@ -436,7 +436,7 @@ describe('agent sqlite store', () => {
       expect(repos.taskRunLogs.get(admission.runLog.id)).toMatchObject({ status: 'queued', scheduleId: task.id })
       expect(repos.taskMutationAudits.listByTask(task.id, { limit: 20, offset: 0 }).audits.filter((audit) => audit.action === 'run-now' && audit.outcome === 'accepted')).toHaveLength(1)
       database.connection.close()
-      const reopened = createAgentPlatformDatabase(path)
+      const reopened = createPlatformDatabase(path)
       const reopenedRepos = createAgentPlatformRepositories(reopened)
       expect(reopenedRepos.taskRunLogs.get(admission.runLog.id)).toMatchObject({ status: 'queued', scheduleId: task.id })
       expect(reopenedRepos.taskMutationAudits.listByTask(task.id, { limit: 20, offset: 0 }).audits.filter((audit) => audit.action === 'run-now' && audit.outcome === 'accepted')).toHaveLength(1)
@@ -457,7 +457,7 @@ describe('agent sqlite store', () => {
     const directory = mkdtempSync(join(tmpdir(), 'agent-task-admission-reject-'))
     const path = join(directory, 'agents.sqlite')
     try {
-      const database = createAgentPlatformDatabase(path)
+      const database = createPlatformDatabase(path)
       const store = createAgentSqliteStore(database, seed())
       await store.getState()
       await store.update((state) => ({
@@ -485,7 +485,7 @@ describe('agent sqlite store', () => {
       expect(repos.taskRunLogs.list(task.id).logs).toHaveLength(setup.running ? 1 : 0)
       expect(sessionCreate).not.toHaveBeenCalled(); expect(jobStart).not.toHaveBeenCalled(); expect(runtimeSend).not.toHaveBeenCalled()
       database.connection.close()
-      const reopened = createAgentPlatformDatabase(path)
+      const reopened = createPlatformDatabase(path)
       expect(createAgentPlatformRepositories(reopened).taskMutationAudits.listByTask(task.id, { limit: 20, offset: 0 }).audits.filter((audit) => audit.action === 'run-now')).toHaveLength(1)
       reopened.connection.close()
     } finally { rmSync(directory, { recursive: true, force: true }) }
@@ -494,7 +494,7 @@ describe('agent sqlite store', () => {
   it('marks a file-backed admitted run failed when session creation fails', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'agent-task-session-failure-')); const path = join(directory, 'agents.sqlite')
     try {
-      const database = createAgentPlatformDatabase(path); const store = createAgentSqliteStore(database, seed()); await store.getState()
+      const database = createPlatformDatabase(path); const store = createAgentSqliteStore(database, seed()); await store.getState()
       await store.update((state) => ({ ...state, agents: state.agents.map((item) => item.id === 'agent-1' ? { ...item, configuration: { ...item.configuration, permission_mode: 'bypassPermissions' } } : item) }))
       const services = createAgentPlatformServices(store); const task = await services.tasks.create('agent-1', { name: 'Session failure', prompt: 'Run', trigger: { kind: 'interval', ms: 5 * 60_000 }, workspace: { type: 'system' } })
       const sessionCreate = vi.spyOn(services.sessions, 'create').mockRejectedValue(new Error('session-create-failed'))
@@ -506,7 +506,7 @@ describe('agent sqlite store', () => {
       expect(repos.taskMutationAudits.listByTask(task.id, { limit: 20, offset: 0 }).audits.filter((audit) => audit.action === 'run-now')).toEqual([expect.objectContaining({ outcome: 'accepted' })])
       expect(jobStart).not.toHaveBeenCalled(); expect(runtimeSend).not.toHaveBeenCalled()
       await expect(dispatcher.runTask('agent-1', task.id, task.revision ?? 1)).rejects.toThrow('session-create-failed'); expect(sessionCreate).toHaveBeenCalledTimes(2)
-      database.connection.close(); const reopened = createAgentPlatformDatabase(path); const reopenedRepos = createAgentPlatformRepositories(reopened)
+      database.connection.close(); const reopened = createPlatformDatabase(path); const reopenedRepos = createAgentPlatformRepositories(reopened)
       expect(reopenedRepos.taskRunLogs.list(task.id).logs).toHaveLength(2); expect(reopenedRepos.taskMutationAudits.listByTask(task.id, { limit: 20, offset: 0 }).audits.filter((audit) => audit.action === 'run-now' && audit.outcome === 'accepted')).toHaveLength(2)
       reopened.connection.close()
     } finally { rmSync(directory, { recursive: true, force: true }) }
@@ -515,24 +515,24 @@ describe('agent sqlite store', () => {
   it('keeps a file-backed admitted run failed when runtime execution fails', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'agent-task-runtime-failure-')); const path = join(directory, 'agents.sqlite')
     try {
-      const database = createAgentPlatformDatabase(path); const store = createAgentSqliteStore(database, seed()); await store.getState(); await store.update((state) => ({ ...state, agents: state.agents.map((item) => item.id === 'agent-1' ? { ...item, configuration: { ...item.configuration, permission_mode: 'bypassPermissions' } } : item) }))
+      const database = createPlatformDatabase(path); const store = createAgentSqliteStore(database, seed()); await store.getState(); await store.update((state) => ({ ...state, agents: state.agents.map((item) => item.id === 'agent-1' ? { ...item, configuration: { ...item.configuration, permission_mode: 'bypassPermissions' } } : item) }))
       const services = createAgentPlatformServices(store); const task = await services.tasks.create('agent-1', { name: 'Runtime failure', prompt: 'Run', trigger: { kind: 'interval', ms: 5 * 60_000 }, workspace: { type: 'system' } })
       const failJob = vi.fn(); const dispatcher = new AgentTaskDispatchService({ services, runtime: { sendMessage: vi.fn(async () => { throw new Error('runtime-failed') }) }, jobBridge: { startTaskRun: vi.fn(async () => ({ jobRunId: 'job-1' })), completeTaskRun: vi.fn(), failTaskRun: failJob, cancelTaskRun: vi.fn() } })
       await expect(dispatcher.runTask('agent-1', task.id, task.revision ?? 1)).rejects.toThrow('runtime-failed')
       const repos = createAgentPlatformRepositories(database); expect(repos.taskRunLogs.list(task.id).logs).toEqual([expect.objectContaining({ status: 'failed', error: 'runtime-failed', sessionId: expect.any(String) })]); expect(failJob).toHaveBeenCalledTimes(1)
-      expect(repos.taskMutationAudits.listByTask(task.id, { limit: 20, offset: 0 }).audits.filter((audit) => audit.action === 'run-now')).toEqual([expect.objectContaining({ outcome: 'accepted' })]); database.connection.close(); const reopened = createAgentPlatformDatabase(path); expect(createAgentPlatformRepositories(reopened).taskRunLogs.list(task.id).logs[0]).toMatchObject({ status: 'failed', error: 'runtime-failed' }); reopened.connection.close()
+      expect(repos.taskMutationAudits.listByTask(task.id, { limit: 20, offset: 0 }).audits.filter((audit) => audit.action === 'run-now')).toEqual([expect.objectContaining({ outcome: 'accepted' })]); database.connection.close(); const reopened = createPlatformDatabase(path); expect(createAgentPlatformRepositories(reopened).taskRunLogs.list(task.id).logs[0]).toMatchObject({ status: 'failed', error: 'runtime-failed' }); reopened.connection.close()
     } finally { rmSync(directory, { recursive: true, force: true }) }
   })
 
   it.each(['start failure', 'complete failure'])('keeps file-backed task runs completed when job bridge has %s', async (mode) => {
     const directory = mkdtempSync(join(tmpdir(), 'agent-task-job-best-effort-')); const path = join(directory, 'agents.sqlite')
     try {
-      const database = createAgentPlatformDatabase(path); const store = createAgentSqliteStore(database, seed()); await store.getState(); await store.update((state) => ({ ...state, agents: state.agents.map((item) => item.id === 'agent-1' ? { ...item, configuration: { ...item.configuration, permission_mode: 'bypassPermissions' } } : item) }))
+      const database = createPlatformDatabase(path); const store = createAgentSqliteStore(database, seed()); await store.getState(); await store.update((state) => ({ ...state, agents: state.agents.map((item) => item.id === 'agent-1' ? { ...item, configuration: { ...item.configuration, permission_mode: 'bypassPermissions' } } : item) }))
       const services = createAgentPlatformServices(store); const task = await services.tasks.create('agent-1', { name: 'Job best effort', prompt: 'Run', trigger: { kind: 'interval', ms: 5 * 60_000 }, workspace: { type: 'system' } })
       const runtimeSend = vi.fn(async (request: { sessionId: string }) => ({ state: await services.state.getState(), userMessage: { id: 'u', sessionId: request.sessionId, role: 'user', data: { parts: [{ type: 'text', text: 'Run' }] } }, assistantMessage: { id: 'a', sessionId: request.sessionId, role: 'assistant', data: { parts: [{ type: 'text', text: 'completed text' }] } } } as any))
       const start = vi.fn(async () => { if (mode === 'start failure') throw new Error('job-start-failed'); return { jobRunId: 'job-1' } }); const complete = vi.fn(async () => { if (mode === 'complete failure') throw new Error('job-complete-failed') }); const fail = vi.fn()
       const dispatcher = new AgentTaskDispatchService({ services, runtime: { sendMessage: runtimeSend }, jobBridge: { startTaskRun: start, completeTaskRun: complete, failTaskRun: fail, cancelTaskRun: vi.fn() } })
-      await expect(dispatcher.runTask('agent-1', task.id, task.revision ?? 1)).resolves.toMatchObject({ taskId: task.id }); const repos = createAgentPlatformRepositories(database); expect(repos.taskRunLogs.list(task.id).logs).toEqual([expect.objectContaining({ status: 'completed', sessionId: expect.any(String), resultPreview: 'completed text', error: null })]); expect(runtimeSend).toHaveBeenCalledTimes(1); expect(start).toHaveBeenCalledTimes(1); expect(complete).toHaveBeenCalledTimes(mode === 'complete failure' ? 1 : 0); expect(fail).not.toHaveBeenCalled(); expect(repos.taskMutationAudits.listByTask(task.id, { limit: 20, offset: 0 }).audits.filter((audit) => audit.action === 'run-now')).toEqual([expect.objectContaining({ outcome: 'accepted' })]); database.connection.close(); const reopened = createAgentPlatformDatabase(path); expect(createAgentPlatformRepositories(reopened).taskRunLogs.list(task.id).logs[0]).toMatchObject({ status: 'completed', resultPreview: 'completed text' }); reopened.connection.close()
+      await expect(dispatcher.runTask('agent-1', task.id, task.revision ?? 1)).resolves.toMatchObject({ taskId: task.id }); const repos = createAgentPlatformRepositories(database); expect(repos.taskRunLogs.list(task.id).logs).toEqual([expect.objectContaining({ status: 'completed', sessionId: expect.any(String), resultPreview: 'completed text', error: null })]); expect(runtimeSend).toHaveBeenCalledTimes(1); expect(start).toHaveBeenCalledTimes(1); expect(complete).toHaveBeenCalledTimes(mode === 'complete failure' ? 1 : 0); expect(fail).not.toHaveBeenCalled(); expect(repos.taskMutationAudits.listByTask(task.id, { limit: 20, offset: 0 }).audits.filter((audit) => audit.action === 'run-now')).toEqual([expect.objectContaining({ outcome: 'accepted' })]); database.connection.close(); const reopened = createPlatformDatabase(path); expect(createAgentPlatformRepositories(reopened).taskRunLogs.list(task.id).logs[0]).toMatchObject({ status: 'completed', resultPreview: 'completed text' }); reopened.connection.close()
     } finally { rmSync(directory, { recursive: true, force: true }) }
   })
 
@@ -540,7 +540,7 @@ describe('agent sqlite store', () => {
     const directory = mkdtempSync(join(tmpdir(), 'agent-task-notify-'))
     const path = join(directory, 'agents.sqlite')
     try {
-      const database = createAgentPlatformDatabase(path); const store = createAgentSqliteStore(database, seed()); await store.getState(); await store.update((state) => ({ ...state, agents: state.agents.map((item) => item.id === 'agent-1' ? { ...item, configuration: { ...item.configuration, permission_mode: 'bypassPermissions' } } : item) }))
+      const database = createPlatformDatabase(path); const store = createAgentSqliteStore(database, seed()); await store.getState(); await store.update((state) => ({ ...state, agents: state.agents.map((item) => item.id === 'agent-1' ? { ...item, configuration: { ...item.configuration, permission_mode: 'bypassPermissions' } } : item) }))
       const services = createAgentPlatformServices(store); const task = await services.tasks.create('agent-1', { name: 'Notify', prompt: 'Run', trigger: { kind: 'interval', ms: 300_000 }, workspace: { type: 'system' } }); let calls = 0
       const dispatcher = new AgentTaskDispatchService({ services, runtime: { sendMessage: async (request) => ({ state: await services.state.getState(), userMessage: { id: 'u', sessionId: request.sessionId, role: 'user', data: { parts: [] } }, assistantMessage: { id: 'a', sessionId: request.sessionId, role: 'assistant', data: { parts: [{ type: 'text', text: 'ok' }] } } } as any) }, onStateChanged: async () => { if (++calls === throwAt) throw new Error('notify-failed') } })
       await dispatcher.runTask('agent-1', task.id, task.revision ?? 1)
@@ -550,7 +550,7 @@ describe('agent sqlite store', () => {
       expect(beforeCloseRuns.logs).toEqual([expect.objectContaining({ status: 'completed' })])
       expect(beforeCloseRuns.logs.filter((run) => run.status === 'running')).toHaveLength(0)
       database.connection.close()
-      const reopened = createAgentPlatformDatabase(path)
+      const reopened = createPlatformDatabase(path)
       const reopenedRepos = createAgentPlatformRepositories(reopened)
       const reopenedRuns = reopenedRepos.taskRunLogs.list(task.id)
       expect(reopenedRuns.total).toBe(1)
@@ -563,7 +563,7 @@ describe('agent sqlite store', () => {
   })
 
   it('compensates a single terminal completed patch failure with a failed durable run', async () => {
-    const database = createAgentPlatformDatabase(':memory:'); const store = createAgentSqliteStore(database, seed()); await store.getState(); await store.update((state) => ({ ...state, agents: state.agents.map((item) => item.id === 'agent-1' ? { ...item, configuration: { ...item.configuration, permission_mode: 'bypassPermissions' } } : item) }))
+    const database = createPlatformDatabase(':memory:'); const store = createAgentSqliteStore(database, seed()); await store.getState(); await store.update((state) => ({ ...state, agents: state.agents.map((item) => item.id === 'agent-1' ? { ...item, configuration: { ...item.configuration, permission_mode: 'bypassPermissions' } } : item) }))
     const services = createAgentPlatformServices(store); const task = await services.tasks.create('agent-1', { name: 'Patch failure', prompt: 'Run', trigger: { kind: 'interval', ms: 5 * 60_000 }, workspace: { type: 'system' } }); const originalPatch = services.tasks.patchRunLog.bind(services.tasks); let failedOnce = false
     vi.spyOn(services.tasks, 'patchRunLog').mockImplementation(async (id, patch) => { if (!failedOnce && patch.status === 'completed') { failedOnce = true; throw new Error('terminal-persist-failed') }; return originalPatch(id, patch) })
     const failJob = vi.fn(); const dispatcher = new AgentTaskDispatchService({ services, runtime: { sendMessage: async (request) => ({ state: await services.state.getState(), userMessage: { id: 'u', sessionId: request.sessionId, role: 'user', data: { parts: [] } }, assistantMessage: { id: 'a', sessionId: request.sessionId, role: 'assistant', data: { parts: [{ type: 'text', text: 'ok' }] } } } as any) }, jobBridge: { startTaskRun: async () => ({ jobRunId: 'job-1' }), completeTaskRun: vi.fn(), failTaskRun: failJob, cancelTaskRun: vi.fn() } })
@@ -574,7 +574,7 @@ describe('agent sqlite store', () => {
     const directory = mkdtempSync(join(tmpdir(), 'agent-task-admission-concurrent-'))
     const path = join(directory, 'agents.sqlite')
     try {
-      const database = createAgentPlatformDatabase(path)
+      const database = createPlatformDatabase(path)
       const store = createAgentSqliteStore(database, seed())
       await store.getState()
       await store.update((state) => ({ ...state, agents: state.agents.map((item) => item.id === 'agent-1' ? { ...item, configuration: { ...item.configuration, permission_mode: 'bypassPermissions' } } : item) }))
@@ -607,7 +607,7 @@ describe('agent sqlite store', () => {
       expect(repos.taskRunLogs.list(task.id).logs).toHaveLength(1)
       expect(sessionCreate).toHaveBeenCalledTimes(1); expect(jobStart).toHaveBeenCalledTimes(1); expect(runtimeSend).toHaveBeenCalledTimes(1)
       database.connection.close()
-      const reopened = createAgentPlatformDatabase(path)
+      const reopened = createPlatformDatabase(path)
       const reopenedRepos = createAgentPlatformRepositories(reopened)
       expect(reopenedRepos.taskRunLogs.list(task.id).logs).toHaveLength(1)
       expect(reopenedRepos.taskMutationAudits.listByTask(task.id, { limit: 20, offset: 0 }).audits.filter((audit) => audit.action === 'run-now')).toHaveLength(2)
@@ -619,7 +619,7 @@ describe('agent sqlite store', () => {
     const directory = mkdtempSync(join(tmpdir(), 'agent-task-foreign-audit-'))
     const path = join(directory, 'agents.sqlite')
     try {
-      const database = createAgentPlatformDatabase(path)
+      const database = createPlatformDatabase(path)
       const store = createAgentSqliteStore(database, seed())
       await store.getState()
       await store.update((state) => ({
@@ -680,7 +680,7 @@ describe('agent sqlite store', () => {
       expect(jobStart).not.toHaveBeenCalled()
       database.connection.close()
 
-      const reopened = createAgentPlatformDatabase(path)
+      const reopened = createPlatformDatabase(path)
       const reopenedRepositories = createAgentPlatformRepositories(reopened)
       const reopenedStore = createAgentSqliteStore(reopened, seed())
       expect(reopenedRepositories.taskRunLogs.list(task.id).total).toBe(0)
@@ -698,7 +698,7 @@ describe('agent sqlite store', () => {
   })
 
   it('preserves rejected create names and clears snapshots for missing non-create tasks', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     const store = createAgentSqliteStore(database, seed())
     await store.getState()
     await store.update((state) => ({
@@ -738,7 +738,7 @@ describe('agent sqlite store', () => {
     const directory = mkdtempSync(join(tmpdir(), 'agent-task-admission-revision-race-'))
     const path = join(directory, 'agents.sqlite')
     try {
-      const database = createAgentPlatformDatabase(path)
+      const database = createPlatformDatabase(path)
       const store = createAgentSqliteStore(database, seed())
       await store.getState()
       await store.update((state) => ({ ...state, agents: state.agents.map((item) => item.id === 'agent-1' ? { ...item, configuration: { ...item.configuration, permission_mode: 'bypassPermissions' } } : item) }))
@@ -760,7 +760,7 @@ describe('agent sqlite store', () => {
       expect(repos.taskRunLogs.list(task.id).logs).toHaveLength(0)
       expect(sessionCreate).not.toHaveBeenCalled(); expect(jobStart).not.toHaveBeenCalled(); expect(runtimeSend).not.toHaveBeenCalled()
       database.connection.close()
-      const reopened = createAgentPlatformDatabase(path)
+      const reopened = createPlatformDatabase(path)
       const reopenedRepos = createAgentPlatformRepositories(reopened)
       expect(reopenedRepos.taskRunLogs.list(task.id).logs).toHaveLength(0)
       expect(reopenedRepos.taskMutationAudits.listByTask(task.id, { limit: 20, offset: 0 }).audits.filter((audit) => audit.action === 'run-now')).toEqual([expect.objectContaining({ outcome: 'rejected', errorCode: 'task-revision-conflict' })])
@@ -772,7 +772,7 @@ describe('agent sqlite store', () => {
     const directory = mkdtempSync(join(tmpdir(), 'agent-task-history-owner-'))
     const path = join(directory, 'agents.sqlite')
     try {
-      const database = createAgentPlatformDatabase(path)
+      const database = createPlatformDatabase(path)
       const store = createAgentSqliteStore(database, seed())
       await store.getState()
       await store.update((state) => ({ ...state, agents: state.agents.map((item) => item.id === 'agent-1' ? { ...item, configuration: { ...item.configuration, permission_mode: 'bypassPermissions' } } : item) }))
@@ -782,7 +782,7 @@ describe('agent sqlite store', () => {
       await services.tasks.delete('agent-1', task.id, { expectedRevision: task.revision ?? 1 })
       expect(createAgentPlatformRepositories(database).taskRunLogs.list(task.id).total).toBe(3)
       database.connection.close()
-      const reopened = createAgentPlatformDatabase(path)
+      const reopened = createPlatformDatabase(path)
       const reopenedRepos = createAgentPlatformRepositories(reopened)
       const reopenedServices = createAgentPlatformServices(createAgentSqliteStore(reopened, seed()), { queries: { tasks: { get: reopenedRepos.tasks.get, list: reopenedRepos.tasks.list, listLogs: reopenedRepos.taskRunLogs.list }, taskRunLogs: { get: reopenedRepos.taskRunLogs.get, getOwnerForTask: reopenedRepos.taskRunLogs.getOwnerForTask } } as any })
       expect(reopenedRepos.tasks.get(task.id)).toBeNull(); expect(reopenedRepos.taskRunLogs.list(task.id).total).toBe(3)
@@ -801,12 +801,12 @@ describe('agent sqlite store', () => {
     const directory = mkdtempSync(join(tmpdir(), 'agent-task-history-closed-'))
     const path = join(directory, 'agents.sqlite')
     try {
-      const database = createAgentPlatformDatabase(path); const store = createAgentSqliteStore(database, seed()); await store.getState()
+      const database = createPlatformDatabase(path); const store = createAgentSqliteStore(database, seed()); await store.getState()
       await store.update((state) => ({ ...state, agents: state.agents.map((item) => item.id === 'agent-1' ? { ...item, configuration: { ...item.configuration, permission_mode: 'bypassPermissions' } } : item) }))
       const services = createAgentPlatformServices(store); const task = await services.tasks.create('agent-1', { name: 'Closed', prompt: 'Run', trigger: { kind: 'interval', ms: 5 * 60_000 }, workspace: { type: 'system' } })
       for (const [index, owner] of owners.entries()) await services.tasks.addRunLog({ id: `closed-${index}`, scheduleId: task.id, agentId: owner === 'null' ? null : owner, taskNameSnapshot: task.name, startedAt: `2026-01-0${index + 1}T00:00:00.000Z`, durationMs: 1, status: 'completed' })
       await services.tasks.delete('agent-1', task.id, { expectedRevision: task.revision ?? 1 }); database.connection.close()
-      const reopened = createAgentPlatformDatabase(path); const repos = createAgentPlatformRepositories(reopened)
+      const reopened = createPlatformDatabase(path); const repos = createAgentPlatformRepositories(reopened)
       const reopenedServices = createAgentPlatformServices(createAgentSqliteStore(reopened, seed()), { queries: { tasks: { get: repos.tasks.get, list: repos.tasks.list, listLogs: repos.taskRunLogs.list }, taskRunLogs: { get: repos.taskRunLogs.get, getOwnerForTask: repos.taskRunLogs.getOwnerForTask } } as any })
       expect(repos.taskRunLogs.getOwnerForTask(task.id)).toBeNull(); expect(repos.taskRunLogs.list(task.id).total).toBe(owners.length)
       await expect(reopenedServices.tasks.getLogs('agent-1', task.id)).rejects.toMatchObject({ code: 'task-not-found' })
@@ -815,7 +815,7 @@ describe('agent sqlite store', () => {
     } finally { rmSync(directory, { recursive: true, force: true }) }
   })
   it('commits task definition mutations with accepted and rejected audits without hydrating audit rows', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     const store = createAgentSqliteStore(database, seed())
     await store.getState()
     await store.update((state) => ({
@@ -874,7 +874,7 @@ describe('agent sqlite store', () => {
   })
 
   it('rolls back an accepted task mutation when its SQLite audit insert fails', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     const store = createAgentSqliteStore(database, seed())
     await store.getState()
     await store.update((state) => ({
@@ -911,7 +911,7 @@ describe('agent sqlite store', () => {
   })
 
   it('serializes concurrent task commands so only one stale revision update is accepted', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     const store = createAgentSqliteStore(database, seed())
     await store.getState()
     await store.update((state) => ({
@@ -952,7 +952,7 @@ describe('agent sqlite store', () => {
   })
 
   it('does not rewrite uncached run history or unrelated task subscriptions during a task command', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     const store = createAgentSqliteStore(database, seed())
     const initial = await store.getState()
     seedRuntimeReadyChannel(database, 'channel-1')
@@ -1036,7 +1036,7 @@ describe('agent sqlite store', () => {
     legacy.close()
 
     try {
-      const database = createAgentPlatformDatabase(path)
+      const database = createPlatformDatabase(path)
       const store = createAgentSqliteStore(database, seed())
       const loaded = await store.getState()
       expect(loaded.tasks.find((task) => task.id === 'task-legacy')).toMatchObject({
@@ -1080,7 +1080,7 @@ describe('agent sqlite store', () => {
         type: 'resume', actor: { kind: 'user', source: 'renderer-settings' }, agentId: 'agent-1', taskId: createdTask.id, expectedRevision: 2
       })
 
-      const reloaded = await createAgentSqliteStore(createAgentPlatformDatabase(path), seed()).getState()
+      const reloaded = await createAgentSqliteStore(createPlatformDatabase(path), seed()).getState()
       expect(reloaded.tasks).toEqual([
         expect.objectContaining({
           id: createdTask.id,
@@ -1120,7 +1120,7 @@ describe('agent sqlite store', () => {
     legacy.close()
 
     try {
-      const database = createAgentPlatformDatabase(path)
+      const database = createPlatformDatabase(path)
       const repositories = createAgentPlatformRepositories(database)
       expect(repositories.taskRunLogs.list('legacy-task')).toEqual({
         logs: [expect.objectContaining({
@@ -1139,7 +1139,7 @@ describe('agent sqlite store', () => {
     const directory = mkdtempSync(join(tmpdir(), 'agent-legacy-channel-migration-'))
     const path = join(directory, 'agents.sqlite')
     try {
-      const database = createAgentPlatformDatabase(path)
+      const database = createPlatformDatabase(path)
       const repos = createAgentPlatformRepositories(database)
       const legacyChannel = {
         id: 'legacy-channel', type: 'telegram' as const, name: 'Legacy Channel', agentId: 'agent-1',
@@ -1169,7 +1169,7 @@ describe('agent sqlite store', () => {
         { channelId: 'legacy-channel', taskId: 'legacy-channel-task' }
       ])
 
-      const reloaded = await createAgentSqliteStore(createAgentPlatformDatabase(path), seed()).getState()
+      const reloaded = await createAgentSqliteStore(createPlatformDatabase(path), seed()).getState()
       expect(reloaded.channels).toEqual([])
     } finally {
       rmSync(directory, { recursive: true, force: true })
@@ -1180,7 +1180,7 @@ describe('agent sqlite store', () => {
     const directory = mkdtempSync(join(tmpdir(), 'agent-legacy-channel-migration-failure-'))
     const path = join(directory, 'agents.sqlite')
     try {
-      const database = createAgentPlatformDatabase(path)
+      const database = createPlatformDatabase(path)
       const repos = createAgentPlatformRepositories(database)
       const legacyChannel = {
         id: 'legacy-channel-failure', type: 'telegram' as const, name: 'Legacy Channel', agentId: 'agent-1',
@@ -1191,7 +1191,7 @@ describe('agent sqlite store', () => {
       expect(state.channels).toEqual([])
       expect(repos.channels.listAll()).toEqual([])
       expect(repos.stateEntries.get('channels')).toEqual([legacyChannel])
-      expect(createAgentPlatformRepositories(createAgentPlatformDatabase(path)).stateEntries.get('channels')).toEqual([legacyChannel])
+      expect(createAgentPlatformRepositories(createPlatformDatabase(path)).stateEntries.get('channels')).toEqual([legacyChannel])
     } finally {
       rmSync(directory, { recursive: true, force: true })
     }
@@ -1201,7 +1201,7 @@ describe('agent sqlite store', () => {
     const directory = mkdtempSync(join(tmpdir(), 'agent-legacy-channel-cleanup-failure-'))
     const path = join(directory, 'agents.sqlite')
     try {
-      const database = createAgentPlatformDatabase(path)
+      const database = createPlatformDatabase(path)
       const repos = createAgentPlatformRepositories(database)
       const legacyChannel = {
         id: 'legacy-channel-cleanup', type: 'telegram' as const, name: 'Legacy Channel', agentId: 'agent-1',
@@ -1225,7 +1225,7 @@ describe('agent sqlite store', () => {
       ])
       expect(repos.taskMutationAudits.listByTask('legacy-cleanup-task', { limit: 10, offset: 0 }).total).toBe(0)
 
-      const reloaded = await createAgentSqliteStore(createAgentPlatformDatabase(path), seed()).getState()
+      const reloaded = await createAgentSqliteStore(createPlatformDatabase(path), seed()).getState()
       expect(reloaded.channels).toEqual([])
       expect(reloaded.tasks).toEqual(expect.arrayContaining([
         expect.objectContaining({ id: 'legacy-cleanup-task', channelIds: ['legacy-channel-cleanup'], revision: 1 })
@@ -1236,7 +1236,7 @@ describe('agent sqlite store', () => {
   })
 
   it('archives non-empty legacy state after one-time sqlite migration', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     const archiveLegacyState = vi.fn(async () => undefined)
     const store = createAgentSqliteStoreWithOptions(database, createDefaultSeedlessState(), {
       legacyStateLoader: async () => seed(),
@@ -1254,13 +1254,13 @@ describe('agent sqlite store', () => {
 
   it('does not archive empty legacy state or legacy state ignored because sqlite already has rows', async () => {
     const emptyArchive = vi.fn(async () => undefined)
-    await createAgentSqliteStoreWithOptions(createAgentPlatformDatabase(':memory:'), createDefaultSeedlessState(), {
+    await createAgentSqliteStoreWithOptions(createPlatformDatabase(':memory:'), createDefaultSeedlessState(), {
       legacyStateLoader: async () => createDefaultSeedlessState(),
       legacyStateArchiver: emptyArchive
     }).getState()
     expect(emptyArchive).not.toHaveBeenCalled()
 
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     const existingStore = createAgentSqliteStore(database, seed())
     await existingStore.getState()
     const ignoredArchive = vi.fn(async () => undefined)
@@ -1276,7 +1276,7 @@ describe('agent sqlite store', () => {
   })
 
   it('hydrates seed into an empty sqlite database and reloads persisted updates from entity tables', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     const store = createAgentSqliteStore(database, seed())
 
     const initial = await store.getState()
@@ -1322,7 +1322,7 @@ describe('agent sqlite store', () => {
   })
 
   it('prefers the row-level active selection table while keeping legacy state entry fallback', async () => {
-    const legacyDatabase = createAgentPlatformDatabase(':memory:')
+    const legacyDatabase = createPlatformDatabase(':memory:')
     const legacyRepos = createAgentPlatformRepositories(legacyDatabase)
     legacyRepos.agents.upsert({
       id: 'legacy-agent',
@@ -1372,7 +1372,7 @@ describe('agent sqlite store', () => {
     expect(legacyState.activeAgentId).toBe('legacy-agent')
     expect(legacyState.activeSessionId).toBe('legacy-session')
 
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     const store = createAgentSqliteStore(database, seed())
     await store.update((current) => ({
       ...current,
@@ -1389,7 +1389,7 @@ describe('agent sqlite store', () => {
   })
 
   it('loads MCP runtime state from row-level sqlite tables while keeping legacy state entry fallback', async () => {
-    const legacyDatabase = createAgentPlatformDatabase(':memory:')
+    const legacyDatabase = createPlatformDatabase(':memory:')
     const legacyRepos = createAgentPlatformRepositories(legacyDatabase)
     const legacyServers: McpServerEntity[] = [
       {
@@ -1416,7 +1416,7 @@ describe('agent sqlite store', () => {
     expect(legacyState.mcpToolsByServerId).toEqual(legacyTools)
     expect(legacyState.mcpRuntimeStatusByServerId).toEqual(legacyStatuses)
 
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     const rowRepos = createAgentPlatformRepositories(database)
     rowRepos.stateEntries.set('mcpServers', legacyServers)
     rowRepos.stateEntries.set('mcpToolsByServerId', legacyTools)
@@ -1442,7 +1442,7 @@ describe('agent sqlite store', () => {
   })
 
   it('loads skills from row-level sqlite tables while keeping legacy fallback grouped by migrated skill state', async () => {
-    const legacyDatabase = createAgentPlatformDatabase(':memory:')
+    const legacyDatabase = createPlatformDatabase(':memory:')
     const legacyRepos = createAgentPlatformRepositories(legacyDatabase)
     const legacySkills: InstalledSkill[] = [
       {
@@ -1470,7 +1470,7 @@ describe('agent sqlite store', () => {
     expect(legacyState.skills).toEqual(legacySkills)
     expect(legacyState.agentSkills).toEqual(legacyBindings)
 
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     const rowRepos = createAgentPlatformRepositories(database)
     rowRepos.stateEntries.set('skills', legacySkills)
     rowRepos.stateEntries.set('agentSkills', legacyBindings)
@@ -1499,7 +1499,7 @@ describe('agent sqlite store', () => {
   })
 
   it('can skip skill row mirroring during replace when focused writers already persisted skill rows', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(database)
     const store = createAgentSqliteStore(database, seed())
     const initial = await store.getState()
@@ -1547,7 +1547,7 @@ describe('agent sqlite store', () => {
   })
 
   it('can persist active selection as a focused row-only update without rebuilding other row tables', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(database)
     const store = createAgentSqliteStore(database, seed())
     await store.getState()
@@ -1567,7 +1567,7 @@ describe('agent sqlite store', () => {
   })
 
   it('can persist session pins as a focused row-only update without rebuilding parent session rows', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(database)
     const store = createAgentSqliteStore(database, seed())
     await store.getState()
@@ -1587,7 +1587,7 @@ describe('agent sqlite store', () => {
   })
 
   it('can persist task rows as a focused row-only update without rebuilding session rows', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(database)
     const store = createAgentSqliteStore(database, seed())
     const initial = await store.getState()
@@ -1626,7 +1626,7 @@ describe('agent sqlite store', () => {
   })
 
   it('preserves completed task run logs after command deletion and SQLite store reload', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(database)
     const store = createAgentSqliteStore(database, seed())
     const initial = await store.getState()
@@ -1686,7 +1686,7 @@ describe('agent sqlite store', () => {
   })
 
   it('keeps run logs when task row-only persistence removes a task definition', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(database)
     const store = createAgentSqliteStore(database, seed())
     await store.getState()
@@ -1737,7 +1737,7 @@ describe('agent sqlite store', () => {
   })
 
   it('can persist task run logs as a focused row-only update without rebuilding task rows', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(database)
     const store = createAgentSqliteStore(database, seed())
     await store.getState()
@@ -1769,7 +1769,7 @@ describe('agent sqlite store', () => {
   })
 
   it('does not clear durable task run logs when focused state omits them', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(database)
     const store = createAgentSqliteStore(database, seed())
     await store.getState()
@@ -1810,7 +1810,7 @@ describe('agent sqlite store', () => {
   })
 
   it('preserves durable run history and delivery attempts across stale or tampered ordinary state replacements', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(database)
     const store = createAgentSqliteStore(database, seed())
     const loaded = await store.getState()
@@ -1849,7 +1849,7 @@ describe('agent sqlite store', () => {
   })
 
   it('applies focused terminal run patches without changing immutable ownership snapshots', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(database)
     const store = createAgentSqliteStore(database, seed())
     await store.getState()
@@ -1873,7 +1873,7 @@ describe('agent sqlite store', () => {
   })
 
   it('persists concurrent focused run terminal patches without rolling another task back to running', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(database)
     const store = createAgentSqliteStore(database, seed())
     await store.getState()
@@ -1909,7 +1909,7 @@ describe('agent sqlite store', () => {
   })
 
   it.each(['run-first', 'state-first'] as const)('serializes %s run and ordinary state writes without losing non-task state', async (order) => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     const store = createAgentSqliteStore(database, seed())
     const initial = await store.getState()
     if (!store.upsertTaskRunLog || !store.patchTaskRunLog) throw new Error('Expected SQLite run-log writer.')
@@ -1938,7 +1938,7 @@ describe('agent sqlite store', () => {
 
   it('serializes a focused run patch with an ordinary message write in either order', async () => {
     for (const order of ['run-first', 'message-first'] as const) {
-      const database = createAgentPlatformDatabase(':memory:')
+      const database = createPlatformDatabase(':memory:')
       const store = createAgentSqliteStore(database, seed())
       await store.getState()
       if (!store.upsertTaskRunLog || !store.patchTaskRunLog) throw new Error('Expected SQLite run-log writer.')
@@ -1974,7 +1974,7 @@ describe('agent sqlite store', () => {
   })
 
   it('keeps command-authoritative task definitions and subscriptions across ordinary stale state replacements', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(database)
     const store = createAgentSqliteStore(database, seed())
     await store.getState()
@@ -2018,7 +2018,7 @@ describe('agent sqlite store', () => {
   it.each(['command-first', 'message-first'] as const)(
     'serializes %s task command and ordinary message write without losing either result',
     async (order) => {
-      const database = createAgentPlatformDatabase(':memory:')
+      const database = createPlatformDatabase(':memory:')
       const repos = createAgentPlatformRepositories(database)
       const store = createAgentSqliteStore(database, seed())
       await store.getState()
@@ -2063,7 +2063,7 @@ describe('agent sqlite store', () => {
   )
 
   it('writes a failure-circuit runtime transition with a matching audit while keeping run completion metadata unaudited', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(database)
     const store = createAgentSqliteStore(database, seed())
     await store.getState()
@@ -2098,7 +2098,7 @@ describe('agent sqlite store', () => {
   })
 
   it('rejects generic Channel row writes before task subscriptions can use them', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(database)
     const store = createAgentSqliteStore(database, seed())
     await store.getState()
@@ -2130,7 +2130,7 @@ describe('agent sqlite store', () => {
   })
 
   it.skip('rejects a stale concurrent channel subscription through the same command revision gate', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(database)
     const store = createAgentSqliteStore(database, seed())
     await store.getState()
@@ -2185,7 +2185,7 @@ describe('agent sqlite store', () => {
     { label: 'paused', status: 'paused' as const, enabled: false, permissionMode: 'default' as const },
     { label: 'autonomy-disabled active', status: 'active' as const, enabled: true, permissionMode: 'default' as const }
   ])('removes a channel relation from a %s task without changing its lifecycle', async ({ status, enabled, permissionMode }) => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(database)
     const store = createAgentSqliteStore(database, seed())
     await store.getState()
@@ -2214,7 +2214,7 @@ describe('agent sqlite store', () => {
   })
 
   it.skip('rolls back all channel relation cleanups when a later cleanup audit fails', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(database)
     const store = createAgentSqliteStore(database, seed())
     await store.getState()
@@ -2252,7 +2252,7 @@ describe('agent sqlite store', () => {
   })
 
   it.skip('rolls back all channel relation cleanups when one associated task has a stale revision', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(database)
     const store = createAgentSqliteStore(database, seed())
     await store.getState()
@@ -2295,7 +2295,7 @@ describe('agent sqlite store', () => {
   })
 
   it.skip('rolls back all channel relation cleanups when the final channel delete fails', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(database)
     const store = createAgentSqliteStore(database, seed())
     await store.getState()
@@ -2333,7 +2333,7 @@ describe('agent sqlite store', () => {
   })
 
   it.skip('keeps SQLite channel rows authoritative across ordinary stale state replacements', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(database)
     const store = createAgentSqliteStore(database, seed())
     const initial = await store.getState()
@@ -2352,7 +2352,7 @@ describe('agent sqlite store', () => {
   })
 
   it('rejects focused legacy Channel row writes without rebuilding tasks or sessions', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(database)
     const store = createAgentSqliteStore(database, seed())
     await store.getState()
@@ -2398,7 +2398,7 @@ describe('agent sqlite store', () => {
   })
 
   it('rejects a channel row-only state write before it can mutate subscriptions', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(database)
     const store = createAgentSqliteStore(database, seed())
     await store.getState()
@@ -2444,7 +2444,7 @@ describe('agent sqlite store', () => {
   })
 
   it('does not let a focused subscription state write bypass task command mutation', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(database)
     const store = createAgentSqliteStore(database, seed())
     await store.getState()
@@ -2486,7 +2486,7 @@ function listPersistedSessionIds(repos: ReturnType<typeof createAgentPlatformRep
 }
 
 function seedRuntimeReadyChannel(
-  database: ReturnType<typeof createAgentPlatformDatabase>,
+  database: ReturnType<typeof createPlatformDatabase>,
   id: string,
   agentId = 'agent-1'
 ): void {

@@ -1,4 +1,4 @@
-import type { AgentPlatformDatabase } from '../ai/agent-platform/db/createAgentPlatformDatabase'
+import type { PlatformDatabase } from '../storage/platformDatabase/createPlatformDatabase'
 import { supportedChannelSql } from './ChannelManagementPredicates'
 import type { TelegramLifecycleOwner } from './ChannelManagementRepository'
 
@@ -24,7 +24,7 @@ export type EnableBlockReason =
 
 /** 与 `activateOwnedRuntime` 同一条 UPDATE 的判定条件，逐条问「是不是这一条挡住的」。 */
 export function explainEnableBlock(
-  database: AgentPlatformDatabase,
+  database: PlatformDatabase,
   channelId: string,
   owner: TelegramLifecycleOwner
 ): EnableBlockReason | null {
@@ -63,7 +63,7 @@ export function explainEnableBlock(
 
 /** 与 `activateOwnedRuntime` 完全相同的写入；单独放在这里只为让它跑的时候才拼「支持判定」那段 SQL。 */
 export function activateOwnedChannelRuntime(
-  database: AgentPlatformDatabase,
+  database: PlatformDatabase,
   channelId: string,
   owner: TelegramLifecycleOwner,
   now: string

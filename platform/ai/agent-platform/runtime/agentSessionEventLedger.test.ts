@@ -4,7 +4,7 @@ import { join } from 'node:path'
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { createAgentPlatformDatabase, type AgentPlatformDatabase } from '../db/createAgentPlatformDatabase'
+import { createPlatformDatabase, type PlatformDatabase } from '../../../storage/platformDatabase/createPlatformDatabase'
 import {
   appendAgentSessionEvents,
   listAgentSessionEventsByEpoch,
@@ -110,13 +110,13 @@ function createResult(
   }
 }
 
-function withDatabase(run: (context: { path: string; database: AgentPlatformDatabase }) => Promise<void>): Promise<void> {
+function withDatabase(run: (context: { path: string; database: PlatformDatabase }) => Promise<void>): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), 'agent-session-events-wiring-'))
   const path = join(dir, 'agents.sqlite')
-  let database: AgentPlatformDatabase | undefined
+  let database: PlatformDatabase | undefined
   return (async () => {
     try {
-      database = createAgentPlatformDatabase(path)
+      database = createPlatformDatabase(path)
       await run({ path, database })
     } finally {
       try {
@@ -210,7 +210,7 @@ describe('过程账本接线：一轮完整过程 + 重启读回', () => {
 
       // 关掉再打开：那轮过程还在，仍按 seq 读回。
       database.connection.close()
-      const reopened = createAgentPlatformDatabase(path)
+      const reopened = createPlatformDatabase(path)
       try {
         const afterRestart = listAgentSessionEventsByEpoch(reopened, {
           sessionId: 'session-1',

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { createAgentPlatformDatabase } from '../../ai/agent-platform/db/createAgentPlatformDatabase'
+import { createPlatformDatabase } from '../../storage/platformDatabase/createPlatformDatabase'
 import { retainChannelAcceptance, setChannelAcceptanceOverride } from '../channelAcceptanceOverride'
 import { QqRuntimeRepository } from './QqRuntimeRepository'
 
@@ -17,8 +17,8 @@ import { QqRuntimeRepository } from './QqRuntimeRepository'
 const CHANNEL_ID = 'qq-acceptance'
 const GENERATION = 31
 
-function seed(): ReturnType<typeof createAgentPlatformDatabase> {
-  const database = createAgentPlatformDatabase(':memory:')
+function seed(): ReturnType<typeof createPlatformDatabase> {
+  const database = createPlatformDatabase(':memory:')
   database.connection.exec(`
     insert into agent_entities(id,type,name,mcps_json,disabled_tools_json,order_key,created_at,updated_at)
       values('agent-a','custom','Agent','[]','[]','a','2026-11-11','2026-11-11');

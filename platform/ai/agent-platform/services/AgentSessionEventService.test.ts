@@ -4,7 +4,7 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { createAgentPlatformDatabase, type AgentPlatformDatabase } from '../db/createAgentPlatformDatabase'
+import { createPlatformDatabase, type PlatformDatabase } from '../../../storage/platformDatabase/createPlatformDatabase'
 import {
   appendAgentSessionEvents,
   listAgentSessionEventEpochs,
@@ -77,13 +77,13 @@ function storeOf(sessions: AgentSessionEntity[]): AgentPlatformStateStore {
   }
 }
 
-function withDatabase(run: (context: { path: string; database: AgentPlatformDatabase }) => Promise<void>): Promise<void> {
+function withDatabase(run: (context: { path: string; database: PlatformDatabase }) => Promise<void>): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), 'agent-session-event-service-'))
   const path = join(dir, 'agents.sqlite')
-  let database: AgentPlatformDatabase | undefined
+  let database: PlatformDatabase | undefined
   return (async () => {
     try {
-      database = createAgentPlatformDatabase(path)
+      database = createPlatformDatabase(path)
       await run({ path, database })
     } finally {
       try {
@@ -109,7 +109,7 @@ function event(overrides: Partial<NewAgentSessionEvent> = {}): NewAgentSessionEv
   }
 }
 
-function serviceFor(database: AgentPlatformDatabase, sessions = [session('session-1')]): AgentSessionEventService {
+function serviceFor(database: PlatformDatabase, sessions = [session('session-1')]): AgentSessionEventService {
   return new AgentSessionEventService(storeOf(sessions), {
     sessionEvents: {
       listByEpoch: (input) => listAgentSessionEventsByEpoch(database, input),

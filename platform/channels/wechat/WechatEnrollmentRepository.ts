@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
-import type { AgentPlatformDatabase } from '../../ai/agent-platform/db/createAgentPlatformDatabase'
+import type { PlatformDatabase } from '../../storage/platformDatabase/createPlatformDatabase'
 import { wechatChannelSql } from '../ChannelManagementPredicates'
 
 const WECHAT_CHANNEL_C_SQL = wechatChannelSql('c')
@@ -10,7 +10,7 @@ export type WechatQrEnrollmentSafeView = { operationId: string; state: 'pending'
 
 /** Main-process journal deliberately stores no QR payload, context value, token, or file path. */
 export class WechatEnrollmentRepository {
-  constructor(private readonly database: AgentPlatformDatabase) {}
+  constructor(private readonly database: PlatformDatabase) {}
 
   begin(channelId: string, ttlMs = 5 * 60_000, now = new Date()): WechatQrEnrollmentSafeView | null {
     const expiresAt = new Date(now.getTime() + Math.max(1_000, Math.min(ttlMs, 15 * 60_000))).toISOString()

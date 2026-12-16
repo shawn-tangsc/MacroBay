@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
-import type { AgentPlatformDatabase } from '../../ai/agent-platform/db/createAgentPlatformDatabase'
+import type { PlatformDatabase } from '../../storage/platformDatabase/createPlatformDatabase'
 import { supportedChannelSql } from '../ChannelManagementPredicates'
 import { isChannelRuntimeFailureMirrorCode, mirrorRuntimeFailure } from '../channelRuntimeFailureMirror'
 
@@ -10,7 +10,7 @@ const RUNTIME_CHANNEL_C_SQL = (): string => supportedChannelSql('c')
 
 /** Metadata-only polling cursor. It never stores a Telegram update body or token. */
 export class TelegramOffsetRepository {
-  constructor(private readonly database: AgentPlatformDatabase) {}
+  constructor(private readonly database: PlatformDatabase) {}
 
   get(channelId: string): number {
     const row = this.database.connection.prepare(

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { createAgentPlatformDatabase } from '../ai/agent-platform/db/createAgentPlatformDatabase'
+import { createPlatformDatabase } from '../storage/platformDatabase/createPlatformDatabase'
 import { autoBindDeliveryTarget } from './channelAutoTargetBinding'
 import { channelConversationTitle } from './channelConversationName'
 import { resolveDeliveryTarget, type ChannelTargetView } from './channelDeliveryTargetResolution'
@@ -14,7 +14,7 @@ import { seedChannelAdapterSupport } from './channelTestSupport'
  */
 
 function seed(options: { withTarget: boolean }) {
-  const database = createAgentPlatformDatabase(':memory:')
+  const database = createPlatformDatabase(':memory:')
   seedChannelAdapterSupport(database, ['telegram'])
   database.connection.exec(`
     insert into agent_entities(id,type,name,mcps_json,disabled_tools_json,order_key,created_at,updated_at)
@@ -53,7 +53,7 @@ describe('conversation title', () => {
 })
 
 describe('delivery target resolution without an explicit binding', () => {
-  const view = (database: ReturnType<typeof createAgentPlatformDatabase>): ChannelTargetView => ({
+  const view = (database: ReturnType<typeof createPlatformDatabase>): ChannelTargetView => ({
     list: () => [{
       id: 'channel-a', name: 'test', type: 'telegram', agentId: 'agent-a', state: 'runtime-ready',
       credential: { status: 'configured', hasCredential: true, revision: 2, maskedFields: {} }

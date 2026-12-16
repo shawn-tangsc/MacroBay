@@ -1,4 +1,4 @@
-import type { AgentPlatformDatabase } from '../ai/agent-platform/db/createAgentPlatformDatabase'
+import type { PlatformDatabase } from '../storage/platformDatabase/createPlatformDatabase'
 import type { ChannelAdapterKey } from './ChannelManagementPredicates'
 
 /**
@@ -6,7 +6,7 @@ import type { ChannelAdapterKey } from './ChannelManagementPredicates'
  * `ChannelAdapterEvidenceRepository.recordSuccessfulSmoke`.
  */
 export function seedChannelAdapterSupport(
-  database: AgentPlatformDatabase,
+  database: PlatformDatabase,
   adapterKeys: readonly ChannelAdapterKey[] = ['telegram'],
   adapterVersion = 'test-support'
 ): void {

@@ -20,7 +20,7 @@
 import { dirname } from 'node:path'
 
 import type { McpServerTool } from '../../../mcp/server'
-import type { AgentPlatformDatabase } from '../../../ai/agent-platform/db/createAgentPlatformDatabase'
+import type { PlatformDatabase } from '../../../storage/platformDatabase/createPlatformDatabase'
 import { createAskBot, createAskBotTool, listAskBotWorkflowNames, setAskBotWorkflowLog } from '@platform/ai/agent/frameworks/dsh/bypassEmbedAskBot'
 import { ASK_BOT_INNER_TIMEOUT_MS } from '@platform/ai/agent/frameworks/dsh/bypassEmbedAskBotLimits'
 import { mapDshInvocationToAskBot } from '@platform/ai/agent/frameworks/dsh/bypassEmbedAskBotInvoke'
@@ -105,7 +105,7 @@ export function setPlatformAskBotForTest(handle: PlatformAskBot | null): void {
 
 export function createAskBotPlatformTool(input: {
   log: (event: string, fields?: Record<string, unknown>) => void
-  database?: () => AgentPlatformDatabase | null
+  database?: () => PlatformDatabase | null
 }): McpServerTool {
   setAskBotWorkflowLog(input.log)
   const bots = () => {

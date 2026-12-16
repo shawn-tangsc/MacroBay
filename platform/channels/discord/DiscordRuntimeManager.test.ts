@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { createAgentPlatformDatabase } from '../../ai/agent-platform/db/createAgentPlatformDatabase'
+import { createPlatformDatabase } from '../../storage/platformDatabase/createPlatformDatabase'
 import { DiscordDeliveryTransport } from './DiscordDeliveryTransport'
 import { DISCORD_DEFAULT_INTENTS, DiscordRuntimeManager } from './DiscordRuntimeManager'
 import { DiscordRuntimeRepository } from './DiscordRuntimeRepository'

@@ -8,7 +8,7 @@
  * - **只在状态真的变化时写**（由调用方的运行态标志保证），不许每次轮询成功都写；
  * - 数值/原因照旧走已有异常码（409、401 之类），这里只管「起来」「停了」。
  */
-import type { AgentPlatformDatabase } from '../ai/agent-platform/db/createAgentPlatformDatabase'
+import type { PlatformDatabase } from '../storage/platformDatabase/createPlatformDatabase'
 import { recordRuntimeAudit } from './channelRuntimeAuditRetention'
 
 export type ChannelRuntimeLifecycleCode = 'channel-runtime-started' | 'channel-runtime-stopped'
@@ -24,7 +24,7 @@ export function lifecycleCodeOf(state: 'started' | 'stopped'): ChannelRuntimeLif
 
 /** 写一条起停记录；裁剪与保留期沿用运行审计表那一套（每频道最近 500 行）。 */
 export function recordRuntimeLifecycle(
-  database: AgentPlatformDatabase,
+  database: PlatformDatabase,
   channelId: string,
   state: 'started' | 'stopped',
   generation: number,

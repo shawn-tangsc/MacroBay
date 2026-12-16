@@ -1,4 +1,4 @@
-import type { AgentPlatformMigration } from '../createAgentPlatformDatabase'
+import type { PlatformMigration } from '../createPlatformDatabase'
 
 /**
  * 凭据恢复的重试计数。
@@ -10,7 +10,7 @@ import type { AgentPlatformMigration } from '../createAgentPlatformDatabase'
  *
  * 计数只增不减；操作一旦完成或放弃就不再进 `pendingOperations()`，所以不需要清零。
  */
-export const channelCredentialRecovery: AgentPlatformMigration[] = [
+export const channelCredentialRecovery: PlatformMigration[] = [
   {
     id: '0050_channel_management_recovery_attempts',
     up: `

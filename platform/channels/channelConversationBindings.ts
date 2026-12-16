@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
-import type { AgentPlatformDatabase } from '../ai/agent-platform/db/createAgentPlatformDatabase'
+import type { PlatformDatabase } from '../storage/platformDatabase/createPlatformDatabase'
 
 /**
  * 会话绑定的两处小查询（从仓储抽出来只为守住那份「只减不增」的体积基线）。
@@ -9,7 +9,7 @@ import type { AgentPlatformDatabase } from '../ai/agent-platform/db/createAgentP
  * 以及补偿时删掉的「刚建好但没被采纳」的那一条。
  */
 
-export function countChannelConversations(database: AgentPlatformDatabase, channelId: string): number {
+export function countChannelConversations(database: PlatformDatabase, channelId: string): number {
   const row = database.connection.prepare(
     'select count(*) as count from channel_conversations where channel_id = ?'
   ).get(channelId) as { count: number }
@@ -17,7 +17,7 @@ export function countChannelConversations(database: AgentPlatformDatabase, chann
 }
 
 export function deleteUnboundChannelConversation(
-  database: AgentPlatformDatabase,
+  database: PlatformDatabase,
   channelId: string,
   keyHash: string,
   sessionId: string
@@ -33,7 +33,7 @@ export function deleteUnboundChannelConversation(
  * 跨进程重启也有效（落库），所以两段并发不会各建一条会话。
  */
 export function reserveChannelConversationOperation(
-  database: AgentPlatformDatabase,
+  database: PlatformDatabase,
   input: { channelId: string; keyHash: string; generation: number; agentId: string; now: Date },
   currentAgentId: (channelId: string, generation: number) => string | null
 ): string | null {
@@ -54,7 +54,7 @@ export function reserveChannelConversationOperation(
 }
 
 export function releaseChannelConversationOperation(
-  database: AgentPlatformDatabase,
+  database: PlatformDatabase,
   channelId: string,
   keyHash: string,
   operationId: string
@@ -77,7 +77,7 @@ export type ChannelConversationRow = {
 }
 
 export function readChannelConversation(
-  database: AgentPlatformDatabase,
+  database: PlatformDatabase,
   channelId: string,
   keyHash: string
 ): ChannelConversationRow | null {
@@ -102,7 +102,7 @@ export function readChannelConversation(
 
 /** 建会话绑定；唯一约束保证同一 (频道, 会话) 只有一行——重复时返回已有那行，`created=false`。 */
 export function insertChannelConversation(
-  database: AgentPlatformDatabase,
+  database: PlatformDatabase,
   record: ChannelConversationRow,
   generation: number,
   agentId: string,
@@ -132,7 +132,7 @@ export function insertChannelConversation(
 
 /** `/new` 换会话：只改这一行的 session 与名字，旧的 Agent 会话留在存储里当历史。 */
 export function replaceChannelConversationSession(
-  database: AgentPlatformDatabase,
+  database: PlatformDatabase,
   input: { channelId: string; keyHash: string; sessionId: string; generation: number; agentId: string; sessionTitle?: string; now: Date },
   currentAgentId: (channelId: string, generation: number) => string | null
 ): boolean {
@@ -151,7 +151,7 @@ export function replaceChannelConversationSession(
  * 只用来让主进程替读者把那条会话选中。
  */
 export function readChannelConversationSession(
-  database: AgentPlatformDatabase,
+  database: PlatformDatabase,
   input: { channelId: string; conversationId: string }
 ): string | null {
   const row = database.connection.prepare(
@@ -167,7 +167,7 @@ export function readChannelConversationSession(
  * 「数据自己说谎」比没有这个字段更糟。目前没有消费者按它排序，先修准。
  */
 export function touchChannelConversation(
-  database: AgentPlatformDatabase,
+  database: PlatformDatabase,
   input: { channelId: string; conversationId: string; now: Date }
 ): boolean {
   return database.connection.prepare(
@@ -182,7 +182,7 @@ export function touchChannelConversation(
  * 投递回执只能回退成平台名。**只补空值**——已有名字（不管是谁写的）一个字节都不动。
  */
 export function fillChannelConversationTitle(
-  database: AgentPlatformDatabase,
+  database: PlatformDatabase,
   input: { channelId: string; keyHash: string; title: string }
 ): boolean {
   if (!input.title.trim()) return false
@@ -193,7 +193,7 @@ export function fillChannelConversationTitle(
 }
 
 /** 按 dispatch id 找到它属于哪个对话：同会话排队要用它当键，admit 之前就要拿到。 */
-export function findDispatchConversation(database: AgentPlatformDatabase, dispatchId: string): string | null {
+export function findDispatchConversation(database: PlatformDatabase, dispatchId: string): string | null {
   const row = database.connection.prepare(
     'select conversation_id from channel_inbound_work_items where dispatch_id = ?'
   ).get(dispatchId) as { conversation_id: string } | undefined
@@ -201,7 +201,7 @@ export function findDispatchConversation(database: AgentPlatformDatabase, dispat
 }
 
 /** 一条运行时审计（`channel-conversation-switched` 这类），走同一张表与同一套裁剪。 */
-export function recordConversationSwitchedAudit(database: AgentPlatformDatabase, channelId: string, generation: number, now: Date): void {
+export function recordConversationSwitchedAudit(database: PlatformDatabase, channelId: string, generation: number, now: Date): void {
   database.connection.prepare(
     `insert into channel_runtime_audits(id, channel_id, generation, code, created_at) values(?, ?, ?, 'channel-conversation-switched', ?)`
   ).run(randomUUID(), channelId, generation, now.toISOString())

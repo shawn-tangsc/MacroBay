@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { createAgentPlatformDatabase } from '../../ai/agent-platform/db/createAgentPlatformDatabase'
+import { createPlatformDatabase } from '../../storage/platformDatabase/createPlatformDatabase'
 import { seedChannelAdapterSupport } from '../channelTestSupport'
 import { DiscordGatewayHost } from './DiscordGatewayHost'
 import { DiscordRuntimeRepository } from './DiscordRuntimeRepository'
@@ -286,7 +286,7 @@ describe('discord gateway host', () => {
 
 describe('discord gateway sequence persistence', () => {
   it('refuses a write from an old generation, so a reconnect can never roll the cursor back', () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     database.connection.exec(`
       insert into agent_entities(id,type,name,mcps_json,disabled_tools_json,order_key,created_at,updated_at)
         values('agent-a','custom','Agent','[]','[]','a','2026-11-10','2026-11-10');

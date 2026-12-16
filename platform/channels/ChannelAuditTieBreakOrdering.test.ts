@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { createAgentPlatformDatabase, type AgentPlatformDatabase } from '../ai/agent-platform/db/createAgentPlatformDatabase'
+import { createPlatformDatabase, type PlatformDatabase } from '../storage/platformDatabase/createPlatformDatabase'
 import { ChannelDeliveryRepository } from './ChannelDeliveryRepository'
 import { ChannelInboundRepository } from './ChannelInboundRepository'
 import { ChannelManagementQueryRepository } from './ChannelManagementQueryRepository'
@@ -17,7 +17,7 @@ function ids(rows: Array<{ id: string }>): string[] {
   return rows.map((row) => row.id)
 }
 
-function seedManagedChannel(database: AgentPlatformDatabase): void {
+function seedManagedChannel(database: PlatformDatabase): void {
   database.connection.exec(`
     insert into agent_entities(id,type, name, mcps_json, disabled_tools_json, order_key, created_at, updated_at)
       values ('agent-a', 'general', 'Agent', '[]', '[]', '0', '2026-01-01', '2026-01-01');
@@ -28,7 +28,7 @@ function seedManagedChannel(database: AgentPlatformDatabase): void {
 
 describe('audit page tie-break', () => {
   it('orders delivery audits with the same created_at by id desc, not by insertion order', () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     database.connection.exec(`
       insert into channel_delivery_audits (id, channel_id, attempt_id, code, created_at) values
         ('audit-a', 'channel-a', 'attempt-1', 'channel-delivery-delivered', '${FIXED_CLOCK}'),
@@ -45,7 +45,7 @@ describe('audit page tie-break', () => {
   })
 
   it('orders management audits with the same created_at by id desc, not by insertion order', () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     seedManagedChannel(database)
     database.connection.exec(`
       insert into channel_management_audits (id, channel_id, actor_id, action, code, summary_json, created_at) values
@@ -60,7 +60,7 @@ describe('audit page tie-break', () => {
   })
 
   it('deletes same-created_at receipts by id asc under a bounded retention slice, not by insertion order', () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     seedManagedChannel(database)
     database.connection.exec(`
       insert into channel_receipts (id, channel_id, provider_event_key_ciphertext, provider_event_key_ref,

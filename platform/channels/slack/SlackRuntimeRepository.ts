@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
-import type { AgentPlatformDatabase } from '../../ai/agent-platform/db/createAgentPlatformDatabase'
+import type { PlatformDatabase } from '../../storage/platformDatabase/createPlatformDatabase'
 import { supportedChannelSql } from '../ChannelManagementPredicates'
 
 // 不能在模块加载时算死：支持判定里含进程内的「取证放行」（setChannelAcceptanceOverride），
@@ -9,7 +9,7 @@ const RUNTIME_CHANNEL_C_SQL = (): string => supportedChannelSql('c')
 
 /** Metadata-only Socket Mode state: event bodies, thread keys and URLs never enter SQLite. */
 export class SlackRuntimeRepository {
-  constructor(private readonly database: AgentPlatformDatabase) {}
+  constructor(private readonly database: PlatformDatabase) {}
 
   commitIfCurrent(channelId: string, generation: number, eventHash: string, cursor: string | null, now = new Date()): boolean {
     if (!eventHash || eventHash.length > 512 || (cursor !== null && cursor.length > 512)) return false

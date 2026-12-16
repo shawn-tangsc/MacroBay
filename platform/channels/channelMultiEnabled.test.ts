@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { createAgentPlatformDatabase } from '../ai/agent-platform/db/createAgentPlatformDatabase'
+import { createPlatformDatabase } from '../storage/platformDatabase/createPlatformDatabase'
 import { ChannelAdapterAcceptanceRegistry } from './ChannelAdapterAcceptanceRegistry'
 import { ChannelManagementRepository } from './ChannelManagementRepository'
 import { ChannelManagementService } from './ChannelManagementService'
@@ -21,7 +21,7 @@ import type { ChannelAdapterKey } from './ChannelManagementPredicates'
  * 审计词 `channel-single-enabled` 的旧行保留、新行不再产生：审计记的是当时确实发生过的自动停用。
  */
 
-type Database = ReturnType<typeof createAgentPlatformDatabase>
+type Database = ReturnType<typeof createPlatformDatabase>
 
 function seededChannel(database: Database, id: string, adapter: string, lifecycle = 'ready', requested = 0): void {
   database.connection.prepare(
@@ -31,7 +31,7 @@ function seededChannel(database: Database, id: string, adapter: string, lifecycl
 }
 
 function harness(adapters: readonly ChannelAdapterKey[] = ['telegram', 'slack']) {
-  const database = createAgentPlatformDatabase(':memory:')
+  const database = createPlatformDatabase(':memory:')
   seedChannelAdapterSupport(database, adapters)
   database.connection.exec(`insert into agent_entities(id,type,name,mcps_json,disabled_tools_json,order_key,created_at,updated_at)
     values('agent-a','custom','Agent','[]','[]','a','2026-11-12','2026-11-12')`)

@@ -1,4 +1,4 @@
-import type { AgentPlatformDatabase } from '../ai/agent-platform/db/createAgentPlatformDatabase'
+import type { PlatformDatabase } from '../storage/platformDatabase/createPlatformDatabase'
 import type { AgentChannelType } from '../ai/agent-platform/schemas/channelSchemas'
 import { ChannelAdapterAcceptanceRegistry } from './ChannelAdapterAcceptanceRegistry'
 import { ChannelAdapterEvidenceRepository } from './ChannelAdapterEvidenceRepository'
@@ -20,7 +20,7 @@ export type ChannelAdapterSupportRow = {
 export class ChannelAcceptanceService {
   private readonly evidence: ChannelAdapterEvidenceRepository
 
-  constructor(private readonly database: AgentPlatformDatabase) {
+  constructor(private readonly database: PlatformDatabase) {
     this.evidence = new ChannelAdapterEvidenceRepository(database)
   }
 

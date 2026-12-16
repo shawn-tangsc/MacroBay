@@ -12,7 +12,7 @@ import type { InstalledSkill } from '../schemas/skillSchemas'
 import type { ScheduledTaskEntity, TaskRunLogEntity } from '../schemas/taskSchemas'
 import type { AgentWorkspaceEntity } from '../schemas/workspaceSchemas'
 import type { McpToolsByServerId } from '../tools/agentToolCatalog'
-import { createAgentPlatformDatabase } from '../db/createAgentPlatformDatabase'
+import { createPlatformDatabase } from '../../../storage/platformDatabase/createPlatformDatabase'
 import { createAgentPlatformRepositories } from './createAgentPlatformRepositories'
 
 const workspace: AgentWorkspaceEntity = {
@@ -97,7 +97,7 @@ function messageFixture(input: {
 
 describe('agent platform sqlite repositories', () => {
   it('boots schema migrations and persists agents, workspaces, and sessions with cursor pagination', () => {
-    const db = createAgentPlatformDatabase(':memory:')
+    const db = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(db)
 
     repos.agents.upsert(agent)
@@ -116,7 +116,7 @@ describe('agent platform sqlite repositories', () => {
   it('finds an automation session by its group, reading one row out of two thousand', () => {
     // 判据：库里 2000 条会话时，按自动会话分组找一条只许读回 1 行。
     // 键用 `origin_group`：描述可改、内置会话还按语言各存一份，不能当身份。
-    const db = createAgentPlatformDatabase(':memory:')
+    const db = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(db)
     repos.workspaces.upsert(workspace)
     for (let index = 0; index < 2000; index += 1) {
@@ -185,7 +185,7 @@ describe('agent platform sqlite repositories', () => {
   it('keys on the ref, not on the display description', () => {
     // 两条会话描述一模一样、幂等键不同：按 ref 查必须各回各的。
     // 如果哪天有人把键换回 `description`，这条会立刻红（要么命中错的那条，要么报重复）。
-    const db = createAgentPlatformDatabase(':memory:')
+    const db = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(db)
     repos.workspaces.upsert(workspace)
     for (const [id, orderKey, ref] of [
@@ -212,7 +212,7 @@ describe('agent platform sqlite repositories', () => {
 
   it('refuses to pick one when two sessions share an automation ref', () => {
     // 同组两条说明数据已经不一致；悄悄挑一条继续跑，会把这件事一直藏下去。
-    const db = createAgentPlatformDatabase(':memory:')
+    const db = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(db)
     repos.workspaces.upsert(workspace)
     for (const id of ['session-a', 'session-b']) {
@@ -230,7 +230,7 @@ describe('agent platform sqlite repositories', () => {
   })
 
   it('keeps automation sessions out of the reader list, and their group with them', () => {
-    const db = createAgentPlatformDatabase(':memory:')
+    const db = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(db)
     repos.agents.upsert(agent)
     repos.workspaces.upsert(workspace)
@@ -260,7 +260,7 @@ describe('agent platform sqlite repositories', () => {
   })
 
   it('normalises a dirty or unknown origin to reader, never to automation', () => {
-    const db = createAgentPlatformDatabase(':memory:')
+    const db = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(db)
     repos.workspaces.upsert(workspace)
     // 写入口先筛一遍（未知值不落 automation），读入口再筛一遍：脏行不许把读者会话藏起来。
@@ -279,7 +279,7 @@ describe('agent platform sqlite repositories', () => {
     const dir = mkdtempSync(join(tmpdir(), 'agent-session-tools-'))
     try {
       const path = join(dir, 'agent.sqlite')
-      const db = createAgentPlatformDatabase(path)
+      const db = createPlatformDatabase(path)
       const repos = createAgentPlatformRepositories(db)
       repos.agents.upsert({ ...agent, configuration: { requireSessionToolAllowlist: true } })
       repos.workspaces.upsert(workspace)
@@ -289,7 +289,7 @@ describe('agent platform sqlite repositories', () => {
       })
       db.connection.close()
 
-      const reopened = createAgentPlatformDatabase(path)
+      const reopened = createPlatformDatabase(path)
       const repositories = createAgentPlatformRepositories(reopened)
       const rows = repositories.sessions.listAll(new Map([[workspace.id, workspace]]))
       expect(rows[0]?.allowedTools).toEqual(['WebSearch', 'WebFetch'])
@@ -301,7 +301,7 @@ describe('agent platform sqlite repositories', () => {
   })
 
   it('reads rows written before the allowlist column as an empty allowlist', () => {
-    const db = createAgentPlatformDatabase(':memory:')
+    const db = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(db)
     repos.workspaces.upsert(workspace)
     db.connection
@@ -320,7 +320,7 @@ describe('agent platform sqlite repositories', () => {
     const directory = mkdtempSync(join(tmpdir(), 'agent-daily-brief-effort-'))
     try {
       const path = join(directory, 'agent.sqlite')
-      const database = createAgentPlatformDatabase(path)
+      const database = createPlatformDatabase(path)
       const repos = createAgentPlatformRepositories(database)
       repos.agents.upsert({
         ...agent,
@@ -333,7 +333,7 @@ describe('agent platform sqlite repositories', () => {
         .run('0045_daily_brief_editor_effort_low')
       database.connection.close()
 
-      const reopened = createAgentPlatformDatabase(path)
+      const reopened = createPlatformDatabase(path)
       const repositories = createAgentPlatformRepositories(reopened)
       expect(repositories.agents.get('daily-brief-editor')?.configuration?.effort).toBe('max')
       reopened.connection.close()
@@ -346,7 +346,7 @@ describe('agent platform sqlite repositories', () => {
     const directory = mkdtempSync(join(tmpdir(), 'agent-daily-brief-effort-'))
     try {
       const path = join(directory, 'agent.sqlite')
-      const database = createAgentPlatformDatabase(path)
+      const database = createPlatformDatabase(path)
       const repos = createAgentPlatformRepositories(database)
       repos.agents.upsert({
         ...agent,
@@ -362,7 +362,7 @@ describe('agent platform sqlite repositories', () => {
         .run('0045_daily_brief_editor_effort_low')
       database.connection.close()
 
-      const reopened = createAgentPlatformDatabase(path)
+      const reopened = createPlatformDatabase(path)
       const repositories = createAgentPlatformRepositories(reopened)
       expect(repositories.agents.get('daily-brief-editor')?.configuration).toMatchObject({
         effort: 'low',
@@ -376,7 +376,7 @@ describe('agent platform sqlite repositories', () => {
   })
 
   it('stores only built-in tool names from the session allowlist', () => {
-    const db = createAgentPlatformDatabase(':memory:')
+    const db = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(db)
     repos.workspaces.upsert(workspace)
     repos.sessions.upsert({
@@ -390,7 +390,7 @@ describe('agent platform sqlite repositories', () => {
   })
 
   it('queries agents with search, stable sorting, and offset pagination at the repository layer', () => {
-    const db = createAgentPlatformDatabase(':memory:')
+    const db = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(db)
 
     repos.agents.upsert({
@@ -438,7 +438,7 @@ describe('agent platform sqlite repositories', () => {
   })
 
   it('queries workspaces with user filtering, id lookup, and path lookup at the repository layer', () => {
-    const db = createAgentPlatformDatabase(':memory:')
+    const db = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(db)
     const systemWorkspace: AgentWorkspaceEntity = {
       ...workspace,
@@ -474,7 +474,7 @@ describe('agent platform sqlite repositories', () => {
   })
 
   it('lists pinned sessions before unpinned sessions with cursor pagination', () => {
-    const db = createAgentPlatformDatabase(':memory:')
+    const db = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(db)
 
     repos.agents.upsert(agent)
@@ -496,7 +496,7 @@ describe('agent platform sqlite repositories', () => {
   })
 
   it('stores session messages newest-first with cursor pagination', () => {
-    const db = createAgentPlatformDatabase(':memory:')
+    const db = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(db)
     seedSessionGraph(repos)
 
@@ -520,7 +520,7 @@ describe('agent platform sqlite repositories', () => {
 
 
   it('keeps session cursors decodable when order keys include timestamp separators', () => {
-    const db = createAgentPlatformDatabase(':memory:')
+    const db = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(db)
 
     repos.workspaces.upsert(workspace)
@@ -557,7 +557,7 @@ describe('agent platform sqlite repositories', () => {
   })
 
   it('persists session pins and auxiliary platform state collections in sqlite transition tables', () => {
-    const db = createAgentPlatformDatabase(':memory:')
+    const db = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(db)
     seedSessionGraph(repos)
 
@@ -684,7 +684,7 @@ describe('agent platform sqlite repositories', () => {
   })
 
   it('writes installed skills and agent-skill bindings into row-level sqlite tables without legacy mirrors', () => {
-    const db = createAgentPlatformDatabase(':memory:')
+    const db = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(db)
     const skills: InstalledSkill[] = [
       {
@@ -753,7 +753,7 @@ describe('agent platform sqlite repositories', () => {
   })
 
   it('clears migrated platform state-entry mirrors during whole-state replace while keeping active selection fallback', () => {
-    const db = createAgentPlatformDatabase(':memory:')
+    const db = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(db)
     const mcpServers: McpServerEntity[] = [
       {
@@ -899,7 +899,7 @@ describe('agent platform sqlite repositories', () => {
   })
 
   it('queries installed skills with search and agent enabled-state projection at the repository layer', () => {
-    const db = createAgentPlatformDatabase(':memory:')
+    const db = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(db)
     const skills: InstalledSkill[] = [
       {
@@ -958,7 +958,7 @@ describe('agent platform sqlite repositories', () => {
   })
 
   it('updates skill rows and agent-skill bindings through focused writer seams', () => {
-    const db = createAgentPlatformDatabase(':memory:')
+    const db = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(db)
     const skills: InstalledSkill[] = [
       {
@@ -1031,7 +1031,7 @@ describe('agent platform sqlite repositories', () => {
   })
 
   it('can preserve skill row tables during whole-state replace after focused skill writers run', () => {
-    const db = createAgentPlatformDatabase(':memory:')
+    const db = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(db)
     const focusedSkill: InstalledSkill = {
       id: 'skill-focused',
@@ -1093,7 +1093,7 @@ describe('agent platform sqlite repositories', () => {
   })
 
   it('stores scheduled tasks in row-level sqlite tables with agent filtering and pagination', () => {
-    const db = createAgentPlatformDatabase(':memory:')
+    const db = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(db)
     const otherAgent: AgentEntity = {
       ...agent,
@@ -1172,7 +1172,7 @@ describe('agent platform sqlite repositories', () => {
   })
 
   it('stores task run logs in row-level sqlite tables with task filtering and pagination', () => {
-    const db = createAgentPlatformDatabase(':memory:')
+    const db = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(db)
     const logs: TaskRunLogEntity[] = [
       {
@@ -1223,7 +1223,7 @@ describe('agent platform sqlite repositories', () => {
   })
 
   it('does not let ordinary run-log replacement or whole-state replacement delete or rewrite durable history', () => {
-    const db = createAgentPlatformDatabase(':memory:')
+    const db = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(db)
     repos.taskRunLogs.upsert({
       id: 'run-durable', scheduleId: 'task-original', agentId: 'agent-original', taskNameSnapshot: 'Original task',
@@ -1251,7 +1251,7 @@ describe('agent platform sqlite repositories', () => {
   })
 
   it('returns stable keyset all-task pages and persists automation maintenance checkpoints outside Agent state', () => {
-    const db = createAgentPlatformDatabase(':memory:')
+    const db = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(db)
     repos.tasks.upsert({
       id: 'task-active', agentId: agent.id, name: 'Active task', prompt: 'Run', trigger: { kind: 'interval', ms: 5 * 60_000 },
@@ -1286,7 +1286,7 @@ describe('agent platform sqlite repositories', () => {
   })
 
   it('persists task history snapshots and pages delivery attempts and mutation audits independently of task definitions', () => {
-    const db = createAgentPlatformDatabase(':memory:')
+    const db = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(db)
     repos.tasks.upsert({
       id: 'task-history', agentId: agent.id, name: 'History task', prompt: 'Run', trigger: { kind: 'interval', ms: 5 * 60_000 },
@@ -1325,7 +1325,7 @@ describe('agent platform sqlite repositories', () => {
   })
 
   it('finds delivery attempts exactly and allocates target attempt numbers without a history page', () => {
-    const db = createAgentPlatformDatabase(':memory:')
+    const db = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(db)
     repos.taskDeliveryAttempts.insertPending({
       id: 'attempt-old', runLogId: 'run-sequenced', taskId: 'task-1', agentId: agent.id, taskNameSnapshot: 'Task one',
@@ -1362,7 +1362,7 @@ describe('agent platform sqlite repositories', () => {
   })
 
   it('keeps existing run history ownership snapshots immutable while allowing terminal metadata updates', () => {
-    const db = createAgentPlatformDatabase(':memory:')
+    const db = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(db)
     repos.taskRunLogs.upsert({
       id: 'run-immutable', scheduleId: 'task-original', agentId: 'agent-original', taskNameSnapshot: 'Original task',
@@ -1387,7 +1387,7 @@ describe('agent platform sqlite repositories', () => {
   })
 
   it('marks stale pending delivery attempts unknown without loading them into Agent state', () => {
-    const db = createAgentPlatformDatabase(':memory:')
+    const db = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(db)
     repos.taskDeliveryAttempts.insertPending({
       id: 'attempt-stale', runLogId: 'run-stale', taskId: 'task-stale', agentId: agent.id, taskNameSnapshot: 'Stale task',
@@ -1407,7 +1407,7 @@ describe('agent platform sqlite repositories', () => {
   })
 
   it('removes old run history together with its delivery attempts in bounded batches', () => {
-    const db = createAgentPlatformDatabase(':memory:')
+    const db = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(db)
     repos.taskRunLogs.upsert({
       id: 'run-old', scheduleId: 'task-old', agentId: agent.id, taskNameSnapshot: 'Old task',
@@ -1440,7 +1440,7 @@ describe('agent platform sqlite repositories', () => {
     const heapBefore = process.memoryUsage().heapUsed
     const startedAt = performance.now()
     try {
-      const database = createAgentPlatformDatabase(path)
+      const database = createPlatformDatabase(path)
       const repos = createAgentPlatformRepositories(database)
       const history: TaskRunLogEntity[] = Array.from({ length: 10_000 }, (_, index) => ({
         id: `run-${String(index).padStart(5, '0')}`,
@@ -1465,7 +1465,7 @@ describe('agent platform sqlite repositories', () => {
       expect(repos.taskRunLogs.list(taskId, { limit: 1 }).total).toBe(9_500)
       database.connection.close()
 
-      const reopened = createAgentPlatformDatabase(path)
+      const reopened = createPlatformDatabase(path)
       const reopenedRepos = createAgentPlatformRepositories(reopened)
       expect(reopenedRepos.taskRunLogs.deleteOlderThan('2026-01-01T00:00:00.000Z', 500)).toEqual({
         deletedRuns: 500,
@@ -1487,7 +1487,7 @@ describe('agent platform sqlite repositories', () => {
   })
 
   it('removes delivery attempts older than the attempt retention cutoff without deleting warm runs', () => {
-    const db = createAgentPlatformDatabase(':memory:')
+    const db = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(db)
     repos.taskRunLogs.upsert({
       id: 'run-warm', scheduleId: 'task-warm', agentId: agent.id, taskNameSnapshot: 'Warm task',
@@ -1511,7 +1511,7 @@ describe('agent platform sqlite repositories', () => {
   })
 
   it('prevents delivery-attempt status rewrites outside the pending to terminal transition', () => {
-    const db = createAgentPlatformDatabase(':memory:')
+    const db = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(db)
     expect(() => repos.taskDeliveryAttempts.insertPending({
       id: 'attempt-invalid', runLogId: 'run-1', taskId: 'task-1', agentId: agent.id, taskNameSnapshot: 'Task',
@@ -1534,7 +1534,7 @@ describe('agent platform sqlite repositories', () => {
   })
 
   it('preserves task run logs while deleting task definitions and channel subscriptions', () => {
-    const db = createAgentPlatformDatabase(':memory:')
+    const db = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(db)
     repos.tasks.upsert({
       id: 'task-delete',
@@ -1570,7 +1570,7 @@ describe('agent platform sqlite repositories', () => {
   })
 
   it('rejects legacy Channel writes while preserving task-subscription storage', () => {
-    const db = createAgentPlatformDatabase(':memory:')
+    const db = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(db)
     const channels: AgentChannelEntity[] = [
       {
@@ -1617,7 +1617,7 @@ describe('agent platform sqlite repositories', () => {
   })
 
   it('stores MCP servers, tools, and runtime status in row-level sqlite tables', () => {
-    const db = createAgentPlatformDatabase(':memory:')
+    const db = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(db)
     const servers: McpServerEntity[] = [
       {
@@ -1692,7 +1692,7 @@ describe('agent platform sqlite repositories', () => {
   })
 
   it('rejects channel row-level writes without replacing the whole platform state', () => {
-    const db = createAgentPlatformDatabase(':memory:')
+    const db = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(db)
     const channel: AgentChannelEntity = {
       id: 'channel-1',
@@ -1720,7 +1720,7 @@ describe('agent platform sqlite repositories', () => {
   })
 
   it('rejects legacy Channel writes before task subscriptions can target them', () => {
-    const db = createAgentPlatformDatabase(':memory:')
+    const db = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(db)
     const channel: AgentChannelEntity = {
       id: 'channel-delete',
@@ -1761,7 +1761,7 @@ describe('agent platform sqlite repositories', () => {
   })
 
   it('stores active agent and session selection in a row-level sqlite table', () => {
-    const db = createAgentPlatformDatabase(':memory:')
+    const db = createPlatformDatabase(':memory:')
     const repos = createAgentPlatformRepositories(db)
 
     repos.activeSelection.set({ activeAgentId: agent.id, activeSessionId: 'session-1' })
@@ -1784,7 +1784,7 @@ describe('agent platform sqlite repositories', () => {
     const dir = mkdtempSync(join(tmpdir(), 'agent-session-origin-state-'))
     try {
       const path = join(dir, 'agent.sqlite')
-      const db = createAgentPlatformDatabase(path)
+      const db = createPlatformDatabase(path)
       const repos = createAgentPlatformRepositories(db)
       repos.agents.upsert(agent)
       repos.workspaces.upsert(workspace)
@@ -1793,7 +1793,7 @@ describe('agent platform sqlite repositories', () => {
       db.connection.prepare("insert into agent_sessions (id, agent_id, name, workspace_id, order_key, origin, origin_ref, created_at, updated_at) values ('session-old','" + agent.id + "','Old','" + workspace.id + "','0002','automation',null,'2026-01-01T00:00:00.000Z','2026-01-01T00:00:00.000Z')").run()
       db.connection.close()
 
-      const reopened = createAgentPlatformDatabase(path)
+      const reopened = createPlatformDatabase(path)
       const rows = createAgentPlatformRepositories(reopened).sessions.listAll(new Map([[workspace.id, workspace]]))
       expect(rows.find((row) => row.id === 'session-1')?.originState).toBe('superseded')
       expect(rows.find((row) => row.id === 'session-old')?.originState).toBe('current')
@@ -1807,7 +1807,7 @@ describe('agent platform sqlite repositories', () => {
     const dir = mkdtempSync(join(tmpdir(), 'agent-message-owner-'))
     try {
       const path = join(dir, 'agent.sqlite')
-      const db = createAgentPlatformDatabase(path)
+      const db = createPlatformDatabase(path)
       const repos = createAgentPlatformRepositories(db, { bootId: 'boot-current' })
       repos.agents.upsert(agent)
       repos.workspaces.upsert(workspace)

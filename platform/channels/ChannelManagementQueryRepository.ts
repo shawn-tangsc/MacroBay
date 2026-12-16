@@ -1,4 +1,4 @@
-import type { AgentPlatformDatabase } from '../ai/agent-platform/db/createAgentPlatformDatabase'
+import type { PlatformDatabase } from '../storage/platformDatabase/createPlatformDatabase'
 import { credentialFieldsFor } from './channelCredentialPreview'
 import { managedChannelSql } from './ChannelManagementPredicates'
 import type { AgentPermissionMode } from '../ai/agent-platform/schemas/agentSchemas'
@@ -38,7 +38,7 @@ const MANAGED_CHANNEL_SQL = managedChannelSql()
 
 /** Safe projections only: provider keys, cipher material, refs and session IDs never leave this repository. */
 export class ChannelManagementQueryRepository {
-  constructor(private readonly database: AgentPlatformDatabase) {}
+  constructor(private readonly database: PlatformDatabase) {}
 
   get(id: string): ChannelManagementSafeView | null {
     const row = this.database.connection.prepare(

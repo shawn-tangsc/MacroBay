@@ -4,7 +4,7 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { createAgentPlatformDatabase } from '../db/createAgentPlatformDatabase'
+import { createPlatformDatabase } from '../../../storage/platformDatabase/createPlatformDatabase'
 import {
   AiTokenUsageRejected,
   aiTokenUsageTableExists,
@@ -21,9 +21,9 @@ import {
  * `ai_token_usage` 的判据（殿稿 §14.3）。三态分开是这张表唯一不能错的地方：
  * **`absent` 记成 0，事后在成本报表里与「真的用了 0」分不开**——那是第二真相。
  */
-function database(): { db: ReturnType<typeof createAgentPlatformDatabase>; dispose: () => void } {
+function database(): { db: ReturnType<typeof createPlatformDatabase>; dispose: () => void } {
   const dir = mkdtempSync(join(tmpdir(), 'ai-token-usage-'))
-  const db = createAgentPlatformDatabase(join(dir, 'agents.sqlite'))
+  const db = createPlatformDatabase(join(dir, 'agents.sqlite'))
   return { db, dispose: () => { db.connection.close(); rmSync(dir, { recursive: true, force: true }) } }
 }
 

@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { createAgentPlatformDatabase } from '../ai/agent-platform/db/createAgentPlatformDatabase'
+import { createPlatformDatabase } from '../storage/platformDatabase/createPlatformDatabase'
 import { ChannelAdapterAcceptanceRegistry } from './ChannelAdapterAcceptanceRegistry'
 import { ChannelAdapterEvidenceRepository } from './ChannelAdapterEvidenceRepository'
 import type { ChannelAdapterAcceptanceEntry } from './channelContracts'
 
 describe('ChannelAdapterEvidenceRepository', () => {
   it('keeps Telegram planned unless a restricted main-process complete smoke record is persisted', () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     const evidence = new ChannelAdapterEvidenceRepository(database)
     const registry = new ChannelAdapterAcceptanceRegistry()
     evidence.load(registry)
@@ -22,7 +22,7 @@ describe('ChannelAdapterEvidenceRepository', () => {
   })
 
   it('projects runtime support only from current, unrevoked evidence', () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     const evidence = new ChannelAdapterEvidenceRepository(database)
     evidence.load(new ChannelAdapterAcceptanceRegistry())
     const blocked = database.connection.prepare(
@@ -46,7 +46,7 @@ describe('ChannelAdapterEvidenceRepository', () => {
   })
 
   it('maps the Lark carrier to the lark adapter key when recording support', () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     const evidence = new ChannelAdapterEvidenceRepository(database)
     evidence.load(new ChannelAdapterAcceptanceRegistry())
     evidence.recordSuccessfulSmoke({
@@ -61,7 +61,7 @@ describe('ChannelAdapterEvidenceRepository', () => {
   })
 
   it('loads only the current version and never lets superseded evidence re-enable an adapter', () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     const evidence = new ChannelAdapterEvidenceRepository(database)
     evidence.recordSuccessfulSmoke({ entry: supported('release-a'), actor: 'smoke', realSmokeAt: '2026-07-19T00:00:00.000Z' })
     evidence.recordSuccessfulSmoke({ entry: supported('release-b'), actor: 'smoke', realSmokeAt: '2026-07-20T00:00:00.000Z' })
@@ -73,7 +73,7 @@ describe('ChannelAdapterEvidenceRepository', () => {
   })
 
   it('rejects an attempt to requalify a superseded or revoked version', () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     const evidence = new ChannelAdapterEvidenceRepository(database)
     evidence.recordSuccessfulSmoke({ entry: supported('release-a'), actor: 'smoke', realSmokeAt: '2026-07-19T00:00:00.000Z' })
     evidence.recordSuccessfulSmoke({ entry: supported('release-b'), actor: 'smoke', realSmokeAt: '2026-07-20T00:00:00.000Z' })
@@ -83,7 +83,7 @@ describe('ChannelAdapterEvidenceRepository', () => {
   })
 
   it('resets an existing registry to fail closed when its current evidence is revoked', () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     const evidence = new ChannelAdapterEvidenceRepository(database)
     evidence.recordSuccessfulSmoke({ entry: supported(), actor: 'smoke', realSmokeAt: '2026-07-19T00:00:00.000Z' })
     const registry = new ChannelAdapterAcceptanceRegistry()
@@ -96,7 +96,7 @@ describe('ChannelAdapterEvidenceRepository', () => {
   })
 
   it('does not backfill a revoked current record from the legacy one-row source after restart', () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     const evidence = new ChannelAdapterEvidenceRepository(database)
     evidence.recordSuccessfulSmoke({ entry: supported(), actor: 'smoke', realSmokeAt: '2026-07-19T00:00:00.000Z' })
     database.connection.prepare(
@@ -111,7 +111,7 @@ describe('ChannelAdapterEvidenceRepository', () => {
   })
 
   it('fails closed for a legacy row that lacks the full evidence contract', () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     const incomplete = { ...supported(), sendSmokeAt: null }
     database.connection.prepare(
       'insert into channel_adapter_acceptance_evidence(adapter_type,evidence_json,recorded_at,recorded_by) values(?,?,?,?)'

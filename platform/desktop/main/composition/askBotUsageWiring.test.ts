@@ -4,8 +4,8 @@ import { join } from 'node:path'
 
 import { afterEach, describe, expect, it } from 'vitest'
 
-import type { AgentPlatformDatabase } from '../../../ai/agent-platform/db/createAgentPlatformDatabase'
-import { createAgentPlatformDatabase } from '../../../ai/agent-platform/db/createAgentPlatformDatabase'
+import type { PlatformDatabase } from '../../../storage/platformDatabase/createPlatformDatabase'
+import { createPlatformDatabase } from '../../../storage/platformDatabase/createPlatformDatabase'
 import { recordAskBotUsage } from './askBotUsage'
 
 /**
@@ -20,9 +20,9 @@ afterEach(() => {
   cleanup = []
 })
 
-function database(): AgentPlatformDatabase {
+function database(): PlatformDatabase {
   const dir = mkdtempSync(join(tmpdir(), 'ask-bot-usage-'))
-  const db = createAgentPlatformDatabase(join(dir, 'agents.sqlite'))
+  const db = createPlatformDatabase(join(dir, 'agents.sqlite'))
   cleanup.push(() => {
     db.connection.close()
     rmSync(dir, { recursive: true, force: true })
@@ -42,7 +42,7 @@ function entry(overrides: Partial<Parameters<typeof recordAskBotUsage>[0]['entry
   }
 }
 
-const rowsOf = (db: AgentPlatformDatabase): Array<Record<string, unknown>> =>
+const rowsOf = (db: PlatformDatabase): Array<Record<string, unknown>> =>
   db.connection.prepare(`select id, unit, task_kind, bot_id, task_id, trace_id, provider_id, model_id,
       total_tokens, prompt_tokens, completion_tokens, usage_state, usage_reason, reported_by
     from ai_token_usage order by id`).all() as Array<Record<string, unknown>>
@@ -104,7 +104,7 @@ describe('ask_bot 记账落进 ai_token_usage', () => {
           throw new Error('database is locked')
         }
       }
-    } as unknown as AgentPlatformDatabase
+    } as unknown as PlatformDatabase
     const log = [] as Array<{ event: string; fields?: Record<string, unknown> }>
 
     expect(() => recordAskBotUsage({ database: broken, bots: [], entry: entry(), log: (event, fields) => log.push({ event, fields }) }))

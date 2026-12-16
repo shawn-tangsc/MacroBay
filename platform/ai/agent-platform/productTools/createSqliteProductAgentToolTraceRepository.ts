@@ -1,9 +1,9 @@
-import type { AgentPlatformDatabase } from '../db/createAgentPlatformDatabase'
+import type { PlatformDatabase } from '../../../storage/platformDatabase/createPlatformDatabase'
 import { createAgentPlatformRepositories } from '../repositories/createAgentPlatformRepositories'
 import type { ProductAgentToolTraceRepository } from './productAgentToolTraceRepository'
 
 export function createSqliteProductAgentToolTraceRepository(
-  database: AgentPlatformDatabase
+  database: PlatformDatabase
 ): ProductAgentToolTraceRepository {
   const repositories = createAgentPlatformRepositories(database)
   return {

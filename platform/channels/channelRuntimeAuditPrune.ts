@@ -1,4 +1,4 @@
-import type { AgentPlatformDatabase } from '../ai/agent-platform/db/createAgentPlatformDatabase'
+import type { PlatformDatabase } from '../storage/platformDatabase/createPlatformDatabase'
 import {
   CHANNEL_RUNTIME_AUDIT_KEEP,
   CHANNEL_RUNTIME_LIFECYCLE_KEEP
@@ -19,7 +19,7 @@ export type ChannelRuntimeAuditPruneResult = Readonly<{
 }>
 
 export function pruneChannelRuntimeAudits(
-  database: AgentPlatformDatabase,
+  database: PlatformDatabase,
   options: Readonly<{
     keep?: number
     lifecycleKeep?: number
@@ -70,7 +70,7 @@ export function pruneChannelRuntimeAudits(
   return Object.freeze({ removedFailureRows, removedLifecycleRows })
 }
 
-function count(database: AgentPlatformDatabase, channelId: string, predicate: string): number {
+function count(database: PlatformDatabase, channelId: string, predicate: string): number {
   const row = database.connection.prepare(
     `select count(*) as count from channel_runtime_audits where channel_id = ? and ${predicate}`
   ).get(channelId) as { count: number }

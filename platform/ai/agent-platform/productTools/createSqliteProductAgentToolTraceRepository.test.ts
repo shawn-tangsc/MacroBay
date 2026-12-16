@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { createAgentPlatformDatabase } from '../db/createAgentPlatformDatabase'
+import { createPlatformDatabase } from '../../../storage/platformDatabase/createPlatformDatabase'
 import { createSqliteProductAgentToolTraceRepository } from './createSqliteProductAgentToolTraceRepository'
 
 describe('createSqliteProductAgentToolTraceRepository', () => {
   it('inserts terminal traces directly and finalizes running traces', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     const repository = createSqliteProductAgentToolTraceRepository(database)
 
     await repository.insert({

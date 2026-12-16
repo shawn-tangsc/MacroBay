@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { createAgentPlatformDatabase } from '../ai/agent-platform/db/createAgentPlatformDatabase'
+import { createPlatformDatabase } from '../storage/platformDatabase/createPlatformDatabase'
 import { ChannelAdapterAcceptanceRegistry } from './ChannelAdapterAcceptanceRegistry'
 import { ChannelManagementRepository } from './ChannelManagementRepository'
 import { ChannelManagementService } from './ChannelManagementService'
@@ -17,7 +17,7 @@ import { ChannelSecureHandoff } from './ChannelSecureHandoff'
  */
 
 function seed(options: { lifecycle: string; credentialHealth: string; withTarget: boolean }) {
-  const database = createAgentPlatformDatabase(':memory:')
+  const database = createPlatformDatabase(':memory:')
   // 六行全 blocked：一条真机证据都没有。
   database.connection.exec(`
     insert into agent_entities(id,type,name,mcps_json,disabled_tools_json,order_key,created_at,updated_at)

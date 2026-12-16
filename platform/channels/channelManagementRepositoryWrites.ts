@@ -7,7 +7,7 @@
  * 频道级工作目录会是第二个工作区权威，两样都不该有第二个答案。新建时这两列就是 NULL（读侧按
  * 「系统目录 / 继承助手」解释），编辑时也不碰它们——老行里的历史值原样留着，不会被悄悄改写。
  */
-import type { AgentPlatformDatabase } from '../ai/agent-platform/db/createAgentPlatformDatabase'
+import type { PlatformDatabase } from '../storage/platformDatabase/createPlatformDatabase'
 import { managedChannelSql } from './ChannelManagementPredicates'
 
 export type ManagedChannelCreateInput = {
@@ -28,7 +28,7 @@ export type ManagedChannelUpdateInput = {
 
 const MANAGED_CHANNEL_SQL = managedChannelSql()
 
-export function insertManagedChannel(database: AgentPlatformDatabase, input: ManagedChannelCreateInput): boolean {
+export function insertManagedChannel(database: PlatformDatabase, input: ManagedChannelCreateInput): boolean {
 
   return database.connection
     .prepare(
@@ -53,7 +53,7 @@ export function insertManagedChannel(database: AgentPlatformDatabase, input: Man
 }
 
 export function updateManagedChannelRow(
-  database: AgentPlatformDatabase,
+  database: PlatformDatabase,
   id: string,
   input: ManagedChannelUpdateInput,
   hooks: { invalidateLifecycleOwner: (id: string) => void; fence: (id: string, at: string) => void }
@@ -87,7 +87,7 @@ export function updateManagedChannelRow(
  * 恢复一个用户明确停用的频道时，不能替他把状态改成「已启用」。
  */
 export function settleReservedCredentialMetadata(
-  database: AgentPlatformDatabase,
+  database: PlatformDatabase,
   input: { channelId: string; ref: string; expectedRevision: number | null; observedRevision: number; now: string }
 ): boolean {
   return database.connection.prepare(
@@ -100,7 +100,7 @@ export function settleReservedCredentialMetadata(
 }
 
 /** 记一次恢复失败并返回累计次数：给「永远好不了的操作」一个上限，而不是无限重试。 */
-export function recordCredentialRecoveryFailure(database: AgentPlatformDatabase, id: string): number {
+export function recordCredentialRecoveryFailure(database: PlatformDatabase, id: string): number {
   database.connection.prepare(
     'update channel_management_operations set recovery_attempts = recovery_attempts + 1 where id = ?'
   ).run(id)
@@ -112,7 +112,7 @@ export function recordCredentialRecoveryFailure(database: AgentPlatformDatabase,
 
 /** 启动恢复要核对健康度的那些行（有凭据、非微信、不在删除中）。 */
 export function listManagedCredentialRows(
-  database: AgentPlatformDatabase
+  database: PlatformDatabase
 ): Array<{ channelId: string; ref: string; revision: number }> {
   return database.connection.prepare(
     `select id, credential_ref, credential_revision from agent_channels
@@ -127,7 +127,7 @@ export function listManagedCredentialRows(
 
 /** 只改健康度这一格；已删除的行不再回写。 */
 export function setManagedCredentialHealth(
-  database: AgentPlatformDatabase,
+  database: PlatformDatabase,
   channelId: string,
   health: 'configured' | 'missing' | 'unavailable',
   now: string
@@ -146,7 +146,7 @@ export function setManagedCredentialHealth(
  * 「恢复失败 → 放弃 → 下次还是不能动」正是这么来的。owner token 是一笔调用一个，按 token 删不会误伤别人。
  */
 export function abandonCredentialOperation(
-  database: AgentPlatformDatabase,
+  database: PlatformDatabase,
   operationId: string,
   code: string,
   now: string
@@ -175,7 +175,7 @@ export function abandonCredentialOperation(
  * `beginLifecycleOwner` 要求这个频道没有任何 owner 行，用户下一次启用/保存会直接被挡。
  * 这里用一条幂等的 SQL 收口：只删「这条操作自己的 token 且操作已终结」的那一行。
  */
-export function releaseSettledOperationOwner(database: AgentPlatformDatabase, operationId: string): void {
+export function releaseSettledOperationOwner(database: PlatformDatabase, operationId: string): void {
   database.connection.prepare(
     `delete from channel_telegram_lifecycle_operations
      where channel_id = (select channel_id from channel_management_operations where id = ?)

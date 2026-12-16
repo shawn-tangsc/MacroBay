@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import type { AgentPlatformDatabase } from '../db/createAgentPlatformDatabase'
+import type { PlatformDatabase } from '../../../storage/platformDatabase/createPlatformDatabase'
 
 /**
  * `ai_token_usage` 的唯一写口与读口（殿稿 §14.2/§14.3；Chief 2026-12-10 点头）。
@@ -116,7 +116,7 @@ function toColumns(usage: AiTokenUsageState): {
  * 写失败（库坏了、被锁）只能由调用方决定怎么记——它不该让已经拿到的工具结果变成失败。
  */
 export function recordAiTokenUsage(
-  database: AgentPlatformDatabase,
+  database: PlatformDatabase,
   input: AiTokenUsageInput
 ): Readonly<{ state: 'inserted' | 'duplicate' }> {
   if (!aiTokenUsageUnits.includes(input.unit)) throw new AiTokenUsageRejected('invalid-unit', String(input.unit))
@@ -174,7 +174,7 @@ export type AiTokenUsageRow = Readonly<{
 }>
 
 export function listAiTokenUsage(
-  database: AgentPlatformDatabase,
+  database: PlatformDatabase,
   query: Readonly<{ from: string; to?: string; botId?: string; limit?: number }>
 ): AiTokenUsageRow[] {
   const where = ['at >= ?']
@@ -203,7 +203,7 @@ export function listAiTokenUsage(
  * `totalTokens` 只累加 `ok` 行；`absent` / `failed` 各自计数——拿不到的调用不能被算成「花了 0」。
  */
 export function summarizeAiTokenUsage(
-  database: AgentPlatformDatabase,
+  database: PlatformDatabase,
   query: Readonly<{ from: string; to?: string }>
 ): Readonly<{ calls: number; totalTokens: number; absent: number; failed: number }> {
   const where = ['at >= ?']
@@ -296,7 +296,7 @@ const TOTALS_COLUMNS = `count(*) calls,
   count(case when usage_state = 'ok' and completion_tokens is not null then 1 end) completion_rows,
   count(case when usage_state = 'ok' and cached_tokens is not null then 1 end) cached_rows`
 
-function totalsWhere(database: AgentPlatformDatabase, where: string, params: Array<string | number>) {
+function totalsWhere(database: PlatformDatabase, where: string, params: Array<string | number>) {
   const row = database.connection.prepare(`select ${TOTALS_COLUMNS} from ${TABLE} where ${where}`)
     .get(...params) as TotalsRow | undefined
   return row === undefined ? null : totals(row)
@@ -304,7 +304,7 @@ function totalsWhere(database: AgentPlatformDatabase, where: string, params: Arr
 
 /** 按一件工作聚合：`work_key` 命中即可（ask_bot 那类同时把 `work_key` 记成 `askbot:<requestKey>`）。 */
 export function summarizeAiTokenUsageByWork(
-  database: AgentPlatformDatabase,
+  database: PlatformDatabase,
   query: Readonly<{ workKey: string }>
 ): AiTokenUsageTotals | null {
   return totalsWhere(database, 'work_key = ?', [query.workKey])
@@ -312,7 +312,7 @@ export function summarizeAiTokenUsageByWork(
 
 /** 按一只角色聚合（时间窗两端都含，UTC ISO）。 */
 export function summarizeAiTokenUsageByBot(
-  database: AgentPlatformDatabase,
+  database: PlatformDatabase,
   query: Readonly<{ botId: string; from: string; to?: string }>
 ): AiTokenUsageTotals | null {
   const where = ['bot_id = ?', 'at >= ?']
@@ -326,7 +326,7 @@ export function summarizeAiTokenUsageByBot(
 
 /** 按 UTC 自然日聚合；`day` 形如 `2026-12-10`（日界按 UTC，不按读者时区——记账口径是 UTC）。 */
 export function summarizeAiTokenUsageByDay(
-  database: AgentPlatformDatabase,
+  database: PlatformDatabase,
   query: Readonly<{ day: string }>
 ): AiTokenUsageTotals | null {
   // 形状对不代表是真实日期（2026-13-40 也过正则）：解析不出来就按「没有这一天」处理，不抛。

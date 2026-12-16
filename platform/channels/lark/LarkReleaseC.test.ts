@@ -8,7 +8,7 @@ import { seedChannelAdapterSupport } from '../channelTestSupport'
 import { LarkLongConnectionHost } from './LarkLongConnectionHost'
 import { LarkRuntimeManager } from './LarkRuntimeManager'
 import { normalizeLarkEvent } from './LarkUpdateNormalizer'
-import { createAgentPlatformDatabase } from '../../ai/agent-platform/db/createAgentPlatformDatabase'
+import { createPlatformDatabase } from '../../storage/platformDatabase/createPlatformDatabase'
 import { ChannelDeliveryTransportRouter } from '../ChannelDeliveryTransportRouter'
 import { ChannelManagementRepository } from '../ChannelManagementRepository'
 import { ChannelInboundRepository } from '../ChannelInboundRepository'
@@ -51,7 +51,7 @@ describe('Lark Release C contracts', () => {
   })
 
   it('keeps blocked Lark runtime state/audits fail-closed even for a forged active row', () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     database.connection.exec(`
       insert into agent_entities(id,type,name,mcps_json,disabled_tools_json,order_key,created_at,updated_at) values('agent-a','custom','Agent','[]','[]','a','2026-07-20','2026-07-20');
       insert into agent_channels(id,adapter_key,name,agent_id,public_config_json,requested_enabled,lifecycle_state,credential_health,created_at,updated_at) values('lark-a','lark','Lark','agent-a','{"domain":"lark"}',1,'enabled','configured','2026-07-20','2026-07-20');
@@ -68,7 +68,7 @@ describe('Lark Release C contracts', () => {
   })
 
   it.each(['{}', '{"domain":"feishu"}'])('keeps active non-Lark Feishu storage rows out of Lark runtime state: %s', (publicConfig) => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     database.connection.exec(`
       insert into agent_entities(id,type,name,mcps_json,disabled_tools_json,order_key,created_at,updated_at) values('agent-a','custom','Agent','[]','[]','a','2026-07-20','2026-07-20');
       insert into agent_channels(id,adapter_key,name,agent_id,public_config_json,requested_enabled,lifecycle_state,credential_health,created_at,updated_at) values('not-lark','lark','Legacy','agent-a','${publicConfig}',1,'enabled','configured','2026-07-20','2026-07-20');
@@ -82,7 +82,7 @@ describe('Lark Release C contracts', () => {
   })
 
   it('fences a persisted no-evidence Lark generation without emitting a Telegram or post-fence Lark audit', () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     seedActiveLark(database)
     const management = new ChannelManagementRepository(database)
     const runtime = new LarkRuntimeRepository(database)
@@ -97,7 +97,7 @@ describe('Lark Release C contracts', () => {
   })
 
   it.each(['{}', '{"domain":"feishu"}'])('startup and quit fence an active isolated Feishu row while managed adapter rows remain eligible: %s', (publicConfig) => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     database.connection.exec(`
       insert into agent_entities(id,type,name,mcps_json,disabled_tools_json,order_key,created_at,updated_at) values
         ('agent-a','custom','Agent A','[]','[]','a','2026-07-20','2026-07-20'),
@@ -137,7 +137,7 @@ describe('Lark Release C contracts', () => {
   })
 
   it.each(['{}', '{"domain":"feishu"}'])('quit directly fences an isolated Feishu runtime owner and generation: %s', (publicConfig) => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     database.connection.exec(`
       insert into agent_entities(id,type,name,mcps_json,disabled_tools_json,order_key,created_at,updated_at) values('agent-a','custom','Agent','[]','[]','a','2026-07-20','2026-07-20');
       insert into agent_channels(id,adapter_key,name,agent_id,public_config_json,requested_enabled,lifecycle_state,credential_health,created_at,updated_at) values('legacy-feishu','lark','Legacy','agent-a','${publicConfig}',1,'enabled','configured','2026-07-20','2026-07-20');
@@ -156,7 +156,7 @@ describe('Lark Release C contracts', () => {
     const fetch = vi.fn() as unknown as typeof globalThis.fetch
     const resolveProxy = vi.fn(async () => ({ kind: 'direct' as const }))
     const manager = new LarkRuntimeManager({
-      inbound: {} as never, runtime: new LarkRuntimeRepository(createAgentPlatformDatabase(':memory:')),
+      inbound: {} as never, runtime: new LarkRuntimeRepository(createPlatformDatabase(':memory:')),
       vault: { get: async () => null } as never, getPlatformFetch: () => fetch,
       delivery: new LarkDeliveryTransport(), getCredential: () => ({ ref: 'known', revision: 1 }), keyedHash: async () => 'opaque',
       ownsLifecycleOwner: () => true, isCurrentActive: () => true, resolveProxy
@@ -197,7 +197,7 @@ class FakeSocket {
   send(value: string): void { this.sent.push(value) }
 }
 
-function seedActiveLark(database: ReturnType<typeof createAgentPlatformDatabase>): void {
+function seedActiveLark(database: ReturnType<typeof createPlatformDatabase>): void {
   database.connection.exec(`
     insert into agent_entities(id,type,name,mcps_json,disabled_tools_json,order_key,created_at,updated_at) values('agent-a','custom','Agent','[]','[]','a','2026-07-20','2026-07-20');
     insert into agent_channels(id,adapter_key,name,agent_id,public_config_json,requested_enabled,lifecycle_state,credential_health,created_at,updated_at) values('lark-a','lark','Lark','agent-a','{"domain":"lark"}',1,'enabled','configured','2026-07-20','2026-07-20');

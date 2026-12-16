@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { createAgentPlatformDatabase } from '../ai/agent-platform/db/createAgentPlatformDatabase'
+import { createPlatformDatabase } from '../storage/platformDatabase/createPlatformDatabase'
 import { ChannelManagementRepository } from './ChannelManagementRepository'
 import { seedChannelAdapterSupport } from './channelTestSupport'
 
@@ -12,7 +12,7 @@ import { seedChannelAdapterSupport } from './channelTestSupport'
  */
 describe('delivery audit detail', () => {
   it('returns the redacted channel detail and null for older rows', () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     seedChannelAdapterSupport(database, ['telegram'])
     database.connection.exec(`
       insert into agent_entities(id,type,name,mcps_json,disabled_tools_json,order_key,created_at,updated_at)

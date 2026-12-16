@@ -8,7 +8,7 @@
  */
 import { randomUUID } from 'node:crypto'
 
-import type { AgentPlatformDatabase } from '../ai/agent-platform/db/createAgentPlatformDatabase'
+import type { PlatformDatabase } from '../storage/platformDatabase/createPlatformDatabase'
 import type { ChannelInboundAuditCode } from './ChannelInboundRepository'
 import { channelRuntimeLifecycleCodes, type ChannelRuntimeLifecycleCode } from './channelRuntimeLifecycle'
 
@@ -19,7 +19,7 @@ export const CHANNEL_RUNTIME_LIFECYCLE_KEEP = 100
 
 /** 类型化的写入口：入站/生命周期码走这里，别处不要直接拼 SQL。 */
 export function recordRuntimeAudit(
-  database: AgentPlatformDatabase,
+  database: PlatformDatabase,
   channelId: string,
   generation: number | null,
   code: ChannelInboundAuditCode | ChannelRuntimeLifecycleCode,
@@ -33,7 +33,7 @@ export function recordRuntimeAudit(
  * 只给「已经确认过的码」用（入站码、生命周期码、镜像过来的运行时失败码）。
  */
 export function appendRuntimeAudit(
-  database: AgentPlatformDatabase,
+  database: PlatformDatabase,
   channelId: string,
   generation: number | null,
   code: string,

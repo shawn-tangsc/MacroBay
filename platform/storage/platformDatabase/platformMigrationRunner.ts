@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import type { AgentPlatformMigration } from './createAgentPlatformDatabase'
+import type { PlatformMigration } from './createPlatformDatabase'
 
 /**
  * Applying the platform migrations, and the nested transaction they run in.
@@ -10,7 +10,7 @@ import type { AgentPlatformMigration } from './createAgentPlatformDatabase'
  * also why the list stays where it is — a runner that reads a copy it does not own cannot drift
  * from the list it runs.
  */
-export function applyMigrations(connection: DatabaseSync, migrations: readonly AgentPlatformMigration[]): void {
+export function applyMigrations(connection: DatabaseSync, migrations: readonly PlatformMigration[]): void {
   connection.exec(`
     create table if not exists agent_platform_migrations (
       id text primary key,

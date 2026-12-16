@@ -13,7 +13,7 @@ import type {
 import type { InstalledSkill } from '../schemas/skillSchemas'
 import type { ScheduledTaskEntity, TaskDeliveryAttemptEntity, TaskRunLogEntity } from '../schemas/taskSchemas'
 import type { AgentWorkspaceEntity } from '../schemas/workspaceSchemas'
-import type { AgentPlatformDatabase } from '../db/createAgentPlatformDatabase'
+import type { PlatformDatabase } from '../../../storage/platformDatabase/createPlatformDatabase'
 import type {
   AgentChannelTaskSubscription,
   AgentProductToolPackageBinding,
@@ -270,7 +270,7 @@ type AgentSkillBindingRow = {
 }
 
 export function createAgentPlatformRepositories(
-  database: AgentPlatformDatabase,
+  database: PlatformDatabase,
   options: Readonly<{ bootId?: string }> = {}
 ) {
   const db = database.connection
@@ -2145,18 +2145,18 @@ function buildAgentOrderBy(
   return `${column} ${direction === 'asc' ? 'asc' : 'desc'}`
 }
 
-function hasMcpServer(db: AgentPlatformDatabase['connection'], serverId: string): boolean {
+function hasMcpServer(db: PlatformDatabase['connection'], serverId: string): boolean {
   const row = db.prepare('select id from agent_mcp_servers where id = ?').get(serverId) as { id?: string } | undefined
   return typeof row?.id === 'string' && row.id.length > 0
 }
 
-function hasSkill(db: AgentPlatformDatabase['connection'], skillId: string): boolean {
+function hasSkill(db: PlatformDatabase['connection'], skillId: string): boolean {
   const row = db.prepare('select id from agent_skills where id = ?').get(skillId) as { id?: string } | undefined
   return typeof row?.id === 'string' && row.id.length > 0
 }
 
 function resolveSkillSortIndex(
-  db: AgentPlatformDatabase['connection'],
+  db: PlatformDatabase['connection'],
   skillId: string,
   sortIndex?: number
 ): number {
@@ -2175,7 +2175,7 @@ function resolveSkillSortIndex(
   return typeof next?.next_sort_index === 'number' && Number.isFinite(next.next_sort_index) ? next.next_sort_index : 0
 }
 
-function setStateEntry<T>(db: AgentPlatformDatabase['connection'], key: string, value: T): void {
+function setStateEntry<T>(db: PlatformDatabase['connection'], key: string, value: T): void {
   db.prepare(
     `insert into agent_platform_state_entries (key, value_json, updated_at)
      values (?, ?, ?)

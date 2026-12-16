@@ -4,7 +4,7 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { createAgentPlatformDatabase } from './createAgentPlatformDatabase'
+import { createPlatformDatabase } from './createPlatformDatabase'
 
 const FTS_TABLE = 'agent_session_messages_fts'
 const DROP_MIGRATION_ID = '0046_drop_agent_session_messages_fts'
@@ -19,7 +19,7 @@ describe('0046 drops the orphan FTS table', () => {
     const path = join(dir, 'agents.sqlite')
     try {
       // 1. 先建一个「已经跑完全部迁移」的库，再把旧库里的 FTS 表和一条索引记录补回去。
-      const first = createAgentPlatformDatabase(path)
+      const first = createPlatformDatabase(path)
       first.connection.exec(`
         create virtual table if not exists ${FTS_TABLE}
           using fts5(message_id UNINDEXED, session_id UNINDEXED, searchable_text);
@@ -51,7 +51,7 @@ describe('0046 drops the orphan FTS table', () => {
       first.connection.close()
 
       // 2. 重新打开：迁移链会执行 0046。
-      const second = createAgentPlatformDatabase(path)
+      const second = createPlatformDatabase(path)
       const leftovers = second.connection
         .prepare(`select name from sqlite_master where name like '%fts%'`)
         .all() as Array<{ name: string }>
@@ -82,7 +82,7 @@ describe('0049 repairs the channel allowed-chat-ids column after 0048 was edited
     const dir = mkdtempSync(join(tmpdir(), 'agent-platform-channel-col-'))
     const path = join(dir, 'agents.sqlite')
     try {
-      const first = createAgentPlatformDatabase(path)
+      const first = createPlatformDatabase(path)
       first.connection
         .prepare(
           `insert into agent_channels
@@ -98,7 +98,7 @@ describe('0049 repairs the channel allowed-chat-ids column after 0048 was edited
       first.connection.prepare('delete from agent_platform_migrations where id = ?').run('0049_channel_allowed_chat_ids_repair')
       first.connection.close()
 
-      const second = createAgentPlatformDatabase(path)
+      const second = createPlatformDatabase(path)
       const columns = second.connection.prepare('pragma table_info(agent_channels)').all() as Array<{ name: string }>
       const names = columns.map((column) => column.name)
       expect(names).toContain('active_chat_ids_json')
@@ -117,9 +117,9 @@ describe('0049 repairs the channel allowed-chat-ids column after 0048 was edited
     const dir = mkdtempSync(join(tmpdir(), 'agent-platform-channel-col-fresh-'))
     const path = join(dir, 'agents.sqlite')
     try {
-      const first = createAgentPlatformDatabase(path)
+      const first = createPlatformDatabase(path)
       first.connection.close()
-      const second = createAgentPlatformDatabase(path)
+      const second = createPlatformDatabase(path)
       const names = (second.connection.prepare('pragma table_info(agent_channels)').all() as Array<{ name: string }>).map(
         (column) => column.name
       )
@@ -141,7 +141,7 @@ describe('0047 adds the session origin columns to an existing database', () => {
     const path = join(dir, 'agents.sqlite')
     try {
       // 1. 建库并写入老会话。
-      const first = createAgentPlatformDatabase(path)
+      const first = createPlatformDatabase(path)
       first.connection
         .prepare(
           `insert into agent_workspaces (id, name, path, type, order_key, created_at, updated_at)
@@ -168,7 +168,7 @@ describe('0047 adds the session origin columns to an existing database', () => {
       first.connection.close()
 
       // 3. 重新打开：迁移链执行 0047。
-      const second = createAgentPlatformDatabase(path)
+      const second = createPlatformDatabase(path)
       const columns = (second.connection.prepare('pragma table_info(agent_sessions)').all() as Array<{ name: string }>)
         .map((column) => column.name)
       const rows = second.connection
@@ -209,7 +209,7 @@ describe('0055 drops the session runtime identity columns', () => {
     const dir = mkdtempSync(join(tmpdir(), 'agent-platform-runtime-identity-'))
     const path = join(dir, 'agents.sqlite')
     try {
-      const first = createAgentPlatformDatabase(path)
+      const first = createPlatformDatabase(path)
       first.connection
         .prepare(
           `insert into agent_workspaces (id, name, path, type, order_key, created_at, updated_at)
@@ -261,7 +261,7 @@ describe('0055 drops the session runtime identity columns', () => {
       first.connection.prepare('delete from agent_platform_migrations where id = ?').run('0055_drop_agent_session_runtime_identity')
       first.connection.close()
 
-      const second = createAgentPlatformDatabase(path)
+      const second = createPlatformDatabase(path)
       const columnsAfter = (
         second.connection.prepare('pragma table_info(agent_sessions)').all() as Array<{ name: string }>
       ).map((column) => column.name)
@@ -299,7 +299,7 @@ describe('0056 adds the AI usage ledger to an existing database', () => {
     const path = join(dir, 'agents.sqlite')
     const LEDGER = 'ai_' + 'token_usage'
     try {
-      const first = createAgentPlatformDatabase(path)
+      const first = createPlatformDatabase(path)
       first.connection
         .prepare(`insert into agent_workspaces (id, name, path, type, order_key, created_at, updated_at)
            values (?, ?, ?, ?, ?, ?, ?)`)
@@ -319,7 +319,7 @@ describe('0056 adds the AI usage ledger to an existing database', () => {
       first.connection.prepare('delete from agent_platform_migrations where id = ?').run('0056_ai_token_usage')
       first.connection.close()
 
-      const upgraded = createAgentPlatformDatabase(path)
+      const upgraded = createPlatformDatabase(path)
       const tables = upgraded.connection
         .prepare("select name from sqlite_master where type = 'table' and name = ?").all(LEDGER)
       const sessions = upgraded.connection.prepare('select id, name from agent_sessions').all()

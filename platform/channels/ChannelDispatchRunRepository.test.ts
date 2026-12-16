@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { createAgentPlatformDatabase } from '../ai/agent-platform/db/createAgentPlatformDatabase'
+import { createPlatformDatabase } from '../storage/platformDatabase/createPlatformDatabase'
 import { ChannelDispatchRunRepository } from './ChannelDispatchRunRepository'
 
 describe('ChannelDispatchRunRepository', () => {
   it('records one started run, stores the encrypted result, and marks delivery', () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     const runs = new ChannelDispatchRunRepository(database)
     const input = {
       dispatchId: 'dispatch-a',
@@ -36,7 +36,7 @@ describe('ChannelDispatchRunRepository', () => {
   })
 
   it('marks only a started run as failed or interrupted', () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     const runs = new ChannelDispatchRunRepository(database)
     runs.start({ dispatchId: 'dispatch-a', channelId: 'channel-a', workItemId: 'work-a', conversationId: 'conversation-a' })
     runs.fail('dispatch-a', 'interrupted')

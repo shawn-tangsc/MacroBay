@@ -1,4 +1,4 @@
-import type { AgentPlatformDatabase } from '../../../ai/agent-platform/db/createAgentPlatformDatabase'
+import type { PlatformDatabase } from '../../../storage/platformDatabase/createPlatformDatabase'
 
 /**
  * `ask_bot` 记账要用到的平台库句柄（`agents.sqlite`，迁移 0056 的 `ai_token_usage`）。
@@ -11,12 +11,12 @@ import type { AgentPlatformDatabase } from '../../../ai/agent-platform/db/create
  * 没设过（测试、极早期的 ready）时返回 `undefined`，记账那一处记 `ask-bot-usage-skipped: no-database`，
  * 不假装记过。
  */
-let database: AgentPlatformDatabase | undefined
+let database: PlatformDatabase | undefined
 
-export function setAskBotUsageDatabase(next: AgentPlatformDatabase | undefined): void {
+export function setAskBotUsageDatabase(next: PlatformDatabase | undefined): void {
   database = next
 }
 
-export function getAskBotUsageDatabase(): AgentPlatformDatabase | undefined {
+export function getAskBotUsageDatabase(): PlatformDatabase | undefined {
   return database
 }

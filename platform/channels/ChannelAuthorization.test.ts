@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { createAgentPlatformDatabase } from '../ai/agent-platform/db/createAgentPlatformDatabase'
+import { createPlatformDatabase } from '../storage/platformDatabase/createPlatformDatabase'
 import { ChannelDeliveryRepository } from './ChannelDeliveryRepository'
 import { ChannelInboundRepository } from './ChannelInboundRepository'
 import { ChannelManagementRepository } from './ChannelManagementRepository'
@@ -8,7 +8,7 @@ import { seedChannelAdapterSupport } from './channelTestSupport'
 
 describe('channel runtime authorization', () => {
   it('opens inbound and delivery only through adapter support, not an adapter name', () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     database.connection.exec(`
       insert into agent_entities(id,type,name,mcps_json,disabled_tools_json,order_key,created_at,updated_at)
         values('agent-a','custom','Agent','[]','[]','a','2026-10-24','2026-10-24');
@@ -36,7 +36,7 @@ describe('channel runtime authorization', () => {
   })
 
   it('preserves channel intent on quit and reports it as resumable on the next boot', () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     database.connection.exec(`
       insert into agent_entities(id,type,name,mcps_json,disabled_tools_json,order_key,created_at,updated_at)
         values('agent-a','custom','Agent','[]','[]','a','2026-10-24','2026-10-24');
@@ -62,7 +62,7 @@ describe('channel runtime authorization', () => {
   it('keeps the reader’s enable intent when boot fences a channel that has no acceptance evidence yet', () => {
     // 用户现场：Telegram/Discord 已实现、凭据可读、上次明明启用着，重启后变成 requested_enabled=0，
     // 简报只发到剩下的那条。启动围栏只许停运行时，不许替他取消启用。
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     database.connection.exec(`
       insert into agent_entities(id,type,name,mcps_json,disabled_tools_json,order_key,created_at,updated_at)
         values('agent-a','custom','Agent','[]','[]','a','2026-11-11','2026-11-11');
@@ -87,7 +87,7 @@ describe('channel runtime authorization', () => {
 
   it('drops the lifecycle owner when boot fences a runtime, so the next enable can take it', () => {
     // 死锁现场：围栏只作废代际、不删占用行 → 下一次启用被自己那条旧锁挡住，界面只报「连接没能起来」。
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     database.connection.exec(`
       insert into agent_entities(id,type,name,mcps_json,disabled_tools_json,order_key,created_at,updated_at)
         values('agent-a','custom','Agent','[]','[]','a','2026-11-11','2026-11-11');
@@ -111,7 +111,7 @@ describe('channel runtime authorization', () => {
     // 现场（2026-11-11）：频道被停用后还留着一条 purpose=enable 的占用行，于是它**永远**再启不起来。
     // 规则：停用这条通道就必须把「谁正在操作」的锁一起放掉。多频道放开后，这条保证与「被谁挤出」无关，
     // 所以判据落在停用本身。
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     database.connection.exec(`
       insert into agent_entities(id,type,name,mcps_json,disabled_tools_json,order_key,created_at,updated_at)
         values('agent-a','custom','Agent','[]','[]','a','2026-11-11','2026-11-11');
@@ -135,7 +135,7 @@ describe('channel runtime authorization', () => {
   })
 
   it('maps the Lark storage carrier to the lark support key', () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     database.connection.exec(`
       insert into agent_entities(id,type,name,mcps_json,disabled_tools_json,order_key,created_at,updated_at)
         values('agent-a','custom','Agent','[]','[]','a','2026-10-24','2026-10-24');

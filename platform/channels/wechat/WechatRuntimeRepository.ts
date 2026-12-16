@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
-import type { AgentPlatformDatabase } from '../../ai/agent-platform/db/createAgentPlatformDatabase'
+import type { PlatformDatabase } from '../../storage/platformDatabase/createPlatformDatabase'
 import { supportedChannelSql, wechatChannelSql } from '../ChannelManagementPredicates'
 
 const WECHAT_CHANNEL_C_SQL = wechatChannelSql('c')
@@ -10,7 +10,7 @@ const RUNTIME_CHANNEL_C_SQL = (): string => supportedChannelSql('c')
 
 /** Cursor/context state is deliberately inert until official iLink polling is frozen and independently evidenced. */
 export class WechatRuntimeRepository {
-  constructor(private readonly database: AgentPlatformDatabase) {}
+  constructor(private readonly database: PlatformDatabase) {}
 
   commitIfCurrent(channelId: string, generation: number, cursor: string, now = new Date()): boolean {
     if (!/^[A-Za-z0-9_-]{1,512}$/.test(cursor)) return false

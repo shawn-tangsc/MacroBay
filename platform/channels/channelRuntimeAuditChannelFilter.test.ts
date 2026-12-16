@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { createAgentPlatformDatabase } from '../ai/agent-platform/db/createAgentPlatformDatabase'
+import { createPlatformDatabase } from '../storage/platformDatabase/createPlatformDatabase'
 import { seedChannelAdapterSupport } from './channelTestSupport'
 import { ChannelManagementQueryRepository } from './ChannelManagementQueryRepository'
 
@@ -11,7 +11,7 @@ import { ChannelManagementQueryRepository } from './ChannelManagementQueryReposi
  * 且顺序仍是 `(created_at desc, id asc)`（与索引一致，分页游标才靠得住）。
  */
 function databaseWithTwoChannels() {
-  const database = createAgentPlatformDatabase(':memory:')
+  const database = createPlatformDatabase(':memory:')
   seedChannelAdapterSupport(database, ['telegram'])
   database.connection.exec(`
     insert into agent_entities(id,type,name,mcps_json,disabled_tools_json,order_key,created_at,updated_at)

@@ -1,4 +1,4 @@
-import type { AgentPlatformMigration } from '../createAgentPlatformDatabase'
+import type { PlatformMigration } from '../createPlatformDatabase'
 
 /**
  * 过程事件账本（`docs-private/iterations/r49-embedded-agent-runtime/04-tech-design.md` §3.1–§3.5）。
@@ -32,7 +32,7 @@ export const AGENT_SESSION_EVENTS_VERSION_KEY = 'agent_session_event_ledger'
 
 export const AGENT_SESSION_EVENTS_MIGRATION_ID = '0054_agent_session_event_ledger'
 
-export const agentSessionEventLedgerMigrations: AgentPlatformMigration[] = [
+export const agentSessionEventLedgerMigrations: PlatformMigration[] = [
   {
     id: AGENT_SESSION_EVENTS_MIGRATION_ID,
     up: (connection) => {

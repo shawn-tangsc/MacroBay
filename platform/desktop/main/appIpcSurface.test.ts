@@ -282,7 +282,7 @@ describe('desktop main IPC surface', () => {
     expect(platformCoreSource).toContain('const providerStore = createProviderStore(')
     // 仓储与数据库随构造根搬到 repositories：时机由「接缝 → 唯一调用点」保证。
     expect(appSource.indexOf(acceptanceSetup)).toBeLessThan(appSource.indexOf('createRepositories({'))
-    expect(repositoriesSource).toContain('const agentDatabase = createAgentPlatformDatabase(')
+    expect(repositoriesSource).toContain('const agentDatabase = createPlatformDatabase(')
     expect(repositoriesSource).toContain('const assistantDatabase = createAssistantPlatformDatabase(')
     expect(repositoriesSource).toContain('const jobRunStore = createJobRunSqliteStore(')
     expect(repositoriesSource).toContain('const channelCredentialVault = createElectronChannelCredentialVault(')
@@ -299,7 +299,7 @@ describe('desktop main IPC surface', () => {
     const ensureIndex = platformCoreSource.indexOf(ensureDirectory)
     expect(ensureIndex).toBeGreaterThan(-1)
     expect(ensureIndex).toBeLessThan(platformCoreSource.indexOf('const settingsStore = createSettingsStore('))
-    expect(repositoriesSource.indexOf('const agentDatabase = createAgentPlatformDatabase(')).toBeGreaterThan(-1)
+    expect(repositoriesSource.indexOf('const agentDatabase = createPlatformDatabase(')).toBeGreaterThan(-1)
   })
 
   it('constructs the generic provider secret vault before the provider store without changing IPC registration', () => {

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 
 import { describe, expect, it } from 'vitest'
 
-import { createAgentPlatformDatabase } from '../ai/agent-platform/db/createAgentPlatformDatabase'
+import { createPlatformDatabase } from '../storage/platformDatabase/createPlatformDatabase'
 import { ChannelAdapterAcceptanceRegistry } from './ChannelAdapterAcceptanceRegistry'
 import { ChannelManagementRepository } from './ChannelManagementRepository'
 import { ChannelManagementService } from './ChannelManagementService'
@@ -165,7 +165,7 @@ function createCipher() {
 }
 
 function createHarness(options: { withRuntime?: boolean } = {}) {
-  const database = createAgentPlatformDatabase(':memory:')
+  const database = createPlatformDatabase(':memory:')
   seedChannelAdapterSupport(database, ['telegram'])
   database.connection.exec(`insert into agent_entities(id,type,name,mcps_json,disabled_tools_json,order_key,created_at,updated_at)
     values('agent-a','custom','Agent','[]','[]','a','2026-11-04','2026-11-04')`)
@@ -204,7 +204,7 @@ async function handoffFor(service: ChannelManagementService, id: string, value: 
   return { sessionId: begin.sessionId, rendererPublicJwk: await webcrypto.subtle.exportKey('jwk', pair.publicKey), iv, ciphertext }
 }
 
-function pendingStates(database: ReturnType<typeof createAgentPlatformDatabase>, channelId: string): number {
+function pendingStates(database: ReturnType<typeof createPlatformDatabase>, channelId: string): number {
   const row = database.connection.prepare(
     `select count(*) as count from channel_management_operations
      where channel_id = ? and state in ('reserved','needs-recovery','external-inflight','revoked-cleanup','revoked-inflight')`

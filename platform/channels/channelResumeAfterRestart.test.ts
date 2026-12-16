@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { createAgentPlatformDatabase } from '../ai/agent-platform/db/createAgentPlatformDatabase'
+import { createPlatformDatabase } from '../storage/platformDatabase/createPlatformDatabase'
 import { ChannelAdapterAcceptanceRegistry } from './ChannelAdapterAcceptanceRegistry'
 import { ChannelManagementRepository } from './ChannelManagementRepository'
 import { ChannelManagementService } from './ChannelManagementService'
@@ -21,7 +21,7 @@ import { isChannelRuntimeFailureMirrorCode, mirrorRuntimeFailure } from './chann
  */
 
 function harness(options: { smokeOk: boolean | (() => boolean); lateNowMs?: () => number }) {
-  const database = createAgentPlatformDatabase(':memory:')
+  const database = createPlatformDatabase(':memory:')
   // 六行全 blocked：这个用户是靠自检启用的。
   seedChannelAdapterSupport(database, [])
   database.connection.exec(`

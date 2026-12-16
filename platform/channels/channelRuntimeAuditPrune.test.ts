@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { JobRuntime } from '@platform/jobs'
-import { createAgentPlatformDatabase } from '../ai/agent-platform/db/createAgentPlatformDatabase'
+import { createPlatformDatabase } from '../storage/platformDatabase/createPlatformDatabase'
 import { CHANNEL_RUNTIME_AUDIT_KEEP } from './channelRuntimeAuditRetention'
 import { pruneChannelRuntimeAudits } from './channelRuntimeAuditPrune'
 import {
@@ -16,7 +16,7 @@ import {
  * 连跑两次第二次删 0 条（幂等），并且删了多少能回报出来对账。
  */
 function databaseWith(rows: ReadonlyArray<{ channelId: string; code: string; at: string }>) {
-  const database = createAgentPlatformDatabase(':memory:')
+  const database = createPlatformDatabase(':memory:')
   const insert = database.connection.prepare(
     'insert into channel_runtime_audits (id, channel_id, generation, code, created_at) values (?, ?, ?, ?, ?)'
   )

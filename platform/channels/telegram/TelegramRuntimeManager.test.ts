@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { createAgentPlatformDatabase } from '../../ai/agent-platform/db/createAgentPlatformDatabase'
+import { createPlatformDatabase } from '../../storage/platformDatabase/createPlatformDatabase'
 import { ChannelInboundRepository } from '../ChannelInboundRepository'
 import { TelegramDeliveryTransport } from './TelegramDeliveryTransport'
 import { TelegramOffsetRepository } from './TelegramOffsetRepository'
@@ -9,7 +9,7 @@ import { seedChannelAdapterSupport } from '../channelTestSupport'
 
 describe('TelegramRuntimeManager', () => {
   it('contains Vault/getMe failures and leaves no client or host lifetime behind', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     seedActive(database)
     const manager = createManager(database, async () => { throw new Error('vault unavailable') })
     // 失败必须带原因：vault 读不到是凭据那一档，不许被上层说成「网络连不通」。
@@ -20,7 +20,7 @@ describe('TelegramRuntimeManager', () => {
   })
 
   it('aborts a handshake that is stopped before fetch resolves', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     seedActive(database)
     let signal: AbortSignal | undefined
     const fetch = vi.fn((_url: string, options?: RequestInit) => new Promise<Response>((resolve) => {
@@ -39,7 +39,7 @@ describe('TelegramRuntimeManager', () => {
   })
 
   it('fences all active generations after aborting lifetime controllers', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     seedActive(database)
     const manager = createManager(database, async () => null)
     manager.stopAllAndFence(() => {
@@ -51,7 +51,7 @@ describe('TelegramRuntimeManager', () => {
   })
 
   it('refuses a missing, mismatched or stale durable owner before getMe can start', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     seedActive(database)
     const fetch = vi.fn() as unknown as typeof globalThis.fetch
     const manager = createManager(database, async () => 'token', fetch)
@@ -62,7 +62,7 @@ describe('TelegramRuntimeManager', () => {
   })
 
   it('names the stale generation check separately from the owner checks', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     seedActive(database)
     // owner 还对得上，但代际已不活跃（频道被停用）：一个网络请求都不该发。
     database.connection.prepare("update agent_channels set lifecycle_state='disabled', requested_enabled=0 where id='channel-a'").run()
@@ -75,7 +75,7 @@ describe('TelegramRuntimeManager', () => {
   })
 
   it('names the owner-lost check when the permit disappears between the two checks', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     seedActive(database)
     const fetch = vi.fn() as unknown as typeof globalThis.fetch
     let checks = 0
@@ -93,7 +93,7 @@ describe('TelegramRuntimeManager', () => {
   })
 
   it('leaves a runtime audit row when the poller loses its entitlement instead of exiting silently', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     seedActive(database)
     const fetch = vi.fn(async (url: string) => ({
       ok: true,
@@ -120,7 +120,7 @@ describe('TelegramRuntimeManager', () => {
   })
 
   it('reports the handshake failure reason instead of a generic network sentence', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     seedActive(database)
     const failures: Array<{ channelId: string; generation: number; reason: string }> = []
     // 409：另一个进程正拿着这个 bot。它和「网络不通」是两件完全不同的事。
@@ -142,7 +142,7 @@ describe('TelegramRuntimeManager', () => {
   })
 
   it('records one started and one stopped, and never repeats a stop', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     seedActive(database)
     const recorded: Array<{ channelId: string; generation: number; state: string }> = []
     const fetch = vi.fn(async (url: string) => ({
@@ -171,7 +171,7 @@ describe('TelegramRuntimeManager', () => {
 })
 
 function createManager(
-  database: ReturnType<typeof createAgentPlatformDatabase>,
+  database: ReturnType<typeof createPlatformDatabase>,
   token: () => Promise<string | null>,
   fetch: typeof globalThis.fetch = vi.fn() as never,
   recordLifecycle?: (channelId: string, generation: number, state: 'started' | 'stopped') => void
@@ -185,7 +185,7 @@ function createManager(
   })
 }
 
-function seedActive(database: ReturnType<typeof createAgentPlatformDatabase>): void {
+function seedActive(database: ReturnType<typeof createPlatformDatabase>): void {
   database.connection.exec(`
     insert into agent_entities(id,type,name,mcps_json,disabled_tools_json,order_key,created_at,updated_at) values('agent-a','custom','Agent','[]','[]','a','2026-07-19','2026-07-19');
     insert into agent_channels(id,adapter_key,name,agent_id,public_config_json,requested_enabled,lifecycle_state,credential_health,created_at,updated_at) values('channel-a','telegram','Telegram','agent-a','{}',1,'enabled','configured','2026-07-19','2026-07-19');

@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { createAgentPlatformDatabase } from '../ai/agent-platform/db/createAgentPlatformDatabase'
+import { createPlatformDatabase } from '../storage/platformDatabase/createPlatformDatabase'
 import { seedChannelAdapterSupport } from './channelTestSupport'
 import { recordRuntimeLifecycle } from './channelRuntimeLifecycle'
 import { CHANNEL_RUNTIME_AUDIT_KEEP, CHANNEL_RUNTIME_LIFECYCLE_KEEP } from './channelRuntimeAuditRetention'
 import { TelegramOffsetRepository } from './telegram/TelegramOffsetRepository'
 
 function readyDatabase() {
-  const database = createAgentPlatformDatabase(':memory:')
+  const database = createPlatformDatabase(':memory:')
   seedChannelAdapterSupport(database, ['telegram'])
   database.connection.exec(`
     insert into agent_entities(id,type,name,mcps_json,disabled_tools_json,order_key,created_at,updated_at)
@@ -21,7 +21,7 @@ function readyDatabase() {
 }
 
 /** 诊断表里每一条失败码，面板表都必须有同一频道、同一代际、同一时刻的一条。 */
-function unmirroredFailures(database: ReturnType<typeof createAgentPlatformDatabase>): number {
+function unmirroredFailures(database: ReturnType<typeof createPlatformDatabase>): number {
   const row = database.connection.prepare(
     `select count(*) as count from channel_telegram_runtime_audits t
      where not exists (

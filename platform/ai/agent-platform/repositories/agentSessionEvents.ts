@@ -1,11 +1,11 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import type { AgentPlatformDatabase } from '../db/createAgentPlatformDatabase'
+import type { PlatformDatabase } from '../../../storage/platformDatabase/createPlatformDatabase'
 import {
   AGENT_SESSION_EVENTS_MIGRATION_ID,
   AGENT_SESSION_EVENTS_SCHEMA_VERSION,
   AGENT_SESSION_EVENTS_VERSION_KEY
-} from '../db/migrations/agentSessionEventLedger'
+} from '../../../storage/platformDatabase/migrations/agentSessionEventLedger'
 
 /** 这个 build 读得懂的账本版本；读侧接受 0..它，只拒绝比它新的库。 */
 export { AGENT_SESSION_EVENTS_SCHEMA_VERSION }
@@ -233,7 +233,7 @@ function serializeEvent(event: NewAgentSessionEvent): {
  * 键重放（同键同内容）跳过并计入 `skipped`；同键不同内容则整批拒绝。
  */
 export function appendAgentSessionEvents(
-  database: AgentPlatformDatabase,
+  database: PlatformDatabase,
   events: readonly NewAgentSessionEvent[]
 ): AgentSessionEventsAppendResult {
   const connection = database.connection
@@ -316,7 +316,7 @@ function assertReplayMatches(
 
 /** 一个 epoch 的全部事件，按 `seq` 升序。 */
 export function listAgentSessionEventsByEpoch(
-  database: AgentPlatformDatabase,
+  database: PlatformDatabase,
   query: { sessionId: string; runtimeEpoch: string }
 ): AgentSessionEventRecord[] {
   assertLedgerReadable(database.connection)
@@ -343,7 +343,7 @@ export type AgentSessionEventEpochSummary = {
 }
 
 export function listAgentSessionEventEpochs(
-  database: AgentPlatformDatabase,
+  database: PlatformDatabase,
   query: { sessionId: string }
 ): AgentSessionEventEpochSummary[] {
   assertLedgerReadable(database.connection)
@@ -384,7 +384,7 @@ export function listAgentSessionEventEpochs(
  * 用途只有一个：区分「这个会话从来没记过」和「这个会话早于过程记录上线，当时没有记」。
  * 没有这个基准，两种就不能分开说，而它们对读者是两件事。读不出就返回 null（不猜）。
  */
-export function readAgentSessionEventLedgerSince(database: AgentPlatformDatabase): string | null {
+export function readAgentSessionEventLedgerSince(database: PlatformDatabase): string | null {
   const row = database.connection
     .prepare('select updated_at from agent_platform_state_entries where key = ?')
     .get(AGENT_SESSION_EVENTS_VERSION_KEY) as { updated_at?: string } | undefined
@@ -393,7 +393,7 @@ export function readAgentSessionEventLedgerSince(database: AgentPlatformDatabase
 
 /** 一个 epoch 内 `[fromSeq, toSeq]` 两端都含的一段，按 `seq` 升序。 */
 export function listAgentSessionEventsBySeqRange(
-  database: AgentPlatformDatabase,
+  database: PlatformDatabase,
   query: { sessionId: string; runtimeEpoch: string; fromSeq: number; toSeq: number }
 ): AgentSessionEventRecord[] {
   if (!Number.isInteger(query.fromSeq) || !Number.isInteger(query.toSeq) || query.fromSeq > query.toSeq) {

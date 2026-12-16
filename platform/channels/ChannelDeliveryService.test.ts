@@ -7,7 +7,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createHash } from 'node:crypto'
 
-import { createAgentPlatformDatabase } from '../ai/agent-platform/db/createAgentPlatformDatabase'
+import { createPlatformDatabase } from '../storage/platformDatabase/createPlatformDatabase'
 import { ChannelDeliveryRepository } from './ChannelDeliveryRepository'
 import { ChannelDeliveryService } from './ChannelDeliveryService'
 import { channelImageSourceId, type ChannelDeliveryTransportResult } from './ChannelDeliveryContracts'
@@ -228,9 +228,9 @@ describe('ChannelDeliveryService', () => {
   })
 
   it.each([
-    ['target disable', (database: ReturnType<typeof createAgentPlatformDatabase>) => database.connection.prepare("update channel_delivery_targets set enabled = 0 where id = 'target-a'").run()],
-    ['generation fence', (database: ReturnType<typeof createAgentPlatformDatabase>) => database.connection.prepare("update channel_runtime_generations set generation = 2, lifecycle_state = 'inactive' where channel_id = 'channel-a'").run()],
-    ['agent deletion', (database: ReturnType<typeof createAgentPlatformDatabase>) => database.connection.prepare("delete from agent_entities where id = 'agent-a'").run()]
+    ['target disable', (database: ReturnType<typeof createPlatformDatabase>) => database.connection.prepare("update channel_delivery_targets set enabled = 0 where id = 'target-a'").run()],
+    ['generation fence', (database: ReturnType<typeof createPlatformDatabase>) => database.connection.prepare("update channel_runtime_generations set generation = 2, lifecycle_state = 'inactive' where channel_id = 'channel-a'").run()],
+    ['agent deletion', (database: ReturnType<typeof createPlatformDatabase>) => database.connection.prepare("delete from agent_entities where id = 'agent-a'").run()]
   ])('does not send after %s between delivery claim and send ownership', async (_name, mutate) => {
     const { database, transport, service } = harness(true, () => mutate(database))
     const result = await service.deliver({ channelId: 'channel-a', agentId: 'agent-a', conversationId: 'conversation-a', source: 'task-result', sourceId: 'race', text: 'result' })
@@ -330,7 +330,7 @@ function harness(
   deliveredDetail?: string,
   options: { now?: () => Date; log?: (event: string, fields?: Record<string, unknown>) => void } = {}
 ) {
-  const database = createAgentPlatformDatabase(':memory:')
+  const database = createPlatformDatabase(':memory:')
   database.connection.exec(`
     insert into agent_entities(id,type, name, mcps_json, disabled_tools_json, order_key, created_at, updated_at) values ('agent-a', 'general', 'Agent', '[]', '[]', '0', '2026-01-01', '2026-01-01');
     insert into agent_channels (id, adapter_key, name, agent_id, requested_enabled, lifecycle_state, created_at, updated_at) values ('channel-a', 'telegram', 'Channel', 'agent-a', 1, 'enabled', '2026-01-01', '2026-01-01');

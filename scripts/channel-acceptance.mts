@@ -8,7 +8,7 @@
 import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
-import { createAgentPlatformDatabase } from '../platform/ai/agent-platform/db/createAgentPlatformDatabase'
+import { createPlatformDatabase } from '../platform/storage/platformDatabase/createPlatformDatabase'
 import type { AgentChannelType } from '../platform/ai/agent-platform/schemas/channelSchemas'
 import { ChannelAcceptanceService } from '../platform/channels/ChannelAcceptanceService'
 import { channelAdapterKeys, type ChannelAdapterKey } from '../platform/channels/ChannelManagementPredicates'
@@ -125,7 +125,7 @@ export function evidenceFileToEntry(value: unknown): ChannelAdapterAcceptanceEnt
 }
 
 export function runChannelAcceptanceCli(args: ChannelAcceptanceCliArgs): string {
-  const database = createAgentPlatformDatabase(args.dbPath)
+  const database = createPlatformDatabase(args.dbPath)
   try {
     const acceptance = new ChannelAcceptanceService(database)
     if (args.mode === 'status') {

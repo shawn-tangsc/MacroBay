@@ -12,7 +12,7 @@
  * - mirror 来的行与其它行一样吃 500 行裁剪预算——起停行很稀（只在状态变化时写），
  *   只有在一个频道之后又发生 500 条失败时才会被挤掉，这是保留期本身的口径。
  */
-import type { AgentPlatformDatabase } from '../ai/agent-platform/db/createAgentPlatformDatabase'
+import type { PlatformDatabase } from '../storage/platformDatabase/createPlatformDatabase'
 import { appendRuntimeAudit } from './channelRuntimeAuditRetention'
 
 /** 会被镜像到面板读的那张表的运行时失败码。新增码时同步加在这里，守卫用例会核一致性。 */
@@ -45,7 +45,7 @@ export function isChannelRuntimeFailureMirrorCode(value: string): value is Chann
  * 发生时还没有一条属于它的代际记录，编一个数字不如留空。
  */
 export function mirrorRuntimeFailure(
-  database: AgentPlatformDatabase,
+  database: PlatformDatabase,
   channelId: string,
   generation: number | null,
   code: ChannelRuntimeFailureMirrorCode,

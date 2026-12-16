@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { createAgentPlatformDatabase } from '../ai/agent-platform/db/createAgentPlatformDatabase'
+import { createPlatformDatabase } from '../storage/platformDatabase/createPlatformDatabase'
 import { ChannelInboundRepository } from './ChannelInboundRepository'
 
 /**
@@ -12,7 +12,7 @@ import { ChannelInboundRepository } from './ChannelInboundRepository'
  */
 describe('inbound cleanup cost', () => {
   it('keeps one bounded cleanup slice under the 1s budget, measured as the median of three runs', () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     const repository = new ChannelInboundRepository(database)
     database.connection.exec(`
       with digits(d) as (values (0),(1),(2),(3),(4),(5),(6),(7),(8),(9)),

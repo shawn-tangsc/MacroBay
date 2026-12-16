@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
-import type { AgentPlatformDatabase } from '../../ai/agent-platform/db/createAgentPlatformDatabase'
+import type { PlatformDatabase } from '../../storage/platformDatabase/createPlatformDatabase'
 import { qqChannelSql, supportedChannelSql } from '../ChannelManagementPredicates'
 
 const QQ_CHANNEL_C_SQL = qqChannelSql('c')
@@ -25,7 +25,7 @@ export function qqGatewayStateUpsertSql(): string {
 
 /** QQ runtime persistence contains bounded sequence metadata and stable codes only. */
 export class QqRuntimeRepository {
-  constructor(private readonly database: AgentPlatformDatabase) {}
+  constructor(private readonly database: PlatformDatabase) {}
 
   commitIfCurrent(channelId: string, generation: number, sequence: number, now = new Date()): boolean {
     if (!Number.isSafeInteger(sequence) || sequence < 0) return false

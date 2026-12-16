@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
-import type { AgentPlatformDatabase } from '../ai/agent-platform/db/createAgentPlatformDatabase'
+import type { PlatformDatabase } from '../storage/platformDatabase/createPlatformDatabase'
 import { supportedChannelSql } from './ChannelManagementPredicates'
 import {
   countChannelConversations,
@@ -87,10 +87,10 @@ type ReceiptRow = { id: string; status: string }
 const SUPPORTED_CHANNEL_C_SQL = (): string => supportedChannelSql('c')
 
 export class ChannelInboundRepository {
-  private readonly database: AgentPlatformDatabase
+  private readonly database: PlatformDatabase
   private readonly beforeReclaimLease: (() => void) | undefined
 
-  constructor(database: AgentPlatformDatabase, options: { beforeReclaimLease?: () => void } = {}) {
+  constructor(database: PlatformDatabase, options: { beforeReclaimLease?: () => void } = {}) {
     this.database = database
     this.beforeReclaimLease = options.beforeReclaimLease
   }

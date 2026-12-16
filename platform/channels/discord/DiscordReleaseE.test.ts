@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { createAgentPlatformDatabase } from '../../ai/agent-platform/db/createAgentPlatformDatabase'
+import { createPlatformDatabase } from '../../storage/platformDatabase/createPlatformDatabase'
 import { ChannelManagementRepository } from '../ChannelManagementRepository'
 import { ChannelManagementService } from '../ChannelManagementService'
 import { ChannelDeliveryRepository } from '../ChannelDeliveryRepository'
@@ -121,16 +121,16 @@ describe('Discord Release E contracts', () => {
 
   it('does not construct injected HTTP or Gateway dependencies while Discord remains blocked', async () => {
     const fetch = vi.fn() as unknown as typeof globalThis.fetch; const webSocket = vi.fn() as never
-    const manager = new DiscordRuntimeManager({ inbound: {} as never, runtime: new DiscordRuntimeRepository(createAgentPlatformDatabase(':memory:')), vault: {} as never, getPlatformFetch: () => fetch, createPlatformWebSocket: webSocket, delivery: new DiscordDeliveryTransport(), getCredential: () => ({ ref: 'known', revision: 1 }), ownsLifecycleOwner: () => true, isCurrentActive: () => true, userAgent: 'MacroBay/test (Discord adapter)' })
+    const manager = new DiscordRuntimeManager({ inbound: {} as never, runtime: new DiscordRuntimeRepository(createPlatformDatabase(':memory:')), vault: {} as never, getPlatformFetch: () => fetch, createPlatformWebSocket: webSocket, delivery: new DiscordDeliveryTransport(), getCredential: () => ({ ref: 'known', revision: 1 }), ownsLifecycleOwner: () => true, isCurrentActive: () => true, userAgent: 'MacroBay/test (Discord adapter)' })
     await expect(manager.start('discord-a', 1, 'owner-a')).resolves.toBe(false)
     expect(fetch).not.toHaveBeenCalled(); expect(webSocket).not.toHaveBeenCalled()
   })
 })
 
-function databaseForDiscord() { const database = createAgentPlatformDatabase(':memory:'); database.connection.exec("insert into agent_entities(id,type,name,mcps_json,disabled_tools_json,order_key,created_at,updated_at) values('agent-a','custom','Agent','[]','[]','a','2026-07-20','2026-07-20')"); return database }
-function commitGatewayState(database: ReturnType<typeof createAgentPlatformDatabase>, channelId: string, generation: number, sequence: number) {
+function databaseForDiscord() { const database = createPlatformDatabase(':memory:'); database.connection.exec("insert into agent_entities(id,type,name,mcps_json,disabled_tools_json,order_key,created_at,updated_at) values('agent-a','custom','Agent','[]','[]','a','2026-07-20','2026-07-20')"); return database }
+function commitGatewayState(database: ReturnType<typeof createPlatformDatabase>, channelId: string, generation: number, sequence: number) {
   return database.connection.prepare(discordGatewayStateUpsertSql()).run(channelId, generation, sequence, '2026-07-20').changes
 }
-function seedActiveDiscord(database: ReturnType<typeof createAgentPlatformDatabase>) { database.connection.exec("insert into agent_channels(id,adapter_key,name,agent_id,public_config_json,requested_enabled,lifecycle_state,credential_health,created_at,updated_at) values('discord-a','discord','Discord','agent-a','{}',1,'enabled','configured','2026-07-20','2026-07-20'); insert into channel_runtime_generations(channel_id,generation,lifecycle_state,updated_at) values('discord-a',1,'active','2026-07-20')") }
+function seedActiveDiscord(database: ReturnType<typeof createPlatformDatabase>) { database.connection.exec("insert into agent_channels(id,adapter_key,name,agent_id,public_config_json,requested_enabled,lifecycle_state,credential_health,created_at,updated_at) values('discord-a','discord','Discord','agent-a','{}',1,'enabled','configured','2026-07-20','2026-07-20'); insert into channel_runtime_generations(channel_id,generation,lifecycle_state,updated_at) values('discord-a',1,'active','2026-07-20')") }
 function response(): Response { return { ok: true, status: 200, headers: new Headers(), json: async () => ({}) } as Response }
 class FakeSocket { sent: string[] = []; onopen: ((event: unknown) => void) | null = null; onclose: ((event: unknown) => void) | null = null; onerror: ((event: unknown) => void) | null = null; onmessage: ((event: { data: unknown }) => void) | null = null; close(): void {}; send(value: string): void { this.sent.push(value) } }

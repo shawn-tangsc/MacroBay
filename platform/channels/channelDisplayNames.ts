@@ -6,7 +6,7 @@ import type { LocalizedText } from '../product-manifest'
  * 键是**对外类型名**——也就是存库的基列 `type`（`agent_channels.type`），不是适配器层的
  * `adapter_key`。两者只在飞书这一处不同：`type = 'feishu'`，而适配器层用 `lark`
  * （DB 里的生成列 `case when type = 'feishu' then 'lark' else type end` 做桥接，
- * 见 `platform/ai/agent-platform/db/createAgentPlatformDatabase.ts`）。
+ * 见 `platform/storage/platformDatabase/createPlatformDatabase.ts`）。
  *
  * 为什么放在平台层：维护作业的标题要拼「{channel} 运行时维护」，而作业定义在平台侧，
  * 不能 import 渲染层；这张表原先只在 `platformText.ts` 里，作业拿不到。

@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { createAgentPlatformDatabase } from '../../ai/agent-platform/db/createAgentPlatformDatabase'
+import { createPlatformDatabase } from '../../storage/platformDatabase/createPlatformDatabase'
 import { SlackDeliveryTransport } from './SlackDeliveryTransport'
 import { SlackRuntimeManager } from './SlackRuntimeManager'
 import { SlackRuntimeRepository } from './SlackRuntimeRepository'
@@ -15,13 +15,13 @@ describe('Slack Socket Mode runtime', () => {
     const directory = await mkdtemp(join(tmpdir(), 'slack-runtime-'))
     const path = join(directory, 'channels.sqlite')
     try {
-      const first = createAgentPlatformDatabase(path)
+      const first = createPlatformDatabase(path)
       seedActiveSlack(first)
       const runtime = new SlackRuntimeRepository(first)
       expect(runtime.commitIfCurrent('slack-a', 1, 'opaque-event-hash', null)).toBe(true)
       first.connection.close()
 
-      const restarted = createAgentPlatformDatabase(path)
+      const restarted = createPlatformDatabase(path)
       expect(restarted.connection.prepare('select generation,last_event_id_hash,reconnect_cursor from channel_slack_runtime_state where channel_id=?').get('slack-a')).toEqual({
         generation: 1, last_event_id_hash: 'opaque-event-hash', reconnect_cursor: null
       })
@@ -34,7 +34,7 @@ describe('Slack Socket Mode runtime', () => {
   })
 
   it('uses injected platform fetch and WebSocket only after its exact owner/generation gate', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     seedActiveSlack(database)
     const fetch = vi.fn(async (url: string) => response(url.endsWith('apps.connections.open')
       ? { ok: true, url: 'wss://socket.example.test' }
@@ -69,7 +69,7 @@ describe('Slack Socket Mode runtime', () => {
       signal?.addEventListener('abort', () => resolve(response({ ok: false })), { once: true })
     })) as unknown as typeof globalThis.fetch
     const manager = new SlackRuntimeManager({
-      inbound: {} as never, runtime: new SlackRuntimeRepository(createAgentPlatformDatabase(':memory:')),
+      inbound: {} as never, runtime: new SlackRuntimeRepository(createPlatformDatabase(':memory:')),
       vault: { get: async () => ({ bot_token: 'xoxb-valid-token-123', app_token: 'xapp-valid-token-123' }) } as never,
       getPlatformFetch: () => fetch, createPlatformWebSocket: FakeSocket as never, delivery: new SlackDeliveryTransport(),
       getCredential: () => ({ ref: 'known-ref', revision: 1 }), keyedHash: async () => 'opaque',
@@ -84,7 +84,7 @@ describe('Slack Socket Mode runtime', () => {
   })
 
   it('acknowledges a Socket Mode envelope only after inbound durability and the SQLite current gate', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     seedActiveSlack(database)
     const socket = new FakeSocket()
     const receive = vi.fn(async (input: { acknowledge: () => Promise<void> }) => {
@@ -107,7 +107,7 @@ describe('Slack Socket Mode runtime', () => {
   })
 
   it('does not acknowledge or advance runtime state when the channel is fenced before ack', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     seedActiveSlack(database)
     const socket = new FakeSocket()
     const receive = vi.fn(async (input: { acknowledge: () => Promise<void> }) => {
@@ -131,7 +131,7 @@ describe('Slack Socket Mode runtime', () => {
   })
 
   it('does not acknowledge an envelope on a replacement socket after its durable callback resumes', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     seedActiveSlack(database)
     const sockets: FakeSocket[] = []
     let releaseInbound!: () => void
@@ -179,7 +179,7 @@ describe('Slack Socket Mode runtime', () => {
   })
 
   it('does not advance state or send an ACK when the source socket closes without a replacement', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     seedActiveSlack(database)
     const socket = new FakeSocket()
     let releaseInbound!: () => void
@@ -205,7 +205,7 @@ describe('Slack Socket Mode runtime', () => {
   })
 
   it('bounds reconnects when REST URL retrieval succeeds but every socket closes before open', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     seedActiveSlack(database)
     const sockets: FakeSocket[] = []
     const callbacks: Array<() => void> = []
@@ -229,7 +229,7 @@ describe('Slack Socket Mode runtime', () => {
   })
 
   it('resets reconnect budget only after the exact replacement socket opens', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     seedActiveSlack(database)
     const sockets: FakeSocket[] = []
     const callbacks: Array<() => void> = []
@@ -256,7 +256,7 @@ describe('Slack Socket Mode runtime', () => {
   })
 
   it('drops late socket errors after delete, while an exact current socket writes one audit', () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     seedActiveSlack(database)
     const socket = new FakeSocket()
     const host = new SlackSocketModeHost({
@@ -280,7 +280,7 @@ describe('Slack Socket Mode runtime', () => {
   })
 
   it('rejects a stopped generation A error while exact active generation B records one audit', () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     seedActiveSlack(database)
     const socketA = new FakeSocket()
     const hostA = new SlackSocketModeHost({
@@ -308,7 +308,7 @@ describe('Slack Socket Mode runtime', () => {
   })
 
   it('cleans the 5,000 audit cap independently for each channel', { timeout: 30_000 }, () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     const insert = database.connection.prepare('insert into channel_slack_runtime_audits(id,channel_id,code,created_at) values(?,?,?,?)')
     database.connection.exec('begin')
     for (let index = 0; index < 5_002; index += 1) {
@@ -349,7 +349,7 @@ function message(envelopeId: string): string {
   } } })
 }
 
-function seedActiveSlack(database: ReturnType<typeof createAgentPlatformDatabase>): void {
+function seedActiveSlack(database: ReturnType<typeof createPlatformDatabase>): void {
   database.connection.exec(`
     insert into agent_entities(id,type,name,mcps_json,disabled_tools_json,order_key,created_at,updated_at) values('agent-a','custom','Agent','[]','[]','a','2026-07-20','2026-07-20');
     insert into agent_channels(id,adapter_key,name,agent_id,public_config_json,requested_enabled,lifecycle_state,credential_health,created_at,updated_at) values('slack-a','slack','Slack','agent-a','{}',1,'enabled','configured','2026-07-20','2026-07-20');

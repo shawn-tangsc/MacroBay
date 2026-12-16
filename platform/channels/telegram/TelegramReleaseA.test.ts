@@ -4,7 +4,7 @@ import { join } from 'node:path'
 
 import { describe, expect, it, vi } from 'vitest'
 
-import { createAgentPlatformDatabase } from '../../ai/agent-platform/db/createAgentPlatformDatabase'
+import { createPlatformDatabase } from '../../storage/platformDatabase/createPlatformDatabase'
 import { buildSessionProxyConfig } from '../../network/proxyConfig'
 import { createDefaultAppSettings } from '../../settings/schema/appSettings'
 import { splitTelegramText, stableTelegramAttachment } from './TelegramContracts'
@@ -100,7 +100,7 @@ describe('Telegram Release A contracts', () => {
     const directory = await mkdtemp(join(tmpdir(), 'telegram-offset-'))
     const path = join(directory, 'channels.sqlite')
     try {
-      const first = createAgentPlatformDatabase(path)
+      const first = createPlatformDatabase(path)
       seedActive(first, 'channel-a', 1)
       const offsets = new TelegramOffsetRepository(first)
       expect(offsets.commitIfCurrent('channel-a', 1, 12)).toBe(true)
@@ -112,7 +112,7 @@ describe('Telegram Release A contracts', () => {
   })
 
   it.each(['slack', 'feishu', 'qq', 'discord'] as const)('refuses forged active %s rows in the Telegram offset gate', (type) => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     database.connection.prepare("insert into agent_entities(id,type,name,mcps_json,disabled_tools_json,order_key,created_at,updated_at) values('agent-a','custom','Agent','[]','[]','a','2026-07-20','2026-07-20')").run()
     database.connection.prepare("insert into agent_channels(id,adapter_key,name,agent_id,public_config_json,requested_enabled,lifecycle_state,credential_health,created_at,updated_at) values(?,?,?, 'agent-a', ?,1,'enabled','configured','2026-07-20','2026-07-20')").run(
       `${type}-a`, type === 'feishu' ? 'lark' : type, `${type}-a`, type === 'feishu' ? '{"domain":"lark"}' : '{}'
@@ -126,7 +126,7 @@ describe('Telegram Release A contracts', () => {
   })
 
   it('does not commit malformed or durable update offsets after a fence', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     seedActive(database, 'channel-a', 1)
     const offsets = new TelegramOffsetRepository(database)
     let callback: (() => void) | undefined
@@ -142,7 +142,7 @@ describe('Telegram Release A contracts', () => {
   })
 
   it('refuses the offset commit when a fence lands after durable inbound handling but before acknowledge returns', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     seedActive(database, 'channel-a', 1)
     const offsets = new TelegramOffsetRepository(database)
     const inbound = { receive: vi.fn(async (request: { acknowledge: () => Promise<void> }) => {
@@ -159,7 +159,7 @@ describe('Telegram Release A contracts', () => {
   })
 
   it('backs off 429, 409 and network failures without scheduling after lifetime abort', async () => {
-    const database = createAgentPlatformDatabase(':memory:')
+    const database = createPlatformDatabase(':memory:')
     seedActive(database, 'channel-a', 1)
     const delays: number[] = []
     const controller = new AbortController()
@@ -194,7 +194,7 @@ describe('Telegram Release A contracts', () => {
   })
 })
 
-function seedActive(database: ReturnType<typeof createAgentPlatformDatabase>, channelId: string, generation: number): void {
+function seedActive(database: ReturnType<typeof createPlatformDatabase>, channelId: string, generation: number): void {
   database.connection.prepare("insert into agent_entities(id,type,name,mcps_json,disabled_tools_json,order_key,created_at,updated_at) values('agent-a','custom','Agent','[]','[]','a','2026-07-19','2026-07-19')").run()
   database.connection.prepare("insert into agent_channels(id,adapter_key,name,agent_id,public_config_json,requested_enabled,lifecycle_state,credential_health,created_at,updated_at) values(?, 'telegram', 'Telegram', 'agent-a', '{}', 1, 'enabled', 'configured', '2026-07-19','2026-07-19')").run(channelId)
   database.connection.prepare("insert into channel_runtime_generations(channel_id,generation,lifecycle_state,updated_at) values(?,?, 'active','2026-07-19')").run(channelId, generation)

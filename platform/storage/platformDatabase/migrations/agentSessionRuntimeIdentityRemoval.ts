@@ -1,4 +1,4 @@
-import type { AgentPlatformMigration } from '../createAgentPlatformDatabase'
+import type { PlatformMigration } from '../createPlatformDatabase'
 
 /**
  * 删掉 `agent_sessions.runtime_id` / `runtime_version` 两列（0054 加的）。
@@ -11,13 +11,13 @@ import type { AgentPlatformMigration } from '../createAgentPlatformDatabase'
  * 重建表那套要 `pragma foreign_keys = off`，而它在事务里是 no-op，迁移运行器又把每条迁移包在事务里——
  * 硬重建会在 `drop table agent_sessions` 那一刻撞上子表（`agent_session_messages`、`agent_session_pins`）
  * 的外键，等于为了删两列去动一张被引用的父表。`drop column` 保留表本身，外键与索引都不用重建。
- * 同类先例：`createAgentPlatformDatabase.test.ts` 的 0047 用例就是在有子表引用的 `agent_sessions` 上删列。
+ * 同类先例：`createPlatformDatabase.test.ts` 的 0047 用例就是在有子表引用的 `agent_sessions` 上删列。
  *
  * 幂等：列已不存在就什么都不做（重复跑或从旧库升级都不会报错）。
  */
 export const AGENT_SESSION_RUNTIME_IDENTITY_REMOVAL_MIGRATION_ID = '0055_drop_agent_session_runtime_identity'
 
-export const agentSessionRuntimeIdentityRemovalMigrations: AgentPlatformMigration[] = [
+export const agentSessionRuntimeIdentityRemovalMigrations: PlatformMigration[] = [
   {
     id: AGENT_SESSION_RUNTIME_IDENTITY_REMOVAL_MIGRATION_ID,
     up: (connection) => {

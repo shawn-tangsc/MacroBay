@@ -1,4 +1,4 @@
-import type { AgentPlatformMigration } from '../createAgentPlatformDatabase'
+import type { PlatformMigration } from '../createPlatformDatabase'
 
 /**
  * 送信失败要留下原因。
@@ -10,7 +10,7 @@ import type { AgentPlatformMigration } from '../createAgentPlatformDatabase'
  *
  * `error_code` 是闭集（给界面翻人话、给排查归类），`error_detail` 是脱敏截断后的原始说明（只给排查用）。
  */
-export const channelDispatchFailureReason: AgentPlatformMigration[] = [
+export const channelDispatchFailureReason: PlatformMigration[] = [
   {
     id: '0053_channel_dispatch_failure_reason',
     up: `

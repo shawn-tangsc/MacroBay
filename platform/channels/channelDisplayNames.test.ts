@@ -17,7 +17,7 @@ import { CHANNEL_DISPLAY_NAME, CHANNEL_TYPE_BY_ADAPTER_KEY } from './channelDisp
  * 适配器键（`lark`），显示名表用的是对外类型名（`feishu`）。少了这层，读者会看到 `lark`。
  */
 
-const DATABASE_SOURCE = 'platform/ai/agent-platform/db/createAgentPlatformDatabase.ts'
+const DATABASE_SOURCE = 'platform/storage/platformDatabase/createPlatformDatabase.ts'
 
 /** 从建表文本里解出生成列的特例对，返回 null 表示这条公式已经不在树里了。 */
 function generatedColumnSpecialCase(): { from: string; to: string } | null {

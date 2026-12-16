@@ -1,4 +1,4 @@
-import type { AgentPlatformMigration } from '../createAgentPlatformDatabase'
+import type { PlatformMigration } from '../createPlatformDatabase'
 
 /**
  * **AI 用量账 `ai_token_usage`**（殿稿 §14.2；Chief 2026-12-10 点头）。
@@ -14,11 +14,11 @@ import type { AgentPlatformMigration } from '../createAgentPlatformDatabase'
  * 3. **计数列不同**：`events` / `tool_calls` 的 `0` 是事实（这一回合确实没调工具），只有不知道才 NULL。
  *
  * 老库：这张表是纯新增；没有它的库打开后自动建出来，已有数据一个字节不动（回归在
- * `createAgentPlatformDatabase.test.ts` 的 0056 用例里）。
+ * `createPlatformDatabase.test.ts` 的 0056 用例里）。
  */
 export const AI_TOKEN_USAGE_MIGRATION_ID = '0056_ai_token_usage'
 
-export const aiTokenUsageMigrations: AgentPlatformMigration[] = [
+export const aiTokenUsageMigrations: PlatformMigration[] = [
   {
     id: AI_TOKEN_USAGE_MIGRATION_ID,
     up: `

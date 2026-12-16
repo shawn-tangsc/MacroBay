@@ -4,7 +4,7 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { createAgentPlatformDatabase, type AgentPlatformDatabase } from '../db/createAgentPlatformDatabase'
+import { createPlatformDatabase, type PlatformDatabase } from '../../../storage/platformDatabase/createPlatformDatabase'
 import {
   appendAgentSessionEvents,
   listAgentSessionEventsByEpoch,
@@ -15,9 +15,9 @@ import { AgentSessionEventRecorder } from './agentSessionEventRecorder'
 
 const NOW = '2026-12-03T09:00:00.000Z'
 
-function withDatabase(run: (database: AgentPlatformDatabase) => void): void {
+function withDatabase(run: (database: PlatformDatabase) => void): void {
   const dir = mkdtempSync(join(tmpdir(), 'agent-session-event-fields-'))
-  const database = createAgentPlatformDatabase(join(dir, 'agents.sqlite'))
+  const database = createPlatformDatabase(join(dir, 'agents.sqlite'))
   try {
     run(database)
   } finally {
@@ -30,12 +30,12 @@ function withDatabase(run: (database: AgentPlatformDatabase) => void): void {
   }
 }
 
-function rowsOf(database: AgentPlatformDatabase, sessionId = 'session-1'): AgentSessionEventRecord[] {
+function rowsOf(database: PlatformDatabase, sessionId = 'session-1'): AgentSessionEventRecord[] {
   return listAgentSessionEventsByEpoch(database, { sessionId, runtimeEpoch: 'epoch-1' })
 }
 
 function recorderOn(
-  database: AgentPlatformDatabase,
+  database: PlatformDatabase,
   options: {
     monotonic?: () => number
     append?: (events: readonly NewAgentSessionEvent[]) => { inserted: number; skipped: number }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { createAgentPlatformDatabase } from '../ai/agent-platform/db/createAgentPlatformDatabase'
+import { createPlatformDatabase } from '../storage/platformDatabase/createPlatformDatabase'
 import { ChannelManagementRepository } from './ChannelManagementRepository'
 import { seedChannelAdapterSupport } from './channelTestSupport'
 import { shouldShowAutoDisabledHint } from './autoDisabledHint'
@@ -10,7 +10,7 @@ import { shouldShowAutoDisabledHint } from './autoDisabledHint'
  * 判据是纯函数。这里验的是投影——审计里有那一行、之后有没有再启用，决定提示显不显示。
  */
 function harness() {
-  const database = createAgentPlatformDatabase(':memory:')
+  const database = createPlatformDatabase(':memory:')
   seedChannelAdapterSupport(database, ['telegram'])
   database.connection.exec(`
     insert into agent_entities(id,type,name,mcps_json,disabled_tools_json,order_key,created_at,updated_at)

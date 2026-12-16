@@ -1,4 +1,4 @@
-import type { AgentPlatformMigration } from '../createAgentPlatformDatabase'
+import type { PlatformMigration } from '../createPlatformDatabase'
 
 /**
  * 投递审计带一句通道自己的说明。
@@ -7,7 +7,7 @@ import type { AgentPlatformMigration } from '../createAgentPlatformDatabase'
  * 而「发送失败」最需要的那句话（`Bad Request: chat not found` 之类）本来就是自由文本。
  * 只存脱敏截断后的一行，不含 token、不含 URL。
  */
-export const channelDeliveryAuditDetail: AgentPlatformMigration[] = [
+export const channelDeliveryAuditDetail: PlatformMigration[] = [
   {
     id: '0051_channel_delivery_audit_detail',
     up: `

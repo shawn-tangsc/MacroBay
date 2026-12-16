@@ -16,7 +16,7 @@ import {
   listAgentSessionEventsBySeqRange,
   readAgentSessionEventLedgerSince
 } from '../../../ai/agent-platform/repositories/agentSessionEvents'
-import { createAgentPlatformDatabase } from '../../../ai/agent-platform/db/createAgentPlatformDatabase'
+import { createPlatformDatabase } from '../../../storage/platformDatabase/createPlatformDatabase'
 import { setAskBotUsageDatabase } from './askBotUsageDatabase'
 import { createAssistantPlatformDatabase } from '../../../ai/assistant-platform/db/createAssistantPlatformDatabase'
 import { createAssistantPlatformRepositories } from '../../../ai/assistant-platform/repositories/createAssistantPlatformRepositories'
@@ -58,7 +58,7 @@ const legacyAgentStorage = createJsonFileStorage<AgentStoreState>(
   join(userDataPath, 'platform', 'agents.json'),
   createDefaultAgentPersistentState()
 )
-const agentDatabase = createAgentPlatformDatabase(join(userDataPath, 'platform', 'agents.sqlite'))
+const agentDatabase = createPlatformDatabase(join(userDataPath, 'platform', 'agents.sqlite'))
 // 这个库全仓只打开这一次；`ask_bot` 记账要用它（迁移 0056 的 ai_token_usage）。
 setAskBotUsageDatabase(agentDatabase)
 const assistantDatabase = createAssistantPlatformDatabase(join(userDataPath, 'platform', 'assistants.sqlite'))
