@@ -65,7 +65,6 @@ directory that is not listed here makes the table wrong the moment it lands.
   complementary by role, not three alternative implementations.
 - `workspace/runtime`, `workspace/persistence`: workspace runtime and its storage.
 - `ai/providers`: model provider adapters and provider store.
-- `ai/chat`: reusable chat runtime.
 - `ai/model-defaults`: default model selection.
 - `ai/invocation`: model invocation contracts.
 - `ai/web-search`: web search providers and routing.

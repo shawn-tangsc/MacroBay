@@ -5,7 +5,6 @@
 ## 管什么
 
 - `providers`（117 文件）：供应商预设、协议适配、模型目录、连接检查。**只有这里**知道某家供应商的端点形状。
-- `chat`（15）：协议客户端（chat-completions / responses / messages / gemini）与 SSE 分帧。**只有这里**把字节流读成事件。
 - `invocation`（5）：一次模型调用的编排——选模型、组请求、解析结构化输出。
 - `model-defaults`（2）：默认模型（对话/快速/翻译/嵌入）的唯一解析入口。
 - `web-search`（38）：搜索与抓取的供应商抽象（driver）、URL 安全、黑名单、截断。
