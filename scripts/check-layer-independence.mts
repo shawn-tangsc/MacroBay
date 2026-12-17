@@ -3,7 +3,7 @@
  * G4 可删除性：把 `products/` 从导入面上拿掉之后，通用层 + 能力层仍能 typecheck。
  *
  * 判据（`three-layer-topology.md` v2 §6 G4）：构造一份临时 tsconfig，程序入口只要
- * `platform/**`、`data-capabilities/**`、`products/generated/**`（外加三条环境声明，
+ * `platform/**`、`capabilities/**`、`products/generated/**`（外加三条环境声明，
  * 与 `tsconfig.products.json` 同源——生成的菜单会带到渲染层，渲染层要 `window.platform` 这类全局声明），
  * `tsconfig.json` 的别名表照抄，**只把 `@products/*` 改指一个不存在的哨兵目录**。
  * 于是任何一条 `@products/<产品>/…` 的 import 都会当场变成 TS2307，而 `@products/generated/*`
@@ -27,8 +27,8 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const SENTINEL = '__layer_independence_no_products__'
 const INCLUDE = [
   'platform/**/*.ts',
-  'data-capabilities/**/*.ts',
-  'data-capabilities/**/*.tsx',
+  'capabilities/**/*.ts',
+  'capabilities/**/*.tsx',
   'products/generated/**/*.ts',
   // 环境声明：生成的菜单入口会 dynamic import 到渲染层页面，页面要 `window.platform` 等全局类型。
   'apps/desktop-shell/src/renderer/shared/types/platform-api.d.ts',

@@ -17,7 +17,7 @@ import { productIds, productSettingsEntries } from '@products/generated/shellReg
 export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 
 /** 三层的根（`three-layer-topology.md` §2）。 */
-export const CAPABILITY_ROOT = 'data-capabilities'
+export const CAPABILITY_ROOT = 'capabilities'
 export const PRODUCT_ROOT = 'products'
 export const SHELL_SRC_ROOT = 'apps/desktop-shell/src'
 
@@ -33,7 +33,7 @@ export function repoPath(absolute: string): string {
 /**
  * 目录下的 `.ts` / `.tsx`（含测试）。
  *
- * 目录还不存在时返回空集合——能力层第一笔之前 `data-capabilities/**` 就是空的，
+ * 目录还不存在时返回空集合——能力层第一笔之前 `capabilities/**` 就是空的，
  * 「没有文件」不是违规；把这种正常状态判成红，守卫第一天就会被关掉。
  */
 export function filesUnder(absoluteDir: string, out: string[] = []): string[] {
@@ -122,7 +122,7 @@ function aliasTable(): AliasEntry[] {
 /**
  * 说明符 → 仓库相对路径（扩展名保留原样）。仓库外的包返回 `undefined`。
  *
- * 两种写法都要解：别名（`@products/…`、`@data-capabilities/…`）与相对路径（`../../products/…`）。
+ * 两种写法都要解：别名（`@products/…`、`@capabilities/…`）与相对路径（`../../products/…`）。
  * 只解其中一种，等于给绕过守卫留下一条现成的路。
  */
 export function resolveSpecifier(fromPath: string, specifier: string): string | undefined {

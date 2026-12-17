@@ -20,9 +20,9 @@ import {
 /**
  * 三层边界守卫（`three-layer-topology.md` v2 §6 的 G1 / G2 / G3 / G5 / G6）。
  *
- * 依赖方向只有一条：`products/* → data-capabilities/* → platform/*`，反向边与同层横边都非法。
+ * 依赖方向只有一条：`products/* → capabilities/* → platform/*`，反向边与同层横边都非法。
  *
- * **今天 `data-capabilities/` 里 0 个 `.ts`**，所以这几条在真实树上全是空转。空树上的绿不证明任何事，
+ * **今天 `capabilities/` 里 0 个 `.ts`**，所以这几条在真实树上全是空转。空树上的绿不证明任何事，
  * 所以 S0 的验收不是「守卫绿」，是每条都往真实树里塞过一次违规、贴出红输出、再删掉。
  * 本文件下半部分的夹具用例只是补充：它们证明判据会判，不证明真实树被扫到了。
  *
@@ -30,7 +30,7 @@ import {
  * 评审时给人一眼看懂的理由，而不是等 tsc 在某条路径上偶然报错。
  */
 
-/** 跨根引用唯一允许的落点：`data-capabilities/<name>` 或它的 `index.ts`。 */
+/** 跨根引用唯一允许的落点：`capabilities/<name>` 或它的 `index.ts`。 */
 const CAPABILITY_ENTRY = new RegExp(`^${CAPABILITY_ROOT}/[^/]+(?:/index(?:\\.tsx?)?)?$`, 'u')
 /** 能力层的界面依赖：包名与仓库内的壳层源码根。 */
 const UI_PACKAGE = /^(?:react|react-dom|antd|@ant-design|lucide-react)(?:\/|$)/u
@@ -97,7 +97,7 @@ export function capabilityProductViolations(
 }
 
 /**
- * G3：跨根引用只能落在能力公开入口 `data-capabilities/<name>/index.ts`，深引内部文件即红。
+ * G3：跨根引用只能落在能力公开入口 `capabilities/<name>/index.ts`，深引内部文件即红。
  * 能力层**内部**互引不限（层内协作是能力自己的事）。
  */
 export function deepCapabilityImportViolations(files: readonly ScannedFile[]): string[] {
@@ -193,13 +193,13 @@ describe('the capability layer keeps the three-layer direction', () => {
 describe('the boundary rules themselves go red', () => {
   it('flags an alias import and a relative import from the general layer (G1)', () => {
     const offenders = generalLayerImportViolations([
-      { path: 'platform/jobs/index.ts', source: fromSpecifier('@data-capabilities/calendar') },
-      { path: 'apps/desktop-shell/src/main.ts', source: fromSpecifier('../../../data-capabilities/calendar') },
+      { path: 'platform/jobs/index.ts', source: fromSpecifier('@capabilities/calendar') },
+      { path: 'apps/desktop-shell/src/main.ts', source: fromSpecifier('../../../capabilities/calendar') },
       { path: 'platform/jobs/other.ts', source: fromSpecifier('@platform/storage') }
     ])
     expect(offenders).toEqual([
-      'platform/jobs/index.ts:1 imports @data-capabilities/calendar（通用层 → 能力层）',
-      'apps/desktop-shell/src/main.ts:1 imports ../../../data-capabilities/calendar（通用层 → 能力层）'
+      'platform/jobs/index.ts:1 imports @capabilities/calendar（通用层 → 能力层）',
+      'apps/desktop-shell/src/main.ts:1 imports ../../../capabilities/calendar（通用层 → 能力层）'
     ])
   })
 
@@ -207,66 +207,66 @@ describe('the boundary rules themselves go red', () => {
     const offenders = capabilityProductViolations(
       [
         {
-          path: 'data-capabilities/calendar/index.ts',
+          path: 'capabilities/calendar/index.ts',
           source: fromSpecifier('@products/market-intelligence/service/intelligence/macro-market')
         },
-        { path: 'data-capabilities/calendar/notes.ts', source: '// 数据源：market-intelligence' },
-        { path: 'data-capabilities/calendar/notes.test.ts', source: '// 夹具：market-intelligence' }
+        { path: 'capabilities/calendar/notes.ts', source: '// 数据源：market-intelligence' },
+        { path: 'capabilities/calendar/notes.test.ts', source: '// 夹具：market-intelligence' }
       ],
       ['market-intelligence']
     )
     expect(offenders).toEqual([
-      'data-capabilities/calendar/index.ts:1 imports @products/market-intelligence/service/intelligence/macro-market（能力层 → 产品层）',
+      'capabilities/calendar/index.ts:1 imports @products/market-intelligence/service/intelligence/macro-market（能力层 → 产品层）',
       // 同一个文件里，说明符本身也带产品 id：两条都是真话，不去重——去重会让「只报一条」的修改看起来无害。
-      'data-capabilities/calendar/index.ts names the product token "market-intelligence"',
-      'data-capabilities/calendar/notes.ts names the product token "market-intelligence"'
+      'capabilities/calendar/index.ts names the product token "market-intelligence"',
+      'capabilities/calendar/notes.ts names the product token "market-intelligence"'
     ])
   })
 
   it('flags a deep import into a capability but allows the entry point (G3)', () => {
     const offenders = deepCapabilityImportViolations([
-      { path: 'products/market-intelligence/desktop/page.ts', source: fromSpecifier('@data-capabilities/calendar') },
+      { path: 'products/market-intelligence/desktop/page.ts', source: fromSpecifier('@capabilities/calendar') },
       {
         path: 'products/market-intelligence/desktop/second.ts',
-        source: fromSpecifier('@data-capabilities/calendar/internal/parse')
+        source: fromSpecifier('@capabilities/calendar/internal/parse')
       },
       {
-        path: 'data-capabilities/calendar/internal/a.ts',
-        source: fromSpecifier('@data-capabilities/calendar/internal/b')
+        path: 'capabilities/calendar/internal/a.ts',
+        source: fromSpecifier('@capabilities/calendar/internal/b')
       }
     ])
     expect(offenders).toEqual([
-      'products/market-intelligence/desktop/second.ts:1 deep-imports @data-capabilities/calendar/internal/parse（跨根只能走 index.ts）'
+      'products/market-intelligence/desktop/second.ts:1 deep-imports @capabilities/calendar/internal/parse（跨根只能走 index.ts）'
     ])
   })
 
   it('flags UI packages, shell sources and .tsx files in the capability layer (G5)', () => {
     const offenders = capabilityUiViolations([
-      { path: 'data-capabilities/calendar/index.ts', source: fromSpecifier('react') },
-      { path: 'data-capabilities/calendar/view.ts', source: fromSpecifier('@renderer/shell/page') },
-      { path: 'data-capabilities/calendar/Panel.tsx', source: 'export const Panel = (): null => null' },
-      { path: 'data-capabilities/calendar/store.ts', source: fromSpecifier('@platform/storage') }
+      { path: 'capabilities/calendar/index.ts', source: fromSpecifier('react') },
+      { path: 'capabilities/calendar/view.ts', source: fromSpecifier('@renderer/shell/page') },
+      { path: 'capabilities/calendar/Panel.tsx', source: 'export const Panel = (): null => null' },
+      { path: 'capabilities/calendar/store.ts', source: fromSpecifier('@platform/storage') }
     ])
     expect(offenders).toEqual([
-      'data-capabilities/calendar/index.ts:1 imports react（能力层不带界面）',
-      'data-capabilities/calendar/view.ts:1 imports @renderer/shell/page（能力层不带界面）',
-      'data-capabilities/calendar/Panel.tsx 是 .tsx（能力层不带界面）'
+      'capabilities/calendar/index.ts:1 imports react（能力层不带界面）',
+      'capabilities/calendar/view.ts:1 imports @renderer/shell/page（能力层不带界面）',
+      'capabilities/calendar/Panel.tsx 是 .tsx（能力层不带界面）'
     ])
   })
 
   it('flags direct transport calls and packages but allows platformFetch (G6)', () => {
     const offenders = capabilityNetworkViolations([
-      { path: 'data-capabilities/calendar/index.ts', source: 'export const load = () => fetch("/x")' },
-      { path: 'data-capabilities/calendar/ok.ts', source: 'export const load = () => platformFetch("/x")' },
-      { path: 'data-capabilities/calendar/ws.ts', source: 'export const open = () => new WebSocket("wss://x")' },
-      { path: 'data-capabilities/calendar/http.ts', source: 'export const load = () => https.request("https://x")' },
-      { path: 'data-capabilities/calendar/client.ts', source: fromSpecifier('axios') }
+      { path: 'capabilities/calendar/index.ts', source: 'export const load = () => fetch("/x")' },
+      { path: 'capabilities/calendar/ok.ts', source: 'export const load = () => platformFetch("/x")' },
+      { path: 'capabilities/calendar/ws.ts', source: 'export const open = () => new WebSocket("wss://x")' },
+      { path: 'capabilities/calendar/http.ts', source: 'export const load = () => https.request("https://x")' },
+      { path: 'capabilities/calendar/client.ts', source: fromSpecifier('axios') }
     ])
     expect(offenders).toEqual([
-      'data-capabilities/calendar/index.ts:1 calls fetch(（能力层直连网络，应走 platformFetch / platformWebSocket）',
-      'data-capabilities/calendar/ws.ts:1 calls new WebSocket(（能力层直连网络，应走 platformFetch / platformWebSocket）',
-      'data-capabilities/calendar/http.ts:1 calls http(s).request(（能力层直连网络，应走 platformFetch / platformWebSocket）',
-      'data-capabilities/calendar/client.ts:1 imports axios（能力层直连网络）'
+      'capabilities/calendar/index.ts:1 calls fetch(（能力层直连网络，应走 platformFetch / platformWebSocket）',
+      'capabilities/calendar/ws.ts:1 calls new WebSocket(（能力层直连网络，应走 platformFetch / platformWebSocket）',
+      'capabilities/calendar/http.ts:1 calls http(s).request(（能力层直连网络，应走 platformFetch / platformWebSocket）',
+      'capabilities/calendar/client.ts:1 imports axios（能力层直连网络）'
     ])
   })
 })
@@ -277,12 +277,12 @@ describe('the capability alias is declared everywhere it has to be', () => {
     const products = readFileSync(join(REPO_ROOT, 'tsconfig.products.json'), 'utf8')
     const vitest = readFileSync(join(REPO_ROOT, 'vitest.config.ts'), 'utf8')
     const vite = readFileSync(join(REPO_ROOT, 'electron.vite.config.ts'), 'utf8')
-    expect(tsconfig).toContain('"@data-capabilities/*"')
-    expect(tsconfig).toContain('data-capabilities/**/*.ts')
-    expect(products).toContain('data-capabilities/**/*.ts')
-    expect(vitest).toContain("'@data-capabilities'")
+    expect(tsconfig).toContain('"@capabilities/*"')
+    expect(tsconfig).toContain('capabilities/**/*.ts')
+    expect(products).toContain('capabilities/**/*.ts')
+    expect(vitest).toContain("'@capabilities'")
     // main 与 renderer 各一条；preload 不用能力层，真要用时再写第三条并改这里。
-    expect(vite.match(/'@data-capabilities'/gu) ?? []).toHaveLength(2)
+    expect(vite.match(/'@capabilities'/gu) ?? []).toHaveLength(2)
   })
 })
 

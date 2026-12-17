@@ -81,9 +81,9 @@ const GUARDS = [
   'platform/product-registry/productBoundary.test.ts',
   /**
    * 三层边界（2026-12-15 加进钩子）：能力层不许被通用层 import（G1）、不许 import 产品或有产品 id
-   * （G2）、跨根只能走 `data-capabilities/<name>/index.ts`（G3）、不带界面（G5）、不直连网络（G6）。
+   * （G2）、跨根只能走 `capabilities/<name>/index.ts`（G3）、不带界面（G5）、不直连网络（G6）。
    *
-   * 它同样**扫全仓**：`data-capabilities/**` 里 0 个文件时是空转，但搬迁一开始就会出现第一处违规，
+   * 它同样**扫全仓**：`capabilities/**` 里 0 个文件时是空转，但搬迁一开始就会出现第一处违规，
    * 而那种违规恰好落在「本笔没碰」的调用方上。归属仍走下面同一套判据。
    *
    * 可删除性（G4，一次 tsc）不在钩子里：它是手动门禁 `pnpm check:layer-independence`，

@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest'
  *
  * 判据：`products/**`、`platform/**`（`platform/ai/agent/frameworks/**` 自身与
  * `platform/ai/agent/capabilities/**` 门面除外）、
- * `apps/desktop-shell/src/**`、`packages/**`、`services/**`、`data-capabilities/**`
+ * `apps/desktop-shell/src/**`、`packages/**`、`services/**`、`capabilities/**`
  * 内的源码，不许有 import / export-from / require / 动态 import 解析到
  * `platform/ai/agent/frameworks/**`。类型 import 也算：S1a 就是先把纯类型改走
  * 门面，框架实现只允许框架自己的目录、`capabilities/**` 门面与装配点（提供方注册点）知道。
@@ -32,7 +32,7 @@ const SCAN_ROOTS = [
   'apps/desktop-shell/src',
   'packages',
   'services',
-  'data-capabilities'
+  'capabilities'
 ] as const
 const SKIP_DIRS = new Set(['node_modules', 'out', 'dist', 'build', 'coverage', '.git'])
 const SOURCE_FILE = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/u
