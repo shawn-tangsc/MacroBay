@@ -14,9 +14,6 @@ import type { JobScheduleView } from '@platform/jobs'
  * - 正在采集不给倒计时；从没跑过写「尚未开始」；排期里没有这个源写「未安排」且不显示间隔。
  */
 
-/** 通用采集作业的 id 形状：`market-intelligence.collect:<sourceId>`（`sourceRuntimeOrchestrator.ts`）。 */
-export const INTELLIGENCE_COLLECT_JOB_PREFIX = 'market-intelligence.collect:'
-
 /** 一个源的调度事实。`registration: 'absent'` 表示这份投影里没有它的作业。 */
 export type SourceCadenceReadout = Readonly<{
   registration: 'registered' | 'absent'
@@ -36,12 +33,14 @@ export type SourceCadenceReadout = Readonly<{
  * 0xRouter ETF 刷新）的源在界面上是「内置频率」，不画这一行，也就不需要映射。
  */
 export function readSourceCadence(
-  schedules: readonly JobScheduleView[]
+  schedules: readonly JobScheduleView[],
+  /** 通用采集作业 id 的前缀：`<prefix><sourceId>`。由宿主提供，能力层不写死产品 id。 */
+  jobPrefix: string
 ): Readonly<Record<string, SourceCadenceReadout>> {
   const bySource: Record<string, SourceCadenceReadout> = {}
   for (const schedule of schedules) {
-    if (!schedule.id.startsWith(INTELLIGENCE_COLLECT_JOB_PREFIX)) continue
-    const sourceId = schedule.id.slice(INTELLIGENCE_COLLECT_JOB_PREFIX.length)
+    if (!schedule.id.startsWith(jobPrefix)) continue
+    const sourceId = schedule.id.slice(jobPrefix.length)
     if (sourceId === '') continue
     const intervalMs = schedule.trigger.kind === 'interval' ? schedule.trigger.intervalMs : null
     bySource[sourceId] = {

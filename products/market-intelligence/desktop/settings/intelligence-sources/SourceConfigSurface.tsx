@@ -1,5 +1,5 @@
 import { ProviderDetail, type ProviderDetailLabels } from './ProviderDetail'
-import type { CollectionPolicyLabels } from './collectionPolicyLabels'
+import type { CollectionPolicyLabels } from '@capabilities/data-sources'
 import type { SourceRunOutcome } from './intelligenceSourceProfileEditor'
 import type { ProviderView, SourceView } from '@capabilities/data-sources'
 

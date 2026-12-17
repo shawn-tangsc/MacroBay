@@ -9,7 +9,7 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../shared/i18n/productText'
 import { BusinessSettingsContent, otherBusinessGroups, type BusinessKey } from './BusinessSettingsView'
 import { modulesForBusiness } from './dashboardSourceModules'
-import type { SourceCadenceReadout } from './sourceCadence'
+import type { SourceCadenceReadout } from '@capabilities/data-sources'
 
 /**
  * 「采集与数据」每个源项的第二行：**频率**（产品 2026-11-12 定稿，界面设计 2026-11-12 签字）。

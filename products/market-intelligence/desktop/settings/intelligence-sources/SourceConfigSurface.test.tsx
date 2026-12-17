@@ -171,13 +171,11 @@ describe('the settings page and the config drawer render the same sources pane (
 
 
 
-  it('both hosts hand the pane the same facts and callbacks, and declare the settings surface', () => {
-    const settingsBlock = surfaceBlock('./index.tsx')
+  it('the live drawer host hands the pane the same facts and callbacks, and declares the settings surface', () => {
+    // 设置页的 `./index.tsx` 已在 e5e62b8ec 作为死代码删除；这里只剩抽屉这一个活宿主。
     const drawerBlock = surfaceBlock('../../pages/intelligence/DashboardSourcesPanel.tsx')
     const required = ['text:', 'policy:', 'supportsRunNowById', 'onRunNow:', 'onToggleSource:', 'onDraftChange:', "surface: 'settings'"]
-    for (const block of [settingsBlock, drawerBlock]) {
-      for (const key of required) expect(block).toContain(key)
-    }
+    for (const key of required) expect(drawerBlock).toContain(key)
   })
 })
 

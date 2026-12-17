@@ -9,7 +9,7 @@ import { Popover } from '@platform/ui/components/popover'
 import { SettingsInfo } from '../settingsInfo'
 import { FrequencyReadout, frequencyReadoutLine, frequencyReadoutText } from './FrequencyReadout'
 import { SOURCE_ROW_TEMPLATES, sourceRowAttributes } from './sourceSettingRows'
-import { frequencyReadoutView, type SourceCadenceReadout } from './sourceCadence'
+import { frequencyReadoutView, type SourceCadenceReadout } from '@capabilities/data-sources'
 
 /** 可调档只这三档（与看板那三档同一组值，不另立第二套）。 */
 const PRESET_VALUES = ['manual', 'balanced', 'frequent'] as const

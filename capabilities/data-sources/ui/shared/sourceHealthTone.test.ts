@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { sourceHealthState } from '@capabilities/data-sources'
+import { sourceHealthState } from '../../application/sourceProjection'
 import { catalogMarkerClass, sourceHealthTone } from './sourceHealthTone'
 
 describe('sourceHealthTone', () => {

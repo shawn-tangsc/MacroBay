@@ -12,7 +12,7 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../shared/i18n/productText'
 import { resolveProductTextKey } from '../../shared/i18n/productTextKey'
 import { FrequencyReadout, frequencyReadoutLine, frequencyReadoutText } from './FrequencyReadout'
-import type { FrequencyReadoutView } from './sourceCadence'
+import type { FrequencyReadoutView } from '@capabilities/data-sources'
 
 /**
  * 频率读数：**整条在 ⓘ 浮层里**，第①行是当前值（界面设计 2026-11-13 v4）。

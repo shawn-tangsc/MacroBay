@@ -271,3 +271,13 @@ export function duplicateCardCells(): readonly string[] {
   }
   return [...dupes]
 }
+
+/**
+ * 官方日历源在「业务设置」里各自管什么（读者语言，产品口径）。
+ * 这是市场参数，由产品提供给数据源配置界面；data-sources 不写死源 id 与覆盖口径。
+ */
+export const OFFICIAL_CALENDAR_COVERAGE: Readonly<Record<string, string>> = Object.freeze({
+  'macro-calendar-fed': '利率决议',
+  'macro-calendar-bea': 'GDP / PCE',
+  'macro-calendar-bls': 'CPI / 就业'
+})

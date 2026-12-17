@@ -10,7 +10,7 @@ import { SettingsInfo } from '../settingsInfo'
 import { FrequencyReadout, frequencyReadoutLine, frequencyReadoutText } from './FrequencyReadout'
 import { BusinessCardFrequencyRow } from './BusinessCardFrequencyRow'
 import { SOURCE_ROW_TEMPLATES, sourceRowAttributes } from './sourceSettingRows'
-import { frequencyReadoutView, type SourceCadenceReadout } from './sourceCadence'
+import { frequencyReadoutView, type SourceCadenceReadout } from '@capabilities/data-sources'
 
 import type { ProviderDetailLabels } from './ProviderDetail'
 

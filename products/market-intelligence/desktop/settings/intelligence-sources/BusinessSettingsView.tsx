@@ -11,13 +11,14 @@ import { BusinessCardFrequencyRow } from './BusinessCardFrequencyRow'
 import { cellRow } from './cellRow'
 import { ProcessingEntryRow } from '../../pages/intelligence/ProcessingEntryRow'
 import { FrequencyReadout, frequencyReadoutLine, frequencyReadoutText } from './FrequencyReadout'
-import { frequencyReadoutView, type SourceCadenceReadout } from './sourceCadence'
+import { frequencyReadoutView, type SourceCadenceReadout } from '@capabilities/data-sources'
 import { SOURCE_ROW_TEMPLATES, sourceRowAttributes } from './sourceSettingRows'
 import { calendarFeedRegistry } from '../../../service/intelligence/macro-calendar/calendarFeedRegistry'
 import {
   cellEnabledOrDefault,
   cellIdOf,
   modulesForBusiness,
+  OFFICIAL_CALENDAR_COVERAGE,
   sourceCountForBusiness,
   type DashboardCell,
   type DashboardSourceModule
@@ -94,11 +95,6 @@ export function cellGroupsOf(cells: readonly DashboardCell[]): readonly CellGrou
  * 官方源那一张卡里，每行要说清**这个官方源管什么**（用户 2026-11-11：「要能看出 CPI 的官方源、
  * 利率的官方源」）。覆盖口径是读者语言，写在这里一处；官方源加进来时补一行，不写说明长句。
  */
-const OFFICIAL_COVERAGE: Readonly<Record<string, string>> = {
-  'macro-calendar-fed': '利率决议',
-  'macro-calendar-bea': 'GDP / PCE',
-  'macro-calendar-bls': 'CPI / 就业'
-}
 
 /**
  * 聚合源里再按**提供方**分一层（2026-11-15 读者截图：「这几个怎么没有显示他们对应的源」）。
@@ -366,9 +362,9 @@ export function BusinessSettingsContent(props: {
                   {group.cells.map((cell) => <div
                     className="business-topic"
                     /* 主题卡按自己的名字认，不用 cellId：同一主题下以后可能不止一个源。 */
-                    data-business-topic-card={OFFICIAL_COVERAGE[cell.sourceId] ?? cell.sourceId}
+                    data-business-topic-card={OFFICIAL_CALENDAR_COVERAGE[cell.sourceId] ?? cell.sourceId}
                     key={cell.cellKey}>
-                    <div className="business-topic__title">{OFFICIAL_COVERAGE[cell.sourceId] ?? nameOf(cell.sourceId) ?? ''}</div>
+                    <div className="business-topic__title">{OFFICIAL_CALENDAR_COVERAGE[cell.sourceId] ?? nameOf(cell.sourceId) ?? ''}</div>
                     <div className="business-cell__items">
                       {renderCell(modulesForBusiness(props.business)[0]?.id ?? props.business, cell, [])}
                     </div>

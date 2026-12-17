@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 
-import { productText } from '../../shared/i18n/productText'
 import { staleReasonLines, type StaleReasonSource } from './staleReasonLines'
 
 /**
@@ -11,14 +10,26 @@ import { staleReasonLines, type StaleReasonSource } from './staleReasonLines'
  * 3. 原因有、数字没有 → 落既有的「状态暂时读不到」，**不显示半句**、不编数字；
  * 4. 没有原因 → 空数组（不额外画一句「正常」，那会把「没报病」说成「健康」）。
  */
-const text = productText['zh-CN'].settings.intelligenceSources
-const en = productText['en-US'].settings.intelligenceSources
+const text = {
+  staleReason: {
+    'no-output': '这个源已经 {hours} 小时没有新内容了',
+    'normalize-failing': '数据规范化连续失败 {count} 次'
+  },
+  health: { unknown: '状态暂时读不到' }
+}
+const en = {
+  staleReason: {
+    'no-output': 'This source has had no new items for {hours} hours',
+    'normalize-failing': 'Normalization has failed {count} times in a row'
+  },
+  health: { unknown: 'Status unavailable right now' }
+}
 
-function resolverOf(table: Readonly<Record<string, unknown>>): (key: string) => string {
+function resolverOf(table: typeof text): (key: string) => string {
   return (key: string) => key
     .replace('settings.intelligenceSources.', '')
     .split('.')
-    .reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], table) as string
+    .reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], table as unknown as Record<string, unknown>) as string
 }
 
 const resolveText = resolverOf(text)

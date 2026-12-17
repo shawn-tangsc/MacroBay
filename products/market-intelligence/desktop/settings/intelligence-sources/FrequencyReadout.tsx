@@ -4,7 +4,7 @@ import { fillLabelParams } from '@platform/ui/components/textKeyParams'
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 import { formatShellClock } from '@platform/ui/time/shellTimeFormat'
 
-import type { FrequencyReadoutView } from './sourceCadence'
+import type { FrequencyReadoutView } from '@capabilities/data-sources'
 
 import './frequencyReadout.css'
 

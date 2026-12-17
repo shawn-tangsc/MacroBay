@@ -7,7 +7,7 @@ import { useProductTextKey } from '../../shared/i18n/productTextKey'
 import { calendarFeedRegistry } from '../../../service/intelligence/macro-calendar/calendarFeedRegistry'
 import { DASHBOARD_TAB_MODULES } from './dashboardSourceModules'
 import { SettingsInfo } from '../settingsInfo'
-import { catalogMarkerClass } from './sourceHealthTone'
+import { catalogMarkerClass } from '@capabilities/data-sources'
 import { SourceFilterTabs } from './filter/SourceFilterTabs'
 
 import type { SettingsView } from '@capabilities/data-sources'

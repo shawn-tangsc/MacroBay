@@ -10,7 +10,7 @@ import { metricCatalog } from '../../../service/intelligence/macro-calendar/mark
 
 import type { CoreIndicatorValueSource } from '../../../service/intelligence/macro-calendar/coreIndicatorValueSources'
 
-import type { SourceCadenceReadout } from './sourceCadence'
+import type { SourceCadenceReadout } from '@capabilities/data-sources'
 
 
 /**

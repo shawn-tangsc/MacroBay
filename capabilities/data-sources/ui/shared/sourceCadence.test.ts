@@ -38,12 +38,12 @@ const CADENCE = {
 describe('作业 → 源', () => {
   it('maps only the generic collect job ids, and carries the schedule facts through', () => {
     const bySource = readSourceCadence([
-      schedule({ id: 'market-intelligence.collect:coindesk-rss', ...CADENCE, lastOutcome: 'success', lastRunStatus: 'completed' }),
-      schedule({ id: 'market-intelligence.collect:coinbase-status', ...CADENCE, lastRunStatus: 'running' }),
+      schedule({ id: 'collect:coindesk-rss', ...CADENCE, lastOutcome: 'success', lastRunStatus: 'completed' }),
+      schedule({ id: 'collect:coinbase-status', ...CADENCE, lastRunStatus: 'running' }),
       // 产品自有作业：源在界面上是「内置频率」，不该被读成这个源的排期。
-      schedule({ id: 'market-intelligence.collect-macro-market' }),
+      schedule({ id: 'collect-macro-market' }),
       schedule({ id: 'unrelated.job' })
-    ])
+    ], 'collect:')
     expect(Object.keys(bySource).sort()).toEqual(['coinbase-status', 'coindesk-rss'])
     expect(bySource['coindesk-rss']).toEqual({
       registration: 'registered',
@@ -58,9 +58,9 @@ describe('作业 → 源', () => {
 
   it('rounds the interval to whole seconds and marks a non-interval trigger as unscheduled', () => {
     const bySource = readSourceCadence([
-      schedule({ id: 'market-intelligence.collect:a', trigger: { kind: 'interval', intervalMs: 90_500, anchor: 'lastStart' } }),
-      schedule({ id: 'market-intelligence.collect:b', trigger: { kind: 'manual' } })
-    ])
+      schedule({ id: 'collect:a', trigger: { kind: 'interval', intervalMs: 90_500, anchor: 'lastStart' } }),
+      schedule({ id: 'collect:b', trigger: { kind: 'manual' } })
+    ], 'collect:')
     expect(bySource['a']?.intervalSeconds).toBe(91)
     expect(bySource['b']).toMatchObject({ mode: 'unscheduled', intervalSeconds: null })
   })

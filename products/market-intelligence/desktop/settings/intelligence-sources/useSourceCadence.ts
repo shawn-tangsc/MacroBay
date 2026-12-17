@@ -3,7 +3,10 @@ import { useCallback, useEffect, useState } from 'react'
 import type { JobScheduleView } from '@platform/jobs'
 
 import { subscribeSettingsRevision } from '../../shared/events/settingsRevision'
-import { readSourceCadence, type SourceCadenceReadout } from './sourceCadence'
+import { readSourceCadence, type SourceCadenceReadout } from '@capabilities/data-sources'
+
+/** 通用采集作业的 id 前缀：`<prefix><sourceId>`（与 `sourceRuntimeOrchestrator` 同一形状）。 */
+const INTELLIGENCE_COLLECT_JOB_PREFIX = 'market-intelligence.collect:'
 
 /** 桥缺失（旧 preload / 未重启）时按「这次读不到」处理，不把读数画成 0。 */
 type JobsBridge = Readonly<{ listSchedules?: () => Promise<JobScheduleView[]> }>
@@ -32,7 +35,7 @@ export function useSourceCadence(): SourceCadenceState {
       return Promise.resolve()
     }
     return bridge.listSchedules()
-      .then((schedules) => { setState({ available: true, bySource: readSourceCadence(schedules) }) })
+      .then((schedules) => { setState({ available: true, bySource: readSourceCadence(schedules, INTELLIGENCE_COLLECT_JOB_PREFIX) }) })
       // 读失败 ≠ 没有排期：整批按「读不到」表示，别把 44 个源画成「未安排」。
       .catch(() => { setState({ available: false, bySource: {} }) })
   }, [])

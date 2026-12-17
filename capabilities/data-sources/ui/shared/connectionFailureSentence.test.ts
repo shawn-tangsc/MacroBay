@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 
-import { productText } from '../../shared/i18n/productText'
 import { credentialVerificationLine } from './connectionFailureSentence'
 
 /**
@@ -10,20 +9,38 @@ import { credentialVerificationLine } from './connectionFailureSentence'
  * tested.
  */
 
-type Language = keyof typeof productText
+const TEXT = {
+  zh: {
+    'settings.intelligenceSources.syncRun.failureCodes.credential-missing': '还没有配置 API Key',
+    'settings.intelligenceSources.syncRun.failureCodes.credential-invalid': 'API Key 被数据源拒绝',
+    'settings.intelligenceSources.syncRun.failureCodes.plan-restricted': '当前套餐不允许访问这个接口',
+    'settings.intelligenceSources.syncRun.failureCodes.rate-limited': '被数据源限流，稍后会自动重试',
+    'settings.intelligenceSources.syncRun.failureCodes.transport-unavailable': '网络不可达，请检查代理设置',
+    'settings.intelligenceSources.syncRun.failureCodes.response-shape-invalid': '数据源返回的结构和预期不一样',
+    'settings.intelligenceSources.connectionFailed': '连接失败',
+    'settings.intelligenceSources.credentialVerification.succeeded': '连接正常',
+    'settings.intelligenceSources.credentialVerification.failed': '连接失败：{reason}',
+    'settings.intelligenceSources.credentialVerification.savedUnverified': '已保存，还没验证过；点「测试连接」'
+  },
+  en: {
+    'settings.intelligenceSources.syncRun.failureCodes.credential-missing': 'Not configured yet',
+    'settings.intelligenceSources.syncRun.failureCodes.credential-invalid': 'API Key rejected by the source',
+    'settings.intelligenceSources.connectionFailed': 'Connection failed',
+    'settings.intelligenceSources.credentialVerification.succeeded': 'Connection works',
+    'settings.intelligenceSources.credentialVerification.failed': 'Connection failed: {reason}',
+    'settings.intelligenceSources.credentialVerification.savedUnverified': 'Saved, not yet verified'
+  }
+} as const
 
-function resolveTextIn(language: Language): (key: string) => string {
+function resolveTextIn(language: 'zh' | 'en'): (key: string) => string {
   return (key) => {
-    const value = key.split('.').reduce<unknown>(
-      (node, part) => (node !== null && typeof node === 'object' ? (node as Record<string, unknown>)[part] : undefined),
-      productText[language]
-    )
-    return typeof value === 'string' ? value : ''
+    const table = TEXT[language] as Record<string, string | undefined>
+    return table[key] ?? ''
   }
 }
 
-const zh = resolveTextIn('zh-CN')
-const en = resolveTextIn('en-US')
+const zh = resolveTextIn('zh')
+const en = resolveTextIn('en')
 
 function line(overrides: Partial<Parameters<typeof credentialVerificationLine>[0]> = {}) {
   return credentialVerificationLine({
@@ -74,7 +91,7 @@ describe('the verification-only status line', () => {
   })
 
   it('never claims a verification time — that fact cannot be recovered after a restart', () => {
-    for (const language of ['zh-CN', 'en-US'] as const) {
+    for (const language of ['zh', 'en'] as const) {
       const text = resolveTextIn(language)
       for (const feedback of [{ kind: 'succeeded' } as const, { kind: 'failed', failureCode: 'credential-invalid' } as const, undefined]) {
         const sentence = credentialVerificationLine({

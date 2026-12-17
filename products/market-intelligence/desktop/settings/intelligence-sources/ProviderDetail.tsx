@@ -9,7 +9,7 @@ import { IconButton } from '@platform/ui/components/icon-button'
 
 import { intelligenceSourcesClient } from '../../shared/ipc/intelligenceSourcesClient'
 import { setSourceEnabled } from '../../shared/intelligenceSourceToggle'
-import type { CollectionPolicyLabels } from './collectionPolicyLabels'
+import type { CollectionPolicyLabels } from '@capabilities/data-sources'
 import { SettingsInfo } from '../settingsInfo'
 import { needsJob } from './SourceRows'
 import { ProviderSourceRow } from './ProviderSourceRow'
@@ -22,7 +22,7 @@ import { NetworkProxyBanner } from '../../shared/NetworkProxyBanner'
 import { NoticeBanner } from '../../shared/NoticeBanner'
 import { useProxyConfigured } from '../../shared/useProxyConfigured'
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
-import { isAcceptedCredentialSave } from '../../shared/intelligenceCredentialResultPolicy'
+import { isAcceptedCredentialSave } from '@capabilities/data-sources'
 import type { ProviderView, SourceView } from '@capabilities/data-sources'
 import { useProductTextKey } from '../../shared/i18n/productTextKey'
 
@@ -30,9 +30,9 @@ import { useProductTextKey } from '../../shared/i18n/productTextKey'
  * 说明横幅的类别 → 文案键（类别来自注册表 `ProviderDefinition.notice`，组件里不出现源名）。
  * 新增一种同类源：注册表标一个值 + 两语文案各一条，不动组件逻辑。
  */
-import { credentialVerificationLine, type ConnectionFeedback } from './connectionFailureSentence'
-import { providerSwitchBlock } from './providerSwitchBlock'
-import { offersConnectionTest, PROVIDER_NOTICE_KEYS, type ProviderDetailLabels } from './providerDetailContract'
+import { credentialVerificationLine, type ConnectionFeedback } from '@capabilities/data-sources'
+import { providerSwitchBlock } from '@capabilities/data-sources'
+import { offersConnectionTest, PROVIDER_NOTICE_KEYS, type ProviderDetailLabels } from '@capabilities/data-sources'
 
 export type { ProviderDetailLabels }
 export { offersConnectionTest }

@@ -1,4 +1,4 @@
-import { isAcceptedCredentialSave } from '../../shared/intelligenceCredentialResultPolicy'
+import { isAcceptedCredentialSave } from '@capabilities/data-sources'
 import { intelligenceSourcesClient } from '../../shared/ipc/intelligenceSourcesClient'
 import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
 

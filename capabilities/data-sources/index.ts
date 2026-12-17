@@ -155,3 +155,13 @@ export {
 export type { MarketHistoryRetentionResult, RetainedStore } from './retention/retainedStore'
 
 export * from './contracts/syncRunRecords'
+
+export { isAcceptedConnectionResult, isAcceptedCredentialSave } from './ui/shared/intelligenceCredentialResultPolicy'
+export { credentialVerificationLine, failureSentenceOf, type ConnectionFeedback, type VerificationLineTone } from './ui/shared/connectionFailureSentence'
+export { offersConnectionTest, PROVIDER_NOTICE_KEYS, type ProviderDetailLabels } from './ui/shared/providerDetailContract'
+export { providerSwitchBlock, type ProviderSwitchBlock } from './ui/shared/providerSwitchBlock'
+export { catalogMarkerClass, HEALTH_STATE_LABEL_KEYS, healthStateBadge, sourceHealthTone, type SourceHealthTone } from './ui/shared/sourceHealthTone'
+export { staleReasonLines, type StaleReasonSource } from './ui/shared/staleReasonLines'
+export { frequencyReadoutView, readSourceCadence, type FrequencyNext, type FrequencyReadoutInput, type FrequencyReadoutView, type SourceCadenceReadout } from './ui/shared/sourceCadence'
+export type { CollectionPolicyLabels, CollectionPolicyNotConfigurable } from './ui/shared/collectionPolicyLabels'
+export type { SourcesUiRuntime, SourcesUiResolveText, SourcesUiLabels } from './ui/ports'
