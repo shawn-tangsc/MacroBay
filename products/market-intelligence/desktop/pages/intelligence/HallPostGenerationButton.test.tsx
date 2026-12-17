@@ -80,6 +80,21 @@ describe('the hall post-generation button', () => {
     expect(en(KEY.notWired)).toContain('not wired')
   })
 
+  it('没接线：悬停看得到同一个原因（改前红：按钮上没有 title，眼睛只能看见一颗灰按钮）', () => {
+    render(undefined)
+    expect(button().getAttribute('title')).toBe(zh(KEY.notWired))
+    // 读屏名与悬停提示是同一句：不出现「读屏一套、眼睛一套」。
+    expect(button().getAttribute('aria-label')).toBe(button().getAttribute('title'))
+    render(undefined, 'en-US')
+    expect(button().getAttribute('title')).toBe(en(KEY.notWired))
+  })
+
+  it('接了线：没有「未接线」这条原因（aria-label 与 title 都不挂）', () => {
+    render({ postGeneration: vi.fn(async () => OK_RESULT) })
+    expect(button().getAttribute('title')).toBeNull()
+    expect(button().getAttribute('aria-label')).toBeNull()
+  })
+
   it('接了线：点击后真禁用（文案切「生成中」），跑完自己恢复可点', async () => {
     const gate = pending()
     const postGeneration = vi.fn(() => gate.promise)

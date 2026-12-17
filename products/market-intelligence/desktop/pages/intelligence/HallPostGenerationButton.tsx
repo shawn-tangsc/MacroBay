@@ -49,6 +49,8 @@ export function HallPostGenerationButton(props: Readonly<{ label: string }>): Re
       <Button
         aria-label={wired ? undefined : resolveText(NOT_WIRED_KEY)}
         disabled={!wired || running}
+        /* 禁用态下悬停也看得到「为什么点不了」；接了线就不挂这条说明。 */
+        title={wired ? undefined : resolveText(NOT_WIRED_KEY)}
         onClick={() => void run()}
         size="small"
         type="text"
