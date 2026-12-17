@@ -73,8 +73,8 @@ async function callRegistration(
     productId: registration.productId,
     toolName: registration.toolName,
     schemaVersion: registration.schemaVersion,
-    agentId: options.agentId ?? 'bypass-embed',
-    agentSessionId: options.agentSessionId ?? 'bypass-embed',
+    agentId: options.agentId ?? 'dsh',
+    agentSessionId: options.agentSessionId ?? 'dsh',
     signal: new AbortController().signal,
     log: async (entry) => options.log?.(entry)
   }

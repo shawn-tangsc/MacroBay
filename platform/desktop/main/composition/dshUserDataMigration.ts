@@ -6,7 +6,7 @@
  * 失败时旧目录保持原样，调用方记具名错误（`dsh.data-dir-migration-failed`）。
  *
  * 只搬 DSH 自己的这一份数据（`dsh-home`、名册、工作区等）。会话分区 `agent-dsh` 是内存态，
- * 不落盘，没有需要搬的目录。工具调用记录里的归属身份串 `bypass-embed` 不在此范围。
+ * 不落盘，没有需要搬的目录。工具调用记录里的归属身份串不在此范围（只影响新写入的审计行）。
  */
 import { cpSync, existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
