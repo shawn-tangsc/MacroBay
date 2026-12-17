@@ -15,6 +15,7 @@ import type { AgentHallProjection } from '@platform/agent-hall/contracts/project
 import type { WorkLogActorStatus } from '@platform/agent-hall/contracts/workLog'
 import type { WorkLogListItem, WorkLogPage } from '@platform/agent-hall/read/workLogShapes'
 import type { HallLine } from '@platform/agent-hall/runtime/hallStreamLog'
+import { registerAgentAvatarUrls, resetAgentAvatarUrlsForTests } from '@platform/agent-hall/desktop/avatarUrls'
 
 import type { AgentHallLivePorts } from '../agent-hall/agentHallClient'
 import { HomeLiveMount } from './HomeLiveMount'
@@ -120,6 +121,7 @@ afterEach(async () => {
   }
   container = undefined
   document.body.replaceChildren()
+  resetAgentAvatarUrlsForTests()
 })
 
 async function render(ports: AgentHallLivePorts): Promise<HTMLDivElement> {
@@ -258,5 +260,47 @@ describe('首页真实模式：三态与数据', () => {
       await Promise.resolve()
     })
     expect(dom.textContent).toContain('line-new')
+  })
+
+  it('14 席（2 固定 + 12 lead）在注册头像 URL 后都出 <img src>；未注册退化色环不编图', async () => {
+    const twelve = Array.from({ length: 12 }, (_, index) => {
+      const suffix = String.fromCharCode(97 + index)
+      return {
+        agentId: `zodiac-${suffix}`,
+        capabilityId: `cap-${suffix}`,
+        role: 'lead' as const,
+        title: title(`生肖-${suffix}`, `Zodiac ${suffix}`),
+        order: index + 1
+      }
+    })
+    const projection14: AgentHallProjection = {
+      roster: twelve,
+      fixedRoles: [
+        { agentId: 'chief', seat: 'coordinator', title: title('小道童', 'Chief') },
+        { agentId: 'channel-bot', seat: 'external', title: title('祖师爷', 'Founder') }
+      ],
+      declarations: [],
+      duty: null
+    }
+    const fake = fakeLive({ projection: async () => projection14 })
+    // 未注册：节点里没有 <img>（色环退化）。
+    const plain = await render(fake.ports)
+    expect(plain.querySelectorAll('.mbh-node')).toHaveLength(14)
+    expect(plain.querySelectorAll('.mbh-node img')).toHaveLength(0)
+
+    const ids = ['chief', 'channel-bot', ...twelve.map((entry) => entry.agentId)]
+    registerAgentAvatarUrls(Object.fromEntries(ids.map((id) => [id, `/asset/${id}.png`])))
+    // 重新挂载（换一份组件状态），让构建器读到注册后的头像表。
+    await act(async () => root?.unmount())
+    root = undefined
+    container = undefined
+    document.body.replaceChildren()
+    container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+    const mounted = await render(fake.ports)
+    const images = [...mounted.querySelectorAll<HTMLImageElement>('.mbh-node img')]
+    expect(images).toHaveLength(14)
+    expect(images.map((image) => image.getAttribute('src'))).toEqual(ids.map((id) => `/asset/${id}.png`))
   })
 })

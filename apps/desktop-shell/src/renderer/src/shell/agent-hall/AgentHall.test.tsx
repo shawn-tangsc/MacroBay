@@ -14,6 +14,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { AgentHallProjection } from '@platform/agent-hall/contracts/projection'
 import type { WorkLogActivitySnapshot } from '@platform/agent-hall/read/workLogActivity'
 import type { WorkLogDetail, WorkLogListItem, WorkLogPage } from '@platform/agent-hall/read/workLogShapes'
+import { registerAgentAvatarUrls, resetAgentAvatarUrlsForTests } from '@platform/agent-hall/desktop/avatarUrls'
 import { registerHallDetailContent, resetHallDetailContentsForTest } from '@platform/agent-hall/desktop/detailRegistry'
 
 import { AgentHall } from './AgentHall'
@@ -29,6 +30,7 @@ afterEach(async () => {
   root = undefined
   document.body.innerHTML = ''
   resetHallDetailContentsForTest()
+  resetAgentAvatarUrlsForTests()
 })
 
 const T = '2026-12-17T10:00:00.000Z'
@@ -192,5 +194,48 @@ describe('壳层殿渲染', () => {
     })
     await act(async () => { await Promise.resolve(); await Promise.resolve() })
     expect(document.querySelector('[data-probe="business"]')).not.toBeNull()
+  })
+
+  it('注册了头像 URL 的 12 格都画 <img src>；未注册退化色环（首字），不编图', async () => {
+    const twelve = Array.from({ length: 12 }, (_, index) => {
+      const suffix = String.fromCharCode(97 + index)
+      return {
+        agentId: `zodiac-${suffix}`,
+        capabilityId: `cap-${suffix}`,
+        role: 'lead' as const,
+        title: { 'zh-CN': `生肖-${suffix}`, 'en-US': `Zodiac ${suffix}` },
+        order: index + 1
+      }
+    })
+    const props = hallProps([])
+    const manyProps = {
+      ...props,
+      roster: twelve,
+      declarations: twelve.map((entry) => ({
+        actorKey: entry.agentId,
+        enabled: true,
+        payloadSchemaVersion: 1,
+        eventKinds: ['work' as const],
+        titleKeys: [],
+        detailRef: [],
+        payload: { fields: [] }
+      })),
+      actors: hallLeadActors(twelve, [], 'zh-CN').map((actor) => ({ ...actor, running: 0, todayCount: 0, lastOccurredAt: null }))
+    }
+    // 未注册：12 格退化色环首字，没有 <img>。
+    const plain = await mount(createElement(AgentHall, manyProps))
+    expect(plain.querySelectorAll('.agent-hall__actor')).toHaveLength(12)
+    expect(plain.querySelectorAll('.agent-hall__actor-avatar-img')).toHaveLength(0)
+    await act(async () => root?.unmount())
+    document.body.innerHTML = ''
+
+    // 注册后：12 格都出 <img src>。
+    const map: Record<string, string> = {}
+    for (const entry of twelve) map[entry.agentId] = `/asset/${entry.agentId}.png`
+    registerAgentAvatarUrls(map)
+    const registered = await mount(createElement(AgentHall, manyProps))
+    const images = [...registered.querySelectorAll<HTMLImageElement>('.agent-hall__actor-avatar-img')]
+    expect(images).toHaveLength(12)
+    expect(images.map((image) => image.getAttribute('src'))).toEqual(twelve.map((entry) => `/asset/${entry.agentId}.png`))
   })
 })

@@ -6,6 +6,8 @@ import type { UseMarketAnalysisTimelineResult } from './useMarketAnalysisTimelin
 import { HallOutlet } from '@platform/agent-hall/desktop/HallOutlet'
 // 业务详情页的注册由产品页面模块自己加载（壳不 import 产品、不替产品加载业务注册）。
 import './zodiacHall/zodiacHallDetailModules'
+// 头像 URL 表也在这里求值：只在测试里 import 等于表为空，殿与首页都退化成色环。
+import './agentHallAvatars'
 
 /**
  * 殿挂进布局的那一块（2026-12-11）：抽屉（≤1303）与右栏（>1303）都用同一份节点。
