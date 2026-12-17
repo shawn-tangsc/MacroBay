@@ -11,6 +11,7 @@
  *  - 本文件：编排（布局、每帧、任务包流程、终端、悬停、清理）。
  */
 import {
+  HOME_SLOT_COUNT,
   homeLayoutModeOf,
   layoutHomeNodes,
   spinPositions,
@@ -19,7 +20,10 @@ import {
 import { advanceParticles, paintScene, particleColorFor, type SceneGraph } from './homeScenePaint'
 import { buildSceneGraph, syncGraphBlobs, syncGraphPositions } from './homeSceneGraph'
 import { placeSceneLabels, type SceneFloat } from './homeSceneLabels'
+import { installHoverShift } from './homeSceneHover'
 import { applySceneNodePositions, createSceneNodes, setSceneNodeStatus } from './homeSceneNodes'
+import { createSceneTerminal } from './homeSceneTerminal'
+import { sceneFlowSignatureOf, sceneGraphSignatureOf, terminalPatchOf } from './homeSceneUpdate'
 import type { ResolvedHomeFlow, ResolvedHomeScreen, ResolvedRoleStatus } from './homeScreenText'
 
 export type HomeSceneText = Readonly<{
@@ -39,7 +43,11 @@ export type HomeSceneEnvironment = Readonly<{
   terminal: HTMLElement
 }>
 
-export type HomeSceneHandle = Readonly<{ destroy: () => void }>
+export type HomeSceneHandle = Readonly<{
+  destroy: () => void
+  /** 数据变化时原地更新：状态词/终端流水/流程与连线；角色结构不变就不重建（自旋角与 startedAt 不归零）。 */
+  update: (screen: ResolvedHomeScreen) => void
+}>
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -57,10 +65,12 @@ export function mountHomeScene(
   const context = canvas.getContext('2d')
 
   const abort = new AbortController()
-  // 座位数由契约校验器卡死（≤ HOME_ROLE_LIMIT，且壳侧钉住它等于槽位表长度），这里不再静默截断。
-  const nodes = createSceneNodes(nodesLayer, screen.roles, text.status)
+  // 座位数由构建器显式截断并记诊断；引擎里的这一句只是最后一道保险（槽位表长度 = HOME_ROLE_LIMIT）。
+  const nodes = createSceneNodes(nodesLayer, screen.roles.slice(0, HOME_SLOT_COUNT), text.status)
   const byId = nodes.byId
   const random = (): number => Math.random()
+  let currentScreen = screen
+  let terminalLines = screen.terminalIntro
 
   let mode: HomeLayoutMode = 'landscape'
   let rotCX = 0
@@ -140,34 +150,12 @@ export function mountHomeScene(
   }
 
   // ---- 终端 ----
-  const trimTerminal = (): void => {
-    let guard = 0
-    while (terminal.children.length > 6 && terminal.scrollHeight > terminal.clientHeight + 2 && guard < 200) {
-      const last = terminal.lastElementChild
-      if (last === null) break
-      terminal.removeChild(last)
-      guard += 1
-    }
-  }
-  const logLine = (line: { tone: string; text: string }): void => {
-    const row = document.createElement('div')
-    row.className = 'mbh-row'
-    const time = document.createElement('span')
-    time.className = 'is-dim'
-    time.textContent = text.now()
-    const verb = document.createElement('span')
-    verb.className = `is-${line.tone}`
-    verb.textContent = line.text
-    row.appendChild(time)
-    row.appendChild(document.createTextNode(' '))
-    row.appendChild(verb)
-    terminal.prepend(row)
-    trimTerminal()
-  }
+  const terminalWriter = createSceneTerminal(terminal, text.now)
+  const logLine = terminalWriter.logLine
   const seedTerminal = (): void => {
-    const lines: { tone: string; text: string }[] = screen.terminalIntro.map((line) => ({ tone: line.tone, text: line.text }))
+    const lines: { tone: string; text: string }[] = currentScreen.terminalIntro.map((line) => ({ tone: line.tone, text: line.text }))
     if (flowLogs) {
-      for (const flow of screen.flows) {
+      for (const flow of currentScreen.flows) {
         if (flow.kind === 'external') {
           lines.push({ tone: 'gold', text: `${text.terminal.channel} ${flow.title}` })
           continue
@@ -178,15 +166,7 @@ export function mountHomeScene(
         lines.push({ tone: 'ok', text: `${text.terminal.recv} ${to}` })
       }
     }
-    if (lines.length === 0) return
-    let index = 0
-    let guard = 0
-    while (terminal.scrollHeight <= terminal.clientHeight + 2 && guard < 80) {
-      logLine(lines[index % lines.length] ?? { tone: 'dim', text: '' })
-      index += 1
-      guard += 1
-    }
-    trimTerminal()
+    terminalWriter.seed(lines)
   }
 
   // ---- 任务包 ----
@@ -371,8 +351,8 @@ export function mountHomeScene(
   const runFlows = async (): Promise<void> => {
     const token = ++flowLoopToken
     let index = 0
-    while (!destroyed && !reducedMotion && token === flowLoopToken && screen.flows.length > 0) {
-      await animateFlow(screen.flows[index % screen.flows.length] as ResolvedHomeFlow)
+    while (!destroyed && !reducedMotion && token === flowLoopToken && currentScreen.flows.length > 0) {
+      await animateFlow(currentScreen.flows[index % currentScreen.flows.length] as ResolvedHomeFlow)
       index += 1
       await sleep(400 + random() * 480)
     }
@@ -424,46 +404,7 @@ export function mountHomeScene(
   }
 
   // ---- 悬停：把标签挪到放大后的头像下方，但不越过舞台底 ----
-  const hoverLabelShift = (node: HTMLElement, on: boolean): void => {
-    if (!on) {
-      node.style.removeProperty('--hovdy')
-      return
-    }
-    const image = node.querySelector('img')
-    const label = node.querySelector<HTMLElement>('.mbh-lbl')
-    if (image === null || label === null) return
-    const imageRect = image.getBoundingClientRect()
-    const labelRect = label.getBoundingClientRect()
-    const stageRect = stage.getBoundingClientRect()
-    const portrait = homeLayoutModeOf(window.innerWidth, window.innerHeight) === 'portrait'
-    const scale = portrait ? 1.42 : 1.48
-    const grow = image.offsetHeight * (scale - 1)
-    const need = grow / 2 + (imageRect.bottom - labelRect.top) + 4
-    const room = stageRect.bottom - labelRect.bottom - 2
-    node.style.setProperty('--hovdy', `${(5 + Math.max(0, Math.min(need, room))).toFixed(1)}px`)
-  }
-
-  root.addEventListener(
-    'mouseover',
-    (event) => {
-      const target = event.target as HTMLElement | null
-      const node = target?.closest<HTMLElement>('.mbh-node')
-      if (node) hoverLabelShift(node, true)
-    },
-    { signal: abort.signal }
-  )
-  root.addEventListener(
-    'mouseout',
-    (event) => {
-      const target = event.target as HTMLElement | null
-      const node = target?.closest<HTMLElement>('.mbh-node')
-      if (!node) return
-      const related = (event as MouseEvent).relatedTarget as Node | null
-      if (related !== null && node.contains(related)) return
-      hoverLabelShift(node, false)
-    },
-    { signal: abort.signal }
-  )
+  installHoverShift(root, stage, abort.signal)
   window.addEventListener('resize', layout, { signal: abort.signal })
   // 系统设置中途变化也要跟着切（不能只读一次初始值）。
   motionQuery?.addEventListener('change', onMotionPreferenceChange)
@@ -472,13 +413,56 @@ export function mountHomeScene(
   graph = buildSceneGraph({ nodes: nodes.states, width, height, screen, random })
   graph.width = width
   graph.height = height
+  const graphSignatureFor = (next: ResolvedHomeScreen): string =>
+    sceneGraphSignatureOf(next, nodes.states.map((node) => ({ id: node.role.id, online: node.role.status !== 'offline' })))
+  let graphSignature = graphSignatureFor(screen)
+  let flowSignature = sceneFlowSignatureOf(screen)
   seedTerminal()
   startedAt = performance.now()
   if (reducedMotion) renderStillFrame()
   else startMotion()
 
+  const update = (next: ResolvedHomeScreen): void => {
+    if (destroyed) return
+    // 1) 角色状态：只改 data-status 与标签文字，节点与 startedAt 都不动。
+    for (const node of nodes.states) {
+      const nextRole = next.roles.find((role) => role.id === node.role.id)
+      if (nextRole === undefined || nextRole.status === node.role.status) continue
+      node.role = { ...node.role, status: nextRole.status }
+      node.element.dataset.status = nextRole.status
+      node.tag.textContent = text.status[nextRole.status]
+    }
+    // 2) 终端流水：同一份旧前缀上追加的新行只补画新行；重置/裁剪才重铺。
+    currentScreen = next
+    const nextLines = next.terminalIntro
+    const patch = terminalPatchOf(terminalLines, nextLines)
+    terminalLines = nextLines
+    if (patch.kind === 'append') {
+      for (const line of patch.lines) logLine({ tone: line.tone, text: line.text })
+    } else if (patch.kind === 'reset') {
+      terminalWriter.clear()
+      seedTerminal()
+    }
+    // 3) 角色上下线与对外连线变了才重建图；重建不动节点、自旋角与 startedAt。
+    const nextGraphSignature = graphSignatureFor(next)
+    if (nextGraphSignature !== graphSignature) {
+      graphSignature = nextGraphSignature
+      graph = buildSceneGraph({ nodes: nodes.states, width, height, screen: next, random })
+      graph.width = width
+      graph.height = height
+      if (reducedMotion) renderStillFrame()
+    }
+    // 4) 流程变了：重新起流程循环（自旋循环本身不重启）。
+    const nextFlowSignature = sceneFlowSignatureOf(next)
+    if (nextFlowSignature !== flowSignature) {
+      flowSignature = nextFlowSignature
+      if (!reducedMotion) startMotion()
+    }
+  }
+
 
   return Object.freeze({
+    update,
     destroy: () => {
       destroyed = true
       stopMotion()

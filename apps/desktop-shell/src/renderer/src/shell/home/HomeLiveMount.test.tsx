@@ -19,7 +19,13 @@ import { registerAgentAvatarUrls, resetAgentAvatarUrlsForTests } from '@platform
 
 import type { AgentHallLivePorts } from '../agent-hall/agentHallClient'
 import { HomeLiveMount } from './HomeLiveMount'
+import { mountHomeScene } from './homeScene'
 import { platformText } from '../../i18n/platformText'
+
+vi.mock('./homeScene', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./homeScene')>()
+  return { ...actual, mountHomeScene: vi.fn(actual.mountHomeScene) }
+})
 
 const T = '2026-12-17T10:00:00.000Z'
 const title = (zh: string, en: string) => ({ 'zh-CN': zh, 'en-US': en })
@@ -122,6 +128,7 @@ afterEach(async () => {
   container = undefined
   document.body.replaceChildren()
   resetAgentAvatarUrlsForTests()
+  vi.unstubAllGlobals()
 })
 
 async function render(ports: AgentHallLivePorts): Promise<HTMLDivElement> {
@@ -302,5 +309,61 @@ describe('首页真实模式：三态与数据', () => {
     const images = [...mounted.querySelectorAll<HTMLImageElement>('.mbh-node img')]
     expect(images).toHaveLength(14)
     expect(images.map((image) => image.getAttribute('src'))).toEqual(ids.map((id) => `/asset/${id}.png`))
+  })
+
+  it('连续两次增量更新不重建场景：mountHomeScene 只调一次、节点复用、旋转不归零', async () => {
+    vi.stubGlobal('matchMedia', vi.fn(() => ({
+      matches: false,
+      media: '(prefers-reduced-motion: reduce)',
+      onchange: null,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+      dispatchEvent: () => true
+    })))
+    const mountSpy = vi.mocked(mountHomeScene)
+    mountSpy.mockClear()
+    let round = 0
+    const fake = fakeLive({
+      list: async (input?: unknown) => {
+        fake.calls.push({ method: 'list', input })
+        if (typeof (input as { afterSeq?: number } | undefined)?.afterSeq === 'number') {
+          round += 1
+          return pageOf([itemOf(1 + round)])
+        }
+        return pageOf([itemOf(1)])
+      }
+    })
+    const dom = await render(fake.ports)
+    expect(mountSpy).toHaveBeenCalledTimes(1)
+    // 取一个不在旋转中心的成员节点（中枢固定在圆心，不随角度移动）。
+    const node = dom.querySelectorAll<HTMLElement>('.mbh-node')[1]!
+    const slotBefore = `${node.style.left}/${node.style.top}`
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 40))
+    })
+    const spinning = `${node.style.left}/${node.style.top}`
+    expect(spinning).not.toBe(slotBefore)
+
+    await act(async () => fake.emitAppended({ maxSeq: 2 }))
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    await act(async () => fake.emitAppended({ maxSeq: 3 }))
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(mountSpy).toHaveBeenCalledTimes(1)
+    expect(dom.contains(node)).toBe(true)
+    // 没有回到 0 秒槽位（重建就会归零）；继续自旋。
+    const afterUpdates = `${node.style.left}/${node.style.top}`
+    expect(afterUpdates).not.toBe(slotBefore)
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 40))
+    })
+    expect(`${node.style.left}/${node.style.top}`).not.toBe(afterUpdates)
   })
 })

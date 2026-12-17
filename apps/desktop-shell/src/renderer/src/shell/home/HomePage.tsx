@@ -12,7 +12,7 @@ import { useEffect, useMemo, useRef } from 'react'
 
 import { platformText } from '../../i18n/platformText'
 import type { ResolvedHomeRole, ResolvedHomeScreen, ResolvedHomeTask } from './homeScreenText'
-import { mountHomeScene } from './homeScene'
+import { mountHomeScene, type HomeSceneHandle } from './homeScene'
 import { createHomeSceneText, fillTemplate } from './homeText'
 import './home.css'
 
@@ -92,6 +92,30 @@ export function HomePage({
   const floatsRef = useRef<HTMLDivElement | null>(null)
   const packetsRef = useRef<HTMLDivElement | null>(null)
   const terminalRef = useRef<HTMLDivElement | null>(null)
+  const sceneRef = useRef<HomeSceneHandle | null>(null)
+  const screenRef = useRef(screen)
+  screenRef.current = screen
+
+  /**
+   * 场景结构（座位）指纹：结构不变时数据更新走 `scene.update`，不重建场景——
+   * 否则每来一条记录/流水都会销毁重建：96s 慢转走不完、旋转瞬移、粒子清空、终端重播、悬停丢失。
+   */
+  const sceneStructure = useMemo(
+    () =>
+      JSON.stringify(
+        screen.roles.map((role) => [
+          role.id,
+          role.kind,
+          role.name,
+          role.roleTitle,
+          role.accent,
+          role.avatarUrl ?? null,
+          role.ordinal ?? null,
+          role.channels ?? null
+        ])
+      ),
+    [screen.roles]
+  )
 
   const avatarById = useMemo(() => {
     const map = new Map<string, string>()
@@ -132,12 +156,20 @@ export function HomePage({
     }
     const scene = mountHomeScene(
       { root, stage, canvas, nodes, floats, packets, terminal },
-      screen,
+      screenRef.current,
       createHomeSceneText(language, timeZone),
       { flowLogs: example }
     )
-    return () => scene.destroy()
-  }, [language, screen, timeZone, example])
+    sceneRef.current = scene
+    return () => {
+      sceneRef.current = null
+      scene.destroy()
+    }
+  }, [language, sceneStructure, timeZone, example])
+
+  useEffect(() => {
+    sceneRef.current?.update(screen)
+  }, [screen])
 
   return (
     <div className="mbh-root" ref={rootRef}>
