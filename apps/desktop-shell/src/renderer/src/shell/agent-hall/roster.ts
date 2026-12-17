@@ -7,11 +7,39 @@
  *  - 行内写真实执行者：title/头像按真实 `actorKey` 取名册。
  */
 import { createWorkLogActorPolicy, type AgentRosterPort, type RosterAgent } from '@platform/agent-hall/contracts/actorRoster'
-import type { AgentHallDeclarationProjection, AgentHallRosterEntry } from '@platform/agent-hall/contracts/projection'
+import type {
+  AgentHallDeclarationProjection,
+  AgentHallFixedRoleProjection,
+  AgentHallRosterEntry
+} from '@platform/agent-hall/contracts/projection'
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 
 export type HallRoster = readonly AgentHallRosterEntry[]
 export type HallDeclarations = readonly AgentHallDeclarationProjection[]
+
+/**
+ * 显示用名册：产品名册 + 平台固定角色（chief / channel-bot）的名字。
+ * 固定角色不在产品名册里；不加进来，殿/抽屉会把它们显示成「未知角色」。
+ * 它们以 `role: 'fixed'` 追加，不占 lead 格（`hallLeadActors` 只认 lead）。
+ */
+export function hallDisplayRosterOf(
+  roster: HallRoster,
+  fixedRoles: readonly AgentHallFixedRoleProjection[] | undefined
+): HallRoster {
+  if (fixedRoles === undefined || fixedRoles.length === 0) return roster
+  const known = new Set(roster.map((entry) => entry.agentId))
+  const extra = fixedRoles
+    .filter((role) => !known.has(role.agentId))
+    .map((role, index): AgentHallRosterEntry => ({
+      agentId: role.agentId,
+      capabilityId: 'platform',
+      role: 'fixed',
+      title: role.title,
+      ...(role.color === undefined ? {} : { color: role.color }),
+      order: 10000 + index
+    }))
+  return extra.length === 0 ? roster : [...roster, ...extra]
+}
 
 /** 从投影的 roster 数组造平台 policy（lead 清单 / 小弟归属 / 可写集合同一份）。 */
 export function policyOf(roster: HallRoster): ReturnType<typeof createWorkLogActorPolicy> {

@@ -22,7 +22,7 @@ import {
   type WorkLogEntryInput,
   type WorkLogEventKind,
   type ZodiacActorKey, LEGACY_WORK_LOG_STATUS_MAP } from '../../../contracts/workLog'
-import { chiefWorkLogActor, workLogActors } from '../../../contracts/workLogActors'
+import { channelBotWorkLogActor, chiefWorkLogActor, workLogActors } from '../../../contracts/workLogActors'
 import { configureWorkRecordRuntime } from '@platform/agent-hall/runtime/records'
 import { ensureProductAgentHallPorts } from '../agent-hall/registerProductAgentHallPorts'
 import { reconcileOpenAgentTasks } from '@platform/agent-hall/ai/reconcileAgentTasks'
@@ -60,7 +60,9 @@ export function createWorkLogSchema(database: DatabaseSync): void {
  * actor 声明在**产品侧**注册（数据留产品、机制在平台）：模块求值即注册一次，纯内存写、无 I/O。
  * 未注册的 actor 仍可写（可写性归名册），只是读侧走缺省渲染。
  */
-if (allActorDeclarations().length === 0) registerActorDeclarations([...workLogActors, chiefWorkLogActor])
+if (allActorDeclarations().length === 0) {
+  registerActorDeclarations([...workLogActors, chiefWorkLogActor, channelBotWorkLogActor])
+}
 
 /** 产品侧名册策略（名册来自 agent-hall/agentRoster 的投影，不另列名单）。 */
 function agentHallActorPolicy(): WorkLogActorPolicy {
@@ -196,6 +198,9 @@ export function createWorkLogStore(database: DatabaseSync, options: WorkLogStore
     latestOf: (workKey) => storeRef.detail?.(workKey).items.at(-1),
     append: (input) => {
       const seq = platformRecordWork(database, actorPolicy, input)
+      // 机械层写入（AI 任务 / 频道应答）同样要叫醒读方并补流水，否则首页/殿只能手动刷新。
+      if (!database.isTransaction) emitNow(seq)
+      else scheduleAfterCommit(seq)
       queueStreamLine(seq, hallStreamLineInputOfRuntime(input))
       return seq
     },

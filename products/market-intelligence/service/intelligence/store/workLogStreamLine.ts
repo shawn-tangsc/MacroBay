@@ -68,10 +68,13 @@ export function hallStreamLineTextOf(input: HallStreamLineInput): Readonly<{ ton
   const language = currentHallStreamLanguage()
   const actorName = displayNameOf(input.actorKey, language)
   const title = resolveProductTextKey(language, input.titleKey, stringParamsOf(input.titleParams))
+  const titled = title !== '' && title !== input.titleKey && !/\{\w+\}/u.test(title) ? title : ''
   const titleText =
-    title !== '' && title !== input.titleKey && !/\{\w+\}/u.test(title)
-      ? title
-      : actorName
+    titled === ''
+      ? actorName
+      : actorName !== '' && titled !== actorName && !titled.startsWith(`${actorName} · `)
+        ? `${actorName} · ${titled}`
+        : titled
   const lifecycle = lifecycleOf(input.status)
   const resultWord = resolveProductTextKey(language, `${STATUS}.${lifecycle}`)
   let relation: 'handoff' | 'accepted' | null = null

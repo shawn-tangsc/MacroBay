@@ -1,5 +1,6 @@
 import { rabbitActorDeclaration } from './workLogActorsRabbit'
 import { roosterActorDeclaration } from './workLogActorsRooster'
+import { channelBotActorDeclaration } from './workLogActorsChannelBot'
 import { chiefActorKey, type WorkLogActorDeclaration, type ZodiacActorKey } from './workLog'
 
 /**
@@ -428,6 +429,12 @@ export const workLogActors: readonly WorkLogActorDeclaration[] = Object.freeze([
  */
 export const chiefWorkLogActor: WorkLogActorDeclaration = chiefActorDeclaration
 
+/**
+ * 祖师爷（`channel-bot`）的登记（2026-12-18）：每次频道入站应答一条工作记录。
+ * 与 chief 一样单独一份，不占 12 格。
+ */
+export const channelBotWorkLogActor: WorkLogActorDeclaration = channelBotActorDeclaration
+
 /** 启用的那十只（状态条亮着）。灰的两只在这里不出现，但仍在 `workLogActors` 里。 */
 export const enabledWorkLogActors: readonly WorkLogActorDeclaration[] = Object.freeze(
   workLogActors.filter((actor) => actor.enabled)
@@ -439,6 +446,7 @@ export const enabledWorkLogActors: readonly WorkLogActorDeclaration[] = Object.f
  */
 export function workLogActorOf(actorKey: string): WorkLogActorDeclaration {
   if (actorKey === chiefActorKey) return chiefWorkLogActor
+  if (actorKey === 'channel-bot') return channelBotWorkLogActor
   const declaration = workLogActors.find((actor) => actor.actorKey === actorKey)
   if (declaration === undefined) throw new Error(`work-log-actor-unknown: ${actorKey}`)
   return declaration

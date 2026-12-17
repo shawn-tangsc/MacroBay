@@ -88,8 +88,12 @@ export const workLogText = {
       action: {
         rat: '行情研判', ox: '日程播报', tiger: '情绪研判', rabbit: '日报编制',
         dragon: '宏观研判', snake: '发稿', horse: '复盘', goat: '资金研判',
-        monkey: '新闻分析', rooster: '开盘播报', dog: '持仓研判', pig: '交易研判'
+        monkey: '新闻分析', rooster: '开盘播报', dog: '持仓研判', pig: '交易研判',
+        'channel-bot': '频道应答'
       },
+      /* 祖师爷 · 频道应答（2026-12-18）：每次频道入站应答一条工作记录。 */
+      channelReply: '频道应答',
+      channelReplyReason: '原因',
       // 第二行只放对象（用户 2026-12-12）：动作已经在第一行写着，句式里再写一遍「研判/复盘/播报」
       // 就是同一句话说两遍。整行读作：动作（头行）/ 对象（这里）/ 结果（摘要行）。
       subject: '「{object}」',
@@ -440,8 +444,11 @@ export const workLogText = {
       action: {
         rat: 'Market read', ox: 'Calendar briefing', tiger: 'Sentiment read', rabbit: 'Briefing compiled',
         dragon: 'Macro read', snake: 'Filing', horse: 'Review', goat: 'Liquidity read',
-        monkey: 'News analysis', rooster: 'Open briefing', dog: 'Position read', pig: 'Trade read'
+        monkey: 'News analysis', rooster: 'Open briefing', dog: 'Position read', pig: 'Trade read',
+        'channel-bot': 'Channel reply'
       },
+      channelReply: 'Channel reply',
+      channelReplyReason: 'Reason',
       // Second line carries the object only (user 2026-12-12): the action is already on the first line.
       subject: '“{object}”',
       direction: { bullish: 'Bullish', bearish: 'Bearish', range: 'Range', undecided: 'Not judged', neutral: 'Neutral', mixed: 'Split' },

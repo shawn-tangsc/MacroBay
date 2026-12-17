@@ -65,6 +65,7 @@ function fakeLive(over: Partial<AgentHallLivePorts> = {}) {
   const calls: Array<{ method: string; input?: unknown }> = []
   let appended: ((payload: unknown) => void) | undefined
   let streamListener: ((payload: unknown) => void) | undefined
+  let activityListener: ((payload: unknown) => void) | undefined
   const state = {
     projection: async () => {
       calls.push({ method: 'projection' })
@@ -105,6 +106,12 @@ function fakeLive(over: Partial<AgentHallLivePorts> = {}) {
       return () => {
         streamListener = undefined
       }
+    },
+    subscribeActivity: (handler: (payload: unknown) => void) => {
+      activityListener = handler
+      return () => {
+        activityListener = undefined
+      }
     }
   }
   const ports: AgentHallLivePorts = { ...state, ...over }
@@ -112,7 +119,8 @@ function fakeLive(over: Partial<AgentHallLivePorts> = {}) {
     ports,
     calls,
     emitAppended: (payload: unknown) => appended?.(payload),
-    emitStream: (payload?: unknown) => streamListener?.(payload ?? { maxSeq: 1 })
+    emitStream: (payload?: unknown) => streamListener?.(payload ?? { maxSeq: 1 }),
+    emitActivity: (payload?: unknown) => activityListener?.(payload ?? { revision: 1 })
   }
 }
 
@@ -319,6 +327,41 @@ describe('首页真实模式：三态与数据', () => {
     expect(drawer!.textContent).toContain('答题摘要')
     expect(drawer!.textContent).toContain('真实对象')
     expect(dom.querySelector('button.mbh-task--clickable')?.getAttribute('aria-expanded')).toBe('true')
+  })
+
+  it('首页投影随 appended / activity 事件刷新（值班条等派生数据跟上）', async () => {
+    let round = 0
+    const fake = fakeLive({
+      projection: async () => {
+        fake.calls.push({ method: 'projection' })
+        round += 1
+        return { ...projection, duty: { today: round, lastAt: T, failed: 0 } }
+      },
+      list: async (input?: unknown) => {
+        fake.calls.push({ method: 'list', input })
+        if (typeof (input as { afterSeq?: number } | undefined)?.afterSeq === 'number') return pageOf([itemOf(2)])
+        return pageOf([itemOf(1)])
+      }
+    })
+    const dom = await render(fake.ports)
+    expect(dom.textContent).toContain('今日 1 条')
+    expect(fake.calls.filter((call) => call.method === 'projection')).toHaveLength(1)
+
+    await act(async () => fake.emitActivity({ revision: 2 }))
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(fake.calls.filter((call) => call.method === 'projection')).toHaveLength(2)
+    expect(dom.textContent).toContain('今日 2 条')
+
+    await act(async () => fake.emitAppended({ maxSeq: 2 }))
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(fake.calls.filter((call) => call.method === 'projection').length).toBeGreaterThanOrEqual(3)
+    expect(dom.textContent).toContain('今日 3 条')
   })
 
   it('14 席（2 固定 + 12 lead）在注册头像 URL 后都出 <img src>；未注册退化色环不编图', async () => {

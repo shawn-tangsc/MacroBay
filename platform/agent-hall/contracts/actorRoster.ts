@@ -9,8 +9,11 @@
  */
 import type { LocalizedText } from '../../product-manifest'
 
-/** 固定角色：不是任何能力的主代理人，也不进 12 格（如应用内主理人）。 */
-export const AGENT_HALL_FIXED_ROLES = ['chief'] as const
+/**
+ * 固定角色：不是任何能力的主代理人，也不进 12 格。
+ * `chief` 是应用内主理人，`channel-bot` 是对外频道应答者（2026-12-18：频道应答也走统一工作记录）。
+ */
+export const AGENT_HALL_FIXED_ROLES = ['chief', 'channel-bot'] as const
 
 export type RosterAgentRole = 'lead' | 'deputy' | 'fixed'
 

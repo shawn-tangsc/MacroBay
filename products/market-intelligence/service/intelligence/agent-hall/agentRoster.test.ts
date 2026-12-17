@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest'
 
-import { createWorkLogActorPolicy } from '@platform/agent-hall/contracts/actorRoster'
+import { AGENT_HALL_FIXED_ROLES, createWorkLogActorPolicy } from '@platform/agent-hall/contracts/actorRoster'
 
 import { zodiacActorKeys } from '../../../contracts/workLog'
 import { agentRoles } from '../../../contracts/agentRoles'
@@ -22,7 +22,8 @@ describe('产品名册投影', () => {
   })
 
   it('写手与小弟都是 deputy，且主人存在（归并得出主代理人）', () => {
-    const deputies = policy.writableActorKeys.filter((id) => !policy.leadActorKeys.includes(id) && id !== 'chief')
+    const fixed = new Set<string>(AGENT_HALL_FIXED_ROLES)
+    const deputies = policy.writableActorKeys.filter((id) => !policy.leadActorKeys.includes(id) && !fixed.has(id))
     expect(deputies.length).toBeGreaterThan(0)
     for (const id of deputies) {
       expect(policy.leadOf(id), id).toBeDefined()
@@ -32,7 +33,9 @@ describe('产品名册投影', () => {
 
   it('固定角色由通用层认，不在名册里重复', () => {
     const ids = marketIntelligenceAgentRoster.list().map((agent) => agent.agentId)
-    expect(ids).not.toContain('chief')
-    expect(policy.isWritable('chief')).toBe(true)
+    for (const fixedId of AGENT_HALL_FIXED_ROLES) {
+      expect(ids).not.toContain(fixedId)
+      expect(policy.isWritable(fixedId)).toBe(true)
+    }
   })
 })

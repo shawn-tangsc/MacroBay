@@ -20,7 +20,7 @@ import { registerHallDetailContent, resetHallDetailContentsForTest } from '@plat
 import { AgentHall } from './AgentHall'
 import { AgentHallContainer } from './AgentHallContainer'
 import { hallCopyOf } from './text'
-import { hallLeadActors, policyOf } from './roster'
+import { hallDisplayRosterOf, hallLeadActors, policyOf } from './roster'
 import type { AgentHallFeedPorts, AgentHallFeedState } from './agentHallFeed'
 
 let root: Root | undefined
@@ -248,5 +248,33 @@ describe('壳层殿渲染', () => {
     const lines = [...el.querySelectorAll('.agent-hall__card-handoff')].map((node) => node.textContent)
     expect(lines).toContain('已交给 乙 · 场所B')
     expect(lines).toContain('从 甲 · 场所A 接手')
+  })
+
+  it('固定角色 channel-bot 行头显示「祖师爷 · 频道应答」，不显示未知角色', async () => {
+    const displayRoster = hallDisplayRosterOf(roster, [
+      { agentId: 'channel-bot', seat: 'external', title: { 'zh-CN': '祖师爷', 'en-US': 'Founder' } }
+    ])
+    const resolveWithChannel = (key: string): string => {
+      if (key === 'pages.intelligence.portal.dashboard.workLog.hall.channelReply') return '频道应答'
+      if (key === 'pages.intelligence.portal.dashboard.workLog.hall.action.channel-bot') return '频道应答'
+      return resolveText(key)
+    }
+    const props = {
+      ...hallProps([
+        itemOf('w:channel', 'channel-bot', 'succeeded', {
+          seq: 1,
+          titleKey: 'pages.intelligence.portal.dashboard.workLog.hall.channelReply'
+        })
+      ]),
+      roster: displayRoster,
+      resolveText: resolveWithChannel
+    }
+    const el = await mount(createElement(AgentHall, props))
+    const card = el.querySelector('.agent-hall__card')
+    expect(card?.querySelector('.agent-hall__card-who')?.textContent).toContain('祖师爷')
+    expect(card?.textContent).toContain('频道应答')
+    expect(el.textContent).not.toContain('未知角色')
+    // 固定角色不占殿的格子（只画名册 lead）。
+    expect(el.querySelectorAll('.agent-hall__actor')).toHaveLength(2)
   })
 })

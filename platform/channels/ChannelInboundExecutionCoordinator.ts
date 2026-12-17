@@ -4,6 +4,12 @@ import { ChannelInboundRepository } from './ChannelInboundRepository'
 import type { ChannelInboundService } from './ChannelInboundService'
 import { ChannelDeliveryService } from './ChannelDeliveryService'
 import type { ChannelDispatchRunRepository } from './ChannelDispatchRunRepository'
+import {
+  isCancellationError,
+  writeChannelDispatchWorkLog,
+  writeChannelDispatchWorkLogTerminal,
+  type ChannelDispatchWorkLogPort
+} from './channelDispatchWorkLogPort'
 import { attachChannelTurnMaterial, beginChannelTurn, endChannelTurn, type ChannelTurnMaterial } from './currentChannelTurn'
 import { rememberInboundAttachmentRefs } from './channelAttachmentRefs'
 
@@ -155,6 +161,8 @@ export class ChannelInboundExecutionCoordinator {
     /** 诊断出口（可选）：入站到投递之间每一处「不走了」都要留一行，不许静默。 */
     log?: (event: string, fields?: Record<string, unknown>) => void
     runs?: ChannelDispatchRunRepository
+    /** 频道应答的统一工作记录端口（缺省不写；写失败只记日志、不影响回复）。 */
+    workLog?: ChannelDispatchWorkLogPort
     /** 失败原因码闭集之一；界面据此说人话。`dispatch-failed-unknown` 是**兜底**，不是解释。 */
     failureText?: (kind: 'run-failed' | 'run-interrupted', reason?: DispatchFailureReason) => string | Promise<string>
     /**
@@ -221,6 +229,12 @@ export class ChannelInboundExecutionCoordinator {
         renewalFailed = true
       }
     })
+    let workLogStarted = false
+    const finishWorkLog = (event: 'finish' | 'fail' | 'stop', reason?: string, detail?: string): void => {
+      if (!workLogStarted) return
+      workLogStarted = false
+      writeChannelDispatchWorkLogTerminal(this.deps.workLog, owner.dispatchId, event, reason, detail, this.deps.log)
+    }
     try {
       const binding = this.deps.inbound.getConversationBinding({ claim: owner, conversationId: admitted.conversationId, now: this.now() })
       if (!binding) {
@@ -231,7 +245,8 @@ export class ChannelInboundExecutionCoordinator {
       const existing = this.deps.runs?.get(owner.dispatchId) ?? null
       if (existing?.status === 'started') {
         this.deps.runs?.fail(owner.dispatchId, 'interrupted', this.now())
-        await this.deliverFailure(owner, admitted.conversationId, binding.agentId, 'run-interrupted')
+        const notice = await this.deliverFailure(owner, admitted.conversationId, binding.agentId, 'run-interrupted')
+        writeChannelDispatchWorkLog(this.deps.workLog, (port) => { port.stop(owner.dispatchId, 'dispatch-interrupted', notice) }, { dispatchId: owner.dispatchId, event: 'stop' }, this.deps.log)
         return this.finalize(owner, 'failed')
       }
       if (existing?.status === 'completed') {
@@ -249,6 +264,9 @@ export class ChannelInboundExecutionCoordinator {
       })) {
         return 'deferred'
       }
+      // 新应答开始：统一工作记录一条（start → 终态）；写失败只记日志，不挡频道回复。
+      workLogStarted = true
+      writeChannelDispatchWorkLog(this.deps.workLog, (port) => { port.begin(owner.dispatchId) }, { dispatchId: owner.dispatchId, event: 'begin' }, this.deps.log)
 
       const payload = await this.decrypt(admitted)
       // 附件引用登记：读图工具按 ref 来找 capture/fileRef（字节在内容寻址 store 里，这里只存引用）。
@@ -313,7 +331,8 @@ export class ChannelInboundExecutionCoordinator {
           code: reason,
           ...(external.detail === undefined ? {} : { detail: external.detail })
         })
-        await this.deliverFailure(owner, admitted.conversationId, binding.agentId, 'run-failed', reason)
+        const notice = await this.deliverFailure(owner, admitted.conversationId, binding.agentId, 'run-failed', reason)
+        finishWorkLog('fail', reason, notice)
         return this.finalize(owner, 'failed')
       }
 
@@ -343,6 +362,8 @@ export class ChannelInboundExecutionCoordinator {
       const status = await this.deliverFinal(owner, admitted.conversationId, binding.agentId, answerText)
       if (this.deps.runs && status === 'delivered') this.deps.runs.markResult(owner.dispatchId, 'delivered', this.now())
       if (renewalFailed || status === 'unknown-after-send') return 'deferred'
+      if (status === 'delivered') finishWorkLog('finish')
+      else finishWorkLog('fail', 'dispatch-delivery-failed')
       return this.finalize(owner, status === 'delivered' ? 'completed' : 'failed')
     } catch (error) {
       if (!renewalFailed) {
@@ -352,7 +373,11 @@ export class ChannelInboundExecutionCoordinator {
           detail: error instanceof Error ? error.message : String(error)
         })
         const binding = this.deps.inbound.getConversationBinding({ claim: owner, conversationId: admitted.conversationId, now: this.now() })
-        if (binding) await this.deliverFailure(owner, admitted.conversationId, binding.agentId, 'run-failed', reason)
+        const notice = binding
+          ? await this.deliverFailure(owner, admitted.conversationId, binding.agentId, 'run-failed', reason)
+          : undefined
+        if (isCancellationError(error)) finishWorkLog('stop', 'cancelled', notice)
+        else finishWorkLog('fail', reason, notice)
       }
       return renewalFailed ? 'deferred' : this.finalize(owner, 'failed')
     } finally {
@@ -423,16 +448,17 @@ export class ChannelInboundExecutionCoordinator {
     agentId: string,
     kind: 'run-failed' | 'run-interrupted',
     reason?: DispatchFailureReason
-  ): Promise<void> {
-    if (!this.deps.failureText) return
+  ): Promise<string | undefined> {
+    if (!this.deps.failureText) return undefined
     try {
       const text = await this.deps.failureText(kind, reason)
-      if (!text.trim()) return
+      if (!text.trim()) return undefined
       await this.deps.delivery.deliverStreamFinal({
         channelId: claim.channelId, agentId, conversationId, source: 'inbound-reply',
         sourceId: claim.dispatchId, executionClaim: claim, text
       }, [text])
-    } catch { /* Best-effort user notice; the failed run is still finalized. */ }
+      return text
+    } catch { /* Best-effort user notice; the failed run is still finalized. */ return undefined }
   }
 
   private async deliverStoredResult(claim: ChannelExecutionClaim, conversationId: string, agentId: string): Promise<'completed' | 'failed' | 'deferred'> {

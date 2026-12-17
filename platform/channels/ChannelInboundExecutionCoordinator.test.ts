@@ -729,3 +729,67 @@ describe('入站不因为「引用查不到」而丢（2026-12-10 真机）', ()
     expect(logs).toContainEqual({ event: 'channel.dispatch.deferred' })
   })
 })
+
+describe('频道应答接入统一工作记录（2026-12-18）', () => {
+  const claim = { workItemId: 'work-a', receiptId: 'receipt-a', channelId: 'channel-a', dispatchId: 'dispatch-a', generation: 1, leaseToken: 'lease-a', leaseExpiresAt: '2026-07-19T01:00:00.000Z' }
+
+  function build(input: { answer: () => Promise<unknown>; failureText?: (kind: string, reason?: string) => string }) {
+    const workLog = { begin: vi.fn(), finish: vi.fn(), fail: vi.fn(), stop: vi.fn() }
+    const runs = { get: vi.fn(() => null), start: vi.fn(() => true), complete: vi.fn(), fail: vi.fn(), markResult: vi.fn() }
+    const delivery = { deliverStreamFinal: vi.fn(async () => ({ status: 'delivered' })) }
+    const coordinator = new ChannelInboundExecutionCoordinator({
+      inbound: {
+        admitDispatch: vi.fn(() => ({ ...claim, conversationId: 'conversation-a', ciphertext: new TextEncoder().encode('{"text":"在吗"}'), keyRef: 'ref', keyRevision: 1 })),
+        getConversationBinding: vi.fn(() => ({ agentId: 'agent-a', sessionId: 'session-a', conversationHash: 'hash-a' })),
+        finalizeDispatch: vi.fn(() => true),
+        renewDispatchLease: vi.fn((value) => value)
+      } as never,
+      delivery: delivery as never,
+      cipher: {
+        decrypt: async (input: { ciphertext: Uint8Array }) => input.ciphertext,
+        encrypt: async () => ({ ciphertext: new Uint8Array([1]), keyRef: 'ref', keyRevision: 1 })
+      } as never,
+      runs: runs as never,
+      workLog,
+      ...(input.failureText === undefined ? {} : { failureText: input.failureText }),
+      answerSource: {
+        plan: () => ({ conversationKey: 'hash-a', execAllowed: true }),
+        answer: input.answer as never
+      }
+    })
+    return { coordinator, workLog, runs }
+  }
+
+  it('应答成功：开始一条记录，投递成功后写完成（不是失败/中止）', async () => {
+    const { coordinator, workLog } = build({ answer: async () => ({ ok: true, text: '回答' }) })
+    await expect(coordinator.execute(claim)).resolves.toBe('completed')
+    expect(workLog.begin).toHaveBeenCalledWith('dispatch-a')
+    expect(workLog.finish).toHaveBeenCalledWith('dispatch-a')
+    expect(workLog.fail).not.toHaveBeenCalled()
+    expect(workLog.stop).not.toHaveBeenCalled()
+  })
+
+  it('应答超时：终态写失败并带原因码与读者那句原因', async () => {
+    const { coordinator, workLog } = build({
+      answer: async () => ({ ok: false, kind: 'timeout', detail: 'took too long' }),
+      failureText: (_kind, reason) => `超时原因：${reason ?? ''}`
+    })
+    await expect(coordinator.execute(claim)).resolves.toBe('failed')
+    expect(workLog.begin).toHaveBeenCalledWith('dispatch-a')
+    expect(workLog.fail).toHaveBeenCalledWith('dispatch-a', 'dispatch-dsbot-timeout', '超时原因：dispatch-dsbot-timeout')
+  })
+
+  it('取消/中止：终态写停止，不冒充失败', async () => {
+    const { coordinator, workLog } = build({
+      answer: async () => {
+        const error = new Error('aborted')
+        error.name = 'AbortError'
+        throw error
+      }
+    })
+    await expect(coordinator.execute(claim)).resolves.toBe('failed')
+    expect(workLog.begin).toHaveBeenCalledWith('dispatch-a')
+    expect(workLog.stop).toHaveBeenCalledWith('dispatch-a', 'cancelled', undefined)
+    expect(workLog.fail).not.toHaveBeenCalled()
+  })
+})

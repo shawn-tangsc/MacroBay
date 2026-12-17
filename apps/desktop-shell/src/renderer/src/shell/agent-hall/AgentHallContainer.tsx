@@ -18,7 +18,7 @@ import { createAgentHallClient, createAgentHallFeedPorts, type AgentHallClient }
 import { useAgentHallFeed } from './useAgentHallFeed'
 import { useElementInViewport } from './useElementInViewport'
 import type { AgentHallFeedPorts } from './agentHallFeed'
-import { hallLeadActors, policyOf } from './roster'
+import { hallDisplayRosterOf, hallLeadActors, policyOf } from './roster'
 import { hallCopyOf } from './text'
 import { AgentHall, type HallActorCell } from './AgentHall'
 import { TaskDetailDrawer } from './TaskDetailDrawer'
@@ -148,7 +148,10 @@ function HallBody(input: Readonly<{
   const { props, client, projection, statuses } = input
   const language = useResolvedLanguage()
   const copy = hallCopyOf(language)
-  const roster = projection?.roster ?? []
+  const roster = useMemo(
+    () => hallDisplayRosterOf(projection?.roster ?? [], projection?.fixedRoles),
+    [projection]
+  )
   const declarations = projection?.declarations ?? []
   const duty = projection?.duty ?? null
   const policy = useMemo(() => policyOf(roster), [roster])

@@ -20,7 +20,7 @@ import { STATE_VIEW_ACTION_KEYS, StateView } from '@platform/ui/components/state
 import { createAgentHallLivePorts, type AgentHallLivePorts } from '../agent-hall/agentHallClient'
 import { mergeWorkLogItems } from '../agent-hall/agentHallFeed'
 import { TaskDetailDrawer } from '../agent-hall/TaskDetailDrawer'
-import { policyOf } from '../agent-hall/roster'
+import { hallDisplayRosterOf, policyOf } from '../agent-hall/roster'
 import { hallCopyOf } from '../agent-hall/text'
 import { registerGenericDetailDefaults, setDetailDefaultsContext } from '../agent-hall/detailDefaults'
 import { loadRendererBootModules } from '../bootModules'
@@ -63,7 +63,11 @@ export function HomeLiveMount(props: Readonly<{
   const queuedRef = useRef(false)
   const copy = hallCopyOf(language)
   const resolveText = useHomeCopyResolver(language, ports)
-  const roster = state.status === 'ready' ? state.projection.roster : EMPTY_ROSTER
+  const projection = state.status === 'ready' ? state.projection : null
+  const roster = useMemo(
+    () => (projection === null ? EMPTY_ROSTER : hallDisplayRosterOf(projection.roster, projection.fixedRoles)),
+    [projection]
+  )
   const declarations = state.status === 'ready' ? state.projection.declarations : EMPTY_DECLARATIONS
   const policy = useMemo(() => policyOf(roster), [roster])
 
@@ -187,11 +191,31 @@ export function HomeLiveMount(props: Readonly<{
         })
         .catch(() => undefined)
     })
+    const refreshProjection = async (): Promise<void> => {
+      const [nextProjection, nextStatuses] = await Promise.all([
+        ports.projection().catch(() => undefined),
+        ports.statusSummary().catch(() => undefined)
+      ])
+      if (cancelled) return
+      setState((previous) =>
+        previous.status === 'ready'
+          ? {
+              ...previous,
+              ...(nextProjection === undefined ? {} : { projection: nextProjection }),
+              ...(nextStatuses === undefined ? {} : { statuses: nextStatuses })
+            }
+          : previous
+      )
+    }
+    const unsubscribeActivity = ports.subscribeActivity?.(() => {
+      void refreshProjection()
+    }) ?? (() => undefined)
     void loadAll()
     return () => {
       cancelled = true
       unsubscribeAppended()
       unsubscribeStream()
+      unsubscribeActivity()
     }
   }, [ports, language, attempt])
 

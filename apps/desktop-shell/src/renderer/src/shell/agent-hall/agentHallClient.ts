@@ -107,6 +107,8 @@ export type AgentHallLivePorts = Readonly<{
   statusSummary: AgentHallClient['statusSummary']
   subscribeAppended: (handler: (payload: unknown) => void) => () => void
   subscribeStream: (handler: (payload: unknown) => void) => () => void
+  /** 活动快照变了（`{ revision }`）；首页用它刷新投影/状态条。缺省不订。 */
+  subscribeActivity?: (handler: (payload: unknown) => void) => () => void
 }>
 
 /** 首页真实模式的一组端口（同一份 platform.agentHall.*；测试可注入假端口）。 */
@@ -122,7 +124,8 @@ export function createAgentHallLivePorts(
     projection: client.projection,
     statusSummary: client.statusSummary,
     subscribeAppended: (handler) => host.onAppended(handler),
-    subscribeStream: (handler) => host.onStream(handler)
+    subscribeStream: (handler) => host.onStream(handler),
+    subscribeActivity: (handler) => host.onActivity(handler)
   })
 }
 

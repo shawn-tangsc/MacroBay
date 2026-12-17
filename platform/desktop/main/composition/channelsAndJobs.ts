@@ -26,6 +26,7 @@ import { assembleChannelImageWiring } from './channelImageAssembly'
 import { channelAttachmentOnlyTurn, channelTextWithAttachmentsTurn } from '../channelAttachmentTurnText'
 import { channelFailureText } from '../channelFailureText'
 import { createChannelReplyContext } from '../channelReplyContextAssembly'
+import { createChannelDispatchWorkLog } from '../channelDispatchWorkLog'
 import { readChannelAgentName } from '../channelAgentDirectory'
 import { recordRuntimeLifecycle } from '../../../channels/channelRuntimeLifecycle'
 import { recordRuntimeAudit } from '../../../channels/channelRuntimeAuditRetention'
@@ -186,6 +187,8 @@ export function createChannelsAndJobs(ports: ChannelsAndJobsPorts) {
     delivery: channelDeliveryService,
     cipher: channelCredentialVault.payloadCipher,
     runs: channelDispatchRuns,
+    // 频道应答接入统一工作记录（2026-12-18）：start → 终态；写失败只记日志、不挡回复。
+    workLog: createChannelDispatchWorkLog((event, fields) => log('warn', event, fields)),
     // 频道应答源：走旁路的「祖师爷」（用户 2026-12-06：本地 agent 退役，不再回落）。
     answerSource: createChannelAnswerSourceForChannels({ botName: CHANNEL_BOT_NAME }),
     // 入站到投递之间每一处「不走了」都留一行（deferred / 空正文 / 引用查不到），丢了能查。

@@ -37,8 +37,8 @@ export function hasReportableObjectOf(facts: WorkLogListFacts): boolean {
 }
 
 export function isReportableWorkLogOf(facts: WorkLogListFacts): boolean {
-  // 固定角色的自测单没有「干支 · 场所」，第二行就是群名——不能因为没对象就整行消失。
-  if (facts.actorKey === 'chief') return true
+  // 固定角色（chief 自测、channel-bot 频道应答）没有「干支 · 场所」——不能因为没对象就整行消失。
+  if (facts.actorKey === 'chief' || facts.actorKey === 'channel-bot') return true
   // 进行中与失败：状态本身就是内容，不拿「有没有对象/摘要」再判一次。
   if (facts.status === 'running' || facts.status === 'failed') return true
   if (hasReportableObjectOf(facts)) return true
