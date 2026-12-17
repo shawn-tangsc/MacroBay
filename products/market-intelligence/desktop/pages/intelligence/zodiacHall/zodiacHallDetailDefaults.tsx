@@ -15,7 +15,11 @@ import { marketStateDetailContent } from './zodiacHallDetailMarketState'
 type Resolve = (key: string, params?: Record<string, string | number>) => string
 
 export function registerMarketStateHallDetail(): void {
-  registerHallDetailContent('zodiac-rat', marketStateDetailContent)
+  registerHallDetailContent('zodiac-rat', (detail, resolveText) => {
+    const content = marketStateDetailContent(detail as never, resolveText)
+    // 整单数据缺席时专用块返回 null：退回壳的通用默认块，不留空槽。
+    return content ?? (resolveHallDetailDefault('zodiac-rat')?.(detail, resolveText) ?? null)
+  })
 }
 
 /**

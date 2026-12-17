@@ -7,7 +7,7 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import type { WorkLogDetail } from '../../../../../service/intelligence/store/workLogStore'
-import { resolveHallDetailContent, resetHallDetailContentsForTest } from '@platform/agent-hall/desktop/detailRegistry'
+import { registerHallDetailDefault, resolveHallDetailContent, resetHallDetailContentsForTest } from '@platform/agent-hall/desktop/detailRegistry'
 import { registerFearGreedDetail } from './registerFearGreedDetail'
 
 /**
@@ -97,13 +97,14 @@ describe('寅虎详情内容注册', () => {
     expect(times[0]).toContain('08:00')
   })
 
-  it('没有 analysis 块时内容区留空（不画假数据）', () => {
+  it('没有 analysis 块时退回通用默认块，不是空槽（不画假数据）', () => {
+    registerHallDetailDefault('zodiac-tiger', () => createElement('div', { 'data-probe': 'default-block' }, '默认字段块'))
     const renderer = resolveHallDetailContent('zodiac-tiger')!
     const bare = { workKey: 'run:x', items: [{ actorKey: 'zodiac-tiger' } as never], bodyState: 'ok' } as WorkLogDetail
-    let element: ReturnType<typeof renderer> = null
-    act(() => {
-      element = renderer(bare, resolveText)
-    })
-    expect(element).toBeNull()
+    const element = renderer(bare, resolveText)
+    expect(element).not.toBeNull()
+    act(() => { root!.render(element) })
+    expect(host!.querySelector('[data-probe="default-block"]')).not.toBeNull()
+    expect(host!.querySelector('.fear-greed-detail')).toBeNull()
   })
 })

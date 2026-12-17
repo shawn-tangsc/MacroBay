@@ -55,4 +55,19 @@ describe('产品业务详情注册', () => {
     expect(renderer).toBeDefined()
     expect(renderer!(detailOf('zodiac-monkey'), resolveText)).toBeNull()
   })
+
+  it('子鼠：专用块数据整单缺席时退回壳的默认块，不留空槽', () => {
+    const fallback = () => null
+    registerHallDetailDefault('zodiac-rat', fallback)
+    const renderer = resolveHallDetailContent('zodiac-rat')!
+    const bare: WorkLogDetail = {
+      workKey: 'run:bare',
+      items: [{ ...detailOf('zodiac-rat').items[0]!, titleParams: {} }],
+      bodyState: 'ok'
+    }
+    // 默认块用标记函数换掉，确认走的是默认那一层（不是 null）。
+    const marker = () => 'default-block' as never
+    registerHallDetailDefault('zodiac-rat', marker)
+    expect(renderer(bare, resolveText)).toBe('default-block')
+  })
 })

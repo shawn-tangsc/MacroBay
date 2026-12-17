@@ -16,7 +16,7 @@ import type { AppLanguage } from '@platform/settings/schema/appSettings'
 import type { WorkLogDetail } from '@platform/agent-hall/read/workLogShapes'
 import { WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE } from '@platform/agent-hall/read/workLogFacts'
 import { agentAvatarUrlOf } from '@platform/agent-hall/desktop/avatarUrls'
-import { hallDetailKindOf, resolveHallDetailContent } from '@platform/agent-hall/desktop/detailRegistry'
+import { hallDetailKindOf, resolveHallDetailContent, resolveHallDetailDefault } from '@platform/agent-hall/desktop/detailRegistry'
 
 import { latestWorkLogItemOf } from './latest'
 import { cardStatusPillOf } from './AgentHallCard'
@@ -82,7 +82,10 @@ export function TaskDetailDrawer(props: Readonly<{
 
   const kind = hallDetailKindOf(item.actorKey, props.leadOf)
   const renderer = resolveHallDetailContent(kind)
-  const content = renderer === undefined ? null : renderer(detail, (key, params) => resolveText(key, params))
+  const resolve = (key: string, params?: Record<string, string | number>): string => resolveText(key, params)
+  // 业务渲染器返回 null（这一类记录的数据缺席）＝它渲染不了：退回通用默认块，不留空槽。
+  const content =
+    renderer === undefined ? null : (renderer(detail, resolve) ?? resolveHallDetailDefault(kind)?.(detail, resolve) ?? null)
   const avatar = agentAvatarUrlOf(item.actorKey)
   const declaration = props.declarations.find((entry) => entry.actorKey === item.actorKey)
   const ring = actorRingStyleOf({ color: actorColorNameOf(roster, item.actorKey), enabled: declaration?.enabled !== false })

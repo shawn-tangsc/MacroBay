@@ -4,7 +4,7 @@ import { formatShellCompactInstant } from '@platform/ui/time/shellTimeFormat'
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import type { WorkLogDetail } from '../../../../../service/intelligence/store/workLogStore'
-import { registerHallDetailContent } from '@platform/agent-hall/desktop/detailRegistry'
+import { registerHallDetailContent, resolveHallDetailDefault } from '@platform/agent-hall/desktop/detailRegistry'
 import { FearGreedDetailBody } from './FearGreedDetailBody'
 import { fearGreedDetailOf, type FearGreedDetailAnalysis, type FearGreedDetailFact, type FearGreedDetailView } from './fearGreedDetailModel'
 
@@ -75,7 +75,8 @@ export function registerFearGreedDetail(): void {
   registerHallDetailContent('zodiac-tiger', (detail, resolveText) => {
     // 没有这一块（老记录 / 数据接缝读不到）就返回 null：内容区留空，不画假数据。
     const view = fearGreedDetailOf(analysisOfDetail(detail))
-    if (view === undefined) return null
+    // 没有 `analysis` 时退回壳的通用默认块（数据缺席不能把原来的默认字段块顶成空槽）。
+    if (view === undefined) return resolveHallDetailDefault('zodiac-tiger')?.(detail, resolveText) ?? null
     return <FearGreedDetailContent view={view} resolveText={resolveText} />
   })
 }

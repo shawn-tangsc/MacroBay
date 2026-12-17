@@ -204,4 +204,11 @@ describe('壳层详情抽屉骨架', () => {
       expect(document.body.querySelector(`[data-default="${kind}"]`), `${kind} 不应退回默认`).toBeNull()
     }
   })
+
+  it('业务渲染器返回 null（数据缺席）→ 退回通用默认块，不是空槽', () => {
+    registerHallDetailDefault('lead-a', () => createElement('div', { 'data-probe': 'default-block' }, '默认字段块'))
+    registerHallDetailContent('lead-a', () => null)
+    mount(createElement(TaskDetailDrawer, baseProps))
+    expect(document.body.querySelector('[data-probe="default-block"]')).not.toBeNull()
+  })
 })
