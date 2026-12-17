@@ -17,150 +17,58 @@ import type { WorkLogStore } from './workLogStore'
  * 三个口子都只读这一个库，没有第二个真相。
  */
 export const WORK_LOG_BODY_RETENTION_DAYS = Math.round(analysisConclusionRetentionPolicy.keepMs / 86_400_000)
+export type {
+  WorkLogCompletenessActor,
+  WorkLogCompletenessMiss,
+  WorkLogCompletenessReport,
+  WorkLogListItem,
+  WorkLogListQueryInput,
+  WorkLogMonitor,
+  WorkLogMonitorState,
+  WorkLogPage,
+  WorkLogTokens
+} from '@platform/agent-hall/read/workLogShapes'
+export { workLogMonitorStates } from '@platform/agent-hall/read/workLogShapes'
 
-/** 一单的 token 用量（用户 2026-12-12）：写侧落 `payload.tokens`，殿按这里读。缺项就不给，不补 0。 */
-export type WorkLogTokens = Readonly<{
-  input?: number
-  output?: number
-  cached?: number
-  calls?: number
-}>
+import { workLogMonitorStates } from '@platform/agent-hall/read/workLogShapes'
+import type {
+  WorkLogCompletenessMiss,
+  WorkLogCompletenessReport,
+  WorkLogListItem,
+  WorkLogListQueryInput,
+  WorkLogMonitor,
+  WorkLogMonitorState,
+  WorkLogPage,
+  WorkLogTokens
+} from '@platform/agent-hall/read/workLogShapes'
+
 
 /**
- * 兜底监看的三态（用户 2026-12-14）：**与平台 `groupTaskMonitorStates` 是同一份闭集**
- * （`workLogMonitorProjection.test.ts` 两边逐条比，漂开即红）。
- *
- * 殿只读，不写：`payload.monitor` 由常驻 job / 运行时写回，这里投影成 `item.monitor`，
- * 渲染层不再解析原始 payload。
+ * 详情：**平台形状 + 产品扩展**。基础字段（正文、分析正文、行详情、`detailUnavailable`）在平台；
+ * 产品专属的两块（市场状态详情、新闻分析详情）暂时挂在这里，2a-2 第 2 笔搬读口时并进 `rowDetail`。
  */
-export const workLogMonitorStates = ['active', 'stalled', 'settled'] as const
-export type WorkLogMonitorState = (typeof workLogMonitorStates)[number]
-
-/** `payload.monitor` 的读口投影：形状齐了才给，缺字段不给半截。 */
-export type WorkLogMonitor = Readonly<{
-  state: WorkLogMonitorState
-  reason: string
-  lastProgressAt: string
-  lastCheckedAt: string
-  lastSpeaker: string
-  escalationCount: number
-  lastEscalatedAt: string | null
-}>
-
-export type WorkLogListItem = Readonly<{
-  seq: number
-  workKey: string
-  revision: number
-  actorKey: ZodiacActorKey
-  moduleId: string | null
-  eventKind: WorkLogEventKind
-  status: ReturnType<typeof workLogStatusesOf>[number]
-  titleKey: string
-  titleParams: Readonly<Record<string, unknown>>
-  occurredAt: string
-  recordedAt: string
-  /**
-   * 这一行指回的正文还在不在：`expired` = 本库能证明它被清理了；`unknown` = 指针指向**别的库**
-   * （日报期号、播报批 id），本库证不了——不许把「证不了」说成「没问题」。
-   */
-  bodyState: 'ok' | 'expired' | 'unknown'
-  detailRef: Readonly<Record<string, unknown>>
-  payload?: Readonly<Record<string, unknown>>
-  /** 这条工作有几条记录（`detailRef.records`）；没有就不画，不拿 revision 冒充。 */
-  recordCount?: number
-  /** 有规则触发时的简短描述（detailRef.ruleTrigger → 行上的 trigger_rule_id）；没有就不画。 */
-  ruleTrigger?: string
-  /**
-   * 写侧给这一行的一句话摘要（`payload_json.summary`，Chief 2026-12-11）：殿上第二行显示。
-   * 旧行没有（`{}`）就不给这个字段——不拿「本次无内容」冒充已经写过。
-   */
-  summary?: string
-  /**
-   * 这一单的 token 用量（`payload.tokens`，用户 2026-12-12）：行尾一个轻数字、详情四行明细。
-   * 字段缺席 = 写侧没拿到用量：行尾不画、详情不出这一块——不写 0、不写「未知」。
-   */
-  tokens?: WorkLogTokens
-  /** 转出过深评选题包（用户 2026-12-12）：殿行一行小字；读口不给就没有这个字段。 */
-  deepReviewTransferred?: true
-  /**
-   * 兜底监看的监看块（`payload.monitor`，用户 2026-12-14）：殿读它显示「停住了 / 进行中」。
-   * 旧记录没有这个字段——殿保持现在的显示，不编状态。
-   */
-  monitor?: WorkLogMonitor
-  /**
-   * 读口现算的格子（不进库）：目前只有酉鸡的 `lateCatchUp`——按**当前读者时区**算，
-   * 与时间轴同一函数。缺 `session`/`queuedAt` 的行没有这个字段，不把「算不出」当「准时」。
-   */
-  computedFields?: Readonly<Record<string, unknown>>
-}>
-
-export type WorkLogPage = Readonly<{
-  items: readonly WorkLogListItem[]
-  nextAfterSeq: number | null
-  nextBeforeSeq: number | null
-  oldestSeq: number | null
-  hasMore: boolean
-  cursorExpired: boolean
-}>
-
-export type WorkLogDetail = Readonly<{
-  workKey: string
-  items: readonly WorkLogListItem[]
-  /** 整条链的正文状态：本库能证明被清理＝`expired`；指向别的库＝`unknown`，**不许返回空**。 */
-  bodyState: 'ok' | 'expired' | 'unknown'
-  reasonCode?: 'body-retention-elapsed' | 'body-in-other-store'
-  bodyRetentionDays?: number
-  /**
-   * 殿那一行的正文（用户 2026-12-11）：**日志里只存指针，正文从明细表读回来**。
-   * 现在只有「解读出稿」这一类指针（`detail_ref.table` + 事件键 + dataKey）——那一行要能展开看到
-   * 57/70 字那段解读，但不许把整段塞进 `agent_hall_work_log`（复制就是第二份真相）。
-   * 读不到就不给这个字段（不是空串）：殿据此不画正文，而不是画一段空白。
-   */
-  body?: Readonly<{ text: string }>
-  /**
-   * 分析正文与触发来源（用户 2026-12-12）：殿详情原先只画结论与字段，推送里那一大块正文看不见。
-   * `paragraphs` 按读者顺序给（有哪段给哪段、不拼空段）；`triggerReason` 必须是人话，翻不出就缺席——
-   * 读不到整个字段不出现，不造句子。
-   */
-  analysisBody?: Readonly<{
-    paragraphs: readonly string[]
-    triggerReason?: string
+export type WorkLogDetail = import('@platform/agent-hall/read/workLogShapes').WorkLogDetail &
+  Readonly<{
+    marketStateDetail?: import('./marketStateDetailFacts').MarketStateDetail
+    newsAnalysisDetail?: import('./newsAnalysisDetail').NewsAnalysisDetail
   }>
-  /**
-   * 子鼠那一单自己的事实（用户 2026-12-12 点头的抽屉原型）：方向、强度、失效条件、触发条件。
-   * 只在 `detail_ref.runId` 指向一次分析运行、且确实是市场状态的运行时有值——别的行不出现这个字段。
-   */
-  marketStateDetail?: import('./marketStateDetailFacts').MarketStateDetail
-  /** 申猴新闻分析那一页（用户 2026-12-12）：装配处把投影放这里；读不到就不给字段，抽屉不画。 */
-  newsAnalysisDetail?: import('./newsAnalysisDetail').NewsAnalysisDetail
+
+export type WorkLogReader = Readonly<{
+  statusSummary: (input?: { since?: string }) => readonly import('../../../contracts/workLog').WorkLogActorStatus[]
+  completeness: (input?: { cutoff?: string }) => import('@platform/agent-hall/read/workLogShapes').WorkLogCompletenessReport
+  list: (input?: import('@platform/agent-hall/read/workLogShapes').WorkLogListQueryInput) => import('@platform/agent-hall/read/workLogShapes').WorkLogPage
+  detail: (workKey: string) => WorkLogDetail
 }>
-
-export type WorkLogCompletenessMiss = 'object' | 'summary' | 'evidence'
-
-/** 巡检读口（用户 2026-12-11）：只报事实——哪只、几条不全、缺哪个字段、抽样 workKey。 */
-export type WorkLogCompletenessActor = Readonly<{
-  actorKey: ZodiacActorKey
-  total: number
-  incomplete: number
-  missing: Readonly<Record<WorkLogCompletenessMiss, number>>
-  samples: readonly string[]
-}>
-
-export type WorkLogCompletenessReport = Readonly<{
-  cutoff: string
-  historical: number
-  byActor: readonly WorkLogCompletenessActor[]
-}>
-
-export type WorkLogReader = Pick<WorkLogStore, 'list' | 'detail' | 'statusSummary' | 'completeness'>
 
 /** 带跨库正文解析装配口的读口（装配根用它把日历库接进来）。 */
-export type WorkLogReaderWithBodyResolver = WorkLogReader & Readonly<{
-  setInterpretationBodyReader: (resolver: (detailRef: Readonly<Record<string, unknown>>) => string | undefined) => void
-  /** 分析正文装配口（用户 2026-12-12）：装配根把分析库的读口接进来。 */
-  setAnalysisBodyReader: (resolver: (detailRef: Readonly<Record<string, unknown>>) => AnalysisBody | undefined) => void
-}>
-
+export type WorkLogReaderWithBodyResolver = WorkLogReader &
+  Readonly<{
+    setInterpretationBodyReader: (resolver: (detailRef: Readonly<Record<string, unknown>>) => string | undefined) => void
+    /** 分析正文装配口（用户 2026-12-12）：装配根把分析库的读口接进来。 */
+    setAnalysisBodyReader: (
+      resolver: (detailRef: Readonly<Record<string, unknown>>) => import('../analysis/analysisBodyRead').AnalysisBody | undefined
+    ) => void
+  }>
 function parseJson(raw: unknown): Readonly<Record<string, unknown>> {
   if (typeof raw !== 'string' || raw === '') return Object.freeze({})
   try {
