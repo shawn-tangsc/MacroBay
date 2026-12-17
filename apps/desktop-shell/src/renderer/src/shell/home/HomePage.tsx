@@ -7,9 +7,10 @@
  * 静态版口径（用户 2026-12-17）：动作按钮照图保留但语义不可用；数据只来自传入的静态快照。
  */
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
+import { HomeHeaderStatusProvider } from '@platform/home/headerStatusSlot'
 import { StateView } from '@platform/ui/components/state'
 import { Button } from 'antd'
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { platformText } from '../../i18n/platformText'
 import type { ResolvedHomeRole, ResolvedHomeScreen, ResolvedHomeTask } from './homeScreenText'
@@ -127,6 +128,7 @@ export function HomePage({
   const packetsRef = useRef<HTMLDivElement | null>(null)
   const terminalRef = useRef<HTMLDivElement | null>(null)
   const sceneRef = useRef<HomeSceneHandle | null>(null)
+  const [statusSlot, setStatusSlot] = useState<HTMLDivElement | null>(null)
   const screenRef = useRef(screen)
   screenRef.current = screen
 
@@ -207,6 +209,7 @@ export function HomePage({
 
   return (
     <div className="mbh-root" ref={rootRef}>
+      <HomeHeaderStatusProvider target={statusSlot}>
       <div className="mbh-app">
         <header className="mbh-header">
           <div className="mbh-brand">
@@ -239,6 +242,7 @@ export function HomePage({
             ) : headerActions}
           </div>
         </header>
+        <div className="mbh-header-status" ref={setStatusSlot} />
 
         <div className="mbh-stage" ref={stageRef}>
           <canvas className="mbh-canvas" ref={canvasRef} />
@@ -328,6 +332,7 @@ export function HomePage({
           </div>
         </footer>
       </div>
+      </HomeHeaderStatusProvider>
     </div>
   )
 }

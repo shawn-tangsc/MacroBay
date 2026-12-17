@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { HomeHeaderStatusPortal } from '@platform/home/headerStatusSlot'
 
 import { ANALYSIS_RUN_TARGET_KEYS, type AnalysisRunTargetKey } from '../../contracts/analysisRunTargets'
 import { OX_CALENDAR_TASK_KEYS, type OxCalendarTaskKey } from '../../contracts/oxCalendarTaskIpc'
@@ -70,13 +71,16 @@ export function HomeHeaderActions(): React.ReactElement {
       variant="text"
     />
     <HallPostGenerationButton label={resolve(`${TEXT_PREFIX}.postGeneration`)} />
-    {/* 首页没有空态块与错误横幅：这一行是唯一能说清「跑没跑、为什么没跑」的地方。 */}
-    <AnalysisRequestStatusNote
-      hasEntries={false}
-      listStale={false}
-      requestState={run.requestState}
-      standalone
-      text={statusText}
-    />
+    {/* 首页没有空态块与错误横幅：这一行是唯一能说清「跑没跑、为什么没跑」的地方，
+        交给壳放在页头下沿之外的内容区第一行（产品独立挂载时仍就地渲染）。 */}
+    <HomeHeaderStatusPortal>
+      <AnalysisRequestStatusNote
+        hasEntries={false}
+        listStale={false}
+        requestState={run.requestState}
+        standalone
+        text={statusText}
+      />
+    </HomeHeaderStatusPortal>
   </>
 }

@@ -70,7 +70,7 @@
 .mbh-app {
   height: 100%;
   display: grid;
-  grid-template-rows: 44px minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: 44px auto minmax(0, 1fr) minmax(0, 1fr);
 }
 .mbh-header {
   display: flex;
@@ -95,6 +95,25 @@
   align-items: center;
   flex-wrap: wrap;
   justify-content: flex-end;
+}
+.mbh-header-status {
+  padding: 0 14px;
+  margin: 0 0 8px;
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+  font-weight: 400;
+  color: var(--muted);
+  text-align: left;
+  min-width: 0;
+}
+.mbh-header-status:empty {
+  display: none;
+}
+.mbh-header-status p {
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
 }
 .mbh-pill {
   font-size: var(--mbh-fs-10);

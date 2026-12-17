@@ -101,4 +101,44 @@ describe('首页真实模式页头加载产品组件', () => {
     await flush()
     expect(postGeneration).toHaveBeenCalledTimes(1)
   })
+
+  it('产品状态句由真实 HomeHeaderActions 渲染到页头下沿的状态行，不在 .mbh-actions 排里', async () => {
+    const invoke = vi.fn(async (_product: string, method: string) => {
+      if (method === 'marketAnalysis.requestInitialAnalysis') {
+        throw new Error("Error invoking remote method 'platform:product-ipc-invoke': Error: analysis-already-available")
+      }
+      return null
+    })
+    vi.stubGlobal('platform', {
+      products: { invoke },
+      dsh: { postGeneration: vi.fn() }
+    })
+
+    await act(async () => {
+      root?.render(createElement(HomeLiveMount, { language: 'zh-CN', ports }))
+    })
+    await flush()
+    await waitFor(() => container?.querySelector('.mbh-root') !== null)
+    await waitFor(() => [...(container?.querySelectorAll<HTMLButtonElement>('.mbh-actions button') ?? [])].length >= 2)
+    expect(container?.querySelector('.mbh-header-status p')).toBeNull()
+
+    const analyze = [...(container?.querySelectorAll<HTMLButtonElement>('.mbh-actions button') ?? [])]
+      .find((button) => (button.textContent ?? '').includes('立即分析'))
+    expect(analyze).toBeDefined()
+    await act(async () => {
+      analyze!.click()
+    })
+    await flush()
+    await waitFor(() => (document.querySelectorAll<HTMLElement>('[data-context-menu] [role="menuitem"]').length > 0))
+    const item = document.querySelector<HTMLElement>('[data-context-menu] [role="menuitem"]')
+    await act(async () => {
+      item!.click()
+    })
+    await flush()
+    await waitFor(() => container?.querySelector('.mbh-header-status p[role="status"]') !== null)
+
+    expect(container?.querySelector('.mbh-actions p')).toBeNull()
+    expect((container?.querySelector('.mbh-header-status p')?.textContent ?? '').trim().length).toBeGreaterThan(0)
+    expect(container?.querySelector('.mbh-header')?.nextElementSibling?.classList.contains('mbh-header-status')).toBe(true)
+  })
 })

@@ -7,6 +7,8 @@ import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ConfigProvider, theme as antdTheme } from 'antd'
+import { Fragment } from 'react'
+import { HomeHeaderStatusPortal } from '@platform/home/headerStatusSlot'
 
 const state = vi.hoisted(() => ({
   entries: [] as ReadonlyArray<{
@@ -167,5 +169,25 @@ describe('HomeHeaderActionsMount', () => {
     // 外层显式浅色时仍不能落到 antd 默认蓝/白底（深色岛 token 由内层 ConfigProvider 覆盖）。
     expect(probe?.getAttribute('data-primary')).not.toBe('#1677ff')
     expect(probe?.getAttribute('data-bg')).not.toBe('#ffffff')
+  })
+
+  it('产品状态句走 portal 到页头下沿之外的状态行，不在 .mbh-actions 里折成第三个按钮', async () => {
+    const StatusAction = () => createElement(Fragment, null,
+      createElement('button', { type: 'button', className: 'mbh-stub-action' }, '产品动作'),
+      createElement(HomeHeaderStatusPortal, null, createElement('p', { role: 'status' }, '这次的状态说明'))
+    )
+    state.entries = [{
+      id: 'sample.header',
+      productId: 'sample',
+      order: 1,
+      exportName: 'HomeHeaderActions',
+      load: async () => ({ HomeHeaderActions: StatusAction })
+    }]
+    await renderHome()
+    expect(container?.querySelector('.mbh-actions .mbh-stub-action')).not.toBeNull()
+    expect(container?.querySelector('.mbh-actions p')).toBeNull()
+    expect(container?.querySelector('.mbh-header-status p')?.textContent).toBe('这次的状态说明')
+    const header = container?.querySelector('.mbh-header')
+    expect(header?.nextElementSibling?.classList.contains('mbh-header-status')).toBe(true)
   })
 })
