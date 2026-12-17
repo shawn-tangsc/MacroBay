@@ -16,6 +16,7 @@ import { allActorDeclarations } from './actorDeclarations'
 import type { WorkLogActorDeclaration } from './workLog'
 import { currentAgentRoster } from './rosterRegistry'
 import type { AgentRosterPort as RosterPort, RosterAgentRole } from './actorRoster'
+import { PLATFORM_ROLES, type PlatformRoleId } from '../../ai/agent/roles/platformRoles'
 
 export type AgentHallDutyProjection = Readonly<{ today: number; lastAt: string | null; failed: number }> | null
 
@@ -27,10 +28,27 @@ export type AgentHallRosterEntry = Readonly<{
   role: RosterAgentRole
   ownerAgentId?: string
   title: Readonly<{ 'zh-CN': string; 'en-US': string }>
+  /** 岗位名（双语，可选）；首页角色卡副标题。 */
+  roleTitle?: Readonly<{ 'zh-CN': string; 'en-US': string }>
   /** DS Bot 调色板名（可选）；壳只按名字取色 token，不认识角色。 */
   color?: string
   order: number
 }>
+
+/** 固定席位：中枢（coordinator）与对外频道（external），由平台从 PLATFORM_ROLES 生成，壳不猜。 */
+export type AgentHallFixedRoleSeat = 'coordinator' | 'external'
+
+export type AgentHallFixedRoleProjection = Readonly<{
+  agentId: string
+  seat: AgentHallFixedRoleSeat
+  title: Readonly<{ 'zh-CN': string; 'en-US': string }>
+  color?: string
+}>
+
+const FIXED_ROLE_SEATS: readonly Readonly<{ roleId: PlatformRoleId; seat: AgentHallFixedRoleSeat }>[] = Object.freeze([
+  Object.freeze({ roleId: 'chief' as const, seat: 'coordinator' as const }),
+  Object.freeze({ roleId: 'channel-bot' as const, seat: 'external' as const })
+])
 
 export type AgentHallDeclarationProjection = Readonly<{
   actorKey: string
@@ -51,6 +69,7 @@ export type AgentHallDeclarationProjection = Readonly<{
 
 export type AgentHallProjection = Readonly<{
   roster: readonly AgentHallRosterEntry[]
+  fixedRoles: readonly AgentHallFixedRoleProjection[]
   declarations: readonly AgentHallDeclarationProjection[]
   duty: AgentHallDutyProjection
 }>
@@ -76,10 +95,29 @@ function rosterOf(port: RosterPort | undefined): readonly AgentHallRosterEntry[]
         role: agent.role,
         ...(agent.ownerAgentId === undefined ? {} : { ownerAgentId: agent.ownerAgentId }),
         title: Object.freeze({ 'zh-CN': agent.title['zh-CN'], 'en-US': agent.title['en-US'] }),
+        ...(agent.roleTitle === undefined
+          ? {}
+          : { roleTitle: Object.freeze({ 'zh-CN': agent.roleTitle['zh-CN'], 'en-US': agent.roleTitle['en-US'] }) }),
         ...(agent.color === undefined ? {} : { color: agent.color }),
         order: agent.order
       })
     )
+  )
+}
+
+function fixedRolesOf(): readonly AgentHallFixedRoleProjection[] {
+  return Object.freeze(
+    FIXED_ROLE_SEATS.flatMap(({ roleId, seat }) => {
+      const role = PLATFORM_ROLES[roleId]
+      if (role === undefined) return []
+      return [
+        Object.freeze({
+          agentId: role.id,
+          seat,
+          title: Object.freeze({ 'zh-CN': role.homeTitle['zh-CN'], 'en-US': role.homeTitle['en-US'] })
+        })
+      ]
+    })
   )
 }
 
@@ -114,6 +152,7 @@ function declarationsOf(): readonly AgentHallDeclarationProjection[] {
 export function buildAgentHallProjection(): AgentHallProjection {
   return Object.freeze({
     roster: rosterOf(currentAgentRoster()),
+    fixedRoles: fixedRolesOf(),
     declarations: declarationsOf(),
     duty: dutyPort?.read() ?? null
   })

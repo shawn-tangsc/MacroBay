@@ -26,8 +26,10 @@ describe('平台角色定义：头像是一条数据字段', () => {
     // 字面量写死在这里是故意的：改字面量等于让设置页里那两只消失，必须被用例挡住。
     expect(PLATFORM_ROLES.chief.id).toBe('chief')
     expect(PLATFORM_ROLES.chief.name).toBe('小道童一卦')
+    expect(PLATFORM_ROLES.chief.homeTitle).toEqual({ 'zh-CN': '小道童', 'en-US': 'Chief' })
     expect(PLATFORM_ROLES['channel-bot'].id).toBe('channel-bot')
     expect(PLATFORM_ROLES['channel-bot'].name).toBe('祖师爷')
+    expect(PLATFORM_ROLES['channel-bot'].homeTitle).toEqual({ 'zh-CN': '祖师爷', 'en-US': 'Founder' })
 
     for (const role of Object.values(PLATFORM_ROLES)) {
       const onDisk = join(REPO, role.avatarAsset)

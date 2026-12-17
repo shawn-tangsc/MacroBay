@@ -92,7 +92,7 @@ async function mount(props: Parameters<typeof AgentHallContainer>[0]): Promise<H
 
 describe('值班条：投影有数画数，读不到给兜底句', () => {
   it('有数 → 今日/失败三个数；投影 duty 为 null → 兜底句 + 重试', async () => {
-    const withDuty: AgentHallProjection = { roster, declarations, duty: { today: 7, lastAt: null, failed: 2 } }
+    const withDuty: AgentHallProjection = { roster, fixedRoles: [], declarations, duty: { today: 7, lastAt: null, failed: 2 } }
     const el = await mount({ resolveText: text, client: clientOf(withDuty), projection: withDuty })
     const bar = el.querySelector('.agent-hall__dutybar')
     expect(bar).not.toBeNull()
@@ -101,7 +101,7 @@ describe('值班条：投影有数画数，读不到给兜底句', () => {
 
     await act(async () => root?.unmount())
     host!.remove()
-    const noDuty: AgentHallProjection = { roster, declarations, duty: null }
+    const noDuty: AgentHallProjection = { roster, fixedRoles: [], declarations, duty: null }
     const el2 = await mount({ resolveText: text, client: clientOf(noDuty), projection: noDuty })
     expect(el2.querySelector('.agent-hall__duty')?.textContent).toContain('值班数据读不到')
   })
@@ -111,7 +111,7 @@ describe('殿容器：滚动时不动视口', () => {
   it('已在下面时来新记录：scrollTop 不变、浮「N 条新记录」；点它才回顶部', async () => {
     let handler: ((payload: unknown) => void) | undefined
     let calls = 0
-    const projection: AgentHallProjection = { roster, declarations, duty: null }
+    const projection: AgentHallProjection = { roster, fixedRoles: [], declarations, duty: null }
     const ports: AgentHallFeedPorts = {
       list: async () => (++calls === 1 ? pageOf([5, 4, 3]) : pageOf([6])),
       subscribe: (next) => { handler = next; return () => { handler = undefined } },
@@ -145,7 +145,7 @@ describe('滚到底自动加载：一批 10 条，到底就停', () => {
     const calls: Array<Record<string, unknown> | undefined> = []
     const first = Array.from({ length: 10 }, (_, index) => 100 - index)
     const older = Array.from({ length: 10 }, (_, index) => 90 - index)
-    const projection: AgentHallProjection = { roster, declarations, duty: null }
+    const projection: AgentHallProjection = { roster, fixedRoles: [], declarations, duty: null }
     const ports: AgentHallFeedPorts = {
       list: async (input) => {
         calls.push(input as Record<string, unknown> | undefined)

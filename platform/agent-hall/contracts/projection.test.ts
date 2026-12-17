@@ -15,7 +15,7 @@ import {
 
 const roster = (agents: readonly RosterAgent[]) => ({ list: () => agents })
 
-const leadA: RosterAgent = { agentId: 'lead-a', capabilityId: 'cap-a', role: 'lead', title: { 'zh-CN': '甲', 'en-US': 'A' }, order: 2, color: 'blue', avatarUrl: 'file://ignored' }
+const leadA: RosterAgent = { agentId: 'lead-a', capabilityId: 'cap-a', role: 'lead', title: { 'zh-CN': '甲', 'en-US': 'A' }, roleTitle: { 'zh-CN': '行情观察台', 'en-US': 'Market watch' }, order: 2, color: 'blue', avatarUrl: 'file://ignored' }
 const leadB: RosterAgent = { agentId: 'lead-b', capabilityId: 'cap-b', role: 'lead', title: { 'zh-CN': '乙', 'en-US': 'B' }, order: 1 }
 const deputy: RosterAgent = { agentId: 'deputy-a', capabilityId: 'cap-a', role: 'deputy', ownerAgentId: 'lead-a', title: { 'zh-CN': '小甲', 'en-US': 'Deputy A' }, order: 3 }
 
@@ -69,7 +69,7 @@ describe('agentHall.projection', () => {
     ])
     const projection = buildAgentHallProjection()
     expect(projection.roster).toEqual([
-      { agentId: 'lead-a', capabilityId: 'cap-a', role: 'lead', title: { 'zh-CN': '甲', 'en-US': 'A' }, color: 'blue', order: 2 },
+      { agentId: 'lead-a', capabilityId: 'cap-a', role: 'lead', title: { 'zh-CN': '甲', 'en-US': 'A' }, roleTitle: { 'zh-CN': '行情观察台', 'en-US': 'Market watch' }, color: 'blue', order: 2 },
       { agentId: 'deputy-a', capabilityId: 'cap-a', role: 'deputy', ownerAgentId: 'lead-a', title: { 'zh-CN': '小甲', 'en-US': 'Deputy A' }, order: 3 }
     ])
     expect('avatarUrl' in projection.roster[0]!).toBe(false)
@@ -77,6 +77,16 @@ describe('agentHall.projection', () => {
     expect(projection.declarations[0]).toMatchObject({ actorKey: 'lead-a', enabled: true, payloadSchemaVersion: 1, eventKinds: ['work'] })
     expect(projection.declarations[0]!.payload.fields[0]).toEqual({ name: 'note', visible: true, labelKeys: ['k.label'] })
     expect(projection.duty).toBeNull()
+  })
+
+  it('fixedRoles 由平台从 PLATFORM_ROLES 生成：chief→coordinator、channel-bot→external，标题用 homeTitle 双语', () => {
+    const projection = buildAgentHallProjection()
+    expect(projection.fixedRoles).toEqual([
+      { agentId: 'chief', seat: 'coordinator', title: { 'zh-CN': '小道童', 'en-US': 'Chief' } },
+      { agentId: 'channel-bot', seat: 'external', title: { 'zh-CN': '祖师爷', 'en-US': 'Founder' } }
+    ])
+    // 设置页与 Bot 的完整名不被首页显示名替换。
+    expect(projection.fixedRoles[0]!.title['zh-CN']).not.toBe('小道童一卦')
   })
 
   it('duty 由平台端口给（没注册＝null，不编数）', () => {

@@ -59,7 +59,7 @@ const resolveText = (key: string): string => {
   return key
 }
 
-const projection: AgentHallProjection = { roster, declarations, duty: { today: 2, lastAt: T, failed: 0 } }
+const projection: AgentHallProjection = { roster, fixedRoles: [], declarations, duty: { today: 2, lastAt: T, failed: 0 } }
 
 const feedState = (items: readonly WorkLogListItem[], activity: WorkLogActivitySnapshot | null = null): AgentHallFeedState => ({
   items, cursor: items[0]?.seq ?? null, status: 'ready', unreadable: false, pendingNewRecords: 0, cursorReset: false,

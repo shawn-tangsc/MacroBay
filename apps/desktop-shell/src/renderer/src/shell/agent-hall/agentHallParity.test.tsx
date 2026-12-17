@@ -57,7 +57,7 @@ const declarations = roster.map((entry) => ({
   detailRef: [],
   payload: { fields: [] }
 }))
-const projection: AgentHallProjection = { roster, declarations, duty: { today: 4, lastAt: T, failed: 0 } }
+const projection: AgentHallProjection = { roster, fixedRoles: [], declarations, duty: { today: 4, lastAt: T, failed: 0 } }
 
 function itemOf(seq: number, actorKey: string, status: WorkLogListItem['status'], at = T): WorkLogListItem {
   return {

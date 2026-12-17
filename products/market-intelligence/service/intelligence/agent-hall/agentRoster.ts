@@ -14,8 +14,33 @@ import { agentRoles, allAgentRoles, type AgentRole } from '../../../contracts/ag
 
 const LEAD_IDS: ReadonlySet<string> = new Set(agentRoles.map((role) => role.agentId))
 
+/** 岗位名的英文（首页角色卡副标题；中文用 `moduleName` 原文，两语都给）。 */
+const MODULE_TITLE_EN: Readonly<Record<string, string>> = Object.freeze({
+  行情观察台: 'Market watch',
+  事件监听台: 'Event desk',
+  情绪交易所: 'Sentiment exchange',
+  日报社: 'Daily newsroom',
+  宏观研究所: 'Macro research',
+  新闻编辑部: 'Newsroom',
+  复盘台: 'Review desk',
+  资金账房: 'Funds ledger',
+  情报黑市: 'Intel bazaar',
+  开盘钟楼: 'Market bell',
+  合约赌坊: 'Derivatives pit',
+  交易厅: 'Trading floor'
+})
+
+function roleTitleOf(role: AgentRole): RosterAgent['roleTitle'] {
+  if (role.moduleName === undefined || role.moduleName.trim() === '') return undefined
+  return Object.freeze({
+    'zh-CN': role.moduleName,
+    'en-US': MODULE_TITLE_EN[role.moduleName] ?? role.moduleName
+  })
+}
+
 function toRosterAgent(role: AgentRole): RosterAgent {
   const lead = LEAD_IDS.has(role.agentId)
+  const roleTitle = roleTitleOf(role)
   return Object.freeze({
     agentId: role.agentId,
     // H 阶段还没有能力包，先统一挂在产品名下；C7 换成能力 id。
@@ -23,6 +48,7 @@ function toRosterAgent(role: AgentRole): RosterAgent {
     role: lead ? 'lead' : 'deputy',
     ...(role.ownerAgentId === undefined ? {} : { ownerAgentId: role.ownerAgentId }),
     title: Object.freeze({ 'zh-CN': role.zh, 'en-US': role.en }),
+    ...(roleTitle === undefined ? {} : { roleTitle }),
     ...(role.color === undefined ? {} : { color: role.color }),
     order: Number(role.order)
   })

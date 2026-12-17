@@ -10,7 +10,15 @@
  * - 头像素材的相对路径与 `electron-builder.yml` 的落点一字不差（开发期基址=仓库根，
  *   打包后基址=`process.resourcesPath`），由 `scripts/release/avatar-packaging.test.mjs` 钉住。
  */
-import { CHANNEL_BOT_NAME, CHIEF_NAME } from './platformRoleNames'
+import type { LocalizedText } from '../../../product-manifest'
+import {
+  CHANNEL_BOT_HOME_NAME,
+  CHANNEL_BOT_HOME_NAME_EN,
+  CHANNEL_BOT_NAME,
+  CHIEF_HOME_NAME,
+  CHIEF_HOME_NAME_EN,
+  CHIEF_NAME
+} from './platformRoleNames'
 
 export type PlatformRoleId = 'chief' | 'channel-bot'
 
@@ -18,6 +26,8 @@ export type PlatformRole = Readonly<{
   id: PlatformRoleId
   /** 完整显示名（唯一来源 `platformRoleNames.ts`）。 */
   name: string
+  /** 首页星座显示名（与设置页/Bot 的完整名分开；用户 2026-12-17 定）。 */
+  homeTitle: LocalizedText
   /** 默认头像素材，相对仓库根 / 打包后 resources 根。 */
   avatarAsset: string
 }>
@@ -26,11 +36,13 @@ export const PLATFORM_ROLES: Readonly<Record<PlatformRoleId, PlatformRole>> = Ob
   chief: Object.freeze({
     id: 'chief' as const,
     name: CHIEF_NAME,
+    homeTitle: Object.freeze({ 'zh-CN': CHIEF_HOME_NAME, 'en-US': CHIEF_HOME_NAME_EN }),
     avatarAsset: 'assets/avatars/chief-avatar.jpg'
   }),
   'channel-bot': Object.freeze({
     id: 'channel-bot' as const,
     name: CHANNEL_BOT_NAME,
+    homeTitle: Object.freeze({ 'zh-CN': CHANNEL_BOT_HOME_NAME, 'en-US': CHANNEL_BOT_HOME_NAME_EN }),
     avatarAsset: 'assets/avatars/founder-avatar.jpg'
   })
 })

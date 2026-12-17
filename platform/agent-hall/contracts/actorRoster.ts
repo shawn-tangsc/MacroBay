@@ -23,6 +23,8 @@ export type RosterAgent = Readonly<{
   /** 小弟（`deputy`）的主人：必须指向名册里存在的一个 `lead`。 */
   ownerAgentId?: string
   title: LocalizedText
+  /** 岗位名（如「行情观察台」，两语都给）；首页角色卡副标题，缺省不画。 */
+  roleTitle?: LocalizedText
   avatarUrl?: string
   /** DS Bot 调色板名（可选；壳只按名字取色 token）。 */
   color?: string

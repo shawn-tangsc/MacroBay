@@ -146,12 +146,13 @@ describe('agentHall.* 平台通道', () => {
     const handlers = installIpc()
     const result = handlers.get(IpcChannels.agentHallProjection)!({}) as {
       state: string
-      projection: { roster: Array<Record<string, unknown>>; declarations: unknown[]; duty: unknown }
+      projection: { roster: Array<Record<string, unknown>>; fixedRoles: Array<Record<string, unknown>>; declarations: unknown[]; duty: unknown }
     }
     expect(result.state).toBe('available')
     expect(result.projection.roster).toHaveLength(1)
     expect('avatarUrl' in result.projection.roster[0]!).toBe(false)
     expect(result.projection.declarations).toHaveLength(1)
+    expect(result.projection.fixedRoles.map((role) => [role.agentId, role.seat])).toEqual([['chief', 'coordinator'], ['channel-bot', 'external']])
     expect(result.projection.duty).toBeNull()
   })
 })
