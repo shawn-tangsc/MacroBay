@@ -11,7 +11,7 @@
  * 一直不生效（ds-bot 只在「原本零能力」时才 reconcile），代价是所有 bot 都能看见它，用户接受。
  */
 
-import type { IntelligenceMcpEndpoint } from '../mcp/intelligenceMcpServer'
+import type { PlatformMcpEndpoint } from '../mcp/platformMcpServer'
 import type { McpHttpServerEvent, McpServerTool } from '../../../mcp/server'
 import { createDshMcpProvider, type DshMcpProvider } from '../mcp/dshMcpEndpoint'
 import { resolveDshTools } from '../mcp/dshToolCatalog'
@@ -33,7 +33,7 @@ export function createDshMcpToolsProvider(input: {
   log: (event: string, fields?: Record<string, unknown>) => void
   /** 旁路那条日志通道（每行一个字符串）。 */
   line: (line: string) => void
-  startServer: (server: { tools: () => readonly McpServerTool[]; onEvent: (event: McpHttpServerEvent) => void }) => Promise<IntelligenceMcpEndpoint>
+  startServer: (server: { tools: () => readonly McpServerTool[]; onEvent: (event: McpHttpServerEvent) => void }) => Promise<PlatformMcpEndpoint>
   stopServer: () => Promise<void>
 }): DshMcpProvider {
   /** `ask_bot` 只建一次：它要 DSH 端口与频道投递，第一次列工具时才建。 */

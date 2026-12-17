@@ -138,7 +138,7 @@ describe('新 agent 依赖闭包（删本地 agent 之前必须过这一关）',
       'platform/mcp/server/mcpHttpServer.ts',
       'platform/mcp/server/mcpServerTypes.ts',
       'platform/desktop/main/mcp/productMcpTools.ts',
-      'platform/desktop/main/mcp/intelligenceMcpServer.ts',
+      'platform/desktop/main/mcp/platformMcpServer.ts',
       'platform/ai/product-tools/productAgentToolSchemas.ts',
       'platform/ai/product-tools/productAgentToolBootstrapContracts.ts',
       'platform/ai/agent/frameworks/dsh/dshCredential.ts'

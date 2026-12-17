@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { McpHttpServerEvent, McpServerTool } from '../../../mcp/server'
-import type { IntelligenceMcpEndpoint } from './intelligenceMcpServer'
+import type { PlatformMcpEndpoint } from './platformMcpServer'
 
 import { createDshMcpProvider } from './dshMcpEndpoint'
 
@@ -14,7 +14,7 @@ const tool: McpServerTool = {
 
 function make(options: {
   tools?: readonly McpServerTool[]
-  start?: () => Promise<IntelligenceMcpEndpoint>
+  start?: () => Promise<PlatformMcpEndpoint>
   handshakeWindowMs?: number
 }) {
   const logs: string[] = []

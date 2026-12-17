@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
 import {
-  getIntelligenceMcpEndpoint,
-  startIntelligenceMcpServer,
-  stopIntelligenceMcpServer
-} from './intelligenceMcpServer'
+  getPlatformMcpEndpoint,
+  startPlatformMcpServer,
+  stopPlatformMcpServer
+} from './platformMcpServer'
 
 /**
  * 启动器的三条：单飞（并发只起一个）、端点可复用、停掉之后清干净。
@@ -12,7 +12,7 @@ import {
  */
 
 afterEach(async () => {
-  await stopIntelligenceMcpServer()
+  await stopPlatformMcpServer()
 })
 
 const tools = [
@@ -27,8 +27,8 @@ const tools = [
 describe('MCP 启动器', () => {
   it('并发启动只起一个，返回同一个端口与令牌', async () => {
     const [first, second] = await Promise.all([
-      startIntelligenceMcpServer({ tools }),
-      startIntelligenceMcpServer({ tools })
+      startPlatformMcpServer({ tools }),
+      startPlatformMcpServer({ tools })
     ])
     expect(first.port).toBe(second.port)
     expect(first.token).toBe(second.token)
@@ -36,20 +36,20 @@ describe('MCP 启动器', () => {
   })
 
   it('起来之后 getEndpoint 能拿到，停掉之后是 null，且再起是新端口', async () => {
-    expect(getIntelligenceMcpEndpoint()).toBeNull()
-    const first = await startIntelligenceMcpServer({ tools })
-    expect(getIntelligenceMcpEndpoint()?.url).toBe(first.url)
+    expect(getPlatformMcpEndpoint()).toBeNull()
+    const first = await startPlatformMcpServer({ tools })
+    expect(getPlatformMcpEndpoint()?.url).toBe(first.url)
 
-    await stopIntelligenceMcpServer()
-    expect(getIntelligenceMcpEndpoint()).toBeNull()
+    await stopPlatformMcpServer()
+    expect(getPlatformMcpEndpoint()).toBeNull()
 
-    const second = await startIntelligenceMcpServer({ tools })
+    const second = await startPlatformMcpServer({ tools })
     expect(second.url).not.toBe(first.url)
     expect(second.token).not.toBe(first.token)
   })
 
   it('真连一次：端点能 initialize 成功（令牌有效）', async () => {
-    const endpoint = await startIntelligenceMcpServer({ tools })
+    const endpoint = await startPlatformMcpServer({ tools })
     const res = await fetch(endpoint.url, {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${endpoint.token}` },

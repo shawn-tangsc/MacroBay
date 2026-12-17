@@ -1,6 +1,6 @@
 import type { McpHttpServerEvent, McpServerTool } from '../../../mcp/server'
 
-import type { IntelligenceMcpEndpoint } from './intelligenceMcpServer'
+import type { PlatformMcpEndpoint } from './platformMcpServer'
 
 /**
  * Owner: platform/desktop/main/mcp。
@@ -30,7 +30,7 @@ export type DshMcpProviderDeps = {
     /** 传函数：每次 tools/list 现取，产品后注册的工具也能看见（2026-12-10 真机 tools=1）。 */
     tools: () => readonly McpServerTool[]
     onEvent: (event: McpHttpServerEvent) => void
-  }) => Promise<IntelligenceMcpEndpoint>
+  }) => Promise<PlatformMcpEndpoint>
   stopServer: () => Promise<void>
   /** 具名日志出口；**这里出去的每一行都不许带令牌**。 */
   log: (line: string) => void

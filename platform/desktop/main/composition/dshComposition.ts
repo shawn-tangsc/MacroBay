@@ -42,7 +42,7 @@ import { runDailySelfCheck } from '@platform/ai/agent/frameworks/dsh/dshSelfChec
 import { createDshEnsureRunning, type DshEnsureOutcome, type DshProcessState } from '@platform/ai/agent/frameworks/dsh/dshEnsureRunning'
 import type { DshInvocationPort } from '@platform/ai/agent/frameworks/dsh/dshInvocationPort'
 import { createDshEndpoint, createDshPort, createDshStarter, createLoopbackCookieSweepOnce, createSessionAuthCookieReader, registerDshAccess } from './dshPort'
-import { startIntelligenceMcpServer, stopIntelligenceMcpServer } from '../mcp/intelligenceMcpServer'
+import { startPlatformMcpServer, stopPlatformMcpServer } from '../mcp/platformMcpServer'
 import { resolveProductMcpTools } from '../mcp/productMcpTools'
 import { selectDshOrphans, type DshProcessSnapshot } from '@platform/ai/agent/frameworks/dsh/dshWorkspace'
 import { startDshHostAfterFirstFrame } from './dshStartupStart'
@@ -123,8 +123,8 @@ export function createDshComposition(input: {
   const mcp = createDshMcpToolsProvider({
     log: (event, fields) => getPlatformLog().log('info', event.startsWith('MI_') ? event : `dsh.${event}`, fields ?? {}),
     line: (line) => { getPlatformLog().log('warn', 'dsh.mcp', { line }) },
-    startServer: ({ tools, onEvent }) => startIntelligenceMcpServer({ tools, onEvent }),
-    stopServer: () => stopIntelligenceMcpServer()
+    startServer: ({ tools, onEvent }) => startPlatformMcpServer({ tools, onEvent }),
+    stopServer: () => stopPlatformMcpServer()
   })
 
   // 共用写法（构建期注入的那份）：预置智能体与「建角色」两处共用同一个来源，不在别处手抄。
