@@ -1,0 +1,50 @@
+/**
+ * 壳层殿的文案工具（B2b）：静态家具文案来自壳 `platformText.agentHall`；状态词按平台生命周期
+ * 状态取值，认不出的状态原样退回（**绝不把键名印给读者**）。
+ *
+ * 数据文案（记录标题、字段标签、产品结论的 labelKey）由 `HallOutlet` 传入的 `resolveText`
+ * 解析——壳不碰产品文案表。
+ */
+import type { AppLanguage } from '@platform/settings/schema/appSettings'
+import type { WorkLogStatus } from '@platform/agent-hall/contracts/workLog'
+
+import { agentHallText, type AgentHallText } from '../../i18n/agentHallText'
+
+export type HallCopy = AgentHallText
+
+export function hallCopyOf(language: AppLanguage): HallCopy {
+  return agentHallText[language] as HallCopy
+}
+
+type LeafPaths<T, Prefix extends string = ''> = {
+  [K in keyof T & string]: T[K] extends string ? `${Prefix}${K}` : LeafPaths<T[K], `${Prefix}${K}.`>
+}[keyof T & string]
+
+export type HallCopyKey = LeafPaths<HallCopy>
+
+/** 渲染 `.` 路径的静态文案键；缺键返回空串（不返回键名）。 */
+export function hallTextOf(copy: HallCopy, key: HallCopyKey): string {
+  const value = key.split('.').reduce<unknown>((node, part) => (typeof node === 'object' && node !== null ? (node as Record<string, unknown>)[part] : undefined), copy)
+  return typeof value === 'string' ? value : ''
+}
+
+/** 参数替换：`{name}` 由调用方给；缺参数就留着占位不接受（原样不炸）。 */
+export function fillHallParams(text: string, params?: Readonly<Record<string, string | number>>): string {
+  if (params === undefined) return text
+  return Object.entries(params).reduce((acc, [name, value]) => acc.split(`{${name}}`).join(String(value)), text)
+}
+
+/** 生命周期状态词；认不出的状态退回状态串本身（不印键名）。 */
+export function statusWordOf(copy: HallCopy, status: WorkLogStatus | string): string {
+  const table = copy.status as Readonly<Record<string, string>>
+  return table[status] ?? status
+}
+
+/** 状态 → StatusPill 色调闭集（与迁移前同一判据）。 */
+export function toneOf(status: WorkLogStatus | string): 'ok' | 'info' | 'muted' | 'warn' | 'bad' {
+  if (status === 'succeeded') return 'ok'
+  if (status === 'running' || status === 'queued') return 'info'
+  if (status === 'failed' || status === 'refused') return 'bad'
+  if (status === 'abandoned' || status === 'stopped') return 'warn'
+  return 'muted'
+}

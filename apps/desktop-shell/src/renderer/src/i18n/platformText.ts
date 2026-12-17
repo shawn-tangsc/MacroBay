@@ -10,6 +10,7 @@ import type { ChannelFailureCode } from '@platform/channels/ChannelManagementCon
 import type { ChannelManagementAuditCopyKey } from '@platform/channels/channelManagementAuditActions'
 import { notificationCopy } from '@platform/i18n/notificationCopy'
 import { CHIEF_NAME, CHIEF_NAME_EN } from '@platform/ai/agent/roles/platformRoleNames'
+import { agentHallText, type AgentHallText } from './agentHallText'
 
 export type PlatformText = {
   brand: {
@@ -23,6 +24,8 @@ export type PlatformText = {
     /** 内置首页（总览页）的菜单名。 */
     home: string
   }
+  /** 壳层殿（agent-hall）的静态家具文案；数据键由产品 resolveText 解析。 */
+  agentHall: AgentHallText
   /**
    * 内置首页（总览页）的壳层文案：只有「壳自己说的话」。
    * 页头标题、角色名与身份、座位、用量、工作记录、终端行都来自产品侧静态快照（数据），
@@ -1717,6 +1720,7 @@ export const platformText: Record<AppLanguage, PlatformText> = {
       settings: '设置',
       home: '生肖殿'
     },
+    agentHall: agentHallText['zh-CN'],
     home: {
       actions: {
         analyze: '立即分析',
@@ -3213,6 +3217,7 @@ export const platformText: Record<AppLanguage, PlatformText> = {
       settings: 'Settings',
       home: 'Zodiac Hall'
     },
+    agentHall: agentHallText['en-US'],
     home: {
       actions: {
         analyze: 'Analyze now',
