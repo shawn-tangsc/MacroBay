@@ -130,6 +130,51 @@ export function capabilityUiViolations(files: readonly ScannedFile[]): string[] 
   return offenders
 }
 
+/**
+ * G11（2026-12-18）：`capabilities/data-sources/` 不得反向 import 任何能力包。
+ * 允许的方向只有能力包 → `@capabilities/data-sources/index.ts`；
+ * 也不得在 data-sources 里持有日历 feed 之类的源项目录副本（同名表）。
+ */
+const DATA_SOURCES_ROOT = 'capabilities/data-sources'
+
+function importsWithMultiline(source: string, path: string): Array<{ line: number; specifier: string }> {
+  const found: Array<{ line: number; specifier: string }> = importSpecifiers(source)
+  // 多行 import/export 的 `from '...'` 单独兜底（行式正则看不到跨行声明）。
+  const re = /(?:^|\n)\s*(?:import|export)[\s\S]*?from\s*['"]([^'"]+)['"]/gu
+  for (const match of source.matchAll(re)) {
+    const specifier = match[1]!
+    const line = source.slice(0, (match.index ?? 0) + (match[0]?.length ?? 0)).split('\n').length
+    if (!found.some((entry) => entry.specifier === specifier && entry.line === line)) found.push({ line, specifier })
+  }
+  return found
+}
+
+export function dataSourceReverseImportViolations(files: readonly ScannedFile[]): string[] {
+  const offenders: string[] = []
+  for (const { path, source } of files) {
+    if (!isUnder(path, DATA_SOURCES_ROOT)) continue
+    for (const { line, specifier } of importsWithMultiline(source, path)) {
+      const target = resolveSpecifier(path, specifier)
+      const namesCapability = specifier.startsWith('@capabilities/') || specifier.startsWith('@capabilities')
+      const targetIsOtherCapability = target !== undefined && isUnder(target, CAPABILITY_ROOT) && !isUnder(target, DATA_SOURCES_ROOT)
+      const relativeEscapes = specifier.startsWith('.') && target !== undefined && !isUnder(target, DATA_SOURCES_ROOT)
+      if ((namesCapability && specifier !== '@capabilities/data-sources' && !resolveSpecifier(path, specifier)?.startsWith(`${DATA_SOURCES_ROOT}`))
+        || targetIsOtherCapability || relativeEscapes) {
+        offenders.push(`${path}:${line} imports ${specifier}（data-sources 不得反向 import 能力包，G11）`)
+      }
+    }
+  }
+  return offenders
+}
+
+/** G11 切分判据：日历 feed 表只在服务它的能力包里存在一份，data-sources 里出现同名表即红。 */
+export function dataSourceCalendarCopyViolations(files: readonly ScannedFile[]): string[] {
+  return files
+    .filter(({ path }) => isUnder(path, DATA_SOURCES_ROOT))
+    .filter(({ source }) => /(?:\b(?:export\s+)?(?:const|let|var|type|interface|function|class)\s+calendarFeedRegistry\b|from\s+['"][^'"]*calendarFeedRegistry['"])/u.test(source))
+    .map(({ path }) => `${path} 持有 calendarFeedRegistry（应归 event-watch，data-sources 不留副本）`)
+}
+
 /** G6：能力层不直连网络——出现 `fetch(` / `new WebSocket(` / `http.request(` 等**调用**即红。 */
 export function capabilityNetworkViolations(files: readonly ScannedFile[]): string[] {
   const offenders: string[] = []
@@ -268,6 +313,35 @@ describe('the boundary rules themselves go red', () => {
       'capabilities/calendar/http.ts:1 calls http(s).request(（能力层直连网络，应走 platformFetch / platformWebSocket）',
       'capabilities/calendar/client.ts:1 imports axios（能力层直连网络）'
     ])
+  })
+})
+
+describe('data-sources never reaches into another capability package (G11)', () => {
+  it('never lets data-sources import another capability package or hold a calendar feed copy', () => {
+    const dataSourceFiles = treeFiles([DATA_SOURCES_ROOT])
+    expect(dataSourceFiles.length).toBeGreaterThan(0)
+    const offenders = dataSourceReverseImportViolations(dataSourceFiles)
+    expect(offenders, offenders.join('\n')).toEqual([])
+    const copies = dataSourceCalendarCopyViolations(dataSourceFiles)
+    expect(copies, copies.join('\n')).toEqual([])
+  })
+
+  it('flags an alias or relative import into another capability and allows the public data-sources entry', () => {
+    const offenders = dataSourceReverseImportViolations([
+      { path: 'capabilities/data-sources/application/bad.ts', source: fromSpecifier('@capabilities/event-watch') },
+      { path: 'capabilities/data-sources/application/bad2.ts', source: fromSpecifier('../../event-watch/calendarFeedRegistry') },
+      { path: 'capabilities/data-sources/application/ok.ts', source: fromSpecifier('@capabilities/data-sources') },
+      { path: 'capabilities/data-sources/application/ok2.ts', source: fromSpecifier('./sourceCatalog') }
+    ])
+    expect(offenders).toEqual([
+      'capabilities/data-sources/application/bad.ts:1 imports @capabilities/event-watch（data-sources 不得反向 import 能力包，G11）',
+      'capabilities/data-sources/application/bad2.ts:1 imports ../../event-watch/calendarFeedRegistry（data-sources 不得反向 import 能力包，G11）'
+    ])
+    const copies = dataSourceCalendarCopyViolations([
+      { path: 'capabilities/data-sources/application/calendar.ts', source: 'export const calendarFeedRegistry = {}' },
+      { path: 'capabilities/data-sources/application/other.ts', source: 'export const x = 1' }
+    ])
+    expect(copies).toEqual(['capabilities/data-sources/application/calendar.ts 持有 calendarFeedRegistry（应归 event-watch，data-sources 不留副本）'])
   })
 })
 

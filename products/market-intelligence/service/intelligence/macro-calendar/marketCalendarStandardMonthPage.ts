@@ -7,7 +7,7 @@ import { marketCalendarPublicPolicy } from '../../../contracts/macro/marketCalen
 import { standardRowsToMarketEvents, type StandardEventContext } from './marketCalendarStandardEventAdapter'
 import { readStandardCalendarEventByKey, readStandardCalendarMonth, type StandardMonthRow }
   from './marketCalendarStandardMonthRead'
-import { calendarFeedRegistry } from '@capabilities/data-sources'
+import { calendarFeedRegistry } from './calendarFeedRegistry'
 import { optionsExpiryDaysForMonth, optionsExpiryEventsOf } from './macroCalendarMonthLevelProviders'
 import { feedLiveness, readProviderLastBatches, type CalendarFeedLiveness } from './marketCalendarFeedLiveness'
 

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { collectingCalendarFeedIds } from '@capabilities/data-sources'
+import { collectingCalendarFeedIds } from '../calendarFeedRegistry'
 import { createMarketCalendarEventRepository } from './marketCalendarEventRepository'
 import type { MarketCollectionContext } from './marketCalendarStorageValidation'
 import { createZeroXRouterCalendarCollectionService } from './zeroXRouterCalendarCollectionService'

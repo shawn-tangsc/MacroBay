@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { STATE_VIEW_ACTION_KEYS, StateView } from '@platform/ui/components/state'
 
 import { useProductTextKey } from '../../shared/i18n/productTextKey'
-import { calendarFeedRegistry } from '@capabilities/data-sources'
+import { calendarFeedRegistry } from '../../../service/intelligence/macro-calendar/calendarFeedRegistry'
 import { DASHBOARD_TAB_MODULES } from './dashboardSourceModules'
 import { SettingsInfo } from '../settingsInfo'
 import { catalogMarkerClass } from './sourceHealthTone'

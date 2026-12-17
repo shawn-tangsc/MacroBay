@@ -20,7 +20,6 @@ export * from './application/sourceDefinitionBuilders'
 export * from './application/zeroXRouterProvider'
 export * from './application/zeroXRouterSourcePolicy'
 export * from './contracts/factSources'
-export * from './macro-calendar/calendarFeedRegistry'
 export * from './macro-market/macroMarketSeries'
 export * from './schema/intelligenceLayer'
 export * from './schema/intelligenceSource'
@@ -135,3 +134,14 @@ export { validateIntelligenceCredential } from './application/intelligenceCreden
 export { createInMemoryProfileStorage, createProfileJsonStorage, createSourceProfileStore } from './application/sourceProfileStore'
 export { blocksProductionCollection, createDefaultSourceProfile, hasProductOwnedCollection, resolveAndValidateRuntimeConfig, resolveRuntimeConfig, resolveSafeDashboardSourceScheduleRule } from './application/sourceRuntimeConfig'
 export { probeZeroXRouterConnection } from './application/zeroXRouterConnectionProbe'
+
+export {
+  auditSourceRegistries,
+  reportSourceSiteUsage,
+  type CatalogView,
+  type ProviderSourceView,
+  type CalendarFeedView,
+  type RegistryAuditFinding,
+  type RegistryAuditInput,
+  type SourceSiteUsageReport
+} from './application/sourceRegistryConsistency'

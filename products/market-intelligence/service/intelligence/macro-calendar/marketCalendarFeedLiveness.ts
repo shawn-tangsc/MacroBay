@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import { calendarFeedRegistry } from '@capabilities/data-sources'
+import { calendarFeedRegistry } from './calendarFeedRegistry'
 
 /**
  * 「这条源还在出数吗」——只看**采集批次**，不看事件本身。

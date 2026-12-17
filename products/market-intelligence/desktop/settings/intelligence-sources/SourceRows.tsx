@@ -1,6 +1,6 @@
 import { StatusPill } from '@platform/ui/components/status-pill'
 
-import { calendarFeedRegistry } from '@capabilities/data-sources'
+import { calendarFeedRegistry } from '../../../service/intelligence/macro-calendar/calendarFeedRegistry'
 import { SettingsInfo } from '../settingsInfo'
 import { healthStateBadge } from './sourceHealthTone'
 import { staleReasonLines } from './staleReasonLines'
