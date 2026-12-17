@@ -148,7 +148,7 @@ describe('首页真实数据构建', () => {
       lines: [],
       copyTexts: [null, null, null]
     })
-    expect(screen.usage.title).toBe('今日用量 — 2.5k tok')
+    expect(screen.usage.title).toBe('今日用量 — 2.50k tok')
   })
 
   it('记录：文案解不出退状态词、不印键名；真实执行者；时刻/分组按读者时区；用量/对象/摘要按数据上屏', () => {
@@ -184,7 +184,7 @@ describe('首页真实数据构建', () => {
     expect(screen.tasks[1]!.badge).toBe('失败')
     expect(screen.tasks[1]!.actorName).toBe('小甲')
     expect(screen.tasks[1]!.tone).toBe('fail')
-    expect(screen.tasks[1]!.tokenLabel).toBe('1.0k tok')
+    expect(screen.tasks[1]!.tokenLabel).toBe('1.00k tok')
     expect(JSON.stringify(screen.tasks)).not.toContain('title.key')
     expect(JSON.stringify(screen.tasks)).not.toContain('chip.key')
   })

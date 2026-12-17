@@ -32,7 +32,7 @@ export const homeTasks: readonly HomeTask[] = Object.freeze([
     time: '02:26',
     badge: t('已完成', 'Done'),
     tone: 'token',
-    tokenLabel: t('397.4k tok', '397.4k tok'),
+    tokenLabel: t('397.40k tok', '397.40k tok'),
     title: t('Velocity 停运：Drift 火灾受害者仅收回已被证据确认的 1.04%', 'Velocity shutdown: Drift fire victims recover only the 1.04% proven'),
     note: t('事故停运后，可核验兑付比例极低，市场情绪与叙事风险上升。', 'Recovery is minimal and unverifiable beyond the proven share; narrative risk rises.')
   },
@@ -133,7 +133,7 @@ export const homeTasks: readonly HomeTask[] = Object.freeze([
     time: '00:29',
     badge: t('失败', 'Failed'),
     tone: 'fail',
-    tokenLabel: t('116.5k tok', '116.5k tok'),
+    tokenLabel: t('116.50k tok', '116.50k tok'),
     title: t('比特币算力连续133天低于去年同期水平 矿业收入覆盖成本一半', 'Hashrate stays below last year for 133 days; mining revenue covers half of cost')
   },
   {
@@ -167,7 +167,7 @@ export const homeTasks: readonly HomeTask[] = Object.freeze([
     time: '19:59',
     badge: t('已完成', 'Done'),
     tone: 'token',
-    tokenLabel: t('286.7k tok', '286.7k tok'),
+    tokenLabel: t('286.70k tok', '286.70k tok'),
     title: t('纳指急动（QQQ 代理）', 'Nasdaq move (QQQ proxy)')
   },
   {
@@ -179,7 +179,7 @@ export const homeTasks: readonly HomeTask[] = Object.freeze([
     time: '23:52',
     badge: t('已完成', 'Done'),
     tone: 'token',
-    tokenLabel: t('447.8k tok', '447.8k tok'),
+    tokenLabel: t('447.80k tok', '447.80k tok'),
     title: t('摘要 TVL 自停机公告发布后下跌 82%，仍有 874 万美元资产在链上', 'TVL falls 82% after shutdown notice; $8.74M stays on chain')
   }
 ])

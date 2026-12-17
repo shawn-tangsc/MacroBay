@@ -16,11 +16,11 @@ export function formatTokenCount(value: number): string {
   const units = ['k', 'M', 'B'] as const
   let unitIndex = 0
   let scaled = value / 1000
-  while (unitIndex < units.length - 1 && Number(scaled.toFixed(1)) >= 1000) {
+  while (unitIndex < units.length - 1 && Number(scaled.toFixed(2)) >= 1000) {
     scaled /= 1000
     unitIndex++
   }
-  return `${scaled.toFixed(1)}${units[unitIndex]}`
+  return `${scaled.toFixed(2)}${units[unitIndex]}`
 }
 
 export function tokenTotal(tokens: WorkLogTokens | undefined): number | undefined {

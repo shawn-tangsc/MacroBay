@@ -143,7 +143,7 @@ describe('新闻分析详情页 v2', () => {
       expect(labels).toContain(expected)
     }
     expect(view.textContent).toContain('164 条')
-    expect(view.textContent).toContain('233.5k tok')
+    expect(view.textContent).toContain('233.48k tok')
   })
 
   it('什么都缺：只留标题与来源，其余一块都不画', () => {
