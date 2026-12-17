@@ -32,7 +32,7 @@ export function materialNewsTitleOf(text: string): string | undefined {
 }
 
 /**
- * 这串是不是**推送卡名**（`🐵 申猴 · 重点舆情` 这种「<角色> · <栏目>」），不是新闻标题。
+ * 这串是不是**推送卡名**（`<角色> · <栏目>` 这种形式），不是新闻标题。
  * 判据只看形状：一个中点、两侧都短、没有句读——卡名不当标题（用户 2026-12-14）。
  */
 export function looksLikeCardName(title: string): boolean {

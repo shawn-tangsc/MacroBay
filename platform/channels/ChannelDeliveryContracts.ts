@@ -217,7 +217,7 @@ export function channelImageSourceId(recordId: string): string {
  * 「只发图片」是一次新的、可独立回退的投递，点第二次返回同一个终态、不重发。
  */
 /**
- * 日报海报（图 + 导读一条消息）的 `sourceId` 后缀（海报方案 §5）。
+ * 海报推送（图 + 导读一条消息）的 `sourceId` 后缀。
  * 与图片的 `:image` 是**不同产物形态**，所以另用一个后缀；同样不加通道维度（通道在唯一键第一列）。
  */
 export function channelPosterSourceId(recordId: string): string {
