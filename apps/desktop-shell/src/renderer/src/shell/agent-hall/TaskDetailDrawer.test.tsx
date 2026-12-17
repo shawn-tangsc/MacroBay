@@ -1,0 +1,136 @@
+// @vitest-environment happy-dom
+/**
+ * 壳层详情抽屉骨架（B2b-2b，§9.8 验收 2/3/4）：
+ *  - 只有头像、标题、状态药丸与关闭；内容槽默认画通用默认块（结论/对象/可见字段），不写占位字；
+ *  - 关闭按钮与 Esc 都回调；footer 不传不渲染、传了贴底；
+ *  - 业务注册（overrides）优先于通用默认；detail 为 null 什么都不渲染。
+ */
+import { act, createElement } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import type { WorkLogDetail } from '@platform/agent-hall/read/workLogShapes'
+import { registerHallDetailContent, resetHallDetailContentsForTest } from '@platform/agent-hall/desktop/detailRegistry'
+
+import { TaskDetailDrawer } from './TaskDetailDrawer'
+import { hallCopyOf } from './text'
+import { registerGenericDetailDefaults, setDetailDefaultsContext } from './detailDefaults'
+
+const T = '2026-12-12T08:00:00.000Z'
+const copy = hallCopyOf('zh-CN')
+const roster = [
+  { agentId: 'lead-a', capabilityId: 'cap-a', role: 'lead' as const, title: { 'zh-CN': '甲 · 场所A', 'en-US': 'A' }, order: 1 }
+]
+const declarations = [
+  {
+    actorKey: 'lead-a',
+    enabled: true,
+    payloadSchemaVersion: 1,
+    eventKinds: ['work' as const],
+    titleKeys: ['title.key'],
+    detailRef: [],
+    payload: { fields: [{ name: 'note', visible: true, labelKeys: ['lbl.note'] }] }
+  }
+]
+const resolveText = (key: string): string => {
+  if (key === 'title.key') return '甲 · 场所A · 研判'
+  if (key === 'lbl.note') return '备注'
+  return key
+}
+
+const detail: WorkLogDetail = {
+  workKey: 'run:1',
+  items: [
+    {
+      seq: 9, workKey: 'run:1', revision: 1, actorKey: 'lead-a', moduleId: null, eventKind: 'work',
+      status: 'succeeded', titleKey: 'title.key', titleParams: { object: '对象A' },
+      occurredAt: T, recordedAt: T, bodyState: 'ok', detailRef: {}, summary: '摘要A'
+    }
+  ],
+  bodyState: 'ok'
+}
+
+let root: Root | null = null
+let host: HTMLDivElement | null = null
+function mount(element: React.ReactElement): void {
+  host = document.createElement('div')
+  document.body.appendChild(host)
+  root = createRoot(host)
+  act(() => { root!.render(element) })
+}
+
+beforeEach(() => {
+  resetHallDetailContentsForTest()
+  setDetailDefaultsContext({ roster, declarations, language: 'zh-CN', copy, resolveText })
+  registerGenericDetailDefaults(['lead-a'])
+})
+
+afterEach(() => {
+  root?.unmount()
+  root = null
+  host?.remove()
+  host = null
+  document.body.innerHTML = ''
+  setDetailDefaultsContext(undefined)
+  resetHallDetailContentsForTest()
+})
+
+const baseProps = {
+  detail,
+  copy,
+  roster,
+  declarations,
+  language: 'zh-CN' as const,
+  resolveText,
+  onClose: () => undefined,
+  timeOf: () => '08:00',
+  leadOf: () => undefined
+}
+
+describe('壳层详情抽屉骨架', () => {
+  it('头像、标题与关闭都在；内容槽画默认块（结论/对象/字段），不写占位字', () => {
+    mount(createElement(TaskDetailDrawer, baseProps))
+    const dialog = document.body.querySelector('[role="dialog"]')
+    expect(dialog).not.toBeNull()
+    expect(dialog!.querySelector('.agent-task-detail__avatar')).not.toBeNull()
+    expect(dialog!.querySelector('.agent-task-detail__title')?.textContent).toContain('甲 · 场所A')
+    const slot = dialog!.querySelector('[data-detail-slot="content"]')
+    expect(slot).not.toBeNull()
+    expect(dialog!.querySelector('[data-detail-slot="footer"]')).toBeNull()
+    const text = slot!.textContent ?? ''
+    expect(text).not.toContain('暂无')
+    expect(text).not.toContain('请更新应用')
+    // 默认块只出「结论 / 对象 / 可见字段」；没 payload 就不画那格，不印键名。
+    expect(slot!.querySelector('.agent-hall__detail-conclusion')?.textContent).toBe('摘要A')
+    expect(slot!.querySelector('.agent-hall__detail-object')?.textContent).toContain('「对象A」')
+    expect(text).not.toContain('lbl.note')
+  })
+
+  it('关闭：点按钮与按 Esc 都回调', () => {
+    const onClose = vi.fn()
+    mount(createElement(TaskDetailDrawer, { ...baseProps, onClose }))
+    const close = document.body.querySelector('.agent-task-detail__head button') as HTMLButtonElement
+    expect(close.getAttribute('aria-label')).toBe('关闭')
+    close.click()
+    expect(onClose).toHaveBeenCalledTimes(1)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    expect(onClose).toHaveBeenCalledTimes(2)
+  })
+
+  it('footer 槽：传了就贴底；detail 为 null 什么都不渲染', () => {
+    mount(createElement(TaskDetailDrawer, { ...baseProps, footer: createElement('button', null, '发送') }))
+    expect(document.body.querySelector('[data-detail-slot="footer"]')?.textContent).toBe('发送')
+    act(() => root?.unmount())
+    root = null
+    mount(createElement(TaskDetailDrawer, { ...baseProps, detail: null }))
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull()
+  })
+
+  it('业务注册覆盖默认（overrides 优先）：槽里换成业务内容', () => {
+    registerHallDetailContent('lead-a', () => createElement('div', { 'data-probe': 'business' }, '业务详情'))
+    mount(createElement(TaskDetailDrawer, baseProps))
+    expect(document.body.querySelector('[data-probe="business"]')).not.toBeNull()
+    expect(document.body.querySelector('.agent-hall__detail-default')).toBeNull()
+  })
+})

@@ -1,0 +1,81 @@
+/* 子鼠「市场状态」详情块（B2b-2b：从旧殿 CSS 拆回产品；壳只留通用殿 / 默认详情样式）。
+   类名前缀沿用业务块自己的 `zodiac-hall__`，不改业务 DOM。 */
+.zodiac-hall__fields {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.zodiac-hall__fields dt {
+  font-size: var(--font-meta);
+  color: var(--text-secondary);
+}
+
+.zodiac-hall__fields dd {
+  margin: 0;
+  font-size: var(--font-body);
+}
+
+/* 殿详情「子鼠 · 市场状态」（用户 2026-12-12 点头的原型）：
+   结论行是**正文档**不是标题档（它是一行读数）；正文四段之间空一行；其余沿用殿的 dl 字段表。 */
+.zodiac-hall__detail-market-state { display: flex; flex-direction: column; gap: 12px; }
+.zodiac-hall__detail-verdict { margin: 0; font-size: var(--font-body); font-weight: 500; color: var(--text); }
+.zodiac-hall__detail-market-state .zodiac-hall__analysis { gap: 16px; }
+.zodiac-hall__detail-market-state .zodiac-hall__analysis > p { white-space: pre-line; }
+.zodiac-hall__analysis { display: flex; flex-direction: column; gap: 8px; }
+.zodiac-hall__analysis > h4 { margin: 0; font-size: var(--font-meta); font-weight: 500; color: var(--text-secondary); }
+.zodiac-hall__analysis > p { margin: 0; font-size: var(--font-body); line-height: 1.75; color: var(--text); white-space: pre-line; }
+
+/* 方向牌（用户 2026-12-15 定）：词本身走平台 StatusPill，这里只剩排布与强度小字。 */
+.zodiac-hall__dir { display: flex; align-items: center; gap: 8px; margin: 0; }
+.zodiac-hall__dir-strength { font-size: var(--font-meta); color: var(--muted); }
+
+/* 这次的读数（原型「这次的读数」）：腿 / 值 / 时点三栏，缺口单独一句。 */
+.zodiac-hall__reads { display: flex; flex-direction: column; gap: 6px; }
+.zodiac-hall__reads-label { margin: 0; font-size: var(--font-body); font-weight: 600; color: var(--text); }
+.zodiac-hall__reads-list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.zodiac-hall__reads-list > li {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) auto;
+  gap: 8px;
+  font-size: var(--font-meta);
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.zodiac-hall__reads-leg { color: var(--muted); white-space: nowrap; }
+.zodiac-hall__reads-when { color: var(--muted); white-space: nowrap; }
+.zodiac-hall__reads-gap { margin: 0; font-size: var(--font-meta); color: var(--caution); }
+
+/* 显式判读状态（记录层字段，不靠方向猜）：只在「判不出」时多这一行，与方向牌同一行距。 */
+.zodiac-hall__judged { margin: 0; font-size: var(--font-meta); color: var(--muted); }
+
+/* 八步（原型「它是怎么想到的」）：每步一行，点开看那一步的结论原文。 */
+.zodiac-hall__ms-trace { display: flex; flex-direction: column; }
+.zodiac-hall__ms-steps { display: flex; flex-direction: column; gap: 2px; padding-bottom: 12px; }
+.zodiac-hall__ms-step { border: 1px solid transparent; border-radius: 6px; }
+.zodiac-hall__ms-step[open] { border-color: var(--border); background: var(--surface-soft); }
+.zodiac-hall__ms-step > summary {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
+  padding: 6px 8px;
+  border-radius: 6px;
+  list-style: none;
+  cursor: pointer;
+  font-size: var(--font-body);
+  color: var(--text);
+}
+.zodiac-hall__ms-step > summary::-webkit-details-marker { display: none; }
+.zodiac-hall__ms-step > summary:hover { background: var(--surface-soft); }
+.zodiac-hall__ms-step > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.zodiac-hall__ms-step-n { font-size: var(--font-meta); color: var(--muted); font-variant-numeric: tabular-nums; }
+.zodiac-hall__ms-step-body {
+  margin: 0;
+  padding: 2px 8px 10px;
+  font-size: var(--font-meta);
+  line-height: 1.62;
+  color: var(--muted);
+  white-space: pre-line;
+}

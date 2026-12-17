@@ -7,7 +7,8 @@ import { StatusPill, type StatusPillTone } from '@platform/ui/components/status-
 import type { MarketStateLeg } from '../../../../service/intelligence/store/marketStateDetailFacts'
 import { MARKET_STATE_STEP_IDS, type MarketStateStepId } from '../../../../service/intelligence/store/marketStateStepNames'
 import type { WorkLogDetail } from '../../../../service/intelligence/store/workLogStore'
-import { levelText, percentInText, percentShort, percentSigned } from './zodiacHallPercent'
+import { levelText, percentInText, percentShort, percentSigned } from './marketStateDetailPercent'
+import './zodiacHallDetailMarketState.css'
 
 /**
  * 殿详情「子鼠 · 市场状态」那一单（2026-12-12 原型，2026-12-15 升级为盘中详情页）。

@@ -5,7 +5,7 @@ import { CollapsibleGroup } from '@platform/ui/components/collapsible-group'
 import { NewsAnalysisScoringBlock } from './NewsAnalysisScoringBlock'
 
 import type { WorkLogTokens } from '../../../../../service/intelligence/store/workLogReader'
-import { formatTokenCount } from '../zodiacHallUsage'
+import { formatTokenCount } from '../tokenCount'
 import './newsAnalysisDetail.css'
 
 const KEY = 'pages.intelligence.portal.dashboard.workLog.hall'

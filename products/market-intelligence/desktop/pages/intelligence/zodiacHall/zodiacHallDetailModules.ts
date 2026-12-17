@@ -1,10 +1,9 @@
 /**
- * 各业务线自己往殿详情注册的入口（2026-12-13）。
+ * 各业务线自己往殿详情注册的入口（2026-12-13；B2b-2b 起通用默认已进壳）。
  *
- * 殿只认识 12 个 actorKey 的默认实现（`zodiacHallDetailDefaults.tsx`）；
- * 某一类记录要有自己的内容页，由那条业务线在这里挂一行注册——殿那份文件里不出现业务记录类型。
- *
- * 顺序：本文件必须在 `zodiacHallDetailDefaults` **之后**被 import（`ZodiacHall.tsx` 里就挨着写），
- * 注册表是后写覆盖先写。
+ * 产品页面模块（`AnalysisHallNode`）import 本文件，把产品自己的业务详情内容挂进平台的
+ * overrides 表：子鼠市场状态 / 申猴新闻分析（`zodiacHallDetailDefaults`）与发稿线
+ * （`postRunDetail/registerSnakeHallDetail`）。壳不 import 产品、也不替产品加载业务注册。
  */
+import './zodiacHallDetailDefaults'
 import './postRunDetail/registerSnakeHallDetail'

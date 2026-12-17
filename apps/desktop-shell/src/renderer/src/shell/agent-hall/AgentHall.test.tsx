@@ -178,9 +178,9 @@ describe('壳层殿渲染', () => {
     const drawer = document.querySelector('.agent-task-detail')
     expect(drawer).not.toBeNull()
     const body = document.querySelector('.agent-task-detail__body')?.textContent ?? ''
-    // resolveText 对 lbl.note 返回键名 → 默认渲染跳过那一格、不印键名；meta 行照常
+    // resolveText 对 lbl.note 返回键名 → 默认渲染跳过那一格、不印键名；默认块照常画结论/对象
     expect(body).not.toContain('lbl.note')
-    expect(body).toContain('甲 · 场所A')
+    expect(body).toContain('「对象」')
 
     // 业务注册覆盖默认：关掉再开（同 kind 下次解析时业务渲染胜出）
     await act(async () => {
