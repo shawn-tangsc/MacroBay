@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
+import { appendNextVersion } from '../askbot/workLogAppendNext'
 
 import { workLogPolicy, type WorkLogAiActionStatus, type ZodiacActorKey } from '../../../contracts/workLog'
 import type { WorkLogStore } from './workLogStore'
@@ -239,7 +240,7 @@ export function writeWebBackfillRow(
     .get(workKey, input.occurredAt) !== undefined
   if (seen) return false
   try {
-    deps.workLog.appendWorkLog({
+    appendNextVersion(deps.workLog, {
       workKey,
       revision: deps.nextRevision(workKey),
       actorKey,
@@ -260,7 +261,7 @@ export function writeWebBackfillRow(
       status: input.state === 'done' ? 'succeeded' : 'failed',
       titleKey,
       triggerRuleId: null
-    })
+    }, { throwOnFailure: true })
     return true
   } catch (error) {
     // 与 W4/W5 同一条：取证已经成功，日志写不进去只是日志的事。

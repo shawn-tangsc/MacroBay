@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
+import { appendNextVersion } from '../askbot/workLogAppendNext'
 
 import { workLogPolicy, type WorkLogAiActionStatus } from '../../../contracts/workLog'
 import type { WorkLogStore } from './workLogStore'
@@ -59,7 +60,7 @@ export function createEvidenceTaskRecorder(
     const revision = Number(latest?.revision ?? 0) + 1
     const summary = summaryOf(input)
     try {
-      deps.workLog.appendWorkLog({
+      appendNextVersion(deps.workLog, {
         workKey,
         revision,
         actorKey: 'zodiac-ox',
@@ -84,7 +85,7 @@ export function createEvidenceTaskRecorder(
         status: input.status,
         titleKey,
         triggerRuleId: null
-      })
+      }, { throwOnFailure: true })
       return true
     } catch (error) {
       // 与 W7/W8 同一条：取证已经入队/落库，日志写不进去只是日志的事。

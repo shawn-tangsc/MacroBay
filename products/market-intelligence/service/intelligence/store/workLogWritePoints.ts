@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
+import { appendNextVersion } from '../askbot/workLogAppendNext'
 
 import {
   workLogPolicy,
@@ -244,14 +245,14 @@ export function createWorkLogWritePoints(input: Readonly<{
       ...(input.titleParams === undefined ? {} : { titleParams: input.titleParams }),
       ...(input.payload === undefined ? {} : { payload: input.payload })
     }
-    workLog.appendWorkLog({
+    appendNextVersion(workLog, {
       ...base,
       revision: nextRevision(input.workKey),
       eventKind: 'ai-action',
       status: input.status,
       titleKey,
       triggerRuleId: null
-    })
+    }, { throwOnFailure: true })
     return true
   }
 
@@ -283,7 +284,7 @@ export function createWorkLogWritePoints(input: Readonly<{
     )
     const object = input.object ?? ruleContent?.object ?? (typeof base.titleParams?.object === 'string' ? base.titleParams.object : undefined)
     const summary = input.summary ?? ruleContent?.summary ?? workLogSummaryOf({ eventKind: 'rule-trigger', status: input.status, triggerKey: input.triggerRuleId })
-    workLog.appendWorkLog({
+    appendNextVersion(workLog, {
       ...base,
       revision: nextRevision(input.workKey),
       eventKind: 'rule-trigger',
@@ -293,7 +294,7 @@ export function createWorkLogWritePoints(input: Readonly<{
       ...(object === undefined ? {} : { titleParams: { object } }),
       // 规则触发那一行的摘要按「规则命中」写；调用方给了就用它的。**算不出就不写这个字段。**
       ...(summary === undefined ? {} : { payload: { summary } })
-    })
+    }, { throwOnFailure: true })
     return true
   }
 

@@ -14,6 +14,7 @@
  */
 import type { WorkLogAiActionStatus } from '../../../contracts/workLog'
 import type { WorkLogStore } from '../store/workLogStore'
+import { appendNextVersion } from '../askbot/workLogAppendNext'
 
 export type PublishRecordLike = Readonly<{
   requestKey: string
@@ -56,7 +57,7 @@ export function writeBackPublishedPost(
   if (previousPost?.body === post.body && previousDelivery?.state === delivery.state) return false
   const at = new Date(record.at).toISOString()
   try {
-    workLog.appendWorkLog({
+    appendNextVersion(workLog, {
       workKey,
       revision: latest.revision + 1,
       actorKey: latest.actorKey,
@@ -74,7 +75,7 @@ export function writeBackPublishedPost(
         delivery,
         publishedAt: at
       }
-    })
+    }, { throwOnFailure: true })
     return true
   } catch {
     return false

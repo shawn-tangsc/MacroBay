@@ -23,7 +23,11 @@ export function nextRevisionOf(workLog: Pick<VersionedStorePort, 'detail'>, work
 export function appendNextVersion(
   workLog: AppendLike,
   entry: WorkLogEntryInput,
-  options: Readonly<{ fallbackRevision?: number; log?: (event: string, fields?: Readonly<Record<string, unknown>>) => void }> = {}
+  options: Readonly<{
+    fallbackRevision?: number
+    log?: (event: string, fields?: Readonly<Record<string, unknown>>) => void
+    throwOnFailure?: boolean
+  }> = {}
 ): number | undefined {
   return appendVersioned(workLog, entry, () => entry.payload, options)
 }

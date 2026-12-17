@@ -2,6 +2,7 @@ import { agentRoles } from '../../../contracts/agentRoles'
 import { zodiacActorKeys, type WorkLogActorDeclaration, type ZodiacActorKey } from '../../../contracts/workLog'
 import { workLogActorOf } from '../../../contracts/workLogActors'
 import type { WorkLogStore } from '../store/workLogStore'
+import { appendNextVersion } from '../askbot/workLogAppendNext'
 
 /**
  * `ask_bot` 的**产品侧**记录写入（§13.3）：巳蛇发帖台在自己的调用栈里直接写 `agent_hall_work_log`，
@@ -55,7 +56,10 @@ export type AskBotRecord = Readonly<{
 
 export type AskBotRecordOutcome = 'written' | 'duplicate' | 'unmapped' | 'disabled'
 
-export function writeAskBotWorkLog(workLog: Pick<WorkLogStore, 'appendWorkLog'>, entry: AskBotRecord): AskBotRecordOutcome {
+export function writeAskBotWorkLog(
+  workLog: Pick<WorkLogStore, 'appendWorkLog'> & Partial<Pick<WorkLogStore, 'detail'>>,
+  entry: AskBotRecord
+): AskBotRecordOutcome {
   const actorKey = actorKeyOfBotName(entry.botName)
   if (actorKey === undefined) {
     console.warn('askbot-record-actor-unmapped', { botName: entry.botName, requestKey: entry.requestKey })
@@ -72,8 +76,16 @@ export function writeAskBotWorkLog(workLog: Pick<WorkLogStore, 'appendWorkLog'>,
     return 'unmapped'
   }
   const at = new Date(entry.at).toISOString()
+  // 同一 requestKey 是 DSH 重放/重试的正常形状：先看这条链有没有行，有就是「已经记过」。
+  // （不能靠 UNIQUE 报错来判——版本算法会重读重试，重试成功后就成了新的一版。）
   try {
-    workLog.appendWorkLog({
+    const existing = workLog.detail?.(`askbot:${entry.requestKey}`)
+    if (existing !== undefined && existing.items.length > 0) return 'duplicate'
+  } catch {
+    /* 读不到就照常尝试写，让写入口的拒绝门说话 */
+  }
+  try {
+    appendNextVersion(workLog, {
       workKey: `askbot:${entry.requestKey}`,
       revision: entry.revision ?? 1,
       actorKey,
@@ -101,7 +113,7 @@ export function writeAskBotWorkLog(workLog: Pick<WorkLogStore, 'appendWorkLog'>,
         ...(entry.deliveryAt === undefined ? {} : { deliveryAt: entry.deliveryAt }),
         ...(entry.step === undefined ? {} : { step: entry.step })
       }
-    })
+    }, { throwOnFailure: true })
   } catch (error) {
     // 同一 requestKey 是 DSH 重放/重试的正常形状：唯一键撞上就是「已经记过」。
     if (String(error).includes('UNIQUE constraint failed')) return 'duplicate'

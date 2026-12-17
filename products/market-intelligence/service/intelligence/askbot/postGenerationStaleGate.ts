@@ -5,6 +5,7 @@
  * 调用方据此**不建群、不跑后续棒次、不推稿**。判据不在这里重写——这里只做「查一次、记一笔」。
  */
 import { freshnessOf } from '@platform/ai/agent/capabilities/postGeneration'
+import { appendNextVersion } from '../askbot/workLogAppendNext'
 
 import type { WorkLogStore } from '../store/workLogStore'
 import type { PostGenerationMaterial } from './postGenerationMaterial'
@@ -30,7 +31,7 @@ export function refuseStaleOf(input: StaleRefuseInput): string | undefined {
   const detail = `事件已过时效（${verdict.eventTime} 距今 ${String(verdict.days)} 天）`
   const at = new Date(nowMs).toISOString()
   const object = input.material.title.trim() === '' ? '未指定对象' : input.material.title
-  input.workLog.appendWorkLog({
+  appendNextVersion(input.workLog, {
     workKey: `postgen:时效驳回@${at}`,
     revision: 1,
     status: 'refused',
@@ -41,7 +42,7 @@ export function refuseStaleOf(input: StaleRefuseInput): string | undefined {
     titleKey: input.titleKey,
     titleParams: { object: object },
     payload: { kind: 'post-generation', detail: `第 ① 步驳回：不写（${detail}）` }
-  } as never)
+  } as never, { throwOnFailure: true })
   input.log?.('info', 'post-generation-stale-before-group', { eventTime: verdict.eventTime, days: verdict.days })
   return `第 ① 步驳回：不写（${detail}）`
 }
