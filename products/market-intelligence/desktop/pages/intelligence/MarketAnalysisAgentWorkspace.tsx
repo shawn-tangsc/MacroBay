@@ -145,7 +145,7 @@ export function MarketAnalysisAgentWorkspace({ text, language = 'zh-CN', onOpenS
       return [
         `${text.newsSentiment.title}: ${selectedNews.title}`,
         `${text.newsSentiment.drawer.filters.source}: ${detail.sourceName} · ${detail.publishedAt}`,
-        `${text.newsSentiment.labels[detail.polarity] ?? detail.polarity} · ${detail.strength}/5 · ${detail.confidence}%`,
+        `${text.newsSentiment.labels[detail.polarity] ?? detail.polarity}${typeof detail.strength === 'number' ? ` · 强度 ${detail.strength}/5` : ''}${typeof detail.confidence === 'number' ? ` · ${detail.confidence}%` : ''}`,
         body.slice(0, 3_000)
       ].join('\n')
     }

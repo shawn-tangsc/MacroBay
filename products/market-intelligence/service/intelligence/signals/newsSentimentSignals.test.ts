@@ -99,6 +99,13 @@ describe('createNewsSentimentSignalQuery', () => {
     warn.mockRestore()
   })
 
+  it('omits the retired strength from the summary instead of printing 强度 undefined/5', async () => {
+    const entries = await query([record({ strength: undefined })]).query({ asOf })
+    expect(entries).toHaveLength(1)
+    expect(entries[0]!.signal.subjectSummary).toBe('中性')
+    expect(entries[0]!.signal.subjectSummary).not.toContain('undefined')
+  })
+
   it('lets a dead read throw, so it cannot look like a quiet market', async () => {
     const failing = createNewsSentimentSignalQuery({
       readRecent: () => { throw new Error('news-sentiment-unavailable') },

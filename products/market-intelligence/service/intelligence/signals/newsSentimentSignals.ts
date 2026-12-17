@@ -111,7 +111,8 @@ function labelOf(record: NewsSentimentRecord): string | undefined {
 function summaryOf(record: NewsSentimentRecord): string | undefined {
   const polarity = record.polarity === 'bullish' ? '偏多' : record.polarity === 'bearish' ? '偏空' : record.polarity === 'mixed' ? '混合' : '中性'
   const label = labelOf(record)
-  const head = `${polarity} · 强度 ${record.strength}/5`
+  const strength = typeof record.strength === 'number' ? ` · 强度 ${record.strength}/5` : ''
+  const head = `${polarity}${strength}`
   return label === undefined ? head : `${head} · ${label.slice(0, 60)}`
 }
 
