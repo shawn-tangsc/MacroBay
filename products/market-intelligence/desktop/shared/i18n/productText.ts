@@ -299,6 +299,8 @@ mi: miText['zh-CN'],
           analysisTimeline: {
             retryAnalysis: '重试分析', attemptFailed: '上次分析未发布',
             postGeneration: '生成帖子', postGenerationRunning: '生成中',
+            /* 主进程桥没连上时按钮的可访问名：说清「为什么点不了」，不留死按钮（2026-12-18 用户真机）。 */
+            postGenerationNotWired: '生成帖子（未接线：主进程桥没连上）',
             failureReasons: { 'analysis-trigger-ledger-unreadable': '这次没读到触发记录（我们这边读取失败），分析没有继续。请重试。', 'analysis-invalid-output-schema': '这一版没通过校验，具体是哪一处已记在详情里；可以点「重新分析」再跑一次。', 'analysis-invalid-json': '模型返回的不是合法 JSON（可能被截断），本次未发布，请重试。', 'analysis-missing-evidence': '这一版的输出和本次冻结的证据对不上（引用了证据里没有的编号，或正文写法不合规），所以没有发布。可以点「重新分析」再跑一次。', failureAuthor: '{who} 这一版：', failureAuthorUnknown: '这次没记录是谁写的：', 'analysis-provider-not-ready': '分析暂时不可用，这次分析没有开始，请稍后再试。', 'analysis-provider-error': '模型服务返回错误，这次分析没有完成，请稍后重试。', 'analysis-timeout': '模型调用超时，请重试。', 'analysis-empty-answer': '模型这次没有给出回答，请重试。', 'analysis-event-stale': '这条新闻讲的事已经过去很久（超过时效），没有解读、也没有推送。', 'analysis-news-score-below-threshold': '申猴给这条新闻的权重评分不够，后面没有继续解读，也没有推送。', 'analysis-cancelled': '分析被中断（应用关闭或任务取消），请重试。' },
             /**
              * 「立即分析」的链路下拉（用户 2026-12-07 09:5x）：点立即分析先选跑哪一档。
@@ -2815,6 +2817,8 @@ mi: miText['en-US'],
           analysisTimeline: {
             retryAnalysis: 'Retry analysis', attemptFailed: 'Last analysis was not published',
             postGeneration: 'Generate post', postGenerationRunning: 'Generating',
+            /* Accessible name when the host bridge is missing: say why it cannot be clicked. */
+            postGenerationNotWired: 'Generate post (not wired: the main-process bridge is not connected)',
             failureReasons: { 'analysis-trigger-ledger-unreadable': 'The trigger record could not be read (a read failure on our side), so this analysis did not run. Try again.', 'analysis-invalid-output-schema': 'This version failed validation. The details panel names the part that failed; run it again with “Analyze again”.', 'analysis-invalid-json': 'The model reply was not valid JSON (it may have been cut off), so it was not published. Retry.', 'analysis-missing-evidence': 'The analysis output did not match the frozen evidence, so it was not published. The run\'s conversation shows which reference did not match.', 'analysis-provider-not-ready': 'Analysis is temporarily unavailable, so this analysis did not start. Try again shortly.', 'analysis-provider-error': 'The model service returned an error, so this analysis did not finish. Try again shortly.', 'analysis-timeout': 'Model invocation timed out. Retry.', 'analysis-empty-answer': 'The model returned no answer this time. Retry.', 'analysis-event-stale': 'The event this story reports happened too long ago to interpret, so it was not published or pushed.', 'analysis-news-score-below-threshold': 'The analyst scored this story too low to continue, so it was not published or pushed.', failureAuthor: '{who} · this edition: ', failureAuthorUnknown: 'No author was recorded for this run: ', 'analysis-cancelled': 'The analysis was interrupted (app closed or task cancelled). Retry.' },
             /** The "Analyze now" chain picker (user, 2026-12-07): five chains that can run with nothing bound. */
             /** Request refusals in the failure view (user, 2026-12-07): a different badge from run failures. */
