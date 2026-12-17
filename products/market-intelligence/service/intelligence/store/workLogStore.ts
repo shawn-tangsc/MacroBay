@@ -24,6 +24,9 @@ import {
   type ZodiacActorKey
 } from '../../../contracts/workLog'
 import { chiefWorkLogActor, workLogActors } from '../../../contracts/workLogActors'
+import { configureWorkRecordRuntime } from '@platform/agent-hall/runtime/records'
+import { recordWork as platformRecordWork } from '@platform/agent-hall/store/workLogStore'
+import { hasTerminalWorkRecordRow, withWorkRecordTransaction } from '@platform/agent-hall/store/workLogHelpers'
 import { marketIntelligenceAgentRoster } from '../agent-hall/agentRoster'
 import { newsAnalysisDetailOf } from './newsAnalysisDetail'
 import { createWorkLogReader } from './workLogReader'
@@ -170,6 +173,21 @@ export function createWorkLogStore(database: DatabaseSync, options: WorkLogStore
   // 构造即建表：装配与用例都不该先 append 一次才让表存在（旧库重开只再确认一次表）。
   createWorkLogSchema(database)
   const actorPolicy = agentHallActorPolicy()
+  /**
+   * 装配期把「留痕机械层」接到这份库上（§9.6）：版本、冲突重试、事务、幂等都由平台那份实现，
+   * 产品侧只提供存储面。未配置时机械层会直接报错——不静默丢行。
+   */
+  const storeRef: { detail?: (workKey: string) => WorkLogDetail } = {}
+  configureWorkRecordRuntime({
+    latestOf: (workKey) => storeRef.detail?.(workKey).items.at(-1),
+    append: (input) => platformRecordWork(database, actorPolicy, input),
+    hasRowAt: (workKey, occurredAt) =>
+      database
+        .prepare(`select 1 as present from ${workLogPolicy.table} where work_key = ? and occurred_at = ? limit 1`)
+        .get(workKey, occurredAt) !== undefined,
+    hasTerminalRow: (workKey) => hasTerminalWorkRecordRow(database, workKey),
+    transaction: (run) => withWorkRecordTransaction(database, run)
+  })
 
   /**
    * 叫醒读方。**叫醒失败不许把已经提交的写入变成失败**：事件会丢、会成为多一次空拉取，
@@ -300,6 +318,8 @@ export function createWorkLogStore(database: DatabaseSync, options: WorkLogStore
     isDeepReviewTransferred: (runId: string) => detailReaders.isDeepReviewTransferred?.(runId) === true,
     ...(options.readerTimeZoneOf === undefined ? {} : { readerTimeZoneOf: options.readerTimeZoneOf })
   })
+  // 机械层的「最新一版」读的就是这个读口（同一份折叠逻辑，不另算）。
+  storeRef.detail = (workKey) => detailWithNewsAnalysis(workKey)
   /**
    * 申猴新闻分析那一页（用户 2026-12-12）：投影只认「这一次运行」的指针，判定读口由装配根注入。
    * 不接读口＝不知道，字段缺席；读失败也只缺这一块，详情其余照出（不抛）。

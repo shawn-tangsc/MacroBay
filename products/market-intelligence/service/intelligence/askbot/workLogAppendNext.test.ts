@@ -62,7 +62,7 @@ describe('appendNextVersion：版本号以库为准，撞了重读重试', () =>
       log: (event: string) => { collisions.push(event) }
     })
     expect(written).toBe(4)
-    expect(collisions).toContain('work-log-revision-collided')
+    expect(collisions).toContain('agent-hall.record-revision-collided')
     const rows = db.prepare(`select revision from ${workLogPolicy.table} order by seq`).all() as Array<{ revision: number }>
     expect(rows.map((row) => row.revision)).toEqual([1, 2, 3, 4])
   })

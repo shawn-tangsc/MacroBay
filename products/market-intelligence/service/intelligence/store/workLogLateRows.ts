@@ -57,9 +57,8 @@ export function withWorkLogActivity<T>(
 }
 
 /** 这条链在殿上有没有任何一行（跨库补记的幂等判据）。 */
-export function hasWorkLogRow(database: DatabaseSync, workKey: string): boolean {
-  return database.prepare(`select 1 as present from ${workLogPolicy.table} where work_key=? limit 1`).get(workKey) !== undefined
-}
+/** 「这条链有没有行」已搬通用层（`hasWorkRecordRow`）：签名不变，实现只有一份。 */
+export { hasWorkRecordRow as hasWorkLogRow } from '@platform/agent-hall/store/workLogHelpers'
 
 /**
  * 盘口成功行的内容：取到正文前两段就写 `payload.summary`；取不到就**不写这个字段**，

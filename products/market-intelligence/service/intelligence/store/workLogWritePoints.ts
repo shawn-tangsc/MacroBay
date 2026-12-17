@@ -486,15 +486,5 @@ export function createWorkLogWritePoints(input: Readonly<{
  * 写点自己不带事务、也不许各写一套 begin/commit：这根连接已经在事务里就直接用，
  * 不在就自己开一笔——**状态更新与日志行同生共死**。
  */
-export function withWorkLogTransaction<T>(database: DatabaseSync, run: () => T): T {
-  if (database.isTransaction) return run()
-  database.exec('begin immediate')
-  try {
-    const result = run()
-    database.exec('commit')
-    return result
-  } catch (error) {
-    try { database.exec('rollback') } catch { /* 保留原始失败 */ }
-    throw error
-  }
-}
+/** 事务包装已搬通用层（`withWorkRecordTransaction`）：签名不变，实现只有一份。 */
+export { withWorkRecordTransaction as withWorkLogTransaction } from '@platform/agent-hall/store/workLogHelpers'
