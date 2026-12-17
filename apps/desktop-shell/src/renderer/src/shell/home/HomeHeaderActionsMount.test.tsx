@@ -6,6 +6,7 @@
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ConfigProvider, theme as antdTheme } from 'antd'
 
 const state = vi.hoisted(() => ({
   entries: [] as ReadonlyArray<{
@@ -23,7 +24,7 @@ vi.mock('@products/generated/shellRegistry', () => ({
   }
 }))
 
-import { HomeHeaderActionsMount } from './HomeHeaderActionsMount'
+import { HOME_HEADER_ANTD_THEME, HomeHeaderActionsMount } from './HomeHeaderActionsMount'
 import { HomePage } from './HomePage'
 import type { ResolvedHomeScreen } from './homeScreenText'
 
@@ -132,5 +133,39 @@ describe('HomeHeaderActionsMount', () => {
     await renderHome()
     expect(container?.querySelectorAll('button.mbh-btn')).toHaveLength(0)
     expect(warn).toHaveBeenCalledWith('[home] header action export missing', expect.objectContaining({ id: 'sample.header' }))
+  })
+
+  it('外层应用是浅色主题时：页头动作仍吃深色岛主题 + 岛主色（不随浅色主题变深字）', async () => {
+    const Tokens = () => {
+      const { token } = antdTheme.useToken()
+      return createElement('span', {
+        className: 'mbh-token-probe',
+        'data-primary': token.colorPrimary,
+        'data-bg': token.colorBgContainer
+      }, token.colorPrimary)
+    }
+    state.entries = [{
+      id: 'sample.header',
+      productId: 'sample',
+      order: 1,
+      exportName: 'HomeHeaderActions',
+      load: async () => ({ HomeHeaderActions: Tokens })
+    }]
+    await act(async () => {
+      root?.render(createElement(ConfigProvider, { theme: { algorithm: antdTheme.defaultAlgorithm } },
+        createElement(HomePage, {
+          language: 'zh-CN',
+          screen: SNAPSHOT,
+          headerActions: createElement(HomeHeaderActionsMount)
+        })
+      ))
+    })
+    await flush()
+    const probe = container?.querySelector('.mbh-token-probe')
+    expect(HOME_HEADER_ANTD_THEME.algorithm).toBe(antdTheme.darkAlgorithm)
+    expect(HOME_HEADER_ANTD_THEME.token.colorPrimary).toBe('#3dfff0')
+    // 外层显式浅色时仍不能落到 antd 默认蓝/白底（深色岛 token 由内层 ConfigProvider 覆盖）。
+    expect(probe?.getAttribute('data-primary')).not.toBe('#1677ff')
+    expect(probe?.getAttribute('data-bg')).not.toBe('#ffffff')
   })
 })

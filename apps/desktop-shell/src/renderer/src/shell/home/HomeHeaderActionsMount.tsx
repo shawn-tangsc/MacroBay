@@ -6,9 +6,16 @@
  */
 import type { GeneratedProductHomeHeaderActionEntry } from '@platform/product-registry/types'
 import { productHomeHeaderActions } from '@products/generated/shellRegistry'
+import { ConfigProvider, theme as antdTheme } from 'antd'
 import { createElement, Fragment, useEffect, useState, type ComponentType } from 'react'
 
 type LoadedAction = Readonly<{ id: string; component: ComponentType }>
+
+/** 首页是固定深色岛：页头动作无论应用当前主题是深是浅，都按岛的底色与主色渲染。 */
+export const HOME_HEADER_ANTD_THEME = Object.freeze({
+  algorithm: antdTheme.darkAlgorithm,
+  token: Object.freeze({ colorPrimary: '#3dfff0' })
+})
 
 function componentOf(module: unknown, exportName: string | undefined): ComponentType | undefined {
   if (module === null || (typeof module !== 'object' && typeof module !== 'function')) return undefined
@@ -71,10 +78,10 @@ export function HomeHeaderActionsMount(): React.ReactElement {
 
   if (actions.length === 0) return <></>
   return (
-    <>
+    <ConfigProvider theme={HOME_HEADER_ANTD_THEME}>
       {actions.map((action) => (
         <Fragment key={action.id}>{createElement(action.component)}</Fragment>
       ))}
-    </>
+    </ConfigProvider>
   )
 }
