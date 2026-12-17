@@ -116,6 +116,26 @@ export function buildGeneratedProductRegistry(products: readonly DiscoveredProdu
     )
   }
 
+  // 首页页头动作（§9.12）：至多一个产品声明；两个产品各交一套就是「谁赢」的随机结果。
+  const homeHeaderActionDeclarations = products.flatMap((product) => {
+    const declared = normalizeShellContributions(product.manifest).homeHeaderActions
+    return declared === undefined ? [] : [{ productId: product.productId }]
+  })
+  if (homeHeaderActionDeclarations.length > 1) {
+    throw new ProductRegistryValidationError(
+      `home header actions declared by more than one product: ${homeHeaderActionDeclarations.map((entry) => entry.productId).join(', ')}`
+    )
+  }
+  const homeHeaderActions = products.flatMap((product) =>
+    (normalizeShellContributions(product.manifest).homeHeaderActions ?? []).map((contribution) => ({
+      id: toGlobalContributionId(product.productId, contribution.id),
+      productId: product.productId,
+      order: contribution.order,
+      modulePath: contribution.module,
+      ...(contribution.export === undefined ? {} : { exportName: contribution.export })
+    }))
+  )
+
   const windowEntries = products.flatMap((product) => {
     const shellContributions = normalizeShellContributions(product.manifest)
     return (shellContributions.windowEntries ?? []).map((contribution) => ({
@@ -153,6 +173,7 @@ export function buildGeneratedProductRegistry(products: readonly DiscoveredProdu
   return {
     productIds: products.map((product) => product.productId),
     homeContent: homeContentDeclarations[0] ?? null,
+    homeHeaderActions,
     approvalFieldLabels,
     menuEntries,
     windowEntries,

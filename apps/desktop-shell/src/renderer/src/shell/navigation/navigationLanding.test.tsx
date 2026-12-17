@@ -26,6 +26,7 @@ vi.mock('@products/generated/shellRegistry', () => ({
   productHomeContent: null,
   // 首页真实模式等启动模块求值；空表立刻完成。
   productRendererBootModules: [],
+  productHomeHeaderActions: [],
   productSettingsEntries: [{
     id: 'sample-product.source-settings',
     productId: 'sample-product',

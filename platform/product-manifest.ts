@@ -107,6 +107,20 @@ export interface ProductRendererBootModuleContribution {
   module: string
 }
 
+/**
+ * 首页页头动作组件（架构师 2026-12-18 §9.12）：产品交一颗自己接线的页头动作组件。
+ *
+ * `id` 产品内唯一（生成物加 productId 前缀）；`module` 是产品内相对入口（生成期校验存在），
+ * `export` 缺省用默认导出（生成期校验该导出真实存在）；`order` 决定同一声明里的顺序。
+ * 壳只给位置，不给组件任何业务 props。
+ */
+export interface ProductHomeHeaderActionContribution {
+  id: string
+  module: string
+  export?: string
+  order: number
+}
+
 export interface ProductShellContributions {
   menuPages: readonly ProductMenuPageContribution[]
   /**
@@ -121,6 +135,8 @@ export interface ProductShellContributions {
   windowEntries?: readonly ProductWindowEntryContribution[]
   /** 见 `ProductRendererBootModuleContribution`：壳启动时求值，不阻塞首帧、失败只记日志。 */
   rendererBootModules?: readonly ProductRendererBootModuleContribution[]
+  /** 见 `ProductHomeHeaderActionContribution`：首页页头动作，至多一个产品声明。 */
+  homeHeaderActions?: readonly ProductHomeHeaderActionContribution[]
   settingsSections: readonly ProductSettingsSectionContribution[]
   panels?: readonly ProductWorkspacePanelContribution[]
   /** 声明「本产品有设置抽屉，它有哪些屏」；未声明 = 壳层不出任何指向它的入口。 */

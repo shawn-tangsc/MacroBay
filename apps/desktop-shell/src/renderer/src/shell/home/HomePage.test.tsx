@@ -96,8 +96,10 @@ describe('HomePage', () => {
     expect(en).not.toContain(platformText['zh-CN'].home.status.active)
   })
 
-  it('两个动作照图保留但语义不可用（disabled，没有假点击）', async () => {
-    await render('zh-CN')
+  it('示例模式两个动作照图保留但语义不可用（disabled，没有假点击）', async () => {
+    await act(async () => {
+      root?.render(createElement(HomePage, { language: 'zh-CN', screen: SNAPSHOT, example: true }))
+    })
     const buttons = [...(container?.querySelectorAll<HTMLButtonElement>('button.mbh-btn') ?? [])]
     expect(buttons).toHaveLength(2)
     for (const button of buttons) {
@@ -107,6 +109,23 @@ describe('HomePage', () => {
       platformText['zh-CN'].home.actions.analyze,
       platformText['zh-CN'].home.actions.generate
     ])
+  })
+
+  it('真实模式没有产品声明时不画页头按钮（不画永久灰按钮）', async () => {
+    await render('zh-CN')
+    expect(container?.querySelectorAll('button.mbh-btn')).toHaveLength(0)
+  })
+
+  it('真实模式把页头槽位原样交给产品组件（壳不给业务 props，也不包额外按钮）', async () => {
+    await act(async () => {
+      root?.render(createElement(HomePage, {
+        language: 'zh-CN',
+        screen: SNAPSHOT,
+        headerActions: createElement('button', { type: 'button', className: 'mbh-stub-action' }, '产品动作')
+      }))
+    })
+    expect(container?.querySelectorAll('button.mbh-btn')).toHaveLength(0)
+    expect(container?.querySelector('.mbh-stub-action')?.textContent).toBe('产品动作')
   })
 
   it('头部只剩 ACTIVE 一枚药丸（用户 2026-12-17 要求去掉「演示动画 · 非线上实时」）', async () => {

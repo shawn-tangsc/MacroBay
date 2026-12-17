@@ -17,7 +17,8 @@ vi.mock('@products/generated/shellRegistry', () => ({
   get productHomeContent() {
     return registry.value
   },
-  productRendererBootModules: []
+  productRendererBootModules: [],
+  productHomeHeaderActions: []
 }))
 
 import { HomeContentMount } from './homeContentMount'

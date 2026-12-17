@@ -9,7 +9,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@products/generated/shellRegistry', () => ({
   productHomeContent: null,
-  productRendererBootModules: []
+  productRendererBootModules: [],
+  productHomeHeaderActions: []
 }))
 
 import type { AgentHallProjection } from '@platform/agent-hall/contracts/projection'

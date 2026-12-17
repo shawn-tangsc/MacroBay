@@ -1,5 +1,6 @@
-import { existsSync, lstatSync, realpathSync, statSync } from 'node:fs'
+import { existsSync, lstatSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { isAbsolute, relative, resolve } from 'node:path'
+import ts from 'typescript'
 
 import type {
   ProductManifest,
@@ -114,7 +115,45 @@ export function resolveContributionModulePath(productDir: string, modulePath: st
     throw new ProductRegistryValidationError(`Module path does not exist: ${modulePath}`)
   }
 
-  return absoluteBase
+  return match
+}
+
+/** 静态读源码里的导出名（生成期校验用）：直接导出、具名 re-export、export default 都认。 */
+function exportedNamesOf(filePath: string): ReadonlySet<string> {
+  const source = readFileSync(filePath, 'utf8')
+  const sourceFile = ts.createSourceFile(filePath, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+  const names = new Set<string>()
+  for (const statement of sourceFile.statements) {
+    const modifiers = ts.canHaveModifiers(statement) ? ts.getModifiers(statement) : undefined
+    const exported = modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword) === true
+    if (ts.isExportDeclaration(statement)) {
+      if (statement.exportClause !== undefined && ts.isNamedExports(statement.exportClause)) {
+        for (const element of statement.exportClause.elements) names.add(element.name.text)
+      }
+      continue
+    }
+    if (ts.isExportAssignment(statement)) {
+      names.add('default')
+      continue
+    }
+    if (!exported) continue
+    if (modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.DefaultKeyword) === true) names.add('default')
+    if (ts.isVariableStatement(statement)) {
+      for (const declaration of statement.declarationList.declarations) {
+        if (ts.isIdentifier(declaration.name)) names.add(declaration.name.text)
+      }
+    } else if (
+      (ts.isFunctionDeclaration(statement)
+        || ts.isClassDeclaration(statement)
+        || ts.isInterfaceDeclaration(statement)
+        || ts.isTypeAliasDeclaration(statement)
+        || ts.isEnumDeclaration(statement))
+      && statement.name !== undefined
+    ) {
+      names.add(statement.name.text)
+    }
+  }
+  return names
 }
 
 function collectUniqueLocalIds(contributions: readonly { id: string }[], label: string): void {
@@ -293,6 +332,28 @@ export function validateDiscoveredProductManifest(
       throw new ProductRegistryValidationError('Renderer boot module must declare a module path')
     }
     resolveContributionModulePath(productDir, contribution.module)
+  }
+
+  // 首页页头动作（§9.12）：id 不重复、module 文件存在、export 在文件里真实存在；
+  // 跨产品「至多一个产品声明」在生成期汇总时判，单个产品看不到别人。
+  collectUniqueLocalIds(shellContributions.homeHeaderActions ?? [], 'home header action')
+  for (const contribution of shellContributions.homeHeaderActions ?? []) {
+    if (typeof contribution.id !== 'string' || contribution.id.trim() === '') {
+      throw new ProductRegistryValidationError('Home header action id must be a non-empty string')
+    }
+    if (typeof contribution.order !== 'number' || !Number.isFinite(contribution.order)) {
+      throw new ProductRegistryValidationError(`Home header action "${contribution.id}" order must be a finite number`)
+    }
+    const moduleFile = resolveContributionModulePath(productDir, contribution.module)
+    const exportName = contribution.export ?? 'default'
+    if (typeof exportName !== 'string' || exportName.trim() === '') {
+      throw new ProductRegistryValidationError(`Home header action "${contribution.id}" export must be a non-empty string`)
+    }
+    if (!exportedNamesOf(moduleFile).has(exportName)) {
+      throw new ProductRegistryValidationError(
+        `Home header action export "${exportName}" not found in ${contribution.module}`
+      )
+    }
   }
 
 }

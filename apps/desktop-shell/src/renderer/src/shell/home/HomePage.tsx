@@ -33,6 +33,8 @@ export type HomePageProps = Readonly<{
   onOpenTask?: (workKey: string) => void
   /** 当前打开详情的 workKey（选中态）。 */
   selectedTaskId?: string | null
+  /** 真实模式页头动作槽（由容器挂产品组件；壳不认识业务，也不给组件传 props）。 */
+  headerActions?: React.ReactNode
 }>
 
 function HomeRoleCard({ role, statusLabel }: Readonly<{ role: ResolvedHomeRole; statusLabel: string }>): React.ReactElement {
@@ -111,7 +113,8 @@ export function HomePage({
   hasMoreTasks,
   loadingEarlier,
   onOpenTask,
-  selectedTaskId
+  selectedTaskId,
+  headerActions
 }: HomePageProps): React.ReactElement {
   const copy = platformText[language].home
   // 角色与岗位只列各能力的岗位（member）；固定角色（中枢/对外频道）只在舞台里出现，不在这一栏占卡。
@@ -211,13 +214,17 @@ export function HomePage({
           </div>
           <div className="mbh-actions">
             <div className={example ? 'mbh-pill is-demo' : 'mbh-pill is-live'}>{example ? copy.pills.demo : copy.pills.live}</div>
-            {/* 照图保留；静态版没有动作，语义上不可用（读屏读「不可用」），不做假点击。 */}
-            <button type="button" className="mbh-btn" disabled>
-              {copy.actions.analyze}
-            </button>
-            <button type="button" className="mbh-btn" disabled>
-              {copy.actions.generate}
-            </button>
+            {example ? (
+              <>
+                {/* 示例模式按设计稿保留两颗不可点按钮（真实数据动作与示例数据不混在一屏）。 */}
+                <button type="button" className="mbh-btn" disabled>
+                  {copy.actions.analyze}
+                </button>
+                <button type="button" className="mbh-btn" disabled>
+                  {copy.actions.generate}
+                </button>
+              </>
+            ) : headerActions}
           </div>
         </header>
 

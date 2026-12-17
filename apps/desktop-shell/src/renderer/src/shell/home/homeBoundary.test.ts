@@ -32,10 +32,10 @@ const FORBIDDEN_WORDS = [
 const FORBIDDEN_RUNTIME = ['window.platform', 'ipcRenderer', 'fetch(', 'XMLHttpRequest', 'localStorage', 'sessionStorage']
 
 /**
- * 唯一允许读生成物的文件：内容容器。它的职责就是「把产品静态快照取回来交给页面」，
+ * 唯一允许读生成物的文件：内容容器与页头动作挂载点。它们的职责就是「把产品贡献取回来」，
  * 而读取通道只能是生成注册表（`@products/generated/*`）这一道接缝。
  */
-const GENERATED_REGISTRY_IMPORTER = 'homeContentMount.tsx'
+const GENERATED_REGISTRY_IMPORTERS = new Set(['homeContentMount.tsx', 'HomeHeaderActionsMount.tsx'])
 
 /** 这些文件是测试自己：断言里的词是「被判的东西」，不是用法点。 */
 function isTestFile(name: string): boolean {
@@ -74,7 +74,7 @@ describe('首页壳层边界', () => {
         const specifier = match[1] ?? ''
         if (!specifier.includes('products/') && !specifier.startsWith('@products')) continue
         const entry = `${rel(file.full)} → ${specifier}`
-        if (basename(file.full) === GENERATED_REGISTRY_IMPORTER && specifier === '@products/generated/shellRegistry') {
+        if (GENERATED_REGISTRY_IMPORTERS.has(basename(file.full)) && specifier === '@products/generated/shellRegistry') {
           allowed.push(entry)
           continue
         }
@@ -82,8 +82,10 @@ describe('首页壳层边界', () => {
       }
     }
     expect(offenders).toEqual([])
-    // 允许的那一处必须真的存在：否则这条豁免会变成「谁都不许 import」的假绿。
-    expect(allowed).toEqual([`${rel(join(HOME_DIR, GENERATED_REGISTRY_IMPORTER))} → @products/generated/shellRegistry`])
+    // 允许的两处必须真的存在且恰是这两处：否则这条豁免会变成假绿或悄悄多一个读取点。
+    expect(allowed.sort()).toEqual([...GENERATED_REGISTRY_IMPORTERS]
+      .map((name) => `${rel(join(HOME_DIR, name))} → @products/generated/shellRegistry`)
+      .sort())
   })
 
   it('头像不从 docs/ 取（不许运行期依赖文档目录）', () => {

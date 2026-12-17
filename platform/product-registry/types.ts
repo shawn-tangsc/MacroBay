@@ -94,6 +94,22 @@ interface PreparedProductHomeContentEntry extends Omit<GeneratedProductHomeConte
   modulePath: string
 }
 
+/**
+ * 首页页头动作（§9.12）：每个贡献一项，壳按 order 渲染；`load()` 返回该模块，
+ * 壳按 `exportName`（缺省 default）取组件。没有产品声明时是空数组。
+ */
+export interface GeneratedProductHomeHeaderActionEntry {
+  id: string
+  productId: string
+  order: number
+  load: () => Promise<unknown>
+  exportName?: string
+}
+
+interface PreparedProductHomeHeaderActionEntry extends Omit<GeneratedProductHomeHeaderActionEntry, 'load'> {
+  modulePath: string
+}
+
 interface PreparedProductMenuEntry extends Omit<GeneratedProductMenuEntry, 'load'> {
   modulePath: string
 }
@@ -106,6 +122,8 @@ export interface GeneratedProductRegistry {
   productIds: readonly string[]
   /** 首页静态内容：至多一个产品声明；没有就是 `null`。 */
   homeContent: PreparedProductHomeContentEntry | null
+  /** 首页页头动作：至多一个产品声明；没有就是空数组。 */
+  homeHeaderActions: readonly PreparedProductHomeHeaderActionEntry[]
   menuEntries: readonly PreparedProductMenuEntry[]
   settingsEntries: readonly PreparedProductSettingsEntry[]
   panelEntries: readonly PreparedProductPanelEntry[]

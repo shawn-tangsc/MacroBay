@@ -25,6 +25,7 @@ import { hallCopyOf } from '../agent-hall/text'
 import { registerGenericDetailDefaults, setDetailDefaultsContext } from '../agent-hall/detailDefaults'
 import { loadRendererBootModules } from '../bootModules'
 import { HomePage } from './HomePage'
+import { HomeHeaderActionsMount } from './HomeHeaderActionsMount'
 import { useHomeCopyResolver } from './homeCopyResolver'
 import { buildHomeLiveScreen, homeCopyRequestsOf } from './homeLiveScreen'
 
@@ -281,6 +282,7 @@ export function HomeLiveMount(props: Readonly<{
         loadingEarlier={loadingOlder}
         onOpenTask={openTask}
         selectedTaskId={detail?.workKey ?? openKey}
+        headerActions={<HomeHeaderActionsMount />}
       />
       <ShellLanguageProvider language={language}>
         <TaskDetailDrawer
