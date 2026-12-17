@@ -21,7 +21,7 @@ import { conclusionReadableNames } from './analysisConclusionVocabulary'
 import { conclusionSummaryText, conclusionWithoutDirection, readConclusionDirection } from './analysisConclusionBlocks'
 import { analysisConclusionDirectionPolicy, localizedDirectionTerm } from './analysisConclusionDirectionPolicy'
 import { oneOffTriggerReasons } from './analysisTriggerStatusPresentation'
-import { analysisRunInFlight } from './analysisRunInFlight'
+import { useAnalysisRunInFlight } from './analysisRunInFlight'
 import { ANALYSIS_STATUS_KEY, ANALYSIS_STATUS_TONE } from './analysisStatusPresentation'
 import { analysisPosterBadgeForRun, analysisPosterBadgeNameOf } from './analysisPosterBadges'
 import { mergeFailedBriefings, mergeHallEntries } from './hallBriefingMerge'
@@ -155,8 +155,9 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
   // 「正在解析」**不能只看本窗口发起的请求**：自动跑起来、或别处触发的运行，`requestState` 是 `idle`，
   // 按钮就会亮着、点下去被服务端单飞拦——读者体感是「能点但没用」。所以禁用读**时间轴条目**里有没有
   // `running`，和那一行用同一个派生值（一处事实一处定义，两处一分叉就又会「能点但没反应」）。
-  // 派生只有一处（`analysisRunInFlight`）：主抽屉标题行那颗「立即分析」也读它。
-  const analysisInFlight = analysisRunInFlight({ state, requestState })
+  // 派生只有一处（`analysisRunInFlight`）：主抽屉标题行那颗「立即分析」也读它；首页页头那颗也是
+  // （§9.12：跨页面同源，谁起的运行两边都禁）。
+  const analysisInFlight = useAnalysisRunInFlight({ requestState, entries: state.entries })
   const formatTime = useShellTimeFormat()
   const timeZone = useShellTimeZone()
   const resolveProductText = useProductTextKey()

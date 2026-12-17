@@ -19,6 +19,9 @@ export type AnalysisRequestStatusNoteText = Readonly<{
   analysisServiceNotReady: string
   analysisProviderNotReady: string
   analysisInsufficientEvidence: string
+  /** 独立页头（首页）专用：那里没有列表的空态块，也没有错误横幅。 */
+  initialAnalysisUnavailable: string
+  analysisRefreshFailed: string
   analysisPublished: string
   analysisStillRunning: string
   /** 冻结排上了但还没结束：这是「在跑」，不是失败。 */
@@ -35,8 +38,15 @@ export function AnalysisRequestStatusNote(input: Readonly<{
   /** 列表里有条目、但这一次刷新没读出来：此时屏幕上的是上一次的读数。 */
   listStale: boolean
   text: AnalysisRequestStatusNoteText
+  /**
+   * 独立页头（首页，§9.12）：这一行是唯一一块能说话的地方——没有空态块、没有错误横幅。
+   *
+   * 缺省（时间轴）保持原来的分工：`not-ready` 只在有记录时说，`unavailable` 由空态块说，
+   * `failed` 由横幅说；这里不许替它们重复一遍（一屏只许一处提示）。
+   */
+  standalone?: boolean
 }>): React.ReactElement | null {
-  const { listStale, requestState, hasEntries, text } = input
+  const { listStale, requestState, hasEntries, text, standalone = false } = input
   const para = (role: 'status' | 'alert', sentence: string): React.ReactElement =>
     <p role={role} className="mi-analysis-timeline__state">{sentence}</p>
   switch (requestState) {
@@ -49,7 +59,7 @@ export function AnalysisRequestStatusNote(input: Readonly<{
       // 周档一周一份：这次点击没有排新的运行，也不该说成没跑成。
       return para('status', text.analysisWeeklyAlreadyRan)
     case 'not-ready':
-      return hasEntries ? para('status', text.analysisServiceNotReady) : null
+      return hasEntries || standalone ? para('status', text.analysisServiceNotReady) : null
     case 'provider-not-ready':
       return para('status', text.analysisProviderNotReady)
     case 'insufficient-evidence':
@@ -60,6 +70,12 @@ export function AnalysisRequestStatusNote(input: Readonly<{
       return para('status', text.analysisPreparing)
     case 'internal-failure':
       return para('alert', text.analysisInternalFailure)
+    case 'unavailable':
+      // 时间轴：这一档由空态块里那颗「生成首次分析」的按钮负责说，这里不重复。
+      return standalone ? para('status', text.initialAnalysisUnavailable) : null
+    case 'failed':
+      // 时间轴：失败由错误横幅说（它带原因与关闭），这里不重复；首页没有横幅，由这一行说。
+      return standalone ? para('status', text.analysisRefreshFailed) : null
     default:
       // 没有别的句子要说时才轮到这一行：横幅与上面那些状态句都更具体，两条叠在一起，
       // 读者要读两遍才知道自己到底在不在等（用户 2026-12-01：一屏只许一处提示）。

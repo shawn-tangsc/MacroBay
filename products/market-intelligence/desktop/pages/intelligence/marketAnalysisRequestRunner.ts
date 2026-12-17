@@ -42,8 +42,13 @@ export type AnalysisRequestRunner = Readonly<{
 /**
  * 一个拒绝原因 → 界面状态。分开列，不做（原因 ∪ 状态）的隐式映射：
  * 「服务还没起来」与「还没有可用的模型」对读者是两件事，句子不一样。
+ *
+ * 导出是因为**首页页头**（§9.12，没有时间轴上下文）也要用同一张表：两处各写一份「原因 → 状态」，
+ * 下一次加一档拒绝就会一半新一半旧，读者在两个入口看到不同的句子。
  */
-function stateForRefusal(reason: 'not-eligible' | 'not-ready' | 'provider-not-ready' | 'insufficient-evidence' | 'internal-failure' | 'failed' | 'already-available' | 'weekly-already-ran'): AnalysisRequestState {
+export type AnalysisRequestRefusalReason = 'not-eligible' | 'not-ready' | 'provider-not-ready' | 'insufficient-evidence' | 'internal-failure' | 'failed' | 'already-available' | 'weekly-already-ran'
+
+export function analysisRequestStateForRefusal(reason: AnalysisRequestRefusalReason): AnalysisRequestState {
   if (reason === 'not-eligible') return 'unavailable'
   if (reason === 'not-ready') return 'not-ready'
   if (reason === 'provider-not-ready') return 'provider-not-ready'
@@ -54,6 +59,10 @@ function stateForRefusal(reason: 'not-eligible' | 'not-ready' | 'provider-not-re
   // 内部校验没过：不许落成「请稍后重试」——那句话让读者反复点一个不会好的按钮。
   if (reason === 'internal-failure') return 'internal-failure'
   return 'failed'
+}
+
+function stateForRefusal(reason: AnalysisRequestRefusalReason): AnalysisRequestState {
+  return analysisRequestStateForRefusal(reason)
 }
 
 export function createAnalysisRequestRunner(deps: Readonly<{

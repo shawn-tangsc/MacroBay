@@ -4,7 +4,7 @@ import { Settings2 } from 'lucide-react'
 import { IconButton } from '@platform/ui/components/icon-button'
 
 import { useProductTextKey } from '../../shared/i18n/productTextKey'
-import { analysisRunInFlight } from './analysisRunInFlight'
+import { useAnalysisRunInFlight } from './analysisRunInFlight'
 import { HallPostGenerationButton } from './HallPostGenerationButton'
 import { AnalysisRunTargetButton, type AnalysisRunTargetText } from './AnalysisRunTargetButton'
 import type { UseMarketAnalysisTimelineResult } from './useMarketAnalysisTimeline'
@@ -26,7 +26,7 @@ export function AnalysisDrawerHeaderActions({ timeline, text, onOpenFailures, on
   onOpenFailures: () => void
   onOpenSettings: () => void
 }>): React.ReactElement {
-  const inFlight = analysisRunInFlight(timeline)
+  const inFlight = useAnalysisRunInFlight({ requestState: timeline.requestState, entries: timeline.state.entries })
   const resolveProductKey = useProductTextKey()
   return <>
     <AnalysisRunTargetButton

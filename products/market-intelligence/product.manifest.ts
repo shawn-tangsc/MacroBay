@@ -61,6 +61,11 @@ export const marketIntelligenceProductManifest = {
     /* 首页静态内容（用户 2026-12-17）：壳层首页只按这份纯常量快照渲染，不接 IPC/存储/请求。
        头像用设计稿的 320×320 透明 PNG（产品自己的 assets/home/），不动全局 Bot 头像映射。 */
     homeContent: { module: './desktop/home/homeContent' },
+    /* 首页真实模式的页头动作（§9.12，用户 2026-12-18 真机）：立即分析 + 生成帖子。
+       壳只给位置、不给业务 props；组件自己接产品 IPC，运行态与看板同一个派生。 */
+    homeHeaderActions: [
+      { id: 'home-actions', module: './desktop/home/homeHeaderActions', export: 'HomeHeaderActions', order: 10 }
+    ],
     /* 渲染层启动模块（§11.1.2 ⑧）：首页是壳内置页，冷启动不会加载产品页；
        头像 URL 注册必须在首帧前由壳统一求值，否则首次启动首页 14 席全是色环。 */
     rendererBootModules: [
