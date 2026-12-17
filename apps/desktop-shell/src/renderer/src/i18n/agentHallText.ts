@@ -138,3 +138,26 @@ export const agentHallText = {
 type CopyShape<T> = { [K in keyof T]: T[K] extends string ? string : CopyShape<T[K]> }
 
 export type AgentHallText = CopyShape<(typeof agentHallText)['zh-CN']>
+
+/**
+ * 被 `StatusPill` / `IconButton` 当**字面键**用的那些键（组件只收键 + 解析器）。
+ * 取值直接引用文案表（不另抄句子）；这份对象让源码扫描守卫能按属性路径看到 `agentHall.*` 键已声明。
+ */
+export const agentHallTextKeyDeclarations = {
+  agentHall: {
+    close: agentHallText['zh-CN'].close,
+    disabled: agentHallText['zh-CN'].disabled,
+    monitorStalled: agentHallText['zh-CN'].monitorStalled,
+    status: {
+      queued: agentHallText['zh-CN'].status.queued,
+      skipped: agentHallText['zh-CN'].status.skipped,
+      recorded: agentHallText['zh-CN'].status.recorded,
+      running: agentHallText['zh-CN'].status.running,
+      succeeded: agentHallText['zh-CN'].status.succeeded,
+      failed: agentHallText['zh-CN'].status.failed,
+      refused: agentHallText['zh-CN'].status.refused,
+      abandoned: agentHallText['zh-CN'].status.abandoned,
+      stopped: agentHallText['zh-CN'].status.stopped
+    }
+  }
+} as const
