@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { WorkspaceRegistrationError, type WorkspacePanelRegistration } from '../contracts'
 import { createPanelRegistry } from './panelRegistry'
-import { demoPanelAllowlist, demoPanelRegistrations } from '../demo/panelFixtures'
+import { panelFixtureAllowlist, panelFixtureRegistrations } from './panelFixtures'
 
 function registration(): WorkspacePanelRegistration {
   return {
@@ -20,8 +20,8 @@ function registry() {
 
 describe('workspace panel registry', () => {
   it('constructs a sealed all-mode demo registry without any product contribution', () => {
-    const store = createPanelRegistry(demoPanelAllowlist)
-    demoPanelRegistrations.forEach((panel) => store.register(panel))
+    const store = createPanelRegistry(panelFixtureAllowlist)
+    panelFixtureRegistrations.forEach((panel) => store.register(panel))
     store.seal()
     expect(store.list()).toHaveLength(1)
     expect(store.get('platform.inspector')?.supportedModes).toEqual(['embedded', 'docked-right', 'docked-bottom', 'detached'])

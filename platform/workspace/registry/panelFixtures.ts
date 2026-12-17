@@ -1,12 +1,12 @@
 import type { WorkspacePanelRegistration } from '../contracts'
 import { WorkspaceRegistrationPolicy } from '../policies'
 
-export const demoPanelRegistrations: readonly WorkspacePanelRegistration[] = [{
+export const panelFixtureRegistrations: readonly WorkspacePanelRegistration[] = [{
   panelId: 'platform.inspector',
   title: { 'zh-CN': '检查器', 'en-US': 'Inspector' },
   icon: 'file-text',
   module: 'platform.inspector',
-  pageIds: ['platform.workspace-demo'],
+  pageIds: ['platform.workspace-fixture'],
   supportedModes: WorkspaceRegistrationPolicy.modes,
   defaultMode: 'embedded',
   allowMultipleInstances: false,
@@ -15,4 +15,4 @@ export const demoPanelRegistrations: readonly WorkspacePanelRegistration[] = [{
   binding: { persistence: 'none', maxKeyBytes: WorkspaceRegistrationPolicy.maxBindingKeyBytes },
   lifecycleEvents: WorkspaceRegistrationPolicy.lifecycleEvents
 }]
-export const demoPanelAllowlist = { pageIds: ['platform.workspace-demo'], moduleIds: ['platform.inspector'] }
+export const panelFixtureAllowlist = { pageIds: ['platform.workspace-fixture'], moduleIds: ['platform.inspector'] }
