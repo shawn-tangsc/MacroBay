@@ -29,6 +29,10 @@ export type HomePageProps = Readonly<{
   onLoadEarlier?: () => void
   hasMoreTasks?: boolean
   loadingEarlier?: boolean
+  /** 整行可点打开详情抽屉（真实模式传入；示例模式不传 = 不可点，不假点击）。 */
+  onOpenTask?: (workKey: string) => void
+  /** 当前打开详情的 workKey（选中态）。 */
+  selectedTaskId?: string | null
 }>
 
 function HomeRoleCard({ role, statusLabel }: Readonly<{ role: ResolvedHomeRole; statusLabel: string }>): React.ReactElement {
@@ -51,28 +55,49 @@ function HomeRoleCard({ role, statusLabel }: Readonly<{ role: ResolvedHomeRole; 
 
 function HomeTaskItem({
   task,
-  avatarUrl
-}: Readonly<{ task: ResolvedHomeTask; avatarUrl: string | undefined }>): React.ReactElement {
+  avatarUrl,
+  onOpen,
+  selected,
+  openLabel
+}: Readonly<{
+  task: ResolvedHomeTask
+  avatarUrl: string | undefined
+  onOpen?: () => void
+  selected?: boolean
+  openLabel?: string
+}>): React.ReactElement {
   const failed = task.tone === 'fail'
-  return (
-    <div className="mbh-task">
+  const body = (
+    <>
       {avatarUrl === undefined ? null : <img className="mbh-tav" src={avatarUrl} alt="" draggable={false} />}
-      <div className="mbh-tbody">
-        <div className="mbh-who">
+      <span className="mbh-tbody">
+        <span className="mbh-who">
           <span className="mbh-whoname">{task.actorName}</span>
           <span className="mbh-time">{task.time}</span>
-        </div>
-        <div className="mbh-jobrow">
+        </span>
+        <span className="mbh-jobrow">
           <span className="mbh-job">{task.job}</span>
           {task.tokenLabel === undefined ? null : <span className="mbh-tok">{task.tokenLabel}</span>}
           <span className={failed ? 'mbh-badge is-fail' : task.tone === 'token' ? 'mbh-badge is-token' : 'mbh-badge'}>
             {task.badge}
           </span>
-        </div>
-        <div className="mbh-title">{task.title === undefined ? '' : `「${task.title}」`}</div>
-        <div className="mbh-note">{task.note ?? ''}</div>
-      </div>
-    </div>
+        </span>
+        <span className="mbh-title">{task.title === undefined ? '' : `「${task.title}」`}</span>
+        <span className="mbh-note">{task.note ?? ''}</span>
+      </span>
+    </>
+  )
+  if (onOpen === undefined) return <div className="mbh-task">{body}</div>
+  return (
+    <button
+      type="button"
+      className={`mbh-task mbh-task--clickable${selected === true ? ' is-selected' : ''}`}
+      aria-label={openLabel}
+      aria-expanded={selected === true}
+      onClick={onOpen}
+    >
+      {body}
+    </button>
   )
 }
 
@@ -83,7 +108,9 @@ export function HomePage({
   example = false,
   onLoadEarlier,
   hasMoreTasks,
-  loadingEarlier
+  loadingEarlier,
+  onOpenTask,
+  selectedTaskId
 }: HomePageProps): React.ReactElement {
   const copy = platformText[language].home
   const rootRef = useRef<HTMLDivElement | null>(null)
@@ -258,6 +285,8 @@ export function HomePage({
                         key={task.id}
                         task={task}
                         avatarUrl={task.actorId === undefined ? undefined : avatarById.get(task.actorId)}
+                        {...(onOpenTask === undefined ? {} : { onOpen: () => onOpenTask(task.id), openLabel: fillTemplate(copy.panels.openTask, { name: task.actorName, job: task.job }) })}
+                        selected={selectedTaskId === task.id}
                       />
                     ))}
                   </div>

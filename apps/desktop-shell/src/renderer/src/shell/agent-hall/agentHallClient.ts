@@ -100,6 +100,7 @@ export function createAgentHallClient(host: AgentHallIpcHost = defaultHost()): A
 
 export type AgentHallLivePorts = Readonly<{
   list: AgentHallClient['list']
+  detail: AgentHallClient['detail']
   stream: AgentHallClient['stream']
   copy: AgentHallClient['copy']
   projection: AgentHallClient['projection']
@@ -115,6 +116,7 @@ export function createAgentHallLivePorts(
 ): AgentHallLivePorts {
   return Object.freeze({
     list: client.list,
+    detail: client.detail,
     stream: client.stream,
     copy: client.copy,
     projection: client.projection,

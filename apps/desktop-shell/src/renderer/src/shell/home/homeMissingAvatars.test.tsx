@@ -34,6 +34,7 @@ const ports: AgentHallLivePorts = {
   list: async () => ({
     items: [], nextAfterSeq: null, nextBeforeSeq: null, oldestSeq: null, hasMore: false, cursorExpired: false
   }),
+  detail: async (workKey) => ({ workKey, items: [], bodyState: 'ok' as const }),
   stream: async () => [],
   copy: async (input) => input.requests.map(() => null),
   subscribeAppended: () => () => undefined,

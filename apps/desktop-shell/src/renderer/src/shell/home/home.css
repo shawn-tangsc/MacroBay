@@ -629,6 +629,27 @@
   border: 1px solid rgba(255, 255, 255, 0.07);
   min-height: 0;
 }
+.mbh-task--clickable {
+  width: 100%;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+.mbh-task--clickable:hover,
+.mbh-task--clickable:focus-visible {
+  border-color: rgba(61, 255, 240, 0.45);
+  background: rgba(61, 255, 240, 0.07);
+  outline: none;
+}
+.mbh-task--clickable:focus-visible {
+  box-shadow: 0 0 0 2px rgba(61, 255, 240, 0.35);
+}
+.mbh-task--clickable.is-selected {
+  border-color: rgba(61, 255, 240, 0.75);
+  background: rgba(61, 255, 240, 0.11);
+}
 .mbh-task .mbh-who {
   font-size: var(--mbh-fs-11);
   font-weight: 650;

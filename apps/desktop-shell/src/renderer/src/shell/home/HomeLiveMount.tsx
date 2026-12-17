@@ -10,16 +10,22 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } 
 
 import type { AgentHallProjection } from '@platform/agent-hall/contracts/projection'
 import type { WorkLogActorStatus } from '@platform/agent-hall/contracts/workLog'
-import type { WorkLogListItem } from '@platform/agent-hall/read/workLogShapes'
+import type { WorkLogDetail, WorkLogListItem } from '@platform/agent-hall/read/workLogShapes'
 import type { HallLine } from '@platform/agent-hall/runtime/hallStreamLog'
 import { parseAgentHallAppended } from '@platform/agent-hall/runtime/events'
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
+import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { STATE_VIEW_ACTION_KEYS, StateView } from '@platform/ui/components/state'
 
 import { createAgentHallLivePorts, type AgentHallLivePorts } from '../agent-hall/agentHallClient'
 import { mergeWorkLogItems } from '../agent-hall/agentHallFeed'
+import { TaskDetailDrawer } from '../agent-hall/TaskDetailDrawer'
+import { policyOf } from '../agent-hall/roster'
+import { hallCopyOf } from '../agent-hall/text'
+import { registerGenericDetailDefaults, setDetailDefaultsContext } from '../agent-hall/detailDefaults'
 import { loadRendererBootModules } from '../bootModules'
 import { HomePage } from './HomePage'
+import { useHomeCopyResolver } from './homeCopyResolver'
 import { buildHomeLiveScreen, homeCopyRequestsOf } from './homeLiveScreen'
 
 export const HOME_LIVE_PAGE_LIMIT = 20
@@ -47,11 +53,51 @@ export function HomeLiveMount(props: Readonly<{
   const [state, setState] = useState<LiveState>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [loadingOlder, setLoadingOlder] = useState(false)
+  const [detail, setDetail] = useState<WorkLogDetail | null>(null)
+  const [openKey, setOpenKey] = useState<string | null>(null)
+  const detailRequestRef = useRef(0)
   const itemsRef = useRef<readonly WorkLogListItem[]>([])
   const cursorRef = useRef<number | null>(null)
   const hasMoreRef = useRef(false)
   const pullInFlightRef = useRef(false)
   const queuedRef = useRef(false)
+  const copy = hallCopyOf(language)
+  const resolveText = useHomeCopyResolver(language, ports)
+  const roster = state.status === 'ready' ? state.projection.roster : EMPTY_ROSTER
+  const declarations = state.status === 'ready' ? state.projection.declarations : EMPTY_DECLARATIONS
+  const policy = useMemo(() => policyOf(roster), [roster])
+
+  useEffect(() => {
+    if (state.status !== 'ready') return
+    setDetailDefaultsContext({ roster, declarations, language, copy, resolveText })
+    registerGenericDetailDefaults(roster.map((entry) => entry.agentId))
+  }, [state.status, roster, declarations, language, copy, resolveText])
+
+  const openTask = useCallback(
+    (workKey: string): void => {
+      setOpenKey(workKey)
+      setDetail(null)
+      const request = detailRequestRef.current + 1
+      detailRequestRef.current = request
+      void ports
+        .detail(workKey)
+        .then((next) => {
+          if (detailRequestRef.current === request) setDetail(next)
+        })
+        .catch(() => {
+          if (detailRequestRef.current === request) {
+            setDetail(null)
+            setOpenKey(null)
+          }
+        })
+    },
+    [ports]
+  )
+  const closeTask = useCallback((): void => {
+    detailRequestRef.current += 1
+    setOpenKey(null)
+    setDetail(null)
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -199,14 +245,34 @@ export function HomeLiveMount(props: Readonly<{
       />
     )
   }
+  const leadOf = (actorKey: string): string | undefined => policy.leadOf(actorKey)
   return (
-    <HomePage
-      language={language}
-      {...(timeZone === undefined ? {} : { timeZone })}
-      screen={screen!}
-      onLoadEarlier={loadOlder}
-      hasMoreTasks={state.hasMore}
-      loadingEarlier={loadingOlder}
-    />
+    <>
+      <HomePage
+        language={language}
+        {...(timeZone === undefined ? {} : { timeZone })}
+        screen={screen!}
+        onLoadEarlier={loadOlder}
+        hasMoreTasks={state.hasMore}
+        loadingEarlier={loadingOlder}
+        onOpenTask={openTask}
+        selectedTaskId={detail?.workKey ?? openKey}
+      />
+      <ShellLanguageProvider language={language}>
+        <TaskDetailDrawer
+          detail={detail}
+          copy={copy}
+          roster={roster}
+          declarations={declarations}
+          language={language}
+          resolveText={resolveText}
+          onClose={closeTask}
+          leadOf={leadOf}
+        />
+      </ShellLanguageProvider>
+    </>
   )
 }
+
+const EMPTY_ROSTER: AgentHallProjection['roster'] = Object.freeze([])
+const EMPTY_DECLARATIONS: AgentHallProjection['declarations'] = Object.freeze([])

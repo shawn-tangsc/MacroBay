@@ -60,6 +60,8 @@ export type PlatformText = {
       /** 真实模式空态：名册 0 席 / 记录 0 条。 */
       rolesEmpty: string
       tasksEmpty: string
+      /** 首页任务行可访问名（整行可点打开详情抽屉）。 */
+      openTask: string
     }
     /** 固定席位（中枢 / 对外频道）的副标题；名字来自投影 fixedRoles。 */
     fixed: {
@@ -1773,7 +1775,8 @@ export const platformText: Record<AppLanguage, PlatformText> = {
         taskCount: '{count} 条',
         loadEarlier: '加载更早的记录',
         rolesEmpty: '还没有角色',
-        tasksEmpty: '还没有工作记录'
+        tasksEmpty: '还没有工作记录',
+        openTask: '打开详情：{name} · {job}'
       },
       fixed: {
         coordinator: 'Chief Bot · 调配中枢',
@@ -3293,7 +3296,8 @@ export const platformText: Record<AppLanguage, PlatformText> = {
         taskCount: '{count}',
         loadEarlier: 'Load earlier records',
         rolesEmpty: 'No roles yet',
-        tasksEmpty: 'No work records yet'
+        tasksEmpty: 'No work records yet',
+        openTask: 'Open details: {name} · {job}'
       },
       fixed: {
         coordinator: 'Chief Bot · dispatch',

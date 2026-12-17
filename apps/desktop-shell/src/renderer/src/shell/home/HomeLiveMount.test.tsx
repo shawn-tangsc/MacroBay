@@ -78,6 +78,14 @@ function fakeLive(over: Partial<AgentHallLivePorts> = {}) {
       calls.push({ method: 'list', input })
       return pageOf([itemOf(1)])
     },
+    detail: async (workKey: string) => {
+      calls.push({ method: 'detail', input: workKey })
+      return {
+        workKey,
+        items: [itemOf(1)],
+        bodyState: 'ok' as const
+      }
+    },
     stream: async () => {
       calls.push({ method: 'stream' })
       return [] as readonly HallLine[]
@@ -279,6 +287,38 @@ describe('首页真实模式：三态与数据', () => {
       await Promise.resolve()
     })
     expect(dom.textContent).toContain('line-new')
+  })
+
+  it('点首页一条任务：整行可点，按 workKey 加载详情并打开同一个抽屉；无业务详情时画壳通用默认块', async () => {
+    const fake = fakeLive({
+      detail: async (workKey: string) => {
+        fake.calls.push({ method: 'detail', input: workKey })
+        return {
+          workKey,
+          items: [{ ...itemOf(1), workKey, summary: '答题摘要', titleParams: { object: '真实对象' } }],
+          bodyState: 'ok' as const
+        }
+      }
+    })
+    const dom = await render(fake.ports)
+    const row = dom.querySelector<HTMLButtonElement>('button.mbh-task--clickable')
+    expect(row).not.toBeNull()
+    expect(row!.getAttribute('aria-label')).toContain('打开详情')
+    expect(row!.getAttribute('aria-expanded')).toBe('false')
+    await act(async () => row!.click())
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(fake.calls).toContainEqual({ method: 'detail', input: 'w:1' })
+    const drawer = document.body.querySelector('.agent-task-detail')
+    expect(drawer).not.toBeNull()
+    expect(drawer!.getAttribute('data-detail-work-key')).toBe('w:1')
+    // 没有业务 override：退回壳的通用默认块（结论 / 对象），不留空槽。
+    expect(document.body.querySelector('.agent-hall__detail-default')).not.toBeNull()
+    expect(drawer!.textContent).toContain('答题摘要')
+    expect(drawer!.textContent).toContain('真实对象')
+    expect(dom.querySelector('button.mbh-task--clickable')?.getAttribute('aria-expanded')).toBe('true')
   })
 
   it('14 席（2 固定 + 12 lead）在注册头像 URL 后都出 <img src>；未注册退化色环不编图', async () => {
