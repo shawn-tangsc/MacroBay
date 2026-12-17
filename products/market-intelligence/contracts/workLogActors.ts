@@ -46,7 +46,7 @@ const chiefActorDeclaration: WorkLogActorDeclaration = {
     ]
   },
   writePoints: [],
-  eventKinds: ['ai-action'],
+  eventKinds: ['work'],
   titleKeys: ['pages.intelligence.portal.dashboard.workLog.hall.chiefSelfTest'],
   detailRef: [],
   explicitlyExcluded: '不记录群内每一句闲聊，只记每一步交了什么、用时与结果'
@@ -79,7 +79,7 @@ export const workLogActors: readonly WorkLogActorDeclaration[] = Object.freeze([
       ]
     },
     writePoints: ['W1', 'W2', 'W3'],
-    eventKinds: ['rule-trigger', 'ai-action'],
+    eventKinds: ['work'],
     titleKeys: [
       'pages.intelligence.portal.dashboard.workLog.title.rat.ruleTrigger',
       'pages.intelligence.portal.dashboard.workLog.title.rat.aiAction'
@@ -124,7 +124,7 @@ export const workLogActors: readonly WorkLogActorDeclaration[] = Object.freeze([
       ]
     },
     writePoints: ['W5', 'W7'],
-    eventKinds: ['ai-action', 'web-backfill'],
+    eventKinds: ['work'],
     titleKeys: [
       'pages.intelligence.portal.dashboard.workLog.title.ox.aiAction',
       // 播报那一行（W5）单独一个带槽位的键：对象 = 这一场发布（Chief 2026-12-11）。
@@ -188,7 +188,7 @@ export const workLogActors: readonly WorkLogActorDeclaration[] = Object.freeze([
       ]
     },
     writePoints: ['W1', 'W2', 'W3'],
-    eventKinds: ['rule-trigger', 'ai-action'],
+    eventKinds: ['work'],
     titleKeys: [
       'pages.intelligence.portal.dashboard.workLog.title.tiger.ruleTrigger',
       'pages.intelligence.portal.dashboard.workLog.title.tiger.aiAction'
@@ -239,7 +239,7 @@ export const workLogActors: readonly WorkLogActorDeclaration[] = Object.freeze([
       ]
     },
     writePoints: ['W2', 'W3'],
-    eventKinds: ['ai-action'],
+    eventKinds: ['work'],
     titleKeys: ['pages.intelligence.portal.dashboard.workLog.title.dragon.aiAction'],
     detailRef: ['snapshot', 'table-row'],
     explicitlyExcluded: '不代替日历判超预期（判定归日历线，这里只抄引用）；不把 provider 值写成官方值。'
@@ -270,7 +270,7 @@ export const workLogActors: readonly WorkLogActorDeclaration[] = Object.freeze([
       ]
     },
     writePoints: [],
-    eventKinds: ['ai-action'],
+    eventKinds: ['work'],
     titleKeys: ['pages.intelligence.portal.dashboard.workLog.title.snake.aiAction'],
     detailRef: ['broadcast'],
     explicitlyExcluded: '不记帖子正文与模型原文（行里只有指针）；不记读者凭据与通道密钥。'
@@ -318,7 +318,7 @@ export const workLogActors: readonly WorkLogActorDeclaration[] = Object.freeze([
       ]
     },
     writePoints: ['W1', 'W2', 'W3'],
-    eventKinds: ['rule-trigger', 'ai-action'],
+    eventKinds: ['work'],
     titleKeys: [
       'pages.intelligence.portal.dashboard.workLog.title.goat.ruleTrigger',
       'pages.intelligence.portal.dashboard.workLog.title.goat.aiAction'
@@ -362,7 +362,7 @@ export const workLogActors: readonly WorkLogActorDeclaration[] = Object.freeze([
       ]
     },
     writePoints: ['W1', 'W2', 'W3'],
-    eventKinds: ['rule-trigger', 'ai-action'],
+    eventKinds: ['work'],
     titleKeys: [
       'pages.intelligence.portal.dashboard.workLog.title.monkey.ruleTrigger',
       'pages.intelligence.portal.dashboard.workLog.title.monkey.aiAction'
@@ -398,7 +398,7 @@ export const workLogActors: readonly WorkLogActorDeclaration[] = Object.freeze([
       ]
     },
     writePoints: ['W1', 'W2', 'W3'],
-    eventKinds: ['rule-trigger', 'ai-action'],
+    eventKinds: ['work'],
     titleKeys: [
       'pages.intelligence.portal.dashboard.workLog.title.dog.ruleTrigger',
       'pages.intelligence.portal.dashboard.workLog.title.dog.aiAction'

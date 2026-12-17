@@ -81,6 +81,6 @@ export function toneOf(status: WorkLogListItem['status']): 'ok' | 'info' | 'mute
   if (status === 'succeeded') return 'ok'
   if (status === 'running' || status === 'queued') return 'info'
   if (status === 'failed' || status === 'refused') return 'bad'
-  if (status === 'abandoned') return 'warn'
+  if (status === 'abandoned' || status === 'stopped') return 'warn'
   return 'muted'
 }

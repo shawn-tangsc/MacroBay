@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { appendNextVersion } from '../askbot/workLogAppendNext'
 
-import { workLogPolicy, type WorkLogAiActionStatus } from '../../../contracts/workLog'
+import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf, workLogPolicy, type WorkLogAiActionStatus } from '../../../contracts/workLog'
 import type { WorkLogStore } from './workLogStore'
 import { titleKeyOf } from './workLogActorResolution'
 import { webBackfillObjectOf } from './workLogLateRows'
@@ -81,8 +81,8 @@ export function createEvidenceTaskRecorder(
         })()),
         payload: { summary, step: input.step,
           ...(input.groupName === undefined ? {} : { groupName: input.groupName }) },
-        eventKind: 'ai-action',
-        status: input.status,
+        eventKind: WORK_LOG_UNIFIED_EVENT_KIND,
+        status: unifiedWriteStatusOf(input.status),
         titleKey,
         triggerRuleId: null
       }, { throwOnFailure: true })

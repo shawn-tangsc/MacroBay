@@ -76,6 +76,9 @@ export type {
 } from './read/workLogShapes'
 
 export {
+  WORK_LOG_UNIFIED_EVENT_KIND,
+  unifiedWriteStatusOf,
+  LEGACY_WORK_LOG_STATUS_MAP,
   WORK_LOG_ACTION_STATUS,
   workLogActions,
   workLogLifecycleStatuses,

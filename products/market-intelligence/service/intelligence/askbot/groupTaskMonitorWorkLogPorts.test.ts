@@ -43,7 +43,7 @@ const seed = (workLog: ReturnType<typeof createWorkLogStore>, input: SeedInput =
     workKey,
     revision: 1,
     actorKey: 'zodiac-snake',
-    eventKind: 'ai-action',
+    eventKind: 'work',
     status: input.status ?? 'running',
     occurredAt: input.occurredAt ?? ago(12),
     recordedAt: input.occurredAt ?? ago(12),

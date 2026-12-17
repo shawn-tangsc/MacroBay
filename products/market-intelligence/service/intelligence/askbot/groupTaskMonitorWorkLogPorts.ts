@@ -26,6 +26,7 @@ import type { GroupTaskMonitor } from '@platform/ai/agent/capabilities/groupTask
 import type { WorkLogListItem } from '../store/workLogReader'
 import type { WorkLogStore } from '../store/workLogStore'
 import { appendMergedVersion } from './workLogAppendNext'
+import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf } from '../../../contracts/workLog'
 
 /** 一次扫描最多看多少条折叠后的记录（超出按最新优先，够覆盖同时在跑的单）。 */
 const SCAN_LIMIT = 100
@@ -168,7 +169,7 @@ export function createGroupTaskMonitorWorkLogPorts(input: Readonly<{
     const base = recordItem.payload ?? {}
     const at = new Date(now()).toISOString()
     // 只写回 AI 动作那一类（生成帖子线就是这一类）；别的类型不硬套状态枚举，记一行日志跳过。
-    if (recordItem.eventKind !== 'ai-action') {
+    if (recordItem.eventKind !== 'work' && recordItem.eventKind !== 'ai-action') {
       input.log?.('group-task-monitor-write-skipped', { workKey: recordItem.workKey, eventKind: recordItem.eventKind })
       return
     }
@@ -182,8 +183,8 @@ export function createGroupTaskMonitorWorkLogPorts(input: Readonly<{
         workKey: recordItem.workKey,
         revision: recordItem.revision + 1,
         actorKey: recordItem.actorKey,
-        eventKind: 'ai-action',
-        status,
+        eventKind: WORK_LOG_UNIFIED_EVENT_KIND,
+        status: unifiedWriteStatusOf(status),
         occurredAt: recordItem.occurredAt,
         recordedAt: at,
         titleKey: recordItem.titleKey,

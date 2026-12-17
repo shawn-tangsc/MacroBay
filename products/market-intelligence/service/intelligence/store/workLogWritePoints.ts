@@ -2,6 +2,8 @@ import type { DatabaseSync } from 'node:sqlite'
 import { appendNextVersion } from '../askbot/workLogAppendNext'
 
 import {
+  WORK_LOG_UNIFIED_EVENT_KIND,
+  unifiedWriteStatusOf,
   workLogPolicy,
   type WorkLogAiActionStatus,
   type WorkLogRuleTriggerStatus,
@@ -248,8 +250,8 @@ export function createWorkLogWritePoints(input: Readonly<{
     appendNextVersion(workLog, {
       ...base,
       revision: nextRevision(input.workKey),
-      eventKind: 'ai-action',
-      status: input.status,
+      eventKind: WORK_LOG_UNIFIED_EVENT_KIND,
+      status: unifiedWriteStatusOf(input.status),
       titleKey,
       triggerRuleId: null
     }, { throwOnFailure: true })
@@ -287,8 +289,8 @@ export function createWorkLogWritePoints(input: Readonly<{
     appendNextVersion(workLog, {
       ...base,
       revision: nextRevision(input.workKey),
-      eventKind: 'rule-trigger',
-      status: input.status,
+      eventKind: WORK_LOG_UNIFIED_EVENT_KIND,
+      status: unifiedWriteStatusOf(input.status),
       titleKey,
       triggerRuleId: input.triggerRuleId,
       ...(object === undefined ? {} : { titleParams: { object } }),

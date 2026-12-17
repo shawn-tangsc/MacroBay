@@ -9,6 +9,7 @@ import { appendNextVersion } from '../askbot/workLogAppendNext'
 
 import type { WorkLogStore } from '../store/workLogStore'
 import type { PostGenerationMaterial } from './postGenerationMaterial'
+import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf } from '../../../contracts/workLog'
 
 export type StaleRefuseInput = Readonly<{
   material: PostGenerationMaterial | undefined
@@ -34,9 +35,9 @@ export function refuseStaleOf(input: StaleRefuseInput): string | undefined {
   appendNextVersion(input.workLog, {
     workKey: `postgen:时效驳回@${at}`,
     revision: 1,
-    status: 'refused',
+    status: unifiedWriteStatusOf('refused'),
     actorKey: input.actorKey,
-    eventKind: 'ai-action',
+    eventKind: WORK_LOG_UNIFIED_EVENT_KIND,
     occurredAt: at,
     recordedAt: at,
     titleKey: input.titleKey,

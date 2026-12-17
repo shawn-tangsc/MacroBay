@@ -1,5 +1,5 @@
 import { agentRoles } from '../../../contracts/agentRoles'
-import { zodiacActorKeys, type WorkLogActorDeclaration, type ZodiacActorKey } from '../../../contracts/workLog'
+import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf, zodiacActorKeys, type WorkLogActorDeclaration, type ZodiacActorKey } from '../../../contracts/workLog'
 import { workLogActorOf } from '../../../contracts/workLogActors'
 import type { WorkLogStore } from '../store/workLogStore'
 import { appendNextVersion } from '../askbot/workLogAppendNext'
@@ -89,8 +89,8 @@ export function writeAskBotWorkLog(
       workKey: `askbot:${entry.requestKey}`,
       revision: entry.revision ?? 1,
       actorKey,
-      eventKind: 'ai-action',
-      status: entry.status ?? (entry.deliverable.trim() === '' ? 'failed' : 'succeeded'),
+      eventKind: WORK_LOG_UNIFIED_EVENT_KIND,
+      status: unifiedWriteStatusOf(entry.status ?? (entry.deliverable.trim() === '' ? 'failed' : 'succeeded')),
       occurredAt: at,
       recordedAt: at,
       titleKey,

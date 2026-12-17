@@ -25,7 +25,7 @@ function seedRunning(store: ReturnType<typeof storeOf>['store'], workKey: string
     workKey,
     revision: 1,
     actorKey: 'zodiac-snake',
-    eventKind: 'ai-action',
+    eventKind: 'work',
     status: 'running',
     occurredAt: '2026-12-14T12:21:23.000Z',
     recordedAt: '2026-12-14T12:21:23.000Z',

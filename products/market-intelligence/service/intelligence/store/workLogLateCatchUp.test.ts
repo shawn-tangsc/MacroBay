@@ -36,7 +36,7 @@ function appendRooster(store: ReturnType<typeof storeWith>, payload: Readonly<Re
     workKey: WORK_KEY,
     revision: 1,
     actorKey: 'zodiac-rooster',
-    eventKind: 'ai-action',
+    eventKind: 'work',
     status: 'succeeded',
     occurredAt: '2026-12-15T00:00:30.000Z',
     recordedAt: '2026-12-15T00:00:30.000Z',

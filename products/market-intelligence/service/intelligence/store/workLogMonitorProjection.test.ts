@@ -34,7 +34,7 @@ function appendRow(database: DatabaseSync, payload: Record<string, unknown>): vo
     workKey: 'postgen:某帖@2026-12-14T08:00:00.000Z',
     revision: 12,
     actorKey: 'zodiac-snake',
-    eventKind: 'ai-action',
+    eventKind: 'work',
     status: 'running',
     occurredAt: '2026-12-14T09:52:00.000Z',
     recordedAt: '2026-12-14T09:52:00.000Z',

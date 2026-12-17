@@ -70,7 +70,7 @@ describe('W1：账本决策与殿上那一行同生共死', () => {
     expect(rows).toHaveLength(1)
     expect(rows[0]!.work_key).toBe('trigger:ledger-1')
     expect(rows[0]!.revision).toBe(1)
-    expect(rows[0]!.event_kind).toBe('rule-trigger')
+    expect(rows[0]!.event_kind).toBe('work')
     expect(rows[0]!.status).toBe('queued')
     expect(rows[0]!.actor_key).toBe('zodiac-rat')
     expect(String(rows[0]!.trigger_rule_id)).toBe('signal.market-state.sharp-move')
@@ -263,9 +263,9 @@ describe('运行八态 → 日志五态的唯一映射', () => {
   })
 
   it('cancelled / stale / superseded → abandoned（开始过、没产出、不是出错）', () => {
-    expect(statusOf({ id: 'run-c', status: 'cancelled' })).toBe('abandoned')
-    expect(statusOf({ id: 'run-s', status: 'stale' })).toBe('abandoned')
-    expect(statusOf({ id: 'run-sp', status: 'superseded' })).toBe('abandoned')
+    expect(statusOf({ id: 'run-c', status: 'cancelled' })).toBe('stopped')
+    expect(statusOf({ id: 'run-s', status: 'stale' })).toBe('stopped')
+    expect(statusOf({ id: 'run-sp', status: 'superseded' })).toBe('stopped')
   })
 })
 
@@ -367,7 +367,7 @@ describe('W4/W5：跨库事后补记（业务成功即成功，日志失败不�
       workKey: key, revision: 1, actorKey: 'zodiac-rabbit',
       occurredAt: T0, recordedAt: T0,
       titleKey: 'pages.intelligence.portal.dashboard.workLog.title.rabbit.aiAction',
-      eventKind: 'ai-action', status: 'succeeded', triggerRuleId: null
+      eventKind: 'work', status: 'succeeded', triggerRuleId: null
     })
     expect(workLogRows(database)).toHaveLength(1)
 
@@ -473,7 +473,7 @@ describe('W8：解读出稿写进工作日志（殿上能看到）', () => {
       'select actor_key, event_kind, status, title_key, work_key, detail_ref_json from agent_hall_work_log'
     ).get() as Record<string, string>
     expect(row).toMatchObject({
-      actor_key: 'zodiac-ox', event_kind: 'ai-action', status: 'succeeded',
+      actor_key: 'zodiac-ox', event_kind: 'work', status: 'succeeded',
       title_key: 'pages.intelligence.portal.dashboard.workLog.title.ox.interpretation',
       work_key: 'interpretation:US.CPI.NSA.YOY.RELEASE.2026-M11'
     })

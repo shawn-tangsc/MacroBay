@@ -26,7 +26,7 @@ const rowOf = (overrides: Record<string, unknown> = {}) => ({
   workKey: WORK_KEY,
   revision: 41,
   actorKey: 'zodiac-snake',
-  eventKind: 'ai-action',
+  eventKind: 'work',
   status: 'succeeded',
   occurredAt: '2026-12-15T00:00:00.000Z',
   recordedAt: '2026-12-15T00:00:00.000Z',

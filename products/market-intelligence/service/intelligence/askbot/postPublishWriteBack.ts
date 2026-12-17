@@ -12,7 +12,7 @@
  * ③ 幂等：最新一版已经有同样的 post 正文且 delivery 同态就不再写一版。
  * ```
  */
-import type { WorkLogAiActionStatus } from '../../../contracts/workLog'
+import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf, type WorkLogAiActionStatus } from '../../../contracts/workLog'
 import type { WorkLogStore } from '../store/workLogStore'
 import { appendNextVersion } from '../askbot/workLogAppendNext'
 
@@ -61,9 +61,9 @@ export function writeBackPublishedPost(
       workKey,
       revision: latest.revision + 1,
       actorKey: latest.actorKey,
-      eventKind: 'ai-action',
+      eventKind: WORK_LOG_UNIFIED_EVENT_KIND,
       // 稿已经发出去＝这一单成了；投递是另一条轴，只写 delivery（用户 2026-12-14）。
-      status: (delivery.state === 'sent' || delivery.state === 'unconfirmed' ? 'succeeded' : latest.status) as WorkLogAiActionStatus,
+      status: unifiedWriteStatusOf(delivery.state === 'sent' || delivery.state === 'unconfirmed' ? 'succeeded' : latest.status),
       occurredAt: at,
       recordedAt: at,
       titleKey: latest.titleKey,

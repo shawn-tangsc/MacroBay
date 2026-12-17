@@ -107,7 +107,7 @@ describe('老库补齐 web-backfill', () => {
       reasonCode: 'not-found'
     })).toBe(true)
     const kinds = database.prepare('select event_kind from agent_hall_work_log order by seq').all() as Array<{ event_kind: string }>
-    expect(kinds.map((row) => row.event_kind)).toEqual(['ai-action', 'web-backfill'])
+    expect(kinds.map((row) => row.event_kind)).toEqual(['ai-action', 'work'])
     database.close()
   })
 })

@@ -6,7 +6,7 @@ const NOW = Date.parse('2026-12-12T06:00:00Z')
 
 function item(workKey: string, status: string, occurredAt: string): Record<string, unknown> {
   return {
-    seq: 1, workKey, revision: 2, actorKey: 'zodiac-snake', moduleId: null, eventKind: 'ai-action',
+    seq: 1, workKey, revision: 2, actorKey: 'zodiac-snake', moduleId: null, eventKind: 'work',
     status, titleKey: 't', titleParams: {}, occurredAt, recordedAt: occurredAt,
     bodyState: 'ok', detailRef: {}
   }

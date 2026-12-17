@@ -86,6 +86,19 @@ export type WorkLogStatus =
 /** 新写入用的统一事件类型。 */
 export const WORK_LOG_UNIFIED_EVENT_KIND = 'work' as const
 
+/**
+ * 写点的统一状态词（A3a）：新行一律写生命周期状态（`stopped`/`succeeded`/`running`/…）。
+ *
+ * 入参可以是旧状态词（`abandoned`/`recorded`/…）或已经是新词；认不出的直接抛——
+ * 宁可在写点炸，也不往库里写一个 CHECK 不认的状态。历史行不改写，读侧仍按
+ * `LEGACY_WORK_LOG_STATUS_MAP` 理解旧词。
+ */
+export function unifiedWriteStatusOf(status: string): WorkLogLifecycleStatus {
+  const mapped = LEGACY_WORK_LOG_STATUS_MAP[status]
+  if (mapped === undefined) throw new Error(`agent-hall: unknown work log status: ${status}`)
+  return mapped
+}
+
 export function workLogStatusesOf(kind: WorkLogEventKind): readonly WorkLogStatus[] {
   if (kind === 'rule-trigger') return workLogRuleTriggerStatuses
   if (kind === 'web-backfill') return workLogWebBackfillStatuses
@@ -217,6 +230,8 @@ export type WorkLogEntryInput =
       Readonly<{ eventKind: 'ai-action'; status: WorkLogAiActionStatus; triggerRuleId?: string | null }>)
   | (WorkLogEntryEnvelope &
       Readonly<{ eventKind: 'web-backfill'; status: WorkLogWebBackfillStatus; triggerRuleId?: string | null }>)
+  | (WorkLogEntryEnvelope &
+      Readonly<{ eventKind: 'work'; status: WorkLogLifecycleStatus; triggerRuleId?: string | null }>)
 
 export type WorkLogAppendedEntry = WorkLogEntryInput &
   Readonly<{ seq: number; id: string; payloadSchemaVersion: number }>

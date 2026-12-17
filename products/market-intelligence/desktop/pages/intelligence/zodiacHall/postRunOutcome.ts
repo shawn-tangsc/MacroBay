@@ -31,7 +31,7 @@ export function accountConflictOf(input: Readonly<{
 }>): boolean {
   if (input.account?.post?.state !== 'published') return false
   const status = input.workLogStatus ?? null
-  return status === 'failed' || status === 'refused' || status === 'abandoned'
+  return status === 'failed' || status === 'refused' || status === 'abandoned' || status === 'stopped'
 }
 
 /**

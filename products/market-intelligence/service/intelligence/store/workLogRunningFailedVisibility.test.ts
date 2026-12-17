@@ -35,7 +35,7 @@ function appendRunRow(
   workLog.appendWorkLog({
     actorKey: 'zodiac-rat',
     moduleId: 'market-state',
-    eventKind: status === 'skipped' ? 'rule-trigger' : 'ai-action',
+    eventKind: 'work',
     ...(status === 'skipped' ? { triggerRuleId: 'signal.market-state.range-break-btc' } : {}),
     status,
     workKey: 'run:mi-ar-1',

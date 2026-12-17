@@ -127,7 +127,7 @@ describe('小道童兜底补记：正文逐字、署名不变、标清谁代报'
     // 业务自己收口了的记录。
     store.appendWorkLog({
       workKey: `postgen:${room}@2026-12-14T06:00:00.000Z`, revision: 1, actorKey: 'zodiac-snake',
-      eventKind: 'ai-action', status: 'succeeded',
+      eventKind: 'work', status: 'succeeded',
       occurredAt: '2026-12-14T06:11:00.000Z', recordedAt: '2026-12-14T06:11:00.000Z',
       titleKey: 'pages.intelligence.portal.dashboard.workLog.title.snake.aiAction',
       titleParams: { object: '关于〈某新闻〉的帖子' },
@@ -138,7 +138,7 @@ describe('小道童兜底补记：正文逐字、署名不变、标清谁代报'
     // 还在跑。
     store.appendWorkLog({
       workKey: `postgen:${room}@2026-12-14T06:30:00.000Z`, revision: 1, actorKey: 'zodiac-snake',
-      eventKind: 'ai-action', status: 'running',
+      eventKind: 'work', status: 'running',
       occurredAt: '2026-12-14T06:30:00.000Z', recordedAt: '2026-12-14T06:30:00.000Z',
       titleKey: 'pages.intelligence.portal.dashboard.workLog.title.snake.aiAction',
       titleParams: { object: '关于〈另一条〉的帖子' },

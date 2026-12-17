@@ -21,7 +21,7 @@ function store(): ReturnType<typeof createWorkLogStore> {
 const base = {
   revision: 1,
   actorKey: 'zodiac-rat' as const,
-  eventKind: 'ai-action' as const,
+  eventKind: 'work' as const,
   status: 'succeeded' as const,
   recordedAt: '2026-12-11T10:00:00.000Z',
   titleKey: 'pages.intelligence.portal.dashboard.workLog.title.rat.aiAction',

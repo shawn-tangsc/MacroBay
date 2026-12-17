@@ -71,7 +71,7 @@ export const rabbitActorDeclaration: WorkLogActorDeclaration =   {
       ]
     },
     writePoints: ['W4'],
-    eventKinds: ['ai-action'],
+    eventKinds: ['work'],
     titleKeys: ['pages.intelligence.portal.dashboard.workLog.title.rabbit.aiAction'],
     detailRef: ['edition'],
     explicitlyExcluded: '不复制日报正文（正文在日报库，复制就是第二份真相）；不把「缺块」写成「这一块没有内容」。'

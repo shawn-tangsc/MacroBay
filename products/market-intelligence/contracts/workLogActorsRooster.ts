@@ -41,7 +41,7 @@ export const roosterActorDeclaration: WorkLogActorDeclaration = {
     ]
   },
   writePoints: ['W2', 'W3'],
-  eventKinds: ['ai-action'],
+  eventKinds: ['work'],
   titleKeys: ['pages.intelligence.portal.dashboard.workLog.title.rooster.aiAction'],
   detailRef: ['run', 'snapshot'],
   explicitlyExcluded: '不复述模型原文（行标题只存键与参数）；不追涨跌、不给买卖方向。'

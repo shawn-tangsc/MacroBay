@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { appendNextVersion } from '../askbot/workLogAppendNext'
 
-import { workLogPolicy, type WorkLogAiActionStatus, type ZodiacActorKey } from '../../../contracts/workLog'
+import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf, workLogPolicy, type WorkLogAiActionStatus, type ZodiacActorKey } from '../../../contracts/workLog'
 import type { WorkLogStore } from './workLogStore'
 import { currentWorkLogActivity } from './workLogActivity'
 import { SESSION_OPEN_SUMMARY_MISSING, sessionOpenWorkLogSummary } from './sessionOpenWorkLogContent'
@@ -257,8 +257,8 @@ export function writeWebBackfillRow(
       // 对象与摘要一起给：只有摘要也能过「可汇报」，但殿上第二行要的是**哪一个指标**。
       ...(object === undefined ? {} : { titleParams: { object } }),
       payload: summary === '' ? {} : { summary },
-      eventKind: 'web-backfill',
-      status: input.state === 'done' ? 'succeeded' : 'failed',
+      eventKind: WORK_LOG_UNIFIED_EVENT_KIND,
+      status: unifiedWriteStatusOf(input.state === 'done' ? 'succeeded' : 'failed'),
       titleKey,
       triggerRuleId: null
     }, { throwOnFailure: true })

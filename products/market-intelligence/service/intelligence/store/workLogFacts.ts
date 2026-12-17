@@ -20,7 +20,7 @@ export function workLogObjectOf(triggerKey: string | null | undefined): string |
 }
 
 export function workLogSummaryOf(input: Readonly<{
-  eventKind: 'ai-action' | 'rule-trigger'
+  eventKind: 'ai-action' | 'rule-trigger' | 'work'
   status: string
   triggerKey?: string | null
   reasonCode?: string | null

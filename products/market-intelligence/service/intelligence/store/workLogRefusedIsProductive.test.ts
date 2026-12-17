@@ -18,7 +18,7 @@ function store(): ReturnType<typeof createWorkLogStore> {
 
 const base = {
   actorKey: 'zodiac-snake' as const,
-  eventKind: 'ai-action' as const,
+  eventKind: 'work' as const,
   moduleId: 'publish'
   , recordedAt: '2026-12-11T12:00:00.000Z'
   , titleKey: 'pages.intelligence.portal.dashboard.workLog.title.snake.aiAction'
@@ -34,7 +34,7 @@ describe('refused 与 skipped 的分界', () => {
     })
     log.appendWorkLog({
       ...base, actorKey: 'zodiac-monkey', workKey: 'trigger:t1', revision: 1, status: 'skipped',
-      eventKind: 'rule-trigger', occurredAt: '2026-12-11T12:05:00.000Z',
+      eventKind: 'work', occurredAt: '2026-12-11T12:05:00.000Z',
       titleKey: 'pages.intelligence.portal.dashboard.workLog.title.monkey.ruleTrigger',
       triggerRuleId: 'signal.news-sentiment.strong-story', detailRef: { ledgerId: 'l1' }
     })

@@ -24,7 +24,7 @@ describe('工作日志的对象与摘要', () => {
     expect(workLogObjectOf('schedule.europe.open')).toBe('16:00 开盘 · BTC/ETH')
     expect(workLogObjectOf('schedule.us.open')).toBe('00:00 开盘 · BTC/ETH')
     // 分析运行那一行不再写「运行状态」式摘要——盘口的摘要是四段正文前两段，由写点给（见下一条）。
-    expect(workLogSummaryOf({ eventKind: 'ai-action', status: 'succeeded', triggerKey: 'schedule.europe.open' })).toBeUndefined()
+    expect(workLogSummaryOf({ eventKind: 'work', status: 'succeeded', triggerKey: 'schedule.europe.open' })).toBeUndefined()
   })
 
   it('别的模块的键推不出对象 → undefined（由各自那条线补，不在这里编）', () => {
@@ -53,8 +53,8 @@ describe('工作日志的对象与摘要', () => {
    * 分析运行这一行的摘要是各档内容模块给的；给不出就整个字段缺席（空着比写假信息好）。
    */
   it('分析运行那一行不给「运行状态」式摘要（缺席，不是空串）', () => {
-    expect(workLogSummaryOf({ eventKind: 'ai-action', status: 'succeeded' })).toBeUndefined()
-    expect(workLogSummaryOf({ eventKind: 'ai-action', status: 'failed', failureCode: 'analysis-timeout' })).toBeUndefined()
+    expect(workLogSummaryOf({ eventKind: 'work', status: 'succeeded' })).toBeUndefined()
+    expect(workLogSummaryOf({ eventKind: 'work', status: 'failed', failureCode: 'analysis-timeout' })).toBeUndefined()
     // 规则触发那一行自带一句可读事实，仍要写；失败码仍不许丢。
     const rule = workLogSummaryOf({ eventKind: 'rule-trigger', status: 'failed', triggerKey: 'signal.market-state.range-break-btc', failureCode: 'analysis-timeout' })
     expect(rule).toContain('规则命中')

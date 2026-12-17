@@ -25,7 +25,7 @@ const rowOf = (revision: number, payload: Record<string, unknown>): Row & Record
   revision,
   payload,
   actorKey: 'zodiac-snake',
-  eventKind: 'ai-action',
+  eventKind: 'work',
   status: 'succeeded',
   occurredAt: '2026-12-15T00:00:00.000Z',
   recordedAt: '2026-12-15T00:00:00.000Z',

@@ -13,6 +13,7 @@ import type { GroupTaskRun } from '@platform/ai/agent/capabilities/groupTask'
 
 import type { WorkLogStore } from '../store/workLogStore'
 import { appendMergedVersion } from './workLogAppendNext'
+import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf } from '../../../contracts/workLog'
 
 export function appendRunVersion(input: Readonly<{
   workLog: Pick<WorkLogStore, 'appendWorkLog'> & Partial<Pick<WorkLogStore, 'detail'>>
@@ -34,8 +35,8 @@ export function appendRunVersion(input: Readonly<{
       workKey: input.run.workKey,
       revision: input.revision,
       actorKey: input.actorKey,
-      eventKind: 'ai-action',
-      status: input.status,
+      eventKind: WORK_LOG_UNIFIED_EVENT_KIND,
+      status: unifiedWriteStatusOf(input.status),
       occurredAt: at,
       recordedAt: at,
       titleKey: input.titleKey,

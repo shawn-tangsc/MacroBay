@@ -240,7 +240,7 @@ function outcomeOf(detail: WorkLogDetail, source: PostRunSource | null): PostRun
     ? 'run'
     : (last.status === 'running' || last.status === 'queued')
       ? 'run'
-      : (last.status === 'failed' || last.status === 'refused' || last.status === 'abandoned')
+      : (last.status === 'failed' || last.status === 'refused' || last.status === 'abandoned' || last.status === 'stopped')
         ? 'fail'
         : 'ok'
   // 与殿列表行共用同一个投影（postRunOutcome.ts）：两处结论必须由同一函数产出。

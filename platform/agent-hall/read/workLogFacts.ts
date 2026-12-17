@@ -50,7 +50,7 @@ export function workLogObjectOf(
  */
 export function workLogSummaryOf(
   input: Readonly<{
-    eventKind: 'ai-action' | 'rule-trigger'
+    eventKind: 'ai-action' | 'rule-trigger' | 'work'
     status: string
     triggerKey?: string | null
     reasonCode?: string | null
@@ -58,7 +58,8 @@ export function workLogSummaryOf(
   }>,
   ruleNameOf?: WorkLogRuleNameOf
 ): string | undefined {
-  if (input.eventKind === 'ai-action') return undefined
+  // 只有规则触发才有「规则命中」摘要；统一 work 与旧的 ai-action 一样不写。
+  if (input.eventKind !== 'rule-trigger') return undefined
   const object = workLogObjectOf(input.triggerKey, ruleNameOf)
   if (object === undefined) return undefined
   const parts = [`状态 ${input.status}`]

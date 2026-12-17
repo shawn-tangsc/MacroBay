@@ -211,7 +211,7 @@ describe('一次取证：殿页面（工作日志）与薄索引各一行', () =
     await runWebMetadataTick(database, { store, askAnalyst: found(), workLog,
       hall: createZodiacHallWriter(database, () => undefined), now: () => new Date('2026-12-09T12:00:00.000Z') })
     const rows = database.prepare(`select actor_key, event_kind, status from agent_hall_work_log`).all()
-    expect(rows).toEqual([{ actor_key: 'zodiac-ox', event_kind: 'web-backfill', status: 'succeeded' }])
+    expect(rows).toEqual([{ actor_key: 'zodiac-ox', event_kind: 'work', status: 'succeeded' }])
     expect(index.list({ kind: 'web-backfill' })).toHaveLength(1)
     database.close()
   })

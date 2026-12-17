@@ -20,7 +20,7 @@ const entry = (revision: number, status: 'running' | 'failed' = 'running') => ({
   workKey: 'postgen:群甲@t',
   revision,
   actorKey: 'zodiac-snake' as const,
-  eventKind: 'ai-action' as const,
+  eventKind: 'work' as const,
   status,
   occurredAt: '2026-12-14T16:00:00.000Z',
   recordedAt: '2026-12-14T16:00:00.000Z',

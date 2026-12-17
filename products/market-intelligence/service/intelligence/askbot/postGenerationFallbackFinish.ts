@@ -23,6 +23,7 @@ import {
 
 import { postBodyOfStep } from '../../../contracts/postGenerationPost'
 import { workLogActorOf } from '../../../contracts/workLogActors'
+import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf } from '../../../contracts/workLog'
 import type { WorkLogStore } from '../store/workLogStore'
 import { postFromGroupMessagesOf } from './postGenerationGroupPost'
 import { postGenerationNotificationOfPost } from './postGenerationNotifier'
@@ -179,8 +180,8 @@ export function postGenerationFallbackFinishPortOf(
         workKey,
         revision: 1,
         actorKey: SNAKE_ACTOR_KEY,
-        eventKind: 'ai-action',
-        status,
+        eventKind: WORK_LOG_UNIFIED_EVENT_KIND,
+        status: unifiedWriteStatusOf(status),
         occurredAt: at,
         recordedAt: at,
         titleKey,

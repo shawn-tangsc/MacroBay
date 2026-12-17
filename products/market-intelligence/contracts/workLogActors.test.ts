@@ -4,7 +4,7 @@ import { productText } from '../desktop/shared/i18n/productText'
 import { agentRoles } from './agentRoles'
 import {
   workLogAiActionStatuses, workLogDetailRefKinds, workLogEventKinds, workLogFieldMissingStates,
-  workLogRuleTriggerStatuses, workLogWritePoints, zodiacActorKeys
+  workLogLifecycleStatuses, workLogRuleTriggerStatuses, workLogWritePoints, zodiacActorKeys
 } from './workLog'
 import { enabledWorkLogActors, workLogActors } from './workLogActors'
 
@@ -89,6 +89,9 @@ describe('workLogActors 登记', () => {
         expect(textOf('en-US', key), `${actor.actorKey} 的英文标题键不存在：${key}`).toBeDefined()
       }
       for (const kind of actor.eventKinds) {
+        // 统一事件类型 `work` 的行标题仍按写点自己的后缀（.aiAction / .ruleTrigger / .webBackfill …）；
+        // 旧种类保留原来的后缀判据（历史行渲染那几天一直用它）。
+        if (kind === 'work') continue
         const suffix = kind === 'rule-trigger' ? '.ruleTrigger' : '.aiAction'
         expect(actor.titleKeys.some((key) => key.endsWith(suffix)), `${actor.actorKey} 缺少 ${kind} 的标题键`)
           .toBe(true)
@@ -120,8 +123,8 @@ describe('workLogActors 登记', () => {
     }
   })
 
-  it('七种状态词在中英两侧都有句子', () => {
-    for (const status of [...workLogRuleTriggerStatuses, ...workLogAiActionStatuses]) {
+  it('旧状态词与统一生命周期状态词在中英两侧都有句子', () => {
+    for (const status of [...workLogRuleTriggerStatuses, ...workLogAiActionStatuses, ...workLogLifecycleStatuses]) {
       const key = `pages.intelligence.portal.dashboard.workLog.status.${status}`
       expect(textOf('zh-CN', key), `缺少中文状态词：${status}`).toBeDefined()
       expect(textOf('en-US', key), `缺少英文状态词：${status}`).toBeDefined()
@@ -152,7 +155,7 @@ describe('workLogActors 登记', () => {
   })
 
   it('按 actorKey 取登记取得到，取不到就抛', () => {
-    expect(declaration('zodiac-goat').eventKinds).toEqual(['rule-trigger', 'ai-action'])
+    expect(declaration('zodiac-goat').eventKinds).toEqual(['work'])
     expect(() => declaration('zodiac-cat')).toThrow(/work-log-actor-unknown/)
   })
 })

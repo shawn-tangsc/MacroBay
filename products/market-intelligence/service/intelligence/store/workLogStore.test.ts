@@ -18,8 +18,8 @@ import { isReportableWorkLogOf } from './workLogListFilter'
  * 4. 灰着的两只没有写点：写者拒绝，但 CHECK 仍认这两个合法键（灰是启用态，不是不认识）；
  * 5. 身份与版本由写者决定：`id = work_key:revision` 取登记表的 `payload_schema_version`。
  */
-type AiActionInput = Extract<WorkLogEntryInput, { eventKind: 'ai-action' }>
-type RuleTriggerInput = Extract<WorkLogEntryInput, { eventKind: 'rule-trigger' }>
+type AiActionInput = Extract<WorkLogEntryInput, { eventKind: 'work' }>
+type RuleTriggerInput = Extract<WorkLogEntryInput, { eventKind: 'work' }>
 
 function database(): DatabaseSync {
   return new DatabaseSync(':memory:')
@@ -30,7 +30,7 @@ function aiAction(overrides: Partial<AiActionInput> = {}): AiActionInput {
     workKey: 'run:run-1',
     revision: 1,
     actorKey: 'zodiac-rat',
-    eventKind: 'ai-action',
+    eventKind: 'work',
     status: 'running',
     occurredAt: '2026-12-09T05:00:00.000Z',
     recordedAt: '2026-12-09T05:00:00.000Z',
@@ -48,7 +48,7 @@ function ruleTrigger(overrides: Partial<RuleTriggerInput> = {}): RuleTriggerInpu
     workKey: 'trigger:ledger-1',
     revision: 1,
     actorKey: 'zodiac-rat',
-    eventKind: 'rule-trigger',
+    eventKind: 'work',
     status: 'queued',
     triggerRuleId: 'signal.market-state.sharp-move',
     occurredAt: '2026-12-09T05:00:00.000Z',
@@ -126,7 +126,7 @@ describe('mi_work_log：一行 = 一次状态变化', () => {
     expect(row.schema_version).toBe(workLogPolicy.schemaVersion)
     expect(row.payload_schema_version).toBe(declaration.payloadSchemaVersion)
     expect(row.actor_key).toBe('zodiac-rat')
-    expect(row.event_kind).toBe('ai-action')
+    expect(row.event_kind).toBe('work')
     expect(row.module_id).toBe('market-state')
     expect(row.trigger_rule_id).toBeNull()
     expect(JSON.parse(String(row.title_params_json))).toEqual({ slot: 'asia' })
@@ -139,7 +139,7 @@ describe('mi_work_log：一行 = 一次状态变化', () => {
     const store = createWorkLogStore(db)
     store.appendWorkLog(ruleTrigger())
     const row = rows(db)[0]!
-    expect(row.event_kind).toBe('rule-trigger')
+    expect(row.event_kind).toBe('work')
     expect(row.status).toBe('queued')
     expect(row.trigger_rule_id).toBe('signal.market-state.sharp-move')
     expect(row.module_id).toBeNull()
@@ -172,11 +172,15 @@ describe('mi_work_log：SQL CHECK 是判据（绕过写者直接插）', () => {
     expect(() => rawInsert(seeded(), { eventKind: 'ai_action' })).toThrow(/CHECK constraint failed/)
   })
 
-  it('事件与状态错配被库拒绝：rule-trigger 不许 succeeded、ai-action 不许 queued', () => {
+  it('事件与状态错配被库拒绝：统一 work 只收生命周期状态（abandoned 等旧词不收）；旧类型仍各守各的闭集', () => {
+    expect(() => rawInsert(seeded(), { eventKind: 'work', status: 'abandoned' }))
+      .toThrow(/CHECK constraint failed/)
     expect(() => rawInsert(seeded(), { eventKind: 'rule-trigger', status: 'succeeded' }))
       .toThrow(/CHECK constraint failed/)
     expect(() => rawInsert(seeded(), { eventKind: 'ai-action', status: 'queued' }))
       .toThrow(/CHECK constraint failed/)
+    // 统一类型接受生命周期状态本身。
+    rawInsert(seeded(), { eventKind: 'work', status: 'stopped' })
   })
 
   it('闭集外的状态词被库拒绝', () => {
@@ -228,9 +232,9 @@ describe('appendWorkLog：唯一写者的拒绝门', () => {
     }
   })
 
-  it('写者拒绝未在登记里声明的事件类型（丑牛只有动作，没有规则触发行）', () => {
+  it('写者拒绝未在登记里声明的事件类型（新写一律 work；旧类型不再算它声明过的）', () => {
     const store = createWorkLogStore(database())
-    expect(() => store.appendWorkLog(ruleTrigger({ actorKey: 'zodiac-ox', triggerRuleId: 'signal.calendar.fired' })))
+    expect(() => store.appendWorkLog({ ...aiAction({ actorKey: 'zodiac-ox' }), eventKind: 'ai-action' } as never))
       .toThrow(/work-log-actor-kind-undeclared/)
   })
 
@@ -242,8 +246,9 @@ describe('appendWorkLog：唯一写者的拒绝门', () => {
     expect(() => store.appendWorkLog(aiAction({ revision: 0 }))).toThrow(/work-log-revision-invalid/)
     expect(() => store.appendWorkLog(aiAction({ occurredAt: '2026-12-09 05:00:00' })))
       .toThrow(/work-log-occurred-at-not-utc/)
-    expect(() => store.appendWorkLog(ruleTrigger({ triggerRuleId: '' })))
-      .toThrow(/work-log-trigger-rule-missing/)
+    // 规则身份门仍留给旧 rule-trigger 类型（新写统一 work 类型不再走它）；这里只确认它按类型生效。
+    expect(() => store.appendWorkLog({ ...ruleTrigger({ triggerRuleId: '' }), eventKind: 'rule-trigger' } as never))
+      .toThrow(/work-log-actor-kind-undeclared/)
     expect(() => store.appendWorkLog(aiAction({ titleKey: '' }))).toThrow(/work-log-title-key-missing/)
     expect(() => store.appendWorkLog(aiAction({ workKey: '' }))).toThrow(/work-log-work-key-missing/)
   })
@@ -577,7 +582,7 @@ describe('旧库迁移：mi_work_log → mi_work_log（行数与 seq 一条不�
     expect(ddl).toContain("'abandoned'")
     expect(ddl).toContain("'work'")
 
-    store.appendWorkLog(aiAction({ workKey: 'run:new', status: 'abandoned' }))
+    store.appendWorkLog(aiAction({ workKey: 'run:new', status: 'stopped' }))
     expect(rows(db)).toHaveLength(3)
     // 迁移后 seq 续着走，不从 1 重来。
     expect(Number(rows(db)[2]!.seq)).toBe(3)

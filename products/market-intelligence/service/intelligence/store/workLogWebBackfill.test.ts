@@ -29,7 +29,7 @@ describe('W7：丑牛上网取证写进工作日志（殿上能看到）', () =>
     const rows = database.prepare(`select actor_key, event_kind, status, title_key, work_key, occurred_at
       from agent_hall_work_log`).all() as Array<Record<string, unknown>>
     expect(rows).toHaveLength(1)
-    expect(rows[0]).toMatchObject({ actor_key: 'zodiac-ox', event_kind: 'web-backfill', status: 'succeeded',
+    expect(rows[0]).toMatchObject({ actor_key: 'zodiac-ox', event_kind: 'work', status: 'succeeded',
       title_key: 'pages.intelligence.portal.dashboard.workLog.title.ox.webBackfill',
       work_key: 'web-backfill:release-time:US|US.FOMC.2026-12-09|x|y' })
     database.close()

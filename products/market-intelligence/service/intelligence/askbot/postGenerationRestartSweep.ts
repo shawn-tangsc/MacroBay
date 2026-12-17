@@ -14,6 +14,7 @@
  */
 import type { WorkLogStore } from '../store/workLogStore'
 import { workLogActorOf } from '../../../contracts/workLogActors'
+import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf } from '../../../contracts/workLog'
 
 /** 启动清扫写下的那句结论（读者在殿里看到的就是它）。 */
 export const RESTART_INTERRUPTED_DETAIL = '应用重启，单没走完（带群名上报可按群里已交的几棒收口）'
@@ -73,8 +74,8 @@ export function closeRestartOrphanedPostOrders(
         workKey: item.workKey,
         revision: latest.revision + 1,
         actorKey: SNAKE_ACTOR_KEY,
-        eventKind: 'ai-action',
-        status: 'failed',
+        eventKind: WORK_LOG_UNIFIED_EVENT_KIND,
+        status: unifiedWriteStatusOf('failed'),
         occurredAt: at,
         recordedAt: at,
         titleKey,

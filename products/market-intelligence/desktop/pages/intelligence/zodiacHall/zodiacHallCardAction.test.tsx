@@ -36,19 +36,19 @@ function oxRows(): readonly WorkLogListItem[] {
   const rows = [
     {
       workKey: 'broadcast:2026-12-15T00:10:00.000Z:auto',
-      eventKind: 'ai-action' as const,
+      eventKind: 'work' as const,
       titleKey: `${TITLE}.calendarBroadcast`,
       titleParams: { object: '美国11月CPI · 2026-11 期' }
     },
     {
       workKey: 'interpretation:62190927-5f1e-4a3c-9d0d-7f4b1c2d3e4f',
-      eventKind: 'ai-action' as const,
+      eventKind: 'work' as const,
       titleKey: `${TITLE}.interpretation`,
       titleParams: { object: '核心 CPI 年率 · 2026-11 期' }
     },
     {
       workKey: 'web-backfill:2026-12-15T00:15:00.000Z',
-      eventKind: 'web-backfill' as const,
+      eventKind: 'work' as const,
       titleKey: `${TITLE}.webBackfill`,
       titleParams: { object: '续请失业金 · 补官网' }
     }

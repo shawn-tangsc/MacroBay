@@ -30,7 +30,7 @@ function storeWithRows(): ReturnType<typeof createWorkLogStore> {
       workKey: input.workKey,
       revision: input.revision ?? 1,
       actorKey: input.actorKey,
-      eventKind: 'ai-action',
+      eventKind: 'work',
       status: input.status ?? 'succeeded',
       occurredAt: input.at,
       recordedAt: input.at,
@@ -85,7 +85,7 @@ describe('殿首屏每只哨兵（用户 2026-12-14）', () => {
       workKey: 'interpretation:62190927-ox',
       revision: 2,
       actorKey: 'zodiac-ox',
-      eventKind: 'ai-action',
+      eventKind: 'work',
       status: 'succeeded',
       occurredAt: new Date(Date.parse('2026-12-14T20:30:00.000Z')).toISOString(),
       recordedAt: new Date(Date.parse('2026-12-14T20:30:00.000Z')).toISOString(),
@@ -106,19 +106,19 @@ describe('殿首屏每只哨兵（用户 2026-12-14）', () => {
     const at = '2026-12-14T10:00:00.000Z'
     // 寅虎最新一条既无对象、无摘要、无记录数：哨兵不许把它顶上来。
     store.appendWorkLog({
-      workKey: 'run:tiger-empty', revision: 1, actorKey: 'zodiac-tiger', eventKind: 'ai-action',
+      workKey: 'run:tiger-empty', revision: 1, actorKey: 'zodiac-tiger', eventKind: 'work',
       status: 'succeeded', occurredAt: at, recordedAt: at,
       titleKey: `${TITLE}.tiger.aiAction`, detailRef: {}, payload: {}
     } as never)
     // 未羊最新一条是 skipped：本来就不进列表，哨兵也不许带回来。
     store.appendWorkLog({
-      workKey: 'trigger:goat-skipped', revision: 1, actorKey: 'zodiac-goat', eventKind: 'rule-trigger',
+      workKey: 'trigger:goat-skipped', revision: 1, actorKey: 'zodiac-goat', eventKind: 'work',
       status: 'skipped', occurredAt: at, recordedAt: at, titleKey: `${TITLE}.goat.ruleTrigger`,
       triggerRuleId: 'signal.goat.test', detailRef: {}, payload: { summary: '越线但没跑' }
     } as never)
     for (let index = 0; index < 30; index += 1) {
       store.appendWorkLog({
-        workKey: `run:monkey-${String(index)}`, revision: 1, actorKey: 'zodiac-monkey', eventKind: 'ai-action',
+        workKey: `run:monkey-${String(index)}`, revision: 1, actorKey: 'zodiac-monkey', eventKind: 'work',
         status: 'succeeded', occurredAt: at, recordedAt: at, titleKey: `${TITLE}.monkey.aiAction`,
         titleParams: { object: '别的线的行' }, detailRef: {}, payload: { summary: '别的线的摘要' }
       } as never)

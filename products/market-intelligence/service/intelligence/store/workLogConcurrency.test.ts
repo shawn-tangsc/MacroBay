@@ -26,7 +26,7 @@ function entry(revision: number): WorkLogEntryInput {
     occurredAt: '2026-12-17T10:00:00.000Z',
     recordedAt: '2026-12-17T10:00:00.000Z',
     titleKey: 'pages.intelligence.portal.dashboard.workLog.title.rat.aiAction',
-    eventKind: 'ai-action',
+    eventKind: 'work',
     status: 'running'
   }
 }

@@ -12,7 +12,7 @@ import { appendMergedVersion, appendNextVersion } from './workLogAppendNext'
 type Row = { revision: number; payload?: Record<string, unknown>; eventKind: string; status: string }
 
 function fakeStore(collideAtRevision?: number) {
-  const rows: Row[] = [{ revision: 1, payload: { a: 1 }, eventKind: 'ai-action', status: 'running' }]
+  const rows: Row[] = [{ revision: 1, payload: { a: 1 }, eventKind: 'work', status: 'running' }]
   let collided = false
   const store = {
     detail: (workKey: string) => ({
@@ -76,7 +76,7 @@ const ENTRY: WorkLogEntryInput = {
   occurredAt: '2026-12-17T10:00:00.000Z',
   recordedAt: '2026-12-17T10:00:00.000Z',
   titleKey: 'title.key',
-  eventKind: 'ai-action',
+  eventKind: 'work',
   status: 'running'
 }
 
