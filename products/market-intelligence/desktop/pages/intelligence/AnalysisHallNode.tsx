@@ -3,7 +3,9 @@ import type { ReactElement } from 'react'
 import type { AnalysisRunTargetText } from './AnalysisRunTargetButton'
 import { AnalysisDrawerHeaderActions } from './AnalysisDrawerHeaderActions'
 import type { UseMarketAnalysisTimelineResult } from './useMarketAnalysisTimeline'
-import { ZodiacHallContainer } from './zodiacHall/ZodiacHallContainer'
+import { HallOutlet } from '@platform/agent-hall/desktop/HallOutlet'
+// 业务详情页的注册由产品页面模块自己加载（壳不 import 产品、不替产品加载业务注册）。
+import './zodiacHall/zodiacHallDetailModules'
 
 /**
  * 殿挂进布局的那一块（2026-12-11）：抽屉（≤1303）与右栏（>1303）都用同一份节点。
@@ -15,6 +17,17 @@ import { ZodiacHallContainer } from './zodiacHall/ZodiacHallContainer'
  * 动作：宽档没有抽屉标题行，三颗画在块自己头上（`__section-head`）；窄档的同一份节点进抽屉，
  * 动作在抽屉标题行里，所以 `compact` 时不画这一段。
  */
+/** 产品文案解析口适配：壳殿用真实 actorKey 拼兜底动作词键，这里映射到产品的角色后缀键。 */
+function resolveHallText(resolveText: (key: string) => string): (key: string, params?: Readonly<Record<string, string | number>>) => string {
+  const ACTION_PREFIX = 'pages.intelligence.portal.dashboard.workLog.hall.action.'
+  return (key, _params) => {
+    if (key.startsWith(ACTION_PREFIX)) {
+      return resolveText(`${ACTION_PREFIX}${key.slice(ACTION_PREFIX.length).replace(/^zodiac-/, '')}`)
+    }
+    return resolveText(key)
+  }
+}
+
 export function AnalysisHallNode(input: Readonly<{
   compact: boolean
   resolveText: (key: string) => string
@@ -40,7 +53,7 @@ export function AnalysisHallNode(input: Readonly<{
           />
         </div>
       )}
-      <ZodiacHallContainer resolveText={input.resolveText} />
+      <HallOutlet resolveText={resolveHallText(input.resolveText)} />
     </div>
   )
 }

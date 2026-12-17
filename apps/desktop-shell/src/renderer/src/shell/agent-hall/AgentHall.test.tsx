@@ -1,0 +1,196 @@
+// @vitest-environment happy-dom
+/**
+ * B2b 壳层殿的渲染判据：
+ *  - 只画主代理人一格（名册 lead；小弟不占格、灰色 lead 仍占格）；
+ *  - 小弟写的行归并到所属 lead 的格（点 lead-a 看到两行，其中一行是 deputy 写的）；
+ *  - 行内写真实执行者（真实 actorKey → 名册 title）；活动条也写真实执行者；
+ *  - 卡片结论读 statusChip（labelKey 由产品 resolveText 解析），解不出退回该行状态词（不印键名）；
+ *  - 丑牛事业部不画；抽屉骨架 + 默认渲染（通用字段）+ 业务覆盖优先。
+ */
+import { act, createElement } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, describe, expect, it } from 'vitest'
+
+import type { AgentHallProjection } from '@platform/agent-hall/contracts/projection'
+import type { WorkLogActivitySnapshot } from '@platform/agent-hall/read/workLogActivity'
+import type { WorkLogDetail, WorkLogListItem, WorkLogPage } from '@platform/agent-hall/read/workLogShapes'
+import { registerHallDetailContent, resetHallDetailContentsForTest } from '@platform/agent-hall/desktop/detailRegistry'
+
+import { AgentHall } from './AgentHall'
+import { AgentHallContainer } from './AgentHallContainer'
+import { hallCopyOf } from './text'
+import { hallLeadActors, policyOf } from './roster'
+import type { AgentHallFeedPorts, AgentHallFeedState } from './agentHallFeed'
+
+let root: Root | undefined
+
+afterEach(async () => {
+  await act(async () => root?.unmount())
+  root = undefined
+  document.body.innerHTML = ''
+  resetHallDetailContentsForTest()
+})
+
+const T = '2026-12-17T10:00:00.000Z'
+
+function itemOf(workKey: string, actorKey: string, status: WorkLogListItem['status'], extra: Partial<WorkLogListItem> = {}): WorkLogListItem {
+  return {
+    seq: 1, workKey, revision: 1, actorKey, moduleId: null, eventKind: 'work', status,
+    titleKey: 'title.key', titleParams: { object: '对象' }, occurredAt: T, recordedAt: T,
+    bodyState: 'ok', detailRef: {}, ...extra
+  }
+}
+
+const roster = [
+  { agentId: 'lead-a', capabilityId: 'cap-a', role: 'lead' as const, title: { 'zh-CN': '甲 · 场所A', 'en-US': 'A' }, color: 'sky', order: 1 },
+  { agentId: 'lead-b', capabilityId: 'cap-b', role: 'lead' as const, title: { 'zh-CN': '乙 · 场所B', 'en-US': 'B' }, order: 2 },
+  { agentId: 'deputy-a', capabilityId: 'cap-a', role: 'deputy' as const, ownerAgentId: 'lead-a', title: { 'zh-CN': '小甲 · 场所A', 'en-US': 'Deputy A' }, order: 3 }
+]
+const declarations = [
+  { actorKey: 'lead-a', enabled: true, payloadSchemaVersion: 1, eventKinds: ['work' as const], titleKeys: ['title.key'], detailRef: [], payload: { fields: [{ name: 'note', labelKeys: ['lbl.note'] }] } },
+  { actorKey: 'lead-b', enabled: false, payloadSchemaVersion: 1, eventKinds: [] as const, titleKeys: [], detailRef: [], payload: { fields: [] } },
+  { actorKey: 'deputy-a', enabled: true, payloadSchemaVersion: 1, eventKinds: ['work' as const], titleKeys: [], detailRef: [], payload: { fields: [] } }
+]
+
+const resolveText = (key: string): string => {
+  if (key === 'chip.ok') return '已发布'
+  if (key === 'title.key') return '甲 · 场所A · 研判'
+  if (key === 'lbl.note') return '备注'
+  return key
+}
+
+const projection: AgentHallProjection = { roster, declarations, duty: { today: 2, lastAt: T, failed: 0 } }
+
+const feedState = (items: readonly WorkLogListItem[], activity: WorkLogActivitySnapshot | null = null): AgentHallFeedState => ({
+  items, cursor: items[0]?.seq ?? null, status: 'ready', unreadable: false, pendingNewRecords: 0, cursorReset: false,
+  activity, hasMore: false, loadingOlder: false
+})
+
+async function mount(element: ReturnType<typeof createElement>): Promise<HTMLElement> {
+  const container = document.createElement('div')
+  document.body.append(container)
+  root = createRoot(container)
+  await act(async () => root?.render(element))
+  await act(async () => { await Promise.resolve(); await Promise.resolve() })
+  return container
+}
+
+function hallProps(items: readonly WorkLogListItem[], activity: WorkLogActivitySnapshot | null = null) {
+  const policy = policyOf(roster)
+  const copy = hallCopyOf('zh-CN')
+  return {
+    feed: feedState(items, activity),
+    actors: hallLeadActors(roster, declarations, 'zh-CN').map((actor) => ({ ...actor, running: 0, todayCount: 0, lastOccurredAt: null })),
+    activity,
+    duty: projection.duty,
+    detail: null,
+    roster,
+    declarations,
+    language: 'zh-CN' as const,
+    copy,
+    resolveText,
+    timeOf: () => '10:00',
+    dayOf: (iso: string) => iso.slice(0, 10),
+    onRetry: () => undefined,
+    onLoadNewer: () => undefined,
+    onLoadEarlier: () => undefined,
+    hasMore: false,
+    loadingEarlier: false,
+    onOpen: () => undefined,
+    leadOf: (actorKey: string) => policy.leadOf(actorKey)
+  }
+}
+
+describe('壳层殿渲染', () => {
+  const items = [
+    itemOf('w:1', 'lead-a', 'running', { seq: 1, statusChip: { labelKey: 'chip.ok', tone: 'ok' } }),
+    itemOf('w:2', 'deputy-a', 'succeeded', { seq: 2 }),
+    itemOf('w:3', 'lead-b', 'failed', { seq: 3 })
+  ]
+  const activity: WorkLogActivitySnapshot = {
+    revision: 1,
+    items: [{ actorKey: 'deputy-a', workKey: 'w:2', step: 'analyzing', startedAt: T, lastBeatAt: T, stalled: false }]
+  }
+
+  it('只画主代理人一格；小弟写的行归并到 lead 格；行内写真实执行者；chip 解析不出退回状态词', async () => {
+    const el = await mount(createElement(AgentHall, hallProps(items, activity)))
+    const cells = [...el.querySelectorAll('.agent-hall__actor')].map((node) => node.getAttribute('data-actor'))
+    expect(cells).toEqual(['lead-a', 'lead-b'])
+    expect(el.querySelector('.agent-hall__actor[data-actor="lead-b"]')?.getAttribute('data-enabled')).toBe('false')
+    expect(el.textContent).not.toContain('事业部')
+
+    // 卡片：三行，deputy 那一行头写真实执行者（小甲），不是改写成的甲
+    const cards = [...el.querySelectorAll('.agent-hall__card')]
+    expect(cards).toHaveLength(3)
+    const rows = cards.map((card) => ({
+      actor: card.closest('li')?.getAttribute('data-actor'),
+      who: card.querySelector('.agent-hall__card-who')?.textContent ?? '',
+      pill: card.querySelector('.status-pill__label')?.textContent ?? ''
+    }))
+    expect(rows.find((row) => row.actor === 'deputy-a')?.who).toContain('小甲')
+    // chip 解析得出来就用它；解析不出的退回该行状态词
+    expect(rows.find((row) => row.actor === 'lead-a')?.pill).toBe('已发布')
+    expect(rows.find((row) => row.actor === 'deputy-a')?.pill).toBe('已完成')
+    // 活动条写真实执行者 + 步骤词
+    expect(el.querySelector('.agent-hall__activity')?.textContent).toContain('小甲')
+    expect(el.querySelector('.agent-hall__activity')?.textContent).toContain('分析中')
+
+    // 点 lead-a 这一格：看到自己的行 + 小弟写的行（归并），看不到 lead-b 的行
+    await act(async () => {
+      ;(el.querySelector('.agent-hall__actor[data-actor="lead-a"]') as HTMLButtonElement).click()
+    })
+    const filtered = [...el.querySelectorAll('.agent-hall__card')].map((card) => card.closest('li')?.getAttribute('data-actor'))
+    expect([...filtered].sort()).toEqual(['deputy-a', 'lead-a'])
+  })
+
+  it('点行开抽屉：骨架 + 默认通用渲染；业务注册覆盖默认（overrides 优先）', async () => {
+    const detail: WorkLogDetail = {
+      workKey: 'w:1',
+      items: [{ ...items[0]!, payload: { note: '这是一句备注' }, detailRef: {} }],
+      bodyState: 'ok'
+    }
+    const page: WorkLogPage = { items: [items[0]!], nextAfterSeq: 1, nextBeforeSeq: null, oldestSeq: 1, hasMore: false, cursorExpired: false }
+    const ports: AgentHallFeedPorts = {
+      list: async () => page,
+      subscribe: () => () => undefined,
+      subscribeActivity: () => () => undefined,
+      activity: async () => ({ revision: 1, items: [] })
+    }
+    const client = {
+      list: async () => page,
+      detail: async () => detail,
+      activity: async () => ({ revision: 1, items: [] as const }),
+      statusSummary: async () => [],
+      completeness: async () => ({ cutoff: T, historical: 0, byActor: [] }),
+      projection: async () => projection
+    }
+    const el = await mount(createElement(AgentHallContainer, {
+      resolveText: (key: string) => key,
+      client: client as never,
+      ports,
+      projection,
+      detailOf: async () => detail
+    }))
+    await act(async () => {
+      ;(el.querySelector('.agent-hall__card') as HTMLButtonElement).click()
+    })
+    await act(async () => { await Promise.resolve(); await Promise.resolve() })
+    const drawer = document.querySelector('.agent-task-detail')
+    expect(drawer).not.toBeNull()
+    const body = document.querySelector('.agent-task-detail__body')?.textContent ?? ''
+    // resolveText 对 lbl.note 返回键名 → 默认渲染跳过那一格、不印键名；meta 行照常
+    expect(body).not.toContain('lbl.note')
+    expect(body).toContain('甲 · 场所A')
+
+    // 业务注册覆盖默认：关掉再开（同 kind 下次解析时业务渲染胜出）
+    await act(async () => {
+      ;(document.querySelector('.agent-task-detail__mask') as HTMLElement).click()
+    })
+    registerHallDetailContent('lead-a', () => createElement('div', { 'data-probe': 'business' }, '业务详情'))
+    await act(async () => {
+      ;(el.querySelector('.agent-hall__card') as HTMLButtonElement).click()
+    })
+    await act(async () => { await Promise.resolve(); await Promise.resolve() })
+    expect(document.querySelector('[data-probe="business"]')).not.toBeNull()
+  })
+})

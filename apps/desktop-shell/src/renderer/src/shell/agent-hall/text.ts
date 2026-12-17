@@ -34,6 +34,26 @@ export function fillHallParams(text: string, params?: Readonly<Record<string, st
   return Object.entries(params).reduce((acc, [name, value]) => acc.split(`{${name}}`).join(String(value)), text)
 }
 
+/**
+ * 解析一个键：`agentHall.*` 走壳文案表；其余是产品数据键，走 `resolveText`（返回键名视为解析不出 → 空串）。
+ * 给 `StatusPill` 之类的「只收键 + 解析器」组件用——键始终是真的键，不用零参箭头硬塞句子。
+ */
+export function resolveHallKey(
+  copy: HallCopy,
+  key: string,
+  resolveText: (key: string, params?: Record<string, string | number>) => string
+): string {
+  if (key.startsWith('agentHall.')) {
+    return hallTextOf(copy, key.slice('agentHall.'.length) as HallCopyKey)
+  }
+  try {
+    const text = resolveText(key)
+    return text === key ? '' : text
+  } catch {
+    return ''
+  }
+}
+
 /** 生命周期状态词；认不出的状态退回状态串本身（不印键名）。 */
 export function statusWordOf(copy: HallCopy, status: WorkLogStatus | string): string {
   const table = copy.status as Readonly<Record<string, string>>
