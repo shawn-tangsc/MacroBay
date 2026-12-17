@@ -8,6 +8,15 @@
  */
 export type AgentHallAppendedPayload = Readonly<{ maxSeq: number }>
 export type AgentHallActivityPayload = Readonly<{ revision: number }>
+export type AgentHallStreamPayload = Readonly<{ maxSeq: number }>
+
+/** 流水推送：合并节流后只发 `{ maxSeq }`（写者同一次批次多条也只发一次），渲染层收到后自己重拉。 */
+export function parseAgentHallStream(raw: unknown): AgentHallStreamPayload | undefined {
+  if (typeof raw !== 'object' || raw === null) return undefined
+  const maxSeq = (raw as { maxSeq?: unknown }).maxSeq
+  if (typeof maxSeq !== 'number' || !Number.isSafeInteger(maxSeq) || maxSeq <= 0) return undefined
+  return Object.freeze({ maxSeq })
+}
 
 /** 载荷形状不对就整条丢掉（读方不许因为一条畸形载荷去「全量重读」）。 */
 export function parseAgentHallAppended(raw: unknown): AgentHallAppendedPayload | undefined {
@@ -24,7 +33,7 @@ export function parseAgentHallActivity(raw: unknown): AgentHallActivityPayload |
   return Object.freeze({ revision })
 }
 
-type AgentHallEventSender = (event: 'appended' | 'activity', payload: unknown) => void
+type AgentHallEventSender = (event: 'appended' | 'activity' | 'stream', payload: unknown) => void
 
 let sender: AgentHallEventSender | undefined
 
@@ -38,4 +47,8 @@ export function emitAgentHallAppended(payload: AgentHallAppendedPayload): void {
 
 export function emitAgentHallActivity(payload: AgentHallActivityPayload): void {
   sender?.('activity', Object.freeze({ revision: payload.revision }))
+}
+
+export function emitAgentHallStream(payload: AgentHallStreamPayload): void {
+  sender?.('stream', Object.freeze({ maxSeq: payload.maxSeq }))
 }

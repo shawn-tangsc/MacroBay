@@ -10,6 +10,7 @@ import { currentAgentHallReadPorts } from '../../../agent-hall/contracts/readPor
 import { currentHallRecordVerdictPort } from '../../../agent-hall/contracts/verdict'
 import { parseAgentHallListInput } from '../../../agent-hall/read/workLogListRequest'
 import { applyHallVerdictsOnDetail, applyHallVerdictsOnPage } from '../../../agent-hall/read/workLogVerdict'
+import { readHallLines } from '../../../agent-hall/runtime/hallStreamLog'
 import { IpcChannels } from '../../ipc/channels'
 
 const UNCONFIGURED = Object.freeze({ state: 'unavailable' as const, reasonCode: 'agent-hall-read-unconfigured' })
@@ -79,4 +80,7 @@ export function registerAgentHallIpc(ipc: IpcMain): void {
       return UNREADABLE
     }
   })
+
+  // zsh 监听帧（§9.5）：纯内存流水，只读最近最多 100 条；不落库、不猜库。
+  ipc.handle(IpcChannels.agentHallStream, () => ({ state: 'available', lines: readHallLines() }))
 }

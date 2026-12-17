@@ -19,6 +19,7 @@ import {
   resetHallRecordVerdictPortForTests
 } from '../../../agent-hall/contracts/verdict'
 import type { WorkLogDetail, WorkLogPage } from '../../../agent-hall/read/workLogShapes'
+import { appendHallLine, resetHallStreamForTests } from '../../../agent-hall/runtime/hallStreamLog'
 import { IpcChannels } from '../../ipc/channels'
 import { registerAgentHallIpc } from './agentHallIpc'
 
@@ -55,6 +56,7 @@ beforeEach(() => {
   resetAgentRosterForTests()
   resetAgentHallDutyPortForTests()
   resetActorDeclarationsForTests()
+  resetHallStreamForTests()
 })
 
 describe('agentHall.* 平台通道', () => {
@@ -67,6 +69,17 @@ describe('agentHall.* 平台通道', () => {
     expect(handlers.get(IpcChannels.agentHallStatusSummary)!({})).toEqual({ state: 'unavailable', reasonCode: 'agent-hall-read-unconfigured' })
     expect(handlers.get(IpcChannels.agentHallActivity)!({})).toEqual({ state: 'unavailable', reasonCode: 'agent-hall-read-unconfigured' })
     expect(handlers.get(IpcChannels.agentHallCompleteness)!({}, undefined)).toEqual({ state: 'unavailable', reasonCode: 'agent-hall-read-unconfigured' })
+  })
+
+  it('stream：只读内存流水（最近最多 100 条），空缓冲也是 available + 空数组', () => {
+    const handlers = installIpc()
+    const stream = handlers.get(IpcChannels.agentHallStream)!
+    expect(stream({})).toEqual({ state: 'available', lines: [] })
+    appendHallLine({ tone: 'run', text: 'line-1' })
+    expect(stream({})).toEqual({
+      state: 'available',
+      lines: [expect.objectContaining({ seq: 1, tone: 'run', text: 'line-1' })]
+    })
   })
 
   it('注册一次后只转发：list/detail 带出 verdict 的通用 statusChip / statusConflict', () => {

@@ -533,7 +533,13 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
     safeSendToMainWindow(getMainWindow, IpcChannels.productIpcEvent, { productId, event, data })
   })
   registerAgentHallEventSender((event, payload) => {
-    safeSendToMainWindow(getMainWindow, event === 'appended' ? IpcChannels.agentHallAppended : IpcChannels.agentHallActivityEvent, payload)
+    const channel =
+      event === 'appended'
+        ? IpcChannels.agentHallAppended
+        : event === 'activity'
+          ? IpcChannels.agentHallActivityEvent
+          : IpcChannels.agentHallStreamEvent
+    safeSendToMainWindow(getMainWindow, channel, payload)
   })
   registerAgentHallDutyPort({ read: () => channelDispatchRuns.summaryForDay({ timeZone: shellTimeZone.get() }) })
   const productIpcRegistry = createProductIpcRegistry()

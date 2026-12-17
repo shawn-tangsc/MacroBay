@@ -79,7 +79,25 @@ export {
   type HallStatusChip,
   type HallStatusChipTone
 } from './contracts/verdict'
-export { emitAgentHallActivity, emitAgentHallAppended, registerAgentHallEventSender } from './runtime/events'
+export {
+  emitAgentHallActivity,
+  emitAgentHallAppended,
+  emitAgentHallStream,
+  parseAgentHallStream,
+  registerAgentHallEventSender,
+  type AgentHallStreamPayload
+} from './runtime/events'
+export {
+  HALL_LINE_TONES,
+  HALL_STREAM_COALESCE_MS,
+  HALL_STREAM_LIMIT,
+  HALL_STREAM_TEXT_LIMIT,
+  appendHallLine,
+  readHallLines,
+  sanitizeHallLineText,
+  type HallLine,
+  type HallLineTone
+} from './runtime/hallStreamLog'
 export { applyHallVerdictsOnDetail, applyHallVerdictsOnPage } from './read/workLogVerdict'
 export { parseAgentHallListInput } from './read/workLogListRequest'
 
