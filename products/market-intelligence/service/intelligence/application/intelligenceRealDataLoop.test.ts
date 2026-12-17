@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import { createIntelligencePipeline } from './intelligencePipeline'
 import { createIntelligenceSourcesService } from './intelligenceSourcesService'
-import { createInMemoryProfileStorage, createSourceProfileStore } from './sourceProfileStore'
+import { createInMemoryProfileStorage, createSourceProfileStore } from '@capabilities/data-sources'
 import { createIntelligenceWorkspaceQueries } from './intelligenceWorkspaceQueries'
 import { createEmptyWatchlistScope, EMPTY_EXPOSURE_SNAPSHOT, buildMonitoringScope } from '@capabilities/data-sources'
 import type { WorkspaceMatchContext } from './intelligenceWorkspaceQueries'

@@ -5,8 +5,8 @@ import type {
   IntelligenceSourceReadiness
 } from '@capabilities/data-sources'
 import { sourceRequiresCredential } from '@capabilities/data-sources'
-import type { IntelligenceSourceFreshnessStatus } from '../schema/intelligenceSourcesContracts'
-import { resolveSourceFreshnessStatus } from '../schema/intelligenceSourcesContracts'
+import type { IntelligenceSourceFreshnessStatus } from '@capabilities/data-sources'
+import { resolveSourceFreshnessStatus } from '@capabilities/data-sources'
 import type { MetricIntelligenceEvent } from '@capabilities/data-sources'
 import {
   getIntelligenceSourceDefinition,

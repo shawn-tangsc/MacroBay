@@ -1,4 +1,4 @@
-import { sanitizeSafeView } from '../schema/intelligenceSourcesContracts'
+import { sanitizeSafeView } from '@capabilities/data-sources'
 import { ProductToolGuardError } from './capabilityTypes'
 import {
   CREDENTIAL_KEY_NAMES,

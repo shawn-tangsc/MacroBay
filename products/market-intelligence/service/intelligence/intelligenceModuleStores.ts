@@ -4,12 +4,12 @@ import { join } from 'node:path'
 import type { EventBusRuntime } from '@platform/message-bus'
 import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
-import { createIntelligenceFetchText, executeIntelligenceFetchTarget } from './adapters/intelligenceHttpFetch'
+import { createIntelligenceFetchText, executeIntelligenceFetchTarget } from '@capabilities/data-sources'
 import { createIntelligencePipeline } from './application/intelligencePipeline'
 import { createSourceIssueWiring } from './application/sourceIssueWiring'
 import { createIntelligenceEventPublisher } from './application/intelligenceEventPublisher'
 import { createRawRecordStore } from '@capabilities/data-sources'
-import { createProfileJsonStorage, createSourceProfileStore } from './application/sourceProfileStore'
+import { createProfileJsonStorage, createSourceProfileStore } from '@capabilities/data-sources'
 import { DEFAULT_SOURCE_FRESHNESS_MS } from '@capabilities/data-sources'
 import {
   createIntelligenceCredentialJsonStorage,

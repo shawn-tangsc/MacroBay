@@ -1,4 +1,4 @@
-import type { SourceProfileStore } from '../application/sourceProfileStore'
+import type { SourceProfileStore } from '@capabilities/data-sources'
 import { defaultMacroCalendarProviderProfile, type MacroCalendarProviderProfile } from './macroCalendarProviderProfile'
 import type { MacroCalendarProviderProfileStore } from './macroCalendarProviderProfileStore'
 

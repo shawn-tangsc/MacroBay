@@ -4,7 +4,7 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { createIntelligencePipeline } from './intelligencePipeline'
-import { createInMemoryProfileStorage, createSourceProfileStore } from './sourceProfileStore'
+import { createInMemoryProfileStorage, createSourceProfileStore } from '@capabilities/data-sources'
 import { parseProcessingLabels } from '@capabilities/data-sources'
 
 describe('source classification pipeline', () => {

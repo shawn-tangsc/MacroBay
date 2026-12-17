@@ -26,7 +26,7 @@ import type { IntelligenceSourcesService } from './intelligenceSourcesService'
 import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
 import type { IntelligenceTranslationService } from './intelligenceTranslationService'
 import type { IntelligenceTranslationStatus } from '@capabilities/data-sources'
-import { resolveSourceFreshnessStatus } from '../schema/intelligenceSourcesContracts'
+import { resolveSourceFreshnessStatus } from '@capabilities/data-sources'
 import { getIntelligenceSourceDefinition, isDefillamaStablecoinRetiredPath } from '@capabilities/data-sources'
 import {
   type IntelligenceAssessmentStatus,
@@ -217,7 +217,7 @@ export type IntelligenceOperationsHealthView = {
   sources: Array<{
     sourceId: string
     sourceName: string
-    runtimeStatus: import('../schema/intelligenceSourcesContracts').IntelligenceSourceFreshnessStatus
+    runtimeStatus: import('@capabilities/data-sources').IntelligenceSourceFreshnessStatus
     workerStatus?: string
     lastSuccessAt?: string
     lastFailureAt?: string

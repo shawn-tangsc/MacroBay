@@ -44,7 +44,7 @@ import { resolveFactSource, type FactSourceResolution, type MarketFactId } from 
 import type { MacroCalendarEvidenceArchive } from './macro-calendar/macroCalendarEvidenceArchive'
 import type { IntelligencePipeline } from './application/intelligencePipeline'
 import type { RawRecordStore } from '@capabilities/data-sources'
-import type { SourceProfileStore } from './application/sourceProfileStore'
+import type { SourceProfileStore } from '@capabilities/data-sources'
 import type { IntelligenceCredentialStore } from '@capabilities/data-sources'
 
 /**

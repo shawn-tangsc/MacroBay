@@ -1,18 +1,12 @@
-import type {
-  IntelligenceCollectionPreset,
-  IntelligenceRuntimeValidationIssue,
-  IntelligenceSourceAdapterType,
-  IntelligenceSourceConfig,
-  IntelligenceSourceDefinition,
-  IntelligenceSourceProfile
-} from '@capabilities/data-sources'
-import { sourceRequiresCredential } from '@capabilities/data-sources'
-import { getSource } from '@capabilities/data-sources'
-import { isMacroSourceId } from '@capabilities/data-sources'
-import { isDefillamaStablecoinRetiredPath } from '@capabilities/data-sources'
-import { cryptoEtfRefreshSchedulePolicy } from '@capabilities/data-sources'
-import { isZeroXRouterSource } from '@capabilities/data-sources'
-import { dashboardSourceSurfacePolicy, type SafeSourceScheduleRule } from '../schema/intelligenceSourcesContracts'
+import type { IntelligenceCollectionPreset, IntelligenceRuntimeValidationIssue, IntelligenceSourceAdapterType, IntelligenceSourceConfig, IntelligenceSourceDefinition, IntelligenceSourceProfile } from '../schema/intelligenceSource'
+import { sourceRequiresCredential } from '../schema/intelligenceSource'
+import { getSource } from './providerRegistry'
+import { isMacroSourceId } from './macroSourceCatalogMetadata'
+import { isDefillamaStablecoinRetiredPath } from './sourceCatalog'
+import { cryptoEtfRefreshSchedulePolicy } from './cryptoEtfRefreshSchedule'
+import { isZeroXRouterSource } from './zeroXRouterSourcePolicy'
+import type { SafeSourceScheduleRule } from '../schema/intelligenceSourcesContracts'
+import { dashboardSourceSurfacePolicy } from '../schema/intelligenceSourcesContracts'
 
 export type ResolveRuntimeConfigInput = {
   definition: IntelligenceSourceDefinition

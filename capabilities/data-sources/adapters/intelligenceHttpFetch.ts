@@ -1,10 +1,10 @@
-import { intelligenceHttpRequest } from '@capabilities/data-sources'
-import type { MetricFetchTarget } from '@capabilities/data-sources'
+import { intelligenceHttpRequest } from './intelligenceHttpClient'
+import type { MetricFetchTarget } from './resolveMacroMetricFetchTargets'
 
-import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
-import { sourceSupportsCredentials } from '@capabilities/data-sources'
+import { getIntelligenceSourceDefinition } from '../application/sourceCatalog'
+import { sourceSupportsCredentials } from '../schema/intelligenceSource'
 import type { SourceProfileStore } from '../application/sourceProfileStore'
-import type { IntelligenceCredentialStore } from '@capabilities/data-sources'
+import type { IntelligenceCredentialStore } from '../store/intelligenceCredentialStore'
 
 export const INTELLIGENCE_DEFAULT_USER_AGENT = 'MacroBay/1.0 (intelligence-collector; +https://macrobay.app)'
 

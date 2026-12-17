@@ -6,7 +6,7 @@ import type {
   NotificationSubmitOutcome,
   NotificationSubmitRequest
 } from '@platform/notifications/contracts/notificationSubmitContracts'
-import { createInMemoryProfileStorage, createSourceProfileStore } from '../application/sourceProfileStore'
+import { createInMemoryProfileStorage, createSourceProfileStore } from '@capabilities/data-sources'
 import { createInMemoryIntelligenceCredentialStorage, createIntelligenceCredentialStore } from '@capabilities/data-sources'
 import { createMacroMarketRuntime, type MacroMarketRuntime } from './macroMarketRuntime'
 import { createMacroMarketSnapshotQuery } from './macroMarketSnapshotQuery'

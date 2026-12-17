@@ -20,19 +20,19 @@ import {
   resolveAndValidateRuntimeConfig,
   resolveRuntimeConfig,
   resolveSafeDashboardSourceScheduleRule
-} from './sourceRuntimeConfig'
+} from '@capabilities/data-sources'
 import {
   sourceRequiresCredential,
   sourceSupportsCredentials,
   type IntelligenceSourceProfile
 } from '@capabilities/data-sources'
-import { createSourceProfileStore, type SourceProfileStore } from './sourceProfileStore'
-import { materializeDefaultSourceProfiles } from './defaultSourceProfiles'
+import { createSourceProfileStore, type SourceProfileStore } from '@capabilities/data-sources'
+import { materializeDefaultSourceProfiles } from '@capabilities/data-sources'
 import { probeIntelligenceSourceConnection } from './intelligenceSourceConnectivity'
 import { createSourceRuntimeOrchestrator } from './sourceRuntimeOrchestrator'
 import { syncSourceOwnedJobSchedules } from './sourceOwnedJobSchedules'
 import type { IntelligenceReplayService } from './intelligenceReplayService'
-import { validateIntelligenceCredential } from './intelligenceCredentialValidation'
+import { validateIntelligenceCredential } from '@capabilities/data-sources'
 import { isZeroXRouterSource } from '@capabilities/data-sources'
 import { createCredentialedProviderProbes } from './credentialedProviderProbes'
 import { createSourceRequestGovernanceQueue } from '@capabilities/data-sources'
@@ -49,8 +49,8 @@ import type {
   SafeRunNowResult,
   SafeIntelligenceSourceHealthView,
   SaveIntelligenceSourceProfileInput
-} from '../schema/intelligenceSourcesContracts'
-import { sanitizeSafeView } from '../schema/intelligenceSourcesContracts'
+} from '@capabilities/data-sources'
+import { sanitizeSafeView } from '@capabilities/data-sources'
 import {
   createInMemoryIntelligenceCredentialStorage,
   createIntelligenceCredentialStore,

@@ -25,8 +25,8 @@ import { settleNormalizedRecord } from './normalizeRecordOutcome'
 import { buildPipelineHealthSnapshot } from '@capabilities/data-sources'
 import { lastPublishedAtAdvanced, mergeNormalizeStreak, normalizeStreakUpdate, preserveLastPublishedAt, preserveNormalizeStreak } from '@capabilities/data-sources'
 import { resolveRevision } from '@capabilities/data-sources'
-import { createSourceProfileStore, createInMemoryProfileStorage } from './sourceProfileStore'
-import { resolveAndValidateRuntimeConfig } from './sourceRuntimeConfig'
+import { createSourceProfileStore, createInMemoryProfileStorage } from '@capabilities/data-sources'
+import { resolveAndValidateRuntimeConfig } from '@capabilities/data-sources'
 import { buildAssessmentFromImpacts, buildNeutralAssessment } from '@capabilities/data-sources'
 import {
   buildSentimentSignalFromAssessment,

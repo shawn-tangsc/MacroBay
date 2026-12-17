@@ -6,7 +6,7 @@ import { intelligenceRawRecordStartupRecoveryPolicy } from './intelligenceModule
 import { disableMaintenanceOnlyKeylessSources, migrateKeylessSourceDefaults } from '@capabilities/data-sources'
 import type { createIntelligenceSourcesService } from './application/intelligenceSourcesService'
 import type { MarketAnalysisRuntime } from './jobs/registerMarketAnalysisRuntime'
-import type { SourceProfileStore } from './application/sourceProfileStore'
+import type { SourceProfileStore } from '@capabilities/data-sources'
 import type { IntelligenceModulePlatformHooks } from './intelligenceModuleContracts'
 
 /**

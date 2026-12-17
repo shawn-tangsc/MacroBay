@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { createInMemoryProfileStorage, createSourceProfileStore } from '../application/sourceProfileStore'
+import { createInMemoryProfileStorage, createSourceProfileStore } from '@capabilities/data-sources'
 import { createUnifiedMacroCalendarProfileStore } from './macroCalendarUnifiedProfileStore'
 
 describe('unified macro calendar profile store', () => {

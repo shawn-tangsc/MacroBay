@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { createJobRuntime, type JobRuntime } from '@platform/jobs'
 
 import { createIntelligenceSourcesService } from './intelligenceSourcesService'
-import { createInMemoryProfileStorage, createSourceProfileStore } from './sourceProfileStore'
+import { createInMemoryProfileStorage, createSourceProfileStore } from '@capabilities/data-sources'
 import { createIntelligencePipeline } from './intelligencePipeline'
 import { registerIntelligenceJobs } from '../jobs/registerIntelligenceJobs'
 import {
@@ -11,7 +11,7 @@ import {
   createIntelligenceCredentialStore
 } from '@capabilities/data-sources'
 import { intelligenceCollectJobId } from './sourceRuntimeOrchestrator'
-import { createDefaultSourceProfile } from './sourceRuntimeConfig'
+import { createDefaultSourceProfile } from '@capabilities/data-sources'
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
 import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
 import {

@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 
 import { buildSourceCoverage } from './intelligenceSourceCoverage'
 import { createIntelligencePipeline } from './intelligencePipeline'
-import { createInMemoryProfileStorage, createSourceProfileStore } from './sourceProfileStore'
-import { createDefaultSourceProfile } from './sourceRuntimeConfig'
+import { createInMemoryProfileStorage, createSourceProfileStore } from '@capabilities/data-sources'
+import { createDefaultSourceProfile } from '@capabilities/data-sources'
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
 
 describe('intelligenceSourceCoverage', () => {

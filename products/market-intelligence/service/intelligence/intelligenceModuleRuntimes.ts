@@ -49,7 +49,7 @@ import type { createIntelligencePipeline } from './application/intelligencePipel
 import type { createIntelligenceTranslationService } from './application/intelligenceTranslationService'
 import type { createStructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
 import type { RawRecordStore } from '@capabilities/data-sources'
-import type { SourceProfileStore } from './application/sourceProfileStore'
+import type { SourceProfileStore } from '@capabilities/data-sources'
 import type { IntelligenceCredentialStore } from '@capabilities/data-sources'
 import type { createCapitalConditionsSourceIntegration } from './capital-conditions/capitalConditionsSourceIntegration'
 import type { createCapitalConditionsSnapshotQueryService } from './capital-conditions/capitalConditionsSnapshotQuery'

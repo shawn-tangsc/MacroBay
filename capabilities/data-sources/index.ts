@@ -123,3 +123,15 @@ export type { SourceConfigFact, SourceHealthFact } from './application/sourcePro
 export type { AgentView, PanelView, ProviderView, SettingsView, SourceHealthMarker, SourceHealthState, SourceView } from './application/sourceViewTypes'
 export { buildPipelineHealthSnapshot } from './application/pipelineHealth'
 export { agentView, countAgentGroups, isFailingHealthState, panelView, providerHealthMarker, providerHealthState, settingsView, sourceConfigSurface, sourceHealthMarker, sourceHealthState } from './application/sourceProjection'
+
+export type { CredentialProbeFailureCode } from './schema/credentialProbeFailureCode'
+export type { IntelligenceSourceFreshnessStatus, SafeConnectionTestResult, SafeCredentialProviderConnectionResult, SafeCredentialSaveResult, SafeCredentialTestResult, SafeIntelligenceSourceDefinition, SafeIntelligenceSourceDetailView, SafeIntelligenceSourceHealthView, SafeIntelligenceSourcesPageState, SafeReplayWindowResult, SafeRunNowResult, SafeSourceScheduleRule, SafeZeroXRouterConnectionResult, SaveIntelligenceSourceProfileInput } from './schema/intelligenceSourcesContracts'
+export { DASHBOARD_SOURCE_CONNECTION_IPC_METHOD, dashboardSourceSurfacePolicy, resolveConnectivityStatus, resolveSourceFreshnessStatus, sanitizeSafeView, toSafeHealthView } from './schema/intelligenceSourcesContracts'
+
+export type { SourceProfileStore } from './application/sourceProfileStore'
+export { INTELLIGENCE_DEFAULT_USER_AGENT, IntelligenceSourceFetchError, createIntelligenceFetchText, executeIntelligenceFetchTarget } from './adapters/intelligenceHttpFetch'
+export { materializeDefaultSourceProfiles } from './application/defaultSourceProfiles'
+export { validateIntelligenceCredential } from './application/intelligenceCredentialValidation'
+export { createInMemoryProfileStorage, createProfileJsonStorage, createSourceProfileStore } from './application/sourceProfileStore'
+export { blocksProductionCollection, createDefaultSourceProfile, hasProductOwnedCollection, resolveAndValidateRuntimeConfig, resolveRuntimeConfig, resolveSafeDashboardSourceScheduleRule } from './application/sourceRuntimeConfig'
+export { probeZeroXRouterConnection } from './application/zeroXRouterConnectionProbe'

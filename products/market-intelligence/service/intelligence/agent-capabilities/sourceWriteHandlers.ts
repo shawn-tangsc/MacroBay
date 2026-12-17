@@ -5,7 +5,7 @@ import {
   type IntelligenceRetentionMode,
   type IntelligenceScopePolicy
 } from '@capabilities/data-sources'
-import type { SaveIntelligenceSourceProfileInput } from '../schema/intelligenceSourcesContracts'
+import type { SaveIntelligenceSourceProfileInput } from '@capabilities/data-sources'
 import { ProductToolGuardError, type ToolCallContext } from './capabilityTypes'
 import type { WriteHandlerDeps } from './writeAudit'
 import { runAuditedWrite } from './writeAudit'

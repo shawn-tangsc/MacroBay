@@ -7,8 +7,8 @@ import {
   createInMemoryProfileStorage,
   createSourceProfileStore,
   type SourceProfileStore
-} from './sourceProfileStore'
-import { createDefaultSourceProfile } from './sourceRuntimeConfig'
+} from '@capabilities/data-sources'
+import { createDefaultSourceProfile } from '@capabilities/data-sources'
 import { getIntelligenceSourceDefinition, listIntelligenceSourceDefinitions } from '@capabilities/data-sources'
 import { createIntelligencePipeline } from './intelligencePipeline'
 import { registerIntelligenceJobs } from '../jobs/registerIntelligenceJobs'

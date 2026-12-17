@@ -3,14 +3,14 @@ import path from 'node:path'
 
 import { describe, expect, it, vi } from 'vitest'
 
-import { httpRequest } from '@platform/jobs'
+import { httpRequest } from '@platform/jobs/transport/httpClient'
 import type { HttpClientResponse } from '@platform/jobs/transport/httpClient'
 
 import { macroAdapterConfigForSource } from '@capabilities/data-sources'
 import { probeIntelligenceSourceConnection } from './intelligenceSourceConnectivity'
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
-import { createDefaultSourceProfile, resolveAndValidateRuntimeConfig } from './sourceRuntimeConfig'
-import { createInMemoryProfileStorage, createSourceProfileStore } from './sourceProfileStore'
+import { createDefaultSourceProfile, resolveAndValidateRuntimeConfig } from '@capabilities/data-sources'
+import { createInMemoryProfileStorage, createSourceProfileStore } from '@capabilities/data-sources'
 import {
   createInMemoryIntelligenceCredentialStorage,
   createIntelligenceCredentialStore,
@@ -25,8 +25,8 @@ vi.mock('@platform/network/platformFetch', () => ({
   getPlatformFetch: () => (async () => new Response('', { status: 200 })) as unknown as typeof fetch
 }))
 
-vi.mock('@platform/jobs', async () => {
-  const actual = await vi.importActual<typeof import('@platform/jobs')>('@platform/jobs')
+vi.mock('@platform/jobs/transport/httpClient', async () => {
+  const actual = await vi.importActual<typeof import('@platform/jobs/transport/httpClient')>('@platform/jobs/transport/httpClient')
   return {
     ...actual,
     httpRequest: vi.fn()

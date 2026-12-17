@@ -19,7 +19,7 @@ import { createMarketIntelligencePublicQueryService } from './public-query/publi
 import { createIntelligenceTranslationService } from './application/intelligenceTranslationService'
 import { createDefaultTranslationSettings } from '@capabilities/data-sources'
 import { createRawRecordStore } from '@capabilities/data-sources'
-import { createSourceProfileStore } from './application/sourceProfileStore'
+import { createSourceProfileStore } from '@capabilities/data-sources'
 import { createNewsSentimentSettingsStore } from './news-sentiment/newsSentimentSettingsStore'
 import { createNewsSentimentSqliteStore } from './news-sentiment/newsSentimentStore'
 import { createNewsSentimentEnrichmentService } from './news-sentiment/newsSentimentEnrichmentService'

@@ -4,7 +4,7 @@ import type {
   IntelligenceSourceProfile,
   IntelligenceSourceReadiness
 } from '@capabilities/data-sources'
-import { resolveSourceFreshnessStatus } from '../schema/intelligenceSourcesContracts'
+import { resolveSourceFreshnessStatus } from '@capabilities/data-sources'
 import { isDefillamaStablecoinRetiredPath, listIntelligenceSourceDefinitions } from '@capabilities/data-sources'
 import { resolveMacroFreshnessWindowMs } from '@capabilities/data-sources'
 import type { IntelligencePipeline } from './intelligencePipeline'

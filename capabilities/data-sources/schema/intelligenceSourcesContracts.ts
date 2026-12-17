@@ -2,11 +2,10 @@ import type {
   IntelligenceSourceConfig,
   IntelligenceSourceDefinition,
   IntelligenceSourceProfile
-} from '@capabilities/data-sources'
-import type { CredentialProbeFailureCode } from '../application/credentialedProviderProbes'
-import type { IntelligencePipelineHealth } from '../application/intelligencePipeline'
-import type { SourceStaleMeasurements } from '@capabilities/data-sources'
-import type { SourceStaleReason } from '@capabilities/data-sources'
+} from './intelligenceSource'
+import type { CredentialProbeFailureCode } from './credentialProbeFailureCode'
+import type { IntelligencePipelineHealth, SourceStaleMeasurements } from '../application/pipelineHealth'
+import type { SourceStaleReason } from '../application/sourceStaleness'
 
 export type SafeIntelligenceSourceDefinition = Omit<IntelligenceSourceDefinition, 'requestGovernance'>
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { dashboardSourceSurfacePolicy, resolveSourceFreshnessStatus, toSafeHealthView } from './intelligenceSourcesContracts'
+import { dashboardSourceSurfacePolicy, resolveSourceFreshnessStatus, toSafeHealthView } from '@capabilities/data-sources'
 
 describe('dashboard source surface policy', () => {
   it('allows the fixed DeFiLlama probe separately from its schedule projection', () => {

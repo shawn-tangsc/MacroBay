@@ -1,8 +1,8 @@
 import { join } from 'node:path'
 
-import { INTELLIGENCE_DEFAULT_USER_AGENT } from '../adapters/intelligenceHttpFetch'
+import { INTELLIGENCE_DEFAULT_USER_AGENT } from '@capabilities/data-sources'
 import { intelligenceHttpRequest } from '@capabilities/data-sources'
-import type { SourceProfileStore } from '../application/sourceProfileStore'
+import type { SourceProfileStore } from '@capabilities/data-sources'
 import { createMarketCandlesRateLimiter } from './marketCandlesRateLimiter'
 import { createMarketCandlesStore, marketCandlesStoragePolicy } from './marketCandlesStore'
 import { marketCandlesProviders } from './marketCandlesProviderPolicy'

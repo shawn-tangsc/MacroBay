@@ -6,7 +6,7 @@ import {
   parseBinanceArticleListResponse
 } from '@capabilities/data-sources'
 import { intelligenceHttpRequest } from '@capabilities/data-sources'
-import { executeIntelligenceFetchTarget } from '../adapters/intelligenceHttpFetch'
+import { executeIntelligenceFetchTarget } from '@capabilities/data-sources'
 import {
   buildOkxAnnouncementsQueryUrl,
   buildOkxAnnouncementsRequestHeaders,
@@ -15,7 +15,7 @@ import {
 } from '@capabilities/data-sources'
 import { resolveMacroProbeTarget } from '@capabilities/data-sources'
 import { isMacroSourceId } from '@capabilities/data-sources'
-import type { SourceProfileStore } from '../application/sourceProfileStore'
+import type { SourceProfileStore } from '@capabilities/data-sources'
 import type { IntelligenceSourceConfig } from '@capabilities/data-sources'
 import type { IntelligenceCredentialStore } from '@capabilities/data-sources'
 

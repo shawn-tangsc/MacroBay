@@ -4,7 +4,7 @@ import type {
   IntelligenceSourceProfile,
   IntelligenceSourceDefinition
 } from '@capabilities/data-sources'
-import type { SafeIntelligenceSourceDetailView } from '../../../service/intelligence/schema/intelligenceSourcesContracts'
+import type { SafeIntelligenceSourceDetailView } from '@capabilities/data-sources'
 import { intelligenceSourcesClient } from '../../shared/ipc/intelligenceSourcesClient'
 import { notifySettingsRevision, subscribeSettingsRevision } from '../../shared/events/settingsRevision'
 import { createSettingsOrigin, writeSourceEnabled } from './sourceWrites'

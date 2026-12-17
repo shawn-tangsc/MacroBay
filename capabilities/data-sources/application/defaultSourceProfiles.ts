@@ -1,5 +1,5 @@
-import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
-import { listIntelligenceSourceDefinitions } from '@capabilities/data-sources'
+import type { IntelligenceSourceProfile } from '../schema/intelligenceSource'
+import { listIntelligenceSourceDefinitions } from './sourceCatalog'
 import { createDefaultSourceProfile } from './sourceRuntimeConfig'
 
 export type DefaultProfileStore = Readonly<{

@@ -8,7 +8,7 @@ import type {
 import type {
   SafeIntelligenceSourceHealthView,
   SafeSourceScheduleRule
-} from '../schema/intelligenceSourcesContracts'
+} from '@capabilities/data-sources'
 import type { IntelligenceTimelineRow } from '../application/intelligenceWorkspaceQueries'
 
 export type SourceDomain = 'dashboard' | 'calendar'

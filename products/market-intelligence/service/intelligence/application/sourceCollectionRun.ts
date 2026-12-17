@@ -1,11 +1,11 @@
 import { getIntelligenceAdapter } from '../adapters/adapterRegistry'
-import { IntelligenceSourceFetchError } from '../adapters/intelligenceHttpFetch'
+import { IntelligenceSourceFetchError } from '@capabilities/data-sources'
 import { getIntelligenceSourceDefinition, isDefillamaStablecoinRetiredPath } from '@capabilities/data-sources'
 import {
   buildSourceCollectionCheckpoint,
   formatSourceCheckpointPreview
 } from '@capabilities/data-sources'
-import { resolveAndValidateRuntimeConfig } from './sourceRuntimeConfig'
+import { resolveAndValidateRuntimeConfig } from '@capabilities/data-sources'
 import type { AppendRawRecordInput } from '@capabilities/data-sources'
 import type { IntelligenceSourceDefinition, IntelligenceSourceProfile } from '@capabilities/data-sources'
 

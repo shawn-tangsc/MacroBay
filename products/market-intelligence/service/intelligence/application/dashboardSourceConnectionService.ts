@@ -3,7 +3,7 @@ import { getPlatformFetch } from '@platform/network/platformFetch'
 import type { DashboardSourceConnectionResult } from '../../../contracts/macro/economicCalendarQueryContracts'
 import { parseStablecoinCapitalSnapshot } from '../capital-conditions/stablecoinCapitalParser'
 import { macroCalendarTransportPolicy } from '../macro-calendar/macroCalendarPolicy'
-import { dashboardSourceSurfacePolicy } from '../schema/intelligenceSourcesContracts'
+import { dashboardSourceSurfacePolicy } from '@capabilities/data-sources'
 
 type DashboardSourceConnectionId = 'alternative-fear-greed' | 'binance-futures-positioning' | 'defillama-stablecoins'
 type DashboardSourceConnectionRequest = Readonly<{

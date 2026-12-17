@@ -5,7 +5,7 @@ vi.mock('@platform/network/platformFetch', () => ({ getPlatformFetch: () => plat
 
 import { createJobRuntime, createManagedWorkerRuntime } from '@platform/jobs'
 
-import { createInMemoryProfileStorage, createSourceProfileStore, type SourceProfileStore } from '../application/sourceProfileStore'
+import { createInMemoryProfileStorage, createSourceProfileStore, type SourceProfileStore } from '@capabilities/data-sources'
 import { createInMemoryIntelligenceCredentialStorage, createIntelligenceCredentialStore } from '@capabilities/data-sources'
 import { createIntelligencePipeline } from '../application/intelligencePipeline'
 import { createSourceRequestGovernanceQueue } from '@capabilities/data-sources'
@@ -13,7 +13,7 @@ import { createDefaultProfileForDefinition, createIntelligenceSourcesService } f
 import { createSourceRuntimeOrchestrator, intelligenceCollectJobId } from '../application/sourceRuntimeOrchestrator'
 import { MACRO_MARKET_COLLECT_JOB_ID } from '../macro-market/macroMarketJob'
 import { registerIntelligenceJobs } from '../jobs/registerIntelligenceJobs'
-import { resolveRuntimeConfig } from '../application/sourceRuntimeConfig'
+import { resolveRuntimeConfig } from '@capabilities/data-sources'
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
 import { realMarketApiPriceResponse } from '../macro-market/realMarketApiResponseFixtures'
 import type { IntelligenceSourceProfile } from '@capabilities/data-sources'

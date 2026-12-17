@@ -6,7 +6,7 @@ import type {
   SafeIntelligenceSourceDetailView,
   SafeIntelligenceSourcesPageState,
   SaveIntelligenceSourceProfileInput
-} from '../../../service/intelligence/schema/intelligenceSourcesContracts'
+} from '@capabilities/data-sources'
 import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
 import type { AgentView, PanelView, SettingsView } from '@capabilities/data-sources'
 

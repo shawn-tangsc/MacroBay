@@ -14,7 +14,7 @@ import {
 import { cryptoEtfSourcePolicy } from '@capabilities/data-sources'
 import { probeCryptoEtfConnection } from './cryptoEtfConnectionProbe'
 import { narwhalCalendarProbeUrl, narwhalSourcePolicy } from '@capabilities/data-sources'
-import { probeZeroXRouterConnection } from './zeroXRouterConnectionProbe'
+import { probeZeroXRouterConnection } from '@capabilities/data-sources'
 import { createSourceRequestGovernanceQueue } from '@capabilities/data-sources'
 import { isSafeZeroXRouterApiKey, zeroXRouterSourcePolicy } from '@capabilities/data-sources'
 
@@ -22,21 +22,8 @@ import { isSafeZeroXRouterApiKey, zeroXRouterSourcePolicy } from '@capabilities/
  * The failure vocabulary shared by every credentialed provider result. It carries no provider
  * detail and no credential material, so it is safe to hand to the renderer as-is.
  */
-export type CredentialProbeFailureCode =
-  | 'credential-invalid'
-  | 'credential-not-configured'
-  | 'authentication-failed'
-  | 'plan-restricted'
-  /* 额度用尽：这个月没了、下个月会回来。与 `plan-restricted`（这条路走不通）不是一回事，
-     折进去就等于对读者说「套餐不含」，而实际是「这个月用完了」。 */
-  | 'credits-exhausted'
-  | 'rate-limited'
-  | 'transport-unavailable'
-  | 'request-timeout'
-  | 'response-unavailable'
-  /* The answer arrived but not in the shape we parse (HTTP 200 included): a distinct refusal,
-     because "no content" is a different fact from "content we cannot read". */
-  | 'response-shape-invalid'
+export type { CredentialProbeFailureCode } from '@capabilities/data-sources'
+import type { CredentialProbeFailureCode } from '@capabilities/data-sources'
 
 export type CredentialProbeOutcome =
   | Readonly<{ state: 'succeeded' }>
