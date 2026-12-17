@@ -125,6 +125,14 @@ export function buildGeneratedProductRegistry(products: readonly DiscoveredProdu
     }))
   })
 
+  const rendererBootModules = products.flatMap((product) => {
+    const shellContributions = normalizeShellContributions(product.manifest)
+    return (shellContributions.rendererBootModules ?? []).map((contribution) => ({
+      productId: product.productId,
+      modulePath: contribution.module
+    }))
+  })
+
   const settingsEntries = products.flatMap((product) => {
     const shellContributions = normalizeShellContributions(product.manifest)
     return shellContributions.settingsSections.map((contribution) => ({
@@ -160,7 +168,8 @@ export function buildGeneratedProductRegistry(products: readonly DiscoveredProdu
       if (declared === undefined) return []
       assertValidSettingsDrawer(product, declared)
       return [{ productId: product.productId, productName: product.manifest.name, menus: declared.map((menu) => menu.id) }]
-    })
+    }),
+    rendererBootModules
   }
 }
 

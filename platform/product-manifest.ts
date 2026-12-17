@@ -95,6 +95,18 @@ export interface ProductWindowEntryContribution {
   module: string
 }
 
+/**
+ * 渲染层启动模块（架构师 2026-12-18 §11.1.2 ⑧）：壳在渲染进程启动时 `import()` 求值的模块。
+ *
+ * 用途：产品页面尚未被打开过的**首次启动**里，页面模块里的渲染层副作用（典型是头像 URL 注册）
+ * 还没有执行；首页是壳内置页，不会加载产品页。把这类模块声明在这里，由壳启动时求值一次。
+ *
+ * `module` 是受生成器校验的产品内相对入口，必须存在；失败只记日志，不阻塞首帧。
+ */
+export interface ProductRendererBootModuleContribution {
+  module: string
+}
+
 export interface ProductShellContributions {
   menuPages: readonly ProductMenuPageContribution[]
   /**
@@ -107,6 +119,8 @@ export interface ProductShellContributions {
   homeContent?: { module: string }
   /** 见 `ProductWindowEntryContribution`：不进菜单、只在主进程起一次性窗口时加载。 */
   windowEntries?: readonly ProductWindowEntryContribution[]
+  /** 见 `ProductRendererBootModuleContribution`：壳启动时求值，不阻塞首帧、失败只记日志。 */
+  rendererBootModules?: readonly ProductRendererBootModuleContribution[]
   settingsSections: readonly ProductSettingsSectionContribution[]
   panels?: readonly ProductWorkspacePanelContribution[]
   /** 声明「本产品有设置抽屉，它有哪些屏」；未声明 = 壳层不出任何指向它的入口。 */

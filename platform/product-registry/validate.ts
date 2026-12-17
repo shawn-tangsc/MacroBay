@@ -286,4 +286,13 @@ export function validateDiscoveredProductManifest(
     resolveContributionModulePath(productDir, shellContributions.homeContent.module)
   }
 
+  // 渲染层启动模块（§11.1.2 ⑧）：模块必须真实存在——否则首次启动的头像等副作用静默丢失，
+  // 要等到用户看见空头像、还恰巧没打开过产品页才发现。
+  for (const contribution of shellContributions.rendererBootModules ?? []) {
+    if (typeof contribution?.module !== 'string') {
+      throw new ProductRegistryValidationError('Renderer boot module must declare a module path')
+    }
+    resolveContributionModulePath(productDir, contribution.module)
+  }
+
 }

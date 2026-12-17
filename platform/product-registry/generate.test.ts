@@ -281,3 +281,86 @@ describe('home content contribution', () => {
     expect(source).toContain('export const productHomeContent: GeneratedProductHomeContentEntry | null = null')
   })
 })
+
+describe('renderer boot modules contribution', () => {
+  const baseManifest = {
+    id: 'sample-product',
+    name: { 'zh-CN': '示例产品', 'en-US': 'Sample Product' },
+    version: '0.0.1',
+    shellContributions: { menuPages: [], settingsSections: [] },
+    routes: [],
+    navigation: [],
+    settingsSections: [],
+    serviceRoutes: [],
+    tools: [],
+    skills: [],
+    agents: [],
+    workflows: [],
+    policies: [],
+    evaluations: [],
+    jobHandlers: [],
+    migrations: []
+  } as unknown as ProductManifest
+
+  function discovered(productId: string, productDir: string, modules: readonly { module: string }[]) {
+    return {
+      productId,
+      productDir,
+      manifestPath: resolve(productDir, 'product.manifest.ts'),
+      exportName: 'sampleProductManifest',
+      manifest: {
+        ...baseManifest,
+        id: productId,
+        shellContributions: { menuPages: [], settingsSections: [], rendererBootModules: modules }
+      } as ProductManifest
+    }
+  }
+
+  it('声明的模块生成 productId + 模块路径，并渲染成 productRendererBootModules', () => {
+    const root = mkdtempSync(join(tmpdir(), 'boot-modules-'))
+    try {
+      const productDir = join(root, 'alpha')
+      mkdirSync(join(productDir, 'desktop', 'boot'), { recursive: true })
+      writeFileSync(join(productDir, 'desktop', 'boot', 'bootModule.ts'), 'export const booted = true\n')
+      const registry = buildGeneratedProductRegistry([
+        discovered('alpha', productDir, [{ module: './desktop/boot/bootModule' }])
+      ])
+      expect(registry.rendererBootModules).toEqual([
+        { productId: 'alpha', modulePath: './desktop/boot/bootModule' }
+      ])
+      const source = renderShellRegistryFile([], registry)
+      expect(source).toContain('export const productRendererBootModules = [')
+      expect(source).toContain('load: () => import("../alpha/desktop/boot/bootModule")')
+      expect(source).toContain('] as const satisfies readonly GeneratedProductRendererBootModule[]')
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  it('声明的模块不存在时校验期就报错（不是运行时静默丢头像）', () => {
+    const root = mkdtempSync(join(tmpdir(), 'boot-missing-'))
+    try {
+      const productDir = join(root, 'alpha')
+      mkdirSync(productDir, { recursive: true })
+      const manifest = discovered('alpha', productDir, [{ module: './desktop/boot/doesNotExist' }]).manifest
+      expect(() =>
+        validateDiscoveredProductManifest('alpha', productDir, manifest, new Set(), new Set(), new Set())
+      ).toThrow(ProductRegistryValidationError)
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  it('没有声明时生成物是空数组（不是缺键）', () => {
+    const root = mkdtempSync(join(tmpdir(), 'boot-empty-'))
+    try {
+      const productDir = join(root, 'alpha')
+      mkdirSync(productDir, { recursive: true })
+      const registry = buildGeneratedProductRegistry([discovered('alpha', productDir, [])])
+      expect(registry.rendererBootModules).toEqual([])
+      expect(renderShellRegistryFile([], registry)).toContain('export const productRendererBootModules = [\n\n]')
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+})

@@ -70,6 +70,16 @@ interface PreparedProductWindowEntry extends Omit<GeneratedProductWindowEntry, '
   modulePath: string
 }
 
+/** 渲染层启动模块（§11.1.2 ⑧）：壳启动时 `import()` 求值一次，不做菜单/路由。 */
+export interface GeneratedProductRendererBootModule {
+  productId: string
+  load: () => Promise<unknown>
+}
+
+interface PreparedProductRendererBootModule extends Omit<GeneratedProductRendererBootModule, 'load'> {
+  modulePath: string
+}
+
 /**
  * 首页静态内容入口（生成期唯一）：`load` 是产品内那个常量模块的 loader。
  *
@@ -100,6 +110,7 @@ export interface GeneratedProductRegistry {
   settingsEntries: readonly PreparedProductSettingsEntry[]
   panelEntries: readonly PreparedProductPanelEntry[]
   windowEntries: readonly PreparedProductWindowEntry[]
+  rendererBootModules: readonly PreparedProductRendererBootModule[]
   settingsDrawers: readonly GeneratedProductSettingsDrawerEntry[]
   /**
    * 工具名 → 字段名 → 两种语言的一句话，由各产品在自己的 manifest 里声明、生成期汇总。
