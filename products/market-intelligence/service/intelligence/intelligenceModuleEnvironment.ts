@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { app } from 'electron'
 
 import { resolveBriefingTimeZone } from './daily-briefing/readerTimeZone'
+import { resetHallStreamLanguageForTests, setHallStreamLanguage } from './workLogStreamLanguage'
 import { INTELLIGENCE_PRODUCT_ID as PRODUCT_ID, type IntelligenceModulePlatformHooks } from './intelligenceModuleContracts'
 
 /**
@@ -15,9 +16,21 @@ import { INTELLIGENCE_PRODUCT_ID as PRODUCT_ID, type IntelligenceModulePlatformH
  * 其它地方只读——两个函数背后是**同一个提供者**，不另起第二份时区来源。
  */
 let modulePlatformHooks: IntelligenceModulePlatformHooks | undefined
+let unsubscribeLanguage: (() => void) | undefined
 
 export function setModulePlatformHooks(hooks: IntelligenceModulePlatformHooks | undefined): void {
+  unsubscribeLanguage?.()
+  unsubscribeLanguage = undefined
   modulePlatformHooks = hooks
+  if (hooks === undefined) {
+    resetHallStreamLanguageForTests()
+    return
+  }
+  // 流水的语言：先异步读一次当前界面语言，之后随设置提交切换（写行是同步的，只读缓存）。
+  void hooks.getAppLanguage?.().then(setHallStreamLanguage).catch(() => undefined)
+  unsubscribeLanguage = hooks.onSettingsCommitted?.((change) => {
+    if (change.next.language !== undefined) setHallStreamLanguage(change.next.language)
+  })
 }
 
 /** 装配期需要的 hooks（订阅设置变更等）：与 `shellTimeZone` 读的是同一份。 */

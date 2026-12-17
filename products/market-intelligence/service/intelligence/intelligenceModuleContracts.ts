@@ -86,8 +86,10 @@ export type IntelligenceModulePlatformHooks = WebSearchProductHooks & {
   platformFetch: CapitalConditionsPlatformFetch
   /** The shell's single time zone reader; a product job's day boundary follows the setting, never the machine. Required: a missing one used to become UTC silently. */
   getTimeZone: () => string
-  /** The reader changed their display zone: the brief schedule follows it without a settings save. */
-  onSettingsCommitted?: (listener: (change: Readonly<{ changedKeys: readonly string[]; next: Readonly<{ timeZone: string }> }>) => void) => () => void
+  /** The reader changed their display zone or language: the brief schedule / stream lines follow it. */
+  onSettingsCommitted?: (
+    listener: (change: Readonly<{ changedKeys: readonly string[]; next: Readonly<{ timeZone: string; language?: 'zh-CN' | 'en-US' }> }>) => void
+  ) => () => void
   /**
    * The platform's proxy-aware socket constructor, injected lazily. It is a thunk rather than a
    * constructor because the desktop shell can only build it once network settings are readable —

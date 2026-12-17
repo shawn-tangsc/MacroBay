@@ -344,6 +344,13 @@ export const workLogText = {
       oxDivisionLastArchived: '30 天没有动作，已归档',
       oxDivisionLastRevived: '重新开始',
 
+      /* zsh 监听帧的流水行（§9.5）：由写记录时顺带写；是谁/干了什么取行标题，结果是状态词。 */
+      stream: {
+        handoff: '已交给 {name}',
+        acceptedFrom: '从 {name} 接手',
+        line: '{title} · {result}',
+        unknownActor: '未知角色'
+      },
       activityUnreadable: '状态未知（读不到）'
     },
     status: {
@@ -664,6 +671,12 @@ export const workLogText = {
       oxDivisionLastArchived: 'Archived after 30 days idle',
       oxDivisionLastRevived: 'Restarted',
 
+      stream: {
+        handoff: 'Handed to {name}',
+        acceptedFrom: 'Accepted from {name}',
+        line: '{title} · {result}',
+        unknownActor: 'Unknown role'
+      },
       activityUnreadable: 'Status unknown (unreadable)'
     },
     status: {

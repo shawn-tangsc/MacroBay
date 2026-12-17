@@ -29,6 +29,8 @@ import { reconcileOpenAgentTasks } from '@platform/agent-hall/ai/reconcileAgentT
 import { recordWork as platformRecordWork } from '@platform/agent-hall/store/workLogStore'
 import { hasTerminalWorkRecordRow, withWorkRecordTransaction } from '@platform/agent-hall/store/workLogHelpers'
 import { marketIntelligenceAgentRoster } from '../agent-hall/agentRoster'
+import { hallStreamLineInputOfRuntime } from './workLogStreamLine'
+import { createWorkLogStreamQueue } from './workLogStreamQueue'
 import { newsAnalysisDetailOf } from './newsAnalysisDetail'
 import { createWorkLogReader } from './workLogReader'
 import { WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE } from './workLogFacts'
@@ -184,9 +186,19 @@ export function createWorkLogStore(database: DatabaseSync, options: WorkLogStore
   const storeRef: { detail?: (workKey: string) => WorkLogDetail } = {}
   /** 本次进程的启动时刻：崩溃收口只收早于它的残留。 */
   const bootAt = PROCESS_BOOT_AT
+  /**
+   * zsh 流水行（§9.5）：每次成功写一行记录就顺带写一行概览；事务里写完的等提交后
+   * 确认行还在再写（回滚不写假行），不落库、不进任何事务。
+   */
+  const streamQueue = createWorkLogStreamQueue(database, workLogPolicy.table)
+  const queueStreamLine = streamQueue.queue
   configureWorkRecordRuntime({
     latestOf: (workKey) => storeRef.detail?.(workKey).items.at(-1),
-    append: (input) => platformRecordWork(database, actorPolicy, input),
+    append: (input) => {
+      const seq = platformRecordWork(database, actorPolicy, input)
+      queueStreamLine(seq, hallStreamLineInputOfRuntime(input))
+      return seq
+    },
     hasRowAt: (workKey, occurredAt) =>
       database
         .prepare(`select 1 as present from ${workLogPolicy.table} where work_key = ? and occurred_at = ? limit 1`)
@@ -331,6 +343,12 @@ export function createWorkLogStore(database: DatabaseSync, options: WorkLogStore
     // 提交之后才叫醒（同事务的调用方由微任务兜住，见 `scheduleAfterCommit`）。
     if (ownTransaction) emitNow(seq)
     else scheduleAfterCommit(seq)
+    queueStreamLine(seq, {
+      actorKey: entry.actorKey,
+      titleKey: entry.titleKey,
+      ...(normalized.titleParams === undefined ? {} : { titleParams: normalized.titleParams }),
+      status: entry.status
+    })
     return appendedEntry(entry, { seq, id, payloadSchemaVersion: declaration.payloadSchemaVersion })
   }
 
