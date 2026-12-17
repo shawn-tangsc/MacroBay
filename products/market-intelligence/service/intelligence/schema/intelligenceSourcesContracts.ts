@@ -2,7 +2,7 @@ import type {
   IntelligenceSourceConfig,
   IntelligenceSourceDefinition,
   IntelligenceSourceProfile
-} from '../schema/intelligenceSource'
+} from '@capabilities/data-sources'
 import type { CredentialProbeFailureCode } from '../application/credentialedProviderProbes'
 import type { IntelligencePipelineHealth } from '../application/intelligencePipeline'
 import type { SourceStaleMeasurements } from '../application/pipelineHealth'

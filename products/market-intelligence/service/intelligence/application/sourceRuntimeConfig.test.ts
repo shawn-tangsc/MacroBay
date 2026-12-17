@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { getIntelligenceSourceDefinition } from './sourceCatalog'
+import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
 import {
   createDefaultSourceProfile,
   resolveAndValidateRuntimeConfig,
@@ -8,7 +8,7 @@ import {
   resolveRuntimeConfig,
   resolveSafeDashboardSourceScheduleRule
 } from './sourceRuntimeConfig'
-import type { IntelligenceSourceDefinition } from '../schema/intelligenceSource'
+import type { IntelligenceSourceDefinition } from '@capabilities/data-sources'
 
 describe('sourceRuntimeConfig', () => {
   it('resolves defaults when profile is missing', () => {

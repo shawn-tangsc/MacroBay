@@ -1,5 +1,5 @@
-import { narwhalSourcePolicy } from '../application/narwhalSourcePolicy'
-import { zeroXRouterSourcePolicy } from '../application/zeroXRouterSourcePolicy'
+import { narwhalSourcePolicy } from '@capabilities/data-sources'
+import { zeroXRouterSourcePolicy } from '@capabilities/data-sources'
 import { marketCalendarPublicPolicy } from '../../../contracts/macro/marketCalendarQueryContracts'
 
 /**

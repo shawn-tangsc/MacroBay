@@ -4,7 +4,7 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { getIntelligenceSourceDefinition } from './sourceCatalog'
+import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
 import { createDefaultSourceProfile } from './sourceRuntimeConfig'
 import {
   createInMemoryProfileStorage,

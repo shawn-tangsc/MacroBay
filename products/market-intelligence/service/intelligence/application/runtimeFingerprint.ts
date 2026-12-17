@@ -2,7 +2,7 @@ import type {
   IntelligenceRuntimeValidationIssue,
   IntelligenceSourceConfig,
   IntelligenceSourceProfile
-} from '../schema/intelligenceSource'
+} from '@capabilities/data-sources'
 
 export const sourceRuntimeEligibilityParityPolicy = {
   normalizeCredentialReference(value?: string): string {

@@ -1,8 +1,8 @@
 import type { AppendRawRecordInput } from '../schema/intelligenceRecord'
-import type { IntelligenceSourceConfig } from '../schema/intelligenceSource'
+import type { IntelligenceSourceConfig } from '@capabilities/data-sources'
 
 import type { MetricIntelligenceEventDraft } from '../schema/intelligenceMetricEvent'
-import type { IntelligenceLayer, IntelligenceDataDomain, IntelligenceEventFamily } from '../schema/intelligenceLayer'
+import type { IntelligenceLayer, IntelligenceDataDomain, IntelligenceEventFamily } from '@capabilities/data-sources'
 
 export type ParsedIntelligenceRecord = {
   externalId?: string

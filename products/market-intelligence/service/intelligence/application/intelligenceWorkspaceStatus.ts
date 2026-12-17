@@ -1,10 +1,10 @@
-import type { IntelligenceLayer, IntelligenceImpactDirection } from '../schema/intelligenceLayer'
+import type { IntelligenceLayer, IntelligenceImpactDirection } from '@capabilities/data-sources'
 import type {
   IntelligenceFocusMarket,
   IntelligenceSourceProfile,
   IntelligenceSourceReadiness
-} from '../schema/intelligenceSource'
-import { sourceRequiresCredential } from '../schema/intelligenceSource'
+} from '@capabilities/data-sources'
+import { sourceRequiresCredential } from '@capabilities/data-sources'
 import type { IntelligenceSourceFreshnessStatus } from '../schema/intelligenceSourcesContracts'
 import { resolveSourceFreshnessStatus } from '../schema/intelligenceSourcesContracts'
 import type { MetricIntelligenceEvent } from '../schema/intelligenceMetricEvent'
@@ -12,7 +12,7 @@ import {
   getIntelligenceSourceDefinition,
   isDefillamaStablecoinRetiredPath,
   listIntelligenceSourceDefinitions
-} from './sourceCatalog'
+} from '@capabilities/data-sources'
 import type { IntelligencePipeline } from './intelligencePipeline'
 import type {
   IntelligenceSentimentAggregateRow,

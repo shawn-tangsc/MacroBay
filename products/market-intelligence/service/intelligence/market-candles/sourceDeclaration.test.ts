@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { allSources } from '../application/providerRegistry'
+import { allSources } from '@capabilities/data-sources'
 import { marketCandlesProviders } from './marketCandlesProviderPolicy'
 
 /**

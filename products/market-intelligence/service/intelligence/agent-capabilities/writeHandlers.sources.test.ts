@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { JobRuntime } from '@platform/jobs'
 import type { ProductAgentToolHandlerRegistration } from '@platform/ai/product-tools/productAgentToolBootstrapContracts'
 
-import type { IntelligenceSourceProfile } from '../schema/intelligenceSource'
+import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
 import { createAgentChangeLog, type AgentChangeLog } from './changeLog'
 
 const fixture = vi.hoisted(() => {

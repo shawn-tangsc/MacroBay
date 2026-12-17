@@ -1,4 +1,4 @@
-import type { IntelligenceSourceProfile } from '../schema/intelligenceSource'
+import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
 import {
   resolveConnectivityStatus,
   sanitizeSafeView,

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { createMacroMarketStore, type MacroMarketStore } from './macroMarketStore'
 import { barRetentionCutoffs } from '../retention/barRetention'
-import { macroMarketRatesSeriesIds } from './macroMarketSeries'
+import { macroMarketRatesSeriesIds } from '@capabilities/data-sources'
 
 const directories: string[] = []
 afterEach(() => { for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true }) })

@@ -1,4 +1,4 @@
-import { allSources } from './providerRegistry'
+import { allSources } from '@capabilities/data-sources'
 
 /**
  * 「官方日历腿现在是什么处境」——一处算、一处读（经济日历页的两/三态拆分用）。

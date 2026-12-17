@@ -11,7 +11,7 @@ import { createEventBusStore } from '@platform/message-bus/store/eventBusStore'
 
 import { createIntelligencePipeline, EMPTY_SOURCE_COLLECTION_COUNTS } from './intelligencePipeline'
 import { createRawRecordStore } from './rawRecordStore'
-import { getIntelligenceSourceDefinition } from './sourceCatalog'
+import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
 import { createDefaultSourceProfile, resolveAndValidateRuntimeConfig } from './sourceRuntimeConfig'
 import { createInMemoryProfileStorage, createSourceProfileStore } from './sourceProfileStore'
 import { registerIntelligenceJobs } from '../jobs/registerIntelligenceJobs'

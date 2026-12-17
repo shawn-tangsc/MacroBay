@@ -4,7 +4,7 @@ const platformFetch = vi.hoisted(() => vi.fn())
 vi.mock('@platform/network/platformFetch', () => ({ getPlatformFetch: () => platformFetch }))
 
 import { probeZeroXRouterConnection } from './zeroXRouterConnectionProbe'
-import { zeroXRouterSourcePolicy } from './zeroXRouterSourcePolicy'
+import { zeroXRouterSourcePolicy } from '@capabilities/data-sources'
 
 describe('probeZeroXRouterConnection', () => {
   it('settles at the named deadline when platformFetch ignores abort', async () => {

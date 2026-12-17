@@ -1,11 +1,11 @@
 import type { JobRuntime, ManagedWorkerRuntime } from '@platform/jobs'
 
-import { listIntelligenceSourceDefinitions, getIntelligenceSourceDefinition } from './sourceCatalog'
+import { listIntelligenceSourceDefinitions, getIntelligenceSourceDefinition } from '@capabilities/data-sources'
 import {
   agentView, panelView, settingsView, sourceConfigSurface,
   type AgentView, type PanelView, type SettingsView, type SourceConfigFact, type SourceHealthFact
 } from './sourceProjection'
-import { allSources, type AgentId, type PanelId } from './providerRegistry'
+import { allSources, type AgentId, type PanelId } from '@capabilities/data-sources'
 import { projectJobRegistration } from './sourceJobRegistration'
 import { getIntelligenceAdapter } from '../adapters/adapterRegistry'
 import type { IntelligencePipeline } from './intelligencePipeline'
@@ -25,7 +25,7 @@ import {
   sourceRequiresCredential,
   sourceSupportsCredentials,
   type IntelligenceSourceProfile
-} from '../schema/intelligenceSource'
+} from '@capabilities/data-sources'
 import { createSourceProfileStore, type SourceProfileStore } from './sourceProfileStore'
 import { materializeDefaultSourceProfiles } from './defaultSourceProfiles'
 import { probeIntelligenceSourceConnection } from './intelligenceSourceConnectivity'
@@ -33,10 +33,10 @@ import { createSourceRuntimeOrchestrator } from './sourceRuntimeOrchestrator'
 import { syncSourceOwnedJobSchedules } from './sourceOwnedJobSchedules'
 import type { IntelligenceReplayService } from './intelligenceReplayService'
 import { validateIntelligenceCredential } from './intelligenceCredentialValidation'
-import { isZeroXRouterSource } from './zeroXRouterSourcePolicy'
+import { isZeroXRouterSource } from '@capabilities/data-sources'
 import { createCredentialedProviderProbes } from './credentialedProviderProbes'
 import { createSourceRequestGovernanceQueue } from './sourceRequestGovernance'
-import type { SourceRequestGovernancePolicy } from '../schema/intelligenceSource'
+import type { SourceRequestGovernancePolicy } from '@capabilities/data-sources'
 import type {
   SafeConnectionTestResult,
   SafeCredentialProviderConnectionResult,

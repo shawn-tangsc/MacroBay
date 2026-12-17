@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import type { MacroSeriesReadingsResultDto } from '../../../../contracts/macro/macroSeriesReadingsContracts'
 import type { IntelligenceMacroSeriesReadingsClient } from '../../../shared/ipc/intelligenceMacroSeriesReadingsClient'
-import { macroMarketDailySeries } from '../../../../service/intelligence/macro-market/macroMarketSeries'
+import { macroMarketDailySeries } from '@capabilities/data-sources'
 import { capitalLeadGroupsOf, type CapitalLeadGroups } from './capitalLeadReadings'
 import { leadSeries, useCapitalLeadReadings } from './useCapitalLeadReadings'
 

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 
-import type { SourceRequestGovernancePolicy } from '../schema/intelligenceSource'
+import type { SourceRequestGovernancePolicy } from '@capabilities/data-sources'
 
 export type SourceRequestGovernanceFailureCode = 'request-rate-limited' | 'source-disabled' | 'request-cancelled' | 'queue-closed'
 

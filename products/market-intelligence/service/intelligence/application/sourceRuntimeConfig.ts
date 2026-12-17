@@ -5,13 +5,13 @@ import type {
   IntelligenceSourceConfig,
   IntelligenceSourceDefinition,
   IntelligenceSourceProfile
-} from '../schema/intelligenceSource'
-import { sourceRequiresCredential } from '../schema/intelligenceSource'
-import { getSource } from './providerRegistry'
-import { isMacroSourceId } from './macroSourceCatalogMetadata'
-import { isDefillamaStablecoinRetiredPath } from './sourceCatalog'
+} from '@capabilities/data-sources'
+import { sourceRequiresCredential } from '@capabilities/data-sources'
+import { getSource } from '@capabilities/data-sources'
+import { isMacroSourceId } from '@capabilities/data-sources'
+import { isDefillamaStablecoinRetiredPath } from '@capabilities/data-sources'
 import { cryptoEtfRefreshSchedulePolicy } from './cryptoEtfRefreshSchedule'
-import { isZeroXRouterSource } from './zeroXRouterSourcePolicy'
+import { isZeroXRouterSource } from '@capabilities/data-sources'
 import { dashboardSourceSurfacePolicy, type SafeSourceScheduleRule } from '../schema/intelligenceSourcesContracts'
 
 export type ResolveRuntimeConfigInput = {

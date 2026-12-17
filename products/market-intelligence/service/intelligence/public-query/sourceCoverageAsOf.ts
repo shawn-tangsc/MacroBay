@@ -1,6 +1,6 @@
 import type { RuntimeStateRecord } from '@platform/jobs'
 
-import type { IntelligenceSourceDefinition } from '../schema/intelligenceSource'
+import type { IntelligenceSourceDefinition } from '@capabilities/data-sources'
 import type { IntelligenceItem } from '../schema/intelligenceRecord'
 import {
   MARKET_INTELLIGENCE_QUERY_CAVEATS,
@@ -9,7 +9,7 @@ import {
 } from './queryContracts'
 import { compareIsoTime, isVisibleAsOf, VISIBLE_AT } from './asOfVisibility'
 import { DEFAULT_SOURCE_FRESHNESS_MS, isSourceStaleAsOf } from '../application/macroSourceHealth'
-import { isDefillamaStablecoinRetiredPath } from '../application/sourceCatalog'
+import { isDefillamaStablecoinRetiredPath } from '@capabilities/data-sources'
 
 export type SourceCoverageInput = {
   definitions: IntelligenceSourceDefinition[]

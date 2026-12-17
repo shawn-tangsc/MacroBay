@@ -1,5 +1,5 @@
 import type { IntelligencePipeline } from './intelligencePipeline'
-import { isDefillamaStablecoinRetiredPath } from './sourceCatalog'
+import { isDefillamaStablecoinRetiredPath } from '@capabilities/data-sources'
 
 export type IntelligenceReplaySummary = {
   sourceId: string

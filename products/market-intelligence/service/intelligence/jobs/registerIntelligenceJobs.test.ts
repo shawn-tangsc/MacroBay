@@ -16,7 +16,7 @@ import {
   INTELLIGENCE_TRANSLATE_ITEMS_JOB
 } from './intelligenceJobIds'
 import { registerIntelligenceJobs } from './registerIntelligenceJobs'
-import { zeroXRouterSourcePolicy } from '../application/zeroXRouterSourcePolicy'
+import { zeroXRouterSourcePolicy } from '@capabilities/data-sources'
 
 describe('registerIntelligenceJobs', () => {
   it('writes the collection counts into the run result, so "nothing new" and "failed" differ', async () => {

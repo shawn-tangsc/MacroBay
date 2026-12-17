@@ -1,5 +1,5 @@
-import type { PanelId } from '../application/providerRegistry'
-import { getSource } from '../application/providerRegistry'
+import type { PanelId } from '@capabilities/data-sources'
+import { getSource } from '@capabilities/data-sources'
 import { CROSS_ASSET_INDEX_COLLECT_JOB_ID } from '../cross-asset/crossAssetIndexJob'
 import { CALENDAR_EVENT_REMINDER_JOB_ID } from '../macro-calendar/calendarEventReminderJob'
 import { MACRO_MARKET_COLLECT_JOB_ID } from '../macro-market/macroMarketJob'

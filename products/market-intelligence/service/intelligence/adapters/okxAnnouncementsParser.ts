@@ -2,7 +2,7 @@ import { hashPayload } from '@platform/jobs'
 
 import { buildExchangeAnnouncementClusterKey } from '../application/clusterResolver'
 import type { AppendRawRecordInput } from '../schema/intelligenceRecord'
-import type { IntelligenceSourceConfig } from '../schema/intelligenceSource'
+import type { IntelligenceSourceConfig } from '@capabilities/data-sources'
 import type { NormalizedIntelligenceItemDraft, ParsedIntelligenceRecord } from './sourceAdapter'
 
 export const OKX_ANNOUNCEMENTS_PARSER_VERSION = 'okx-announcements-v1'

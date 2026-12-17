@@ -7,7 +7,7 @@ import {
   MACRO_SOURCE_IDS,
   TREASURY_MACRO_ENDPOINTS,
   macroAdapterConfigForSource
-} from './macroSourceCatalogMetadata'
+} from '@capabilities/data-sources'
 
 describe('macroSourceCatalogMetadata', () => {
   it('locks BLS provider series ids from design cards', () => {

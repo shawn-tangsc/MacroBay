@@ -7,7 +7,7 @@ import type {
   SafeIntelligenceSourcesPageState,
   SaveIntelligenceSourceProfileInput
 } from '../../../service/intelligence/schema/intelligenceSourcesContracts'
-import type { IntelligenceSourceProfile } from '../../../service/intelligence/schema/intelligenceSource'
+import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
 import type { AgentView, PanelView, SettingsView } from '../../../service/intelligence/application/sourceProjection'
 
 const PRODUCT_ID = 'market-intelligence'

@@ -1,6 +1,6 @@
-import { FRED_MACRO_SERIES } from '../../application/macroSourceCatalogMetadata'
+import { FRED_MACRO_SERIES } from '@capabilities/data-sources'
 import type { MetricIntelligenceEventDraft } from '../../schema/intelligenceMetricEvent'
-import type { IntelligenceSourceConfig } from '../../schema/intelligenceSource'
+import type { IntelligenceSourceConfig } from '@capabilities/data-sources'
 
 type FredObservation = {
   date?: string

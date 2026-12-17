@@ -2,10 +2,10 @@ import { readFile } from 'node:fs/promises'
 
 import { writeJsonFileAtomically } from '@platform/storage/jsonFileStorage'
 
-import { sourceRequiresCredential } from '../schema/intelligenceSource'
-import { getIntelligenceSourceDefinition } from './sourceCatalog'
-import { getSource } from './providerRegistry'
-import type { IntelligenceSourceProfile } from '../schema/intelligenceSource'
+import { sourceRequiresCredential } from '@capabilities/data-sources'
+import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
+import { getSource } from '@capabilities/data-sources'
+import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
 
 /**
  * 两次一次性迁移，一开一关，判据是同一条：**免钥匙 + 已就绪（live）**的源里，

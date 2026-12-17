@@ -4,7 +4,7 @@ const platformFetch = vi.hoisted(() => vi.fn())
 vi.mock('@platform/network/platformFetch', () => ({ getPlatformFetch: () => platformFetch }))
 
 import { createSourceRequestGovernanceQueue } from '../../application/sourceRequestGovernance'
-import { zeroXRouterSourcePolicy } from '../../application/zeroXRouterSourcePolicy'
+import { zeroXRouterSourcePolicy } from '@capabilities/data-sources'
 import { createZeroXRouterCalendarTransport, zeroXRouterCalendarPrefetchMonth, zeroXRouterCalendarPrefetchOwner } from './zeroXRouterCalendarTransport'
 
 const apiKey = 'safe-test-key'

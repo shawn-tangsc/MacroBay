@@ -4,7 +4,7 @@ import { join } from 'node:path'
 
 import { afterEach, describe, expect, it } from 'vitest'
 
-import type { IntelligenceSourceProfile } from '../schema/intelligenceSource'
+import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
 import { createSourceProfileStore, createInMemoryProfileStorage } from './sourceProfileStore'
 import {
   KEYLESS_MAINTENANCE_SOURCES_DISABLED_MARKER,

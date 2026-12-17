@@ -1,6 +1,6 @@
 import { isAcceptedCredentialSave } from '../../shared/intelligenceCredentialResultPolicy'
 import { intelligenceSourcesClient } from '../../shared/ipc/intelligenceSourcesClient'
-import type { IntelligenceSourceProfile } from '../../../service/intelligence/schema/intelligenceSource'
+import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
 
 /**
  * 情报源设置页的纯帮手：保存入参、列表合并、通知句子、超时与轮询。

@@ -3,7 +3,7 @@ import path from 'node:path'
 
 import { describe, expect, it, vi } from 'vitest'
 
-import { getIntelligenceSourceDefinition } from '../application/sourceCatalog'
+import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
 import { createDefaultSourceProfile, resolveAndValidateRuntimeConfig } from '../application/sourceRuntimeConfig'
 import { metricRestApiAdapter } from './metricRestApiAdapter'
 

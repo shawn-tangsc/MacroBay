@@ -10,7 +10,7 @@ import type { CockpitRemoteRequest } from './cockpit/cockpitRemote'
 import { emitProductIpcEvent } from '@platform/desktop/ipc/productIpcEventBridge'
 import { registerIntelligenceWorkLogWiring } from './workLogWiring'
 import { INTELLIGENCE_WORK_LOG_ACTIVITY_EVENT } from '../../contracts/intelligenceWorkLogEvent'
-import { zeroXRouterSourcePolicy } from './application/zeroXRouterSourcePolicy'
+import { zeroXRouterSourcePolicy } from '@capabilities/data-sources'
 import { join } from 'node:path'
 
 import type { JobRuntime } from '@platform/jobs'

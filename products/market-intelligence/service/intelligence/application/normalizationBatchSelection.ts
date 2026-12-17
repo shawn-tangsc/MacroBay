@@ -1,6 +1,6 @@
 import type { RawIntelligenceRecord } from '../schema/intelligenceRecord'
 import { NEWS_SENTIMENT_SOURCE_IDS } from '../schema/newsSentiment'
-import { isDefillamaStablecoinRetiredPath } from './sourceCatalog'
+import { isDefillamaStablecoinRetiredPath } from '@capabilities/data-sources'
 
 /**
  * 一轮归一化取哪些待办记录（2026-11-21 事故后定，实测数据见下）。

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type {
   IntelligenceSourceProfile,
   IntelligenceSourceDefinition
-} from '../../../service/intelligence/schema/intelligenceSource'
+} from '@capabilities/data-sources'
 import type { SafeIntelligenceSourceDetailView } from '../../../service/intelligence/schema/intelligenceSourcesContracts'
 import { intelligenceSourcesClient } from '../../shared/ipc/intelligenceSourcesClient'
 import { notifySettingsRevision, subscribeSettingsRevision } from '../../shared/events/settingsRevision'

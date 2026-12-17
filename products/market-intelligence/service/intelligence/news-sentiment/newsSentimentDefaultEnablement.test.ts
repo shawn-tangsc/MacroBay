@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { getIntelligenceSourceDefinition } from '../application/sourceCatalog'
-import { getSource } from '../application/providerRegistry'
+import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
+import { getSource } from '@capabilities/data-sources'
 import { createDefaultSourceProfile, resolveRuntimeConfig } from '../application/sourceRuntimeConfig'
 import { NEWS_SENTIMENT_SOURCE_IDS } from '../schema/newsSentiment'
 

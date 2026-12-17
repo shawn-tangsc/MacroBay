@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { buildLayerDesk, buildWorkspaceStatus, resolveFearGreedBucket } from './intelligenceWorkspaceStatus'
 import { createIntelligencePipeline } from './intelligencePipeline'
-import { getIntelligenceSourceDefinition } from './sourceCatalog'
+import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
 import { createDefaultSourceProfile } from './sourceRuntimeConfig'
 import { createInMemoryProfileStorage, createSourceProfileStore } from './sourceProfileStore'
 import type { IntelligenceSentimentAggregateRow } from './intelligenceWorkspaceQueries'

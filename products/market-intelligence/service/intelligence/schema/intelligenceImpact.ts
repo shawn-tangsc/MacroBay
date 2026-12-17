@@ -3,7 +3,7 @@ import type {
   IntelligenceImpactHorizon,
   IntelligenceImpactScopeType,
   IntelligenceLayer
-} from './intelligenceLayer'
+} from '@capabilities/data-sources'
 
 export type IntelligenceImpactEvidence = {
   label: string

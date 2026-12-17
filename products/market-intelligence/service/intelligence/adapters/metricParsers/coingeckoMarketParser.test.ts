@@ -3,11 +3,11 @@ import path from 'node:path'
 
 import { describe, expect, it, vi } from 'vitest'
 
-import { getIntelligenceSourceDefinition } from '../../application/sourceCatalog'
+import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
 import { createDefaultSourceProfile, resolveAndValidateRuntimeConfig } from '../../application/sourceRuntimeConfig'
 import { metricRestApiAdapter } from '../metricRestApiAdapter'
 import { normalizeCoingeckoUpdatedAt, parseCoingeckoGlobalPayload } from './coingeckoMarketParser'
-import type { IntelligenceSourceConfig } from '../../schema/intelligenceSource'
+import type { IntelligenceSourceConfig } from '@capabilities/data-sources'
 
 describe('parseCoingeckoGlobalPayload', () => {
   it('maps the sample global snapshot into level metrics', () => {

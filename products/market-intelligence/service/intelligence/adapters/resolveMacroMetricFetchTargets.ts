@@ -1,11 +1,11 @@
-import type { IntelligenceSourceConfig } from '../schema/intelligenceSource'
+import type { IntelligenceSourceConfig } from '@capabilities/data-sources'
 import {
   isMacroSourceId,
   macroAdapterConfigForSource,
   type MacroSeriesDefinition,
   type MacroSourceId,
   type MacroTreasuryEndpointDefinition
-} from '../application/macroSourceCatalogMetadata'
+} from '@capabilities/data-sources'
 
 export type MetricFetchTarget = {
   url: string

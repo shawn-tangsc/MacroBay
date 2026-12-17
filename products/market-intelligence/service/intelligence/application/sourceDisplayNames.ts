@@ -1,4 +1,4 @@
-import { getIntelligenceSourceDefinition } from './sourceCatalog'
+import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
 
 /**
  * 来源 id → 读者能读的名字（**按语言取**，2026-12-11）。

@@ -57,7 +57,7 @@ const catalogEntries: IntelligenceSourceCatalogEntry[] = [
     // 用户 2026-11-11：它在看板供数（合成美元 DXY 兜底 + 黄金未收盘覆盖），注册表按事实写「可见 / 就绪」。
     visibility: 'visible',
     readiness: 'live',
-    // The macro-market collector is a product job (market-intelligence.collect-macro-market); the
+    // The macro-market collector is a product-owned job (collect-macro-market); the
     // profile's enable flag is what that job reads, and the generic runtime never schedules it.
     collectionOwner: 'product',
     readinessNote: '美元（由 ICE 篮子合成）、黄金、离岸人民币与稳定币溢价；由产品自己的采集作业按额度取数。',
@@ -82,7 +82,7 @@ const catalogEntries: IntelligenceSourceCatalogEntry[] = [
     // `live` is what lets the reader store a key for this source at all.
     readiness: 'live',
     // Collection stays product-owned, exactly like the basket collector's: the product's own
-    // `market-intelligence.collect-realmarketapi-dxy` job reads the profile's enable flag, there is no
+    // `collect-realmarketapi-dxy` job reads the profile's enable flag, there is no
     // generic `realmarketapi-dxy-v1` adapter, and the manual preset above keeps the generic runtime
     // from arming an unadapted poller beside the job that already collects DXY.
     collectionOwner: 'product',

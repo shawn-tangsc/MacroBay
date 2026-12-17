@@ -4,14 +4,14 @@ import { useEffect, useState } from 'react'
 import { STATE_VIEW_ACTION_KEYS, StateView } from '@platform/ui/components/state'
 
 import { useProductTextKey } from '../../shared/i18n/productTextKey'
-import { calendarFeedRegistry } from '../../../service/intelligence/macro-calendar/calendarFeedRegistry'
+import { calendarFeedRegistry } from '@capabilities/data-sources'
 import { DASHBOARD_TAB_MODULES } from './dashboardSourceModules'
 import { SettingsInfo } from '../settingsInfo'
 import { catalogMarkerClass } from './sourceHealthTone'
 import { SourceFilterTabs } from './filter/SourceFilterTabs'
 
 import type { SettingsView } from '../../../service/intelligence/application/sourceProjection'
-import type { SourceCategory } from '../../../service/intelligence/application/providerRegistry'
+import type { SourceCategory } from '@capabilities/data-sources'
 
 export type SourceFilter = 'all' | 'calendar' | 'dashboard' | 'sentiment' | 'pending' | 'advanced' | 'other'
 

@@ -5,7 +5,7 @@ vi.mock('@platform/network/platformFetch', () => ({ getPlatformFetch: () => plat
 
 import { createSourceRequestGovernanceQueue } from './sourceRequestGovernance'
 import { createZeroXRouterEtfFlowHistoryClient, type ZeroXRouterEtfFlowHistoryDiagnostic } from './zeroXRouterEtfFlowHistoryClient'
-import { zeroXRouterSourcePolicy } from './zeroXRouterSourcePolicy'
+import { zeroXRouterSourcePolicy } from '@capabilities/data-sources'
 
 describe('0xRouter ETF flow-history client', () => {
   it('uses the one shared API-key queue for the two fixed asset requests and returns only parsed rows', async () => {

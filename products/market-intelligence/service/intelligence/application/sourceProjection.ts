@@ -2,7 +2,7 @@ import {
   officialCalendarFeedsAvailability,
   type CalendarOfficialFeedsAvailability
 } from './officialCalendarAvailability'
-import { getIntelligenceSourceDefinition } from './sourceCatalog'
+import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
 import type { MarketCalendarWriteFailureView } from '../../../contracts/macro/marketCalendarQueryContracts'
 import type { SourceStaleMeasurements } from './pipelineHealth'
 import type { SourceStaleReason } from './sourceStaleness'
@@ -16,7 +16,7 @@ import type {
   SourceHealthState,
   SourceView
 } from './sourceViewTypes'
-import type { IntelligenceSourceProfile } from '../schema/intelligenceSource'
+import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
 import {
   agentRegistry,
   allSources,
@@ -32,7 +32,7 @@ import {
   type ProviderDefinition,
   type SourceCategory,
   type SourceDefinition
-} from './providerRegistry'
+} from '@capabilities/data-sources'
 
 /**
  * 连续失败达到这个次数，一个来源才算「多次失败」而不是「数据偏旧」。

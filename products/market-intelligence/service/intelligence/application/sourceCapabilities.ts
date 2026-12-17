@@ -1,4 +1,4 @@
-import { getProvider, type SourceDefinition } from './providerRegistry'
+import { getProvider, type SourceDefinition } from '@capabilities/data-sources'
 
 export type SourceCapabilityView = {
   canEnable: boolean

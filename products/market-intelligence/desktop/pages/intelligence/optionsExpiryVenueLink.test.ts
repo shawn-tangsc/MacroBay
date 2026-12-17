@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { providerDefinitions } from '../../../service/intelligence/application/providerDefinitions'
+import { providerDefinitions } from '@capabilities/data-sources'
 import { deribitOptionsUrl, optionsExpiryVenueCurrencies } from './optionsExpiryVenueLink'
 
 /**

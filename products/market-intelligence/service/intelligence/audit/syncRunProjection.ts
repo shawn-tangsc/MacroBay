@@ -1,7 +1,7 @@
 import type { JobRunRecord } from '@platform/jobs'
 
 import type { AnalysisRun } from '../../../contracts/marketAnalysisContracts'
-import { getSource } from '../application/providerRegistry'
+import { getSource } from '@capabilities/data-sources'
 
 import {
   SYNC_RUN_LOAD_CAP, SYNC_RUN_LIMITS,

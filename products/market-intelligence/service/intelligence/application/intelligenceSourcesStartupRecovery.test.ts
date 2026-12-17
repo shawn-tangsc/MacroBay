@@ -9,12 +9,12 @@ import {
   type SourceProfileStore
 } from './sourceProfileStore'
 import { createDefaultSourceProfile } from './sourceRuntimeConfig'
-import { getIntelligenceSourceDefinition, listIntelligenceSourceDefinitions } from './sourceCatalog'
+import { getIntelligenceSourceDefinition, listIntelligenceSourceDefinitions } from '@capabilities/data-sources'
 import { createIntelligencePipeline } from './intelligencePipeline'
 import { registerIntelligenceJobs } from '../jobs/registerIntelligenceJobs'
 import { intelligenceCollectJobId } from './sourceRuntimeOrchestrator'
 import type { IntelligencePipeline } from './intelligencePipeline'
-import type { IntelligenceSourceProfile } from '../schema/intelligenceSource'
+import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
 
 describe('intelligence source startup recovery', () => {
   it('restores saved automatic profiles after the job handlers are registered', async () => {

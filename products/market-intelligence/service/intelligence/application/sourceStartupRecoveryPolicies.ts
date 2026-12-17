@@ -1,4 +1,4 @@
-import type { IntelligenceSourceProfile } from '../schema/intelligenceSource'
+import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
 
 /** 启动恢复只处理「存过 profile 的源」，同一个 sourceId 只恢复一次。 */
 export const intelligenceSourceStartupRecoveryPolicy = {

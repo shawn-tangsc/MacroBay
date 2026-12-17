@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { allSources } from './providerRegistry'
+import { allSources } from '@capabilities/data-sources'
 import { settingsView } from './sourceProjection'
 
 /**

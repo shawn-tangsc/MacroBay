@@ -1,4 +1,4 @@
-import type { IntelligenceSourceGroup } from '../schema/intelligenceSource'
+import type { IntelligenceSourceGroup } from '@capabilities/data-sources'
 import type { IntelligenceAssessment } from '../schema/intelligenceAssessment'
 import type {
   IntelligenceEventCluster,
@@ -18,16 +18,16 @@ import type {
   IntelligenceImpactDirection,
   IntelligenceLayer,
   IntelligenceReliabilityTier
-} from '../schema/intelligenceLayer'
+} from '@capabilities/data-sources'
 import { parseImpactEvidence } from '../schema/intelligenceImpact'
 import type { EventMatch, IntelligenceTimelineFilter, NormalizedMarketEvent } from '../schema/marketEvent'
 import type { IntelligencePipeline } from './intelligencePipeline'
 import type { IntelligenceSourcesService } from './intelligenceSourcesService'
-import type { IntelligenceSourceProfile } from '../schema/intelligenceSource'
+import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
 import type { IntelligenceTranslationService } from './intelligenceTranslationService'
 import type { IntelligenceTranslationStatus } from '../schema/intelligenceTranslation'
 import { resolveSourceFreshnessStatus } from '../schema/intelligenceSourcesContracts'
-import { getIntelligenceSourceDefinition, isDefillamaStablecoinRetiredPath } from './sourceCatalog'
+import { getIntelligenceSourceDefinition, isDefillamaStablecoinRetiredPath } from '@capabilities/data-sources'
 import {
   type IntelligenceAssessmentStatus,
   compareTimelineTimestamps,

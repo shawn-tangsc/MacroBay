@@ -1,6 +1,6 @@
 import type { IntelligenceAssessment } from '../schema/intelligenceAssessment'
 import type { IntelligenceImpact } from '../schema/intelligenceImpact'
-import type { IntelligenceImpactDirection } from '../schema/intelligenceLayer'
+import type { IntelligenceImpactDirection } from '@capabilities/data-sources'
 import type { IntelligenceSentimentLabel } from '../schema/intelligenceSentiment'
 
 export function buildAssessmentFromImpacts(input: {

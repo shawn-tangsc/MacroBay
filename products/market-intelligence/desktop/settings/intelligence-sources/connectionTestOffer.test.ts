@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { getProvider } from '../../../service/intelligence/application/providerRegistry'
+import { getProvider } from '@capabilities/data-sources'
 import { offersConnectionTest } from './ProviderDetail'
 
 describe('connection test offer', () => {

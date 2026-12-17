@@ -1,4 +1,4 @@
-import type { MarketFactId } from '../../../contracts/factSources'
+import type { MarketFactId } from '../contracts/factSources'
 
 /**
  * 数据源注册表的**契约**：源定义、提供方定义、激活分组、面板。

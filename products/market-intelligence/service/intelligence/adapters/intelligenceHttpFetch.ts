@@ -1,8 +1,8 @@
 import { intelligenceHttpRequest } from './intelligenceHttpClient'
 import type { MetricFetchTarget } from './resolveMacroMetricFetchTargets'
 
-import { getIntelligenceSourceDefinition } from '../application/sourceCatalog'
-import { sourceSupportsCredentials } from '../schema/intelligenceSource'
+import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
+import { sourceSupportsCredentials } from '@capabilities/data-sources'
 import type { SourceProfileStore } from '../application/sourceProfileStore'
 import type { IntelligenceCredentialStore } from '../store/intelligenceCredentialStore'
 

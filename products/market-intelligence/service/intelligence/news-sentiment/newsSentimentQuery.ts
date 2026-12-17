@@ -1,4 +1,4 @@
-import { getIntelligenceSourceDefinition } from '../application/sourceCatalog'
+import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
 import { isNewsBodyUsable } from './newsDocumentExtractor'
 import { modelUnavailableView } from './newsSentimentModelHealthStore'
 import { aggregateSentimentSignals } from '../application/sentimentScoring'

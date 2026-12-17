@@ -14,9 +14,9 @@ import { createSourceRuntimeOrchestrator, intelligenceCollectJobId } from '../ap
 import { MACRO_MARKET_COLLECT_JOB_ID } from '../macro-market/macroMarketJob'
 import { registerIntelligenceJobs } from '../jobs/registerIntelligenceJobs'
 import { resolveRuntimeConfig } from '../application/sourceRuntimeConfig'
-import { getIntelligenceSourceDefinition } from '../application/sourceCatalog'
+import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
 import { realMarketApiPriceResponse } from '../macro-market/realMarketApiResponseFixtures'
-import type { IntelligenceSourceProfile } from '../schema/intelligenceSource'
+import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
 
 describe('enabling a source needs its credential first', () => {
   it('refuses to enable a key-requiring source and leaves the profile off', async () => {

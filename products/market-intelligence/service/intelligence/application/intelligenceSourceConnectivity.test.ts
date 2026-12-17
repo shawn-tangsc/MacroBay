@@ -6,9 +6,9 @@ import { describe, expect, it, vi } from 'vitest'
 import { httpRequest } from '@platform/jobs'
 import type { HttpClientResponse } from '@platform/jobs/transport/httpClient'
 
-import { macroAdapterConfigForSource } from './macroSourceCatalogMetadata'
+import { macroAdapterConfigForSource } from '@capabilities/data-sources'
 import { probeIntelligenceSourceConnection } from './intelligenceSourceConnectivity'
-import { getIntelligenceSourceDefinition } from './sourceCatalog'
+import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
 import { createDefaultSourceProfile, resolveAndValidateRuntimeConfig } from './sourceRuntimeConfig'
 import { createInMemoryProfileStorage, createSourceProfileStore } from './sourceProfileStore'
 import {
@@ -16,7 +16,7 @@ import {
   createIntelligenceCredentialStore,
   defaultIntelligenceCredentialRef
 } from '../store/intelligenceCredentialStore'
-import type { IntelligenceSourceConfig } from '../schema/intelligenceSource'
+import type { IntelligenceSourceConfig } from '@capabilities/data-sources'
 
 // The application injects the platform's proxy-aware fetch at startup. Tests never reach the
 // network, so a stub stands in for it — the point is that the module boundary stays real and no

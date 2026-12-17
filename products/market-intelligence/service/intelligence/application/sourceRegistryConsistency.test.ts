@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import { calendarFeedRegistry } from '../macro-calendar/calendarFeedRegistry'
-import { allSources } from './providerRegistry'
-import { listIntelligenceSourceDefinitions } from './sourceCatalog'
+import { calendarFeedRegistry } from '@capabilities/data-sources'
+import { allSources } from '@capabilities/data-sources'
+import { listIntelligenceSourceDefinitions } from '@capabilities/data-sources'
 
 /**
  * The three registries a source can live in:

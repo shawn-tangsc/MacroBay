@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { MarketCalendarSource } from '../../../../contracts/macro/marketCalendarQueryContracts'
 import { marketCalendarSourceStatus } from './marketCalendarSourceStatus'
-import { zeroXRouterCalendarPublishesLocale, zeroXRouterCalendarTransportPolicy } from '../../application/zeroXRouterSourcePolicy'
+import { zeroXRouterCalendarPublishesLocale, zeroXRouterCalendarTransportPolicy } from '@capabilities/data-sources'
 
 /**
  * 「来源没有这种语言」与「这个月没有事件」分开（2026-11-09，实测）：

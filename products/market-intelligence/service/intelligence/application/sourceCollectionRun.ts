@@ -1,13 +1,13 @@
 import { getIntelligenceAdapter } from '../adapters/adapterRegistry'
 import { IntelligenceSourceFetchError } from '../adapters/intelligenceHttpFetch'
-import { getIntelligenceSourceDefinition, isDefillamaStablecoinRetiredPath } from './sourceCatalog'
+import { getIntelligenceSourceDefinition, isDefillamaStablecoinRetiredPath } from '@capabilities/data-sources'
 import {
   buildSourceCollectionCheckpoint,
   formatSourceCheckpointPreview
 } from './intelligenceSourceCheckpoint'
 import { resolveAndValidateRuntimeConfig } from './sourceRuntimeConfig'
 import type { AppendRawRecordInput } from '../schema/intelligenceRecord'
-import type { IntelligenceSourceDefinition, IntelligenceSourceProfile } from '../schema/intelligenceSource'
+import type { IntelligenceSourceDefinition, IntelligenceSourceProfile } from '@capabilities/data-sources'
 
 /**
  * 一次采集的计数（用户 2026-11-07 要求：采集跑完必须留下可查的数字）。

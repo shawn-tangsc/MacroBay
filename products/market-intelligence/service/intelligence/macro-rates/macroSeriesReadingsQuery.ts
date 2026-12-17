@@ -4,7 +4,7 @@ import {
   macroMarketRatesSeriesIds,
   macroMarketTreasurySeriesIds,
   macroMarketTreasurySeriesUnits
-} from '../macro-market/macroMarketSeries'
+} from '@capabilities/data-sources'
 import type { MacroMarketStore } from '../macro-market/macroMarketStore'
 
 /**

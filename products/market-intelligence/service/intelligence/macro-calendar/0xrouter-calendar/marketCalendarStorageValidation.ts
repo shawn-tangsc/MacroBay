@@ -1,6 +1,6 @@
 import { resolveCountryCode } from '../../../../contracts/macro/marketCalendarQueryContracts'
 import { createHash } from 'node:crypto'
-import { zeroXRouterCalendarTransportPolicy } from '../../application/zeroXRouterSourcePolicy'
+import { zeroXRouterCalendarTransportPolicy } from '@capabilities/data-sources'
 import {
   calendarRecord, zeroXRouterCalendarParserPolicy,
   type ZeroXRouterCalendarDraft

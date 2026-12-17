@@ -1,11 +1,11 @@
-import type { IntelligenceLayer } from '../schema/intelligenceLayer'
+import type { IntelligenceLayer } from '@capabilities/data-sources'
 import type {
   IntelligenceFocusMarket,
   IntelligenceSourceProfile,
   IntelligenceSourceReadiness
-} from '../schema/intelligenceSource'
+} from '@capabilities/data-sources'
 import { resolveSourceFreshnessStatus } from '../schema/intelligenceSourcesContracts'
-import { isDefillamaStablecoinRetiredPath, listIntelligenceSourceDefinitions } from './sourceCatalog'
+import { isDefillamaStablecoinRetiredPath, listIntelligenceSourceDefinitions } from '@capabilities/data-sources'
 import { resolveMacroFreshnessWindowMs } from './macroSourceHealth'
 import type { IntelligencePipeline } from './intelligencePipeline'
 import { V2_REQUIRED_LIVE_SOURCE_IDS } from './v2RequiredSources'

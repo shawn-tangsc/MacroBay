@@ -11,7 +11,7 @@ import type {
 } from './macroHistoryAsOf'
 import type { MarketIntelligencePublicQueryService } from './publicQueryService'
 import type { StablecoinHistoryAsOfResult } from './stablecoinHistoryAsOf'
-import { cryptoEtfFlowFundsUrl } from '../application/cryptoEtfSourcePolicy'
+import { cryptoEtfFlowFundsUrl } from '@capabilities/data-sources'
 
 /**
  * The daily brief's historical backfill tool.

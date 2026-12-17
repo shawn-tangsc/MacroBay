@@ -7,7 +7,7 @@
  */
 
 import type { MacroCalendarProviderId } from './macroCalendarContracts'
-import { zeroXRouterCalendarEvidenceAdmissionPolicy } from '../application/zeroXRouterSourcePolicy'
+import { zeroXRouterCalendarEvidenceAdmissionPolicy } from '@capabilities/data-sources'
 
 export type MacroCalendarDescriptorId =
   | 'macro-calendar-fed-schedule'

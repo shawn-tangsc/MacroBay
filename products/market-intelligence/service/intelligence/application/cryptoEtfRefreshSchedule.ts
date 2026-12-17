@@ -1,4 +1,4 @@
-import { cryptoEtfSourcePolicy } from './cryptoEtfSourcePolicy'
+import { cryptoEtfSourcePolicy } from '@capabilities/data-sources'
 
 /**
  * The ETF reading's own refresh cadence, declared once and keyed on its source id.

@@ -13,7 +13,7 @@ import { ProcessingEntryRow } from '../../pages/intelligence/ProcessingEntryRow'
 import { FrequencyReadout, frequencyReadoutLine, frequencyReadoutText } from './FrequencyReadout'
 import { frequencyReadoutView, type SourceCadenceReadout } from './sourceCadence'
 import { SOURCE_ROW_TEMPLATES, sourceRowAttributes } from './sourceSettingRows'
-import { calendarFeedRegistry } from '../../../service/intelligence/macro-calendar/calendarFeedRegistry'
+import { calendarFeedRegistry } from '@capabilities/data-sources'
 import {
   cellEnabledOrDefault,
   cellIdOf,

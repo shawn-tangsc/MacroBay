@@ -1,6 +1,6 @@
-import { TREASURY_MACRO_ENDPOINTS } from '../../application/macroSourceCatalogMetadata'
+import { TREASURY_MACRO_ENDPOINTS } from '@capabilities/data-sources'
 import type { MetricIntelligenceEventDraft } from '../../schema/intelligenceMetricEvent'
-import type { IntelligenceSourceConfig } from '../../schema/intelligenceSource'
+import type { IntelligenceSourceConfig } from '@capabilities/data-sources'
 
 type TreasuryRow = Record<string, string | number | null | undefined>
 

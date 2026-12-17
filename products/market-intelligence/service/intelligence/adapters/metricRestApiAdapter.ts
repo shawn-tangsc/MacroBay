@@ -1,11 +1,11 @@
 import { hashPayload } from '@platform/jobs'
 
 import { normalizeEventType } from '../application/eventTypeNormalizer'
-import { isMacroSourceId } from '../application/macroSourceCatalogMetadata'
+import { isMacroSourceId } from '@capabilities/data-sources'
 import { normalizePublishedAt } from '../application/publishedAtNormalizer'
 import { resolveMetricFetchTargets, type MetricFetchTarget } from './resolveMetricFetchTargets'
 import type { MetricIntelligenceEventDraft } from '../schema/intelligenceMetricEvent'
-import type { IntelligenceSourceConfig } from '../schema/intelligenceSource'
+import type { IntelligenceSourceConfig } from '@capabilities/data-sources'
 import { parseAlternativeFearGreedPayload } from './metricParsers/alternativeFearGreedParser'
 import { parseBinanceFundingRatePayload } from './metricParsers/binanceFuturesPositioningParser'
 import { parseBinanceSpotMarketPayload } from './metricParsers/binanceSpotMarketParser'

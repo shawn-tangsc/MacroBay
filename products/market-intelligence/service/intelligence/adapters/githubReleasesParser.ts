@@ -2,7 +2,7 @@ import { hashPayload } from '@platform/jobs'
 
 import { normalizePublishedAt } from '../application/publishedAtNormalizer'
 import type { AppendRawRecordInput } from '../schema/intelligenceRecord'
-import type { IntelligenceSourceConfig } from '../schema/intelligenceSource'
+import type { IntelligenceSourceConfig } from '@capabilities/data-sources'
 import type { NormalizedIntelligenceItemDraft, ParsedIntelligenceRecord } from './sourceAdapter'
 
 export const GITHUB_RELEASES_PARSER_VERSION = 'github-releases-v1'

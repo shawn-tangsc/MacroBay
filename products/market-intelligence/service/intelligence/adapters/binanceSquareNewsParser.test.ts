@@ -9,7 +9,7 @@ import {
   parseBinanceSquareNewsPayload,
   parseBinanceSquareNewsResponse
 } from './binanceSquareNewsParser'
-import type { IntelligenceSourceConfig } from '../schema/intelligenceSource'
+import type { IntelligenceSourceConfig } from '@capabilities/data-sources'
 
 const CONFIG = {
   sourceId: 'binance-square-news',

@@ -27,7 +27,7 @@ import { createNewsStoryPeerReader } from './newsStoryPeerReader'
 import { newsBudgetLimits } from '../../../contracts/newsBudgetLimits'
 import { isNewsArrivalWorthNotifying, notifyNewsArrival } from './newsArrivalNotice'
 
-import { getIntelligenceSourceDefinition } from '../application/sourceCatalog'
+import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
 import type {
 } from '@platform/notifications/contracts/notificationContracts'
 import { resolveNewsSentimentModel } from './newsSentimentSettings'

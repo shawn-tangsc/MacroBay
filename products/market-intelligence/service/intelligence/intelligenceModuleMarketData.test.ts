@@ -12,11 +12,11 @@ vi.mock('electron', () => ({
 import { createJobRuntime } from '@platform/jobs'
 import { net } from 'electron'
 
-import { allSources } from './application/providerRegistry'
+import { allSources } from '@capabilities/data-sources'
 import { intelligenceCollectJobId } from './application/sourceRuntimeOrchestrator'
 import { createIntelligenceStores } from './intelligenceModuleStores'
 import { createIntelligenceMarketData } from './intelligenceModuleMarketData'
-import { resolveFactSource } from '../../contracts/factSources'
+import { resolveFactSource } from '@capabilities/data-sources'
 
 /**
  * M3 抽出来的这一段自己的用例（2026-11-15 拆分 `intelligenceModule.ts`）。

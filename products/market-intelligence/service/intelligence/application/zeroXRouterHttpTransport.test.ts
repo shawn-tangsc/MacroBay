@@ -4,7 +4,7 @@ const platformFetch = vi.hoisted(() => vi.fn())
 vi.mock('@platform/network/platformFetch', () => ({ getPlatformFetch: () => platformFetch }))
 
 import { requestZeroXRouterCalendarJsonBody, requestZeroXRouterEtfFlowHistoryJson, requestZeroXRouterJson, requestZeroXRouterJsonBody } from './zeroXRouterHttpTransport'
-import { calendarMonthResponseBudgetPolicy, etfFlowHistoryResponseBudgetPolicy, zeroXRouterHttpTransportPolicy } from './zeroXRouterSourcePolicy'
+import { calendarMonthResponseBudgetPolicy, etfFlowHistoryResponseBudgetPolicy, zeroXRouterHttpTransportPolicy } from '@capabilities/data-sources'
 
 afterEach(() => platformFetch.mockReset())
 

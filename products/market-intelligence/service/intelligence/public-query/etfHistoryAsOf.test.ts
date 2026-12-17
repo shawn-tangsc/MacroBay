@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 
 import { describe, expect, it, vi } from 'vitest'
 
-import { cryptoEtfFlowFundsUrl } from '../application/cryptoEtfSourcePolicy'
+import { cryptoEtfFlowFundsUrl } from '@capabilities/data-sources'
 import { createEtfHistoryAsOf, etfHistoryAsOfPolicy, type EtfHistoryApiWindow } from './etfHistoryAsOf'
 
 const cutoff = '2026-10-30T00:00:00.000Z'

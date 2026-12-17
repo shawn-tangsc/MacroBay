@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { getSource } from '../application/providerRegistry'
+import { getSource } from '@capabilities/data-sources'
 import { createAnalysisTimelineService } from './analysisTimelineService'
 import { rendererBriefingEntryOf } from './analysisTimelineBriefing'
 

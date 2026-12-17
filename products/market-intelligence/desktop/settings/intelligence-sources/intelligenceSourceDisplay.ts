@@ -2,7 +2,7 @@ import type {
   IntelligenceExecutionMode,
   IntelligenceSourceAdapterType,
   IntelligenceSourceDefinition
-} from '../../../service/intelligence/schema/intelligenceSource'
+} from '@capabilities/data-sources'
 import type { IntelligenceSourcesText } from '../../shared/i18n/productText'
 
 type StringLabelMap = Partial<Record<string, string>>

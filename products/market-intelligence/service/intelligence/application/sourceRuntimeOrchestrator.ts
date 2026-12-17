@@ -1,6 +1,6 @@
 import type { JobRuntime, ManagedWorkerRuntime } from '@platform/jobs'
 
-import type { IntelligenceSourceConfig } from '../schema/intelligenceSource'
+import type { IntelligenceSourceConfig } from '@capabilities/data-sources'
 import { INTELLIGENCE_COLLECT_SOURCE_JOB } from '../jobs/intelligenceJobIds'
 
 const STREAM_HANDLER_ID = 'market-intelligence.streamWorker'

@@ -1,6 +1,6 @@
 import { getPlatformFetch } from '@platform/network/platformFetch'
 
-import { calendarMonthResponseBudgetPolicy, etfFlowHistoryResponseBudgetPolicy, isSafeZeroXRouterApiKey, zeroXRouterHttpTransportPolicy } from './zeroXRouterSourcePolicy'
+import { calendarMonthResponseBudgetPolicy, etfFlowHistoryResponseBudgetPolicy, isSafeZeroXRouterApiKey, zeroXRouterHttpTransportPolicy } from '@capabilities/data-sources'
 
 export type ZeroXRouterTransportFailureCode = 'request-timeout' | 'transport-unavailable' | 'response-unavailable'
 export type ZeroXRouterTransportRejectionStage =

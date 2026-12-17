@@ -1,5 +1,5 @@
 import type { MacroMarketPoint, MacroMarketStore } from './macroMarketStore'
-import { macroMarketTreasurySeries } from './macroMarketSeries'
+import { macroMarketTreasurySeries } from '@capabilities/data-sources'
 import { readTreasuryTgaCloses } from '../adapters/metricParsers/treasuryFiscalDataParser'
 
 /**

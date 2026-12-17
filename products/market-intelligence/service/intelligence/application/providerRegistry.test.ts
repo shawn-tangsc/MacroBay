@@ -9,10 +9,10 @@ import {
   panelRegistry,
   providerRegistry,
   type PanelId
-} from './providerRegistry'
+} from '@capabilities/data-sources'
 import { createDefaultSourceProfile, resolveRuntimeConfig } from './sourceRuntimeConfig'
-import { getIntelligenceSourceDefinition } from './sourceCatalog'
-import { resolveFactSource } from '../../../contracts/factSources'
+import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
+import { resolveFactSource } from '@capabilities/data-sources'
 import { resolveSourceCapabilities } from './sourceCapabilities'
 import { agentView, countAgentGroups, panelView, settingsView } from './sourceProjection'
 

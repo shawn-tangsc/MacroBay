@@ -2,7 +2,7 @@ import { hashPayload } from '@platform/jobs'
 
 import { buildExchangeAnnouncementClusterKey } from '../application/clusterResolver'
 import type { AppendRawRecordInput } from '../schema/intelligenceRecord'
-import type { IntelligenceSourceConfig } from '../schema/intelligenceSource'
+import type { IntelligenceSourceConfig } from '@capabilities/data-sources'
 
 export const BINANCE_ANNOUNCEMENT_PARSER_VERSION = 'binance-announcements-v1'
 

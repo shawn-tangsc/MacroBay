@@ -1,6 +1,6 @@
-import { BLS_MACRO_SERIES } from '../../application/macroSourceCatalogMetadata'
+import { BLS_MACRO_SERIES } from '@capabilities/data-sources'
 import type { MetricIntelligenceEventDraft } from '../../schema/intelligenceMetricEvent'
-import type { IntelligenceSourceConfig } from '../../schema/intelligenceSource'
+import type { IntelligenceSourceConfig } from '@capabilities/data-sources'
 import { BLS_RELEASE_CALENDAR_CAVEAT, resolveBlsReleaseTime } from './blsReleaseCalendar'
 
 type BlsObservation = {

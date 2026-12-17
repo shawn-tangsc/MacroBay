@@ -1,5 +1,5 @@
 import type { MarketCalendarSource } from '../../../../contracts/macro/marketCalendarQueryContracts'
-import { zeroXRouterCalendarPublishesLocale } from '../../application/zeroXRouterSourcePolicy'
+import { zeroXRouterCalendarPublishesLocale } from '@capabilities/data-sources'
 
 /**
  * 一条来源在**读者这次查询的语言**下该怎么标。

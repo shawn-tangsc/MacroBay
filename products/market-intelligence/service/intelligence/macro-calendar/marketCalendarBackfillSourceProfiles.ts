@@ -1,4 +1,4 @@
-import { narwhalSourcePolicy } from '../application/narwhalSourcePolicy'
+import { narwhalSourcePolicy } from '@capabilities/data-sources'
 import { narwhalCanonicalIdentityKey, toAlpha2Country, zeroXRouterCanonicalIdentity } from './marketCalendarMetricIdentity'
 import type { PublishWindow } from './marketCalendarPublishWindow'
 

@@ -8,7 +8,7 @@ import type { createStructuredModelInvocationService } from '@platform/ai/invoca
 
 import { intelligenceHttpRequest } from '../adapters/intelligenceHttpClient'
 import { INTELLIGENCE_DEFAULT_USER_AGENT } from '../adapters/intelligenceHttpFetch'
-import { listIntelligenceSourceDefinitions } from '../application/sourceCatalog'
+import { listIntelligenceSourceDefinitions } from '@capabilities/data-sources'
 import { resolveRuntimeConfig } from '../application/sourceRuntimeConfig'
 import { buildSourceCoverageAsOf } from '../public-query/sourceCoverageAsOf'
 import { NEWS_SENTIMENT_SOURCE_IDS } from '../schema/newsSentiment'

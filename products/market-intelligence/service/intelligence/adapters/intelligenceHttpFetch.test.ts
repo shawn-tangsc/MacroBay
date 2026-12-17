@@ -9,7 +9,7 @@ import {
   executeIntelligenceFetchTarget
 } from './intelligenceHttpFetch'
 import type { HttpClientResponse } from '@platform/jobs/transport/httpClient'
-import type { IntelligenceSourceProfile } from '../schema/intelligenceSource'
+import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
 import type { SourceProfileStore } from '../application/sourceProfileStore'
 
 // The application injects the platform's proxy-aware fetch at startup. Tests never reach the

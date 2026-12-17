@@ -1,5 +1,5 @@
 import type { MarketCalendarWriteFailureView } from '../../../contracts/macro/marketCalendarQueryContracts'
-import type { AgentDefinition, PanelDefinition, ProviderDefinition, SourceCategory, SourceDefinition } from './providerRegistry'
+import type { AgentDefinition, PanelDefinition, ProviderDefinition, SourceCategory, SourceDefinition } from '@capabilities/data-sources'
 import type { CalendarOfficialFeedsAvailability } from './officialCalendarAvailability'
 import type { SourceHealthFact } from './sourceProjection'
 import type { SourceStaleMeasurements } from './pipelineHealth'

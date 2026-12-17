@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { createCredentialedProviderProbes } from './credentialedProviderProbes'
-import { cryptoEtfSourcePolicy } from './cryptoEtfSourcePolicy'
+import { cryptoEtfSourcePolicy } from '@capabilities/data-sources'
 
 /**
  * The settings page's test button is the only thing a reader can press for this source, so it has to

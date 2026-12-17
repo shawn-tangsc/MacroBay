@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 
-import type { IntelligenceSourceProfile } from '../schema/intelligenceSource'
+import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
 
 export type ConfigurationRevisionInput = {
   profiles: readonly IntelligenceSourceProfile[]

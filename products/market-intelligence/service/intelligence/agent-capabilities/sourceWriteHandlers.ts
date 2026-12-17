@@ -4,7 +4,7 @@ import {
   type IntelligenceCollectionPreset,
   type IntelligenceRetentionMode,
   type IntelligenceScopePolicy
-} from '../schema/intelligenceSource'
+} from '@capabilities/data-sources'
 import type { SaveIntelligenceSourceProfileInput } from '../schema/intelligenceSourcesContracts'
 import { ProductToolGuardError, type ToolCallContext } from './capabilityTypes'
 import type { WriteHandlerDeps } from './writeAudit'

@@ -1,5 +1,5 @@
 import { requestZeroXRouterJsonBody, type ZeroXRouterBodyTransportResult } from '../../application/zeroXRouterHttpTransport'
-import { isSafeZeroXRouterApiKey, zeroXRouterCalendarEvidenceAdmissionPolicy, zeroXRouterHttpTransportPolicy, zeroXRouterSourcePolicy } from '../../application/zeroXRouterSourcePolicy'
+import { isSafeZeroXRouterApiKey, zeroXRouterCalendarEvidenceAdmissionPolicy, zeroXRouterHttpTransportPolicy, zeroXRouterSourcePolicy } from '@capabilities/data-sources'
 import type { createSourceRequestGovernanceQueue } from '../../application/sourceRequestGovernance'
 import type { MacroCalendarEvidenceAppendInput, MacroCalendarEvidenceReference, MacroCalendarEvidenceStore } from '../macroCalendarEvidenceStore'
 import { zeroXRouterCalendarEvidenceDescriptors, type MacroCalendarEvidenceOnlySourceDescriptor } from '../macroCalendarOfficialSourceRegistry'

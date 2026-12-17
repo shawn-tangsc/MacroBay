@@ -1,4 +1,4 @@
-import type { IntelligenceSourceCategory } from '../schema/intelligenceSource'
+import type { IntelligenceSourceCategory } from '@capabilities/data-sources'
 
 export type IntelligenceEventType =
   | 'news'

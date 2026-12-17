@@ -7,7 +7,7 @@ import {
   cryptoEtfFlowFundsUrl,
   cryptoEtfSourcePolicy,
   type CryptoEtfAssetKey
-} from './cryptoEtfSourcePolicy'
+} from '@capabilities/data-sources'
 import {
   parseCryptoEtfFundsResponse,
   type CryptoEtfFundsAudit,

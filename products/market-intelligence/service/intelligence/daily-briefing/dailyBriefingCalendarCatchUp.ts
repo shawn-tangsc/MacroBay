@@ -5,7 +5,7 @@ import {
   type MarketCalendarFreshness,
   type MarketCalendarWriteFailureView
 } from '../../../contracts/macro/marketCalendarQueryContracts'
-import { calendarFeedRegistry } from '../macro-calendar/calendarFeedRegistry'
+import { calendarFeedRegistry } from '@capabilities/data-sources'
 import { sourceJobIds } from '../application/sourceJobRegistration'
 import { BRIEFING_CALENDAR_STALE_AFTER_MS } from './dailyBriefingMacroEmptyReason'
 import { isCurrentWriteFailure } from '../macro-calendar/calendarStandardWriteLayer'

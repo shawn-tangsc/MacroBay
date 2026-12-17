@@ -19,7 +19,7 @@ import type {
   SafeTranslationStatus,
   TranslateIntelligenceItemsJobInput
 } from '../schema/intelligenceTranslation'
-import { getIntelligenceSourceDefinition } from './sourceCatalog'
+import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
 import {
   buildItemTranslationFields,
   computeTranslationSourceHash,

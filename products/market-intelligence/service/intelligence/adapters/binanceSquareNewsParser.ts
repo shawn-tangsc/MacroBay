@@ -3,7 +3,7 @@ import { hashPayload } from '@platform/jobs'
 import { normalizePublishedAt } from '../application/publishedAtNormalizer'
 import { NEWS_BODY_MIN_CHARS, type ExtractedNewsBody } from '../news-sentiment/newsDocumentExtractor'
 import type { AppendRawRecordInput } from '../schema/intelligenceRecord'
-import type { IntelligenceSourceConfig } from '../schema/intelligenceSource'
+import type { IntelligenceSourceConfig } from '@capabilities/data-sources'
 import type { NormalizedIntelligenceItemDraft, ParsedIntelligenceRecord } from './sourceAdapter'
 
 export const BINANCE_SQUARE_NEWS_PARSER_VERSION = 'binance-square-news-v1'

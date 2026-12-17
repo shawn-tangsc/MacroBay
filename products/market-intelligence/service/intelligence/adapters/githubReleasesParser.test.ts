@@ -3,7 +3,7 @@ import path from 'node:path'
 
 import { describe, expect, it, vi } from 'vitest'
 
-import { getIntelligenceSourceDefinition } from '../application/sourceCatalog'
+import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
 import { createDefaultSourceProfile, resolveAndValidateRuntimeConfig } from '../application/sourceRuntimeConfig'
 import { restApiPollerAdapter } from './restApiPoller'
 import {
@@ -11,7 +11,7 @@ import {
   parseGithubReleasePayload,
   parseGithubReleasesResponse
 } from './githubReleasesParser'
-import type { IntelligenceSourceConfig } from '../schema/intelligenceSource'
+import type { IntelligenceSourceConfig } from '@capabilities/data-sources'
 
 describe('parseGithubReleasesResponse', () => {
   it('parses the synthetic release fixture', () => {

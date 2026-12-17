@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto'
 
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
-import { listIntelligenceSourceDefinitions } from '../application/sourceCatalog'
+import { listIntelligenceSourceDefinitions } from '@capabilities/data-sources'
 import type { IntelligenceImpact } from '../schema/intelligenceImpact'
 import type { IntelligenceItem } from '../schema/intelligenceRecord'
 import type { IntelligenceSentimentAggregate, IntelligenceSentimentHorizon } from '../schema/intelligenceSentiment'
-import type { IntelligenceSourceDefinition } from '../schema/intelligenceSource'
+import type { IntelligenceSourceDefinition } from '@capabilities/data-sources'
 import {
   compareIsoTime,
   isVisibleAsOf,

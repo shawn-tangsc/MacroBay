@@ -3,7 +3,7 @@ import type {
   MacroRatesReading, MacroRatesSpread, MacroRatesSpreadKey, MacroRatesWindowPoint
 } from '../../../contracts/macro/macroRatesSnapshotContracts'
 import type { MacroMarketStore } from '../macro-market/macroMarketStore'
-import { macroMarketRatesSeries } from '../macro-market/macroMarketSeries'
+import { macroMarketRatesSeries } from '@capabilities/data-sources'
 import type { MetricIntelligenceEvent } from '../schema/intelligenceMetricEvent'
 
 export type MacroRatesSnapshot =

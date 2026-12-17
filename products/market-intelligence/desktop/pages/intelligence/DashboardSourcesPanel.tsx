@@ -4,7 +4,7 @@ import { LoadingState } from '@platform/ui/components/loading'
 import { STATE_VIEW_ACTION_KEYS, StateView } from '@platform/ui/components/state'
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 
-import type { IntelligenceSourceProfile } from '../../../service/intelligence/schema/intelligenceSource'
+import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
 import { productText } from '../../shared/i18n/productText'
 import type { SourceFilter } from '../../settings/intelligence-sources/SettingsSourceTree'
 import { useProductTextKey } from '../../shared/i18n/productTextKey'

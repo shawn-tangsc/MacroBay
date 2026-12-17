@@ -6,9 +6,9 @@ import { createJobRuntime } from '@platform/jobs'
 import { createIntelligenceSourcesService } from './intelligenceSourcesService'
 import { createInMemoryProfileStorage, createSourceProfileStore } from './sourceProfileStore'
 import { createDefaultSourceProfile } from './sourceRuntimeConfig'
-import { getIntelligenceSourceDefinition } from './sourceCatalog'
+import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
 import type { IntelligencePipeline } from './intelligencePipeline'
-import type { IntelligenceSourceProfile } from '../schema/intelligenceSource'
+import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
 
 /**
  * C4-S0：**三个读命令是同一份事实的三种筛选**，不是三套计算。

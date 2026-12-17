@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { IntelligenceSourceProfile } from '../../../service/intelligence/schema/intelligenceSource'
+import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
 import { toSaveProfileInput } from './intelligenceSourceProfileEditor'
 
 describe('toSaveProfileInput', () => {

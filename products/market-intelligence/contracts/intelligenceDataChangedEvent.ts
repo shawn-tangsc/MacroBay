@@ -8,7 +8,7 @@
  * 这条路与设置域的 `settings-revision` 是两件事：那条说「配置变了」，这条说「库里有新写入」。
  * 一个源的采集写库不会改配置，配置保存也不会写数据，混用会把域用坏。
  */
-import type { PanelId } from '../service/intelligence/application/providerRegistry'
+import type { PanelId } from '@capabilities/data-sources'
 
 export const INTELLIGENCE_DATA_CHANGED_EVENT = 'intelligence.dataChanged'
 

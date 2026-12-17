@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 
 import { MACRO_INDICATOR_RETIRED_METRIC_KEYS } from './macroIndicatorCardGroups'
 import { displayValueFromJson, valueObjectFromJson } from './marketCalendarValueEncoding'
-import { narwhalSourcePolicy } from '../application/narwhalSourcePolicy'
+import { narwhalSourcePolicy } from '@capabilities/data-sources'
 import {
   backfillSourceProfiles, type ObservationRow, type StandardBackfillProviderId
 } from './marketCalendarBackfillSourceProfiles'

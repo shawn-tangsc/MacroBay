@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { calendarFeedCapabilities, calendarFeedRegistry, listCalendarFeeds } from './calendarFeedRegistry'
+import { calendarFeedCapabilities, calendarFeedRegistry, listCalendarFeeds } from '@capabilities/data-sources'
 import { macroCalendarReleaseValueMappings } from './macroCalendarReleaseValueMappingPolicy'
 import { fredIndicatorYoYPolicy } from './fredIndicatorYoY'
 

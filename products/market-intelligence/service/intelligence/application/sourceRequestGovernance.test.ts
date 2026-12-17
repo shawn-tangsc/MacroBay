@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createSourceRequestGovernanceQueue } from './sourceRequestGovernance'
-import { zeroXRouterSourcePolicy } from './zeroXRouterSourcePolicy'
+import { zeroXRouterSourcePolicy } from '@capabilities/data-sources'
 
 describe('source request governance queue', () => {
   afterEach(() => vi.useRealTimers())

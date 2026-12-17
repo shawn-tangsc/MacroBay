@@ -1,5 +1,5 @@
-import { isMacroSourceId } from '../application/macroSourceCatalogMetadata'
-import type { IntelligenceSourceConfig } from '../schema/intelligenceSource'
+import { isMacroSourceId } from '@capabilities/data-sources'
+import type { IntelligenceSourceConfig } from '@capabilities/data-sources'
 
 import { resolveMacroMetricFetchTargets, type MetricFetchTarget } from './resolveMacroMetricFetchTargets'
 

@@ -5,8 +5,8 @@ import {
   recoverJsonArray,
   writeJsonFileAtomically
 } from '@platform/storage/jsonFileStorage'
-import type { IntelligenceSourceProfile } from '../schema/intelligenceSource'
-import { getIntelligenceSourceDefinition } from './sourceCatalog'
+import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
+import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
 import { blocksProductionCollection, createDefaultSourceProfile, hasProductOwnedCollection } from './sourceRuntimeConfig'
 
 export type IntelligenceProfileStorage = {

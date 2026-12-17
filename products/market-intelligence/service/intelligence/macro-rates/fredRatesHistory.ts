@@ -1,5 +1,5 @@
 import type { MacroMarketPoint, MacroMarketStore } from '../macro-market/macroMarketStore'
-import { macroMarketDailySeries, macroMarketRatesSeries } from '../macro-market/macroMarketSeries'
+import { macroMarketDailySeries, macroMarketRatesSeries } from '@capabilities/data-sources'
 import { readFredObservations } from '../adapters/metricParsers/fredRatesLiquidityParser'
 
 /**

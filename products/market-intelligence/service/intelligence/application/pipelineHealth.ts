@@ -1,6 +1,6 @@
 import type { RuntimeStateStore } from '@platform/jobs'
 
-import type { IntelligenceSourceDefinition } from '../schema/intelligenceSource'
+import type { IntelligenceSourceDefinition } from '@capabilities/data-sources'
 import {
   evaluateSourceStaleness,
   normalizeStreakFromCheckpoint,

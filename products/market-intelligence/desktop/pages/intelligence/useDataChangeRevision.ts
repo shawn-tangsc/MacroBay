@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { usePageVisibilityPaused } from '@platform/ui/shell/PageActivationContext'
 
-import type { PanelId } from '../../../service/intelligence/application/providerRegistry'
+import type { PanelId } from '@capabilities/data-sources'
 import type { IntelligenceDataChangedPayload } from '../../../contracts/intelligenceDataChangedEvent'
 import { subscribeIntelligenceDataChanged, type ProductEventSubscribe } from '../../shared/ipc/intelligenceDataChangedClient'
 import { useVisibleInterval } from '../../shared/useVisibleInterval'

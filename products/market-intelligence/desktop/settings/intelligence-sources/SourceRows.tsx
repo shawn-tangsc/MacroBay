@@ -1,12 +1,12 @@
 import { StatusPill } from '@platform/ui/components/status-pill'
 
-import { calendarFeedRegistry } from '../../../service/intelligence/macro-calendar/calendarFeedRegistry'
+import { calendarFeedRegistry } from '@capabilities/data-sources'
 import { SettingsInfo } from '../settingsInfo'
 import { healthStateBadge } from './sourceHealthTone'
 import { staleReasonLines } from './staleReasonLines'
 import { SOURCE_ROW_TEMPLATES, sourceRowAttributes, sourceRowView } from './sourceSettingRows'
 import type { ProviderDetailLabels } from './ProviderDetail'
-import type { IntelligenceSourceProfile } from '../../../service/intelligence/schema/intelligenceSource'
+import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
 import type { SourceHealthState, SourceView } from '../../../service/intelligence/application/sourceProjection'
 
 /** 这条源是否由另一条 feed 的作业覆盖（Narwhal 三类的形状）。只读注册表字段。 */

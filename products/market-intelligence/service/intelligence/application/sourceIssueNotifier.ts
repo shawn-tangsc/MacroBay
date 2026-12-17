@@ -6,8 +6,8 @@ import type {
 import type { RuntimeStateRecord } from '@platform/jobs'
 
 import { isSourceStaleAsOf } from './macroSourceHealth'
-import { getSource } from './providerRegistry'
-import { getIntelligenceSourceDefinition } from './sourceCatalog'
+import { getSource } from '@capabilities/data-sources'
+import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
 
 /**
  * 来源两条事件（情报 v3.7 §三）：`consecutive-failed` 与 `stale`。

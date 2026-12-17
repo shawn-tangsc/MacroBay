@@ -5,10 +5,10 @@ import { createJobRuntime } from '@platform/jobs'
 import { createIntelligenceSourcesService } from './intelligenceSourcesService'
 import { createInMemoryProfileStorage, createSourceProfileStore } from './sourceProfileStore'
 import { createDefaultSourceProfile } from './sourceRuntimeConfig'
-import { getIntelligenceSourceDefinition } from './sourceCatalog'
+import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
 import type { IntelligencePipeline } from './intelligencePipeline'
 import type { SourceStaleReason } from './sourceStaleness'
-import type { IntelligenceSourceProfile } from '../schema/intelligenceSource'
+import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
 
 /**
  * 采集**产出**状态从管线一路走到设置页读的那个视图（2026-11-21 事故的可见面）。

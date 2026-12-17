@@ -2,7 +2,7 @@ import type { DailyBriefingDocument } from '../../../contracts/dailyBriefing'
 import type { DailyBriefBackfillExecutor, DailyBriefDataGap } from './dailyBriefAgentTurn'
 import { collectDataGaps } from './dailyBriefAgentTurn'
 import { DAILY_BRIEFING_SOURCE_IDS, ETF_FACT_ID, declaredSourceIdsForFact } from './dailyBriefingReadingSources'
-import type { FactSourceResolution, MarketFactId } from '../../../contracts/factSources'
+import type { FactSourceResolution, MarketFactId } from '@capabilities/data-sources'
 import {
   isCanonicalDailyBriefBackfillTime,
   isDailyBriefBackfillResult,

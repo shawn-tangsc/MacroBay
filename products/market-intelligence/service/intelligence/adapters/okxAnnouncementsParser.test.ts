@@ -3,7 +3,7 @@ import path from 'node:path'
 
 import { describe, expect, it, vi } from 'vitest'
 
-import { getIntelligenceSourceDefinition } from '../application/sourceCatalog'
+import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
 import { createDefaultSourceProfile, resolveAndValidateRuntimeConfig } from '../application/sourceRuntimeConfig'
 import { htmlPagePollerAdapter } from './htmlPagePoller'
 import {
@@ -12,7 +12,7 @@ import {
   parseOkxAnnouncementPayload,
   parseOkxAnnouncementsResponse
 } from './okxAnnouncementsParser'
-import type { IntelligenceSourceConfig } from '../schema/intelligenceSource'
+import type { IntelligenceSourceConfig } from '@capabilities/data-sources'
 
 describe('parseOkxAnnouncementsResponse', () => {
   it('parses the synthetic latest-announcements fixture, keeping OKX identity and publish times', () => {

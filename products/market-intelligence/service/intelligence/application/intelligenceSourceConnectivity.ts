@@ -14,9 +14,9 @@ import {
   parseOkxAnnouncementsResponse
 } from '../adapters/okxAnnouncementsParser'
 import { resolveMacroProbeTarget } from '../adapters/resolveMacroMetricFetchTargets'
-import { isMacroSourceId } from '../application/macroSourceCatalogMetadata'
+import { isMacroSourceId } from '@capabilities/data-sources'
 import type { SourceProfileStore } from '../application/sourceProfileStore'
-import type { IntelligenceSourceConfig } from '../schema/intelligenceSource'
+import type { IntelligenceSourceConfig } from '@capabilities/data-sources'
 import type { IntelligenceCredentialStore } from '../store/intelligenceCredentialStore'
 
 export type SourceConnectionTestResult = {

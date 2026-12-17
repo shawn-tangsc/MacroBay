@@ -1,0 +1,26 @@
+/**
+ * 统一数据源管理的公开入口：能力包与产品都只从这里调用。
+ * 源登记（目录、provider 注册、日历 feed）与后续的源框架治理都经这一处导出。
+ */
+export * from './application/cryptoEtfProvider'
+export * from './application/cryptoEtfSourcePolicy'
+export * from './application/macroSourceCatalogMetadata'
+export * from './application/narwhalSourcePolicy'
+export * from './application/providerDefinitions'
+export * from './application/providerLinks'
+export * from './application/providerRegistry'
+export * from './application/sourceCatalog'
+export * from './application/sourceCatalogApplicability'
+export * from './application/sourceCatalogEntriesExchangeMarket'
+export * from './application/sourceCatalogEntriesMacroMarket'
+export * from './application/sourceCatalogEntriesNewsCrypto'
+export * from './application/sourceCatalogEntryFactory'
+export * from './application/sourceCatalogMetadata'
+export * from './application/sourceDefinitionBuilders'
+export * from './application/zeroXRouterProvider'
+export * from './application/zeroXRouterSourcePolicy'
+export * from './contracts/factSources'
+export * from './macro-calendar/calendarFeedRegistry'
+export * from './macro-market/macroMarketSeries'
+export * from './schema/intelligenceLayer'
+export * from './schema/intelligenceSource'

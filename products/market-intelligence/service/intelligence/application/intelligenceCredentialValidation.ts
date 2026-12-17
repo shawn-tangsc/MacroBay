@@ -1,10 +1,10 @@
 import { intelligenceHttpRequest } from '../adapters/intelligenceHttpClient'
 import { resolveMacroProbeTarget } from '../adapters/resolveMacroMetricFetchTargets'
 import { applySourceCredential } from '../adapters/intelligenceHttpFetch'
-import { isMacroSourceId } from './macroSourceCatalogMetadata'
+import { isMacroSourceId } from '@capabilities/data-sources'
 
-import { getIntelligenceSourceDefinition } from './sourceCatalog'
-import { sourceSupportsCredentials } from '../schema/intelligenceSource'
+import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
+import { sourceSupportsCredentials } from '@capabilities/data-sources'
 
 const DEFAULT_USER_AGENT = 'MacroBay/1.0 (intelligence-credential-test)'
 

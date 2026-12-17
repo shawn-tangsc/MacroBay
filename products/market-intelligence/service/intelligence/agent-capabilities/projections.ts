@@ -1,10 +1,10 @@
-import { agentRegistry, getSource } from '../application/providerRegistry'
+import { agentRegistry, getSource } from '@capabilities/data-sources'
 import type {
   IntelligenceDesiredRuntimeState,
   IntelligenceSourceConfig,
   IntelligenceSourceDefinition,
   IntelligenceSourceProfile
-} from '../schema/intelligenceSource'
+} from '@capabilities/data-sources'
 import type {
   SafeIntelligenceSourceHealthView,
   SafeSourceScheduleRule

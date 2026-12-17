@@ -1,4 +1,4 @@
-import type { FactSourceResolution } from '../../../contracts/factSources'
+import type { FactSourceResolution } from '@capabilities/data-sources'
 import type { EtfCurrentStateStore } from '../store/etfCurrentStateStore'
 import type { ModuleSignal } from '../../../contracts/moduleSignal'
 import { buildEtfFlowAnomalySignal } from '../signals/etfFlowAnomalySignal'

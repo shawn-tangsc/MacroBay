@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { evaluateImpact } from './impactRuleEngine'
-import { getIntelligenceSourceDefinition } from '../sourceCatalog'
+import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
 import type { IntelligenceItem } from '../../schema/intelligenceRecord'
 import type { MetricIntelligenceEvent } from '../../schema/intelligenceMetricEvent'
 

@@ -10,7 +10,7 @@ import {
   zeroXRouterCalendarTransportPolicy,
   zeroXRouterHttpTransportPolicy,
   zeroXRouterSourcePolicy
-} from '../../application/zeroXRouterSourcePolicy'
+} from '@capabilities/data-sources'
 
 type DescriptorId = keyof typeof zeroXRouterCalendarTransportPolicy.descriptorPaths
 type Locale = (typeof zeroXRouterCalendarTransportPolicy.locales)[number]

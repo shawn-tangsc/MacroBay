@@ -12,8 +12,8 @@ import {
 } from '../store/intelligenceCredentialStore'
 import { intelligenceCollectJobId } from './sourceRuntimeOrchestrator'
 import { createDefaultSourceProfile } from './sourceRuntimeConfig'
-import { getIntelligenceSourceDefinition } from './sourceCatalog'
-import type { IntelligenceSourceProfile } from '../schema/intelligenceSource'
+import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
+import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
 import {
   sourceOwnedJobDefinitions,
   sourceOwnedJobSourceId

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import { getIntelligenceSourceDefinition, isDefillamaStablecoinRetiredPath, listIntelligenceSourceDefinitions } from './sourceCatalog'
+import { getIntelligenceSourceDefinition, isDefillamaStablecoinRetiredPath, listIntelligenceSourceDefinitions } from '@capabilities/data-sources'
 import { sourceDisplayNameFor } from './sourceDisplayNames'
 import { macroMarketPolicy } from '../macro-market/macroMarketPolicy'
 import { realMarketApiPolicy } from '../macro-market/realMarketApiPolicy'
-import { zeroXRouterSourcePolicy } from './zeroXRouterSourcePolicy'
+import { zeroXRouterSourcePolicy } from '@capabilities/data-sources'
 import { V2_REQUIRED_LIVE_SOURCE_IDS } from './v2RequiredSources'
 
 describe('sourceCatalog metadata', () => {

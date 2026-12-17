@@ -11,12 +11,12 @@ import {
   probeRealMarketApiConnection,
   realMarketApiConnectionProbePolicy
 } from './realMarketApiConnectionProbe'
-import { cryptoEtfSourcePolicy } from './cryptoEtfSourcePolicy'
+import { cryptoEtfSourcePolicy } from '@capabilities/data-sources'
 import { probeCryptoEtfConnection } from './cryptoEtfConnectionProbe'
-import { narwhalCalendarProbeUrl, narwhalSourcePolicy } from './narwhalSourcePolicy'
+import { narwhalCalendarProbeUrl, narwhalSourcePolicy } from '@capabilities/data-sources'
 import { probeZeroXRouterConnection } from './zeroXRouterConnectionProbe'
 import { createSourceRequestGovernanceQueue } from './sourceRequestGovernance'
-import { isSafeZeroXRouterApiKey, zeroXRouterSourcePolicy } from './zeroXRouterSourcePolicy'
+import { isSafeZeroXRouterApiKey, zeroXRouterSourcePolicy } from '@capabilities/data-sources'
 
 /**
  * The failure vocabulary shared by every credentialed provider result. It carries no provider

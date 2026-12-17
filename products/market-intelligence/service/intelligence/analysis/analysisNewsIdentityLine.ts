@@ -1,4 +1,4 @@
-import { getIntelligenceSourceDefinition } from '../application/sourceCatalog'
+import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
 
 /**
  * 舆情解读的第一段——**由代码拼，模型不许改写**（架构师 2026-12-02 §3；用户 2026-12-02 验收：

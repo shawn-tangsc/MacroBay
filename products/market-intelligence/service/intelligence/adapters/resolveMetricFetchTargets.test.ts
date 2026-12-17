@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { resolveMetricFetchTargets } from './resolveMetricFetchTargets'
-import type { IntelligenceSourceConfig } from '../schema/intelligenceSource'
+import type { IntelligenceSourceConfig } from '@capabilities/data-sources'
 
 const baseConfig: IntelligenceSourceConfig = {
   sourceId: 'binance-spot-market',
