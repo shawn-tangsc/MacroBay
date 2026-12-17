@@ -32,8 +32,6 @@ import {
 
 /** 跨根引用唯一允许的落点：`capabilities/<name>` 或它的 `index.ts`。 */
 const CAPABILITY_ENTRY = new RegExp(`^${CAPABILITY_ROOT}/[^/]+(?:/index(?:\\.tsx?)?)?$`, 'u')
-/** 能力层的界面依赖：包名与仓库内的壳层源码根。 */
-const UI_PACKAGE = /^(?:react|react-dom|antd|@ant-design|lucide-react)(?:\/|$)/u
 /** 能力层不许自己发起的传输；出网只有 `platformFetch` / `platformWebSocket` 两条路。 */
 const DIRECT_TRANSPORT_PACKAGE =
   /^(?:axios|ws|node-fetch|undici|got|http|https|node:http|node:https)(?:\/|$)/u
@@ -114,16 +112,18 @@ export function deepCapabilityImportViolations(files: readonly ScannedFile[]): s
   return offenders
 }
 
-/** G5：能力层不带界面——不许 `.tsx`，不许解析到 react / antd / 壳层源码根。 */
+/**
+ * G5（2026-12-18 放宽，设计 §10）：能力层可以带界面——允许 `.tsx`、react、antd、
+ * `@platform/ui/**`；**仍禁**解析到 `products/**` 或 `apps/**` 的产品/壳内部代码。
+ */
 export function capabilityUiViolations(files: readonly ScannedFile[]): string[] {
   const offenders: string[] = []
   for (const { path, source } of files) {
     if (!isUnder(path, CAPABILITY_ROOT)) continue
-    if (path.endsWith('.tsx')) offenders.push(`${path} 是 .tsx（能力层不带界面）`)
     for (const { line, specifier } of importSpecifiers(source)) {
       const target = resolveSpecifier(path, specifier)
-      if (UI_PACKAGE.test(specifier) || (target !== undefined && isUnder(target, SHELL_SRC_ROOT))) {
-        offenders.push(`${path}:${line} imports ${specifier}（能力层不带界面）`)
+      if (target !== undefined && (isUnder(target, PRODUCT_ROOT) || isUnder(target, SHELL_SRC_ROOT))) {
+        offenders.push(`${path}:${line} imports ${specifier}（能力层不得 import 产品/壳内部代码）`)
       }
     }
   }
@@ -285,17 +285,18 @@ describe('the boundary rules themselves go red', () => {
     ])
   })
 
-  it('flags UI packages, shell sources and .tsx files in the capability layer (G5)', () => {
+  it('allows UI packages and .tsx in capabilities but still flags product and shell internals (G5)', () => {
     const offenders = capabilityUiViolations([
       { path: 'capabilities/calendar/index.ts', source: fromSpecifier('react') },
-      { path: 'capabilities/calendar/view.ts', source: fromSpecifier('@renderer/shell/page') },
+      { path: 'capabilities/calendar/index.ts', source: fromSpecifier('antd') },
+      { path: 'capabilities/calendar/index.ts', source: fromSpecifier('@platform/ui/components/state') },
       { path: 'capabilities/calendar/Panel.tsx', source: 'export const Panel = (): null => null' },
-      { path: 'capabilities/calendar/store.ts', source: fromSpecifier('@platform/storage') }
+      { path: 'capabilities/calendar/view.ts', source: fromSpecifier('@renderer/shell/page') },
+      { path: 'capabilities/calendar/bad.ts', source: fromSpecifier('@products/market-intelligence/desktop/thing') }
     ])
     expect(offenders).toEqual([
-      'capabilities/calendar/index.ts:1 imports react（能力层不带界面）',
-      'capabilities/calendar/view.ts:1 imports @renderer/shell/page（能力层不带界面）',
-      'capabilities/calendar/Panel.tsx 是 .tsx（能力层不带界面）'
+      'capabilities/calendar/view.ts:1 imports @renderer/shell/page（能力层不得 import 产品/壳内部代码）',
+      'capabilities/calendar/bad.ts:1 imports @products/market-intelligence/desktop/thing（能力层不得 import 产品/壳内部代码）'
     ])
   })
 
