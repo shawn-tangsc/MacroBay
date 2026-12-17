@@ -89,7 +89,8 @@ describe('workLog.completeness（只读巡检）', () => {
     expect(row.payload_json).not.toContain('对象未提供')
   })
 
-  it('IPC 方法名已进常量表（manifest 由 Object.values 同源派生）', () => {
-    expect(WORK_LOG_IPC_METHODS.completeness).toBe('workLog.completeness')
+  it('殿读口已改走平台通道：产品 IPC 常量表不再含旧 workLog.* 方法名', () => {
+    expect(Object.keys(WORK_LOG_IPC_METHODS)).not.toContain('completeness')
+    expect(Object.values(WORK_LOG_IPC_METHODS)).not.toContain('workLog.completeness')
   })
 })

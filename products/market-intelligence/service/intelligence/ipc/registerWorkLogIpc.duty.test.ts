@@ -25,9 +25,7 @@ describe('值班条 IPC', () => {
         return { today: 7, lastAt: '2026-12-11T01:00:00.000Z', failed: 2 }
       }
     }
-    registerWorkLogIpc(register as never, {
-      list: vi.fn(), detail: vi.fn(), statusSummary: vi.fn()
-    } as never, duty)
+    registerWorkLogIpc(register as never, duty)
     const handler = handlers.get(CHANNEL_DISPATCH_DUTY_METHOD)
     expect(handler).toBeDefined()
     await expect(handler!({ timeZone: 'Asia/Shanghai' })).resolves.toEqual({

@@ -3,28 +3,69 @@ import type { WorkLogDetail, WorkLogPage } from '../../../service/intelligence/s
 import type { PostRunSource } from '../../../contracts/postRunSource'
 import type { WorkLogActorStatus } from '../../../contracts/workLog'
 import {
-  WORK_LOG_ACTIVITY_METHOD, WORK_LOG_DETAIL_METHOD, WORK_LOG_LIST_METHOD, WORK_LOG_POST_RUN_SOURCE_METHOD,
-  WORK_LOG_PRODUCT_ID, WORK_LOG_STATUS_SUMMARY_METHOD
+  WORK_LOG_POST_RUN_SOURCE_METHOD, WORK_LOG_PRODUCT_ID
 } from '../../../service/intelligence/ipc/registerWorkLogIpc'
 import { INTELLIGENCE_WORK_LOG_ACTIVITY_EVENT, INTELLIGENCE_WORK_LOG_APPENDED_EVENT } from '../../../contracts/intelligenceWorkLogEvent'
 
 /**
- * 殿的渲染层端口（**只读**）：`list` / `detail` 走产品 IPC，事件走产品事件通道。
+ * 殿的渲染层端口（**只读**，B2）：五个读口改走平台通道 `window.platform.agentHall.*`；
+ * 事件走平台 `onAppended` / `onActivity`。发帖记录仍是产品只读口 `intelligence.postRunSource`
+ * （帖子库是产品的账，业务详情页自己调）。
  *
- * 主机没有这条通道时订不上就什么都不订（同一个产品的既有做法）：事件只是叫醒，丢一条最多是
- * 晚一次拉取；拉取失败由读方进错误态，不许画成「没有记录」。
+ * 主机没有这条通道时订不上就什么都不订：事件只是叫醒，丢一条最多是晚一次拉取；
+ * 拉取失败由读方进错误态，不许画成「没有记录」。
  */
 export type ProductsInvoke = (productId: string, method: string, payload?: unknown) => Promise<unknown>
 export type ProductEventSubscribe = (productId: string, event: string, listener: (data: unknown) => void) => () => void
 
+/** 客户端到宿主的五个读口方法名（平台通道名，注入用）。 */
+export const AGENT_HALL_CLIENT_METHODS = Object.freeze({
+  list: 'agentHall.list',
+  detail: 'agentHall.detail',
+  activity: 'agentHall.activity',
+  statusSummary: 'agentHall.statusSummary',
+  completeness: 'agentHall.completeness'
+})
+
+type AgentHallBridge = {
+  list?: (input?: unknown) => Promise<unknown>
+  detail?: (workKey: string) => Promise<unknown>
+  activity?: () => Promise<unknown>
+  statusSummary?: () => Promise<unknown>
+  completeness?: (input?: unknown) => Promise<unknown>
+  onAppended?: (handler: (payload: unknown) => void) => () => void
+  onActivity?: (handler: (payload: unknown) => void) => () => void
+}
+
+function hallBridge(): AgentHallBridge | undefined {
+  return typeof window === 'undefined' ? undefined : (window.platform as unknown as { agentHall?: AgentHallBridge } | undefined)?.agentHall
+}
+
 function defaultInvoke(): ProductsInvoke {
-  const products = typeof window === 'undefined' ? undefined : window.platform?.products
-  return (productId, method, payload) => products!.invoke(productId, method, payload)
+  return async (productId, method, payload) => {
+    if (method === WORK_LOG_POST_RUN_SOURCE_METHOD) {
+      const products = typeof window === 'undefined' ? undefined : window.platform?.products
+      return products!.invoke(WORK_LOG_PRODUCT_ID, method, payload)
+    }
+    const hall = hallBridge()
+    if (hall === undefined) throw new Error('agent-hall-bridge-missing')
+    if (method === AGENT_HALL_CLIENT_METHODS.list) return hall.list?.(payload)
+    if (method === AGENT_HALL_CLIENT_METHODS.detail) return hall.detail?.((payload as { workKey: string }).workKey)
+    if (method === AGENT_HALL_CLIENT_METHODS.activity) return hall.activity?.()
+    if (method === AGENT_HALL_CLIENT_METHODS.statusSummary) return hall.statusSummary?.()
+    if (method === AGENT_HALL_CLIENT_METHODS.completeness) return hall.completeness?.(payload)
+    return { state: 'rejected', reasonCode: 'request-invalid' }
+  }
 }
 
 function defaultSubscribe(): ProductEventSubscribe {
-  const products = typeof window === 'undefined' ? undefined : window.platform?.products
-  return (productId, event, listener) => (typeof products?.onEvent === 'function' ? products.onEvent(productId, event, listener) : () => {})
+  return (productId, event, listener) => {
+    const hall = hallBridge()
+    if (event === INTELLIGENCE_WORK_LOG_APPENDED_EVENT) return hall?.onAppended?.(listener) ?? (() => {})
+    if (event === INTELLIGENCE_WORK_LOG_ACTIVITY_EVENT) return hall?.onActivity?.(listener) ?? (() => {})
+    const products = typeof window === 'undefined' ? undefined : window.platform?.products
+    return typeof products?.onEvent === 'function' ? products.onEvent(productId, event, listener) : () => {}
+  }
 }
 
 export function createWorkLogClient(
@@ -42,16 +83,15 @@ export function createWorkLogClient(
   function unwrap<T>(raw: unknown, field: string): T {
     const envelope = raw as Record<string, unknown> | null
     if (envelope === null || typeof envelope !== 'object' || envelope.state !== 'available') {
-      // 读不到 ≠ 没有记录：抛出去由读方进错误态，调用方不许把它当成空数组。
       throw new Error(`work-log-unavailable:${String((envelope as Record<string, unknown> | null)?.reasonCode ?? 'unknown')}`)
     }
     return envelope[field] as T
   }
   return Object.freeze({
-    async list(input) { return unwrap<WorkLogPage>(await invoke(WORK_LOG_PRODUCT_ID, WORK_LOG_LIST_METHOD, input), 'page') },
-    async detail(workKey) { return unwrap<WorkLogDetail>(await invoke(WORK_LOG_PRODUCT_ID, WORK_LOG_DETAIL_METHOD, { workKey }), 'detail') },
-    async activity() { return unwrap<WorkLogActivitySnapshot>(await invoke(WORK_LOG_PRODUCT_ID, WORK_LOG_ACTIVITY_METHOD, {}), 'snapshot') },
-    async statusSummary() { return unwrap<readonly WorkLogActorStatus[]>(await invoke(WORK_LOG_PRODUCT_ID, WORK_LOG_STATUS_SUMMARY_METHOD, {}), 'actors') },
+    async list(input) { return unwrap<WorkLogPage>(await invoke(WORK_LOG_PRODUCT_ID, AGENT_HALL_CLIENT_METHODS.list, input), 'page') },
+    async detail(workKey) { return unwrap<WorkLogDetail>(await invoke(WORK_LOG_PRODUCT_ID, AGENT_HALL_CLIENT_METHODS.detail, { workKey }), 'detail') },
+    async activity() { return unwrap<WorkLogActivitySnapshot>(await invoke(WORK_LOG_PRODUCT_ID, AGENT_HALL_CLIENT_METHODS.activity, {}), 'snapshot') },
+    async statusSummary() { return unwrap<readonly WorkLogActorStatus[]>(await invoke(WORK_LOG_PRODUCT_ID, AGENT_HALL_CLIENT_METHODS.statusSummary, {}), 'actors') },
     async postRunSource(requestKey) {
       const envelope = await invoke(WORK_LOG_PRODUCT_ID, WORK_LOG_POST_RUN_SOURCE_METHOD, { requestKey })
       const raw = envelope as Record<string, unknown> | null

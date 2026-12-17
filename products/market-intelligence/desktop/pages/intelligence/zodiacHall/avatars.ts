@@ -18,6 +18,7 @@ import roosterUrl from '../../../../../../docs/assets/agents/rooster.png'
 import snakeUrl from '../../../../../../docs/assets/agents/snake.png'
 import tigerUrl from '../../../../../../docs/assets/agents/tiger.png'
 import chiefUrl from '../../../../../../docs/assets/agents/chief.png'
+import { registerAgentAvatarUrls } from '@platform/agent-hall/desktop/avatarUrls'
 
 const BY_ACTOR: Readonly<Record<string, string>> = Object.freeze({
   'zodiac-rat': ratUrl,
@@ -35,6 +36,10 @@ const BY_ACTOR: Readonly<Record<string, string>> = Object.freeze({
   // 殿列表里的「小道童 · 测试群能力」一行用主理人的真头像（用户 2026-12-13）。
   chief: chiefUrl
 })
+
+// B2：把这张表登记进平台的头像 URL 表——壳按 agentId 取，不 import 产品资源；
+// 产品内的旧调用仍走 actorAvatarOf（B2 迁 UI 后一起删）。
+registerAgentAvatarUrls(BY_ACTOR)
 
 /** 某只生肖的头像地址；不是十二生肖（或没有图）就返回 undefined，由调用方退化。 */
 export function actorAvatarOf(actorKey: string): string | undefined {

@@ -6,7 +6,6 @@ import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegist
 import { dashboardFeedStatusPublicPolicy } from '../../../../contracts/macro/dashboardFeedStatusContracts'
 import { macroMarketSnapshotPublicPolicy } from '../../../../contracts/macro/macroMarketSnapshotContracts'
 import {
-  WORK_LOG_ACTIVITY_METHOD, WORK_LOG_DETAIL_METHOD, WORK_LOG_LIST_METHOD
 } from '../../ipc/registerWorkLogIpc'
 import { createWorkLogStore } from '../../store/workLogStore'
 import { goldLivePolicy } from '../goldLivePolicy'
@@ -186,21 +185,11 @@ describe('the read-only ports handed in with the snapshot', () => {
     expect([...handlers.keys()]).toEqual([
       `market-intelligence:${macroMarketSnapshotPublicPolicy.method}`,
       `market-intelligence:${dashboardFeedStatusPublicPolicy.method}`,
-      `market-intelligence:${WORK_LOG_LIST_METHOD}`,
-      `market-intelligence:${WORK_LOG_DETAIL_METHOD}`,
-      // 只读口随「殿」那条线扩出来的三格（状态汇总 / 完整度 / 跑后来源），以及与频道值班
-      // 共用的一格：都由第三个入参一起带进来，没有它一条都不登记（上面那条断言钉住了这一半）。
-      `market-intelligence:workLog.statusSummary`,
-      `market-intelligence:${WORK_LOG_ACTIVITY_METHOD}`,
-      `market-intelligence:workLog.completeness`,
-      `market-intelligence:workLog.postRunSource`,
+      // B2：殿的五个读口改走平台通道 agentHall.*；产品只留发帖来源与值班条两格。
+      `market-intelligence:intelligence.postRunSource`,
       `market-intelligence:intelligence.channelDispatchDuty`,
     ])
     // 登记不是空壳：抽样几个 handler 都真的读到底下的只读口。
-    expect(await handlers.get(`market-intelligence:${WORK_LOG_LIST_METHOD}`)!({}))
-      .toMatchObject({ state: 'available', page: { items: [], hasMore: false, cursorExpired: false } })
-    expect(await handlers.get(`market-intelligence:${WORK_LOG_DETAIL_METHOD}`)!({ workKey: 'trigger:missing' }))
-      .toEqual({ state: 'available', detail: { workKey: 'trigger:missing', items: [], bodyState: 'ok' } })
     expect(await handlers.get(`market-intelligence:${dashboardFeedStatusPublicPolicy.method}`)!({}))
       .toEqual({ state: 'available', sources: [source] })
   })

@@ -73,7 +73,7 @@ export function registerMacroMarketIpc(
     }
   })
   if (readOnly.feedStatus !== undefined) registerDashboardFeedStatusIpc(register, readOnly.feedStatus)
-  if (readOnly.workLog !== undefined) registerWorkLogIpc(register, readOnly.workLog, readOnly.channelDispatchDuty)
+  if (readOnly.workLog !== undefined) registerWorkLogIpc(register, readOnly.channelDispatchDuty)
   if (readOnly.workLog !== undefined && readOnly.interpretationCalendarDatabase !== undefined) {
     wireInterpretationBodyReader(
       readOnly.workLog as unknown as Parameters<typeof wireInterpretationBodyReader>[0],

@@ -40,10 +40,10 @@ function fakeHost(overrides: Readonly<{
   const listeners = new Map<string, Set<(data: unknown) => void>>()
   const invoke = async (_productId: string, method: string, payload?: unknown): Promise<unknown> => {
     calls.push({ method, payload })
-    if (method === 'workLog.list') {
+    if (method === 'agentHall.list') {
       return (overrides.list ?? (async () => ({ state: 'available', page: page([3]) })))(payload as Record<string, unknown> | undefined)
     }
-    if (method === 'workLog.activity') {
+    if (method === 'agentHall.activity') {
       return (overrides.activity ?? (async () => ({ state: 'available', snapshot: { revision: 1, items: [] } })))()
     }
     return { state: 'rejected', reasonCode: 'request-invalid' }
@@ -70,7 +70,7 @@ describe('殿的渲染层端口：真 IPC 形状（假宿主）', () => {
     const host = fakeHost()
     const feed = feedOf(host)
     await feed.start()
-    expect(host.calls[0]).toEqual({ method: 'workLog.list', payload: { limit: 10, reportableOnly: true } })
+    expect(host.calls[0]).toEqual({ method: 'agentHall.list', payload: { limit: 10, reportableOnly: true } })
     expect(feed.getState().items.map((item) => item.seq)).toEqual([3])
     expect(feed.getState().cursor).toBe(3)
   })
@@ -83,7 +83,7 @@ describe('殿的渲染层端口：真 IPC 形状（假宿主）', () => {
     await feed.start()
     host.emit('intelligence.workLog.appended', { maxSeq: 4 })
     await new Promise((resolve) => setTimeout(resolve, 0))
-    expect(host.calls.filter((call) => call.method === 'workLog.list').at(-1)).toEqual({ method: 'workLog.list', payload: { afterSeq: 3, limit: 10, reportableOnly: true } })
+    expect(host.calls.filter((call) => call.method === 'agentHall.list').at(-1)).toEqual({ method: 'agentHall.list', payload: { afterSeq: 3, limit: 10, reportableOnly: true } })
     expect(feed.getState().items.map((item) => item.seq)).toEqual([4, 3])
   })
 

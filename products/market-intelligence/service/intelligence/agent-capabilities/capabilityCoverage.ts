@@ -275,11 +275,6 @@ export const intelligenceCapabilityCoverage: Readonly<Record<string, CoverageDec
   'oxDivision.members': excluded('internal-view'),
   // 立刻跑一次丑牛日历任务：触发采集与投递，有副作用。
   runOxCalendarTaskNow: excluded('destructive'),
-  // 殿里的工作记录：列表与状态拼面板；detail 与 postRunSource 返回整块 payload / 原始引用。
-  'workLog.activity': excluded('internal-view'),
-  'workLog.completeness': excluded('internal-view'),
-  'workLog.detail': excluded('raw-payload'),
-  'workLog.list': excluded('internal-view'),
-  'workLog.postRunSource': excluded('raw-payload'),
-  'workLog.statusSummary': excluded('internal-view')
+  // B2：殿的五个读口改走平台通道 agentHall.*（不在产品 serviceRoutes 里，这里只留产品自己的两格）。
+  'intelligence.postRunSource': excluded('raw-payload')
 }
