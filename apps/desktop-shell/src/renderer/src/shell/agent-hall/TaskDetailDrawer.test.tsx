@@ -11,7 +11,11 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { WorkLogDetail } from '@platform/agent-hall/read/workLogShapes'
-import { registerHallDetailContent, resetHallDetailContentsForTest } from '@platform/agent-hall/desktop/detailRegistry'
+import {
+  registerHallDetailContent,
+  registerHallDetailDefault,
+  resetHallDetailContentsForTest
+} from '@platform/agent-hall/desktop/detailRegistry'
 
 import { TaskDetailDrawer } from './TaskDetailDrawer'
 import { hallCopyOf } from './text'
@@ -132,5 +136,72 @@ describe('壳层详情抽屉骨架', () => {
     mount(createElement(TaskDetailDrawer, baseProps))
     expect(document.body.querySelector('[data-probe="business"]')).not.toBeNull()
     expect(document.body.querySelector('.agent-hall__detail-default')).toBeNull()
+  })
+
+  it('不注册任何内容（无默认无业务）：内容槽为空、不写占位字', () => {
+    const unknownDetail: WorkLogDetail = {
+      ...detail,
+      items: [{ ...detail.items[0]!, actorKey: 'lead-unregistered' }]
+    }
+    mount(createElement(TaskDetailDrawer, { ...baseProps, detail: unknownDetail }))
+    const slot = document.body.querySelector('[data-detail-slot="content"]')
+    expect(slot).not.toBeNull()
+    expect(slot!.textContent).toBe('')
+    const text = document.body.textContent ?? ''
+    expect(text).not.toContain('暂无')
+    expect(text).not.toContain('无内容')
+    expect(text).not.toContain('请更新应用')
+  })
+
+  it('注册顺序反过来结果不变：先业务后默认、先默认后业务，业务都优先', () => {
+    registerHallDetailContent('lead-a', () => createElement('div', { 'data-probe': 'business-first' }, '业务'))
+    registerHallDetailDefault('lead-a', () => createElement('div', { 'data-probe': 'default-after' }, '默认'))
+    mount(createElement(TaskDetailDrawer, baseProps))
+    expect(document.body.querySelector('[data-probe="business-first"]')).not.toBeNull()
+    expect(document.body.querySelector('[data-probe="default-after"]')).toBeNull()
+    act(() => root?.unmount())
+    root = null
+    resetHallDetailContentsForTest()
+    registerHallDetailDefault('lead-a', () => createElement('div', { 'data-probe': 'default-first' }, '默认'))
+    registerHallDetailContent('lead-a', () => createElement('div', { 'data-probe': 'business-after' }, '业务'))
+    mount(createElement(TaskDetailDrawer, baseProps))
+    expect(document.body.querySelector('[data-probe="business-after"]')).not.toBeNull()
+    expect(document.body.querySelector('[data-probe="default-first"]')).toBeNull()
+  })
+
+  it('小弟写的行点开是所属主代理人那一页（kind 取 leadOf）', () => {
+    registerHallDetailContent('lead-a', () => createElement('div', { 'data-probe': 'lead-page' }, '主人页'))
+    const deputyDetail: WorkLogDetail = {
+      ...detail,
+      items: [{ ...detail.items[0]!, actorKey: 'deputy-a' }]
+    }
+    mount(createElement(TaskDetailDrawer, { ...baseProps, detail: deputyDetail, leadOf: (key) => (key === 'deputy-a' ? 'lead-a' : undefined) }))
+    expect(document.body.querySelector('[data-probe="lead-page"]')).not.toBeNull()
+  })
+
+  it('业务详情按 kind 路由：四类原有 overrides（子鼠/申猴/巳蛇/寅虎）在壳抽屉里各自生效', () => {
+    const kinds = ['zodiac-rat', 'zodiac-monkey', 'zodiac-snake', 'zodiac-tiger'] as const
+    for (const kind of kinds) {
+      registerHallDetailDefault(kind, () => createElement('div', { 'data-default': kind }, '默认'))
+      registerHallDetailContent(kind, () => createElement('div', { 'data-kind': kind }, `业务-${kind}`))
+    }
+    for (const kind of kinds) {
+      act(() => root?.unmount())
+      root = null
+      document.body.innerHTML = ''
+      const singleRoster = [
+        { agentId: kind, capabilityId: 'cap', role: 'lead' as const, title: { 'zh-CN': kind, 'en-US': kind }, order: 1 }
+      ]
+      mount(
+        createElement(TaskDetailDrawer, {
+          ...baseProps,
+          roster: singleRoster,
+          declarations: [],
+          detail: { ...detail, items: [{ ...detail.items[0]!, actorKey: kind }] }
+        })
+      )
+      expect(document.body.querySelector(`[data-kind="${kind}"]`), `${kind} 应走业务内容`).not.toBeNull()
+      expect(document.body.querySelector(`[data-default="${kind}"]`), `${kind} 不应退回默认`).toBeNull()
+    }
   })
 })
