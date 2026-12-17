@@ -8,6 +8,7 @@
  * 行为与搬迁前逐项相同：读的仍是同一张表、同一批字段，只是耦合点从 import 变成了端口。
  */
 import { createWorkLogActorPolicy } from '@platform/agent-hall/contracts/actorRoster'
+import { registerWorkLogDetailProjection } from '@platform/agent-hall/contracts/detailProjection'
 import type { WorkLogDetailProjectionPort } from '@platform/agent-hall/contracts/detailProjection'
 import {
   createWorkLogReader as createPlatformReader,
@@ -112,6 +113,8 @@ export function createWorkLogReader(
         sessionSlotCatchUpOf(input.session as AnalysisSessionSlot, input.queuedAt, input.timeZone)?.slotDelayed,
       bodyRetentionDays: WORK_LOG_BODY_RETENTION_DAYS
     })
+  // 装配期注册一次（纯内存写）：读口与其它消费者都从这里取同一份端口实现。
+  registerWorkLogDetailProjection(port())
   const platform: PlatformWorkLogReader = createPlatformReader(database, {
     leadActorKeys: policy.leadActorKeys,
     detailProjection: port,
