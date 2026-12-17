@@ -283,8 +283,6 @@ import type { SecretVault } from '@platform/secrets/secretVaultTypes'
 ${imports ? `\n${imports}` : ''}
 
 export type ProductServiceDependencies = {
-  /** 值班条只读读口：平台 ChannelDispatchRunRepository（summaryForDay），产品只读。 */
-  channelDispatchDuty?: { summaryForDay(input: { timeZone: string; now?: Date }): { today: number; lastAt: string | null; failed: number } }
   register: ProductIpcRegistrar
   jobRuntime: JobRuntime
   eventBusRuntime: EventBusRuntime

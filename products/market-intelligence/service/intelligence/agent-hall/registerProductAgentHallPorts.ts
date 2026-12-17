@@ -4,15 +4,33 @@
  */
 import { currentAgentHallReadPorts, registerAgentHallReadPorts } from '@platform/agent-hall/contracts/readPorts'
 import { currentAgentRoster, registerAgentRoster } from '@platform/agent-hall/contracts/rosterRegistry'
+import { currentHallRecordVerdictPort, registerHallRecordVerdictPort } from '@platform/agent-hall/contracts/verdict'
 
+import { currentPostRunSourceReader } from '../askbot/postRunSource'
 import { currentWorkLogActivity } from '../store/workLogActivity'
 import type { WorkLogStore } from '../store/workLogStore'
 import { marketIntelligenceAgentRoster } from './agentRoster'
+import { createHallRecordVerdictPort } from './hallVerdict'
 
 export function ensureProductAgentHallPorts(
   store: Pick<WorkLogStore, 'list' | 'detail' | 'statusSummary' | 'completeness'>
 ): void {
   if (currentAgentRoster() === undefined) registerAgentRoster(marketIntelligenceAgentRoster)
+  if (currentHallRecordVerdictPort() === undefined) {
+    registerHallRecordVerdictPort(
+      createHallRecordVerdictPort({
+        readPostSource: () => currentPostRunSourceReader(),
+        latestItemOf: (workKey) => {
+          try {
+            const latest = store.detail(workKey).items.at(-1)
+            return latest === undefined ? undefined : { status: latest.status, ...(latest.payload === undefined ? {} : { payload: latest.payload }) }
+          } catch {
+            return undefined
+          }
+        }
+      })
+    )
+  }
   if (currentAgentHallReadPorts() !== undefined) return
   registerAgentHallReadPorts({
     // 产品的存储口还带着旧窄类型（ZodiacActorKey）；平台读口收的是名册开放的 string[]，形状相同。

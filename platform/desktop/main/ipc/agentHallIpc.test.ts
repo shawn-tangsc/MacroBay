@@ -79,16 +79,16 @@ describe('agentHall.* 平台通道', () => {
     })
     expect(() => registerAgentHallReadPorts(currentAgentHallReadPorts()!)).toThrow(/already registered/u)
     registerHallRecordVerdictPort({
-      verdictOf: (workKey) => (workKey === 'run:1' ? { conclusion: { labelKey: 'chip.ok', tone: 'ok' }, conflict: true } : undefined)
+      verdictOf: (workKey) => (workKey === 'run:1' ? { conclusion: { labelKey: 'chip.ok', tone: 'ok' }, conflict: { labelKey: 'chip.conflict', tone: 'warn' } } : undefined)
     })
     const handlers = installIpc()
     const listResult = handlers.get(IpcChannels.agentHallList)!({}, { reportableOnly: true }) as { state: string; page: WorkLogPage }
     expect(listResult.state).toBe('available')
     expect(listResult.page.items[0]!.statusChip).toEqual({ labelKey: 'chip.ok', tone: 'ok' })
-    expect(listResult.page.items[0]!.statusConflict).toBe(true)
+    expect(listResult.page.items[0]!.statusConflict).toEqual({ labelKey: 'chip.conflict', tone: 'warn' })
     const detailResult = handlers.get(IpcChannels.agentHallDetail)!({}, { workKey: 'run:1' }) as { state: string; detail: WorkLogDetail }
     expect(detailResult.detail.statusChip).toEqual({ labelKey: 'chip.ok', tone: 'ok' })
-    expect(detailResult.detail.statusConflict).toBe(true)
+    expect(detailResult.detail.statusConflict).toEqual({ labelKey: 'chip.conflict', tone: 'warn' })
   })
 
   it('两个游标都给算非法（不猜方向）；坏形状 rejected', () => {

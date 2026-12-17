@@ -12,7 +12,7 @@ export type HallStatusChip = Readonly<{ labelKey: string; tone: HallStatusChipTo
 
 export type HallRecordVerdict = Readonly<{
   conclusion?: HallStatusChip
-  conflict?: boolean
+  conflict?: HallStatusChip
 }>
 
 export type HallRecordVerdictPort = Readonly<{

@@ -258,7 +258,6 @@ export const intelligenceCapabilityCoverage: Readonly<Record<string, CoverageDec
    * 一条都没有暴露给 agent：能力目录里没有对应 capability，硬塞会指向不存在的 id。
    */
   // 频道职责与舆情巡检：面板轮询用，不回答 agent 问题。
-  'intelligence.channelDispatchDuty': excluded('internal-view'),
   'intelligence.getNewsSentimentPatrol': excluded('internal-view'),
   // 日历回填：两条只读状态拼面板；两条真的去取源（与 requestEventInterpretation 同档，有副作用）。
   'intelligence.macro.economicCalendar.readCalendarBackfillDayState': excluded('internal-view'),

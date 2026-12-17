@@ -185,9 +185,8 @@ describe('the read-only ports handed in with the snapshot', () => {
     expect([...handlers.keys()]).toEqual([
       `market-intelligence:${macroMarketSnapshotPublicPolicy.method}`,
       `market-intelligence:${dashboardFeedStatusPublicPolicy.method}`,
-      // B2：殿的五个读口改走平台通道 agentHall.*；产品只留发帖来源与值班条两格。
+      // B2：殿的五个读口改走平台通道 agentHall.*；产品只留发帖来源一格（值班条走平台投影）。
       `market-intelligence:intelligence.postRunSource`,
-      `market-intelligence:intelligence.channelDispatchDuty`,
     ])
     // 登记不是空壳：抽样几个 handler 都真的读到底下的只读口。
     expect(await handlers.get(`market-intelligence:${dashboardFeedStatusPublicPolicy.method}`)!({}))

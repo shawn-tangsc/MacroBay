@@ -73,6 +73,8 @@ export function AgentHallCard(props: AgentHallCardProps): ReactElement {
   const ring = actorRingStyleOf({ color: actorColorNameOf(roster, item.actorKey), enabled })
 
   const pill = cardStatusPillOf({ item, copy, resolveText })
+  const conflictChip = item.statusConflict
+  const conflictText = conflictChip === undefined ? '' : resolveHallKey(copy, conflictChip.labelKey, resolveText)
   const records = item.recordCount ?? null
   const rawRuleTrigger = item.ruleTrigger ?? null
   const ruleTrigger = rawRuleTrigger !== null && !isInternalIdentifier(rawRuleTrigger) ? rawRuleTrigger : null
@@ -143,8 +145,8 @@ export function AgentHallCard(props: AgentHallCardProps): ReactElement {
         ) : failureReason !== '' ? null : item.summary === undefined || item.summary.trim() === '' ? null : (
           <span className="agent-hall__card-note">{item.summary.trim()}</span>
         )}
-        {item.statusConflict === true ? (
-          <span className="agent-hall__card-account">{copy.accountConflict}</span>
+        {conflictChip !== undefined && conflictText !== '' ? (
+          <span className="agent-hall__card-account" data-tone={conflictChip.tone}>{conflictText}</span>
         ) : null}
         {item.deepReviewTransferred === true ? (
           <span className="agent-hall__transferred">{copy.transferredDeepReview}</span>

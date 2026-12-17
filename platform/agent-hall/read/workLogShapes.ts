@@ -56,8 +56,8 @@ export type WorkLogListItem = Readonly<{
   computedFields?: Readonly<Record<string, unknown>>
   /** 产品账给的通用结论（`HallRecordVerdictPort`）；没有就不出现。 */
   statusChip?: import('../contracts/verdict').HallStatusChip
-  /** 两源打架（产品账给的通用布尔）；没有就不出现。 */
-  statusConflict?: true
+  /** 两源打架（产品账给的通用药丸形状，与 statusChip 同构）；没有就不出现。 */
+  statusConflict?: import('../contracts/verdict').HallStatusChip
 }>
 
 export type WorkLogPage = Readonly<{
@@ -103,7 +103,7 @@ export type WorkLogDetail = Readonly<{
   detailUnavailable?: true
   /** 这条链最新一行的通用结论/冲突（与列表同一口径；来自 `HallRecordVerdictPort`）。 */
   statusChip?: import('../contracts/verdict').HallStatusChip
-  statusConflict?: true
+  statusConflict?: import('../contracts/verdict').HallStatusChip
 }>
 
 export type WorkLogCompletenessMiss = 'object' | 'summary' | 'evidence'
