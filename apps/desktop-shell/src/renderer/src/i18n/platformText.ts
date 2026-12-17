@@ -39,6 +39,8 @@ export type PlatformText = {
     }
     pills: {
       live: string
+      /** 示例模式药丸（替换 ACTIVE；不并列）。 */
+      demo: string
     }
     legend: {
       skill: string
@@ -53,6 +55,30 @@ export type PlatformText = {
       rolesCount: string
       /** 「共 N 条」里的计数后缀，参数是条数。 */
       taskCount: string
+      /** 翻更早（真实模式记录列表）。 */
+      loadEarlier: string
+      /** 真实模式空态：名册 0 席 / 记录 0 条。 */
+      rolesEmpty: string
+      tasksEmpty: string
+    }
+    /** 固定席位（中枢 / 对外频道）的副标题；名字来自投影 fixedRoles。 */
+    fixed: {
+      coordinator: string
+      external: string
+    }
+    /** 值班条（真实模式数据来自投影 duty；读不到给「读不到」句，不编数）。 */
+    duty: {
+      label: string
+      today: string
+      last: string
+      failed: string
+      unreadable: string
+    }
+    /** 真实模式用量行（本轮不接用量读口：只保留设计原文「今日用量 —」）。 */
+    usage: {
+      title: string
+      metaIdle: string
+      metaBusy: string
     }
     status: {
       active: string
@@ -67,6 +93,9 @@ export type PlatformText = {
       sent: string
       kept: string
       channel: string
+      /** 真实模式终端标题与空缓冲句。 */
+      title: string
+      empty: string
     }
     /** 静态快照缺值时的占位符（不是「没有」，是「这一格还没有值」）。 */
     placeholder: string
@@ -1727,7 +1756,8 @@ export const platformText: Record<AppLanguage, PlatformText> = {
         generate: '生成帖子'
       },
       pills: {
-        live: 'ACTIVE · 一直在动'
+        live: 'ACTIVE · 一直在动',
+        demo: '示例'
       },
       legend: {
         skill: 'skill',
@@ -1739,7 +1769,26 @@ export const platformText: Record<AppLanguage, PlatformText> = {
         roles: '角色与岗位',
         usage: '今日用量',
         rolesCount: '· {count}',
-        taskCount: '{count} 条'
+        taskCount: '{count} 条',
+        loadEarlier: '加载更早的记录',
+        rolesEmpty: '还没有角色',
+        tasksEmpty: '还没有工作记录'
+      },
+      fixed: {
+        coordinator: 'Chief Bot · 调配中枢',
+        external: '对外频道对接'
+      },
+      duty: {
+        label: '值班',
+        today: '今日 {count} 条',
+        last: '最近 {time}',
+        failed: '失败 {failed} 条',
+        unreadable: '值班数据读不到'
+      },
+      usage: {
+        title: '今日用量 —',
+        metaIdle: '现在没有角色在干活 · {day}',
+        metaBusy: '现在 {count} 个角色在干活 · {day}'
       },
       status: {
         active: '进行中',
@@ -1752,7 +1801,9 @@ export const platformText: Record<AppLanguage, PlatformText> = {
         recv: 'RECV',
         sent: 'SENT',
         kept: 'KEPT',
-        channel: 'CHANNEL'
+        channel: 'CHANNEL',
+        title: 'zsh · ~/zodiac-bus · live',
+        empty: '本次运行还没有动作'
       },
       placeholder: '—'
     },
@@ -3224,7 +3275,8 @@ export const platformText: Record<AppLanguage, PlatformText> = {
         generate: 'Generate post'
       },
       pills: {
-        live: 'ACTIVE · always moving'
+        live: 'ACTIVE · always moving',
+        demo: 'Example'
       },
       legend: {
         skill: 'skill',
@@ -3236,7 +3288,26 @@ export const platformText: Record<AppLanguage, PlatformText> = {
         roles: 'Roles & seats',
         usage: 'Usage today',
         rolesCount: '· {count}',
-        taskCount: '{count}'
+        taskCount: '{count}',
+        loadEarlier: 'Load earlier records',
+        rolesEmpty: 'No roles yet',
+        tasksEmpty: 'No work records yet'
+      },
+      fixed: {
+        coordinator: 'Chief Bot · dispatch',
+        external: 'Outbound channels'
+      },
+      duty: {
+        label: 'On duty',
+        today: '{count} today',
+        last: 'last {time}',
+        failed: '{failed} failed',
+        unreadable: 'Duty data unavailable'
+      },
+      usage: {
+        title: 'Usage today —',
+        metaIdle: 'No role is working now · {day}',
+        metaBusy: '{count} roles working now · {day}'
       },
       status: {
         active: 'Running',
@@ -3249,7 +3320,9 @@ export const platformText: Record<AppLanguage, PlatformText> = {
         recv: 'RECV',
         sent: 'SENT',
         kept: 'KEPT',
-        channel: 'CHANNEL'
+        channel: 'CHANNEL',
+        title: 'zsh · ~/zodiac-bus · live',
+        empty: 'No activity in this run yet'
       },
       placeholder: '—'
     },

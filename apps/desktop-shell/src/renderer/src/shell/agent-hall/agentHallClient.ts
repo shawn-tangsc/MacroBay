@@ -5,6 +5,7 @@
  * 事件 `onAppended` / `onActivity`（载荷只有 `{ maxSeq }` / `{ revision }`，行内容一律从读口拉）。
  */
 import type { AgentHallProjection } from '@platform/agent-hall/contracts/projection'
+import type { AgentHallCopyRequest } from '@platform/agent-hall/contracts/copy'
 import type { WorkLogActorStatus } from '@platform/agent-hall/contracts/workLog'
 import type { WorkLogActivitySnapshot } from '@platform/agent-hall/read/workLogActivity'
 import type {
@@ -13,6 +14,7 @@ import type {
   WorkLogListQueryInput,
   WorkLogPage
 } from '@platform/agent-hall/read/workLogShapes'
+import type { HallLine } from '@platform/agent-hall/runtime/hallStreamLog'
 
 export type AgentHallIpcHost = Readonly<{
   list: (input?: unknown) => Promise<unknown>
@@ -21,8 +23,11 @@ export type AgentHallIpcHost = Readonly<{
   statusSummary: () => Promise<unknown>
   completeness: (input?: unknown) => Promise<unknown>
   projection: () => Promise<unknown>
+  stream: () => Promise<unknown>
+  copy: (input?: unknown) => Promise<unknown>
   onAppended: (handler: (payload: unknown) => void) => () => void
   onActivity: (handler: (payload: unknown) => void) => () => void
+  onStream: (handler: (payload: unknown) => void) => () => void
 }>
 
 function defaultHost(): AgentHallIpcHost {
@@ -37,8 +42,11 @@ function defaultHost(): AgentHallIpcHost {
     statusSummary: missing,
     completeness: missing,
     projection: missing,
+    stream: missing,
+    copy: missing,
     onAppended: () => () => {},
-    onActivity: () => () => {}
+    onActivity: () => () => {},
+    onStream: () => () => {}
   }
 }
 
@@ -57,6 +65,10 @@ export type AgentHallClient = Readonly<{
   statusSummary: () => Promise<readonly WorkLogActorStatus[]>
   completeness: (input?: { cutoff?: string }) => Promise<WorkLogCompletenessReport>
   projection: () => Promise<AgentHallProjection>
+  /** zsh 内存流水（§9.5）：最近最多 100 条。 */
+  stream: () => Promise<readonly HallLine[]>
+  /** 产品文案批量解析（§11.1.2 ⑦）；端口未注册/读不到回全 null，**不印键名**。 */
+  copy: (input: Readonly<{ language: 'zh-CN' | 'en-US'; requests: readonly AgentHallCopyRequest[] }>) => Promise<readonly (string | null)[]>
 }>
 
 export function createAgentHallClient(host: AgentHallIpcHost = defaultHost()): AgentHallClient {
@@ -66,7 +78,49 @@ export function createAgentHallClient(host: AgentHallIpcHost = defaultHost()): A
     activity: async () => unwrap<WorkLogActivitySnapshot>(await host.activity(), 'snapshot'),
     statusSummary: async () => unwrap<readonly WorkLogActorStatus[]>(await host.statusSummary(), 'actors'),
     completeness: async (input) => unwrap<WorkLogCompletenessReport>(await host.completeness(input), 'report'),
-    projection: async () => unwrap<AgentHallProjection>(await host.projection(), 'projection')
+    projection: async () => unwrap<AgentHallProjection>(await host.projection(), 'projection'),
+    stream: async () => unwrap<readonly HallLine[]>(await host.stream(), 'lines'),
+    copy: async (input) => {
+      if (input.requests.length === 0) return []
+      try {
+        const raw = (await host.copy({ language: input.language, requests: input.requests })) as {
+          state?: unknown
+          texts?: unknown
+        } | null
+        if (raw === null || typeof raw !== 'object' || raw.state !== 'available' || !Array.isArray(raw.texts)) {
+          return input.requests.map(() => null)
+        }
+        return raw.texts.map((value) => (typeof value === 'string' && value !== '' ? value : null))
+      } catch {
+        return input.requests.map(() => null)
+      }
+    }
+  })
+}
+
+export type AgentHallLivePorts = Readonly<{
+  list: AgentHallClient['list']
+  stream: AgentHallClient['stream']
+  copy: AgentHallClient['copy']
+  projection: AgentHallClient['projection']
+  statusSummary: AgentHallClient['statusSummary']
+  subscribeAppended: (handler: (payload: unknown) => void) => () => void
+  subscribeStream: (handler: (payload: unknown) => void) => () => void
+}>
+
+/** 首页真实模式的一组端口（同一份 platform.agentHall.*；测试可注入假端口）。 */
+export function createAgentHallLivePorts(
+  client: AgentHallClient = createAgentHallClient(),
+  host: AgentHallIpcHost = defaultHost()
+): AgentHallLivePorts {
+  return Object.freeze({
+    list: client.list,
+    stream: client.stream,
+    copy: client.copy,
+    projection: client.projection,
+    statusSummary: client.statusSummary,
+    subscribeAppended: (handler) => host.onAppended(handler),
+    subscribeStream: (handler) => host.onStream(handler)
   })
 }
 

@@ -60,6 +60,10 @@ export type WorkLogListItem = Readonly<{
   statusConflict?: import('../contracts/verdict').HallStatusChip
   /** 卡面结论下方那一整行（产品给键；壳按通用形状解析成 `前缀 · 后缀`）；没有就不出现。 */
   statusLine?: import('../contracts/verdict').HallStatusLine
+  /** 交接行：这条工作链交给了谁（库里 handoff_to 列；首页据此画流程边）。 */
+  handoffTo?: string
+  /** 接手行：从谁手里接下（库里 accepted_from 列；首页据此画流程边）。 */
+  acceptedFrom?: string
 }>
 
 export type WorkLogPage = Readonly<{

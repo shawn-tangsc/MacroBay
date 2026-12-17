@@ -111,6 +111,14 @@ describe('HomePage', () => {
     expect(container?.querySelector('.mbh-pill.is-live')?.textContent).toBe(platformText['zh-CN'].home.pills.live)
   })
 
+  it('示例模式把 ACTIVE 药丸换成「示例」（同位置不并列）', async () => {
+    await act(async () => {
+      root?.render(createElement(HomePage, { language: 'zh-CN', screen: SNAPSHOT, example: true }))
+    })
+    expect(container?.querySelector('.mbh-pill.is-demo')?.textContent).toBe(platformText['zh-CN'].home.pills.demo)
+    expect(container?.querySelector('.mbh-pill.is-live')).toBeNull()
+  })
+
   it('页头不再有强调字、拓扑读数行与两处 HUD（用户 2026-12-17 要求删掉装饰信息）', async () => {
     await render('zh-CN')
     expect(container?.querySelector('.mbh-brand h1 em')).toBeNull()

@@ -46,8 +46,11 @@ const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout
 export function mountHomeScene(
   environment: HomeSceneEnvironment,
   screen: ResolvedHomeScreen,
-  text: HomeSceneText
+  text: HomeSceneText,
+  options: Readonly<{ flowLogs?: boolean }> = {}
 ): HomeSceneHandle {
+  /** 示例模式才把流程编排补进终端；真实模式终端只显示 `terminalIntro`（流水）。 */
+  const flowLogs = options.flowLogs !== false
   const { root, stage, canvas, nodes: nodesLayer, floats: floatsLayer, packets: packetsLayer, terminal } = environment
   // 取不到 2D 上下文（无头环境/禁用 canvas）也要把节点、标签、终端画出来：这页的内容不是 canvas，
   // 只是光效。所以不在这里早退，只把「画光效」这一步跳过。
@@ -163,15 +166,17 @@ export function mountHomeScene(
   }
   const seedTerminal = (): void => {
     const lines: { tone: string; text: string }[] = screen.terminalIntro.map((line) => ({ tone: line.tone, text: line.text }))
-    for (const flow of screen.flows) {
-      if (flow.kind === 'external') {
-        lines.push({ tone: 'gold', text: `${text.terminal.channel} ${flow.title}` })
-        continue
+    if (flowLogs) {
+      for (const flow of screen.flows) {
+        if (flow.kind === 'external') {
+          lines.push({ tone: 'gold', text: `${text.terminal.channel} ${flow.title}` })
+          continue
+        }
+        const from = byId(flow.from)?.role.name ?? ''
+        const to = byId(flow.to)?.role.name ?? ''
+        lines.push({ tone: 'run', text: `${text.terminal.handoff} ${from} → ${to} · ${flow.title}` })
+        lines.push({ tone: 'ok', text: `${text.terminal.recv} ${to}` })
       }
-      const from = byId(flow.from)?.role.name ?? ''
-      const to = byId(flow.to)?.role.name ?? ''
-      lines.push({ tone: 'run', text: `${text.terminal.handoff} ${from} → ${to} · ${flow.title}` })
-      lines.push({ tone: 'ok', text: `${text.terminal.recv} ${to}` })
     }
     if (lines.length === 0) return
     let index = 0
@@ -282,13 +287,13 @@ export function mountHomeScene(
       const master = nodes.states.find((node) => node.kind === 'external')
       if (master === undefined) return
       setSceneNodeStatus(master, 'active', text.status.active)
-      logLine({ tone: 'gold', text: `${text.terminal.channel} ${flow.title}` })
+      if (flowLogs) logLine({ tone: 'gold', text: `${text.terminal.channel} ${flow.title}` })
       graph.channelPulse = 1
       const packet = spawnPacket(flow)
       await fly(packet, { x: master.x, y: master.y }, { x: master.x + 60, y: master.y - 58 }, 1200)
       packet.remove()
       setSceneNodeStatus(master, 'busy', text.status.busy)
-      logLine({ tone: 'ok', text: `${text.terminal.sent} ${flow.title}` })
+      if (flowLogs) logLine({ tone: 'ok', text: `${text.terminal.sent} ${flow.title}` })
       return
     }
 
@@ -316,7 +321,7 @@ export function mountHomeScene(
     })
 
     const packet = spawnPacket(flow)
-    logLine({ tone: 'run', text: `${text.terminal.handoff} ${from.role.name} → ${to.role.name} · ${flow.title}` })
+    if (flowLogs) logLine({ tone: 'run', text: `${text.terminal.handoff} ${from.role.name} → ${to.role.name} · ${flow.title}` })
 
     const midX = (from.x + to.x) / 2
     const midY = (from.y + to.y) / 2
@@ -335,14 +340,14 @@ export function mountHomeScene(
     else setSceneNodeStatus(from, 'done', text.status.done)
     if (toIsMaster) {
       setSceneNodeStatus(to, 'active', text.status.active)
-      logLine({ tone: 'ok', text: `${text.terminal.recv} ${to.role.name}` })
+      if (flowLogs) logLine({ tone: 'ok', text: `${text.terminal.recv} ${to.role.name}` })
     } else if (flow.tone === 'lime') {
       setSceneNodeStatus(to, 'done', text.status.done)
-      logLine({ tone: 'ok', text: `${text.terminal.kept} ${to.role.name} · ${flow.title}` })
+      if (flowLogs) logLine({ tone: 'ok', text: `${text.terminal.kept} ${to.role.name} · ${flow.title}` })
     } else {
       const next: ResolvedRoleStatus = flow.toStatus ?? 'busy'
       setSceneNodeStatus(to, next, text.status[next])
-      logLine({ tone: 'ok', text: `${text.terminal.recv} ${to.role.name}` })
+      if (flowLogs) logLine({ tone: 'ok', text: `${text.terminal.recv} ${to.role.name}` })
     }
   }
 

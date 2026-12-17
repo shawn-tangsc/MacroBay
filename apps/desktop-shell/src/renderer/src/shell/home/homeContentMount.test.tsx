@@ -20,6 +20,7 @@ vi.mock('@products/generated/shellRegistry', () => ({
 }))
 
 import { HomeContentMount } from './homeContentMount'
+import type { AgentHallLivePorts } from '../agent-hall/agentHallClient'
 
 const text = (value: string) => ({ 'zh-CN': value, 'en-US': value })
 
@@ -58,9 +59,9 @@ afterEach(async () => {
   document.body.replaceChildren()
 })
 
-async function render(): Promise<HTMLElement> {
+async function render(mode: 'example' | 'live' = 'example', ports?: AgentHallLivePorts): Promise<HTMLElement> {
   await act(async () => {
-    root?.render(createElement(HomeContentMount, { language: 'zh-CN' }))
+    root?.render(createElement(HomeContentMount, { language: 'zh-CN', mode, ...(ports === undefined ? {} : { ports }) }))
   })
   // 让加载 Promise 的后续 turn 落地。
   await act(async () => {
@@ -74,7 +75,7 @@ describe('HomeContentMount', () => {
   it('加载中 → 加载态（首帧不是空白，也不是空态）', async () => {
     registry.value = { productId: 'sample-product', load: () => new Promise(() => undefined) }
     await act(async () => {
-      root?.render(createElement(HomeContentMount, { language: 'zh-CN' }))
+      root?.render(createElement(HomeContentMount, { language: 'zh-CN', mode: 'example' }))
     })
     // 不等 Promise：这一条看的就是首帧。
     // 加载态由平台唯一的加载组件渲染（StateView 的 loading 分支不挂 data-state）。
@@ -115,5 +116,50 @@ describe('HomeContentMount', () => {
     expect(dom.querySelector('.mbh-root')).not.toBeNull()
     expect(dom.textContent).toContain('甲')
     expect(dom.querySelector('[data-state="error"]')).toBeNull()
+    // 示例模式：页头把 ACTIVE 药丸换成「示例」（同位置不并列）。
+    expect(dom.querySelector('.mbh-pill.is-demo')?.textContent).toBe('示例')
+    expect(dom.querySelector('.mbh-pill.is-live')).toBeNull()
+  })
+
+  it('删掉产品快照（registry=null）：真实模式用假读口仍画真实记录；示例模式按无贡献空态', async () => {
+    registry.value = null
+    const projection = {
+      roster: [{ agentId: 'lead-a', capabilityId: 'cap-a', role: 'lead' as const, title: { 'zh-CN': '甲', 'en-US': 'A' }, order: 1 }],
+      fixedRoles: [],
+      declarations: [],
+      duty: null
+    }
+    const ports: AgentHallLivePorts = {
+      projection: async () => projection,
+      statusSummary: async () => [],
+      list: async () => ({
+        items: [{
+          seq: 1, workKey: 'w:1', revision: 1, actorKey: 'lead-a', moduleId: null, eventKind: 'work' as const,
+          status: 'succeeded' as const, titleKey: 'title.key', titleParams: { object: '真实记录' },
+          occurredAt: '2026-12-17T10:00:00.000Z', recordedAt: '2026-12-17T10:00:00.000Z', bodyState: 'ok' as const, detailRef: {}
+        }],
+        nextAfterSeq: 1, nextBeforeSeq: null, oldestSeq: 1, hasMore: false, cursorExpired: false
+      }),
+      stream: async () => [],
+      copy: async (input) => input.requests.map(() => null),
+      subscribeAppended: () => () => undefined,
+      subscribeStream: () => () => undefined
+    }
+    const live = await render('live', ports)
+    expect(live.querySelector('.mbh-root')).not.toBeNull()
+    expect(live.textContent).toContain('真实记录')
+    expect(live.querySelector('.mbh-pill.is-live')).not.toBeNull()
+    expect(live.querySelector('.mbh-pill.is-demo')).toBeNull()
+    expect(live.textContent).not.toContain('READY 小道童调配中枢在线')
+
+    await act(async () => root?.unmount())
+    root = undefined
+    container?.remove()
+    container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+    const example = await render('example')
+    expect(example.querySelector('[data-state="empty"]')).not.toBeNull()
+    expect(example.querySelector('.mbh-root')).toBeNull()
   })
 })

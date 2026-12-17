@@ -1,0 +1,262 @@
+// @vitest-environment happy-dom
+/**
+ * 首页真实模式容器（§11.1.3）：
+ *  - 三态：首载 loading、读失败 error（可重试，不降级示例）、成功即首页；
+ *  - 只走注入的 agentHall 端口（真生产走 window.platform.agentHall.*），不依赖静态快照；
+ *  - 事件：onAppended 带 afterSeq 拉增量、onStream 重拉流水；翻更早带 beforeSeq；
+ *  - 空数据：各区块空态，zsh 空缓冲显示「本次运行还没有动作」；
+ *  - 文案端口解不出回 null → 不印键名（退状态词）。
+ */
+import { act, createElement } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import type { AgentHallProjection } from '@platform/agent-hall/contracts/projection'
+import type { WorkLogActorStatus } from '@platform/agent-hall/contracts/workLog'
+import type { WorkLogListItem, WorkLogPage } from '@platform/agent-hall/read/workLogShapes'
+import type { HallLine } from '@platform/agent-hall/runtime/hallStreamLog'
+
+import type { AgentHallLivePorts } from '../agent-hall/agentHallClient'
+import { HomeLiveMount } from './HomeLiveMount'
+import { platformText } from '../../i18n/platformText'
+
+const T = '2026-12-17T10:00:00.000Z'
+const title = (zh: string, en: string) => ({ 'zh-CN': zh, 'en-US': en })
+
+const projection: AgentHallProjection = {
+  roster: [
+    { agentId: 'lead-a', capabilityId: 'cap-a', role: 'lead', title: title('甲', 'A'), roleTitle: title('岗位甲', 'Role A'), order: 1 }
+  ],
+  fixedRoles: [{ agentId: 'chief', seat: 'coordinator', title: title('小主', 'Chief') }],
+  declarations: [
+    { actorKey: 'lead-a', enabled: true, payloadSchemaVersion: 1, eventKinds: ['work'], titleKeys: [], detailRef: [], payload: { fields: [] } }
+  ],
+  duty: { today: 3, lastAt: T, failed: 0 }
+}
+
+function itemOf(seq: number, over: Partial<WorkLogListItem> = {}): WorkLogListItem {
+  return {
+    seq, workKey: `w:${seq}`, revision: 1, actorKey: 'lead-a', moduleId: null, eventKind: 'work',
+    status: 'succeeded', titleKey: 'title.key', titleParams: { object: '对象' }, occurredAt: T, recordedAt: T,
+    bodyState: 'ok', detailRef: {}, ...over
+  }
+}
+
+function pageOf(items: readonly WorkLogListItem[], over: Partial<WorkLogPage> = {}): WorkLogPage {
+  return {
+    items,
+    nextAfterSeq: items.length === 0 ? null : Math.max(...items.map((item) => item.seq)),
+    nextBeforeSeq: null,
+    oldestSeq: items.length === 0 ? null : Math.min(...items.map((item) => item.seq)),
+    hasMore: false,
+    cursorExpired: false,
+    ...over
+  }
+}
+
+function fakeLive(over: Partial<AgentHallLivePorts> = {}) {
+  const calls: Array<{ method: string; input?: unknown }> = []
+  let appended: ((payload: unknown) => void) | undefined
+  let streamListener: ((payload: unknown) => void) | undefined
+  const state = {
+    projection: async () => {
+      calls.push({ method: 'projection' })
+      return projection
+    },
+    statusSummary: async () => {
+      calls.push({ method: 'statusSummary' })
+      return [] as readonly WorkLogActorStatus[]
+    },
+    list: async (input?: unknown) => {
+      calls.push({ method: 'list', input })
+      return pageOf([itemOf(1)])
+    },
+    stream: async () => {
+      calls.push({ method: 'stream' })
+      return [] as readonly HallLine[]
+    },
+    copy: async (input: { requests: readonly { key: string }[] }) => {
+      calls.push({ method: 'copy', input })
+      return input.requests.map(() => null)
+    },
+    subscribeAppended: (handler: (payload: unknown) => void) => {
+      appended = handler
+      return () => {
+        appended = undefined
+      }
+    },
+    subscribeStream: (handler: (payload: unknown) => void) => {
+      streamListener = handler
+      return () => {
+        streamListener = undefined
+      }
+    }
+  }
+  const ports: AgentHallLivePorts = { ...state, ...over }
+  return {
+    ports,
+    calls,
+    emitAppended: (payload: unknown) => appended?.(payload),
+    emitStream: (payload?: unknown) => streamListener?.(payload ?? { maxSeq: 1 })
+  }
+}
+
+let container: HTMLDivElement | undefined
+let root: Root | undefined
+
+beforeEach(() => {
+  container = document.createElement('div')
+  document.body.append(container)
+  root = createRoot(container)
+})
+
+afterEach(async () => {
+  if (root !== undefined) {
+    const current = root
+    root = undefined
+    await act(async () => {
+      current.unmount()
+    })
+  }
+  container = undefined
+  document.body.replaceChildren()
+})
+
+async function render(ports: AgentHallLivePorts): Promise<HTMLDivElement> {
+  await act(async () => {
+    root?.render(createElement(HomeLiveMount, { language: 'zh-CN', timeZone: 'UTC', ports }))
+  })
+  await act(async () => {
+    await Promise.resolve()
+    await Promise.resolve()
+  })
+  return container!
+}
+
+describe('首页真实模式：三态与数据', () => {
+  it('首载 loading（StateView 加载态）；读失败 error 且可重试，不降级示例', async () => {
+    let resolveProjection!: (value: AgentHallProjection) => void
+    const pending = fakeLive({
+      projection: () => new Promise<AgentHallProjection>((resolve) => { resolveProjection = resolve })
+    })
+    await act(async () => {
+      root?.render(createElement(HomeLiveMount, { language: 'zh-CN', ports: pending.ports }))
+    })
+    expect(container?.querySelector('.loading-state')).not.toBeNull()
+    expect(container?.textContent).not.toContain(platformText['zh-CN'].home.pills.demo)
+
+    let projectionCalls = 0
+    const failing = fakeLive({
+      projection: async () => {
+        projectionCalls += 1
+        throw new Error('projection failed')
+      }
+    })
+    const err = await render(failing.ports)
+    expect(err.querySelector('[data-state="error"]')).not.toBeNull()
+    expect(err.textContent).toContain('projection failed')
+    expect(err.querySelector('.mbh-root')).toBeNull()
+    expect(err.textContent).not.toContain(platformText['zh-CN'].home.pills.demo)
+    // 重试：再拉一次 projection。
+    const retry = [...err.querySelectorAll('button')].find((button) => button.textContent?.includes('重试') || button.getAttribute('aria-label')?.includes('重试'))
+    const before = projectionCalls
+    if (retry !== undefined) {
+      await act(async () => retry.click())
+      await act(async () => {
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+      expect(projectionCalls).toBeGreaterThan(before)
+    }
+    expect(resolveProjection).toBeDefined()
+  })
+
+  it('成功：角色/记录/流水都来自端口；不出现静态三条样例行、不出现「示例」；文案 null 不印键名', async () => {
+    const fake = fakeLive({
+      list: async (input?: unknown) => {
+        fake.calls.push({ method: 'list', input })
+        return pageOf([itemOf(1, { titleKey: 'title.key', statusChip: { labelKey: 'chip.key', tone: 'ok' } })])
+      },
+      stream: async () => {
+        fake.calls.push({ method: 'stream' })
+        return [{ seq: 1, at: T, tone: 'run', text: 'real stream line' }]
+      }
+    })
+    const dom = await render(fake.ports)
+    expect(dom.querySelector('.mbh-root')).not.toBeNull()
+    expect(dom.textContent).toContain('甲')
+    expect(dom.textContent).toContain('岗位甲')
+    expect(dom.textContent).toContain('real stream line')
+    // 文案端口解不出：不出现键名，退状态词。
+    expect(dom.textContent).not.toContain('title.key')
+    expect(dom.textContent).not.toContain('chip.key')
+    expect(dom.textContent).toContain('已完成')
+    // 真实模式：ACTIVE 药丸保留，不出现「示例」；不出现静态三条样例行。
+    expect(dom.querySelector('.mbh-pill.is-live')?.textContent).toBe(platformText['zh-CN'].home.pills.live)
+    expect(dom.querySelector('.mbh-pill.is-demo')).toBeNull()
+    expect(dom.textContent).not.toContain('READY 小道童调配中枢在线')
+    expect(dom.textContent).not.toContain('READY 祖师爷对外频道待命')
+    // 列表读取参数与殿同源：reportableOnly + homeSentinels + limit。
+    expect(fake.calls.find((call) => call.method === 'list')?.input).toEqual({
+      limit: 20, reportableOnly: true, homeSentinels: true
+    })
+  })
+
+  it('空数据：各区块空态，zsh 空缓冲显示「本次运行还没有动作」', async () => {
+    const fake = fakeLive({
+      projection: async () => {
+        fake.calls.push({ method: 'projection' })
+        return { roster: [], fixedRoles: [], declarations: [], duty: null }
+      },
+      list: async (input?: unknown) => {
+        fake.calls.push({ method: 'list', input })
+        return pageOf([])
+      }
+    })
+    const dom = await render(fake.ports)
+    expect(dom.querySelector('.mbh-root')).not.toBeNull()
+    expect(dom.querySelectorAll('[data-state="empty"]').length).toBeGreaterThanOrEqual(2)
+    expect(dom.textContent).toContain(platformText['zh-CN'].home.terminal.empty)
+    expect(dom.textContent).toContain(platformText['zh-CN'].home.duty.unreadable)
+    // 空态不是错误态、不降级示例。
+    expect(dom.querySelector('[data-state="error"]')).toBeNull()
+    expect(dom.querySelector('.mbh-pill.is-demo')).toBeNull()
+  })
+
+  it('事件：onAppended 带 afterSeq 拉增量并刷新状态/投影；onStream 重拉流水；翻更早带 beforeSeq', async () => {
+    const listCalls: unknown[] = []
+    const fake = fakeLive({
+      list: async (input?: unknown) => {
+        listCalls.push(input)
+        if (typeof (input as { afterSeq?: number } | undefined)?.afterSeq === 'number') return pageOf([itemOf(2)])
+        if (typeof (input as { beforeSeq?: number } | undefined)?.beforeSeq === 'number') return pageOf([itemOf(0)])
+        return pageOf([itemOf(1)], { hasMore: true })
+      },
+      stream: async () => {
+        fake.calls.push({ method: 'stream' })
+        return [{ seq: 1, at: T, tone: 'run', text: 'line-new' }]
+      }
+    })
+    const dom = await render(fake.ports)
+    // 首页 hasMore=true → 画「加载更早」按钮（真实模式翻更早）。
+    const earlier = [...dom.querySelectorAll('button')].find((button) => button.textContent?.includes(platformText['zh-CN'].home.panels.loadEarlier))
+    expect(earlier).toBeDefined()
+    await act(async () => earlier!.click())
+    expect(listCalls).toContainEqual({ beforeSeq: 1, limit: 20, reportableOnly: true })
+
+    await act(async () => fake.emitAppended({ maxSeq: 2 }))
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(listCalls).toContainEqual({ afterSeq: 1, limit: 20, reportableOnly: true })
+
+    // 流水推送 → 重拉 stream 并上屏。
+    fake.emitStream({ maxSeq: 9 })
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(dom.textContent).toContain('line-new')
+  })
+})

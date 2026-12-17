@@ -1,0 +1,191 @@
+/**
+ * 首页真实模式构建器（§11.1.3）：席位/状态/记录/流程/终端/文案兜底的纯数据判据。
+ */
+import { describe, expect, it } from 'vitest'
+
+import type { AgentHallProjection } from '@platform/agent-hall/contracts/projection'
+import type { WorkLogActorStatus } from '@platform/agent-hall/contracts/workLog'
+import type { WorkLogListItem } from '@platform/agent-hall/read/workLogShapes'
+import type { HallLine } from '@platform/agent-hall/runtime/hallStreamLog'
+
+import { buildHomeLiveScreen, homeCopyRequestsOf } from './homeLiveScreen'
+
+const T = '2026-12-17T10:00:00.000Z'
+const title = (zh: string, en: string) => ({ 'zh-CN': zh, 'en-US': en })
+
+const roster = [
+  { agentId: 'lead-b', capabilityId: 'cap-b', role: 'lead' as const, title: title('乙', 'B'), order: 2 },
+  { agentId: 'lead-a', capabilityId: 'cap-a', role: 'lead' as const, title: title('甲', 'A'), roleTitle: title('行情观察台', 'Market watch'), color: 'sky', order: 1 },
+  { agentId: 'deputy-a', capabilityId: 'cap-a', role: 'deputy' as const, ownerAgentId: 'lead-a', title: title('小甲', 'Deputy A'), order: 3 }
+]
+const declarations = [
+  { actorKey: 'lead-a', enabled: true, payloadSchemaVersion: 1, eventKinds: ['work' as const], titleKeys: [], detailRef: [], payload: { fields: [] } },
+  { actorKey: 'lead-b', enabled: false, payloadSchemaVersion: 1, eventKinds: [] as const, titleKeys: [], detailRef: [], payload: { fields: [] } }
+]
+const fixedRoles = [
+  { agentId: 'channel-bot', seat: 'external' as const, title: title('祖师爷', 'Founder') },
+  { agentId: 'chief', seat: 'coordinator' as const, title: title('小道童', 'Chief') }
+]
+const projection: AgentHallProjection = {
+  roster, fixedRoles, declarations, duty: { today: 5, lastAt: T, failed: 1 }
+}
+
+function statusOf(actorKey: string, over: Partial<WorkLogActorStatus> = {}): WorkLogActorStatus {
+  return { actorKey, lastOccurredAt: null, running: 0, todayCount: 0, lastReport: null, ...over }
+}
+
+function itemOf(seq: number, actorKey: string, over: Partial<WorkLogListItem> = {}): WorkLogListItem {
+  return {
+    seq, workKey: `w:${seq}`, revision: 1, actorKey, moduleId: null, eventKind: 'work', status: 'succeeded',
+    titleKey: 'title.key', titleParams: { object: '对象' }, occurredAt: T, recordedAt: T,
+    bodyState: 'ok', detailRef: {}, ...over
+  }
+}
+
+const lines: readonly HallLine[] = [
+  { seq: 1, at: T, tone: 'run', text: 'line-1' },
+  { seq: 2, at: T, tone: 'ok', text: 'line-2' }
+]
+
+describe('首页真实数据构建', () => {
+  it('席位 = coordinator + external + 名册 lead（按 order）；缺席不画；状态按 statusSummary+enabled 推出', () => {
+    const screen = buildHomeLiveScreen({
+      language: 'zh-CN',
+      timeZone: 'UTC',
+      projection,
+      statuses: [
+        statusOf('lead-a', { running: 1 }),
+        statusOf('lead-b', { todayCount: 2 })
+      ],
+      items: [],
+      lines: [],
+      copyTexts: []
+    })
+    expect(screen.roles.map((role) => [role.id, role.kind, role.name, role.roleTitle, role.status, role.ordinal])).toEqual([
+      ['chief', 'lead', '小道童', 'Chief Bot · 调配中枢', 'active', undefined],
+      ['channel-bot', 'external', '祖师爷', '对外频道对接', 'active', undefined],
+      ['lead-a', 'member', '甲', '行情观察台', 'busy', '01'],
+      ['lead-b', 'member', '乙', '', 'offline', '02']
+    ])
+    // 真实模式不画进度条（不编数字）。
+    expect(screen.roles.every((role) => role.usagePercent === undefined)).toBe(true)
+    expect(screen.floats).toBeUndefined()
+    expect(screen.externalLinks).toBeUndefined()
+    // 缺席就不画：去掉 fixedRoles 后只有名册 lead。
+    const noFixed = buildHomeLiveScreen({
+      language: 'zh-CN',
+      projection: { ...projection, fixedRoles: [] },
+      statuses: [],
+      items: [],
+      lines: [],
+      copyTexts: []
+    })
+    expect(noFixed.roles.map((role) => role.id)).toEqual(['lead-a', 'lead-b'])
+  })
+
+  it('标题复用 nav.home；值班条有数画数、duty=null 给兜底句不编数；用量只留「今日用量 —」', () => {
+    const screen = buildHomeLiveScreen({
+      language: 'zh-CN',
+      timeZone: 'UTC',
+      projection,
+      statuses: [statusOf('lead-a', { running: 1 })],
+      items: [],
+      lines,
+      copyTexts: []
+    })
+    expect(screen.title).toBe('生肖殿')
+    expect(screen.duty.label).toBe('值班')
+    expect(screen.duty.facts).toEqual(['今日 5 条', '最近 10:00', '失败 1 条'])
+    expect(screen.usage.title).toBe('今日用量 —')
+    expect(screen.usage.meta).toContain('1 个角色在干活')
+    expect(screen.terminalIntro).toEqual([
+      { tone: 'run', text: 'line-1' },
+      { tone: 'ok', text: 'line-2' }
+    ])
+    const noDuty = buildHomeLiveScreen({
+      language: 'zh-CN',
+      projection: { ...projection, duty: null },
+      statuses: [],
+      items: [],
+      lines: [],
+      copyTexts: []
+    })
+    expect(noDuty.duty).toEqual({ label: '值班数据读不到', facts: [] })
+  })
+
+  it('记录：文案解不出退状态词、不印键名；真实执行者；时刻/分组按读者时区；用量/对象/摘要按数据上屏', () => {
+    const items = [
+      itemOf(2, 'lead-a', { titleKey: 'title.key', statusChip: { labelKey: 'chip.key', tone: 'ok' } }),
+      itemOf(1, 'deputy-a', { titleKey: 'deputy.key', statusChip: { labelKey: 'chip.key', tone: 'ok' }, status: 'failed', tokens: { input: 900, output: 100 } })
+    ]
+    const requests = homeCopyRequestsOf(items)
+    expect(requests.map((request) => request.key)).toEqual(['title.key', 'chip.key', 'deputy.key', 'chip.key'])
+    const screen = buildHomeLiveScreen({
+      language: 'zh-CN',
+      timeZone: 'UTC',
+      projection,
+      statuses: [],
+      items,
+      lines: [],
+      copyTexts: ['查行情', '已完成', null, null]
+    })
+    // 顺序按发生时刻倒序（同刻按 seq 倒序）：deputy 行（seq 1）在后。
+    expect(screen.tasks.map((task) => task.id)).toEqual(['w:2', 'w:1'])
+    expect(screen.tasks[0]).toMatchObject({
+      actorName: '甲 · 行情观察台',
+      actorId: 'lead-a',
+      job: '查行情',
+      badge: '已完成',
+      day: '2026-12-17',
+      time: '10:00',
+      title: '对象',
+      tone: 'default'
+    })
+    // 文案为空 → 退该行状态词，绝不印键名。
+    expect(screen.tasks[1]!.job).toBe('失败')
+    expect(screen.tasks[1]!.badge).toBe('失败')
+    expect(screen.tasks[1]!.actorName).toBe('小甲')
+    expect(screen.tasks[1]!.tone).toBe('fail')
+    expect(screen.tasks[1]!.tokenLabel).toBe('1.0k tok')
+    expect(JSON.stringify(screen.tasks)).not.toContain('title.key')
+    expect(JSON.stringify(screen.tasks)).not.toContain('chip.key')
+  })
+
+  it('流程只从 handoff/acceptedFrom 推导，两端都在已加载席位里才画边（小弟/未加载席位不画）', () => {
+    const items = [
+      itemOf(1, 'lead-a', { workKey: 'w:handoff', handoffTo: 'lead-b', occurredAt: '2026-12-17T09:00:00.000Z' }),
+      itemOf(2, 'lead-a', { workKey: 'w:to-deputy', payload: { to: 'deputy-a' }, occurredAt: '2026-12-17T09:01:00.000Z' }),
+      itemOf(3, 'lead-b', { workKey: 'w:accept', acceptedFrom: 'lead-a', payload: { acceptedFrom: 'lead-a' }, occurredAt: '2026-12-17T09:02:00.000Z' }),
+      itemOf(4, 'lead-a', { workKey: 'w:to-unknown', payload: { to: 'nobody' }, occurredAt: '2026-12-17T09:03:00.000Z' })
+    ]
+    const screen = buildHomeLiveScreen({
+      language: 'zh-CN',
+      projection,
+      statuses: [],
+      items,
+      lines: [],
+      copyTexts: new Array(homeCopyRequestsOf(items).length).fill(null)
+    })
+    expect(screen.flows.map((flow) => [flow.kind, flow.from, flow.to])).toEqual([
+      ['handoff', 'lead-a', 'lead-b'],
+      ['handoff', 'lead-a', 'lead-b']
+    ])
+  })
+
+  it('空数据：无席位、无记录、无流水 → 空数组（页面画空态），不编占位', () => {
+    const screen = buildHomeLiveScreen({
+      language: 'en-US',
+      projection: { roster: [], fixedRoles: [], declarations: [], duty: null },
+      statuses: [],
+      items: [],
+      lines: [],
+      copyTexts: []
+    })
+    expect(screen.roles).toEqual([])
+    expect(screen.tasks).toEqual([])
+    expect(screen.flows).toEqual([])
+    expect(screen.terminalIntro).toEqual([])
+    expect(screen.title).toBe('Zodiac Hall')
+    expect(screen.terminalTitle).toBe('zsh · ~/zodiac-bus · live')
+  })
+})

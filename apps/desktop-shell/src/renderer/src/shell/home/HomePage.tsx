@@ -7,6 +7,7 @@
  * 静态版口径（用户 2026-12-17）：动作按钮照图保留但语义不可用；数据只来自传入的静态快照。
  */
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
+import { StateView } from '@platform/ui/components/state'
 import { useEffect, useMemo, useRef } from 'react'
 
 import { platformText } from '../../i18n/platformText'
@@ -21,6 +22,12 @@ export type HomePageProps = Readonly<{
   timeZone?: string
   /** 产品侧静态快照（已按语言投影）；没有快照不是这一页的事——那由容器给空态/错误态。 */
   screen: ResolvedHomeScreen
+  /** 示例模式：页头把 ACTIVE 药丸换成「示例」（同一位置、不并列）。 */
+  example?: boolean
+  /** 真实模式记录翻更早（示例模式不传）。 */
+  onLoadEarlier?: () => void
+  hasMoreTasks?: boolean
+  loadingEarlier?: boolean
 }>
 
 function HomeRoleCard({ role, statusLabel }: Readonly<{ role: ResolvedHomeRole; statusLabel: string }>): React.ReactElement {
@@ -68,7 +75,15 @@ function HomeTaskItem({
   )
 }
 
-export function HomePage({ language, timeZone, screen }: HomePageProps): React.ReactElement {
+export function HomePage({
+  language,
+  timeZone,
+  screen,
+  example = false,
+  onLoadEarlier,
+  hasMoreTasks,
+  loadingEarlier
+}: HomePageProps): React.ReactElement {
   const copy = platformText[language].home
   const rootRef = useRef<HTMLDivElement | null>(null)
   const stageRef = useRef<HTMLDivElement | null>(null)
@@ -118,10 +133,11 @@ export function HomePage({ language, timeZone, screen }: HomePageProps): React.R
     const scene = mountHomeScene(
       { root, stage, canvas, nodes, floats, packets, terminal },
       screen,
-      createHomeSceneText(language, timeZone)
+      createHomeSceneText(language, timeZone),
+      { flowLogs: example }
     )
     return () => scene.destroy()
-  }, [language, screen, timeZone])
+  }, [language, screen, timeZone, example])
 
   return (
     <div className="mbh-root" ref={rootRef}>
@@ -131,7 +147,7 @@ export function HomePage({ language, timeZone, screen }: HomePageProps): React.R
             <h1>{screen.title}</h1>
           </div>
           <div className="mbh-actions">
-            <div className="mbh-pill is-live">{copy.pills.live}</div>
+            <div className={example ? 'mbh-pill is-demo' : 'mbh-pill is-live'}>{example ? copy.pills.demo : copy.pills.live}</div>
             {/* 照图保留；静态版没有动作，语义上不可用（读屏读「不可用」），不做假点击。 */}
             <button type="button" className="mbh-btn" disabled>
               {copy.actions.analyze}
@@ -172,11 +188,15 @@ export function HomePage({ language, timeZone, screen }: HomePageProps): React.R
             <h3>
               {copy.panels.roles} {fillTemplate(copy.panels.rolesCount, { count: screen.roles.length })}
             </h3>
-            <div className="mbh-cards">
-              {screen.roles.map((role) => (
-                <HomeRoleCard key={role.id} role={role} statusLabel={copy.status[role.status]} />
-              ))}
-            </div>
+            {screen.roles.length === 0 ? (
+              <StateView state="empty" reasonCode="not-yet" />
+            ) : (
+              <div className="mbh-cards">
+                {screen.roles.map((role) => (
+                  <HomeRoleCard key={role.id} role={role} statusLabel={copy.status[role.status]} />
+                ))}
+              </div>
+            )}
             <div className="mbh-duty-strip">
               {screen.duty.actorId === undefined ? null : (
                 <img className="mbh-duty-av" src={avatarById.get(screen.duty.actorId) ?? ''} alt="" draggable={false} />
@@ -193,7 +213,7 @@ export function HomePage({ language, timeZone, screen }: HomePageProps): React.R
               <div className="mbh-task-meta">{screen.usage.meta}</div>
             </div>
             <div className="mbh-tasks">
-              {taskGroups.map((group) => (
+              {taskGroups.length === 0 ? <StateView state="empty" reasonCode="not-yet" /> : taskGroups.map((group) => (
                 <section className="mbh-day-group" key={group.day}>
                   <div className="mbh-day-title">
                     <span>{group.day}</span>
@@ -210,10 +230,21 @@ export function HomePage({ language, timeZone, screen }: HomePageProps): React.R
                   </div>
                 </section>
               ))}
+              {hasMoreTasks === true && onLoadEarlier !== undefined ? (
+                <button
+                  type="button"
+                  className="mbh-earlier"
+                  disabled={loadingEarlier === true}
+                  onClick={onLoadEarlier}
+                >
+                  {copy.panels.loadEarlier}
+                </button>
+              ) : null}
             </div>
           </div>
           <div className="mbh-panel mbh-panel-right">
             <h3>{screen.terminalTitle}</h3>
+            {screen.terminalIntro.length === 0 ? <p className="mbh-term-empty">{copy.terminal.empty}</p> : null}
             <div className="mbh-term" ref={terminalRef} />
           </div>
         </footer>

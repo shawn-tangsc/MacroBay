@@ -91,19 +91,22 @@ export function buildSceneGraph(input: GraphInput): SceneGraph {
   }
 
   const chiefNode = nodes.find((node) => node.kind === 'lead')
-  for (const node of nodes) {
-    if (node.kind !== 'member' || node.role.status === 'offline') continue
-    graph.edges.push({
-      aId: chiefNode?.role.id,
-      bId: node.role.id,
-      x1: chief.x,
-      y1: chief.y,
-      x2: node.x,
-      y2: node.y,
-      hot: false,
-      type: 'spoke',
-      color: node.role.accent
-    })
+  // 没有中枢时不画主干边（真实模式允许名册缺席中枢；不崩、不编占位）。
+  if (chiefNode !== undefined) {
+    for (const node of nodes) {
+      if (node.kind !== 'member' || node.role.status === 'offline') continue
+      graph.edges.push({
+        aId: chiefNode.role.id,
+        bId: node.role.id,
+        x1: chief.x,
+        y1: chief.y,
+        x2: node.x,
+        y2: node.y,
+        hot: false,
+        type: 'spoke',
+        color: node.role.accent
+      })
+    }
   }
 
   const masterNode = nodes.find((node) => node.kind === 'external')

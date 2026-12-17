@@ -274,6 +274,8 @@ export function createWorkLogReader(
     const ruleTrigger = typeof detailRef.ruleTrigger === 'string' && detailRef.ruleTrigger.trim() !== ''
       ? detailRef.ruleTrigger
       : (typeof row.trigger_rule_id === 'string' && row.trigger_rule_id.trim() !== '' ? row.trigger_rule_id : undefined)
+    const handoffTo = typeof row.handoff_to === 'string' && row.handoff_to.trim() !== '' ? row.handoff_to : undefined
+    const acceptedFrom = typeof row.accepted_from === 'string' && row.accepted_from.trim() !== '' ? row.accepted_from : undefined
     return Object.freeze({
       seq: Number(row.seq),
       workKey: String(row.work_key),
@@ -290,6 +292,8 @@ export function createWorkLogReader(
       detailRef,
       ...(recordCount === undefined ? {} : { recordCount }),
       ...(ruleTrigger === undefined ? {} : { ruleTrigger }),
+      ...(handoffTo === undefined ? {} : { handoffTo }),
+      ...(acceptedFrom === undefined ? {} : { acceptedFrom }),
       ...(summary === undefined ? {} : { summary }),
       ...(Object.keys(payload).length === 0 ? {} : { payload }),
       ...(lateCatchUp === undefined ? {} : { computedFields: { lateCatchUp } }),

@@ -1,0 +1,209 @@
+/**
+ * 首页真实模式容器（§11.1.3）：只走 agent-hall client 端口（底层是平台 agentHall.* 通道，
+ * 页面这里零宿主调用字面量），不依赖产品静态快照。
+ *
+ * 读口：projection / statusSummary / list({reportableOnly,homeSentinels}) / stream / copy；
+ * 事件：onAppended 增量（afterSeq）+ onStream 重拉；记录与殿同源。
+ * 三态：首载 loading、读失败 error（可重试，不降级示例）、成功即首页（各区块空态由页面画）。
+ */
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
+
+import type { AgentHallProjection } from '@platform/agent-hall/contracts/projection'
+import type { WorkLogActorStatus } from '@platform/agent-hall/contracts/workLog'
+import type { WorkLogListItem } from '@platform/agent-hall/read/workLogShapes'
+import type { HallLine } from '@platform/agent-hall/runtime/hallStreamLog'
+import { parseAgentHallAppended } from '@platform/agent-hall/runtime/events'
+import type { AppLanguage } from '@platform/settings/schema/appSettings'
+import { STATE_VIEW_ACTION_KEYS, StateView } from '@platform/ui/components/state'
+
+import { createAgentHallLivePorts, type AgentHallLivePorts } from '../agent-hall/agentHallClient'
+import { mergeWorkLogItems } from '../agent-hall/agentHallFeed'
+import { HomePage } from './HomePage'
+import { buildHomeLiveScreen, homeCopyRequestsOf } from './homeLiveScreen'
+
+export const HOME_LIVE_PAGE_LIMIT = 20
+
+type LiveReadyState = Readonly<{
+  status: 'ready'
+  projection: AgentHallProjection
+  statuses: readonly WorkLogActorStatus[]
+  items: readonly WorkLogListItem[]
+  lines: readonly HallLine[]
+  copyTexts: readonly (string | null)[]
+  hasMore: boolean
+}>
+
+type LiveState = Readonly<{ status: 'loading' }> | Readonly<{ status: 'error'; reason: string }> | LiveReadyState
+
+export function HomeLiveMount(props: Readonly<{
+  language: AppLanguage
+  timeZone?: string
+  /** 测试/嵌入注入；缺省经 agent-hall client 走平台 agentHall 通道。 */
+  ports?: AgentHallLivePorts
+}>): ReactElement {
+  const { language, timeZone } = props
+  const ports = useMemo(() => props.ports ?? createAgentHallLivePorts(), [props.ports])
+  const [state, setState] = useState<LiveState>({ status: 'loading' })
+  const [attempt, setAttempt] = useState(0)
+  const [loadingOlder, setLoadingOlder] = useState(false)
+  const itemsRef = useRef<readonly WorkLogListItem[]>([])
+  const cursorRef = useRef<number | null>(null)
+  const hasMoreRef = useRef(false)
+  const pullInFlightRef = useRef(false)
+  const queuedRef = useRef(false)
+
+  useEffect(() => {
+    let cancelled = false
+    itemsRef.current = []
+    cursorRef.current = null
+    hasMoreRef.current = false
+    pullInFlightRef.current = false
+    queuedRef.current = false
+
+    const loadAll = async (): Promise<void> => {
+      setState({ status: 'loading' })
+      try {
+        const [projection, statuses, page, lines] = await Promise.all([
+          ports.projection(),
+          ports.statusSummary(),
+          ports.list({ limit: HOME_LIVE_PAGE_LIMIT, reportableOnly: true, homeSentinels: true }),
+          ports.stream()
+        ])
+        if (cancelled) return
+        const copyTexts = await ports.copy({ language, requests: homeCopyRequestsOf(page.items) })
+        if (cancelled) return
+        itemsRef.current = page.items
+        cursorRef.current = page.items[0]?.seq ?? page.nextAfterSeq ?? null
+        hasMoreRef.current = page.hasMore
+        setState({ status: 'ready', projection, statuses, items: page.items, lines, copyTexts, hasMore: page.hasMore })
+      } catch (error) {
+        if (!cancelled) setState({ status: 'error', reason: error instanceof Error ? error.message : 'load failed' })
+      }
+    }
+
+    const pullIncremental = async (): Promise<void> => {
+      const cursor = cursorRef.current
+      if (cursor === null) return
+      pullInFlightRef.current = true
+      try {
+        const page = await ports.list({ afterSeq: cursor, limit: HOME_LIVE_PAGE_LIMIT, reportableOnly: true })
+        if (cancelled) return
+        const merged = mergeWorkLogItems(itemsRef.current, page.items)
+        const [copyTexts, statuses, projection] = await Promise.all([
+          ports.copy({ language, requests: homeCopyRequestsOf(merged) }),
+          ports.statusSummary().catch(() => undefined),
+          ports.projection().catch(() => undefined)
+        ])
+        if (cancelled) return
+        const nextCursor = page.nextAfterSeq ?? Math.max(cursor, ...page.items.map((item) => item.seq))
+        cursorRef.current = nextCursor
+        itemsRef.current = merged
+        setState((previous) =>
+          previous.status === 'ready'
+            ? {
+                ...previous,
+                items: merged,
+                copyTexts,
+                ...(statuses === undefined ? {} : { statuses }),
+                ...(projection === undefined ? {} : { projection })
+              }
+            : previous
+        )
+      } catch {
+        // 读失败保留已读到的行，不清空、不降级示例。
+      } finally {
+        pullInFlightRef.current = false
+        if (queuedRef.current && !cancelled) {
+          queuedRef.current = false
+          void pullIncremental()
+        }
+      }
+    }
+
+    const unsubscribeAppended = ports.subscribeAppended((raw) => {
+      const payload = parseAgentHallAppended(raw)
+      if (payload === undefined) return
+      if (cursorRef.current !== null && payload.maxSeq <= cursorRef.current) return
+      if (pullInFlightRef.current) {
+        queuedRef.current = true
+        return
+      }
+      void pullIncremental()
+    })
+    const unsubscribeStream = ports.subscribeStream(() => {
+      void ports
+        .stream()
+        .then((lines) => {
+          if (!cancelled) setState((previous) => (previous.status === 'ready' ? { ...previous, lines } : previous))
+        })
+        .catch(() => undefined)
+    })
+    void loadAll()
+    return () => {
+      cancelled = true
+      unsubscribeAppended()
+      unsubscribeStream()
+    }
+  }, [ports, language, attempt])
+
+  const loadOlder = useCallback((): void => {
+    if (loadingOlder || !hasMoreRef.current || itemsRef.current.length === 0) return
+    setLoadingOlder(true)
+    const oldest = itemsRef.current.reduce((min, item) => Math.min(min, item.seq), Number.POSITIVE_INFINITY)
+    void (async () => {
+      try {
+        const page = await ports.list({ beforeSeq: oldest, limit: HOME_LIVE_PAGE_LIMIT, reportableOnly: true })
+        const merged = mergeWorkLogItems(itemsRef.current, page.items)
+        const copyTexts = await ports.copy({ language, requests: homeCopyRequestsOf(merged) })
+        itemsRef.current = merged
+        hasMoreRef.current = page.hasMore
+        setState((previous) =>
+          previous.status === 'ready' ? { ...previous, items: merged, copyTexts, hasMore: page.hasMore } : previous
+        )
+      } catch {
+        // 取更早失败：保留已读行，读者可再试。
+      } finally {
+        setLoadingOlder(false)
+      }
+    })()
+  }, [loadingOlder, ports, language])
+
+  const screen = useMemo(
+    () =>
+      state.status === 'ready'
+        ? buildHomeLiveScreen({
+            language,
+            ...(timeZone === undefined ? {} : { timeZone }),
+            projection: state.projection,
+            statuses: state.statuses,
+            items: state.items,
+            lines: state.lines,
+            copyTexts: state.copyTexts
+          })
+        : null,
+    [state, language, timeZone]
+  )
+
+  if (state.status === 'loading') return <StateView state="loading" size="lg" />
+  if (state.status === 'error') {
+    return (
+      <StateView
+        state="error"
+        reasonCode="operation-failed"
+        size="lg"
+        details={{ bodyText: state.reason }}
+        action={{ labelKey: STATE_VIEW_ACTION_KEYS.retry, onSelect: () => setAttempt((current) => current + 1) }}
+      />
+    )
+  }
+  return (
+    <HomePage
+      language={language}
+      {...(timeZone === undefined ? {} : { timeZone })}
+      screen={screen!}
+      onLoadEarlier={loadOlder}
+      hasMoreTasks={state.hasMore}
+      loadingEarlier={loadingOlder}
+    />
+  )
+}

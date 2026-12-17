@@ -312,7 +312,9 @@ describe('验收 1：旧新殿同一夹具并排对比', () => {
           activity: async () => activity,
           statusSummary: async () => [],
           completeness: async () => ({ cutoff: T, historical: 0, byActor: [] }),
-          projection: async () => projection
+          projection: async () => projection,
+          stream: async () => [],
+          copy: async (input) => input.requests.map(() => null)
         }
       })
     )

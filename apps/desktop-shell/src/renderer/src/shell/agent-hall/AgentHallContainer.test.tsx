@@ -60,6 +60,8 @@ function clientOf(projection: AgentHallProjection, overrides: Partial<AgentHallC
     statusSummary: async () => [],
     completeness: async () => ({ cutoff: T, historical: 0, byActor: [] }),
     projection: async () => projection,
+    stream: async () => [],
+    copy: async (input) => input.requests.map(() => null),
     ...overrides
   }
 }

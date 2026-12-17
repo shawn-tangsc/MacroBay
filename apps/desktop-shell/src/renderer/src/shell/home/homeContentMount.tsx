@@ -1,6 +1,11 @@
 /**
  * 首页内容容器：**唯一**读产品静态快照的地方（壳层其它文件仍零 `@products` import）。
  *
+ * 两态（§11.1.3）：真实模式（生产默认，走 `HomeLiveMount`）与示例模式（构建/开发标记
+ * `VITE_HOME_DEMO`，默认关，走这里读产品静态快照并在页头把 ACTIVE 换成「示例」）。
+ * 真实模式读失败走错误态，**不自动降级示例**；删掉产品快照后真实模式照常显示真实记录，
+ * 示例模式按「无贡献」空态显示。
+ *
  * 四种状态各有去处，绝不半渲染：
  *  - 没有贡献（生成物是 `null`）→ `StateView` 空态（这是「这个产品没提供首页内容」，不是「读取失败」）；
  *  - 正在加载 → `StateView` 加载态（统一等待面，不用自绘转圈）；
@@ -18,6 +23,9 @@ import { useEffect, useState } from 'react'
 
 import { HomePage } from './HomePage'
 import { resolveHomeScreen } from './homeScreenText'
+import { HomeLiveMount } from './HomeLiveMount'
+import { homeModeFromEnv, type HomeMode } from './homeMode'
+import type { AgentHallLivePorts } from '../agent-hall/agentHallClient'
 
 type HomeContentState =
   | Readonly<{ status: 'loading' }>
@@ -35,6 +43,18 @@ function loadHomeContentModule(): Promise<unknown> | null {
 }
 
 export function HomeContentMount({
+  language,
+  timeZone,
+  mode,
+  ports
+}: Readonly<{ language: AppLanguage; timeZone?: string; mode?: HomeMode; ports?: AgentHallLivePorts }>): React.ReactElement {
+  const resolvedMode = mode ?? homeModeFromEnv()
+  if (resolvedMode === 'example') return <HomeExampleMount language={language} timeZone={timeZone} />
+  return <HomeLiveMount language={language} {...(timeZone === undefined ? {} : { timeZone })} {...(ports === undefined ? {} : { ports })} />
+}
+
+/** 示例模式：读产品静态快照（`productHomeContent`），页头标「示例」。 */
+export function HomeExampleMount({
   language,
   timeZone
 }: Readonly<{ language: AppLanguage; timeZone?: string }>): React.ReactElement {
@@ -82,5 +102,5 @@ export function HomeContentMount({
       />
     )
   }
-  return <HomePage language={language} timeZone={timeZone} screen={resolveHomeScreen(state.screen, language)} />
+  return <HomePage language={language} timeZone={timeZone} screen={resolveHomeScreen(state.screen, language)} example />
 }
