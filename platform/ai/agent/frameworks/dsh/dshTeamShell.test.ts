@@ -48,7 +48,7 @@ function mountTeamShell(): void {
 
 function runProbe(text: string): void {
   document.head.insertAdjacentHTML('beforeend', `<style>${text}</style>`)
-  delete (window as unknown as { [key: string]: unknown }).__bypassTeamProbe
+  delete (window as unknown as { [key: string]: unknown }).__dshTeamProbe
   new Function(DSH_TEAM_PROBE_JS)()
 }
 
@@ -63,9 +63,9 @@ const rules = (text: string): string => text.replace(/\/\*[\s\S]*?\*\//gu, '')
 
 /** 用例之间摘掉上一份观察者：否则它会在下一个用例改 DOM 时回调（真实页面换页会重载，没有这条）。 */
 beforeEach(() => {
-  const state = window as unknown as { __bypassTeamProbeObserver?: { disconnect: () => void } }
-  state.__bypassTeamProbeObserver?.disconnect()
-  delete state.__bypassTeamProbeObserver
+  const state = window as unknown as { __dshTeamProbeObserver?: { disconnect: () => void } }
+  state.__dshTeamProbeObserver?.disconnect()
+  delete state.__dshTeamProbeObserver
 })
 
 describe('新壳：品牌块只写字、不挂标记', () => {
@@ -178,7 +178,7 @@ describe('新壳：探针只报真问题', () => {
 
   it('探针带着我们的日志前缀与幂等标记（宿主只转发带前缀的那条）', () => {
     expect(DSH_TEAM_PROBE_JS).toContain('[dsh]')
-    expect(DSH_TEAM_PROBE_JS).toContain('__bypassTeamProbe')
+    expect(DSH_TEAM_PROBE_JS).toContain('__dshTeamProbe')
     expect(buildTeamProbeJs()).toContain(JSON.stringify(TEAM_SHELL_SELECTORS))
   })
 })

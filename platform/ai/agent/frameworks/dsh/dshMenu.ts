@@ -66,12 +66,12 @@ export const DSH_MENU_CSS = `
  * 探针把「结构变了」变成一条日志，和样式失效同时发生。
  *
  * 只观察 `[role="menu"]` 的挂载（菜单是 portal，关掉就卸载），不做轮询；同一个节点只查一次。
- * `window.__bypassMenuProbe` 是幂等标记：`did-finish-load` 之外的重复注入不会再挂第二个观察者。
+ * `window.__dshMenuProbe` 是幂等标记：`did-finish-load` 之外的重复注入不会再挂第二个观察者。
  */
 export function buildMenuProbeJs(expectedItems: number = DSH_MENU_EXPECTED_ITEMS): string {
   return `(() => {
-  if (window.__bypassMenuProbe === true) return;
-  window.__bypassMenuProbe = true;
+  if (window.__dshMenuProbe === true) return;
+  window.__dshMenuProbe = true;
   const prefix = ${JSON.stringify(DSH_PROBE_PREFIX)};
   const expected = ${expectedItems};
   const seen = new WeakSet();

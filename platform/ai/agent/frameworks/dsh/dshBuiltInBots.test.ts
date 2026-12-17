@@ -20,7 +20,7 @@ import { DSH_PRESETS } from './dshPresets.ts'
 
 function runGuard(): void {
   document.head.innerHTML = ''
-  delete (window as unknown as { [key: string]: unknown }).__bypassBuiltInGuard
+  delete (window as unknown as { [key: string]: unknown }).__dshBuiltInGuard
   new Function(DSH_BUILTIN_DELETE_GUARD_JS)()
 }
 
@@ -35,9 +35,9 @@ const settingsPage = (name: string): void => {
 const deleteRow = (): HTMLElement => document.querySelector(BUILTIN_DELETE_SELECTORS.pageDelete) as HTMLElement
 
 beforeEach(() => {
-  const state = window as unknown as { __bypassBuiltInGuardObserver?: { disconnect: () => void } }
-  state.__bypassBuiltInGuardObserver?.disconnect()
-  delete state.__bypassBuiltInGuardObserver
+  const state = window as unknown as { __dshBuiltInGuardObserver?: { disconnect: () => void } }
+  state.__dshBuiltInGuardObserver?.disconnect()
+  delete state.__dshBuiltInGuardObserver
 })
 
 describe('内置名单：精确匹配，不做前缀', () => {
@@ -142,7 +142,7 @@ describe('设置页：读名字再决定，认不出就放', () => {
 
   it('探针带前缀与幂等标记（宿主只转发带前缀的那条）', () => {
     expect(DSH_BUILTIN_DELETE_GUARD_JS).toContain('[dsh]')
-    expect(DSH_BUILTIN_DELETE_GUARD_JS).toContain('__bypassBuiltInGuard')
+    expect(DSH_BUILTIN_DELETE_GUARD_JS).toContain('__dshBuiltInGuard')
     expect(buildBuiltInDeleteGuardJs()).toContain(JSON.stringify(BUILT_IN_BOT_NAMES))
     expect(buildBuiltInDeleteGuardJs()).toContain(JSON.stringify(BUILTIN_DELETE_SELECTORS))
   })

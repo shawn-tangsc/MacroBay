@@ -165,12 +165,12 @@ ${TEAM_SHELL_SELECTORS.heroScrollBody}::before {
  * 没人会天天去看；探针把「没打中」变成一条日志，和样式失效同时发生。
  *
  * 判据函数用 `toString()` 注进去，页面里和用例里跑的是**同一份实现**，不会两边各写一遍。
- * `window.__bypassTeamProbe` 是幂等标记；`requestAnimationFrame` 合并同一帧内的多次变更（SPA 很吵）。
+ * `window.__dshTeamProbe` 是幂等标记；`requestAnimationFrame` 合并同一帧内的多次变更（SPA 很吵）。
  */
 export function buildTeamProbeJs(): string {
   return `(() => {
-  if (window.__bypassTeamProbe === true) return;
-  window.__bypassTeamProbe = true;
+  if (window.__dshTeamProbe === true) return;
+  window.__dshTeamProbe = true;
   const prefix = ${JSON.stringify(DSH_PROBE_PREFIX)};
   const selectors = ${JSON.stringify(TEAM_SHELL_SELECTORS)};
   const inspect = ${inspectTeamShell.toString()};
@@ -213,8 +213,8 @@ export function buildTeamProbeJs(): string {
   measure();
   // 观察者也挂在 window 上：重复注入时守卫会早退，但**测试**要在用例之间摘掉它，
   // 否则上一份观察者会在下一个用例改 DOM 时回调（真实页面里不会，因为换页会重载）。
-  window.__bypassTeamProbeObserver = new MutationObserver(schedule);
-  window.__bypassTeamProbeObserver.observe(document.body, { childList: true, subtree: true });
+  window.__dshTeamProbeObserver = new MutationObserver(schedule);
+  window.__dshTeamProbeObserver.observe(document.body, { childList: true, subtree: true });
 })()`
 }
 

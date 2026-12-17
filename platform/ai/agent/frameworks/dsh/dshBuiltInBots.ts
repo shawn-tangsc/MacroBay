@@ -142,13 +142,13 @@ export const DSH_BUILTIN_DELETE_CSS = ''
  * 为什么必须 JS：名字只在文本节点里，CSS 选不到；而 `.bt-bs-danger` 对每个 bot 都一样，
  * 按类名藏会把用户自己建的 bot 的删除也藏掉（比「能删」更糟）。
  *
- * 幂等标记 `window.__bypassBuiltInGuard`；`requestAnimationFrame` 合并同一帧内的多次变更。
+ * 幂等标记 `window.__dshBuiltInGuard`；`requestAnimationFrame` 合并同一帧内的多次变更。
  * 每个会话只记一条命中日志（不刷屏，但以后能看出「有没有真的命中过」）。
  */
 export function buildBuiltInDeleteGuardJs(): string {
   return `(() => {
-  if (window.__bypassBuiltInGuard === true) return;
-  window.__bypassBuiltInGuard = true;
+  if (window.__dshBuiltInGuard === true) return;
+  window.__dshBuiltInGuard = true;
   const prefix = ${JSON.stringify(DSH_PROBE_PREFIX)};
   const names = ${JSON.stringify(BUILT_IN_BOT_NAMES)};
   const groups = ${JSON.stringify(BUILTIN_GROUP_NAMES)};
@@ -207,8 +207,8 @@ export function buildBuiltInDeleteGuardJs(): string {
     requestAnimationFrame(() => { scheduled = false; measure(); });
   };
   measure();
-  window.__bypassBuiltInGuardObserver = new MutationObserver(schedule);
-  window.__bypassBuiltInGuardObserver.observe(document.body, { childList: true, subtree: true });
+  window.__dshBuiltInGuardObserver = new MutationObserver(schedule);
+  window.__dshBuiltInGuardObserver.observe(document.body, { childList: true, subtree: true });
 })()`
 }
 

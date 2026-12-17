@@ -58,7 +58,7 @@ describe('账号菜单：结构探针', () => {
   })
 
   it('幂等：重复注入不会再挂第二个观察者', () => {
-    expect(DSH_MENU_PROBE_JS).toContain('__bypassMenuProbe')
+    expect(DSH_MENU_PROBE_JS).toContain('__dshMenuProbe')
   })
 
   it('项数可注入（换个期望值时探针跟着变）', () => {
