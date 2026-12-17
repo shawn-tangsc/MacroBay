@@ -71,8 +71,8 @@ describe('宽屏两栏样式', () => {
     expect(declared('.mbh-term', 'column-gap')).toBe('14px')
   })
 
-  it('卡片 7 列、任务 2 列且固定 86px（与竖档同一套）', () => {
-    expect(declared('.mbh-cards', 'grid-template-columns')).toBe('repeat(7, minmax(0, 1fr))')
+  it('卡片 6 列、任务 2 列且固定 86px（与竖档同一套）', () => {
+    expect(declared('.mbh-cards', 'grid-template-columns')).toBe('repeat(6, minmax(0, 1fr))')
     expect(declared('.mbh-day-grid', 'grid-template-columns')).toBe('1fr 1fr')
     expect(declared('.mbh-day-grid .mbh-task', 'height')).toBe('86px')
     expect(declared('.mbh-card', 'padding')).toBe('5px 6px')

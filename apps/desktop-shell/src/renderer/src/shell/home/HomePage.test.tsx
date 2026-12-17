@@ -44,7 +44,8 @@ const SNAPSHOT: ResolvedHomeScreen = {
   usage: { title: '用量', meta: '演示 · 今日' },
   roles: [
     { id: 'alpha', kind: 'lead', name: '甲', roleTitle: '调度', status: 'active', accent: '#3dfff0', ordinal: '01' },
-    { id: 'beta', kind: 'member', name: '乙', roleTitle: '观察', status: 'offline', accent: '#8b6bff' }
+    { id: 'beta', kind: 'member', name: '乙', roleTitle: '观察', status: 'offline', accent: '#8b6bff' },
+    { id: 'gamma', kind: 'member', name: '丙', roleTitle: '值守', status: 'active', accent: '#ffd36b', ordinal: '02' }
   ],
   tasks: [
     {
@@ -77,8 +78,11 @@ describe('HomePage', () => {
     expect(text).toContain('观察')
     expect(text).toContain('甲 · 调度')
     expect(text).toContain('示例任务')
-    // 角色计数来自快照长度：2 个角色。
+    // 角色与岗位只列 member 岗位：lead 固定角色不在这一栏占卡（2 张卡，不是 3）。
     expect(text).toContain(`${platformText['zh-CN'].home.panels.roles} ${platformText['zh-CN'].home.panels.rolesCount.replace('{count}', '2')}`)
+    const cards = [...(container?.querySelectorAll('.mbh-card') ?? [])].map((node) => node.textContent)
+    expect(cards).toHaveLength(2)
+    expect(cards.join('|')).not.toContain('甲')
   })
 
   it('状态词来自文案表：同一条数据切语言后跟着变（不是数据里写死的）', async () => {

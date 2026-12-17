@@ -114,6 +114,8 @@ export function HomePage({
   selectedTaskId
 }: HomePageProps): React.ReactElement {
   const copy = platformText[language].home
+  // 角色与岗位只列各能力的岗位（member）；固定角色（中枢/对外频道）只在舞台里出现，不在这一栏占卡。
+  const roleCards = screen.roles.filter((role) => role.kind === 'member')
   const rootRef = useRef<HTMLDivElement | null>(null)
   const stageRef = useRef<HTMLDivElement | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
@@ -247,13 +249,13 @@ export function HomePage({
         <footer className="mbh-footer">
           <div className="mbh-panel mbh-panel-left">
             <h3>
-              {copy.panels.roles} {fillTemplate(copy.panels.rolesCount, { count: screen.roles.length })}
+              {copy.panels.roles} {fillTemplate(copy.panels.rolesCount, { count: roleCards.length })}
             </h3>
-            {screen.roles.length === 0 ? (
+            {roleCards.length === 0 ? (
               <StateView state="empty" reasonCode="not-yet" />
             ) : (
               <div className="mbh-cards">
-                {screen.roles.map((role) => (
+                {roleCards.map((role) => (
                   <HomeRoleCard key={role.id} role={role} statusLabel={copy.status[role.status]} />
                 ))}
               </div>

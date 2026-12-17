@@ -514,7 +514,7 @@
 /* 角色卡片：两列完整显示岗位+状态 */
 .mbh-cards {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 5px;
   flex: 0 0 auto;
   align-content: start;
@@ -1082,7 +1082,7 @@
   }
   /* 竖屏仍保持：卡片两列、footer 左右 */
   .mbh-cards {
-    grid-template-columns: repeat(7, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
   .mbh-footer {
     grid-template-columns: minmax(0, 1.45fr) minmax(200px, 0.9fr);
@@ -1165,9 +1165,9 @@
     min-height: 150px;
     max-height: 32%;
   }
-  /* 14 张角色卡：与竖档同一套 7 列两行紧凑版 */
+  /* 12 张角色卡：与竖档同一套 6 列两行紧凑版 */
   .mbh-cards {
-    grid-template-columns: repeat(7, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     justify-content: stretch;
     gap: 5px;
     margin-bottom: 6px;
