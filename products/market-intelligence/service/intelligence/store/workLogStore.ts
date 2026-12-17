@@ -25,6 +25,7 @@ import {
 } from '../../../contracts/workLog'
 import { chiefWorkLogActor, workLogActors } from '../../../contracts/workLogActors'
 import { configureWorkRecordRuntime } from '@platform/agent-hall/runtime/records'
+import { reconcileOpenAgentTasks } from '@platform/agent-hall/ai/reconcileAgentTasks'
 import { recordWork as platformRecordWork } from '@platform/agent-hall/store/workLogStore'
 import { hasTerminalWorkRecordRow, withWorkRecordTransaction } from '@platform/agent-hall/store/workLogHelpers'
 import { marketIntelligenceAgentRoster } from '../agent-hall/agentRoster'
@@ -164,6 +165,9 @@ export type WorkLogStore = Readonly<{
   detail: (workKey: string) => WorkLogDetail
 }>
 
+const PROCESS_BOOT_AT = new Date().toISOString()
+const RECONCILED_DATABASES = new WeakSet<DatabaseSync>()
+
 export function createWorkLogStore(database: DatabaseSync, options: WorkLogStoreOptions = {}): WorkLogStore {
   const emitAppended = options.emitAppended ?? registeredEmitter
   /** 外层事务里写完、还没到提交时刻的那批最大 seq（同批只叫醒一次）。 */
@@ -178,6 +182,8 @@ export function createWorkLogStore(database: DatabaseSync, options: WorkLogStore
    * 产品侧只提供存储面。未配置时机械层会直接报错——不静默丢行。
    */
   const storeRef: { detail?: (workKey: string) => WorkLogDetail } = {}
+  /** 本次进程的启动时刻：崩溃收口只收早于它的残留。 */
+  const bootAt = PROCESS_BOOT_AT
   configureWorkRecordRuntime({
     latestOf: (workKey) => storeRef.detail?.(workKey).items.at(-1),
     append: (input) => platformRecordWork(database, actorPolicy, input),
@@ -330,6 +336,15 @@ export function createWorkLogStore(database: DatabaseSync, options: WorkLogStore
   })
   // 机械层的「最新一版」读的就是这个读口（同一份折叠逻辑，不另算）。
   storeRef.detail = (workKey) => detailWithNewsAnalysis(workKey)
+  // 启动收口（§9.7.3）：把上一个进程留下的 running 行补成 stop；本进程内写入的不碰。
+  if (!RECONCILED_DATABASES.has(database)) {
+    RECONCILED_DATABASES.add(database)
+    try {
+      reconcileOpenAgentTasks({ bootAt })
+    } catch {
+      /* 收口失败不挡启动：殿会少一行「停了」，但服务可用 */
+    }
+  }
   /**
    * 申猴新闻分析那一页（用户 2026-12-12）：投影只认「这一次运行」的指针，判定读口由装配根注入。
    * 不接读口＝不知道，字段缺席；读失败也只缺这一块，详情其余照出（不抛）。

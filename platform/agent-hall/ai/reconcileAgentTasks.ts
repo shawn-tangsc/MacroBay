@@ -9,7 +9,7 @@
  */
 import {
   currentWorkRecordStorePort,
-  recordWork,
+  appendNextVersion,
   type WorkRecordStorePort
 } from '../runtime/records'
 
@@ -28,7 +28,7 @@ export function reconcileOpenAgentTasks(input: Readonly<{ bootAt: string }>): Re
       skipped += 1
       continue
     }
-    const result = recordWork({
+    const result = appendNextVersion({
       workKey: row.workKey,
       actorId: row.actorId,
       event: 'stop',
