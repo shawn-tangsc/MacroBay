@@ -17,6 +17,7 @@ import type { WorkLogActorStatus } from '@platform/agent-hall/contracts/workLog'
 import { agentAvatarUrlOf } from '@platform/agent-hall/desktop/avatarUrls'
 import type { WorkLogListItem } from '@platform/agent-hall/read/workLogShapes'
 import type { HallLine } from '@platform/agent-hall/runtime/hallStreamLog'
+import { HOME_ROLE_LIMIT } from '@platform/home/contracts'
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 import { formatShellDay, formatShellTimeOfDay, resolveSystemTimeZone } from '@platform/ui/time/shellTimeFormat'
 
@@ -115,13 +116,13 @@ export function buildHomeLiveScreen(input: HomeLiveScreenInput): ResolvedHomeScr
   const fixedRoles = [...(input.projection.fixedRoles ?? [])].sort((left, right) =>
     left.seat === right.seat ? 0 : left.seat === 'coordinator' ? -1 : 1
   )
-  const roles: ResolvedHomeRole[] = []
+  const allRoles: ResolvedHomeRole[] = []
   for (const fixed of fixedRoles) {
     const name = fixed.title[language] ?? fixed.title['zh-CN'] ?? fixed.agentId
     const kind = fixed.seat === 'coordinator' ? 'lead' : 'external'
     const roleTitle = fixed.seat === 'coordinator' ? homeCopy.fixed.coordinator : homeCopy.fixed.external
     const avatarUrl = agentAvatarUrlOf(fixed.agentId)
-    roles.push({
+    allRoles.push({
       id: fixed.agentId,
       kind,
       name,
@@ -139,7 +140,7 @@ export function buildHomeLiveScreen(input: HomeLiveScreenInput): ResolvedHomeScr
     const name = entry.title[language] ?? entry.title['zh-CN'] ?? entry.agentId
     const roleTitle = entry.roleTitle?.[language] ?? entry.roleTitle?.['zh-CN'] ?? ''
     const avatarUrl = agentAvatarUrlOf(entry.agentId)
-    roles.push({
+    allRoles.push({
       id: entry.agentId,
       kind: 'member',
       ordinal: String(index + 1).padStart(2, '0'),
@@ -150,6 +151,15 @@ export function buildHomeLiveScreen(input: HomeLiveScreenInput): ResolvedHomeScr
       ...(avatarUrl === undefined ? {} : { avatarUrl })
     })
   })
+  // 首页是设计槽位表（14 = 2 固定 + 12 lead）：超出的角色不进首页，但**不许静默丢**——显式截断并记诊断。
+  const roles = allRoles.length > HOME_ROLE_LIMIT ? allRoles.slice(0, HOME_ROLE_LIMIT) : allRoles
+  if (allRoles.length > roles.length) {
+    console.warn('[home] roles truncated to seat limit', {
+      total: allRoles.length,
+      kept: roles.length,
+      dropped: allRoles.slice(roles.length).map((role) => role.id)
+    })
+  }
   const roleIds = new Set(roles.map((role) => role.id))
 
   const rosterByActor = new Map(input.projection.roster.map((entry) => [entry.agentId, entry]))

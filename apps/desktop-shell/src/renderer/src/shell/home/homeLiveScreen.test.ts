@@ -2,6 +2,7 @@
  * 首页真实模式构建器（§11.1.3）：席位/状态/记录/流程/终端/文案兜底的纯数据判据。
  */
 import { describe, expect, it } from 'vitest'
+import { vi } from 'vitest'
 
 import type { AgentHallProjection } from '@platform/agent-hall/contracts/projection'
 import type { WorkLogActorStatus } from '@platform/agent-hall/contracts/workLog'
@@ -205,5 +206,41 @@ describe('首页真实数据构建', () => {
     expect(screen.terminalIntro).toEqual([])
     expect(screen.title).toBe('Zodiac Hall')
     expect(screen.terminalTitle).toBe('zsh · ~/zodiac-bus · live')
+  })
+
+  it('座位超过 14：构建器显式截断到 14 并记诊断（第 15 个不静默丢）', () => {
+    const manyLeads = Array.from({ length: 13 }, (_, index) => ({
+      agentId: `lead-${index + 1}`,
+      capabilityId: `cap-${index + 1}`,
+      role: 'lead' as const,
+      title: title(`岗位${index + 1}`, `Role ${index + 1}`),
+      order: index + 1
+    }))
+    const projection15: AgentHallProjection = {
+      roster: manyLeads,
+      fixedRoles: [
+        { agentId: 'chief', seat: 'coordinator', title: title('小道童', 'Chief') },
+        { agentId: 'channel-bot', seat: 'external', title: title('祖师爷', 'Founder') }
+      ],
+      declarations: [],
+      duty: null
+    }
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    try {
+      const screen = buildHomeLiveScreen({
+        language: 'zh-CN',
+        projection: projection15,
+        statuses: [],
+        items: [],
+        lines: [],
+        copyTexts: []
+      })
+      expect(screen.roles).toHaveLength(14)
+      expect(screen.roles.map((role) => role.id)).not.toContain('lead-13')
+      expect(warn).toHaveBeenCalledTimes(1)
+      expect(warn.mock.calls[0]?.[1]).toEqual({ total: 15, kept: 14, dropped: ['lead-13'] })
+    } finally {
+      warn.mockRestore()
+    }
   })
 })
