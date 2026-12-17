@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { assistantWebSearchToolNames } from '@platform/ai/web-search/assistant/assistantWebSearchTools'
+import { webSearchToolNames } from '@platform/ai/web-search/tools/webSearchToolNames'
 
 import { analysisDshAllowedToolsFor, newsSentimentAllowedToolsOfRole } from './analysisDshAllowedTools'
 
@@ -16,7 +16,7 @@ describe('申猴的联网许可', () => {
     const tools = newsSentimentAllowedToolsOfRole()
     expect(tools).toContain('web_fetch')
     // 名字必须来自平台那份常量，不在我们这边另写一个字符串。
-    expect(assistantWebSearchToolNames).toContain('web_fetch')
+    expect(webSearchToolNames).toContain('web_fetch')
     // 只读纪律：名单里不许出现写动词。
     for (const tool of tools) {
       expect(tool).not.toMatch(/(?:^|_)(?:set|update|upsert|delete|remove|create|add|save|submit|approve|cancel|configure|toggle)(?:_|$)/u)

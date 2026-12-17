@@ -1,5 +1,5 @@
 import { platformWebSearchSessionToolName } from '@platform/ai/web-search/platformWebTools'
-import { assistantWebSearchToolNames } from '@platform/ai/web-search/assistant/assistantWebSearchTools'
+import { webSearchToolNames } from '@platform/ai/web-search/tools/webSearchToolNames'
 import { agentRoles } from '../../../contracts/agentRoles'
 import { newsVerificationToolNames } from './newsInterpretationTools'
 
@@ -33,7 +33,7 @@ export const MACRO_ANALYSIS_ALLOWED_TOOLS = Object.freeze([
 export function newsSentimentAllowedToolsOfRole(): readonly string[] {
   const role = agentRoles.find(candidate => candidate.zodiacKey === 'news-sentiment')
   // 名字取自平台那份内置工具名常量，不另写字符串（改名时编译期就断）。
-  const webTools = assistantWebSearchToolNames.filter(name => name === 'web_fetch' || name === 'web_search')
+  const webTools = webSearchToolNames.filter(name => name === 'web_fetch' || name === 'web_search')
   return Object.freeze([...newsVerificationToolNames(role?.toolIds ?? []), ...webTools])
 }
 
