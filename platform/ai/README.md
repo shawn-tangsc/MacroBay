@@ -9,7 +9,7 @@
 | 目录 | 定义 |
 | --- | --- |
 | `agent/` | 平台通用角色（小道童、祖师爷及 skill）、框架无关能力门面（`capabilities/`）、agent 框架提供方（`frameworks/<id>/`，当前 DSH）、共用契约与正式框架接入契约占位（`contracts/`，共用契约见其 README；正式 `frameworkProvider` 契约等第二个真框架）、框架 import 守卫与基线 |
-| `api/` | 预留的 Python 服务端占位（`server.py` + 空 `routes/`）；仓库里没有本地 HTTP API 服务 |
+| `api/` | 预留的 Python 服务端占位（`server.py`）；仓库里没有本地 HTTP API 服务 |
 | `conversation-lane/` | 同一会话的工作串行（车道）：以会话键为车道、一次完整工作为占用单位做 FIFO 互斥，避免同一 DSH 会话里两件工作的问答交错；跨会话互不阻塞。纯内存态，不调度、不持久化、不含业务语义 |
 | `invocation/` | 一次模型调用的编排：选模型、组请求、解析结构化输出、请求预算 |
 | `model-compatibility/` | 模型兼容判断与供应商运行时检查类型 |
