@@ -1,0 +1,73 @@
+/**
+ * 通用层殿的唯一公开入口（设计 §9.6.2）：产品与能力只 import 这一个文件。
+ *
+ * 这里只放**机制**：记录入口（版本/冲突重试/合并/事务/幂等）、声明与端口注册、读口工厂与形状。
+ * 领域词（run / briefing / broadcast / news …）与方法名无关的话，就不该出现在这里。
+ *
+ * 读口的运行时包装（`readWorkRecords` 这类无参函数）随 2b-2 的装配接上；现在读口以工厂形式导出，
+ * 由装配处给定库与名册策略——不在这里猜一个全局数据库。
+ */
+export {
+  appendMergedVersion,
+  appendNextVersion,
+  configureWorkRecordRuntime,
+  hasTerminalRecord,
+  hasWorkRecord,
+  recordLateWork,
+  recordWork,
+  withWorkRecordTransaction,
+  type WorkRecordInputWithoutMechanics as WorkRecordInput,
+  type WorkRecordResult,
+  type WorkRecordStorePort
+} from './runtime/records'
+
+export {
+  registerActorDeclarations,
+  actorDeclarationOf,
+  allActorDeclarations,
+  renderableDeclarationOf,
+  DEFAULT_WORK_LOG_ACTOR_DECLARATION
+} from './contracts/actorDeclarations'
+
+export {
+  AGENT_HALL_FIXED_ROLES,
+  AGENT_HALL_DIAGNOSTICS,
+  createWorkLogActorPolicy,
+  type AgentRosterPort,
+  type RosterAgent,
+  type WorkLogActorPolicy
+} from './contracts/actorRoster'
+
+export {
+  projectSessionSlotDelayed,
+  projectWorkLogDetailSlot,
+  registerWorkLogDetailProjection,
+  workLogBodyRetentionDays,
+  workLogDetailProjection,
+  DETAIL_PROJECTION_FAILED_EVENT,
+  type WorkLogDetailProjectionPort,
+  type WorkLogDetailPointer,
+  type WorkLogDetailSlotResult
+} from './contracts/detailProjection'
+
+export { createWorkLogReader, type WorkLogReader } from './read/workLogReader'
+
+export type {
+  WorkLogCompletenessActor,
+  WorkLogCompletenessReport,
+  WorkLogDetail,
+  WorkLogListItem,
+  WorkLogListQueryInput,
+  WorkLogMonitor,
+  WorkLogPage
+} from './read/workLogShapes'
+
+export {
+  WORK_LOG_ACTION_STATUS,
+  workLogActions,
+  workLogLifecycleStatuses,
+  workLogPolicy,
+  type WorkLogAction,
+  type WorkLogActorDeclaration,
+  type WorkLogRecordInput
+} from './contracts/workLog'
