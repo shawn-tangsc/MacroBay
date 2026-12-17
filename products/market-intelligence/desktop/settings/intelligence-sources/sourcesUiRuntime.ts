@@ -1,18 +1,15 @@
 import { useMemo } from 'react'
 
-import type { SourcesUiRuntime } from '@capabilities/data-sources'
+import type { SourcesUiResolveText, SourcesUiRuntime } from '@capabilities/data-sources'
 
 import { useProductTextKey } from '../../shared/i18n/productTextKey'
 import { intelligenceSourcesClient } from '../../shared/ipc/intelligenceSourcesClient'
 import { coreIndicatorSourcePrefsClient } from '../../shared/ipc/coreIndicatorSourcePrefsClient'
 import { macroEconomicCalendarClient } from '../../shared/ipc/macroEconomicCalendarClient'
 import { syncRunClient } from '../../shared/ipc/syncRunClient'
-import { notifySettingsRevision, subscribeSettingsRevision } from '../../shared/events/settingsRevision'
 import { setSourceEnabled } from '../../shared/intelligenceSourceToggle'
 import { isNetworkConnectionFailure, testSourceConnection } from '../../shared/intelligenceSourceTest'
 import { openProxySettings } from '../../shared/navigation/productShellNavigation'
-import { useProxyConfigured } from '../../shared/useProxyConfigured'
-import { SettingsInfo } from '../settingsInfo'
 import { ProcessingEntryRow } from '../../pages/intelligence/ProcessingEntryRow'
 import { calendarFeedRegistry } from '../../../service/intelligence/macro-calendar/calendarFeedRegistry'
 import { MACRO_INDICATOR_CARD_KEYS, MACRO_INDICATOR_GROUPS } from '../../../service/intelligence/macro-calendar/macroIndicatorCardGroups'
@@ -37,9 +34,8 @@ import { SOURCE_ROW_TEMPLATES, sourceRowAttributes, sourceRowView, type SourceRo
  * 组装成 `SourcesUiRuntime`，交给 `capabilities/data-sources/ui/` 的界面使用。
  * 行为与搬迁前一致——每个端口都只是把现有实现原样接过去。
  */
-export function useSourcesUiRuntime(): SourcesUiRuntime {
-  const resolveText = useProductTextKey()
-  return useMemo<SourcesUiRuntime>(() => ({
+export function buildSourcesUiRuntime(resolveText: SourcesUiResolveText): SourcesUiRuntime {
+  return {
     resolveText,
     clients: {
       intelligenceSources: intelligenceSourcesClient,
@@ -55,7 +51,6 @@ export function useSourcesUiRuntime(): SourcesUiRuntime {
       testSourceConnection,
       isNetworkConnectionFailure
     },
-    proxy: { useProxyConfigured },
     calendar: {
       feedOf: (sourceId) => (calendarFeedRegistry as Readonly<Record<string, {
         owner?: string
@@ -70,6 +65,7 @@ export function useSourcesUiRuntime(): SourcesUiRuntime {
       gateSourceIdByProviderId
     },
     market: {
+      collectJobPrefix: 'market-intelligence.collect:',
       modulesForBusiness,
       sourceCountForBusiness,
       cellIdOf: (moduleId, cell) => cellIdOf(moduleId, cell as DashboardCell),
@@ -83,7 +79,11 @@ export function useSourcesUiRuntime(): SourcesUiRuntime {
       attributes: (template, sourceId) => sourceRowAttributes(template as SourceRowTemplate, sourceId)
     },
     navigation: { openProxySettings },
-    events: { notifySettingsRevision, subscribeSettingsRevision },
-    components: { SettingsInfo, ProcessingEntryRow }
-  }), [resolveText])
+    components: { ProcessingEntryRow }
+  }
+}
+
+export function useSourcesUiRuntime(): SourcesUiRuntime {
+  const resolveText = useProductTextKey()
+  return useMemo<SourcesUiRuntime>(() => buildSourcesUiRuntime(resolveText), [resolveText])
 }

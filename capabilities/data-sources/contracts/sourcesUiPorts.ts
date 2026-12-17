@@ -134,16 +134,6 @@ export type SourcesNavigationPort = Readonly<{
   openProxySettings: () => void
 }>
 
-export type SourcesRevisionDomain = 'sources' | 'notifications' | 'briefing' | 'platform'
-
-export type SourcesEventsPort = Readonly<{
-  notifySettingsRevision: (domain: SourcesRevisionDomain, origin: string) => void
-  subscribeSettingsRevision: (
-    domain: SourcesRevisionDomain,
-    listener: (detail: Readonly<{ domain: SourcesRevisionDomain; origin: string }>) => void
-  ) => () => void
-}>
-
 export type CalendarFeedLookup = Readonly<{
   owner?: string
   coveredBy?: string
@@ -208,6 +198,8 @@ export type SourcesBusinessKey = 'dashboard' | 'calendar' | 'sentiment' | 'coreI
  * 市场参数：看板模块 / 格、官方源覆盖口径等由产品提供，不写进 data-sources。
  */
 export type SourcesMarketPort = Readonly<{
+  /** 通用采集作业 id 前缀：`<prefix><sourceId>`，由产品提供。 */
+  collectJobPrefix: string
   modulesForBusiness: (business: SourcesBusinessKey) => readonly DashboardSourceModuleShape[]
   sourceCountForBusiness: (business: SourcesBusinessKey) => number
   cellIdOf: (moduleId: string, cell: DashboardCellShape) => string
@@ -228,14 +220,7 @@ export type SourcesSourceRowsPort = Readonly<{
   attributes: (template: string, sourceId: string) => Readonly<Record<string, string>>
 }>
 
-export type SourcesInfoProps = Readonly<{
-  ariaLabelKey: string
-  labelKeys: readonly string[]
-  resolveText: (key: string) => string
-}>
-
 export type SourcesComponentsPort = Readonly<{
-  SettingsInfo: ComponentType<SourcesInfoProps>
   ProcessingEntryRow: ComponentType<Readonly<{ onOpen: () => void }>>
 }>
 
@@ -243,12 +228,10 @@ export type SourcesUiRuntime = Readonly<{
   resolveText: SourcesUiResolveText
   clients: SourcesClientsPort
   sourceControl: SourceControlPort
-  proxy: Readonly<{ useProxyConfigured: () => boolean }>
   calendar: SourcesCalendarPort
   market: SourcesMarketPort
   sourceRows: SourcesSourceRowsPort
   navigation: SourcesNavigationPort
-  events: SourcesEventsPort
   components: SourcesComponentsPort
 }>
 

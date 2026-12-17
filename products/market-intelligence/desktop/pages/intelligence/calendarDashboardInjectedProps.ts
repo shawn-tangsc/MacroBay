@@ -4,10 +4,10 @@
  * 单独放一处只为一件事：`CryptoIntelligenceDashboard.tsx` 已经顶到文件体积上限，而这一块是
  * 纯声明、没有任何运行时依赖——搬家不改行为，改的人也不用在 480 行里翻自己的那一行。
  */
-import type { BusinessFocus } from '../../settings/intelligence-sources/BusinessSettingsView'
+import type { BusinessFocus } from '@capabilities/data-sources/ui'
 import type { ConfigDrawerMenu } from '../../settings/config-drawer/drawerPreviewRows'
 import type { CellEnabledIo } from './dashboardCellEnabled'
-import type { SourceFilter } from '../../settings/intelligence-sources/SettingsSourceTree'
+import type { SourceFilter } from '@capabilities/data-sources/ui'
 import type { CrossAssetEventLine } from '../../features/industry/cross-asset/crossAssetEventLines'
 import type { createCrossAssetObservationClient } from '../../shared/ipc/crossAssetObservationClient'
 import type { DashboardFeedStatusClient } from '../../shared/ipc/dashboardFeedStatusClient'

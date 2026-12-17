@@ -1,16 +1,12 @@
-import { cellRow } from './BusinessSettingsView'
-
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 
-/* 只从**纯模块**取键的拼法：store 里有 `node:fs`，渲染层导入它会整页加载失败（2026-11-14）。 */
-import { coreIndicatorSourcePreferenceKey } from '../../../service/intelligence/macro-calendar/coreIndicatorSourcePreferenceKey'
-import { MACRO_INDICATOR_GROUPS, type MacroIndicatorGroupRow } from '../../../service/intelligence/macro-calendar/macroIndicatorCardGroups'
-/* M3（2026-11-14）：这一屏的源腿**只从 catalog 读**，不再自己去派生——腿的出处只有一处。 */
-import { metricCatalog } from '../../../service/intelligence/macro-calendar/marketCalendarMetricCatalog'
-
-import type { CoreIndicatorValueSource } from '../../../service/intelligence/macro-calendar/coreIndicatorValueSources'
-
-import type { SourceCadenceReadout } from '@capabilities/data-sources'
+import type {
+  MacroIndicatorGroupRowShape as MacroIndicatorGroupRow,
+  MetricCatalogSourceShape as CoreIndicatorValueSource,
+  SourceCadenceReadout
+} from '@capabilities/data-sources'
+import { cellRow } from './BusinessSettingsView'
+import { useSourcesUi } from './SourcesUiContext'
 
 
 /**
@@ -54,11 +50,12 @@ export type CoreIndicatorsSourcesViewProps = Readonly<{
 }>
 
 export function CoreIndicatorsSourcesView(props: CoreIndicatorsSourcesViewProps): React.ReactElement {
+  const runtime = useSourcesUi()
   const t = props.resolveText
   /* 间隔/下次里的时刻按读者设置时区显示，格式化只在这里取一次。 */
   const timeZone = useShellTimeZone()
   /* 一次建索引，整屏共用：每个指标的腿都从这张索引取，组件自己不派生。 */
-  const catalog = metricCatalog()
+  const catalog = runtime.calendar.metricCatalog()
 
   const cellFor = (row: MacroIndicatorGroupRow): React.ReactElement | null => {
     const metricKey = row.metricKey
@@ -76,7 +73,7 @@ export function CoreIndicatorsSourcesView(props: CoreIndicatorsSourcesViewProps)
       })
     /* 一条腿都没有：整张卡也不出。留一张带边框的空白卡，读者只会以为它坏了。 */
     if (rows.length === 0) return null
-    const keyOf = (providerId: string): string => coreIndicatorSourcePreferenceKey(metricKey, providerId)
+    const keyOf = (providerId: string): string => runtime.calendar.coreIndicatorSourcePreferenceKey(metricKey, providerId)
     const enabledCount = rows.filter((row) => props.disabled[keyOf(row.source.providerId)] !== true).length
     /* 卡片跨几列 / 项容器几列：与其它业务页同一套变量（漏设就走默认 1 列，
        两条腿会上下叠起来——用户 2026-11-14 截图）。列数就是这张卡的源行数，最多 3。 */
@@ -115,7 +112,8 @@ export function CoreIndicatorsSourcesView(props: CoreIndicatorsSourcesViewProps)
             ...(props.cadenceOf?.(source.providerId) === undefined ? {} : { cadence: props.cadenceOf(source.providerId) }),
             ...(props.cadenceAvailable === false ? { cadenceUnavailable: true } : {}),
             resolveText: t,
-            timeZone
+            timeZone,
+            sourceRows: runtime.sourceRows
           })
         })}
         {rows.length > 0 && enabledCount === 0
@@ -131,7 +129,7 @@ export function CoreIndicatorsSourcesView(props: CoreIndicatorsSourcesViewProps)
       <h3 className="intelligence-section-title">{t('settings.intelligenceSources.coreIndicators.title')}</h3>
       {/* 外层用看板那一套：组 = 看板的模块卡，组内每张 `business-cell` 是一个指标。 */}
       <div className="business-module-grid" data-core-indicator-groups="true">
-        {MACRO_INDICATOR_GROUPS.map((group) => {
+        {runtime.calendar.macroIndicatorGroups.map((group) => {
           /* 组占几列与看板的模块卡同算法：组内各卡占列之和，上限 3。 */
           const span = Math.min(
             group.rows.reduce((sum, row) =>

@@ -1,12 +1,13 @@
 // @vitest-environment happy-dom
 import { act, createElement, useState } from 'react'
+import { renderWithSourcesUi } from './sourcesUiTestSupport'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../shared/i18n/productText'
-import { ProviderDetail } from './ProviderDetail'
-import type { ProviderDetailLabels } from './ProviderDetail'
+import { ProviderDetail } from '@capabilities/data-sources/ui'
+import type { ProviderDetailLabels } from '@capabilities/data-sources/ui'
 import { sourceHealthMarker, sourceHealthState, type ProviderView, type SourceView } from '@capabilities/data-sources'
 
 const settingsText = productText['zh-CN'].settings.intelligenceSources
@@ -102,7 +103,7 @@ async function render(element: React.ReactElement): Promise<HTMLElement> {
   document.body.append(container)
   root = createRoot(container)
   await act(async () => {
-    root?.render(createElement(ShellTimeZoneProvider, { timeZone: 'Asia/Shanghai', children: element }))
+    renderWithSourcesUi(root, createElement(ShellTimeZoneProvider, { timeZone: 'Asia/Shanghai', children: element }))
     await Promise.resolve()
   })
   await flush()
@@ -170,7 +171,7 @@ it('turns a crash inside the detail into an error state with a retry, instead of
     const container = document.createElement('div')
     document.body.append(container)
     root = createRoot(container)
-    await act(async () => { root?.render(createElement(Host)); await Promise.resolve() })
+    await act(async () => { renderWithSourcesUi(root, createElement(Host)); await Promise.resolve() })
     await flush()
 
     expect(container.querySelector('.state-view')).not.toBeNull()

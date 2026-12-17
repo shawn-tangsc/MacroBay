@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
 import { act, createElement } from 'react'
+import { renderWithSourcesUi } from './sourcesUiTestSupport'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { productText } from '../../shared/i18n/productText'
-import { ProviderDetail, type ProviderDetailLabels } from './ProviderDetail'
+import { ProviderDetail, type ProviderDetailLabels } from '@capabilities/data-sources/ui'
 import type { ProviderView } from '@capabilities/data-sources'
 
 /**
@@ -55,7 +56,7 @@ async function render(view: ProviderView): Promise<HTMLElement> {
   document.body.append(host)
   root = createRoot(host)
   await act(async () => {
-    root!.render(createElement(ProviderDetail, {
+    renderWithSourcesUi(root!, createElement(ProviderDetail, {
       labels: labels(),
       provider: view,
       showSourceDetails: false

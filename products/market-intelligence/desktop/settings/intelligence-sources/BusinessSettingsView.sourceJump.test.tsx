@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { readFileSync } from 'node:fs'
+import { renderWithSourcesUi } from './sourcesUiTestSupport'
 import { resolve } from 'node:path'
 
 import { act, createElement } from 'react'
@@ -9,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 
 import { productText } from '../../shared/i18n/productText'
-import { BusinessSettingsContent } from './BusinessSettingsView'
+import { BusinessSettingsContent } from '@capabilities/data-sources/ui'
 
 /**
  * 「采集与数据」每一行的**交互目标只有一个**（用户 2026-11-12）：
@@ -34,7 +35,7 @@ async function render(input: Readonly<{ sourceEnabled: boolean; onOpen?: ReturnT
   document.body.append(host)
   root = createRoot(host)
   await act(async () => {
-    root!.render(createElement(ShellLanguageProvider, {
+    renderWithSourcesUi(root!, createElement(ShellLanguageProvider, {
       language: 'zh-CN',
       children: createElement(BusinessSettingsContent, {
         business: 'dashboard',
@@ -112,7 +113,7 @@ describe('红辉光行：整行是唯一的跳转按钮', () => {
 })
 
 describe('名字按钮的形态归界面设计（这里只钉 CSS 事实）', () => {
-  const css = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/settings/intelligence-sources/intelligence-sources.css'), 'utf8')
+  const css = readFileSync(resolve(process.cwd(), 'capabilities/data-sources/ui/intelligence-sources.css'), 'utf8')
 
   it('has no standing underline, and only the hover state adds the accent underline', () => {
     const base = /\.business-card__label--action\s*\{([^}]*)\}/.exec(css)?.[1] ?? ''

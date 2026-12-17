@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
 import { act, createElement } from 'react'
+import { renderWithSourcesUi } from './sourcesUiTestSupport'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { productText } from '../../shared/i18n/productText'
 import { resolveProductTextKey } from '../../shared/i18n/productTextKey'
-import { BusinessSettingsContent } from './BusinessSettingsView'
+import { BusinessSettingsContent } from '@capabilities/data-sources/ui'
 
 /**
  * 采集与数据 › 卡片项：**源没开启**的那一项（用户 2026-11-12）——
@@ -28,7 +29,7 @@ async function render(offSourceId?: string) {
   document.body.append(host)
   root = createRoot(host)
   await act(async () => {
-    root!.render(createElement(BusinessSettingsContent, {
+    renderWithSourcesUi(root!, createElement(BusinessSettingsContent, {
       business: 'dashboard',
       isCellEnabled: () => true,
       isSourceEnabled: (sourceId: string) => sourceId !== offSourceId,

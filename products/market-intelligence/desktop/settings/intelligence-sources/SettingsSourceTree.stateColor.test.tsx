@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
 import { act, createElement } from 'react'
+import { renderWithSourcesUi } from './sourcesUiTestSupport'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { productText } from '../../shared/i18n/productText'
-import { SettingsSourceTree, providerRowState } from './SettingsSourceTree'
+import { SettingsSourceTree, providerRowState } from '@capabilities/data-sources/ui'
 
 /**
  * 行状态**只看源自己开没开**（用户 2026-11-12 原话：「数据源这里绿不绿，和里面的模块启用不启用没关系，
@@ -36,7 +37,7 @@ async function renderRow(sources: ReadonlyArray<Record<string, unknown>>, provid
   const host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
-  await act(async () => root!.render(createElement(SettingsSourceTree, {
+  await act(async () => renderWithSourcesUi(root!, createElement(SettingsSourceTree, {
     filter: 'all',
     labels: {
       title: 'Sources', categories: { macro: '宏观' } as never, providerNames: {}, unavailableCountOne: '{count} 个不可用', unavailableCountOther: '{count} 个不可用'

@@ -1,12 +1,13 @@
 // @vitest-environment happy-dom
 import { act, createElement } from 'react'
+import { renderWithSourcesUi } from './sourcesUiTestSupport'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { productText } from '../../shared/i18n/productText'
 import { syncRunClient } from '../../shared/ipc/syncRunClient'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
-import { SyncRunSection } from './SyncRunSection'
+import { SyncRunSection } from '@capabilities/data-sources/ui'
 
 const text = productText['zh-CN'].settings.intelligenceSources.syncRun
 
@@ -52,7 +53,7 @@ const render = async (options?: {
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
-  await act(async () => root!.render(createElement(SyncRunSection, {
+  await act(async () => renderWithSourcesUi(root!, createElement(SyncRunSection, {
     text: options?.text ?? text,
     analysisFailureReasons: options?.analysisFailureReasons ?? analysisReasons,
     ...(options?.knownSources ? { knownSources: options.knownSources } : {}),
@@ -327,7 +328,7 @@ describe('sync run section', () => {
     host = document.createElement('div')
     document.body.append(host)
     root = createRoot(host)
-    await act(async () => root!.render(createElement(SyncRunSection, { text: { ...english, sourceNames: productText['en-US'].settings.intelligenceSources.sourceNames } })))
+    await act(async () => renderWithSourcesUi(root!, createElement(SyncRunSection, { text: { ...english, sourceNames: productText['en-US'].settings.intelligenceSources.sourceNames } })))
     await act(async () => { await Promise.resolve() })
 
     expect(host.textContent).toContain('Daily briefing')
@@ -491,7 +492,7 @@ describe('sync run section', () => {
     document.body.append(host)
     root = createRoot(host)
     await act(async () =>
-      root!.render(
+      renderWithSourcesUi(root!, 
         createElement(ShellTimeZoneProvider, {
           timeZone: 'Asia/Shanghai',
           children: createElement(SyncRunSection, { text })

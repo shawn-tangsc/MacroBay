@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
-import { toSaveProfileInput } from './intelligenceSourceProfileEditor'
+import { toSaveProfileInput } from '@capabilities/data-sources/ui'
 
 describe('toSaveProfileInput', () => {
   it('leaves the enable switch to the toggle path, so a policy edit cannot revert it', () => {

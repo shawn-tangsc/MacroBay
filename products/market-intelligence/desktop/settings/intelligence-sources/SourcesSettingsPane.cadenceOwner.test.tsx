@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { act, createElement } from 'react'
+import { renderWithSourcesUi } from './sourcesUiTestSupport'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -7,7 +8,7 @@ import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 
 import { settingsView } from '@capabilities/data-sources'
 import { productText } from '../../shared/i18n/productText'
-import { SourcesSettingsPane } from './SourcesSettingsPane'
+import { SourcesSettingsPane } from '@capabilities/data-sources/ui'
 
 /**
  * 频率那一行：**官方日历源（美联储日程 / BEA / BLS）显示「内置频率」，没有下拉**。
@@ -59,7 +60,7 @@ async function render(business: 'dashboard' | 'calendar'): Promise<HTMLElement> 
   document.body.append(host)
   root = createRoot(host)
   await act(async () => {
-    root!.render(createElement(ShellLanguageProvider, {
+    renderWithSourcesUi(root!, createElement(ShellLanguageProvider, {
       language: 'zh-CN',
       children: createElement(SourcesSettingsPane, {
         initialBusinessPosition: { business },

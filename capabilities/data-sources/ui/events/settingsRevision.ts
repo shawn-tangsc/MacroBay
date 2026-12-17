@@ -13,7 +13,7 @@ export const SETTINGS_DOMAINS = ['sources', 'notifications', 'briefing', 'platfo
 
 export type SettingsDomain = (typeof SETTINGS_DOMAINS)[number]
 
-export const SETTINGS_REVISION_EVENT = 'market-intelligence:settings-revision'
+export const SETTINGS_REVISION_EVENT = 'capabilities:data-sources:settings-revision'
 
 export type SettingsRevisionDetail = Readonly<{ domain: SettingsDomain; origin: string }>
 

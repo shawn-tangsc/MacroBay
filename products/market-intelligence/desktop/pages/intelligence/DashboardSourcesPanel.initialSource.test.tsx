@@ -1,24 +1,14 @@
 // @vitest-environment happy-dom
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, describe, expect, it, vi, beforeEach } from 'vitest'
 
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 
 import type { SettingsView } from '@capabilities/data-sources'
+import { intelligenceSourcesClient } from '../../shared/ipc/intelligenceSourcesClient'
 import { DashboardSourcesPanel } from './DashboardSourcesPanel'
 
-vi.mock('../../settings/intelligence-sources/useIntelligenceSourcesSettings', () => ({
-  useIntelligenceSourcesSettings: () => ({
-    settingsView: VIEW,
-    definitions: [],
-    profiles: [],
-    updateSourceProfile: () => undefined,
-    toggleSourceEnabled: async () => true,
-    runSourceNow: async () => undefined,
-    setDraftDirty: () => undefined
-  })
-}))
 
 const VIEW: SettingsView = {
   groups: [{
@@ -51,6 +41,12 @@ afterAll(async () => {
   await act(async () => root?.unmount())
   root = undefined
   document.body.replaceChildren()
+})
+
+beforeEach(() => {
+  vi.spyOn(intelligenceSourcesClient, 'getSettingsView').mockImplementation(async () => VIEW)
+  vi.spyOn(intelligenceSourcesClient, 'getPageState').mockImplementation(async () => ({ definitions: [], sourceHealthById: {} }) as never)
+  vi.spyOn(intelligenceSourcesClient, 'listProfiles').mockImplementation(async () => [])
 })
 
 describe('带着目标源打开数据源屏', () => {

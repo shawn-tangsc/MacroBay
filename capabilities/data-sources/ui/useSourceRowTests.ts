@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 
-import { testSourceConnection } from '../../shared/intelligenceSourceTest'
-import type { SourceView } from '@capabilities/data-sources'
+import type { SourceControlPort, SourceView } from '@capabilities/data-sources'
 
 export type SourceRowTestState = 'testing' | 'ok' | 'failed' | 'unsupported'
 
@@ -14,7 +13,7 @@ export type SourceRowTestState = 'testing' | 'ok' | 'failed' | 'unsupported'
  * 单独成文件是因为 `ProviderDetail.tsx` 已经贴着 500 行上限——门禁是「只减不增」，
  * 新逻辑不往里塞，抽成聚焦的 hook。
  */
-export function useSourceRowTests(providerId: string): Readonly<{
+export function useSourceRowTests(sourceControl: Pick<SourceControlPort, 'testSourceConnection'>, providerId: string): Readonly<{
   stateOf: (sourceId: string) => SourceRowTestState | undefined
   run: (source: SourceView) => Promise<void>
 }> {
@@ -28,7 +27,7 @@ export function useSourceRowTests(providerId: string): Readonly<{
     setStates((current) => ({ ...current, [source.sourceId]: 'testing' }))
     let outcome: SourceRowTestState = 'failed'
     try {
-      const result = await testSourceConnection(source)
+      const result = await sourceControl.testSourceConnection(source)
       outcome = result.ok ? 'ok' : result.unsupported === true ? 'unsupported' : 'failed'
     } catch {
       outcome = 'failed'

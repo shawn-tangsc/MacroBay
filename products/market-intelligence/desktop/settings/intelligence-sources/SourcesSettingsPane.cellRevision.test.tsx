@@ -1,13 +1,14 @@
 // @vitest-environment happy-dom
 import { act, createElement } from 'react'
+import { renderWithSourcesUi } from './sourcesUiTestSupport'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 
-import { notifySettingsRevision } from '../../shared/events/settingsRevision'
+import { notifySettingsRevision } from '@capabilities/data-sources/ui'
 import { productText } from '../../shared/i18n/productText'
-import { SourcesSettingsPane } from './SourcesSettingsPane'
+import { SourcesSettingsPane } from '@capabilities/data-sources/ui'
 
 /**
  * 设置页「采集与数据」那张格开关表要和看板那条**互为镜像**（用户 2026-11-12）：
@@ -38,7 +39,7 @@ async function render(options: Readonly<{ origin?: string; gate?: Promise<void> 
   document.body.append(host)
   root = createRoot(host)
   await act(async () => {
-    root!.render(createElement(ShellLanguageProvider, {
+    renderWithSourcesUi(root!, createElement(ShellLanguageProvider, {
       language: 'zh-CN',
       children: createElement(SourcesSettingsPane, {
         cellEnabledIo: {

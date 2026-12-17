@@ -556,9 +556,9 @@ describe('config settings drawer (static layout)', () => {
  * IPC、视图、产品 service 一律算违规。**文案不是数据**这条也在这里体现。
  */
 function dataLayerOffenders(files: ReadonlyArray<{ name: string; source: string }>): string[] {
-  // `../settingsInfo` 是**渲染件**（ⓘ 的唯一实现，只依赖平台 Popover/IconButton），不是数据层：
+  // `@platform/ui/components/settings-info` 是**渲染件**（ⓘ 的唯一实现，只依赖平台 Popover/IconButton），不是数据层：
   // 按精确路径放行，不放开 `../` 前缀——那会把真正的数据层入口一起放进来。
-  const allowedPrefixes = ['react', 'react-dom', 'lucide-react', 'antd', '@platform/ui/', './', '../../shared/i18n/', '../settingsInfo']
+  const allowedPrefixes = ['react', 'react-dom', 'lucide-react', 'antd', '@platform/ui/', './', '../../shared/i18n/']
   return files.flatMap((file) => file.source.split('\n').flatMap((line, index) => {
     if (!/^import .* from '/u.test(line)) return []
     const specifier = /from '([^']+)'/u.exec(line)?.[1] ?? ''

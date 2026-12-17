@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
 import { act, createElement, useState } from 'react'
+import { renderWithSourcesUi } from './sourcesUiTestSupport'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { productText } from '../../shared/i18n/productText'
-import { ProviderDetail, type ProviderDetailLabels } from './ProviderDetail'
+import { ProviderDetail, type ProviderDetailLabels } from '@capabilities/data-sources/ui'
 import type { ProviderView, SourceView } from '@capabilities/data-sources'
 
 /**
@@ -70,7 +71,7 @@ describe('one enable value, one write', () => {
     const container = document.createElement('div')
     document.body.append(container)
     root = createRoot(container)
-    await act(async () => { root?.render(createElement(ProviderDetail, {
+    await act(async () => { renderWithSourcesUi(root, createElement(ProviderDetail, {
       labels: labels(),
       onToggleSource: write,
       provider: provider(true),
@@ -111,7 +112,7 @@ describe('one enable value, one write', () => {
     const container = document.createElement('div')
     document.body.append(container)
     root = createRoot(container)
-    await act(async () => { root?.render(createElement(Host)); await Promise.resolve() })
+    await act(async () => { renderWithSourcesUi(root, createElement(Host)); await Promise.resolve() })
     await flush()
 
     await act(async () => { container.querySelector<HTMLButtonElement>(`[data-pane="a"] ${HEADER_SWITCH}`)?.click() })
@@ -139,7 +140,7 @@ describe('one enable value, one write', () => {
     const container = document.createElement('div')
     document.body.append(container)
     root = createRoot(container)
-    await act(async () => { root?.render(createElement(Host)); await Promise.resolve() })
+    await act(async () => { renderWithSourcesUi(root, createElement(Host)); await Promise.resolve() })
     await flush()
 
     await act(async () => { container.querySelector<HTMLButtonElement>(`[data-pane="a"] ${HEADER_SWITCH}`)?.click() })

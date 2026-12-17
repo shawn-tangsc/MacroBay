@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { act, createElement } from 'react'
+import { renderWithSourcesUi } from './sourcesUiTestSupport'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -8,7 +9,7 @@ import { join } from 'node:path'
 
 import { productText } from '../../shared/i18n/productText'
 import { resolveProductTextKey } from '../../shared/i18n/productTextKey'
-import { CoreIndicatorsSourcesView } from './CoreIndicatorsSourcesView'
+import { CoreIndicatorsSourcesView } from '@capabilities/data-sources/ui'
 
 import { MACRO_INDICATOR_CARD_KEYS, MACRO_INDICATOR_GROUPS }
   from '../../../service/intelligence/macro-calendar/macroIndicatorCardGroups'
@@ -33,7 +34,7 @@ async function render(overrides: Partial<Parameters<typeof CoreIndicatorsSources
   const host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
-  await act(async () => root!.render(createElement(CoreIndicatorsSourcesView, {
+  await act(async () => renderWithSourcesUi(root!, createElement(CoreIndicatorsSourcesView, {
     resolveText,
     sourceNameOf: (providerId: string) => names[providerId],
     sourceEnabled: () => true,
@@ -252,12 +253,12 @@ describe('三组十二项：文案齐全、不另设计布局', () => {
       expect(Object.keys(names), language).toHaveLength(MACRO_INDICATOR_CARD_KEYS.length)
     }
     /* 反向：设置页自己不再按码建表——源码里出现码字面量就是又一份清单。 */
-    const view = readFileSync(join(__dirname, 'CoreIndicatorsSourcesView.tsx'), 'utf8')
+    const view = readFileSync(join(process.cwd(), 'capabilities/data-sources/ui/CoreIndicatorsSourcesView.tsx'), 'utf8')
     for (const key of MACRO_INDICATOR_CARD_KEYS) expect(view, key).not.toContain(`'${key}'`)
   })
 
   it('reads the legs from the catalog and never derives them itself', () => {
-    const view = readFileSync(join(__dirname, 'CoreIndicatorsSourcesView.tsx'), 'utf8')
+    const view = readFileSync(join(process.cwd(), 'capabilities/data-sources/ui/CoreIndicatorsSourcesView.tsx'), 'utf8')
     expect(view).toContain('metricCatalog()')
     expect(view).not.toContain('valueSourcesForMetric(')
   })
@@ -283,7 +284,7 @@ describe('三组十二项：文案齐全、不另设计布局', () => {
   })
 
   it('takes the module width from the structure, not from a data attribute', () => {
-    const css = readFileSync(join(__dirname, 'intelligence-sources.css'), 'utf8')
+    const css = readFileSync(join(process.cwd(), 'capabilities/data-sources/ui/intelligence-sources.css'), 'utf8')
     expect(css).toContain('.business-module-grid > .business-card {')
     /* 属性选择器不许再承担宽度：它今天还兼着「跳到某个模块」的定位，但**宽度**只能来自结构。 */
     expect(css).not.toContain('.business-card[data-business-card] {')
@@ -292,13 +293,13 @@ describe('三组十二项：文案齐全、不另设计布局', () => {
   it('cannot make the frequency readout collapse into a column of single characters', () => {
     /* 一字一行不是「不好看」，是坏状态：容器窄到 11px 时 `overflow-wrap: anywhere` 会逐字折。
        结构上禁掉它——父级可换行、读数有 6ch 下限，于是放不下时整条读数落到第二行。 */
-    const layout = readFileSync(join(__dirname, 'intelligence-sources.css'), 'utf8')
+    const layout = readFileSync(join(process.cwd(), 'capabilities/data-sources/ui/intelligence-sources.css'), 'utf8')
     const preset = layout.slice(layout.indexOf('.business-card__preset {'))
     const presetRule = preset.slice(0, preset.indexOf('}'))
     expect(presetRule).toContain('flex-wrap: wrap')
     expect(presetRule).toContain('row-gap: 4px')
 
-    const readout = readFileSync(join(__dirname, 'frequencyReadout.css'), 'utf8')
+    const readout = readFileSync(join(process.cwd(), 'capabilities/data-sources/ui/frequencyReadout.css'), 'utf8')
     const scoped = readout.slice(readout.indexOf('.business-card__preset > .business-card__preset-readout {'))
     const scopedRule = scoped.slice(0, scoped.indexOf('}'))
     expect(scopedRule).toContain('min-width: 6ch')
@@ -307,7 +308,7 @@ describe('三组十二项：文案齐全、不另设计布局', () => {
 
   it('carries no layout rule the dashboard does not have', () => {
     /* 只剩视图一个文件可查：这一屏自己的 css 已经删了（上一组用例断言它不存在）。 */
-    const view = readFileSync(join(__dirname, 'CoreIndicatorsSourcesView.tsx'), 'utf8')
+    const view = readFileSync(join(process.cwd(), 'capabilities/data-sources/ui/CoreIndicatorsSourcesView.tsx'), 'utf8')
     for (const source of [view]) {
       expect(source).not.toContain('auto-fit')
       expect(source).not.toContain('minmax(')

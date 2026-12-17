@@ -164,4 +164,4 @@ export { catalogMarkerClass, HEALTH_STATE_LABEL_KEYS, healthStateBadge, sourceHe
 export { staleReasonLines, type StaleReasonSource } from './application/configView/staleReasonLines'
 export { frequencyReadoutView, readSourceCadence, type FrequencyNext, type FrequencyReadoutInput, type FrequencyReadoutView, type SourceCadenceReadout } from './application/configView/sourceCadence'
 export type { CollectionPolicyLabels, CollectionPolicyNotConfigurable } from './application/configView/collectionPolicyLabels'
-export type { SourcesUiRuntime, SourcesUiResolveText, SourcesUiLabels } from './contracts/sourcesUiPorts'
+export type * from './contracts/sourcesUiPorts'

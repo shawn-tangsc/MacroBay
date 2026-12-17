@@ -10,7 +10,7 @@ vi.mock('../../shared/ipc/intelligenceSourcesClient', () => ({
 }))
 
 import { useCryptoActivation } from './useCryptoActivation'
-import { notifySettingsRevision } from '../../shared/events/settingsRevision'
+import { notifySettingsRevision } from '@capabilities/data-sources/ui'
 
 let root: Root | undefined
 

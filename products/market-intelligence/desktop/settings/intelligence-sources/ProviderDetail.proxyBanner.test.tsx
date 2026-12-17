@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
 import { act, createElement } from 'react'
+import { renderWithSourcesUi } from './sourcesUiTestSupport'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { productText } from '../../shared/i18n/productText'
-import { ProviderDetail } from './ProviderDetail'
-import type { ProviderDetailLabels } from './ProviderDetail'
+import { ProviderDetail } from '@capabilities/data-sources/ui'
+import type { ProviderDetailLabels } from '@capabilities/data-sources/ui'
 import type { ProviderView } from '@capabilities/data-sources'
 
 const settingsText = productText['zh-CN'].settings.intelligenceSources
@@ -97,7 +98,7 @@ async function render(provider: ProviderView): Promise<void> {
   document.body.append(container)
   root = createRoot(container)
   await act(async () => {
-    root?.render(createElement(ProviderDetail, { labels: labels(), provider }))
+    renderWithSourcesUi(root, createElement(ProviderDetail, { labels: labels(), provider }))
     await Promise.resolve()
   })
 }

@@ -3,20 +3,26 @@ import type {
   IntelligenceSourceAdapterType,
   IntelligenceSourceDefinition
 } from '@capabilities/data-sources'
-import type { IntelligenceSourcesText } from '../../shared/i18n/productText'
-
 type StringLabelMap = Partial<Record<string, string>>
+
+export type IntelligenceSourcesDisplayLabels = Readonly<{
+  sources: object
+  adapters: object
+  executionModes: object
+  readiness: Readonly<{ statuses: object }>
+  layers: object
+}>
 
 export function intelligenceSourceDisplayName(
   definition: IntelligenceSourceDefinition,
-  labels: Pick<IntelligenceSourcesText, 'sources'>
+  labels: Pick<IntelligenceSourcesDisplayLabels, 'sources'>
 ): string {
   return intelligenceSourceLabelById(definition.sourceId, labels, definition.displayName)
 }
 
 export function intelligenceSourceLabelById(
   sourceId: string,
-  labels: Pick<IntelligenceSourcesText, 'sources'>,
+  labels: Pick<IntelligenceSourcesDisplayLabels, 'sources'>,
   fallback?: string
 ): string {
   return readLabel(labels.sources as StringLabelMap, sourceId) ?? fallback ?? sourceId
@@ -24,28 +30,28 @@ export function intelligenceSourceLabelById(
 
 export function intelligenceAdapterLabel(
   adapterType: IntelligenceSourceAdapterType,
-  labels: Pick<IntelligenceSourcesText, 'adapters'>
+  labels: Pick<IntelligenceSourcesDisplayLabels, 'adapters'>
 ): string {
   return readLabel(labels.adapters as StringLabelMap, adapterType) ?? adapterType
 }
 
 export function intelligenceExecutionModeLabel(
   executionMode: IntelligenceExecutionMode,
-  labels: Pick<IntelligenceSourcesText, 'executionModes'>
+  labels: Pick<IntelligenceSourcesDisplayLabels, 'executionModes'>
 ): string {
   return readLabel(labels.executionModes as StringLabelMap, executionMode) ?? executionMode
 }
 
 export function intelligenceReadinessLabel(
   readiness: NonNullable<IntelligenceSourceDefinition['readiness']>,
-  labels: IntelligenceSourcesText['readiness']
+  labels: IntelligenceSourcesDisplayLabels['readiness']
 ): string {
   return readLabel(labels.statuses as StringLabelMap, readiness) ?? readiness
 }
 
 export function intelligenceLayerLabel(
   layer: IntelligenceSourceDefinition['intelligenceLayer'],
-  labels: IntelligenceSourcesText['layers']
+  labels: IntelligenceSourcesDisplayLabels['layers']
 ): string {
   if (!layer) return '—'
   return readLabel(labels as StringLabelMap, layer) ?? layer

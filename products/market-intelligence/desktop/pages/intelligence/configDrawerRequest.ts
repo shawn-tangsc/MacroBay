@@ -1,5 +1,5 @@
 import { DRAWER_MENUS, type ConfigDrawerMenu } from '../../settings/config-drawer/drawerPreviewRows'
-import type { BusinessFocus } from '../../settings/intelligence-sources/BusinessSettingsView'
+import type { BusinessFocus } from '@capabilities/data-sources/ui'
 
 /**
  * 「打开配置抽屉」的**唯一入参形状**：菜单 + 屏内定位。

@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
 import { act, createElement } from 'react'
+import { renderWithSourcesUi } from './sourcesUiTestSupport'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { notifySettingsRevision } from '../../shared/events/settingsRevision'
-import { useSourceCadence } from './useSourceCadence'
+import { notifySettingsRevision } from '@capabilities/data-sources/ui'
+import { useSourceCadence } from '@capabilities/data-sources/ui'
 
 /**
  * 频率读数的取数纪律（用户 2026-11-13）：**一次全量读**、随 `sources` 域信号重读、
@@ -23,13 +24,13 @@ type Probe = { reads: () => number; available: () => boolean; sources: () => str
 async function mountProbe(): Promise<Probe> {
   const probe: Probe = { reads: () => 0, available: () => false, sources: () => [] }
   function Host(): null {
-    const state = useSourceCadence()
+    const state = useSourceCadence('market-intelligence.collect:')
     probe.available = () => state.available
     probe.sources = () => Object.keys(state.bySource)
     return null
   }
   root = createRoot(document.createElement('div'))
-  await act(async () => { root!.render(createElement(Host)); await Promise.resolve() })
+  await act(async () => { renderWithSourcesUi(root!, createElement(Host)); await Promise.resolve() })
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
   return probe
 }

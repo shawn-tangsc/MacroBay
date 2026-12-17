@@ -1,12 +1,13 @@
 // @vitest-environment happy-dom
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest'
 
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 
 import { INTELLIGENCE_IPC_METHODS } from '../../../contracts/intelligenceIpcMethods'
 import type { SettingsView } from '@capabilities/data-sources'
+import { intelligenceSourcesClient } from '../../shared/ipc/intelligenceSourcesClient'
 import { DashboardSourcesPanel } from './DashboardSourcesPanel'
 
 /**
@@ -18,17 +19,6 @@ import { DashboardSourcesPanel } from './DashboardSourcesPanel'
  * `setCellEnabled`（写格）与 `setCellSelection`（写选源）。设置页那一处由同一条注入模式覆盖
  * （同一个客户端方法、同一个 pane 组件），另有一条文本守卫钉住它也在。
  */
-vi.mock('../../settings/intelligence-sources/useIntelligenceSourcesSettings', () => ({
-  useIntelligenceSourcesSettings: () => ({
-    settingsView: VIEW,
-    definitions: [],
-    profiles: [],
-    updateSourceProfile: () => undefined,
-    toggleSourceEnabled: async () => true,
-    runSourceNow: async () => undefined,
-    setDraftDirty: () => undefined
-  })
-}))
 vi.mock('../../settings/intelligence-sources/useIntelligenceTranslationSettings', () => ({
   useIntelligenceTranslationSettings: () => ({
     settings: {}, loading: '', moduleStatus: '', modelProviders: [], saving: '', savedThisSession: '', queuing: '',
@@ -57,6 +47,12 @@ afterEach(async () => {
   root = undefined
   document.body.replaceChildren()
   Reflect.deleteProperty(window, 'platform')
+})
+
+beforeEach(() => {
+  vi.spyOn(intelligenceSourcesClient, 'getSettingsView').mockImplementation(async () => VIEW)
+  vi.spyOn(intelligenceSourcesClient, 'getPageState').mockImplementation(async () => ({ definitions: [], sourceHealthById: {} }) as never)
+  vi.spyOn(intelligenceSourcesClient, 'listProfiles').mockImplementation(async () => [])
 })
 
 describe('抽屉宿主的格级开关能写选源', () => {

@@ -1,12 +1,14 @@
 // @vitest-environment happy-dom
 import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { renderWithSourcesUi } from './sourcesUiTestSupport'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { productText } from '../../shared/i18n/productText'
 import { settingRegistry } from '../../shared/settings/registry'
-import { ProviderDetail, type ProviderDetailLabels } from './ProviderDetail'
+import { ProviderDetail, type ProviderDetailLabels } from '@capabilities/data-sources/ui'
 import { SOURCE_ROW_TEMPLATES, visibleSourceRows } from './sourceSettingRows'
 import type { ProviderView, SourceView } from '@capabilities/data-sources'
 
@@ -99,7 +101,7 @@ async function mount(
   document.body.append(container)
   root = createRoot(container)
   await act(async () => {
-    root?.render(<ProviderDetail
+    renderWithSourcesUi(root, <ProviderDetail
       labels={labels()}
       onToggleSource={enabledWrite}
       policy={policy()}
@@ -166,7 +168,7 @@ describe('the source screen renders menu 1 from the declarations (C2)', () => {
 
   it('keeps every key literal out of the screen files (no hand-written per-key ifs)', () => {
     for (const file of ['ProviderDetail.tsx', 'SourceRows.tsx']) {
-      const source = readFileSync(new URL(file, import.meta.url), 'utf8')
+      const source = readFileSync(join(process.cwd(), 'capabilities/data-sources/ui', file), 'utf8')
       expect(source).not.toContain('setting:sources.')
     }
   })

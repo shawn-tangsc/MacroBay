@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { intelligenceSourcesClient } from '../../shared/ipc/intelligenceSourcesClient'
-import { subscribeSettingsRevision } from '../../shared/events/settingsRevision'
+import { subscribeSettingsRevision } from '@capabilities/data-sources/ui'
 import { countAgentGroups, type AgentView } from '@capabilities/data-sources'
 import { isAgentViewShaped, projectActivation, type ActivationState } from './agentActivationPolicy'
 

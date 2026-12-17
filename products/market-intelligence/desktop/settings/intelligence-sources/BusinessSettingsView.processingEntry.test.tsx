@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { readFileSync } from 'node:fs'
+import { renderWithSourcesUi } from './sourcesUiTestSupport'
 import { join } from 'node:path'
 
 import { act, createElement } from 'react'
@@ -9,8 +10,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 
 import { productText } from '../../shared/i18n/productText'
-import { BusinessSettingsContent } from './BusinessSettingsView'
-import type { BusinessKey } from './BusinessSettingsView'
+import { BusinessSettingsContent } from '@capabilities/data-sources/ui'
+import type { BusinessKey } from '@capabilities/data-sources/ui'
 import { modulesForBusiness } from './dashboardSourceModules'
 
 /**
@@ -42,7 +43,7 @@ async function render(business: BusinessKey, onOpenProcessingSettings?: () => vo
   document.body.append(host)
   root = createRoot(host)
   await act(async () => {
-    root!.render(createElement(ShellLanguageProvider, {
+    renderWithSourcesUi(root!, createElement(ShellLanguageProvider, {
       language: 'zh-CN',
       children: createElement(BusinessSettingsContent, {
         business,
@@ -130,7 +131,7 @@ describe('舆情卡内部那行「内容处理」入口', () => {
     const read = (path: string): string => readFileSync(join(root, path), 'utf8')
     expect(read('products/market-intelligence/desktop/pages/intelligence/processingEntryRow.css')).toContain('.business-card__processing-entry')
     expect(read('products/market-intelligence/desktop/settings/config-drawer/configDrawer.css')).not.toContain('business-card__processing-entry')
-    expect(read('products/market-intelligence/desktop/settings/intelligence-sources/intelligence-sources.css')).not.toContain('business-card__processing-entry')
+    expect(read('capabilities/data-sources/ui/intelligence-sources.css')).not.toContain('business-card__processing-entry')
   })
 
   it('page-level wiring still uses the object-shaped menu request', () => {

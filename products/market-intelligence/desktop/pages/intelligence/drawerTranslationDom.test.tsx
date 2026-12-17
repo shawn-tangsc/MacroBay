@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { intelligenceSourcesClient } from '../../shared/ipc/intelligenceSourcesClient'
 import { DashboardSourcesPanel } from './DashboardSourcesPanel'
 import { ProcessingSettingsPanel } from './ProcessingSettingsPanel'
 
@@ -15,75 +16,6 @@ import { ProcessingSettingsPanel } from './ProcessingSettingsPanel'
  * 一正一反放同一个文件、共用一套 mock：两份 mock 各写一遍，迟早不同步，红起来分不清是代码变了还是
  * mock 变了。断言用**稳定类名**，不用中文文案——改一句文案不该让这条红。
  */
-vi.mock('../../settings/intelligence-sources/useIntelligenceTranslationSettings', () => ({
-  useIntelligenceTranslationSettings: () => ({
-    settings: { autoTranslateEnabled: true, targetLocales: ['en-US'], modelProviderId: 'provider-a', modelId: 'model-a', defaultModelId: 'model-a', fields: { title: true, summary: true, evidence: true } },
-    loading: false,
-    moduleStatus: 'ready',
-    modelProviders: [],
-    saving: false,
-    savedThisSession: false,
-    queuing: false,
-    notice: undefined,
-    errorMessage: undefined,
-    updateSettings: async () => undefined,
-    queueMissing: async () => undefined
-  })
-}))
-
-vi.mock('../../settings/intelligence-sources/useIntelligenceSourcesSettings', () => ({
-  useIntelligenceSourcesSettings: () => ({
-    settingsView: {
-      groups: [{
-        category: 'crypto',
-        providers: [{
-          providerId: 'coindesk',
-          displayName: 'CoinDesk',
-          category: 'crypto',
-          credential: 'none',
-          healthMarker: 'none',
-          sources: [{
-            sourceId: 'coindesk-rss',
-            providerId: 'coindesk',
-            displayName: 'CoinDesk RSS',
-            agents: ['crypto'],
-            panels: [],
-            visibility: 'visible',
-            collection: 'adapter',
-            kind: 'feed',
-            capabilities: { runNow: 'adapter', testConnection: false },
-            readiness: 'live',
-            enabled: true,
-            healthState: 'healthy',
-            healthMarker: 'none'
-          }]
-        }]
-      }],
-      counts: { total: 1, enabled: 1, pending: 0, failed: 0 }
-    },
-    loading: false,
-    errorCode: undefined,
-    reload: () => undefined,
-    profiles: [{
-      profileId: 'p1',
-      sourceId: 'coindesk-rss',
-      enabled: true,
-      collectionPreset: 'balanced',
-      scopePolicy: 'all',
-      rawArchiveEnabled: false,
-      retentionMode: 'balanced',
-      autoReplayAfterParserUpgrade: false,
-      updatedAt: '2026-11-01T00:00:00.000Z'
-    }],
-    definitions: [{ sourceId: 'coindesk-rss', supportsSentiment: false, supportsRunNow: true }],
-    updateSourceProfile: () => undefined,
-    runSourceNow: async () => undefined,
-    toggleSourceEnabled: async () => undefined,
-    setDraftDirty: () => undefined,
-    reloadSettings: () => undefined
-  })
-}))
-
 /**
  * mock 必须与真实调用面一致，否则测的是失败路径。
  *
@@ -104,6 +36,18 @@ vi.mock('../../shared/ipc/newsSentimentClient', () => {
       saveSettings: async () => view
     }
   }
+})
+
+beforeEach(() => {
+  vi.spyOn(intelligenceSourcesClient, 'getSettingsView').mockResolvedValue({
+    groups: [],
+    counts: { total: 0, enabled: 0, pending: 0, failed: 0 }
+  } as never)
+  vi.spyOn(intelligenceSourcesClient, 'getPageState').mockResolvedValue({
+    definitions: [],
+    sourceHealthById: {}
+  } as never)
+  vi.spyOn(intelligenceSourcesClient, 'listProfiles').mockResolvedValue([])
 })
 
 let root: Root | null = null

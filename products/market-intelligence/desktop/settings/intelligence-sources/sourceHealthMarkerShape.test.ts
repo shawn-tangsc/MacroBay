@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest'
  *
  * 三档共用一套外形，只换填充/描边：`is-muted` 是空心环（描边、不填充），`is-warn`/`is-bad` 实心。
  */
-const CSS = readFileSync('products/market-intelligence/desktop/settings/intelligence-sources/intelligence-sources.css', 'utf8')
+const CSS = readFileSync('capabilities/data-sources/ui/intelligence-sources.css', 'utf8')
 
 function rule(selector: string): string {
   const start = CSS.indexOf(`${selector} {`)

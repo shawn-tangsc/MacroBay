@@ -1,9 +1,11 @@
 // @vitest-environment happy-dom
 import { act, createElement } from 'react'
+import { renderWithSourcesUi } from './sourcesUiTestSupport'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { useIntelligenceSourcesSettings } from './useIntelligenceSourcesSettings'
+import { useIntelligenceSourcesSettings } from '@capabilities/data-sources/ui'
+import { buildSourcesUiRuntime } from './sourcesUiRuntime'
 
 /**
  * 写失败要看得见（读者 2026-11-13 真机：「选完弹回、什么都没发生」）。
@@ -14,6 +16,8 @@ import { useIntelligenceSourcesSettings } from './useIntelligenceSourcesSettings
  *    值才真的落上；
  * 3. 没有失败动作时点重试什么都不做（不许变成「假装成功」或「多发一次写」）。
  */
+const RUNTIME = buildSourcesUiRuntime(() => '')
+
 const LABELS = {
   loadFailed: '加载失败', saveFailed: '保存失败', saved: '已保存', disabledSaved: '已停用',
   enabledManualHint: '手动', enabledAutoCollectQueued: '已排队', runFailed: '运行失败',
@@ -52,7 +56,7 @@ type Probe = {
 async function mountProbe(): Promise<Probe> {
   const probe: Probe = { saveFailure: () => null, presetOf: () => undefined, save: () => {}, retry: () => {} }
   function Host(): null {
-    const hook = useIntelligenceSourcesSettings(LABELS)
+    const hook = useIntelligenceSourcesSettings(RUNTIME, LABELS)
     probe.saveFailure = () => hook.saveFailure
     probe.presetOf = () => hook.profiles.find((profile) => profile.sourceId === 'coindesk-rss')?.collectionPreset
     probe.save = (preset) => hook.updateSourceProfile('coindesk-rss', { collectionPreset: preset as never })
@@ -60,7 +64,7 @@ async function mountProbe(): Promise<Probe> {
     return null
   }
   root = createRoot(document.createElement('div'))
-  await act(async () => { root!.render(createElement(Host)); await Promise.resolve() })
+  await act(async () => { renderWithSourcesUi(root!, createElement(Host)); await Promise.resolve() })
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
   return probe
 }

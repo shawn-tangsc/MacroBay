@@ -5,7 +5,7 @@ import { Checkbox, InputNumber, Select, Switch } from 'antd'
 import { Segmented } from '@platform/ui/components/segmented'
 import { SettingsRow } from '@platform/ui/components/settings-row'
 
-import { SettingsInfo } from '../../settings/settingsInfo'
+import { SettingsInfo } from '@platform/ui/components/settings-info'
 import {
   SETTING_OPTION_SETS,
   readViewField,

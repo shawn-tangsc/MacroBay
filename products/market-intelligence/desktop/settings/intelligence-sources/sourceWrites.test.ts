@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { SETTINGS_REVISION_EVENT, type SettingsRevisionDetail } from '../../shared/events/settingsRevision'
-import { createSettingsOrigin, writeSourceEnabled } from './sourceWrites'
+import { SETTINGS_REVISION_EVENT, type SettingsRevisionDetail } from '@capabilities/data-sources/ui'
+import { createSettingsOrigin, writeSourceEnabled } from '@capabilities/data-sources/ui'
+import { buildSourcesUiRuntime } from './sourcesUiRuntime'
 
 /**
  * 两个宿主共用的一条写路径（设置页 + 看板抽屉）。
@@ -30,7 +31,7 @@ describe('the one write path both surfaces share', () => {
     const onRevision = (event: Event): void => { revisions.push((event as CustomEvent<SettingsRevisionDetail>).detail) }
     window.addEventListener(SETTINGS_REVISION_EVENT, onRevision)
 
-    await writeSourceEnabled({ sourceId: 's1', kind: 'feed' }, false, 'drawer-abc')
+    await writeSourceEnabled(buildSourcesUiRuntime(() => ''), { sourceId: 's1', kind: 'feed' }, false, 'drawer-abc')
 
     expect(invoke).toHaveBeenCalledWith('market-intelligence', 'intelligenceSources.setEnabled', { sourceId: 's1', enabled: false })
     expect(invoke.mock.calls.some(([, method]) => method === 'intelligenceSources.setCalendarEnabled')).toBe(false)
@@ -41,7 +42,7 @@ describe('the one write path both surfaces share', () => {
 
   it('routes a calendar feed to the calendar command, not the generic one', async () => {
     const invoke = installIpc()
-    await writeSourceEnabled({ sourceId: 'macro-calendar-fed', kind: 'official-calendar' }, true, 'page-1')
+    await writeSourceEnabled(buildSourcesUiRuntime(() => ''), { sourceId: 'macro-calendar-fed', kind: 'official-calendar' }, true, 'page-1')
 
     expect(invoke).toHaveBeenCalledWith('market-intelligence', 'intelligenceSources.setCalendarEnabled', { sourceId: 'macro-calendar-fed', enabled: true })
     expect(invoke.mock.calls.some(([, method]) => method === 'intelligenceSources.setEnabled')).toBe(false)

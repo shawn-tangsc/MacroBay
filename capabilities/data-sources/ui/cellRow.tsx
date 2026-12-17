@@ -6,11 +6,9 @@ import type React from 'react'
 import { IconButton } from '@platform/ui/components/icon-button'
 import { Popover } from '@platform/ui/components/popover'
 
-import { SettingsInfo } from '../settingsInfo'
 import { FrequencyReadout, frequencyReadoutLine, frequencyReadoutText } from './FrequencyReadout'
 import { BusinessCardFrequencyRow } from './BusinessCardFrequencyRow'
-import { SOURCE_ROW_TEMPLATES, sourceRowAttributes } from './sourceSettingRows'
-import { frequencyReadoutView, type SourceCadenceReadout } from '@capabilities/data-sources'
+import { frequencyReadoutView, type SourceCadenceReadout, type SourcesSourceRowsPort } from '@capabilities/data-sources'
 
 import type { ProviderDetailLabels } from './ProviderDetail'
 
@@ -41,6 +39,7 @@ export function cellRow(args: {
   cadence?: SourceCadenceReadout
   /** 这一批排期没读到：读数不画，ⓘ 里说明。 */
   cadenceUnavailable?: boolean
+  sourceRows: SourcesSourceRowsPort
   resolveText: (key: string) => string
   /** 显示时区（读数里「下次」的时刻按读者设置格式化）。 */
   timeZone: string
@@ -131,7 +130,7 @@ export function cellRow(args: {
         {...(args.builtinCadence === true
           ? { builtinCadence: true, dataRow: { 'data-preset-row': sourceId } }
           : {
-            dataRow: { 'data-preset-row': sourceId, ...sourceRowAttributes(SOURCE_ROW_TEMPLATES.collectionPreset, sourceId) },
+            dataRow: { 'data-preset-row': sourceId, ...args.sourceRows.attributes(args.sourceRows.templates.collectionPreset, sourceId) },
             ...(args.preset === undefined ? {} : { preset: args.preset }),
             ...(args.onPresetChange === undefined ? {} : { onPresetChange: args.onPresetChange }),
             /* 只读调用方（核心指标那一屏）不传 `onPresetChange`：那时频率行必须是**读数**，

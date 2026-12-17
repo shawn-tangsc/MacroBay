@@ -13,7 +13,7 @@ const LABEL_WIDTH = 160
  */
 const PRE_EXISTING_OFF_STEP = new Set([2])
 
-const css = readFileSync(join(__dirname, 'intelligence-sources.css'), 'utf8')
+const css = readFileSync(join(process.cwd(), 'capabilities/data-sources/ui/intelligence-sources.css'), 'utf8')
 // 用工作区相对路径读壳层样式：deep relative 从本文件数出去容易数错一层。
 const shellCss = readFileSync(
   join(process.cwd(), 'apps/desktop-shell/src/renderer/src/shell/settings/notifications/notificationSettings.css'),

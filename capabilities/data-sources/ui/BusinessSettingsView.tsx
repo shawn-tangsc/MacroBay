@@ -1,32 +1,15 @@
-import { ChevronRight, Info } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 
 import { Select, Switch } from 'antd'
 
-import { IconButton } from '@platform/ui/components/icon-button'
-import { Popover } from '@platform/ui/components/popover'
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 
-import { SettingsInfo } from '../settingsInfo'
+import type { DashboardCellShape as DashboardCell, DashboardSourceModuleShape as DashboardSourceModule, SourceCadenceReadout, SourcesUiRuntime } from '@capabilities/data-sources'
 import { BusinessCardFrequencyRow } from './BusinessCardFrequencyRow'
 import { cellRow } from './cellRow'
-import { ProcessingEntryRow } from '../../pages/intelligence/ProcessingEntryRow'
 import { FrequencyReadout, frequencyReadoutLine, frequencyReadoutText } from './FrequencyReadout'
-import { frequencyReadoutView, type SourceCadenceReadout } from '@capabilities/data-sources'
-import { SOURCE_ROW_TEMPLATES, sourceRowAttributes } from './sourceSettingRows'
-import { calendarFeedRegistry } from '../../../service/intelligence/macro-calendar/calendarFeedRegistry'
-import {
-  cellEnabledOrDefault,
-  cellIdOf,
-  modulesForBusiness,
-  OFFICIAL_CALENDAR_COVERAGE,
-  sourceCountForBusiness,
-  type DashboardCell,
-  type DashboardSourceModule
-} from './dashboardSourceModules'
-import {
-  MACRO_INDICATOR_CARD_KEYS,
-  MACRO_INDICATOR_GROUPS
-} from '../../../service/intelligence/macro-calendar/macroIndicatorCardGroups'
+import { frequencyReadoutView } from '@capabilities/data-sources'
+import { useSourcesUi } from './SourcesUiContext'
 
 /**
  * 「业务设置」这一屏：左列三项（看板 / 日历 / 舆情）+ 内容区**只有卡片 / 源名**，没有源详情。
@@ -108,13 +91,13 @@ export type ProviderGroup = Readonly<{ key: string; label: string; cells: readon
 
 export function providerGroupsOf(
   cells: readonly DashboardCell[],
+  feedOf: SourcesUiRuntime['calendar']['feedOf'],
   providerNamesBySource?: Readonly<Record<string, string>>
 ): readonly ProviderGroup[] {
-  const feeds = calendarFeedRegistry as Readonly<Record<string, { providerId?: string; providerDisplayName?: string }>>
   const order: string[] = []
   const byProvider = new Map<string, DashboardCell[]>()
   for (const cell of cells) {
-    const providerId = feeds[cell.sourceId]?.providerId ?? cell.sourceId
+    const providerId = feedOf(cell.sourceId)?.providerId ?? cell.sourceId
     const bucket = byProvider.get(providerId)
     if (bucket === undefined) {
       byProvider.set(providerId, [cell])
@@ -126,7 +109,7 @@ export function providerGroupsOf(
   return order.map((providerId) => {
     const group = byProvider.get(providerId)!
     const first = group[0]!
-    const label = providerNamesBySource?.[first.sourceId] ?? feeds[first.sourceId]?.providerDisplayName ?? ''
+    const label = providerNamesBySource?.[first.sourceId] ?? feedOf(first.sourceId)?.providerDisplayName ?? ''
     return { key: `provider:${providerId}`, label, cells: group }
   })
 }
@@ -134,13 +117,13 @@ export function providerGroupsOf(
 /** 日历按 feed 的 `owner` 分官方 / 聚合；舆情只有一张。判据来自注册表，不在组件里写源 id。 */
 export function otherBusinessGroups(
   business: BusinessKey,
-  resolveText: (key: string) => string
+  resolveText: (key: string) => string,
+  ports: Pick<SourcesUiRuntime, 'market' | 'calendar'>
 ): readonly CellGroup[] {
   if (business === 'dashboard') return []
-  const cells = modulesForBusiness(business).flatMap((module) => module.cells)
+  const cells = ports.market.modulesForBusiness(business).flatMap((module) => module.cells)
   if (business !== 'calendar') return [{ key: business, label: '', cells }]
-  const isOfficial = (sourceId: string): boolean =>
-    (calendarFeedRegistry as Readonly<Record<string, { owner?: string }>>)[sourceId]?.owner === 'official'
+  const isOfficial = (sourceId: string): boolean => ports.calendar.feedOf(sourceId)?.owner === 'official'
   const groups: CellGroup[] = [
     { key: 'official', label: resolveText('settings.intelligenceSources.calendarGroups.official'), cells: cells.filter((cell) => isOfficial(cell.sourceId)) },
     { key: 'aggregate', label: resolveText('settings.intelligenceSources.calendarGroups.aggregate'), cells: cells.filter((cell) => !isOfficial(cell.sourceId)) }
@@ -163,6 +146,7 @@ export function BusinessSettingsView(props: {
   providerNamesBySource?: Readonly<Record<string, string>>
   resolveText: (key: string) => string
 }): React.ReactElement {
+  const runtime = useSourcesUi()
   const nameOf = (sourceId: string): string | undefined =>
     props.sourceNames[sourceId] ?? props.providerNamesBySource?.[sourceId]
   const labelOf = (key: string): string => props.resolveText(`settings.intelligenceSources.businessTabs.${key}`)
@@ -172,15 +156,15 @@ export function BusinessSettingsView(props: {
     /* 核心指标那一项报**两个数**（组数 · 指标数），两个都从分组表派生，不写死 3 / 12。 */
     if (business === 'coreIndicators') {
       return props.resolveText('settings.intelligenceSources.businessSubtitle.coreIndicators')
-        .replace('{groups}', String(MACRO_INDICATOR_GROUPS.length))
-        .replace('{indicators}', String(MACRO_INDICATOR_CARD_KEYS.length))
+        .replace('{groups}', String(runtime.calendar.macroIndicatorGroups.length))
+        .replace('{indicators}', String(runtime.calendar.macroIndicatorCardKeys.length))
     }
     const template = business === 'dashboard'
       ? props.resolveText('settings.intelligenceSources.businessSubtitle.modules')
       : props.resolveText('settings.intelligenceSources.businessSubtitle.sources')
     const count = business === 'dashboard'
-      ? modulesForBusiness(business).length
-      : sourceCountForBusiness(business)
+      ? runtime.market.modulesForBusiness(business).length
+      : runtime.market.sourceCountForBusiness(business)
     return template.replace('{count}', String(count))
   }
   /* 只交出**列表本体**：页签条与外层两栏归 `SourcesSettingsPane`（切 tab 不重挂载页签）。 */
@@ -254,6 +238,7 @@ export function BusinessSettingsContent(props: {
   cadence?: Readonly<Record<string, SourceCadenceReadout>>
   cadenceAvailable?: boolean
 }): React.ReactElement {
+  const runtime = useSourcesUi()
   const nameOf = (sourceId: string): string | undefined =>
     props.sourceNames[sourceId] ?? props.providerNamesBySource?.[sourceId]
   const titleKey = `settings.intelligenceSources.businessTabs.${props.business}`
@@ -265,13 +250,13 @@ export function BusinessSettingsContent(props: {
     siblings: readonly string[],
     labelOverride?: string
   ): React.ReactElement | null => {
-    const cellId = cellIdOf(moduleId, cell)
+    const cellId = runtime.market.cellIdOf(moduleId, cell)
     const label = labelOverride ?? nameOf(cell.sourceId)
     /* 两层名字都取不到 → 这一项不渲染。宁可少一行，也不把源 id 印给读者。 */
     if (label === undefined) return null
     return cellRow({
       cellId,
-      enabled: cellEnabledOrDefault(props.isCellEnabled?.(cellId), cell.fallback === true),
+      enabled: runtime.market.cellEnabledOrDefault(props.isCellEnabled?.(cellId), cell.fallback === true),
       label,
       resolveText: props.resolveText,
       siblings,
@@ -291,6 +276,7 @@ export function BusinessSettingsContent(props: {
       ...(props.cadence?.[cell.sourceId] === undefined ? {} : { cadence: props.cadence[cell.sourceId] }),
       ...(props.cadenceAvailable === false ? { cadenceUnavailable: true } : {}),
       timeZone,
+      sourceRows: runtime.sourceRows
     })
   }
   return <div className="intelligence-detail-scroll">
@@ -299,7 +285,7 @@ export function BusinessSettingsContent(props: {
       <h3 className="intelligence-section-title">{props.resolveText(titleKey)}</h3>
       {props.business === 'dashboard'
         ? <div className="business-module-grid">
-          {modulesForBusiness('dashboard').map((module) => {
+          {runtime.market.modulesForBusiness('dashboard').map((module) => {
             /* 模块卡也自适应（用户 2026-11-11）：占几列 = 卡里各数据卡片占列之和（上限 3）。
                所以「政策路径」「恐惧与贪婪」这种只有一个源的模块并排成一行，
                内部有 3 个（或更多）源的模块独占一整行。 */
@@ -320,7 +306,7 @@ export function BusinessSettingsContent(props: {
               {cellGroupsOf(module.cells).map((group) => <div
                 className="business-cell"
                 data-business-cell-card={group.key}
-                data-cell-thin={group.cells.every((cell) => (props.isCellEnabled?.(cellIdOf(module.id, cell)) ?? cell.fallback !== true) === false) ? 'true' : 'false'}
+                data-cell-thin={group.cells.every((cell) => (props.isCellEnabled?.(runtime.market.cellIdOf(module.id, cell)) ?? cell.fallback !== true) === false) ? 'true' : 'false'}
                 /* 自适应排布（用户 2026-11-11）：一个格占「源项个数」列，最多 3 列。
                    所以 1 个源的数据卡片占 1/3、2 个源占 2/3——纳指（1 个）能和美元（2 个）并进同一行；
                    放不下时网格自己换行，不做强行合并。 */
@@ -333,7 +319,7 @@ export function BusinessSettingsContent(props: {
                   {group.cells.map((cell) => renderCell(
                     module.id,
                     cell,
-                    group.cells.filter((other) => other !== cell).map((other) => cellIdOf(module.id, other))
+                    group.cells.filter((other) => other !== cell).map((other) => runtime.market.cellIdOf(module.id, other))
                   ))}
                 </div>
               </div>)}
@@ -349,7 +335,7 @@ export function BusinessSettingsContent(props: {
               日历按 `calendarFeedRegistry` 的 `owner` 分「官方源 / 聚合源」两张卡；
               舆情只有一张卡（标题留空，卡头已经写了业务名）。 */}
           <div className="business-cell-grid">
-            {otherBusinessGroups(props.business, props.resolveText).map((group) => <div
+            {otherBusinessGroups(props.business, props.resolveText, runtime).map((group) => <div
               className="business-cell"
               data-business-cell-card={group.key}
               key={group.key}
@@ -362,11 +348,11 @@ export function BusinessSettingsContent(props: {
                   {group.cells.map((cell) => <div
                     className="business-topic"
                     /* 主题卡按自己的名字认，不用 cellId：同一主题下以后可能不止一个源。 */
-                    data-business-topic-card={OFFICIAL_CALENDAR_COVERAGE[cell.sourceId] ?? cell.sourceId}
+                    data-business-topic-card={runtime.market.officialCoverage[cell.sourceId] ?? cell.sourceId}
                     key={cell.cellKey}>
-                    <div className="business-topic__title">{OFFICIAL_CALENDAR_COVERAGE[cell.sourceId] ?? nameOf(cell.sourceId) ?? ''}</div>
+                    <div className="business-topic__title">{runtime.market.officialCoverage[cell.sourceId] ?? nameOf(cell.sourceId) ?? ''}</div>
                     <div className="business-cell__items">
-                      {renderCell(modulesForBusiness(props.business)[0]?.id ?? props.business, cell, [])}
+                      {renderCell(runtime.market.modulesForBusiness(props.business)[0]?.id ?? props.business, cell, [])}
                     </div>
                   </div>)}
                 </div>
@@ -374,7 +360,7 @@ export function BusinessSettingsContent(props: {
                   /* 聚合源再按提供方分一层（2026-11-15）：一张「0xRouter」卡里三行、一张「Narwhal」卡里三行，
                      读者才知道这三条是哪家的源。标题取投影里的提供方显示名，取不到就只画卡不画标题。 */
                   ? <div className="business-topic-grid">
-                    {providerGroupsOf(group.cells, props.providerNamesBySource).map((provider) => <div
+                    {providerGroupsOf(group.cells, runtime.calendar.feedOf, props.providerNamesBySource).map((provider) => <div
                       className="business-topic"
                       data-business-provider-card={provider.key}
                       key={provider.key}>
@@ -385,7 +371,7 @@ export function BusinessSettingsContent(props: {
                           它默认 1 列）：三条源各占一行，名字与开关都不会被挤扁。 */}
                       <div className="business-cell__items">
                         {provider.cells.map((cell) => renderCell(
-                          modulesForBusiness(props.business)[0]?.id ?? props.business,
+                          runtime.market.modulesForBusiness(props.business)[0]?.id ?? props.business,
                           cell,
                           []
                         ))}
@@ -396,7 +382,7 @@ export function BusinessSettingsContent(props: {
                     className="business-cell__items"
                     style={{ ['--cell-items' as string]: Math.min(group.cells.length, 3) }}>
                     {group.cells.map((cell) => renderCell(
-                      modulesForBusiness(props.business)[0]?.id ?? props.business,
+                      runtime.market.modulesForBusiness(props.business)[0]?.id ?? props.business,
                       cell,
                       []
                     ))}
@@ -406,7 +392,7 @@ export function BusinessSettingsContent(props: {
           {/* 舆情卡内部、四个源之后的一行收尾（用户 2026-11-11 改判：不再是网格里的小卡）：
               整行可点 → 配置抽屉「内容处理」屏。只在舆情业务、且宿主给了入口时出现。 */}
           {props.business === 'sentiment' && props.onOpenProcessingSettings !== undefined
-            ? <ProcessingEntryRow onOpen={props.onOpenProcessingSettings} />
+            ? <runtime.components.ProcessingEntryRow onOpen={props.onOpenProcessingSettings} />
             : null}
         </section>}
     </div>

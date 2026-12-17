@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 
 import { act } from 'react'
+import { renderWithSourcesUi } from '../sourcesUiTestSupport'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -8,7 +9,7 @@ import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 
 import { productText } from '../../../shared/i18n/productText'
 import { resolveProductTextKey } from '../../../shared/i18n/productTextKey'
-import { ImportBlsIcsDialog } from './ImportBlsIcsDialog'
+import { ImportBlsIcsDialog } from '@capabilities/data-sources/ui'
 
 let root: Root | undefined
 
@@ -71,7 +72,7 @@ async function render(
   const container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
-  await act(async () => root?.render(
+  await act(async () => renderWithSourcesUi(root, 
     // 标题走平台的键解析器，所以这里必须给壳层语言：组件不能再从 `text` 里拿标题句子。
     <ShellLanguageProvider language={language}>
       <ImportBlsIcsDialog

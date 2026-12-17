@@ -1,6 +1,4 @@
-import { isAcceptedCredentialSave } from '@capabilities/data-sources'
-import { intelligenceSourcesClient } from '../../shared/ipc/intelligenceSourcesClient'
-import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
+import { isAcceptedCredentialSave, type IntelligenceSourcesClientPort, type IntelligenceSourceProfile } from '@capabilities/data-sources'
 
 /**
  * 情报源设置页的纯帮手：保存入参、列表合并、通知句子、超时与轮询。
@@ -15,19 +13,19 @@ export function isSuccessfulCredentialOperation(value: unknown, sourceId: string
 }
 
 /** 采集任务刚提交时健康数据往往还没到：有界地等它给出结果，等不到就再读一次当前值。 */
-export function waitForRunHealth(sourceId: string) {
-  return pollRunHealth(sourceId)
+export function waitForRunHealth(client: Pick<IntelligenceSourcesClientPort, 'getHealth'>, sourceId: string) {
+  return pollRunHealth(client, sourceId)
 }
 
-async function pollRunHealth(sourceId: string) {
+async function pollRunHealth(client: Pick<IntelligenceSourcesClientPort, 'getHealth'>, sourceId: string) {
   for (let attempt = 0; attempt < 12; attempt += 1) {
-    const health = await intelligenceSourcesClient.getHealth(sourceId)
+    const health = await client.getHealth(sourceId)
     if (health.lastSuccessAt || health.lastFailureAt || health.lastRunSummary) {
       return health
     }
     await sleep(500)
   }
-  return intelligenceSourcesClient.getHealth(sourceId)
+  return client.getHealth(sourceId)
 }
 
 /** 改完启用状态要说哪一句：手动档不自动拉取，与自动采集的提示不是同一件事。 */
@@ -55,7 +53,7 @@ export type SourceRunOutcome = Readonly<{
 
 /** 健康读数 → 一次运行的结果。判据与 `resolveRunNotice` 同一份，避免句子与状态互相打架。 */
 export function runOutcomeOf(
-  health: Awaited<ReturnType<typeof intelligenceSourcesClient.getHealth>>,
+  health: Awaited<ReturnType<IntelligenceSourcesClientPort['getHealth']>>,
   labels: { runQueued: string; runSucceeded: string; runFailed: string }
 ): SourceRunOutcome {
   const notice = resolveRunNotice(health, labels)
@@ -68,7 +66,7 @@ export function runOutcomeOf(
 
 /** 跑一次之后要说哪一句：失败优先，成功带摘要，没有任何结果时是「已排队」。 */
 export function resolveRunNotice(
-  health: Awaited<ReturnType<typeof intelligenceSourcesClient.getHealth>>,
+  health: Awaited<ReturnType<IntelligenceSourcesClientPort['getHealth']>>,
   labels: { runQueued: string; runSucceeded: string; runFailed: string }
 ): string {
   if (health.lastFailureAt && (!health.lastSuccessAt || health.lastFailureAt >= health.lastSuccessAt)) {

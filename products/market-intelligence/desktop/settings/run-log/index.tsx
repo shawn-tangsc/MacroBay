@@ -4,7 +4,8 @@ import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 
 import { productText } from '../../shared/i18n/productText'
 import { intelligenceSourcesClient } from '../../shared/ipc/intelligenceSourcesClient'
-import { SyncRunSection } from '../intelligence-sources/SyncRunSection'
+import { useSourcesUiRuntime } from '../intelligence-sources/sourcesUiRuntime'
+import { SourcesUiProvider, SyncRunSection } from '@capabilities/data-sources/ui'
 
 import './run-log.css'
 
@@ -30,6 +31,7 @@ export default function IntelligenceRunLogSettingsSection({ focusEntityId, varia
   variant?: 'page' | 'embed'
 }> = {}): React.ReactElement {
   const language = useShellLanguage()
+  const runtime = useSourcesUiRuntime()
   const t = productText[language].settings.intelligenceSources
   const [knownSources, setKnownSources] = useState<readonly Readonly<{ sourceId: string; label: string }>[]>()
 
@@ -58,12 +60,14 @@ export default function IntelligenceRunLogSettingsSection({ focusEntityId, varia
 
   const body = (
     <div className="intelligence-run-log-workspace__body">
-        <SyncRunSection
-          analysisFailureReasons={productText[language].pages.intelligence.portal.analysisTimeline.failureReasons}
-          focusAnalysisRunId={focusEntityId}
-          knownSources={knownSources}
-          text={{ ...t.syncRun, sourceNames: t.sourceNames }}
-        />
+        <SourcesUiProvider runtime={runtime}>
+          <SyncRunSection
+            analysisFailureReasons={productText[language].pages.intelligence.portal.analysisTimeline.failureReasons}
+            focusAnalysisRunId={focusEntityId}
+            knownSources={knownSources}
+            text={{ ...t.syncRun, sourceNames: t.sourceNames }}
+          />
+        </SourcesUiProvider>
     </div>
   )
 

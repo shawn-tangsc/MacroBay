@@ -1,12 +1,13 @@
 // @vitest-environment happy-dom
 import { act, createElement } from 'react'
+import { renderWithSourcesUi } from './sourcesUiTestSupport'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { productText } from '../../shared/i18n/productText'
 import { calendarFeedRegistry } from '../../../service/intelligence/macro-calendar/calendarFeedRegistry'
 
-import { SettingsSourceTree } from './SettingsSourceTree'
+import { SettingsSourceTree } from '@capabilities/data-sources/ui'
 
 const text = productText['zh-CN'].settings.intelligenceSources
 
@@ -74,7 +75,7 @@ async function render(filter: 'all' | 'calendar' | 'dashboard'): Promise<HTMLEle
   const host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
-  await act(async () => root!.render(createElement(SettingsSourceTree, {
+  await act(async () => renderWithSourcesUi(root!, createElement(SettingsSourceTree, {
     filter,
     labels: {
       title: 'Sources',
@@ -177,7 +178,7 @@ describe('the dashboard filter groups by module', () => {
     const host = document.createElement('div')
     document.body.append(host)
     root = createRoot(host)
-    await act(async () => root!.render(createElement(SettingsSourceTree, {
+    await act(async () => renderWithSourcesUi(root!, createElement(SettingsSourceTree, {
       filter: 'dashboard',
       labels: {
         title: 'Sources',

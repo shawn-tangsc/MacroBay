@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react'
 
-import type { ManualBlsIcsImportResult, ManualBlsIcsPreview } from '../../../../contracts/macro/economicCalendarQueryContracts'
-import type { MacroEconomicCalendarClient } from '../../../shared/ipc/macroEconomicCalendarClient'
+import type { MacroEconomicCalendarUiClientPort, ManualBlsIcsImportResult, ManualBlsIcsPreview } from '@capabilities/data-sources'
 
 export const blsIcsImportPolicy = {
   acceptedExtension: '.ics',
@@ -20,7 +19,7 @@ export type BlsIcsImportDialogState =
   | { state: 'failed'; filename?: string; failureCode: ManualBlsIcsFailureCode }
 
 type UseBlsIcsImportInput = {
-  client: Pick<MacroEconomicCalendarClient, 'previewManualBlsIcs' | 'importManualBlsIcs'>
+  client: Pick<MacroEconomicCalendarUiClientPort, 'previewManualBlsIcs' | 'importManualBlsIcs'>
   onImported?: () => Promise<void>
 }
 

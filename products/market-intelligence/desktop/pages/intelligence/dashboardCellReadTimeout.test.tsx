@@ -3,7 +3,7 @@ import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { notifySettingsRevision } from '../../shared/events/settingsRevision'
+import { notifySettingsRevision } from '@capabilities/data-sources/ui'
 import {
   DASHBOARD_CELL_READ_TIMEOUT_MS,
   resetDashboardCellEnabledCacheForTests,

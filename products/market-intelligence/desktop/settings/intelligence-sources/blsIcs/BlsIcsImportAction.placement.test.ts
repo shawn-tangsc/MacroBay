@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest'
  *
  * 这两条都只能靠源码断言：界面我不许自己启动（用户 2026-11-03）。
  */
-const SETTINGS_DIR = join(process.cwd(), 'products/market-intelligence/desktop/settings/intelligence-sources')
+const SETTINGS_DIR = join(process.cwd(), 'capabilities/data-sources/ui')
 
 describe('导入 ICS 的位置：那一条源项，不是标题行、不是另一条源项', () => {
   it('keys the action by the schedule source id, not by the provider', () => {

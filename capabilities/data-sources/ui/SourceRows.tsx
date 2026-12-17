@@ -1,18 +1,10 @@
 import { StatusPill } from '@platform/ui/components/status-pill'
 
-import { calendarFeedRegistry } from '../../../service/intelligence/macro-calendar/calendarFeedRegistry'
-import { SettingsInfo } from '../settingsInfo'
-import { healthStateBadge } from '@capabilities/data-sources'
-import { staleReasonLines } from '@capabilities/data-sources'
-import { SOURCE_ROW_TEMPLATES, sourceRowAttributes, sourceRowView } from './sourceSettingRows'
-import type { ProviderDetailLabels } from './ProviderDetail'
+import { SettingsInfo } from '@platform/ui/components/settings-info'
+import { healthStateBadge, staleReasonLines, type ProviderDetailLabels } from '@capabilities/data-sources'
+import { useSourcesUi } from './SourcesUiContext'
 import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
 import type { SourceHealthState, SourceView } from '@capabilities/data-sources'
-
-/** 这条源是否由另一条 feed 的作业覆盖（Narwhal 三类的形状）。只读注册表字段。 */
-function coverageOwnerOf(sourceId: string): string | undefined {
-  return (calendarFeedRegistry as Readonly<Record<string, { coveredBy?: string }>>)[sourceId]?.coveredBy
-}
 
 /**
  * 菜单 1 的三行：**行长什么样住在这里，行的值/可见性/写入来自 `menus/sources.ts` 的声明**。
@@ -80,9 +72,10 @@ export type SourceEnabledRowProps = Readonly<{
  * 行名取声明的 `labelText(view)`，开关的值取声明的 `read.select(view)`。
  */
 export function SourceEnabledRow(props: SourceEnabledRowProps): React.ReactElement | null {
+  const runtime = useSourcesUi()
   const { labels, resolveText, source } = props
   const view = { ...source, displayName: props.name }
-  const row = sourceRowView(SOURCE_ROW_TEMPLATES.enabled, view)
+  const row = runtime.sourceRows.view(runtime.sourceRows.templates.enabled, view)
   if (!row.visible) return null
   const label = row.descriptor.labelText?.(view) || props.name
   const enabled = row.value === true
@@ -92,7 +85,7 @@ export function SourceEnabledRow(props: SourceEnabledRowProps): React.ReactEleme
     /* 被别的 feed 的作业覆盖时，这一行**没有自己的任务**：写「由同一次采集覆盖」，不写
        「未注册自动任务」——后者会让读者以为这一类型漏采了（Narwhal 一次调用返回全部 releases，
        三类是我们按 series 自己分的）。覆盖关系读注册表，不按名字或顺序猜。 */
-    ...(coverageOwnerOf(source.sourceId) !== undefined
+    ...(runtime.calendar.feedOf(source.sourceId)?.coveredBy !== undefined
       ? [resolveText('settings.intelligenceSources.coveredBySameCollection')]
       : needsJob(source) ? [source.jobRegistered ? labels.jobRegistered : labels.jobNotRegistered] : [])
   ]
@@ -105,7 +98,7 @@ export function SourceEnabledRow(props: SourceEnabledRowProps): React.ReactEleme
      所以它自己写这两层，不改通用设置行的形状。三列：内容 / 高级 / 开关。 */
   return <div
     className="source-provider-detail__row"
-    {...sourceRowAttributes(SOURCE_ROW_TEMPLATES.enabled, source.sourceId)}
+    {...runtime.sourceRows.attributes(runtime.sourceRows.templates.enabled, source.sourceId)}
   >
     <div className="source-provider-detail__main">
       <strong>{label}</strong>

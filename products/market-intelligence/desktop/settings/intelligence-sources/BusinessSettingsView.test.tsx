@@ -1,12 +1,13 @@
 // @vitest-environment happy-dom
 import { act, createElement } from 'react'
+import { renderWithSourcesUi } from './sourcesUiTestSupport'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { productText } from '../../shared/i18n/productText'
 import { resolveProductTextKey } from '../../shared/i18n/productTextKey'
 
-import { BusinessSettingsContent, BusinessSettingsView, type BusinessKey } from './BusinessSettingsView'
+import { BusinessSettingsContent, BusinessSettingsView, type BusinessKey } from '@capabilities/data-sources/ui'
 import { duplicateCardCells, duplicateCellIds, modulesForBusiness } from './dashboardSourceModules'
 
 const t = productText['zh-CN'].settings.intelligenceSources
@@ -26,7 +27,7 @@ async function renderContent(
   const host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
-  await act(async () => root!.render(createElement(BusinessSettingsContent, {
+  await act(async () => renderWithSourcesUi(root!, createElement(BusinessSettingsContent, {
     business,
     resolveText,
     sourceNames: overrides.sourceNames ?? t.sourceNames,
@@ -40,7 +41,7 @@ async function render(business: BusinessKey): Promise<{ host: HTMLElement }> {
   document.body.append(host)
   root = createRoot(host)
   const onSelectSource = vi.fn()
-  await act(async () => root!.render(createElement(BusinessSettingsView, {
+  await act(async () => renderWithSourcesUi(root!, createElement(BusinessSettingsView, {
     business,
     onBusinessChange: vi.fn(),
     resolveText,
@@ -206,7 +207,7 @@ describe('内容区页头与卡片项的行结构', () => {
     const host = document.createElement('div')
     document.body.append(host)
     root = createRoot(host)
-    await act(async () => root!.render(createElement(BusinessSettingsContent, {
+    await act(async () => renderWithSourcesUi(root!, createElement(BusinessSettingsContent, {
       business: 'dashboard',
       resolveText,
       sourceNames: t.sourceNames
@@ -221,7 +222,7 @@ describe('内容区页头与卡片项的行结构', () => {
     const host = document.createElement('div')
     document.body.append(host)
     root = createRoot(host)
-    await act(async () => root!.render(createElement(BusinessSettingsContent, {
+    await act(async () => renderWithSourcesUi(root!, createElement(BusinessSettingsContent, {
       business: 'calendar',
       resolveText,
       sourceNames: t.sourceNames
@@ -254,7 +255,7 @@ describe('采集与数据：源没开启的项', () => {
     const host = document.createElement('div')
     document.body.append(host)
     root = createRoot(host)
-    await act(async () => root!.render(createElement(BusinessSettingsContent, {
+    await act(async () => renderWithSourcesUi(root!, createElement(BusinessSettingsContent, {
       business: 'dashboard',
       isSourceEnabled: (sourceId: string) => sourceId !== 'binance-futures-positioning',
       onCellToggle: () => undefined,

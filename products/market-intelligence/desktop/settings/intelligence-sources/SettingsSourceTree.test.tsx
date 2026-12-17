@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
 import { act, createElement } from 'react'
+import { renderWithSourcesUi } from './sourcesUiTestSupport'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { SettingsSourceTree } from './SettingsSourceTree'
+import { SettingsSourceTree } from '@capabilities/data-sources/ui'
 
 let root: ReturnType<typeof createRoot> | undefined
 
@@ -46,7 +47,7 @@ describe('SettingsSourceTree', () => {
         }],
         counts: { total: 1, enabled: 1, pending: 0, failed: 0 }
       }
-      await act(async () => root!.render(createElement(SettingsSourceTree, {
+      await act(async () => renderWithSourcesUi(root!, createElement(SettingsSourceTree, {
         filter: 'all',
         labels: { title: 'Sources', categories: {} as never, providerNames: {}, unavailableCountOne: '含 {count} 个不可用的源', unavailableCountOther: '含 {count} 个不可用的源' },
         onFilterChange: vi.fn(),
@@ -85,7 +86,7 @@ describe('SettingsSourceTree', () => {
     const host = document.createElement('div')
     document.body.append(host)
     root = createRoot(host)
-    await act(async () => root!.render(createElement(SettingsSourceTree, {
+    await act(async () => renderWithSourcesUi(root!, createElement(SettingsSourceTree, {
       filter: 'all',
       labels: { title: 'Sources', categories: {} as never, providerNames: {}, unavailableCountOne: '含 {count} 个不可用的源', unavailableCountOther: '含 {count} 个不可用的源' },
       onFilterChange: vi.fn(),
@@ -115,7 +116,7 @@ describe('SettingsSourceTree', () => {
     const host = document.createElement('div')
     document.body.append(host)
     root = createRoot(host)
-    await act(async () => root!.render(createElement(SettingsSourceTree, {
+    await act(async () => renderWithSourcesUi(root!, createElement(SettingsSourceTree, {
       filter: 'all',
       labels: { title: 'Sources', categories: {} as never, providerNames: {}, unavailableCountOne: '含 {count} 个不可用的源', unavailableCountOther: '含 {count} 个不可用的源' },
       onFilterChange: vi.fn(),
@@ -138,7 +139,7 @@ describe('SettingsSourceTree', () => {
     const host = document.createElement('div')
     document.body.append(host)
     root = createRoot(host)
-    await act(async () => root!.render(createElement(SettingsSourceTree, {
+    await act(async () => renderWithSourcesUi(root!, createElement(SettingsSourceTree, {
       filter: 'calendar',
       labels: { title: 'Sources', categories: {} as never, providerNames: {}, unavailableCountOne: '含 {count} 个不可用的源', unavailableCountOther: '含 {count} 个不可用的源' },
       onFilterChange: vi.fn(),
@@ -173,7 +174,7 @@ describe('SettingsSourceTree', () => {
       const host = document.createElement('div')
       document.body.append(host)
       root = createRoot(host)
-      await act(async () => root!.render(createElement(SettingsSourceTree, {
+      await act(async () => renderWithSourcesUi(root!, createElement(SettingsSourceTree, {
         filter: 'all',
         labels: { title: 'Sources', categories: {} as never, providerNames: {}, unavailableCountOne: '含 {count} 个不可用的源', unavailableCountOther: '含 {count} 个不可用的源' },
         onFilterChange: vi.fn(),
@@ -218,7 +219,7 @@ describe('SettingsSourceTree', () => {
       const host = document.createElement('div')
       document.body.append(host)
       root = createRoot(host)
-      await act(async () => root!.render(createElement(SettingsSourceTree, {
+      await act(async () => renderWithSourcesUi(root!, createElement(SettingsSourceTree, {
         filter: 'all', labels: englishLabels, onFilterChange: vi.fn(), onSelectProvider: vi.fn(),
         selectedProviderId: undefined, view: englishView(ids)
       })))
@@ -247,7 +248,7 @@ describe('SettingsSourceTree', () => {
       const host = document.createElement('div')
       document.body.append(host)
       root = createRoot(host)
-      await act(async () => root!.render(createElement(SettingsSourceTree, {
+      await act(async () => renderWithSourcesUi(root!, createElement(SettingsSourceTree, {
         filter: filter as never,
         labels: { title: 'Sources', categories: {} as never, providerNames: {}, unavailableCountOne: '含 {count} 个不可用的源', unavailableCountOther: '含 {count} 个不可用的源' },
         onFilterChange,

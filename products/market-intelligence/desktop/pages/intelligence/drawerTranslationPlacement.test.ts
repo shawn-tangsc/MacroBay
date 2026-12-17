@@ -32,10 +32,9 @@ describe('the drawer keeps translation in one screen only', () => {
     expect(source).not.toContain('data-processing-section="translation"')
   })
 
-  it('leaves no translation preference on the settings page', () => {
-    // 设置页那一层原来把翻译的数据与队列入口透传下去（`translation=` / `onQueueMissing`）；
-    // 整块删掉之后同样不许再出现。
-    const source = read('products/market-intelligence/desktop/settings/intelligence-sources/index.tsx')
+  it('leaves no translation preference in the data-sources capability panel', () => {
+    // 设置页入口已删（e5e62b8ec）；配置屏归 `capabilities/data-sources/ui/` 后同样不许回来。
+    const source = read('capabilities/data-sources/ui/SourcesSettingsPanel.tsx')
     expect(source).not.toContain('useIntelligenceTranslationSettings')
     expect(source).not.toContain('onQueueMissing')
   })

@@ -1,9 +1,6 @@
 import { Button } from 'antd'
 import { Settings2 } from 'lucide-react'
 
-import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
-
-import { productText } from './i18n/productText'
 import { NoticeBanner } from './NoticeBanner'
 
 /**
@@ -18,7 +15,7 @@ import { NoticeBanner } from './NoticeBanner'
  *
  * Callers decide when it is honest to show at all: a rejected credential must never send anyone here.
  */
-export function NetworkProxyBanner({ tone = 'requires', configured = false, onOpenProxySettings }: {
+export function NetworkProxyBanner({ tone = 'requires', configured = false, onOpenProxySettings, resolveText }: {
   tone?: 'requires' | 'failed'
   /**
    * 读者已经配好了自定义代理。此时「去配一个代理」不再是题目：失败档改成「配好了但这次没连上」，
@@ -26,17 +23,18 @@ export function NetworkProxyBanner({ tone = 'requires', configured = false, onOp
    */
   configured?: boolean
   onOpenProxySettings: () => void
+  resolveText: (key: string) => string
 }): React.ReactElement {
-  const text = productText[useShellLanguage()].settings.intelligenceSources.proxyNotice
-  const failedTitle = configured ? text.configuredFailedTitle : text.failedTitle
-  const failedBody = configured ? text.configuredFailedBody : text.body
+  const key = (name: string): string => resolveText(`settings.intelligenceSources.proxyNotice.${name}`)
+  const failedTitle = key(configured ? 'configuredFailedTitle' : 'failedTitle')
+  const failedBody = key(configured ? 'configuredFailedBody' : 'body')
   // 动作跟着状态走：已配好却失败时再给「去设置代理」等于让他重新填一遍。
-  const actionLabel = tone === 'failed' && configured ? text.configuredFailedAction : text.action
+  const actionLabel = tone === 'failed' && configured ? key('configuredFailedAction') : key('action')
   return <div className="mi-network-proxy-banner" data-network-proxy-banner data-tone={tone} data-proxy-configured={configured ? 'yes' : 'no'}>
     <NoticeBanner
       action={<Button size="small" icon={<Settings2 size={12} />} onClick={onOpenProxySettings} data-network-proxy-settings>{actionLabel}</Button>}
-      description={tone === 'failed' ? failedBody : text.body}
-      title={tone === 'failed' ? failedTitle : text.title}
+      description={tone === 'failed' ? failedBody : key('body')}
+      title={tone === 'failed' ? failedTitle : key('title')}
     />
   </div>
 }

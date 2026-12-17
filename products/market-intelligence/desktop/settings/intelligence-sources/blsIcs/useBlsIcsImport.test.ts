@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
 
 import { act, createElement } from 'react'
+import { renderWithSourcesUi } from '../sourcesUiTestSupport'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { MacroEconomicCalendarClient } from '../../../shared/ipc/macroEconomicCalendarClient'
-import { useBlsIcsImport } from './useBlsIcsImport'
+import { useBlsIcsImport } from '@capabilities/data-sources/ui'
 
 let root: Root | undefined
 let restorePlatform: (() => void) | undefined
@@ -131,7 +132,7 @@ async function renderHook(client: Pick<MacroEconomicCalendarClient, 'previewManu
   const container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
-  await act(async () => root?.render(createElement(Harness, { client, onImported })))
+  await act(async () => renderWithSourcesUi(root, createElement(Harness, { client, onImported })))
   return {
     container,
     state: () => ({

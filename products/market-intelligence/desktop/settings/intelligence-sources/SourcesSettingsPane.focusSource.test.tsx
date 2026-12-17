@@ -1,12 +1,13 @@
 // @vitest-environment happy-dom
 import { act, createElement } from 'react'
+import { renderWithSourcesUi } from './sourcesUiTestSupport'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 
 import { productText } from '../../shared/i18n/productText'
-import { SourcesSettingsPane } from './SourcesSettingsPane'
+import { SourcesSettingsPane } from '@capabilities/data-sources/ui'
 
 /**
  * `focus.sourceId` 在**挂载处**的判据：这一屏已经选中了某个供应商，入口再指一个源进来时，
@@ -69,7 +70,7 @@ async function render(initialSourceId: string): Promise<HTMLElement> {
   document.body.append(host)
   root = createRoot(host)
   await act(async () => {
-    root!.render(createElement(ShellLanguageProvider, {
+    renderWithSourcesUi(root!, createElement(ShellLanguageProvider, {
       language: 'zh-CN',
       children: createElement(SourcesSettingsPane, {
         filter: 'all',

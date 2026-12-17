@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, describe, expect, it, vi, beforeEach } from 'vitest'
 
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 
 import { productText } from '../../shared/i18n/productText'
+import { intelligenceSourcesClient } from '../../shared/ipc/intelligenceSourcesClient'
 import { DashboardSourcesPanel } from './DashboardSourcesPanel'
 import type { SettingsView } from '@capabilities/data-sources'
 
@@ -14,17 +15,6 @@ import type { SettingsView } from '@capabilities/data-sources'
  *
  * 这一步（C9 第一步）不传任何值，所以读者看到的与今天一致；第二步才会由门户/看板指定。
  */
-vi.mock('../../settings/intelligence-sources/useIntelligenceSourcesSettings', () => ({
-  useIntelligenceSourcesSettings: () => ({
-    settingsView: VIEW,
-    definitions: [],
-    profiles: [],
-    updateSourceProfile: () => undefined,
-    toggleSourceEnabled: async () => true,
-    runSourceNow: async () => undefined,
-    setDraftDirty: () => undefined
-  })
-}))
 
 const VIEW: SettingsView = {
   groups: [{
@@ -80,6 +70,12 @@ async function renderPanel(pane: 'sources' | 'business' = 'sources'): Promise<HT
   rendered.set(pane, container)
   return container
 }
+
+beforeEach(() => {
+  vi.spyOn(intelligenceSourcesClient, 'getSettingsView').mockImplementation(async () => VIEW)
+  vi.spyOn(intelligenceSourcesClient, 'getPageState').mockImplementation(async () => ({ definitions: [], sourceHealthById: {} }) as never)
+  vi.spyOn(intelligenceSourcesClient, 'listProfiles').mockImplementation(async () => [])
+})
 
 describe('the drawer sources panel filter', () => {
   it('renders the source tree when the host asks for pane="sources"', async () => {

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import type { CrossAssetStatusId } from '../../features/industry/cross-asset/crossAssetStatusRegistry'
 import { DASHBOARD_SOURCE_MODULES, cellIdOf } from '../../settings/intelligence-sources/dashboardSourceModules'
-import { subscribeSettingsRevision } from '../../shared/events/settingsRevision'
+import { subscribeSettingsRevision } from '@capabilities/data-sources/ui'
 
 /**
  * 看板按「格级启用」读不读、画不画。

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { isSuccessfulCredentialOperation } from './useIntelligenceSourcesSettings'
+import { isSuccessfulCredentialOperation } from '@capabilities/data-sources/ui'
 
 describe('isSuccessfulCredentialOperation', () => {
   it('accepts only an exact source-bound 0xRouter unverified save result', () => {

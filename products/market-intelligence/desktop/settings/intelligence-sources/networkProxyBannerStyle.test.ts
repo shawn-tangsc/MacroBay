@@ -13,11 +13,11 @@ import { describe, expect, it } from 'vitest'
  * style every platform already renders — and the product stylesheet only owns its spacing.
  */
 const root = process.cwd()
-const component = readFileSync(resolve(root, 'products/market-intelligence/desktop/shared/NetworkProxyBanner.tsx'), 'utf8')
+const component = readFileSync(resolve(root, 'capabilities/data-sources/ui/NetworkProxyBanner.tsx'), 'utf8')
 /** 代理横幅与私有源说明共用的那一件：antd `Alert` 只在它里面出现一次。 */
-const noticeBanner = readFileSync(resolve(root, 'products/market-intelligence/desktop/shared/NoticeBanner.tsx'), 'utf8')
+const noticeBanner = readFileSync(resolve(root, 'capabilities/data-sources/ui/NoticeBanner.tsx'), 'utf8')
 const css = readFileSync(
-  resolve(root, 'products/market-intelligence/desktop/settings/intelligence-sources/intelligence-sources.css'),
+  resolve(root, 'capabilities/data-sources/ui/intelligence-sources.css'),
   'utf8'
 )
 
@@ -38,8 +38,9 @@ describe('proxy requirement bar', () => {
     expect(noticeBanner).toContain('type="warning"')
     expect(noticeBanner).toContain('showIcon')
     // 句面只来自文案表：失败档在「已配好代理」时换另一句，但仍是表里的键，不是硬编码。
-    expect(component).toContain('text.body')
-    expect(component).toContain('text.configuredFailedBody')
+    expect(component).toContain('proxyNotice')
+    expect(component).toContain("key('body')")
+    expect(component).toContain("configuredFailedBody")
     expect(component).toContain('description={')
     expect(component).toContain('data-network-proxy-settings')
   })

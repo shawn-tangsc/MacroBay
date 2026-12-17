@@ -1,10 +1,12 @@
 // @vitest-environment happy-dom
 import { act, createElement } from 'react'
+import { renderWithSourcesUi } from './sourcesUiTestSupport'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { notifySettingsRevision } from '../../shared/events/settingsRevision'
-import { useIntelligenceSourcesSettings } from './useIntelligenceSourcesSettings'
+import { notifySettingsRevision } from '@capabilities/data-sources/ui'
+import { useIntelligenceSourcesSettings } from '@capabilities/data-sources/ui'
+import { buildSourcesUiRuntime } from './sourcesUiRuntime'
 
 /**
  * C8：两处联动。
@@ -12,6 +14,8 @@ import { useIntelligenceSourcesSettings } from './useIntelligenceSourcesSettings
  * 另一处保存了「来源」域 → 本页重读；**有草稿时不覆盖**，只提示，由读者选「重新载入 / 继续编辑」。
  * 这里驱动真实的 hook（不 mock 它），只把 IPC 换成桩——判据要看的是「有没有再读一次」。
  */
+const RUNTIME = buildSourcesUiRuntime(() => '')
+
 const LABELS = {
   loadFailed: '加载失败', saveFailed: '保存失败', saved: '已保存', disabledSaved: '已停用',
   enabledManualHint: '手动', enabledAutoCollectQueued: '已排队', runFailed: '运行失败',
@@ -42,7 +46,7 @@ async function mountProbe(): Promise<Probe> {
     toggle: async () => false
   }
   function Host(): null {
-    const hook = useIntelligenceSourcesSettings(LABELS)
+    const hook = useIntelligenceSourcesSettings(RUNTIME, LABELS)
     probe.setDraft = hook.setDraftDirty
     probe.reload = hook.reloadFromOtherSide
     probe.dismiss = hook.dismissOtherSideChanged
@@ -51,7 +55,7 @@ async function mountProbe(): Promise<Probe> {
     return null
   }
   root = createRoot(document.createElement('div'))
-  await act(async () => { root!.render(createElement(Host)); await Promise.resolve() })
+  await act(async () => { renderWithSourcesUi(root!, createElement(Host)); await Promise.resolve() })
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
   return probe
 }

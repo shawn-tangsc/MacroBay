@@ -17,10 +17,9 @@ describe('抽屉屏与设置页入口同源', () => {
     expect(drawer).toContain("from '../../settings/run-log/index'")
   })
 
-  it('sources: the drawer mounts the very component the registered entry renders', () => {
+  it('sources: the drawer mounts the data-sources capability panel, not a second implementation', () => {
     const drawer = read('products/market-intelligence/desktop/pages/intelligence/DashboardSourcesPanel.tsx')
-    expect(drawer).toContain("from '../../settings/intelligence-sources/SourcesSettingsPane'")
-    const settingsEntry = read('products/market-intelligence/desktop/settings/intelligence-sources/index.tsx')
-    expect(settingsEntry).toContain("from './SourcesSettingsPane'")
+    expect(drawer).toContain("from '@capabilities/data-sources/ui'")
+    expect(drawer).toContain('SourcesSettingsPanel')
   })
 })

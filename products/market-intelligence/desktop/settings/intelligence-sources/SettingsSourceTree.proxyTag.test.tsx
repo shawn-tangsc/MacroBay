@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
 import { act, createElement } from 'react'
+import { renderWithSourcesUi } from './sourcesUiTestSupport'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { allSources } from '@capabilities/data-sources'
 import { productText } from '../../shared/i18n/productText'
-import { SettingsSourceTree } from './SettingsSourceTree'
+import { SettingsSourceTree } from '@capabilities/data-sources/ui'
 
 /**
  * 「哪些数据源要经代理」的黄色 `VPN` 标签（读者 2026-11-12）。
@@ -35,7 +36,7 @@ async function renderTree(sources: ReadonlyArray<Record<string, unknown>>): Prom
   const host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
-  await act(async () => root!.render(createElement(SettingsSourceTree, {
+  await act(async () => renderWithSourcesUi(root!, createElement(SettingsSourceTree, {
     filter: 'all',
     labels: {
       title: 'Sources', categories: { macro: '宏观' } as never, providerNames: {},
@@ -63,7 +64,7 @@ async function renderProviders(groups: ReadonlyArray<{ providerId: string; sourc
   const host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
-  await act(async () => root!.render(createElement(SettingsSourceTree, {
+  await act(async () => renderWithSourcesUi(root!, createElement(SettingsSourceTree, {
     filter: 'all',
     labels: {
       title: 'Sources', categories: { macro: '宏观' } as never, providerNames: {},

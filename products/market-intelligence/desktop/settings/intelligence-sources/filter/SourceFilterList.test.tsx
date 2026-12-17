@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
 import { act } from 'react'
+import { renderWithSourcesUi } from '../sourcesUiTestSupport'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { SourceFilterList, type SourceFilterListText, type SourceFilterItem } from './SourceFilterList'
+import { SourceFilterList, type SourceFilterListText, type SourceFilterItem } from '@capabilities/data-sources/ui'
 
 const text: SourceFilterListText = {
   filters: { all: '全部', calendar: '日历', dashboard: '看板', sentiment: '舆情', pending: '待接入', advanced: '进阶' },
@@ -24,7 +25,7 @@ function render(list = items): HTMLDivElement {
   const host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
-  act(() => { root!.render(<SourceFilterList items={list} text={text} />) })
+  act(() => { renderWithSourcesUi(root!, <SourceFilterList items={list} text={text} />) })
   return host
 }
 

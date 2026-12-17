@@ -1,13 +1,14 @@
 // @vitest-environment happy-dom
 import { readFileSync } from 'node:fs'
+import { renderWithSourcesUi } from './sourcesUiTestSupport'
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../shared/i18n/productText'
-import { SourceConfigSurface, type SourceConfigSurfaceProps } from './SourceConfigSurface'
-import { SourcesSettingsPane, type SourcesSettingsPaneProps } from './SourcesSettingsPane'
+import { SourceConfigSurface, type SourceConfigSurfaceProps } from '@capabilities/data-sources/ui'
+import { SourcesSettingsPane, type SourcesSettingsPaneProps } from '@capabilities/data-sources/ui'
 import type { ProviderView, SettingsView, SourceView } from '@capabilities/data-sources'
 
 /**
@@ -124,7 +125,7 @@ async function renderPane(props: SourcesSettingsPaneProps): Promise<HTMLElement>
   document.body.append(container)
   root = createRoot(container)
   await act(async () => {
-    root?.render(createElement(ShellTimeZoneProvider, { timeZone: 'Asia/Shanghai', children: createElement(SourcesSettingsPane, props) }))
+    renderWithSourcesUi(root, createElement(ShellTimeZoneProvider, { timeZone: 'Asia/Shanghai', children: createElement(SourcesSettingsPane, props) }))
     await Promise.resolve()
   })
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
@@ -173,9 +174,9 @@ describe('the settings page and the config drawer render the same sources pane (
 
   it('the live drawer host hands the pane the same facts and callbacks, and declares the settings surface', () => {
     // 设置页的 `./index.tsx` 已在 e5e62b8ec 作为死代码删除；这里只剩抽屉这一个活宿主。
-    const drawerBlock = surfaceBlock('../../pages/intelligence/DashboardSourcesPanel.tsx')
+    const panelBlock = surfaceBlock('../../../../../capabilities/data-sources/ui/SourcesSettingsPanel.tsx')
     const required = ['text:', 'policy:', 'supportsRunNowById', 'onRunNow:', 'onToggleSource:', 'onDraftChange:', "surface: 'settings'"]
-    for (const key of required) expect(drawerBlock).toContain(key)
+    for (const key of required) expect(panelBlock).toContain(key)
   })
 })
 
@@ -210,7 +211,7 @@ describe('the config surface adapts a host that only has the three write callbac
     document.body.append(container)
     root = createRoot(container)
     await act(async () => {
-      root?.render(createElement(ShellTimeZoneProvider, { timeZone: 'Asia/Shanghai', children: createElement(SourceConfigSurface, props) }))
+      renderWithSourcesUi(root, createElement(ShellTimeZoneProvider, { timeZone: 'Asia/Shanghai', children: createElement(SourceConfigSurface, props) }))
       await Promise.resolve()
     })
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })

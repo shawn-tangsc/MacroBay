@@ -1,12 +1,13 @@
 // @vitest-environment happy-dom
 import { act, createElement } from 'react'
+import { renderWithSourcesUi } from './sourcesUiTestSupport'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 
 import { productText } from '../../shared/i18n/productText'
-import { ProviderDetail } from './ProviderDetail'
+import { ProviderDetail } from '@capabilities/data-sources/ui'
 
 /**
  * `focus.sourceId` 的判据：入口带了一个源进来，右栏要把**那一行**带进视野并给一个可见标记。
@@ -79,7 +80,7 @@ async function render(initialSourceId?: string) {
   document.body.append(host)
   root = createRoot(host)
   await act(async () => {
-    root!.render(createElement(ShellLanguageProvider, { language: 'zh-CN', children: createElement(ProviderDetail, {
+    renderWithSourcesUi(root!, createElement(ShellLanguageProvider, { language: 'zh-CN', children: createElement(ProviderDetail, {
       labels,
       provider: { providerId: 'p', displayName: 'P', category: 'macro', credential: 'none', healthMarker: 'none', sources: SOURCES.map(source) },
       showSourceDetails: true,
@@ -132,7 +133,7 @@ describe('focus.sourceId 落到那个源的那一行', () => {
     expect(first.getAttribute('data-focused')).toBe('true')
 
     await act(async () => {
-      root!.render(createElement(ShellLanguageProvider, { language: 'zh-CN', children: createElement(ProviderDetail, {
+      renderWithSourcesUi(root!, createElement(ShellLanguageProvider, { language: 'zh-CN', children: createElement(ProviderDetail, {
         initialSourceId: 'binance-spot-market',
         labels,
         provider: { providerId: 'p', displayName: 'P', category: 'macro', credential: 'none', healthMarker: 'none', sources: SOURCES.map(source) },

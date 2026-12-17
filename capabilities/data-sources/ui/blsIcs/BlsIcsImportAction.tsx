@@ -2,7 +2,7 @@ import { Button } from 'antd'
 import { Upload } from 'lucide-react'
 import type { ReactElement } from 'react'
 
-import { macroEconomicCalendarClient } from '../../../shared/ipc/macroEconomicCalendarClient'
+import { useSourcesUi } from '../SourcesUiContext'
 import { ImportBlsIcsDialog } from './ImportBlsIcsDialog'
 import { useBlsIcsImport } from './useBlsIcsImport'
 
@@ -14,7 +14,8 @@ import { useBlsIcsImport } from './useBlsIcsImport'
  * 因为对话框挂在 `body` 上、必须自带 token。
  */
 export function BlsIcsImportAction(props: { resolveText: (key: string) => string }): ReactElement {
-  const importer = useBlsIcsImport({ client: macroEconomicCalendarClient })
+  const runtime = useSourcesUi()
+  const importer = useBlsIcsImport({ client: runtime.clients.macroEconomicCalendar })
   return <>
     <Button
       className="source-provider-detail__name-action"

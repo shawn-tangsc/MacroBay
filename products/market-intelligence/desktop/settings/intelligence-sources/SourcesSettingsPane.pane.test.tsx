@@ -1,12 +1,13 @@
 // @vitest-environment happy-dom
 import { act, createElement } from 'react'
+import { renderWithSourcesUi } from './sourcesUiTestSupport'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 
 import { productText } from '../../shared/i18n/productText'
-import { SourcesSettingsPane } from './SourcesSettingsPane'
+import { SourcesSettingsPane } from '@capabilities/data-sources/ui'
 
 /**
  * 宿主指定「要哪个视图」：抽屉把它拆成两个菜单项（`数据源` / `采集与数据`），
@@ -51,7 +52,7 @@ async function render(pane?: 'sources' | 'business'): Promise<HTMLElement> {
   document.body.append(host)
   root = createRoot(host)
   await act(async () => {
-    root!.render(createElement(ShellLanguageProvider, {
+    renderWithSourcesUi(root!, createElement(ShellLanguageProvider, {
       language: 'zh-CN',
       children: createElement(SourcesSettingsPane, {
         filter: 'all',

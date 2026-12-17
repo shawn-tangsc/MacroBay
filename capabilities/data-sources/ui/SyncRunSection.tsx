@@ -5,7 +5,7 @@ import { Button } from 'antd'
 import { LoadingState } from '@platform/ui/components/loading'
 import { STATE_VIEW_ACTION_KEYS, StateView } from '@platform/ui/components/state'
 
-import { SettingsInfo } from '../settingsInfo'
+import { SettingsInfo } from '@platform/ui/components/settings-info'
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import type {
@@ -17,7 +17,7 @@ import type {
   SyncRunWindow
 } from '@capabilities/data-sources'
 import { isAnalysisRunId, syncRunsCsv } from '@capabilities/data-sources'
-import { syncRunClient } from '../../shared/ipc/syncRunClient'
+import { useSourcesUi } from './SourcesUiContext'
 import { AnalysisCell, AnalysisRecord, analysisRecordId, formatSyncRunTime } from './SyncRunAnalysisCell'
 import { SyncRunAggregates } from './SyncRunAggregates'
 import { syncRunSourceLabel, syncRunTaskLabel, syncRunTallyText } from './syncRunRowText'
@@ -133,6 +133,7 @@ export function SyncRunSection({ analysisFailureReasons, focusAnalysisRunId, kno
    */
   analysisFailureReasons?: Readonly<Record<string, string>>
 }>): React.ReactElement {
+  const runtime = useSourcesUi()
   const timeZone = useShellTimeZone()
   // 这一页手里是**解好的**文案（`text`），而 ⓘ 与平台控件只收键——这里把那四条键映射回这一页
   // 的字。只给 ⓘ 用，不是第二套文案表。
@@ -188,14 +189,14 @@ export function SyncRunSection({ analysisFailureReasons, focusAnalysisRunId, kno
   useEffect(() => {
     if (window !== 'all') { setAggregates(undefined); return }
     let cancelled = false
-    void syncRunClient.aggregates().then((result) => { if (!cancelled) setAggregates(result) })
+    void runtime.clients.syncRun.aggregates().then((result) => { if (!cancelled) setAggregates(result) })
     return () => { cancelled = true }
   }, [window, reloadToken])
 
   useEffect(() => {
     let cancelled = false
     setState('loading')
-    void syncRunClient.list(query).then((result) => {
+    void runtime.clients.syncRun.list(query).then((result) => {
       if (cancelled) return
       if (result.state === 'available') {
         setRows(result.rows)

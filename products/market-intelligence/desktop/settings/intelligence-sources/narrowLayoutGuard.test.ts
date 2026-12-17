@@ -19,7 +19,7 @@ import { describe, expect, it } from 'vitest'
  * 这套形状已经被咬过三次（2026-11-11 两层卡片、2026-11-22 核心指标被压成 1/9、2026-11-26 pad），
  * 所以这里连「哪一档断点」一起钉住：值可以调，档位不许缺。
  */
-const CSS = 'products/market-intelligence/desktop/settings/intelligence-sources/intelligence-sources.css'
+const CSS = 'capabilities/data-sources/ui/intelligence-sources.css'
 
 type Block = { maxWidth: number; body: string }
 type Rule = { selector: string; body: string }

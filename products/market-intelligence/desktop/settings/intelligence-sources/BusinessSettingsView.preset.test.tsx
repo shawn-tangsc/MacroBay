@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { act, createElement } from 'react'
+import { renderWithSourcesUi } from './sourcesUiTestSupport'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -7,8 +8,9 @@ import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import { productText } from '../../shared/i18n/productText'
-import { BusinessSettingsContent, otherBusinessGroups, type BusinessKey } from './BusinessSettingsView'
+import { BusinessSettingsContent, otherBusinessGroups, type BusinessKey } from '@capabilities/data-sources/ui'
 import { modulesForBusiness } from './dashboardSourceModules'
+import { buildSourcesUiRuntime } from './sourcesUiRuntime'
 import type { SourceCadenceReadout } from '@capabilities/data-sources'
 
 /**
@@ -60,7 +62,7 @@ async function render(input: RenderInput = {}): Promise<{ host: HTMLElement; onP
   root = createRoot(host)
   const presets = input.presets ?? (input.preset === undefined ? undefined : { 'policy-path-market': input.preset })
   await act(async () => {
-    root!.render(createElement(ShellLanguageProvider, {
+    renderWithSourcesUi(root!, createElement(ShellLanguageProvider, {
       language: 'zh-CN',
       children: createElement(ShellTimeZoneProvider, {
         timeZone: 'UTC',
@@ -188,7 +190,7 @@ describe('每源第二行：频率', () => {
           expect(card.querySelectorAll('[data-preset-row]'), `preset rows in ${module.id}`).toHaveLength(rows.length)
         }
       } else {
-        for (const group of otherBusinessGroups(business, resolveText)) {
+        for (const group of otherBusinessGroups(business, resolveText, buildSourcesUiRuntime(resolveText))) {
           const card = host.querySelector<HTMLElement>(`[data-business-cell-card="${group.key}"]`)!
           expect(card, `card ${business}:${group.key}`).not.toBeNull()
           const rows = card.querySelectorAll('[data-business-row]')

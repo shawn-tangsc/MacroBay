@@ -1,12 +1,13 @@
 // @vitest-environment happy-dom
 import { act, createElement } from 'react'
+import { renderWithSourcesUi } from './sourcesUiTestSupport'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 
 import { productText } from '../../shared/i18n/productText'
-import { SourceEnabledRow } from './SourceRows'
+import { SourceEnabledRow } from '@capabilities/data-sources/ui'
 
 /**
  * 源行行尾是**文字状态**，不是开关（用户 2026-11-12：假控件比没有更坏）。
@@ -45,7 +46,7 @@ async function render(credentialMissing: boolean, enabled = false): Promise<HTML
   document.body.append(host)
   root = createRoot(host)
   await act(async () => {
-    root!.render(createElement(ShellLanguageProvider, {
+    renderWithSourcesUi(root!, createElement(ShellLanguageProvider, {
       language: 'zh-CN',
       children: createElement(SourceEnabledRow, {
         labels: labels(),

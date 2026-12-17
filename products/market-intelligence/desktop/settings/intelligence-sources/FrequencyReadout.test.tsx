@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { readFileSync } from 'node:fs'
+import { renderWithSourcesUi } from './sourcesUiTestSupport'
 import { join } from 'node:path'
 
 import { act, createElement } from 'react'
@@ -11,7 +12,7 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import { productText } from '../../shared/i18n/productText'
 import { resolveProductTextKey } from '../../shared/i18n/productTextKey'
-import { FrequencyReadout, frequencyReadoutLine, frequencyReadoutText } from './FrequencyReadout'
+import { FrequencyReadout, frequencyReadoutLine, frequencyReadoutText } from '@capabilities/data-sources/ui'
 import type { FrequencyReadoutView } from '@capabilities/data-sources'
 
 /**
@@ -93,7 +94,7 @@ describe('「内置频率」那一行仍在正文里显示读数（不走浮层�
     document.body.append(host)
     root = createRoot(host)
     await act(async () => {
-      root!.render(createElement(ShellLanguageProvider, {
+      renderWithSourcesUi(root!, createElement(ShellLanguageProvider, {
         language: 'zh-CN',
         children: createElement(ShellTimeZoneProvider, {
           timeZone: TIME_ZONE,
@@ -106,7 +107,7 @@ describe('「内置频率」那一行仍在正文里显示读数（不走浮层�
     expect(row!.textContent).toContain('间隔 15 分钟')
     // 整批排期读不到：这一行不画（正文不留占位）。
     await act(async () => {
-      root!.render(createElement(ShellLanguageProvider, {
+      renderWithSourcesUi(root!, createElement(ShellLanguageProvider, {
         language: 'zh-CN',
         children: createElement(ShellTimeZoneProvider, {
           timeZone: TIME_ZONE,
@@ -118,7 +119,7 @@ describe('「内置频率」那一行仍在正文里显示读数（不走浮层�
   })
 
   it('has no ellipsis/nowrap rule left — the old line cut 「约 17:…」 in half', () => {
-    const css = readFileSync(join(__dirname, 'frequencyReadout.css'), 'utf8')
+    const css = readFileSync(join(process.cwd(), 'capabilities/data-sources/ui/frequencyReadout.css'), 'utf8')
     const readoutRule = css.slice(css.indexOf('.business-card__preset-readout {'))
     const rule = readoutRule.slice(0, readoutRule.indexOf('}'))
     expect(rule).not.toContain('text-overflow')

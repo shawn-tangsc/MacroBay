@@ -1,12 +1,13 @@
 // @vitest-environment happy-dom
 import { act, createElement } from 'react'
+import { renderWithSourcesUi } from './sourcesUiTestSupport'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 
 import { productText } from '../../shared/i18n/productText'
-import { SourceEnabledRow } from './SourceRows'
+import { SourceEnabledRow } from '@capabilities/data-sources/ui'
 import type { SourceView } from '@capabilities/data-sources'
 
 /**
@@ -61,7 +62,7 @@ async function render(patch: Partial<SourceView>, extra: { credentialMissing?: b
   document.body.append(host)
   root = createRoot(host)
   await act(async () => {
-    root!.render(createElement(ShellLanguageProvider, {
+    renderWithSourcesUi(root!, createElement(ShellLanguageProvider, {
       language: 'zh-CN',
       children: createElement(SourceEnabledRow, {
         labels,

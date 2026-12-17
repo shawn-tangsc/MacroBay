@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { sourceMatchesFilter } from './SettingsSourceTree'
+import { sourceMatchesFilter } from '@capabilities/data-sources/ui'
 
 /**
  * 「舆情」筛选按**用途**判，不按面板（用户 2026-11-10）。

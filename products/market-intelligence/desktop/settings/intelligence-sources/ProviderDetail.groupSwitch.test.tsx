@@ -1,12 +1,13 @@
 // @vitest-environment happy-dom
 import { act, createElement } from 'react'
+import { renderWithSourcesUi } from './sourcesUiTestSupport'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 
 import { productText } from '../../shared/i18n/productText'
-import { ProviderDetail } from './ProviderDetail'
+import { ProviderDetail } from '@capabilities/data-sources/ui'
 
 /**
  * 页头那颗**整组**启停（用户 2026-11-11，照模型服务供应商详情页头那一行）：
@@ -55,7 +56,7 @@ async function render(enabled: boolean[], extra: { credential?: 'none' | 'api-ke
   document.body.append(host)
   root = createRoot(host)
   await act(async () => {
-    root!.render(createElement(ShellLanguageProvider, { language: 'zh-CN', children: createElement(ProviderDetail, {
+    renderWithSourcesUi(root!, createElement(ShellLanguageProvider, { language: 'zh-CN', children: createElement(ProviderDetail, {
       labels: labels(),
       onToggleSource,
       provider: {

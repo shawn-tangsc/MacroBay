@@ -3,7 +3,7 @@ import type { ReactElement, ReactNode } from 'react'
 import { SettingsRow as SharedSettingsRow } from '@platform/ui/components/settings-row'
 import { SettingsSection } from '@platform/ui/components/settings-section'
 
-import { SettingsInfo, type SettingsInfoSpec } from '../settingsInfo'
+import { SettingsInfo, type SettingsInfoSpec } from '@platform/ui/components/settings-info'
 
 /**
  * 设置页的一行（界面规范 v1.10 §8.2）：**一行一件事**。

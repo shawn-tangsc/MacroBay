@@ -1,12 +1,13 @@
 // @vitest-environment happy-dom
 import { act, createElement } from 'react'
+import { renderWithSourcesUi } from './sourcesUiTestSupport'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 
 import { productText } from '../../shared/i18n/productText'
-import { ProviderDetail } from './ProviderDetail'
+import { ProviderDetail } from '@capabilities/data-sources/ui'
 
 /**
  * 能力行的状态文字 = **这个源自己开没开**（`source.enabled`）。
@@ -51,7 +52,7 @@ async function render(sources: ReadonlyArray<unknown>) {
   document.body.append(host)
   root = createRoot(host)
   await act(async () => {
-    root!.render(createElement(ShellLanguageProvider, { language: 'zh-CN', children: createElement(ProviderDetail, {
+    renderWithSourcesUi(root!, createElement(ShellLanguageProvider, { language: 'zh-CN', children: createElement(ProviderDetail, {
       labels,
       provider: { providerId: 'p', displayName: 'P', category: 'macro', credential: 'none', healthMarker: 'none', sources },
       showSourceDetails: true

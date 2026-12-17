@@ -3,19 +3,15 @@ import { useEffect, useRef, useState, type ReactElement, type ReactNode } from '
 import { Segmented } from '@platform/ui/components/segmented'
 import { InlineNotice } from '@platform/ui/components/inline-notice'
 
-import { notifySettingsRevision, subscribeSettingsRevision } from '../../shared/events/settingsRevision'
-import { useProductTextKey } from '../../shared/i18n/productTextKey'
-import { BusinessSettingsContent, BusinessSettingsView, type BusinessFocus, type BusinessKey } from './BusinessSettingsView'
-import { cellIdOf, modulesForBusiness } from './dashboardSourceModules'
-
 import type { SettingsView } from '@capabilities/data-sources'
+import { BusinessSettingsContent, BusinessSettingsView, type BusinessFocus, type BusinessKey } from './BusinessSettingsView'
+import { notifySettingsRevision, subscribeSettingsRevision } from './events/settingsRevision'
 import { SettingsSourceTree, type SourceFilter } from './SettingsSourceTree'
 import { useSourceCadence } from './useSourceCadence'
 import { BlsIcsImportAction } from './blsIcs/BlsIcsImportAction'
 import { CoreIndicatorsSourcesView } from './CoreIndicatorsSourcesView'
-import { coreIndicatorSourcePrefsClient } from '../../shared/ipc/coreIndicatorSourcePrefsClient'
-import { gateSourceIdByProviderId } from '../../../service/intelligence/macro-calendar/coreIndicatorValueSources'
 import { SourceConfigSurface, type SourceConfigSurfaceProps } from './SourceConfigSurface'
+import { useSourcesUi } from './SourcesUiContext'
 
 // 样式跟着组件走，不跟着页面入口走：配置抽屉直接渲染本组件、不经过 settings 的 index.tsx，
 // 只在那里 import 会让抽屉里的来源屏完全没有样式（2026-11-10 用户实机撞到）。
@@ -94,7 +90,8 @@ const DEFAULT_FILTERS = [
 ] as const
 
 export function SourcesSettingsPane(props: SourcesSettingsPaneProps): ReactElement {
-  const resolveText = useProductTextKey()
+  const runtime = useSourcesUi()
+  const resolveText = runtime.resolveText
   /**
    * 「业务设置」这一屏自己的三项；只在 filter === 'dashboard' 时生效。
    * 初值可以由入口指定（`focus.sourcesData.business`），之后归读者。
@@ -142,13 +139,13 @@ export function SourcesSettingsPane(props: SourcesSettingsPaneProps): ReactEleme
   const [coreDisabled, setCoreDisabled] = useState<Record<string, boolean>>({})
   useEffect(() => {
     let active = true
-    void coreIndicatorSourcePrefsClient.read()
+    void runtime.clients.coreIndicatorSourcePrefs.read()
       .then((saved) => { if (active) setCoreDisabled(saved) })
       .catch(() => { if (active) setCoreDisabled({}) })
     return () => { active = false }
-  }, [])
+  }, [runtime])
   const gateSourceOf = (providerId: string): string =>
-    gateSourceIdByProviderId[providerId as keyof typeof gateSourceIdByProviderId] ?? providerId
+    runtime.calendar.gateSourceIdByProviderId[providerId] ?? providerId
   const toggleCoreSource = (preferenceKey: string, enabled: boolean): void => {
     setCoreDisabled((current) => {
       const next = { ...current }
@@ -156,7 +153,7 @@ export function SourcesSettingsPane(props: SourcesSettingsPaneProps): ReactEleme
       else next[preferenceKey] = true
       return next
     })
-    void coreIndicatorSourcePrefsClient.write(preferenceKey, enabled).catch(() => {
+    void runtime.clients.coreIndicatorSourcePrefs.write(preferenceKey, enabled).catch(() => {
       setCoreDisabled((current) => {
         const next = { ...current }
         if (enabled) next[preferenceKey] = true
@@ -165,7 +162,7 @@ export function SourcesSettingsPane(props: SourcesSettingsPaneProps): ReactEleme
       })
     })
   }
-  const cadence = useSourceCadence()
+  const cadence = useSourceCadence(runtime.market.collectJobPrefix)
   /**
    * 「采集与数据」第二行的数据：**只有可配置的已启用源**才给预设值（不是把下拉画成禁用）。
    * 值来自 `surface.policy.profiles`（与详情同一份），写走同一个 `onChange`（按源单字段 patch），
@@ -242,7 +239,7 @@ export function SourcesSettingsPane(props: SourcesSettingsPaneProps): ReactEleme
       readState()
     })
     return () => { active = false; unsubscribe() }
-  }, [cellRevisionOrigin])
+  }, [cellRevisionOrigin, runtime])
   /* 只回**显式写过**的格；缺键交给调用方按「主源默认开、备用行默认关」解释，
      否则界面上主备两个源会同时显示为开（用户 2026-11-11：同一格只有一个源在用）。 */
   const isCellEnabled = (cellId: string): boolean | undefined => cellEnabled[cellId]
@@ -252,8 +249,8 @@ export function SourcesSettingsPane(props: SourcesSettingsPaneProps): ReactEleme
    * 以前「关最后一个格就把源停掉」会让关一格顺带把整条源的采集 job 注销，这条退路已经删掉。
    */
   const cellSourceOf = new Map<string, string>()
-  for (const module of modulesForBusiness('dashboard')) {
-    for (const cell of module.cells) cellSourceOf.set(cellIdOf(module.id, cell), cell.sourceId)
+  for (const module of runtime.market.modulesForBusiness('dashboard')) {
+    for (const cell of module.cells) cellSourceOf.set(runtime.market.cellIdOf(module.id, cell), cell.sourceId)
   }
   const onCellToggle = props.cellEnabledIo === undefined
     ? undefined

@@ -3,10 +3,8 @@ import { useEffect, useState } from 'react'
 
 import { STATE_VIEW_ACTION_KEYS, StateView } from '@platform/ui/components/state'
 
-import { useProductTextKey } from '../../shared/i18n/productTextKey'
-import { calendarFeedRegistry } from '../../../service/intelligence/macro-calendar/calendarFeedRegistry'
-import { DASHBOARD_TAB_MODULES } from './dashboardSourceModules'
-import { SettingsInfo } from '../settingsInfo'
+import { SettingsInfo } from '@platform/ui/components/settings-info'
+import { useSourcesUi } from './SourcesUiContext'
 import { catalogMarkerClass } from '@capabilities/data-sources'
 import { SourceFilterTabs } from './filter/SourceFilterTabs'
 
@@ -104,10 +102,6 @@ const CALENDAR_GROUP_KEYS = {
   aggregate: 'settings.intelligenceSources.calendarGroups.aggregate'
 } as const
 
-function isOfficialCalendarSource(sourceId: string): boolean {
-  return (calendarFeedRegistry as Readonly<Record<string, { owner?: string }>>)[sourceId]?.owner === 'official'
-}
-
 /** One flat row per provider; capabilities live in the detail pane. */
 export function SettingsSourceTree({ bare, filter, filters, flat, labels, onFilterChange, onSelectProvider, selectedProviderId, view }: {
   /** 只交**列表本体**（不画外层栏与页签）：页签条由 `SourcesSettingsPane` 统一画，切 tab 才不重挂载。 */
@@ -126,7 +120,9 @@ export function SettingsSourceTree({ bare, filter, filters, flat, labels, onFilt
   selectedProviderId?: string
   view?: SettingsView
 }): React.ReactElement {
-  const resolveText = useProductTextKey()
+  const runtime = useSourcesUi()
+  const resolveText = runtime.resolveText
+  const isOfficialCalendarSource = (sourceId: string): boolean => runtime.calendar.feedOf(sourceId)?.owner === 'official'
   const visibleFilters = filters ?? FILTERS
   /**
    * 列表形态（C5）：默认分组；**只有「看板」这一档自动平铺**，其余几档保持默认的分组形态
@@ -172,7 +168,7 @@ export function SettingsSourceTree({ bare, filter, filters, flat, labels, onFilt
       : filter === 'dashboard'
         /* 看板：按**模块**分组（顺序照清单），一个源被多个模块共用就在每个模块下各出现一次；
            不属于任何模块的源（维护备用 / 未接入 / 只标了 analysis 用途的那几条）在看板页签里不出现。 */
-        ? DASHBOARD_TAB_MODULES.map((module) => ({
+        ? runtime.market.dashboardTabModules.map((module) => ({
           key: module.id,
           title: resolveText(module.labelKey),
           providers: matchingProviders

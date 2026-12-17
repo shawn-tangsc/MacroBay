@@ -4,9 +4,8 @@ import type {
   IntelligenceSourceProfile,
   IntelligenceSourceDefinition
 } from '@capabilities/data-sources'
-import type { SafeIntelligenceSourceDetailView } from '@capabilities/data-sources'
-import { intelligenceSourcesClient } from '../../shared/ipc/intelligenceSourcesClient'
-import { notifySettingsRevision, subscribeSettingsRevision } from '../../shared/events/settingsRevision'
+import type { SafeIntelligenceSourceDetailView, SourcesUiRuntime } from '@capabilities/data-sources'
+import { notifySettingsRevision, subscribeSettingsRevision } from './events/settingsRevision'
 import { createSettingsOrigin, writeSourceEnabled } from './sourceWrites'
 import { isSuccessfulCredentialOperation, resolveEnabledNotice, resolveRunNotice, runOutcomeOf, toSaveProfileInput, upsertProfile, waitForRunHealth, withTimeout, type SourceRunOutcome } from './intelligenceSourceProfileEditor'
 
@@ -36,7 +35,7 @@ type HookState = {
   otherSideChanged: boolean
 }
 
-export function useIntelligenceSourcesSettings(labels: {
+export function useIntelligenceSourcesSettings(runtime: SourcesUiRuntime, labels: {
   loadFailed: string
   saveFailed: string
   saved: string
@@ -50,6 +49,7 @@ export function useIntelligenceSourcesSettings(labels: {
   replayFailed: string
   focusGroups: Record<'globalMacro' | 'digitalAssets' | 'aggregateProviders' | 'multiMarketDynamic' | 'plannedMarkets' | 'pending', string>
 }) {
+  const client = runtime.clients.intelligenceSources
   const [state, setState] = useState<HookState>({
     definitions: [],
     profiles: [],
@@ -80,9 +80,9 @@ export function useIntelligenceSourcesSettings(labels: {
 
   const load = useCallback(async (sourceId?: string) => {
     const [pageState, profiles, settingsView] = await Promise.all([
-      intelligenceSourcesClient.getPageState(sourceId),
-      intelligenceSourcesClient.listProfiles(),
-      intelligenceSourcesClient.getSettingsView()
+      client.getPageState(sourceId),
+      client.listProfiles(),
+      client.getSettingsView()
     ])
     failedWriteRef.current = null
     setState((current) => ({
@@ -98,7 +98,7 @@ export function useIntelligenceSourcesSettings(labels: {
       errorCode: null,
       saveFailure: null
     }))
-  }, [])
+  }, [client])
 
   /**
    * The first read and a manual retry are the same action, so the retry button cannot drift from
@@ -174,7 +174,7 @@ export function useIntelligenceSourcesSettings(labels: {
         errorCode: null
       }))
       try {
-        await writeSourceEnabled(source, enabled, revisionOriginRef.current)
+        await writeSourceEnabled(runtime, source, enabled, revisionOriginRef.current)
         // 写完重读：两个宿主看到的是同一份投影，不是两套乐观值。
         await load(state.selectedSourceId)
         return true
@@ -193,7 +193,7 @@ export function useIntelligenceSourcesSettings(labels: {
         return false
       }
     },
-    [labels.saveFailed, load, state.draftProfile, state.profiles, state.selectedSourceId]
+    [client, labels.saveFailed, load, runtime, state.draftProfile, state.profiles, state.selectedSourceId]
   )
 
   /**
@@ -228,7 +228,7 @@ export function useIntelligenceSourcesSettings(labels: {
       saveQueueRef.current = saveQueueRef.current
         .then(async () => {
           const detail = await withTimeout(
-            intelligenceSourcesClient.saveProfile(toSaveProfileInput(next)),
+            client.saveProfile(toSaveProfileInput(next)),
             15_000
           )
           failedWriteRef.current = null
@@ -260,7 +260,7 @@ export function useIntelligenceSourcesSettings(labels: {
           }
         })
     },
-    [labels.saved, labels.saveFailed, state.draftProfile, state.profiles]
+    [client, labels.saved, labels.saveFailed, runtime, state.draftProfile, state.profiles]
   )
 
   /**
@@ -272,8 +272,8 @@ export function useIntelligenceSourcesSettings(labels: {
     // 这里不再自己判一遍 readiness / supportsRunNow——两处判同一件事，迟早一处说能、一处说不能。
     setState((current) => ({ ...current, running: true, errorCode: null, notice: null }))
     try {
-      await intelligenceSourcesClient.runNow(sourceId)
-      const health = await waitForRunHealth(sourceId)
+      await client.runNow(sourceId)
+      const health = await waitForRunHealth(client, sourceId)
       const outcome = runOutcomeOf(health, labels)
       setState((current) => ({
         ...current,
@@ -289,7 +289,7 @@ export function useIntelligenceSourcesSettings(labels: {
       setState((current) => ({ ...current, running: false, errorCode: labels.runFailed }))
       return { kind: 'failed', notice: labels.runFailed }
     }
-  }, [labels])
+  }, [client, labels])
 
   /** 旧入口：跑「当前选中的那一个」，行为与改前一致。 */
   const runNow = useCallback(async () => {
@@ -302,7 +302,7 @@ export function useIntelligenceSourcesSettings(labels: {
       if (!state.selectedSourceId) return false
       setState((current) => ({ ...current, testingCredentials: true, errorCode: null }))
       try {
-        const result = await intelligenceSourcesClient.testCredentials({
+        const result = await client.testCredentials({
           sourceId: state.selectedSourceId,
           credentialDraft
         })
@@ -319,28 +319,28 @@ export function useIntelligenceSourcesSettings(labels: {
         return false
       }
     },
-    [labels.testFailed, load, state.selectedSourceId]
+    [client, labels.testFailed, load, state.selectedSourceId]
   )
 
   const replayWindow = useCallback(async () => {
     if (!state.selectedSourceId) return
     setState((current) => ({ ...current, replaying: true, errorCode: null }))
     try {
-      await intelligenceSourcesClient.replayWindow({ sourceId: state.selectedSourceId })
+      await client.replayWindow({ sourceId: state.selectedSourceId })
       setState((current) => ({ ...current, replaying: false }))
     } catch {
       setState((current) => ({ ...current, replaying: false, errorCode: labels.replayFailed }))
     }
-  }, [labels.replayFailed, state.selectedSourceId])
+  }, [client, labels.replayFailed, state.selectedSourceId])
 
   const refreshHealth = useCallback(async () => {
     if (!state.selectedSourceId || !state.detail) return
-    const health = await intelligenceSourcesClient.getHealth(state.selectedSourceId)
+    const health = await client.getHealth(state.selectedSourceId)
     setState((current) => ({
       ...current,
       detail: current.detail ? { ...current.detail, health } : current.detail
     }))
-  }, [state.detail, state.selectedSourceId])
+  }, [client, state.detail, state.selectedSourceId])
 
   const needsManualRunPrompt = useMemo(() => {
     if (!state.draftProfile?.enabled || state.draftProfile.collectionPreset !== 'manual') return false

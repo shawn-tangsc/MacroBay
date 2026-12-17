@@ -7,32 +7,34 @@ import { ErrorBoundary } from '@platform/ui/components/error-boundary'
 import { StateView } from '@platform/ui/components/state'
 import { IconButton } from '@platform/ui/components/icon-button'
 
-import { intelligenceSourcesClient } from '../../shared/ipc/intelligenceSourcesClient'
-import { setSourceEnabled } from '../../shared/intelligenceSourceToggle'
-import type { CollectionPolicyLabels } from '@capabilities/data-sources'
-import { SettingsInfo } from '../settingsInfo'
+import { SettingsInfo } from '@platform/ui/components/settings-info'
+import { useSourcesUi } from './SourcesUiContext'
 import { needsJob } from './SourceRows'
 import { ProviderSourceRow } from './ProviderSourceRow'
 import { useSourceRowTests } from './useSourceRowTests'
 import type { SourceRunOutcome } from './intelligenceSourceProfileEditor'
-import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
-import { isNetworkConnectionFailure, testSourceConnection } from '../../shared/intelligenceSourceTest'
-import { openProxySettings } from '../../shared/navigation/productShellNavigation'
-import { NetworkProxyBanner } from '../../shared/NetworkProxyBanner'
-import { NoticeBanner } from '../../shared/NoticeBanner'
-import { useProxyConfigured } from '../../shared/useProxyConfigured'
+import { NetworkProxyBanner } from './NetworkProxyBanner'
+import { NoticeBanner } from './NoticeBanner'
+import { useProxyConfigured } from './useProxyConfigured'
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
-import { isAcceptedCredentialSave } from '@capabilities/data-sources'
-import type { ProviderView, SourceView } from '@capabilities/data-sources'
-import { useProductTextKey } from '../../shared/i18n/productTextKey'
+import {
+  credentialVerificationLine,
+  isAcceptedCredentialSave,
+  offersConnectionTest,
+  PROVIDER_NOTICE_KEYS,
+  providerSwitchBlock,
+  type CollectionPolicyLabels,
+  type ConnectionFeedback,
+  type IntelligenceSourceProfile,
+  type ProviderDetailLabels,
+  type ProviderView,
+  type SourceView
+} from '@capabilities/data-sources'
 
 /**
  * 说明横幅的类别 → 文案键（类别来自注册表 `ProviderDefinition.notice`，组件里不出现源名）。
  * 新增一种同类源：注册表标一个值 + 两语文案各一条，不动组件逻辑。
  */
-import { credentialVerificationLine, type ConnectionFeedback } from '@capabilities/data-sources'
-import { providerSwitchBlock } from '@capabilities/data-sources'
-import { offersConnectionTest, PROVIDER_NOTICE_KEYS, type ProviderDetailLabels } from '@capabilities/data-sources'
 
 export type { ProviderDetailLabels }
 export { offersConnectionTest }
@@ -124,7 +126,9 @@ export function ProviderDetail({ labels, provider, onChanged, policy, showSource
   const [runningSourceId, setRunningSourceId] = useState<string>()
   const [testingConnection, setTestingConnection] = useState(false)
   const [connectionFeedback, setConnectionFeedback] = useState<ConnectionFeedback>()
-  const resolveText = useProductTextKey()
+  const runtime = useSourcesUi()
+  const resolveText = runtime.resolveText
+  const client = runtime.clients.intelligenceSources
   /** 唯一一处「这是哪个面」的判定：注册表渲染只发生在设置页那一侧。 */
   const isSettingsSurface = (surface ?? 'panel') === 'settings'
   // 读者已经配好自定义代理时，不再把「需要连接 本地代理」当成他还没做的事（MI-11-R196）。
@@ -178,7 +182,7 @@ export function ProviderDetail({ labels, provider, onChanged, policy, showSource
    * 页头那颗仍是「整组一个入口」，只在有 provider 级探针时出现（官方日历源或带凭据的源）——
    * 否则点击是空动作，假控件比没有更坏。
    */
-  const rowTests = useSourceRowTests(provider.providerId)
+  const rowTests = useSourceRowTests(runtime.sourceControl, provider.providerId)
 
   useEffect(() => {
     setCredentialDraft('')
@@ -192,7 +196,7 @@ export function ProviderDetail({ labels, provider, onChanged, policy, showSource
     setRevealFailed(false)
     if (provider.credential !== 'api-key' || !credentialTarget) return
     let active = true
-    void intelligenceSourcesClient.getPageState(credentialTarget.sourceId).then((state) => {
+    void client.getPageState(credentialTarget.sourceId).then((state) => {
       if (!active) return
       const status = state.detail?.credentialStatus
       setCredentialStatus(status)
@@ -216,7 +220,7 @@ export function ProviderDetail({ labels, provider, onChanged, policy, showSource
     if (!credentialTarget) return
     let key = rawKey
     if (key === undefined) {
-      const result = await intelligenceSourcesClient.revealCredential(credentialTarget.sourceId).catch(() => ({ apiKey: null }))
+      const result = await client.revealCredential(credentialTarget.sourceId).catch(() => ({ apiKey: null }))
       key = result.apiKey ?? ''
       setRawKey(key)
     }
@@ -230,10 +234,10 @@ export function ProviderDetail({ labels, provider, onChanged, policy, showSource
     setTestingConnection(true)
     setConnectionFeedback(undefined)
     try {
-      const result = await testSourceConnection(testSource)
+      const result = await runtime.sourceControl.testSourceConnection(testSource)
       const failed: ConnectionFeedback = { kind: 'failed', ...(result.failureCode ? { failureCode: result.failureCode } : {}) }
       setConnectionFeedback(result.ok ? { kind: 'succeeded' } : result.unsupported ? { kind: 'unsupported' } : failed)
-      setNetworkFailure(isNetworkConnectionFailure(result))
+      setNetworkFailure(runtime.sourceControl.isNetworkConnectionFailure(result))
     } catch {
       setConnectionFeedback({ kind: 'failed' })
       setNetworkFailure(false)
@@ -246,12 +250,12 @@ export function ProviderDetail({ labels, provider, onChanged, policy, showSource
     if (!credentialTarget || credentialPristine || !credentialDraft.trim()) return
     setSavingCredential(true)
     try {
-      const result = await intelligenceSourcesClient.testCredentials({ sourceId: credentialTarget.sourceId, credentialDraft })
+      const result = await client.testCredentials({ sourceId: credentialTarget.sourceId, credentialDraft })
       if (!isAcceptedCredentialSave(result, credentialTarget.sourceId)) {
         setCredentialFeedback('failed')
         return
       }
-      const state = await intelligenceSourcesClient.getPageState(credentialTarget.sourceId)
+      const state = await client.getPageState(credentialTarget.sourceId)
       const status = state.detail?.credentialStatus
       setCredentialStatus(status)
       setCredentialDraft(status?.maskedPreview ?? '')
@@ -288,7 +292,7 @@ export function ProviderDetail({ labels, provider, onChanged, policy, showSource
     // 尚未迁移的宿主（看板抽屉，S2 收口）：旧路径，写完由宿主自己重读（投影追上后同样自愈）。
     // 缺凭据时不发写请求（后端另有同一条拒绝；这里是界面侧的第一道闸）。
     if (provider.credential === 'api-key' && credentialStatus?.hasCredential === false) return
-    await setSourceEnabled(source, enabled).then(() => onChanged?.()).catch((error: unknown) => {
+    await runtime.sourceControl.setSourceEnabled(source, enabled).then(() => onChanged?.()).catch((error: unknown) => {
       rollback()
       /* 后端拒绝（例如还没配钥匙）：**保持关闭**，并把这一行切回「缺凭据」态——
          同一颗 ⓘ 说同一句「先配置 API Key」，不另写一份文案。 */
@@ -331,7 +335,7 @@ export function ProviderDetail({ labels, provider, onChanged, policy, showSource
     {hasProxySource && proxyConfigured && networkFailure ? <NetworkProxyBanner
       tone="failed"
       configured
-      onOpenProxySettings={openProxySettings}
+      onOpenProxySettings={runtime.navigation.openProxySettings} resolveText={resolveText}
     /> : null}
     {/* 卡一 = 页头卡：源名行 + 注册/获取 Key 按钮 + API Key 行**同一张卡**（用户 2026-11-11：
         它们属于同一个「这个来源是什么、怎么连上」的事实，不该拆成三块）。 */}

@@ -1,12 +1,13 @@
 // @vitest-environment happy-dom
 import { act, createElement, useState } from 'react'
+import { renderWithSourcesUi } from './sourcesUiTestSupport'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 
 import { productText } from '../../shared/i18n/productText'
-import { SourcesSettingsPane } from './SourcesSettingsPane'
+import { SourcesSettingsPane } from '@capabilities/data-sources/ui'
 
 const t = productText['zh-CN'].settings.intelligenceSources
 let root: ReturnType<typeof createRoot> | undefined
@@ -36,7 +37,7 @@ async function render(filter: 'all' | 'dashboard'): Promise<HTMLElement> {
   document.body.append(host)
   root = createRoot(host)
   await act(async () => {
-    root!.render(createElement(ShellLanguageProvider, {
+    renderWithSourcesUi(root!, createElement(ShellLanguageProvider, {
       language: 'zh-CN',
       children: createElement(SourcesSettingsPane, {
         filter,
@@ -115,7 +116,7 @@ describe('骨架：页签条只渲染一次', () => {
     const host = document.createElement('div')
     document.body.append(host)
     root = createRoot(host)
-    await act(async () => root!.render(createElement(Host)))
+    await act(async () => renderWithSourcesUi(root!, createElement(Host)))
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
 
     const tablist = host.querySelector<HTMLElement>('.intelligence-catalog-filters [role="group"]')
@@ -171,9 +172,9 @@ describe('格级开关接存储（注入 IO）', () => {
       write: async (cellId: string, enabled: boolean) => { writes.push([cellId, enabled]) }
     }
     const { host } = hostWith(io)
-    await act(async () => root!.render(createElement(ShellLanguageProvider, { language: 'zh-CN', children: createElement('div') })))
+    await act(async () => renderWithSourcesUi(root!, createElement(ShellLanguageProvider, { language: 'zh-CN', children: createElement('div') })))
     // 用真实 Host 重渲染
-    await act(async () => { root!.render(createElement(function Real(): React.ReactElement {
+    await act(async () => { renderWithSourcesUi(root!, createElement(function Real(): React.ReactElement {
       return createElement(ShellLanguageProvider, { language: 'zh-CN', children: createElement(SourcesSettingsPane, {
         cellEnabledIo: io,
         filter: 'dashboard',
@@ -200,7 +201,7 @@ describe('格级开关接存储（注入 IO）', () => {
   it('falls back to the row defaults when the read fails', async () => {
     const io = { read: async (): Promise<Record<string, boolean>> => { throw new Error('unreadable') }, write: async () => undefined }
     const { host } = hostWith(io)
-    await act(async () => { root!.render(createElement(function Real(): React.ReactElement {
+    await act(async () => { renderWithSourcesUi(root!, createElement(function Real(): React.ReactElement {
       return createElement(ShellLanguageProvider, { language: 'zh-CN', children: createElement(SourcesSettingsPane, {
         cellEnabledIo: io,
         filter: 'dashboard',
@@ -231,7 +232,7 @@ describe('卡片行：源名做标签 / 同一格的候选源互斥', () => {
     document.body.append(host)
     root = createRoot(host)
     await act(async () => {
-      root!.render(createElement(ShellLanguageProvider, {
+      renderWithSourcesUi(root!, createElement(ShellLanguageProvider, {
         language: 'zh-CN',
         children: createElement(SourcesSettingsPane, {
           cellEnabledIo: io,
@@ -300,7 +301,7 @@ describe('核心指标：两个视图互斥', () => {
     document.body.append(host)
     root = createRoot(host)
     await act(async () => {
-      root!.render(createElement(ShellLanguageProvider, {
+      renderWithSourcesUi(root!, createElement(ShellLanguageProvider, {
         language: 'zh-CN',
         children: createElement(SourcesSettingsPane, {
           filter: 'dashboard',

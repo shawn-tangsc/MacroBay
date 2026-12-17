@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
 import { act } from 'react'
+import { renderWithSourcesUi } from './sourcesUiTestSupport'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { BusinessCardFrequencyRow } from './BusinessCardFrequencyRow'
+import { BusinessCardFrequencyRow } from '@capabilities/data-sources/ui'
 
 /**
  * 设置页第二行的第三种形态：**按需读的源没有频率可设**（用户 2026-12-07）。
@@ -41,7 +42,7 @@ afterEach(() => {
 const resolveText = (key: string): string => text[key] ?? key
 
 function render(props: Parameters<typeof BusinessCardFrequencyRow>[0]): void {
-  act(() => root.render(<BusinessCardFrequencyRow {...props} />))
+  act(() => renderWithSourcesUi(root!, <BusinessCardFrequencyRow {...props} />))
 }
 
 describe('设置页的第二行', () => {

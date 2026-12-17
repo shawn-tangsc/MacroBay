@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { act, createElement } from 'react'
+import { renderWithSourcesUi } from './sourcesUiTestSupport'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -8,9 +9,9 @@ import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import {
   SETTINGS_REVISION_EVENT,
   type SettingsRevisionDetail
-} from '../../shared/events/settingsRevision'
+} from '@capabilities/data-sources/ui'
 import { productText } from '../../shared/i18n/productText'
-import { SourcesSettingsPane } from './SourcesSettingsPane'
+import { SourcesSettingsPane } from '@capabilities/data-sources/ui'
 
 /**
  * 卡片项那颗开关**只写格**（用户 2026-11-12）：
@@ -60,7 +61,7 @@ async function render(
   document.body.append(host)
   root = createRoot(host)
   await act(async () => {
-    root!.render(createElement(ShellLanguageProvider, {
+    renderWithSourcesUi(root!, createElement(ShellLanguageProvider, {
       language: 'zh-CN',
       children: createElement(SourcesSettingsPane, {
         cellEnabledIo: {
