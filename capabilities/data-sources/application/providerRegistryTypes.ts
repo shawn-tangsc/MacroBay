@@ -119,7 +119,7 @@ export type SourceDefinition = {
   }>
 }
 
-export type ProviderDefinition = {
+export type ProviderSiteDefinition = {
   providerId: string
   displayName: string
   category: SourceCategory
@@ -152,6 +152,9 @@ export type ProviderDefinition = {
    * 加一个同类源 = 在这里标一个值 + 同批加两条文案，不改组件。
    */
   notice?: ProviderNoticeKind
+}
+
+export type ProviderDefinition = ProviderSiteDefinition & {
   sources: SourceDefinition[]
 }
 
