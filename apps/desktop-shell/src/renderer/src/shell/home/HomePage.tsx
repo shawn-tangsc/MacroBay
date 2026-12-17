@@ -8,6 +8,7 @@
  */
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 import { StateView } from '@platform/ui/components/state'
+import { Button } from 'antd'
 import { useEffect, useMemo, useRef } from 'react'
 
 import { platformText } from '../../i18n/platformText'
@@ -263,14 +264,9 @@ export function HomePage({
                 </section>
               ))}
               {hasMoreTasks === true && onLoadEarlier !== undefined ? (
-                <button
-                  type="button"
-                  className="mbh-earlier"
-                  disabled={loadingEarlier === true}
-                  onClick={onLoadEarlier}
-                >
+                <Button size="small" className="ant-secondary-button mbh-earlier" disabled={loadingEarlier === true} onClick={onLoadEarlier}>
                   {copy.panels.loadEarlier}
-                </button>
+                </Button>
               ) : null}
             </div>
           </div>

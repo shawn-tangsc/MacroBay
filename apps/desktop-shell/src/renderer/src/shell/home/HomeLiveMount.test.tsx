@@ -250,6 +250,10 @@ describe('首页真实模式：三态与数据', () => {
     // 首页 hasMore=true → 画「加载更早」按钮（真实模式翻更早）。
     const earlier = [...dom.querySelectorAll('button')].find((button) => button.textContent?.includes(platformText['zh-CN'].home.panels.loadEarlier))
     expect(earlier).toBeDefined()
+    // 平台 Button（antd 小号次按钮），不再手写 <button>。
+    expect(earlier!.classList.contains('ant-btn')).toBe(true)
+    expect(earlier!.classList.contains('ant-btn-sm')).toBe(true)
+    expect(earlier!.classList.contains('ant-secondary-button')).toBe(true)
     await act(async () => earlier!.click())
     expect(listCalls).toContainEqual({ beforeSeq: 1, limit: 20, reportableOnly: true })
 

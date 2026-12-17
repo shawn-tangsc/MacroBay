@@ -142,17 +142,6 @@
 }
 .mbh-earlier {
   margin-top: 8px;
-  border: 1px solid currentColor;
-  border-radius: 6px;
-  padding: 4px 10px;
-  background: none;
-  color: var(--muted);
-  font: inherit;
-  cursor: pointer;
-}
-.mbh-earlier:disabled {
-  cursor: default;
-  opacity: 0.6;
 }
 .mbh-btn {
   font-size: var(--mbh-fs-11);
