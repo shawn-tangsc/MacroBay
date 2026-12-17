@@ -66,11 +66,47 @@ function itemOf(seq: number, actorKey: string, status: WorkLogListItem['status']
     bodyState: 'ok', detailRef: {}
   }
 }
+const ACCOUNT_SENT_KEY = 'pages.intelligence.portal.dashboard.workLog.hall.accountSent'
+const ACCOUNT_CONFLICT_KEY = 'pages.intelligence.portal.dashboard.workLog.hall.accountConflict'
+const STATUS_KEYS: Readonly<Record<string, string>> = {
+  succeeded: 'pages.intelligence.portal.dashboard.workLog.status.succeeded',
+  running: 'pages.intelligence.portal.dashboard.workLog.status.running',
+  failed: 'pages.intelligence.portal.dashboard.workLog.status.failed'
+}
+const PRODUCT_LABELS: Readonly<Record<string, string>> = {
+  'pages.intelligence.portal.dashboard.workLog.status.succeeded': '已完成',
+  'pages.intelligence.portal.dashboard.workLog.status.running': '进行中',
+  'pages.intelligence.portal.dashboard.workLog.status.failed': '失败',
+  [ACCOUNT_SENT_KEY]: '已发出',
+  [ACCOUNT_CONFLICT_KEY]: '记录说失败（以账为准）'
+}
+const resolveProductLabel = (key: string): string => PRODUCT_LABELS[key] ?? key
+
+/** 发帖单的账（旧参照自己按迁移前的 runConclusionOf / accountConflictOf 算，新殿读 verdict 贴上的通用字段）。 */
+type LegacyAccount = Readonly<{ conclusion: 'ok' | 'partial'; conflict: boolean }>
+const ACCOUNTS: Readonly<Record<string, LegacyAccount>> = {
+  'askbot:post-1': { conclusion: 'ok', conflict: true },
+  'askbot:post-2': { conclusion: 'ok', conflict: false }
+}
+
 const items: readonly WorkLogListItem[] = [
   itemOf(1, 'zodiac-rat', 'succeeded', '2026-12-17T09:00:00.000Z'),
   itemOf(2, 'zodiac-rat', 'running', '2026-12-17T10:00:00.000Z'),
   itemOf(3, 'zodiac-ox', 'running', '2026-12-17T10:00:00.000Z'),
-  itemOf(4, 'deputy-ox', 'succeeded', '2026-12-17T09:00:00.000Z')
+  itemOf(4, 'deputy-ox', 'succeeded', '2026-12-17T09:00:00.000Z'),
+  {
+    ...itemOf(5, 'zodiac-snake', 'failed', '2026-12-17T11:00:00.000Z'),
+    workKey: 'askbot:post-1',
+    statusChip: { labelKey: STATUS_KEYS.succeeded!, tone: 'ok' },
+    statusConflict: { labelKey: ACCOUNT_CONFLICT_KEY, tone: 'warn' },
+    statusLine: { prefixLabelKey: ACCOUNT_SENT_KEY, detailLabelKey: ACCOUNT_CONFLICT_KEY }
+  },
+  {
+    ...itemOf(6, 'zodiac-snake', 'succeeded', '2026-12-17T10:30:00.000Z'),
+    workKey: 'askbot:post-2',
+    statusChip: { labelKey: STATUS_KEYS.succeeded!, tone: 'ok' },
+    statusLine: { prefixLabelKey: ACCOUNT_SENT_KEY }
+  }
 ]
 const activity: WorkLogActivitySnapshot = {
   revision: 1,
@@ -87,6 +123,16 @@ function legacyCellStatus(actor: { enabled: boolean; running: number; lastOccurr
 }
 function legacyCardStatus(status: string): string {
   return copy.status[status as keyof typeof copy.status] ?? status
+}
+function legacyConcludedStatus(item: WorkLogListItem): string {
+  const account = ACCOUNTS[item.workKey]
+  if (account === undefined) return item.status
+  return account.conclusion === 'ok' || account.conclusion === 'partial' ? 'succeeded' : item.status
+}
+function legacyAccountLine(item: WorkLogListItem): string {
+  const account = ACCOUNTS[item.workKey]
+  if (account === undefined) return ''
+  return account.conflict ? '已发出 · 记录说失败（以账为准）' : '已发出'
 }
 
 /** 迁移前殿的参照实现（只画并排对比关心的四处；类名沿用旧前缀）。 */
@@ -132,8 +178,11 @@ function LegacyHall(props: Readonly<{
           <li key={item.workKey} data-actor={item.actorKey}>
             <button type="button" className="zodiac-hall__card">
               <span className="zodiac-hall__card-head">
-                <span className="status-pill__label">{legacyCardStatus(item.status)}</span>
+                <span className="status-pill__label">{legacyCardStatus(legacyConcludedStatus(item))}</span>
               </span>
+              {legacyAccountLine(item) === '' ? null : (
+                <span className="zodiac-hall__card-account">{legacyAccountLine(item)}</span>
+              )}
             </button>
           </li>
         ))}
@@ -189,6 +238,7 @@ function extract(el: ParentNode) {
       status: node.querySelector('.agent-hall__actor-status')?.textContent ?? ''
     })),
     cards: [...el.querySelectorAll('.agent-hall__card-head')].map((node) => node.querySelector('.status-pill__label')?.textContent ?? ''),
+    accountLines: [...el.querySelectorAll('.agent-hall__card-account')].map((node) => node.textContent ?? ''),
     cardCount: el.querySelectorAll('.agent-hall__card').length,
     activityCount: el.querySelectorAll('.agent-hall__activity-item').length
   }
@@ -201,6 +251,7 @@ function extractLegacy(el: ParentNode) {
       status: node.querySelector('.zodiac-hall__actor-status')?.textContent ?? ''
     })),
     cards: [...el.querySelectorAll('.zodiac-hall__card-head')].map((node) => node.querySelector('.status-pill__label')?.textContent ?? ''),
+    accountLines: [...el.querySelectorAll('.zodiac-hall__card-account')].map((node) => node.textContent ?? ''),
     cardCount: el.querySelectorAll('.zodiac-hall__card').length,
     activityCount: el.querySelectorAll('.zodiac-hall__activity-item').length
   }
@@ -225,7 +276,7 @@ describe('验收 1：旧新殿同一夹具并排对比', () => {
         declarations,
         language: 'zh-CN',
         copy,
-        resolveText: (key: string) => key,
+        resolveText: resolveProductLabel,
         timeOf: () => '10:00',
         dayOf: () => '2026-12-17',
         onRetry: () => undefined,
@@ -240,6 +291,8 @@ describe('验收 1：旧新殿同一夹具并排对比', () => {
     const fresh = extract(newEl)
     expect(fresh.cells).toEqual(legacy.cells)
     expect(fresh.cards).toEqual(legacy.cards)
+    expect(fresh.accountLines).toEqual(legacy.accountLines)
+    expect(fresh.accountLines).toEqual(['已发出 · 记录说失败（以账为准）', '已发出'])
     expect(fresh.cardCount).toBe(legacy.cardCount)
     expect(fresh.activityCount).toBe(legacy.activityCount)
     // 有意差异 1：丑牛事业部整组不画（按 §9.1 撤掉；新殿无该组）。

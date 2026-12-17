@@ -58,6 +58,8 @@ export type WorkLogListItem = Readonly<{
   statusChip?: import('../contracts/verdict').HallStatusChip
   /** 两源打架（产品账给的通用药丸形状，与 statusChip 同构）；没有就不出现。 */
   statusConflict?: import('../contracts/verdict').HallStatusChip
+  /** 卡面结论下方那一整行（产品给键；壳按通用形状解析成 `前缀 · 后缀`）；没有就不出现。 */
+  statusLine?: import('../contracts/verdict').HallStatusLine
 }>
 
 export type WorkLogPage = Readonly<{
@@ -104,6 +106,7 @@ export type WorkLogDetail = Readonly<{
   /** 这条链最新一行的通用结论/冲突（与列表同一口径；来自 `HallRecordVerdictPort`）。 */
   statusChip?: import('../contracts/verdict').HallStatusChip
   statusConflict?: import('../contracts/verdict').HallStatusChip
+  statusLine?: import('../contracts/verdict').HallStatusLine
 }>
 
 export type WorkLogCompletenessMiss = 'object' | 'summary' | 'evidence'

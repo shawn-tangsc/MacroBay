@@ -24,7 +24,11 @@ describe('殿行的产品结论端口（主进程）', () => {
     const verdict = hallVerdictOf('askbot:p1', sources({ readPostSource, latestItemOf: () => ({ status: 'failed' }) }))
     expect(verdict).toEqual({
       conclusion: { labelKey: 'pages.intelligence.portal.dashboard.workLog.status.succeeded', tone: 'ok' },
-      conflict: { labelKey: 'pages.intelligence.portal.dashboard.workLog.hall.accountConflict', tone: 'warn' }
+      conflict: { labelKey: 'pages.intelligence.portal.dashboard.workLog.hall.accountConflict', tone: 'warn' },
+      statusLine: {
+        prefixLabelKey: 'pages.intelligence.portal.dashboard.workLog.hall.accountSent',
+        detailLabelKey: 'pages.intelligence.portal.dashboard.workLog.hall.accountConflict'
+      }
     })
   })
 
@@ -33,6 +37,9 @@ describe('殿行的产品结论端口（主进程）', () => {
     const verdict = hallVerdictOf('askbot:p1', sources({ readPostSource, latestItemOf: () => ({ status: 'succeeded' }) }))
     expect(verdict?.conflict).toBeUndefined()
     expect(verdict?.conclusion?.tone).toBe('ok')
+    expect(verdict?.statusLine).toEqual({
+      prefixLabelKey: 'pages.intelligence.portal.dashboard.workLog.hall.accountSent'
+    })
   })
 
   it('发帖单：还在写（writing）→ 结论是进行中；帖库里没有这一单 → 不给结论', () => {
@@ -41,6 +48,7 @@ describe('殿行的产品结论端口（主进程）', () => {
       labelKey: 'pages.intelligence.portal.dashboard.workLog.status.running',
       tone: 'info'
     })
+    expect(writing?.statusLine).toBeUndefined()
     expect(hallVerdictOf('askbot:missing', sources({ readPostSource: () => () => null }))).toBeUndefined()
   })
 
@@ -55,7 +63,8 @@ describe('殿行的产品结论端口（主进程）', () => {
     // 没有工作记录行也能按账给结论（冲突按 null 状态判 = 不冲突）
     const verdict = hallVerdictOf('askbot:p1', sources({ readPostSource: () => () => post('published', [{ result: 'sent' }]) }))
     expect(verdict).toEqual({
-      conclusion: { labelKey: 'pages.intelligence.portal.dashboard.workLog.status.succeeded', tone: 'ok' }
+      conclusion: { labelKey: 'pages.intelligence.portal.dashboard.workLog.status.succeeded', tone: 'ok' },
+      statusLine: { prefixLabelKey: 'pages.intelligence.portal.dashboard.workLog.hall.accountSent' }
     })
   })
 

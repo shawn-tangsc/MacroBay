@@ -10,9 +10,20 @@ export type HallStatusChipTone = 'ok' | 'info' | 'warn' | 'bad' | 'muted'
 
 export type HallStatusChip = Readonly<{ labelKey: string; tone: HallStatusChipTone }>
 
+/**
+ * 卡面结论下方那一整行（旧「已发出 · 记录说失败（以账为准）」）：产品给前缀/后缀文案键与可选色调，
+ * 壳只用 `resolveText` 解析后按 `前缀 · 后缀` 拼出来；任何一段解不出都不印键名。
+ */
+export type HallStatusLine = Readonly<{
+  prefixLabelKey: string
+  detailLabelKey?: string
+  tone?: HallStatusChipTone
+}>
+
 export type HallRecordVerdict = Readonly<{
   conclusion?: HallStatusChip
   conflict?: HallStatusChip
+  statusLine?: HallStatusLine
 }>
 
 export type HallRecordVerdictPort = Readonly<{

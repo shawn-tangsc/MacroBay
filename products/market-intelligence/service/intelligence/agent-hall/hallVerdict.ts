@@ -11,7 +11,7 @@
  *
  * 读不到（帖子库读口没装配 / 抛错）→ 不编结论、不抛到 IPC 层；行仍按记录自己的状态显示。
  */
-import type { HallRecordVerdict, HallRecordVerdictPort, HallStatusChip, HallStatusChipTone } from '@platform/agent-hall/contracts/verdict'
+import type { HallRecordVerdict, HallRecordVerdictPort, HallStatusChip, HallStatusChipTone, HallStatusLine } from '@platform/agent-hall/contracts/verdict'
 
 import type { PostRunSource } from '../../../contracts/postRunSource'
 import {
@@ -26,6 +26,7 @@ import {
 const STATUS_KEY_BASE = 'pages.intelligence.portal.dashboard.workLog.status'
 const POST_OUTCOME_KEY_BASE = 'pages.intelligence.portal.dashboard.workLog.hall.postRun.outcome'
 const ACCOUNT_CONFLICT_KEY = 'pages.intelligence.portal.dashboard.workLog.hall.accountConflict'
+const ACCOUNT_SENT_KEY = 'pages.intelligence.portal.dashboard.workLog.hall.accountSent'
 
 /** 发帖单与生成帖子单的 workKey 前缀（产品账的键形状，只有产品自己认）。 */
 export const HALL_VERDICT_WORK_KEY_PREFIX = Object.freeze({ post: 'askbot:', generation: 'postgen:' })
@@ -82,8 +83,17 @@ export function hallVerdictOf(workKey: string, sources: HallVerdictSources): Hal
     const latest = sources.latestItemOf(workKey)
     const conclusion = runConclusionOf({ account })
     const conflict = accountConflictOf({ account, workLogStatus: latest?.status ?? null })
-    const verdict: { conclusion?: HallStatusChip; conflict?: HallStatusChip } = {}
-    if (conclusion !== null) verdict.conclusion = conclusionChipOf(conclusion, latest?.status ?? 'queued')
+    const verdict: { conclusion?: HallStatusChip; conflict?: HallStatusChip; statusLine?: HallStatusLine } = {}
+    if (conclusion !== null) {
+      verdict.conclusion = conclusionChipOf(conclusion, latest?.status ?? 'queued')
+      // 旧卡面那一行独立文字：账说「已发出」时出现（conclusion ok / partial）；两源打架时以 ` · ` 接在后头。
+      if (conclusion === 'ok' || conclusion === 'partial') {
+        verdict.statusLine = Object.freeze({
+          prefixLabelKey: ACCOUNT_SENT_KEY,
+          ...(conflict ? { detailLabelKey: ACCOUNT_CONFLICT_KEY } : {})
+        })
+      }
+    }
     if (conflict) verdict.conflict = Object.freeze({ labelKey: ACCOUNT_CONFLICT_KEY, tone: 'warn' })
     return Object.keys(verdict).length === 0 ? undefined : Object.freeze(verdict)
   }

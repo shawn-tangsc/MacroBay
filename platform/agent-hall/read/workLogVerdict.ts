@@ -12,7 +12,8 @@ function withChipOf(item: WorkLogListItem, port: HallRecordVerdictPort | undefin
   return Object.freeze({
     ...item,
     ...(verdict.conclusion === undefined ? {} : { statusChip: Object.freeze({ ...verdict.conclusion }) }),
-    ...(verdict.conflict === undefined ? {} : { statusConflict: Object.freeze({ ...verdict.conflict }) })
+    ...(verdict.conflict === undefined ? {} : { statusConflict: Object.freeze({ ...verdict.conflict }) }),
+    ...(verdict.statusLine === undefined ? {} : { statusLine: Object.freeze({ ...verdict.statusLine }) })
   })
 }
 
@@ -27,6 +28,7 @@ export function applyHallVerdictsOnDetail(detail: WorkLogDetail, port: HallRecor
   return Object.freeze({
     ...detail,
     ...(verdict.conclusion === undefined ? {} : { statusChip: Object.freeze({ ...verdict.conclusion }) }),
-    ...(verdict.conflict === undefined ? {} : { statusConflict: Object.freeze({ ...verdict.conflict }) })
+    ...(verdict.conflict === undefined ? {} : { statusConflict: Object.freeze({ ...verdict.conflict }) }),
+    ...(verdict.statusLine === undefined ? {} : { statusLine: Object.freeze({ ...verdict.statusLine }) })
   })
 }

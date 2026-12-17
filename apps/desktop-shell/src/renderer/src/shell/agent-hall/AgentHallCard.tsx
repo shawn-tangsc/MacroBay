@@ -73,8 +73,19 @@ export function AgentHallCard(props: AgentHallCardProps): ReactElement {
   const ring = actorRingStyleOf({ color: actorColorNameOf(roster, item.actorKey), enabled })
 
   const pill = cardStatusPillOf({ item, copy, resolveText })
+  const statusLine = item.statusLine
+  const statusLinePrefix = statusLine === undefined ? '' : resolveHallKey(copy, statusLine.prefixLabelKey, resolveText)
+  const statusLineDetail =
+    statusLine?.detailLabelKey === undefined ? '' : resolveHallKey(copy, statusLine.detailLabelKey, resolveText)
+  const statusLineText =
+    statusLinePrefix === '' ? '' : statusLineDetail === '' ? statusLinePrefix : `${statusLinePrefix} · ${statusLineDetail}`
   const conflictChip = item.statusConflict
-  const conflictText = conflictChip === undefined ? '' : resolveHallKey(copy, conflictChip.labelKey, resolveText)
+  // 有 statusLine（旧卡面整行）就只画那一行；否则才退回通用冲突药丸行——同一个冲突不说两遍。
+  const accountText =
+    statusLineText !== ''
+      ? statusLineText
+      : conflictChip === undefined ? '' : resolveHallKey(copy, conflictChip.labelKey, resolveText)
+  const accountTone = statusLine?.tone ?? conflictChip?.tone
   const records = item.recordCount ?? null
   const rawRuleTrigger = item.ruleTrigger ?? null
   const ruleTrigger = rawRuleTrigger !== null && !isInternalIdentifier(rawRuleTrigger) ? rawRuleTrigger : null
@@ -145,8 +156,8 @@ export function AgentHallCard(props: AgentHallCardProps): ReactElement {
         ) : failureReason !== '' ? null : item.summary === undefined || item.summary.trim() === '' ? null : (
           <span className="agent-hall__card-note">{item.summary.trim()}</span>
         )}
-        {conflictChip !== undefined && conflictText !== '' ? (
-          <span className="agent-hall__card-account" data-tone={conflictChip.tone}>{conflictText}</span>
+        {accountText !== '' ? (
+          <span className="agent-hall__card-account" {...(accountTone === undefined ? {} : { 'data-tone': accountTone })}>{accountText}</span>
         ) : null}
         {item.deepReviewTransferred === true ? (
           <span className="agent-hall__transferred">{copy.transferredDeepReview}</span>
