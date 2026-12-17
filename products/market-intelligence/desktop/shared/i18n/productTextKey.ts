@@ -25,7 +25,10 @@ import {
 export { formatProductText, productTextKeys, resolveProductTextKey, type ProductTextLanguage }
 
 /** 绑定当前壳层语言；组件里直接 `const resolve = useProductTextKey()`。 */
-export function useProductTextKey(): (key: string) => string {
+export function useProductTextKey(): (key: string, params?: Readonly<Record<string, string | number>>) => string {
   const language = useShellLanguage()
-  return useMemo(() => (key: string) => resolveProductTextKey(language, key), [language])
+  return useMemo(
+    () => (key: string, params?: Readonly<Record<string, string | number>>) => resolveProductTextKey(language, key, params),
+    [language]
+  )
 }

@@ -20,19 +20,21 @@ import './agentHallAvatars'
  * 动作在抽屉标题行里，所以 `compact` 时不画这一段。
  */
 /** 产品文案解析口适配：壳殿用真实 actorKey 拼兜底动作词键，这里映射到产品的角色后缀键。 */
-function resolveHallText(resolveText: (key: string) => string): (key: string, params?: Readonly<Record<string, string | number>>) => string {
+function resolveHallText(
+  resolveText: (key: string, params?: Readonly<Record<string, string | number>>) => string
+): (key: string, params?: Readonly<Record<string, string | number>>) => string {
   const ACTION_PREFIX = 'pages.intelligence.portal.dashboard.workLog.hall.action.'
-  return (key, _params) => {
+  return (key, params) => {
     if (key.startsWith(ACTION_PREFIX)) {
-      return resolveText(`${ACTION_PREFIX}${key.slice(ACTION_PREFIX.length).replace(/^zodiac-/, '')}`)
+      return resolveText(`${ACTION_PREFIX}${key.slice(ACTION_PREFIX.length).replace(/^zodiac-/, '')}`, params)
     }
-    return resolveText(key)
+    return resolveText(key, params)
   }
 }
 
 export function AnalysisHallNode(input: Readonly<{
   compact: boolean
-  resolveText: (key: string) => string
+  resolveText: (key: string, params?: Readonly<Record<string, string | number>>) => string
   timeline: Pick<UseMarketAnalysisTimelineResult, 'state' | 'requestState' | 'requestRefreshAnalysis'>
   text: Readonly<{
     refreshAnalysis: string
