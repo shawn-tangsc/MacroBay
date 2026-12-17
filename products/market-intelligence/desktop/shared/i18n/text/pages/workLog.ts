@@ -93,7 +93,7 @@ export const workLogText = {
       },
       /* 祖师爷 · 频道应答（2026-12-18）：每次频道入站应答一条工作记录。 */
       channelReply: '频道应答',
-      channelReplyReason: '原因',
+      channelReplyReason: '失败原因',
       // 第二行只放对象（用户 2026-12-12）：动作已经在第一行写着，句式里再写一遍「研判/复盘/播报」
       // 就是同一句话说两遍。整行读作：动作（头行）/ 对象（这里）/ 结果（摘要行）。
       subject: '「{object}」',
@@ -448,7 +448,7 @@ export const workLogText = {
         'channel-bot': 'Channel reply'
       },
       channelReply: 'Channel reply',
-      channelReplyReason: 'Reason',
+      channelReplyReason: 'Failure reason',
       // Second line carries the object only (user 2026-12-12): the action is already on the first line.
       subject: '“{object}”',
       direction: { bullish: 'Bullish', bearish: 'Bearish', range: 'Range', undecided: 'Not judged', neutral: 'Neutral', mixed: 'Split' },
