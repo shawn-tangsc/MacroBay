@@ -427,7 +427,7 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
             timeZone={resolveShellTimeZone(settings.timeZone)}>
             {renderWorkspacePages()}
           </MainWindowPanelArea>
-          <ShellAgentDock label={t.nav.bypass} labelKey="nav.bypass" statusLabels={t.agentDock.status} />
+          <ShellAgentDock label={t.nav.chief} labelKey="nav.chief" statusLabels={t.agentDock.status} />
         </div>
       </main>
       </div>

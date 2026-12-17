@@ -40,7 +40,7 @@ async function mount(): Promise<HTMLElement> {
     root!.render(
       <ShellAgentDock
         label="小道童一卦"
-        labelKey="nav.bypass"
+        labelKey="nav.chief"
         statusLabels={{
           starting: '小道童正在启动',
           open: '小道童已打开',

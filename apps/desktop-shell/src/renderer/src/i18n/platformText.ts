@@ -17,13 +17,8 @@ export type PlatformText = {
     subtitle: string
   }
   nav: {
-    workspace: string
-    chat: string
-    assistants: string
-    agents: string
-    bypass: string
-    data: string
-    docs: string
+    /** 小道童一卦（agent 页/浮钮的读屏名，与平台固定角色名同一个词）。 */
+    chief: string
     settings: string
     /** 内置首页（总览页）的菜单名。 */
     home: string
@@ -80,15 +75,6 @@ export type PlatformText = {
       open: string
       failed: string
     }
-  }
-  /** 小道童一卦（旁路页，菜单名见 `nav.bypass`）：加载文案、缺凭据那句、以及被看板抽屉占用时的占位与取回。 */
-  bypass: {
-    loading: string
-    /** 没有可用的 DeepSeek 凭据时，界面上要说的话（不出现它的登录页）。 */
-    needsModel: string
-    /** 同一份视图只能挂一处：抽屉拿着时，页签这一页显示这句。 */
-    inDrawer: string
-    takeBack: string
   }
   status: {
     productLoaded: string
@@ -1727,13 +1713,7 @@ export const platformText: Record<AppLanguage, PlatformText> = {
       subtitle: '基础工作台'
     },
     nav: {
-      workspace: '工作台',
-      chat: '聊天',
-      assistants: '助手',
-      agents: '智能体',
-      bypass: CHIEF_NAME,
-      data: '数据',
-      docs: '文档',
+      chief: CHIEF_NAME,
       settings: '设置',
       home: '生肖殿'
     },
@@ -1778,12 +1758,6 @@ export const platformText: Record<AppLanguage, PlatformText> = {
         open: '小道童已打开',
         failed: '小道童启动失败，点按重试'
       }
-    },
-    bypass: {
-      loading: '正在启动它自己的界面…',
-      needsModel: '这一页要用观潮里配好的 DeepSeek 供应商。请先去「模型设置」填一个 API Key，回来再点一次。',
-      inDrawer: '这一页正在看板的抽屉里打开。',
-      takeBack: '取回到这里'
     },
     status: {
       productLoaded: '个产品已加载',
@@ -3235,15 +3209,7 @@ export const platformText: Record<AppLanguage, PlatformText> = {
       subtitle: 'Platform workspace'
     },
     nav: {
-      workspace: 'Workspace',
-      chat: 'Chat',
-      assistants: 'Assistants',
-      agents: 'Agents',
-      // 用户 2026-12-14：「菜单名字给我改了，叫小道童一卦」。英文没有指定，给一个能用的名字，
-      // 不把「AI (Direct)」留在界面上（那一页已经不是「直连 AI」的语义了）。
-      bypass: CHIEF_NAME_EN,
-      data: 'Data',
-      docs: 'Docs',
+      chief: CHIEF_NAME_EN,
       settings: 'Settings',
       home: 'Zodiac Hall'
     },
@@ -3288,12 +3254,6 @@ export const platformText: Record<AppLanguage, PlatformText> = {
         open: 'Xiao Daotong is open',
         failed: 'Xiao Daotong failed to start. Press to retry'
       }
-    },
-    bypass: {
-      loading: 'Starting its own interface…',
-      needsModel: 'This page uses the DeepSeek provider configured in this app. Add an API Key in Model settings, then open it again.',
-      inDrawer: 'This page is open in the dashboard drawer.',
-      takeBack: 'Bring it back here'
     },
     status: {
       productLoaded: 'product loaded',

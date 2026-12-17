@@ -130,7 +130,7 @@ export class WorkspaceRegistrationError extends Error {
 /**
  * P2-01：一级菜单页面的统一描述注册（registry 权威；shell 只做本地 loader 投影，不作为 Main 的信任来源）。
  * 内置页与产品页的可见文案 owner 不同，因此**只能有一个**来源：
- *  - `titleKey`：平台 shell 文案键（如 `nav.assistants`），可见文案仍在 shell 的 platformText；
+ *  - `titleKey`：平台 shell 文案键（如 `nav.home`），可见文案仍在 shell 的 platformText；
  *  - `title`：产品 manifest 的双语标题（产品页）。
  * `menuKey` 是 shell 一级菜单键（内置页 = pageId；产品页 = 产品路由路径）。
  */
