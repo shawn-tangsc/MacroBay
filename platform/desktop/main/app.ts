@@ -64,6 +64,9 @@ import { createProductIpcInvoker } from './productIpcInvoker'
 import { registerWindowIpc } from './ipc/windowIpc'
 import { registerWebIpc } from './ipc/webIpc'
 import { registerChannelIpc } from './ipc/channelIpc'
+import { registerAgentHallIpc } from './ipc/agentHallIpc'
+import { registerAgentHallEventSender } from '../../agent-hall/runtime/events'
+import { registerAgentHallDutyPort } from '../../agent-hall/contracts/projection'
 import { createMainWindowHost } from './window/mainWindow'
 import { createQuitOrchestrator, createRuntimeDisposer } from './lifecycle/quit'
 import { registerPlatformRetentionJobs } from './platformRetentionJobs'
@@ -314,6 +317,7 @@ const {
   qqRuntimeManager,
   discordRuntimeManager,
   wechatRuntimeManager,
+  channelDispatchRuns,
   telegramRuntimeMaintenance,
   slackRuntimeMaintenance,
   larkRuntimeMaintenance,
@@ -484,6 +488,7 @@ function registerIpcHandlers(
 
   // Web Search 8 个 handler 搬到 ipc/webIpc.ts；缓存 5 个已在 storageIpc 那一处接线。
   registerWebIpc(ipcMain, { webSearch: webSearchIpcHandlers })
+  registerAgentHallIpc(ipcMain)
 
   registerNotificationIpcHandlers()
   configureDshComposition({ getMainWindow, userDataDir: app.getPath('userData'), isPackaged: app.isPackaged, resourcesPath: process.resourcesPath, getProviderState: providerStore.getState, revealApiKey: (providerId) => providerStore.revealApiKey(providerId), getThemeMode: async () => (await settingsStore.readStartup()).themeMode, onSettingsCommitted: settingsStore.onCommitted, getNetworkSettings: async () => (await settingsStore.readStartup()).network, getTimeZone: () => shellTimeZone.get(), syncAgentNames: async () => { syncChannelAgentNames({ database: agentDatabase, desired: productManifests.flatMap((manifest) => manifest.agents.map((agent) => ({ id: agent.id, name: agent.title }))), log: (event, fields) => appLog.log('info', event, fields) }) } })
@@ -527,6 +532,10 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
   registerProductIpcEventSender((productId, event, data) => {
     safeSendToMainWindow(getMainWindow, IpcChannels.productIpcEvent, { productId, event, data })
   })
+  registerAgentHallEventSender((event, payload) => {
+    safeSendToMainWindow(getMainWindow, event === 'appended' ? IpcChannels.agentHallAppended : IpcChannels.agentHallActivityEvent, payload)
+  })
+  registerAgentHallDutyPort({ read: () => channelDispatchRuns.summaryForDay({ timeZone: shellTimeZone.get() }) })
   const productIpcRegistry = createProductIpcRegistry()
   setProductIpcRegistryForDisposal(productIpcRegistry)
   /**

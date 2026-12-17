@@ -24,6 +24,7 @@ import {
   type ZodiacActorKey, LEGACY_WORK_LOG_STATUS_MAP } from '../../../contracts/workLog'
 import { chiefWorkLogActor, workLogActors } from '../../../contracts/workLogActors'
 import { configureWorkRecordRuntime } from '@platform/agent-hall/runtime/records'
+import { ensureProductAgentHallPorts } from '../agent-hall/registerProductAgentHallPorts'
 import { reconcileOpenAgentTasks } from '@platform/agent-hall/ai/reconcileAgentTasks'
 import { recordWork as platformRecordWork } from '@platform/agent-hall/store/workLogStore'
 import { hasTerminalWorkRecordRow, withWorkRecordTransaction } from '@platform/agent-hall/store/workLogHelpers'
@@ -380,7 +381,7 @@ export function createWorkLogStore(database: DatabaseSync, options: WorkLogStore
     }
     return newsAnalysisDetail === undefined ? base : Object.freeze({ ...base, newsAnalysisDetail })
   }
-  return Object.freeze({
+  const store = Object.freeze({
     appendWorkLog,
     ...reader,
     detail: detailWithNewsAnalysis,
@@ -388,6 +389,8 @@ export function createWorkLogStore(database: DatabaseSync, options: WorkLogStore
       detailReaders = Object.freeze({ ...detailReaders, ...next })
     }
   })
+  ensureProductAgentHallPorts(store)
+  return store
 }
 
 

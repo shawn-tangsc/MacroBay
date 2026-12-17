@@ -52,6 +52,37 @@ export {
 
 export { createWorkLogReader, type WorkLogReader } from './read/workLogReader'
 
+export {
+  currentAgentHallReadPorts,
+  registerAgentHallReadPorts,
+  type AgentHallReadPorts
+} from './contracts/readPorts'
+export {
+  agentHallActorPolicy,
+  currentAgentRoster,
+  registerAgentRoster
+} from './contracts/rosterRegistry'
+export {
+  buildAgentHallProjection,
+  registerAgentHallDutyPort,
+  type AgentHallDeclarationProjection,
+  type AgentHallDutyPort,
+  type AgentHallDutyProjection,
+  type AgentHallProjection,
+  type AgentHallRosterEntry
+} from './contracts/projection'
+export {
+  currentHallRecordVerdictPort,
+  registerHallRecordVerdictPort,
+  type HallRecordVerdict,
+  type HallRecordVerdictPort,
+  type HallStatusChip,
+  type HallStatusChipTone
+} from './contracts/verdict'
+export { emitAgentHallActivity, emitAgentHallAppended, registerAgentHallEventSender } from './runtime/events'
+export { applyHallVerdictsOnDetail, applyHallVerdictsOnPage } from './read/workLogVerdict'
+export { parseAgentHallListInput } from './read/workLogListRequest'
+
 export { runAgentTask, type AgentTaskInput, type AgentTaskResult } from './ai/runAgentTask'
 export { beginAgentTask, runAgentTaskWithPort, type AgentTaskHandle } from './ai/agentTaskHandle'
 export { reconcileOpenAgentTasks, type ReconcileResult } from './ai/reconcileAgentTasks'

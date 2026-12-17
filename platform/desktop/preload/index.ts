@@ -4,6 +4,7 @@ import { IpcChannels } from '../ipc/channels'
 import { createAgentWindowNamespace } from './namespaces/agentWindow'
 import { createDshNamespace } from './namespaces/dsh'
 import { createAgentRolesNamespace } from './namespaces/agentRoles'
+import { createAgentHallNamespace } from './namespaces/agentHall'
 import { createLocalMcpNamespace } from './namespaces/localMcp'
 import { createNotificationsNamespace } from './namespaces/notifications'
 import type {
@@ -274,6 +275,7 @@ const api = {
   dsh: createDshNamespace(ipcRenderer),
   /** 花名册角色（设置 › AI 角色）：四条，只服务那一屏。 */
   agentRoles: createAgentRolesNamespace(ipcRenderer),
+  agentHall: createAgentHallNamespace(ipcRenderer),
   localMcp: createLocalMcpNamespace(ipcRenderer),
   jobs: {
     getRun: (runId: string) => ipcRenderer.invoke(IpcChannels.jobsGetRun, runId),

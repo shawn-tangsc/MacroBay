@@ -1,0 +1,25 @@
+/**
+ * 产品装配期的殿端口注册（B1）：名册只注册一次（平台从同一份派生写权限与显示名单）；
+ * 读口只在平台还没人注册时登记一次（平台 IPC handler 只转发）。
+ */
+import { currentAgentHallReadPorts, registerAgentHallReadPorts } from '@platform/agent-hall/contracts/readPorts'
+import { currentAgentRoster, registerAgentRoster } from '@platform/agent-hall/contracts/rosterRegistry'
+
+import { currentWorkLogActivity } from '../store/workLogActivity'
+import type { WorkLogStore } from '../store/workLogStore'
+import { marketIntelligenceAgentRoster } from './agentRoster'
+
+export function ensureProductAgentHallPorts(
+  store: Pick<WorkLogStore, 'list' | 'detail' | 'statusSummary' | 'completeness'>
+): void {
+  if (currentAgentRoster() === undefined) registerAgentRoster(marketIntelligenceAgentRoster)
+  if (currentAgentHallReadPorts() !== undefined) return
+  registerAgentHallReadPorts({
+    // 产品的存储口还带着旧窄类型（ZodiacActorKey）；平台读口收的是名册开放的 string[]，形状相同。
+    list: (input) => store.list(input as never),
+    detail: (workKey) => store.detail(workKey),
+    statusSummary: (input) => store.statusSummary(input),
+    completeness: (input) => store.completeness(input),
+    activity: () => currentWorkLogActivity()?.snapshot()
+  })
+}

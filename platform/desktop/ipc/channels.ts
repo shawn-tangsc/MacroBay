@@ -322,6 +322,16 @@ export const IpcChannels = {
   agentRolesApply: 'platform:agent-roles-apply',
   /** 用代码里的清单重写角色配置文件：不删 bot、不删会话（2026-12-11 用户要求的出路）。 */
   agentRolesRebuildConfig: 'platform:agent-roles-rebuild-config',
+  /** 殿（agent-hall）的平台通道：只读六件 + 两条事件（B1，不走产品 invoke）。 */
+  agentHallProjection: 'platform:agent-hall-projection',
+  agentHallList: 'platform:agent-hall-list',
+  agentHallDetail: 'platform:agent-hall-detail',
+  agentHallActivity: 'platform:agent-hall-activity',
+  agentHallStatusSummary: 'platform:agent-hall-status-summary',
+  agentHallCompleteness: 'platform:agent-hall-completeness',
+  /** 写者提交后只发 `{ maxSeq }`；渲染层收到自己拉增量。 */
+  agentHallAppended: 'platform:agent-hall-appended',
+  agentHallActivityEvent: 'platform:agent-hall-activity-event',
   /** 通用 product IPC 分发：payload 为 (productId, method, data?) */
   productIpcInvoke: 'platform:product-ipc-invoke',
   /** 通用 product IPC 事件：payload 为 { productId, event, data } */

@@ -54,6 +54,10 @@ export type WorkLogListItem = Readonly<{
   monitor?: WorkLogMonitor
   /** 读口现算的格子（不进库）：缺输入的行没有这个字段，不把「算不出」当「准时」。 */
   computedFields?: Readonly<Record<string, unknown>>
+  /** 产品账给的通用结论（`HallRecordVerdictPort`）；没有就不出现。 */
+  statusChip?: import('../contracts/verdict').HallStatusChip
+  /** 两源打架（产品账给的通用布尔）；没有就不出现。 */
+  statusConflict?: true
 }>
 
 export type WorkLogPage = Readonly<{
@@ -97,6 +101,9 @@ export type WorkLogDetail = Readonly<{
    * 有它时界面说「没读到」，没有它又没有 `rowDetail` 才是「确实没有」。
    */
   detailUnavailable?: true
+  /** 这条链最新一行的通用结论/冲突（与列表同一口径；来自 `HallRecordVerdictPort`）。 */
+  statusChip?: import('../contracts/verdict').HallStatusChip
+  statusConflict?: true
 }>
 
 export type WorkLogCompletenessMiss = 'object' | 'summary' | 'evidence'

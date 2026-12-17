@@ -23,6 +23,7 @@ function toRosterAgent(role: AgentRole): RosterAgent {
     role: lead ? 'lead' : 'deputy',
     ...(role.ownerAgentId === undefined ? {} : { ownerAgentId: role.ownerAgentId }),
     title: Object.freeze({ 'zh-CN': role.zh, 'en-US': role.en }),
+    ...(role.color === undefined ? {} : { color: role.color }),
     order: Number(role.order)
   })
 }

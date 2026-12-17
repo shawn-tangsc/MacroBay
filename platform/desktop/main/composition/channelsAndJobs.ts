@@ -403,6 +403,7 @@ export function createChannelsAndJobs(ports: ChannelsAndJobsPorts) {
     qqRuntimeManager,
     discordRuntimeManager,
     wechatRuntimeManager,
+    channelDispatchRuns,
     telegramRuntimeMaintenance,
     slackRuntimeMaintenance,
     larkRuntimeMaintenance,

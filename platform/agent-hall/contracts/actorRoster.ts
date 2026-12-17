@@ -24,6 +24,8 @@ export type RosterAgent = Readonly<{
   ownerAgentId?: string
   title: LocalizedText
   avatarUrl?: string
+  /** DS Bot 调色板名（可选；壳只按名字取色 token）。 */
+  color?: string
   order: number
 }>
 
