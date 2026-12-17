@@ -60,13 +60,13 @@ const DS_BOT_FAILURE_REASON: Record<ChannelAnswerFailureKind, DispatchFailureRea
  * 投递（同一条 `inbound-reply`、同一份 run 记录，所以重试与去重语义不变），拿回具名失败就
  * 落进同一份 dispatch 原因并给读者一句对应的话。
  *
- * 由注入方决定「哪些频道走它」（映射见 `channelDsBotBinding`）；这里不认识任何产品 id。
+ * 由注入方决定「哪些频道走它」（当前是 DSH 框架提供的应答源）；这里不认识任何产品 id。
  */
 export type ChannelAnswerOutcome =
   | { ok: true; text: string }
   | { ok: false; kind: ChannelAnswerFailureKind; detail?: string }
 
-/** 交给外接应答源时用的路由（由注入方按 `channelDsBotBinding` 决定，这里只执行）。 */
+/** 交给外接应答源时用的路由（由注入方决定，这里只执行）。 */
 /**
  * 「这条回复为什么没解析到来源」（2026-12-10）：三件事必须分开，否则日志只会说「查不到」。
  * - `push-record`：按推送记录查到了，归属到那个角色；
