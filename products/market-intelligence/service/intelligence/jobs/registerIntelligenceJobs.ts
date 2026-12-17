@@ -14,6 +14,7 @@ import { settledSegmentDriftLogLine, type SettledSegmentDrift } from '../capital
 import type { TranslateIntelligenceItemsJobInput } from '../schema/intelligenceTranslation'
 import { enqueueIntelligencePipelineJobs } from './enqueueIntelligencePipelineJobs'
 import { registerRawRecordRecoveryJob } from './rawRecordRecoveryJob'
+import { beginSourceCollectionWorkLog } from './sourceCollectionWorkLog'
 import {
   INTELLIGENCE_ARCHIVE_COMPACTION_JOB,
   INTELLIGENCE_ASSESS_CHANGED_ITEMS_JOB,
@@ -63,6 +64,9 @@ export function registerIntelligenceJobs(
   jobRuntime.registerHandler(INTELLIGENCE_COLLECT_SOURCE_JOB, async (payload, context) => {
     const input = payload as { sourceId: string; runId?: string }
     await context.log({ level: 'info', message: `Collecting source ${input.sourceId}.` })
+    const runId = input.runId ?? context.jobRunId
+    const collectionLog = beginSourceCollectionWorkLog({ sourceId: input.sourceId, runId })
+    try {
     if (isDefillamaStablecoinRetiredPath(input.sourceId)) {
       const refreshed = await deps.capitalConditions?.refresh()
       /**
@@ -76,6 +80,7 @@ export function registerIntelligenceJobs(
         level: readStablecoinRefreshState(refreshed) === 'unavailable' ? 'warn' : 'info',
         message: stablecoinRefreshLogMessage(refreshed)
       })
+      collectionLog.finish()
       return
     }
     // 路由按「这个源声明了 etf-net-flow」走，不认具体 id：以后加源只改注册表声明。
@@ -90,6 +95,7 @@ export function registerIntelligenceJobs(
           message: `ETF window refresh: ${refreshed.state}${refreshed.reason ? ` (${refreshed.reason})` : ''}.`
         })
       }
+      collectionLog.finish()
       return
     }
     // One source, two series: the funding rate and the notional open interest it cannot be
@@ -98,6 +104,7 @@ export function registerIntelligenceJobs(
     if (input.sourceId === 'binance-futures-positioning') {
       await deps.fundingRateHistory?.refresh()
       await deps.openInterest?.refresh({ log: context.log })
+      collectionLog.finish()
       return
     }
     // 这个源在这次采集**之前**库里有没有条目：没有就是「建档」那一轮（一次几百条也不该响一遍）。
@@ -105,7 +112,7 @@ export function registerIntelligenceJobs(
     const sourceHadItems = deps.pipeline.listItems().some((item) => item.sourceId === input.sourceId)
     const result = await pipeline.collectSource({
       sourceId: input.sourceId,
-      runId: input.runId ?? context.jobRunId
+      runId
     })
     // 一次采集必须留下可查的数字（用户 2026-11-07）：以前这里什么都不记，于是
     // 「今天真的没有新文章」与「抓到了但一条没写进去」在运行记录里长得一模一样。
@@ -138,6 +145,15 @@ export function registerIntelligenceJobs(
       sourceId: input.sourceId,
       ...(sourceHadItems ? {} : { firstCollection: true })
     })
+    if (reasonCode === undefined) {
+      collectionLog.finish({ counts: result.counts })
+    } else {
+      collectionLog.fail({ counts: result.counts, reason: result.reason ?? reasonCode, reasonCode })
+    }
+    } catch (error) {
+      collectionLog.fail({ reason: error instanceof Error ? error.message : String(error) })
+      throw error
+    }
   })
 
   jobRuntime.registerHandler(INTELLIGENCE_NORMALIZE_RAW_RECORDS_JOB, async (payload, context) => {
