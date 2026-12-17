@@ -162,22 +162,30 @@
 .mbh-earlier {
   margin-top: 8px;
 }
-.mbh-root .mbh-actions .ant-btn:not(:disabled) {
+/* 几何对所有状态生效：启用/禁用切换不换内边距、不丢圆角。 */
+.mbh-root .mbh-actions .ant-btn {
   font-size: var(--mbh-fs-11);
   padding: 6px 11px;
   border-radius: 9px;
-  border: 1px solid rgba(61, 255, 240, 0.35);
-  background: linear-gradient(180deg, rgba(61, 255, 240, 0.15), rgba(61, 255, 240, 0.04));
-  color: var(--text);
+  border-width: 1px;
+  border-style: solid;
   font-family: inherit;
 }
+/* 外观只在可用态：禁用时交回禁用外观，不跟岛内启用色。 */
+.mbh-root .mbh-actions .ant-btn:not(:disabled) {
+  border-color: rgba(61, 255, 240, 0.35);
+  background: linear-gradient(180deg, rgba(61, 255, 240, 0.15), rgba(61, 255, 240, 0.04));
+  color: var(--text);
+}
 .mbh-root .mbh-actions .ant-btn[data-demo-static] {
-  /* 只有示例模式两颗静态占位按钮保持 100% 不透明（按设计稿样貌）；
-     真实模式的 disabled 交回 antd 禁用色 + 平台 0.45 弱化，读者一眼看出点不了。 */
+  /* 只有示例模式两颗静态占位按钮保持 100% 不透明（按设计稿样貌）。 */
   opacity: 1;
 }
 .mbh-root .mbh-actions .ant-btn:disabled {
-  opacity: 0.45;
+  /* 禁用只弱化底与描边、不压字：字保持可读的 muted，不把透明度乘到字上。 */
+  border-color: rgba(61, 255, 240, 0.15);
+  background: rgba(61, 255, 240, 0.04);
+  color: var(--muted);
 }
 
 .mbh-stage {
