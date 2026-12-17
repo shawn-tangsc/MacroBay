@@ -39,6 +39,7 @@ import { asAskBotDeliveryPart, askBotOriginFor, deliverAskBotResult, withAskOrig
 import { createAskBotFailureReporter } from '../../composition/askBotFailureWiring'
 import { getAskBotUsageDatabase } from '../../composition/askBotUsageDatabase'
 import { recordAskBotUsage } from '../../composition/askBotUsage'
+import { beginChiefWorkLog } from '../../chiefWorkLog'
 
 /**
  * 合并后**没有调用者身份**了：服务端一份令牌，谁都能调。
@@ -242,7 +243,40 @@ export function createAskBotPlatformTool(input: {
   const askWithOrigin = withAskOrigin(askBot)
 
   // 调用者身份传空：合并后没有 per-bot 令牌，记账会把它记成 null + identitySource:'mcp-shared'。
-  const tool = createAskBotTool(askWithOrigin, listAskBotWorkflowNames, input.log)
+  const innerTool = createAskBotTool(askWithOrigin, listAskBotWorkflowNames, input.log)
+  let dispatchSequence = 0
+  const tool = {
+    name: innerTool.name,
+    description: innerTool.description,
+    readOnly: innerTool.readOnly,
+    get inputSchema() { return innerTool.inputSchema },
+    call: async (raw: unknown) => {
+      const args = (raw ?? {}) as { botName?: unknown; workflow?: unknown; requestKey?: unknown }
+      const target = String(args.botName ?? '').trim()
+      const workflow = String(args.workflow ?? '').trim()
+      const requestKey = typeof args.requestKey === 'string' && args.requestKey !== '' ? args.requestKey : undefined
+      const action = beginChiefWorkLog({
+        kind: 'dispatch',
+        workKey: `chief:dispatch:${requestKey ?? `call-${Date.now()}-${++dispatchSequence}`}`,
+        titleParams: { target },
+        payload: { ...(target === '' ? {} : { target }), ...(workflow === '' ? {} : { workflow }) },
+        log: (event, fields) => input.log(event, fields)
+      })
+      try {
+        const result = await innerTool.call(raw)
+        if (result.isError === true) {
+          const failure = result.structuredContent?.failure
+          action.fail(typeof failure === 'string' ? failure : 'ask-bot-failed', { ...(target === '' ? {} : { target }), ...(workflow === '' ? {} : { workflow }) })
+        } else {
+          action.finish({ ...(target === '' ? {} : { target }), ...(workflow === '' ? {} : { workflow }) })
+        }
+        return result
+      } catch (error) {
+        action.fail('tool-failed', { ...(target === '' ? {} : { target }), ...(workflow === '' ? {} : { workflow }) })
+        throw error
+      }
+    }
+  }
   // 观测由工具外壳自己落（`4dab08525`：进门/失败/提前返回各一行，带用例）。
   // 这里不再包一层，免得同一次调用打两遍。
   // 一行说明它挂在哪台、叫什么：合并之后**没有第二台服务了**，别让人以为还有。

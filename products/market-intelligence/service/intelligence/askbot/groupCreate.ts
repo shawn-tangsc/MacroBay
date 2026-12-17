@@ -11,6 +11,7 @@ import type { AskOtherResult } from '@platform/ai/agent/capabilities/askBot'
 
 import { POST_GROUP_CREATE_TIMEOUT_MS } from './postWorkflowTimeouts'
 import { parseGroupNoticeStatus, parseGroupReply } from './publishGroupRequest'
+import { beginChiefProductWorkLog } from './chiefActionWorkLog'
 
 const PROBE_GOAL = '群建好了吗？建好了只回一行：GROUP:<群名>；没建成就只回一行：NONE。不要解释。'
 
@@ -45,18 +46,28 @@ export async function createGroupWithProbes(input: Readonly<{
     return result.ok ? { ok: true, text: result.text } : { ok: false, text: '', code: result.code }
   }
 
+  const chiefAction = beginChiefProductWorkLog({
+    kind: 'openGroup',
+    workKey: `chief:open-group:${input.requestKey}`,
+    log: input.log
+  })
+  const settle = (outcome: GroupCreateOutcome): GroupCreateOutcome => {
+    if (outcome.name !== undefined) chiefAction.finish({ roomName: outcome.name })
+    else chiefAction.fail(outcome.code ?? 'group-create-failed')
+    return outcome
+  }
   const first = await ask(input.goal, 'group-create')
   const direct = first.ok ? parseGroupReply(first.text) ?? undefined : undefined
-  if (direct !== undefined) return Object.freeze({ name: direct, late: false, notice: parseGroupNoticeStatus(first.text) })
+  if (direct !== undefined) return settle(Object.freeze({ name: direct, late: false, notice: parseGroupNoticeStatus(first.text) }))
 
   for (let probe = 1; probe <= 2 && !input.overBudget(); probe += 1) {
     const again = await ask(PROBE_GOAL, 'group-create-probe')
     if (!again.ok) continue
-    if (/^NONE$/mu.test(again.text.trim())) return Object.freeze({ late: false, ...(again.code === undefined ? {} : { code: again.code }) })
+    if (/^NONE$/mu.test(again.text.trim())) return settle(Object.freeze({ late: false, ...(again.code === undefined ? {} : { code: again.code }) }))
     const late = parseGroupReply(again.text) ?? undefined
-    if (late !== undefined) return Object.freeze({ name: late, late: true, notice: parseGroupNoticeStatus(again.text) })
+    if (late !== undefined) return settle(Object.freeze({ name: late, late: true, notice: parseGroupNoticeStatus(again.text) }))
   }
-  return Object.freeze({ late: false, ...(first.code === undefined ? {} : { code: first.code }) })
+  return settle(Object.freeze({ late: false, ...(first.code === undefined ? {} : { code: first.code }) }))
 }
 
 /** 建群这一步的单问上限（导出给用例断言：必须是 90 秒，不是 45）。 */

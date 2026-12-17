@@ -12,6 +12,7 @@ import { postWorkKeyOfTicket } from './generatePostTool'
 import { fallbackFinishOf, finishStateOf, reportGroupTaskFinished, type FallbackFinishResult, type ReportedFinishStatus } from '@platform/ai/agent/capabilities/postGeneration'
 import { ordersOfRoom, runningGroupTaskOrders } from '@platform/ai/agent/capabilities/groupTask'
 import { groupTaskRooms } from '@platform/ai/agent/capabilities/groupTask'
+import { beginChiefWorkLog } from '../../chiefWorkLog'
 
 type LogFn = (event: string, fields?: Record<string, unknown>) => void
 
@@ -269,6 +270,12 @@ export function createReportFinishedTool(deps: ReportFinishedToolDeps = {}): Mcp
         }
       }
       const roomName = roomText !== '' ? roomText : `小道童兜底 · ${new Date(now()).toISOString()}`
+      const chiefAction = beginChiefWorkLog({
+        kind: 'fallbackFinish',
+        workKey: `chief:fallback:${roomName}`,
+        payload: { roomName },
+        ...(log === undefined ? {} : { log })
+      })
       const result = fallback({
         roomName,
         status: status as ReportedFinishStatus,
@@ -282,8 +289,10 @@ export function createReportFinishedTool(deps: ReportFinishedToolDeps = {}): Mcp
         at: now()
       })
       if (!result.ok) {
+        chiefAction.fail(result.reason)
         return fail(result.reason === 'not-wired' ? REPORT_FINISHED_NOT_WIRED : `兜底收口没成：${result.reason}`, result.reason)
       }
+      chiefAction.finish({ roomName })
       log?.('post-generation-reported-finished', {
         source: 'fallback', status, locate: roomText !== '' ? 'room' : roomIdText !== '' ? 'roomId' : hasExplicit ? 'explicit' : 'fallback',
         bodySource, order: result.order, duplicate: result.duplicate
