@@ -127,7 +127,7 @@ export { applyHallVerdictsOnDetail, applyHallVerdictsOnPage } from './read/workL
 export { parseAgentHallListInput } from './read/workLogListRequest'
 
 export { runAgentTask, type AgentTaskInput, type AgentTaskResult } from './ai/runAgentTask'
-export { beginAgentTask, runAgentTaskWithPort, type AgentTaskHandle } from './ai/agentTaskHandle'
+export { beginAgentTask, runAgentTaskWithPort, type AgentTaskHandle, type AgentTaskRunInput } from './ai/agentTaskHandle'
 export { reconcileOpenAgentTasks, type ReconcileResult } from './ai/reconcileAgentTasks'
 export {
   configureAgentTurn,
@@ -135,9 +135,11 @@ export {
   type AgentTurnPort,
   type AgentTurnRequest,
   type AgentTurnResult,
+  type AgentTurnUsage,
   type AgentStep,
   type AgentSubDispatch
 } from './ai/agentTurn'
+export { addAgentTurnUsage, agentTurnUsagePayloadOf, initialAgentTurnUsage } from './ai/agentTurnUsage'
 
 export type {
   WorkLogCompletenessActor,

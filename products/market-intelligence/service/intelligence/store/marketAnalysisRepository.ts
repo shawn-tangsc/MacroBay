@@ -38,6 +38,7 @@ import { createRequestRefusalStore } from './marketAnalysisRequestRefusalStore'
 import { createSignalLedgerWrites } from './signalLedgerStore'
 import { createWorkLogWritePoints, withWorkLogTransaction } from './workLogWritePoints'
 import { createRunLogRecorder } from './marketAnalysisRunLog'
+import { runUsageInputsOf } from './workLogRunTokens'
 import type { AnalysisFailedRunPage } from './marketAnalysisFailedRunRepository'
 import { failureEpisodeFor } from './marketAnalysisFailureEpisode'
 import {
@@ -118,11 +119,10 @@ function createRepository(
   const workLogPoints = createWorkLogWritePoints({
     database: sqlite.database,
     workLog: stores.workLog,
-    ...(newsJudgementOf === undefined ? {} : { newsJudgementOf }),
-    ...(runUsagesOf === undefined ? {} : { runUsagesOf })
+    ...(newsJudgementOf === undefined ? {} : { newsJudgementOf })
   })
   const cursors = new Map<string, Readonly<{ eventGroupId?: string; occurredAt: string; id: string; expiresAt: number }>>()
-  const runLog = createRunLogRecorder({ database: sqlite.database, workLogPoints })
+  const runLog = createRunLogRecorder({ database: sqlite.database, workLogPoints, runUsageInputsOf: (runId) => runUsageInputsOf(sqlite.database, runId, runUsagesOf?.(runId)) })
 
   return {
     migrate() { migrateAnalysisSchema(sqlite.database, MARKET_ANALYSIS_SCHEMA_VERSION) },

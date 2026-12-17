@@ -4,24 +4,23 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { zstdCompressSync } from 'node:zlib'
 
-import { describe, expect, it } from 'vitest'
-import { readDshRunUsages } from '@platform/ai/agent/capabilities/runtime'
-import { setDshProcessAccess } from '@platform/ai/agent/capabilities/runtime'
+import { afterEach, describe, expect, it } from 'vitest'
+import { readDshRunUsages, setDshProcessAccess } from '@platform/ai/agent/capabilities/runtime'
+import { beginAgentTask } from '@platform/agent-hall/ai/agentTaskHandle'
 
+import { registerAnalysisRunTaskHandle, clearAnalysisRunTaskHandlesForTests } from '../analysis/analysisRunTaskHandles'
 import { createMarketAnalysisRepository } from './marketAnalysisRepository'
 import { createMarketAnalysisSqlite } from './marketAnalysisSqlite'
-import { recordRunLog } from './workLogRunLogTestHelper'
+import { createRunLogRecorder } from './marketAnalysisRunLog'
+import { runUsageInputsOf, type RunCallUsage } from './workLogRunTokens'
 
 /**
- * 殿行「这一次花了多少」（用户 2026-12-12 派）。
+ * 殿行「这一次花了多少」接入统一入口累计（§9.11）。
  *
- * 判据三条：
- * 1. 一单两次调用 → `payload.tokens.calls = 2`，`input` / `output` 是两次之和；
- * 2. 端口不给用量 → 只写调用次数，`input` / `output` **缺席**（不写 0、不写「未知」）；
- * 3. 一次调用都没有／数不出来 → 整个 `tokens` 键不出现，行照写。
- *
- * 另有一条红线用例：`readProgress().usage` 那个数字是**字符数**，不是 token——这里没有任何
- * 路径会把它写进 `tokens`（它压根不被接受为用量输入）。
+ * 1. DSH 会话日志的逐次用量报给句柄，入口累计后写终态行 `payload.tokens`；
+ * 2. 没有逐次用量时只按 `mi_analysis_io` 的调用次数报，不写 0 冒充 token；
+ * 3. 一次调用都没有 → `calls: 0` + `tokensUnavailable: true`（不补 0）；
+ * 4. 坏用量字段当缺席。
  */
 
 const T0 = '2026-12-12T10:00:00.000Z'
@@ -48,10 +47,36 @@ function insertIo(database: DatabaseSync, index: number): void {
     values (?,?,?,?,?,?,?,?,?)`).run(`io-${index}`, 1, 'run-1', index, 'dialogue', 100, 'ok', T0, T0)
 }
 
-function tokensOf(database: DatabaseSync): unknown {
+function latestPayload(database: DatabaseSync): Record<string, unknown> {
   const row = database.prepare('select payload_json from agent_hall_work_log order by seq desc limit 1').get() as { payload_json?: unknown } | undefined
-  const payload = JSON.parse(String(row?.payload_json ?? '{}')) as { tokens?: unknown }
-  return payload.tokens
+  return JSON.parse(String(row?.payload_json ?? '{}')) as Record<string, unknown>
+}
+
+/** 按生产路径：runLogRowFor（不含 tokens）→ 句柄 start → 报用量 → 句柄 finish（入口写 tokens）。 */
+function runThroughHandle(
+  sqlite: ReturnType<typeof createMarketAnalysisSqlite>,
+  repository: ReturnType<typeof createMarketAnalysisRepository>,
+  usages: (runId: string) => readonly RunCallUsage[] | undefined
+): void {
+  const row = repository.workLogWrites.runLogRowFor('run-1', 'succeeded')
+  if (row === undefined) throw new Error('run log row missing')
+  const handle = beginAgentTask({
+    actorId: row.actorKey,
+    workKey: row.workKey,
+    titleKey: row.titleKey,
+    goal: '',
+    ...(row.titleParams === undefined ? {} : { titleParams: row.titleParams }),
+    ...(row.moduleId === null ? {} : { moduleId: row.moduleId }),
+    detailRef: row.detailRef,
+    ...(row.payload === undefined ? {} : { payload: row.payload })
+  })
+  registerAnalysisRunTaskHandle('run-1', handle)
+  const recorder = createRunLogRecorder({
+    database: sqlite.database,
+    workLogPoints: repository.workLogWrites,
+    runUsageInputsOf: (runId) => runUsageInputsOf(sqlite.database, runId, usages(runId))
+  })
+  recorder.succeeded('run-1', T1)
 }
 
 function writeDshSession(home: string): void {
@@ -75,19 +100,20 @@ function writeDshSession(home: string): void {
   )
 }
 
-describe('殿行的 tokens：只写真拿到的', () => {
-  it('一单两次调用：calls=2，input/output 是两次之和', () => {
+afterEach(() => {
+  clearAnalysisRunTaskHandlesForTests()
+  setDshProcessAccess(undefined)
+})
+
+describe('殿行的 tokens：入口累计，只写真拿到的', () => {
+  it('一单两次调用：calls=2，input/output/cached 是两次之和', () => {
     const sqlite = createMarketAnalysisSqlite(':memory:')
-    const repository = createMarketAnalysisRepository({
-      storage: sqlite,
-      runUsagesOf: () => [{ input: 1200, output: 300, cached: 900 }, { input: 800, output: 200 }]
-    })
+    const repository = createMarketAnalysisRepository({ storage: sqlite })
     seedRun(sqlite.database)
     insertIo(sqlite.database, 1)
     insertIo(sqlite.database, 2)
-
-    expect(recordRunLog(repository.workLogWrites, 'run-1', 'succeeded', T1)).toBe(true)
-    expect(tokensOf(sqlite.database)).toEqual({ calls: 2, input: 2000, output: 500, cached: 900 })
+    runThroughHandle(sqlite, repository, () => [{ input: 1200, output: 300, cached: 900 }, { input: 800, output: 200 }])
+    expect(latestPayload(sqlite.database).tokens).toEqual({ calls: 2, input: 2000, output: 500, cached: 900 })
     sqlite.close()
   })
 
@@ -97,61 +123,50 @@ describe('殿行的 tokens：只写真拿到的', () => {
     seedRun(sqlite.database)
     insertIo(sqlite.database, 1)
     insertIo(sqlite.database, 2)
-
-    expect(recordRunLog(repository.workLogWrites, 'run-1', 'succeeded', T1)).toBe(true)
-    const tokens = tokensOf(sqlite.database) as Record<string, unknown>
-    expect(tokens).toEqual({ calls: 2 })
+    runThroughHandle(sqlite, repository, () => undefined)
+    const payload = latestPayload(sqlite.database)
+    expect(payload.tokens).toEqual({ calls: 2 })
+    const tokens = payload.tokens as Record<string, unknown>
     for (const key of ['input', 'output', 'cached']) expect(key in tokens).toBe(false)
     sqlite.close()
   })
 
-  it('一次调用都没有：整个 tokens 键不出现，行照写', () => {
+  it('一次调用都没有：写 calls:0 + tokensUnavailable（不补 0）', () => {
     const sqlite = createMarketAnalysisSqlite(':memory:')
     const repository = createMarketAnalysisRepository({ storage: sqlite })
     seedRun(sqlite.database)
-
-    expect(recordRunLog(repository.workLogWrites, 'run-1', 'succeeded', T1)).toBe(true)
-    const row = sqlite.database.prepare('select status, payload_json from agent_hall_work_log order by seq desc limit 1').get() as { status?: string; payload_json?: string } | undefined
-    expect(row?.status).toBe('succeeded')
-    expect(tokensOf(sqlite.database)).toBeUndefined()
+    runThroughHandle(sqlite, repository, () => undefined)
+    expect(latestPayload(sqlite.database).tokens).toEqual({ calls: 0 })
+    expect(latestPayload(sqlite.database).tokensUnavailable).toBe(true)
     sqlite.close()
   })
 
   it('坏用量（负数/NaN）当缺席：不写坏值，也不因此少写调用次数', () => {
     const sqlite = createMarketAnalysisSqlite(':memory:')
-    const repository = createMarketAnalysisRepository({
-      storage: sqlite,
-      runUsagesOf: () => [{ input: Number.NaN, output: -5 }, { input: 700 }]
-    })
+    const repository = createMarketAnalysisRepository({ storage: sqlite })
     seedRun(sqlite.database)
     insertIo(sqlite.database, 1)
     insertIo(sqlite.database, 2)
-
-    expect(recordRunLog(repository.workLogWrites, 'run-1', 'succeeded', T1)).toBe(true)
-    expect(tokensOf(sqlite.database)).toEqual({ calls: 2, input: 700 })
+    runThroughHandle(sqlite, repository, () => [{ input: Number.NaN, output: -5 }, { input: 700 }])
+    expect(latestPayload(sqlite.database).tokens).toEqual({ calls: 2, input: 700 })
     sqlite.close()
   })
 
-  it('端到端：从真实 DSH 会话日志读到的逐次用量会写进 payload.tokens', () => {
+  it('端到端：从真实 DSH 会话日志读到的逐次用量报给句柄，写成 payload.tokens', () => {
     const home = mkdtempSync(join(tmpdir(), 'dsh-usage-'))
     writeDshSession(home)
-
     const sqlite = createMarketAnalysisSqlite(':memory:')
-    const repository = createMarketAnalysisRepository({
-      storage: sqlite,
-      runUsagesOf: (runId) => readDshRunUsages(runId, { dshHome: home, now: Date.now() })
-    })
+    const repository = createMarketAnalysisRepository({ storage: sqlite })
     seedRun(sqlite.database)
     insertIo(sqlite.database, 1)
     insertIo(sqlite.database, 2)
-
-    expect(recordRunLog(repository.workLogWrites, 'run-1', 'succeeded', T1)).toBe(true)
+    runThroughHandle(sqlite, repository, (runId) => readDshRunUsages(runId, { dshHome: home, now: Date.now() }))
     // 两次调用：input 160 + 39（缓存读到/写入都算进整份提示），output 20+8，缓存命中 50+2。
-    expect(tokensOf(sqlite.database)).toEqual({ calls: 2, input: 199, output: 28, cached: 52 })
+    expect(latestPayload(sqlite.database).tokens).toEqual({ calls: 2, input: 199, output: 28, cached: 52 })
     sqlite.close()
   })
 
-  it('默认装配（不注入 runUsagesOf）也会从 DSH 会话日志写 tokens', () => {
+  it('默认装配（不注入 runUsagesOf）也走 DSH 会话日志写 tokens', () => {
     const home = mkdtempSync(join(tmpdir(), 'dsh-usage-'))
     writeDshSession(home)
     setDshProcessAccess({
@@ -165,11 +180,9 @@ describe('殿行的 tokens：只写真拿到的', () => {
       seedRun(sqlite.database)
       insertIo(sqlite.database, 1)
       insertIo(sqlite.database, 2)
-
-      expect(recordRunLog(repository.workLogWrites, 'run-1', 'succeeded', T1)).toBe(true)
-      expect(tokensOf(sqlite.database)).toEqual({ calls: 2, input: 199, output: 28, cached: 52 })
+      runThroughHandle(sqlite, repository, (runId) => readDshRunUsages(runId))
+      expect(latestPayload(sqlite.database).tokens).toEqual({ calls: 2, input: 199, output: 28, cached: 52 })
     } finally {
-      setDshProcessAccess(undefined)
       sqlite.close()
     }
   })

@@ -8,7 +8,6 @@ import { newsWorkLogContentOfRun } from './workLogNewsContent'
 import { marketStateWorkLogContentOfRun } from './marketStateWorkLogContentOfRun'
 import { isSessionOpenTrigger } from './sessionOpenWorkLogContent'
 import { sessionOpenRowContent } from './workLogLateRows'
-import { runTokensOf, type RunCallUsage } from './workLogRunTokens'
 
 /**
  * 「运行那一行写什么内容」的**唯一拼法**（从 `workLogWritePoints` 抽出来，Chief 2026-12-12）。
@@ -35,7 +34,6 @@ export function runContentOf(input: Readonly<{
    */
   queuedAt: string
   newsJudgementOf?: (itemId: string) => import('../../../contracts/newsWorkLogContent').NewsWorkLogJudgement | undefined
-  runUsagesOf?: (runId: string) => readonly RunCallUsage[] | undefined
 }>): RunContent | undefined {
   const { database, runId, status, triggerKey } = input
   const sessionOpenRun = { runId, triggerKey, queuedAt: input.queuedAt }
@@ -54,10 +52,7 @@ export function runContentOf(input: Readonly<{
     ?? fearGreedWorkLogContentOfRun(database, runId)
     // 申猴：运行 → itemId → 判定 → 「对象 + 结果」；跨库取值由注入的读口给（Chief 2026-12-11）。
     ?? newsWorkLogContentOfRun(database, runId, input.newsJudgementOf)
-  // 这一次花了多少（用户 2026-12-12）：与服务端报的用量同一个事务落进 payload；拿不到就不写这个键。
-  const tokens = runTokensOf(database, runId, input.runUsagesOf?.(runId))
-  if (tokens === undefined) return content
-  return { ...(content ?? {}), payload: { ...(content?.payload ?? {}), tokens } }
+  return content
 }
 
 /** 子鼠：`content` 三个分支只取有内容那一支；不适用/读不到都当作「这一支没内容」。 */

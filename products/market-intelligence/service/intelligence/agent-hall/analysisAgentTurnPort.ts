@@ -59,13 +59,19 @@ export function createAnalysisAgentTurnPort(deps: AnalysisAgentTurnPortDeps = {}
             : 'provider-error'
       throw new Error(code)
     }
-    // 用量能读到就带回去（读不到不编 0，省略）。
+    // 用量能读到就带回去：DSH 的 `readProgress().usage` 是**文本字符数**（§9.11），
+    // 只映射成 `outputChars`，绝不冒充 token；一次成功调用算 1。
     const progressReader = (runtime.port as { readProgress?: (runId: string) => Promise<Readonly<{ usage: number | null }> | undefined> }).readProgress
     const progress = progressReader === undefined ? undefined : await progressReader(result.runId).catch(() => undefined)
-    const usage = progress?.usage
+    const outputChars = typeof progress?.usage === 'number' && Number.isFinite(progress.usage) && progress.usage >= 0
+      ? progress.usage
+      : undefined
     return Object.freeze({
       text: result.outcome.text,
-      ...(usage === undefined || usage === null ? {} : { usage }),
+      usage: Object.freeze({
+        calls: 1,
+        ...(outputChars === undefined ? {} : { outputChars })
+      }),
       detailRef: Object.freeze({ runId: result.runId, botId: runtime.botId, roleKey, turn, at: String(now()) })
     })
   }

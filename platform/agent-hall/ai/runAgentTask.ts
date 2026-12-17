@@ -10,6 +10,12 @@
  * 入参**没有** `revision` / `recordedAt` / 状态名：状态由结果映射，版本由库定。
  */
 import { agentTurn, type AgentStep, type AgentSubDispatch } from './agentTurn'
+import {
+  addAgentTurnUsage,
+  agentTurnUsagePayloadOf,
+  initialAgentTurnUsage,
+  type AgentTurnUsage
+} from './agentTurnUsage'
 
 export type AgentTaskInput = Readonly<{
   actorId: string
@@ -30,7 +36,7 @@ export type AgentTaskInput = Readonly<{
 }>
 
 export type AgentTaskResult =
-  | Readonly<{ state: 'succeeded'; text: string; usage?: number | null; detailRef?: Readonly<Record<string, unknown>> }>
+  | Readonly<{ state: 'succeeded'; text: string; usage?: AgentTurnUsage; detailRef?: Readonly<Record<string, unknown>> }>
   | Readonly<{ state: 'failed' | 'timeout' | 'aborted'; reason: string }>
 
 /** 记录器与分段句柄共用一份（`agentTaskRecorder`），避免两个注入点各漂各的。 */
@@ -56,14 +62,14 @@ function baseOf(input: AgentTaskInput) {
   }
 }
 
-function failed(input: AgentTaskInput, reason: string): AgentTaskResult {
+function failed(input: AgentTaskInput, reason: string, usage: AgentTurnUsage): AgentTaskResult {
   const rec = currentRecorder()
   rec.write({
     ...baseOf(input),
     event: 'fail',
     occurredAt: rec.now(),
     titleKey: input.titleKey,
-    payload: { reason }
+    payload: { reason, ...agentTurnUsagePayloadOf(usage) }
   })
   return Object.freeze({ state: 'failed', reason })
 }
@@ -74,6 +80,7 @@ export function runAgentTask(input: AgentTaskInput): Promise<AgentTaskResult> {
 
 async function runTask(input: AgentTaskInput): Promise<AgentTaskResult> {
   const rec = currentRecorder()
+  let usage = initialAgentTurnUsage()
   // 1) 调用前：开始（版本由库定）。
   rec.write({ ...baseOf(input), event: 'start', occurredAt: rec.now() })
 
@@ -132,6 +139,7 @@ async function runTask(input: AgentTaskInput): Promise<AgentTaskResult> {
       },
       onDispatch
     }), aborted])
+    usage = addAgentTurnUsage(usage, result.usage ?? { calls: 1 })
     // 3) 成功：finish 带用量与正文指针。
     rec.write({
       ...baseOf(input),
@@ -140,26 +148,26 @@ async function runTask(input: AgentTaskInput): Promise<AgentTaskResult> {
       titleKey: input.titleKey,
       payload: {
         ...(result.detailRef === undefined ? {} : { detailRef: result.detailRef }),
-        ...(result.usage === undefined || result.usage === null ? {} : { usage: result.usage })
+        ...agentTurnUsagePayloadOf(usage)
       },
       ...(result.detailRef === undefined ? {} : { detailRef: result.detailRef })
     })
     return Object.freeze({
       state: 'succeeded',
       text: result.text,
-      ...(result.usage === undefined ? {} : { usage: result.usage }),
+      ...(result.usage === undefined || result.usage === null ? {} : { usage: result.usage }),
       ...(result.detailRef === undefined ? {} : { detailRef: result.detailRef })
     })
   } catch (error) {
     if (timedOut) {
-      rec.write({ ...baseOf(input), event: 'fail', occurredAt: rec.now(), titleKey: input.titleKey, payload: { reason: 'timeout' } })
+      rec.write({ ...baseOf(input), event: 'fail', occurredAt: rec.now(), titleKey: input.titleKey, payload: { reason: 'timeout', ...agentTurnUsagePayloadOf(usage) } })
       return Object.freeze({ state: 'timeout', reason: 'timeout' })
     }
     if (controller.signal.aborted) {
-      rec.write({ ...baseOf(input), event: 'stop', occurredAt: rec.now(), titleKey: input.titleKey, payload: { reason: 'aborted' } })
+      rec.write({ ...baseOf(input), event: 'stop', occurredAt: rec.now(), titleKey: input.titleKey, payload: { reason: 'aborted', ...agentTurnUsagePayloadOf(usage) } })
       return Object.freeze({ state: 'aborted', reason: 'aborted' })
     }
-    return failed(input, error instanceof Error ? error.message : String(error))
+    return failed(input, error instanceof Error ? error.message : String(error), usage)
   } finally {
     if (timer !== undefined) clearTimeout(timer)
     input.signal?.removeEventListener('abort', onAbort)

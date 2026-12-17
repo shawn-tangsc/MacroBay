@@ -8,7 +8,7 @@ import type { InvocationPort } from '@platform/ai/agent/capabilities/invocation'
 
 import { createAnalysisAgentTurnPort } from './analysisAgentTurnPort'
 
-function fakeRuntime(overrides: Partial<InvocationPort> = {}) {
+function fakeRuntime(overrides: Record<string, unknown> = {}) {
   const invoke = vi.fn(async (_input: {
     botId: string
     idempotencyKey: string
@@ -24,7 +24,7 @@ function fakeRuntime(overrides: Partial<InvocationPort> = {}) {
   }))
   const runtime = {
     botId: 'zodiac-rat-bot',
-    port: { invoke, startFreshPart: vi.fn(), ...overrides } as InvocationPort
+    port: { invoke, startFreshPart: vi.fn(), ...overrides } as unknown as InvocationPort
   }
   return { runtime, invoke }
 }
@@ -100,5 +100,19 @@ describe('analysisAgentTurnPort', () => {
     const runtime = fakeRuntime({ invoke: vi.fn(async () => { throw new Error('dsh-socket-closed') }) })
     const port = createAnalysisAgentTurnPort({ resolveRuntime: async () => runtime.runtime })
     await expect(port.run({ actorId: 'zodiac-rat', workKey: 'run:1', goal: 'g' })).rejects.toThrow('dsh-socket-closed')
+  })
+
+  it('DSH 报的 usage 是字符数：只映射 outputChars，不冒充 token（拿不到就只报 calls:1）', async () => {
+    const withUsage = fakeRuntime({
+      readProgress: vi.fn(async () => ({ usage: 3456 })) as never
+    })
+    const port = createAnalysisAgentTurnPort({ resolveRuntime: async () => withUsage.runtime })
+    const result = await port.run({ actorId: 'zodiac-rat', workKey: 'run:1', goal: 'g' })
+    expect(result.usage).toEqual({ calls: 1, outputChars: 3456 })
+    expect(JSON.stringify(result.usage)).not.toContain('Tokens')
+
+    const noUsage = fakeRuntime({ readProgress: vi.fn(async () => ({ usage: null })) as never })
+    const port2 = createAnalysisAgentTurnPort({ resolveRuntime: async () => noUsage.runtime })
+    expect((await port2.run({ actorId: 'zodiac-rat', workKey: 'run:2', goal: 'g' })).usage).toEqual({ calls: 1 })
   })
 })

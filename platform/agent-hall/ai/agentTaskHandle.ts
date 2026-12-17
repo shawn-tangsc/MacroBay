@@ -12,7 +12,13 @@
  *  3. 同一个 `workKey` **只开一次 `start`、只写一次终态**；重复调用无害（不第二行、不覆盖）；
  *  4. 一次 `await` 能包住的任务不许用它——那是 `runAgentTask` 的事（调用点白名单只有分析编排一处）。
  */
-import { agentTurn, type AgentStep, type AgentSubDispatch } from './agentTurn'
+import { agentTurn, type AgentStep, type AgentSubDispatch, type AgentTurnPort, type AgentTurnResult } from './agentTurn'
+import {
+  addAgentTurnUsage,
+  agentTurnUsagePayloadOf,
+  initialAgentTurnUsage,
+  type AgentTurnUsage
+} from './agentTurnUsage'
 import { currentAgentTaskRecorder } from './agentTaskRecorder'
 import type { AgentTaskInput, AgentTaskResult } from './runAgentTask'
 
@@ -25,6 +31,15 @@ export type AgentTaskSettlement = Readonly<{
   payload?: Readonly<Record<string, unknown>>
 }>
 
+export type AgentTaskRunInput = Readonly<{
+  /** 缺省沿用 beginAgentTask 入参里的 goal。 */
+  goal?: string
+  timeoutMs?: number
+  signal?: AbortSignal
+  onStep?: (step: AgentStep) => void
+  onDispatch?: (dispatch: AgentSubDispatch) => void
+}>
+
 export type AgentTaskHandle = Readonly<{
   /** 写进去的 start 版本（交接的 `parentRevision` 用它；没写成为 undefined）。 */
   startRevision: number | undefined
@@ -32,8 +47,15 @@ export type AgentTaskHandle = Readonly<{
   update: (step: AgentStep & AgentTaskSettlement) => void
   /** 子派发：`handoff`（交给谁）+ 接手方 `start`（acceptedFrom/parentRevision）。 */
   handoff: (dispatch: AgentSubDispatch) => void
+  /**
+   * 推荐：由入口代调一次 AI 轮次端口，拿到结果并把回报的用量累加（§9.11）。
+   * 句柄已经持有 actorId/workKey，调用方只给这一轮的可选覆盖。
+   */
+  run: (port: AgentTurnPort, input?: AgentTaskRunInput) => Promise<AgentTurnResult>
+  /** 兜底：框架调用点分散时直接报一次用量。**报用量不算留痕动作**。 */
+  addUsage: (usage: AgentTurnUsage) => void
   /** 终态：成功。重复调用无害。 */
-  finish: (result: Readonly<{ text?: string; usage?: number | null; detailRef?: Readonly<Record<string, unknown>> }> & AgentTaskSettlement) => void
+  finish: (result: Readonly<{ text?: string; detailRef?: Readonly<Record<string, unknown>> }> & AgentTaskSettlement) => void
   /** 终态：失败。`reason` 进 payload（只放码/一句事实，不放正文）。 */
   fail: (reason: string, extra?: AgentTaskSettlement) => void
   /**
@@ -77,59 +99,91 @@ export function beginAgentTask(input: AgentTaskInput): AgentTaskHandle {
   })
   const startRevision = start.state === 'written' ? start.revision : undefined
   let settled = false
+  let usage = initialAgentTurnUsage()
+  const addUsage = (next: AgentTurnUsage): void => {
+    if (settled) return
+    usage = addAgentTurnUsage(usage, next)
+  }
 
   const settle = (event: 'finish' | 'fail' | 'stop', payload?: Readonly<Record<string, unknown>>, detailRef?: Readonly<Record<string, unknown>>, extra?: AgentTaskSettlement) => {
     if (settled) return
     settled = true
+    // 用量字段由入口独占：调用方 payload 里的旧 tokens 一律丢掉，换成入口累计值。
+    const base: Record<string, unknown> = { ...(payload ?? {}) }
+    delete base.tokens
+    delete base.tokensUnavailable
+    delete base.outputChars
     rec.write({
       ...overOf(input, extra),
       event,
       occurredAt: extra?.occurredAt ?? rec.now(),
-      ...(payload === undefined ? {} : { payload }),
+      payload: { ...base, ...agentTurnUsagePayloadOf(usage) },
       ...(detailRef === undefined ? {} : { detailRef })
     })
   }
 
+  const update = (step: AgentStep): void => {
+    if (settled) return
+    rec.versioned({
+      ...baseOf(input),
+      event: 'update',
+      occurredAt: rec.now(),
+      titleKey: step.labelKey,
+      ...(step.payload === undefined ? {} : { payload: step.payload })
+    })
+  }
+  const handoff = (dispatch: AgentSubDispatch): void => {
+    if (settled) return
+    const written = rec.write({
+      ...baseOf(input),
+      event: 'handoff',
+      occurredAt: rec.now(),
+      titleKey: dispatch.labelKey,
+      handoff: { to: dispatch.to }
+    })
+    const revision = written.state === 'written' ? written.revision : undefined
+    rec.write({
+      workKey: input.workKey,
+      actorId: dispatch.to,
+      event: 'start',
+      occurredAt: rec.now(),
+      titleKey: dispatch.labelKey,
+      ...(revision === undefined ? {} : { acceptedFrom: input.actorId, parentRevision: revision })
+    })
+  }
+  const run = async (port: AgentTurnPort, runInput: AgentTaskRunInput = {}): Promise<AgentTurnResult> => {
+    const result = await port.run({
+      actorId: input.actorId,
+      workKey: input.workKey,
+      goal: runInput.goal ?? input.goal,
+      onStep: (step) => {
+        update(step)
+        runInput.onStep?.(step)
+      },
+      onDispatch: (dispatch) => {
+        handoff(dispatch)
+        runInput.onDispatch?.(dispatch)
+      },
+      ...(runInput.timeoutMs === undefined && input.timeoutMs === undefined
+        ? {}
+        : { timeoutMs: runInput.timeoutMs ?? input.timeoutMs }),
+      ...(runInput.signal === undefined && input.signal === undefined
+        ? {}
+        : { signal: runInput.signal ?? input.signal })
+    })
+    // 端口成功返回就算调过一次：没回报用量也记 calls=1（tokens 缺席 + tokensUnavailable）。
+    addUsage(result.usage ?? { calls: 1 })
+    return result
+  }
+
   return Object.freeze({
     startRevision,
-    update: (step: AgentStep): void => {
-      if (settled) return
-      rec.versioned({
-        ...baseOf(input),
-        event: 'update',
-        occurredAt: rec.now(),
-        titleKey: step.labelKey,
-        ...(step.payload === undefined ? {} : { payload: step.payload })
-      })
-    },
-    handoff: (dispatch: AgentSubDispatch): void => {
-      if (settled) return
-      const handoff = rec.write({
-        ...baseOf(input),
-        event: 'handoff',
-        occurredAt: rec.now(),
-        titleKey: dispatch.labelKey,
-        handoff: { to: dispatch.to }
-      })
-      const revision = handoff.state === 'written' ? handoff.revision : undefined
-      rec.write({
-        workKey: input.workKey,
-        actorId: dispatch.to,
-        event: 'start',
-        occurredAt: rec.now(),
-        titleKey: dispatch.labelKey,
-        ...(revision === undefined ? {} : { acceptedFrom: input.actorId, parentRevision: revision })
-      })
-    },
+    update,
+    handoff,
+    run,
+    addUsage,
     finish: (result): void => {
-      settle(
-        'finish',
-        result.payload ?? {
-          ...(result.usage === undefined || result.usage === null ? {} : { usage: result.usage })
-        },
-        result.detailRef,
-        result
-      )
+      settle('finish', result.payload, result.detailRef, result)
     },
     fail: (reason: string, extra?: AgentTaskSettlement): void => settle('fail', extra?.payload ?? { reason }, extra?.detailRef, extra),
     stop: (reason: string, extra?: AgentTaskSettlement): void => settle('stop', extra?.payload ?? { reason }, extra?.detailRef, extra)
@@ -143,27 +197,17 @@ export function beginAgentTask(input: AgentTaskInput): AgentTaskHandle {
 export async function runAgentTaskWithPort(input: AgentTaskInput): Promise<AgentTaskResult> {
   const handle = beginAgentTask(input)
   try {
-    const result = await agentTurn().run({
-      actorId: input.actorId,
-      workKey: input.workKey,
-      goal: input.goal,
-      ...(input.timeoutMs === undefined ? {} : { timeoutMs: input.timeoutMs }),
-      ...(input.signal === undefined ? {} : { signal: input.signal }),
-      onStep: (step) => {
-        handle.update(step)
-        input.onStep?.(step)
-      },
-      onDispatch: (dispatch) => handle.handoff(dispatch)
+    const result = await handle.run(agentTurn(), {
+      ...(input.onStep === undefined ? {} : { onStep: input.onStep })
     })
     handle.finish({
       text: result.text,
-      ...(result.usage === undefined ? {} : { usage: result.usage }),
       ...(result.detailRef === undefined ? {} : { detailRef: result.detailRef })
     })
     return Object.freeze({
       state: 'succeeded',
       text: result.text,
-      ...(result.usage === undefined ? {} : { usage: result.usage }),
+      ...(result.usage === undefined || result.usage === null ? {} : { usage: result.usage }),
       ...(result.detailRef === undefined ? {} : { detailRef: result.detailRef })
     })
   } catch (error) {

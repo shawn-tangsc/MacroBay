@@ -5,6 +5,10 @@
  * 转发层拿到的只有结果（正文、用量、正文指针）与两类回调（中途步骤、子派发），
  * 不认识 provider、模型名、工具清单。
  */
+import type { AgentTurnUsage } from './agentTurnUsage'
+
+export type { AgentTurnUsage } from './agentTurnUsage'
+
 export type AgentStep = Readonly<{ labelKey: string; payload?: Readonly<Record<string, unknown>> }>
 
 /** 一次子派发：转发层据此写 handoff（+ 接手方 start），这是交接唯一看得见的入口。 */
@@ -24,7 +28,8 @@ export type AgentTurnRequest = Readonly<{
 
 export type AgentTurnResult = Readonly<{
   text: string
-  usage?: number | null
+  /** 结构化用量（§9.11）：token 三项 + calls + outputChars；拿不到 token 就留空，不拿字数冒充。 */
+  usage?: AgentTurnUsage | null
   detailRef?: Readonly<Record<string, unknown>>
 }>
 

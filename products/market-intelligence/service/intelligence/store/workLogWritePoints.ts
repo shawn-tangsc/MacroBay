@@ -155,14 +155,8 @@ export function createWorkLogWritePoints(input: Readonly<{
   database: DatabaseSync
   workLog: WorkLogStore
   newsJudgementOf?: (itemId: string) => import('../../../contracts/newsWorkLogContent').NewsWorkLogJudgement | undefined
-  /**
-   * 一单里**逐次**模型调用的真实用量（Chief 2026-12-12）：只有装配处看得见服务端回报，
-   * 写点拿不到，所以按调用列表注入；不注入就只写调用次数（`mi_analysis_io` 数得出来）。
-   * **绝不拿字符数当 token**：桥上那个 `usage` 是文本字符数（见 `workLogRunTokens` 的注释）。
-   */
-  runUsagesOf?: (runId: string) => readonly import('./workLogRunTokens').RunCallUsage[] | undefined
 }>): WorkLogWritePoints {
-  const { database, workLog, newsJudgementOf, runUsagesOf } = input
+  const { database, workLog, newsJudgementOf } = input
 
   function runFacts(runId: string): RunFacts | undefined {
     const row = database.prepare('select id,trigger_key,module_id,started_at,queued_at from mi_analysis_runs where id=?').get(runId) as Record<string, unknown> | undefined
@@ -346,8 +340,7 @@ export function createWorkLogWritePoints(input: Readonly<{
     const content = runContentOf({
       database, runId, status, triggerKey: run.triggerKey,
       queuedAt: run.queuedAt,
-      ...(newsJudgementOf === undefined ? {} : { newsJudgementOf }),
-      ...(runUsagesOf === undefined ? {} : { runUsagesOf })
+      ...(newsJudgementOf === undefined ? {} : { newsJudgementOf })
     })
     const objectValue = workLogObjectOf(run.triggerKey) ?? inheritedObjectOf(workKey)
     // 内容自己的标题参数（各档内容模块给的）优先；没有对象就沿用内容给的参数。

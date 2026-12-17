@@ -22,8 +22,10 @@ export type RunLogRecorder = Readonly<{
 export function createRunLogRecorder(input: Readonly<{
   database: DatabaseSync
   workLogPoints: Pick<WorkLogWritePoints, 'runLogRowFor'>
+  /** 这一单的逐次用量（每条 calls:1；由统一入口自己累计，不在这里拼 payload.tokens）。 */
+  runUsageInputsOf?: (runId: string) => readonly import('@platform/agent-hall/ai/agentTurnUsage').AgentTurnUsage[] | undefined
 }>): RunLogRecorder {
-  const { database, workLogPoints } = input
+  const { database, workLogPoints, runUsageInputsOf } = input
 
   function write(runId: string, event: 'start' | 'finish' | 'fail' | 'stop', occurredAt: string, detailRefExtra?: Readonly<Record<string, unknown>>): void {
     const row: RunLogRow | undefined = workLogPoints.runLogRowFor(
@@ -35,6 +37,8 @@ export function createRunLogRecorder(input: Readonly<{
     // 开始行只走「没有回调时的公共 API 兜底」（有回调时由编排器开的分段句柄写）；句柄只收终态。
     const handle = event === 'start' ? undefined : takeAnalysisRunTaskHandle(runId)
     if (handle !== undefined) {
+      // 用量由统一入口累计（§9.11）：逐次调用报给句柄，终态行由句柄写 payload.tokens。
+      for (const usage of runUsageInputsOf?.(runId) ?? []) handle.addUsage(usage)
       const extra = {
         occurredAt,
         titleKey: row.titleKey,

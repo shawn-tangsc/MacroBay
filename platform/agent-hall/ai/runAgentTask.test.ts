@@ -38,14 +38,41 @@ beforeEach(() => {
 const INPUT = { actorId: 'lead-a', workKey: 'task-1', titleKey: 'title.key', goal: 'do the thing' }
 
 describe('runAgentTask 自动留痕', () => {
-  it('成功：开始 + 完成两行，状态由结果映射，调用方不写 recordWork', async () => {
+  it('成功：开始 + 完成两行，状态由结果映射，调用方不写 recordWork；用量写成 payload.tokens', async () => {
     const { written } = installRecorder()
-    configureAgentTurn({ run: async () => ({ text: 'done', usage: 120 }) })
+    configureAgentTurn({ run: async () => ({ text: 'done', usage: { calls: 1, inputTokens: 120, outputTokens: 30, cachedTokens: 40 } }) })
     const result = await runAgentTask(INPUT)
     expect(result).toMatchObject({ state: 'succeeded', text: 'done' })
     expect(written.map((row) => row.event)).toEqual(['start', 'finish'])
     expect(written[0]).toMatchObject({ actorId: 'lead-a', workKey: 'task-1', revision: 1 })
-    expect(written[1]).toMatchObject({ revision: 2, payload: { usage: 120 } })
+    expect(written[1]).toMatchObject({ revision: 2, payload: { tokens: { calls: 1, input: 120, output: 30, cached: 40 } } })
+    expect(written[1]?.payload?.usage).toBeUndefined()
+  })
+
+  it('失败/超时/取消终态也写用量：没拿到用量时写 calls:0 + tokensUnavailable（不补 0）', async () => {
+    const { written } = installRecorder()
+    configureAgentTurn({ run: async () => { throw new Error('boom') } })
+    await runAgentTask(INPUT)
+    configureAgentTurn({ run: () => new Promise(() => undefined) })
+    await runAgentTask({ ...INPUT, timeoutMs: 5 })
+    const controller = new AbortController()
+    configureAgentTurn({
+      run: (request) => new Promise((_resolve, reject) => request.signal?.addEventListener('abort', () => reject(new Error('aborted')), { once: true }))
+    })
+    setTimeout(() => controller.abort(), 1)
+    await runAgentTask({ ...INPUT, signal: controller.signal })
+    for (const event of ['fail', 'stop']) {
+      const terminal = written.find((row) => row.event === event && row.payload?.tokens !== undefined)
+      expect(terminal?.payload).toMatchObject({ tokens: { calls: 0 }, tokensUnavailable: true })
+    }
+  })
+
+  it('只有字符数可得的调用：写 outputChars，tokens 缺席（字符数绝不冒充 token）', async () => {
+    const { written } = installRecorder()
+    configureAgentTurn({ run: async () => ({ text: 'ok', usage: { calls: 1, outputChars: 3456 } }) })
+    await runAgentTask(INPUT)
+    expect(written[1]?.payload).toEqual({ tokensUnavailable: true, outputChars: 3456 })
+    expect(written[1]?.payload?.tokens).toBeUndefined()
   })
 
   it('onStep：每个步骤一行 update（版本递增）', async () => {

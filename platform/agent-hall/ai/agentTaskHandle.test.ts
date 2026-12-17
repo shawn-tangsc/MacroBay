@@ -13,7 +13,8 @@ import {
   workLogAiActionStatuses,
   workLogLifecycleStatuses
 } from '../contracts/workLog'
-import { beginAgentTask } from './agentTaskHandle'
+import { beginAgentTask, runAgentTaskWithPort } from './agentTaskHandle'
+import { configureAgentTurn, resetAgentTurnForTests, type AgentTurnPort } from './agentTurn'
 import { configureAgentTaskRecorderForTests } from './agentTaskRecorder'
 import type { WorkRecordInputWithoutMechanics, WorkRecordResult } from '../runtime/records'
 
@@ -111,5 +112,67 @@ describe('终态唯一', () => {
       const terminals = rows.filter((row) => row.workKey === workKey && ['finish', 'fail', 'stop'].includes(row.event))
       expect(terminals).toHaveLength(1)
     }
+  })
+})
+
+describe('token 用量由入口累计（§9.11）', () => {
+  it('task.addUsage 多次累计：token 三项与 calls 都是合计，终态行写 payload.tokens', () => {
+    const { rows } = realRecorder()
+    const handle = beginAgentTask(INPUT)
+    handle.addUsage({ calls: 1, inputTokens: 100, outputTokens: 20, cachedTokens: 10 })
+    handle.addUsage({ calls: 2, inputTokens: 50, outputTokens: 5 })
+    handle.finish({ text: 'ok' })
+    const terminal = rows.find((row) => row.event === 'finish')
+    expect(terminal?.payload).toMatchObject({
+      tokens: { calls: 3, input: 150, output: 25, cached: 10 }
+    })
+  })
+
+  it('task.run(port, input)：入口代调端口并累计结果用量；失败/取消仍写终态（没用量写 calls:0 + tokensUnavailable）', async () => {
+    const { rows } = realRecorder()
+    const requests: unknown[] = []
+    const port: AgentTurnPort = {
+      run: async (request) => {
+        requests.push(request)
+        return { text: 'ok', usage: { calls: 1, inputTokens: 10, outputTokens: 4 } }
+      }
+    }
+    const handle = beginAgentTask({ ...INPUT, workKey: 'run:port' })
+    const result = await handle.run(port, { goal: 'ask' })
+    expect(result.text).toBe('ok')
+    expect(requests[0]).toMatchObject({ actorId: 'lead-a', workKey: 'run:port', goal: 'ask' })
+    handle.finish({ text: result.text })
+    expect(rows.find((row) => row.event === 'finish')?.payload).toMatchObject({
+      tokens: { calls: 1, input: 10, output: 4 }
+    })
+
+    const failed = beginAgentTask({ ...INPUT, workKey: 'run:no-usage' })
+    await expect(failed.run({ run: async () => { throw new Error('boom') } })).rejects.toThrow('boom')
+    failed.fail('boom')
+    expect(rows.find((row) => row.workKey === 'run:no-usage' && row.event === 'fail')?.payload).toMatchObject({
+      tokens: { calls: 0 },
+      tokensUnavailable: true
+    })
+  })
+
+  it('runAgentTaskWithPort：成功任务累加油量并写 payload.tokens', async () => {
+    const { rows } = realRecorder()
+    configureAgentTurn({ run: async () => ({ text: 'done', usage: { calls: 1, inputTokens: 7, outputTokens: 3 } }) })
+    const result = await runAgentTaskWithPort({ ...INPUT, workKey: 'run:with-port' })
+    expect(result.state).toBe('succeeded')
+    expect(rows.find((row) => row.workKey === 'run:with-port' && row.event === 'finish')?.payload).toMatchObject({
+      tokens: { calls: 1, input: 7, output: 3 }
+    })
+    resetAgentTurnForTests()
+  })
+
+  it('只有字符数：写 outputChars、tokens 缺席；终态权限归入口（调用方旧 payload.tokens 被覆盖）', () => {
+    const { rows } = realRecorder()
+    const handle = beginAgentTask(INPUT)
+    handle.addUsage({ calls: 1, outputChars: 500 })
+    handle.finish({ text: 'ok', payload: { summary: '摘要', tokens: { input: 999 } } })
+    const terminal = rows.find((row) => row.event === 'finish')
+    expect(terminal?.payload).toEqual({ summary: '摘要', outputChars: 500, tokensUnavailable: true })
+    expect(terminal?.payload?.tokens).toBeUndefined()
   })
 })
