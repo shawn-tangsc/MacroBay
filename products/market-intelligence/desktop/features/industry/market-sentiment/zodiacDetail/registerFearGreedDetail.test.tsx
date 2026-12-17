@@ -7,7 +7,7 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import type { WorkLogDetail } from '../../../../../service/intelligence/store/workLogStore'
-import { resolveZodiacHallDetailContent, resetZodiacHallDetailContentsForTest } from '../../../../pages/intelligence/zodiacHall/zodiacHallDetailRegistry'
+import { resolveHallDetailContent, resetHallDetailContentsForTest } from '@platform/agent-hall/desktop/detailRegistry'
 import { registerFearGreedDetail } from './registerFearGreedDetail'
 
 /**
@@ -60,7 +60,7 @@ let root: Root | undefined
 let host: HTMLElement | undefined
 
 beforeEach(() => {
-  resetZodiacHallDetailContentsForTest()
+  resetHallDetailContentsForTest()
   registerFearGreedDetail()
   host = document.createElement('div')
   document.body.append(host)
@@ -72,17 +72,17 @@ afterEach(() => {
   host?.remove()
   root = undefined
   host = undefined
-  resetZodiacHallDetailContentsForTest()
+  resetHallDetailContentsForTest()
 })
 
 describe('寅虎详情内容注册', () => {
   it('注册后 zodiac-tiger 有内容区；别的生肖没有', () => {
-    expect(resolveZodiacHallDetailContent('zodiac-tiger')).toBeDefined()
-    expect(resolveZodiacHallDetailContent('zodiac-rat')).toBeUndefined()
+    expect(resolveHallDetailContent('zodiac-tiger')).toBeDefined()
+    expect(resolveHallDetailContent('zodiac-rat')).toBeUndefined()
   })
 
   it('内容区只画内容：不画标题、状态药丸、关闭键（这些归骨架抽屉）', () => {
-    const renderer = resolveZodiacHallDetailContent('zodiac-tiger')!
+    const renderer = resolveHallDetailContent('zodiac-tiger')!
     const rendered = renderer(detailWithAnalysis(), resolveText)
     if (rendered === null) throw new Error('expected tiger detail content')
     act(() => {
@@ -98,7 +98,7 @@ describe('寅虎详情内容注册', () => {
   })
 
   it('没有 analysis 块时内容区留空（不画假数据）', () => {
-    const renderer = resolveZodiacHallDetailContent('zodiac-tiger')!
+    const renderer = resolveHallDetailContent('zodiac-tiger')!
     const bare = { workKey: 'run:x', items: [{ actorKey: 'zodiac-tiger' } as never], bodyState: 'ok' } as WorkLogDetail
     let element: ReturnType<typeof renderer> = null
     act(() => {

@@ -5,14 +5,14 @@
  * 不认识任何业务线的记录类型（`askbot:` / `postgen:`）。发稿线自己的两套内容页
  * 由这里注册、自己按 workKey 前缀分派——以后再加记录类型，改这个文件，殿那份默认文件不动。
  *
- * 注册顺序由 `ZodiacHall.tsx` 保证：默认 12 类先登记，本文件在它之后执行（后写覆盖先写）。
+ * 注册进平台详情注册表的 overrides 表：相对壳的默认实现永远优先，与谁先注册无关。
  */
-import { registerZodiacHallDetailContent, resolveZodiacHallDetailDefault } from '../zodiacHallDetailRegistry'
+import { registerHallDetailContent, resolveHallDetailDefault } from '@platform/agent-hall/desktop/detailRegistry'
 import { PostGenerationDetailContent, type PostGenerationPayload } from '../postGenerationDetail/PostGenerationDetailContent'
 import { PostRunDetailBody } from './PostRunDetailBody'
 
 export function registerSnakeHallDetailContent(): void {
-  registerZodiacHallDetailContent('zodiac-snake', (detail, resolveText) => {
+  registerHallDetailContent('zodiac-snake', (detail, resolveText) => {
   const latest = detail.items.at(-1)
   // 老发稿单（askbot:）一行不动，仍走它自己的内容页。
   if (latest !== undefined && latest.workKey.startsWith('askbot:')) {
@@ -26,7 +26,7 @@ export function registerSnakeHallDetailContent(): void {
   if (latest !== undefined && latest.workKey.startsWith('postgen:') && latest.payload !== undefined && latest.payload !== null) {
     return <PostGenerationDetailContent detail={detail} resolveText={resolveText} />
   }
-  return resolveZodiacHallDetailDefault('zodiac-snake')?.(detail, resolveText) ?? null
+  return resolveHallDetailDefault('zodiac-snake')?.(detail, resolveText) ?? null
 })
 }
 

@@ -4,7 +4,7 @@ import { formatShellCompactInstant } from '@platform/ui/time/shellTimeFormat'
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import type { WorkLogDetail } from '../../../../../service/intelligence/store/workLogStore'
-import { registerZodiacHallDetailContent } from '../../../../pages/intelligence/zodiacHall/zodiacHallDetailRegistry'
+import { registerHallDetailContent } from '@platform/agent-hall/desktop/detailRegistry'
 import { FearGreedDetailBody } from './FearGreedDetailBody'
 import { fearGreedDetailOf, type FearGreedDetailAnalysis, type FearGreedDetailFact, type FearGreedDetailView } from './fearGreedDetailModel'
 
@@ -72,7 +72,7 @@ function FearGreedDetailContent(props: Readonly<{
 
 /** 注册一次即可（殿的默认实现先登记 12 类，这是覆盖 tiger 的那一次）。 */
 export function registerFearGreedDetail(): void {
-  registerZodiacHallDetailContent('zodiac-tiger', (detail, resolveText) => {
+  registerHallDetailContent('zodiac-tiger', (detail, resolveText) => {
     // 没有这一块（老记录 / 数据接缝读不到）就返回 null：内容区留空，不画假数据。
     const view = fearGreedDetailOf(analysisOfDetail(detail))
     if (view === undefined) return null

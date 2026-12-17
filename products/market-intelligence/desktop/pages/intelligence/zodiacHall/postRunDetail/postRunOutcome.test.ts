@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import type { PostRunSource } from '../../../../contracts/postRunSource'
-import type { WorkLogDetail, WorkLogListItem } from '../../../../service/intelligence/store/workLogStore'
-import { buildPostRunDetail } from './postRunDetail/postRunDetailModel'
-import { accountConflictOf, hasPostOf, postConclusionOf, runConclusionOf } from './postRunOutcome'
+import type { PostRunSource } from '../../../../../contracts/postRunSource'
+import type { WorkLogDetail, WorkLogListItem } from '../../../../../service/intelligence/store/workLogStore'
+import { buildPostRunDetail } from './postRunDetailModel'
+import { accountConflictOf, hasPostOf, latestWorkLogItemOf, postConclusionOf, runConclusionOf } from '../../../../../service/intelligence/askbot/postRunOutcome'
 
 /**
  * 一处结论、两个读口（用户 2026-12-12 定）：殿列表行与抽屉必须由**同一个投影**出结论。
@@ -70,5 +70,16 @@ describe('成品判据补一条（真机 1984：稿已发出、post 空）', () 
 
   it('有正文、投递失败 → 仍算成稿成功（两条轴分开）', () => {
     expect(postConclusionOf({ payload: { post: { body: '正文' }, delivery: { state: 'failed' } }, status: 'failed' })).toBe('ok')
+  })
+})
+
+describe('最新一版：按 revision 取最大，同 revision 取 seq 最大（抽屉与殿行读同一版）', () => {
+  it('12 版 running、14 版 failed → 取 14 版；同 revision 取 seq 更大', () => {
+    const older = { ...item('running'), revision: 12, seq: 100 }
+    const newer = { ...item('failed'), revision: 14, seq: 101 }
+    expect(latestWorkLogItemOf([older, newer])?.status).toBe('failed')
+    const sameA = { ...item('running'), revision: 14, seq: 200 }
+    const sameB = { ...item('failed'), revision: 14, seq: 201 }
+    expect(latestWorkLogItemOf([sameB, sameA])?.seq).toBe(201)
   })
 })

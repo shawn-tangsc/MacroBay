@@ -12,8 +12,8 @@ import { describe, expect, it } from 'vitest'
  */
 const ROOT = join(__dirname)
 
-function rulesOf(file: string): ReadonlyArray<Readonly<{ selector: string; body: string }>> {
-  const css = readFileSync(join(ROOT, file), 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '')
+function rulesOfText(raw: string): ReadonlyArray<Readonly<{ selector: string; body: string }>> {
+  const css = raw.replace(/\/\*[\s\S]*?\*\//gu, '')
   const rules: Array<Readonly<{ selector: string; body: string }>> = []
   for (const match of css.matchAll(/([^{}]+)\{([^{}]*)\}/gu)) {
     const selector = (match[1] ?? '').trim()
@@ -22,6 +22,13 @@ function rulesOf(file: string): ReadonlyArray<Readonly<{ selector: string; body:
   }
   return rules
 }
+
+function rulesOf(file: string): ReadonlyArray<Readonly<{ selector: string; body: string }>> {
+  return rulesOfText(readFileSync(join(ROOT, file), 'utf8'))
+}
+
+/** 抽屉骨架已迁壳（B2b-2b 起壳持骨架与 CSS）；产品只看它给的内容区那一处内距。 */
+const SHELL_DRAWER_CSS = join(process.cwd(), 'apps/desktop-shell/src/renderer/src/shell/agent-hall/taskDetailDrawer.css')
 
 /** 把 `padding: a b c d` / `margin: a b` 的左右分量取出来（只认 px 与 0；其它写法一律判红）。 */
 function horizontal(declaration: string, value: string): readonly string[] {
@@ -50,8 +57,8 @@ function horizontalInsetProblems(selector: string, body: string): string[] {
 
 describe('抽屉内容的左右对齐', () => {
   it('内容区只给一次内距：4px 16px 28px（v2）', () => {
-    const rule = rulesOf('../taskDetailDrawer.css')
-      .find((entry) => entry.selector === '.zodiac-task-detail__body')
+    const rule = rulesOfText(readFileSync(SHELL_DRAWER_CSS, 'utf8'))
+      .find((entry) => entry.selector === '.agent-task-detail__body')
     expect(rule?.body).toContain('padding: 4px 16px 28px')
   })
 

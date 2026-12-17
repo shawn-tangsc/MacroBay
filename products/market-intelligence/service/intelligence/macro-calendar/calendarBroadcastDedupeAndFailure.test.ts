@@ -6,7 +6,6 @@ import type { NotificationSubmitRequest } from '@platform/notifications/contract
 import { resolveDedupeKey } from '@platform/notifications/runtime/notificationSubmitValidation'
 
 import { marketIntelligenceProductManifest } from '../../../product.manifest'
-import { failedReasonLineOf } from '../../../desktop/pages/intelligence/zodiacHall/zodiacHallCardLines'
 import { DEFAULT_CALENDAR_REMINDER_SETTINGS } from '../../../contracts/calendarEventReminder'
 import { CALENDAR_EVENT_UPCOMING_EVENT_ID, registerCalendarEventReminderJob }
   from './calendarEventReminderJob'
@@ -151,13 +150,6 @@ describe('没发出去时殿行说的是人话，不是「未记录原因」', (
       const detail = String(content.payload.detail ?? '')
       expect(detail, `${code} 要有人话`).not.toBe('')
       expect(detail, `${code} 不许把裸码印上屏`).not.toContain(code)
-      // **读者真正看到的那一行**：走殿上同一个函数，不能落到「未记录原因」。
-      const line = failedReasonLineOf({
-        status: 'failed', payload: { ...content.payload }, summary: content.payload.summary,
-        unrecordedText: '未记录原因'
-      })
-      expect(line, `${code} 在殿上显示成「未记录原因」`).not.toBe('未记录原因')
-      expect(line).not.toContain(code)
     }
   })
 
@@ -165,8 +157,8 @@ describe('没发出去时殿行说的是人话，不是「未记录原因」', (
     const content = rowOf('some-brand-new-code')
     expect(String(content.payload.detail ?? '')).not.toBe('')
     expect(String(content.payload.detail ?? '')).not.toContain('some-brand-new-code')
-    expect(failedReasonLineOf({ status: 'failed', payload: { ...content.payload },
-      summary: '', unrecordedText: '未记录原因' })).not.toBe('未记录原因')
+    // 殿行读的就是 payload.detail（壳 failedReasonLineOf 取它作原因）；这里守写侧给的是人话。
+    expect(/[\u4e00-\u9fa5]/u.test(String(content.payload.detail ?? ''))).toBe(true)
   })
 
   it('发出去的行没有这一句（失败原因只属于没发出去的那一次）', () => {

@@ -5,7 +5,7 @@
  * 只经 `AgentHallClient`（平台 `window.platform.agentHall.*`）取数，不认识产品。
  * 丑牛事业部整组不画；只有主代理人一格（名册 lead）。
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type RefObject } from 'react'
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 import { useShellLanguage, ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { formatShellClock } from '@platform/ui/time/shellTimeFormat'
@@ -16,6 +16,7 @@ import type { WorkLogDetail } from '@platform/agent-hall/read/workLogShapes'
 
 import { createAgentHallClient, createAgentHallFeedPorts, type AgentHallClient } from './agentHallClient'
 import { useAgentHallFeed } from './useAgentHallFeed'
+import { useElementInViewport } from './useElementInViewport'
 import type { AgentHallFeedPorts } from './agentHallFeed'
 import { hallLeadActors, policyOf } from './roster'
 import { hallCopyOf } from './text'
@@ -47,7 +48,10 @@ export function AgentHallContainer(props: AgentHallContainerProps): ReactElement
   const dayOf = props.dayOf ?? ((iso: string) => iso.slice(0, 10))
   const client = useMemo(() => props.client ?? createAgentHallClient(), [props.client])
   const ports = useMemo(() => props.ports ?? createAgentHallFeedPorts(client), [props.ports, client])
-  const feed = useAgentHallFeed({ ports, visible: true, homeSentinels: true })
+  /** 滚动容器就是这一屏的「在不在画面上」：右栏被折起或滚出时停订阅（页签在前台也一样）。 */
+  const listRef = useRef<HTMLDivElement | null>(null)
+  const inViewport = useElementInViewport(listRef)
+  const feed = useAgentHallFeed({ ports, visible: inViewport, homeSentinels: true })
 
   const [projection, setProjection] = useState<AgentHallProjection | null>(props.projection ?? null)
   const [statuses, setStatuses] = useState<readonly WorkLogActorStatus[]>([])
@@ -92,6 +96,27 @@ export function AgentHallContainer(props: AgentHallContainerProps): ReactElement
     }
   }, [client])
 
+  /** 值班条三个数（在投影里）：首挂取一次，列表增量（seq 变大）时顺带刷新，不单独订阅、不轮询。 */
+  const lastSeqRef = useRef(0)
+  useEffect(() => {
+    const newest = feed.items[0]?.seq ?? 0
+    if (newest > 0 && lastSeqRef.current > 0 && newest > lastSeqRef.current && props.projection === undefined) {
+      let alive = true
+      void client
+        .projection()
+        .then((next) => {
+          if (alive) setProjection(next)
+        })
+        .catch(() => undefined)
+      lastSeqRef.current = newest
+      return () => {
+        alive = false
+      }
+    }
+    if (newest > lastSeqRef.current) lastSeqRef.current = newest
+    return undefined
+  }, [feed.items, client, props.projection])
+
   return (
     <HallBody
       props={props}
@@ -103,6 +128,7 @@ export function AgentHallContainer(props: AgentHallContainerProps): ReactElement
       setDetail={setDetail}
       timeOf={timeOf}
       dayOf={dayOf}
+      listRef={listRef}
     />
   )
 }
@@ -117,6 +143,7 @@ function HallBody(input: Readonly<{
   setDetail: (detail: WorkLogDetail | null) => void
   timeOf: (iso: string) => string
   dayOf: (iso: string) => string
+  listRef: RefObject<HTMLDivElement | null>
 }>): ReactElement {
   const { props, client, projection, statuses } = input
   const language = useResolvedLanguage()
@@ -157,10 +184,62 @@ function HallBody(input: Readonly<{
   )
   const onClose = useCallback(() => input.setDetail(null), [input])
 
+  /** 滚到底自动加载：列表底部零高度哨兵进视口就取更早一页；到底/在飞由 feed 自己挡。 */
+  const sentinelRef = useRef<HTMLDivElement | null>(null)
+  const sentinelInView = useElementInViewport(sentinelRef)
+  useEffect(() => {
+    if (!sentinelInView || !input.feed.hasMore || input.feed.loadingOlder) return
+    input.feed.loadOlder()
+  }, [sentinelInView, input.feed])
+
+  /**
+   * 新行：读者在顶部就直接算看到；已经往下滚就只计数、**不碰 scrollTop**；
+   * 点「N 条新记录」才回到顶部并清零。
+   */
+  const seenMaxSeq = useRef(0)
+  const [newCount, setNewCount] = useState(0)
+  useEffect(() => {
+    const newest = input.feed.items[0]?.seq ?? 0
+    if (input.feed.items.length === 0) return
+    const scrolled = (input.listRef.current?.scrollTop ?? 0) > 0
+    if (!scrolled) {
+      seenMaxSeq.current = Math.max(seenMaxSeq.current, newest)
+      setNewCount(0)
+      return
+    }
+    const unseen = input.feed.items.filter((item) => item.seq > seenMaxSeq.current).length
+    setNewCount(unseen)
+  }, [input.feed.items, input.listRef])
+  const jumpToLatest = useCallback(() => {
+    seenMaxSeq.current = input.feed.items[0]?.seq ?? seenMaxSeq.current
+    setNewCount(0)
+    input.listRef.current?.scrollTo?.({ top: 0 })
+    if (input.listRef.current) input.listRef.current.scrollTop = 0
+  }, [input.feed.items, input.listRef])
+
+  /**
+   * 抽屉开着的时候也要跟着走：列表里这一条的最新 seq 变了（又写了一版）就重取详情；
+   * 取不到保持原样，不清空已经看到的内容。
+   */
+  useEffect(() => {
+    if (input.detail === null) return
+    const latest = input.feed.items.find((item) => item.workKey === input.detail?.workKey)
+    const openSeq = input.detail.items.at(-1)?.seq ?? -1
+    if (latest === undefined || latest.seq <= openSeq) return
+    const load = props.detailOf ?? client.detail
+    void load(input.detail.workKey)
+      .then((next) => input.setDetail(next))
+      .catch(() => undefined)
+  }, [input.detail, input.feed.items, props.detailOf, client.detail, input])
+
   return (
     <ShellLanguageProvider language={language}>
-      <AgentHall
-        feed={input.feed}
+      <div ref={input.listRef} className="agent-hall__scroll">
+        <AgentHall
+          feed={{
+            ...input.feed,
+            pendingNewRecords: input.feed.unreadable ? input.feed.pendingNewRecords : newCount
+          }}
         actors={actors}
         activity={input.feed.activity}
         duty={duty}
@@ -174,24 +253,27 @@ function HallBody(input: Readonly<{
         dayOf={input.dayOf}
         usage={null}
         onRetry={input.feed.retry}
-        onLoadNewer={() => input.feed.retry()}
+        onLoadNewer={jumpToLatest}
         onLoadEarlier={input.feed.loadOlder}
         hasMore={input.feed.hasMore}
         loadingEarlier={input.feed.loadingOlder}
         onOpen={onOpen}
         leadOf={leadOf}
-      />
-      <TaskDetailDrawer
-        detail={input.detail}
-        copy={copy}
-        roster={roster}
-        declarations={declarations}
-        language={language}
-        resolveText={props.resolveText}
-        onClose={onClose}
-        timeOf={input.timeOf}
-        leadOf={leadOf}
-      />
+        />
+        {/* 滚到底的哨兵：零高度、不上屏、不给读屏念；进视口就加载下一批。 */}
+        <div ref={sentinelRef} className="agent-hall__sentinel" aria-hidden="true" />
+        <TaskDetailDrawer
+          detail={input.detail}
+          copy={copy}
+          roster={roster}
+          declarations={declarations}
+          language={language}
+          resolveText={props.resolveText}
+          onClose={onClose}
+          timeOf={input.timeOf}
+          leadOf={leadOf}
+        />
+      </div>
     </ShellLanguageProvider>
   )
 }

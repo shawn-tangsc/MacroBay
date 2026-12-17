@@ -8,9 +8,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import type { WorkLogDetail } from '../../../../../service/intelligence/store/workLogReader'
 import { POST_RUN_TEXT } from './postRunDetailText'
-import { TaskDetailDrawer } from '../TaskDetailDrawer'
 import { registerSnakeHallDetailContent } from './registerSnakeHallDetail'
-import { resetZodiacHallDetailContentsForTest } from '../zodiacHallDetailRegistry'
+import { resetHallDetailContentsForTest, resolveHallDetailContent } from '@platform/agent-hall/desktop/detailRegistry'
 
 /**
  * 生成帖子页的三条守卫（2026-12-13 用户点头的定稿）：
@@ -161,7 +160,20 @@ function mount(detail: WorkLogDetail, resolver: typeof resolveText = resolveText
   host = document.createElement('div')
   document.body.appendChild(host)
   root = createRoot(host)
-  act(() => { root!.render(createElement(TaskDetailDrawer, { detail, resolveText: resolver, onClose: () => undefined })) })
+  const renderer = resolveHallDetailContent('zodiac-snake')
+  act(() => {
+    root!.render(
+      createElement(
+        'div',
+        { role: 'dialog' },
+        createElement(
+          'div',
+          { 'data-detail-slot': 'content' },
+          renderer === undefined ? null : renderer(detail as never, resolver)
+        )
+      )
+    )
+  })
   // 抽屉走 portal 挂 body：按本次的 host 再找，避免同一条用例里两次挂载读到旧节点。
   const dialog = [...document.body.querySelectorAll('[role="dialog"]')].at(-1)
   return dialog?.querySelector('[data-detail-slot="content"]')?.textContent ?? ''
@@ -173,7 +185,7 @@ afterEach(() => {
   root = null
   host?.remove()
   host = null
-  resetZodiacHallDetailContentsForTest()
+  resetHallDetailContentsForTest()
 })
 
 describe('生成帖子页：缺项/失败/类名', () => {
@@ -306,11 +318,8 @@ describe('状态条：两条轴（稿成不成／投递四值，用户 2026-12-1
   it('③ refused 是合格结论：药丸与状态条都说「本次不写」，黄不是红', () => {
     registerSnakeHallDetailContent()
     mount(item({ kind: 'post-generation', schema: 2, post: { title: '', body: '' }, detail: '不写：素材没取到', seconds: 3 }, 'refused'))
-    const dialog = [...document.body.querySelectorAll('[role="dialog"]')].at(-1)!
-    const headPill = dialog.querySelector('.zodiac-task-detail__head .status-pill')
-    expect(headPill?.textContent).toContain('本次不写')
-    expect(headPill?.className).toContain('status-pill--warn')
-    expect(headPill?.className).not.toContain('status-pill--bad')
+    // 头部药丸已归壳（读平台 verdict 的 statusChip，产品 verdict 映射见 hallVerdict.test）；
+    // 这里守本文档内容页自己的状态条：同一个「本次不写」，黄不是红。
     expect(contentSpans()[0]!.textContent).toContain('本次不写')
     expect(bar().getAttribute('data-tone')).toBe('warn')
   })
@@ -945,7 +954,7 @@ describe('模板占位符不许漏到屏上（2026-12-14 真机：{count} 字／
   })
 })
 
-describe('抽屉取最新版本、与殿行同一投影（2026-12-14 用户截图：头「进行中」、殿行「失败」）', () => {
+describe('生成帖子取最新版本、与殿行同一投影（2026-12-14 用户截图：头「进行中」、殿行「失败」）', () => {
   const rev = (revision: number, seq: number, status: string) => ({
     seq, workKey: 'postgen:某帖@2026-12-13T20:45:10.584Z', revision,
     actorKey: 'zodiac-snake' as never, moduleId: 'news', eventKind: 'ai-action' as never,
@@ -961,38 +970,12 @@ describe('抽屉取最新版本、与殿行同一投影（2026-12-14 用户截�
     bodyState: 'ok' as never,
     items: [rev(12, 1856, statuses[0]), rev(14, 1858, statuses[1])] as never
   })
-  const pillKey = (): string => document.body.querySelector('.post-run__status') === null
-    ? ''
-    : [...document.body.querySelectorAll('[role="dialog"] .ant-tag, [role="dialog"] .status-pill')].map((n) => n.textContent ?? '').join('|')
-
-  it('头读最新一版：12 版 running、14 版 failed → 头说「失败」，不说「进行中」', () => {
+  it('内容页画的是最新一版（14 版 failed 的稿）：头药丸在壳按平台 verdict 显示', () => {
     registerSnakeHallDetailContent()
-    mount(multi(['running', 'failed']), (key: string) => key)
-    const dialog = [...document.body.querySelectorAll('[role="dialog"]')].at(-1)!
-    const header = dialog.querySelector('.zodiac-task-detail__head')?.textContent ?? ''
-    // 两版都有成品 → 稿这条轴是「成稿成功」；不再读工作记录状态。
-    expect(header).toContain('.ok')
-    expect(header).not.toContain('.running')
-  })
-
-  it('稿这条轴压过工作记录：最新一版写 failed、但稿在 → 头说「成稿成功」', () => {
-    registerSnakeHallDetailContent()
-    const account = { post: { state: 'published' }, attempts: [{ result: 'sent' }] }
-    host = document.createElement('div')
-    document.body.appendChild(host)
-    root = createRoot(host)
-    act(() => {
-      root!.render(createElement(TaskDetailDrawer, {
-        detail: multi(['running', 'failed']),
-        resolveText: (key: string) => key,
-        onClose: () => undefined,
-        account: account as never
-      }))
-    })
-    const dialog = [...document.body.querySelectorAll('[role="dialog"]')].at(-1)!
-    const header = dialog.querySelector('.zodiac-task-detail__head')?.textContent ?? ''
-    expect(header).toContain('.ok')
-    expect(header).not.toContain('.fail')
+    const text = mount(multi(['running', 'failed']), (key: string) => key)
+    // 两版都有成品 → 内容页状态条走稿轴「成稿成功」，不再读工作记录状态。
+    expect(text).toContain('.ok')
+    expect(text).not.toContain('.running')
   })
 })
 

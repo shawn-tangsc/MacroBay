@@ -443,7 +443,7 @@ button.agent-hall__actor { font: inherit; color: inherit; text-align: left; curs
 .agent-hall__filter-hint { margin: 8px 0 0; font-size: 12px; color: var(--text-secondary); }
 
 /* 头像外圈：22px 圆 + **1px** 该角色自己的色，圈与头像之间留 2px 底色缝（用户 2026-12-12 改细）。
-   色值唯一出处：zodiacHallActorColors.ts（这里只用 CSS 变量，不写 hex）。
+   色值唯一出处：壳 actorColors.ts（这里只用 CSS 变量，不写 hex）。
    未启用：同一条声明，靠 --actor-ring-alpha / --actor-ring-saturate 降饱和降透明。 */
 .agent-hall__actor-avatar,
 .agent-hall__card-avatar {

@@ -16,7 +16,7 @@ import type { EconomicCalendarText } from '../../features/macro/economic-calenda
 import type { CalendarBackfillClient } from '../../shared/ipc/macroCalendarBackfillClient'
 import { createOxDivisionClient } from '../../shared/ipc/oxDivisionClient'
 import { resolveProductTextKey } from '../../shared/i18n/productTextKey'
-import { HALL_TEXT_KEYS } from './zodiacHall/ZodiacHall'
+import { OX_DIVISION_TEXT_KEYS } from './oxDivisionText'
 import './oxDivisionBlock.css'
 
 /**
@@ -49,11 +49,11 @@ const MAX_ROWS = 5
 
 /** 五档状态的状态词键与药丸色（与殿同一套文案）。 */
 const statusKeys: Readonly<Record<OxDivisionMemberStatus, string>> = Object.freeze({
-  idle: HALL_TEXT_KEYS.oxDivisionStatusIdle,
-  working: HALL_TEXT_KEYS.oxDivisionStatusWorking,
-  done: HALL_TEXT_KEYS.oxDivisionStatusDone,
-  abandoned: HALL_TEXT_KEYS.oxDivisionStatusAbandoned,
-  archived: HALL_TEXT_KEYS.oxDivisionStatusArchived
+  idle: OX_DIVISION_TEXT_KEYS.oxDivisionStatusIdle,
+  working: OX_DIVISION_TEXT_KEYS.oxDivisionStatusWorking,
+  done: OX_DIVISION_TEXT_KEYS.oxDivisionStatusDone,
+  abandoned: OX_DIVISION_TEXT_KEYS.oxDivisionStatusAbandoned,
+  archived: OX_DIVISION_TEXT_KEYS.oxDivisionStatusArchived
 })
 
 const statusTones: Readonly<Record<OxDivisionMemberStatus, 'ok' | 'info' | 'muted' | 'warn'>> = Object.freeze({
@@ -114,9 +114,9 @@ export function OxDivisionBlock(props: OxDivisionBlockProps): ReactElement {
       <StatusPill tone={statusTones[member.status]} labelKey={statusKeys[member.status]} resolveText={set} />
     </span>
     {member.lastActionAt === undefined
-      ? <span className="mi-ox-division__last" data-empty="true">{set(HALL_TEXT_KEYS.oxDivisionLastAction)} · —</span>
+      ? <span className="mi-ox-division__last" data-empty="true">{set(OX_DIVISION_TEXT_KEYS.oxDivisionLastAction)} · —</span>
       : <span className="mi-ox-division__last">
-        {set(HALL_TEXT_KEYS.oxDivisionLastAction)}
+        {set(OX_DIVISION_TEXT_KEYS.oxDivisionLastAction)}
         {member.lastActionKey === undefined ? '' : ` · ${set(member.lastActionKey, member.lastActionParams)}`}
         {` · ${timeOf(member.lastActionAt)}`}
       </span>}
@@ -124,28 +124,28 @@ export function OxDivisionBlock(props: OxDivisionBlockProps): ReactElement {
 
   return <section className="business-card mi-ox-division" data-ox-division data-state={loadState}>
     <header className="mi-ox-division__head">
-      <h3 className="mi-ox-division__title">{set(HALL_TEXT_KEYS.oxDivision)}</h3>
-      <span className="mi-ox-division__working">{set(HALL_TEXT_KEYS.oxDivisionWorkingCount, { count: workingCount })}</span>
-      <Popover labelKey={HALL_TEXT_KEYS.oxDivisionInfoBody} resolveText={set}
+      <h3 className="mi-ox-division__title">{set(OX_DIVISION_TEXT_KEYS.oxDivision)}</h3>
+      <span className="mi-ox-division__working">{set(OX_DIVISION_TEXT_KEYS.oxDivisionWorkingCount, { count: workingCount })}</span>
+      <Popover labelKey={OX_DIVISION_TEXT_KEYS.oxDivisionInfoBody} resolveText={set}
         trigger={(triggerProps) => <IconButton {...triggerProps}
-          ariaLabelKey={HALL_TEXT_KEYS.oxDivisionInfoLabel} icon={Info} resolveText={set} size="sm" variant="plain" />} />
+          ariaLabelKey={OX_DIVISION_TEXT_KEYS.oxDivisionInfoLabel} icon={Info} resolveText={set} size="sm" variant="plain" />} />
       <DivisionBackfillAction client={props.backfillClient} text={props.backfillText} />
     </header>
 
-    {loadState === 'loading' ? <LoadingState label={set(HALL_TEXT_KEYS.oxDivisionLoading)} layout="inline" size="sm" /> : null}
+    {loadState === 'loading' ? <LoadingState label={set(OX_DIVISION_TEXT_KEYS.oxDivisionLoading)} layout="inline" size="sm" /> : null}
     {loadState === 'error' ? (
       <div className="mi-ox-division__error" data-members-state="unreadable" role="status">
-        <span>{set(HALL_TEXT_KEYS.oxDivisionMembersUnreadable)}</span>
-        <button className="mi-ox-division__retry text-action" onClick={load} type="button">{set(HALL_TEXT_KEYS.retry)}</button>
+        <span>{set(OX_DIVISION_TEXT_KEYS.oxDivisionMembersUnreadable)}</span>
+        <button className="mi-ox-division__retry text-action" onClick={load} type="button">{set(OX_DIVISION_TEXT_KEYS.retry)}</button>
       </div>
     ) : null}
     {loadState !== 'ready' ? null : active.length === 0
-      ? <p className="mi-ox-division__empty" data-members-state="empty">{set(HALL_TEXT_KEYS.oxDivisionNoMembers)}</p>
+      ? <p className="mi-ox-division__empty" data-members-state="empty">{set(OX_DIVISION_TEXT_KEYS.oxDivisionNoMembers)}</p>
       : <>
         <ol className="mi-ox-division__rows">{shown.map(row)}</ol>
         {hidden <= 0 ? null : (
           <button className="mi-ox-division__more text-action" onClick={() => setExpanded(true)} type="button">
-            {set(HALL_TEXT_KEYS.oxDivisionMore, { count: hidden })}
+            {set(OX_DIVISION_TEXT_KEYS.oxDivisionMore, { count: hidden })}
           </button>
         )}
       </>}
@@ -153,7 +153,7 @@ export function OxDivisionBlock(props: OxDivisionBlockProps): ReactElement {
     {loadState !== 'ready' || archived.length === 0 ? null : (
       <details className="mi-ox-division__archived" data-archived="ox">
         <summary className="mi-ox-division__archived-head">
-          {set(HALL_TEXT_KEYS.oxDivisionArchived, { count: archived.length })}
+          {set(OX_DIVISION_TEXT_KEYS.oxDivisionArchived, { count: archived.length })}
         </summary>
         <ol className="mi-ox-division__rows mi-ox-division__rows--archived">{archived.map(row)}</ol>
       </details>

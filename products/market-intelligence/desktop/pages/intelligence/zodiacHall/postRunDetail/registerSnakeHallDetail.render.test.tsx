@@ -8,14 +8,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import type { WorkLogDetail } from '../../../../../service/intelligence/store/workLogReader'
 import { POST_RUN_TEXT } from './postRunDetailText'
-import { TaskDetailDrawer } from '../TaskDetailDrawer'
 import {
-  registerZodiacHallDetailContent,
-  registerZodiacHallDetailDefault,
-  resetZodiacHallDetailContentsForTest,
-  resolveZodiacHallDetailContent,
-  zodiacHallDetailLayerOf
-} from '../zodiacHallDetailRegistry'
+  registerHallDetailContent,
+  registerHallDetailDefault,
+  resetHallDetailContentsForTest,
+  resolveHallDetailContent,
+  hallDetailLayerOf
+} from '@platform/agent-hall/desktop/detailRegistry'
 import { registerSnakeHallDetailContent } from './registerSnakeHallDetail'
 
 /**
@@ -132,14 +131,15 @@ const askbotDetail: WorkLogDetail = {
 let root: Root | null = null
 let host: HTMLDivElement | null = null
 function mount(detail: WorkLogDetail): string {
+  const renderer = resolveHallDetailContent('zodiac-snake')
   host = document.createElement('div')
   document.body.appendChild(host)
   root = createRoot(host)
-  act(() => { root!.render(createElement(TaskDetailDrawer, { detail, resolveText, onClose: () => undefined })) })
-  return document.body.querySelector('[data-detail-slot="content"]')?.textContent ?? ''
+  act(() => { root!.render(renderer === undefined ? null : renderer(detail as never, resolveText)) })
+  return host.textContent ?? ''
 }
 
-beforeEach(() => { resetZodiacHallDetailContentsForTest() })
+beforeEach(() => { resetHallDetailContentsForTest() })
 afterEach(() => {
   root?.unmount()
   root = null
@@ -165,24 +165,24 @@ describe('发稿线详情注册：真渲染', () => {
     expect(text).toContain('选题判断')
     expect(text).toContain('审稿')
     expect(text).toContain('结论：可发')
-    expect(zodiacHallDetailLayerOf('zodiac-snake')).toBe('override')
+    expect(hallDetailLayerOf('zodiac-snake')).toBe('override')
   })
 
   it('顺序反证（注册表层）：业务覆盖之后再登记一遍默认实现，解析仍是业务那份', () => {
     const business = () => null
     const staleDefault = () => null
-    registerZodiacHallDetailContent('zodiac-snake', business)
-    registerZodiacHallDetailDefault('zodiac-snake', staleDefault)
+    registerHallDetailContent('zodiac-snake', business)
+    registerHallDetailDefault('zodiac-snake', staleDefault)
     // 模拟 HMR 只重跑 defaults 模块：默认实现在覆盖之后又登记一次，也不许盖回去。
-    registerZodiacHallDetailDefault('zodiac-snake', () => null)
-    expect(resolveZodiacHallDetailContent('zodiac-snake')).toBe(business)
-    expect(zodiacHallDetailLayerOf('zodiac-snake')).toBe('override')
+    registerHallDetailDefault('zodiac-snake', () => null)
+    expect(resolveHallDetailContent('zodiac-snake')).toBe(business)
+    expect(hallDetailLayerOf('zodiac-snake')).toBe('override')
   })
 
   it('askbot 的蛇记录 → 仍走老发稿单（两向）', () => {
     registerSnakeHallDetailContent()
     const text = mount(askbotDetail)
     expect(text).not.toContain('三棒')
-    expect(zodiacHallDetailLayerOf('zodiac-snake')).toBe('override')
+    expect(hallDetailLayerOf('zodiac-snake')).toBe('override')
   })
 })
