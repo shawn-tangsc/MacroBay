@@ -11,7 +11,16 @@ import { fillHallParams } from './text'
 
 export function formatTokenCount(value: number): string {
   if (!Number.isFinite(value) || value < 0) return ''
-  return value < 1000 ? String(Math.round(value)) : `${(value / 1000).toFixed(1)}k`
+  const rounded = Math.round(value)
+  if (rounded < 1000) return String(rounded)
+  const units = ['k', 'M', 'B'] as const
+  let unitIndex = 0
+  let scaled = value / 1000
+  while (unitIndex < units.length - 1 && Number(scaled.toFixed(1)) >= 1000) {
+    scaled /= 1000
+    unitIndex++
+  }
+  return `${scaled.toFixed(1)}${units[unitIndex]}`
 }
 
 export function tokenTotal(tokens: WorkLogTokens | undefined): number | undefined {
