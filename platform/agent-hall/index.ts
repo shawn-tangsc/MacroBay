@@ -80,6 +80,19 @@ export {
   type HallStatusChipTone
 } from './contracts/verdict'
 export {
+  HALL_SURFACE_KINDS,
+  currentHallSurfacesPort,
+  hallSurfaceEntryOf,
+  hallSurfacesOf,
+  primaryHallSurfaceOf,
+  registerHallSurfacesPort,
+  type HallSurfaceDeclaration,
+  type HallSurfaceEntry,
+  type HallSurfaceKind,
+  type HallSurfaceTitle,
+  type HallSurfacesPort
+} from './contracts/surfaces'
+export {
   emitAgentHallActivity,
   emitAgentHallAppended,
   emitAgentHallStream,
