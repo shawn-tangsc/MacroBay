@@ -1,4 +1,4 @@
-import { FRED_MACRO_SERIES } from '../../application/macroSourceCatalogMetadata'
+import type { MacroSeriesDefinition } from '../../application/macroSourceCatalogMetadata'
 import type { MetricIntelligenceEventDraft } from '../../schema/intelligenceMetricEvent'
 import type { IntelligenceSourceConfig } from '../../schema/intelligenceSource'
 
@@ -13,7 +13,6 @@ type FredPayload = {
   realtime_end?: string
 }
 
-const SERIES_BY_PROVIDER_ID = new Map(FRED_MACRO_SERIES.map((row) => [row.providerSeriesId ?? '', row]))
 
 /**
  * FRED publishes each observation as a **string** and writes `.` for a day it has no value for
@@ -33,6 +32,12 @@ export type FredObservationRow = Readonly<{ date: string; value: number }>
  * only the newest row (see below), while the history writer (`fredRatesHistory`) takes the rest.
  * One reader for one wire shape — a second copy would be a second set of rules about what `.` means.
  */
+/** Series metadata comes from the injected source-item config, never from a global registry. */
+function seriesFor(config: IntelligenceSourceConfig, seriesId: string): MacroSeriesDefinition | undefined {
+  const series = (config.adapterConfig as { series?: readonly MacroSeriesDefinition[] }).series ?? []
+  return series.find((row) => row.providerSeriesId === seriesId)
+}
+
 export function readFredObservations(payload: unknown): FredObservationRow[] {
   const body = payload as FredPayload
   return (body?.observations ?? [])
@@ -52,7 +57,7 @@ export function parseFredRatesLiquidityPayload(
   seriesId?: string
 ): MetricIntelligenceEventDraft[] {
   const body = payload as FredPayload
-  const meta = seriesId ? SERIES_BY_PROVIDER_ID.get(seriesId) : undefined
+  const meta = seriesId ? seriesFor(config, seriesId) : undefined
   const observations = readFredObservations(payload)
 
   if (!observations.length) {

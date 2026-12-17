@@ -3,6 +3,7 @@ import path from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
+import { FRED_MACRO_SERIES } from '../../application/macroSourceCatalogMetadata'
 import { parseFredRatesLiquidityPayload } from './fredRatesLiquidityParser'
 
 const config = {
@@ -23,7 +24,7 @@ const config = {
   rawArchiveEnabled: true,
   retentionMode: 'balanced',
   autoReplayAfterParserUpgrade: true,
-  adapterConfig: {}
+  adapterConfig: { series: FRED_MACRO_SERIES }
 } as const
 
 describe('parseFredRatesLiquidityPayload', () => {
