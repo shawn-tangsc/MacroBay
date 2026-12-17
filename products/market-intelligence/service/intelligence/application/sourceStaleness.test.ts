@@ -8,7 +8,7 @@ import {
   normalizeStreakUpdate,
   preserveNormalizeStreak,
   stalenessThresholdMs
-} from './sourceStaleness'
+} from '@capabilities/data-sources'
 
 /* 2026-11-21 事故：采集日志全绿、新闻两天没产出。判据必须盯产出，且「没产出」与
    「有产出但归一化一直失败」是两种病，各自成条，不许合并。 */

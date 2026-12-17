@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import { createIntelligencePipeline } from './intelligencePipeline'
 import { createInMemoryProfileStorage, createSourceProfileStore } from './sourceProfileStore'
-import { parseProcessingLabels } from './intelligenceItemLabels'
+import { parseProcessingLabels } from '@capabilities/data-sources'
 
 describe('source classification pipeline', () => {
   it('ignores unrelated regulator items without creating intelligence items', async () => {
@@ -63,7 +63,7 @@ async function collectNormalizeAssess(
   sourceId: string,
   fixtureName: string
 ) {
-  const fixtureText = readFileSync(path.join(__dirname, '../adapters/fixtures', fixtureName), 'utf8')
+  const fixtureText = readFileSync(path.join(__dirname, '../../../../../capabilities/data-sources/adapters/fixtures', fixtureName), 'utf8')
   await pipeline.collectSource({ sourceId, runId: 'run-test', fixtureText })
   await pipeline.normalizeRawRecords({ sourceId })
   await pipeline.assessChangedItems({})

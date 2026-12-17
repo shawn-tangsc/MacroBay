@@ -7,7 +7,7 @@ import { createInMemoryProfileStorage, createSourceProfileStore } from './source
 import { createDefaultSourceProfile } from './sourceRuntimeConfig'
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
 import type { IntelligencePipeline } from './intelligencePipeline'
-import type { SourceStaleReason } from './sourceStaleness'
+import type { SourceStaleReason } from '@capabilities/data-sources'
 import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
 
 /**

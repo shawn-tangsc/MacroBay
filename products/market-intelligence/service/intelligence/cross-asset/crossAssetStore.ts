@@ -6,7 +6,7 @@ import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 
 import type { ClosedBar, StoredSymbol } from './binanceCrossAssetClient'
 import { crossAssetPolicy } from './crossAssetPolicy'
-import { barRetentionPolicy, type BarRetentionCutoffs } from '../retention/barRetention'
+import { barRetentionPolicy, type BarRetentionCutoffs } from '@capabilities/data-sources'
 
 // Design 126: durable product history. Quota stops writes, never removes versions.
 export const crossAssetStoragePolicy = Object.freeze({

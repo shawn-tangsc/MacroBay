@@ -6,9 +6,9 @@ vi.mock('@platform/network/platformFetch', () => ({ getPlatformFetch: () => plat
 import { createJobRuntime, createManagedWorkerRuntime } from '@platform/jobs'
 
 import { createInMemoryProfileStorage, createSourceProfileStore, type SourceProfileStore } from '../application/sourceProfileStore'
-import { createInMemoryIntelligenceCredentialStorage, createIntelligenceCredentialStore } from '../store/intelligenceCredentialStore'
+import { createInMemoryIntelligenceCredentialStorage, createIntelligenceCredentialStore } from '@capabilities/data-sources'
 import { createIntelligencePipeline } from '../application/intelligencePipeline'
-import { createSourceRequestGovernanceQueue } from '../application/sourceRequestGovernance'
+import { createSourceRequestGovernanceQueue } from '@capabilities/data-sources'
 import { createDefaultProfileForDefinition, createIntelligenceSourcesService } from '../application/intelligenceSourcesService'
 import { createSourceRuntimeOrchestrator, intelligenceCollectJobId } from '../application/sourceRuntimeOrchestrator'
 import { MACRO_MARKET_COLLECT_JOB_ID } from '../macro-market/macroMarketJob'

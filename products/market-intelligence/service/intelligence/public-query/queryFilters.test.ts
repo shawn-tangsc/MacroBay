@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import type { IntelligenceImpact } from '../schema/intelligenceImpact'
-import type { IntelligenceItem } from '../schema/intelligenceRecord'
-import type { IntelligenceSentimentAggregate } from '../schema/intelligenceSentiment'
+import type { IntelligenceImpact } from '@capabilities/data-sources'
+import type { IntelligenceItem } from '@capabilities/data-sources'
+import type { IntelligenceSentimentAggregate } from '@capabilities/data-sources'
 import {
   aggregateMatchesQueryFilters,
   impactMatchesQueryFilters,

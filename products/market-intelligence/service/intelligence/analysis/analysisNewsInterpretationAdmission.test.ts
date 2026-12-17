@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { IntelligenceItem } from '../schema/intelligenceRecord'
+import type { IntelligenceItem } from '@capabilities/data-sources'
 import { interpretationAdmission } from './analysisNewsInterpretationAdmission'
 
 /**

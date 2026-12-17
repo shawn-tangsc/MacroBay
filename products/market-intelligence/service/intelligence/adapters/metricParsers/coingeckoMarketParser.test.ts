@@ -5,8 +5,8 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
 import { createDefaultSourceProfile, resolveAndValidateRuntimeConfig } from '../../application/sourceRuntimeConfig'
-import { metricRestApiAdapter } from '../metricRestApiAdapter'
-import { normalizeCoingeckoUpdatedAt, parseCoingeckoGlobalPayload } from './coingeckoMarketParser'
+import { metricRestApiAdapter } from '@capabilities/data-sources'
+import { normalizeCoingeckoUpdatedAt, parseCoingeckoGlobalPayload } from '@capabilities/data-sources'
 import type { IntelligenceSourceConfig } from '@capabilities/data-sources'
 
 describe('parseCoingeckoGlobalPayload', () => {
@@ -108,5 +108,5 @@ function config(): IntelligenceSourceConfig {
 }
 
 function loadFixture(name: string): string {
-  return readFileSync(path.join(__dirname, '../fixtures', name), 'utf8')
+  return readFileSync(path.join(__dirname, '../../../../../../capabilities/data-sources/adapters/fixtures', name), 'utf8')
 }

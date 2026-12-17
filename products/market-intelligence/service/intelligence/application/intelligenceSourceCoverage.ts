@@ -6,9 +6,9 @@ import type {
 } from '@capabilities/data-sources'
 import { resolveSourceFreshnessStatus } from '../schema/intelligenceSourcesContracts'
 import { isDefillamaStablecoinRetiredPath, listIntelligenceSourceDefinitions } from '@capabilities/data-sources'
-import { resolveMacroFreshnessWindowMs } from './macroSourceHealth'
+import { resolveMacroFreshnessWindowMs } from '@capabilities/data-sources'
 import type { IntelligencePipeline } from './intelligencePipeline'
-import { V2_REQUIRED_LIVE_SOURCE_IDS } from './v2RequiredSources'
+import { V2_REQUIRED_LIVE_SOURCE_IDS } from '@capabilities/data-sources'
 
 export type IntelligenceSourceProductionState =
   | 'fresh'

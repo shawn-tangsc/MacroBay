@@ -4,7 +4,7 @@ import {
   type MarketAnalysisContextAvailable,
   type SnapshotTrigger
 } from '../../../contracts/marketAnalysisContracts'
-import type { IntelligenceItem } from '../schema/intelligenceRecord'
+import type { IntelligenceItem } from '@capabilities/data-sources'
 import type { NewsSentimentRecord } from '../schema/newsSentiment'
 import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
 import { analysisNewsSentimentPolicy, composeFactValue } from './analysisNewsSentimentEvidence'

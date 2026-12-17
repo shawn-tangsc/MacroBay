@@ -3,7 +3,7 @@ import path from 'node:path'
 
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest'
 
-import { createEmptyWatchlistScope, EMPTY_EXPOSURE_SNAPSHOT, buildMonitoringScope } from './monitoringScope'
+import { createEmptyWatchlistScope, EMPTY_EXPOSURE_SNAPSHOT, buildMonitoringScope } from '@capabilities/data-sources'
 import { createIntelligencePipeline } from './intelligencePipeline'
 import { createIntelligenceSourcesService } from './intelligenceSourcesService'
 import { createInMemoryProfileStorage, createSourceProfileStore } from './sourceProfileStore'
@@ -352,7 +352,7 @@ function createMatchContext(): WorkspaceMatchContext {
 
 function loadFixture(name: string): string {
   return readFileSync(
-    path.join(__dirname, '../adapters/fixtures', name),
+    path.join(__dirname, '../../../../../capabilities/data-sources/adapters/fixtures', name),
     'utf8'
   )
 }

@@ -5,7 +5,7 @@ import { realMarketApiPolicy } from '../macro-market/realMarketApiPolicy'
 import { macroMarketReturnAt, macroMarketWindows } from '../macro-market/macroMarketReturns'
 import { utcDayCloseSeries, type UtcDayCloseSeries } from '../../../contracts/utcDayCloseSeries'
 import type { MacroMarketStore } from '../macro-market/macroMarketStore'
-import type { MetricIntelligenceEvent } from '../schema/intelligenceMetricEvent'
+import type { MetricIntelligenceEvent } from '@capabilities/data-sources'
 
 /**
  * The dollar, gold and the two 10-year yields as they stood at an instant.

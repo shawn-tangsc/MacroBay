@@ -11,8 +11,8 @@ import { getIntelligenceAdapter } from '../adapters/adapterRegistry'
 import type { IntelligencePipeline } from './intelligencePipeline'
 import type { SourceWriteFailureView } from './calendarStandardWriteReader'
 import { readHealth, type SourceHealthView } from './sourceHealthReader'
-import { canonicalRuntimeFingerprint, sourceRuntimeEligibilityParityPolicy } from './runtimeFingerprint'
-import { isCollectionPresetValue, isExactProfile, isOptionalString, isOptionalStringArray } from './sourceProfileGuards'
+import { canonicalRuntimeFingerprint, sourceRuntimeEligibilityParityPolicy } from '@capabilities/data-sources'
+import { isCollectionPresetValue, isExactProfile, isOptionalString, isOptionalStringArray } from '@capabilities/data-sources'
 import {
   blocksProductionCollection,
   createDefaultSourceProfile,
@@ -35,7 +35,7 @@ import type { IntelligenceReplayService } from './intelligenceReplayService'
 import { validateIntelligenceCredential } from './intelligenceCredentialValidation'
 import { isZeroXRouterSource } from '@capabilities/data-sources'
 import { createCredentialedProviderProbes } from './credentialedProviderProbes'
-import { createSourceRequestGovernanceQueue } from './sourceRequestGovernance'
+import { createSourceRequestGovernanceQueue } from '@capabilities/data-sources'
 import type { SourceRequestGovernancePolicy } from '@capabilities/data-sources'
 import type {
   SafeConnectionTestResult,
@@ -56,11 +56,11 @@ import {
   createIntelligenceCredentialStore,
   defaultIntelligenceCredentialRef,
   type IntelligenceCredentialStore
-} from '../store/intelligenceCredentialStore'
+} from '@capabilities/data-sources'
 import {
   intelligenceSourceStartupRecoveryPolicy,
   startupRecoveryFailureIsolationPolicy
-} from './sourceStartupRecoveryPolicies'
+} from '@capabilities/data-sources'
 
 const intelligenceSourcesSafeRequestBudgetPolicy = {
   millisecondsPerSecond: 1_000

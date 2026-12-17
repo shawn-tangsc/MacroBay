@@ -5,13 +5,13 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
 import { createDefaultSourceProfile, resolveAndValidateRuntimeConfig } from '../application/sourceRuntimeConfig'
-import { htmlPagePollerAdapter } from './htmlPagePoller'
+import { htmlPagePollerAdapter } from '@capabilities/data-sources'
 import {
   buildOkxAnnouncementsQueryUrl,
   normalizeOkxPublishedAt,
   parseOkxAnnouncementPayload,
   parseOkxAnnouncementsResponse
-} from './okxAnnouncementsParser'
+} from '@capabilities/data-sources'
 import type { IntelligenceSourceConfig } from '@capabilities/data-sources'
 
 describe('parseOkxAnnouncementsResponse', () => {
@@ -180,5 +180,5 @@ function runtimeConfig(sourceId: string): IntelligenceSourceConfig {
 }
 
 function loadFixture(name: string): string {
-  return readFileSync(path.join(__dirname, 'fixtures', name), 'utf8')
+  return readFileSync(path.join(__dirname, '../../../../../capabilities/data-sources/adapters/fixtures', name), 'utf8')
 }

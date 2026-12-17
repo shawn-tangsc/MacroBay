@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { createMacroMarketStore, type MacroMarketStore } from './macroMarketStore'
-import { barRetentionCutoffs } from '../retention/barRetention'
+import { barRetentionCutoffs } from '@capabilities/data-sources'
 import { macroMarketRatesSeriesIds } from '@capabilities/data-sources'
 
 const directories: string[] = []

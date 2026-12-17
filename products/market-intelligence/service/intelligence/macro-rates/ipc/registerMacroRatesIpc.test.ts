@@ -5,7 +5,7 @@ import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegist
 import { macroRatesSnapshotPublicPolicy } from '../../../../contracts/macro/macroRatesSnapshotContracts'
 import { createMacroRatesSnapshotQuery } from '../macroRatesSnapshotQuery'
 import { registerMacroRatesIpc } from './registerMacroRatesIpc'
-import type { MetricIntelligenceEvent } from '../../schema/intelligenceMetricEvent'
+import type { MetricIntelligenceEvent } from '@capabilities/data-sources'
 
 const now = Date.parse('2026-10-14T12:00:00.000Z')
 

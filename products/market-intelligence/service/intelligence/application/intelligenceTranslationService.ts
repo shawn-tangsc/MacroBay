@@ -1,13 +1,13 @@
-import { buildTranslationCompactionPlan } from './intelligenceTranslationCache'
+import { buildTranslationCompactionPlan } from '@capabilities/data-sources'
 import type { JobRuntime } from '@platform/jobs'
 import type { StructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
 
 import type { IntelligencePipeline } from './intelligencePipeline'
-import type { IntelligenceTranslationStorage } from '../store/intelligenceTranslationStorage'
+import type { IntelligenceTranslationStorage } from '@capabilities/data-sources'
 import type {
   IntelligenceItem,
   IntelligenceItemRevision
-} from '../schema/intelligenceRecord'
+} from '@capabilities/data-sources'
 import type {
   IntelligenceTranslationRecord,
   IntelligenceTranslationSettings,
@@ -18,7 +18,7 @@ import type {
   SafeTranslationModuleStatus,
   SafeTranslationStatus,
   TranslateIntelligenceItemsJobInput
-} from '../schema/intelligenceTranslation'
+} from '@capabilities/data-sources'
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
 import {
   buildItemTranslationFields,
@@ -34,18 +34,18 @@ import {
   resolveItemSourceLanguage,
   resolveTargetLocale,
   shouldTranslateForReason
-} from './intelligenceTranslationHelpers'
-import { sanitizeIntelligenceText } from './intelligenceItemLabels'
+} from '@capabilities/data-sources'
+import { sanitizeIntelligenceText } from '@capabilities/data-sources'
 import {
   createTranslationBatchTally,
   translationAutoOffConclusion
-} from './intelligenceTranslationOutcome'
+} from '@capabilities/data-sources'
 import {
   buildTranslationSystemPrompt,
   buildTranslationUserPrompt,
   parseTranslationModelOutput
-} from './intelligenceTranslationPrompt'
-import { resolveTranslationModel } from './intelligenceTranslationModel'
+} from '@capabilities/data-sources'
+import { resolveTranslationModel } from '@capabilities/data-sources'
 import { enqueueTranslationBatches } from './intelligenceTranslationQueue'
 
 const PRODUCT_ID = 'market-intelligence'

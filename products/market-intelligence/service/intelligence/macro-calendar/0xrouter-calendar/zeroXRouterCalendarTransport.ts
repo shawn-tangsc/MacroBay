@@ -1,8 +1,8 @@
 import {
   requestZeroXRouterCalendarJsonBody,
   type ZeroXRouterBodyTransportResult
-} from '../../application/zeroXRouterHttpTransport'
-import { createSourceRequestGovernanceQueue } from '../../application/sourceRequestGovernance'
+} from '@capabilities/data-sources'
+import { createSourceRequestGovernanceQueue } from '@capabilities/data-sources'
 import {
   isSafeZeroXRouterApiKey,
   calendarMonthResponseBudgetPolicy,

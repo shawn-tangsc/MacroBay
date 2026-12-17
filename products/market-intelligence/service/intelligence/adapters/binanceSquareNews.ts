@@ -1,4 +1,4 @@
-import type { IntelligenceSourceAdapter } from './sourceAdapter'
+import type { IntelligenceSourceAdapter } from '@capabilities/data-sources'
 import {
   BINANCE_SQUARE_NEWS_PARSER_VERSION,
   binanceSquareNewsToRawRecords,

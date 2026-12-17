@@ -8,31 +8,31 @@ import { createIntelligenceFetchText, executeIntelligenceFetchTarget } from './a
 import { createIntelligencePipeline } from './application/intelligencePipeline'
 import { createSourceIssueWiring } from './application/sourceIssueWiring'
 import { createIntelligenceEventPublisher } from './application/intelligenceEventPublisher'
-import { createRawRecordStore } from './application/rawRecordStore'
+import { createRawRecordStore } from '@capabilities/data-sources'
 import { createProfileJsonStorage, createSourceProfileStore } from './application/sourceProfileStore'
-import { DEFAULT_SOURCE_FRESHNESS_MS } from './application/macroSourceHealth'
+import { DEFAULT_SOURCE_FRESHNESS_MS } from '@capabilities/data-sources'
 import {
   createIntelligenceCredentialJsonStorage,
   createIntelligenceCredentialStore
-} from './store/intelligenceCredentialStore'
+} from '@capabilities/data-sources'
 import {
   createIntelligencePipelineJsonStorage,
   readIntelligencePipelineSnapshotSync
-} from './store/intelligencePipelineStateStorage'
+} from '@capabilities/data-sources'
 import {
   createIntelligenceRuntimeStateJsonStorage,
   readIntelligenceRuntimeStateSync
-} from './store/intelligenceRuntimeStateStorage'
+} from '@capabilities/data-sources'
 import {
   createIntelligenceRuntimeStateHistoryJsonStorage,
   readIntelligenceRuntimeStateHistorySync
-} from './store/intelligenceRuntimeStateHistoryStorage'
-import { createIntelligenceTranslationJsonStorage } from './store/intelligenceTranslationStorage'
+} from '@capabilities/data-sources'
+import { createIntelligenceTranslationJsonStorage } from '@capabilities/data-sources'
 import { createMacroCalendarEvidenceArchive } from './macro-calendar/macroCalendarEvidenceArchive'
 import { createMacroMarketStore, macroMarketStoragePolicy } from './macro-market/macroMarketStore'
 import { createMacroMarketMetricWindowSink } from './macro-market/macroMarketMetricWindowSink'
-import { createRawRecordJsonStorage, readRawRecordSnapshotSync } from './store/rawRecordStorage'
-import { contentAddressedPayloadPolicy, readPayload as readContentAddressedPayload, resolvePayloadDirectory, writeVerifiedPayload } from './storage/contentAddressedPayloads'
+import { createRawRecordJsonStorage, readRawRecordSnapshotSync } from '@capabilities/data-sources'
+import { contentAddressedPayloadPolicy, readPayload as readContentAddressedPayload, resolvePayloadDirectory, writeVerifiedPayload } from '@capabilities/data-sources'
 
 /**
  * `intelligenceModule` 的本地存储与采集底座（拆分 M2，2026-11-15，**只搬不改**）。

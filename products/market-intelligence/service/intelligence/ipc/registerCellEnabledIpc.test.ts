@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ProductIpcHandler, ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 
 import { INTELLIGENCE_IPC_METHODS } from '../../../contracts/intelligenceIpcMethods'
-import { createCellEnabledStore, type CellEnabledStore } from '../application/cellEnabledStore'
+import { createCellEnabledStore, type CellEnabledStore } from '@capabilities/data-sources'
 import { registerCellEnabledIpc } from './registerCellEnabledIpc'
 
 // 模块加载时会取 `app.getPath`：注册器只跑注册、不碰磁盘。

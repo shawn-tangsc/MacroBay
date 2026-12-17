@@ -10,7 +10,7 @@ import { buildPublishedTimeline, makeAnalysisRecordId } from './analysisRecordBu
 import { newsInterpretationMaterialRowsOf } from './newsInterpretationMaterialRows'
 import { newsPushBodyOf, newsTitleOf } from './newsConclusionCopy'
 import { analysisConclusionPushPolicy } from './analysisConclusionPush'
-import { sourceDisplayNameFor } from '../application/sourceDisplayNames'
+import { sourceDisplayNameFor } from '@capabilities/data-sources'
 import { buildNewsAnalysisMessages } from './newsAnalysisPrompt'
 import { toSummaryParagraphs, validateNewsInterpretation } from './newsValidation'
 import { withNewsIdentityLine } from './analysisNewsIdentityRule'

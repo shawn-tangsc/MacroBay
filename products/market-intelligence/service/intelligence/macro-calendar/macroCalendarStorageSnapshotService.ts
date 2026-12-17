@@ -14,7 +14,7 @@ import { zeroXRouterCalendarStoragePolicy as market } from './0xrouter-calendar/
 import { MACRO_CALENDAR_SCHEMA_VERSION } from './macroCalendarContracts'
 import { CalendarSnapshotFailure, collectSnapshotEvidence, snapshotHash, snapshotReject,
   type SnapshotEvidence, type SnapshotFailureCode } from './macroCalendarStorageSnapshotEvidence'
-import type { RawIntelligenceRecord } from '../schema/intelligenceRecord'
+import type { RawIntelligenceRecord } from '@capabilities/data-sources'
 
 // CalendarBackupPolicy: product-owned design 121, unregistered main-only maintenance.
 export const calendarBackupPolicy = Object.freeze({

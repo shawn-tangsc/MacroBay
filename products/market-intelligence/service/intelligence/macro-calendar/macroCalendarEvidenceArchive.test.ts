@@ -5,7 +5,7 @@ import { join } from 'node:path'
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { createRawRecordStore } from '../application/rawRecordStore'
+import { createRawRecordStore } from '@capabilities/data-sources'
 import {
   createMacroCalendarEvidenceArchive,
   macroCalendarEvidenceArchivePolicy,

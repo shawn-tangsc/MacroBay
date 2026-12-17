@@ -5,7 +5,7 @@ import type {
 } from '@platform/notifications/contracts/notificationContracts'
 import type { RuntimeStateRecord } from '@platform/jobs'
 
-import { isSourceStaleAsOf } from './macroSourceHealth'
+import { isSourceStaleAsOf } from '@capabilities/data-sources'
 import { getSource } from '@capabilities/data-sources'
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
 

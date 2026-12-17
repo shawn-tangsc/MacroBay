@@ -7,7 +7,7 @@ import {
   writeVerifiedPayloadBytes,
   type ReadPayloadBytesResult,
   type WriteVerifiedPayloadResult
-} from '../storage/contentAddressedPayloads'
+} from '@capabilities/data-sources'
 import { calendarRevisionRetentionPolicy, ensureCalendarRevisionArchiveTable } from './marketCalendarRevisionRetention'
 
 /**

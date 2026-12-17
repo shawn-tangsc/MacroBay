@@ -9,11 +9,11 @@ import { createInMemoryProfileStorage, createSourceProfileStore } from '../appli
 import {
   createIntelligenceRuntimeStateJsonStorage,
   readIntelligenceRuntimeStateSync
-} from './intelligenceRuntimeStateStorage'
+} from '@capabilities/data-sources'
 import {
   createIntelligenceRuntimeStateHistoryJsonStorage,
   readIntelligenceRuntimeStateHistorySync
-} from './intelligenceRuntimeStateHistoryStorage'
+} from '@capabilities/data-sources'
 
 describe('intelligenceRuntimeStateStorage', () => {
   it('persists collection health across reloads', async () => {
@@ -34,7 +34,7 @@ describe('intelligenceRuntimeStateStorage', () => {
       await pipeline.collectSource({
         sourceId: 'coindesk-rss',
         runId: 'run-1',
-        fixtureText: await readFile(join(__dirname, '../adapters/fixtures/rss-sample.xml'), 'utf8')
+        fixtureText: await readFile(join(__dirname, '../../../../../capabilities/data-sources/adapters/fixtures/rss-sample.xml'), 'utf8')
       })
 
       const health = pipeline.getHealth('coindesk-rss')

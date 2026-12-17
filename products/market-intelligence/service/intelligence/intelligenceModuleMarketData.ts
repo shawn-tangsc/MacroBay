@@ -12,7 +12,7 @@ import { etfMergePrecedence, readMergedEtfRows, tagEtfSourceRows } from './etf/e
 import { cryptoEtfSourcePolicy } from '@capabilities/data-sources'
 import { zeroXRouterSourcePolicy } from '@capabilities/data-sources'
 import { createZeroXRouterEtfFlowHistoryClient } from './application/zeroXRouterEtfFlowHistoryClient'
-import { createSourceRequestGovernanceQueue } from './application/sourceRequestGovernance'
+import { createSourceRequestGovernanceQueue } from '@capabilities/data-sources'
 import { createEtfCurrentStateRefreshService } from './etf/etfCurrentStateRefreshService'
 import { createEtfCurrentStateSqliteStorage, createEtfCurrentStateStore } from './store/etfCurrentStateStore'
 import { createFundingRateHistorySqliteStore } from './store/fundingRateHistoryStore'
@@ -43,9 +43,9 @@ import { createMacroCalendarEvidenceStore } from './macro-calendar/macroCalendar
 import { resolveFactSource, type FactSourceResolution, type MarketFactId } from '@capabilities/data-sources'
 import type { MacroCalendarEvidenceArchive } from './macro-calendar/macroCalendarEvidenceArchive'
 import type { IntelligencePipeline } from './application/intelligencePipeline'
-import type { RawRecordStore } from './application/rawRecordStore'
+import type { RawRecordStore } from '@capabilities/data-sources'
 import type { SourceProfileStore } from './application/sourceProfileStore'
-import type { IntelligenceCredentialStore } from './store/intelligenceCredentialStore'
+import type { IntelligenceCredentialStore } from '@capabilities/data-sources'
 
 /**
  * `intelligenceModule` 的市场数据运行时与就绪解析（拆分 M3，2026-11-15，**只搬不改**）。

@@ -7,7 +7,7 @@ import { createIntelligencePipeline } from './intelligencePipeline'
 import { createIntelligenceSourcesService } from './intelligenceSourcesService'
 import { createInMemoryProfileStorage, createSourceProfileStore } from './sourceProfileStore'
 import { createIntelligenceWorkspaceQueries } from './intelligenceWorkspaceQueries'
-import { createEmptyWatchlistScope, EMPTY_EXPOSURE_SNAPSHOT, buildMonitoringScope } from './monitoringScope'
+import { createEmptyWatchlistScope, EMPTY_EXPOSURE_SNAPSHOT, buildMonitoringScope } from '@capabilities/data-sources'
 import type { WorkspaceMatchContext } from './intelligenceWorkspaceQueries'
 
 describe('intelligence real data loop', () => {
@@ -237,5 +237,5 @@ function createMatchContext(): WorkspaceMatchContext {
 }
 
 function loadFixture(name: string): string {
-  return readFileSync(path.join(__dirname, '../adapters/fixtures', name), 'utf8')
+  return readFileSync(path.join(__dirname, '../../../../../capabilities/data-sources/adapters/fixtures', name), 'utf8')
 }

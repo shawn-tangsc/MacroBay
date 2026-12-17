@@ -1,6 +1,6 @@
 import type { ProductCacheRegistrar } from '@platform/storage/cache-governance/productCacheRegistrar'
 
-import { translationRecordsBytes } from '../intelligence/application/intelligenceTranslationCache'
+import { translationRecordsBytes } from '@capabilities/data-sources'
 import type { IntelligenceTranslationService } from '../intelligence/application/intelligenceTranslationService'
 
 /**

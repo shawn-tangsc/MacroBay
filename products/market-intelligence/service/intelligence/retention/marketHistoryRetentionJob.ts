@@ -1,5 +1,5 @@
 import type { JobRuntime } from '@platform/jobs'
-import { barRetentionCutoffs, type BarRetentionCutoffs } from './barRetention'
+import { barRetentionCutoffs, type BarRetentionCutoffs } from '@capabilities/data-sources'
 
 /**
  * The daily pass that keeps both market stores inside their retention policy.

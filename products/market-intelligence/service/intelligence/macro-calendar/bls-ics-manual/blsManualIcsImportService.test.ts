@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 
 import { afterAll, describe, expect, it, vi } from 'vitest'
 
-import { createRawRecordStore } from '../../application/rawRecordStore'
+import { createRawRecordStore } from '@capabilities/data-sources'
 import { createMacroCalendarEvidenceStore } from '../macroCalendarEvidenceStore'
 import { createMacroCalendarRepository } from '../macroCalendarRepository'
 import { createManualBlsIcsImportService, manualBlsIcsImportPolicy } from './blsManualIcsImportService'

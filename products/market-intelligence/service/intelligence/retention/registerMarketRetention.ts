@@ -11,10 +11,10 @@ import { analysisConclusionCutoffIso } from './analysisConclusionRetention'
 import { analysisIoCutoffs, logAnalysisIoRetention } from './analysisIoRetention'
 import { analysisTriggerLedgerCutoffIso } from './analysisTriggerLedgerRetention'
 import { predictionLedgerCutoffIso } from './predictionLedgerRetention'
-import type { BarRetentionCutoffs } from './barRetention'
+import type { BarRetentionCutoffs } from '@capabilities/data-sources'
 import { createNewsSentimentRetentionTarget } from '../news-sentiment/newsSentimentRetention'
 import { createRawRecordRetentionTarget, logRawRecordRetention } from './rawRecordRetention'
-import type { RawRecordStore } from '../application/rawRecordStore'
+import type { RawRecordStore } from '@capabilities/data-sources'
 import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
 
 export type RetentionStoreId = keyof typeof marketHistoryRetentionPolicy.stores

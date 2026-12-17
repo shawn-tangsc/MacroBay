@@ -4,9 +4,9 @@ import { getIntelligenceSourceDefinition, isDefillamaStablecoinRetiredPath } fro
 import {
   buildSourceCollectionCheckpoint,
   formatSourceCheckpointPreview
-} from './intelligenceSourceCheckpoint'
+} from '@capabilities/data-sources'
 import { resolveAndValidateRuntimeConfig } from './sourceRuntimeConfig'
-import type { AppendRawRecordInput } from '../schema/intelligenceRecord'
+import type { AppendRawRecordInput } from '@capabilities/data-sources'
 import type { IntelligenceSourceDefinition, IntelligenceSourceProfile } from '@capabilities/data-sources'
 
 /**

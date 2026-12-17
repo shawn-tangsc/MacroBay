@@ -7,7 +7,7 @@ import type {
   NotificationSubmitRequest
 } from '@platform/notifications/contracts/notificationSubmitContracts'
 import { createInMemoryProfileStorage, createSourceProfileStore } from '../application/sourceProfileStore'
-import { createInMemoryIntelligenceCredentialStorage, createIntelligenceCredentialStore } from '../store/intelligenceCredentialStore'
+import { createInMemoryIntelligenceCredentialStorage, createIntelligenceCredentialStore } from '@capabilities/data-sources'
 import { createMacroMarketRuntime, type MacroMarketRuntime } from './macroMarketRuntime'
 import { createMacroMarketSnapshotQuery } from './macroMarketSnapshotQuery'
 import { REAL_MARKET_API_DXY_COLLECT_JOB_ID } from './realMarketApiDxyJob'

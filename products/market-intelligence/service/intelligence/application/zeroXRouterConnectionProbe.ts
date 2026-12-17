@@ -1,6 +1,6 @@
 import type { SafeZeroXRouterConnectionResult } from '../schema/intelligenceSourcesContracts'
 
-import { requestZeroXRouterJson } from './zeroXRouterHttpTransport'
+import { requestZeroXRouterJson } from '@capabilities/data-sources'
 import { isSafeZeroXRouterApiKey, zeroXRouterSourcePolicy } from '@capabilities/data-sources'
 
 /** Owns the one-shot, non-persistent 0xRouter account connection probe. */

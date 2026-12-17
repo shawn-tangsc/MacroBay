@@ -7,7 +7,7 @@ import type {
 import { sourceRequiresCredential } from '@capabilities/data-sources'
 import type { IntelligenceSourceFreshnessStatus } from '../schema/intelligenceSourcesContracts'
 import { resolveSourceFreshnessStatus } from '../schema/intelligenceSourcesContracts'
-import type { MetricIntelligenceEvent } from '../schema/intelligenceMetricEvent'
+import type { MetricIntelligenceEvent } from '@capabilities/data-sources'
 import {
   getIntelligenceSourceDefinition,
   isDefillamaStablecoinRetiredPath,

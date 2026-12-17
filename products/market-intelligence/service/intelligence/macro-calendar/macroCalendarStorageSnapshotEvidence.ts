@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import { macroCalendarEvidenceArchivePolicy as limits, type MacroCalendarEvidenceArchive } from './macroCalendarEvidenceArchive'
-import type { RawIntelligenceRecord } from '../schema/intelligenceRecord'
+import type { RawIntelligenceRecord } from '@capabilities/data-sources'
 import { MACRO_CALENDAR_SCHEMA_VERSION } from './macroCalendarContracts'
 import { getMacroCalendarEvidenceSourceDescriptor } from './macroCalendarOfficialSourceRegistry'
 import { zeroXRouterCalendarStoragePolicy as market } from './0xrouter-calendar/marketCalendarStorageValidation'

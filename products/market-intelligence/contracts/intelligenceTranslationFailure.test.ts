@@ -10,7 +10,7 @@ import {
   translationFailureKindOf,
   translationRunReasonCode,
   type BatchFailureReason
-} from './intelligenceTranslationFailure'
+} from '@capabilities/data-sources'
 
 /**
  * 每一类都必须**有构造用例证明它能出现**（Chief 2026-11-06 定的验收口径）。

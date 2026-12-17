@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import type { JobRuntime } from '@platform/jobs'
 
 import { intelligenceRawRecordStartupRecoveryPolicy } from './intelligenceModuleContracts'
-import { disableMaintenanceOnlyKeylessSources, migrateKeylessSourceDefaults } from './application/keylessSourceDefaultsMigration'
+import { disableMaintenanceOnlyKeylessSources, migrateKeylessSourceDefaults } from '@capabilities/data-sources'
 import type { createIntelligenceSourcesService } from './application/intelligenceSourcesService'
 import type { MarketAnalysisRuntime } from './jobs/registerMarketAnalysisRuntime'
 import type { SourceProfileStore } from './application/sourceProfileStore'

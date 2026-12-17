@@ -1,4 +1,4 @@
-import type { DailyBriefingAiSettingsPatch } from '../schema/dailyBriefingAiSettings'
+import type { DailyBriefingAiSettingsPatch } from '@capabilities/data-sources'
 import type { DailyBriefingAiSettingsService } from './dailyBriefingAiSettingsService'
 import type { EditionLanguageSettingsPatch } from './dailyBriefingLanguageSettings'
 import type { EditionLanguageSettingsService, EditionLanguageSettingsView } from './dailyBriefingLanguageSettingsService'

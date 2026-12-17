@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { RawIntelligenceRecord } from '../schema/intelligenceRecord'
+import type { RawIntelligenceRecord } from '@capabilities/data-sources'
 import { normalizationBatchPolicy, selectNormalizationBatch } from './normalizationBatchSelection'
 
 function record(input: Readonly<{

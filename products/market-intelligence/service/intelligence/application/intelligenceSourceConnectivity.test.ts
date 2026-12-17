@@ -15,7 +15,7 @@ import {
   createInMemoryIntelligenceCredentialStorage,
   createIntelligenceCredentialStore,
   defaultIntelligenceCredentialRef
-} from '../store/intelligenceCredentialStore'
+} from '@capabilities/data-sources'
 import type { IntelligenceSourceConfig } from '@capabilities/data-sources'
 
 // The application injects the platform's proxy-aware fetch at startup. Tests never reach the
@@ -137,7 +137,7 @@ describe('probeIntelligenceSourceConnection', () => {
   it('probes OKX against the announcements endpoint the collector reads, not the help-centre shell', async () => {
     mockedHttpRequest.mockClear()
     mockedHttpRequest.mockResolvedValueOnce(response(
-      readFileSync(path.join(__dirname, '../adapters/fixtures/okx-announcements-api-sample.json'), 'utf8')
+      readFileSync(path.join(__dirname, '../../../../../capabilities/data-sources/adapters/fixtures/okx-announcements-api-sample.json'), 'utf8')
     ))
 
     const result = await probeIntelligenceSourceConnection(okxConfig('okx-api-announcements'))

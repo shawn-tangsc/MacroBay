@@ -1,5 +1,5 @@
-import type { IntelligenceImpact } from '../schema/intelligenceImpact'
-import type { IntelligenceItem } from '../schema/intelligenceRecord'
+import type { IntelligenceImpact } from '@capabilities/data-sources'
+import type { IntelligenceItem } from '@capabilities/data-sources'
 import { MARKET_INTELLIGENCE_QUERY_CAVEATS, type MarketIntelligenceQueryCaveat, type MarketIntelligenceQueryScope } from './queryContracts'
 
 export type ResolvedQueryScope = {

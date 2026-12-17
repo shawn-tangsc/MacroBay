@@ -5,10 +5,10 @@ import type {
   IntelligenceTimelinePage,
   IntelligenceTimelineQuery,
   NormalizedMarketEvent
-} from '../schema/marketEvent'
-import { createMarketEventStore } from './marketEventStore'
-import { isTimelineRelevant, matchMarketEvent } from './symbolExposureMatcher'
-import type { EventMatchPolicy } from './symbolExposureMatcher'
+} from '@capabilities/data-sources'
+import { createMarketEventStore } from '@capabilities/data-sources'
+import { isTimelineRelevant, matchMarketEvent } from '@capabilities/data-sources'
+import type { EventMatchPolicy } from '@capabilities/data-sources'
 import type { IntelligencePipeline } from './intelligencePipeline'
 import type { IntelligenceTranslationService } from './intelligenceTranslationService'
 import type { IntelligenceSourcesService } from './intelligenceSourcesService'
@@ -23,7 +23,7 @@ import {
   createEmptyWatchlistScope,
   EMPTY_EXPOSURE_SNAPSHOT,
   type MonitoringScope
-} from './monitoringScope'
+} from '@capabilities/data-sources'
 
 export type IntelligenceServiceDependencies = {
   marketEventStore: ReturnType<typeof createMarketEventStore>
@@ -170,4 +170,4 @@ function findAlertForEvent(
 
 export type IntelligenceService = ReturnType<typeof createIntelligenceService>
 
-export { createMarketEventJsonStorage } from './marketEventStore'
+export { createMarketEventJsonStorage } from '@capabilities/data-sources'

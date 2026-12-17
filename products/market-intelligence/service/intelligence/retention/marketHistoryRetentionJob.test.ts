@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { barRetentionCutoffs } from './barRetention'
+import { barRetentionCutoffs } from '@capabilities/data-sources'
 import { createMarketHistoryRetention, MARKET_HISTORY_RETENTION_JOB_ID, registerMarketHistoryRetentionJob, type MarketHistoryRetentionResult } from './marketHistoryRetentionJob'
 import { registerMarketRetention } from './registerMarketRetention'
 

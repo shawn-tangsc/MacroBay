@@ -11,7 +11,7 @@ import {
   KEYLESS_SOURCES_ENABLED_MARKER,
   disableMaintenanceOnlyKeylessSources,
   migrateKeylessSourceDefaults
-} from './keylessSourceDefaultsMigration'
+} from '@capabilities/data-sources'
 
 /**
  * 「免钥匙 + live」的老 profile 改成开，只做一次。

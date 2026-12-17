@@ -88,5 +88,5 @@ describe('intelligenceReplayService', () => {
 })
 
 function loadFixture(name: string): string {
-  return readFileSync(path.join(__dirname, '../adapters/fixtures', name), 'utf8')
+  return readFileSync(path.join(__dirname, '../../../../../capabilities/data-sources/adapters/fixtures', name), 'utf8')
 }

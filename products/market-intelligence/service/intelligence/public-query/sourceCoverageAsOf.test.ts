@@ -4,7 +4,7 @@ import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
 import type { RuntimeStateRecord } from '@platform/jobs'
 
 import type { IntelligenceSourceDefinition } from '@capabilities/data-sources'
-import type { IntelligenceItem } from '../schema/intelligenceRecord'
+import type { IntelligenceItem } from '@capabilities/data-sources'
 import { MARKET_INTELLIGENCE_QUERY_CAVEATS } from './queryContracts'
 import { buildSourceCoverageAsOf } from './sourceCoverageAsOf'
 

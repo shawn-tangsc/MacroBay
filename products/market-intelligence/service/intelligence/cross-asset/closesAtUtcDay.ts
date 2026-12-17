@@ -1,4 +1,4 @@
-import { barRetentionPolicy } from '../retention/barRetention'
+import { barRetentionPolicy } from '@capabilities/data-sources'
 import { crossAssetPolicy } from './crossAssetPolicy'
 
 /**

@@ -6,7 +6,7 @@ import {
 import { crossAssetMacroCurvePolicy, crossAssetMacroCurves } from '../cross-asset/crossAssetMacroCurves'
 import { crossAssetPolicy } from '../cross-asset/crossAssetPolicy'
 import { crossAssetLegDirection, crossAssetReadingPolicy, resolveCrossAssetReading } from '../cross-asset/crossAssetReading'
-import { barRetentionPolicy } from '../retention/barRetention'
+import { barRetentionPolicy } from '@capabilities/data-sources'
 
 /**
  * 口径目录（设计 144）：每个"读者能看到的数"是从哪来、什么时候的、怎么算的。

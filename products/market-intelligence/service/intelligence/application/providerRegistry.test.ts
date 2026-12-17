@@ -13,7 +13,7 @@ import {
 import { createDefaultSourceProfile, resolveRuntimeConfig } from './sourceRuntimeConfig'
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
 import { resolveFactSource } from '@capabilities/data-sources'
-import { resolveSourceCapabilities } from './sourceCapabilities'
+import { resolveSourceCapabilities } from '@capabilities/data-sources'
 import { agentView, countAgentGroups, panelView, settingsView } from './sourceProjection'
 
 const sources = allSources()

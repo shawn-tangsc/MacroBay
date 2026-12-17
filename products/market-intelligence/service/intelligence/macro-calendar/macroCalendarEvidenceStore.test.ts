@@ -5,7 +5,7 @@ import { join } from 'node:path'
 
 import { afterAll, describe, expect, it } from 'vitest'
 
-import { createRawRecordStore } from '../application/rawRecordStore'
+import { createRawRecordStore } from '@capabilities/data-sources'
 import { getMacroCalendarOfficialSourceDescriptor, zeroXRouterCalendarEvidenceDescriptors } from './macroCalendarOfficialSourceRegistry'
 import { createMacroCalendarEvidenceStore } from './macroCalendarEvidenceStore'
 import { createMacroCalendarEvidenceArchive } from './macroCalendarEvidenceArchive'

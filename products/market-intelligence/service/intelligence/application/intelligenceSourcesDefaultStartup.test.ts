@@ -9,7 +9,7 @@ import { registerIntelligenceJobs } from '../jobs/registerIntelligenceJobs'
 import {
   createInMemoryIntelligenceCredentialStorage,
   createIntelligenceCredentialStore
-} from '../store/intelligenceCredentialStore'
+} from '@capabilities/data-sources'
 import { intelligenceCollectJobId } from './sourceRuntimeOrchestrator'
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
 import { createDefaultSourceProfile } from './sourceRuntimeConfig'

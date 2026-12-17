@@ -1,7 +1,7 @@
 import type { ProviderState } from '@platform/ai/providers/modelProviderTypes'
 
 import type { NewsSentimentJudgment, NewsSentimentRecord } from '../schema/newsSentiment'
-import { resolveTranslationModel } from '../application/intelligenceTranslationModel'
+import { resolveTranslationModel } from '@capabilities/data-sources'
 import { buildNewsSentimentRecord } from './newsSentimentRecordBuilder'
 import { newsScoringMaterialRowsOf } from './newsSentimentMaterialRows'
 import { fieldFailureCode, fitMessages, parseTitleAnswer } from './newsSentimentFieldScoring'

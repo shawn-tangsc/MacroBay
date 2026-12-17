@@ -2,7 +2,7 @@ import {
   applyDailyBriefingAiSettingsPatch,
   type DailyBriefingAiSettings,
   type DailyBriefingAiSettingsPatch
-} from '../schema/dailyBriefingAiSettings'
+} from '@capabilities/data-sources'
 import type { DailyBriefingAiSettingsStore } from './dailyBriefingAiSettingsStore'
 
 export type DailyBriefingAiSettingsView = Readonly<{

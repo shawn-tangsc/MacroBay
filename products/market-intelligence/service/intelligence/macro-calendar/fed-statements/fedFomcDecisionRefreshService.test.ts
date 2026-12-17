@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest'
 const platformFetch = vi.hoisted(() => vi.fn())
 vi.mock('@platform/network/platformFetch', () => ({ getPlatformFetch: platformFetch }))
 
-import { createRawRecordStore } from '../../application/rawRecordStore'
+import { createRawRecordStore } from '@capabilities/data-sources'
 import { createMacroCalendarEvidenceArchive } from '../macroCalendarEvidenceArchive'
 import type { MacroCalendarRevision } from '../macroCalendarContracts'
 import { createMacroCalendarHttpClient } from '../macroCalendarHttpClient'

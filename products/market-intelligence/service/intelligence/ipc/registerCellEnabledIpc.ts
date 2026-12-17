@@ -5,7 +5,7 @@ import { app } from 'electron'
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 
 import { INTELLIGENCE_IPC_METHODS } from '../../../contracts/intelligenceIpcMethods'
-import { createCellEnabledStore, type CellEnabledStore } from '../application/cellEnabledStore'
+import { createCellEnabledStore, type CellEnabledStore } from '@capabilities/data-sources'
 
 const PRODUCT_ID = 'market-intelligence'
 

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { createSourceRequestGovernanceQueue } from '../../application/sourceRequestGovernance'
+import { createSourceRequestGovernanceQueue } from '@capabilities/data-sources'
 import { zeroXRouterCalendarEvidenceDescriptors } from '../macroCalendarOfficialSourceRegistry'
 import { createZeroXRouterCalendarEvidenceAdmissionService } from './zeroXRouterCalendarEvidenceAdmissionService'
 

@@ -4,8 +4,8 @@ import type { IntelligenceModule } from '../intelligenceModule'
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 
 import { getIntelligenceModule, INTELLIGENCE_PRODUCT_ID } from '../intelligenceModule'
-import type { IntelligenceTranslationSettings } from '../schema/intelligenceTranslation'
-import type { TranslateIntelligenceItemsJobInput } from '../schema/intelligenceTranslation'
+import type { IntelligenceTranslationSettings } from '@capabilities/data-sources'
+import type { TranslateIntelligenceItemsJobInput } from '@capabilities/data-sources'
 
 export function registerIntelligenceTranslationIpc(register: ProductIpcRegistrar, jobRuntime: JobRuntime, intelligenceModule: IntelligenceModule): void {
   const invoke = (method: string, payload?: unknown) => {

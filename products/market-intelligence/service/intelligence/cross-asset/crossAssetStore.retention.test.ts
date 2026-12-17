@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import type { ClosedBar } from './binanceCrossAssetClient'
 import { createCrossAssetStore } from './crossAssetStore'
-import { barRetentionCutoffs } from '../retention/barRetention'
+import { barRetentionCutoffs } from '@capabilities/data-sources'
 
 /**
  * The cross-asset store keeps two tables — a version row per observation and a current pointer per

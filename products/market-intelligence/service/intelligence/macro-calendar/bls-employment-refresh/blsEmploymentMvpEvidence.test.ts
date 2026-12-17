@@ -4,7 +4,7 @@ import { join } from 'node:path'
 
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { createRawRecordStore } from '../../application/rawRecordStore'
+import { createRawRecordStore } from '@capabilities/data-sources'
 import { createBlsEmploymentMvpEvidence } from './blsEmploymentMvpEvidence'
 import { createMacroCalendarEvidenceArchive } from '../macroCalendarEvidenceArchive'
 

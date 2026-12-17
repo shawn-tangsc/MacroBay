@@ -1,7 +1,7 @@
 import { canonicalJsonHash } from '@platform/ai/product-tools/productAgentToolHash'
 
-import type { IntelligenceImpact } from '../schema/intelligenceImpact'
-import type { IntelligenceItem, SafeRawRecordSummary } from '../schema/intelligenceRecord'
+import type { IntelligenceImpact } from '@capabilities/data-sources'
+import type { IntelligenceItem, SafeRawRecordSummary } from '@capabilities/data-sources'
 import {
   MARKET_INTELLIGENCE_QUERY_CAVEATS,
   MARKET_INTELLIGENCE_QUERY_SCHEMA_VERSION,

@@ -10,10 +10,10 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 
-import { payloadHash, writeVerifiedPayload } from '../storage/contentAddressedPayloads'
+import { payloadHash, writeVerifiedPayload } from '@capabilities/data-sources'
 
-import type { RawRecordStore } from '../application/rawRecordStore'
-import type { AppendRawRecordInput, RawIntelligenceRecord } from '../schema/intelligenceRecord'
+import type { RawRecordStore } from '@capabilities/data-sources'
+import type { AppendRawRecordInput, RawIntelligenceRecord } from '@capabilities/data-sources'
 
 /**
  * **每个 owner 各自的元数据配额**（不是「人人 16MB」）。

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import type { IntelligenceImpact } from '../schema/intelligenceImpact'
-import type { IntelligenceItem } from '../schema/intelligenceRecord'
+import type { IntelligenceImpact } from '@capabilities/data-sources'
+import type { IntelligenceItem } from '@capabilities/data-sources'
 import { MARKET_INTELLIGENCE_QUERY_CAVEATS } from './queryContracts'
 import { impactMatchesScope, itemMatchesScope, normalizeQueryScope } from './queryScopeResolver'
 

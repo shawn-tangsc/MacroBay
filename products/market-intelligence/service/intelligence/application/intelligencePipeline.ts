@@ -2,65 +2,65 @@ import { createRuntimeStateStore } from '@platform/jobs'
 import type { RuntimeStateRecord } from '@platform/jobs'
 
 import { getIntelligenceAdapter } from '../adapters/adapterRegistry'
-import { normalizeEventType } from './eventTypeNormalizer'
+import { normalizeEventType } from '@capabilities/data-sources'
 import {
   isBackfillItem,
   resolveIsBackfillLabel,
   mergeProcessingLabels,
   parseProcessingLabels,
   serializeProcessingLabels
-} from './intelligenceItemLabels'
+} from '@capabilities/data-sources'
 import {
   buildSourceCollectionCheckpoint,
   formatSourceCheckpointPreview
-} from './intelligenceSourceCheckpoint'
-import { normalizePublishedAt } from './publishedAtNormalizer'
-import { resolveCluster } from './clusterResolver'
+} from '@capabilities/data-sources'
+import { normalizePublishedAt } from '@capabilities/data-sources'
+import { resolveCluster } from '@capabilities/data-sources'
 import { getIntelligenceSourceDefinition, isDefillamaStablecoinRetiredPath } from '@capabilities/data-sources'
-import { createRawRecordStore } from './rawRecordStore'
-import { parseRecordForNormalization } from './normalizeRecordParsing'
+import { createRawRecordStore } from '@capabilities/data-sources'
+import { parseRecordForNormalization } from '@capabilities/data-sources'
 import { describeNormalizeQueue } from './normalizeQueueDiagnostics'
 import { selectNormalizationBatch } from './normalizationBatchSelection'
 import { settleNormalizedRecord } from './normalizeRecordOutcome'
 import { buildPipelineHealthSnapshot } from './pipelineHealth'
-import { lastPublishedAtAdvanced, mergeNormalizeStreak, normalizeStreakUpdate, preserveLastPublishedAt, preserveNormalizeStreak } from './sourceStaleness'
-import { resolveRevision } from './revisionResolver'
+import { lastPublishedAtAdvanced, mergeNormalizeStreak, normalizeStreakUpdate, preserveLastPublishedAt, preserveNormalizeStreak } from '@capabilities/data-sources'
+import { resolveRevision } from '@capabilities/data-sources'
 import { createSourceProfileStore, createInMemoryProfileStorage } from './sourceProfileStore'
 import { resolveAndValidateRuntimeConfig } from './sourceRuntimeConfig'
-import { buildAssessmentFromImpacts, buildNeutralAssessment } from './buildAssessmentFromImpacts'
+import { buildAssessmentFromImpacts, buildNeutralAssessment } from '@capabilities/data-sources'
 import {
   buildSentimentSignalFromAssessment,
   buildSentimentSignalFromImpact,
   DEFAULT_AGGREGATE_SCOPES,
   mapImpactHorizonToSentimentHorizon
-} from './buildSentimentSignals'
-import { evaluateImpact } from './impactRules/impactRuleEngine'
+} from '@capabilities/data-sources'
+import { evaluateImpact } from '@capabilities/data-sources'
 import type {
   IntelligencePipelineSnapshot,
   IntelligencePipelineStateStorage
-} from '../store/intelligencePipelineStateStorage'
-import { createEmptyIntelligencePipelineSnapshot } from '../store/intelligencePipelineStateStorage'
-import type { IntelligenceRuntimeStateStorage } from '../store/intelligenceRuntimeStateStorage'
-import type { IntelligenceRuntimeStateHistoryStorage } from '../store/intelligenceRuntimeStateHistoryStorage'
+} from '@capabilities/data-sources'
+import { createEmptyIntelligencePipelineSnapshot } from '@capabilities/data-sources'
+import type { IntelligenceRuntimeStateStorage } from '@capabilities/data-sources'
+import type { IntelligenceRuntimeStateHistoryStorage } from '@capabilities/data-sources'
 import {
   appendRuntimeStateRevision,
   resolveRuntimeStatesAsOf,
   seedRuntimeStateRevisions
 } from '../store/intelligenceRuntimeStateHistory'
-import type { IntelligenceEventCluster, IntelligenceItem, IntelligenceItemRevision, SafeRawRecordSummary } from '../schema/intelligenceRecord'
-import { aggregateSentimentSignals } from './sentimentScoring'
-import type { IntelligenceImpact } from '../schema/intelligenceImpact'
-import type { MetricIntelligenceEvent, MetricIntelligenceEventDraft } from '../schema/intelligenceMetricEvent'
-import type { NormalizedIntelligenceItemDraft } from '../adapters/sourceAdapter'
-import type { IntelligenceAssessment } from '../schema/intelligenceAssessment'
-import type { SentimentSignalInput, IntelligenceSentimentAggregate } from '../schema/intelligenceSentiment'
+import type { IntelligenceEventCluster, IntelligenceItem, IntelligenceItemRevision, SafeRawRecordSummary } from '@capabilities/data-sources'
+import { aggregateSentimentSignals } from '@capabilities/data-sources'
+import type { IntelligenceImpact } from '@capabilities/data-sources'
+import type { MetricIntelligenceEvent, MetricIntelligenceEventDraft } from '@capabilities/data-sources'
+import type { NormalizedIntelligenceItemDraft } from '@capabilities/data-sources'
+import type { IntelligenceAssessment } from '@capabilities/data-sources'
+import type { SentimentSignalInput, IntelligenceSentimentAggregate } from '@capabilities/data-sources'
 import type { IntelligenceSourceConfig, IntelligenceSourceDefinition } from '@capabilities/data-sources'
-import type { ParsedIntelligenceRecord } from '../adapters/sourceAdapter'
+import type { ParsedIntelligenceRecord } from '@capabilities/data-sources'
 import type { IntelligenceEventPublisher } from './intelligenceEventPublisher'
-import { classifyParsedIntelligence, enrichDraftWithClassification } from './sourceClassifiers/classifyParsedIntelligence'
-import type { ClassifiedSourceEvent } from './sourceClassifiers/sourceClassifierTypes'
+import { classifyParsedIntelligence, enrichDraftWithClassification } from '@capabilities/data-sources'
+import type { ClassifiedSourceEvent } from '@capabilities/data-sources'
 import { notifySourceIssueForSource, type SourceIssueNotifier } from './sourceIssueNotifier'
-import { buildFixtureRawRecords } from './intelligencePipelineFixtureRecords'
+import { buildFixtureRawRecords } from '@capabilities/data-sources'
 import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../../../contracts/notificationEventKeys'
 
 const SOURCE_STALE_EVENT_ID = MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.sourceStale
@@ -115,7 +115,7 @@ export function createIntelligencePipeline(deps?: {
   rawRecordStore?: ReturnType<typeof createRawRecordStore>
   fetchText?: (url: string, sourceId: string) => Promise<string>
   fetchMetricTarget?: (
-    target: import('../adapters/resolveMetricFetchTargets').MetricFetchTarget,
+    target: import('@capabilities/data-sources').MetricFetchTarget,
     sourceId: string
   ) => Promise<string>
   snapshot?: IntelligencePipelineSnapshot

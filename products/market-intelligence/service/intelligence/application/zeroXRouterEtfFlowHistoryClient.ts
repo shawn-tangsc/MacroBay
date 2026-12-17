@@ -1,5 +1,5 @@
-import { SourceRequestGovernanceError, type createSourceRequestGovernanceQueue } from './sourceRequestGovernance'
-import { requestZeroXRouterEtfFlowHistoryJson, type ZeroXRouterTransportRejectionStage } from './zeroXRouterHttpTransport'
+import { SourceRequestGovernanceError, type createSourceRequestGovernanceQueue } from '@capabilities/data-sources'
+import { requestZeroXRouterEtfFlowHistoryJson, type ZeroXRouterTransportRejectionStage } from '@capabilities/data-sources'
 import { isSafeZeroXRouterApiKey, zeroXRouterSourcePolicy } from '@capabilities/data-sources'
 import { parseEtfFlowHistoryResponse, type EtfFlowHistoryRow } from '../etf/etfFlowHistoryParser'
 

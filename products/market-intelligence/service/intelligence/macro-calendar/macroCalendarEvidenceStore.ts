@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 
-import type { RawIntelligenceRecord } from '../schema/intelligenceRecord'
+import type { RawIntelligenceRecord } from '@capabilities/data-sources'
 import type {
   MacroCalendarEvidenceArchive,
   MacroCalendarEvidenceReservation

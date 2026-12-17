@@ -1,9 +1,9 @@
 import type { JobRuntime } from '@platform/jobs'
 
-import type { IntelligenceItem } from '../schema/intelligenceRecord'
-import type { TranslateIntelligenceItemsJobInput } from '../schema/intelligenceTranslation'
+import type { IntelligenceItem } from '@capabilities/data-sources'
+import type { TranslateIntelligenceItemsJobInput } from '@capabilities/data-sources'
 import { INTELLIGENCE_TRANSLATE_ITEMS_JOB, translationJobDefinitionId } from '../jobs/intelligenceJobIds'
-import { createTranslationGroupId, splitTranslationBatchBySource } from './intelligenceTranslationHelpers'
+import { createTranslationGroupId, splitTranslationBatchBySource } from '@capabilities/data-sources'
 
 const PRODUCT_ID = 'market-intelligence'
 

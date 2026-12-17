@@ -1,4 +1,4 @@
-import type { MetricIntelligenceEvent } from '../schema/intelligenceMetricEvent'
+import type { MetricIntelligenceEvent } from '@capabilities/data-sources'
 
 /**
  * The current target range from the series FRED already publishes.

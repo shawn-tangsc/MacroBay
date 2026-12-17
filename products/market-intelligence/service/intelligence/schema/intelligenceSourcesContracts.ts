@@ -6,7 +6,7 @@ import type {
 import type { CredentialProbeFailureCode } from '../application/credentialedProviderProbes'
 import type { IntelligencePipelineHealth } from '../application/intelligencePipeline'
 import type { SourceStaleMeasurements } from '../application/pipelineHealth'
-import type { SourceStaleReason } from '../application/sourceStaleness'
+import type { SourceStaleReason } from '@capabilities/data-sources'
 
 export type SafeIntelligenceSourceDefinition = Omit<IntelligenceSourceDefinition, 'requestGovernance'>
 

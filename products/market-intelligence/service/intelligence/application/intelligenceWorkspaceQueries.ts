@@ -1,17 +1,17 @@
 import type { IntelligenceSourceGroup } from '@capabilities/data-sources'
-import type { IntelligenceAssessment } from '../schema/intelligenceAssessment'
+import type { IntelligenceAssessment } from '@capabilities/data-sources'
 import type {
   IntelligenceEventCluster,
   IntelligenceItem,
   IntelligenceItemRevision,
   SafeRawRecordSummary
-} from '../schema/intelligenceRecord'
+} from '@capabilities/data-sources'
 import type {
   IntelligenceSentimentAggregate,
   IntelligenceSentimentHorizon,
   IntelligenceSentimentLabel,
   IntelligenceSentimentScope
-} from '../schema/intelligenceSentiment'
+} from '@capabilities/data-sources'
 import type {
   IntelligenceDataDomain,
   IntelligenceEventFamily,
@@ -19,13 +19,13 @@ import type {
   IntelligenceLayer,
   IntelligenceReliabilityTier
 } from '@capabilities/data-sources'
-import { parseImpactEvidence } from '../schema/intelligenceImpact'
-import type { EventMatch, IntelligenceTimelineFilter, NormalizedMarketEvent } from '../schema/marketEvent'
+import { parseImpactEvidence } from '@capabilities/data-sources'
+import type { EventMatch, IntelligenceTimelineFilter, NormalizedMarketEvent } from '@capabilities/data-sources'
 import type { IntelligencePipeline } from './intelligencePipeline'
 import type { IntelligenceSourcesService } from './intelligenceSourcesService'
 import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
 import type { IntelligenceTranslationService } from './intelligenceTranslationService'
-import type { IntelligenceTranslationStatus } from '../schema/intelligenceTranslation'
+import type { IntelligenceTranslationStatus } from '@capabilities/data-sources'
 import { resolveSourceFreshnessStatus } from '../schema/intelligenceSourcesContracts'
 import { getIntelligenceSourceDefinition, isDefillamaStablecoinRetiredPath } from '@capabilities/data-sources'
 import {
@@ -37,8 +37,8 @@ import {
   resolveEffectivePublishedAt,
   resolveTimelineTimestamp,
   sanitizeIntelligenceText
-} from './intelligenceItemLabels'
-import { isTimelineRelevant, matchMarketEvent } from './symbolExposureMatcher'
+} from '@capabilities/data-sources'
+import { isTimelineRelevant, matchMarketEvent } from '@capabilities/data-sources'
 import { buildLayerDesk, buildWorkspaceStatus } from './intelligenceWorkspaceStatus'
 import { buildSourceCoverage, type IntelligenceSourceCoverageView } from './intelligenceSourceCoverage'
 import type { IntelligenceLayerDeskColumn, IntelligenceWorkspaceStatusView } from './intelligenceWorkspaceStatus'

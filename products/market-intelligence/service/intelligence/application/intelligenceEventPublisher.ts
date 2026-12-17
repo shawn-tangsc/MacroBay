@@ -1,8 +1,8 @@
 import type { EventBusRuntime } from '@platform/message-bus'
 
-import type { IntelligenceEventCluster, IntelligenceItem } from '../schema/intelligenceRecord'
-import type { IntelligenceImpact } from '../schema/intelligenceImpact'
-import type { IntelligenceSentimentAggregate } from '../schema/intelligenceSentiment'
+import type { IntelligenceEventCluster, IntelligenceItem } from '@capabilities/data-sources'
+import type { IntelligenceImpact } from '@capabilities/data-sources'
+import type { IntelligenceSentimentAggregate } from '@capabilities/data-sources'
 import {
   INTELLIGENCE_EVENT_SCHEMA_VERSION,
   INTELLIGENCE_EVENT_TOPICS,

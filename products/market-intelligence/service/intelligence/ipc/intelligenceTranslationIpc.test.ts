@@ -7,7 +7,7 @@ import type { ProductIpcHandler } from '@platform/desktop/ipc/productIpcRegistry
 
 import { createIntelligencePipeline } from '../application/intelligencePipeline'
 import { createIntelligenceTranslationService } from '../application/intelligenceTranslationService'
-import { createInMemoryIntelligenceTranslationStorage } from '../store/intelligenceTranslationStorage'
+import { createInMemoryIntelligenceTranslationStorage } from '@capabilities/data-sources'
 import { registerIntelligenceTranslationIpc } from './registerIntelligenceTranslationIpc'
 import { resetIntelligenceModuleForTests } from '../intelligenceModule'
 import { INTELLIGENCE_TRANSLATE_ITEMS_JOB } from '../jobs/intelligenceJobIds'

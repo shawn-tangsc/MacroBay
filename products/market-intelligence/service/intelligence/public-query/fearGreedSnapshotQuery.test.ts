@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
-import type { MetricIntelligenceEvent } from '../schema/intelligenceMetricEvent'
-import type { IntelligenceItem } from '../schema/intelligenceRecord'
+import type { MetricIntelligenceEvent } from '@capabilities/data-sources'
+import type { IntelligenceItem } from '@capabilities/data-sources'
 import { queryFearGreedSnapshot } from './fearGreedSnapshotQuery'
 
 const asOf = '2026-08-06T12:00:00.000Z'

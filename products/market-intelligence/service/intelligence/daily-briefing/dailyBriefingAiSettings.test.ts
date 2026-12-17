@@ -5,7 +5,7 @@ import {
   createDefaultDailyBriefingAiSettings,
   normalizeDailyBriefingAiSettings,
   type DailyBriefingAiSettings
-} from '../schema/dailyBriefingAiSettings'
+} from '@capabilities/data-sources'
 import { createDailyBriefingAiSettingsStore, createInMemoryDailyBriefingAiSettingsStorage } from './dailyBriefingAiSettingsStore'
 
 const settings = (overrides: Partial<DailyBriefingAiSettings> = {}): DailyBriefingAiSettings => ({

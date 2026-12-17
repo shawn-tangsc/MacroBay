@@ -1,6 +1,6 @@
 import type { EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
 import type { NewsInterpretationBody } from '../../../contracts/newsInterpretationContracts'
-import { sourceDisplayNameFor } from '../application/sourceDisplayNames'
+import { sourceDisplayNameFor } from '@capabilities/data-sources'
 import { formatShellInstant } from '@platform/ui/time/shellTimeFormat'
 
 import { newsEventTimeText, newsPublicationTextOf, renderNewsInterpretationText } from './newsInterpretationTemplate'

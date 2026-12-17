@@ -2,7 +2,7 @@ import { join } from 'node:path'
 
 import { readJsonFileRecoveringSync } from '@platform/storage/jsonFileStorage'
 
-import type { RawRecordStore } from '../application/rawRecordStore'
+import type { RawRecordStore } from '@capabilities/data-sources'
 import type { DashboardSourceConnectionResult, MacroCalendarSettingsProviderId } from '../../../contracts/macro/economicCalendarQueryContracts'
 import { createMacroCalendarCollectionService } from './macroCalendarCollectionService'
 import { createMacroCalendarEvidenceStore } from './macroCalendarEvidenceStore'

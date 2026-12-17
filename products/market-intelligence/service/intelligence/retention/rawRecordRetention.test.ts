@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { barRetentionCutoffs } from './barRetention'
+import { barRetentionCutoffs } from '@capabilities/data-sources'
 import { createRawRecordRetentionTarget, logRawRecordRetention, rawRecordRetentionPolicy } from './rawRecordRetention'
 
 const atMs = Date.UTC(2026, 10, 21, 4, 0, 0)

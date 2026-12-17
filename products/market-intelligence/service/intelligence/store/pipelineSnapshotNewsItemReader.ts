@@ -1,9 +1,9 @@
 import { statSync } from 'node:fs'
 import { join } from 'node:path'
 
-import type { IntelligenceItem } from '../schema/intelligenceRecord'
+import type { IntelligenceItem } from '@capabilities/data-sources'
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
-import { readIntelligencePipelineSnapshotSync } from './intelligencePipelineStateStorage'
+import { readIntelligencePipelineSnapshotSync } from '@capabilities/data-sources'
 import { createPersistedNewsItemReader, type PersistedNewsItemReader } from './persistedNewsItemReader'
 
 /**

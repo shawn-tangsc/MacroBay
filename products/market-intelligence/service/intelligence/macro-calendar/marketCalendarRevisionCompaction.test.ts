@@ -8,7 +8,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import { ensureCalendarValueRevisionTable } from './marketCalendarValueRevisionAudit'
-import { payloadHash, writeVerifiedPayload } from '../storage/contentAddressedPayloads'
+import { payloadHash, writeVerifiedPayload } from '@capabilities/data-sources'
 import { ensureCalendarRevisionArchiveTable, readArchivedRevisions } from './marketCalendarRevisionRetention'
 import {
   calendarRevisionCompactionPolicy,

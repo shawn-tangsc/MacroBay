@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 const platformFetch = vi.hoisted(() => vi.fn())
 vi.mock('@platform/network/platformFetch', () => ({ getPlatformFetch: () => platformFetch }))
 
-import { createSourceRequestGovernanceQueue } from '../../application/sourceRequestGovernance'
+import { createSourceRequestGovernanceQueue } from '@capabilities/data-sources'
 import { zeroXRouterSourcePolicy } from '@capabilities/data-sources'
 import { createZeroXRouterCalendarTransport, zeroXRouterCalendarPrefetchMonth, zeroXRouterCalendarPrefetchOwner } from './zeroXRouterCalendarTransport'
 

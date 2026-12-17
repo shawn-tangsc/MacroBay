@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
 import { createDefaultSourceProfile, resolveAndValidateRuntimeConfig } from '../application/sourceRuntimeConfig'
-import { metricRestApiAdapter } from './metricRestApiAdapter'
+import { metricRestApiAdapter } from '@capabilities/data-sources'
 
 const MACRO_SOURCE_IDS = [
   'bls-economic-series',
@@ -126,7 +126,7 @@ describe('metricRestApiAdapter.collect', () => {
 })
 
 function loadFixture(name: string): string {
-  return readFileSync(path.join(__dirname, 'fixtures', name), 'utf8')
+  return readFileSync(path.join(__dirname, '../../../../../capabilities/data-sources/adapters/fixtures', name), 'utf8')
 }
 
 function macroFixtureForSource(sourceId: (typeof MACRO_SOURCE_IDS)[number]): string {

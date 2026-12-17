@@ -1,4 +1,4 @@
-import { SourceRequestGovernanceError, type createSourceRequestGovernanceQueue } from '../application/sourceRequestGovernance'
+import { SourceRequestGovernanceError, type createSourceRequestGovernanceQueue } from '@capabilities/data-sources'
 import { crossAssetPolicy as policy } from './crossAssetPolicy'
 
 /** The Binance contracts this client may read: the tokenised proxy and the two crypto ones. */

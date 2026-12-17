@@ -1,6 +1,6 @@
-import { requestZeroXRouterJsonBody, type ZeroXRouterBodyTransportResult } from '../../application/zeroXRouterHttpTransport'
+import { requestZeroXRouterJsonBody, type ZeroXRouterBodyTransportResult } from '@capabilities/data-sources'
 import { isSafeZeroXRouterApiKey, zeroXRouterCalendarEvidenceAdmissionPolicy, zeroXRouterHttpTransportPolicy, zeroXRouterSourcePolicy } from '@capabilities/data-sources'
-import type { createSourceRequestGovernanceQueue } from '../../application/sourceRequestGovernance'
+import type { createSourceRequestGovernanceQueue } from '@capabilities/data-sources'
 import type { MacroCalendarEvidenceAppendInput, MacroCalendarEvidenceReference, MacroCalendarEvidenceStore } from '../macroCalendarEvidenceStore'
 import { zeroXRouterCalendarEvidenceDescriptors, type MacroCalendarEvidenceOnlySourceDescriptor } from '../macroCalendarOfficialSourceRegistry'
 

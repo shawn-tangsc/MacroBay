@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 
 import { crossAssetAnalyticsPolicy, crossAssetObservationPolicy } from '../cross-asset/crossAssetAnalytics'
-import { barRetentionPolicy } from '../retention/barRetention'
+import { barRetentionPolicy } from '@capabilities/data-sources'
 import { explainFigure } from './traceabilityExplain'
 
 /**

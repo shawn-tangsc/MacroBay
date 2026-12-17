@@ -1,4 +1,4 @@
-import type { RawRecordStore } from '../application/rawRecordStore'
+import type { RawRecordStore } from '@capabilities/data-sources'
 import type { RetainedStore } from './marketHistoryRetentionJob'
 
 /**

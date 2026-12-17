@@ -5,7 +5,7 @@ import type {
   SafeTranslationModuleStatus,
   SafeTranslationStatus,
   TranslateIntelligenceItemsJobInput
-} from '../../../service/intelligence/schema/intelligenceTranslation'
+} from '@capabilities/data-sources'
 
 const PRODUCT_ID = 'market-intelligence'
 

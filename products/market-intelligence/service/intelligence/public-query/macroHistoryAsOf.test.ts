@@ -5,7 +5,7 @@ import {
   type MacroHistoryAsOfDeps
 } from './macroHistoryAsOf'
 import type { MacroMarketStore } from '../macro-market/macroMarketStore'
-import type { MetricIntelligenceEvent } from '../schema/intelligenceMetricEvent'
+import type { MetricIntelligenceEvent } from '@capabilities/data-sources'
 
 /** The 08:00 edition cutoff in Asia/Shanghai, which is midnight UTC. */
 const CUTOFF = '2026-10-30T00:00:00.000Z'

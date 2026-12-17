@@ -6,9 +6,9 @@ import {
   EMPTY_EXPOSURE_SNAPSHOT,
   type IntelligenceExposureSnapshot,
   type IntelligenceWatchlistScope
-} from './schema/intelligenceRelevanceScope'
-import { matchMarketEvent } from './application/symbolExposureMatcher'
-import type { NormalizedMarketEvent } from './schema/marketEvent'
+} from '@capabilities/data-sources'
+import { matchMarketEvent } from '@capabilities/data-sources'
+import type { NormalizedMarketEvent } from '@capabilities/data-sources'
 
 function futuresPortfolio(): IntelligenceExposureSnapshot {
   return {

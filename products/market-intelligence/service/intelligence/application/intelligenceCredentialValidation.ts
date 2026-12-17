@@ -1,5 +1,5 @@
-import { intelligenceHttpRequest } from '../adapters/intelligenceHttpClient'
-import { resolveMacroProbeTarget } from '../adapters/resolveMacroMetricFetchTargets'
+import { intelligenceHttpRequest } from '@capabilities/data-sources'
+import { resolveMacroProbeTarget } from '@capabilities/data-sources'
 import { applySourceCredential } from '../adapters/intelligenceHttpFetch'
 import { isMacroSourceId } from '@capabilities/data-sources'
 

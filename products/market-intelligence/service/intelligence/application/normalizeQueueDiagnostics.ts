@@ -1,4 +1,4 @@
-import type { RawIntelligenceRecord } from '../schema/intelligenceRecord'
+import type { RawIntelligenceRecord } from '@capabilities/data-sources'
 import { NEWS_SENTIMENT_SOURCE_IDS } from '../schema/newsSentiment'
 
 /**

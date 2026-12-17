@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { MetricIntelligenceEvent } from '../schema/intelligenceMetricEvent'
+import type { MetricIntelligenceEvent } from '@capabilities/data-sources'
 import { readPublishedTargetRange } from './readPublishedTargetRange'
 
 const event = (overrides: Partial<MetricIntelligenceEvent>): MetricIntelligenceEvent => ({

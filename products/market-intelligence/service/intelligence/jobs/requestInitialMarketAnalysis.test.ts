@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createJobRuntime } from '@platform/jobs'
 import type { EventGroup } from '../../../contracts/marketAnalysisContracts'
-import type { IntelligenceItem } from '../schema/intelligenceRecord'
+import type { IntelligenceItem } from '@capabilities/data-sources'
 import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
 import { createAnalysisRunService } from '../analysis/analysisRunService'
 import { buildAnalysisSnapshotHash } from '../analysis/analysisHash'

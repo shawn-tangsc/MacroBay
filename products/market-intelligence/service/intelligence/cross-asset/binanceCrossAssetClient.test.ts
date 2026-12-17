@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 
 import { createBinanceCrossAssetClient } from './binanceCrossAssetClient'
-import { createSourceRequestGovernanceQueue } from '../application/sourceRequestGovernance'
+import { createSourceRequestGovernanceQueue } from '@capabilities/data-sources'
 
 // Derived contract cases, not provider admission evidence. UTC 5m boundary.
 const openMs = 1_700_000_100_000

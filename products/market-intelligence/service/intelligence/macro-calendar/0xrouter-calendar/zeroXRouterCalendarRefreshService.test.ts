@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it, vi } from 'vitest'
 import { zeroXRouterCalendarTransportPolicy as transportPolicy } from '@capabilities/data-sources'
-import { createSourceRequestGovernanceQueue } from '../../application/sourceRequestGovernance'
+import { createSourceRequestGovernanceQueue } from '@capabilities/data-sources'
 import { createZeroXRouterCalendarCollectionService } from './zeroXRouterCalendarCollectionService'
 import { createMarketCalendarEventRepository } from './marketCalendarEventRepository'
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { RawIntelligenceRecord } from '../schema/intelligenceRecord'
+import type { RawIntelligenceRecord } from '@capabilities/data-sources'
 import { describeNormalizeQueue, staleReceivedRecordPolicy } from './normalizeQueueDiagnostics'
 
 const NOW = Date.parse('2026-11-21T16:00:00.000Z')

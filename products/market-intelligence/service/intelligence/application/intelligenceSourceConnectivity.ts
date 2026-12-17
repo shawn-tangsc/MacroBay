@@ -4,20 +4,20 @@ import {
   buildBinanceRequestHeaders,
   isBinanceHtmlSource,
   parseBinanceArticleListResponse
-} from '../adapters/binanceAnnouncementsParser'
-import { intelligenceHttpRequest } from '../adapters/intelligenceHttpClient'
+} from '@capabilities/data-sources'
+import { intelligenceHttpRequest } from '@capabilities/data-sources'
 import { executeIntelligenceFetchTarget } from '../adapters/intelligenceHttpFetch'
 import {
   buildOkxAnnouncementsQueryUrl,
   buildOkxAnnouncementsRequestHeaders,
   isOkxAnnouncementsSource,
   parseOkxAnnouncementsResponse
-} from '../adapters/okxAnnouncementsParser'
-import { resolveMacroProbeTarget } from '../adapters/resolveMacroMetricFetchTargets'
+} from '@capabilities/data-sources'
+import { resolveMacroProbeTarget } from '@capabilities/data-sources'
 import { isMacroSourceId } from '@capabilities/data-sources'
 import type { SourceProfileStore } from '../application/sourceProfileStore'
 import type { IntelligenceSourceConfig } from '@capabilities/data-sources'
-import type { IntelligenceCredentialStore } from '../store/intelligenceCredentialStore'
+import type { IntelligenceCredentialStore } from '@capabilities/data-sources'
 
 export type SourceConnectionTestResult = {
   ok: boolean

@@ -1,7 +1,7 @@
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
-import type { IntelligenceImpact } from '../schema/intelligenceImpact'
-import type { IntelligenceItem } from '../schema/intelligenceRecord'
-import type { IntelligenceSentimentAggregate } from '../schema/intelligenceSentiment'
+import type { IntelligenceImpact } from '@capabilities/data-sources'
+import type { IntelligenceItem } from '@capabilities/data-sources'
+import type { IntelligenceSentimentAggregate } from '@capabilities/data-sources'
 import { compareIsoTime, isVisibleAsOf, isWithinEventTimeWindow, normalizeTimeWindow, VISIBLE_AT } from './asOfVisibility'
 import { buildEvidenceRef } from './evidenceSnapshotBuilder'
 import {

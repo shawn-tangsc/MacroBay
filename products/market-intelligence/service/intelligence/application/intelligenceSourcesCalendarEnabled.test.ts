@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createIntelligencePipeline } from './intelligencePipeline'
 import { createIntelligenceSourcesService } from './intelligenceSourcesService'
 import { createInMemoryProfileStorage, createSourceProfileStore } from './sourceProfileStore'
-import { createInMemoryIntelligenceCredentialStorage, createIntelligenceCredentialStore } from '../store/intelligenceCredentialStore'
+import { createInMemoryIntelligenceCredentialStorage, createIntelligenceCredentialStore } from '@capabilities/data-sources'
 
 /**
  * 日历开关变化 → 装配层拿到一次「重排期」回调（2026-11-16）。

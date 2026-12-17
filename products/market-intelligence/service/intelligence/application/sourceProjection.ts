@@ -1,11 +1,11 @@
 import {
   officialCalendarFeedsAvailability,
   type CalendarOfficialFeedsAvailability
-} from './officialCalendarAvailability'
+} from '@capabilities/data-sources'
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
 import type { MarketCalendarWriteFailureView } from '../../../contracts/macro/marketCalendarQueryContracts'
 import type { SourceStaleMeasurements } from './pipelineHealth'
-import type { SourceStaleReason } from './sourceStaleness'
+import type { SourceStaleReason } from '@capabilities/data-sources'
 import type {
   AgentView,
   PanelView,

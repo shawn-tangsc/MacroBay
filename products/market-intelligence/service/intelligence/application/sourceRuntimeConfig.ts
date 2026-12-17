@@ -10,7 +10,7 @@ import { sourceRequiresCredential } from '@capabilities/data-sources'
 import { getSource } from '@capabilities/data-sources'
 import { isMacroSourceId } from '@capabilities/data-sources'
 import { isDefillamaStablecoinRetiredPath } from '@capabilities/data-sources'
-import { cryptoEtfRefreshSchedulePolicy } from './cryptoEtfRefreshSchedule'
+import { cryptoEtfRefreshSchedulePolicy } from '@capabilities/data-sources'
 import { isZeroXRouterSource } from '@capabilities/data-sources'
 import { dashboardSourceSurfacePolicy, type SafeSourceScheduleRule } from '../schema/intelligenceSourcesContracts'
 

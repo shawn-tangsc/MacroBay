@@ -11,10 +11,10 @@ import {
   computeTranslationSourceHash,
   createDefaultTranslationSettings,
   resolveTargetLocale
-} from './intelligenceTranslationHelpers'
-import { createInMemoryIntelligenceTranslationStorage } from '../store/intelligenceTranslationStorage'
+} from '@capabilities/data-sources'
+import { createInMemoryIntelligenceTranslationStorage } from '@capabilities/data-sources'
 import { INTELLIGENCE_TRANSLATE_ITEMS_JOB } from '../jobs/intelligenceJobIds'
-import type { IntelligenceItem } from '../schema/intelligenceRecord'
+import type { IntelligenceItem } from '@capabilities/data-sources'
 
 const sampleItem = (): IntelligenceItem => ({
   itemId: 'item-1',

@@ -6,7 +6,7 @@ import type { createSourceProfileStore } from '../application/sourceProfileStore
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import type { createStructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
 
-import { intelligenceHttpRequest } from '../adapters/intelligenceHttpClient'
+import { intelligenceHttpRequest } from '@capabilities/data-sources'
 import { INTELLIGENCE_DEFAULT_USER_AGENT } from '../adapters/intelligenceHttpFetch'
 import { listIntelligenceSourceDefinitions } from '@capabilities/data-sources'
 import { resolveRuntimeConfig } from '../application/sourceRuntimeConfig'

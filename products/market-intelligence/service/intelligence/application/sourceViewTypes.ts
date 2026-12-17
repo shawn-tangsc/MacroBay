@@ -1,9 +1,9 @@
 import type { MarketCalendarWriteFailureView } from '../../../contracts/macro/marketCalendarQueryContracts'
 import type { AgentDefinition, PanelDefinition, ProviderDefinition, SourceCategory, SourceDefinition } from '@capabilities/data-sources'
-import type { CalendarOfficialFeedsAvailability } from './officialCalendarAvailability'
+import type { CalendarOfficialFeedsAvailability } from '@capabilities/data-sources'
 import type { SourceHealthFact } from './sourceProjection'
 import type { SourceStaleMeasurements } from './pipelineHealth'
-import type { SourceStaleReason } from './sourceStaleness'
+import type { SourceStaleReason } from '@capabilities/data-sources'
 
 /**
  * 来源投影的**契约**：五态与目录标记的词汇、设置/面板/Agent 三种视图的形状、以及投影的输入。

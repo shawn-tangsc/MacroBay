@@ -5,7 +5,7 @@ import {
   evaluateSourceStaleness,
   normalizeStreakFromCheckpoint,
   type SourceStaleReason
-} from './sourceStaleness'
+} from '@capabilities/data-sources'
 
 /**
  * 一个源的运行时健康快照（数据投影，不含句子）。

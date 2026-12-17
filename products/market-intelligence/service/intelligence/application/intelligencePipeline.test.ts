@@ -10,7 +10,7 @@ import { createEventBusJsonStorage, createEventBusRuntime } from '@platform/mess
 import { createEventBusStore } from '@platform/message-bus/store/eventBusStore'
 
 import { createIntelligencePipeline, EMPTY_SOURCE_COLLECTION_COUNTS } from './intelligencePipeline'
-import { createRawRecordStore } from './rawRecordStore'
+import { createRawRecordStore } from '@capabilities/data-sources'
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
 import { createDefaultSourceProfile, resolveAndValidateRuntimeConfig } from './sourceRuntimeConfig'
 import { createInMemoryProfileStorage, createSourceProfileStore } from './sourceProfileStore'
@@ -1010,7 +1010,7 @@ function loadFixture(name: string): string {
   return readFileSync(
     path.join(
       __dirname,
-      '../adapters/fixtures',
+      '../../../../../capabilities/data-sources/adapters/fixtures',
       name
     ),
     'utf8'

@@ -8,7 +8,7 @@
  * 2. S4 殿页面上线、读者能看；
  * 3. 才允许对真实库跑本脚本。
  *
- * 逻辑在 `products/market-intelligence/service/intelligence/store/legacyTableRetirement.ts`
+ * 逻辑在 `capabilities/data-sources/store/legacyTableRetirement.ts`
  * （四件事都有用例：备份与大小、五表行数、其余表不变、幂等）。本文件只做参数与输出。
  *
  * 不做：不挂启动、不挂 job、不删旧读口/旧服务/旧用例（等表真删、S4 上线后再删）。
@@ -18,7 +18,7 @@
  */
 import { resolve } from 'node:path'
 
-import { retireLegacyAnalysisTables } from '../products/market-intelligence/service/intelligence/store/legacyTableRetirement'
+import { retireLegacyAnalysisTables } from '@capabilities/data-sources'
 import { markTempDirectoryVerified } from '../platform/storage/sqlite/tempDirectoryReadiness'
 
 // 临时目录闸门是给「应用启动时先探一次」用的；脚本里显式打开（见 `openSqliteDatabase` 注释）。

@@ -15,7 +15,7 @@ import { cryptoEtfSourcePolicy } from '@capabilities/data-sources'
 import { probeCryptoEtfConnection } from './cryptoEtfConnectionProbe'
 import { narwhalCalendarProbeUrl, narwhalSourcePolicy } from '@capabilities/data-sources'
 import { probeZeroXRouterConnection } from './zeroXRouterConnectionProbe'
-import { createSourceRequestGovernanceQueue } from './sourceRequestGovernance'
+import { createSourceRequestGovernanceQueue } from '@capabilities/data-sources'
 import { isSafeZeroXRouterApiKey, zeroXRouterSourcePolicy } from '@capabilities/data-sources'
 
 /**

@@ -10,7 +10,7 @@ import { createInMemoryProfileStorage, createSourceProfileStore } from '../appli
 import {
   createInMemoryIntelligencePipelineStateStorage,
   createIntelligencePipelineJsonStorage
-} from './intelligencePipelineStateStorage'
+} from '@capabilities/data-sources'
 
 describe('intelligencePipelineStateStorage', () => {
   it('persists timeline entities across reloads', async () => {
@@ -62,7 +62,7 @@ describe('intelligencePipelineStateStorage', () => {
 
 function loadFixture(): string {
   return readFileSync(
-    join(__dirname, '../adapters/fixtures/rss-sample.xml'),
+    join(__dirname, '../../../../../capabilities/data-sources/adapters/fixtures/rss-sample.xml'),
     'utf8'
   )
 }
