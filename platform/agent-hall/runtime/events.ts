@@ -9,6 +9,21 @@
 export type AgentHallAppendedPayload = Readonly<{ maxSeq: number }>
 export type AgentHallActivityPayload = Readonly<{ revision: number }>
 
+/** 载荷形状不对就整条丢掉（读方不许因为一条畸形载荷去「全量重读」）。 */
+export function parseAgentHallAppended(raw: unknown): AgentHallAppendedPayload | undefined {
+  if (typeof raw !== 'object' || raw === null) return undefined
+  const maxSeq = (raw as { maxSeq?: unknown }).maxSeq
+  if (typeof maxSeq !== 'number' || !Number.isSafeInteger(maxSeq) || maxSeq <= 0) return undefined
+  return Object.freeze({ maxSeq })
+}
+
+export function parseAgentHallActivity(raw: unknown): AgentHallActivityPayload | undefined {
+  if (typeof raw !== 'object' || raw === null) return undefined
+  const revision = (raw as { revision?: unknown }).revision
+  if (typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision <= 0) return undefined
+  return Object.freeze({ revision })
+}
+
 type AgentHallEventSender = (event: 'appended' | 'activity', payload: unknown) => void
 
 let sender: AgentHallEventSender | undefined
