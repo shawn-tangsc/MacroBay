@@ -111,6 +111,18 @@ export function AgentHallCard(props: AgentHallCardProps): ReactElement {
     resolve: (key, vars) => dataOf(key, vars),
     unavailable
   })
+  const handoffNameOf = (actorKey: string): string => {
+    const title = actorTitleOf(roster, actorKey, language)
+    return title === '' ? copy.actorUnknown : title
+  }
+  const handoffLine =
+    typeof item.handoffTo === 'string' && item.handoffTo.trim() !== ''
+      ? fillHallParams(copy.handoffTo, { name: handoffNameOf(item.handoffTo) })
+      : ''
+  const acceptedLine =
+    typeof item.acceptedFrom === 'string' && item.acceptedFrom.trim() !== ''
+      ? fillHallParams(copy.acceptedFrom, { name: handoffNameOf(item.acceptedFrom) })
+      : ''
   const monitorReason = monitorReasonOf({ itemStatus: item.status, ...(item.monitor === undefined ? {} : { monitor: item.monitor }) })
   const failureReason = failedReasonLineOf({
     status: item.status,
@@ -159,6 +171,8 @@ export function AgentHallCard(props: AgentHallCardProps): ReactElement {
         {accountText !== '' ? (
           <span className="agent-hall__card-account" {...(accountTone === undefined ? {} : { 'data-tone': accountTone })}>{accountText}</span>
         ) : null}
+        {handoffLine === '' ? null : <span className="agent-hall__card-handoff">{handoffLine}</span>}
+        {acceptedLine === '' ? null : <span className="agent-hall__card-handoff">{acceptedLine}</span>}
         {item.deepReviewTransferred === true ? (
           <span className="agent-hall__transferred">{copy.transferredDeepReview}</span>
         ) : null}

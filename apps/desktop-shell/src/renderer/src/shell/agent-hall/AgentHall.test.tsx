@@ -238,4 +238,15 @@ describe('壳层殿渲染', () => {
     expect(images).toHaveLength(12)
     expect(images.map((image) => image.getAttribute('src'))).toEqual(twelve.map((entry) => `/asset/${entry.agentId}.png`))
   })
+
+  it('交接在卡面显示：交出方写「已交给 X」，接手方写「从 X 接手」', async () => {
+    const handoffItems = [
+      itemOf('w:handoff', 'lead-a', 'running', { seq: 1, handoffTo: 'lead-b' }),
+      itemOf('w:accept', 'lead-b', 'running', { seq: 2, acceptedFrom: 'lead-a' })
+    ]
+    const el = await mount(createElement(AgentHall, hallProps(handoffItems)))
+    const lines = [...el.querySelectorAll('.agent-hall__card-handoff')].map((node) => node.textContent)
+    expect(lines).toContain('已交给 乙 · 场所B')
+    expect(lines).toContain('从 甲 · 场所A 接手')
+  })
 })

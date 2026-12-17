@@ -95,6 +95,18 @@ export function TaskDetailDrawer(props: Readonly<{
   const progressText = lastProgress === undefined || progressAt === ''
     ? ''
     : [fillHallParams(copy.lastProgress, { time: progressAt }), lastProgress.reason].filter((part) => part !== '').join(' · ')
+  const handoffNameOf = (actorKey: string): string => {
+    const title = actorTitleOf(roster, actorKey, language)
+    return title === '' ? copy.actorUnknown : title
+  }
+  const relationLines = [
+    typeof item.handoffTo === 'string' && item.handoffTo.trim() !== ''
+      ? fillHallParams(copy.handoffTo, { name: handoffNameOf(item.handoffTo) })
+      : '',
+    typeof item.acceptedFrom === 'string' && item.acceptedFrom.trim() !== ''
+      ? fillHallParams(copy.acceptedFrom, { name: handoffNameOf(item.acceptedFrom) })
+      : ''
+  ].filter((line) => line !== '')
   const host = typeof document === 'undefined' ? null : document.body
   if (host === null) return null
   return createPortal(
@@ -116,6 +128,9 @@ export function TaskDetailDrawer(props: Readonly<{
           />
         </header>
         <div className="agent-task-detail__body" data-detail-slot="content">
+          {relationLines.map((line) => (
+            <p className="agent-task-detail__handoff" key={line}>{line}</p>
+          ))}
           {progressText === '' ? null : <p className="agent-task-detail__progress">{progressText}</p>}
           {content}
         </div>

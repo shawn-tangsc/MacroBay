@@ -211,4 +211,26 @@ describe('壳层详情抽屉骨架', () => {
     mount(createElement(TaskDetailDrawer, baseProps))
     expect(document.body.querySelector('[data-probe="default-block"]')).not.toBeNull()
   })
+
+  it('交接行在抽屉里显示：交出方「已交给 X」、接手方「从 X 接手」', () => {
+    const twoRoles = [
+      ...roster,
+      { agentId: 'lead-b', capabilityId: 'cap-b', role: 'lead' as const, title: { 'zh-CN': '乙', 'en-US': 'B' }, order: 2 }
+    ]
+    const handoffDetail: WorkLogDetail = {
+      ...detail,
+      items: [{ ...detail.items[0]!, handoffTo: 'lead-b' }]
+    }
+    mount(createElement(TaskDetailDrawer, { ...baseProps, roster: twoRoles, detail: handoffDetail }))
+    expect(document.body.querySelector('.agent-task-detail__handoff')?.textContent).toBe('已交给 乙')
+    act(() => root?.unmount())
+    root = null
+    document.body.innerHTML = ''
+    const acceptedDetail: WorkLogDetail = {
+      ...detail,
+      items: [{ ...detail.items[0]!, actorKey: 'lead-b', acceptedFrom: 'lead-a' }]
+    }
+    mount(createElement(TaskDetailDrawer, { ...baseProps, roster: twoRoles, detail: acceptedDetail }))
+    expect(document.body.querySelector('.agent-task-detail__handoff')?.textContent).toBe('从 甲 · 场所A 接手')
+  })
 })

@@ -76,6 +76,13 @@
   color: var(--muted-strong);
   white-space: pre-line;
 }
+.agent-task-detail__handoff {
+  margin: 4px 0 8px;
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+  font-weight: 400;
+  color: var(--muted-strong);
+}
 
 /* 头像：真头像图，22px 圆形；外面那一圈身份色由父元素的 box-shadow 画。 */
 .agent-task-detail__avatar-img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; display: block; }
