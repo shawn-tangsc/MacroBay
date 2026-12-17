@@ -205,6 +205,30 @@ function installShellPlatform(surface: ReturnType<typeof createSurface>): void {
       onStreamError: vi.fn(() => () => undefined),
       onStreamStatusChanged: vi.fn(() => () => undefined)
     },
+    // 首页真实模式走 agentHall 端口；这里给一份最小可用桥，让首页真的从加载态走到正文
+    // （缺桥时读口 unavailable → 错误态，落点用例测不到首页渲染本身）。
+    agentHall: {
+      list: vi.fn(async () => ({
+        state: 'available',
+        page: { items: [], nextAfterSeq: null, nextBeforeSeq: null, oldestSeq: null, hasMore: false, cursorExpired: false }
+      })),
+      detail: vi.fn(async (workKey: string) => ({
+        state: 'available',
+        detail: { workKey, items: [], bodyState: 'ok' }
+      })),
+      activity: vi.fn(async () => ({ state: 'available', snapshot: { actors: [] } })),
+      statusSummary: vi.fn(async () => ({ state: 'available', actors: [] })),
+      completeness: vi.fn(async () => ({ state: 'available', report: { cutoff: '', historical: 0, byActor: [] } })),
+      projection: vi.fn(async () => ({
+        state: 'available',
+        projection: { roster: [], fixedRoles: [], declarations: [], duty: null }
+      })),
+      stream: vi.fn(async () => ({ state: 'available', lines: [] })),
+      copy: vi.fn(async () => ({ state: 'available', texts: [] })),
+      onAppended: vi.fn(() => () => undefined),
+      onActivity: vi.fn(() => () => undefined),
+      onStream: vi.fn(() => () => undefined)
+    },
     workspace: surface.workspace
   })
 }
