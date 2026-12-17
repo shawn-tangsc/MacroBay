@@ -21,6 +21,14 @@ export type WorkRecordStorePort = Readonly<{
   hasRowAt: (workKey: string, occurredAt: string) => boolean
   /** 这条链是否已经有终态行（防重复补记：已有终态就不再补）。 */
   hasTerminalRow: (workKey: string) => boolean
+  /** 崩溃收口用：recordedAt 早于给定时刻、且仍是 running 的行（本次进程内的不许出现）。 */
+  openRunningBefore?: (bootAt: string) => readonly Readonly<{
+    workKey: string
+    actorId: string
+    revision: number
+    recordedAt: string
+    titleKey: string
+  }>[]
   /** 业务行与记录行同生共死（不能同事务的跨库场景不许用它）。 */
   transaction: <T>(run: () => T) => T
 }>
@@ -34,6 +42,11 @@ let log: WorkRecordLog = () => undefined
 export function configureWorkRecordRuntime(port: WorkRecordStorePort, logSink?: WorkRecordLog): void {
   store = port
   if (logSink !== undefined) log = logSink
+}
+
+/** 当前配置的存储端口（崩溃收口这类只读机制要用它；没配置返回 undefined）。 */
+export function currentWorkRecordStorePort(): WorkRecordStorePort | undefined {
+  return store
 }
 
 /** 仅供测试：清掉配置（模块级状态）。 */

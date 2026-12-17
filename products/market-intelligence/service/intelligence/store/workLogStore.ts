@@ -186,6 +186,16 @@ export function createWorkLogStore(database: DatabaseSync, options: WorkLogStore
         .prepare(`select 1 as present from ${workLogPolicy.table} where work_key = ? and occurred_at = ? limit 1`)
         .get(workKey, occurredAt) !== undefined,
     hasTerminalRow: (workKey) => hasTerminalWorkRecordRow(database, workKey),
+    // 崩溃收口只读：早于启动时刻、仍在 running 的行（本次进程内写入的不会满足）。
+    openRunningBefore: (bootAt) =>
+      database
+        .prepare(
+          `select work_key as workKey, actor_key as actorId, revision, recorded_at as recordedAt, title_key as titleKey
+             from \${workLogPolicy.table}
+            where status = 'running' and recorded_at < ?
+            order by seq asc`
+        )
+        .all(bootAt) as Array<{ workKey: string; actorId: string; revision: number; recordedAt: string; titleKey: string }>,
     transaction: (run) => withWorkRecordTransaction(database, run)
   })
 

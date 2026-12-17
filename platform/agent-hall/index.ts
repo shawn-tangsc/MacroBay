@@ -52,6 +52,18 @@ export {
 
 export { createWorkLogReader, type WorkLogReader } from './read/workLogReader'
 
+export { runAgentTask, type AgentTaskInput, type AgentTaskResult } from './ai/runAgentTask'
+export { reconcileOpenAgentTasks, type ReconcileResult } from './ai/reconcileAgentTasks'
+export {
+  configureAgentTurn,
+  agentTurn,
+  type AgentTurnPort,
+  type AgentTurnRequest,
+  type AgentTurnResult,
+  type AgentStep,
+  type AgentSubDispatch
+} from './ai/agentTurn'
+
 export type {
   WorkLogCompletenessActor,
   WorkLogCompletenessReport,

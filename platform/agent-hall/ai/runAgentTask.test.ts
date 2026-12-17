@@ -1,0 +1,144 @@
+/**
+ * 转发留痕的判据（设计 §9.7.2/§9.7.3）：调一次就自动有开始+完成两行，调用方一行都不写；
+ * 失败/超时/取消各自落对状态；子派发落 handoff + 接手 start；崩溃收口只收旧进程。
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { configureAgentTurn, resetAgentTurnForTests, type AgentTurnRequest } from './agentTurn'
+import { configureAgentTaskRecorderForTests, runAgentTask } from './runAgentTask'
+import { reconcileOpenAgentTasks } from './reconcileAgentTasks'
+import {
+  configureWorkRecordRuntime,
+  resetWorkRecordRuntimeForTests,
+  type WorkRecordInputWithoutMechanics,
+  type WorkRecordStorePort
+} from '../runtime/records'
+
+type Written = WorkRecordInputWithoutMechanics & Readonly<{ revision: number }>
+
+function installRecorder(): { written: Written[] } {
+  const written: Written[] = []
+  const versions = new Map<string, number>()
+  const record = (input: WorkRecordInputWithoutMechanics): { state: 'written'; revision: number; seq: number } => {
+    const revision = (versions.get(input.workKey) ?? 0) + 1
+    versions.set(input.workKey, revision)
+    written.push({ ...input, revision })
+    return { state: 'written', revision, seq: written.length }
+  }
+  configureAgentTaskRecorderForTests({ write: record, versioned: record, now: () => '2026-12-17T10:00:00.000Z' })
+  return { written }
+}
+
+beforeEach(() => {
+  configureAgentTaskRecorderForTests(null)
+  resetAgentTurnForTests()
+  resetWorkRecordRuntimeForTests()
+})
+
+const INPUT = { actorId: 'lead-a', workKey: 'task-1', titleKey: 'title.key', goal: 'do the thing' }
+
+describe('runAgentTask 自动留痕', () => {
+  it('成功：开始 + 完成两行，状态由结果映射，调用方不写 recordWork', async () => {
+    const { written } = installRecorder()
+    configureAgentTurn({ run: async () => ({ text: 'done', usage: 120 }) })
+    const result = await runAgentTask(INPUT)
+    expect(result).toMatchObject({ state: 'succeeded', text: 'done' })
+    expect(written.map((row) => row.event)).toEqual(['start', 'finish'])
+    expect(written[0]).toMatchObject({ actorId: 'lead-a', workKey: 'task-1', revision: 1 })
+    expect(written[1]).toMatchObject({ revision: 2, payload: { usage: 120 } })
+  })
+
+  it('onStep：每个步骤一行 update（版本递增）', async () => {
+    const { written } = installRecorder()
+    configureAgentTurn({
+      run: async (request: AgentTurnRequest) => {
+        request.onStep?.({ labelKey: 'step.one' })
+        request.onStep?.({ labelKey: 'step.two', payload: { n: 2 } })
+        return { text: 'ok' }
+      }
+    })
+    await runAgentTask(INPUT)
+    expect(written.map((row) => row.event)).toEqual(['start', 'update', 'update', 'finish'])
+    expect(written[1]?.titleKey).toBe('step.one')
+    expect(written[2]?.payload).toEqual({ n: 2 })
+  })
+
+  it('抛错 → fail；超时 → fail 且结果说 timeout；取消 → stop', async () => {
+    installRecorder()
+    configureAgentTurn({
+      run: async () => {
+        throw new Error('boom')
+      }
+    })
+    expect(await runAgentTask(INPUT)).toMatchObject({ state: 'failed', reason: 'boom' })
+
+    configureAgentTurn({ run: () => new Promise(() => undefined) })
+    expect(await runAgentTask({ ...INPUT, timeoutMs: 5 })).toMatchObject({ state: 'timeout' })
+
+    const controller = new AbortController()
+    configureAgentTurn({
+      run: (request) =>
+        new Promise((_resolve, reject) => {
+          request.signal?.addEventListener('abort', () => reject(new Error('aborted')), { once: true })
+        })
+    })
+    setTimeout(() => controller.abort(), 1)
+    expect(await runAgentTask({ ...INPUT, signal: controller.signal })).toMatchObject({ state: 'aborted' })
+  })
+
+  it('子派发：先 handoff（交给谁），再接手方 start（acceptedFrom + parentRevision）', async () => {
+    const { written } = installRecorder()
+    configureAgentTurn({
+      run: async (request) => {
+        request.onDispatch?.({ to: 'deputy-a', goal: 'sub', labelKey: 'handoff.key' })
+        return { text: 'ok' }
+      }
+    })
+    await runAgentTask(INPUT)
+    const events = written.map((row) => row.event)
+    expect(events).toEqual(['start', 'handoff', 'start', 'finish'])
+    expect(written[1]).toMatchObject({ handoff: { to: 'deputy-a' } })
+    expect(written[2]).toMatchObject({ actorId: 'deputy-a', acceptedFrom: 'lead-a', parentRevision: 2 })
+  })
+})
+
+describe('reconcileOpenAgentTasks 崩溃收口', () => {
+  function installPort(rows: ReadonlyArray<{ workKey: string; actorId: string; revision: number; recordedAt: string; titleKey: string }>) {
+    const written: Array<WorkRecordInputWithoutMechanics & Readonly<{ revision: number }>> = []
+    const port: WorkRecordStorePort = {
+      latestOf: (workKey) => {
+        const found = written.filter((row) => row.workKey === workKey)
+        return found.length === 0 ? undefined : { revision: found.length }
+      },
+      append: (input) => {
+        written.push({
+          workKey: input.workKey,
+          actorId: input.actorKey,
+          event: input.event,
+          occurredAt: input.occurredAt,
+          titleKey: input.titleKey,
+          revision: input.revision
+        })
+        return written.length
+      },
+      hasRowAt: () => false,
+      hasTerminalRow: () => false,
+      transaction: (run) => run(),
+      openRunningBefore: () => rows
+    }
+    configureWorkRecordRuntime(port)
+    return { written }
+  }
+
+  it('只收旧进程残留：早于 bootAt 的补 stop，本进程内的一律不碰', () => {
+    const { written } = installPort([
+      { workKey: 'old-task', actorId: 'lead-a', revision: 1, recordedAt: '2026-12-17T09:00:00.000Z', titleKey: 'k' },
+      { workKey: 'live-task', actorId: 'lead-b', revision: 1, recordedAt: '2026-12-17T10:00:01.000Z', titleKey: 'k' }
+    ])
+    const result = reconcileOpenAgentTasks({ bootAt: '2026-12-17T10:00:00.000Z' })
+    expect(result).toEqual({ stopped: 1, skipped: 1 })
+    expect(written.map((row) => row.workKey)).toEqual(['old-task'])
+    // 写的是 stop，不是 fail：进程没了不等于任务失败。
+    expect(written[0]?.event).toBe('stop')
+  })
+})
