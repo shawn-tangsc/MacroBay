@@ -58,8 +58,14 @@ export const LEGACY_WORK_LOG_STATUS_MAP: Readonly<Record<string, WorkLogLifecycl
   abandoned: 'stopped'
 })
 
-/** 旧事件类型（历史行仍在库里；新写入一律走六类动作）。 */
-export const workLogEventKinds = ['rule-trigger', 'ai-action', 'web-backfill'] as const
+/**
+ * 事件类型闭集。
+ *
+ * 前三种是历史行（旧写入路径留下的，读侧要能解释）；`work` 是**新写入的统一类型**：
+ * 六类动作都落成 `work`，状态走统一生命周期。不在旧类型上硬塞新状态，是为了让历史行与
+ * 新行各自可解释——迁移不改写老行。
+ */
+export const workLogEventKinds = ['rule-trigger', 'ai-action', 'web-backfill', 'work'] as const
 export type WorkLogEventKind = (typeof workLogEventKinds)[number]
 
 export const workLogRuleTriggerStatuses = ['queued', 'skipped', 'recorded'] as const
@@ -70,10 +76,20 @@ export const workLogWebBackfillStatuses = ['succeeded', 'failed'] as const
 export type WorkLogWebBackfillStatus = (typeof workLogWebBackfillStatuses)[number]
 
 /** 旧行里出现过的全部状态值（迁移与守卫按它做闭集校验）。 */
-export type WorkLogStatus = WorkLogRuleTriggerStatus | WorkLogAiActionStatus | WorkLogWebBackfillStatus
+export type WorkLogStatus =
+  | WorkLogRuleTriggerStatus
+  | WorkLogAiActionStatus
+  | WorkLogWebBackfillStatus
+  | WorkLogLifecycleStatus
+
+/** 新写入用的统一事件类型。 */
+export const WORK_LOG_UNIFIED_EVENT_KIND = 'work' as const
 
 export function workLogStatusesOf(kind: WorkLogEventKind): readonly WorkLogStatus[] {
-  return kind === 'rule-trigger' ? workLogRuleTriggerStatuses : workLogAiActionStatuses
+  if (kind === 'rule-trigger') return workLogRuleTriggerStatuses
+  if (kind === 'web-backfill') return workLogWebBackfillStatuses
+  if (kind === WORK_LOG_UNIFIED_EVENT_KIND) return workLogLifecycleStatuses
+  return workLogAiActionStatuses
 }
 
 /** 写点编号：W7＝上网取证（补共识/时刻/官网），与 W4/W5 同为跨库事后补记。 */

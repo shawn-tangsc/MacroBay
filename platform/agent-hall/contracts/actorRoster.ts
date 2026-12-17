@@ -32,6 +32,8 @@ export type AgentRosterPort = Readonly<{ list: () => readonly RosterAgent[] }>
 export type WorkLogActorPolicy = Readonly<{
   /** 这一行能不能写：名册全体 + 固定角色。 */
   isWritable: (actorKey: string) => boolean
+  /** 可写角色全表（建表 CHECK 要用完整清单，不能只给一个判定函数）。 */
+  writableActorKeys: readonly string[]
   /** 12 格与主代理人统计的唯一口径：名册里 `role === 'lead'` 的 id，按 `order` 排。 */
   leadActorKeys: readonly string[]
   /** 小弟 → 所属 lead；不是小弟或查不到就 `undefined`（不猜归属）。 */
@@ -67,8 +69,10 @@ export function createWorkLogActorPolicy(roster: AgentRosterPort | null | undefi
     if (!leads.includes(agent.ownerAgentId)) continue
     owners.set(agent.agentId, agent.ownerAgentId)
   }
+  const writableKeys = Object.freeze([...AGENT_HALL_FIXED_ROLES, ...agents.map((agent) => agent.agentId)])
   return Object.freeze({
     isWritable: (actorKey: string) => writable.has(actorKey),
+    writableActorKeys: writableKeys,
     leadActorKeys: Object.freeze(leads),
     leadOf: (actorKey: string) => owners.get(actorKey),
     rosterMissing: agents.length === 0
