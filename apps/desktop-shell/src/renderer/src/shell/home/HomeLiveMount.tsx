@@ -18,6 +18,7 @@ import { STATE_VIEW_ACTION_KEYS, StateView } from '@platform/ui/components/state
 
 import { createAgentHallLivePorts, type AgentHallLivePorts } from '../agent-hall/agentHallClient'
 import { mergeWorkLogItems } from '../agent-hall/agentHallFeed'
+import { loadRendererBootModules } from '../bootModules'
 import { HomePage } from './HomePage'
 import { buildHomeLiveScreen, homeCopyRequestsOf } from './homeLiveScreen'
 
@@ -63,6 +64,8 @@ export function HomeLiveMount(props: Readonly<{
     const loadAll = async (): Promise<void> => {
       setState({ status: 'loading' })
       try {
+        // 产品渲染层启动模块（头像 URL 等）先求值完，首页加载态等它完成再出正文。
+        await loadRendererBootModules()
         const [projection, statuses, page, lines] = await Promise.all([
           ports.projection(),
           ports.statusSummary(),

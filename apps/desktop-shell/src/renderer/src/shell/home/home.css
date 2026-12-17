@@ -255,6 +255,33 @@
   border-color: rgba(255, 211, 107, 0.9);
   box-shadow: 0 0 0 4px rgba(5, 3, 12, 0.9), 0 0 36px rgba(255, 211, 107, 0.5);
 }
+/* 缺头像 URL 的退化色环：占位尺寸与对应 img 一致，节点位置/布局不塌。 */
+.mbh-node .mbh-orb-fallback {
+  display: grid;
+  place-items: center;
+  margin: 0 auto;
+  border-radius: 50%;
+  background: #0a0618;
+  border: 2px solid rgba(180, 160, 255, 0.55);
+  box-shadow: 0 0 0 3px rgba(5, 3, 12, 0.85), 0 0 20px rgba(140, 100, 255, 0.35);
+  color: var(--text);
+  font-family: var(--mono);
+  font-weight: 600;
+  font-size: var(--mbh-fs-15);
+  line-height: 1;
+  width: 78px;
+  height: 78px;
+}
+.mbh-node[data-kind="lead"] .mbh-orb-fallback {
+  width: 108px;
+  height: 108px;
+  border-color: rgba(61, 255, 240, 0.9);
+}
+.mbh-node[data-kind="external"] .mbh-orb-fallback {
+  width: 96px;
+  height: 96px;
+  border-color: rgba(255, 211, 107, 0.9);
+}
 .mbh-node[data-status="offline"] {
   opacity: 0.8;
   filter: grayscale(0.8) brightness(1.05);

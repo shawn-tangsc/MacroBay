@@ -2,8 +2,8 @@
  * 殿与首页真实模式的 14 张头像登记（渲染层）：12 生肖 + 主理人（chief）+ 对外频道（channel-bot）。
  *
  * 图源用产品首页那批 `assets/home/*.png`（14 张静态 import，打包后路径才可靠）；壳按 agentId 取，
- * 缺了退化色环、不编图。**本文件必须在会被求值的页面模块里 import**（`AnalysisHallNode.tsx`）——
- * 只写文件不被 import 等于表永远是空的（2026-12-18 H 阶段验收阻断 1）。
+ * 缺了退化色环、不编图。注册由产品 manifest 的 `rendererBootModules` 声明，壳启动时统一 import()
+ * 求值（首页冷启动也生效）；`AnalysisHallNode.tsx` 的 import 保留，打开产品页时照样已注册。
  */
 import chiefUrl from './assets/home/chief.png'
 import dogUrl from './assets/home/dog.png'

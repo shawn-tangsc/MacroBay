@@ -47,6 +47,12 @@ export function createSceneNodes(
       image.alt = role.name
       image.draggable = false
       orb.appendChild(image)
+    } else {
+      // 缺头像 URL：退化色环 + 首字（保留占位尺寸，节点不自塌）。
+      const fallback = document.createElement('div')
+      fallback.className = 'mbh-orb-fallback'
+      fallback.textContent = role.name.slice(0, 1)
+      orb.appendChild(fallback)
     }
     element.appendChild(orb)
 

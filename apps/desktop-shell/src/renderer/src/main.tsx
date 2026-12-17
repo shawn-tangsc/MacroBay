@@ -23,6 +23,7 @@ import { productWindowEntries } from '@products/generated/shellRegistry'
 import { AppShell } from './shell/AppShell'
 import { markRendererBoot } from './shell/bootMarks'
 import { markRendererPlatform } from './shell/window/windowPlatform'
+import { loadRendererBootModules } from './shell/bootModules'
 import './styles.css'
 
 /**
@@ -31,6 +32,9 @@ import './styles.css'
  */
 markRendererPlatform()
 installAntdStaticRender()
+// §11.1.2 ⑧：产品声明的渲染层启动模块（如头像 URL 注册）在壳启动时求值一次。
+// 不阻塞首帧；失败只记日志，首页自己等这个 Promise 完成后才出正文/加载态。
+void loadRendererBootModules()
 
 const root = createRoot(document.getElementById('root') as HTMLElement)
 

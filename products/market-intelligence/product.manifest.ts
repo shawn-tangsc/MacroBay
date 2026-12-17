@@ -61,6 +61,11 @@ export const marketIntelligenceProductManifest = {
     /* 首页静态内容（用户 2026-12-17）：壳层首页只按这份纯常量快照渲染，不接 IPC/存储/请求。
        头像用设计稿的 320×320 透明 PNG（产品自己的 assets/home/），不动全局 Bot 头像映射。 */
     homeContent: { module: './desktop/home/homeContent' },
+    /* 渲染层启动模块（§11.1.2 ⑧）：首页是壳内置页，冷启动不会加载产品页；
+       头像 URL 注册必须在首帧前由壳统一求值，否则首次启动首页 14 席全是色环。 */
+    rendererBootModules: [
+      { module: './desktop/pages/intelligence/agentHallAvatars' }
+    ],
     /* 一次性窗口入口（自动推送带图）：主进程起隐藏窗口把这一版画成海报，不进菜单、不进路由。
        模块必须真实存在，由生成器校验——否则要到出图那一刻才报错，报错只会变成「这次没图」。 */
     windowEntries: [

@@ -135,10 +135,18 @@ async function render(ports: AgentHallLivePorts): Promise<HTMLDivElement> {
   await act(async () => {
     root?.render(createElement(HomeLiveMount, { language: 'zh-CN', timeZone: 'UTC', ports }))
   })
-  await act(async () => {
-    await Promise.resolve()
-    await Promise.resolve()
-  })
+  // 首页加载态会等产品渲染层启动模块求值完；轮询到正文或错误态出现（最多 5s）。
+  const deadline = Date.now() + 5000
+  while (
+    container !== undefined &&
+    container.querySelector('.mbh-root') === null &&
+    container.querySelector('[data-state="error"]') === null &&
+    Date.now() < deadline
+  ) {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10))
+    })
+  }
   return container!
 }
 
@@ -298,6 +306,8 @@ describe('首页真实模式：三态与数据', () => {
     const plain = await render(fake.ports)
     expect(plain.querySelectorAll('.mbh-node')).toHaveLength(14)
     expect(plain.querySelectorAll('.mbh-node img')).toHaveLength(0)
+    // 退化色环占位：每个节点都有首字兜底，节点不自塌。
+    expect(plain.querySelectorAll('.mbh-orb-fallback')).toHaveLength(14)
 
     const ids = ['chief', 'channel-bot', ...twelve.map((entry) => entry.agentId)]
     registerAgentAvatarUrls(Object.fromEntries(ids.map((id) => [id, `/asset/${id}.png`])))
