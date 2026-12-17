@@ -9,7 +9,7 @@
  *
  * 存储由装配期配置的端口提供（`configureWorkRecordRuntime`），这里不认识任何具体表与产品内容。
  */
-import type { WorkLogAction, WorkLogRecordInput } from '../contracts/workLog'
+import type { WorkLogAction, WorkLogLifecycleStatus, WorkLogRecordInput } from '../contracts/workLog'
 
 /** 给机械层的最小存储面：读最新一版、追加一行、按幂等键查、跑事务。 */
 export type WorkRecordStorePort = Readonly<{
@@ -21,6 +21,11 @@ export type WorkRecordStorePort = Readonly<{
   hasRowAt: (workKey: string, occurredAt: string) => boolean
   /** 这条链是否已经有终态行（防重复补记：已有终态就不再补）。 */
   hasTerminalRow: (workKey: string) => boolean
+  /**
+   * 崩溃收口用：这个 workKey 在别处的真实终态（查得到就按真实终态补，查不到＝undefined）。
+   * 任何时候不许编造成功：只有这里明确返回 succeeded 才算成功。
+   */
+  outcomeOf?: (workKey: string) => WorkLogLifecycleStatus | undefined
   /** 崩溃收口用：recordedAt 早于给定时刻、且仍是 running 的行（本次进程内的不许出现）。 */
   openRunningBefore?: (bootAt: string) => readonly Readonly<{
     workKey: string

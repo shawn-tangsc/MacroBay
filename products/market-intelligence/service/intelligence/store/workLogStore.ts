@@ -21,8 +21,7 @@ import {
   type WorkLogAppendedEntry,
   type WorkLogEntryInput,
   type WorkLogEventKind,
-  type ZodiacActorKey
-} from '../../../contracts/workLog'
+  type ZodiacActorKey, LEGACY_WORK_LOG_STATUS_MAP } from '../../../contracts/workLog'
 import { chiefWorkLogActor, workLogActors } from '../../../contracts/workLogActors'
 import { configureWorkRecordRuntime } from '@platform/agent-hall/runtime/records'
 import { reconcileOpenAgentTasks } from '@platform/agent-hall/ai/reconcileAgentTasks'
@@ -192,6 +191,17 @@ export function createWorkLogStore(database: DatabaseSync, options: WorkLogStore
         .prepare(`select 1 as present from ${workLogPolicy.table} where work_key = ? and occurred_at = ? limit 1`)
         .get(workKey, occurredAt) !== undefined,
     hasTerminalRow: (workKey) => hasTerminalWorkRecordRow(database, workKey),
+    // 崩溃收口：查这条链在上次的真实终态（老状态词按映射表折算；查不到＝运行中/没有）。
+    outcomeOf: (workKey) => {
+      const latest = database
+        .prepare(`select status from ${workLogPolicy.table} where work_key = ? order by revision desc, seq desc limit 1`)
+        .get(workKey) as { status?: string } | undefined
+      if (latest?.status === undefined) return undefined
+      const mapped = LEGACY_WORK_LOG_STATUS_MAP[latest.status] ?? latest.status
+      return mapped === 'succeeded' || mapped === 'failed' || mapped === 'stopped' || mapped === 'skipped' || mapped === 'refused'
+        ? mapped
+        : undefined
+    },
     // 崩溃收口只读：早于启动时刻、仍在 running 的行（本次进程内写入的不会满足）。
     openRunningBefore: (bootAt) =>
       database

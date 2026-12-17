@@ -55,7 +55,8 @@ export const LEGACY_WORK_LOG_STATUS_MAP: Readonly<Record<string, WorkLogLifecycl
   succeeded: 'succeeded',
   failed: 'failed',
   refused: 'refused',
-  abandoned: 'stopped'
+  abandoned: 'stopped',
+  stopped: 'stopped'
 })
 
 /**

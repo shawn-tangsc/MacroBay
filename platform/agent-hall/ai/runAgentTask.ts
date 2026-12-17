@@ -10,12 +10,6 @@
  * 入参**没有** `revision` / `recordedAt` / 状态名：状态由结果映射，版本由库定。
  */
 import { agentTurn, type AgentStep, type AgentSubDispatch } from './agentTurn'
-import {
-  appendNextVersion,
-  recordWork,
-  type WorkRecordInputWithoutMechanics,
-  type WorkRecordResult
-} from '../runtime/records'
 
 export type AgentTaskInput = Readonly<{
   actorId: string
@@ -35,41 +29,15 @@ export type AgentTaskResult =
   | Readonly<{ state: 'succeeded'; text: string; usage?: number | null; detailRef?: Readonly<Record<string, unknown>> }>
   | Readonly<{ state: 'failed' | 'timeout' | 'aborted'; reason: string }>
 
-type Recorder = Readonly<{
-  write: (input: WorkRecordInputWithoutMechanics) => WorkRecordResult
-  versioned: (input: WorkRecordInputWithoutMechanics) => WorkRecordResult
-  now: () => string
-}>
+/** 记录器与分段句柄共用一份（`agentTaskRecorder`），避免两个注入点各漂各的。 */
+import { currentAgentTaskRecorder, configureAgentTaskRecorderForTests } from './agentTaskRecorder'
+export { configureAgentTaskRecorderForTests }
 
-/** 测试可替换的记录器（默认走平台机械层；用例里注入假实现来数「写了几行、写了什么」）。 */
-let recorder: Recorder | null = null
-
-export function configureAgentTaskRecorderForTests(next: Recorder | null): void {
-  recorder = next
-}
-
-function currentRecorder(): Recorder {
-  if (recorder !== null) return recorder
-  return {
-    write: recordWork,
-    versioned: appendNextVersion,
-    now: () => new Date().toISOString()
-  }
-}
-
-/** 取消/超时都靠这个判断：`AbortSignal.reason` 若是超时标记，就记 `fail`（timeout）而不是 `stop`。 */
+/** 取消/超时都靠这个判断：`AbortSignal.reason` 是超时标记就记 fail(timeout)，否则记 stop。 */
 const TIMEOUT_REASON = Symbol.for('agent-hall.timeout')
 
-function failed(input: AgentTaskInput, reason: string): AgentTaskResult {
-  const rec = currentRecorder()
-  rec.write({
-    ...baseOf(input),
-    event: 'fail',
-    occurredAt: rec.now(),
-    titleKey: input.titleKey,
-    payload: { reason }
-  })
-  return Object.freeze({ state: 'failed', reason })
+function currentRecorder() {
+  return currentAgentTaskRecorder()
 }
 
 function baseOf(input: AgentTaskInput) {
@@ -82,6 +50,18 @@ function baseOf(input: AgentTaskInput) {
     ...(input.moduleId === undefined ? {} : { moduleId: input.moduleId }),
     ...(input.triggerRuleId === undefined ? {} : { triggerRuleId: input.triggerRuleId })
   }
+}
+
+function failed(input: AgentTaskInput, reason: string): AgentTaskResult {
+  const rec = currentRecorder()
+  rec.write({
+    ...baseOf(input),
+    event: 'fail',
+    occurredAt: rec.now(),
+    titleKey: input.titleKey,
+    payload: { reason }
+  })
+  return Object.freeze({ state: 'failed', reason })
 }
 
 export function runAgentTask(input: AgentTaskInput): Promise<AgentTaskResult> {

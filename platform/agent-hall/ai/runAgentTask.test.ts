@@ -130,6 +130,36 @@ describe('reconcileOpenAgentTasks 崩溃收口', () => {
     return { written }
   }
 
+  it('outcomeOf 查得到真实终态：按真实终态补（成功→finish、失败→fail），查不到才 stopped-unknown', () => {
+    const written: Array<Record<string, unknown>> = []
+    const port: WorkRecordStorePort = {
+      latestOf: () => undefined,
+      append: (input) => {
+        written.push(input)
+        return written.length
+      },
+      hasRowAt: () => false,
+      hasTerminalRow: () => false,
+      transaction: (run) => run(),
+      outcomeOf: (workKey) =>
+        workKey === 'old-ok' ? 'succeeded' : workKey === 'old-bad' ? 'failed' : undefined,
+      openRunningBefore: () => [
+        { workKey: 'old-ok', actorId: 'lead-a', revision: 1, recordedAt: '2026-12-17T09:00:00.000Z', titleKey: 'k' },
+        { workKey: 'old-bad', actorId: 'lead-a', revision: 1, recordedAt: '2026-12-17T09:00:01.000Z', titleKey: 'k' },
+        { workKey: 'old-unknown', actorId: 'lead-a', revision: 1, recordedAt: '2026-12-17T09:00:02.000Z', titleKey: 'k' }
+      ]
+    }
+    configureWorkRecordRuntime(port)
+    reconcileOpenAgentTasks({ bootAt: '2026-12-17T10:00:00.000Z' })
+    expect(written.map((row) => [row.workKey, row.event])).toEqual([
+      ['old-ok', 'finish'],
+      ['old-bad', 'fail'],
+      ['old-unknown', 'stop']
+    ])
+    // 查不到的那条明说不知道，不许编成成功。
+    expect(written[2]?.payload).toEqual({ reason: 'startup-reconciled-unknown' })
+  })
+
   it('只收旧进程残留：早于 bootAt 的补 stop，本进程内的一律不碰', () => {
     const { written } = installPort([
       { workKey: 'old-task', actorId: 'lead-a', revision: 1, recordedAt: '2026-12-17T09:00:00.000Z', titleKey: 'k' },

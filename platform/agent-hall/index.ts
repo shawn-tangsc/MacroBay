@@ -53,6 +53,7 @@ export {
 export { createWorkLogReader, type WorkLogReader } from './read/workLogReader'
 
 export { runAgentTask, type AgentTaskInput, type AgentTaskResult } from './ai/runAgentTask'
+export { beginAgentTask, runAgentTaskWithPort, type AgentTaskHandle } from './ai/agentTaskHandle'
 export { reconcileOpenAgentTasks, type ReconcileResult } from './ai/reconcileAgentTasks'
 export {
   configureAgentTurn,
