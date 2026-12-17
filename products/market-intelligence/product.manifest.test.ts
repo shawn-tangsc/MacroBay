@@ -34,7 +34,7 @@ describe('market-intelligence product manifest', () => {
         title: { 'zh-CN': '情报', 'en-US': 'Intelligence' },
         icon: 'radar',
         order: 10,
-        home: true,
+        // 首页已移到壳层内置页（`builtInWorkspacePages`），产品不再声明默认落点（用户 2026-12-15）。
         module: './desktop/pages/intelligence'
       }
     ])
