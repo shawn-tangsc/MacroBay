@@ -7,6 +7,7 @@
  */
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 import type { WorkLogStatus } from '@platform/agent-hall/contracts/workLog'
+import { resolveWorkLogFixedRoleCopy } from '@platform/i18n/workLogFixedRoleCopy'
 
 import { agentHallText, type AgentHallText } from '../../i18n/agentHallText'
 
@@ -58,6 +59,17 @@ export function resolveHallKey(
 export function statusWordOf(copy: HallCopy, status: WorkLogStatus | string): string {
   const table = copy.status as Readonly<Record<string, string>>
   return table[status] ?? status
+}
+
+/**
+ * 记录数据文案解析：通用层固定角色（`chief` / `channel-bot`）的键走平台文案表，
+ * 其余键继续走注入的产品解析口。首页 `agentHall.copy` 由平台同一份表解析，两处口径一致。
+ */
+export function platformHallResolveText(
+  language: AppLanguage,
+  resolveText: (key: string, params?: Record<string, string | number>) => string
+): (key: string, params?: Record<string, string | number>) => string {
+  return (key, params) => resolveWorkLogFixedRoleCopy(language, key, params) ?? resolveText(key, params)
 }
 
 /** 状态 → StatusPill 色调闭集（与迁移前同一判据）。 */

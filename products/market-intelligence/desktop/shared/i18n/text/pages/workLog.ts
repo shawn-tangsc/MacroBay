@@ -88,12 +88,8 @@ export const workLogText = {
       action: {
         rat: '行情研判', ox: '日程播报', tiger: '情绪研判', rabbit: '日报编制',
         dragon: '宏观研判', snake: '发稿', horse: '复盘', goat: '资金研判',
-        monkey: '新闻分析', rooster: '开盘播报', dog: '持仓研判', pig: '交易研判',
-        'channel-bot': '频道应答'
+        monkey: '新闻分析', rooster: '开盘播报', dog: '持仓研判', pig: '交易研判'
       },
-      /* 祖师爷 · 频道应答（2026-12-18）：每次频道入站应答一条工作记录。 */
-      channelReply: '频道应答',
-      channelReplyReason: '失败原因',
       // 第二行只放对象（用户 2026-12-12）：动作已经在第一行写着，句式里再写一遍「研判/复盘/播报」
       // 就是同一句话说两遍。整行读作：动作（头行）/ 对象（这里）/ 结果（摘要行）。
       subject: '「{object}」',
@@ -224,10 +220,7 @@ export const workLogText = {
       accountSent: '已发出',
       accountConflict: '记录说失败（以账为准）',
       close: '关闭',
-      chiefSelfTest: '测试群能力', chiefDispatch: '小道童 · 派活 · {target}', chiefOpenGroup: '小道童 · 开群', chiefAddMembers: '小道童 · 拉人进群', chiefFallbackFinish: '小道童 · 收尾',
-      chiefSelfTestRoom: '群', chiefTarget: '交给', chiefReason: '原因',
       groupEmpty: '暂无记录',
-      chiefSelfTestSeconds: '用时',
       loadEarlier: '加载更早的记录',
       activityTitle: '正在干活',
       activityEmpty: '现在没有角色在干活',
@@ -444,11 +437,8 @@ export const workLogText = {
       action: {
         rat: 'Market read', ox: 'Calendar briefing', tiger: 'Sentiment read', rabbit: 'Briefing compiled',
         dragon: 'Macro read', snake: 'Filing', horse: 'Review', goat: 'Liquidity read',
-        monkey: 'News analysis', rooster: 'Open briefing', dog: 'Position read', pig: 'Trade read',
-        'channel-bot': 'Channel reply'
+        monkey: 'News analysis', rooster: 'Open briefing', dog: 'Position read', pig: 'Trade read'
       },
-      channelReply: 'Channel reply',
-      channelReplyReason: 'Failure reason',
       // Second line carries the object only (user 2026-12-12): the action is already on the first line.
       subject: '“{object}”',
       direction: { bullish: 'Bullish', bearish: 'Bearish', range: 'Range', undecided: 'Not judged', neutral: 'Neutral', mixed: 'Split' },
@@ -570,10 +560,7 @@ export const workLogText = {
       accountSent: 'Sent',
       accountConflict: 'Record says failed (account wins)',
       close: 'Close',
-      chiefSelfTest: 'Test group capability', chiefDispatch: 'Xiao Daotong · Dispatch · {target}', chiefOpenGroup: 'Xiao Daotong · Open group', chiefAddMembers: 'Xiao Daotong · Add members', chiefFallbackFinish: 'Xiao Daotong · Wrap up',
-      chiefSelfTestRoom: 'Group', chiefTarget: 'Target', chiefReason: 'Reason',
       groupEmpty: 'No records yet',
-      chiefSelfTestSeconds: 'Duration',
       loadEarlier: 'Load earlier records',
       activityTitle: 'Working now',
       activityEmpty: 'No role is working right now',

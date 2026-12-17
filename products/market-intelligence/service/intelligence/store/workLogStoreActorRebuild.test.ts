@@ -70,7 +70,7 @@ describe('agent_hall_work_log：老库缺 chief 时重建表', () => {
       status: 'succeeded',
       occurredAt: at,
       recordedAt: at,
-      titleKey: 'pages.intelligence.portal.dashboard.workLog.hall.chiefSelfTest',
+      titleKey: 'workLog.hall.chiefSelfTest',
       titleParams: { object: '测试 · 二人接龙 · 12:00' },
       payload: { ok: true }
     })
@@ -99,7 +99,7 @@ describe('agent_hall_work_log：老库缺 chief 时重建表', () => {
       status: 'succeeded',
       occurredAt: at,
       recordedAt: at,
-      titleKey: 'pages.intelligence.portal.dashboard.workLog.hall.chiefSelfTest',
+      titleKey: 'workLog.hall.chiefSelfTest',
       titleParams: {},
       payload: {}
     })

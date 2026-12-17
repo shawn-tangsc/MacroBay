@@ -255,15 +255,15 @@ describe('壳层殿渲染', () => {
       { agentId: 'channel-bot', seat: 'external', title: { 'zh-CN': '祖师爷', 'en-US': 'Founder' } }
     ])
     const resolveWithChannel = (key: string): string => {
-      if (key === 'pages.intelligence.portal.dashboard.workLog.hall.channelReply') return '频道应答'
-      if (key === 'pages.intelligence.portal.dashboard.workLog.hall.action.channel-bot') return '频道应答'
+      if (key === 'workLog.hall.channelReply') return '频道应答'
+      if (key === 'workLog.hall.action.channel-bot') return '频道应答'
       return resolveText(key)
     }
     const props = {
       ...hallProps([
         itemOf('w:channel', 'channel-bot', 'succeeded', {
           seq: 1,
-          titleKey: 'pages.intelligence.portal.dashboard.workLog.hall.channelReply'
+          titleKey: 'workLog.hall.channelReply'
         })
       ]),
       roster: displayRoster,

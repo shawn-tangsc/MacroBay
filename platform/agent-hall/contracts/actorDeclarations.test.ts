@@ -42,7 +42,16 @@ describe('actor 声明注册表', () => {
   it('注册后能按 actorKey 取回，也能列全（读侧投影用）', () => {
     registerActorDeclarations([declaration('a'), declaration('b')])
     expect(actorDeclarationOf('a')?.actorKey).toBe('a')
-    expect(allActorDeclarations().map((entry) => entry.actorKey)).toEqual(['a', 'b'])
+    expect(allActorDeclarations().map((entry) => entry.actorKey)).toEqual(['a', 'b', 'chief', 'channel-bot'])
+  })
+
+  it('固定角色声明由平台自动登记（无需产品装配期注册），重复注册仍炸', () => {
+    expect(actorDeclarationOf('chief')?.titleKeys).toContain('workLog.hall.chiefDispatch')
+    expect(actorDeclarationOf('channel-bot')?.titleKeys).toContain('workLog.hall.channelReply')
+    expect(actorDeclarationOf('channel-bot')?.payload.fields.map((field) => field.name))
+      .toEqual(['detail', 'reason'])
+    expect(allActorDeclarations().map((entry) => entry.actorKey)).toEqual(['chief', 'channel-bot'])
+    expect(() => registerActorDeclarations([declaration('chief')])).toThrow(/duplicate actor declaration/u)
   })
 
   it('没声明的 actor 不拒写：给缺省声明，读侧走缺省渲染（不猜字段）', () => {

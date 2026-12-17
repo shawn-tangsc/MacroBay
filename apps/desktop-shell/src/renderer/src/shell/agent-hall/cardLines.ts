@@ -1,5 +1,6 @@
 import { isReportableWorkLogOf } from '@platform/agent-hall/read/workLogListFilter'
 import type { WorkLogListItem } from '@platform/agent-hall/read/workLogShapes'
+import { WORK_LOG_FIXED_ROLE_KEYS } from '@platform/i18n/workLogFixedRoleCopy'
 
 /**
  * 殿卡片的一条数据行（Chief 2026-12-11）：`{period} · {releasedOn} · {summary}`。
@@ -187,8 +188,10 @@ export function cardActionOf(input: Readonly<{
   titleParams?: Readonly<Record<string, unknown>>
   resolve: (key: string, vars?: Record<string, string>) => string
 }>): string {
-  // 兜底动作词键按真实 actorKey 拼接：具体怎么映射到产品文案键由产品 resolveText 适配（壳不认识键形状）。
-  const fallbackKey = `${CARD_ACTION_KEY_PREFIX}.${input.actorKey}`
+  // 固定角色用平台文案键；主代理人按真实 actorKey 拼接数据键（壳不认识键形状，交给解析口适配）。
+  const fallbackKey = input.actorKey === 'channel-bot'
+    ? WORK_LOG_FIXED_ROLE_KEYS.channelAction
+    : `${CARD_ACTION_KEY_PREFIX}.${input.actorKey}`
   const fallbackText = input.resolve(fallbackKey)
   const fallback = fallbackText === fallbackKey ? '' : fallbackText.trim()
   const titleKey = input.titleKey?.trim() ?? ''
@@ -245,7 +248,7 @@ export function cardHeadAndSubjectOf(input: Readonly<{
    * 它没有「干支 · 场所」这种身份，所以标题就是名字，后面跟动作。
    */
   if (input.actorKey === 'chief') {
-    const action = input.resolve('pages.intelligence.portal.dashboard.workLog.hall.chiefSelfTest')
+    const action = input.resolve(WORK_LOG_FIXED_ROLE_KEYS.chiefSelfTest)
     // 第二行放群名：固定角色那一行没有对象也不该凭空消失（用户 2026-12-13）。
     const room = typeof input.titleParams?.object === 'string' ? input.titleParams.object.trim() : ''
     const who = input.roleTitle.trim() !== '' ? input.roleTitle.trim() : action

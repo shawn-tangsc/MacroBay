@@ -24,7 +24,7 @@ import { actorRingStyleOf } from './actorColors'
 import { lastProgressOf } from './monitor'
 import { cardHeadAndSubjectOf } from './cardLines'
 import { actorColorNameOf, actorTitleOf, type HallDeclarations, type HallRoster } from './roster'
-import { fillHallParams, resolveHallKey, type HallCopy } from './text'
+import { fillHallParams, platformHallResolveText, resolveHallKey, type HallCopy } from './text'
 import './taskDetailDrawer.css'
 
 
@@ -40,7 +40,8 @@ export function TaskDetailDrawer(props: Readonly<{
   timeOf?: (iso: string) => string
   leadOf?: (actorKey: string) => string | undefined
 }>): React.ReactElement | null {
-  const { detail, copy, roster, language, resolveText, onClose } = props
+  const { detail, copy, roster, language, resolveText: baseResolveText, onClose } = props
+  const resolveText = platformHallResolveText(language, baseResolveText)
   const timeZone = useShellTimeZone()
   const timeOf = props.timeOf ?? ((iso: string) => formatShellClock(iso, { timeZone }) ?? '')
   const item = detail === null ? undefined : latestWorkLogItemOf(detail.items)

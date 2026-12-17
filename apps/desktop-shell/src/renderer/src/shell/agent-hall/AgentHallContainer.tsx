@@ -19,7 +19,7 @@ import { useAgentHallFeed } from './useAgentHallFeed'
 import { useElementInViewport } from './useElementInViewport'
 import type { AgentHallFeedPorts } from './agentHallFeed'
 import { hallDisplayRosterOf, hallLeadActors, policyOf } from './roster'
-import { hallCopyOf } from './text'
+import { hallCopyOf, platformHallResolveText } from './text'
 import { AgentHall, type HallActorCell } from './AgentHall'
 import { TaskDetailDrawer } from './TaskDetailDrawer'
 import { registerGenericDetailDefaults, setDetailDefaultsContext } from './detailDefaults'
@@ -148,6 +148,10 @@ function HallBody(input: Readonly<{
   const { props, client, projection, statuses } = input
   const language = useResolvedLanguage()
   const copy = hallCopyOf(language)
+  const resolveText = useMemo(
+    () => platformHallResolveText(language, props.resolveText),
+    [language, props.resolveText]
+  )
   const roster = useMemo(
     () => hallDisplayRosterOf(projection?.roster ?? [], projection?.fixedRoles),
     [projection]
@@ -157,9 +161,9 @@ function HallBody(input: Readonly<{
   const policy = useMemo(() => policyOf(roster), [roster])
 
   useEffect(() => {
-    setDetailDefaultsContext({ roster, declarations, language, copy, resolveText: props.resolveText })
+    setDetailDefaultsContext({ roster, declarations, language, copy, resolveText })
     registerGenericDetailDefaults(roster.map((entry) => entry.agentId))
-  }, [roster, declarations, language, copy, props.resolveText])
+  }, [roster, declarations, language, copy, resolveText])
 
   const actors: readonly HallActorCell[] = useMemo(
     () =>
@@ -251,7 +255,7 @@ function HallBody(input: Readonly<{
         declarations={declarations}
         language={language}
         copy={copy}
-        resolveText={props.resolveText}
+        resolveText={resolveText}
         timeOf={input.timeOf}
         dayOf={input.dayOf}
         usage={null}
@@ -271,7 +275,7 @@ function HallBody(input: Readonly<{
           roster={roster}
           declarations={declarations}
           language={language}
-          resolveText={props.resolveText}
+          resolveText={resolveText}
           onClose={onClose}
           timeOf={input.timeOf}
           leadOf={leadOf}

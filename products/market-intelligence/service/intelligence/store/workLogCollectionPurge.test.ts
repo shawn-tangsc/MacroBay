@@ -29,7 +29,7 @@ function writeCollect(workKey: string, actorId: string): void {
     actorId,
     event: 'start',
     occurredAt: at,
-    titleKey: 'pages.intelligence.portal.dashboard.workLog.hall.chiefSelfTest',
+    titleKey: 'workLog.hall.chiefSelfTest',
     payload: { sourceId: 'coindesk-rss' }
   })
   recordWork({
@@ -37,7 +37,7 @@ function writeCollect(workKey: string, actorId: string): void {
     actorId,
     event: 'finish',
     occurredAt: at,
-    titleKey: 'pages.intelligence.portal.dashboard.workLog.hall.chiefSelfTest',
+    titleKey: 'workLog.hall.chiefSelfTest',
     payload: { sourceId: 'coindesk-rss' }
   })
 }

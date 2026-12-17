@@ -3,11 +3,14 @@
  *
  * 首页是壳页，没有 `HallOutlet` 的产品 `resolveText` 上下文；记录标题/结论药丸这类
  * 产品文案按批走这个端口（主进程、产品装配期注册；产品用自己的文案表实现）。
- * 解不出 → `null`（首页省略那一行或退该行状态词，**绝不印键名**）。
+ * 通用层固定角色（`chief` / `channel-bot`）的文案由平台自己解析，不经过产品端口；
+ * 其余键走产品端口，解不出 → `null`（首页省略那一行或退该行状态词，**绝不印键名**）。
  *
  * 殿的详情/列表在页面里仍用 `HallOutlet` 的 `resolveText`（背后同一张产品文案表）；
  * 两条路径共用同一份产品实现，不各造一份。
  */
+import { resolveWorkLogFixedRoleCopy } from '../../i18n/workLogFixedRoleCopy'
+
 export type AgentHallCopyLanguage = 'zh-CN' | 'en-US'
 
 export type AgentHallCopyParams = Readonly<Record<string, string | number>>
@@ -82,9 +85,14 @@ export function resolveAgentHallCopy(
 ): readonly (string | null)[] {
   if (requests.length === 0) return Object.freeze([])
   const current = port
-  if (current === undefined) return Object.freeze(requests.map(() => null))
   return Object.freeze(
     requests.map((request) => {
+      const platformValue = resolveWorkLogFixedRoleCopy(language, request.key, request.params)
+      if (platformValue !== null) {
+        const trimmedPlatform = platformValue.trim()
+        return trimmedPlatform === '' || trimmedPlatform === request.key ? null : platformValue
+      }
+      if (current === undefined) return null
       const value = current.resolve(language, request.key, request.params)
       if (typeof value !== 'string') return null
       const trimmed = value.trim()

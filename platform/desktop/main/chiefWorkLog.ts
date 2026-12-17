@@ -7,14 +7,15 @@
  * 不记录对话正文/素材内容，只记对象、结果、用时与失败原因码。
  */
 import { recordWork, type WorkRecordInput } from '@platform/agent-hall'
+import { WORK_LOG_FIXED_ROLE_KEYS } from '@platform/i18n/workLogFixedRoleCopy'
 
 export const CHIEF_WORK_LOG_ACTOR = 'chief'
 
 export const CHIEF_WORK_LOG_TITLE_KEYS = Object.freeze({
-  dispatch: 'pages.intelligence.portal.dashboard.workLog.hall.chiefDispatch',
-  openGroup: 'pages.intelligence.portal.dashboard.workLog.hall.chiefOpenGroup',
-  addMembers: 'pages.intelligence.portal.dashboard.workLog.hall.chiefAddMembers',
-  fallbackFinish: 'pages.intelligence.portal.dashboard.workLog.hall.chiefFallbackFinish'
+  dispatch: WORK_LOG_FIXED_ROLE_KEYS.chiefDispatch,
+  openGroup: WORK_LOG_FIXED_ROLE_KEYS.chiefOpenGroup,
+  addMembers: WORK_LOG_FIXED_ROLE_KEYS.chiefAddMembers,
+  fallbackFinish: WORK_LOG_FIXED_ROLE_KEYS.chiefFallbackFinish
 } as const)
 
 export type ChiefWorkLogKind = keyof typeof CHIEF_WORK_LOG_TITLE_KEYS

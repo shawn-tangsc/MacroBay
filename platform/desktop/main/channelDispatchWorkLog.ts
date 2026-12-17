@@ -6,10 +6,11 @@
  * `channel_dispatch_runs` 是值班台账，照旧保留——两者各自一份事实，不互相代替。
  */
 import { recordWork } from '@platform/agent-hall'
+import { WORK_LOG_FIXED_ROLE_KEYS } from '@platform/i18n/workLogFixedRoleCopy'
 
 import type { ChannelDispatchWorkLogPort } from '../../channels/channelDispatchWorkLogPort'
 
-export const CHANNEL_DISPATCH_WORK_LOG_TITLE_KEY = 'pages.intelligence.portal.dashboard.workLog.hall.channelReply'
+export const CHANNEL_DISPATCH_WORK_LOG_TITLE_KEY = WORK_LOG_FIXED_ROLE_KEYS.channelReply
 export const CHANNEL_DISPATCH_WORK_LOG_ACTOR = 'channel-bot'
 
 export function channelDispatchWorkKey(dispatchId: string): string {

@@ -61,7 +61,7 @@ describe('chief 日常动作留痕（真实入口）', () => {
     const chain = logStore.detail(workKey)
     expect(chain.items.map((item) => item.status)).toEqual(['running', 'succeeded'])
     expect(chain.items.every((item) => item.actorKey === 'chief')).toBe(true)
-    expect(chain.items.at(-1)?.titleKey).toBe('pages.intelligence.portal.dashboard.workLog.hall.chiefAddMembers')
+    expect(chain.items.at(-1)?.titleKey).toBe('workLog.hall.chiefAddMembers')
     expect(chain.items.at(-1)?.payload).toMatchObject({ roomName: '发稿·测试群' })
     expect(logStore.list({ reportableOnly: false, includeUnproductive: true }).items.filter((item) => item.actorKey === 'chief')).toHaveLength(1)
   })
@@ -87,7 +87,7 @@ describe('chief 日常动作留痕（真实入口）', () => {
     const chain = logStore.detail('chief:fallback:群')
     expect(chain.items.map((item) => item.status)).toEqual(['running', 'succeeded'])
     expect(chain.items.at(-1)?.actorKey).toBe('chief')
-    expect(chain.items.at(-1)?.titleKey).toBe('pages.intelligence.portal.dashboard.workLog.hall.chiefFallbackFinish')
+    expect(chain.items.at(-1)?.titleKey).toBe('workLog.hall.chiefFallbackFinish')
   })
 
   it('ask_bot 工具调用（派活）：失败也落一条 chief 的 failed 并带原因码', async () => {
@@ -98,7 +98,7 @@ describe('chief 日常动作留痕（真实入口）', () => {
     const chain = logStore.detail('chief:dispatch:ask-1')
     expect(chain.items.map((item) => item.status)).toEqual(['running', 'failed'])
     expect(chain.items.at(-1)?.actorKey).toBe('chief')
-    expect(chain.items.at(-1)?.titleKey).toBe('pages.intelligence.portal.dashboard.workLog.hall.chiefDispatch')
+    expect(chain.items.at(-1)?.titleKey).toBe('workLog.hall.chiefDispatch')
     expect(chain.items.at(-1)?.payload).toMatchObject({ target: '申猴 · 情报黑市', workflow: 'not-a-workflow' })
     expect(chain.items.at(-1)?.payload?.reason).toEqual(expect.any(String))
   })

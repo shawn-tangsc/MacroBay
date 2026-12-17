@@ -14,6 +14,7 @@ import {
   type WorkLogAction
 } from '@platform/agent-hall/contracts/workLog'
 import { appendHallLine, type HallLineTone } from '@platform/agent-hall/runtime/hallStreamLog'
+import { resolveWorkLogFixedRoleCopy } from '@platform/i18n/workLogFixedRoleCopy'
 
 import { allAgentRoles } from '../../../contracts/agentRoles'
 import { resolveProductTextKey } from '../../../desktop/shared/i18n/productTextTable'
@@ -67,7 +68,11 @@ function toneOf(lifecycle: string, relation: 'handoff' | 'accepted' | null): Hal
 export function hallStreamLineTextOf(input: HallStreamLineInput): Readonly<{ tone: HallLineTone; text: string }> {
   const language = currentHallStreamLanguage()
   const actorName = displayNameOf(input.actorKey, language)
-  const title = resolveProductTextKey(language, input.titleKey, stringParamsOf(input.titleParams))
+  const params = stringParamsOf(input.titleParams)
+  const productTitle = resolveProductTextKey(language, input.titleKey, params)
+  const title = productTitle === ''
+    ? resolveWorkLogFixedRoleCopy(language, input.titleKey, params) ?? ''
+    : productTitle
   const titled = title !== '' && title !== input.titleKey && !/\{\w+\}/u.test(title) ? title : ''
   const titleText =
     titled === ''

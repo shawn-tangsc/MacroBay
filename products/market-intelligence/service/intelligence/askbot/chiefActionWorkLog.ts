@@ -1,7 +1,7 @@
 import { recordWork, type WorkRecordInput } from '@platform/agent-hall'
+import { WORK_LOG_FIXED_ROLE_KEYS } from '@platform/i18n/workLogFixedRoleCopy'
 
 import { chiefActorKey } from '../../../contracts/workLog'
-import { workLogActorOf } from '../../../contracts/workLogActors'
 
 /**
  * 产品侧发生、由小道童（`chief`）实际执行的动作（§9.10 必补③）：如请主理人建群。
@@ -9,8 +9,8 @@ import { workLogActorOf } from '../../../contracts/workLogActors'
  */
 export type ChiefProductActionKind = 'openGroup'
 
-const TITLE_SUFFIX: Readonly<Record<ChiefProductActionKind, string>> = Object.freeze({
-  openGroup: '.chiefOpenGroup'
+const TITLE_KEYS: Readonly<Record<ChiefProductActionKind, string>> = Object.freeze({
+  openGroup: WORK_LOG_FIXED_ROLE_KEYS.chiefOpenGroup
 })
 
 export type ChiefProductActionLog = Readonly<{
@@ -43,8 +43,7 @@ export function beginChiefProductWorkLog(input: Readonly<{
   payload?: Readonly<Record<string, unknown>>
   log?: (event: string, fields: Record<string, unknown>) => void
 }>): ChiefProductActionLog {
-  const titleKey = workLogActorOf(chiefActorKey).titleKeys.find((key) => key.endsWith(TITLE_SUFFIX[input.kind]))
-  if (titleKey === undefined) return NOOP
+  const titleKey = TITLE_KEYS[input.kind]
   const startedAt = new Date().toISOString()
   const base = {
     workKey: input.workKey,

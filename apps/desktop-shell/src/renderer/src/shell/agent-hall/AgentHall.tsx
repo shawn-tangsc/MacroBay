@@ -22,7 +22,7 @@ import { compareByOccurrence } from './agentHallFeed'
 import { activityLineOf, latestPerWorkKey } from './cardLines'
 import { actorRingStyleOf } from './actorColors'
 import { actorColorNameOf, actorTitleOf, type HallActor, type HallDeclarations, type HallRoster } from './roster'
-import { fillHallParams, resolveHallKey, type HallCopy } from './text'
+import { fillHallParams, platformHallResolveText, resolveHallKey, type HallCopy } from './text'
 import { AgentHallCard } from './AgentHallCard'
 
 const STALL_MINUTES = 60_000
@@ -63,7 +63,8 @@ export type AgentHallProps = Readonly<{
 const STEP_WORD_KEYS = ['queued', 'preparing', 'analyzing', 'persisting', 'notifying', 'recovering'] as const
 
 export function AgentHall(props: AgentHallProps): ReactElement {
-  const { feed, actors, activity, duty, detail, roster, declarations, language, copy, resolveText, timeOf, dayOf, leadOf } = props
+  const { feed, actors, activity, duty, detail, roster, declarations, language, copy, resolveText: baseResolveText, timeOf, dayOf, leadOf } = props
+  const resolveText = platformHallResolveText(language, baseResolveText)
   /** 归并到主代理人：小弟写的行在所属 lead 那一格；卡片仍拿原始 item（行内真实执行者）。 */
   const ownerOf = (actorKey: string): string => leadOf(actorKey) ?? actorKey
   const [selectedActor, setSelectedActor] = useState<string | null>(null)

@@ -77,7 +77,7 @@ describe('祖师爷 · 频道应答写入工作记录', () => {
     const detail = store.detail(channelDispatchWorkKey('dispatch-a'))
     expect(detail.items.map((item) => item.status)).toEqual(['running', 'succeeded'])
     expect(detail.items.map((item) => item.actorKey)).toEqual(['channel-bot', 'channel-bot'])
-    expect(detail.items[0]?.titleKey).toBe('pages.intelligence.portal.dashboard.workLog.hall.channelReply')
+    expect(detail.items[0]?.titleKey).toBe('workLog.hall.channelReply')
     // 两条记录都发出 appended 叫醒（首页/殿随事件刷新）。
     expect(events.length).toBe(2)
     // 固定角色的行没有对象也要进首页/殿（reportableOnly 不筛掉它）。

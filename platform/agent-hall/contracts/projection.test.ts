@@ -73,7 +73,7 @@ describe('agentHall.projection', () => {
       { agentId: 'deputy-a', capabilityId: 'cap-a', role: 'deputy', ownerAgentId: 'lead-a', title: { 'zh-CN': '小甲', 'en-US': 'Deputy A' }, order: 3 }
     ])
     expect('avatarUrl' in projection.roster[0]!).toBe(false)
-    expect(allActorDeclarations()).toHaveLength(1)
+    expect(allActorDeclarations().map((entry) => entry.actorKey)).toEqual(['lead-a', 'chief', 'channel-bot'])
     expect(projection.declarations[0]).toMatchObject({ actorKey: 'lead-a', enabled: true, payloadSchemaVersion: 1, eventKinds: ['work'] })
     expect(projection.declarations[0]!.payload.fields[0]).toEqual({ name: 'note', visible: true, labelKeys: ['k.label'] })
     expect(projection.duty).toBeNull()
