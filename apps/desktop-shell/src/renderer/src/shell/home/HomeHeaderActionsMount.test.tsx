@@ -83,7 +83,7 @@ describe('HomeHeaderActionsMount', () => {
     state.entries = []
     await renderHome()
     expect(container?.querySelector('.mbh-root')).not.toBeNull()
-    expect(container?.querySelectorAll('button.mbh-btn')).toHaveLength(0)
+    expect(container?.querySelectorAll('.mbh-actions button')).toHaveLength(0)
     expect(container?.querySelector('.mbh-actions')?.textContent).not.toContain('产品动作')
   })
 
@@ -99,7 +99,7 @@ describe('HomeHeaderActionsMount', () => {
     }]
     await renderHome()
     expect(container?.querySelector('.mbh-root')).not.toBeNull()
-    expect(container?.querySelectorAll('button.mbh-btn')).toHaveLength(0)
+    expect(container?.querySelectorAll('.mbh-actions button')).toHaveLength(0)
     expect(warn).toHaveBeenCalledWith('[home] header action failed to load', expect.objectContaining({ id: 'sample.header' }))
   })
 
@@ -131,7 +131,7 @@ describe('HomeHeaderActionsMount', () => {
       load: async () => ({})
     }]
     await renderHome()
-    expect(container?.querySelectorAll('button.mbh-btn')).toHaveLength(0)
+    expect(container?.querySelectorAll('.mbh-actions button')).toHaveLength(0)
     expect(warn).toHaveBeenCalledWith('[home] header action export missing', expect.objectContaining({ id: 'sample.header' }))
   })
 

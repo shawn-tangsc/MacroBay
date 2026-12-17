@@ -216,13 +216,25 @@ export function HomePage({
             <div className={example ? 'mbh-pill is-demo' : 'mbh-pill is-live'}>{example ? copy.pills.demo : copy.pills.live}</div>
             {example ? (
               <>
-                {/* 示例模式按设计稿保留两颗不可点按钮（真实数据动作与示例数据不混在一屏）。 */}
-                <button type="button" className="mbh-btn" disabled>
+                {/* 示例模式：平台 antd Button + aria-disabled（保持可聚焦、可被读屏读出原因），点击无动作。 */}
+                <Button
+                  aria-disabled="true"
+                  aria-label={copy.actions.analyzeExampleUnavailable}
+                  onClick={(event) => event.preventDefault()}
+                  size="small"
+                  type="text"
+                >
                   {copy.actions.analyze}
-                </button>
-                <button type="button" className="mbh-btn" disabled>
+                </Button>
+                <Button
+                  aria-disabled="true"
+                  aria-label={copy.actions.generateExampleUnavailable}
+                  onClick={(event) => event.preventDefault()}
+                  size="small"
+                  type="text"
+                >
                   {copy.actions.generate}
-                </button>
+                </Button>
               </>
             ) : headerActions}
           </div>

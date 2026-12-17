@@ -143,7 +143,7 @@
 .mbh-earlier {
   margin-top: 8px;
 }
-.mbh-btn {
+.mbh-root .mbh-actions .ant-btn {
   font-size: var(--mbh-fs-11);
   padding: 6px 11px;
   border-radius: 9px;
@@ -151,10 +151,10 @@
   background: linear-gradient(180deg, rgba(61, 255, 240, 0.15), rgba(61, 255, 240, 0.04));
   color: var(--text);
   font-family: inherit;
-  /* 静态版语义不可用，但视觉与设计稿一致（不加置灰、不加删除线）。 */
-  cursor: default;
 }
-.mbh-btn:disabled {
+.mbh-root .mbh-actions .ant-btn:disabled,
+.mbh-root .mbh-actions .ant-btn[aria-disabled="true"] {
+  /* 示例与真实动作共用同一套岛内按钮外观；不可用时视觉不置灰（opacity:1 已认可）。 */
   opacity: 1;
 }
 

@@ -33,9 +33,11 @@ export type PlatformText = {
    */
   home: {
     actions: {
-      /** 页头两个动作按钮；静态版语义不可用（disabled），视觉照设计稿。 */
+      /** 页头两个动作按钮；示例模式不可点但可聚焦，给出原因。 */
       analyze: string
       generate: string
+      analyzeExampleUnavailable: string
+      generateExampleUnavailable: string
     }
     pills: {
       live: string
@@ -1756,7 +1758,9 @@ export const platformText: Record<AppLanguage, PlatformText> = {
     home: {
       actions: {
         analyze: '立即分析',
-        generate: '生成帖子'
+        generate: '生成帖子',
+        analyzeExampleUnavailable: '立即分析 · 示例模式不能运行分析',
+        generateExampleUnavailable: '生成帖子 · 示例模式不能生成帖子'
       },
       pills: {
         live: 'ACTIVE · 一直在动',
@@ -3277,7 +3281,9 @@ export const platformText: Record<AppLanguage, PlatformText> = {
     home: {
       actions: {
         analyze: 'Analyze now',
-        generate: 'Generate post'
+        generate: 'Generate post',
+        analyzeExampleUnavailable: 'Analyze now · Demo mode cannot run analysis',
+        generateExampleUnavailable: 'Generate post · Demo mode cannot generate posts'
       },
       pills: {
         live: 'ACTIVE · always moving',

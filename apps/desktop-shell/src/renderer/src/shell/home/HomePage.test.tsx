@@ -100,20 +100,26 @@ describe('HomePage', () => {
     await act(async () => {
       root?.render(createElement(HomePage, { language: 'zh-CN', screen: SNAPSHOT, example: true }))
     })
-    const buttons = [...(container?.querySelectorAll<HTMLButtonElement>('button.mbh-btn') ?? [])]
+    const buttons = [...(container?.querySelectorAll<HTMLButtonElement>('.mbh-actions button.ant-btn') ?? [])]
     expect(buttons).toHaveLength(2)
     for (const button of buttons) {
-      expect(button.disabled).toBe(true)
+      expect(button.disabled).toBe(false)
+      expect(button.getAttribute('aria-disabled')).toBe('true')
+      expect(button.tabIndex).toBe(0)
     }
     expect(buttons.map((button) => button.textContent)).toEqual([
       platformText['zh-CN'].home.actions.analyze,
       platformText['zh-CN'].home.actions.generate
     ])
+    expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual([
+      platformText['zh-CN'].home.actions.analyzeExampleUnavailable,
+      platformText['zh-CN'].home.actions.generateExampleUnavailable
+    ])
   })
 
   it('真实模式没有产品声明时不画页头按钮（不画永久灰按钮）', async () => {
     await render('zh-CN')
-    expect(container?.querySelectorAll('button.mbh-btn')).toHaveLength(0)
+    expect(container?.querySelectorAll('.mbh-actions button')).toHaveLength(0)
   })
 
   it('真实模式把页头槽位原样交给产品组件（壳不给业务 props，也不包额外按钮）', async () => {
@@ -124,7 +130,7 @@ describe('HomePage', () => {
         headerActions: createElement('button', { type: 'button', className: 'mbh-stub-action' }, '产品动作')
       }))
     })
-    expect(container?.querySelectorAll('button.mbh-btn')).toHaveLength(0)
+    expect(container?.querySelectorAll('.mbh-actions .ant-btn')).toHaveLength(0)
     expect(container?.querySelector('.mbh-stub-action')?.textContent).toBe('产品动作')
   })
 
