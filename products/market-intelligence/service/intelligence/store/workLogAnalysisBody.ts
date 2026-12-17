@@ -2,7 +2,7 @@ import { analysisBodyOf, type AnalysisBody, type AnalysisBodyReader } from '../a
 
 /**
  * 殿行展开的「这次分析写了什么」（Chief 2026-12-12）：把 `analysisBodyOf` 接到
- * `mi_work_log.detail_ref.runId` 上。
+ * `agent_hall_work_log.detail_ref.runId` 上。
  *
  * 抽成独立模块的理由与 `workLogInterpretationBody` 相同：殿的读口不认识分析仓储，
  * 装配根把分析库的读口传进来，reader 只拿一个「指针 → 正文」的函数。

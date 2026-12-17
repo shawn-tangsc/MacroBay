@@ -21,7 +21,7 @@ const T0 = '2026-12-11T01:00:00.000Z'
 const OX = 'pages.intelligence.portal.dashboard.workLog.title.ox'
 
 function workLogRows(database: DatabaseSync): Array<Record<string, unknown>> {
-  return database.prepare('select * from mi_work_log order by revision').all() as Array<Record<string, unknown>>
+  return database.prepare('select * from agent_hall_work_log order by revision').all() as Array<Record<string, unknown>>
 }
 
 /** 标题模板 → 读者看到的那句话（渲染侧同一件事：模板 + 参数，测试里只做替换，不另拼句子）。 */

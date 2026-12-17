@@ -238,7 +238,7 @@ describe('appendWorkLog：唯一写者的拒绝门', () => {
     const store = createWorkLogStore(database())
     // 故意越界：证的是写者运行期的拒绝门，类型层本来就写不出这个键。
     expect(() => store.appendWorkLog(aiAction({ actorKey: 'zodiac-cat' as unknown as ZodiacActorKey })))
-      .toThrow(/work-log-actor-unknown/)
+      .toThrow(/work-log-actor-not-in-roster/)
     expect(() => store.appendWorkLog(aiAction({ revision: 0 }))).toThrow(/work-log-revision-invalid/)
     expect(() => store.appendWorkLog(aiAction({ occurredAt: '2026-12-09 05:00:00' })))
       .toThrow(/work-log-occurred-at-not-utc/)
@@ -256,10 +256,10 @@ describe('mi_work_log：表形状', () => {
     const indexes = (db.prepare("select name from sqlite_schema where type = 'index' and tbl_name = ?").all(workLogPolicy.table) as Record<string, unknown>[])
       .map((row) => String(row.name))
     expect(indexes).toEqual(expect.arrayContaining([
-      'ux_mi_work_log_work_revision',
-      'ix_mi_work_log_occurred',
-      'ix_mi_work_log_actor',
-      'ix_mi_work_log_kind'
+      'ux_agent_hall_work_log_work_revision',
+      'ix_agent_hall_work_log_occurred',
+      'ix_agent_hall_work_log_actor',
+      'ix_agent_hall_work_log_kind'
     ]))
     const ddl = String((db.prepare("select sql from sqlite_schema where type = 'table' and name = ?").get(workLogPolicy.table) as Record<string, unknown>).sql)
     expect(ddl).toMatch(/seq\s+INTEGER PRIMARY KEY AUTOINCREMENT/)
@@ -416,7 +416,7 @@ describe('workLog.list：游标、折叠与非法请求', () => {
     migrateAnalysisSchema(db, 7)
     const store = createWorkLogStore(db)
     for (let index = 1; index <= 3; index += 1) store.appendWorkLog(aiAction({ workKey: `run:${index}` }))
-    db.prepare('delete from mi_work_log where seq = 1').run()
+    db.prepare(`delete from ${workLogPolicy.table} where seq = 1`).run()
     // oldest 现在是 2：afterSeq=0 早于 oldest-1=1，中间那行被删过。
     expect(store.list({ afterSeq: 0 }).cursorExpired).toBe(true)
     expect(store.list({ afterSeq: 1 }).cursorExpired).toBe(false)
@@ -533,8 +533,7 @@ describe('workLog.detail：整条 revision 链与正文过期', () => {
     expect(result.bodyRetentionDays).toBe(14)
   })
 })
-
-describe('第五档 abandoned：旧四档库必须重建且一条不少', () => {
+describe('旧库迁移：mi_work_log → mi_work_log（行数与 seq 一条不少）', () => {
   const OLD_DDL = `CREATE TABLE mi_work_log (
     seq INTEGER PRIMARY KEY AUTOINCREMENT,
     id TEXT NOT NULL UNIQUE, work_key TEXT NOT NULL,
@@ -557,22 +556,30 @@ describe('第五档 abandoned：旧四档库必须重建且一条不少', () => 
     for (const [index, status] of ['running', 'succeeded'].entries()) {
       db.prepare(`insert into mi_work_log (id,work_key,revision,schema_version,payload_schema_version,occurred_at,recorded_at,event_kind,status,actor_key,title_key)
         values (?,?,?,?,?,?,?,?,?,?,?)`).run(`run:${index}:1`, `run:${index}`, 1, 1, 1, '2026-12-09T05:00:00.000Z', '2026-12-09T05:00:00.000Z', 'ai-action', status, 'zodiac-rat', 'k')
+      // 旧库的 CHECK 不认小弟：迁移前它只能写主人名下，这里也照旧。
     }
     return db
   }
 
-  it('旧库打开即重建：行数一致、seq 保留、新档收 abandoned、旧档拒收', () => {
+  it('打开即迁移：新表行数与旧表相等、seq 保留、旧表消失、新库能收 six-action 的行', () => {
     const db = oldDatabase()
     const before = db.prepare('select seq, id from mi_work_log order by seq').all()
     const store = createWorkLogStore(db)
 
-    const ddl = String((db.prepare("select sql from sqlite_master where type='table' and name='mi_work_log'").get() as Record<string, unknown>).sql)
+    // 旧表没了，新表在。
+    expect(db.prepare("select 1 as p from sqlite_master where name='mi_work_log'").get()).toBeUndefined()
+    const migrated = db.prepare(`select seq, id from ${workLogPolicy.table} order by seq`).all()
+    expect(migrated).toEqual(before)
+
+    const ddl = String(
+      (db.prepare('select sql from sqlite_master where type=\'table\' and name=?').get(workLogPolicy.table) as Record<string, unknown>).sql
+    )
     expect(ddl).toContain("'abandoned'")
-    expect(db.prepare('select seq, id from mi_work_log order by seq').all()).toEqual(before)
+    expect(ddl).toContain("'work'")
 
     store.appendWorkLog(aiAction({ workKey: 'run:new', status: 'abandoned' }))
     expect(rows(db)).toHaveLength(3)
-    // 重建后 seq 续着走，不从 1 重来。
+    // 迁移后 seq 续着走，不从 1 重来。
     expect(Number(rows(db)[2]!.seq)).toBe(3)
   })
 })

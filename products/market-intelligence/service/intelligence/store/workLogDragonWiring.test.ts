@@ -47,7 +47,7 @@ function insertSummary(database: DatabaseSync, runId: string, conclusion: Record
 }
 
 const rows = (database: DatabaseSync): readonly Record<string, unknown>[] =>
-  database.prepare('select * from mi_work_log order by seq asc').all() as Record<string, unknown>[]
+  database.prepare('select * from agent_hall_work_log order by seq asc').all() as Record<string, unknown>[]
 
 const points = (database: DatabaseSync) => createWorkLogWritePoints({ database, workLog: createWorkLogStore(database) })
 

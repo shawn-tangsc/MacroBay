@@ -113,7 +113,7 @@ export type WorkLogDetail = Readonly<{
   /**
    * 殿那一行的正文（用户 2026-12-11）：**日志里只存指针，正文从明细表读回来**。
    * 现在只有「解读出稿」这一类指针（`detail_ref.table` + 事件键 + dataKey）——那一行要能展开看到
-   * 57/70 字那段解读，但不许把整段塞进 `mi_work_log`（复制就是第二份真相）。
+   * 57/70 字那段解读，但不许把整段塞进 `agent_hall_work_log`（复制就是第二份真相）。
    * 读不到就不给这个字段（不是空串）：殿据此不画正文，而不是画一段空白。
    */
   body?: Readonly<{ text: string }>

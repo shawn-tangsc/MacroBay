@@ -1,23 +1,30 @@
 import type { DatabaseSync } from 'node:sqlite'
 
 import type { WorkLogAppendedPayload } from '../../../contracts/intelligenceWorkLogEvent'
+import { createWorkLogActorPolicy, type WorkLogActorPolicy } from '@platform/agent-hall/contracts/actorRoster'
 import {
-  workLogAiActionStatuses,
-  workLogWritableActorKeys,
-  zodiacActorKeys,
-  workLogEventKinds,
-  workLogWebBackfillStatuses,
+  allActorDeclarations,
+  registerActorDeclarations,
+  renderableDeclarationOf
+} from '@platform/agent-hall/contracts/actorDeclarations'
+import {
+  ensureWorkLogSchema,
+  insertWorkLogRow,
+  workLogRowId as platformRowId
+} from '@platform/agent-hall/store/workLogStore'
+
+import {
   workLogPolicy,
-  workLogRuleTriggerStatuses,
   workLogStatusesOf,
-  
+  zodiacActorKeys,
   type WorkLogActorStatus,
   type WorkLogAppendedEntry,
   type WorkLogEntryInput,
   type WorkLogEventKind,
   type ZodiacActorKey
 } from '../../../contracts/workLog'
-import { workLogActorOf } from '../../../contracts/workLogActors'
+import { chiefWorkLogActor, workLogActors } from '../../../contracts/workLogActors'
+import { marketIntelligenceAgentRoster } from '../agent-hall/agentRoster'
 import { newsAnalysisDetailOf } from './newsAnalysisDetail'
 import { createWorkLogReader } from './workLogReader'
 import { WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE } from './workLogFacts'
@@ -35,73 +42,25 @@ import type { WorkLogDetail, WorkLogListItem, WorkLogPage } from './workLogReade
  * 列与 CHECK 逐字来自设计 §2；三个闭集从 `contracts/workLog.ts` 取，代码与库认同一份。
  */
 
-/** 闭集拼进 SQL：值来自契约那份唯一清单，不在这里手抄。 */
-function sqlList(values: readonly string[]): string {
-  return values.map((value) => `'${value}'`).join(',')
-}
-
-const EVENT_KINDS_SQL = sqlList(workLogEventKinds)
-const WEB_BACKFILL_STATUSES_SQL = sqlList(workLogWebBackfillStatuses)
-const RULE_TRIGGER_STATUSES_SQL = sqlList(workLogRuleTriggerStatuses)
-const AI_ACTION_STATUSES_SQL = sqlList(workLogAiActionStatuses)
-const ACTOR_KEYS_SQL = sqlList(workLogWritableActorKeys)
-
 /**
- * 建表与四个索引（幂等）。
- *
- * 调用有两处：迁移（`migrateAnalysisSchema`，与其它表同一个事务）和写者自己（构造时建，
- * 单独拿一份库的用例与装配都靠它）。两处都 `if not exists`，重复启动不重建、不加列。
+ * 建表与旧库迁移**都走通用层**：表名、CHECK（来自名册）、旧表复制与对账只有一份实现。
+ * 这里只把名册策略交过去。
  */
 export function createWorkLogSchema(database: DatabaseSync): void {
-  /**
-   * 旧表重建（SQLite 改 CHECK 只能重建）。判据只看 `sqlite_master.sql`，两条都要**同时**在：
-   * 1. S1 建过四档（没有 `abandoned`）；
-   * 2. **没有 `web-backfill`**（2026-12-11 真机：分析库那张表有 `abandoned`、却没有 web-backfill，
-   *    于是 W7 的每一笔都撞 `CHECK constraint failed`——殿里取证行永远是 0，日志只有
-   *    `MI_WORK_LOG_APPEND_FAILED`）。漏了这条判据 = 老库永远写不进新事件类。
-   */
-  const existing = database.prepare("select sql from sqlite_master where type='table' and name=?").get(workLogPolicy.table) as Record<string, unknown> | undefined
-  const sql = String(existing?.sql ?? '')
-  /**
-   * 重建判据（2026-12-13 补第三条）：老库的 CHECK 是**写在表里的**，改契约里的可写角色不会改到它——
-   * `chief`（小道童的自测上报）进不来时，报的是 `CHECK constraint failed: actor_key IN (…)`。
-   * 所以判据按「表里那份 SQL 是否含当前每个可写角色」逐条比，缺一个就重建。
-   */
-  const missingActorKey = workLogWritableActorKeys.some((key) => !sql.includes(`'${key}'`))
-  if (existing !== undefined && (!sql.includes("'abandoned'") || !sql.includes("'web-backfill'") || missingActorKey)) rebuildWorkLogTable(database)
-  database.exec(`
-    CREATE TABLE IF NOT EXISTS ${workLogPolicy.table} (
-      seq                    INTEGER PRIMARY KEY AUTOINCREMENT,
-      id                     TEXT    NOT NULL UNIQUE,
-      work_key               TEXT    NOT NULL,
-      revision               INTEGER NOT NULL CHECK (revision >= 1),
-      schema_version         INTEGER NOT NULL,
-      payload_schema_version INTEGER NOT NULL,
-      occurred_at            TEXT    NOT NULL,
-      recorded_at            TEXT    NOT NULL,
-      event_kind             TEXT    NOT NULL CHECK (event_kind IN (${EVENT_KINDS_SQL})),
-      status                 TEXT    NOT NULL CHECK (
-                               (event_kind = 'rule-trigger' AND status IN (${RULE_TRIGGER_STATUSES_SQL}))
-                            OR (event_kind = 'ai-action'    AND status IN (${AI_ACTION_STATUSES_SQL}))
-                            OR (event_kind = 'web-backfill' AND status IN (${WEB_BACKFILL_STATUSES_SQL}))),
-      actor_key              TEXT    NOT NULL CHECK (actor_key IN (${ACTOR_KEYS_SQL})),
-      module_id              TEXT,
-      trigger_rule_id        TEXT,
-      title_key              TEXT    NOT NULL,
-      title_params_json      TEXT    NOT NULL DEFAULT '{}',
-      detail_ref_json        TEXT    NOT NULL DEFAULT '{}',
-      payload_json           TEXT    NOT NULL DEFAULT '{}'
-    )
-  `)
-  // 一次工作链的身份：(work_key, revision) 唯一，重复写同一个 revision 是装配错误，抛出来而不是覆盖。
-  database.exec(`CREATE UNIQUE INDEX IF NOT EXISTS ux_mi_work_log_work_revision ON ${workLogPolicy.table} (work_key, revision)`)
-  // 殿列表的默认顺序：最近发生的在前（ISO UTC 字符串可直接比较，见 `requireUtcInstant`）。
-  database.exec(`CREATE INDEX IF NOT EXISTS ix_mi_work_log_occurred ON ${workLogPolicy.table} (occurred_at DESC, seq DESC)`)
-  // 状态条按只数取最近一条 / 有没有 running。
-  database.exec(`CREATE INDEX IF NOT EXISTS ix_mi_work_log_actor ON ${workLogPolicy.table} (actor_key, seq DESC)`)
-  // 视图预设（event_kind 过滤）与按类别的增量。
-  database.exec(`CREATE INDEX IF NOT EXISTS ix_mi_work_log_kind ON ${workLogPolicy.table} (event_kind, seq DESC)`)
+  ensureWorkLogSchema(database, agentHallActorPolicy())
 }
+
+/**
+ * actor 声明在**产品侧**注册（数据留产品、机制在平台）：模块求值即注册一次，纯内存写、无 I/O。
+ * 未注册的 actor 仍可写（可写性归名册），只是读侧走缺省渲染。
+ */
+if (allActorDeclarations().length === 0) registerActorDeclarations([...workLogActors, chiefWorkLogActor])
+
+/** 产品侧名册策略（名册来自 agent-hall/agentRoster 的投影，不另列名单）。 */
+function agentHallActorPolicy(): WorkLogActorPolicy {
+  return createWorkLogActorPolicy(marketIntelligenceAgentRoster)
+}
+
 
 /**
  * 平台 IPC 的叫醒口只在装配根注册一次（`intelligenceModuleRuntimes`）：存储层不 import 平台 IPC，
@@ -210,6 +169,7 @@ export function createWorkLogStore(database: DatabaseSync, options: WorkLogStore
 
   // 构造即建表：装配与用例都不该先 append 一次才让表存在（旧库重开只再确认一次表）。
   createWorkLogSchema(database)
+  const actorPolicy = agentHallActorPolicy()
 
   /**
    * 叫醒读方。**叫醒失败不许把已经提交的写入变成失败**：事件会丢、会成为多一次空拉取，
@@ -263,7 +223,7 @@ export function createWorkLogStore(database: DatabaseSync, options: WorkLogStore
   }
 
   function appendWorkLog(entry: WorkLogEntryInput): WorkLogAppendedEntry {
-    validateWrite(entry)
+    validateWrite(entry, actorPolicy)
     // 占位不进库（用户 2026-12-11）：summary/titleParams 里出现固定占位或空串时，删掉该字段、
     // 记进 payload.completeness，由渲染层兜底说「没有记录内容」——不拿系统拼句冒充内容。
     const missing: Array<'object' | 'summary' | 'evidence'> = []
@@ -291,27 +251,30 @@ export function createWorkLogStore(database: DatabaseSync, options: WorkLogStore
       payload = Object.freeze({ ...(payload ?? {}), completeness: Object.freeze([...missing]) })
     }
     const normalized: WorkLogEntryInput = { ...entry, ...(titleParams === undefined ? {} : { titleParams }), ...(payload === undefined ? {} : { payload }) }
-    const declaration = workLogActorOf(entry.actorKey)
-    const id = workLogRowId(entry)
+    const declaration = renderableDeclarationOf(entry.actorKey)
+    const id = platformRowId(entry.workKey, entry.revision)
 
     const ownTransaction = !database.isTransaction
     if (ownTransaction) database.exec('begin immediate')
     let seq: number
     try {
-      const result = database.prepare(`
-        insert into ${workLogPolicy.table} (
-          id, work_key, revision, schema_version, payload_schema_version,
-          occurred_at, recorded_at, event_kind, status, actor_key,
-          module_id, trigger_rule_id, title_key, title_params_json, detail_ref_json, payload_json
-        ) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-      `).run(
-        id, entry.workKey, entry.revision, workLogPolicy.schemaVersion,
-        declaration.payloadSchemaVersion,
-        entry.occurredAt, entry.recordedAt, entry.eventKind, entry.status, entry.actorKey,
-        entry.moduleId ?? null, entry.triggerRuleId ?? null, entry.titleKey,
-        jsonOf(normalized.titleParams), jsonOf(normalized.detailRef), jsonOf(normalized.payload)
-      )
-      seq = Number(result.lastInsertRowid)
+      // 插入只有平台一份实现（列集合、JSON 编码、id 规则都在那里）。
+      seq = insertWorkLogRow(database, {
+        workKey: entry.workKey,
+        revision: entry.revision,
+        actorKey: entry.actorKey,
+        occurredAt: entry.occurredAt,
+        recordedAt: entry.recordedAt,
+        eventKind: entry.eventKind,
+        status: entry.status,
+        titleKey: entry.titleKey,
+        payloadSchemaVersion: declaration.payloadSchemaVersion,
+        ...(entry.moduleId === undefined ? {} : { moduleId: entry.moduleId }),
+        ...(entry.triggerRuleId === undefined ? {} : { triggerRuleId: entry.triggerRuleId }),
+        ...(normalized.titleParams === undefined ? {} : { titleParams: normalized.titleParams }),
+        ...(normalized.detailRef === undefined ? {} : { detailRef: normalized.detailRef }),
+        ...(normalized.payload === undefined ? {} : { payload: normalized.payload })
+      })
       if (ownTransaction) database.exec('commit')
     } catch (error) {
       // 自己的事务自己收；外层事务抛出去，由外层回滚。
@@ -372,52 +335,6 @@ export function createWorkLogStore(database: DatabaseSync, options: WorkLogStore
   })
 }
 
-/**
- * 旧四档 → 五档的重建：同事务建新表 → 全量搬行 → 删旧表 → 改名。
- * 行数与 `seq` 一条不少（`AUTOINCREMENT` 续着走）；索引由调用方在改名之后重建。
- */
-function rebuildWorkLogTable(database: DatabaseSync): void {
-  const own = !database.isTransaction
-  if (own) database.exec('begin immediate')
-  try {
-    database.exec(`CREATE TABLE ${workLogPolicy.table}_rebuild (
-      seq                    INTEGER PRIMARY KEY AUTOINCREMENT,
-      id                     TEXT    NOT NULL UNIQUE,
-      work_key               TEXT    NOT NULL,
-      revision               INTEGER NOT NULL CHECK (revision >= 1),
-      schema_version         INTEGER NOT NULL,
-      payload_schema_version INTEGER NOT NULL,
-      occurred_at            TEXT    NOT NULL,
-      recorded_at            TEXT    NOT NULL,
-      event_kind             TEXT    NOT NULL CHECK (event_kind IN (${EVENT_KINDS_SQL})),
-      status                 TEXT    NOT NULL CHECK (
-                               (event_kind = 'rule-trigger' AND status IN (${RULE_TRIGGER_STATUSES_SQL}))
-                            OR (event_kind = 'ai-action'    AND status IN (${AI_ACTION_STATUSES_SQL}))
-                            OR (event_kind = 'web-backfill' AND status IN (${WEB_BACKFILL_STATUSES_SQL}))),
-      actor_key              TEXT    NOT NULL CHECK (actor_key IN (${ACTOR_KEYS_SQL})),
-      module_id              TEXT,
-      trigger_rule_id        TEXT,
-      title_key              TEXT    NOT NULL,
-      title_params_json      TEXT    NOT NULL DEFAULT '{}',
-      detail_ref_json        TEXT    NOT NULL DEFAULT '{}',
-      payload_json           TEXT    NOT NULL DEFAULT '{}'
-    )`)
-    database.exec(`INSERT INTO ${workLogPolicy.table}_rebuild
-      (seq,id,work_key,revision,schema_version,payload_schema_version,occurred_at,recorded_at,
-       event_kind,status,actor_key,module_id,trigger_rule_id,title_key,title_params_json,detail_ref_json,payload_json)
-      SELECT seq,id,work_key,revision,schema_version,payload_schema_version,occurred_at,recorded_at,
-             event_kind,status,actor_key,module_id,trigger_rule_id,title_key,title_params_json,detail_ref_json,payload_json
-        FROM ${workLogPolicy.table}`)
-    database.exec(`DROP TABLE ${workLogPolicy.table}`)
-    database.exec(`ALTER TABLE ${workLogPolicy.table}_rebuild RENAME TO ${workLogPolicy.table}`)
-    if (own) database.exec('commit')
-  } catch (error) {
-    if (own) {
-      try { database.exec('rollback') } catch { /* 保留原始失败 */ }
-    }
-    throw error
-  }
-}
 
 /** 行身份：`${work_key}:${revision}`（设计 §2 的 `id` 定义）。 */
 export function workLogRowId(entry: Readonly<{ workKey: string; revision: number }>): string {
@@ -439,8 +356,11 @@ function appendedEntry(
  * 写点接错人、拿别只的标题键、状态与类别不配对，都应该在写之前就炸出名字，而不是等 SQLite 报
  * `CHECK constraint failed` 让人去猜是哪一列。
  */
-function validateWrite(entry: WorkLogEntryInput): void {
-  const declaration = workLogActorOf(entry.actorKey)
+function validateWrite(entry: WorkLogEntryInput, policy: WorkLogActorPolicy): void {
+  // 可写性归名册（小弟也能写）；不在名册的角色连声明都不用看就拒。
+  if (!policy.isWritable(entry.actorKey)) throw new Error(`work-log-actor-not-in-roster:${entry.actorKey}`)
+  // 未注册声明不拒写：可写性由名册判；这里只校验「有声明时它声明过的东西」。
+  const declaration = renderableDeclarationOf(entry.actorKey)
   // 未启用的两只没有写点：有人给它们写行就是写点接错了。
   if (!declaration.enabled) throw new Error(`work-log-actor-disabled:${entry.actorKey}`)
   if (typeof entry.workKey !== 'string' || entry.workKey.trim() === '') throw new Error('work-log-work-key-missing')

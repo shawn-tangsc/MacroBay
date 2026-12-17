@@ -41,7 +41,7 @@ function setup() {
 }
 
 const hallRows = (analysis: DatabaseSync): ReadonlyArray<Record<string, unknown>> =>
-  analysis.prepare("select work_key, title_params_json, payload_json from mi_work_log where work_key like 'broadcast:%' order by work_key")
+  analysis.prepare("select work_key, title_params_json, payload_json from agent_hall_work_log where work_key like 'broadcast:%' order by work_key")
     .all() as unknown as ReadonlyArray<Record<string, unknown>>
 
 describe('同一批播报：殿里恰好一行', () => {

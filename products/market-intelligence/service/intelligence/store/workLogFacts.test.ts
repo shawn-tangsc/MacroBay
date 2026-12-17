@@ -9,7 +9,7 @@ import {
 /**
  * 殿上那一行的「对象 + 摘要」（Chief 2026-12-11）。
  *
- * 真库查证：`mi_work_log` 的 `title_params_json` 与 `payload_json` 全是 `{}`，列表只能显示
+ * 真库查证：`agent_hall_work_log` 的 `title_params_json` 与 `payload_json` 全是 `{}`，列表只能显示
  * 「AI 动作 / 规则触发」这种裸类型。这一组钉三件事：对象从触发键推得出、推不出时有固定说法、
  * 摘要永远有一句真话（不许空、最多两行）。
  */

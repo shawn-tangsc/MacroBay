@@ -3,7 +3,7 @@ import type { PublishAttemptView, PublishPostView } from './publishBoard'
 /**
  * 发帖记录的**只读快照**（殿抽屉用，2026-12-12）：一单的帖子、这一版的留痕、投递尝试。
  *
- * 为什么单独一个读口：帖子在 `publish-board.sqlite`，殿的行在 `mi_work_log`——两个库。
+ * 为什么单独一个读口：帖子在 `publish-board.sqlite`，殿的行在 `agent_hall_work_log`——两个库。
  * 殿行只存指针（`work_key = askbot:<requestKey>`），正文与留痕从帖子库读回来，**不复制**：
  * 复制就是第二份真相，改一处另一处就旧了。
  *

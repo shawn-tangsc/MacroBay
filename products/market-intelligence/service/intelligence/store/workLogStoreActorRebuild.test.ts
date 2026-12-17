@@ -53,7 +53,7 @@ function seedOldDatabase(): DatabaseSync {
 const tableSqlOf = (db: DatabaseSync): string =>
   String((db.prepare("select sql from sqlite_schema where type = 'table' and name = ?").get(workLogPolicy.table) as Record<string, unknown>).sql)
 
-describe('mi_work_log：老库缺 chief 时重建表', () => {
+describe('agent_hall_work_log：老库缺 chief 时重建表', () => {
   it('只有 12 只生肖的旧表 → 初始化重建，chief 能写进去，12 格数量不变', () => {
     const db = seedOldDatabase()
     expect(tableSqlOf(db)).not.toContain("'chief'")

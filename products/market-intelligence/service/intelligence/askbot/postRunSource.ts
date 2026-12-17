@@ -5,7 +5,7 @@ import type { PublishBoardStore } from '../store/publishBoardStore'
  * 发帖记录读口（2026-12-12）：`requestKey → PostRunSource`。
  *
  * 只读三件：这一单的帖子（含当前版正文与标题）、**这一版**的留痕、这一版的投递尝试。
- * 三个口子都在帖子库，跨库那一半（殿行）由调用方自己拿——这里不碰 `mi_work_log`。
+ * 三个口子都在帖子库，跨库那一半（殿行）由调用方自己拿——这里不碰 `agent_hall_work_log`。
  *
  * 返回 `null` 只表示「帖子库里没有这一单」（不是读失败）：读失败一律抛出去，由 IPC 回
  * `unavailable`，界面据此说「读不到」，不画成「没有」。

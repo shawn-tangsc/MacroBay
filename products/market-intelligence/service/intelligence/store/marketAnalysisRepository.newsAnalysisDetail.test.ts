@@ -63,7 +63,7 @@ function seedRun(database: DatabaseSync, withSummary: boolean): void {
 }
 
 function workKeyOf(database: DatabaseSync): string {
-  const row = database.prepare('select work_key from mi_work_log order by seq desc limit 1').get() as { work_key?: unknown } | undefined
+  const row = database.prepare('select work_key from agent_hall_work_log order by seq desc limit 1').get() as { work_key?: unknown } | undefined
   return String(row?.work_key ?? '')
 }
 

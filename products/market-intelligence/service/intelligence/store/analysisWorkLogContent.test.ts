@@ -5,7 +5,7 @@ import { analysisWorkLogContent } from './analysisWorkLogContent'
 /**
  * 殿上那一行的内容（Chief 2026-12-11）：不许空 `{}`，一条记录一个对象 + 一句真话。
  *
- * 2026-12-11 真机：`mi_work_log` 里戌狗那几行的 `title_params_json` / `payload_json` 都是 `{}`，
+ * 2026-12-11 真机：`agent_hall_work_log` 里戌狗那几行的 `title_params_json` / `payload_json` 都是 `{}`，
  * 殿上只剩一个打卡点。这一组钉三件：对象念得出来、费率不被精度吃掉、没读数时不编。
  */
 describe('殿上戌狗那一行的内容', () => {

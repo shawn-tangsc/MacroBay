@@ -74,7 +74,7 @@ describe('日报/播报的活动窗口：进入 → 写日志那一行 → 移�
     expect(writePoints.briefingSaved({ key: '2026-12-09:day', occurredAt: '2026-12-09T05:00:00.000Z' })).toBe(true)
     expect(steps).toEqual(['enter:persisting', 'finish:briefing:2026-12-09:day'])
     expect(open()).toEqual([])
-    expect((database.prepare('select count(*) as count from mi_work_log').get() as Record<string, unknown>).count).toBe(1)
+    expect((database.prepare('select count(*) as count from agent_hall_work_log').get() as Record<string, unknown>).count).toBe(1)
   })
 
   it('播报：notifying 进入，写完那一行就消失', () => {

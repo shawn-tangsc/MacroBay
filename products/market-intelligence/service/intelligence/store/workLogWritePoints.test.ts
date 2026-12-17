@@ -55,7 +55,7 @@ function insertRun(database: DatabaseSync, input: Readonly<{
 }
 
 function workLogRows(database: DatabaseSync): readonly Record<string, unknown>[] {
-  return database.prepare('select * from mi_work_log order by seq asc').all() as Record<string, unknown>[]
+  return database.prepare('select * from agent_hall_work_log order by seq asc').all() as Record<string, unknown>[]
 }
 
 describe('W1：账本决策与殿上那一行同生共死', () => {
@@ -470,7 +470,7 @@ describe('W8：解读出稿写进工作日志（殿上能看到）', () => {
       object: 'CPI 年率 · 2026-11 期'
     })).toBe(true)
     const row = database.prepare(
-      'select actor_key, event_kind, status, title_key, work_key, detail_ref_json from mi_work_log'
+      'select actor_key, event_kind, status, title_key, work_key, detail_ref_json from agent_hall_work_log'
     ).get() as Record<string, string>
     expect(row).toMatchObject({
       actor_key: 'zodiac-ox', event_kind: 'ai-action', status: 'succeeded',
@@ -494,7 +494,7 @@ describe('W8：解读出稿写进工作日志（殿上能看到）', () => {
     expect(write.interpretationRecorded(entry)).toBe(true)
     expect(write.interpretationRecorded(entry)).toBe(false)
     expect(write.interpretationRecorded({ ...entry, dataKey: 'k2', occurredAt: '2026-12-10T21:10:00.000Z' })).toBe(true)
-    const rows = database.prepare('select revision from mi_work_log order by revision').all() as Array<{ revision: number }>
+    const rows = database.prepare('select revision from agent_hall_work_log order by revision').all() as Array<{ revision: number }>
     expect(rows.map((row) => row.revision)).toEqual([1, 2])
     database.close()
   })

@@ -75,7 +75,7 @@ describe('重生成：同一条 onReady 链（殿行 / 推送 / delivered / 旧�
     expect((second as { generation?: number }).generation).toBe(2)
 
     // ① 殿里多一行：同一 interpretation:<事件键> 两条 revision。
-    const rows = h.hall.prepare(`select revision, occurred_at from mi_work_log
+    const rows = h.hall.prepare(`select revision, occurred_at from agent_hall_work_log
       where work_key = ? order by revision`).all(`interpretation:${eventKey}`) as
       Array<{ revision: number; occurred_at: string }>
     expect(rows.map((row) => row.revision)).toEqual([1, 2])

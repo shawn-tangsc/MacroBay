@@ -27,7 +27,7 @@ describe('W7：丑牛上网取证写进工作日志（殿上能看到）', () =>
       occurredAt: '2026-12-09T12:00:00.000Z', state: 'done', domain: 'www.federalreserve.gov' })).toBe(true)
 
     const rows = database.prepare(`select actor_key, event_kind, status, title_key, work_key, occurred_at
-      from mi_work_log`).all() as Array<Record<string, unknown>>
+      from agent_hall_work_log`).all() as Array<Record<string, unknown>>
     expect(rows).toHaveLength(1)
     expect(rows[0]).toMatchObject({ actor_key: 'zodiac-ox', event_kind: 'web-backfill', status: 'succeeded',
       title_key: 'pages.intelligence.portal.dashboard.workLog.title.ox.webBackfill',
@@ -40,7 +40,7 @@ describe('W7：丑牛上网取证写进工作日志（殿上能看到）', () =>
     const write = createWorkLogWritePoints({ database, workLog: createWorkLogStore(database) })
     write.webBackfillRecorded({ action: 'consensus', objectKey: 'US|US.CPI.NSA.YOY|2026-11',
       occurredAt: '2026-12-09T12:30:00.000Z', state: 'failed', reasonCode: 'not-found' })
-    const row = database.prepare(`select status from mi_work_log`).get() as { status: string }
+    const row = database.prepare(`select status from agent_hall_work_log`).get() as { status: string }
     expect(row.status).toBe('failed')
     database.close()
   })
@@ -53,7 +53,7 @@ describe('W7：丑牛上网取证写进工作日志（殿上能看到）', () =>
     expect(write.webBackfillRecorded(entry)).toBe(true)
     expect(write.webBackfillRecorded(entry), '同一次尝试补记两次只留一行').toBe(false)
     expect(write.webBackfillRecorded({ ...entry, occurredAt: '2026-12-09T13:00:00.000Z' })).toBe(true)
-    const rows = database.prepare(`select revision from mi_work_log order by revision`).all() as Array<{ revision: number }>
+    const rows = database.prepare(`select revision from agent_hall_work_log order by revision`).all() as Array<{ revision: number }>
     expect(rows.map((row) => row.revision)).toEqual([1, 2])
     database.close()
   })
@@ -64,7 +64,7 @@ describe('W7：丑牛上网取证写进工作日志（殿上能看到）', () =>
     write.webBackfillRecorded({ action: 'consensus', objectKey: 'US|US.CPI.NSA.YOY|2026-11',
       occurredAt: '2026-12-11T01:00:00.000Z', state: 'failed', reasonCode: 'not-found',
       groupName: '取证·CPI 年率' })
-    const row = database.prepare(`select payload_json, detail_ref_json from mi_work_log`).get() as
+    const row = database.prepare(`select payload_json, detail_ref_json from agent_hall_work_log`).get() as
       { payload_json: string; detail_ref_json: string }
     // 摘要现在先说「补的是什么 · 哪一期」（2026-12-15：没有这一句，失败行与「没试过」长得一样）；
     // 群那条线仍然关着，摘要里一个字都不许提群。
@@ -81,7 +81,7 @@ describe('W7：丑牛上网取证写进工作日志（殿上能看到）', () =>
       occurredAt: '2026-12-11T01:00:00.000Z', state: 'done', domain: 'bea.gov',
       groupName: '取证·CPI 年率', measure: 'actual', value: '3.7%',
       push: { state: 'submitted', reason: '一级指标、读者没有预期、刚补到 3.7%' } })
-    const row = database.prepare(`select payload_json from mi_work_log`).get() as { payload_json: string }
+    const row = database.prepare(`select payload_json from agent_hall_work_log`).get() as { payload_json: string }
     expect(JSON.parse(row.payload_json)).toEqual({
       // 值本身现在直接上殿（用户 2026-12-15：「我补了什么时间的什么事件的什么值」）：
       // 测度词（闭集）＋原串值，再跟来源域名。

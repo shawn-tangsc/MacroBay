@@ -199,7 +199,7 @@ describe('一次性取证任务：入参干净、写库不归它、证据不入�
 
 /**
  * **殿页面读的是工作日志**（用户 2026-12-10）：薄索引那一行只给「哪一类工作」，
- * 读者真正看到的 feed 是 `mi_work_log`。所以一次取证要在两处都有：索引一行 + 工作日志一行，
+ * 读者真正看到的 feed 是 `agent_hall_work_log`。所以一次取证要在两处都有：索引一行 + 工作日志一行，
  * actor 都是丑牛；`no-means` 两处都不写。
  */
 describe('一次取证：殿页面（工作日志）与薄索引各一行', () => {
@@ -210,7 +210,7 @@ describe('一次取证：殿页面（工作日志）与薄索引各一行', () =
     const index = createZodiacHall(database)
     await runWebMetadataTick(database, { store, askAnalyst: found(), workLog,
       hall: createZodiacHallWriter(database, () => undefined), now: () => new Date('2026-12-09T12:00:00.000Z') })
-    const rows = database.prepare(`select actor_key, event_kind, status from mi_work_log`).all()
+    const rows = database.prepare(`select actor_key, event_kind, status from agent_hall_work_log`).all()
     expect(rows).toEqual([{ actor_key: 'zodiac-ox', event_kind: 'web-backfill', status: 'succeeded' }])
     expect(index.list({ kind: 'web-backfill' })).toHaveLength(1)
     database.close()
@@ -224,7 +224,7 @@ describe('一次取证：殿页面（工作日志）与薄索引各一行', () =
     await runWebMetadataTick(database, { store, workLog, hall: createZodiacHallWriter(database, () => undefined),
       now: () => new Date('2026-12-09T12:00:00.000Z'),
       askAnalyst: vi.fn(async () => ({ kind: 'no-means' as const, reason: 'not-enabled' })) })
-    expect(database.prepare(`select count(*) n from mi_work_log`).get()).toMatchObject({ n: 0 })
+    expect(database.prepare(`select count(*) n from agent_hall_work_log`).get()).toMatchObject({ n: 0 })
     expect(index.list({ kind: 'web-backfill' })).toHaveLength(0)
     database.close()
   })

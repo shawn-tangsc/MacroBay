@@ -80,7 +80,7 @@ describe('workLog.completeness（只读巡检）', () => {
       payload: { summary: `运行状态：${WORK_LOG_OBJECT_UNAVAILABLE}；状态 failed` },
       detailRef: {}
     })
-    const row = database.prepare('select title_params_json, payload_json from mi_work_log where work_key=?').get('run:placeholder-write') as { title_params_json: string; payload_json: string }
+    const row = database.prepare('select title_params_json, payload_json from agent_hall_work_log where work_key=?').get('run:placeholder-write') as { title_params_json: string; payload_json: string }
     const payload = JSON.parse(row.payload_json) as Record<string, unknown>
     const titleParams = JSON.parse(row.title_params_json) as Record<string, unknown>
     expect(payload.summary).toBeUndefined()

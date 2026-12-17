@@ -15,7 +15,11 @@ import { describe, expect, it } from 'vitest'
 const HALL_DIR = import.meta.dirname
 const REPO_ROOT = join(HALL_DIR, '../../..')
 
-/** 唯一允许的历史遗留：现网表名（批 2 重建表时改掉）。 */
+/**
+ * 唯一允许的历史遗留：迁移常量里的旧表名。**只许出现在存储迁移实现里**（别的文件出现它，
+ * 说明有人在读旧表）；新表名是 。
+ */
+const LEGACY_ALLOWED_FILE = 'store/workLogStore.ts'
 const LEGACY_ALLOWED = ['mi_work_log']
 
 /** 产品/能力内部模块：通用层一律不许直接引。 */
@@ -68,7 +72,9 @@ describe('agent-hall 通用层边界', () => {
     const offenders: string[] = []
     for (const file of FILES) {
       let text = file.text
-      for (const allowed of LEGACY_ALLOWED) text = text.split(allowed).join('')
+      if (rel(file.full).endsWith(LEGACY_ALLOWED_FILE)) {
+        for (const allowed of LEGACY_ALLOWED) text = text.split(allowed).join('')
+      }
       for (const word of FORBIDDEN_WORDS) {
         if (text.includes(word)) offenders.push(`${rel(file.full)} :: ${word}`)
       }

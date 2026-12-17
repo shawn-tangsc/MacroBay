@@ -29,9 +29,9 @@ function databases(input: Readonly<{ ready: number; hall: number; withInterpreta
       (event_key, data_key, locale, state, text) values ('evt-f','key-f','zh-CN','failed',null)`).run()
   }
   const hall = new DatabaseSync(':memory:')
-  hall.exec(`create table mi_work_log (work_key text not null, occurred_at text not null)`)
+  hall.exec(`create table agent_hall_work_log (work_key text not null, occurred_at text not null)`)
   for (let index = 0; index < input.hall; index += 1) {
-    hall.prepare(`insert into mi_work_log (work_key, occurred_at) values (?, '2026-12-11T00:00:00.000Z')`)
+    hall.prepare(`insert into agent_hall_work_log (work_key, occurred_at) values (?, '2026-12-11T00:00:00.000Z')`)
       .run(`interpretation:evt-${index}`)
   }
   return { calendar, hall }

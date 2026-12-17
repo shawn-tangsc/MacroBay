@@ -1,7 +1,7 @@
 /**
- * 常驻监看接真库的那一段（用户 2026-12-14）：把 `@platform/jobs` 的 job 接到 `mi_work_log` 与宿主房间上。
+ * 常驻监看接真库的那一段（用户 2026-12-14）：把 `@platform/jobs` 的 job 接到 `agent_hall_work_log` 与宿主房间上。
  *
- * 为什么放在产品侧：`mi_work_log` 是这条线自己的表，平台不认识它；平台只提供 job 运行时与房间客户端。
+ * 为什么放在产品侧：`agent_hall_work_log` 是这条线自己的表，平台不认识它；平台只提供 job 运行时与房间客户端。
  * 这里只做四件搬运，不做判断（判断在 `dshGroupTaskMonitor` 那个纯函数里）：
  * ```
  * listRunning  从库里取「还在跑」的那一版（按 work_key 折叠，只认 running）

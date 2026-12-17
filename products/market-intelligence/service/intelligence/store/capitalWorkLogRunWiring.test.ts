@@ -42,7 +42,7 @@ function seed(facts: readonly Record<string, unknown>[]): DatabaseSync {
 const points = (database: DatabaseSync) => createWorkLogWritePoints({ database, workLog: createWorkLogStore(database) })
 
 const goatRows = (database: DatabaseSync): readonly Record<string, unknown>[] =>
-  database.prepare("select * from mi_work_log where actor_key='zodiac-goat' order by seq asc").all() as Record<string, unknown>[]
+  database.prepare("select * from agent_hall_work_log where actor_key='zodiac-goat' order by seq asc").all() as Record<string, unknown>[]
 
 describe('资金面运行行：写点接上了对象与摘要，不是空 {}', () => {
   it('成功那一行带「稳定币 1 日净流 · -1.2 亿」与两行读数', () => {

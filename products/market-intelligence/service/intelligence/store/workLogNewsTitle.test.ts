@@ -50,7 +50,7 @@ describe('殿上规则触发行：对象与摘要', () => {
       snapshotHash: null, analysisRunId: null, createdAt: T0,
       evidence: queuedEvidence({ label: '某交易所把 5 万枚 BTC 转入新钱包', summary: '偏空 · 强度 4/5：这笔转账被读成抛压' }) as never
     })
-    const row = database.prepare('select trigger_rule_id, title_key, title_params_json, payload_json from mi_work_log order by seq desc limit 1').get() as Record<string, unknown>
+    const row = database.prepare('select trigger_rule_id, title_key, title_params_json, payload_json from agent_hall_work_log order by seq desc limit 1').get() as Record<string, unknown>
     expect(JSON.parse(String(row.title_params_json))).toEqual({ object: '某交易所把 5 万枚 BTC 转入新钱包' })
     expect(String(JSON.parse(String(row.payload_json)).summary)).toContain('偏空 · 强度 4/5')
     // 触发规则仍是内部 id：殿里由读侧过滤，不在这一层改写。
@@ -65,7 +65,7 @@ describe('殿上规则触发行：对象与摘要', () => {
       snapshotHash: null, analysisRunId: null, createdAt: T0,
       evidence: queuedEvidence() as never
     })
-    const row = database.prepare('select title_params_json, payload_json from mi_work_log order by seq desc limit 1').get() as Record<string, unknown>
+    const row = database.prepare('select title_params_json, payload_json from agent_hall_work_log order by seq desc limit 1').get() as Record<string, unknown>
     expect(JSON.parse(String(row.title_params_json))).toEqual({})
     expect(String(JSON.parse(String(row.payload_json)).summary).length).toBeGreaterThan(0)
   })

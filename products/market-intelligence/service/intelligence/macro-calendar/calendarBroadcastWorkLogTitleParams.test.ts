@@ -20,7 +20,7 @@ describe('W5 播报行：对象与摘要落进 title_params/payload', () => {
       titleParams: { trigger: 'calendar-broadcast', object: 'CPI 年率', period: '2026-11 期', releasedOn: '12-10 发布' },
       payload: { summary: '预期 3.7% · 待公布' }
     })).toBe(true)
-    const row = database.prepare('select title_params_json, payload_json from mi_work_log').get() as
+    const row = database.prepare('select title_params_json, payload_json from agent_hall_work_log').get() as
       { title_params_json: string; payload_json: string }
     expect(row.title_params_json).not.toBe('{}')
     expect(JSON.parse(row.title_params_json)).toMatchObject({
@@ -46,7 +46,7 @@ describe('W5 播报行：对象与摘要落进 title_params/payload', () => {
       submit: { state: 'delivered' }, submittedAt: '2026-12-10T13:20:00.000Z', itemKeys: ['event-1'],
       workLogFacts: { periodKey: '2026-11', consensus: '3.7%' }
     })
-    const row = database.prepare('select title_params_json, payload_json from mi_work_log').get() as
+    const row = database.prepare('select title_params_json, payload_json from agent_hall_work_log').get() as
       { title_params_json: string; payload_json: string }
     expect(JSON.parse(row.title_params_json)).toMatchObject({
       trigger: 'calendar-broadcast', object: 'CPI 年率', period: '2026-11 期', releasedOn: '12-10 发布'
@@ -77,7 +77,7 @@ describe('W5 播报行：对象与摘要落进 title_params/payload', () => {
         { periodKey: '2026-12' }
       ] }
     })
-    const row = database.prepare('select title_params_json, payload_json from mi_work_log').get() as
+    const row = database.prepare('select title_params_json, payload_json from agent_hall_work_log').get() as
       { title_params_json: string; payload_json: string }
     const params = JSON.parse(row.title_params_json) as Record<string, string>
     expect(params.period, '不许挑一个期次代表整批').toBeUndefined()
@@ -102,7 +102,7 @@ describe('W5 播报行：对象与摘要落进 title_params/payload', () => {
       workLogFacts: { items: [{ periodKey: '2026-11', consensus: '3.7%' },
         { periodKey: '2026-11', consensus: '3.7%' }] }
     })
-    const row = database.prepare('select title_params_json, payload_json from mi_work_log').get() as
+    const row = database.prepare('select title_params_json, payload_json from agent_hall_work_log').get() as
       { title_params_json: string; payload_json: string }
     const params = JSON.parse(row.title_params_json) as Record<string, string>
     expect(params.period).toBe('2026-11 期')
@@ -128,7 +128,7 @@ describe('W5 播报行：对象与摘要落进 title_params/payload', () => {
       items: items.map((name) => `${name} · 美国`), objectNames: items,
       summary: '…', submit: { state: 'delivered' }, submittedAt: '2026-12-11T11:22:15.780Z'
     })
-    const row = database.prepare('select title_params_json from mi_work_log').get() as { title_params_json: string }
+    const row = database.prepare('select title_params_json from agent_hall_work_log').get() as { title_params_json: string }
     const params = JSON.parse(row.title_params_json) as { object: string }
     expect(params.object).toBe('核心 PPI 年率 等 5 条')
     expect(params.object).not.toContain('美国')
@@ -143,7 +143,7 @@ describe('W5 播报行：对象与摘要落进 title_params/payload', () => {
       items: ['核心 PPI 年率 · 美国', '核心 PPI 月率 · 美国'], objectNames: ['核心 PPI 年率', '核心 PPI 月率'],
       summary: '…', submit: { state: 'delivered' }, submittedAt: '2026-12-11T11:22:15.780Z'
     })
-    const smallRow = small.prepare('select title_params_json from mi_work_log').get() as { title_params_json: string }
+    const smallRow = small.prepare('select title_params_json from agent_hall_work_log').get() as { title_params_json: string }
     expect((JSON.parse(smallRow.title_params_json) as { object: string }).object).toBe('核心 PPI 年率 + 核心 PPI 月率')
     database.close(); calendar.close(); small.close(); smallCalendar.close()
   })

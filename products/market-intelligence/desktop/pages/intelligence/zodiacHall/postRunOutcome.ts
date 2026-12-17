@@ -2,7 +2,7 @@ import type { PostRunSource } from '../../../../contracts/postRunSource'
 
 /**
  * 「这一单成没成」的**唯一投影**（2026-12-12 用户与架构师定）：殿列表那一行与抽屉结论
- * 必须由同一个函数产出，`mi_work_log` 的状态只作附注——它会被超时路径写晚、写反。
+ * 必须由同一个函数产出，`agent_hall_work_log` 的状态只作附注——它会被超时路径写晚、写反。
  *
  * 优先级：`publish_post.state` ＋ `attempts` ＞ 工作记录。没有账可读时返回 `null`，
  * 由调用方退回工作记录（那就不是「以账为准」，而是「还没有账」）。

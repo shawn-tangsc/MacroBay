@@ -89,7 +89,7 @@ describe('只有 UUID：反查标准表 → 生成 → 殿行/推送/delivered',
     expect(h.submit).toHaveBeenCalledTimes(1)
 
     // ③ 殿里一行（写进殿读的那个库）。
-    const rows = h.hall.prepare('select work_key from mi_work_log where work_key = ?')
+    const rows = h.hall.prepare('select work_key from agent_hall_work_log where work_key = ?')
       .all(`interpretation:${realUuid}`) as Array<{ work_key: string }>
     expect(rows.length).toBe(1)
 

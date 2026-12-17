@@ -4,7 +4,7 @@ import type { WorkLogDetail } from '../../../../../service/intelligence/store/wo
 import { accountConflictOf, runConclusionOf } from '../postRunOutcome'
 
 /**
- * 抽屉的**数据模型**（2026-12-12）：把「殿里的这一单」（`mi_work_log`）与「帖子库里的这一单」
+ * 抽屉的**数据模型**（2026-12-12）：把「殿里的这一单」（`agent_hall_work_log`）与「帖子库里的这一单」
  * （`publish-board.sqlite`）合成一屏要画的东西。这里只搬运与取缺，不写句子、不排版。
  *
  * **「未记录」有两种，必须分开**（用户 2026-12-12 定）：

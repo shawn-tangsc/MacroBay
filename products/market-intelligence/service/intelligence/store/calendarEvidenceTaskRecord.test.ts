@@ -16,7 +16,7 @@ const openDatabase = (): DatabaseSync => {
 }
 
 const rowsOf = (database: DatabaseSync): Array<Record<string, unknown>> =>
-  database.prepare(`select work_key, revision, status, payload_json, detail_ref_json from mi_work_log
+  database.prepare(`select work_key, revision, status, payload_json, detail_ref_json from agent_hall_work_log
     order by revision`).all() as Array<Record<string, unknown>>
 
 describe('日历取证任务链：三行、step 附注、幂等', () => {
@@ -71,7 +71,7 @@ describe('日历取证任务链：三行、step 附注、幂等', () => {
       record({ requestKey: `k-${code}`, occurredAt: `2026-12-12T0${index + 1}:00:00.000Z`,
         status: 'failed', step: 'final', reasonCode: code })
     })
-    const rows = database.prepare(`select payload_json, detail_ref_json from mi_work_log
+    const rows = database.prepare(`select payload_json, detail_ref_json from agent_hall_work_log
       where work_key like 'calendar-evidence:k-%'`).all() as Array<{ payload_json: string; detail_ref_json: string }>
     expect(rows).toHaveLength(cases.length)
     for (const [index, [code, human]] of cases.entries()) {

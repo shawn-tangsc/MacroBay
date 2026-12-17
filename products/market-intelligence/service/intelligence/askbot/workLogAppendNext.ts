@@ -1,6 +1,6 @@
 /**
  * 「写下一版」的唯一兜底算法（2026-12-15 真机：记录卡在 revision 13，之后每次写都
- * `UNIQUE constraint failed: mi_work_log.work_key, mi_work_log.revision`）。
+ * `UNIQUE constraint failed: agent_hall_work_log.work_key, agent_hall_work_log.revision`）。
  *
  * 根因：同一个 workKey 有**三路各自算版本号**——运行时的 `recordedVersions`、工作流的 `lastRevision`、
  * 监看回写用的「折叠行 revision + 1」。三路互相不知道对方刚写过，同一 revision 被两路使用就撞车；

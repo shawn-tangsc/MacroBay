@@ -83,13 +83,13 @@ describe('殿行正文：跨库读口', () => {
 })
 
 /**
- * 老库迁移（2026-12-11 真机）：分析库的 mi_work_log 有 abandoned、却没有 web-backfill，
+ * 老库迁移（2026-12-11 真机）：分析库的 agent_hall_work_log 有 abandoned、却没有 web-backfill，
  * 于是 W7 每一笔都撞 CHECK constraint failed、殿里取证行永远是 0。打开时按 sqlite_master 判据重建。
  */
 describe('老库补齐 web-backfill', () => {
   it('旧表（无 web-backfill）→ 打开后可写 W7 行，且旧行还在', () => {
     const database = new DatabaseSync(':memory:')
-    database.exec(`create table mi_work_log (
+    database.exec(`create table agent_hall_work_log (
       seq integer primary key autoincrement, id text not null unique, work_key text not null,
       revision integer not null, schema_version integer not null, payload_schema_version integer not null,
       occurred_at text not null, recorded_at text not null,
@@ -97,7 +97,7 @@ describe('老库补齐 web-backfill', () => {
       status text not null, actor_key text not null, module_id text, trigger_rule_id text,
       title_key text not null, title_params_json text not null default '{}',
       detail_ref_json text not null default '{}', payload_json text not null default '{}')`)
-    database.prepare(`insert into mi_work_log (id, work_key, revision, schema_version, payload_schema_version,
+    database.prepare(`insert into agent_hall_work_log (id, work_key, revision, schema_version, payload_schema_version,
       occurred_at, recorded_at, event_kind, status, actor_key, title_key)
       values ('old:1','old',1,1,1,'2026-12-10T00:00:00.000Z','2026-12-10T00:00:00.000Z',
         'ai-action','succeeded','zodiac-ox','pages.intelligence.portal.dashboard.workLog.title.ox.aiAction')`).run()
@@ -106,7 +106,7 @@ describe('老库补齐 web-backfill', () => {
       action: 'release-time', objectKey: 'k', occurredAt: '2026-12-11T00:00:00.000Z', state: 'failed',
       reasonCode: 'not-found'
     })).toBe(true)
-    const kinds = database.prepare('select event_kind from mi_work_log order by seq').all() as Array<{ event_kind: string }>
+    const kinds = database.prepare('select event_kind from agent_hall_work_log order by seq').all() as Array<{ event_kind: string }>
     expect(kinds.map((row) => row.event_kind)).toEqual(['ai-action', 'web-backfill'])
     database.close()
   })

@@ -47,7 +47,7 @@ function insertSummary(database: DatabaseSync, facts: readonly Record<string, un
 
 function succeededRow(database: DatabaseSync): Record<string, unknown> {
   // 只取成功那一行：running 那一行照旧走通用推导（那时还没有摘要，写不出对象是诚实的）。
-  return database.prepare(`select * from mi_work_log where status='succeeded' order by seq desc limit 1`).get() as Record<string, unknown>
+  return database.prepare(`select * from agent_hall_work_log where status='succeeded' order by seq desc limit 1`).get() as Record<string, unknown>
 }
 
 describe('寅虎那一行：对象与摘要不再为空', () => {

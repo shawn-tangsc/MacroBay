@@ -4,7 +4,7 @@ import { workLogActorOf } from '../../../contracts/workLogActors'
 import type { WorkLogStore } from '../store/workLogStore'
 
 /**
- * `ask_bot` 的**产品侧**记录写入（§13.3）：巳蛇发帖台在自己的调用栈里直接写 `mi_work_log`，
+ * `ask_bot` 的**产品侧**记录写入（§13.3）：巳蛇发帖台在自己的调用栈里直接写 `agent_hall_work_log`，
  * 不再经过平台端口（平台→产品的反向边已撤）。
  *
  * 一行一次 ask：`work_key = askbot:<requestKey>`，payload 原样存 `processText` / `deliverable`，

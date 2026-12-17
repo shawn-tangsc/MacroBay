@@ -141,7 +141,7 @@ export function createMacroCalendarScheduleJobRuntime(deps: {
    */
   const webMetadataHall = deps.webMetadata === undefined ? undefined : createZodiacHallWriter(deps.webMetadata.database)
   /**
-   * 殿页面读的是工作日志（`mi_work_log`），与上面那张薄索引不是一张表：两处都要有这一行，
+   * 殿页面读的是工作日志（`agent_hall_work_log`），与上面那张薄索引不是一张表：两处都要有这一行，
    * 否则「殿上看得见」只对一半（索引里有、feed 里没有）。
    */
   /**

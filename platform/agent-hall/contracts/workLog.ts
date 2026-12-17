@@ -232,8 +232,8 @@ export type WorkLogCapabilityCell = Readonly<{
 }>
 
 export const workLogPolicy = Object.freeze({
-  /** 表名。H 批次 2 重建表时随名册一起改（`agent_hall_work_log`），旧名只活在迁移脚本里。 */
-  table: 'mi_work_log',
+  /** 表名（通用层不再带产品前缀）。旧名 `mi_work_log` 只活在迁移常量里。 */
+  table: 'agent_hall_work_log',
   /** 信封版本（`schema_version` 列）：字段集合改了才 +1，与每个 actor 的 `payloadSchemaVersion` 分开。 */
   schemaVersion: 1
 })

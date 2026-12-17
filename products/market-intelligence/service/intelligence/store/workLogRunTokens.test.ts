@@ -48,7 +48,7 @@ function insertIo(database: DatabaseSync, index: number): void {
 }
 
 function tokensOf(database: DatabaseSync): unknown {
-  const row = database.prepare('select payload_json from mi_work_log order by seq desc limit 1').get() as { payload_json?: unknown } | undefined
+  const row = database.prepare('select payload_json from agent_hall_work_log order by seq desc limit 1').get() as { payload_json?: unknown } | undefined
   const payload = JSON.parse(String(row?.payload_json ?? '{}')) as { tokens?: unknown }
   return payload.tokens
 }
@@ -110,7 +110,7 @@ describe('殿行的 tokens：只写真拿到的', () => {
     seedRun(sqlite.database)
 
     expect(repository.workLogWrites.runSucceeded('run-1', T1)).toBe(true)
-    const row = sqlite.database.prepare('select status, payload_json from mi_work_log order by seq desc limit 1').get() as { status?: string; payload_json?: string } | undefined
+    const row = sqlite.database.prepare('select status, payload_json from agent_hall_work_log order by seq desc limit 1').get() as { status?: string; payload_json?: string } | undefined
     expect(row?.status).toBe('succeeded')
     expect(tokensOf(sqlite.database)).toBeUndefined()
     sqlite.close()

@@ -1,7 +1,7 @@
 /**
  * 「这一单的留痕」只读口的装配（2026-12-15 用户：祖师爷要能报出每步交了什么）。
  *
- * 数据只在 `mi_work_log` 里：同一条 workKey 的多版记录 + 最新那一版的 payload。
+ * 数据只在 `agent_hall_work_log` 里：同一条 workKey 的多版记录 + 最新那一版的 payload。
  * 这里只做**投影**（payload → 可读形状），不做任何写、不判成败、不改原文。
  *
  * 三条口径：
@@ -227,7 +227,7 @@ export function registerPostRecordReader(input: Readonly<{ workLog: DetailReader
   /**
    * 「按记录找单」（用户 2026-12-15：「明明群就在边上」「优先内存，内存找不到就去数据库」）。
    *
-   * 票据是内存快路径、重启即失；这里用 `mi_work_log` 兜底：
+   * 票据是内存快路径、重启即失；这里用 `agent_hall_work_log` 兜底：
    * ```
    * latest          最新一条 postgen 记录（按记录时间倒序）
    * byGroup(query)  群名全等 → 前缀 → 包含；多条命中交调用方列出来让用户指

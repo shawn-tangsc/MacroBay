@@ -1,12 +1,13 @@
+import { workLogPolicy } from '../../../contracts/workLog'
 import type { DatabaseSync } from 'node:sqlite'
 
 /**
- * **「写对了但没人读」自检**（Chief 2026-12-11）：W8 那 14 条解读行一度只写进了日历库，而殿（`mi_work_log`）
+ * **「写对了但没人读」自检**（Chief 2026-12-11）：W8 那 14 条解读行一度只写进了日历库，而殿（`agent_hall_work_log`）
  * 读的是分析库——写成功、也没有失败日志，却谁都不读不到。人肉比对两个库才发现的，所以补一条自检。
  *
  * 两侧数量：
  * - 解读表（**日历库**）`mi_macro_calendar_event_interpretation` 里 `state='ready'` 的条数；
- * - 殿（**分析库**）`mi_work_log` 里 `work_key like 'interpretation:%'` 的条数。
+ * - 殿（**分析库**）`agent_hall_work_log` 里 `work_key like 'interpretation:%'` 的条数。
  *
  * 三条纪律：
  * - **只报不改**：不补行、不删行、不做门禁；差一个数就记一行，让下次一眼看见。
@@ -16,7 +17,7 @@ import type { DatabaseSync } from 'node:sqlite'
  */
 export const interpretationHallAuditPolicy = Object.freeze({
   interpretationTable: 'mi_macro_calendar_event_interpretation',
-  workLogTable: 'mi_work_log',
+  workLogTable: workLogPolicy.table,
   workKeyPrefix: 'interpretation:%'
 })
 

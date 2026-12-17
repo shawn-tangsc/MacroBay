@@ -6,7 +6,7 @@ import { createMarketAnalysisRepository } from './marketAnalysisRepository'
 import { createMarketAnalysisSqlite } from './marketAnalysisSqlite'
 
 /**
- * 资金面那格的写侧（Chief 2026-12-11）：真库 `mi_work_log` 里未羊的 `title_params_json` /
+ * 资金面那格的写侧（Chief 2026-12-11）：真库 `agent_hall_work_log` 里未羊的 `title_params_json` /
  * `payload_json` 全是 `{}`，殿上只剩一个打卡点。
  *
  * 判据：资金面信号在产生时带 `subjectLabel` / `subjectSummary`（`capitalStablecoinSignal`
@@ -32,7 +32,7 @@ function seed(): { database: DatabaseSync; repository: ReturnType<typeof createM
 }
 
 function workLogRows(database: DatabaseSync): readonly Record<string, unknown>[] {
-  return database.prepare('select * from mi_work_log order by seq asc').all() as Record<string, unknown>[]
+  return database.prepare('select * from agent_hall_work_log order by seq asc').all() as Record<string, unknown>[]
 }
 
 describe('资金面殿行的写侧：对象与摘要，不是空 {}', () => {

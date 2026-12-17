@@ -6,7 +6,7 @@ import { createWorkLogStore } from '../store/workLogStore'
 import { actorKeyOfBotName, writeAskBotWorkLog } from './askBotWorkLogSink'
 
 /**
- * `ask_bot` 记录写入（产品侧，§13.3）：过程与成稿**原样**进 `mi_work_log`，一行一次 ask。
+ * `ask_bot` 记录写入（产品侧，§13.3）：过程与成稿**原样**进 `agent_hall_work_log`，一行一次 ask。
  *
  * 守四件：字段逐字透传（不解析子字段）、同一 requestKey 只落一行、名字映射不到不猜、无成稿记 failed。
  */
@@ -18,7 +18,7 @@ function seeded() {
 }
 
 function rows(database: DatabaseSync): readonly Record<string, unknown>[] {
-  return database.prepare('select * from mi_work_log order by seq').all() as Record<string, unknown>[]
+  return database.prepare('select * from agent_hall_work_log order by seq').all() as Record<string, unknown>[]
 }
 
 const object = '关于〈量子偷币 21 秒，机器一台都没有〉的帖子'

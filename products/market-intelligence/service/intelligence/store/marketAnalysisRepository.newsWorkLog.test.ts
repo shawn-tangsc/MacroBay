@@ -54,7 +54,7 @@ function seedRun(database: DatabaseSync, whyRelated?: string): void {
 }
 
 function lastRow(database: DatabaseSync): Record<string, unknown> | undefined {
-  return database.prepare('select * from mi_work_log order by seq desc limit 1').get() as Record<string, unknown> | undefined
+  return database.prepare('select * from agent_hall_work_log order by seq desc limit 1').get() as Record<string, unknown> | undefined
 }
 
 describe('新闻殿行的判定读口：注入才写「对象 + 结果」', () => {

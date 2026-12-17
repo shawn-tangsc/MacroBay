@@ -23,7 +23,7 @@ const BATCH = 'auto:calendar-broadcast:US:2026-12-15T13:30:00.000Z:1440'
 const OX = 'pages.intelligence.portal.dashboard.workLog.title.ox'
 
 function workLogRows(database: DatabaseSync): Array<Record<string, unknown>> {
-  return database.prepare('select * from mi_work_log order by revision').all() as Array<Record<string, unknown>>
+  return database.prepare('select * from agent_hall_work_log order by revision').all() as Array<Record<string, unknown>>
 }
 
 const CONTENT = {

@@ -38,7 +38,7 @@ describe('解读的殿行补写', () => {
       read, write: createWorkLogWritePoints({ database: write, workLog: createWorkLogStore(write) })
     })
     expect(backfill()).toEqual({ ready: 2, written: 2 })
-    const rows = write.prepare('select work_key from mi_work_log order by work_key').all() as Array<{ work_key: string }>
+    const rows = write.prepare('select work_key from agent_hall_work_log order by work_key').all() as Array<{ work_key: string }>
     expect(rows.map((row) => row.work_key)).toEqual(['interpretation:uuid-a', 'interpretation:uuid-b'])
     expect(backfill()).toEqual({ ready: 2, written: 0 })
     read.close()

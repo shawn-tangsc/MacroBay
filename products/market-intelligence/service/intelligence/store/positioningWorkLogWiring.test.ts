@@ -9,14 +9,14 @@ import { createMarketAnalysisRepository } from './marketAnalysisRepository'
 import { createMarketAnalysisSqlite } from './marketAnalysisSqlite'
 
 /**
- * 戌狗那格的写侧（Chief 2026-12-11）：真库 `mi_work_log` 里 zodiac-dog 的
+ * 戌狗那格的写侧（Chief 2026-12-11）：真库 `agent_hall_work_log` 里 zodiac-dog 的
  * `title_params_json` / `payload_json` 全是 `{}`，殿上只剩一个打卡点。
  *
  * 判据：两条规则产出的信号自己带 `subjectLabel` / `subjectSummary`，账本写下 queued 决策时
  * 必须一路带到殿上那一行——对象是「BTC 费率反转 -0.021%」，摘要是「费率由正转负…」。
  *
  * 这里走的是生产链：信号 → `queuedSignalEvidence` → `appendTriggerLedger` →
- * `mi_work_log`，不从中间手工拼字段。
+ * `agent_hall_work_log`，不从中间手工拼字段。
  */
 const T0 = '2026-12-11T00:00:00.000Z'
 const T1 = '2026-12-11T00:01:00.000Z'
@@ -35,7 +35,7 @@ function seed(): { database: DatabaseSync; repository: ReturnType<typeof createM
 }
 
 function workLogRow(database: DatabaseSync): Record<string, unknown> {
-  const rows = database.prepare('select * from mi_work_log order by seq asc').all() as Record<string, unknown>[]
+  const rows = database.prepare('select * from agent_hall_work_log order by seq asc').all() as Record<string, unknown>[]
   expect(rows).toHaveLength(1)
   return rows[0]!
 }

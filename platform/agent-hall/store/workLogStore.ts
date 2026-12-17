@@ -190,12 +190,20 @@ export function ensureWorkLogSchema(database: DatabaseSync, policy: WorkLogActor
 
   const before = legacyExists ? countOf(database, LEGACY_WORK_LOG_TABLE) : countOf(database, AGENT_HALL_WORK_LOG_TABLE)
   const source = legacyExists ? LEGACY_WORK_LOG_TABLE : AGENT_HALL_WORK_LOG_TABLE
-  const sourceColumns = legacyExists ? LEGACY_COLUMNS : COLUMNS
+  // 只复制源表真实有的列：老新表都可能缺列（旧库缺 handoff_*，新库重建时列全）。
+  const present = new Set(
+    (
+      database.prepare(`PRAGMA table_info(${source})`).all() as ReadonlyArray<Record<string, unknown>>
+    ).map((row) => String(row.name))
+  )
+  const sourceColumns = (legacyExists ? LEGACY_COLUMNS : COLUMNS).filter((column) => present.has(column))
   const sampled = sampleSeqs(database, source)
   // 重建已有新表时不能先把它 DROP 掉再 SELECT 自己（行会归零）：先建临时表复制、对账、再换名。
   const target = exists && !legacyExists ? `${AGENT_HALL_WORK_LOG_TABLE}_next` : AGENT_HALL_WORK_LOG_TABLE
 
-  database.exec('begin immediate')
+  // 调用方可能已经在一个事务里（装配期建表就是这样）：那时不自己开事务，跟着外层提交/回滚。
+  const ownTransaction = !database.isTransaction
+  if (ownTransaction) database.exec('begin immediate')
   try {
     if (target !== AGENT_HALL_WORK_LOG_TABLE) database.exec(`DROP TABLE IF EXISTS ${target}`)
     database.exec(tableSql(target, policy))
@@ -215,21 +223,23 @@ export function ensureWorkLogSchema(database: DatabaseSync, policy: WorkLogActor
     }
     if (legacyExists) database.exec(`DROP TABLE ${LEGACY_WORK_LOG_TABLE}`)
     for (const statement of indexesSql(AGENT_HALL_WORK_LOG_TABLE)) database.exec(statement)
-    database.exec('commit')
+    if (ownTransaction) database.exec('commit')
     return Object.freeze({ action: 'rebuilt', table: AGENT_HALL_WORK_LOG_TABLE, before, after, sampled, mismatches: [] })
   } catch (error) {
-    try {
-      database.exec('rollback')
-    } catch {
-      /* 保留原始失败 */
+    if (ownTransaction) {
+      try {
+        database.exec('rollback')
+      } catch {
+        /* 保留原始失败 */
+      }
     }
     throw error
   }
 }
 
-/** 行 id：同一条链的同一个 revision 只可能有一行（库里有唯一索引兜底）。 */
+/** 行 id：同一条链的同一个 revision 只可能有一行（库里有唯一索引兜底）。沿用旧格式 `work_key:revision`。 */
 export function workLogRowId(workKey: string, revision: number): string {
-  return `${workKey}#${revision}`
+  return `${workKey}:${revision}`
 }
 
 export type WorkLogRow = Readonly<{
