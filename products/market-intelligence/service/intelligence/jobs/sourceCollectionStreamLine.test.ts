@@ -1,21 +1,25 @@
 import { DatabaseSync } from 'node:sqlite'
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { readHallLines, resetHallStreamForTests } from '@platform/agent-hall/runtime/hallStreamLog'
 import type { JobContext, JobHandler, JobRuntime } from '@platform/jobs'
 
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import { createWorkLogStore, type WorkLogStore } from '../store/workLogStore'
 import { INTELLIGENCE_COLLECT_SOURCE_JOB } from './intelligenceJobIds'
 import { registerIntelligenceJobs } from './registerIntelligenceJobs'
-import { sourceCollectionActorOf } from './sourceCollectionWorkLog'
+import { sourceCollectionActorOf } from './sourceCollectionStreamLine'
+import { resetHallStreamLanguageForTests } from '../workLogStreamLanguage'
 
 /**
- * 定时采集留痕（§9.10 必补①）：真实 store 下跑一轮采集，殿上出现该能力主代理人的
- * start → finish/fail；成功与失败路径各一条，且一轮只写一条链、不重复。
+ * 定时采集只进 zsh 流水、不进任务列表（用户 2026-12-18 口径）：
+ * 真实 store 下跑一轮采集成功/失败 → 流水各多一行（含角色名、源名、结果/原因），工作记录表不新增行。
  */
 
 let database: DatabaseSync | undefined
 afterEach(() => {
+  resetHallStreamForTests()
+  resetHallStreamLanguageForTests()
   database?.close()
   database = undefined
 })
@@ -48,7 +52,12 @@ function collectHandlerOf(pipeline: IntelligencePipeline): JobHandler {
   return handlers.get(INTELLIGENCE_COLLECT_SOURCE_JOB)!
 }
 
-describe('源 → 该能力主代理人', () => {
+function freshStore(): { store: WorkLogStore } {
+  database = new DatabaseSync(':memory:')
+  return { store: createWorkLogStore(database) }
+}
+
+describe('源 → 该能力主代理人（只用于流水里取角色名）', () => {
   it('按源归属到主代理人，未知源不硬配', () => {
     expect(sourceCollectionActorOf('coindesk-rss')).toBe('zodiac-monkey')
     expect(sourceCollectionActorOf('alternative-fear-greed')).toBe('zodiac-tiger')
@@ -61,10 +70,10 @@ describe('源 → 该能力主代理人', () => {
   })
 })
 
-describe('一轮采集在真实 store 上的留痕', () => {
-  it('成功：start → finish 两行，殿上折叠后是一条该能力的 succeeded', async () => {
-    database = new DatabaseSync(':memory:')
-    const store: WorkLogStore = createWorkLogStore(database)
+describe('一轮采集：zsh 流水一行，工作记录不新增', () => {
+  it('成功：流水出现「申猴 · 定时采集 · CoinDesk RSS · 完成 · 新增 2 条」，任务列表不新增', async () => {
+    resetHallStreamForTests()
+    const { store } = freshStore()
     const collectHandler = collectHandlerOf(pipelineStub(vi.fn(async () => ({
       queuedJobs: [] as string[],
       counts: { httpCalls: 1, fetchedBytes: 30_000, parsed: 25, appended: 2, duplicates: 23 }
@@ -72,31 +81,18 @@ describe('一轮采集在真实 store 上的留痕', () => {
 
     await collectHandler({ sourceId: 'coindesk-rss' }, contextOf('collect-run-ok'))
 
-    const workKey = 'collect:coindesk-rss:collect-run-ok'
-    const chain = store.detail(workKey)
-    expect(chain.items.map((item) => item.status)).toEqual(['running', 'succeeded'])
-    expect(chain.items.map((item) => item.actorKey)).toEqual(['zodiac-monkey', 'zodiac-monkey'])
-    const terminal = chain.items.at(-1)
-    expect(terminal?.titleKey).toBe('pages.intelligence.portal.dashboard.workLog.title.monkey.sourceCollection')
-    expect(terminal?.titleParams).toMatchObject({ source: 'CoinDesk RSS' })
-    expect(terminal?.payload).toMatchObject({
-      sourceId: 'coindesk-rss',
-      counts: { httpCalls: 1, fetchedBytes: 30_000, parsed: 25, appended: 2, duplicates: 23 }
-    })
-    expect(terminal?.payload?.window).toMatchObject({
-      startedAt: expect.any(String),
-      endedAt: expect.any(String)
-    })
-
-    const page = store.list({ reportableOnly: false, includeUnproductive: true })
-    const folded = page.items.filter((item) => item.workKey === workKey)
-    expect(folded).toHaveLength(1)
-    expect(folded[0]).toMatchObject({ actorKey: 'zodiac-monkey', status: 'succeeded' })
+    const lines = readHallLines()
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toMatchObject({ tone: 'ok' })
+    expect(lines[0]?.text).toContain('申猴 · 定时采集 · CoinDesk RSS · 完成 · 新增 2 条')
+    expect(lines[0]?.text).not.toContain('coindesk-rss')
+    expect(lines[0]?.text).not.toContain('zodiac-')
+    expect(store.list({ reportableOnly: false, includeUnproductive: true }).items).toHaveLength(0)
   })
 
-  it('失败：start → fail 两行，带原因与条数；一轮仍只有一条链', async () => {
-    database = new DatabaseSync(':memory:')
-    const store: WorkLogStore = createWorkLogStore(database)
+  it('失败：流水出现「申猴 · 定时采集 · CoinDesk RSS · 失败 · feed unreachable」，任务列表不新增', async () => {
+    resetHallStreamForTests()
+    const { store } = freshStore()
     const collectHandler = collectHandlerOf(pipelineStub(vi.fn(async () => ({
       queuedJobs: [] as string[],
       counts: { httpCalls: 0, fetchedBytes: 0, parsed: 0, appended: 0, duplicates: 0 },
@@ -106,16 +102,11 @@ describe('一轮采集在真实 store 上的留痕', () => {
 
     await collectHandler({ sourceId: 'coindesk-rss' }, contextOf('collect-run-fail'))
 
-    const workKey = 'collect:coindesk-rss:collect-run-fail'
-    const chain = store.detail(workKey)
-    expect(chain.items.map((item) => item.status)).toEqual(['running', 'failed'])
-    const terminal = chain.items.at(-1)
-    expect(terminal?.payload).toMatchObject({
-      sourceId: 'coindesk-rss',
-      counts: { httpCalls: 0, fetchedBytes: 0, parsed: 0, appended: 0, duplicates: 0 },
-      reason: 'feed unreachable',
-      reasonCode: 'collect-failed'
-    })
-    expect(store.list({ reportableOnly: false, includeUnproductive: true }).items.filter((item) => item.workKey === workKey)).toHaveLength(1)
+    const lines = readHallLines()
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toMatchObject({ tone: 'mag' })
+    expect(lines[0]?.text).toContain('申猴 · 定时采集 · CoinDesk RSS · 失败 · feed unreachable')
+    expect(lines[0]?.text).not.toContain('coindesk-rss')
+    expect(store.list({ reportableOnly: false, includeUnproductive: true }).items).toHaveLength(0)
   })
 })

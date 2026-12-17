@@ -14,7 +14,7 @@ import { settledSegmentDriftLogLine, type SettledSegmentDrift } from '../capital
 import type { TranslateIntelligenceItemsJobInput } from '../schema/intelligenceTranslation'
 import { enqueueIntelligencePipelineJobs } from './enqueueIntelligencePipelineJobs'
 import { registerRawRecordRecoveryJob } from './rawRecordRecoveryJob'
-import { beginSourceCollectionWorkLog } from './sourceCollectionWorkLog'
+import { beginSourceCollectionStreamLine } from './sourceCollectionStreamLine'
 import {
   INTELLIGENCE_ARCHIVE_COMPACTION_JOB,
   INTELLIGENCE_ASSESS_CHANGED_ITEMS_JOB,
@@ -65,7 +65,7 @@ export function registerIntelligenceJobs(
     const input = payload as { sourceId: string; runId?: string }
     await context.log({ level: 'info', message: `Collecting source ${input.sourceId}.` })
     const runId = input.runId ?? context.jobRunId
-    const collectionLog = beginSourceCollectionWorkLog({ sourceId: input.sourceId, runId })
+    const collectionLog = beginSourceCollectionStreamLine({ sourceId: input.sourceId })
     try {
     if (isDefillamaStablecoinRetiredPath(input.sourceId)) {
       const refreshed = await deps.capitalConditions?.refresh()

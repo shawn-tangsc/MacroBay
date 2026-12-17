@@ -32,6 +32,7 @@ import { marketIntelligenceAgentRoster } from '../agent-hall/agentRoster'
 import { hallStreamLineInputOfRuntime } from './workLogStreamLine'
 import { createWorkLogStreamQueue } from './workLogStreamQueue'
 import { newsAnalysisDetailOf } from './newsAnalysisDetail'
+import { purgeMistakenCollectionWorkLogs } from './workLogCollectionPurge'
 import { createWorkLogReader } from './workLogReader'
 import { WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE } from './workLogFacts'
 import type { WorkLogDetail, WorkLogListItem, WorkLogPage } from './workLogReader'
@@ -180,6 +181,12 @@ export function createWorkLogStore(database: DatabaseSync, options: WorkLogStore
 
   // 构造即建表：装配与用例都不该先 append 一次才让表存在（旧库重开只再确认一次表）。
   createWorkLogSchema(database)
+  try {
+    const purged = purgeMistakenCollectionWorkLogs(database)
+    if (purged.removed > 0) console.warn('MI_WORK_LOG_COLLECT_PURGED', purged)
+  } catch (error) {
+    console.warn('MI_WORK_LOG_COLLECT_PURGE_FAILED', { message: error instanceof Error ? error.message : String(error) })
+  }
   const actorPolicy = agentHallActorPolicy()
   /**
    * 装配期把「留痕机械层」接到这份库上（§9.6）：版本、冲突重试、事务、幂等都由平台那份实现，

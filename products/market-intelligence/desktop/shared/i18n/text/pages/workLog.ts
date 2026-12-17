@@ -2,28 +2,28 @@
 export const workLogText = {
   'zh-CN': {
     title: {
-      rat: { ruleTrigger: '行情观察台 · {object}', aiAction: '子鼠 · 行情观察台 · 行情观察', sourceCollection: '子鼠 · 行情观察台 · 定时采集 · {source}' },
+      rat: { ruleTrigger: '行情观察台 · {object}', aiAction: '子鼠 · 行情观察台 · 行情观察' },
       // 播报单独一个带槽位的键：对象由播报那侧从这一批自己的事实给（`calendarBroadcastWorkLogContentOf`），
       // 与取证、解读区分开——那只都用 `aiAction`，否则殿上分不清「播报」与「解读」（Chief 2026-12-11）。
       // 解读那一行：有对象用带槽位的 `.interpretation`；拿不到对象走 `.interpretationNoObject`
       // （无槽位）——模板里留着 `{object}` 会把占位原样印出来（2026-12-15）。
-      ox: { aiAction: '丑牛 · 事件监听台 · 事件监听', webBackfill: '丑牛 · 网上取证 · {object}', calendarBroadcast: '丑牛 · 日历播报 · {object}', interpretation: '丑牛 · 发布解读 · {object}', interpretationNoObject: '丑牛 · 发布解读', sourceCollection: '丑牛 · 事件监听台 · 定时采集 · {source}' },
-      tiger: { ruleTrigger: '寅虎 · 情绪交易所 · 情绪判断', aiAction: '寅虎 · 情绪交易所 · 情绪判断', sourceCollection: '寅虎 · 情绪交易所 · 定时采集 · {source}' },
+      ox: { aiAction: '丑牛 · 事件监听台 · 事件监听', webBackfill: '丑牛 · 网上取证 · {object}', calendarBroadcast: '丑牛 · 日历播报 · {object}', interpretation: '丑牛 · 发布解读 · {object}', interpretationNoObject: '丑牛 · 发布解读' },
+      tiger: { ruleTrigger: '寅虎 · 情绪交易所 · 情绪判断', aiAction: '寅虎 · 情绪交易所 · 情绪判断' },
       // 对象 = 「日期 + 窗口」这句话：值由 `briefingWorkLogContent` 按这一期自己的语言填，词只在这里。
       rabbit: {
         aiAction: '卯兔 · 日报社 · {editionDate} 版 · 要闻 {newsItems} / 事件 {macroItems}',
         object: '{date} 版 · {hours} 小时窗口'
       },
       // 对象由辰龙的内容模块给（「美债 10Y · 4.92%」/「利率路径 · 某档」），与酉鸡同形；「动作」不承载信息，去掉。
-      dragon: { aiAction: '辰龙 · 宏观研究所 · {object}', sourceCollection: '辰龙 · 宏观研究所 · 定时采集 · {source}' },
+      dragon: { aiAction: '辰龙 · 宏观研究所 · {object}' },
       snake: { aiAction: '巳蛇 · 新闻编辑部 · 写帖' },
       // 对象由资金面的内容函数给（「稳定币 7 日净流 · -12.0 亿」），与子鼠/辰龙/酉鸡同形；
       // 「动作」本身不承载信息，去掉——否则对象写进去也插不进句子（Chief 2026-12-11）。
-      goat: { ruleTrigger: '未羊 · 资金账房 · {object}', aiAction: '未羊 · 资金账房 · {object}', sourceCollection: '未羊 · 资金账房 · 定时采集 · {source}' },
-      monkey: { ruleTrigger: '申猴 · 情报黑市 · 新闻分析', aiAction: '申猴 · 情报黑市 · 新闻分析', sourceCollection: '申猴 · 情报黑市 · 定时采集 · {source}' },
+      goat: { ruleTrigger: '未羊 · 资金账房 · {object}', aiAction: '未羊 · 资金账房 · {object}' },
+      monkey: { ruleTrigger: '申猴 · 情报黑市 · 新闻分析', aiAction: '申猴 · 情报黑市 · 新闻分析' },
       rooster: { aiAction: '酉鸡 · {object}' },
       // 对象是「{品种} {事件词} {数值}」（产品经理 2026-12-11 定的唯一格式，前缀已有「合约赌坊」），模板只加这一次前缀。
-      dog: { ruleTrigger: '合约赌坊 · {object}', aiAction: '合约赌坊 · {object}', sourceCollection: '戌狗 · 合约赌坊 · 定时采集 · {source}' }
+      dog: { ruleTrigger: '合约赌坊 · {object}', aiAction: '合约赌坊 · {object}' }
     },
     field: {
       rat: { band: '档位', readsState: '读数状态' },
@@ -350,10 +350,10 @@ export const workLogText = {
 
       /* zsh 监听帧的流水行（§9.5）：由写记录时顺带写；是谁/干了什么取行标题，结果是状态词。 */
       stream: {
-        handoff: '已交给 {name}',
-        acceptedFrom: '从 {name} 接手',
-        line: '{title} · {result}',
-        unknownActor: '未知角色'
+        handoff: '已交给 {name}', sourceCollectionDone: '{actor} · 定时采集 · {source} · 完成', sourceCollectionDoneWithCount: '{actor} · 定时采集 · {source} · 完成 · 新增 {added} 条',
+        acceptedFrom: '从 {name} 接手', sourceCollectionFailed: '{actor} · 定时采集 · {source} · 失败 · {reason}',
+        line: '{title} · {result}', sourceCollectionEmptyReason: '没有解析出条目',
+        unknownActor: '未知角色', sourceCollectionUnknownReason: '采集失败'
       },
       activityUnreadable: '状态未知（读不到）'
     },
@@ -371,19 +371,19 @@ export const workLogText = {
   },
   'en-US': {
     title: {
-      rat: { ruleTrigger: 'Market state · {object}', aiAction: 'Rat · Market state · market watch', sourceCollection: 'Rat · Market state · scheduled collection · {source}' },
-      ox: { aiAction: 'Ox · Calendar monitor · event watch', webBackfill: 'Ox · Web evidence · {object}', calendarBroadcast: 'Ox · Calendar broadcast · {object}', interpretation: 'Ox · Release interpretation · {object}', interpretationNoObject: 'Ox · Release interpretation', sourceCollection: 'Ox · Calendar monitor · scheduled collection · {source}' },
-      tiger: { ruleTrigger: 'Tiger · Fear & greed · sentiment check', aiAction: 'Tiger · Fear & greed · sentiment check', sourceCollection: 'Tiger · Fear & greed · scheduled collection · {source}' },
+      rat: { ruleTrigger: 'Market state · {object}', aiAction: 'Rat · Market state · market watch' },
+      ox: { aiAction: 'Ox · Calendar monitor · event watch', webBackfill: 'Ox · Web evidence · {object}', calendarBroadcast: 'Ox · Calendar broadcast · {object}', interpretation: 'Ox · Release interpretation · {object}', interpretationNoObject: 'Ox · Release interpretation' },
+      tiger: { ruleTrigger: 'Tiger · Fear & greed · sentiment check', aiAction: 'Tiger · Fear & greed · sentiment check' },
       rabbit: {
         aiAction: 'Rabbit · Daily briefing · {editionDate} · news {newsItems} / events {macroItems}',
         object: '{date} edition · {hours}h window'
       },
-      dragon: { aiAction: 'Dragon · Macro release · {object}', sourceCollection: 'Dragon · Macro research · scheduled collection · {source}' },
+      dragon: { aiAction: 'Dragon · Macro release · {object}' },
       snake: { aiAction: 'Snake · Newsroom · draft post' },
-      goat: { ruleTrigger: 'Goat · Capital flows · {object}', aiAction: 'Goat · Capital flows · {object}', sourceCollection: 'Goat · Capital flows · scheduled collection · {source}' },
-      monkey: { ruleTrigger: 'Monkey · Top stories · news analysis', aiAction: 'Monkey · Top stories · news analysis', sourceCollection: 'Monkey · Top stories · scheduled collection · {source}' },
+      goat: { ruleTrigger: 'Goat · Capital flows · {object}', aiAction: 'Goat · Capital flows · {object}' },
+      monkey: { ruleTrigger: 'Monkey · Top stories · news analysis', aiAction: 'Monkey · Top stories · news analysis' },
       rooster: { aiAction: 'Rooster · {object}' },
-      dog: { ruleTrigger: 'Perpetual positioning · {object}', aiAction: 'Perpetual positioning · {object}', sourceCollection: 'Dog · Perpetual positioning · scheduled collection · {source}' }
+      dog: { ruleTrigger: 'Perpetual positioning · {object}', aiAction: 'Perpetual positioning · {object}' }
     },
     field: {
       rat: { band: 'Band', readsState: 'Reading state' },
@@ -679,10 +679,10 @@ export const workLogText = {
       oxDivisionLastRevived: 'Restarted',
 
       stream: {
-        handoff: 'Handed to {name}',
-        acceptedFrom: 'Accepted from {name}',
-        line: '{title} · {result}',
-        unknownActor: 'Unknown role'
+        handoff: 'Handed to {name}', sourceCollectionDone: '{actor} · Scheduled collection · {source} · completed', sourceCollectionDoneWithCount: '{actor} · Scheduled collection · {source} · completed · {added} new',
+        acceptedFrom: 'Accepted from {name}', sourceCollectionFailed: '{actor} · Scheduled collection · {source} · failed · {reason}',
+        line: '{title} · {result}', sourceCollectionEmptyReason: 'no items parsed',
+        unknownActor: 'Unknown role', sourceCollectionUnknownReason: 'collection failed'
       },
       activityUnreadable: 'Status unknown (unreadable)'
     },

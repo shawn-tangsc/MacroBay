@@ -56,8 +56,7 @@ export const workLogActors: readonly WorkLogActorDeclaration[] = Object.freeze([
     eventKinds: ['work'],
     titleKeys: [
       'pages.intelligence.portal.dashboard.workLog.title.rat.ruleTrigger',
-      'pages.intelligence.portal.dashboard.workLog.title.rat.aiAction',
-      'pages.intelligence.portal.dashboard.workLog.title.rat.sourceCollection'
+      'pages.intelligence.portal.dashboard.workLog.title.rat.aiAction'
     ],
     detailRef: ['run', 'snapshot'],
     explicitlyExcluded: '不记读数原值（在冻结读数集里，复制就是第二份真相）；不记模型原文与提示词（只留 run 指针）。'
@@ -111,8 +110,7 @@ export const workLogActors: readonly WorkLogActorDeclaration[] = Object.freeze([
       // 殿线即便改成读 titleKey 也只会显示「事件监听」。带 `{object}` 才能一眼看出解读的是哪一场。
       'pages.intelligence.portal.dashboard.workLog.title.ox.interpretation',
       // 同一件事拿到不对象名时走这一份无槽位键：标题里不许印字面 `{object}`（缺值就是缺值）。
-      'pages.intelligence.portal.dashboard.workLog.title.ox.interpretationNoObject',
-      'pages.intelligence.portal.dashboard.workLog.title.ox.sourceCollection'
+      'pages.intelligence.portal.dashboard.workLog.title.ox.interpretationNoObject'
     ],
     detailRef: ['broadcast', 'web-backfill'],
     explicitlyExcluded: '不复制播报正文与对象名列表（明细表已有）；不把失败行改写成成功行——失败是发生过的事实；'
@@ -167,8 +165,7 @@ export const workLogActors: readonly WorkLogActorDeclaration[] = Object.freeze([
     eventKinds: ['work'],
     titleKeys: [
       'pages.intelligence.portal.dashboard.workLog.title.tiger.ruleTrigger',
-      'pages.intelligence.portal.dashboard.workLog.title.tiger.aiAction',
-      'pages.intelligence.portal.dashboard.workLog.title.tiger.sourceCollection'
+      'pages.intelligence.portal.dashboard.workLog.title.tiger.aiAction'
     ],
     detailRef: ['run', 'snapshot'],
     explicitlyExcluded: '不复制读数原值（FearGreedWork 头注：只记读数集里没有的东西）；不把「缺一路」写成「那一路看空」。'
@@ -217,7 +214,7 @@ export const workLogActors: readonly WorkLogActorDeclaration[] = Object.freeze([
     },
     writePoints: ['W2', 'W3'],
     eventKinds: ['work'],
-    titleKeys: ['pages.intelligence.portal.dashboard.workLog.title.dragon.aiAction', 'pages.intelligence.portal.dashboard.workLog.title.dragon.sourceCollection'],
+    titleKeys: ['pages.intelligence.portal.dashboard.workLog.title.dragon.aiAction'],
     detailRef: ['snapshot', 'table-row'],
     explicitlyExcluded: '不代替日历判超预期（判定归日历线，这里只抄引用）；不把 provider 值写成官方值。'
   },
@@ -298,8 +295,7 @@ export const workLogActors: readonly WorkLogActorDeclaration[] = Object.freeze([
     eventKinds: ['work'],
     titleKeys: [
       'pages.intelligence.portal.dashboard.workLog.title.goat.ruleTrigger',
-      'pages.intelligence.portal.dashboard.workLog.title.goat.aiAction',
-      'pages.intelligence.portal.dashboard.workLog.title.goat.sourceCollection'
+      'pages.intelligence.portal.dashboard.workLog.title.goat.aiAction'
     ],
     detailRef: ['run', 'table-row'],
     explicitlyExcluded: '不把两条腿的数据日合成一个字段（稳定币是 UTC 日、ETF 是美股交易日）；不复制缺口明细——复制就分叉。'
@@ -343,8 +339,7 @@ export const workLogActors: readonly WorkLogActorDeclaration[] = Object.freeze([
     eventKinds: ['work'],
     titleKeys: [
       'pages.intelligence.portal.dashboard.workLog.title.monkey.ruleTrigger',
-      'pages.intelligence.portal.dashboard.workLog.title.monkey.aiAction',
-      'pages.intelligence.portal.dashboard.workLog.title.monkey.sourceCollection'
+      'pages.intelligence.portal.dashboard.workLog.title.monkey.aiAction'
     ],
     detailRef: ['run', 'table-row'],
     explicitlyExcluded: '不复制成品段落与事实段（在 monkey_news_work 里）；不把「没判」写成「中性」。'
@@ -380,8 +375,7 @@ export const workLogActors: readonly WorkLogActorDeclaration[] = Object.freeze([
     eventKinds: ['work'],
     titleKeys: [
       'pages.intelligence.portal.dashboard.workLog.title.dog.ruleTrigger',
-      'pages.intelligence.portal.dashboard.workLog.title.dog.aiAction',
-      'pages.intelligence.portal.dashboard.workLog.title.dog.sourceCollection'
+      'pages.intelligence.portal.dashboard.workLog.title.dog.aiAction'
     ],
     detailRef: ['snapshot'],
     explicitlyExcluded: '不复制历史序列（只记窗口与覆盖，序列在读数集里）；不把两条腿的覆盖合成一个结论。'
