@@ -2,7 +2,7 @@ import {
   officialCalendarFeedsAvailability,
   type CalendarOfficialFeedsAvailability
 } from './officialCalendarAvailability'
-import { getIntelligenceSourceDefinition } from './sourceCatalog'
+import { sourceProjectionInputFromRegistries, type SourceProjectionInput, type SourceSiteDefinition } from './sourceProjectionInput'
 import type { SourceStaleMeasurements } from './pipelineHealth'
 import type { SourceStaleReason } from './sourceStaleness'
 import type {
@@ -17,24 +17,7 @@ import type {
   SourceView
 } from './sourceViewTypes'
 import type { IntelligenceSourceProfile } from '../schema/intelligenceSource'
-import {
-  agentRegistry,
-  allSources,
-  getAgent,
-  getPanel,
-  getProvider,
-  panelRegistry,
-  providerRegistry,
-} from './providerRegistry'
-import type {
-  AgentDefinition,
-  AgentId,
-  PanelDefinition,
-  PanelId,
-  ProviderDefinition,
-  SourceCategory,
-  SourceDefinition
-} from './providerRegistryTypes'
+import type { AgentId, PanelId, SourceCategory, SourceDefinition } from './providerRegistryTypes'
 
 /**
  * 连续失败达到这个次数，一个来源才算「多次失败」而不是「数据偏旧」。
@@ -135,7 +118,11 @@ export function isFailingHealthState(state: SourceHealthState): state is 'failed
 
 const categoryOrder: SourceCategory[] = ['macro', 'crypto', 'aggregate', 'system']
 
-function toView(source: SourceDefinition, state: ProjectionState): SourceView {
+function toView(
+  source: SourceDefinition,
+  state: ProjectionState,
+  collectionOwnerBySourceId?: Readonly<Record<string, 'adapter' | 'product'>>
+): SourceView {
   const enabled = state.enabledById?.[source.sourceId] === true
   const health = state.healthById?.[source.sourceId]
   const healthState = sourceHealthState({
@@ -154,7 +141,7 @@ function toView(source: SourceDefinition, state: ProjectionState): SourceView {
        节奏由产品自己的日历作业决定（`macroCalendarScheduleBackend`）。
      只信目录会漏掉 registry-only 的 feed——界面就画出一个「选完弹回、什么都没发生」的下拉
      （读者 2026-11-12 与 2026-11-13 两次复报）。 */
-  const catalogOwner = getIntelligenceSourceDefinition(source.sourceId)?.collectionOwner
+  const catalogOwner = collectionOwnerBySourceId?.[source.sourceId]
   const productOwnedCollection = catalogOwner === 'product'
     || source.collection === 'job'
     || source.collection === 'none'
@@ -205,7 +192,7 @@ export type SourceConfigSurface = Readonly<{
 }>
 
 export function sourceConfigSurface(input: {
-  definitions?: readonly SourceDefinition[]
+  definitions: readonly SourceDefinition[]
   profileById: Readonly<Record<string, IntelligenceSourceProfile>>
   healthById: Readonly<Record<string, SourceHealthFact>>
   jobRegisteredById: Readonly<Record<string, boolean>>
@@ -218,7 +205,7 @@ export function sourceConfigSurface(input: {
   panelId?: PanelId
   sourceId?: string
 }): SourceConfigSurface {
-  const definitions = (input.definitions ?? allSources()).filter((source) => {
+  const definitions = input.definitions.filter((source) => {
     if (input.panelId !== undefined && !source.panels.includes(input.panelId)) return false
     if (input.sourceId !== undefined && source.sourceId !== input.sourceId) return false
     return true
@@ -271,27 +258,21 @@ export function sourceConfigSurface(input: {
   }
 }
 
-function groupByProvider(sources: SourceView[]): ProviderView[] {
+function groupByProvider(sources: SourceView[], siteById: ReadonlyMap<string, SourceSiteDefinition>): ProviderView[] {
   const providers = new Map<string, Omit<ProviderView, 'healthMarker'>>()
   for (const source of sources) {
-    const provider = getProvider(source.providerId)
+    const provider = siteById.get(source.providerId)
     if (!provider) continue
     const existing = providers.get(provider.providerId)
     if (existing) {
       existing.sources.push(source)
     } else {
-      /* An explicitly named anchor wins; otherwise keep the old derivation (the first source an
-       adapter collects), so every provider that does not state one behaves exactly as before. */
-    const credentialSource = (provider.credentialSourceId === undefined
-      ? undefined
-      : provider.sources.find((candidate) => candidate.sourceId === provider.credentialSourceId))
-      ?? provider.sources.find((candidate) => candidate.collection === 'adapter')
       providers.set(provider.providerId, {
         providerId: provider.providerId,
         displayName: provider.displayName,
         category: provider.category,
         credential: provider.credential,
-        ...(credentialSource ? { credentialSourceId: credentialSource.sourceId } : {}),
+        ...(provider.credentialSourceId === undefined ? {} : { credentialSourceId: provider.credentialSourceId }),
         ...(provider.website ? { website: provider.website } : {}),
         ...(provider.signupUrl ? { signupUrl: provider.signupUrl } : {}),
         ...(provider.invite ? { invite: true } : {}),
@@ -317,31 +298,32 @@ function countView(sources: SourceView[]) {
  * The global inventory: every source that is not hidden, plus enabled hidden
  * sources so an active collector can always be found and disabled.
  */
-export function settingsView(state: ProjectionState = {}): SettingsView {
-  const sources = allSources()
+export function settingsView(state: ProjectionState = {}, input: SourceProjectionInput = sourceProjectionInputFromRegistries()): SettingsView {
+  const siteById = new Map(input.sites.map((site) => [site.providerId, site]))
+  const sources = input.sources
     .filter((source) => source.visibility !== 'hidden' || state.enabledById?.[source.sourceId] === true)
-    .map((source) => toView(source, state))
+    .map((source) => toView(source, state, input.collectionOwnerBySourceId))
 
   const groups = categoryOrder
     .map((category) => ({
       category,
-      providers: groupByProvider(sources.filter((source) => getProvider(source.providerId)?.category === category))
+      providers: groupByProvider(sources.filter((source) => siteById.get(source.providerId)?.category === category), siteById)
     }))
     .filter((group) => group.providers.length > 0)
 
   return { groups, counts: countView(sources) }
 }
 
-export function agentView(agentId: AgentId, state: ProjectionState = {}): AgentView | undefined {
-  const agent = getAgent(agentId)
+export function agentView(agentId: AgentId, state: ProjectionState = {}, input: SourceProjectionInput = sourceProjectionInputFromRegistries()): AgentView | undefined {
+  const agent = (input.agents ?? []).find((candidate) => candidate.agentId === agentId)
   if (!agent) return undefined
   const groups = agent.groups.map((group) => ({
     groupId: group.groupId,
     tier: group.tier,
     sources: group.sourceIds
-      .map((sourceId) => allSources().find((source) => source.sourceId === sourceId))
+      .map((sourceId) => input.sources.find((source) => source.sourceId === sourceId))
       .filter((source): source is SourceDefinition => Boolean(source))
-      .map((source) => toView(source, state))
+      .map((source) => toView(source, state, input.collectionOwnerBySourceId))
   }))
   const sources = groups.flatMap((group) => group.sources)
   return {
@@ -355,17 +337,18 @@ export function agentView(agentId: AgentId, state: ProjectionState = {}): AgentV
   }
 }
 
-export function panelView(panelId: PanelId, state: ProjectionState = {}): PanelView | undefined {
-  const panel = getPanel(panelId)
+export function panelView(panelId: PanelId, state: ProjectionState = {}, input: SourceProjectionInput = sourceProjectionInputFromRegistries()): PanelView | undefined {
+  const panel = (input.panels ?? []).find((candidate) => candidate.panelId === panelId)
   if (!panel) return undefined
-  const sources = allSources()
+  const siteById = new Map(input.sites.map((site) => [site.providerId, site]))
+  const sources = input.sources
     .filter((source) => source.panels.includes(panelId))
     .filter((source) => source.agents.includes(panel.agentId))
     .filter((source) => source.visibility !== 'hidden' || state.enabledById?.[source.sourceId] === true)
-    .map((source) => toView(source, state))
+    .map((source) => toView(source, state, input.collectionOwnerBySourceId))
   return {
     panel,
-    providers: groupByProvider(sources),
+    providers: groupByProvider(sources, siteById),
     counts: { sources: sources.length, enabled: sources.filter((source) => source.enabled).length },
     ...(panelId === 'economic-calendar'
       ? { calendarOfficialFeeds: officialCalendarFeedsAvailability(sources) }
@@ -373,18 +356,18 @@ export function panelView(panelId: PanelId, state: ProjectionState = {}): PanelV
   }
 }
 
-export function countAgentGroups(agentId: AgentId): number {
-  return getAgent(agentId)?.groups.length ?? 0
+export function countAgentGroups(agentId: AgentId, input: SourceProjectionInput = sourceProjectionInputFromRegistries()): number {
+  return (input.agents ?? []).find((candidate) => candidate.agentId === agentId)?.groups.length ?? 0
 }
 
-export function countAgentSources(agentId: AgentId): number {
-  return agentView(agentId)?.counts.sources ?? 0
+export function countAgentSources(agentId: AgentId, input: SourceProjectionInput = sourceProjectionInputFromRegistries()): number {
+  return agentView(agentId, {}, input)?.counts.sources ?? 0
 }
 
-export function providerCount(): number {
-  return providerRegistry.length
+export function providerCount(input: SourceProjectionInput = sourceProjectionInputFromRegistries()): number {
+  return input.sites.length
 }
 
-export function panelCount(): number {
-  return panelRegistry.length
+export function panelCount(input: SourceProjectionInput = sourceProjectionInputFromRegistries()): number {
+  return input.panels?.length ?? 0
 }

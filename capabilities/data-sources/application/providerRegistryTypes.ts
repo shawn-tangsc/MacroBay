@@ -1,4 +1,3 @@
-import type { MarketFactId } from '../contracts/factSources'
 
 /**
  * 数据源注册表的**契约**：源定义、提供方定义、激活分组、面板。
@@ -64,7 +63,8 @@ export type SourceDefinition = {
    * （`SourceDefinition & { enabled, jobRegistered }`）；放 catalog 就得跨两张表拼，
    * 拼出来的答案和调度器看的不是同一个对象。声明了不等于归你——还要开着、作业真注册着。
    */
-  provides?: readonly MarketFactId[]
+  /** 这个源能供哪些事实（事实 id 由产品声明）。 */
+  provides?: readonly string[]
   /**
    * 供维护/备用：今天没有任何读者可见产出。
    *

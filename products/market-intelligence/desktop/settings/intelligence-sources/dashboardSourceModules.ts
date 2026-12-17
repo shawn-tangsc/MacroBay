@@ -11,7 +11,7 @@
  * - 一个源被多个模块用就**在每个模块下各出现一次**（读者按模块找源）。
  * - 反查（源 → 模块）由 `modulesUsingSource` 算，组件里不许再存第二份映射。
  */
-import type { MarketFactId } from '@capabilities/data-sources'
+import type { MarketFactId } from '../../../contracts/factSources'
 
 export type DashboardCell = Readonly<{
   /** 格名（读数格叫法，取自冻结文档 §1/§3）；`''` = 这一行不写格名、只列源名。 */

@@ -7,6 +7,7 @@ import {
 } from '@capabilities/data-sources'
 import { allSources, type AgentId, type PanelId } from '@capabilities/data-sources'
 import { projectJobRegistration } from './sourceJobRegistration'
+import { productSourceProjectionInput } from './sourceProjectionInput'
 import { getIntelligenceAdapter } from '../adapters/adapterRegistry'
 import type { IntelligencePipeline } from './intelligencePipeline'
 import type { SourceWriteFailureView } from './calendarStandardWriteReader'
@@ -212,6 +213,8 @@ export function createIntelligenceSourcesService(deps: {
     appliedRuntimeFingerprintBySource.set(profile.sourceId, fingerprint)
   }
 
+  const projectionInput = productSourceProjectionInput()
+
   function jobRegistration(): Record<string, boolean> {
     // 只认真实排期：`listSchedules()` 里没有这个源的作业，它就是「未安排」——不从启用开关反推。
     const scheduled = new Set(deps.jobRuntime.listSchedules().map((definition) => definition.id))
@@ -387,7 +390,7 @@ export function createIntelligenceSourcesService(deps: {
 
     async getSettingsView(): Promise<SettingsView> {
       // 全量：事实只算一次（`readConfigSurface`），这里只把它摊成设置视图。
-      return settingsView((await readConfigSurface()).surface.state)
+      return settingsView((await readConfigSurface()).surface.state, projectionInput)
     },
 
     /** C4-S0：一份事实的唯一计算点在 `sourceProjection.sourceConfigSurface`（见本文件 `readConfigSurface`）。 */
@@ -406,12 +409,12 @@ export function createIntelligenceSourcesService(deps: {
       const profiles = await deps.profileStore.listProfiles()
       const enabledById: Record<string, boolean> = {}
       for (const profile of profiles) enabledById[profile.sourceId] = profile.enabled === true
-      return agentView(input.agentId as AgentId, { enabledById, jobRegisteredById: jobRegistration() })
+      return agentView(input.agentId as AgentId, { enabledById, jobRegisteredById: jobRegistration() }, projectionInput)
     },
 
     async getPanelView(input: { panelId: string }): Promise<PanelView | undefined> {
       // 面板：同一份事实，只按 `panelId` 筛源；形状还是那一个。
-      return panelView(input.panelId as PanelId, (await readConfigSurface({ panelId: input.panelId as PanelId })).surface.state)
+      return panelView(input.panelId as PanelId, (await readConfigSurface({ panelId: input.panelId as PanelId })).surface.state, projectionInput)
     },
 
     async getPageState(input?: { sourceId?: string }) {

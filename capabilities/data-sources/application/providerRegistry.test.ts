@@ -12,7 +12,6 @@ import {
 } from '@capabilities/data-sources'
 import { createDefaultSourceProfile, resolveRuntimeConfig } from './sourceRuntimeConfig'
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
-import { resolveFactSource } from '@capabilities/data-sources'
 import { resolveSourceCapabilities } from '@capabilities/data-sources'
 import { agentView, countAgentGroups, panelView, settingsView } from '@capabilities/data-sources'
 
@@ -66,11 +65,6 @@ describe('provider registry contract', () => {
   it('declares the ETF fact on exactly the two sources that can serve it', () => {
     const claimants = allSources().filter((source) => source.provides?.includes('etf-net-flow') === true)
     expect(claimants.map((source) => source.sourceId).sort()).toEqual(['0xrouter-aggregate-provider', 'cryptoetf-etf-flows'])
-    // 通用解析器仍是 fail-closed（两源同时合格 = conflict）；**ETF 那条链自己按优先级解析**，
-    // 不调用它——见 `intelligenceModuleMarketData` 的 `etfSourcePrecedence`。
-    const running = allSources().map((source) => ({ ...source, enabled: true, jobRegistered: true }))
-    const conflicted = resolveFactSource({ factId: 'etf-net-flow', sources: running })
-    expect(conflicted.kind).toBe('conflict')
   })
 
   it('keeps the verification-only marker only on providers that still collect nothing', () => {

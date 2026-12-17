@@ -40,7 +40,7 @@ import { createCapitalConditionsStateJsonStorage, createCapitalConditionsCurrent
 import { createCapitalConditionsSnapshotQueryService } from './capital-conditions/capitalConditionsSnapshotQuery'
 import { createZeroXRouterCalendarEvidenceAdmissionService } from './macro-calendar/0xrouter-calendar/zeroXRouterCalendarEvidenceAdmissionService'
 import { createMacroCalendarEvidenceStore } from './macro-calendar/macroCalendarEvidenceStore'
-import { resolveFactSource, type FactSourceResolution, type MarketFactId } from '@capabilities/data-sources'
+import { resolveFactSource, type FactSourceResolution, type MarketFactId } from '../../contracts/factSources'
 import type { MacroCalendarEvidenceArchive } from './macro-calendar/macroCalendarEvidenceArchive'
 import type { IntelligencePipeline } from './application/intelligencePipeline'
 import type { RawRecordStore } from '@capabilities/data-sources'

@@ -16,7 +16,7 @@ export type MarketFactId = 'etf-net-flow'
 /** The part of a source definition the resolver needs; `SourceView` satisfies it. */
 export type FactSourceCandidate = Readonly<{
   sourceId: string
-  provides?: readonly MarketFactId[]
+  provides?: readonly string[]
   enabled?: boolean
   jobRegistered?: boolean
   readiness?: string

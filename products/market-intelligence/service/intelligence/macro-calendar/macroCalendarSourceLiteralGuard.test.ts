@@ -23,7 +23,13 @@ import { describe, expect, it } from 'vitest'
  */
 const PRODUCT = new URL('../../../', import.meta.url).pathname
 /** 扫描根的**期望值**：改扫描根必须同时改这里，diff 里藏不住。 */
-const EXPECTED_ROOTS = Object.freeze(['service/intelligence/macro-calendar', 'desktop', 'contracts'])
+const EXPECTED_ROOTS = Object.freeze([
+  'service/intelligence/macro-calendar',
+  'desktop',
+  'contracts',
+  // 配置页 UI 已归 capabilities/data-sources/ui（d7160b234）；仍要扫，否则里面按源分支会悄悄漏掉。
+  '../../capabilities/data-sources/ui'
+])
 const ROOTS = EXPECTED_ROOTS
 const PATTERN = /(['"`])(?:narwhal|0xrouter|Narwhal|0xRouter)\1|marketCalendarProviderId|marketCalendarLegacyProviderId|marketCalendarSourceName|macro-calendar-narwhal|macro-calendar-0xrouter/g
 const SOURCE_NAME = /narwhal|0xrouter/i
@@ -87,11 +93,16 @@ function readBaseline(): Baseline {
 }
 
 /** 当前每个文件的命中数：与基线同一套数法，别处不许再算一遍。 */
+function baselinePathOf(file: string): string {
+  const rel = relative(PRODUCT, file)
+  return rel.startsWith('../') ? rel.replace(/^(?:\.\.\/)+/u, '') : rel
+}
+
 function currentCounts(): Record<string, number> {
   const current: Record<string, number> = {}
   for (const root of ROOTS) {
     for (const file of files(join(PRODUCT, root))) {
-      const rel = relative(PRODUCT, file)
+      const rel = baselinePathOf(file)
       const source = readFileSync(file, 'utf8')
       const isI18n = rel.includes('shared/i18n/')
       const hits = isI18n
@@ -260,6 +271,6 @@ describe('名表位置与扫描根', () => {
 
   it('扫描根清单不许被悄悄放宽', () => {
     expect([...ROOTS]).toEqual([...EXPECTED_ROOTS])
-    expect(EXPECTED_ROOTS.length).toBe(3)
+    expect(EXPECTED_ROOTS.length).toBe(4)
   })
 })

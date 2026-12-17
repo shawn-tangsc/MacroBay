@@ -1,4 +1,4 @@
-import type { MarketFactId } from '@capabilities/data-sources'
+import type { MarketFactId } from '../../../contracts/factSources'
 
 import { allSources } from '@capabilities/data-sources'
 

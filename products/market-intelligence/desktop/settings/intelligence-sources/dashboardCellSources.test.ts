@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { allSources, getSource } from '@capabilities/data-sources'
-import { resolveFactSource } from '@capabilities/data-sources'
+import { resolveFactSource } from '../../../contracts/factSources'
 import { DASHBOARD_SOURCE_MODULES, modulesForBusiness } from './dashboardSourceModules'
 
 /**

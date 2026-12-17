@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { resolveFactSource } from '@capabilities/data-sources'
+import { resolveFactSource } from './factSources'
 
 /**
  * 事实归属的解析：谁在供数由配置算出来，不写死 id。

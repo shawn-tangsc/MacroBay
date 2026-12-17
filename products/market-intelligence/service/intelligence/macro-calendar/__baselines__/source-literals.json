@@ -41,11 +41,11 @@
       "count": 2,
       "why": "按源分支的既有实现（新增必须在此写清为什么该留；目标是清零）"
     },
-    "desktop/settings/intelligence-sources/BusinessSettingsView.tsx": {
+    "capabilities/data-sources/ui/BusinessSettingsView.tsx": {
       "count": 1,
       "why": "按源分支的既有实现（新增必须在此写清为什么该留；目标是清零）"
     },
-    "desktop/settings/intelligence-sources/SourcesSettingsPane.tsx": {
+    "capabilities/data-sources/ui/SourcesSettingsPane.tsx": {
       "count": 1,
       "why": "按源分支的既有实现（新增必须在此写清为什么该留；目标是清零）"
     },
