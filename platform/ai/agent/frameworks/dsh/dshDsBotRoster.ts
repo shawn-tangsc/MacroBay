@@ -323,6 +323,8 @@ export type RosterDeps = {
   dshHome?: string
   /** 观潮技能目录（SKILL.md 来源）；不存在就不挂。 */
   skillsRoot?: string
+  /** 平台技能目录（开发期仓库路径 / 打包后 resourcesPath/skills/platform）；不存在就不挂。 */
+  platformSkillsRoot?: string
   /**
    * `create-only`：**只建缺失的角色**，已存在的一个字节都不动（不同步指令/头像，不碰 Chief 与祖师爷）。
    * 用户 2026-12-10：启动只补缺，改配置与重建都要人点。缺省仍是 `full`（首次安装与手动应用走它）。

@@ -18,6 +18,8 @@
 
 import { ensureDsBotRoster, type RosterOutcome } from './dshDsBotRoster.ts'
 import { buildRosterRunInput } from './dshDsBotRosterInputs.ts'
+import { existsSync } from 'node:fs'
+import { existingPlatformSkillsRoot } from '../../skills/skillRoots.ts'
 import {
   inspectRosterPending,
   isRosterEmpty,
@@ -36,6 +38,8 @@ export type DsBotStartupOnceDeps = {
   fetchImpl: typeof fetch
   sessionExists: (botId: string) => boolean
   skillsRoot?: string
+  /** 测试/演示可显式覆盖；不给就按运行环境解析开发期或打包后的平台技能根。 */
+  platformSkillsRoot?: string
   chiefAvatar?: { dataUrl: string }
   /** 会话目录字节数（报告的「会归档多大」）；拿不到就不传。 */
   sessionBytes?: (botId: string) => number | undefined
@@ -58,6 +62,12 @@ export function resetStartupGateForTest(): void {
 }
 
 function rosterInputOf(deps: DsBotStartupOnceDeps) {
+  // 只在主技能根已配置时才把平台根接进来：没配技能根的调用方保持「不挂技能」的原行为。
+  const platformSkillsRoot = deps.platformSkillsRoot ?? (deps.skillsRoot === undefined ? undefined : existingPlatformSkillsRoot({
+    appPath: globalThis.process.cwd(),
+    resourcesPath: globalThis.process.resourcesPath,
+    exists: (path) => existsSync(path)
+  }))
   return buildRosterRunInput({
     dshHome: deps.dshHome,
     root: deps.root,
@@ -66,6 +76,7 @@ function rosterInputOf(deps: DsBotStartupOnceDeps) {
     fetchImpl: deps.fetchImpl,
     sessionExists: deps.sessionExists,
     ...(deps.skillsRoot === undefined ? {} : { skillsRoot: deps.skillsRoot }),
+    ...(platformSkillsRoot === undefined ? {} : { platformSkillsRoot }),
     ...(deps.chiefAvatar === undefined ? {} : { chiefAvatar: deps.chiefAvatar })
   })
 }

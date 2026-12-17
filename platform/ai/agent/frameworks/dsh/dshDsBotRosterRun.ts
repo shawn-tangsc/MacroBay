@@ -165,7 +165,7 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
     channelBotInstructionsStale ? 'channel-bot-instructions' : null
   ].filter((action): action is string => action !== null)
 
-  if (pendingActions.length === 0 && !skillMountNeeded({ plans: skillPlansWithChannel(deps.plans, channelBot), bots: liveBots, pendingPlans: pending, skillsRoot: deps.skillsRoot, dshHome: deps.dshHome, rosterMap: map })) {
+  if (pendingActions.length === 0 && !skillMountNeeded({ plans: skillPlansWithChannel(deps.plans, channelBot), bots: liveBots, pendingPlans: pending, skillsRoot: deps.skillsRoot, platformSkillsRoot: deps.platformSkillsRoot, dshHome: deps.dshHome, rosterMap: map })) {
     deps.log?.('dsh.roster.noop', { reason: 'no-pending-actions' })
     // 权限档已是对的也要留一条「跳过」——否则「注册即仅可查看」在日志里看不出是否生效。
     if (channelBot !== undefined) {
@@ -314,7 +314,7 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
   }
 
   // 技能挂载放建角色之后（新建的才拿得到 id）；只补缺、失败即停手。
-  if (!(await mountRosterSkills({ plans: skillPlansWithChannel(deps.plans, channelBot), bots: liveBots, skillsRoot: deps.skillsRoot, dshHome: deps.dshHome, rosterMap: map, post, log: deps.log, outcome }))) return outcome
+  if (!(await mountRosterSkills({ plans: skillPlansWithChannel(deps.plans, channelBot), bots: liveBots, skillsRoot: deps.skillsRoot, platformSkillsRoot: deps.platformSkillsRoot, dshHome: deps.dshHome, rosterMap: map, post, log: deps.log, outcome }))) return outcome
 
   if (deps.mode === 'create-only') {
     // 启动路径到此为止：只补了缺的角色，别的一律不动（用户 2026-12-10）。
@@ -375,7 +375,7 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
     return outcome
   }
 
-  if (outcome.created.some((entry) => entry.id === CHANNEL_BOT_PRESET_ID) && !(await mountChannelBotSkills({ channelBot, existing, liveBots, created: outcome.created, skillsRoot: deps.skillsRoot, dshHome: deps.dshHome, rosterMap: map, post, log: deps.log, outcome }))) return outcome
+  if (outcome.created.some((entry) => entry.id === CHANNEL_BOT_PRESET_ID) && !(await mountChannelBotSkills({ channelBot, existing, liveBots, created: outcome.created, skillsRoot: deps.skillsRoot, platformSkillsRoot: deps.platformSkillsRoot, dshHome: deps.dshHome, rosterMap: map, post, log: deps.log, outcome }))) return outcome
 
   // 3) Chief 由它自建，我们只补人设：走它自己的 update-bot 路由，**不直写 state.json**。
   if (deps.chiefInstructions !== undefined && chief !== undefined) {

@@ -96,6 +96,8 @@ export function planSkillMounting(input: {
   skills: readonly SkillPlan[]
   bots: readonly SkillTarget[]
   skillsRoot: string
+  /** 可选：平台技能根（祖师爷的 liuyao/meihua 在这里，不在产品根）。 */
+  platformSkillsRoot?: string
   library: Readonly<Record<string, SkillLibraryItem>>
   rosterMap?: Readonly<Record<string, string>>
   readSkill?: (path: string) => SkillReadResult | undefined
@@ -111,10 +113,17 @@ export function planSkillMounting(input: {
     const mapped = input.rosterMap?.[skill.id]
     const bot = (mapped === undefined ? undefined : byId.get(mapped)) ?? byName.get(skill.name)
     for (const dir of skill.skillDirs) {
-      const path = join(input.skillsRoot, dir, 'SKILL.md')
-      const file = read(path)
+      const primaryPath = join(input.skillsRoot, dir, 'SKILL.md')
+      const roots = input.platformSkillsRoot === undefined || input.platformSkillsRoot === input.skillsRoot
+        ? [input.skillsRoot]
+        : [input.skillsRoot, input.platformSkillsRoot]
+      let file: SkillReadResult | undefined
+      for (const root of roots) {
+        file = read(join(root, dir, 'SKILL.md'))
+        if (file !== undefined) break
+      }
       if (file === undefined) {
-        if (!missing.some((item) => item.name === dir)) missing.push({ name: dir, path })
+        if (!missing.some((item) => item.name === dir)) missing.push({ name: dir, path: primaryPath })
         continue
       }
       // 同名技能只写一次（四个写手共用 publish-write）。
@@ -156,17 +165,20 @@ export function skillMountNeeded(input: {
   bots: ReadonlyArray<{ id: string; name: string; capabilities?: readonly string[] }>
   pendingPlans?: readonly RosterSkillPlan[]
   skillsRoot?: string
+  platformSkillsRoot?: string
   dshHome?: string
   rosterMap?: RosterMap
 }): boolean {
-  if (!skillsRootUsable(input.skillsRoot) || input.dshHome === undefined) return false
+  const skillsRoot = skillsRootUsable(input.skillsRoot) ? input.skillsRoot : input.platformSkillsRoot
+  if (!skillsRootUsable(skillsRoot) || input.dshHome === undefined) return false
   const plans = input.plans.filter((plan) => (plan.skillDirs?.length ?? 0) > 0)
   if (plans.length === 0) return false
   if ((input.pendingPlans ?? []).some((plan) => (plan.skillDirs?.length ?? 0) > 0)) return true
   const { work } = planSkillMounting({
     skills: plans.map((plan) => ({ id: plan.id, name: plan.name, skillDirs: plan.skillDirs ?? [] })),
     bots: input.bots.map((bot) => ({ id: bot.id, name: bot.name, capabilities: bot.capabilities ?? [] })),
-    skillsRoot: input.skillsRoot,
+    skillsRoot,
+    ...(input.platformSkillsRoot === undefined ? {} : { platformSkillsRoot: input.platformSkillsRoot }),
     library: readCapabilityLibrary(input.dshHome),
     ...(input.rosterMap === undefined ? {} : { rosterMap: input.rosterMap })
   })
@@ -181,19 +193,22 @@ export async function mountRosterSkills(input: {
   plans: readonly RosterSkillPlan[]
   bots: ReadonlyArray<{ id: string; name: string; capabilities?: readonly string[] }>
   skillsRoot?: string
+  platformSkillsRoot?: string
   dshHome?: string
   rosterMap?: RosterMap
   post: (endpoint: string, payload: Record<string, unknown>) => Promise<Response | null>
   log?: (event: string, fields?: Record<string, unknown>) => void
   outcome: RosterOutcome
 }): Promise<boolean> {
-  if (!skillsRootUsable(input.skillsRoot) || input.dshHome === undefined) return true
+  const skillsRoot = skillsRootUsable(input.skillsRoot) ? input.skillsRoot : input.platformSkillsRoot
+  if (!skillsRootUsable(skillsRoot) || input.dshHome === undefined) return true
   const plans = input.plans.filter((plan) => (plan.skillDirs?.length ?? 0) > 0)
   if (plans.length === 0) return true
   const planned = planSkillMounting({
     skills: plans.map((plan) => ({ id: plan.id, name: plan.name, skillDirs: plan.skillDirs ?? [] })),
     bots: input.bots.map((bot) => ({ id: bot.id, name: bot.name, capabilities: bot.capabilities ?? [] })),
-    skillsRoot: input.skillsRoot,
+    skillsRoot,
+    ...(input.platformSkillsRoot === undefined ? {} : { platformSkillsRoot: input.platformSkillsRoot }),
     library: readCapabilityLibrary(input.dshHome),
     ...(input.rosterMap === undefined ? {} : { rosterMap: input.rosterMap })
   })
@@ -218,6 +233,7 @@ export async function mountChannelBotSkills(input: {
   liveBots: Array<{ id: string; name: string; capabilities?: readonly string[] }>
   created: ReadonlyArray<{ id: string; botId: string }>
   skillsRoot?: string
+  platformSkillsRoot?: string
   dshHome?: string
   rosterMap?: RosterMap
   post: (endpoint: string, payload: Record<string, unknown>) => Promise<Response | null>
@@ -235,6 +251,7 @@ export async function mountChannelBotSkills(input: {
     plans: [plan],
     bots: input.liveBots,
     skillsRoot: input.skillsRoot,
+    ...(input.platformSkillsRoot === undefined ? {} : { platformSkillsRoot: input.platformSkillsRoot }),
     dshHome: input.dshHome,
     rosterMap: input.rosterMap,
     post: input.post,

@@ -68,6 +68,24 @@ describe('planSkillMounting', () => {
     expect(work.attach.some((item) => item.botId === 'b-w1' && item.name === 'publish-write')).toBe(false)
   })
 
+  it('产品技能根里没有的目录回退到平台技能根查找并在能力库里保存', () => {
+    const product = rootWith({ 'publish-write': '写写写' })
+    const platform = rootWith({ liuyao: '起卦流程', meihua: '梅花流程' })
+    const { work, missing } = planSkillMounting({
+      skills: [{ id: 'channel-bot', name: '祖师爷', skillDirs: ['liuyao', 'meihua'] }],
+      bots: [{ id: 'b-founder', name: '祖师爷', capabilities: [] }],
+      skillsRoot: product,
+      platformSkillsRoot: platform,
+      library: {}
+    })
+    expect(missing).toEqual([])
+    expect(work.save.map((item) => item.name)).toEqual(['liuyao', 'meihua'])
+    expect(work.attach).toEqual([
+      { botId: 'b-founder', name: 'liuyao' },
+      { botId: 'b-founder', name: 'meihua' }
+    ])
+  })
+
   it('文件读不到：进 missing，不写空技能', () => {
     const root = rootWith({ 'publish-write': '写写写' })
     const { work, missing } = planSkillMounting({ skills, bots, skillsRoot: root, library: {} })

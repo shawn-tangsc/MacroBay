@@ -26,3 +26,19 @@ export function builtinSkillResourceRoots(input: Readonly<{
     join(input.resourcesPath, ...PLATFORM_SKILLS_RESOURCE_DIR)
   ]
 }
+
+/**
+ * 运行时当前实际存在的平台技能根：开发期取仓库路径，打包后取 `resourcesPath` 那一条。
+ * 两条都不存在时返回 undefined，由调用方决定怎么记，不在这里造一个不存在的路径。
+ */
+export function existingPlatformSkillsRoot(input: Readonly<{
+  appPath: string
+  resourcesPath?: string
+  exists: (path: string) => boolean
+}>): string | undefined {
+  const roots = [
+    join(input.appPath, ...PLATFORM_SKILLS_DEV_DIR),
+    ...(input.resourcesPath === undefined ? [] : [join(input.resourcesPath, ...PLATFORM_SKILLS_RESOURCE_DIR)])
+  ]
+  return roots.find(input.exists)
+}
