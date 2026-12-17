@@ -145,3 +145,11 @@ export {
   type RegistryAuditInput,
   type SourceSiteUsageReport
 } from './application/sourceRegistryConsistency'
+
+export {
+  createRawRecordRetentionTarget,
+  logRawRecordRetention,
+  rawRecordRetentionPolicy,
+  type RawRecordRetentionRun
+} from './retention/rawRecordRetention'
+export type { MarketHistoryRetentionResult, RetainedStore } from './retention/retainedStore'

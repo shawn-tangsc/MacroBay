@@ -1,5 +1,5 @@
 import type { JobRuntime } from '@platform/jobs'
-import { barRetentionCutoffs, type BarRetentionCutoffs } from '@capabilities/data-sources'
+import { barRetentionCutoffs, type MarketHistoryRetentionResult, type RetainedStore } from '@capabilities/data-sources'
 
 /**
  * The daily pass that keeps both market stores inside their retention policy.
@@ -29,18 +29,7 @@ type StoreId = keyof typeof marketHistoryRetentionPolicy.stores
  * pass ran at all. `capped` says the pass hit its own row budget and more is waiting — without it a
  * capped store would look finished.
  */
-export type MarketHistoryRetentionResult = Readonly<{ thinned: number; deleted: number; ledgerDeleted?: number; triggerLedgerDeleted?: number; bytesBefore?: number; bytesAfter?: number; oldestKeptAtMs: number | null; capped?: boolean }>
-/**
- * What a store has to offer to be retained: the pass itself, and somewhere to write its own ledger.
- *
- * The pass is handed the instant as well as the bar cutoffs, because the stores do not share one window:
- * market bars keep eight days hot and drop at thirty, while an analysis conclusion is kept fourteen days
- * and deleted whole. One clock reading feeds both, so no two stores can disagree about which night it is.
- */
-export type RetainedStore = Readonly<{
-  retention: (input: Readonly<{ atMs: number; cutoffs: BarRetentionCutoffs }>) => MarketHistoryRetentionResult
-  note: (key: string, value: string) => void
-}>
+export type { MarketHistoryRetentionResult, RetainedStore } from '@capabilities/data-sources'
 
 export type MarketHistoryRetentionSummary = Readonly<{
   atMs: number

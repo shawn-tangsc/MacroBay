@@ -1,5 +1,5 @@
 import type { RawRecordStore } from '@capabilities/data-sources'
-import type { RetainedStore } from './marketHistoryRetentionJob'
+import type { RetainedStore } from './retainedStore'
 
 /**
  * 通用原文记录的保留期，与它挂的那一跑。
@@ -8,7 +8,7 @@ import type { RetainedStore } from './marketHistoryRetentionJob'
  * 配额走），所以这一站只对「通用采集」生效。
  *
  * 这一站没有自己的调度，也没有自己的键值台账：任务、时钟与启动那一次都归
- * `market-intelligence.retain-market-history`。这不是省事——那个作业**没有任何用户开关能摘掉**
+ * `retain-market-history`。这不是省事——那个作业**没有任何用户开关能摘掉**
  * （`registerMarketHistoryRetentionJob` 启动即 `setSchedule`，全仓没有一处对它 `removeSchedule`；
  * 唯一的摘除是进入示例模式时把所有调度一起停掉再装回来）。所以把原始记录挂上去，读者关不掉它，
  * 也就不会出现「记录只增不减」的第二条路径。
