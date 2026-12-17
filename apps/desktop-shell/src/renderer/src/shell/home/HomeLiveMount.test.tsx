@@ -312,7 +312,10 @@ describe('首页真实模式：三态与数据', () => {
     const row = dom.querySelector<HTMLButtonElement>('button.mbh-task--clickable')
     expect(row).not.toBeNull()
     expect(row!.getAttribute('aria-label')).toContain('打开详情')
-    expect(row!.getAttribute('aria-expanded')).toBe('false')
+    expect(row!.getAttribute('aria-label')).toContain('已完成')
+    expect(row!.getAttribute('aria-haspopup')).toBe('dialog')
+    expect(row!.getAttribute('aria-expanded')).toBeNull()
+    expect(row!.getAttribute('aria-current')).toBeNull()
     await act(async () => row!.click())
     await act(async () => {
       await Promise.resolve()
@@ -326,7 +329,10 @@ describe('首页真实模式：三态与数据', () => {
     expect(document.body.querySelector('.agent-hall__detail-default')).not.toBeNull()
     expect(drawer!.textContent).toContain('答题摘要')
     expect(drawer!.textContent).toContain('真实对象')
-    expect(dom.querySelector('button.mbh-task--clickable')?.getAttribute('aria-expanded')).toBe('true')
+    const selectedRow = dom.querySelector('button.mbh-task--clickable')
+    expect(selectedRow?.getAttribute('aria-haspopup')).toBe('dialog')
+    expect(selectedRow?.getAttribute('aria-expanded')).toBeNull()
+    expect(selectedRow?.getAttribute('aria-current')).toBe('true')
   })
 
   it('首页投影随 appended / activity 事件刷新（值班条等派生数据跟上）', async () => {

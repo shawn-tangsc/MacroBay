@@ -1776,7 +1776,7 @@ export const platformText: Record<AppLanguage, PlatformText> = {
         loadEarlier: '加载更早的记录',
         rolesEmpty: '还没有角色',
         tasksEmpty: '还没有工作记录',
-        openTask: '打开详情：{name} · {job}'
+        openTask: '打开详情：{name} · {job} · {badge}'
       },
       fixed: {
         coordinator: 'Chief Bot · 调配中枢',
@@ -3297,7 +3297,7 @@ export const platformText: Record<AppLanguage, PlatformText> = {
         loadEarlier: 'Load earlier records',
         rolesEmpty: 'No roles yet',
         tasksEmpty: 'No work records yet',
-        openTask: 'Open details: {name} · {job}'
+        openTask: 'Open details: {name} · {job} · {badge}'
       },
       fixed: {
         coordinator: 'Chief Bot · dispatch',

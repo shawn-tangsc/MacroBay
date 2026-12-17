@@ -93,7 +93,8 @@ function HomeTaskItem({
       type="button"
       className={`mbh-task mbh-task--clickable${selected === true ? ' is-selected' : ''}`}
       aria-label={openLabel}
-      aria-expanded={selected === true}
+      aria-haspopup="dialog"
+      {...(selected === true ? { 'aria-current': 'true' as const } : {})}
       onClick={onOpen}
     >
       {body}
@@ -285,7 +286,7 @@ export function HomePage({
                         key={task.id}
                         task={task}
                         avatarUrl={task.actorId === undefined ? undefined : avatarById.get(task.actorId)}
-                        {...(onOpenTask === undefined ? {} : { onOpen: () => onOpenTask(task.id), openLabel: fillTemplate(copy.panels.openTask, { name: task.actorName, job: task.job }) })}
+                        {...(onOpenTask === undefined ? {} : { onOpen: () => onOpenTask(task.id), openLabel: fillTemplate(copy.panels.openTask, { name: task.actorName, job: task.job, badge: task.badge }) })}
                         selected={selectedTaskId === task.id}
                       />
                     ))}
