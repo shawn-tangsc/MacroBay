@@ -132,6 +132,25 @@ describe('首页真实数据构建', () => {
     expect(noDuty.duty).toEqual({ label: '值班数据读不到', facts: [] })
   })
 
+  it('今日用量标题汇总当天所有任务的 token（缺 token 的行不补 0）', () => {
+    const now = new Date().toISOString()
+    const items = [
+      itemOf(1, 'lead-a', { occurredAt: now, tokens: { input: 600, output: 400 } }),
+      itemOf(2, 'lead-a', { occurredAt: now, tokens: { input: 1000, output: 500 } }),
+      itemOf(3, 'lead-a', { occurredAt: now })
+    ]
+    const screen = buildHomeLiveScreen({
+      language: 'zh-CN',
+      timeZone: 'UTC',
+      projection,
+      statuses: [],
+      items,
+      lines: [],
+      copyTexts: [null, null, null]
+    })
+    expect(screen.usage.title).toBe('今日用量 — 2.5k tok')
+  })
+
   it('记录：文案解不出退状态词、不印键名；真实执行者；时刻/分组按读者时区；用量/对象/摘要按数据上屏', () => {
     const items = [
       itemOf(2, 'lead-a', { titleKey: 'title.key', statusChip: { labelKey: 'chip.key', tone: 'ok' } }),

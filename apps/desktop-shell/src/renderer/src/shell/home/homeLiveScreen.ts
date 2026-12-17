@@ -25,7 +25,7 @@ import { agentHallText } from '../../i18n/agentHallText'
 import { platformText } from '../../i18n/platformText'
 import { compareByOccurrence } from '../agent-hall/agentHallFeed'
 import { actorColorOf } from '../agent-hall/actorColors'
-import { formatTokenCount } from '../agent-hall/usage'
+import { formatTokenCount, tokenTotal } from '../agent-hall/usage'
 import { fillTemplate } from './homeText'
 import type { ResolvedHomeFlow, ResolvedHomeRole, ResolvedHomeScreen, ResolvedHomeTask, ResolvedRoleStatus } from './homeScreenText'
 
@@ -247,8 +247,19 @@ export function buildHomeLiveScreen(input: HomeLiveScreenInput): ResolvedHomeScr
         })
   const day = formatShellDay(new Date().toISOString(), timeZone) ?? ''
   const workingCount = roles.filter((role) => role.status === 'active' || role.status === 'busy').length
+  let todayTokens = 0
+  let hasTodayTokens = false
+  for (const item of input.items) {
+    if (formatShellDay(item.occurredAt, timeZone) !== day) continue
+    const total = tokenTotal(item.tokens)
+    if (total === undefined) continue
+    todayTokens += total
+    hasTodayTokens = true
+  }
   const usage = Object.freeze({
-    title: homeCopy.usage.title,
+    title: hasTodayTokens
+      ? `${homeCopy.usage.title} ${fillTemplate(hallCopy.usageTokens, { value: formatTokenCount(todayTokens) })}`
+      : homeCopy.usage.title,
     meta: fillTemplate(workingCount === 0 ? homeCopy.usage.metaIdle : homeCopy.usage.metaBusy, { count: workingCount, day })
   })
 
