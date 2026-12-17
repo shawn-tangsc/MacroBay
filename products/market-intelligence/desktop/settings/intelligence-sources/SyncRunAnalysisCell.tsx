@@ -2,7 +2,7 @@ import { Button } from 'antd'
 
 import { formatShellClock } from '@platform/ui/time/shellTimeFormat'
 
-import type { SyncRunAnalysisResult, SyncRunRow } from '../../../contracts/syncRunRecords'
+import type { SyncRunAnalysisResult, SyncRunRow } from '@capabilities/data-sources'
 
 import type { SyncRunText } from './SyncRunSection'
 

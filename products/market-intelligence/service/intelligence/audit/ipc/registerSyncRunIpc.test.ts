@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { JobRunAggregateResult, JobRunRecord } from '@platform/jobs'
 
 import type { AnalysisRun } from '../../../../contracts/marketAnalysisContracts'
-import { SYNC_RUN_IPC_METHODS } from '../../../../contracts/syncRunRecords'
+import { SYNC_RUN_IPC_METHODS } from '@capabilities/data-sources'
 import { registerSyncRunIpc, type SyncRunAnalysisSource } from './registerSyncRunIpc'
 
 const NOW = '2026-11-01T16:00:00.000Z'

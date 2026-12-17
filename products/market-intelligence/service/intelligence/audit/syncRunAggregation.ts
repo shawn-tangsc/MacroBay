@@ -4,7 +4,7 @@ import type {
   SyncRunAggregateResult,
   SyncRunAggregateUnavailableReason,
   SyncRunDailyRow
-} from '../../../contracts/syncRunRecords'
+} from '@capabilities/data-sources'
 import { syncRunHandlerCatalog } from './syncRunProjection'
 
 /** The platform's daily rows name a definition; the reader gets the task's own name. */

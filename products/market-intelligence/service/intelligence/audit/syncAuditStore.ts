@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 
-import type { SyncAuditEntry } from '../../../contracts/syncRunRecords'
+import type { SyncAuditEntry } from '@capabilities/data-sources'
 
 /**
  * Product-side audit for the actions a job never sees: switching a source on, testing a connection,

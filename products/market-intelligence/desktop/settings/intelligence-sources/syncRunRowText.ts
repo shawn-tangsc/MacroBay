@@ -1,4 +1,4 @@
-import type { SyncRunRow } from '../../../contracts/syncRunRecords'
+import type { SyncRunRow } from '@capabilities/data-sources'
 
 import type { SyncRunText } from './SyncRunSection'
 

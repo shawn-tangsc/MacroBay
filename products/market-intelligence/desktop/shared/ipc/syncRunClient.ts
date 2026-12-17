@@ -7,7 +7,7 @@ import {
   type SyncRunQuery,
   type SyncRunResult,
   type SyncRunRow
-} from '../../../contracts/syncRunRecords'
+} from '@capabilities/data-sources'
 
 const productId = 'market-intelligence'
 

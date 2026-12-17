@@ -153,3 +153,5 @@ export {
   type RawRecordRetentionRun
 } from './retention/rawRecordRetention'
 export type { MarketHistoryRetentionResult, RetainedStore } from './retention/retainedStore'
+
+export * from './contracts/syncRunRecords'

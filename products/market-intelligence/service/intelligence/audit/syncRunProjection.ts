@@ -14,8 +14,8 @@ import {
   type SyncRunCounts,
   type SyncRunRow,
   type SyncRunWindow
-} from '../../../contracts/syncRunRecords'
-export { syncRunsCsv } from '../../../contracts/syncRunRecords'
+} from '@capabilities/data-sources'
+export { syncRunsCsv } from '@capabilities/data-sources'
 
 type CatalogEntry = Readonly<{
   /** What ran, in the reader's language. */

@@ -4,7 +4,7 @@ import { STATE_VIEW_ACTION_KEYS, StateView } from '@platform/ui/components/state
 import type {
   SyncRunAggregateResult,
   SyncRunAggregateUnavailableReason
-} from '../../../contracts/syncRunRecords'
+} from '@capabilities/data-sources'
 import type { SyncRunText } from './SyncRunSection'
 
 /** 超过 30 天的明细已经折叠，这里只画每日汇总：多少条、失败几条。 */

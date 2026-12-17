@@ -1,6 +1,6 @@
 import type { ProductIpcHandler, ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 
-import type { SyncAuditEntry } from '../../../contracts/syncRunRecords'
+import type { SyncAuditEntry } from '@capabilities/data-sources'
 import type { SyncAuditStore } from './syncAuditStore'
 
 type AuditSpec = Readonly<{ action: SyncAuditEntry['action']; target: string; detail?: string }>

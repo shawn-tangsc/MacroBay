@@ -15,8 +15,8 @@ import type {
   SyncRunQuery,
   SyncRunRow,
   SyncRunWindow
-} from '../../../contracts/syncRunRecords'
-import { isAnalysisRunId, syncRunsCsv } from '../../../contracts/syncRunRecords'
+} from '@capabilities/data-sources'
+import { isAnalysisRunId, syncRunsCsv } from '@capabilities/data-sources'
 import { syncRunClient } from '../../shared/ipc/syncRunClient'
 import { AnalysisCell, AnalysisRecord, analysisRecordId, formatSyncRunTime } from './SyncRunAnalysisCell'
 import { SyncRunAggregates } from './SyncRunAggregates'
