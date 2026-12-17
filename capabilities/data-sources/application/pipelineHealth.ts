@@ -1,11 +1,11 @@
 import type { RuntimeStateStore } from '@platform/jobs'
 
-import type { IntelligenceSourceDefinition } from '@capabilities/data-sources'
+import type { IntelligenceSourceDefinition } from '../schema/intelligenceSource'
 import {
   evaluateSourceStaleness,
   normalizeStreakFromCheckpoint,
   type SourceStaleReason
-} from '@capabilities/data-sources'
+} from './sourceStaleness'
 
 /**
  * 一个源的运行时健康快照（数据投影，不含句子）。
@@ -44,13 +44,15 @@ export type SourceStaleMeasurements = Readonly<{
  */
 export function buildPipelineHealthSnapshot(input: Readonly<{
   sourceId: string
+  /** 调用方提供的运行时状态命名空间（能力层不写死产品 id）。 */
+  productId: string
   runtimeStateStore: Pick<RuntimeStateStore, 'get'>
   definition: IntelligenceSourceDefinition | undefined
   isRetired: (sourceId: string) => boolean
   nowMs?: number
 }>): IntelligencePipelineHealth | undefined {
   if (input.isRetired(input.sourceId)) return undefined
-  const state = input.runtimeStateStore.get('product', 'market-intelligence', input.sourceId)
+  const state = input.runtimeStateStore.get('product', input.productId, input.sourceId)
   if (!state) return undefined
   const checkpoint = state.checkpoint as
     | {

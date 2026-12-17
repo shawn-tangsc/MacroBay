@@ -8,7 +8,7 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../shared/i18n/productText'
 import { SourceConfigSurface, type SourceConfigSurfaceProps } from './SourceConfigSurface'
 import { SourcesSettingsPane, type SourcesSettingsPaneProps } from './SourcesSettingsPane'
-import type { ProviderView, SettingsView, SourceView } from '../../../service/intelligence/application/sourceProjection'
+import type { ProviderView, SettingsView, SourceView } from '@capabilities/data-sources'
 
 /**
  * C4：设置页与配置抽屉渲染的是**同一个 `SourcesSettingsPane`**。

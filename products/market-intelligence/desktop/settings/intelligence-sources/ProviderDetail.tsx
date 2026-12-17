@@ -23,7 +23,7 @@ import { NoticeBanner } from '../../shared/NoticeBanner'
 import { useProxyConfigured } from '../../shared/useProxyConfigured'
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 import { isAcceptedCredentialSave } from '../../shared/intelligenceCredentialResultPolicy'
-import type { ProviderView, SourceView } from '../../../service/intelligence/application/sourceProjection'
+import type { ProviderView, SourceView } from '@capabilities/data-sources'
 import { useProductTextKey } from '../../shared/i18n/productTextKey'
 
 /**

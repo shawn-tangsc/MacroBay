@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { productText } from '../../shared/i18n/productText'
 import { ProviderDetail } from './ProviderDetail'
 import type { ProviderDetailLabels } from './ProviderDetail'
-import type { ProviderView } from '../../../service/intelligence/application/sourceProjection'
+import type { ProviderView } from '@capabilities/data-sources'
 
 const settingsText = productText['zh-CN'].settings.intelligenceSources
 

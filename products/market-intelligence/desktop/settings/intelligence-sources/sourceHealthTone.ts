@@ -9,7 +9,7 @@
  * - 黄只给 `stale`（数据偏旧）；
  * - `off`（没启用 / 取不到 / 没有健康读数）→ 灰。**「不可用」与「没有数据」都不画红。**
  */
-import type { SourceHealthMarker, SourceHealthState } from '../../../service/intelligence/application/sourceProjection'
+import type { SourceHealthMarker, SourceHealthState } from '@capabilities/data-sources'
 
 export type SourceHealthTone = 'muted' | 'warn' | 'bad' | 'ok'
 

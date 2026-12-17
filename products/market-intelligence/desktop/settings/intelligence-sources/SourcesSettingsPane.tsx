@@ -8,7 +8,7 @@ import { useProductTextKey } from '../../shared/i18n/productTextKey'
 import { BusinessSettingsContent, BusinessSettingsView, type BusinessFocus, type BusinessKey } from './BusinessSettingsView'
 import { cellIdOf, modulesForBusiness } from './dashboardSourceModules'
 
-import type { SettingsView } from '../../../service/intelligence/application/sourceProjection'
+import type { SettingsView } from '@capabilities/data-sources'
 import { SettingsSourceTree, type SourceFilter } from './SettingsSourceTree'
 import { useSourceCadence } from './useSourceCadence'
 import { BlsIcsImportAction } from './blsIcs/BlsIcsImportAction'

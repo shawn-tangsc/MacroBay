@@ -1,9 +1,14 @@
-import type { MarketCalendarWriteFailureView } from '../../../contracts/macro/marketCalendarQueryContracts'
-import type { AgentDefinition, PanelDefinition, ProviderDefinition, SourceCategory, SourceDefinition } from '@capabilities/data-sources'
-import type { CalendarOfficialFeedsAvailability } from '@capabilities/data-sources'
+/** 标准表写入失败视图（结构同日历写入失败契约；能力层不反向依赖产品契约）。 */
+export type MarketCalendarWriteFailureView = Readonly<{
+  at: string
+  code: 'standard-write-failed' | 'value-shape-rejected'
+  lastSuccessAt?: string
+}>
+import type { AgentDefinition, PanelDefinition, ProviderDefinition, SourceCategory, SourceDefinition } from './providerRegistryTypes'
+import type { CalendarOfficialFeedsAvailability } from './officialCalendarAvailability'
 import type { SourceHealthFact } from './sourceProjection'
 import type { SourceStaleMeasurements } from './pipelineHealth'
-import type { SourceStaleReason } from '@capabilities/data-sources'
+import type { SourceStaleReason } from './sourceStaleness'
 
 /**
  * 来源投影的**契约**：五态与目录标记的词汇、设置/面板/Agent 三种视图的形状、以及投影的输入。

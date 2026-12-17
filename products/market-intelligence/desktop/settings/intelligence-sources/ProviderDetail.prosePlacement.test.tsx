@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { productText } from '../../shared/i18n/productText'
 import { ProviderDetail, type ProviderDetailLabels } from './ProviderDetail'
-import type { ProviderView, SourceView } from '../../../service/intelligence/application/sourceProjection'
+import type { ProviderView, SourceView } from '@capabilities/data-sources'
 
 /**
  * 「搬家搬干净了」的证明（`be92217`）。

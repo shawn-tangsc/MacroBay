@@ -1,4 +1,4 @@
-import { isFailingHealthState, sourceHealthState, type SourceHealthFact } from '../application/sourceProjection'
+import { isFailingHealthState, sourceHealthState, type SourceHealthFact } from '@capabilities/data-sources'
 import { getIntelligenceService } from '../ipc/registerIntelligenceIpc'
 import { computeConfigurationRevision } from './configurationRevision'
 import {

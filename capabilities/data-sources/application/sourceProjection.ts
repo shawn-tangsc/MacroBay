@@ -1,12 +1,12 @@
 import {
   officialCalendarFeedsAvailability,
   type CalendarOfficialFeedsAvailability
-} from '@capabilities/data-sources'
-import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
-import type { MarketCalendarWriteFailureView } from '../../../contracts/macro/marketCalendarQueryContracts'
+} from './officialCalendarAvailability'
+import { getIntelligenceSourceDefinition } from './sourceCatalog'
 import type { SourceStaleMeasurements } from './pipelineHealth'
-import type { SourceStaleReason } from '@capabilities/data-sources'
+import type { SourceStaleReason } from './sourceStaleness'
 import type {
+  MarketCalendarWriteFailureView,
   AgentView,
   PanelView,
   ProjectionState,
@@ -16,7 +16,7 @@ import type {
   SourceHealthState,
   SourceView
 } from './sourceViewTypes'
-import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
+import type { IntelligenceSourceProfile } from '../schema/intelligenceSource'
 import {
   agentRegistry,
   allSources,
@@ -25,14 +25,16 @@ import {
   getProvider,
   panelRegistry,
   providerRegistry,
-  type AgentDefinition,
-  type AgentId,
-  type PanelDefinition,
-  type PanelId,
-  type ProviderDefinition,
-  type SourceCategory,
-  type SourceDefinition
-} from '@capabilities/data-sources'
+} from './providerRegistry'
+import type {
+  AgentDefinition,
+  AgentId,
+  PanelDefinition,
+  PanelId,
+  ProviderDefinition,
+  SourceCategory,
+  SourceDefinition
+} from './providerRegistryTypes'
 
 /**
  * 连续失败达到这个次数，一个来源才算「多次失败」而不是「数据偏旧」。

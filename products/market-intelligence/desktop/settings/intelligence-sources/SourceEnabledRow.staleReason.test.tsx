@@ -7,7 +7,7 @@ import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 
 import { productText } from '../../shared/i18n/productText'
 import { SourceEnabledRow } from './SourceRows'
-import type { SourceView } from '../../../service/intelligence/application/sourceProjection'
+import type { SourceView } from '@capabilities/data-sources'
 
 /**
  * 源行上的**采集产出状态**（用户 2026-11-21：设置里情报源健康那一行，把这两个状态显示出来）。

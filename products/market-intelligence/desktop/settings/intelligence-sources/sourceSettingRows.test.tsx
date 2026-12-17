@@ -8,7 +8,7 @@ import { productText } from '../../shared/i18n/productText'
 import { settingRegistry } from '../../shared/settings/registry'
 import { ProviderDetail, type ProviderDetailLabels } from './ProviderDetail'
 import { SOURCE_ROW_TEMPLATES, visibleSourceRows } from './sourceSettingRows'
-import type { ProviderView, SourceView } from '../../../service/intelligence/application/sourceProjection'
+import type { ProviderView, SourceView } from '@capabilities/data-sources'
 
 /**
  * C2 · 来源屏：菜单 1 的三行**由声明决定**（值、可见性、行键），行长什么样住在 `SourceRows`。

@@ -1,4 +1,4 @@
-import type { SourceView } from '../../../service/intelligence/application/sourceProjection'
+import type { SourceView } from '@capabilities/data-sources'
 import type { ProviderDetailLabels } from './ProviderDetail'
 import { SourceEnabledRow } from './SourceRows'
 

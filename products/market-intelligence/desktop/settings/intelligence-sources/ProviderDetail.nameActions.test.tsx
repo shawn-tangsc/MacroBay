@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { productText } from '../../shared/i18n/productText'
 import { ProviderDetail, type ProviderDetailLabels } from './ProviderDetail'
-import type { ProviderView, SourceView } from '../../../service/intelligence/application/sourceProjection'
+import type { ProviderView, SourceView } from '@capabilities/data-sources'
 
 /**
  * 源名旁那一排行内动作（界面设计 2026-11-13）：

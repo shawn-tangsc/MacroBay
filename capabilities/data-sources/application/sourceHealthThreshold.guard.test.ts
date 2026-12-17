@@ -17,7 +17,7 @@ import { SOURCE_HEALTH_THRESHOLD_DEBT } from './sourceHealthThresholdDebt'
  */
 const REPO_ROOT = join(__dirname, '../../..')
 const SCAN_ROOTS = ['capabilities', 'products', 'platform', 'apps']
-const DEFINITION_FILE = 'products/market-intelligence/service/intelligence/application/sourceProjection.ts'
+const DEFINITION_FILE = 'capabilities/data-sources/application/sourceProjection.ts'
 const CONSTANT = 'SOURCE_REPEATED_FAILURE_THRESHOLD'
 const SKIP_DIRS = new Set(['node_modules', '.git', 'out', 'dist', 'build', '.cache', 'coverage'])
 

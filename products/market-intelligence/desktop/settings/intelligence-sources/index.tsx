@@ -7,7 +7,7 @@ import { STATE_VIEW_ACTION_KEYS, StateView } from '@platform/ui/components/state
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 
 import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
-import type { SourceView } from '../../../service/intelligence/application/sourceProjection'
+import type { SourceView } from '@capabilities/data-sources'
 import { productText } from '../../shared/i18n/productText'
 import type { SourceFilter } from './SettingsSourceTree'
 import { cellEnabledClient } from '../../shared/ipc/cellEnabledClient'

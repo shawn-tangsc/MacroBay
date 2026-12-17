@@ -117,4 +117,9 @@ export { createRawRecordJsonStorage, readRawRecordSnapshotSync } from './store/r
 
 export { createMarketEventJsonStorage } from './application/marketEventStore'
 
-export { retireLegacyAnalysisTables } from './store/legacyTableRetirement'
+
+export type { IntelligencePipelineHealth, SourceStaleMeasurements } from './application/pipelineHealth'
+export type { SourceConfigFact, SourceHealthFact } from './application/sourceProjection'
+export type { AgentView, PanelView, ProviderView, SettingsView, SourceHealthMarker, SourceHealthState, SourceView } from './application/sourceViewTypes'
+export { buildPipelineHealthSnapshot } from './application/pipelineHealth'
+export { agentView, countAgentGroups, isFailingHealthState, panelView, providerHealthMarker, providerHealthState, settingsView, sourceConfigSurface, sourceHealthMarker, sourceHealthState } from './application/sourceProjection'

@@ -7,7 +7,7 @@ import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 
 import { productText } from '../../shared/i18n/productText'
 import { DashboardSourcesPanel } from './DashboardSourcesPanel'
-import type { SettingsView } from '../../../service/intelligence/application/sourceProjection'
+import type { SettingsView } from '@capabilities/data-sources'
 
 /**
  * 抽屉「来源与采集」的初值过滤器：**只作挂载初值**，不传时仍是看板默认。

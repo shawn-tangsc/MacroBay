@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { AgentView, SourceView } from '../../../service/intelligence/application/sourceProjection'
+import type { AgentView, SourceView } from '@capabilities/data-sources'
 import { projectActivation } from './agentActivationPolicy'
 
 function source(sourceId: string, overrides: Partial<SourceView> = {}): SourceView {

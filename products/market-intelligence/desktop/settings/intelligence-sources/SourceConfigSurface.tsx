@@ -1,7 +1,7 @@
 import { ProviderDetail, type ProviderDetailLabels } from './ProviderDetail'
 import type { CollectionPolicyLabels } from './collectionPolicyLabels'
 import type { SourceRunOutcome } from './intelligenceSourceProfileEditor'
-import type { ProviderView, SourceView } from '../../../service/intelligence/application/sourceProjection'
+import type { ProviderView, SourceView } from '@capabilities/data-sources'
 
 /**
  * 「一个来源的配置面」——**唯一一处**把事实与文案组装成 `ProviderDetail` 组件的地方。

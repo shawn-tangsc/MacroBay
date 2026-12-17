@@ -14,7 +14,7 @@ import { createDefaultSourceProfile, resolveRuntimeConfig } from './sourceRuntim
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
 import { resolveFactSource } from '@capabilities/data-sources'
 import { resolveSourceCapabilities } from '@capabilities/data-sources'
-import { agentView, countAgentGroups, panelView, settingsView } from './sourceProjection'
+import { agentView, countAgentGroups, panelView, settingsView } from '@capabilities/data-sources'
 
 const sources = allSources()
 

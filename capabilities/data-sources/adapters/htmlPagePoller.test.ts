@@ -3,7 +3,7 @@ import path from 'node:path'
 
 import { describe, expect, it, vi } from 'vitest'
 
-import { httpRequest } from '@platform/jobs'
+import { httpRequest } from '@platform/jobs/transport/httpClient'
 
 import {
   binanceArticlesToRawRecords,
@@ -20,8 +20,8 @@ vi.mock('@platform/network/platformFetch', () => ({
   getPlatformFetch: () => (async () => new Response('', { status: 200 })) as unknown as typeof fetch
 }))
 
-vi.mock('@platform/jobs', async () => {
-  const actual = await vi.importActual<typeof import('@platform/jobs')>('@platform/jobs')
+vi.mock('@platform/jobs/transport/httpClient', async () => {
+  const actual = await vi.importActual<typeof import('@platform/jobs/transport/httpClient')>('@platform/jobs/transport/httpClient')
   return {
     ...actual,
     httpRequest: vi.fn()

@@ -1,4 +1,4 @@
-import type { AgentView } from '../../../service/intelligence/application/sourceProjection'
+import type { AgentView } from '@capabilities/data-sources'
 
 export type ActivationProjection = Readonly<{
   /** 已启用至少一个来源的 provider 数。 */

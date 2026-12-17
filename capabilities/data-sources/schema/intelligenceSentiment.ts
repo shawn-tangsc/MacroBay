@@ -12,7 +12,7 @@ export type IntelligenceSentimentHorizon = '15m' | '1h' | '4h' | '24h'
 
 export type IntelligenceSentimentLabel = 'positive' | 'negative' | 'neutral' | 'mixed'
 
-export type { IntelligenceImpactDirection, IntelligenceLayer } from '@capabilities/data-sources'
+export type { IntelligenceImpactDirection, IntelligenceLayer } from './intelligenceLayer'
 import type { IntelligenceImpactDirection, IntelligenceLayer } from './intelligenceLayer'
 
 export type IntelligenceSentimentSignal = {

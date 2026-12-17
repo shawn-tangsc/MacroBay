@@ -1,4 +1,4 @@
-import type { ProviderView } from '../../../service/intelligence/application/sourceProjection'
+import type { ProviderView } from '@capabilities/data-sources'
 import type { CollectionPolicyLabels } from './collectionPolicyLabels'
 
 /**

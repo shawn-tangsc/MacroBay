@@ -8,7 +8,7 @@ import type {
   SaveIntelligenceSourceProfileInput
 } from '../../../service/intelligence/schema/intelligenceSourcesContracts'
 import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
-import type { AgentView, PanelView, SettingsView } from '../../../service/intelligence/application/sourceProjection'
+import type { AgentView, PanelView, SettingsView } from '@capabilities/data-sources'
 
 const PRODUCT_ID = 'market-intelligence'
 

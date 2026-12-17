@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { readStandardWriteFailures, writeFailureStateOf } from './calendarStandardWriteReader'
-import { settingsView } from './sourceProjection'
+import { settingsView } from '@capabilities/data-sources'
 
 /**
  * 整页口径的五条（用户 2026-11-19 派）：写入层 → 设置页视图。

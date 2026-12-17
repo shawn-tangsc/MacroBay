@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
 import { testSourceConnection } from '../../shared/intelligenceSourceTest'
-import type { SourceView } from '../../../service/intelligence/application/sourceProjection'
+import type { SourceView } from '@capabilities/data-sources'
 
 export type SourceRowTestState = 'testing' | 'ok' | 'failed' | 'unsupported'
 

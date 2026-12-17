@@ -8,7 +8,7 @@ import {
   normalizeStreakUpdate,
   preserveNormalizeStreak,
   stalenessThresholdMs
-} from '@capabilities/data-sources'
+} from './sourceStaleness'
 
 /* 2026-11-21 事故：采集日志全绿、新闻两天没产出。判据必须盯产出，且「没产出」与
    「有产出但归一化一直失败」是两种病，各自成条，不许合并。 */
@@ -160,6 +160,7 @@ describe('pipeline health snapshot staleReasons', () => {
   const snapshot = (checkpoint: Record<string, unknown>) =>
     buildPipelineHealthSnapshot({
       sourceId: 'coindesk-rss',
+      productId: 'market-intelligence',
       runtimeStateStore: { get: () => state(checkpoint) },
       definition: undefined,
       isRetired: () => false,

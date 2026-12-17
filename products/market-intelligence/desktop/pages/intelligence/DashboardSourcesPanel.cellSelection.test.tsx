@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 
 import { INTELLIGENCE_IPC_METHODS } from '../../../contracts/intelligenceIpcMethods'
-import type { SettingsView } from '../../../service/intelligence/application/sourceProjection'
+import type { SettingsView } from '@capabilities/data-sources'
 import { DashboardSourcesPanel } from './DashboardSourcesPanel'
 
 /**

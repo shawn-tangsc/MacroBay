@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it, vi } from 'vitest'
 
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 
-import type { SettingsView } from '../../../service/intelligence/application/sourceProjection'
+import type { SettingsView } from '@capabilities/data-sources'
 import { DashboardSourcesPanel } from './DashboardSourcesPanel'
 
 vi.mock('../../settings/intelligence-sources/useIntelligenceSourcesSettings', () => ({

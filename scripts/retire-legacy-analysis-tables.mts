@@ -18,7 +18,7 @@
  */
 import { resolve } from 'node:path'
 
-import { retireLegacyAnalysisTables } from '@capabilities/data-sources'
+import { retireLegacyAnalysisTables } from '../capabilities/data-sources/store/legacyTableRetirement'
 import { markTempDirectoryVerified } from '../platform/storage/sqlite/tempDirectoryReadiness'
 
 // 临时目录闸门是给「应用启动时先探一次」用的；脚本里显式打开（见 `openSqliteDatabase` 注释）。

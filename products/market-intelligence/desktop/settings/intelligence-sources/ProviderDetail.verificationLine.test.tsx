@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { productText } from '../../shared/i18n/productText'
 import { ProviderDetail, type ProviderDetailLabels } from './ProviderDetail'
-import type { ProviderView, SourceView } from '../../../service/intelligence/application/sourceProjection'
+import type { ProviderView, SourceView } from '@capabilities/data-sources'
 
 /**
  * 连接四态那一行（产品 §3.7）：**常显**在密钥块里，由注册表的 provider `notice` 一个标记决定

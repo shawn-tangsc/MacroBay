@@ -4,7 +4,7 @@ import { listIntelligenceSourceDefinitions, getIntelligenceSourceDefinition } fr
 import {
   agentView, panelView, settingsView, sourceConfigSurface,
   type AgentView, type PanelView, type SettingsView, type SourceConfigFact, type SourceHealthFact
-} from './sourceProjection'
+} from '@capabilities/data-sources'
 import { allSources, type AgentId, type PanelId } from '@capabilities/data-sources'
 import { projectJobRegistration } from './sourceJobRegistration'
 import { getIntelligenceAdapter } from '../adapters/adapterRegistry'

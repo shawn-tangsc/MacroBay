@@ -11,7 +11,7 @@ import { createSettingsOrigin, writeSourceEnabled } from './sourceWrites'
 import { isSuccessfulCredentialOperation, resolveEnabledNotice, resolveRunNotice, runOutcomeOf, toSaveProfileInput, upsertProfile, waitForRunHealth, withTimeout, type SourceRunOutcome } from './intelligenceSourceProfileEditor'
 
 export { isSuccessfulCredentialOperation }
-import type { SettingsView } from '../../../service/intelligence/application/sourceProjection'
+import type { SettingsView } from '@capabilities/data-sources'
 
 type HookState = {
   definitions: IntelligenceSourceDefinition[]

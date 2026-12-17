@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { productText } from '../../shared/i18n/productText'
 import { ProviderDetail, type ProviderDetailLabels } from './ProviderDetail'
-import type { ProviderView, SourceView } from '../../../service/intelligence/application/sourceProjection'
+import type { ProviderView, SourceView } from '@capabilities/data-sources'
 
 /**
  * 每个已接入的源都要能测连通性（读者 2026-11-12：「我都能调用接口了，还不能测试联通性？」）。

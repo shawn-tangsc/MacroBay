@@ -1,4 +1,4 @@
-import { hashPayload } from '@platform/jobs'
+import { hashPayload } from '@platform/jobs/archive/payloadArchive'
 
 import { normalizeEventType } from '../application/eventTypeNormalizer'
 import { normalizePublishedAt } from '../application/publishedAtNormalizer'

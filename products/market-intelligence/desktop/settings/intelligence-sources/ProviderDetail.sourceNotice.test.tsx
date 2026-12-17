@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { productText } from '../../shared/i18n/productText'
 import { ProviderDetail, type ProviderDetailLabels } from './ProviderDetail'
-import type { ProviderView } from '../../../service/intelligence/application/sourceProjection'
+import type { ProviderView } from '@capabilities/data-sources'
 
 /**
  * 源详情页头上方的**说明横幅**（界面设计 2026-11-12 签字）：代理提示与「私有数据源」共用同一件

@@ -7,7 +7,7 @@ import { staleReasonLines } from './staleReasonLines'
 import { SOURCE_ROW_TEMPLATES, sourceRowAttributes, sourceRowView } from './sourceSettingRows'
 import type { ProviderDetailLabels } from './ProviderDetail'
 import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
-import type { SourceHealthState, SourceView } from '../../../service/intelligence/application/sourceProjection'
+import type { SourceHealthState, SourceView } from '@capabilities/data-sources'
 
 /** 这条源是否由另一条 feed 的作业覆盖（Narwhal 三类的形状）。只读注册表字段。 */
 function coverageOwnerOf(sourceId: string): string | undefined {

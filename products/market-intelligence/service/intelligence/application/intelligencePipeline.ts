@@ -22,7 +22,7 @@ import { parseRecordForNormalization } from '@capabilities/data-sources'
 import { describeNormalizeQueue } from './normalizeQueueDiagnostics'
 import { selectNormalizationBatch } from './normalizationBatchSelection'
 import { settleNormalizedRecord } from './normalizeRecordOutcome'
-import { buildPipelineHealthSnapshot } from './pipelineHealth'
+import { buildPipelineHealthSnapshot } from '@capabilities/data-sources'
 import { lastPublishedAtAdvanced, mergeNormalizeStreak, normalizeStreakUpdate, preserveLastPublishedAt, preserveNormalizeStreak } from '@capabilities/data-sources'
 import { resolveRevision } from '@capabilities/data-sources'
 import { createSourceProfileStore, createInMemoryProfileStorage } from './sourceProfileStore'
@@ -66,8 +66,8 @@ import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../../../contracts/n
 const SOURCE_STALE_EVENT_ID = MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.sourceStale
 const SOURCE_FAILED_EVENT_ID = MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.sourceConsecutiveFailed
 
-export type { IntelligencePipelineHealth } from './pipelineHealth'
-import type { IntelligencePipelineHealth } from './pipelineHealth'
+export type { IntelligencePipelineHealth } from '@capabilities/data-sources'
+import type { IntelligencePipelineHealth } from '@capabilities/data-sources'
 
 import { collectSourceOnce, type SourceCollectionResult } from './sourceCollectionRun'
 
@@ -244,6 +244,7 @@ export function createIntelligencePipeline(deps?: {
   function buildHealthSnapshot(sourceId: string): IntelligencePipelineHealth | undefined {
     return buildPipelineHealthSnapshot({
       sourceId,
+      productId: 'market-intelligence',
       runtimeStateStore,
       definition: getIntelligenceSourceDefinition(sourceId),
       isRetired: isDefillamaStablecoinRetiredPath

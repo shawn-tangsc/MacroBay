@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { officialCalendarFeedsAvailability, OFFICIAL_CALENDAR_SOURCE_IDS } from '@capabilities/data-sources'
+import { officialCalendarFeedsAvailability, OFFICIAL_CALENDAR_SOURCE_IDS } from './officialCalendarAvailability'
 import { panelView } from './sourceProjection'
 
 const fed = (enabled: boolean) => ({ sourceId: 'macro-calendar-fed', enabled })

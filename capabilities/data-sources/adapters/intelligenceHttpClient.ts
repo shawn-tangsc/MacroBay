@@ -1,4 +1,4 @@
-import { httpRequest, type HttpClientOptions, type HttpClientRequest } from '@platform/jobs'
+import { httpRequest, type HttpClientOptions, type HttpClientRequest } from '@platform/jobs/transport/httpClient'
 import { getPlatformFetch } from '@platform/network/platformFetch'
 
 export function intelligenceHttpRequest(

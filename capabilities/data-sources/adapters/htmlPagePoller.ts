@@ -1,4 +1,4 @@
-import { hashPayload } from '@platform/jobs'
+import { hashPayload } from '@platform/jobs/archive/payloadArchive'
 
 import { intelligenceHttpRequest } from './intelligenceHttpClient'
 

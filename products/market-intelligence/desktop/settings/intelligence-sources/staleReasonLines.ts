@@ -1,4 +1,4 @@
-import type { SourceStaleMeasurements } from '../../../service/intelligence/application/pipelineHealth'
+import type { SourceStaleMeasurements } from '@capabilities/data-sources'
 import type { SourceStaleReason } from '@capabilities/data-sources'
 
 /**
