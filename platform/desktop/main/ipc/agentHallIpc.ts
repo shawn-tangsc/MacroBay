@@ -11,6 +11,11 @@ import { currentHallRecordVerdictPort } from '../../../agent-hall/contracts/verd
 import { parseAgentHallListInput } from '../../../agent-hall/read/workLogListRequest'
 import { applyHallVerdictsOnDetail, applyHallVerdictsOnPage } from '../../../agent-hall/read/workLogVerdict'
 import { readHallLines } from '../../../agent-hall/runtime/hallStreamLog'
+import {
+  currentAgentHallCopyPort,
+  parseAgentHallCopyInput,
+  resolveAgentHallCopy
+} from '../../../agent-hall/contracts/copy'
 import { IpcChannels } from '../../ipc/channels'
 
 const UNCONFIGURED = Object.freeze({ state: 'unavailable' as const, reasonCode: 'agent-hall-read-unconfigured' })
@@ -83,4 +88,16 @@ export function registerAgentHallIpc(ipc: IpcMain): void {
 
   // zsh 监听帧（§9.5）：纯内存流水，只读最近最多 100 条；不落库、不猜库。
   ipc.handle(IpcChannels.agentHallStream, () => ({ state: 'available', lines: readHallLines() }))
+
+  // 产品文案批量解析（§11.1.2 ⑦）：端口由产品装配期注册；解不出回 null，不印键名。
+  ipc.handle(IpcChannels.agentHallCopy, (_event: IpcMainInvokeEvent, payload: unknown) => {
+    const parsed = parseAgentHallCopyInput(payload)
+    if (parsed === undefined) return { state: 'rejected', reasonCode: 'request-invalid' }
+    if (currentAgentHallCopyPort() === undefined) return { state: 'unavailable', reasonCode: 'agent-hall-copy-unconfigured' }
+    try {
+      return { state: 'available', texts: resolveAgentHallCopy(parsed.language, parsed.requests) }
+    } catch {
+      return { state: 'unavailable', reasonCode: 'agent-hall-copy-unreadable' }
+    }
+  })
 }

@@ -1,6 +1,6 @@
 /**
  * B1 通道守卫：
- *  1. 殿的通道是平台自己的 `agentHall.*`（channels 有 7 个 invoke + 3 个事件），preload 暴露 `agentHall`；
+ *  1. 殿的通道是平台自己的 `agentHall.*`（channels 有 8 个 invoke + 3 个事件），preload 暴露 `agentHall`；
  *  2. 壳与通用层源码里没有旧产品通道名 `workLog.*`（那是产品 `products.invoke` 的方法名）；
  *  3. 平台 handler 不转发到产品 IPC（不出现 `productIpcInvoke`）。
  */
@@ -27,7 +27,7 @@ function sourceFiles(dir: string, out: string[] = []): string[] {
 }
 
 describe('agentHall.* 平台通道', () => {
-  it('channels 有 7 个 invoke + 3 个事件；preload 暴露命名空间', () => {
+  it('channels 有 8 个 invoke + 3 个事件；preload 暴露命名空间', () => {
     const channels = IpcChannels as Record<string, string>
     for (const name of [
       'agentHallProjection',
@@ -37,6 +37,7 @@ describe('agentHall.* 平台通道', () => {
       'agentHallStatusSummary',
       'agentHallCompleteness',
       'agentHallStream',
+      'agentHallCopy',
       'agentHallAppended',
       'agentHallActivityEvent',
       'agentHallStreamEvent'

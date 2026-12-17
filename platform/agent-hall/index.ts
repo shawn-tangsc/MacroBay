@@ -93,6 +93,18 @@ export {
   type HallSurfacesPort
 } from './contracts/surfaces'
 export {
+  AGENT_HALL_COPY_MAX_REQUESTS,
+  currentAgentHallCopyPort,
+  parseAgentHallCopyInput,
+  registerAgentHallCopyPort,
+  resolveAgentHallCopy,
+  type AgentHallCopyInput,
+  type AgentHallCopyLanguage,
+  type AgentHallCopyParams,
+  type AgentHallCopyPort,
+  type AgentHallCopyRequest
+} from './contracts/copy'
+export {
   emitAgentHallActivity,
   emitAgentHallAppended,
   emitAgentHallStream,

@@ -15,6 +15,10 @@ import {
 } from '../../../agent-hall/contracts/readPorts'
 import { registerAgentRoster, resetAgentRosterForTests } from '../../../agent-hall/contracts/rosterRegistry'
 import {
+  registerAgentHallCopyPort,
+  resetAgentHallCopyPortForTests
+} from '../../../agent-hall/contracts/copy'
+import {
   registerHallRecordVerdictPort,
   resetHallRecordVerdictPortForTests
 } from '../../../agent-hall/contracts/verdict'
@@ -57,6 +61,7 @@ beforeEach(() => {
   resetAgentHallDutyPortForTests()
   resetActorDeclarationsForTests()
   resetHallStreamForTests()
+  resetAgentHallCopyPortForTests()
 })
 
 describe('agentHall.* 平台通道', () => {
@@ -79,6 +84,23 @@ describe('agentHall.* 平台通道', () => {
     expect(stream({})).toEqual({
       state: 'available',
       lines: [expect.objectContaining({ seq: 1, tone: 'run', text: 'line-1' })]
+    })
+  })
+
+  it('copy：端口未注册 unavailable（首页据此不印键名）；注册后批量解析、解不出 null；坏请求 rejected', () => {
+    const handlers = installIpc()
+    const copy = handlers.get(IpcChannels.agentHallCopy)!
+    expect(copy({}, { language: 'zh-CN', requests: [{ key: 'k' }] })).toEqual({
+      state: 'unavailable',
+      reasonCode: 'agent-hall-copy-unconfigured'
+    })
+    expect(copy({}, { language: 'xx', requests: [] })).toEqual({ state: 'rejected', reasonCode: 'request-invalid' })
+    registerAgentHallCopyPort({
+      resolve: (_language, key) => (key === 'title.key' ? '标题' : key === 'echo' ? 'echo' : null)
+    })
+    expect(copy({}, { language: 'zh-CN', requests: [{ key: 'title.key' }, { key: 'echo' }, { key: 'none' }] })).toEqual({
+      state: 'available',
+      texts: ['标题', null, null]
     })
   })
 

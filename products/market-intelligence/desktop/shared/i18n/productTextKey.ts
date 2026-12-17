@@ -2,7 +2,12 @@ import { useMemo } from 'react'
 
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 
-import { productText } from './productText'
+import {
+  formatProductText,
+  productTextKeys,
+  resolveProductTextKey,
+  type ProductTextLanguage
+} from './productTextTable'
 
 /**
  * 产品文案的「点分键 → 句子」解析器——**全产品一处**。
@@ -17,45 +22,7 @@ import { productText } from './productText'
  *   这种内部代号念给读屏用户听。
  */
 
-export type ProductTextLanguage = keyof typeof productText
-
-function flatten(node: unknown, prefix: string, into: Map<string, string>): void {
-  if (typeof node === 'string') {
-    into.set(prefix, node)
-    return
-  }
-  if (Array.isArray(node)) {
-    node.forEach((item, index) => flatten(item, `${prefix}.${index}`, into))
-    return
-  }
-  if (node !== null && typeof node === 'object') {
-    for (const [key, value] of Object.entries(node)) {
-      flatten(value, prefix === '' ? key : `${prefix}.${key}`, into)
-    }
-  }
-}
-
-function flattenLanguage(language: ProductTextLanguage): ReadonlyMap<string, string> {
-  const into = new Map<string, string>()
-  flatten(productText[language], '', into)
-  return into
-}
-
-const TABLES: Record<ProductTextLanguage, ReadonlyMap<string, string>> = {
-  'zh-CN': flattenLanguage('zh-CN'),
-  'en-US': flattenLanguage('en-US')
-}
-
-/** 已展平的键（测试与守卫用；生产代码按需查 `resolveProductTextKey`）。 */
-export function productTextKeys(language: ProductTextLanguage): ReadonlySet<string> {
-  return new Set(TABLES[language].keys())
-}
-
-export function resolveProductTextKey(language: ProductTextLanguage, key: string): string {
-  const table = TABLES[language]
-  if (!table) return ''
-  return table.get(key) ?? ''
-}
+export { formatProductText, productTextKeys, resolveProductTextKey, type ProductTextLanguage }
 
 /** 绑定当前壳层语言；组件里直接 `const resolve = useProductTextKey()`。 */
 export function useProductTextKey(): (key: string) => string {

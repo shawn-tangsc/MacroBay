@@ -5,10 +5,12 @@
 import { currentAgentHallReadPorts, registerAgentHallReadPorts } from '@platform/agent-hall/contracts/readPorts'
 import { currentAgentRoster, registerAgentRoster } from '@platform/agent-hall/contracts/rosterRegistry'
 import { currentHallRecordVerdictPort, registerHallRecordVerdictPort } from '@platform/agent-hall/contracts/verdict'
+import { currentAgentHallCopyPort, registerAgentHallCopyPort } from '@platform/agent-hall/contracts/copy'
 
 import { currentPostRunSourceReader } from '../askbot/postRunSource'
 import { currentWorkLogActivity } from '../store/workLogActivity'
 import type { WorkLogStore } from '../store/workLogStore'
+import { resolveProductTextKey } from '../../../desktop/shared/i18n/productTextTable'
 import { marketIntelligenceAgentRoster } from './agentRoster'
 import { createHallRecordVerdictPort } from './hallVerdict'
 
@@ -16,6 +18,14 @@ export function ensureProductAgentHallPorts(
   store: Pick<WorkLogStore, 'list' | 'detail' | 'statusSummary' | 'completeness'>
 ): void {
   if (currentAgentRoster() === undefined) registerAgentRoster(marketIntelligenceAgentRoster)
+  if (currentAgentHallCopyPort() === undefined) {
+    registerAgentHallCopyPort({
+      resolve: (language, key, params) => {
+        const text = resolveProductTextKey(language, key, params)
+        return text === '' || text === key ? null : text
+      }
+    })
+  }
   if (currentHallRecordVerdictPort() === undefined) {
     registerHallRecordVerdictPort(
       createHallRecordVerdictPort({

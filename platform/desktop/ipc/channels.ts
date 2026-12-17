@@ -331,6 +331,8 @@ export const IpcChannels = {
   agentHallCompleteness: 'platform:agent-hall-completeness',
   /** zsh 监听帧内存流水（§9.5）：只读最近最多 100 条。 */
   agentHallStream: 'platform:agent-hall-stream',
+  /** 产品文案批量解析（§11.1.2 ⑦）：首页没有 HallOutlet 上下文时用。 */
+  agentHallCopy: 'platform:agent-hall-copy',
   /** 写者提交后只发 `{ maxSeq }`；渲染层收到自己拉增量。 */
   agentHallAppended: 'platform:agent-hall-appended',
   agentHallActivityEvent: 'platform:agent-hall-activity-event',
