@@ -1,10 +1,27 @@
 import react from '@vitejs/plugin-react-swc'
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
 import { resolve } from 'node:path'
+import type { Plugin } from 'vite'
+
+/**
+ * data-sources 的渲染层入口只给渲染层：主进程构建解析到它就直接失败，
+ * 免得 react / antd / CSS 被悄悄带进主进程 bundle（设计 §3.1.1 / G12）。
+ */
+function blockDataSourcesUi(): Plugin {
+  return {
+    name: 'block-data-sources-ui',
+    resolveId(id) {
+      if (id === '@capabilities/data-sources/ui' || id.startsWith('@capabilities/data-sources/ui/')) {
+        this.error(`data-sources renderer entry cannot be imported from the main process: ${id}`)
+      }
+      return null
+    }
+  }
+}
 
 export default defineConfig({
   main: {
-    plugins: [externalizeDepsPlugin()],
+    plugins: [externalizeDepsPlugin(), blockDataSourcesUi()],
     resolve: {
       alias: {
         '@platform': resolve(__dirname, 'platform'),
@@ -55,6 +72,7 @@ export default defineConfig({
       alias: {
         // 与 tsconfig / vitest 的别名保持一致：`@renderer` = 渲染器源码根（renderer/src）。
         '@renderer': resolve(__dirname, 'apps/desktop-shell/src/renderer/src'),
+        '@capabilities/data-sources/ui': resolve(__dirname, 'capabilities/data-sources/ui/index.ts'),
         '@platform': resolve(__dirname, 'platform'),
         '@capabilities': resolve(__dirname, 'capabilities'),
         '@products': resolve(__dirname, 'products'),

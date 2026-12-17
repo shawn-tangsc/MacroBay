@@ -1,5 +1,5 @@
-import type { SourceStaleMeasurements } from '../../application/pipelineHealth'
-import type { SourceStaleReason } from '../../application/sourceStaleness'
+import type { SourceStaleMeasurements } from '../pipelineHealth'
+import type { SourceStaleReason } from '../sourceStaleness'
 
 /**
  * 「这个源还产出吗」的两句话（用户 2026-11-21：设置里情报源健康那一行要把这两个状态显示出来）。

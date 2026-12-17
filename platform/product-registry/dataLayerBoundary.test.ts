@@ -30,8 +30,13 @@ import {
  * 评审时给人一眼看懂的理由，而不是等 tsc 在某条路径上偶然报错。
  */
 
+/** data-sources 的根：运行时入口 `index.ts` 与渲染层入口 `ui/index.ts`。 */
+const DATA_SOURCES_ROOT = 'capabilities/data-sources'
+
 /** 跨根引用唯一允许的落点：`capabilities/<name>` 或它的 `index.ts`。 */
 const CAPABILITY_ENTRY = new RegExp(`^${CAPABILITY_ROOT}/[^/]+(?:/index(?:\\.tsx?)?)?$`, 'u')
+/** data-sources 的渲染层入口（§3.1.1）：跨根只允许走到这一个 ui/ 目录入口。 */
+const DATA_SOURCES_UI_ENTRY = new RegExp(`^${DATA_SOURCES_ROOT}/ui(?:/index(?:\\.tsx?)?)?$`, 'u')
 /** 能力层不许自己发起的传输；出网只有 `platformFetch` / `platformWebSocket` 两条路。 */
 const DIRECT_TRANSPORT_PACKAGE =
   /^(?:axios|ws|node-fetch|undici|got|http|https|node:http|node:https)(?:\/|$)/u
@@ -105,7 +110,7 @@ export function deepCapabilityImportViolations(files: readonly ScannedFile[]): s
     for (const { line, specifier } of importSpecifiers(source)) {
       const target = resolveSpecifier(path, specifier)
       if (target === undefined || !isUnder(target, CAPABILITY_ROOT)) continue
-      if (CAPABILITY_ENTRY.test(target)) continue
+      if (CAPABILITY_ENTRY.test(target) || DATA_SOURCES_UI_ENTRY.test(target)) continue
       offenders.push(`${path}:${line} deep-imports ${specifier}（跨根只能走 index.ts）`)
     }
   }
@@ -135,16 +140,19 @@ export function capabilityUiViolations(files: readonly ScannedFile[]): string[] 
  * 允许的方向只有能力包 → `@capabilities/data-sources/index.ts`；
  * 也不得在 data-sources 里持有日历 feed 之类的源项目录副本（同名表）。
  */
-const DATA_SOURCES_ROOT = 'capabilities/data-sources'
-
 function importsWithMultiline(source: string, path: string): Array<{ line: number; specifier: string }> {
   const found: Array<{ line: number; specifier: string }> = importSpecifiers(source)
-  // 多行 import/export 的 `from '...'` 单独兜底（行式正则看不到跨行声明）。
-  const re = /(?:^|\n)\s*(?:import|export)[\s\S]*?from\s*['"]([^'"]+)['"]/gu
-  for (const match of source.matchAll(re)) {
-    const specifier = match[1]!
-    const line = source.slice(0, (match.index ?? 0) + (match[0]?.length ?? 0)).split('\n').length
-    if (!found.some((entry) => entry.specifier === specifier && entry.line === line)) found.push({ line, specifier })
+  // 多行 import/export 的 `from '...'` 与副作用 `import '...'` 单独兜底（行式正则看不到）。
+  const patterns = [
+    /(?:^|\n)\s*(?:import|export)[\s\S]*?from\s*['"]([^'"]+)['"]/gu,
+    /(?:^|\n)\s*import\s*['"]([^'"]+)['"]/gu
+  ]
+  for (const re of patterns) {
+    for (const match of source.matchAll(re)) {
+      const specifier = match[1]!
+      const line = source.slice(0, (match.index ?? 0) + (match[0]?.length ?? 0)).split('\n').length
+      if (!found.some((entry) => entry.specifier === specifier && entry.line === line)) found.push({ line, specifier })
+    }
   }
   return found
 }
@@ -173,6 +181,51 @@ export function dataSourceCalendarCopyViolations(files: readonly ScannedFile[]):
     .filter(({ path }) => isUnder(path, DATA_SOURCES_ROOT))
     .filter(({ source }) => /(?:\b(?:export\s+)?(?:const|let|var|type|interface|function|class)\s+calendarFeedRegistry\b|from\s+['"][^'"]*calendarFeedRegistry['"])/u.test(source))
     .map(({ path }) => `${path} 持有 calendarFeedRegistry（应归 event-watch，data-sources 不留副本）`)
+}
+
+/**
+ * G12（§3.1.1）：运行时入口 `data-sources/index.ts` 只给主进程/服务/能力用，
+ * 不许静态导出或 import 任何 `./ui/*` 或 `.tsx`/`.css`（会把 react/antd/样式拖进主进程 bundle）。
+ */
+export function dataSourceRuntimeUiExportViolations(files: readonly ScannedFile[]): string[] {
+  const offenders: string[] = []
+  for (const { path, source } of files) {
+    if (path !== `${DATA_SOURCES_ROOT}/index.ts`) continue
+    for (const { line, specifier } of importsWithMultiline(source, path)) {
+      const touchesUi = specifier === './ui'
+        || specifier.startsWith('./ui/')
+        || /\.(?:tsx|css)$/u.test(specifier)
+      if (touchesUi) offenders.push(`${path}:${line} 静态引用 ${specifier}（运行时入口不得导出 UI/CSS，G12）`)
+    }
+  }
+  return offenders
+}
+
+/** 主进程侧文件：平台主进程/预加载、壳主进程入口、产品 service 与脚本都跑在 Node 侧。 */
+function isMainProcessFile(path: string): boolean {
+  return isUnder(path, 'platform/desktop/main')
+    || isUnder(path, 'platform/desktop/preload')
+    || isUnder(path, 'apps/desktop-shell/src/main')
+    || path === 'apps/desktop-shell/src/main.ts'
+    || isUnder(path, 'scripts')
+    || /^products\/[^/]+\/service(?:\/|$)/u.test(path)
+}
+
+/** G12：主进程侧不得 import data-sources 的渲染层入口（`@capabilities/data-sources/ui`）。 */
+export function mainProcessDataSourceUiImportViolations(files: readonly ScannedFile[]): string[] {
+  const offenders: string[] = []
+  for (const { path, source } of files) {
+    if (!isMainProcessFile(path)) continue
+    for (const { line, specifier } of importsWithMultiline(source, path)) {
+      const target = resolveSpecifier(path, specifier)
+      const touchesUi = specifier === '@capabilities/data-sources/ui'
+        || specifier.startsWith('@capabilities/data-sources/ui/')
+        || target === `${DATA_SOURCES_ROOT}/ui`
+        || target?.startsWith(`${DATA_SOURCES_ROOT}/ui/`) === true
+      if (touchesUi) offenders.push(`${path}:${line} imports ${specifier}（主进程不得 import data-sources 渲染层入口，G12）`)
+    }
+  }
+  return offenders
 }
 
 /** G6：能力层不直连网络——出现 `fetch(` / `new WebSocket(` / `http.request(` 等**调用**即红。 */
@@ -285,6 +338,18 @@ describe('the boundary rules themselves go red', () => {
     ])
   })
 
+  it('allows the data-sources renderer entry but flags deeper ui imports (G3)', () => {
+    const offenders = deepCapabilityImportViolations([
+      { path: 'products/market-intelligence/desktop/page.tsx', source: fromSpecifier('@capabilities/data-sources') },
+      { path: 'products/market-intelligence/desktop/page2.tsx', source: fromSpecifier('@capabilities/data-sources/ui') },
+      { path: 'products/market-intelligence/desktop/page3.tsx', source: fromSpecifier('@capabilities/data-sources/ui/index.ts') },
+      { path: 'products/market-intelligence/desktop/page4.tsx', source: fromSpecifier('@capabilities/data-sources/ui/ProviderDetail') }
+    ])
+    expect(offenders).toEqual([
+      'products/market-intelligence/desktop/page4.tsx:1 deep-imports @capabilities/data-sources/ui/ProviderDetail（跨根只能走 index.ts）'
+    ])
+  })
+
   it('allows UI packages and .tsx in capabilities but still flags product and shell internals (G5)', () => {
     const offenders = capabilityUiViolations([
       { path: 'capabilities/calendar/index.ts', source: fromSpecifier('react') },
@@ -343,6 +408,62 @@ describe('data-sources never reaches into another capability package (G11)', () 
       { path: 'capabilities/data-sources/application/other.ts', source: 'export const x = 1' }
     ])
     expect(copies).toEqual(['capabilities/data-sources/application/calendar.ts 持有 calendarFeedRegistry（应归 event-watch，data-sources 不留副本）'])
+  })
+})
+
+describe('data-sources runtime and renderer entries stay apart (G12)', () => {
+  it('keeps UI/CSS out of the runtime entry and out of main-process files', () => {
+    const all = treeFiles([CAPABILITY_ROOT, 'platform/desktop', 'apps/desktop-shell/src', 'products', 'scripts'])
+    const runtimeOffenders = dataSourceRuntimeUiExportViolations(all)
+    expect(runtimeOffenders, runtimeOffenders.join('\n')).toEqual([])
+    const mainOffenders = mainProcessDataSourceUiImportViolations(all)
+    expect(mainOffenders, mainOffenders.join('\n')).toEqual([])
+  })
+
+  it('flags UI exports from the runtime entry (red fixture)', () => {
+    const offenders = dataSourceRuntimeUiExportViolations([
+      {
+        path: 'capabilities/data-sources/index.ts',
+        source: [
+          "export { Panel } from './ui/Panel'",
+          "export * from './ui/index.tsx'",
+          "import './ui/style.css'",
+          "export { value } from './application/value'"
+        ].join('\n')
+      }
+    ])
+    expect(offenders).toEqual([
+      'capabilities/data-sources/index.ts:1 静态引用 ./ui/Panel（运行时入口不得导出 UI/CSS，G12）',
+      'capabilities/data-sources/index.ts:2 静态引用 ./ui/index.tsx（运行时入口不得导出 UI/CSS，G12）',
+      'capabilities/data-sources/index.ts:3 静态引用 ./ui/style.css（运行时入口不得导出 UI/CSS，G12）'
+    ])
+  })
+
+  it('flags main-process imports of the renderer entry but allows renderer files', () => {
+    const offenders = mainProcessDataSourceUiImportViolations([
+      { path: 'platform/desktop/main/app.ts', source: fromSpecifier('@capabilities/data-sources/ui') },
+      { path: 'products/market-intelligence/service/intelligence/pipeline.ts', source: fromSpecifier('@capabilities/data-sources/ui') },
+      { path: 'products/market-intelligence/desktop/pages/intelligence/index.tsx', source: fromSpecifier('@capabilities/data-sources/ui') },
+      { path: 'scripts/probe.mts', source: fromSpecifier('@capabilities/data-sources/ui') }
+    ])
+    expect(offenders).toEqual([
+      'platform/desktop/main/app.ts:1 imports @capabilities/data-sources/ui（主进程不得 import data-sources 渲染层入口，G12）',
+      'products/market-intelligence/service/intelligence/pipeline.ts:1 imports @capabilities/data-sources/ui（主进程不得 import data-sources 渲染层入口，G12）',
+      'scripts/probe.mts:1 imports @capabilities/data-sources/ui（主进程不得 import data-sources 渲染层入口，G12）'
+    ])
+  })
+
+  it('declares the renderer alias only in renderer configs', () => {
+    const vitest = readFileSync(join(REPO_ROOT, 'vitest.config.ts'), 'utf8')
+    const vite = readFileSync(join(REPO_ROOT, 'electron.vite.config.ts'), 'utf8')
+    const split = vite.indexOf('\n  renderer: {')
+    expect(split).toBeGreaterThan(0)
+    const mainConfig = vite.slice(0, split)
+    const rendererConfig = vite.slice(split)
+    expect(mainConfig).not.toContain("'@capabilities/data-sources/ui': resolve")
+    expect(mainConfig).toContain('blockDataSourcesUi')
+    expect(rendererConfig).toContain("'@capabilities/data-sources/ui'")
+    expect(vitest).toContain("'@capabilities/data-sources/ui'")
   })
 })
 

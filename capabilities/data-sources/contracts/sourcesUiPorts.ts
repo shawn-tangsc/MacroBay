@@ -9,7 +9,7 @@ import type {
   SourceHealthState,
   SourceView
 } from '../application/sourceViewTypes'
-import type { SyncRunAggregateResult, SyncRunQuery, SyncRunResult } from '../contracts/syncRunRecords'
+import type { SyncRunAggregateResult, SyncRunQuery, SyncRunResult } from './syncRunRecords'
 import type { IntelligenceSourceProfile } from '../schema/intelligenceSource'
 import type {
   SafeCredentialProviderConnectionResult,

@@ -6,6 +6,7 @@ import { MEASUREMENT_TESTS } from './tools/test-setup/measurementTests'
 export default {
   resolve: {
     alias: {
+      '@capabilities/data-sources/ui': resolve(__dirname, 'capabilities/data-sources/ui/index.ts'),
       '@platform': resolve(__dirname, 'platform'),
       '@capabilities': resolve(__dirname, 'capabilities'),
       '@products': resolve(__dirname, 'products'),

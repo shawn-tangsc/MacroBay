@@ -1,4 +1,4 @@
-import type { ProviderView } from '../../application/sourceViewTypes'
+import type { ProviderView } from '../sourceViewTypes'
 import type { CollectionPolicyLabels } from './collectionPolicyLabels'
 
 /**
