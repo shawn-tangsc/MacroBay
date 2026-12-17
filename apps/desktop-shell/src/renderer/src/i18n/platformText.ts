@@ -85,6 +85,7 @@ export type PlatformText = {
       busy: string
       done: string
       offline: string
+      idle: string
     }
     /** 终端行首的动词（设计稿原样大写）；正文仍来自静态快照。 */
     terminal: {
@@ -1794,7 +1795,8 @@ export const platformText: Record<AppLanguage, PlatformText> = {
         active: '进行中',
         busy: '忙碌',
         done: '已完成',
-        offline: '未启用'
+        offline: '未启用',
+        idle: '待命'
       },
       terminal: {
         handoff: 'HAND OFF',
@@ -3313,7 +3315,8 @@ export const platformText: Record<AppLanguage, PlatformText> = {
         active: 'Running',
         busy: 'Busy',
         done: 'Done',
-        offline: 'Disabled'
+        offline: 'Disabled',
+        idle: 'Standby'
       },
       terminal: {
         handoff: 'HAND OFF',

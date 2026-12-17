@@ -552,6 +552,10 @@
   border-color: rgba(100, 100, 130, 0.4);
   color: var(--mbh-text-card-meta-off);
 }
+.mbh-card .mbh-st[data-status="idle"] {
+  border-color: rgba(100, 100, 130, 0.4);
+  color: var(--mbh-text-card-meta-off);
+}
 .mbh-card .mbh-st[data-status="active"] {
   border-color: rgba(61, 255, 240, 0.45);
   color: var(--cyan);

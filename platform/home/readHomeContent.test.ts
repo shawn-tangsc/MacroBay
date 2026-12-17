@@ -103,6 +103,16 @@ describe('readHomeScreenSnapshot', () => {
     expect(readHomeScreenSnapshot({ ...base, floats: [{ text: text('总线'), dx: 'abc' }] })).toBeNull()
   })
 
+  it('状态闭集含第五档 idle（待命）；闭集外的状态词仍拒绝', () => {
+    const base = validSnapshot()
+    const idle = readHomeScreenSnapshot({
+      ...base,
+      roles: [roleAt(base, 0), roleAt(base, 1), { ...roleAt(base, 2), status: 'idle' }]
+    })
+    expect(idle?.roles[2]?.status).toBe('idle')
+    expect(readHomeScreenSnapshot({ ...base, roles: [{ ...roleAt(base, 0), status: 'sleeping' }] })).toBeNull()
+  })
+
   it('引用不存在的角色一律拒绝（记录、值班、流程、浮层、对外通道）', () => {
     const base = validSnapshot()
     expect(

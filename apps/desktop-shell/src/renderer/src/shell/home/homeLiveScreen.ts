@@ -106,10 +106,10 @@ export function buildHomeLiveScreen(input: HomeLiveScreenInput): ResolvedHomeScr
     const declaration = declarations.get(actorKey)
     if (declaration !== undefined && declaration.enabled === false) return 'offline'
     const status = statuses.get(actorKey)
-    if (status === undefined) return 'active'
-    if (status.running > 0) return 'busy'
+    if (status === undefined) return 'idle'
+    if (status.running > 0) return 'active'
     if (status.todayCount > 0) return 'done'
-    return 'active'
+    return 'idle'
   }
 
   const fixedRoles = [...(input.projection.fixedRoles ?? [])].sort((left, right) =>
@@ -236,7 +236,7 @@ export function buildHomeLiveScreen(input: HomeLiveScreenInput): ResolvedHomeScr
           ])
         })
   const day = formatShellDay(new Date().toISOString(), timeZone) ?? ''
-  const workingCount = roles.filter((role) => role.status === 'busy').length
+  const workingCount = roles.filter((role) => role.status === 'active' || role.status === 'busy').length
   const usage = Object.freeze({
     title: homeCopy.usage.title,
     meta: fillTemplate(workingCount === 0 ? homeCopy.usage.metaIdle : homeCopy.usage.metaBusy, { count: workingCount, day })

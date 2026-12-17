@@ -62,9 +62,9 @@ describe('首页真实数据构建', () => {
       copyTexts: []
     })
     expect(screen.roles.map((role) => [role.id, role.kind, role.name, role.roleTitle, role.status, role.ordinal])).toEqual([
-      ['chief', 'lead', '小道童', 'Chief Bot · 调配中枢', 'active', undefined],
-      ['channel-bot', 'external', '祖师爷', '对外频道对接', 'active', undefined],
-      ['lead-a', 'member', '甲', '行情观察台', 'busy', '01'],
+      ['chief', 'lead', '小道童', 'Chief Bot · 调配中枢', 'idle', undefined],
+      ['channel-bot', 'external', '祖师爷', '对外频道对接', 'idle', undefined],
+      ['lead-a', 'member', '甲', '行情观察台', 'active', '01'],
       ['lead-b', 'member', '乙', '', 'offline', '02']
     ])
     // 真实模式不画进度条（不编数字）。
@@ -81,6 +81,24 @@ describe('首页真实数据构建', () => {
       copyTexts: []
     })
     expect(noFixed.roles.map((role) => role.id)).toEqual(['lead-a', 'lead-b'])
+  })
+
+  it('没有产出的角色显示待命（idle），不会被画成进行中；未启用仍是未启用', () => {
+    const screen = buildHomeLiveScreen({
+      language: 'zh-CN',
+      projection,
+      statuses: [statusOf('lead-a', { todayCount: 1 })],
+      items: [],
+      lines: [],
+      copyTexts: []
+    })
+    const byId = new Map(screen.roles.map((role) => [role.id, role]))
+    // chief / channel-bot 没有 statusSummary 行：渲染层文案是「待命」，不是「进行中」。
+    expect(byId.get('chief')?.status).toBe('idle')
+    expect(byId.get('channel-bot')?.status).toBe('idle')
+    // 今日有产出 → 已完成；声明 enabled:false → 未启用（即使有今日产出也不改）。
+    expect(byId.get('lead-a')?.status).toBe('done')
+    expect(byId.get('lead-b')?.status).toBe('offline')
   })
 
   it('标题复用 nav.home；值班条有数画数、duty=null 给兜底句不编数；用量只留「今日用量 —」', () => {

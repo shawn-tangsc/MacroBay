@@ -18,8 +18,12 @@ import type { LocalizedText } from '../product-manifest'
 export const HOME_ROLE_KINDS = ['lead', 'external', 'member'] as const
 export type HomeRoleKind = (typeof HOME_ROLE_KINDS)[number]
 
-/** 角色状态（闭集）。显示词由数据给——读者读到的词也属于内容。 */
-export const HOME_ROLE_STATUSES = ['active', 'busy', 'done', 'offline'] as const
+/**
+ * 角色状态（闭集）。显示词由数据给——读者读到的词也属于内容。
+ * `idle`（待命）是第五档（2026-12-18 架构师裁定）：没在跑、今天也没有产出的角色不许被画成
+ * 「进行中」；老值仍合法，示例快照不必使用新档。
+ */
+export const HOME_ROLE_STATUSES = ['active', 'busy', 'done', 'offline', 'idle'] as const
 export type HomeRoleStatus = (typeof HOME_ROLE_STATUSES)[number]
 
 /** 座位上限 = 舞台槽位表长度；壳侧有一条 `HOME_SLOT_COUNT === HOME_ROLE_LIMIT` 的判据钉住两者相等。 */
