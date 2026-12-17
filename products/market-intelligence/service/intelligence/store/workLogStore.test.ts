@@ -1,4 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
@@ -98,6 +101,33 @@ function rawInsert(database: DatabaseSync, overrides: Readonly<{
 function rows(database: DatabaseSync): readonly Record<string, unknown>[] {
   return database.prepare(`select * from ${workLogPolicy.table} order by seq asc`).all() as Record<string, unknown>[]
 }
+
+describe('启动收口', () => {
+  it('把上一个进程留在 running 的行收成 stopped（真库）', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'agent-hall-reconcile-'))
+    try {
+      const file = join(dir, 'work.sqlite')
+      const first = new DatabaseSync(file)
+      migrateAnalysisSchema(first, 7)
+      const store = createWorkLogStore(first)
+      store.appendWorkLog(aiAction({
+        workKey: 'run:stale',
+        status: 'running',
+        occurredAt: '2026-12-01T00:00:00.000Z',
+        recordedAt: '2026-12-01T00:00:00.000Z'
+      }))
+      first.close()
+
+      const second = new DatabaseSync(file)
+      createWorkLogStore(second)
+      const after = rows(second).filter((row) => row.work_key === 'run:stale')
+      expect(after.map((row) => [row.revision, row.status])).toEqual([[1, 'running'], [2, 'stopped']])
+      second.close()
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})
 
 describe('mi_work_log：一行 = 一次状态变化', () => {
   it('同一次工作的 running → succeeded 追加两行，链身份不变、revision 递增', () => {
@@ -574,7 +604,9 @@ describe('旧库迁移：mi_work_log → mi_work_log（行数与 seq 一条不�
     // 旧表没了，新表在。
     expect(db.prepare("select 1 as p from sqlite_master where name='mi_work_log'").get()).toBeUndefined()
     const migrated = db.prepare(`select seq, id from ${workLogPolicy.table} order by seq`).all()
-    expect(migrated).toEqual(before)
+    // 迁移保住旧行（seq 不重排）；启动收口会再给旧库里仍在 running 的 run:0 补一条终态。
+    expect(migrated.slice(0, before.length)).toEqual(before)
+    expect(migrated.slice(before.length).map((row) => row.id)).toEqual(['run:0:2'])
 
     const ddl = String(
       (db.prepare('select sql from sqlite_master where type=\'table\' and name=?').get(workLogPolicy.table) as Record<string, unknown>).sql
@@ -583,8 +615,8 @@ describe('旧库迁移：mi_work_log → mi_work_log（行数与 seq 一条不�
     expect(ddl).toContain("'work'")
 
     store.appendWorkLog(aiAction({ workKey: 'run:new', status: 'stopped' }))
-    expect(rows(db)).toHaveLength(3)
+    expect(rows(db)).toHaveLength(4)
     // 迁移后 seq 续着走，不从 1 重来。
-    expect(Number(rows(db)[2]!.seq)).toBe(3)
+    expect(Number(rows(db)[3]!.seq)).toBe(4)
   })
 })

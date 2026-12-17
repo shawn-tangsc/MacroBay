@@ -220,7 +220,7 @@ export function createWorkLogStore(database: DatabaseSync, options: WorkLogStore
       database
         .prepare(
           `select work_key as workKey, actor_key as actorId, revision, recorded_at as recordedAt, title_key as titleKey
-             from \${workLogPolicy.table}
+             from ${workLogPolicy.table}
             where status = 'running' and recorded_at < ?
             order by seq asc`
         )
