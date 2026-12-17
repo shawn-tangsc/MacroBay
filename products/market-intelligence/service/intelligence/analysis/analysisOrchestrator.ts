@@ -28,6 +28,8 @@ import { repairMessage } from './analysisModelRepair'
 import { resolveAnalysisNewsAnchor } from './analysisNewsAnchor'
 import { resolveModelForRunGate } from './analysisRunModelResolution'
 import { createRunTermination, type AnalysisOrchestratorResult } from './analysisRunTermination'
+import { beginAgentTask } from '@platform/agent-hall/ai/agentTaskHandle'
+import { registerAnalysisRunTaskHandle } from './analysisRunTaskHandles'
 import { beginRunActivity, beatRun, endRunActivity } from './analysisActivity'
 import { logRulesNotApplicable, persistRunWithDiagnostics } from './analysisRunDiagnostics'
 import type { AnalysisFailureNoticeDecision } from './analysisFailureNotices'
@@ -79,7 +81,14 @@ export function createAnalysisOrchestrator(deps: Readonly<AnalysisOrchestratorDe
   }
 
   async function runClaimed(input: { analysisRunId: string; signal?: AbortSignal; significanceSignals?: readonly unknown[] }, runRecord: AnalysisRun, authorInvocation: Pick<StructuredModelInvocationService, 'invoke'> | undefined, laneHeld: boolean): Promise<AnalysisOrchestratorResult> {
-    if (!deps.repository.claimRun(runRecord.id, deps.now())) return { status: 'failed', errorCode: 'analysis-run-not-available' }
+    const startedAt = deps.now()
+    const claimed = deps.repository.claimRun(runRecord.id, startedAt, () => {
+      const row = deps.repository.runLogRowFor?.(runRecord.id, 'running')
+      if (row === undefined) return
+      const handle = beginAgentTask({ actorId: row.actorKey, workKey: row.workKey, titleKey: row.titleKey, goal: '', ...(row.titleParams === undefined ? {} : { titleParams: row.titleParams }), ...(row.moduleId === null ? {} : { moduleId: row.moduleId }), detailRef: row.detailRef, occurredAt: startedAt, ...(row.payload === undefined ? {} : { payload: row.payload }) })
+      registerAnalysisRunTaskHandle(runRecord.id, handle)
+    })
+    if (!claimed) return { status: 'failed', errorCode: 'analysis-run-not-available' }
     beginRunActivity(runRecord)
     if (input.signal?.aborted) return cancel(runRecord.id)
     const signal = input.signal ?? new AbortController().signal

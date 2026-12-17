@@ -6,6 +6,7 @@ import { createMarketAnalysisRepository } from './marketAnalysisRepository'
 import { createMarketAnalysisSqlite } from './marketAnalysisSqlite'
 import { createWorkLogStore } from './workLogStore'
 import { createWorkLogWritePoints } from './workLogWritePoints'
+import { recordRunLog } from './workLogRunLogTestHelper'
 
 /**
  * 寅虎那一行的守卫（Chief 2026-12-11）：`title_params_json` / `payload_json` 不许是空 `{}`，
@@ -61,8 +62,8 @@ describe('寅虎那一行：对象与摘要不再为空', () => {
       { metric: 'fear-greed-band-streak-days', value: 1 }
     ])
     const points = createWorkLogWritePoints({ database, workLog: createWorkLogStore(database) })
-    expect(points.runRunning('r1', T0)).toBe(true)
-    expect(points.runSucceeded('r1', T1)).toBe(true)
+    expect(recordRunLog(points, 'r1', 'running', T0)).toBe(true)
+    expect(recordRunLog(points, 'r1', 'succeeded', T1)).toBe(true)
 
     const row = succeededRow(database)
     expect(row.actor_key).toBe('zodiac-tiger')
@@ -77,8 +78,8 @@ describe('寅虎那一行：对象与摘要不再为空', () => {
   it('没有摘要时退回通用推导：不写对象、不写占位串（推不出对象就不写 titleParams）', () => {
     const { database } = seed()
     const points = createWorkLogWritePoints({ database, workLog: createWorkLogStore(database) })
-    expect(points.runRunning('r1', T0)).toBe(true)
-    expect(points.runSucceeded('r1', T1)).toBe(true)
+    expect(recordRunLog(points, 'r1', 'running', T0)).toBe(true)
+    expect(recordRunLog(points, 'r1', 'succeeded', T1)).toBe(true)
 
     const row = succeededRow(database)
     const titleParams = JSON.parse(String(row.title_params_json)) as Record<string, unknown>
@@ -93,8 +94,8 @@ describe('寅虎那一行：读不到读数时留空 + completeness', () => {
     const { database } = seed()
     insertSummary(database, [{ metric: 'fear-greed-band', value: 'greed' }])
     const points = createWorkLogWritePoints({ database, workLog: createWorkLogStore(database) })
-    expect(points.runRunning('r1', T0)).toBe(true)
-    expect(points.runSucceeded('r1', T1)).toBe(true)
+    expect(recordRunLog(points, 'r1', 'running', T0)).toBe(true)
+    expect(recordRunLog(points, 'r1', 'succeeded', T1)).toBe(true)
 
     const row = succeededRow(database)
     const titleParams = JSON.parse(String(row.title_params_json)) as Record<string, unknown>

@@ -10,6 +10,7 @@ import { setDshProcessAccess } from '@platform/ai/agent/capabilities/runtime'
 
 import { createMarketAnalysisRepository } from './marketAnalysisRepository'
 import { createMarketAnalysisSqlite } from './marketAnalysisSqlite'
+import { recordRunLog } from './workLogRunLogTestHelper'
 
 /**
  * 殿行「这一次花了多少」（用户 2026-12-12 派）。
@@ -85,7 +86,7 @@ describe('殿行的 tokens：只写真拿到的', () => {
     insertIo(sqlite.database, 1)
     insertIo(sqlite.database, 2)
 
-    expect(repository.workLogWrites.runSucceeded('run-1', T1)).toBe(true)
+    expect(recordRunLog(repository.workLogWrites, 'run-1', 'succeeded', T1)).toBe(true)
     expect(tokensOf(sqlite.database)).toEqual({ calls: 2, input: 2000, output: 500, cached: 900 })
     sqlite.close()
   })
@@ -97,7 +98,7 @@ describe('殿行的 tokens：只写真拿到的', () => {
     insertIo(sqlite.database, 1)
     insertIo(sqlite.database, 2)
 
-    expect(repository.workLogWrites.runSucceeded('run-1', T1)).toBe(true)
+    expect(recordRunLog(repository.workLogWrites, 'run-1', 'succeeded', T1)).toBe(true)
     const tokens = tokensOf(sqlite.database) as Record<string, unknown>
     expect(tokens).toEqual({ calls: 2 })
     for (const key of ['input', 'output', 'cached']) expect(key in tokens).toBe(false)
@@ -109,7 +110,7 @@ describe('殿行的 tokens：只写真拿到的', () => {
     const repository = createMarketAnalysisRepository({ storage: sqlite })
     seedRun(sqlite.database)
 
-    expect(repository.workLogWrites.runSucceeded('run-1', T1)).toBe(true)
+    expect(recordRunLog(repository.workLogWrites, 'run-1', 'succeeded', T1)).toBe(true)
     const row = sqlite.database.prepare('select status, payload_json from agent_hall_work_log order by seq desc limit 1').get() as { status?: string; payload_json?: string } | undefined
     expect(row?.status).toBe('succeeded')
     expect(tokensOf(sqlite.database)).toBeUndefined()
@@ -126,7 +127,7 @@ describe('殿行的 tokens：只写真拿到的', () => {
     insertIo(sqlite.database, 1)
     insertIo(sqlite.database, 2)
 
-    expect(repository.workLogWrites.runSucceeded('run-1', T1)).toBe(true)
+    expect(recordRunLog(repository.workLogWrites, 'run-1', 'succeeded', T1)).toBe(true)
     expect(tokensOf(sqlite.database)).toEqual({ calls: 2, input: 700 })
     sqlite.close()
   })
@@ -144,7 +145,7 @@ describe('殿行的 tokens：只写真拿到的', () => {
     insertIo(sqlite.database, 1)
     insertIo(sqlite.database, 2)
 
-    expect(repository.workLogWrites.runSucceeded('run-1', T1)).toBe(true)
+    expect(recordRunLog(repository.workLogWrites, 'run-1', 'succeeded', T1)).toBe(true)
     // 两次调用：input 160 + 39（缓存读到/写入都算进整份提示），output 20+8，缓存命中 50+2。
     expect(tokensOf(sqlite.database)).toEqual({ calls: 2, input: 199, output: 28, cached: 52 })
     sqlite.close()
@@ -165,7 +166,7 @@ describe('殿行的 tokens：只写真拿到的', () => {
       insertIo(sqlite.database, 1)
       insertIo(sqlite.database, 2)
 
-      expect(repository.workLogWrites.runSucceeded('run-1', T1)).toBe(true)
+      expect(recordRunLog(repository.workLogWrites, 'run-1', 'succeeded', T1)).toBe(true)
       expect(tokensOf(sqlite.database)).toEqual({ calls: 2, input: 199, output: 28, cached: 52 })
     } finally {
       setDshProcessAccess(undefined)

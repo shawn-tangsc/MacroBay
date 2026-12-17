@@ -6,6 +6,7 @@ import { createMarketAnalysisRepository } from './marketAnalysisRepository'
 import { createMarketAnalysisSqlite } from './marketAnalysisSqlite'
 import { createWorkLogStore } from './workLogStore'
 import { createWorkLogWritePoints } from './workLogWritePoints'
+import { recordRunLog } from './workLogRunLogTestHelper'
 
 /**
  * **辰龙那一格的内容接上了没有**（Chief 2026-12-11）：真库里 `zodiac-dragon` 的行
@@ -59,7 +60,7 @@ describe('辰龙那一行：写点接上了内容，不是空 {}', () => {
     })
     insertSummary(database, 'r1', { summary: '长端下行由实际利率主导，对久期资产偏利多' })
     const write = points(database)
-    write.runSucceeded('r1', T1)
+    recordRunLog(write, 'r1', 'succeeded', T1)
 
     const row = rows(database).find((entry) => entry.status === 'succeeded')
     expect(row).toBeDefined()
@@ -79,14 +80,14 @@ describe('辰龙那一行：写点接上了内容，不是空 {}', () => {
     // Chief 2026-12-11：读不到读数只留空，不许拿占位词冒充读数；但写点不能因此少写这一行。
     const database = seed({ id: 'r2', triggerKey: 'signal.ust-rates.curve-shift', moduleId: 'ust-rates', facts: [] })
     insertSummary(database, 'r2', { summary: '这条只有结论' })
-    points(database).runSucceeded('r2', T1)
+    recordRunLog(points(database), 'r2', 'succeeded', T1)
     const written = rows(database).filter((entry) => entry.status === 'succeeded')
     expect(written).toHaveLength(1)
   })
 
   it('不是辰龙的运行照旧走通用推导，不被这条线接管', () => {
     const database = seed({ id: 'r3', triggerKey: 'signal.market-state.range-break-btc', moduleId: 'market-state', facts: [] })
-    points(database).runSucceeded('r3', T1)
+    recordRunLog(points(database), 'r3', 'succeeded', T1)
     const row = rows(database).find((entry) => entry.status === 'succeeded')
     expect(row).toBeDefined()
     // 通用推导给的是市场状态那条规则的名字；辰龙那份内容一个字都不许串过来。

@@ -6,6 +6,7 @@ import { createMarketAnalysisRepository } from './marketAnalysisRepository'
 import { createMarketAnalysisSqlite } from './marketAnalysisSqlite'
 import { createWorkLogStore } from './workLogStore'
 import { createWorkLogWritePoints } from './workLogWritePoints'
+import { recordRunLog } from './workLogRunLogTestHelper'
 
 /**
  * 殿上「未羊 · 资金账房」**运行行**那两格（Chief 2026-12-11）。
@@ -53,7 +54,7 @@ describe('资金面运行行：写点接上了对象与摘要，不是空 {}', (
       { metric: 'change-7d-usd', value: -1_200_000_000 }
     ])
     const workLog = points(database)
-    expect(workLog.runSucceeded('run-goat', T1)).toBe(true)
+    expect(recordRunLog(workLog, 'run-goat', 'succeeded', T1)).toBe(true)
 
     const rows = goatRows(database)
     expect(rows).toHaveLength(1)
@@ -72,7 +73,7 @@ describe('资金面运行行：写点接上了对象与摘要，不是空 {}', (
   it('快照里一个资金面读数都没有时写缺口句，不写 {}、也不编数', () => {
     const database = seed([])
     const workLog = points(database)
-    workLog.runSucceeded('run-goat', T1)
+    recordRunLog(workLog, 'run-goat', 'succeeded', T1)
     const row = goatRows(database)[0]!
     const title = JSON.parse(String(row.title_params_json)) as Record<string, unknown>
     const payload = JSON.parse(String(row.payload_json)) as Record<string, unknown>

@@ -16,22 +16,31 @@ import { agentTurn, type AgentStep, type AgentSubDispatch } from './agentTurn'
 import { currentAgentTaskRecorder } from './agentTaskRecorder'
 import type { AgentTaskInput, AgentTaskResult } from './runAgentTask'
 
+/** 一次收口/更新可带的内容覆盖（内容归调用方：标题参数、指针、payload、发生时刻）。 */
+export type AgentTaskSettlement = Readonly<{
+  occurredAt?: string
+  titleKey?: string
+  titleParams?: Readonly<Record<string, string | number | boolean | null>>
+  detailRef?: Readonly<Record<string, unknown>>
+  payload?: Readonly<Record<string, unknown>>
+}>
+
 export type AgentTaskHandle = Readonly<{
   /** 写进去的 start 版本（交接的 `parentRevision` 用它；没写成为 undefined）。 */
   startRevision: number | undefined
   /** 中途步骤：一行 `update`（版本自增）。 */
-  update: (step: AgentStep) => void
+  update: (step: AgentStep & AgentTaskSettlement) => void
   /** 子派发：`handoff`（交给谁）+ 接手方 `start`（acceptedFrom/parentRevision）。 */
   handoff: (dispatch: AgentSubDispatch) => void
   /** 终态：成功。重复调用无害。 */
-  finish: (result: Readonly<{ text: string; usage?: number | null; detailRef?: Readonly<Record<string, unknown>> }>) => void
+  finish: (result: Readonly<{ text?: string; usage?: number | null; detailRef?: Readonly<Record<string, unknown>> }> & AgentTaskSettlement) => void
   /** 终态：失败。`reason` 进 payload（只放码/一句事实，不放正文）。 */
-  fail: (reason: string) => void
+  fail: (reason: string, extra?: AgentTaskSettlement) => void
   /**
    * 终态：停止。`reason` 收旧说法（abandoned / superseded / expired / cancelled）与其人话版，
    * 状态一律 `stopped`——「没跑完就停了」不是失败。
    */
-  stop: (reason: string) => void
+  stop: (reason: string, extra?: AgentTaskSettlement) => void
 }>
 
 function baseOf(input: AgentTaskInput) {
@@ -45,19 +54,37 @@ function baseOf(input: AgentTaskInput) {
   }
 }
 
+/** 合并一次调用的覆盖项到基础字段（未给的沿用 input）。 */
+function overOf(input: AgentTaskInput, extra: AgentTaskSettlement | undefined) {
+  const titleKey = extra?.titleKey ?? input.titleKey
+  const titleParams = extra?.titleParams ?? input.titleParams
+  const detailRef = extra?.detailRef ?? input.detailRef
+  return {
+    ...baseOf(input),
+    titleKey,
+    ...(titleParams === undefined ? {} : { titleParams }),
+    ...(detailRef === undefined ? {} : { detailRef })
+  }
+}
+
 export function beginAgentTask(input: AgentTaskInput): AgentTaskHandle {
   const rec = currentAgentTaskRecorder()
-  const start = rec.write({ ...baseOf(input), event: 'start', occurredAt: rec.now() })
+  const start = rec.write({
+    ...baseOf(input),
+    event: 'start',
+    occurredAt: input.occurredAt ?? rec.now(),
+    ...(input.payload === undefined ? {} : { payload: input.payload })
+  })
   const startRevision = start.state === 'written' ? start.revision : undefined
   let settled = false
 
-  const settle = (event: 'finish' | 'fail' | 'stop', payload?: Readonly<Record<string, unknown>>, detailRef?: Readonly<Record<string, unknown>>) => {
+  const settle = (event: 'finish' | 'fail' | 'stop', payload?: Readonly<Record<string, unknown>>, detailRef?: Readonly<Record<string, unknown>>, extra?: AgentTaskSettlement) => {
     if (settled) return
     settled = true
     rec.write({
-      ...baseOf(input),
+      ...overOf(input, extra),
       event,
-      occurredAt: rec.now(),
+      occurredAt: extra?.occurredAt ?? rec.now(),
       ...(payload === undefined ? {} : { payload }),
       ...(detailRef === undefined ? {} : { detailRef })
     })
@@ -97,14 +124,15 @@ export function beginAgentTask(input: AgentTaskInput): AgentTaskHandle {
     finish: (result): void => {
       settle(
         'finish',
-        {
+        result.payload ?? {
           ...(result.usage === undefined || result.usage === null ? {} : { usage: result.usage })
         },
-        result.detailRef
+        result.detailRef,
+        result
       )
     },
-    fail: (reason: string): void => settle('fail', { reason }),
-    stop: (reason: string): void => settle('stop', { reason })
+    fail: (reason: string, extra?: AgentTaskSettlement): void => settle('fail', extra?.payload ?? { reason }, extra?.detailRef, extra),
+    stop: (reason: string, extra?: AgentTaskSettlement): void => settle('stop', extra?.payload ?? { reason }, extra?.detailRef, extra)
   })
 }
 

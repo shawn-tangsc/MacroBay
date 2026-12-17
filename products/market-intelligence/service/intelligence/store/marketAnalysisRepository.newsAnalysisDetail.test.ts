@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import { createMarketAnalysisRepository } from './marketAnalysisRepository'
 import { createMarketAnalysisSqlite } from './marketAnalysisSqlite'
+import { recordRunLog } from './workLogRunLogTestHelper'
 
 /**
  * 殿详情「申猴新闻分析」的最后一段接线（Chief 2026-12-13 派）。
@@ -77,7 +78,7 @@ function succeededRepository(
   repository.workLogRead.setDetailReaders?.(readers)
   seedRun(sqlite.database, withSummary)
   expect(repository.claimRun(RUN_ID, T0)).toBe(true)
-  expect(repository.workLogWrites.runSucceeded(RUN_ID, T1)).toBe(true)
+  expect(recordRunLog(repository.workLogWrites, RUN_ID, 'succeeded', T1)).toBe(true)
   return repository
 }
 

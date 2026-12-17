@@ -54,12 +54,12 @@ export type WorkLogWritePoints = Readonly<{
     /** 一句概括：写进 `payload_json.summary`。缺省时按规则命中拼一句，绝不写空。 */
     summary?: string
   }>) => boolean
-  /** W2：运行 `queued → running`。 */
-  runRunning: (runId: string, startedAt: string) => boolean
-  /** W3：运行落到终态（成功那条走 `runSucceeded`，这里收失败/取消/过期/输出不合法）。 */
-  runFinished: (runId: string, status: 'failed' | 'abandoned', completedAt?: string, failureCode?: string, failureDetailCode?: string) => boolean
-  /** W3：`commitSuccessfulAnalysis` 那一处。 */
-  runSucceeded: (runId: string, completedAt: string) => boolean
+  /**
+   * 运行这一行要写什么内容（**只读不写**）：标题键、对象、payload、链身份。
+   * W2/W3 的写入已交给分段句柄（`beginAgentTask`，唯一调用点是分析编排）——这里只负责内容，
+   * 行由转发层/句柄写；对不上就返回 undefined（宁可少一行，也不拿别的生肖顶署名）。
+   */
+  runLogRowFor: (runId: string, status: 'running' | 'succeeded' | 'failed' | 'abandoned') => RunLogRow | undefined
   /** W3：请求被拒、根本没有运行行的那一处。 */
   refusalRecorded: (input: Readonly<{
     refusalId: string
@@ -68,8 +68,6 @@ export type WorkLogWritePoints = Readonly<{
     errorCode: string
     moduleId?: string | null
   }>) => boolean
-  /** W6：启动时补记一条被打断的运行（`detail_ref_json.reconciled = true`）。 */
-  runReconciled: (runId: string, recordedAt: string) => boolean
   /**
    * W4：日报落库之后补记一行（`briefing:<期号>`）。**跨库**（日报在自己的 sqlite 文件里），
    * 所以只能事后补：业务写成功即算成功，日志写失败只记一条具名日志，绝不回滚业务。
@@ -135,7 +133,23 @@ export type WorkLogWritePoints = Readonly<{
 type RunFacts = Readonly<{ id: string; triggerKey: string; moduleId: string | null; startedAt: string | null; queuedAt: string }>
 
 /** 启动对账写下的三种原因码：这几种结束是**补记**，不是当场发生。 */
-const RECONCILED_DETAIL_CODES: readonly string[] = ['runtime-stopped', 'run-stalled', 'restart-expired']
+export type RunLogRow = Readonly<{
+  actorKey: ZodiacActorKey
+  workKey: string
+  titleKey: string
+  titleParams?: Readonly<Record<string, string | number | boolean | null>>
+  payload?: Readonly<Record<string, unknown>>
+  moduleId: string | null
+  detailRef: Readonly<Record<string, unknown>>
+  startedAt: string | null
+  queuedAt: string
+  /** 这条链已经写过这个状态（旧的去重判据：补记与重派不重复追加）。 */
+  alreadyHasStatus: boolean
+}>
+
+/** 启动对账的三条细原因码 = 一次被补记的结束（§5 W6）：occurred_at 用运行开始那一刻。 */
+export const RECONCILED_RUN_DETAIL_CODES: readonly string[] = ['runtime-stopped', 'run-stalled', 'restart-expired']
+const RECONCILED_DETAIL_CODES = RECONCILED_RUN_DETAIL_CODES
 
 export function createWorkLogWritePoints(input: Readonly<{
   database: DatabaseSync
@@ -320,31 +334,37 @@ export function createWorkLogWritePoints(input: Readonly<{
     })
   }
 
-  function runEvent(runId: string, event: Readonly<{ status: 'running' | 'succeeded' | 'failed' | 'abandoned'; occurredAt: string; recordedAt: string; extra?: Readonly<Record<string, unknown>> }>): boolean {
+  function runLogRowFor(runId: string, status: 'running' | 'succeeded' | 'failed' | 'abandoned'): RunLogRow | undefined {
     const run = runFacts(runId)
-    if (run === undefined) return false
+    if (run === undefined) return undefined
     const actorKey = workLogActorForTrigger(run.triggerKey, run.moduleId)
-    if (actorKey === undefined) return false
+    if (actorKey === undefined) return undefined
     const workKey = workKeyFor(runId)
-    if (hasStatus(workKey, event.status)) return false
+    const titleKey = titleKeyOf(actorKey, '.aiAction')
+    if (titleKey === undefined) return undefined
     // 内容（六个分支 + 这一次花多少）都在 `workLogRunContent`：这里只取结果，判据不在这里。
     const content = runContentOf({
-      database, runId, status: event.status, triggerKey: run.triggerKey,
+      database, runId, status, triggerKey: run.triggerKey,
       queuedAt: run.queuedAt,
       ...(newsJudgementOf === undefined ? {} : { newsJudgementOf }),
       ...(runUsagesOf === undefined ? {} : { runUsagesOf })
     })
-    return appendAction({
+    const objectValue = workLogObjectOf(run.triggerKey) ?? inheritedObjectOf(workKey)
+    // 内容自己的标题参数（各档内容模块给的）优先；没有对象就沿用内容给的参数。
+    const titleParams: Readonly<Record<string, string | number | boolean | null>> | undefined =
+      content?.titleParams ?? (objectValue === undefined ? undefined : { object: objectValue })
+    return {
       actorKey,
-      status: event.status,
       workKey,
-      occurredAt: event.occurredAt,
-      recordedAt: event.recordedAt,
-      detailRef: { runId, ...(event.extra ?? {}) },
+      titleKey,
+      ...(titleParams === undefined ? {} : { titleParams }),
+      ...(content?.payload === undefined ? {} : { payload: content.payload }),
       moduleId: run.moduleId,
-      triggerKey: run.triggerKey,
-      ...(content === undefined ? {} : content)
-    })
+      detailRef: { runId },
+      startedAt: run.startedAt,
+      queuedAt: run.queuedAt,
+      alreadyHasStatus: hasStatus(workKey, status)
+    }
   }
 
   /**
@@ -385,27 +405,7 @@ export function createWorkLogWritePoints(input: Readonly<{
 
   return Object.freeze({
     triggerDecided,
-    runRunning: (runId, startedAt) => runEvent(runId, { status: 'running', occurredAt: startedAt, recordedAt: startedAt }),
-    runFinished: (runId, status, completedAt, failureCode, failureDetailCode) => {
-      const run = runFacts(runId)
-      if (run === undefined) return false
-      // 启动对账的三条原因码 = 一次被补记的结束（§5 W6）：occurred_at 用运行开始那一刻，
-      // recorded_at 用现在，detail_ref.reconciled 说清「这条是补的」。
-      const reconciled = failureDetailCode !== undefined && RECONCILED_DETAIL_CODES.includes(failureDetailCode)
-      const endedAt = completedAt ?? run.startedAt ?? run.queuedAt
-      return runEvent(runId, {
-        status,
-        occurredAt: reconciled ? run.startedAt ?? run.queuedAt : endedAt,
-        recordedAt: endedAt,
-        extra: {
-          ...(failureCode === undefined ? {} : { failureCode }),
-          // 细原因码也进指针（2026-12-16）：殿行原来只读粗码，落到「未记录原因」。翻译归上屏那层。
-          ...(failureDetailCode === undefined || failureDetailCode === null ? {} : { failureDetailCode }),
-          ...(reconciled ? { reconciled: true } : {})
-        }
-      })
-    },
-    runSucceeded: (runId, completedAt) => runEvent(runId, { status: 'succeeded', occurredAt: completedAt, recordedAt: completedAt }),
+    runLogRowFor,
     refusalRecorded: (value) => {
       const actorKey = workLogActorForTrigger(value.triggerKey, value.moduleId)
       if (actorKey === undefined) return false
@@ -470,18 +470,6 @@ export function createWorkLogWritePoints(input: Readonly<{
       }
       return written
     },
-    runReconciled: (runId, recordedAt) => {
-      const run = runFacts(runId)
-      if (run === undefined) return false
-      // 补记的 occurrence 是运行**开始**那一刻，recorded_at 才是现在（§5 W6）。
-      const occurredAt = run.startedAt ?? run.queuedAt
-      return runEvent(runId, {
-        status: 'failed',
-        occurredAt,
-        recordedAt,
-        extra: { reconciled: true, failureCode: 'analysis-run-interrupted' }
-      })
-    }
   })
 }
 

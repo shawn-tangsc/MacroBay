@@ -37,6 +37,7 @@ import { migrateAnalysisSchema } from './marketAnalysisMigration'
 import { createRequestRefusalStore } from './marketAnalysisRequestRefusalStore'
 import { createSignalLedgerWrites } from './signalLedgerStore'
 import { createWorkLogWritePoints, withWorkLogTransaction } from './workLogWritePoints'
+import { createRunLogRecorder } from './marketAnalysisRunLog'
 import type { AnalysisFailedRunPage } from './marketAnalysisFailedRunRepository'
 import { failureEpisodeFor } from './marketAnalysisFailureEpisode'
 import {
@@ -121,6 +122,7 @@ function createRepository(
     ...(runUsagesOf === undefined ? {} : { runUsagesOf })
   })
   const cursors = new Map<string, Readonly<{ eventGroupId?: string; occurredAt: string; id: string; expiresAt: number }>>()
+  const runLog = createRunLogRecorder({ database: sqlite.database, workLogPoints })
 
   return {
     migrate() { migrateAnalysisSchema(sqlite.database, MARKET_ANALYSIS_SCHEMA_VERSION) },
@@ -130,6 +132,7 @@ function createRepository(
     workLogRead: stores.workLog,
     /** 写者本体：产品内部（`ask_bot` 记录落库）用，不进 IPC。 */
     workLogStore: stores.workLog,
+    runLogRowFor: workLogPoints.runLogRowFor,
     analysisIo,
     records,
     retry,
@@ -213,15 +216,15 @@ function createRepository(
         // 运行八态 → 日志五态的唯一映射（hall §7.3）：出错才是 failed；
         // 被取代/过期/取消是「开始过、没产出、但不是出错」＝ abandoned。
         const logStatus = value.status === 'failed' || value.status === 'invalid-output' ? 'failed' : 'abandoned'
-        if (Number(result.changes) === 1) workLogPoints.runFinished(value.id, logStatus, value.completedAt, value.failureCode, value.failureDetailCode)
+        if (Number(result.changes) === 1) runLog.finished(value.id, logStatus, value.completedAt, value.failureCode, value.failureDetailCode)
         return Number(result.changes) === 1
       })
     },
-    claimRun(id: string, startedAt: string) {
-      // W2：运行状态与殿上那一行同一个事务（§5）。
+    claimRun(id: string, startedAt: string, onClaimed?: () => void) {
+      // W2：开始行与 queued→running 同一个事务（§5）：有回调由编排器的分段句柄写，无回调落到公共 API。
       return withWorkLogTransaction(sqlite.database, () => {
         const claimed = Number(sqlite.database.prepare("update mi_analysis_runs set status='running', started_at=? where id=? and status='queued'").run(startedAt, id).changes) === 1
-        if (claimed) workLogPoints.runRunning(id, startedAt)
+        if (claimed) { if (onClaimed !== undefined) onClaimed(); else runLog.started(id, startedAt) }
         return claimed
       })
     },
@@ -272,8 +275,8 @@ function createRepository(
           if (value.summary.version > currentVersion && value.summary.createdAt > currentCreatedAt) database.prepare('update mi_analysis_event_groups set current_summary_id=?, updated_at=?, revision=revision+1 where id=?').run(value.summary.id, value.summary.createdAt, run.eventGroupId)
         }
         database.prepare("update mi_analysis_runs set status='succeeded', completed_at=? where id=?").run(value.summary.createdAt, run.id)
-        // W3：成功那一行与结论同一个事务（§5）。
-        workLogPoints.runSucceeded(run.id, value.summary.createdAt)
+        // W3：成功那一行与结论同一个事务（§5）：有句柄走句柄收口，没有走公共 API。
+        runLog.succeeded(run.id, value.summary.createdAt)
         database.exec('commit')
       } catch (error) {
         try { database.exec('rollback') } catch { /* preserve original failure */ }

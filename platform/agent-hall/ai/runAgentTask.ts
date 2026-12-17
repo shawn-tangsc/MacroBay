@@ -20,6 +20,10 @@ export type AgentTaskInput = Readonly<{
   moduleId?: string | null
   triggerRuleId?: string
   detailRef?: Readonly<Record<string, unknown>>
+  /** 开始那一行的 payload（内容归调用方；缺省不带 payload）。 */
+  payload?: Readonly<Record<string, unknown>>
+  /** 开始那一行的发生时刻（缺省=写入时刻）。 */
+  occurredAt?: string
   onStep?: (step: AgentStep) => void
   timeoutMs?: number
   signal?: AbortSignal

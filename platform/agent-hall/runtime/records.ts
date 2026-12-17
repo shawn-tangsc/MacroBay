@@ -130,8 +130,11 @@ export function recordWork(input: WorkRecordInputWithoutMechanics): WorkRecordRe
  * 写下一版：版本以库为准 + UNIQUE 冲突重读重试（最多 3 次）。
  * `payload` 用调用方这一份整份写（不合并——要合并用 `appendMergedVersion`）。
  */
-export function appendNextVersion(input: WorkRecordInputWithoutMechanics): WorkRecordResult {
-  return appendWithMerge(input, undefined)
+export function appendNextVersion(
+  input: WorkRecordInputWithoutMechanics,
+  options: Readonly<{ throwOnFailure?: boolean }> = {}
+): WorkRecordResult {
+  return appendWithMerge(input, undefined, options)
 }
 
 /**
@@ -140,14 +143,16 @@ export function appendNextVersion(input: WorkRecordInputWithoutMechanics): WorkR
  */
 export function appendMergedVersion(
   input: WorkRecordInputWithoutMechanics,
-  merge: (latest: Readonly<Record<string, unknown>> | undefined) => Readonly<Record<string, unknown>> | undefined
+  merge: (latest: Readonly<Record<string, unknown>> | undefined) => Readonly<Record<string, unknown>> | undefined,
+  options: Readonly<{ throwOnFailure?: boolean }> = {}
 ): WorkRecordResult {
-  return appendWithMerge(input, merge)
+  return appendWithMerge(input, merge, options)
 }
 
 function appendWithMerge(
   input: WorkRecordInputWithoutMechanics,
-  merge: ((latest: Readonly<Record<string, unknown>> | undefined) => Readonly<Record<string, unknown>> | undefined) | undefined
+  merge: ((latest: Readonly<Record<string, unknown>> | undefined) => Readonly<Record<string, unknown>> | undefined) | undefined,
+  options: Readonly<{ throwOnFailure?: boolean }> = {}
 ): WorkRecordResult {
   const target = requireStore()
   let revision = nextRevisionOf(input.workKey, 1)
@@ -162,6 +167,7 @@ function appendWithMerge(
       const message = error instanceof Error ? error.message : String(error)
       if (!message.includes('UNIQUE constraint failed')) {
         log('agent-hall.record-write-failed', { workKey: input.workKey, revision: next, message })
+        if (options.throwOnFailure === true) throw error
         return Object.freeze({ state: 'skipped', reason: 'write-failed' })
       }
       log('agent-hall.record-revision-collided', { workKey: input.workKey, revision: next, attempt })

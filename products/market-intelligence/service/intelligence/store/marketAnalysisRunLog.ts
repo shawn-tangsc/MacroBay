@@ -1,0 +1,92 @@
+/**
+ * 分析运行的殿行收口（A3b）：原来写在 `marketAnalysisRepository` 里的那段「开始/终态怎么写」
+ * 抽出来独立成文件（仓库已贴着文件体积门禁）。
+ *
+ * 写法：有活句柄（编排器在 claimRun 事务里开的 `beginAgentTask`）就由句柄收口（同步写、不开事务，
+ * 跟着调用方事务走）；没有句柄（直接调仓库、启动对账等路径）就用公共 API `appendNextVersion` 写一行。
+ * 内容（标题/对象/payload/链身份）仍由 `runLogRowFor` 给，旧的「同状态不重复追加」判据保留。
+ */
+import type { DatabaseSync } from 'node:sqlite'
+
+import { appendNextVersion as appendNextRecord } from '@platform/agent-hall/runtime/records'
+
+import { takeAnalysisRunTaskHandle } from '../analysis/analysisRunTaskHandles'
+import { RECONCILED_RUN_DETAIL_CODES, type RunLogRow, type WorkLogWritePoints } from './workLogWritePoints'
+
+export type RunLogRecorder = Readonly<{
+  started: (runId: string, startedAt: string) => void
+  succeeded: (runId: string, completedAt: string) => void
+  finished: (runId: string, status: 'failed' | 'abandoned', completedAt?: string, failureCode?: string, failureDetailCode?: string) => void
+}>
+
+export function createRunLogRecorder(input: Readonly<{
+  database: DatabaseSync
+  workLogPoints: Pick<WorkLogWritePoints, 'runLogRowFor'>
+}>): RunLogRecorder {
+  const { database, workLogPoints } = input
+
+  function write(runId: string, event: 'start' | 'finish' | 'fail' | 'stop', occurredAt: string, detailRefExtra?: Readonly<Record<string, unknown>>): void {
+    const row: RunLogRow | undefined = workLogPoints.runLogRowFor(
+      runId,
+      event === 'start' ? 'running' : event === 'finish' ? 'succeeded' : event === 'fail' ? 'failed' : 'abandoned'
+    )
+    if (row === undefined || row.alreadyHasStatus) return
+    const detailRef = detailRefExtra === undefined ? row.detailRef : { ...row.detailRef, ...detailRefExtra }
+    // 开始行只走「没有回调时的公共 API 兜底」（有回调时由编排器开的分段句柄写）；句柄只收终态。
+    const handle = event === 'start' ? undefined : takeAnalysisRunTaskHandle(runId)
+    if (handle !== undefined) {
+      const extra = {
+        occurredAt,
+        titleKey: row.titleKey,
+        ...(row.titleParams === undefined ? {} : { titleParams: row.titleParams }),
+        detailRef,
+        payload: row.payload ?? {}
+      }
+      if (event === 'finish') {
+        handle.finish({
+          occurredAt,
+          titleKey: row.titleKey,
+          ...(row.titleParams === undefined ? {} : { titleParams: row.titleParams }),
+          detailRef,
+          payload: row.payload ?? {}
+        })
+      } else if (event === 'fail') handle.fail('', extra)
+      else handle.stop('', extra)
+      return
+    }
+    appendNextRecord(
+      {
+        workKey: row.workKey,
+        actorId: row.actorKey,
+        event,
+        occurredAt,
+        titleKey: row.titleKey,
+        ...(row.titleParams === undefined ? {} : { titleParams: row.titleParams }),
+        detailRef,
+        payload: row.payload ?? {},
+        moduleId: row.moduleId
+      },
+      { throwOnFailure: true }
+    )
+  }
+
+  return Object.freeze({
+    started: (runId, startedAt) => write(runId, 'start', startedAt),
+    succeeded: (runId, completedAt) => write(runId, 'finish', completedAt),
+    finished: (runId, status, completedAt, failureCode, failureDetailCode) => {
+      const runRow = database.prepare('select started_at, queued_at from mi_analysis_runs where id=?').get(runId) as Record<string, unknown> | undefined
+      const run =
+        runRow === undefined
+          ? undefined
+          : { startedAt: runRow.started_at === null ? null : String(runRow.started_at), queuedAt: String(runRow.queued_at) }
+      const reconciled = failureDetailCode !== undefined && RECONCILED_RUN_DETAIL_CODES.includes(failureDetailCode)
+      const endedAt = completedAt ?? run?.startedAt ?? run?.queuedAt ?? new Date().toISOString()
+      const occurredAt = reconciled ? run?.startedAt ?? run?.queuedAt ?? endedAt : endedAt
+      write(runId, status === 'failed' ? 'fail' : 'stop', occurredAt, {
+        ...(failureCode === undefined ? {} : { failureCode }),
+        ...(failureDetailCode === undefined || failureDetailCode === null ? {} : { failureDetailCode }),
+        ...(reconciled ? { reconciled: true } : {})
+      })
+    }
+  })
+}

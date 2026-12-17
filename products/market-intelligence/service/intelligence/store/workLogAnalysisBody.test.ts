@@ -7,6 +7,7 @@ import { createMarketAnalysisSqlite } from './marketAnalysisSqlite'
 import { analysisBodyResolverOf } from './workLogAnalysisBody'
 import { createWorkLogStore } from './workLogStore'
 import { createWorkLogWritePoints } from './workLogWritePoints'
+import { recordRunLog } from './workLogRunLogTestHelper'
 
 /**
  * 殿详情「你的一大段内容呢 / 触发源是什么」（用户 2026-12-12）。
@@ -59,7 +60,7 @@ function seed(withSummary: boolean, payload?: Record<string, unknown>): { databa
 function detailOfRows(database: DatabaseSync, repository: ReturnType<typeof createMarketAnalysisRepository>, write: boolean): ReturnType<ReturnType<typeof createWorkLogStore>['detail']> {
   const store = createWorkLogStore(database)
   if (write) {
-    expect(createWorkLogWritePoints({ database, workLog: store }).runSucceeded('run-goat', T1)).toBe(true)
+    expect(recordRunLog(createWorkLogWritePoints({ database, workLog: store }), 'run-goat', 'succeeded', T1)).toBe(true)
   }
   store.setAnalysisBodyReader?.(analysisBodyResolverOf(repository))
   return store.detail('run:run-goat')

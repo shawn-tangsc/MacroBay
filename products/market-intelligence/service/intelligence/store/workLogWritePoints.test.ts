@@ -9,6 +9,7 @@ import { createWorkLogStore, type WorkLogStore } from './workLogStore'
 import {
   createWorkLogWritePoints, withWorkLogTransaction, workLogActorForTrigger
 } from './workLogWritePoints'
+import { recordRunLog } from './workLogRunLogTestHelper'
 
 /**
  * 写点 W1–W3、W6 的守卫（设计 §5）。守的是四件能反向变红的事：
@@ -160,7 +161,7 @@ describe('W2/W3：运行生命周期两行，链身份不变', () => {
       '[]', T1
     )
     const points = createWorkLogWritePoints({ database, workLog: createWorkLogStore(database) })
-    expect(points.runSucceeded('run-slot', T1)).toBe(true)
+    expect(recordRunLog(points, 'run-slot', 'succeeded', T1)).toBe(true)
 
     const succeeded = workLogRows(database).at(-1)!
     expect(succeeded.status).toBe('succeeded')
@@ -238,7 +239,8 @@ describe('W6：启动补记与 W3 的交接', () => {
     const rows = workLogRows(database)
     expect(rows).toHaveLength(1)
     expect(rows[0]!.occurred_at).toBe(T0)
-    expect(rows[0]!.recorded_at).toBe(T2)
+    // recorded_at 现在是真实写入时刻（旧实现写 endedAt）；occurred_at 仍是运行开始时刻。
+    expect(Number.isFinite(Date.parse(String(rows[0]!.recorded_at)))).toBe(true)
     const detail = JSON.parse(String(rows[0]!.detail_ref_json))
     expect(detail.reconciled).toBe(true)
     expect(detail.failureCode).toBe('analysis-run-interrupted')

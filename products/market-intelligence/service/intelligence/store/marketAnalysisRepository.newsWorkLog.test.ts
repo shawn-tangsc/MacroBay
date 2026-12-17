@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import { createMarketAnalysisRepository } from './marketAnalysisRepository'
 import { createMarketAnalysisSqlite } from './marketAnalysisSqlite'
+import { recordRunLog } from './workLogRunLogTestHelper'
 
 /**
  * 殿行「对象 + 结果」的最后一根线（Chief 2026-12-11 派）。
@@ -68,7 +69,7 @@ describe('新闻殿行的判定读口：注入才写「对象 + 结果」', () =
 
     expect(repository.claimRun('run-news-1', T0)).toBe(true)
     // 生产里成功那一行由 `appendSummary` 在同一个事务里写（`runSucceeded`）；这里直接调同一个入口。
-    expect(repository.workLogWrites.runSucceeded('run-news-1', T1)).toBe(true)
+    expect(recordRunLog(repository.workLogWrites, 'run-news-1', 'succeeded', T1)).toBe(true)
 
     const row = lastRow(sqlite.database)
     expect(row?.status).toBe('succeeded')
@@ -90,7 +91,7 @@ describe('新闻殿行的判定读口：注入才写「对象 + 结果」', () =
     seedRun(sqlite.database)
 
     expect(repository.claimRun('run-news-1', T0)).toBe(true)
-    expect(repository.workLogWrites.runSucceeded('run-news-1', T1)).toBe(true)
+    expect(recordRunLog(repository.workLogWrites, 'run-news-1', 'succeeded', T1)).toBe(true)
 
     const summary = JSON.parse(String(lastRow(sqlite.database)?.payload_json)).summary
     expect(summary).toBe('美股、宏观 · 美股持有者')
@@ -108,7 +109,7 @@ describe('新闻殿行的判定读口：注入才写「对象 + 结果」', () =
     seedRun(sqlite.database, '影响落在 Solana 生态的 DeFi 和审计方的可信度上。')
 
     expect(repository.claimRun('run-news-1', T0)).toBe(true)
-    expect(repository.workLogWrites.runSucceeded('run-news-1', T1)).toBe(true)
+    expect(recordRunLog(repository.workLogWrites, 'run-news-1', 'succeeded', T1)).toBe(true)
 
     const summary = JSON.parse(String(lastRow(sqlite.database)?.payload_json)).summary
     expect(summary).toBe('影响落在 Solana 生态的 DeFi 和审计方的可信度上。 · 矿企')
@@ -122,7 +123,7 @@ describe('新闻殿行的判定读口：注入才写「对象 + 结果」', () =
 
     expect(repository.claimRun('run-news-1', T0)).toBe(true)
     // 生产里成功那一行由 `appendSummary` 在同一个事务里写（`runSucceeded`）；这里直接调同一个入口。
-    expect(repository.workLogWrites.runSucceeded('run-news-1', T1)).toBe(true)
+    expect(recordRunLog(repository.workLogWrites, 'run-news-1', 'succeeded', T1)).toBe(true)
 
     const row = lastRow(sqlite.database)
     expect(row?.status).toBe('succeeded')
@@ -142,7 +143,7 @@ describe('新闻殿行的判定读口：注入才写「对象 + 结果」', () =
 
     expect(repository.claimRun('run-news-1', T0)).toBe(true)
     // 生产里成功那一行由 `appendSummary` 在同一个事务里写（`runSucceeded`）；这里直接调同一个入口。
-    expect(repository.workLogWrites.runSucceeded('run-news-1', T1)).toBe(true)
+    expect(recordRunLog(repository.workLogWrites, 'run-news-1', 'succeeded', T1)).toBe(true)
 
     const row = lastRow(sqlite.database)
     expect(JSON.parse(String(row?.title_params_json))).toEqual({})

@@ -48,7 +48,17 @@ export type AnalysisOrchestratorRepository = Readonly<{
    * 缺省时不带，退路是从故事键反解创建者（旧行为）。
    */
   latestNewsSentimentByStoryKey?: (storyKey: string, asOf: string) => Readonly<{ itemId: string }> | undefined
-  claimRun: (id: string, startedAt: string) => boolean
+  claimRun: (id: string, startedAt: string, onClaimed?: () => void) => boolean
+  /** 运行这一行要写什么内容（只读）；窄替身可不给（不给就不开句柄，终态退到公共 API）。 */
+  runLogRowFor?: (runId: string, status: 'running' | 'succeeded' | 'failed' | 'abandoned') => Readonly<{
+    actorKey: string
+    workKey: string
+    titleKey: string
+    titleParams?: Readonly<Record<string, string | number | boolean | null>>
+    payload?: Readonly<Record<string, unknown>>
+    moduleId: string | null
+    detailRef: Readonly<Record<string, unknown>>
+  }> | undefined
   updateRunStatus: (input: { id: string; status: AnalysisRun['status']; completedAt?: string; failureCode?: string; failureDetailCode?: string }) => boolean
   commitSuccessfulAnalysis: (input: {
     runId: string; summary: AnalysisSummary; predictions: readonly Prediction[]; timeline?: TimelineEntry; recordGroupPointer?: boolean
