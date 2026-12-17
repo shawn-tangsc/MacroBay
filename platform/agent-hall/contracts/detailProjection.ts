@@ -77,9 +77,10 @@ function reasonOf(error: unknown): string {
  */
 export function projectWorkLogDetailSlot<T>(
   slot: 'rowDetail' | 'analysisBody' | 'interpretationBody',
-  pointer: WorkLogDetailPointer
+  pointer: WorkLogDetailPointer,
+  provider?: () => WorkLogDetailProjectionPort | undefined
 ): WorkLogDetailSlotResult<T> {
-  const port = registered
+  const port = (provider ?? (() => registered))()
   if (port === undefined) return Object.freeze({ state: 'absent' })
   try {
     if (slot === 'rowDetail') {
@@ -99,9 +100,10 @@ export function projectWorkLogDetailSlot<T>(
 
 /** 场次延迟：`absent` = 没注册或认不出（不猜），`unavailable` = 抛错。 */
 export function projectSessionSlotDelayed(
-  input: Readonly<{ session: unknown; queuedAt: string; timeZone: string }>
+  input: Readonly<{ session: unknown; queuedAt: string; timeZone: string }>,
+  provider?: () => WorkLogDetailProjectionPort | undefined
 ): WorkLogDetailSlotResult<boolean> {
-  const port = registered
+  const port = (provider ?? (() => registered))()
   if (port?.sessionSlotDelayed === undefined) return Object.freeze({ state: 'absent' })
   try {
     const value = port.sessionSlotDelayed(input)

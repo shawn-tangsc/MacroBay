@@ -85,6 +85,13 @@ describe('详情投影端口', () => {
     })
   })
 
+  it('支持晚期绑定的 provider（读口按 store 取，不必共用全局注册）', () => {
+    registerWorkLogDetailProjection({ rowDetail: () => ({ global: true }), bodyRetentionDays: 3 })
+    const later = () => ({ rowDetail: () => ({ storeScoped: true }), bodyRetentionDays: 9 })
+    expect(projectWorkLogDetailSlot('rowDetail', POINTER, later)).toEqual({ state: 'ok', value: { storeScoped: true } })
+    expect(projectWorkLogDetailSlot('rowDetail', POINTER)).toEqual({ state: 'ok', value: { global: true } })
+  })
+
   it('bodyRetentionDays 必填且必须是正数（缺了启动即抛）', () => {
     expect(() =>
       registerWorkLogDetailProjection({ bodyRetentionDays: 0 })
