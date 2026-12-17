@@ -26,6 +26,7 @@ import { buildPipelineHealthSnapshot } from '@capabilities/data-sources'
 import { lastPublishedAtAdvanced, mergeNormalizeStreak, normalizeStreakUpdate, preserveLastPublishedAt, preserveNormalizeStreak } from '@capabilities/data-sources'
 import { resolveRevision } from '@capabilities/data-sources'
 import { createSourceProfileStore, createInMemoryProfileStorage } from '@capabilities/data-sources'
+import { productSourceCatalogReader } from './sourceRegistryPorts'
 import { resolveAndValidateRuntimeConfig } from '@capabilities/data-sources'
 import { buildAssessmentFromImpacts, buildNeutralAssessment } from '@capabilities/data-sources'
 import {
@@ -150,7 +151,7 @@ export function createIntelligencePipeline(deps?: {
    */
   now?: () => string
 }): IntelligencePipeline {
-  const profileStore = deps?.profileStore ?? createSourceProfileStore(createInMemoryProfileStorage())
+  const profileStore = deps?.profileStore ?? createSourceProfileStore(createInMemoryProfileStorage(), productSourceCatalogReader)
   const rawRecordStore = deps?.rawRecordStore ?? createRawRecordStore(deps?.now === undefined ? undefined : { now: deps.now })
   const fetchText = deps?.fetchText
   const fetchMetricTarget = deps?.fetchMetricTarget

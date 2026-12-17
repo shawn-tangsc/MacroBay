@@ -165,3 +165,4 @@ export { staleReasonLines, type StaleReasonSource } from './application/configVi
 export { frequencyReadoutView, readSourceCadence, type FrequencyNext, type FrequencyReadoutInput, type FrequencyReadoutView, type SourceCadenceReadout } from './application/configView/sourceCadence'
 export type { CollectionPolicyLabels, CollectionPolicyNotConfigurable } from './application/configView/collectionPolicyLabels'
 export type * from './contracts/sourcesUiPorts'
+export { sourceCatalogReaderFromRegistries, sourceItemReaderFromRegistries, type SourceCatalogReader, type SourceItemReader } from './application/sourceRegistryPorts'

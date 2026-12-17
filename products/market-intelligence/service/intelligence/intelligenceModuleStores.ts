@@ -10,6 +10,7 @@ import { createSourceIssueWiring } from './application/sourceIssueWiring'
 import { createIntelligenceEventPublisher } from './application/intelligenceEventPublisher'
 import { createRawRecordStore } from '@capabilities/data-sources'
 import { createProfileJsonStorage, createSourceProfileStore } from '@capabilities/data-sources'
+import { productSourceCatalogReader } from './application/sourceRegistryPorts'
 import { DEFAULT_SOURCE_FRESHNESS_MS } from '@capabilities/data-sources'
 import {
   createIntelligenceCredentialJsonStorage,
@@ -57,7 +58,8 @@ export function createIntelligenceStores(input: {
 }) {
   const { dataDir, getAppLanguage, timeZone, eventBusRuntime, submitNotification, clearAlarmByIdentity, log } = input
   const profileStore = createSourceProfileStore(
-    createProfileJsonStorage(join(dataDir, 'intelligence-source-profiles.json'))
+    createProfileJsonStorage(join(dataDir, 'intelligence-source-profiles.json')),
+    productSourceCatalogReader
   )
   const rawRecordStorage = createRawRecordJsonStorage(join(dataDir, 'intelligence-raw-records.json'))
   /* 原文外置（用户 2026-11-20）：**生产必须接上**——「可选注入」只对测试有意义，
@@ -149,7 +151,7 @@ export function createIntelligenceStores(input: {
   )
   const fetchText = createIntelligenceFetchText({ profileStore, credentialStore })
   const fetchMetricTarget = (target: Parameters<typeof executeIntelligenceFetchTarget>[0], sourceId: string) =>
-    executeIntelligenceFetchTarget(target, sourceId, { profileStore, credentialStore })
+    executeIntelligenceFetchTarget(target, sourceId, { profileStore, credentialStore, catalog: productSourceCatalogReader })
   const eventPublisher = eventBusRuntime === undefined
     ? undefined
     : createIntelligenceEventPublisher(eventBusRuntime)

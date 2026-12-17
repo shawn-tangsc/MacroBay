@@ -7,6 +7,7 @@ import {
 } from '@capabilities/data-sources'
 import { intelligenceHttpRequest } from '@capabilities/data-sources'
 import { executeIntelligenceFetchTarget } from '@capabilities/data-sources'
+import { productSourceCatalogReader } from './sourceRegistryPorts'
 import {
   buildOkxAnnouncementsQueryUrl,
   buildOkxAnnouncementsRequestHeaders,
@@ -101,6 +102,7 @@ async function probeMacroConnection(
     let bodyText: string
     if (deps?.profileStore) {
       bodyText = await executeIntelligenceFetchTarget(target, config.sourceId, {
+        catalog: productSourceCatalogReader,
         profileStore: deps.profileStore,
         credentialStore: deps.credentialStore
       })

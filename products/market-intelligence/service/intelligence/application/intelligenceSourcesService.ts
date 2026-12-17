@@ -8,6 +8,7 @@ import {
 import { allSources, type AgentId, type PanelId } from '@capabilities/data-sources'
 import { projectJobRegistration } from './sourceJobRegistration'
 import { productSourceProjectionInput } from './sourceProjectionInput'
+import { productSourceCatalogReader } from './sourceRegistryPorts'
 import { getIntelligenceAdapter } from '../adapters/adapterRegistry'
 import type { IntelligencePipeline } from './intelligencePipeline'
 import type { SourceWriteFailureView } from './calendarStandardWriteReader'
@@ -115,7 +116,7 @@ export function createIntelligenceSourcesService(deps: {
     pipeline: deps.pipeline,
     ...(deps.capitalConditions ? { capitalConditions: deps.capitalConditions } : {})
   }
-  const validateCredential = deps.validateCredential ?? validateIntelligenceCredential
+  const validateCredential = deps.validateCredential ?? ((input: { sourceId: string; apiKey: string }) => validateIntelligenceCredential(input, productSourceCatalogReader))
   // Every credentialed provider that owns a real probe registers here; the service keeps only the
   // store/profile/apply steps they share.
   const credentialedProviderProbes = createCredentialedProviderProbes({
@@ -171,7 +172,7 @@ export function createIntelligenceSourcesService(deps: {
 
     // 先把「默认开」的源落成 profile，再恢复：恢复只认存过的 profile，没存过的源既不排期也不采集，
     // 而界面按默认 profile 画成「开着」——新装会表现为「开关都开着、一条都采不到」。
-    const run = materializeDefaultSourceProfiles(deps.profileStore)
+    const run = materializeDefaultSourceProfiles(deps.profileStore, productSourceCatalogReader)
       .then(() => recoverSavedProfiles())
       .then(() => {
         initialized = true

@@ -1,5 +1,5 @@
 import type { IntelligenceSourceProfile } from '../schema/intelligenceSource'
-import { listIntelligenceSourceDefinitions } from './sourceCatalog'
+import { sourceCatalogReaderFromRegistries, type SourceCatalogReader } from './sourceRegistryPorts'
 import { createDefaultSourceProfile } from './sourceRuntimeConfig'
 
 export type DefaultProfileStore = Readonly<{
@@ -20,10 +20,11 @@ export type DefaultProfileStore = Readonly<{
  * - 写库走 profile store 的正常保存路径，所以「没就绪的源不许启用」那条闸仍然生效。
  */
 export async function materializeDefaultSourceProfiles(
-  store: DefaultProfileStore
+  store: DefaultProfileStore,
+  catalog: SourceCatalogReader = sourceCatalogReaderFromRegistries()
 ): Promise<readonly string[]> {
   const created: string[] = []
-  for (const definition of listIntelligenceSourceDefinitions()) {
+  for (const definition of catalog.list()) {
     if (definition.visibility === 'hidden') continue
     try {
       if ((await store.getProfile(definition.sourceId)) !== undefined) continue

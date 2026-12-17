@@ -1,3 +1,4 @@
+import { productSourceCatalogReader, productSourceItemReader } from './application/sourceRegistryPorts'
 import { join } from 'node:path'
 
 import type { JobRuntime } from '@platform/jobs'
@@ -43,9 +44,9 @@ export function createIntelligenceStartup(input: {
   // `intelligence-source-migration-markers.json`，之后读者再关就是关）。口径见
   // `isDefaultEnabledDefinition`：免钥匙 + 已就绪即默认启用，维护备用（还没用上）的除外。
   const migrationMarkers = join(dataDir, 'intelligence-source-migration-markers.json')
-  const ensureDefaultSources = migrateKeylessSourceDefaults({ markerPath: migrationMarkers, store: profileStore })
+  const ensureDefaultSources = migrateKeylessSourceDefaults({ markerPath: migrationMarkers, store: profileStore, catalog: productSourceCatalogReader, sourceItems: productSourceItemReader })
     // 第二条：把维护备用那批关回去（第一条先把它们一起打开了，顺序不能反）。
-    .then(() => disableMaintenanceOnlyKeylessSources({ markerPath: migrationMarkers, store: profileStore }))
+    .then(() => disableMaintenanceOnlyKeylessSources({ markerPath: migrationMarkers, store: profileStore, catalog: productSourceCatalogReader, sourceItems: productSourceItemReader }))
     .catch(() => undefined)
   const startupReady = ensureDefaultSources
     .then(() => intelligenceRawRecordStartupRecoveryPolicy.completeBeforeSourceRuntime(jobRuntime))

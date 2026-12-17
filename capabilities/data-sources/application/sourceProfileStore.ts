@@ -6,7 +6,7 @@ import {
   writeJsonFileAtomically
 } from '@platform/storage/jsonFileStorage'
 import type { IntelligenceSourceProfile } from '../schema/intelligenceSource'
-import { getIntelligenceSourceDefinition } from './sourceCatalog'
+import { sourceCatalogReaderFromRegistries, type SourceCatalogReader } from './sourceRegistryPorts'
 import { blocksProductionCollection, createDefaultSourceProfile, hasProductOwnedCollection } from './sourceRuntimeConfig'
 
 export type IntelligenceProfileStorage = {
@@ -31,7 +31,10 @@ const COLLECTION_PRESETS = new Set(['manual', 'balanced', 'frequent'])
 const SCOPE_POLICIES = new Set(['all', 'watchlist-priority', 'active-position-priority'])
 const RETENTION_MODES = new Set(['compact', 'balanced', 'extended'])
 
-export function createSourceProfileStore(storage: IntelligenceProfileStorage): SourceProfileStore {
+export function createSourceProfileStore(
+  storage: IntelligenceProfileStorage,
+  catalog: SourceCatalogReader = sourceCatalogReaderFromRegistries()
+): SourceProfileStore {
   let cache: IntelligenceSourceProfile[] | null = null
 
   async function loadProfiles(): Promise<IntelligenceSourceProfile[]> {
@@ -50,14 +53,14 @@ export function createSourceProfileStore(storage: IntelligenceProfileStorage): S
     async resolveProfile(sourceId) {
       const existing = await this.getProfile(sourceId)
       if (existing) return existing
-      const definition = getIntelligenceSourceDefinition(sourceId)
+      const definition = catalog.get(sourceId)
       if (!definition) {
         throw new Error(`Unknown intelligence source "${sourceId}".`)
       }
       return createDefaultSourceProfile(definition)
     },
     async saveProfile(input) {
-      const definition = getIntelligenceSourceDefinition(input.sourceId)
+      const definition = catalog.get(input.sourceId)
       // Calendar feeds are registry-only sources: they have no collector definition,
       // but they still need a profile row for the provider switch.
       const calendarFeed = input.sourceId.startsWith('macro-calendar-')

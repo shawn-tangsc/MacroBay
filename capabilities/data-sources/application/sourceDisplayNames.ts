@@ -1,4 +1,4 @@
-import { getIntelligenceSourceDefinition } from './sourceCatalog'
+import { sourceCatalogReaderFromRegistries, type SourceCatalogReader } from './sourceRegistryPorts'
 
 /**
  * 来源 id → 读者能读的名字（**按语言取**，2026-12-11）。
@@ -10,9 +10,13 @@ import { getIntelligenceSourceDefinition } from './sourceCatalog'
  * 名字为空或源未登记 → `undefined`——**绝不回落成内部 id**（内部 slug 不上屏）。
  * 中文短名只在注册表条目里定义一处，推送与读取处都调这一份。
  */
-export function sourceDisplayNameFor(sourceId: string | undefined, language: 'zh-CN' | 'en-US'): string | undefined {
+export function sourceDisplayNameFor(
+  sourceId: string | undefined,
+  language: 'zh-CN' | 'en-US',
+  catalog: SourceCatalogReader = sourceCatalogReaderFromRegistries()
+): string | undefined {
   if (sourceId === undefined) return undefined
-  const definition = getIntelligenceSourceDefinition(sourceId)
+  const definition = catalog.get(sourceId)
   if (definition === undefined) return undefined
   const localized = language === 'zh-CN' ? definition.displayNameZh?.trim() : undefined
   if (localized !== undefined && localized.length > 0) return localized

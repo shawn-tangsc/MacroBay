@@ -3,8 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { writeJsonFileAtomically } from '@platform/storage/jsonFileStorage'
 
 import { sourceRequiresCredential } from '../schema/intelligenceSource'
-import { getIntelligenceSourceDefinition } from './sourceCatalog'
-import { getSource } from './providerRegistry'
+import { sourceCatalogReaderFromRegistries, sourceItemReaderFromRegistries, type SourceCatalogReader, type SourceItemReader } from './sourceRegistryPorts'
 import type { IntelligenceSourceProfile } from '../schema/intelligenceSource'
 
 /**
@@ -56,9 +55,9 @@ async function writeMarker(markerPath: string, key: string, at: string): Promise
   await writeJsonFileAtomically(markerPath, { markers })
 }
 
-/** 这个源今天有没有读者可见产出：catalog 不带这个字段，按 id 回注册表查。 */
-function isMaintenanceOnly(sourceId: string): boolean {
-  return getSource(sourceId)?.maintenanceOnly === true
+/** 这个源今天有没有读者可见产出：catalog 不带这个字段，按 id 回源项表查。 */
+function isMaintenanceOnly(sourceId: string, sourceItems: SourceItemReader): boolean {
+  return sourceItems.get(sourceId)?.maintenanceOnly === true
 }
 
 export async function migrateKeylessSourceDefaults(input: Readonly<{
@@ -66,20 +65,24 @@ export async function migrateKeylessSourceDefaults(input: Readonly<{
   /** 迁移标记文档：`{ markers: { [KEYLESS_SOURCES_ENABLED_MARKER]: { at } } }`。 */
   markerPath: string
   now?: () => string
+  catalog?: SourceCatalogReader
+  sourceItems?: SourceItemReader
 }>): Promise<KeylessDefaultsMigrationResult> {
   if (Object.hasOwn(await readMarkers(input.markerPath), KEYLESS_SOURCES_ENABLED_MARKER)) return { opened: [] }
+  const catalog = input.catalog ?? sourceCatalogReaderFromRegistries()
+  const sourceItems = input.sourceItems ?? sourceItemReaderFromRegistries()
 
   const now = (input.now ?? (() => new Date().toISOString()))()
   const opened: string[] = []
   for (const profile of await input.store.listProfiles()) {
     if (profile.enabled !== false) continue
-    const definition = getIntelligenceSourceDefinition(profile.sourceId)
+    const definition = catalog.get(profile.sourceId)
     if (definition === undefined) continue
     // 需要钥匙的源保持关（等配钥匙）；还没接入（readiness 不是 live）的也不动。
     if (sourceRequiresCredential(definition.authMode)) continue
     if ((definition.readiness ?? 'live') !== 'live') continue
     // 维护备用（还没用上）的源同样不动：读者 2026-11-12 明确要它们默认不启动。
-    if (isMaintenanceOnly(profile.sourceId)) continue
+    if (isMaintenanceOnly(profile.sourceId, sourceItems)) continue
     await input.store.saveProfile({ sourceId: profile.sourceId, enabled: true })
     opened.push(profile.sourceId)
   }
@@ -100,18 +103,22 @@ export async function disableMaintenanceOnlyKeylessSources(input: Readonly<{
   store: KeylessDefaultsStore
   markerPath: string
   now?: () => string
+  catalog?: SourceCatalogReader
+  sourceItems?: SourceItemReader
 }>): Promise<MaintenanceDefaultsMigrationResult> {
   if (Object.hasOwn(await readMarkers(input.markerPath), KEYLESS_MAINTENANCE_SOURCES_DISABLED_MARKER)) return { closed: [] }
+  const catalog = input.catalog ?? sourceCatalogReaderFromRegistries()
+  const sourceItems = input.sourceItems ?? sourceItemReaderFromRegistries()
 
   const now = (input.now ?? (() => new Date().toISOString()))()
   const closed: string[] = []
   for (const profile of await input.store.listProfiles()) {
     if (profile.enabled !== true) continue
-    const definition = getIntelligenceSourceDefinition(profile.sourceId)
+    const definition = catalog.get(profile.sourceId)
     if (definition === undefined) continue
     if (sourceRequiresCredential(definition.authMode)) continue
     if ((definition.readiness ?? 'live') !== 'live') continue
-    if (!isMaintenanceOnly(profile.sourceId)) continue
+    if (!isMaintenanceOnly(profile.sourceId, sourceItems)) continue
     await input.store.saveProfile({ sourceId: profile.sourceId, enabled: false })
     closed.push(profile.sourceId)
   }

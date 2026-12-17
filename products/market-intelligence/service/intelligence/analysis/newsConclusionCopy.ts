@@ -2,6 +2,7 @@ import type { EvidenceSnapshot } from '../../../contracts/marketAnalysisContract
 import type { NewsInterpretationBody } from '../../../contracts/newsInterpretationContracts'
 import { sourceDisplayNameFor } from '@capabilities/data-sources'
 import { formatShellInstant } from '@platform/ui/time/shellTimeFormat'
+import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
 
 import { newsEventTimeText, newsPublicationTextOf, renderNewsInterpretationText } from './newsInterpretationTemplate'
 
@@ -56,7 +57,7 @@ export function newsPushBodyOf(input: Readonly<{
   const triggeredFact = triggeredFactOf(snapshot)
   const title = newsTitleOf(snapshot)
   const eventTimeText = newsEventTimeText(body.what.eventTime, { timeZone: input.timeZone ?? 'UTC', language })
-  const sourceLabel = sourceDisplayNameFor(triggeredFact?.sourceId, language)
+  const sourceLabel = sourceDisplayNameFor(triggeredFact?.sourceId, language, productSourceCatalogReader)
   // 发布时刻取**这条证据自己的** `publishedAt`（快照证据引用里就有，不是拿分析时刻顶）；
   // 按读者时区走平台统一格式化，本模块不手拼日期。
   const evidenceRef = snapshot.evidenceRefs.find(ref => ref.evidenceRefId === triggeredFact?.evidenceRefId)

@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
+import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
 
 import { newsWorkLogSummaryOf, type NewsWorkLogJudgement } from '../../../contracts/newsWorkLogContent'
 import type { NewsInterpretationRecord } from '../../../contracts/newsInterpretationContracts'
@@ -353,7 +354,7 @@ export function newsAnalysisDetailOf(
   const triggeredRef = triggerFactId === undefined
     ? undefined
     : (snapshot?.evidenceRefs ?? []).find(ref => `triggered-news:${String(ref.itemId ?? '')}` === triggerFactId || `news:${String(ref.itemId ?? '')}` === triggerFactId)
-  const sourceLabel = sourceDisplayNameFor(textOf(triggeredRef?.sourceId), language)
+  const sourceLabel = sourceDisplayNameFor(textOf(triggeredRef?.sourceId), language, productSourceCatalogReader)
   const publishedAt = textOf(triggeredRef?.publishedAt)
   const objectMeta = [sourceLabel, publishedAt === undefined ? undefined : formatShellInstant(publishedAt, { timeZone: options?.timeZone ?? 'UTC' })]
     .filter((value): value is string => value !== undefined).join(' · ')

@@ -14,6 +14,7 @@ import { sourceDisplayNameFor } from '@capabilities/data-sources'
 import { buildNewsAnalysisMessages } from './newsAnalysisPrompt'
 import { toSummaryParagraphs, validateNewsInterpretation } from './newsValidation'
 import { withNewsIdentityLine } from './analysisNewsIdentityRule'
+import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
 
 /**
  * 新闻线（R39 C）。
@@ -243,5 +244,5 @@ export const newsAnalysisLine: AnalysisLine = Object.freeze({
  * 服务侧读不到——要中文名得往注册表加一个中文短名字段，那是注册表的事，不在本处硬编码。
  */
 function sourceNameOf(sourceId: string | undefined, language: 'zh-CN' | 'en-US'): string | undefined {
-  return sourceDisplayNameFor(sourceId, language)
+  return sourceDisplayNameFor(sourceId, language, productSourceCatalogReader)
 }

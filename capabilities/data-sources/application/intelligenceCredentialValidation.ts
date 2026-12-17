@@ -3,7 +3,7 @@ import { resolveMacroProbeTarget } from '../adapters/resolveMacroMetricFetchTarg
 import { applySourceCredential } from '../adapters/intelligenceHttpFetch'
 import { isMacroSourceId } from './macroSourceCatalogMetadata'
 
-import { getIntelligenceSourceDefinition } from './sourceCatalog'
+import { sourceCatalogReaderFromRegistries, type SourceCatalogReader } from './sourceRegistryPorts'
 import { sourceSupportsCredentials } from '../schema/intelligenceSource'
 
 const DEFAULT_USER_AGENT = 'MacroBay/1.0 (intelligence-credential-test)'
@@ -11,8 +11,8 @@ const DEFAULT_USER_AGENT = 'MacroBay/1.0 (intelligence-credential-test)'
 export async function validateIntelligenceCredential(input: {
   sourceId: string
   apiKey: string
-}): Promise<{ ok: boolean; message: string }> {
-  const definition = getIntelligenceSourceDefinition(input.sourceId)
+}, catalog: SourceCatalogReader = sourceCatalogReaderFromRegistries()): Promise<{ ok: boolean; message: string }> {
+  const definition = catalog.get(input.sourceId)
   if (!definition || !sourceSupportsCredentials(definition.authMode)) {
     return { ok: false, message: 'This source does not require credentials.' }
   }
@@ -22,7 +22,7 @@ export async function validateIntelligenceCredential(input: {
     return { ok: false, message: 'Credential is required.' }
   }
 
-  const request = buildValidationRequest(input.sourceId, apiKey)
+  const request = buildValidationRequest(input.sourceId, apiKey, catalog)
   if (!request) {
     return { ok: true, message: 'Credential saved. Connectivity check is not available for this source yet.' }
   }
@@ -61,9 +61,10 @@ export async function validateIntelligenceCredential(input: {
 
 function buildValidationRequest(
   sourceId: string,
-  apiKey: string
+  apiKey: string,
+  catalog: SourceCatalogReader
 ): { url: string; method?: 'GET' | 'POST'; body?: string; headers?: Record<string, string> } | undefined {
-  const definition = getIntelligenceSourceDefinition(sourceId)
+  const definition = catalog.get(sourceId)
   const endpointUrl = String(definition?.adapterConfig.endpointUrl ?? '')
 
   if (isMacroSourceId(sourceId)) {
