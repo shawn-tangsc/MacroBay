@@ -162,7 +162,7 @@
 .mbh-earlier {
   margin-top: 8px;
 }
-.mbh-root .mbh-actions .ant-btn {
+.mbh-root .mbh-actions .ant-btn:not(:disabled) {
   font-size: var(--mbh-fs-11);
   padding: 6px 11px;
   border-radius: 9px;
@@ -171,10 +171,13 @@
   color: var(--text);
   font-family: inherit;
 }
-.mbh-root .mbh-actions .ant-btn:disabled,
-.mbh-root .mbh-actions .ant-btn[aria-disabled="true"] {
-  /* 示例与真实动作共用同一套岛内按钮外观；不可用时视觉不置灰（opacity:1 已认可）。 */
+.mbh-root .mbh-actions .ant-btn[data-demo-static] {
+  /* 只有示例模式两颗静态占位按钮保持 100% 不透明（按设计稿样貌）；
+     真实模式的 disabled 交回 antd 禁用色 + 平台 0.45 弱化，读者一眼看出点不了。 */
   opacity: 1;
+}
+.mbh-root .mbh-actions .ant-btn:disabled {
+  opacity: 0.45;
 }
 
 .mbh-stage {

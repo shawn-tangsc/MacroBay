@@ -223,6 +223,7 @@ export function HomePage({
                 <Button
                   aria-disabled="true"
                   aria-label={copy.actions.analyzeExampleUnavailable}
+                  data-demo-static=""
                   onClick={(event) => event.preventDefault()}
                   size="small"
                   type="text"
@@ -232,6 +233,7 @@ export function HomePage({
                 <Button
                   aria-disabled="true"
                   aria-label={copy.actions.generateExampleUnavailable}
+                  data-demo-static=""
                   onClick={(event) => event.preventDefault()}
                   size="small"
                   type="text"
