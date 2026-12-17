@@ -8,7 +8,7 @@
 
 | 目录 | 定义 |
 | --- | --- |
-| `agent/` | 平台通用角色（小道童、祖师爷及 skill）、框架无关能力门面（`capabilities/`）、agent 框架提供方（`frameworks/<id>/`，当前 DSH）、统一契约占位（`contracts/`，只有 README）、框架 import 守卫与基线 |
+| `agent/` | 平台通用角色（小道童、祖师爷及 skill）、框架无关能力门面（`capabilities/`）、agent 框架提供方（`frameworks/<id>/`，当前 DSH）、共用契约与正式框架接入契约占位（`contracts/`，共用契约见其 README；正式 `frameworkProvider` 契约等第二个真框架）、框架 import 守卫与基线 |
 | `api/` | 预留的 Python 服务端占位（`server.py` + 空 `routes/`）；仓库里没有本地 HTTP API 服务 |
 | `conversation-lane/` | 同一会话的工作串行（车道）：以会话键为车道、一次完整工作为占用单位做 FIFO 互斥，避免同一 DSH 会话里两件工作的问答交错；跨会话互不阻塞。纯内存态，不调度、不持久化、不含业务语义 |
 | `invocation/` | 一次模型调用的编排：选模型、组请求、解析结构化输出、请求预算 |
@@ -41,7 +41,7 @@
 
 - `agent/` 的入口与产品调用边界见 `platform/ai/agent/README.md` 与 `docs-private/02-architecture/agent-framework-provider-boundary.md`；DSH 提供方细节见 `agent/frameworks/dsh/README.md`。
 - 产品与壳对 `agent/frameworks/*` 的直引已清零；守卫基线里还剩 40 条装配点直引，按设计保留。
-- `agent/contracts/` 的正式 `frameworkProvider` 契约等第二个真框架接入时再写，现在只有 README。
+- `agent/contracts/` 的正式 `frameworkProvider` 契约等第二个真框架接入时再写；目录里已有的共用契约（工具调用结果、聊天上下文、权限档、模型标记、观测导出设置）见 `agent/contracts/README.md`。
 - 旧本地 agent / 侧边助手运行时目录（`agent-platform/`、`assistant-platform/`、`chat/`、`session-context/`）已删除；`channels/` 已搬到 `platform/channels/`。
 - `api/` 仍是预留占位，不动。
 - `agent/frameworks/dsh/` 里少量历史 `bypass` 身份串（旧用户数据目录名、MCP 工具身份串）属迁移兼容，保留。

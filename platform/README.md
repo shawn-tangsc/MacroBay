@@ -75,7 +75,7 @@
 - `ai/agent/roles`：平台通用固定角色（小道童、祖师爷）及其技能。
 - `ai/agent/frameworks/<id>`：每个 agent 框架提供方一个目录（当前是 `dsh`）。
 - `ai/agent/capabilities`：框架无关能力门面（产品与壳唯一允许的 import 面）。
-- `ai/agent/contracts`：正式跨框架契约——在第二个真框架接入前只有 README。
+- `ai/agent/contracts`：正式跨框架契约等第二个真框架接入时再写；目录里现有的共用契约见其 README。
 - `channels/<provider>`：每个渠道适配器一个目录（`discord`、`lark`、`qq`、`slack`、`telegram`、`wechat`）。
 
 ## 路由与导航
