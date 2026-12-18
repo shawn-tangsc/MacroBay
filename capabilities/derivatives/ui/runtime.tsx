@@ -18,9 +18,10 @@ export type DerivativesZodiacProps = Readonly<{
   glyphOnly?: boolean
 }>
 
+/** 星标对是**函数**而不是 `ComponentType`：真实实现返回 `ReactElement | null`，两者都要能接。 */
 export type DerivativesZodiacPair = Readonly<{
-  mark: ComponentType<DerivativesZodiacProps>
-  name: ComponentType<DerivativesZodiacProps>
+  mark: (props: DerivativesZodiacProps) => ReactNode
+  name: (props: DerivativesZodiacProps) => ReactNode
 }>
 
 /**
@@ -43,7 +44,7 @@ export type DerivativesSideDrawerProps = Readonly<{
   returnFocusTo?: HTMLElement | null
   escYields?: boolean
   layer?: 'inline' | 'overlay'
-  children?: ReactNode
+  children: ReactNode
 }>
 
 export type DerivativesUiRuntime = Readonly<{

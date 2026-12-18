@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { productText } from '../../../shared/i18n/productText'
 import artworkRaw from './assets/perp-cockpit-v13-artwork.svg?raw'
 import { CockpitCardSlot } from './CockpitCardSlot'
+import { cockpitTestUi } from './cockpitTestUi'
 
 /**
  * 卡面文字槽位一个都不许空（2026-12-08 真机：修闪烁之后「整张卡的字全没了」）。
@@ -44,6 +45,7 @@ describe('卡面文字槽位不许为空', () => {
     function Host(): React.JSX.Element {
       const [asset, setAsset] = useState<'btc' | 'eth'>('btc')
       return createElement(CockpitCardSlot, {
+        ui: cockpitTestUi(),
         text: TEXT, asset, onAssetChange: setAsset, now: () => new Date('2026-12-08T08:00:00.000Z')
       })
     }
@@ -82,6 +84,7 @@ describe('卡面文字槽位不许为空', () => {
     function Host(): React.JSX.Element {
       const [asset, setAsset] = useState<'btc' | 'eth'>('btc')
       return createElement(CockpitCardSlot, {
+        ui: cockpitTestUi(),
         text: TEXT, asset, onAssetChange: setAsset, now: () => new Date('2026-12-08T08:00:00.000Z')
       })
     }

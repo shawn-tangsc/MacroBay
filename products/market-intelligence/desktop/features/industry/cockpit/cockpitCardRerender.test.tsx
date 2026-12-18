@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import { productText } from '../../../shared/i18n/productText'
 import { CockpitCardSlot } from './CockpitCardSlot'
+import { cockpitTestUi } from './cockpitTestUi'
 
 /**
  * 整卡不许被父级重渲染拆掉（2026-12-08 真机：关掉指针动效后仍「整卡在闪」）。
@@ -26,6 +27,7 @@ describe('驾驶舱卡面不被父级重渲染拆掉', () => {
     function Host(): React.JSX.Element {
       const [asset, setAsset] = useState<'btc' | 'eth'>('btc')
       return createElement(CockpitCardSlot, {
+        ui: cockpitTestUi(),
         text: TEXT, asset, onAssetChange: setAsset, now: () => new Date('2026-12-08T08:00:00.000Z')
       })
     }

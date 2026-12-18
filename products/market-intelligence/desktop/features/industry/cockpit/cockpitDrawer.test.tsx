@@ -9,6 +9,7 @@ import { productText } from '../../../shared/i18n/productText'
 import { CockpitCardSlot } from './CockpitCardSlot'
 import { CockpitDrawer, cockpitDrawerWidthPx } from './CockpitDrawer'
 import { CockpitDrawerSections } from './CockpitDrawerSections'
+import { cockpitTestUi } from './cockpitTestUi'
 
 /**
  * 抽屉第 1 阶段：壳与开合（2026-12-08）。
@@ -29,6 +30,7 @@ function Harness(): React.JSX.Element {
   const entry = useRef<HTMLButtonElement | null>(null)
   return createElement('div', null,
     createElement(CockpitCardSlot, {
+        ui: cockpitTestUi(),
       text: CARD, asset, now: () => new Date('2026-12-08T08:00:00.000Z'),
       onAssetChange: setAsset, onOpen: () => { setOpen(true) }, entryRef: entry
     }),

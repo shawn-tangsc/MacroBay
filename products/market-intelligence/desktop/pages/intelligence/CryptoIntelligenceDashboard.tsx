@@ -25,6 +25,8 @@ import { CapitalConditionsCardHost } from '../../features/industry/capital-condi
 import type { IntelligenceCapitalConditionsClient } from '../../shared/ipc/intelligenceCapitalConditionsClient'
 import '../../shared/styles/sourceAvailability.css'
 import { useProductTextKey } from '../../shared/i18n/productTextKey'
+import { derivativesReadRuntime } from '../../shared/ipc/derivativesReadRuntime'
+import { useCockpitUiRuntime } from '../../features/industry/cockpit/cockpitUiRuntime'
 import type { IntelligenceMacroSeriesReadingsClient } from '../../shared/ipc/intelligenceMacroSeriesReadingsClient'
 
 import { projectPositioningCells } from '@capabilities/derivatives/ui'
@@ -233,7 +235,7 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
       })
     : undefined
   /* 多空比 / 足迹 / 清算层：宿主读一次，面板与（下一步的）卡面、抽屉共用同一份结果。 */
-  const cockpitSources = useCockpitCardSources(readsReady && positioningFigureRowVisible(decide('positioning', '多空比')))
+  const cockpitSources = useCockpitCardSources(derivativesReadRuntime, readsReady && positioningFigureRowVisible(decide('positioning', '多空比')))
   /* 驾驶舱现价：与子鼠卡**同一份**行情（同一个 hook、同一个字段 `quotes[asset].price`）。
      清算快照的 `lastPrice` 最多差 5 小时，只够算档位，不再当现价显示（用户 2026-12-09）。 */
   const cockpitQuote = useCockpitQuote({
@@ -464,7 +466,7 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
       </div>
       {/* 合约驾驶舱（戌狗）：挂在「未羊 · 资金面」正下方，同一列、同宽（用户 2026-12-08 定）。
           数据全部复用既有通道，卡面自己不新开读取契约。 */}
-      <CockpitCardSlot text={text.cockpit} asset={cockpitAsset} onAssetChange={(next) => { setCockpitAsset(next); cockpitSources.setAsset(next) }}
+      <CockpitCardSlot text={text.cockpit} ui={useCockpitUiRuntime()} asset={cockpitAsset} onAssetChange={(next) => { setCockpitAsset(next); cockpitSources.setAsset(next) }}
         {...(positioningCells === undefined ? {} : { cells: positioningCells })}
         positioning={positioningState} funding={fundingRateState} ratio={cockpitSources.ratio} liquidation={cockpitSources.cardLiquidation}
         {...(cockpitQuote === undefined ? {} : { quote: cockpitQuote })}

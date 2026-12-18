@@ -16,6 +16,7 @@ import { CockpitCardSlot } from './CockpitCardSlot'
 import { COCKPIT_CHART_LAYOUT } from '@capabilities/derivatives/ui'
 import type { LongShortRatioResult } from '@capabilities/derivatives/ui'
 import { ratioDomainOf, ratioPlot, type RatioBox } from '@capabilities/derivatives/ui'
+import { cockpitTestUi } from './cockpitTestUi'
 
 /**
  * 2026-12-09 卡面三条坏点的守卫：**走真实挂载路径**（宿主 → `CockpitCardSlot` → 美术层），
@@ -112,6 +113,7 @@ async function mount(props: Readonly<{
     return createElement(ShellTimeZoneProvider, {
       timeZone: 'UTC',
       children: createElement(CockpitCardSlot, {
+        ui: cockpitTestUi(),
         text: CARD, asset, onAssetChange: setAsset, now: () => new Date('2026-12-09T08:00:00.000Z'),
         ...(props.positioning === undefined ? {} : { positioning: props.positioning }),
         ...(props.funding === undefined ? {} : { funding: props.funding }),

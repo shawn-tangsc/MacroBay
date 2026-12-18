@@ -1,16 +1,14 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 
 import { IconButton } from '@platform/ui/components/icon-button'
-import { CardZodiacMark, CardZodiacName } from '../../../pages/intelligence/CardZodiacMark'
 import { CardStatusLight } from '@platform/ui/components/card-status-light'
 import { Segmented } from '@platform/ui/components/segmented'
 import { Info, Maximize2 } from 'lucide-react'
 
 import { Popover, helpTrigger } from '@platform/ui/components/popover'
 
-import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 
-import type { CockpitCardText } from '@capabilities/derivatives/ui'
+import type { CockpitCardText, DerivativesUiRuntime } from '@capabilities/derivatives/ui'
 import { renderCockpitCard, type CockpitCardRender } from '@capabilities/derivatives/ui'
 import { cockpitTracePayload } from '@capabilities/derivatives/ui'
 
@@ -38,6 +36,8 @@ import './cockpitCard.css'
  * 3. 指针微摆 ±1.5°（双频正弦），`prefers-reduced-motion` 下静止。
  */
 export type CockpitCardProps = Readonly<{
+  /** 文案解析、星标对、抽屉壳由产品在挂载处注入（见 `DerivativesUiRuntime`）。 */
+  ui: DerivativesUiRuntime
   /** 第一阶段：定稿里的冻结值；第二阶段换成 `cockpitCardView` 的真读数。 */
   render: CockpitCardRender
   text: CockpitCardText
@@ -97,7 +97,7 @@ function renderSignature(render: CockpitCardRender): string {
 
 export function CockpitCard(props: CockpitCardProps): React.JSX.Element {
   const host = useRef<HTMLDivElement | null>(null)
-  const resolveText = useProductTextKey()
+  const { text: resolveText, zodiac } = props.ui
 
   const render = useMemo(() => props.render, [props.render])
 
@@ -150,9 +150,9 @@ export function CockpitCard(props: CockpitCardProps): React.JSX.Element {
         {/* 卡名用 `h2` + `data-card-title-with-zodiac`：与「未羊 · 资金面」「子鼠 · 市场状态」同一结构，
             字号/字重/行高由共享的卡名档给，不再自己写一套。
             徽记移出 h2（用户 2026-12-09：灯要排在徽记与卡名之间），h2 里只剩卡名。 */}
-        <CardZodiacMark moduleId="open-interest" glyphOnly />
+        <zodiac.mark moduleId="open-interest" glyphOnly />
         <h2 data-card-title-with-zodiac>
-          <CardZodiacName moduleId="open-interest" /><span className="mi-card-zodiac__card-name mi-cockpit-card__name">{props.text.cardName}</span>
+          <zodiac.name moduleId="open-interest" /><span className="mi-card-zodiac__card-name mi-cockpit-card__name">{props.text.cardName}</span>
           {props.fallback === true ? (
             // 「这一屏是样例」是说明，按界面通则收进 ⓘ（触发器紧跟卡名右侧，与其它卡的 ⓘ 同一位置）；
             // `data-cockpit-sample` 留着：真机与用例靠它认「这一屏是兜底值」，不靠一段正文。

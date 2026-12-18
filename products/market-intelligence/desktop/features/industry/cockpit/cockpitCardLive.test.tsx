@@ -9,6 +9,7 @@ import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import type { DashboardRatioState } from '@capabilities/derivatives/ui'
 import type { DashboardLiquidationState } from '@capabilities/derivatives/ui'
+import { cockpitTestUi } from './cockpitTestUi'
 
 /**
  * 卡面接实时（2026-12-08 第二笔）：**喂两版数据，卡面必须跟着变**。
@@ -74,6 +75,7 @@ function liquidationState(lastPrice: number, levels: readonly Readonly<{ price: 
 function Harness(props: Readonly<{ inputs: Inputs }>): React.JSX.Element {
   const [asset, setAsset] = useState<'btc' | 'eth'>('btc')
   return createElement(CockpitCardSlot, {
+        ui: cockpitTestUi(),
     text: CARD, asset, onAssetChange: setAsset, now: () => new Date('2026-12-08T08:00:00.000Z'),
     positioning: positioning(props.inputs.btc, props.inputs.change24hPct),
     funding: fundingState(props.inputs.funding),
@@ -192,6 +194,7 @@ describe('标签确实由写值那一步写进去（不是靠美术层默认值�
     const root = createRoot(host)
     await act(async () => {
       root.render(createElement(CockpitCardSlot, {
+        ui: cockpitTestUi(),
         text: custom as never, asset: 'btc' as const, onAssetChange: () => undefined,
         now: () => new Date('2026-12-08T08:00:00.000Z'),
         positioning: positioning(V1.btc, V1.change24hPct), funding: fundingState(V1.funding), ratio: ratioState(2.4),
