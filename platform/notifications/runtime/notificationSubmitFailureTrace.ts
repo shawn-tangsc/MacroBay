@@ -4,7 +4,7 @@ import type { NotificationDiagnosticsSink } from '../contracts/notificationContr
  * 一次提交「抛出来」的那一类留痕（第 10 条同类问题的第二次，2026-11-08）。
  *
  * 被拒是**返回一个值**（那一支在 `notificationRuntime.ts` 的提交漏斗里记），抛异常是另一件事：
- * 读回坏了、规划器炸了、目录实现抛错——调用方（`etfOutflowNotifier` 等六处）都是 `catch {}`，
+ * 读回坏了、规划器炸了、目录实现抛错——调用方（资金流通知器等六处）都是 `catch {}`，
  * 以前这一整类在日志、记录、计数三处都查不到。
  *
  * 两个码描述两件事，**不合并**（Chief 2026-11-08 定）：
