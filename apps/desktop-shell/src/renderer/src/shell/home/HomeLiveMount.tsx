@@ -20,7 +20,7 @@ import { STATE_VIEW_ACTION_KEYS, StateView } from '@platform/ui/components/state
 import { createAgentHallLivePorts, type AgentHallLivePorts } from '../agent-hall/agentHallClient'
 import { mergeWorkLogItems } from '../agent-hall/agentHallFeed'
 import { TaskDetailDrawer } from '../agent-hall/TaskDetailDrawer'
-import { hallDisplayRosterOf, policyOf } from '../agent-hall/roster'
+import { hallDisplayRosterOf, hallNameRosterOf, policyOf } from '../agent-hall/roster'
 import { hallCopyOf } from '../agent-hall/text'
 import { registerGenericDetailDefaults, setDetailDefaultsContext } from '../agent-hall/detailDefaults'
 import { loadRendererBootModules } from '../bootModules'
@@ -68,12 +68,16 @@ export function HomeLiveMount(props: Readonly<{
   const copy = hallCopyOf(language)
   const resolveText = useHomeCopyResolver(language, ports)
   const projection = state.status === 'ready' ? state.projection : null
-  const roster = useMemo(
+  const slotRoster = useMemo(
     () => (projection === null ? EMPTY_ROSTER : hallDisplayRosterOf(projection.roster, projection.fixedRoles)),
     [projection]
   )
+  const roster = useMemo(
+    () => hallNameRosterOf(slotRoster, projection?.directory),
+    [slotRoster, projection]
+  )
   const declarations = state.status === 'ready' ? state.projection.declarations : EMPTY_DECLARATIONS
-  const policy = useMemo(() => policyOf(roster), [roster])
+  const policy = useMemo(() => policyOf(slotRoster), [slotRoster])
 
   useEffect(() => {
     if (state.status !== 'ready') return

@@ -7,6 +7,7 @@ import { currentAgentRoster, registerAgentRoster } from '@platform/agent-hall/co
 import { currentHallRecordVerdictPort, registerHallRecordVerdictPort } from '@platform/agent-hall/contracts/verdict'
 import { currentAgentHallCopyPort, registerAgentHallCopyPort } from '@platform/agent-hall/contracts/copy'
 import { capabilityRegistryAgentRoster } from '@platform/agent-hall/contracts/capabilityRoster'
+import { ensureProductActorDirectory } from './actorDirectory'
 
 import { currentPostRunSourceReader } from '@capabilities/we-media'
 import { currentWorkLogActivity } from '../store/workLogActivity'
@@ -17,6 +18,7 @@ import { createHallRecordVerdictPort } from './hallVerdict'
 export function ensureProductAgentHallPorts(
   store: Pick<WorkLogStore, 'list' | 'detail' | 'statusSummary' | 'completeness'>
 ): void {
+  ensureProductActorDirectory()
   // 显示名册从能力注册表构建（当前只有 event-watch / we-media 两包）；写校验名册仍用产品旧表。
   if (currentAgentRoster() === undefined) registerAgentRoster(capabilityRegistryAgentRoster)
   if (currentAgentHallCopyPort() === undefined) {

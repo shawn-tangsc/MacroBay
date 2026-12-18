@@ -8,6 +8,7 @@
  */
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 import { HomeHeaderStatusProvider } from '@platform/home/headerStatusSlot'
+import { agentAvatarUrlOf } from '@platform/agent-hall/desktop/avatarUrls'
 import { StateView } from '@platform/ui/components/state'
 import { Button } from 'antd'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -316,7 +317,7 @@ export function HomePage({
                       <HomeTaskItem
                         key={task.id}
                         task={task}
-                        avatarUrl={task.actorId === undefined ? undefined : avatarById.get(task.actorId)}
+                        avatarUrl={task.actorId === undefined ? undefined : avatarById.get(task.actorId) ?? agentAvatarUrlOf(task.actorId)}
                         {...(onOpenTask === undefined ? {} : { onOpen: () => onOpenTask(task.id), openLabel: fillTemplate(copy.panels.openTask, { name: task.actorName, job: task.job, badge: task.badge }) })}
                         selected={selectedTaskId === task.id}
                       />

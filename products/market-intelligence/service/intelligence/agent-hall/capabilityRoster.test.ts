@@ -13,6 +13,7 @@ import {
 import { resetAgentHallReadPortsForTests } from '@platform/agent-hall/contracts/readPorts'
 import { resetHallRecordVerdictPortForTests } from '@platform/agent-hall/contracts/verdict'
 import { resetAgentHallCopyPortForTests } from '@platform/agent-hall/contracts/copy'
+import { resetAgentDirectoryForTests } from '@platform/agent-hall/contracts/actorDirectory'
 
 import { ensureProductAgentHallPorts } from './registerProductAgentHallPorts'
 import { marketIntelligenceAgentRoster } from './agentRoster'
@@ -70,6 +71,7 @@ describe('C3 display roster comes from the capability registry', () => {
     resetAgentHallReadPortsForTests()
     resetHallRecordVerdictPortForTests()
     resetAgentHallCopyPortForTests()
+    resetAgentDirectoryForTests()
     const store = {
       list: () => ({ items: [], nextAfterSeq: null, nextBeforeSeq: null, oldestSeq: null, hasMore: false, cursorExpired: false }),
       detail: () => ({ workKey: 'w', items: [], bodyState: 'ok' as const }),
@@ -82,6 +84,11 @@ describe('C3 display roster comes from the capability registry', () => {
     expect(projection.roster.filter((entry) => entry.role === 'lead').map((entry) => entry.agentId))
       .toEqual(['zodiac-ox', 'zodiac-snake'])
     expect(projection.fixedRoles.map((entry) => entry.agentId)).toEqual([...AGENT_HALL_FIXED_ROLES])
+    // 记录名字表另走一份不占格的数据：其余 10 只仍在表里，但不进岗位格。
+    const rat = projection.directory?.find((entry) => entry.agentId === 'zodiac-rat')
+    expect(rat?.title).toEqual({ 'zh-CN': '子鼠', 'en-US': 'Rat' })
+    expect(rat?.roleTitle).toEqual({ 'zh-CN': '行情观察台', 'en-US': 'Market watch' })
+    expect(projection.directory?.some((entry) => entry.agentId === 'zodiac-ox')).toBe(true)
   })
 
   it('write policy keeps the product old roster: the other ten can still write and read', () => {

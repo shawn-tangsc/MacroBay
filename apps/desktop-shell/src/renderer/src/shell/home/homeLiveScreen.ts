@@ -169,8 +169,16 @@ export function buildHomeLiveScreen(input: HomeLiveScreenInput): ResolvedHomeScr
   const roleIds = new Set(roles.map((role) => role.id))
 
   const rosterByActor = new Map(input.projection.roster.map((entry) => [entry.agentId, entry]))
+  const directoryByActor = new Map((input.projection.directory ?? []).map((entry) => [entry.agentId, entry]))
   const fixedByActor = new Map(fixedRoles.map((entry) => [entry.agentId, entry]))
   const actorNameOf = (actorKey: string): string => {
+    const directory = directoryByActor.get(actorKey)
+    if (directory !== undefined) {
+      const name = directory.title[language] ?? directory.title['zh-CN'] ?? ''
+      const roleTitle = directory.roleTitle?.[language] ?? directory.roleTitle?.['zh-CN'] ?? ''
+      if (name === '') return hallCopy.actorUnknown
+      return roleTitle === '' ? name : `${name} · ${roleTitle}`
+    }
     const entry = rosterByActor.get(actorKey)
     if (entry !== undefined) {
       const name = entry.title[language] ?? entry.title['zh-CN'] ?? ''

@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { vi } from 'vitest'
 
 import { workLogPolicy } from '@platform/agent-hall/contracts/workLog'
+import { capabilityRegistryAgentRoster } from '@platform/agent-hall/contracts/capabilityRoster'
 import { createWorkLogReader } from '@platform/agent-hall/read/workLogReader'
 
 import type { AgentHallProjection } from '@platform/agent-hall/contracts/projection'
@@ -54,6 +55,46 @@ const lines: readonly HallLine[] = [
 ]
 
 describe('首页真实数据构建', () => {
+  it('记录取名走不占格的名字表：其余 10 只的记录显示既有角色名，不进入任何岗位格', () => {
+    const registryRoles = capabilityRegistryAgentRoster.list().map((agent) => ({
+      agentId: agent.agentId,
+      capabilityId: agent.capabilityId,
+      role: agent.role,
+      ...(agent.ownerAgentId === undefined ? {} : { ownerAgentId: agent.ownerAgentId }),
+      title: agent.title,
+      ...(agent.roleTitle === undefined ? {} : { roleTitle: agent.roleTitle }),
+      ...(agent.color === undefined ? {} : { color: agent.color }),
+      order: agent.order
+    }))
+    const withDirectory: AgentHallProjection = {
+      roster: registryRoles,
+      directory: [{
+        agentId: 'zodiac-rat',
+        title: title('子鼠', 'Rat'),
+        roleTitle: title('行情观察台', 'Market watch'),
+        color: 'sky'
+      }],
+      fixedRoles,
+      declarations: [],
+      duty: null
+    }
+    const screen = buildHomeLiveScreen({
+      language: 'zh-CN',
+      timeZone: 'UTC',
+      projection: withDirectory,
+      statuses: [],
+      items: [itemOf(1, 'zodiac-rat')],
+      lines: [],
+      copyTexts: [null]
+    })
+    expect(screen.tasks[0]?.actorName).toBe('子鼠 · 行情观察台')
+    expect(screen.tasks[0]?.actorName).not.toBe('未知角色')
+    // 岗位格仍只来自注册表 lead：丑牛/巳蛇两格，没有被子鼠撑成第三格/第十三格。
+    expect(screen.roles.filter((role) => role.kind === 'member').map((role) => role.id))
+      .toEqual(['zodiac-ox', 'zodiac-snake'])
+    expect(screen.roles.map((role) => role.id)).not.toContain('zodiac-rat')
+  })
+
   it('没有任何可见任务但隐藏的固定角色行存在时为面板级说明；隐藏前后用量与连线一致', () => {
     const emptyWithHidden = buildHomeLiveScreen({
       language: 'zh-CN',

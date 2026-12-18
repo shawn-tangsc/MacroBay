@@ -22,7 +22,7 @@ import { platformText } from '../../i18n/platformText'
 import { AgentHall } from './AgentHall'
 import { AgentHallContainer } from './AgentHallContainer'
 import { hallCopyOf } from './text'
-import { hallDisplayRosterOf, hallLeadActors, policyOf } from './roster'
+import { hallDisplayRosterOf, hallLeadActors, hallNameRosterOf, policyOf } from './roster'
 import type { AgentHallFeedPorts, AgentHallFeedState } from './agentHallFeed'
 
 let root: Root | undefined
@@ -164,6 +164,77 @@ describe('壳层殿渲染', () => {
     })
     const filtered = [...el.querySelectorAll('.agent-hall__card')].map((card) => card.closest('li')?.getAttribute('data-actor'))
     expect([...filtered].sort()).toEqual(['deputy-a', 'lead-a'])
+  })
+
+  it('不占格的名字表给其余角色取名：zodiac-rat 的活动条与卡片显示子鼠，不新增岗位格', async () => {
+    const lookup = hallNameRosterOf(roster, [{
+      agentId: 'zodiac-rat',
+      title: { 'zh-CN': '子鼠', 'en-US': 'Rat' },
+      roleTitle: { 'zh-CN': '行情观察台', 'en-US': 'Market watch' },
+      color: 'sky'
+    }])
+    const ratItem = itemOf('w:rat', 'zodiac-rat', 'succeeded', { seq: 4 })
+    const ratActivity: WorkLogActivitySnapshot = {
+      revision: 1,
+      items: [{ actorKey: 'zodiac-rat', workKey: 'w:rat', step: 'analyzing', startedAt: T, lastBeatAt: T, stalled: false }]
+    }
+    const el = await mount(createElement(AgentHall, {
+      ...hallProps([ratItem], ratActivity),
+      roster: lookup
+    }))
+    expect(el.querySelector('.agent-hall__activity')?.textContent).toContain('子鼠')
+    expect(el.querySelector('.agent-hall__activity')?.textContent).not.toContain('未知角色')
+    expect(el.querySelector('.agent-hall__card')?.textContent).toContain('子鼠')
+    expect(el.querySelector('.agent-hall__card')?.textContent).not.toContain('未知角色')
+    // 岗位格仍只有原名册的 lead；子鼠不占格。
+    const cells = [...el.querySelectorAll('.agent-hall__actor')].map((node) => node.getAttribute('data-actor'))
+    expect(cells).toEqual(['lead-a', 'lead-b'])
+    expect(cells).not.toContain('zodiac-rat')
+  })
+
+  it('Container 从投影 directory 取名：zodiac-rat 的活动条显示子鼠，不占岗位格', async () => {
+    const ratProjection: AgentHallProjection = {
+      ...projection,
+      directory: [{
+        agentId: 'zodiac-rat',
+        title: { 'zh-CN': '子鼠', 'en-US': 'Rat' },
+        roleTitle: { 'zh-CN': '行情观察台', 'en-US': 'Market watch' },
+        color: 'sky'
+      }]
+    }
+    const ratPage: WorkLogPage = {
+      items: [itemOf('w:rat', 'zodiac-rat', 'succeeded', { seq: 4 })],
+      nextAfterSeq: 4, nextBeforeSeq: null, oldestSeq: 4, hasMore: false, cursorExpired: false
+    }
+    const activity: WorkLogActivitySnapshot = {
+      revision: 1,
+      items: [{ actorKey: 'zodiac-rat', workKey: 'w:rat', step: 'analyzing', startedAt: T, lastBeatAt: T, stalled: false }]
+    }
+    const ports: AgentHallFeedPorts = {
+      list: async () => ratPage,
+      subscribe: () => () => undefined,
+      subscribeActivity: () => () => undefined,
+      activity: async () => activity
+    }
+    const client = {
+      list: async () => ratPage,
+      detail: async () => ({ workKey: 'w:rat', items: ratPage.items, bodyState: 'ok' as const }),
+      activity: async () => activity,
+      statusSummary: async () => [],
+      completeness: async () => ({ cutoff: T, historical: 0, byActor: [] }),
+      projection: async () => ratProjection
+    }
+    const el = await mount(createElement(AgentHallContainer, {
+      resolveText: (key: string) => key,
+      client: client as never,
+      ports,
+      projection: ratProjection
+    }))
+    expect(el.querySelector('.agent-hall__activity')?.textContent).toContain('子鼠')
+    expect(el.querySelector('.agent-hall__activity')?.textContent).not.toContain('未知角色')
+    const cells = [...el.querySelectorAll('.agent-hall__actor')].map((node) => node.getAttribute('data-actor'))
+    expect(cells).toEqual(['lead-a', 'lead-b'])
+    expect(cells).not.toContain('zodiac-rat')
   })
 
   it('点行开抽屉：骨架 + 默认通用渲染；业务注册覆盖默认（overrides 优先）', async () => {

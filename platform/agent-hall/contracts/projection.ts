@@ -16,6 +16,7 @@ import { allActorDeclarations } from './actorDeclarations'
 import type { WorkLogActorDeclaration } from './workLog'
 import { currentAgentRoster } from './rosterRegistry'
 import type { AgentRosterPort as RosterPort, RosterAgentRole } from './actorRoster'
+import { currentAgentDirectory } from './actorDirectory'
 import { PLATFORM_ROLES, type PlatformRoleId } from '../../ai/agent/roles/platformRoles'
 
 export type AgentHallDutyProjection = Readonly<{ today: number; lastAt: string | null; failed: number }> | null
@@ -67,8 +68,19 @@ export type AgentHallDeclarationProjection = Readonly<{
   }>
 }>
 
+/** 记录取名/取色的名字表（不占岗位格；由产品装配期注册）。 */
+export type AgentHallActorDirectoryEntry = Readonly<{
+  agentId: string
+  title: Readonly<{ 'zh-CN': string; 'en-US': string }>
+  roleTitle?: Readonly<{ 'zh-CN': string; 'en-US': string }>
+  color?: string
+  ownerAgentId?: string
+}>
+
 export type AgentHallProjection = Readonly<{
   roster: readonly AgentHallRosterEntry[]
+  /** 记录/活动/详情取名与取色的名字表（不参与岗位格；缺省＝回退到 roster/fixedRoles）。 */
+  directory?: readonly AgentHallActorDirectoryEntry[]
   fixedRoles: readonly AgentHallFixedRoleProjection[]
   declarations: readonly AgentHallDeclarationProjection[]
   duty: AgentHallDutyProjection
@@ -122,6 +134,20 @@ function fixedRolesOf(): readonly AgentHallFixedRoleProjection[] {
   )
 }
 
+function directoryOf(): readonly AgentHallActorDirectoryEntry[] {
+  const port = currentAgentDirectory()
+  if (port === undefined) return []
+  return Object.freeze(port.list().map((entry) => Object.freeze({
+    agentId: entry.agentId,
+    title: Object.freeze({ 'zh-CN': entry.title['zh-CN'], 'en-US': entry.title['en-US'] }),
+    ...(entry.roleTitle === undefined
+      ? {}
+      : { roleTitle: Object.freeze({ 'zh-CN': entry.roleTitle['zh-CN'], 'en-US': entry.roleTitle['en-US'] }) }),
+    ...(entry.color === undefined ? {} : { color: entry.color }),
+    ...(entry.ownerAgentId === undefined ? {} : { ownerAgentId: entry.ownerAgentId })
+  })))
+}
+
 function declarationsOf(): readonly AgentHallDeclarationProjection[] {
   return Object.freeze(
     allActorDeclarations().map((declaration) =>
@@ -153,6 +179,7 @@ function declarationsOf(): readonly AgentHallDeclarationProjection[] {
 export function buildAgentHallProjection(): AgentHallProjection {
   return Object.freeze({
     roster: rosterOf(currentAgentRoster()),
+    directory: directoryOf(),
     fixedRoles: fixedRolesOf(),
     declarations: declarationsOf(),
     duty: dutyPort?.read() ?? null

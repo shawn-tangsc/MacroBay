@@ -8,6 +8,7 @@
  */
 import { createWorkLogActorPolicy, type AgentRosterPort, type RosterAgent } from '@platform/agent-hall/contracts/actorRoster'
 import type {
+  AgentHallActorDirectoryEntry,
   AgentHallDeclarationProjection,
   AgentHallFixedRoleProjection,
   AgentHallRosterEntry
@@ -16,6 +17,33 @@ import type { AppLanguage } from '@platform/settings/schema/appSettings'
 
 export type HallRoster = readonly AgentHallRosterEntry[]
 export type HallDeclarations = readonly AgentHallDeclarationProjection[]
+
+
+/**
+ * 记录取名/取色的名字表（不占岗位格）：把投影的 `directory` 里不在岗位名册里的角色
+ * 追加成 `role:'fixed'` 的**仅取名条目**。`hallLeadActors` 只认 `lead`，所以不会长出新岗位格；
+ * 岗位名册仍只由能力注册表的 lead/deputy + 固定角色组成。
+ */
+export function hallNameRosterOf(
+  roster: HallRoster,
+  directory: readonly AgentHallActorDirectoryEntry[] | undefined
+): HallRoster {
+  if (directory === undefined || directory.length === 0) return roster
+  const known = new Set(roster.map((entry) => entry.agentId))
+  const extra = directory
+    .filter((entry) => !known.has(entry.agentId))
+    .map((entry, index): AgentHallRosterEntry => ({
+      agentId: entry.agentId,
+      capabilityId: 'directory',
+      role: 'fixed',
+      ...(entry.ownerAgentId === undefined ? {} : { ownerAgentId: entry.ownerAgentId }),
+      title: entry.title,
+      ...(entry.roleTitle === undefined ? {} : { roleTitle: entry.roleTitle }),
+      ...(entry.color === undefined ? {} : { color: entry.color }),
+      order: 20000 + index
+    }))
+  return extra.length === 0 ? roster : [...roster, ...extra]
+}
 
 /**
  * 显示用名册：产品名册 + 平台固定角色（chief / channel-bot）的名字。

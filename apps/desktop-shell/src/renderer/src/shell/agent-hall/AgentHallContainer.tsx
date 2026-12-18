@@ -18,7 +18,7 @@ import { createAgentHallClient, createAgentHallFeedPorts, type AgentHallClient }
 import { useAgentHallFeed } from './useAgentHallFeed'
 import { useElementInViewport } from './useElementInViewport'
 import type { AgentHallFeedPorts } from './agentHallFeed'
-import { hallDisplayRosterOf, hallLeadActors, policyOf } from './roster'
+import { hallDisplayRosterOf, hallLeadActors, hallNameRosterOf, policyOf } from './roster'
 import { hallCopyOf, platformHallResolveText } from './text'
 import { AgentHall, type HallActorCell } from './AgentHall'
 import { TaskDetailDrawer } from './TaskDetailDrawer'
@@ -152,13 +152,17 @@ function HallBody(input: Readonly<{
     () => platformHallResolveText(language, props.resolveText),
     [language, props.resolveText]
   )
-  const roster = useMemo(
+  const slotRoster = useMemo(
     () => hallDisplayRosterOf(projection?.roster ?? [], projection?.fixedRoles),
     [projection]
   )
+  const roster = useMemo(
+    () => hallNameRosterOf(slotRoster, projection?.directory),
+    [slotRoster, projection]
+  )
   const declarations = projection?.declarations ?? []
   const duty = projection?.duty ?? null
-  const policy = useMemo(() => policyOf(roster), [roster])
+  const policy = useMemo(() => policyOf(slotRoster), [slotRoster])
 
   useEffect(() => {
     setDetailDefaultsContext({ roster, declarations, language, copy, resolveText })
@@ -167,7 +171,7 @@ function HallBody(input: Readonly<{
 
   const actors: readonly HallActorCell[] = useMemo(
     () =>
-      hallLeadActors(roster, declarations, language).map((actor) => {
+      hallLeadActors(slotRoster, declarations, language).map((actor) => {
         const status = statuses.find((entry) => entry.actorKey === actor.actorKey)
         return Object.freeze({
           ...actor,
@@ -176,7 +180,7 @@ function HallBody(input: Readonly<{
           lastOccurredAt: status?.lastOccurredAt ?? null
         })
       }),
-    [roster, declarations, language, statuses]
+    [slotRoster, declarations, language, statuses]
   )
 
   const leadOf = useCallback((actorKey: string) => policy.leadOf(actorKey), [policy])

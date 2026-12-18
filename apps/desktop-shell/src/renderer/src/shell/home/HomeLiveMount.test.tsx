@@ -235,6 +235,31 @@ describe('首页真实模式：三态与数据', () => {
     })
   })
 
+  it('不占格的角色记录也有名字与头像：zodiac-rat 行显示「子鼠 · 行情观察台」并出 <img>，不占角色卡', async () => {
+    registerAgentAvatarUrls({ 'zodiac-rat': '/asset/zodiac-rat.png' })
+    const withDirectory: AgentHallProjection = {
+      ...projection,
+      directory: [{
+        agentId: 'zodiac-rat',
+        title: title('子鼠', 'Rat'),
+        roleTitle: title('行情观察台', 'Market watch'),
+        color: 'sky'
+      }]
+    }
+    const fake = fakeLive({
+      projection: async () => withDirectory,
+      list: async () => pageOf([itemOf(1, { actorKey: 'zodiac-rat' })])
+    })
+    const dom = await render(fake.ports)
+    expect(dom.textContent).toContain('子鼠 · 行情观察台')
+    expect(dom.textContent).not.toContain('未知角色')
+    const task = dom.querySelector('.mbh-task')
+    expect(task?.querySelector<HTMLImageElement>('.mbh-tav')?.getAttribute('src')).toBe('/asset/zodiac-rat.png')
+    // 角色卡/岗位格仍只有名册 lead 与固定角色，子鼠不占格。
+    const cards = [...dom.querySelectorAll('.mbh-card')].map((node) => node.textContent ?? '')
+    expect(cards.some((text) => text.includes('子鼠'))).toBe(false)
+  })
+
   it('空数据：各区块空态，zsh 空缓冲显示「本次运行还没有动作」', async () => {
     const fake = fakeLive({
       projection: async () => {

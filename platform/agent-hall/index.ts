@@ -42,6 +42,13 @@ export {
   rosterAgentsFromCapabilityRegistry,
   type CapabilityRosterEntry
 } from './contracts/capabilityRoster'
+export {
+  currentAgentDirectory,
+  registerAgentDirectory,
+  resetAgentDirectoryForTests,
+  type AgentDirectoryEntry,
+  type AgentDirectoryPort
+} from './contracts/actorDirectory'
 
 export {
   projectSessionSlotDelayed,
