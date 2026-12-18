@@ -13,8 +13,12 @@
  *   内部件，不进 `entrypoints`：声明跑在实现前面会长出假入口。
  * - `sources` 不写：采集管线归站点底座 `data-sources`，写进来校验红。
  * - `texts` 不写：可见文案仍留产品 `productText`，由注入的解析器给组件。
- * - `cards` 另批：判据是 `ui/` 里真有组件 + 界面设计签字（新闻情绪卡与只读详情的改前改后对照、
- *   值集不变 3/5/6、无新增可见文案键或键名漂移）。ui 没落地就写 `cards`，等于指向不存在文件的假声明。
+ * - `cards` 已落：新闻情绪卡，组件在 `ui/news-sentiment/NewsSentimentCard`，界面设计已签三项
+ *   （改前改后组件与文案键对照、值集 3/5/6 不变、无新增可见文案键或键名漂移）。
+ * - `surfaces` 暂不写：抽屉 `NewsSentimentDrawer` 只在包内 `NewsSentimentFeature` 里开，没有独立
+ *   挂载点或殿入口直接挂它；写它还要在 manifest 里再给一份可见标题（产品文案里已有一份）。等以后
+ *   真有独立挂载点时再加 `{ id: 'news-sentiment-drawer', kind: 'drawer',
+ *   component: './ui/news-sentiment/NewsSentimentDrawer', primary: true }`。
  * - `jobs` 不进 manifest（合同无此字段）：调度 id 已按「包内只存后缀、注册方拼产品前缀」做在
  *   `square-hot-topics/squareHotTopicsJob.ts`。
  */
@@ -32,15 +36,20 @@ export type IntelligenceCapabilityManifest = Readonly<{
   agents: readonly IntelligenceAgentDeclaration[]
   /** 包内可按 id 触达的入口；目前只有广场热点那个只读工具。 */
   entrypoints: readonly Readonly<{ id: string; access: 'public' | 'internal' }>[]
+  /** 渲染层卡片；component 是包内相对路径（相对能力包根目录）。 */
+  cards: readonly Readonly<{ id: string; component: string }>[]
 }>
 
 export const intelligenceCapabilityManifest: IntelligenceCapabilityManifest = Object.freeze({
   id: 'intelligence',
-  version: 2,
+  version: 3,
   name: Object.freeze({ 'zh-CN': '情报黑市', 'en-US': 'Intelligence' }),
   dependsOn: Object.freeze([]),
   agents: intelligenceAgentDeclarations,
   entrypoints: Object.freeze([
     Object.freeze({ id: 'get_square_hot_topics', access: 'public' as const })
+  ]),
+  cards: Object.freeze([
+    Object.freeze({ id: 'news-sentiment', component: './ui/news-sentiment/NewsSentimentCard' })
   ])
 })

@@ -214,7 +214,7 @@ export const capabilityRegistry = [
     id: "intelligence",
     declaration: {
       "id": "intelligence",
-      "version": 2,
+      "version": 3,
       "name": {
         "zh-CN": "情报黑市",
         "en-US": "Intelligence"
@@ -274,6 +274,12 @@ export const capabilityRegistry = [
         {
           "id": "get_square_hot_topics",
           "access": "public"
+        }
+      ],
+      "cards": [
+        {
+          "id": "news-sentiment",
+          "component": "./ui/news-sentiment/NewsSentimentCard"
         }
       ]
     }
