@@ -1,3 +1,12 @@
+import {
+  dialFraction,
+  dialNeedleRotationDeg,
+  dialValueAngleDeg,
+  type DialBand,
+  type DialScale,
+  type DialTone
+} from '@platform/ui/dial/scale'
+
 import { fearGreedSnapshotPolicy } from './intelligenceQueryContracts'
 
 /**
@@ -11,24 +20,18 @@ import { fearGreedSnapshotPolicy } from './intelligenceQueryContracts'
  *
  * 读数超出量程时**钳在末端**：数字另印真值，指针不越界，量程也不跟着数据伸缩。
  */
-export type CockpitDialTone = 'negative' | 'neutral' | 'positive'
+/**
+ * 量程类型与三只角度函数**由平台提供**（`platform/ui/components/dial/scale.ts`）：
+ * 合约三只表、情绪表与别处弧表共用同一份几何，谁也不许再留一份。
+ * 这里保留旧名（`Cockpit*`），产品侧调用点一行不改。
+ */
+export type CockpitDialTone = DialTone
 
-export type CockpitDialBand = Readonly<{ from: number; to: number; tone: CockpitDialTone; opacity: number }>
+export type CockpitDialBand = DialBand
 
-export type CockpitDialScale = Readonly<{
-  minimum: number
-  maximum: number
-  startDeg: number
-  sweepDeg: number
-  /** 主刻度间隔（数字只打在主刻度上）。 */
-  majorStep: number
-  /** 两根主刻度之间再画几根短刻。 */
-  minorPerMajor: number
-  /** 弧上色带：只作显示，不构成任何判定。 */
-  bands: readonly CockpitDialBand[]
-  /** 刻度数字保留几位小数。 */
-  digits: number
-}>
+export type CockpitDialScale = DialScale
+
+export { dialFraction, dialNeedleRotationDeg, dialValueAngleDeg }
 
 /** 中央表：现价到最近清算带的距离（0–10%）。越远越安全，所以 0–2 是危险档。 */
 const riskDistance: CockpitDialScale = Object.freeze({
@@ -75,25 +78,6 @@ export const cockpitDialScales = Object.freeze({
   volatilityEdges: Object.freeze({ maximum: volatility.maximum, zoneEdges: Object.freeze([2, 4] as const) }),
   sentiment
 })
-
-/** 读数在量程里的位置（0..1），越界钳在两端。 */
-export function dialFraction(scale: CockpitDialScale, value: number): number {
-  if (!Number.isFinite(value)) return 0
-  const span = scale.maximum - scale.minimum
-  if (!(span > 0)) return 0
-  return Math.min(1, Math.max(0, (value - scale.minimum) / span))
-}
-
-/** 值角（度，0° = 三点钟、顺时针）：`start + t × sweep`。6.60% → 313.2°。 */
-export function dialValueAngleDeg(scale: CockpitDialScale, value: number): number {
-  return scale.startDeg + dialFraction(scale, value) * scale.sweepDeg
-}
-
-/** 指针旋转角：位图针朝正上方，所以值角再加 90°，并折回 [0,360)。 */
-export function dialNeedleRotationDeg(scale: CockpitDialScale, value: number): number {
-  const rotation = (dialValueAngleDeg(scale, value) + 90) % 360
-  return rotation < 0 ? rotation + 360 : rotation
-}
 
 /** 主刻度值列表（含两端）。 */
 export function dialMajorTicks(scale: CockpitDialScale): readonly number[] {
