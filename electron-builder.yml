@@ -47,6 +47,13 @@ extraResources:
   # **整目录拷**；目标目录与 SHARED_SKILLS_RESOURCE_DIR 一字不差。
   - from: capabilities/shared-skills
     to: skills/shared
+  # 能力包自带的技能：**每个能力包一条显式条目**（from: capabilities/<id>/skills →
+  # to: skills/capabilities/<id>），不许一条通配 `capabilities/<星号>/skills` 拷进同一个目标目录——
+  # 多个来源进同一个目录时 electron-builder 按拷贝顺序静默覆盖，撞名只在包里少一份，界面上看不出来。
+  # 运行时扫描根见 platform/ai/agent/frameworks/dsh/capabilitySkillsRoots.ts；
+  # `scripts/release/capability-skills-packaging.test.mjs` 双向对账（目录 ⇒ 条目、条目 ⇒ 目录）。
+  - from: capabilities/we-media/skills
+    to: skills/capabilities/we-media
   # 产物溯源：写入提交哈希、tag、dirty、版本、构建时刻与平台架构（白名单见
   # platform/desktop/packaging/buildInfo.ts）。build/ 由 `pnpm build:info` 在打包前生成。
   - from: build/build-info.json
