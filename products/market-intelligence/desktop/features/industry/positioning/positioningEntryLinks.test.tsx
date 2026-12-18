@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { productText } from '../../../shared/i18n/productText'
 import { formatDashboardNotional, type DashboardPositioningViewState } from '../../../pages/intelligence/dashboardOpenInterestModel'
-import type { DashboardFundingRateHistoryState } from '../../../pages/intelligence/dashboardFundingRateHistoryModel'
+import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import { PositioningPanel } from './PositioningPanel'
 import { formatRate } from './PositioningChart'
 import { positioningEntryLinks } from './positioningEntryLinks'

@@ -15,7 +15,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { productText } from '../../../shared/i18n/productText'
 import { PositioningPanel } from './PositioningPanel'
 import { positioningNoteKeys, resolvePositioningNote } from './positioningNotes'
-import type { DashboardFundingRateHistoryState } from '../../../pages/intelligence/dashboardFundingRateHistoryModel'
+import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import type { DashboardPositioningViewState } from '../../../pages/intelligence/dashboardOpenInterestModel'
 
 const text = productText['zh-CN'].pages.intelligence.portal.dashboard.positioning

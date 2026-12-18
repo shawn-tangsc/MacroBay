@@ -1,5 +1,5 @@
 import type { PositioningState } from '@capabilities/derivatives/ui'
-import type { DashboardFundingRateHistoryMissingReason } from '../../../pages/intelligence/dashboardFundingRateHistoryModel'
+import type { DashboardFundingRateHistoryMissingReason } from '@capabilities/derivatives/ui'
 
 export type PositioningPanelText = Readonly<{
   pairTitle: string

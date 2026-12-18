@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { productText } from '../../../shared/i18n/productText'
 import { CockpitCardSlot } from './CockpitCardSlot'
 import type { DashboardPositioningViewState } from '../../../pages/intelligence/dashboardOpenInterestModel'
-import type { DashboardFundingRateHistoryState } from '../../../pages/intelligence/dashboardFundingRateHistoryModel'
+import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import type { DashboardRatioState } from '../../../pages/intelligence/useDashboardRatio'
 import type { DashboardLiquidationState } from '../../../pages/intelligence/useDashboardLiquidationOverlay'
 

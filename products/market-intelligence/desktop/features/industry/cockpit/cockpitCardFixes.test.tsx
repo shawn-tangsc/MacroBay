@@ -10,7 +10,7 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import { productText } from '../../../shared/i18n/productText'
 import type { DashboardPositioningViewState } from '../../../pages/intelligence/dashboardOpenInterestModel'
-import type { DashboardFundingRateHistoryState } from '../../../pages/intelligence/dashboardFundingRateHistoryModel'
+import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import type { DashboardLiquidationState } from '../../../pages/intelligence/useDashboardLiquidationOverlay'
 import { CockpitCardSlot } from './CockpitCardSlot'
 import { COCKPIT_CHART_LAYOUT } from '@capabilities/derivatives/ui'

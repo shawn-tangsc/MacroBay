@@ -5,7 +5,7 @@ import { formatShellClock } from '@platform/ui/time/shellTimeFormat'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 
-import type { DashboardFundingRateHistoryState } from '../../../pages/intelligence/dashboardFundingRateHistoryModel'
+import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 import {
   dashboardPositioningPresentationPolicy,

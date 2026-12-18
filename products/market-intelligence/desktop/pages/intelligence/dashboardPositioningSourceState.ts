@@ -9,7 +9,7 @@
  * 两格都不可用才整卡一句。
  */
 import type { CellReadDecision } from './dashboardCellEnabled'
-import type { DashboardFundingRateHistoryState } from './dashboardFundingRateHistoryModel'
+import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import type { DashboardPositioningUnavailableCause, DashboardPositioningViewState } from './dashboardOpenInterestModel'
 
 export type PositioningCellState = 'available' | 'missing' | 'disabled' | 'unreadable'

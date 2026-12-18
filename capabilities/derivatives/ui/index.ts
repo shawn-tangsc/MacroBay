@@ -26,3 +26,5 @@ export * from '../contracts/openInterestPositioning'
 export * from '../contracts/fundingRateHistoryContracts'
 /* 合约三只弧表的刻度表：渲染层画表与主进程口径检查读同一份。 */
 export * from '../contracts/cockpitDialScales'
+/* 读数模型（页面与驾驶舱共用）：只有纯函数与状态形状，没有取数。 */
+export * from '../model/dashboardFundingRateHistoryModel'

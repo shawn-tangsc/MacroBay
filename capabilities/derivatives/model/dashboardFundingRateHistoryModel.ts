@@ -1,4 +1,4 @@
-import { fundingRateHistoryPolicy, isCanonicalFundingRateHistoryTime, isFundingRateHistoryRate } from '@capabilities/derivatives/ui'
+import { fundingRateHistoryPolicy, isCanonicalFundingRateHistoryTime, isFundingRateHistoryRate } from '../contracts/fundingRateHistoryContracts'
 export const FundingRatePaymentDirectionPolicy = {
   resolve: (value: number): DashboardFundingRatePaymentDirection => {
     const normalized = Object.is(value, -0) ? 0 : value

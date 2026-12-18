@@ -1,6 +1,6 @@
 import type { CockpitDrawerText } from '@capabilities/derivatives/ui'
 import type { DashboardPositioningViewState } from '../../../pages/intelligence/dashboardOpenInterestModel'
-import type { DashboardFundingRateHistoryState } from '../../../pages/intelligence/dashboardFundingRateHistoryModel'
+import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import type { OpenInterestWindow } from '@capabilities/derivatives/ui'
 import { memo, useEffect, useRef, useState } from 'react'
 

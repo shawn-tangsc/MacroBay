@@ -18,7 +18,7 @@ import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 import { openIntelligenceSourcesSettings } from '../../../shared/navigation/productShellNavigation'
-import type { DashboardFundingRateHistoryPoint, DashboardFundingRateHistoryState } from '../../../pages/intelligence/dashboardFundingRateHistoryModel'
+import type { DashboardFundingRateHistoryPoint, DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import {
   formatDashboardChange,
   positioningStateFor,
