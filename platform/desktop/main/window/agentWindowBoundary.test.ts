@@ -28,9 +28,18 @@ describe('独立 Agent 窗口的边界守卫', () => {
     expect(source).not.toContain('persist:')
   })
 
-  it('浮钮不再是抽屉事件：点击直接调 agentWindow.open，AppShell 不再挂 DshDrawerHost', () => {
+  it('浮钮不再是抽屉事件：只经 preload 的 agentWindow 出口调 open，AppShell 不再挂 DshDrawerHost', () => {
     const dock = read('apps/desktop-shell/src/renderer/src/shell/agentDock.tsx')
-    expect(dock).toContain('window.platform.agentWindow.open()')
+    // 唯一出口：壳内只从 preload 暴露的 window.platform?.agentWindow 取窗口能力。
+    const platformPaths = [...dock.matchAll(/window\.platform\?\.([A-Za-z0-9_]+)/gu)].map((match) => match[1]!)
+    expect(new Set(platformPaths)).toEqual(new Set(['agentWindow']))
+    expect(dock).not.toMatch(/\bwindow\.platform\.agentWindow\b/u)
+    // 渲染层不得绕开 preload 直连 Electron / 手写 require。
+    expect(dock).not.toMatch(/\bipcRenderer\b/u)
+    expect(dock).not.toMatch(/\bwindow\.require\b/u)
+    expect(dock).not.toMatch(/\brequire\s*\(/u)
+    // 该出口确实调用 .open(
+    expect(dock).toMatch(/const agentWindow = window\.platform\?\.agentWindow[\s\S]*?agentWindow\.open\(/u)
     expect(dock).not.toContain('DSH_DRAWER_EVENT')
     const shell = read('apps/desktop-shell/src/renderer/src/shell/AppShellView.tsx')
     expect(shell).not.toContain('DshDrawerHost')
