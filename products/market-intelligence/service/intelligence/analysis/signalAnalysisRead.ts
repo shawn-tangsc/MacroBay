@@ -1,26 +1,9 @@
+import type { ModuleSignalAnalysisRead as SharedModuleSignalAnalysisRead } from '@capabilities/shared-contracts'
+import type { ModuleSignalModuleId } from '../../../contracts/moduleSignal'
 import type { SignalWithWindow } from '../../../contracts/moduleSignalEvidence'
-import type { ModuleSignalReadFailureCode } from '../../../contracts/moduleSignalRead'
 import { projectSignalAnalysisStates, type SignalAnalysisStateView, type SignalTriggerLedgerState } from './signalAnalysisState'
 
-/**
- * 一屏的信号，连同各自的「分析到哪一步」。
- *
- * 状态与信号**并列**，不塞进信号对象：信号是规则的产物，分析状态是运行的产物；嵌套进去以后，
- * 信号一变读通道就得跟着变，两个人各改一半就会对不上。
- *
- * 三种「没有」在这里就被分开，界面不用猜：
- * - 一条信号都没有 → `available`，空列表（今天真的没事）；
- * - 信号读失败 → `unavailable`（记录没拿到，能重试）；
- * - 某条信号没有账本行 → 它自己那格是 `not-triggered`（还没轮到），不是整批报错。
- */
-export type ModuleSignalAnalysisRead =
-  | Readonly<{
-    state: 'available'
-    signals: readonly SignalWithWindow[]
-    analysis: Readonly<Record<string, SignalAnalysisStateView>>
-    droppedInvalid: number
-  }>
-  | Readonly<{ state: 'unavailable'; failureCode: ModuleSignalReadFailureCode }>
+export type ModuleSignalAnalysisRead = SharedModuleSignalAnalysisRead<ModuleSignalModuleId>
 
 /** The store surface this needs, kept narrow so a test can hand in plain rows. */
 export type SignalAnalysisReadStore = Readonly<{
