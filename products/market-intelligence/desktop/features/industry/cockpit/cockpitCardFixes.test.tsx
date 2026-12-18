@@ -211,13 +211,13 @@ describe('未接：每块只出现一次，副行藏起来（不再压盘心、�
 
 describe('「还在读」不许显示成「未接」（没有 / 拿不到 / 还在读三分）', () => {
   it('费率还在读：格子写「正在读」，不是「未接」', async () => {
-    const host = await mount({ funding: { state: 'loading' } as never })
+    const host = await mount({ funding: { state: 'loading' } })
     expect(host.querySelector('#fundVal')?.textContent).toBe(CARD.fundingLoading)
     expect(host.querySelector('#fundVal')?.textContent).not.toBe(CARD.notConnected)
   })
 
   it('清算正在回落现取：中表那格写「正在取清算」，不是「未接」', async () => {
-    const host = await mount({ liquidation: { state: { state: 'loading' } as never, reload: () => undefined } })
+    const host = await mount({ liquidation: { state: { state: 'loading' }, reload: () => undefined } })
     expect(host.querySelector('#mv1')?.textContent).toBe(CARD.liquidationLoading)
     expect(host.querySelector('#mv1')?.textContent).not.toBe(CARD.notConnected)
   })

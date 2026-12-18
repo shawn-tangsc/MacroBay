@@ -493,8 +493,11 @@ describe('加载文案是必填的（缺了是装配错，不是屏上退回「�
     const noLiquidation: CockpitCardText = { ...TEXT, liquidationLoading: undefined }
     // @ts-expect-error `cockpitRenderFromView` 要求 `fundingLoading`。
     const rendered = cockpitRenderFromView(cockpitCardView({ asset: 'btc' }), { ...TEXT, fundingLoading: undefined })
+    // @ts-expect-error `fundingEmpty` 必填（「确实没有」与「拿不到」分开，缺了装不起来）。
+    const noEmpty = cockpitRenderFromView(cockpitCardView({ asset: 'btc' }), { ...TEXT, fundingEmpty: undefined })
     expect(noLiquidation).toBeDefined()
     expect(rendered).toBeDefined()
+    expect(noEmpty).toBeDefined()
   })
 })
 
