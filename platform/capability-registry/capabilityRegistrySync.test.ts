@@ -38,8 +38,9 @@ describe('G8 capability registry consistency guard', () => {
       '生成物与当前能力包 manifest 不一致，请运行 pnpm generate:capabilities'
     ).toBe(content)
     expect(content).toContain('export const capabilityRegistry = [')
-    expect(content).toContain('load: () => import("../event-watch/capability.manifest")')
-    expect(content).toContain('() => import("../event-watch/ui/calendar/MarketCalendarCard")')
+    expect(content).toContain('declaration: {')
+    expect(content).not.toContain('() => import(')
+    expect(content).not.toMatch(/\bload(?:AgentPersonas|EntrypointHandlers|CardComponents|CardDetails|SurfaceComponents|JobHandlers|SourceParsers)?:/u)
     for (const entry of capabilities) {
       expect(content).toContain(JSON.stringify(entry.capabilityId))
     }

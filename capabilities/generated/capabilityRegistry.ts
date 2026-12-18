@@ -70,17 +70,6 @@ export const capabilityRegistry = [
       "texts": {
         "module": "./i18n/index.ts"
       }
-    },
-    load: () => import("../derivatives/capability.manifest"),
-    loadCardComponents: {
-      "contract-cockpit": () => import("../derivatives/ui/cockpit/CockpitCard"),
-      "perpetual-positioning": () => import("../derivatives/ui/positioning/PositioningPanel")
-    },
-    loadSurfaceComponents: {
-      "contract-cockpit-drawer": () => import("../derivatives/ui/cockpit/CockpitDrawer")
-    },
-    loadSourceParsers: {
-      "binance-futures-positioning": () => import("../derivatives/sources/binanceFuturesPositioningParser.ts")
     }
   },
   {
@@ -156,10 +145,6 @@ export const capabilityRegistry = [
           "primary": true
         }
       ]
-    },
-    load: () => import("../event-watch/capability.manifest"),
-    loadCardComponents: {
-      "market-calendar": () => import("../event-watch/ui/calendar/MarketCalendarCard")
     }
   },
   {
@@ -223,21 +208,13 @@ export const capabilityRegistry = [
           }
         }
       ]
-    },
-    load: () => import("../funds-ledger/capability.manifest"),
-    loadCardComponents: {
-      "capital-conditions": () => import("../funds-ledger/ui/CapitalConditionsPanel.tsx")
-    },
-    loadSourceParsers: {
-      "defillama-tvl": () => import("../funds-ledger/sources/defillamaParser.ts"),
-      "cryptoetf-etf-flows": () => import("../funds-ledger/sources/cryptoEtfFundsParser.ts")
     }
   },
   {
     id: "intelligence",
     declaration: {
       "id": "intelligence",
-      "version": 1,
+      "version": 2,
       "name": {
         "zh-CN": "情报黑市",
         "en-US": "Intelligence"
@@ -292,9 +269,14 @@ export const capabilityRegistry = [
             "plain-speech"
           ]
         }
+      ],
+      "entrypoints": [
+        {
+          "id": "get_square_hot_topics",
+          "access": "public"
+        }
       ]
-    },
-    load: () => import("../intelligence/capability.manifest")
+    }
   },
   {
     id: "retrospect",
@@ -330,8 +312,7 @@ export const capabilityRegistry = [
           ]
         }
       ]
-    },
-    load: () => import("../retrospect/capability.manifest")
+    }
   },
   {
     id: "trading-desk",
@@ -367,8 +348,7 @@ export const capabilityRegistry = [
           ]
         }
       ]
-    },
-    load: () => import("../trading-desk/capability.manifest")
+    }
   },
   {
     id: "we-media",
@@ -477,8 +457,7 @@ export const capabilityRegistry = [
           "primary": true
         }
       ]
-    },
-    load: () => import("../we-media/capability.manifest")
+    }
   }
 ] as const satisfies readonly GeneratedCapabilityEntry[]
 

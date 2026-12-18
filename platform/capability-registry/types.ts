@@ -96,19 +96,10 @@ export interface CapabilityManifest {
 }
 
 /**
- * 生成注册表里每个能力包的一行：声明本身 + 懒加载入口（不含实现）。
- * 没有任何模块引用时对应的 loader 字段缺席（不生成空对象噪音）。
+ * 生成注册表里每个能力包的一行：只有 id 与声明本身（不含实现、不带 loader）。
+ * 声明里的模块引用由构建期校验；消费者出现时再按需生成只给该消费者的入口文件。
  */
 export interface GeneratedCapabilityEntry {
   id: string
   declaration: CapabilityManifest
-  /** 声明模块本身（`capability.manifest.ts`）。 */
-  load: () => Promise<unknown>
-  loadAgentPersonas?: Readonly<Record<string, () => Promise<unknown>>>
-  loadEntrypointHandlers?: Readonly<Record<string, () => Promise<unknown>>>
-  loadCardComponents?: Readonly<Record<string, () => Promise<unknown>>>
-  loadCardDetails?: Readonly<Record<string, () => Promise<unknown>>>
-  loadSurfaceComponents?: Readonly<Record<string, () => Promise<unknown>>>
-  loadJobHandlers?: Readonly<Record<string, () => Promise<unknown>>>
-  loadSourceParsers?: Readonly<Record<string, () => Promise<unknown>>>
 }

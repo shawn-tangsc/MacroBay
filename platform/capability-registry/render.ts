@@ -1,27 +1,5 @@
-import type { CapabilityManifest, CapabilityModuleRef } from './types'
+import type { CapabilityManifest } from './types'
 import type { DiscoveredCapability } from './scan'
-
-function modulePathOf(value: unknown): string | undefined {
-  if (typeof value === 'string') return value
-  if (typeof value === 'object' && value !== null && typeof (value as CapabilityModuleRef).module === 'string') {
-    return (value as CapabilityModuleRef).module
-  }
-  return undefined
-}
-
-function importSpecifier(capabilityId: string, modulePath: string): string {
-  return `../${capabilityId}/${modulePath.replace(/^\.\//u, '')}`
-}
-
-function loaderLine(capabilityId: string, modulePath: string): string {
-  return `() => import(${JSON.stringify(importSpecifier(capabilityId, modulePath))})`
-}
-
-function loaderMap(label: string, loaders: readonly (readonly [string, string])[]): string {
-  if (loaders.length === 0) return ''
-  const rows = loaders.map(([key, path]) => `      ${JSON.stringify(key)}: ${path}`).join(',\n')
-  return `,\n    ${label}: {\n${rows}\n    }`
-}
 
 function normalizeDeclaration(manifest: CapabilityManifest): CapabilityManifest {
   return {
@@ -48,48 +26,13 @@ function renderEntry(entry: DiscoveredCapability): string {
     .map((line, index) => (index === 0 ? line : `    ${line}`))
     .join('\n')
 
-  const agentLoaders: Array<readonly [string, string]> = []
-  for (const agent of manifest.agents ?? []) {
-    const path = modulePathOf(agent.persona)
-    if (path !== undefined) agentLoaders.push([agent.id, loaderLine(capabilityId, path)])
-  }
-  const entrypointLoaders: Array<readonly [string, string]> = []
-  for (const item of [...(manifest.entrypoints ?? []), ...(manifest.internalTools ?? [])]) {
-    const path = modulePathOf(item.handler)
-    if (path !== undefined) entrypointLoaders.push([item.id, loaderLine(capabilityId, path)])
-  }
-  const cardLoaders: Array<readonly [string, string]> = []
-  const detailLoaders: Array<readonly [string, string]> = []
-  for (const card of manifest.cards ?? []) {
-    const componentPath = modulePathOf(card.component)
-    if (componentPath !== undefined) cardLoaders.push([card.id, loaderLine(capabilityId, componentPath)])
-    const detailPath = modulePathOf(card.detail)
-    if (detailPath !== undefined) detailLoaders.push([card.id, loaderLine(capabilityId, detailPath)])
-  }
-  const surfaceLoaders: Array<readonly [string, string]> = []
-  for (const surface of manifest.surfaces ?? []) {
-    const path = modulePathOf(surface.component)
-    if (path !== undefined) surfaceLoaders.push([surface.id, loaderLine(capabilityId, path)])
-  }
-  const jobLoaders: Array<readonly [string, string]> = []
-  for (const job of manifest.jobs ?? []) {
-    const path = modulePathOf(job.handler)
-    if (path !== undefined) jobLoaders.push([job.id, loaderLine(capabilityId, path)])
-  }
-  const sourceLoaders: Array<readonly [string, string]> = []
-  for (const source of manifest.sources ?? []) {
-    const path = modulePathOf(source.parser)
-    if (path !== undefined) sourceLoaders.push([source.id, loaderLine(capabilityId, path)])
-  }
-
   return `  {
     id: ${JSON.stringify(capabilityId)},
-    declaration: ${declaration},
-    load: ${loaderLine(capabilityId, './capability.manifest')}${loaderMap('loadAgentPersonas', agentLoaders)}${loaderMap('loadEntrypointHandlers', entrypointLoaders)}${loaderMap('loadCardComponents', cardLoaders)}${loaderMap('loadCardDetails', detailLoaders)}${loaderMap('loadSurfaceComponents', surfaceLoaders)}${loaderMap('loadJobHandlers', jobLoaders)}${loaderMap('loadSourceParsers', sourceLoaders)}
+    declaration: ${declaration}
   }`
 }
 
-/** 把扫描结果渲染成注册表源码（声明 + 懒加载入口；只做纯字符串拼装）。 */
+/** 把扫描结果渲染成注册表源码（只有 id + 声明；只做纯字符串拼装）。 */
 export function renderCapabilityRegistryFile(entries: readonly DiscoveredCapability[]): string {
   const rows = entries.map(renderEntry).join(',\n')
   const ids = JSON.stringify(entries.map((entry) => entry.capabilityId))
