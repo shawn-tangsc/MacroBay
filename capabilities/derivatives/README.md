@@ -56,6 +56,8 @@
 | `capabilities/data-sources` 的 G11-4 残留 | 已清零（G11-4 已完成） | 已完成 | `parseBinanceFundingRatePayload` / `binanceFuturesPositioningParser` 在 data-sources 0 命中 |
 | `DerivativesUiRuntime.text` 端口 | T1 已拆：组件直接 import 包内 `useDerivativesText()` | 已完成 | `DerivativesUiText` / 产品侧文案解析器装配在包内与 cockpit 装配点 0 命中 |
 | `DerivativesReadRuntime` 读数注入端口 | T2 已拆：hooks 直接 import 包内客户端，产品侧 `derivativesReadRuntime.ts` 已删 | 已完成 | `DerivativesReadRuntime` / `readRuntime` 注入 prop 在包内与产品装配点 0 命中；客户端内 `market-intelligence` 0 命中 |
+| `DerivativesUiRuntime.zodiac` 端口 | T3 已拆：`CockpitCard`/`PositioningPanel` 直接 import 平台 `IdentityBadge`，头像统一 `assets/avatars/zodiac-dog.jpg` | 已完成 | `DerivativesZodiacPair` / `DerivativesZodiacProps` / 产品 `CardZodiacMark` 适配层 0 命中；包内旧头像副本已删 |
+| `DerivativesUiRuntime.sideDrawer` 端口 | T4 已拆：`CockpitDrawer` 直接 import 平台 `SideDrawer` | 已完成 | `DerivativesSideDrawerProps` / `MiSideDrawer` 适配层 0 命中 |
 
 到期断言由 `expiryRegister.test.ts` 棘轮住：G11-4 残留必须 0 命中；`fearGreedSnapshotPolicy`
 在包内 0 命中；sentiment ↔ derivatives 双向 import 0 命中；产品转发壳仍在且指向包入口；本 README

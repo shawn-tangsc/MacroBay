@@ -5,6 +5,7 @@ import type { useDashboardFootprint } from '../read/useDashboardFootprint'
 import type { useDashboardRatio } from '../read/useDashboardRatio'
 
 import { Segmented } from '@platform/ui/components/segmented'
+import { SideDrawer } from '@platform/ui/components/side-drawer'
 import { CardStatusLight } from '@platform/ui/components/card-status-light'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 import dogUrl from '@avatars/zodiac-dog.jpg?inline'
@@ -27,7 +28,7 @@ import './cockpitDrawer.css'
  * 合约驾驶舱抽屉（2026-12-08 第 1 阶段：壳 + 开合）。
  *
  * 三条口径来自技术文档第三版 §4.2，不重新设计：
- * - 走既有侧抽屉壳 `MiSideDrawer`（**inline** 档：有遮罩、遮罩下内容 inert、Esc 与关闭键都能关）；
+ * - 走平台侧抽屉壳 `SideDrawer`（**inline** 档：有遮罩、遮罩下内容 inert、Esc 与关闭键都能关）；
  * - 宽度是**这一个实例**的事（800），不改壳的默认 520；
  * - 挂在看板布局根（与卡片同级），不挂在卡片里——挂进卡片会把自己也 inert 掉。
  *
@@ -67,7 +68,6 @@ export function CockpitDrawer(props: CockpitDrawerProps): React.JSX.Element {
   const text = copy.cockpitDrawer
   const assetKey = props.asset === 'eth' ? text.assetEth : text.assetBtc
   const formatTime = useShellTimeFormat()
-  const { sideDrawer: SideDrawer } = props.ui
   /**
    * 页头的读数时刻（2026-12-09）。优先用调用方给的 `asOf`；没有就从宿主那份投影里取
    * `newestReadingAt`——它是「折叠前的最新一条读数」，比曲线末点准（7 天窗口按小时折叠，

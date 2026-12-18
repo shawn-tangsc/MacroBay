@@ -1,10 +1,10 @@
-import { createContext, useContext, type ComponentType, type ReactNode } from 'react'
+import { createContext, useContext, type ReactNode } from 'react'
 
 /**
  * 能力包与产品之间的**界面运行时端口**（架构师/界面设计 2026-12-19 裁定）。
  *
- * 包内文案已随 T1 搬进 `i18n/`，身份徽记已随 T3 直接 import 平台件；
- * 这里只剩抽屉壳、展开读数块与导航注入，全部**必填**：
+ * 包内文案已随 T1 搬进 `i18n/`，身份徽记已随 T3、抽屉壳已随 T4 直接 import 平台件；
+ * 这里只剩展开读数块与导航注入，全部**必填**：
  * 缺一样就编译不过，包内不给自己兜一个「差不多」的版本（那会让遮罩/焦点这类契约悄悄少一层）。
  */
 
@@ -18,31 +18,7 @@ export type DerivativesSignalDetailProps = Readonly<{
   resolveText?: (key: string) => string
 }>
 
-/**
- * 抽屉壳的**结构形状**：只列驾驶舱用到的那些 props，透传不改写。
- *
- * 焦点归还、Esc 队位、遮罩与 `inert` 全在壳里实现——包内一行都不实现，也不做简化壳。
- */
-export type DerivativesSideDrawerProps = Readonly<{
-  title: string
-  meta?: ReactNode
-  headerSlot?: ReactNode
-  actions?: ReactNode
-  footer?: ReactNode
-  placement?: 'left' | 'right'
-  widthPx?: number
-  /** @deprecated 关闭键读屏名归壳；仅保留透传位。 */
-  closeLabel?: string
-  onClose: () => void
-  /** 关闭后焦点回到哪个元素（触发抽屉的那颗按钮）。 */
-  returnFocusTo?: HTMLElement | null
-  escYields?: boolean
-  layer?: 'inline' | 'overlay'
-  children: ReactNode
-}>
-
 export type DerivativesUiRuntime = Readonly<{
-  sideDrawer: ComponentType<DerivativesSideDrawerProps>
   /** 信号展开块（`SignalDetail`）：通用件留在产品，包内经注入用。 */
   signalDetail: (props: DerivativesSignalDetailProps) => ReactNode
   /** 打开「数据源设置」（导航归产品）。 */

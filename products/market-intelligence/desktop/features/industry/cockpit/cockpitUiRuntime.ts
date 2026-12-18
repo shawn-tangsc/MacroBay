@@ -2,7 +2,6 @@ import { useMemo } from 'react'
 
 import type { DerivativesUiRuntime } from '@capabilities/derivatives/ui'
 
-import { MiSideDrawer } from '../../../pages/intelligence/MiSideDrawer'
 import { SignalDetail } from '../shared/SignalDetail'
 import { openIntelligenceSourcesSettings } from '../../../shared/navigation/productShellNavigation'
 
@@ -12,7 +11,6 @@ import { openIntelligenceSourcesSettings } from '../../../shared/navigation/prod
  */
 export function useCockpitUiRuntime(): DerivativesUiRuntime {
   return useMemo<DerivativesUiRuntime>(() => Object.freeze({
-    sideDrawer: MiSideDrawer,
     signalDetail: SignalDetail,
     openSourcesSettings: openIntelligenceSourcesSettings
   }), [])

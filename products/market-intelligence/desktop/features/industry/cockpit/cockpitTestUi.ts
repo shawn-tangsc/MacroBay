@@ -1,6 +1,5 @@
 import type { DerivativesUiRuntime } from '@capabilities/derivatives/ui'
 
-import { MiSideDrawer } from '../../../pages/intelligence/MiSideDrawer'
 import { SignalDetail } from '../shared/SignalDetail'
 import { openIntelligenceSourcesSettings } from '../../../shared/navigation/productShellNavigation'
 
@@ -13,7 +12,6 @@ import { openIntelligenceSourcesSettings } from '../../../shared/navigation/prod
  */
 export function cockpitTestUi(): DerivativesUiRuntime {
   return Object.freeze({
-    sideDrawer: MiSideDrawer,
     signalDetail: SignalDetail,
     openSourcesSettings: openIntelligenceSourcesSettings
   })
