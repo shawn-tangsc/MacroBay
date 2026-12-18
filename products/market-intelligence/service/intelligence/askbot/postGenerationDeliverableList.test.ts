@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { postGenerationDeliverableListOf } from '@products/market-intelligence/service/intelligence/askbot/postGenerationWorkflow'
+import { postGenerationDeliverableListOf } from '@capabilities/we-media'
 
 describe('任务卡交付要求（不绑人）', () => {
   it('只投影 deliverable，不带 actor、不重复、保持步序', () => {

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { GroupTaskFinish, GroupTaskRun } from '@platform/ai/agent/capabilities/groupTask'
 import { forgetPostDeliveryOnceForTest, markPostNotified, markPostPublished, wasPostNotifiedOf } from '@platform/channels/channelPostDeliveryOnce'
 
-import { pushFinishOnce } from './postGenerationDelivery'
+import { pushFinishOnce } from '@capabilities/we-media'
 
 /**
  * 同一单只投一次（2026-12-14 真机：同一篇在频道里出现两条——结束通知推一条、`publish_channel_post` 又发一条）。

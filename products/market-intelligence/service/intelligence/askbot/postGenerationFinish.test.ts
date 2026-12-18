@@ -11,7 +11,7 @@ import {
   reportGroupTaskFinished,
   reportedFinishOf
 } from '@platform/ai/agent/capabilities/postGeneration'
-import { finishOf } from './postGenerationFinish'
+import { finishOf } from '@capabilities/we-media'
 
 const run = (workKey: string, steps: GroupTaskRun['steps'] = []) => ({
   workKey,

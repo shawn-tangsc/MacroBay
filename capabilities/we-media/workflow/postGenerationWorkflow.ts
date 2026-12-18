@@ -3,7 +3,7 @@
  * 11 步：初判 → 素材单 → 三候选 → 选观点 → 开工卡(14 项) → 大纲 → 审卡 → 正文 → 审正文 → 标题 → 审标题 → 收口推手机。
  * 写手五步固定同一只（墨鳞）；留痕挂巳蛇名下（zodiac-snake），steps 存每步原文。
  */
-export { publishedReceiptOf, reviewVerdictOf } from '@capabilities/we-media'
+export { publishedReceiptOf, reviewVerdictOf } from './postGenerationReview'
 
 /** 任务卡「交付要求」清单（不绑人）：唯一来源是同一份步骤表，只取 deliverable，不另写文案。 */
 export function postGenerationDeliverableListOf(
@@ -31,27 +31,28 @@ import {
 } from '@platform/ai/agent/capabilities/groupTask'
 import type { PostGenerationRunner } from '@platform/ai/agent/capabilities/postGeneration'
 
-import { WRITER_ID_BY_STYLE, allAgentRoles } from '../../../contracts/agentRoles'
-import { workLogActorOf } from '../../../contracts/workLogActors'
-import type { WorkLogStore } from '../store/workLogStore'
+import { postAgentIdByTitle, postAgentInfoOf } from '../agents/agentDirectory'
+import { POST_WRITER_ID_BY_STYLE } from '../agents/writerStyles'
+import { postWorkLogActorOf } from '../contracts/actorDeclaration'
+import type { PostWorkLogAppendPort, PostWorkLogStorePort } from '../contracts/workLogPort'
 import { goalOf } from './postGenerationGoal'
-import { readJudgementOf } from '@capabilities/we-media'
-import { PUBLISH_VERDICT_PATTERN, draftReadyOf, publishedReceiptOf, reviewVerdictOf } from '@capabilities/we-media'
-import { channelMaterialOf, materialSourceOf, materialUsableOf, type PostGenerationMaterial } from '@capabilities/we-media'
-import { refuseStaleOf } from '@capabilities/we-media'
-import { materialSheetOf, outlineOf, prepOfCardAndOutline, receiptSnapshotOfStep, reviewRecordOf, stepNamedOf } from '@capabilities/we-media'
-import { parsedDeliveryFieldsOf } from '@capabilities/we-media'
-import { PREP_REQUIRED_NAMES } from '@capabilities/we-media'
+import { readJudgementOf } from './postGenerationJudgement'
+import { PUBLISH_VERDICT_PATTERN, draftReadyOf, publishedReceiptOf, reviewVerdictOf } from './postGenerationReview'
+import { channelMaterialOf, materialSourceOf, materialUsableOf, type PostGenerationMaterial } from './postGenerationMaterial'
+import { refuseStaleOf } from './postGenerationStaleGate'
+import { materialSheetOf, outlineOf, prepOfCardAndOutline, receiptSnapshotOfStep, reviewRecordOf, stepNamedOf } from './postGenerationTraceFields'
+import { parsedDeliveryFieldsOf } from '../contracts/postGenerationDeliveryFields'
+import { PREP_REQUIRED_NAMES } from '../contracts/postGenerationItems'
 import { deliveryPayloadOf, judgementPayloadOf } from './postGenerationRunFields'
-import { POSTGEN_HARD_LIMIT_SECONDS, giveUpReasonOf } from '@capabilities/we-media'
+import { POSTGEN_HARD_LIMIT_SECONDS, giveUpReasonOf } from './postGenerationDeadline'
 import {
   noReasonFailureOf,
   prepMissingFailureOf,
   reviewFailureOf,
   reviewRejectFailureOf,
   undeliveredFailureOf
-} from '@capabilities/we-media'
-import { markerStepOf } from '@capabilities/we-media'
+} from './postGenerationFailure'
+import { markerStepOf } from './postGenerationStepMarkers'
 import {
   initialVerdictOf,
   parseReviewOf,
@@ -59,11 +60,11 @@ import {
   recheckVerdictOf,
   refusalReasonOf,
   type PrepItemName
-} from '@capabilities/we-media'
-import { postSnapshotOfRunStepsOf } from '@capabilities/we-media'
-import { clockLabelOf, memberNameOf, objectOfMaterial, readableFailureOf, sanitizeObject, stepAtOf, textAtOf, textOfNamedOf } from '@capabilities/we-media'
-import { appendRunVersion } from '@capabilities/we-media'
-import { plainPhoneText, postGenerationNotificationOf } from '@capabilities/we-media'
+} from '../contracts/postGenerationItems'
+import { postSnapshotOfRunStepsOf } from './postGenerationPostOf'
+import { clockLabelOf, memberNameOf, objectOfMaterial, readableFailureOf, sanitizeObject, stepAtOf, textAtOf, textOfNamedOf } from './postGenerationNaming'
+import { appendRunVersion } from './postGenerationRecordWrite'
+import { plainPhoneText, postGenerationNotificationOf } from './postGenerationNotifier'
 import { CHIEF_NAME } from '@platform/ai/agent/roles/platformRoleNames'
 import { pushFinishOnce } from './postGenerationDelivery'
 import { finalAfterRunOf, finishOf } from './postGenerationFinish'
@@ -73,7 +74,7 @@ const SNAKE_ACTOR_KEY = 'zodiac-snake'
 /** 群成员：巳蛇 + 苍鳞 + 固定写手墨鳞（2026-12-14：观点评论只由这一只写，青鳞金鳞这条流不出场）。 */
 const MEMBER_AGENT_IDS = [
   'publish-material-canglin',
-  WRITER_ID_BY_STYLE.molin,
+  POST_WRITER_ID_BY_STYLE.molin,
   SNAKE_ACTOR_KEY
 ] as const
 const GOAL_MATERIAL_MAX = 600 // 开场素材摘录上限；超出标「[素材已截断]」
@@ -84,7 +85,7 @@ const MIN_TOPIC_CHARS = 20
 type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 
 export function createPostGenerationRunner(input: Readonly<{
-  workLog: Pick<WorkLogStore, 'appendWorkLog'> & Partial<Pick<WorkLogStore, 'detail'>>
+  workLog: PostWorkLogAppendPort & Partial<Pick<PostWorkLogStorePort, 'detail'>>
   dataDir: string
   log?: LogFn
   /** 用例注入：直接给素材与数据库，跳过开库。 */
@@ -101,7 +102,7 @@ export function createPostGenerationRunner(input: Readonly<{
   pollMs?: number
   readyGraceSeconds?: number
   /** 推手机：走平台通知系统；没传就只写记录（不假装推过）。 */
-  submitNotification?: (draft: import('@capabilities/we-media').PostNotificationDraft) => Promise<unknown>
+  submitNotification?: (draft: import('./postGenerationNotifier').PostNotificationDraft) => Promise<unknown>
 }>): PostGenerationRunner {
   return async (request) => {
     const started = Date.now()
@@ -115,7 +116,7 @@ export function createPostGenerationRunner(input: Readonly<{
     })
     // 时效闸（2026-12-14）：跟频道入口共用同一处判据；超时直接 refused、零建群。
     // 时钟走 `input.now`（用例注入的那个）：时效判据与建群名上的时刻必须用同一个「现在」。
-    const staleDetail = refuseStaleOf({ material, workLog: input.workLog, actorKey: SNAKE_ACTOR_KEY, titleKey: (workLogActorOf(SNAKE_ACTOR_KEY).titleKeys.find((key) => key.endsWith('.aiAction')) ?? workLogActorOf(SNAKE_ACTOR_KEY).titleKeys[0])!, nowMs: (input.now ?? (() => new Date()))().getTime(), ...(input.log === undefined ? {} : { log: input.log }) })
+    const staleDetail = refuseStaleOf({ material, workLog: input.workLog, actorKey: SNAKE_ACTOR_KEY, titleKey: (postWorkLogActorOf(SNAKE_ACTOR_KEY).titleKeys.find((key) => key.endsWith('.aiAction')) ?? postWorkLogActorOf(SNAKE_ACTOR_KEY).titleKeys[0])!, nowMs: (input.now ?? (() => new Date()))().getTime(), ...(input.log === undefined ? {} : { log: input.log }) })
     if (staleDetail !== undefined) return { ok: true, detail: staleDetail, seconds: 0 }
     const materialNote = request?.materialNote?.trim() ?? '' // 来源说明（卡名当标题等）：只进记录与开场
     // 门槛只剩一条：正文与链接都没有才是真没料（2026-12-14：不引用申猴、只给一条 X 帖也得能跑）。
@@ -137,8 +138,7 @@ export function createPostGenerationRunner(input: Readonly<{
 
     /** 步骤表（2026-12-13 用户定）：同一人可以出现多步——巳蛇在初判 / 选观点 / 审稿出现四次。 */
     // 成员带**稳定 agentId**：建群校验按 id 判，改名（墨鳞 · 深度 → 观点评论）不再判「不在宿主里」。
-    const actorIdByName = new Map(allAgentRoles.map((role) => [role.title, role.agentId]))
-    const stepActor = (name: string) => ({ id: actorIdByName.get(name) ?? '', name })
+    const stepActor = (name: string) => ({ id: postAgentIdByTitle(name) ?? '', name })
     /** 写手五步固定同一只（用户 2026-12-14：观点评论专门给一个人写，不再按版面选人）。 */
     const writerSlot = stepActor(molin)
     /** 任务卡本体（暂不含「交付要求」那一项，见下面 workflow 的组装）。 */
@@ -185,7 +185,7 @@ export function createPostGenerationRunner(input: Readonly<{
      * 步骤表仍保留：棒次顺序靠它，运行时的推步逻辑一行不动。
      */
     const workflow: GroupTaskWorkflow = { ...card, deliverables: postGenerationDeliverableListOf(card.steps ?? []) }
-    const titleKey = workLogActorOf(SNAKE_ACTOR_KEY).titleKeys.find((key) => key.endsWith('.aiAction')) ?? workLogActorOf(SNAKE_ACTOR_KEY).titleKeys[0]!
+    const titleKey = postWorkLogActorOf(SNAKE_ACTOR_KEY).titleKeys.find((key) => key.endsWith('.aiAction')) ?? postWorkLogActorOf(SNAKE_ACTOR_KEY).titleKeys[0]!
     // 认步与字段取值一律按步名（见 postGenerationNaming）。
     const stepAt = stepAtOf
     const textAt = textAtOf

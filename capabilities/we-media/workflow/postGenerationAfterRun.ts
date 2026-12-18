@@ -12,8 +12,8 @@
  */
 import type { GroupTaskRun } from '@platform/ai/agent/capabilities/groupTask'
 
-import { postGenerationNotificationOf } from '@capabilities/we-media'
-import type { PostGenerationMaterial } from '@capabilities/we-media'
+import { postGenerationNotificationOf } from './postGenerationNotifier'
+import type { PostGenerationMaterial } from './postGenerationMaterial'
 import { deliveryPayloadOf } from './postGenerationRunFields'
 
 type Final = Readonly<{ status: 'succeeded' | 'failed' | 'refused'; summary: string }>

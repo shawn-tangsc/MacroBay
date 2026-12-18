@@ -91,3 +91,11 @@ export {
   type PostNewsMaterialView
 } from './contracts/newsPort'
 export { postWorkLogActorOf } from './contracts/actorDeclaration'
+
+// ── 生成流水线（W2b-2）──────────────────────────────────────────────────────
+export * from './workflow/postGenerationGoal'
+export * from './workflow/postGenerationRunFields'
+export * from './workflow/postGenerationDelivery'
+export * from './workflow/postGenerationFinish'
+export * from './workflow/postGenerationAfterRun'
+export * from './workflow/postGenerationWorkflow'

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { goalOf } from './postGenerationGoal'
+import { goalOf } from '@capabilities/we-media'
 
 /**
  * 群开场词里必须写清「每一棒交完自己叫下一棒」（2026-12-15 真机）。

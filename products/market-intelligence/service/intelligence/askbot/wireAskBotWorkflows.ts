@@ -2,7 +2,7 @@ import type { AskBotWorkflow } from '@platform/ai/agent/capabilities/askBot'
 import { setPostGenerationProgressReader, setPostGenerationRunner } from '@platform/ai/agent/capabilities/postGeneration'
 
 import type { WorkLogStore } from '../store/workLogStore'
-import { createPostGenerationRunner } from './postGenerationWorkflow'
+import { createPostGenerationRunner } from '@capabilities/we-media'
 import { closeRestartOrphanedPostOrders } from '@capabilities/we-media'
 import { wireSubmitDeliveryPorts } from './submitDeliveryPorts'
 import { wirePostGenerationFallbackFinish } from '@capabilities/we-media'
