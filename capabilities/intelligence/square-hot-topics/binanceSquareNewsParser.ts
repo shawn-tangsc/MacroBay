@@ -1,7 +1,7 @@
 import { hashPayload } from '@platform/jobs'
 
 import { normalizePublishedAt } from '@capabilities/data-sources'
-import { NEWS_BODY_MIN_CHARS, type ExtractedNewsBody } from '@capabilities/intelligence'
+import { NEWS_BODY_MIN_CHARS, type ExtractedNewsBody } from '../news-sentiment/newsDocumentExtractor'
 import type { AppendRawRecordInput } from '@capabilities/data-sources'
 import type { IntelligenceSourceConfig } from '@capabilities/data-sources'
 import type { NormalizedIntelligenceItemDraft, ParsedIntelligenceRecord } from '@capabilities/data-sources'

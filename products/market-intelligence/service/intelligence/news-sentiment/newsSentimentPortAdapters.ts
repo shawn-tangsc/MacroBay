@@ -9,6 +9,8 @@ import {
 } from '../../../contracts/notificationEventKeys'
 import type { SourceCoveragePort, SourceInjectionPort } from '@capabilities/intelligence'
 import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
+import type { PipelineReadPort } from '@capabilities/intelligence'
+import type { IntelligencePipeline } from '../application/intelligencePipeline'
 
 /**
  * 舆情能力的 P1 适配器：把产品侧真实的源目录与覆盖构建交给能力包。
@@ -112,3 +114,17 @@ const OPEN_SENTIMENT_ACTION: NotificationAction = Object.freeze({
     pageId: 'intelligence'
   })
 })
+
+/**
+ * 舆情能力的 P2 读口适配器：整条管道的只读面。
+ *
+ * 生产调用点：`newsSentimentEnrichmentService.ts:61` 的 `pipeline.listItems()`（补正文时取候选）
+ * 与 `newsSentimentServices.ts:200-202` 的 `listRuntimeStatesAsOf`/`listItems`。
+ * 只给搬进能力包的那批用；`query`/`scoringService`/`services` 留产品，直接用自己的 pipeline。
+ */
+export function createNewsSentimentPipelineReads(pipeline: IntelligencePipeline): PipelineReadPort {
+  return {
+    listItems: () => pipeline.listItems(),
+    listRuntimeStatesAsOf: (asOf) => pipeline.listRuntimeStatesAsOf(asOf)
+  }
+}

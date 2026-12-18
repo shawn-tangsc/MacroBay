@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { createNewsBodyUrlFailuresStore, NEWS_BODY_URL_BACKOFF_FAILURES } from '@capabilities/intelligence'
-import { createNewsSentimentEnrichmentService } from './newsSentimentEnrichmentService'
+import { createNewsSentimentEnrichmentService } from '@capabilities/intelligence'
 import { createNewsSentimentSqliteStore } from '@capabilities/intelligence'
 
 /**

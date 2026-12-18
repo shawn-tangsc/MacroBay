@@ -11,8 +11,8 @@ import {INTELLIGENCE_DEFAULT_USER_AGENT } from '@capabilities/data-sources'
 import { resolveRuntimeConfig } from '../application/sourceServices'
 import { NEWS_SENTIMENT_SOURCE_IDS } from '@capabilities/intelligence'
 import { createNewsBodyUrlFailuresStore } from '@capabilities/intelligence'
-import { createNewsSentimentSourcePorts } from './newsSentimentPortAdapters'
-import { createNewsSentimentEnrichmentService } from './newsSentimentEnrichmentService'
+import { createNewsSentimentPipelineReads, createNewsSentimentSourcePorts } from './newsSentimentPortAdapters'
+import { createNewsSentimentEnrichmentService } from '@capabilities/intelligence'
 import { createNewsSentimentQuery } from './newsSentimentQuery'
 import { summarizeNewsSentimentReadiness } from '@capabilities/intelligence'
 import { createNewsSentimentScoringService } from './newsSentimentScoringService'
@@ -105,7 +105,7 @@ export function createNewsSentimentServices(
   const structuredModelInvocation = { invoke: deps.invoke }
   const now = deps.now ?? ((): string => new Date().toISOString())
   const enrichment = createNewsSentimentEnrichmentService({
-    pipeline,
+    pipeline: createNewsSentimentPipelineReads(pipeline),
     store,
     // 坏链接按 URL 退避（2026-12-10）：装配处注入，不注入就等于不退避。
     urlFailures: createNewsBodyUrlFailuresStore(join(dataDir, 'news-body-url-failures.sqlite')),

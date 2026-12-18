@@ -218,6 +218,8 @@ export {
   type FieldAudienceState,
   type FieldCallResult
 } from './news-sentiment/newsSentimentFieldScoring'
+export { createNewsSentimentEnrichmentService } from './news-sentiment/newsSentimentEnrichmentService'
+export { binanceSquareNewsAdapter } from './square-hot-topics/binanceSquareNews'
 export {
   buildNewsArrivalRequest,
   notifyNewsArrival,
@@ -254,6 +256,7 @@ export type { NewsSentimentEscalationRow, NewsSentimentSkipReason, NewsSentiment
 export type {
   AnalysisRunPort,
   NotificationEventPort,
+  PipelineReadPort,
   SignalLedgerPort,
   SourceCoveragePort,
   SourceInjectionPort

@@ -1,18 +1,18 @@
-import { logNewsSentimentScoring } from '@capabilities/intelligence'
-import { summarizeBodySuccess, utcDayKey } from '@capabilities/intelligence'
-import type { IntelligencePipeline } from '../application/intelligencePipeline'
+import { logNewsSentimentScoring } from './newsSentimentScoringLog'
+import { summarizeBodySuccess, utcDayKey } from './newsBodySuccessReport'
+import type { PipelineReadPort } from '../contracts/newsSentimentPorts'
 import {
   NEWS_SENTIMENT_BODY_SOURCE_IDS,
   type NewsDocumentRecord
-} from '@capabilities/intelligence'
-import { extractNewsBody, isNewsBodyUsable, NEWS_BODY_USABLE_MIN_CHARS } from '@capabilities/intelligence'
-import { binanceAnnouncementCodeFromUrl, binanceAnnouncementDetailUrl, extractBinanceAnnouncementBody } from '@capabilities/intelligence'
+} from '../schema/newsSentiment'
+import { extractNewsBody, isNewsBodyUsable, NEWS_BODY_USABLE_MIN_CHARS } from './newsDocumentExtractor'
+import { binanceAnnouncementCodeFromUrl, binanceAnnouncementDetailUrl, extractBinanceAnnouncementBody } from './binanceAnnouncementBody'
 import {
   binanceSquareContentDetailUrl,
   binanceSquarePostIdFromUrl,
   extractBinanceSquareNewsBody
-} from '../adapters/binanceSquareNewsParser'
-import type { NewsSentimentStore } from '@capabilities/intelligence'
+} from '../square-hot-topics/binanceSquareNewsParser'
+import type { NewsSentimentStore } from './newsSentimentStore'
 
 export type NewsArticleFetcher = (url: string) => Promise<{ status: number; bodyText: string }>
 
@@ -29,7 +29,7 @@ export type NewsSentimentEnrichmentResult = Readonly<{
  * 单次运行有界，失败只写状态，不抛出整批。
  */
 export function createNewsSentimentEnrichmentService(deps: {
-  pipeline: Pick<IntelligencePipeline, 'listItems'>
+  pipeline: Pick<PipelineReadPort, 'listItems'>
   store: Pick<NewsSentimentStore, 'getDocument' | 'upsertDocument'>
   fetchArticle: NewsArticleFetcher
   now: () => string

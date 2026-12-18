@@ -6,7 +6,6 @@ import type { RuntimeStateRecord } from '@platform/jobs'
 
 import type { IntelligenceItem } from '../schema/intelligenceItem'
 import type { NewsSentimentCoverageRow } from '../news-sentiment/newsSentimentReadiness'
-import type { NewsSentimentRecord } from '../schema/newsSentiment'
 
 /**
  * 舆情能力的注入端口（G11-5，2026-12-19；架构师终审通过）。
@@ -54,7 +53,7 @@ export type SourceCoveragePort = (input: Readonly<{
 
 /** 读口。`listRuntimeStatesAsOf` 直接返回平台的 `RuntimeStateRecord`，不自行缩形状。 */
 export type PipelineReadPort = Readonly<{
-  listItems(): readonly NewsSentimentRecord[]
+  listItems(): readonly IntelligenceItem[]
   listRuntimeStatesAsOf(asOf: string): readonly RuntimeStateRecord[]
 }>
 
