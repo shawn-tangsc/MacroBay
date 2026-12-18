@@ -79,6 +79,8 @@ export type WorkRecordInputWithoutMechanics = Readonly<{
   handoff?: Readonly<{ to: string; reasonKey?: string }>
   acceptedFrom?: string
   parentRevision?: number
+  /** 终态/收口的原因键（与 handoff 的 reasonKey 同义；收口行直接用它）。 */
+  reasonKey?: string
   idempotencyKey?: string
 }>
 
@@ -105,6 +107,7 @@ function prepare(input: WorkRecordInputWithoutMechanics, revision: number): Prep
     ...(input.moduleId === undefined ? {} : { moduleId: input.moduleId }),
     ...(input.handoff === undefined ? {} : { handoff: { to: input.handoff.to } }),
     ...(input.handoff?.reasonKey === undefined ? {} : { reasonKey: input.handoff.reasonKey }),
+    ...(input.reasonKey === undefined ? {} : { reasonKey: input.reasonKey }),
     ...(input.acceptedFrom === undefined ? {} : { acceptedFrom: input.acceptedFrom }),
     ...(input.parentRevision === undefined ? {} : { parentRevision: input.parentRevision })
   }

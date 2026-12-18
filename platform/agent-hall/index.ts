@@ -174,7 +174,8 @@ export {
   type GroupTaskCloseOutcome,
   type GroupTaskCloseRow,
   type GroupTaskLegRow,
-  type GroupTaskRecordRow
+  type GroupTaskRecordRow,
+  type GroupTaskStartRow
 } from './contracts/groupTaskRecord'
 
 export {

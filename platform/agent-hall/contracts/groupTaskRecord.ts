@@ -25,6 +25,11 @@ type GroupTaskRowBase = Readonly<{
   payload?: Readonly<Record<string, unknown>>
 }>
 
+/** 发起：群任务的第一步，只有一个发起人，不携带 handoff/acceptedFrom。 */
+export type GroupTaskStartRow = GroupTaskRowBase & Readonly<{
+  kind: 'start'
+}>
+
 /** 一棒：`actorKey` 把这一棒交给 `to`，`durationMs` 是这一棒实际用掉的时间（拿不到就不传）。 */
 export type GroupTaskLegRow = GroupTaskRowBase & Readonly<{
   kind: 'leg'
@@ -46,7 +51,7 @@ export type GroupTaskCloseRow = GroupTaskRowBase & Readonly<{
   reasonKey?: string
 }>
 
-export type GroupTaskRecordRow = GroupTaskLegRow | GroupTaskAcceptRow | GroupTaskCloseRow
+export type GroupTaskRecordRow = GroupTaskStartRow | GroupTaskLegRow | GroupTaskAcceptRow | GroupTaskCloseRow
 
 const nonEmpty = (value: string, field: string): string => {
   const trimmed = value.trim()
@@ -85,6 +90,9 @@ export function groupTaskRowInputOf(row: GroupTaskRecordRow): WorkRecordInputWit
     ...(row.detailRef === undefined ? {} : { detailRef: row.detailRef }),
     ...(payloadOf(row) === undefined ? {} : { payload: payloadOf(row) })
   } as const
+  if (row.kind === 'start') {
+    return { ...base, event: 'start' }
+  }
   if (row.kind === 'leg') {
     const to = nonEmpty(row.to, 'handoff target')
     return { ...base, event: 'handoff', handoff: { to } }

@@ -78,6 +78,43 @@ describe('group task record contract', () => {
       resetWorkRecordRuntimeForTests()
     }
   })
+
+  it('串成一条链：发起 → 各棒交接（handoff + acceptedFrom）→ 收口', () => {
+    const appended: Array<Record<string, unknown>> = []
+    const latest = new Map<string, { revision: number }>()
+    configureWorkRecordRuntime({
+      latestOf: (workKey) => latest.get(workKey),
+      append: (input) => {
+        appended.push(input as unknown as Record<string, unknown>)
+        latest.set(input.workKey, { revision: input.revision })
+        return appended.length
+      },
+      hasRowAt: () => false,
+      hasTerminalRow: () => false,
+      transaction: (run) => run()
+    })
+    try {
+      const workKey = groupTaskWorkKey('room-chain')
+      recordGroupTaskRow({ workKey, actorKey: 'a', kind: 'start', occurredAt: base.occurredAt, titleKey: 't.start' })
+      recordGroupTaskRow({ workKey, actorKey: 'a', kind: 'leg', to: 'b', durationMs: 5, occurredAt: base.occurredAt, titleKey: 't.leg' })
+      recordGroupTaskRow({ workKey, actorKey: 'b', kind: 'accept', acceptedFrom: 'a', parentRevision: 2, occurredAt: base.occurredAt, titleKey: 't.accept' })
+      recordGroupTaskRow({ workKey, actorKey: 'b', kind: 'leg', to: 'c', durationMs: 7, occurredAt: base.occurredAt, titleKey: 't.leg' })
+      recordGroupTaskRow({ workKey, actorKey: 'c', kind: 'close', outcome: 'succeeded', reasonKey: 't.done', occurredAt: base.occurredAt, titleKey: 't.close' })
+    } finally {
+      resetWorkRecordRuntimeForTests()
+    }
+    expect(appended.map((row) => [row.revision, row.event])).toEqual([
+      [1, 'start'],
+      [2, 'handoff'],
+      [3, 'start'],
+      [4, 'handoff'],
+      [5, 'finish']
+    ])
+    expect(appended.every((row) => row.workKey === 'group:room-chain')).toBe(true)
+    expect(appended[1]).toMatchObject({ handoff: { to: 'b' } })
+    expect(appended[2]).toMatchObject({ acceptedFrom: 'a', parentRevision: 2 })
+    expect(appended[4]).toMatchObject({ reasonKey: 't.done' })
+  })
 })
 
 afterEach(() => resetWorkRecordRuntimeForTests())
