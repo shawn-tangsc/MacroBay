@@ -36,10 +36,11 @@ export type AgentHallCardProps = Readonly<{
   onOpen: (workKey: string) => void
 }>
 
-function isInternalIdentifier(text: string): boolean {
+/** 内部标识：命名空间前缀（`namespace:value`）、点分标识、规则信号键或 `· #` 拼接。 */
+export function isInternalIdentifier(text: string): boolean {
   const value = text.trim()
   return (
-    /^(broadcast|askbot|run|trigger|briefing):/u.test(value) ||
+    /^[a-z][a-z0-9_-]*:/u.test(value) ||
     /^signal\.[a-z0-9.-]+$/iu.test(value) ||
     /^[a-z0-9_-]+(\.[a-z0-9_-]+){2,}$/iu.test(value) ||
     value.includes('· #')
