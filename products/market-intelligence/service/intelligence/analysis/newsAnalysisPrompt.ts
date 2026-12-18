@@ -9,7 +9,7 @@ import { analysisProseDirective } from './analysisOutputLanguage'
 import { isCalendarFact, isMarketReading } from './analysisNewsReadingPredicate'
 import { logThinNewsPromptSlice, newsPromptMessageSize, selectNewsPromptFacts } from './newsPromptSlice'
 import { newsObservedAtText } from './newsTimeText'
-import { newsQualityCriteria } from './newsQualityCriteria'
+import { newsQualityCriteria } from '@capabilities/intelligence'
 import { newsInterpretationShapeRule } from './newsInterpretationTemplate'
 
 /**

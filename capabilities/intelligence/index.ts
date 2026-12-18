@@ -189,6 +189,8 @@ export { NEWS_SENTIMENT_STORAGE_REASONS, newsSentimentStorageReasonOfMessage } f
 export type { NewsSentimentStorageReason } from './contracts/newsSentimentStorage'
 export { newsWorkLogContentOf, newsWorkLogSummaryOf, newsWorkLogTextOf } from './contracts/newsWorkLogContent'
 export type { NewsWorkLogContent, NewsWorkLogJudgement } from './contracts/newsWorkLogContent'
+export { newsQualityCriteria } from './contracts/newsQualityCriteria'
+export type { NewsQualityLanguage } from './contracts/newsQualityCriteria'
 export {
   resolveNewsSentimentAutoAnalysis,
   type NewsSentimentAutoAnalysisRead,

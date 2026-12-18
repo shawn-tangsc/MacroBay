@@ -6,7 +6,7 @@ import { logThinNewsPromptSlice, newsPromptMessageSize, selectNewsPromptFacts } 
 import { newsObservedAtText } from './newsTimeText'
 import { logNewsFactSummaryFallback, newsFactSummaryContext, usableNewsFactSummary } from './newsFactSummary'
 import { buildAnalysisReferenceMap } from './analysisReferenceHandles'
-import { newsQualityCriteria } from './newsQualityCriteria'
+import { newsQualityCriteria } from '@capabilities/intelligence'
 import { newsInterpretationShapeRule } from './newsInterpretationTemplate'
 import { TOP_LEVEL_SIBLING_RULE } from './analysisModelRepair'
 import { newsPromptSchemaExample } from './newsAnalysisPrompt'
