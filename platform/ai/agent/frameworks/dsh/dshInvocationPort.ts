@@ -88,10 +88,10 @@ export type DshInvocationPort = Readonly<{
      * `startFreshPart` 成功后把它传进来，下一次发送才明确落在新 part 上（而不是靠服务端解析）。
      */
     sessionId?: string
-    /** 业务身份（日报是 `briefing:<date>:<period>:<locale>`）：同一次业务动作重试不会新建会话。 */
+    /** 业务身份串（由业务方按身份拼接，例如 `<业务>:<日期>:<周期>:<语言>`）：同一次业务动作重试不会新建会话。 */
     idempotencyKey: string
     text: string
-    /** 由业务给，端口不设默认（日报 300–600s，短任务 60–120s）。 */
+    /** 由业务给，端口不设默认（长任务 300–600s，短任务 60–120s）。 */
     timeoutMs: number
     /** 轮询间隔；测试用，默认 2s。 */
     pollMs?: number
