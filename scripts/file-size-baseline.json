@@ -15,7 +15,7 @@
   "platform/secrets/channels/encryptedChannelCredentialVault.ts": 851,
   "products/market-intelligence/contracts/dailyBriefing.ts": 647,
   "products/market-intelligence/contracts/intelligenceQueryContracts.ts": 443,
-  "products/market-intelligence/contracts/macro/marketCalendarQueryContracts.ts": 522,
+  "capabilities/event-watch/contracts/marketCalendarQueryContracts.ts": 522,
   "products/market-intelligence/contracts/marketAnalysisContracts.ts": 687,
   "products/market-intelligence/desktop/features/industry/positioning/PositioningPanel.tsx": 489,
   "products/market-intelligence/desktop/pages/intelligence/CryptoIntelligenceDashboard.tsx": 490,
