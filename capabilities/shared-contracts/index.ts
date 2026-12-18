@@ -5,3 +5,4 @@
 export type { EventGroupType } from './eventGroup'
 export * from './moduleSignal'
 export * from './moduleSignalRead'
+export * from './signalAnalysisBadge'
