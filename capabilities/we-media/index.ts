@@ -109,3 +109,7 @@ export * from './entry/submitDeliveryPorts'
 // ── 素材与命名（W4）────────────────────────────────────────────────────────
 export * from './sources/publishKickoffMaterial'
 export { registerPostKickoffCopy, currentPostKickoffCopy, type PostKickoffCopy } from './contracts/copyPort'
+
+// ── 建包声明（W7，纯数据）────────────────────────────────────────────────
+export { weMediaCapabilityManifest } from './capability.manifest'
+export type { WeMediaAgentDeclaration, WeMediaCapabilityManifest, WeMediaEntrypoint } from './capability.manifest'
