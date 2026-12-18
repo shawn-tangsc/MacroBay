@@ -8,8 +8,8 @@ const row = (overrides: Partial<Parameters<typeof projectSignalAnalysisState>[0]
 
 describe('signal analysis state', () => {
   it('reads a skipped row’s own reason, and never invents one', () => {
-    const view = projectSignalAnalysisState({ severity: 'high', row: row({ decision: 'skipped', reasonCode: 'fuse-tripped' }), run: undefined })
-    expect(view).toMatchObject({ analysisState: 'skipped', analysisReason: 'fuse-tripped' })
+    const view = projectSignalAnalysisState({ severity: 'high', row: row({ decision: 'skipped', reasonCode: 'signal-window-not-consecutive' }), run: undefined })
+    expect(view).toMatchObject({ analysisState: 'skipped', analysisReason: 'signal-window-not-consecutive' })
   })
 
   it('is queued until the run answers, published when it succeeded, failed with the run’s code', () => {

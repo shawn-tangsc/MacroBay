@@ -1,6 +1,10 @@
-import type { SignalSeverity } from '../../../contracts/moduleSignal'
-
+import { SIGNAL_ANALYSIS_STOP_REASONS } from '@capabilities/shared-contracts'
 import type { SignalAnalysisStateView } from '@capabilities/shared-contracts'
+
+/** 四个中止码按闭集顺序取名：投射器只用这些常量，拼错或新增域外码都编译不过。 */
+const [RUN_CANCELLED, RUN_SUPERSEDED, RUN_UNRECOGNIZED, RUN_EXPIRED] = SIGNAL_ANALYSIS_STOP_REASONS
+
+import type { SignalSeverity } from '../../../contracts/moduleSignal'
 
 /** 牌子字段的形状在共享契约；本文件保留账本/运行的服务侧投射器与中止原因闭集。 */
 export type { SignalAnalysisStateView } from '@capabilities/shared-contracts'
@@ -27,6 +31,8 @@ export type SignalAnalysisRunState = Readonly<{
 
 export const signalAnalysisStatePolicy = Object.freeze({
   version: 'signalAnalysisState.v1',
+  /** 中止原因闭集：投射器与码表守卫同读一份，新增/拼错一个字都编译不过。 */
+  stopReasons: SIGNAL_ANALYSIS_STOP_REASONS,
   /** The low mark never writes a row, so its reason is a constant rather than a stored code. */
   lowSeverityReason: 'signal-low-marker-only' as const,
   /**
@@ -76,7 +82,7 @@ export function projectSignalAnalysisState(input: Readonly<{
   // 但这不是「还在排队」——它跑过、记录过期了。说成排队，读者会等一件永远不会再来的事。
   if (!run) {
     return row.analysisRunId
-      ? { analysisOffByReader, analysisState: 'stopped', analysisReason: 'run-expired' }
+      ? { analysisOffByReader, analysisState: 'stopped', analysisReason: RUN_EXPIRED }
       : { analysisOffByReader, analysisState: 'queued' }
   }
   if (run.status === 'queued' || run.status === 'running') {
@@ -87,12 +93,12 @@ export function projectSignalAnalysisState(input: Readonly<{
     return { analysisOffByReader, analysisState: 'failed', analysisReason: run.failureCode ?? undefined }
   }
   // 停下来的运行：不是失败，也不是「还没轮到」。
-  if (run.status === 'cancelled') return { analysisOffByReader, analysisState: 'stopped', analysisReason: 'run-cancelled' }
+  if (run.status === 'cancelled') return { analysisOffByReader, analysisState: 'stopped', analysisReason: RUN_CANCELLED }
   if (run.status === 'stale' || run.status === 'superseded') {
-    return { analysisOffByReader, analysisState: 'stopped', analysisReason: 'run-superseded' }
+    return { analysisOffByReader, analysisState: 'stopped', analysisReason: RUN_SUPERSEDED }
   }
   // 判定不了就说不出来：不猜成「没成」（诬告），也不猜成「在等」（让人白等）。缺陷由这个码标记。
-  return { analysisOffByReader, analysisState: 'stopped', analysisReason: 'run-unrecognized' }
+  return { analysisOffByReader, analysisState: 'stopped', analysisReason: RUN_UNRECOGNIZED }
 }
 
 /**

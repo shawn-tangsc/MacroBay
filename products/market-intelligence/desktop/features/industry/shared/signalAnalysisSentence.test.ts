@@ -1,23 +1,25 @@
 import { describe, expect, it } from 'vitest'
 
-import { resolveProductTextKey } from '../../../shared/i18n/productTextTable'
-import type { SignalAnalysisReasonDomain } from '@capabilities/shared-contracts'
-import { signalAnalysisBadgePolicy } from '@capabilities/shared-contracts'
+import { productTextKeys, resolveProductTextKey as resolve } from '../../../shared/i18n/productTextTable'
 
+import { SIGNAL_ANALYSIS_STOP_REASONS, signalAnalysisBadgePolicy } from '@capabilities/shared-contracts'
+
+import { MARKET_ANALYSIS_ERROR_CODES } from '../../../../contracts/marketAnalysisContracts'
 import { SIGNAL_ANALYSIS_UNRECORDED_REASON } from '../../../../contracts/signalAnalysisBadge'
 import type { SignalAnalysisStateView } from '../../../../service/intelligence/analysis/signalAnalysisState'
-import { signalAnalysisSentence, signalAnalysisCopyLookup } from './signalAnalysisSentence'
+import { signalAnalysisCopyLookup, signalAnalysisSentence } from './signalAnalysisSentence'
 
 /**
- * 读者原句**逐字**相等（中英两语），不是「非空 / 包含」，也不是合成查找器。
+ * 读者原句**逐字**相等（中英两语），走生产用的那份查表器与真实 `productText`。
  *
- * 查表走生产用的那份 `signalAnalysisCopyLookup`：路径写错会解析成空串、句子落到「原因没记录」，
- * 这几条立刻红——2026-12-19 的那条真缺陷（`analysisTimeline` 多写了一层 `dashboard`）就是这种形状。
+ * 三个原因域都不拼外层状态词：读者只看到结果句或原因句。路径写错会解析成空串、句子落到
+ * 「原因没记录」，下面每一条都会红。
  */
 const sentenceOf = (locale: 'zh-CN' | 'en-US', view: SignalAnalysisStateView | undefined): string | undefined =>
   view === undefined
     ? undefined
-    : signalAnalysisSentence(view, signalAnalysisCopyLookup((key) => resolveProductTextKey(locale, key)))
+    : signalAnalysisSentence(view, signalAnalysisCopyLookup((key) => resolve(locale, key)))
+
 
 const view = (patch: Partial<SignalAnalysisStateView>): SignalAnalysisStateView => ({
   analysisOffByReader: false,
@@ -26,11 +28,11 @@ const view = (patch: Partial<SignalAnalysisStateView>): SignalAnalysisStateView 
 })
 
 describe('signalAnalysisSentence：读者原句逐字相等（中文）', () => {
-  it('published → 「分析已出，可以在时间轴里看到」', () => {
+  it('published → 结果句', () => {
     expect(sentenceOf('zh-CN', view({ analysisState: 'published' }))).toBe('分析已出，可以在时间轴里看到')
   })
 
-  it('读者关掉 → 「你关闭了自动分析，这条信号不会自动分析」', () => {
+  it('读者关掉 → off-by-reader 句', () => {
     expect(sentenceOf('zh-CN', view({ analysisOffByReader: true, analysisState: 'published' })))
       .toBe('你关闭了自动分析，这条信号不会自动分析')
   })
@@ -41,29 +43,31 @@ describe('signalAnalysisSentence：读者原句逐字相等（中文）', () => 
     expect(sentenceOf('zh-CN', undefined)).toBeUndefined()
   })
 
-  it('skipped 的牌子常量码先查 boardReasons → 「这次没有分析：这类情况只在看板标注，不单独分析」', () => {
+  it('skipped 牌码 → 只出原因句（不再有「这次没有分析：」）', () => {
     expect(sentenceOf('zh-CN', view({ analysisState: 'skipped', analysisReason: 'signal-low-marker-only' })))
-      .toBe('这次没有分析：这类情况只在看板标注，不单独分析')
+      .toBe('这类情况只在看板标注，不单独分析')
+    expect(sentenceOf('zh-CN', view({ analysisState: 'skipped', analysisReason: 'signal-readiness-unavailable' })))
+      .toBe('这次没读到数据，还判不了')
   })
 
-  it('skipped 的账本码查 triggerStatus.reasons → 「这次没有分析：数据变化显著，已开始分析」', () => {
+  it('skipped 账本码 → 只出原因句', () => {
     expect(sentenceOf('zh-CN', view({ analysisState: 'skipped', analysisReason: 'significance-confirmed' })))
-      .toBe('这次没有分析：数据变化显著，已开始分析')
+      .toBe('数据变化显著，已开始分析')
   })
 
-  it('failed 查 failureReasons → 「分析了但没成：模型调用超时，请重试。」', () => {
+  it('已判但不达门槛 → 产品定稿那句（完整句，无外层词）', () => {
+    expect(sentenceOf('zh-CN', view({ analysisState: 'skipped', analysisReason: 'signal-below-baseline' })))
+      .toBe('三日累计没到常态门槛，这次没有自动分析。')
+  })
+
+  it('failed → 只出原因句（不再有「分析了但没成：」）', () => {
     expect(sentenceOf('zh-CN', view({ analysisState: 'failed', analysisReason: 'analysis-timeout' })))
-      .toBe('分析了但没成：模型调用超时，请重试。')
+      .toBe('模型调用超时，请重试。')
   })
 
-  it('stopped 只出原因句 → 「这次运行被取消了」', () => {
+  it('stopped → 只出原因句', () => {
     expect(sentenceOf('zh-CN', view({ analysisState: 'stopped', analysisReason: 'run-cancelled' })))
       .toBe('这次运行被取消了')
-  })
-
-  it('已判但不达门槛自带结论：不拼「这次没有分析：」', () => {
-    expect(sentenceOf('zh-CN', view({ analysisState: 'skipped', analysisReason: 'signal-below-baseline' })))
-      .toBe('已判，三日累计未达常态的 2.5 倍')
   })
 
   it('原因缺失 → 直接「原因没记录」，不拿阶段名冒充码', () => {
@@ -83,14 +87,14 @@ describe('signalAnalysisSentence：读者原句逐字相等（英文）', () => 
       .toBe('You turned auto-analysis off, so this signal will not be analysed automatically')
   })
 
-  it('skipped 牌子常量码', () => {
+  it('skipped 牌码', () => {
     expect(sentenceOf('en-US', view({ analysisState: 'skipped', analysisReason: 'signal-low-marker-only' })))
-      .toBe('Not analysed this time: Marked on the panel only; no separate analysis')
+      .toBe('Marked on the panel only; no separate analysis')
   })
 
   it('failed', () => {
     expect(sentenceOf('en-US', view({ analysisState: 'failed', analysisReason: 'analysis-timeout' })))
-      .toBe('Analysed but did not succeed: Model invocation timed out. Retry.')
+      .toBe('Model invocation timed out. Retry.')
   })
 
   it('stopped', () => {
@@ -98,42 +102,58 @@ describe('signalAnalysisSentence：读者原句逐字相等（英文）', () => 
       .toBe('This run was cancelled')
   })
 
+  it('已判但不达门槛', () => {
+    expect(sentenceOf('en-US', view({ analysisState: 'skipped', analysisReason: 'signal-below-baseline' })))
+      .toBe('The three-day total stayed under the normal threshold; no automatic analysis')
+  })
+
   it('原因缺失', () => {
     expect(sentenceOf('en-US', view({ analysisState: 'failed' }))).toBe('Reason not recorded')
   })
 })
 
-describe('码表守卫：每个原因域在中英两语都有真实码表', () => {
-  /**
-   * 域 → 表映射。新增一个域而没在两张语言表里加行时，这里先红；
-   * `decision-ledger` 是两张表且**有顺序**，所以它是一个数组。
-   */
-  const tablesOfDomain: Record<SignalAnalysisReasonDomain, readonly Readonly<{ path: (code: string) => string; codes: readonly string[] }>[]> = {
-    'decision-ledger': [
-      { path: (code) => `pages.intelligence.portal.dashboard.signalAnalysis.boardReasons.${code}`, codes: ['signal-low-marker-only', 'signal-window-not-consecutive', 'signal-baseline-insufficient', 'signal-below-baseline', 'signal-readiness-unavailable'] },
-      { path: (code) => `pages.intelligence.portal.analysisTimeline.triggerStatus.reasons.${code}`, codes: ['significance-confirmed', 'calendar-unavailable'] }
-    ],
-    'analysis-run': [
-      { path: (code) => `pages.intelligence.portal.analysisTimeline.failureReasons.${code}`, codes: ['analysis-timeout', 'analysis-provider-error'] }
-    ],
-    'analysis-stop': [
-      { path: (code) => `pages.intelligence.portal.dashboard.signalAnalysis.stoppedReasons.${code}`, codes: ['run-cancelled', 'run-superseded', 'run-unrecognized', 'run-expired'] }
-    ]
-  }
+describe('码表守卫：每个原因域的每个码在中英两语都有真实句子', () => {
+  const locales = ['zh-CN', 'en-US'] as const
+  const base = 'pages.intelligence.portal.dashboard.signalAnalysis'
+  const trigger = 'pages.intelligence.portal.analysisTimeline.triggerStatus'
+  const failures = 'pages.intelligence.portal.analysisTimeline.failureReasons'
 
-  for (const locale of ['zh-CN', 'en-US'] as const) {
-    for (const domain of signalAnalysisBadgePolicy.reasonDomains) {
-      it(`${locale} · ${domain} 的每一张表、每一个码都有真字`, () => {
-        const tables = tablesOfDomain[domain]
-        expect(tables.length, `${domain} 必须有表`).toBeGreaterThan(0)
-        for (const table of tables) {
-          for (const code of table.codes) {
-            expect(resolveProductTextKey(locale, table.path(code)), `${domain} · ${code}`).not.toBe('')
-          }
-        }
-      })
+  /** `analysis-stop` 的码源是投射器用的那份闭集。 */
+  it('analysis-stop：闭集四个码，两语都有句子', () => {
+    for (const locale of locales) {
+      for (const code of SIGNAL_ANALYSIS_STOP_REASONS) {
+        expect(resolve(locale, `${base}.stoppedReasons.${code}`), `${locale} · ${code}`).not.toBe('')
+      }
     }
-  }
+  })
+
+  /** `decision-ledger`：牌子常量两条 + 账本可达码（账本表每一个键）都要有句子。 */
+  it('decision-ledger：牌码与账本码两语都有句子，且两表不重码', () => {
+    for (const locale of locales) {
+      const board = ['signal-low-marker-only', 'signal-readiness-unavailable'] as const
+      for (const code of board) expect(resolve(locale, `${base}.boardReasons.${code}`), code).not.toBe('')
+      // 账本表每一个键都必须有句子（表本身就是码源；账本行带什么码，读者就得看到什么原因）。
+      const ledgerKeys = ledgerReasonKeys(locale)
+      expect(ledgerKeys.length).toBeGreaterThan(10)
+      for (const code of ledgerKeys) expect(resolve(locale, `${trigger}.reasons.${code}`), code).not.toBe('')
+      // 一个码一份文案：board 与账本表不许有同名键（否则牌子先查会悄悄换句）。
+      const boardKeys = boardReasonKeys(locale)
+      expect(boardKeys.filter((code) => ledgerKeys.includes(code))).toEqual([])
+    }
+  })
+
+  /** `analysis-run`：失败码表每个键都在错误码注册表里，且两语都有句子。 */
+  it('analysis-run：失败码逐码有句子，且都是注册码', () => {
+    const registered = new Set<string>(Object.values(MARKET_ANALYSIS_ERROR_CODES))
+    for (const locale of locales) {
+      const keys = failureReasonKeys(locale)
+      expect(keys.length).toBeGreaterThan(10)
+      for (const code of keys) {
+        expect(registered.has(code), `${code} 不在错误码注册表里`).toBe(true)
+        expect(resolve(locale, `${failures}.${code}`), `${locale} · ${code}`).not.toBe('')
+      }
+    }
+  })
 
   it('缺原因码的哨兵值不在任何一张码表里（不许被当成真码）', () => {
     const queries = [
@@ -141,9 +161,37 @@ describe('码表守卫：每个原因域在中英两语都有真实码表', () =
       { part: 'failedReason', code: SIGNAL_ANALYSIS_UNRECORDED_REASON },
       { part: 'stoppedReason', code: SIGNAL_ANALYSIS_UNRECORDED_REASON }
     ] as const
-    for (const locale of ['zh-CN', 'en-US'] as const) {
-      const lookup = signalAnalysisCopyLookup((key) => resolveProductTextKey(locale, key))
+    for (const locale of locales) {
+      const lookup = signalAnalysisCopyLookup((key) => resolve(locale, key))
       for (const query of queries) expect(lookup(query), `${locale} · ${query.part}`).toBe('')
     }
   })
+
+  it('徽章的域闭集与文案表对得上（新增域必须带表）', () => {
+    expect(signalAnalysisBadgePolicy.reasonDomains).toEqual(['decision-ledger', 'analysis-run', 'analysis-stop'])
+  })
 })
+
+/** 从真实文案表取出键集：不另写白名单，避免「守卫自己维护第二张表」。 */
+function ledgerReasonKeys(locale: 'zh-CN' | 'en-US'): string[] {
+  return tableKeys(locale, 'pages.intelligence.portal.analysisTimeline.triggerStatus.reasons')
+}
+
+function boardReasonKeys(locale: 'zh-CN' | 'en-US'): string[] {
+  return tableKeys(locale, 'pages.intelligence.portal.dashboard.signalAnalysis.boardReasons')
+}
+
+function failureReasonKeys(locale: 'zh-CN' | 'en-US'): string[] {
+  // 这张表除了码还挂着两行作者句（`failureAuthor` / `failureAuthorUnknown`）：它们不是码。
+  const nonCodes = ['failureAuthor', 'failureAuthorUnknown']
+  const keys = tableKeys(locale, 'pages.intelligence.portal.analysisTimeline.failureReasons')
+  expect(keys.filter((key) => nonCodes.includes(key)).sort()).toEqual([...nonCodes].sort())
+  return keys.filter((key) => key.startsWith('analysis-'))
+}
+
+function tableKeys(locale: 'zh-CN' | 'en-US', prefix: string): string[] {
+  // 键集只能从表里读：`productText` 没有按前缀列键的 API，所以逐个已知码不行；用展平键表。
+  const all = [...productTextKeys(locale)]
+  const head = `${prefix}.`
+  return all.filter((key) => key.startsWith(head) && !key.slice(head.length).includes('.')).map((key) => key.slice(head.length))
+}

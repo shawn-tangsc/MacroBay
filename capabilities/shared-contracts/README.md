@@ -25,11 +25,11 @@
 
 `SignalAnalysisReasonDomain` 的 `decision-ledger` 对应**两张表、按顺序查**：
 
-1. `pages.intelligence.portal.dashboard.signalAnalysis.boardReasons`（牌子常量：`signal-low-marker-only` 这类
-   根本不进账本的码）；
+1. `pages.intelligence.portal.dashboard.signalAnalysis.boardReasons`（**只有两个**牌子常量：
+   `signal-low-marker-only`、`signal-readiness-unavailable`——它们根本不写账本，账本表里也没有）；
 2. `pages.intelligence.portal.analysisTimeline.triggerStatus.reasons`（账本判定原因）。
 
-顺序是行为的一部分（先①后②），**不算第四域**。其余两域各一张表：`analysis-run` →
+顺序是行为的一部分（先①后②），**不算第四域**；两表不许出现同名键（一个码一份文案，否则牌子先查会悄悄换句）。其余两域各一张表：`analysis-run` →
 `pages.intelligence.portal.analysisTimeline.failureReasons`，`analysis-stop` →
 `pages.intelligence.portal.dashboard.signalAnalysis.stoppedReasons`（四个码）。新增域必须同时写清表名，
 没有表就不加值。

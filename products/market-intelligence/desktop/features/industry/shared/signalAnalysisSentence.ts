@@ -9,22 +9,26 @@ import type { SignalAnalysisStateView } from '../../../../service/intelligence/a
 /**
  * 「这条信号的分析到哪一步」那一句。
  *
- * 句子只从徽章的 `(state, reason, reasonDomain)` 拼，**三域四张表分开查**（顺序是行为的一部分）：
+ * 读者只看到两样东西：**结果句**（published）或**原因句**（三个原因域）。三个域都不拼外层状态词——
+ * `skipped` / `stopped` / `failed` 的原因句本身就是完整句（自带主谓、句号与动作），前面再挂
+ * 「这次没有分析：」「分析了但没成：」就是同一件事说两遍，而且中文会出现两个冒号。
+ *
+ * 三域四张表分开查（顺序是行为的一部分）：
  *
  * | 域 | 域内顺序 | 表 |
  * |---|---|---|
- * | `decision-ledger`（skipped） | ①先把码当牌子常量查 ②再查账本判定原因 | `dashboard.signalAnalysis.boardReasons` → `portal.analysisTimeline.triggerStatus.reasons` |
+ * | `decision-ledger`（skipped） | ①牌子常量 ②账本判定原因 | `dashboard.signalAnalysis.boardReasons` → `portal.analysisTimeline.triggerStatus.reasons` |
  * | `analysis-run`（failed） | 只查一张 | `portal.analysisTimeline.failureReasons` |
- * | `analysis-stop`（stopped） | 只查一张，且不拼外层状态词 | `dashboard.signalAnalysis.stoppedReasons` |
+ * | `analysis-stop`（stopped） | 只查一张 | `dashboard.signalAnalysis.stoppedReasons` |
  *
- * 合成一张表，失败那次会拿 `analysis-*` 去账本表里查，查不到就渲染出「分析了但没成：」后面空着——
- * 有状态、没解释，比不给状态更糟。码一律不上屏：查不到就落「原因没记录」，那是兜底，不该是常态。
+ * 合成一张表，失败那次会拿 `analysis-*` 去账本表里查，查不到就渲染出空句子——有状态、没解释，
+ * 比不给状态更糟。码一律不上屏：查不到就落「原因没记录」，那是兜底，不该是常态。
  */
 export type SignalAnalysisCopyPart =
-  | { part: 'state' | 'stoppedReason'; code: string }
-  | { part: 'skippedReason' | 'failedReason'; code: string }
+  | { part: 'state'; code: 'published' }
+  | { part: 'stoppedReason' | 'skippedReason' | 'failedReason'; code: string }
   | { part: 'offByReader' }
-  | { part: 'reasonUnknown' | 'separator' }
+  | { part: 'reasonUnknown' }
 
 /** 由渲染层提供：键 → 句子，未知键返回空串。缺的句子在这里统一落到兜底。 */
 export type SignalAnalysisCopyLookup = (query: SignalAnalysisCopyPart) => string
@@ -48,7 +52,6 @@ export function signalAnalysisCopyLookup(resolveText: (key: string) => string): 
       return resolveText(`${base}.boardReasons.${query.code}`) || resolveText(`${triggerStatus}.reasons.${query.code}`)
     }
     if (query.part === 'failedReason') return resolveText(`${failureReasons}.${query.code}`)
-    if (query.part === 'separator') return resolveText(`${base}.separator`)
     return resolveText(`${base}.reasonUnknown`)
   }
 }
@@ -58,7 +61,7 @@ export function signalAnalysisSentence(view: SignalAnalysisStateView, lookup: Si
   return signalAnalysisBadgeSentence(toSignalAnalysisBadge(view), lookup)
 }
 
-/** 徽章 → 句子：唯一实现，状态词、分隔符与原因表的选择都在这里。 */
+/** 徽章 → 句子：唯一实现，状态句、原因表的选择与兜底都在这里。 */
 export function signalAnalysisBadgeSentence(badge: SignalAnalysisBadge, lookup: SignalAnalysisCopyLookup): string | undefined {
   const unknown = lookup({ part: 'reasonUnknown' })
   switch (badge.state) {
@@ -74,19 +77,12 @@ export function signalAnalysisBadgeSentence(badge: SignalAnalysisBadge, lookup: 
       // 原因缺失不拿阶段名冒充码：直接落兜底，免得哪天码表里出现同名键后句子静默改字。
       if (badge.reason === SIGNAL_ANALYSIS_UNRECORDED_REASON) return unknown
       if (badge.reasonDomain === 'decision-ledger') {
-        const detail = lookup({ part: 'skippedReason', code: badge.reason }) || unknown
-        // 已判但不达门槛的那一类自带结论（`signal-below-baseline`）：它就是完整句，
-        // 不再拼「这次没有分析：」，否则真机上会出现两个冒号和前后矛盾。
-        if (badge.reason === 'signal-below-baseline') return detail
-        const state = lookup({ part: 'state', code: 'skipped' }) || unknown
-        return `${state}${lookup({ part: 'separator' })}${detail}`
+        return lookup({ part: 'skippedReason', code: badge.reason }) || unknown
       }
       if (badge.reasonDomain === 'analysis-run') {
-        const state = lookup({ part: 'state', code: 'failed' }) || unknown
-        return `${state}${lookup({ part: 'separator' })}${lookup({ part: 'failedReason', code: badge.reason }) || unknown}`
+        return lookup({ part: 'failedReason', code: badge.reason }) || unknown
       }
       if (badge.reasonDomain === 'analysis-stop') {
-        // 中止那几句本身就是完整句子，不再拼原因。
         return lookup({ part: 'stoppedReason', code: badge.reason }) || unknown
       }
       // 第四域加进来时：这里必须编译报错，否则没人会记得把它接到句子层。

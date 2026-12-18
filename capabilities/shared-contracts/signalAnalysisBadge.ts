@@ -38,6 +38,14 @@ export type SignalAnalysisBadge =
   | Readonly<{ state: 'read-failed'; reason: string; reasonDomain: SignalAnalysisReasonDomain }>
   | Readonly<{ state: 'unknown'; reason: 'off-by-reader' }>
 
+/** 运行中止原因闭集：`signalAnalysisState` 的投射器从这里取，码表与守卫同读这一份。 */
+export const SIGNAL_ANALYSIS_STOP_REASONS = Object.freeze([
+  'run-cancelled',
+  'run-superseded',
+  'run-unrecognized',
+  'run-expired'
+] as const)
+
 export const signalAnalysisBadgePolicy = Object.freeze({
   version: 'signalAnalysisBadge.v2',
   states: Object.freeze(['analysed', 'not-analysed', 'read-failed', 'unknown'] as const),
