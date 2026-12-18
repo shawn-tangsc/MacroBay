@@ -67,6 +67,8 @@
   `CalendarBackfill*` 等 26 个整页/抽屉正文；事件抽屉正文由产品经 `children` slot 传入。
 - **通知事件登记**：`market-intelligence.calendar.*` 的通知事件 id 与文案仍登记在产品
   `product.manifest.ts` / 通知文案表；`application/eventWatchIdentity.ts` 只是唯一常量来源。
+- **界面设计非阻塞备注（2026-12-18）**：`MiniReleaseCalendar` 的 `push` 必须由产品挂载处注入
+  （`calendarMinicalWithPush.tsx` / `useCalendarPushUpcoming`）；不传不会报错，但会**静默没有播报按钮**。
 
 ## 守卫与验证
 

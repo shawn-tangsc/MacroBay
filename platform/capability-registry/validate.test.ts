@@ -1,0 +1,151 @@
+import { resolve } from 'node:path'
+
+import { describe, expect, it } from 'vitest'
+
+import type { CapabilityManifest } from './types'
+import { discoverCapabilityManifests, type DiscoveredCapability } from './scan'
+import {
+  CapabilityRegistryValidationError, findCapabilityDependencyCycles, validateCapabilityManifests
+} from './validate'
+
+const ROOT = process.cwd()
+
+function entry(capabilityId: string, manifest: Partial<CapabilityManifest> = {}): DiscoveredCapability {
+  return {
+    capabilityId,
+    directory: resolve(ROOT, 'capabilities', capabilityId),
+    manifestPath: resolve(ROOT, 'capabilities', capabilityId, 'capability.manifest.ts'),
+    manifest: {
+      id: capabilityId,
+      version: 1,
+      name: { 'zh-CN': '测试包', 'en-US': 'Test package' },
+      agents: [{ id: `${capabilityId}-lead`, role: 'lead' }],
+      ...manifest
+    }
+  }
+}
+
+const validate = (entries: readonly DiscoveredCapability[]): void =>
+  validateCapabilityManifests(entries, { workspaceRoot: ROOT })
+
+describe('capability manifest 校验规则', () => {
+  it('accepts a valid minimal package', () => {
+    expect(() => validate([entry('alpha')])).not.toThrow()
+  })
+
+  it('accepts the two real manifests in the workspace', async () => {
+    const discovered = await discoverCapabilityManifests(ROOT)
+    expect(discovered.map((item) => item.capabilityId)).toEqual(['event-watch', 'we-media'])
+    expect(() => validate(discovered)).not.toThrow()
+  })
+
+  it('requires id == directory, integer version, and both localized names', () => {
+    expect(() => validate([entry('alpha', { id: 'beta' })])).toThrow(/与目录名不一致/u)
+    expect(() => validate([entry('alpha', { version: 0 })])).toThrow(/version/u)
+    expect(() => validate([entry('alpha', { name: { 'zh-CN': '只有中文' } as never })])).toThrow(/en-US/u)
+  })
+
+  it('requires exactly one lead and deputies owned by that lead', () => {
+    expect(() => validate([entry('alpha', { agents: [] })])).toThrow(/恰好有一个 lead/u)
+    expect(() => validate([entry('alpha', {
+      agents: [{ id: 'a-lead', role: 'lead' }, { id: 'a-lead2', role: 'lead' }]
+    })])).toThrow(/恰好有一个 lead/u)
+    expect(() => validate([entry('alpha', {
+      agents: [
+        { id: 'a-lead', role: 'lead' },
+        { id: 'a-dep', role: 'deputy', owner: 'other-lead' }
+      ]
+    })])).toThrow(/owner/u)
+    expect(() => validate([entry('alpha', {
+      agents: [
+        { id: 'a-lead', role: 'lead' },
+        { id: 'a-dep', role: 'deputy', owner: 'a-lead' }
+      ]
+    })])).not.toThrow()
+  })
+
+  it('rejects duplicate agent ids across packages', () => {
+    expect(() => validate([
+      entry('alpha', { agents: [{ id: 'same-agent', role: 'lead' }] }),
+      entry('beta', { agents: [{ id: 'same-agent', role: 'lead' }] })
+    ])).toThrow(/同时出现在/u)
+  })
+
+  it('allows tools across packages when the entrypoint is public, rejects internal/missing', () => {
+    const withTools = (target: string): DiscoveredCapability[] => [
+      entry('alpha', { agents: [{ id: 'a-lead', role: 'lead', tools: [target] }] }),
+      entry('beta', {
+        entrypoints: [{ id: 'b-public', access: 'public' }],
+        internalTools: [{ id: 'b-internal', access: 'internal' }]
+      })
+    ]
+    expect(() => validate(withTools('b-public'))).not.toThrow()
+    expect(() => validate(withTools('b-internal'))).toThrow(/别包的 internal/u)
+    expect(() => validate(withTools('missing-tool'))).toThrow(/不存在的入口/u)
+  })
+
+  it('rejects duplicate entrypoint ids and internal entrypoints marked public', () => {
+    expect(() => validate([
+      entry('alpha', { entrypoints: [{ id: 'dup', access: 'public' }, { id: 'dup', access: 'public' }] })
+    ])).toThrow(/重复/u)
+    expect(() => validate([
+      entry('alpha', { internalTools: [{ id: 'bad', access: 'public' }] })
+    ])).toThrow(/必须是 internal/u)
+  })
+
+  it('validates dependency targets and G7 cycles with the full path', () => {
+    expect(() => validate([entry('alpha', { dependsOn: ['macro-research'] })])).not.toThrow()
+    expect(() => validate([entry('alpha', { dependsOn: ['data-sources'] })])).toThrow(/被排除目录/u)
+    expect(() => validate([entry('alpha', { dependsOn: ['no-such-capability'] })])).toThrow(/不存在的依赖/u)
+    expect(() => validate([entry('alpha', { dependsOn: ['alpha'] })])).toThrow(/不能依赖自己/u)
+    expect(() => validate([
+      entry('alpha', { dependsOn: ['beta'] }),
+      entry('beta', { dependsOn: ['gamma'] }),
+      entry('gamma', { dependsOn: ['alpha'] })
+    ])).toThrow(/capability dependency cycle: alpha -> beta -> gamma -> alpha/u)
+  })
+
+  it('exposes the cycle finder as a pure graph function', () => {
+    const cycles = findCapabilityDependencyCycles(new Map([
+      ['a', ['b']], ['b', ['c']], ['c', ['a']]
+    ]))
+    expect(cycles).toEqual([['a', 'b', 'c', 'a']])
+    expect(findCapabilityDependencyCycles(new Map([['a', ['b']], ['b', []]]))).toEqual([])
+  })
+
+  it('checks component module files relative to the package', () => {
+    const existing = entry('event-watch')
+    existing.directory = resolve(ROOT, 'capabilities/event-watch')
+    expect(() => validate([{
+      ...existing,
+      manifest: { ...existing.manifest, cards: [{ id: 'card', component: './ui/calendar/MarketCalendarCard' }] }
+    }])).not.toThrow()
+    expect(() => validate([{
+      ...existing,
+      manifest: { ...existing.manifest, cards: [{ id: 'card', component: './ui/calendar/DoesNotExist' }] }
+    }])).toThrow(/指向的文件不存在/u)
+    expect(() => validate([{
+      ...existing,
+      manifest: { ...existing.manifest, cards: [{ id: 'card', component: '../outside' }] }
+    }])).toThrow(/包内相对路径/u)
+  })
+
+  it('checks source owner uniqueness, job ids and avatar paths', () => {
+    const source = { id: 's1', source: 'narwhal', endpoint: '/v1/x' }
+    expect(() => validate([
+      entry('alpha', { sources: [source] }),
+      entry('beta', { sources: [source] })
+    ])).toThrow(/只有一个 owner/u)
+    expect(() => validate([
+      entry('alpha', { jobs: [{ id: 'job-1' }] }),
+      entry('beta', { jobs: [{ id: 'job-1' }] })
+    ])).toThrow(/job id/u)
+    expect(() => validate([entry('alpha', {
+      agents: [{ id: 'a-lead', role: 'lead', avatar: 'assets/avatars/missing.png' }]
+    })])).toThrow(/avatar/u)
+  })
+
+  it('throws a named validation error', () => {
+    expect(() => validate([entry('alpha', { id: 'wrong' })])).toThrow(CapabilityRegistryValidationError)
+  })
+})
