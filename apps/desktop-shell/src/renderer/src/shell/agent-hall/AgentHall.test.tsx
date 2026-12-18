@@ -164,7 +164,7 @@ describe('壳层殿选中角色空态', () => {
       entry.actorKey === 'lead-b' ? { ...entry, enabled: true } : entry)
     let retries = 0
     const unreadableProps = {
-      ...hallProps(items, null, { unreadable: true }),
+      ...hallProps(items, null, { unreadable: true, status: 'error' }),
       declarations: enabledDeclarations,
       actors: hallLeadActors(roster, enabledDeclarations, 'zh-CN').map((actor) => ({
         ...actor, running: 0, todayCount: 0, lastOccurredAt: null
@@ -178,6 +178,9 @@ describe('壳层殿选中角色空态', () => {
     const error = el.querySelector('.state-view[data-state="error"]')
     expect(error).not.toBeNull()
     expect(el.querySelector('.state-view[data-state="empty"]')).toBeNull()
+    expect(el.querySelectorAll('.agent-hall__retry')).toHaveLength(0)
+    expect(el.querySelector('.agent-hall__banner')).toBeNull()
+    expect(el.querySelectorAll('.state-view__action')).toHaveLength(1)
     expect(error?.textContent).toContain('数据没有读出来')
     await act(async () => {
       ;(error?.querySelector('.state-view__action') as HTMLButtonElement).click()

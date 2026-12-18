@@ -103,6 +103,10 @@ export function AgentHall(props: AgentHallProps): ReactElement {
       .slice()
       .sort(compareByOccurrence)
   )
+  const selectedActorErrorCard = feed.items.length > 0
+    && ownedItems.length === 0
+    && actors.find((actor) => actor.actorKey === selectedActor)?.enabled !== false
+    && feed.unreadable
 
   const set = (text: string, params?: Record<string, string | number>): string => fillHallParams(text, params)
 
@@ -217,7 +221,7 @@ export function AgentHall(props: AgentHallProps): ReactElement {
         </div>
       ) : null}
 
-      {feed.pendingNewRecords > 0 || feed.unreadable ? (
+      {(feed.pendingNewRecords > 0 || feed.unreadable) && !selectedActorErrorCard ? (
         <div className="agent-hall__banner" role="status">
           {feed.unreadable ? (
             <span>{copy.unreadable}</span>
@@ -292,7 +296,7 @@ export function AgentHall(props: AgentHallProps): ReactElement {
         })()
       )}
 
-      {feed.status === 'error' ? (
+      {feed.status === 'error' && !selectedActorErrorCard ? (
         <button type="button" className="agent-hall__retry" onClick={props.onRetry}>
           {copy.retry}
         </button>
