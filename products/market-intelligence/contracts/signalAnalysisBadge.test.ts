@@ -4,7 +4,7 @@ import type { SignalAnalysisBadge } from '@capabilities/shared-contracts'
 import { isSignalAnalysisBadge } from '@capabilities/shared-contracts'
 
 import type { SignalAnalysisStateView } from '../service/intelligence/analysis/signalAnalysisState'
-import { toSignalAnalysisBadge } from './signalAnalysisBadge'
+import { SIGNAL_ANALYSIS_UNRECORDED_REASON, toSignalAnalysisBadge } from './signalAnalysisBadge'
 
 /**
  * 四态逐值：每一个旧分支钉一条，映射改动就会红。
@@ -44,11 +44,12 @@ describe('toSignalAnalysisBadge：判别式联合与旧模型分支逐值相等'
       .toEqual({ state: 'read-failed', reason: 'run-expired', reasonDomain: 'analysis-stop' })
   })
 
-  it('没有原因码也不编：退回阶段名当码，句子层落到「原因没记录」', () => {
+  it('没有原因码也不编：给哨兵值，不拿阶段名冒充码', () => {
     expect(toSignalAnalysisBadge(view({ analysisState: 'failed' })))
-      .toEqual({ state: 'read-failed', reason: 'failed', reasonDomain: 'analysis-run' })
+      .toEqual({ state: 'read-failed', reason: SIGNAL_ANALYSIS_UNRECORDED_REASON, reasonDomain: 'analysis-run' })
     expect(toSignalAnalysisBadge(view({ analysisState: 'stopped' })))
-      .toEqual({ state: 'read-failed', reason: 'stopped', reasonDomain: 'analysis-stop' })
+      .toEqual({ state: 'read-failed', reason: SIGNAL_ANALYSIS_UNRECORDED_REASON, reasonDomain: 'analysis-stop' })
+    expect(SIGNAL_ANALYSIS_UNRECORDED_REASON).toBe('unrecorded')
   })
 })
 

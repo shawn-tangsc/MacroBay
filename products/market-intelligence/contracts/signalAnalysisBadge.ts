@@ -11,13 +11,17 @@ import type { SignalAnalysisStateView } from '../service/intelligence/analysis/s
  * - 读者自己关掉 → `unknown` + `off-by-reader`；
  * - 还没轮到 / 已排队 → `not-analysed`；
  * - `published` → `analysed`；
- * - `skipped` → `read-failed` + `decision-ledger`（账本决策原因表）；
- * - `failed` → `read-failed` + `analysis-run`（运行失败码表）；
- * - `stopped` → `read-failed` + `analysis-stop`（运行中止原因表：`run-cancelled` / `run-superseded` /
- *   `run-unrecognized` / `run-expired`）。
+ * - `skipped` → `read-failed` + `decision-ledger`（先查牌子常量表 `signalAnalysis.boardReasons`，
+ *   再查账本判定原因表 `analysisTimeline.triggerStatus.reasons`）；
+ * - `failed` → `read-failed` + `analysis-run`（运行失败码表 `analysisTimeline.failureReasons`）；
+ * - `stopped` → `read-failed` + `analysis-stop`（运行中止原因表 `signalAnalysis.stoppedReasons`：
+ *   `run-cancelled` / `run-superseded` / `run-unrecognized` / `run-expired`）。
  *
- * 没有原因码时退回阶段名当码：句子层查不到就落「原因没记录」，与搬前一致，不编原因。
+ * 没有原因码时**不拿阶段名冒充码**：给 `SIGNAL_ANALYSIS_UNRECORDED_REASON`，句子层直接落
+ * 「原因没记录」。拿 `'failed'` 当码只是碰巧表里没有同名键，哪天加了同名键句子会静默改字。
  */
+export const SIGNAL_ANALYSIS_UNRECORDED_REASON = 'unrecorded'
+
 export function toSignalAnalysisBadge(view: SignalAnalysisStateView | undefined): SignalAnalysisBadge {
   if (view === undefined) return { state: 'not-analysed' }
   if (view.analysisOffByReader) return { state: 'unknown', reason: 'off-by-reader' }
@@ -28,10 +32,10 @@ export function toSignalAnalysisBadge(view: SignalAnalysisStateView | undefined)
     case 'published':
       return { state: 'analysed' }
     case 'skipped':
-      return { state: 'read-failed', reason: view.analysisReason ?? 'skipped', reasonDomain: 'decision-ledger' }
+      return { state: 'read-failed', reason: view.analysisReason ?? SIGNAL_ANALYSIS_UNRECORDED_REASON, reasonDomain: 'decision-ledger' }
     case 'failed':
-      return { state: 'read-failed', reason: view.analysisReason ?? 'failed', reasonDomain: 'analysis-run' }
+      return { state: 'read-failed', reason: view.analysisReason ?? SIGNAL_ANALYSIS_UNRECORDED_REASON, reasonDomain: 'analysis-run' }
     case 'stopped':
-      return { state: 'read-failed', reason: view.analysisReason ?? 'stopped', reasonDomain: 'analysis-stop' }
+      return { state: 'read-failed', reason: view.analysisReason ?? SIGNAL_ANALYSIS_UNRECORDED_REASON, reasonDomain: 'analysis-stop' }
   }
 }

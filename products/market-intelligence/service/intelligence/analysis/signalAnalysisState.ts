@@ -22,7 +22,8 @@ export type SignalAnalysisStateView = Readonly<{
    * `skipped` / `failed` / `stopped` 必填。
    *
    * 停下来的运行不是失败：读者关窗、被更新的一次取代，都不是「它坏了」。第六态只加一个，
-   * 原因分三句：`run-cancelled` / `run-superseded` / `run-unrecognized`。
+   * 原因分四句：`run-cancelled` / `run-superseded` / `run-unrecognized` / `run-expired`
+   *（最后一句是「跑过但超过保存期」，别再按三句写）。
    */
   analysisReason?: string
 }>

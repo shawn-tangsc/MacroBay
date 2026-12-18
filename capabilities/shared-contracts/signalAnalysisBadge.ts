@@ -19,12 +19,17 @@
 
 /** 原因码属于哪张真实存在的表：每个值都必须对应一张表，没有表就不加值。 */
 export type SignalAnalysisReasonDomain =
-  /** 账本决策原因：`signal-*` / `fuse-tripped`（`pages.intelligence.portal.dashboard.signalReasons`）。 */
+  /**
+   * 决策原因，**两张表、有顺序**：
+   * ① `pages.intelligence.portal.dashboard.signalAnalysis.boardReasons`（牌子常量：不进账本的那些）
+   * ② `pages.intelligence.portal.analysisTimeline.triggerStatus.reasons`（账本判定原因）。
+   * 先①后②是行为的一部分（`signal-below-baseline` 只在①里），不算第四域。
+   */
   | 'decision-ledger'
-  /** 运行失败码：`analysis-*`（`pages.intelligence.portal.dashboard.signalAnalysis.failedReasons`）。 */
+  /** 运行失败码：`pages.intelligence.portal.analysisTimeline.failureReasons`。 */
   | 'analysis-run'
-  /** 运行中止原因：`run-cancelled` / `run-superseded` / `run-unrecognized` / `run-expired`
-   *  （`pages.intelligence.portal.dashboard.signalAnalysis.stoppedReasons`）。 */
+  /** 运行中止原因：`pages.intelligence.portal.dashboard.signalAnalysis.stoppedReasons`
+   *  （`run-cancelled` / `run-superseded` / `run-unrecognized` / `run-expired`）。 */
   | 'analysis-stop'
 
 export type SignalAnalysisBadge =

@@ -20,3 +20,16 @@
 
 删掉 `products/` 与 `apps/` 之后本目录仍能编译；`Store` 字样 0 命中；新增的原因域值必须写明它对应的
 表名，没有表就不加值。
+
+## 已知的「一个域两张表」
+
+`SignalAnalysisReasonDomain` 的 `decision-ledger` 对应**两张表、按顺序查**：
+
+1. `pages.intelligence.portal.dashboard.signalAnalysis.boardReasons`（牌子常量：`signal-low-marker-only` 这类
+   根本不进账本的码）；
+2. `pages.intelligence.portal.analysisTimeline.triggerStatus.reasons`（账本判定原因）。
+
+顺序是行为的一部分（先①后②），**不算第四域**。其余两域各一张表：`analysis-run` →
+`pages.intelligence.portal.analysisTimeline.failureReasons`，`analysis-stop` →
+`pages.intelligence.portal.dashboard.signalAnalysis.stoppedReasons`（四个码）。新增域必须同时写清表名，
+没有表就不加值。
