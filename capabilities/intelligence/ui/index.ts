@@ -17,4 +17,37 @@ export {
   type NewsSentimentStorageReason
 } from '../contracts/newsSentimentStorage'
 export { SQUARE_HOT_TOPICS_DAILY_SUMMARY_SLOTS } from '../square-hot-topics/squareHotTopicsPatrol'
-export type { NewsSentimentFilters } from './newsSentiment/types'
+export type { NewsSentimentFilters } from './news-sentiment/types'
+export {
+  NEWS_INTERPRETATION_POLL_MS,
+  NEWS_INTERPRETATION_WAIT_MS,
+  NEWS_SENTIMENT_BACKOFF_REASON_CODE,
+  NEWS_SENTIMENT_VISIBLE_STEP,
+  NewsSentimentCard,
+  NewsSentimentDrawer,
+  NewsSentimentFeature,
+  NewsSentimentUiProvider,
+  createIconTextResolver,
+  hasIconText,
+  newsSentimentAutoAnalysisSentence,
+  useNewsSentiment,
+  useNewsSentimentUi
+} from './news-sentiment'
+export type { NewsSentimentTextResolver, NewsSentimentUiRuntime } from './news-sentiment'
+export type {
+  NewsInterpretationCopy,
+  NewsInterpretationCopyEntry,
+  NewsInterpretationCopyInput,
+  NewsInterpretationEvidenceScope,
+  NewsInterpretationLastRun,
+  NewsInterpretationPort,
+  NewsInterpretationReadResult,
+  NewsInterpretationReadView,
+  NewsInterpretationRequestView,
+  NewsInterpretationSectionProps,
+  NewsSentimentClientPort,
+  NewsSentimentItemDetail,
+  NewsSentimentItemView,
+  NewsSentimentUnavailableView,
+  NewsSentimentView
+} from '../contracts/newsSentimentUiContracts'

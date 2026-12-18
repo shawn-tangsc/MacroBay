@@ -4,8 +4,8 @@ import { fillLabelParams } from '@platform/ui/components/textKeyParams'
 
 import { LoadingState } from '@platform/ui/components/loading'
 import { StateView } from '@platform/ui/components/state'
-import { useProductTextKey } from '../../../shared/i18n/productTextKey'
-import { SQUARE_HOT_TOPICS_DAILY_SUMMARY_SLOTS } from '@capabilities/intelligence/ui'
+import { SQUARE_HOT_TOPICS_DAILY_SUMMARY_SLOTS } from '../../square-hot-topics/squareHotTopicsPatrol'
+import { useNewsSentimentUi, type NewsSentimentTextResolver } from './runtime'
 
 /**
  * 热点巡榜 / 每日综述面板（界面设计 2026-12-10 原型定稿，2026-12-11 五条必改复核后）。
@@ -20,38 +20,6 @@ import { SQUARE_HOT_TOPICS_DAILY_SUMMARY_SLOTS } from '@capabilities/intelligenc
  *   空态句子不再声称「今天还没跑过」——巡榜读的是最近若干轮，不按今天过滤。
  * - 每日综述不是平铺列表：今天三格（08/12/18，缺格说「这个时段还没有综述」）＋更早的历史。
  */
-export type HotTopicsText = Readonly<{
-  tabSentiment: string
-  tabPatrol: string
-  tabDaily: string
-  loading: string
-  noChange: string
-  changeTitle: string
-  newTopics: string
-  dropped: string
-  surges: string
-  roundSummary: string
-  changeLine: string
-  interpretationTitle: string
-  noInterpretation: string
-  postWorthyTitle: string
-  postWorthyEmpty: string
-  postWorthyReason: string
-  failurePrefix: string
-  degradedPrefix: string
-  failureTimeout: string
-  failureBudget: string
-  failureUnavailable: string
-  failureModelOff: string
-  failureEmpty: string
-  failureOther: string
-  dailyTodayTitle: string
-  dailySlotMissing: string
-  dailyHistoryTitle: string
-  agentCalled: string
-  agentNotCalled: string
-}>
-
 export type HotTopicsPatrolRound = Readonly<{
   at: string
   change: Readonly<{ newTopics: readonly string[]; dropped: readonly string[]; surges: readonly string[] }>
@@ -71,7 +39,6 @@ export type HotTopicsPatrolRound = Readonly<{
 export type HotTopicsDailySummary = Readonly<{ slotKey: string; summary: string; createdAt: string }>
 
 export type HotTopicsPatrolPanelProps = Readonly<{
-  text: HotTopicsText
   /** 「舆情」视图的内容由抽屉提供，切换时保持同一份。 */
   sentiment: React.ReactNode
   rounds: readonly HotTopicsPatrolRound[]
@@ -96,64 +63,66 @@ export type HotTopicsPatrolPanelProps = Readonly<{
   onChange: (tab: 'sentiment' | 'patrol' | 'daily') => void
 }>
 
+const BASE = 'pages.intelligence.portal.newsSentiment.hotTopics'
+
 /** 失败码翻成人话；码不上屏。认不出就「其他原因」。 */
-export function hotTopicsFailureText(code: string | undefined, text: HotTopicsText): string | undefined {
+export function hotTopicsFailureText(code: string | undefined, text: NewsSentimentTextResolver): string | undefined {
   if (code === undefined) return undefined
-  if (code === 'model-timeout') return text.failureTimeout
-  if (code === 'budget' || code === 'model-budget-exhausted' || code === 'budget-exhausted') return text.failureBudget
-  if (code === 'model-unavailable') return text.failureUnavailable
+  if (code === 'model-timeout') return text(`${BASE}.failureTimeout`)
+  if (code === 'budget' || code === 'model-budget-exhausted' || code === 'budget-exhausted') return text(`${BASE}.failureBudget`)
+  if (code === 'model-unavailable') return text(`${BASE}.failureUnavailable`)
   // 本地模型被关掉是「没启用」，不是「服务挂了」：读者看到的原因必须说对。
-  if (code === 'model-off') return text.failureModelOff
-  if (code === 'invalid-output' || code === 'hot-topic-no-output' || code === 'empty-output') return text.failureEmpty
-  return text.failureOther
+  if (code === 'model-off') return text(`${BASE}.failureModelOff`)
+  if (code === 'invalid-output' || code === 'hot-topic-no-output' || code === 'empty-output') return text(`${BASE}.failureEmpty`)
+  return text(`${BASE}.failureOther`)
 }
 
 /** 变化计数的一行：标签与标点全在模板里，这里只把三个数字填进去。 */
-function changeLine(round: HotTopicsPatrolRound, text: HotTopicsText): string {
-  return fillLabelParams(text.changeLine, {
-    newTopics: text.newTopics,
+function changeLine(round: HotTopicsPatrolRound, text: NewsSentimentTextResolver): string {
+  return fillLabelParams(text(`${BASE}.changeLine`), {
+    newTopics: text(`${BASE}.newTopics`),
     newCount: String(round.change.newTopics.length),
-    dropped: text.dropped,
+    dropped: text(`${BASE}.dropped`),
     droppedCount: String(round.change.dropped.length),
-    surges: text.surges,
+    surges: text(`${BASE}.surges`),
     surgeCount: String(round.change.surges.length)
   })
 }
 
-function roundSummary(round: HotTopicsPatrolRound, text: HotTopicsText): string {
-  return fillLabelParams(text.roundSummary, {
-    newTopics: text.newTopics,
+function roundSummary(round: HotTopicsPatrolRound, text: NewsSentimentTextResolver): string {
+  return fillLabelParams(text(`${BASE}.roundSummary`), {
+    newTopics: text(`${BASE}.newTopics`),
     newCount: String(round.change.newTopics.length),
-    dropped: text.dropped,
+    dropped: text(`${BASE}.dropped`),
     droppedCount: String(round.change.dropped.length),
-    surges: text.surges,
+    surges: text(`${BASE}.surges`),
     surgeCount: String(round.change.surges.length)
   })
 }
 
-function RoundDetail(props: { round: HotTopicsPatrolRound; text: HotTopicsText }) {
+function RoundDetail(props: { round: HotTopicsPatrolRound; text: NewsSentimentTextResolver }) {
   const { round, text } = props
   const failure = hotTopicsFailureText(round.failureCode, text)
   // 失败码优先于「没变化」：本地模型不可用那一轮根本没判，说成「榜单没变化」是假话。
   const failureLine = failure === undefined
     ? undefined
-    : `${round.agentCalled ? text.failurePrefix : text.degradedPrefix}${failure}`
+    : `${round.agentCalled ? text(`${BASE}.failurePrefix`) : text(`${BASE}.degradedPrefix`)}${failure}`
   return (
     <div className="mi-hot-topics__detail">
       <section className="mi-hot-topics__section">
-        <h4>{text.changeTitle}</h4>
+        <h4>{text(`${BASE}.changeTitle`)}</h4>
         <p className="mi-hot-topics__change">{changeLine(round, text)}</p>
       </section>
       <section className="mi-hot-topics__section">
         {failureLine !== undefined
           ? <p className="mi-hot-topics__failure" role="status">{failureLine}</p>
           : !round.agentCalled
-            ? <p className="mi-hot-topics__muted">{text.noChange}</p>
+            ? <p className="mi-hot-topics__muted">{text(`${BASE}.noChange`)}</p>
             : (
               <>
-                <h4>{text.interpretationTitle}</h4>
+                <h4>{text(`${BASE}.interpretationTitle`)}</h4>
                 {round.interpretation === undefined
-                  ? <p className="mi-hot-topics__muted">{text.noInterpretation}</p>
+                  ? <p className="mi-hot-topics__muted">{text(`${BASE}.noInterpretation`)}</p>
                   : <p className="mi-hot-topics__interpretation">{round.interpretation}</p>}
               </>
             )}
@@ -161,9 +130,9 @@ function RoundDetail(props: { round: HotTopicsPatrolRound; text: HotTopicsText }
       {round.agentCalled
         ? (
           <section className="mi-hot-topics__section">
-            <h4>{text.postWorthyTitle}</h4>
+            <h4>{text(`${BASE}.postWorthyTitle`)}</h4>
             {round.postWorthySnapshot.length === 0
-              ? <p className="mi-hot-topics__muted">{text.postWorthyEmpty}</p>
+              ? <p className="mi-hot-topics__muted">{text(`${BASE}.postWorthyEmpty`)}</p>
               : (
                 <ul className="mi-hot-topics__post-worthy">
                   {round.postWorthySnapshot.map((entry) => (
@@ -171,7 +140,7 @@ function RoundDetail(props: { round: HotTopicsPatrolRound; text: HotTopicsText }
                       <span className="mi-hot-topics__topic">{entry.topicTag}</span>
                       {entry.reason === undefined
                         ? null
-                        : <span className="mi-hot-topics__reason">{fillLabelParams(text.postWorthyReason, { reason: entry.reason })}</span>}
+                        : <span className="mi-hot-topics__reason">{fillLabelParams(text(`${BASE}.postWorthyReason`), { reason: entry.reason })}</span>}
                     </li>
                   ))}
                 </ul>
@@ -184,7 +153,7 @@ function RoundDetail(props: { round: HotTopicsPatrolRound; text: HotTopicsText }
 }
 
 function PatrolView(props: {
-  text: HotTopicsText
+  text: NewsSentimentTextResolver
   rounds: readonly HotTopicsPatrolRound[]
   formatRoundTime: (iso: string) => string
 }) {
@@ -199,7 +168,7 @@ function PatrolView(props: {
 }
 
 function PatrolRounds(props: {
-  text: HotTopicsText
+  text: NewsSentimentTextResolver
   rounds: readonly HotTopicsPatrolRound[]
   formatRoundTime: (iso: string) => string
 }) {
@@ -223,7 +192,7 @@ function PatrolRounds(props: {
                 <span className="mi-hot-topics__round-time">{formatRoundTime(round.at)}</span>
                 <span className="mi-hot-topics__round-summary">{roundSummary(round, text)}</span>
                 <span className="mi-hot-topics__round-flag">
-                  {round.agentCalled ? text.agentCalled : text.agentNotCalled}
+                  {round.agentCalled ? text(`${BASE}.agentCalled`) : text(`${BASE}.agentNotCalled`)}
                 </span>
               </button>
               {open ? (
@@ -243,7 +212,7 @@ function PatrolRounds(props: {
 }
 
 function DailyView(props: {
-  text: HotTopicsText
+  text: NewsSentimentTextResolver
   summaries: readonly HotTopicsDailySummary[]
   formatTime: (iso: string) => string
   todayDayKey: string | null
@@ -266,13 +235,13 @@ function DailyView(props: {
     <div className="mi-hot-topics__daily">
       {todaySlots.length === 0 ? null : (
         <section className="mi-hot-topics__daily-section">
-          <h4>{text.dailyTodayTitle}</h4>
+          <h4>{text(`${BASE}.dailyTodayTitle`)}</h4>
           <ul className="mi-hot-topics__daily-today">
             {todaySlots.map(({ slot, summary }) => (
               <li key={slot}>
                 <h5>{slot}</h5>
                 {summary === undefined
-                  ? <p className="mi-hot-topics__muted">{text.dailySlotMissing}</p>
+                  ? <p className="mi-hot-topics__muted">{text(`${BASE}.dailySlotMissing`)}</p>
                   : <p className="mi-hot-topics__daily-summary">{summary.summary}</p>}
               </li>
             ))}
@@ -281,7 +250,7 @@ function DailyView(props: {
       )}
       {history.length === 0 ? null : (
         <section className="mi-hot-topics__daily-section">
-          <h4>{text.dailyHistoryTitle}</h4>
+          <h4>{text(`${BASE}.dailyHistoryTitle`)}</h4>
           <ul className="mi-hot-topics__daily-history">
             {history.map((summary) => (
               <li key={summary.slotKey}>
@@ -301,11 +270,11 @@ function DailyView(props: {
 const HOT_TOPICS_KEYS = 'pages.intelligence.portal.newsSentiment.hotTopics'
 
 export function HotTopicsPatrolPanel(props: HotTopicsPatrolPanelProps): React.ReactElement {
-  const resolveProductText = useProductTextKey()
+  const { text } = useNewsSentimentUi()
   // 巡榜读口的状态只属于巡榜/综述两块内容：它读失败不许把一张正常的新闻列表变成错误页，
   // 先读着的几百毫秒也不许把「舆情」那一块换成转圈。所以状态落在页签里面，不在组件顶上早退。
   const readPane = props.loading
-    ? <LoadingState label={props.text.loading} />
+    ? <LoadingState label={text(`${HOT_TOPICS_KEYS}.loading`)} />
     : props.failed
       ? (
         <StateView
@@ -319,7 +288,7 @@ export function HotTopicsPatrolPanel(props: HotTopicsPatrolPanelProps): React.Re
     <Tabs
       value={props.value}
       onChange={(key) => props.onChange(key as 'sentiment' | 'patrol' | 'daily')}
-      resolveText={resolveProductText}
+      resolveText={text}
       ariaLabelKey={`${HOT_TOPICS_KEYS}.tabsLabel`}
       items={[
         { value: 'sentiment', labelKey: `${HOT_TOPICS_KEYS}.tabSentiment` },
@@ -328,9 +297,9 @@ export function HotTopicsPatrolPanel(props: HotTopicsPatrolPanelProps): React.Re
       ]}
       panels={{
         sentiment: props.sentiment,
-        patrol: readPane ?? <PatrolView text={props.text} rounds={props.rounds} formatRoundTime={props.formatRoundTime} />,
+        patrol: readPane ?? <PatrolView text={text} rounds={props.rounds} formatRoundTime={props.formatRoundTime} />,
         daily: readPane ?? (
-          <DailyView text={props.text} summaries={props.summaries} formatTime={props.formatTime} todayDayKey={props.todayDayKey} />
+          <DailyView text={text} summaries={props.summaries} formatTime={props.formatTime} todayDayKey={props.todayDayKey} />
         )
       }}
     />

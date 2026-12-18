@@ -864,6 +864,57 @@ describe('intelligence never depends on platform settings (language guard, G14)'
   })
 })
 
+/**
+ * G18（2026-12-19）：舆情渲染层搬进 `capabilities/intelligence/ui/` 之后，包内 UI
+ * 不得再碰产品实现、浏览器全局 `window.` 或 preload。四条都按文本扫描（注释也算），
+ * 反向夹具逐条证明判据会判。
+ */
+const INTELLIGENCE_UI_ROOT = 'capabilities/intelligence/ui'
+const INTELLIGENCE_UI_FORBIDDEN: ReadonlyArray<{ pattern: RegExp; label: string }> = [
+  { pattern: /@products\//u, label: '@products/' },
+  { pattern: /(^|[^\w@-])products\//u, label: 'products/' },
+  { pattern: /\bwindow\./u, label: 'window.' },
+  { pattern: /@platform\/desktop\/preload/u, label: '@platform/desktop/preload' }
+]
+
+export function intelligenceUiProductViolations(files: readonly ScannedFile[]): string[] {
+  const offenders: string[] = []
+  for (const { path, source } of files) {
+    if (!isUnder(path, INTELLIGENCE_UI_ROOT)) continue
+    source.split('\n').forEach((line, index) => {
+      for (const { pattern, label } of INTELLIGENCE_UI_FORBIDDEN) {
+        if (pattern.test(line)) {
+          offenders.push(`${path}:${index + 1} 命中 ${label}（能力包 UI 不得依赖产品实现 / window / preload）`)
+        }
+      }
+    })
+  }
+  return offenders
+}
+
+describe('intelligence UI stays inside the capability package (G18)', () => {
+  it('capabilities/intelligence/ui hits none of @products/, products/, window., @platform/desktop/preload', () => {
+    const offenders = intelligenceUiProductViolations(treeFiles([INTELLIGENCE_UI_ROOT]))
+    expect(offenders, offenders.join('\n')).toEqual([])
+  })
+
+  it('flags each forbidden form in the capability UI tree', () => {
+    const offenders = intelligenceUiProductViolations([
+      { path: 'capabilities/intelligence/ui/a.ts', source: "import { x } from '@products/market-intelligence/desktop/x'" },
+      { path: 'capabilities/intelligence/ui/b.ts', source: "const p = 'products/market-intelligence/desktop/x'" },
+      { path: 'capabilities/intelligence/ui/c.ts', source: 'const v = window.platform' },
+      { path: 'capabilities/intelligence/ui/d.ts', source: "import '@platform/desktop/preload'" },
+      { path: 'capabilities/intelligence/ui/ok/e.ts', source: 'export const ok = 1' }
+    ])
+    expect(offenders).toEqual([
+      'capabilities/intelligence/ui/a.ts:1 命中 @products/（能力包 UI 不得依赖产品实现 / window / preload）',
+      'capabilities/intelligence/ui/b.ts:1 命中 products/（能力包 UI 不得依赖产品实现 / window / preload）',
+      'capabilities/intelligence/ui/c.ts:1 命中 window.（能力包 UI 不得依赖产品实现 / window / preload）',
+      'capabilities/intelligence/ui/d.ts:1 命中 @platform/desktop/preload（能力包 UI 不得依赖产品实现 / window / preload）'
+    ])
+  })
+})
+
 describe('capability entries and renderer runtime closure stay off node modules (G15/G15′/G17)', () => {
   it('every capability browser.ts transitively avoids node:/react/antd and its own index', () => {
     const offenders = capabilityBrowserEntryViolations(treeFiles(['capabilities']))

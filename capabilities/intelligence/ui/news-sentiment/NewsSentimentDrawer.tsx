@@ -3,38 +3,38 @@ import { Button } from 'antd'
 import { MoreVertical } from 'lucide-react'
 
 import { Drawer } from '@platform/ui/components/drawer'
-import { IconButton } from '@platform/ui/components/icon-button'
 import { ContextMenu, type MenuItem } from '@platform/ui/components/menu'
 import { LoadingState } from '@platform/ui/components/loading'
-import { StateView } from '@platform/ui/components/state'
 import type { StateViewTextKey } from '@platform/ui/components/state/StateView'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 import { formatShellClock, formatShellDay } from '@platform/ui/time/shellTimeFormat'
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
-
-import type { NewsSentimentView } from '../../../../service/intelligence/news-sentiment/newsSentimentQuery'
-import type { NewsSentimentWindow } from '@capabilities/intelligence/ui'
-import { usableTranslatedTitle } from '@capabilities/intelligence/ui'
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 
-import { productText } from '../../../shared/i18n/productText'
-import { useProductTextKey } from '../../../shared/i18n/productTextKey'
-import type { NewsSentimentClient } from '../../../shared/ipc/newsSentimentClient'
-import type { NewsSentimentText } from './NewsSentimentCard'
-import { createIconTextResolver, hasIconText } from './newsSentimentIconText'
+import type {
+  NewsSentimentClientPort,
+  NewsSentimentItemView,
+  NewsSentimentView
+} from '../../contracts/newsSentimentUiContracts'
+import type { NewsSentimentWindow } from '../../schema/newsSentiment'
+import type { NewsSentimentPatrolView } from '../../news-sentiment/newsSentimentPatrolView'
+import { usableTranslatedTitle } from '../../news-sentiment/newsTitleLanguage'
+import { createIconTextResolver } from './newsSentimentIconText'
 import { confidenceCellLabel } from './newsSentimentDriverOrder'
 import { NewsSentimentDrawerFilters } from './NewsSentimentDrawerFilters'
 import { NewsSentimentDrawerList } from './NewsSentimentDrawerList'
 import { newsInterpretationMenuItem } from './newsSentimentInterpretationMenu'
 import { NewsSentimentInterpretation } from './NewsSentimentInterpretation'
 import { useNewsInterpretationView } from './useNewsInterpretationView'
-import type { NewsSentimentFilters } from './useNewsSentiment'
+import type { NewsSentimentFilters } from './types'
 import { filterNewsSentimentRows } from './newsSentimentFilters'
 import { drawerSourceOptions } from './newsSentimentDrawerModel'
 import { useNewsSentimentItemDetail } from './useNewsSentimentItemDetail'
-import type { NewsSentimentPatrolView } from '@capabilities/intelligence/ui'
 import { HotTopicsPatrolPanel } from './HotTopicsPatrolPanel'
 import { NewsSentimentDrawerToolbar } from './NewsSentimentDrawerToolbar'
+import { useNewsSentimentUi } from './runtime'
+
+const BASE = 'pages.intelligence.portal.newsSentiment'
 
 /**
  * 「展开全文」出不出现，看**真实溢出**，不看字数（界面设计 2026-12-08 复核）：
@@ -53,7 +53,6 @@ export const NEWS_SENTIMENT_BACKOFF_REASON_CODE = 'signal-repeated-failure-backo
 
 export function NewsSentimentDrawer(props: {
   open: boolean
-  text: NewsSentimentText
   view?: NewsSentimentView
   loading: boolean
   failed: boolean
@@ -66,7 +65,7 @@ export function NewsSentimentDrawer(props: {
   /** 同卡片：宿主不给去处就不画这颗入口（这一版之后没有本地设置面）。 */
   onOpenSettings?: () => void
   onRefresh: () => void
-  client: Pick<NewsSentimentClient, 'getItem' | 'rescore' | 'rebuild'>
+  client?: Pick<NewsSentimentClientPort, 'getItem' | 'rescore' | 'rebuild'>
   /**
    * 巡榜/综述的只读读数。缺省当作「还没读到」：面板在巡榜页签里显示读中，
    * 「舆情」视图完全不受它影响（读失败也不许把新闻列表变成错误页）。
@@ -75,11 +74,14 @@ export function NewsSentimentDrawer(props: {
   patrolLoading: boolean
   patrolFailed: boolean
   onPatrolRetry: () => void
-  onSelectContext?: (item: import('../../../../service/intelligence/news-sentiment/newsSentimentQuery').NewsSentimentItemView) => void
+  onSelectContext?: (item: NewsSentimentItemView) => void
   /** Resolves the platform `ui.state.*` keys StateView prints; supplied by the feature. */
   resolveStateText: (key: StateViewTextKey) => string
 }): React.ReactElement {
-  const { text, view } = props
+  const runtime = useNewsSentimentUi()
+  const text = runtime.text
+  const view = props.view
+  const client = props.client ?? runtime.sentimentClient
   const formatTime = useShellTimeFormat()
   const locale = useShellLanguage()
   // 综述的「今天三格」认读者时区里的今天；日键只在平台时间层算一次。
@@ -103,7 +105,6 @@ export function NewsSentimentDrawer(props: {
   }
   // 三视图切换的取值由抽屉持有：切走「舆情」时四维筛选要整行不渲染，这个决定必须和页签同源。
   const [activeView, setActiveView] = useState<'sentiment' | 'patrol' | 'daily'>('sentiment')
-  const resolveProductText = useProductTextKey()
   // The platform drawer keeps its content mounted, so the reset has to happen on close. Without it a
   // reopened drawer shows the article the reader read last time, under a new row's selection.
   const resetTransientState = useCallback(() => {
@@ -142,7 +143,7 @@ export function NewsSentimentDrawer(props: {
     open: props.open,
     itemId: activeId,
     asOf: view?.asOf,
-    client: props.client
+    client
   })
 
   const interpretationSectionRef = useRef<HTMLDivElement | null>(null)
@@ -202,7 +203,7 @@ export function NewsSentimentDrawer(props: {
   )
 
   const sourceOptions = useMemo(
-    () => drawerSourceOptions(view, text.drawer.filters.all),
+    () => drawerSourceOptions(view, text(`${BASE}.drawer.filters.all`)),
     [view, text]
   )
 
@@ -212,17 +213,16 @@ export function NewsSentimentDrawer(props: {
       mode="modal"
       onClose={handleClose}
       open={props.open}
-      resolveText={resolveProductText}
+      resolveText={text}
       size="full"
       titleKey="pages.intelligence.portal.newsSentiment.drawer.title"
     >
       <div className="mi-news-drawer">
         <NewsSentimentDrawerToolbar
-          client={props.client}
+          client={client}
           onOpenSettings={props.onOpenSettings}
           onRefresh={props.onRefresh}
           onWindowChange={props.onWindowChange}
-          text={text}
           window={props.window}
         />
         <HotTopicsPatrolPanel
@@ -241,7 +241,6 @@ export function NewsSentimentDrawer(props: {
                 filters={props.filters}
                 onFilters={props.onFilters}
                 sourceOptions={sourceOptions}
-                text={text}
               />
             ) : null}
 
@@ -258,9 +257,8 @@ export function NewsSentimentDrawer(props: {
             onRowContextMenu={openContextMenu}
             resolveStateText={props.resolveStateText}
             rows={rows}
-            text={text}
           />
-          <aside className="mi-news-drawer__detail" aria-label={text.drawer.title}>
+          <aside className="mi-news-drawer__detail" aria-label={text(`${BASE}.drawer.title`)}>
             {active ? (
               <>
                 <h3>{activeTitle ?? active.title}</h3>
@@ -275,18 +273,18 @@ export function NewsSentimentDrawer(props: {
                 </div>
                 {active.url ? (
                   <a className="mi-news-drawer__source-link" href={active.url} rel="noreferrer" target="_blank">
-                    {text.drawer.detail.openOriginal} ↗
+                    {text(`${BASE}.drawer.detail.openOriginal`)} ↗
                   </a>
                 ) : null}
                 <div className="mi-news-drawer__badges">
                   {/* 判据来源：评分只认模型（规则引擎 2026-12-07 退役），这里恒写「模型」。 */}
                   <span className="mi-news-engine">
-                    <span className="mi-news-engine__label">{text.engine.basis}</span>
-                    <span className="mi-news-engine__value">{text.engine.model}</span>
+                    <span className="mi-news-engine__label">{text(`${BASE}.engine.basis`)}</span>
+                    <span className="mi-news-engine__value">{text(`${BASE}.engine.model`)}</span>
                   </span>
                   {/* 置信度缺失就不渲染这一格（三问链路不问它）：不画 0%，也不用占位符顶上。 */}
                   {(() => {
-                    const label = confidenceCellLabel(text.drawer.detail.confidence, active.confidence)
+                    const label = confidenceCellLabel(text(`${BASE}.drawer.detail.confidence`), active.confidence)
                     return label === null ? null : <span>{label}</span>
                   })()}
                   {active.symbols.map((symbol) => <i key={symbol}>{symbol}</i>)}
@@ -294,27 +292,27 @@ export function NewsSentimentDrawer(props: {
                 {/* 受众标签（2026-12-09）：模型自己说的「谁最关心」；没有就不画。 */}
                 {active.audienceTag ? (
                   <p className="mi-news-drawer__audience">
-                    <span>{text.drawer.detail.audience}</span>
+                    <span>{text(`${BASE}.drawer.detail.audience`)}</span>
                     {active.audienceTag}
                   </p>
                 ) : null}
                 {/* 结论（2026-12-08 起；此前叫「判定理由」）：缺就不显示这一行——不问、问不到都不许印占位符。 */}
                 {active.reasonText ? (
                   <p className="mi-news-drawer__reason">
-                    <span>{text.drawer.detail.reason}</span>
+                    <span>{text(`${BASE}.drawer.detail.reason`)}</span>
                     {active.reasonText}
                   </p>
                 ) : null}
                 {active.evidenceQuote ? (
                   <blockquote>
-                    <span>{text.drawer.detail.evidence}</span>
+                    <span>{text(`${BASE}.drawer.detail.evidence`)}</span>
                     {active.evidenceQuote}
                   </blockquote>
                 ) : null}
                 {/* 退避不是「没跑」，是「停下了等一个人」：说明 + 一个手动入口（把自动分析解开）。 */}
                 {backoffBlocked && active && interpretation.activeView?.state !== 'available' ? (
                   <p className="mi-news-drawer__backoff" data-news-sentiment-backoff>
-                    <span>{text.drawer.detail.backoffNotice}</span>
+                    <span>{text(`${BASE}.drawer.detail.backoffNotice`)}</span>
                     <Button
                       className="text-action"
                       disabled={interpretation.submittingItemId === active.itemId}
@@ -322,7 +320,7 @@ export function NewsSentimentDrawer(props: {
                       size="small"
                       type="text"
                     >
-                      {text.drawer.detail.analyseNow}
+                      {text(`${BASE}.drawer.detail.analyseNow`)}
                     </Button>
                   </p>
                 ) : null}
@@ -335,7 +333,7 @@ export function NewsSentimentDrawer(props: {
                     className="mi-news-drawer__body-section"
                     data-news-sentiment-body
                   >
-                    <h4 className="mi-news-drawer__body-title" id={bodyTitleId}>{text.drawer.detail.body}</h4>
+                    <h4 className="mi-news-drawer__body-title" id={bodyTitleId}>{text(`${BASE}.drawer.detail.body`)}</h4>
                     {/* A div, not a p: the loading state renders a div, and a p cannot contain one. */}
                     <div
                       className="mi-news-drawer__bodytext"
@@ -351,16 +349,16 @@ export function NewsSentimentDrawer(props: {
                         size="small"
                         type="text"
                       >
-                        {bodyExpanded ? text.drawer.detail.collapseBody : text.drawer.detail.expandBody}
+                        {bodyExpanded ? text(`${BASE}.drawer.detail.collapseBody`) : text(`${BASE}.drawer.detail.expandBody`)}
                       </Button>
                     ) : null}
                   </section>
                 ) : detailLoading ? (
-                  <LoadingState label={text.loading} minHeight={80} />
+                  <LoadingState label={text(`${BASE}.loading`)} minHeight={80} />
                 ) : detailFailed ? (
-                  <div className="mi-news-drawer__bodytext">{text.unavailable}</div>
+                  <div className="mi-news-drawer__bodytext">{text(`${BASE}.unavailable`)}</div>
                 ) : (
-                  <div className="mi-news-drawer__bodytext">{text.drawer.detail.noBody}</div>
+                  <div className="mi-news-drawer__bodytext">{text(`${BASE}.drawer.detail.noBody`)}</div>
                 )}
                 <div ref={interpretationSectionRef}>
                 <NewsSentimentInterpretation
@@ -372,18 +370,17 @@ export function NewsSentimentDrawer(props: {
                   view={interpretation.activeView} />
                 </div>
                 <footer>
-                  {detail?.promptVersion ? <span>{text.drawer.detail.prompt}: {detail.promptVersion}</span> : null}
-                  {active.url ? <a href={active.url} rel="noreferrer" target="_blank">{text.drawer.detail.openOriginal} ↗</a> : null}
+                  {detail?.promptVersion ? <span>{text(`${BASE}.drawer.detail.prompt`)}: {detail.promptVersion}</span> : null}
+                  {active.url ? <a href={active.url} rel="noreferrer" target="_blank">{text(`${BASE}.drawer.detail.openOriginal`)} ↗</a> : null}
                 </footer>
               </>
             ) : props.loading ? (
-              <LoadingState label={text.loading} minHeight={160} />
+              <LoadingState label={text(`${BASE}.loading`)} minHeight={160} />
             ) : null}
           </aside>
         </div>
           </>}
           summaries={props.patrol?.dailySummaries ?? []}
-          text={text.hotTopics}
           value={activeView}
         />
         {/* The row menu is the platform ContextMenu: point anchoring, viewport clamping, Esc and
@@ -409,7 +406,7 @@ export function NewsSentimentDrawer(props: {
             requestInterpretation(contextMenu.itemId)
           }}
           open={contextMenu !== undefined && menuItems.length > 0}
-          resolveText={resolveProductText}
+          resolveText={text}
         />
       </div>
     </Drawer>

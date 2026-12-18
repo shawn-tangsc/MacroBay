@@ -2,15 +2,14 @@ import { useCallback, useEffect, useState } from 'react'
 
 import { useStateViewText } from '@platform/ui/components/state/stateViewText'
 
-import type { NewsSentimentClient } from '../../../shared/ipc/newsSentimentClient'
-import { newsSentimentClient } from '../../../shared/ipc/newsSentimentClient'
-import type { NewsSentimentWindow } from '@capabilities/intelligence'
-import type { NewsSentimentPatrolView } from '@capabilities/intelligence'
-import type { NewsSentimentText } from './NewsSentimentCard'
+import type { NewsSentimentClientPort, NewsSentimentItemView } from '../../contracts/newsSentimentUiContracts'
+import type { NewsSentimentWindow } from '../../schema/newsSentiment'
+import type { NewsSentimentPatrolView } from '../../news-sentiment/newsSentimentPatrolView'
 import { NewsSentimentCard } from './NewsSentimentCard'
 import { NewsSentimentDrawer } from './NewsSentimentDrawer'
 import { withTimeout } from './newsSentimentTimeout'
 import { useNewsSentiment } from './useNewsSentiment'
+import { useNewsSentimentUi } from './runtime'
 
 import './newsSentiment.css'
 
@@ -19,17 +18,13 @@ import './newsSentiment.css'
  * 卡片与抽屉共享同一个窗口状态，避免两处各读一份。
  */
 export function NewsSentimentFeature(props: {
-  text: NewsSentimentText
-  client?: NewsSentimentClient
+  /** Tests may inject a client; production reads it from the injected runtime. */
+  client?: NewsSentimentClientPort
   now?: () => Date
   /** Tests shorten the read deadline; production uses the hook's default. */
   readDeadlineMs?: number
   /** 重试间隔（启动竞态那三次读之间）；测试缩短它。 */
   readRetryDelayMs?: number
-  /**
-   * 宿主给「打开设置」的去处时调它（现在指：打开配置抽屉并停在内容处理屏）。
-   * **不传就退回本地弹框**——判空与回落写在同一处，别在外面再包一层 if。
-   */
   /**
    * 「配置」的去处：**舆情对应的数据源**（`{ business: 'sentiment' }`，宿主演成
    * `openConfigDrawer({ menu: 'sourcesData', focus })`）。服务两处：抽屉里那颗设置，
@@ -37,9 +32,10 @@ export function NewsSentimentFeature(props: {
    */
   onOpenSettings?: (focus: Readonly<{ business: 'sentiment' }>) => void
   /** Publish the clicked item so the agent can start from that story. */
-  onSelectContext?: (item: import('../../../../service/intelligence/news-sentiment/newsSentimentQuery').NewsSentimentItemView) => void
+  onSelectContext?: (item: NewsSentimentItemView) => void
 }): React.ReactElement {
-  const client = props.client ?? newsSentimentClient
+  const runtime = useNewsSentimentUi()
+  const client = props.client ?? runtime.sentimentClient
   const now = props.now ?? (() => new Date())
   const state = useNewsSentiment({
     client,
@@ -87,7 +83,6 @@ export function NewsSentimentFeature(props: {
         includeNeutral={state.filters.includeNeutral}
         onIncludeNeutralChange={(includeNeutral) => state.setFilters({ includeNeutral })}
         onSelectItem={(item) => { setFocusItemId(item.itemId); setDrawerOpen(true); props.onSelectContext?.(item) }}
-        text={props.text}
         view={state.view}
       />
       <NewsSentimentDrawer
@@ -106,7 +101,6 @@ export function NewsSentimentFeature(props: {
         patrol={patrol}
         patrolFailed={patrolFailed}
         patrolLoading={patrolLoading}
-        text={props.text}
         view={state.view}
         window={state.window}
         resolveStateText={resolveStateText}

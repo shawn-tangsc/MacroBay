@@ -1,4 +1,4 @@
-import type { NewsSentimentView } from '../../../../service/intelligence/news-sentiment/newsSentimentQuery'
+import type { NewsSentimentView } from '../../contracts/newsSentimentUiContracts'
 
 export type DrawerSourceOption = { value: string; label: string }
 

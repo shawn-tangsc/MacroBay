@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 
-import type { NewsSentimentItemDetail } from '../../../../service/intelligence/news-sentiment/newsSentimentQuery'
-import type { NewsSentimentClient } from '../../../shared/ipc/newsSentimentClient'
+import type { NewsSentimentItemDetail, NewsSentimentClientPort } from '../../contracts/newsSentimentUiContracts'
 
 /**
  * 抽屉右侧正文那一次读取。
@@ -14,7 +13,7 @@ export function useNewsSentimentItemDetail(input: {
   open: boolean
   itemId: string | undefined
   asOf: string | undefined
-  client: Pick<NewsSentimentClient, 'getItem'>
+  client: Pick<NewsSentimentClientPort, 'getItem'>
 }): {
   detail: NewsSentimentItemDetail | undefined
   detailFailed: boolean

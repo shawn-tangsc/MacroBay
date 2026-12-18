@@ -1,6 +1,6 @@
 import type { MenuItem } from '@platform/ui/components/menu'
 
-import type { NewsInterpretationReadView } from '../../../shared/ipc/newsInterpretationClient'
+import type { NewsInterpretationReadView } from '../../contracts/newsSentimentUiContracts'
 
 /**
  * 右键菜单里的「AI 解读」那一项：**四态文字 + 可点判据**（R37）。

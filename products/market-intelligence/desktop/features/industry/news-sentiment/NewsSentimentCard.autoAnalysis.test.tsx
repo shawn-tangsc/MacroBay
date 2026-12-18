@@ -7,10 +7,31 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import type { NewsSentimentItemView, NewsSentimentView } from '../../../../service/intelligence/news-sentiment/newsSentimentQuery'
-import { productText } from '../../../shared/i18n/productText'
-import { NewsSentimentCard } from './NewsSentimentCard'
+import {
+  NewsSentimentCard,
+  NewsSentimentUiProvider,
+  type NewsSentimentUiRuntime
+} from '@capabilities/intelligence/ui'
+import { resolveProductTextKey } from '../../../shared/i18n/productTextKey'
 
-const text = productText['zh-CN'].pages.intelligence.portal.newsSentiment
+const runtime: NewsSentimentUiRuntime = {
+  text: (key, params) => resolveProductTextKey('zh-CN', key, params),
+  sentimentClient: {
+    query: async () => ({ state: 'unavailable', asOf: '', generatedAt: '', window: 'all', items: [], caveats: [] }),
+    getItem: async () => undefined,
+    getPatrol: async () => ({ rounds: [], dailySummaries: [] }),
+    getSettings: async () => ({ settings: { modelScoringEnabled: false, providerId: '', modelId: '', updatedAt: '' }, resolution: { source: 'unavailable' } }),
+    saveSettings: async () => ({ settings: { modelScoringEnabled: false, providerId: '', modelId: '', updatedAt: '' }, resolution: { source: 'unavailable' } }),
+    rescore: async () => ({ queued: true }),
+    rebuild: async () => ({ queued: true })
+  },
+  interpretationClient: {
+    read: async (itemId) => ({ state: 'unreadable', itemId }),
+    request: async (itemId) => ({ state: 'unreachable', itemId }),
+    readSummary: async () => undefined
+  },
+  interpretationCopy: () => ({ sentenceKey: '', action: null })
+}
 
 function view(items: NewsSentimentView['items']): NewsSentimentView {
   return {
@@ -52,16 +73,17 @@ async function mountCard(sentimentView: NewsSentimentView): Promise<HTMLElement>
   root = createRoot(container)
   await act(async () => {
     root?.render(
-      <NewsSentimentCard
-        failed={false}
-        loading={false}
-        onIncludeNeutralChange={() => undefined}
-        onRefresh={() => undefined}
-        onSelectItem={() => undefined}
-        onWidenWindow={() => undefined}
-        text={text}
-        view={sentimentView}
-      />
+      <NewsSentimentUiProvider runtime={runtime}>
+        <NewsSentimentCard
+          failed={false}
+          loading={false}
+          onIncludeNeutralChange={() => undefined}
+          onRefresh={() => undefined}
+          onSelectItem={() => undefined}
+          onWidenWindow={() => undefined}
+          view={sentimentView}
+        />
+      </NewsSentimentUiProvider>
     )
   })
   await act(async () => {})
@@ -131,7 +153,7 @@ describe('行尾那句与事实段之间的分隔（界面设计 2026-12-09 复�
   it('样式表给这句话留了左分隔——这是棘轮，视觉上仍要真机看', () => {
     // 棘轮：只防这条规则被悄悄删掉，不证明像素上真的分开了（真机看「短来源那几行行尾是否贴着『高』」）。
     const css = readFileSync(join(
-      process.cwd(), 'products/market-intelligence/desktop/features/industry/news-sentiment/newsSentiment.css'
+      process.cwd(), 'capabilities/intelligence/ui/news-sentiment/newsSentiment.css'
     ), 'utf8')
     expect(css).toMatch(/\.mi-news-sentiment__driver-meta-facts\s*\{[^}]*margin-right:\s*6px/)
   })
@@ -145,7 +167,7 @@ describe('强度条已整体退役（用户 2026-12-15）', () => {
   })
 
   it('组件文件与样式都不在了（守卫：删干净，不是只不显示）', () => {
-    const base = join(process.cwd(), 'products/market-intelligence/desktop/features/industry/news-sentiment')
+    const base = join(process.cwd(), 'capabilities/intelligence/ui/news-sentiment')
     expect(existsSync(join(base, 'NewsSentimentStrength.tsx'))).toBe(false)
     const css = readFileSync(join(base, 'newsSentiment.css'), 'utf8')
     expect(css).not.toContain('.mi-news-strength')

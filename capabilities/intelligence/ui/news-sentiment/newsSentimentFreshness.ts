@@ -1,4 +1,4 @@
-import type { NewsSentimentSourceReadiness } from '@capabilities/intelligence'
+import type { NewsSentimentSourceReadiness } from '../../schema/newsSentiment'
 
 /** 154 §9 的「3 个采集周期」；周期本身来自源注册表，不在这里写死。 */
 export const NEWS_SENTIMENT_REFRESH_CYCLES = 3

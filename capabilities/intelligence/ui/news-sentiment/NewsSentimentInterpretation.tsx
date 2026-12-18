@@ -1,18 +1,16 @@
 import { useEffect, useState } from 'react'
 
-import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
-
-import { productText } from '../../../shared/i18n/productText'
-import { useProductTextKey } from '../../../shared/i18n/productTextKey'
-import { readInterpretationSummary, type NewsInterpretationReadView } from '../../../shared/ipc/newsInterpretationClient'
-import { newsInterpretationResultCopy } from '../../../shared/i18n/newsInterpretationResultCopy'
-import { AiInterpretationSection } from '../../shared/AiInterpretationSection'
+import type { NewsInterpretationReadView } from '../../contracts/newsSentimentUiContracts'
+import { useNewsSentimentUi } from './runtime'
 
 /**
  * 右栏那一节「AI 解读」（R37）：状态由只读接口驱动，不靠内存。
  *
  * 正文按 `summaryId` 去 `marketAnalysis.getSummary` 取——`summaryId` 由只读接口在 `available` 时提供
  * （必填、按 state 收窄）；不要在界面侧另找 summary 或反查时间线。
+ *
+ * 小节的实现与文案归产品（`aiInterpretationSlot`），这里只按状态把数据喂给它；
+ * 槽位缺省整节不画。
  */
 export function NewsSentimentInterpretation(props: Readonly<{
   view?: NewsInterpretationReadView
@@ -25,8 +23,9 @@ export function NewsSentimentInterpretation(props: Readonly<{
   /** 「读取结果」：催一次读，不排新分析。 */
   onReadResult: () => void
 }>): React.ReactElement | null {
-  const copy = productText[useShellLanguage()].mi.aiInterpretation
-  const resolveText = useProductTextKey()
+  const runtime = useNewsSentimentUi()
+  const { text, interpretationCopy, interpretationClient } = runtime
+  const Slot = runtime.aiInterpretationSlot
   const { view } = props
   const summaryId = view?.state === 'available' ? view.summaryId : undefined
   const [paragraphs, setParagraphs] = useState<readonly string[]>()
@@ -34,52 +33,55 @@ export function NewsSentimentInterpretation(props: Readonly<{
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
-    if (summaryId === undefined) { setParagraphs(undefined); setSummaryFailed(false); return }
+    if (summaryId === undefined || Slot === undefined) { setParagraphs(undefined); setSummaryFailed(false); return }
     let active = true
     setSummaryFailed(false)
-    void readInterpretationSummary(summaryId).then((next) => {
+    void interpretationClient.readSummary(summaryId).then((next) => {
       if (!active) return
       if (next === undefined) setSummaryFailed(true)
       else setParagraphs(next)
     })
     return () => { active = false }
-  }, [summaryId, attempt])
+  }, [summaryId, attempt, Slot, interpretationClient])
 
+  if (Slot === undefined) return null
+  const readFailed = text('mi.aiInterpretation.readFailed')
+  const runFailed = text('mi.aiInterpretation.runFailed')
   if (props.failure !== undefined) {
-    return <AiInterpretationSection
-      failure={{ sentence: resolveText(props.failure.sentenceKey) || copy.readFailed, canRetry: props.failure.retry }}
+    return <Slot
+      failure={{ sentence: text(props.failure.sentenceKey) || readFailed, canRetry: props.failure.retry }}
       {...(props.failure.retry ? { onRetry: props.onRetrySubmit } : {})}
       state="failed" />
   }
-  if (props.submitting) return <AiInterpretationSection onReadResult={props.onReadResult} state="pending" />
+  if (props.submitting) return <Slot onReadResult={props.onReadResult} state="pending" />
   if (view === undefined) return null
   if (view.state === 'none') {
     // 跑过但没结果（`lastRun`）：必须显示失败态 + 再试一次，不能退回「从没点过」。
     if (view.lastRun === undefined) return null
-    const mapped = newsInterpretationResultCopy({ ...(view.lastRun.failureCode === null ? {} : { failureCode: view.lastRun.failureCode }) })
-    const sentence = mapped.sentenceKey === newsInterpretationResultCopy({}).sentenceKey
-      ? copy.runFailed
-      : resolveText(mapped.sentenceKey)
-    return <AiInterpretationSection
-      failure={{ sentence: sentence || copy.runFailed, canRetry: true }}
+    const mapped = interpretationCopy({ ...(view.lastRun.failureCode === null ? {} : { failureCode: view.lastRun.failureCode }) })
+    const sentence = mapped.sentenceKey === interpretationCopy({}).sentenceKey
+      ? runFailed
+      : text(mapped.sentenceKey)
+    return <Slot
+      failure={{ sentence: sentence || runFailed, canRetry: true }}
       onRetry={props.onRetrySubmit}
       state="failed" />
   }
-  if (view.state === 'in-flight') return <AiInterpretationSection onReadResult={props.onReadResult} state="pending" />
+  if (view.state === 'in-flight') return <Slot onReadResult={props.onReadResult} state="pending" />
   if (view.state === 'unreadable') {
-    return <AiInterpretationSection failure={{ sentence: copy.readFailed, canRetry: true }} onRetry={props.onRetryRead} state="failed" />
+    return <Slot failure={{ sentence: readFailed, canRetry: true }} onRetry={props.onRetryRead} state="failed" />
   }
   if (view.generatedAt === undefined || view.evidenceScope === undefined || summaryId === undefined) {
-    return <AiInterpretationSection failure={{ sentence: copy.readFailed, canRetry: true }} onRetry={props.onRetryRead} state="failed" />
+    return <Slot failure={{ sentence: readFailed, canRetry: true }} onRetry={props.onRetryRead} state="failed" />
   }
   if (summaryFailed) {
-    return <AiInterpretationSection
-      failure={{ sentence: copy.readFailed, canRetry: true }}
+    return <Slot
+      failure={{ sentence: readFailed, canRetry: true }}
       onRetry={() => { setSummaryFailed(false); setAttempt((value) => value + 1) }}
       state="failed" />
   }
-  if (paragraphs === undefined) return <AiInterpretationSection onReadResult={props.onReadResult} state="pending" />
-  return <AiInterpretationSection
+  if (paragraphs === undefined) return <Slot onReadResult={props.onReadResult} state="pending" />
+  return <Slot
     audit={{
       asOf: view.evidenceScope.asOf,
       dataCutoff: view.evidenceScope.dataCutoff,

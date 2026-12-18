@@ -1,5 +1,5 @@
-import type { NewsSentimentItemView, NewsSentimentView } from '../../../../service/intelligence/news-sentiment/newsSentimentQuery'
-import type { NewsSentimentFilters } from './useNewsSentiment'
+import type { NewsSentimentItemView, NewsSentimentView } from '../../contracts/newsSentimentUiContracts'
+import type { NewsSentimentFilters } from './types'
 
 export function passesNeutralFilter(
   row: Pick<NewsSentimentItemView, 'polarity'>,

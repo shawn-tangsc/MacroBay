@@ -5,30 +5,108 @@
  * 三处产品文件原位再导出，消费者零改动、也不留两份定义。
  *
  * 边界（架构师裁定）：
- * - 只搬**视图形状**；`NewsInterpretationRequestResult`、`NotReadyCode`、`FailedCode`、
- *   `InsufficientReason` 与 `isNewsInterpretationReadInput` 留产品（IPC 写端点与主进程语义）。
- * - `NewsInterpretationPort` 只声明读；写端点等真接线时另笔定窄结果。
+ * - 视图形状与界面真正读取的端结果随包；`NewsInterpretationRequestResult`、`NotReadyCode`、
+ *   `FailedCode`、`InsufficientReason` 与入参校验留产品（IPC 写端点与主进程语义）。能力包只声明
+ *   UI 实际 switch 的那几个字段（下方 `NewsInterpretationRequestView`）。
  * - 能力包内零产品 import：本文件对 `../../../`、`@products/` 必须 0 命中。
  */
-import type { NewsPolarity, NewsSentimentRecord, NewsSentimentSymbol, NewsSentimentWindow } from '../schema/newsSentiment'
+import type {
+  NewsPolarity,
+  NewsSentimentQuery,
+  NewsSentimentRecord,
+  NewsSentimentSettings,
+  NewsSentimentSettingsView,
+  NewsSentimentSymbol,
+  NewsSentimentWindow
+} from '../schema/newsSentiment'
 import type { NewsSentimentAutoAnalysisView } from '../news-sentiment/newsSentimentAutoAnalysis'
+import type { NewsSentimentPatrolView } from '../news-sentiment/newsSentimentPatrolView'
 import type { NewsSentimentSourceReadiness } from '../schema/newsSentiment'
 import type { NewsSentimentStorageReason } from './newsSentimentStorage'
 
 export type NewsSentimentClientPort = Readonly<{
-  query: (input: unknown) => Promise<NewsSentimentUnavailableView>
+  query: (input: NewsSentimentQuery) => Promise<NewsSentimentUnavailableView>
   getItem: (input: Readonly<{ itemId: string; asOf: string }>) => Promise<NewsSentimentItemDetail | undefined>
-  getPatrol: () => Promise<unknown>
-  getSettings: () => Promise<unknown>
-  saveSettings: (patch: unknown) => Promise<unknown>
+  getPatrol: () => Promise<NewsSentimentPatrolView>
+  getSettings: () => Promise<NewsSentimentSettingsView>
+  saveSettings: (patch: Partial<NewsSentimentSettings>) => Promise<NewsSentimentSettingsView>
   rescore: () => Promise<{ queued: boolean }>
   rebuild: () => Promise<{ queued: boolean; quarantinedCopy?: string }>
 }>
 
-/** 解读读口：**只声明读**。写端点（请求一次解读）留产品，另笔定窄结果。 */
+/**
+ * 界面读取一次解读请求结局时实际 switch 的字段（产品 IPC 结果的窄形状）。
+ *
+ * 只留 UI 用得上的：`state` 判别 + 各组各自的 reason/failureCode/details。
+ * 产品的主进程码表、入参校验与完整端结果类型留产品侧。
+ */
+export type NewsInterpretationRequestView =
+  | Readonly<{ state: 'queued'; itemId: string }>
+  | Readonly<{ state: 'already-available'; itemId: string }>
+  | Readonly<{ state: 'in-flight'; itemId: string }>
+  | Readonly<{ state: 'no-judgment'; itemId: string }>
+  | Readonly<{
+    state: 'insufficient-facts'
+    itemId: string
+    details: Readonly<{ reason: string; detail?: string }>
+  }>
+  | Readonly<{ state: 'not-eligible'; itemId: string; reason: string }>
+  | Readonly<{ state: 'not-ready'; itemId: string; failureCode: string }>
+  | Readonly<{ state: 'failed'; itemId: string; failureCode: string }>
+  | Readonly<{ state: 'unreachable'; itemId: string }>
+
+/** 解读读口：读已有解读、请求一次解读、读摘要正文。实现留产品侧、由运行时注入。 */
 export type NewsInterpretationPort = Readonly<{
   read: (itemId: string) => Promise<NewsInterpretationReadView>
+  request: (itemId: string) => Promise<NewsInterpretationRequestView>
+  readSummary: (summaryId: string) => Promise<readonly string[] | undefined>
 }>
+
+/** 解读结果文案映射的输入（界面实际传的那几个字段）。 */
+export type NewsInterpretationCopyInput = Readonly<{
+  state?: string
+  failureCode?: string
+  insufficientReason?: string
+  notEligibleReason?: string
+}>
+
+/** 解读结果文案映射的输出：句子键 + 动作 token（可见文案零字面量）。 */
+export type NewsInterpretationCopyEntry = Readonly<{
+  sentenceKey: string
+  action: 'open-settings' | 'retry' | 'refresh' | 'details' | null
+}>
+
+/** 解读结果文案映射函数（产品侧现有 `newsInterpretationResultCopy` 直接赋得上）。 */
+export type NewsInterpretationCopy = (input: NewsInterpretationCopyInput) => NewsInterpretationCopyEntry
+
+/**
+ * 「AI 解读」小节的槽位形状：与产品的 `AiInterpretationSection` 逐字段一致，由产品注入。
+ * 能力包只负责按状态把数据喂给槽位，不拥有这个组件的实现与文案。
+ */
+export type NewsInterpretationSectionProps =
+  | Readonly<{ state: 'idle' }>
+  | Readonly<{
+    state: 'pending'
+    onReadResult?: () => void
+  }>
+  | Readonly<{
+    state: 'failed'
+    failure: Readonly<{ sentence: string; canRetry: boolean }>
+    onRetry?: () => void
+  }>
+  | Readonly<{
+    state: 'ready'
+    meta: Readonly<{ generatedAt: string; evidenceRefCount: number }>
+    audit?: Readonly<{
+      asOf: string
+      dataCutoff: string
+      domains: readonly string[]
+      factCount: number
+      runId?: string
+      snapshotHash?: string
+    }>
+    paragraphs: readonly string[]
+  }>
 
 export type NewsSentimentItemView = {
   itemId: string

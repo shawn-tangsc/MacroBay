@@ -1,8 +1,10 @@
 import { Button, Select } from 'antd'
 
-import type { NewsSentimentText } from './NewsSentimentCard'
 import type { DrawerSourceOption } from './newsSentimentDrawerModel'
-import type { NewsSentimentFilters } from './useNewsSentiment'
+import type { NewsSentimentFilters } from './types'
+import { useNewsSentimentUi } from './runtime'
+
+const BASE = 'pages.intelligence.portal.newsSentiment'
 
 /**
  * 舆情视图的四维筛选：方向、来源、中性、范围。
@@ -11,34 +13,33 @@ import type { NewsSentimentFilters } from './useNewsSentiment'
  * 这整行不进 DOM（不是禁用一排按不动的假控件）。清空按钮只在读者自己筛过东西时出现。
  */
 export function NewsSentimentDrawerFilters(props: {
-  text: NewsSentimentText
   filters: NewsSentimentFilters
   onFilters: (next: Partial<NewsSentimentFilters>) => void
   sourceOptions: readonly DrawerSourceOption[]
 }): React.ReactElement {
-  const { text } = props
+  const { text } = useNewsSentimentUi()
   return (
     <div className="mi-news-drawer__filters">
       <label>
-        <span>{text.drawer.filters.direction}</span>
+        <span>{text(`${BASE}.drawer.filters.direction`)}</span>
         <Select
-          aria-label={text.drawer.filters.direction}
+          aria-label={text(`${BASE}.drawer.filters.direction`)}
           onChange={(value) => props.onFilters({ direction: value })}
           options={[
-            { value: 'all', label: text.drawer.filters.all },
-            { value: 'bullish', label: text.labels.bullish },
-            { value: 'bearish', label: text.labels.bearish },
-            { value: 'neutral', label: text.labels.neutral },
-            { value: 'mixed', label: text.labels.mixed }
+            { value: 'all', label: text(`${BASE}.drawer.filters.all`) },
+            { value: 'bullish', label: text(`${BASE}.labels.bullish`) },
+            { value: 'bearish', label: text(`${BASE}.labels.bearish`) },
+            { value: 'neutral', label: text(`${BASE}.labels.neutral`) },
+            { value: 'mixed', label: text(`${BASE}.labels.mixed`) }
           ]}
           size="small"
           value={props.filters.direction}
         />
       </label>
       <label>
-        <span>{text.drawer.filters.source}</span>
+        <span>{text(`${BASE}.drawer.filters.source`)}</span>
         <Select
-          aria-label={text.drawer.filters.source}
+          aria-label={text(`${BASE}.drawer.filters.source`)}
           onChange={(value) => props.onFilters({ sourceId: value })}
           options={[...props.sourceOptions]}
           size="small"
@@ -46,13 +47,13 @@ export function NewsSentimentDrawerFilters(props: {
         />
       </label>
       <label>
-        <span>{text.neutralFilter.label}</span>
+        <span>{text(`${BASE}.neutralFilter.label`)}</span>
         <Select
-          aria-label={text.neutralFilter.label}
+          aria-label={text(`${BASE}.neutralFilter.label`)}
           onChange={(value: 'include' | 'exclude') => props.onFilters({ includeNeutral: value === 'include' })}
           options={[
-            { value: 'include', label: text.neutralFilter.all },
-            { value: 'exclude', label: text.neutralFilter.exclude }
+            { value: 'include', label: text(`${BASE}.neutralFilter.all`) },
+            { value: 'exclude', label: text(`${BASE}.neutralFilter.exclude`) }
           ]}
           popupMatchSelectWidth={false}
           size="small"
@@ -61,14 +62,14 @@ export function NewsSentimentDrawerFilters(props: {
         />
       </label>
       <label>
-        <span>{text.drawer.filters.scope}</span>
+        <span>{text(`${BASE}.drawer.filters.scope`)}</span>
         <Select
-          aria-label={text.drawer.filters.scope}
+          aria-label={text(`${BASE}.drawer.filters.scope`)}
           onChange={(value) => props.onFilters({ scope: value })}
           options={[
-            { value: 'market', label: text.drawer.scope.market },
-            { value: 'BTC', label: text.drawer.scope.BTC },
-            { value: 'ETH', label: text.drawer.scope.ETH }
+            { value: 'market', label: text(`${BASE}.drawer.scope.market`) },
+            { value: 'BTC', label: text(`${BASE}.drawer.scope.BTC`) },
+            { value: 'ETH', label: text(`${BASE}.drawer.scope.ETH`) }
           ]}
           size="small"
           value={props.filters.scope}
@@ -76,7 +77,7 @@ export function NewsSentimentDrawerFilters(props: {
       </label>
       {props.filters.direction !== 'all' || props.filters.sourceId !== 'all' || props.filters.scope !== 'market' ? (
         <Button className="mi-news-drawer__action" onClick={() => props.onFilters({ direction: 'all', sourceId: 'all', scope: 'market', includeNeutral: true })} size="small">
-          {text.drawer.clearFilters}
+          {text(`${BASE}.drawer.clearFilters`)}
         </Button>
       ) : null}
     </div>

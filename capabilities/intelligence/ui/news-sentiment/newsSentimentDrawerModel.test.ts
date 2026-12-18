@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { NewsSentimentView } from '../../../../service/intelligence/news-sentiment/newsSentimentQuery'
+import type { NewsSentimentView } from '../../contracts/newsSentimentUiContracts'
 import { drawerSourceOptions } from './newsSentimentDrawerModel'
 
 const view = {

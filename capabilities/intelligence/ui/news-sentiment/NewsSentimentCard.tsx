@@ -8,11 +8,9 @@ import { useStateViewText } from '@platform/ui/components/state/stateViewText'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 
-import { useProductTextKey } from '../../../shared/i18n/productTextKey'
-import type { productText } from '../../../shared/i18n/productText'
-import type { NewsSentimentItemView, NewsSentimentView } from '../../../../service/intelligence/news-sentiment/newsSentimentQuery'
-import { NEWS_SENTIMENT_WINDOW_MS } from '@capabilities/intelligence/ui'
-import { usableTranslatedTitle } from '@capabilities/intelligence/ui'
+import type { NewsSentimentItemView, NewsSentimentView } from '../../contracts/newsSentimentUiContracts'
+import { NEWS_SENTIMENT_WINDOW_MS } from '../../schema/newsSentiment'
+import { usableTranslatedTitle } from '../../news-sentiment/newsTitleLanguage'
 import { compareSentimentDrivers } from './newsSentimentDriverOrder'
 import { passesNeutralFilter } from './newsSentimentFilters'
 import { resolveNewsSentimentEmptyState } from './newsSentimentEmptyState'
@@ -20,6 +18,9 @@ import { createIconTextResolver, hasIconText } from './newsSentimentIconText'
 import { isNewsSentimentOutOfDate } from './newsSentimentFreshness'
 import { NewsSentimentAvailabilityVeil, type NewsSentimentAvailability } from './NewsSentimentAvailability'
 import { newsSentimentAutoAnalysisSentence } from './newsSentimentAutoAnalysisCopy'
+import { useNewsSentimentUi, type NewsSentimentTextResolver } from './runtime'
+
+const BASE = 'pages.intelligence.portal.newsSentiment'
 
 /** 空卡片的原因 → 三态。`quiet` / `stale` 是「确实没有数据」，不盖遮罩。 */
 function veilState(state: import('./newsSentimentEmptyState').NewsSentimentEmptyState): NewsSentimentAvailability | undefined {
@@ -30,17 +31,17 @@ function veilState(state: import('./newsSentimentEmptyState').NewsSentimentEmpty
 
 function veilReason(
   state: import('./newsSentimentEmptyState').NewsSentimentEmptyState,
-  text: NewsSentimentText
+  text: NewsSentimentTextResolver
 ): string {
-  if (state.kind === 'sources-disabled') return text.availability.reasonDisabled
-  return state.kind === 'collection-failed' ? text.availability.reasonFailed : text.availability.reasonNeverRan
+  if (state.kind === 'sources-disabled') return text(`${BASE}.availability.reasonDisabled`)
+  return state.kind === 'collection-failed' ? text(`${BASE}.availability.reasonFailed`) : text(`${BASE}.availability.reasonNeverRan`)
 }
 
 function veilActionLabel(
   state: import('./newsSentimentEmptyState').NewsSentimentEmptyState,
-  text: NewsSentimentText
+  text: NewsSentimentTextResolver
 ): string {
-  return state.kind === 'sources-disabled' ? text.availability.actionEnable : text.availability.actionRetry
+  return state.kind === 'sources-disabled' ? text(`${BASE}.availability.actionEnable`) : text(`${BASE}.availability.actionRetry`)
 }
 
 /** 未启用只把读者送到抽屉（不替他开源）；读不到只重试本次读取。没有去处就不给动作。 */
@@ -54,8 +55,6 @@ function veilAction(
   return () => props.onRefresh()
 }
 
-export type NewsSentimentText = typeof productText['zh-CN' | 'en-US']['pages']['intelligence']['portal']['newsSentiment']
-
 /**
  * 一次露出多少条舆情（用户 2026-11-24 定 30）：首屏一页与每次「加载更多」用同一个步长。
  * 筛完不足 30 就显示实际条数——不补空位。
@@ -63,7 +62,6 @@ export type NewsSentimentText = typeof productText['zh-CN' | 'en-US']['pages']['
 export const NEWS_SENTIMENT_VISIBLE_STEP = 30
 
 export function NewsSentimentCard(props: {
-  text: NewsSentimentText
   view?: NewsSentimentView
   loading: boolean
   failed: boolean
@@ -80,7 +78,8 @@ export function NewsSentimentCard(props: {
   /** Clears the neutral filter: the action `filtered-out` advertises. Always provided. */
   onIncludeNeutralChange: (includeNeutral: boolean) => void
 }): React.ReactElement {
-  const { text, view, loading, failed } = props
+  const { text } = useNewsSentimentUi()
+  const { view, loading, failed } = props
   const formatTime = useShellTimeFormat()
   const locale = useShellLanguage()
   const available = view?.state === 'available'
@@ -127,24 +126,15 @@ export function NewsSentimentCard(props: {
     : false
   // IconButton takes keys, not sentences; the resolver never falls back to the key itself.
   const resolveIconText = createIconTextResolver(text)
-  // StateView owns the skeleton and takes only a key for the reason sentence; the five product
-  // sentences carry `{time}`, so the resolver interpolates already-formatted strings.
-  const resolveProductText = useProductTextKey()
   // StateView's own copy (status word, title) stays platform-owned; the reason sentence is ours.
   const resolveStateText = useStateViewText()
-  const resolveStateReason = (key: string, params?: Record<string, string>): string => {
-    const sentence = resolveProductText(key)
-    if (!sentence) return ''
-    return params
-      ? Object.entries(params).reduce((copy, [name, value]) => copy.split(`{${name}}`).join(value), sentence)
-      : sentence
-  }
+  const resolveStateReason = (key: string, params?: Record<string, string>): string => text(key, params)
 
   return (
-    <section className="mi-news-sentiment" data-news-sentiment-card aria-label={text.title}>
+    <section className="mi-news-sentiment" data-news-sentiment-card aria-label={text(`${BASE}.title`)}>
       <header className="mi-news-sentiment__header">
         <Newspaper aria-hidden="true" size={14} />
-        <h2>{text.title}</h2>
+        <h2>{text(`${BASE}.title`)}</h2>
         <div className="mi-news-sentiment__header-actions">
           <Segmented
             ariaLabelKey="pages.intelligence.portal.newsSentiment.neutralFilter.label"
@@ -153,7 +143,7 @@ export function NewsSentimentCard(props: {
               { labelKey: 'pages.intelligence.portal.newsSentiment.neutralFilter.exclude', value: 'exclude' }
             ]}
             onChange={(value) => props.onIncludeNeutralChange(value === 'all')}
-            resolveText={resolveProductText}
+            resolveText={text}
             value={includeNeutral ? 'all' : 'exclude'}
           />
           {hasIconText(text, 'news.sentiment.refresh') ? (
@@ -196,8 +186,7 @@ export function NewsSentimentCard(props: {
             actionLabel={veilActionLabel(emptyState, text)}
             {...(veilAction(emptyState, props) === undefined ? {} : { onAction: veilAction(emptyState, props)! })}
             reason={veilReason(emptyState, text)}
-            state={veilState(emptyState)!}
-            text={text} />
+            state={veilState(emptyState)!} />
         </div>
       ) : emptyState && !causeUnknown ? (
         <EmptyCause
@@ -208,7 +197,7 @@ export function NewsSentimentCard(props: {
         />
       ) : !available ? (
         <div className="mi-news-sentiment__state" data-news-sentiment-state="empty">
-          <p>{text.drawer.emptyFiltered}</p>
+          <p>{text(`${BASE}.drawer.emptyFiltered`)}</p>
         </div>
       ) : visibleDrivers.length === 0 ? (
         // A read that succeeded but whose rows were filtered out is not an empty window: say which
@@ -229,16 +218,16 @@ export function NewsSentimentCard(props: {
             // 自己关的与坏了必须两句话；不带按钮（读者没东西可点）、不带时刻（噪声）。
             <p className="mi-news-sentiment__scoring-paused" data-news-sentiment-scoring-paused role="status">
               {props.view.modelUnavailable.cause === 'model-off'
-                ? text.scoringPaused.off
-                : text.scoringPaused.unavailable}
+                ? text(`${BASE}.scoringPaused.off`)
+                : text(`${BASE}.scoringPaused.unavailable`)}
             </p>
           ) : null}
           {failed && hasRows ? (
             // A refresh that failed keeps what the reader already had; replacing it with an error
             // panel would throw away a reading that is still true, only older.
             <p className="mi-news-sentiment__stale-read" data-news-sentiment-stale-read role="status">
-              <span>{text.staleRead}</span>
-              <button type="button" className="text-action" onClick={props.onRefresh}>{text.retry}</button>
+              <span>{text(`${BASE}.staleRead`)}</span>
+              <button type="button" className="text-action" onClick={props.onRefresh}>{text(`${BASE}.retry`)}</button>
             </p>
           ) : null}
           <div
@@ -256,16 +245,14 @@ export function NewsSentimentCard(props: {
                * 没有那一行，解释只能落在卡片上）。只有 `not-triggered` 出句子；已排上或跑过的
                * 不解释「为什么没跑」——它们本来就在跑或跑过了。
                */
-              const autoSentence = newsSentimentAutoAnalysisSentence(text.autoAnalysis, item.autoAnalysis)
+              const autoSentence = newsSentimentAutoAnalysisSentence(text, item.autoAnalysis)
               // 可访问名要把这句带上：整行是一个 button，`aria-label` 会覆盖行内文字，
               // 不带就等于对读屏读者隐藏了这条新闻「为什么没分析」的唯一出口。
               const translatedTitle = usableTranslatedTitle(item, locale)
               const rowTitle = translatedTitle ?? item.title
               const openLabel = autoSentence === undefined
-                ? text.openItem.replace('{title}', rowTitle)
-                : text.openItemWithAnalysis
-                  .replace('{title}', rowTitle)
-                  .replace('{analysis}', autoSentence)
+                ? text(`${BASE}.openItem`, { title: rowTitle })
+                : text(`${BASE}.openItemWithAnalysis`, { title: rowTitle, analysis: autoSentence })
               return (
                 // 整行即动作（ui-spec「可点击行」）：保留原生 button 与既有 class，antd `Button` 表达不了
                 // 这种多行富内容（换它要重写高度/内距），所以这里按组件表达不了登记。可访问名说明点开去哪；
@@ -298,7 +285,7 @@ export function NewsSentimentCard(props: {
               the slowest source, the rows are still true but they are old, and the reader should know
               that without asking. Same field (`latestKnownItemAt`) as the stale empty state. */}
           {outOfDate && view?.latestKnownItemAt
-            ? <p className="mi-news-sentiment__updated" data-news-sentiment-updated>{text.updatedAt.replace('{time}', formatTime(view.latestKnownItemAt, 'minute'))}</p>
+            ? <p className="mi-news-sentiment__updated" data-news-sentiment-updated>{text(`${BASE}.updatedAt`, { time: formatTime(view.latestKnownItemAt, 'minute') })}</p>
             : null}
         </>
       )}

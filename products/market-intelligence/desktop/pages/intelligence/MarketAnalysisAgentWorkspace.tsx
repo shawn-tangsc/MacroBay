@@ -1,5 +1,5 @@
 import { derivativesText } from '@capabilities/derivatives/ui'
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import type { ReactNode } from 'react'
 import { Button } from 'antd'
@@ -12,9 +12,11 @@ import type { MarketAnalysisTimelineEntry } from '../../shared/ipc/marketAnalysi
 import type { AnalysisSelectionState, UseMarketAnalysisTimelineResult } from './useMarketAnalysisTimeline'
 import { openDshAgentDrawer } from '../../shared/navigation/productShellNavigation'
 import { useMarketAnalysisTimeline } from './useMarketAnalysisTimeline'
-import { NewsSentimentFeature } from '../../features/industry/news-sentiment'
-import { usableTranslatedTitle } from '@capabilities/intelligence/ui'
+import { NewsSentimentFeature, NewsSentimentUiProvider, type NewsSentimentUiRuntime, usableTranslatedTitle } from '@capabilities/intelligence/ui'
 import { newsSentimentClient } from '../../shared/ipc/newsSentimentClient'
+import { newsInterpretationClient, readInterpretationSummary, requestNewsInterpretation } from '../../shared/ipc/newsInterpretationClient'
+import { newsInterpretationResultCopy } from '../../shared/i18n/newsInterpretationResultCopy'
+import { AiInterpretationSection } from '../../features/shared/AiInterpretationSection'
 import type { MarketAnalysisTimelineText } from './MarketAnalysisTimeline'
 import { useProductTextKey } from '../../shared/i18n/productTextKey'
 import { analysisWorkspacePolicy } from '../../../contracts/analysisWorkspaceContracts'
@@ -151,11 +153,21 @@ export function MarketAnalysisAgentWorkspace({ text, language = 'zh-CN', onOpenS
       ].join('\n')
     }
   } : undefined
-  const newsNode = <NewsSentimentFeature
+  const newsRuntime = useMemo<NewsSentimentUiRuntime>(() => ({
+    text: resolveProductText,
+    sentimentClient: newsSentimentClient,
+    interpretationClient: {
+      read: newsInterpretationClient.read,
+      request: requestNewsInterpretation,
+      readSummary: readInterpretationSummary
+    },
+    interpretationCopy: newsInterpretationResultCopy,
+    aiInterpretationSlot: AiInterpretationSection
+  }), [resolveProductText])
+  const newsNode = <NewsSentimentUiProvider runtime={newsRuntime}><NewsSentimentFeature
     {...(onOpenSettings === undefined ? {} : { onOpenSettings })}
-    text={text.newsSentiment}
     onSelectContext={(item) => { onClearSelectedContext?.(); setSelectedNews({ itemId: item.itemId, title: usableTranslatedTitle(item, language) ?? item.title }) }}
-  />
+  /></NewsSentimentUiProvider>
   return <aside ref={container} className="mi-analysis-agent-workspace" aria-label={t.title}>
     {/* The policy card keeps its own row; the calendar and the news share what is left in half. */}
     {railHeader}

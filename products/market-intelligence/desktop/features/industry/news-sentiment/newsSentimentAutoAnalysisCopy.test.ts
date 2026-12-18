@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
 import type { NewsSentimentSkipReason } from '@capabilities/intelligence'
+import { newsSentimentAutoAnalysisSentence } from '@capabilities/intelligence/ui'
 import { productText } from '../../../shared/i18n/productText'
-import { newsSentimentAutoAnalysisSentence } from './newsSentimentAutoAnalysisCopy'
+import { resolveProductTextKey } from '../../../shared/i18n/productTextKey'
 
-const zh = productText['zh-CN'].pages.intelligence.portal.newsSentiment.autoAnalysis
-const en = productText['en-US'].pages.intelligence.portal.newsSentiment.autoAnalysis
+const zh = (key: string, params?: Readonly<Record<string, string | number>>): string => resolveProductTextKey('zh-CN', key, params)
+const en = (key: string, params?: Readonly<Record<string, string | number>>): string => resolveProductTextKey('en-US', key, params)
+const zhCopy = productText['zh-CN'].pages.intelligence.portal.newsSentiment.autoAnalysis
+const enCopy = productText['en-US'].pages.intelligence.portal.newsSentiment.autoAnalysis
 
 /**
  * 每个模块闸码都要有一句中文和一句英文。
@@ -79,12 +82,12 @@ describe('newsSentimentAutoAnalysisSentence', () => {
 describe('auto analysis copy coverage', () => {
   it('has a sentence for every module gate reason in both languages', () => {
     for (const code of Object.keys(policyReasons) as NewsSentimentSkipReason[]) {
-      expect(zh.reasons[code], `zh-CN missing ${code}`).toBeTruthy()
-      expect(en.reasons[code], `en-US missing ${code}`).toBeTruthy()
+      expect(zhCopy.reasons[code], `zh-CN missing ${code}`).toBeTruthy()
+      expect(enCopy.reasons[code], `en-US missing ${code}`).toBeTruthy()
     }
   })
 
   it('keeps the same code set in both languages', () => {
-    expect(Object.keys(zh.reasons).sort()).toEqual(Object.keys(en.reasons).sort())
+    expect(Object.keys(zhCopy.reasons).sort()).toEqual(Object.keys(enCopy.reasons).sort())
   })
 })

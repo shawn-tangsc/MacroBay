@@ -1,4 +1,3 @@
-import { Button } from 'antd'
 import { MoreVertical } from 'lucide-react'
 
 import { IconButton } from '@platform/ui/components/icon-button'
@@ -6,12 +5,13 @@ import { StateView } from '@platform/ui/components/state'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 
-import type { NewsSentimentFilters } from './useNewsSentiment'
-import type { NewsSentimentItemView } from '../../../../service/intelligence/news-sentiment/newsSentimentQuery'
-import { usableTranslatedTitle } from '@capabilities/intelligence/ui'
+import type { NewsSentimentItemView } from '../../contracts/newsSentimentUiContracts'
+import { usableTranslatedTitle } from '../../news-sentiment/newsTitleLanguage'
 import { createIconTextResolver, hasIconText } from './newsSentimentIconText'
-import type { NewsSentimentText } from './NewsSentimentCard'
 import type { StateViewTextKey } from '@platform/ui/components/state'
+import { useNewsSentimentUi } from './runtime'
+
+const BASE = 'pages.intelligence.portal.newsSentiment'
 
 /**
  * 抽屉左栏：列表区的全部「没有行」分支 + 行本身（含整行即动作、行内「更多」）。
@@ -20,7 +20,6 @@ import type { StateViewTextKey } from '@platform/ui/components/state'
  * 抽出的只是一个自洽的渲染块，状态仍由抽屉持有，这里只接它算好的东西。
  */
 export function NewsSentimentDrawerList(props: Readonly<{
-  text: NewsSentimentText
   resolveStateText: (key: StateViewTextKey) => string
   failed: boolean
   loading: boolean
@@ -33,9 +32,9 @@ export function NewsSentimentDrawerList(props: Readonly<{
   onRefresh: () => void
   onClearFilters: () => void
 }>): React.ReactElement {
+  const { text } = useNewsSentimentUi()
   const formatTime = useShellTimeFormat()
   const locale = useShellLanguage()
-  const { text } = props
   const resolveIconText = createIconTextResolver(text)
   return (
           <div className="mi-news-drawer__list" role="list">
@@ -53,8 +52,8 @@ export function NewsSentimentDrawerList(props: Readonly<{
               // A failed refresh keeps the rows this drawer already had; the note says so instead
               // of replacing a still-true reading with an error panel.
               <p className="mi-news-drawer__stale-read" data-news-sentiment-stale-read role="status">
-                <span>{text.staleRead}</span>
-                <button type="button" className="text-action" onClick={props.onRefresh}>{text.retry}</button>
+                <span>{text(`${BASE}.staleRead`)}</span>
+                <button type="button" className="text-action" onClick={props.onRefresh}>{text(`${BASE}.retry`)}</button>
               </p>
             ) : null}
             {!props.failed && props.loading && !props.hasView ? (
@@ -86,7 +85,7 @@ export function NewsSentimentDrawerList(props: Readonly<{
                 aria-current={row.itemId === props.activeId}
                 // 整行即动作（ui-spec「可点击行」）：原生 button 保留，antd `Button` 表达不了这种
                 // 多行富内容；可访问名说明点开哪一条，键盘与焦点环由原生 button + 全仓 `:focus-visible` 提供。
-                aria-label={text.openItem.replace('{title}', title)}
+                aria-label={text(`${BASE}.openItem`, { title })}
                 className="mi-news-drawer__row-open"
                 onClick={() => { props.onOpenRow(row) }}
                 // 行菜单常开：菜单里只有 AI 解读一项，右键随时可开。

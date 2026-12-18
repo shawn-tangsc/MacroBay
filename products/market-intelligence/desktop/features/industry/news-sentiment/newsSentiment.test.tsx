@@ -5,14 +5,25 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { NewsSentimentView } from '../../../../service/intelligence/news-sentiment/newsSentimentQuery'
 import type { NewsSentimentSettingsView } from '@capabilities/intelligence'
+import {
+  NEWS_INTERPRETATION_POLL_MS,
+  NEWS_INTERPRETATION_WAIT_MS,
+  NEWS_SENTIMENT_BACKOFF_REASON_CODE,
+  NewsSentimentCard,
+  NewsSentimentDrawer,
+  NewsSentimentFeature,
+  NewsSentimentUiProvider,
+  createIconTextResolver,
+  hasIconText,
+  type NewsSentimentUiRuntime
+} from '@capabilities/intelligence/ui'
 import { productText } from '../../../shared/i18n/productText'
+import { resolveProductTextKey } from '../../../shared/i18n/productTextKey'
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import type { NewsSentimentClient } from '../../../shared/ipc/newsSentimentClient'
-import { NEWS_SENTIMENT_BACKOFF_REASON_CODE, NewsSentimentDrawer } from './NewsSentimentDrawer'
-import { NewsSentimentFeature } from './NewsSentimentFeature'
-import { NewsSentimentCard } from './NewsSentimentCard'
-import { createIconTextResolver, hasIconText } from './newsSentimentIconText'
-import { NEWS_INTERPRETATION_POLL_MS, NEWS_INTERPRETATION_WAIT_MS } from './useNewsInterpretationView'
+import { newsInterpretationClient, readInterpretationSummary, requestNewsInterpretation } from '../../../shared/ipc/newsInterpretationClient'
+import { newsInterpretationResultCopy } from '../../../shared/i18n/newsInterpretationResultCopy'
+import { AiInterpretationSection } from '../../shared/AiInterpretationSection'
 
 const text = productText['zh-CN'].pages.intelligence.portal.newsSentiment
 
@@ -65,6 +76,21 @@ function client(overrides: Partial<NewsSentimentClient> = {}): NewsSentimentClie
   }
 }
 
+function runtime(overrides: Partial<NewsSentimentUiRuntime> = {}): NewsSentimentUiRuntime {
+  return {
+    text: (key, params) => resolveProductTextKey('zh-CN', key, params),
+    sentimentClient: client(),
+    interpretationClient: {
+      read: newsInterpretationClient.read,
+      request: requestNewsInterpretation,
+      readSummary: readInterpretationSummary
+    },
+    interpretationCopy: newsInterpretationResultCopy,
+    aiInterpretationSlot: AiInterpretationSection,
+    ...overrides
+  }
+}
+
 let root: Root | undefined
 afterEach(() => {
   act(() => root?.unmount())
@@ -76,7 +102,7 @@ async function mount(node: React.ReactElement): Promise<HTMLElement> {
   const container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
-  await act(async () => { root?.render(node) })
+  await act(async () => { root?.render(<NewsSentimentUiProvider runtime={runtime()}>{node}</NewsSentimentUiProvider>) })
   await act(async () => {})
   return container
 }
@@ -108,7 +134,6 @@ async function mountDrawer(overrides: Partial<Parameters<typeof NewsSentimentDra
       patrolLoading={false}
       onPatrolRetry={() => undefined}
       resolveStateText={(key) => key}
-      text={text}
       view={VIEW}
       window="24h"
       {...overrides} />
@@ -120,7 +145,7 @@ const mountCard = (view: NewsSentimentView, props: Partial<Parameters<typeof New
     <NewsSentimentCard failed={false} loading={false}
       onIncludeNeutralChange={() => undefined}
       onWidenWindow={() => undefined}
-      onRefresh={props.onRefresh ?? (() => undefined)} onSelectItem={() => undefined} text={text} view={view} {...props} />
+      onRefresh={props.onRefresh ?? (() => undefined)} onSelectItem={() => undefined} view={view} {...props} />
   )
 
 describe('an empty card that actually has unjudged news', () => {
@@ -186,11 +211,11 @@ describe('icon label keys', () => {
   // The icon triggers take an open string key, so an unknown key must not be read out loud: reading
   // "news.sentiment.unknown" to a user is worse than hiding the trigger.
   it('resolves a known key and never answers with an unknown one', () => {
-    const resolve = createIconTextResolver(text)
+    const resolve = createIconTextResolver((key) => resolveProductTextKey('zh-CN', key))
     expect(resolve('news.sentiment.settings')).toBe(text.settings)
     expect(resolve('news.sentiment.unknown')).toBe('')
     expect(resolve('news.sentiment.unknown')).not.toBe('news.sentiment.unknown')
-    expect(hasIconText(text, 'news.sentiment.unknown' as never)).toBe(false)
+    expect(hasIconText((key) => resolveProductTextKey('zh-CN', key), 'news.sentiment.unknown' as never)).toBe(false)
   })
 
   it('never puts a key into a rendered screen-reader name', async () => {
@@ -208,7 +233,7 @@ describe('the settings entry lives in the drawer only', () => {
         client={client({ query: async () => VIEW })}
         now={() => new Date('2026-10-24T13:00:00.000Z')}
         onOpenSettings={onOpenSettings}
-        text={text} />
+        />
     )
     // 用户 2026-11-11 点名删掉卡片上那颗：只剩抽屉一处，不许留第二颗。
     const entry = [...container.querySelectorAll<HTMLElement>('button[aria-label]')]
@@ -225,7 +250,7 @@ describe('a read that has not settled is not a failure', () => {
     let settle: ((value: NewsSentimentView) => void) | undefined
     const query = vi.fn(() => new Promise<NewsSentimentView>((resolve) => { settle = resolve }))
     const container = await mount(
-      <NewsSentimentFeature text={text} client={client({ query })} now={() => new Date('2026-10-24T13:00:00.000Z')} />
+      <NewsSentimentFeature client={client({ query })} now={() => new Date('2026-10-24T13:00:00.000Z')} />
     )
 
     expect(container.querySelector('.loading-state')).not.toBeNull()
@@ -245,7 +270,7 @@ describe('a read that has not settled is not a failure', () => {
   it('shows an error with a retry only after a read really failed', async () => {
     const query = vi.fn(async () => { throw new Error('boom') })
     const container = await mount(
-      <NewsSentimentFeature text={text} client={client({ query })} now={() => new Date('2026-10-24T13:00:00.000Z')} />
+      <NewsSentimentFeature client={client({ query })} now={() => new Date('2026-10-24T13:00:00.000Z')} />
     )
     expect(container.querySelector('.state-view--error')).not.toBeNull()
     expect(container.querySelector('.mi-news-sentiment .state-view--error button')).not.toBeNull()
@@ -258,7 +283,7 @@ describe('a read that has not settled is not a failure', () => {
     // A refresh moves the as-of instant, so the hook's effect actually re-reads.
     let tick = 0
     const container = await mount(
-      <NewsSentimentFeature text={text} client={client({ query })} now={() => new Date(Date.UTC(2026, 9, 24, 13, 0, tick++))} />
+      <NewsSentimentFeature client={client({ query })} now={() => new Date(Date.UTC(2026, 9, 24, 13, 0, tick++))} />
     )
     expect(container.querySelectorAll('.mi-news-sentiment__drivers button').length).toBeGreaterThan(0)
 
@@ -285,7 +310,7 @@ describe('a read that never answers has a deadline', () => {
     try {
       const query = vi.fn(() => new Promise<NewsSentimentView>(() => {}))
       const container = await mount(
-        <NewsSentimentFeature readDeadlineMs={30} readRetryDelayMs={10} text={text} client={client({ query })} now={() => new Date('2026-10-24T13:00:00.000Z')} />
+        <NewsSentimentFeature readDeadlineMs={30} readRetryDelayMs={10} client={client({ query })} now={() => new Date('2026-10-24T13:00:00.000Z')} />
       )
       expect(container.querySelector('.state-view--error')).toBeNull()
       // 超时现在先给一次机会（2026-12-04：慢不等于坏），所以要等**第二次**超时才判失败。
@@ -313,7 +338,7 @@ describe('a slow read is retried once before it is called a failure', () => {
         .mockImplementationOnce(() => new Promise<NewsSentimentView>(() => {}))
         .mockResolvedValueOnce(VIEW)
       const container = await mount(
-        <NewsSentimentFeature readDeadlineMs={30} readRetryDelayMs={10} text={text} client={client({ query })} now={() => new Date('2026-10-24T13:00:00.000Z')} />
+        <NewsSentimentFeature readDeadlineMs={30} readRetryDelayMs={10} client={client({ query })} now={() => new Date('2026-10-24T13:00:00.000Z')} />
       )
       await act(async () => { vi.advanceTimersByTime(31) })
       await act(async () => { vi.advanceTimersByTime(11) })
@@ -331,7 +356,7 @@ describe('a slow read is retried once before it is called a failure', () => {
     try {
       const query = vi.fn(() => new Promise<NewsSentimentView>(() => {}))
       const container = await mount(
-        <NewsSentimentFeature readDeadlineMs={30} readRetryDelayMs={10} text={text} client={client({ query })} now={() => new Date('2026-10-24T13:00:00.000Z')} />
+        <NewsSentimentFeature readDeadlineMs={30} readRetryDelayMs={10} client={client({ query })} now={() => new Date('2026-10-24T13:00:00.000Z')} />
       )
       await act(async () => { vi.advanceTimersByTime(31) })
       await act(async () => { vi.advanceTimersByTime(11) })
@@ -351,7 +376,7 @@ describe('a slow read is retried once before it is called a failure', () => {
     try {
       const query = vi.fn(async () => { throw new Error('boom') })
       await mount(
-        <NewsSentimentFeature text={text} client={client({ query })} now={() => new Date('2026-10-24T13:00:00.000Z')} />
+        <NewsSentimentFeature client={client({ query })} now={() => new Date('2026-10-24T13:00:00.000Z')} />
       )
       const lines = warn.mock.calls.map((call) => String(call[0]))
       const marker = lines.find((line) => line.includes('MI_NEWS_SENTIMENT_READ_FAILED'))
@@ -398,7 +423,6 @@ describe('the drawer does not answer before its reads do', () => {
           onRefresh={() => undefined}
           onSelectItem={() => undefined}
           onWidenWindow={() => undefined}
-          text={text}
           view={view} />
       </ShellLanguageProvider>
     )
@@ -409,7 +433,7 @@ describe('the drawer does not answer before its reads do', () => {
   it('does not call the body missing while the detail read is still in flight', async () => {
     let resolveDetail: ((value: unknown) => void) | undefined
     const getItem = vi.fn(() => new Promise((resolve) => { resolveDetail = resolve }))
-    const container = await mount(<NewsSentimentFeature text={text} client={client({ getItem: getItem as never })} now={() => new Date('2026-10-24T13:00:00.000Z')} />)
+    const container = await mount(<NewsSentimentFeature client={client({ getItem: getItem as never })} now={() => new Date('2026-10-24T13:00:00.000Z')} />)
     await openList(container)
     const body = document.body.querySelector('.mi-news-drawer__bodytext')
     expect(body?.textContent ?? '').not.toContain(text.drawer.detail.noBody)
@@ -543,7 +567,7 @@ describe('card empty states', () => {
 
 describe('NewsSentimentFeature', () => {
   it('shows the summary and the top drivers', async () => {
-    const container = await mount(<NewsSentimentFeature text={text} client={client()} now={() => new Date('2026-10-24T13:00:00.000Z')} />)
+    const container = await mount(<NewsSentimentFeature client={client()} now={() => new Date('2026-10-24T13:00:00.000Z')} />)
     // 方向 pill 已删（用户 2026-12-13：方向只作内部标签、不外显）：卡片正文不再出现「偏多 / 偏空」。
     const cardText = container.querySelector('[data-news-sentiment-card]')?.textContent ?? ''
     expect(cardText).not.toContain('偏多')
@@ -574,14 +598,13 @@ describe('NewsSentimentFeature', () => {
         onRefresh={() => undefined}
         onSelectItem={() => undefined}
         onWidenWindow={() => undefined}
-        text={text}
         view={view} />
     )
     expect(container.querySelector('.mi-news-sentiment__rules-chip')).toBeNull()
   })
 
   it('opens the drawer and lists every item', async () => {
-    const container = await mount(<NewsSentimentFeature text={text} client={client()} now={() => new Date('2026-10-24T13:00:00.000Z')} />)
+    const container = await mount(<NewsSentimentFeature client={client()} now={() => new Date('2026-10-24T13:00:00.000Z')} />)
     await openList(container)
     expect(document.body.textContent).toContain('Binance Will Delist XYZ Perpetual')
     expect(document.body.querySelectorAll('.mi-news-drawer__row-open')).toHaveLength(2)
@@ -595,7 +618,7 @@ describe('NewsSentimentFeature', () => {
       quarantinedCopy: '/tmp/intelligence-news-sentiment.sqlite.corrupt-1'
     }))
     const container = await mount(
-      <NewsSentimentFeature text={text} client={client({ rebuild })} now={() => new Date('2026-10-24T13:00:00.000Z')} />
+      <NewsSentimentFeature client={client({ rebuild })} now={() => new Date('2026-10-24T13:00:00.000Z')} />
     )
     await openList(container)
     const rebuildButton = [...document.body.querySelectorAll('button')]
@@ -629,7 +652,7 @@ describe('NewsSentimentFeature', () => {
       const item = VIEW.items.find((entry) => entry.itemId === input.itemId)!
       return { ...item, asOf: input.asOf, bodyExcerpt: `body:${item.itemId}` }
     })
-    const container = await mount(<NewsSentimentFeature text={text} client={client({ getItem })} now={() => new Date('2026-10-24T13:00:00.000Z')} />)
+    const container = await mount(<NewsSentimentFeature client={client({ getItem })} now={() => new Date('2026-10-24T13:00:00.000Z')} />)
     await openList(container)
     const rows = [...document.body.querySelectorAll<HTMLButtonElement>('.mi-news-drawer__row-open')]
     await act(async () => { rows[1]?.click() })
@@ -648,7 +671,7 @@ describe('NewsSentimentFeature', () => {
   it('treats a neutral-only window filtered out as a filter, with one empty state on screen', async () => {
     const neutralOnly = { ...VIEW, items: [{ ...VIEW.items[0]!, itemId: 'item-neutral', polarity: 'neutral' as const }] }
     const container = await mount(
-      <NewsSentimentFeature text={text} client={client({ query: vi.fn(async () => neutralOnly) })} now={() => new Date('2026-10-24T13:00:00.000Z')} />
+      <NewsSentimentFeature client={client({ query: vi.fn(async () => neutralOnly) })} now={() => new Date('2026-10-24T13:00:00.000Z')} />
     )
     await openList(container)
     const exclude = [...container.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')]
@@ -678,7 +701,7 @@ describe('NewsSentimentFeature', () => {
   })
 
   it('keeps the row a list item and the button inside it, with a more trigger', async () => {
-    const container = await mount(<NewsSentimentFeature text={text} client={client()} now={() => new Date('2026-10-24T13:00:00.000Z')} />)
+    const container = await mount(<NewsSentimentFeature client={client()} now={() => new Date('2026-10-24T13:00:00.000Z')} />)
     await openList(container)
     const items = [...document.body.querySelectorAll('[role="listitem"]')]
     expect(items).toHaveLength(2)
@@ -704,7 +727,7 @@ describe('NewsSentimentFeature', () => {
       const item = VIEW.items.find((entry) => entry.itemId === input.itemId)!
       return { ...item, asOf: input.asOf, bodyExcerpt: `body:${item.itemId}` }
     })
-    const container = await mount(<NewsSentimentFeature text={text} client={client({ getItem })} now={() => new Date('2026-10-24T13:00:00.000Z')} />)
+    const container = await mount(<NewsSentimentFeature client={client({ getItem })} now={() => new Date('2026-10-24T13:00:00.000Z')} />)
     await openList(container)
     const rows = [...document.body.querySelectorAll<HTMLButtonElement>('.mi-news-drawer__row-open')]
     await act(async () => { rows[1]?.click() })
@@ -719,7 +742,7 @@ describe('NewsSentimentFeature', () => {
       const item = VIEW.items.find((entry) => entry.itemId === input.itemId)!
       return { ...item, asOf: input.asOf, bodyExcerpt: `body:${item.itemId}` }
     })
-    const container = await mount(<NewsSentimentFeature text={text} client={client({ getItem })} now={() => new Date('2026-10-24T13:00:00.000Z')} />)
+    const container = await mount(<NewsSentimentFeature client={client({ getItem })} now={() => new Date('2026-10-24T13:00:00.000Z')} />)
     const cardItems = [...container.querySelectorAll<HTMLButtonElement>('.mi-news-sentiment__drivers button')]
     await act(async () => { cardItems[1]?.click() })
     await act(async () => {})
@@ -738,7 +761,7 @@ describe('NewsSentimentFeature', () => {
       const item = VIEW.items.find((entry) => entry.itemId === input.itemId)!
       return { ...item, asOf: input.asOf, bodyExcerpt: `body:${item.itemId}` }
     })
-    const container = await mount(<NewsSentimentFeature text={text} client={client({ getItem })} now={() => new Date('2026-10-24T13:00:00.000Z')} />)
+    const container = await mount(<NewsSentimentFeature client={client({ getItem })} now={() => new Date('2026-10-24T13:00:00.000Z')} />)
     await openList(container)
     expect(document.body.querySelector('.mi-news-drawer__bodytext')?.textContent).toContain('body:item-a')
     const rows = [...document.body.querySelectorAll<HTMLButtonElement>('.mi-news-drawer__row-open')]
@@ -752,7 +775,7 @@ describe('NewsSentimentFeature', () => {
   it('keeps the neutral filter on the shared segmented base', async () => {
     // The segment class is one mutually exclusive value on the platform Segmented: a labelled group,
     // exactly one Tab stop, arrow keys move focus and Enter/Space select. No second implementation.
-    const container = await mount(<NewsSentimentFeature text={text} client={client()} now={() => new Date('2026-10-24T13:00:00.000Z')} />)
+    const container = await mount(<NewsSentimentFeature client={client()} now={() => new Date('2026-10-24T13:00:00.000Z')} />)
     const group = container.querySelector('[role="group"][aria-label]')
     expect(group).toBeTruthy()
     const options = [...(group?.querySelectorAll('button[aria-pressed]') ?? [])]
@@ -769,7 +792,7 @@ describe('NewsSentimentFeature', () => {
       .mockResolvedValue(VIEW)
     let tick = 0
     const now = () => new Date(Date.UTC(2026, 9, 24, 13, 0, tick++))
-    const container = await mount(<NewsSentimentFeature text={text} client={client({ query })} now={now} />)
+    const container = await mount(<NewsSentimentFeature client={client({ query })} now={now} />)
     await act(async () => {})
     expect(container.querySelector('[data-news-sentiment-state="unavailable"]')).toBeTruthy()
     // Structural selector: antd puts a space between two CJK characters, so the label reads 重 试.
@@ -781,7 +804,7 @@ describe('NewsSentimentFeature', () => {
   })
 
   it('opens the row menu from the keyboard, not only by right-click', async () => {
-    const container = await mount(<NewsSentimentFeature text={text} client={client()} now={() => new Date('2026-10-24T13:00:00.000Z')} />)
+    const container = await mount(<NewsSentimentFeature client={client()} now={() => new Date('2026-10-24T13:00:00.000Z')} />)
     await openList(container)
     const row = document.body.querySelector<HTMLButtonElement>('.mi-news-drawer__row-open')
     expect(row).toBeTruthy()
@@ -800,7 +823,7 @@ describe('NewsSentimentFeature', () => {
       readiness: { total: 4, enabledCount: 0, failedCount: 0, neverRanCount: 0, failedSourceIds: [], neverRanSourceIds: [] }
     }))
     const container = await mount(
-      <NewsSentimentFeature text={text} client={client({ query })} onOpenSettings={onOpenSources} now={() => new Date('2026-10-24T13:00:00.000Z')} />
+      <NewsSentimentFeature client={client({ query })} onOpenSettings={onOpenSources} now={() => new Date('2026-10-24T13:00:00.000Z')} />
     )
     await act(async () => {})
 
@@ -840,7 +863,7 @@ describe('NewsSentimentFeature', () => {
   })
 
   it('names the widest window by its real cap and never says "all"', async () => {
-    const container = await mount(<NewsSentimentFeature text={text} client={client()} now={() => new Date('2026-10-24T13:00:00.000Z')} />)
+    const container = await mount(<NewsSentimentFeature client={client()} now={() => new Date('2026-10-24T13:00:00.000Z')} />)
     await openList(container)
     const selector = document.body.querySelector<HTMLElement>('.mi-news-drawer__time .ant-select-selector')
     await act(async () => { selector?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })) })
@@ -895,7 +918,7 @@ describe('NewsSentimentFeature', () => {
     const container = await mount(
       <NewsSentimentCard failed={false} loading={false}
         onIncludeNeutralChange={() => undefined} onWidenWindow={() => undefined}
-        onRefresh={() => undefined} onSelectItem={() => undefined} text={text}
+        onRefresh={() => undefined} onSelectItem={() => undefined}
         view={{
           ...VIEW, state: 'empty', summary: undefined, items: [],
           readiness: { total: 4, enabledCount: 4, failedCount: 0, neverRanCount: 0, failedSourceIds: [], neverRanSourceIds: [], lastSuccessAt: '2026-10-24T12:00:00.000Z' }
@@ -912,7 +935,7 @@ describe('NewsSentimentFeature', () => {
     const container = await mount(
       <NewsSentimentCard failed={false} loading={false}
         onIncludeNeutralChange={() => undefined} onWidenWindow={() => undefined}
-        onRefresh={() => undefined} onSelectItem={() => undefined} text={text}
+        onRefresh={() => undefined} onSelectItem={() => undefined}
         view={{ ...VIEW, state: 'empty', summary: undefined, items: [] }} />
     )
     expect(container.textContent).toContain(text.unavailable)
@@ -929,7 +952,7 @@ describe('settings entry', () => {
 
   it('draws no settings entry when the host gives it nowhere to go (no local surface, no dead button)', async () => {
     const container = await mount(
-      <NewsSentimentFeature text={text} client={client({ query: vi.fn(async () => VIEW) })} now={() => new Date('2026-10-24T13:00:00.000Z')} />
+      <NewsSentimentFeature client={client({ query: vi.fn(async () => VIEW) })} now={() => new Date('2026-10-24T13:00:00.000Z')} />
     )
 
     expect(settingsTrigger(container)).toBeNull()
@@ -940,7 +963,6 @@ describe('settings entry', () => {
     const container = await mount(
       <NewsSentimentFeature
         onOpenSettings={onOpenSettings}
-        text={text}
         client={client({ query: vi.fn(async () => VIEW) })}
         now={() => new Date('2026-10-24T13:00:00.000Z')} />
     )
@@ -1438,7 +1460,6 @@ it('retries a startup race instead of reporting a read failure on the first unav
     <NewsSentimentFeature
       readDeadlineMs={2000}
       readRetryDelayMs={5}
-      text={text}
       client={client({ query })}
       now={() => new Date('2026-10-24T13:00:00.000Z')}
     />
@@ -1616,26 +1637,27 @@ describe('详情：正文单独成段、默认折叠（用户 2026-12-08 看图�
     const restore = stubBox({ scrollHeight: 600, clientHeight: 60 })
     try {
       const build = (open: boolean) => (
-        <NewsSentimentDrawer
-          client={bodyClient(LONG_BODY)}
-          failed={false}
-          filters={{ direction: 'all', sourceId: 'all', scope: 'market', includeNeutral: true }}
-          focusItemId="item-a"
-          loading={false}
-          onClose={() => undefined}
-          onFilters={() => undefined}
-          onRefresh={() => undefined}
-          onWindowChange={() => undefined}
-          onPatrolRetry={() => undefined}
-          open={open}
-          patrol={{ rounds: [], dailySummaries: [] }}
-          patrolFailed={false}
-          patrolLoading={false}
-          resolveStateText={(key) => key}
-          text={text}
-          view={withReason()}
-          window="24h"
-        />
+        <NewsSentimentUiProvider runtime={runtime()}>
+          <NewsSentimentDrawer
+            client={bodyClient(LONG_BODY)}
+            failed={false}
+            filters={{ direction: 'all', sourceId: 'all', scope: 'market', includeNeutral: true }}
+            focusItemId="item-a"
+            loading={false}
+            onClose={() => undefined}
+            onFilters={() => undefined}
+            onRefresh={() => undefined}
+            onWindowChange={() => undefined}
+            onPatrolRetry={() => undefined}
+            open={open}
+            patrol={{ rounds: [], dailySummaries: [] }}
+            patrolFailed={false}
+            patrolLoading={false}
+            resolveStateText={(key) => key}
+            view={withReason()}
+            window="24h"
+          />
+        </NewsSentimentUiProvider>
       )
       await mount(build(true))
       await act(async () => {})
@@ -1725,7 +1747,7 @@ describe('打分模型暂停（页面 2026-12-11 签字）', () => {
   const mountCard = async (view: NewsSentimentView) => mount(<NewsSentimentCard failed={false} loading={false}
     onIncludeNeutralChange={() => undefined} onRefresh={() => undefined}
     onSelectItem={() => undefined} onWidenWindow={() => undefined}
-    text={text} view={view} />)
+    view={view} />)
 
   it('不可用：一行中性说明，不带按钮、不带时刻', async () => {
     const container = await mountCard(paused('model-unavailable'))
@@ -1773,7 +1795,7 @@ describe('受众标签：有就显示、没有不留空位（用户 2026-12-09�
     const container = await mount(<NewsSentimentCard failed={false} loading={false}
       onIncludeNeutralChange={() => undefined} onRefresh={() => undefined}
       onSelectItem={() => undefined} onWidenWindow={() => undefined}
-      text={text} view={withAudience('做ETH合约的短线交易者')} />)
+      view={withAudience('做ETH合约的短线交易者')} />)
     // 标题行是 flex 行，受众是开放长度文本：放进去两边互相压缩，标签折行、标题每行少一半字。
     // 谁把它加回这一行，这条就红。
     const line = container.querySelector('.mi-news-sentiment__driver-line')
@@ -1865,7 +1887,7 @@ describe('NewsSentimentFeature 的巡榜读数', () => {
       dailySummaries: []
     }))
     const container = await mount(
-      <NewsSentimentFeature client={client({ getPatrol })} now={() => new Date('2026-10-24T13:00:00.000Z')} text={text} />
+      <NewsSentimentFeature client={client({ getPatrol })} now={() => new Date('2026-10-24T13:00:00.000Z')} />
     )
     expect(getPatrol).not.toHaveBeenCalled()
     await openList(container)

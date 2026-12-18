@@ -3,6 +3,7 @@ import {
   type NewsInterpretationReadResult,
   type NewsInterpretationRequestResult
 } from '../../../contracts/marketAnalysisIpcContracts'
+import type { NewsInterpretationRequestView as NewsInterpretationPortRequestView } from '@capabilities/intelligence/ui'
 
 const PRODUCT_ID = 'market-intelligence'
 
@@ -60,6 +61,14 @@ export async function readInterpretationSummary(summaryId: string): Promise<read
 export type NewsInterpretationRequestView =
   | NewsInterpretationRequestResult
   | Readonly<{ state: 'unreachable'; itemId: string }>
+
+/**
+ * 可编译判据（2026-12-19）：产品写端点的每一种结局都能被能力端口
+ * `NewsInterpretationRequestView` 表示。产品新增状态/收窄字段时这里编译红，
+ * 不必等到装配处的函数赋值才发现端口装不下。
+ */
+export type NewsInterpretationRequestViewFitsPort =
+  NewsInterpretationRequestView extends NewsInterpretationPortRequestView ? true : never
 
 /**
  * 触发一次「AI 解读」。结果只回业务联合：`queued` / `already-available` / `in-flight` /

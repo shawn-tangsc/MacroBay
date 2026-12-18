@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import type { NewsSentimentSymbol, NewsSentimentWindow } from '@capabilities/intelligence'
-import type { NewsSentimentView } from '../../../../service/intelligence/news-sentiment/newsSentimentQuery'
-import type { NewsSentimentClient } from '../../../shared/ipc/newsSentimentClient'
+import type { NewsSentimentSymbol, NewsSentimentWindow } from '../../schema/newsSentiment'
+import type { NewsSentimentView } from '../../contracts/newsSentimentUiContracts'
+import type { NewsSentimentClientPort } from '../../contracts/newsSentimentUiContracts'
 
-import type { NewsSentimentFilters } from '@capabilities/intelligence/ui'
+import type { NewsSentimentFilters } from './types'
 
 export type { NewsSentimentFilters }
 
@@ -60,7 +60,7 @@ function logReadFailed(reason: 'deadline' | 'unavailable' | 'threw', detail: Rec
 
 /** One read per window/refresh. Never polls: the dashboard is a snapshot, not a stream. */
 export function useNewsSentiment(input: {
-  client: Pick<NewsSentimentClient, 'query'>
+  client: Pick<NewsSentimentClientPort, 'query'>
   now: () => Date
   /** Tests shorten this; production keeps the deadline above. */
   readDeadlineMs?: number

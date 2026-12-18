@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { NewsSentimentView } from '../../../../service/intelligence/news-sentiment/newsSentimentQuery'
+import type { NewsSentimentView } from '../../contracts/newsSentimentUiContracts'
 import { filterNewsSentimentRows, passesNeutralFilter } from './newsSentimentFilters'
 
 const item = (itemId: string, polarity: 'bullish' | 'bearish' | 'neutral' | 'mixed', sourceId = 'coindesk-rss') => ({

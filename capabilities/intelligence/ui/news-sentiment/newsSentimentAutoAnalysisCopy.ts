@@ -1,4 +1,5 @@
-import type { NewsSentimentAutoAnalysisView } from '@capabilities/intelligence'
+import type { NewsSentimentAutoAnalysisView } from '../../news-sentiment/newsSentimentAutoAnalysis'
+import type { NewsSentimentTextResolver } from './runtime'
 
 /**
  * 资讯行尾那句「这条新闻的自动分析到哪一步」。
@@ -9,27 +10,16 @@ import type { NewsSentimentAutoAnalysisView } from '@capabilities/intelligence'
  * - `published`：一个字都不说，跑过了本来就不需要解释；
  * - `no-record`：账本里确实没有记录（读口查通了、没有这一行）；读不到时整张表是空的，仍然不说话。
  */
-export type NewsSentimentAutoAnalysisCopy = Readonly<{
-  label: string
-  separator: string
-  reasonUnknown: string
-  /** 账本里确实没有这条故事的记录。 */
-  noRecord: string
-  /** 判定行已排上、运行还没开始的此刻。 */
-  queued: string
-  /** 运行正在跑。 */
-  running: string
-  reasons: Readonly<Record<string, string>>
-}>
+const BASE = 'pages.intelligence.portal.newsSentiment.autoAnalysis'
 
 export function newsSentimentAutoAnalysisSentence(
-  copy: NewsSentimentAutoAnalysisCopy,
+  text: NewsSentimentTextResolver,
   view: NewsSentimentAutoAnalysisView | undefined
 ): string | undefined {
   if (view === undefined) return undefined
-  if (view.state === 'no-record') return copy.noRecord
+  if (view.state === 'no-record') return text(`${BASE}.noRecord`)
   if (view.state === 'published') return undefined
-  if (view.state === 'pending') return view.runStatus === 'running' ? copy.running : copy.queued
-  const reason = view.reasonCode === undefined ? undefined : copy.reasons[view.reasonCode]
-  return `${copy.label}${copy.separator}${reason ?? copy.reasonUnknown}`
+  if (view.state === 'pending') return view.runStatus === 'running' ? text(`${BASE}.running`) : text(`${BASE}.queued`)
+  const reason = view.reasonCode === undefined ? undefined : text(`${BASE}.reasons.${view.reasonCode}`) || undefined
+  return `${text(`${BASE}.label`)}${text(`${BASE}.separator`)}${reason ?? text(`${BASE}.reasonUnknown`)}`
 }

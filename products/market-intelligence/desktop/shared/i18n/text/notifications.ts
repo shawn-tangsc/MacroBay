@@ -2,7 +2,7 @@ import type { NotificationCopyTableSet } from '@platform/notifications/contracts
 
 import { indicatorNames } from '@capabilities/event-watch/browser'
 import { macroEventNotificationSentences } from '../../../../contracts/macroEventNotificationSentences'
-import { newsArrivalTemplates } from '@capabilities/intelligence/ui'
+import { newsArrivalTemplates } from '@capabilities/intelligence'
 import { signalNotificationSentences } from '../../../../contracts/signalNotificationSentences'
 import { crossAssetReadingStoryCopy as storyCopy } from '../../../../contracts/crossAssetReadingStoryCopy'
 import {

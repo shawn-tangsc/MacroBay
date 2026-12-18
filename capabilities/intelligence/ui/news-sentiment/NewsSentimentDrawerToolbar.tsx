@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { Button, Select } from 'antd'
 
-import { NEWS_SENTIMENT_WINDOWS, type NewsSentimentWindow } from '@capabilities/intelligence/ui'
-import type { NewsSentimentClient } from '../../../shared/ipc/newsSentimentClient'
-import type { NewsSentimentText } from './NewsSentimentCard'
+import { NEWS_SENTIMENT_WINDOWS, type NewsSentimentWindow } from '../../schema/newsSentiment'
+import type { NewsSentimentClientPort } from '../../contracts/newsSentimentUiContracts'
 import { withTimeout } from './newsSentimentTimeout'
+import { useNewsSentimentUi } from './runtime'
+
+const BASE = 'pages.intelligence.portal.newsSentiment'
 
 /**
  * 抽屉动作条：时间窗、刷新、设置、重评、重建。
@@ -17,36 +19,35 @@ import { withTimeout } from './newsSentimentTimeout'
  * 往下传。按钮在忙碌时同批禁用，避免重评没回来又按重建。
  */
 export function NewsSentimentDrawerToolbar(props: {
-  text: NewsSentimentText
   window: NewsSentimentWindow
   onWindowChange: (window: NewsSentimentWindow) => void
   onRefresh: () => void
   onOpenSettings?: () => void
-  client: Pick<NewsSentimentClient, 'rescore' | 'rebuild'>
+  client: Pick<NewsSentimentClientPort, 'rescore' | 'rebuild'>
 }): React.ReactElement {
-  const { text } = props
+  const { text } = useNewsSentimentUi()
   const [actionBusy, setActionBusy] = useState<'rescore' | 'rebuild'>()
   const [actionNotice, setActionNotice] = useState<string>()
   return (
     <>
       <header className="mi-news-drawer__toolbar">
         <Select
-          aria-label={text.drawer.filters.direction}
+          aria-label={text(`${BASE}.drawer.filters.direction`)}
           className="mi-news-drawer__time"
           onChange={(value: NewsSentimentWindow) => props.onWindowChange(value)}
           options={[
             ...NEWS_SENTIMENT_WINDOWS.map((window) => ({ value: window, label: window })),
             // The widest window is not "all history": the query returns at most 100 rows, and the
             // label has to say so or the reader believes the list is complete.
-            { value: 'all', label: text.windowAll }
+            { value: 'all', label: text(`${BASE}.windowAll`) }
           ]}
           popupMatchSelectWidth={false}
           size="small"
           value={props.window}
         />
-        <Button className="mi-news-drawer__action" onClick={props.onRefresh} size="small">{text.refresh}</Button>
+        <Button className="mi-news-drawer__action" onClick={props.onRefresh} size="small">{text(`${BASE}.refresh`)}</Button>
         {props.onOpenSettings === undefined ? null : (
-          <Button className="mi-news-drawer__action" onClick={props.onOpenSettings} size="small">{text.drawer.settings}</Button>
+          <Button className="mi-news-drawer__action" onClick={props.onOpenSettings} size="small">{text(`${BASE}.drawer.settings`)}</Button>
         )}
         <Button
           className="mi-news-drawer__action"
@@ -55,13 +56,13 @@ export function NewsSentimentDrawerToolbar(props: {
             setActionBusy('rescore')
             setActionNotice(undefined)
             void withTimeout(props.client.rescore())
-              .then(() => setActionNotice(text.settingsModal.rescored))
-              .catch(() => setActionNotice(text.settingsModal.rescoreFailed))
+              .then(() => setActionNotice(text(`${BASE}.settingsModal.rescored`)))
+              .catch(() => setActionNotice(text(`${BASE}.settingsModal.rescoreFailed`)))
               .finally(() => setActionBusy(undefined))
           }}
           size="small"
         >
-          {actionBusy === 'rescore' ? text.settingsModal.rescoring : text.settingsModal.rescore}
+          {actionBusy === 'rescore' ? text(`${BASE}.settingsModal.rescoring`) : text(`${BASE}.settingsModal.rescore`)}
         </Button>
         <Button
           className="mi-news-drawer__action"
@@ -71,19 +72,19 @@ export function NewsSentimentDrawerToolbar(props: {
             setActionNotice(undefined)
             if (typeof props.client.rebuild !== 'function') {
               setActionBusy(undefined)
-              setActionNotice(text.settingsModal.rebuildFailed)
+              setActionNotice(text(`${BASE}.settingsModal.rebuildFailed`))
               return
             }
             void withTimeout(props.client.rebuild())
               .then((result) => setActionNotice(
-                result.quarantinedCopy ? text.settingsModal.rebuiltWithCopy : text.settingsModal.rebuilt
+                result.quarantinedCopy ? text(`${BASE}.settingsModal.rebuiltWithCopy`) : text(`${BASE}.settingsModal.rebuilt`)
               ))
-              .catch(() => setActionNotice(text.settingsModal.rebuildFailed))
+              .catch(() => setActionNotice(text(`${BASE}.settingsModal.rebuildFailed`)))
               .finally(() => setActionBusy(undefined))
           }}
           size="small"
         >
-          {actionBusy === 'rebuild' ? text.settingsModal.rebuilding : text.settingsModal.rebuild}
+          {actionBusy === 'rebuild' ? text(`${BASE}.settingsModal.rebuilding`) : text(`${BASE}.settingsModal.rebuild`)}
         </Button>
       </header>
       {actionNotice ? <p className="mi-news-drawer__notice" role="status">{actionNotice}</p> : null}

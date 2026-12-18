@@ -7,11 +7,11 @@ import {
   HotTopicsPatrolPanel,
   type HotTopicsDailySummary,
   type HotTopicsPatrolPanelProps,
-  type HotTopicsPatrolRound,
-  type HotTopicsText
+  type HotTopicsPatrolRound
 } from './HotTopicsPatrolPanel'
+import { NewsSentimentUiProvider, type NewsSentimentUiRuntime } from './runtime'
 
-const text: HotTopicsText = {
+const text: Record<string, string> = {
   tabSentiment: '舆情',
   tabPatrol: '热点巡榜',
   tabDaily: '每日综述',
@@ -41,6 +41,34 @@ const text: HotTopicsText = {
   dailyHistoryTitle: '更早的综述',
   agentCalled: '这一轮叫了申猴',
   agentNotCalled: '这一轮没叫申猴'
+}
+
+const HOT_TOPICS_BASE = 'pages.intelligence.portal.newsSentiment.hotTopics'
+function resolveText(key: string, params?: Readonly<Record<string, string | number>>): string {
+  if (!key.startsWith(`${HOT_TOPICS_BASE}.`)) return ''
+  const template = text[key.slice(HOT_TOPICS_BASE.length + 1)]
+  if (template === undefined) return ''
+  return params === undefined
+    ? template
+    : template.replace(/\{(\w+)\}/gu, (match, name: string) => params[name] === undefined ? match : String(params[name]))
+}
+const runtime: NewsSentimentUiRuntime = {
+  text: resolveText,
+  sentimentClient: {
+    query: async () => ({ state: 'unavailable', asOf: '', generatedAt: '', window: 'all', items: [], caveats: [] }),
+    getItem: async () => undefined,
+    getPatrol: async () => ({ rounds: [], dailySummaries: [] }),
+    getSettings: async () => ({ settings: { modelScoringEnabled: false, providerId: '', modelId: '', updatedAt: '' }, resolution: { source: 'unavailable' } }),
+    saveSettings: async () => ({ settings: { modelScoringEnabled: false, providerId: '', modelId: '', updatedAt: '' }, resolution: { source: 'unavailable' } }),
+    rescore: async () => ({ queued: true }),
+    rebuild: async () => ({ queued: true })
+  },
+  interpretationClient: {
+    read: async (itemId) => ({ state: 'unreadable', itemId }),
+    request: async (itemId) => ({ state: 'unreachable', itemId }),
+    readSummary: async () => undefined
+  },
+  interpretationCopy: () => ({ sentenceKey: '', action: null })
 }
 
 const formatTime = (iso: string): string => `FMT:${iso}`
@@ -79,7 +107,7 @@ type PatrolTab = 'sentiment' | 'patrol' | 'daily'
 function StatefulPanel(props: Omit<HotTopicsPatrolPanelProps, 'value' | 'onChange'> & { initialTab?: PatrolTab }): ReactElement {
   const { initialTab, ...rest } = props
   const [tab, setTab] = useState<PatrolTab>(initialTab ?? 'sentiment')
-  return <HotTopicsPatrolPanel {...rest} onChange={setTab} value={tab} />
+  return <NewsSentimentUiProvider runtime={runtime}><HotTopicsPatrolPanel {...rest} onChange={setTab} value={tab} /></NewsSentimentUiProvider>
 }
 
 function panel(
@@ -89,7 +117,6 @@ function panel(
 ): ReactElement {
   return (
     <StatefulPanel
-      text={text}
       sentiment={<p>SENTIMENT</p>}
       rounds={rounds}
       summaries={summaries}
@@ -240,7 +267,6 @@ describe('热点巡榜面板', () => {
         rounds={[]}
         sentiment={<p>SENTIMENT</p>}
         summaries={[]}
-        text={text}
         todayDayKey={TODAY}
       />
     )

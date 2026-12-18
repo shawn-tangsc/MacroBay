@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { requestNewsInterpretation } from '../../../shared/ipc/newsInterpretationClient'
-import { newsInterpretationResultCopy } from '../../../shared/i18n/newsInterpretationResultCopy'
+import { useNewsSentimentUi } from './runtime'
 import { useNewsInterpretationRead } from './useNewsInterpretationRead'
 
 export type NewsInterpretationFailure = Readonly<{ itemId: string; sentenceKey: string; retry: boolean }>
@@ -39,6 +38,7 @@ export function useNewsInterpretationView(input: Readonly<{
   reloadActive: () => void
   submit: (itemId: string) => void
 }> {
+  const { interpretationClient, interpretationCopy } = useNewsSentimentUi()
   const activeRead = useNewsInterpretationRead(input.activeItemId, input.drawerOpen)
   const menuRead = useNewsInterpretationRead(input.contextMenuItemId, input.contextMenuOpen)
   const [submittingItemId, setSubmittingItemId] = useState<string>()
@@ -103,7 +103,7 @@ export function useNewsInterpretationView(input: Readonly<{
   const submit = useCallback((itemId: string): void => {
     setSubmittingItemId(itemId)
     setFailure(undefined)
-    void requestNewsInterpretation(itemId).then((result) => {
+    void interpretationClient.request(itemId).then((result) => {
       if (result.state === 'queued' || result.state === 'in-flight') {
         activeRead.reload()
         return
@@ -119,7 +119,7 @@ export function useNewsInterpretationView(input: Readonly<{
       }
       const copy = result.state === 'no-judgment' || result.state === 'not-eligible'
         // 能给出读者能用的原因时用它自己的句子（标题没落库 ≠ 不在解读范围内）。
-        ? newsInterpretationResultCopy({
+        ? interpretationCopy({
             state: result.state,
             ...(result.state === 'not-eligible' ? { notEligibleReason: result.reason } : {})
           })
@@ -132,14 +132,14 @@ export function useNewsInterpretationView(input: Readonly<{
                 marker: 'MI_NEWS_INTERPRETATION_INSUFFICIENT', itemId,
                 reason: result.details.reason, detail: result.details.detail ?? null
               }))
-              return newsInterpretationResultCopy({ insufficientReason: result.details.reason })
+              return interpretationCopy({ insufficientReason: result.details.reason })
             })()
           : result.state === 'not-ready' || result.state === 'failed'
-            ? newsInterpretationResultCopy({ failureCode: result.failureCode })
-            : newsInterpretationResultCopy({})
+            ? interpretationCopy({ failureCode: result.failureCode })
+            : interpretationCopy({})
       setFailure({ itemId, sentenceKey: copy.sentenceKey, retry: copy.action === 'retry' })
     })
-  }, [activeRead])
+  }, [activeRead, interpretationClient, interpretationCopy])
 
   return {
     activeView: activeRead.view,
