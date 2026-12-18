@@ -24,7 +24,6 @@ import { logNewsSentimentScoring, logNewsSentimentScoringRound } from '@capabili
 import { isAdmittedNewsItem } from '@capabilities/intelligence'
 import { storyKeyOf } from '@capabilities/intelligence'
 import { createNewsStoryPeerReader } from '@capabilities/intelligence'
-import { newsBudgetLimits } from '../../../contracts/newsBudgetLimits'
 import { isNewsArrivalWorthNotifying, notifyNewsArrival } from './newsArrivalNotice'
 
 import {getIntelligenceSourceDefinition } from '../application/sourceCatalog'
