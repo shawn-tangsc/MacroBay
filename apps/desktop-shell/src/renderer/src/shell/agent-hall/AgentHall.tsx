@@ -10,7 +10,7 @@
  */
 import { useState, type ReactElement } from 'react'
 
-import { STATE_VIEW_ACTION_KEYS, StateView } from '@platform/ui/components/state'
+import { STATE_VIEW_ACTION_KEYS, StateView, resolveStateViewText } from '@platform/ui/components/state'
 import { StatusPill } from '@platform/ui/components/status-pill'
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 import type { WorkLogActivitySnapshot } from '@platform/agent-hall/read/workLogActivity'
@@ -103,10 +103,13 @@ export function AgentHall(props: AgentHallProps): ReactElement {
       .slice()
       .sort(compareByOccurrence)
   )
-  const selectedActorErrorCard = feed.items.length > 0
-    && ownedItems.length === 0
-    && actors.find((actor) => actor.actorKey === selectedActor)?.enabled !== false
-    && feed.unreadable
+  const inCardError = feed.status === 'error' && (
+    feed.items.length === 0
+    || (ownedItems.length === 0
+      && actors.find((actor) => actor.actorKey === selectedActor)?.enabled !== false
+      && feed.unreadable)
+  )
+  const feedRetryLabel = resolveStateViewText(language, STATE_VIEW_ACTION_KEYS.retry)
 
   const set = (text: string, params?: Record<string, string | number>): string => fillHallParams(text, params)
 
@@ -173,10 +176,15 @@ export function AgentHall(props: AgentHallProps): ReactElement {
           <p className="agent-hall__duty">
             {duty === null ? (
               <>
-                {copy.dutyUnreadable}{' '}
-                <button type="button" className="agent-hall__retry" onClick={props.onRetry}>
-                  {copy.retry}
-                </button>
+                {copy.dutyUnreadable}
+                {feed.unreadable ? null : (
+                  <>
+                    {' '}
+                    <button type="button" className="agent-hall__retry" onClick={props.onRetry}>
+                      {copy.retry}
+                    </button>
+                  </>
+                )}
               </>
             ) : (
               set(copy.duty, {
@@ -221,7 +229,7 @@ export function AgentHall(props: AgentHallProps): ReactElement {
         </div>
       ) : null}
 
-      {(feed.pendingNewRecords > 0 || feed.unreadable) && !selectedActorErrorCard ? (
+      {(feed.pendingNewRecords > 0 || feed.unreadable) && !inCardError ? (
         <div className="agent-hall__banner" role="status">
           {feed.unreadable ? (
             <span>{copy.unreadable}</span>
@@ -232,7 +240,7 @@ export function AgentHall(props: AgentHallProps): ReactElement {
           )}
           {feed.unreadable ? (
             <button type="button" className="agent-hall__retry" onClick={props.onRetry}>
-              {copy.retry}
+              {feedRetryLabel}
             </button>
           ) : null}
         </div>
@@ -296,9 +304,9 @@ export function AgentHall(props: AgentHallProps): ReactElement {
         })()
       )}
 
-      {feed.status === 'error' && !selectedActorErrorCard ? (
+      {feed.status === 'error' && !inCardError && !feed.unreadable ? (
         <button type="button" className="agent-hall__retry" onClick={props.onRetry}>
-          {copy.retry}
+          {feedRetryLabel}
         </button>
       ) : null}
       {feed.items.length > 0 && props.hasMore !== false ? (

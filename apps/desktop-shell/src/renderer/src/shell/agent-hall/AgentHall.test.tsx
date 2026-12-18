@@ -187,6 +187,56 @@ describe('壳层殿选中角色空态', () => {
     })
     expect(retries).toBe(1)
   })
+
+  it('首次读失败：全页只留卡内一颗重试，无横幅无底部按钮', async () => {
+    const el = await mount(createElement(AgentHall, hallProps([], null, { status: 'error', unreadable: true })))
+    expect(el.querySelector('.state-view[data-state="error"]')).not.toBeNull()
+    expect(el.querySelectorAll('.state-view__action')).toHaveLength(1)
+    expect(el.querySelector('.agent-hall__banner')).toBeNull()
+    expect(el.querySelectorAll('.agent-hall__retry')).toHaveLength(0)
+  })
+
+  it('有缓存行但刷新失败：只保留顶部横幅一颗重试（不选角色或选中行角色），duty 同屏不添第二颗', async () => {
+    const items = [itemOf('w:1', 'lead-a', 'succeeded')]
+    let retries = 0
+    const props = {
+      ...hallProps(items, null, { status: 'error', unreadable: true }),
+      duty: null,
+      onRetry: () => { retries += 1 }
+    }
+    const el = await mount(createElement(AgentHall, props))
+    expect(el.querySelectorAll('.agent-hall__retry')).toHaveLength(1)
+    expect(el.querySelector('.agent-hall__banner .agent-hall__retry')).not.toBeNull()
+    expect(el.querySelector('.agent-hall__card')).not.toBeNull()
+    expect(el.querySelector('.state-view__action')).toBeNull()
+    await act(async () => {
+      ;(el.querySelector('.agent-hall__actor[data-actor="lead-a"]') as HTMLButtonElement).click()
+    })
+    expect(el.querySelectorAll('.agent-hall__retry')).toHaveLength(1)
+    await act(async () => {
+      ;(el.querySelector('.agent-hall__banner .agent-hall__retry') as HTMLButtonElement).click()
+    })
+    expect(retries).toBe(1)
+  })
+
+  it('选中未启用格且读取失败：只保留顶部横幅一颗重试且点击触发一次', async () => {
+    const items = [itemOf('w:1', 'lead-a', 'succeeded')]
+    let retries = 0
+    const el = await mount(createElement(AgentHall, {
+      ...hallProps(items, null, { status: 'error', unreadable: true }),
+      onRetry: () => { retries += 1 }
+    }))
+    await act(async () => {
+      ;(el.querySelector('.agent-hall__actor[data-actor="lead-b"]') as HTMLButtonElement).click()
+    })
+    expect(el.querySelector('.state-view[data-state="disabled"]')).not.toBeNull()
+    expect(el.querySelectorAll('.agent-hall__retry')).toHaveLength(1)
+    expect(el.querySelector('.state-view__action')).toBeNull()
+    await act(async () => {
+      ;(el.querySelector('.agent-hall__retry') as HTMLButtonElement).click()
+    })
+    expect(retries).toBe(1)
+  })
 })
 
 describe('壳层殿渲染', () => {
