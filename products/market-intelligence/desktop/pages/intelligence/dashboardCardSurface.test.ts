@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest'
  *
  * 透明之后要盯的是可读性：卡内文字直接压在页面底色（`--bg`）上，两套主题都必须 ≥4.5。
  */
-const CLOCK = 'products/market-intelligence/desktop/pages/intelligence/clockCard.css'
+const CLOCK = 'capabilities/event-watch/ui/clock/clockCard.css'
 const DASHBOARD = 'products/market-intelligence/desktop/pages/intelligence/cryptoDashboard.css'
 const SHELL = 'apps/desktop-shell/src/renderer/src/styles.css'
 

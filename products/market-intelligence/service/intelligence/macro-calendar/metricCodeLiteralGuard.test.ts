@@ -19,6 +19,7 @@ import { describe, expect, it } from 'vitest'
  */
 const PRODUCT_ROOT = join(process.cwd(), 'products/market-intelligence')
 const CAPABILITY_ROOT = join(process.cwd(), 'capabilities/event-watch/macro-calendar')
+const CAPABILITY_CONTRACTS_ROOT = join(process.cwd(), 'capabilities/event-watch/contracts')
 const BASELINE_PATH = join(PRODUCT_ROOT,
   'service/intelligence/macro-calendar/__baselines__/metric-code-literals.json')
 
@@ -56,7 +57,7 @@ function baseline(): Baseline {
 
 function actualCounts(): Map<string, number> {
   const counts = new Map<string, number>()
-  for (const root of [PRODUCT_ROOT, CAPABILITY_ROOT]) {
+  for (const root of [PRODUCT_ROOT, CAPABILITY_ROOT, CAPABILITY_CONTRACTS_ROOT]) {
     for (const absolute of walkSourceFiles(root)) {
       const relative = root === PRODUCT_ROOT
         ? absolute.slice(PRODUCT_ROOT.length + 1)

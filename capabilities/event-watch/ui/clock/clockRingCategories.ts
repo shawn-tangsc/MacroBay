@@ -1,4 +1,4 @@
-import { metricConceptOf } from '../../../contracts/metricKeyConcept'
+import { metricConceptOf } from '../../contracts/metricKeyConcept'
 import { POLICY_METRIC_KEY } from './clockPlaqueLayout'
 
 /**

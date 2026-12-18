@@ -94,7 +94,7 @@ function implementationPage(model: Readonly<{ withIcon: boolean }>): string {
   return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <link rel="stylesheet" href="file://${ROOT}/platform/ui/tokens/tokens.css">
 <link rel="stylesheet" href="file://${ROOT}/apps/desktop-shell/src/renderer/src/styles.css">
-<link rel="stylesheet" href="file://${ROOT}/products/market-intelligence/desktop/pages/intelligence/clockCard.css">
+<link rel="stylesheet" href="file://${ROOT}/capabilities/event-watch/ui/clock/clockCard.css">
 <style>html,body{margin:0;background:var(--bg);color:var(--text);font:400 var(--font-body)/1.5 -apple-system,"PingFang SC",sans-serif}body{padding:20px;display:grid;justify-items:center}</style>
 </head><body>
 <section class="mi-clock">

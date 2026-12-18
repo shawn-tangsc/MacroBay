@@ -4,12 +4,12 @@ import { createPortal } from 'react-dom'
 import type { productText } from '../../shared/i18n/productText'
 import type { CellReadDecision } from './dashboardCellEnabled'
 import { dashboardCellId } from './dashboardCellEnabled'
-import { ClockCard } from './ClockCard'
-import { buildClockCardModel } from './clockCardModel'
-import { clockScheduleMetrics } from './clockScheduleMetrics'
-import { clockCardText } from './clockCardText'
-import { useClockCalendarWindow } from './useUpcomingStructureDays'
-import type { MarketCalendarMonthRead } from './readMarketCalendarMonth'
+import { ClockCard } from '@capabilities/event-watch/ui'
+import { buildClockCardModel } from '@capabilities/event-watch/ui'
+import { clockScheduleMetrics } from '@capabilities/event-watch/ui'
+import { clockCardText } from '@capabilities/event-watch/ui'
+import { useClockCalendarWindow } from '@capabilities/event-watch/ui'
+import type { MarketCalendarMonthRead } from '@capabilities/event-watch/ui'
 
 type DashboardText = typeof productText['zh-CN' | 'en-US']['pages']['intelligence']['portal']['dashboard']
 /** 这里只用到政策路径那几句文案；收窄到用到的部分，免得为了它把整份看板文案传进来。 */

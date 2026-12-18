@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import type { MarketCalendarEvent } from '@capabilities/event-watch/browser'
-import type { MarketCalendarMonthRead } from './readMarketCalendarMonth'
+import type { MarketCalendarMonthRead } from '@capabilities/event-watch/ui'
 import { useCalendarDrawerPosition, type CalendarDrawerPosition } from './useCalendarDrawerPosition'
 
 let root: Root | undefined

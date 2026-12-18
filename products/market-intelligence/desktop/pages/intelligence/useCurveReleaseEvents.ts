@@ -1,5 +1,5 @@
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
-import type { MarketCalendarMonthRead } from './readMarketCalendarMonth'
+import type { MarketCalendarMonthRead } from '@capabilities/event-watch/ui'
 import { useEffect, useRef, useState } from 'react'
 
 import type { PolicyPathReading } from '../../../service/intelligence/policy-path/policyPathQueryService'

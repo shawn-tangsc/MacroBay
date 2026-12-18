@@ -314,6 +314,12 @@ export { createMacroCalendarInterpretationService } from './macro-calendar/macro
 export { auditInterpretationHall } from './macro-calendar/marketCalendarInterpretationHallAudit'
 export type { MarketStructureDay, MarketStructureOverride, MarketStructureRange, MarketStructureRuleId } from './macro-calendar/marketStructureSchedule'
 export { marketStructureRangeRules, marketStructureSchedule } from './macro-calendar/marketStructureSchedule'
+export {
+  isMarketStructureEvent, marketStructureEventKey, marketStructureEventKeys, marketStructureNamePriority,
+  marketStructurePriorityOf
+} from './macro-calendar/marketStructureSchedule'
+export { metricConceptByMetricKey, metricConceptOf } from './contracts/metricKeyConcept'
+export { marketCalendarReadPolicy } from './application/calendarReadPolicy'
 export type { CalendarEventReminderWiring } from './macro-calendar/registerCalendarEventReminder'
 export { createDayTypeSourceReader, landedFilterReader, registerCalendarEventReminder } from './macro-calendar/registerCalendarEventReminder'
 export { areConsecutiveUsEquityTradingDays, isUsEquityTradingDay, lastCompletedUsSession, nextUsEquityTradingDay, previousUsEquityTradingDay, tradingDayDifferences, tradingSessionsBehind, usEquityCalendarDay, usEquityHoliday } from './macro-calendar/tradingDayCalendar'

@@ -18,7 +18,7 @@ import {
   POLICY_PATH_EVENT_METRIC_PRIORITY_CONCEPTS,
   POLICY_PATH_EVENT_RELEVANT_CONCEPTS
 } from '../../../contracts/policyPath'
-import { metricConceptOf } from '../../../contracts/metricKeyConcept'
+import { metricConceptOf } from '@capabilities/event-watch/browser'
 
 export { metricConceptOf }
 

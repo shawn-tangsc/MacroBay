@@ -13,11 +13,12 @@ import type { SettingDescriptor } from '../../shared/settings/descriptorTypes'
 import { settingRegistry } from '../../shared/settings/registry'
 import { SettingField } from '../../shared/settings/SettingField'
 import { openChannelSettings } from '../../shared/navigation/productShellNavigation'
-import { CalendarLandedCountriesRow } from './calendarLandedCountriesRow'
+import { CalendarLandedCountriesRow, useCalendarReminderSettings } from '@capabilities/event-watch/ui'
+import { intelligenceReminderClient } from '../../shared/ipc/intelligenceReminderClient'
+import { calendarSettingsUi } from './calendarSettingsUi'
 import { SettingsInfo } from './settingsRow'
 import { TestNotificationButton } from './testNotificationButton'
 import { intelligenceNotificationText } from './text'
-import { useCalendarReminderSettings } from './useCalendarReminderSettings'
 import { INTELLIGENCE_CHANNEL_EVENT_ROWS, useChannelEventSettings } from './useChannelEventSettings'
 import { useSurfaceSelection } from './useSurfaceSelection'
 
@@ -64,7 +65,7 @@ export function NotificationDrawerScreen({ initialSection }: { initialSection?: 
   const text = intelligenceNotificationText[language]
   const resolveText = (key: string): string => text[key] ?? ''
   const { status, values, savingEventId, failedEventIds, channelReady, reload, toggle } = useChannelEventSettings()
-  const reminder = useCalendarReminderSettings()
+  const reminder = useCalendarReminderSettings(intelligenceReminderClient)
   const surfaces = useSurfaceSelection(CALENDAR_GROUP_EVENT_ID)
   /*
     只作初值、只成功滚一次：读者自己滚到别处之后，这里不再把他拽回来。
@@ -333,6 +334,7 @@ export function NotificationDrawerScreen({ initialSection }: { initialSection?: 
                 saving={reminder.saving}
                 selection={reminderValue.landedCountries}
                 text={text}
+                ui={calendarSettingsUi}
               />
               </> : null}
               {/* 行尾两颗动作：两条测试各自贴在自己那一行，不挤进条件行。

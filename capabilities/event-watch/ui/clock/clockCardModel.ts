@@ -15,7 +15,7 @@ import {
   POLICY_METRIC_KEY, clockCardCenter, clockCardGeometry, clockDayGap, clockFutureAngle, clockPastAngleFor,
   clockPeriodIsUsable, clockRingPoint, normalizeAngle
 } from './clockPlaqueLayout'
-import { marketStructurePriorityOf } from '../../../service/intelligence/macro-calendar/marketStructureWrite'
+import { marketStructurePriorityOf } from '../../macro-calendar/marketStructureSchedule'
 import { clockCenterFace, selectCenterWindow, type ClockCenterFace } from './clockCenterFace'
 import {
   clockArrowGeometry, clockArrowPath, clockNameWidth,

@@ -7,7 +7,7 @@ import { afterEach, expect, it } from 'vitest'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import { ClockCardSlot } from './ClockCardSlot'
-import { clockCardGeometry } from './clockCardModel'
+import { clockCardGeometry } from '@capabilities/event-watch/ui'
 import { macroIndicatorDrawerText } from './macroIndicatorDrawerText'
 import { productText } from '../../shared/i18n/productText'
 

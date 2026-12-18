@@ -9,11 +9,12 @@ import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 import type { SettingDescriptor } from '../../shared/settings/descriptorTypes'
 import { settingRegistry } from '../../shared/settings/registry'
 import { SettingField } from '../../shared/settings/SettingField'
-import { CalendarDetail } from './calendarDetail'
+import { CalendarDetail, useCalendarReminderSettings } from '@capabilities/event-watch/ui'
+import { intelligenceReminderClient } from '../../shared/ipc/intelligenceReminderClient'
+import { calendarSettingsUi } from './calendarSettingsUi'
 import { SettingsInfo } from './settingsRow'
 import { TestNotificationButton } from './testNotificationButton'
 import { intelligenceNotificationText } from './text'
-import { useCalendarReminderSettings } from './useCalendarReminderSettings'
 import { INTELLIGENCE_CHANNEL_EVENT_ROWS, useChannelEventSettings } from './useChannelEventSettings'
 import { useNotificationLayout } from './useNarrowWindow'
 import { useSurfaceSelection } from './useSurfaceSelection'
@@ -98,7 +99,7 @@ export function NotificationPageScreen({ focusEntityId }: Readonly<{
   const text = intelligenceNotificationText[language]
   const resolveText = (key: string): string => text[key] ?? ''
   const { status, values, savingEventId, failedEventIds, channelReady, reload, toggle } = useChannelEventSettings()
-  const reminder = useCalendarReminderSettings()
+  const reminder = useCalendarReminderSettings(intelligenceReminderClient)
   const surfaces = useSurfaceSelection(CALENDAR_GROUP_EVENT_ID)
   const [selected, setSelected] = useState<ItemKey>(() => itemForFocus(focusEntityId))
   const { setSectionRef, layout } = useNotificationLayout()
@@ -214,6 +215,7 @@ export function NotificationPageScreen({ focusEntityId }: Readonly<{
       resolveText={resolveText}
       surfaces={surfaces}
       text={text}
+      ui={calendarSettingsUi}
       upcomingAction={<TestNotificationButton
         channelReady={channelReady}
         disabled={reminder.value === undefined || !reminder.value.enabled}

@@ -1,4 +1,4 @@
-import type { MarketCalendarDayNotesState, MarketCalendarMonthRead } from './readMarketCalendarMonth'
+import type { MarketCalendarDayNotesState, MarketCalendarMonthRead } from '@capabilities/event-watch/ui'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import type { MarketCalendarDayNote, MarketCalendarEvent, MarketCalendarOptionsExpiry, MarketCalendarSource } from '@capabilities/event-watch/browser'

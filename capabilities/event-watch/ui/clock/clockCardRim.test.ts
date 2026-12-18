@@ -14,15 +14,15 @@ import { clockFlowStyleVars, clockTickLines } from './clockCardSvg'
  * 三条口径：**底图原样**（只等比缩放）、**自绘层只有内圈细刻度与流光两样**、
  * **我们自己不画任何圆点**。下面逐条钉住，改一个数就该红。
  */
-const ASSET = 'products/market-intelligence/desktop/pages/intelligence/assets/clock-rim.webp'
+const ASSET = 'capabilities/event-watch/ui/clock/assets/clock-rim.webp'
 /**
  * 随仓库发布的底图：由用户原图（sha256 `5b69d962…`）用
  * `cwebp -Z 535 <原图> -o clock-rim.webp` 生成——**只等比缩放，未改色、未裁切**（30.9KB）。
  * 谁再对这张图做任何处理，这个哈希就变了，用例立刻红。
  */
 const SHIPPED_SHA256 = '075ff75a59984ba999dfbfa9a2b6a7b29ec6c3ff49eeff72a4c67a4d6a84a381'
-const CSS = readFileSync('products/market-intelligence/desktop/pages/intelligence/clockCard.css', 'utf8')
-const CARD = readFileSync('products/market-intelligence/desktop/pages/intelligence/ClockCard.tsx', 'utf8')
+const CSS = readFileSync('capabilities/event-watch/ui/clock/clockCard.css', 'utf8')
+const CARD = readFileSync('capabilities/event-watch/ui/clock/ClockCard.tsx', 'utf8')
 
 describe('the rim is the user’s image, only scaled', () => {
   it('ships the scaled cut unchanged', () => {

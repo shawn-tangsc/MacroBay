@@ -90,7 +90,7 @@ it('hangs four category names outside the ring, each a real button', async () =>
 
 /** 名字绝对定位、四类箭头各自的颜色、12 点只剩圆点：都钉在样式表里。 */
 it('positions the names absolutely and colours only the arrows', () => {
-  const css = readFileSync('products/market-intelligence/desktop/pages/intelligence/clockCard.css', 'utf8')
+  const css = readFileSync('capabilities/event-watch/ui/clock/clockCard.css', 'utf8')
   const category = /\.mi-clock__category \{([^}]*)\}/u.exec(css)?.[1] ?? ''
   expect(category, '名字必须是绝对定位（少了它四个名字会落回文档流）').toMatch(/position:\s*absolute/u)
   expect(category).toMatch(/translate\(-50%,\s*-50%\)/u)
@@ -124,7 +124,7 @@ it('drops the 12 o’clock triangle and draws no dot of our own', async () => {
 it('no longer renders the overflow line', async () => {
   const { host } = await render()
   expect(host.querySelector('[data-clock-overflow]')).toBeNull()
-  const css = readFileSync('products/market-intelligence/desktop/pages/intelligence/clockCard.css', 'utf8')
+  const css = readFileSync('capabilities/event-watch/ui/clock/clockCard.css', 'utf8')
   expect(css).not.toContain('.mi-clock__overflow')
 })
 
@@ -165,7 +165,7 @@ it('drives the flow animation from the ring centre, not from a hard-coded pixel'
   expect(card.style.getPropertyValue('--mi-clock-center-x')).toBe(`${clockCardCenter.svgX}px`)
   expect(card.style.getPropertyValue('--mi-clock-center-y')).toBe(`${clockCardCenter.svgY}px`)
   expect(clockCardCenter.svgX).toBe(clockCardGeometry.cardWidth / 2)
-  const css = readFileSync('products/market-intelligence/desktop/pages/intelligence/clockCard.css', 'utf8')
+  const css = readFileSync('capabilities/event-watch/ui/clock/clockCard.css', 'utf8')
   // 流光绕圆心转：transform-origin 取圆心变量（来自几何常量），8 秒一圈。
   const flow = /\.mi-clock__orbit \{([^}]*)\}/u.exec(css)?.[1] ?? ''
   expect(flow).toContain('transform-origin: var(--mi-clock-center-x, 50%) var(--mi-clock-center-y, 50%)')
@@ -196,7 +196,7 @@ it('keeps the 7–8 o’clock cut on the layer that does not spin', async () => 
     expect(spin.closest('.mi-clock__flow')).not.toBeNull()
   }
   for (const clip of clips) {
-    const css = readFileSync('products/market-intelligence/desktop/pages/intelligence/clockCard.css', 'utf8')
+    const css = readFileSync('capabilities/event-watch/ui/clock/clockCard.css', 'utf8')
     const rule = /\.mi-clock__flow \{([^}]*)\}/u.exec(css)?.[1] ?? ''
     expect(rule).toContain('var(--mi-clock-flow-break-from)')
     expect(clip.getAttribute('style')).toBeNull()
@@ -212,7 +212,7 @@ it('keeps the 7–8 o’clock cut on the layer that does not spin', async () => 
 
 /** 卡本体仍是 A 方案的 252×248（用户拍过），改尺寸要有人重新核一遍。 */
 it('draws the card at the size the user asked for', () => {
-  const css = readFileSync('products/market-intelligence/desktop/pages/intelligence/clockCard.css', 'utf8')
+  const css = readFileSync('capabilities/event-watch/ui/clock/clockCard.css', 'utf8')
   expect(css).toMatch(/\.mi-clock \{[^}]*width: 252px; height: 248px;/u)
   expect(css).toMatch(/\.mi-clock__svg \{[^}]*width: 252px; height: 248px;/u)
   // 名字卡仍在 r92 带里，中心块 110×84（用户 2026-12-08 半径表），英雄数字 30 不降档。
@@ -221,7 +221,7 @@ it('draws the card at the size the user asked for', () => {
 
 /** 环上不再有牌子：`.mi-clock__node` 那套连同样式一起删干净。 */
 it('removed the plaque layer entirely', () => {
-  const css = readFileSync('products/market-intelligence/desktop/pages/intelligence/clockCard.css', 'utf8')
+  const css = readFileSync('capabilities/event-watch/ui/clock/clockCard.css', 'utf8')
   expect(css).not.toContain('.mi-clock__node')
   expect(css).not.toContain('--mi-clock-plaque-max-width')
 })
@@ -262,7 +262,7 @@ it('leaves the policy probability uncoloured', async () => {
 
 /** 橘色只从 `--caution` 来，不新造色值、不写死 hex。 */
 it('takes the expected-value colour from the caution token', () => {
-  const css = readFileSync('products/market-intelligence/desktop/pages/intelligence/clockCard.css', 'utf8')
+  const css = readFileSync('capabilities/event-watch/ui/clock/clockCard.css', 'utf8')
   const rule = /\.mi-clock__category-value \{([^}]*)\}/u.exec(css)?.[1] ?? ''
   expect(rule).toContain('color: var(--caution)')
   expect(rule).not.toMatch(/#[0-9a-f]{3,8}/iu)
@@ -480,7 +480,7 @@ describe('the centre reads expectations from both sources without printing objec
 
   /** 三行小字同一档：断言它们用同一个类，而那个类的字号/行距来自 token（不是自造数字）。 */
   it('gives the small centre rows one type scale from the tokens', () => {
-    const css = readFileSync('products/market-intelligence/desktop/pages/intelligence/clockCard.css', 'utf8')
+    const css = readFileSync('capabilities/event-watch/ui/clock/clockCard.css', 'utf8')
     const rule = /\.mi-clock__tier \{([^}]*)\}/u.exec(css)?.[1] ?? ''
     expect(rule).toContain('font-size: var(--font-meta)')
     expect(rule).toContain('line-height: var(--line-meta)')
@@ -521,7 +521,7 @@ describe('the centre keeps to four rows', () => {
 
   /** 名字行给名字留 4 个字的宽度，整行不折（折行会把名字切成两行、中心多长一行）。 */
   it('reserves room for at least four name characters in one line', () => {
-    const css = readFileSync('products/market-intelligence/desktop/pages/intelligence/clockCard.css', 'utf8')
+    const css = readFileSync('capabilities/event-watch/ui/clock/clockCard.css', 'utf8')
     const name = /\.mi-clock__name \{([^}]*)\}/u.exec(css)?.[1] ?? ''
     expect(name).toContain('min-width: 48px')
     expect(name).toContain('white-space: nowrap')
@@ -544,7 +544,7 @@ describe('every centre line stays inside the ellipse width', () => {
   const CLAMP = /max-width: 100%[^}]*overflow: hidden[^}]*text-overflow: ellipsis[^}]*white-space: nowrap/u
 
   it('clamps every centre text class with ellipsis and no wrap', () => {
-    const css = readFileSync('products/market-intelligence/desktop/pages/intelligence/clockCard.css', 'utf8')
+    const css = readFileSync('capabilities/event-watch/ui/clock/clockCard.css', 'utf8')
     for (const className of ['mi-clock__name', 'mi-clock__label', 'mi-clock__value', 'mi-clock__facts', 'mi-clock__sentence', 'mi-clock__sub']) {
       const rule = new RegExp(`\\.${className} \\{([^}]*)\\}`, 'u').exec(css)?.[1] ?? ''
       expect(CLAMP.test(rule.replace(/\n\s*/gu, ' ')), `${className} 少了「夹宽 + 省略 + 不折」`).toBe(true)
@@ -553,7 +553,7 @@ describe('every centre line stays inside the ellipse width', () => {
 
   /** 三行小字同档：标签行、第四行（共识·前值）、降级副行取同一组 token，不许各写各的。 */
   it('gives the small centre lines one type scale', () => {
-    const css = readFileSync('products/market-intelligence/desktop/pages/intelligence/clockCard.css', 'utf8')
+    const css = readFileSync('capabilities/event-watch/ui/clock/clockCard.css', 'utf8')
     for (const className of ['mi-clock__label', 'mi-clock__facts', 'mi-clock__sub']) {
       const rule = new RegExp(`\\.${className} \\{([^}]*)\\}`, 'u').exec(css)?.[1] ?? ''
       expect(rule, `${className} 字号档`).toContain('font-size: var(--font-meta)')
@@ -564,7 +564,7 @@ describe('every centre line stays inside the ellipse width', () => {
 
   /** 空态主句用正文档，不许占大数字那一档（判据④）。 */
   it('keeps the empty sentence on the body scale', () => {
-    const css = readFileSync('products/market-intelligence/desktop/pages/intelligence/clockCard.css', 'utf8')
+    const css = readFileSync('capabilities/event-watch/ui/clock/clockCard.css', 'utf8')
     const rule = /\.mi-clock__sentence \{([^}]*)\}/u.exec(css)?.[1] ?? ''
     expect(rule).toContain('font-size: var(--font-body)')
     expect(rule).not.toContain('--font-metric')

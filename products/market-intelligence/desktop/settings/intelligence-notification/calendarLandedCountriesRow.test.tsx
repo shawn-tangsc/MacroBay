@@ -6,9 +6,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { DEFAULT_CALENDAR_LANDED_COUNTRIES, type CalendarLandedCountrySelection } from '@capabilities/event-watch/browser'
 import type { CalendarReminderClient, CalendarReminderSettingsView } from '../../shared/ipc/intelligenceReminderClient'
-import { CalendarLandedCountriesRow } from './calendarLandedCountriesRow'
+import { CalendarLandedCountriesRow, useCalendarReminderSettings } from '@capabilities/event-watch/ui'
+import { calendarSettingsUi } from './calendarSettingsUi'
 import { intelligenceNotificationText } from './text'
-import { useCalendarReminderSettings } from './useCalendarReminderSettings'
 
 const zh = intelligenceNotificationText['zh-CN'] as unknown as Readonly<Record<string, string>>
 const en = intelligenceNotificationText['en-US'] as unknown as Readonly<Record<string, string>>
@@ -44,6 +44,7 @@ function staticRow(selection: CalendarLandedCountrySelection, text = zh) {
     saving={false}
     selection={selection}
     text={text}
+    ui={calendarSettingsUi}
   />
 }
 
@@ -59,6 +60,7 @@ function FailingHarness(props: Readonly<{ initial: CalendarLandedCountrySelectio
     saving={false}
     selection={selection}
     text={text}
+    ui={calendarSettingsUi}
   />
 }
 
@@ -99,6 +101,7 @@ function HookHarness(props: Readonly<{ client: CalendarReminderClient }>): React
       saving={reminder.saving}
       selection={reminder.value.landedCountries}
       text={text}
+      ui={calendarSettingsUi}
     />
   </>
 }
@@ -192,6 +195,7 @@ describe('calendar landed countries row', () => {
       saving
       selection={{ scope: 'custom', codes: [] }}
       text={zh}
+      ui={calendarSettingsUi}
     />)
     expect(container.querySelector('.ant-select-disabled')).not.toBeNull()
     expect([...container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].every((input) => input.disabled)).toBe(true)

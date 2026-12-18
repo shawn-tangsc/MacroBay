@@ -1,5 +1,5 @@
 import type { MarketCalendarClient } from '../../shared/ipc/marketCalendarClient'
-import { readMarketCalendarMonth, type MarketCalendarMonthRead } from './readMarketCalendarMonth'
+import { readMarketCalendarMonth, type MarketCalendarMonthRead } from '@capabilities/event-watch/ui'
 
 /**
  * 同一个月的日历读**只发一次**。

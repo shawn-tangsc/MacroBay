@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { MACRO_INDICATOR_GROUPS, MACRO_INDICATOR_RETIRED_METRIC_KEYS } from '@capabilities/event-watch'
+import { MACRO_INDICATOR_GROUPS, MACRO_INDICATOR_RETIRED_METRIC_KEYS } from '../macro-calendar/macroIndicatorCardGroups'
 import { metricConceptByMetricKey, metricConceptOf } from './metricKeyConcept'
 
 /**

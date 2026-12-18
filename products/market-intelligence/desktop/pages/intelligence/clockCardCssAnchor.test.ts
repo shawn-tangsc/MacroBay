@@ -26,7 +26,7 @@ it('keeps the expectation plot a positioning ancestor for the chart stage', () =
  * 无头 Chrome 实测：`.mi-clock` 无 `isolation` 时该点最上层是牌；有 `isolate` 时是抽屉。
  */
 it('contains its absolutely positioned layers inside each card', () => {
-  const clock = readFileSync('products/market-intelligence/desktop/pages/intelligence/clockCard.css', 'utf8')
+  const clock = readFileSync('capabilities/event-watch/ui/clock/clockCard.css', 'utf8')
   expect(/\.mi-clock\s*\{[^}]*isolation:\s*isolate/.test(clock)).toBe(true)
   const dashboard = readFileSync('products/market-intelligence/desktop/pages/intelligence/cryptoDashboard.css', 'utf8')
   // 资金面那张卡的提示框同样带 z-index，也得在卡内收口。

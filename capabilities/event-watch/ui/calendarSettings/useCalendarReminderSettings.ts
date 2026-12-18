@@ -2,11 +2,24 @@ import { useCallback, useEffect, useState } from 'react'
 
 import type { CalendarLandedFilter, CalendarReminderImportance, CalendarReminderLeadMinutes } from '@capabilities/event-watch/browser'
 import type { CalendarLandedCountrySelection } from '@capabilities/event-watch/browser'
-import {
-  intelligenceReminderClient,
-  type CalendarReminderClient,
-  type CalendarReminderSettingsView
-} from '../../shared/ipc/intelligenceReminderClient'
+
+export type CalendarReminderSettingsView = Readonly<{
+  enabled: boolean
+  leadMinutes: CalendarReminderLeadMinutes
+  importance: readonly CalendarReminderImportance[]
+  landedFilter: CalendarLandedFilter
+  landedCountries: CalendarLandedCountrySelection
+}>
+
+export type CalendarReminderWriteOutcome =
+  | Readonly<{ state: 'saved'; settings: CalendarReminderSettingsView }>
+  | Readonly<{ state: 'not-saved'; reason: 'unreadable' }>
+  | Readonly<{ state: 'not-saved'; reason: 'write-failed'; settings: CalendarReminderSettingsView }>
+
+export type CalendarReminderClient = Readonly<{
+  read: () => Promise<CalendarReminderSettingsView>
+  write: (patch: Readonly<Partial<CalendarReminderSettingsView>>) => Promise<CalendarReminderWriteOutcome>
+}>
 
 /**
  * 「开始前」那一段的读写（设置 → 情报 → 通知 → 日历事件）。
@@ -36,7 +49,7 @@ export type CalendarReminderSettingsState = Readonly<{
 }>
 
 export function useCalendarReminderSettings(
-  client: CalendarReminderClient = intelligenceReminderClient
+  client: CalendarReminderClient
 ): CalendarReminderSettingsState {
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [value, setValue] = useState<CalendarReminderSettingsView>()

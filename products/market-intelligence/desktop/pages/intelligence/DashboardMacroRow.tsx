@@ -4,7 +4,7 @@ import type { CellReadDecision } from './dashboardCellEnabled'
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 import { calendarDisplayDate } from '../../features/macro/economic-calendar/economicCalendarDayModel'
 import { ClockCardSlot } from './ClockCardSlot'
-import { clockCardGeometry } from './clockPlaqueLayout'
+import { clockCardGeometry } from '@capabilities/event-watch/ui'
 import { ExpectationPanel } from './ExpectationPanel'
 import type { ExpectationSeriesEvent } from './useExpectationSeries'
 

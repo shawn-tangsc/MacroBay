@@ -9,10 +9,7 @@ import {
   type CalendarLandedCountryScope,
   type CalendarLandedCountrySelection
 } from '@capabilities/event-watch/browser'
-import type { SettingDescriptor } from '../../shared/settings/descriptorTypes'
-import { settingRegistry } from '../../shared/settings/registry'
-import { SettingField } from '../../shared/settings/SettingField'
-import { SettingsRow } from './settingsRow'
+import type { CalendarSettingsUi } from './calendarSettingsUi'
 
 /**
  * 「发生后」段里的「哪些国家的数据」：三项下拉 + 自选国家清单。
@@ -29,16 +26,10 @@ const LABEL_CLASS = 'intelligence-notification-form-label'
 const LABEL_TEXT_CLASS = 'intelligence-notification-form-label-text'
 const CONTROL_CLASS = 'intelligence-notification-form-control'
 
-/** 国家两行的声明：按 key 找，不兜底——声明缺了就是编译/测试的红。 */
-function countryDescriptor(key: string): SettingDescriptor {
-  const descriptor = settingRegistry.notifications.find((row) => row.key === key)
-  if (!descriptor) throw new Error(`missing setting descriptor: ${key}`)
-  return descriptor
-}
-
 export function CalendarLandedCountriesRow(props: Readonly<{
   selection: CalendarLandedCountrySelection
   saving: boolean
+  ui: CalendarSettingsUi
   /** 哪一处保存失败；只有这里是 `landedCountries` 才在这一行提示。 */
   saveFailedField?: string
   text: Readonly<Record<string, string>>
@@ -47,6 +38,7 @@ export function CalendarLandedCountriesRow(props: Readonly<{
   last?: boolean
 }>): ReactElement {
   const { selection, saving, saveFailedField, text } = props
+  const { SettingField, SettingsRow, descriptorOf } = props.ui
   // 草稿：服务端确认前先显示读者刚选的；存失败也不回退。
   //
   // **重置只看这个字段自己的值有没有变，不看对象引用**：服务端每次保存成功后回的都是新对象，
@@ -85,10 +77,10 @@ export function CalendarLandedCountriesRow(props: Readonly<{
       busy={saving}
       controlWrapperClassName={CONTROL_CLASS}
       copyClassName={LABEL_CLASS}
-      descriptor={countryDescriptor('setting:notifications.calendar.landed-countries.scope')}
+      descriptor={descriptorOf('setting:notifications.calendar.landed-countries.scope')}
       labelTextClassName={LABEL_TEXT_CLASS}
-      onChange={(next) => chooseScope(next as CalendarLandedCountryScope)}
-      resolveOptionLabel={(option) =>
+      onChange={(next: unknown) => chooseScope(next as CalendarLandedCountryScope)}
+      resolveOptionLabel={(option: string | number) =>
         text[`pages.intelligence.notification.countries.${String(option)}`] ?? String(option)}
       resolveText={props.resolveText}
       rowClassName={ROW_CLASS}
@@ -101,13 +93,13 @@ export function CalendarLandedCountriesRow(props: Readonly<{
         busy={saving}
         controlWrapperClassName={CONTROL_CLASS}
         copyClassName={LABEL_CLASS}
-        descriptor={countryDescriptor('setting:notifications.calendar.landed-countries.codes')}
+        descriptor={descriptorOf('setting:notifications.calendar.landed-countries.codes')}
         labelTextClassName={LABEL_TEXT_CLASS}
-        onChange={(next) => {
+        onChange={(next: unknown) => {
           const codes = Array.isArray(next) ? next.map(String) as CalendarLandedCountryCode[] : []
           choose({ scope: 'custom', codes })
         }}
-        resolveOptionLabel={(option) =>
+        resolveOptionLabel={(option: string | number) =>
           text[`pages.intelligence.notification.countries.name.${String(option)}`] ?? String(option)}
         resolveText={props.resolveText}
         rowClassName={ROW_CLASS}

@@ -1,4 +1,4 @@
-import type { MarketCalendarMonthRead } from '../../../pages/intelligence/readMarketCalendarMonth'
+import type { MarketCalendarMonthRead } from '@capabilities/event-watch/ui'
 import { useEffect, useMemo, useState } from 'react'
 import { Button } from 'antd'
 import { Info, RefreshCw } from 'lucide-react'

@@ -1,4 +1,4 @@
-import type { MarketCalendarMonthRead } from './readMarketCalendarMonth'
+import type { MarketCalendarMonthRead } from '@capabilities/event-watch/ui'
 import {
   MARKET_ANALYSIS_COMPACT_MAX_WIDTH,
   MARKET_ANALYSIS_DRAWER,

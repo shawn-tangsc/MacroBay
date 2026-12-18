@@ -22,7 +22,7 @@ export type CalendarDashboardInjectedProps = { collectCapitalConditionsSources?:
    */
   calendarEventTitles?: Record<string, string>
   /** The 0xRouter month's events, injected by the page: the chart's lines read both calendars. */
-  readCalendarMonth?: (month: string, asOf: string) => Promise<import('./readMarketCalendarMonth').MarketCalendarMonthRead | null>
+  readCalendarMonth?: (month: string, asOf: string) => Promise<import('@capabilities/event-watch/ui').MarketCalendarMonthRead | null>
   /** A chart event line the reader picked: the page opens its detail and records it. */
   onSelectChartEvent?: (line: CrossAssetEventLine, month: string) => void
   /**

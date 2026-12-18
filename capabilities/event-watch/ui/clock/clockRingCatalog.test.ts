@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { metricConceptOf } from '../../../contracts/metricKeyConcept'
+import { metricConceptOf } from '../../contracts/metricKeyConcept'
 import { marketCalendarCodeTable } from '@capabilities/event-watch/browser'
 import { clockCategoryOf, clockRingCategories } from './clockRingCategories'
 import { clockRingConcepts, clockRingNameKeys } from './clockScheduleMetrics'

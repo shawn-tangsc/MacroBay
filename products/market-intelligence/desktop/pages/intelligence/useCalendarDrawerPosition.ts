@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { MarketCalendarEvent } from '@capabilities/event-watch/browser'
 import { marketEventCalendarDay } from '../../features/macro/economic-calendar/economicCalendarDayModel'
 import { defaultDayFor, type CalendarDrawerRequest } from './macroIndicatorDrawerModel'
-import type { MarketCalendarMonthRead } from './readMarketCalendarMonth'
+import type { MarketCalendarMonthRead } from '@capabilities/event-watch/ui'
 import { useCalendarMonthReleases, type CalendarMonthReleases } from './useCalendarMonthReleases'
 
 /**

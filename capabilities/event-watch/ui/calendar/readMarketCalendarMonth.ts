@@ -1,7 +1,14 @@
-import type { MarketCalendarClient } from '../../shared/ipc/marketCalendarClient'
-import type { MarketCalendarDayNote, MarketCalendarEvent, MarketCalendarOptionsExpiry, MarketCalendarPage, MarketCalendarSource } from '@capabilities/event-watch/browser'
-import { marketCalendarPublicPolicy } from '@capabilities/event-watch/browser'
-import { marketCalendarReadPolicy } from '../../features/macro/economic-calendar/useMarketCalendar'
+import {
+  marketCalendarPublicPolicy,
+  type MarketCalendarDayNote, type MarketCalendarEvent, type MarketCalendarOptionsExpiry,
+  type MarketCalendarPage, type MarketCalendarQuery, type MarketCalendarSource
+} from '@capabilities/event-watch/browser'
+import { marketCalendarReadPolicy } from '../../application/calendarReadPolicy'
+
+/** 月读口只依赖的查询面（产品 IPC client 的结构形状），不把 IPC client 搬进能力包。 */
+export type MarketCalendarMonthQueryClient = Readonly<{
+  queryMonth: (input: MarketCalendarQuery) => Promise<MarketCalendarPage>
+}>
 
 /**
  * One month of 0xRouter events, following the cursor, with the route's own per-source status.
@@ -57,7 +64,7 @@ export type MarketCalendarMonthRead = Readonly<{
 }>
 
 export async function readMarketCalendarMonth(
-  client: Pick<MarketCalendarClient, 'queryMonth'>,
+  client: MarketCalendarMonthQueryClient,
   query: Readonly<{ month: string; locale: 'zh' | 'en'; asOf: string }>
 ): Promise<MarketCalendarMonthRead | null> {
   /**

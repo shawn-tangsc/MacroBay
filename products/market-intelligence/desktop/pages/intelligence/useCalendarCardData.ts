@@ -3,7 +3,7 @@ import { intelligenceSourcesClient } from '../../shared/ipc/intelligenceSourcesC
 import { macroEconomicCalendarClient } from '../../shared/ipc/macroEconomicCalendarClient'
 import { marketCalendarClient } from '../../shared/ipc/marketCalendarClient'
 import { calendarUpcomingPolicy } from './calendarUpcomingPolicy'
-import { type MarketCalendarDayNotesState } from './readMarketCalendarMonth'
+import { type MarketCalendarDayNotesState } from '@capabilities/event-watch/ui'
 import { readMonthOnce } from './monthReadOnce'
 import type { MarketCalendarDayNote, MarketCalendarOptionsExpiry } from '@capabilities/event-watch/browser'
 import { calendarDisplayDate } from '../../features/macro/economic-calendar/economicCalendarDayModel'

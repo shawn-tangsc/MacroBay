@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 
-import type { MarketCalendarMonthRead } from './readMarketCalendarMonth'
-import { metricConceptOf } from '../../../contracts/metricKeyConcept'
+import type { MarketCalendarMonthRead } from '../calendar/readMarketCalendarMonth'
+import { metricConceptOf } from '../../contracts/metricKeyConcept'
 import { localizedPairFor } from '@capabilities/event-watch/browser'
-import { marketStructureEventKey } from '../../../service/intelligence/macro-calendar/marketStructureWrite'
+import { marketStructureEventKey } from '../../macro-calendar/marketStructureSchedule'
 import { clockDayGap } from './clockPlaqueLayout'
 import { clockArrowGeometry } from './clockRingArrows'
 

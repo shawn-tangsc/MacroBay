@@ -19,8 +19,8 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import type { CalendarReminderSettingsView } from '../../shared/ipc/intelligenceReminderClient'
-import { CalendarDetail } from './calendarDetail'
-import { CalendarLandedCountriesRow } from './calendarLandedCountriesRow'
+import { CalendarDetail, CalendarLandedCountriesRow } from '@capabilities/event-watch/ui'
+import { calendarSettingsUi } from './calendarSettingsUi'
 import { intelligenceNotificationText } from './text'
 
 const zh = intelligenceNotificationText['zh-CN'] as unknown as Readonly<Record<string, string>>
@@ -80,6 +80,7 @@ function calendarDetail(view: CalendarReminderSettingsView): React.ReactElement 
       toastMasterOff: false,
       toggle: () => undefined
     }}
+    ui={calendarSettingsUi}
     text={zh}
   />
 }
@@ -108,6 +109,7 @@ describe('the ⓘ sits on the same line as its title', () => {
       saving={false}
       selection={{ codes: [], scope: 'custom' }}
       text={zh}
+      ui={calendarSettingsUi}
     />)
 
     const labels = [...container.querySelectorAll<HTMLElement>('.intelligence-notification-form-label')]
@@ -149,6 +151,7 @@ describe('settings rows carry no explanatory sentence in the body', () => {
       saving={false}
       selection={{ codes: ['CN', 'DE', 'US'], scope: 'custom' }}
       text={zh}
+      ui={calendarSettingsUi}
     />)
 
     // 正文：字段名 + 当前值 + 控件，一个说明句都没有。

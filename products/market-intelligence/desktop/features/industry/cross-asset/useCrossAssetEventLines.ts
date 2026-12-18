@@ -1,4 +1,4 @@
-import type { MarketCalendarMonthRead } from '../../../pages/intelligence/readMarketCalendarMonth'
+import type { MarketCalendarMonthRead } from '@capabilities/event-watch/ui'
 import { useEffect, useRef, useState } from 'react'
 import { crossAssetEventLines, optionsExpiryEventNameKey, type CrossAssetEventLine, type CrossAssetEventLineSource } from './crossAssetEventLines'
 import { crossAssetMarketEventSources, officialEventKeysInWindow } from './crossAssetMarketEventLines'

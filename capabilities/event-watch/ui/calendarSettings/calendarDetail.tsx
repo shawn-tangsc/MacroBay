@@ -6,24 +6,12 @@ import { LoadingState } from '@platform/ui/components/loading'
 import { Segmented } from '@platform/ui/components/segmented'
 import { STATE_VIEW_ACTION_KEYS, StateView } from '@platform/ui/components/state'
 
-import { CALENDAR_REMINDER_LEAD_MINUTES } from '@capabilities/event-watch/browser'
+import { CALENDAR_REMINDER_LEAD_MINUTES, type CalendarLandedCountrySelection } from '@capabilities/event-watch/browser'
 import { CalendarLandedCountriesRow } from './calendarLandedCountriesRow'
-import type { SettingDescriptor } from '../../shared/settings/descriptorTypes'
-import { settingRegistry } from '../../shared/settings/registry'
-import { SettingField } from '../../shared/settings/SettingField'
-import { SettingsGroup, SettingsInfo, SettingsRow } from './settingsRow'
 import type { CalendarReminderSettingsState } from './useCalendarReminderSettings'
-import type { useSurfaceSelection } from './useSurfaceSelection'
-import { CALENDAR_LANDED_FILTER_KEYS, CALENDAR_REMINDER_LEAD_KEYS } from './notificationKeys'
+import type { CalendarReminderSurfaceState, CalendarSettingsUi } from './calendarSettingsUi'
 
-type SurfaceState = ReturnType<typeof useSurfaceSelection>
-
-/** 详情行对应的声明：按 key 找，不兜底——声明缺了就是编译/测试的红。 */
-function detailDescriptor(key: string): SettingDescriptor {
-  const descriptor = settingRegistry.notifications.find((row) => row.key === key)
-  if (!descriptor) throw new Error(`missing setting descriptor: ${key}`)
-  return descriptor
-}
+type SurfaceState = CalendarReminderSurfaceState
 
 const ROW_CLASS = 'intelligence-notification-form-row'
 const LABEL_CLASS = 'intelligence-notification-form-label'
@@ -44,13 +32,15 @@ const CONTROL_CLASS = 'intelligence-notification-form-control'
 export function CalendarDetail(props: Readonly<{
   reminder: CalendarReminderSettingsState
   surfaces: SurfaceState
+  ui: CalendarSettingsUi
   text: Readonly<Record<string, string>>
   resolveText: (key: string) => string
   /** 两个动作组：开始前那一行、落地那一行，各自贴在控件右侧。 */
   upcomingAction?: ReactNode
   landedAction?: ReactNode
 }>): ReactElement {
-  const { reminder, surfaces, text } = props
+  const { reminder, surfaces, text, ui } = props
+  const { SettingField, SettingsRow, SettingsGroup, SettingsInfo, descriptorOf } = ui
 
   if (reminder.status === 'loading') {
     return <LoadingState ariaLabel={text['pages.intelligence.notification.groupTitle'] ?? ''} />
@@ -89,9 +79,9 @@ export function CalendarDetail(props: Readonly<{
             checkboxClassName="intelligence-notification-form-check"
             controlWrapperClassName={CONTROL_CLASS}
             copyClassName={LABEL_CLASS}
-            descriptor={detailDescriptor('setting:notifications.surfaces')}
+            descriptor={descriptorOf('setting:notifications.surfaces')}
             labelTextClassName={LABEL_TEXT_CLASS}
-            onChange={(next) => {
+            onChange={(next: unknown) => {
               const picked = Array.isArray(next) ? next.map(String) : []
               // 控件给整份选择，命令收单个面的增量：只把变化的那一个面交给页面 toggle。
               const changed = surfaces.available.find(
@@ -99,7 +89,7 @@ export function CalendarDetail(props: Readonly<{
               )
               if (changed !== undefined) surfaces.toggle(changed, picked.includes(changed))
             }}
-            resolveOptionLabel={(option) =>
+            resolveOptionLabel={(option: string | number) =>
               text[`pages.intelligence.notification.surface.${String(option)}`] ?? String(option)}
             resolveText={props.resolveText}
             rowClassName={`${ROW_CLASS} is-last`}
@@ -141,9 +131,9 @@ export function CalendarDetail(props: Readonly<{
         busy={reminder.saving}
         controlWrapperClassName={CONTROL_CLASS}
         copyClassName={LABEL_CLASS}
-        descriptor={detailDescriptor('setting:notifications.calendar.enabled')}
+        descriptor={descriptorOf('setting:notifications.calendar.enabled')}
         labelTextClassName={LABEL_TEXT_CLASS}
-        onChange={(next) => reminder.update({ enabled: next === true })}
+        onChange={(next: unknown) => reminder.update({ enabled: next === true })}
         resolveOptionLabel={() => ''}
         resolveText={props.resolveText}
         rowClassName={`${ROW_CLASS}${!value.enabled ? ' is-last' : ''}`}
@@ -172,10 +162,10 @@ export function CalendarDetail(props: Readonly<{
             busy={reminder.saving}
             controlWrapperClassName={CONTROL_CLASS}
             copyClassName={LABEL_CLASS}
-            descriptor={detailDescriptor('setting:notifications.calendar.lead')}
+            descriptor={descriptorOf('setting:notifications.calendar.lead')}
             labelTextClassName={LABEL_TEXT_CLASS}
-            onChange={(next) => reminder.update({ leadMinutes: Number(next) as typeof value.leadMinutes })}
-            resolveOptionLabel={(option, source) =>
+            onChange={(next: unknown) => reminder.update({ leadMinutes: Number(next) as typeof value.leadMinutes })}
+            resolveOptionLabel={(option: string | number, source?: unknown) =>
               text[`pages.intelligence.notification.leads.${String(option)}`] ?? String(option)}
             resolveText={props.resolveText}
             rowClassName={ROW_CLASS}
@@ -188,10 +178,10 @@ export function CalendarDetail(props: Readonly<{
             checkboxClassName="intelligence-notification-form-check"
             controlWrapperClassName={CONTROL_CLASS}
             copyClassName={LABEL_CLASS}
-            descriptor={detailDescriptor('setting:notifications.calendar.importance')}
+            descriptor={descriptorOf('setting:notifications.calendar.importance')}
             labelTextClassName={LABEL_TEXT_CLASS}
-            onChange={(next) => reminder.update({ importance: next as typeof value.importance })}
-            resolveOptionLabel={(option) =>
+            onChange={(next: unknown) => reminder.update({ importance: next as typeof value.importance })}
+            resolveOptionLabel={(option: string | number) =>
               text[`pages.intelligence.notification.importance.${String(option)}`] ?? String(option)}
             resolveText={props.resolveText}
             rowClassName={`${ROW_CLASS} is-last`}
@@ -215,11 +205,11 @@ export function CalendarDetail(props: Readonly<{
         busy={reminder.saving}
         controlWrapperClassName={CONTROL_CLASS}
         copyClassName={LABEL_CLASS}
-        descriptor={detailDescriptor('setting:notifications.calendar.landed-filter')}
+        descriptor={descriptorOf('setting:notifications.calendar.landed-filter')}
         helpAriaLabelKey="pages.intelligence.notification.calendar.landedInfoAria"
         labelTextClassName={LABEL_TEXT_CLASS}
-        onChange={(next) => reminder.update({ landedFilter: next as typeof value.landedFilter })}
-        resolveOptionLabel={(option) =>
+        onChange={(next: unknown) => reminder.update({ landedFilter: next as typeof value.landedFilter })}
+        resolveOptionLabel={(option: string | number) =>
           text[`pages.intelligence.notification.landed.${String(option)}`] ?? String(option)}
         resolveText={props.resolveText}
         rowClassName={ROW_CLASS}
@@ -230,12 +220,13 @@ export function CalendarDetail(props: Readonly<{
       </SettingField>
       <CalendarLandedCountriesRow
         last
-        onChange={(next) => reminder.update({ landedCountries: next })}
+        onChange={(next: CalendarLandedCountrySelection) => reminder.update({ landedCountries: next })}
         resolveText={props.resolveText}
         saveFailedField={reminder.saveFailedField}
         saving={reminder.saving}
         selection={value.landedCountries}
         text={props.text}
+        ui={ui}
       />
     </SettingsGroup>
   </div>
