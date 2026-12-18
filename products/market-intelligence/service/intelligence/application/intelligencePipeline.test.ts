@@ -281,7 +281,7 @@ describe('intelligencePipeline', () => {
     const bodies: Record<string, string> = {
       'sec.bin': loadFixture('sec-rss-item-sample.json'),
       'binance.bin': loadFixture('binance-announcement-item-sample.json'),
-      'defillama.bin': loadFixture('defillama-chains-sample.json')
+      'defillama.bin': loadApplicationFixture('defillama-chains-sample.json')
     }
     const readPayload = vi.fn(({ fileRef }: { fileRef: string }) => ({ state: 'found' as const, body: bodies[fileRef]! }))
     const rawRecordStore = createRawRecordStore({ readPayload })
@@ -1016,4 +1016,12 @@ function loadFixture(name: string): string {
     ),
     'utf8'
   )
+}
+
+/**
+ * 产品自留的夹具副本：DeFiLlama 那份随 `defillamaParser` 搬进资金能力包后，
+ * 产品测试不再从能力包内部目录读（架构师 2026-12-19 裁定：跨根只走入口）。
+ */
+function loadApplicationFixture(name: string): string {
+  return readFileSync(path.join(__dirname, 'fixtures', name), 'utf8')
 }
