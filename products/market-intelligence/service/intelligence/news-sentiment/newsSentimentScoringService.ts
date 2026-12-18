@@ -24,9 +24,7 @@ import { logNewsSentimentScoring, logNewsSentimentScoringRound } from '@capabili
 import { isAdmittedNewsItem } from '@capabilities/intelligence'
 import { storyKeyOf } from '@capabilities/intelligence'
 import { createNewsStoryPeerReader } from '@capabilities/intelligence'
-import { isNewsArrivalWorthNotifying, notifyNewsArrival } from './newsArrivalNotice'
 
-import {getIntelligenceSourceDefinition } from '../application/sourceCatalog'
 import type {
 } from '@platform/notifications/contracts/notificationContracts'
 import { resolveNewsSentimentModel } from '@capabilities/intelligence'
@@ -170,11 +168,11 @@ export function createNewsSentimentScoringService(deps: {
       })
 
       /**
-       * 桌面提醒的到达判据（R40 §5 的三道门槛，缺一不发）：
-       * A 运行类型——`rebuild`（重跑历史）整轮不发；
-       * B 条目级——`itemIds` 是 normalize 交上来的**本轮首次入库**那批，不在里面就不是新来的；
-       * C 源级首次——`suppressArrivalNotices` 由采集侧按「这个源之前库内 0 条」给出，整轮不发。
-       * 另加一条：这条**以前没有任何判定**（后补的判定不补发）。
+       * 桌面提醒已**移出评分**（2026-12-19）：量级不在判定里（`record.impactGrade` 没有写入点），
+       * 这里恒 `entersList(undefined) === false`，等于永不触发。判据改在申猴判读写完
+       * `news_material` 那一刻用 `readNewsMagnitudeOfMaterials` 取量级后再判。
+       * 下面这两个入参因此在本文件里成了**不读的旧入口**（采集侧还在传），
+       * 随触发点搬走时一起下线，不要在这里重新接线。
        */
       // 语言只在评分这一刻读一次（通用设置），写进记录；显示按记录判。
       const language: 'zh-CN' | 'en-US' = await (deps.getAppLanguage?.() ?? Promise.resolve('zh-CN' as const))
@@ -200,8 +198,6 @@ export function createNewsSentimentScoringService(deps: {
         log: logNewsSentimentScoring
       })
 
-      const arrivalIds = input.itemIds?.length ? new Set(input.itemIds) : undefined
-      const arrivalNoticesAllowed = arrivalIds !== undefined && input.rebuild !== true && input.suppressArrivalNotices !== true
 
       for (const { item, earlier } of candidates) {
         if (!item.publishedAt) {
@@ -399,31 +395,14 @@ export function createNewsSentimentScoringService(deps: {
             }))
           }
         }
-        // 桌面提醒：判定写下来的这一刻判断（量级已经随判定落库；没有量级就不弹）。
-        if (
-          arrivalNoticesAllowed
-          && earlier === undefined
-          && arrivalIds?.has(item.itemId) === true
-          && isNewsArrivalWorthNotifying({ title: item.title, polarity: record.polarity, impactGrade: record.impactGrade })
-        ) {
-          await notifyNewsArrival(deps.notificationDelivery?.submit, {
-            itemId: record.itemId,
-            headline: item.title,
-            sourceName: getIntelligenceSourceDefinition(item.sourceId)?.displayName ?? item.sourceId,
-            publishedAt: record.publishedAt,
-            timeZone: deps.notificationDelivery?.timeZone?.() ?? 'UTC',
-            // 新鲜度跟评分自己的时钟走（注入时钟也从这里来），否则测试与 `--mi-clock-z` 都看不见。
-            now: deps.now()
-          }, record.impactGrade)
-        }
         processed += 1
         modelCount += 1
       }
 
       const requestedCount = requestedIds ? requestedIds.size : admitted.length
       skipped = Math.max(0, requestedCount - candidates.length)
-      // R39：新闻解读只有读者手动触发。评分这一步不再产出分析触发的候选；
-      // R40 的到达通知与它的判据（`arrivalIds` / `earlier === undefined`）不受影响。
+      // R39：新闻解读只有读者手动触发。评分这一步不再产出分析触发的候选。
+      // 到达提醒不在这里（见上方「已移出评分」那段）。
       // `rules` 只为旧调用方保留，恒 0（规则引擎已退役）；未评分原因在 `unscored` 里。
       modelHealth.observe({ scored: modelCount, candidates: candidates.length, unscored, now: deps.now() })
       const health = modelHealth.snapshot()
