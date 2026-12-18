@@ -10,7 +10,9 @@
  * 2. 有摘要（`payload.summary`，占位不算）；
  * 3. 有记录数（`detailRef.records`，0 也算「说过有几条」）；
  * 4. 对账过（`detailRef.reconciled`）。
- * 固定角色（chief）那一行例外（用户 2026-12-13）：它第二行放群名，没对象也要在殿里。
+ * 固定角色（chief / channel-bot）**不进任务列表**（用户 2026-12-18 决定，推翻 2026-12-13 的
+ * 「固定角色恒进殿」）：它们的动作只在左侧 zsh 流水里有记录；工作记录照写、详情照旧可读，
+ * 但列表隐藏——连 running / failed 也不因「状态即内容」漏回来。
  *
  * **进行中与失败一定留（用户 2026-12-15）**：`running` 那行还没有摘要（摘要在结论落库后才算得出来），
  * `failed` 那行可能一条内容都没有——但「它现在在跑」「它失败了」本身就是读者要看的，不能因为
@@ -37,8 +39,8 @@ export function hasReportableObjectOf(facts: WorkLogListFacts): boolean {
 }
 
 export function isReportableWorkLogOf(facts: WorkLogListFacts): boolean {
-  // 固定角色（chief 自测、channel-bot 频道应答）没有「干支 · 场所」——不能因为没对象就整行消失。
-  if (facts.actorKey === 'chief' || facts.actorKey === 'channel-bot') return true
+  // 固定角色（chief 自测/拉群、channel-bot 频道应答）只进 zsh 流水，不进任务列表（2026-12-18 用户决定）。
+  if (facts.actorKey === 'chief' || facts.actorKey === 'channel-bot') return false
   // 进行中与失败：状态本身就是内容，不拿「有没有对象/摘要」再判一次。
   if (facts.status === 'running' || facts.status === 'failed') return true
   if (hasReportableObjectOf(facts)) return true

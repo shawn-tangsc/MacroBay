@@ -80,9 +80,11 @@ describe('祖师爷 · 频道应答写入工作记录', () => {
     expect(detail.items[0]?.titleKey).toBe('workLog.hall.channelReply')
     // 两条记录都发出 appended 叫醒（首页/殿随事件刷新）。
     expect(events.length).toBe(2)
-    // 固定角色的行没有对象也要进首页/殿（reportableOnly 不筛掉它）。
-    expect(store.list({ reportableOnly: true }).items.some((item) => item.workKey === channelDispatchWorkKey('dispatch-a'))).toBe(true)
-    // zsh 流水也有动作（由写入顺带写）。
+    // 固定角色的动作不进任务列表（用户 2026-12-18 决定）：running/failed 也不留。
+    expect(store.list({ reportableOnly: true }).items.some((item) => item.workKey === channelDispatchWorkKey('dispatch-a'))).toBe(false)
+    // 只是列表隐藏：工作记录仍在（详情与全量读口照旧能读）。
+    expect(store.list({ reportableOnly: false, includeUnproductive: true }).items.some((item) => item.workKey === channelDispatchWorkKey('dispatch-a'))).toBe(true)
+    // zsh 流水也有动作（由写入顺带写，不随列表隐藏而删）。
     expect(readHallLines().map((line) => line.text)).toContainEqual(expect.stringContaining('频道应答'))
   })
 
