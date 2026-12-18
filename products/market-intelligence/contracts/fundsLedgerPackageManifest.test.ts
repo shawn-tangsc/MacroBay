@@ -42,7 +42,8 @@ describe('funds-ledger 包声明：与产品角色表一致', () => {
     expect(fundsLedgerCapabilityManifest.version).toBeGreaterThanOrEqual(1)
     expect(fundsLedgerCapabilityManifest.name['zh-CN']).toBe('资金账房')
     expect(fundsLedgerCapabilityManifest.name['en-US']).toBe('Funds ledger')
-    expect(fundsLedgerCapabilityManifest.dependsOn).toEqual([])
+    // `etfFlows` 的连续交易日判据取丑牛包的浏览器入口：这条边是真的，不是纸面依赖。
+    expect(fundsLedgerCapabilityManifest.dependsOn).toEqual(['event-watch'])
   })
 
   it('双轨期产品角色表仍定义这一行（不提前删表）', () => {
@@ -62,5 +63,12 @@ describe('funds-ledger 包声明：与产品角色表一致', () => {
 
   it('声明里没有产品 id（能力层不许点名产品）', () => {
     expect(JSON.stringify(fundsLedgerCapabilityManifest)).not.toContain('market-intelligence')
+  })
+
+  it('dependsOn 是真实的边：连续交易日判据确实从丑牛包入口取', () => {
+    const root = join(import.meta.dirname, '../../..')
+    const etfFlows = readFileSync(join(root, 'capabilities/funds-ledger/contracts/etfFlows.ts'), 'utf8')
+    expect(etfFlows).toContain('@capabilities/event-watch/browser')
+    expect(fundsLedgerCapabilityManifest.dependsOn).toContain('event-watch')
   })
 })

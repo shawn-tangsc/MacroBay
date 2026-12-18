@@ -133,12 +133,14 @@ export const capabilityRegistry = [
     id: "funds-ledger",
     declaration: {
       "id": "funds-ledger",
-      "version": 2,
+      "version": 3,
       "name": {
         "zh-CN": "资金账房",
         "en-US": "Funds ledger"
       },
-      "dependsOn": [],
+      "dependsOn": [
+        "event-watch"
+      ],
       "sources": [
         {
           "id": "defillama-tvl",

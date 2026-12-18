@@ -3,9 +3,11 @@
  *
  * 这里只有数据：不 import 任何实现、不读环境、不做判断。`index.ts` 转出它，产品与平台只当数据读。
  *
- * 现阶段（2026-12-19，F2）：
+ * 现阶段（2026-12-19，F3）：
  * - `agents` 的**唯一真源是本包的 `agents/roles.ts`**（双轨：产品 `contracts/agentRoles.ts` 仍是运行时
  *   名册，C3 才切注册表；漂移由产品侧 `fundsLedgerPackageManifest.test.ts` 钉住）。
+ * - `dependsOn: ['event-watch']` 是真实依赖：`contracts/etfFlows.ts` 的「连续美股交易日」判据取自
+ *   丑牛包的浏览器入口，不是重复实现的一份。
  * - `sources` 只声明**已经住在包里**的 parser：DeFiLlama TVL 那支随 G11-4 搬入；`cryptoetf` 的
  *   资金流 parser 要等域代码随包搬完再指，此刻指过去校验会红（`validate.ts` 查文件存在）。
  * - `cards` / `entrypoints` / `texts` 随域代码与资金卡、资金详情搬入时逐项补，并升 `version`。
@@ -37,10 +39,10 @@ export type FundsLedgerSourceDeclaration = Readonly<{
 
 export const fundsLedgerCapabilityManifest: FundsLedgerCapabilityManifest = Object.freeze({
   id: 'funds-ledger',
-  version: 2,
+  version: 3,
   name: Object.freeze({ 'zh-CN': '资金账房', 'en-US': 'Funds ledger' }),
-  /** 与日历 / 发帖无交集（§11.5.1）：站点底座不是能力 id，故这里为空。 */
-  dependsOn: Object.freeze([]),
+  /** `etfFlows` 的连续交易日判据取 `@capabilities/event-watch/browser`，同层走入口。 */
+  dependsOn: Object.freeze(['event-watch']),
   agents: fundsLedgerAgentDeclarations,
   sources: Object.freeze([
     Object.freeze({
