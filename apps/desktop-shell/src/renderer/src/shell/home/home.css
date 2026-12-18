@@ -649,6 +649,13 @@
   min-height: 0;
   align-content: start;
 }
+.mbh-tasks-fixed-role-note {
+  margin: 8px 0 0;
+  padding: 0 4px;
+  font-size: var(--mbh-fs-11);
+  line-height: 1.5;
+  color: var(--muted);
+}
 .mbh-task {
   display: flex;
   gap: 8px;

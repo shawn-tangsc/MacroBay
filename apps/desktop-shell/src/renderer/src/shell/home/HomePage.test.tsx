@@ -166,4 +166,22 @@ describe('HomePage', () => {
     // 空态文字仍由数据决定（这张快照有 1 行，不画空态）。
     expect(container?.querySelector('.mbh-term-empty')).toBeNull()
   })
+
+  it('任务列表无可见任务但隐藏了固定角色记录：显示一行说明且不画空态卡；真没有记录仍画空态', async () => {
+    await act(async () => {
+      root?.render(createElement(HomePage, {
+        language: 'zh-CN',
+        screen: { ...SNAPSHOT, tasks: [], tasksHiddenFixedRoles: true }
+      }))
+    })
+    expect(container?.querySelector('.mbh-tasks-fixed-role-note')?.textContent)
+      .toBe(platformText['zh-CN'].home.panels.tasksFixedRoleOnly)
+    expect(container?.querySelector('.mbh-tasks .state-view')).toBeNull()
+
+    await act(async () => {
+      root?.render(createElement(HomePage, { language: 'zh-CN', screen: { ...SNAPSHOT, tasks: [] } }))
+    })
+    expect(container?.querySelector('.mbh-tasks-fixed-role-note')).toBeNull()
+    expect(container?.querySelector('.mbh-tasks .state-view')).not.toBeNull()
+  })
 })

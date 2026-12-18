@@ -37,6 +37,7 @@ type LiveReadyState = Readonly<{
   statuses: readonly WorkLogActorStatus[]
   items: readonly WorkLogListItem[]
   lines: readonly HallLine[]
+  hiddenFixedRoleCount: number
   copyTexts: readonly (string | null)[]
   hasMore: boolean
 }>
@@ -129,7 +130,16 @@ export function HomeLiveMount(props: Readonly<{
         itemsRef.current = page.items
         cursorRef.current = page.items[0]?.seq ?? page.nextAfterSeq ?? null
         hasMoreRef.current = page.hasMore
-        setState({ status: 'ready', projection, statuses, items: page.items, lines, copyTexts, hasMore: page.hasMore })
+        setState({
+          status: 'ready',
+          projection,
+          statuses,
+          items: page.items,
+          lines,
+          hiddenFixedRoleCount: page.hiddenFixedRoleCount ?? 0,
+          copyTexts,
+          hasMore: page.hasMore
+        })
       } catch (error) {
         if (!cancelled) setState({ status: 'error', reason: error instanceof Error ? error.message : 'load failed' })
       }
@@ -157,6 +167,7 @@ export function HomeLiveMount(props: Readonly<{
             ? {
                 ...previous,
                 items: merged,
+                hiddenFixedRoleCount: previous.hiddenFixedRoleCount + (page.hiddenFixedRoleCount ?? 0),
                 copyTexts,
                 ...(statuses === undefined ? {} : { statuses }),
                 ...(projection === undefined ? {} : { projection })
@@ -232,7 +243,15 @@ export function HomeLiveMount(props: Readonly<{
         itemsRef.current = merged
         hasMoreRef.current = page.hasMore
         setState((previous) =>
-          previous.status === 'ready' ? { ...previous, items: merged, copyTexts, hasMore: page.hasMore } : previous
+          previous.status === 'ready'
+            ? {
+                ...previous,
+                items: merged,
+                hiddenFixedRoleCount: previous.hiddenFixedRoleCount + (page.hiddenFixedRoleCount ?? 0),
+                copyTexts,
+                hasMore: page.hasMore
+              }
+            : previous
         )
       } catch {
         // 取更早失败：保留已读行，读者可再试。
@@ -252,6 +271,7 @@ export function HomeLiveMount(props: Readonly<{
             statuses: state.statuses,
             items: state.items,
             lines: state.lines,
+            hiddenFixedRoleCount: state.hiddenFixedRoleCount,
             copyTexts: state.copyTexts
           })
         : null,

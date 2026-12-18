@@ -62,6 +62,8 @@ export type PlatformText = {
       /** 真实模式空态：名册 0 席 / 记录 0 条。 */
       rolesEmpty: string
       tasksEmpty: string
+      /** 任务列表没有任何可见任务、但被隐藏的记录里有固定角色行时的一行说明。 */
+      tasksFixedRoleOnly: string
       /** 首页任务行可访问名（整行可点打开详情抽屉）。 */
       openTask: string
     }
@@ -1780,6 +1782,7 @@ export const platformText: Record<AppLanguage, PlatformText> = {
         loadEarlier: '加载更早的记录',
         rolesEmpty: '还没有角色',
         tasksEmpty: '还没有工作记录',
+        tasksFixedRoleOnly: '这里只列各模块的工作；协调与对外频道的动作已记在左侧流水里。',
         openTask: '打开详情：{name} · {job} · {badge}'
       },
       fixed: {
@@ -3303,6 +3306,7 @@ export const platformText: Record<AppLanguage, PlatformText> = {
         loadEarlier: 'Load earlier records',
         rolesEmpty: 'No roles yet',
         tasksEmpty: 'No work records yet',
+        tasksFixedRoleOnly: 'Only module work is listed here; coordination and channel actions are recorded in the stream on the left.',
         openTask: 'Open details: {name} · {job} · {badge}'
       },
       fixed: {

@@ -36,6 +36,8 @@ export type HomeLiveScreenInput = Readonly<{
   statuses: readonly WorkLogActorStatus[]
   items: readonly WorkLogListItem[]
   lines: readonly HallLine[]
+  /** 读口报告的「被隐藏的固定角色行数」：只用于区分有记录但按规则不列 vs 确实没有。 */
+  hiddenFixedRoleCount?: number
   /** 与 `homeCopyRequestsOf(items)` 等长、同序的文案结果；解不出是 null。 */
   copyTexts: readonly (string | null)[]
 }>
@@ -271,6 +273,7 @@ export function buildHomeLiveScreen(input: HomeLiveScreenInput): ResolvedHomeScr
     usage,
     roles: Object.freeze(roles),
     tasks: Object.freeze(tasks),
+    ...(tasks.length === 0 && (input.hiddenFixedRoleCount ?? 0) > 0 ? { tasksHiddenFixedRoles: true as const } : {}),
     flows: Object.freeze(flows)
   })
 }

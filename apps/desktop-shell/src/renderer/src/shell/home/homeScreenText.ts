@@ -55,6 +55,8 @@ export type ResolvedHomeScreen = {
   usage: { title: string; meta: string }
   roles: readonly ResolvedHomeRole[]
   tasks: readonly ResolvedHomeTask[]
+  /** 任务列表一条可见任务都没有、但隐藏的固定角色记录确实存在（面板级一行说明，替掉空态）。 */
+  tasksHiddenFixedRoles?: true
   flows: readonly ResolvedHomeFlow[]
   floats?: readonly ResolvedHomeFloat[]
   externalLinks?: readonly string[]

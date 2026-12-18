@@ -526,6 +526,25 @@ describe('workLog.list：游标、折叠与非法请求', () => {
     expect(page.items).toEqual([])
   })
 
+  it('可汇报列表隐藏固定角色行并单独报数；全量读口仍能读到它们', () => {
+    const db = database()
+    migrateAnalysisSchema(db, 7)
+    const store = createWorkLogStore(db)
+    rawInsert(db, { workKey: 'chief:add-members:群:1', actorKey: 'chief', status: 'failed' })
+    rawInsert(db, { workKey: 'channel:dispatch-1', actorKey: 'channel-bot', status: 'running' })
+    rawInsert(db, { workKey: 'snake:post-1', actorKey: 'zodiac-snake', status: 'running' })
+
+    const page = store.list({ reportableOnly: true, limit: 10 })
+    expect(page.items.map((item) => item.workKey)).toEqual(['snake:post-1'])
+    expect(page.hiddenFixedRoleCount).toBe(2)
+
+    const all = store.list({ reportableOnly: false, includeUnproductive: true, limit: 10 })
+    expect(all.items.map((item) => item.workKey)).toEqual(
+      expect.arrayContaining(['chief:add-members:群:1', 'channel:dispatch-1', 'snake:post-1'])
+    )
+    expect(all.hiddenFixedRoleCount).toBe(0)
+  })
+
   it('游标失效：afterSeq 落在 oldestSeq-1 之前才算过期', () => {
     const db = database()
     migrateAnalysisSchema(db, 7)

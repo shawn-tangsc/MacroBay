@@ -73,6 +73,12 @@ export type WorkLogPage = Readonly<{
   oldestSeq: number | null
   hasMore: boolean
   cursorExpired: boolean
+  /**
+   * `reportableOnly` 列表里被「固定角色不进任务列表」这一条判据隐藏的折叠行数（chief / channel-bot）。
+   * 只统计固定角色这一档；无对象/无摘要/skipped/对账等其他隐藏原因不计入。界面用它在
+   * 「有记录但被规则隐藏」与「确实没有记录」之间区分，避免空态说假话。
+   */
+  hiddenFixedRoleCount?: number
 }>
 
 /** 列表查询参数（平台自己的形状：读口与取页共用，不再反向依赖 store 类型）。 */

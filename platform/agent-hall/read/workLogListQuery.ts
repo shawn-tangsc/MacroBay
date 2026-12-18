@@ -10,7 +10,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 
 import { workLogPolicy } from '../contracts/workLog'
-import { isReportableWorkLogOf } from './workLogListFilter'
+import { isFixedRoleWorkLogActor, isReportableWorkLogOf } from './workLogListFilter'
 import type { WorkLogListItem, WorkLogListQueryInput, WorkLogPage } from './workLogShapes'
 
 /** 首屏默认 10 条（用户 2026-12-14 真机定）；上限 100。 */
@@ -71,6 +71,7 @@ export function createWorkLogListQuery(input: Readonly<{
      * 判据只有一份（`workLogListFilter`），殿渲染前不再二次筛。
      */
     const reportableOnly = query.reportableOnly === true
+    let hiddenFixedRoleCount = 0
 
     const filters: string[] = []
     const parameters: (string | number)[] = []
@@ -100,7 +101,11 @@ export function createWorkLogListQuery(input: Readonly<{
       const rows = candidateRows({ direction: 'newer', cursor: afterSeq, take: limit + 1, filters, parameters })
       const hasMore = rows.length > limit
       const pageRows = rows.slice(0, limit)
-      const items = pageRows.map(itemOf).filter(keep)
+      const mapped = pageRows.map(itemOf)
+      if (reportableOnly) {
+        hiddenFixedRoleCount = mapped.filter((item) => isFixedRoleWorkLogActor(item.actorKey)).length
+      }
+      const items = mapped.filter(keep)
       // 增量方向：旧→新。游标取**取到的**最后一行：被筛掉的也是读过了的，否则会原地打转。
       const rawLastSeq = pageRows.length === 0 ? afterSeq : Number(pageRows[pageRows.length - 1]!.seq)
       return Object.freeze({
@@ -109,7 +114,8 @@ export function createWorkLogListQuery(input: Readonly<{
         nextBeforeSeq: null,
         oldestSeq,
         hasMore,
-        cursorExpired
+        cursorExpired,
+        hiddenFixedRoleCount
       })
     }
 
@@ -125,6 +131,10 @@ export function createWorkLogListQuery(input: Readonly<{
       for (const row of batch) {
         if (collected.length >= limit) break
         const item = itemOf(row)
+        if (reportableOnly && isFixedRoleWorkLogActor(item.actorKey)) {
+          hiddenFixedRoleCount += 1
+          continue
+        }
         if (keep(item)) collected.push(item)
       }
       if (batch.length < scanBatch) exhausted = true
@@ -169,7 +179,8 @@ export function createWorkLogListQuery(input: Readonly<{
       nextBeforeSeq: collected.length === 0 ? beforeSeq : collected[collected.length - 1]!.seq,
       oldestSeq,
       hasMore,
-      cursorExpired: false
+      cursorExpired: false,
+      hiddenFixedRoleCount
     })
   }
 

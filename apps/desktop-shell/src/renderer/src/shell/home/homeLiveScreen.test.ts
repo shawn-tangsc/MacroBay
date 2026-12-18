@@ -49,6 +49,55 @@ const lines: readonly HallLine[] = [
 ]
 
 describe('首页真实数据构建', () => {
+  it('没有任何可见任务但隐藏的固定角色行存在时为面板级说明；隐藏前后用量与连线一致', () => {
+    const emptyWithHidden = buildHomeLiveScreen({
+      language: 'zh-CN',
+      timeZone: 'UTC',
+      projection,
+      statuses: [],
+      items: [],
+      lines: [],
+      hiddenFixedRoleCount: 2,
+      copyTexts: []
+    })
+    expect(emptyWithHidden.tasksHiddenFixedRoles).toBe(true)
+    // 确实没有任何记录（固定角色行数 0）→ 不挂这句，保持原空态。
+    const trulyEmpty = buildHomeLiveScreen({
+      language: 'zh-CN',
+      timeZone: 'UTC',
+      projection,
+      statuses: [],
+      items: [],
+      lines: [],
+      hiddenFixedRoleCount: 0,
+      copyTexts: []
+    })
+    expect(trulyEmpty.tasksHiddenFixedRoles).toBeUndefined()
+
+    const visible = [
+      itemOf(1, 'lead-a', { tokens: { input: 100, output: 50 }, handoffTo: 'lead-b' })
+    ]
+    const fixedHidden = [
+      itemOf(2, 'chief', { payload: { target: '乙' } }),
+      itemOf(3, 'channel-bot', { payload: { reason: 'x' } })
+    ]
+    const withoutFixed = buildHomeLiveScreen({
+      language: 'zh-CN', timeZone: 'UTC', projection, statuses: [], items: visible, lines: [],
+      hiddenFixedRoleCount: 2,
+      copyTexts: new Array(homeCopyRequestsOf(visible).length).fill(null)
+    })
+    const withFixedRows = buildHomeLiveScreen({
+      language: 'zh-CN', timeZone: 'UTC', projection, statuses: [], items: [...visible, ...fixedHidden], lines: [],
+      hiddenFixedRoleCount: 2,
+      copyTexts: new Array(homeCopyRequestsOf([...visible, ...fixedHidden]).length).fill(null)
+    })
+    expect(withFixedRows.usage).toEqual(withoutFixed.usage)
+    expect(withFixedRows.flows).toEqual(withoutFixed.flows)
+    // 面板里已有可见任务时不显示面板级说明。
+    expect(withoutFixed.tasksHiddenFixedRoles).toBeUndefined()
+    expect(withFixedRows.tasksHiddenFixedRoles).toBeUndefined()
+  })
+
   it('席位 = coordinator + external + 名册 lead（按 order）；缺席不画；状态按 statusSummary+enabled 推出', () => {
     const screen = buildHomeLiveScreen({
       language: 'zh-CN',

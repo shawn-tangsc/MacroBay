@@ -32,6 +32,11 @@ export type WorkLogListFacts = Readonly<{
 
 const textOf = (value: unknown): string => (typeof value === 'string' ? value.trim() : '')
 
+/** 固定角色（chief / channel-bot）：任务列表隐藏它们，但读口要能单独报告被隐藏的行数。 */
+export function isFixedRoleWorkLogActor(actorKey: string): boolean {
+  return actorKey === 'chief' || actorKey === 'channel-bot'
+}
+
 /** 有没有真对象：空串与「对象未提供」这类占位都不算内容。 */
 export function hasReportableObjectOf(facts: WorkLogListFacts): boolean {
   const object = textOf(facts.titleParams.object)
@@ -40,7 +45,7 @@ export function hasReportableObjectOf(facts: WorkLogListFacts): boolean {
 
 export function isReportableWorkLogOf(facts: WorkLogListFacts): boolean {
   // 固定角色（chief 自测/拉群、channel-bot 频道应答）只进 zsh 流水，不进任务列表（2026-12-18 用户决定）。
-  if (facts.actorKey === 'chief' || facts.actorKey === 'channel-bot') return false
+  if (isFixedRoleWorkLogActor(facts.actorKey)) return false
   // 进行中与失败：状态本身就是内容，不拿「有没有对象/摘要」再判一次。
   if (facts.status === 'running' || facts.status === 'failed') return true
   if (hasReportableObjectOf(facts)) return true

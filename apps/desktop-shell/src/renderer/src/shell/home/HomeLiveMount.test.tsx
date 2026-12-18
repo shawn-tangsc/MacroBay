@@ -256,6 +256,19 @@ describe('首页真实模式：三态与数据', () => {
     expect(dom.querySelector('.mbh-pill.is-demo')).toBeNull()
   })
 
+  it('列表为空但读口报告隐藏了固定角色行：任务区显示一行说明，不画空态卡', async () => {
+    const fake = fakeLive({
+      list: async (input?: unknown) => {
+        fake.calls.push({ method: 'list', input })
+        return pageOf([], { hiddenFixedRoleCount: 2 })
+      }
+    })
+    const dom = await render(fake.ports)
+    expect(dom.querySelector('.mbh-tasks-fixed-role-note')?.textContent)
+      .toBe(platformText['zh-CN'].home.panels.tasksFixedRoleOnly)
+    expect(dom.querySelector('.mbh-tasks .state-view')).toBeNull()
+  })
+
   it('事件：onAppended 带 afterSeq 拉增量并刷新状态/投影；onStream 重拉流水；翻更早带 beforeSeq', async () => {
     const listCalls: unknown[] = []
     const fake = fakeLive({

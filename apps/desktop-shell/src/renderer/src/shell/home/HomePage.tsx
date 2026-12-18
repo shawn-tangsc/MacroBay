@@ -301,7 +301,11 @@ export function HomePage({
               <div className="mbh-task-meta">{screen.usage.meta}</div>
             </div>
             <div className="mbh-tasks">
-              {taskGroups.length === 0 ? <StateView state="empty" reasonCode="not-yet" /> : taskGroups.map((group) => (
+              {taskGroups.length === 0 ? (
+                screen.tasksHiddenFixedRoles === true
+                  ? <p className="mbh-tasks-fixed-role-note">{copy.panels.tasksFixedRoleOnly}</p>
+                  : <StateView state="empty" reasonCode="not-yet" />
+              ) : taskGroups.map((group) => (
                 <section className="mbh-day-group" key={group.day}>
                   <div className="mbh-day-title">
                     <span>{group.day}</span>
