@@ -41,7 +41,7 @@ import {
 import { agentRoles, writerRoles, type AgentRole } from '../../../contracts/agentRoles'
 import {
   ASK_BOT_DEFAULT_QUESTION, ASK_BOT_MATERIAL_TRUNCATED, readKickoffOriginal
-} from './publishKickoffMaterial'
+} from '@capabilities/we-media'
 
 export {
   DISSOLVE_REPLY_PREFIX,

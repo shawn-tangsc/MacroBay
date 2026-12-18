@@ -6,7 +6,7 @@ import {
   ASK_BOT_READER_BLOCK_HEADER
 } from '@platform/ai/agent/capabilities/askBot'
 
-import { newsInterpretationTemplateText } from '../../../contracts/newsInterpretationTemplateText'
+import { currentPostKickoffCopy } from '../contracts/copyPort'
 
 /**
  * 开场四行里的「标题／原文」从哪儿来（2026-12-12 真机：开场是一坨）。
@@ -20,15 +20,15 @@ import { newsInterpretationTemplateText } from '../../../contracts/newsInterpret
  *
  * 栏目名不在这里抄第二份：用 `newsInterpretationTemplateText` 那一份唯一来源。
  */
-const SECTION_TITLES = newsInterpretationTemplateText.sectionTitles['zh-CN']
 /** 研判的几段栏目：一律不进开场（它们是申猴的判断，不是原文）。 */
-const ANALYSIS_MARKS: readonly string[] = [
-  SECTION_TITLES.when, SECTION_TITLES.what, SECTION_TITLES.market, SECTION_TITLES.judgement, SECTION_TITLES.source
-]
+function analysisMarksOf(): readonly string[] {
+  const titles = currentPostKickoffCopy().sectionTitles
+  return [titles.when, titles.what, titles.market, titles.judgement, titles.source]
+}
 /** 原文链接那一行后面跟的地址：栏目名漏了也不能把 URL 当原文。 */
 const URL_MARKS: readonly string[] = ['https://', 'http://']
 /** 平台模板里的「刚刚收到消息」是模板行，不是原文。 */
-const RECEIVED_LINE = newsInterpretationTemplateText.receivedLine['zh-CN']
+const receivedLineOf = (): string => currentPostKickoffCopy().receivedLine
 /** 标题最长留多少字（标题永远在素材截断之外，自己有一道上限，免得一行吃掉整屏）。 */
 export const KICKOFF_TITLE_MAX_CHARS = 80
 /** 去掉原文之后，这一段短于这个字数就当「没切出来」，退回整段素材。 */
@@ -87,9 +87,9 @@ export function readKickoffOriginal(input: Readonly<{
   const bodyLabelAt = body.indexOf('正文：')
   const article = (bodyLabelAt >= 0 ? body.slice(bodyLabelAt + '正文：'.length) : body)
     .replace(/^\s+/, '')
-    .replace(new RegExp(`^${RECEIVED_LINE}[:：]?\\s*`, 'u'), '')
+    .replace(new RegExp(`^${receivedLineOf()}:?\\s*`, 'u'), '')
 
-  const cutAt = earliestOf(article, [...ANALYSIS_MARKS, ...URL_MARKS])
+  const cutAt = earliestOf(article, [...analysisMarksOf(), ...URL_MARKS])
   const sliced = cutAt >= 0 ? article.slice(0, cutAt) : article
   // 切完只剩一句话时宁可把整段留着：开场没有原文，写手就无从下手（fail-open）。
   const picked = sliced.trim().length >= MIN_ORIGINAL_CHARS ? sliced : article

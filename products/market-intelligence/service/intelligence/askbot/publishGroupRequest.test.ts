@@ -9,7 +9,8 @@ import {
   buildGroupName, buildGroupNoticeRequestGoal, buildGroupRequestGoal, groupMemberNames, isLegacyGroupName,
   parseDissolveReply, parseGroupReply, parseKickoffReply, parseNoticeReply, parseNoticeResult, planGroupName
 } from './publishGroupRequest'
-import { KICKOFF_FIXED_LINES_MAX_CHARS } from './publishKickoffMaterial'
+import { KICKOFF_FIXED_LINES_MAX_CHARS } from '@capabilities/we-media'
+import { registerPostCapabilityWiring } from './postNewsReadAdapter'
 
 /**
  * 一帖一群的请求与回执（2026-12-11）。
@@ -17,6 +18,9 @@ import { KICKOFF_FIXED_LINES_MAX_CHARS } from './publishKickoffMaterial'
  * 守三件：① 请求里点名「小道童一卦」与群名规则（`一帖·<requestKey>`），并要求只回一行；
  * ② 回执**只认整行开头**，写在句子里的不算；③ 没有那一行就是 `null`——调用方落回一帖一会话。
  */
+// 开场素材整形的读者句子由装配期送进能力包（不抄第二份）。
+registerPostCapabilityWiring()
+
 describe('一帖一群：请求与回执', () => {
   it('建群请求：群名规则＋八个成员全名（宿主、巳蛇、六个写手）＋只回一行', () => {
     const { names, missing } = groupMemberNames()

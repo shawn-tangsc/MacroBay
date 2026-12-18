@@ -105,3 +105,7 @@ export * from './records/postPublishWriteBack'
 export * from './records/staleWorkSweep'
 export * from './entry/registerPostRecordReader'
 export * from './entry/submitDeliveryPorts'
+
+// ── 素材与命名（W4）────────────────────────────────────────────────────────
+export * from './sources/publishKickoffMaterial'
+export { registerPostKickoffCopy, currentPostKickoffCopy, type PostKickoffCopy } from './contracts/copyPort'

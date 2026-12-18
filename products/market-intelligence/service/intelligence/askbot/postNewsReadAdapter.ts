@@ -12,8 +12,10 @@ import type { DatabaseSync } from 'node:sqlite'
 
 import type { NewsMaterialSource } from '../../../contracts/newsMaterialFields'
 import { allAgentRoles } from '../../../contracts/agentRoles'
+import { newsInterpretationTemplateText } from '../../../contracts/newsInterpretationTemplateText'
 import {
   registerPostAgentDirectory,
+  registerPostKickoffCopy,
   registerPostNewsReadPort,
   type PostNewsMaterialView,
   type PostNewsReadPort
@@ -86,4 +88,8 @@ export function registerPostCapabilityWiring(): void {
     emoji: role.emoji
   })))
   registerPostNewsReadPort(postNewsReadPort)
+  registerPostKickoffCopy({
+    receivedLine: newsInterpretationTemplateText.receivedLine['zh-CN'],
+    sectionTitles: newsInterpretationTemplateText.sectionTitles['zh-CN']
+  })
 }
