@@ -345,6 +345,7 @@ export const workLogText = {
       stream: {
         handoff: '已交给 {name}', sourceCollectionDone: '{actor} · 定时采集 · {source} · 完成', sourceCollectionDoneWithCount: '{actor} · 定时采集 · {source} · 完成 · 新增 {added} 条',
         acceptedFrom: '从 {name} 接手', sourceCollectionFailed: '{actor} · 定时采集 · {source} · 失败 · {reason}',
+        sourceCollectionSkipped: '{actor} · 定时采集 · {source} · 已跳过', sourceCollectionSkippedWithReason: '{actor} · 定时采集 · {source} · 已跳过 · {reason}',
         line: '{title} · {result}', sourceCollectionEmptyReason: '没有解析出条目',
         unknownActor: '未知角色', sourceCollectionUnknownReason: '采集失败'
       },
@@ -668,6 +669,7 @@ export const workLogText = {
       stream: {
         handoff: 'Handed to {name}', sourceCollectionDone: '{actor} · Scheduled collection · {source} · completed', sourceCollectionDoneWithCount: '{actor} · Scheduled collection · {source} · completed · {added} new',
         acceptedFrom: 'Accepted from {name}', sourceCollectionFailed: '{actor} · Scheduled collection · {source} · failed · {reason}',
+        sourceCollectionSkipped: '{actor} · Scheduled collection · {source} · skipped', sourceCollectionSkippedWithReason: '{actor} · Scheduled collection · {source} · skipped · {reason}',
         line: '{title} · {result}', sourceCollectionEmptyReason: 'no items parsed',
         unknownActor: 'Unknown role', sourceCollectionUnknownReason: 'collection failed'
       },

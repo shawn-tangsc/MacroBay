@@ -1,5 +1,6 @@
 import type { JobDefinition, JobRuntime, ScheduledJobDefinition } from '@platform/jobs'
 import type { MarketCalendarSource } from '../../../../contracts/macro/marketCalendarQueryContracts'
+import { beginCalendarCollectionStreamLine, failCollectionStream } from '../macroCalendarCollectionStreamLine'
 
 /**
  * Automatic refresh policy for the 0xRouter market calendar.
@@ -129,21 +130,36 @@ export function createZeroXRouterCalendarScheduler(deps: Readonly<{
     if (!enabled.has(feed.sourceId)) return
     const definition = definitionFor(feed)
     deps.jobRuntime.registerHandler(definition.handlerId, async () => {
-      if (disposed) return
-      if (!(await enabledFeeds()).includes(feed.sourceId)) return
-      const readiness = await readSafe(deps.readReadiness)
-      if (!readiness || readiness.enabled !== true || readiness.hasCredential !== true) return
-      const result = await deps.refreshAutomatic([feed.sourceId])
-      if (result.failureCode === 'disabled') return
-      if (policy.unsuccessfulStates.includes(result.state as typeof policy.unsuccessfulStates[number])) {
-        // The verdict rides into `last_error`: a run that says only "did not complete" cannot be
-        // read afterwards, and 39 hours once passed with no way to tell a dead source from a
-        // refused write. The batch code is often absent while the per-source ones are not.
-        throw new Error(`Market calendar automatic refresh did not complete for ${feed.sourceId} (${batchFailureDetail(result)}).`)
-      }
+      const stream = beginCalendarCollectionStreamLine(feed.sourceId)
       try {
-        await deps.onRefreshCompleted?.(result.items as readonly { state: string; storedRows?: number }[])
-      } catch { /* the calendar tick succeeded; the analysis decides for itself */ }
+        if (disposed) { stream.skip(); return }
+        if (!(await enabledFeeds()).includes(feed.sourceId)) { stream.skip({ reasonCode: 'reader-disabled' }); return }
+        const readiness = await readSafe(deps.readReadiness)
+        if (!readiness || readiness.enabled !== true || readiness.hasCredential !== true) {
+          stream.skip({ reasonCode: !readiness ? 'gate-missing' : readiness.enabled !== true ? 'reader-disabled' : 'credential-not-configured' })
+          return
+        }
+        const result = await deps.refreshAutomatic([feed.sourceId])
+        if (result.failureCode === 'disabled') { stream.skip({ reasonCode: 'provider-disabled' }); return }
+        if (policy.unsuccessfulStates.includes(result.state as typeof policy.unsuccessfulStates[number])) {
+          stream.fail(result.failureCode === undefined ? { reason: batchFailureDetail(result) } : { reasonCode: result.failureCode })
+          // The verdict rides into `last_error`: a run that says only "did not complete" cannot be
+          // read afterwards, and 39 hours once passed with no way to tell a dead source from a
+          // refused write. The batch code is often absent while the per-source ones are not.
+          throw new Error(`Market calendar automatic refresh did not complete for ${feed.sourceId} (${batchFailureDetail(result)}).`)
+        }
+        if (result.state === 'partial') {
+          stream.fail({ reason: batchFailureDetail(result) })
+        } else {
+          stream.finish({ counts: { appended: storedRowsOf(result.items) } })
+        }
+        try {
+          await deps.onRefreshCompleted?.(result.items as readonly { state: string; storedRows?: number }[])
+        } catch { /* the calendar tick succeeded; the analysis decides for itself */ }
+      } catch (error) {
+        failCollectionStream(stream, error)
+        throw error
+      }
     })
   }
 
@@ -226,6 +242,16 @@ function batchFailureDetail(result: { state: string; failureCode?: string; items
     if (codes.size >= 4) break
   }
   return codes.size > 0 ? [...codes].join(',') : result.state
+}
+
+function storedRowsOf(items: readonly unknown[]): number {
+  let total = 0
+  for (const item of items) {
+    if (item === null || typeof item !== 'object') continue
+    const count = (item as { storedRows?: unknown }).storedRows
+    if (typeof count === 'number' && Number.isSafeInteger(count) && count > 0) total += count
+  }
+  return total
 }
 
 /** The three descriptors an automatic tick covers; exported for the acceptance marker. */

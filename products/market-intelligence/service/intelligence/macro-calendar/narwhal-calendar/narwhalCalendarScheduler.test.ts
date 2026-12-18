@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
+import { readHallLines, resetHallStreamForTests } from '@platform/agent-hall/runtime/hallStreamLog'
+import { resetHallStreamLanguageForTests } from '../../workLogStreamLanguage'
 
 import { narwhalCalendarSweepPolicy, narwhalCalendarTickPolicy } from './narwhalCalendarJob'
 import { createNarwhalCalendarScheduler } from './narwhalCalendarScheduler'
@@ -94,5 +96,59 @@ describe('日扫启动自检', () => {
   it('上次是失败不算成功 → 仍然补跑', () => {
     const jobRuntime = setup([{ status: 'failed', startedAt: '2026-11-13T09:40:00.000Z', completedAt: '2026-11-13T09:41:00.000Z' }])
     expect(jobRuntime.enqueueDefinition).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('zsh 流水：Narwhal 各 feed 每轮一行', () => {
+  function streamHarness(options: Readonly<{ gateEnabled?: boolean; result?: unknown }> = {}) {
+    const handlers = new Map<string, (payload: unknown) => Promise<void>>()
+    const jobRuntime = {
+      registerHandler: vi.fn((id: string, handler: (payload: unknown) => Promise<void>) => { handlers.set(id, handler) }),
+      setSchedule: vi.fn(), removeSchedule: vi.fn(), enqueueDefinition: vi.fn(), listRuns: vi.fn(() => [])
+    }
+    const runtime = {
+      run: vi.fn(async () => options.result ?? ({
+        collector: { state: 'completed', pages: 1, releases: 5 }, firstPublishedCaptured: 5, counts: {}
+      }))
+    }
+    const scheduler = createNarwhalCalendarScheduler({
+      readSourceGate: async () => ({ visibility: 'visible', enabled: options.gateEnabled ?? true }),
+      jobRuntime: jobRuntime as never,
+      runtime: runtime as never,
+      now: () => Date.parse('2026-11-13T00:00:00Z'),
+      hasCredential: () => true
+    })
+    return { scheduler, handlers }
+  }
+
+  it('完成：三个 Narwhal feed 各一行，经济数据带新增数', async () => {
+    resetHallStreamForTests()
+    resetHallStreamLanguageForTests()
+    const { scheduler, handlers } = streamHarness()
+    scheduler.initialize()
+    await handlers.get(narwhalCalendarTickPolicy.handlerId)!({})
+    expect(readHallLines().map((line) => line.text)).toEqual([
+      '丑牛 · 定时采集 · Narwhal 经济数据 · 完成 · 新增 5 条',
+      '丑牛 · 定时采集 · Narwhal 金融事件 · 完成',
+      '丑牛 · 定时采集 · Narwhal 央行活动 · 完成'
+    ])
+    expect(readHallLines().every((line) => line.routine === true && line.roleColor === undefined)).toBe(true)
+  })
+
+  it('跳过/已停用与失败都写对应行，不静默', async () => {
+    resetHallStreamForTests()
+    resetHallStreamLanguageForTests()
+    const disabled = streamHarness({ gateEnabled: false })
+    disabled.scheduler.initialize()
+    await disabled.handlers.get(narwhalCalendarTickPolicy.handlerId)!({})
+    expect(readHallLines()[0]?.text).toBe('丑牛 · 定时采集 · Narwhal 经济数据 · 已跳过 · 这个数据源已停用')
+
+    resetHallStreamForTests()
+    const failed = streamHarness({ result: { collector: { state: 'failed', failureCode: 'rate-limited', pagesRead: 1, releases: 0 }, firstPublishedCaptured: 0, counts: {} } })
+    failed.scheduler.initialize()
+    await expect(failed.handlers.get(narwhalCalendarSweepPolicy.handlerId)!({})).rejects.toThrow()
+    const line = readHallLines()[0]!
+    expect(line.text).toBe('丑牛 · 定时采集 · Narwhal 经济数据 · 失败 · 被数据源限流，稍后会自动重试')
+    expect(line.parts?.filter((part) => part.kind === 'failure').map((part) => part.text)).toEqual(['失败'])
   })
 })

@@ -2,6 +2,11 @@ import type { JobRuntime, ScheduledJobDefinition } from '@platform/jobs'
 
 import { createNarwhalCalendarJobHandler, narwhalCalendarSweepPolicy, narwhalCalendarTickPolicy } from './narwhalCalendarJob'
 import type { createNarwhalCalendarRuntime } from './narwhalCalendarRuntime'
+import { beginCalendarCollectionStreamLine, failCollectionStream } from '../macroCalendarCollectionStreamLine'
+import { feedByKind } from './narwhalCalendarDrafts'
+
+/** Narwhal 一次采集写三类事件：每一类都是读者看得见的源，各写一行流水。 */
+const NARWHAL_CALENDAR_SOURCE_IDS = Object.values(feedByKind)
 
 /**
  * Narwhal 日历的两条作业注册（tick + 日扫），**判定只看源自己**：
@@ -50,9 +55,24 @@ export function createNarwhalCalendarScheduler(deps: Readonly<{
       const run = createNarwhalCalendarJobHandler({ runtime: deps.runtime, now: deps.now, mode,
         ...(deps.countries === undefined ? {} : { countries: deps.countries }),
         ...(deps.readSourceGate === undefined ? {} : { readSourceGate: deps.readSourceGate }) })
-      const outcome = await run(override ?? {})
-      // 失败必须冒泡给作业运行时，否则"没采到"会被记成"跑过了"。
-      if (outcome.state === 'failed') throw new Error(`narwhal calendar ${mode} failed: ${outcome.failureCode}`)
+      const streams = NARWHAL_CALENDAR_SOURCE_IDS.map((sourceId) => beginCalendarCollectionStreamLine(sourceId))
+      try {
+        const outcome = await run(override ?? {})
+        if (outcome.state === 'skipped') {
+          for (const stream of streams) stream.skip({ reasonCode: outcome.reason })
+          return
+        }
+        if (outcome.state === 'failed') {
+          for (const stream of streams) stream.fail({ reasonCode: outcome.failureCode })
+          // 失败必须冒泡给作业运行时，否则"没采到"会被记成"跑过了"。
+          throw new Error(`narwhal calendar ${mode} failed: ${outcome.failureCode}`)
+        }
+        streams[0]!.finish({ counts: { appended: outcome.firstPublishedCaptured } })
+        for (const stream of streams.slice(1)) stream.finish()
+      } catch (error) {
+        for (const stream of streams) failCollectionStream(stream, error)
+        throw error
+      }
     }
     return [
       [narwhalCalendarTickPolicy.handlerId, wrap('tick')],

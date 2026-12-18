@@ -1,6 +1,7 @@
 import type { JobDefinition, JobRuntime, ScheduledJobDefinition } from '@platform/jobs'
 
 import type { MacroCalendarProviderProfileStore } from '../macroCalendarProviderProfileStore'
+import { beginCalendarCollectionStreamLine, failCollectionStream } from '../macroCalendarCollectionStreamLine'
 
 export const beaOfficialReleaseJobPolicy = Object.freeze({
   handlerId: 'market-intelligence.refreshBeaOfficialReleases',
@@ -31,12 +32,20 @@ export function createBeaOfficialReleaseJobRuntime(deps: Readonly<{
     const settled = new Promise<void>((done) => { resolve = done })
     const controller = new AbortController(); active.set(context.jobRunId, { controller, settled, resolve })
     const abort = () => controller.abort(); context.signal.addEventListener('abort', abort, { once: true })
+    const stream = beginCalendarCollectionStreamLine(beaOfficialReleaseJobPolicy.providerId)
     try {
       const result = await deps.refresh.refresh({ detectedAt: new Date().toISOString(), runId: context.jobRunId }, controller.signal)
-      if (result.state === 'unavailable') throw new Error('BEA official release refresh unavailable.')
+      if (result.state === 'unavailable') {
+        stream.fail({ reasonCode: 'response-unavailable' })
+        throw new Error('BEA official release refresh unavailable.')
+      }
+      stream.finish()
       if (result.state === 'updated' && deps.onLanded !== undefined) {
         try { await deps.onLanded() } catch { /* 落地后的同步失败不许改写采集结果，下一轮再试。 */ }
       }
+    } catch (error) {
+      failCollectionStream(stream, error)
+      throw error
     } finally { context.signal.removeEventListener('abort', abort); active.get(context.jobRunId)?.resolve(); active.delete(context.jobRunId) }
   })
   return Object.freeze({

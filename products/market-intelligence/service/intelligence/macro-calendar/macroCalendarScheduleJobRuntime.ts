@@ -15,6 +15,7 @@ import { createWorkLogWritePoints } from '../store/workLogWritePoints'
 import { createWorkLogStore } from '../store/workLogStore'
 import { createWebEvidenceTicks, type WebEvidenceRunOutcome } from './macroCalendarWebEvidenceTicks'
 import { auditInterpretationHall } from './marketCalendarInterpretationHallAudit'
+import { beginCalendarCollectionStreamLine, failCollectionStream, settleOfficialScheduleStream } from './macroCalendarCollectionStreamLine'
 
 type MacroCalendarManualRunResult =
   | { state: 'queued' }
@@ -187,12 +188,16 @@ export function createMacroCalendarScheduleJobRuntime(deps: {
     // 所以把「哪个 descriptor、什么 failureCode」带进错误消息里。
     const failures: string[] = []
     for (const descriptorId of descriptors) {
+      const sourceId = providerForDescriptor(descriptorId)
+      const stream = sourceId === undefined ? undefined : beginCalendarCollectionStreamLine(sourceId)
       try {
         const result = await deps.health.collectAndUpdateHealth({
           descriptorId, runId: context.jobRunId, detectedAt: new Date().toISOString(), signal: context.signal
         })
         if (!isSuccessfulHealth(result, descriptorId)) failures.push(`${descriptorId}/${failureCodeOf(result)}`)
+        settleOfficialScheduleStream(stream, result)
       } catch (error) {
+        failCollectionStream(stream, error)
         failures.push(`${descriptorId}/${error instanceof Error ? error.message : 'threw'}`)
       }
     }

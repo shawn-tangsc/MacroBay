@@ -53,11 +53,11 @@ const ACTOR_BY_SOURCE_GROUP: Readonly<Record<string, ZodiacActorKey>> = Object.f
 })
 
 export function sourceCollectionActorOf(sourceId: string): ZodiacActorKey | undefined {
+  if (sourceId.startsWith('macro-calendar-')) return 'zodiac-ox'
   const definition = getIntelligenceSourceDefinition(sourceId)
   if (definition === undefined) return undefined
   const declared = ACTOR_BY_SOURCE_ID[sourceId]
   if (declared !== undefined) return declared
-  if (sourceId.startsWith('macro-calendar-')) return 'zodiac-ox'
   return ACTOR_BY_SOURCE_GROUP[definition.sourceGroup]
 }
 
@@ -66,13 +66,15 @@ function actorNameOf(actorKey: ZodiacActorKey, language: 'zh-CN' | 'en-US'): str
   return role === undefined ? '' : language === 'en-US' ? role.en : role.zh
 }
 
-function sourceNameOf(sourceId: string, language: 'zh-CN' | 'en-US'): string {
+function sourceNameOf(sourceId: string, language: 'zh-CN' | 'en-US', override?: string): string {
+  if (override !== undefined && override.trim() !== '') return override.trim()
   const definition = getIntelligenceSourceDefinition(sourceId)
   if (definition === undefined) return sourceId
   return language === 'en-US' ? definition.displayName : definition.displayNameZh ?? definition.displayName
 }
 
 const STATUS = 'pages.intelligence.portal.dashboard.workLog.status'
+const FAILURE_CODES = 'settings.intelligenceSources.syncRun.failureCodes'
 
 /** 定时采集整行一律例行灰（routine）；失败词按生命周期词单独标红，理由里出现同词不误染。 */
 function appendLine(text: string, failureWord?: string): void {
@@ -86,7 +88,7 @@ function appendLine(text: string, failureWord?: string): void {
 }
 
 export type SourceCollectionStreamOutcome = Readonly<{
-  counts?: SourceCollectionCounts
+  counts?: Pick<SourceCollectionCounts, 'appended'>
   reason?: string
   reasonCode?: string
 }>
@@ -94,22 +96,36 @@ export type SourceCollectionStreamOutcome = Readonly<{
 export type SourceCollectionStreamLine = Readonly<{
   finish: (outcome?: SourceCollectionStreamOutcome) => void
   fail: (outcome: SourceCollectionStreamOutcome) => void
+  skip: (outcome?: SourceCollectionStreamOutcome) => void
 }>
 
-const NOOP: SourceCollectionStreamLine = Object.freeze({ finish: () => undefined, fail: () => undefined })
+const NOOP: SourceCollectionStreamLine = Object.freeze({ finish: () => undefined, fail: () => undefined, skip: () => undefined })
 
 const STREAM = 'pages.intelligence.portal.dashboard.workLog.hall.stream'
 
+function reasonTextOf(
+  language: 'zh-CN' | 'en-US',
+  outcome: SourceCollectionStreamOutcome,
+  aliases: Readonly<Record<string, string>> = {}
+): string {
+  if (outcome.reason !== undefined && outcome.reason.trim() !== '') return outcome.reason
+  if (outcome.reasonCode === undefined) return ''
+  if (outcome.reasonCode === 'collect.empty') return resolveProductTextKey(language, `${STREAM}.sourceCollectionEmptyReason`)
+  const code = aliases[outcome.reasonCode] ?? outcome.reasonCode
+  return resolveProductTextKey(language, `${FAILURE_CODES}.${code}`)
+}
+
 /**
  * 采集一轮开始时调用，返回结算函数；终态只写**一行** zsh 流水（不写工作记录）。
- * 成功：谁 · 定时采集 · 源名 · 完成（有计数时带新增条数）；失败：谁 · 定时采集 · 源名 · 失败 · 原因。
+ * 成功：谁 · 定时采集 · 源名 · 完成（有计数时带新增条数）；失败：谁 · 定时采集 · 源名 · 失败 · 原因；
+ * 跳过/停用：谁 · 定时采集 · 源名 · 已跳过（有原因时带原因）。
  */
-export function beginSourceCollectionStreamLine(input: Readonly<{ sourceId: string }>): SourceCollectionStreamLine {
+export function beginSourceCollectionStreamLine(input: Readonly<{ sourceId: string; sourceName?: string }>): SourceCollectionStreamLine {
   const actorKey = sourceCollectionActorOf(input.sourceId)
   if (actorKey === undefined) return NOOP
   const language = currentHallStreamLanguage()
   const actor = actorNameOf(actorKey, language)
-  const source = sourceNameOf(input.sourceId, language)
+  const source = sourceNameOf(input.sourceId, language, input.sourceName)
   const base = { actor, source }
   let settled = false
   return Object.freeze({
@@ -128,11 +144,7 @@ export function beginSourceCollectionStreamLine(input: Readonly<{ sourceId: stri
     fail: (outcome) => {
       if (settled) return
       settled = true
-      const reason = outcome.reason !== undefined && outcome.reason.trim() !== ''
-        ? outcome.reason
-        : outcome.reasonCode === 'collect.empty'
-          ? resolveProductTextKey(language, `${STREAM}.sourceCollectionEmptyReason`)
-          : ''
+      const reason = reasonTextOf(language, outcome)
       appendLine(
         resolveProductTextKey(language, `${STREAM}.sourceCollectionFailed`, {
           ...base,
@@ -140,6 +152,17 @@ export function beginSourceCollectionStreamLine(input: Readonly<{ sourceId: stri
         }),
         resolveProductTextKey(language, `${STATUS}.failed`)
       )
+    },
+    skip: (outcome = {}) => {
+      if (settled) return
+      settled = true
+      const reason = reasonTextOf(language, outcome, { 'reader-disabled': 'provider-disabled' })
+      appendLine(resolveProductTextKey(
+        language,
+        reason === '' ? `${STREAM}.sourceCollectionSkipped` : `${STREAM}.sourceCollectionSkippedWithReason`,
+        reason === '' ? base : { ...base, reason }
+      ))
     }
   })
 }
+

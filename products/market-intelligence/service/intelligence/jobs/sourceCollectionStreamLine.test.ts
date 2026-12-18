@@ -10,6 +10,7 @@ import { INTELLIGENCE_COLLECT_SOURCE_JOB } from './intelligenceJobIds'
 import { registerIntelligenceJobs } from './registerIntelligenceJobs'
 import { sourceCollectionActorOf } from './sourceCollectionStreamLine'
 import { resetHallStreamLanguageForTests } from '../workLogStreamLanguage'
+import { beginCalendarCollectionStreamLine } from '../macro-calendar/macroCalendarCollectionStreamLine'
 
 /**
  * 定时采集只进 zsh 流水、不进任务列表（用户 2026-12-18 口径）：
@@ -66,6 +67,9 @@ describe('源 → 该能力主代理人（只用于流水里取角色名）', ()
     expect(sourceCollectionActorOf('fred')).toBe('zodiac-dragon')
     expect(sourceCollectionActorOf('binance-spot-market')).toBe('zodiac-rat')
     expect(sourceCollectionActorOf('macro-calendar-narwhal-holidays')).toBe('zodiac-ox')
+    expect(sourceCollectionActorOf('macro-calendar-fed')).toBe('zodiac-ox')
+    expect(sourceCollectionActorOf('macro-calendar-bea')).toBe('zodiac-ox')
+    expect(sourceCollectionActorOf('macro-calendar-bls')).toBe('zodiac-ox')
     expect(sourceCollectionActorOf('not-a-source')).toBeUndefined()
   })
 })
@@ -141,6 +145,53 @@ describe('一轮采集：zsh 流水一行，工作记录不新增', () => {
     expect(parts[failureIndex + 1]).toEqual({ kind: 'result', text: ' · 上游失败: feed unreachable' })
     expect(parts.map((part) => part.text).join('')).toBe(line.text)
     expect(line.text).toContain('上游失败: feed unreachable')
+    expect(store.list({ reportableOnly: false, includeUnproductive: true }).items).toHaveLength(0)
+  })
+})
+
+describe('日历源（丑牛）：每源每轮一行，源名取设置表，不写工作记录', () => {
+  it('完成：丑牛 · 定时采集 · 源名 · 完成；不写工作记录', () => {
+    resetHallStreamForTests()
+    const { store } = freshStore()
+    beginCalendarCollectionStreamLine('macro-calendar-fed').finish()
+    const lines = readHallLines()
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toMatchObject({ routine: true })
+    expect(lines[0]?.roleColor).toBeUndefined()
+    expect(lines[0]?.text).toBe('丑牛 · 定时采集 · 美联储官方日程 · 完成')
+    expect(lines[0]?.parts?.some((part) => part.kind === 'failure')).toBe(false)
+    expect(store.list({ reportableOnly: false, includeUnproductive: true }).items).toHaveLength(0)
+  })
+
+  it('有计数时带新增条数；同一轮重复结算只写一行', () => {
+    resetHallStreamForTests()
+    const stream = beginCalendarCollectionStreamLine('macro-calendar-0xrouter-economic-data')
+    stream.finish({ counts: { appended: 3 } })
+    stream.finish({ counts: { appended: 9 } })
+    stream.fail({ reason: 'late failure' })
+    const lines = readHallLines()
+    expect(lines).toHaveLength(1)
+    expect(lines[0]?.text).toBe('丑牛 · 定时采集 · 市场日历 · 经济数据 · 完成 · 新增 3 条')
+  })
+
+  it('失败：只有状态词是 failure 段，理由里出现同一个词不误染', () => {
+    resetHallStreamForTests()
+    beginCalendarCollectionStreamLine('macro-calendar-bea').fail({ reason: '上游失败: 超时' })
+    const line = readHallLines()[0]!
+    expect(line.routine).toBe(true)
+    expect(line.parts?.filter((part) => part.kind === 'failure').map((part) => part.text)).toEqual(['失败'])
+    expect(line.text).toBe('丑牛 · 定时采集 · BEA 官方发布 · 失败 · 上游失败: 超时')
+    expect(line.parts?.map((part) => part.text).join('')).toBe(line.text)
+  })
+
+  it('跳过/已停用：有对应行与原因，不写工作记录，也不染失败红', () => {
+    resetHallStreamForTests()
+    const { store } = freshStore()
+    beginCalendarCollectionStreamLine('macro-calendar-narwhal-holidays').skip({ reasonCode: 'reader-disabled' })
+    const line = readHallLines()[0]!
+    expect(line.routine).toBe(true)
+    expect(line.text).toBe('丑牛 · 定时采集 · Narwhal 休市日历 · 已跳过 · 这个数据源已停用')
+    expect(line.parts?.some((part) => part.kind === 'failure')).toBe(false)
     expect(store.list({ reportableOnly: false, includeUnproductive: true }).items).toHaveLength(0)
   })
 })

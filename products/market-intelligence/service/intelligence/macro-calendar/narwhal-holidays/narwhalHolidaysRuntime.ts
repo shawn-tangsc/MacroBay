@@ -4,6 +4,7 @@ import type { JobRuntime } from '@platform/jobs'
 import { narwhalExchangeClosuresUrl, narwhalHolidaysPolicy, narwhalHolidaysUrl } from './narwhalHolidaysPolicy'
 import { parseNarwhalExchangeClosures, parseNarwhalHolidays, type NarwhalDayNotesParse } from './narwhalHolidaysParser'
 import { countCalendarDayNotesWithoutName, readCalendarDayNoteFetchStates, recordCalendarDayNoteFetch, writeCalendarDayNotes } from './calendarDayNotesStore'
+import { beginCalendarCollectionStreamLine, failCollectionStream } from '../macroCalendarCollectionStreamLine'
 
 /**
  * 休市表的年度拉取作业（R47 技术方案 §4）：**一个源、两类数据、一年两次请求**。
@@ -215,10 +216,36 @@ export function registerNarwhalHolidaysJob(
     isSourceEnabled: () => Promise<boolean>
     announce?: (message: string) => void
   }>
-): Readonly<{ runtime: NarwhalHolidaysRuntime; syncSchedule: () => Promise<boolean> }> {
+): Readonly<{
+  runtime: NarwhalHolidaysRuntime
+  syncSchedule: () => Promise<boolean>
+  run: (input?: Readonly<{ years?: readonly number[]; backfillNames?: boolean }>) => Promise<NarwhalHolidaysRunOutcome>
+}> {
   const runtime = createNarwhalHolidaysRuntime(deps)
   const policy = narwhalHolidaysJobPolicy
-  jobRuntime.registerHandler(policy.handlerId, async () => { await runtime.run() })
+  async function run(input?: Readonly<{ years?: readonly number[]; backfillNames?: boolean }>): Promise<NarwhalHolidaysRunOutcome> {
+    const stream = beginCalendarCollectionStreamLine(narwhalHolidaysPolicy.sourceId)
+    try {
+      const outcome = await runtime.run(input)
+      if (outcome.state === 'skipped') {
+        stream.skip({ ...(outcome.reason === undefined ? {} : { reasonCode: outcome.reason }) })
+      } else if (outcome.state === 'partial' || outcome.state === 'failed') {
+        const codes = [...new Set(outcome.failures.map((failure) => failure.failureCode))]
+        if (codes.length === 1) stream.fail({ reasonCode: codes[0] })
+        else if (codes.length > 1) stream.fail({ reason: codes.join(', ') })
+        else stream.fail({})
+      } else if (outcome.notesWritten > 0) {
+        stream.finish({ counts: { appended: outcome.notesWritten } })
+      } else {
+        stream.finish()
+      }
+      return outcome
+    } catch (error) {
+      failCollectionStream(stream, error)
+      throw error
+    }
+  }
+  jobRuntime.registerHandler(policy.handlerId, async () => { await run() })
   let registered = false
   /** 对账排期；返回「现在是否注册着」——装配处用它决定要不要在启动时补拉一次。 */
   async function syncSchedule(): Promise<boolean> {
@@ -244,5 +271,5 @@ export function registerNarwhalHolidaysJob(
     }
     return true
   }
-  return Object.freeze({ runtime, syncSchedule })
+  return Object.freeze({ runtime: Object.freeze({ run }), syncSchedule, run })
 }

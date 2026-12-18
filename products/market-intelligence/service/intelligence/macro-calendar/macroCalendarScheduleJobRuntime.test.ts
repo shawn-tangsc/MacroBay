@@ -2,11 +2,13 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it, vi } from 'vitest'
 import { createJobRuntime } from '@platform/jobs'
 import { createJobRunSqliteStore } from '@platform/jobs'
+import { readHallLines, resetHallStreamForTests } from '@platform/agent-hall/runtime/hallStreamLog'
 
 import { macroCalendarTransportPolicy } from './macroCalendarPolicy'
 import { createMacroCalendarScheduleJobRuntime, macroCalendarScheduleJobPolicy } from './macroCalendarScheduleJobRuntime'
 import { ensureCalendarStandardTables, upsertCalendarStandardRow } from './marketCalendarStandardTable'
 import { enqueueWebMetadata } from './marketCalendarWebMetadata'
+import { resetHallStreamLanguageForTests } from '../workLogStreamLanguage'
 
 /** 这些用例靠「到点 / 未过期」判断，写死日期会随时间腐烂：用相对现在的时间。 */
 function dayFromNow(days: number): string {
@@ -435,5 +437,37 @@ describe('手动跑一拍：与定时那一拍同一实现', () => {
     const h = createRuntimeWith(database, { get: async () => undefined, set: async () => undefined }, {})
     h.dispose()
     await expect(h.runtime.runWebEvidenceNow()).resolves.toEqual({ enqueued: 0, expired: 0, dispatched: 0 })
+  })
+})
+
+describe('zsh 流水：官方日历每个源每轮一行', () => {
+  it('Fed 与 BEA 各写一行完成；不写工作记录', async () => {
+    resetHallStreamForTests()
+    resetHallStreamLanguageForTests()
+    const runtime = createHarness(['macro-calendar-fed', 'macro-calendar-bea'])
+    await runtime.service.initialize()
+    const handler = runtime.handlers.get(macroCalendarScheduleJobPolicy.handlerId)!
+    await handler({}, { jobRunId: 'stream-run', signal: new AbortController().signal, log: vi.fn(async () => undefined) })
+
+    const lines = readHallLines()
+    expect(lines.map((line) => line.text)).toEqual([
+      '丑牛 · 定时采集 · 美联储官方日程 · 完成',
+      '丑牛 · 定时采集 · BEA 官方发布 · 完成'
+    ])
+    expect(lines.every((line) => line.routine === true && line.roleColor === undefined)).toBe(true)
+  })
+
+  it('失败：写一行失败并带原因，只把失败词标成 failure 段', async () => {
+    resetHallStreamForTests()
+    resetHallStreamLanguageForTests()
+    const runtime = createHarness(['macro-calendar-fed'], new Error('network-request-failed'))
+    const handler = runtime.handlers.get(macroCalendarScheduleJobPolicy.handlerId)!
+
+    await expect(handler({}, { jobRunId: 'stream-fail-run', signal: new AbortController().signal, log: vi.fn(async () => undefined) })).rejects.toThrow()
+
+    const line = readHallLines()[0]!
+    expect(line.text).toBe('丑牛 · 定时采集 · 美联储官方日程 · 失败 · network-request-failed')
+    expect(line.routine).toBe(true)
+    expect(line.parts?.filter((part) => part.kind === 'failure').map((part) => part.text)).toEqual(['失败'])
   })
 })

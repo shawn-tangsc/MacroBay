@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs'
 
 import { describe, expect, it } from 'vitest'
+import { readHallLines, resetHallStreamForTests } from '@platform/agent-hall/runtime/hallStreamLog'
+import { resetHallStreamLanguageForTests } from '../../workLogStreamLanguage'
 
 import { migrateMacroCalendarSchema } from '../macroCalendarSchema'
 import { createMacroCalendarSqlite } from '../macroCalendarSqlite'
@@ -217,5 +219,45 @@ describe('job registration', () => {
       expect(job.schedules.has(narwhalHolidaysJobPolicy.definitionId)).toBe(false)
       expect(job.handlers.has(narwhalHolidaysJobPolicy.handlerId)).toBe(true)
     } finally { storage.close() }
+  })
+})
+
+describe('zsh 流水：Narwhal 休市日历每轮一行', () => {
+  function streamRegistration(options: Readonly<{ apiKey?: string }> = {}) {
+    const storage = createMacroCalendarSqlite(':memory:')
+    migrateMacroCalendarSchema(storage.database)
+    const jobRuntime = { registerHandler: () => undefined, setSchedule: () => undefined, removeSchedule: () => undefined }
+    const registration = registerNarwhalHolidaysJob(jobRuntime as never, {
+      database: storage.database,
+      request: async (input) => {
+        if (input.url.includes('/holidays/USA/2026')) return { status: 200, body: fixture('usa-2026-holidays.json') }
+        if (input.url.includes('/exchanges/XNYS/closures?year=2026')) return { status: 200, body: fixture('xnys-2026-closures.json') }
+        return { status: 200, body: { mic: 'XNYS', closures: [] } }
+      },
+      readApiKey: async () => ('apiKey' in options ? options.apiKey : 'test-key'),
+      now: () => '2026-11-25T11:05:00.000Z',
+      isSourceEnabled: async () => true
+    })
+    return { storage, registration }
+  }
+
+  it('完成带新增条数；缺凭据写跳过原因，不静默', async () => {
+    resetHallStreamForTests()
+    resetHallStreamLanguageForTests()
+    const ok = streamRegistration()
+    try {
+      await ok.registration.run()
+      expect(readHallLines().map((line) => line.text)).toEqual([
+        '丑牛 · 定时采集 · Narwhal 休市日历 · 完成 · 新增 23 条'
+      ])
+    } finally { ok.storage.close() }
+
+    resetHallStreamForTests()
+    const missing = streamRegistration({ apiKey: undefined })
+    try {
+      await missing.registration.run()
+      expect(readHallLines()[0]?.text).toBe('丑牛 · 定时采集 · Narwhal 休市日历 · 已跳过 · 还没有配置 API Key')
+      expect(readHallLines()[0]?.parts?.some((part) => part.kind === 'failure')).toBe(false)
+    } finally { missing.storage.close() }
   })
 })

@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { jobTitleText, type JobDefinition, type JobHandler, type JobRunRecord } from '@platform/jobs'
+import { readHallLines, resetHallStreamForTests } from '@platform/agent-hall/runtime/hallStreamLog'
+import { resetHallStreamLanguageForTests } from '../../workLogStreamLanguage'
 
 import { beaOfficialReleaseJobPolicy, createBeaOfficialReleaseJobRuntime } from './beaOfficialReleaseJobRuntime'
 import { defaultMacroCalendarProviderProfile } from '../macroCalendarProviderProfile'
@@ -129,5 +131,25 @@ describe('BEA official-release job runtime', () => {
     fixture.refresh.mockImplementation(async () => ({ state: 'updated' as const }))
     await expect(handler({}, { jobRunId: 'run-2', signal: new AbortController().signal, log: async () => undefined, progress: async () => undefined }))
       .resolves.toBeUndefined()
+  })
+})
+
+describe('zsh 流水：BEA 官方发布每轮一行', () => {
+  it('成功与不可用各写一行，不静默', async () => {
+    resetHallStreamForTests()
+    resetHallStreamLanguageForTests()
+    const fixture = harness()
+    await fixture.runtime.initialize()
+    const handler = fixture.handlers.get(beaOfficialReleaseJobPolicy.handlerId)!
+    await handler({}, { jobRunId: 'bea-stream-1', signal: new AbortController().signal, log: async () => undefined, progress: async () => undefined })
+
+    expect(readHallLines().map((line) => line.text)).toEqual(['丑牛 · 定时采集 · BEA 官方发布 · 完成'])
+    expect(readHallLines()[0]?.routine).toBe(true)
+
+    fixture.refresh.mockResolvedValueOnce({ state: 'unavailable' })
+    await expect(handler({}, { jobRunId: 'bea-stream-2', signal: new AbortController().signal, log: async () => undefined, progress: async () => undefined })).rejects.toThrow()
+    const failed = readHallLines()[1]!
+    expect(failed.text).toBe('丑牛 · 定时采集 · BEA 官方发布 · 失败 · 数据源没有返回内容')
+    expect(failed.parts?.filter((part) => part.kind === 'failure').map((part) => part.text)).toEqual(['失败'])
   })
 })

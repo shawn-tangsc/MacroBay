@@ -5,6 +5,8 @@ import type { JobDefinition } from '@platform/jobs'
 import type { JobRuntime } from '@platform/jobs/runtime/jobRuntime'
 
 import { resolveJobTitle } from '@platform/jobs/runtime/jobTitle'
+import { readHallLines, resetHallStreamForTests } from '@platform/agent-hall/runtime/hallStreamLog'
+import { resetHallStreamLanguageForTests } from '../../workLogStreamLanguage'
 import { createZeroXRouterCalendarScheduler, zeroXRouterCalendarSchedulerFeeds, zeroXRouterCalendarSchedulerPolicy } from './zeroXRouterCalendarScheduler'
 
 const firstJobId = `${zeroXRouterCalendarSchedulerPolicy.definitionId}.economic-data`
@@ -331,5 +333,46 @@ describe('per-feed schedule registration follows the enabled feeds', () => {
     await scheduler.syncSchedule()
     expect(ids()).toEqual([])
     scheduler.dispose()
+  })
+})
+
+describe('zsh 流水：0xRouter 各 feed 每轮一行', () => {
+  it('完成带新增条数；失败/停用不静默，失败词单独成段', async () => {
+    vi.useFakeTimers()
+    try {
+      resetHallStreamForTests()
+      resetHallStreamLanguageForTests()
+      const { handlers, jobRuntime } = schedulerHarness()
+      const refreshAutomatic = vi.fn(async (): Promise<{ state: string; failureCode?: string; items: readonly unknown[] }> => ({ state: 'completed', items: [
+        { state: 'succeeded', storedRows: 4 }, { state: 'succeeded', storedRows: 1 }
+      ] }))
+      let readiness = { enabled: true, hasCredential: true }
+      const scheduler = createZeroXRouterCalendarScheduler({
+        jobRuntime: jobRuntime as never,
+        readReadiness: () => readiness,
+        refreshAutomatic
+      })
+      await scheduler.initialize()
+      await handlers.get(firstHandlerId)?.()
+      expect(readHallLines().map((line) => line.text)).toEqual([
+        '丑牛 · 定时采集 · 市场日历 · 经济数据 · 完成 · 新增 5 条'
+      ])
+      expect(readHallLines()[0]?.routine).toBe(true)
+
+      resetHallStreamForTests()
+      refreshAutomatic.mockResolvedValueOnce({ state: 'unavailable', failureCode: 'response-unavailable', items: [] })
+      await expect(handlers.get(firstHandlerId)?.()).rejects.toThrow()
+      const failed = readHallLines()[0]!
+      expect(failed.text).toBe('丑牛 · 定时采集 · 市场日历 · 经济数据 · 失败 · 数据源没有返回内容')
+      expect(failed.parts?.filter((part) => part.kind === 'failure').map((part) => part.text)).toEqual(['失败'])
+
+      resetHallStreamForTests()
+      readiness = { enabled: false, hasCredential: true }
+      refreshAutomatic.mockClear()
+      await handlers.get(firstHandlerId)?.()
+      expect(refreshAutomatic).not.toHaveBeenCalled()
+      expect(readHallLines()[0]?.text).toBe('丑牛 · 定时采集 · 市场日历 · 经济数据 · 已跳过 · 这个数据源已停用')
+      scheduler.dispose()
+    } finally { vi.useRealTimers() }
   })
 })
