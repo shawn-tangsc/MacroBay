@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { providerRegistry } from './providerRegistry'
+import { providerRegistry } from '@capabilities/data-sources'
 
 /**
  * 加源规范：**要密钥的源必须填官网**（用户 2026-11-13）。

@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { httpRequest, type HttpClientResponse } from '@platform/jobs/transport/httpClient'
 
-import { validateIntelligenceCredential } from './intelligenceCredentialValidation'
+import { validateIntelligenceCredential as validateIntelligenceCredentialBase } from '@capabilities/data-sources'
+import { productSourceCatalogReader } from './sourceRegistryPorts'
 
 // The application injects the platform's proxy-aware fetch at startup. Tests never reach the
 // network, so a stub stands in for it — the point is that the module boundary stays real and no
@@ -85,3 +86,6 @@ describe('validateIntelligenceCredential', () => {
     })
   })
 })
+
+const validateIntelligenceCredential = (input: Parameters<typeof validateIntelligenceCredentialBase>[0]) =>
+  validateIntelligenceCredentialBase(input, productSourceCatalogReader)

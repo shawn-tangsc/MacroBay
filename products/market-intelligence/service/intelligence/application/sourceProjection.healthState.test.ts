@@ -1,14 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  isFailingHealthState,
-  panelView,
-  providerHealthMarker,
-  providerHealthState,
-  sourceHealthMarker,
-  sourceHealthState,
-  type SourceHealthState
-} from './sourceProjection'
+  isFailingHealthState, providerHealthMarker, providerHealthState, sourceHealthMarker, sourceHealthState, type SourceHealthState } from '@capabilities/data-sources'
+import { panelView as panelViewBase } from '@capabilities/data-sources'
+import { productSourceProjectionInput } from './sourceProjectionInput'
 
 /**
  * 五态只在这一处派生（C6，2026-11-10）。三条要钉的事：
@@ -104,3 +99,9 @@ describe('sourceHealthMarker', () => {
     expect(offBsl?.healthMarker).toBe('none')
   })
 })
+
+const panelView = (
+  panelId: Parameters<typeof panelViewBase>[0],
+  state: Parameters<typeof panelViewBase>[1] = {},
+  input: Parameters<typeof panelViewBase>[2] = productSourceProjectionInput()
+) => panelViewBase(panelId, state, input)

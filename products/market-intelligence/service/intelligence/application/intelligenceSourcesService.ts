@@ -1,10 +1,8 @@
 import type { JobRuntime, ManagedWorkerRuntime } from '@platform/jobs'
 
 import { listIntelligenceSourceDefinitions, getIntelligenceSourceDefinition } from '@capabilities/data-sources'
-import {
-  agentView, panelView, settingsView, sourceConfigSurface,
-  type AgentView, type PanelView, type SettingsView, type SourceConfigFact, type SourceHealthFact
-} from '@capabilities/data-sources'
+import { sourceConfigSurface, type AgentView, type PanelView, type SettingsView, type SourceConfigFact, type SourceHealthFact } from '@capabilities/data-sources'
+import { agentView, panelView, settingsView } from './sourceServices'
 import { allSources, type AgentId, type PanelId } from '@capabilities/data-sources'
 import { projectJobRegistration } from './sourceJobRegistration'
 import { productSourceProjectionInput } from './sourceProjectionInput'
@@ -15,26 +13,21 @@ import type { SourceWriteFailureView } from './calendarStandardWriteReader'
 import { readHealth, type SourceHealthView } from './sourceHealthReader'
 import { canonicalRuntimeFingerprint, sourceRuntimeEligibilityParityPolicy } from '@capabilities/data-sources'
 import { isCollectionPresetValue, isExactProfile, isOptionalString, isOptionalStringArray } from '@capabilities/data-sources'
-import {
-  blocksProductionCollection,
-  createDefaultSourceProfile,
-  hasProductOwnedCollection,
-  resolveAndValidateRuntimeConfig,
-  resolveRuntimeConfig,
-  resolveSafeDashboardSourceScheduleRule
-} from '@capabilities/data-sources'
+import { blocksProductionCollection, hasProductOwnedCollection, resolveSafeDashboardSourceScheduleRule } from '@capabilities/data-sources'
+import { createDefaultSourceProfile, resolveAndValidateRuntimeConfig, resolveRuntimeConfig } from './sourceServices'
 import {
   sourceRequiresCredential,
   sourceSupportsCredentials,
   type IntelligenceSourceProfile
 } from '@capabilities/data-sources'
-import { createSourceProfileStore, type SourceProfileStore } from '@capabilities/data-sources'
-import { materializeDefaultSourceProfiles } from '@capabilities/data-sources'
+import { type SourceProfileStore } from '@capabilities/data-sources'
+import { createSourceProfileStore } from './sourceServices'
+import { materializeDefaultSourceProfiles } from './sourceServices'
 import { probeIntelligenceSourceConnection } from './intelligenceSourceConnectivity'
 import { createSourceRuntimeOrchestrator } from './sourceRuntimeOrchestrator'
 import { syncSourceOwnedJobSchedules } from './sourceOwnedJobSchedules'
 import type { IntelligenceReplayService } from './intelligenceReplayService'
-import { validateIntelligenceCredential } from '@capabilities/data-sources'
+import { validateIntelligenceCredential } from './sourceServices'
 import { isZeroXRouterSource } from '@capabilities/data-sources'
 import { createCredentialedProviderProbes } from './credentialedProviderProbes'
 import { createSourceRequestGovernanceQueue } from '@capabilities/data-sources'

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { getIntelligenceSourceDefinition, isDefillamaStablecoinRetiredPath, listIntelligenceSourceDefinitions } from '@capabilities/data-sources'
-import { sourceDisplayNameFor } from '@capabilities/data-sources'
+import { sourceDisplayNameFor } from './sourceServices'
 import { macroMarketPolicy } from '../macro-market/macroMarketPolicy'
 import { realMarketApiPolicy } from '../macro-market/realMarketApiPolicy'
 import { zeroXRouterSourcePolicy } from '@capabilities/data-sources'

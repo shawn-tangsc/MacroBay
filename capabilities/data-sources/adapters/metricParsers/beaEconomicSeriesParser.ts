@@ -1,4 +1,4 @@
-import { BEA_MACRO_SERIES } from '../../application/macroSourceCatalogMetadata'
+import type { MacroSeriesDefinition } from '../../schema/macroMetricAdapterConfig'
 import type { MetricIntelligenceEventDraft } from '../../schema/intelligenceMetricEvent'
 import type { IntelligenceSourceConfig } from '../../schema/intelligenceSource'
 
@@ -23,14 +23,12 @@ type BeaPayload = {
   }
 }
 
-const SERIES_BY_TABLE_LINE = new Map(
-  BEA_MACRO_SERIES.map((row) => [`${row.table}:${row.lineCode}`, row])
-)
-
 export function parseBeaEconomicSeriesPayload(
   payload: unknown,
   config: IntelligenceSourceConfig
 ): MetricIntelligenceEventDraft[] {
+  const series = (config.adapterConfig as { series?: readonly MacroSeriesDefinition[] }).series ?? []
+  const seriesByTableLine = new Map(series.map((row) => [`${row.table}:${row.lineCode}`, row]))
   const body = payload as BeaPayload
   const error = body.BEAAPI?.Results?.Error
   if (error?.APIErrorDescription || error?.APIErrorCode) {
@@ -52,7 +50,7 @@ export function parseBeaEconomicSeriesPayload(
 
   const drafts: MetricIntelligenceEventDraft[] = []
   for (const [key, bucket] of grouped) {
-    const meta = SERIES_BY_TABLE_LINE.get(key)
+    const meta = seriesByTableLine.get(key)
     if (!meta) continue
 
     const sorted = [...bucket].sort((left, right) =>

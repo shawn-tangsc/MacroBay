@@ -1,4 +1,4 @@
-import type { MacroSeriesDefinition } from '../../application/macroSourceCatalogMetadata'
+import type { MacroSeriesDefinition } from '../../schema/macroMetricAdapterConfig'
 import type { MetricIntelligenceEventDraft } from '../../schema/intelligenceMetricEvent'
 import type { IntelligenceSourceConfig } from '../../schema/intelligenceSource'
 

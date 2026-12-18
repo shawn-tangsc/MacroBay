@@ -1,9 +1,9 @@
 import { intelligenceHttpRequest } from '../adapters/intelligenceHttpClient'
 import { resolveMacroProbeTarget } from '../adapters/resolveMacroMetricFetchTargets'
 import { applySourceCredential } from '../adapters/intelligenceHttpFetch'
-import { isMacroSourceId } from './macroSourceCatalogMetadata'
+import { isMacroSourceAdapterConfig } from '../schema/macroMetricAdapterConfig'
 
-import { sourceCatalogReaderFromRegistries, type SourceCatalogReader } from './sourceRegistryPorts'
+import type { SourceCatalogReader } from './sourceRegistryPorts'
 import { sourceSupportsCredentials } from '../schema/intelligenceSource'
 
 const DEFAULT_USER_AGENT = 'MacroBay/1.0 (intelligence-credential-test)'
@@ -11,7 +11,7 @@ const DEFAULT_USER_AGENT = 'MacroBay/1.0 (intelligence-credential-test)'
 export async function validateIntelligenceCredential(input: {
   sourceId: string
   apiKey: string
-}, catalog: SourceCatalogReader = sourceCatalogReaderFromRegistries()): Promise<{ ok: boolean; message: string }> {
+}, catalog: SourceCatalogReader): Promise<{ ok: boolean; message: string }> {
   const definition = catalog.get(input.sourceId)
   if (!definition || !sourceSupportsCredentials(definition.authMode)) {
     return { ok: false, message: 'This source does not require credentials.' }
@@ -67,7 +67,7 @@ function buildValidationRequest(
   const definition = catalog.get(sourceId)
   const endpointUrl = String(definition?.adapterConfig.endpointUrl ?? '')
 
-  if (isMacroSourceId(sourceId)) {
+  if (isMacroSourceAdapterConfig(definition?.adapterConfig)) {
     const probeConfig = {
       sourceId,
       sourceName: definition?.displayName ?? sourceId,

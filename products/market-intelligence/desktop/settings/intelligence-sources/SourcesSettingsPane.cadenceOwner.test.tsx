@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 
-import { settingsView } from '@capabilities/data-sources'
+import { settingsView } from '../../../service/intelligence/application/sourceServices'
 import { productText } from '../../shared/i18n/productText'
 import { SourcesSettingsPane } from '@capabilities/data-sources/ui'
 

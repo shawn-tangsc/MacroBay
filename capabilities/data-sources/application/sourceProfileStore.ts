@@ -6,7 +6,7 @@ import {
   writeJsonFileAtomically
 } from '@platform/storage/jsonFileStorage'
 import type { IntelligenceSourceProfile } from '../schema/intelligenceSource'
-import { sourceCatalogReaderFromRegistries, type SourceCatalogReader } from './sourceRegistryPorts'
+import type { SourceCatalogReader, SourceItemReader } from './sourceRegistryPorts'
 import { blocksProductionCollection, createDefaultSourceProfile, hasProductOwnedCollection } from './sourceRuntimeConfig'
 
 export type IntelligenceProfileStorage = {
@@ -33,7 +33,8 @@ const RETENTION_MODES = new Set(['compact', 'balanced', 'extended'])
 
 export function createSourceProfileStore(
   storage: IntelligenceProfileStorage,
-  catalog: SourceCatalogReader = sourceCatalogReaderFromRegistries()
+  catalog: SourceCatalogReader,
+  sourceItems: SourceItemReader
 ): SourceProfileStore {
   let cache: IntelligenceSourceProfile[] | null = null
 
@@ -57,7 +58,7 @@ export function createSourceProfileStore(
       if (!definition) {
         throw new Error(`Unknown intelligence source "${sourceId}".`)
       }
-      return createDefaultSourceProfile(definition)
+      return createDefaultSourceProfile(definition, sourceItems)
     },
     async saveProfile(input) {
       const definition = catalog.get(input.sourceId)
@@ -69,7 +70,7 @@ export function createSourceProfileStore(
       }
 
       const current = (await this.getProfile(input.sourceId))
-        ?? (definition ? createDefaultSourceProfile(definition) : createCalendarSourceProfile(input.sourceId))
+        ?? (definition ? createDefaultSourceProfile(definition, sourceItems) : createCalendarSourceProfile(input.sourceId))
       if (definition && blocksProductionCollection(definition) && !hasProductOwnedCollection(definition) && input.enabled === true) {
         throw new Error(`Source "${input.sourceId}" is not ready for production collection.`)
       }

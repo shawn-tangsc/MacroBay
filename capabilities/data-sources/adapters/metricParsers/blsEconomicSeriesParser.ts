@@ -1,4 +1,4 @@
-import { BLS_MACRO_SERIES } from '../../application/macroSourceCatalogMetadata'
+import type { MacroSeriesDefinition } from '../../schema/macroMetricAdapterConfig'
 import type { MetricIntelligenceEventDraft } from '../../schema/intelligenceMetricEvent'
 import type { IntelligenceSourceConfig } from '../../schema/intelligenceSource'
 import { BLS_RELEASE_CALENDAR_CAVEAT, resolveBlsReleaseTime } from './blsReleaseCalendar'
@@ -19,18 +19,18 @@ type BlsSeriesPayload = {
   }
 }
 
-const SERIES_BY_PROVIDER_ID = new Map(BLS_MACRO_SERIES.map((row) => [row.providerSeriesId ?? '', row]))
-
 export function parseBlsEconomicSeriesPayload(
   payload: unknown,
   config: IntelligenceSourceConfig
 ): MetricIntelligenceEventDraft[] {
   const body = payload as BlsSeriesPayload
   const drafts: MetricIntelligenceEventDraft[] = []
+  const seriesDefinitions = (config.adapterConfig as { series?: readonly MacroSeriesDefinition[] }).series ?? []
+  const seriesByProviderId = new Map(seriesDefinitions.map((row) => [row.providerSeriesId ?? '', row]))
 
   for (const series of body.Results?.series ?? []) {
     const seriesId = series.seriesID ?? ''
-    const meta = SERIES_BY_PROVIDER_ID.get(seriesId)
+    const meta = seriesByProviderId.get(seriesId)
     if (!meta) continue
 
     const observationByKey = indexObservations(series.data ?? [])
@@ -62,7 +62,7 @@ export function parseBlsEconomicSeriesPayload(
 
 function buildMetricDraft(input: {
   config: IntelligenceSourceConfig
-  meta: (typeof BLS_MACRO_SERIES)[number]
+  meta: MacroSeriesDefinition
   seriesId: string
   latestKey: string
   latest: { value: number; observation: BlsObservation }

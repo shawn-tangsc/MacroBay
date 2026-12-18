@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { createIntelligencePipeline } from './intelligencePipeline'
 import { createIntelligenceSourcesService } from './intelligenceSourcesService'
-import { createInMemoryProfileStorage, createSourceProfileStore } from '@capabilities/data-sources'
+import { createInMemoryProfileStorage } from '@capabilities/data-sources'
+import { createSourceProfileStore } from './sourceServices'
 import { createInMemoryIntelligenceCredentialStorage, createIntelligenceCredentialStore } from '@capabilities/data-sources'
 
 /**

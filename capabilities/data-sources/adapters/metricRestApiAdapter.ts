@@ -1,7 +1,6 @@
 import { hashPayload } from '@platform/jobs/archive/payloadArchive'
 
 import { normalizeEventType } from '../application/eventTypeNormalizer'
-import { isMacroSourceId } from '../application/macroSourceCatalogMetadata'
 import { normalizePublishedAt } from '../application/publishedAtNormalizer'
 import { resolveMetricFetchTargets, type MetricFetchTarget } from './resolveMetricFetchTargets'
 import type { MetricIntelligenceEventDraft } from '../schema/intelligenceMetricEvent'

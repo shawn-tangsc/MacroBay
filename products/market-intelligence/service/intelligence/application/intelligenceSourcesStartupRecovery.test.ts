@@ -4,11 +4,9 @@ import { createJobRuntime } from '@platform/jobs'
 
 import { createIntelligenceSourcesService } from './intelligenceSourcesService'
 import {
-  createInMemoryProfileStorage,
-  createSourceProfileStore,
-  type SourceProfileStore
-} from '@capabilities/data-sources'
-import { createDefaultSourceProfile } from '@capabilities/data-sources'
+  createInMemoryProfileStorage, type SourceProfileStore } from '@capabilities/data-sources'
+import { createSourceProfileStore } from './sourceServices'
+import { createDefaultSourceProfile } from './sourceServices'
 import { getIntelligenceSourceDefinition, listIntelligenceSourceDefinitions } from '@capabilities/data-sources'
 import { createIntelligencePipeline } from './intelligencePipeline'
 import { registerIntelligenceJobs } from '../jobs/registerIntelligenceJobs'

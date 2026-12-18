@@ -5,7 +5,7 @@ import {
   buildSourceCollectionCheckpoint,
   formatSourceCheckpointPreview
 } from '@capabilities/data-sources'
-import { resolveAndValidateRuntimeConfig } from '@capabilities/data-sources'
+import { resolveAndValidateRuntimeConfig } from './sourceServices'
 import type { AppendRawRecordInput } from '@capabilities/data-sources'
 import type { IntelligenceSourceDefinition, IntelligenceSourceProfile } from '@capabilities/data-sources'
 

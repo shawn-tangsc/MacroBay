@@ -5,12 +5,11 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
-import { createDefaultSourceProfile } from './sourceRuntimeConfig'
+import { createDefaultSourceProfile as createDefaultSourceProfileBase } from '@capabilities/data-sources'
+import { productSourceCatalogReader, productSourceItemReader } from './sourceRegistryPorts'
 import {
-  createInMemoryProfileStorage,
-  createProfileJsonStorage,
-  createSourceProfileStore
-} from './sourceProfileStore'
+  createInMemoryProfileStorage, createProfileJsonStorage } from '@capabilities/data-sources'
+import { createSourceProfileStore as createSourceProfileStoreBase } from '@capabilities/data-sources'
 
 describe('sourceProfileStore', () => {
   it('returns an empty list when no profiles exist', async () => {
@@ -172,3 +171,8 @@ describe('sourceProfileStore', () => {
     }
   })
 })
+
+const createDefaultSourceProfile = (definition: Parameters<typeof createDefaultSourceProfileBase>[0]) =>
+  createDefaultSourceProfileBase(definition, productSourceItemReader)
+const createSourceProfileStore = (storage: Parameters<typeof createSourceProfileStoreBase>[0]) =>
+  createSourceProfileStoreBase(storage, productSourceCatalogReader, productSourceItemReader)

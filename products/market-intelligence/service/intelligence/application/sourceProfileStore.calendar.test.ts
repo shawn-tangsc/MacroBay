@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import { createInMemoryProfileStorage, createSourceProfileStore } from './sourceProfileStore'
+import { createInMemoryProfileStorage } from '@capabilities/data-sources'
+import { createSourceProfileStore as createSourceProfileStoreBase } from '@capabilities/data-sources'
+import { productSourceCatalogReader, productSourceItemReader } from './sourceRegistryPorts'
 
 describe('source profile store calendar feeds', () => {
   it('persists an official calendar switch even though it has no collector definition', async () => {
@@ -10,3 +12,6 @@ describe('source profile store calendar feeds', () => {
     expect(profiles.find((profile) => profile.sourceId === 'macro-calendar-fed')?.enabled).toBe(true)
   })
 })
+
+const createSourceProfileStore = (storage: Parameters<typeof createSourceProfileStoreBase>[0]) =>
+  createSourceProfileStoreBase(storage, productSourceCatalogReader, productSourceItemReader)

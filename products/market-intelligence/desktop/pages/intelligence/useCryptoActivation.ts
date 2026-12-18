@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { intelligenceSourcesClient } from '../../shared/ipc/intelligenceSourcesClient'
 import { subscribeSettingsRevision } from '@capabilities/data-sources/ui'
-import { countAgentGroups, type AgentView } from '@capabilities/data-sources'
+import { type AgentView } from '@capabilities/data-sources'
+import { countAgentGroups } from '../../../service/intelligence/application/sourceServices'
 import { isAgentViewShaped, projectActivation, type ActivationState } from './agentActivationPolicy'
 
 export type CryptoActivation = Readonly<{

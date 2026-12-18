@@ -1,4 +1,4 @@
-import { isMacroSourceId } from '../application/macroSourceCatalogMetadata'
+import { isMacroSourceAdapterConfig } from '../schema/macroMetricAdapterConfig'
 import type { IntelligenceSourceConfig } from '../schema/intelligenceSource'
 
 import { resolveMacroMetricFetchTargets, type MetricFetchTarget } from './resolveMacroMetricFetchTargets'
@@ -6,7 +6,7 @@ import { resolveMacroMetricFetchTargets, type MetricFetchTarget } from './resolv
 export type { MetricFetchTarget }
 
 export function resolveMetricFetchTargets(config: IntelligenceSourceConfig): MetricFetchTarget[] {
-  if (isMacroSourceId(config.sourceId)) {
+  if (isMacroSourceAdapterConfig(config.adapterConfig)) {
     return resolveMacroMetricFetchTargets(config)
   }
 

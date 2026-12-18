@@ -6,7 +6,8 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 import { createIntelligencePipeline } from '../application/intelligencePipeline'
-import { createInMemoryProfileStorage, createSourceProfileStore } from '@capabilities/data-sources'
+import { createInMemoryProfileStorage } from '@capabilities/data-sources'
+import { createSourceProfileStore } from '../application/sourceServices'
 import {
   createInMemoryIntelligencePipelineStateStorage,
   createIntelligencePipelineJsonStorage

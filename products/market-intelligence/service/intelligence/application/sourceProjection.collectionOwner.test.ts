@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { settingsView } from './sourceProjection'
+import { settingsView as settingsViewBase } from '@capabilities/data-sources'
+import { productSourceProjectionInput } from './sourceProjectionInput'
 
 /**
  * 采集节奏归谁：官方日历源（`macro-calendar-fed` / `-bea` / `-bls`）在目录（`sourceCatalog`）里
@@ -51,3 +52,8 @@ describe('官方日历源的采集节奏归产品', () => {
     expect(byId.get('twelve-data-market')?.collectionOwner).toBe('product')
   })
 })
+
+const settingsView = (
+  state: Parameters<typeof settingsViewBase>[0] = {},
+  input: Parameters<typeof settingsViewBase>[1] = productSourceProjectionInput()
+) => settingsViewBase(state, input)

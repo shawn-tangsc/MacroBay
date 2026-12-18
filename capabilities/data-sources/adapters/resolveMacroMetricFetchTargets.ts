@@ -1,6 +1,10 @@
 import type { IntelligenceSourceConfig } from '../schema/intelligenceSource'
-import type { MacroSeriesDefinition, MacroSourceId, MacroTreasuryEndpointDefinition } from '../application/macroSourceCatalogMetadata'
-import { isMacroSourceId, macroAdapterConfigForSource } from '../application/macroSourceCatalogMetadata'
+import {
+  isMacroRequestMode,
+  type MacroRequestMode,
+  type MacroSeriesDefinition,
+  type MacroTreasuryEndpointDefinition
+} from '../schema/macroMetricAdapterConfig'
 
 export type MetricFetchTarget = {
   url: string
@@ -13,9 +17,8 @@ export type MetricFetchTarget = {
 }
 
 export function resolveMacroMetricFetchTargets(config: IntelligenceSourceConfig): MetricFetchTarget[] {
-  if (!isMacroSourceId(config.sourceId)) return []
-
-  const macroConfig = readMacroAdapterConfig(config.sourceId, config.adapterConfig)
+  const macroConfig = readMacroAdapterConfig(config.adapterConfig)
+  if (!macroConfig) return []
   switch (macroConfig.requestMode) {
     case 'bls-series':
       return [buildBlsFetchTarget(macroConfig.series ?? [], macroConfig)]
@@ -36,7 +39,7 @@ export function resolveMacroProbeTarget(config: IntelligenceSourceConfig): Metri
   return targets[0]
 }
 
-function buildBlsFetchTarget(series: MacroSeriesDefinition[], macroConfig: ReturnType<typeof readMacroAdapterConfig>): MetricFetchTarget {
+function buildBlsFetchTarget(series: MacroSeriesDefinition[], macroConfig: RuntimeMacroAdapterConfig): MetricFetchTarget {
   const seriesIds = series.map((row) => row.providerSeriesId).filter(Boolean) as string[]
   const defaults = macroConfig.requestDefaults ?? {}
   const body = JSON.stringify({
@@ -58,7 +61,7 @@ function buildBlsFetchTarget(series: MacroSeriesDefinition[], macroConfig: Retur
 
 function buildBeaFetchTarget(
   series: MacroSeriesDefinition,
-  macroConfig: ReturnType<typeof readMacroAdapterConfig>
+  macroConfig: RuntimeMacroAdapterConfig
 ): MetricFetchTarget {
   const defaults = macroConfig.requestDefaults ?? {}
   const params = new URLSearchParams()
@@ -79,7 +82,7 @@ function buildBeaFetchTarget(
 
 function buildFredFetchTarget(
   series: MacroSeriesDefinition,
-  macroConfig: ReturnType<typeof readMacroAdapterConfig>
+  macroConfig: RuntimeMacroAdapterConfig
 ): MetricFetchTarget {
   const defaults = macroConfig.requestDefaults ?? {}
   const params = new URLSearchParams()
@@ -98,7 +101,7 @@ function buildFredFetchTarget(
 
 function buildTreasuryFetchTarget(
   endpoint: MacroTreasuryEndpointDefinition,
-  macroConfig: ReturnType<typeof readMacroAdapterConfig>
+  macroConfig: RuntimeMacroAdapterConfig
 ): MetricFetchTarget {
   const params = new URLSearchParams()
   params.set('fields', endpoint.fields.join(','))
@@ -116,18 +119,21 @@ function buildTreasuryFetchTarget(
   }
 }
 
-function readMacroAdapterConfig(sourceId: MacroSourceId, adapterConfig: Record<string, unknown>) {
-  const defaults = macroAdapterConfigForSource(sourceId)
-  const runtime = adapterConfig as Partial<ReturnType<typeof macroAdapterConfigForSource>>
+type RuntimeMacroAdapterConfig = Readonly<{
+  endpointUrl: string
+  requestMode: MacroRequestMode
+  series?: MacroSeriesDefinition[]
+  treasuryEndpoints?: MacroTreasuryEndpointDefinition[]
+  requestDefaults?: Record<string, string | number | boolean>
+}>
+
+function readMacroAdapterConfig(adapterConfig: Record<string, unknown>): RuntimeMacroAdapterConfig | undefined {
+  if (!isMacroRequestMode(adapterConfig.requestMode)) return undefined
   return {
-    ...defaults,
-    ...runtime,
-    series: (runtime.series as MacroSeriesDefinition[] | undefined) ?? defaults.series,
-    treasuryEndpoints:
-      (runtime.treasuryEndpoints as MacroTreasuryEndpointDefinition[] | undefined) ?? defaults.treasuryEndpoints,
-    requestDefaults: {
-      ...defaults.requestDefaults,
-      ...(runtime.requestDefaults ?? {})
-    }
+    endpointUrl: String(adapterConfig.endpointUrl ?? ''),
+    requestMode: adapterConfig.requestMode,
+    series: adapterConfig.series as MacroSeriesDefinition[] | undefined,
+    treasuryEndpoints: adapterConfig.treasuryEndpoints as MacroTreasuryEndpointDefinition[] | undefined,
+    requestDefaults: adapterConfig.requestDefaults as Record<string, string | number | boolean> | undefined
   }
 }

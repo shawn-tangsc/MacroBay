@@ -1,5 +1,5 @@
 import type { IntelligenceSourceProfile } from '../schema/intelligenceSource'
-import { sourceCatalogReaderFromRegistries, type SourceCatalogReader } from './sourceRegistryPorts'
+import type { SourceCatalogReader, SourceItemReader } from './sourceRegistryPorts'
 import { createDefaultSourceProfile } from './sourceRuntimeConfig'
 
 export type DefaultProfileStore = Readonly<{
@@ -21,14 +21,15 @@ export type DefaultProfileStore = Readonly<{
  */
 export async function materializeDefaultSourceProfiles(
   store: DefaultProfileStore,
-  catalog: SourceCatalogReader = sourceCatalogReaderFromRegistries()
+  catalog: SourceCatalogReader,
+  sourceItems: SourceItemReader
 ): Promise<readonly string[]> {
   const created: string[] = []
   for (const definition of catalog.list()) {
     if (definition.visibility === 'hidden') continue
     try {
       if ((await store.getProfile(definition.sourceId)) !== undefined) continue
-      if (!createDefaultSourceProfile(definition).enabled) continue
+      if (!createDefaultSourceProfile(definition, sourceItems).enabled) continue
       await store.saveProfile({ sourceId: definition.sourceId, enabled: true })
       created.push(definition.sourceId)
     } catch {

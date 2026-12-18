@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { allSources } from './providerRegistry'
+import { allSources } from '@capabilities/data-sources'
 
 /**
  * `purposes` 是唯一声明，`panels` 由它派生——所以**派生结果必须与改前逐源完全一致**。

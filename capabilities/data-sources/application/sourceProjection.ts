@@ -1,8 +1,9 @@
 import {
   officialCalendarFeedsAvailability,
+  officialCalendarSourceIds,
   type CalendarOfficialFeedsAvailability
 } from './officialCalendarAvailability'
-import { sourceProjectionInputFromRegistries, type SourceProjectionInput, type SourceSiteDefinition } from './sourceProjectionInput'
+import type { SourceProjectionInput, SourceSiteDefinition } from './sourceProjectionInput'
 import type { SourceStaleMeasurements } from './pipelineHealth'
 import type { SourceStaleReason } from './sourceStaleness'
 import type {
@@ -298,7 +299,7 @@ function countView(sources: SourceView[]) {
  * The global inventory: every source that is not hidden, plus enabled hidden
  * sources so an active collector can always be found and disabled.
  */
-export function settingsView(state: ProjectionState = {}, input: SourceProjectionInput = sourceProjectionInputFromRegistries()): SettingsView {
+export function settingsView(state: ProjectionState, input: SourceProjectionInput): SettingsView {
   const siteById = new Map(input.sites.map((site) => [site.providerId, site]))
   const sources = input.sources
     .filter((source) => source.visibility !== 'hidden' || state.enabledById?.[source.sourceId] === true)
@@ -314,7 +315,7 @@ export function settingsView(state: ProjectionState = {}, input: SourceProjectio
   return { groups, counts: countView(sources) }
 }
 
-export function agentView(agentId: AgentId, state: ProjectionState = {}, input: SourceProjectionInput = sourceProjectionInputFromRegistries()): AgentView | undefined {
+export function agentView(agentId: AgentId, state: ProjectionState, input: SourceProjectionInput): AgentView | undefined {
   const agent = (input.agents ?? []).find((candidate) => candidate.agentId === agentId)
   if (!agent) return undefined
   const groups = agent.groups.map((group) => ({
@@ -337,7 +338,7 @@ export function agentView(agentId: AgentId, state: ProjectionState = {}, input: 
   }
 }
 
-export function panelView(panelId: PanelId, state: ProjectionState = {}, input: SourceProjectionInput = sourceProjectionInputFromRegistries()): PanelView | undefined {
+export function panelView(panelId: PanelId, state: ProjectionState, input: SourceProjectionInput): PanelView | undefined {
   const panel = (input.panels ?? []).find((candidate) => candidate.panelId === panelId)
   if (!panel) return undefined
   const siteById = new Map(input.sites.map((site) => [site.providerId, site]))
@@ -351,23 +352,23 @@ export function panelView(panelId: PanelId, state: ProjectionState = {}, input: 
     providers: groupByProvider(sources, siteById),
     counts: { sources: sources.length, enabled: sources.filter((source) => source.enabled).length },
     ...(panelId === 'economic-calendar'
-      ? { calendarOfficialFeeds: officialCalendarFeedsAvailability(sources) }
+      ? { calendarOfficialFeeds: officialCalendarFeedsAvailability(sources, officialCalendarSourceIds(input.sources)) }
       : {})
   }
 }
 
-export function countAgentGroups(agentId: AgentId, input: SourceProjectionInput = sourceProjectionInputFromRegistries()): number {
+export function countAgentGroups(agentId: AgentId, input: SourceProjectionInput): number {
   return (input.agents ?? []).find((candidate) => candidate.agentId === agentId)?.groups.length ?? 0
 }
 
-export function countAgentSources(agentId: AgentId, input: SourceProjectionInput = sourceProjectionInputFromRegistries()): number {
+export function countAgentSources(agentId: AgentId, input: SourceProjectionInput): number {
   return agentView(agentId, {}, input)?.counts.sources ?? 0
 }
 
-export function providerCount(input: SourceProjectionInput = sourceProjectionInputFromRegistries()): number {
+export function providerCount(input: SourceProjectionInput): number {
   return input.sites.length
 }
 
-export function panelCount(input: SourceProjectionInput = sourceProjectionInputFromRegistries()): number {
+export function panelCount(input: SourceProjectionInput): number {
   return input.panels?.length ?? 0
 }

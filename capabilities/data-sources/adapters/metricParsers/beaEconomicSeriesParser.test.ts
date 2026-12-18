@@ -5,6 +5,24 @@ import { describe, expect, it } from 'vitest'
 
 import { parseBeaEconomicSeriesPayload } from './beaEconomicSeriesParser'
 
+const SERIES = [
+  {
+    key: 'US_GDP_REAL_QOQ_ANNUALIZED', dataset: 'NIPA', table: 'T10101', lineCode: '1',
+    metricName: 'US Real GDP QoQ Annualized', metricKind: 'growth',
+    comparisonBasis: 'actual-vs-previous', frequency: 'quarterly', unit: 'percent'
+  },
+  {
+    key: 'US_PCE_HEADLINE_YOY', dataset: 'NIPA', table: 'T20304', lineCode: '1',
+    metricName: 'US PCE Headline YoY', metricKind: 'inflation',
+    comparisonBasis: 'actual-vs-previous', frequency: 'monthly', unit: 'percent'
+  },
+  {
+    key: 'US_PCE_CORE_YOY', dataset: 'NIPA', table: 'T20304', lineCode: '25',
+    metricName: 'US PCE Core YoY', metricKind: 'inflation',
+    comparisonBasis: 'actual-vs-previous', frequency: 'monthly', unit: 'percent'
+  }
+] as const
+
 const config = {
   sourceId: 'bea-economic-series',
   sourceName: 'BEA Economic Series',
@@ -23,7 +41,7 @@ const config = {
   rawArchiveEnabled: true,
   retentionMode: 'balanced',
   autoReplayAfterParserUpgrade: true,
-  adapterConfig: {}
+  adapterConfig: { series: SERIES }
 } as const
 
 describe('parseBeaEconomicSeriesPayload', () => {

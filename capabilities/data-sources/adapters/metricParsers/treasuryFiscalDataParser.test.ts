@@ -5,6 +5,23 @@ import { describe, expect, it } from 'vitest'
 
 import { parseTreasuryFiscalDataPayload, readTreasuryTgaCloses } from './treasuryFiscalDataParser'
 
+const ENDPOINTS = [
+  {
+    key: 'US_TGA_BALANCE',
+    metricName: 'Treasury General Account Balance',
+    metricKind: 'liquidity',
+    comparisonBasis: 'period-change',
+    frequency: 'daily',
+    unit: 'usd',
+    path: 'v1/accounting/dts/operating_cash_balance',
+    fields: ['record_date', 'account_type', 'open_today_bal', 'close_today_bal'],
+    filters: ['account_type:eq:Treasury General Account (TGA) Closing Balance'],
+    sort: '-record_date',
+    pageSize: 400,
+    valueField: 'close_today_bal'
+  }
+] as const
+
 const config = {
   sourceId: 'treasury-fiscal-data',
   sourceName: 'Treasury Fiscal Data',
@@ -23,7 +40,7 @@ const config = {
   rawArchiveEnabled: true,
   retentionMode: 'balanced',
   autoReplayAfterParserUpgrade: true,
-  adapterConfig: {}
+  adapterConfig: { treasuryEndpoints: ENDPOINTS }
 } as const
 
 /**

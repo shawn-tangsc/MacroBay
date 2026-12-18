@@ -1,4 +1,4 @@
-import { TREASURY_MACRO_ENDPOINTS } from '../../application/macroSourceCatalogMetadata'
+import type { MacroTreasuryEndpointDefinition } from '../../schema/macroMetricAdapterConfig'
 import type { MetricIntelligenceEventDraft } from '../../schema/intelligenceMetricEvent'
 import type { IntelligenceSourceConfig } from '../../schema/intelligenceSource'
 
@@ -8,8 +8,6 @@ type TreasuryPayload = {
   data?: TreasuryRow[]
   meta?: { count?: number }
 }
-
-const ENDPOINT_BY_KEY = new Map(TREASURY_MACRO_ENDPOINTS.map((row) => [row.key, row]))
 
 /**
  * 财政部每日报表里 TGA 的两种行名（实测，2026-12-13）。
@@ -91,7 +89,8 @@ export function parseTreasuryFiscalDataPayload(
     throw new Error('treasury-fiscal-data: no TGA closing balance rows')
   }
 
-  const endpointMeta = metricKey ? ENDPOINT_BY_KEY.get(metricKey) : undefined
+  const endpoints = (config.adapterConfig as { treasuryEndpoints?: readonly MacroTreasuryEndpointDefinition[] }).treasuryEndpoints ?? []
+  const endpointMeta = metricKey ? endpoints.find((row) => row.key === metricKey) : undefined
   const meta =
     endpointMeta ??
     ({

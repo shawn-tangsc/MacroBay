@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import { allSources } from './providerRegistry'
-import { settingsView } from './sourceProjection'
+import { allSources } from '@capabilities/data-sources'
+import { settingsView as settingsViewBase } from '@capabilities/data-sources'
+import { productSourceProjectionInput } from './sourceProjectionInput'
 
 /**
  * 采集**产出**状态在来源投影里的位置（2026-11-21 新闻静默事故）。
@@ -68,3 +69,7 @@ describe('采集产出状态在来源投影里的位置', () => {
     expect(view.staleReasons).toEqual(['normalize-failing'])
   })
 })
+const settingsView = (
+  state: Parameters<typeof settingsViewBase>[0] = {},
+  input: Parameters<typeof settingsViewBase>[1] = productSourceProjectionInput()
+) => settingsViewBase(state, input)

@@ -4,7 +4,8 @@ import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
-import { createDefaultSourceProfile, resolveAndValidateRuntimeConfig } from '../application/sourceRuntimeConfig'
+import { createDefaultSourceProfile as createDefaultSourceProfileBase, resolveAndValidateRuntimeConfig as resolveAndValidateRuntimeConfigBase } from '@capabilities/data-sources'
+import { productSourceItemReader } from '../application/sourceRegistryPorts'
 import { htmlPagePollerAdapter } from '@capabilities/data-sources'
 import {
   buildOkxAnnouncementsQueryUrl,
@@ -180,5 +181,10 @@ function runtimeConfig(sourceId: string): IntelligenceSourceConfig {
 }
 
 function loadFixture(name: string): string {
-  return readFileSync(path.join(__dirname, 'fixtures', name), 'utf8')
+  return readFileSync(path.join(__dirname, '../../../../../capabilities/data-sources/adapters/fixtures', name), 'utf8')
 }
+
+const createDefaultSourceProfile = (definition: Parameters<typeof createDefaultSourceProfileBase>[0]) =>
+  createDefaultSourceProfileBase(definition, productSourceItemReader)
+const resolveAndValidateRuntimeConfig = (input: Parameters<typeof resolveAndValidateRuntimeConfigBase>[0]) =>
+  resolveAndValidateRuntimeConfigBase(input, productSourceItemReader)

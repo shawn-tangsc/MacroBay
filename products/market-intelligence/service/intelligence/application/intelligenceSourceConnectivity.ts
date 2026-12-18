@@ -6,7 +6,7 @@ import {
   parseBinanceArticleListResponse
 } from '@capabilities/data-sources'
 import { intelligenceHttpRequest } from '@capabilities/data-sources'
-import { executeIntelligenceFetchTarget } from '@capabilities/data-sources'
+import { executeIntelligenceFetchTarget } from './sourceServices'
 import { productSourceCatalogReader } from './sourceRegistryPorts'
 import {
   buildOkxAnnouncementsQueryUrl,

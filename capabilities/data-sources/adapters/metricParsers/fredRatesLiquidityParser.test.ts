@@ -3,8 +3,19 @@ import path from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { FRED_MACRO_SERIES } from '../../application/macroSourceCatalogMetadata'
 import { parseFredRatesLiquidityPayload } from './fredRatesLiquidityParser'
+
+const FRED_MACRO_SERIES = [
+  { key: 'US_2Y_YIELD', providerSeriesId: 'DGS2', metricName: 'US 2Y Treasury Yield', metricKind: 'treasury-yield', comparisonBasis: 'period-change', frequency: 'daily', unit: 'percent' },
+  { key: 'US_10Y_YIELD', providerSeriesId: 'DGS10', metricName: 'US 10Y Treasury Yield', metricKind: 'treasury-yield', comparisonBasis: 'period-change', frequency: 'daily', unit: 'percent' },
+  { key: 'US_10Y_BREAKEVEN_INFLATION', providerSeriesId: 'T10YIE', metricName: 'US 10Y Breakeven Inflation', metricKind: 'inflation', comparisonBasis: 'period-change', frequency: 'daily', unit: 'percent' },
+  { key: 'FED_BALANCE_SHEET', providerSeriesId: 'WALCL', metricName: 'Fed Balance Sheet Total Assets', metricKind: 'liquidity', comparisonBasis: 'period-change', frequency: 'weekly', unit: 'millions-usd' },
+  { key: 'HY_CREDIT_SPREAD', providerSeriesId: 'BAMLH0A0HYM2', metricName: 'US High Yield Option-Adjusted Spread', metricKind: 'credit-spread', comparisonBasis: 'period-change', frequency: 'daily', unit: 'percent' },
+  { key: 'IG_CREDIT_SPREAD', providerSeriesId: 'BAMLC0A0CM', metricName: 'US Corporate Investment Grade Option-Adjusted Spread', metricKind: 'credit-spread', comparisonBasis: 'period-change', frequency: 'daily', unit: 'percent' },
+  { key: 'VIX_CLOSE', providerSeriesId: 'VIXCLS', metricName: 'CBOE Volatility Index Close', metricKind: 'volatility', comparisonBasis: 'period-change', frequency: 'daily', unit: 'index' },
+  { key: 'USD_JPY', providerSeriesId: 'DEXJPUS', metricName: 'Japanese Yen to USD Spot Rate', metricKind: 'dollar', comparisonBasis: 'period-change', frequency: 'daily', unit: 'jpy-per-usd' },
+  { key: 'REVERSE_REPO_BALANCE', providerSeriesId: 'RRPONTSYD', metricName: 'Overnight Reverse Repurchase Agreements', metricKind: 'liquidity', comparisonBasis: 'period-change', frequency: 'daily', unit: 'billions-usd' }
+] as const
 
 const config = {
   sourceId: 'fred-rates-liquidity',

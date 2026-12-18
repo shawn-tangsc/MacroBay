@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { evaluateCentralBankRules } from './centralBankImpactRules'
-import { evaluateExchangeAnnouncementRules } from './exchangeAnnouncementImpactRules'
-import { evaluateRegulatorRules } from './regulatorImpactRules'
-import { evaluateStatusIncidentRules } from './statusIncidentImpactRules'
-import { evaluateMarketStructureRules } from './marketStructureImpactRules'
-import { getIntelligenceSourceDefinition } from '../sourceCatalog'
-import type { IntelligenceItem } from '../../schema/intelligenceRecord'
-import type { MetricIntelligenceEvent } from '../../schema/intelligenceMetricEvent'
+import { evaluateCentralBankRules } from '@capabilities/data-sources'
+import { evaluateExchangeAnnouncementRules } from '@capabilities/data-sources'
+import { evaluateRegulatorRules } from '@capabilities/data-sources'
+import { evaluateStatusIncidentRules } from '@capabilities/data-sources'
+import { evaluateMarketStructureRules } from '@capabilities/data-sources'
+import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
+import type { IntelligenceItem } from '@capabilities/data-sources'
+import type { MetricIntelligenceEvent } from '@capabilities/data-sources'
 
 function buildItem(overrides: Partial<IntelligenceItem> = {}): IntelligenceItem {
   return {

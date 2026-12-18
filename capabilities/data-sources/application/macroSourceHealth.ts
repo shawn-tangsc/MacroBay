@@ -1,4 +1,4 @@
-import { isMacroSourceId, macroAdapterConfigForSource } from './macroSourceCatalogMetadata'
+import { isMacroSourceAdapterConfig, macroDefaultFreshnessWindowMs } from '../schema/macroMetricAdapterConfig'
 import type { IntelligenceSourceDefinition } from '../schema/intelligenceSource'
 
 /** 没有按来源配置新鲜度时用的缺省窗口（6 小时）：来源覆盖视图与来源通知共用这一个值。 */
@@ -8,10 +8,10 @@ export function resolveMacroFreshnessWindowMs(
   sourceId: string,
   adapterConfig: Record<string, unknown> = {}
 ): number | undefined {
-  if (!isMacroSourceId(sourceId)) return undefined
+  if (!isMacroSourceAdapterConfig(adapterConfig)) return undefined
   const configured = Number(adapterConfig.freshnessWindowMs)
   if (Number.isFinite(configured) && configured > 0) return configured
-  return macroAdapterConfigForSource(sourceId).freshnessWindowMs
+  return macroDefaultFreshnessWindowMs(adapterConfig)
 }
 
 export function isSourceStaleAsOf(input: {
@@ -29,7 +29,7 @@ export function isSourceStaleAsOf(input: {
 export function readMacroReleaseCadence(
   definition: IntelligenceSourceDefinition
 ): 'daily' | 'weekly' | 'monthly' | 'quarterly' | undefined {
-  if (!isMacroSourceId(definition.sourceId)) return undefined
+  if (!isMacroSourceAdapterConfig(definition.adapterConfig)) return undefined
   const cadence = definition.adapterConfig.releaseCadence
   return typeof cadence === 'string' ? (cadence as 'daily' | 'weekly' | 'monthly' | 'quarterly') : undefined
 }

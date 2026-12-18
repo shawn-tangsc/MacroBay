@@ -3,8 +3,9 @@ import { describe, expect, it } from 'vitest'
 import { buildLayerDesk, buildWorkspaceStatus, resolveFearGreedBucket } from './intelligenceWorkspaceStatus'
 import { createIntelligencePipeline } from './intelligencePipeline'
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
-import { createDefaultSourceProfile } from '@capabilities/data-sources'
-import { createInMemoryProfileStorage, createSourceProfileStore } from '@capabilities/data-sources'
+import { createDefaultSourceProfile } from './sourceServices'
+import { createInMemoryProfileStorage } from '@capabilities/data-sources'
+import { createSourceProfileStore } from './sourceServices'
 import type { IntelligenceSentimentAggregateRow } from './intelligenceWorkspaceQueries'
 
 describe('intelligenceWorkspaceStatus', () => {

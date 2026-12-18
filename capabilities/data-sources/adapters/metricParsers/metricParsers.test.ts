@@ -23,7 +23,15 @@ const config = {
   rawArchiveEnabled: false,
   retentionMode: 'balanced',
   autoReplayAfterParserUpgrade: false,
-  adapterConfig: { symbol: 'ETHUSDT' }
+  adapterConfig: {
+    symbol: 'ETHUSDT',
+    series: [
+      {
+        key: 'US_CPI_HEADLINE_YOY', providerSeriesId: 'CUSR0000SA0', metricName: 'US CPI Headline YoY',
+        metricKind: 'inflation', comparisonBasis: 'actual-vs-previous', frequency: 'monthly', unit: 'percent'
+      }
+    ]
+  }
 } as const
 
 describe('metric parsers', () => {

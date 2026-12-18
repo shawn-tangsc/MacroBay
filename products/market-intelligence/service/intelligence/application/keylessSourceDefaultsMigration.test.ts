@@ -5,13 +5,12 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import type { IntelligenceSourceProfile } from '@capabilities/data-sources'
-import { createSourceProfileStore, createInMemoryProfileStorage } from './sourceProfileStore'
+import { createInMemoryProfileStorage } from '@capabilities/data-sources'
+import { createSourceProfileStore as createSourceProfileStoreBase } from '@capabilities/data-sources'
+import { productSourceCatalogReader, productSourceItemReader } from './sourceRegistryPorts'
 import {
-  KEYLESS_MAINTENANCE_SOURCES_DISABLED_MARKER,
-  KEYLESS_SOURCES_ENABLED_MARKER,
-  disableMaintenanceOnlyKeylessSources,
-  migrateKeylessSourceDefaults
-} from '@capabilities/data-sources'
+  KEYLESS_MAINTENANCE_SOURCES_DISABLED_MARKER, KEYLESS_SOURCES_ENABLED_MARKER } from '@capabilities/data-sources'
+import { disableMaintenanceOnlyKeylessSources as disableMaintenanceOnlyKeylessSourcesBase, migrateKeylessSourceDefaults as migrateKeylessSourceDefaultsBase } from '@capabilities/data-sources'
 
 /**
  * 「免钥匙 + live」的老 profile 改成开，只做一次。
@@ -141,3 +140,10 @@ describe('keyless source defaults migration', () => {
     expect(saves).toEqual([])
   })
 })
+
+const createSourceProfileStore = (storage: Parameters<typeof createSourceProfileStoreBase>[0]) =>
+  createSourceProfileStoreBase(storage, productSourceCatalogReader, productSourceItemReader)
+const migrateKeylessSourceDefaults = (input: Omit<Parameters<typeof migrateKeylessSourceDefaultsBase>[0], 'catalog' | 'sourceItems'>) =>
+  migrateKeylessSourceDefaultsBase({ ...input, catalog: productSourceCatalogReader, sourceItems: productSourceItemReader })
+const disableMaintenanceOnlyKeylessSources = (input: Omit<Parameters<typeof disableMaintenanceOnlyKeylessSourcesBase>[0], 'catalog' | 'sourceItems'>) =>
+  disableMaintenanceOnlyKeylessSourcesBase({ ...input, catalog: productSourceCatalogReader, sourceItems: productSourceItemReader })

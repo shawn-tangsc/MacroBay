@@ -28,6 +28,7 @@ vi.mock('@platform/jobs/transport/httpClient', async () => {
 })
 
 const mockedHttpRequest = vi.mocked(httpRequest)
+const emptyCatalog = { get: () => undefined, list: () => [] }
 
 /** 平台 http 客户端回的是四个字段，缺一个就编译不过——测试照真实签名造。 */
 function response(bodyText: string, status = 200): HttpClientResponse {
@@ -50,6 +51,7 @@ describe('createIntelligenceFetchText', () => {
     mockedHttpRequest.mockResolvedValueOnce(response('<rss></rss>', 200))
 
     const fetchText = createIntelligenceFetchText({
+      catalog: emptyCatalog,
       profileStore: profileStore(({
           profileId: 'profile-1',
           sourceId: 'coindesk-rss',
@@ -79,6 +81,7 @@ describe('createIntelligenceFetchText', () => {
   it('declares a contact in the default user agent', async () => {
     mockedHttpRequest.mockResolvedValueOnce(response('ok', 200))
     const fetchText = createIntelligenceFetchText({
+      catalog: emptyCatalog,
       profileStore: profileStore(({
           profileId: 'profile-1',
           sourceId: 'coindesk-rss',
@@ -101,6 +104,7 @@ describe('createIntelligenceFetchText', () => {
     mockedHttpRequest.mockResolvedValueOnce(response('unavailable', 503))
 
     const fetchText = createIntelligenceFetchText({
+      catalog: emptyCatalog,
       profileStore: profileStore(({
           profileId: 'profile-1',
           sourceId: 'coindesk-rss',
@@ -126,7 +130,8 @@ describe('createIntelligenceFetchText', () => {
       headers: { server: 'cloudflare', 'cf-ray': '8d1f2c-AMS', 'content-type': 'text/html' }
     })
 
-    const fetchText = createIntelligenceFetchText({ profileStore: profileStore(({ profileId: 'p' })) })
+    const fetchText = createIntelligenceFetchText({ catalog: emptyCatalog,
+      profileStore: profileStore(({ profileId: 'p' })) })
 
     const error = await fetchText('https://www.cftc.gov/RSS/RSSGP/rssgp.xml', 'cftc-rss').catch((thrown: unknown) => thrown)
     expect(error).toBeInstanceOf(IntelligenceSourceFetchError)
@@ -199,6 +204,7 @@ describe('executeIntelligenceFetchTarget', () => {
       },
       'bls-economic-series',
       {
+        catalog: emptyCatalog,
         profileStore: profileStore(({
             profileId: 'profile-1',
             sourceId: 'bls-economic-series',

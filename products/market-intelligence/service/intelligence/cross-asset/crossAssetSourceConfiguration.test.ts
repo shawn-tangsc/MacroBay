@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createCrossAssetSourceConfiguration } from './crossAssetSourceConfiguration'
 import { crossAssetPolicy } from './crossAssetPolicy'
 import { getIntelligenceSourceDefinition, listIntelligenceSourceDefinitions } from '@capabilities/data-sources'
-import { createDefaultSourceProfile, resolveRuntimeConfig } from '@capabilities/data-sources'
+import { createDefaultSourceProfile, resolveRuntimeConfig } from '../application/sourceServices'
 
 describe('cross-asset existing Binance source configuration', () => {
   it('uses the single existing source identity without changing funding defaults or presets', () => {

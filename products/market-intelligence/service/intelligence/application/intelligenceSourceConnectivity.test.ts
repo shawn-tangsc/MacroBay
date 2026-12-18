@@ -9,8 +9,9 @@ import type { HttpClientResponse } from '@platform/jobs/transport/httpClient'
 import { macroAdapterConfigForSource } from '@capabilities/data-sources'
 import { probeIntelligenceSourceConnection } from './intelligenceSourceConnectivity'
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
-import { createDefaultSourceProfile, resolveAndValidateRuntimeConfig } from '@capabilities/data-sources'
-import { createInMemoryProfileStorage, createSourceProfileStore } from '@capabilities/data-sources'
+import { createDefaultSourceProfile, resolveAndValidateRuntimeConfig } from './sourceServices'
+import { createInMemoryProfileStorage } from '@capabilities/data-sources'
+import { createSourceProfileStore } from './sourceServices'
 import {
   createInMemoryIntelligenceCredentialStorage,
   createIntelligenceCredentialStore,

@@ -1,13 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
-import {
-  createDefaultSourceProfile,
-  resolveAndValidateRuntimeConfig,
-  resolveMonitoredSymbols,
-  resolveRuntimeConfig,
-  resolveSafeDashboardSourceScheduleRule
-} from './sourceRuntimeConfig'
+import { resolveMonitoredSymbols, resolveSafeDashboardSourceScheduleRule } from '@capabilities/data-sources'
+import { createDefaultSourceProfile as createDefaultSourceProfileBase, resolveAndValidateRuntimeConfig as resolveAndValidateRuntimeConfigBase, resolveRuntimeConfig as resolveRuntimeConfigBase } from '@capabilities/data-sources'
+import { productSourceItemReader } from './sourceRegistryPorts'
 import type { IntelligenceSourceDefinition } from '@capabilities/data-sources'
 
 describe('sourceRuntimeConfig', () => {
@@ -282,3 +278,10 @@ function requireDefinition(sourceId: string) {
   if (!definition) throw new Error(`Missing definition for ${sourceId}`)
   return definition
 }
+
+const createDefaultSourceProfile = (definition: Parameters<typeof createDefaultSourceProfileBase>[0]) =>
+  createDefaultSourceProfileBase(definition, productSourceItemReader)
+const resolveRuntimeConfig = (input: Parameters<typeof resolveRuntimeConfigBase>[0]) =>
+  resolveRuntimeConfigBase(input, productSourceItemReader)
+const resolveAndValidateRuntimeConfig = (input: Parameters<typeof resolveAndValidateRuntimeConfigBase>[0]) =>
+  resolveAndValidateRuntimeConfigBase(input, productSourceItemReader)

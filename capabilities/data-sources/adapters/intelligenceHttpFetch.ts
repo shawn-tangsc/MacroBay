@@ -1,7 +1,7 @@
 import { intelligenceHttpRequest } from './intelligenceHttpClient'
 import type { MetricFetchTarget } from './resolveMacroMetricFetchTargets'
 
-import { sourceCatalogReaderFromRegistries, type SourceCatalogReader } from '../application/sourceRegistryPorts'
+import type { SourceCatalogReader } from '../application/sourceRegistryPorts'
 import { sourceSupportsCredentials } from '../schema/intelligenceSource'
 import type { SourceProfileStore } from '../application/sourceProfileStore'
 import type { IntelligenceCredentialStore } from '../store/intelligenceCredentialStore'
@@ -51,7 +51,7 @@ function describeFailedResponse(input: {
 export function createIntelligenceFetchText(deps: {
   profileStore: SourceProfileStore
   credentialStore?: IntelligenceCredentialStore
-  catalog?: SourceCatalogReader
+  catalog: SourceCatalogReader
 }): (url: string, sourceId: string) => Promise<string> {
   return async (url, sourceId) => {
     return executeIntelligenceFetchTarget(
@@ -68,10 +68,10 @@ export async function executeIntelligenceFetchTarget(
   deps: {
     profileStore: SourceProfileStore
     credentialStore?: IntelligenceCredentialStore
-    catalog?: SourceCatalogReader
+    catalog: SourceCatalogReader
   }
 ): Promise<string> {
-  const definition = (deps.catalog ?? sourceCatalogReaderFromRegistries()).get(sourceId)
+  const definition = deps.catalog.get(sourceId)
   const headers: Record<string, string> = {
     Accept: '*/*',
     'User-Agent': INTELLIGENCE_DEFAULT_USER_AGENT,

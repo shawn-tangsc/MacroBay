@@ -3,6 +3,13 @@
  * Parsers and request builders must consume these definitions — do not duplicate ids elsewhere.
  */
 import { macroRateSeriesRegistry } from '../macro-market/macroMarketSeries'
+import type {
+  MacroComparisonBasis,
+  MacroRequestMode,
+  MacroSeriesDefinition,
+  MacroSourceAdapterConfig,
+  MacroTreasuryEndpointDefinition
+} from '../schema/macroMetricAdapterConfig'
 
 export const MACRO_SOURCE_IDS = [
   'bls-economic-series',
@@ -12,68 +19,6 @@ export const MACRO_SOURCE_IDS = [
 ] as const
 
 export type MacroSourceId = (typeof MACRO_SOURCE_IDS)[number]
-
-export type MacroMetricKind =
-  | 'inflation'
-  | 'employment'
-  | 'growth'
-  | 'liquidity'
-  | 'treasury-yield'
-  | 'dollar'
-  | 'rate'
-  /**
-   * 信用利差与波动率各占一个值（用户 2026-12-12 批的三条领先读数）：
-   * 利差和收益率、美元不是同一种东西（单位、读法、阈值都不同），塞进 `rate` 或 `dollar`
-   * 只会让下游按「利率」解释一个 300bp 的信用利差。
-   */
-  | 'credit-spread'
-  | 'volatility'
-
-export type MacroComparisonBasis =
-  | 'actual-vs-forecast'
-  | 'actual-vs-previous'
-  | 'period-change'
-  | 'level'
-
-export type MacroSeriesDefinition = {
-  key: string
-  metricName: string
-  metricKind: MacroMetricKind
-  comparisonBasis: MacroComparisonBasis
-  frequency: 'daily' | 'weekly' | 'monthly' | 'quarterly'
-  unit?: string
-  providerSeriesId?: string
-  dataset?: string
-  table?: string
-  lineCode?: string
-}
-
-export type MacroTreasuryEndpointDefinition = {
-  key: string
-  metricName: string
-  metricKind: MacroMetricKind
-  comparisonBasis: MacroComparisonBasis
-  frequency: 'daily' | 'weekly' | 'monthly' | 'quarterly'
-  unit?: string
-  path: string
-  fields: string[]
-  filters: string[]
-  sort: string
-  pageSize: number
-  valueField: string
-}
-
-export type MacroRequestMode = 'bls-series' | 'bea-dataset' | 'fred-series' | 'treasury-filtered'
-
-export type MacroSourceAdapterConfig = {
-  endpointUrl: string
-  requestMode: MacroRequestMode
-  freshnessWindowMs: number
-  releaseCadence: 'daily' | 'weekly' | 'monthly' | 'quarterly'
-  series?: MacroSeriesDefinition[]
-  treasuryEndpoints?: MacroTreasuryEndpointDefinition[]
-  requestDefaults?: Record<string, string | number | boolean>
-}
 
 export function isMacroSourceId(sourceId: string): sourceId is MacroSourceId {
   return (MACRO_SOURCE_IDS as readonly string[]).includes(sourceId)

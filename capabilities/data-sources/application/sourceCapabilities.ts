@@ -1,5 +1,4 @@
-import { getProvider } from './providerRegistry'
-import type { SourceDefinition } from './providerRegistryTypes'
+import type { ProviderSiteDefinition, SourceDefinition } from './providerRegistryTypes'
 
 export type SourceCapabilityView = {
   canEnable: boolean
@@ -10,8 +9,10 @@ export type SourceCapabilityView = {
   canEditCredentials: boolean
 }
 
-export function resolveSourceCapabilities(source: SourceDefinition): SourceCapabilityView {
-  const provider = getProvider(source.providerId)
+export function resolveSourceCapabilities(
+  source: SourceDefinition,
+  provider: Pick<ProviderSiteDefinition, 'credential'> | undefined
+): SourceCapabilityView {
   const blocked = source.visibility === 'pending' || source.collection === 'none'
   return {
     canEnable: !blocked,

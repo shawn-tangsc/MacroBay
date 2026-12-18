@@ -1,7 +1,7 @@
 import type { IntelligenceCollectionPreset, IntelligenceRuntimeValidationIssue, IntelligenceSourceAdapterType, IntelligenceSourceConfig, IntelligenceSourceDefinition, IntelligenceSourceProfile } from '../schema/intelligenceSource'
 import { sourceRequiresCredential } from '../schema/intelligenceSource'
-import { sourceItemReaderFromRegistries, type SourceItemReader } from './sourceRegistryPorts'
-import { isMacroSourceId } from './macroSourceCatalogMetadata'
+import type { SourceItemReader } from './sourceRegistryPorts'
+import { isMacroSourceAdapterConfig } from '../schema/macroMetricAdapterConfig'
 import { isDefillamaStablecoinRetiredPath } from './sourceCatalog'
 import { cryptoEtfRefreshSchedulePolicy } from './cryptoEtfRefreshSchedule'
 import { isZeroXRouterSource } from './zeroXRouterSourcePolicy'
@@ -52,7 +52,7 @@ const MACRO_POLLING_INTERVAL_SEC: Record<IntelligenceCollectionPreset, number | 
  */
 export function isDefaultEnabledDefinition(
   definition: IntelligenceSourceDefinition,
-  sourceItems: SourceItemReader = sourceItemReaderFromRegistries()
+  sourceItems: SourceItemReader
 ): boolean {
   /* 显式声明优先：密钥已在库里、数据已回填的源不能因为「需要密钥」就被默认关掉（会突然停采）。 */
   if (definition.defaultEnabled === true) return true
@@ -64,8 +64,8 @@ export function isDefaultEnabledDefinition(
 
 export function createDefaultSourceProfile(
   definition: IntelligenceSourceDefinition,
-  now = new Date().toISOString(),
-  sourceItems: SourceItemReader = sourceItemReaderFromRegistries()
+  sourceItems: SourceItemReader,
+  now = new Date().toISOString()
 ): IntelligenceSourceProfile {
   return {
     profileId: `${definition.sourceId}-profile`,
@@ -116,16 +116,16 @@ export function hasProductOwnedCollection(definition: IntelligenceSourceDefiniti
  */
 export function genericRuntimeCollects(
   definition: IntelligenceSourceDefinition,
-  sourceItems: SourceItemReader = sourceItemReaderFromRegistries()
+  sourceItems: SourceItemReader
 ): boolean {
   return sourceItems.get(definition.sourceId)?.collection !== 'none'
 }
 
 export function resolveRuntimeConfig(
   input: ResolveRuntimeConfigInput,
-  sourceItems: SourceItemReader = sourceItemReaderFromRegistries()
+  sourceItems: SourceItemReader
 ): IntelligenceSourceConfig {
-  const profile = input.profile ?? createDefaultSourceProfile(input.definition, undefined, sourceItems)
+  const profile = input.profile ?? createDefaultSourceProfile(input.definition, sourceItems)
   const hasCredential = input.hasCredential ?? Boolean(profile.credentialRef)
   /* Both ids, while the switch is in flight: the old schedule must not drift to the preset interval
      in the intermediate state. The old branch goes away with its collection flag. */
@@ -143,7 +143,7 @@ export function resolveRuntimeConfig(
 
   const pollingIntervalSec = isStream
     ? undefined
-    : isMacroSourceId(input.definition.sourceId)
+    : isMacroSourceAdapterConfig(input.definition.adapterConfig)
       ? MACRO_POLLING_INTERVAL_SEC[collectionPreset]
       : usesFixedEtfRefreshSchedule
         ? cryptoEtfRefreshSchedulePolicy.intervalSeconds
@@ -257,12 +257,12 @@ export function validateRuntimeConfig(
 
 export function resolveAndValidateRuntimeConfig(
   input: ResolveRuntimeConfigInput,
-  sourceItems: SourceItemReader = sourceItemReaderFromRegistries()
+  sourceItems: SourceItemReader
 ): {
   config: IntelligenceSourceConfig
   issues: IntelligenceRuntimeValidationIssue[]
 } {
-  const profile = input.profile ?? createDefaultSourceProfile(input.definition, undefined, sourceItems)
+  const profile = input.profile ?? createDefaultSourceProfile(input.definition, sourceItems)
   const config = resolveRuntimeConfig(input, sourceItems)
   const issues = validateRuntimeConfig(
     input.definition,

@@ -2,6 +2,25 @@ import { describe, expect, it } from 'vitest'
 
 import { parseBlsEconomicSeriesPayload } from './blsEconomicSeriesParser'
 
+const SERIES = [
+  {
+    key: 'US_CPI_HEADLINE_YOY', providerSeriesId: 'CUSR0000SA0', metricName: 'US CPI Headline YoY',
+    metricKind: 'inflation', comparisonBasis: 'actual-vs-previous', frequency: 'monthly', unit: 'percent'
+  },
+  {
+    key: 'US_CPI_CORE_YOY', providerSeriesId: 'CUSR0000SA0L1E', metricName: 'US CPI Core YoY',
+    metricKind: 'inflation', comparisonBasis: 'actual-vs-previous', frequency: 'monthly', unit: 'percent'
+  },
+  {
+    key: 'US_PAYROLLS_NFP', providerSeriesId: 'CES0000000001', metricName: 'US Nonfarm Payrolls Change',
+    metricKind: 'employment', comparisonBasis: 'period-change', frequency: 'monthly', unit: 'thousands'
+  },
+  {
+    key: 'US_UNEMPLOYMENT_RATE', providerSeriesId: 'LNS14000000', metricName: 'US Unemployment Rate',
+    metricKind: 'employment', comparisonBasis: 'actual-vs-previous', frequency: 'monthly', unit: 'percent'
+  }
+] as const
+
 const config = {
   sourceId: 'bls-economic-series',
   sourceName: 'BLS Economic Series',
@@ -20,7 +39,7 @@ const config = {
   rawArchiveEnabled: true,
   retentionMode: 'balanced',
   autoReplayAfterParserUpgrade: true,
-  adapterConfig: {}
+  adapterConfig: { series: SERIES }
 } as const
 
 describe('parseBlsEconomicSeriesPayload', () => {

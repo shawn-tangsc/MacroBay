@@ -5,7 +5,8 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { createIntelligencePipeline } from '../application/intelligencePipeline'
-import { createInMemoryProfileStorage, createSourceProfileStore } from '@capabilities/data-sources'
+import { createInMemoryProfileStorage } from '@capabilities/data-sources'
+import { createSourceProfileStore } from '../application/sourceServices'
 import {
   createIntelligenceRuntimeStateJsonStorage,
   readIntelligenceRuntimeStateSync

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import { allSources } from './providerRegistry'
-import { settingsView } from './sourceProjection'
+import { allSources } from '@capabilities/data-sources'
+import { settingsView as settingsViewBase } from '@capabilities/data-sources'
+import { productSourceProjectionInput } from './sourceProjectionInput'
 
 /**
  * 标准表**写库失败**在投影里的位置（用户 2026-11-19 定，`f817070` 提供数据）：
@@ -62,3 +63,8 @@ describe('标准表写库失败在来源投影里的位置', () => {
     expect(view.healthState).toBe('off')
   })
 })
+
+const settingsView = (
+  state: Parameters<typeof settingsViewBase>[0] = {},
+  input: Parameters<typeof settingsViewBase>[1] = productSourceProjectionInput()
+) => settingsViewBase(state, input)

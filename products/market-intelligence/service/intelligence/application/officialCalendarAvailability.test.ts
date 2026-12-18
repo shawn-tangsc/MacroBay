@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest'
 
-import { officialCalendarFeedsAvailability, OFFICIAL_CALENDAR_SOURCE_IDS } from './officialCalendarAvailability'
-import { panelView } from './sourceProjection'
+import { allSources, officialCalendarFeedsAvailability, officialCalendarSourceIds } from '@capabilities/data-sources'
+import { panelView as panelViewBase } from '@capabilities/data-sources'
+import { productSourceProjectionInput } from './sourceProjectionInput'
+
+const OFFICIAL_CALENDAR_SOURCE_IDS = officialCalendarSourceIds(allSources())
+
+const panelView = (
+  panelId: Parameters<typeof panelViewBase>[0],
+  state: Parameters<typeof panelViewBase>[1] = {},
+  input: Parameters<typeof panelViewBase>[2] = productSourceProjectionInput()
+) => panelViewBase(panelId, state, input)
 
 const fed = (enabled: boolean) => ({ sourceId: 'macro-calendar-fed', enabled })
 const bea = (enabled: boolean) => ({ sourceId: 'macro-calendar-bea', enabled })
@@ -25,24 +34,24 @@ describe('official calendar feeds availability', () => {
   })
 
   it('reports disabled only when every official leg is switched off', () => {
-    expect(officialCalendarFeedsAvailability([fed(false), bea(false), bls(false)])).toEqual({ state: 'disabled' })
+    expect(officialCalendarFeedsAvailability([fed(false), bea(false), bls(false)], OFFICIAL_CALENDAR_SOURCE_IDS)).toEqual({ state: 'disabled' })
   })
 
   it('reports enabled as soon as one usable official leg is on', () => {
-    expect(officialCalendarFeedsAvailability([fed(true), bea(false), bls(false)])).toEqual({ state: 'enabled' })
+    expect(officialCalendarFeedsAvailability([fed(true), bea(false), bls(false)], OFFICIAL_CALENDAR_SOURCE_IDS)).toEqual({ state: 'enabled' })
   })
 
   it('never treats the stopped BLS leg as a usable one, and never as "disabled by the reader" when it is on', () => {
     // 读者把 BLS 开着，但它是"取不到"：不算可用腿，也不能说成"来源全关"。
-    expect(officialCalendarFeedsAvailability([fed(false), bea(false), bls(true, { reasonCode: 'official-endpoint-returned-403' })]))
+    expect(officialCalendarFeedsAvailability([fed(false), bea(false), bls(true, { reasonCode: 'official-endpoint-returned-403' })], OFFICIAL_CALENDAR_SOURCE_IDS))
       .toEqual({ state: 'unavailable', reasonCode: 'official-endpoint-returned-403' })
     // 三条都关着（含 BLS）：这是"读者关的"，全新安装也落这一档——先给可执行的那句话。
-    expect(officialCalendarFeedsAvailability([fed(false), bea(false), bls(false, { reasonCode: 'official-endpoint-returned-403' })]))
+    expect(officialCalendarFeedsAvailability([fed(false), bea(false), bls(false, { reasonCode: 'official-endpoint-returned-403' })], OFFICIAL_CALENDAR_SOURCE_IDS))
       .toEqual({ state: 'disabled' })
   })
 
   it('still says enabled when a usable leg is on alongside the stopped one', () => {
-    expect(officialCalendarFeedsAvailability([fed(true), bea(false), bls(true, { reasonCode: 'official-endpoint-returned-403' })]))
+    expect(officialCalendarFeedsAvailability([fed(true), bea(false), bls(true, { reasonCode: 'official-endpoint-returned-403' })], OFFICIAL_CALENDAR_SOURCE_IDS))
       .toEqual({ state: 'enabled' })
   })
 })

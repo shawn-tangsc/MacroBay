@@ -10,10 +10,12 @@ import {
   providerRegistry,
   type PanelId
 } from '@capabilities/data-sources'
-import { createDefaultSourceProfile, resolveRuntimeConfig } from './sourceRuntimeConfig'
+import { createDefaultSourceProfile as createDefaultSourceProfileBase, resolveRuntimeConfig as resolveRuntimeConfigBase } from '@capabilities/data-sources'
+import { productSourceItemReader } from './sourceRegistryPorts'
+import { productSourceProjectionInput } from './sourceProjectionInput'
 import { getIntelligenceSourceDefinition } from '@capabilities/data-sources'
-import { resolveSourceCapabilities } from '@capabilities/data-sources'
-import { agentView, countAgentGroups, panelView, settingsView } from '@capabilities/data-sources'
+import { resolveSourceCapabilities as resolveSourceCapabilitiesBase } from '@capabilities/data-sources'
+import { agentView as agentViewBase, countAgentGroups as countAgentGroupsBase, panelView as panelViewBase, settingsView as settingsViewBase } from '@capabilities/data-sources'
 
 const sources = allSources()
 
@@ -307,3 +309,28 @@ describe('source projections', () => {
     expect(row?.panels).toContain('dashboard')
   })
 })
+
+const createDefaultSourceProfile = (definition: Parameters<typeof createDefaultSourceProfileBase>[0]) =>
+  createDefaultSourceProfileBase(definition, productSourceItemReader)
+const resolveRuntimeConfig = (input: Parameters<typeof resolveRuntimeConfigBase>[0]) =>
+  resolveRuntimeConfigBase(input, productSourceItemReader)
+const resolveSourceCapabilities = (source: Parameters<typeof resolveSourceCapabilitiesBase>[0]) =>
+  resolveSourceCapabilitiesBase(source, getProvider(source.providerId))
+const settingsView = (
+  state: Parameters<typeof settingsViewBase>[0] = {},
+  input: Parameters<typeof settingsViewBase>[1] = productSourceProjectionInput()
+) => settingsViewBase(state, input)
+const agentView = (
+  agentId: Parameters<typeof agentViewBase>[0],
+  state: Parameters<typeof agentViewBase>[1] = {},
+  input: Parameters<typeof agentViewBase>[2] = productSourceProjectionInput()
+) => agentViewBase(agentId, state, input)
+const panelView = (
+  panelId: Parameters<typeof panelViewBase>[0],
+  state: Parameters<typeof panelViewBase>[1] = {},
+  input: Parameters<typeof panelViewBase>[2] = productSourceProjectionInput()
+) => panelViewBase(panelId, state, input)
+const countAgentGroups = (
+  agentId: Parameters<typeof countAgentGroupsBase>[0],
+  input: Parameters<typeof countAgentGroupsBase>[1] = productSourceProjectionInput()
+) => countAgentGroupsBase(agentId, input)

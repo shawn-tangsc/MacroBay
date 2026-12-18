@@ -1,4 +1,4 @@
-import { sourceCatalogReaderFromRegistries, type SourceCatalogReader } from './sourceRegistryPorts'
+import type { SourceCatalogReader } from './sourceRegistryPorts'
 
 /**
  * 来源 id → 读者能读的名字（**按语言取**，2026-12-11）。
@@ -13,7 +13,7 @@ import { sourceCatalogReaderFromRegistries, type SourceCatalogReader } from './s
 export function sourceDisplayNameFor(
   sourceId: string | undefined,
   language: 'zh-CN' | 'en-US',
-  catalog: SourceCatalogReader = sourceCatalogReaderFromRegistries()
+  catalog: SourceCatalogReader
 ): string | undefined {
   if (sourceId === undefined) return undefined
   const definition = catalog.get(sourceId)

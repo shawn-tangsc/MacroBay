@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { writeJsonFileAtomically } from '@platform/storage/jsonFileStorage'
 
 import { sourceRequiresCredential } from '../schema/intelligenceSource'
-import { sourceCatalogReaderFromRegistries, sourceItemReaderFromRegistries, type SourceCatalogReader, type SourceItemReader } from './sourceRegistryPorts'
+import type { SourceCatalogReader, SourceItemReader } from './sourceRegistryPorts'
 import type { IntelligenceSourceProfile } from '../schema/intelligenceSource'
 
 /**
@@ -65,12 +65,11 @@ export async function migrateKeylessSourceDefaults(input: Readonly<{
   /** 迁移标记文档：`{ markers: { [KEYLESS_SOURCES_ENABLED_MARKER]: { at } } }`。 */
   markerPath: string
   now?: () => string
-  catalog?: SourceCatalogReader
-  sourceItems?: SourceItemReader
+  catalog: SourceCatalogReader
+  sourceItems: SourceItemReader
 }>): Promise<KeylessDefaultsMigrationResult> {
   if (Object.hasOwn(await readMarkers(input.markerPath), KEYLESS_SOURCES_ENABLED_MARKER)) return { opened: [] }
-  const catalog = input.catalog ?? sourceCatalogReaderFromRegistries()
-  const sourceItems = input.sourceItems ?? sourceItemReaderFromRegistries()
+  const { catalog, sourceItems } = input
 
   const now = (input.now ?? (() => new Date().toISOString()))()
   const opened: string[] = []
@@ -103,12 +102,11 @@ export async function disableMaintenanceOnlyKeylessSources(input: Readonly<{
   store: KeylessDefaultsStore
   markerPath: string
   now?: () => string
-  catalog?: SourceCatalogReader
-  sourceItems?: SourceItemReader
+  catalog: SourceCatalogReader
+  sourceItems: SourceItemReader
 }>): Promise<MaintenanceDefaultsMigrationResult> {
   if (Object.hasOwn(await readMarkers(input.markerPath), KEYLESS_MAINTENANCE_SOURCES_DISABLED_MARKER)) return { closed: [] }
-  const catalog = input.catalog ?? sourceCatalogReaderFromRegistries()
-  const sourceItems = input.sourceItems ?? sourceItemReaderFromRegistries()
+  const { catalog, sourceItems } = input
 
   const now = (input.now ?? (() => new Date().toISOString()))()
   const closed: string[] = []

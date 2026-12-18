@@ -3,10 +3,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import type {
-  NotificationSubmitOutcome,
-  NotificationSubmitRequest
+  NotificationSubmitOutcome, NotificationSubmitRequest
 } from '@platform/notifications/contracts/notificationSubmitContracts'
-import { createInMemoryProfileStorage, createSourceProfileStore } from '@capabilities/data-sources'
+import { createInMemoryProfileStorage } from '@capabilities/data-sources'
+import { createSourceProfileStore } from '../application/sourceServices'
 import { createInMemoryIntelligenceCredentialStorage, createIntelligenceCredentialStore } from '@capabilities/data-sources'
 import { createMacroMarketRuntime, type MacroMarketRuntime } from './macroMarketRuntime'
 import { createMacroMarketSnapshotQuery } from './macroMarketSnapshotQuery'
