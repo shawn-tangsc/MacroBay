@@ -1,4 +1,4 @@
-import { cryptoEtfSourcePolicy } from '@capabilities/funds-ledger'
+import { cryptoEtfSourcePolicy } from '@capabilities/funds-ledger/browser'
 import type {AgentDefinition, PanelDefinition } from '@capabilities/data-sources'
 import { zeroXRouterCalendarSourceIds } from './zeroXRouterProvider'
 
