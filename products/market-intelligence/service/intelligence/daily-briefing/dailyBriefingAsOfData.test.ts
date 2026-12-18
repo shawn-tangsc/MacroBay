@@ -8,6 +8,7 @@ import {
   createInMemoryCapitalConditionsStateStorage
 } from '../capital-conditions/stablecoinCapitalCurrentStateStore'
 import { buildEtfCurrentStateWindow } from '../etf/etfCurrentStateWindow'
+import { marketPulsePolicy } from '../../../contracts/marketPulse'
 import { createMacroHistoryAsOfQuery } from '../public-query/macroHistoryAsOf'
 import { createEtfCurrentStateStore, createInMemoryEtfCurrentStateStorage } from '../store/etfCurrentStateStore'
 import { buildDailyBriefingDocument } from './dailyBriefingDocument'
@@ -92,7 +93,8 @@ async function packetWith(input: Readonly<{
 }>) {
   const capitalQuery = createCapitalConditionsSnapshotQueryService({
     store: input.capital,
-    ...(input.etf ? { etfStore: input.etf } : {})
+    ...(input.etf ? { etfStore: input.etf } : {}),
+    etfStaleAfterMs: marketPulsePolicy.etfStaleAfterMs
   })
   const macroHistory = createMacroHistoryAsOfQuery({ macroMarket: macroStore(input.macroPoints) })
   const deps: DailyBriefingSourceDeps = {

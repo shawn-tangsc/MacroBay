@@ -4,6 +4,7 @@ import type { IntelligenceModule } from '../intelligenceModule'
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 
 import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../../../contracts/intelligencePublicQueryMethods'
+import { marketPulsePolicy } from '../../../contracts/marketPulse'
 import { registerFuturesCrowdingQueryIpc } from './futuresCrowdingQueryIpc'
 import { registerCockpitExtrasQueryIpc, registerCockpitQueryIpc } from './cockpitQueryIpc'
 import { getModulePlatformHooks } from '../intelligenceModuleEnvironment'
@@ -294,11 +295,11 @@ function capitalConditionsResult(value: unknown, input: CapitalConditionsSnapsho
   if (isCapitalResultRecord(value, ['state', 'asOf']) && value.state === 'empty' && value.asOf === input.asOf) return { state: 'empty', asOf: input.asOf }
   if (isCapitalResultRecord(value, ['state', 'failureCode']) && value.state === 'unavailable' && value.failureCode === capitalConditionsSnapshotPolicy.unavailableFailureCode) return capitalConditionsUnavailable()
   if (isCapitalAvailableRecord(value) && value.state === 'available' && value.asOf === input.asOf &&
-    (isExactDataRecord(value.etf, ['state']) && value.etf.state === 'unavailable' || isVisibleEtfPublicSnapshot(value.etf, input.asOf)) &&
+    (isExactDataRecord(value.etf, ['state']) && value.etf.state === 'unavailable' || isVisibleEtfPublicSnapshot(value.etf, input.asOf, marketPulsePolicy.etfStaleAfterMs)) &&
     isStablecoinCoreRecord(value.coreStablecoins, input.asOf) &&
     isCapitalNumberSet(value.coreStablecoins) && value.conclusion === 'partial') {
     const result: CapitalConditionsSnapshotResult = {
-      state: 'available', asOf: input.asOf, etf: isVisibleEtfPublicSnapshot(value.etf, input.asOf) ? toEtfPublicSnapshot(value.etf)! : { state: 'unavailable' },
+      state: 'available', asOf: input.asOf, etf: isVisibleEtfPublicSnapshot(value.etf, input.asOf, marketPulsePolicy.etfStaleAfterMs) ? toEtfPublicSnapshot(value.etf, marketPulsePolicy.etfStaleAfterMs)! : { state: 'unavailable' },
       coreStablecoins: {
         observedAt: value.coreStablecoins.observedAt as string, verifiedAt: value.coreStablecoins.verifiedAt as string,
         currentUsd: value.coreStablecoins.currentUsd as number, change1dUsd: value.coreStablecoins.change1dUsd as number,

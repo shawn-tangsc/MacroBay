@@ -25,6 +25,8 @@ export function createCapitalConditionsSnapshotQueryService(deps: {
   store: CapitalConditionsCurrentStateStore
   etfStore?: EtfCurrentStateStore
   isEnabled?: () => Promise<boolean>
+  /** ETF 行的陈旧窗口；由装配侧传 `marketPulsePolicy.etfStaleAfterMs`，契约里不写默认值。 */
+  etfStaleAfterMs: number
 }) {
   return {
     async query(input: CapitalConditionsSnapshotQueryInput): Promise<CapitalConditionsSnapshotQueryResult> {
@@ -90,18 +92,23 @@ export function createCapitalConditionsSnapshotQueryService(deps: {
 
 /** ETF 投影不许把整次查询带崩：它自己失败就是「ETF 这次没读到」，稳定币那半照旧回答。 */
 async function projectEtfOf(
-  deps: { etfStore?: EtfCurrentStateStore },
+  deps: { etfStore?: EtfCurrentStateStore; etfStaleAfterMs: number },
   input: CapitalConditionsSnapshotQueryInput
 ): Promise<EtfProjection> {
   if (!deps.etfStore) return Object.freeze({ state: 'unavailable' as const })
   try {
-    return await projectEtf(deps.etfStore, input.asOf, input.allowStale === true)
+    return await projectEtf(deps.etfStore, input.asOf, deps.etfStaleAfterMs, input.allowStale === true)
   } catch {
     return Object.freeze({ state: 'unavailable' as const })
   }
 }
 
-async function projectEtf(store: EtfCurrentStateStore, asOf: string, allowStale = false): Promise<EtfPublicSnapshot | { state: 'unavailable' }> {
+async function projectEtf(
+  store: EtfCurrentStateStore,
+  asOf: string,
+  etfStaleAfterMs: number,
+  allowStale = false
+): Promise<EtfPublicSnapshot | { state: 'unavailable' }> {
   const available = await store.readAvailable({ asOf, allowStale })
   if (available.state !== 'available') return Object.freeze({ state: 'unavailable' as const })
   const { window, verifiedAt } = available
@@ -111,7 +118,7 @@ async function projectEtf(store: EtfCurrentStateStore, asOf: string, allowStale 
     btc: Object.freeze({ asset: 'BTC', rows: Object.freeze(window.btc.map(({ tradingDate, netFlowUsd, observedAt }) => Object.freeze({ tradingDate, netFlowUsd, observedAt }))) }),
     eth: Object.freeze({ asset: 'ETH', rows: Object.freeze(window.eth.map(({ tradingDate, netFlowUsd, observedAt }) => Object.freeze({ tradingDate, netFlowUsd, observedAt }))) })
   })
-  return isValidEtfPublicSnapshot(dto) ? dto : Object.freeze({ state: 'unavailable' as const })
+  return isValidEtfPublicSnapshot(dto, etfStaleAfterMs) ? dto : Object.freeze({ state: 'unavailable' as const })
 }
 
 function isExactInput(value: unknown): value is CapitalConditionsSnapshotQueryInput {

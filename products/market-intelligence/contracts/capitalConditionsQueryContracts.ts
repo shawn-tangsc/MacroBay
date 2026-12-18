@@ -6,10 +6,9 @@
  * (`capitalConditionsQueryTypes`).
  */
 
-// The stale window is the renderer's own constant, imported rather than copied: two copies would let
-// the contract call a snapshot valid while the row prints it as stale.
-import { marketPulsePolicy } from './marketPulse'
-import { isWithinUtf8JsonBudget } from './queryDtoBudget'
+// The stale window is passed in by the caller (the repository's own constant lives in `marketPulse`):
+// two copies would let the contract call a snapshot valid while the row prints it as stale.
+import { isWithinUtf8JsonBudget } from '@platform/contracts/queryDtoBudget'
 import type {
   EtfPublicAssetSnapshot,
   EtfPublicSnapshot,
@@ -72,7 +71,7 @@ export function isWithinEtfPublicSnapshotDtoBudget(value: unknown): boolean {
   return isWithinUtf8JsonBudget(value, etfPublicSnapshotPolicy.maximumDtoBytes)
 }
 
-export function isValidEtfPublicSnapshot(value: unknown): value is EtfPublicSnapshot {
+export function isValidEtfPublicSnapshot(value: unknown, etfStaleAfterMs: number): value is EtfPublicSnapshot {
   try {
     if (!isPlainRecord(value) || !hasExactKeys(value, ['state', 'schemaVersion', 'sourceId', 'windowEnd', 'verifiedAt', 'btc', 'eth']) ||
       value.state !== 'available' || value.schemaVersion !== etfPublicSnapshotPolicy.schemaVersion || !(etfPublicSnapshotPolicy.allowedSourceIds as readonly string[]).includes(value.sourceId as string) ||
@@ -103,7 +102,7 @@ export function isValidEtfPublicSnapshot(value: unknown): value is EtfPublicSnap
     if (pastWindow(btc) || pastWindow(eth)) return false
     const tooOld = (asset: EtfPublicAssetSnapshot): boolean => {
       const last = asset.rows.at(-1)?.tradingDate
-      return last === undefined || dayOf(windowEnd) - dayOf(last) > marketPulsePolicy.etfStaleAfterMs
+      return last === undefined || dayOf(windowEnd) - dayOf(last) > etfStaleAfterMs
     }
     if (tooOld(btc) || tooOld(eth)) return false
     const ethDates = new Set(eth.rows.map((row) => row.tradingDate))
@@ -122,8 +121,8 @@ export function isValidEtfPublicSnapshot(value: unknown): value is EtfPublicSnap
   }
 }
 
-export function toEtfPublicSnapshot(value: unknown): EtfPublicSnapshot | undefined {
-  if (!isValidEtfPublicSnapshot(value)) return undefined
+export function toEtfPublicSnapshot(value: unknown, etfStaleAfterMs: number): EtfPublicSnapshot | undefined {
+  if (!isValidEtfPublicSnapshot(value, etfStaleAfterMs)) return undefined
   return Object.freeze({
     state: 'available', schemaVersion: etfPublicSnapshotPolicy.schemaVersion, sourceId: value.sourceId as EtfPublicSourceId,
     windowEnd: value.windowEnd, verifiedAt: value.verifiedAt,
@@ -136,8 +135,8 @@ export function isCanonicalEtfPublicTime(value: unknown): value is string {
   try { return new Date(value).toISOString() === value } catch { return false }
 }
 
-export function isVisibleEtfPublicSnapshot(value: unknown, asOf: unknown): value is EtfPublicSnapshot {
-  if (!isValidEtfPublicSnapshot(value) || !isCanonicalEtfPublicTime(asOf)) return false
+export function isVisibleEtfPublicSnapshot(value: unknown, asOf: unknown, etfStaleAfterMs: number): value is EtfPublicSnapshot {
+  if (!isValidEtfPublicSnapshot(value, etfStaleAfterMs) || !isCanonicalEtfPublicTime(asOf)) return false
   const ageMs = Date.parse(asOf) - Date.parse(value.verifiedAt)
   return Number.isFinite(ageMs) && ageMs >= 0 && ageMs <= etfPublicSnapshotPolicy.maximumAgeMs
 }

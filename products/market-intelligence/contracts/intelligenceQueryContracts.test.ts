@@ -16,6 +16,13 @@ import {
   type MarketIntelligenceQueryResult,
   type SentimentSnapshotData
 } from './intelligenceQueryContracts'
+import { marketPulsePolicy } from './marketPulse'
+
+/** ETF 行的陈旧窗口由调用方注入（契约不留默认值）：用例统一传产品那份常量。 */
+const isValidEtfSnapshot = (value: unknown): boolean =>
+  isValidEtfPublicSnapshot(value, marketPulsePolicy.etfStaleAfterMs)
+const isVisibleEtfSnapshot = (value: unknown, asOf: unknown): boolean =>
+  isVisibleEtfPublicSnapshot(value, asOf, marketPulsePolicy.etfStaleAfterMs)
 
 describe('intelligenceQueryContracts', () => {
   it('exports stable query schema version and query type constants', () => {
@@ -93,16 +100,16 @@ describe('intelligenceQueryContracts', () => {
     expect(etfPublicSnapshotPolicy).toMatchObject({ sourceId: 'cryptoetf-etf-flows', maximumRowsPerAsset: 30, maximumDtoBytes: 12 * 1024 })
     // 过渡期：旧读数仍标 0xrouter，新读数标 cryptoetf-etf-flows；注册表外的 id 一律非法。
     expect(etfPublicSnapshotPolicy.allowedSourceIds).toEqual(['0xrouter', 'cryptoetf-etf-flows'])
-    expect(isValidEtfPublicSnapshot({ ...snapshot, sourceId: 'cryptoetf-etf-flows' })).toBe(true)
-    expect(isValidEtfPublicSnapshot({ ...snapshot, sourceId: 'unregistered-source' })).toBe(false)
-    expect(isValidEtfPublicSnapshot(snapshot)).toBe(true)
-    expect(isValidEtfPublicSnapshot({ ...snapshot, providerMetadata: 'secret' })).toBe(false)
-    expect(isValidEtfPublicSnapshot({ ...snapshot, btc: { ...snapshot.btc, asset: 'ETH' } })).toBe(false)
-    expect(isValidEtfPublicSnapshot({ ...snapshot, btc: { ...snapshot.btc, rows: [...snapshot.btc.rows, snapshot.btc.rows[4]!] } })).toBe(false)
-    expect(isValidEtfPublicSnapshot({ ...snapshot, btc: { ...snapshot.btc, rows: Object.assign([...snapshot.btc.rows], { providerMetadata: 'secret' }) } })).toBe(false)
-    expect(isValidEtfPublicSnapshot({ ...snapshot, btc: { ...snapshot.btc, rows: Array.from({ length: 31 }, (_, index) => ({ tradingDate: `2026-09-${String(index + 1).padStart(2, '0')}`, netFlowUsd: index, observedAt: snapshot.verifiedAt })) } })).toBe(false)
-    expect(isVisibleEtfPublicSnapshot(snapshot, '2026-08-08T10:00:00.000Z')).toBe(true)
-    expect(isVisibleEtfPublicSnapshot(snapshot, '2026-08-08T10:00:00.001Z')).toBe(false)
+    expect(isValidEtfSnapshot({ ...snapshot, sourceId: 'cryptoetf-etf-flows' })).toBe(true)
+    expect(isValidEtfSnapshot({ ...snapshot, sourceId: 'unregistered-source' })).toBe(false)
+    expect(isValidEtfSnapshot(snapshot)).toBe(true)
+    expect(isValidEtfSnapshot({ ...snapshot, providerMetadata: 'secret' })).toBe(false)
+    expect(isValidEtfSnapshot({ ...snapshot, btc: { ...snapshot.btc, asset: 'ETH' } })).toBe(false)
+    expect(isValidEtfSnapshot({ ...snapshot, btc: { ...snapshot.btc, rows: [...snapshot.btc.rows, snapshot.btc.rows[4]!] } })).toBe(false)
+    expect(isValidEtfSnapshot({ ...snapshot, btc: { ...snapshot.btc, rows: Object.assign([...snapshot.btc.rows], { providerMetadata: 'secret' }) } })).toBe(false)
+    expect(isValidEtfSnapshot({ ...snapshot, btc: { ...snapshot.btc, rows: Array.from({ length: 31 }, (_, index) => ({ tradingDate: `2026-09-${String(index + 1).padStart(2, '0')}`, netFlowUsd: index, observedAt: snapshot.verifiedAt })) } })).toBe(false)
+    expect(isVisibleEtfSnapshot(snapshot, '2026-08-08T10:00:00.000Z')).toBe(true)
+    expect(isVisibleEtfSnapshot(snapshot, '2026-08-08T10:00:00.001Z')).toBe(false)
   })
 
   it('lets one ETF report a trading day behind the other, and refuses only misalignment', () => {
@@ -113,16 +120,16 @@ describe('intelligenceQueryContracts', () => {
     // ETH closes its books one session later than BTC. That used to invalidate the whole snapshot, which
     // blanked both cells: one product's schedule erased the other product's number.
     const lagging = { ...snapshot, eth: { asset: 'ETH' as const, rows: rows(['2026-07-31', '2026-08-01', '2026-08-02', '2026-08-03', '2026-08-04'], -1) } }
-    expect(isValidEtfPublicSnapshot(lagging)).toBe(true)
+    expect(isValidEtfSnapshot(lagging)).toBe(true)
     // The series may also be a different length: each asset carries its own rows.
-    expect(isValidEtfPublicSnapshot({ ...snapshot, eth: { asset: 'ETH' as const, rows: rows(['2026-07-30', ...['2026-08-01', '2026-08-02', '2026-08-03', '2026-08-04', '2026-08-05']], -1) } })).toBe(true)
+    expect(isValidEtfSnapshot({ ...snapshot, eth: { asset: 'ETH' as const, rows: rows(['2026-07-30', ...['2026-08-01', '2026-08-02', '2026-08-03', '2026-08-04', '2026-08-05']], -1) } })).toBe(true)
     // A series running past the window end is not a lag but an error.
-    expect(isValidEtfPublicSnapshot({ ...snapshot, eth: { asset: 'ETH' as const, rows: rows(['2026-08-02', '2026-08-03', '2026-08-04', '2026-08-05', '2026-08-06'], -1) } })).toBe(false)
+    expect(isValidEtfSnapshot({ ...snapshot, eth: { asset: 'ETH' as const, rows: rows(['2026-08-02', '2026-08-03', '2026-08-04', '2026-08-05', '2026-08-06'], -1) } })).toBe(false)
     // A lag has a floor: dropping the equal-endpoint rule must not swing from too strict to too loose,
     // or a snapshot from a month ago would pass. The bound is the renderer's own 96h constant.
-    expect(isValidEtfPublicSnapshot({ ...snapshot, eth: { asset: 'ETH' as const, rows: rows(['2026-07-27', '2026-07-28', '2026-07-29', '2026-07-30', '2026-07-31'], -1) } })).toBe(false)
+    expect(isValidEtfSnapshot({ ...snapshot, eth: { asset: 'ETH' as const, rows: rows(['2026-07-27', '2026-07-28', '2026-07-29', '2026-07-30', '2026-07-31'], -1) } })).toBe(false)
     // Two series that never share a trading day were never comparable inside this window.
-    expect(isValidEtfPublicSnapshot({ ...snapshot, eth: { asset: 'ETH' as const, rows: rows(['2026-06-01', '2026-06-02', '2026-06-03', '2026-06-04', '2026-06-05'], -1) } })).toBe(false)
+    expect(isValidEtfSnapshot({ ...snapshot, eth: { asset: 'ETH' as const, rows: rows(['2026-06-01', '2026-06-02', '2026-06-03', '2026-06-04', '2026-06-05'], -1) } })).toBe(false)
   })
 })
 

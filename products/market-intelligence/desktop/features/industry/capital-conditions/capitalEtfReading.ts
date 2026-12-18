@@ -1,5 +1,6 @@
 import { computeEtfCumulativeFlow, etfFlowPolicy } from '../../../../contracts/etfFlows'
 import { isVisibleEtfPublicSnapshot, type EtfPublicAssetSnapshot } from '../../../../contracts/intelligenceQueryContracts'
+import { marketPulsePolicy } from '../../../../contracts/marketPulse'
 import { dashboardCapitalConditionsPresentationPolicy, formatUsd } from './capitalConditionsPresentation'
 import type {
   DashboardEtfComparison,
@@ -20,7 +21,7 @@ import type {
 
 /** 两支都对不上时的原因：读不到 → 缺一支 → 最新交易日不同（落后的一方是 `lagging`）。 */
 export function projectEtf(value: unknown, asOf: string): DashboardEtfReading {
-  if (!isVisibleEtfPublicSnapshot(value, asOf)) {
+  if (!isVisibleEtfPublicSnapshot(value, asOf, marketPulsePolicy.etfStaleAfterMs)) {
     return {
       state: 'unreadable',
       missing: { btc: 'source-unreadable', eth: 'source-unreadable' },

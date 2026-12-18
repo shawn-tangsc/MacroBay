@@ -170,7 +170,7 @@ export {
   isWithinEtfPublicSnapshotDtoBudget,
   toEtfPublicSnapshot
 } from './capitalConditionsQueryContracts'
-export { isWithinUtf8JsonBudget } from './queryDtoBudget'
+export { isWithinUtf8JsonBudget } from '@platform/contracts/queryDtoBudget'
 // 资金费率读口的形状与策略随 derivatives 进了能力包：渲染层从 @capabilities/derivatives/ui 取，
 // 主进程从 @capabilities/derivatives 取；这里只保留类型转发，不再带运行时值（否则渲染层 bundle 会拖进 node:sqlite）。
 export type {

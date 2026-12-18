@@ -9,6 +9,7 @@ import {
   type CapitalConditionsSnapshotResult
 } from '../../../contracts/intelligenceQueryContracts'
 import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../../../contracts/intelligencePublicQueryMethods'
+import { marketPulsePolicy } from '../../../contracts/marketPulse'
 
 const PRODUCT_ID = 'market-intelligence'
 
@@ -49,7 +50,9 @@ function sanitize(value: unknown, input: CapitalConditionsSnapshotQueryInput): C
     (core.todayTotalUsd !== undefined && (!isDisplayCoreNumber(core.todayTotalUsd) || core.todayTotalUsd <= 0)) ||
     (core.dailyFlows !== undefined && !isValidCapitalConditionsDailyFlows(core.dailyFlows, input.asOf))) return unavailable()
   const etf = value.etf
-  const safeEtf = isVisibleEtfPublicSnapshot(etf, input.asOf) ? toEtfPublicSnapshot(etf) : undefined
+  const safeEtf = isVisibleEtfPublicSnapshot(etf, input.asOf, marketPulsePolicy.etfStaleAfterMs)
+    ? toEtfPublicSnapshot(etf, marketPulsePolicy.etfStaleAfterMs)
+    : undefined
   if ((!isExactRecord(etf, ['state']) || etf.state !== 'unavailable') && !safeEtf) return unavailable()
   if (value.conclusion !== 'partial') return unavailable()
   const result = Object.freeze({

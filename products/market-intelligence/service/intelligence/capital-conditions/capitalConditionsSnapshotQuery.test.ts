@@ -2,12 +2,27 @@ import { describe, expect, it, vi } from 'vitest'
 import { performance } from 'node:perf_hooks'
 
 import { createCapitalConditionsCurrentStateStore, createInMemoryCapitalConditionsStateStorage } from './stablecoinCapitalCurrentStateStore'
-import { capitalConditionsSafeQueryPolicy, createCapitalConditionsSnapshotQueryService } from './capitalConditionsSnapshotQuery'
+import {
+  capitalConditionsSafeQueryPolicy,
+  createCapitalConditionsSnapshotQueryService as createCapitalConditionsSnapshotQueryServiceWithDeps
+} from './capitalConditionsSnapshotQuery'
+import { marketPulsePolicy } from '../../../contracts/marketPulse'
 import { buildEtfCurrentStateWindow, type EtfDailyFlow } from '../etf/etfCurrentStateWindow'
 import { createEtfCurrentStateRefreshService } from '../etf/etfCurrentStateRefreshService'
 import { createEtfCurrentStateStore, createInMemoryEtfCurrentStateStorage } from '../store/etfCurrentStateStore'
 
 const verifiedAt = '2026-08-17T00:00:00.000Z'
+
+/**
+ * ETF 行的陈旧窗口由装配侧注入（契约不留默认值）：用例统一传产品那份常量，
+ * 调用点保持原样，少改 22 处。
+ */
+const createCapitalConditionsSnapshotQueryService = (
+  deps: Omit<Parameters<typeof createCapitalConditionsSnapshotQueryServiceWithDeps>[0], 'etfStaleAfterMs'>
+) => createCapitalConditionsSnapshotQueryServiceWithDeps({
+  etfStaleAfterMs: marketPulsePolicy.etfStaleAfterMs,
+  ...deps
+})
 const snapshot = {
   coreCurrentUsd: 310,
   change1dUsd: 10,

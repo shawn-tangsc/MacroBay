@@ -43,6 +43,7 @@ import { createCapitalConditionsSnapshotQueryService } from './capital-condition
 import { createZeroXRouterCalendarEvidenceAdmissionService } from '@capabilities/event-watch'
 import { createMacroCalendarEvidenceStore } from '@capabilities/event-watch'
 import { resolveFactSource, type FactSourceResolution, type MarketFactId } from '../../contracts/factSources'
+import { marketPulsePolicy } from '../../contracts/marketPulse'
 import type { MacroCalendarEvidenceArchive } from '@capabilities/event-watch'
 import type { IntelligencePipeline } from './application/intelligencePipeline'
 import type {RawRecordStore } from '@capabilities/data-sources'
@@ -336,7 +337,8 @@ export function createIntelligenceMarketData(input: {
   const capitalConditionsQuery = createCapitalConditionsSnapshotQueryService({
     store: capitalConditionsStore,
     etfStore: etfCurrentStateStore,
-    isEnabled: async () => (await profileStore.resolveProfile('defillama-stablecoins')).enabled
+    isEnabled: async () => (await profileStore.resolveProfile('defillama-stablecoins')).enabled,
+    etfStaleAfterMs: marketPulsePolicy.etfStaleAfterMs
   })
   return {
     requestGovernanceQueue,
