@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import { narwhalSourceEventIdForIdentity, zeroXRouterIndicatorIdentities } from './marketCalendarMetricIdentity'
 import { backfillStandardRowsFromObservations, readObservationWatermark, reportWriteFailure } from './marketCalendarStandardBackfill'
+import { backfillStandardRowsFromObservationsInBatches } from './marketCalendarStandardBackfillBatches'
 import { dualWriteMeasureRows } from './marketCalendarStandardDualWrite'
 import { ensureCalendarStandardTables, upsertCalendarStandardRow } from './marketCalendarStandardTable'
 
@@ -125,6 +126,48 @@ describe('从观测表回填标准表', () => {
       .get() as { identity_kind: string; series_id: string | null }
     expect(row.identity_kind).toBe('source')
     expect(row.series_id).toBe('9553')
+  })
+
+  /**
+   * **分批回填**（2026-12-18）：整轮一个事务写 1500 行时主线程停 11 秒，所以写要按批、批间让出。
+   * 判据：每批不超过 `rowsPerBatch`、每批之后都让出一次、结果与同步回填逐字一致。
+   */
+  it('分批回填：每批不超过上限、批间让出主循环，结果与同步版一致', async () => {
+    const seed = (database: DatabaseSync): void => {
+      ensureCalendarStandardTables(database)
+      const rows: Array<[string, string, string]> = [
+        ['US.CPI.NSA.YOY', '2026-10', '2026-10-15T12:30:00.000Z'],
+        ['US.CORE_CPI.NSA.YOY', '2026-10', '2026-10-15T12:30:00.000Z'],
+        ['US.PPI.NSA.YOY', '2026-10', '2026-10-16T12:30:00.000Z'],
+        ['US.RETAIL_SALES.SA.MOM', '2026-10', '2026-10-17T12:30:00.000Z'],
+        ['US.INDUSTRIAL_PRODUCTION.SA.MOM', '2026-10', '2026-10-18T12:30:00.000Z']
+      ]
+      for (const [metricKey, periodKey, scheduledAt] of rows) {
+        observe(database, { metricKey, periodKey, displayName: metricKey, scheduledAt })
+      }
+    }
+    const batched = openDatabase()
+    seed(batched)
+    let yields = 0
+    const chunkSizes: number[] = []
+    const report = await backfillStandardRowsFromObservationsInBatches(batched, {
+      rowsPerBatch: 2,
+      yieldToLoop: async () => { yields += 1 },
+      onChunk: (chunk) => { chunkSizes.push(chunk.rows) }
+    })
+    // 5 行、每批 2 行 → 3 批；每批之后让出一次（最后一批也让出，保证定时器能排上）。
+    expect(report.chunks).toBe(3)
+    expect(yields).toBe(3)
+    expect(chunkSizes).toEqual([2, 2, 1])
+    expect(report.written).toBe(5)
+    expect(report.maxChunkMs).toBeGreaterThanOrEqual(0)
+    // 与同步版同一份结果：行与计数一致（分批不许改变写进去的东西）。
+    const sync = openDatabase()
+    seed(sync)
+    const syncReport = backfillStandardRowsFromObservations(sync)
+    expect(report.written).toBe(syncReport.written)
+    expect(report.indicator).toBe(syncReport.indicator)
+    expect(standardRows(batched)).toEqual(standardRows(sync))
   })
 
   it('dry-run 一条都不写（库也可能是只读打开的）', () => {

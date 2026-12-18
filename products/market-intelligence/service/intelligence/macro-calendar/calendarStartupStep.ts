@@ -12,12 +12,21 @@
 export function runCalendarStartupStep<T>(
   label: string,
   step: () => T,
-  report: (message: string) => void
+  report: (message: string) => void,
+  /**
+   * **按步计时**（2026-12-18）：整条链只有一行总时长时，「2.9 秒卡在哪一步」只能靠人肉猜。
+   * 走成功路径就报一次耗时（失败路径由 `report` 说话）；调用方自己决定哪些步值得落日志。
+   */
+  onDone?: (durationMs: number) => void
 ): T | undefined {
+  const startedAt = Date.now()
   try {
-    return step()
+    const result = step()
+    onDone?.(Date.now() - startedAt)
+    return result
   } catch (error) {
     report(`[macro-calendar] ${label}失败（已跳过这一步，后面的步骤照跑）：${(error as Error)?.message ?? 'unknown'}`)
+    onDone?.(Date.now() - startedAt)
     return undefined
   }
 }

@@ -147,7 +147,10 @@ export function syncOfficialStandardRowsAtStartup(input: Readonly<{
    * 而日志只有一句「官方历史回放失败」——既说不清哪一步，也看不出后面没跑。
    */
   const step = <T,>(label: string, run: () => T): T | undefined =>
-    runCalendarStartupStep(label, run, report)
+    runCalendarStartupStep(label, run, report, (durationMs) => {
+      // 超过 100ms 的步才落一行：正常步都在几毫秒，逐条记会把日志淹掉。
+      if (durationMs >= 100) input.log?.('info', 'macro-calendar.startup-step-slow', { label, durationMs })
+    })
   try {
     const database = input.database
     ensureCalendarStandardTables(database)

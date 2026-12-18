@@ -93,6 +93,14 @@ export type StandardBackfillReport = Readonly<{
   numericUnparsed: number
 }>
 
+/** 规划结果：写哪些行 + 这一轮的计数（`written` / `skippedUnchanged` 归写入方填）。 */
+export type StandardBackfillPlan = Readonly<{
+  providerId: StandardBackfillProviderId
+  observedAt: string
+  rows: readonly Record<string, unknown>[]
+  report: Omit<StandardBackfillReport, 'written' | 'skippedUnchanged'>
+}>
+
 // 值编码的解释只有一处（`marketCalendarValueEncoding`）：这里不再各写一份。
 const displayOf = (json: string | null): string | undefined => displayValueFromJson(json)
 
@@ -133,7 +141,12 @@ export { reportWriteFailure }
  * 旧源重放的三条规矩（Chief 2026-11-14）：来源照实写旧源的 provider id（界面显示「未标来源」，
  * 不出现品牌名）、**新源写过的身份不覆盖**、备份后跑两遍必须一致。
  */
-export function backfillStandardRowsFromObservations(database: DatabaseSync, input?: Readonly<{
+/**
+ * **回填的「规划」那一半**（2026-12-18 拆出）：读观测 → 排标准行，**不写标准表**。
+ * 整轮一个事务写 1500 行时主线程停 11 秒（真库副本实测），要按批让出就得先把行算出来，
+ * 交给 `marketCalendarStandardBackfillBatches`；同步回填仍是规划 + 一个事务，语义不变。
+ */
+export function planStandardRowsFromObservations(database: DatabaseSync, input?: Readonly<{
   providerId?: StandardBackfillProviderId
   observedAt?: string
   /** `false` = dry-run：只报数，不写库（也不建表）。 */
@@ -153,17 +166,18 @@ export function backfillStandardRowsFromObservations(database: DatabaseSync, inp
    * 启动首帧被拖到 3.9 分钟）。给了它并且没有新观测时，`written` 就是 0。
    */
   sinceLastSeenAt?: string
-}>): StandardBackfillReport {
+}>): StandardBackfillPlan {
   const providerId = input?.providerId ?? narwhalSourcePolicy.providerId
   const profile = backfillSourceProfiles[providerId]
   const write = input?.write ?? true
+  const observedAt = input?.observedAt ?? new Date().toISOString()
   if (write) ensureCalendarStandardTables(database)
   const exists = database.prepare("select 1 from sqlite_master where type = 'table' and name = 'mi_macro_calendar_market_event_observations'").get()
   if (exists === undefined) {
-    return { observations: 0, releases: 0, indicator: 0, event: 0, source: 0,
+    return { providerId, observedAt, rows: [], report: { observations: 0, releases: 0, indicator: 0, event: 0, source: 0,
       unmapped: { 'bad-identity': 0, 'unknown-measure': 0, 'period-unresolved': 0 }, skipped: 0, skippedExisting: 0,
-      unmappedMissingCountry: 0, supersededSameConcept: 0, written: 0, skippedUnchanged: 0,
-      periodRuleConflicts: 0, periodRuleConflictIdentities: [], numericUnparsed: 0 }
+      unmappedMissingCountry: 0, supersededSameConcept: 0,
+      periodRuleConflicts: 0, periodRuleConflictIdentities: [], numericUnparsed: 0 } }
   }
   // 同一个发布可能有多条观测（每个 measure 一条，按采集批次重复出现）：按**最新一条**取，
   // 再用发布 id 去重——回填只关心「这次发布最后是什么样」。
@@ -181,7 +195,6 @@ export function backfillStandardRowsFromObservations(database: DatabaseSync, inp
   // 发布窗口从该来源的历史发布日现算（不手写）：只旧源那张表有可用的 indicator_id。
   // 窗口按 indicator_id（源自己的稳定 id）现算；没有 indicator_id 的来源拿不到窗口，按声明规则走。
   const publishWindows = derivePublishWindows(database)
-  const observedAt = input?.observedAt ?? new Date().toISOString()
   let indicator = 0
   let event = 0
   let source = 0
@@ -440,21 +453,33 @@ export function backfillStandardRowsFromObservations(database: DatabaseSync, inp
     standardRows.push({ ...shared, metricKey, periodKey: resolvedPeriod })
     indicator += 1
   }
+  return Object.freeze({
+    providerId, observedAt, rows: Object.freeze(standardRows),
+    report: Object.freeze({ observations: rows.length, releases: latest.size, indicator, event, source,
+      unmapped: { 'bad-identity': badIdentity, 'unknown-measure': unmappedNoCurrentKey,
+        'period-unresolved': unmappedMissingPeriod },
+      skipped, skippedExisting, unmappedMissingCountry, supersededSameConcept,
+      periodRuleConflicts, periodRuleConflictIdentities: [...periodRuleConflictIdentities],
+      numericUnparsed })
+  })
+}
+
+/** 同步回填（脚本、一次性迁移、用例）：规划 + 一个事务写完，与拆分前逐字一致。 */
+export function backfillStandardRowsFromObservations(
+  database: DatabaseSync,
+  input?: Parameters<typeof planStandardRowsFromObservations>[1]
+): StandardBackfillReport {
+  const plan = planStandardRowsFromObservations(database, input)
   let written = 0
   let skippedUnchanged = 0
-  if (write && standardRows.length > 0) {
-    const counts = dualWriteMeasureRows(database, { providerId, parserVersion: 'backfill-from-observations-v1',
-      observedAt, rows: standardRows as never })
+  if ((input?.write ?? true) && plan.rows.length > 0) {
+    const counts = dualWriteMeasureRows(database, { providerId: plan.providerId,
+      parserVersion: 'backfill-from-observations-v1', observedAt: plan.observedAt, rows: plan.rows as never })
     written = counts.written
     skippedUnchanged = counts.skippedUnchanged
-    reportWriteFailure(input?.writeLayer, input?.log, providerId, counts, observedAt)
+    reportWriteFailure(input?.writeLayer, input?.log, plan.providerId, counts, plan.observedAt)
   }
-  return { observations: rows.length, releases: latest.size, indicator, event, source,
-    unmapped: { 'bad-identity': badIdentity, 'unknown-measure': unmappedNoCurrentKey,
-      'period-unresolved': unmappedMissingPeriod },
-    skipped, skippedExisting, unmappedMissingCountry, supersededSameConcept, written, skippedUnchanged,
-    periodRuleConflicts, periodRuleConflictIdentities: [...periodRuleConflictIdentities],
-    numericUnparsed }
+  return { ...plan.report, written, skippedUnchanged }
 }
 
 /**

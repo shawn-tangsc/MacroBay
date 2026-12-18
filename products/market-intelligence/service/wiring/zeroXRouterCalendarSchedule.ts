@@ -10,9 +10,11 @@ import {
   type ZeroXRouterCalendarAutomaticRefresh
 } from '../intelligence/macro-calendar/0xrouter-calendar/zeroXRouterCalendarScheduler'
 import {
-  backfillStandardRowsFromObservations, readObservationWatermark,
-  type StandardBackfillProviderId
+  readObservationWatermark, type StandardBackfillProviderId
 } from '../intelligence/macro-calendar/marketCalendarStandardBackfill'
+import {
+  backfillStandardRowsFromObservationsInBatches, standardBackfillBatchPolicy
+} from '../intelligence/macro-calendar/marketCalendarStandardBackfillBatches'
 import { scheduleLandedReleaseAnalysis } from '../intelligence/macro-calendar/marketCalendarReleaseAnalysisScheduling'
 
 /**
@@ -70,6 +72,8 @@ export function wireZeroXRouterCalendarSchedule(input: Readonly<{
 }>): ZeroXRouterCalendarSchedule {
   /** 上一次**成功**转完时观测表的水位线（进程内；重启后的第一次全量跑一次，用来补停机期间的变化）。 */
   let lastBackfillWatermark: string | undefined
+  /** 一轮分批回填还没跑完时，新的采集回调只记一行、不并进来（两轮同时写同一批行没有意义）。 */
+  let backfillRunning = false
   const scheduler = createZeroXRouterCalendarScheduler({
     jobRuntime: input.jobRuntime,
     readReadiness: input.readReadiness,
@@ -77,35 +81,61 @@ export function wireZeroXRouterCalendarSchedule(input: Readonly<{
     refreshAutomatic: (feeds) => input.refreshAutomatic(feeds),
     // 生产默认等渲染层首帧（20 秒上界）：采集不许和首帧抢主线程。用例可注入假的。
     waitForFirstFrame: input.waitForFirstFrame ?? (() => waitForRendererFirstFrame({ timeoutMs: 20_000 })),
-    onRefreshCompleted: (items) => {
+    onRefreshCompleted: async (items) => {
       // 全都不成功就不转：没写进观测表的一批，转了也只会把旧行原样再写一遍。
       if (!items.some((item) => item.state === 'succeeded')) return
-      const providerId = input.observationProviderId ?? '0xrouter'
-      /**
-       * **水位线**（Chief 2026-11-29）：采集每 5 秒回调一次，而回填是从观测表重新规划整表。
-       * 没有这条，每一轮都把近 3900 行原样重写（真库 790 轮 × ≈3890 行，首帧被拖到 3.9 分钟）。
-       *
-       * 判据是这家源在观测表里的 `max(last_seen_at)`：与上次成功转完时相同 → 没有新观测，
-       * 整轮跳过（**不是**「没有数据」，日志里写清是「没有新的」）。第一次（进程内没有水位线）
-       * 照旧全量跑一次；失败不推进水位线，下一轮会重试同一批。
-       */
-      const watermark = readObservationWatermark(input.database, providerId)
-      if (watermark !== undefined && watermark === lastBackfillWatermark) {
-        input.log?.('info', 'macro-calendar.zero-xrouter-standard-rows-skipped',
-          { providerId, watermark, reason: 'no-new-observations' })
-        scheduleReleaseAnalysisDues()
-        return
-      }
-      const report = backfillStandardRowsFromObservations(input.database,
+      // 调度器会 await 这个回调（`onRefreshCompleted` 允许 Promise）：分批回填写完之后这一环才算完，
+      // 失败由 `runStandardBackfill` 自己兜住（采集这一轮已成功，不因回填失败把它判成失败）。
+      await runStandardBackfill()
+    }
+  })
+  /**
+   * **一轮标准行回填**（2026-12-18 改成分批 + 单飞）：原来这里是一整轮同步写完，真库副本实测
+   * 11.3 秒、主循环同长度停顿（界面卡住）。现在写按批让出；水位线判据、失败不推进水位线的语义不变。
+   */
+  async function runStandardBackfill(): Promise<void> {
+    const providerId = input.observationProviderId ?? '0xrouter'
+    if (backfillRunning) {
+      input.log?.('info', 'macro-calendar.zero-xrouter-standard-rows-skipped',
+        { providerId, reason: 'backfill-in-flight' })
+      return
+    }
+    /**
+     * **水位线**（Chief 2026-11-29）：采集每 5 秒回调一次，而回填是从观测表重新规划整表。
+     * 判据是这家源在观测表里的 `max(last_seen_at)`：与上次成功转完时相同 → 没有新观测，
+     * 整轮跳过（**不是**「没有数据」）。第一次（进程内没有水位线）照旧全量跑一次；
+     * 失败不推进水位线，下一轮会重试同一批。
+     */
+    const watermark = readObservationWatermark(input.database, providerId)
+    if (watermark !== undefined && watermark === lastBackfillWatermark) {
+      input.log?.('info', 'macro-calendar.zero-xrouter-standard-rows-skipped',
+        { providerId, watermark, reason: 'no-new-observations' })
+      scheduleReleaseAnalysisDues()
+      return
+    }
+    backfillRunning = true
+    const startedAt = Date.now()
+    try {
+      const report = await backfillStandardRowsFromObservationsInBatches(input.database,
         { providerId,
           ...(lastBackfillWatermark === undefined ? {} : { sinceLastSeenAt: lastBackfillWatermark }),
           ...(input.writeLayer === undefined ? {} : { writeLayer: input.writeLayer }),
+          onChunk: (chunk) => {
+            // 单批过长（阈值 1 秒）记一行 warn：下一轮该把批调小，而不是等下一次卡顿才发现。
+            if (chunk.durationMs > 1_000) {
+              input.log?.('warn', 'macro-calendar.standard-backfill-slow-chunk',
+                { providerId, index: chunk.index, rows: chunk.rows, durationMs: chunk.durationMs })
+            }
+          },
           log: (level, event, fields) => { input.log?.(level, event, fields) } })
       if (watermark !== undefined) lastBackfillWatermark = watermark
       scheduleReleaseAnalysisDues()
       input.log?.('info', 'macro-calendar.zero-xrouter-standard-rows', {
         releases: report.releases, written: report.written,
         skippedExisting: report.skippedExisting, unmappedMissingCountry: report.unmappedMissingCountry,
+        // 主线程判据：整轮耗时与最长一批（分批前这两个数不存在，慢也只能从 lag 里看出来）。
+        durationMs: Date.now() - startedAt, chunks: report.chunks,
+        maxChunkMs: report.maxChunkMs, rowsPerBatch: standardBackfillBatchPolicy.rowsPerBatch,
         // 同一概念只留一个码：未季调那支不再进标准表，停靠到「未入标准表」（计数必须看得见）。
         supersededSameConcept: report.supersededSameConcept,
         // 源自报期次与兜底规则不一致的次数：不丢行，但必须看得见（否则标错的源头没人发现）。
@@ -113,8 +143,17 @@ export function wireZeroXRouterCalendarSchedule(input: Readonly<{
         ...(report.periodRuleConflictIdentities.length === 0 ? {}
           : { periodRuleConflictIdentities: report.periodRuleConflictIdentities })
       })
+    } catch (error) {
+      // 中途失败：已写的批留下（每批独立事务、upsert 幂等），水位线不推进 → 下一轮重跑同一批。
+      input.log?.('warn', 'macro-calendar.zero-xrouter-standard-rows-failed', {
+        providerId, durationMs: Date.now() - startedAt,
+        message: error instanceof Error ? error.message : String(error)
+      })
+    } finally {
+      backfillRunning = false
     }
-  })
+  }
+
   /**
    * 发布落地之后把「这个发布日刚落地的那几场发布」写进待跑表（写入口这一半；扫描在另一线）。
    *

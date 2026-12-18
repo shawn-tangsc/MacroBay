@@ -179,7 +179,6 @@ export function startCalendarStandardRows(input: Readonly<{
         { message: error instanceof Error ? error.message : 'unknown' })
     }
     input.log?.('info', 'macro-calendar.startup-migrations-ran', { durationMs: Date.now() - startedAt })
-    input.reportStartupInventory?.()
     // 启动**不**扫全表回刷（架构师 2026-11-25）；但对「最近一次落地那一族」对齐一次——
     // 上一场发布留下的修订不然要等到下一场（Chief 2026-11-25 批准，边界见那个函数）。
     void scheduleLandedReleaseAlignment({
@@ -201,6 +200,21 @@ export function startCalendarStandardRows(input: Readonly<{
     onError: (error) => {
       input.log?.('warn', 'macro-calendar.startup-migrations-failed', {
         message: error instanceof Error ? error.message : String(error)
+      })
+    }
+  })
+  /**
+   * **盘点单独一拍**（2026-12-18）：整表 `count(*)`（真库 178 万行）与迁移链同拍时，主线程是一次
+   * 长时间块；它只是一句账，不需要紧挨着迁移跑完。拆成自己的 deferral 后，即使它慢，也不放大
+   * 「迁移那一段」的停顿，两段各自有 `durationMs`（盘点那一行由后端自己记）。
+   */
+  deferUntilAfterFirstFrame({
+    waitForFirstFrame: input.waitForFirstFrame
+      ?? (() => waitForRendererFirstFrame({ timeoutMs: calendarStartupFirstFrameTimeoutMs })),
+    task: () => { input.reportStartupInventory?.() },
+    onOutcome: (outcome, waitedMs) => {
+      input.log?.('info', 'macro-calendar.startup-inventory-deferred', {
+        outcome, waitedMs, delayMs: startupDeferralPolicy.delayMs
       })
     }
   })

@@ -83,8 +83,18 @@ UnmappedReasonReport {
   const byName = codesByName()
   const rows = database.prepare(`select rowid, source_key, raw_json, reason from ${unmappedTable}`).all() as
     { rowid: number; source_key: string; raw_json: string; reason: string }[]
-  const eventRow = database.prepare(`select country_code, identity_kind from ${eventsTable}
-    where source_event_id = ? limit 1`)
+  /**
+   * **事件表一次读完建索引**（2026-12-18）：以前每一条未映射行都问一次
+   * `where source_event_id = ?`，而标准表 2.8 万行、这一列**没有索引**——每条都是一次全表扫，
+   * 未映射表上千行时实测 **2.65 秒**，正是启动时那一段 2.9 秒的主线程停顿。现在扫一次建 `Map`，
+   * 单行判定与从前逐字一致（同 id 多行仍取先到的那一条）。
+   */
+  const eventsBySourceId = new Map<string, Readonly<{ country_code: string | null; identity_kind: string }>>()
+  for (const event of database.prepare(`select source_event_id, country_code, identity_kind from ${eventsTable}`)
+    .all() as Array<{ source_event_id: string | null; country_code: string | null; identity_kind: string }>) {
+    if (event.source_event_id === null || eventsBySourceId.has(event.source_event_id)) continue
+    eventsBySourceId.set(event.source_event_id, { country_code: event.country_code, identity_kind: event.identity_kind })
+  }
 
   /**
    * **「已解决」按同一场发布判**（Chief 2026-11-18）：中英两条只有一条能落标准行，按 key 逐条比会
@@ -147,8 +157,8 @@ UnmappedReasonReport {
         return Array.isArray(value) ? value.map((item: unknown) => String(item)) : []
       } catch { return [] }
     })()
-    const event = (eventRow.get(row.source_key) ?? (parts[0] === undefined ? undefined : eventRow.get(parts[0]))) as
-      { country_code: string | null; identity_kind: string } | undefined
+    const event = eventsBySourceId.get(row.source_key)
+      ?? (parts[0] === undefined ? undefined : eventsBySourceId.get(parts[0]))
     const country = event?.country_code ?? null
 
     // 无源内 id 的行（`source_key` 不是数组）不并件：只看自己这条 key 有没有带码行。
