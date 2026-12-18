@@ -6,7 +6,7 @@ import { longShortRatioPolicy, type LongShortRatioResult, type LongShortRatioSer
 import type { FootprintDensityResult } from '../../../contracts/footprintDensity'
 import {
   FUTURES_CROWDING_FACT_METRICS, footprintDistancePercent, type FuturesCrowdingSnapshotData
-} from '../../../contracts/futuresCrowdingFacts'
+} from '@capabilities/derivatives'
 
 import {
   MARKET_ANALYSIS_CONTRACT_POLICY,
@@ -478,4 +478,3 @@ export function dedupeEventLanguages(
   }
   return kept
 }
-

@@ -15,12 +15,14 @@ import { createZeroXRouterEtfFlowHistoryClient } from './application/zeroXRouter
 import {createSourceRequestGovernanceQueue } from '@capabilities/data-sources'
 import { createEtfCurrentStateRefreshService } from './etf/etfCurrentStateRefreshService'
 import { createEtfCurrentStateSqliteStorage, createEtfCurrentStateStore } from './store/etfCurrentStateStore'
-import { createFundingRateHistorySqliteStore } from './store/fundingRateHistoryStore'
-import { createFundingRateHistoryRefreshService } from './funding-rate/fundingRateHistoryRefreshService'
-import { createBinanceFundingRateHistoryClient } from './funding-rate/binanceFundingRateHistoryClient'
-import { createPerpetualPositioningSqliteStore } from './store/perpetualPositioningStore'
-import { createBinanceOpenInterestClient } from './open-interest/binanceOpenInterestClient'
-import { createOpenInterestRefreshService } from './open-interest/openInterestRefreshService'
+import {
+  createBinanceFundingRateHistoryClient,
+  createBinanceOpenInterestClient,
+  createFundingRateHistoryRefreshService,
+  createFundingRateHistorySqliteStore,
+  createOpenInterestRefreshService,
+  createPerpetualPositioningSqliteStore
+} from '@capabilities/derivatives'
 import { createSignalledOpenInterestRefresh } from './signals/openInterestSignalNotifier'
 import { createSignalledFundingSignFlipRefresh } from './signals/fundingSignFlipNotifier'
 import { queryOpenInterestHistoryAsync } from './public-query/openInterestHistoryQuery'

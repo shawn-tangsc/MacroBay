@@ -7,7 +7,7 @@ import {
   type FundingRateHistoryResult
 } from '../../../contracts/intelligenceQueryContracts'
 import { utcDayCloseSeries } from '@platform/time/utcDayCloseSeries'
-import type { FundingRateHistoryStore } from '../store/fundingRateHistoryStore'
+import type { FundingRateHistoryStore } from '@capabilities/derivatives'
 
 /** The exchange settles every eight hours, so a UTC day holds three of them. */
 const settlementsPerUtcDay = 3

@@ -1,7 +1,7 @@
 import type { FootprintDensityResult } from './footprintDensity'
 import type { LiquidationMapReferenceResult } from './liquidationMapReference'
 import type { LongShortRatioResult } from './longShortRatio'
-import type { FuturesCrowdingStore } from '../service/intelligence/store/futuresCrowdingStore'
+import type { FuturesCrowdingStore } from '../store/futuresCrowdingStore'
 
 /**
  * 采集节奏与新新鲜度（2026-12-07 用户：「额度就别浪费」）。

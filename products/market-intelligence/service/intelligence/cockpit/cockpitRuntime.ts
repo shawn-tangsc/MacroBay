@@ -1,9 +1,7 @@
 import { join } from 'node:path'
 
 import type { CockpitStore } from '../store/cockpitStore'
-import type { FundingRateHistoryStore } from '../store/fundingRateHistoryStore'
-import type { FuturesCrowdingStore } from '../store/futuresCrowdingStore'
-import type { PerpetualPositioningStore } from '../store/perpetualPositioningStore'
+import type { FundingRateHistoryStore, FuturesCrowdingStore, PerpetualPositioningStore } from '@capabilities/derivatives'
 import { cockpitStoragePolicy, createCockpitSqliteStore } from '../store/cockpitStore'
 import { createCockpitCollector, type CockpitCollectInput } from './cockpitCollector'
 import { createCockpitRemote, type CockpitRemote, type CockpitRemoteRequest } from './cockpitRemote'

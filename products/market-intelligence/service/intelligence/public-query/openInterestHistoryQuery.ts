@@ -14,7 +14,7 @@ import {
   type OpenInterestWindow
 } from '../../../contracts/openInterestHistory'
 import { detectLiquidationHints, liquidationHintPolicy, type LiquidationHint, type PositioningBar } from '../../../contracts/openInterestPositioning'
-import type { PerpetualPositioningStore, PositioningStoredBar } from '../store/perpetualPositioningStore'
+import type { PerpetualPositioningStore, PositioningStoredBar } from '@capabilities/derivatives'
 
 /** Read from the one bucket source; a second literal here would drift silently. */
 const BUCKET_MS = openInterestBucketPolicy.storageBucketMs

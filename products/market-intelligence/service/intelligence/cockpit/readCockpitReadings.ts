@@ -1,4 +1,4 @@
-import { FUTURES_CROWDING_FRESHNESS_MS } from '../../../contracts/futuresCrowdingReadPath'
+import { FUTURES_CROWDING_FRESHNESS_MS } from '@capabilities/derivatives'
 import { cockpitFailureCodes, cockpitFreshnessMs, completeHourlyBuckets, isSegmentStale, medianPrice, sameBucketRatios, whalePriceMismatch, type SegmentState } from './cockpitReadPort'
 import { sentimentBucket, sentimentFreshnessMs, volatility24hPct, type SentimentReading, type VolatilityReading } from './cockpitDials'
 import { cockpitRiskReading, type CockpitRiskReading } from '../../../contracts/cockpitRisk'

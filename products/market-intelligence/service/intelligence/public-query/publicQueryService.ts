@@ -78,8 +78,7 @@ import type { ModuleSignalProducer } from '../signals/moduleSignalQuery'
 import { createPriceLegReader } from '../divergence/priceLegReading'
 import type { NewsSentimentView } from '../news-sentiment/newsSentimentQuery'
 import type { NewsSentimentQuery } from '../schema/newsSentiment'
-import type { FundingRateHistoryStore } from '../store/fundingRateHistoryStore'
-import type { PerpetualPositioningStore } from '../store/perpetualPositioningStore'
+import type { FundingRateHistoryStore, PerpetualPositioningStore } from '@capabilities/derivatives'
 import { impactMatchesScope, itemMatchesScope, normalizeQueryScope, type ResolvedQueryScope } from './queryScopeResolver'
 import { buildQueryResultHash } from './resultHash'
 import { buildSourceCoverageAsOf, summarizeSourceCoverage } from './sourceCoverageAsOf'
@@ -141,7 +140,7 @@ export type MarketIntelligencePublicQueryService = {
    * **只读库**的合约拥挤度快照（分析侧用）：不现取、不占额度；没过期就返回数据，
    * 过期或空由调用方记 caveat。返回 undefined 表示这台机器没有这条读口。
    */
-  queryFuturesCrowdingSnapshot?: (input: { asOf: string }) => Promise<import('../../../contracts/futuresCrowdingFacts').FuturesCrowdingSnapshotData>
+  queryFuturesCrowdingSnapshot?: (input: { asOf: string }) => Promise<import('@capabilities/derivatives').FuturesCrowdingSnapshotData>
   queryLiquidationMapReference: (input: { asOf: string; asset: 'btc' | 'eth' }) => Promise<LiquidationMapReferenceResult>
   queryFootprintDensity: (input: { asOf: string; asset: 'btc' | 'eth' }) => Promise<FootprintDensityResult>
   queryMarketDivergence: (input: { asOf: string }) => Promise<MarketDivergenceResult>
@@ -274,7 +273,7 @@ export type CreateMarketIntelligencePublicQueryServiceInput = {
    * 合约拥挤度三项的读取器（2026-12-07）：由装配层用 0xRouter 凭据 + 平台 fetch 建好后注入。
    * 缺席（没配 0xRouter）时三个查询各自回 `unavailable`——「读不到」与「确实没有」不合并。
    */
-  futuresCrowdingSnapshot?: (input: { asOf: string }) => Promise<import('../../../contracts/futuresCrowdingFacts').FuturesCrowdingSnapshotData>
+  futuresCrowdingSnapshot?: (input: { asOf: string }) => Promise<import('@capabilities/derivatives').FuturesCrowdingSnapshotData>
   cockpitReadings?: (input: { asOf: string; asset: 'btc' | 'eth' }) => Promise<unknown>
   /** 抽屉三块的数据：全部读库，零网络。 */
   cockpitExtras?: (input: { asOf: string; asset: 'btc' | 'eth' }) => Promise<unknown>

@@ -2,9 +2,7 @@ import { volatilityPolicy } from './cockpitDials'
 import type { CockpitReadDeps } from './readCockpitReadings'
 import { cockpitRemotePolicy, type CockpitRemote } from './cockpitRemote'
 import type { CockpitStore } from '../store/cockpitStore'
-import type { FundingRateHistoryStore } from '../store/fundingRateHistoryStore'
-import type { FuturesCrowdingStore } from '../store/futuresCrowdingStore'
-import type { PerpetualPositioningStore } from '../store/perpetualPositioningStore'
+import type { FundingRateHistoryStore, FuturesCrowdingStore, PerpetualPositioningStore } from '@capabilities/derivatives'
 
 /**
  * 把散在各处的读口拼成驾驶舱那一份 `CockpitReadDeps`（2026-12-08）。

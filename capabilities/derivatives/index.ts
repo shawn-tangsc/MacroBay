@@ -5,3 +5,51 @@
  * G11-4 已搬入持仓/费率源项解析器（`sources/`）。manifest 与 lead agent 后补。
  */
 export { parseBinanceFundingRatePayload } from './sources/binanceFuturesPositioningParser'
+
+/* 合约域契约（纯类型、常量、纯函数）：产品与渲染层都只经这个入口取，不深引包内文件（G3）。
+ * 目前是「搬迁中」的转发：产品 `contracts/<name>.ts` 是转发壳，C8 删旧时删壳。 */
+export * from './contracts/footprintDensity'
+export * from './contracts/longShortRatio'
+export * from './contracts/liquidationMapReference'
+export * from './contracts/cockpitRisk'
+
+/* 合约拥挤度域（多空比 / 足迹 / 清算地图）：采集、读口与存储先随包搬入（G11-4 / W1）。 */
+export * from './futures-crowding/futuresCrowdingRead'
+export * from './futures-crowding/futuresCrowdingCollector'
+export * from './futures-crowding/futuresCrowdingReader'
+export * from './futures-crowding/binanceLongShortRatio'
+export * from './store/futuresCrowdingStore'
+export * from './contracts/futuresCrowdingReadPath'
+export * from './contracts/futuresCrowdingFacts'
+
+/* 永续持仓与资金费率：open-interest / funding-rate 两域的采集、读口、存储与契约（W1）。 */
+export {
+  createBinanceOpenInterestClient,
+  type KlineRow,
+  type OpenInterestBarRow,
+  type OpenInterestClient
+} from './open-interest/binanceOpenInterestClient'
+export {
+  coldStartPages,
+  createOpenInterestRefreshService,
+  isColdStartWithinPageCap,
+  openInterestCollectionPolicy,
+  type OpenInterestRefreshDeps,
+  type OpenInterestRefreshLog
+} from './open-interest/openInterestRefreshService'
+export { createBinanceFundingRateHistoryClient } from './funding-rate/binanceFundingRateHistoryClient'
+export {
+  createFundingRateHistoryRefreshService,
+  fundingRateCollectionWindowPolicy
+} from './funding-rate/fundingRateHistoryRefreshService'
+export * from './store/perpetualPositioningStore'
+export {
+  createFundingRateHistorySqliteStore,
+  fundingRateHistoryStoragePolicy,
+  type FundingRateHistoryAsset,
+  type FundingRateHistoryReadResult,
+  type FundingRateHistoryStore
+} from './store/fundingRateHistoryStore'
+export * from './contracts/openInterestHistory'
+export * from './contracts/openInterestPositioning'
+export * from './contracts/fundingRateHistoryContracts'

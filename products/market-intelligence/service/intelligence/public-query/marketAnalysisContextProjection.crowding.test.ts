@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { AgentFact } from '../../../contracts/marketAnalysisContracts'
-import { FUTURES_CROWDING_FACT_METRICS } from '../../../contracts/futuresCrowdingFacts'
+import { FUTURES_CROWDING_FACT_METRICS } from '@capabilities/derivatives'
 import { MARKET_ANALYSIS_CONTEXT_CAVEATS } from '../../../contracts/marketAnalysisCaveats'
 import { projectFuturesCrowding } from './marketAnalysisContextProjection'
 

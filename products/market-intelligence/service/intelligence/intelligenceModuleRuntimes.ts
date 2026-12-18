@@ -1,9 +1,8 @@
-import { createFuturesCrowdingRead } from './futures-crowding/futuresCrowdingRead'
-import { createFuturesCrowdingCollector } from './futures-crowding/futuresCrowdingCollector'
-import { createFuturesCrowdingReader } from './futures-crowding/futuresCrowdingReader'
-import { createBinanceLongShortRatioRead } from './futures-crowding/binanceLongShortRatio'
-import { FUTURES_CROWDING_FRESHNESS_MS } from '../../contracts/futuresCrowdingReadPath'
-import { createFuturesCrowdingSqliteStore, futuresCrowdingStoragePolicy } from './store/futuresCrowdingStore'
+import {
+  createBinanceLongShortRatioRead, createFuturesCrowdingCollector, createFuturesCrowdingRead,
+  createFuturesCrowdingReader, createFuturesCrowdingSqliteStore, FUTURES_CROWDING_FRESHNESS_MS,
+  futuresCrowdingStoragePolicy
+} from '@capabilities/derivatives'
 import { createCockpitRuntime } from './cockpit/cockpitRuntime'
 import { createCockpitExtrasQuery } from './cockpit/cockpitExtrasRuntime'
 import type { CockpitRemoteRequest } from './cockpit/cockpitRemote'
@@ -54,10 +53,10 @@ import type { IntelligenceCredentialStore } from '@capabilities/data-sources'
 import type { createCapitalConditionsSourceIntegration } from './capital-conditions/capitalConditionsSourceIntegration'
 import type { createCapitalConditionsSnapshotQueryService } from './capital-conditions/capitalConditionsSnapshotQuery'
 import type { createEtfCurrentStateRefreshService } from './etf/etfCurrentStateRefreshService'
-import type { createFundingRateHistoryRefreshService } from './funding-rate/fundingRateHistoryRefreshService'
-import type { createOpenInterestRefreshService } from './open-interest/openInterestRefreshService'
-import type { FundingRateHistoryStore } from './store/fundingRateHistoryStore'
-import type { PerpetualPositioningStore } from './store/perpetualPositioningStore'
+import type {
+  createFundingRateHistoryRefreshService, createOpenInterestRefreshService, FundingRateHistoryStore,
+  PerpetualPositioningStore
+} from '@capabilities/derivatives'
 import type { createSourceRequestGovernanceQueue } from '@capabilities/data-sources'
 import type { ManagedWorkerRuntime } from '@platform/jobs'
 import type { IntelligenceModulePlatformHooks } from './intelligenceModuleContracts'
