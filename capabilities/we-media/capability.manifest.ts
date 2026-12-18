@@ -13,6 +13,8 @@
  * - `texts` 暂不声明：文案过渡期仍留产品 `productText`，由注入的解析器给组件（§11.4.5）。
  */
 
+import { weMediaLeadRole, weMediaRoleRows } from './agents/roles'
+
 export type WeMediaAgentDeclaration = Readonly<{
   id: string
   role: 'lead' | 'deputy'
@@ -49,16 +51,10 @@ export const weMediaCapabilityManifest: WeMediaCapabilityManifest = Object.freez
   version: 1,
   name: Object.freeze({ 'zh-CN': '新闻编辑部', 'en-US': 'Newsroom' }),
   dependsOn: Object.freeze(['intelligence']),
-  /** 巳蛇 + 白鳞 / 青鳞 / 墨鳞 / 金鳞 / 银鳞 / 苍鳞：与产品角色表逐项一致（漂移守卫）。 */
-  agents: Object.freeze([
-    Object.freeze({ id: 'zodiac-snake', role: 'lead' as const }),
-    Object.freeze({ id: 'publish-writer-bailin', role: 'deputy' as const, owner: 'zodiac-snake' }),
-    Object.freeze({ id: 'publish-writer-qinglin', role: 'deputy' as const, owner: 'zodiac-snake' }),
-    Object.freeze({ id: 'publish-writer-molin', role: 'deputy' as const, owner: 'zodiac-snake' }),
-    Object.freeze({ id: 'publish-writer-jinlin', role: 'deputy' as const, owner: 'zodiac-snake' }),
-    Object.freeze({ id: 'publish-writer-yinlin', role: 'deputy' as const, owner: 'zodiac-snake' }),
-    Object.freeze({ id: 'publish-material-canglin', role: 'deputy' as const, owner: 'zodiac-snake' })
-  ]),
+  /** 七条身份行与产品角色表同源：`capability.manifest.ts` 是数据入口，产品从这里取。 */
+  agents: weMediaRoleRows.map((role) => (role.agentId === weMediaLeadRole.agentId
+    ? { id: role.agentId, role: 'lead' as const }
+    : { id: role.agentId, role: 'deputy' as const, owner: weMediaLeadRole.agentId })),
   /** 读者/祖师爷能触到的入口：生成一帖（群任务一轮）。其余导出是包内装配用的内部件。 */
   entrypoints: Object.freeze([
     Object.freeze({ id: 'generate_post', access: 'public' as const })
