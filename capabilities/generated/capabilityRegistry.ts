@@ -241,6 +241,80 @@ export const capabilityRegistry = [
     load: () => import("../intelligence/capability.manifest")
   },
   {
+    id: "retrospect",
+    declaration: {
+      "id": "retrospect",
+      "version": 1,
+      "name": {
+        "zh-CN": "复盘台",
+        "en-US": "Review desk"
+      },
+      "summary": {
+        "zh-CN": "同一场发布的第二次运行：只写跟首份比哪些读数变了、哪些没变，比不了的带理由码；不重写首屏结论。",
+        "en-US": "The second run over the same release: says which readings changed against the first pass and which did not, with a reason code when they cannot be compared; never rewrites the first conclusion."
+      },
+      "dependsOn": [],
+      "agents": [
+        {
+          "id": "zodiac-horse",
+          "role": "lead",
+          "title": {
+            "zh-CN": "午马",
+            "en-US": "Horse"
+          },
+          "roleTitle": {
+            "zh-CN": "复盘台",
+            "en-US": "Review desk"
+          },
+          "color": "brown",
+          "order": 700,
+          "skills": [
+            "daily-review",
+            "plain-speech"
+          ]
+        }
+      ]
+    },
+    load: () => import("../retrospect/capability.manifest")
+  },
+  {
+    id: "trading-desk",
+    declaration: {
+      "id": "trading-desk",
+      "version": 1,
+      "name": {
+        "zh-CN": "交易厅",
+        "en-US": "Trading floor"
+      },
+      "summary": {
+        "zh-CN": "做量化交易策略、回测与 Polymarket 套利：把规则写成可检验的策略、在历史上扣完成本去验、算预测市场的价差；不下单、不承诺收益。",
+        "en-US": "Builds testable trading rules, backtests them net of costs, and prices Polymarket spreads; places no orders and promises no returns."
+      },
+      "dependsOn": [],
+      "agents": [
+        {
+          "id": "zodiac-pig",
+          "role": "lead",
+          "title": {
+            "zh-CN": "亥猪",
+            "en-US": "Pig"
+          },
+          "roleTitle": {
+            "zh-CN": "交易厅",
+            "en-US": "Trading floor"
+          },
+          "color": "magenta",
+          "order": 1200,
+          "skills": [
+            "market-trading",
+            "plain-speech"
+          ]
+        }
+      ]
+    },
+    load: () => import("../trading-desk/capability.manifest")
+  },
+  {
     id: "we-media",
     declaration: {
       "id": "we-media",
@@ -352,4 +426,4 @@ export const capabilityRegistry = [
   }
 ] as const satisfies readonly GeneratedCapabilityEntry[]
 
-export const capabilityIds = ["derivatives","event-watch","funds-ledger","intelligence","we-media"] as const
+export const capabilityIds = ["derivatives","event-watch","funds-ledger","intelligence","retrospect","trading-desk","we-media"] as const
