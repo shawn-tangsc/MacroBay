@@ -3,18 +3,7 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const queryLiquidationMapReference = vi.fn()
-
-vi.mock('../../../shared/ipc/intelligenceFuturesCrowdingClient', () => ({
-  intelligenceFuturesCrowdingClient: {
-    queryLongShortRatio: vi.fn(async () => ({ state: 'empty' })),
-    queryFootprintDensity: vi.fn(async () => ({ state: 'empty' })),
-    queryLiquidationMapReference: (...args: unknown[]) => queryLiquidationMapReference(...args)
-  }
-}))
-
 import { clearFuturesCrowdingReadGate } from '@capabilities/derivatives/ui'
-import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRuntime'
 import { useCockpitCardSources } from '@capabilities/derivatives/ui'
 
 /**
@@ -26,7 +15,10 @@ import { useCockpitCardSources } from '@capabilities/derivatives/ui'
  * - 切资产再读一次（换标的就是换一份数据）。
  *
  * 把 `enabled: true` 改回 `liquidationOn`、或者去掉合并器那一层，这里立刻红。
+ * T2 起 hooks 直接 import 包内客户端，这里改 stub 平台 invoke（产品侧不再有注入口）。
  */
+const queryLiquidationMapReference = vi.fn()
+
 const roots: ReturnType<typeof createRoot>[] = []
 
 beforeEach(() => {
@@ -43,18 +35,28 @@ beforeEach(() => {
     estimated: true,
     levels: [{ price: 45_500, notionalUsd: 8e8 }, { price: 47_900, notionalUsd: 6e8 }]
   }))
+  const invoke = vi.fn(async (_product: string, method: string, payload: unknown) => {
+    const input = payload as { asOf: string; asset: 'btc' | 'eth' }
+    if (method === 'intelligence.queryLongShortRatio' || method === 'intelligence.queryFootprintDensity') {
+      return { state: 'empty', asOf: input.asOf }
+    }
+    if (method === 'intelligence.queryLiquidationMapReference') return queryLiquidationMapReference(input)
+    return { state: 'unavailable', failureCode: 'unexpected' }
+  })
+  ;(window as unknown as { platform: unknown }).platform = { products: { invoke } }
 })
 
 afterEach(async () => {
   for (const root of roots.splice(0)) await act(async () => { root.unmount() })
   document.body.innerHTML = ''
   clearFuturesCrowdingReadGate()
+  Reflect.deleteProperty(window, 'platform')
 })
 
 async function mountSources(): Promise<{ current: () => ReturnType<typeof useCockpitCardSources> | null }> {
   let latest: ReturnType<typeof useCockpitCardSources> | null = null
   function Host(): React.JSX.Element {
-    latest = useCockpitCardSources(derivativesReadRuntime, true)
+    latest = useCockpitCardSources(true)
     return createElement('div')
   }
   const host = document.createElement('div')

@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 
-import type { DerivativesReadRuntime } from '../read/readRuntime'
 import { useDashboardFootprint } from '../read/useDashboardFootprint'
 import { useDashboardLiquidationOverlay } from '../read/useDashboardLiquidationOverlay'
 import { useDashboardRatio } from '../read/useDashboardRatio'
@@ -57,12 +56,12 @@ export type PositioningReadings = Readonly<{
   retryFootprint: () => void
 }>
 
-export function usePositioningReadings(readRuntime: DerivativesReadRuntime, input: PositioningReadingsInput): PositioningReadings {
+export function usePositioningReadings(input: PositioningReadingsInput): PositioningReadings {
   const [ownRatioAsset, setOwnRatioAsset] = useState<FootprintAsset>('btc')
   const ratioAsset = input.ratioAsset ?? ownRatioAsset
   const setRatioAsset = input.onRatioAssetChange ?? setOwnRatioAsset
   // 宿主已经读过就不在自己这边再读一次：同一份数据被两条路径各读一次，额度是共享的。
-  const ownRatio = useDashboardRatio(readRuntime, { enabled: input.ratioState === undefined && input.ratioEnabled === true, asset: ratioAsset })
+  const ownRatio = useDashboardRatio({ enabled: input.ratioState === undefined && input.ratioEnabled === true, asset: ratioAsset })
   const ratio = input.ratioState ?? ownRatio
 
   /**
@@ -109,10 +108,10 @@ export function usePositioningReadings(readRuntime: DerivativesReadRuntime, inpu
     }
   }, [ratioRetryAt, footprintRetryAt])
 
-  const ownFootprint = useDashboardFootprint(readRuntime, {
+  const ownFootprint = useDashboardFootprint({
     enabled: input.footprintState === undefined && input.footprintEnabled === true, asset: footprintAsset
   })
-  const ownLiquidation = useDashboardLiquidationOverlay(readRuntime, {
+  const ownLiquidation = useDashboardLiquidationOverlay({
     enabled: input.liquidationState === undefined && input.footprintEnabled === true && liquidationOn,
     asset: footprintAsset
   })

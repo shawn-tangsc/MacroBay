@@ -11,7 +11,7 @@
   `futuresCrowdingReadPath`、`futuresCrowdingFacts`、`cockpitDialScales`、`sentimentBucketPort`、
   `derivativesIdentity`）、`futures-crowding/`、`open-interest/`、`funding-rate/` 三域本体、
   `store/`（持仓、资金费率、多空比/足迹与驾驶舱的存储）、`cockpit/`（驾驶舱服务侧读数拼装与运行期）、
-  `sources/`（G11-4 持仓/费率解析器与两支 funding fixtures）、`ui/`（驾驶舱纯模型与契约的渲染层入口）、
+  `sources/`（G11-4 持仓/费率解析器与两支 funding fixtures）、`ui/`（驾驶舱组件、读数 hooks 与按需读客户端）、
   `agents/`、`skills/positioning`。
 - **不管**：驾驶舱卡面与抽屉组件、positioning 组件（`desktop/features/industry/cockpit/**`、
   `positioning/**`）与 7 个读数模型仍留产品，等下一批随 C5 卡面搬入；产品页面挂载与看板布局、
@@ -28,7 +28,8 @@
 | `index.ts` | 运行时入口（主进程/服务）：三域、存储、驾驶舱服务侧、契约与 manifest。不许 `.tsx`/CSS/react/antd，不转出 `./ui` |
 | `ui/index.ts`（`@capabilities/derivatives/ui`） | 渲染层入口：驾驶舱纯模型、合约域契约与包内文案（渲染层只走这个入口，不取运行时入口——会拖进 node:sqlite） |
 | `i18n/` | 两语码表（`zh-CN.ts` / `en-US.ts`）与 `useDerivativesText()`；manifest `texts.module` 指向 `./i18n/index.ts`，按码查表保留 |
-| `contracts/` | 合约域契约、形状与跨文件纯数据 |
+| `contracts/` | 合约域契约、形状与跨文件纯数据（含 `publicQueryMethods` 的按需读方法 id） |
+| `ui/read/` | 渲染层读数 hooks 与两个按需读客户端（客户端经平台 `invokeRegisteredMethod` 路由，不写产品 id） |
 | `futures-crowding/`、`open-interest/`、`funding-rate/` | 三域本体：客户端、采集、刷新与读口 |
 | `store/` | 本包自己的表与读口（`perpetualPositioningStore`、`fundingRateHistoryStore`、`futuresCrowdingStore`、`cockpitStore`） |
 | `cockpit/` | 驾驶舱服务侧：读数拼装、远程读与运行期 |
@@ -54,6 +55,7 @@
 | 产品 `contracts/{cockpitDialScale,intelligenceQueryContracts}.ts` 里的 derivatives 转发片段 | 同上；这两只文件还承载情绪档与其它契约 | **C8 删旧**（其余内容归位后） | 指向 `@capabilities/derivatives` / `@capabilities/derivatives/ui` 的转发导出 |
 | `capabilities/data-sources` 的 G11-4 残留 | 已清零（G11-4 已完成） | 已完成 | `parseBinanceFundingRatePayload` / `binanceFuturesPositioningParser` 在 data-sources 0 命中 |
 | `DerivativesUiRuntime.text` 端口 | T1 已拆：组件直接 import 包内 `useDerivativesText()` | 已完成 | `DerivativesUiText` / 产品侧文案解析器装配在包内与 cockpit 装配点 0 命中 |
+| `DerivativesReadRuntime` 读数注入端口 | T2 已拆：hooks 直接 import 包内客户端，产品侧 `derivativesReadRuntime.ts` 已删 | 已完成 | `DerivativesReadRuntime` / `readRuntime` 注入 prop 在包内与产品装配点 0 命中；客户端内 `market-intelligence` 0 命中 |
 
 到期断言由 `expiryRegister.test.ts` 棘轮住：G11-4 残留必须 0 命中；`fearGreedSnapshotPolicy`
 在包内 0 命中；sentiment ↔ derivatives 双向 import 0 命中；产品转发壳仍在且指向包入口；本 README

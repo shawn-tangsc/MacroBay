@@ -8,7 +8,6 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../../shared/i18n/productText'
 import { CockpitDrawerSections, derivativesText } from '@capabilities/derivatives/ui'
 import { cockpitTestUi } from './cockpitTestUi'
-import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRuntime'
 
 /**
  * 抽屉里搬的是**页面那张持仓卡本身**（用户 2026-12-09：「这个卡片一模一样搬」）。
@@ -79,7 +78,6 @@ async function mount(extra: Record<string, unknown> = {}): Promise<HTMLElement> 
   await act(async () => {
     root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
 ui: cockpitTestUi(),
-readRuntime: derivativesReadRuntime,
 asset: 'btc',
 window: '7d',
 onWindowChange: () => undefined,

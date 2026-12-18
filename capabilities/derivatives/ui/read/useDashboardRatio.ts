@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 
-import type { DerivativesReadRuntime } from './readRuntime'
+import { intelligenceFuturesCrowdingClient } from './intelligenceFuturesCrowdingClient'
 
 import { futuresCrowdingReadGate, futuresCrowdingReadKey } from './futuresCrowdingReadGate'
 import type { LongShortRatioResult } from '../../contracts/longShortRatio'
@@ -19,7 +19,7 @@ export type DashboardRatioState =
   | Readonly<{ state: 'empty' }>
   | Readonly<{ state: 'unavailable'; failureCode?: string }>
 
-export function useDashboardRatio(runtime: DerivativesReadRuntime, input: Readonly<{ enabled: boolean; asset: 'btc' | 'eth' }>): Readonly<{
+export function useDashboardRatio(input: Readonly<{ enabled: boolean; asset: 'btc' | 'eth' }>): Readonly<{
   state: DashboardRatioState
   reload: () => void
 }> {
@@ -37,7 +37,7 @@ export function useDashboardRatio(runtime: DerivativesReadRuntime, input: Readon
     // 走合并器：来回切资产不该把 10 次/分的额度打穿（一轮最多 6 次）。
     void futuresCrowdingReadGate.read(
       futuresCrowdingReadKey('ratio', input.asset, asOf),
-      () => runtime.client.queryLongShortRatio({ asOf, asset: input.asset })
+      () => intelligenceFuturesCrowdingClient.queryLongShortRatio({ asOf, asset: input.asset })
     )
       .then((result) => {
         if (cancelled) return
@@ -49,7 +49,7 @@ export function useDashboardRatio(runtime: DerivativesReadRuntime, input: Readon
         if (!cancelled) setState({ state: 'unavailable' })
       })
     return () => { cancelled = true }
-  }, [runtime.client, input.enabled, input.asset, attempt])
+  }, [input.enabled, input.asset, attempt])
 
   const reload = useCallback(() => { setAttempt((value) => value + 1) }, [])
   return { state, reload }

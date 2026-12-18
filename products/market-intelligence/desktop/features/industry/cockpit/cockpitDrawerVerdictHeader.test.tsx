@@ -10,7 +10,6 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import { productText } from '../../../shared/i18n/productText'
 import { cockpitTestUi } from './cockpitTestUi'
-import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRuntime'
 import { derivativesText } from '@capabilities/derivatives/ui'
 
 /**
@@ -65,7 +64,6 @@ async function mount(): Promise<HTMLElement> {
       timeZone: 'UTC',
       children: createElement(CockpitDrawer, {
 ui: cockpitTestUi(),
-readRuntime: derivativesReadRuntime,
 asset: 'btc',
 onAssetChange: () => undefined,
 window: '7d',

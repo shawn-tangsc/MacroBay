@@ -8,13 +8,11 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../../shared/i18n/productText'
 import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
-import { cockpitExtrasUnavailable } from '../../../shared/ipc/intelligenceCockpitExtrasClient'
-import { CockpitDrawer, derivativesText } from '@capabilities/derivatives/ui'
+import { CockpitDrawer, derivativesText, cockpitExtrasUnavailable } from '@capabilities/derivatives/ui'
 import { CockpitDrawerSections, type CockpitDrawerSectionsProps } from '@capabilities/derivatives/ui'
 import type { CockpitExtraProps } from '@capabilities/derivatives/ui'
 import { cockpitCombineTones, cockpitDrawerLight, cockpitDrawerLightText, cockpitDrawerSections, cockpitDrawerTones, cockpitToneOf, cockpitWorstTone } from '@capabilities/derivatives/ui'
 import { cockpitTestUi } from './cockpitTestUi'
-import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRuntime'
 
 /**
  * 抽屉里的状态灯（用户 2026-12-10）：
@@ -90,7 +88,6 @@ async function mountSections(
       timeZone: 'UTC',
       children: createElement(CockpitDrawerSections, {
 ui: cockpitTestUi(),
-readRuntime: derivativesReadRuntime,
 asset: 'btc',
 window: '7d',
 onWindowChange: () => undefined,
@@ -143,7 +140,6 @@ describe('抽屉页头的汇总灯', () => {
         timeZone: 'UTC',
         children: createElement(CockpitDrawer, {
 ui: cockpitTestUi(),
-readRuntime: derivativesReadRuntime,
 asset: 'btc',
 onAssetChange: () => undefined,
 window: '7d',

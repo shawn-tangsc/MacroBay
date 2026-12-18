@@ -13,7 +13,6 @@ import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui
 import { clearFuturesCrowdingReadGate, derivativesText } from '@capabilities/derivatives/ui'
 import { PositioningPanel } from '@capabilities/derivatives/ui'
 import { cockpitTestUi } from '../cockpit/cockpitTestUi'
-import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRuntime'
 
 /**
  * 清算参考层（2026-12-07，用户真机问「清算层怎么没有」）。
@@ -131,7 +130,6 @@ async function render(): Promise<HTMLElement> {
       timeZone: 'UTC',
       children: createElement(PositioningPanel, {
 ui: cockpitTestUi(),
-readRuntime: derivativesReadRuntime,
 funding,
 positioning,
 window: '24h',
@@ -238,7 +236,6 @@ describe('足迹图上的清算参考层', () => {
           timeZone: 'UTC',
           children: createElement(PositioningPanel, {
 ui: cockpitTestUi(),
-readRuntime: derivativesReadRuntime,
 funding,
 positioning,
 window: '24h',
@@ -296,7 +293,6 @@ footprintEnabled: true
         timeZone: 'UTC',
         children: createElement(PositioningPanel, {
 ui: cockpitTestUi(),
-readRuntime: derivativesReadRuntime,
 funding,
 positioning,
 window: '24h',
@@ -322,7 +318,6 @@ footprintEnabled: true
         timeZone: 'UTC',
         children: createElement(PositioningPanel, {
 ui: cockpitTestUi(),
-readRuntime: derivativesReadRuntime,
 funding,
 positioning,
 window: '24h',

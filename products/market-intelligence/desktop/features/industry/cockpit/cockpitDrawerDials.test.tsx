@@ -11,7 +11,6 @@ import type { LiquidationMapReferenceResult } from '@capabilities/derivatives/ui
 import { CockpitDrawerSections, derivativesText } from '@capabilities/derivatives/ui'
 import { cockpitCardInputs, cockpitCardView } from '@capabilities/derivatives/ui'
 import { cockpitTestUi } from './cockpitTestUi'
-import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRuntime'
 
 /**
  * 抽屉第 ① 段：三只表放大（2026-12-09）。
@@ -77,7 +76,6 @@ async function mount(props: Readonly<{
   await act(async () => {
     root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
 ui: cockpitTestUi(),
-readRuntime: derivativesReadRuntime,
 asset: 'btc',
 window: '7d',
 onWindowChange: () => undefined,
@@ -196,7 +194,6 @@ describe('抽屉第 ① 段 · 三只表放大', () => {
     await act(async () => {
       root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
 ui: cockpitTestUi(),
-readRuntime: derivativesReadRuntime,
 asset: 'btc',
 window: '7d',
 onWindowChange: () => undefined,

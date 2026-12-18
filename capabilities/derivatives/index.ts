@@ -58,6 +58,7 @@ export * from './contracts/openInterestPositioning'
 export * from './contracts/fundingRateHistoryContracts'
 export * from './contracts/cockpitDialScales'
 export * from './contracts/sentimentBucketPort'
+export * from './contracts/publicQueryMethods'
 
 /* 合约驾驶舱的服务侧：采集、读数拼装与运行期（W1）。 */
 export {

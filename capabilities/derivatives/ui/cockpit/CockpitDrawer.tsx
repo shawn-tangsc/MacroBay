@@ -12,7 +12,6 @@ import { CockpitDrawerSections, COCKPIT_DRAWER_SECTION_COUNT as DRAWER_SECTION_C
 import { DerivativesUiProvider } from '../runtime'
 import { useDerivativesText } from '../../i18n'
 import type { DashboardPositioningViewState } from '../../model/dashboardOpenInterestModel'
-import type { DerivativesReadRuntime } from '../read/readRuntime'
 import type { DerivativesUiRuntime } from '../runtime'
 import type { DashboardFundingRateHistoryState } from '../../model/dashboardFundingRateHistoryModel'
 import type { OpenInterestWindow } from '../../contracts/openInterestHistory'
@@ -37,7 +36,6 @@ import './cockpitDrawer.css'
  */
 export type CockpitDrawerProps = Readonly<{
   ui: DerivativesUiRuntime
-  readRuntime: DerivativesReadRuntime
   asset: 'btc' | 'eth'
   /** 资产切换与卡面共用同一份状态：抽屉里切，卡面跟着换。 */
   onAssetChange: (asset: 'btc' | 'eth') => void
@@ -83,7 +81,7 @@ export function CockpitDrawer(props: CockpitDrawerProps): React.JSX.Element {
    * 同一小时同资产不会多发请求）。页面「清算层」开关仍是另一份，只管画不画那层带。
    * 2026-12-09 真机：中表在抽屉里一直「未接」，就是这里拿了默认关的那一份。
    */
-  const liquidationRead = useDashboardLiquidationOverlay(props.readRuntime, { enabled: true, asset: props.asset })
+  const liquidationRead = useDashboardLiquidationOverlay({ enabled: true, asset: props.asset })
   // 从卡面「多空比」那行进来时落到那一段（用户 2026-12-09）：只滚到可见，不改顺序、不加导航条。
   useEffect(() => {
     if (props.initialSection === undefined) return
@@ -91,7 +89,7 @@ export function CockpitDrawer(props: CockpitDrawerProps): React.JSX.Element {
     if (target !== null) target.scrollIntoView({ block: 'start' })
   }, [props.initialSection])
   // 第 ⑥–⑧ 段：进抽屉读一次（库读、零网络），切资产再读一次；不轮询、不加定时器。
-  const { extras } = useCockpitExtras(props.readRuntime, { enabled: true, asset: props.asset })
+  const { extras } = useCockpitExtras({ enabled: true, asset: props.asset })
   /**
    * 强平判定那一行（用户 2026-12-10：「单独给他一趴好蠢」，改主意要放页头）：
    * 全页级摘要，放页头第二行 meta 的右端，与「读数 … · N 段」同一行、靠右，
@@ -171,7 +169,7 @@ export function CockpitDrawer(props: CockpitDrawerProps): React.JSX.Element {
       {...(props.returnFocusTo === undefined ? {} : { returnFocusTo: props.returnFocusTo })}
     >
       <div className="mi-cockpit-drawer__body" data-cockpit-drawer-body="1">
-        <CockpitDrawerSections ui={props.ui} readRuntime={props.readRuntime} asset={props.asset} window={props.window}
+        <CockpitDrawerSections ui={props.ui} asset={props.asset} window={props.window}
           onWindowChange={props.onWindowChange}
           {...(props.ratioAsset === undefined ? {} : { ratioAsset: props.ratioAsset })}
           {...(props.onRatioAssetChange === undefined ? {} : { onRatioAssetChange: props.onRatioAssetChange })}

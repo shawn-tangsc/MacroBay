@@ -1,7 +1,10 @@
-import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../../../contracts/intelligencePublicQueryMethods'
-import type {
-  CockpitExtraProps, CockpitExtraState, CockpitLiquidationHeatmap
-} from '@capabilities/derivatives/ui'
+import { invokeRegisteredMethod } from '@platform/desktop/ipc/invokeRegisteredMethod'
+
+import { DERIVATIVES_PUBLIC_QUERY_METHODS } from '../../contracts/publicQueryMethods'
+import {
+  cockpitExtrasUnavailable,
+  type CockpitExtraProps, type CockpitExtraState, type CockpitLiquidationHeatmap
+} from '../cockpit/cockpitExtraData'
 
 /**
  * 抽屉三块（爆仓历史柱 / 实时爆仓列表 / 巨鲸持仓）的渲染层读口（2026-12-09）。
@@ -12,13 +15,7 @@ import type {
  * 数据在库里、零网络：服务侧 `intelligence.queryCockpitExtras({asOf, asset})` 直接读
  * `mi_liquidation_bucket` / `mi_liquidation_order_top` / `mi_whale_position_agg|_top`。
  */
-type Invoke = (product: string, method: string, payload: unknown) => Promise<unknown>
 type Wire = Record<string, unknown>
-
-function invoke(): Invoke | undefined {
-  const platform = (globalThis as { window?: { platform?: { products?: { invoke?: Invoke } } } }).window?.platform
-  return platform?.products?.invoke
-}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -115,25 +112,12 @@ function readHeatmap(raw: unknown): CockpitExtraState<CockpitLiquidationHeatmap>
   }
 }
 
-export const cockpitExtrasUnavailable: CockpitExtraProps = Object.freeze({
-  asOf: '',
-  liquidationBars: { state: 'unavailable' as const, asOf: '', failureCode: 'cockpit-extras-query-unavailable' },
-  liquidationOrders: { state: 'unavailable' as const, asOf: '', failureCode: 'cockpit-extras-query-unavailable' },
-  whale: Object.freeze({
-    scope: 'hyperliquid-only' as const,
-    bands: { state: 'unavailable' as const, asOf: '', failureCode: 'cockpit-extras-query-unavailable' },
-    top: { state: 'unavailable' as const, asOf: '', failureCode: 'cockpit-extras-query-unavailable' }
-  })
-})
-
 export async function queryCockpitExtras(
   input: Readonly<{ asOf: string; asset: 'btc' | 'eth' }>
 ): Promise<CockpitExtraProps> {
   if (!isCanonicalInstant(input.asOf)) return cockpitExtrasUnavailable
   try {
-    const call = invoke()
-    if (call === undefined) return cockpitExtrasUnavailable
-    const raw = await call('market-intelligence', INTELLIGENCE_PUBLIC_QUERY_METHODS.queryCockpitExtras, input)
+    const raw = await invokeRegisteredMethod(DERIVATIVES_PUBLIC_QUERY_METHODS.queryCockpitExtras, input)
     if (!isRecord(raw)) return cockpitExtrasUnavailable
     // `liquidationHeatmap` 是后加的一块（2026-12-09）：可以还没来，来了就必须形状对。
     // 它缺失只让**这一段**写未接，不许把前三块一起拖黑。

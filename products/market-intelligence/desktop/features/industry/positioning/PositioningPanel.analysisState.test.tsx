@@ -14,7 +14,6 @@ import type { SignalAnalysisStateView } from '../../../../service/intelligence/a
 import { toSignalAnalysisBadge } from '../../../../contracts/signalAnalysisBadge'
 import { PositioningPanel, derivativesText } from '@capabilities/derivatives/ui'
 import { cockpitTestUi } from '../cockpit/cockpitTestUi'
-import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRuntime'
 
 /**
  * 「分析到哪一步」那句话说得出、也**上得了屏**。
@@ -56,7 +55,6 @@ async function openDetails(state: DashboardPositioningViewState): Promise<string
         timeZone: 'UTC',
         children: createElement(PositioningPanel, {
 ui: cockpitTestUi(),
-readRuntime: derivativesReadRuntime,
 funding,
 positioning: state,
 window: '7d',

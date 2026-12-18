@@ -28,7 +28,6 @@ import { usePositioningReadings } from './usePositioningReadings'
 import { DerivativesUiProvider } from '../runtime'
 import type { DerivativesUiRuntime } from '../runtime'
 import { useDerivativesText } from '../../i18n'
-import type { DerivativesReadRuntime } from '../read/readRuntime'
 import { positioningCardStatusTone } from './positioningCardStatusTone'
 import { PositioningSignalDialog } from './positioningSignalDialog'
 import { positioningLiquidationNote, positioningLiquidationNoteText } from './positioningLiquidationNote'
@@ -94,8 +93,6 @@ export type PositioningPanelProps = Readonly<{
   }>
   /** 文案解析、星标对、抽屉壳由产品在挂载处注入（见 `DerivativesUiRuntime`）。 */
   ui: DerivativesUiRuntime
-  /** 三项读数的运行时端口（产品注入）。 */
-  readRuntime: DerivativesReadRuntime
 }>
 
 // A strip above the plot belongs to the liquidation marks: a label drawn over the curves hid the
@@ -112,7 +109,7 @@ function chipLabel(text: PositioningPanelText, chip: Extract<DashboardSignalChip
     .replace('{multiple}', chip.volumeMultiple.toFixed(1))
 }
 
-export function PositioningPanel({ funding, positioning, window, onWindowChange, cells, onOpenSources, onReloadFunding, ratioEnabled, footprintEnabled, ratioState, footprintState, liquidationState, ratioAsset, onRatioAssetChange, variant = 'page', ui, readRuntime }: PositioningPanelProps): React.ReactElement {
+export function PositioningPanel({ funding, positioning, window, onWindowChange, cells, onOpenSources, onReloadFunding, ratioEnabled, footprintEnabled, ratioState, footprintState, liquidationState, ratioAsset, onRatioAssetChange, variant = 'page', ui }: PositioningPanelProps): React.ReactElement {
   const { text: copy, resolve: resolveProductKey } = useDerivativesText()
   const text = copy.positioning
   const embedded = variant === 'embedded'
@@ -123,7 +120,7 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
     liquidation, liquidationOn, setLiquidationOn,
     ratioLimited, footprintLimited,
     cooling, ratioRetryAt, footprintRetryAt, retryRatio, retryFootprint
-  } = usePositioningReadings(readRuntime, {
+  } = usePositioningReadings({
     ...(ratioEnabled === undefined ? {} : { ratioEnabled }),
     ...(footprintEnabled === undefined ? {} : { footprintEnabled }),
     ...(ratioState === undefined ? {} : { ratioState }),

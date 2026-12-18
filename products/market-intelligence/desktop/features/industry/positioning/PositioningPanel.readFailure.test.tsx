@@ -13,7 +13,6 @@ import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives
 import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
 import { PositioningPanel, derivativesText } from '@capabilities/derivatives/ui'
 import { cockpitTestUi } from '../cockpit/cockpitTestUi'
-import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRuntime'
 
 /**
  * 「读不到」那一条脚注：一句话 + 平台既有那枚重试。
@@ -43,7 +42,6 @@ function render(state: DashboardPositioningViewState): string {
       timeZone: 'UTC',
       children: createElement(PositioningPanel, {
 ui: cockpitTestUi(),
-readRuntime: derivativesReadRuntime,
 funding,
 positioning: state,
 window: '7d',

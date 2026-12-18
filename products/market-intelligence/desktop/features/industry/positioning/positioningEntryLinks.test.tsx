@@ -16,7 +16,6 @@ import { PositioningPanel } from '@capabilities/derivatives/ui'
 import { formatRate } from '@capabilities/derivatives/ui'
 import { positioningEntryLinks } from '@capabilities/derivatives/ui'
 import { cockpitTestUi } from '../cockpit/cockpitTestUi'
-import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRuntime'
 
 /**
  * 持仓卡四颗外链入口（用户 2026-11-27）：BTC / ETH 各两条——持仓名义额与资金费率。
@@ -54,7 +53,6 @@ const positioning: DashboardPositioningViewState = {
 const render = (props: Partial<Parameters<typeof PositioningPanel>[0]> = {}) =>
   renderToStaticMarkup(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(PositioningPanel, {
 ui: cockpitTestUi(),
-readRuntime: derivativesReadRuntime,
 funding,
 positioning,
 window: '7d',
@@ -171,7 +169,6 @@ describe('持仓卡的四颗外链入口', () => {
     act(() => {
       root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(PositioningPanel, {
 ui: cockpitTestUi(),
-readRuntime: derivativesReadRuntime,
 funding,
 positioning,
 window: '7d',

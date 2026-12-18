@@ -13,7 +13,6 @@ import type { DashboardRatioState } from '@capabilities/derivatives/ui'
 import type { DashboardFootprintState } from '@capabilities/derivatives/ui'
 import type { PositioningCells } from '@capabilities/derivatives/ui'
 import { cockpitTestUi } from '../cockpit/cockpitTestUi'
-import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRuntime'
 
 /**
  * 戌狗·永续持仓与资金费率这张卡的卡头灯（用户 2026-12-09 定，ui-rules §5）。
@@ -107,7 +106,6 @@ async function mount(extra: Readonly<Record<string, unknown>> = {}): Promise<HTM
   await act(async () => {
     root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(PositioningPanel, {
 ui: cockpitTestUi(),
-readRuntime: derivativesReadRuntime,
 funding,
 positioning,
 window: '7d',

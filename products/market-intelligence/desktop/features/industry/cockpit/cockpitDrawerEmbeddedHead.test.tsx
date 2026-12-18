@@ -13,7 +13,6 @@ import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import { CockpitDrawerSections, derivativesText } from '@capabilities/derivatives/ui'
 import { cockpitTestUi } from './cockpitTestUi'
-import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRuntime'
 
 /**
  * 「持仓名义额与资金费率」段的两行标题（用户 2026-12-10：「这两个标题怎么回事儿？去掉下面那个」）。
@@ -61,7 +60,6 @@ async function mount(): Promise<HTMLElement> {
       timeZone: 'UTC',
       children: createElement(CockpitDrawerSections, {
 ui: cockpitTestUi(),
-readRuntime: derivativesReadRuntime,
 asset: 'btc',
 window: '7d',
 onWindowChange: () => undefined,
@@ -110,7 +108,6 @@ describe('「持仓名义额与资金费率」段：只留段头一行标题', (
         timeZone: 'UTC',
         children: createElement(PositioningPanel, {
 ui: cockpitTestUi(),
-readRuntime: derivativesReadRuntime,
 positioning,
 funding,
 window: '7d',

@@ -3,7 +3,6 @@ import { useState } from 'react'
 import { useDashboardFootprint } from '../read/useDashboardFootprint'
 import { useDashboardLiquidationOverlay } from '../read/useDashboardLiquidationOverlay'
 import { useDashboardRatio } from '../read/useDashboardRatio'
-import type { DerivativesReadRuntime } from '../read/readRuntime'
 
 
 /**
@@ -22,7 +21,7 @@ export type CockpitLiquidationSource = ReturnType<typeof useDashboardLiquidation
   setEnabled: (on: boolean) => void
 }>
 
-export function useCockpitCardSources(readRuntime: DerivativesReadRuntime, enabled: boolean): Readonly<{
+export function useCockpitCardSources(enabled: boolean): Readonly<{
   asset: 'btc' | 'eth'
   setAsset: (asset: 'btc' | 'eth') => void
   ratio: ReturnType<typeof useDashboardRatio>
@@ -43,11 +42,11 @@ export function useCockpitCardSources(readRuntime: DerivativesReadRuntime, enabl
   const [asset, setAsset] = useState<'btc' | 'eth'>('btc')
   // 清算层默认关；开关只有这一份，卡面与抽屉共用（两处各存一份就会各说各的）。
   const [liquidationOn, setLiquidationOn] = useState(false)
-  const ratio = useDashboardRatio(readRuntime, { enabled, asset })
-  const footprint = useDashboardFootprint(readRuntime, { enabled, asset })
-  const liquidation = useDashboardLiquidationOverlay(readRuntime, { enabled: liquidationOn, asset })
+  const ratio = useDashboardRatio({ enabled, asset })
+  const footprint = useDashboardFootprint({ enabled, asset })
+  const liquidation = useDashboardLiquidationOverlay({ enabled: liquidationOn, asset })
   // 卡面中表：常开、只读一次；页面开关与它无关。
-  const cardLiquidation = useDashboardLiquidationOverlay(readRuntime, { enabled: true, asset })
+  const cardLiquidation = useDashboardLiquidationOverlay({ enabled: true, asset })
   return {
     asset, setAsset, ratio, footprint, cardLiquidation,
     liquidation: { ...liquidation, enabled: liquidationOn, setEnabled: setLiquidationOn }

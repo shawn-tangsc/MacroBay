@@ -13,7 +13,6 @@ import { productText } from '../../../shared/i18n/productText'
 import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
 import { CockpitDrawerSections, derivativesText } from '@capabilities/derivatives/ui'
 import { cockpitTestUi } from './cockpitTestUi'
-import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRuntime'
 import {
   cockpitDialGeometry, DIAL_HALF_SPAN_DEG, DIAL_HUB_PX, DIAL_HUB_RATIO, DIAL_NEEDLE_PX, DIAL_NEEDLE_RATIO
 } from '@capabilities/derivatives/ui'
@@ -189,7 +188,6 @@ describe('三只表的形状：抽屉 == 常量 == 卡面美术层实测', () =>
     await act(async () => {
       root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
 ui: cockpitTestUi(),
-readRuntime: derivativesReadRuntime,
 asset: 'btc',
 window: '7d',
 onWindowChange: () => undefined,

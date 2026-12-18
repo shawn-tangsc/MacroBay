@@ -18,7 +18,6 @@ import { positioningNoteKeys, resolvePositioningNote } from '@capabilities/deriv
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
 import { cockpitTestUi } from '../cockpit/cockpitTestUi'
-import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRuntime'
 
 const text = derivativesText['zh-CN'].positioning
 const styles = readFileSync(resolve(process.cwd(), 'capabilities/derivatives/ui/positioning/PositioningPanel.css'), 'utf8')
@@ -52,7 +51,6 @@ const availablePositioning = positioning as Extract<DashboardPositioningViewStat
 const render = (props: Partial<Parameters<typeof PositioningPanel>[0]> = {}) =>
   renderToStaticMarkup(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(PositioningPanel, {
 ui: cockpitTestUi(),
-readRuntime: derivativesReadRuntime,
 funding,
 positioning,
 window: '7d',
@@ -112,7 +110,6 @@ async function mountPanel(renderProps: Partial<Parameters<typeof PositioningPane
   await act(async () => {
     root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(PositioningPanel, {
 ui: cockpitTestUi(),
-readRuntime: derivativesReadRuntime,
 funding,
 positioning,
 window: '7d',
@@ -222,7 +219,6 @@ describe('positioning panel', () => {
     const root = createRoot(container)
     act(() => { root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(PositioningPanel, {
 ui: cockpitTestUi(),
-readRuntime: derivativesReadRuntime,
 funding,
 positioning,
 window: '7d',
@@ -511,7 +507,6 @@ describe('hover readout', () => {
     act(() => {
       root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(PositioningPanel, {
 ui: cockpitTestUi(),
-readRuntime: derivativesReadRuntime,
 funding,
 positioning,
 window: '7d',
@@ -558,7 +553,6 @@ describe('combined readout', () => {
     await act(async () => {
       root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(PositioningPanel, {
 ui: cockpitTestUi(),
-readRuntime: derivativesReadRuntime,
 funding,
 positioning,
 window: '7d',

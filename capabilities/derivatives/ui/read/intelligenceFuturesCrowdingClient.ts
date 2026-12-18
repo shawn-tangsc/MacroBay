@@ -1,16 +1,18 @@
-import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../../../contracts/intelligencePublicQueryMethods'
+import { invokeRegisteredMethod } from '@platform/desktop/ipc/invokeRegisteredMethod'
+
+import { DERIVATIVES_PUBLIC_QUERY_METHODS } from '../../contracts/publicQueryMethods'
 import {
   isLongShortRatioPoint,
   longShortRatioPolicy,
   type LongShortRatioResult,
   type LongShortRatioSeriesId
-} from '@capabilities/derivatives/ui'
+} from '../../contracts/longShortRatio'
 import {
   isLiquidationMapLevels,
   liquidationMapReferencePolicy,
   type LiquidationMapReferenceResult
-} from '@capabilities/derivatives/ui'
-import { coversWindow, footprintDensityPolicy, isFootprintBands, type FootprintDensityResult } from '@capabilities/derivatives/ui'
+} from '../../contracts/liquidationMapReference'
+import { coversWindow, footprintDensityPolicy, isFootprintBands, type FootprintDensityResult } from '../../contracts/footprintDensity'
 
 /**
  * 合约拥挤度三项的渲染层读口（2026-12-07）。
@@ -21,15 +23,8 @@ import { coversWindow, footprintDensityPolicy, isFootprintBands, type FootprintD
  */
 export type FuturesCrowdingClientAsset = 'btc' | 'eth'
 
-type Invoke = (product: string, method: string, payload: unknown) => Promise<unknown>
-
 /** `invoke` 回的是一段 JSON；形状校验前先当成未知记录看。 */
 type Wire = Record<string, unknown>
-
-function invoke(): Invoke | undefined {
-  const platform = (globalThis as { window?: { platform?: { products?: { invoke?: Invoke } } } }).window?.platform
-  return platform?.products?.invoke
-}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -67,9 +62,7 @@ export const intelligenceFuturesCrowdingClient = {
   async queryLongShortRatio(input: Readonly<{ asOf: string; asset: FuturesCrowdingClientAsset }>): Promise<LongShortRatioResult> {
     if (!isCanonicalInstant(input.asOf)) return ratioUnavailable
     try {
-      const call = invoke()
-      if (call === undefined) return ratioUnavailable
-      const raw = await call('market-intelligence', INTELLIGENCE_PUBLIC_QUERY_METHODS.queryLongShortRatio, input)
+      const raw = await invokeRegisteredMethod(DERIVATIVES_PUBLIC_QUERY_METHODS.queryLongShortRatio, input)
       if (!isRecord(raw)) return ratioUnavailable
       const value: Wire = raw
       if (isExact(value, ['state', 'asOf']) && value.state === 'empty' && value.asOf === input.asOf) {
@@ -107,9 +100,7 @@ export const intelligenceFuturesCrowdingClient = {
   async queryLiquidationMapReference(input: Readonly<{ asOf: string; asset: FuturesCrowdingClientAsset }>): Promise<LiquidationMapReferenceResult> {
     if (!isCanonicalInstant(input.asOf)) return mapUnavailable
     try {
-      const call = invoke()
-      if (call === undefined) return mapUnavailable
-      const raw = await call('market-intelligence', INTELLIGENCE_PUBLIC_QUERY_METHODS.queryLiquidationMapReference, input)
+      const raw = await invokeRegisteredMethod(DERIVATIVES_PUBLIC_QUERY_METHODS.queryLiquidationMapReference, input)
       if (!isRecord(raw)) return mapUnavailable
       const value: Wire = raw
       if (isExact(value, ['state', 'asOf']) && value.state === 'empty' && value.asOf === input.asOf) {
@@ -147,9 +138,7 @@ export const intelligenceFuturesCrowdingClient = {
   async queryFootprintDensity(input: Readonly<{ asOf: string; asset: FuturesCrowdingClientAsset }>): Promise<FootprintDensityResult> {
     if (!isCanonicalInstant(input.asOf)) return footprintUnavailable
     try {
-      const call = invoke()
-      if (call === undefined) return footprintUnavailable
-      const raw = await call('market-intelligence', INTELLIGENCE_PUBLIC_QUERY_METHODS.queryFootprintDensity, input)
+      const raw = await invokeRegisteredMethod(DERIVATIVES_PUBLIC_QUERY_METHODS.queryFootprintDensity, input)
       if (!isRecord(raw)) return footprintUnavailable
       const value: Wire = raw
       if (isExact(value, ['state', 'asOf']) && value.state === 'empty' && value.asOf === input.asOf) {

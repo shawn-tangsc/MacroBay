@@ -25,7 +25,6 @@ import { CapitalConditionsCardHost } from '../../features/industry/capital-condi
 import type { IntelligenceCapitalConditionsClient } from '../../shared/ipc/intelligenceCapitalConditionsClient'
 import '../../shared/styles/sourceAvailability.css'
 import { useProductTextKey } from '../../shared/i18n/productTextKey'
-import { derivativesReadRuntime } from '../../shared/ipc/derivativesReadRuntime'
 import { useCockpitUiRuntime } from '../../features/industry/cockpit/cockpitUiRuntime'
 import type { IntelligenceMacroSeriesReadingsClient } from '../../shared/ipc/intelligenceMacroSeriesReadingsClient'
 
@@ -235,7 +234,7 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
       })
     : undefined
   /* 多空比 / 足迹 / 清算层：宿主读一次，面板与（下一步的）卡面、抽屉共用同一份结果。 */
-  const cockpitSources = useCockpitCardSources(derivativesReadRuntime, readsReady && positioningFigureRowVisible(decide('positioning', '多空比')))
+  const cockpitSources = useCockpitCardSources(readsReady && positioningFigureRowVisible(decide('positioning', '多空比')))
   /* 驾驶舱现价：与子鼠卡**同一份**行情（同一个 hook、同一个字段 `quotes[asset].price`）。
      清算快照的 `lastPrice` 最多差 5 小时，只够算档位，不再当现价显示（用户 2026-12-09）。 */
   const cockpitQuote = useCockpitQuote({
@@ -475,7 +474,7 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
               阈值只在 `dashboardPositioningPresentationPolicy` 里存在一次，行与卡不可能各判一套。 */}
       </div>
       {cockpitDrawerOpen ? (
-        <CockpitDrawer ui={useCockpitUiRuntime()} readRuntime={derivativesReadRuntime} asset={cockpitAsset}
+        <CockpitDrawer ui={useCockpitUiRuntime()} asset={cockpitAsset}
           /* 抽屉里切资产与卡面同一条路：只改页面状态会让清算档位留在上一个资产——2026-12-10 真机
              「现价 1,520 + 上方 +2746.05%」就是 ETH 行情配了 BTC 的清算档位。 */
           onAssetChange={(next) => { setCockpitAsset(next); cockpitSources.setAsset(next) }} positioning={positioningState}

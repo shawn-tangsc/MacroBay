@@ -15,7 +15,6 @@ import { IconButton } from '@platform/ui/components/icon-button'
 import { CardStatusLight, type CardStatusLightTone } from '@platform/ui/components/card-status-light'
 import { Popover } from '@platform/ui/components/popover'
 
-import type { DerivativesReadRuntime } from '../read/readRuntime'
 import type { DerivativesUiRuntime } from '../runtime'
 
 import { PositioningPanel } from '../positioning/PositioningPanel'
@@ -50,7 +49,6 @@ import type { useDashboardLiquidationOverlay } from '../read/useDashboardLiquida
  */
 export type CockpitDrawerSectionsProps = Readonly<{
   ui: DerivativesUiRuntime
-  readRuntime: DerivativesReadRuntime
   asset: 'btc' | 'eth'
   window: OpenInterestWindow
   onWindowChange: (window: OpenInterestWindow) => void
@@ -252,7 +250,7 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
           * + 观测时间）：段头已有一行标题、读时刻页头已有，两行标题说的是同一件事。
           */}
         {props.positioning !== undefined && props.funding !== undefined
-          ? <PositioningPanel variant="embedded" ui={props.ui} readRuntime={props.readRuntime} onOpenSources={props.ui.openSourcesSettings}
+          ? <PositioningPanel variant="embedded" ui={props.ui} onOpenSources={props.ui.openSourcesSettings}
               positioning={props.positioning}
               funding={props.funding}
               window={props.window}

@@ -1,7 +1,6 @@
 // @vitest-environment happy-dom
 import { act, createElement, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRuntime'
 import { describe, expect, it } from 'vitest'
 
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
@@ -41,7 +40,6 @@ entryRef: entry
     open
       ? createElement(CockpitDrawer, {
 ui: cockpitTestUi(),
-readRuntime: derivativesReadRuntime,
 asset,
 onAssetChange: setAsset,
 window: '7d',
@@ -76,7 +74,6 @@ describe('抽屉页头（两行，2026-12-09）', () => {
     await act(async () => {
       root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawer, {
 ui: cockpitTestUi(),
-readRuntime: derivativesReadRuntime,
 asset: 'btc',
 onAssetChange: () => undefined,
 window: '7d',
@@ -120,7 +117,6 @@ describe('同一事实全页只出现一次（去重）', () => {
     await act(async () => {
       root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawer, {
 ui: cockpitTestUi(),
-readRuntime: derivativesReadRuntime,
 asset: 'btc',
 onAssetChange: () => undefined,
 window: '7d',
@@ -154,7 +150,6 @@ describe('并排的两组段（2026-12-09 用户要求）', () => {
     await act(async () => {
       root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
 ui: cockpitTestUi(),
-readRuntime: derivativesReadRuntime,
 asset: 'btc',
 window: '7d',
 onWindowChange: () => undefined
@@ -186,7 +181,6 @@ describe('顶部横幅（2026-12-09）', () => {
     await act(async () => {
       root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
 ui: cockpitTestUi(),
-readRuntime: derivativesReadRuntime,
 asset: 'btc',
 window: '7d',
 onWindowChange: () => undefined
@@ -203,7 +197,6 @@ onWindowChange: () => undefined
     await act(async () => {
       root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
 ui: cockpitTestUi(),
-readRuntime: derivativesReadRuntime,
 asset: 'btc',
 window: '7d',
 onWindowChange: () => undefined,
@@ -224,7 +217,6 @@ positioning: { state: 'unavailable', cause: 'query-failed', onReload: () => unde
     await act(async () => {
       root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
 ui: cockpitTestUi(),
-readRuntime: derivativesReadRuntime,
 asset: 'eth',
 window: '7d',
 onWindowChange: () => undefined,
@@ -261,7 +253,6 @@ describe('内容区：没有可聚焦容器', () => {
     await act(async () => {
       root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
 ui: cockpitTestUi(),
-readRuntime: derivativesReadRuntime,
 asset: 'btc',
 window: '7d',
 onWindowChange: () => undefined
@@ -292,7 +283,6 @@ describe('抽屉页头：标的 + 读数时刻', () => {
     await act(async () => {
       root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawer, {
 ui: cockpitTestUi(),
-readRuntime: derivativesReadRuntime,
 asset: 'btc',
 onAssetChange: () => undefined,
 window: '7d',
