@@ -29,7 +29,7 @@
 - `application/`：站点级服务与纯逻辑——source profile store、默认 profile、凭据校验、runtime config、源显隐/投影、轻量请求治理（限额/并发/退避）、运行记录、健康与新鲜度、请求自检、启动恢复等；也仍暂含少量待迁的源项级判读文件（见「迁移现状」）。
 - `contracts/`：与平台/产品/能力共用的端口契约（如 `syncRunRecords.ts`、`sourcesUiPorts.ts`）。
 - `retention/`、`storage/`、`store/`、`schema/`：原始记录与内容寻址存储、保留期、凭据/源/记录形状。
-- `ui/`：**站点级**来源配置页（来源树、站点详情、开关、连接测试、同步运行记录、代理横幅、提示横幅、过滤器；通用源项行与频率读数展示件供能力包 `settings/` 复用），只经 `@capabilities/data-sources/ui` 或 `@capabilities/data-sources/browser` 取值。**能力自己的设置界面（源项配置、业务设置内容、核心指标；以及各能力自己的 AI/处理、提醒、日报设置）不在本目录**，归各能力包顶层 `settings/`（设计 §3.4.4）；产品设置抽屉是壳，通用设置（数据源、运行日志）取自本目录、各模块设置按能力名取对应能力 `settings/`。
+- `ui/`：**站点级**来源配置页（来源树、站点详情、开关、连接测试、同步运行记录、代理横幅、提示横幅、过滤器；通用源项行与频率读数展示件供能力包 `settings/` 复用），只经 `@capabilities/data-sources/ui` 或 `@capabilities/data-sources/browser` 取值。**能力自己的设置界面（源项配置、业务设置内容、核心指标；以及各能力自己的 AI/处理、提醒、日报设置）不在本目录**，归各能力包顶层 `settings/`（设计 §3.4.4）；设置抽屉本身是能力层通用能力 `capabilities/settings-hub/`，它转载本目录的 `ui/` 作为通用设置区（数据源、运行日志），再按能力名挂各能力 `settings/`；产品只留打开/挂载入口。
 
 ## 边界与规矩
 

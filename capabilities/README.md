@@ -29,12 +29,13 @@ products/*  →  capabilities/*  →  platform/*
 | 目录 | 是什么 | 是不是能力包 | 对外入口 |
 |---|---|---|---|
 | `capabilities/<能力名>/`（十二个） | 一个能力：agents、entry、sources、store、ui、settings、i18n、jobs、health | **是** | `index.ts`（运行时）；`ui/index.ts`（渲染层）；`settings/` 的公开组件由 `ui/index.ts` 转出 |
-| `capabilities/data-sources/` | **站点级**数据源底座：站点目录、凭据引用、连接测试、按源共享的限额、源级健康、运行记录、保留期、配置页 UI | **不是** | `index.ts`（运行时）+ `@capabilities/data-sources/ui`（仅渲染层） |
+| `capabilities/data-sources/` | **站点级**数据源底座：站点目录、凭据引用、连接测试、按源共享的限额、源级健康、运行记录、保留期、站点配置页 UI | **不是** | `index.ts`（运行时）+ `@capabilities/data-sources/ui`（仅渲染层） |
+| `capabilities/settings-hub/` | **设置抽屉**通用能力（类 `data-sources`）：抽屉壳、导航/分组、保存栏/脏检查、按能力 `settings` 声明发现模块、通用设置区（转载 `data-sources/ui` 的数据源与运行日志） | **不是** | `@capabilities/settings-hub/ui`（仅渲染层） |
 | `capabilities/shared-skills/` | **跨能力共享**的技能（文本与资产，不含代码） | **不是** | `index.ts` |
 | `capabilities/generated/` | 构建期扫描生成的注册表（**不要手改**） | — | — |
 
-**三个「不是能力包」的共同规矩**：不占十二格、没有 lead 智能体、没有 `capability.manifest.ts`、
-**十二包扫描按目录名显式排除**、只经自己的 `index.ts` 一个公开入口。
+**共同规矩**：以上几个都不是能力包——不占十二格、没有 lead 智能体、没有 `capability.manifest.ts`、
+**十二包扫描按目录名显式排除**、只经自己的公开入口（`index.ts` 与渲染层 `ui/index.ts`）。
 
 **为什么源项不在这里**：`data-sources/` 只管「站点」（凭据、限额、健康）。
 某个接口/数据系列（日历 feed、宏观序列、ETF 净流…）归**服务它的能力包**，由包的 manifest `sources` 声明；
@@ -46,10 +47,14 @@ products/*  →  capabilities/*  →  platform/*
 manifest 用 `settings` 列出全部设置面（`component` 指向 `./settings/...`；源项配置带 `sources`，须为本包
 `manifest.sources` 的非空子集且一源项一声明；非源项类设置不写 `sources`）。
 `settings/` 只在渲染层使用，**不进根 `index.ts` 也不被它 import**；公开组件由该包 `ui/index.ts` 转出，
-跨根只从 `@capabilities/<name>/ui` 取（直接引 `.../settings/...` 算深引）。产品设置抽屉是壳：
-通用设置（数据源、运行日志）来自 `data-sources/ui`，各模块设置按能力名取对应能力 `settings/`（设计 §3.4.4）。
+跨根只从 `@capabilities/<name>/ui` 取（直接引 `.../settings/...` 算深引）。
+
+**设置抽屉本身是能力层里的通用能力 `capabilities/settings-hub/`**（用户 2026-12-19 定，类似 `data-sources`）：
+它持有抽屉壳、导航/分组、保存栏/脏检查、模块发现（读生成注册表里各能力 manifest 的 `settings` 声明，按能力名进入）
+与通用设置区（转载 `data-sources/ui` 的数据源、运行日志）；各能力只要在 manifest 声明 `settings`，其 `settings/` 组件就自动进模块组。
+**产品不再持有设置抽屉/设置页**，只留打开/挂载入口与看板排序（设计 §3.4.4）。
 站点级配置（凭据、启用、连接测试、按源限额、健康、运行记录、保留期、来源树与站点详情）仍只在 `data-sources/ui/`；
-产品级设置（AI 分析开关、通知推送开关、平台设置）不在能力包里。
+产品级设置（AI 分析开关留产品分析时间线的 `MarketAnalysisSettingsDialog`、通知推送开关迁平台通知设置、平台设置）不在能力包里也不进 settings-hub。
 
 ## 新增一个能力 / 一个角色
 
