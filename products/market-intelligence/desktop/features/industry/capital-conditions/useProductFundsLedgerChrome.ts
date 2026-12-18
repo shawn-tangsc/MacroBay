@@ -6,8 +6,8 @@ import { toSignalAnalysisBadge } from '../../../../contracts/signalAnalysisBadge
 import { signalAnalysisBadgeSentence, signalAnalysisCopyLookup } from '@capabilities/derivatives/ui'
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 import { IdentityBadge, IdentityBadgeName } from '@platform/ui/components/identity-badge'
+import { SignalDetail } from '@platform/ui/components/signal-detail'
 import { cardZodiacIdentityFor } from '../../../pages/intelligence/cardZodiacIdentity'
-import { SignalDetail } from '../shared/SignalDetail'
 import { SignalReadIssue } from '../shared/SignalReadIssue'
 
 /**
@@ -21,7 +21,7 @@ export function useProductFundsLedgerChrome(): FundsLedgerUiChrome {
     renderZodiacName: () => createElement(IdentityBadgeName, cardZodiacIdentityFor({ moduleId: 'capital' }, resolveText)),
     signalAnalysisSentence: (view) =>
       signalAnalysisBadgeSentence(toSignalAnalysisBadge(view), signalAnalysisCopyLookup(resolveText)),
-    renderSignalDetail: (props) => createElement(SignalDetail, props),
+    renderSignalDetail: (props) => createElement(SignalDetail, { ...props, resolveText }),
     renderSignalReadIssue: ({ failureCode, resolveText: resolve }) =>
       createElement(SignalReadIssue, { failureCode, resolveText: resolve })
   }), [resolveText])
