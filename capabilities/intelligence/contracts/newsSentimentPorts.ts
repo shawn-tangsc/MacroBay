@@ -48,25 +48,7 @@ export type SourceCoveragePort = (input: Readonly<{
   enabledSourceIds?: ReadonlySet<string>
 }>) => readonly NewsSentimentCoverageRow[]
 
-// ── P2 管道 / 素材 / 账本 ──────────────────────────────────
-
-/** 采集草稿：能力自持最小字段集，不引产品的 `AppendRawRecordInput`。 */
-export type RawRecordDraft = Readonly<{
-  sourceId: string
-  sourceUrl?: string
-  publishedAt?: string
-  title: string
-  body?: string
-  payloadHash: string
-  sourceDedupeKey: string
-  parserVersion: string
-}>
-
-/** 写口。方法名表达动作与归属（不叫 `appendRecord`/`appendWritten`，免得被当成 data-sources API）。 */
-export type PipelineWritePort = Readonly<{
-  appendRawRecord(draft: RawRecordDraft): Promise<{ rawRecordId: string }>
-  markRawRecordWritten(rawRecordId: string): Promise<void>
-}>
+// ── P2 管道读口 / 账本 ────────────────────────────────────
 
 /** 读口。`listRuntimeStatesAsOf` 直接返回平台的 `RuntimeStateRecord`，不自行缩形状。 */
 export type PipelineReadPort = Readonly<{
