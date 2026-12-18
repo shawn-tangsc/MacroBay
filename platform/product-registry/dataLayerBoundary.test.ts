@@ -41,6 +41,10 @@ const CAPABILITY_UI_ENTRY = new RegExp(`^${CAPABILITY_ROOT}/[^/]+/ui(?:/index(?:
 const DATA_SOURCES_UI_ENTRY = new RegExp(`^${DATA_SOURCES_ROOT}/ui(?:/index(?:\\.tsx?)?)?$`, 'u')
 /** data-sources 的浏览器安全纯值入口（§3.1.1 补充，Chief 2026-12-18）：跨根只允许走到这个入口。 */
 const DATA_SOURCES_BROWSER_ENTRY = new RegExp(`^${DATA_SOURCES_ROOT}/browser(?:\\.ts)?$`, 'u')
+/** event-watch 的浏览器安全纯值入口（E4）：渲染层只从这里取日历纯值，不引运行时入口的 node-only 模块。 */
+const EVENT_WATCH_BROWSER_ENTRY = new RegExp(`^${CAPABILITY_ROOT}/event-watch/browser(?:\\.ts)?$`, 'u')
+/** we-media 的纯数据声明入口（C3，架构师已裁）：产品只从这里取身份行，只许数据与类型，不得引实现。 */
+const WE_MEDIA_MANIFEST_ENTRY = new RegExp(`^${CAPABILITY_ROOT}/we-media/capability\\.manifest(?:\\.ts)?$`, 'u')
 /** 能力层不许自己发起的传输；出网只有 `platformFetch` / `platformWebSocket` 两条路。 */
 const DIRECT_TRANSPORT_PACKAGE =
   /^(?:axios|ws|node-fetch|undici|got|http|https|node:http|node:https)(?:\/|$)/u
@@ -114,7 +118,14 @@ export function deepCapabilityImportViolations(files: readonly ScannedFile[]): s
     for (const { line, specifier } of importSpecifiers(source)) {
       const target = resolveSpecifier(path, specifier)
       if (target === undefined || !isUnder(target, CAPABILITY_ROOT)) continue
-      if (CAPABILITY_ENTRY.test(target) || CAPABILITY_UI_ENTRY.test(target) || DATA_SOURCES_UI_ENTRY.test(target) || DATA_SOURCES_BROWSER_ENTRY.test(target)) continue
+      if (
+        CAPABILITY_ENTRY.test(target)
+        || CAPABILITY_UI_ENTRY.test(target)
+        || DATA_SOURCES_UI_ENTRY.test(target)
+        || DATA_SOURCES_BROWSER_ENTRY.test(target)
+        || EVENT_WATCH_BROWSER_ENTRY.test(target)
+        || WE_MEDIA_MANIFEST_ENTRY.test(target)
+      ) continue
       offenders.push(`${path}:${line} deep-imports ${specifier}（跨根只能走 index.ts）`)
     }
   }
@@ -423,6 +434,26 @@ describe('the boundary rules themselves go red', () => {
     ])
     expect(offenders).toEqual([
       'products/market-intelligence/desktop/page4.tsx:1 deep-imports @capabilities/data-sources/ui/ProviderDetail（跨根只能走 index.ts）'
+    ])
+  })
+
+  it('allows the we-media manifest data entry but flags deeper imports (G3)', () => {
+    const offenders = deepCapabilityImportViolations([
+      {
+        path: 'products/market-intelligence/contracts/agentRoles.ts',
+        source: fromSpecifier('@capabilities/we-media/capability.manifest')
+      },
+      {
+        path: 'products/market-intelligence/contracts/agentRoles2.ts',
+        source: fromSpecifier('@capabilities/we-media/capability.manifest.ts')
+      },
+      {
+        path: 'products/market-intelligence/contracts/bad.ts',
+        source: fromSpecifier('@capabilities/we-media/contracts/thing')
+      }
+    ])
+    expect(offenders).toEqual([
+      'products/market-intelligence/contracts/bad.ts:1 deep-imports @capabilities/we-media/contracts/thing（跨根只能走 index.ts）'
     ])
   })
 
