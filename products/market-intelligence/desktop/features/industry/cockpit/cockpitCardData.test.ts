@@ -17,7 +17,7 @@ import type { CockpitCardText } from '@capabilities/derivatives/ui'
 const TEXT: CockpitCardText = {
   title: '戌狗 · 合约驾驶舱', cardName: '合约驾驶舱', cardInfoAria: '这张卡怎么看', cardInfo: '口径说明', assetBtc: 'BTC', assetEth: 'ETH', obsPrefix: 'OBS',
   notConnected: '未接', cellMissing: '没配置', cellDisabled: '未启用', cellUnreadable: '没读到',
-  sourceDisabled: '{source} 没启用', fundingSourceName: '币安永续', fundingLoading: '正在读', fundingEmpty: '这段时间没有',
+  sourceDisabled: '{source} 没启用', fundingSourceName: '币安永续', fundingLoading: '正在读', fundingEmpty: '这段时间没有', liquidationLoading: '正在取清算',
   dialFlow: '钱在怎么动', flowSubNotConnected: '流入', flowIn: '流入', flowOut: '流出', flowFlat: '走平',
   dialRisk: '哪里会炸', dialRemaining: '钱还剩多少', range7d: '近 7 日 {range}', deltaWindow: '24h',
   snapshotAsOf: '数据 {time}', sampleValuesNote: '样例值',
@@ -484,6 +484,17 @@ describe('美术层是原型那一张', () => {
     expect(artworkRaw.split('ck-wobble').length - 1).toBe(8)
     expect(artworkRaw.split('{{ASSET:perp-hub-cut.png}}').length - 1).toBe(3)
     expect(artworkRaw).toContain('{{ASSET:perp-ring-v3.png}}')
+  })
+})
+
+describe('加载文案是必填的（缺了是装配错，不是屏上退回「未接」）', () => {
+  it('缺 liquidationLoading / fundingLoading 的卡面文案编译不过', () => {
+    // @ts-expect-error `liquidationLoading` 必填：缺它装不起来，不许运行时退成「未接」。
+    const noLiquidation: CockpitCardText = { ...TEXT, liquidationLoading: undefined }
+    // @ts-expect-error `cockpitRenderFromView` 要求 `fundingLoading`。
+    const rendered = cockpitRenderFromView(cockpitCardView({ asset: 'btc' }), { ...TEXT, fundingLoading: undefined })
+    expect(noLiquidation).toBeDefined()
+    expect(rendered).toBeDefined()
   })
 })
 

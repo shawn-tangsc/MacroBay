@@ -75,7 +75,7 @@ export function CockpitCardSlot(props: CockpitCardSlotProps): React.JSX.Element 
      * 整张卡不等这一格；现取回来之后走同一条 `available` 路径。
      */
     if (props.liquidation?.state.state !== 'loading') return base
-    return { ...base, mv1: props.text.liquidationLoading ?? props.text.notConnected, mv2: '', mv2Hidden: true }
+    return { ...base, mv1: props.text.liquidationLoading, mv2: '', mv2Hidden: true }
   }, [live, props.asset, props.text, props.positioning, props.funding, props.ratio, props.liquidation, props.quote, props.cells, formatTime])
   /**
    * 卡头警告灯的四档（用户 2026-12-09 定，ui-rules §5）：**四路（持仓、费率、多空比、清算）

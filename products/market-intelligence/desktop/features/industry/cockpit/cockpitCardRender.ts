@@ -32,14 +32,16 @@ function cellNoteOf(
  */
 function legNoteOf(
   leg: CockpitCardView['funding'],
-  text: Readonly<{ notConnected: string }> & Partial<CockpitCardText>
+  // `fundingLoading` 必填：缺它时**不许**退回「未接」——那会把「还在读」说成「拿不到」。
+  text: Readonly<{ notConnected: string; fundingLoading: string; fundingEmpty: string }> & Partial<CockpitCardText>
 ): string | undefined {
   const cell = cellNoteOf(leg.cell, text)
   if (cell !== undefined) return cell
   // 宿主没给这份状态（老调用点只给序列）：有数就显示数字，没数才是「未接」。缺状态不等于读不到。
   if (leg.state === undefined) return leg.ratePercent8h === null ? text.notConnected : undefined
-  if (leg.state === 'loading') return text.fundingLoading ?? text.notConnected
-  if (leg.state === 'empty') return text.fundingEmpty ?? text.notConnected
+  if (leg.state === 'loading') return text.fundingLoading
+  // 读到了、这段时间确实没有结算点：与「拿不到」分开，缺文案同样不许退回「未接」。
+  if (leg.state === 'empty') return text.fundingEmpty
   if (leg.state === 'available' || leg.state === 'partial') {
     return leg.assetEmpty === true ? text.notConnected : undefined
   }
@@ -54,7 +56,7 @@ function legNoteOf(
  */
 export function cockpitRenderFromView(
   view: CockpitCardView,
-  text: Readonly<{ notConnected: string; range7d: string; flowSubNotConnected: string }>
+  text: Readonly<{ notConnected: string; fundingLoading: string; fundingEmpty: string; range7d: string; flowSubNotConnected: string }>
     & Partial<CockpitCardText>,
   formatTime?: (instant: string, precision?: 'minute' | 'second') => string
 ): import('@capabilities/derivatives/ui').CockpitCardRender {

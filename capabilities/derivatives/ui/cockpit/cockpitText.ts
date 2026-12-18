@@ -35,9 +35,11 @@ export type CockpitCardText = Readonly<{
   /**
    * 清算正在回落现取时，中表那格写这一句（2026-12-14）：与 `notConnected`（拿不到）分开。
    * 库优先、库空才现取；现取的那一刻读者要知道「在等」，不是「坏了」。
-   * 可选：旧夹具/旧调用点没有这个键时退回 `notConnected`，不让一句文案把整张卡的类型炸掉。
+   *
+   * **必填**：以前是可选项、缺了退回「未接」，读者会把「还在读」看成「拿不到」——装配缺文案
+   * 应当在编译期炸掉，不许在屏上撒谎。
    */
-  liquidationLoading?: string
+  liquidationLoading: string
   dialFlow: string
   flowSubNotConnected: string
   /** 左表副行只给方向词（用户 2026-12-09：不要再带「爆仓 未接」那段）。 */

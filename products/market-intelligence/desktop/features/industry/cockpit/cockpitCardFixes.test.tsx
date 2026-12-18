@@ -209,6 +209,20 @@ describe('未接：每块只出现一次，副行藏起来（不再压盘心、�
   })
 })
 
+describe('「还在读」不许显示成「未接」（没有 / 拿不到 / 还在读三分）', () => {
+  it('费率还在读：格子写「正在读」，不是「未接」', async () => {
+    const host = await mount({ funding: { state: 'loading' } as never })
+    expect(host.querySelector('#fundVal')?.textContent).toBe(CARD.fundingLoading)
+    expect(host.querySelector('#fundVal')?.textContent).not.toBe(CARD.notConnected)
+  })
+
+  it('清算正在回落现取：中表那格写「正在取清算」，不是「未接」', async () => {
+    const host = await mount({ liquidation: { state: { state: 'loading' } as never, reload: () => undefined } })
+    expect(host.querySelector('#mv1')?.textContent).toBe(CARD.liquidationLoading)
+    expect(host.querySelector('#mv1')?.textContent).not.toBe(CARD.notConnected)
+  })
+})
+
 describe('中表能出数：密档清算地图', () => {
   /**
    * 真机 2026-12-09：库里 183 档、档距 ~58，中表却写「未接」、价位尺只剩现价旗。
