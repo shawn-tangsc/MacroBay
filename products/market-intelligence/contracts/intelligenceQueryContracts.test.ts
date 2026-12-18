@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { isFundingRateHistoryRate } from '@capabilities/derivatives'
 import {
   MARKET_INTELLIGENCE_QUERY_CAVEATS,
   MARKET_INTELLIGENCE_QUERY_SCHEMA_VERSION,
@@ -11,7 +12,6 @@ import {
   isVisibleEtfPublicSnapshot,
   fearGreedSnapshotPolicy,
   isCanonicalCapitalConditionsSnapshotTime,
-  isFundingRateHistoryRate,
   resolveFearGreedSnapshotBucket,
   type MarketIntelligenceQueryResult,
   type SentimentSnapshotData

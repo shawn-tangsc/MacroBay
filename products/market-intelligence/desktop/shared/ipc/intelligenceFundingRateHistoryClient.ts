@@ -1,5 +1,6 @@
 import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../../../contracts/intelligencePublicQueryMethods'
-import { fundingRateHistoryPolicy, isCanonicalFundingRateHistoryTime, isFundingRateHistoryRate, type FundingRateDayCloses, type FundingRateHistoryResult } from '../../../contracts/intelligenceQueryContracts'
+import type { FundingRateDayCloses, FundingRateHistoryResult } from '../../../contracts/intelligenceQueryContracts'
+import { fundingRateHistoryPolicy, isCanonicalFundingRateHistoryTime, isFundingRateHistoryRate } from '@capabilities/derivatives/ui'
 import { isUtcDayCloseSeries } from '@platform/time/utcDayCloseSeries'
 
 export const intelligenceFundingRateHistoryClient = {

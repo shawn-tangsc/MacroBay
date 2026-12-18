@@ -171,12 +171,8 @@ export {
   toEtfPublicSnapshot
 } from './capitalConditionsQueryContracts'
 export { isWithinUtf8JsonBudget } from './queryDtoBudget'
-// 资金费率读口的形状与策略也拆出去了：这个 barrel 只转发，消费者仍从这里取名字。
-export {
-  fundingRateHistoryPolicy,
-  isCanonicalFundingRateHistoryTime,
-  isFundingRateHistoryRate
-} from './fundingRateHistoryContracts'
+// 资金费率读口的形状与策略随 derivatives 进了能力包：渲染层从 @capabilities/derivatives/ui 取，
+// 主进程从 @capabilities/derivatives 取；这里只保留类型转发，不再带运行时值（否则渲染层 bundle 会拖进 node:sqlite）。
 export type {
   FundingRateDayCloses,
   FundingRateHistoryPoint,

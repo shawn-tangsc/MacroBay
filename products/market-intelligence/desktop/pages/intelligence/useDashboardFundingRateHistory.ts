@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-import { isCanonicalFundingRateHistoryTime } from '../../../contracts/intelligenceQueryContracts'
+import { isCanonicalFundingRateHistoryTime } from '@capabilities/derivatives/ui'
 import { projectDashboardFundingRateHistory, type DashboardFundingRateHistoryState } from './dashboardFundingRateHistoryModel'
 import { trackQuietRevision } from './useDataChangeRevision'
 import { withQueryDeadline } from '@platform/ui/async/queryDeadline'
