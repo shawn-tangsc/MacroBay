@@ -1,4 +1,4 @@
-import { CALENDAR_PRODUCT_ID } from '../calendarProductIdentity'
+import { CALENDAR_PRODUCT_ID } from '../../application/eventWatchIdentity'
 import type { JobRuntime, ScheduledJobDefinition } from '@platform/jobs'
 
 import { createNarwhalCalendarJobHandler, narwhalCalendarSweepPolicy, narwhalCalendarTickPolicy } from './narwhalCalendarJob'

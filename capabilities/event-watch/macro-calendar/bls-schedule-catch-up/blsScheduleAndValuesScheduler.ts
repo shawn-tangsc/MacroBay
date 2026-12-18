@@ -1,4 +1,4 @@
-import { CALENDAR_PRODUCT_ID, calendarJobId } from '../calendarProductIdentity'
+import { CALENDAR_PRODUCT_ID, calendarJobId } from '../../application/eventWatchIdentity'
 import type { JobRuntime, ScheduledJobDefinition } from '@platform/jobs'
 import type { BlsScheduleAndValuesSyncWorkflow } from './blsScheduleAndLatestValuesSyncWorkflow'
 

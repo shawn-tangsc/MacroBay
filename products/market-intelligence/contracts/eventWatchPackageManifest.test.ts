@@ -44,6 +44,12 @@ describe('event-watch 包声明：与产品角色表一致', () => {
     expect(eventWatchCapabilityManifest.name['zh-CN']).toBe('事件监听台')
     expect(eventWatchCapabilityManifest.name['en-US']).toBe('Event Watch')
     expect(eventWatchCapabilityManifest.dependsOn).toContain('macro-research')
+    expect(eventWatchCapabilityManifest.entrypoints.map((entry) => [entry.id, entry.access]))
+      .toEqual([['query_macro_calendar', 'public'], ['get_calendar_state', 'public']])
+    expect(eventWatchCapabilityManifest.cards.map((card) => [card.id, card.component]))
+      .toEqual([['market-calendar', './ui/calendar/MarketCalendarCard']])
+    expect(eventWatchCapabilityManifest.surfaces.map((surface) => [surface.id, surface.kind, surface.primary]))
+      .toEqual([['calendar-event-detail', 'drawer', true]])
   })
 
   it('双轨期产品角色表仍定义这 3 行（不提前删表）', () => {

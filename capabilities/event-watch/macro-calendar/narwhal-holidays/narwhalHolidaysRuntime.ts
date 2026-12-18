@@ -1,4 +1,4 @@
-import { CALENDAR_PRODUCT_ID, calendarJobId } from '../calendarProductIdentity'
+import { CALENDAR_PRODUCT_ID, calendarJobId } from '../../application/eventWatchIdentity'
 import type { DatabaseSync } from 'node:sqlite'
 import type { JobRuntime } from '@platform/jobs'
 

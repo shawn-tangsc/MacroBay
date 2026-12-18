@@ -1,4 +1,4 @@
-import { CALENDAR_PRODUCT_ID, calendarJobId } from '../calendarProductIdentity'
+import { CALENDAR_PRODUCT_ID, calendarJobId } from '../../application/eventWatchIdentity'
 import type { JobDefinition, JobRuntime, ScheduledJobDefinition } from '@platform/jobs'
 import type { MarketCalendarSource } from '../../contracts/marketCalendarQueryContracts'
 import { beginCalendarCollectionStreamLine, failCollectionStream } from '../calendarCollectionStreamLine'

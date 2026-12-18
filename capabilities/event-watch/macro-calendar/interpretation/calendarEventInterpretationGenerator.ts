@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 
 import type { StructuredModelTaskResult } from '@platform/ai/invocation/structuredModelInvocationTypes'
 import { redactDiagnosticText } from '@platform/secrets/redaction/redactDiagnostic'
-import { CALENDAR_PRODUCT_ID } from '../calendarProductIdentity'
+import { CALENDAR_PRODUCT_ID } from '../../application/eventWatchIdentity'
 
 import {
   calendarInterpretationDataKey, calendarInterpretationFailureCodes, calendarInterpretationTier,

@@ -14,7 +14,7 @@
  */
 
 import { DEFAULT_CALENDAR_LANDED_COUNTRIES, type CalendarLandedCountrySelection } from './calendarLandedCountries'
-import { CALENDAR_NOTIFICATION_EVENT_IDS } from '../macro-calendar/calendarProductIdentity'
+import { CALENDAR_NOTIFICATION_EVENT_IDS } from '../application/eventWatchIdentity'
 
 /** 组键用语义、不用产品名；一份选择同时管「开始前」与「发生后」两条通知。 */
 export const CALENDAR_REMINDER_GROUP_KEY = 'calendar-events'

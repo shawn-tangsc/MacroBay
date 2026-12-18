@@ -4,7 +4,7 @@ import {
 } from '@platform/notifications/contracts/platformNotificationEvents'
 
 import { calendarNotificationSentence } from '../application/calendarPorts'
-import { CALENDAR_NOTIFICATION_EVENT_IDS } from './calendarProductIdentity'
+import { CALENDAR_NOTIFICATION_EVENT_IDS } from '../application/eventWatchIdentity'
 import { readerPeriodLabelOf } from './calendarPeriodLabel'
 
 /**

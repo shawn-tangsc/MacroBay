@@ -1,4 +1,4 @@
-import { calendarJobId } from '../calendarProductIdentity'
+import { calendarJobId } from '../../application/eventWatchIdentity'
 import type { createNarwhalCalendarRuntime } from './narwhalCalendarRuntime'
 
 /**

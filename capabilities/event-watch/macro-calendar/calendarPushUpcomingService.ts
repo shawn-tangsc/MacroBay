@@ -1,7 +1,7 @@
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
 import { macroCalendarAuthorField } from './macroCalendarAuthor'
-import { CALENDAR_NOTIFICATION_EVENT_IDS } from './calendarProductIdentity'
+import { CALENDAR_NOTIFICATION_EVENT_IDS } from '../application/eventWatchIdentity'
 import type { CalendarBroadcastLogWrite } from './calendarBroadcastLog'
 import { calendarBroadcastDelivery } from './calendarBroadcastDelivery'
 import { buildCalendarDayTypeBroadcast, type CalendarDayTypeSources } from './calendarDayTypeBroadcast'
