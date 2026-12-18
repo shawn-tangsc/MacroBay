@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { marketIntelligenceProductManifest } from '../../../product.manifest'
 import { intelligenceAgentCapabilities } from './capabilityCatalog'
-import { handleGetSquareHotTopics, SQUARE_HOT_TOPICS_NOT_CAPTURED, setSquareHotTopicsReader } from '../square-hot-topics/squareHotTopicsTool'
+import { handleGetSquareHotTopics, SQUARE_HOT_TOPICS_NOT_CAPTURED, setSquareHotTopicsReader } from '@capabilities/intelligence'
 
 /**
  * 接线验收（Chief 2026-12-06）：**工具真的要出现在 agent 能看到的清单里**，不只是声明了一个文件。

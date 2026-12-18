@@ -218,6 +218,18 @@ export type { NewsSentimentEscalationRow, NewsSentimentSkipReason, NewsSentiment
 /* ── 端口类型（产品适配器实现时跨根引用；只导出真有消费者的） ── */
 export type { SourceCoveragePort, SourceInjectionPort } from './contracts/newsSentimentPorts'
 
+/* ── 广场热点（square-hot-topics/ + 两契约） ──────────────────
+ * 24 个文件与两个契约搬入；只导出产品侧真要从入口取的符号。 */
+export { createSquareHotTopicsCollector } from './square-hot-topics/squareHotTopicsCollector'
+export type { PlatformPageRead } from './square-hot-topics/squareHotTopicsCollector'
+export { SQUARE_HOT_TOPICS_SOURCE_ID, createSquareHotTopicsJob } from './square-hot-topics/squareHotTopicsJob'
+export { SQUARE_HOT_TOPICS_DAILY_SUMMARY_SLOTS } from './square-hot-topics/squareHotTopicsPatrol'
+export { runSquareHotTopicsDailySummary, runSquareHotTopicsPatrol } from './square-hot-topics/squareHotTopicsPatrolRun'
+export { processSquareHotTopicsBatch } from './square-hot-topics/squareHotTopicsProcessing'
+export type { SquareHotTopicsAskPort } from './square-hot-topics/squareHotTopicsProcessing'
+export { createSquareHotTopicsStore, squareHotTopicsStoragePolicy } from './square-hot-topics/squareHotTopicsStore'
+export { SQUARE_HOT_TOPICS_NOT_CAPTURED, handleGetSquareHotTopics, setSquareHotTopicsReader } from './square-hot-topics/squareHotTopicsTool'
+
 /* ── 留底座的过渡转发（canonical 在 @capabilities/data-sources，G11 收口时收回） ──
  * 这两件 schema 的消费者在采集底座内部（sourceAdapter / intelligenceSource / monitoringScope /
  * 日历与源定义），随包搬会让 data-sources 反向 import 能力包（G11 红），所以真源留在底座。

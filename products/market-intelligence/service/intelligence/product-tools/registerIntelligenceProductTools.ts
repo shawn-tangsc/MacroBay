@@ -9,7 +9,7 @@ import { explainFigure } from '../provenance/traceabilityExplain'
 import { buildProvenanceIndex, renderProvenanceIndex } from '../provenance/traceabilityIndex'
 import { registerMarketAnalysisProductTool } from './registerMarketAnalysisProductTool'
 import { registerMacroSnapshotProductTools } from './registerMacroSnapshotProductTools'
-import { handleGetSquareHotTopics } from '../square-hot-topics/squareHotTopicsTool'
+import { handleGetSquareHotTopics } from '@capabilities/intelligence'
 import type {
   EvidenceExcerptQueryInput,
   MarketIntelligenceTimeBoundQueryInput

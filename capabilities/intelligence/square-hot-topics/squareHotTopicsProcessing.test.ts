@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { SquareHotTopicsCapture } from '../../../contracts/squareHotTopics'
+import type { SquareHotTopicsCapture } from '../contracts/squareHotTopics'
 import {
   HOT_TOPIC_CLASSIFY_QUESTIONS,
   HOT_TOPIC_INTERPRET_QUESTIONS,

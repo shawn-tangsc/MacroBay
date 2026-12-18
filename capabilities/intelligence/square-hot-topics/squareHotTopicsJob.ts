@@ -1,6 +1,6 @@
 import type { JobRuntime } from '@platform/jobs'
 
-import { squareHotTopicsPolicy } from '../../../contracts/squareHotTopics'
+import { squareHotTopicsPolicy } from '../contracts/squareHotTopics'
 import type { SquareHotTopicsRunResult } from './squareHotTopicsCollector'
 
 /**
@@ -16,12 +16,18 @@ import type { SquareHotTopicsRunResult } from './squareHotTopicsCollector'
 export const SQUARE_HOT_TOPICS_SOURCE_ID = 'binance-square-news'
 
 export const squareHotTopicsJobPolicy = Object.freeze({
-  jobId: 'market-intelligence.collectSquareHotTopics',
-  productId: 'market-intelligence',
   intervalMs: squareHotTopicsPolicy.cadenceMs
 })
 
+/**
+ * 调度 id 的后缀。**能力包只存后缀**：产品注册时拼 `${productId}.${后缀}`，
+ * 拼出来逐字等于旧值（G2：能力层不点名产品 id）。
+ */
+export const SQUARE_HOT_TOPICS_JOB_SUFFIX = 'collectSquareHotTopics'
+
 export type SquareHotTopicsJobDeps = Readonly<{
+  /** 注册方自己的产品 id；与后缀一起拼出调度 id，能力包不内置产品名。 */
+  productId: string
   jobRuntime: Pick<JobRuntime, 'setSchedule' | 'removeSchedule' | 'registerHandler'>
   collect: () => Promise<SquareHotTopicsRunResult>
   isEnabled: () => Promise<boolean>
@@ -44,6 +50,8 @@ function outcomeMessage(result: SquareHotTopicsRunResult): string {
 }
 
 export function createSquareHotTopicsJob(deps: SquareHotTopicsJobDeps) {
+  const jobId = `${deps.productId}.${SQUARE_HOT_TOPICS_JOB_SUFFIX}`
+
   /** 结局落痕（补跑这条没有 `context.log`，走 deps.log；字段给排查用）。 */
   const logOutcome = (level: 'info' | 'warn', result: SquareHotTopicsRunResult): void => {
     deps.log?.({
@@ -80,16 +88,16 @@ export function createSquareHotTopicsJob(deps: SquareHotTopicsJobDeps) {
     /** 开关状态 → 注册表状态。两处都由它推，界面读 `listSchedules()`，不读开关（既有口径）。 */
     async sync(): Promise<void> {
       if (!await deps.isEnabled()) {
-        deps.jobRuntime.removeSchedule?.(squareHotTopicsJobPolicy.jobId)
+        deps.jobRuntime.removeSchedule?.(jobId)
         deps.log?.({ level: 'info', message: 'Square hot topics schedule', fields: { marker: 'mi.square-hot-topics.schedule', state: 'removed', reason: 'source-disabled' } })
         return
       }
       try {
         deps.jobRuntime.setSchedule({
-          id: squareHotTopicsJobPolicy.jobId,
+          id: jobId,
           owner: 'product',
-          productId: squareHotTopicsJobPolicy.productId,
-          handlerId: squareHotTopicsJobPolicy.jobId,
+          productId: deps.productId,
+          handlerId: jobId,
           title: 'Collect Binance Square hot topics',
           // 平台只收 'user' | 'internal'（`assertAudience`）。它与其它采集作业同档：读者能在作业列表看到。
           audience: 'user',
@@ -140,7 +148,7 @@ export function createSquareHotTopicsJob(deps: SquareHotTopicsJobDeps) {
     },
 
     start(): void {
-      deps.jobRuntime.registerHandler(squareHotTopicsJobPolicy.jobId, async (_payload, context) => {
+      deps.jobRuntime.registerHandler(jobId, async (_payload, context) => {
         // 关掉之后不再花一次 10–20 秒的窗口。
         if (!await deps.isEnabled()) return
         try {

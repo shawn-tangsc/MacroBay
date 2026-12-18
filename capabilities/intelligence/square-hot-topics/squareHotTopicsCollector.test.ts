@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { SquareHotTopicsCapture } from '../../../contracts/squareHotTopics'
+import type { SquareHotTopicsCapture } from '../contracts/squareHotTopics'
 import {
   createSquareHotTopicsCollector,
   SQUARE_HOT_TOPICS_EXTRACT_SCRIPT,

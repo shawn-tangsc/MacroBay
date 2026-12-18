@@ -2,7 +2,7 @@ import {
   squareHotTopicsPolicy,
   type SquareHotTopicsCapture,
   type SquareHotTopicsFailureReason
-} from '../../../contracts/squareHotTopics'
+} from '../contracts/squareHotTopics'
 import { classifySquareTrends, looksLikeChallengePage } from './squareTrendsPayload'
 
 /**

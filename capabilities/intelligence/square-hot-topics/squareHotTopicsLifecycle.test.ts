@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { SquareHotTopicsCapture } from '../../../contracts/squareHotTopics'
+import type { SquareHotTopicsCapture } from '../contracts/squareHotTopics'
 import {
   planSquareHotTopicsLifecycle,
   squareHotTopicSlug,

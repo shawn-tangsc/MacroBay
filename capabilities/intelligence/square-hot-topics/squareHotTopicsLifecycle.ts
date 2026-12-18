@@ -1,4 +1,4 @@
-import type { SquareHotTopicsCapture, SquareHotTopicRow } from '../../../contracts/squareHotTopics'
+import type { SquareHotTopicsCapture, SquareHotTopicRow } from '../contracts/squareHotTopics'
 
 /**
  * 热点线的状态机（用户 2026-12-07 定：热点单开一条线，每个新热点都要申猴分类判断解读）。

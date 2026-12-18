@@ -1,4 +1,4 @@
-import { deservesPosting } from '../../../contracts/squareHotTopicsPatrol'
+import { deservesPosting } from '../contracts/squareHotTopicsPatrol'
 import type { SquareHotTopicTopicState } from './squareHotTopicsStore'
 
 /**

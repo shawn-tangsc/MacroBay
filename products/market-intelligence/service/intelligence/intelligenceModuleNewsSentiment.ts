@@ -4,7 +4,7 @@ import { newsSentimentStorageReasonOfMessage, type NewsSentimentStorageReason } 
 import { newsBudgetLimits } from '@capabilities/intelligence'
 import { createNewsSentimentSettingsJsonStorage, createNewsSentimentSettingsStore } from '@capabilities/intelligence'
 import { createNewsSentimentLocalAsk, type NewsSentimentLocalTextInvoke } from '@capabilities/intelligence'
-import { runSquareHotTopicsDailySummary, runSquareHotTopicsPatrol } from './square-hot-topics/squareHotTopicsPatrolRun'
+import { runSquareHotTopicsDailySummary, runSquareHotTopicsPatrol } from '@capabilities/intelligence'
 import { createNewsSentimentSqliteStore, newsSentimentStoragePolicy } from '@capabilities/intelligence'
 import { createNewsSentimentServices } from './news-sentiment/newsSentimentServices'
 import { readNewsSentimentAutoAnalysis } from './news-sentiment/newsSentimentAutoAnalysisReader'
@@ -12,14 +12,14 @@ import { resolveNewsSentimentModel } from '@capabilities/intelligence'
 import type { JobRuntime } from '@platform/jobs'
 
 import type { NewsSentimentSettings, NewsSentimentSettingsView } from '@capabilities/intelligence'
-import { createSquareHotTopicsCollector, type PlatformPageRead } from './square-hot-topics/squareHotTopicsCollector'
-import { createSquareHotTopicsJob, SQUARE_HOT_TOPICS_SOURCE_ID } from './square-hot-topics/squareHotTopicsJob'
+import { createSquareHotTopicsCollector, type PlatformPageRead } from '@capabilities/intelligence'
+import { createSquareHotTopicsJob, SQUARE_HOT_TOPICS_SOURCE_ID } from '@capabilities/intelligence'
 import { createDshAnalysisInvocation } from './analysis/analysisDshInvocation'
 import { resolveDshRuntimeForRole } from './analysis/analysisDshRuntime'
 import { dshAnalysisRoleForTrigger } from '../../contracts/analysisDshRoles'
-import { processSquareHotTopicsBatch, type SquareHotTopicsAskPort } from './square-hot-topics/squareHotTopicsProcessing'
-import { createSquareHotTopicsStore, squareHotTopicsStoragePolicy } from './square-hot-topics/squareHotTopicsStore'
-import { setSquareHotTopicsReader } from './square-hot-topics/squareHotTopicsTool'
+import { processSquareHotTopicsBatch, type SquareHotTopicsAskPort } from '@capabilities/intelligence'
+import { createSquareHotTopicsStore, squareHotTopicsStoragePolicy } from '@capabilities/intelligence'
+import { setSquareHotTopicsReader } from '@capabilities/intelligence'
 import type { IntelligenceModulePlatformHooks } from './intelligenceModuleContracts'
 
 /**
@@ -161,6 +161,7 @@ export function createIntelligenceNewsSentiment(input: {
     return result.ok ? { ok: true, text: result.text } : { ok: false, code: result.errorCode }
   }
   const squareHotTopicsJob = input.jobRuntime === undefined ? undefined : createSquareHotTopicsJob({
+    productId: 'market-intelligence',
     jobRuntime: input.jobRuntime,
     collect: () => squareHotTopicsCollector.collect(),
     process: async () => {

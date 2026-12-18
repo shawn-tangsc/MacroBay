@@ -5,7 +5,7 @@ import { fillLabelParams } from '@platform/ui/components/textKeyParams'
 import { LoadingState } from '@platform/ui/components/loading'
 import { StateView } from '@platform/ui/components/state'
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
-import { SQUARE_HOT_TOPICS_DAILY_SUMMARY_SLOTS } from '../../../../service/intelligence/square-hot-topics/squareHotTopicsPatrol'
+import { SQUARE_HOT_TOPICS_DAILY_SUMMARY_SLOTS } from '@capabilities/intelligence'
 
 /**
  * 热点巡榜 / 每日综述面板（界面设计 2026-12-10 原型定稿，2026-12-11 五条必改复核后）。

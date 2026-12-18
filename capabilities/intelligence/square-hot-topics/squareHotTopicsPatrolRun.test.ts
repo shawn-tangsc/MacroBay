@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { SquareHotTopicsCapture } from '../../../contracts/squareHotTopics'
+import type { SquareHotTopicsCapture } from '../contracts/squareHotTopics'
 import type { SquareHotTopicsAskPort } from './squareHotTopicsProcessing'
 import { runSquareHotTopicsDailySummary, runSquareHotTopicsPatrol } from './squareHotTopicsPatrolRun'
 import { createSquareHotTopicsStore } from './squareHotTopicsStore'

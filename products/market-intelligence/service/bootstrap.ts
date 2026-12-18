@@ -137,7 +137,7 @@ export type ProductBootstrapDependencies = ProductAgentPlatformDeps & {
   registerProductDisposer?: ProductServiceDisposerRegistrar
   secretVault?: SecretVault
   platformFetch?: typeof fetch
-  /** 平台注入的「无头读页面」；产品不自己 new BrowserWindow（广场热门话题采集用）。 */ readPlatformPage?: import('./intelligence/square-hot-topics/squareHotTopicsCollector').PlatformPageRead
+  /** 平台注入的「无头读页面」；产品不自己 new BrowserWindow（广场热门话题采集用）。 */ readPlatformPage?: import('@capabilities/intelligence').PlatformPageRead
   getNetworkSettings?: () => Promise<NetworkSettings>
   log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
   onSettingsCommitted?: (listener: (change: Readonly<{ changedKeys: readonly string[]; next: Readonly<{ timeZone: string }> }>) => void) => () => void

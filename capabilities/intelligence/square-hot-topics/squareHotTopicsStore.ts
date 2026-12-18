@@ -4,7 +4,7 @@ import type { DatabaseSync } from 'node:sqlite'
 
 import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 
-import { squareHotTopicsPolicy, type SquareHotTopicsCapture, type SquareHotTopicRow } from '../../../contracts/squareHotTopics'
+import { squareHotTopicsPolicy, type SquareHotTopicsCapture, type SquareHotTopicRow } from '../contracts/squareHotTopics'
 import {
   isSquareHotTopicClassifyState,
   isSquareHotTopicInterpretedState,

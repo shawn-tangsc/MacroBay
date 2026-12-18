@@ -1,4 +1,4 @@
-import { squareHotTopicsPolicy, type SquareHotTopicRow } from '../../../contracts/squareHotTopics'
+import { squareHotTopicsPolicy, type SquareHotTopicRow } from '../contracts/squareHotTopics'
 import type { SquareHotTopicsLatest } from './squareHotTopicsStore'
 
 /**
@@ -9,13 +9,6 @@ import type { SquareHotTopicsLatest } from './squareHotTopicsStore'
  * 所以它只读**已经落库的那一版**，并把 `capturedAt` / `stale` 一起交出去——
  * 否则模型会把 40 分钟前的榜当成实时行情。
  */
-export const squareHotTopicsTool = Object.freeze({
-  id: 'get_square_hot_topics',
-  readOnly: true,
-  requiresTemporalBoundary: false,
-  handlerId: 'market-intelligence.get-square-hot-topics'
-})
-
 /** 从没抓到过（或库里清空了）：这是「没有」，不是「这一次失败」——码单独一个，别混进采集的六个。 */
 export const SQUARE_HOT_TOPICS_NOT_CAPTURED = 'square-hot-topics-not-captured'
 

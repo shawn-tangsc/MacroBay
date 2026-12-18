@@ -74,7 +74,7 @@ export type IntelligenceModulePlatformHooks = WebSearchProductHooks & {
    * 平台注入的「无头读页面」：产品不 import 平台窗口文件，也不自己 new BrowserWindow。
    * 币安广场热门话题那条采集用它（30 分钟一次），缺省时按 `window-failed` 报具名码。
    */
-  readPlatformPage?: import('./square-hot-topics/squareHotTopicsCollector').PlatformPageRead;
+  readPlatformPage?: import('@capabilities/intelligence').PlatformPageRead;
   getProviderState?: () => Promise<ProviderState>;
   /** 辰龙结论落库后写殿一条指针的入口（日历侧装配建好 writer 后传进来）。 */
   recordDragonHall?: import('./analysis/analysisOrchestratorDeps').AnalysisOrchestratorDeps['recordDragonHall']

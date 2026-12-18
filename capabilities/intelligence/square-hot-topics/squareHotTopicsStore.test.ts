@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import type { SquareHotTopicsCapture } from '../../../contracts/squareHotTopics'
+import type { SquareHotTopicsCapture } from '../contracts/squareHotTopics'
 import { createSquareHotTopicsCollector, type PlatformPageRead } from './squareHotTopicsCollector'
 import { createSquareHotTopicsStore, resolveSquareHotTopicsDisplay } from './squareHotTopicsStore'
 

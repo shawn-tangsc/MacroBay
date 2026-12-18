@@ -15,7 +15,7 @@ import { describe, expect, it } from 'vitest'
  * - **只豁免本文件**：它必须提到这两个词，才写得成这条判据。其余文件（含测试）一个不漏——
  *   测试里同样会把形状漂移藏住。
  */
-const DIRECTORY = join(process.cwd(), 'products/market-intelligence/service/intelligence/square-hot-topics')
+const DIRECTORY = import.meta.dirname
 const SELF = basename(new URL(import.meta.url).pathname)
 const FORBIDDEN = new RegExp(`\\bas\\s+(?:never|any)\\b`, 'u')
 
@@ -29,6 +29,16 @@ function stripComments(source: string): string[] {
 }
 
 describe('square-hot-topics: no type assertions that switch off the shape', () => {
+  it('actually scans this directory instead of an empty/old path', () => {
+    // 空转守卫比没有守卫更糟：2026-12-19 这批文件从 products/ 搬进能力包时，DIRECTORY
+    // 还指着旧目录，用例照常绿但什么都没扫。扫描根跟着文件走（`import.meta.dirname`），
+    // 并且这里钉一个下限——目录里 .ts 少于 20 个就红，谁再搬目录忘了改会当场暴露。
+    const scanned = readdirSync(DIRECTORY).filter(
+      (name) => name.endsWith('.ts') && statSync(join(DIRECTORY, name)).isFile()
+    )
+    expect(scanned.length).toBeGreaterThanOrEqual(20)
+  })
+
   it('never writes as never / as any outside comments', () => {
     const offenders: string[] = []
     for (const name of readdirSync(DIRECTORY)) {

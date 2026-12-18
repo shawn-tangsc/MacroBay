@@ -2,7 +2,7 @@ import {
   squareHotTopicsPolicy,
   type SquareHotTopicRow,
   type SquareHotTopicsFailureReason
-} from '../../../contracts/squareHotTopics'
+} from '../contracts/squareHotTopics'
 
 /**
  * 币安广场话题页 → 榜单行：**纯函数**，不碰窗口、不碰网络，所以三条失败方向都能用 fixture 跑红。

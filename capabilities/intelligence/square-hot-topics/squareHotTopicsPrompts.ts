@@ -1,5 +1,5 @@
-import { newsQualityCriteria } from '@capabilities/intelligence'
-import { NEWS_IMPORTANCE_SCALE, NEWS_MARKET_IMPACT_DEFINITION, NEWS_SENTIMENT_EVENT_KINDS, NEWS_SENTIMENT_EVENT_KIND_DEFINITIONS, type NewsSentimentEventKind } from '@capabilities/intelligence'
+import { newsQualityCriteria } from '../contracts/newsQualityCriteria'
+import { NEWS_IMPORTANCE_SCALE, NEWS_MARKET_IMPACT_DEFINITION, NEWS_SENTIMENT_EVENT_KINDS, NEWS_SENTIMENT_EVENT_KIND_DEFINITIONS, type NewsSentimentEventKind } from '../schema/newsSentiment'
 import type { SquareHotTopicTopicState } from './squareHotTopicsStore'
 
 /**

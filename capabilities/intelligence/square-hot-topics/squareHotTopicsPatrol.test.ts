@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { deservesPosting } from '../../../contracts/squareHotTopicsPatrol'
+import { deservesPosting } from '../contracts/squareHotTopicsPatrol'
 import {
   dailySummarySlotOf,
   deservesPostingOf,
