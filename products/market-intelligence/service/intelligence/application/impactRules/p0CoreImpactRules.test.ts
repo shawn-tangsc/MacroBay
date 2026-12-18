@@ -6,8 +6,8 @@ import { evaluateRegulatorRules } from '@capabilities/intelligence'
 import { evaluateStatusIncidentRules } from '@capabilities/intelligence'
 import { evaluateMarketStructureRules } from '@capabilities/market-watch'
 import {getIntelligenceSourceDefinition } from '../sourceCatalog'
-import type {IntelligenceItem } from '@capabilities/data-sources'
-import type {MetricIntelligenceEvent } from '@capabilities/data-sources'
+import type { IntelligenceItem } from '@capabilities/intelligence'
+import type { MetricIntelligenceEvent } from '@capabilities/intelligence'
 
 function buildItem(overrides: Partial<IntelligenceItem> = {}): IntelligenceItem {
   return {

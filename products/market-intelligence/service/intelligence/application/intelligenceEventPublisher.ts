@@ -1,6 +1,7 @@
 import type { EventBusRuntime } from '@platform/message-bus'
 
-import type { IntelligenceEventCluster, IntelligenceItem } from '@capabilities/data-sources'
+import type { IntelligenceEventCluster } from '@capabilities/intelligence'
+import type { IntelligenceItem } from '@capabilities/intelligence'
 import type { IntelligenceImpact } from '@capabilities/intelligence'
 import type { IntelligenceSentimentAggregate } from '@capabilities/intelligence'
 import {

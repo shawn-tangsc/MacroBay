@@ -1,6 +1,6 @@
 import type { IntelligenceImpactDraft } from '../../schema/intelligenceImpact'
 import type { MetricIntelligenceEvent } from '../../schema/intelligenceMetricEvent'
-import { extractBaseAsset } from '../../adapters/metricParsers/binanceSpotMarketParser'
+import { extractBaseAsset } from '@capabilities/data-sources'
 import { parseProcessingLabels } from '../intelligenceItemLabels'
 import { buildEvidence } from './impactRuleHelpers'
 import type { ImpactRuleInput, ImpactRuleResult } from './impactRuleTypes'

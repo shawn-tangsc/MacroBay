@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
-import type { MetricIntelligenceEvent } from '@capabilities/data-sources'
-import type { IntelligenceItem } from '@capabilities/data-sources'
+import type { MetricIntelligenceEvent } from '@capabilities/intelligence'
+import type { IntelligenceItem } from '@capabilities/intelligence'
 import { querySentimentOptionsCard, type OptionSkewStoredPoint } from './sentimentOptionsCardQuery'
 import type { DvolCardSection as SentimentOptionsCardDvol } from '../../../contracts/intelligenceQueryContracts'
 import { computeOptionSkewDirection } from './sentimentOptionsCardPolicy'

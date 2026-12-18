@@ -1,6 +1,6 @@
 import type { JobRuntime } from '@platform/jobs'
 
-import type { IntelligenceItem } from '@capabilities/data-sources'
+import type { IntelligenceItem } from '@capabilities/intelligence'
 import type { TranslateIntelligenceItemsJobInput } from '@capabilities/data-sources'
 import { INTELLIGENCE_TRANSLATE_ITEMS_JOB, translationJobDefinitionId } from '../jobs/intelligenceJobIds'
 import { createTranslationGroupId, splitTranslationBatchBySource } from '@capabilities/data-sources'

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import type { IntelligenceItem } from '@capabilities/data-sources'
+import type { IntelligenceItem } from '@capabilities/intelligence'
 import { createPipelineSnapshotNewsItemReader } from './pipelineSnapshotNewsItemReader'
 
 /**

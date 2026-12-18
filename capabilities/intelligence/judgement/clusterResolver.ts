@@ -1,4 +1,4 @@
-import type { IntelligenceEventCluster, IntelligenceItem } from '../schema/intelligenceRecord'
+import type { IntelligenceEventCluster, IntelligenceItem } from '../schema/intelligenceItem'
 
 export type ClusterCandidate = {
   sourceId: string

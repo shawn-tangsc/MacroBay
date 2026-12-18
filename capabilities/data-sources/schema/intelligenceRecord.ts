@@ -71,63 +71,21 @@ export type AppendRawRecordInput = Omit<
   archiveStatus?: RawArchiveStatus
 }
 
-export type IntelligenceEventClusterStatus = 'open' | 'updated' | 'resolved' | 'archived'
-
-export type IntelligenceEventClusterType =
-  | 'announcement'
-  | 'incident'
-  | 'macro-event'
-  | 'regulatory-event'
-  | 'news-event'
-
-export type IntelligenceEventCluster = {
-  clusterId: string
-  clusterKey: string
-  clusterType: IntelligenceEventClusterType
-  title: string
-  primaryItemId: string
-  primarySourceId: string
-  status: IntelligenceEventClusterStatus
-  firstPublishedAt?: string
-  lastPublishedAt?: string
-  lastDetectedAt: string
-  relatedSymbolsJson?: string
-  relatedSourceIdsJson?: string
-  clusterVersion: string
-}
-
-export type IntelligenceItemTimelineStatus =
-  | 'new'
-  | 'evaluated'
-  | 'alerted'
-  | 'suppressed'
-  | 'archived'
-
-export type IntelligenceItem = {
-  itemId: string
-  clusterId?: string
-  primaryRawRecordId: string
-  canonicalDedupeKey: string
-  sourceId: string
-  eventType: string
-  title: string
-  summary?: string
-  url?: string
-  sourceCategory: string
-  sourceTrust: string
-  publishedAt?: string
-  detectedAt: string
-  language?: string
-  entitiesJson?: string
-  symbolsJson?: string
-  severityHint?: 'info' | 'warning' | 'critical'
-  processingLabelsJson?: string
-  timelineStatus: IntelligenceItemTimelineStatus
-  normalizerVersion: string
-}
+/**
+ * 事件簇与条目形状（`IntelligenceEventCluster`、`IntelligenceItem`）**不在本文件**：
+ * G11-5（2026-12-19）按符号切开，判读侧形状在
+ * `capabilities/intelligence/schema/intelligenceItem.ts` 唯一一份。
+ * 采集侧只产出下面的原始记录与条目修订。
+ */
 
 export type IntelligenceItemRevisionKind = 'initial' | 'update' | 'correction' | 'resolution'
 
+/**
+ * 条目修订（记录层版本号，不是判读结论）：留在 data-sources 是对的——
+ * `application/revisionResolver.ts` 在采集落库时产出它，`adapters/rssPoller.ts` 直接调用。
+ * 判读侧的 `IntelligenceItem` / `IntelligenceEventCluster` 在
+ * `capabilities/intelligence/schema/intelligenceItem.ts`，两处形状不要合并。
+ */
 export type IntelligenceItemRevision = {
   revisionId: string
   itemId: string

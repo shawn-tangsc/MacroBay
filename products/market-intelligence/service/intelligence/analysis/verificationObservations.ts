@@ -31,7 +31,7 @@ type VerificationObservationInput = Readonly<{
 
 export function buildMarketAnalysisVerificationObservations(
   asOf: string,
-  _items: readonly import('@capabilities/data-sources').IntelligenceItem[],
+  _items: readonly import('@capabilities/intelligence').IntelligenceItem[],
   input: VerificationObservationInput = {}
 ): readonly PredictionVerificationObservation[] {
   const observations: PredictionVerificationObservation[] = []

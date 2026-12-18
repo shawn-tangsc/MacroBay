@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { createIntelligencePipeline } from './intelligencePipeline'
 import { createInMemoryProfileStorage } from '@capabilities/data-sources'
 import { createSourceProfileStore } from './sourceServices'
-import { parseProcessingLabels } from '@capabilities/data-sources'
+import { parseProcessingLabels } from '@capabilities/intelligence'
 
 describe('source classification pipeline', () => {
   it('ignores unrelated regulator items without creating intelligence items', async () => {

@@ -8,7 +8,8 @@ import { describe, expect, it } from 'vitest'
 import { createIntelligencePipeline } from '../application/intelligencePipeline'
 import {createInMemoryProfileStorage } from '@capabilities/data-sources'
 import { createSourceProfileStore } from '../application/sourceServices'
-import {createInMemoryIntelligencePipelineStateStorage, createIntelligencePipelineJsonStorage } from '@capabilities/data-sources'
+import { createInMemoryIntelligencePipelineStateStorage } from '@capabilities/intelligence'
+import { createIntelligencePipelineJsonStorage } from '@capabilities/intelligence'
 
 describe('intelligencePipelineStateStorage', () => {
   it('persists timeline entities across reloads', async () => {

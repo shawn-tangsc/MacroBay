@@ -9,5 +9,5 @@ export {
   normalizeCoingeckoUpdatedAt,
   parseCoingeckoGlobalPayload
 } from '../data-sources/adapters/metricParsers/coingeckoMarketParser'
-export { classifyMarketStructureMetric } from '../data-sources/application/sourceClassifiers/marketStructureMetricClassifier'
-export { evaluateMarketStructureRules } from '../data-sources/application/impactRules/marketStructureImpactRules'
+export { classifyMarketStructureMetric } from '@capabilities/intelligence'
+export { evaluateMarketStructureRules } from '@capabilities/intelligence'

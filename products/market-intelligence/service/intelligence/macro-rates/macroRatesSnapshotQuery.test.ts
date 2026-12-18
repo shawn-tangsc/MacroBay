@@ -8,7 +8,7 @@ import type { MacroRatesSnapshot } from './macroRatesSnapshotQuery'
 import { macroRatesSnapshotPublicPolicy } from '../../../contracts/macro/macroRatesSnapshotContracts'
 import { createMacroMarketStore, type MacroMarketStore } from '../macro-market/macroMarketStore'
 import {macroMarketRatesSeries } from '../macro-market/macroMarketSeries'
-import type {MetricIntelligenceEvent } from '@capabilities/data-sources'
+import type { MetricIntelligenceEvent } from '@capabilities/intelligence'
 
 const now = Date.parse('2026-10-14T12:00:00.000Z')
 const day = 86_400_000

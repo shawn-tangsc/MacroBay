@@ -41,9 +41,37 @@ const snapshot: IntelligencePipelineSnapshot = {
     detectedAt: '2026-12-18T00:00:00.000Z',
     revisionVersion: 'v1'
   }],
-  assessments: [{ assessmentId: 'assessment-1', itemId: 'item-1' }],
-  sentimentSignals: [{ signalId: 'signal-1', itemId: 'item-1' }],
-  sentimentAggregates: [{ aggregateId: 'aggregate-1', supportingItemIdsJson: '["item-1"]' }],
+  assessments: [{
+    assessmentId: 'assessment-1',
+    itemId: 'item-1',
+    assessmentType: 'rule',
+    alertDecision: 'timeline-only',
+    engineVersion: 'v1',
+    createdAt: '2026-12-18T00:00:00.000Z'
+  }],
+  sentimentSignals: [{
+    signalId: 'signal-1',
+    itemId: 'item-1',
+    scopeType: 'market-wide',
+    scopeKey: 'crypto',
+    horizon: '24h',
+    sourceGroup: 'mainstream-news',
+    sentimentLabel: 'neutral',
+    trustLevel: 'medium',
+    createdAt: '2026-12-18T00:00:00.000Z'
+  }],
+  sentimentAggregates: [{
+    aggregateId: 'aggregate-1',
+    scopeType: 'market-wide',
+    scopeKey: 'crypto',
+    horizon: '24h',
+    aggregateScore: 0,
+    aggregateLabel: 'neutral',
+    signalCount: 1,
+    supportingItemIdsJson: '["item-1"]',
+    updatedAt: '2026-12-18T00:00:00.000Z',
+    aggregateVersion: 'v1'
+  }],
   metricEvents: [{
     metricEventId: 'metric-1',
     itemId: 'item-1',
@@ -57,7 +85,22 @@ const snapshot: IntelligencePipelineSnapshot = {
     surpriseDirection: 'inline',
     metricVersion: 'v1'
   }],
-  impacts: [{ impactId: 'impact-1', itemId: 'item-1' }],
+  impacts: [{
+    impactId: 'impact-1',
+    itemId: 'item-1',
+    layer: 'macro',
+    scopeType: 'market-wide',
+    scopeKey: 'crypto',
+    direction: 'neutral',
+    magnitude: 2,
+    confidence: 0.5,
+    horizon: 'intraday',
+    reasoning: 'round-trip fixture',
+    evidenceJson: '[]',
+    ruleId: 'rule-1',
+    ruleVersion: 'v1',
+    createdAt: '2026-12-18T00:00:00.000Z'
+  }],
   updatedAt: '2026-12-18T00:00:00.000Z'
 }
 

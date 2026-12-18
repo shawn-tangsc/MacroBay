@@ -76,11 +76,8 @@ export type MarketEventState = {
   updatedAt: string
 }
 
-export type {
-  IntelligenceEventCluster,
-  IntelligenceItem,
-  IntelligenceItemRevision
-} from '@capabilities/data-sources'
+export type { IntelligenceItemRevision } from '@capabilities/data-sources'
+export type { IntelligenceEventCluster, IntelligenceItem } from '@capabilities/intelligence'
 
 export function createEmptyMarketEventState(now = new Date().toISOString()): MarketEventState {
   return { eventsById: {}, order: [], updatedAt: now }

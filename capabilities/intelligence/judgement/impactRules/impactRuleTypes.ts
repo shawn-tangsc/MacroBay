@@ -1,7 +1,7 @@
-import type { IntelligenceItem } from '../../schema/intelligenceRecord'
+import type { IntelligenceItem } from '../../schema/intelligenceItem'
 import type { MetricIntelligenceEvent } from '../../schema/intelligenceMetricEvent'
 import type { IntelligenceImpactDraft } from '../../schema/intelligenceImpact'
-import type { IntelligenceSourceDefinition } from '../../schema/intelligenceSource'
+import type { IntelligenceSourceDefinition } from '@capabilities/data-sources'
 
 export type ImpactRuleInput = {
   item: IntelligenceItem

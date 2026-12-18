@@ -1,4 +1,4 @@
-import type { IntelligenceWatchlistSymbolProjection, MonitoringScope } from '../schema/intelligenceRelevanceScope'
+import type { IntelligenceWatchlistSymbolProjection, MonitoringScope } from '@capabilities/data-sources'
 
 /*
  * 事件形状的本地镜像：`schema/marketEvent` 归 event-watch（G11-2），

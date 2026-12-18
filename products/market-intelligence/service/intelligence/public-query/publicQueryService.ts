@@ -3,9 +3,10 @@ import { randomUUID } from 'node:crypto'
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import {listIntelligenceSourceDefinitions } from '../application/sourceCatalog'
 import type { IntelligenceImpact } from '@capabilities/intelligence'
-import type {IntelligenceItem } from '@capabilities/data-sources'
-import type { IntelligenceSentimentAggregate, IntelligenceSentimentHorizon } from '@capabilities/intelligence'
+import type { IntelligenceItem } from '@capabilities/intelligence'
+import type { IntelligenceSentimentHorizon } from '@capabilities/intelligence'
 import type {IntelligenceSourceDefinition } from '@capabilities/data-sources'
+import type { IntelligenceSentimentAggregate } from '@capabilities/intelligence'
 import {
   compareIsoTime,
   isVisibleAsOf,

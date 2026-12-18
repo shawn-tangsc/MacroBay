@@ -26,9 +26,14 @@ export type MetricComparisonBasis =
 
 export type MetricSurpriseDirection = 'above' | 'below' | 'inline' | 'up' | 'down' | 'unknown'
 
-export type MetricIntelligenceEvent = {
-  metricEventId: string
-  itemId: string
+/**
+ * 采集侧只产出草稿；完整事件（带 `metricEventId` / `itemId` / `metricVersion`）
+ * 是判读形状，唯一一份在 `capabilities/intelligence/schema/intelligenceMetricEvent.ts`。
+ *
+ * 这里写成显式字段表而不是 `Omit<…>`：data-sources 不许 import 能力包（G11），
+ * 所以不能引用那边的类型做派生。两处字段必须一致——改一处就改另一处。
+ */
+export type MetricIntelligenceEventDraft = {
   sourceId: string
   metricKey: string
   metricName: string
@@ -43,10 +48,4 @@ export type MetricIntelligenceEvent = {
   surpriseDirection: MetricSurpriseDirection
   surpriseMagnitude?: number
   rawValueJson?: string
-  metricVersion: string
 }
-
-export type MetricIntelligenceEventDraft = Omit<
-  MetricIntelligenceEvent,
-  'metricEventId' | 'itemId' | 'metricVersion'
->

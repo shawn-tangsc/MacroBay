@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { MarketAnalysisContextAvailable } from '../../../contracts/marketAnalysisContracts'
-import type { IntelligenceItem } from '@capabilities/data-sources'
+import type { IntelligenceItem } from '@capabilities/intelligence'
 import type { NewsSentimentRecord } from '../schema/newsSentiment'
 import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
 import { appendTriggeredNewsFact, triggeredNewsForFreeze } from './analysisTriggeredNewsFact'

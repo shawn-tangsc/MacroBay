@@ -4,7 +4,7 @@ import type {
 } from '../../../contracts/macro/macroRatesSnapshotContracts'
 import type { MacroMarketStore } from '../macro-market/macroMarketStore'
 import {macroMarketRatesSeries } from '../macro-market/macroMarketSeries'
-import type {MetricIntelligenceEvent } from '@capabilities/data-sources'
+import type { MetricIntelligenceEvent } from '@capabilities/intelligence'
 
 export type MacroRatesSnapshot =
   | Readonly<{

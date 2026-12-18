@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildExchangeAnnouncementClusterKey, buildStatuspageClusterKey } from './clusterKeys'
 import { resolveCluster, titleSimilarity } from './clusterResolver'
-import type { IntelligenceEventCluster, IntelligenceItem } from '../schema/intelligenceRecord'
+import type { IntelligenceEventCluster, IntelligenceItem } from '../schema/intelligenceItem'
 
 describe('clusterResolver', () => {
   it('maps statuspage vendor incident id to one cluster', () => {
-    const clusterKey = buildStatuspageClusterKey('inc-123')
+    const clusterKey = 'statuspage:inc-123'
     const first = resolveCluster({
       candidate: candidate({
         clusterKey,
@@ -39,7 +38,7 @@ describe('clusterResolver', () => {
   it('does not cross-source merge exchange announcements in v1', () => {
     const first = resolveCluster({
       candidate: candidate({
-        clusterKey: buildExchangeAnnouncementClusterKey('binance-announcements', 'article-1'),
+        clusterKey: 'exchange:binance-announcements:article-1',
         clusterType: 'announcement',
         sourceGroup: 'exchange-announcement',
         sourceId: 'binance-announcements',
@@ -51,7 +50,7 @@ describe('clusterResolver', () => {
 
     const second = resolveCluster({
       candidate: candidate({
-        clusterKey: buildExchangeAnnouncementClusterKey('okx-latest-announcements', 'article-1'),
+        clusterKey: 'exchange:okx-latest-announcements:article-1',
         clusterType: 'announcement',
         sourceGroup: 'exchange-announcement',
         sourceId: 'okx-latest-announcements',

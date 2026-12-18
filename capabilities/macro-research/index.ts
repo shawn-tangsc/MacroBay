@@ -39,4 +39,4 @@ export {
   readMacroReleaseCadence,
   resolveMacroFreshnessWindowMs
 } from '../data-sources/application/macroSourceHealth'
-export { evaluateMacroRules } from '../data-sources/application/impactRules/macroImpactRules'
+export { evaluateMacroRules } from '@capabilities/intelligence'

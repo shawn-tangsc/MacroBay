@@ -8,9 +8,22 @@ import type {
   IntelligenceTranslationTargetLocale,
   TranslateIntelligenceItemsJobInput
 } from '../schema/intelligenceTranslation'
-import type { IntelligenceItem, IntelligenceItemRevision } from '../schema/intelligenceRecord'
+import type { IntelligenceItemRevision } from '../schema/intelligenceRecord'
 
 export const INTELLIGENCE_TRANSLATION_PROMPT_VERSION = 'intelligence-translation-v1'
+
+/**
+ * 采集层只借用条目上的身份与可翻字段；条目形状本身在
+ * `capabilities/intelligence/schema/intelligenceItem.ts`（G11-5 按符号切，2026-12-19）。
+ * 这里写结构化子集而不是引用那边，是因为 data-sources 不许 import 能力包（G11）。
+ */
+type TranslationItemShape = {
+  itemId: string
+  sourceId: string
+  title: string
+  summary?: string
+  language?: string
+}
 
 export function createDefaultTranslationSettings(
   appLanguage: 'zh-CN' | 'en-US'
@@ -81,12 +94,12 @@ export function computeTranslationSourceHash(input: {
   )
 }
 
-export function resolveItemSourceLanguage(item: IntelligenceItem, fallbackLanguage?: string): string {
+export function resolveItemSourceLanguage(item: TranslationItemShape, fallbackLanguage?: string): string {
   return item.language ?? fallbackLanguage ?? 'en'
 }
 
 export function resolveEffectiveRevision(
-  item: IntelligenceItem,
+  item: TranslationItemShape,
   revisions: IntelligenceItemRevision[]
 ): IntelligenceItemRevision | undefined {
   return [...revisions]
@@ -95,7 +108,7 @@ export function resolveEffectiveRevision(
 }
 
 export function buildItemTranslationFields(
-  item: IntelligenceItem,
+  item: TranslationItemShape,
   revision: IntelligenceItemRevision | undefined,
   settings: IntelligenceTranslationSettings
 ): { title?: string; summary?: string; body?: string; revisionId?: string } {
@@ -178,7 +191,7 @@ export function createTranslationGroupId(): string {
  */
 export function splitTranslationBatchBySource(
   input: TranslateIntelligenceItemsJobInput,
-  items: readonly Pick<IntelligenceItem, 'itemId' | 'sourceId'>[]
+  items: readonly Pick<TranslationItemShape, 'itemId' | 'sourceId'>[]
 ): TranslateIntelligenceItemsJobInput[] {
   if (!input.itemIds?.length) return [input]
   const sourceByItem = new Map(items.map((item) => [item.itemId, item.sourceId]))

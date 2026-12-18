@@ -10,7 +10,7 @@ import { createIntelligenceTranslationService } from './intelligenceTranslationS
 import {computeTranslationSourceHash, createDefaultTranslationSettings, resolveTargetLocale } from '@capabilities/data-sources'
 import {createInMemoryIntelligenceTranslationStorage } from '@capabilities/data-sources'
 import { INTELLIGENCE_TRANSLATE_ITEMS_JOB } from '../jobs/intelligenceJobIds'
-import type {IntelligenceItem } from '@capabilities/data-sources'
+import type { IntelligenceItem } from '@capabilities/intelligence'
 
 const sampleItem = (): IntelligenceItem => ({
   itemId: 'item-1',

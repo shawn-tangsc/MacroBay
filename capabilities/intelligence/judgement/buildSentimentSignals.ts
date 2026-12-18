@@ -1,6 +1,6 @@
 import type { IntelligenceAssessment } from '../schema/intelligenceAssessment'
 import type { IntelligenceImpact } from '../schema/intelligenceImpact'
-import type { IntelligenceItem } from '../schema/intelligenceRecord'
+import type { IntelligenceItem } from '../schema/intelligenceItem'
 import type { SentimentSignalInput } from '../schema/intelligenceSentiment'
 
 export function buildSentimentSignalFromImpact(

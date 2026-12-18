@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { IntelligenceItem } from '@capabilities/data-sources'
+import type { IntelligenceItem } from '@capabilities/intelligence'
 import { createAnalysisChangeResolver } from './analysisRuntimeChangeResolver'
 import { resolveItemDomain } from './analysisRuntimePayload'
 

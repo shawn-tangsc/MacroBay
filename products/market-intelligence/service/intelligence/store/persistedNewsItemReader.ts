@@ -1,5 +1,5 @@
-import type { IntelligenceItem } from '@capabilities/data-sources'
-import type { IntelligencePipelineSnapshot } from '@capabilities/data-sources'
+import type { IntelligenceItem } from '@capabilities/intelligence'
+import type { IntelligencePipelineSnapshot } from '@capabilities/intelligence'
 
 /**
  * 按 itemId 读**持久化的完整条目**（架构师 2026-12-02 审的落点）。

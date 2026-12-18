@@ -3,7 +3,7 @@ import {
   NEWS_INTERPRETATION_FAILURE_CODES, NEWS_INTERPRETATION_INSUFFICIENT_REASONS, NEWS_INTERPRETATION_NOT_ELIGIBLE_REASONS,
   type NewsInterpretationReadResult, type NewsInterpretationRequestResult
 } from '../../../contracts/marketAnalysisIpcContracts'
-import type { IntelligenceItem } from '@capabilities/data-sources'
+import type { IntelligenceItem } from '@capabilities/intelligence'
 import type { NewsSentimentRecord } from '../schema/newsSentiment'
 import type { EnqueueAnalysisRunInput, EnqueueAnalysisRunOutcome } from '../jobs/analysisRunEnqueue'
 import { interpretationAdmission } from './analysisNewsInterpretationAdmission'

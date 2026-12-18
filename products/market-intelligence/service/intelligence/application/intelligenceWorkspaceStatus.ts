@@ -3,7 +3,7 @@ import type {IntelligenceFocusMarket, IntelligenceSourceProfile, IntelligenceSou
 import {sourceRequiresCredential } from '@capabilities/data-sources'
 import type {IntelligenceSourceFreshnessStatus } from '@capabilities/data-sources'
 import {resolveSourceFreshnessStatus } from '@capabilities/data-sources'
-import type {MetricIntelligenceEvent } from '@capabilities/data-sources'
+import type { MetricIntelligenceEvent } from '@capabilities/intelligence'
 import {isDefillamaStablecoinRetiredPath } from '@capabilities/data-sources'
 import {getIntelligenceSourceDefinition, listIntelligenceSourceDefinitions } from './sourceCatalog'
 import type { IntelligencePipeline } from './intelligencePipeline'

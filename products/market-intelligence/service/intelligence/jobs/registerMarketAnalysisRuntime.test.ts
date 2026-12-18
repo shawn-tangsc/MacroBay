@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createJobRuntime } from '@platform/jobs'
 import type { JobHandler } from '@platform/jobs'
 
-import type { IntelligenceItem } from '@capabilities/data-sources'
+import type { IntelligenceItem } from '@capabilities/intelligence'
 import { buildEvidenceFingerprint } from '../analysis/analysisHash'
 import { INTELLIGENCE_EVENT_TOPICS } from '../schema/intelligenceEvents'
 import {

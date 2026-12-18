@@ -1,4 +1,4 @@
-import type { IntelligenceImpactDirection, IntelligenceImpactHorizon, IntelligenceImpactScopeType, IntelligenceLayer } from './intelligenceLayer'
+import type { IntelligenceImpactDirection, IntelligenceImpactHorizon, IntelligenceImpactScopeType, IntelligenceLayer } from '@capabilities/data-sources'
 
 export type IntelligenceImpactEvidence = {
   label: string

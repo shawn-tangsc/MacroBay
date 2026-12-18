@@ -1,4 +1,4 @@
-import { normalizePublishedAt, stripCdata, stripHtmlFragments } from './publishedAtNormalizer'
+import { normalizePublishedAt, stripCdata, stripHtmlFragments } from '@capabilities/data-sources'
 
 export type IntelligenceAssessmentStatus =
   | 'pending'
@@ -12,9 +12,9 @@ export type IntelligenceProcessingLabels = {
   isBackfill?: boolean
   assessmentStatus?: IntelligenceAssessmentStatus
   assessmentErrorCode?: string
-  intelligenceLayer?: import('../schema/intelligenceLayer').IntelligenceLayer
-  dataDomain?: import('../schema/intelligenceLayer').IntelligenceDataDomain
-  eventFamily?: import('../schema/intelligenceLayer').IntelligenceEventFamily
+  intelligenceLayer?: import('@capabilities/data-sources').IntelligenceLayer
+  dataDomain?: import('@capabilities/data-sources').IntelligenceDataDomain
+  eventFamily?: import('@capabilities/data-sources').IntelligenceEventFamily
   eventSubtype?: string
   metricEventId?: string
   relevanceOutcome?: import('./sourceClassifiers/sourceClassifierTypes').SourceRelevanceOutcome
