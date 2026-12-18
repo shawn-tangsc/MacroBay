@@ -46,7 +46,7 @@ import { buildEvidenceFingerprint } from '../analysis/analysisHash'
 import type { NewsInterpretationReadResult, NewsInterpretationRequestResult } from '../../../contracts/marketAnalysisIpcContracts'
 import { readCanonicalAsOf, readSignificanceSignals, readString } from './analysisRuntimePayload'
 import type { SignalsQueuedNotice } from '../signals/signalScanRunner'
-import { itemIdOfEscalationDedupeKey } from '../analysis/newsSentimentTriggerPolicy'
+import { itemIdOfEscalationDedupeKey } from '@capabilities/intelligence'
 import { createRuntimeSignalScanRunner } from '../signals/signalScanWiring'
 import { createSessionSlotChecks } from './analysisSessionSlotChecks'
 import { resolveTriggerFocus } from '../analysis/analysisTriggerFocus'
@@ -127,13 +127,13 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
   /** 按**归并键**取这条新闻的最新判定（模块闸与卡片共用同一个取法）。 */
   latestNewsSentimentByStoryKey?: (storyKey: string, asOf: string) => import('@capabilities/intelligence').NewsSentimentRecord | undefined
   /** 按条目取待升级行（升级规则要判时新与冷启动；那条链没有判定行可读）。 */
-  escalationByItemId?: (itemId: string) => import('../analysis/newsSentimentTriggerPolicy').NewsSentimentEscalationRow | undefined
+  escalationByItemId?: (itemId: string) => import('@capabilities/intelligence').NewsSentimentEscalationRow | undefined
   /** 本地只做翻译后，申猴第一问评分/事实要读原文：按 itemId 取正文文本；缺省只给标题与摘录。 */
   newsBodyOf?: (itemId: string) => string | undefined
   /** 判读推送门槛读口（评分侧 GDELT 三字段，装配根包 store）；缺省＝不知道→不推并留诊断。 */
   newsPushMagnitudeOf?: import('../analysis/analysisLineRegistry').AnalysisLinePersistDeps['newsPushMagnitudeOf']
   /** 殿行要的「这条新闻判成什么」读口（评分库，装配处注入）；读不到给 undefined，殿行只缺「结果」那半句。 */
-  newsJudgementOf?: (itemId: string) => import('../../../contracts/newsWorkLogContent').NewsWorkLogJudgement | undefined
+  newsJudgementOf?: (itemId: string) => import('@capabilities/intelligence').NewsWorkLogJudgement | undefined
   /** 殿详情量级三字段读口（评分库 scoring_json）；缺省＝不知道，整块缺席、不回落 strength。 */
   magnitudeOf?: (itemId: string) => import('@capabilities/intelligence').NewsMagnitude | undefined
   /** 自动分析冷启动基线；缺省时新闻闸把每条判「还没启用」并各记一行 skipped，可见可查。 */
@@ -207,7 +207,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
   const analysisOrchestrator = createAnalysisOrchestrator({
     ...(input.recordDragonHall === undefined ? {} : { recordDragonHall: input.recordDragonHall }),
     recordNewsDeepReview,
-    ...(newsMaterials === undefined ? {} : { recordNewsMaterials: (rows: readonly import('../../../contracts/newsMaterialFields').NewsMaterialRow[]) => { newsMaterials.append(rows) } }),
+    ...(newsMaterials === undefined ? {} : { recordNewsMaterials: (rows: readonly import('@capabilities/intelligence').NewsMaterialRow[]) => { newsMaterials.append(rows) } }),
     repository,
     // 原文存档：每次模型调用一行，提示词在调用前落盘、回答在回来后回填。存储那半在
     // `repository.analysisIo`，这里只是把它交给编排器，不另开一条写路径。

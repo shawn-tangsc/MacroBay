@@ -88,7 +88,7 @@ export type WorkLogStoreOptions = Readonly<{
    * 殿详情里申猴新闻分析那九块（2026-12-13）：装配根注入判定读口，store 不自己开评分库。
    * 不接＝不知道，详情字段缺席；接上才画得出「这条新闻是什么 / 传导 / 印证」。
    */
-  newsJudgementOf?: (itemId: string) => import('../../../contracts/newsWorkLogContent').NewsWorkLogJudgement | undefined
+  newsJudgementOf?: (itemId: string) => import('@capabilities/intelligence').NewsWorkLogJudgement | undefined
   /** 深评转出判据；不接＝不知道，殿不画「已转深评」那一行。 */
   isDeepReviewTransferred?: (runId: string) => boolean
   /**
@@ -107,7 +107,7 @@ export type WorkLogStoreOptions = Readonly<{
 
 /** 殿详情的两个跨库读口（装配根在拿到评分库与选题包库之后注入）。 */
 export type WorkLogDetailReaders = Readonly<{
-  newsJudgementOf?: (itemId: string) => import('../../../contracts/newsWorkLogContent').NewsWorkLogJudgement | undefined
+  newsJudgementOf?: (itemId: string) => import('@capabilities/intelligence').NewsWorkLogJudgement | undefined
   /** 量级三字段（评分库 scoring_json）：详情「为什么值得分析」用；缺席整块不画。 */
   magnitudeOf?: (itemId: string) => import('@capabilities/intelligence').NewsMagnitude | undefined
   /** 素材（评分组成/深评入参）：按条目读，缺就整块不画。 */

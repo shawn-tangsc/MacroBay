@@ -42,13 +42,13 @@ export const marketIntelligenceSkills: readonly ProductSkillRegistration[] = [
     id: 'daily-review-skill-v1',
     title: '复盘台',
     description: '同一场发布的第二次运行：只写跟首份比哪些读数变了、哪些没变，比不了的带理由码，不重写首屏结论。',
-    module: './agents/skills/daily-review'
+    module: '@capabilities/retrospect/skills/daily-review'
   },
   {
     id: 'market-trading-skill-v1',
     title: '交易厅',
     description: '量化交易策略、回测与 Polymarket 套利：把规则写成可检验的策略、扣完成本在历史上验证、算出预测市场的价差与容量；不下单、不承诺收益。',
-    module: './agents/skills/market-trading'
+    module: '@capabilities/trading-desk/skills/market-trading'
   },
   {
     id: 'publish-angle-skill-v1',

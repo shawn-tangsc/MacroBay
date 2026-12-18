@@ -1,4 +1,4 @@
-import { newsSentimentStorageReasonOfMessage, type NewsSentimentStorageReason } from '../../../contracts/newsSentimentStorage'
+import { newsSentimentStorageReasonOfMessage, type NewsSentimentStorageReason } from '@capabilities/intelligence'
 import type {
   NewsSentimentQuery,
   NewsSentimentSettings,

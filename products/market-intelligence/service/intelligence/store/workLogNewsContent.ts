@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import { newsWorkLogContentOf, type NewsWorkLogContent, type NewsWorkLogJudgement } from '../../../contracts/newsWorkLogContent'
+import { newsWorkLogContentOf, type NewsWorkLogContent, type NewsWorkLogJudgement } from '@capabilities/intelligence'
 import { newsMarketLinesOf } from './newsMarketLineSource'
 
 /**

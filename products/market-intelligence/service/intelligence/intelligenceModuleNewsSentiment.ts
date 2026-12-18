@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 
-import { newsSentimentStorageReasonOfMessage, type NewsSentimentStorageReason } from '../../contracts/newsSentimentStorage'
+import { newsSentimentStorageReasonOfMessage, type NewsSentimentStorageReason } from '@capabilities/intelligence'
 import { newsBudgetLimits } from '../../contracts/newsBudgetLimits'
 import { createNewsSentimentSettingsJsonStorage, createNewsSentimentSettingsStore } from '@capabilities/intelligence'
 import { createNewsSentimentLocalAsk, type NewsSentimentLocalTextInvoke } from '@capabilities/intelligence'

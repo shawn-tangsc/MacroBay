@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { NEWS_SENTIMENT_STORAGE_REASONS, newsSentimentStorageReasonOfMessage } from './newsSentimentStorage'
+import { NEWS_SENTIMENT_STORAGE_REASONS, newsSentimentStorageReasonOfMessage } from '@capabilities/intelligence'
 
 /**
  * 库打不开的三种原因（用户 2026-12-03「每次刚启动都是读取失败」）。

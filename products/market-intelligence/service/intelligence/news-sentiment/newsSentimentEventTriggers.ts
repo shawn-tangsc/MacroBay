@@ -1,6 +1,6 @@
 import type { SignalAnalysisRequest, SignalAnalysisOutcome } from '../jobs/requestSignalAnalysis'
 import type { NewsSentimentRecord } from '@capabilities/intelligence'
-import type { NewsSentimentEscalationRow } from '../analysis/newsSentimentTriggerPolicy'
+import type { NewsSentimentEscalationRow } from '@capabilities/intelligence'
 import { newsSentimentEscalationSignalOf, newsSentimentSignalOf, newsSentimentSignalWindow } from '../signals/newsSentimentSignals'
 
 /**

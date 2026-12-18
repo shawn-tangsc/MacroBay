@@ -1,4 +1,4 @@
-import { newsWorkLogTextOf } from '../../../contracts/newsWorkLogContent'
+import { newsWorkLogTextOf } from '@capabilities/intelligence'
 import type { NewsMaterials } from './newsMaterialStore'
 
 /**

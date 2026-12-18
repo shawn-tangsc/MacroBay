@@ -1,6 +1,6 @@
 import type { SignalWithWindow } from '../../../contracts/moduleSignalEvidence'
 import type { SignalAnalysisOutcome } from '../jobs/requestSignalAnalysis'
-import { itemIdOfEscalationDedupeKey } from '../analysis/newsSentimentTriggerPolicy'
+import { itemIdOfEscalationDedupeKey } from '@capabilities/intelligence'
 
 /**
  * 「这批信号已经入队了」→ 把待升级行标成已处理（用户 2026-12-10：一条升级只入队一次）。

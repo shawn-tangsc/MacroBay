@@ -10,7 +10,7 @@
  */
 import type { DatabaseSync } from 'node:sqlite'
 
-import type { NewsMaterialSource } from '../../../contracts/newsMaterialFields'
+import type { NewsMaterialSource } from '@capabilities/intelligence'
 import { allAgentRoles } from '../../../contracts/agentRoles'
 import { newsInterpretationTemplateText } from '../../../contracts/newsInterpretationTemplateText'
 import {

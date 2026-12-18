@@ -1,6 +1,6 @@
 import type { ModuleSignalModuleId } from '../../../contracts/moduleSignal'
 import { signalModuleOf } from './analysisTriggerSourcePolicy'
-import { decideNewsSentimentEscalation, decideNewsSentimentTrigger, newsSentimentEscalationTriggerKey, type NewsSentimentEscalationRow, type NewsSentimentTriggerInput } from './newsSentimentTriggerPolicy'
+import { decideNewsSentimentEscalation, decideNewsSentimentTrigger, newsSentimentEscalationTriggerKey, type NewsSentimentEscalationRow, type NewsSentimentTriggerInput } from '@capabilities/intelligence'
 
 /**
  * 模块闸：每个模块「该不该跑」的判断，按触发键分派（用户 2026-11-27 定）。

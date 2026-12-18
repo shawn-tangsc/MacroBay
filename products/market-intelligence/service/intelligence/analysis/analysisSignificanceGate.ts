@@ -4,8 +4,8 @@ import { normalizeMacroRouteMonths, type MacroRoute } from '../public-query/macr
 let observationAnnounced = false
 import { analysisSignificancePolicy, evaluateSignificance, type SignificanceDecision } from './analysisSignificancePolicy'
 import { moduleGateFor } from './analysisModuleGates'
-import type { NewsSentimentEscalationRow } from './newsSentimentTriggerPolicy'
-import type { NewsSentimentTriggerInput } from './newsSentimentTriggerPolicy'
+import type { NewsSentimentEscalationRow } from '@capabilities/intelligence'
+import type { NewsSentimentTriggerInput } from '@capabilities/intelligence'
 import { analysisRunLineOf, isGateEligible, isWeeklyRegimeTriggerKey } from './analysisTriggerSourcePolicy'
 import { isDailyMacroTriggerKey } from './analysisSchedulePolicy'
 import { projectPreviousBaseline, type PreviousSignificanceBaseline } from './previousSignificanceBaseline'

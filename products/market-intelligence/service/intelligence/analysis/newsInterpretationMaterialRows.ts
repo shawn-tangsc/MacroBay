@@ -1,5 +1,5 @@
 import type { NewsInterpretationRecord } from '../../../contracts/newsInterpretationContracts'
-import type { NewsMaterialRow } from '../../../contracts/newsMaterialFields'
+import type { NewsMaterialRow } from '@capabilities/intelligence'
 
 /**
  * 判读这一侧拆出来的素材行（用户 2026-12-13：按字段存，不按整段原文存）。

@@ -179,6 +179,19 @@ export { findItemIdByTitleFrom } from './news-sentiment/newsSentimentTitleLookup
 export { createNewsStoryPeerReader } from './news-sentiment/newsStoryPeerReader'
 export { isUsableChineseTitle, usableTranslatedTitle } from './news-sentiment/newsTitleLanguage'
 
+/* ── 新闻情绪契约与触发策略（contracts/ + newsSentimentTriggerPolicy） ──────
+ * 第 2 批搬入：到达提醒句式、材料字段、工作记录内容、存储原因、触发/升级策略。
+ * newsBudgetLimits 判回产品（产品策略数值，将来经端口注入），不在这里导出。 */
+export { NEWS_ARRIVAL_HEADLINE_LIMIT, newsArrivalTemplates, readerTimeLabel, renderNewsArrival } from './contracts/newsArrivalSentences'
+export { newsMaterialFieldOf, newsMaterialFields } from './contracts/newsMaterialFields'
+export type { NewsMaterialRow, NewsMaterialSource } from './contracts/newsMaterialFields'
+export { NEWS_SENTIMENT_STORAGE_REASONS, newsSentimentStorageReasonOfMessage } from './contracts/newsSentimentStorage'
+export type { NewsSentimentStorageReason } from './contracts/newsSentimentStorage'
+export { newsWorkLogContentOf, newsWorkLogSummaryOf, newsWorkLogTextOf } from './contracts/newsWorkLogContent'
+export type { NewsWorkLogContent, NewsWorkLogJudgement } from './contracts/newsWorkLogContent'
+export { decideNewsSentimentEscalation, decideNewsSentimentTrigger, itemIdOfEscalationDedupeKey, newsSentimentDedupeKey, newsSentimentEligible, newsSentimentEscalationDedupeKey, newsSentimentEscalationTriggerKey, newsSentimentTriggerKey, newsSentimentTriggerPolicy } from './news-sentiment/newsSentimentTriggerPolicy'
+export type { NewsSentimentEscalationRow, NewsSentimentSkipReason, NewsSentimentTriggerInput } from './news-sentiment/newsSentimentTriggerPolicy'
+
 /* ── 留底座的过渡转发（canonical 在 @capabilities/data-sources，G11 收口时收回） ──
  * 这两件 schema 的消费者在采集底座内部（sourceAdapter / intelligenceSource / monitoringScope /
  * 日历与源定义），随包搬会让 data-sources 反向 import 能力包（G11 红），所以真源留在底座。

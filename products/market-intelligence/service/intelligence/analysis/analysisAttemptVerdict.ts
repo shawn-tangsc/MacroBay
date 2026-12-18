@@ -1,6 +1,6 @@
 import type { NewsSentimentRecord } from '@capabilities/intelligence'
 import { itemIdOfStoryKey } from '@capabilities/intelligence'
-import type { NewsSentimentTriggerInput } from './newsSentimentTriggerPolicy'
+import type { NewsSentimentTriggerInput } from '@capabilities/intelligence'
 
 /**
  * 「这次尝试那条新闻的最新判定」：按**归并键**（storyKey）读，与模块闸同一条链。

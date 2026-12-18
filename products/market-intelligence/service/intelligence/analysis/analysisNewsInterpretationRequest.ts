@@ -8,7 +8,7 @@ import type { NewsSentimentRecord } from '@capabilities/intelligence'
 import type { EnqueueAnalysisRunInput, EnqueueAnalysisRunOutcome } from '../jobs/analysisRunEnqueue'
 import { interpretationAdmission } from './analysisNewsInterpretationAdmission'
 import { interpretationKindForGroup } from './analysisInterpretationKind'
-import { newsSentimentTriggerPolicy } from './newsSentimentTriggerPolicy'
+import { newsSentimentTriggerPolicy } from '@capabilities/intelligence'
 import { createNewsInterpretationReader } from './analysisNewsInterpretationRead'
 import type { PreparationDependencies } from './analysisSnapshotPreparation'
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { newsWorkLogContentOf } from '../../../contracts/newsWorkLogContent'
+import { newsWorkLogContentOf } from '@capabilities/intelligence'
 import type { NewsSentimentRecord } from '@capabilities/intelligence'
 import { createNewsSentimentJudgementReader } from '@capabilities/intelligence'
 import { createNewsSentimentSqliteStore } from '@capabilities/intelligence'

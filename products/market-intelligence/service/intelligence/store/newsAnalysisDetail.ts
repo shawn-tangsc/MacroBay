@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { productSourceCatalogReader } from '../application/sourceRegistryPorts'
 
-import { newsWorkLogSummaryOf, type NewsWorkLogJudgement } from '../../../contracts/newsWorkLogContent'
+import { newsWorkLogSummaryOf, type NewsWorkLogJudgement } from '@capabilities/intelligence'
 import type { NewsInterpretationRecord } from '../../../contracts/newsInterpretationContracts'
 import { analysisCallCountOf } from './workLogRunTokens'
 import { newsReadingLabelOf } from '../analysis/newsReadingLabel'

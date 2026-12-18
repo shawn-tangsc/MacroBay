@@ -25,7 +25,7 @@ export async function admitNewsItemByTranslation(input: Readonly<{
   invokeText: NewsSentimentInvokeText | undefined
   takeCall: () => boolean
   store: Pick<NewsSentimentStore, 'upsertSentiment'>
-  recordNewsMaterials?: (rows: readonly import('../../../contracts/newsMaterialFields').NewsMaterialRow[]) => void
+  recordNewsMaterials?: (rows: readonly import('@capabilities/intelligence').NewsMaterialRow[]) => void
   shouldTrigger: boolean
   now: () => string
 }>): Promise<NewsSentimentRecord> {

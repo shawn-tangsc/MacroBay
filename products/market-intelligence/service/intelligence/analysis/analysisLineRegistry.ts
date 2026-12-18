@@ -71,7 +71,7 @@ export type AnalysisLinePersistDeps = Readonly<{
    * 把这次判读拆出的**素材行**写进素材表（用户 2026-12-13：按字段存，不按整段存）。
    * 表归评分侧那条线建，这里只交行；不注入＝不写（老装配一字不变），写失败只记诊断、不改判读结果。
    */
-  recordNewsMaterials?: (rows: readonly import('../../../contracts/newsMaterialFields').NewsMaterialRow[]) => void
+  recordNewsMaterials?: (rows: readonly import('@capabilities/intelligence').NewsMaterialRow[]) => void
   /** 冻结快照：市场推送要写 as-of，新闻线只读不改。 */
   snapshot: EvidenceSnapshot
   now: string

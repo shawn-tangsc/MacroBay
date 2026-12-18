@@ -78,7 +78,7 @@ type RepositoryInput = ({ filePath: string; storage?: never } | { storage: Marke
    * 殿行要的「新闻判定」读取口（Chief 2026-12-11）：
    * runId 在本库、判定在评分库，写点拿不到新闻库，所以由装配处注入；不注入＝殿行只有标题没有结果。
    */
-  newsJudgementOf?: (itemId: string) => import('../../../contracts/newsWorkLogContent').NewsWorkLogJudgement | undefined
+  newsJudgementOf?: (itemId: string) => import('@capabilities/intelligence').NewsWorkLogJudgement | undefined
   /**
    * 殿行「这一次花了多少」：逐次模型调用的真实用量（Chief 2026-12-12）。
    * 只有装配处看得见服务端回报；不注入就只落调用次数。**字符数不许当 token 传进来。**
@@ -111,7 +111,7 @@ function createRepository(
   sqlite: MarketAnalysisSqlite,
   owned: boolean,
   stores: MarketAnalysisRepositoryStores,
-  newsJudgementOf?: (itemId: string) => import('../../../contracts/newsWorkLogContent').NewsWorkLogJudgement | undefined,
+  newsJudgementOf?: (itemId: string) => import('@capabilities/intelligence').NewsWorkLogJudgement | undefined,
   runUsagesOf?: (runId: string) => readonly import('./workLogRunTokens').RunCallUsage[] | undefined
 ) {
   const { analysisIo, records, retry } = stores

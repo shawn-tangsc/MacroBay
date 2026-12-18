@@ -1,6 +1,6 @@
 import type { NewsSentimentStore } from '@capabilities/intelligence'
 import type { NewsSentimentRecord } from '@capabilities/intelligence'
-import type { NewsSentimentEscalationRow } from '../analysis/newsSentimentTriggerPolicy'
+import type { NewsSentimentEscalationRow } from '@capabilities/intelligence'
 
 /**
  * 新闻线信号的两个读口：判定行与待升级行。

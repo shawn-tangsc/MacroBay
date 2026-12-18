@@ -1,5 +1,5 @@
 import { createNewsSentimentJudgementReader } from '@capabilities/intelligence'
-import type { NewsWorkLogJudgement } from '../../../contracts/newsWorkLogContent'
+import type { NewsWorkLogJudgement } from '@capabilities/intelligence'
 import type { NewsSentimentRecord } from '@capabilities/intelligence'
 
 type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void

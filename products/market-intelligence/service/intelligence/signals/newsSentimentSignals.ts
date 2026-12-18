@@ -3,7 +3,7 @@ import { moduleSignalPolicy, signalTriggerKey } from '../../../contracts/moduleS
 import { deservesPush } from '@capabilities/intelligence'
 import type { SignalWithWindow } from '../../../contracts/moduleSignalEvidence'
 import type { NewsSentimentRecord } from '@capabilities/intelligence'
-import { decideNewsSentimentTrigger, newsSentimentDedupeKey, newsSentimentEscalationDedupeKey, newsSentimentTriggerPolicy, type NewsSentimentEscalationRow } from '../analysis/newsSentimentTriggerPolicy'
+import { decideNewsSentimentTrigger, newsSentimentDedupeKey, newsSentimentEscalationDedupeKey, newsSentimentTriggerPolicy, type NewsSentimentEscalationRow } from '@capabilities/intelligence'
 import { withRuleWindow, type ModuleSignalQuery } from './moduleSignalQuery'
 
 /**

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { NewsSentimentSkipReason } from '../../../../service/intelligence/analysis/newsSentimentTriggerPolicy'
+import type { NewsSentimentSkipReason } from '@capabilities/intelligence'
 import { productText } from '../../../shared/i18n/productText'
 import { newsSentimentAutoAnalysisSentence } from './newsSentimentAutoAnalysisCopy'
 

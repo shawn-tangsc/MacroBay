@@ -1,4 +1,4 @@
-import type { NewsMaterialRow } from '../../../contracts/newsMaterialFields'
+import type { NewsMaterialRow } from '@capabilities/intelligence'
 import type { NewsSentimentRecord } from '@capabilities/intelligence'
 
 /**

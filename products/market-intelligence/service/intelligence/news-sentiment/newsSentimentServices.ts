@@ -155,7 +155,7 @@ export function createNewsSentimentServices(
     store,
     // 本地只保留标题翻译（2026-12-16）：权重评分与其余判读从申猴第一问开始做。
     translationOnly: true,
-    ...(newsMaterialStore === undefined ? {} : { recordNewsMaterials: (rows: readonly import('../../../contracts/newsMaterialFields').NewsMaterialRow[]) => { newsMaterialStore.append(rows) } }),
+    ...(newsMaterialStore === undefined ? {} : { recordNewsMaterials: (rows: readonly import('@capabilities/intelligence').NewsMaterialRow[]) => { newsMaterialStore.append(rows) } }),
     settingsStore: newsSentimentSettingsStore,
     ...(hooks?.getProviderState ? { getProviderState: hooks.getProviderState } : {}),
     invoke: structuredModelInvocation.invoke,

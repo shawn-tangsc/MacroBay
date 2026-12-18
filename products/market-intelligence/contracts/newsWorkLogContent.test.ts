@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { newsWorkLogContentOf, newsWorkLogSummaryOf } from './newsWorkLogContent'
+import { newsWorkLogContentOf, newsWorkLogSummaryOf } from '@capabilities/intelligence'
 
 /**
  * 殿行摘要口径（Chief 2026-12-12）：`影响哪些市场 · 谁最关心`。

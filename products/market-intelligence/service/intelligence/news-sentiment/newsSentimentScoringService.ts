@@ -91,7 +91,7 @@ export function createNewsSentimentScoringService(deps: {
   /** 平台通知口（阈值推送 + 桌面提醒共用）：见 `newsSentimentNotificationPort`。 */
   notificationDelivery?: NewsSentimentNotificationPort
   /** 素材表写入口（用户 2026-12-13）：一次评分把解析结果按字段写行；写失败只记诊断。 */
-  recordNewsMaterials?: (rows: readonly import('../../../contracts/newsMaterialFields').NewsMaterialRow[]) => void
+  recordNewsMaterials?: (rows: readonly import('@capabilities/intelligence').NewsMaterialRow[]) => void
   /**
    * 本地只做翻译（2026-12-16）：不再问本地判定模型任何判断问题，只翻译标题并写一条准入记录；
    * 量级权重评分与其余判读由申猴第一问开始做。

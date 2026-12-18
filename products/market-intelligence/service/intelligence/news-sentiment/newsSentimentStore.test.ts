@@ -6,9 +6,9 @@ import { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import type { NewsDocumentRecord, NewsSentimentRecord } from '@capabilities/intelligence'
-import { newsSentimentStorageReasonOfMessage } from '../../../contracts/newsSentimentStorage'
+import { newsSentimentStorageReasonOfMessage } from '@capabilities/intelligence'
 import { createNewsSentimentSqliteStore, newsSentimentStoragePolicy } from '@capabilities/intelligence'
-import { decideNewsSentimentTrigger } from '../analysis/newsSentimentTriggerPolicy'
+import { decideNewsSentimentTrigger } from '@capabilities/intelligence'
 
 const BASE: NewsDocumentRecord = {
   itemId: 'item-a',

@@ -1,4 +1,4 @@
-import { newsMaterialFieldOf } from '../../../contracts/newsMaterialFields'
+import { newsMaterialFieldOf } from '@capabilities/intelligence'
 import { newsEventKindLabelOf } from '../../../contracts/newsEventKindLabels'
 import type { NewsMaterials } from './newsMaterialStore'
 import { deservesPush, entersList, isDeepReviewCandidate, type NewsMagnitude } from '@capabilities/intelligence'

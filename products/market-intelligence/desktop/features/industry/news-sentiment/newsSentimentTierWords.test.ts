@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { OPEN_SENTIMENT_ACTION_KEY } from '../../../../contracts/notificationEventKeys'
-import { newsArrivalTemplates } from '../../../../contracts/newsArrivalSentences'
+import { newsArrivalTemplates } from '@capabilities/intelligence'
 import { marketIntelligenceNotificationCopy } from '../../../shared/i18n/text/notifications'
 import { intelligenceNotificationText } from '../../../settings/intelligence-notification/text'
 import { productText } from '../../../shared/i18n/productText'

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { analysisModuleGates, moduleGateFor, type ModuleGateInput } from './analysisModuleGates'
-import type { NewsSentimentTriggerInput } from './newsSentimentTriggerPolicy'
+import type { NewsSentimentTriggerInput } from '@capabilities/intelligence'
 
 /**
  * 模块闸表（用户 2026-11-27 定）。

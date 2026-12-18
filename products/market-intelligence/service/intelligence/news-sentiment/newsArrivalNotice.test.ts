@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
-import { NEWS_ARRIVAL_HEADLINE_LIMIT, readerTimeLabel, renderNewsArrival } from '../../../contracts/newsArrivalSentences'
+import { NEWS_ARRIVAL_HEADLINE_LIMIT, readerTimeLabel, renderNewsArrival } from '@capabilities/intelligence'
 import {
   buildNewsArrivalRequest,
   isNewsArrivalFresh,

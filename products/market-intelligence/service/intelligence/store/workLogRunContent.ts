@@ -33,7 +33,7 @@ export function runContentOf(input: Readonly<{
    * 按当前读者时区现算（Chief 2026-12-15 拍口子）——存一个跟随时区变的布尔会与时间轴打架。
    */
   queuedAt: string
-  newsJudgementOf?: (itemId: string) => import('../../../contracts/newsWorkLogContent').NewsWorkLogJudgement | undefined
+  newsJudgementOf?: (itemId: string) => import('@capabilities/intelligence').NewsWorkLogJudgement | undefined
 }>): RunContent | undefined {
   const { database, runId, status, triggerKey } = input
   const sessionOpenRun = { runId, triggerKey, queuedAt: input.queuedAt }

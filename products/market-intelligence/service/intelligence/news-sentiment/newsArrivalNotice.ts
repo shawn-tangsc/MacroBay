@@ -4,7 +4,7 @@ import {
   MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS,
   OPEN_SENTIMENT_ACTION_KEY
 } from '../../../contracts/notificationEventKeys'
-import { renderNewsArrival } from '../../../contracts/newsArrivalSentences'
+import { renderNewsArrival } from '@capabilities/intelligence'
 import { isRoutineNewsNotice } from '@capabilities/intelligence'
 import { entersList, type NewsMagnitude } from '@capabilities/intelligence'
 

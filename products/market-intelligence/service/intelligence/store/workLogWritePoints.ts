@@ -154,7 +154,7 @@ const RECONCILED_DETAIL_CODES = RECONCILED_RUN_DETAIL_CODES
 export function createWorkLogWritePoints(input: Readonly<{
   database: DatabaseSync
   workLog: WorkLogStore
-  newsJudgementOf?: (itemId: string) => import('../../../contracts/newsWorkLogContent').NewsWorkLogJudgement | undefined
+  newsJudgementOf?: (itemId: string) => import('@capabilities/intelligence').NewsWorkLogJudgement | undefined
 }>): WorkLogWritePoints {
   const { database, workLog, newsJudgementOf } = input
 

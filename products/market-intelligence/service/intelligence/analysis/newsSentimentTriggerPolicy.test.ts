@@ -15,7 +15,7 @@ import {
   newsSentimentTriggerKey,
   type NewsSentimentEscalationRow,
   type NewsSentimentTriggerInput
-} from './newsSentimentTriggerPolicy'
+} from '@capabilities/intelligence'
 
 /**
  * 重点舆情自动触发（2026-12-16 起：新新闻一条都不筛内容，只挡历史）。
