@@ -1,6 +1,6 @@
 import type { SignalRequestPort } from '../contracts/newsSentimentPorts'
-import type { NewsSentimentRecord } from '@capabilities/intelligence'
-import type { NewsSentimentEscalationRow } from '@capabilities/intelligence'
+import type { NewsSentimentRecord } from '../schema/newsSentiment'
+import type { NewsSentimentEscalationRow } from './newsSentimentTriggerPolicy'
 import { newsSentimentEscalationSignalOf, newsSentimentSignalOf, newsSentimentSignalWindow } from './newsSentimentSignals'
 
 /**

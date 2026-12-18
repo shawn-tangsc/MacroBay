@@ -35,7 +35,13 @@ function platformInvoke(method: string, payload?: unknown): Promise<unknown> {
  * 放在渲染层这一侧：三种原因读者要做的事不同，界面按它分三种说法，别合成一句「暂时不可用」。
  * 服务侧视图一个字不加（那个文件正贴 500 行门禁），原因只在读不到的返回里出现。
  */
-export type NewsSentimentUnavailableView = NewsSentimentView & { unavailableReason?: NewsSentimentStorageReason }
+import type {
+  NewsSentimentUnavailableView,
+} from '@capabilities/intelligence'
+
+export type {
+  NewsSentimentUnavailableView,
+}
 
 export type NewsSentimentClient = Readonly<{
   query: (input: NewsSentimentQuery) => Promise<NewsSentimentUnavailableView>

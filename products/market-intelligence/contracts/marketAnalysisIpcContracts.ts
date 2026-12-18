@@ -119,29 +119,18 @@ export const NEWS_INTERPRETATION_NOT_ELIGIBLE_REASONS = Object.freeze({
 
 export type NewsInterpretationNotEligibleReason = (typeof NEWS_INTERPRETATION_NOT_ELIGIBLE_REASONS)[keyof typeof NEWS_INTERPRETATION_NOT_ELIGIBLE_REASONS]
 
-/** 已有解读依据的范围：界面在 11px 那行只用 `factCount`，写「N 条证据」用 `evidenceRefCount`（两者不相等）。 */
-export type NewsInterpretationEvidenceScope = Readonly<{
-  asOf: string
-  dataCutoff: string
-  factCount: number
-  evidenceRefCount: number
-  domains: readonly string[]
-}>
+import type {
+  NewsInterpretationEvidenceScope,
+  NewsInterpretationLastRun,
+  NewsInterpretationReadResult
+} from '@capabilities/intelligence'
 
-/**
- * 最近一次按条运行结束了、但没有正文：读者点过这一条，等到的是失败。
- *
- * 没有这一档，失败在界面上只能表现为「正在生成」停在那里——运行结束、摘要没有，只读接口回
- * `none`，界面分不出「还没点过」和「点了、失败了」。`failureCode` 是运行自己的码（取消这类
- * 终态没有码时为 null），界面按它决定「再试一次」还是「去看原因」。
- */
-export type NewsInterpretationLastRun = Readonly<{
-  runId: string
-  status: 'failed' | 'invalid-output' | 'cancelled' | 'stale' | 'superseded'
-  failureCode: string | null
-  /** 运行结束时刻；旧记录可能只有排队时刻。 */
-  finishedAt: string | null
-}>
+export type {
+  NewsInterpretationEvidenceScope,
+  NewsInterpretationLastRun,
+  NewsInterpretationReadResult
+}
+
 
 /**
  * 只读结果（R37 §9.2 / §9.3）：判断「查看 / 再次解读」只比 `evidenceFingerprint` 与
@@ -151,42 +140,6 @@ export type NewsInterpretationLastRun = Readonly<{
  * 「available」的定义就是「有已发布摘要、且此刻读得到」：摘要行会被保留策略删掉，而运行行可能
  * 因为被别的账本引用而留下来；只回 `runId` 就是「成功但空节」，正是这一节存在的理由要避免的。
  */
-export type NewsInterpretationReadResult =
-  | Readonly<{
-    itemId: string
-    state: 'none'
-    /** 此刻会冻结成的证据指纹；算不出来（这条建不出证据引用）时为 null。 */
-    currentEvidenceFingerprint: string | null
-    /** 指纹算不出来时的具名原因（`item-not-found`/`no-group`/`fingerprint-timeout`/上游码）。 */
-    currentEvidenceFingerprintReason?: string
-    /** 最近一次按条运行失败了才有：界面据此显示失败态并给重试，而不是停在「正在生成」。 */
-    lastRun?: NewsInterpretationLastRun
-  }>
-  | Readonly<{
-    itemId: string
-    state: 'in-flight'
-    runId: string
-    currentEvidenceFingerprint: string | null
-    /** 指纹算不出来时的具名原因（`item-not-found`/`no-group`/`fingerprint-timeout`/上游码）。 */
-    currentEvidenceFingerprintReason?: string
-  }>
-  | Readonly<{
-    itemId: string
-    state: 'available'
-    runId: string
-    /** 正文的入口：`getSummary({ id })` 收的就是它。 */
-    summaryId: string
-    generatedAt: string
-    snapshotHash: string
-    dataAsOf: string
-    evidenceScope: NewsInterpretationEvidenceScope
-    evidenceFingerprint: string
-    currentEvidenceFingerprint: string | null
-    /** 指纹算不出来时的具名原因（`item-not-found`/`no-group`/`fingerprint-timeout`/上游码）。 */
-    currentEvidenceFingerprintReason?: string
-    /** 触发事实在快照里的显示名（标题）。界面按 `subjectLabel ?? subject` 取值。 */
-    subjectLabel?: string
-  }>
 
 /**
  * 写端点的载荷：与只读同形，但**各写各的读取器**——一条命令一个读取器，改一条不会悄悄改到另一条。

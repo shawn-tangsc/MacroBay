@@ -7,9 +7,9 @@ import {
 const PRODUCT_ID = 'market-intelligence'
 
 /** 只读结果的三种真话 + 一种「这次没读到」：后者不冒充 none（那是「确实没有解读」）。 */
-export type NewsInterpretationReadView =
-  | NewsInterpretationReadResult
-  | Readonly<{ state: 'unreadable'; itemId: string }>
+import type { NewsInterpretationReadView } from '@capabilities/intelligence'
+
+export type { NewsInterpretationReadView }
 
 /**
  * 按条「AI 解读」的只读客户端（R37）。
