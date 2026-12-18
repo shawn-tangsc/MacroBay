@@ -132,7 +132,7 @@ export const marketIntelligenceSkills: readonly ProductSkillRegistration[] = [
     id: 'positioning-skill-v1',
     title: '合约赌坊（戌狗）',
     description: '持仓量（15 分钟桶）与资金费率的符号反转：杠杆在加还是在去、谁在付费。',
-    module: './agents/skills/positioning'
+    module: '@capabilities/derivatives/skills/positioning'
   },
   {
     id: 'session-open-skill-v1',

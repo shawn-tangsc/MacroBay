@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest'
  * 四步的顺序、只用大户持仓比、两个资产不许取平均、费率必须带符号、触发的三条件、
  * 「没有 2 小时分析冷却」、失败与记录怎么落。这些句子被删或被挪位，模型的分析顺序就跟着变。
  */
-const SKILL = readFileSync(join(import.meta.dirname, '..', 'skills', 'positioning', 'SKILL.md'), 'utf8')
+const SKILL = readFileSync(join(import.meta.dirname, 'SKILL.md'), 'utf8')
 
 const stepTitles = [
   '### 第 1 步 · 四象限',

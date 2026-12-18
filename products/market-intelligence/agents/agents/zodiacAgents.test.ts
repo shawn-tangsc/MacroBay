@@ -24,17 +24,18 @@ import { buildRosterPlans, ENABLED_ROSTER_IDS } from '@platform/ai/agent/capabil
  */
 const SKILLS_DIR = join(import.meta.dirname, '..', 'skills')
 const SHARED_SKILLS_DIR = join(import.meta.dirname, '../../../../capabilities/shared-skills')
-/** 能力包技能根（架构师 2026-12-18）：`publish-*` 六本已搬进 we-media，产品根不再有。 */
-const CAPABILITY_SKILLS_DIR = join(import.meta.dirname, '../../../../capabilities/we-media/skills')
-const EVENT_WATCH_SKILLS_DIR = join(import.meta.dirname, '../../../../capabilities/event-watch/skills')
+/** 能力包技能根（架构师 2026-12-18）：`publish-*`、日历、`funds`、`positioning` 都已搬进各自能力包。 */
+const CAPABILITIES_DIR = join(import.meta.dirname, '../../../../capabilities')
 
 function skillFile(dir: string): string {
   const productPath = join(SKILLS_DIR, dir, 'SKILL.md')
   if (existsSync(productPath)) return productPath
-  const capabilityPath = join(CAPABILITY_SKILLS_DIR, dir, 'SKILL.md')
-  if (existsSync(capabilityPath)) return capabilityPath
-  const eventWatchPath = join(EVENT_WATCH_SKILLS_DIR, dir, 'SKILL.md')
-  return existsSync(eventWatchPath) ? eventWatchPath : join(SHARED_SKILLS_DIR, dir, 'SKILL.md')
+  for (const holder of readdirSync(CAPABILITIES_DIR, { withFileTypes: true })) {
+    if (!holder.isDirectory()) continue
+    const capabilityPath = join(CAPABILITIES_DIR, holder.name, 'skills', dir, 'SKILL.md')
+    if (existsSync(capabilityPath)) return capabilityPath
+  }
+  return join(SHARED_SKILLS_DIR, dir, 'SKILL.md')
 }
 
 describe('小弟命名：名＋姓，姓随主人（用户 2026-12-11）', () => {
