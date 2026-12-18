@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import { productText } from '../../../shared/i18n/productText'
-import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
+import type { DashboardPositioningViewState, PositioningCells } from '@capabilities/derivatives/ui'
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import type { DashboardLiquidationState } from '@capabilities/derivatives/ui'
 import { CockpitCardSlot } from './CockpitCardSlot'
@@ -95,6 +95,7 @@ async function mount(props: Readonly<{
   ratio?: Extract<LongShortRatioResult, { state: 'available' }>
   /** 实时现价（宿主从行情快照读好交进来）；不给就按夹具里那份清算快照的价，只为让老用例数字不变。 */
   quote?: { price: number }
+  cells?: PositioningCells
   onOpen?: () => void
 }> = {}): Promise<HTMLElement> {
   const host = document.createElement('div')
@@ -117,6 +118,7 @@ async function mount(props: Readonly<{
         ...(props.liquidation === undefined ? {} : { liquidation: props.liquidation }),
         ...(props.ratio === undefined ? {} : { ratio: { state: { state: 'available', result: props.ratio }, reload: () => undefined } }),
         ...(quotePrice === undefined ? {} : { quote: { price: quotePrice } }),
+        ...(props.cells === undefined ? {} : { cells: props.cells }),
         ...(props.onOpen === undefined ? {} : { onOpen: props.onOpen })
       })
     })
@@ -220,6 +222,33 @@ describe('「还在读」不许显示成「未接」（没有 / 拿不到 / 还�
     const host = await mount({ liquidation: { state: { state: 'loading' }, reload: () => undefined } })
     expect(host.querySelector('#mv1')?.textContent).toBe(CARD.liquidationLoading)
     expect(host.querySelector('#mv1')?.textContent).not.toBe(CARD.notConnected)
+  })
+})
+
+describe('两格的三种「不读」各说各的词（没配置 / 未启用 / 没读到，都不是「未接」）', () => {
+  const cellsWith = (state: 'missing' | 'disabled' | 'unreadable'): PositioningCells => ({
+    oi: state,
+    funding: state,
+    reasons: {}
+  })
+  const availableFunding = { state: 'available', btc: [{ observedAt: '2026-12-09T00:00:00.000Z', ratePercent: 0.0001 }], eth: [] } as never
+
+  it('没配置 → 写「没配置」', async () => {
+    const host = await mount({ funding: availableFunding, cells: cellsWith('missing') })
+    expect(host.querySelector('#fundVal')?.textContent).toBe(CARD.cellMissing)
+    expect(host.querySelector('#fundVal')?.textContent).not.toBe(CARD.notConnected)
+  })
+
+  it('未启用 → 写「未启用」', async () => {
+    const host = await mount({ funding: availableFunding, cells: cellsWith('disabled') })
+    expect(host.querySelector('#fundVal')?.textContent).toBe(CARD.cellDisabled)
+    expect(host.querySelector('#fundVal')?.textContent).not.toBe(CARD.notConnected)
+  })
+
+  it('没读到 → 写「没读到」', async () => {
+    const host = await mount({ funding: availableFunding, cells: cellsWith('unreadable') })
+    expect(host.querySelector('#fundVal')?.textContent).toBe(CARD.cellUnreadable)
+    expect(host.querySelector('#fundVal')?.textContent).not.toBe(CARD.notConnected)
   })
 })
 

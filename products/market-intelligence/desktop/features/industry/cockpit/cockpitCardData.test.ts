@@ -495,9 +495,18 @@ describe('加载文案是必填的（缺了是装配错，不是屏上退回「�
     const rendered = cockpitRenderFromView(cockpitCardView({ asset: 'btc' }), { ...TEXT, fundingLoading: undefined })
     // @ts-expect-error `fundingEmpty` 必填（「确实没有」与「拿不到」分开，缺了装不起来）。
     const noEmpty = cockpitRenderFromView(cockpitCardView({ asset: 'btc' }), { ...TEXT, fundingEmpty: undefined })
+    // @ts-expect-error `cellMissing` 必填（没配置不是未接）。
+    const noCellMissing = cockpitRenderFromView(cockpitCardView({ asset: 'btc' }), { ...TEXT, cellMissing: undefined })
+    // @ts-expect-error `cellDisabled` 必填（未启用不是未接）。
+    const noCellDisabled = cockpitRenderFromView(cockpitCardView({ asset: 'btc' }), { ...TEXT, cellDisabled: undefined })
+    // @ts-expect-error `cellUnreadable` 必填（没读到不是未接）。
+    const noCellUnreadable = cockpitRenderFromView(cockpitCardView({ asset: 'btc' }), { ...TEXT, cellUnreadable: undefined })
     expect(noLiquidation).toBeDefined()
     expect(rendered).toBeDefined()
     expect(noEmpty).toBeDefined()
+    expect(noCellMissing).toBeDefined()
+    expect(noCellDisabled).toBeDefined()
+    expect(noCellUnreadable).toBeDefined()
   })
 })
 

@@ -13,13 +13,22 @@ import type { CockpitCardView } from './cockpitCardData'
 import type { PositioningCellState } from '../../model/dashboardPositioningSourceState'
 import { ratioDomainOf } from '../positioning/positioningRatioModel'
 
-function cellNoteOf(
-  cell: PositioningCellState | undefined,
-  text: Readonly<{ notConnected: string }> & Partial<CockpitCardText>
-): string | undefined {
-  if (cell === 'missing') return text.cellMissing ?? text.notConnected
-  if (cell === 'disabled') return text.cellDisabled ?? text.notConnected
-  if (cell === 'unreadable') return text.cellUnreadable ?? text.notConnected
+/** 卡面渲染需要的文案子集：**精确必需**，没有 `Partial`——漏传在编译期就红，不靠 `??` 把三种事实兜成一句。 */
+export type CockpitCardRenderText = Pick<CockpitCardText,
+  | 'notConnected' | 'cellMissing' | 'cellDisabled' | 'cellUnreadable'
+  | 'fundingLoading' | 'fundingEmpty' | 'fundingSourceName' | 'sourceDisabled'
+  | 'obsPrefix' | 'deltaWindow' | 'snapshotAsOf'
+  | 'title' | 'dialFlow' | 'dialRisk' | 'dialRemaining' | 'funding'
+  | 'ratios' | 'ratioTopAccounts' | 'ratioAllAccounts' | 'ratioTopPositions'
+  | 'flowIn' | 'flowOut' | 'flowFlat'>
+
+/** 三个格子状态各说各的词：没配置 / 未启用 / 没读到，谁也不许退回「未接」。 */
+type CellNoteText = Pick<CockpitCardRenderText, 'cellMissing' | 'cellDisabled' | 'cellUnreadable'>
+
+function cellNoteOf(cell: PositioningCellState | undefined, text: CellNoteText): string | undefined {
+  if (cell === 'missing') return text.cellMissing
+  if (cell === 'disabled') return text.cellDisabled
+  if (cell === 'unreadable') return text.cellUnreadable
   return undefined
 }
 
@@ -32,8 +41,8 @@ function cellNoteOf(
  */
 function legNoteOf(
   leg: CockpitCardView['funding'],
-  // `fundingLoading` 必填：缺它时**不许**退回「未接」——那会把「还在读」说成「拿不到」。
-  text: Readonly<{ notConnected: string; fundingLoading: string; fundingEmpty: string }> & Partial<CockpitCardText>
+  // 精确必需：缺键编译期红，不靠 `??` 退回「未接」。
+  text: Pick<CockpitCardRenderText, 'notConnected' | 'fundingLoading' | 'fundingEmpty' | 'cellMissing' | 'cellDisabled' | 'cellUnreadable'>
 ): string | undefined {
   const cell = cellNoteOf(leg.cell, text)
   if (cell !== undefined) return cell
@@ -56,8 +65,7 @@ function legNoteOf(
  */
 export function cockpitRenderFromView(
   view: CockpitCardView,
-  text: Readonly<{ notConnected: string; fundingLoading: string; fundingEmpty: string; range7d: string; flowSubNotConnected: string }>
-    & Partial<CockpitCardText>,
+  text: CockpitCardRenderText,
   formatTime?: (instant: string, precision?: 'minute' | 'second') => string
 ): import('./cockpitCardApply').CockpitCardRender {
   /**
