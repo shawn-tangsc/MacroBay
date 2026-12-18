@@ -25,7 +25,7 @@ import { postBodyOfStep } from '@capabilities/we-media'
 import { workLogActorOf } from '../../../contracts/workLogActors'
 import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf } from '../../../contracts/workLog'
 import type { WorkLogStore } from '../store/workLogStore'
-import { postFromGroupMessagesOf } from './postGenerationGroupPost'
+import { postFromGroupMessagesOf } from '@capabilities/we-media'
 import { postGenerationNotificationOfPost } from './postGenerationNotifier'
 import { appendMergedVersion } from './workLogAppendNext'
 

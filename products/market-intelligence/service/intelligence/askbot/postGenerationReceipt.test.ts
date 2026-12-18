@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { receiptItemsOf, receiptSnapshotOfStep, stepNamedOf } from './postGenerationTraceFields'
+import { receiptItemsOf, receiptSnapshotOfStep, stepNamedOf } from '@capabilities/we-media'
 
 /**
  * 契约 §4.2（架构师 2026-12-14 定）：`payload.receipt` 六键顶层快照，从**步名＝正文**那一棒的

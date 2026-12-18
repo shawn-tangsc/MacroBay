@@ -8,7 +8,7 @@ import { freshnessOf } from '@platform/ai/agent/capabilities/postGeneration'
 import { appendNextVersion } from '../askbot/workLogAppendNext'
 
 import type { WorkLogStore } from '../store/workLogStore'
-import type { PostGenerationMaterial } from './postGenerationMaterial'
+import type { PostGenerationMaterial } from '@capabilities/we-media'
 import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf } from '../../../contracts/workLog'
 
 export type StaleRefuseInput = Readonly<{

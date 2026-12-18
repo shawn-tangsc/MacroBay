@@ -16,7 +16,7 @@ import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 import type { NewsMaterialSource } from '../../../contracts/newsMaterialFields'
 import { readNewsMaterialsOf, type NewsMaterials, type NewsMaterialStoredRow } from '../store/newsMaterialStore'
 import { findItemIdByTitleFrom } from '../news-sentiment/newsSentimentTitleLookup'
-import { newsDatabasePathOf, type PostGenerationMaterial } from './postGenerationMaterial'
+import { newsDatabasePathOf, type PostGenerationMaterial } from '@capabilities/we-media'
 
 /**
  * 判读取不到时的**固定原因码**（用户 2026-12-14：状态不许自由文本）。

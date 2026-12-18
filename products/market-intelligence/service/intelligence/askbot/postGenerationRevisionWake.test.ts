@@ -8,7 +8,7 @@ import {
   revisionWakeKeyOf,
   revisionWakeTextOf,
   setRevisionWakeState
-} from './postGenerationRevisionWake'
+} from '@capabilities/we-media'
 
 /**
  * 叫醒祖师爷这一棒（2026-12-15 真机：`post-revise-wake-post-failed` 后改版无声消失）。

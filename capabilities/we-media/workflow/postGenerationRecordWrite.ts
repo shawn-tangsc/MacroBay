@@ -11,12 +11,12 @@
  */
 import type { GroupTaskRun } from '@platform/ai/agent/capabilities/groupTask'
 
-import type { WorkLogStore } from '../store/workLogStore'
-import { appendMergedVersion } from './workLogAppendNext'
-import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf } from '../../../contracts/workLog'
+import type { PostWorkLogAppendPort, PostWorkLogStorePort } from '../contracts/workLogPort'
+import { appendVersioned as appendMergedVersion } from '@platform/agent-hall/runtime/versionedAppend'
+import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf } from '@platform/agent-hall'
 
 export function appendRunVersion(input: Readonly<{
-  workLog: Pick<WorkLogStore, 'appendWorkLog'> & Partial<Pick<WorkLogStore, 'detail'>>
+  workLog: PostWorkLogAppendPort & Partial<Pick<PostWorkLogStorePort, 'detail'>>
   run: GroupTaskRun
   revision: number
   status: 'running' | 'succeeded' | 'failed' | 'refused'

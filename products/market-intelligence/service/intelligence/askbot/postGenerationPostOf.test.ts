@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { postSnapshotOfRunStepsOf } from './postGenerationPostOf'
+import { postSnapshotOfRunStepsOf } from '@capabilities/we-media'
 
 /**
  * 契约 §4.3（架构师 2026-12-14，用户「审核通过的正文和标题的上报要独立的，不要和其他的留痕项混在一起」）：

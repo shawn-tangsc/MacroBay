@@ -8,7 +8,7 @@
 import { CHIEF_NAME } from '@platform/ai/agent/roles/platformRoleNames'
 import { eventTimeOf } from '@platform/ai/agent/capabilities/postGeneration'
 import type { PostGenerationJudgement } from './postGenerationJudgement'
-import type { PostGenerationMaterial } from './postGenerationMaterial'
+import type { PostGenerationMaterial } from '@capabilities/we-media'
 
 /** 没 id 时必须带引用正文：上限 600 字，截断打标记（不许和「原文本来就没有」混成一件事）。 */
 

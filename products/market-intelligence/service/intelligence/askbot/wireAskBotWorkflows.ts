@@ -14,7 +14,7 @@ import {
   resumePendingRevisionWakes,
   setRevisionWakeState,
   wakeRevisionOf
-} from './postGenerationRevisionWake'
+} from '@capabilities/we-media'
 
 type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 

@@ -18,8 +18,8 @@ import type { GroupTaskRun } from '@platform/ai/agent/capabilities/groupTask'
 import { allAgentRoles } from '../../../contracts/agentRoles'
 import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../../../contracts/notificationEventKeys'
 import { plainPostText, postBodyOfStep, splitPostOf } from '@capabilities/we-media'
-import { postSnapshotOfRunStepsOf } from './postGenerationPostOf'
-import type { PostGenerationMaterial } from './postGenerationMaterial'
+import { postSnapshotOfRunStepsOf } from '@capabilities/we-media'
+import type { PostGenerationMaterial } from '@capabilities/we-media'
 
 // 切分与清洗只有一份（contracts），这里沿用旧名字给调用方与用例，行为不变。
 export { postBodyOfStep, splitPostOf }

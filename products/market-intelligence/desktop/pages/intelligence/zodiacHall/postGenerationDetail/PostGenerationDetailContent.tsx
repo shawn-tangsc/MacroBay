@@ -5,8 +5,8 @@ import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 import { formatShellClock } from '@platform/ui/time/shellTimeFormat'
 
 import type { WorkLogDetail } from '../../../../../service/intelligence/store/workLogStore'
-import { planFormOf } from '../../../../../service/intelligence/askbot/postGenerationTraceFields'
-import { POST_STEP_LABELS } from '../../../../../service/intelligence/askbot/postWorkflowTimeouts'
+import { planFormOf } from '@capabilities/we-media'
+import { POST_STEP_LABELS } from '@capabilities/we-media'
 import { POST_RUN_TEXT, RECEIPT_ITEMS } from '../postRunDetail/postRunDetailText'
 import {
   ExpandedGroup,

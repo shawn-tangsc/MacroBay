@@ -10,7 +10,7 @@ import type { GroupTaskFinish, GroupTaskRun } from '@platform/ai/agent/capabilit
 import { markPostNotified, wasPostPublishedOf } from '@platform/channels/channelPostDeliveryOnce'
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationSubmitContracts'
 
-import type { PostGenerationMaterial } from './postGenerationMaterial'
+import type { PostGenerationMaterial } from '@capabilities/we-media'
 import { postGenerationBodyOf, postGenerationNotificationOf, postGenerationTitleOf } from './postGenerationNotifier'
 
 /** 推送结局（业务写在 delivery 版本里；早退没走 finish 时由调用方另给）。 */

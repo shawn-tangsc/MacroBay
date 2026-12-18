@@ -18,7 +18,7 @@ import {
 
 import { allAgentRoles } from '../../../contracts/agentRoles'
 import type { WorkLogStore } from '../store/workLogStore'
-import { runPostRevise } from './postGenerationRevise'
+import { runPostRevise } from '@capabilities/we-media'
 import { appendMergedVersion } from './workLogAppendNext'
 
 type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void

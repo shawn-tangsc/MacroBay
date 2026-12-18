@@ -16,8 +16,8 @@
 import { CHANNEL_BOT_NAME } from '@platform/ai/agent/roles/platformRoleNames'
 import { wakeDshBotByName } from '@platform/ai/agent/capabilities/askBot'
 
-import type { WorkLogStore } from '../store/workLogStore'
-import { appendMergedVersion } from './workLogAppendNext'
+import type { PostWorkLogStorePort } from '../contracts/workLogPort'
+import { appendVersioned as appendMergedVersion } from '@platform/agent-hall/runtime/versionedAppend'
 
 type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 
@@ -56,7 +56,7 @@ export async function wakeRevisionOf(
   return outcome.ok ? { ok: true } : { ok: false, code: outcome.code }
 }
 
-type WakeStore = Pick<WorkLogStore, 'appendWorkLog' | 'detail' | 'list'>
+type WakeStore = PostWorkLogStorePort
 
 /**
  * 把叫醒状态写进**这一条记录**（不新开单/群）：`payload.revise.wake`。

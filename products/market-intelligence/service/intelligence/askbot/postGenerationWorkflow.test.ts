@@ -20,7 +20,7 @@ import { workLogPolicy } from '../../../contracts/workLog'
 import { createWorkLogStore } from '../store/workLogStore'
 import { createPostGenerationRunner, reviewVerdictOf } from './postGenerationWorkflow'
 import { registerPostRecordReader } from './registerPostRecordReader'
-import { planFormOf, prepOfCardAndOutline } from './postGenerationTraceFields'
+import { planFormOf, prepOfCardAndOutline } from '@capabilities/we-media'
 
 /**
  * 「生成帖子」新线的守卫（2026-12-13）：

@@ -3,7 +3,7 @@
  * 11 步：初判 → 素材单 → 三候选 → 选观点 → 开工卡(14 项) → 大纲 → 审卡 → 正文 → 审正文 → 标题 → 审标题 → 收口推手机。
  * 写手五步固定同一只（墨鳞）；留痕挂巳蛇名下（zodiac-snake），steps 存每步原文。
  */
-export { publishedReceiptOf, reviewVerdictOf } from './postGenerationReview'
+export { publishedReceiptOf, reviewVerdictOf } from '@capabilities/we-media'
 
 /** 任务卡「交付要求」清单（不绑人）：唯一来源是同一份步骤表，只取 deliverable，不另写文案。 */
 export function postGenerationDeliverableListOf(
@@ -36,22 +36,22 @@ import { workLogActorOf } from '../../../contracts/workLogActors'
 import type { WorkLogStore } from '../store/workLogStore'
 import { goalOf } from './postGenerationGoal'
 import { readJudgementOf } from './postGenerationJudgement'
-import { PUBLISH_VERDICT_PATTERN, draftReadyOf, publishedReceiptOf, reviewVerdictOf } from './postGenerationReview'
-import { channelMaterialOf, materialSourceOf, materialUsableOf, type PostGenerationMaterial } from './postGenerationMaterial'
+import { PUBLISH_VERDICT_PATTERN, draftReadyOf, publishedReceiptOf, reviewVerdictOf } from '@capabilities/we-media'
+import { channelMaterialOf, materialSourceOf, materialUsableOf, type PostGenerationMaterial } from '@capabilities/we-media'
 import { refuseStaleOf } from './postGenerationStaleGate'
-import { materialSheetOf, outlineOf, prepOfCardAndOutline, receiptSnapshotOfStep, reviewRecordOf, stepNamedOf } from './postGenerationTraceFields'
+import { materialSheetOf, outlineOf, prepOfCardAndOutline, receiptSnapshotOfStep, reviewRecordOf, stepNamedOf } from '@capabilities/we-media'
 import { parsedDeliveryFieldsOf } from '@capabilities/we-media'
 import { PREP_REQUIRED_NAMES } from '@capabilities/we-media'
 import { deliveryPayloadOf, judgementPayloadOf } from './postGenerationRunFields'
-import { POSTGEN_HARD_LIMIT_SECONDS, giveUpReasonOf } from './postGenerationDeadline'
+import { POSTGEN_HARD_LIMIT_SECONDS, giveUpReasonOf } from '@capabilities/we-media'
 import {
   noReasonFailureOf,
   prepMissingFailureOf,
   reviewFailureOf,
   reviewRejectFailureOf,
   undeliveredFailureOf
-} from './postGenerationFailure'
-import { markerStepOf } from './postGenerationStepMarkers'
+} from '@capabilities/we-media'
+import { markerStepOf } from '@capabilities/we-media'
 import {
   initialVerdictOf,
   parseReviewOf,
@@ -60,9 +60,9 @@ import {
   refusalReasonOf,
   type PrepItemName
 } from '@capabilities/we-media'
-import { postSnapshotOfRunStepsOf } from './postGenerationPostOf'
+import { postSnapshotOfRunStepsOf } from '@capabilities/we-media'
 import { clockLabelOf, memberNameOf, objectOfMaterial, readableFailureOf, sanitizeObject, stepAtOf, textAtOf, textOfNamedOf } from './postGenerationNaming'
-import { appendRunVersion } from './postGenerationRecordWrite'
+import { appendRunVersion } from '@capabilities/we-media'
 import { plainPhoneText, postGenerationNotificationOf } from './postGenerationNotifier'
 import { CHIEF_NAME } from '@platform/ai/agent/roles/platformRoleNames'
 import { pushFinishOnce } from './postGenerationDelivery'

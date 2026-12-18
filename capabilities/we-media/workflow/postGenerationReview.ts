@@ -1,4 +1,4 @@
-import { REVIEW_REVISION_WORDS, reviewWordOf } from '@capabilities/we-media'
+import { REVIEW_REVISION_WORDS, reviewWordOf } from '../contracts/postGenerationItems'
 
 /**
  * 审稿结论与发布回执的判据（2026-12-13 从 `postGenerationWorkflow.ts` 抽出）。

@@ -35,3 +35,32 @@ export {
   setPostRunSourceReader,
   type PostRunSourceReader
 } from './contracts/postRunSourceReader'
+
+// ── 生成流水线（W2）──────────────────────────────────────────────────────────
+export * from './workflow/postGenerationFailure'
+export * from './workflow/postGenerationGroupPost'
+export * from './workflow/postGenerationMaterial'
+export * from './workflow/postGenerationPostOf'
+export * from './workflow/postGenerationReview'
+export * from './workflow/postGenerationRevise'
+export * from './workflow/postGenerationStepMarkers'
+export {
+  prepOfText,
+  prepOfCardAndOutline,
+  stepNamedOf,
+  RECEIPT_NAMES,
+  receiptItemsOf,
+  receiptSnapshotOfStep,
+  LEGACY_PLAN_STYLE_FORM,
+  planFormOf,
+  type ReceiptName,
+  type ReceiptSnapshot
+} from './workflow/postGenerationTraceFields'
+export * from './workflow/postGenerationDeadline'
+export * from './workflow/postWorkflowTimeouts'
+export * from './workflow/postGenerationRecordWrite'
+export * from './workflow/postGenerationRevisionWake'
+export type {
+  PostWorkLogAppendPort,
+  PostWorkLogStorePort
+} from './contracts/workLogPort'
