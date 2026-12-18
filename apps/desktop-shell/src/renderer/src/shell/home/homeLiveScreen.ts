@@ -130,7 +130,7 @@ export function buildHomeLiveScreen(input: HomeLiveScreenInput): ResolvedHomeScr
       name,
       roleTitle,
       status: liveStatusOf(fixed.agentId),
-      accent: actorColorOf(fixed.color ?? (fixed.seat === 'coordinator' ? 'cyan' : 'yellow')),
+      accent: actorColorOf(fixed.color),
       ...(avatarUrl === undefined ? {} : { avatarUrl })
     })
   }

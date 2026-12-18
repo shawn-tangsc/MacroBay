@@ -82,8 +82,8 @@ describe('agentHall.projection', () => {
   it('fixedRoles 由平台从 PLATFORM_ROLES 生成：chief→coordinator、channel-bot→external，标题用 homeTitle 双语', () => {
     const projection = buildAgentHallProjection()
     expect(projection.fixedRoles).toEqual([
-      { agentId: 'chief', seat: 'coordinator', title: { 'zh-CN': '小道童', 'en-US': 'Chief' } },
-      { agentId: 'channel-bot', seat: 'external', title: { 'zh-CN': '祖师爷', 'en-US': 'Founder' } }
+      { agentId: 'chief', seat: 'coordinator', title: { 'zh-CN': '小道童', 'en-US': 'Chief' }, color: 'aqua' },
+      { agentId: 'channel-bot', seat: 'external', title: { 'zh-CN': '祖师爷', 'en-US': 'Founder' }, color: 'ivory' }
     ])
     // 设置页与 Bot 的完整名不被首页显示名替换。
     expect(projection.fixedRoles[0]!.title['zh-CN']).not.toBe('小道童一卦')

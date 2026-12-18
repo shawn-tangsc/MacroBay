@@ -22,6 +22,9 @@ import {
 
 export type PlatformRoleId = 'chief' | 'channel-bot'
 
+/** 固定角色的身份色名（色值只在壳层 actorColors.ts 一处；这里只给名字）。 */
+export type PlatformRoleColor = 'aqua' | 'ivory'
+
 export type PlatformRole = Readonly<{
   id: PlatformRoleId
   /** 完整显示名（唯一来源 `platformRoleNames.ts`）。 */
@@ -30,6 +33,8 @@ export type PlatformRole = Readonly<{
   homeTitle: LocalizedText
   /** 默认头像素材，相对仓库根 / 打包后 resources 根。 */
   avatarAsset: string
+  /** 身份色名（2026-12-18 定：chief=aqua 品牌青；channel-bot=ivory，色值为古铜金 #d4a24a）。 */
+  color: PlatformRoleColor
 }>
 
 export const PLATFORM_ROLES: Readonly<Record<PlatformRoleId, PlatformRole>> = Object.freeze({
@@ -37,13 +42,15 @@ export const PLATFORM_ROLES: Readonly<Record<PlatformRoleId, PlatformRole>> = Ob
     id: 'chief' as const,
     name: CHIEF_NAME,
     homeTitle: Object.freeze({ 'zh-CN': CHIEF_HOME_NAME, 'en-US': CHIEF_HOME_NAME_EN }),
-    avatarAsset: 'assets/avatars/chief-avatar.jpg'
+    avatarAsset: 'assets/avatars/chief-avatar.jpg',
+    color: 'aqua'
   }),
   'channel-bot': Object.freeze({
     id: 'channel-bot' as const,
     name: CHANNEL_BOT_NAME,
     homeTitle: Object.freeze({ 'zh-CN': CHANNEL_BOT_HOME_NAME, 'en-US': CHANNEL_BOT_HOME_NAME_EN }),
-    avatarAsset: 'assets/avatars/founder-avatar.jpg'
+    avatarAsset: 'assets/avatars/founder-avatar.jpg',
+    color: 'ivory'
   })
 })
 

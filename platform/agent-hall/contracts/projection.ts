@@ -114,7 +114,8 @@ function fixedRolesOf(): readonly AgentHallFixedRoleProjection[] {
         Object.freeze({
           agentId: role.id,
           seat,
-          title: Object.freeze({ 'zh-CN': role.homeTitle['zh-CN'], 'en-US': role.homeTitle['en-US'] })
+          title: Object.freeze({ 'zh-CN': role.homeTitle['zh-CN'], 'en-US': role.homeTitle['en-US'] }),
+          color: role.color
         })
       ]
     })

@@ -199,7 +199,7 @@ export const agentRoles: readonly AgentRole[] = Object.freeze([
   },
   {
     zodiacKey: 'macro-calendar', emoji: '🐉', zh: '辰龙', en: 'Dragon',
-    agentId: 'zodiac-dragon', color: 'cobalt', title: '辰龙 · 宏观研究所',
+    agentId: 'zodiac-dragon', color: 'periwinkle', title: '辰龙 · 宏观研究所',
     beastAge: 3600, formAge: 45, heightCm: 205, moduleName: '宏观研究所',
     description: '按一场发布的实际值、预期与前值判超没超预期，含美债利率与政策路径。',
     skillIds: ['macro-event-analysis-skill-v1', 'plain-speech-skill-v1'],
@@ -267,7 +267,7 @@ export const agentRoles: readonly AgentRole[] = Object.freeze([
   },
   {
     zodiacKey: 'scheduledOpen', emoji: '🐔', zh: '酉鸡', en: 'Rooster',
-    agentId: 'zodiac-rooster', color: 'tangerine', title: '酉鸡 · 开盘钟楼',
+    agentId: 'zodiac-rooster', color: 'lime', title: '酉鸡 · 开盘钟楼',
     beastAge: 330, formAge: 30, heightCm: 145, moduleName: '开盘钟楼',
     description: '三个开盘到点各看一次：过去 8 小时怎么走、是谁在推、后面 8 小时盯什么、动作；不等信号、不追涨跌。',
     skillIds: ['session-open-skill-v1', 'plain-speech-skill-v1'],
@@ -279,7 +279,7 @@ export const agentRoles: readonly AgentRole[] = Object.freeze([
   },
   {
     zodiacKey: 'open-interest', emoji: '🐶', zh: '戌狗', en: 'Dog',
-    agentId: 'zodiac-dog', color: 'gray', title: '戌狗 · 合约赌坊',
+    agentId: 'zodiac-dog', color: 'teal', title: '戌狗 · 合约赌坊',
     beastAge: 1450, formAge: 40, heightCm: 178, moduleName: '合约赌坊',
     description: '看永续持仓量与资金费率：杠杆在加还是在去、谁在付费。',
     skillIds: ['positioning-skill-v1', 'plain-speech-skill-v1'],

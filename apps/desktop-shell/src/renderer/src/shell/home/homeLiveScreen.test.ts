@@ -24,8 +24,8 @@ const declarations = [
   { actorKey: 'lead-b', enabled: false, payloadSchemaVersion: 1, eventKinds: [] as const, titleKeys: [], detailRef: [], payload: { fields: [] } }
 ]
 const fixedRoles = [
-  { agentId: 'channel-bot', seat: 'external' as const, title: title('祖师爷', 'Founder') },
-  { agentId: 'chief', seat: 'coordinator' as const, title: title('小道童', 'Chief') }
+  { agentId: 'channel-bot', seat: 'external' as const, title: title('祖师爷', 'Founder'), color: 'ivory' },
+  { agentId: 'chief', seat: 'coordinator' as const, title: title('小道童', 'Chief'), color: 'aqua' }
 ]
 const projection: AgentHallProjection = {
   roster, fixedRoles, declarations, duty: { today: 5, lastAt: T, failed: 1 }
@@ -116,6 +116,13 @@ describe('首页真实数据构建', () => {
       ['channel-bot', 'external', '祖师爷', '对外频道对接', 'idle', undefined],
       ['lead-a', 'member', '甲', '行情观察台', 'active', '01'],
       ['lead-b', 'member', '乙', '', 'offline', '02']
+    ])
+    // 身份色读固定角色自己的 color，不猜 seat；14 色值来自 actorColors 唯一出处。
+    expect(screen.roles.map((role) => [role.id, role.accent])).toEqual([
+      ['chief', '#3dfff0'],
+      ['channel-bot', '#d4a24a'],
+      ['lead-a', '#0ea5e9'],
+      ['lead-b', '#7a86c9']
     ])
     // 真实模式不画进度条（不编数字）。
     expect(screen.roles.every((role) => role.usagePercent === undefined)).toBe(true)

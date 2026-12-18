@@ -23,6 +23,16 @@ describe('12 只生肖的结构化身份字段', () => {
     }
   })
 
+  it('12 只身份色键是最终表：戌狗是 teal（不是 gray），辰龙 periwinkle，酉鸡 lime', () => {
+    const colors = Object.fromEntries(agentRoles.filter((role) => role.agentId.startsWith('zodiac-')).map((role) => [role.agentId, role.color]))
+    expect(colors).toEqual({
+      'zodiac-rat': 'sky', 'zodiac-ox': 'orange', 'zodiac-tiger': 'red', 'zodiac-rabbit': 'rose',
+      'zodiac-dragon': 'periwinkle', 'zodiac-snake': 'green', 'zodiac-horse': 'brown', 'zodiac-goat': 'yellow',
+      'zodiac-monkey': 'violet', 'zodiac-rooster': 'lime', 'zodiac-dog': 'teal', 'zodiac-pig': 'magenta'
+    })
+    expect(Object.values(colors)).not.toContain('gray')
+  })
+
   it('未启用只标在午马与亥猪；其余不填（视为启用）', () => {
     const disabled = agentRoles.filter((role) => role.enabled === false).map((role) => role.agentId)
     expect(disabled.sort()).toEqual(['zodiac-horse', 'zodiac-pig'])
