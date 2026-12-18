@@ -1,5 +1,5 @@
-import { longShortRatioPolicy } from '../../../contracts/longShortRatio'
-import { positioningPolicy } from '../../../contracts/openInterestPositioning'
+import { longShortRatioPolicy } from '../contracts/longShortRatio'
+import { positioningPolicy } from '../contracts/openInterestPositioning'
 
 /**
  * 驾驶舱读口的派生逻辑（2026-12-08，技术文档第二版 `8c6d49d`）。

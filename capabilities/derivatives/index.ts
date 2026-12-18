@@ -54,3 +54,13 @@ export * from './contracts/openInterestHistory'
 export * from './contracts/openInterestPositioning'
 export * from './contracts/fundingRateHistoryContracts'
 export * from './contracts/cockpitDialScales'
+export * from './contracts/sentimentBucketPort'
+
+/* 合约驾驶舱的服务侧：采集、读数拼装与运行期（W1）。 */
+export {
+  createCockpitRuntime,
+  type CockpitRuntime,
+  type CockpitRuntimeInput
+} from './cockpit/cockpitRuntime'
+export { createCockpitExtrasQuery } from './cockpit/cockpitExtrasRuntime'
+export type { CockpitRemoteRequest } from './cockpit/cockpitRemote'

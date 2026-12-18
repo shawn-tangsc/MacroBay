@@ -3,10 +3,24 @@ import { join, resolve } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { fearGreedSnapshotPolicy } from '../../../contracts/intelligenceQueryContracts'
+import { registerSentimentBucketPolicy, sentimentBucketPolicy } from '../contracts/sentimentBucketPort'
 import {
   sentimentBucket, sentimentFreshnessMs, volatility24hPct, volatilityDialFraction, volatilityPolicy
 } from './cockpitDials'
+
+/** 测试夹具：与 sentiment 能力的五档边界同值（24/49/50/74/100、tone 同上）。 */
+const FIXTURE_SENTIMENT_POLICY = {
+  minimum: 0,
+  maximum: 100,
+  buckets: [
+    { maximum: 24, key: 'extreme-fear', tone: 'down' },
+    { maximum: 49, key: 'fear', tone: 'down' },
+    { maximum: 50, key: 'neutral', tone: 'flat' },
+    { maximum: 74, key: 'greed', tone: 'up' },
+    { maximum: 100, key: 'extreme-greed', tone: 'up' }
+  ]
+} as const
+registerSentimentBucketPolicy(FIXTURE_SENTIMENT_POLICY)
 
 /**
  * 两只表的读数（2026-12-08 架构师定）。夹具都是**收盘价序列**，不是编的读数。
@@ -20,7 +34,7 @@ const closesOf = (count: number, stepPercent = 0.1): number[] => {
   })
 }
 
-const cockpitDir = resolve(process.cwd(), 'products/market-intelligence/service/intelligence/cockpit')
+const cockpitDir = resolve(process.cwd(), 'capabilities/derivatives/cockpit')
 const sourceFiles = (dir: string): readonly string[] => readdirSync(dir).flatMap((name) => {
   const full = join(dir, name)
   if (statSync(full).isDirectory()) return sourceFiles(full)
@@ -94,8 +108,8 @@ describe('守卫：口径只有一处', () => {
     expect(definitions[0]!.endsWith('cockpitDials.ts')).toBe(true)
   })
 
-  it('五档键与 policy 一致（防止驾驶舱另写一套档名）', () => {
-    expect(fearGreedSnapshotPolicy.buckets.map((bucket) => bucket.key))
+  it('五档键由注入 policy 决定（防止驾驶舱另写一套档名）', () => {
+    expect(sentimentBucketPolicy().buckets.map((bucket) => bucket.key))
       .toEqual(['extreme-fear', 'fear', 'neutral', 'greed', 'extreme-greed'])
   })
 })

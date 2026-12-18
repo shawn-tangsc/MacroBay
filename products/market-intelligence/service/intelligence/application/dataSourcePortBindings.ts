@@ -16,7 +16,8 @@ import {
   BLS_RELEASE_CALENDAR_CAVEAT,
   resolveBlsReleaseTime
 } from '@capabilities/event-watch/browser'
-import { parseBinanceFundingRatePayload } from '@capabilities/derivatives'
+import { parseBinanceFundingRatePayload, registerSentimentBucketPolicy } from '@capabilities/derivatives'
+import { fearGreedSnapshotPolicy } from '../../../contracts/intelligenceQueryContracts'
 import {
   cryptoEtfRefreshSchedulePolicy,
   parseDefillamaTvlPayload
@@ -58,6 +59,12 @@ export function installLegacyDataSourcePorts(): void {
       throw new Error(`binance-futures-positioning: unsupported metric type ${metricType}`)
     }
     return parseBinanceFundingRatePayload(payload, config)
+  })
+  // 驾驶舱的情绪五档边界归 sentiment：能力包只收注入的档位策略，不自己写 24/49/50/74/100。
+  registerSentimentBucketPolicy({
+    minimum: fearGreedSnapshotPolicy.score.minimum,
+    maximum: fearGreedSnapshotPolicy.score.maximum,
+    buckets: fearGreedSnapshotPolicy.buckets
   })
   registerMetricSourceParser('bls-economic-series', (payload, config) =>
     parseBlsEconomicSeriesPayload(payload, config))

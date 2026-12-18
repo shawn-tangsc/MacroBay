@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { positioningPolicy } from '../../../contracts/openInterestPositioning'
+import { positioningPolicy } from '../contracts/openInterestPositioning'
 import {
   WHALE_PRICE_MISMATCH_RATIO, cockpitFailureCodes, cockpitFreshnessMs, completeHourlyBuckets, isFundingNeutral,
   isSegmentStale, liquidationBandDistancePct, medianPrice, sameBucketRatios, whalePriceMismatch

@@ -27,9 +27,6 @@ import type {
 import { DAY_LABEL_PATTERN, isExactDataRecord, sentimentOptionsCardResult, sentimentOptionsCardUnavailable } from './sentimentOptionsCardSanitizer'
 import {
   fearGreedSnapshotPolicy as snapshotPolicy,
-  fundingRateHistoryPolicy,
-  isFundingRateHistoryRate,
-  isCanonicalFundingRateHistoryTime,
   capitalConditionsSnapshotPolicy,
   isCanonicalCapitalConditionsSnapshotTime,
   isValidCapitalConditionsDailyFlows,
@@ -40,6 +37,7 @@ import {
   isWithinCapitalConditionsSnapshotDtoBudget,
   toEtfPublicSnapshot
 } from '../../../contracts/intelligenceQueryContracts'
+import { fundingRateHistoryPolicy, isCanonicalFundingRateHistoryTime, isFundingRateHistoryRate } from '@capabilities/derivatives'
 import { isUtcDayCloseSeries } from '@platform/time/utcDayCloseSeries'
 import { divergenceUnavailable, isCanonicalDivergenceTime, isMarketDivergenceResult } from '../../../contracts/marketDivergence'
 import { isValidTimeZone } from '../public-query/sentimentOptionsCardPolicy'

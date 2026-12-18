@@ -3,7 +3,7 @@ import { join, resolve } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { positioningPolicy } from '../../../contracts/openInterestPositioning'
+import { positioningPolicy } from '../contracts/openInterestPositioning'
 
 /**
  * 费率分档的**唯一来源**（2026-12-08 架构师定）：
@@ -12,7 +12,7 @@ import { positioningPolicy } from '../../../contracts/openInterestPositioning'
  *
  * 反向验证：把派生改成字面量、或在 cockpit 目录里写一个 0.03，这条必须红。
  */
-const cockpitDir = resolve(process.cwd(), 'products/market-intelligence/service/intelligence/cockpit')
+const cockpitDir = resolve(process.cwd(), 'capabilities/derivatives/cockpit')
 
 function sourceFiles(dir: string): readonly string[] {
   return readdirSync(dir).flatMap((name) => {

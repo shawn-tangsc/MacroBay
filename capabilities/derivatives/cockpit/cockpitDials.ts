@@ -1,5 +1,9 @@
-import { fearGreedSnapshotPolicy } from '../../../contracts/intelligenceQueryContracts'
-import { cockpitDialScales } from '@capabilities/derivatives'
+import { cockpitDialScales } from '../contracts/cockpitDialScales'
+import {
+  sentimentBucketPolicy,
+  type SentimentBucketKey,
+  type SentimentBucketTone
+} from '../contracts/sentimentBucketPort'
 
 /**
  * 驾驶舱两只表的读数口径（2026-12-08 架构师定，复用既有数据、零新增请求）。
@@ -8,7 +12,7 @@ import { cockpitDialScales } from '@capabilities/derivatives'
  * 算 24 小时实现波动率。不年化——读者拿它对「今天涨跌了几个点」，年化乘数 ≈187 会把 3% 印成 57%，
  * 在 0–10% 的风险距离旁边根本不可比。将来要年化，乘数只在这里派生一次。
  *
- * **情绪**：恐惧贪婪指数 0–100 整数、五档。**五档边界只从 `fearGreedSnapshotPolicy.buckets` 取**，
+ * **情绪**：恐惧贪婪指数 0–100 整数、五档。**五档边界只从注入的 `sentimentBucketPolicy()` 取**，
  * 驾驶舱不许重写 24/49/50/74/100——阈值一处分改、另一处不改，读者就会看到「恐惧」被涂成绿色。
  */
 export const volatilityPolicy = Object.freeze({
@@ -75,15 +79,16 @@ export function volatilityDialFraction(vol24hPct: number): number {
 
 export type SentimentReading = Readonly<{
   score: number
-  bucket: typeof fearGreedSnapshotPolicy.buckets[number]['key']
-  tone: typeof fearGreedSnapshotPolicy.buckets[number]['tone']
+  bucket: SentimentBucketKey
+  tone: SentimentBucketTone
 }>
 
-/** 情绪档位：边界**只从 policy 取**，驾驶舱不写 24/49/50/74/100。 */
+/** 情绪档位：边界**只从注入的 policy 取**（sentiment 能力拥有阈值），驾驶舱不写 24/49/50/74/100。 */
 export function sentimentBucket(score: number): SentimentReading | undefined {
   if (!Number.isFinite(score) || !Number.isInteger(score)) return undefined
-  if (score < fearGreedSnapshotPolicy.score.minimum || score > fearGreedSnapshotPolicy.score.maximum) return undefined
-  const bucket = fearGreedSnapshotPolicy.buckets.find((candidate) => score <= candidate.maximum)
+  const policy = sentimentBucketPolicy()
+  if (score < policy.minimum || score > policy.maximum) return undefined
+  const bucket = policy.buckets.find((candidate) => score <= candidate.maximum)
   return bucket === undefined ? undefined : { score, bucket: bucket.key, tone: bucket.tone }
 }
 

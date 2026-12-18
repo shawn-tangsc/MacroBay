@@ -1,6 +1,19 @@
 import { describe, expect, it, vi } from 'vitest'
 
+import { registerSentimentBucketPolicy } from '../contracts/sentimentBucketPort'
 import { readCockpitReadings, type CockpitReadDeps } from './readCockpitReadings'
+
+registerSentimentBucketPolicy({
+  minimum: 0,
+  maximum: 100,
+  buckets: [
+    { maximum: 24, key: 'extreme-fear', tone: 'down' },
+    { maximum: 49, key: 'fear', tone: 'down' },
+    { maximum: 50, key: 'neutral', tone: 'flat' },
+    { maximum: 74, key: 'greed', tone: 'up' },
+    { maximum: 100, key: 'extreme-greed', tone: 'up' }
+  ]
+})
 
 /**
  * 读口装配（技术文档第二版 §2）。五条必测，全部用**请求计数**断言，不用「两次结果相等」：

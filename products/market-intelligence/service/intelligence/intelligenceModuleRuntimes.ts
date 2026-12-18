@@ -1,11 +1,8 @@
 import {
   createBinanceLongShortRatioRead, createFuturesCrowdingCollector, createFuturesCrowdingRead,
-  createFuturesCrowdingReader, createFuturesCrowdingSqliteStore, FUTURES_CROWDING_FRESHNESS_MS,
-  futuresCrowdingStoragePolicy
+  createFuturesCrowdingReader, createFuturesCrowdingSqliteStore, createCockpitRuntime,
+  createCockpitExtrasQuery, FUTURES_CROWDING_FRESHNESS_MS, futuresCrowdingStoragePolicy
 } from '@capabilities/derivatives'
-import { createCockpitRuntime } from './cockpit/cockpitRuntime'
-import { createCockpitExtrasQuery } from './cockpit/cockpitExtrasRuntime'
-import type { CockpitRemoteRequest } from './cockpit/cockpitRemote'
 import { emitProductIpcEvent } from '@platform/desktop/ipc/productIpcEventBridge'
 import { registerIntelligenceWorkLogWiring } from './workLogWiring'
 import { INTELLIGENCE_WORK_LOG_ACTIVITY_EVENT } from '../../contracts/intelligenceWorkLogEvent'
@@ -55,7 +52,7 @@ import type { createCapitalConditionsSnapshotQueryService } from './capital-cond
 import type { createEtfCurrentStateRefreshService } from './etf/etfCurrentStateRefreshService'
 import type {
   createFundingRateHistoryRefreshService, createOpenInterestRefreshService, FundingRateHistoryStore,
-  PerpetualPositioningStore
+  PerpetualPositioningStore, CockpitRemoteRequest
 } from '@capabilities/derivatives'
 import type { createSourceRequestGovernanceQueue } from '@capabilities/data-sources'
 import type { ManagedWorkerRuntime } from '@platform/jobs'
