@@ -56,9 +56,10 @@
   加 `--mi-dashboard-capital-content-column-gap`、`-row-gap`、`-summary-allocation` 三个页面级变量）。
   本包三个自有 CSS 对这些变量引用 0 处。**到期条件**：卡片出现第二个消费方，或页面样式表拆分时——只移
   规则、一条声明都不改，逐选择器核层叠顺序，报用户看。
-- `etfStaleAfterMs`（96h）按 2026-12-19 裁定将由本包 ETF 契约持有，产品 `contracts/marketPulse.ts`
-  反向从 `@capabilities/funds-ledger/browser` 取这一颗（渲染层与装配的取值路径不变）。落地后 C8 判据
-  「删掉整包产品照常启动」对本包**不成立**。**到期条件**：C8 前把阈值收进平台契约，或产品留一份、包内注入。
+- `etfFlowStaleAfterMs`（96h）**已由本包 `browser.ts` 持有**（全仓唯一一处数字）；产品
+  `contracts/marketPulse.ts` 已反向从 `@capabilities/funds-ledger/browser` 取这一颗，产品
+  `marketPulsePolicy.etfStaleAfterMs` 只转出它（渲染层与装配的取值路径不变）。因此 C8 判据
+  「删掉整包产品照常启动」对本包**暂不成立**。**到期条件**：C8 前把阈值收进平台契约，或产品留一份、包内注入。
 - **卡片样式依赖页面级变量**：包内 UI 引用 7 个 `--mi-dashboard-*`（`muted`、`line`、`text`、`chart-dxy`、
   `chart-gold`、`etf-flow-axis-width`、`etf-flow-chart-height`），定义都在产品
   `pages/intelligence/sampleMode.css` 的深浅两套里。换壳时不带这些变量，卡片与柱子会失色/透明且不报错。
