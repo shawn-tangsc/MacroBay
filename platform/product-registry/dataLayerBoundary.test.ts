@@ -47,6 +47,8 @@ const DATA_SOURCES_BROWSER_ENTRY = new RegExp(`^${DATA_SOURCES_ROOT}/browser(?:\
 const EVENT_WATCH_BROWSER_ENTRY = new RegExp(`^${CAPABILITY_ROOT}/event-watch/browser(?:\\.ts)?$`, 'u')
 /** funds-ledger 的浏览器安全纯契约入口（架构师 2026-12-19 裁）：按能力名允许，不做通配。 */
 const FUNDS_LEDGER_BROWSER_ENTRY = new RegExp(`^${CAPABILITY_ROOT}/funds-ledger/browser(?:\\.ts)?$`, 'u')
+/** derivatives 的浏览器安全纯契约入口（2026-12-19）：产品契约渲染层只从这里取纯值。 */
+const DERIVATIVES_BROWSER_ENTRY = new RegExp(`^${CAPABILITY_ROOT}/derivatives/browser(?:\\.ts)?$`, 'u')
 /** we-media 的纯数据声明入口（C3，架构师已裁）：产品只从这里取身份行，只许数据与类型，不得引实现。 */
 const WE_MEDIA_MANIFEST_ENTRY = new RegExp(`^${CAPABILITY_ROOT}/we-media/capability\\.manifest(?:\\.ts)?$`, 'u')
 /** 能力层不许自己发起的传输；出网只有 `platformFetch` / `platformWebSocket` 两条路。 */
@@ -129,6 +131,7 @@ export function deepCapabilityImportViolations(files: readonly ScannedFile[]): s
         || DATA_SOURCES_BROWSER_ENTRY.test(target)
         || EVENT_WATCH_BROWSER_ENTRY.test(target)
         || FUNDS_LEDGER_BROWSER_ENTRY.test(target)
+        || DERIVATIVES_BROWSER_ENTRY.test(target)
         || WE_MEDIA_MANIFEST_ENTRY.test(target)
       ) continue
       offenders.push(`${path}:${line} deep-imports ${specifier}（跨根只能走 index.ts）`)

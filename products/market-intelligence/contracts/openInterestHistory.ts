@@ -18,11 +18,11 @@ export {
   openInterestHistoryPolicy,
   openInterestUnavailable,
   openInterestWindows
-} from '@capabilities/derivatives'
+} from '@capabilities/derivatives/browser'
 export type {
   OpenInterestChange,
   OpenInterestHistoryResult,
   OpenInterestLiquidationHint,
   OpenInterestPoint,
   OpenInterestWindow
-} from '@capabilities/derivatives'
+} from '@capabilities/derivatives/browser'

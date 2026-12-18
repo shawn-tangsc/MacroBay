@@ -9,7 +9,7 @@ export {
   positioningPolicy,
   positioningStateIds,
   resolvePositioningState
-} from '@capabilities/derivatives'
+} from '@capabilities/derivatives/browser'
 export type {
   LiquidationDirection,
   LiquidationHint,
@@ -17,4 +17,4 @@ export type {
   PositioningBar,
   PositioningInput,
   PositioningState
-} from '@capabilities/derivatives'
+} from '@capabilities/derivatives/browser'
