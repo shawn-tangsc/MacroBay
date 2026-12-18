@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest'
 import { parseBlsEconomicSeriesPayload } from './blsEconomicSeriesParser'
 import { parseAlternativeFearGreedPayload } from './alternativeFearGreedParser'
 import { parseBinanceSpotMarketPayload } from './binanceSpotMarketParser'
-import { parseBinanceFundingRatePayload } from './binanceFuturesPositioningParser'
 
 const config = {
   sourceId: 'test-source',
@@ -116,15 +115,6 @@ describe('metric parsers', () => {
     )
     expect(drafts[0]?.metricKey).toBe('ETHUSDT_24H_TICKER')
     expect(drafts[0]?.actual).toBe(4.25)
-  })
-
-  it('parses Binance funding fixture', () => {
-    const drafts = parseBinanceFundingRatePayload(
-      [{ symbol: 'ETHUSDT', fundingRate: '0.00081234', fundingTime: 1720209600000 }],
-      { ...config, sourceId: 'binance-futures-positioning', category: 'exchange-announcement' }
-    )
-    expect(drafts[0]?.metricKey).toBe('ETHUSDT_FUNDING_RATE')
-    expect(drafts[0]?.metricKind).toBe('funding-rate')
   })
 
   it('throws when required numeric fields are missing', () => {

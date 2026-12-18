@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
 import { describe, expect, it } from 'vitest'
@@ -238,5 +238,14 @@ function createMatchContext(): WorkspaceMatchContext {
 }
 
 function loadFixture(name: string): string {
-  return readFileSync(path.join(__dirname, '../../../../../capabilities/data-sources/adapters/fixtures', name), 'utf8')
+  // 持仓/费率两支 fixtures 已随 G11-4 迁入 derivatives 包，其余仍在 data-sources。
+  const roots = [
+    path.join(__dirname, '../../../../../capabilities/data-sources/adapters/fixtures'),
+    path.join(__dirname, '../../../../../capabilities/derivatives/sources/fixtures')
+  ]
+  for (const root of roots) {
+    const file = path.join(root, name)
+    if (existsSync(file)) return readFileSync(file, 'utf8')
+  }
+  throw new Error(`fixture-not-found:${name}`)
 }

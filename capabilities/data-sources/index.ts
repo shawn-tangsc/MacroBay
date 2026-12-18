@@ -31,6 +31,8 @@ export type { IntelligenceTranslationStorage } from './store/intelligenceTransla
 export { buildBinanceListQueryUrl, buildBinanceRequestHeaders, isBinanceHtmlSource, parseBinanceArticleListResponse } from './adapters/binanceAnnouncementsParser'
 export { buildGithubReleaseDedupeKey, parseGithubReleasePayload, parseGithubReleasesResponse } from './adapters/githubReleasesParser'
 export { htmlPagePollerAdapter } from './adapters/htmlPagePoller'
+/** 币种符号归一（基础资产提取）：持仓解析器（derivatives）与行情解析器（market-watch）共用的纯函数。 */
+export { extractBaseAsset } from './adapters/metricParsers/binanceSpotMarketParser'
 export { intelligenceHttpRequest } from './adapters/intelligenceHttpClient'
 export { metricRestApiAdapter } from './adapters/metricRestApiAdapter'
 export { buildOkxAnnouncementsQueryUrl, buildOkxAnnouncementsRequestHeaders, isOkxAnnouncementsSource, normalizeOkxPublishedAt, parseOkxAnnouncementPayload, parseOkxAnnouncementsResponse } from './adapters/okxAnnouncementsParser'

@@ -47,10 +47,11 @@
 
 - **已落**：G11-1 三处注册端口（`metricRestApiAdapter` 解析器注册表、`resolveMetricFetchTargets`、`sourceRuntimeConfig` 的 configParser）与 `index.ts` 停止导出域件；
   G11-2 日历四件（`blsReleaseCalendar`、`officialCalendarAvailability`、`marketEventStore`、`schema/marketEvent`）+ `ui/blsIcs/*` 搬入 `capabilities/event-watch/`；
+  G11-4 derivatives 的 `binanceFuturesPositioningParser` 与两支 funding fixtures 搬入 `capabilities/derivatives/sources/`；
   G0 群任务通用件从 `askbot/` 提到 `platform/ai/agent/capabilities/group/`。
 - **仍留在本目录、待对应能力包批次搬出**（搬出前保持原样，不删不瘦身）：`application/impactRules/*`、`sourceClassifiers/*`、评分/聚类/评估与五个 `schema/intelligence*`（→ `intelligence`，G11-5）；
   `macroMetricAdapterConfig` 与宏观 parser 相关（→ `macro-research`，G11-3）；`cryptoEtf*`（→ `funds-ledger`）；
-  恐贪 / 持仓 / 行情 parser 与相关 fixtures（→ `sentiment`/`derivatives`/`market-watch`，G11-4）。
+  恐贪 / 行情 parser 与相关 fixtures（→ `sentiment`/`market-watch`，G11-4）。
 - **临时端口（到期要删）**：`derivedReleaseCalendarPort` → G11-3 随 macro-research 搬走后删；
   `symbolExposureMatcher` 里的事件形状镜像 → G11-5 搬走 intelligence 时收回并改公开入口。
 - `capabilities/data-sources` 的「不是能力包」扫描排除、两个公开入口与 G11/G12/G13 守卫都已落地；完整规范见 `capabilities/README.md` 与 `docs-private/02-architecture/capability-authoring.md`。

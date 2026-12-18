@@ -1,6 +1,4 @@
-import type { MetricIntelligenceEventDraft } from '../../schema/intelligenceMetricEvent'
-import type { IntelligenceSourceConfig } from '../../schema/intelligenceSource'
-import { extractBaseAsset } from './binanceSpotMarketParser'
+import { extractBaseAsset, type IntelligenceSourceConfig, type MetricIntelligenceEventDraft } from '@capabilities/data-sources'
 
 type FundingRateEntry = {
   symbol?: string
