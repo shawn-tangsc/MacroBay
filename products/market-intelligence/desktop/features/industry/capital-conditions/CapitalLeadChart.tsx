@@ -8,7 +8,7 @@ import type { LeadChart } from './capitalLeadReadings'
  * 「外部资金条件」的两张小折线（用户 2026-12-13 方案 C；同日用户提「鼠标移上去不能交互」）。
  *
  * 悬停交互与右列资金流图**同一套实现**：
- * - 定位复用 `placeFlowTooltip`（`shared/chart/tooltipPlacement` 那条横向翻边规则）；
+ * - 定位复用 `placeFlowTooltip`（`@platform/ui/chart/tooltipPlacement` 那条横向翻边规则）；
  * - 浮层与十字线复用同一组类名（`__chart-tooltip` / `__chart-crosshair`），外观只有一处定义；
  * - 资金流图不支持键盘逐点移动（它的键盘可达版本是「查看逐日数据」那张表），这里保持一致不加，
  *   免得同一张卡里一个能按一个不能。

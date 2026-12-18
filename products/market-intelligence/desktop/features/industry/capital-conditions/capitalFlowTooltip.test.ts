@@ -3,11 +3,11 @@ import { resolve } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { tooltipLeft } from '../../../shared/chart/tooltipPlacement'
+import { tooltipLeft } from '@platform/ui/chart/tooltipPlacement'
 import { FLOW_TOOLTIP, placeFlowTooltip } from './capitalFlowTooltip'
 
 /**
- * 浮层横向只有一个主人：`shared/chart/tooltipPlacement`。
+ * 浮层横向只有一个主人：`@platform/ui/chart/tooltipPlacement`。
  *
  * 这些用例证明的是**接线**，不是把边界值再抄一遍：同一组 `x` 分别过图上的 `placeFlowTooltip`
  * 和共享的 `tooltipLeft`，结果必须逐个相等。边界值（`FIT` 那几个点）由共享函数回答——它改了口径，

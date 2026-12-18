@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { macroRatesSnapshotPublicPolicy } from '../../../../contracts/macro/macroRatesSnapshotContracts'
 import type { MacroRatesReading, MacroRatesSnapshotView } from '../../../../contracts/macro/macroRatesSnapshotContracts'
-import { tooltipLeft } from '../../../shared/chart/tooltipPlacement'
+import { tooltipLeft } from '@platform/ui/chart/tooltipPlacement'
 import {
   buildUstCurve, buildUstRows, changeSet, UST_TOOLTIP_EDGE, UST_TOOLTIP_OFFSET, UST_TOOLTIP_WIDTH,
   ustCurveRanges, ustTooltipLeft
@@ -227,7 +227,7 @@ describe('ust curve model: windows and curve slices', () => {
 })
 
 /**
- * 这张卡只报三个数，翻转规则在 `shared/chart/tooltipPlacement`（那一整套用例跟着搬过去了）。
+ * 这张卡只报三个数，翻转规则在 `@platform/ui/chart/tooltipPlacement`（那一整套用例跟着搬过去了）。
  * 这里钉「传的是哪三个数」，免得有人把 offset 与 inset 传反、或哪天规则搬回来又长出一份。
  */
 describe('光字牌定位的入参', () => {

@@ -3,7 +3,7 @@ import type {
   MacroRatesReading, MacroRatesSnapshotView, MacroRatesSpread
 } from '../../../../contracts/macro/macroRatesSnapshotContracts'
 
-import { tooltipLeft } from '../../../shared/chart/tooltipPlacement'
+import { tooltipLeft } from '@platform/ui/chart/tooltipPlacement'
 
 /**
  * 国债收益率卡的数据模型：九行读数、四个变化窗口、曲线的窗口切片。
@@ -279,7 +279,7 @@ export function ustHasAnyReading(rows: readonly UstRow[]): boolean {
 /**
  * 光字牌（悬停读数框）在这张卡里的三个数：牌宽、离光标的间距、离框边的安全距。
  *
- * **规则不在这里**：翻边与兜底在 `shared/chart/tooltipPlacement.ts` 的 `tooltipLeft`，资金面那张图
+ * **规则不在这里**：翻边与兜底在 `@platform/ui/chart/tooltipPlacement.ts` 的 `tooltipLeft`，资金面那张图
  * 用的是同一份。这里只报这张卡的量——牌宽 210 与 `.mi-ust__tooltip { width: 210px }` 是同一个数，
  * 样式用例把两处钉在一起，改一处另一处会红。
  */

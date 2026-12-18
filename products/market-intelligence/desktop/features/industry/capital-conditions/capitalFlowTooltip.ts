@@ -1,9 +1,9 @@
-import { tooltipLeft } from '../../../shared/chart/tooltipPlacement'
+import { tooltipLeft } from '@platform/ui/chart/tooltipPlacement'
 
 /**
  * 资金流图上那块悬停读数浮层落在哪。
  *
- * **横向只有一条规则**，就是 `shared/chart/tooltipPlacement`：右边放得下放右边、放不下翻到左边、
+ * **横向只有一条规则**，就是 `@platform/ui/chart/tooltipPlacement`：右边放得下放右边、放不下翻到左边、
  * 两边都放不下才兜底。这里不再写 clamp——旧写法「永远放右边、越界夹到右内边距」正是把浮层压在
  * 最右那几天上，而那几天恰好是读者要读的那一列。
  *

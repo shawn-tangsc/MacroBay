@@ -1,9 +1,9 @@
-import { tooltipLeft } from '../../../shared/chart/tooltipPlacement'
+import { tooltipLeft } from '@platform/ui/chart/tooltipPlacement'
 
 /**
  * 持仓图那块悬停读数浮层落在哪。
  *
- * **横向只有一条规则**，就是 `shared/chart/tooltipPlacement`：右边放得下放右边、放不下翻到左边、
+ * **横向只有一条规则**，就是 `@platform/ui/chart/tooltipPlacement`：右边放得下放右边、放不下翻到左边、
  * 两边都放不下才兜底。这里不再写自己的 clamp/翻边——旧写法在本文件里手抄过一份，它和另两张卡
  * 各抄一遍，改阈值只会改一处。
  *
