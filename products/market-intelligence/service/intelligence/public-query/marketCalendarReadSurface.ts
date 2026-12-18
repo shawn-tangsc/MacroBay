@@ -3,7 +3,7 @@ import {
   type MarketCalendarFreshness,
   type MarketCalendarPage
 } from '@capabilities/event-watch'
-import type { UsEquityTradingDayClosures } from '../macro-calendar/usEquityTradingDayClosures'
+import type { UsEquityTradingDayClosures } from '@capabilities/event-watch'
 
 /**
  * 0xRouter 日历的读面：一个月读者、一个新鲜度读者，**绑定一次**。

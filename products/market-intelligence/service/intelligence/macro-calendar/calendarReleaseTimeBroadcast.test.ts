@@ -5,8 +5,8 @@ import type { JobHandler } from '@platform/jobs'
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
 import { DEFAULT_CALENDAR_REMINDER_SETTINGS } from '../../../contracts/calendarEventReminder'
-import { createStandardMonthPageReader } from './marketCalendarStandardMonthPage'
-import { ensureCalendarStandardTables, upsertCalendarStandardRow, type CalendarStandardRow } from './marketCalendarStandardTable'
+import { createStandardMonthPageReader } from '@capabilities/event-watch'
+import { ensureCalendarStandardTables, upsertCalendarStandardRow, type CalendarStandardRow } from '@capabilities/event-watch'
 import { registerCalendarEventReminder } from './registerCalendarEventReminder'
 import type { CalendarReminderSettingsStore } from './calendarEventReminderSettingsStore'
 

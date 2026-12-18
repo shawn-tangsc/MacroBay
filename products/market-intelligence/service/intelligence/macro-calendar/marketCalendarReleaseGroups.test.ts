@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 import { marketCalendarReleaseGroupByMetricKey as groupOf, isPolicyRateDecisionKey,
-  marketCalendarReleaseGroupPrimary as primaryOf, tierOf, tierOfMetricKey } from './marketCalendarReleaseGroups'
+  marketCalendarReleaseGroupPrimary as primaryOf, tierOf, tierOfMetricKey } from '@capabilities/event-watch'
 import { tierCoverageOf, untieredByDesign } from './marketCalendarTierCoverage'
 
 /** 数据常量守卫：一个码一个组；每个组恰好一个主测度且属于该组。 */

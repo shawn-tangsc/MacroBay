@@ -23,7 +23,7 @@ import {
 import type { DailyBriefingFactPacket } from './dailyBriefingFactPacket'
 import { briefingAmplitude, briefingPriceCurve } from './dailyBriefingSeries'
 import { previousUsEquityTradingDay, tradingSessionsBehind } from '../macro-calendar/tradingDayCalendar'
-import type { UsEquityTradingDayClosures } from '../macro-calendar/usEquityTradingDayClosures'
+import type { UsEquityTradingDayClosures } from '@capabilities/event-watch'
 
 const gap: FactImportance = Object.freeze({ tier: 'must', source: 'rule', reasonCode: 'gap' })
 const context: FactImportance = Object.freeze({ tier: 'support', source: 'rule', reasonCode: 'context' })

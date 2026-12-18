@@ -13,8 +13,8 @@
  */
 import type { DatabaseSync } from 'node:sqlite'
 
-import { toAlpha2Country } from './marketCalendarMetricIdentity'
-import { marketCalendarCountryCodeExceptions } from './marketCalendarCountryAliases'
+import { toAlpha2Country } from '@capabilities/event-watch'
+import { marketCalendarCountryCodeExceptions } from '@capabilities/event-watch'
 
 export const observationCountryAliasBackupTable = 'mi_macro_calendar_market_event_observations__country_alias_v26'
 

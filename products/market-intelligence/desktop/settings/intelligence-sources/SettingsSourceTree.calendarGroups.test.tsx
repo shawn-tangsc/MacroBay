@@ -5,7 +5,7 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { productText } from '../../shared/i18n/productText'
-import { calendarFeedRegistry } from '../../../service/intelligence/macro-calendar/calendarFeedRegistry'
+import { calendarFeedRegistry } from '@capabilities/event-watch'
 
 import { SettingsSourceTree } from '@capabilities/data-sources/ui'
 

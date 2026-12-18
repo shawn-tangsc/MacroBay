@@ -7,7 +7,7 @@ import {
   scheduleLandedReleaseAnalysis,
   scheduleReleaseAnalysisOnLanding
 } from './marketCalendarReleaseAnalysisScheduling'
-import { ensureCalendarStandardTables, upsertCalendarStandardRow } from './marketCalendarStandardTable'
+import { ensureCalendarStandardTables, upsertCalendarStandardRow } from '@capabilities/event-watch'
 
 /**
  * 日历发布的「待跑表」**写入口**（口径 §3.6，Chief 2026-11-27 派工）。

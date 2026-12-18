@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import { calendarStandardTablePolicy } from './marketCalendarStandardTable'
-import { displayValueFromJson } from './marketCalendarValueEncoding'
+import { calendarStandardTablePolicy } from '@capabilities/event-watch'
+import { displayValueFromJson } from '@capabilities/event-watch'
 
 /**
  * **一次性收敛：把 `materialize-mapped-v1` 那批双重编码的值还原成裸字符串**（用户 2026-11-18）。

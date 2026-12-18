@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import { optionsExpirySnapshotPolicy } from './options-expiry/optionsExpiryAggregator'
-import { readOptionsExpiryRoundRows, readOptionsExpiryRounds } from './options-expiry/optionsExpiryDaysStore'
+import { optionsExpirySnapshotPolicy } from '@capabilities/event-watch'
+import { readOptionsExpiryRoundRows, readOptionsExpiryRounds } from '@capabilities/event-watch'
 import type { CalendarDayTypeLabel } from './calendarDayTypeBroadcast'
 
 /**

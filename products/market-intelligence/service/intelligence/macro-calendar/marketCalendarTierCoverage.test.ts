@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import { tierCoverageOf, unregisteredHighImportanceIndicators, untieredByDesign }
   from './marketCalendarTierCoverage'
-import { marketCalendarTierByMetricKey } from './marketCalendarMetricTiers'
+import { marketCalendarTierByMetricKey } from '@capabilities/event-watch'
 
 /**
  * **分级缺口守卫**（用户 2026-12-02：「那么重要的指标，怎么能漏掉呢」）。

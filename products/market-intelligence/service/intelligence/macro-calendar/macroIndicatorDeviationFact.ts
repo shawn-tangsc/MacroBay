@@ -1,9 +1,9 @@
-import type { MacroIndicatorCardFact, MacroIndicatorCardKey } from './macroIndicatorCardFacts'
+import type { MacroIndicatorCardFact, MacroIndicatorCardKey } from '@capabilities/event-watch'
 import {
   formatIndicatorCardDeviation, formatIndicatorCardValue, macroIndicatorDeviation
-} from '../../../contracts/macro/macroIndicatorCardDisplay'
-import { macroIndicatorCardRowKind } from './macroIndicatorCardGroups'
-import { tierOfMetricKey } from './marketCalendarReleaseGroups'
+} from '@capabilities/event-watch'
+import { macroIndicatorCardRowKind } from '@capabilities/event-watch'
+import { tierOfMetricKey } from '@capabilities/event-watch'
 
 /**
  * **「这一格偏离预期」的事实**（用户 2026-11 定，Chief 2026-11-27 分派）：

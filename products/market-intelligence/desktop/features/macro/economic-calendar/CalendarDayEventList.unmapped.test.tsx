@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { expect, it } from 'vitest'
 
 import { productText } from '../../../shared/i18n/productText'
-import type { UnmappedCalendarObservation } from '../../../../service/intelligence/macro-calendar/rendering/marketCalendarUnmappedMonthRead'
+import type { UnmappedCalendarObservation } from '@capabilities/event-watch'
 import { CalendarDayEventList } from './CalendarDayEventList'
 
 /**

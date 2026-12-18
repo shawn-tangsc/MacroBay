@@ -1,10 +1,10 @@
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
-import { ensureCalendarStandardTables } from '../../../service/intelligence/macro-calendar/marketCalendarStandardTable'
-import { groupUnmappedByRelease } from '../../../service/intelligence/macro-calendar/marketCalendarUnmappedGrouping'
-import { readCalendarMappingRules } from '../../../service/intelligence/macro-calendar/rendering/marketCalendarMappingRulesRead'
-import { listUnmappedCalendarObservationsForRendering } from '../../../service/intelligence/macro-calendar/rendering/marketCalendarUnmappedMonthRead'
+import { ensureCalendarStandardTables } from '@capabilities/event-watch'
+import { groupUnmappedByRelease } from '@capabilities/event-watch'
+import { readCalendarMappingRules } from '@capabilities/event-watch'
+import { listUnmappedCalendarObservationsForRendering } from '@capabilities/event-watch'
 import { unmappedExportRows } from './mappingRulesExport'
 
 /**

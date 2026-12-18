@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest'
 import { isCalendarPeriodToken } from '@capabilities/event-watch'
 import { normalizeOfficialPeriodKey } from './marketCalendarOfficialSourceRows'
 import { replayOfficialHistoryIntoStandardTable } from './marketCalendarOfficialHistoryReplay'
-import { backfillStandardRowsFromObservations } from './marketCalendarStandardBackfill'
-import { ensureCalendarStandardTables } from './marketCalendarStandardTable'
-import { zeroXRouterCanonicalIdentity } from './marketCalendarMetricIdentity'
+import { backfillStandardRowsFromObservations } from '@capabilities/event-watch'
+import { ensureCalendarStandardTables } from '@capabilities/event-watch'
+import { zeroXRouterCanonicalIdentity } from '@capabilities/event-watch'
 
 /**
  * **期次令牌的覆盖守卫**（架构师 2026-11-24 复核）。

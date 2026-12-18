@@ -1,5 +1,5 @@
 import type { BriefingMacroItem } from '../../../contracts/dailyBriefing'
-import { optionsExpirySchedulePolicy } from '../macro-calendar/options-expiry/optionsExpirySchedule'
+import { optionsExpirySchedulePolicy } from '@capabilities/event-watch'
 import type { DailyBriefingCalendarEvent, DailyBriefingFactPacket } from './dailyBriefingFactPacket'
 import { localDate } from './dailyBriefingWindow'
 import { briefingEventInWindow } from './dailyBriefingCalendarWindow'

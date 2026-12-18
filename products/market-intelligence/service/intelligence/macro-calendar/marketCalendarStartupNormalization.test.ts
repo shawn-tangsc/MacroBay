@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import { normalizeCalendarStandardRows } from './marketCalendarStartupNormalization'
-import { ensureCalendarStandardTables } from './marketCalendarStandardTable'
+import { ensureCalendarStandardTables } from '@capabilities/event-watch'
 
 /**
  * 启动链幂等规范化（用户 2026-11-19 批）：重算 `value_state` → 桶一 → 期次解析 → 桶二。

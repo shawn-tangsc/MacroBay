@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import { classifyCalendarCountryCodes } from './0xrouter-calendar/zeroXRouterCalendarCollectionService'
-import { marketCalendarCountryAliases, marketCalendarCountryCodeExceptions } from './marketCalendarCountryAliases'
-import { isUnknownCountryCode, toAlpha2Country } from './marketCalendarMetricIdentity'
+import { marketCalendarCountryAliases, marketCalendarCountryCodeExceptions } from '@capabilities/event-watch'
+import { isUnknownCountryCode, toAlpha2Country } from '@capabilities/event-watch'
 
 /**
  * 国家码别名表：**唯一定义处**，写入端与清理脚本都读它。

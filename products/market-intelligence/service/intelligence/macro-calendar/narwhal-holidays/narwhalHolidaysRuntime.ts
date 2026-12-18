@@ -3,7 +3,7 @@ import type { JobRuntime } from '@platform/jobs'
 
 import { narwhalExchangeClosuresUrl, narwhalHolidaysPolicy, narwhalHolidaysUrl } from './narwhalHolidaysPolicy'
 import { parseNarwhalExchangeClosures, parseNarwhalHolidays, type NarwhalDayNotesParse } from './narwhalHolidaysParser'
-import { countCalendarDayNotesWithoutName, readCalendarDayNoteFetchStates, recordCalendarDayNoteFetch, writeCalendarDayNotes } from './calendarDayNotesStore'
+import { countCalendarDayNotesWithoutName, readCalendarDayNoteFetchStates, recordCalendarDayNoteFetch, writeCalendarDayNotes } from '@capabilities/event-watch'
 import { beginCalendarCollectionStreamLine, failCollectionStream } from '../macroCalendarCollectionStreamLine'
 
 /**

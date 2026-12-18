@@ -5,8 +5,8 @@ import { DatabaseSync } from 'node:sqlite'
 import { afterEach, expect, it } from 'vitest'
 
 import { migrateMacroCalendarSchema } from '../macroCalendarSchema'
-import { ensureCalendarStandardTables } from '../marketCalendarStandardSchema'
-import { readStandardProjectionFrom } from './marketCalendarStandardProjection'
+import { ensureCalendarStandardTables } from '@capabilities/event-watch'
+import { readStandardProjectionFrom } from '@capabilities/event-watch'
 
 /**
  * 迁移 27 的两条硬要求（架构师 2026-11-28 R1 / R2）：

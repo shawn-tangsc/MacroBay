@@ -2,8 +2,8 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import { createMarketCalendarEventRepository } from './marketCalendarEventRepository'
-import type { MarketCollectionContext } from './marketCalendarStorageValidation'
-import { narwhalSourceEventIdForIdentity } from '../marketCalendarMetricIdentity'
+import type { MarketCollectionContext } from '@capabilities/event-watch'
+import { narwhalSourceEventIdForIdentity } from '@capabilities/event-watch'
 
 const NOW = '2026-11-13T10:30:00.000Z'
 const descriptorId = 'macro-calendar-narwhal-economic-data'

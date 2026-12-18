@@ -2,8 +2,8 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import type { MacroCalendarRevision } from '@capabilities/event-watch'
-import { ensureCalendarStandardTables } from './marketCalendarStandardTable'
-import { dualWriteMeasureRows } from './marketCalendarStandardDualWrite'
+import { ensureCalendarStandardTables } from '@capabilities/event-watch'
+import { dualWriteMeasureRows } from '@capabilities/event-watch'
 import { officialLifecycleToReleaseStatus, officialRevisionsToSourceRows, syncOfficialStandardRows, writeOfficialSourceRows }
   from './marketCalendarOfficialSourceRows'
 

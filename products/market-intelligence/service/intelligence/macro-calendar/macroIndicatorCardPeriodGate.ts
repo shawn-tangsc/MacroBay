@@ -1,5 +1,5 @@
-import type { MacroIndicatorCardFact, MacroIndicatorCardKey } from './macroIndicatorCardFacts'
-import { MACRO_INDICATOR_GROUPS } from './macroIndicatorCardGroups'
+import type { MacroIndicatorCardFact, MacroIndicatorCardKey } from '@capabilities/event-watch'
+import { MACRO_INDICATOR_GROUPS } from '@capabilities/event-watch'
 
 /**
  * 卡片期次闸（架构师 2026-11-25 裁定）：**四格同期，凑不齐就整卡退回上一个完整期**。

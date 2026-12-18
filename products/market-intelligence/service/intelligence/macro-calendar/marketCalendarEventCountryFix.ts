@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import { calendarStandardTablePolicy, hasActualValue } from './marketCalendarStandardTable'
+import { calendarStandardTablePolicy, hasActualValue } from '@capabilities/event-watch'
 
 /**
  * **事件行的国家值修正：每次启动都跑的一条长期规则**（用户 2026-11-19 定）。

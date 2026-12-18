@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
-import { calendarEventKeyOfIdentity } from '../marketCalendarStandardEventAdapter'
+import { calendarEventKeyOfIdentity } from '@capabilities/event-watch'
 import { readCalendarInterpretation } from './calendarEventInterpretationStore'
 import {
   isEventKeyUuidShaped, legacyInterpretationIdentityOf, legacyInterpretationRowsOf,

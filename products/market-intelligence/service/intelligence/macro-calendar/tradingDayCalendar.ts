@@ -45,9 +45,9 @@ export type UsEquityHolidayKey =
 const DAY_MS = 24 * 60 * 60 * 1_000
 
 /** 形状与 `basis` 在 `usEquityTradingDayClosures`（读表与算日子两边都依赖它，彼此不依赖）。 */
-export type { UsEquityTradingDayClosures } from './usEquityTradingDayClosures'
-export { tradingDayBasis } from './usEquityTradingDayClosures'
-import type { UsEquityTradingDayClosures } from './usEquityTradingDayClosures'
+export type { UsEquityTradingDayClosures } from '@capabilities/event-watch'
+export { tradingDayBasis } from '@capabilities/event-watch'
+import type { UsEquityTradingDayClosures } from '@capabilities/event-watch'
 
 /** The holiday a US trading date is closed for, or `undefined` on a session day. */
 export function usEquityHoliday(day: string): UsEquityHolidayKey | undefined {

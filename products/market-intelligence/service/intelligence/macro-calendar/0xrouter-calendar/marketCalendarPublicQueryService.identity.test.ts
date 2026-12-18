@@ -130,7 +130,7 @@ it('says the whole month is unavailable when the standard table cannot be read, 
 
   const logs: Array<{ level: string; event: string; fields?: Record<string, unknown> }> = []
   const { createMarketCalendarPublicQueryService } = await import('./marketCalendarPublicQueryService')
-  const { readStandardProjectionFrom } = await import('./marketCalendarStandardProjection')
+  const { readStandardProjectionFrom } = await import('@capabilities/event-watch')
   const service = createMarketCalendarPublicQueryService({
     repository: repository as never,
     readValueIdentities: (keys) => readCalendarValueIdentities(database, keys),

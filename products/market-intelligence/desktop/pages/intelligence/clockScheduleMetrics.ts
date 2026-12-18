@@ -1,5 +1,5 @@
 import { metricConceptOf } from '../../../contracts/metricKeyConcept'
-import { marketCalendarCodeTable } from '../../../service/intelligence/macro-calendar/marketCalendarCodeTable'
+import { marketCalendarCodeTable } from '@capabilities/event-watch'
 import type { ClockScheduleMetric } from './clockCardModel'
 import { clockDayGap } from './clockCardModel'
 

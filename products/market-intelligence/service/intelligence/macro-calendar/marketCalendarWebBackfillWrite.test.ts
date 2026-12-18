@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest'
 
 import type { MarketCalendarEvent } from '@capabilities/event-watch'
 import { selectLandedReleases } from '../signals/macroEventLandedNotifier'
-import { readStandardCalendarMonth } from './marketCalendarStandardMonthRead'
-import { standardRowToMarketEvent } from './marketCalendarStandardEventAdapter'
-import { ensureCalendarStandardTables, upsertCalendarStandardRow } from './marketCalendarStandardTable'
+import { readStandardCalendarMonth } from '@capabilities/event-watch'
+import { standardRowToMarketEvent } from '@capabilities/event-watch'
+import { ensureCalendarStandardTables, upsertCalendarStandardRow } from '@capabilities/event-watch'
 import {
   enqueueWebBackfill, webBackfillSnippetMaximum, withoutWebBackfillActuals, writeWebBackfillValue
 } from './marketCalendarWebBackfill'

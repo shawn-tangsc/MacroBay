@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest'
 
 import { createMarketCalendarEventRepository } from './0xrouter-calendar/marketCalendarEventRepository'
 import { createMarketCalendarPublicQueryService } from './0xrouter-calendar/marketCalendarPublicQueryService'
-import type { MarketCollectionContext } from './0xrouter-calendar/marketCalendarStorageValidation'
-import { parseNarwhalCalendarPage } from './narwhal-calendar/narwhalCalendarParser'
-import { narwhalObservationBatches } from './narwhal-calendar/narwhalCalendarObservationBatches'
+import type { MarketCollectionContext } from '@capabilities/event-watch'
+import { parseNarwhalCalendarPage } from '@capabilities/event-watch'
+import { narwhalObservationBatches } from '@capabilities/event-watch'
 
 const NOW = '2026-11-13T09:00:00.000Z'
 const descriptorId = 'macro-calendar-narwhal-economic-data'

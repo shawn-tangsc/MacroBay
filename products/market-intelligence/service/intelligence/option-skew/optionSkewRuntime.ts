@@ -6,8 +6,8 @@ import type { DeribitDvolClient } from './deribitDvolClient'
 import type { DvolPointStore } from './deribitDvolStore'
 import type { OptionSkewPointStore } from './optionSkewPointStore'
 import { optionSkewPolicy, utcDayOf, type OptionSkewPoint, type OptionSkewStoreState } from './optionSkewPolicy'
-import { aggregateOptionsExpiries, aggregateOptionsExpiryDays, readOptionsExpirySourceMonths, type OptionsExpiryPeriodRow, type OptionsExpiryRoundSummary, type OptionsExpirySnapshot, type OptionsExpirySourceMonth } from '../macro-calendar/options-expiry/optionsExpiryAggregator'
-import { optionsExpiryScheduleDifferenceLine, optionsExpiryScheduleDifferences } from '../macro-calendar/options-expiry/optionsExpirySchedule'
+import { aggregateOptionsExpiries, aggregateOptionsExpiryDays, readOptionsExpirySourceMonths, type OptionsExpiryPeriodRow, type OptionsExpiryRoundSummary, type OptionsExpirySnapshot, type OptionsExpirySourceMonth } from '@capabilities/event-watch'
+import { optionsExpiryScheduleDifferenceLine, optionsExpiryScheduleDifferences } from '@capabilities/event-watch'
 
 export type OptionSkewRunResult =
   | Readonly<{ state: 'disabled' }>

@@ -1,6 +1,6 @@
 import type { ReleaseValueSearchPort } from '../release-lookup/calendarReleaseValueLookup'
 import { toUtcIsoFromOfficialEasternTime } from './macroCalendarTimeZone'
-import { nameForMetricKey } from './marketCalendarCodeNames'
+import { nameForMetricKey } from '@capabilities/event-watch'
 import type { WebMetadataAnalyst, WebMetadataAnalystReply } from './marketCalendarWebMetadataTick'
 
 /**

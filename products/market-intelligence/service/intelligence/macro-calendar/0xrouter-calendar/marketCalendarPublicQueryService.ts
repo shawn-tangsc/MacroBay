@@ -4,16 +4,16 @@ import { isMarketCalendarEvent, isMarketCalendarPage, isMarketCalendarQuery, mar
 } from '@capabilities/event-watch'
 import { marketCalendarSourceStatus } from './marketCalendarSourceStatus'
 import type { createMarketCalendarEventRepository } from './marketCalendarEventRepository'
-import type { MarketRow } from './marketCalendarStorageValidation'
+import type { MarketRow } from '@capabilities/event-watch'
 import { preferredObservation, type MarketObservationCandidate } from './marketCalendarObservationPrecedence'
 import { marketCalendarDisplayTitle } from '../marketCalendarDisplayNames'
-import { marketCalendarCountryNames } from '../marketCalendarDisplayNameTables'
+import { marketCalendarCountryNames } from '@capabilities/event-watch'
 import { eventPairVerdict } from '../marketCalendarEventPairing'
 import { narwhalCanonicalIdentityKey, toAlpha3Country, zeroXRouterCanonicalIdentity,
-  type MarketCalendarCanonicalIdentity } from '../marketCalendarMetricIdentity'
-import { projectStandardValues, StandardProjectionReadError, type StandardProjectionLookup } from './marketCalendarStandardProjection'
+  type MarketCalendarCanonicalIdentity } from '@capabilities/event-watch'
+import { projectStandardValues, StandardProjectionReadError, type StandardProjectionLookup } from '@capabilities/event-watch'
 import { readCalendarValueIdentities, resolveCalendarValueIdentity, type CalendarValueIdentity, type ValueIdentityLookup } from './marketCalendarValueIdentities'
-import type { MacroCalendarValueOverrides } from '../macroCalendarValueOverrideStore'
+import type { MacroCalendarValueOverrides } from '@capabilities/event-watch'
 
 // Ephemeral main-only page positions, not durable identity or a cache of event history.
 export const marketCalendarPublicPagingPolicy = Object.freeze({ maximumContexts: 128, contextLifetimeMs: 10 * 60 * 1000,

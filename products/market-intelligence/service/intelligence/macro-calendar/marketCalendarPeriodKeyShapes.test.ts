@@ -1,14 +1,14 @@
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
-import { zeroXRouterEventIdentities } from './marketCalendarEventIdentities'
-import { zeroXRouterCanonicalIdentity, zeroXRouterIndicatorIdentities } from './marketCalendarMetricIdentity'
-import { derivePublishWindow } from './marketCalendarPublishWindow'
-import { backfillStandardRowsFromObservations } from './marketCalendarStandardBackfill'
-import { zeroXRouterSourceMetricMappings } from './marketCalendarZeroXRouterSourceMappings'
+import { zeroXRouterEventIdentities } from '@capabilities/event-watch'
+import { zeroXRouterCanonicalIdentity, zeroXRouterIndicatorIdentities } from '@capabilities/event-watch'
+import { derivePublishWindow } from '@capabilities/event-watch'
+import { backfillStandardRowsFromObservations } from '@capabilities/event-watch'
+import { zeroXRouterSourceMetricMappings } from '@capabilities/event-watch'
 import { normalizeOfficialPeriodKey } from './marketCalendarOfficialSourceRows'
 import { normalizeCalendarStandardRows } from './marketCalendarStartupNormalization'
-import { ensureCalendarStandardTables, upsertCalendarStandardRow } from './marketCalendarStandardTable'
+import { ensureCalendarStandardTables, upsertCalendarStandardRow } from '@capabilities/event-watch'
 
 /**
  * **期次键的五种形状与「同一期」判定**（PRD R38 §3.1，产品 2026-11-21 定）。

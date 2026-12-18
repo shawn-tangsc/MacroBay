@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import { calendarStandardTablePolicy } from './marketCalendarStandardTable'
-import { tierOfMetricKey } from './marketCalendarReleaseGroups'
+import { calendarStandardTablePolicy } from '@capabilities/event-watch'
+import { tierOfMetricKey } from '@capabilities/event-watch'
 import { officialSourceBackfillDurations, releaseTimeBackfillDurations, remainingAttempts } from './calendarTaskDurations'
 import {
   enqueueWebBackfill, ensureWebBackfillTables, setWebBackfillGroupName, webBackfillScope, type WebBackfillRow
@@ -11,7 +11,7 @@ import {
   type ManualBackfillLogFn, type ManualEvidenceGroupPort
 } from './calendarEvidenceGroupAttach'
 import type { EvidenceTaskRecorder } from '../store/calendarEvidenceTaskRecord'
-import { parseWebBackfillJson } from './macroCalendarWebBackfillValues'
+import { parseWebBackfillJson } from '@capabilities/event-watch'
 import {
   enqueueWebMetadata, ensureWebMetadataTable, webMetadataPolicy, type WebMetadataField
 } from './marketCalendarWebMetadata'
@@ -19,7 +19,7 @@ import { shouldBackfillOfficialSource } from './macroCalendarOfficialSourceOverr
 import { oxDivisionTaskKeyOf } from './marketCalendarWebMetadataTick'
 import { isRetryableAbsence } from './marketCalendarWebBackfillAbsence'
 import type { OxDivisionMemberStore } from './oxDivisionMemberStore'
-import { calendarEventKeyOfIdentity } from './marketCalendarStandardEventAdapter'
+import { calendarEventKeyOfIdentity } from '@capabilities/event-watch'
 import {
   calendarBackfillItems, type CalendarBackfillDayStateResult, type CalendarBackfillItem,
   type CalendarBackfillItemState, type CalendarBackfillStateResult,

@@ -2,17 +2,17 @@ import {
   coreIndicatorOfficialLegExceptions,
   valueSourcesForMetric,
   type CoreIndicatorValueSource
-} from './coreIndicatorValueSources'
-import { macroCalendarReleaseValueMappings } from './macroCalendarReleaseValueMappingPolicy'
-import { MACRO_INDICATOR_GROUPS, MACRO_INDICATOR_RETIRED_METRIC_KEYS } from './macroIndicatorCardGroups'
-import { nameByMetricKey } from './marketCalendarCodeNames'
-import { zeroXRouterIndicatorIdentities } from './marketCalendarMetricIdentity'
-import { narwhalMeasureMetricKeys } from './marketCalendarNarwhalMeasureKeys'
+} from '@capabilities/event-watch'
+import { macroCalendarReleaseValueMappings } from '@capabilities/event-watch'
+import { MACRO_INDICATOR_GROUPS, MACRO_INDICATOR_RETIRED_METRIC_KEYS } from '@capabilities/event-watch'
+import { nameByMetricKey } from '@capabilities/event-watch'
+import { zeroXRouterIndicatorIdentities } from '@capabilities/event-watch'
+import { narwhalMeasureMetricKeys } from '@capabilities/event-watch'
 import {
   marketCalendarReleaseGroupByMetricKey,
   marketCalendarReleaseGroupPrimary,
   marketCalendarTierByMetricKey
-} from './marketCalendarReleaseGroups'
+} from '@capabilities/event-watch'
 import { polymarketConsensusPolicy } from './polymarketConsensus'
 import {
   POLICY_PATH_EVENT_METRIC_PRIORITY_CONCEPTS,

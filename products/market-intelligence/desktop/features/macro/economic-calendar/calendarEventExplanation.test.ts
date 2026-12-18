@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { calendarImportanceRows } from '../../../../service/intelligence/macro-calendar/calendarEventImportance'
+import { calendarImportanceRows } from '@capabilities/event-watch'
 import { productText } from '../../../shared/i18n/productText'
 import {
   calendarEventExplanation,

@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMarketCalendarEventRepository, ManualCalendarCapacityPolicy } from './marketCalendarEventRepository'
 import { parseZeroXRouterEconomicData } from './zeroXRouterEconomicDataParser'
-import { prepareMarketCollection, zeroXRouterCalendarStoragePolicy as policy } from './marketCalendarStorageValidation'
-import type { ZeroXRouterCalendarDescriptor } from './marketCalendarStorageContracts'
+import { prepareMarketCollection, zeroXRouterCalendarStoragePolicy as policy } from '@capabilities/event-watch'
+import type { ZeroXRouterCalendarDescriptor } from '@capabilities/event-watch'
 
 const databases: DatabaseSync[] = []
 const descriptorId = 'macro-calendar-0xrouter-economic-data' as const

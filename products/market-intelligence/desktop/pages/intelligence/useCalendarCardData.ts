@@ -9,7 +9,7 @@ import type { MarketCalendarDayNote, MarketCalendarOptionsExpiry } from '@capabi
 import { calendarDisplayDate } from '../../features/macro/economic-calendar/economicCalendarDayModel'
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 import { toCardEventFromOfficial, toCardEventFromProvider, withoutOfficialDuplicates } from './calendarCardEventProjection'
-import { countryNameOf } from '../../../service/intelligence/macro-calendar/rendering/marketCalendarEventListRead'
+import { countryNameOf } from '@capabilities/event-watch'
 import { attachReactions, reactionAnchors, type CalendarCardReaction } from './calendarCardReaction'
 import { projectUpcomingCalendarCard, type CalendarCardEvent, type CalendarCardProjection } from './projectUpcomingCalendarCard'
 import { useDataChangeRevision } from './useDataChangeRevision'

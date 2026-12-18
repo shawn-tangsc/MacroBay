@@ -1,9 +1,9 @@
 import { calendarDisplayTime } from '../../features/macro/economic-calendar/economicCalendarDayModel'
 import { calendarDisplayDate } from '../../features/macro/economic-calendar/economicCalendarDayModel'
 import { marketStructureRangeRules } from '../../../service/intelligence/macro-calendar/marketStructureSchedule'
-import { filterVisibleByTier } from '../../../service/intelligence/macro-calendar/marketCalendarTierVisibility'
-import { tierOfMetricKey } from '../../../service/intelligence/macro-calendar/marketCalendarReleaseGroups'
-import { releaseGroupOfEvent } from '../../../service/intelligence/macro-calendar/marketCalendarReleaseGroupAliases'
+import { filterVisibleByTier } from '@capabilities/event-watch'
+import { tierOfMetricKey } from '@capabilities/event-watch'
+import { releaseGroupOfEvent } from '@capabilities/event-watch'
 
 import { isOptionsExpiryEvent } from './optionsExpiryForDay'
 import { matchedRelevantConcept, POLICY_PATH_EVENT_RELEVANT_SERIES_IDS } from '../../../contracts/policyPath'

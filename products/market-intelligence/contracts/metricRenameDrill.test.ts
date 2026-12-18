@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { MACRO_INDICATOR_CARD_KEYS } from '../service/intelligence/macro-calendar/macroIndicatorCardGroups'
+import { MACRO_INDICATOR_CARD_KEYS } from '@capabilities/event-watch'
 
 /**
  * 守卫 D｜换码演练的**静态那一半**（架构师规格 §3、Chief 2026-11-14 定的两段判据）。
@@ -33,7 +33,7 @@ const PRODUCT_ROOT = join(process.cwd(), 'products/market-intelligence')
 const CONSUMER_FILES = [
   'service/intelligence/macro-calendar/polymarketConsensus.ts',
   'contracts/policyPath.ts',
-  'service/intelligence/macro-calendar/marketCalendarStandardBackfill.ts',
+  'capabilities/event-watch/macro-calendar/marketCalendarStandardBackfill.ts',
   'service/intelligence/macro-calendar/macroIndicatorReadService.ts',
   'desktop/pages/intelligence/MacroIndicatorDrawer.tsx',
   'desktop/pages/intelligence/IndicatorCards.tsx',
@@ -62,19 +62,19 @@ const CONSUMER_FILES = [
  */
 const DATA_TABLES = new Set<string>([
   'contracts/metricKeyConcept.ts',
-  'service/intelligence/macro-calendar/macroIndicatorCardGroups.ts',
-  'service/intelligence/macro-calendar/marketCalendarCodeNames.ts',
-  'service/intelligence/macro-calendar/marketCalendarDisplayNameTables.ts',
-  'service/intelligence/macro-calendar/marketCalendarMetricIdentity.ts',
-  'service/intelligence/macro-calendar/marketCalendarNarwhalMeasureKeys.ts',
-  'service/intelligence/macro-calendar/marketCalendarReleaseGroups.ts',
-  'service/intelligence/macro-calendar/macroCalendarReleaseValueMappingPolicy.ts',
-  'service/intelligence/macro-calendar/fredIndicatorYoY.ts',
-  'service/intelligence/macro-calendar/coreIndicatorValueSources.ts',
-  'service/intelligence/macro-calendar/marketCalendarStandardBackfill.ts',
-  'service/intelligence/macro-calendar/narwhal-calendar/narwhalSeriesPrimaryMetric.ts',
+  'capabilities/event-watch/macro-calendar/macroIndicatorCardGroups.ts',
+  'capabilities/event-watch/macro-calendar/marketCalendarCodeNames.ts',
+  'capabilities/event-watch/macro-calendar/marketCalendarDisplayNameTables.ts',
+  'capabilities/event-watch/macro-calendar/marketCalendarMetricIdentity.ts',
+  'capabilities/event-watch/macro-calendar/marketCalendarNarwhalMeasureKeys.ts',
+  'capabilities/event-watch/macro-calendar/marketCalendarReleaseGroups.ts',
+  'capabilities/event-watch/macro-calendar/macroCalendarReleaseValueMappingPolicy.ts',
+  'capabilities/event-watch/macro-calendar/fredIndicatorYoY.ts',
+  'capabilities/event-watch/macro-calendar/coreIndicatorValueSources.ts',
+  'capabilities/event-watch/macro-calendar/marketCalendarStandardBackfill.ts',
+  'capabilities/event-watch/macro-calendar/narwhal-calendar/narwhalSeriesPrimaryMetric.ts',
   // feed 事实表：某条 feed 不发布哪些码（只做否定声明，不做映射）
-  'service/intelligence/macro-calendar/calendarFeedRegistry.ts',
+  'capabilities/event-watch/macro-calendar/calendarFeedRegistry.ts',
   /**
    * **卡片可以借哪一行的「问卷预期」（2026-11-30 登记）**：一个 `metricKey → 备源 indicatorId` 的声明表，
    * 与 `coreIndicatorValueSources.ts` 同一类——「这一格从哪一行取数」，不是「这个 id 属于哪个测度」
@@ -125,7 +125,8 @@ describe('守卫 D：换码后消费者一处都不用改', () => {
   it('没有消费者把卡片 12 个码写死', () => {
     const offenders: string[] = []
     for (const relative of CONSUMER_FILES) {
-      const source = readFileSync(join(PRODUCT_ROOT, relative), 'utf8')
+      const full = relative.startsWith('capabilities/') ? join(process.cwd(), relative) : join(PRODUCT_ROOT, relative)
+      const source = readFileSync(full, 'utf8')
       for (const key of MACRO_INDICATOR_CARD_KEYS) {
         if (source.includes(`'${key}'`)) offenders.push(`${relative}: ${key}`)
       }
@@ -178,5 +179,19 @@ function productionSources(): Map<string, string> {
     }
   }
   visit(PRODUCT_ROOT)
+  const capabilityRoot = join(process.cwd(), 'capabilities/event-watch/macro-calendar')
+  const visitCapability = (directory: string): void => {
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      const full = join(directory, entry.name)
+      if (entry.isDirectory()) {
+        if (entry.name !== 'node_modules') visitCapability(full)
+        continue
+      }
+      if (!entry.name.endsWith('.ts') && !entry.name.endsWith('.tsx')) continue
+      if (entry.name.endsWith('.test.ts') || entry.name.endsWith('.test.tsx')) continue
+      files.set('capabilities/event-watch/macro-calendar/' + full.slice(capabilityRoot.length + 1), readFileSync(full, 'utf8'))
+    }
+  }
+  visitCapability(capabilityRoot)
   return files
 }

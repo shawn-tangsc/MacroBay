@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 
-import { tierOfMetricKey } from '../marketCalendarReleaseGroups'
+import { tierOfMetricKey } from '@capabilities/event-watch'
 
 /**
  * 日历事件的「AI 解读」判据（R36 #34 第二半，产品口径见 `01-prd.md` v2 §0、技术方案 `02-tech-design.md` §4）。

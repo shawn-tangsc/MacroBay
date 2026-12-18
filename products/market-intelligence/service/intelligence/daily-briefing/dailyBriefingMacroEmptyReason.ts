@@ -1,5 +1,5 @@
 import type { MarketCalendarWriteFailureView } from '@capabilities/event-watch'
-import { isCurrentWriteFailure } from '../macro-calendar/calendarStandardWriteLayer'
+import { isCurrentWriteFailure } from '@capabilities/event-watch'
 
 /**
  * 宏观事件那一栏「为什么是空的」（`02` `A0.8` / `A0.10`）。

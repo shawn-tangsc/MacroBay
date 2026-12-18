@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import { calendarStandardTablePolicy } from '../marketCalendarStandardPolicy'
-import { calendarEventKeyOfIdentity } from '../marketCalendarStandardEventAdapter'
+import { calendarStandardTablePolicy } from '@capabilities/event-watch'
+import { calendarEventKeyOfIdentity } from '@capabilities/event-watch'
 
 /**
  * **旧键形状的解读行 → 标准表 UUID**（用户 2026-12-13：「该修的去修啊」）。

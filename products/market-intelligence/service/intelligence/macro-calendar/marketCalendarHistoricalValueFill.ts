@@ -1,11 +1,11 @@
 import type { DatabaseSync } from 'node:sqlite'
 
 import { marketCalendarPublicPolicy } from '@capabilities/event-watch'
-import { calendarStandardTablePolicy, upsertCalendarStandardRow } from './marketCalendarStandardTable'
-import { fredSeriesFor } from './fredIndicatorYoY'
-import { planCalendarStandardValueMerge, recordCalendarStandardValueAudit } from './calendarStandardValueMerge'
-import { calendarNumericJsonFromSourceValues } from './marketCalendarNumericParse'
-import { calendarNumericUnitHintForMetricKey } from './marketCalendarNumericUnits'
+import { calendarStandardTablePolicy, upsertCalendarStandardRow } from '@capabilities/event-watch'
+import { fredSeriesFor } from '@capabilities/event-watch'
+import { planCalendarStandardValueMerge, recordCalendarStandardValueAudit } from '@capabilities/event-watch'
+import { calendarNumericJsonFromSourceValues } from '@capabilities/event-watch'
+import { calendarNumericUnitHintForMetricKey } from '@capabilities/event-watch'
 import { officialExpansionMetricKeys, officialMetricKeyOfEvent } from './marketCalendarOfficialExpansionPolicy'
 import { normalizeOfficialPeriodKey } from './marketCalendarOfficialSourceRows'
 

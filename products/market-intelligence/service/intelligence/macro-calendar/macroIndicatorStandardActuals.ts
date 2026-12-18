@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import { calendarStandardTablePolicy } from './marketCalendarStandardTable'
+import { calendarStandardTablePolicy } from '@capabilities/event-watch'
 
 /**
  * 同一期同一天有多行时，**本期值取有 actual 的那行**。

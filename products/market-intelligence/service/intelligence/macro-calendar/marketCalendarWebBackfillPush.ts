@@ -6,7 +6,7 @@ import {
 } from './calendarValueFilledJudge'
 import type { WebBackfillRow } from './marketCalendarWebBackfill'
 import { domainOfSourceUrl } from './marketCalendarWebBackfill'
-import { tierOfMetricKey } from './marketCalendarReleaseGroups'
+import { tierOfMetricKey } from '@capabilities/event-watch'
 
 /**
  * **补到值之后「该不该推给读者」**（用户 2026-12-11：由丑牛自己判断，不是一张规则表）。

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createMacroCalendarRepository } from '../macroCalendarRepository'
 import { createNarwhalPageFetcher, narwhalCalendarUrl, toPageResponse } from './narwhalCalendarHttp'
 import { firstPublishedKey, ingestNarwhalReleases } from './narwhalCalendarIngest'
-import { parseNarwhalCalendarPage } from './narwhalCalendarParser'
+import { parseNarwhalCalendarPage } from '@capabilities/event-watch'
 
 const release = (overrides: Record<string, unknown> = {}) => ({
   release_id: 'rel-nfp', at: '2026-11-06T13:30:00Z', timezone: 'America/New_York',

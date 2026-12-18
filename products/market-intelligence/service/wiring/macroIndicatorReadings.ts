@@ -7,8 +7,8 @@ import { readMacroIndicatorCardGap } from '../intelligence/macro-calendar/macroI
 import { registerMacroIndicatorIpc } from '../intelligence/macro-calendar/ipc/registerMacroIndicatorIpc'
 import {
   createFredObservationsFetcher, readFredIndicatorYoY, type FredObservationsFetcher
-} from '../intelligence/macro-calendar/fredIndicatorYoY'
-import { readNextReleaseForMetric } from '../intelligence/macro-calendar/marketCalendarStandardMonthRead'
+} from '@capabilities/event-watch'
+import { readNextReleaseForMetric } from '@capabilities/event-watch'
 import { readStandardActuals } from '../intelligence/macro-calendar/macroIndicatorStandardActuals'
 import { readPolymarketConsensus } from '../intelligence/macro-calendar/polymarketConsensus'
 import type { MacroCalendarRepository } from '../intelligence/macro-calendar/macroCalendarRepository'

@@ -1,10 +1,10 @@
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
-import { marketCalendarCodeTable } from './marketCalendarCodeTable'
-import { marketCalendarCountryCodeTable } from './marketCalendarCountryCodeTable'
+import { marketCalendarCodeTable } from '@capabilities/event-watch'
+import { marketCalendarCountryCodeTable } from '@capabilities/event-watch'
 import { auditCalendarIntegrity, calendarIntegrityGaps } from './marketCalendarIntegrityAudit'
-import { ensureCalendarStandardTables } from './marketCalendarStandardTable'
+import { ensureCalendarStandardTables } from '@capabilities/event-watch'
 
 /**
  * 五项扫描的判据（用户 2026-11-19 定）：任一不为 0 就说明数据又开始往回长。

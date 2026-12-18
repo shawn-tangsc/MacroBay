@@ -1,13 +1,13 @@
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
-import { standardRowToMarketEvent, standardRowsToMarketEvents } from './marketCalendarStandardEventAdapter'
-import { isDecisionEventMetricKey } from './marketCalendarTierVisibility'
+import { standardRowToMarketEvent, standardRowsToMarketEvents } from '@capabilities/event-watch'
+import { isDecisionEventMetricKey } from '@capabilities/event-watch'
 import { resolveStandardRowTitle } from '../../wiring/calendarReadings'
-import { eventTypeNameByCode, nameByMetricKey } from './marketCalendarCodeNames'
-import { readStandardCalendarMonth } from './marketCalendarStandardMonthRead'
+import { eventTypeNameByCode, nameByMetricKey } from '@capabilities/event-watch'
+import { readStandardCalendarMonth } from '@capabilities/event-watch'
 import { ensureCalendarStandardTables, upsertCalendarStandardRow, type CalendarStandardRow }
-  from './marketCalendarStandardTable'
+  from '@capabilities/event-watch'
 
 const base: CalendarStandardRow = {
   countryCode: 'USA', metricKey: 'US.CPI.NSA.YOY', periodKey: '2026-10',

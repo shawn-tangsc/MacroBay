@@ -5,7 +5,7 @@ import { LoadingState } from '@platform/ui/components/loading'
 import { helpTrigger } from '@platform/ui/components/popover'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 
-import type { MacroIndicatorCardFact, MacroIndicatorCardKey } from '../../../service/intelligence/macro-calendar/macroIndicatorCardFacts'
+import type { MacroIndicatorCardFact, MacroIndicatorCardKey } from '@capabilities/event-watch'
 import { calendarDisplayDate } from '../../features/macro/economic-calendar/economicCalendarDayModel'
 // 「刚发布」的窗口只有一处定义（时钟环过去区那 3 天）：卡片这里读同一个常量，不另写一个 3。
 import { clockCardGeometry, clockDayGap } from './clockPlaqueLayout'
@@ -22,7 +22,7 @@ import {
 export { chipText } from './indicatorCardCopy'
 
 // 行量纲的唯一定义在数据层（分组表所在模块），这里只引用，不另立一份。
-import type { MacroIndicatorRowKind } from '../../../service/intelligence/macro-calendar/macroIndicatorCardGroups'
+import type { MacroIndicatorRowKind } from '@capabilities/event-watch'
 type IndicatorRowKind = MacroIndicatorRowKind
 
 export type IndicatorRow = Readonly<{ metricKey: MacroIndicatorCardKey; label: string; kind: IndicatorRowKind }>

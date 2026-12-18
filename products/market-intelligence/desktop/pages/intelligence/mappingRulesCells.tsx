@@ -8,9 +8,9 @@ import type { ReactElement } from 'react'
 
 import { formatShellDay } from '@platform/ui/time/shellTimeFormat'
 
-import type { CodeTableReadRow } from '../../../service/intelligence/macro-calendar/rendering/marketCalendarCodeTableRead'
-import type { PendingReason } from '../../../service/intelligence/macro-calendar/marketCalendarCodeTable'
-import type { CalendarEventRow } from '../../../service/intelligence/macro-calendar/rendering/marketCalendarEventListRead'
+import type { CodeTableReadRow } from '@capabilities/event-watch'
+import type { PendingReason } from '@capabilities/event-watch'
+import type { CalendarEventRow } from '@capabilities/event-watch'
 import { officialStateOf } from './mappingRulesFilters'
 
 /** 码列**中段省略**，但末段留着——末段正是区分码的关键（`.YOY` 被切掉，两个码就分不出来）。 */

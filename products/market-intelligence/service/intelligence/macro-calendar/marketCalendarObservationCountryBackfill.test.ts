@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import { backfillObservationCountries } from './marketCalendarObservationCountryBackfill'
-import { ensureCalendarStandardTables } from './marketCalendarStandardTable'
+import { ensureCalendarStandardTables } from '@capabilities/event-watch'
 
 /**
  * 按 `indicatorId` 补观测的国家（迁移 24）。

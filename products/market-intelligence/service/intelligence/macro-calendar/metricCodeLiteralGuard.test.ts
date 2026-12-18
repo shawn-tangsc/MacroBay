@@ -18,6 +18,7 @@ import { describe, expect, it } from 'vitest'
  * 4. 真降到某个数降不动时，把「为什么停在这里」写进 `why`，别留个数字没人知道来历。
  */
 const PRODUCT_ROOT = join(process.cwd(), 'products/market-intelligence')
+const CAPABILITY_ROOT = join(process.cwd(), 'capabilities/event-watch/macro-calendar')
 const BASELINE_PATH = join(PRODUCT_ROOT,
   'service/intelligence/macro-calendar/__baselines__/metric-code-literals.json')
 
@@ -55,10 +56,14 @@ function baseline(): Baseline {
 
 function actualCounts(): Map<string, number> {
   const counts = new Map<string, number>()
-  for (const absolute of walkSourceFiles(PRODUCT_ROOT)) {
-    const relative = absolute.slice(PRODUCT_ROOT.length + 1)
-    const matches = readFileSync(absolute, 'utf8').match(METRIC_LITERAL) ?? []
-    if (matches.length > 0) counts.set(relative, matches.length)
+  for (const root of [PRODUCT_ROOT, CAPABILITY_ROOT]) {
+    for (const absolute of walkSourceFiles(root)) {
+      const relative = root === PRODUCT_ROOT
+        ? absolute.slice(PRODUCT_ROOT.length + 1)
+        : absolute.slice(process.cwd().length + 1)
+      const matches = readFileSync(absolute, 'utf8').match(METRIC_LITERAL) ?? []
+      if (matches.length > 0) counts.set(relative, matches.length)
+    }
   }
   return counts
 }

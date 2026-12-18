@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import { calendarImportanceGradeForRow } from './calendarEventImportance'
-import { calendarStandardTablePolicy } from './marketCalendarStandardPolicy'
+import { calendarImportanceGradeForRow } from '@capabilities/event-watch'
+import { calendarStandardTablePolicy } from '@capabilities/event-watch'
 
 /**
  * **重要性档的一次性启动回填**（Chief 2026-11-24 定）。

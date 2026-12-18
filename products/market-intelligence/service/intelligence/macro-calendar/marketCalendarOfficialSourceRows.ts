@@ -1,17 +1,17 @@
 import type { DatabaseSync } from 'node:sqlite'
 
 import type { MacroCalendarRevision, MacroCalendarValue } from '@capabilities/event-watch'
-import { macroCalendarReleaseValueMappings } from './macroCalendarReleaseValueMappingPolicy'
+import { macroCalendarReleaseValueMappings } from '@capabilities/event-watch'
 import { officialExpansionMetricKeys, officialMetricKeyOfEvent } from './marketCalendarOfficialExpansionPolicy'
-import { nameByMetricKey } from './marketCalendarCodeNames'
-import { dualWriteMeasureRows } from './marketCalendarStandardDualWrite'
+import { nameByMetricKey } from '@capabilities/event-watch'
+import { dualWriteMeasureRows } from '@capabilities/event-watch'
 import {
   calendarNumericJsonFromSourceValues, type CalendarNumericSourceValue, type CalendarNumericState
-} from './marketCalendarNumericParse'
-import { calendarNumericUnitHintForMetricKey } from './marketCalendarNumericUnits'
-import { reportWriteFailure } from './marketCalendarStandardBackfill'
-import type { CalendarStandardWriteLayer } from './calendarStandardWriteLayer'
-import type { CalendarReleaseStatus } from './marketCalendarStandardTable'
+} from '@capabilities/event-watch'
+import { calendarNumericUnitHintForMetricKey } from '@capabilities/event-watch'
+import { reportWriteFailure } from '@capabilities/event-watch'
+import type { CalendarStandardWriteLayer } from '@capabilities/event-watch'
+import type { CalendarReleaseStatus } from '@capabilities/event-watch'
 
 /**
  * 官方发布（Fed / BLS / BEA）也写进标准表——**先以 `source` 身份**。

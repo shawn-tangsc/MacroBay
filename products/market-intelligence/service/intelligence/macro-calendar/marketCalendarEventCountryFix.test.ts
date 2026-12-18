@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import { eventCountryFixes, fixCalendarEventCountries } from './marketCalendarEventCountryFix'
-import { ensureCalendarStandardTables } from './marketCalendarStandardTable'
+import { ensureCalendarStandardTables } from '@capabilities/event-watch'
 
 /**
  * 事件行的国家按**机构**归属，不按开会地点（15 号文档 §八）：

@@ -6,25 +6,25 @@ import type { NotificationSubmitRequest } from '@platform/notifications'
 
 import { marketCalendarPublicPolicy } from '@capabilities/event-watch'
 import { eventTypeNameByCode, nameByMetricKey, nameForMetricKey, registeredSourceIdentityName }
-  from '../intelligence/macro-calendar/marketCalendarCodeNames'
-import { isDecisionEventMetricKey } from '../intelligence/macro-calendar/marketCalendarTierVisibility'
+  from '@capabilities/event-watch'
+import { isDecisionEventMetricKey } from '@capabilities/event-watch'
 import { runCalendarInterpretationRelease }
   from '../intelligence/macro-calendar/interpretation/calendarInterpretationReleaseBridge'
-import { createStandardMonthPageReader } from '../intelligence/macro-calendar/marketCalendarStandardMonthPage'
+import { createStandardMonthPageReader } from '@capabilities/event-watch'
 import { readReadyInterpretationText } from '../intelligence/macro-calendar/interpretation/calendarEventInterpretationStore'
 import type { WorkLogWritePoints } from '../intelligence/store/workLogWritePoints'
-import { calendarValueKey } from '../intelligence/macro-calendar/macroCalendarManualValues'
+import { calendarValueKey } from '@capabilities/event-watch'
 import { webBackfillAlternates } from '../intelligence/macro-calendar/marketCalendarWebBackfill'
 import { officialSourceOverrideFor } from './calendarOfficialSourceOverrides'
 import { getPlatformFetch } from '@platform/network/platformFetch'
 
 import { registerNarwhalHolidaysJob } from '../intelligence/macro-calendar/narwhal-holidays/narwhalHolidaysRuntime'
 import { narwhalCalendarCredentialRef } from '../intelligence/macro-calendar/narwhal-calendar/narwhalCalendarAssembly'
-import { loadUsEquityTradingDayClosures } from '../intelligence/macro-calendar/narwhal-holidays/calendarDayNotesStore'
+import { loadUsEquityTradingDayClosures } from '@capabilities/event-watch'
 import { createOptionExpiryDayListReader } from '../intelligence/macro-calendar/calendarOptionExpiryDayList'
 import { narwhalHolidaysPolicy } from '../intelligence/macro-calendar/narwhal-holidays/narwhalHolidaysPolicy'
-import { createCalendarMonthLevelProviders, type CalendarMonthLevelProviders } from '../intelligence/macro-calendar/macroCalendarMonthLevelProviders'
-import { optionsExpirySnapshotPolicy } from '../intelligence/macro-calendar/options-expiry/optionsExpiryAggregator'
+import { createCalendarMonthLevelProviders, type CalendarMonthLevelProviders } from '@capabilities/event-watch'
+import { optionsExpirySnapshotPolicy } from '@capabilities/event-watch'
 import { readCalendarFreshnessFromJobRuns, readStandardTableLastWrittenAt } from '../intelligence/macro-calendar/marketCalendarFreshnessFromJobs'
 import { zeroXRouterCalendarSchedulerFeeds, zeroXRouterCalendarSchedulerPolicy }
   from '../intelligence/macro-calendar/0xrouter-calendar/zeroXRouterCalendarScheduler'
@@ -40,7 +40,7 @@ import {
 } from '../intelligence/macro-calendar/calendarBroadcastRetry'
 import { registerCalendarIntegrityJob } from '../intelligence/macro-calendar/marketCalendarIntegrityJob'
 import { latestCurrentWriteFailure, type CalendarStandardWriteLayer }
-  from '../intelligence/macro-calendar/calendarStandardWriteLayer'
+  from '@capabilities/event-watch'
 
 import type { CalendarReminderSettingsStore } from '../intelligence/macro-calendar/calendarEventReminderSettingsStore'
 
@@ -62,7 +62,7 @@ import { getModulePlatformHooks } from '../intelligence/intelligenceModuleEnviro
  * 供应商移到 `macroCalendarMonthLevelProviders`（渲染口的 IPC 也要同一份）；这里保留导出，
  * 既有调用点与用例不用改。
  */
-export { optionsExpirySourceState } from '../intelligence/macro-calendar/macroCalendarMonthLevelProviders'
+export { optionsExpirySourceState } from '@capabilities/event-watch'
 
 /**
  * 日历的**读侧**：标准表月查询 + 新鲜度 + 事件提醒 + 日报的补跑命令（方案 W5 的余下部分）。

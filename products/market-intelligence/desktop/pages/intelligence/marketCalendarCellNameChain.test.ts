@@ -1,11 +1,11 @@
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
-import { readStandardCalendarMonth } from '../../../service/intelligence/macro-calendar/marketCalendarStandardMonthRead'
-import { standardRowsToMarketEvents } from '../../../service/intelligence/macro-calendar/marketCalendarStandardEventAdapter'
+import { readStandardCalendarMonth } from '@capabilities/event-watch'
+import { standardRowsToMarketEvents } from '@capabilities/event-watch'
 import { ensureCalendarStandardTables, upsertCalendarStandardRow }
-  from '../../../service/intelligence/macro-calendar/marketCalendarStandardTable'
-import { filterVisibleByTier } from '../../../service/intelligence/macro-calendar/marketCalendarTierVisibility'
+  from '@capabilities/event-watch'
+import { filterVisibleByTier } from '@capabilities/event-watch'
 import { resolveStandardRowTitle } from '../../../service/wiring/calendarReadings'
 import { buildWeeks, groupByDay } from './MiniReleaseCalendar'
 

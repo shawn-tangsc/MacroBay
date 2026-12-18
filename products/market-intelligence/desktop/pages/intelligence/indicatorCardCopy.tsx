@@ -2,12 +2,12 @@ import { IconButton } from '@platform/ui/components/icon-button'
 import { Popover } from '@platform/ui/components/popover'
 import { Info } from 'lucide-react'
 
-import type { MacroIndicatorCardFact } from '../../../service/intelligence/macro-calendar/macroIndicatorCardFacts'
+import type { MacroIndicatorCardFact } from '@capabilities/event-watch'
 import type { EconomicCalendarText } from '../../features/macro/economic-calendar/economicCalendarText'
 import { calendarDisplayDate, calendarDisplayTime } from '../../features/macro/economic-calendar/economicCalendarDayModel'
 import {
   formatIndicatorCardDeviation, formatIndicatorCardValue, macroIndicatorDeviation
-} from '../../../contracts/macro/macroIndicatorCardDisplay'
+} from '@capabilities/event-watch'
 import type { MacroIndicatorDrawerText } from './macroIndicatorDrawerText'
 import { releaseCountdownFor } from './releaseCountdown'
 import type { IndicatorRow } from './IndicatorCards'

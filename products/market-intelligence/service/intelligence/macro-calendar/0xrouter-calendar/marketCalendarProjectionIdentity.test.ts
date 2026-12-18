@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest'
 import { createMarketCalendarEventRepository } from './marketCalendarEventRepository'
 import { createMarketCalendarPublicQueryService } from './marketCalendarPublicQueryService'
 import { parseZeroXRouterEconomicData } from './zeroXRouterEconomicDataParser'
-import { parseNarwhalCalendarPage } from '../narwhal-calendar/narwhalCalendarParser'
-import { narwhalObservationBatches } from '../narwhal-calendar/narwhalCalendarObservationBatches'
-import type { MarketCollectionContext } from './marketCalendarStorageValidation'
+import { parseNarwhalCalendarPage } from '@capabilities/event-watch'
+import { narwhalObservationBatches } from '@capabilities/event-watch'
+import type { MarketCollectionContext } from '@capabilities/event-watch'
 
 const NOW = '2026-11-13T09:00:00.000Z'
 const QUERY = { month: '2026-11', locale: 'zh' as const, asOf: '2026-11-13T12:00:00.000Z' }

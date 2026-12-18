@@ -1,12 +1,12 @@
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
-import { ensureCalendarValueRevisionTable, readCalendarValueRevisions } from './marketCalendarValueRevisionAudit'
+import { ensureCalendarValueRevisionTable, readCalendarValueRevisions } from '@capabilities/event-watch'
 import {
   crossSourceConflictCounts, listCrossSourceConflicts, markCrossSourceConflicts, recordCrossSourceConflict
 } from './marketCalendarCrossSourceConflictAudit'
 import { calendarPeriodProvenance } from '@capabilities/event-watch'
-import { ensureCalendarStandardTables, upsertCalendarStandardRow } from './marketCalendarStandardTable'
+import { ensureCalendarStandardTables, upsertCalendarStandardRow } from '@capabilities/event-watch'
 
 const KEY = { countryCode: 'USA', metricKey: 'US.UNEMPLOYMENT.SA.RATE', periodKey: '2026-09' }
 

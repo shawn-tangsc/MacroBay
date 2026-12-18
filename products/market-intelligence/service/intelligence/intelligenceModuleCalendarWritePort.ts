@@ -1,5 +1,5 @@
 import { readStandardWriteFailures } from './application/calendarStandardWriteReader'
-import type { CalendarStandardWriteLayer } from './macro-calendar/calendarStandardWriteLayer'
+import type { CalendarStandardWriteLayer } from '@capabilities/event-watch'
 import type { SourceWriteFailureView } from './application/calendarStandardWriteReader'
 
 /**

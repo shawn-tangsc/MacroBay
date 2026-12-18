@@ -6,7 +6,7 @@ import type {
 import { interpretationFactsOfEvent } from './calendarInterpretationFacts'
 import { calendarInterpretationTier } from './calendarEventInterpretationPolicy'
 import { isReleasePrimaryMetricKey, marketCalendarReleaseGroupByMetricKey }
-  from '../marketCalendarReleaseGroups'
+  from '@capabilities/event-watch'
 
 /**
  * **「发布到点 → 自动解读」的一次运行**（2026-12-15 改口径）。

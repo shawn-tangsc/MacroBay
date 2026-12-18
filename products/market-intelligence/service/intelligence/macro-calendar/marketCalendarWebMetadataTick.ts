@@ -5,8 +5,8 @@ import { recordWebBackfillHallEntry } from './webBackfillHallEntry'
 import type { ZodiacHallWriter } from './zodiacHallIndex'
 import type { WorkLogWritePoints } from '../store/workLogWritePoints'
 import { oxDivisionMemberIdOf, type OxDivisionMemberStore } from './oxDivisionMemberStore'
-import { calendarEventKeyOfIdentity } from './marketCalendarStandardEventAdapter'
-import type { CalendarWebBackfillMeasure } from './macroCalendarWebBackfillValues'
+import { calendarEventKeyOfIdentity } from '@capabilities/event-watch'
+import type { CalendarWebBackfillMeasure } from '@capabilities/event-watch'
 import {
   dueWebMetadata, ensureWebMetadataTable, enqueueWebMetadata, recordWebMetadataAttempt,
   timeBackfillEligibility, webMetadataPolicy, writeWebBackfillReleaseTime, type WebMetadataField, type WebMetadataRow

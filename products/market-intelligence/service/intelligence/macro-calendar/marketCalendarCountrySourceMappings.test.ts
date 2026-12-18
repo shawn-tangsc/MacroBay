@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { marketCalendarCountrySourceMappings } from './marketCalendarCountrySourceMappings'
+import { marketCalendarCountrySourceMappings } from '@capabilities/event-watch'
 import { calendarCodeExists, resolveCalendarCode } from './marketCalendarCodeLookup'
 
 /**
@@ -17,7 +17,7 @@ import { calendarCodeExists, resolveCalendarCode } from './marketCalendarCodeLoo
  *   并集只是把两张表合起来查，不会让同一串码出现两个含义（那条由「不许有重复码」守卫管）；
  * - **期次必须是闭集里的三个值**：期次是身份的一部分，写第四个值等于编了一个新规则。
  */
-const DIR = 'products/market-intelligence/service/intelligence/macro-calendar/marketCalendarCountrySourceMappings-byCountry'
+const DIR = 'capabilities/event-watch/macro-calendar/marketCalendarCountrySourceMappings-byCountry'
 
 describe('按国家拆开的源内映射', () => {
   const parts = readdirSync(join(process.cwd(), DIR)).filter((name) => name.endsWith('.ts'))

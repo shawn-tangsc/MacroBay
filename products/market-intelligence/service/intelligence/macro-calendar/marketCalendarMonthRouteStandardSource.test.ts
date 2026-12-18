@@ -2,9 +2,9 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import { isMarketCalendarPage } from '@capabilities/event-watch'
-import { createStandardMonthPageReader } from './marketCalendarStandardMonthPage'
+import { createStandardMonthPageReader } from '@capabilities/event-watch'
 import { ensureCalendarStandardTables, upsertCalendarStandardRow }
-  from './marketCalendarStandardTable'
+  from '@capabilities/event-watch'
 import { resolveStandardRowTitle } from '../../wiring/calendarReadings'
 
 /**

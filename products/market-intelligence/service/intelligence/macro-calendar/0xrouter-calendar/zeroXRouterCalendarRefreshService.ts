@@ -1,7 +1,7 @@
 import { zeroXRouterCalendarTransportPolicy as transportPolicy } from '@capabilities/data-sources'
 import { marketCalendarPublicPolicy } from '@capabilities/event-watch'
 import type { createZeroXRouterCalendarCollectionService } from './zeroXRouterCalendarCollectionService'
-import { zeroXRouterCalendarParserPolicy } from './marketCalendarStorageContracts'
+import { zeroXRouterCalendarParserPolicy } from '@capabilities/event-watch'
 
 // Product-owned refresh admission only: no scheduling, result cache or runtime registration.
 export const zeroXRouterCalendarRefreshPolicy = Object.freeze({

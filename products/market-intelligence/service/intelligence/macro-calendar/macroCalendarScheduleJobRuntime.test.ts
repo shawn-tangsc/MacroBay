@@ -6,7 +6,7 @@ import { readHallLines, resetHallStreamForTests } from '@platform/agent-hall/run
 
 import { macroCalendarTransportPolicy } from './macroCalendarPolicy'
 import { createMacroCalendarScheduleJobRuntime, macroCalendarScheduleJobPolicy } from './macroCalendarScheduleJobRuntime'
-import { ensureCalendarStandardTables, upsertCalendarStandardRow } from './marketCalendarStandardTable'
+import { ensureCalendarStandardTables, upsertCalendarStandardRow } from '@capabilities/event-watch'
 import { enqueueWebMetadata } from './marketCalendarWebMetadata'
 import { resetHallStreamLanguageForTests } from '../workLogStreamLanguage'
 

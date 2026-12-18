@@ -19,8 +19,8 @@ import type {
   MacroCalendarReleaseTimeOverrideCache,
   MacroCalendarReleaseTimeOverrideStore
 } from './macroCalendarReleaseTimeOverrideStore'
-import type { MacroCalendarValueOverrideStore, MacroCalendarValueOverrides } from './macroCalendarValueOverrideStore'
-import { calendarValueKey } from './macroCalendarManualValues'
+import type { MacroCalendarValueOverrideStore, MacroCalendarValueOverrides } from '@capabilities/event-watch'
+import { calendarValueKey } from '@capabilities/event-watch'
 import {
   dashboardConnectionUnavailable,
   isClearManualValueInput,

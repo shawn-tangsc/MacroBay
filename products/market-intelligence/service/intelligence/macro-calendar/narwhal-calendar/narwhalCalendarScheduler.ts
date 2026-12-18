@@ -3,7 +3,7 @@ import type { JobRuntime, ScheduledJobDefinition } from '@platform/jobs'
 import { createNarwhalCalendarJobHandler, narwhalCalendarSweepPolicy, narwhalCalendarTickPolicy } from './narwhalCalendarJob'
 import type { createNarwhalCalendarRuntime } from './narwhalCalendarRuntime'
 import { beginCalendarCollectionStreamLine, failCollectionStream } from '../macroCalendarCollectionStreamLine'
-import { feedByKind } from './narwhalCalendarDrafts'
+import { feedByKind } from '@capabilities/event-watch'
 
 /** Narwhal 一次采集写三类事件：每一类都是读者看得见的源，各写一行流水。 */
 const NARWHAL_CALENDAR_SOURCE_IDS = Object.values(feedByKind)

@@ -208,7 +208,7 @@ describe('macro calendar manual value actions', () => {
   const identity = { countryCode: 'US', metricKey: 'CORE_CPI', periodKey: '2026-M09' }
   const valueKey = 'US|CORE_CPI|2026-M09'
 
-  function valueConnection(seed: readonly import('./macroCalendarValueOverrideStore').MacroCalendarValueOverride[] = []) {
+  function valueConnection(seed: readonly import('@capabilities/event-watch').MacroCalendarValueOverride[] = []) {
     let rows = [...seed]
     const store = {
       list: async () => [...rows],

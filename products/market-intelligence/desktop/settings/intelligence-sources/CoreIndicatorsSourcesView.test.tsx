@@ -12,8 +12,8 @@ import { resolveProductTextKey } from '../../shared/i18n/productTextKey'
 import { CoreIndicatorsSourcesView } from '@capabilities/data-sources/ui'
 
 import { MACRO_INDICATOR_CARD_KEYS, MACRO_INDICATOR_GROUPS }
-  from '../../../service/intelligence/macro-calendar/macroIndicatorCardGroups'
-import { valueSourcesForMetric } from '../../../service/intelligence/macro-calendar/coreIndicatorValueSources'
+  from '@capabilities/event-watch'
+import { valueSourcesForMetric } from '@capabilities/event-watch'
 
 /**
  * 「核心指标」这一屏的四条（Chief + 架构师 2026-11-14）：

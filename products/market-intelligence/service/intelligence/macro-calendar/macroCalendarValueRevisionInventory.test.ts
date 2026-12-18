@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { createCalendarValueRevisionInventoryStateStore } from './macroCalendarValueRevisionInventoryState'
-import { ensureCalendarValueRevisionTable, inspectCalendarValueRevisions } from './marketCalendarValueRevisionAudit'
+import { ensureCalendarValueRevisionTable, inspectCalendarValueRevisions } from '@capabilities/event-watch'
 
 /**
  * **值修订表清点不许每次扫全表**（Chief 2026-12-10）。

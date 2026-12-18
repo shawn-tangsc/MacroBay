@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 
 import { describe, expect, it } from 'vitest'
 
-import { calendarStandardTablePolicy, ensureCalendarStandardTables, upsertCalendarStandardRow } from './marketCalendarStandardTable'
+import { calendarStandardTablePolicy, ensureCalendarStandardTables, upsertCalendarStandardRow } from '@capabilities/event-watch'
 import {
   calendarValueEncodingRepairPolicy, countDoubleEncodedValueRows, repairMaterializedValueEncoding
 } from './marketCalendarValueEncodingRepair'

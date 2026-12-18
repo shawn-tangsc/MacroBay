@@ -3,8 +3,8 @@ import {
   type MarketCalendarEvent,
   type MarketCalendarPage
 } from '@capabilities/event-watch'
-import { marketCalendarReleaseGroupByMetricKey } from '../macro-calendar/marketCalendarReleaseGroups'
-import { tierOfMetricKey } from '../macro-calendar/marketCalendarMetricTiers'
+import { marketCalendarReleaseGroupByMetricKey } from '@capabilities/event-watch'
+import { tierOfMetricKey } from '@capabilities/event-watch'
 import {
   marketCalendarObservationPolicy,
   normalizeMarketCalendarEvent,

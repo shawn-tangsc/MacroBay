@@ -1,9 +1,9 @@
 import type { DatabaseSync } from 'node:sqlite'
 
 import { type WebBackfillPushDeps, pushAfterFound } from './marketCalendarWebBackfillPush'
-import { tierOfMetricKey } from './marketCalendarReleaseGroups'
+import { tierOfMetricKey } from '@capabilities/event-watch'
 import { nextConsensusAttemptAt } from './calendarTaskDurations'
-import { type CalendarWebBackfillMeasure } from './macroCalendarWebBackfillValues'
+import { type CalendarWebBackfillMeasure } from '@capabilities/event-watch'
 import {
   closeWebBackfillIfValuePresent, readCalendarValues, webBackfillHasMeasure
 } from './marketCalendarWebBackfillPresence'
@@ -12,7 +12,7 @@ import {
   recordWebBackfillAttempt, webBackfillEligibility, webBackfillScope, writeWebBackfillValue,
   type WebBackfillRow, type WebBackfillWriteInput
 } from './marketCalendarWebBackfill'
-import { calendarStandardTablePolicy } from './marketCalendarStandardTable'
+import { calendarStandardTablePolicy } from '@capabilities/event-watch'
 import { oxDivisionTaskKeyOf } from './marketCalendarWebMetadataTick'
 import { calendarEvidenceGroupPolicy } from './calendarEvidenceGroup'
 import { attachEvidenceGroups, type ManualEvidenceGroupPort } from './calendarEvidenceGroupAttach'

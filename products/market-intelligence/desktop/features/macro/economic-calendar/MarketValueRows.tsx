@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactElement, type ReactNode } from '
 
 import { IconButton } from '@platform/ui/components/icon-button'
 import { helpTrigger } from '@platform/ui/components/popover'
-import { calendarValueKey } from '../../../../service/intelligence/macro-calendar/macroCalendarManualValues'
+import { calendarValueKey } from '@capabilities/event-watch'
 import type { MacroEconomicCalendarManualValueResult } from '@capabilities/event-watch'
 import type { MarketCalendarEvent } from '@capabilities/event-watch'
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'

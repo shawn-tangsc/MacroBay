@@ -3,6 +3,9 @@ import {
   type MarketIntelligenceQueryCaveat,
   type MarketIntelligenceTimeBoundQueryInput
 } from './queryContracts'
+import { compareIsoTime, isValidIsoTime } from '@capabilities/event-watch'
+
+export { compareIsoTime, isValidIsoTime } from '@capabilities/event-watch'
 
 export type NormalizedTimeWindow = {
   asOf: string
@@ -10,28 +13,6 @@ export type NormalizedTimeWindow = {
   to: string
   lookbackWindowMs?: number
   caveats: MarketIntelligenceQueryCaveat[]
-}
-
-function parseIsoTimeMs(value: string | undefined): number | null {
-  if (!value?.trim()) return null
-  const parsed = Date.parse(value)
-  return Number.isFinite(parsed) ? parsed : null
-}
-
-export function isValidIsoTime(value: string | undefined): value is string {
-  return parseIsoTimeMs(value) !== null
-}
-
-export function compareIsoTime(left: string | undefined, right: string | undefined): number {
-  if (!left && !right) return 0
-  if (!left) return -1
-  if (!right) return 1
-  const leftMs = parseIsoTimeMs(left)
-  const rightMs = parseIsoTimeMs(right)
-  if (leftMs === null && rightMs === null) return 0
-  if (leftMs === null) return 1
-  if (rightMs === null) return -1
-  return leftMs - rightMs
 }
 
 export function isVisibleAsOf(visibleAt: string | undefined, asOf: string): boolean {

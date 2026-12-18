@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 
 import { createMacroCalendarSqlite } from './macroCalendarSqlite'
 import { migrateMacroCalendarSchema } from './macroCalendarSchema'
-import { readOptionsExpiryDayRows, writeOptionsExpiryRound } from './options-expiry/optionsExpiryDaysStore'
-import { readOptionsExpiryPageEntries } from './options-expiry/optionsExpiryPageRead'
+import { readOptionsExpiryDayRows, writeOptionsExpiryRound } from '@capabilities/event-watch'
+import { readOptionsExpiryPageEntries } from '@capabilities/event-watch'
 
 /**
  * **v26：按档到期表的原地重建**（2026-11-26 P0）。

@@ -1,6 +1,6 @@
 import {
   MACRO_INDICATOR_CARD_KEYS, type MacroIndicatorCardFact, type MacroIndicatorCardKey
-} from '../../../service/intelligence/macro-calendar/macroIndicatorCardFacts'
+} from '@capabilities/event-watch'
 import { MACRO_INDICATOR_IPC_METHODS } from '../../../service/intelligence/macro-calendar/ipc/registerMacroIndicatorIpc'
 
 const productId = 'market-intelligence'

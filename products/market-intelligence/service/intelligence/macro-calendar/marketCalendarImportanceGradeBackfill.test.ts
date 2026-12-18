@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import { backfillCalendarImportanceGrades } from './marketCalendarImportanceGradeBackfill'
-import { ensureCalendarStandardTables } from './marketCalendarStandardTable'
+import { ensureCalendarStandardTables } from '@capabilities/event-watch'
 
 /**
  * **一次性启动回填：只填 `importance_grade IS NULL`**（Chief 2026-11-24 定）。

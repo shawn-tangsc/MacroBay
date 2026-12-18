@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import type { UnmappedCalendarObservation } from '../../../service/intelligence/macro-calendar/rendering/marketCalendarUnmappedMonthRead'
+import type { UnmappedCalendarObservation } from '@capabilities/event-watch'
 import { marketCalendarClient, type UnmappedMonthView } from '../../shared/ipc/marketCalendarClient'
 
 /**

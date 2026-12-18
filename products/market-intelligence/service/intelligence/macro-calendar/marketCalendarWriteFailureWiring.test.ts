@@ -2,9 +2,9 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it, vi } from 'vitest'
 
 import { readCalendarFreshnessFromJobRuns } from './marketCalendarFreshnessFromJobs'
-import { createCalendarStandardWriteLayer } from './calendarStandardWriteLayer'
-import { reportWriteFailure, backfillStandardRowsFromObservations } from './marketCalendarStandardBackfill'
-import { ensureCalendarStandardTables } from './marketCalendarStandardTable'
+import { createCalendarStandardWriteLayer } from '@capabilities/event-watch'
+import { reportWriteFailure, backfillStandardRowsFromObservations } from '@capabilities/event-watch'
+import { ensureCalendarStandardTables } from '@capabilities/event-watch'
 
 /**
  * #32 验收（用户 2026-11-19）：**真的把写库失败造出来**，不是只测分支。

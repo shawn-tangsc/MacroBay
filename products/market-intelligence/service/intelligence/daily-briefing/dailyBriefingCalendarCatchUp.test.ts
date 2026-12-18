@@ -7,7 +7,7 @@ import {
   isFreshAt
 } from './dailyBriefingCalendarCatchUp'
 import { marketCalendarPublicPolicy } from '@capabilities/event-watch'
-import { calendarFeedRegistry } from '../macro-calendar/calendarFeedRegistry'
+import { calendarFeedRegistry } from '@capabilities/event-watch'
 import { getMacroCalendarEvidenceSourceDescriptor } from '../macro-calendar/macroCalendarOfficialSourceRegistry'
 
 const dataAsOf = '2026-11-05T07:00:00.000Z'

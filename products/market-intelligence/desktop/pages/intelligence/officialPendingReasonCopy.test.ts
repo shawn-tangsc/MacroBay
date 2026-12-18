@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { codeTableReasonSets } from '../../../service/intelligence/macro-calendar/marketCalendarCodeTable'
+import { codeTableReasonSets } from '@capabilities/event-watch'
 import { macroIndicatorDrawerText } from './macroIndicatorDrawerText'
 
 /**

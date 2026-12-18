@@ -4,16 +4,16 @@ import {
   type MacroIndicatorBackupExpectationRejection,
   type MacroIndicatorCardFact, type MacroIndicatorCardGap, type MacroIndicatorCardKey,
   type MacroIndicatorCardRow
-} from './macroIndicatorCardFacts'
+} from '@capabilities/event-watch'
 import { periodOfLegacy, withBackupExpected } from './macroIndicatorBackupExpectation'
 import {
   planMacroIndicatorCardPeriods, type MacroIndicatorCardPeriodPlan, type MacroIndicatorPeriodValue
 } from './macroIndicatorCardPeriodGate'
-import { applyOfficialYoY, type FredYoYReading } from './fredIndicatorYoY'
+import { applyOfficialYoY, type FredYoYReading } from '@capabilities/event-watch'
 import type { MacroCalendarLegacyMetricRow, MacroCalendarRepository } from './macroCalendarRepository'
-import { zeroXRouterCanonicalIdentity } from './marketCalendarMetricIdentity'
+import { zeroXRouterCanonicalIdentity } from '@capabilities/event-watch'
 import { parseSourceNumber } from './macroIndicatorSourceNumber'
-import { narwhalMeasureMetricKeys } from './marketCalendarNarwhalMeasureKeys'
+import { narwhalMeasureMetricKeys } from '@capabilities/event-watch'
 import type { NarwhalReleaseRow, NarwhalReleaseValue } from '@capabilities/event-watch'
 
 /**

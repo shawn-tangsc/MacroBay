@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
-import { ensureCalendarStandardTables, upsertCalendarStandardRow } from './marketCalendarStandardTable'
+import { ensureCalendarStandardTables, upsertCalendarStandardRow } from '@capabilities/event-watch'
 import { backfillExpiredReleaseValues, releaseValueBackfillPolicy } from './marketCalendarReleaseValueBackfill'
 
 const now = '2026-11-16T02:00:00.000Z'

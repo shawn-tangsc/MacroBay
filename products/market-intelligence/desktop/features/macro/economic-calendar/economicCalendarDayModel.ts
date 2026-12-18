@@ -1,9 +1,9 @@
 import { decisionEventMetricKeyForTitleKey, filterVisibleByTier, tierVisibilityPolicy }
-  from '../../../../service/intelligence/macro-calendar/marketCalendarTierVisibility'
+  from '@capabilities/event-watch'
 import { getMacroCalendarReleaseValueMapping }
-  from '../../../../service/intelligence/macro-calendar/macroCalendarReleaseValueMappingPolicy'
+  from '@capabilities/event-watch'
 import { linkedCalendarImportance }
-  from '../../../../service/intelligence/macro-calendar/calendarEventImportance'
+  from '@capabilities/event-watch'
 import type { MarketCalendarEvent } from '@capabilities/event-watch'
 import { isSessionOnlyCalendarEvent } from './calendarSessionRow'
 import type { EconomicCalendarEventView } from './economicCalendarModel'

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { marketCalendarCodeTable } from './marketCalendarCodeTable'
-import { marketCalendarCountryCodeTable } from './marketCalendarCountryCodeTable'
+import { marketCalendarCodeTable } from '@capabilities/event-watch'
+import { marketCalendarCountryCodeTable } from '@capabilities/event-watch'
 import whitelist from './marketCalendarPeriodDerivationWhitelist.json'
 
 /**

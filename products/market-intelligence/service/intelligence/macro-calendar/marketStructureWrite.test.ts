@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 
 import { createMacroCalendarSqlite } from './macroCalendarSqlite'
 import { migrateMacroCalendarSchema } from './macroCalendarSchema'
-import { ensureCalendarStandardTables } from './marketCalendarStandardTable'
-import { writeCalendarDayNotes } from './narwhal-holidays/calendarDayNotesStore'
+import { ensureCalendarStandardTables } from '@capabilities/event-watch'
+import { writeCalendarDayNotes } from '@capabilities/event-watch'
 import { marketStructureEventKey, marketStructurePolicy, writeMarketStructureSchedule } from './marketStructureWrite'
 import type { MarketStructureOverride } from './marketStructureSchedule'
 

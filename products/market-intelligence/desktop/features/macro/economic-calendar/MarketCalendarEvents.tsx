@@ -26,10 +26,10 @@ import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 import { EventSourceWritesBlocks, fieldConflicts } from './EventSourceWritesBlocks'
 import { EventValueRevisions } from './EventValueRevisions'
 import { useEventSourceWrites } from './useEventSourceWrites'
-import { officialSourceStateFor } from '../../../../service/intelligence/macro-calendar/rendering/marketCalendarMappingRulesRead'
-import { officialSourceStateWithOverride } from '../../../../service/intelligence/macro-calendar/rendering/officialSourceResolve'
+import { officialSourceStateFor } from '@capabilities/event-watch'
+import { officialSourceStateWithOverride } from '@capabilities/event-watch'
 import { releaseGroupOfMetricKey, releaseGroupPrimaryCode as releaseGroupPrimaryCodeOf }
-  from '../../../../service/intelligence/macro-calendar/marketCalendarReleaseGroupAliases'
+  from '@capabilities/event-watch'
 
 /**
  * 来源显示名：**feed id → 名字**，认不出用「未标来源」，都不是就退回旧的通用名。

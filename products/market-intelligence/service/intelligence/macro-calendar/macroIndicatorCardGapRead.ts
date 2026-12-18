@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import type { MacroIndicatorCardGap } from './macroIndicatorCardFacts'
+import type { MacroIndicatorCardGap } from '@capabilities/event-watch'
 
 /**
  * **三张简化卡「为什么没有数」的只读取数**（Chief 2026-11-19，产品 41 号文）。

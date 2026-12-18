@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { captureMarketStorageSnapshot, MarketCalendarDataOnlySnapshotPolicy as policy } from './marketCalendarStorageSnapshot'
+import { captureMarketStorageSnapshot, MarketCalendarDataOnlySnapshotPolicy as policy } from '@capabilities/event-watch'
 import { parseZeroXRouterEconomicData } from './zeroXRouterEconomicDataParser'
 
 // Derived internal-contract inputs only; not source evidence.

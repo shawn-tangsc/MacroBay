@@ -1,12 +1,12 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import { calendarStandardTablePolicy } from './marketCalendarStandardTable'
+import { calendarStandardTablePolicy } from '@capabilities/event-watch'
 import { compareCalendarNumeric, readCalendarNumeric } from './marketCalendarNumericReading'
 import { periodsComparableAcrossSources } from '@capabilities/event-watch'
 import {
   calendarValueRevisionPolicy, crossSourceConflictDecision, ensureCalendarValueRevisionTable,
   hashIncomingValues, recordCalendarValueRevision, type CalendarValueField
-} from './marketCalendarValueRevisionAudit'
+} from '@capabilities/event-watch'
 
 /**
  * **跨源数值冲突审计**（Chief 2026-11-21，0.4.5 #18）。

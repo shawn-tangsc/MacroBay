@@ -2,9 +2,9 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import { normalizeCalendarCountryCodes } from './marketCalendarCountryNormalization'
-import { normalizeSourcePeriodsByShape } from './marketCalendarSourcePeriodMigration'
-import { periodFromSourceTitle } from './marketCalendarSourcePeriodFromTitle'
-import { ensureCalendarStandardTables } from './marketCalendarStandardTable'
+import { normalizeSourcePeriodsByShape } from '@capabilities/event-watch'
+import { periodFromSourceTitle } from '@capabilities/event-watch'
+import { ensureCalendarStandardTables } from '@capabilities/event-watch'
 
 /**
  * 两条「持续补齐」的判据都要按**差集**，不按版本标记（用户 2026-11-17，待办 #53）：

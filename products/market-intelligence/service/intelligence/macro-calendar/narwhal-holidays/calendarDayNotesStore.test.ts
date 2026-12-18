@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { createMacroCalendarSqlite } from '../macroCalendarSqlite'
 import { migrateMacroCalendarSchema } from '../macroCalendarSchema'
-import type { CalendarDayNote } from './calendarDayNotesModel'
+import type { CalendarDayNote } from '@capabilities/event-watch'
 import {
   calendarDayNotesAvailability,
   loadUsEquityTradingDayClosures,
@@ -10,7 +10,7 @@ import {
   readCalendarDayNotes,
   recordCalendarDayNoteFetch,
   writeCalendarDayNotes
-} from './calendarDayNotesStore'
+} from '@capabilities/event-watch'
 
 const observedAt = '2026-11-25T11:05:00.000Z'
 

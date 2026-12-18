@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { JobHandler } from '@platform/jobs'
 
 import { createEnabledZeroXRouterFeeds } from '../intelligence/macro-calendar/enabledCalendarFeeds'
-import { narwhalSourceEventIdForIdentity } from '../intelligence/macro-calendar/marketCalendarMetricIdentity'
+import { narwhalSourceEventIdForIdentity } from '@capabilities/event-watch'
 import { wireZeroXRouterCalendarSchedule } from './zeroXRouterCalendarSchedule'
 
 /**

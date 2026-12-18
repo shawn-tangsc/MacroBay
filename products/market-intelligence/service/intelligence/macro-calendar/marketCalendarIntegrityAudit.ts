@@ -1,9 +1,9 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import { marketCalendarCodeTable } from './marketCalendarCodeTable'
-import { marketCalendarCountryCodeTable } from './marketCalendarCountryCodeTable'
-import { calendarStandardTablePolicy } from './marketCalendarStandardTable'
-import { sourceIdentityDisplayNames } from './macroCalendarSourceIdentityNames'
+import { marketCalendarCodeTable } from '@capabilities/event-watch'
+import { marketCalendarCountryCodeTable } from '@capabilities/event-watch'
+import { calendarStandardTablePolicy } from '@capabilities/event-watch'
+import { sourceIdentityDisplayNames } from '@capabilities/event-watch'
 
 /**
  * **日历数据一致性盘点**（用户 2026-11-19 定）：五项扫描做成一条可复用的只读检查。

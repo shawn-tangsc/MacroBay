@@ -1,4 +1,4 @@
-import type { UsEquityTradingDayClosures } from '../macro-calendar/usEquityTradingDayClosures'
+import type { UsEquityTradingDayClosures } from '@capabilities/event-watch'
 import { tradingDayDifferences } from '../macro-calendar/tradingDayCalendar'
 
 /**

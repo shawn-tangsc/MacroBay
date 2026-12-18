@@ -3,7 +3,7 @@ import {
   isCurrentWriteFailure,
   type CalendarStandardWriteLayer,
   type CalendarStandardWriterId
-} from '../macro-calendar/calendarStandardWriteLayer'
+} from '@capabilities/event-watch'
 import type { MarketCalendarWriteFailureView } from '@capabilities/event-watch'
 
 /**

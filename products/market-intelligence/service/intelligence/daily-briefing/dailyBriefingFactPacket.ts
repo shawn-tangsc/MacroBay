@@ -10,7 +10,7 @@ import type { BriefingPriorConclusion, DailyBriefingPeriodKind, DailyBriefingRun
 import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
 import type { NewsSentimentItemView } from '../news-sentiment/newsSentimentQuery'
 import type { BriefingCalendarFreshnessReading } from './dailyBriefingCalendarCatchUp'
-import type { UsEquityTradingDayClosures } from '../macro-calendar/usEquityTradingDayClosures'
+import type { UsEquityTradingDayClosures } from '@capabilities/event-watch'
 
 /**
  * The frozen inputs of one edition, before selection and rendering.

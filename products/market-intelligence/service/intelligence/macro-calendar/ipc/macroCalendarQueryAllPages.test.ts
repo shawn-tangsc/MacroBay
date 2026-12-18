@@ -4,7 +4,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 
 import { isMarketCalendarPage, marketCalendarPublicPolicy }
   from '@capabilities/event-watch'
-import { createStandardMonthPageReader } from '../marketCalendarStandardMonthPage'
+import { createStandardMonthPageReader } from '@capabilities/event-watch'
 import { resolveStandardRowTitle } from '../../../wiring/calendarReadings'
 import { registerMacroEconomicCalendarIpc } from './registerMacroEconomicCalendarIpc'
 

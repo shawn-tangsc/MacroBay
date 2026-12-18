@@ -1,6 +1,6 @@
 import { metricConceptOf } from '../../../contracts/metricKeyConcept'
 import { POLICY_PATH_EVENT_METRIC_PRIORITY_CONCEPTS } from '../../../contracts/policyPath'
-import { marketCalendarEventTypeDisplayNames, marketCalendarMetricDisplayNames } from './marketCalendarDisplayNameTables'
+import { marketCalendarEventTypeDisplayNames, marketCalendarMetricDisplayNames } from '@capabilities/event-watch'
 
 /**
  * 两张**纯展示**表：指标名（键 = `metric_key`）与源类型名（键 = 源给的类型串）。

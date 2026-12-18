@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 
-import type { UsEquityTradingDayClosures } from '../macro-calendar/usEquityTradingDayClosures'
+import type { UsEquityTradingDayClosures } from '@capabilities/event-watch'
 import { createMacroLegSessionOf, legSessionAt } from './macroLegSessionCalendar'
 import { macroLegSessionRules, type LegSessionRule } from './macroLegSessionRules'
 

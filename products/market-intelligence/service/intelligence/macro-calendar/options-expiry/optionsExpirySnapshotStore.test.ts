@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { createMacroCalendarSqlite } from '../macroCalendarSqlite'
 import { migrateMacroCalendarSchema } from '../macroCalendarSchema'
-import type { OptionsExpirySnapshot } from './optionsExpiryAggregator'
+import type { OptionsExpirySnapshot } from '@capabilities/event-watch'
 import {
   purgeOptionsExpirySnapshots,
   readLatestOptionsExpirySnapshots,

@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import { calendarStandardTablePolicy } from './marketCalendarStandardTable'
+import { calendarStandardTablePolicy } from '@capabilities/event-watch'
 
 /**
  * **回填「这一行是什么」与重要性**（迁移 16，Chief 2026-11-16 定：两列一起补）。

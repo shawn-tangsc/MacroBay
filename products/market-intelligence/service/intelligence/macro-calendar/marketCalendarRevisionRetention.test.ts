@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { ensureCalendarValueRevisionTable } from './marketCalendarValueRevisionAudit'
+import { ensureCalendarValueRevisionTable } from '@capabilities/event-watch'
 import {
   calendarRevisionRetentionPolicy, ensureCalendarRevisionArchiveTable, readArchivedRevisions,
   runCalendarRevisionRetention, type CalendarRevisionArchiveIo

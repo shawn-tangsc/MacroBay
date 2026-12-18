@@ -8,7 +8,7 @@ import {
 import {
   marketCalendarEventTypeDisplayNames,
   marketCalendarMetricDisplayNames
-} from './marketCalendarDisplayNameTables'
+} from '@capabilities/event-watch'
 
 describe('两张纯展示表', () => {
   // 39 = 原来的 37 + PCE 两个**季调**码（2026-11-14 补码；未季调那两个变体的名字仍在表里）。
@@ -62,7 +62,7 @@ describe('两张纯展示表', () => {
   })
 
   it('这两张表不许进身份与标注资格那条链——结构守卫', () => {
-    const identity = readFileSync(new URL('./marketCalendarMetricIdentity.ts', import.meta.url), 'utf8')
+    const identity = readFileSync(new URL('../../../../../capabilities/event-watch/macro-calendar/marketCalendarMetricIdentity.ts', import.meta.url), 'utf8')
     const pairing = readFileSync(new URL('./marketCalendarEventPairing.ts', import.meta.url), 'utf8')
     for (const source of [identity, pairing]) {
       expect(source).not.toContain('marketCalendarDisplayNames')

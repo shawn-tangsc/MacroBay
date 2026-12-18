@@ -9,9 +9,9 @@ import {
 } from './marketCalendarAnalysisDueTable'
 import {
   marketCalendarReleaseGroupByMetricKey, marketCalendarReleaseGroupPrimary, tierOfMetricKey
-} from './marketCalendarReleaseGroups'
-import { calendarImportanceGradeForRow } from './calendarEventImportance'
-import { calendarStandardTablePolicy } from './marketCalendarStandardTable'
+} from '@capabilities/event-watch'
+import { calendarImportanceGradeForRow } from '@capabilities/event-watch'
+import { calendarStandardTablePolicy } from '@capabilities/event-watch'
 
 /**
  * 日历发布分析的**写入口**（口径 §3.6；扫描与入队在另一线，见 `marketCalendarAnalysisDueTable`）。

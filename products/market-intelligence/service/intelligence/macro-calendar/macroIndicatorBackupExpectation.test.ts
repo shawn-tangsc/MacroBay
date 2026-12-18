@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import { macroIndicatorBackupExpectationSources, backupExpectationIndicatorIdOf } from './macroIndicatorBackupExpectationSources'
-import { applyBackupExpectation, type MacroIndicatorBackupExpectation, type MacroIndicatorCardFact } from './macroIndicatorCardFacts'
-import { formatIndicatorCardValue } from '../../../contracts/macro/macroIndicatorCardDisplay'
+import { applyBackupExpectation, type MacroIndicatorBackupExpectation, type MacroIndicatorCardFact } from '@capabilities/event-watch'
+import { formatIndicatorCardValue } from '@capabilities/event-watch'
 
 /**
  * **借备源预期**的判据（用户 2026-11 拍板，Chief 2026-11-27 落地）。

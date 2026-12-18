@@ -4,7 +4,7 @@ import { macroCalendarEvidenceArchivePolicy as limits, type MacroCalendarEvidenc
 import type { RawIntelligenceRecord } from '@capabilities/data-sources'
 import { MACRO_CALENDAR_SCHEMA_VERSION } from '@capabilities/event-watch'
 import { getMacroCalendarEvidenceSourceDescriptor } from './macroCalendarOfficialSourceRegistry'
-import { zeroXRouterCalendarStoragePolicy as market } from './0xrouter-calendar/marketCalendarStorageValidation'
+import { zeroXRouterCalendarStoragePolicy as market } from '@capabilities/event-watch'
 import { blsEmploymentMvpRefreshPolicy as bls } from './bls-employment-refresh/blsEmploymentMvpRefreshService'
 import { blsEmploymentMvpEvidencePolicy as blsEvidence } from './bls-employment-refresh/blsEmploymentMvpEvidence'
 import { beaOfficialReleaseRevisionPolicy as bea } from './bea-official-release/beaOfficialReleaseRevisionFactory'

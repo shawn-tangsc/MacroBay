@@ -3,8 +3,8 @@ import {
   type CalendarReminderImportance,
   type CalendarReminderSettings
 } from '../../../contracts/calendarEventReminder'
-import { isDecisionEventMetricKey } from './marketCalendarTierVisibility'
-import { measureNameByMeasure } from './marketCalendarCodeNames'
+import { isDecisionEventMetricKey } from '@capabilities/event-watch'
+import { measureNameByMeasure } from '@capabilities/event-watch'
 
 /**
  * **发布前播报**（用户 2026-12-03 定稿）：四档时点、按对象逐条、只播不解读。

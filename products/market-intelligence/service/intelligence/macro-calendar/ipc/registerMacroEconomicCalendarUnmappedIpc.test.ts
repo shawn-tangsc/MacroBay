@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
-import { ensureCalendarStandardTables, recordCalendarUnmapped } from '../marketCalendarStandardTable'
+import { ensureCalendarStandardTables, recordCalendarUnmapped } from '@capabilities/event-watch'
 import { registerMacroEconomicCalendarIpc } from './registerMacroEconomicCalendarIpc'
 
 /**

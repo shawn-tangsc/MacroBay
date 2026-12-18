@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
-import { ensureCalendarStandardTables, upsertCalendarStandardRow } from './marketCalendarStandardTable'
+import { ensureCalendarStandardTables, upsertCalendarStandardRow } from '@capabilities/event-watch'
 import { fillHistoricalReleaseValues, reconcileReleaseSeriesValues, repairNumericAdmission } from './marketCalendarHistoricalValueFill'
 
 const now = '2026-11-25T14:10:00.000Z'

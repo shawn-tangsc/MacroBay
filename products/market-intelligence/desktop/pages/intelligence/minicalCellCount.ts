@@ -1,5 +1,5 @@
-import { isDecisionEventMetricKey } from '../../../service/intelligence/macro-calendar/marketCalendarTierVisibility'
-import { tierOfMetricKey } from '../../../service/intelligence/macro-calendar/marketCalendarReleaseGroups'
+import { isDecisionEventMetricKey } from '@capabilities/event-watch'
+import { tierOfMetricKey } from '@capabilities/event-watch'
 import { marketStructureEventKeys, marketStructurePriorityOf } from './macroIndicatorDrawerModel'
 import { optionsExpiryEventKey } from './optionsExpiryDayCopy'
 

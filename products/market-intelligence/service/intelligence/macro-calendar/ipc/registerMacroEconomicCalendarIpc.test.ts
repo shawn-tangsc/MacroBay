@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { MACRO_ECONOMIC_CALENDAR_IPC_METHODS } from '@capabilities/event-watch'
 import { registerMacroEconomicCalendarIpc } from './registerMacroEconomicCalendarIpc'
 import { marketCalendarPublicPolicy, type MarketCalendarEvent } from '@capabilities/event-watch'
-import { ensureCalendarStandardTables, upsertCalendarStandardRow } from '../marketCalendarStandardTable'
+import { ensureCalendarStandardTables, upsertCalendarStandardRow } from '@capabilities/event-watch'
 
 describe('registerMacroEconomicCalendarIpc', () => {
   /**

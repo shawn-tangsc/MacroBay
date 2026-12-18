@@ -13,7 +13,7 @@ import { productText } from '../../shared/i18n/productText'
 import type { MarketCalendarDayNote, MarketCalendarEvent, MarketCalendarOptionsExpiry } from '@capabilities/event-watch'
 import { macroIndicatorDrawerText } from './macroIndicatorDrawerText'
 import type { PolicyPathReading } from '../../../service/intelligence/policy-path/policyPathQueryService'
-import type { MacroIndicatorCardFact } from '../../../service/intelligence/macro-calendar/macroIndicatorCardFacts'
+import type { MacroIndicatorCardFact } from '@capabilities/event-watch'
 
 const text = productText['zh-CN'].pages.intelligence.portal.dashboard.policyPath
 /**

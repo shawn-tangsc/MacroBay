@@ -4,8 +4,8 @@ import { describe, expect, it, vi } from 'vitest'
 import type { JobContext } from '@platform/jobs'
 
 import { createMacroCalendarJobsWiring } from './calendarJobs'
-import { ensureCalendarStandardTables } from '../intelligence/macro-calendar/marketCalendarStandardTable'
-import { dualWriteMeasureRows } from '../intelligence/macro-calendar/marketCalendarStandardDualWrite'
+import { ensureCalendarStandardTables } from '@capabilities/event-watch'
+import { dualWriteMeasureRows } from '@capabilities/event-watch'
 import {
   createMacroCalendarReleaseTimeOverrideCache, createMacroCalendarReleaseTimeOverrideStore,
   type MacroCalendarReleaseTimeOverride
@@ -13,7 +13,7 @@ import {
 import type { WebMetadataAnalyst } from '../intelligence/macro-calendar/marketCalendarWebMetadataTick'
 import { macroCalendarScheduleJobPolicy } from '../intelligence/macro-calendar/macroCalendarScheduleJobRuntime'
 import { createOxDivisionMemberStore } from '../intelligence/macro-calendar/oxDivisionMemberStore'
-import { calendarEventKeyOfIdentity } from '../intelligence/macro-calendar/marketCalendarStandardEventAdapter'
+import { calendarEventKeyOfIdentity } from '@capabilities/event-watch'
 
 /**
  * **装配那一步的判据**（Chief 2026-12-10）：注入点不为空 + 一条日期型事件真被派出去，覆盖层写上、

@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import { fixFomcEventTypes } from './marketCalendarFomcEventTypeFix'
-import { ensureCalendarStandardTables } from './marketCalendarStandardTable'
+import { ensureCalendarStandardTables } from '@capabilities/event-watch'
 
 /**
  * `US.FOMC.<日期>` 是**事件**（类型 + 日期），不是经济指标。

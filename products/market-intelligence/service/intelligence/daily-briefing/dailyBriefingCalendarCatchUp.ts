@@ -5,10 +5,10 @@ import {
   type MarketCalendarFreshness,
   type MarketCalendarWriteFailureView
 } from '@capabilities/event-watch'
-import { calendarFeedRegistry } from '../macro-calendar/calendarFeedRegistry'
+import { calendarFeedRegistry } from '@capabilities/event-watch'
 import { sourceJobIds } from '../application/sourceJobRegistration'
 import { BRIEFING_CALENDAR_STALE_AFTER_MS } from './dailyBriefingMacroEmptyReason'
-import { isCurrentWriteFailure } from '../macro-calendar/calendarStandardWriteLayer'
+import { isCurrentWriteFailure } from '@capabilities/event-watch'
 
 /**
  * The calendar catch-up a run performs before it judges freshness (acceptance `A0.8`, plan B).

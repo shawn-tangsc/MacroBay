@@ -22,7 +22,7 @@
  *    抛错（库打不开、表坏了）才是 `unknown`。
  */
 import { isUsEquityTradingDay } from '../macro-calendar/tradingDayCalendar'
-import type { UsEquityTradingDayClosures } from '../macro-calendar/usEquityTradingDayClosures'
+import type { UsEquityTradingDayClosures } from '@capabilities/event-watch'
 import { macroLegSessionRules, type LegSessionRule, type LegSessionWeekday } from './macroLegSessionRules'
 
 export type MacroLegSession =

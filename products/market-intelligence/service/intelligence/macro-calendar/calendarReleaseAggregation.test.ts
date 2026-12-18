@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { calendarReleaseKeyOf, collapseCalendarReleases, highestCalendarImportance }
   from './calendarReleaseAggregation'
-import { marketCalendarReleaseGroupByMetricKey } from './marketCalendarReleaseGroups'
+import { marketCalendarReleaseGroupByMetricKey } from '@capabilities/event-watch'
 
 /**
  * 一次发布只出一条提醒（R44 技术方案 §4.3 / PRD §8.5）。

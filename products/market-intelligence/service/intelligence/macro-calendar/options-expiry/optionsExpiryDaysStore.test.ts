@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest'
 
 import { createMacroCalendarSqlite } from '../macroCalendarSqlite'
 import { migrateMacroCalendarSchema } from '../macroCalendarSchema'
-import type { OptionsExpiryPeriodRow, OptionsExpiryRoundSummary } from './optionsExpiryAggregator'
+import type { OptionsExpiryPeriodRow, OptionsExpiryRoundSummary } from '@capabilities/event-watch'
 import {
   purgeOptionsExpiryDays,
   readOptionsExpiryDayRows,
   readOptionsExpiryRounds,
   writeOptionsExpiryRound
-} from './optionsExpiryDaysStore'
+} from '@capabilities/event-watch'
 
 /**
  * 新表（v25）四条硬规矩：一轮一事务、同轮幂等、分母只存一份、清理两条谓词。

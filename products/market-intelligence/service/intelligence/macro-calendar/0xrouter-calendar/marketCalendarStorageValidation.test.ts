@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createHash } from 'node:crypto'
-import { calendarText, calendarIdentity, zeroXRouterCalendarParserPolicy } from './marketCalendarStorageContracts'
+import { calendarText, calendarIdentity, zeroXRouterCalendarParserPolicy } from '@capabilities/event-watch'
 import { parseZeroXRouterEconomicData } from './zeroXRouterEconomicDataParser'
 import { parseZeroXRouterFinancialEvents } from './zeroXRouterFinancialEventsParser'
 import { parseZeroXRouterCentralBankActivities } from './zeroXRouterCentralBankActivitiesParser'
-import { prepareMarketCollection, marketScope, zeroXRouterCalendarStoragePolicy as policy } from './marketCalendarStorageValidation'
+import { prepareMarketCollection, marketScope, zeroXRouterCalendarStoragePolicy as policy } from '@capabilities/event-watch'
 
 const scope = { providerId: '0xrouter', descriptorId: 'macro-calendar-0xrouter-economic-data', locale: 'zh', month: '2026-09' }
 const context = { ...scope, detectedAt: '2026-09-08T00:00:00.000Z', evidence: {

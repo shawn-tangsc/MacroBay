@@ -11,11 +11,15 @@ import { describe, expect, it } from 'vitest'
  */
 describe('较上期的读数路径', () => {
   it('不读首发布快照表', () => {
-    for (const file of ['./macroIndicatorReadService.ts', './macroIndicatorCardFacts.ts']) {
-      const source = readFileSync(new URL(file, import.meta.url), 'utf8')
-      expect(source, file).not.toContain('first_published')
-      expect(source, file).not.toContain('readFirstPublished')
-      expect(source, file).not.toContain('firstPublished')
+    const files = [
+      new URL('./macroIndicatorReadService.ts', import.meta.url),
+      new URL('../../../../../capabilities/event-watch/macro-calendar/macroIndicatorCardFacts.ts', import.meta.url)
+    ]
+    for (const file of files) {
+      const source = readFileSync(file, 'utf8')
+      expect(source, file.pathname).not.toContain('first_published')
+      expect(source, file.pathname).not.toContain('readFirstPublished')
+      expect(source, file.pathname).not.toContain('firstPublished')
     }
   })
 })

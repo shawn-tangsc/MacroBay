@@ -1,6 +1,6 @@
 import { readJsonFileRecovering, writeJsonFileAtomically } from '@platform/storage/jsonFileStorage'
 
-import { officialSourceStateFor, type OfficialPageState } from './rendering/marketCalendarMappingRulesRead'
+import { officialSourceStateFor, type OfficialPageState } from '@capabilities/event-watch'
 import { officialSourceBackfillDurations, remainingAttempts } from './calendarTaskDurations'
 
 /**

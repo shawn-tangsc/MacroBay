@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 
 import { assertNoSerializedValueObjects } from './briefingDisplayValue'
 import { selectMacroCandidates } from './dailyBriefingDocumentMacro'
-import { optionsExpirySchedulePolicy } from '../macro-calendar/options-expiry/optionsExpirySchedule'
+import { optionsExpirySchedulePolicy } from '@capabilities/event-watch'
 import { readCalendar } from './dailyBriefingRenderLocalize'
 import type { DailyBriefingFactPacket } from './dailyBriefingFactPacket'
 import type { DailyBriefingSourceDeps } from './dailyBriefingSource'

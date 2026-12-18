@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest'
 
 import { createMacroCalendarSqlite } from '../macroCalendarSqlite'
 import { migrateMacroCalendarSchema } from '../macroCalendarSchema'
-import { writeOptionsExpiryRound } from './optionsExpiryDaysStore'
-import type { OptionsExpiryPeriodRow, OptionsExpiryRoundSummary } from './optionsExpiryAggregator'
-import { readOptionsExpiryPageEntries } from './optionsExpiryPageRead'
+import { writeOptionsExpiryRound } from '@capabilities/event-watch'
+import type { OptionsExpiryPeriodRow, OptionsExpiryRoundSummary } from '@capabilities/event-watch'
+import { readOptionsExpiryPageEntries } from '@capabilities/event-watch'
 
 const DAY = '2026-12-25'
 const observedAt = '2026-12-20T08:00:00.000Z'

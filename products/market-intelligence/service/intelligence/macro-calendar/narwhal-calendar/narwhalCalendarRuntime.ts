@@ -2,9 +2,9 @@ import type { NarwhalIngestRepository } from './narwhalCalendarIngest'
 import { ingestNarwhalReleases } from './narwhalCalendarIngest'
 import { collectNarwhalCalendar, type NarwhalCollectorResult } from './narwhalCalendarCollector'
 import { narwhalObservationBatches, narwhalStandardRowInputsDetailed, type NarwhalCalendarBatch,
-  type NarwhalStandardRowInput } from './narwhalCalendarObservationBatches'
-import { narwhalCanonicalIdentityKey } from '../marketCalendarMetricIdentity'
-import type { CalendarUnmappedReason } from '../marketCalendarStandardTable'
+  type NarwhalStandardRowInput } from '@capabilities/event-watch'
+import { narwhalCanonicalIdentityKey } from '@capabilities/event-watch'
+import type { CalendarUnmappedReason } from '@capabilities/event-watch'
 import { createNarwhalPageFetcher, type NarwhalRequest } from './narwhalCalendarHttp'
 
 /** 观测行的解析器版本：解析规则一变就换版本号，旧的观测行不用回填。 */

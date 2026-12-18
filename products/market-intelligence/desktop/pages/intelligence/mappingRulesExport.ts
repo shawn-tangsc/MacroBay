@@ -1,6 +1,6 @@
-import type { UnmappedSourceIdRow } from '../../../service/intelligence/macro-calendar/rendering/marketCalendarMappingRulesRead'
-import type { CodeTableReadRow } from '../../../service/intelligence/macro-calendar/rendering/marketCalendarCodeTableRead'
-import type { CalendarEventRow } from '../../../service/intelligence/macro-calendar/rendering/marketCalendarEventListRead'
+import type { UnmappedSourceIdRow } from '@capabilities/event-watch'
+import type { CodeTableReadRow } from '@capabilities/event-watch'
+import type { CalendarEventRow } from '@capabilities/event-watch'
 
 /**
  * 导出的几件纯事：**文件名净化** 与 **行映射**。

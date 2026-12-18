@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import { calendarPeriodKeyMergePolicy, mergeMPeriodStandardRows } from './marketCalendarPeriodKeyMerge'
 import { isMPeriodKey, normalizeCalendarPeriodKey, normalizeCalendarSourceEventId } from '@capabilities/event-watch'
-import { ensureCalendarStandardTables, upsertCalendarStandardRow } from './marketCalendarStandardTable'
+import { ensureCalendarStandardTables, upsertCalendarStandardRow } from '@capabilities/event-watch'
 
 /**
  * 期次归一 + 历史 `YYYY-MNN` 行的合并（迁移 14）。

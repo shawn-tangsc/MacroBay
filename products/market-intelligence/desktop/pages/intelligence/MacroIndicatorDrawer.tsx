@@ -33,8 +33,8 @@ import type { PolicyPathReading } from '../../../service/intelligence/policy-pat
 import {
   matchedRelevantConcept, POLICY_PATH_EVENT_RELEVANT_SERIES_IDS
 } from '../../../contracts/policyPath'
-import type { MacroIndicatorCardFact } from '../../../service/intelligence/macro-calendar/macroIndicatorCardFacts'
-import { tierOfMetricKey } from '../../../service/intelligence/macro-calendar/marketCalendarReleaseGroups'
+import type { MacroIndicatorCardFact } from '@capabilities/event-watch'
+import { tierOfMetricKey } from '@capabilities/event-watch'
 import { Drawer } from '@platform/ui/components/drawer'
 import { MacroDrawerActions } from './MacroDrawerActions'
 import { createPortal } from 'react-dom'
@@ -50,7 +50,7 @@ import { OxDivisionBlock } from './OxDivisionBlock'
 import { formatShellCompactInstant } from '@platform/ui/time/shellTimeFormat'
 import { nextMeasuredSize } from './macroIndicatorDrawerMeasure'
 import { IndicatorCards, type IndicatorCardGroup } from './IndicatorCards'
-import { MACRO_INDICATOR_GROUPS } from '../../../service/intelligence/macro-calendar/macroIndicatorCardGroups'
+import { MACRO_INDICATOR_GROUPS } from '@capabilities/event-watch'
 // 「一个指标 → 一个码」的只读合成索引：事件短名按概念归一，加变体不用改这里。
 import { metricConceptOf } from '../../../service/intelligence/macro-calendar/marketCalendarMetricCatalog'
 

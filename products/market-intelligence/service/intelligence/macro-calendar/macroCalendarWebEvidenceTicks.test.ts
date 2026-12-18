@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it, vi } from 'vitest'
 
 import { ensureWebBackfillTables } from './marketCalendarWebBackfill'
-import { ensureCalendarStandardTables } from './marketCalendarStandardTable'
+import { ensureCalendarStandardTables } from '@capabilities/event-watch'
 import { createWebEvidenceTicks } from './macroCalendarWebEvidenceTicks'
 
 /**

@@ -6,9 +6,9 @@ import { prepareRevision } from './macroCalendarRevisionRows'
 import {
   calendarImportanceRows, gradeCalendarEvent, jurisdictionOf, linkedCalendarImportance,
   type CalendarImportanceRow
-} from './calendarEventImportance'
-import { ensureCalendarStandardTables } from './marketCalendarStandardSchema'
-import { upsertCalendarStandardRow } from './marketCalendarStandardTable'
+} from '@capabilities/event-watch'
+import { ensureCalendarStandardTables } from '@capabilities/event-watch'
+import { upsertCalendarStandardRow } from '@capabilities/event-watch'
 import type { MacroCalendarRevision } from '@capabilities/event-watch'
 
 /**

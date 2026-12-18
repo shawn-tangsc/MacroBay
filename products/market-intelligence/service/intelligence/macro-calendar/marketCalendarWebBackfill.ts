@@ -1,12 +1,12 @@
 import type { DatabaseSync } from 'node:sqlite'
 
 import { isWithinBackfillMaximumAge } from './marketCalendarBackfillAge'
-import { macroCalendarValueOverridePolicy } from './macroCalendarValueKey'
-import { isCalendarValueKey } from './macroCalendarValueKey'
+import { macroCalendarValueOverridePolicy } from '@capabilities/event-watch'
+import { isCalendarValueKey } from '@capabilities/event-watch'
 import {
   parseWebBackfillJson, type CalendarWebBackfillByMeasure, type CalendarWebBackfillMeasure
-} from './macroCalendarWebBackfillValues'
-import { calendarStandardTablePolicy, upsertCalendarStandardRow } from './marketCalendarStandardTable'
+} from '@capabilities/event-watch'
+import { calendarStandardTablePolicy, upsertCalendarStandardRow } from '@capabilities/event-watch'
 import {
   consensusBackfillDurations, nextConsensusAttemptAt, remainingAttempts, valueBackfillDurations
 } from './calendarTaskDurations'

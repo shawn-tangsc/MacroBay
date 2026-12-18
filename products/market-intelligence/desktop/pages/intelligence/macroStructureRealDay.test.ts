@@ -2,8 +2,8 @@ import { existsSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
-import { readStandardCalendarMonth } from '../../../service/intelligence/macro-calendar/marketCalendarStandardMonthRead'
-import { standardRowsToMarketEvents } from '../../../service/intelligence/macro-calendar/marketCalendarStandardEventAdapter'
+import { readStandardCalendarMonth } from '@capabilities/event-watch'
+import { standardRowsToMarketEvents } from '@capabilities/event-watch'
 import { resolveStandardRowTitle } from '../../../service/wiring/calendarReadings'
 import { dayGroups } from './macroIndicatorDrawerModel'
 

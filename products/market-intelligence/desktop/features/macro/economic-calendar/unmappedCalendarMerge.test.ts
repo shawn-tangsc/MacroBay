@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type {
   UnmappedCalendarMonthRead,
   UnmappedCalendarObservation
-} from '../../../../service/intelligence/macro-calendar/rendering/marketCalendarUnmappedMonthRead'
+} from '@capabilities/event-watch'
 import type { CalendarDayItem } from './economicCalendarDayModel'
 import { mergeCalendarDaySources } from './unmappedCalendarMerge'
 

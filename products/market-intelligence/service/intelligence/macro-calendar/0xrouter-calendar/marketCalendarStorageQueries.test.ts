@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createMarketCalendarEventRepository } from './marketCalendarEventRepository'
-import { createMarketCalendarStorageQueries } from './marketCalendarStorageQueries'
+import { createMarketCalendarStorageQueries } from '@capabilities/event-watch'
 import { parseZeroXRouterEconomicData } from './zeroXRouterEconomicDataParser'
 
 const cleanups: (() => void)[] = []

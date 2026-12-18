@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createMarketCalendarAnalysisDueTable } from '../intelligence/macro-calendar/marketCalendarAnalysisDueTable'
 import { scanMarketCalendarReleaseAnalysis } from '../intelligence/macro-calendar/marketCalendarReleaseAnalysisScanJob'
 
-import { ensureCalendarStandardTables, upsertCalendarStandardRow } from '../intelligence/macro-calendar/marketCalendarStandardTable'
+import { ensureCalendarStandardTables, upsertCalendarStandardRow } from '@capabilities/event-watch'
 import { createMacroCalendarRepository } from '../intelligence/macro-calendar/macroCalendarRepository'
 import { createMacroCalendarSqlite } from '../intelligence/macro-calendar/macroCalendarSqlite'
 import { landedReleaseScope } from '../intelligence/macro-calendar/marketCalendarHistoricalValueFill'

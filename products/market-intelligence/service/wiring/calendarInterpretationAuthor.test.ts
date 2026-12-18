@@ -2,9 +2,9 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { StructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
-import { createStandardMonthPageReader } from '../intelligence/macro-calendar/marketCalendarStandardMonthPage'
+import { createStandardMonthPageReader } from '@capabilities/event-watch'
 import { ensureCalendarStandardTables, upsertCalendarStandardRow }
-  from '../intelligence/macro-calendar/marketCalendarStandardTable'
+  from '@capabilities/event-watch'
 import { migrateMacroCalendarSchema } from '../intelligence/macro-calendar/macroCalendarSchema'
 import { createWorkLogStore } from '../intelligence/store/workLogStore'
 import { createWorkLogWritePoints } from '../intelligence/store/workLogWritePoints'

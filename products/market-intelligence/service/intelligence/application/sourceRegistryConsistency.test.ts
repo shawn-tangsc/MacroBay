@@ -4,7 +4,7 @@ import {auditSourceRegistries, reportSourceSiteUsage, type RegistryAuditInput } 
 import {allSources, providerRegistry } from './providerRegistry'
 import {listIntelligenceSourceDefinitions } from './sourceCatalog'
 
-import { calendarFeedRegistry } from '../macro-calendar/calendarFeedRegistry'
+import { calendarFeedRegistry } from '@capabilities/event-watch'
 
 /**
  * 三表交叉审计（设计 §3.4.1）：审计函数在 data-sources 里是参数化的，不认识任何能力包；

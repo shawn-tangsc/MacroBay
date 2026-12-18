@@ -5,7 +5,7 @@ import { isRegisteredReleaseKey } from '@capabilities/event-watch'
 import {
   marketCalendarReleaseGroupByMetricKey,
   marketCalendarReleaseGroupPrimary
-} from '../../../../service/intelligence/macro-calendar/marketCalendarReleaseGroups'
+} from '@capabilities/event-watch'
 import { productText } from '../../../shared/i18n/productText'
 
 /**

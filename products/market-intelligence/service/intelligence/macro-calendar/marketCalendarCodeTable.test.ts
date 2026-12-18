@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { codeTableReasonSets, marketCalendarCodeTable, validateCodeTableRows } from './marketCalendarCodeTable'
+import { codeTableReasonSets, marketCalendarCodeTable, validateCodeTableRows } from '@capabilities/event-watch'
 import { resolveCalendarCode } from './marketCalendarCodeLookup'
-import { zeroXRouterIndicatorIdentities } from './marketCalendarMetricIdentity'
-import { zeroXRouterSourceMetricMappings } from './marketCalendarZeroXRouterSourceMappings'
-import { germanSourceMetricMappings } from './marketCalendarGermanSourceMappings'
-import { zeroXRouterEventIdentities } from './marketCalendarEventIdentities'
-import { eventTypeNameByCode } from './marketCalendarCodeNames'
+import { zeroXRouterIndicatorIdentities } from '@capabilities/event-watch'
+import { zeroXRouterSourceMetricMappings } from '@capabilities/event-watch'
+import { germanSourceMetricMappings } from '@capabilities/event-watch'
+import { zeroXRouterEventIdentities } from '@capabilities/event-watch'
+import { eventTypeNameByCode } from '@capabilities/event-watch'
 
 /**
  * **码表是唯一真源，映射表跟着它走**（用户 2026-11-17）。

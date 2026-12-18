@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import { reconcileExpiredReleaseStatuses } from './marketCalendarReleaseStatusReconcile'
-import { ensureCalendarStandardTables, upsertCalendarStandardRow } from './marketCalendarStandardTable'
+import { ensureCalendarStandardTables, upsertCalendarStandardRow } from '@capabilities/event-watch'
 
 /**
  * **`published` 必须同时有实际值**（用户 2026-11-16 报的帝国大厦那条）。

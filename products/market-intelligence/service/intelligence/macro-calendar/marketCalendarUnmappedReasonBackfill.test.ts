@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import { ensureCalendarStandardTables, recordCalendarUnmapped, upsertCalendarStandardRow }
-  from './marketCalendarStandardTable'
+  from '@capabilities/event-watch'
 import { recomputeUnmappedReasons, unmappedReasonBackupTable } from './marketCalendarUnmappedReasonBackfill'
 
 const unmappedRow = (over: Record<string, unknown> = {}) => ({

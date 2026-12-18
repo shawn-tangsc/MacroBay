@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import { createMacroCalendarReleaseTimeOverrideStore } from './macroCalendarReleaseTimeOverrideStore'
-import { standardRowToMarketEvent } from './marketCalendarStandardEventAdapter'
+import { standardRowToMarketEvent } from '@capabilities/event-watch'
 import {
   dueWebMetadata, ensureWebMetadataTable, enqueueWebMetadata, recordWebMetadataAttempt,
   timeBackfillEligibility, writeWebBackfillReleaseTime

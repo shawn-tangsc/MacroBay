@@ -1,7 +1,7 @@
-import { marketCalendarCodeTable } from './marketCalendarCodeTable'
+import { marketCalendarCodeTable } from '@capabilities/event-watch'
 import {
   calendarNumericStateOf, type CalendarNumericField, type CalendarNumericUnit
-} from './marketCalendarNumericParse'
+} from '@capabilities/event-watch'
 
 /**
  * **读侧的数值读取、跨源比较、年度化**（方案 `macro-calendar-numeric-values-plan.md` §3，N3）。

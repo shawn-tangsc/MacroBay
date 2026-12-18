@@ -9,7 +9,7 @@ import { slotForTriggerKey } from '../analysis/analysisSchedulePolicy'
 import type { WorkLogBriefingContent } from './workLogBriefingWrite'
 import { titleKeyOf } from './workLogActorResolution'
 import { readerPeriodLabelOf } from '../macro-calendar/calendarPeriodLabel'
-import { nameForMetricKey } from '../macro-calendar/marketCalendarCodeNames'
+import { nameForMetricKey } from '@capabilities/event-watch'
 
 /**
  * 跨库事后补记那一层的公共件，以及丑牛自己那两种行（W7 上网取证、W8 解读出稿）。

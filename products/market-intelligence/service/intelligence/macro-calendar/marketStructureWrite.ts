@@ -1,12 +1,12 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import { readCalendarDayNotes } from './narwhal-holidays/calendarDayNotesStore'
+import { readCalendarDayNotes } from '@capabilities/event-watch'
 import type { UsEquityTradingDayClosures } from './tradingDayCalendar'
 import {
   marketStructureSchedule, type MarketStructureDay, type MarketStructureOverride,
   type MarketStructureRange, type MarketStructureRuleId
 } from './marketStructureSchedule'
-import { upsertCalendarStandardRow } from './marketCalendarStandardTable'
+import { upsertCalendarStandardRow } from '@capabilities/event-watch'
 
 /**
  * 把「国际市场规则日程」写进标准表（架构师 2026-11 裁形状，Chief 分给这一半）。

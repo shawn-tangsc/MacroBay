@@ -1,4 +1,4 @@
-import { calendarEventDraft, parseCalendarEnvelope, type ZeroXRouterCalendarLocale, type ZeroXRouterCalendarParseResult } from './marketCalendarStorageContracts'
+import { calendarEventDraft, parseCalendarEnvelope, type ZeroXRouterCalendarLocale, type ZeroXRouterCalendarParseResult } from '@capabilities/event-watch'
 
 export function parseZeroXRouterCentralBankActivities(input: unknown, locale: ZeroXRouterCalendarLocale): ZeroXRouterCalendarParseResult {
   return parseCalendarEnvelope(input, locale, (row) =>

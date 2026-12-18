@@ -1,4 +1,4 @@
-import type { UnmappedCalendarObservation } from '../../../../service/intelligence/macro-calendar/rendering/marketCalendarUnmappedMonthRead'
+import type { UnmappedCalendarObservation } from '@capabilities/event-watch'
 import { calendarDisplayTime, type CalendarDayItem } from './economicCalendarDayModel'
 
 /**

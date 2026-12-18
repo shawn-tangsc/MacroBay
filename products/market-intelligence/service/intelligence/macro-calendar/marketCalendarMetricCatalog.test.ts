@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { MACRO_INDICATOR_GROUPS, MACRO_INDICATOR_RETIRED_METRIC_KEYS } from './macroIndicatorCardGroups'
+import { MACRO_INDICATOR_GROUPS, MACRO_INDICATOR_RETIRED_METRIC_KEYS } from '@capabilities/event-watch'
 import { metricCatalog, metricKeysForConceptOf } from './marketCalendarMetricCatalog'
 
 /**

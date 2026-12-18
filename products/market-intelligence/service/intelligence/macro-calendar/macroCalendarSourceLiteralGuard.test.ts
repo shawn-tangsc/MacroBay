@@ -28,7 +28,10 @@ const EXPECTED_ROOTS = Object.freeze([
   'desktop',
   'contracts',
   // 配置页 UI 已归 capabilities/data-sources/ui（d7160b234）；仍要扫，否则里面按源分支会悄悄漏掉。
-  '../../capabilities/data-sources/ui'
+  '../../capabilities/data-sources/ui',
+  '../../capabilities/event-watch/macro-calendar',
+  '../../capabilities/event-watch/contracts',
+  '../../capabilities/event-watch/schema'
 ])
 const ROOTS = EXPECTED_ROOTS
 const PATTERN = /(['"`])(?:narwhal|0xrouter|Narwhal|0xRouter)\1|marketCalendarProviderId|marketCalendarLegacyProviderId|marketCalendarSourceName|macro-calendar-narwhal|macro-calendar-0xrouter/g
@@ -47,16 +50,16 @@ const I18N_SOURCE_NAME_FILES = Object.freeze([
 ])
 /** 名表的**显式路径清单**：改名或挪位置这里对不上 → 红；清单空着也红。 */
 const NAME_TABLE_PATHS = Object.freeze([
-  'service/intelligence/macro-calendar/marketCalendarDisplayNameTables.ts',
-  'service/intelligence/macro-calendar/marketCalendarCodeNames.ts',
-  'service/intelligence/macro-calendar/marketCalendarGermanSourceMappings.ts',
+  '../../capabilities/event-watch/macro-calendar/marketCalendarDisplayNameTables.ts',
+  '../../capabilities/event-watch/macro-calendar/marketCalendarCodeNames.ts',
+  '../../capabilities/event-watch/macro-calendar/marketCalendarGermanSourceMappings.ts',
   /* 标准码表（`9650d74`）：四列名 **就住在这里**——它就是名表本体，不是又长出一份。 */
-  'service/intelligence/macro-calendar/marketCalendarCodeTable.ts',
+  '../../capabilities/event-watch/macro-calendar/marketCalendarCodeTable.ts',
   /*
    * 按国家建出的新码表（`5647ea4`）：与基准码表**同一职责**——对外提供「码 → 四列名」，
    * 每个码的中英全称/简称只在这里写一次。它同样是名表本体，不是又抄了一份列名。
    */
-  'service/intelligence/macro-calendar/marketCalendarCountryCodeTable.ts'
+  '../../capabilities/event-watch/macro-calendar/marketCalendarCountryCodeTable.ts'
 ])
 const BASELINE = new URL('./__baselines__/source-literals.json', import.meta.url).pathname
 /**
@@ -151,7 +154,8 @@ describe('基线是双向棘轮，不是永久豁免', () => {
       if (entry.sites === undefined) continue
       const sum = entry.sites.reduce((total, site) => total + site.count, 0)
       if (sum !== entry.count) problems.push(`${rel}: 锚点之和 ${sum} ≠ count ${entry.count}`)
-      const source = readFileSync(join(PRODUCT, rel), 'utf8')
+      const full = rel.startsWith('capabilities/') ? join(process.cwd(), rel) : join(PRODUCT, rel)
+      const source = readFileSync(full, 'utf8')
       for (const site of entry.sites) {
         if (!site.what.trim()) problems.push(`${rel}: 锚点「${site.at}」没写 what`)
         if (!source.includes(site.at)) {
@@ -255,6 +259,7 @@ describe('名表按字段形状抓，不靠命名', () => {
       }
     }
     walk(PRODUCT)
+    walk(join(PRODUCT, '../../capabilities/event-watch/macro-calendar'))
     expect(offenders, `这些文件长着四列名表的样子却没登记在 NAME_TABLE_PATHS 里：\n${offenders.join('\n')}`)
       .toEqual([])
   })
@@ -271,6 +276,6 @@ describe('名表位置与扫描根', () => {
 
   it('扫描根清单不许被悄悄放宽', () => {
     expect([...ROOTS]).toEqual([...EXPECTED_ROOTS])
-    expect(EXPECTED_ROOTS.length).toBe(4)
+    expect(EXPECTED_ROOTS.length).toBe(7)
   })
 })

@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import { parseWebBackfillJson, type CalendarWebBackfillMeasure } from './macroCalendarWebBackfillValues'
-import { calendarStandardTablePolicy } from './marketCalendarStandardTable'
+import { parseWebBackfillJson, type CalendarWebBackfillMeasure } from '@capabilities/event-watch'
+import { calendarStandardTablePolicy } from '@capabilities/event-watch'
 
 /**
  * **这一条的哪个测度已经有值了**（2026-12-16 抽出来；判据只此一处）。

@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createSourceRequestGovernanceQueue } from '@capabilities/data-sources'
 import { createMarketCalendarEventRepository } from './marketCalendarEventRepository'
-import type { MarketCollectionContext } from './marketCalendarStorageValidation'
+import type { MarketCollectionContext } from '@capabilities/event-watch'
 import type { MacroCalendarEvidenceAppendInput } from '../macroCalendarEvidenceStore'
 
 const descriptorId = 'macro-calendar-0xrouter-economic-data'

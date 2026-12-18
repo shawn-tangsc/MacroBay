@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { metricConceptOf } from '../../../contracts/metricKeyConcept'
-import { marketCalendarCodeTable } from '../../../service/intelligence/macro-calendar/marketCalendarCodeTable'
+import { marketCalendarCodeTable } from '@capabilities/event-watch'
 import { clockCategoryOf, clockRingCategories } from './clockRingCategories'
 import { clockRingConcepts, clockRingNameKeys } from './clockScheduleMetrics'
 import { clockCardText } from './clockCardText'

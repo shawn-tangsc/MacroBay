@@ -3,7 +3,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { JobRuntime } from '@platform/jobs'
 import { waitForRendererFirstFrame } from '@platform/desktop/window/rendererFirstFrame'
 
-import type { CalendarStandardWriteLayer } from '../intelligence/macro-calendar/calendarStandardWriteLayer'
+import type { CalendarStandardWriteLayer } from '@capabilities/event-watch'
 
 import {
   createZeroXRouterCalendarScheduler,
@@ -11,10 +11,10 @@ import {
 } from '../intelligence/macro-calendar/0xrouter-calendar/zeroXRouterCalendarScheduler'
 import {
   readObservationWatermark, type StandardBackfillProviderId
-} from '../intelligence/macro-calendar/marketCalendarStandardBackfill'
+} from '@capabilities/event-watch'
 import {
   backfillStandardRowsFromObservationsInBatches, standardBackfillBatchPolicy
-} from '../intelligence/macro-calendar/marketCalendarStandardBackfillBatches'
+} from '@capabilities/event-watch'
 import { scheduleLandedReleaseAnalysis } from '../intelligence/macro-calendar/marketCalendarReleaseAnalysisScheduling'
 
 /**

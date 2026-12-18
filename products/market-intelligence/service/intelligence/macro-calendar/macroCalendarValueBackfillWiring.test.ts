@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { scheduleHistoricalValueFill } from '../../wiring/calendarStandardRows'
 import { createMacroCalendarScheduleJobRuntime, macroCalendarScheduleJobPolicy } from './macroCalendarScheduleJobRuntime'
-import { ensureCalendarStandardTables, upsertCalendarStandardRow } from './marketCalendarStandardTable'
+import { ensureCalendarStandardTables, upsertCalendarStandardRow } from '@capabilities/event-watch'
 
 /**
  * 两处接线的**顺序与吞错**判据（2026-11-16）。

@@ -1,8 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite'
 
 import type { MacroEconomicCalendarImportance } from '@capabilities/event-watch'
-import { gradeCalendarEvent } from './calendarEventImportance'
-import { calendarStandardTablePolicy } from './marketCalendarStandardTable'
+import { gradeCalendarEvent } from '@capabilities/event-watch'
+import { calendarStandardTablePolicy } from '@capabilities/event-watch'
 
 /**
  * **旧档去向的只读核对**（R44 技术方案 §3.1 / §9 S4，Chief 2026-11-24）。

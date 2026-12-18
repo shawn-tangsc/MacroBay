@@ -1,10 +1,10 @@
 import type { JobRuntime } from '@platform/jobs'
 
 import { createNarwhalCalendarRuntime } from './narwhalCalendarRuntime'
-import type { NarwhalCalendarBatch, NarwhalStandardRowInput } from './narwhalCalendarObservationBatches'
+import type { NarwhalCalendarBatch, NarwhalStandardRowInput } from '@capabilities/event-watch'
 import { createNarwhalCalendarScheduler } from './narwhalCalendarScheduler'
 import type { NarwhalHttpResult, NarwhalRequest } from './narwhalCalendarHttp'
-import type { CalendarUnmappedReason } from '../marketCalendarStandardTable'
+import type { CalendarUnmappedReason } from '@capabilities/event-watch'
 
 /**
  * 装配零件：把「取凭据 → 发请求 → 采集/解析/入库 → 注册两条作业」包成一件，

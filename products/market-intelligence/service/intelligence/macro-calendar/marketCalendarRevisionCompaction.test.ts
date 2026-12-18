@@ -7,7 +7,7 @@ import { gzipSync } from 'node:zlib'
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
-import { ensureCalendarValueRevisionTable } from './marketCalendarValueRevisionAudit'
+import { ensureCalendarValueRevisionTable } from '@capabilities/event-watch'
 import { payloadHash, writeVerifiedPayload } from '@capabilities/data-sources'
 import { ensureCalendarRevisionArchiveTable, readArchivedRevisions } from './marketCalendarRevisionRetention'
 import {

@@ -8,15 +8,15 @@ import { StateView } from '@platform/ui/components/state'
 import { Tabs } from '@platform/ui/components/tabs'
 import type { ChoiceItem } from '@platform/ui/components/choice/choiceItem'
 
-import type { UnmappedSourceIdRow } from '../../../service/intelligence/macro-calendar/rendering/marketCalendarMappingRulesRead'
-import type { MappingRulesRead } from '../../../service/intelligence/macro-calendar/rendering/marketCalendarMappingRulesRead'
+import type { UnmappedSourceIdRow } from '@capabilities/event-watch'
+import type { MappingRulesRead } from '@capabilities/event-watch'
 import type {
   CodeTableRead, CodeTableReadRow
-} from '../../../service/intelligence/macro-calendar/rendering/marketCalendarCodeTableRead'
-import type { PendingReason } from '../../../service/intelligence/macro-calendar/marketCalendarCodeTable'
+} from '@capabilities/event-watch'
+import type { PendingReason } from '@capabilities/event-watch'
 import type {
   CalendarEventListRead, CalendarEventRow
-} from '../../../service/intelligence/macro-calendar/rendering/marketCalendarEventListRead'
+} from '@capabilities/event-watch'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 import { formatShellDay } from '@platform/ui/time/shellTimeFormat'

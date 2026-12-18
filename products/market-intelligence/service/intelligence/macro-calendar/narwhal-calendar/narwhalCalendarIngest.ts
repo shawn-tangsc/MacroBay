@@ -1,7 +1,7 @@
 import type {
   NarwhalFirstPublished, NarwhalReleaseRow, NarwhalReleaseValue
 } from '@capabilities/event-watch'
-import type { NarwhalParsedRelease } from './narwhalCalendarParser'
+import type { NarwhalParsedRelease } from '@capabilities/event-watch'
 
 /**
  * 采集结果落库：**一行 = 一次发布**（`release_id`），外加首发布快照。

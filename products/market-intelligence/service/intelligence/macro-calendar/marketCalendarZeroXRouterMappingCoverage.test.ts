@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { marketCalendarCountrySourceMappings } from './marketCalendarCountrySourceMappings'
-import { germanSourceMetricMappings } from './marketCalendarGermanSourceMappings'
-import { marketCalendarCodeTable } from './marketCalendarCodeTable'
-import { marketCalendarCountryCodeTable } from './marketCalendarCountryCodeTable'
+import { marketCalendarCountrySourceMappings } from '@capabilities/event-watch'
+import { germanSourceMetricMappings } from '@capabilities/event-watch'
+import { marketCalendarCodeTable } from '@capabilities/event-watch'
+import { marketCalendarCountryCodeTable } from '@capabilities/event-watch'
 import { pendingProductCodePairs } from './marketCalendarPendingProductCodePairs'
-import { zeroXRouterCanonicalIdentity } from './marketCalendarMetricIdentity'
+import { zeroXRouterCanonicalIdentity } from '@capabilities/event-watch'
 
 /**
  * **R45 #4：源内 id 的映射覆盖与三条边界**（产品 `01-prd.md` §4/§6）。
@@ -48,7 +48,7 @@ describe('R45 #4：新补的源内 id 都解得出指标码', () => {
   })
 
   it('换源内码不改重要性档：档只看族，换 id 或换测度都不改判（§6.6）', async () => {
-    const { gradeCalendarEvent } = await import('./calendarEventImportance')
+    const { gradeCalendarEvent } = await import('@capabilities/event-watch')
     // 同一族、不同测度的两个码：档相同（测度/季调不参与定档）
     const qoq = gradeCalendarEvent({ countryCode: 'US', metricKey: 'US.CORE_PERSONAL_CONSUMPTION_EXPENDITURE_PRICE.NONE.ANNUALIZED_QOQ' })
     const yoy = gradeCalendarEvent({ countryCode: 'US', metricKey: 'US.CORE_PERSONAL_CONSUMPTION_EXPENDITURE_PRICE.NONE.YOY' })

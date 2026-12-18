@@ -1,4 +1,4 @@
-import { calendarDayNotePolicy, type CalendarDayNote, type CalendarDayNoteStatus } from './calendarDayNotesModel'
+import { calendarDayNotePolicy, type CalendarDayNote, type CalendarDayNoteStatus } from '@capabilities/event-watch'
 import { narwhalHolidaysPolicy } from './narwhalHolidaysPolicy'
 
 /**

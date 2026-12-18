@@ -4,7 +4,7 @@ import type { MarketCalendarEvent, MarketCalendarSource } from '@capabilities/ev
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 import type { EconomicCalendarText } from './economicCalendarText'
 import { isMarketStructureEvent } from '../../../../service/intelligence/macro-calendar/marketStructureWrite'
-import { optionsExpirySchedulePolicy } from '../../../../service/intelligence/macro-calendar/options-expiry/optionsExpirySchedule'
+import { optionsExpirySchedulePolicy } from '@capabilities/event-watch'
 import { calendarItemType, isHighImportanceCalendarItem, type CalendarEventItem } from './economicCalendarDayModel'
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 import { calendarEventStatus } from './calendarEventStatusModel'

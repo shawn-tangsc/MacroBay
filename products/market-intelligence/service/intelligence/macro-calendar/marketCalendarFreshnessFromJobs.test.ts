@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import { isMarketCalendarFreshness } from '@capabilities/event-watch'
 
-import { ensureCalendarStandardTables, upsertCalendarStandardRow } from './marketCalendarStandardTable'
+import { ensureCalendarStandardTables, upsertCalendarStandardRow } from '@capabilities/event-watch'
 import { readCalendarFreshnessFromJobRuns, readStandardTableLastWrittenAt } from './marketCalendarFreshnessFromJobs'
 
 /**

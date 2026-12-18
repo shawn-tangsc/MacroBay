@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { describe, expect, it } from 'vitest'
-import { prepareMarketCollection, zeroXRouterCalendarStoragePolicy as policy } from './marketCalendarStorageValidation'
+import { prepareMarketCollection, zeroXRouterCalendarStoragePolicy as policy } from '@capabilities/event-watch'
 import { parseZeroXRouterEconomicData } from './zeroXRouterEconomicDataParser'
 
 const harness = join(process.cwd(), 'products/market-intelligence/service/intelligence/macro-calendar/0xrouter-calendar/marketCalendarStoragePerformanceHarness.mts')

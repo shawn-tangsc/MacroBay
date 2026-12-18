@@ -2,20 +2,20 @@ import { isMarketCalendarFreshness, isMarketCalendarPage, isMarketCalendarQuery,
   isMarketCalendarRefreshResult, isMarketCalendarScope, marketCalendarPublicPolicy, type MarketCalendarFreshness,
   type MarketCalendarPage, type MarketCalendarQuery, type MarketCalendarRefreshNowResult,
   type MarketCalendarRefreshResult, type MarketCalendarScope } from '@capabilities/event-watch'
-import type { UnmappedCalendarObservation } from '../../../service/intelligence/macro-calendar/rendering/marketCalendarUnmappedMonthRead'
+import type { UnmappedCalendarObservation } from '@capabilities/event-watch'
 import type {
   CalendarEventIndexRead, CalendarEventIndexRow
-} from '../../../service/intelligence/macro-calendar/rendering/marketCalendarEventIndexRead'
-import type { MappingRulesRead } from '../../../service/intelligence/macro-calendar/rendering/marketCalendarMappingRulesRead'
+} from '@capabilities/event-watch'
+import type { MappingRulesRead } from '@capabilities/event-watch'
 import type {
   CalendarEventListRead, CalendarEventRow
-} from '../../../service/intelligence/macro-calendar/rendering/marketCalendarEventListRead'
+} from '@capabilities/event-watch'
 import type {
   EventSourceWritesRead, EventSourceWriteRow
-} from '../../../service/intelligence/macro-calendar/rendering/marketCalendarEventSourceWritesRead'
+} from '@capabilities/event-watch'
 import type {
   CodeTableRead, CodeTableReadRow
-} from '../../../service/intelligence/macro-calendar/rendering/marketCalendarCodeTableRead'
+} from '@capabilities/event-watch'
 /**
  * **数值修订审计的三态**（渲染层只认这四种）：
  * - `recorded`：有记录，带按字段分组的并列条目与「更新于」；

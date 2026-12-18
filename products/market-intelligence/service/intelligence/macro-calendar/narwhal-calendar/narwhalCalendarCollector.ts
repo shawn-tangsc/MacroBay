@@ -1,4 +1,4 @@
-import { parseNarwhalCalendarPage, type NarwhalParsedRelease } from './narwhalCalendarParser'
+import { parseNarwhalCalendarPage, type NarwhalParsedRelease } from '@capabilities/event-watch'
 
 /**
  * 采集循环：**只有这一层管节流与失败**。解析是纯函数，入库是仓库的事。

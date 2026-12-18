@@ -8,8 +8,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { createMarketCalendarEventRepository, ManualCalendarCapacityPolicy } from './marketCalendarEventRepository'
 import { createMarketCalendarPublicQueryService } from './marketCalendarPublicQueryService'
 import { parseZeroXRouterEconomicData } from './zeroXRouterEconomicDataParser'
-import { marketCalendarEffectiveLogicalBytes, prepareMarketCollection } from './marketCalendarStorageValidation'
-import { marketCalendarRetentionPolicy, readMarketCalendarBilling, reclaimMarketCalendarStorage } from './marketCalendarStorageReclaim'
+import { marketCalendarEffectiveLogicalBytes, prepareMarketCollection } from '@capabilities/event-watch'
+import { marketCalendarRetentionPolicy, readMarketCalendarBilling, reclaimMarketCalendarStorage } from '@capabilities/event-watch'
 
 /**
  * Reclaiming the shared calendar, measured on a synthetic 525-event month.

@@ -1,11 +1,11 @@
 import type { DatabaseSync } from 'node:sqlite'
-import { calendarRecord } from './marketCalendarStorageContracts'
+import { calendarRecord } from '@capabilities/event-watch'
 import { instant, marketCalendarEffectiveLogicalBytes, marketCalendarObservationStateFields, MarketStorageFailure,
   metadata, prepareMarketCollection, reject, zeroXRouterCalendarStoragePolicy as policy,
-  type MarketCapacity, type MarketCollectionContext, type MarketRow } from './marketCalendarStorageValidation'
-import { createMarketCalendarStorageQueries, operationGuard, type MarketOperationControl } from './marketCalendarStorageQueries'
-import { captureMarketStorageSnapshot } from './marketCalendarStorageSnapshot'
-import { ensureMarketCalendarObservationState, ensureRevisionImportanceNullable, marketCalendarRetentionPolicy } from './marketCalendarStorageReclaim'
+  type MarketCapacity, type MarketCollectionContext, type MarketRow } from '@capabilities/event-watch'
+import { createMarketCalendarStorageQueries, operationGuard, type MarketOperationControl } from '@capabilities/event-watch'
+import { captureMarketStorageSnapshot } from '@capabilities/event-watch'
+import { ensureMarketCalendarObservationState, ensureRevisionImportanceNullable, marketCalendarRetentionPolicy } from '@capabilities/event-watch'
 
 // MC-V1 design 122: conservative shared-calendar charge, not market attribution.
 // Opted into only by the manual runtime; official writes remain unrestricted.

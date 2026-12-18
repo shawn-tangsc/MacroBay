@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import { toAlpha2Country } from '../marketCalendarMetricIdentity'
+import { toAlpha2Country } from '@capabilities/event-watch'
 
 /**
  * 读者填的数用的**值身份**：`国家 | 指标码 | 期次`。

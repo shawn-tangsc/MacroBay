@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { MacroIndicatorCardFact, MacroIndicatorCardKey } from './macroIndicatorCardFacts'
+import type { MacroIndicatorCardFact, MacroIndicatorCardKey } from '@capabilities/event-watch'
 import { planMacroIndicatorCardPeriods, type MacroIndicatorPeriodValue } from './macroIndicatorCardPeriodGate'
 
 /**

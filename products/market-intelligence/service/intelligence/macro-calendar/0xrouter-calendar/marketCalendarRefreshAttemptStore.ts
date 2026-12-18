@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 
 import { marketCalendarPublicPolicy, type MarketCalendarRefreshAttempt } from '@capabilities/event-watch'
-import { exact, instant } from './marketCalendarStorageValidation'
+import { exact, instant } from '@capabilities/event-watch'
 
 /**
  * Durable "what did the last refresh try do" record for the market calendar.

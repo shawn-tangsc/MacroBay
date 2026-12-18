@@ -1,12 +1,12 @@
 import type { MacroCalendarEvidenceStore } from '../macroCalendarEvidenceStore'
 import { zeroXRouterCalendarEvidenceDescriptors } from '../macroCalendarOfficialSourceRegistry'
 import type { createMarketCalendarEventRepository } from './marketCalendarEventRepository'
-import { instant, metadata, type MarketCollectionContext } from './marketCalendarStorageValidation'
+import { instant, metadata, type MarketCollectionContext } from '@capabilities/event-watch'
 import { createZeroXRouterCalendarTransport, type CalendarAcceptedResponse, type CalendarCollectionOutcome } from './zeroXRouterCalendarTransport'
 import { parseZeroXRouterEconomicData } from './zeroXRouterEconomicDataParser'
 import { parseZeroXRouterFinancialEvents } from './zeroXRouterFinancialEventsParser'
 import { parseZeroXRouterCentralBankActivities } from './zeroXRouterCentralBankActivitiesParser'
-import { isUnknownCountryCode, toAlpha2Country } from '../marketCalendarMetricIdentity'
+import { isUnknownCountryCode, toAlpha2Country } from '@capabilities/event-watch'
 
 // Unregistered main-only unit. No connection ownership, timer, second queue or history cache.
 const collectionPolicy = Object.freeze({ parserVersion: '0xrouter-calendar-mc2-v1', providerId: '0xrouter' })

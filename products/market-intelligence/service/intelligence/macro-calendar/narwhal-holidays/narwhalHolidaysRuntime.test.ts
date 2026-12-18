@@ -6,7 +6,7 @@ import { resetHallStreamLanguageForTests } from '../../workLogStreamLanguage'
 
 import { migrateMacroCalendarSchema } from '../macroCalendarSchema'
 import { createMacroCalendarSqlite } from '../macroCalendarSqlite'
-import { readCalendarDayNoteFetchStates, readCalendarDayNotes } from './calendarDayNotesStore'
+import { readCalendarDayNoteFetchStates, readCalendarDayNotes } from '@capabilities/event-watch'
 import {
   createNarwhalHolidaysRuntime,
   narwhalHolidaysJobPolicy,

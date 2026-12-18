@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import { countryCodeOfName } from './marketCalendarCountryNameCodes'
+import { countryCodeOfName } from '@capabilities/event-watch'
 
 /**
  * **按源给的国家名补 `country_code`**（迁移 25，用户 2026-11-18）。

@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest'
 
 import { createMacroCalendarSqlite } from '../macroCalendarSqlite'
 import { migrateMacroCalendarSchema } from '../macroCalendarSchema'
-import { calendarImportanceGradeForRow } from '../calendarEventImportance'
-import { ensureCalendarStandardTables } from '../marketCalendarStandardTable'
+import { calendarImportanceGradeForRow } from '@capabilities/event-watch'
+import { ensureCalendarStandardTables } from '@capabilities/event-watch'
 import {
   writeOptionsExpirySchedule, lastFridayOfMonth, optionsExpiryDates, optionsExpirySchedulePolicy,
   optionsExpiryScheduleDifferences, optionsExpiryScheduleDifferenceLine
-} from './optionsExpirySchedule'
-import { optionsExpirySnapshotPolicy } from './optionsExpiryAggregator'
+} from '@capabilities/event-watch'
+import { optionsExpirySnapshotPolicy } from '@capabilities/event-watch'
 
 describe('options expiry dates (R46 §4)', () => {
   /**

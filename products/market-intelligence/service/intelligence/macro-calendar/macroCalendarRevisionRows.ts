@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { MACRO_CALENDAR_SCHEMA_VERSION, type MacroCalendarRevision, type MacroCalendarValue } from '@capabilities/event-watch'
 import type { NarwhalReleaseRow, NarwhalReleaseValue } from '@capabilities/event-watch'
 import { isValidIsoTime } from '../public-query/asOfVisibility'
-import { gradeCalendarEvent } from './calendarEventImportance'
+import { gradeCalendarEvent } from '@capabilities/event-watch'
 
 /**
  * 修订行的**读写编解码**：行 ↔ 记录、快照哈希、有效行挑选。从仓库里拆出来，逻辑原样搬过来。

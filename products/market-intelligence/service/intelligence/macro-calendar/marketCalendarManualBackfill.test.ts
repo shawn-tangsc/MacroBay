@@ -1,12 +1,12 @@
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it, vi } from 'vitest'
 
-import { ensureCalendarStandardTables, upsertCalendarStandardRow } from './marketCalendarStandardTable'
+import { ensureCalendarStandardTables, upsertCalendarStandardRow } from '@capabilities/event-watch'
 import {
   calendarBackfillDayStateOf, calendarBackfillStateOf, enqueueManualBackfill, enqueueTodayMissingBackfill,
   manualBackfillItemsOf, requestCalendarBackfill, requestTodayBackfill
 } from './marketCalendarManualBackfill'
-import { calendarEventKeyOfIdentity } from './marketCalendarStandardEventAdapter'
+import { calendarEventKeyOfIdentity } from '@capabilities/event-watch'
 import { evidenceGroupPortFromAskBot } from './calendarEvidenceGroupAttach'
 
 /**

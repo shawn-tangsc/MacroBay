@@ -7,7 +7,7 @@ import {
   calendarIntegrityDefinition,
   registerCalendarIntegrityJob
 } from './marketCalendarIntegrityJob'
-import { ensureCalendarStandardTables } from './marketCalendarStandardTable'
+import { ensureCalendarStandardTables } from '@capabilities/event-watch'
 
 /** 巡检作业：注册即排上、只读、读不到不抛（用户 2026-11-19 定）。 */
 const now = '2026-11-19T03:00:00.000Z'

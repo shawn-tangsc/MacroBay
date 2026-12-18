@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest'
 
 import { createMacroCalendarSqlite } from '../macroCalendarSqlite'
 import { migrateMacroCalendarSchema } from '../macroCalendarSchema'
-import { readOptionsExpiryPageEntries } from './optionsExpiryPageRead'
-import { writeOptionsExpiryRound } from './optionsExpiryDaysStore'
-import { significanceForRound, type ExpirySignificanceRow } from './optionsExpirySignificance'
+import { readOptionsExpiryPageEntries } from '@capabilities/event-watch'
+import { writeOptionsExpiryRound } from '@capabilities/event-watch'
+import { significanceForRound, type ExpirySignificanceRow } from '@capabilities/event-watch'
 
 /**
  * 「重要到期」门槛的反例（R46 §7，用户 2026-11-26 拍板 A 口径）：
