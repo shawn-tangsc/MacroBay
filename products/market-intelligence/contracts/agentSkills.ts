@@ -18,7 +18,7 @@ export const marketIntelligenceSkills: readonly ProductSkillRegistration[] = [
     id: 'calendar-release-value-lookup-skill-v1',
     title: '网上回补某一期读数',
     description: '日历该有值却没有时，去网上找回那一期那一个测度；四条核对（同期次、同测度、给网址、片段含该数）不过即不可得。',
-    module: './agents/skills/calendar-release-value-lookup'
+    module: '@capabilities/event-watch/skills/calendar-release-value-lookup'
   },
   {
     id: 'macro-event-analysis-skill-v1',
@@ -96,19 +96,19 @@ export const marketIntelligenceSkills: readonly ProductSkillRegistration[] = [
     id: 'calendar-broadcast-skill-v1',
     title: '事件监听台（丑牛）',
     description: '只播名字、时刻、还有多久；同一发布时刻合成一条，不解读、不代发。',
-    module: './agents/skills/calendar-broadcast'
+    module: '@capabilities/event-watch/skills/calendar-broadcast'
   },
   {
     id: 'ox-macro-event-analysis-skill-v1',
     title: '日历发布解读（丑牛）',
     description: '丑牛自己的宏观发布解读：先核对发布与共识，再讲偏离、对利率与风险资产的含义、什么条件下判断失效。',
-    module: './agents/skills/ox-macro-event-analysis'
+    module: '@capabilities/event-watch/skills/ox-macro-event-analysis'
   },
   {
     id: 'calendar-evidence-scout-skill-v1',
     title: '日历取证（一次性）',
     description: '一条事件一次取证：共识值／公布时刻／官网地址；只读检索、不写库、只回结构化结果，不带历史。',
-    module: './agents/skills/calendar-evidence-scout'
+    module: '@capabilities/event-watch/skills/calendar-evidence-scout'
   },
   {
     id: 'fear-greed-skill-v1',

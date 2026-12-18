@@ -322,3 +322,7 @@ export { marketCalendarReadPolicy } from './application/calendarReadPolicy'
 export type { CalendarEventReminderWiring } from './macro-calendar/registerCalendarEventReminder'
 export { createDayTypeSourceReader, landedFilterReader, registerCalendarEventReminder } from './macro-calendar/registerCalendarEventReminder'
 export { areConsecutiveUsEquityTradingDays, isUsEquityTradingDay, lastCompletedUsSession, nextUsEquityTradingDay, previousUsEquityTradingDay, tradingDayDifferences, tradingSessionsBehind, usEquityCalendarDay, usEquityHoliday } from './macro-calendar/tradingDayCalendar'
+export {
+  eventWatchAgentDeclarations, eventWatchCapabilityManifest, EVENT_WATCH_OX_AGENT_ID,
+  type EventWatchAgentDeclaration, type EventWatchCapabilityManifest
+} from './capability.manifest'

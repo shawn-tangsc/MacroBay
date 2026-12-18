@@ -26,12 +26,15 @@ const SKILLS_DIR = join(import.meta.dirname, '..', 'skills')
 const SHARED_SKILLS_DIR = join(import.meta.dirname, '../../../../capabilities/shared-skills')
 /** 能力包技能根（架构师 2026-12-18）：`publish-*` 六本已搬进 we-media，产品根不再有。 */
 const CAPABILITY_SKILLS_DIR = join(import.meta.dirname, '../../../../capabilities/we-media/skills')
+const EVENT_WATCH_SKILLS_DIR = join(import.meta.dirname, '../../../../capabilities/event-watch/skills')
 
 function skillFile(dir: string): string {
   const productPath = join(SKILLS_DIR, dir, 'SKILL.md')
   if (existsSync(productPath)) return productPath
   const capabilityPath = join(CAPABILITY_SKILLS_DIR, dir, 'SKILL.md')
-  return existsSync(capabilityPath) ? capabilityPath : join(SHARED_SKILLS_DIR, dir, 'SKILL.md')
+  if (existsSync(capabilityPath)) return capabilityPath
+  const eventWatchPath = join(EVENT_WATCH_SKILLS_DIR, dir, 'SKILL.md')
+  return existsSync(eventWatchPath) ? eventWatchPath : join(SHARED_SKILLS_DIR, dir, 'SKILL.md')
 }
 
 describe('小弟命名：名＋姓，姓随主人（用户 2026-12-11）', () => {
@@ -847,7 +850,7 @@ describe('十二生肖智能体', () => {
     expect([...role.skillIds].sort()).toEqual(['calendar-broadcast-skill-v1', oxSkillId, 'plain-speech-skill-v1'].sort())
 
     // 文本独立：不是复制粘贴的同一份，也不引用辰龙那份 skill 的 id。
-    const oxText = readFileSync(join(SKILLS_DIR, 'ox-macro-event-analysis', 'SKILL.md'), 'utf8')
+    const oxText = readFileSync(skillFile('ox-macro-event-analysis'), 'utf8')
     const dragonText = readFileSync(join(SKILLS_DIR, 'macro-event-analysis', 'SKILL.md'), 'utf8')
     expect(oxText).not.toBe(dragonText)
     expect(oxText).not.toContain(dragonSkillId)

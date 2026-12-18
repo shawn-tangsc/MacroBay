@@ -54,6 +54,8 @@ extraResources:
   # `scripts/release/capability-skills-packaging.test.mjs` 双向对账（目录 ⇒ 条目、条目 ⇒ 目录）。
   - from: capabilities/we-media/skills
     to: skills/capabilities/we-media
+  - from: capabilities/event-watch/skills
+    to: skills/capabilities/event-watch
   # 产物溯源：写入提交哈希、tag、dirty、版本、构建时刻与平台架构（白名单见
   # platform/desktop/packaging/buildInfo.ts）。build/ 由 `pnpm build:info` 在打包前生成。
   - from: build/build-info.json

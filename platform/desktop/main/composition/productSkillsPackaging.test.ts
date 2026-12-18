@@ -29,6 +29,16 @@ function skillIds(root: string): string[] {
     .sort()
 }
 
+/** 能力包技能根（capabilities/<id>/skills）：能力包自带的技能也从这里解析。 */
+function capabilitySkillRoots(root: string): string[] {
+  const base = join(root, 'capabilities')
+  if (!existsSync(base)) return []
+  return readdirSync(base, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && existsSync(join(base, entry.name, 'skills')))
+    .map((entry) => join(base, entry.name, 'skills'))
+    .sort()
+}
+
 describe('产品技能进包', () => {
   it('copies the whole skills directory to the directory the runtime reads', () => {
     // 运行时读 `resourcesPath/<PRODUCT_SKILLS_RESOURCE_DIR>`；打包的 `to:` 必须与它一字不差。
@@ -42,9 +52,10 @@ describe('产品技能进包', () => {
   })
 
   it('ships every skill complete, and every role reference resolves', () => {
-    const ids = [...skillIds(SKILLS_DIR), ...skillIds(SHARED_SKILLS_DIR)]
+    const capabilityRoots = capabilitySkillRoots(REPO)
+    const ids = [...skillIds(SKILLS_DIR), ...skillIds(SHARED_SKILLS_DIR), ...capabilityRoots.flatMap(skillIds)]
     expect(ids.length).toBeGreaterThanOrEqual(12)
-    for (const root of [SKILLS_DIR, SHARED_SKILLS_DIR]) {
+    for (const root of [SKILLS_DIR, SHARED_SKILLS_DIR, ...capabilityRoots]) {
       for (const id of skillIds(root)) {
         const body = readFileSync(join(root, id, 'SKILL.md'), 'utf8').trim()
         expect(body.length, `${id}/SKILL.md 是空的`).toBeGreaterThan(0)

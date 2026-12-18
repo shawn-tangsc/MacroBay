@@ -27,12 +27,7 @@ const YML = readFileSync(join(REPO, 'electron-builder.yml'), 'utf8')
  * 今天的唯一一条：we-media 搬迁的 W5 技能目录还没建出来（Chief 2026-12-18 派的打包前置）。
  * 白名单不许长长——它只允许在「另一条线正在落库」的窗口里存在。
  */
-const PENDING_SOURCES = new Map([
-  [
-    'capabilities/we-media/skills',
-    'we-media 搬迁 W5：技能目录尚未落库（2026-12-18 派单），落库后必须删掉这条例外'
-  ]
-])
+const PENDING_SOURCES = new Map()
 
 const ENTRY = /^\s{2}- from: (.+?)\s*$\n\s{4}to: (.+?)\s*$/gmu
 

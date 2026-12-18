@@ -15,7 +15,7 @@ import { intelligenceAgentCapabilities } from '../../service/intelligence/agent-
  * 2. **三条禁令**：它的 SKILL.md 里「不带历史 / 不猜 / 不写库」都在（删一条 → 红）；
  * 3. **与解读是两个 profile**：这份取证的 id 与丑牛的发布后解读不是同一个（合并即红）。
  */
-const SKILLS_DIR = join(import.meta.dirname, '..', 'skills')
+const SKILLS_DIR = join(import.meta.dirname, '../../../../capabilities/event-watch/skills')
 const SCOUT_SKILL_ID = 'calendar-evidence-scout-skill-v1'
 
 const registration = marketIntelligenceAgents.find((agent) => agent.id === CALENDAR_EVIDENCE_SCOUT_AGENT_ID)
