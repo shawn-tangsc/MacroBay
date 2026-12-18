@@ -10,22 +10,22 @@ import { createHiddenWindow } from './hiddenWindow'
  *
  * 参数里的 `product` / `entry` 是产品自己声明的窗口入口身份——这里不认识任何产品名。
  */
-export type BriefingPosterCaptureInput = Readonly<{
+export type PosterCaptureInput = Readonly<{
   product: string
   entry: string
   params: Readonly<Record<string, string>>
 }>
 
-export type BriefingPosterCapture = (input: BriefingPosterCaptureInput) => Promise<OffscreenCaptureOutcome>
+export type PosterCapture = (input: PosterCaptureInput) => Promise<OffscreenCaptureOutcome>
 
 /** 初始窗口尺寸：宽=印刷宽；高度先给够，真实高度由页面量出来再改（判定在 `captureOffscreenWindow`）。 */
 const INITIAL_WIDTH = 1080
 const INITIAL_HEIGHT = 1400
 
-export function createBriefingPosterCapture(input: Readonly<{
+export function createPosterCapture(input: Readonly<{
   entryUrl: string
   preload: string
-}>): BriefingPosterCapture {
+}>): PosterCapture {
   return (request) => captureOffscreenWindow({
     createWindow: () => {
       // 隐藏窗口的构造统一走平台工厂：安全基线、拒弹窗/导航、不节流只有一份。

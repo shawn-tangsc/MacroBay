@@ -116,7 +116,7 @@ export type IntelligenceModulePlatformHooks = WebSearchProductHooks & {
    * 用隐藏窗口把一版简报画成图（自动推送带图）。**由组合根注入**：入口 URL、preload、窗口纪律
    * 都在主进程那一侧，产品不认识窗口；缺省＝不出图，行为回到只发正文。
    */
-  captureBriefingPoster?: (input: Readonly<{
+  capturePoster?: (input: Readonly<{
     product: string
     entry: string
     params: Readonly<Record<string, string>>

@@ -394,7 +394,7 @@ export function getIntelligenceModule(
         }
       })
     }
-    const { store: dailyBriefingStore, renderPoster: briefingRenderPoster } = createBriefingPosterRuntimeWithWorkLog({ databasePath: join(dataDir, 'daily-briefings.sqlite'), posterDirectory: join(dataDir, 'briefing-posters'), ...(hooks.captureBriefingPoster === undefined ? {} : { capture: hooks.captureBriefingPoster }), workLogWrites: marketAnalysisRuntime.repository.workLogWrites }) // 海报：文件、海报表、取图口、出图生产者一处装好；十二生肖殿 W4 在同一个包装里（跨库事后补）
+    const { store: dailyBriefingStore, renderPoster: briefingRenderPoster } = createBriefingPosterRuntimeWithWorkLog({ databasePath: join(dataDir, 'daily-briefings.sqlite'), posterDirectory: join(dataDir, 'briefing-posters'), ...(hooks.capturePoster === undefined ? {} : { capture: hooks.capturePoster }), workLogWrites: marketAnalysisRuntime.repository.workLogWrites }) // 海报：文件、海报表、取图口、出图生产者一处装好；十二生肖殿 W4 在同一个包装里（跨库事后补）
     const isSourceEnabled = async (sourceId: string): Promise<boolean | undefined> => {
       try {
         return (await profileStore.resolveProfile(sourceId)).enabled

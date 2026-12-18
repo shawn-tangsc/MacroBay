@@ -52,7 +52,7 @@ type Finding = { file: string; line: number; key: string }
  *
  * 今天两条，形状同一个：导出面自己一个文件。
  * - 海报窗口：主进程 `show:false` 起一个不显示的窗口，画完 `capturePage()` 就把窗口销毁
- *   （`window/briefingPosterCapture.ts`），页面上没有控件、没有壳层状态；
+ *   （`window/posterCapture.ts`），页面上没有控件、没有壳层状态；
  * - 页面的离屏导出节点：`DailyBriefingShareHost`（`aria-hidden` + `left:-20000px`），
  *   页面自己截图导出、推图都用这一块。
  */
