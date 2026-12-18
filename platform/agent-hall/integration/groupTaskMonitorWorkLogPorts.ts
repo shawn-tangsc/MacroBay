@@ -1,7 +1,8 @@
 /**
  * 常驻监看接真库的那一段（用户 2026-12-14）：把 `@platform/jobs` 的 job 接到 `agent_hall_work_log` 与宿主房间上。
  *
- * 为什么放在产品侧：`agent_hall_work_log` 是这条线自己的表，平台不认识它；平台只提供 job 运行时与房间客户端。
+ * 为什么放在通用层：监看回写就是「把监看结果写成工作记录」的适配，产品只保留启动监看的装配；
+ * 它经统一写入口与读口形状操作，不直接认识产品表。
  * 这里只做四件搬运，不做判断（判断在 `dshGroupTaskMonitor` 那个纯函数里）：
  * ```
  * listRunning  从库里取「还在跑」的那一版（按 work_key 折叠，只认 running）
@@ -23,15 +24,26 @@ import type {
 } from '@platform/ai/agent/capabilities/groupTask'
 import type { GroupTaskMonitor } from '@platform/ai/agent/capabilities/groupTask'
 
-import type { WorkLogListItem } from '../store/workLogReader'
-import type { WorkLogStore } from '../store/workLogStore'
-import { appendMergedVersion } from './workLogAppendNext'
-import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf } from '../../../contracts/workLog'
+import type { WorkLogListItem } from '../read/workLogShapes'
+import type { VersionedStorePort } from '../runtime/versionedAppend'
+import { appendVersioned } from '../runtime/versionedAppend'
+import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf } from '../contracts/workLog'
 
 /** 一次扫描最多看多少条折叠后的记录（超出按最新优先，够覆盖同时在跑的单）。 */
 const SCAN_LIMIT = 100
 
-type WorkLogWithList = Pick<WorkLogStore, 'list' | 'appendWorkLog' | 'detail'>
+/**
+ * 监看只需要的存储面：与产品 `WorkLogStore` 的结构兼容（list / appendWorkLog / detail），
+ * 不依赖产品类型；装配处直接把产品的 store 传进来即可。
+ */
+export type GroupTaskMonitorWorkLog = VersionedStorePort & Readonly<{
+  list: (input?: Readonly<{ limit?: number; reportableOnly?: boolean; includeUnproductive?: boolean }>) => Readonly<{
+    items: readonly WorkLogListItem[]
+  }>
+  detail: (workKey: string) => Readonly<{ items: readonly WorkLogListItem[] }>
+}>
+
+type WorkLogWithList = GroupTaskMonitorWorkLog
 
 export type GroupTaskMonitorWorkLogPorts = GroupTaskMonitorJobDeps & Readonly<{
   /** 用例与排障用：这一轮看到的候选（与 listRunning 同一份）。 */
@@ -179,7 +191,7 @@ export function createGroupTaskMonitorWorkLogPorts(input: Readonly<{
        * payload 也以**写这一刻**库里的最新一版为底（扫到的那份 payload 可能是几百毫秒前的，
        * 用它重拼会把改版写者的 `reviseChannel` 冲掉）。`base` 只在读不到 detail 时兜底。
        */
-      const written = appendMergedVersion(input.workLog, {
+      const written = appendVersioned(input.workLog, {
         workKey: recordItem.workKey,
         revision: recordItem.revision + 1,
         actorKey: recordItem.actorKey,

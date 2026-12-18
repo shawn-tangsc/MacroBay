@@ -13,7 +13,7 @@ import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 const HALL_DIR = import.meta.dirname
-const REPO_ROOT = join(HALL_DIR, '../../..')
+const REPO_ROOT = join(HALL_DIR, '../..')
 
 /**
  * 唯一允许的历史遗留：迁移常量里的旧表名。**只许出现在存储迁移实现里**（别的文件出现它，
@@ -78,6 +78,21 @@ describe('agent-hall 通用层边界', () => {
       }
       for (const word of FORBIDDEN_WORDS) {
         if (text.includes(word)) offenders.push(`${rel(file.full)} :: ${word}`)
+      }
+    }
+    expect(offenders).toEqual([])
+  })
+
+  it('产品里不再留「监看结果 → 写工作记录」的实现', () => {
+    const productFiles = sourceFiles(join(REPO_ROOT, 'products'))
+    const offenders: string[] = []
+    for (const full of productFiles) {
+      const text = readFileSync(full, 'utf8')
+      if (full.endsWith('groupTaskMonitorWorkLogPorts.ts') || full.endsWith('wireGroupTaskMonitorJob.ts')) {
+        offenders.push(`${rel(full)} :: implementation file`)
+      }
+      if (/(?:function|const)\s+(?:createGroupTaskMonitorWorkLogPorts|wireGroupTaskMonitorJob)\b/u.test(text)) {
+        offenders.push(`${rel(full)} :: defines monitor work-log adaptation`)
       }
     }
     expect(offenders).toEqual([])

@@ -5,7 +5,7 @@ import { createWorkLogStore } from '../store/workLogStore'
 import {
   createGroupTaskMonitorWorkLogPorts,
   type GroupTaskMonitorWorkLogPorts
-} from './groupTaskMonitorWorkLogPorts'
+} from '@platform/agent-hall'
 import type { GroupTaskMonitorJobRecord } from '@platform/ai/agent/capabilities/groupTask'
 import type { HostRoomClient, HostRoomProgressEntry } from '@platform/ai/agent/capabilities/rooms'
 

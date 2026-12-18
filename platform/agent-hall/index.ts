@@ -176,3 +176,10 @@ export {
   type GroupTaskLegRow,
   type GroupTaskRecordRow
 } from './contracts/groupTaskRecord'
+
+export {
+  createGroupTaskMonitorWorkLogPorts,
+  type GroupTaskMonitorWorkLog,
+  type GroupTaskMonitorWorkLogPorts
+} from './integration/groupTaskMonitorWorkLogPorts'
+export { wireGroupTaskMonitorJob } from './integration/wireGroupTaskMonitorJob'

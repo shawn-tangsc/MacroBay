@@ -10,14 +10,13 @@
 import type { JobRuntime } from '@platform/jobs'
 import { registerGroupTaskMonitorJob } from '@platform/ai/agent/capabilities/groupTask'
 
-import { createGroupTaskMonitorWorkLogPorts } from './groupTaskMonitorWorkLogPorts'
-import type { WorkLogStore } from '../store/workLogStore'
+import { createGroupTaskMonitorWorkLogPorts, type GroupTaskMonitorWorkLog } from './groupTaskMonitorWorkLogPorts'
 
 type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 
 export function wireGroupTaskMonitorJob(input: Readonly<{
   jobRuntime: JobRuntime
-  workLog: Pick<WorkLogStore, 'appendWorkLog' | 'list' | 'detail'>
+  workLog: GroupTaskMonitorWorkLog
   log?: LogFn
   now?: () => number
 }>): void {

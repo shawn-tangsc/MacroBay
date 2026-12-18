@@ -12,7 +12,7 @@ import type { JobRuntime } from '@platform/jobs'
 
 import type { WorkLogStore } from '../store/workLogStore'
 import { registerPostRecordReader } from './registerPostRecordReader'
-import { wireGroupTaskMonitorJob } from './wireGroupTaskMonitorJob'
+import { wireGroupTaskMonitorJob } from '@platform/agent-hall'
 import { wirePostRevise } from './wirePostRevise'
 
 type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
