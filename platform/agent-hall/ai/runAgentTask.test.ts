@@ -130,7 +130,15 @@ describe('runAgentTask 自动留痕', () => {
 })
 
 describe('reconcileOpenAgentTasks 崩溃收口', () => {
-  function installPort(rows: ReadonlyArray<{ workKey: string; actorId: string; revision: number; recordedAt: string; titleKey: string }>) {
+  function installPort(rows: ReadonlyArray<{
+    workKey: string
+    actorId: string
+    revision: number
+    recordedAt: string
+    titleKey: string
+    titleParams?: Readonly<Record<string, string | number | boolean | null>>
+    detailRef?: Readonly<Record<string, unknown>>
+  }>) {
     const written: Array<WorkRecordInputWithoutMechanics & Readonly<{ revision: number }>> = []
     const port: WorkRecordStorePort = {
       latestOf: (workKey) => {
@@ -197,5 +205,38 @@ describe('reconcileOpenAgentTasks 崩溃收口', () => {
     expect(written.map((row) => row.workKey)).toEqual(['old-task'])
     // 写的是 stop，不是 fail：进程没了不等于任务失败。
     expect(written[0]?.event).toBe('stop')
+  })
+
+  it('补记行带上原行的 titleParams 与 detailRef，payload 语义不变', () => {
+    const written: Array<Record<string, unknown>> = []
+    const port: WorkRecordStorePort = {
+      latestOf: () => undefined,
+      append: (input) => {
+        written.push(input)
+        return written.length
+      },
+      hasRowAt: () => false,
+      hasTerminalRow: () => false,
+      transaction: (run) => run(),
+      outcomeOf: () => 'succeeded',
+      openRunningBefore: () => [{
+        workKey: 'old-live',
+        actorId: 'lead-a',
+        revision: 2,
+        recordedAt: '2026-12-17T09:00:00.000Z',
+        titleKey: 'k',
+        titleParams: { object: '关于〈未羊 · 资金面〉的帖子' },
+        detailRef: { groupName: '巳蛇 · 生成帖子', roomId: 'room-1' }
+      }]
+    }
+    configureWorkRecordRuntime(port)
+    reconcileOpenAgentTasks({ bootAt: '2026-12-17T10:00:00.000Z' })
+    expect(written[0]).toMatchObject({
+      workKey: 'old-live',
+      event: 'finish',
+      titleParams: { object: '关于〈未羊 · 资金面〉的帖子' },
+      detailRef: { groupName: '巳蛇 · 生成帖子', roomId: 'room-1' },
+      payload: { reconciled: true, outcome: 'succeeded' }
+    })
   })
 })

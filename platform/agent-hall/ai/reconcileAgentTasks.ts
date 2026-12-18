@@ -55,6 +55,8 @@ export function reconcileOpenAgentTasks(input: Readonly<{ bootAt: string }>): Re
             event: 'stop',
             occurredAt: new Date().toISOString(),
             titleKey: row.titleKey,
+            ...(row.titleParams === undefined ? {} : { titleParams: row.titleParams }),
+            ...(row.detailRef === undefined ? {} : { detailRef: row.detailRef }),
             // 查不到真实终态：明说「不知道」——`startup-reconciled-unknown`，不写成成功。
             payload: { reason: 'startup-reconciled-unknown' }
           }
@@ -64,6 +66,8 @@ export function reconcileOpenAgentTasks(input: Readonly<{ bootAt: string }>): Re
             event: action,
             occurredAt: new Date().toISOString(),
             titleKey: row.titleKey,
+            ...(row.titleParams === undefined ? {} : { titleParams: row.titleParams }),
+            ...(row.detailRef === undefined ? {} : { detailRef: row.detailRef }),
             // 查到的终态来自上一次运行自己的事实；这里只补记，不改历史。
             payload: { reconciled: true, outcome }
           }

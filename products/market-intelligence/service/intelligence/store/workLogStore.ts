@@ -34,6 +34,7 @@ import { createWorkLogStreamQueue } from './workLogStreamQueue'
 import { newsAnalysisDetailOf } from './newsAnalysisDetail'
 import { purgeMistakenCollectionWorkLogs } from './workLogCollectionPurge'
 import { createWorkLogReader } from './workLogReader'
+import { readRunningChainsBefore } from './workLogReconcileRows'
 import { WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE } from './workLogFacts'
 import type { WorkLogDetail, WorkLogListItem, WorkLogPage } from './workLogReader'
 
@@ -172,6 +173,7 @@ export type WorkLogStore = Readonly<{
 }>
 
 const PROCESS_BOOT_AT = new Date().toISOString()
+
 const RECONCILED_DATABASES = new WeakSet<DatabaseSync>()
 
 export function createWorkLogStore(database: DatabaseSync, options: WorkLogStoreOptions = {}): WorkLogStore {
@@ -228,16 +230,8 @@ export function createWorkLogStore(database: DatabaseSync, options: WorkLogStore
         ? mapped
         : undefined
     },
-    // 崩溃收口只读：早于启动时刻、仍在 running 的行（本次进程内写入的不会满足）。
-    openRunningBefore: (bootAt) =>
-      database
-        .prepare(
-          `select work_key as workKey, actor_key as actorId, revision, recorded_at as recordedAt, title_key as titleKey
-             from ${workLogPolicy.table}
-            where status = 'running' and recorded_at < ?
-            order by seq asc`
-        )
-        .all(bootAt) as Array<{ workKey: string; actorId: string; revision: number; recordedAt: string; titleKey: string }>,
+    // 崩溃收口只读：按 work_key 折叠到最新一版仍是 running、且早于启动时刻的链（一行一条链）。
+    openRunningBefore: (bootAt) => readRunningChainsBefore(database, bootAt),
     transaction: (run) => withWorkRecordTransaction(database, run)
   })
 

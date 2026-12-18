@@ -127,6 +127,86 @@ describe('启动收口', () => {
       rmSync(dir, { recursive: true, force: true })
     }
   })
+
+  it('链最新一版已经是终态：重启不再补 reconcile 行', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'agent-hall-reconcile-'))
+    try {
+      const file = join(dir, 'work.sqlite')
+      const first = new DatabaseSync(file)
+      migrateAnalysisSchema(first, 7)
+      const store = createWorkLogStore(first)
+      store.appendWorkLog(aiAction({
+        workKey: 'postgen:already-done',
+        revision: 1,
+        status: 'running',
+        recordedAt: '2026-12-01T00:00:00.000Z'
+      }))
+      store.appendWorkLog(aiAction({
+        workKey: 'postgen:already-done',
+        revision: 2,
+        status: 'succeeded',
+        occurredAt: '2026-12-01T00:05:00.000Z',
+        recordedAt: '2026-12-01T00:05:00.000Z'
+      }))
+      first.close()
+
+      const second = new DatabaseSync(file)
+      createWorkLogStore(second)
+      const after = rows(second).filter((row) => row.work_key === 'postgen:already-done')
+      expect(after.map((row) => [row.revision, row.status])).toEqual([[1, 'running'], [2, 'succeeded']])
+      second.close()
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('链最新一版仍是 running：一条链只补一行，保留对象与详情指针并进入可汇报列表；再重启幂等', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'agent-hall-reconcile-'))
+    try {
+      const file = join(dir, 'work.sqlite')
+      const first = new DatabaseSync(file)
+      migrateAnalysisSchema(first, 7)
+      const store = createWorkLogStore(first)
+      store.appendWorkLog(aiAction({
+        workKey: 'postgen:live-chain',
+        revision: 1,
+        status: 'running',
+        occurredAt: '2026-12-01T00:00:00.000Z',
+        recordedAt: '2026-12-01T00:00:00.000Z',
+        titleParams: { object: '旧对象' },
+        detailRef: { roomId: 'old-room' }
+      }))
+      store.appendWorkLog(aiAction({
+        workKey: 'postgen:live-chain',
+        revision: 2,
+        status: 'running',
+        occurredAt: '2026-12-01T00:01:00.000Z',
+        recordedAt: '2026-12-01T00:01:00.000Z',
+        titleParams: { object: '关于〈未羊 · 资金面〉的帖子' },
+        detailRef: { groupName: '巳蛇 · 生成帖子', roomId: 'room-1' }
+      }))
+      first.close()
+
+      const second = new DatabaseSync(file)
+      const reopened = createWorkLogStore(second)
+      const chain = rows(second).filter((row) => row.work_key === 'postgen:live-chain')
+      expect(chain.map((row) => [row.revision, row.status])).toEqual([[1, 'running'], [2, 'running'], [3, 'stopped']])
+      const appended = chain[2]!
+      expect(JSON.parse(String(appended.title_params_json))).toEqual({ object: '关于〈未羊 · 资金面〉的帖子' })
+      expect(JSON.parse(String(appended.detail_ref_json))).toEqual({ groupName: '巳蛇 · 生成帖子', roomId: 'room-1' })
+      expect(JSON.parse(String(appended.payload_json))).toEqual({ reason: 'startup-reconciled-unknown' })
+      expect(reopened.list({ reportableOnly: true, actorKeys: ['zodiac-rat'] }).items.map((item) => item.workKey))
+        .toContain('postgen:live-chain')
+      second.close()
+
+      const third = new DatabaseSync(file)
+      createWorkLogStore(third)
+      expect(rows(third).filter((row) => row.work_key === 'postgen:live-chain')).toHaveLength(3)
+      third.close()
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
 })
 
 describe('mi_work_log：一行 = 一次状态变化', () => {

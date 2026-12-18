@@ -26,13 +26,18 @@ export type WorkRecordStorePort = Readonly<{
    * 任何时候不许编造成功：只有这里明确返回 succeeded 才算成功。
    */
   outcomeOf?: (workKey: string) => WorkLogLifecycleStatus | undefined
-  /** 崩溃收口用：recordedAt 早于给定时刻、且仍是 running 的行（本次进程内的不许出现）。 */
+  /**
+   * 崩溃收口用：recordedAt 早于给定时刻、且**每条链最新一版仍是 running** 的行（按 work_key 折叠，一条链一行；
+   * 本次进程内写入的不许出现）。历史上有过 running、但早已终态的老链不能再次被选中。
+   */
   openRunningBefore?: (bootAt: string) => readonly Readonly<{
     workKey: string
     actorId: string
     revision: number
     recordedAt: string
     titleKey: string
+    titleParams?: Readonly<Record<string, string | number | boolean | null>>
+    detailRef?: Readonly<Record<string, unknown>>
   }>[]
   /** 业务行与记录行同生共死（不能同事务的跨库场景不许用它）。 */
   transaction: <T>(run: () => T) => T
