@@ -25,6 +25,7 @@ const LEGACY_ALLOWED = ['mi_work_log']
 /** 产品/能力内部模块：通用层一律不许直接引。 */
 const FORBIDDEN_IMPORT_FRAGMENTS = [
   'products/',
+  'frameworks/',
   '/analysis/',
   'market-state',
   '/news',

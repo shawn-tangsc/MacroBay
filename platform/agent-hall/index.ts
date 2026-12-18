@@ -163,3 +163,16 @@ export {
   type WorkLogActorDeclaration,
   type WorkLogRecordInput
 } from './contracts/workLog'
+
+export {
+  GROUP_TASK_WORK_KEY_PREFIX,
+  groupTaskWorkKey,
+  isGroupTaskWorkKey,
+  groupTaskRowInputOf,
+  recordGroupTaskRow,
+  type GroupTaskAcceptRow,
+  type GroupTaskCloseOutcome,
+  type GroupTaskCloseRow,
+  type GroupTaskLegRow,
+  type GroupTaskRecordRow
+} from './contracts/groupTaskRecord'
