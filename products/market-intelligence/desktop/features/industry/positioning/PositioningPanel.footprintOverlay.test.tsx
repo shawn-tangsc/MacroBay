@@ -10,7 +10,7 @@ import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../../../../contracts/intelli
 import { productText } from '../../../shared/i18n/productText'
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
-import { clearFuturesCrowdingReadGate } from '../../../pages/intelligence/futuresCrowdingReadGate'
+import { clearFuturesCrowdingReadGate } from '@capabilities/derivatives/ui'
 import { PositioningPanel } from './PositioningPanel'
 
 /**

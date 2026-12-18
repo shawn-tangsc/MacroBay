@@ -13,7 +13,7 @@ vi.mock('../../../shared/ipc/intelligenceFuturesCrowdingClient', () => ({
   }
 }))
 
-import { clearFuturesCrowdingReadGate } from '../../../pages/intelligence/futuresCrowdingReadGate'
+import { clearFuturesCrowdingReadGate } from '@capabilities/derivatives/ui'
 import { useCockpitCardSources } from './cockpitCardSources'
 
 /**

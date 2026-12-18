@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 
 import { intelligenceFuturesCrowdingClient } from '../../shared/ipc/intelligenceFuturesCrowdingClient'
-import { futuresCrowdingReadGate, futuresCrowdingReadKey } from './futuresCrowdingReadGate'
+import { futuresCrowdingReadGate, futuresCrowdingReadKey } from '@capabilities/derivatives/ui'
 import type { LiquidationMapReferenceResult } from '@capabilities/derivatives/ui'
 
 /**

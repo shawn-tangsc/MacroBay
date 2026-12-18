@@ -8,7 +8,7 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../../../../contracts/intelligencePublicQueryMethods'
 import { productText } from '../../../shared/i18n/productText'
-import { clearFuturesCrowdingReadGate } from '../../../pages/intelligence/futuresCrowdingReadGate'
+import { clearFuturesCrowdingReadGate } from '@capabilities/derivatives/ui'
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
 import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
 import { PositioningPanel } from './PositioningPanel'

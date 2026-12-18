@@ -29,3 +29,5 @@ export * from '../contracts/cockpitDialScales'
 /* 读数模型（页面与驾驶舱共用）：只有纯函数与状态形状，没有取数。 */
 export * from '../model/dashboardFundingRateHistoryModel'
 export * from '../model/dashboardOpenInterestModel'
+/* 按需读的请求预算与合并键：三个读数 hook 共用一台合并器，一处定义。 */
+export * from './read/futuresCrowdingReadGate'
