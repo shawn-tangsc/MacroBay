@@ -447,7 +447,11 @@ export function capabilityUiEntryViolations(files: readonly ScannedFile[]): stri
       if (edge.specifier.startsWith('node:')) {
         offenders.push(`${path} ui 入口拖入 node 依赖：${edge.from}:${edge.line} -> ${edge.specifier}`)
       }
-      if (resolveImportedModule(byPath, edge.from, edge.specifier) === ownIndex) {
+      const target = resolveImportedModule(byPath, edge.from, edge.specifier)
+      if (target !== undefined && /\.test\.(?:ts|tsx)$/u.test(target)) {
+        offenders.push(`${path} ui 入口拖入测试文件：${edge.from}:${edge.line} -> ${edge.specifier}`)
+      }
+      if (target === ownIndex) {
         offenders.push(`${path} ui 入口 import 自己的 index.ts：${edge.from}:${edge.line} -> ${edge.specifier}`)
       }
     }
@@ -1052,11 +1056,16 @@ describe('capability entries and renderer runtime closure stay off node modules 
       { path: 'capabilities/demo/ui/dep.ts', source: "import { DatabaseSync } from 'node:sqlite'\nexport const read = DatabaseSync" },
       { path: 'capabilities/self-ui/ui/index.ts', source: "export { thing } from '../index'" },
       { path: 'capabilities/self-ui/index.ts', source: 'export const thing = 1' },
+      { path: 'capabilities/test-ui/ui/index.ts', source: "export * from './panel.test'" },
+      { path: 'capabilities/test-ui/ui/panel.test.ts', source: "export const thing = 1" },
       { path: 'capabilities/ok/ui/index.ts', source: "import React from 'react'\nimport { Button } from 'antd'\nexport { React, Button }" }
     ]
     const offenders = capabilityUiEntryViolations(files)
     expect(offenders).toContain(
       'capabilities/demo/ui/index.ts ui 入口拖入 node 依赖：capabilities/demo/ui/dep.ts:1 -> node:sqlite'
+    )
+    expect(offenders).toContain(
+      'capabilities/test-ui/ui/index.ts ui 入口拖入测试文件：capabilities/test-ui/ui/index.ts:1 -> ./panel.test'
     )
     expect(offenders.some((line) => line.startsWith('capabilities/self-ui/ui/index.ts') && line.includes('自己的 index.ts'))).toBe(true)
     expect(offenders.filter((line) => line.startsWith('capabilities/ok/'))).toEqual([])
