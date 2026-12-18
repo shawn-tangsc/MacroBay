@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import { productText } from '../../../shared/i18n/productText'
-import { CockpitDrawerSections } from './CockpitDrawerSections'
+import { CockpitDrawerSections } from '@capabilities/derivatives/ui'
 import type { CockpitExtraProps } from '@capabilities/derivatives/ui'
 import { cockpitTestUi } from './cockpitTestUi'
 import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRuntime'
@@ -171,7 +171,7 @@ describe('抽屉第 ⑥–⑧ 段', () => {
     const bars = host.querySelector('[data-cockpit-extras="liquidation-bars"]')!
     const [viewWidth] = (bars.getAttribute('viewBox') ?? '').split(' ').slice(2).map(Number)
     expect(viewWidth).toBe(Number(bars.getAttribute('width')))
-    const css = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/features/industry/cockpit/cockpitDrawer.css'), 'utf8')
+    const css = readFileSync(resolve(process.cwd(), 'capabilities/derivatives/ui/cockpit/cockpitDrawer.css'), 'utf8')
     const box = css.slice(css.indexOf('.mi-cockpit-drawer__chart-box {'), css.indexOf('}', css.indexOf('.mi-cockpit-drawer__chart-box {')))
     expect(box, '图容器写死了高度').not.toMatch(/\bheight\s*:/)
     const caption = css.slice(css.indexOf('.mi-cockpit-drawer__extras-caption {'), css.indexOf('}', css.indexOf('.mi-cockpit-drawer__extras-caption {')))

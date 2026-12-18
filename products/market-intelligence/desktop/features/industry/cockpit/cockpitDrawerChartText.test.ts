@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest'
  * （CSS 同优先级后者生效），免得改了一处、另一处还是旧值却判绿。
  */
 const CSS = readFileSync(
-  resolve(process.cwd(), 'products/market-intelligence/desktop/features/industry/cockpit/cockpitDrawer.css'),
+  resolve(process.cwd(), 'capabilities/derivatives/ui/cockpit/cockpitDrawer.css'),
   'utf8'
 )
 

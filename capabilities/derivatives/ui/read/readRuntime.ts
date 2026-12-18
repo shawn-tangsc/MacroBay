@@ -1,4 +1,5 @@
 import type { FootprintDensityResult } from '../../contracts/footprintDensity'
+import type { CockpitExtraProps } from '../cockpit/cockpitExtraData'
 import type { LiquidationMapReferenceResult } from '../../contracts/liquidationMapReference'
 import type { LongShortRatioResult } from '../../contracts/longShortRatio'
 
@@ -14,4 +15,11 @@ export type DerivativesCrowdingClient = Readonly<{
   queryLiquidationMapReference: (input: Readonly<{ asOf: string; asset: 'btc' | 'eth' }>) => Promise<LiquidationMapReferenceResult>
 }>
 
-export type DerivativesReadRuntime = Readonly<{ client: DerivativesCrowdingClient }>
+export type DerivativesExtrasClient = Readonly<{
+  queryCockpitExtras: (input: Readonly<{ asOf: string; asset: 'btc' | 'eth' }>) => Promise<CockpitExtraProps>
+}>
+
+export type DerivativesReadRuntime = Readonly<{
+  client: DerivativesCrowdingClient
+  extrasClient: DerivativesExtrasClient
+}>

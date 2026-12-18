@@ -1,26 +1,26 @@
 import { useEffect } from 'react'
 
-import { useDashboardLiquidationOverlay } from '@capabilities/derivatives/ui'
-import type { useDashboardFootprint, useDashboardRatio } from '@capabilities/derivatives/ui'
+import { useDashboardLiquidationOverlay } from '../read/useDashboardLiquidationOverlay'
+import type { useDashboardFootprint } from '../read/useDashboardFootprint'
+import type { useDashboardRatio } from '../read/useDashboardRatio'
 
 import { Segmented } from '@platform/ui/components/segmented'
 import { CardStatusLight } from '@platform/ui/components/card-status-light'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
-import { useProductTextKey } from '../../../shared/i18n/productTextKey'
-import { MiSideDrawer } from '../../../pages/intelligence/MiSideDrawer'
-import { CockpitDrawerSections, COCKPIT_DRAWER_SECTION_COUNT as DRAWER_SECTION_COUNT } from './CockpitDrawerSections'
-import { DerivativesUiProvider } from '@capabilities/derivatives/ui'
-import type { DashboardPositioningViewState, DerivativesReadRuntime, DerivativesUiRuntime } from '@capabilities/derivatives/ui'
-import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRuntime'
-import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
-import type { OpenInterestWindow } from '@capabilities/derivatives/ui'
-import type { CockpitDrawerText } from '@capabilities/derivatives/ui'
-import { cockpitCardAsOf, type CockpitLiquidationSource } from '@capabilities/derivatives/ui'
-import { cockpitVerdictLine } from '@capabilities/derivatives/ui'
-import { cockpitDrawerLight, cockpitDrawerLightText, cockpitDrawerSections } from '@capabilities/derivatives/ui'
 import dogUrl from './assets/perp-zodiac-dog.jpg?inline'
-import { useCockpitExtras } from '../../../pages/intelligence/useCockpitExtras'
-import type { PositioningPanelText } from '@capabilities/derivatives/ui'
+import { CockpitDrawerSections, COCKPIT_DRAWER_SECTION_COUNT as DRAWER_SECTION_COUNT } from './CockpitDrawerSections'
+import { DerivativesUiProvider } from '../runtime'
+import type { DashboardPositioningViewState } from '../../model/dashboardOpenInterestModel'
+import type { DerivativesReadRuntime } from '../read/readRuntime'
+import type { DerivativesUiRuntime } from '../runtime'
+import type { DashboardFundingRateHistoryState } from '../../model/dashboardFundingRateHistoryModel'
+import type { OpenInterestWindow } from '../../contracts/openInterestHistory'
+import type { CockpitDrawerText } from './cockpitText'
+import { cockpitCardAsOf, type CockpitLiquidationSource } from './cockpitCardSources'
+import { cockpitVerdictLine } from './cockpitVerdictLine'
+import { cockpitDrawerLight, cockpitDrawerLightText, cockpitDrawerSections } from './cockpitSectionTone'
+import { useCockpitExtras } from '../read/useCockpitExtras'
+import type { PositioningPanelText } from '../positioning/positioningText'
 
 import './cockpitDrawer.css'
 
@@ -70,7 +70,7 @@ export const cockpitDrawerWidthPx = 800
 export function CockpitDrawer(props: CockpitDrawerProps): React.JSX.Element {
   const { text } = props
   const assetKey = props.asset === 'eth' ? text.assetEth : text.assetBtc
-  const resolveText = useProductTextKey()
+  const { text: resolveText, sideDrawer: SideDrawer } = props.ui
   const formatTime = useShellTimeFormat()
   /**
    * 页头的读数时刻（2026-12-09）。优先用调用方给的 `asOf`；没有就从宿主那份投影里取
@@ -85,7 +85,7 @@ export function CockpitDrawer(props: CockpitDrawerProps): React.JSX.Element {
    * 同一小时同资产不会多发请求）。页面「清算层」开关仍是另一份，只管画不画那层带。
    * 2026-12-09 真机：中表在抽屉里一直「未接」，就是这里拿了默认关的那一份。
    */
-  const liquidationRead = useDashboardLiquidationOverlay(derivativesReadRuntime, { enabled: true, asset: props.asset })
+  const liquidationRead = useDashboardLiquidationOverlay(props.readRuntime, { enabled: true, asset: props.asset })
   // 从卡面「多空比」那行进来时落到那一段（用户 2026-12-09）：只滚到可见，不改顺序、不加导航条。
   useEffect(() => {
     if (props.initialSection === undefined) return
@@ -93,7 +93,7 @@ export function CockpitDrawer(props: CockpitDrawerProps): React.JSX.Element {
     if (target !== null) target.scrollIntoView({ block: 'start' })
   }, [props.initialSection])
   // 第 ⑥–⑧ 段：进抽屉读一次（库读、零网络），切资产再读一次；不轮询、不加定时器。
-  const { extras } = useCockpitExtras({ enabled: true, asset: props.asset })
+  const { extras } = useCockpitExtras(props.readRuntime, { enabled: true, asset: props.asset })
   /**
    * 强平判定那一行（用户 2026-12-10：「单独给他一趴好蠢」，改主意要放页头）：
    * 全页级摘要，放页头第二行 meta 的右端，与「读数 … · N 段」同一行、靠右，
@@ -121,7 +121,7 @@ export function CockpitDrawer(props: CockpitDrawerProps): React.JSX.Element {
   const drawerLightText = cockpitDrawerLightText(text, drawerLight)
   return (
     <DerivativesUiProvider runtime={props.ui}>
-    <MiSideDrawer
+    <SideDrawer
       title={text.title}
       widthPx={cockpitDrawerWidthPx}
       /*
@@ -187,7 +187,7 @@ export function CockpitDrawer(props: CockpitDrawerProps): React.JSX.Element {
           {...(props.positioning === undefined ? {} : { positioning: props.positioning })}
           {...(props.funding === undefined ? {} : { funding: props.funding })} />
       </div>
-    </MiSideDrawer>
+    </SideDrawer>
     </DerivativesUiProvider>
   )
 }

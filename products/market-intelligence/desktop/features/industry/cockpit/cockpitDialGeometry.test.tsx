@@ -11,7 +11,7 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import { productText } from '../../../shared/i18n/productText'
 import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
-import { CockpitDrawerSections } from './CockpitDrawerSections'
+import { CockpitDrawerSections } from '@capabilities/derivatives/ui'
 import { cockpitTestUi } from './cockpitTestUi'
 import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRuntime'
 import {

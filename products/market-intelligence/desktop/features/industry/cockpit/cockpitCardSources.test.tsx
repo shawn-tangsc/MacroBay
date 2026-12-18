@@ -14,7 +14,7 @@ vi.mock('../../../shared/ipc/intelligenceFuturesCrowdingClient', () => ({
 }))
 
 import { clearFuturesCrowdingReadGate } from '@capabilities/derivatives/ui'
-import { intelligenceFuturesCrowdingClient } from '../../../shared/ipc/intelligenceFuturesCrowdingClient'
+import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRuntime'
 import { useCockpitCardSources } from '@capabilities/derivatives/ui'
 
 /**
@@ -54,7 +54,7 @@ afterEach(async () => {
 async function mountSources(): Promise<{ current: () => ReturnType<typeof useCockpitCardSources> | null }> {
   let latest: ReturnType<typeof useCockpitCardSources> | null = null
   function Host(): React.JSX.Element {
-    latest = useCockpitCardSources({ client: intelligenceFuturesCrowdingClient }, true)
+    latest = useCockpitCardSources(derivativesReadRuntime, true)
     return createElement('div')
   }
   const host = document.createElement('div')

@@ -100,3 +100,18 @@ export type CockpitExtraProps = Readonly<{
    */
   liquidationHeatmap?: CockpitExtraState<CockpitLiquidationHeatmap>
 }>
+
+/**
+ * 三块一起「读不到」的兜底形状（库读失败或返回形状不合契约时用它）。
+ * 它是**常量**，不是 `0`，也不伪造 empty：三块各自 unavailable，原因码写明。
+ */
+export const cockpitExtrasUnavailable: CockpitExtraProps = Object.freeze({
+  asOf: '',
+  liquidationBars: { state: 'unavailable' as const, asOf: '', failureCode: 'cockpit-extras-query-unavailable' },
+  liquidationOrders: { state: 'unavailable' as const, asOf: '', failureCode: 'cockpit-extras-query-unavailable' },
+  whale: Object.freeze({
+    scope: 'hyperliquid-only' as const,
+    bands: { state: 'unavailable' as const, asOf: '', failureCode: 'cockpit-extras-query-unavailable' },
+    top: { state: 'unavailable' as const, asOf: '', failureCode: 'cockpit-extras-query-unavailable' }
+  })
+})

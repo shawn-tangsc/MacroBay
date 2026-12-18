@@ -11,7 +11,7 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../../shared/i18n/productText'
 import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
 import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
-import { CockpitDrawerSections } from './CockpitDrawerSections'
+import { CockpitDrawerSections } from '@capabilities/derivatives/ui'
 import { cockpitTestUi } from './cockpitTestUi'
 import { derivativesReadRuntime } from '../../../shared/ipc/derivativesReadRuntime'
 
@@ -91,7 +91,7 @@ describe('「持仓名义额与资金费率」段：只留段头一行标题', (
     expect(section.textContent ?? '').not.toContain(POSITIONING.pairTitle)
     // 卡内那个窗口切换也不许再出现一份（它已搬到段头）。
     expect(section.querySelectorAll('.mi-positioning-panel__tabs')).toHaveLength(1)
-    const css = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/features/industry/cockpit/cockpitDrawer.css'), 'utf8')
+    const css = readFileSync(resolve(process.cwd(), 'capabilities/derivatives/ui/cockpit/cockpitDrawer.css'), 'utf8')
     expect(css, '那条藏卡头的 CSS 规则应当已删掉（现在是根本不渲染）').not.toContain(".mi-cockpit-drawer__section[id='cockpit-series']")
   })
 

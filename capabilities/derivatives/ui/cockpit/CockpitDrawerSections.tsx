@@ -1,8 +1,8 @@
-import type { CockpitDrawerText } from '@capabilities/derivatives/ui'
-import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
-import { DerivativesUiProvider } from '@capabilities/derivatives/ui'
-import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
-import type { OpenInterestWindow } from '@capabilities/derivatives/ui'
+import type { CockpitDrawerText } from './cockpitText'
+import type { DashboardPositioningViewState } from '../../model/dashboardOpenInterestModel'
+import { DerivativesUiProvider, useDerivativesUi } from '../runtime'
+import type { DashboardFundingRateHistoryState } from '../../model/dashboardFundingRateHistoryModel'
+import type { OpenInterestWindow } from '../../contracts/openInterestHistory'
 import { memo, useEffect, useRef, useState } from 'react'
 
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
@@ -13,34 +13,31 @@ import { CircleAlert, Info, TriangleAlert } from 'lucide-react'
 import { IconButton } from '@platform/ui/components/icon-button'
 import { CardStatusLight, type CardStatusLightTone } from '@platform/ui/components/card-status-light'
 import { Popover } from '@platform/ui/components/popover'
-import { useProductTextKey } from '../../../shared/i18n/productTextKey'
-import { openIntelligenceSourcesSettings } from '../../../shared/navigation/productShellNavigation'
-import type { DerivativesReadRuntime, DerivativesUiRuntime } from '@capabilities/derivatives/ui'
 
-import { PositioningPanel } from '@capabilities/derivatives/ui'
-import { WindowTabs } from '@capabilities/derivatives/ui'
-import { CockpitDrawerDials } from '@capabilities/derivatives/ui'
-import { CockpitLiquidationBars } from '@capabilities/derivatives/ui'
-import {
-  CockpitLiquidationOrders, CockpitLiquidationMap,
-  CockpitWhalePositions
-} from '@capabilities/derivatives/ui'
-import { CockpitLiquidationHeatmapView } from '@capabilities/derivatives/ui'
-import type { CockpitExtraProps } from '@capabilities/derivatives/ui'
-import { cockpitExtrasUnavailable } from '../../../shared/ipc/intelligenceCockpitExtrasClient'
-import { cockpitCardInputs, cockpitCardView } from '@capabilities/derivatives/ui'
-import { cockpitDrawerSections, cockpitSectionLightText, COCKPIT_DRAWER_SECTION_IDS } from '@capabilities/derivatives/ui'
-import { PositioningRatioChart } from '@capabilities/derivatives/ui'
-import { PositioningFootprintChart } from '@capabilities/derivatives/ui'
-import { liquidationOverlayBands } from '@capabilities/derivatives/ui'
-import { footprintDensityPolicy } from '@capabilities/derivatives/ui'
-import { footprintLiquidationBands } from '@capabilities/derivatives/ui'
-import { positioningLiquidationNote } from '@capabilities/derivatives/ui'
-import type { CockpitLiquidationSource } from '@capabilities/derivatives/ui'
-import type { useDashboardRatio } from '@capabilities/derivatives/ui'
-import type { useDashboardFootprint } from '@capabilities/derivatives/ui'
-import type { useDashboardLiquidationOverlay } from '@capabilities/derivatives/ui'
-import type { PositioningPanelText } from '@capabilities/derivatives/ui'
+import type { DerivativesReadRuntime } from '../read/readRuntime'
+import type { DerivativesUiRuntime } from '../runtime'
+
+import { PositioningPanel } from '../positioning/PositioningPanel'
+import { WindowTabs } from '../positioning/positioningWindowTabs'
+import { CockpitDrawerDials } from './CockpitDrawerDials'
+import { CockpitLiquidationBars } from './CockpitLiquidationBars'
+import { CockpitLiquidationOrders, CockpitLiquidationMap, CockpitWhalePositions } from './CockpitDrawerExtras'
+import { CockpitLiquidationHeatmapView } from './CockpitLiquidationHeatmap'
+import type { CockpitExtraProps } from './cockpitExtraData'
+import { cockpitExtrasUnavailable } from './cockpitExtraData'
+import { cockpitCardInputs, cockpitCardView } from './cockpitCardData'
+import { cockpitDrawerSections, cockpitSectionLightText, COCKPIT_DRAWER_SECTION_IDS } from './cockpitSectionTone'
+import { PositioningRatioChart } from '../positioning/PositioningRatioChart'
+import { PositioningFootprintChart } from '../positioning/PositioningFootprintChart'
+import { liquidationOverlayBands } from '../positioning/positioningFootprintModel'
+import { footprintDensityPolicy } from '../../contracts/footprintDensity'
+import { footprintLiquidationBands } from '../positioning/positioningFootprintModel'
+import { positioningLiquidationNote } from '../positioning/positioningLiquidationNote'
+import type { CockpitLiquidationSource } from './cockpitCardSources'
+import type { useDashboardRatio } from '../read/useDashboardRatio'
+import type { useDashboardFootprint } from '../read/useDashboardFootprint'
+import type { useDashboardLiquidationOverlay } from '../read/useDashboardLiquidationOverlay'
+import type { PositioningPanelText } from '../positioning/positioningText'
 
 /**
  * 抽屉正文的骨架（2026-12-08 第 3 阶段）：关键数字条 + 五块各一段 + 锚点导航 + 底部口径。
@@ -92,6 +89,7 @@ export const COCKPIT_DRAWER_SECTION_COUNT = COCKPIT_DRAWER_SECTION_IDS.length
 
 export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.JSX.Element {
   const { text } = props
+  const resolveText = props.ui.text
   // 时间一律走壳的统一格式化（跟读者设置时区）：桶的起止、热力图的列头都不许自己拼 ISO。
   const formatTime = useShellTimeFormat()
   /**
@@ -257,7 +255,7 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
           * + 观测时间）：段头已有一行标题、读时刻页头已有，两行标题说的是同一件事。
           */}
         {props.positioning !== undefined && props.funding !== undefined && props.positioningText !== undefined
-          ? <PositioningPanel variant="embedded" ui={props.ui} readRuntime={props.readRuntime} onOpenSources={openIntelligenceSourcesSettings}
+          ? <PositioningPanel variant="embedded" ui={props.ui} readRuntime={props.readRuntime} onOpenSources={props.ui.openSourcesSettings}
               positioning={props.positioning}
               funding={props.funding}
               window={props.window}
@@ -383,7 +381,8 @@ function Section(props: Readonly<{
   info?: boolean
   children?: React.ReactNode
 }>): React.JSX.Element {
-  const resolveText = useProductTextKey()
+  
+  const { text: resolveText } = useDerivativesUi()
   return (
     <section id={`cockpit-${props.id}`} className="mi-cockpit-drawer__section" data-cockpit-section={props.id}>
       <header className="mi-cockpit-drawer__section-head">

@@ -6,7 +6,7 @@ import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 import { CardZodiacMark, CardZodiacName } from '../../../pages/intelligence/CardZodiacMark'
 import { MiSideDrawer } from '../../../pages/intelligence/MiSideDrawer'
 import { SignalDetail } from '../shared/SignalDetail'
-import dogUrl from './assets/perp-zodiac-dog.jpg?inline'
+import { openIntelligenceSourcesSettings } from '../../../shared/navigation/productShellNavigation'
 
 /**
  * 驾驶舱界面运行时（产品挂载处装配）：文案走产品 `productText`，徽记与抽屉壳注入真实组件。
@@ -18,7 +18,7 @@ export function useCockpitUiRuntime(): DerivativesUiRuntime {
     text: (key: string, params?: Readonly<Record<string, string | number>>) => resolveProductKey(key, params),
     zodiac: Object.freeze({ mark: CardZodiacMark, name: CardZodiacName }),
     sideDrawer: MiSideDrawer,
-    zodiacPortrait: dogUrl,
-    signalDetail: SignalDetail
+    signalDetail: SignalDetail,
+    openSourcesSettings: openIntelligenceSourcesSettings
   }), [resolveProductKey])
 }

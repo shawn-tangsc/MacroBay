@@ -1,6 +1,7 @@
 import type { DerivativesReadRuntime } from '@capabilities/derivatives/ui'
 
 import { intelligenceFuturesCrowdingClient } from './intelligenceFuturesCrowdingClient'
+import { intelligenceCockpitExtrasClient } from './intelligenceCockpitExtrasClient'
 
 /**
  * 合约读数 hooks 的运行时端口（产品挂载处注入）。
@@ -9,5 +10,6 @@ import { intelligenceFuturesCrowdingClient } from './intelligenceFuturesCrowding
  * 换客户端只改这一行，包内一行不动。测试可以传一份纯桩，不必挂 IPC。
  */
 export const derivativesReadRuntime: DerivativesReadRuntime = Object.freeze({
-  client: intelligenceFuturesCrowdingClient
+  client: intelligenceFuturesCrowdingClient,
+  extrasClient: intelligenceCockpitExtrasClient
 })

@@ -11,7 +11,7 @@ import { Info } from 'lucide-react'
 
 import type { MacroEconomicCalendarClient } from '../../features/macro/economic-calendar'
 import { CockpitCardSlot } from '@capabilities/derivatives/ui'
-import { CockpitDrawer } from '../../features/industry/cockpit/CockpitDrawer'
+import { CockpitDrawer } from '@capabilities/derivatives/ui'
 import { positioningFigureRowVisible } from './futuresCrowdingRowState'
 import { positioningDefaultWindow } from '@capabilities/derivatives/ui'
 import { useDashboardDivergence } from './useDashboardDivergence'

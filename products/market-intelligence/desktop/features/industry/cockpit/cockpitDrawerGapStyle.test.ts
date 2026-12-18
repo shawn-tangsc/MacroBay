@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-const css = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/features/industry/cockpit/cockpitDrawer.css'), 'utf8')
+const css = readFileSync(resolve(process.cwd(), 'capabilities/derivatives/ui/cockpit/cockpitDrawer.css'), 'utf8')
 
 /**
  * 某个选择器所在的声明块（支持分组选择器：`a,\nb { … }` 里 `a` 也算有规则）。

@@ -16,7 +16,7 @@ import { describe, expect, it } from 'vitest'
  */
 const repoPath = (...parts: readonly string[]): string => resolve(process.cwd(), ...parts)
 const sampleModeCss = readFileSync(repoPath('products/market-intelligence/desktop/pages/intelligence/sampleMode.css'), 'utf8')
-const positioningCss = readFileSync(repoPath('products/market-intelligence/desktop/features/industry/positioning/PositioningPanel.css'), 'utf8')
+const positioningCss = readFileSync(repoPath('capabilities/derivatives/ui/positioning/PositioningPanel.css'), 'utf8')
 const platformStyles = readFileSync(repoPath('apps/desktop-shell/src/renderer/src/styles.css'), 'utf8')
 
 const MINIMUM_CONTRAST = 3

@@ -8,8 +8,8 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import { productText } from '../../../shared/i18n/productText'
 import { CockpitCardSlot } from '@capabilities/derivatives/ui'
-import { CockpitDrawer, cockpitDrawerWidthPx } from './CockpitDrawer'
-import { CockpitDrawerSections } from './CockpitDrawerSections'
+import { CockpitDrawer, cockpitDrawerWidthPx } from '@capabilities/derivatives/ui'
+import { CockpitDrawerSections } from '@capabilities/derivatives/ui'
 import { cockpitTestUi } from './cockpitTestUi'
 
 /**

@@ -28,7 +28,7 @@ const ORDERS = [
   { createdAt: new Date(Date.now() - 90 * 60_000).toISOString(), side: 'long', price: 48_000, qtyBase: 0.5, volUsd: 4_200_000, cexname: 'Binance' }
 ]
 
-vi.mock('../../../pages/intelligence/useCockpitExtras', () => ({
+vi.mock('../../../../../../capabilities/derivatives/ui/read/useCockpitExtras', () => ({
   useCockpitExtras: () => ({
     extras: {
       asOf: new Date().toISOString(),
@@ -44,7 +44,7 @@ vi.mock('../../../pages/intelligence/useCockpitExtras', () => ({
   })
 }))
 
-const { CockpitDrawer } = await import('./CockpitDrawer')
+const { CockpitDrawer } = await import('@capabilities/derivatives/ui')
 const DRAWER = productText['zh-CN'].pages.intelligence.portal.dashboard.cockpitDrawer
 const POSITIONING = productText['zh-CN'].pages.intelligence.portal.dashboard.positioning
 
@@ -99,7 +99,7 @@ describe('强平判定行：在页头，不在段里', () => {
     const host = await mount()
     const header = host.querySelector('[data-cockpit-drawer-header]')!
     expect(header.querySelectorAll('h2, p')).toHaveLength(2)
-    const css = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/features/industry/cockpit/cockpitDrawer.css'), 'utf8')
+    const css = readFileSync(resolve(process.cwd(), 'capabilities/derivatives/ui/cockpit/cockpitDrawer.css'), 'utf8')
     const block = css.slice(css.indexOf('.mi-cockpit-drawer__header {'), css.indexOf('}', css.indexOf('.mi-cockpit-drawer__header {')))
     expect(block, '页头高度上限没了').toContain('max-height: 72px;')
     // 摘要自己不许撑高：单行、不换行。

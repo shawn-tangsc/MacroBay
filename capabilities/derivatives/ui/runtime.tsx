@@ -59,10 +59,10 @@ export type DerivativesUiRuntime = Readonly<{
   text: DerivativesUiText
   zodiac: DerivativesZodiacPair
   sideDrawer: ComponentType<DerivativesSideDrawerProps>
-  /** 卡头那张生肖头像（data URI）：切图归产品，包内不 import 产品资源。 */
-  zodiacPortrait: string
   /** 信号展开块（`SignalDetail`）：通用件留在产品，包内经注入用。 */
   signalDetail: (props: DerivativesSignalDetailProps) => ReactNode
+  /** 打开「数据源设置」（导航归产品）。 */
+  openSourcesSettings: () => void
 }>
 
 
