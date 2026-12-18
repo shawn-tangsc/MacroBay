@@ -18,6 +18,23 @@ export {
 } from './application/officialCalendarAvailability'
 export { compareIsoTime, isValidIsoTime } from './application/isoTimeOrder'
 export {
+  emitCalendarStreamLine,
+  emitEventLandings,
+  notifyCalendarRefreshFailure,
+  registerCalendarNotifyPort,
+  registerEventLandedPort,
+  registerPolicyPathLinkPort,
+  registerStreamLinePort,
+  requirePolicyPathLinkPort,
+  resetCalendarPortsForTest,
+  type CalendarNotifyPort,
+  type CalendarRefreshFailureNotice,
+  type EventLandedPort,
+  type MacroEventLandingPortShape,
+  type PolicyPathLinkPort,
+  type StreamLinePort
+} from './application/calendarPorts'
+export {
   createEmptyMarketEventState,
   normalizeMarketEvent,
   type EventMatch,
