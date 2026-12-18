@@ -1,7 +1,12 @@
 import { buildSourceCoverageAsOf } from '../public-query/sourceCoverageAsOf'
 import { productSourceCatalogReader, productSourceItemReader } from '../application/sourceRegistryPorts'
 
-import type { AnalysisRunPort, SignalLedgerPort } from '@capabilities/intelligence'
+import type { AnalysisRunPort, NotificationEventPort, SignalLedgerPort } from '@capabilities/intelligence'
+import type { NotificationAction } from '@platform/notifications/contracts/notificationContracts'
+import {
+  MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS,
+  OPEN_SENTIMENT_ACTION_KEY
+} from '../../../contracts/notificationEventKeys'
 import type { SourceCoveragePort, SourceInjectionPort } from '@capabilities/intelligence'
 import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
 
@@ -71,3 +76,39 @@ export function createNewsSentimentAnalysisPorts(repository: MarketAnalysisRepos
     }
   }
 }
+
+/**
+ * 舆情能力的 P5 适配器：到达提醒的事件身份。
+ *
+ * 生产调用点：`analysisNewsPushMagnitudeWiring.ts` 的 `notifyNewsArrival(submit, input, grade, event)`
+ * ——判定首次落库且量级过门槛时弹桌面。事件目录只留在产品的 `notificationEventKeys`，
+ * 能力包只收这里给出的 id 与动作描述（含 productId/pageId），自己不再编第二个「打开舆情」。
+ */
+export function createNewsSentimentNotificationEvent(): NotificationEventPort {
+  return {
+    eventTypeId: MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.newsItemArrived,
+    action: OPEN_SENTIMENT_ACTION
+  }
+}
+
+/**
+ * 「打开舆情」动作：**这一版只到舆情页、不定位到某一条**。
+ *
+ * 壳层的通知跳转今天只认产品页与设置分区，产品实体（新闻条目）定位能力还没落；所以标签写
+ * 「打开舆情」。等那笔落地、标签改成「查看这条」的那一天，这里与文案键一起改。
+ */
+const OPEN_SENTIMENT_ACTION: NotificationAction = Object.freeze({
+  id: 'open-sentiment',
+  kind: 'open' as const,
+  labelRef: Object.freeze({
+    scope: 'product' as const,
+    productId: 'market-intelligence',
+    key: OPEN_SENTIMENT_ACTION_KEY
+  }),
+  deeplink: Object.freeze({
+    scope: 'product' as const,
+    productId: 'market-intelligence',
+    // 产品只有一个一级页（情报），壳层按 productId 把它解析成那条 routePath。
+    pageId: 'intelligence'
+  })
+})
