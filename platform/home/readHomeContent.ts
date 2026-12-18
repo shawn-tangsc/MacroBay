@@ -18,7 +18,7 @@ import {
   HOME_ROLE_LIMIT,
   HOME_ROLE_STATUSES,
   HOME_TASK_TONES,
-  HOME_TERMINAL_CATEGORIES,
+  HOME_TERMINAL_PART_KINDS,
   type HomeDutyStrip,
   type HomeFloat,
   type HomeFlow,
@@ -31,9 +31,9 @@ import {
   type HomeScreenSnapshot,
   type HomeTask,
   type HomeTaskTone,
-  type HomeTerminalCategory,
   type HomeTerminalLine,
-  type HomeTerminalSegment,
+  type HomeTerminalPart,
+  type HomeTerminalPartKind,
   type HomeUsageCopy
 } from './contracts'
 import type { LocalizedText } from '../product-manifest'
@@ -142,26 +142,28 @@ function parseTask(entry: unknown, where: string, roleIds: ReadonlySet<string>):
   })
 }
 
-function parseTerminalSegment(entry: unknown, where: string): HomeTerminalSegment {
-  const record = objectOf(entry, where, ['text', 'danger'])
-  if (record.danger !== undefined && record.danger !== true) fail(`${where}.danger`, 'must be true when present')
+function parseTerminalPart(entry: unknown, where: string): HomeTerminalPart {
+  const record = objectOf(entry, where, ['kind', 'text'])
   return Object.freeze({
-    text: textOf(record.text, `${where}.text`),
-    ...(record.danger === true ? { danger: true as const } : {})
+    kind: oneOf<HomeTerminalPartKind>(record.kind, HOME_TERMINAL_PART_KINDS, `${where}.kind`),
+    text: textOf(record.text, `${where}.text`)
   })
 }
 
 function parseTerminalLine(entry: unknown, where: string): HomeTerminalLine {
-  const record = objectOf(entry, where, ['category', 'text', 'segments'])
-  const segments = record.segments === undefined
+  const record = objectOf(entry, where, ['text', 'roleColor', 'routine', 'parts'])
+  if (record.routine !== undefined && record.routine !== true) fail(`${where}.routine`, 'must be true when present')
+  const parts = record.parts === undefined
     ? undefined
-    : arrayOf(record.segments, `${where}.segments`).map((segment, index) =>
-        parseTerminalSegment(segment, `${where}.segments[${index}]`)
+    : arrayOf(record.parts, `${where}.parts`).map((part, index) =>
+        parseTerminalPart(part, `${where}.parts[${index}]`)
       )
+  const roleColor = record.roleColor === undefined ? undefined : stringOf(record.roleColor, `${where}.roleColor`)
   return Object.freeze({
-    category: oneOf<HomeTerminalCategory>(record.category, HOME_TERMINAL_CATEGORIES, `${where}.category`),
     text: textOf(record.text, `${where}.text`),
-    ...(segments === undefined ? {} : { segments: Object.freeze(segments) })
+    ...(roleColor === undefined ? {} : { roleColor }),
+    ...(record.routine === true ? { routine: true as const } : {}),
+    ...(parts === undefined ? {} : { parts: Object.freeze(parts) })
   })
 }
 

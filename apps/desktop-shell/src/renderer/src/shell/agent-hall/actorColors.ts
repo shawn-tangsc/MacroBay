@@ -37,6 +37,12 @@ export function actorColorOf(color: string | undefined): string {
   return ACTOR_RING_HEX[name] ?? ACTOR_RING_FALLBACK
 }
 
+/** 身份色查询（zsh 标题段用）：只认 14 色表里的名字，未知/缺失返回 undefined（整行中性，不硬塞回退色）。 */
+export function actorIdentityColorOf(color: string | undefined): string | undefined {
+  const name = (color ?? '').trim()
+  return name === '' ? undefined : ACTOR_RING_HEX[name]
+}
+
 /** 未启用（声明 enabled=false）：圈保留但降饱和 + 降透明，别让读者以为它是活的。 */
 export function actorRingStyleOf(input: { color?: string; enabled: boolean }): Record<string, string> {
   return {

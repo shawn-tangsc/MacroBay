@@ -6,7 +6,7 @@ import { ACTOR_RING_FALLBACK, ACTOR_RING_HEX } from './actorColors'
 
 /**
  * 角色身份色调色板守卫（2026-12-18 最终表）：
- * 14 色互不重复、无灰（C* 下限）、暗底对比度 ≥4.4、按首页卡序相邻 ΔE ≥34。
+ * 14 色互不重复、无灰（C* 下限）、终端底 #0a0815 对比度 ≥4.5、按首页卡序相邻 ΔE ≥34。
  * 反向跑红：把戌狗改回 gray（角色色键由产品身份用例挡，色值改灰由 C* 挡）。
  */
 const CARD_ORDER = [
@@ -90,9 +90,9 @@ describe('角色身份色 14 色调色板', () => {
     expect(ACTOR_RING_FALLBACK).toBe('#7a86c9')
   })
 
-  it('暗底 #0a0815 上 14 色对比度全部 ≥4.4（最低申猴 4.69）', () => {
+  it('终端底 #0a0815 上 14 色对比度全部 ≥4.5（最低申猴 4.69）', () => {
     for (const key of CARD_ORDER) {
-      expect(contrast(ACTOR_RING_HEX[key]!, TERMINAL_BG), `${key}`).toBeGreaterThanOrEqual(4.4)
+      expect(contrast(ACTOR_RING_HEX[key]!, TERMINAL_BG), `${key}`).toBeGreaterThanOrEqual(4.5)
     }
   })
 

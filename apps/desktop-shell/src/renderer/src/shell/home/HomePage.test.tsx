@@ -39,7 +39,7 @@ afterEach(async () => {
 const SNAPSHOT: ResolvedHomeScreen = {
   title: '总览',
   terminalTitle: 'shell · demo',
-  terminalIntro: [{ category: 'other', text: 'boot · demo' }],
+  terminalIntro: [{ text: 'boot · demo' }],
   duty: { label: '值守 · 演示', facts: ['今日 —', '最近 —', '失败 —'] },
   usage: { title: '用量', meta: '演示 · 今日' },
   roles: [

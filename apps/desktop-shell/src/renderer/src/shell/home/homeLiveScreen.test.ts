@@ -44,8 +44,8 @@ function itemOf(seq: number, actorKey: string, over: Partial<WorkLogListItem> = 
 }
 
 const lines: readonly HallLine[] = [
-  { seq: 1, at: T, category: 'analysis', text: 'line-1' },
-  { seq: 2, at: T, category: 'collect', text: 'line-2' }
+  { seq: 1, at: T, text: 'line-1', roleColor: 'sky' },
+  { seq: 2, at: T, text: 'line-2', routine: true }
 ]
 
 describe('首页真实数据构建', () => {
@@ -174,8 +174,8 @@ describe('首页真实数据构建', () => {
     expect(screen.usage.title).toBe('今日用量 —')
     expect(screen.usage.meta).toContain('1 个角色在干活')
     expect(screen.terminalIntro).toEqual([
-      { category: 'analysis', text: 'line-1' },
-      { category: 'collect', text: 'line-2' }
+      { text: 'line-1', roleColor: 'sky' },
+      { text: 'line-2', routine: true }
     ])
     const noDuty = buildHomeLiveScreen({
       language: 'zh-CN',
@@ -320,8 +320,8 @@ describe('首页真实数据构建', () => {
   })
 })
 
-describe('首页真实模式终端行：类别与分段原样带出', () => {
-  it('HallLine 的 category/segments 原样投影给终端；不重排不改字', () => {
+describe('首页真实模式终端行：角色色/采集/分段原样带出', () => {
+  it('HallLine 的 roleColor/routine/parts 原样投影给终端；不重排不改字', () => {
     const screen = buildHomeLiveScreen({
       language: 'zh-CN',
       timeZone: 'UTC',
@@ -329,14 +329,23 @@ describe('首页真实模式终端行：类别与分段原样带出', () => {
       statuses: [],
       items: [],
       lines: [
-        { seq: 1, at: T, category: 'collect', text: '子鼠 · 定时采集 · 失败 · 原因', segments: [{ text: '子鼠 · 定时采集 · ' }, { text: '失败', danger: true }, { text: ' · 原因' }] },
-        { seq: 2, at: T, category: 'content', text: '巳蛇 · 写帖' }
+        {
+          seq: 1, at: T, text: '申猴 · 定时采集 · 失败 · 原因', routine: true,
+          parts: [{ kind: 'result', text: '申猴 · 定时采集 · ' }, { kind: 'failure', text: '失败' }, { kind: 'result', text: ' · 原因' }]
+        },
+        {
+          seq: 2, at: T, text: '巳蛇 · 写帖', roleColor: 'green',
+          parts: [{ kind: 'title', text: '巳蛇 · 写帖' }]
+        }
       ],
       copyTexts: []
     })
     expect(screen.terminalIntro).toEqual([
-      { category: 'collect', text: '子鼠 · 定时采集 · 失败 · 原因', segments: [{ text: '子鼠 · 定时采集 · ' }, { text: '失败', danger: true }, { text: ' · 原因' }] },
-      { category: 'content', text: '巳蛇 · 写帖' }
+      {
+        text: '申猴 · 定时采集 · 失败 · 原因', routine: true,
+        parts: [{ kind: 'result', text: '申猴 · 定时采集 · ' }, { kind: 'failure', text: '失败' }, { kind: 'result', text: ' · 原因' }]
+      },
+      { text: '巳蛇 · 写帖', roleColor: 'green', parts: [{ kind: 'title', text: '巳蛇 · 写帖' }] }
     ])
   })
 })

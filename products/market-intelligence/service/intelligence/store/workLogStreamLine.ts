@@ -2,6 +2,10 @@
  * 一行工作记录 → 一行 zsh 流水（§9.5）：只给人看的概览（谁、干了什么、结果如何），
  * 不印 actorKey / 内部 id / 键名；解析不出标题就退回「角色名 · 结果词」。
  *
+ * 2026-12-18 最终配色口径：标题段（角色名 + 动作标题）带该角色的身份色名，结果段中性；
+ * 只有失败词标红；采集行整行 routine 灰（见 `sourceCollectionStreamLine`）。
+ * 分段拼回后必须与整行 text 逐字相同。
+ *
  * 同时挂在产品的两条写入路径上（`appendWorkLog` 与机械层 `configureWorkRecordRuntime.append`），
  * 每条记录恰好写一行；更细的步骤由能力直接调 `appendHallLine`，这里不重复。
  * 脱敏与截断由 `appendHallLine` 统一做一次。
@@ -15,9 +19,8 @@ import {
 } from '@platform/agent-hall/contracts/workLog'
 import {
   appendHallLine,
-  hallLineSegmentsWithDanger,
-  type HallLineCategory,
-  type HallLineSegment
+  hallLinePartsWithFailure,
+  type HallLinePart
 } from '@platform/agent-hall/runtime/hallStreamLog'
 import { resolveWorkLogFixedRoleCopy } from '@platform/i18n/workLogFixedRoleCopy'
 
@@ -29,7 +32,6 @@ const HALL = 'pages.intelligence.portal.dashboard.workLog.hall'
 const STATUS = 'pages.intelligence.portal.dashboard.workLog.status'
 
 export type HallStreamLineInput = Readonly<{
-  workKey: string
   actorKey: string
   titleKey: string
   titleParams?: Readonly<Record<string, unknown>>
@@ -49,13 +51,23 @@ function stringParamsOf(params: Readonly<Record<string, unknown>> | undefined): 
   return Object.keys(out).length === 0 ? undefined : out
 }
 
+function fixedRoleOf(actorKey: string): (typeof PLATFORM_ROLES)[keyof typeof PLATFORM_ROLES] | undefined {
+  return (PLATFORM_ROLES as Readonly<Record<string, (typeof PLATFORM_ROLES)[keyof typeof PLATFORM_ROLES] | undefined>>)[actorKey]
+}
+
 function displayNameOf(actorKey: string, language: HallStreamLanguage): string {
   const role = allAgentRoles.find((candidate) => candidate.agentId === actorKey)
   if (role !== undefined) return language === 'en-US' ? role.en : role.zh
-  const fixed = (PLATFORM_ROLES as Readonly<Record<string, (typeof PLATFORM_ROLES)[keyof typeof PLATFORM_ROLES] | undefined>>)[actorKey]
-  const fixedName = fixed?.homeTitle?.[language]
+  const fixedName = fixedRoleOf(actorKey)?.homeTitle?.[language]
   if (fixedName !== undefined && fixedName.trim() !== '') return fixedName
   return resolveProductTextKey(language, `${HALL}.stream.unknownActor`)
+}
+
+/** 角色身份色的色名（壳层 actorColors 是唯一色值出处）；未知角色没有色名 → 整行中性。 */
+function actorColorNameOf(actorKey: string): string | undefined {
+  const role = allAgentRoles.find((candidate) => candidate.agentId === actorKey)
+  if (role !== undefined) return role.color
+  return fixedRoleOf(actorKey)?.color
 }
 
 function lifecycleOf(status: string): string {
@@ -63,43 +75,10 @@ function lifecycleOf(status: string): string {
   return (workLogLifecycleStatuses as readonly string[]).includes(mapped) ? mapped : 'running'
 }
 
-const WORK_LOG_TITLE_PREFIX = 'pages.intelligence.portal.dashboard.workLog.title.'
-const CONTENT_TITLE_SUFFIXES = ['.snake.aiAction', '.rabbit.aiAction'] as const
-const CHANNEL_TITLE_SUFFIX = '.ox.calendarBroadcast'
-
-/**
- * 行类别（界面设计 2026-12-18 口径，按顺序判第一条命中）：
- * 1. 协调/群任务：有 handoff/acceptedFrom 或 workKey 以 `group:` 开头（采集行由写入方固定标 collect）；
- * 2. 固定角色：chief → 协调（调配中枢），channel-bot → 频道（对外频道）；
- * 3. 标题键后缀：`.snake.aiAction`/`.rabbit.aiAction` → 内容；`.ox.calendarBroadcast` → 频道；
- *    其余已知 `workLog.title.*` → 分析；
- * 4. 其他。
- */
-export function hallStreamCategoryOf(
-  input: Readonly<{
-    actorKey: string
-    titleKey: string
-    workKey: string
-    handoffTo?: string
-    acceptedFrom?: string
-  }>
-): HallLineCategory {
-  const hasRelation =
-    (typeof input.handoffTo === 'string' && input.handoffTo.trim() !== '')
-    || (typeof input.acceptedFrom === 'string' && input.acceptedFrom.trim() !== '')
-  if (hasRelation || input.workKey.startsWith('group:')) return 'coordination'
-  if (input.actorKey === 'chief') return 'coordination'
-  if (input.actorKey === 'channel-bot') return 'channel'
-  if (CONTENT_TITLE_SUFFIXES.some((suffix) => input.titleKey.endsWith(suffix))) return 'content'
-  if (input.titleKey.endsWith(CHANNEL_TITLE_SUFFIX)) return 'channel'
-  if (input.titleKey.startsWith(WORK_LOG_TITLE_PREFIX)) return 'analysis'
-  return 'other'
-}
-
 export function hallStreamLineTextOf(input: HallStreamLineInput): Readonly<{
-  category: HallLineCategory
   text: string
-  segments?: readonly HallLineSegment[]
+  parts?: readonly HallLinePart[]
+  roleColor?: string
 }> {
   const language = currentHallStreamLanguage()
   const actorName = displayNameOf(input.actorKey, language)
@@ -134,30 +113,43 @@ export function hallStreamLineTextOf(input: HallStreamLineInput): Readonly<{
     title: titleText,
     result: suffix === '' ? resultWord : suffix
   })
+
+  // 未知角色或解不出标题：不给身份色（渲染层整行中性）。
+  const knownActor = allAgentRoles.some((candidate) => candidate.agentId === input.actorKey) || fixedRoleOf(input.actorKey) !== undefined
+  const roleColor = knownActor && titled !== '' ? actorColorNameOf(input.actorKey) : undefined
   const failedWord = resolveProductTextKey(language, `${STATUS}.failed`)
-  const segments = lifecycle === 'failed' && relation === null
-    ? hallLineSegmentsWithDanger(text, failedWord, { occurrence: 'last' })
-    : undefined
+  const failure = lifecycle === 'failed' && relation === null
+  const parts = partsOf(text, titleText, failure ? failedWord : undefined)
   return Object.freeze({
-    category: hallStreamCategoryOf(input),
     text,
-    ...(segments === undefined ? {} : { segments })
+    ...(parts === undefined ? {} : { parts }),
+    ...(roleColor === undefined ? {} : { roleColor })
   })
+}
+
+/** 标题段 + 结果/失败词段；拼接后必须与整行 text 逐字相同，拼不出就不分段（渲染层按纯文本）。 */
+function partsOf(text: string, titleText: string, failedWord: string | undefined): readonly HallLinePart[] | undefined {
+  if (!text.startsWith(titleText)) return undefined
+  const titlePart: HallLinePart[] = titleText === '' ? [] : [Object.freeze({ kind: 'title' as const, text: titleText })]
+  const rest = text.slice(titleText.length)
+  if (rest === '') return Object.freeze(titlePart)
+  const restParts = hallLinePartsWithFailure(rest, failedWord, 'last')
+  if (restParts === undefined) return undefined
+  return Object.freeze([...titlePart, ...restParts])
 }
 
 export function appendWorkLogStreamLine(input: HallStreamLineInput): void {
   const line = hallStreamLineTextOf(input)
   if (line.text.trim() === '') return
   appendHallLine({
-    category: line.category,
     text: line.text,
-    ...(line.segments === undefined ? {} : { segments: line.segments })
+    ...(line.parts === undefined ? {} : { parts: line.parts }),
+    ...(line.roleColor === undefined ? {} : { roleColor: line.roleColor })
   })
 }
 
 /** 机械层（`recordWork` / `beginAgentTask`）入参 → 概览行入参：动作即结果，交接带目标。 */
 export function hallStreamLineInputOfRuntime(input: Readonly<{
-  workKey: string
   actorKey: string
   event: WorkLogAction
   titleKey: string
@@ -167,7 +159,6 @@ export function hallStreamLineInputOfRuntime(input: Readonly<{
   acceptedFrom?: string
 }>): HallStreamLineInput {
   return Object.freeze({
-    workKey: input.workKey,
     actorKey: input.actorKey,
     titleKey: input.titleKey,
     ...(input.titleParams === undefined ? {} : { titleParams: input.titleParams }),

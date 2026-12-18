@@ -6,14 +6,17 @@
  * 不能滚动」）。终端 DOM 只按 `SCENE_TERMINAL_LINE_LIMIT` 丢最旧行，避免无限增长。
  */
 import { HALL_STREAM_LIMIT } from '@platform/agent-hall/runtime/hallStreamLog'
-import type { HomeTerminalCategory } from '@platform/home/contracts'
+import type { HomeTerminalPartKind } from '@platform/home/contracts'
 
-export type SceneTerminalSegment = Readonly<{ text: string; danger?: true }>
+import { actorIdentityColorOf } from '../agent-hall/actorColors'
+
+export type SceneTerminalPart = Readonly<{ kind: HomeTerminalPartKind; text: string }>
 
 export type SceneTerminalLine = Readonly<{
-  category: HomeTerminalCategory
   text: string
-  segments?: readonly SceneTerminalSegment[]
+  roleColor?: string
+  routine?: true
+  parts?: readonly SceneTerminalPart[]
 }>
 
 export type SceneTerminalSeedOptions = Readonly<{
@@ -47,23 +50,36 @@ export function createSceneTerminal(terminal: HTMLElement, now: () => string): S
   const logLine = (line: SceneTerminalLine): void => {
     const row = document.createElement('div')
     row.className = 'mbh-row'
-    row.dataset.category = line.category
+    if (line.routine === true) row.classList.add('is-routine')
+    const identity = line.routine === true ? undefined : actorIdentityColorOf(line.roleColor)
+    if (line.routine !== true && identity === undefined) row.classList.add('is-unknown')
     const time = document.createElement('span')
     time.textContent = now()
     row.appendChild(time)
     row.appendChild(document.createTextNode(' '))
-    const segments = line.segments
+    const parts = line.parts
     // 分段拼不回原文就按纯文本渲染、不染色（渲染层不搜任何词表）。
-    if (segments !== undefined && segments.length > 0 && segments.map((segment) => segment.text).join('') === line.text) {
-      for (const segment of segments) {
-        if (segment.danger === true) {
-          const danger = document.createElement('span')
-          danger.className = 'mbh-row-danger'
-          danger.textContent = segment.text
-          row.appendChild(danger)
-        } else {
-          row.appendChild(document.createTextNode(segment.text))
+    if (parts !== undefined && parts.length > 0 && parts.map((part) => part.text).join('') === line.text) {
+      for (const part of parts) {
+        if (part.kind === 'failure') {
+          const failure = document.createElement('span')
+          failure.className = 'mbh-row__failure'
+          failure.textContent = part.text
+          row.appendChild(failure)
+          continue
         }
+        if (part.kind === 'title' && identity !== undefined) {
+          const title = document.createElement('span')
+          title.className = 'mbh-row__title'
+          title.style.color = identity
+          title.textContent = part.text
+          row.appendChild(title)
+          continue
+        }
+        const span = document.createElement('span')
+        span.className = part.kind === 'title' ? 'mbh-row__title' : 'mbh-row__result'
+        span.textContent = part.text
+        row.appendChild(span)
       }
     } else {
       row.appendChild(document.createTextNode(line.text))
@@ -91,7 +107,7 @@ export function createSceneTerminal(terminal: HTMLElement, now: () => string): S
       && terminal.scrollHeight <= terminal.clientHeight + 2
       && guard < 80
     ) {
-      logLine(lines[index % lines.length] ?? { category: 'other', text: '' })
+      logLine(lines[index % lines.length] ?? { text: '' })
       index += 1
       guard += 1
     }

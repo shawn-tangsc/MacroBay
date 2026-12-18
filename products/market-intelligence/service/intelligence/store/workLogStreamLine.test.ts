@@ -11,7 +11,7 @@ import { registerAgentHallIpc } from '@platform/desktop/main/ipc/agentHallIpc'
 
 import { resetHallStreamLanguageForTests, setHallStreamLanguage } from '../workLogStreamLanguage'
 import { createWorkLogStore } from './workLogStore'
-import { hallStreamCategoryOf, hallStreamLineTextOf } from './workLogStreamLine'
+import { hallStreamLineTextOf } from './workLogStreamLine'
 
 const TITLE_RAT = 'pages.intelligence.portal.dashboard.workLog.title.rat.aiAction'
 const TITLE_OX = 'pages.intelligence.portal.dashboard.workLog.title.ox.aiAction'
@@ -116,36 +116,77 @@ describe('工作记录顺带写 zsh 流水（§9.5）', () => {
   })
 })
 
-describe('zsh 流水类别与失败分段（界面设计 2026-12-18 口径）', () => {
-  const base = { workKey: 'run:x', actorKey: 'zodiac-rat', titleKey: TITLE_RAT, status: 'running' } as const
+describe('zsh 流水最终配色分段（2026-12-18 最终版）', () => {
+  const titleOf = (actor: string) => `pages.intelligence.portal.dashboard.workLog.title.${actor}.aiAction`
+  const base = { actorKey: 'zodiac-rat', titleKey: TITLE_RAT, status: 'running' } as const
 
-  it('六类按顺序判：协调/群任务 → 固定角色 → 标题后缀 → 其他', () => {
-    expect(hallStreamCategoryOf({ ...base, workKey: 'group:g1' })).toBe('coordination')
-    expect(hallStreamCategoryOf({ ...base, handoffTo: 'zodiac-ox' })).toBe('coordination')
-    expect(hallStreamCategoryOf({ ...base, acceptedFrom: 'zodiac-ox' })).toBe('coordination')
-    expect(hallStreamCategoryOf({ ...base, actorKey: 'chief', titleKey: 'workLog.hall.chiefDispatch' })).toBe('coordination')
-    expect(hallStreamCategoryOf({ ...base, actorKey: 'channel-bot', titleKey: 'workLog.hall.channelReply' })).toBe('channel')
-    expect(hallStreamCategoryOf({ ...base, titleKey: 'pages.intelligence.portal.dashboard.workLog.title.snake.aiAction' })).toBe('content')
-    expect(hallStreamCategoryOf({ ...base, titleKey: 'pages.intelligence.portal.dashboard.workLog.title.rabbit.aiAction' })).toBe('content')
-    expect(hallStreamCategoryOf({ ...base, titleKey: 'pages.intelligence.portal.dashboard.workLog.title.ox.calendarBroadcast' })).toBe('channel')
-    expect(hallStreamCategoryOf(base)).toBe('analysis')
-    expect(hallStreamCategoryOf({ ...base, titleKey: 'internal.unknown.key' })).toBe('other')
+  it('每个角色一行：标题段带对应身份色名，结果段中性，分段拼回原文', () => {
+    const cases: Array<[string, string, Record<string, string | number> | undefined, string]> = [
+      ['zodiac-rat', TITLE_RAT, undefined, 'sky'],
+      ['zodiac-ox', TITLE_OX, undefined, 'orange'],
+      ['zodiac-tiger', titleOf('tiger'), undefined, 'red'],
+      ['zodiac-rabbit', titleOf('rabbit'), { editionDate: '12-18', newsItems: 2, macroItems: 1 }, 'rose'],
+      ['zodiac-dragon', titleOf('dragon'), { object: '美债 10Y' }, 'periwinkle'],
+      ['zodiac-snake', titleOf('snake'), undefined, 'green'],
+      ['zodiac-horse', TITLE_RAT, undefined, 'brown'],
+      ['zodiac-goat', titleOf('goat'), { object: '稳定币净流' }, 'yellow'],
+      ['zodiac-monkey', titleOf('monkey'), undefined, 'violet'],
+      ['zodiac-rooster', titleOf('rooster'), { object: '开盘' }, 'lime'],
+      ['zodiac-dog', titleOf('dog'), { object: 'BTC 清算' }, 'teal'],
+      ['zodiac-pig', TITLE_RAT, undefined, 'magenta'],
+      ['chief', 'workLog.hall.chiefDispatch', { target: '申猴' }, 'aqua'],
+      ['channel-bot', 'workLog.hall.channelReply', undefined, 'ivory']
+    ]
+    for (const [actorKey, titleKey, titleParams, color] of cases) {
+      const line = hallStreamLineTextOf({
+        actorKey,
+        titleKey,
+        ...(titleParams === undefined ? {} : { titleParams }),
+        status: 'running'
+      })
+      expect(line.roleColor, actorKey).toBe(color)
+      expect(line.parts?.[0]?.kind, actorKey).toBe('title')
+      expect(line.parts?.map((part) => part.text).join(''), actorKey).toBe(line.text)
+      expect(line.parts?.some((part) => part.kind === 'failure'), actorKey).toBe(false)
+    }
   })
 
-  it('失败行：分段拼回原文逐字不变，只有状态词那一段标危险；非失败不加危险段', () => {
+  it('失败行：失败词只有一处，分段拼回原文；一行最多三段（标题/结果/失败词）', () => {
     const failed = hallStreamLineTextOf({ ...base, status: 'failed' })
-    expect(failed.category).toBe('analysis')
-    expect(failed.segments?.map((segment) => segment.text).join('')).toBe(failed.text)
-    expect(failed.segments?.filter((segment) => segment.danger === true)).toEqual([{ text: '失败', danger: true }])
-    expect(hallStreamLineTextOf(base).segments).toBeUndefined()
-    expect(hallStreamLineTextOf({ ...base, status: 'succeeded' }).segments).toBeUndefined()
+    expect(failed.parts?.map((part) => part.text).join('')).toBe(failed.text)
+    expect(failed.parts?.filter((part) => part.kind === 'failure').map((part) => part.text)).toEqual(['失败'])
+    expect(failed.parts?.filter((part) => part.kind === 'title')).toHaveLength(1)
+    expect(failed.parts?.length).toBeLessThanOrEqual(3)
+    expect(failed.roleColor).toBe('sky')
+    expect(hallStreamLineTextOf(base).parts?.some((part) => part.kind === 'failure')).toBe(false)
+    expect(hallStreamLineTextOf({ ...base, status: 'succeeded' }).parts?.some((part) => part.kind === 'failure')).toBe(false)
+    // refused / stopped / skipped 不染红（只有生命周期 failed 才拆失败词）。
+    for (const status of ['stopped', 'refused', 'skipped']) {
+      expect(hallStreamLineTextOf({ ...base, status }).parts?.some((part) => part.kind === 'failure'), status).toBe(false)
+    }
   })
 
   it('英文失败词取同一套状态词文案 Failed', () => {
     setHallStreamLanguage('en-US')
     const failed = hallStreamLineTextOf({ ...base, status: 'failed' })
-    expect(failed.segments?.filter((segment) => segment.danger === true).map((segment) => segment.text)).toEqual(['Failed'])
-    expect(failed.segments?.map((segment) => segment.text).join('')).toBe(failed.text)
+    expect(failed.parts?.filter((part) => part.kind === 'failure').map((part) => part.text)).toEqual(['Failed'])
+    expect(failed.parts?.map((part) => part.text).join('')).toBe(failed.text)
     setHallStreamLanguage('zh-CN')
+  })
+
+  it('交棒/接手行按做这一行的角色上色（发起方/接手方），结果段中性', () => {
+    const handoff = hallStreamLineTextOf({ ...base, handoffTo: 'zodiac-ox' })
+    expect(handoff.roleColor).toBe('sky')
+    expect(handoff.parts?.[0]?.kind).toBe('title')
+    expect(handoff.parts?.filter((part) => part.kind === 'result').map((part) => part.text).join('')).toContain('已交给')
+    const accepted = hallStreamLineTextOf({ actorKey: 'zodiac-ox', titleKey: TITLE_OX, status: 'running', acceptedFrom: 'zodiac-rat' })
+    expect(accepted.roleColor).toBe('orange')
+    expect(accepted.parts?.[0]?.kind).toBe('title')
+    expect(accepted.parts?.filter((part) => part.kind === 'result').map((part) => part.text).join('')).toContain('接手')
+  })
+
+  it('未知角色或解不出标题：roleColor 缺省（整行中性）', () => {
+    expect(hallStreamLineTextOf({ ...base, actorKey: 'ghost' }).roleColor).toBeUndefined()
+    expect(hallStreamLineTextOf({ ...base, titleKey: 'internal.unknown.key' }).roleColor).toBeUndefined()
   })
 })

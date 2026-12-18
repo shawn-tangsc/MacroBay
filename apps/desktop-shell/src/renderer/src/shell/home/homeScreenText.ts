@@ -19,8 +19,8 @@ import type {
   HomeScreenSnapshot,
   HomeTask,
   HomeTaskTone,
-  HomeTerminalCategory,
-  HomeTerminalLine
+  HomeTerminalLine,
+  HomeTerminalPartKind
 } from '@platform/home/contracts'
 import type { LocalizedText } from '@platform/product-manifest'
 
@@ -45,12 +45,13 @@ export type ResolvedHomeFloat = Omit<HomeFloat, 'text'> & { text: string }
 
 export type ResolvedHomeDuty = Omit<HomeDutyStrip, 'label' | 'facts'> & { label: string; facts: readonly string[] }
 
-export type ResolvedHomeTerminalSegment = Readonly<{ text: string; danger?: true }>
+export type ResolvedHomeTerminalPart = Readonly<{ kind: HomeTerminalPartKind; text: string }>
 
 export type ResolvedHomeTerminalLine = Readonly<{
-  category: HomeTerminalCategory
   text: string
-  segments?: readonly ResolvedHomeTerminalSegment[]
+  roleColor?: string
+  routine?: true
+  parts?: readonly ResolvedHomeTerminalPart[]
 }>
 
 export type ResolvedHomeScreen = {
@@ -77,7 +78,7 @@ export type ResolvedRoleKind = HomeRoleKind
 export type ResolvedRoleStatus = HomeRoleStatus
 export type ResolvedFlowTone = HomeFlowTone
 export type ResolvedTaskTone = HomeTaskTone
-export type ResolvedTerminalCategory = HomeTerminalCategory
+export type ResolvedTerminalPartKind = HomeTerminalPartKind
 
 export function resolveHomeScreen(screen: HomeScreenSnapshot, language: AppLanguage): ResolvedHomeScreen {
   const text = (value: LocalizedText): string => pickHomeText(value, language)
@@ -119,16 +120,12 @@ export function resolveHomeScreen(screen: HomeScreenSnapshot, language: AppLangu
     title: text(screen.title),
     terminalTitle: text(screen.terminalTitle),
     terminalIntro: screen.terminalIntro.map<ResolvedHomeTerminalLine>((line) => ({
-      category: line.category,
       text: text(line.text),
-      ...(line.segments === undefined
+      ...(line.roleColor === undefined ? {} : { roleColor: line.roleColor }),
+      ...(line.routine === true ? { routine: true as const } : {}),
+      ...(line.parts === undefined
         ? {}
-        : {
-            segments: line.segments.map((segment) => ({
-              text: text(segment.text),
-              ...(segment.danger === true ? { danger: true as const } : {})
-            }))
-          })
+        : { parts: line.parts.map((part) => ({ kind: part.kind, text: text(part.text) })) })
     })),
     duty: {
       label: text(screen.duty.label),

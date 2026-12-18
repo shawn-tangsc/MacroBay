@@ -12,12 +12,12 @@ export type TerminalPatch =
 
 function sameTerminalLine(left: SceneTerminalLine, right: SceneTerminalLine | undefined): boolean {
   if (right === undefined) return false
-  if (left.category !== right.category || left.text !== right.text) return false
-  if ((left.segments === undefined) !== (right.segments === undefined)) return false
-  if (left.segments === undefined || right.segments === undefined) return true
-  return left.segments.length === right.segments.length && left.segments.every((segment, index) => {
-    const other = right.segments?.[index]
-    return other !== undefined && segment.text === other.text && (segment.danger === true) === (other.danger === true)
+  if (left.text !== right.text || left.roleColor !== right.roleColor || (left.routine === true) !== (right.routine === true)) return false
+  if ((left.parts === undefined) !== (right.parts === undefined)) return false
+  if (left.parts === undefined || right.parts === undefined) return true
+  return left.parts.length === right.parts.length && left.parts.every((part, index) => {
+    const other = right.parts?.[index]
+    return other !== undefined && part.kind === other.kind && part.text === other.text
   })
 }
 

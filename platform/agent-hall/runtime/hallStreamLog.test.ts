@@ -38,7 +38,7 @@ describe('zsh 内存流水（§9.5）', () => {
   it('连写 101 条只留最近 100 条：最旧不在、seq 进程内从 1 自增', () => {
     expect(HALL_STREAM_LIMIT).toBe(100)
     for (let index = 1; index <= 101; index += 1) {
-      const line = appendHallLine({ category: 'analysis', text: `line-${index}` })
+      const line = appendHallLine({ text: `line-${index}` })
       expect(line.seq).toBe(index)
       expect(Number.isFinite(Date.parse(line.at))).toBe(true)
     }
@@ -52,12 +52,12 @@ describe('zsh 内存流水（§9.5）', () => {
   })
 
   it('重启（新模块实例）缓冲为空、seq 从 1 重来', async () => {
-    appendHallLine({ category: 'other', text: 'before restart' })
+    appendHallLine({ text: 'before restart' })
     expect(readHallLines()).toHaveLength(1)
     vi.resetModules()
     const fresh = await import('./hallStreamLog')
     expect(fresh.readHallLines()).toEqual([])
-    expect(fresh.appendHallLine({ category: 'collect', text: 'after restart' }).seq).toBe(1)
+    expect(fresh.appendHallLine({ text: 'after restart' }).seq).toBe(1)
     expect(fresh.readHallLines()).toHaveLength(1)
     fresh.resetHallStreamForTests()
   })
@@ -68,7 +68,7 @@ describe('zsh 内存流水（§9.5）', () => {
       '/Users/someone/project/secret.txt C:\\Users\\someone\\file.txt',
       '第一行\n第二行 ' + '正文'.repeat(150)
     ].join(' ')
-    const line = appendHallLine({ category: 'other', text: raw })
+    const line = appendHallLine({ text: raw })
     expect(line.text).not.toContain('abc.def-123')
     expect(line.text).not.toContain('super-secret')
     expect(line.text).not.toContain('sk-live12345678')
@@ -84,13 +84,13 @@ describe('zsh 内存流水（§9.5）', () => {
 
   it('推送合并节流：同一批次多条只发一次 `{ maxSeq }`（最新 seq）', async () => {
     expect(HALL_STREAM_COALESCE_MS).toBeGreaterThan(0)
-    appendHallLine({ category: 'analysis', text: 'a' })
-    appendHallLine({ category: 'analysis', text: 'b' })
-    appendHallLine({ category: 'collect', text: 'c' })
+    appendHallLine({ text: 'a' })
+    appendHallLine({ text: 'b' })
+    appendHallLine({ text: 'c' })
     expect(events).toEqual([])
     await new Promise((resolve) => setTimeout(resolve, HALL_STREAM_COALESCE_MS + 20))
     expect(events).toEqual([{ event: 'stream', payload: { maxSeq: 3 } satisfies AgentHallStreamPayload }])
-    appendHallLine({ category: 'channel', text: 'd' })
+    appendHallLine({ text: 'd' })
     await new Promise((resolve) => setTimeout(resolve, HALL_STREAM_COALESCE_MS + 20))
     expect(events).toHaveLength(2)
     expect(events[1]).toEqual({ event: 'stream', payload: { maxSeq: 4 } })
@@ -147,33 +147,54 @@ describe('zsh 内存流水（§9.5）', () => {
   })
 })
 
-describe('zsh 流水类别与分段（2026-12-18 界面设计口径）', () => {
-  it('类别原样存；分段拼回原文时保留，脱敏改过内容就丢弃分段', () => {
+describe('zsh 流水分段/角色色/采集标记（2026-12-18 最终版）', () => {
+  it('parts / roleColor / routine 原样存；分段拼回原文', () => {
     const line = appendHallLine({
-      category: 'analysis',
       text: '子鼠 · 行情观察 · 失败',
-      segments: [{ text: '子鼠 · 行情观察 · ' }, { text: '失败', danger: true }]
+      parts: [{ kind: 'title', text: '子鼠 · 行情观察 · ' }, { kind: 'failure', text: '失败' }],
+      roleColor: 'sky'
     })
-    expect(line.category).toBe('analysis')
-    expect(line.segments).toEqual([
-      { text: '子鼠 · 行情观察 · ' },
-      { text: '失败', danger: true }
+    expect(line.roleColor).toBe('sky')
+    expect(line.routine).toBeUndefined()
+    expect('category' in line).toBe(false)
+    expect(line.parts).toEqual([
+      { kind: 'title', text: '子鼠 · 行情观察 · ' },
+      { kind: 'failure', text: '失败' }
     ])
-    const dirty = appendHallLine({
-      category: 'analysis',
-      text: 'Bearer abc.def token=super-secret 失败',
-      segments: [{ text: 'Bearer abc.def token=super-secret ' }, { text: '失败', danger: true }]
+    const routine = appendHallLine({
+      text: '申猴 · 定时采集 · CoinDesk RSS · 完成 · 新增 2 条',
+      parts: [{ kind: 'result', text: '申猴 · 定时采集 · CoinDesk RSS · 完成 · 新增 2 条' }],
+      routine: true
     })
-    expect(dirty.segments).toBeUndefined()
+    expect(routine.routine).toBe(true)
+    expect(routine.roleColor).toBeUndefined()
+  })
+
+  it('脱敏改过内容就丢 parts 与 roleColor；routine 标记仍保留', () => {
+    const dirty = appendHallLine({
+      text: 'Bearer abc.def token=super-secret 失败',
+      parts: [{ kind: 'result', text: 'Bearer abc.def token=super-secret ' }, { kind: 'failure', text: '失败' }],
+      roleColor: 'sky'
+    })
+    expect(dirty.parts).toBeUndefined()
+    expect(dirty.roleColor).toBeUndefined()
     expect(dirty.text).toContain('[redacted]')
+    const dirtyRoutine = appendHallLine({
+      text: 'Bearer abc.def token=super-secret 失败',
+      parts: [{ kind: 'result', text: 'Bearer abc.def token=super-secret 失败' }],
+      routine: true
+    })
+    expect(dirtyRoutine.parts).toBeUndefined()
+    expect(dirtyRoutine.routine).toBe(true)
   })
 
   it('分段拼接与 text 不一致就不带上（渲染层按纯文本不染色）', () => {
     const line = appendHallLine({
-      category: 'analysis',
       text: '原始整行',
-      segments: [{ text: '别的', danger: true }]
+      parts: [{ kind: 'title', text: '别的' }],
+      roleColor: 'sky'
     })
-    expect(line.segments).toBeUndefined()
+    expect(line.parts).toBeUndefined()
+    expect(line.roleColor).toBeUndefined()
   })
 })

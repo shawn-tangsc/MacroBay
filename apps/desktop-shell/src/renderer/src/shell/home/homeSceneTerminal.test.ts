@@ -18,7 +18,7 @@ function terminalWithGeometry(clientHeight = 40, rowHeight = 20): HTMLDivElement
 }
 
 function lines(count: number) {
-  return Array.from({ length: count }, (_, index) => ({ category: 'analysis' as const, text: `line-${index}` }))
+  return Array.from({ length: count }, (_, index) => ({ text: `line-${index}` }))
 }
 
 describe('首页 zsh 终端：展示真实流水，不按可视高度裁剪', () => {
@@ -50,7 +50,7 @@ describe('首页 zsh 终端：展示真实流水，不按可视高度裁剪', ()
     expect(terminal.firstElementChild?.textContent).toContain(`line-${HALL_STREAM_LIMIT + 19}`)
     expect(terminal.lastElementChild?.textContent).toContain('line-20')
 
-    writer.logLine({ category: 'collect', text: 'new-line' })
+    writer.logLine({ text: 'new-line' })
     expect(terminal.children).toHaveLength(100)
     expect(terminal.firstElementChild?.textContent).toContain('new-line')
     expect(terminal.lastElementChild?.textContent).toContain('line-21')
@@ -76,12 +76,12 @@ describe('首页 zsh 终端：展示真实流水，不按可视高度裁剪', ()
     // seed 时在顶部，滚到中间。
     scrollTop = 80
     const before = terminal.children.length
-    writer.logLine({ category: 'collect', text: 'incoming' })
+    writer.logLine({ text: 'incoming' })
     expect(terminal.children.length).toBe(before + 1)
     expect(scrollTop).toBe(100)
     // 读者回到顶部：新行插在最前，保持顶部跟随最新。
     scrollTop = 0
-    writer.logLine({ category: 'collect', text: 'incoming-2' })
+    writer.logLine({ text: 'incoming-2' })
     expect(scrollTop).toBe(0)
   })
 
@@ -98,50 +98,108 @@ describe('首页 zsh 终端：展示真实流水，不按可视高度裁剪', ()
   })
 })
 
-describe('首页 zsh 终端：整行类别色 + 只有 danger 段标红', () => {
-  it('分段拼回原文；row 带 data-category，只有 danger 段是 .mbh-row-danger', () => {
+describe('首页 zsh 终端：最终配色（标题段身份色 / 结果段中性 / 失败词红 600 / 采集例行灰）', () => {
+  const colorAttr = (element: Element | null): string => element?.getAttribute('style') ?? ''
+
+  it('标题段用角色身份色，结果段中性，失败词单独成段；文本逐字不变', () => {
     const terminal = terminalWithGeometry(40)
     const writer = createSceneTerminal(terminal, () => '09:00')
     writer.logLine({
-      category: 'analysis',
-      text: '子鼠 · 行情观察 · 失败',
-      segments: [{ text: '子鼠 · 行情观察 · ' }, { text: '失败', danger: true }]
+      text: '子鼠 · 行情观察台 · 行情观察 · 失败',
+      roleColor: 'sky',
+      parts: [
+        { kind: 'title', text: '子鼠 · 行情观察台 · 行情观察' },
+        { kind: 'result', text: ' · ' },
+        { kind: 'failure', text: '失败' }
+      ]
     })
     const row = terminal.firstElementChild as HTMLElement
-    expect(row.dataset.category).toBe('analysis')
-    expect(row.textContent).toBe('09:00 子鼠 · 行情观察 · 失败')
-    expect([...row.querySelectorAll('.mbh-row-danger')].map((node) => node.textContent)).toEqual(['失败'])
+    expect(row.textContent).toBe('09:00 子鼠 · 行情观察台 · 行情观察 · 失败')
+    const title = row.querySelector('.mbh-row__title')
+    expect(colorAttr(title)).toMatch(/#0ea5e9|rgb\(14,\s*165,\s*233\)/iu)
+    expect([...row.querySelectorAll('.mbh-row__result')].map((node) => node.textContent).join('')).toBe(' · ')
+    expect([...row.querySelectorAll('.mbh-row__failure')].map((node) => node.textContent)).toEqual(['失败'])
+    expect(row.classList.contains('is-routine')).toBe(false)
+    expect(row.classList.contains('is-unknown')).toBe(false)
   })
 
-  it('渲染层不搜词：普通文字含「失败」也不标红；分段拼不回原文按纯文本渲染不染色', () => {
+  it('定时采集整行 routine 灰：is-routine、无标题身份色；失败词仍单独标红', () => {
     const terminal = terminalWithGeometry(40)
     const writer = createSceneTerminal(terminal, () => '09:00')
-    writer.logLine({ category: 'other', text: '普通内容成功与失败' })
     writer.logLine({
-      category: 'analysis',
-      text: '原文整行',
-      segments: [{ text: '拼不回', danger: true }]
+      text: '申猴 · 定时采集 · CoinDesk RSS · 失败 · feed unreachable',
+      routine: true,
+      parts: [
+        { kind: 'result', text: '申猴 · 定时采集 · CoinDesk RSS · ' },
+        { kind: 'failure', text: '失败' },
+        { kind: 'result', text: ' · feed unreachable' }
+      ]
     })
-    const rows = [...terminal.querySelectorAll('.mbh-row')]
-    // 最新在上：rows[0] 是后写的「原文整行」，rows[1] 是含「失败」二字的普通行。
-    expect(rows[0]?.textContent).toBe('09:00 原文整行')
-    expect(rows[1]?.textContent).toBe('09:00 普通内容成功与失败')
-    expect(rows[0]?.querySelector('.mbh-row-danger')).toBeNull()
-    expect(rows[1]?.querySelector('.mbh-row-danger')).toBeNull()
-    expect(rows[1]?.getAttribute('data-category')).toBe('other')
+    const row = terminal.firstElementChild as HTMLElement
+    expect(row.classList.contains('is-routine')).toBe(true)
+    expect(row.classList.contains('is-unknown')).toBe(false)
+    expect(row.querySelectorAll('.mbh-row__title')).toHaveLength(0)
+    expect([...row.querySelectorAll('.mbh-row__failure')].map((node) => node.textContent)).toEqual(['失败'])
   })
 
-  it('类别色 token 与危险色都在首页变量区，行按 data-category 上色', () => {
+  it('未知角色/解不出标题的行走 is-unknown；渲染层不搜词，普通文字含「失败」也不标红', () => {
+    const terminal = terminalWithGeometry(40)
+    const writer = createSceneTerminal(terminal, () => '09:00')
+    writer.logLine({ text: '普通内容成功与失败' })
+    const row = terminal.firstElementChild as HTMLElement
+    expect(row.classList.contains('is-unknown')).toBe(true)
+    expect(row.querySelector('.mbh-row__failure')).toBeNull()
+    expect(row.querySelector('.mbh-row__title')).toBeNull()
+  })
+
+  it('分段拼不回原文按纯文本渲染、不染色（即使带了 roleColor/失败段）', () => {
+    const terminal = terminalWithGeometry(40)
+    const writer = createSceneTerminal(terminal, () => '09:00')
+    writer.logLine({
+      text: '原文整行',
+      roleColor: 'sky',
+      parts: [{ kind: 'title', text: '拼不回' }, { kind: 'failure', text: '失败' }]
+    })
+    const row = terminal.firstElementChild as HTMLElement
+    expect(row.textContent).toBe('09:00 原文整行')
+    expect(row.querySelector('.mbh-row__title')).toBeNull()
+    expect(row.querySelector('.mbh-row__failure')).toBeNull()
+  })
+
+  it('一行最多三种颜色：只有标题段内联身份色与失败词类，结果段不额外上色', () => {
+    const terminal = terminalWithGeometry(40)
+    const writer = createSceneTerminal(terminal, () => '09:00')
+    writer.logLine({
+      text: '子鼠 · 行情观察台 · 行情观察 · 失败',
+      roleColor: 'sky',
+      parts: [
+        { kind: 'title', text: '子鼠 · 行情观察台 · 行情观察' },
+        { kind: 'result', text: ' · ' },
+        { kind: 'failure', text: '失败' }
+      ]
+    })
+    const row = terminal.firstElementChild as HTMLElement
+    expect(row.querySelectorAll('[style]')).toHaveLength(1)
+    expect(row.querySelectorAll('.mbh-row__title')).toHaveLength(1)
+    expect(row.querySelectorAll('.mbh-row__failure')).toHaveLength(1)
+    expect([...row.querySelectorAll('.mbh-row__result')].every((node) => (node.getAttribute('style') ?? '') === '')).toBe(true)
+  })
+
+  it('首页三个终端 token/类存在，类别色 --mbh-cat-* 不再落地，失败词字重 600', () => {
     const css = readFileSync(join(import.meta.dirname, 'home.css'), 'utf8')
-    for (const name of ['collect', 'analysis', 'content', 'channel', 'coordination', 'other', 'danger']) {
-      expect(css).toContain(`--mbh-cat-${name}`)
-    }
-    expect(css).toMatch(/\.mbh-term \.mbh-row\[data-category='collect'\][^{]*\{[^}]*var\(--mbh-cat-collect\)/)
-    expect(css).toMatch(/\.mbh-term \.mbh-row-danger[^{]*\{[^}]*var\(--mbh-cat-danger\)/)
+    expect(css).toContain('--mbh-term-routine: #8e8e8e')
+    expect(css).toContain('--mbh-term-unknown: #b7c0e0')
+    expect(css).toContain('--mbh-term-failure: #ff5c6c')
+    expect(css).not.toContain('--mbh-cat-')
+    expect(css).toMatch(/\.mbh-term \.mbh-row\.is-routine[^{]*\{[^}]*var\(--mbh-term-routine\)/)
+    expect(css).toMatch(/\.mbh-term \.mbh-row\.is-unknown[^{]*\{[^}]*var\(--mbh-term-unknown\)/)
+    expect(css).toMatch(/\.mbh-term \.mbh-row \.mbh-row__failure[^{]*\{[^}]*color: var\(--mbh-term-failure\)[^}]*font-weight: 600/)
   })
 
-  it('渲染层源码不搜「失败」/`failed` 词表：分段只由 danger 标记决定', () => {
+  it('渲染层源码不搜「失败」/`failed` 词表：分段只由 kind 决定', () => {
     const source = readFileSync(join(import.meta.dirname, 'homeSceneTerminal.ts'), 'utf8')
     expect(source).not.toMatch(/失败|failed/iu)
+    expect(source).not.toContain('data-category')
+    expect(source).not.toContain('--mbh-cat-')
   })
 })

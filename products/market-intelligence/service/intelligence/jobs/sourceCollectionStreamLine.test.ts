@@ -83,8 +83,10 @@ describe('一轮采集：zsh 流水一行，工作记录不新增', () => {
 
     const lines = readHallLines()
     expect(lines).toHaveLength(1)
-    expect(lines[0]).toMatchObject({ category: 'collect' })
-    expect(lines[0]?.segments).toBeUndefined()
+    expect(lines[0]).toMatchObject({ routine: true })
+    expect(lines[0]?.roleColor).toBeUndefined()
+    expect(lines[0]?.parts?.some((part) => part.kind === 'failure')).toBe(false)
+    expect(lines[0]?.parts?.map((part) => part.text).join('')).toBe(lines[0]?.text)
     expect(lines[0]?.text).toContain('申猴 · 定时采集 · CoinDesk RSS · 完成 · 新增 2 条')
     expect(lines[0]?.text).not.toContain('coindesk-rss')
     expect(lines[0]?.text).not.toContain('zodiac-')
@@ -105,11 +107,40 @@ describe('一轮采集：zsh 流水一行，工作记录不新增', () => {
 
     const lines = readHallLines()
     expect(lines).toHaveLength(1)
-    expect(lines[0]).toMatchObject({ category: 'collect' })
-    expect(lines[0]?.segments?.map((segment) => segment.text).join('')).toBe(lines[0]?.text)
-    expect(lines[0]?.segments?.filter((segment) => segment.danger === true).map((segment) => segment.text)).toEqual(['失败'])
+    expect(lines[0]).toMatchObject({ routine: true })
+    expect(lines[0]?.roleColor).toBeUndefined()
+    expect(lines[0]?.parts?.map((part) => part.text).join('')).toBe(lines[0]?.text)
+    expect(lines[0]?.parts?.filter((part) => part.kind === 'failure').map((part) => part.text)).toEqual(['失败'])
     expect(lines[0]?.text).toContain('申猴 · 定时采集 · CoinDesk RSS · 失败 · feed unreachable')
     expect(lines[0]?.text).not.toContain('coindesk-rss')
+    expect(store.list({ reportableOnly: false, includeUnproductive: true }).items).toHaveLength(0)
+  })
+
+  it('失败原因里再出现「失败」也不误染：只有状态下那个词是 failure 段', async () => {
+    resetHallStreamForTests()
+    const { store } = freshStore()
+    const collectHandler = collectHandlerOf(pipelineStub(vi.fn(async () => ({
+      queuedJobs: [] as string[],
+      counts: { httpCalls: 0, fetchedBytes: 0, parsed: 0, appended: 0, duplicates: 0 },
+      reasonCode: 'collect-failed' as const,
+      reason: '上游失败: feed unreachable'
+    }))))
+
+    await collectHandler({ sourceId: 'coindesk-rss' }, contextOf('collect-run-fail-reason'))
+
+    const line = readHallLines()[0]!
+    expect(line.routine).toBe(true)
+    const parts = line.parts ?? []
+    expect(parts.filter((part) => part.kind === 'failure')).toHaveLength(1)
+    expect(parts.filter((part) => part.kind === 'failure').map((part) => part.text)).toEqual(['失败'])
+    const failureIndex = parts.findIndex((part) => part.kind === 'failure')
+    expect(parts[failureIndex - 1], '失败词前一段应是状态位前缀，而不是理由里的第二个「失败」').toEqual({
+      kind: 'result',
+      text: '申猴 · 定时采集 · CoinDesk RSS · '
+    })
+    expect(parts[failureIndex + 1]).toEqual({ kind: 'result', text: ' · 上游失败: feed unreachable' })
+    expect(parts.map((part) => part.text).join('')).toBe(line.text)
+    expect(line.text).toContain('上游失败: feed unreachable')
     expect(store.list({ reportableOnly: false, includeUnproductive: true }).items).toHaveLength(0)
   })
 })

@@ -29,7 +29,7 @@ const text = (value: string) => ({ 'zh-CN': value, 'en-US': value })
 const VALID = {
   title: text('总览'),
   terminalTitle: text('shell'),
-  terminalIntro: [{ category: 'other', text: text('boot') }],
+  terminalIntro: [{ text: text('boot') }],
   duty: { actorId: 'lead', label: text('值守'), facts: [text('今日 —')] },
   usage: { title: text('用量'), meta: text('演示') },
   roles: [

@@ -113,17 +113,17 @@ export {
   type AgentHallStreamPayload
 } from './runtime/events'
 export {
-  HALL_LINE_CATEGORIES,
+  HALL_LINE_PART_KINDS,
   HALL_STREAM_COALESCE_MS,
   HALL_STREAM_LIMIT,
   HALL_STREAM_TEXT_LIMIT,
   appendHallLine,
-  hallLineSegmentsWithDanger,
+  hallLinePartsWithFailure,
   readHallLines,
   sanitizeHallLineText,
   type HallLine,
-  type HallLineCategory,
-  type HallLineSegment
+  type HallLinePart,
+  type HallLinePartKind
 } from './runtime/hallStreamLog'
 export { applyHallVerdictsOnDetail, applyHallVerdictsOnPage } from './read/workLogVerdict'
 export { parseAgentHallListInput } from './read/workLogListRequest'

@@ -1,4 +1,4 @@
-import { appendHallLine, hallLineSegmentsWithDanger } from '@platform/agent-hall'
+import { appendHallLine, hallLinePartsWithFailure } from '@platform/agent-hall'
 
 import type { ZodiacActorKey } from '../../../contracts/workLog'
 import { agentRoles } from '../../../contracts/agentRoles'
@@ -74,16 +74,14 @@ function sourceNameOf(sourceId: string, language: 'zh-CN' | 'en-US'): string {
 
 const STATUS = 'pages.intelligence.portal.dashboard.workLog.status'
 
-/** 采集固定一类（`collect`，无论角色与结果）；失败词按生命周期词单独标红。 */
-function appendLine(text: string, dangerWord?: string): void {
+/** 定时采集整行一律例行灰（routine）；失败词按生命周期词单独标红，理由里出现同词不误染。 */
+function appendLine(text: string, failureWord?: string): void {
   if (text.trim() === '') return
-  const segments = dangerWord === undefined
-    ? undefined
-    : hallLineSegmentsWithDanger(text, dangerWord, { occurrence: 'first' })
+  const parts = hallLinePartsWithFailure(text, failureWord, 'first')
   appendHallLine({
-    category: 'collect',
     text,
-    ...(segments === undefined ? {} : { segments })
+    routine: true,
+    ...(parts === undefined ? {} : { parts })
   })
 }
 
