@@ -16,14 +16,14 @@ import {
   setPostRevisionDraftReader,
   type PostRecordView
 } from '@platform/ai/agent/capabilities/postGeneration'
-import { allAgentRoles } from '../../../contracts/agentRoles'
+import { postAgentInfoOf } from '../agents/agentDirectory'
 import { setPostRevisionTargetReader, type PostRevisionTarget } from '@platform/ai/agent/capabilities/postGeneration'
 import { setPostLookup, type PostLookupEntry } from '@platform/ai/agent/capabilities/postGeneration'
 
-import type { WorkLogStore } from '../store/workLogStore'
-import { appendMergedVersion } from './workLogAppendNext'
+import type { PostWorkLogStorePort } from '../contracts/workLogPort'
+import { appendMergedVersion } from '../contracts/versionedAppend'
 
-type DetailReader = Pick<WorkLogStore, 'detail'> & Partial<Pick<WorkLogStore, 'appendWorkLog' | 'list'>>
+type DetailReader = Pick<PostWorkLogStorePort, 'detail'> & Partial<Pick<PostWorkLogStorePort, 'appendWorkLog' | 'list'>>
 
 /** 生成帖子线的记录前缀：只认这一线，不掺别的模块。 */
 const POSTGEN_PREFIX = 'postgen:'
@@ -216,7 +216,7 @@ export function registerPostRecordReader(input: Readonly<{ workLog: DetailReader
     const plan = typeof payload.plan === 'object' && payload.plan !== null ? payload.plan as Record<string, unknown> : {}
     const writerName = textOf(plan.writer)
     // 审稿人固定是巳蛇（这条线的属主）：平台不回写手名字，这里从角色表取，不手写死。
-    const reviewerName = allAgentRoles.find((role) => role.agentId === 'zodiac-snake')?.title ?? ''
+    const reviewerName = postAgentInfoOf('zodiac-snake')?.title ?? ''
     return {
       roomId,
       ...(roomName === '' ? {} : { roomName }),

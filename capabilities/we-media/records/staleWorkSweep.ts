@@ -7,8 +7,8 @@
  * 触发点与调用（应用启动一次／频道回合前每小时一次）不在这里：那需要产品 bootstrap 把
  * 两个 store 暴露给触发点；本文件只保证「清单与事实」判得准、测得住。
  */
-import type { PublishBoardStore } from '../store/publishBoardStore'
-import type { WorkLogStore } from '../store/workLogStore'
+import type { PostBoardSweepPort } from '../contracts/postBoardPort'
+import type { PostWorkLogStorePort } from '../contracts/workLogPort'
 
 export const STALE_RUNNING_MS = 30 * 60 * 1000
 export const STALE_CHECK_INTERVAL_MS = 60 * 60 * 1000
@@ -31,8 +31,8 @@ export function shouldCheckStaleWork(lastCheckAt: number | undefined, now: numbe
 }
 
 export function findStaleWorkRows(input: Readonly<{
-  workLog: Pick<WorkLogStore, 'list'>
-  board?: Pick<PublishBoardStore, 'getPost' | 'recentAttempts'>
+  workLog: Pick<PostWorkLogStorePort, 'list'>
+  board?: PostBoardSweepPort
   now: number
   staleMs?: number
   limit?: number

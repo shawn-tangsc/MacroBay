@@ -16,7 +16,7 @@ export type PostWorkLogStorePort = Readonly<{
   /** 整条 revision 链（读不到与读失败由实现区分，能力包不猜）。 */
   detail: (workKey: string) => Readonly<{ items: readonly WorkLogListItem[] }>
   /** 最新一页（启动补叫醒用）。 */
-  list: (input?: Readonly<{ limit?: number }>) => Readonly<{ items: readonly WorkLogListItem[] }>
+  list: (input?: Readonly<{ limit?: number; reportableOnly?: boolean; includeUnproductive?: boolean }>) => Readonly<{ items: readonly WorkLogListItem[] }>
 }>
 
 /** 只写不读的调用方（工作流主路径）用这一半。 */

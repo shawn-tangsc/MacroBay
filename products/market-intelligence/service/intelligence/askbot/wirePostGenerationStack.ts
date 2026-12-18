@@ -11,7 +11,7 @@
 import type { JobRuntime } from '@platform/jobs'
 
 import type { WorkLogStore } from '../store/workLogStore'
-import { registerPostRecordReader } from './registerPostRecordReader'
+import { registerPostRecordReader } from '@capabilities/we-media'
 import { wireGroupTaskMonitorJob } from '@platform/agent-hall'
 import { wirePostRevise } from './wirePostRevise'
 

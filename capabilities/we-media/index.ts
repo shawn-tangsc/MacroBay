@@ -99,3 +99,9 @@ export * from './workflow/postGenerationDelivery'
 export * from './workflow/postGenerationFinish'
 export * from './workflow/postGenerationAfterRun'
 export * from './workflow/postGenerationWorkflow'
+
+// ── 落库与回写（W3）────────────────────────────────────────────────────────
+export * from './records/postPublishWriteBack'
+export * from './records/staleWorkSweep'
+export * from './entry/registerPostRecordReader'
+export * from './entry/submitDeliveryPorts'

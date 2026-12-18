@@ -10,9 +10,9 @@ import { setPostSenderHeadProvider } from '@platform/channels/channelPostDeliver
 import { postGenerationSenderHeadOf } from '@capabilities/we-media'
 import { setUpdateWorkStatusPort } from '@platform/desktop/main/mcp/tools/updateWorkStatusTool'
 import { setStaleWorkReader } from '@platform/desktop/main/composition/staleWorkTrigger'
-import { findStaleWorkRows, staleWorkGoalOf } from './staleWorkSweep'
+import { findStaleWorkRows, staleWorkGoalOf } from '@capabilities/we-media'
 import { writeAskBotWorkLog } from './askBotWorkLogSink'
-import { writeBackPublishedPost } from './postPublishWriteBack'
+import { writeBackPublishedPost } from '@capabilities/we-media'
 
 /**
  * 发帖台这台机器的**接线部分**（2026-12-15 从 `wirePostWorkflow.ts` 拆出来）。

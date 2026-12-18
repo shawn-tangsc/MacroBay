@@ -4,7 +4,7 @@ import { setPostGenerationProgressReader, setPostGenerationRunner } from '@platf
 import type { WorkLogStore } from '../store/workLogStore'
 import { createPostGenerationRunner } from '@capabilities/we-media'
 import { closeRestartOrphanedPostOrders } from '@capabilities/we-media'
-import { wireSubmitDeliveryPorts } from './submitDeliveryPorts'
+import { wireSubmitDeliveryPorts } from '@capabilities/we-media'
 import { wirePostGenerationFallbackFinish } from '@capabilities/we-media'
 import { wireNewsWorkflow } from './wireNewsWorkflow'
 import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../../../contracts/notificationEventKeys'

@@ -22,7 +22,7 @@ import {
   createSubmitDeliveryTool
 } from '@platform/desktop/main/mcp/tools/submitDeliveryTool'
 import { setFinishStateProbe } from '@platform/ai/agent/capabilities/postGeneration'
-import { wireSubmitDeliveryPorts } from './submitDeliveryPorts'
+import { wireSubmitDeliveryPorts } from '@capabilities/we-media'
 
 const specs: readonly GroupTaskStepSpec[] = [
   { actor: { id: 'bot-snake', name: '巳蛇 · 新闻编辑部' }, deliverable: '初判：能不能出帖', minChars: 2 },

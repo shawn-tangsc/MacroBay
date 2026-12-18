@@ -17,3 +17,9 @@ export type PostBoardReadPort = Readonly<{
   /** 这一版的投递尝试，按时刻升序。 */
   attemptsOf: (postId: string, version?: number) => readonly PublishAttemptView[]
 }>
+
+/** 死账扫用的那一半读口（要知道「这一单最近投过没有」）。 */
+export type PostBoardSweepPort = Readonly<{
+  getPost: (postId: string, version?: number) => PublishPostView | null
+  recentAttempts?: (limit: number) => readonly PublishAttemptView[]
+}>

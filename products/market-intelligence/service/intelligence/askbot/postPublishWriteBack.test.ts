@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from 'vitest'
 
-import { deliveryStateOfPublish, writeBackPublishedPost } from './postPublishWriteBack'
+import { deliveryStateOfPublish, writeBackPublishedPost } from '@capabilities/we-media'
 
 type Row = Readonly<{ payload?: Readonly<Record<string, unknown>>; status: string; revision: number }>
 

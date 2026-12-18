@@ -6,9 +6,10 @@
  */
 import { setSubmitDeliveryPorts } from '@platform/desktop/main/mcp/tools/submitDeliveryTool'
 
-import { normalizeDeliveryFields, parsedDeliveryFieldsOf } from '@capabilities/we-media'
-import { shortOrderId } from '../../../contracts/shortOrderId'
-import { POSTGEN_STEP_MARKERS, stepNameOfMarker } from '@capabilities/we-media'
+import { normalizeDeliveryFields } from '../contracts/postGenerationDeliveryFields'
+import { parsedDeliveryFieldsOf } from '../contracts/postGenerationDeliveryFields'
+import { shortOrderId } from '@platform/ai/agent/capabilities/group/shortOrderId'
+import { POSTGEN_STEP_MARKERS, stepNameOfMarker } from '../workflow/postGenerationStepMarkers'
 
 /** 产品启动时调一次（与 `setPostGenerationRunner` 同一处）。 */
 export function wireSubmitDeliveryPorts(): void {

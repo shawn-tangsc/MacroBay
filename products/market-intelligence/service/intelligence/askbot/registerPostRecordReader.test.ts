@@ -7,7 +7,7 @@ import {
   setPostRevisionDeliveryRecorder
 } from '@platform/ai/agent/capabilities/postGeneration'
 
-import { registerPostRecordReader } from './registerPostRecordReader'
+import { registerPostRecordReader } from '@capabilities/we-media'
 
 /**
  * 改版投递轴（2026-12-15 06:40 真机）：publish_revision 一进来就回「这一版已经发过了」，

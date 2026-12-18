@@ -19,7 +19,7 @@ import {
 import { workLogPolicy } from '../../../contracts/workLog'
 import { createWorkLogStore } from '../store/workLogStore'
 import { createPostGenerationRunner, reviewVerdictOf } from '@capabilities/we-media'
-import { registerPostRecordReader } from './registerPostRecordReader'
+import { registerPostRecordReader } from '@capabilities/we-media'
 import { planFormOf, prepOfCardAndOutline } from '@capabilities/we-media'
 
 /**

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { findStaleWorkRows, shouldCheckStaleWork, staleWorkGoalOf } from './staleWorkSweep'
+import { findStaleWorkRows, shouldCheckStaleWork, staleWorkGoalOf } from '@capabilities/we-media'
 
 const NOW = Date.parse('2026-12-12T06:00:00Z')
 

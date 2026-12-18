@@ -12,9 +12,9 @@
  * ③ 幂等：最新一版已经有同样的 post 正文且 delivery 同态就不再写一版。
  * ```
  */
-import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf, type WorkLogAiActionStatus } from '../../../contracts/workLog'
-import type { WorkLogStore } from '../store/workLogStore'
-import { appendNextVersion } from '../askbot/workLogAppendNext'
+import { WORK_LOG_UNIFIED_EVENT_KIND, unifiedWriteStatusOf, type WorkLogAiActionStatus } from '@platform/agent-hall/contracts/workLog'
+import type { PostWorkLogStorePort } from '../contracts/workLogPort'
+import { appendNextVersion } from '../contracts/versionedAppend'
 
 export type PublishRecordLike = Readonly<{
   requestKey: string
@@ -37,12 +37,12 @@ export function deliveryStateOfPublish(status: string): 'sent' | 'failed' | 'unc
  * 读不到链、不是 postgen、或已经写过同样内容 → false（不新建、不重复写）。
  */
 export function writeBackPublishedPost(
-  workLog: Pick<WorkLogStore, 'appendWorkLog' | 'detail'>,
+  workLog: Pick<PostWorkLogStorePort, 'appendWorkLog' | 'detail'>,
   record: PublishRecordLike
 ): boolean {
   const workKey = record.requestKey.trim()
   if (!workKey.startsWith('postgen:')) return false
-  let latest: ReturnType<WorkLogStore['detail']>['items'][number] | undefined
+  let latest: ReturnType<PostWorkLogStorePort['detail']>['items'][number] | undefined
   try {
     latest = workLog.detail(workKey).items.at(-1)
   } catch {
