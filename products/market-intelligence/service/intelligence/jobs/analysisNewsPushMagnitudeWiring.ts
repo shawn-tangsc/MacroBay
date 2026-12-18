@@ -1,7 +1,9 @@
 import type { AnalysisLinePersistDeps } from '../analysis/analysisLineRegistry'
 import { readNewsMagnitudeOf, readNewsMagnitudeOfMaterials, type NewsMagnitudeStore } from '@capabilities/intelligence'
 import type { NewsMagnitude } from '@capabilities/intelligence'
-import { readNewsMaterialsOf, type NewsMaterialStore } from '@capabilities/intelligence'
+import { readNewsMaterialsOf, type NewsMaterialStore, type NewsMaterials } from '@capabilities/intelligence'
+import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
+import { notifyNewsArrival, type NewsArrivalNoticeInput } from '../news-sentiment/newsArrivalNotice'
 
 /**
  * 判读推送的门槛读口——装配根那一行（用户 2026-12-13）。
@@ -54,5 +56,35 @@ export function createMaterialFirstMagnitudeOf(
       } catch { /* 素材表读不到 → 回落旧读口，不把详情画成「没有评分」 */ }
     }
     return fallback?.(itemId)
+  }
+}
+
+/**
+ * 到达提醒的读口（2026-12-19，产品经理裁定「该发」后的触发点搬迁）。
+ *
+ * 量级**只从素材表读**（`news_material`，判读第一问的清单五项）：`record.impactGrade` 全仓没有写入点，
+ * 读它恒为 `undefined`——这正是到达提醒此前「恒不触发」的原因，因此这里**不回落** `strength` 也不读旧字段。
+ *
+ * 失败语义：素材库没打开、读的时候抛了、素材里没有量级 → **一律不弹**。
+ * 说不清「这条有多大」的提醒不该发；发失败也不许把一次成功的判读算失败（`notifyNewsArrival` 内已吞）。
+ *
+ * `newsMaterials` 是门面不是实例：评分/素材库会重建换实例，缓存构造那一刻的指针会变成「第一次好用、之后永远空」。
+ */
+export type NewsArrivalFromMaterials = (notice: NewsArrivalNoticeInput) => Promise<void>
+
+export function createNewsArrivalNotifier(input: Readonly<{
+  newsMaterials: () => NewsMaterialStore | undefined
+  submit: ((request: NotificationSubmitRequest) => Promise<unknown>) | undefined
+}>): NewsArrivalFromMaterials {
+  return async (notice) => {
+    const store = input.newsMaterials()
+    if (store === undefined) return
+    let materials: NewsMaterials | undefined
+    try {
+      materials = readNewsMaterialsOf(store, notice.itemId)
+    } catch {
+      return
+    }
+    await notifyNewsArrival(input.submit, notice, readNewsMagnitudeOfMaterials(materials))
   }
 }

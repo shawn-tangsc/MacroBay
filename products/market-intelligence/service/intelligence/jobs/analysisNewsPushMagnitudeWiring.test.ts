@@ -1,60 +1,81 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
-import type { NewsSentimentRecord } from '@capabilities/intelligence'
-import { createNewsSentimentSqliteStore } from '@capabilities/intelligence'
-import { createNewsDetailMagnitudeOf } from './analysisNewsPushMagnitudeWiring'
+import { createNewsMaterialStore } from '@capabilities/intelligence'
+import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../../../contracts/notificationEventKeys'
+import { createNewsArrivalNotifier } from './analysisNewsPushMagnitudeWiring'
 
-/**
- * 殿详情量级读口（用户 2026-12-13：「为什么值得分析」看量级三字段）。
- *
- * 两条硬规矩都在这里钉住：
- * 1. **每次现取 store**：评分库重建会换实例，缓存构造那一刻的指针会让重建后永远读不到量级；
- * 2. 读不到 / 只有老 strength 的行 → `undefined`，**不回落 strength、不换算**。
- */
+const ITEM = 'item-a'
+const AT = '2026-10-24T12:00:00.000Z'
 
-const ITEM_ID = 'item-binance-square-news:398176303996591'
+function materialsWith(numbers: Readonly<Record<string, number>>) {
+  const store = createNewsMaterialStore(':memory:')
+  store.append(
+    Object.entries(numbers).map(([field, numValue]) => ({
+      itemId: ITEM,
+      field,
+      source: 'interpretation' as const,
+      numValue,
+      at: AT
+    }))
+  )
+  return store
+}
 
-function record(overrides: Partial<NewsSentimentRecord> = {}): NewsSentimentRecord {
+function notice(overrides: Record<string, unknown> = {}) {
   return {
-    itemId: ITEM_ID,
-    sourceId: 'binance-square-news',
-    publishedAt: '2026-12-13T10:50:00.000Z',
-    scoredAt: '2026-12-13T10:51:00.000Z',
-    polarity: 'bearish',
-    symbols: ['BTC'],
-    reasonCode: 'news.exploit.v1',
-    caveats: [],
-    engine: 'model',
+    itemId: ITEM,
+    headline: 'SEC Approves Spot Ethereum ETF Options',
+    sourceName: 'CoinDesk',
+    publishedAt: '2026-10-24T12:30:00.000Z',
+    timeZone: 'Asia/Shanghai',
+    now: '2026-10-24T13:00:00.000Z',
     ...overrides
   }
 }
 
-function storeWith(overrides: Partial<NewsSentimentRecord> = {}) {
-  const store = createNewsSentimentSqliteStore(':memory:')
-  store.upsertSentiment(record(overrides))
-  return store
-}
+describe('createNewsArrivalNotifier（到达提醒改读素材表，2026-12-19）', () => {
+  it('素材里有量级就弹一次，事件 id 与标题原样传出', async () => {
+    // 清单总分 33（深评门槛）→ 进列表，够弹。
+    const store = materialsWith({ magnitude_score: 33, magnitude_s1: 3, magnitude_s5: 3 })
+    const submit = vi.fn(async (_request: unknown) => ({ kind: 'accepted' as const }))
 
-describe('殿详情量级读口：每次现取 store', () => {
-  it('评分库重建换实例后仍读得到新库里的量级（缓存旧指针会红）', () => {
-    let current = storeWith({ impactGrade: { score: 18, magnitude: 7, systemic: false, sensitivity: 'medium' } })
-    const magnitudeOf = createNewsDetailMagnitudeOf(() => current)
-    expect(magnitudeOf(ITEM_ID)).toEqual({ score: 18, magnitude: 7,systemic: false, sensitivity: 'medium' })
+    await createNewsArrivalNotifier({ newsMaterials: () => store, submit })(notice())
 
-    // 重建：旧实例被换掉，新库里同一条的判定不同。
-    current = storeWith({ impactGrade: { score: 27, magnitude: 9, systemic: true, sensitivity: 'high' } })
-    expect(magnitudeOf(ITEM_ID)).toEqual({ score: 27, magnitude: 9,systemic: true, sensitivity: 'high' })
+    expect(submit).toHaveBeenCalledTimes(1)
+    const request = submit.mock.calls[0]![0] as Record<string, unknown>
+    expect(request.eventTypeId).toBe(MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.newsItemArrived)
+    expect(JSON.stringify(request)).toContain('SEC Approves Spot Ethereum ETF Options')
   })
 
-  it('库缺席 / 条目没有记录 / 只有老 strength → undefined，不回落、不抛', () => {
-    const missingStore = createNewsDetailMagnitudeOf(() => undefined)
-    expect(missingStore(ITEM_ID)).toBeUndefined()
+  it('素材里没有量级就不弹（不回落 record.impactGrade / strength）', async () => {
+    const store = materialsWith({ magnitude_s1: 3 })
+    const submit = vi.fn(async () => ({ kind: 'accepted' as const }))
 
-    const legacy = createNewsDetailMagnitudeOf(() => storeWith({ strength: 5 }))
-    // 老行只有 strength：按不知道处理，绝不换算成量级。
-    expect(legacy(ITEM_ID)).toBeUndefined()
+    await createNewsArrivalNotifier({ newsMaterials: () => store, submit })(notice())
 
-    const other = createNewsDetailMagnitudeOf(() => storeWith({ impactGrade: { score: 18, magnitude: 7 } }))
-    expect(other('item-not-scored')).toBeUndefined()
+    expect(submit).not.toHaveBeenCalled()
+  })
+
+  it('量级不够进列表就不弹（7 分，差一分）', async () => {
+    const store = materialsWith({ magnitude_score: 7, magnitude_s1: 2, magnitude_s2: 2 })
+    const submit = vi.fn(async () => ({ kind: 'accepted' as const }))
+
+    await createNewsArrivalNotifier({ newsMaterials: () => store, submit })(notice())
+
+    expect(submit).not.toHaveBeenCalled()
+  })
+
+  it('素材库没打开或读的时候抛了：不弹，也不把异常抛给调用方', async () => {
+    const submit = vi.fn(async () => ({ kind: 'accepted' as const }))
+    const unopened = createNewsArrivalNotifier({ newsMaterials: () => undefined, submit })
+    await unopened(notice())
+
+    const throwing = createNewsArrivalNotifier({
+      newsMaterials: () => ({ listByItem: () => { throw new Error('db gone') } }) as never,
+      submit
+    })
+    await throwing(notice())
+
+    expect(submit).not.toHaveBeenCalled()
   })
 })
