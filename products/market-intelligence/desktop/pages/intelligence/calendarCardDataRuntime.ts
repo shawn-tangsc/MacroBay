@@ -3,7 +3,7 @@ import type { CalendarCardDataRuntime } from '@capabilities/event-watch/ui'
 import { intelligenceSourcesClient } from '../../shared/ipc/intelligenceSourcesClient'
 import { macroEconomicCalendarClient } from '../../shared/ipc/macroEconomicCalendarClient'
 import { marketCalendarClient } from '../../shared/ipc/marketCalendarClient'
-import { withQueryDeadline } from '../../shared/ipc/queryDeadline'
+import { withQueryDeadline } from '@platform/ui/async/queryDeadline'
 
 /**
  * 日历卡的读口运行时：IPC client、来源配置投影与 deadline 包装都留在产品，挂载时注入能力包的

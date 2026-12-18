@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-import { QueryDeadlineError, withQueryDeadline } from '../../../shared/ipc/queryDeadline'
+import { QueryDeadlineError, withQueryDeadline } from '@platform/ui/async/queryDeadline'
 
 import type { IntelligenceCapitalConditionsClient } from '../../../shared/ipc/intelligenceCapitalConditionsClient'
 import type { ModuleSignal } from '../../../../contracts/moduleSignal'

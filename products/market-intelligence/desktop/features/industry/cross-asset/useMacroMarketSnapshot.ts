@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { usePageActive } from '@platform/ui/shell/PageActivationContext'
-import { withQueryDeadline } from '../../../shared/ipc/queryDeadline'
+import { withQueryDeadline } from '@platform/ui/async/queryDeadline'
 
 import type { MacroMarketSnapshotView } from '../../../../contracts/macro/macroMarketSnapshotContracts'
 import type { MacroMarketSnapshotClient } from '../../../shared/ipc/macroMarketSnapshotClient'

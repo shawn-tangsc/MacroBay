@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { QueryDeadlineError, queryReadDeadlineMs, withQueryDeadline } from '../../../shared/ipc/queryDeadline'
+import { QueryDeadlineError, queryReadDeadlineMs, withQueryDeadline } from '@platform/ui/async/queryDeadline'
 import { logDashboardReadTrace } from '../../../shared/ipc/dashboardReadTrace'
 
 import type { MacroRatesSnapshotView } from '../../../../contracts/macro/macroRatesSnapshotContracts'

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import type { IntelligenceSentimentOptionsCardClient } from '../../shared/ipc/intelligenceSentimentOptionsCardClient'
 import { isCanonicalFearGreedSnapshotTime, type SentimentOptionsCardResult } from '../../../contracts/intelligenceQueryContracts'
-import { withQueryDeadline } from '../../shared/ipc/queryDeadline'
+import { withQueryDeadline } from '@platform/ui/async/queryDeadline'
 
 export type DashboardSentimentOptionsState =
   /** `hadReading` 只有「已经读到过一次、现在在重读」时才是 true：首帧读不到这个字段。 */

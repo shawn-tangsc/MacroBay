@@ -1,4 +1,4 @@
-import { withQueryDeadline } from '../../../shared/ipc/queryDeadline'
+import { withQueryDeadline } from '@platform/ui/async/queryDeadline'
 import type { createCrossAssetObservationClient } from '../../../shared/ipc/crossAssetObservationClient'
 import type { CrossAssetRange, CrossAssetSnapshot } from '../../../../contracts/crossAssetObservationContracts'
 

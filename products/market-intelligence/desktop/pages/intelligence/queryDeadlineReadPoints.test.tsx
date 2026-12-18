@@ -8,7 +8,7 @@ import type { MacroRatesViewState } from '../../features/industry/cross-asset/us
 import { useCrossAssetObservation } from '../../features/industry/cross-asset/useCrossAssetObservation'
 import { useMacroMarketSnapshot } from '../../features/industry/cross-asset/useMacroMarketSnapshot'
 import { resetMacroRatesReadClockForTests, useMacroRatesSnapshot } from '../../features/industry/cross-asset/useMacroRatesSnapshot'
-import { queryReadDeadlineMs } from '../../shared/ipc/queryDeadline'
+import { queryReadDeadlineMs } from '@platform/ui/async/queryDeadline'
 import { useDashboardDivergence } from './useDashboardDivergence'
 import { useDashboardEconomicCalendar } from './useDashboardEconomicCalendar'
 import { useDashboardSentimentOptionsCard } from './useDashboardSentimentOptionsCard'

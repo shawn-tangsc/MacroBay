@@ -6,7 +6,7 @@ import type { ModuleSignal } from '../../../contracts/moduleSignal'
 import { chipAnalysisOf, projectDashboardPositioning, projectModuleSignalChip, type DashboardPositioningViewState } from './dashboardOpenInterestModel'
 import { moduleSignalClient } from '../../shared/ipc/moduleSignalClient'
 import { trackQuietRevision } from './useDataChangeRevision'
-import { withQueryDeadline } from '../../shared/ipc/queryDeadline'
+import { withQueryDeadline } from '@platform/ui/async/queryDeadline'
 
 /**
  * One read per window. Switching 7d/24h is a new query rather than a client-side reshape: the

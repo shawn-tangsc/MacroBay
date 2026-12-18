@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { MarketDivergenceResult } from '../../../contracts/marketDivergence'
 import { projectDashboardDivergence, type DashboardDivergenceViewState } from './dashboardDivergenceModel'
 import { trackQuietRevision } from './useDataChangeRevision'
-import { withQueryDeadline } from '../../shared/ipc/queryDeadline'
+import { withQueryDeadline } from '@platform/ui/async/queryDeadline'
 
 /**
  * One query per mount. The reading is as-of a single instant by construction, so re-reading on

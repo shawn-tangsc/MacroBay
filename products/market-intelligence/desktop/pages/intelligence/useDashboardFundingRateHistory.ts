@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { isCanonicalFundingRateHistoryTime } from '../../../contracts/intelligenceQueryContracts'
 import { projectDashboardFundingRateHistory, type DashboardFundingRateHistoryState } from './dashboardFundingRateHistoryModel'
 import { trackQuietRevision } from './useDataChangeRevision'
-import { withQueryDeadline } from '../../shared/ipc/queryDeadline'
+import { withQueryDeadline } from '@platform/ui/async/queryDeadline'
 
 /**
  * `disabled` = 读者把持仓那两格关掉了：一次请求都不发，停在等待态；卡片由上层整张跳过。

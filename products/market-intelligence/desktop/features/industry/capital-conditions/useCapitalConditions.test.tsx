@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { ModuleSignalAnalysisRead } from '../../../../service/intelligence/analysis/signalAnalysisRead'
-import { queryReadDeadlineMs } from '../../../shared/ipc/queryDeadline'
+import { queryReadDeadlineMs } from '@platform/ui/async/queryDeadline'
 import { capitalConditionsReadRetryDelaysMs, useCapitalConditions } from './useCapitalConditions'
 
 const asOf = '2026-08-18T08:00:00.000Z'

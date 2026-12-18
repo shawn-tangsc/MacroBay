@@ -7,7 +7,7 @@ import {
   type DashboardEconomicCalendarState
 } from './dashboardEconomicCalendarModel'
 import { trackQuietRevision, useDataChangeRevision } from './useDataChangeRevision'
-import { withQueryDeadline } from '../../shared/ipc/queryDeadline'
+import { withQueryDeadline } from '@platform/ui/async/queryDeadline'
 
 type Input = {
   client: Pick<MacroEconomicCalendarClient, 'queryMonth'>
