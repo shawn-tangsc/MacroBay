@@ -327,6 +327,8 @@ export type RosterDeps = {
   platformSkillsRoot?: string
   /** 跨能力共享技能目录。 */
   sharedSkillsRoot?: string
+  /** 能力包技能根（每包一个，按 packId 字典序；架构师 2026-12-18 契约）。 */
+  capabilitySkillsRoots?: readonly string[]
   /**
    * `create-only`：**只建缺失的角色**，已存在的一个字节都不动（不同步指令/头像，不碰 Chief 与祖师爷）。
    * 用户 2026-12-10：启动只补缺，改配置与重建都要人点。缺省仍是 `full`（首次安装与手动应用走它）。

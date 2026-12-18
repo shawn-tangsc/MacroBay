@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { getPlatformLog } from '@platform/desktop/main/composition/platformCore.ts'
 // 产品路径的知识住在产品注册表（2026-12-15 移出 platform/desktop：平台核心目录不许 import 产品代码）。
 import { resolveProductSkillsRoot, resolveSharedSkillsRoot } from '@platform/product-registry/productSkillsRoot.ts'
+import { listCapabilitySkillsRoots } from './capabilitySkillsRoots.ts'
 
 /**
  * 产品技能目录的解析与清单日志（从 `composition/dshComposition.ts` 抽出来，2026-12-09）。
@@ -66,4 +67,36 @@ function listSkillIds(root: string): string[] {
   } catch {
     return []
   }
+}
+
+/**
+ * 能力包技能根（架构师 2026-12-18 契约五条）：每包一个根，按 packId 字典序。
+ *
+ * 开发期扫 `capabilities/*` 下真有 `skills/` 的包，打包后扫 `resourcesPath/skills/capabilities/*`。
+ * 目录不存在就是空表（还没包内技能的能力包很正常），不是异常；打包后带上了就留一行清单日志，
+ * 让「装完读不到技能」能在日志里被一眼看见，而不是靠人回忆。
+ */
+export function capabilitySkillsRootsOf(
+  input: Readonly<{ isPackaged: boolean; resourcesPath: string }>
+): { capabilitySkillsRoots: readonly string[] } {
+  const roots = listCapabilitySkillsRoots({
+    packaged: input.isPackaged,
+    cwd: globalThis.process.cwd(),
+    resourcesPath: input.resourcesPath,
+    readdir: (dir) => {
+      try {
+        return readdirSync(dir, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort()
+      } catch {
+        return []
+      }
+    },
+    exists: (path) => existsSync(path)
+  })
+  if (roots.length > 0) {
+    getPlatformLog().log('info', 'dsh.capability-skills', {
+      count: roots.length,
+      packages: roots.map((root) => root.split(/[\\/]/u).at(-2) ?? '').filter((name) => name !== '')
+    })
+  }
+  return { capabilitySkillsRoots: roots }
 }

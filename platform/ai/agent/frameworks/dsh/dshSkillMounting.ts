@@ -100,6 +100,8 @@ export function planSkillMounting(input: {
   platformSkillsRoot?: string
   /** 可选：跨能力共享技能根（`capabilities/shared-skills`）。 */
   sharedSkillsRoot?: string
+  /** 可选：能力包技能根（每包一个，按 packId 字典序；架构师 2026-12-18 契约）。 */
+  capabilitySkillsRoots?: readonly string[]
   library: Readonly<Record<string, SkillLibraryItem>>
   rosterMap?: Readonly<Record<string, string>>
   readSkill?: (path: string) => SkillReadResult | undefined
@@ -116,10 +118,12 @@ export function planSkillMounting(input: {
     const bot = (mapped === undefined ? undefined : byId.get(mapped)) ?? byName.get(skill.name)
     for (const dir of skill.skillDirs) {
       const primaryPath = join(input.skillsRoot, dir, 'SKILL.md')
+      // 候选顺序（架构师 2026-12-18）：产品根 → 各能力包根 → 共享根 → 平台根。
       const roots = [...new Set([
         input.skillsRoot,
-        ...(input.platformSkillsRoot === undefined ? [] : [input.platformSkillsRoot]),
-        ...(input.sharedSkillsRoot === undefined ? [] : [input.sharedSkillsRoot])
+        ...(input.capabilitySkillsRoots ?? []),
+        ...(input.sharedSkillsRoot === undefined ? [] : [input.sharedSkillsRoot]),
+        ...(input.platformSkillsRoot === undefined ? [] : [input.platformSkillsRoot])
       ])]
       let file: SkillReadResult | undefined
       for (const root of roots) {
@@ -171,10 +175,11 @@ export function skillMountNeeded(input: {
   skillsRoot?: string
   platformSkillsRoot?: string
   sharedSkillsRoot?: string
+  capabilitySkillsRoots?: readonly string[]
   dshHome?: string
   rosterMap?: RosterMap
 }): boolean {
-  const skillsRoot = [input.skillsRoot, input.platformSkillsRoot, input.sharedSkillsRoot].find(skillsRootUsable)
+  const skillsRoot = [input.skillsRoot, ...(input.capabilitySkillsRoots ?? []), input.sharedSkillsRoot, input.platformSkillsRoot].find(skillsRootUsable)
   if (!skillsRootUsable(skillsRoot) || input.dshHome === undefined) return false
   const plans = input.plans.filter((plan) => (plan.skillDirs?.length ?? 0) > 0)
   if (plans.length === 0) return false
@@ -185,6 +190,7 @@ export function skillMountNeeded(input: {
     skillsRoot,
     ...(input.platformSkillsRoot === undefined ? {} : { platformSkillsRoot: input.platformSkillsRoot }),
     ...(input.sharedSkillsRoot === undefined ? {} : { sharedSkillsRoot: input.sharedSkillsRoot }),
+    ...(input.capabilitySkillsRoots === undefined || input.capabilitySkillsRoots.length === 0 ? {} : { capabilitySkillsRoots: input.capabilitySkillsRoots }),
     library: readCapabilityLibrary(input.dshHome),
     ...(input.rosterMap === undefined ? {} : { rosterMap: input.rosterMap })
   })
@@ -201,13 +207,14 @@ export async function mountRosterSkills(input: {
   skillsRoot?: string
   platformSkillsRoot?: string
   sharedSkillsRoot?: string
+  capabilitySkillsRoots?: readonly string[]
   dshHome?: string
   rosterMap?: RosterMap
   post: (endpoint: string, payload: Record<string, unknown>) => Promise<Response | null>
   log?: (event: string, fields?: Record<string, unknown>) => void
   outcome: RosterOutcome
 }): Promise<boolean> {
-  const skillsRoot = [input.skillsRoot, input.platformSkillsRoot, input.sharedSkillsRoot].find(skillsRootUsable)
+  const skillsRoot = [input.skillsRoot, ...(input.capabilitySkillsRoots ?? []), input.sharedSkillsRoot, input.platformSkillsRoot].find(skillsRootUsable)
   if (!skillsRootUsable(skillsRoot) || input.dshHome === undefined) return true
   const plans = input.plans.filter((plan) => (plan.skillDirs?.length ?? 0) > 0)
   if (plans.length === 0) return true
@@ -217,6 +224,7 @@ export async function mountRosterSkills(input: {
     skillsRoot,
     ...(input.platformSkillsRoot === undefined ? {} : { platformSkillsRoot: input.platformSkillsRoot }),
     ...(input.sharedSkillsRoot === undefined ? {} : { sharedSkillsRoot: input.sharedSkillsRoot }),
+    ...(input.capabilitySkillsRoots === undefined || input.capabilitySkillsRoots.length === 0 ? {} : { capabilitySkillsRoots: input.capabilitySkillsRoots }),
     library: readCapabilityLibrary(input.dshHome),
     ...(input.rosterMap === undefined ? {} : { rosterMap: input.rosterMap })
   })
@@ -243,6 +251,7 @@ export async function mountChannelBotSkills(input: {
   skillsRoot?: string
   platformSkillsRoot?: string
   sharedSkillsRoot?: string
+  capabilitySkillsRoots?: readonly string[]
   dshHome?: string
   rosterMap?: RosterMap
   post: (endpoint: string, payload: Record<string, unknown>) => Promise<Response | null>

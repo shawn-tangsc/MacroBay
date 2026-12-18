@@ -15,7 +15,7 @@ import { startHostAfterPresetSync } from './dshStartupStart'
 import type { PresetWriteResult } from '@platform/ai/agent/frameworks/dsh/dshPresets'
 import { resolveDshConfig } from '@platform/ai/agent/frameworks/dsh/dshConfig'
 import { getPlatformLog, openExternalFromAgentWindow, loadAgentWindowPlacement, saveAgentWindowPlacement, readWindowWorkAreas, currentPlatformLanguage, displayIdForBounds } from './platformCore'
-import { productSkillsRootOf, sharedSkillsRootOf } from '@platform/ai/agent/frameworks/dsh/dshProductSkills'
+import { capabilitySkillsRootsOf, productSkillsRootOf, sharedSkillsRootOf } from '@platform/ai/agent/frameworks/dsh/dshProductSkills'
 import { getPlatformFetch } from '../../../network/platformFetch'
 import { dshProcessAccess } from '@platform/ai/agent/frameworks/dsh/dshProcessAccess'
 import { registerDshIpc } from '@platform/ai/agent/frameworks/dsh/registerDshIpc'
@@ -130,7 +130,7 @@ export function createDshComposition(input: {
   // 共用写法（构建期注入的那份）：预置智能体与「建角色」两处共用同一个来源，不在别处手抄。
   const sharedWriting = readSharedWritingBlock()
   /** 技能根只解析一次：子进程与预置写盘读同一份，避免两处各判一个"有没有"。 */
-  const skills = { ...productSkillsRootOf(input), ...sharedSkillsRootOf(input) }
+  const skills = { ...capabilitySkillsRootsOf(input), ...productSkillsRootOf(input), ...sharedSkillsRootOf(input) }
   /** 子进程的家目录：建角色与「角色键→bot id」解析读的是同一处。 */
   const dshHome = join(config.root, 'dsh-home')
 

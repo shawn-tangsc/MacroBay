@@ -38,6 +38,8 @@ export type DsBotStartupOnceDeps = {
   fetchImpl: typeof fetch
   sessionExists: (botId: string) => boolean
   skillsRoot?: string
+  /** 能力包技能根（每包一个，按 packId 字典序）；与产品根一起参与技能查找。 */
+  capabilitySkillsRoots?: readonly string[]
   sharedSkillsRoot?: string
   /** 测试/演示可显式覆盖；不给就按运行环境解析开发期或打包后的平台技能根。 */
   platformSkillsRoot?: string
@@ -77,6 +79,7 @@ function rosterInputOf(deps: DsBotStartupOnceDeps) {
     fetchImpl: deps.fetchImpl,
     sessionExists: deps.sessionExists,
     ...(deps.skillsRoot === undefined ? {} : { skillsRoot: deps.skillsRoot }),
+    ...(deps.capabilitySkillsRoots === undefined ? {} : { capabilitySkillsRoots: deps.capabilitySkillsRoots }),
     ...(deps.sharedSkillsRoot === undefined ? {} : { sharedSkillsRoot: deps.sharedSkillsRoot }),
     ...(platformSkillsRoot === undefined ? {} : { platformSkillsRoot }),
     ...(deps.chiefAvatar === undefined ? {} : { chiefAvatar: deps.chiefAvatar })

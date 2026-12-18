@@ -165,6 +165,8 @@ export function buildPresetBlock(input: {
   skillsRoot?: string | undefined
   /** 跨能力共享技能根；同一目录名先在产品根找，找不到再落到这里。 */
   sharedSkillsRoot?: string | undefined
+  /** 能力包技能根（每包一个，按 packId 字典序；架构师 2026-12-18 契约）。 */
+  capabilitySkillsRoots?: readonly string[] | undefined
   /** `renderAnalystSharedWritingBlock()` 的渲染结果——**注入，不手抄**；这一份是唯一来源。 */
   sharedWritingBlock: string
 }): string {
@@ -196,9 +198,11 @@ export function buildPresetBlock(input: {
       lines.push('              customSkillDirs:')
       for (const dir of skillDirs) {
         const productPath = join(input.skillsRoot, dir)
-        const resolved = input.sharedSkillsRoot !== undefined && !existsSync(productPath)
-          ? join(input.sharedSkillsRoot, dir)
-          : productPath
+        /** 候选根（架构师 2026-12-18）：产品根 → 各能力包根 → 共享根；第一个真有这个目录的胜出。 */
+        const candidates = [productPath]
+        for (const capabilityRoot of input.capabilitySkillsRoots ?? []) candidates.push(join(capabilityRoot, dir))
+        if (input.sharedSkillsRoot !== undefined) candidates.push(join(input.sharedSkillsRoot, dir))
+        const resolved = candidates.find((candidate) => existsSync(candidate)) ?? productPath
         lines.push(`                - ${yamlString(resolved)}`)
       }
     }
@@ -247,6 +251,8 @@ export function ensureAgentPresets(input: {
   sharedWritingBlock: string
   skillsRoot?: string | undefined
   sharedSkillsRoot?: string | undefined
+  /** 能力包技能根（每包一个，按 packId 字典序）。 */
+  capabilitySkillsRoots?: readonly string[] | undefined
   profile?: string
 }): PresetWriteResult {
   // 拿不到共用写法就不写：宁可花名册空着，也不写一个「少了共用写法」的 chief（那会两边口径悄悄不一致）。
@@ -266,10 +272,12 @@ export function ensureAgentPresets(input: {
   const sharedSkillsRoot = input.sharedSkillsRoot !== undefined && existsSync(input.sharedSkillsRoot)
     ? input.sharedSkillsRoot
     : undefined
+  const capabilitySkillsRoots = (input.capabilitySkillsRoots ?? []).filter((root) => existsSync(root))
   const block = buildPresetBlock({
     sharedWritingBlock: input.sharedWritingBlock,
     ...(skillsRoot === undefined ? {} : { skillsRoot }),
-    ...(sharedSkillsRoot === undefined ? {} : { sharedSkillsRoot })
+    ...(sharedSkillsRoot === undefined ? {} : { sharedSkillsRoot }),
+    ...(capabilitySkillsRoots.length === 0 ? {} : { capabilitySkillsRoots })
   })
 
   /**

@@ -248,6 +248,8 @@ export function buildRosterRunInput(input: {
   chiefAvatar?: { dataUrl: string }
   /** 观潮技能目录；传了才挂技能（不传就一条请求都不发）。 */
   skillsRoot?: string
+  /** 能力包技能根（每包一个，按 packId 字典序）；与产品根一起参与技能查找。 */
+  capabilitySkillsRoots?: readonly string[]
   /** 平台技能目录；与 skillsRoot 一起参与技能查找。 */
   platformSkillsRoot?: string
   /** 跨能力共享技能目录。 */
@@ -269,6 +271,7 @@ export function buildRosterRunInput(input: {
     url: input.url,
     dshHome: input.dshHome,
     ...(input.skillsRoot === undefined ? {} : { skillsRoot: input.skillsRoot }),
+    ...(input.capabilitySkillsRoots === undefined ? {} : { capabilitySkillsRoots: input.capabilitySkillsRoots }),
     ...(input.platformSkillsRoot === undefined ? {} : { platformSkillsRoot: input.platformSkillsRoot }),
     ...(input.sharedSkillsRoot === undefined ? {} : { sharedSkillsRoot: input.sharedSkillsRoot }),
     plans: buildRosterPlans({ sharedWriting: input.sharedWriting }),

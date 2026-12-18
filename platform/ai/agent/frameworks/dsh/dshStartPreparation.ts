@@ -43,6 +43,8 @@ export type PrepareStartInput = Readonly<{
   sweepOrphans?: () => void
   resolveProxy?: () => Promise<{ decision: DshProxyDecision; bypassRules: string } | null>
   skillsRoot?: string | undefined
+  /** 能力包技能根（每包一个，按 packId 字典序）；与产品根一起参与技能查找。 */
+  capabilitySkillsRoots?: readonly string[]
   sharedSkillsRoot?: string | undefined
   sharedWritingBlock?: string | undefined
   startMcp?: () => Promise<{ url: string; token: string } | null>
@@ -127,6 +129,7 @@ export async function prepareDshStart(input: PrepareStartInput): Promise<Prepare
           dshHome: join(config.root, 'dsh-home'),
           sharedWritingBlock: input.sharedWritingBlock,
           ...(input.skillsRoot === undefined ? {} : { skillsRoot: input.skillsRoot }),
+          ...(input.capabilitySkillsRoots === undefined ? {} : { capabilitySkillsRoots: input.capabilitySkillsRoots }),
           ...(input.sharedSkillsRoot === undefined ? {} : { sharedSkillsRoot: input.sharedSkillsRoot })
         })
   if (typeof presetsResult === 'string' && presetsResult.startsWith('failed:')) {
