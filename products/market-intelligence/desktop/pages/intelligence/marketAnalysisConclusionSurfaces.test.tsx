@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../shared/i18n/productText'
+import { withPackagedReasonText } from './analysisTimelinePackagedText'
 import { analysisTimelineRefreshPolicy } from './analysisTimelineRefreshPolicy'
 import { useMarketAnalysisTimeline, type UseMarketAnalysisTimelineResult } from './useMarketAnalysisTimeline'
 import { MarketAnalysisTimeline } from './MarketAnalysisTimeline'
@@ -17,7 +18,7 @@ import { parseConclusionDirection } from './analysisConclusionDirectionPolicy'
 
 const asOf = '2026-09-28T00:00:00.000Z'
 const portal = productText['zh-CN'].pages.intelligence.portal
-const timelineText = portal.analysisTimeline
+const timelineText = withPackagedReasonText(portal.analysisTimeline, 'zh-CN')
 const workspaceText = portal.analysisWorkspace
 /** 详情/卡片要的是两块文案的并集：时间轴那块说「详情」，工作区那块说「结论」。 */
 const detailText = { ...timelineText, ...workspaceText }
