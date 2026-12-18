@@ -319,6 +319,171 @@ export function intelligencePlatformSettingsViolations(files: readonly ScannedFi
   return offenders
 }
 
+/** 在内存文件表里按 tsconfig 别名与相对路径解析一个 import 说明符。 */
+function runtimeImportSpecifiers(source: string): Array<{ line: number; specifier: string }> {
+  const lines = source.split('\n')
+  const found: Array<{ line: number; specifier: string }> = []
+  for (let index = 0; index < lines.length; index += 1) {
+    const first = lines[index]!.trim()
+    if (!/^(?:import|export)\b/u.test(first)) continue
+    let statement = first
+    let end = index
+    while (
+      !/from\s*['"]/u.test(statement)
+      && !/^import\s*['"]/u.test(statement)
+      && !/[;}]$/u.test(statement)
+      && end + 1 < lines.length
+      && !/^(?:import|export)\b/u.test(lines[end + 1]!.trim())
+    ) {
+      end += 1
+      statement += `\n${lines[end]!.trim()}`
+    }
+    const fromMatch = /from\s*['"]([^'"]+)['"]/u.exec(statement)
+    const bareMatch = /^import\s*['"]([^'"]+)['"]/u.exec(statement)
+    const specifier = fromMatch?.[1] ?? bareMatch?.[1]
+    if (specifier === undefined) { index = end; continue }
+    if (/^(?:import|export)\s+type\s/u.test(statement)) { index = end; continue }
+    const brace = /\{([\s\S]*?)\}/u.exec(statement)
+    let runtime = true
+    if (brace !== null) {
+      const items = brace[1]!.split(',').map((item) => item.trim()).filter(Boolean)
+      runtime = items.some((item) => !/^type\s/u.test(item))
+      const prefix = statement.slice(0, brace.index).replace(/\s+/gu, ' ').trim()
+      if (/^(?:import|export)\s+[A-Za-z_$][\w$]*\s*,?$/u.test(prefix)) runtime = true
+    }
+    if (runtime) found.push({ line: index + 1, specifier })
+    index = end
+  }
+  return found
+}
+
+/** 在内存文件表里按 tsconfig 别名与相对路径解析一个 import 说明符。 */
+function resolveImportedModule(
+  byPath: ReadonlyMap<string, string>,
+  fromPath: string,
+  specifier: string
+): string | undefined {
+  const resolved = resolveSpecifier(fromPath, specifier)
+  if (resolved === undefined) return undefined
+  const candidates = /\.(?:[cm]?tsx?|jsx?)$/u.test(resolved)
+    ? [resolved]
+    : [`${resolved}.ts`, `${resolved}.tsx`, `${resolved}.mts`, `${resolved}/index.ts`, `${resolved}/index.tsx`]
+  return candidates.find((candidate) => byPath.has(candidate))
+}
+
+/** 沿 import/export-from 走传递依赖，返回途中的每条边（含不解析的外部包与 node: 内置）。 */
+function importEdgesOf(
+  byPath: ReadonlyMap<string, string>,
+  entry: string
+): Array<{ from: string; line: number; specifier: string }> {
+  const seen = new Set<string>([entry])
+  const queue = [entry]
+  const edges: Array<{ from: string; line: number; specifier: string }> = []
+  while (queue.length > 0) {
+    const file = queue.shift()!
+    const source = byPath.get(file)
+    if (source === undefined) continue
+    for (const { line, specifier } of runtimeImportSpecifiers(source)) {
+      edges.push({ from: file, line, specifier })
+      const target = resolveImportedModule(byPath, file, specifier)
+      if (target === undefined || seen.has(target)) continue
+      seen.add(target)
+      queue.push(target)
+    }
+  }
+  return edges
+}
+
+const FORBIDDEN_BROWSER_IMPORT = /^(?:react|react-dom|antd)(?:\/|$)/u
+
+/**
+ * G15：每个能力包的 `browser.ts` 是给渲染层的安全入口——传递依赖里不许出现 `node:*`、
+ * react/antd，也不许 import 自己的 `index.ts`。
+ */
+export function capabilityBrowserEntryViolations(files: readonly ScannedFile[]): string[] {
+  const byPath = new Map(files.map((file) => [file.path, file.source]))
+  const offenders: string[] = []
+  for (const path of byPath.keys()) {
+    const match = /^capabilities\/([^/]+)\/browser\.ts$/u.exec(path)
+    if (match === null) continue
+    const ownIndex = `capabilities/${match[1]}/index.ts`
+    for (const edge of importEdgesOf(byPath, path)) {
+      if (edge.specifier.startsWith('node:')) {
+        offenders.push(`${path} browser 入口拖入 node 依赖：${edge.from}:${edge.line} -> ${edge.specifier}`)
+      } else if (FORBIDDEN_BROWSER_IMPORT.test(edge.specifier)) {
+        offenders.push(`${path} browser 入口拖入 react/antd：${edge.from}:${edge.line} -> ${edge.specifier}`)
+      }
+      if (resolveImportedModule(byPath, edge.from, edge.specifier) === ownIndex) {
+        offenders.push(`${path} browser 入口 import 自己的 index.ts：${edge.from}:${edge.line} -> ${edge.specifier}`)
+      }
+    }
+  }
+  return offenders
+}
+
+/**
+ * G16：`products/<product>/desktop` 渲染层可以引能力包 index——前提是该 index 的传递模块图不碰
+ * `node:` 前缀；碰了就只能走 `/browser` 或 `/ui`。按「这个 index 是否碰 node 内置」判，
+ * 不是一律禁引能力 index。
+ */
+export function rendererCapabilityIndexNodeViolations(
+  files: readonly ScannedFile[],
+  baseline: Readonly<Record<string, number>> = {}
+): string[] {
+  const byPath = new Map(files.map((file) => [file.path, file.source]))
+  const indexNodeEdge = new Map<string, string | undefined>()
+  const nodeEdgeOfIndex = (indexPath: string): string | undefined => {
+    if (indexNodeEdge.has(indexPath)) return indexNodeEdge.get(indexPath)
+    const hit = importEdgesOf(byPath, indexPath)
+      .find((edge) => edge.specifier.startsWith('node:'))
+    const via = hit === undefined ? undefined : `${hit.from}:${hit.line} -> ${hit.specifier}`
+    indexNodeEdge.set(indexPath, via)
+    return via
+  }
+  const matches: Array<{ key: string; message: string }> = []
+  for (const path of byPath.keys()) {
+    if (!/^products\/[^/]+\/desktop\//u.test(path)) continue
+    const source = byPath.get(path) ?? ''
+    for (const { line, specifier } of runtimeImportSpecifiers(source)) {
+      const target = resolveImportedModule(byPath, path, specifier)
+      if (target === undefined || !/^capabilities\/[^/]+\/index\.ts$/u.test(target)) continue
+      const via = nodeEdgeOfIndex(target)
+      if (via !== undefined) {
+        matches.push({
+          key: `${path} :: ${specifier}`,
+          message: `${path}:${line} imports ${specifier}（${target} 的传递依赖含 node 模块：${via}；渲染层只能走 /browser 或 /ui）`
+        })
+      }
+    }
+  }
+  const counts = new Map<string, number>()
+  const offenders: string[] = []
+  for (const match of matches) {
+    const seen = (counts.get(match.key) ?? 0) + 1
+    counts.set(match.key, seen)
+    if (seen > (baseline[match.key] ?? 0)) offenders.push(match.message)
+  }
+  return offenders
+}
+
+/**
+ * 存量基线（只减不增）：intelligence / event-watch 的 index 目前在传递图里碰 node（存储层从入口转出），
+ * 这些既有 renderer import 暂记基线；新增任何从 node-bearing index 取值的 renderer import 一律红。
+ */
+export const KNOWN_RENDERER_NODE_IMPORTS: Readonly<Record<string, number>> = {
+  'products/market-intelligence/desktop/features/industry/news-sentiment/HotTopicsPatrolPanel.tsx :: @capabilities/intelligence': 1,
+  'products/market-intelligence/desktop/features/industry/news-sentiment/NewsSentimentCard.tsx :: @capabilities/intelligence': 2,
+  'products/market-intelligence/desktop/features/industry/news-sentiment/NewsSentimentDrawer.tsx :: @capabilities/intelligence': 1,
+  'products/market-intelligence/desktop/features/industry/news-sentiment/NewsSentimentDrawerList.tsx :: @capabilities/intelligence': 1,
+  'products/market-intelligence/desktop/features/industry/news-sentiment/NewsSentimentDrawerToolbar.tsx :: @capabilities/intelligence': 1,
+  'products/market-intelligence/desktop/features/industry/news-sentiment/newsSentimentTierWords.test.ts :: @capabilities/intelligence': 1,
+  'products/market-intelligence/desktop/pages/intelligence/MarketAnalysisAgentWorkspace.tsx :: @capabilities/intelligence': 1,
+  'products/market-intelligence/desktop/pages/intelligence/macroStructureRealDay.test.ts :: @capabilities/event-watch': 2,
+  'products/market-intelligence/desktop/pages/intelligence/marketCalendarCellNameChain.test.ts :: @capabilities/event-watch': 2,
+  'products/market-intelligence/desktop/shared/i18n/text/notifications.ts :: @capabilities/intelligence': 1,
+  'products/market-intelligence/desktop/shared/ipc/newsSentimentClient.ts :: @capabilities/intelligence': 1
+}
+
 /** 主进程侧文件：平台主进程/预加载、壳主进程入口、产品 service 与脚本都跑在 Node 侧。 */
 function isMainProcessFile(path: string): boolean {
   return isUnder(path, 'platform/desktop/main')
@@ -685,6 +850,51 @@ describe('intelligence never depends on platform settings (language guard, G14)'
       'capabilities/intelligence/sub/a.ts:1 imports ../../../platform/settings（capabilities/intelligence 不得依赖 @platform/settings，语言由调用方注入）',
       'capabilities/intelligence/sub/b.ts:1 imports @platform/settings（capabilities/intelligence 不得依赖 @platform/settings，语言由调用方注入）'
     ])
+  })
+})
+
+describe('capability browser entries and renderer imports stay off node modules (G15/G16)', () => {
+  it('every capability browser.ts transitively avoids node:/react/antd and its own index', () => {
+    const offenders = capabilityBrowserEntryViolations(treeFiles(['capabilities']))
+    expect(offenders, offenders.join('\n')).toEqual([])
+  })
+
+  it('renderer imports of a capability index never reach a node-bearing index', () => {
+    const offenders = rendererCapabilityIndexNodeViolations(
+      treeFiles(['capabilities', 'products']),
+      KNOWN_RENDERER_NODE_IMPORTS
+    )
+    expect(offenders, offenders.join('\n')).toEqual([])
+  })
+
+  it('flags a browser entry that pulls a node module through a store or imports its own index', () => {
+    const files: ScannedFile[] = [
+      { path: 'capabilities/demo/browser.ts', source: "export { createStore } from './store/demoStore'" },
+      { path: 'capabilities/demo/store/demoStore.ts', source: "import { DatabaseSync } from 'node:sqlite'\nexport const createStore = DatabaseSync" },
+      { path: 'capabilities/demo-self/browser.ts', source: "export { thing } from './index'" },
+      { path: 'capabilities/demo-self/index.ts', source: 'export const thing = 1' }
+    ]
+    const offenders = capabilityBrowserEntryViolations(files)
+    expect(offenders).toContain(
+      'capabilities/demo/browser.ts browser 入口拖入 node 依赖：capabilities/demo/store/demoStore.ts:1 -> node:sqlite'
+    )
+    expect(offenders.some((line) => line.startsWith('capabilities/demo-self/browser.ts') && line.includes('自己的 index.ts'))).toBe(true)
+  })
+
+  it('flags a renderer import of a node-bearing capability index but allows a safe index', () => {
+    const files: ScannedFile[] = [
+      { path: 'capabilities/nodeful/index.ts', source: "export { read } from './store'" },
+      { path: 'capabilities/nodeful/store.ts', source: "import { mkdirSync } from 'node:fs'\nexport const read = mkdirSync" },
+      { path: 'capabilities/safe/index.ts', source: 'export const answer = 42' },
+      {
+        path: 'products/demo/desktop/page.tsx',
+        source: "import { read } from '@capabilities/nodeful'\nimport { answer } from '@capabilities/safe'"
+      }
+    ]
+    const offenders = rendererCapabilityIndexNodeViolations(files)
+    expect(offenders).toHaveLength(1)
+    expect(offenders[0]).toContain('products/demo/desktop/page.tsx:1 imports @capabilities/nodeful')
+    expect(offenders[0]).toContain('node:fs')
   })
 })
 
