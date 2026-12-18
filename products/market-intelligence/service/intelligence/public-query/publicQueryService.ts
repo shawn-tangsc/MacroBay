@@ -83,7 +83,7 @@ import type { FundingRateHistoryStore, PerpetualPositioningStore } from '@capabi
 import { impactMatchesScope, itemMatchesScope, normalizeQueryScope, type ResolvedQueryScope } from './queryScopeResolver'
 import { buildQueryResultHash } from './resultHash'
 import { buildSourceCoverageAsOf, summarizeSourceCoverage } from './sourceCoverageAsOf'
-import type { createCapitalConditionsSnapshotQueryService } from '../capital-conditions/capitalConditionsSnapshotQuery'
+import type { createCapitalConditionsSnapshotQueryService } from '@capabilities/funds-ledger'
 import type { MacroEconomicCalendarMonthResult } from '../macro-calendar/macroEconomicCalendarQueryService'
 import type {
   MacroHistoryDailyClosesRequest,

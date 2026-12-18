@@ -1,5 +1,5 @@
-import type { CapitalConditionsHttpResult } from '../capital-conditions/capitalConditionsHttpClient'
-import { parseStablecoinDailyHistory } from '../capital-conditions/stablecoinCapitalParser'
+import type { CapitalConditionsHttpResult } from '@capabilities/funds-ledger'
+import { parseStablecoinDailyHistory } from '@capabilities/funds-ledger'
 
 /**
  * The core stablecoin supply as of an instant, read from **the same daily series the live refresh

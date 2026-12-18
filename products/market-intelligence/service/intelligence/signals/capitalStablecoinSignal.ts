@@ -11,7 +11,7 @@ import {
   type StablecoinTriggerHit,
   type StablecoinTriggerRuleId
 } from '../analysis/stablecoinTriggerPolicy'
-import { settledSegmentDrift } from '../capital-conditions/settledSegmentDrift'
+import { settledSegmentDrift } from '@capabilities/funds-ledger'
 import { withRuleWindow, type ModuleSignalProducer } from './moduleSignalQuery'
 
 /**
