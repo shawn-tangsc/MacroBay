@@ -88,6 +88,18 @@ describe('derivatives 临时件与到期登记', () => {
     expect(hits).toEqual([])
   })
 
+  it('T1 productText 里 derivatives 段 0 命中（两语四块 + 两张原因码表）', () => {
+    const source = readFileSync(
+      join(ROOT, 'products/market-intelligence/desktop/shared/i18n/productText.ts'),
+      'utf8'
+    )
+    const blockKeys = [...source.matchAll(/^\s*(cockpit|cockpitDrawer|signalAnalysis|positioning|failureReasons):/gmu)]
+      .map((match) => match[1])
+    expect(blockKeys).toEqual([])
+    expect(source).not.toContain('reasons: signalTriggerReasonText')
+    expect(source).not.toMatch(/\b(?:stoppedReasons|boardReasons)\s*:/u)
+  })
+
   it('T2 读数端口已拆：包内与产品不再出现 DerivativesReadRuntime / readRuntime 注入', () => {
     const files = productionFilesOf('capabilities/derivatives')
       .concat(productionFilesOf('products/market-intelligence/desktop/features/industry/cockpit'))
