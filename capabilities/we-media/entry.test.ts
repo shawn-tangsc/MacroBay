@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
@@ -77,5 +77,29 @@ describe('we-media 的两个入口', () => {
   it('ui/index.ts 不引运行时入口（否则等于把 node-only 拖回渲染层）', () => {
     const source = readFileSync(RENDERER_ENTRY, 'utf8')
     expect(/from\s+['"]\.\.\/index['"]/u.test(source)).toBe(false)
+  })
+})
+
+/** 包里全部 .ts/.tsx（含用例）；不跟随 import，覆盖不到入口图的文件也查。 */
+function tsFilesUnder(dir: string, out: string[] = []): string[] {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name)
+    if (entry.isDirectory()) { tsFilesUnder(full, out); continue }
+    if (/\.(?:ts|tsx)$/u.test(entry.name)) out.push(full)
+  }
+  return out
+}
+
+describe('包内文件不许绕回自己的渲染层入口', () => {
+  it('除 `ui/index.ts` 之外，没有任何包内文件 import @capabilities/we-media/ui', () => {
+    // 2026-12-18 界面设计复签时抓到的自引用环：index 转出组件、组件又回头从 index 取符号。
+    const offenders: string[] = []
+    for (const file of tsFilesUnder(PACKAGE_ROOT)) {
+      // 入口自身与这条守卫本文件不算（守卫里必然写着要禁的那个说明符）。
+      if (file === RENDERER_ENTRY || file === join(PACKAGE_ROOT, 'entry.test.ts')) continue
+      const source = readFileSync(file, 'utf8')
+      if (source.includes('@capabilities/we-media/ui')) offenders.push(file.replace(`${PACKAGE_ROOT}/`, ''))
+    }
+    expect(offenders, `这些文件绕回自己的 ui 入口：${offenders.join(', ')}`).toEqual([])
   })
 })
