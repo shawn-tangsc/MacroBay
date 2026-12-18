@@ -3,10 +3,11 @@ import { createElement, useMemo } from 'react'
 import type { FundsLedgerUiChrome } from '@capabilities/funds-ledger/ui'
 
 import { toSignalAnalysisBadge } from '../../../../contracts/signalAnalysisBadge'
+import { signalAnalysisBadgeSentence, signalAnalysisCopyLookup } from '@capabilities/derivatives/ui'
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 import { CardZodiacMark, CardZodiacName } from '../../../pages/intelligence/CardZodiacMark'
-import { SignalDetail, SignalReadIssue } from '../shared'
-import { signalAnalysisBadgeSentence, signalAnalysisCopyLookup } from '../shared/signalAnalysisSentence'
+import { SignalDetail } from '../shared/SignalDetail'
+import { SignalReadIssue } from '../shared/SignalReadIssue'
 
 /**
  * 资金卡片的产品侧槽位实现（生产页与集成测试共用）：
