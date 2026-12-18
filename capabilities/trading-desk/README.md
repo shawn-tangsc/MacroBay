@@ -16,7 +16,7 @@
 | `agents/roles.ts` | 亥猪这一条身份行（纯数据，显示元数据沿用产品角色表） |
 | `skills/market-trading/` | 交易技能（2026-12-19 从产品 `agents/skills/market-trading` 原样搬入） |
 | `index.ts` | 运行时公开入口（本包占位期由殿开发补；声明入口是 `capability.manifest.ts`） |
-| `settings/` | 源项配置界面（组件、样式、配置纯模型，如有）：只在渲染层用，公开组件经 `ui/index.ts` 转出；按 §3.4.4 随源项迁入建 |
+| `settings/` | 本包**全部设置界面**（今天无，预留；出现设置时按 §3.4.4 建）：只在渲染层用，公开组件经 `ui/index.ts` 转出 |
 
 ## 管什么 / 不管什么
 

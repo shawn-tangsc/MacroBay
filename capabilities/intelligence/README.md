@@ -23,7 +23,7 @@
 |---|---|
 | `index.ts` | 运行时唯一公开入口（主进程/服务/能力）：以本包直出符号为主，末尾是上述 13 个留底座过渡转发；不带 `.tsx`/CSS |
 | `ui/index.ts`（`@capabilities/intelligence/ui`） | 渲染层入口：只从无 node 的叶子模块转出渲染层要用的纯符号与类型（窗口常量、`usableTranslatedTitle`、`newsArrivalTemplates`、存储原因码、广场热点摘要槽位等），不经过 `index.ts` 的 node 存储图 |
-| `settings/` | 本包**源项配置界面**（组件、样式、配置纯模型）：只在渲染层用，公开组件经 `ui/index.ts` 转出；按 §3.4.4 在 S2 批建 |
+| `settings/` | 本包**全部设置界面**：舆情源项配置（4 条新闻源行/频率）＋内容处理屏（情绪评分模型开关/模型选择，从产品 `ProcessingSettingsPanel` 迁入）＋设置入口行；只在渲染层用，公开组件经 `ui/index.ts` 转出；按 §3.4.4 在 S2 批建 |
 | `judgement/` | 判读层：`impactRules/`（央行/交易所/行业/宏观/微观/监管/状态事件规则）、`sourceClassifiers/`、`sentimentScoring`、`buildSentimentSignals`、`buildAssessmentFromImpacts`、`symbolExposureMatcher`、`clusterResolver`、`intelligenceItemLabels` |
 | `schema/` | 判读产物 shape：`intelligenceAssessment`、`intelligenceImpact`、`intelligenceItem`、`intelligenceMetricEvent`、`intelligenceSentiment`、`newsSentiment` |
 | `news-sentiment/` | 新闻情绪域本体（当前范围）：设置/开关与 SQLite 存储（表结构、重建、保留期、坏链接退避）、条文抓取与抽取、条目判读与字段评分、幅度与升级/触发策略、到达提醒与通知文案、自动分析读口与触发器、查询/端口适配所需的域函数；含实现与用例 |

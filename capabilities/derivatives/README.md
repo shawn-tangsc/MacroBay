@@ -27,7 +27,7 @@
 |---|---|
 | `index.ts` | 运行时入口（主进程/服务）：三域、存储、驾驶舱服务侧、契约与 manifest。不许 `.tsx`/CSS/react/antd，不转出 `./ui` |
 | `ui/index.ts`（`@capabilities/derivatives/ui`） | 渲染层入口：驾驶舱纯模型、合约域契约与包内文案（渲染层只走这个入口，不取运行时入口——会拖进 node:sqlite） |
-| `settings/` | 本包**源项配置界面**（组件、样式、配置纯模型）：只在渲染层用，公开组件经 `ui/index.ts` 转出；按 §3.4.4 在 S4 批建 |
+| `settings/` | 本包**全部设置界面**：positioning 源项配置（永续持仓名义额/资金费率/多空比/清算地图）＋行情卡 BTC/ETH/纳指三格：只在渲染层用，公开组件经 `ui/index.ts` 转出；按 §3.4.4 在 S4 批建 |
 | `i18n/` | 两语码表（`zh-CN.ts` / `en-US.ts`）与 `useDerivativesText()`；manifest `texts.module` 指向 `./i18n/index.ts`，按码查表保留 |
 | `contracts/` | 合约域契约、形状与跨文件纯数据（含 `publicQueryMethods` 的按需读方法 id） |
 | `ui/read/` | 渲染层读数 hooks 与两个按需读客户端（客户端经平台 `invokeRegisteredMethod` 路由，不写产品 id） |

@@ -19,7 +19,7 @@
 | `index.ts` | 运行时入口（主进程/服务）。**不许**出现 `.tsx`/CSS/react/antd 或转出 `./ui` |
 | `browser.ts`（`@capabilities/event-watch/browser`） | 浏览器安全纯值入口：渲染层与主进程都可用的纯数据/函数/类型，不引 node-only |
 | `ui/index.ts`（`@capabilities/event-watch/ui`） | 渲染层入口：ClockCard 族、日历卡、迷你日历、抽屉壳、提醒设置、读口 hook、共用的纯日历 helper |
-| `settings/` | 本包**源项配置界面**（组件、样式、配置纯模型）：只在渲染层用，公开组件经 `ui/index.ts` 转出；按 §3.4.4 在 S1 批建 |
+| `settings/` | 本包**全部设置界面**：日历源项配置（官方/聚合/provider 分组、feed 开关/频率）、日历提醒设置（开关/提前量/重要性/推送面/落地过滤与国家，从 `ui/calendarSettings/` 归入）、`macro-calendar-bls` 的 ICS 导入动作；只在渲染层用，公开组件经 `ui/index.ts` 转出；按 §3.4.4 在 S1 批建 |
 | `contracts/` | 日历契约、形状、事件码与跨文件纯数据（含 `marketCalendarEventLifecycle.ts`） |
 | `application/` | 端口（`calendarPorts.ts`）、读策略、展示名工厂、身份/作业/通知 id（`eventWatchIdentity.ts`） |
 | `macro-calendar/` | 日历域本体：采集/解析/标准表/回补/播报/解读/提醒/作业 |
