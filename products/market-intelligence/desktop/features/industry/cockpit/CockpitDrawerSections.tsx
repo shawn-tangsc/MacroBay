@@ -17,12 +17,12 @@ import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 import { PositioningPanel } from '../positioning/PositioningPanel'
 import { WindowTabs } from '../positioning/positioningWindowTabs'
 import { CockpitDrawerDials } from './CockpitDrawerDials'
-import { CockpitLiquidationBars } from './CockpitLiquidationBars'
+import { CockpitLiquidationBars } from '@capabilities/derivatives/ui'
 import {
   CockpitLiquidationOrders, CockpitLiquidationMap,
   CockpitWhalePositions
-} from './CockpitDrawerExtras'
-import { CockpitLiquidationHeatmapView } from './CockpitLiquidationHeatmap'
+} from '@capabilities/derivatives/ui'
+import { CockpitLiquidationHeatmapView } from '@capabilities/derivatives/ui'
 import type { CockpitExtraProps } from '@capabilities/derivatives/ui'
 import { cockpitExtrasUnavailable } from '../../../shared/ipc/intelligenceCockpitExtrasClient'
 import { cockpitCardInputs, cockpitCardView } from '@capabilities/derivatives/ui'

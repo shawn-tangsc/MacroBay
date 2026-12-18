@@ -1,7 +1,7 @@
-import type { CockpitExtraProps } from '@capabilities/derivatives/ui'
+import type { CockpitExtraProps } from './cockpitExtraData'
 import { helpTrigger } from '@platform/ui/components/popover'
-import { base, stateLine, usd } from '@capabilities/derivatives/ui'
-import type { CockpitDrawerText } from '@capabilities/derivatives/ui'
+import { base, stateLine, usd } from './cockpitExtrasFormat'
+import type { CockpitDrawerText } from './cockpitText'
 
 /**
  * 抽屉新增的三块（2026-12-09）：爆仓历史柱、实时爆仓列表、巨鲸持仓。

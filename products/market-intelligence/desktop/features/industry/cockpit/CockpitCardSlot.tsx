@@ -6,7 +6,7 @@ import type { useDashboardRatio } from '@capabilities/derivatives/ui'
 import type { useDashboardLiquidationOverlay } from '@capabilities/derivatives/ui'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 import { cockpitCardInputs, cockpitCardView, cockpitRenderFromView } from '@capabilities/derivatives/ui'
-import { cockpitCardStatusTone } from './cockpitCardStatusTone'
+import { cockpitCardStatusTone } from '@capabilities/derivatives/ui'
 
 import { CockpitCard } from './CockpitCard'
 import { staticCockpitRender } from '@capabilities/derivatives/ui'

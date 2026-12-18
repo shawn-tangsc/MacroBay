@@ -1,9 +1,9 @@
 import type { CardStatusLightTone } from '@platform/ui/components/card-status-light'
 
-import type { DashboardPositioningViewState } from '@capabilities/derivatives/ui'
-import type { DashboardFundingRateHistoryState } from '@capabilities/derivatives/ui'
-import type { DashboardRatioState } from '@capabilities/derivatives/ui'
-import type { DashboardLiquidationState } from '@capabilities/derivatives/ui'
+import type { DashboardPositioningViewState } from '../../model/dashboardOpenInterestModel'
+import type { DashboardFundingRateHistoryState } from '../../model/dashboardFundingRateHistoryModel'
+import type { DashboardRatioState } from '../read/useDashboardRatio'
+import type { DashboardLiquidationState } from '../read/useDashboardLiquidationOverlay'
 import {
   cardSourceReadiness,
   cardSourceTone,

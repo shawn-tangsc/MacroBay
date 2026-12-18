@@ -1,8 +1,8 @@
 import { useState } from 'react'
 
-import type { CockpitExtraProps } from '@capabilities/derivatives/ui'
-import type { CockpitDrawerText } from '@capabilities/derivatives/ui'
-import { shortClock, usd } from '@capabilities/derivatives/ui'
+import type { CockpitExtraProps } from './cockpitExtraData'
+import type { CockpitDrawerText } from './cockpitText'
+import { shortClock, usd } from './cockpitExtrasFormat'
 
 /**
  * ⑨ 清算热力图：价位 × 时间，颜色深＝该价位那一刻堆的待清算金额大。

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 
-import type { CockpitExtraProps } from '@capabilities/derivatives/ui'
-import type { CockpitDrawerText } from '@capabilities/derivatives/ui'
-import { shortClock, stateLine, usd } from '@capabilities/derivatives/ui'
+import type { CockpitExtraProps } from './cockpitExtraData'
+import type { CockpitDrawerText } from './cockpitText'
+import { shortClock, stateLine, usd } from './cockpitExtrasFormat'
 
 /**
  * ① 爆仓历史柱：多单在下、空单在上，同一条美元轴上比。

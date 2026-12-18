@@ -9,7 +9,7 @@ import {
   cardSourceReadiness,
   cardSourceTone,
   type CardSourceReadiness
-} from '../shared/cardSourceStatusTone'
+} from '@capabilities/derivatives/ui'
 
 /**
  * 戌狗·永续持仓与资金费率这张卡的卡头灯（用户 2026-12-09 定，ui-rules §5）。
